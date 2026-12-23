@@ -41,6 +41,22 @@ export async function marcarPurgadas(tanda = MARCA_TANDA): Promise<number> {
       where u.id = x.id and u.purged_at is null`, [tanda])).rowCount ?? 0;
 }
 
+/* 22 dic (0556; decisión DE, 7) · Lo que está en curso. A los 30 días sale todo menos los datos de una operación aceptada que no ha terminado (operacion_viva:
+   cada tipo con su tope): la base no cambia esas filas (purga_espera_vivo), la corrida queda incompleta y aquí se repite una vez al día (cuenta_con_vivo); al
+   terminar, la siguiente vuelta la completa. Pasados vivo_tope_dias DESDE QUE SE PIDIÓ el borrado sale igual y los Admins reciben un aviso (una vez por
+   cuenta) con cuántas seguían sin terminar, sin decir cuáles ni de quién. Una disputa abierta no detiene nada (DE, 6). Guardián parteQueSeVa. */
+export async function avisarAlTope(cuenta: string): Promise<number> {
+  const r = (await db().query<{ n: number; dias: number }>(`select vivo_al_tope($1::uuid) as n, cfg_int('vivo_tope_dias') as dias`, [cuenta])).rows[0]!;
+  if (!r.n) return 0;
+  const equipo = (await db().query<{ id: string }>(`select user_id::text as id from staff_members where role = 'admin' and status = 'active' order by user_id`)).rows;
+  const { avisar } = await import("../avisos");
+  let malos = equipo.length ? 0 : 1;
+  for (const u of equipo) if ((await avisar(u.id, "purga_vivo_tope", { dias: String(r.dias), n: { es: r.n === 1 ? "1 operación" : `${r.n} operaciones`, en: r.n === 1 ? "1 operation" : `${r.n} operations` } },
+    { href: `/admin/usuarios/${cuenta}?tab=privacidad`, ref: ["user", cuenta], unaVez: `purga_vivo_tope:${cuenta}` })) === false) malos++;
+  if (malos) throw new Error(`purga_vivo_tope: el aviso al equipo no quedó (${malos})`);
+  return r.n;
+}
+
 /* Las cuentas vencidas: el pedido + 30 días (la persona o el equipo) ya pasó, sin purga completa (sin la marca purged_at); una que falló espera una
    hora. Nunca alguien del equipo activo (se le quita el rol antes, en Sistema › Equipo). */
 export async function purgarVencidas(max = 5): Promise<ResPurga[]> {
@@ -66,6 +82,7 @@ export async function purgarVencidas(max = 5): Promise<ResPurga[]> {
     `select u.id::text from users u
       where u.delete_at is not null and u.delete_at <= now() and u.purged_at is null and u.status <> 'merged'
         and not exists (select 1 from purge_runs p where p.user_id = u.id and (p.ok or p.finished_at > now() - interval '1 hour'))
+        and not (exists (select 1 from purge_runs p where p.user_id = u.id and p.finished_at > now() - interval '1 day') and cuenta_con_vivo(u.id))
         and not exists (select 1 from staff_members s where s.user_id = u.id and s.status = 'active')
         and not (u.id = any($2::uuid[]))
       order by u.delete_at, u.id limit $1`, [max, vistos])).rows, (x) => `cuenta ${x.id}`, async (x) => {
@@ -73,6 +90,7 @@ export async function purgarVencidas(max = 5): Promise<ResPurga[]> {
     // 9l · «Tu cuenta se borró» (L1547): después de la purga la cuenta ya no tiene teléfono; el aviso va al número de ANTES como SMS a un teléfono (cifrado
     // en phone_messages, que ahora se vacía a retener_sms_dias). Una vez: solo cuando esta corrida dejó la purga completa.
     const a = (await db().query<{ tel: string | null; city: string | null; lang: string }>(`select phone as tel, home_city_id as city, coalesce(lang, 'es') as lang from users where id = $1::uuid`, [x.id])).rows[0];
+    await B.uno(`tope ${x.id}`, () => avisarAlTope(x.id)); // si el aviso falla, la tarea lo dice y la purga sigue
     const r = await purgarCuenta(x.id);
     out.push(r);
     if (r.ok && a?.tel) await (await import("../avisos")).avisarTelefono(a.tel, "cuenta_borrada", {}, { ref: ["user", x.id], city: a.city, en: a.lang === "en" }).catch(() => undefined);

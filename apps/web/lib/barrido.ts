@@ -34,12 +34,10 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         import("./fiestas-reservas"), import("./viajes"), import("./solicitudes"), import("./total-escrito"), import("./ayuda"), import("./cobros"), import("./estimados"), import("./noche"), import("./noche-reservas"), import("./edu"), import("./ninos"), import("./ninos-privado"), import("./deporte"), import("./inscripciones"), import("./fe"), import("./inmuebles"), import("./autos"), import("./licencias"), import("./visitas-inm"), import("./comunidad-hilo"), import("./moderacion"), import("./hoy"), import("./tabla"), import("./invitar"), import("./cupones"), import("./avisos"), import("./rsvp"), import("./boletos"), import("./boletos-despues"), import("./espera")]);
       const [cxs, liq, ser, pta, paq, evp, eav] = await Promise.all([import("./evt-cambios"), import("./evt-liquidacion"), import("./evt-series"), import("./puerta"), import("./puerta-paquete"), import("./evento-privado"), import("./evt-avisos")]);
       const T: Tarea[] = [
-        ["citas", () => citas.vencerCitas({})], ["citasSalidas", async () => (await import("./citas-salidas")).barrerSalidas(citas.AVISOS)], ["mesas", () => mesas.vencerMesas({})], ["pedidos", () => pedidos.vencer({})], ["mercado", () => mercado.vencerMercado({})],
+        ["citas", () => citas.vencerCitas({})], ["mesas", () => mesas.vencerMesas({})], ["pedidos", () => pedidos.vencer({})], ["mercado", () => mercado.vencerMercado({})],
         ["apartados", () => apartados.barrerApartados({})], ["layaway", () => layaway.barrerPlanes({})], ["planes", () => planes.barrerPlanes({})], ["rentas", () => rentas.barrerRentas({})],
         ["fiestas", () => fiestas.barrerFiestas({})], ["viajes", () => viajes.barrerViajes({})], ["solicitudes", () => solicitudes.vencerSolicitudes({})], ["emergencias", () => solicitudes.vencerEmergencias({})],
         ["totales", () => totales.vencerTotales()], ["ayudas", () => ayuda.escalarVencidas()],
-        // 22 dic (Citas · salidas) · «No me atendieron» sin respuesta del negocio a tiempo: la cita se cancela y vuelve lo pagado. Y la rebaja acordada a media cita que no se terminó de aplicar.
-        ["citasNoAtendidas", async () => (await import("./citas-no-atendida")).barrerNoAtendidas()], ["ayudaRebajas", async () => (await import("./ayuda-acuerdo")).barrerRebajas()],
         // Fiestas: «Libre este sábado» (filtro y tarjeta) cambia solo cuando cambia el día en la ciudad.
         ["fiestasDia", async () => (await import("./fiestas")).barrerDiaFiestas()],
         // Noche (4na): la tarjeta y los filtros cambian cuando cambia la noche (6 AM) o la fila deja de ser «ahora».

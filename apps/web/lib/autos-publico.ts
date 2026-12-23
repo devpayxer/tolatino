@@ -50,7 +50,7 @@ export async function autosPublica(negocio: string): Promise<AutosPublica | null
   const [C, S, I, L] = await Promise.all([
     // Solo lo que se ve: en el lote o apartado en persona, a la venta, sin ocultar por el equipo y con su total en la puerta.
     db().query<FilaC>(
-      `select i.id::text, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.photos as fotos, v.vin, v.year, v.make, v.model, v.trim_level as trim, v.body, v.miles, v.engine_hours as hours,
+      `select i.id::text, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.photos as fotos, v.vin, v.year, v.make, v.model, v.trim_level as trim, v.body, v.miles, v.engine_hours as hours,
               v.transmission as trans, v.fuel, v.drivetrain as drive, v.title, v.history_report as history, v.history_src as "historySrc", v.pa_inspection as inspeccion, v.warranty,
               v.warranty_months as "wMonths", v.warranty_miles as "wMiles", v.street_legal as street, v.cdl, v.price_cents as price, v.tax_bp as "taxBp", v.tax_cents as tax, v.tags_cents as "tagsC",
               v.doc_fee_cents as "feeC", v.otd_cents as otd, v.est_down_cents as ed, v.est_apr_bp as ea, v.est_months as em, v.est_payment_cents as ep, v.est_total_cents as et,
@@ -60,7 +60,7 @@ export async function autosPublica(negocio: string): Promise<AutosPublica | null
         order by (v.status = 'lot') desc, i.sort, i.id limit ${TOPE_CARROS_FICHA}`, [negocio]),
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     (b.off ?? {}).svc ? Promise.resolve({ rows: [] as SvcAutoPub[] }) : db().query<SvcAutoPub>(
-      `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, i.photos[1] as foto
+      `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, i.photos[1] as foto
          from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and ${CONTROL_OK("i")}
           and coalesce(i.svc_kind, '') not in ('renta', 'venta', 'auto') order by i.sort, i.id`, [negocio]),
     db().query<SelloPub>(

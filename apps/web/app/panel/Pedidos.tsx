@@ -238,7 +238,7 @@ export function pedidoDetalle(c: Ctx): Sec {
   // Delivery: a dónde, cómo se entrega y qué hacer al llegar (Checkout · cómo entregar), y el teléfono del cliente.
   const ENT = x.entrega;
   if (ENT?.cerca) out.push({ type: "rows", k: E2("ENTREGA", "DELIVER TO"), items: [{ icon: "home", t: `${ENT.cerca.zip}${ENT.cerca.mi != null ? ` · ${ENT.cerca.mi} mi` : ""}`,
-    s: x.st === "pend" ? E2("La dirección completa se ve al aceptar.", "The full address shows once you accept.") : E2("La dirección completa solo se ve con el encargo aceptado.", "The full address only shows on an accepted special order."), chev: false, compact: true }] });
+    s: x.st === "pend" ? E2("La dirección completa se ve al aceptar.", "The full address shows once you accept.") : E2("La dirección completa solo se ve mientras el pedido está en curso y hasta un día después de entregarlo.", "The full address only shows while the order is in progress and up to a day after delivery."), chev: false, compact: true }] });
   if (ENT?.to) {
     const AT: Record<string, [string, string]> = { timbre: ["Toca el timbre", "Ring the bell"], noTimbre: ["No toques el timbre", "Don't ring the bell"], llamar: ["Llámame al llegar", "Call me on arrival"], texto: ["Escríbeme al llegar", "Text me on arrival"] };
     out.push({ type: "rows", k: E2("ENTREGA", "DELIVER TO"), items: [

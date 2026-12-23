@@ -13,7 +13,6 @@
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t2.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
-const REALES = require('../lib/ayuda-reales.cjs');
 const { completarPasarela } = require('../lib/pasarela-mentira.cjs');
 const crypto = require('crypto');
 if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
@@ -105,7 +104,7 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
 
   console.log('1 · Boletos: lo devuelto sale del libro');
   const pases = { pasesPronto: () => undefined };
-  const BO = cargar('apps/web/lib/boletos-despues.ts', { './config': { cfgSql: () => '0', valores: async () => ({}) }, './cuenta': { normalizarTelefono: (x) => x }, './db': D,
+  const BO = cargar('apps/web/lib/boletos-despues.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': { cfgSql: () => '0', valores: async () => ({}) }, './cuenta': { normalizarTelefono: (x) => x }, './db': D,
     './evt-comun': { bi: (x) => x?.es ?? '', diaCorto: () => '', dinero: (c) => `$${(c / 100).toFixed(2)}`, hora: () => '', cuandoBi: () => ({ es: '', en: '' }) }, './pagos/pasarela': { pasarela: P }, './pases/pronto': pases, './cobros': cobros,
     './devolucion-consulta': DC, './consulta-pasarela': K, './dinero-alertas': alertas });
   Object.assign(BOS, BO);
@@ -150,7 +149,7 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
   {
     // 9t8 (0207) · La devolución de un patrocinio es una intención (sponsorship_refunds): la que quedó en camino hace más de 23 h se le pregunta a la pasarela
     // (con su dato) o, sin él (como la de esta prueba: anotada antes de 0207), solo alerta; nunca vuelve a Stripe con la llave vieja. Lo demás lo prueba din9t8.
-    const PAT = cargar('apps/web/lib/patrocinio.ts', { './config': { valores: async () => ({}) }, './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './categoria': {}, './dinero-alertas': alertas, './avisos': avisos,
+    const PAT = cargar('apps/web/lib/patrocinio.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': { valores: async () => ({}) }, './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './categoria': {}, './dinero-alertas': alertas, './avisos': avisos,
       './cobro-fuera': { SIN_RESPUESTA: new Set(['red', 'api_error', 'error']) }, './consulta-pasarela': K });
     const cat = (await q1(`select id from categories limit 1`))?.id ?? 'NEG-FOOD';
     const s = (await q1(`insert into sponsorships (business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, refund_cents, refund_days, refund_motive, ended_at)
@@ -176,11 +175,10 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
 
   console.log('3 · Ayuda de la cita: llave del caso y lo devuelto una vez');
   const XB = await datos('NEG-BELL');
-  const AY = cargar('apps/web/lib/ayuda-cita.ts', { './ayuda-acuerdo': REALES.acuerdo(D, cobros), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
+  const AY = cargar('apps/web/lib/ayuda-cita.ts', { './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
     './ayuda': { escalarVencidas: async () => undefined }, './ayuda-estafa': { esEstafa: () => false, pausarPorAyuda: async () => undefined }, './avisos': avisos });
   async function ayuda() {
     const c = await cobro(XB, 3000, { num: `C-${++NUM}`, kind: 'appointment', pkind: 'deposit' });
-    await db.query(`update operations set status = 'done', done_at = now() where id = $1::bigint`, [c.op]); // 22 dic (S4): con la cita abierta la Ayuda ya no devuelve
     const h = (await q1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, amount_cents, status) values ($1, $2::bigint, $3, 'hzl', $4, 'cobro', 'devolver', 2000, 'open') returning id::text`, [`H-${c.num}`, c.op, XB.b, XB.u])).id;
     return { ...c, h };
   }
@@ -304,7 +302,7 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
     await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '4242', '12/30')`, [X.u, pm]);
     const PS = completarPasarela({ ...P, intento: async () => null, liberar: async () => ({ ok: true }), cliente: async () => null,
       cobrarDirecto: async () => { await db.query(`insert into subscriptions (business_id, status, courtesy_until, courtesy_reason) values ($1, 'courtesy', now() + interval '30 days', 'prueba') on conflict (business_id) do update set status = 'courtesy', courtesy_until = now() + interval '30 days'`, [b]); return { ok: true, id: `pi_fake_pro_${b}` }; } }, D);
-    const SU = cargar('apps/web/lib/suscripcion.ts', { './db': D, './pagos/pasarela': { pasarela: PS, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30 }, './avisos': avisos, './correo/recibos': { reciboPro: async () => undefined }, './dinero-alertas': alertas });
+    const SU = cargar('apps/web/lib/suscripcion.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D, './pagos/pasarela': { pasarela: PS, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30 }, './avisos': avisos, './correo/recibos': { reciboPro: async () => undefined }, './dinero-alertas': alertas });
     avisados.length = 0;
     const r = await SU.seguirConPro(b, X.u, pm, 'month');
     const s = await q1(`select status from subscriptions where business_id = $1`, [b]);

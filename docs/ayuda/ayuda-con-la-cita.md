@@ -27,14 +27,11 @@ Hoy («Ayuda con citas · responde en 24 h») y el detalle de la cita, Super Adm
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| La cita todavía no pasa (y no es uno de los dos casos de abajo) | «La ayuda se pide cuando la cita ya pasó.» |
+| La cita todavía no pasa | «La ayuda se pide cuando la cita ya pasó.» |
 | Pasaron más de 7 días | «La ayuda con una cita se pide hasta 7 días después.» |
 | Cita cancelada, vencida o no llegó, con depósito | Solo se puede preguntar por el depósito u otra cosa. |
 | Cita cancelada sin depósito | No hay ayuda (no hubo cita ni cobro): Mensaje o Llamar. |
-| Auto y Hogar: la cita está en marcha (van en camino, están en tu casa o tu carro está en el taller) | Se puede pedir ayuda. Todavía no se devuelve dinero: si el negocio (o To'Latino) acepta una rebaja, queda **acordada** y se aplica sola al cerrar la cita. Se cobra menos y, si ya pagaste más que el total rebajado, la diferencia vuelve a tu tarjeta. |
-| Había una rebaja acordada y la cita se canceló o no se dio | Lo acordado ya no vale: se aplica la regla de la cancelación. |
-| Llegaste al local y no te atendieron | Desde 30 minutos después de tu hora (To'Latino puede ajustar ese número), si el negocio no empezó tu cita: **No me atendieron**. Si el negocio lo acepta, o no contesta en su plazo, la cita queda cancelada y vuelve a tu tarjeta todo lo que pagaste en la app. Si dice que no, puedes pedir que To'Latino la revise. No aplica a citas a domicilio. |
-| Ya hay una solicitud | La página muestra su estado; una por cita. Si la abriste antes de que la cita terminara, después la puedes **ampliar una vez** (motivo, texto, monto y fotos nuevas), hasta 7 días después. Se guardan las dos versiones y el plazo del negocio vuelve a contar. |
+| Ya hay una solicitud | La página muestra su estado; una por cita. |
 | Más de 5 solicitudes en 24 horas (To’Latino puede ajustar ese número; un reporte de seguridad nunca se frena) | «Abriste muchas solicitudes hoy. Prueba mañana.» |
 | El negocio acepta una devolución sin depósito pagado | Se arregla en el local; la persona lo ve así. |
 | El negocio propone más que el depósito | No deja: «A su tarjeta puedes devolver hasta $X (el depósito)». |
@@ -76,14 +73,11 @@ con la cita.
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| The appointment has not happened yet (and it is not one of the two cases below) | «Help can be asked once the booking is over.» |
+| The appointment has not happened yet | «Help can be asked once the booking is over.» |
 | More than 7 days have passed | «Booking help can be asked up to 7 days after.» |
 | Appointment canceled, expired or no-show, with a deposit | You can only ask about the deposit or something else. |
 | Appointment canceled with no deposit | No help (there was no appointment or charge): Message or Call. |
-| Auto and Home: the appointment is under way (they are on the way, at your home, or your car is at the shop) | You can ask for help. No money is refunded yet: if the business (or To'Latino) accepts a reduction, it is **agreed** and applied by itself when the appointment closes. You are charged less and, if you already paid more than the reduced total, the difference goes back to your card. |
-| There was an agreed reduction and the appointment was canceled or did not happen | What was agreed no longer stands: the cancellation rule applies. |
-| You went to the business and nobody saw you | From 30 minutes after your time (To'Latino can adjust that number), if the business has not started your appointment: **They did not see me**. If the business accepts it, or does not reply in time, the appointment is canceled and everything you paid in the app goes back to your card. If it says no, you can ask To'Latino to review it. It does not apply to appointments at your home. |
-| There is already a request | The page shows its status; one per appointment. If you opened it before the appointment ended, you can **add to it once** afterwards (new reason, text, amount and photos), up to 7 days after. Both versions are kept and the business's time to reply starts again. |
+| There is already a request | The page shows its status; one per appointment. |
 | More than 5 requests in 24 hours (To’Latino can adjust that number; a safety report is never blocked) | «You opened many requests today. Try tomorrow.» |
 | The business accepts a refund with no deposit paid | It is settled at the business; the client sees it that way. |
 | The business proposes more than the deposit | It will not let it: «You can refund up to $X (the deposit) to their card». |

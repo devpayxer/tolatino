@@ -52,7 +52,7 @@ async function hastaD1(p, capturas, pre) {
   await Q.getByText('Atiendes las 24 horas', { exact: true }).click(); await Q.getByText('Vendes piezas', { exact: true }).click();
   if (capturas) await foto(p, pre + '2-preguntas-perfil', '[data-screen-label="ONB-NEG-C1 · datos de tu especialidad"]');
   await seguir(p); await p.locator('[data-screen-label^="ONB-NEG-D1"]').first().waitFor({ timeout: 20000 });
-  await p.getByText('PRECIO DESPUÉS').first().waitFor({ timeout: 15000 });
+  await p.getByText('PON EL PRECIO DESPUÉS').first().waitFor({ timeout: 15000 });
   if (capturas) await foto(p, pre + '3-servicios-sugeridos', '[data-screen-label^="ONB-NEG-D1"]');
 }
 

@@ -60,6 +60,8 @@ _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu
 | Delivery: el pedido pasa de «gratis desde» | El envío sale $0.00 («Envío gratis»). |
 | Delivery: después del último delivery del día o To'Latino pausó el delivery | Solo se ofrece Pickup. |
 | Delivery: el negocio marca «Salió en camino» | Ves «En camino»; ya no se cancela desde la app (llama al negocio). |
+| El negocio cocina en su casa | Su dirección exacta te llega cuando acepta tu pedido y sigue ahí hasta un día después de recogerlo. |
+| Escribes un teléfono, un correo o un enlace en la nota del pedido | No se envía: quítalo de la nota. El negocio ya tiene cómo contactarte cuando acepta. |
 
 **El techo de Free** (los 10 pedidos, citas o solicitudes en línea al mes) es el de hoy: To'Latino lo fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
 
@@ -144,6 +146,8 @@ no la pantalla: si algo cambió mientras pagabas, te lo dice y el pedido no sale
 | Delivery: the order goes over «free from» | The delivery fee shows $0.00 («Free delivery»). |
 | Delivery: after the day's last delivery or To'Latino paused delivery | Only Pickup is offered. |
 | Delivery: the business marks «Out for delivery» | You see «On its way»; it can no longer be canceled from the app (call the business). |
+| The business cooks at home | You get the exact address once they accept your order, and it stays there until a day after pickup. |
+| You type a phone number, email or link in the order note | It won't send: take it out of the note. The business can reach you once it accepts. |
 
 **The Free ceiling** (the 10 online orders, appointments or requests a month) is today's: To'Latino sets it in its Configuration and the screen always says the one
 that applies at that moment.

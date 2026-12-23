@@ -168,8 +168,6 @@ urgente con el equipo.
 
 **H-1a lleva también la DS (22 dic): lo que sobre del depósito vuelve a la tarjeta** (Auto y Hogar). Es dinero: guardián, «al revés» y dos miradas. Lista de comprobaciones: (1) la comisión vuelve en proporción; (2) una devolución parcial de antes se descuenta; (3) con una disputa abierta no se devuelve dos veces; (4) cerrar dos veces no devuelve dos veces; (5) el recibo lo dice; (6) el texto que hoy dice que el depósito se queda cambia en la misma subida que la regla, no antes; (7) una cita ya en curso cuando entre no recibe peor trato que el que se le dijo; (8) «no había nadie», «no llegó» y cancelar tarde siguen igual; (9) aviso en el panel al configurar «se cotiza» con depósito y sin cargo de visita.
 
-**H-5 y la decisión EB (23 dic; la construye Productos en «lo vivo», subida 2):** la visita ya pagada de un plan vuelve sola a la tarjeta si el negocio no está dando servicio y no la marcó hecha en 48 horas. H-5 usa esa misma función de `planes.ts`, que parte de un cobro concreto, y no crea otro camino de devolución. Una visita repuesta (`details.repuesta` / `details.repone`, de «salidas») es del mismo cobro que la perdida.
-
 **Total: 65 a 81 horas de trabajo y cerca del 162 % de los tokens de una semana**, más las dos subidas previas de Auto y Hogar (9 a 12 horas, 20 a 23 %). Las horas salen de lo que tardaron los últimos
 mandatos; el porcentaje es una estimación. Lo que manda el calendario son los tokens y los turnos de subida con Comida: **unas dos semanas de reloj**.
 

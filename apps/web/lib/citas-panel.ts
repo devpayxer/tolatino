@@ -13,7 +13,7 @@ import { cantidadMedidaDe, type Unidad } from "./oficios-texto";
 /* Citas en el panel del negocio (Panel v2 · reqRow/detBlocks k='cita', Hoy y Clientes). El servidor decide el estado:
    antes de leer se vencen las que nadie contestó. Con sillas rentadas cada barbero ve las suyas y el dueño todas. */
 type Bi = { es: string; en: string };
-export type StCita = "seg" | "pend" | "ok" | "alt" | "in" | "road" | "work" | "ready" | "est" | "xtra" | "done" | "nos" | "no" | "exp" | "sm" | "cx"; // sm: nadie la marcó (22 dic) · road/work/ready: Auto y Hogar (4c)
+export type StCita = "seg" | "pend" | "ok" | "alt" | "in" | "road" | "work" | "ready" | "est" | "xtra" | "done" | "nos" | "no" | "exp" | "cx"; // road/work/ready: Auto y Hogar (4c)
 export type FilaCita = {
   numero: string; who: string; svc: Bi; ymd: string; dia: number; m: number; dur: number; st: StCita; con: string | null; dep: number; chg: boolean; late: number | null; hace: number;
   rubro: "auto" | "hogar" | null; // obligatorio: un campo opcional se pierde en silencio al copiar fila por fila
@@ -24,7 +24,7 @@ export type FiltroCita = "all" | "pend" | "cur" | "done" | "no";
 const ST = `case when o.status = 'pending' and o.status_detail = 'seg' then 'seg' when o.status = 'pending' then 'pend' when o.status = 'change_proposed' then 'alt'
                  when o.status = 'confirmed' and o.status_detail in ('live', 'in') then 'in' when o.status = 'confirmed' and o.status_detail in ('road', 'work', 'ready', 'est', 'xtra') then o.status_detail when o.status = 'confirmed' then 'ok'
                  when o.status = 'done' and o.status_detail = 'noshow' then 'nos' when o.status = 'done' then 'done'
-                 when o.status = 'declined' then 'no' when o.status = 'expired' and o.status_detail = 'sinmarcar' then 'sm' when o.status = 'expired' then 'exp' else 'cx' end`;
+                 when o.status = 'declined' then 'no' when o.status = 'expired' then 'exp' else 'cx' end`;
 const COLS = `o.number as numero, trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')) as who, coalesce(o.details->'svc', '{"es":"","en":""}'::jsonb) as svc,
               (o.scheduled_at at time zone c.timezone)::date::text as ymd, ((o.scheduled_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int as dia,
               (extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int as m, coalesce(o.duration_min, 30) as dur,

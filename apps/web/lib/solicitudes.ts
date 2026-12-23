@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { cfgSql, valor, valores } from "./config";
+import { puedeEmpezarNuevo, sinParte, textoParte } from "./partes-vivas";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { PAUSA_COT } from "./modulo-pausa";
 import { horasTxt } from "./plazo-txt";
@@ -212,6 +213,7 @@ export async function responderSolicitud(negocio: string, numero: string, actorI
     if (!t || t.mode === "em" || t.mode === "pz") return no("Esa solicitud no existe.", "That request does not exist.");
     if (t.st === "expired") return no("Pasó el plazo para responder.", "The time to reply has passed.");
     if (t.st !== "sent" || !["sent", "answered"].includes(t.rst)) return no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen.");
+    if (que !== "no") { const pn = await puedeEmpezarNuevo({ negocio, persona: t.uid }, c); if (!pn.ok) return { ok: false, msg: textoParte(pn.parte, "negocio") }; } // Decisión DE · mandar un precio es empezar algo nuevo
     const reply = que === "no" ? { nota } : { lo, hi, inc: lim(f.inc), chg: lim(f.chg), nota, visita, dias: f.dias ? String(f.dias).slice(0, 20) : null };
     await c.query(`update request_targets set status = $2, reply = $3::jsonb, answered_at = now(), answered_by = $4 where id = $1::bigint`, [t.tid, que, JSON.stringify(reply), actorId]);
     await c.query(`update service_requests set status = 'answered', valid_until = coalesce(valid_until, now() + interval '7 days'), updated_at = now() where id = $1::bigint and status = 'sent'`, [t.rid]);
@@ -255,6 +257,7 @@ async function responderPieza(negocio: string, numero: string, actorId: string, 
     if (!t || t.mode !== "pz") return no("Esa solicitud no existe.", "That request does not exist.");
     if (t.st === "expired") return no("Pasó el plazo para responder.", "The time to reply has passed.");
     if (t.st !== "sent" || !["sent", "answered"].includes(t.rst)) return no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen.");
+    if (que !== "no") { const pn = await puedeEmpezarNuevo({ negocio, persona: t.uid }, c); if (!pn.ok) return { ok: false, msg: textoParte(pn.parte, "negocio") }; } // Decisión DE · mandar un precio es empezar algo nuevo
     const vale = que !== "no";
     await c.query(`update request_targets set status = $2, answered_at = now(), answered_by = $4,
                      reply = case when $5::boolean then jsonb_set($3::jsonb, '{hasta}', to_jsonb(now() + make_interval(hours => ${cfgSql("sol_pz_vale_h")}))) else $3::jsonb end
@@ -1245,6 +1248,7 @@ export async function aceptarEm(negocio: string, numero: string, actorId: string
     const t = (await c.query<{ rid: string; tid: string; item: string; st: string }>(
       `select r.id::text as rid, t.id::text as tid, t.item_id::text as item, t.status as st from request_targets t join service_requests r on r.id = t.request_id where t.business_id = $1 and r.number = $2 and r.mode = 'em'`, [negocio, numero])).rows[0];
     if (!t) return no("Esa emergencia no existe.", "That emergency does not exist.");
+    const pn = await puedeEmpezarNuevo({ negocio }, c); if (!pn.ok) return { ok: false, msg: textoParte(pn.parte, "negocio") }; // Decisión DE
     const gana = (await c.query<{ uid: string; home: string | null; veh: string | null; form: Record<string, unknown>; city: string; rubro: RubroEm }>(
       `update service_requests set accepted_business_id = $2, accepted_at = now(), status = 'taken', updated_at = now()
         where id = $1::bigint and accepted_business_id is null and status = 'sent' and respond_by > now()
@@ -1301,7 +1305,7 @@ export async function aceptarEm(negocio: string, numero: string, actorId: string
     const nb = (await c.query<{ n: string }>(`select name as n from businesses where id = $1`, [negocio])).rows[0]!.n;
     aviso = { uid: gana.uid, negocio: nb, eta: it.eta, otros };
     return { ok: true, cita };
-  });
+  }).catch(sinParte("negocio")); // Decisión DE
   if (r.ok && aviso) {
     const a = aviso as { uid: string; negocio: string; eta: number; otros: string[] }, av = await import("./avisos");
     await av.avisar(a.uid, "em_ok", { negocio: a.negocio, eta: String(a.eta) }, { href: `/cita/${r.cita}`, ref: ["appointment", r.cita] });
