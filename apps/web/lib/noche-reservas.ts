@@ -1,4 +1,5 @@
 import "server-only";
+import { soloLectura } from "./vista-equipo";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO, DE_LA_OPERACION } from "./visible-publico";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
@@ -634,7 +635,8 @@ export async function nocheHoy(negocio: string): Promise<{ esperan: FilaNoche[];
   const C = (await db().query<{ d: string; item: string; n: number }>(
     `select night_date::text as d, details->>'item' as item, count(*)::int as n from operations where business_id = $1 and kind = 'night' and status = any($2::text[]) and night_date >= $3::date group by 1, 2`, [negocio, VIVAS, x.hoy])).rows;
   const vivas = (n: string, item: string) => C.find((z) => z.d === n && z.item === item)?.n ?? 0;
-  const F = R.map(({ item, tables, ...z }) => ({ ...z, cupo: z.k === "lista" ? null : Math.max(0, tables - vivas(z.night, item)) }));
+  // La nota de la persona es para el local: en la vista del equipo no sale (como en Pedidos).
+  const F = R.map(({ item, tables, ...z }) => ({ ...z, nota: soloLectura() ? null : z.nota, cupo: z.k === "lista" ? null : Math.max(0, tables - vivas(z.night, item)) }));
   return { esperan: F.filter((z) => z.st === "pending" || z.st === "change_proposed"), mesas: F.filter((z) => z.esHoy && z.k !== "lista" && (z.st === "confirmed" || z.st === "done")),
     lista: F.filter((z) => z.esHoy && z.k === "lista" && (z.st === "confirmed" || z.st === "done")), hoy: x.hoy, nowN: x.ahoraN };
 }
