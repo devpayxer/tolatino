@@ -19,7 +19,7 @@ import { cambiaIgual, MOT_CAMBIO, MOT_CLIENTE, MOT_OFICINA, totalPro, usd, type 
 type Bi = { es: string; en: string };
 const NUM = /^C-\d{1,10}$/;
 export type Extra = { name: Bi; cents: number };
-export type TotalVista = { version: number; fee: number; gov: number; credit: number; hours: string | null; extras: Extra[]; note: Bi | null; total: number; status: string; vence: string; aceptado: string | null; extrasOk: number[]; kept: number; motivo: MotCambio | null };
+export type TotalVista = { version: number; fee: number; gov: number; credit: number; hours: string | null; extras: Extra[]; note: Bi | null; total: number; status: string; vence: Bi; aceptado: Bi | null; extrasOk: number[]; kept: number; motivo: MotCambio | null };
 export type TotalDe = TotalVista & { cambio: TotalVista | null };
 type Res = { ok: true } | { ok: false; msg: Bi };
 const no = (es: string, en: string): Res => ({ ok: false, msg: { es, en } });
@@ -30,7 +30,8 @@ const NO_PARTE = no("No se puede reabrir: la oficina o el cliente ya no están a
 export async function totalDe(opId: string, c?: PoolClient): Promise<TotalDe | null> {
   const L = (await (c ?? db()).query<TotalVista>(
     `select t.version, t.fee_cents as fee, t.gov_cents as gov, t.credit_cents as credit, t.hours, t.extras, t.note, t.total_cents as total, t.status, t.kept, t.change_reason as motivo,
-            to_char(t.valid_until at time zone ci.timezone, 'FMDD/FMMM/YYYY') as vence, to_char(t.accepted_at at time zone ci.timezone, 'FMDD/FMMM/YYYY FMHH12:MI AM') as aceptado,
+            jsonb_build_object('es', to_char(t.valid_until at time zone ci.timezone, 'FMDD/FMMM/YYYY'), 'en', to_char(t.valid_until at time zone ci.timezone, 'FMMM/FMDD/YYYY')) as vence,
+            case when t.accepted_at is not null then jsonb_build_object('es', to_char(t.accepted_at at time zone ci.timezone, 'FMDD/FMMM/YYYY FMHH12:MI AM'), 'en', to_char(t.accepted_at at time zone ci.timezone, 'FMMM/FMDD/YYYY FMHH12:MI AM')) end as aceptado,
             coalesce(t.accepted_extras, '{}') as "extrasOk"
        from written_totals t join cities ci on ci.id = t.city_id where t.operation_id = $1::bigint and t.status <> 'superseded' order by t.version desc`, [opId])).rows;
   const v = L.find((t) => t.status === "accepted") ?? L[0];

@@ -106,7 +106,10 @@ async function enFila(biz, a, b) {
     evento(f6, 'consulted', 6); evento(f8, 'consulted', 8); evento(f31, 'consulted', 31); evento(hv, 'consulted', 90); sql(`update operations set updated_at = now() - interval '90 days' where number = '${hv}'`);
     await barrido('totales'); await barrido('totales');
     ok(avisos(f6, 'biz_pro_falta') === 0 && avisos(f8, 'biz_pro_falta') === 1 && est(f8) === 'confirmed|consulted|', 'a los 6 días nada; a los 8, un solo aviso a la oficina');
-    ok(sql(`select (near_enc is null and close_code is null and purge_at is not null)::text from op_private where operation_id = ${deOp(viejo)}`) === 'true', 'cumplido su plazo, el motivo y la fecha se borran aunque no hubiera situación marcada');
+    // El borrado de lo privado corre a lo sumo una vez por minuto: se espera (hasta 80 s) a que pase, con vueltas reales del barrido.
+    const borrado = () => sql(`select (near_enc is null and close_code is null and purge_at is not null)::text from op_private where operation_id = ${deOp(viejo)}`) === 'true';
+    for (let i = 0; i < 40 && !borrado(); i++) { await Ana.p.goto(B + `/cita/${viejo}`); await espera(2000); }
+    ok(borrado(), 'cumplido su plazo, el motivo y la fecha se borran aunque no hubiera situación marcada');
     ok(est(f31) === 'done|sintotal|' && avisos(f31, 'pro_sintotal') === 1 && avisos(f31, 'biz_pro_sintotal') >= 1 && avisos(f31, 'pro_terminado') === 0, 'a los 31 se cierra sin total, con aviso a los dos y sin decir «terminado»');
     ok(est(hv) !== 'done|sintotal|', 'un caso contratado no se cierra nunca solo');
 
@@ -167,16 +170,17 @@ async function enFila(biz, a, b) {
       const t = (a, b) => (l === 'es' ? a : b); for (const p of [Ana.p, Dora.p, dsk, anaD]) await idioma(p, l);
       for (const [p, z] of [[Ana.p, 'm'], [anaD, 'd']]) {
         await p.goto(B + `/cita/${scr}`); await p.getByText(t('Te proponen otro total', 'They propose a new total')).first().waitFor(); const W = await p.locator('body').innerText();
-        if (!W.includes('$950') || !W.includes('$1,050')) throw new Error('ASSERT los dos totales a la vista: ' + W.replace(/\s+/g, ' ').slice(0, 900)); await p.screenshot({ path: `${CAP}pro1-cambio-${z}-${l}.png`, fullPage: true });
-        await p.goto(B + `/cita/${dejado}`); await p.getByText(t('La oficina no puede seguir', 'The office cannot continue')).first().waitFor(); await p.screenshot({ path: `${CAP}pro1-nosigue-${z}-${l}.png`, fullPage: true });
-        await p.goto(B + `/cita/${falta}`); await p.getByRole('button', { name: t('Cerrar mi consulta', 'Close my consultation') }).first().click(); await p.getByRole('button', { name: t('Sí, cerrar', 'Yes, close it') }).first().waitFor(); await p.screenshot({ path: `${CAP}pro1-cerrar-${z}-${l}.png`, fullPage: true });
+        if (!W.includes('$950') || !W.includes('$1,050')) throw new Error('ASSERT los dos totales a la vista: ' + W.replace(/\s+/g, ' ').slice(0, 900)); await espera(700); await p.screenshot({ path: `${CAP}pro1-cambio-${z}-${l}.png`, fullPage: true });
+        const cad = sql(`select to_char(valid_until at time zone 'America/New_York', '${l === 'es' ? 'FMDD/FMMM' : 'FMMM/FMDD'}/YYYY') from written_totals where operation_id = ${deOp(scr)} and status = 'sent'`); if (!W.toUpperCase().includes(cad)) throw new Error(`ASSERT la fecha del total en ${l}: ${cad}`);
+        await p.goto(B + `/cita/${dejado}`); await p.getByText(t('La oficina no puede seguir', 'The office cannot continue')).first().waitFor(); await espera(700); await p.screenshot({ path: `${CAP}pro1-nosigue-${z}-${l}.png`, fullPage: true });
+        await p.goto(B + `/cita/${falta}`); await p.getByRole('button', { name: t('Cerrar mi consulta', 'Close my consultation') }).first().click(); await p.getByRole('button', { name: t('Sí, cerrar', 'Yes, close it') }).first().waitFor(); await espera(700); await p.screenshot({ path: `${CAP}pro1-cerrar-${z}-${l}.png`, fullPage: true });
       }
       for (const [p, z] of [[Dora.p, 'm'], [dsk, 'd']]) {
-        await p.goto(B + `/panel/${N.id}/hoy?det=cita:${scr}`); await detalleOPagina(p).getByRole('button', { name: t('Retirar el cambio', 'Withdraw the change') }).first().waitFor(); await p.screenshot({ path: `${CAP}pro1-panel-cambio-${z}-${l}.png`, fullPage: true });
-        await detalleOPagina(p).getByRole('button', { name: t('No puedo seguir', 'I cannot continue') }).first().click(); await detalleOPagina(p).getByText(t('¿POR QUÉ?', 'WHY?'), { exact: true }).first().waitFor(); await p.screenshot({ path: `${CAP}pro1-panel-nopuedo-${z}-${l}.png`, fullPage: true });
+        await p.goto(B + `/panel/${N.id}/hoy?det=cita:${scr}`); await detalleOPagina(p).getByRole('button', { name: t('Retirar el cambio', 'Withdraw the change') }).first().waitFor(); await espera(700); await p.screenshot({ path: `${CAP}pro1-panel-cambio-${z}-${l}.png`, fullPage: true });
+        await detalleOPagina(p).getByRole('button', { name: t('No puedo seguir', 'I cannot continue') }).first().click(); await detalleOPagina(p).getByText(t('¿POR QUÉ?', 'WHY?'), { exact: true }).first().waitFor(); await espera(700); await p.screenshot({ path: `${CAP}pro1-panel-nopuedo-${z}-${l}.png`, fullPage: true });
         await p.goto(B + `/panel/${N.id}/hoy?det=cita:${falta}`); await detalleOPagina(p).getByLabel(t('TU HONORARIO', 'YOUR FEE'), { exact: true }).first().fill('500'); await detalleOPagina(p).getByLabel(t('TARIFA DEL GOBIERNO · APARTE · OPCIONAL', 'GOVERNMENT FEE · SEPARATE · OPTIONAL'), { exact: true }).first().fill('465');
-        await detalleOPagina(p).getByText(/: \$890 \(/).first().waitFor(); await p.screenshot({ path: `${CAP}pro1-panel-total-${z}-${l}.png`, fullPage: true });
-        await p.goto(B + `/panel/${N.id}/hoy?det=cita:${cierreCliente}`); await detalleOPagina(p).getByText(t('LA CERRÓ', 'CLOSED BY'), { exact: true }).first().waitFor(); await p.screenshot({ path: `${CAP}pro1-panel-cerrada-${z}-${l}.png`, fullPage: true });
+        await detalleOPagina(p).getByText(/: \$890 \(/).first().waitFor(); await espera(700); await p.screenshot({ path: `${CAP}pro1-panel-total-${z}-${l}.png`, fullPage: true });
+        await p.goto(B + `/panel/${N.id}/hoy?det=cita:${cierreCliente}`); await detalleOPagina(p).getByText(t('LA CERRÓ', 'CLOSED BY'), { exact: true }).first().waitFor(); await espera(700); await p.screenshot({ path: `${CAP}pro1-panel-cerrada-${z}-${l}.png`, fullPage: true });
       }
     }
     ok(true, 'cambio, «no puede seguir», cerrar, y el panel: teléfono y computadora, ES y EN; la vista previa del panel también dice $890');
