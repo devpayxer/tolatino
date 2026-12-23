@@ -275,8 +275,8 @@ export async function staffPagina(id: string, memberId: string, quitar: boolean,
   return hacer(id, "retirar", motivo, async (c, s, b, m) => {
     const r = await c.query(
       `update business_members set hidden_by_admin = case when $3 then now() else null end, hidden_reason = case when $3 then $4 else null end, hidden_cause = $5, updated_at = now()
-        where id = $2::uuid and business_id = $1 and status = 'active' and kind <> 'owner'`, [b.id, memberId, quitar, m, k]);
-    if (!r.rowCount) return E2("Esa persona no está en el equipo.", "That person is not on the team.");
+        where id = $2::uuid and business_id = $1 and status = 'active' and kind <> 'owner' and (hidden_by_admin is null) = $3`, [b.id, memberId, quitar, m, k]);
+    if (!r.rowCount) return E2("Esa persona ya no está en el equipo, o ya quedó como pides. Actualiza la pantalla.", "That person is no longer on the team, or is already how you want it. Refresh the screen.");
     await auditar(c, { actor: s.id, action: quitar ? "negocio.staff.quitar" : "negocio.staff.mostrar", targetKind: "business", targetId: b.id, city: b.city_id, before: { persona: memberId, sale: quitar }, after: { persona: memberId, sale: !quitar, ...(k ? { causa: k } : {}) }, reason: m });
     return null;
   }, quitar ? E2("Quitada de la página. El dueño ve el motivo en su panel.", "Removed from the page. The owner sees the reason in their panel.") : E2("Se ve otra vez en la ficha.", "It shows again on the listing."));

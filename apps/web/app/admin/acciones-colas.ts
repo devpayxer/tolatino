@@ -308,7 +308,8 @@ export async function decidirNuevo(id: string, accion: "ok" | "ocultar", motivo:
     if (typeof q === "string") return q;
     if (q.queue !== "nuevo") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
     if (accion === "ocultar") {
-      await c.query(`update businesses set status = 'hidden', status_reason = $2, status_at = now(), status_by = $3, hidden_cause = $4, updated_at = now() where id = $1 and status = 'active'`, [q.business_id, m, s.id, k]);
+      const u = await c.query(`update businesses set status = 'hidden', status_reason = $2, status_at = now(), status_by = $3, hidden_cause = $4, updated_at = now() where id = $1 and status = 'active'`, [q.business_id, m, s.id, k]);
+      if (!u.rowCount) return E2("Ese negocio ya no está a la vista: míralo en su 360° y cierra este caso con «Todo bien».", "That business is no longer visible: check its 360° and close this case with “All good”.");
       await auditar(c, { actor: s.id, action: "negocio.ocultar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { estado: "visible" }, after: { estado: "oculto", causa: k }, reason: m });
     } else {
       await auditar(c, { actor: s.id, action: "negocio.revisado", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { revision: "nuevo" }, after: { revision: "revisado" }, reason: m });
@@ -1104,7 +1105,7 @@ export async function decidirEstafa(id: string, accion: "sancion" | "sin_accion"
     const item = accion === "sancion" ? await E.sancionarPorAyuda(c, h.id, s.id, m) : await E.reanudarPausa(c, h.id, s.id, m);
     await c.query(`update help_requests set status = 'resolved', resolution = $2, resolved_at = now(), resolved_by = $3, closed_by = 'admin', updated_at = now() where id = $1::bigint`, [h.id, m, s.id]);
     await cerrar(c, q, s, accion === "sancion" ? "sancion" : "sin_accion", m);
-    await auditar(c, { actor: s.id, action: accion === "sancion" ? "estafa.sancionar" : "estafa.sin_accion", targetKind: "business", targetId: q.business_id ?? "", city: q.city_id, before: { solicitud: h.number, caso: "abierto" }, after: { caso: accion === "sancion" ? "sanción: advertencia y anuncio retirado" : "sin acción", anuncio: item ?? "—" }, reason: m });
+    await auditar(c, { actor: s.id, action: accion === "sancion" ? "estafa.sancionar" : "estafa.sin_accion", targetKind: "business", targetId: q.business_id ?? "", city: q.city_id, before: { solicitud: h.number, caso: "abierto" }, after: { caso: accion === "sancion" ? "sanción: advertencia y anuncio retirado" : "sin acción", anuncio: item ?? "—", ...(accion === "sancion" && item ? { causa: "seguridad" } : {}) }, reason: m });
     return `ok|${h.number}|${q.business_id ?? ""}|${item ?? ""}`;
   });
   if (!r.startsWith("ok|")) return no(r);
@@ -1169,7 +1170,7 @@ export async function decidirVivienda(id: string, accion: "confirmar" | "rechaza
       const V = await (await import("@/lib/vivienda-cola")).revisarMayores(c, q.business_id, q.subject_id, accion === "confirmar", m, s.id, visto);
       if (!V.ok) return V.cambio ? E2("La propiedad cambió desde que la abriste. Ábrela otra vez y revisa lo nuevo.", "The property changed since you opened it. Open it again and review what is new.") : V.error;
       nombre = V.nombre;
-      await auditar(c, { actor: s.id, action: accion === "confirmar" ? "inm.mayores.confirmar" : "inm.mayores.rechazar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { propiedad: V.nombre, mayores: "por revisar" }, after: { mayores: accion === "confirmar" ? "confirmada" : "no confirmada" }, reason: m });
+      await auditar(c, { actor: s.id, action: accion === "confirmar" ? "inm.mayores.confirmar" : "inm.mayores.rechazar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { propiedad: V.nombre, mayores: "por revisar" }, after: accion === "confirmar" ? { mayores: "confirmada" } : { mayores: "no confirmada", causa: "otra" }, reason: m });
     } else {
       if (accion === "advertir") await c.query(`insert into sanctions (target_kind, target_id, city_id, kind, reason, by_staff) values ('business', $1, $2, 'adv', $3, $4)`, [q.business_id, q.city_id, `Vivienda justa: ${m}`.slice(0, 500), s.id]);
       await cerrar(c, q, s, accion, m);

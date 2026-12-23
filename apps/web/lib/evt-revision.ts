@@ -1,5 +1,5 @@
 import "server-only";
-import type { CausaOculto } from "./causa-oculto";
+import { FALTA_CAUSA, type CausaOculto } from "./causa-oculto";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
 import { RUTA_AVISO } from "./apelaciones";
@@ -85,6 +85,7 @@ export async function ocultarEvento(s: Staff, id: string, ocultar: boolean, moti
   const m = motivo.trim().slice(0, 500);
   if (m.length < 3) return { err: "Escribe el motivo." };
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (ocultar && !causa) return { err: FALTA_CAUSA(E2) };
   const r = await tx(async (c): Promise<R & { neg?: string; t?: string }> => {
     const e = await filaEvento(c, id, null, true);
     if (!e || (s.cities.length && !s.cities.includes(e.city_id))) return { err: "Ese evento no existe." };

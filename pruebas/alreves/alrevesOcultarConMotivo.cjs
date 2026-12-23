@@ -13,6 +13,10 @@ const casos = [
   ['apps/web/lib/ayuda-estafa.ts', "hidden_cause = 'seguridad', ", '', 'una estafa confirmada queda sin causa'],
   ['apps/web/lib/causa-oculto.ts', 'items: [', 'ini: "otra", items: [', 'la causa viene marcada', 'e2e'],
   ['apps/web/lib/causa-oculto.ts', 'x === "seguridad" || x === "otra" ? x : null', 'x as CausaOculto', 'cualquier valor vale', 'e2e-sola'],
+  ['apps/web/app/admin/acciones-negocios.ts', 'if (quitar && !k) return no(FALTA_CAUSA(E2));', '', 'una persona se quita sin causa', 'e2e'],
+  ['apps/web/app/admin/acciones-negocios.ts', 'if (estado === "hidden" && !k) return no(FALTA_CAUSA(E2));', 'if (false && !k) return no(FALTA_CAUSA(E2));', 'la condición de la causa no se cumple nunca'],
+  ['apps/web/app/admin/acciones-negocios.ts', 'else null end, hidden_cause = $5, updated_at', 'else null end, updated_at', 'una persona se quita sin guardar la causa'],
+  ['apps/web/app/admin/acciones-negocios.ts', 'else null end, hidden_cause = $5, updated_at', 'else null end, hidden_cause = null, updated_at', 'la causa se guarda vacía'],
 ];
 const guardian = () => { const r = spawnSync('node', ['guardianes/run.mjs', '--solo', G], { cwd: R, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); return `${r.stdout || ''}${r.stderr || ''}`; };
 const prueba = () => { const r = spawnSync('node', ['pruebas/e2e/s46-motivo-al-ocultar.cjs'], { cwd: R, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); return { st: r.status, txt: `${r.stdout || ''}${r.stderr || ''}` }; };

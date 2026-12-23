@@ -1,6 +1,7 @@
 -- 0992 · 23 dic (decisión IS) · Seguridad · S-46 · Con qué motivo ocultó algo el equipo de To'Latino.
 --   · hidden_cause: 'seguridad' (seguridad o posible estafa) u 'otra' (fotos, datos incompletos, repetido…). Lo elige una persona del equipo al ocultar; el texto del
---     motivo sigue en su columna de siempre. Nulo: no está oculto, o se ocultó antes de esta migración, y entonces vale como 'otra'.
+--     motivo sigue en su columna de siempre. Nulo: no está oculto, se ocultó antes de esta migración, o es un artículo en
+--     pausa (del dueño, del equipo o de un reporte que aún no miró nadie): en todos esos casos, quien lo lea no cancela ni retiene nada por él.
 --   · Está en lo que el equipo puede ocultar: el negocio, el evento, el artículo (plato, producto, servicio, propiedad, carro), la persona del equipo y la vacante.
 --   · Al volver a mostrarse se vacía sola (la base, no cada pantalla). Pasar un negocio de oculto a suspendido o cerrado la conserva.
 -- Aquí solo nace el dato: lo que pasa con lo pendiente lo hace cada motor.
