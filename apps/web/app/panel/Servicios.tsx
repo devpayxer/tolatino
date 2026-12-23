@@ -12,6 +12,7 @@ import type { Persona, Servicio, SvcPanel } from "@/lib/servicios";
 import { citasGuardar, citasModulo, modeloGuardar, servicioGuardar, servicioMover, servicioQuitar, servicioVisible, sillaGuardar, type ServicioIn } from "./acciones-servicios";
 import type { Ctx, Sec } from "./Panel";
 import { ponPrecioNota, ponPrecioTag, sugeridosCatBloques } from "./SugeridosCat";
+import { plazoChips } from "./plazo-chips";
 import { faltaPermiso } from "./Licencias";
 import { filaHerramientaSP } from "./SaludPro";
 import { filaHerramientaFiesta } from "./Fiestas";
@@ -433,17 +434,18 @@ export function modeloDetalle(c: Ctx): Sec {
 }
 
 /* ── Citas: las reglas (Panel v2 · k === 'citas') ── */
-type FCit = { auto: boolean; resp: number; dep: number; cxh: number; pick: boolean; corte: number };
+type FCit = { auto: boolean; resp: number; dep: number; cxh: number; pick: boolean; corte: number; exp: number };
 export function citasBloques(c: Ctx): Sec {
   const { E2 } = c, X = S(c), chair = X.model === "chair", solo = X.gente.length <= 1;
-  const F = c.form<FCit>("cit", { auto: X.pol.auto, resp: X.pol.resp, dep: X.pol.dep, cxh: X.pol.cxh, pick: X.pol.pick, corte: X.pol.corte ?? 0 }), d = F.d;
+  const F = c.form<FCit>("cit", { auto: X.pol.auto, resp: X.pol.resp, dep: X.pol.dep, cxh: X.pol.cxh, pick: X.pol.pick, corte: X.pol.corte ?? 0, exp: X.pol.exp }), d = F.d;
   const out: (Bloque | null)[] = [{ type: "head", eye: E2("LO QUE VENDES", "WHAT YOU SELL"), t: E2("Citas", "Bookings"), s: E2("Cómo te piden cita en tu página: si confirmas tú, el depósito y hasta cuándo se cancela gratis.", "How clients book on your page: whether you confirm, the deposit and the free cancellation window."), onBack: () => c.go("mod") }];
   if (X.off.citas != null) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino pausó tus Citas: tu página no recibe solicitudes en línea y dice «llama o pasa por el local». Motivo: ${X.off.citas}`, `To’Latino paused your Bookings: your page takes no online requests and says “call or stop by”. Reason: ${X.off.citas}`) });
   else if (!X.on) out.push({ type: "note", tone: "warn", icon: "calendar", t: E2("Citas está apagado: tu página no recibe solicitudes en línea.", "Bookings is off: your page takes no online requests."), cta: E2("Encender", "Turn on"), onCta: () => c.run(() => citasModulo(c.d.id, true), E2("Citas encendido.", "Bookings on.")) });
   if (chair) out.push({ type: "rows", k: E2("CADA SILLA", "EACH CHAIR"), items: [{ icon: "users", t: E2("Sillas y agenda", "Chairs and schedule"), s: E2("Si confirma al instante, cuánto tarda en contestar y el depósito: lo decide cada silla.", "Instant approval, reply time and deposit: each chair decides."), chev: true, onClick: () => c.go("mod", "sillas") }] });
   if (!chair) out.push({ type: "rows", items: [{ icon: "check", t: E2("Aprobar citas al instante", "Approve bookings instantly"), s: E2("Apagado: tú confirmas cada una. Recomendado.", "Off: you confirm each one. Recommended."), tgOn: d.auto, onTg: () => F.set({ auto: !d.auto }) }] });
-  if (!chair && !d.auto) out.push({ type: "chips", k: E2("TARDAS EN CONTESTAR", "YOU REPLY IN"), help: E2(`EL CLIENTE LO VE EN TU PÁGINA · SI NO CONTESTAS EN ${X.pol.exp} HORAS, LA SOLICITUD VENCE Y SE DEVUELVE EL DEPÓSITO`, `CLIENTS SEE IT ON YOUR PAGE · IF YOU DON’T REPLY IN ${X.pol.exp} HOURS, THE REQUEST EXPIRES AND THE DEPOSIT IS REFUNDED`),
+  if (!chair && !d.auto) out.push({ type: "chips", k: E2("TARDAS EN CONTESTAR", "YOU REPLY IN"), help: E2(`EL CLIENTE LO VE EN TU PÁGINA · SI NO CONTESTAS A TIEMPO, LA SOLICITUD VENCE Y SE DEVUELVE EL DEPÓSITO`, `CLIENTS SEE IT ON YOUR PAGE · IF YOU DON’T REPLY IN TIME, THE REQUEST EXPIRES AND THE DEPOSIT IS REFUNDED`),
     items: ([[15, "15 min"], [30, "30 min"], [60, "1 h"], [180, "3 h"]] as [number, string][]).map(([n, l]) => ({ l, v: d.resp === n ? "selected" : "filter", onClick: () => F.set({ resp: n }) })) });
+  if (chair || !d.auto) out.push(plazoChips(E2, d.exp, (n) => F.set({ exp: n })));
   if (!chair) out.push({ type: "chips", k: E2("DEPÓSITO AL PEDIR LA CITA", "DEPOSIT WHEN BOOKING"), help: E2("SE RETIENE AL ENVIAR LA SOLICITUD Y SE COBRA CUANDO CONFIRMAS · SE DESCUENTA DEL TOTAL · SI NO CONFIRMAS, SE LIBERA", "HELD WHEN THE REQUEST IS SENT AND CHARGED WHEN YOU CONFIRM · TAKEN OFF THE TOTAL · RELEASED IF YOU DON’T CONFIRM"),
     items: ([[0, E2("Sin depósito", "No deposit")], [500, "$5"], [1000, "$10"], [2000, "$20"], [5000, "$50"]] as [number, string][]).map(([n, l]) => ({ l, v: d.dep === n ? "selected" : "filter", onClick: () => F.set({ dep: n }) })) });
   out.push({ type: "chips", k: chair ? E2("TU SILLA · CANCELAR GRATIS HASTA", "YOUR CHAIR · FREE CANCELLATION UP TO") : E2("CANCELAR GRATIS HASTA", "FREE CANCELLATION UP TO"), help: E2("SI CANCELAN MÁS TARDE O NO LLEGAN, EL DEPÓSITO SE QUEDA CONTIGO", "IF THEY CANCEL LATER OR DON’T SHOW, YOU KEEP THE DEPOSIT"),

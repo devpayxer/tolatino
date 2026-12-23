@@ -67,7 +67,7 @@ function pagoCerrada(c: Ctx, x: CitaPanel, n: string): Bloque[] {
   const { E2, es } = c, p = x.enPersona;
   if (!p || p.falta <= 0) return [];
   const out: Bloque[] = [];
-  if (p.como) out.push({ type: "kv", items: [{ k: p.como === "unpaid" ? E2("POR COBRAR EN PERSONA", "TO COLLECT IN PERSON") : E2("COBRADO EN PERSONA", "COLLECTED IN PERSON"), v: money(p.falta) }, { k: E2("CÓMO TE PAGÓ", "HOW THEY PAID"), v: `${comoPagoL(es)[p.como]}${p.cuando ? ` · ${p.cuando}` : ""}` }] });
+  if (p.como) out.push({ type: "kv", items: [{ k: p.como === "unpaid" ? E2("POR COBRAR EN PERSONA", "TO COLLECT IN PERSON") : E2("COBRADO EN PERSONA", "COLLECTED IN PERSON"), v: money(p.falta) }, { k: E2("CÓMO TE PAGÓ", "HOW THEY PAID"), v: `${comoPagoL(es)[p.como]}${p.cuando ? ` · ${es ? p.cuando : p.cuandoEn}` : ""}` }] });
   if (p.como && p.como !== "unpaid") return out;
   const F = formPago(c, x.numero), k = F.d.como;
   out.push(preguntaPago(c, x.numero, p.falta, p.como ? COMO_PAGO.filter((z) => z !== "unpaid") : COMO_PAGO),
@@ -247,12 +247,12 @@ export function citaDetalle(c: Ctx): Sec {
       { l: E2("Aceptar el cambio", "Accept the change"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => citaCambioResponder(c.d.id, x.numero, "aceptar"), E2(`${n} ya ve su nueva hora.`, `${n} now sees the new time.`)) },
       { l: E2("No se puede", "Can't"), v: "secondary", icon: null, off: c.pending, onClick: () => c.run(() => citaCambioResponder(c.d.id, x.numero, "rechazar"), E2(`${n} ya sabe que su cita sigue como estaba.`, `${n} now knows the booking stays as it was.`)) }] });
   }
-  if (x.tl.length) out.push({ type: "timeline", k: E2("HISTORIAL", "HISTORY"), items: x.tl.map((t, i) => ({ t: (es ? t.t.es : t.t.en).replace(/(· )1 (línea|line)s\b/, "$11 $2"), s: t.at, now: i === x.tl.length - 1 && x.st !== "pend" }))
+  if (x.tl.length) out.push({ type: "timeline", k: E2("HISTORIAL", "HISTORY"), items: x.tl.map((t, i) => ({ t: (es ? t.t.es : t.t.en).replace(/(· )1 (línea|line)s\b/, "$11 $2"), s: es ? t.at.es : t.at.en, now: i === x.tl.length - 1 && x.st !== "pend" }))
     .concat(x.st === "pend" ? [{ t: E2("Tu respuesta", "Your reply"), s: E2("AHORA", "NOW"), now: false, future: true } as never] : []) });
   if (x.st === "pend") {
     out.push({ type: "acts", pt: "4px", items: accionesPend(c, who) });
     if (x.sal && !x.sal.ninguno) out.push({ type: "acts", items: [{ l: E2("No aceptamos su seguro", "We do not take their insurance"), v: "secondary", icon: "insurance", off: c.pending, onClick: () => paso(c, { ...who, segH: x.sal!.segH }, "noseguro") }] });
-    out.push({ type: "note", tone: "info", t: E2(`Hasta que respondas, el cliente ve «Solicitud enviada». Nunca se confirma sola. «Otra hora» le propone tu siguiente hora libre.${x.responde ? ` Si no respondes antes de las ${x.responde}, vence${x.dep && x.pago === "held" ? " y pedimos que se suelte la retención del depósito de su tarjeta" : ""}.` : ""}`, `Until you reply, the client sees “Request sent”. It never confirms itself. “Other time” suggests your next open time.${x.responde ? ` If you don't reply by ${x.responde}, it expires${x.dep && x.pago === "held" ? " and we ask for the deposit hold to come off their card" : ""}.` : ""}`) });
+    out.push({ type: "note", tone: "info", t: E2(`Hasta que respondas, el cliente ve «Solicitud enviada». Nunca se confirma sola. «Otra hora» le propone tu siguiente hora libre.${x.responde ? ` Si no respondes ${antesDe(x.responde, true)}, vence${x.dep && x.pago === "held" ? " y pedimos que se suelte la retención del depósito de su tarjeta" : ""}.` : ""}`, `Until you reply, the client sees “Request sent”. It never confirms itself. “Other time” suggests your next open time.${x.responde ? ` If you don't reply ${antesDe(x.responde, false)}, it expires${x.dep && x.pago === "held" ? " and we ask for the deposit hold to come off their card" : ""}.` : ""}`) });
   }
   // Auto y Hogar (4c): recibido · en camino / llegué · empezar · listo · entregado · no había nadie.
   if (x.rubro) {

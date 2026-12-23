@@ -102,7 +102,7 @@ export function Solicitud({ s, es }: { s: SolicitudVista; es: boolean }) {
   ];
   const otro: [string, string, () => void] = ["search", E2("Buscar otro negocio", "Find another business"), () => router.push(`/c/${s.categoria}`)];
   const sinNegocio: [string, string, () => void][] = s.st === "expired" ? [otro] : [otro, ["close", E2("Ya no lo necesito", "No longer needed"), () => void hacer("cancelar")]];
-  const pedirOtra: [string, string, () => void][] = [["image", E2("Pedirlo otra vez", "Ask again"), () => void hacer("reenviar")], ["close", E2("Ya no lo necesito", "No longer needed"), () => void hacer("cancelar")]];
+  const pedirOtra: [string, string, () => void][] = [["quote", E2("Pedirlo otra vez", "Ask again"), () => void hacer("reenviar")], ["close", E2("Ya no lo necesito", "No longer needed"), () => void hacer("cancelar")]];
   const acts: [string, string, () => void][] = em ? (stE === "sent" ? [["close", E2("Ya no la necesito", "No longer needed"), () => void hacer("cancelar")]] : stE === "exp" ? [["warning", E2("Mandarla otra vez", "Send again"), () => void hacer("reenviar")]] : [])
     : (pq ? stQ : st) === "fue" ? sinNegocio
     : pq ? (["sent", "part", "all"].includes(stQ) ? [["close", E2("Ya no los necesito", "No longer needed"), () => void hacer("cancelar")]] : stQ === "exp" ? [["image", E2("Mandarlo otra vez", "Send again"), () => void hacer("reenviar")]] : stQ === "ven" ? pedirOtra : stQ === "used" && s.cita ? [["calendar", E2("Ver tu visita", "See your visit"), () => router.push(`/cita/${s.cita}`)]] : [])

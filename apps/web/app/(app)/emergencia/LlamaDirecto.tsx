@@ -1,11 +1,12 @@
 "use client";
 /* «LLAMA DIRECTO»: a quién llamar cuando la urgencia no salió (ningún Pro llega, nadie aceptó o el tope del día). La fila es la de la lista de una
-   urgencia (pre/[num]/Solicitud.tsx): foto, nombre, una línea de dato y el teléfono. Llama la persona: al negocio no se le manda nada. */
+   urgencia (pre/[num]/Solicitud.tsx): foto, nombre, una línea de dato y el teléfono escrito (desde la computadora se marca a mano). Llama la persona: al negocio no se le manda nada. */
 import * as UI from "@tolatino/ui";
 import { fotoFondo } from "@tolatino/ui";
 import type { ComponentType } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { ParaLlamar } from "@/lib/solicitudes";
+import { telBonito } from "@/lib/tel-bonito";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button } = UI as unknown as Record<"Icon" | "Button", ComponentType<any>>;
@@ -15,7 +16,8 @@ export function FilaLlamar({ n, dato }: { n: { id: string; nombre: string; foto:
     <a href={n.telefono ? `tel:${n.telefono}` : `/n/${n.id}`} data-llamar={n.id} className="flex items-center gap-3 rounded-[14px] border border-ink/[.08] px-3 py-2.5">
       <span className="h-10 w-10 flex-none rounded-xl bg-photo-bg" style={n.foto ? { backgroundImage: fotoFondo(n.foto, 40), backgroundSize: "cover", backgroundPosition: "center" } : {}} />
       <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-bold">{n.nombre}</span>
-        <span className="mt-0.5 block font-mono text-[9.5px] font-semibold text-ink/60">{dato}</span></span>
+        <span className="mt-0.5 block font-mono text-[9.5px] font-semibold text-ink/60">{dato}</span>
+        {n.telefono && <span className="mt-0.5 block text-[13px] font-bold tabular-nums text-ink/75">{telBonito(n.telefono)}</span>}</span>
       <Icon name={n.telefono ? "phone" : "chevronRight"} size={15} color="rgba(11,14,18,.35)" /></a>
   );
 }
