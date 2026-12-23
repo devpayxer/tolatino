@@ -33,7 +33,7 @@ const accion = async (p, nombre, args) => {
   const LI = primero(sql(`insert into items (business_id, module, name, price_cents, svc_kind, sell, status, svc_attrs) values ('${N}', 'svc', '{"es":"Mesa por hora","en":"Hourly table"}', 4000, 'mesa', true, 'live', '{"pax":10,"tables":40,"hr":true}'::jsonb) returning id`));
   const br = await chromium.launch(), err = [];
   const pestana = async (tel) => { const p = await (await br.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })).newPage(); p.on('pageerror', (e) => err.push(e.message)); await entrarComo(p, tel); return p; };
-  const pon = (it, cents, dep) => sql(`update items set price_cents = ${cents}, deposit_cents = ${dep ?? 'null'} where id = ${it}`);
+  const pon = (it, cents, dep) => sql(`update items set price_cents = ${cents}, deposit_cents = ${dep ?? 0} where id = ${it}`);
   const cuantas = () => Number(sql(`select count(*) from operations where business_id = '${N}' and kind = 'night'`)), retenidos = () => Number(sql(`select count(*) from payments where business_id = '${N}'`));
   // Hasta «Revisa y envía», con la segunda noche (hoy puede no tener horas).
   const llegar = async (p, it) => {
