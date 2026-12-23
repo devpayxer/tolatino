@@ -40,8 +40,8 @@ const CASOS = {
       [`select count(*) from queue_items where business_id = $N and queue = 'lic' and status = 'open'`, '1'], [`select 'Licencia del estado' = any(amenities) from businesses where id = $N`, 'f']],
     pagina: [/Licencia por verificar/], no: [/No tiene licencia/, /Licencia del estado de PA|LICENCIA\s+Sí/, /Todas las edades/] },
   DEPORTE: { cat: 'Vida Activa y Deporte', sub: 'Gimnasio', r: { con: 'Contrato de 12 meses', salir: 50, mes: 35, day: 10, g1: true, guard: true }, vende: {},
-    db: [['select contract_m, cancel_fee_cents, childcare from insc_settings where business_id = $N', '12|5000|t'], [`select price_cents, sell, svc_attrs->>'g1' from items where business_id = $N and svc_kind = 'mes'`, '3500|t|true']],
-    pagina: [/12 meses/, /\$35/], no: [/Sin contrato/] },
+    db: [['select contract_m, cancel_fee_cents, childcare from insc_settings where business_id = $N', '12|5000|t'], [`select price_cents, sell, svc_attrs->>'g1' from items where business_id = $N and svc_kind = 'mes'`, '3500|f|true']], // la membresía mensual espera al abogado en su catálogo: su precio se guarda oculto
+    pagina: [/12 meses/, /\$10/], no: [/Sin contrato/, /\$35/] },
   FE: { cat: 'Iglesias y Religión', sub: 'Parroquia católica', r: { cul: ['Dom 10 AM', 'Dom 12 PM'], ay: ['Despensa de comida'], idi: 'Español e inglés' },
     db: [[`select string_agg(dow || ':' || start_min || ':' || lang, ',' order by start_min) from worship_times where business_id = $N`, '0:600:bil,0:720:bil'], ['select bil from fe_settings where business_id = $N', 't'], [`select filter_values @> '{despensa}' from businesses where id = $N`, 't']],
     pagina: [/10(:00)? ?AM/i], no: [/Pregunta en la oficina/] },

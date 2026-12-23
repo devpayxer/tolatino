@@ -11,7 +11,7 @@ import { kindsDe } from "@/lib/catalogo-kinds";
 import { limpiarOficio } from "@/lib/oficios";
 import { AltaCatNo, verMotor } from "./alta-catalogo";
 
-export type FilaAlta = { n: [string, string]; u: string; p: number; dur: number; desc: string; cust: boolean; bind?: string; oc?: boolean };
+export type FilaAlta = { n: [string, string]; u: string; p: number; dur: number; desc: string; cust: boolean; bind?: string; oc?: boolean; ret?: boolean /* su artículo está retenido en el catálogo: se guarda oculta */ };
 type Forma = { k: string; forma?: string; a?: Record<string, unknown> };
 /* La unidad de la lista del alta → la forma de cobrar del motor de su categoría: la del mismo nombre si su motor la tiene (lib/cobro), o la que aquí se dice. Una unidad
    sin ninguna no se adivina: la fila nace oculta. */
@@ -32,23 +32,24 @@ type Fila = { mod: "svc" | "menu" | "shop"; name: { es: string; en: string }; de
 /* Qué fila sale de cada cosa marcada (pura: la prueban las pruebas de una pieza). */
 export function filasDeLista(cat: string, its: readonly FilaAlta[], resp: Record<string, unknown>): Fila[] {
   const ed = editorDe(cat);
-  return its.map((it) => {
-    const cents = Math.max(0, Math.min(10_000_000, Math.round(it.p * 100)));
-    const base = { name: { es: it.n[0].slice(0, 60), en: it.cust ? "" : it.n[1].slice(0, 60) }, descr: { es: it.desc, en: "" }, desde: it.u === "desde" };
-    if (ed) { // plato o producto
-      const lb = it.u === "lb";
-      return { ...base, mod: ed, cents, dur: null, k: null, a: {}, unit: lb ? "lb" : "u", sk: ed === "shop" ? (lb ? "peso" : "unid") : null, sell: cents > 0 && ["u", "fijo", "lb"].includes(it.u) }; // «desde», por día o al mes: el pedido lo cobraría como precio cerrado
-    }
-    const f = formaDe(cat, it), svc = { ...base, mod: "svc" as const, cents, dur: Math.max(5, Math.min(480, it.dur || 30)), unit: "u", sk: null };
-    const a = { ...(f?.a ?? {}), ...(cat === "NEG-DEPORTE" && resp.g1 === true && (it.u === "mes" || it.u === "dia") ? { g1: true } : {}) };
-    if (cat === "NEG-HOGAR") { // su motor es el de los oficios
-      const h = f ? limpiarOficio("hogar", { k: f.k, cents, dur: svc.dur, a: {} }) : null;
-      return h?.ok && cents > 0 ? { ...svc, k: h.v.k, a: h.v.a as Record<string, unknown>, sell: true } : { ...svc, k: null, a: {}, sell: false };
-    }
-    const v = f ? verMotor(cat, f.k, a as never, f.forma ?? null)?.(cents) : null;
-    if (!v || !v.ok) return { ...svc, k: null, a: {}, sell: false };
-    return { ...svc, k: v.k, a: v.a as Record<string, unknown>, cents, sell: cents > 0 };
-  });
+  return its.map((it) => ({ ...filaDe(cat, ed, it, resp), ...(it.ret ? { sell: false } : {}) }));
+}
+function filaDe(cat: string, ed: ReturnType<typeof editorDe>, it: FilaAlta, resp: Record<string, unknown>): Fila {
+  const cents = Math.max(0, Math.min(10_000_000, Math.round(it.p * 100)));
+  const base = { name: { es: it.n[0].slice(0, 60), en: it.cust ? "" : it.n[1].slice(0, 60) }, descr: { es: it.desc, en: "" }, desde: it.u === "desde" };
+  if (ed) { // plato o producto
+    const lb = it.u === "lb";
+    return { ...base, mod: ed, cents, dur: null, k: null, a: {}, unit: lb ? "lb" : "u", sk: ed === "shop" ? (lb ? "peso" : "unid") : null, sell: cents > 0 && ["u", "fijo", "lb"].includes(it.u) }; // «desde», por día o al mes: el pedido lo cobraría como precio cerrado
+  }
+  const f = formaDe(cat, it), svc = { ...base, mod: "svc" as const, cents, dur: Math.max(5, Math.min(480, it.dur || 30)), unit: "u", sk: null };
+  const a = { ...(f?.a ?? {}), ...(cat === "NEG-DEPORTE" && resp.g1 === true && (it.u === "mes" || it.u === "dia") ? { g1: true } : {}) };
+  if (cat === "NEG-HOGAR") { // su motor es el de los oficios
+    const h = f ? limpiarOficio("hogar", { k: f.k, cents, dur: svc.dur, a: {} }) : null;
+    return h?.ok && cents > 0 ? { ...svc, k: h.v.k, a: h.v.a as Record<string, unknown>, sell: true } : { ...svc, k: null, a: {}, sell: false };
+  }
+  const v = f ? verMotor(cat, f.k, a as never, f.forma ?? null)?.(cents) : null;
+  if (!v || !v.ok) return { ...svc, k: null, a: {}, sell: false };
+  return { ...svc, k: v.k, a: v.a as Record<string, unknown>, cents, sell: cents > 0 };
 }
 
 /* Dentro de la transacción de publicar(). Devuelve cuántas creó. */

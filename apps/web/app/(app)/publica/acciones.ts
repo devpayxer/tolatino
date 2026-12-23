@@ -7,7 +7,7 @@ import { puntoFinal, sugerir } from "@/lib/direcciones";
 import { dispositivo, mismoOrigen, yo } from "@/lib/cuenta";
 import { anotarReferido, codigoPermitido, codigoVivo } from "@/lib/crecimiento/promotores";
 import { ubicacion } from "@/lib/ubicacion";
-import { cocinaCasa, daysOf, derive, descEs, items as itemsDe, needZone, ok as okPaso, opOf, limpiasC1, plantillaHoras, SEQ, zoneOf, type Borrador, type PlantillaCat } from "./logica";
+import { guardadas, cocinaCasa, daysOf, derive, descEs, items as itemsDe, needZone, ok as okPaso, opOf, limpiasC1, plantillaHoras, SEQ, zoneOf, type Borrador, type PlantillaCat } from "./logica";
 import { evento } from "@/lib/eventos";
 import { ACEPTABLES, aceptarEn, contextoAceptar } from "@/lib/legal";
 import { altaAuto, AltaAutoNo, datosAlta } from "@/lib/onb/alta-auto";
@@ -17,6 +17,7 @@ import { altaCatalogo, AltaCatNo, catalogoOn, datosAltaCat } from "@/lib/onb/alt
 import { sigueDe } from "@/lib/onb/alta-sigue";
 import { aplicarRespuestas } from "@/lib/onb/alta-respuestas";
 import { altaLista } from "@/lib/onb/alta-lista";
+import { controlAlta } from "@/lib/onb/sugerencias";
 import { CHIP_ESP, zonaAuto, type Sigue } from "@/lib/onb/alta-auto-comun";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
 import { fechaEn } from "@/lib/zona";
@@ -165,6 +166,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   const catOn = !!d.cat && d.cat !== "NEG-AUTO" && (await catalogoOn(db(), d.cat));
   d.altaCat = catOn; // lo decide el servidor (nunca lo que mande la pantalla): D1 lo revisa okAuto y, al publicar, altaCatalogo con la base
   d.own = d.cat ? limpiasC1(d) : {}; // solo respuestas que la pregunta ofrece, y solo de las preguntas que se le hacen
+  d.control = d.cat ? (await controlAlta([d.cat]))[d.cat] : undefined; // igual: qué sugerencias están retenidas lo dice la base, nunca la pantalla
   for (const p of SEQ) if (!okPaso(p, d)) return no("Falta algo en este paso.", "Something is missing in this step.", p);
   const op = opOf(d), dv = derive(d), o = d.own, its = itemsDe(d);
   // Fotos: tienen que ser de esta persona, subidas por ella y visibles.
@@ -296,7 +298,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
     }
     // CA-5 · Otra categoría encendida: sus sugeridos y lo que agregó, filas reales sin precio y sin vender (el mismo alta común).
     if (catOn) creados = await altaCatalogo(c, { cat: d.cat!, negocio: slug, ciudad: loc.ciudad, actor: me.id, op: op ?? "local", tpls: dIn.tpls, cust: d.cust.map((x) => ({ n: x.n, p: Number(x.p) || 0 })) });
-    if (d.cat && !auto && !catOn) creados = await altaLista(c, { cat: d.cat, negocio: slug, ciudad: loc.ciudad, actor: me.id, its: its.map((it) => ({ n: it.n, u: it.u, p: Number(it.p) || 0, dur: Number(it.dur) || 0, desc: descEs(it), cust: !!it.cust, bind: it.bind, oc: !!it.oc })), resp: d.own });
+    if (d.cat && !auto && !catOn) creados = await altaLista(c, { cat: d.cat, negocio: slug, ciudad: loc.ciudad, actor: me.id, its: [...its, ...guardadas(d).map((it) => ({ ...it, ret: true }))].map((it) => ({ ret: "ret" in it, n: it.n, u: it.u, p: Number(it.p) || 0, dur: Number(it.dur) || 0, desc: descEs(it), cust: !!it.cust, bind: it.bind, oc: !!it.oc })), resp: d.own });
     // Lo que contestó en el paso 2, en la herramienta de su categoría (lib/onb/alta-respuestas.ts): su página y su panel lo dicen desde el primer minuto.
     if (d.cat) await aplicarRespuestas(c, { cat: d.cat, negocio: slug, ciudad: loc.ciudad, actor: me.id, resp: d.own });
     if (op === "rento" && d.join)

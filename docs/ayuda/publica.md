@@ -45,6 +45,10 @@ Todo se guarda solo: si sales, vuelves a /publica (también desde otro teléfono
 **¿Por qué algo que contesté no sale en mi página?** Sale lo que contestaste. Si dejaste una pregunta sin contestar, la página no lo inventa:
 complétalo en «Tu herramienta», en tu panel. Lo que marcaste sin precio tampoco sale hasta que se lo pongas.
 
+**¿Por qué no veo en la lista algo que sí hago?** Lo que pide licencia, permiso o revisión legal (trámites de inmigración, impuestos, seguros, masaje,
+consultas por video, servicios funerarios…) no se sugiere al publicar. Puedes seguir sin marcar nada y agregarlo después desde tu panel. Si en el
+paso 2 diste el precio de algo así, queda en tu panel, oculto y con ese precio.
+
 **¿Me cobran algo hoy?** No. No pedimos tarjeta.
 
 **¿Qué pasa si una foto que subí ya no se puede usar?** Si la revisamos y no pasó, no se publica nada a medias: te avisamos, quedas en el paso de
@@ -96,6 +100,10 @@ Everything saves by itself: if you leave, you go back to /publica (also from ano
 
 **Why isn't something I answered on my page?** What you answered shows. If you left a question blank, the page doesn't make it up: complete it
 in «Your tool», in your dashboard. What you checked without a price doesn't show until you set one.
+
+**Why don't I see something I do on the list?** Anything that needs a license, a permit or a legal review (immigration paperwork, taxes, insurance,
+massage, video visits, funeral services…) is not suggested when you publish. You can continue without checking anything and add it later from
+your dashboard. If you gave a price for something like that in step 2, it is kept in your dashboard, hidden and with that price.
 
 **Am I charged anything today?** No. We don't ask for a card.
 

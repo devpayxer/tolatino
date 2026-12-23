@@ -9,7 +9,7 @@ async function hastaD1(p, B, tel, cat, subs, nombre, respuestas = [], { marca = 
   await p.getByText('¿Qué tipo de negocio tienes?').waitFor({ timeout: 10000 });
   if (!(await p.getByText(cat, { exact: true }).filter({ visible: true }).count())) await p.getByText('Todas', { exact: true }).first().click(); // las que no están entre las primeras
   await p.getByText(cat, { exact: true }).filter({ visible: true }).first().click(); await p.locator('text=/¿QUÉ HACES/').waitFor({ timeout: 8000 });
-  for (const s of subs) { const x = p.locator(`[data-screen-label="ONB-NEG-B1 · tu negocio"] span:has-text("${s}")`).first(); if (!(await x.count())) await p.getByText(/^Ver (más|todas)/).first().click().catch(() => {}); await x.click(); }
+  for (const s of subs) { const x = p.locator(`[data-screen-label="ONB-NEG-B1 · tu negocio"] span:has-text("${s}")`).first(); if (!(await x.count())) { await p.getByText('Otra', { exact: true }).first().click(); await p.getByPlaceholder('Busca lo que haces').fill(s); await p.getByText(s, { exact: true }).filter({ visible: true }).last().click(); } else await x.click(); }
   await p.getByPlaceholder(/^Ej\.: /).first().fill(nombre); await p.waitForTimeout(700); await seguir();
   await p.locator('[data-screen-label^="ONB-NEG-C1"], [data-screen-label^="ONB-NEG-D1"]').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(300);
   for (const r of respuestas) if (typeof r === 'function') await r(p); else await p.getByText(r, { exact: true }).filter({ visible: true }).first().click(); // las preguntas de su categoría (C1)
