@@ -88,7 +88,7 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     const da = await nueva(M, T.da), URL_P = `${B}/cuenta/ajustes/negocio/${NEG}/pasar`;
     const pide = async (p, tel) => {
       await p.goto(URL_P); await contiene(p, '¿A quién se lo pasas?');
-      await (await vis(p.getByPlaceholder('(570) 555-0100'))).fill(tel); await clic(boton(p, 'Mandarme el código'));
+      await (await vis(p.getByPlaceholder('(570) 555-0100'))).fill(tel); sql('delete from otp_codes'); await clic(boton(p, 'Mandarme el código'));
       await p.getByText(/Sandbox: el código es \d{6}/).first().waitFor();
       const c = (await texto(p)).match(/el código es (\d{6})/)[1];
       await (await vis(p.getByPlaceholder('482913'))).fill(c); await clic(boton(p, 'Pasar el negocio'));
@@ -106,7 +106,7 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     await clic(boton(da, 'Cancelar el traspaso')); await clic(da.locator('[role=dialog]').locator('button, [role=button]').filter({ hasText: /^Cancelar el traspaso$/ }));
     ok(await contiene(da, 'Se canceló') && fila('status') === 'canceled', 'cancela y lo dice');
     k = await pide(da, libre);
-    const sinCuenta = (await texto(da)).replace(libre.slice(-4), '####'), limpio = (t) => t.replace(/Tu último traspaso.*/, '').replace(/\d{1,2}:\d{2}/g, '');
+    const sinCuenta = (await texto(da)).replace(libre.slice(-4), '####'), limpio = (t) => t.replace(/Tu último traspaso.*/, '').replace(/\d{1,2}:\d{2}/g, '').replace(/ ES (\d+ )?DP /, ' '); // la campana cuenta el aviso de la cancelación de antes
     ok(limpio(sinCuenta) === limpio(conCuenta), 'con un teléfono sin cuenta la pantalla dice lo mismo');
     await clic(boton(da, 'Cancelar el traspaso')); await clic(da.locator('[role=dialog]').locator('button, [role=button]').filter({ hasText: /^Cancelar el traspaso$/ }));
     await contiene(da, 'Se canceló');
