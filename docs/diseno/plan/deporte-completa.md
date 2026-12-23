@@ -1,7 +1,7 @@
 # Vida Activa y Deporte, completa — plan del 23 dic (decisión DQ)
 
-**No se construye hasta el OK del fundador.** Sale de **leer** el código (commit `204bd03`), no de recorrer la app: nada de aquí se vio en pantalla.
-**[C]** = línea leída dos veces (por un ayudante y por quien escribe este plan). **[L]** = leída solo por el ayudante. Rutas desde `apps/web/`.
+**Aprobado por el fundador el 23 dic (decisión GR).** Sale de **leer** el código (commit `204bd03`) y de un recorrido en pantalla el 23 dic, en local y con datos de ejemplo.
+**[C]** = línea leída dos veces (por un ayudante y por quien escribe este plan). **[L]** = leída solo por el ayudante. **[visto]** = además, pasó en pantalla tal como se dice. Rutas desde `apps/web/`.
 Las letras sueltas (DE, DG, DH, DI, DL, EA) son decisiones de `docs/DECISIONES.md`; S-9 es el mandato de paquetes del carril Servicios.
 
 ## En corto
@@ -19,28 +19,38 @@ Las letras sueltas (DE, DG, DH, DI, DL, EA) son decisiones de `docs/DECISIONES.m
 ### Dinero
 | # | Qué pasa | Dónde |
 |---|---|---|
-| D1 | **«Con contrato» sale como «Sin contrato: cancelas cuando quieras».** La respuesta del alta (y la cuota y el pase de día) se queda en un dato que la ficha no lee [C] | `lib/onb/datos.ts:350-377`; `lib/deporte.ts:32`; `lib/deporte-comun.ts:29` |
-| D2 | La cuota de inscripción del gimnasio está en la ficha, pero no en la revisión ni en «Tu inscripción», donde además se dice «Solo se cobra lo que ves aquí» [L] | `lib/inscripciones.ts:278-282`; `app/(app)/insc/[num]/InscEstado.tsx:144` |
+| D1 | **«Con contrato» sale como «Sin contrato: cancelas cuando quieras».** La respuesta del alta (y la cuota y el pase de día) se queda en un dato que la ficha no lee [C] **[visto]** | `lib/onb/datos.ts:350-377`; `lib/deporte.ts:32`; `lib/deporte-comun.ts:29` |
+| D2 | La cuota de inscripción del gimnasio está en la ficha, pero no en la revisión ni en «Tu inscripción», donde además se dice «Solo se cobra lo que ves aquí» [L] **[visto]** | `lib/inscripciones.ts:278-282`; `app/(app)/insc/[num]/InscEstado.tsx:144` |
 | D3 | La mensualidad no se cobra ni se registra [C]. La ayuda ya lo admite | `docs/ayuda/membresias-y-liga.md:36` |
 | D4 | «Gratis si calificas», texto de guarderías, puede salir en Deporte si un servicio queda en $0 [L]. Al guardar no se admite, así que el alcance es dudoso | `app/(app)/n/[id]/Insc.tsx:32` |
 
 ### Callejones sin salida
 | # | Qué pasa | Dónde |
 |---|---|---|
-| S1 | **No se puede reservar una cancha:** «por hora» exige que el lugar abra un grupo para ese día [C] | `lib/inscripciones.ts:222-224` |
+| S1 | **No se puede reservar una cancha:** «por hora» exige que el lugar abra un grupo para ese día [C] **[visto]** | `lib/inscripciones.ts:222-224` |
 | S2 | «Se inscriben hasta el…» de la liga solo se enseña; después de esa fecha se sigue pudiendo [L] | `lib/inscripciones.ts` no lee `league_until` |
 | S3 | «Cancelar mi membresía» deja constancia y queda firme a las 72 h, pero en la Ayuda lo que uno marca («quiero cancelar mi membresía») es una etiqueta que no hace nada [L] | `lib/ayuda-cita.ts:60,90` |
 | S4 | No hay cómo congelar una membresía por lesión o viaje [L] | no existe |
 | S5 | La edad mínima de un servicio (18 o 21) se guarda y nadie la exige en Deporte. **Bloquea encender** [L] | `docs/LAUNCH-CHECKLIST.md:2441` |
 
 ### Promesas que nadie cumple
-- «Quien no tiene equipo se inscribe solo y tú lo pones en uno» (`app/panel/Deporte.tsx:79`): la inscripción por equipo exige nombre de equipo (`lib/inscripciones.ts:209-210`) y **el jugador suelto no existe** [C].
+- **[visto]** «Quien no tiene equipo se inscribe solo y tú lo pones en uno» (`app/panel/Deporte.tsx:79`): la inscripción por equipo exige nombre de equipo (`lib/inscripciones.ts:209-210`) y **el jugador suelto no existe** [C].
 - «Boliche, golf, clubes, tiro y nutrición van por contacto»: si tienen un servicio, sale «Inscribirme» (`app/panel/Deporte.tsx:19`; `lib/inscripciones-publico.ts:71`) [C].
-- «Lo que cuesta cancelar… por escrito antes de firmar» (`Insc.tsx:93`): no hay acuerdo que firmar [C].
-- «Guardería · 5 a 8 PM» del gimnasio, hora fija que nadie puede cambiar (`app/panel/Deporte.tsx:45`) [L]. Además es cuidado de niños y nadie pregunta por su licencia (sección 5).
-- Una liga dice que el resto se paga «en la escuela el primer día» (`Inscribirme.tsx:200,216`) [L].
+- **[visto]** «Lo que cuesta cancelar… por escrito antes de firmar» (`Insc.tsx:93`): no hay acuerdo que firmar [C].
+- **[visto]** «Guardería · 5 a 8 PM» del gimnasio, hora fija que nadie puede cambiar (`app/panel/Deporte.tsx:45`) [L]. Además es cuidado de niños y nadie pregunta por su licencia (sección 5).
+- **[visto]** Una liga dice que el resto se paga «en la escuela el primer día» (`Inscribirme.tsx:200,216`) [L].
 
 **Lo que está bien y no se toca:** la base no deja poner penalidad sin contrato; el contrato y lo que cuesta salirse se copian en la inscripción; To'Latino nunca cobra esa penalidad; si la liga no abre, el depósito vuelve entero.
+
+### Lo que añadió el recorrido (23 dic)
+Las páginas públicas, en teléfono y computadora, español e inglés; los pasos para pedir, el alta y el panel, casi todo en teléfono y en español. En inglés, los textos de la app salen traducidos: en español queda solo lo que escribió el negocio. Ninguna decisión aprobada cambia.
+- **D1, publicado de verdad:** elegí «Con contrato» en el alta y la página dice «CONTRATO: No · Sin contrato: cancelas cuando quieras». La cuota de $35 y el pase de $10 que puso el dueño tampoco salen: «Pregunta el precio».
+- D2: con $5 de inscripción, la ficha lo dice; la revisión, el total ($25 al mes) y «Tu inscripción» no, y debajo pone «Solo se cobra lo que ves aquí».
+- La cuota mensual se cierra sola al día siguiente de empezar el grupo (adelantando la fecha en la base local); la ficha la sigue ofreciendo a $40/mes.
+- S1: «Cancha por hora» ofrece un solo turno, el que el lugar abrió (sáb 10 AM), y hay que «elegir temporada».
+- Con «Aceptas jugadores sueltos» prendido, la página lo anuncia y la inscripción sigue exigiendo nombre de equipo.
+- Textos mal armados: «Elige el temporada», «la depósito no se devuelve», «Matrícula de $100 y el resto en la escuela». Van en **De-1**.
+- El panel dice que el depósito «se retiene al inscribirse» y el cliente ve «HOY PAGAS $0» (negocio de ejemplo, sin cuenta de cobro): se comprueba con cobro prendido.
 
 ## 2. Pantalla por pantalla
 
@@ -69,7 +79,7 @@ Las letras sueltas (DE, DG, DH, DI, DL, EA) son decisiones de `docs/DECISIONES.m
 ### Super Admin
 Existe: cola «No me dejan cancelar» (48 h), ficha 360, transacciones, analítica. Falta: reglas de contrato por estado, el interruptor de membresías con contrato, negocios que venden membresía sin registro donde se pide, y ligas con dinero cobrado que no juegan.
 
-**No recorrido, y se prueba en su mandato:** todo.
+**No recorrido, y se prueba en su mandato:** S2 (después de la fecha límite), S3, S4, S5, D4, boliche o golf con un servicio puesto, y las colas del Super Admin. Tampoco los pasos para pedir ni el panel en inglés.
 
 ## 3. Contra las grandes
 

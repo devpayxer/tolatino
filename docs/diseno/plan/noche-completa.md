@@ -1,7 +1,7 @@
 # Vida Nocturna, completa — plan del 23 dic (decisión DQ)
 
-**No se construye hasta el OK del fundador.** Sale de **leer** el código (commit `204bd03`), no de recorrer la app: nada de aquí se vio en pantalla.
-**[C]** = línea leída dos veces (por un ayudante y por quien escribe este plan). **[L]** = leída solo por el ayudante. Rutas desde `apps/web/`; `NR` = `lib/noche-reservas.ts`.
+**Aprobado por el fundador el 23 dic (decisión GS).** Sale de **leer** el código (commit `204bd03`) y de un recorrido en pantalla el 23 dic, en local y con datos de ejemplo.
+**[C]** = línea leída dos veces (por un ayudante y por quien escribe este plan). **[L]** = leída solo por el ayudante. **[visto]** = además, pasó en pantalla tal como se dice. Rutas desde `apps/web/`; `NR` = `lib/noche-reservas.ts`.
 Las letras sueltas (BQ, CA, DE, DG, DH, DI, EB) son decisiones de `docs/DECISIONES.md`.
 
 ## En corto
@@ -17,26 +17,26 @@ Las letras sueltas (BQ, CA, DE, DG, DH, DI, EB) son decisiones de `docs/DECISION
 ### Dinero
 | # | Qué pasa | Dónde |
 |---|---|---|
-| D1 | **Mesa por hora:** antes de enviar dice «$X/hora»; al enviar no se guarda el precio, y cliente y local leen «Sin mínimo». Nadie puede probar qué se ofreció [C] | `NR:186,256-259`; `app/(app)/n/[id]/noche/Reservar.tsx:50` |
-| D2 | **Mesa que nadie marca:** a las 6 AM se cierra sola, el local se queda el depósito y el cliente lee «BUENA NOCHE · Tu depósito se descontó de tu cuenta», aunque no fuera [C] | `NR:516-523`; `app/(app)/noche/[num]/NocheEstado.tsx:67` |
+| D1 | **Mesa por hora:** antes de enviar dice «$X/hora»; al enviar no se guarda el precio, y cliente y local leen «Sin mínimo». Nadie puede probar qué se ofreció [C] **[visto]** | `NR:186,256-259`; `app/(app)/n/[id]/noche/Reservar.tsx:50` |
+| D2 | **Mesa que nadie marca:** a las 6 AM se cierra sola, el local se queda el depósito y el cliente lee «BUENA NOCHE · Tu depósito se descontó de tu cuenta», aunque no fuera [C] **[visto]** | `NR:516-523`; `app/(app)/noche/[num]/NocheEstado.tsx:67` |
 | D3 | «No llegaron» y «Sin identificación» **no avisan al cliente** de que perdió el depósito [C] | `NR:444-451` |
 | D4 | Al confirmar se dice «Depósito cobrado» sin mirar si el cobro salió [C] | `NR:317,384` |
 | D5 | Si pides mesa para esta noche después de las 6 PM, al confirmarse ya pasó el plazo: no tienes ni un minuto para cancelar gratis [C] | `NR:40,343` |
 | D6 | La hoja dice «Hoy se retiene el depósito» aunque el local no tenga cuenta de cobro y no se vaya a retener nada [L] | `app/(app)/n/[id]/Noche.tsx:44,162`; `NR:167` |
-| D7 | Una mesa con mínimo no dice si el cover va aparte, ni que faltan impuesto y propina [L] | `NR:258-259`; `Reservar.tsx:50` |
-| D8 | El botón dice «HOY PAGAS $X» y es una retención, no un pago [L] | `Reservar.tsx:146-147` |
+| D7 | Una mesa con mínimo no dice si el cover va aparte, ni que faltan impuesto y propina [L] **[visto]** | `NR:258-259`; `Reservar.tsx:50` |
+| D8 | El botón dice «HOY PAGAS $X» y es una retención, no un pago [L] **[visto]** | `Reservar.tsx:146-147` |
 
 ### Callejones sin salida
 | # | Qué pasa | Dónde |
 |---|---|---|
-| S1 | **Solo hoy y seis noches más:** un cumpleaños en tres semanas no se puede pedir [C] | `NR:69,80-82` |
-| S2 | **Tope de 10 personas** en pantalla, aunque la mesa diga «hasta 15» y el servidor la acepte (`NR:147`) [C] | `Reservar.tsx:36` |
-| S3 | Una mesa ya confirmada para otra noche **no sale en Hoy**; se llega solo por el aviso, y ahí faltan la nota y el código [C] | `NR:594-598` |
+| S1 | **Solo hoy y seis noches más:** un cumpleaños en tres semanas no se puede pedir [C] **[visto]** | `NR:69,80-82` |
+| S2 | **Tope de 10 personas** en pantalla, aunque la mesa diga «hasta 15» y el servidor la acepte (`NR:147`) [C] **[visto]** | `Reservar.tsx:36` |
+| S3 | Una mesa ya confirmada para otra noche **no sale en Hoy**; se llega solo por el aviso, y ahí faltan la nota y el código [C] **[visto]** | `NR:594-598` |
 | S4 | El local no puede cancelar ni avisar a la lista: el botón es solo de mesas [C] | `app/panel/NocheReservas.tsx:100`; `NR:404-408` |
 | S5 | Se propone otra hora, nunca otra noche; confirmada, nadie cambia hora ni personas [L] | `NR:287,366-385` |
-| S6 | **La ayuda abre cuando la noche ya terminó.** A las 11 PM, con tu mesa dada a otro, no hay a quién pedirle [C] | `NocheEstado.tsx:139` |
+| S6 | **La ayuda abre cuando la noche ya terminó.** A las 11 PM, con tu mesa dada a otro, no hay a quién pedirle [C] **[visto]** | `NocheEstado.tsx:139` |
 | S7 | Venció la otra hora sin respuesta y la pantalla dice «Cancelaste la reserva» [L] | `NR:507`; `NocheEstado.tsx:62` |
-| S8 | DJ, promotor y salón: «Pedir fecha» solo abre un chat, sin fecha, horas, lugar ni precio que quede [C] | `Noche.tsx:66-67` |
+| S8 | DJ, promotor y salón: «Pedir fecha» solo abre un chat, sin fecha, horas, lugar ni precio que quede [C] **[visto]** | `Noche.tsx:66-67` |
 | S9 | Un día cerrado especial se respeta al reservar, pero «Esta noche» sigue diciendo que abre, con su cover [L] | `lib/noche.ts:50-60`; `lib/noche-publico.ts:61-66` |
 | S10 | El tope de la lista no suma al grupo que entra: se pasa hasta por 19 personas [L] | `NR:96,152` |
 | S11 | Karaoke y billar «por hora» ocupan la sala la noche entera [L] | `NR:95,186` |
@@ -51,6 +51,16 @@ Las letras sueltas (BQ, CA, DE, DG, DH, DI, EB) son decisiones de `docs/DECISION
 (`app/panel/Noche.tsx:48-50`). El alta sugiere cubeta, botella y hookah, que la app no vende (`lib/onb/datos.ts:45,197`) [L].
 
 **Lo que está bien y no se toca:** fila «ahora» que caduca a los 60 minutos; candado por mesa y noche; copia de lo ofrecido al enviar; si cancela el local vuelve todo; no se pide fecha de nacimiento ni foto de identificación; la puerta no ve teléfonos.
+
+### Lo que añadió el recorrido (23 dic)
+Las páginas públicas, en teléfono y computadora, español e inglés; los pasos para pedir, el alta y el panel, casi todo en teléfono y en español. En inglés, los textos de la app salen traducidos: en español queda solo lo que escribió el negocio. Ninguna decisión aprobada cambia.
+- **El bar pone $10 de entrada en el alta y su página dice «Cover: Sin publicar · pregúntalo en la puerta».** Tampoco se guardan las mesas ni la lista. Va en **No-3**.
+- D1: antes de enviar, «$10/hora»; después, «Sin mínimo» para el cliente y para el local.
+- D2: una mesa que nadie marcó pasó a «BUENA NOCHE · Gracias por usar To’Latino». Se probó con una mesa **sin** depósito; con depósito, solo leído.
+- S2: una mesa puesta para 15 deja elegir hasta 10.
+- S3: la mesa confirmada para el sábado no sale en Hoy, y en su detalle no está el código.
+- S6: con la mesa confirmada para esta noche no hay ningún enlace a la Ayuda; aparece cuando la noche ya terminó.
+- Una mesa sin depósito dice «Cancelar antes de las 6 PM devuelve el depósito», y un salón de fiestas dice «El cover que ves es el que pagas en la puerta». Van en **No-1**.
 
 ## 2. Pantalla por pantalla
 
@@ -78,7 +88,7 @@ Las letras sueltas (BQ, CA, DE, DG, DH, DI, EB) son decisiones de `docs/DECISION
 ### Super Admin
 Existe: colas «Mesas no respetadas» y «Sin identificación», pausa, transacciones, analítica y plazos. Falta: interruptor por estado y ciudad (DI), licencia por estado, regla de hora de cierre y de humo por estado, y lista de locales sin licencia declarada.
 
-**No recorrido, y se prueba en su mandato:** todo; sobre todo dos personas por la última mesa y el paso de medianoche.
+**No recorrido, y se prueba en su mandato:** D3 a D6 (con tarjeta y depósito cobrado), S4, S5, S7, S9 a S12, dos personas por la última mesa, el paso de medianoche y las colas del Super Admin. Tampoco los pasos para pedir ni el panel en inglés.
 
 ## 3. Contra las grandes
 

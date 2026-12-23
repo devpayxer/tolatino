@@ -1,7 +1,7 @@
 # Venta de Autos, completa — plan del 23 dic (decisión DQ)
 
-**No se construye hasta el OK del fundador.** Sale de **leer** el código (commit `204bd03`), no de recorrer la app: nada de aquí se vio en pantalla.
-**[C]** = línea leída dos veces (por un ayudante y por quien escribe este plan). **[L]** = leída solo por el ayudante. Rutas desde `apps/web/`; `Dealer.tsx` está en `app/(app)/n/[id]/`.
+**Aprobado por el fundador el 23 dic (decisión GU).** Sale de **leer** el código (commit `204bd03`) y de un recorrido en pantalla el 23 dic, en local y con datos de ejemplo.
+**[C]** = línea leída dos veces (por un ayudante y por quien escribe este plan). **[L]** = leída solo por el ayudante. **[visto]** = además, pasó en pantalla tal como se dice. Rutas desde `apps/web/`; `Dealer.tsx` está en `app/(app)/n/[id]/`.
 Las letras sueltas (CZ, DE, DG, DH, DI, EA) son decisiones de `docs/DECISIONES.md`. VIN es el número de serie del carro; ITIN, el número de impuestos de quien no tiene seguro social; GAP, el seguro que cubre lo que falta de la deuda si el carro se pierde.
 
 ## En corto
@@ -17,29 +17,29 @@ Las letras sueltas (CZ, DE, DG, DH, DI, EA) son decisiones de `docs/DECISIONES.m
 ### Dinero y cuentas
 | # | Qué pasa | Dónde |
 |---|---|---|
-| D1 | **Placas y título: $150 en todos los carros**, botes y remolques. El dealer no tiene dónde cambiarlo, y la página lo da como dato suyo: «Antes de firmar; nada se agrega después» [C] | `lib/autos.ts:109,298-303`; `Dealer.tsx:126` |
+| D1 | **Placas y título: $150 en todos los carros**, botes y remolques. El dealer no tiene dónde cambiarlo, y la página lo da como dato suyo: «Antes de firmar; nada se agrega después» [C] **[visto]** | `lib/autos.ts:109,298-303`; `Dealer.tsx:126` |
 | D2 | El impuesto es el de la ciudad del dealer. Quien registra en otro estado paga otro número y nadie se lo dice [C] | `lib/autos.ts:39-41,238` |
 | D3 | El carro a cambio «se descuenta del precio», pero no mueve ni el total ni el impuesto [C] | `lib/autos-publico.ts:106` |
-| D4 | El alta trae **$399 ya puestos** como cargo del dealer y deja subir a $1,000; después se recorta callado a $477 [C] | `lib/onb/datos.ts:394`; `lib/autos.ts:109` |
-| D5 | **Tocar la garantía en la herramienta reescribe la de los carros** «como está» o «del dealer», con millas inventadas. Puede contradecir el papel de la ventana [C] | `lib/autos.ts:325-331` |
+| D4 | El alta trae **$399 ya puestos** como cargo del dealer y deja subir a $1,000; después se recorta callado a $477 [C] **[visto]** | `lib/onb/datos.ts:394`; `lib/autos.ts:109` |
+| D5 | **Tocar la garantía en la herramienta reescribe la de los carros** «como está» o «del dealer», con millas inventadas. Puede contradecir el papel de la ventana [C] **[visto]** | `lib/autos.ts:325-331` |
 | D6 | El ejemplo de pago nace con 14.90 % que el dealer no escribió, y sale publicado [C] | `app/panel/Autos.tsx:209` |
-| D7 | Un solo enganche, tasa y plazo para todos los carros [C] | `lib/autos.ts:238-240` |
+| D7 | Un solo enganche, tasa y plazo para todos los carros [C] **[visto]** | `lib/autos.ts:238-240` |
 | D8 | «Compre aquí, pague aquí» nace con un plan puesto; un carro que cuesta más no enseña plan y la página sigue diciendo que cada carro lo dice [L] | `lib/autos.ts:53-55,110`; `lib/autos-publico.ts:112` |
 | D9 | El tope de tasa es fijo para todo el país: 30 %, o 200 % en ese plan [C]. Choca con DG | `lib/autos.ts:60,346` |
 | D10 | Dos «desde $X» distintos en la misma página: uno sin impuestos ni cargos y otro con el total [L] | `Dealer.tsx:62-64`; `lib/autos-publico.ts:141-142` |
-| D11 | «38 carros en el lote» es un número escrito a mano, hasta 5,000 [C] | `lib/autos.ts:337-340` |
+| D11 | «38 carros en el lote» es un número escrito a mano, hasta 5,000 [C] **[visto]** | `lib/autos.ts:337-340` |
 | D12 | Un servicio en $0 sale «Gratis · sin compromiso» aunque solo falte cotizar [L]. Choca con CZ | `Dealer.tsx:40` |
 
 ### Callejones sin salida
 | # | Qué pasa | Dónde |
 |---|---|---|
-| S1 | **El alta pide carros con precio y no crea ninguno** [C] | `lib/onb/datos.ts:388-398`; `app/(app)/publica/acciones.ts:199-200` |
-| S2 | **Oferta por tu carro y precalificación:** se promete llamar al teléfono de la cuenta; el panel no lo trae y el negocio no puede empezar un chat [C] | `app/(app)/n/[id]/ver/Visita.tsx:126`; `app/panel/Visitas.tsx:97`; `lib/visitas-inm.ts:617-622` |
-| S3 | La oferta por tu carro solo pide día y hora: ni VIN, millas, estado, fotos, ni si debes dinero [C] | `lib/visitas-inm-comun.ts:14-24` |
+| S1 | **El alta pide carros con precio y no crea ninguno** [C] **[visto]** | `lib/onb/datos.ts:388-398`; `app/(app)/publica/acciones.ts:199-200` |
+| S2 | **Oferta por tu carro y precalificación:** se promete llamar al teléfono de la cuenta; el panel no lo trae y el negocio no puede empezar un chat [C] **[visto]** | `app/(app)/n/[id]/ver/Visita.tsx:126`; `app/panel/Visitas.tsx:97`; `lib/visitas-inm.ts:617-622` |
+| S3 | La oferta por tu carro solo pide día y hora: ni VIN, millas, estado, fotos, ni si debes dinero [C] **[visto]** | `lib/visitas-inm-comun.ts:14-24` |
 | S4 | Los anuncios no caducan [L] | `barrerAutos`, final de `lib/autos.ts` |
-| S5 | Con un negocio de plan gratis la hoja no se abre: el cliente no ve todas las fotos, la garantía ni los retiros de fábrica; el desglose le sale al pedir la prueba [C] | `Dealer.tsx:27`; `Visita.tsx:80-83` |
+| S5 | Con un negocio de plan gratis la hoja no se abre: el cliente no ve todas las fotos, la garantía ni los retiros de fábrica; el desglose le sale al pedir la prueba [C] **[visto]** | `Dealer.tsx:27`; `Visita.tsx:80-83` |
 | S6 | Sin horas de prueba, el botón acaba en «Llama al lugar» [L] | `lib/autos.ts:111`; `Visita.tsx:114-119` |
-| S7 | Subasta: «Ver en la subasta» no pide nada y la próxima fecha siempre dice «Pregunta» [L] | `lib/visitas-inm.ts:118`; `lib/autos-publico.ts:149` |
+| S7 | Subasta: «Ver en la subasta» no pide nada y la próxima fecha siempre dice «Pregunta» [L] **[visto]** | `lib/visitas-inm.ts:118`; `lib/autos-publico.ts:149` |
 | S8 | «Apartado en persona» no dice hasta cuándo, y se sigue pidiendo prueba de ese carro [C] | `lib/autos.ts:275-290` |
 | S9 | Desde la herramienta no se puede vender el último carro [C] | `lib/autos.ts:281-284` |
 | S10 | Una prueba confirmada no se puede mover [C] | `lib/visitas-cambio.ts:32` |
@@ -47,15 +47,25 @@ Las letras sueltas (CZ, DE, DG, DH, DI, EA) son decisiones de `docs/DECISIONES.m
 | S12 | Sin impuesto cargado para su ciudad, el dealer no puede guardar **ningún** carro [C] | `lib/autos.ts:238` |
 
 ### Promesas que nadie cumple
-- «Te llevan el carro a tu casa»; al confirmar, el aviso dice «Te recogen en tu casa» [C] (`Dealer.tsx:56`; `lib/visitas-inm.ts:360`).
+- **[visto]** «Te llevan el carro a tu casa»; al confirmar, el aviso dice «Te recogen en tu casa» [C] (`Dealer.tsx:56`; `lib/visitas-inm.ts:360`).
 - Garantía «por escrito, en motor y transmisión»: sale solo por una casilla del alta [C] (`lib/autos-publico.ts:105`).
 - Consignación: «Una tarifa fija por escrito, nunca un porcentaje escondido»: el negocio nunca lo dijo [C] (`lib/autos-publico.ts:122`).
-- «Pagar a tiempo te ayuda a subir tu puntaje» y «Nadie te cobra por la grúa»: lo añade la app cuando el negocio solo dijo que reporta los pagos o hasta dónde recoge [C] (`lib/autos-publico.ts:114,126`).
+- **[visto]** «Pagar a tiempo te ayuda a subir tu puntaje» y «Nadie te cobra por la grúa»: lo añade la app cuando el negocio solo dijo que reporta los pagos o hasta dónde recoge [C] (`lib/autos-publico.ts:114,126`).
 - «Sin tasa no hay ejemplo» (`docs/ayuda/inventario-del-lote.md:43-44`): el panel la pone solo (D6) [L].
 
 **Textos de un solo estado:** el tope de $477 del cargo del dealer es de Pensilvania y rige para todo el país [C] (`packages/db/migrations/0093_autos_inventario.sql:141`); las licencias son las de allá; «Inspección del estado: No» sale también donde el estado no la tiene; a quien prueba un bote se le habla de «CARRO» y licencia de conducir [L].
 
 **Lo que está bien y no se toca:** una sola fórmula del total; el ejemplo de pago nunca sale sin enganche, tasa y meses juntos; el carro con título de pérdida total lleva siempre su aviso; los retiros aclaran que son del modelo, no de ese carro; la dirección de la prueba en casa va cifrada, se ve solo confirmada y se borra a los 30 días.
+
+### Lo que añadió el recorrido (23 dic)
+Las páginas públicas, en teléfono y computadora, español e inglés; los pasos para pedir, el alta y el panel, casi todo en teléfono y en español. En inglés, los textos de la app salen traducidos: en español queda solo lo que escribió el negocio. Ninguna decisión aprobada cambia.
+- **D5, comprobado:** un carro «como está» pasó a «garantía del dealer, 6 meses o 6,000 millas» al tocar «6 meses» en la herramienta.
+- **El alta marca cuatro carros inventados** (un Civic 2018 de 68,000 millas, un Camry…) con precio, y no guarda ninguno. Al construir S1 se quitan los de fábrica. Va en **Va-3**, con S1.
+- Un solo toque en «Vendido», sin confirmar, cancela las pruebas pedidas. Va en **Va-1**.
+- En un carro nuevo, «Inspección del estado al día» viene prendida: es un dato que el dealer no dio. Va en **Va-1**, junto a D6.
+- Un remolque y un tráiler salen con «Prueba de manejo», y una cuatrimoto que no va por la calle también: el botón va por tipo en **Va-2**.
+- D1: $150 de placas también en un bote, un camper y un carrito de golf.
+- De las dos frases que añade la app, en pantalla se vio la de la grúa; la de la puntuación, solo leída.
 
 ## 2. Pantalla por pantalla
 
@@ -81,7 +91,7 @@ Las letras sueltas (CZ, DE, DG, DH, DI, EA) son decisiones de `docs/DECISIONES.m
 ### Super Admin
 Existe: 360 con ocultar, tope del cargo con recálculo, analítica. Falta: tope, tasa, impuesto y licencia **por estado**; interruptor de financiamiento por estado y ciudad; VIN repetido o de otro dealer; cola de anuncios engañosos.
 
-**No recorrido, y se prueba en su mandato:** todo.
+**No recorrido, y se prueba en su mandato:** D2, D3, D6, D8 a D10, D12, S4, S6, S8 a S12, un carro con título de pérdida total (no hay en los datos de ejemplo) y las colas del Super Admin. Tampoco los pasos para pedir ni el panel en inglés.
 
 ## 3. Contra las grandes
 

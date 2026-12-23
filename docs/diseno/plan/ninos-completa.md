@@ -1,7 +1,7 @@
 # Niños, completa — plan del 23 dic (decisión DQ)
 
-**No se construye hasta el OK del fundador.** Sale de **leer** el código (commit `204bd03`), no de recorrer la app: nada de aquí se vio en pantalla.
-**[C]** = línea leída dos veces (por un ayudante y por quien escribe este plan). **[L]** = leída solo por el ayudante. Rutas desde `apps/web/`.
+**Aprobado por el fundador el 23 dic (decisión GQ).** Sale de **leer** el código (commit `204bd03`) y de un recorrido en pantalla el 23 dic, en local y con datos de ejemplo.
+**[C]** = línea leída dos veces (por un ayudante y por quien escribe este plan). **[L]** = leída solo por el ayudante. **[visto]** = además, pasó en pantalla tal como se dice. Rutas desde `apps/web/`.
 Las letras sueltas (DE, DG, DH, EA) son decisiones de `docs/DECISIONES.md`; «lo vivo» es el mandato que termina o devuelve lo que un negocio deja a medias.
 
 ## En corto
@@ -19,32 +19,41 @@ Las letras sueltas (DE, DG, DH, EA) son decisiones de `docs/DECISIONES.md`; «lo
 ### Dinero
 | # | Qué pasa | Dónde |
 |---|---|---|
-| D1 | Una guardería tiene **dos precios por semana**: el de su herramienta (sale en la tarjeta y la ficha) y el del servicio (el que se copia al pedir cupo). Nada los iguala [L] | `lib/ninos.ts:71-74,120`; `app/(app)/n/[id]/Insc.tsx:117`; `lib/inscripciones.ts:280` |
+| D1 | Una guardería tiene **dos precios por semana**: el de su herramienta (sale en la tarjeta y la ficha) y el del servicio (el que se copia al pedir cupo). Nada los iguala [L] **[visto]** | `lib/ninos.ts:71-74,120`; `app/(app)/n/[id]/Insc.tsx:117`; `lib/inscripciones.ts:280` |
 | D2 | La semana no se puede pagar en la app ni queda registro de lo pagado [C] | `lib/inscripciones.ts:255-257` |
-| D3 | «Gratis si calificas» (el texto de Head Start) sale en cualquier servicio en $0 que no se marcó gratis [C] | `app/(app)/n/[id]/Insc.tsx:32,117`; `lib/ninos.ts:129` |
+| D3 | «Gratis si calificas» (el texto de Head Start) sale en cualquier servicio en $0 que no se marcó gratis [C] **[visto]** | `app/(app)/n/[id]/Insc.tsx:32,117`; `lib/ninos.ts:129` |
 | D4 | Un campamento de seis semanas hay que pedirlo seis veces; no hay precio por hermanos ni por pagar antes [L] | motor de inscripciones |
 
 ### Callejones sin salida
 | # | Qué pasa | Dónde |
 |---|---|---|
-| S1 | **No se puede pedir una visita a la guardería.** El alta promete «Cupos y visitas» [L] | `lib/onb/datos.ts:53`; no existe la función |
+| S1 | **No se puede pedir una visita a la guardería.** El alta promete «Cupos y visitas» [L] **[visto]** | `lib/onb/datos.ts:53`; no existe la función |
 | S2 | La lista de espera no guarda la edad del niño ni para cuándo se necesita: el lugar ofrece a ciegas [L] | `lib/inscripciones.ts:682` |
-| S3 | Con el **grado** en vez de la edad no se comprueba que el cupo sea para ese niño. En un programa con grupos no se compara la edad con las del lugar [C] | `lib/inscripciones.ts:234` |
+| S3 | Con el **grado** en vez de la edad no se comprueba que el cupo sea para ese niño. En un programa con grupos no se compara la edad con las del lugar [C] **[visto]** | `lib/inscripciones.ts:234` |
 | S4 | Una guardería que no cargó sus edades acepta solicitudes sin cupo ni grupo [C] | `lib/inscripciones.ts:215-236` |
 | S5 | El lugar no puede proponer otra edad, solo otro grupo [L] | `lib/inscripciones.ts:432-440` |
 | S6 | Fiesta infantil, foto, corte, terapia y renta de cuna salen todas con el botón «Inscribir» o sin forma de pedirse [L] | `lib/ninos.ts`; el motor solo tiene curso, mes, semana, clase y hora |
 | S7 | El campamento por semana que ya terminó sigue «Activo» hasta que alguien lo cancele [C] | `lib/inscripciones.ts:770` |
 
 ### Promesas que nadie cumple
-- «Solo recogen personas autorizadas, con identificación», como regla que no se apaga: **no hay ninguna función detrás** (`app/panel/Ninos.tsx:77,95`; `Insc.tsx:92`) [L].
-- «Trae una identificación el primer día», también para un niño de 3 años (`InscEstado.tsx:60`) [L].
-- «Horario extendido · 6 AM a 6 PM», escrito fijo: el lugar no lo puede cambiar (`app/panel/Ninos.tsx:71`) [L].
+- **[visto]** «Solo recogen personas autorizadas, con identificación», como regla que no se apaga: **no hay ninguna función detrás** (`app/panel/Ninos.tsx:77,95`; `Insc.tsx:92`) [L].
+- **[visto]** «Trae una identificación el primer día», también para un niño de 3 años (`InscEstado.tsx:60`) [L].
+- **[visto]** «Horario extendido · 6 AM a 6 PM», escrito fijo: el lugar no lo puede cambiar (`app/panel/Ninos.tsx:71`) [L].
 - «Este grupo… (llega con las inscripciones)»: ya llegaron (`lib/edu.ts:147`) [C].
 
 **Textos de un solo estado:** «licencia del estado de PA (DHS)» en la ficha [C] (`Insc.tsx`), el nombre del subsidio (CCIS), «Sí, de Pennsylvania (DHS)» en el alta (`lib/onb/datos.ts:326`; DHS es su departamento de servicios humanos), ChildLine 1-800-932-0313 en la ayuda, y un solo tipo de licencia en el
 motor (`lib/ninos.ts:28`). En otro estado una guardería **no puede** tener su licencia reconocida [C].
 
 **Lo que está bien y no se toca:** nunca se pide fecha de nacimiento, foto ni salud; el nombre del niño no sale en avisos ni en reseñas; las reseñas no llevan fotos; El Compa no lee nada de Niños; «No cuidaron bien a mi niño» va directo a To'Latino.
+
+### Lo que añadió el recorrido (23 dic)
+Las páginas públicas, en teléfono y computadora, español e inglés; los pasos para pedir, el alta y el panel, casi todo en teléfono y en español. En inglés, los textos de la app salen traducidos: en español queda solo lo que escribió el negocio. Ninguna decisión aprobada cambia.
+- **La guardería contesta «Sí, de Pennsylvania (DHS)» en el alta y su página publica «No tiene licencia del estado».** No entra nada en la cola de licencias y no cambia después. Mientras no se revise, debe decir «Licencia por verificar». Va en **Ni-2**, y es lo primero de la categoría que ve un dueño (`lib/ninos.ts:28`; `lib/ninos-comun.ts:50`).
+- D1 se ve en la misma página: subí el precio en la herramienta y la ficha enseña «$235/semana» y «$240 la semana»; al pedir cupo se copia $235.
+- S3, enviado y aceptado: un niño de **octavo grado** en el cupo de 2 años de una guardería de 2 a 5 (y ocupó el único cupo), y uno de **2 años** en un campamento de 6 a 13.
+- El grupo semanal del after school se cerró al día siguiente de empezar (adelantando la fecha en la base local) y la página lo siguió ofreciendo, ya sin fecha.
+- «Cita para WIC» pide los datos de un niño y dice «$0 LA CLASE»; «Elige el sesión» en el campamento. Van en **Ni-2**.
+- El alta marca tres programas con precio de fábrica y no guarda ninguno.
 
 ## 2. Pantalla por pantalla
 
@@ -75,7 +84,7 @@ motor (`lib/ninos.ts:28`). En otro estado una guardería **no puede** tener su l
 Existe: cola «Cuidado de niños» (4 horas), licencias, analítica, ficha 360 sin datos del niño. A medias: un solo tipo de licencia. Falta: tipos de licencia por estado con su registro, teléfono de reporte por estado, antecedentes declarados con su fecha, y
 quién miró datos de un menor y por qué, en una lista.
 
-**No recorrido, y se prueba en su mandato:** todo; en particular inglés, computadora y el borrado de cuenta de un padre, tabla por tabla.
+**No recorrido, y se prueba en su mandato:** S4 (guardería sin edades), S2 y S5 (lista de espera), S7, el borrado de cuenta de un padre tabla por tabla y las colas del Super Admin. Tampoco los pasos para pedir ni el panel en inglés.
 
 ## 3. Contra las grandes
 

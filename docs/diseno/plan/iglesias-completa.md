@@ -1,7 +1,7 @@
 # Iglesias y Religión, completa — plan del 23 dic (decisión DQ)
 
-**No se construye hasta el OK del fundador.** Sale de **leer** el código (commit `204bd03`), no de recorrer la app: nada de aquí se vio en pantalla.
-**[C]** = línea leída dos veces (por un ayudante y por quien escribe este plan). **[L]** = leída solo por el ayudante. Rutas desde `apps/web/`;
+**Aprobado por el fundador el 23 dic (decisión GV).** Sale de **leer** el código (commit `204bd03`) y de un recorrido en pantalla el 23 dic, en local y con datos de ejemplo.
+**[C]** = línea leída dos veces (por un ayudante y por quien escribe este plan). **[L]** = leída solo por el ayudante. **[visto]** = además, pasó en pantalla tal como se dice. Rutas desde `apps/web/`;
 `INS` = `lib/inscripciones.ts`; `FP` = `lib/fe-publico.ts`; `Fe.tsx` está en `app/(app)/n/[id]/`.
 Las letras sueltas (DE, DG, DH) son decisiones de `docs/DECISIONES.md`; Ni- y Cu- son mandatos de Niños y de Cursos; S-36, un trabajo de seguridad que ya lleva la sesión Pendientes.
 
@@ -18,21 +18,21 @@ Las letras sueltas (DE, DG, DH) son decisiones de `docs/DECISIONES.md`; Ni- y Cu
 ### Lo que se dice del dinero
 | # | Qué pasa | Dónde |
 |---|---|---|
-| D1 | **Tienda religiosa:** solo admite gratis, donativo o curso. El rosario de $15 sale «DONATIVO SUGERIDO · si no puedes, no se cobra», mientras la ficha dice «El precio de aquí es el de la caja» [C] | `lib/servicios.ts:58-71`; `Fe.tsx:29,35,37` |
-| D2 | **Funeraria:** solo entra un total de $500 a $30,000. Una urna o un certificado de $20 no se pueden publicar [C] | `lib/servicios.ts:72` |
+| D1 | **Tienda religiosa:** solo admite gratis, donativo o curso. El rosario de $15 sale «DONATIVO SUGERIDO · si no puedes, no se cobra», mientras la ficha dice «El precio de aquí es el de la caja» [C] **[visto]** | `lib/servicios.ts:58-71`; `Fe.tsx:29,35,37` |
+| D2 | **Funeraria:** solo entra un total de $500 a $30,000. Una urna o un certificado de $20 no se pueden publicar [C] **[visto]** | `lib/servicios.ts:72` |
 | D3 | Consejería dice «No. Es gratis» aunque el lugar haya puesto un donativo [C] | `FP:117`; `Fe.tsx:50` |
-| D4 | La funeraria dice «Nada se agrega después» y, en la misma página, «Lo que va aparte se dice antes de firmar» [L] | `lib/fe-comun.ts:43`; `Fe.tsx:47,58` |
-| D5 | «Hasta 12 pagos» es un texto fijo que promete plazos; falta el abogado [L] | `Fe.tsx:30`; `FP:122` |
+| D4 | La funeraria dice «Nada se agrega después» y, en la misma página, «Lo que va aparte se dice antes de firmar» [L] **[visto]** | `lib/fe-comun.ts:43`; `Fe.tsx:47,58` |
+| D5 | «Hasta 12 pagos» es un texto fijo que promete plazos; falta el abogado [L] **[visto]** | `Fe.tsx:30`; `FP:122` |
 | D6 | Lo sugerido para tienda y botánica se cargó con precio fijo, y el servidor solo acepta esa forma en una funeraria: no se puede activar [L] | migración 0539; `lib/servicios.ts:71` |
 
 ### Callejones sin salida
 | # | Qué pasa | Dónde |
 |---|---|---|
-| S1 | **Boda o quinceañera:** la página dice «seis meses» y el calendario llega a 60 días [C] | `FP:115`; `INS:113,221` |
-| S2 | **Sin hora:** eliges mañana, tarde o noche; la oficina «te confirma el día y la hora», pero solo puede confirmar. Y el aviso dice una hora que nadie fijó: 9 AM, 2 PM o 6 PM según la franja [C] | `INS:277,457` |
+| S1 | **Boda o quinceañera:** la página dice «seis meses» y el calendario llega a 60 días [C] **[visto]** | `FP:115`; `INS:113,221` |
+| S2 | **Sin hora:** eliges mañana, tarde o noche; la oficina «te confirma el día y la hora», pero solo puede confirmar. Y el aviso dice una hora que nadie fijó: 9 AM, 2 PM o 6 PM según la franja [C] **[visto]** | `INS:277,457` |
 | S3 | La oficina solo puede proponer una de las primeras 21 fechas [C] | `INS:898` |
-| S4 | **«Hay ayuda hoy»** sale abra o no abra ese día [C] | `Fe.tsx:53` |
-| S5 | Una iglesia con despensa no puede decir días, horas, papeles ni «se acabó» [C] | `lib/fe.ts:117`; `app/panel/Fe.tsx:35-46` |
+| S4 | **«Hay ayuda hoy»** sale abra o no abra ese día [C] **[visto]** | `Fe.tsx:53` |
+| S5 | Una iglesia con despensa no puede decir días, horas, papeles ni «se acabó» [C] **[visto]** | `lib/fe.ts:117`; `app/panel/Fe.tsx:35-46` |
 | S6 | La ayuda se abre solo con una solicitud ya pasada: a quien le cobraron en la despensa sin haber pedido nada no le sirve [L] | `lib/ayuda-cita.ts:187,237` |
 | S7 | Una fecha confirmada nadie la mueve [L] | `INS:408,516,577` |
 | S8 | Venció la otra fecha y la pantalla dice «La cancelaste tú» [L] | `app/(app)/insc/[num]/InscEstado.tsx:65` |
@@ -46,6 +46,16 @@ registrarte» (`FP:107`) · «¿Puedo ayudar como voluntario? Sí» y «La ayuda
 **Textos de un solo estado o país [L]:** repatriación solo a República Dominicana (`Fe.tsx:52`; `FP:121,148`); licencia de funeraria solo de Pensilvania; y el alta le pregunta «misas o cultos» a una despensa y a una tienda (`lib/onb/datos.ts:358-380`).
 
 **Lo que está bien y no se toca:** cancelar siempre es gratis; los datos de un niño van cifrados; «Me pidieron dinero por la ayuda» va directo al equipo y pausa las fechas; la reseña no lleva fotos; El Compa no lee estas solicitudes.
+
+### Lo que añadió el recorrido (23 dic)
+Las páginas públicas, en teléfono y computadora, español e inglés; los pasos para pedir, el alta y el panel, casi todo en teléfono y en español. En inglés, los textos de la app salen traducidos: en español queda solo lo que escribió el negocio. Ninguna decisión aprobada cambia.
+- **El alta promete «Salen arriba en tu página» y se pierden los horarios:** la parroquia marcó domingo 10 AM y miércoles 7 PM, y su página dice «PRÓXIMA MISA: Pregunta en la oficina». Como horas de oficina sí quedaron, así que sale «Cerrado» fuera de la misa. Los dos horarios y «Grupo de jóvenes» venían marcados de fábrica. Va en **Ig-1**.
+- **Sale «IDIOMA: Inglés»** porque no marcó «Servicios bilingües». Sin respuesta no se dice idioma, y el alta lo pregunta. Va en **Ig-1**.
+- D1: el rosario de $15 sale además con el botón **«Pedir fecha»**.
+- S1: la boda pide «seis meses de preparación» y se puede pedir del 25 de diciembre al 21 de febrero.
+- S2: la oficina confirmó sin poner hora; el aviso dijo «9 AM» y la página del cliente, «En la mañana».
+- S4: con el miércoles marcado como cerrado, la despensa dice a la vez «Cerrado · abre mañana» y «Hay ayuda hoy».
+- Un evento de «Culto, vigilia o retiro» propone $15 de inscripción de fábrica (leído, migración 0106:69): pasa a gratis en **Ig-1**.
 
 ## 2. Pantalla por pantalla
 
@@ -72,7 +82,7 @@ registrarte» (`FP:107`) · «¿Puedo ayudar como voluntario? Sí» y «La ayuda
 ### Super Admin
 Existe: cola «Posible estafa», analítica y plazo de respuesta. Falta: avisos de velorio por revisar, licencia de funeraria por estado, y turnos en la vista del negocio **sin nombres**.
 
-**No recorrido, y se prueba en su mandato:** todo; también qué preguntas salen en una mezquita o una sinagoga.
+**No recorrido, y se prueba en su mandato:** D3, D6, S3, S6 a S10, el catecismo con grupos, qué preguntas salen en una mezquita o una sinagoga, y las colas del Super Admin. Tampoco los pasos para pedir ni el panel en inglés.
 
 ## 3. Contra las grandes
 
@@ -158,7 +168,7 @@ sale; (7) la hora del aviso es la que puso la oficina, en la zona del lugar; (8)
 **Guardián que cambia, dicho antes:** `ayudaGratisIglesia` admite hoy solo gratis, donativo, curso y total de funeraria. Ig-2 lo sustituye por uno más estricto, con su «al revés»: el precio de caja existe **solo** en tienda y botánica, y las piezas **solo** en funeraria, siempre con depósito en cero; la forma nueva entra también en `lib/cobro/fe.ts` (`formaConMotor`). El resto sigue igual: ningún texto de
 Iglesias dice que se cobra sin negarlo, y el aviso neutro no se toca aquí.
 
-**Depende de:** S-36 (Ig-1), Ni-1 y Cu-1a para el catecismo; un rango de migraciones propio, que asigna la sesión coordinadora.
+**Depende de:** S-36 (Ig-1), Ni-1 y Cu-1a para el catecismo; migraciones 1020–1039.
 
 ## 7. Pendiente de antes, y dónde entra
 Sellos y ley de funerarias, ayuda migratoria y «hasta 12 pagos» (LAUNCH 185) → el dato en Ig-3; la ley, el abogado · permisos por estado (LAUNCH 2438) → Ig-3.

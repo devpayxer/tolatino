@@ -1,7 +1,7 @@
 # Bienes Raíces, completa — plan del 23 dic (decisión DQ)
 
-**No se construye hasta el OK del fundador.** Sale de **leer** el código (commit `204bd03`), no de recorrer la app: nada de aquí se vio en pantalla.
-**[C]** = línea leída dos veces (por un ayudante y por quien escribe este plan). **[L]** = leída solo por el ayudante. Rutas desde `apps/web/`.
+**Aprobado por el fundador el 23 dic (decisión GT).** Sale de **leer** el código (commit `204bd03`) y de un recorrido en pantalla el 23 dic, en local y con datos de ejemplo.
+**[C]** = línea leída dos veces (por un ayudante y por quien escribe este plan). **[L]** = leída solo por el ayudante. **[visto]** = además, pasó en pantalla tal como se dice. Rutas desde `apps/web/`.
 Las letras sueltas (CZ, DE, DG, DH, DI) son decisiones de `docs/DECISIONES.md`. HUD es el departamento federal de vivienda; FTC, la comisión federal de comercio.
 
 ## En corto
@@ -17,7 +17,7 @@ Las letras sueltas (CZ, DE, DG, DH, DI) son decisiones de `docs/DECISIONES.md`. 
 ### Dinero y cuentas
 | # | Qué pasa | Dónde |
 |---|---|---|
-| D1 | La cuota estimada de una casa usa 6.75 % a 30 años y 2.5 % al año de impuesto y seguro, **igual en todo el país y sin decirle al cliente la tasa ni el plazo** [C] | `lib/inmuebles.ts:39-46`; `lib/inmuebles-comun.ts:100` |
+| D1 | La cuota estimada de una casa usa 6.75 % a 30 años y 2.5 % al año de impuesto y seguro, **igual en todo el país y sin decirle al cliente la tasa ni el plazo** [C] **[visto]** | `lib/inmuebles.ts:39-46`; `lib/inmuebles-comun.ts:100` |
 | D2 | No suma el seguro hipotecario (con enganche menor del 20 %) ni la cuota de la asociación de vecinos: **sale baja** [C] | `lib/inmuebles.ts:42-46` |
 | D3 | Una casa móvil y un edificio usan el mismo préstamo que una casa [L] | `lib/inmuebles-comun.ts:44` |
 | D4 | Si cambia la tasa, las cuotas guardadas no se rehacen [L] | `barrerInm`, final de `lib/inmuebles.ts` |
@@ -25,22 +25,22 @@ Las letras sueltas (CZ, DE, DG, DH, DI) son decisiones de `docs/DECISIONES.md`. 
 | D6 | «Para mudarte» admite un solo «otro pago»: no caben último mes y depósito de mascota, y aun así dice «Nada fuera de lo publicado» [L] | `lib/inmuebles.ts:154-159`; `app/(app)/n/[id]/Inmueble.tsx:149` |
 | D7 | Bajar la renta desde la herramienta no vuelve a revisar el «otro pago» [L] | `lib/inmuebles.ts:334-337` |
 | D8 | Un servicio en $0 sale «Gratis · sin compromiso», aunque el inspector solo quiso decir «se cotiza» [L]. Choca con CZ | `Inmueble.tsx:55,83` |
-| D9 | **«Buscar casa» en renta mezcla** apartamentos, locales, parqueos, cocina por hora y salón por fecha, todos «/mes» y del más barato al más caro: la cocina de $25 la hora sale primera [C] | `lib/inventario-buscar.ts:18-24`; `app/(app)/buscar/inventario/Inventario.tsx:36` |
-| D10 | Buscar enseña propiedades que su dueño quitó de la venta; la ficha no [C] | `lib/inventario-buscar.ts:21` |
-| D11 | Apagar «mascotas» o «sin seguro social» en la herramienta borra lo puesto en cada vivienda, sin poder volver [L] | `lib/inmuebles.ts:310-315` |
+| D9 | **«Buscar casa» en renta mezcla** apartamentos, locales, parqueos, cocina por hora y salón por fecha, todos «/mes» y del más barato al más caro: la cocina de $25 la hora sale primera [C] **[visto]** | `lib/inventario-buscar.ts:18-24`; `app/(app)/buscar/inventario/Inventario.tsx:36` |
+| D10 | Buscar enseña propiedades que su dueño quitó de la venta; la ficha no [C] **corregido: baja de gravedad.** Buscar no mira «a la venta» y la ficha sí, pero el botón que lo apaga excluye rentas y ventas (`app/panel/acciones-servicios.ts:174`): no se encontró cómo llegar ahí desde una pantalla. Aun así se igualan las dos consultas | `lib/inventario-buscar.ts:21` |
+| D11 | Apagar «mascotas» o «sin seguro social» en la herramienta borra lo puesto en cada vivienda, sin poder volver [L] **[visto]** | `lib/inmuebles.ts:310-315` |
 
 ### Callejones sin salida
 | # | Qué pasa | Dónde |
 |---|---|---|
-| S1 | **El alta pide propiedades con precio y no crea ninguna** [C] | `app/(app)/publica/acciones.ts:199-200`; `lib/inmuebles.ts:203-214` |
-| S2 | **Precalificación y oferta:** al cliente, «te llaman al teléfono de tu cuenta»; al negocio, «llamas al teléfono de su cuenta»; pero el panel no trae ese teléfono y el negocio no puede empezar un chat [C] | `app/(app)/n/[id]/ver/Visita.tsx:126`; `app/panel/Visitas.tsx:97`; `lib/visitas-inm.ts:617-622` |
+| S1 | **El alta pide propiedades con precio y no crea ninguna** [C] **[visto]** | `app/(app)/publica/acciones.ts:199-200`; `lib/inmuebles.ts:203-214` |
+| S2 | **Precalificación y oferta:** al cliente, «te llaman al teléfono de tu cuenta»; al negocio, «llamas al teléfono de su cuenta»; pero el panel no trae ese teléfono y el negocio no puede empezar un chat [C] **[visto]** | `app/(app)/n/[id]/ver/Visita.tsx:126`; `app/panel/Visitas.tsx:97`; `lib/visitas-inm.ts:617-622` |
 | S3 | **Los anuncios no caducan.** Una renta de hace un año sigue «Disponible» [L] | `lib/inmuebles.ts:254`; `barrerInm` |
-| S4 | Con un negocio de plan gratis la hoja no se abre: el cliente no ve todas las fotos ni los datos, y el desglose le sale solo al ir a pedir la visita [C] | `Inmueble.tsx:37,94`; `Visita.tsx:82` |
+| S4 | Con un negocio de plan gratis la hoja no se abre: el cliente no ve todas las fotos ni los datos, y el desglose le sale solo al ir a pedir la visita [C] **[visto]** | `Inmueble.tsx:37,94`; `Visita.tsx:82` |
 | S5 | Inspección, avalúo y título no se pueden pedir: «Pedir cotización» solo llama [L] | `lib/visitas-inm.ts:109,115` |
-| S6 | La oferta por tu casa solo pide día y hora: ni dirección, ni tipo, ni estado, ni fotos [C] | `lib/visitas-inm-comun.ts:14-24` |
+| S6 | La oferta por tu casa solo pide día y hora: ni dirección, ni tipo, ni estado, ni fotos [C] **[visto]** | `lib/visitas-inm-comun.ts:14-24` |
 | S7 | Si el negocio compra en efectivo, **todos** sus servicios piden «oferta» [L] | `lib/visitas-inm.ts:114` |
-| S8 | Una casa en venta se guarda sin horas de visita y «Pedir visita» acaba en «llama al lugar» [L] | `lib/inmuebles.ts:184`; `Visita.tsx:114-119` |
-| S9 | Una visita confirmada no se puede mover, de ningún lado [C] | `lib/visitas-cambio.ts:32` |
+| S8 | Una casa en venta se guarda sin horas de visita y «Pedir visita» acaba en «llama al lugar» [L] **[visto]** | `lib/inmuebles.ts:184`; `Visita.tsx:114-119` |
+| S9 | Una visita confirmada no se puede mover, de ningún lado [C] **[visto]** | `lib/visitas-cambio.ts:32` |
 | S10 | El negocio marca «No vino» al cliente; si el que falta es el agente, queda solo la Ayuda [L] | `lib/visitas-inm.ts:428-439` |
 | S11 | De la propiedad 21 en adelante, Buscar las enseña y la ficha no [L] | `lib/inmuebles-publico.ts:36,60` |
 
@@ -49,10 +49,10 @@ Las letras sueltas (CZ, DE, DG, DH, DI) son decisiones de `docs/DECISIONES.md`. 
 - El negocio cancela una visita con un motivo escrito a mano, que llega a la persona sin esa revisión [C] (`lib/visitas-inm.ts:400-403`).
 
 ### Promesas que nadie cumple
-- «Mayores de 62: To'Latino lo revisa antes de que salga»: **sale antes** [C] (`app/panel/Inmuebles.tsx:115`; `lib/inventario-buscar.ts:21` no lo mira).
-- «Tu página dice la dirección»: nunca la dice, y así debe ser; lo que está mal es la frase [C] (`app/panel/Inmuebles.tsx:170`; `lib/inmuebles-publico.ts:16-18`).
-- «Licencia de agente de Pennsylvania. La revisamos antes del sello», ya marcada en sí: no abre ninguna revisión [C] (`lib/onb/datos.ts:379`).
-- «Aceptan ITIN, pasaporte o carta del trabajo»: lo dice la página cuando el dueño solo marcó «sin seguro social» [C] (`lib/inmuebles-publico.ts:101`).
+- **[visto]** «Mayores de 62: To'Latino lo revisa antes de que salga»: **sale antes** [C] (`app/panel/Inmuebles.tsx:115`; `lib/inventario-buscar.ts:21` no lo mira).
+- **[visto]** «Tu página dice la dirección»: nunca la dice, y así debe ser; lo que está mal es la frase [C] (`app/panel/Inmuebles.tsx:170`; `lib/inmuebles-publico.ts:16-18`).
+- **[visto]** «Licencia de agente de Pennsylvania. La revisamos antes del sello», ya marcada en sí: no abre ninguna revisión [C] (`lib/onb/datos.ts:379`).
+- **[visto]** «Aceptan ITIN, pasaporte o carta del trabajo»: lo dice la página cuando el dueño solo marcó «sin seguro social» [C] (`lib/inmuebles-publico.ts:101`).
 - «Es gratis», «No preguntan tu estatus», en todo negocio de derechos: texto fijo que nadie confirmó [C] (`lib/inmuebles-publico.ts:123-125`).
 - «El negocio ya tiene tu teléfono por la visita» (`docs/ayuda/privacidad-de-tus-datos-en-visitas.md:40`): no lo ve (S2) [L].
 - Una visita que nadie marcó pasa a «hecha» a las 24 horas y pide reseña, sin saber si ocurrió [L] (`lib/visitas-inm.ts:539-544`).
@@ -60,6 +60,15 @@ Las letras sueltas (CZ, DE, DG, DH, DI) son decisiones de `docs/DECISIONES.md`. 
 **Textos de un solo estado [C]:** la orden de la corte para sacar a un inquilino «en Pennsylvania», la ayuda para el enganche «en Pennsylvania», los costos de cierre «de 3 a 5 %» y la licencia del alta (`lib/inmuebles-publico.ts:112,119,124`; `lib/onb/datos.ts:379`). Las licencias de agente y de avalúo que se reconocen son las de allá, y algunos servicios sugeridos nombran programas de Pensilvania (PHFA): pasan a dato por estado antes de cargarse.
 
 **Lo que está bien y no se toca:** la dirección exacta llega solo al confirmar; el precio se copia al pedir; al rentarse o venderse se cancelan las visitas y se avisa; «me cobraron por ver» pausa el anuncio; los sellos salen solo con licencia revisada; nunca se piden seguro social, ingresos ni crédito.
+
+### Lo que añadió el recorrido (23 dic)
+Las páginas públicas, en teléfono y computadora, español e inglés; los pasos para pedir, el alta y el panel, casi todo en teléfono y en español. En inglés, los textos de la app salen traducidos: en español queda solo lo que escribió el negocio. Ninguna decisión aprobada cambia.
+- **El alta le pone al agente cinco propiedades inventadas, ya marcadas,** con calle y precio («Apartamento 2 recámaras · N Wyoming St», $1,100), y no guarda ninguna. Al construir S1 se quitan las de fábrica: si no, se publicarían casas que no existen. Va en **Br-5**, con S1.
+- D9: una cocina creada a «$25/hora» sale en Buscar casa **la primera y como «$25/mes»**; bodegas y parqueos salen antes que los apartamentos.
+- D11: de cinco viviendas, dos aceptaban mascotas; tras prender y apagar «Aceptas mascotas» no la acepta ninguna, y no hay cómo volver.
+- S2: ni pendiente ni confirmada enseña el panel el teléfono; el único botón que queda es «Cancelar». Al confirmar una **llamada**, el aviso dice «le llegó el aviso con la dirección».
+- S8: una casa en venta se guarda sin horas y dice «Guardado · ya se ve en tu página»; al cliente le sale «Llama al lugar». Las de ejemplo sí tienen horas.
+- Un solo toque en «Rentada», sin confirmar, cancela las visitas, también las confirmadas. Pide confirmación en **Br-3**.
 
 ## 2. Pantalla por pantalla
 
@@ -87,7 +96,7 @@ Las letras sueltas (CZ, DE, DG, DH, DI) son decisiones de `docs/DECISIONES.md`. 
 ### Super Admin
 Existe: 360 con ocultar y confirmar 62+, cola y lista de vivienda justa, analítica. Falta: topes por estado, licencia por estado, anuncios repetidos, anuncios sin renovar, tasa de referencia con fecha y fuente, interruptor de renta con depósito (DI).
 
-**No recorrido, y se prueba en su mandato:** todo.
+**No recorrido, y se prueba en su mandato:** D2 a D8, S3, S5, S7, S10, S11, el agente con licencia revisada y las colas del Super Admin. Tampoco los pasos para pedir ni el panel en inglés.
 
 ## 3. Contra las grandes
 
