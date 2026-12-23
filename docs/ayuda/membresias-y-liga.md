@@ -22,8 +22,8 @@ clase gratis»).
 - **Con contrato**: la tarjeta dice «Contrato de 12 meses · cancelar antes cuesta $50» (o «no cuesta»). Nunca se dice que no se puede cancelar.
 - **Los precios son los del servicio**: cambiar la mensualidad aquí cambia el precio del servicio (una sola fuente).
 - **Liga sin lugares**: la tarjeta dice «Liga llena · lista de espera».
-- **El depósito de la liga** siempre es menos que la cuota: aparta el lugar y se descuenta. Si la liga no abre, se devuelve completo
-  (llega con las inscripciones).
+- **El depósito de la liga** siempre es menos que la cuota: aparta el lugar y se descuenta. Si la liga no abre, se devuelve completo:
+  si se cobró o retuvo en la app, To'Latino pide la devolución a tu tarjeta o que se suelte la retención; si lo pagaste en el lugar, te lo devuelve el lugar.
 - **To'Latino nunca cobra la membresía ni la penalidad**: se pagan en tu lugar; la app solo las dice antes de firmar.
 - **Boliche, golf, clubes, pesca, tiro y nutrición** van por contacto: la gente llama o escribe.
 
@@ -55,11 +55,11 @@ contract», «Childcare», «Free first class»).
 ### What happens in each case
 - **No contract**: canceling costs nothing (the database does not let a penalty be saved without a contract) and you appear in the «No
   contract» filter.
-- **With a contract**: the card says «12-month contract · canceling early costs $50» (or «costs nothing»). It never says that you cannot cancel.
+- **With a contract**: the card says «12-month contract · early cancellation costs $50» (or «is free»). It never says that you cannot cancel.
 - **The prices are those of the service**: changing the monthly fee here changes the price of the service (a single source).
 - **League with no spots**: the card says «League full · waitlist».
-- **The league deposit** is always less than the fee: it holds the spot and is deducted. If the league does not open, it is refunded in full
-  (handled with the signups).
+- **The league deposit** is always less than the fee: it holds the spot and is deducted. If the league does not open, it is refunded in full: if it was
+  charged or held in the app, To'Latino requests the refund to your card or releases the hold; if you paid at the place, the place returns it.
 - **To'Latino never charges the membership or the penalty**: they are paid at your location; the app only states them before signing.
 - **Bowling, golf, clubs, fishing, shooting and nutrition** work by contact: people call or write.
 
