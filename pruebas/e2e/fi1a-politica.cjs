@@ -23,7 +23,7 @@ const CAP = ENT.S + '/cap/';
     await Dora.p.goto(B + `/panel/${n}/hoy`); await c.goto(B + '/'); await Eva.p.goto(B + '/');
     const politica = (p) => accion(Dora.p, GUARDA, [n, { politica: p }]);
     const dia = (d) => sql(`select ((now() at time zone '${X.TZ}')::date + ${d})::text`);
-    const pide = (d, visto, o = {}) => accion(c, PEDIR, [n, { svc, day: dia(d), m: 1080, e: 'quince', g: 40, vistoCancel: visto, pm, clave: require('crypto').randomUUID(), ...o }]);
+    const pide = (d, visto, o = {}) => accion(c, PEDIR, [n, { svc, day: dia(d), m: 1080, e: 'quince', g: 40, visto: { total: 9999900, deposito: 9999900 }, vistoCancel: visto, pm, clave: require('crypto').randomUUID(), ...o }]);
     const terms = (num, k) => op(num, `details->'terms'->>'${k}'`), estado = (num) => op(num, `status || '|' || coalesce(cancel_reason, '') || '|' || case when (details->>'perdio')::boolean then 'true' else '' end`);
     /* Una fiesta confirmada de verdad: la pide, el negocio la confirma y se cobra. */
     const lista = async (d, visto) => { const r = bien(await pide(d, visto), `pedir a ${d} días`); hechas.push(r.numero); bien(await accion(Dora.p, RESP, [n, r.numero, 'confirmar']), 'confirmar'); ok(await X_espera(() => pago(r.numero) === 'captured|0'), `${r.numero}: confirmada y cobrada`); return r.numero; };

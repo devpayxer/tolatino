@@ -3,7 +3,7 @@
 //   (2) al pedir se comparan con los que vio el cliente ANTES de retener, y se copian los que rigen;
 //   (3) al cancelar decide razonCancelar con el reloj de la base; con «gratis» en pantalla y ya fuera de plazo, no se cancela;
 //   (4) la app nunca escribe las reglas de los estados (cambian por migración, con su fuente).
-// Al revés: pruebas/alreves/alrevesFiestasPolitica.cjs. Prueba: pruebas/e2e/fi1a-politica.cjs.
+// Al revés: pruebas/alreves/alrevesFiestasDia.cjs. Prueba: pruebas/e2e/fi1a-politica.cjs.
 const G = "fiestasPolitica";
 export const NOMBRE = G;
 const R = "apps/web/lib/fiestas-reservas.ts", P = "apps/web/lib/fiestas-politica.ts";

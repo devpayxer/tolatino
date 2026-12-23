@@ -28,7 +28,7 @@ const PIEZA = new Set([
   // El monto lo escribe la persona (la propina de después) o es una constante del código (Pro).
   "mandao-cliente.ts:calificarMandao", "suscripcion.ts:cobrarPeriodo", "suscripcion.ts:terminarCobro", "suscripcion.ts:procesar", "suscripcion.ts:seguirConPro",
 ]);
-const SIN_PASAR = 18;
+const SIN_PASAR = 17;
 
 export function montoQueVio({ falla, sinComent, archivos }) {
   const G = NOMBRE, vistas = new Set(); let sin = 0;

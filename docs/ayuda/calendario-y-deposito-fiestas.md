@@ -9,6 +9,8 @@ Para salones, decoradores, DJ, mariachis, fotógrafos, renta de mesas y sillas, 
   que no está escrito, no está incluido), *Por hora* (con mínimo), *Por unidad* (juego, mantel, porción…; si dices cuántos
   invitados cubre cada una, tu página le dice al cliente cuántas necesita), *Fijo*, *Visita al salón gratis* (para ver el
   salón) y *Cotizado* («Desde $X», el total va por escrito).
+- **Días en que se vende:** en cada servicio marcas los días de la semana (por ejemplo, solo sábado). El cliente puede pedirlo solo para esos.
+  Sin marcar, se pide cualquier día. Si el nombre dice un día y no lo marcaste, el editor te lo recuerda.
 - **Calendario y depósito:**
   - **Depósito para apartar la fecha** (en pasos de $50): se retiene cuando te piden la fecha y se cobra cuando confirmas; si no
     confirmas, se libera completo. El que pones al publicar tu negocio ya queda guardado aquí.
@@ -31,7 +33,8 @@ Para salones, decoradores, DJ, mariachis, fotógrafos, renta de mesas y sillas, 
 | Quiero liberar un día con fiesta confirmada | No deja: «Ese día tienes la fiesta F-…; cancélala primero». |
 | Un servicio «por unidad» sin unidad | No se guarda hasta que escribas la unidad. |
 | Una «visita gratis» | Siempre $0. |
-| To'Latino oculta un servicio | Lo ves con el motivo; no sale en tu página. |
+| Marco los días de un paquete que ya me habían pedido para otro día | Esa solicitud sigue como estaba: la confirmas o dices «No puedo». |
+| To'Latino oculta un servicio | Lo ves con el motivo; no sale en tu página, y las fechas que esperaban tu respuesta no se pueden aceptar: usa «No puedo». Las ya confirmadas siguen. |
 | Se cancela y la devolución no sale al momento | El aviso y la pantalla dicen lo que pasó de verdad: «te devolvimos» solo cuando salió; si el banco tarda, que va en camino (se sigue mandando sola); si el banco o Stripe no la aceptan, que el equipo de dinero de To'Latino ya tiene el aviso y lo resuelve contigo. Si solo se había retenido (no cobrado), se suelta. |
 
 ## FAQ
@@ -45,6 +48,8 @@ For venues, decorators, DJs, mariachis, photographers, table and chair rentals, 
 - **Services · how you charge:** *Package* (with hours, how many guests, whether setup is included and the list of what it includes: what is not
   written down is not included), *Hourly* (with a minimum), *Per unit* (set, tablecloth, slice…; if you say how many guests each one covers, your
   page tells the customer how many they need), *Fixed*, *Free venue visit* (to see the venue) and *Quoted* ("From $X", the total in writing).
+- **Days it is sold:** on each service you mark the days of the week (for example, Saturday only). The customer can request it only for those.
+  With none marked, any day can be requested. If the name says a day and you have not marked it, the editor reminds you.
 - **Calendar and deposit:**
   - **Deposit to hold the date** (in steps of $50): it is held when they ask for the date and charged when you confirm; if you do not confirm, it
     is released in full. The one you set when you published your business is already saved here.
@@ -67,7 +72,8 @@ For venues, decorators, DJs, mariachis, photographers, table and chair rentals, 
 | I want to free a day with a confirmed party | Not allowed: "You have party F-… that day; cancel it first." |
 | A "per unit" service with no unit | It is not saved until you write the unit. |
 | A "free visit" | Always $0. |
-| To'Latino hides a service | You see it with the reason; it does not show on your page. |
+| I mark the days of a package someone already requested for another day | That request stays as it was: you confirm it or say "Can't". |
+| To'Latino hides a service | You see it with the reason; it does not show on your page, and dates awaiting your answer cannot be accepted: use "Can't". Confirmed ones stand. |
 | It is cancelled and the refund does not go out right away | The notice and the screen say what really happened: «we refunded» only when it went out; if the bank is slow, that it is on its way (it keeps being sent by itself); if the bank or Stripe do not accept it, that To'Latino's money team already has the notice and resolves it with you. If it was only held (not charged), the hold is released. |
 
 ### FAQ

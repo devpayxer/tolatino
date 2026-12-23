@@ -24,22 +24,23 @@ const horaL = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).
 const hora = (t: number | undefined) => (t ? new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) : "");
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function FiestaEstado({ x, es, franja = null }: { franja?: ReactNode; x: FiestaVista; es: boolean }) {
+export function FiestaEstado({ x, es, bajo = false, franja = null }: { bajo?: boolean; franja?: ReactNode; x: FiestaVista; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), linea = nm(LINEA_FIESTA);
-  const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [confirmar, setConfirmar] = useState(false);
+  const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(bajo ? E2("El precio bajó mientras pedías: se guardó el menor.", "The price dropped while you were requesting: the lower one was saved.") : null), [confirmar, setConfirmar] = useState(false);
   const hacer = async (que: "cancelar" | "aceptar" | "nogracias", ok: string) => {
     if (ocupado) return; setOcupado(true); setError(null);
     const r = await fiestaAccion(x.numero, que, x.razon !== "tarde").catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false); setConfirmar(false);
     // 9v (quinta tanda) · «No me sirve» con la retención que la pasarela no soltó todavía (retenida): nunca «se liberó».
     // 26 nov (LAUNCH (2)) · Y la que Stripe ya había cobrado: la acción devuelve soltada y la nota es la del aviso (devolucion-cancelar › notaAlSoltar).
-    if (r.ok) { setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); setTimeout(() => setFlash(null), 3200); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
+    if (r.ok) { setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); setTimeout(() => setFlash(null), 3200); } else { setError(es ? r.msg.es : r.msg.en); window.scrollTo({ top: 0, behavior: "smooth" }); } // el aviso, a la vista
+    refrescar(router); // también con un «no»: si ya cambió (la canceló el negocio), la pantalla dice lo que hay
   };
   const hacerDia = async (que: QueDia, ok: string) => {
     if (ocupado) return; setOcupado(true); setError(null);
     const r = await fiestaDiaAccion(x.numero, que).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
-    if (r.ok) { setFlash(ok); setTimeout(() => setFlash(null), 3200); } else setError(es ? r.msg.es : r.msg.en);
+    if (r.ok) { setFlash(ok); setTimeout(() => setFlash(null), 3200); } else { setError(es ? r.msg.es : r.msg.en); window.scrollTo({ top: 0, behavior: "smooth" }); } // el aviso, a la vista
     refrescar(router);
   };
   const B = x.negocio.nombre, dia = cap(diaFiesta(x.ymd, es)), cuando = `${dia} · ${horaL(x.m)}`, dep = x.dep, vis = x.visita;
