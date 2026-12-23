@@ -9,6 +9,7 @@ import { rebajaAlEquipo } from "./ayuda-acuerdo";
 import { dineroAlCancelar, dineroAlNegocio, soltadaO, type DevCancelar } from "./devolucion-cancelar";
 import { cobrarLiquidacion, planLiquidar } from "./estimados";
 import { usd } from "./dinero-comun";
+import type { Limite } from "./plazo-txt";
 import { PEDIR_AYUDA_SQL } from "./ayuda-etapa";
 export { pedirAyuda, type PedirAyuda } from "./ayuda-etapa"; // la Ayuda con la cita abierta: citaVista la lee junto con lo demás de este archivo
 export { PEDIR_AYUDA_SQL };
@@ -17,6 +18,8 @@ export { PEDIR_AYUDA_SQL };
    - moverHora: la ÚNICA que cambia el día y la hora de una cita. Con la hora se mueve su franja y se olvidan los recordatorios, el «voy tarde» y el aviso de espera de la hora de
      antes. Quien llama ya tiene el candado del negocio y revisó a la persona y la hora. Guardián moverHoraUnaPuerta.
    - cambiarPersona: la ÚNICA que pasa una cita a otra persona del equipo, sin mover su hora. Quien llama (citas-negocio › pasarCita) ya tiene el candado y la revisó.
+   - abrirPropuesta: la ÚNICA que guarda la hora que propone el negocio, en la solicitud nueva («Otra hora») y en la cita confirmada. Una sola cuenta del plazo: las horas de
+     Configuración (cita_prop_h), y nunca después de la hora propuesta ni, en la confirmada, de la hora de la cita.
    - propuestaAbierta: el cambio de hora sin responder, de cualquiera de los dos lados. Una cita tiene una sola: quien va a proponer o a mover la hora la mira antes.
    - alCancelar: qué pasa si el cliente cancela AHORA (si puede, por qué cuenta y cuánto vuelve). La misma cuenta la usan la acción (citas-flujo › citaCliente) y la pantalla
      (citas › citaVista): lo que se dice antes de tocar es lo que se hace.
@@ -77,6 +80,17 @@ export async function cambiarPersona(c: Q, x: { id: string; a: string; por: Move
 /* El cambio de hora abierto de una cita confirmada (con la cita bloqueada por quien llama) y lo que se le dice al cliente que quiere pedir otro. */
 export async function propuestaAbierta(c: Q, opId: string): Promise<"business" | "customer" | null> {
   return (await c.query<{ side: "business" | "customer" }>(`select side from change_proposals where operation_id = $1::bigint and kind = 'time' and status = 'open' order by change_proposals.id desc limit 1`, [opId])).rows[0]?.side ?? null;
+}
+/* La hora límite de una respuesta, para decirla con su día (lib/plazo-txt.ts). `col` y `tz` son columnas o parámetros de quien escribe la consulta, nunca texto de afuera. */
+export const LIMITE_SQL = (col: string, tz: string) =>
+  `json_build_object('h', to_char(${col} at time zone ${tz}, 'FMHH12:MI AM'), 'dias', (${col} at time zone ${tz})::date - (now() at time zone ${tz})::date, 'ymd', (${col} at time zone ${tz})::date::text)`;
+/* Quien llama ya tiene el candado del negocio, bloqueó la cita, vio que no hay otra propuesta abierta y que la hora está libre. El plazo se copia aquí: cambiar la Configuración no lo toca. */
+export async function abrirPropuesta(c: Q, x: { id: string; ymd: string; m: number; member: string | null; tz: string; actorId: string }): Promise<Limite> {
+  return (await c.query<{ hasta: Limite }>(
+    `insert into change_proposals (operation_id, kind, proposed, created_by, side, respond_by)
+     select o.id, 'time', $2::jsonb, $3, 'business', least(now() + make_interval(hours => ${cfgSql("cita_prop_h")}), ($4::date + make_interval(mins => $5::int)) at time zone $6, case when o.status = 'confirmed' then o.scheduled_at end)
+       from operations o where o.id = $1::bigint returning ${LIMITE_SQL("respond_by", "$6")} as hasta`,
+    [x.id, JSON.stringify({ ymd: x.ymd, m: x.m, member: x.member }), x.actorId, x.ymd, x.m, x.tz])).rows[0]!.hasta;
 }
 export const YA_HAY_PROPUESTA: Record<"business" | "customer", Bi> = {
   customer: { es: "Ya pediste un cambio: espera la respuesta.", en: "You already asked for a change: wait for the reply." },

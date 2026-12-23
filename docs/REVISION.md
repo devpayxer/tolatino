@@ -7,6 +7,12 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 23 dic · El tiempo del cliente para contestar otra hora (H-1b, P5; sin servir todavía)
+Antes: 2 horas en una solicitud nueva (de noche se perdía la cita dormido) y el plazo del negocio en una confirmada. **Comparado:** Airbnb (si no contestan un cambio, la reserva sigue igual) y Fresha (el negocio mueve y avisa).
+**Elegido mientras tanto (se puede cambiar):** una sola cuenta para las dos: 24 horas, de 2 a 72 en Super Admin › Configuración › Negocios, y nunca después de la hora propuesta ni, en la confirmada, de la hora de la cita. Lo ya propuesto conserva su plazo.
+**Qué mirar:** (1) «Otra hora» en una solicitud: el cliente lee «antes de mañana a las…»; (2) en una cita confirmada, «Proponer otra hora» y luego «Retirar la propuesta»: la cita sigue igual y el cliente recibe un aviso.
+**Para saber:** en la solicitud nueva la propuesta no se retira; esa hora queda guardada hasta que el cliente conteste o venza.
+
 ## 23 dic · Hogar H-1a: por medida, por hora, y lo que sobra del depósito vuelve (sin servir todavía)
 Plan `docs/diseno/plan/hogar-1a.md` (decisiones DR y DS). Migraciones 0587, 0588 y 0589. **Comparado:** Thumbtack (decir cuánto mide antes de ver el precio), Housecall Pro (cantidad × precio, con mínimo) y Angi (precio a la vista solo si el tamaño está dicho).
 **Qué mirar:** (1) un servicio por pie²: «¿Cuánto mide?», la cuenta y el mínimo del negocio; (2) «No sé la medida»: se reserva con el mínimo y el negocio no puede marcar «Terminé» sin mandar el precio; (3) un servicio por hora: las horas, la cuenta y el tiempo apartado; (4) una visita terminada en la que se aprobó menos que el depósito: «Volvió a tu tarjeta»; (5) panel del plomero, en el depósito: qué pasa si no se aprueba nada y cómo cobrar la ida.

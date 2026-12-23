@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { citaAccion, totalDecidir } from "./acciones";
 import type { CitaVista } from "@/lib/citas";
-import { horasTxt } from "@/lib/plazo-txt";
+import { antesDe, horasTxt } from "@/lib/plazo-txt";
 import { noCambiaTxt, paginaCambiar } from "@/lib/cambio-cita";
 import { EstimadoCliente, type PagoEst } from "./EstimadoCliente";
 import { reciboLocal } from "@/lib/pago-local";
@@ -334,7 +334,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
             <div className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("TE PROPONE", "PROPOSED TIME")}</div>
             {ok && <div className="mt-2 text-pretty text-[12.5px] font-bold leading-[1.5]">{E2(`${c.negocio.nombre} te propone otra hora. Tu cita sigue a las ${hv(c.m)} mientras contestas.`, `${c.negocio.nombre} proposes another time. Your booking stays at ${hv(c.m)} while you answer.`)}</div>}
             <div className="mt-2 font-display text-[20px] font-extrabold leading-[1.15] tracking-[-0.03em]">{`${cap(DLs(c.alt.i, c.alt.ymd))} · ${hv(c.alt.m)}`}</div>
-            <div className="mt-1.5 text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2(`En lugar de ${diaS.toLowerCase()} a las ${horaL(c.m)}.${c.alt.hasta ? ` Responde antes de las ${c.alt.hasta}.` : ""}`, `Instead of ${diaS} at ${horaL(c.m)}.${c.alt.hasta ? ` Reply by ${c.alt.hasta}.` : ""}`)}</div>
+            <div className="mt-1.5 text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2(`En lugar de ${diaS.toLowerCase()} a las ${horaL(c.m)}.${c.alt.hasta ? ` Responde ${antesDe(c.alt.hasta, true)}${ok ? "" : "; si no, no hay cita"}.` : ""}`, `Instead of ${diaS} at ${horaL(c.m)}.${c.alt.hasta ? ` Reply ${antesDe(c.alt.hasta, false)}${ok ? "" : "; otherwise there is no booking"}.` : ""}`)}</div>
             <div className="mt-3.5 flex flex-col gap-2">
               <div className="grid"><Button variant="primary" icon="check" disabled={ocupado} onClick={() => hacer("aceptar", ok ? E2("Listo: tu cita cambió de hora", "Done: your booking has a new time") : E2("Listo: tu cita quedó confirmada", "Done: your booking is confirmed"))}>{E2("Aceptar esta hora", "Accept this time")}</Button></div>
               {alt && <div className="grid"><Button variant="secondary" disabled={ocupado} onClick={() => router.push(otra)}>{E2("Buscar otra", "Find another")}</Button></div>}

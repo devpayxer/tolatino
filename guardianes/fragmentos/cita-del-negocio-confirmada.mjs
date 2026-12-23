@@ -3,7 +3,9 @@
    2. Pasarla exige que la otra persona reciba citas, haga el servicio, trabaje y esté libre a esa hora y, en Doctores y Profesionales, su licencia verificada y sin vencer; una silla
       rentada con su depósito no se pasa. Se vuelve a mirar dentro del candado.
    3. Una sola propuesta abierta por cita, de cualquiera de los dos lados: la miran los tres que proponen.
-   4. Las tres acciones van dentro del candado del negocio y con la cita bloqueada, la vista no escribe, y el panel entra con «ord» y deja auditoría.
+      La del negocio la guarda una sola función (citas-salidas › abrirPropuesta), con el plazo del cliente de Configuración y nunca después de la hora propuesta ni de la cita confirmada.
+      Retirarla cierra solo la del negocio, solo si nadie la contestó.
+   4. Las cuatro acciones van dentro del candado del negocio y con la cita bloqueada, la vista no escribe, y el panel entra con «ord» y deja auditoría.
    Al revés: pruebas/alreves/alrevesCitaDelNegocio.cjs. Lo que pasa de verdad: pruebas/e2e/cita-negocio-salidas.cjs. */
 export const NOMBRE = "citaDelNegocioConfirmada";
 export function citaDelNegocioConfirmada({ existsSync, falla, sinComent }) {
@@ -13,8 +15,8 @@ export function citaDelNegocioConfirmada({ existsSync, falla, sinComent }) {
   /* El cuerpo de una función, hasta la siguiente. */
   const de = (T, n) => { const i = T.search(new RegExp(`function ${n}\\b`)); if (i < 0) return ""; const r = T.slice(i + 9), j = r.search(/(?:export )?(?:async )?function \w+/); return j < 0 ? r : r.slice(0, j); };
   const orden = (T, ...X) => { let k = -1; return X.every((x) => { const n = T.indexOf(x, k + 1); if (n < 0) return false; k = n; return true; }); };
-  const P = de(S, "pasarCita"), Q = de(S, "aQuien"), H = de(S, "proponerHora"), G = de(S, "agenda"), C = de(S, "cancelarCitaNegocio"), V = de(S, "salidasNegocio");
-  if (!P || !Q || !H || !G || !C || !V) return mal(F, "faltan las acciones del negocio sobre una cita confirmada (pasar, proponer, cancelar y su vista)");
+  const P = de(S, "pasarCita"), Q = de(S, "aQuien"), H = de(S, "proponerHora"), G = de(S, "agenda"), C = de(S, "cancelarCitaNegocio"), V = de(S, "salidasNegocio"), T0 = de(S, "retirarHora"), SF = `${L}citas-salidas.ts`, AB = de(lee(SF), "abrirPropuesta");
+  if (!P || !Q || !H || !G || !C || !V || !T0 || !AB) return mal(F, "faltan las acciones del negocio sobre una cita confirmada (pasar, proponer, retirar, cancelar y su vista)");
 
   if (!C.includes("if (conDinero(o) && pagar !== true) return SIN_COBROS;") || !orden(C, "conDinero(o)", "status = 'cancelled'")) mal(F, "cancelar una cita con dinero de por medio pide el permiso de Cobros, antes de cambiarla");
   if (!/const conDinero = \(o: Op\) => o\.pay === "held" \|\| \(\(o\.pay === "captured" \|\| o\.pay === "partially_refunded"\) &&/.test(S)) mal(F, "«con dinero» cuenta lo retenido y lo cobrado sin devolver");
@@ -28,13 +30,16 @@ export function citaDelNegocioConfirmada({ existsSync, falla, sinComent }) {
   if (!/sillas && pagada && de === "renter"\) return nadie\(/.test(Q) || !Q.includes('!(sillas && pagada && p.kind === "renter")')) mal(F, "una cita con depósito no entra ni sale de una silla rentada");
   if (!orden(P, "await aQuien(c, o)", "sigueLibre(c, o, o.ymd, hm2m(o.hm), a)", "cambiarPersona(c,")) mal(F, "antes de pasarla se vuelve a mirar a la persona dentro del candado");
 
-  if (![Q, G].every((x) => x.includes("await propuestaAbierta(c, o.id)")) || !orden(H, "await agenda(c, o)", "insert into change_proposals")) mal(F, "una cita tiene una sola propuesta abierta: se mira antes de proponer y de pasarla");
+  if (![Q, G].every((x) => x.includes("await propuestaAbierta(c, o.id)")) || !orden(H, "await agenda(c, o)", "await abrirPropuesta(c,")) mal(F, "una cita tiene una sola propuesta abierta: se mira antes de proponer y de pasarla");
   for (const f of ["visitas-cambio.ts", "citas.ts"]) if (!/await propuestaAbierta\(c, /.test(lee(L + f))) mal(L + f, "una cita tiene una sola propuesta abierta: el cliente también la mira antes de pedir un cambio");
-  if (!/insert into change_proposals[^`]*'business', least\(/.test(H) || !H.includes("o.scheduled_at,")) mal(F, "la propuesta del negocio vence sola, nunca después de la hora de la cita");
+  if (!/insert into change_proposals[^`]*'business', least\(now\(\) \+ make_interval\(hours => \$\{cfgSql\("cita_prop_h"\)\}\), \(\$4::date \+ make_interval\(mins => \$5::int\)\) at time zone \$6, case when o\.status = 'confirmed' then o\.scheduled_at end\)/.test(AB)) mal(SF, "la propuesta del negocio vence sola, en el plazo del cliente y nunca después de la hora propuesta ni de la hora de la cita");
+  for (const f of ["citas-negocio.ts", "citas-flujo.ts", "citas.ts", "visitas-cambio.ts"]) if (/insert into change_proposals[^`]*'business'/.test(lee(L + f))) mal(L + f, "la hora que propone el negocio la guarda solo abrirPropuesta (citas-salidas.ts): un solo plazo para todas");
+  if (!orden(de(lee(`${L}citas-flujo.ts`), "citaPaso"), 'paso === "otra"', "await abrirPropuesta(c,", "status = 'change_proposed'")) mal(`${L}citas-flujo.ts`, "«Otra hora» en una solicitud nueva usa el mismo plazo (abrirPropuesta)");
+  if (!orden(T0, "if (!sinEmpezar(o)) return YA;", "update change_proposals p set status = 'declined'", "p.side = 'business' and p.status = 'open'", "if (!p) return no(")) mal(F, "retirar cierra solo la propuesta del negocio que nadie contestó");
 
-  for (const [n, T] of [["pasarCita", P], ["proponerHora", H], ["cancelarCitaNegocio", C]]) if (!orden(T, "txAuditada(alGuardar", "pg_advisory_xact_lock(hashtext('cita:' || $1))", "citaDelNegocio(c, negocio, numero, true)")) mal(F, `${n} trabaja dentro del candado del negocio y con la cita bloqueada`);
+  for (const [n, T] of [["pasarCita", P], ["proponerHora", H], ["retirarHora", T0], ["cancelarCitaNegocio", C]]) if (!orden(T, "txAuditada(alGuardar", "pg_advisory_xact_lock(hashtext('cita:' || $1))", "citaDelNegocio(c, negocio, numero, true)")) mal(F, `${n} trabaja dentro del candado del negocio y con la cita bloqueada`);
   if (!V.includes("|| soloLectura()) return null;") || /\b(?:update|insert into|delete from)\b/.test(V + G + Q)) mal(F, "la vista del panel no escribe, y al equipo que solo mira no le ofrece nada");
   if (/\b(?:update|insert into) payments\b/.test(S)) mal(F, "el dinero se mueve por sus puertas, nunca a mano");
-  for (const [n, x] of [["citaPasar", "cita.pasar"], ["citaProponer", "cita.proponer"], ["citaCancelar", "cita.cancelar"]]) { const T = de(A, n); if (!orden(T, "await entrar(id)", "if (!a) return", `auditar(c, a, "${x}"`)) mal("apps/web/app/panel/acciones-citas.ts", `${n} pide el permiso de citas y deja su rastro en la auditoría`); }
+  for (const [n, x] of [["citaPasar", "cita.pasar"], ["citaProponer", "cita.proponer"], ["citaRetirar", "cita.retirar"], ["citaCancelar", "cita.cancelar"]]) { const T = de(A, n); if (!orden(T, "await entrar(id)", "if (!a) return", `auditar(c, a, "${x}"`)) mal("apps/web/app/panel/acciones-citas.ts", `${n} pide el permiso de citas y deja su rastro en la auditoría`); }
   if (!/cancelarCitaNegocio\([^;]*!!\(await accesoPanel\(id, "pay"\)\)/.test(de(A, "citaCancelar"))) mal("apps/web/app/panel/acciones-citas.ts", "cancelar dice si quien toca tiene el permiso de Cobros");
 }

@@ -163,6 +163,8 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
   (pestañas en el teléfono; una sola página con la tarjeta a la derecha en la computadora). Con **0**, todos los Pro vuelven a la ficha de
   siempre al momento, sin desplegar nada. Los negocios Free siempre tienen la de siempre. Pedidos, citas, reservas y apartados funcionan igual
   con las dos. El cambio pide motivo y queda en la auditoría.
+- **Negocios › Citas · cuánto tiene el cliente para contestar otra hora** (`cita_prop_h`, 24; 2–72 horas): vale igual para una solicitud nueva y para una cita
+  confirmada. Vence antes si llega la hora propuesta o, en la confirmada, la hora de la cita. Un cambio solo toca las propuestas nuevas.
 
 ## Avisos y canales: los SMS de promoción
 - **Avisos y canales › SMS de promoción** (`sms_promociones`, 0; 0–1): con **0** (de fábrica) no sale ningún SMS de promoción (campañas por SMS,
@@ -316,6 +318,8 @@ notices show the value from here.
   (tabs on the phone; one page with the card on the right on a computer). With **0**, every Pro goes back to the usual page right away, with no
   deploy. Free businesses always have the usual one. Orders, appointments, reservations and holds work the same with both. The change asks
   for a reason and stays in the audit log.
+- **Businesses › Bookings · how long the client has to answer another time** (`cita_prop_h`, 24; 2–72 hours): the same for a new request and for a confirmed
+  booking. It expires earlier if the proposed time comes first or, when confirmed, the booking time. A change only affects new proposals.
 
 ### Notifications and channels: promotional texts
 - **Notifications and channels › Promotional texts** (`sms_promociones`, 0; 0–1): with **0** (the default) no promotional text goes out (campaigns by
