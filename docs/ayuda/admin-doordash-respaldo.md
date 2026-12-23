@@ -47,7 +47,7 @@ _Pantallas: Sistema › Flags («reparto.drive» y «reparto.drive_sin_cocinas_c
 ## Preguntas frecuentes
 **¿El cliente ve que lo lleva DoorDash?** El pedido avanza igual («en camino», «entregado»).
 
-**¿Qué ve DoorDash del cliente?** Solo el nombre de pila, el teléfono, la dirección, el número del pedido y cuántos artículos; nunca el apellido, el correo ni los platos.
+**¿Qué ve DoorDash del cliente?** Solo el nombre de pila, el teléfono, la dirección, las indicaciones de entrega (y si es para dejar en la puerta), el número del pedido, el monto de los productos, la propina y cuántos artículos; nunca el apellido, el correo ni los platos.
 
 **¿Se puede usar en producción hoy?** No: todo está apagado tras «reparto.drive» hasta que se encienda por ciudad.
 
@@ -100,7 +100,7 @@ _Pantallas: Sistema › Flags («reparto.drive» y «reparto.drive_sin_cocinas_c
 ### FAQ
 **Does the customer see that DoorDash is delivering?** The order moves the same way («on the way», «delivered»).
 
-**What does DoorDash see about the customer?** Only the first name, phone, address, order number and how many items; never the last name, email or dishes.
+**What does DoorDash see about the customer?** Only the first name, phone, address, delivery instructions (and whether to leave it at the door), order number, the amount of the items, the tip and how many items; never the last name, email or dishes.
 
 **Can it be used in production today?** No: everything is off behind «reparto.drive» until it is turned on by city.
 

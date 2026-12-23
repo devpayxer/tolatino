@@ -4,10 +4,10 @@ _Pantallas: To'Latino › Mandao (tu gente, pedir y pagar, Tus Mandaos, el segui
 
 ## Qué hace
 - **Tu gente** guarda a las personas a quienes mandas o de quienes recibes un Mandao: su nombre, cómo le dices (opcional), su teléfono y, si quieres,
-  su dirección (la buscas como en Mi cuenta: escribes y salen sugerencias, o usas tu ubicación y mueves el pin a la puerta). Solo tú ves tu lista. Del teléfono se ven los dos últimos números («••23»); nunca se enseña completo. Con la dirección guardada de dos personas puedes pedir **De una persona a otra** (de casa de Mami a la de Tía Rosa).
+  su dirección (la buscas como en Mi cuenta: escribes y salen sugerencias, o usas tu ubicación y mueves el pin a la puerta). Solo tú ves tu lista. Del teléfono se ven los dos últimos números («••23»); nunca se enseña completo. Si quien lo entrega tiene su dirección guardada, puedes pedir **De una persona a otra** (de casa de Mami a la de Tía Rosa).
 - **Pagar:** antes de pedir ves el precio de cada viaje (la distancia la mide To'Latino), el cargo de To'Latino y el **total con la propina** (lo
-  calcula To'Latino; es lo que se retiene). Se paga con una de tus **tarjetas guardadas**: la cancelación con cargo, la propina de después y el
-  «cada semana» se cobran después con esa misma tarjeta. Al pedir, el viaje y la propina quedan **retenidos**; el viaje se cobra cuando el
+  calcula To'Latino; es lo que se retiene). Se paga con una de tus **tarjetas guardadas**: la cancelación con cargo, la propina de después, el
+  «cada semana» y, si nadie abre en la entrega, la vuelta al lugar de recogida se cobran después con esa misma tarjeta. Al pedir, el viaje y la propina quedan **retenidos**; el viaje se cobra cuando el
   repartidor toca «Recogí» y la propina cuando lo entrega.
 - **Tus Mandaos** muestra los que van en curso, los que se repiten **cada semana** y los **anteriores**.
 - **Calificar:** cuando te lo entregan, le pones de 1 a 5 estrellas al repartidor, una nota si quieres y, si quieres, más propina.
@@ -15,7 +15,7 @@ _Pantallas: To'Latino › Mandao (tu gente, pedir y pagar, Tus Mandaos, el segui
 ## Cómo se usa
 1. En **Tu gente**, toca **Agregar**: escribe su nombre y su teléfono de EE. UU. (de los 48 estados y DC; no de Puerto Rico, el Caribe, Canadá,
    Alaska ni Hawái: el link le llega por SMS). La dirección es opcional: escríbela en el buscador y elige una sugerencia (tiene que ser de la ciudad de esa persona: donde la agregaste); si no
-   la tienes, ella la puede poner con su link. Para **De una persona a otra** las dos personas necesitan su dirección guardada.
+   la tienes, ella la puede poner con su link. Para **De una persona a otra** quien lo entrega necesita su dirección guardada; quien recibe, si no la tiene, la pone con su link.
 2. Pide el Mandao: elige a la persona, la dirección (la guardada, otra o «que la ponga ella») y cuándo. Revisa el precio y la propina (No, $2, $3,
    $5) y toca **Pagar**.
 3. Para **editar** a alguien, en Tu gente toca **Editar**, luego a la persona: puedes cambiar cómo le dices y su dirección (o dejarla vacía). Su nombre y
@@ -75,7 +75,7 @@ _Pantallas: To'Latino › Mandao (tu gente, pedir y pagar, Tus Mandaos, el segui
 **¿Por qué cambió el precio?** Porque la tarifa de tu ciudad cambió o el precio venció (vale unos minutos). Nunca se cobra un precio que no viste.
 
 **¿Por qué solo con tarjeta guardada?** Porque algunas cosas se cobran después de pedir, sin que estés en la app (la cancelación con cargo, la propina
-de después, cada semana). Para eso tu banco tiene que tener la tarjeta guardada con To'Latino.
+de después, cada semana y, si nadie abre en la entrega, la vuelta al lugar de recogida). Para eso tu banco tiene que tener la tarjeta guardada con To'Latino.
 
 **¿Un «cada semana» me puede cobrar más?** No. Si el precio de esa semana pasa de lo que pagaste la primera vez, esa semana no sale y te avisamos.
 
@@ -85,8 +85,8 @@ de después, cada semana). Para eso tu banco tiene que tener la tarjeta guardada
 - **Your people** saves the people you send to or receive a Mandao from: their name, what you call them (optional), their phone and, if you want,
   their address (you look it up like in My account: type and pick a suggestion, or use your location and move the pin to the door). Only you see your list. Only the last two digits of the phone show («••23»); it is never shown in full.
 - **Paying:** before ordering you see the price of each trip (To'Latino measures the distance), To'Latino's fee and the **total with the tip** (To'Latino
-  calculates it; it is what is held). You pay with one of your **saved cards**: a cancellation fee, the after-delivery tip and «every week» are
-  charged later to that same card. When you order, the trip and the tip are **held**; the trip is charged when the driver taps «Picked up» and the
+  calculates it; it is what is held). You pay with one of your **saved cards**: a cancellation fee, the after-delivery tip, «every week» and,
+  if nobody answers at delivery, the return trip to the pickup place are charged later to that same card. When you order, the trip and the tip are **held**; the trip is charged when the driver taps «Picked up» and the
   tip when it is delivered.
 - **Your Mandaos** shows the ones in progress, the ones that repeat **every week** and the **past** ones.
 - **Rating:** once delivered, you give the driver 1 to 5 stars, a note if you want and, if you want, more tip.
@@ -94,7 +94,7 @@ de después, cada semana). Para eso tu banco tiene que tener la tarjeta guardada
 ### How to use it
 1. In **Your people**, tap **Add**: write their name and U.S. phone (from the 48 states and DC; not Puerto Rico, the Caribbean, Canada, Alaska or
    Hawaii: the link reaches them by SMS). The address is optional: type it in the search box and pick a suggestion (it must be in that person's city: where you added them); if you don't
-   have it, they can add it with their link. **From one person to another** needs a saved address for both people.
+   have it, they can add it with their link. **From one person to another** needs a saved address for whoever hands it over; if the recipient has none, they add it with their link.
 2. Order the Mandao: choose the person, the address (the saved one, another or «let them add it») and when. Check the price and the tip (No, $2, $3,
    $5) and tap **Pay**.
 3. To **edit** someone, in Your people tap **Edit**, then the person: you can change what you call them and their address (or leave it empty). Their name
@@ -154,6 +154,6 @@ de después, cada semana). Para eso tu banco tiene que tener la tarjeta guardada
 **Why did the price change?** Because your city's rate changed or the price expired (it lasts a few minutes). A price you didn't see is never charged.
 
 **Why only with a saved card?** Because some things are charged after ordering, without you in the app (a cancellation fee, the after-delivery tip,
-every week). For that your bank needs the card saved with To'Latino.
+every week and, if nobody answers at delivery, the return trip to the pickup place). For that your bank needs the card saved with To'Latino.
 
 **Can a weekly Mandao charge me more?** No. If that week's price is more than what you paid the first time, that week doesn't go out and we tell you.

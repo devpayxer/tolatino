@@ -233,7 +233,7 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
             {resumen.map(([ic, t]) => <div key={ic} className="flex items-center gap-2.5 text-[13.5px] font-semibold leading-[1.4]"><Icon name={ic} size={15} color="rgba(11,14,18,.6)" /><span className="min-w-0 flex-1">{t}</span></div>)}</div>
         </div>
       </div>
-      {cx && (
+      {cx && ["pending", "change_proposed", "confirmed"].includes(st) && (
         <div data-screen-label="Evento privado · cancelar" className="fixed inset-0 z-[96]">
           <div onClick={() => setCx(false)} className="absolute inset-0 bg-ink/50" />
           <div role="dialog" aria-modal="true" aria-label={E2("Cancelar", "Cancel")} className="absolute inset-x-0 bottom-0 flex flex-col gap-3.5 rounded-t-[26px] bg-white px-[22px] pb-7 pt-[22px] lg:inset-auto lg:left-1/2 lg:top-24 lg:w-[480px] lg:-translate-x-1/2 lg:rounded-[22px]">

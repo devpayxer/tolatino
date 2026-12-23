@@ -232,6 +232,22 @@ const { usd } = cargar('apps/web/lib/dinero-comun.ts');
       const dep = (await opDe(n)).dep, r = await EP.cancelarEvp(cliente, n, dep);
       ok(r.ok && r.perdio === false && r.devuelto === dep, `al revés: vio un costo y todavía es gratis: se cancela y vuelve todo (${r.devuelto} de ${dep})`);
     }
+    {
+      // Aceptar y cancelar a la vez, en dos equipos: el cancelar espera a que la aceptación termine y tiene que ver el depósito que acaba de nacer.
+      const n = await pedir(14), v = await proponer(n), retener0 = P.retener;
+      P.captura = 'ok';
+      let suelta, entro; const dentro = new Promise((f) => { entro = f; }), puerta = new Promise((f) => { suelta = f; });
+      P.retener = async function (...a) { entro(); await puerta; return retener0.apply(this, a); };
+      const a = EP.aceptarEvp(cliente, n, v, pm, null, crypto.randomUUID()); await dentro;
+      const x = EP.cancelarEvp(cliente, n, 0); await new Promise((f) => setTimeout(f, 400)); suelta();
+      const [ra, rx] = await Promise.all([a, x]); P.retener = retener0;
+      const o = await opDe(n), p = await pagoDe(n);
+      ok(ra.ok && rx.ok && o.st === 'cancelled' && o.cxr === 'a_tiempo', `aceptar y cancelar a la vez: confirmado y luego cancelado a tiempo (${o.st}, ${o.cxr})`);
+      // Según quién llegue primero: se suelta, se devuelve, o Stripe la encontró cobrada y la devuelve el barrido. Nunca se queda cobrada.
+      if (p.st === 'captured') await EP.vencerEvp({ negocio: B, numero: n });
+      const p2 = await pagoDe(n);
+      ok(['released', 'refunded'].includes(p2.st) && rx.devolucion !== 'nada', `y el depósito vuelve entero (${p.st} → ${p2.st}, ${rx.devolucion})`);
+    }
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
   finally { await db.end().catch(() => undefined); }
   console.log(`\n${fallas ? '✗' : '✓'} sqldin9b-evento-privado: ${checks - fallas}/${checks}`);

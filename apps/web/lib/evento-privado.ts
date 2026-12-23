@@ -194,9 +194,12 @@ const SEL = `select o.id::text, o.number as num, o.business_id as biz, b.name as
                     (extract(epoch from (o.scheduled_at - now())) / 3600)::float8 as h_left, o.scheduled_at < now() as past, o.customer_note as nota, o.cancel_reason as cxr
                from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
                left join payments p on p.operation_id = o.id and p.kind = 'deposit'`;
+/* 23 dic (S-62, revisión) · Con candado se lee dos veces: la primera espera su turno y la segunda, ya con la fila tomada, trae el cobro de AHORA. En una sola consulta, quien esperaba
+   a que terminara una aceptación veía el evento confirmado y sin depósito (Postgres relee solo la fila bloqueada, no las que se unen), y cancelaba sin devolverlo. */
 async function leerEvp(c: Q, where: string, args: unknown[], lock = false): Promise<Op | null> {
+  if (lock && !(await c.query(`select 1 from operations o where o.kind = 'private_event' and o.number = $2 and $1::text in (o.user_id::text, o.business_id) for update of o`, args)).rowCount) return null;
   // nosemgrep: tolatino-sql-con-texto-interpolado — leerEvp() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
-  return (await c.query<Op>(`${SEL} where o.kind = 'private_event' and ${where}${lock ? " for update of o" : ""}`, args)).rows[0] ?? null;
+  return (await c.query<Op>(`${SEL} where o.kind = 'private_event' and ${where}`, args)).rows[0] ?? null;
 }
 /* Seguridad · S-02 · Leer fuera de una transacción: con quién pide declarado (el cobro del depósito tiene RLS; sin declarar se leería «sin cobro»). */
 async function leerEvpComo(a: Acceso, where: string, args: unknown[]): Promise<Op | null> {
@@ -327,7 +330,7 @@ export async function cancelarEvpNegocio(negocio: string, numero: string, actorI
     if (!o || o.status !== "confirmed" || o.past) return no("Este evento ya cambió. Actualiza la pantalla.", "This event already changed. Refresh the screen.");
     const dev = o.pst === "captured" || o.pst === "partially_refunded" ? Math.max(0, (o.amount ?? 0) - (o.refunded ?? 0)) : 0;
     await c.query(`update operations set status = 'cancelled', status_detail = null, cancelled_by = 'business', cancelled_at = now(), cancel_reason = 'negocio', details = details || $2::jsonb, updated_at = now() where id = $1::bigint`,
-      [o.id, JSON.stringify({ motivoNeg: mot, dev, devIdem: `evpbx-${numero}`, devPor: "business" })]);
+      [o.id, JSON.stringify({ motivoNeg: mot, dev: o.pst === "held" ? o.amount ?? 0 : dev, devIdem: `evpbx-${numero}`, devPor: "business" })]);
     await ev(c, o.id, "cancelled", "member", actorId, { es: `Canceló el restaurante: ${mot}`, en: `Cancelled by the restaurant: ${mot}` });
     return { ok: true };
   });
@@ -532,8 +535,9 @@ export async function cancelarEvp(userId: string, numero: string, visto: unknown
       await ev(c, o.id, "cancelled", "user", userId);
       return { ok: true, devuelto: 0, perdio: false };
     }
+    // 23 dic · Lo retenido también se anota como «a devolver»: si el cobro de la aceptación entra justo ahora, moverDinero (y el barrido) lo devuelve; si se suelta, no hay nada que devolver.
     await c.query(`update operations set status = 'cancelled', status_detail = null, cancelled_by = 'user', cancelled_at = now(), cancel_reason = $2, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
-      [o.id, aTiempo ? "a_tiempo" : "tarde", JSON.stringify({ perdio, dev, devIdem: `evpcx-${numero}`, devPor: "policy", plazo })]);
+      [o.id, aTiempo ? "a_tiempo" : "tarde", JSON.stringify({ perdio, dev: aTiempo && held ? o.amount ?? 0 : dev, devIdem: `evpcx-${numero}`, devPor: "policy", plazo })]);
     // La nota del historial dice solo la regla (neutra): lo que pasó con el dinero lo dicen la pantalla y el panel (lo leen de la base).
     await ev(c, o.id, "cancelled", "user", userId, aTiempo ? { es: `Canceló con ${plazo} h o más`, en: `Cancelled ${plazo} h or more before` } : { es: `Canceló a menos de ${plazo} h`, en: `Cancelled less than ${plazo} h before` });
     pago = { dev, perdio, held: o.pst === "held", dep: o.amount ?? 0, queda: held ? o.amount ?? 0 : cobrado, pst: o.pst, refunded: o.refunded ?? 0 };
