@@ -84,11 +84,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     // 9n-8 · La página de un negocio fusionado lleva al que quedó (enlaces viejos, guardados y buscadores).
     const into = await fusionadoEn(id);
     if (into) permanentRedirect(`/n/${into}`);
-    // H-1b (P2) · Un negocio que dejó de dar servicio: quien tiene algo vivo con él ve su aviso y lo suyo. Para los demás no existe.
+  }
+  // H-1b (P2) · Un negocio que dejó de dar servicio: quien tiene algo vivo con él ve su aviso y lo suyo, también cuando su página sigue abierta para los demás (su dueño
+  // pidió borrar la cuenta). Un negocio que sigue da null.
+  if (!vistaEquipo) {
     const ido = u ? await negocioIdo(u.id, id) : null;
     if (ido) return <PaginaSeFue x={ido} es={lang === "es"} />;
-    notFound();
   }
+  if (!f) notFound();
   const [ua, ctx] = [(await headers()).get("user-agent"), await contexto()];
   const fid = f.id;
   if (!vistaEquipo) {

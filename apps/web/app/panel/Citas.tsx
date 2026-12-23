@@ -75,10 +75,11 @@ function pagoCerrada(c: Ctx, x: CitaPanel, n: string): Bloque[] {
     { type: "note", tone: "info", t: E2("Se guarda una vez. To'Latino no cobra nada con esto.", "It is saved once. To'Latino does not charge anything with this.") });
   return out;
 }
+const accionNoPuedo = (c: Ctx, x: { numero: string; who: string }) => ({ l: c.E2("No puedo", "Can’t"), v: "secondary", icon: null, off: c.pending, onClick: () => paso(c, x, "nopuedo") });
 const accionesPend = (c: Ctx, x: { numero: string; who: string }) => [
   { l: c.E2("Confirmar", "Confirm"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, x, "confirmar") },
   { l: c.E2("Otra hora", "Other time"), v: "secondary", icon: "clock", off: c.pending, onClick: () => paso(c, x, "otra") },
-  { l: c.E2("No puedo", "Can’t"), v: "secondary", icon: null, off: c.pending, onClick: () => paso(c, x, "nopuedo") },
+  accionNoPuedo(c, x),
 ];
 
 /* Fila de una cita (reqRow k='cita'). */
@@ -237,6 +238,7 @@ export function citaDetalle(c: Ctx): Sec {
   if (x.nota) out.push({ type: "note", tone: "warn", icon: "edit", t: `${E2("Nota del cliente: ", "Client note: ")}${x.nota}` });
   if (x.fotos.length) out.push({ type: "photos", k: E2("FOTOS DE REFERENCIA", "REFERENCE PHOTOS"), cols: 3, items: x.fotos.map((u) => ({ bg: `url(${u})`, key: u, onClick: () => window.open(u, "_blank", "noopener") })) });
   if (x.st === "alt" && x.alt) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Propusiste ${diaL(c, x.alt.ymd, dias(x.alt.ymd, x.ymd) + x.dia).toLowerCase()} a las ${hora(x.alt.m)}. ${x.alt.hasta ? `${n} tiene ${hastaEl(x.alt.hasta, true)} para responder. ` : ""}Si no contesta, no hay cita.`, `You proposed ${diaL(c, x.alt.ymd, dias(x.alt.ymd, x.ymd) + x.dia)} at ${hora(x.alt.m)}. ${x.alt.hasta ? `${n} has ${hastaEl(x.alt.hasta, false)} to reply. ` : ""}With no answer, there is no booking.`) });
+  if (x.st === "alt") out.push({ type: "acts", pt: "4px", items: [accionNoPuedo(c, x)] }); // te equivocaste o ya no puedes: se suelta el depósito y la hora queda libre
   if (x.cambio && x.st === "ok") {
     // El cliente pidió cambiar su cita confirmada: su hora actual sigue en pie hasta que respondas.
     const nuevo = `${diaL(c, x.cambio.ymd, dias(x.cambio.ymd, x.ymd) + x.dia)} · ${hora(x.cambio.m)}${x.of?.casa || x.of?.dom ? ` – ${hora(x.cambio.m + 120)}` : ""}`; // a domicilio, la franja de llegada

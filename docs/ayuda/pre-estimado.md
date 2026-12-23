@@ -21,7 +21,7 @@ cuentas qué pasa, y el negocio te responde con un **rango** antes de que reserv
 |---|---|
 | No hay respuesta en 24 h | Queda «Sin respuesta» y te avisamos; puedes **mandarlo otra vez** (24 h nuevas). |
 | Ya no lo necesitas | «Ya no lo necesito» lo cancela; no se cobra nada. |
-| Pasaron los 7 días | Dice **VENCIÓ** y hasta qué día valía. Ya no se reserva con él: toca **Pedirlo otra vez** y el negocio te contesta con el precio de hoy (con sus horas nuevas para responder). No se cobró nada. |
+| Pasaron los 7 días | Dice **VENCIÓ** y hasta qué día valía. Ya no se reserva con él: toca **Pedirlo otra vez** y el negocio te contesta con el precio de hoy (con sus horas nuevas para responder). Lo que te había contestado deja de verse. No se cobró nada. |
 | Ya reservaste con él | No se puede usar dos veces; la solicitud dice «Reservaste» y lleva a tu cita. |
 | El servicio tiene precio cerrado | No hay pre-estimado: se reserva directo. |
 | El negocio pone un rango muy amplio | Si «hasta» pasa de 4 veces «desde», le pedimos usar «Hay que verlo». |
@@ -52,7 +52,7 @@ going on, and the business answers with a **range** before you book. It is **fre
 |---|---|
 | There is no reply in 24 hours | It stays «No answer» and we notify you; you can **send it again** (a new 24 hours). |
 | You no longer need it | «No longer needed» cancels it; nothing is charged. |
-| The 7 days passed | It says **EXPIRED** and until what day it was good. You can no longer book with it: tap **Ask again** and the business replies with today's price (with a new time limit to reply). Nothing was charged. |
+| The 7 days passed | It says **EXPIRED** and until what day it was good. You can no longer book with it: tap **Ask again** and the business replies with today's price (with a new time limit to reply). Its earlier reply no longer shows. Nothing was charged. |
 | You already booked with it | It cannot be used twice; the request says «You booked» and takes you to your appointment. |
 | The service has a fixed price | There is no pre-estimate: you book directly. |
 | The business sets a very wide range | If «to» goes over 4 times «from», we ask it to use «Needs an inspection». |

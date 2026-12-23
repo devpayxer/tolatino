@@ -170,7 +170,7 @@ export async function proponerHora(negocio: string, numero: string, f: { i: numb
   return { ok: true };
 }
 
-/* Retirarla: solo la suya, solo mientras nadie la contestó, y solo en una cita confirmada (la solicitud nueva no tiene otra hora a la que volver: ahí está «No puedo»). */
+/* Retirarla: solo la suya, solo mientras nadie la contestó, y solo en una cita confirmada (la solicitud nueva no tiene otra hora a la que volver: ahí está «No puedo», citas-flujo › citaPaso). */
 export async function retirarHora(negocio: string, numero: string, actorId: string, alGuardar?: AlGuardar<{ ok: true; ymd: string; hora: string }>): Promise<ResN> {
   if (!NUM.test(numero)) return NO_ES;
   await vencerCitas({ negocio, numero });

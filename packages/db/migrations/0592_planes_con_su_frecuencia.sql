@@ -3,7 +3,10 @@
 -- al año, por temporada o por nevada no se ofrece ni se contrata hasta H-5. La lista vive aquí, no en el código: lo lee PLAN_MENSUAL (lib/visible-publico.ts).
 -- plan_cada nulo = no lo dice = una vez al mes, como hasta hoy. Los planes ya contratados no se tocan: ni sus visitas ni sus cobros.
 --
--- compatible: añade una columna que la app anterior no lee y rehace perfil_fuerza (el cuerpo de la 0537 con una línea más). Vuelta atrás: perfil_fuerza con el cuerpo de la
+-- El filtro «Planes» de Hogar y Auto (businesses.filter_values) solo se rehace al guardar un servicio (lib/oficios.ts › recalcularFiltros): aquí se le quita una vez a quien
+-- no tiene ningún plan de cada mes a la venta. Las demás etiquetas no se tocan.
+--
+-- compatible: añade una columna que la app anterior no lee, quita una etiqueta que esa app también sabe quitar y rehace perfil_fuerza (el cuerpo de la 0537 con una línea más). Vuelta atrás: perfil_fuerza con el cuerpo de la
 -- 0537; la columna puede quedarse. Repetible.
 begin;
 set local lock_timeout = '5s';
@@ -37,6 +40,11 @@ update service_templates t set plan_cada = v.cada
     ('NEG-HOGAR-44', 'limpieza_de_ventanas_cada_temporada', 'trimestre')
   ) as v(sub, key, cada)
  where t.subcategory_id = v.sub and t.key = v.key and t.svc_kind = 'plan' and t.plan_cada is distinct from v.cada;
+
+update businesses b set filter_values = array_remove(b.filter_values, 'plan')
+ where b.category_id in ('NEG-HOGAR', 'NEG-AUTO') and b.filter_values @> '{plan}'::text[]
+   and not exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and i.svc_kind = 'plan' and i.removed_at is null and i.sell and i.status = 'live'
+                     and coalesce(i.svc_attrs->>'fr', 'mes') = 'mes' and not exists (select 1 from service_templates tp where tp.id = i.template_id and tp.plan_cada <> 'mes'));
 
 -- La fuerza del perfil cuenta lo mismo que la página: el cuerpo es el de la 0537 con la línea del plan (PLAN_OFRECIDO de lib/visible-publico.ts).
 create or replace function perfil_fuerza(bid text) returns smallint language sql stable as $$

@@ -5,7 +5,7 @@ import type { Bi } from "./partes-vivas";
 
 /* 23 dic (Hogar H-1b, P2; decisión DE) · Lo que se le dice al cliente cuando un negocio deja de dar servicio. La regla vive en la base (negocio_se_fue); aquí solo se
    pregunta, y nunca se dice por qué. Vale para todas las categorías.
-   - barrerNegociosIdos (lib/barrido.ts): manda UN aviso por persona y negocio, no uno por pedido. La renta que nadie recogió la cierra, justo antes, lib/rentas.ts.
+   - barrerNegociosIdos (lib/barrido.ts): manda UN aviso por persona y negocio, no uno por pedido. En Doctores y en lo reservado (consejería, oración), neutro. La renta que nadie recogió la cierra, justo antes, lib/rentas.ts.
    - franjaSeFue: si la página de algo suyo enseña la franja. negocioIdo: si la página del negocio, que ya no existe para los demás, se lo dice a quien tiene algo vivo.
    - Lo aceptado se cumple: nada de esto cancela, cobra ni devuelve. Si el negocio vuelve, la franja se quita sola.
    Guardián avisoNegocioSeFue; lo que pasa de verdad, pruebas/e2e/negocio-se-fue.cjs. */
@@ -18,9 +18,11 @@ const NOMBRE: Record<string, Bi> = { appointment: { es: "Cita", en: "Appointment
 
 /* Los tipos de operación que tienen su página (los de RUTA, sin la solicitud, que no es una operación). Escritos: así sql9u prepara estas consultas. */
 const TIPOS = `'appointment', 'table', 'order', 'market_order', 'hold', 'party', 'trip', 'night', 'visit', 'private_event', 'rental', 'enrollment', 'tickets', 'plan'`;
-/* Una operación viva para su cliente. Los boletos, hasta que termina la fecha. La renta que nadie recogió no: esa se cierra sola, con su propio aviso. */
+/* Una operación viva para su cliente. Los boletos, hasta que termina la fecha. La mesa y el viaje los cierra el negocio a mano: pasada su hora (3 horas, como en
+   lib/reservas.ts; un día el viaje, que puede ir en camino) ya no cuentan aunque nadie los marcara. La renta que nadie recogió no: esa se cierra sola, con su propio aviso. */
 const VIVA = `o.status in ('pending', 'change_proposed', 'confirmed') and o.kind in (${TIPOS})
   and (o.kind <> 'tickets' or exists (select 1 from event_dates d where d.id = case when o.details->>'event_date_id' ~ '^[0-9]{1,18}$' then (o.details->>'event_date_id')::bigint end and d.status = 'scheduled' and d.ends_at > now()))
+  and (o.kind not in ('table', 'trip') or coalesce(o.scheduled_at, now()) > now() - case o.kind when 'table' then interval '3 hours' else interval '24 hours' end)
   and (o.kind <> 'rental' or not exists (select 1 from rentals r where r.operation_id = o.id and r.status = 'held'))`;
 /* Una solicitud que ese negocio todavía tenía en sus manos (la urgencia no: dura minutos y se manda a varios). */
 const ABIERTA = `r.mode <> 'em' and r.status in ('sent', 'answered') and (r.status = 'sent' or r.valid_until is null or r.valid_until > now()) and t.status in ('sent', 'rng', 'see', 'ten', 'con')`;
@@ -55,26 +57,27 @@ export async function barrerNegociosIdos(): Promise<{ avisados: number }> {
   const U = await import("./barrido-uno"), B = new U.Fallos("negociosIdos");
   const { avisar } = await import("./avisos");
   let avisados = 0;
-  type Fila = { b: string; u: string; nombre: string; n: number; kind: string; numero: string; marca: string };
+  type Fila = { b: string; u: string; nombre: string; neutro: boolean; n: number; kind: string; numero: string; marca: string };
   await U.porTandas<Fila>(B, TANDA, async (vistos) => (await db().query<Fila>(
     `with ido as materialized (
        select b.id from cities c join businesses b on b.city_id = c.id and b.status in ('suspended', 'closed') where coalesce(b.status_at, b.updated_at) > now() - interval '30 days'
        union select m.business_id from users u join business_members m on m.user_id = u.id and m.kind = 'owner' where u.delete_at is not null and u.purged_at is null and u.status <> 'merged'),
-     fuera as materialized (select b.id, b.name from ido i join businesses b on b.id = i.id where b.status <> 'merged' and negocio_se_fue(b.id)),
+     fuera as materialized (select b.id, b.name, b.category_id = 'NEG-SALUD' as neutro from ido i join businesses b on b.id = i.id where b.status <> 'merged' and negocio_se_fue(b.id)),
      cosas as (
-       select o.business_id as b, o.user_id as u, o.kind, o.number as numero, o.sent_at as desde, coalesce(o.scheduled_at, o.ready_at, o.sent_at) as cuando from fuera f join operations o on o.business_id = f.id where ${VIVA}
+       select o.business_id as b, o.user_id as u, o.kind, o.number as numero, o.sent_at as desde, coalesce(o.scheduled_at, o.ready_at, o.sent_at) as cuando,
+              f.neutro or coalesce(o.details->>'rubro' = 'salud', false) or coalesce(o.details->>'neutro' = 'true', false) as neutro from fuera f join operations o on o.business_id = f.id where ${VIVA}
        union all
-       select t.business_id, r.user_id, 'request', r.number, greatest(r.created_at, t.notified_at), r.created_at from fuera f join request_targets t on t.business_id = f.id join service_requests r on r.id = t.request_id where ${ABIERTA}),
-     g as (select b, u, count(*)::int as n, (array_agg(kind order by cuando, numero))[1] as kind, (array_agg(numero order by cuando, numero))[1] as numero, max(desde) as ultima from cosas group by b, u)
-     select g.b, g.u::text as u, f.name as nombre, g.n, g.kind, g.numero, floor(extract(epoch from g.ultima))::bigint::text as marca
+       select t.business_id, r.user_id, 'request', r.number, greatest(r.created_at, t.notified_at), r.created_at, f.neutro from fuera f join request_targets t on t.business_id = f.id join service_requests r on r.id = t.request_id where ${ABIERTA}),
+     g as (select b, u, count(*)::int as n, (array_agg(kind order by cuando, numero))[1] as kind, (array_agg(numero order by cuando, numero))[1] as numero, max(desde) as ultima, bool_or(neutro) as neutro from cosas group by b, u)
+     select g.b, g.u::text as u, f.name as nombre, g.neutro, g.n, g.kind, g.numero, floor(extract(epoch from g.ultima))::bigint::text as marca
        from g join fuera f on f.id = g.b join users p on p.id = g.u and p.status not in ('deleted', 'merged')
       where not exists (select 1 from business_members m where m.business_id = g.b and m.user_id = g.u and m.status = 'active')
-        and not exists (select 1 from notifications a where a.user_id = g.u and a.tpl = 'negocio_se_fue' and a.ref_kind = 'business' and a.ref_id = g.b and a.created_at >= g.ultima)
+        and not exists (select 1 from notifications a where a.user_id = g.u and a.tpl in ('negocio_se_fue', 'sal_negocio_se_fue') and a.ref_kind = 'business' and a.ref_id = g.b and a.created_at >= g.ultima)
         and not (g.b || ' ' || g.u = any($1::text[]))
       order by g.ultima, g.b, g.u limit ${TANDA}`, [vistos])).rows, (x) => `${x.b} a ${x.u}`, async (x) => {
     if ((await db().query<{ v: boolean }>(`select negocio_se_fue($1::text) as v`, [x.b])).rows[0]?.v !== true) return;
     // Una sola cosa: su página. Varias: la del negocio, que las enseña todas.
-    const quedo = await avisar(x.u, "negocio_se_fue", { negocio: x.nombre }, { href: x.n === 1 ? `${RUTA[x.kind]}/${x.numero}` : `/n/${x.b}`, ref: ["business", x.b], unaVez: `negocio_se_fue:${x.b}:${x.marca}` });
+    const quedo = await avisar(x.u, x.neutro ? "sal_negocio_se_fue" : "negocio_se_fue", x.neutro ? {} : { negocio: x.nombre }, { href: x.n === 1 ? `${RUTA[x.kind]}/${x.numero}` : `/n/${x.b}`, ref: ["business", x.b], unaVez: `negocio_se_fue:${x.b}:${x.marca}` });
     if (quedo === false) throw new Error("el aviso no quedó (se reintenta en la siguiente corrida)");
     avisados++;
   }, { clave: (x) => `${x.b} ${x.u}` });

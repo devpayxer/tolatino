@@ -37,6 +37,7 @@ const espera = (ms) => new Promise((s) => setTimeout(s, ms));
     ok(est(a) === 'change_proposed||' && pago(a) === 'held|0', `dos horas y cinco minutos después sigue esperando al cliente (${est(a)} · ${pago(a)})`);
     ok(cerca(faltan(a) + 125, 1440), `tiene 24 horas (${faltan(a) + 125} minutos)`);
     ok(avisos(a, 'cita_alt') === 1 && /Tienes hasta las \d{1,2}:\d\d [AP]M del \d{1,2}\/\d{1,2}\.$/.test(aviso(a, 'cita_alt')), `el aviso dice hasta cuándo, con el día («${aviso(a, 'cita_alt')}»)`);
+    ok(sql(`select count(*) from notif_templates where key in ('cita_alt', 'sal_cita_alt') and body::text not like '%{hasta}%' and body->>'es' like '%{dev}' and body->>'en' like '%{dev}'`) === '2', 'la hora límite va en la cola que toda versión de la app llena');
     pasan(a, 1320); await barrido('citas'); await barrido('citas');
     ok(est(a) === 'cancelled||alt_vencida' && pago(a) === 'released|0' && eventos(a, 'alt_expired') === 1 && avisos(a, 'cita_alt_fin') === 1, 'pasadas las 24 horas sin respuesta no hay cita, se suelta lo retenido y se avisa una vez');
 
@@ -66,7 +67,8 @@ const espera = (ms) => new Promise((s) => setTimeout(s, ms));
     t = await lee(Ana.p, `/cita/${c6}`); ok(/Responde antes del \d{1,2}\/\d{1,2} a las? \d{1,2}:\d\d [AP]M; si no, no hay cita\./.test(t), 'Tu solicitud: con la fecha, y qué pasa si no contestas');
     t = await lee(Dora.p, `/panel/${N.bell.id}/hoy?det=cita:${c1}`); ok(/Tiene hasta mañana a las? \d{1,2}:\d\d [AP]M\./.test(t) && /Retirar la propuesta/.test(t), 'el panel, igual, con «Retirar la propuesta»');
     if (process.env.CAP) { await Dora.p.getByText('Retirar la propuesta').scrollIntoViewIfNeeded(); await Dora.p.screenshot({ path: process.env.CAP + '/p5-panel.png' }); await Dora.p.setViewportSize({ width: 1280, height: 800 }); await Dora.p.waitForTimeout(400); await Dora.p.screenshot({ path: process.env.CAP + '/p5-panel-escritorio.png' }); await Dora.p.setViewportSize(X.TEL.viewport); await Ana.p.setViewportSize({ width: 1280, height: 800 }); await lee(Ana.p, `/cita/${c1}`); await Ana.p.screenshot({ path: process.env.CAP + '/p5-cliente-escritorio.png' }); await Ana.p.setViewportSize(X.TEL.viewport); }
-    t = await lee(Dora.p, `/panel/${N.bell.id}/hoy?det=cita:${c6}`); ok(/tiene hasta el \d{1,2}\/\d{1,2} a las? .* para responder\. Si no contesta, no hay cita/.test(t) && !/Retirar la propuesta/.test(t), 'en la solicitud nueva no se ofrece retirar');
+    t = await lee(Dora.p, `/panel/${N.bell.id}/hoy?det=cita:${c6}`); ok(/tiene hasta el \d{1,2}\/\d{1,2} a las? .* para responder\. Si no contesta, no hay cita/.test(t) && !/Retirar la propuesta/.test(t) && await Dora.p.getByRole('button', { name: 'No puedo', exact: true }).count() > 0, 'en la solicitud nueva no se ofrece retirar; sí «No puedo»');
+    if (process.env.CAP) { await Dora.p.getByRole('button', { name: 'No puedo', exact: true }).first().scrollIntoViewIfNeeded(); await Dora.p.screenshot({ path: process.env.CAP + '/p7-panel-no-puedo.png' }); await Dora.p.setViewportSize({ width: 1280, height: 800 }); await Dora.p.waitForTimeout(400); await Dora.p.screenshot({ path: process.env.CAP + '/p7-panel-no-puedo-escritorio.png' }); await Dora.p.setViewportSize(X.TEL.viewport); }
     // El día pedido ya pasó y la propuesta sigue abierta: sigue en «Próximas».
     const c9 = cita(N.bell.id, Ana, '', { d: 8, h: 10 }, { status: 'pending', det: { svc: { es: 'Espera Respuesta CN', en: 'Waiting CN' } } }); bien(await otra(N.bell, c9), 'otra hora'); sql(`update operations set scheduled_at = now() - interval '30 hours' where number = '${c9}'`); t = await lee(Ana.p, '/cuenta/citas'); ok(/ESPERA RESPUESTA CN/i.test(t), 'la solicitud que espera tu respuesta sigue en Próximas aunque el día pedido ya pasó');
     // El Compa: el mismo límite, por el lector real de lo que sabe de la persona.
@@ -107,12 +109,27 @@ const espera = (ms) => new Promise((s) => setTimeout(s, ms));
     ok(true, `retirar y aceptar a la vez: gana uno (${JSON.stringify(gana)})`);
     const w = cita(N.bell.id, Ana, '', { d: 13, h: 8 }); bien(await prop(N.bell, w, 13, 600), 'proponer'); rs = await Promise.all([ret(N.bell, w), ret(N.bell, w)]); ok(rs.filter((y) => y?.ok).length === 1 && eventos(w, 'change_withdrawn') === 1 && avisos(w, 'cita_prop_ret') === 1, 'dos veces a la vez se retira una, con un aviso');
 
+    const nop = (n, num, q = Dora.p) => accion(q, PASO, [n.id, num, 'nopuedo', null, null]), u = cita(N.bell.id, Ana, '', { d: 13, h: 14 }, { status: 'pending', dep: 1000, pago: 'held' }); bien(await otra(N.bell, u), 'otra hora');
+    for (const [q, n] of [[Leo.p, N.bell], [Eva.p, N.bell], [Dora.p, N.hogar]]) if ((await nop(n, u, q))?.ok !== false) throw new Error('ASSERT permiso'); malo(await accion(Dora.p, PASO, [N.bell.id, u, 'confirmar', null, null]), /ya cambió/, 'mientras espera al cliente no se confirma por él');
+    ok(est(u) === 'change_proposed||' && abiertas(u) === '1' && pago(u) === 'held|0', 'y todo sigue igual'); bien(await nop(N.bell, u), 'no puedo');
+    ok(est(u).startsWith('declined|') && abiertas(u) === '0' && prop1(u, 'status') === 'declined' && pago(u) === 'released|0' && avisos(u, 'cita_no') === 1 && !/\{/.test(aviso(u, 'cita_no')), `«No puedo» mientras espera al cliente: cierra la propuesta, suelta lo retenido y avisa una vez (${est(u)} · «${aviso(u, 'cita_no')}»)`);
+    malo(await nop(N.bell, u), /ya cambió/, 'dos veces, no'); malo(await yo(u, 'aceptar'), /ya cambió/, 'y ya no se acepta'); gana = {};
+    for (let i = 0; i < 6; i++) {
+      const x = cita(N.bell.id, Ana, '', { d: 12, h: 8 + i * 2 }, { status: 'pending', dep: 1000, pago: 'held' }); bien(await otra(N.bell, x), 'otra hora');
+      rs = await Promise.all([espera(i % 3 === 0 ? 40 : 0).then(() => yo(x, 'aceptar')), espera(i % 3 === 1 ? 40 : 0).then(() => nop(N.bell, x))]); const si = rs[0]?.ok === true; gana[si ? 'aceptó' : 'no pudo'] = (gana[si ? 'aceptó' : 'no pudo'] ?? 0) + 1;
+      if (rs.filter((y) => y?.ok).length !== 1 || abiertas(x) !== '0' || prop1(x, 'status') !== (si ? 'accepted' : 'declined') || (si ? est(x) !== 'confirmed||' || pago(x) !== 'captured|0' : !est(x).startsWith('declined|') || pago(x) !== 'released|0') || avisos(x, 'cita_no') !== (si ? 0 : 1)) throw new Error(`ASSERT no puedo y aceptar: ${JSON.stringify(rs)} ${est(x)} ${pago(x)}`);
+    }
+    ok(true, `«No puedo» y aceptar a la vez: gana uno, y el dinero va con él (${JSON.stringify(gana)})`);
+
     console.log('6 · Dos personas a por la misma hora');
     const n = X.negocio('NEG-BELL', 'dos', Dora), it = X.servicio(n.id, null, 4000); X.hace(it, n.dueno); const PIDE = idDe('pedirCita', 'acciones-cita');
     const pide = (q, m, i = 2) => accion(q, PIDE, [n.id, { svc: it, opts: {}, adds: [], con: n.dueno, i, m, para: 'me', clave: randomUUID() }]);
     const g = cita(n.id, Ana, '', { d: 2, h: 9 }, { svc: it }); bien(await prop(n, g, 2, 840), 'proponer'); malo(await pide(Eva.p, 840), /ya no está libre/, 'la hora guardada por la propuesta no la obtiene otra persona'); malo(await pide(Eva.p, 540), /ya no está libre/, 'ni la de la cita, que sigue en pie');
     bien(await ret(n, g), 'retirar'); r = bien(await pide(Eva.p, 840), 'pedir'); ok(op(r.numero, `status`) === 'pending', 'retirada, queda libre al momento');
     bien(await prop(n, g, 2, 960), 'proponer'); sql(`update change_proposals set respond_by = now() - interval '1 second' where status = 'open' and operation_id = ${deOp(g)}`); r = bien(await pide(Eva.p, 960), 'pedir'); ok(true, 'vencida, también, sin esperar al barrido'); malo(await yo(g, 'aceptar'), /ya cambió|Pasó el tiempo/, 'y quien la dejó vencer ya no la acepta');
+    // La hora que guardaba la otra propuesta queda libre en cuanto el negocio dice «No puedo».
+    const s = cita(n.id, Ana, '', { d: 3, h: 9 }, { svc: it, status: 'pending' }); bien(await otra(n, s), 'otra hora'); const [sd, sm] = prop1(s, `((proposed->>'ymd')::date - (now() at time zone '${TZ}')::date) || '|' || (proposed->>'m')`).split('|').map(Number);
+    malo(await pide(Eva.p, sm, sd), /ya no está libre/, 'la hora propuesta en una solicitud, guardada'); bien(await nop(n, s), 'no puedo'); bien(await pide(Eva.p, sm, sd), 'dicho «No puedo», queda libre');
     sql(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now() where business_id = '${n.id}' and user_id = '${Eva.id}'`); gana = {};
     for (let i = 0; i < 4; i++) {
       // La propuesta se retira y, a la vez, una persona pide esa hora y la otra la acepta: nunca quedan dos citas a la misma hora con la misma persona.

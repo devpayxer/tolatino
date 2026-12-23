@@ -12,16 +12,18 @@ type N = "InfoCard" | "Icon" | "Button";
 const { InfoCard, Icon, Button } = UI as unknown as Record<N, ComponentType<any>>;
 const TXT = "text-pretty text-[13.5px] font-medium leading-[1.5] text-ink";
 
-export function AvisoSeFue({ negocio, aceptado, cancela, es }: { negocio: string; aceptado: boolean; cancela: boolean; es: boolean }) {
+/* ayuda: si esa pantalla tiene «Pedir ayuda» (la del plan, no). Solo se ofrece lo que ahí se puede hacer. */
+export function AvisoSeFue({ negocio, aceptado, cancela, ayuda = true, es }: { negocio: string; aceptado: boolean; cancela: boolean; ayuda?: boolean; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const cola = cancela && ayuda ? E2("Si prefieres no esperar, aquí puedes cancelarlo o pedir ayuda.", "If you would rather not wait, you can cancel it or ask for help here.")
+    : cancela ? E2("Si prefieres no esperar, aquí puedes cancelarlo.", "If you would rather not wait, you can cancel it here.")
+      : ayuda ? E2("Si prefieres no esperar, puedes pedir ayuda.", "If you would rather not wait, you can ask for help.") : null;
   return (
     <div data-negocio-se-fue="franja" role="note">
       <InfoCard label={E2("SOBRE ESTE NEGOCIO", "ABOUT THIS BUSINESS")}>
         <div className={TXT}>{aceptado
           ? E2(`${negocio} no está recibiendo nada nuevo por ahora. Lo que ya te aceptó sigue igual.`, `${negocio} is not taking anything new right now. What it already accepted stays the same.`)
-          : E2(`${negocio} no está recibiendo nada nuevo por ahora y esto todavía no te lo ha aceptado.`, `${negocio} is not taking anything new right now and has not accepted this yet.`)}{" "}{cancela
-          ? E2("Si prefieres no esperar, aquí puedes cancelarlo o pedir ayuda.", "If you would rather not wait, you can cancel it or ask for help here.")
-          : E2("Si prefieres no esperar, puedes pedir ayuda.", "If you would rather not wait, you can ask for help.")}</div>
+          : E2(`${negocio} no está recibiendo nada nuevo por ahora y esto todavía no te lo ha aceptado.`, `${negocio} is not taking anything new right now and has not accepted this yet.`)}{" "}{cola}</div>
       </InfoCard>
     </div>
   );
@@ -34,7 +36,7 @@ export function PaginaSeFue({ x, es }: { x: NegocioIdo; es: boolean }) {
       <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-4 pt-6">
         <h1 className="m-0 text-balance font-display text-[24px] font-extrabold leading-[1.12] tracking-[-0.04em]">{x.nombre}</h1>
         <InfoCard label={E2("SOBRE ESTE NEGOCIO", "ABOUT THIS BUSINESS")}>
-          <div className={TXT}>{E2(`${x.nombre} no está recibiendo nada nuevo por ahora. Lo que ya te aceptó sigue igual. Si prefieres no esperar, abre lo tuyo: ahí puedes cancelarlo o pedir ayuda.`, `${x.nombre} is not taking anything new right now. What it already accepted stays the same. If you would rather not wait, open what is yours: you can cancel it or ask for help there.`)}</div>
+          <div className={TXT}>{E2(`${x.nombre} no está recibiendo nada nuevo por ahora. Lo que ya te aceptó sigue igual. Si prefieres no esperar, abre lo tuyo y míralo ahí: te dice qué puedes hacer.`, `${x.nombre} is not taking anything new right now. What it already accepted stays the same. If you would rather not wait, open what is yours and check there: it tells you what you can do.`)}</div>
         </InfoCard>
         <InfoCard label={E2("LO TUYO CON ESTE NEGOCIO", "WHAT YOU HAVE WITH THIS BUSINESS")}>
           <div className="flex flex-col gap-2">{x.cosas.map((c) => (

@@ -42,7 +42,7 @@ Hoy (arriba, en rojo) y el detalle de la emergencia. Versión: 23 dic 2026. Audi
 ## Preguntas frecuentes
 **¿Cuánto cuesta?** La salida que ves (con el recargo de emergencia incluido). Lo demás te lo cotizan antes de hacerlo.
 **¿Por qué no aparece un negocio?** Solo reciben emergencias los negocios Pro con 24 h que hacen ese trabajo y llegan a tu casa. En **Llama directo** sale
-cualquiera con 24 h, teléfono y ubicación que haga ese trabajo y llegue.
+cualquiera con 24 h, teléfono y ubicación que haga ese trabajo y llegue, menos el que hoy está cerrado o ya no recibe nada nuevo.
 **¿Los de «Llama directo» saben mi dirección?** No. No les mandamos nada: se la das tú por teléfono si quieres que vayan.
 
 ## English
@@ -87,5 +87,5 @@ shows the one in force at that moment.
 ### FAQ
 **How much does it cost?** The call-out price you see (with the emergency surcharge included). Everything else is quoted to you before it is done.
 **Why doesn't a business show up?** Only Pro businesses with 24 h service that do that job and reach your home receive emergencies. Under **Call
-directly** you see any business with 24 h service, a phone and a location that does that job and reaches you.
+directly** you see any business with 24 h service, a phone and a location that does that job and reaches you, except one that is closed today or is not taking anything new.
 **Do the ones under «Call directly» know my address?** No. We send them nothing: you give it to them over the phone if you want them to come.

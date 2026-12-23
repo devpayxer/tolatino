@@ -27,6 +27,7 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 23 dic 2026. A
 | El negocio confirma | Se cobra y se descuenta del total. |
 | No puede, o vence sin respuesta | Se libera: no se cobra. |
 | Pediste una cita, el negocio te propone otra hora y no la aceptas (o pasa el tiempo para contestar) | No hay cita; se libera. Tienes 24 horas para contestar, y nunca más allá de la hora que te propone. Tu cita y el aviso dicen hasta cuándo. |
+| Mientras lo piensas, el negocio dice que ya no puede | No hay cita: se suelta el depósito, sin cobro, y te avisamos. |
 | Cancelas una solicitud | Gratis; se libera. |
 | Cancelas una cita confirmada con tiempo (≥ las horas que pone el negocio) | Se devuelve completo (3 a 5 días hábiles). |
 | Cancelas tarde o no llegas | Se queda con el negocio (o con la silla). |
@@ -95,6 +96,7 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 | The business confirms | It is charged and deducted from the total. |
 | They can't, or it expires with no answer | It is released: not charged. |
 | You asked for an appointment, the business proposes another time and you do not accept (or the time to answer passes) | There is no appointment; it is released. You have 24 hours to answer, and never past the time it proposes. Your appointment and the notice say until when. |
+| While you think about it, the business says it can no longer do it | There is no appointment: the deposit is released, nothing is charged, and we let you know. |
 | You cancel a request | Free; it is released. |
 | You cancel a confirmed appointment in good time (≥ the hours the business sets) | It is refunded in full (3 to 5 business days). |
 | You cancel late or do not show | It stays with the business (or the chair). |

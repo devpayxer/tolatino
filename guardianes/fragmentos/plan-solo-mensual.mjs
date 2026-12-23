@@ -31,4 +31,6 @@ export function planSoloMensual({ existsSync, falla, sinComent, readdirSync, rea
   if (!/v\.v\.k === "plan" && v\.v\.a\.fr !== "mes" && v\.v\.a\.fr !== antes\?\.fr\) return no\(/.test(fn(O, "oficioGuardar")) || !/t\.status = 'on' and \$\{PLANTILLA_MENSUAL\("t"\)\} as on/.test(fn(O, "oficioGuardar"))) falla(G, O, 0, "se guarda un plan nuevo que no es de cada mes");
   // (5)
   for (const n of ["usarPre", "preVigente"]) if (!/r\.status = 'answered' and r\.valid_until > now\(\)/.test(fn(S, n))) falla(G, S, 0, `${n} deja reservar con un pre-estimado vencido`);
+  const re = fn(S, "solicitudCliente"), limpia = re.indexOf("reply = null, answered_at = null"), fuera = re.search(/set status = 'expired' where request_id = \$1::bigint and status in \('sent', 'rng', 'see'\) and business_id <> all\(\$2::text\[\]\)/), guarda = re.search(/insert into audit_entries[^`]*'solicitud\.reenviar'[^`]*'respuesta', t\.reply/);
+  if (limpia < 0 || fuera < 0 || guarda < 0 || guarda > limpia || fuera > limpia) falla(G, S, 0, "«Pedirlo otra vez» guarda la respuesta anterior en la auditoría antes de limpiarla y cierra a quien quedó fuera");
 }

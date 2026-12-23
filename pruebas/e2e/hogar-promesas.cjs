@@ -109,6 +109,13 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449;
     const det = (a) => [TX.detalleL('hogar', { k: 'plan', cents: 100, dur: 60, a }, true), TX.detalleL('hogar', { k: 'plan', cents: 100, dur: 60, a }, false)].join(' | ');
     ok(/cancelas cuando quieras.*cancel any time/.test(det({ fr: 'mes' })) && !/cancel/i.test(det({ fr: 'temp' })), '«Cancelas cuando quieras» solo en el de cada mes', det({ fr: 'temp' }));
 
+    // El filtro «Planes» guardado: la 0592 se lo quita, una vez y sin tocar las demás etiquetas, a quien no vende un plan de cada mes; repetida, no cambia nada.
+    const SQL92 = /update businesses b set filter_values = [\s\S]*?;/.exec(require('fs').readFileSync(path.join(ENT.RAIZ, 'packages/db/migrations/0592_planes_con_su_frecuencia.sql'), 'utf8'))[0], fl = {};
+    for (const [k, cat, fr] of [['mes', 'NEG-HOGAR', 'mes'], ['temp', 'NEG-HOGAR', 'temp'], ['nada', 'NEG-AUTO', null], ['otra', 'NEG-BELL', null]]) { fl[k] = await negocio(`Filtro ${k}`, { cat }); if (fr) await servicio(fl[k], 'Plan', 'plan', { fr }, { cents: 5000 }); await q(`update businesses set filter_values = '{plan,seguro}' where id = $1`, [fl[k]]); }
+    const lee = async () => { const o = {}; for (const k in fl) o[k] = (await v1(`select filter_values as f from businesses where id = $1`, [fl[k]])).f.includes('plan'); return J(o); };
+    await q(SQL92); const f1 = await lee(), r92 = await q(SQL92); ok(f1 === '{"mes":true,"temp":false,"nada":false,"otra":true}' && r92.rowCount === 0 && (await v1(`select filter_values as f from businesses where id = $1`, [fl.temp])).f.includes('seguro'), 'el filtro «Planes» guardado queda solo en quien vende uno de cada mes', f1);
+    await q(`update businesses set status = 'hidden' where id = any($1::text[])`, [Object.values(fl)]);
+
     console.log('10 · Un pre-estimado vencido no se reserva');
     const pl = await negocio('Plomería Uno', { subs: ['NEG-HOGAR-03'] }), visita = await servicio(pl, 'Visita', 'visita', {}, { cents: 8900, sub: 'NEG-HOGAR-03' });
     await q(`insert into booking_policies (business_id, auto_approve, deposit_cents) values ($1, true, 0) on conflict (business_id) do update set auto_approve = true, deposit_cents = 0`, [pl]);
@@ -133,6 +140,8 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449;
     const fila = await v1(`select r.status as st, r.valid_until as v, r.respond_by > now() as plazo, t.status as t, t.reply, t.answered_at as at from service_requests r join request_targets t on t.request_id = r.id where r.number = $1`, [P]);
     ok(r.ok && vi.st === 'sent' && !vi.vencida && fila.t === 'sent' && fila.v === null && fila.plazo && fila.reply === null && fila.at === null, 'pedirlo otra vez: vuelve a esperar, sin la respuesta vieja y con plazo nuevo', { r, fila });
     ok(avisados.length === 1 && avisados[0].b === pl && avisados[0].tpl === 'biz_preest', 'y al negocio le llega', avisados);
+    const rastro = async (num) => (await q(`select actor_id, target_id as b, before from audit_entries where action = 'solicitud.reenviar' and before->>'solicitud' = $1 order by id`, [num])).rows, au = await rastro(P);
+    ok(au.length === 1 && au[0].b === pl && au[0].actor_id === yo && au[0].before.estado === 'rng' && au[0].before.respuesta.lo === 10000 && au[0].before.respuesta.hi === 15000 && au[0].before.respuesta.nota === 'Con las fotos sale en ese rango' && !!au[0].before.respondida, 'la respuesta que se limpia queda entera en la auditoría', au);
     ok(!(await S.solicitudCliente(yo, P, 'reenviar')).ok, 'mientras espera no se manda dos veces');
     r = await contesta(pl, P, 'see'); vi = await S.solicitudVista(yo, P); ok(r.ok && !vi.vencida && (await v1(`select valid_until > now() + interval '6 days' as v from service_requests where number = $1`, [P])).v, 'contesta de nuevo y vale 7 días más', r);
     r = await reserva(P); ok(r.ok && (await citas()) === 1 && (await S.solicitudVista(yo, P)).st === 'used', 'con el vigente sí se reserva', r);
@@ -143,6 +152,12 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449;
     vi = await S.solicitudVista(yo, Q); r = await S.solicitudCliente(yo, Q, 'reenviar');
     const de = Object.fromEntries((await q(`select t.business_id as b, t.status as st from request_targets t join service_requests r on r.id = t.request_id where r.number = $1`, [Q])).rows.map((x) => [x.b, x.st]));
     ok(vi.vencida && r.ok && de[pl] === 'sent' && de[p3] === 'sent' && de[p2] === 'no', 'hasta 3 presupuestos: vuelve a quien contestó y a quien no; no a quien dijo que no', { v: vi.vencida, r, de });
+    // Uno de los que contestó ya no da servicio: no se le manda, su respuesta queda guardada y cerrada, y no vuelve a valer cuando conteste otro.
+    const p4 = await negocio('Plomería Cuatro', { subs: ['NEG-HOGAR-03'] }), v4 = await servicio(p4, 'Visita', 'visita', {}, { cents: 5000 }), R = await pide(pl, visita, { mode: 'pq', num: `Q-9${String(++n).padStart(7, '0')}`, mas: [[p4, v4]] }); await contesta(pl, R); await contesta(p4, R); await pasan(R, 8);
+    await q(`update businesses set status = 'suspended', status_at = now() where id = $1`, [p4]); r = await S.solicitudCliente(yo, R, 'reenviar');
+    const deR = async () => Object.fromEntries((await q(`select t.business_id as b, t.status as st, t.reply from request_targets t join service_requests r on r.id = t.request_id where r.number = $1`, [R])).rows.map((x) => [x.b, x])); let dR = await deR();
+    ok(r.ok && dR[pl].st === 'sent' && dR[pl].reply === null && dR[p4].st === 'expired' && dR[p4].reply?.lo === 10000 && (await rastro(R)).map((x) => x.b).join() === pl, 'quien quedó fuera del reenvío: vencido, con su respuesta guardada', { r, dR });
+    await q(`update businesses set status = 'active' where id = $1`, [p4]); await contesta(pl, R); dR = await deR(); ok(dR[pl].st === 'rng' && dR[p4].st === 'expired' && (await S.preVigente(yo, R, p4, v4)) === null, 'contesta el otro y este vuelve: su precio viejo no se reserva', dR); await q(`update businesses set status = 'hidden' where id = $1`, [p4]);
     // Lo que nadie contestó con precio no «vence»: sigue diciendo que no lo hacen.
     const N = await pide(pl, visita); await contesta(pl, N, 'no'); await pasan(N, 8); vi = await S.solicitudVista(yo, N); ok(!vi.vencida && !(await S.solicitudCliente(yo, N, 'reenviar')).ok, '«no lo hacemos» no vence ni se le manda otra vez al mismo');
 

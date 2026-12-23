@@ -47,10 +47,10 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
     const estado = (b, st) => q(`update businesses set status = $2, status_reason = $3, status_at = now() where id = $1`, [b, st, st === 'active' ? null : RAZON]);
     const PRE = { appointment: 'C', table: 'R', order: '', market_order: 'M', hold: 'A', party: 'F', trip: 'V', night: 'N', visit: 'D', private_event: 'EP', rental: 'T', enrollment: 'I', tickets: 'B', plan: 'PL' };
     let num = 700000000 + Number.parseInt(RUN.slice(0, 5), 16) * 100;
-    const op = async (b, u, kind, { st = 'confirmed', det = {}, antes = '2 days' } = {}) => {
+    const op = async (b, u, kind, { st = 'confirmed', det = {}, antes = '2 days', cuando = '3 days' } = {}) => {
       const numero = `${PRE[kind]}${PRE[kind] ? '-' : ''}${++num}`;
       const o = (await S.query(`insert into operations (number, kind, city_id, business_id, user_id, status, details, total_cents, pay_mode, sent_at, confirmed_at, scheduled_at, client_key, is_test, service_fee_cents, small_order_fee_cents)
-        values ($1, $2, 'hzl', $3, $4::uuid, $5, $6::jsonb, 5000, 'none', now() - $7::interval, case when $5 = 'confirmed' then now() - $7::interval end, now() + interval '3 days', $8::uuid, true, 0, 0) returning id::text`, [numero, kind, b, u, st, J(det), antes, randomUUID()])).rows[0];
+        values ($1, $2, 'hzl', $3, $4::uuid, $5, $6::jsonb, 5000, 'none', now() - $7::interval, case when $5 = 'confirmed' then now() - $7::interval end, now() + $9::interval, $8::uuid, true, 0, 0) returning id::text`, [numero, kind, b, u, st, J(det), antes, randomUUID(), cuando])).rows[0];
       return { id: o.id, numero };
     };
     const avisos = (u, tpl = 'negocio_se_fue') => q(`select title, body, href, ref_id from notifications where user_id = $1::uuid and tpl = $2 order by id`, [u, tpl]);
@@ -127,6 +127,27 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
     await q(`update users set delete_at = now() + interval '30 days' where id = $1::uuid`, [dora]); await SF.barrerNegociosIdos();
     const r5 = await avisos(rosa); ok(r5.length === 1 && r5[0].href === `/cita/${c5.numero}`, 'al cliente le llega', r5); ok((await avisos(dora)).length === 0 && !!propia, 'a la gente del propio negocio, no');
     await mirar('ese aviso', J(r5)); await q(`update users set delete_at = null where id = $1::uuid`, [dora]);
+
+    // Con su cuenta en borrado la página sigue abierta para los demás: quien tiene dos cosas va a ella, y ahí la app le enseña lo suyo (n/[id] pregunta negocioIdo).
+    const gil = await persona('Gil'), n5b = await negocio('Sin Dueña Dos', { dueno: dora }), g1 = await op(n5b, gil, 'appointment'), g2 = await op(n5b, gil, 'order');
+    await q(`update users set delete_at = now() + interval '30 days' where id = $1::uuid`, [dora]); await SF.barrerNegociosIdos(); const g5 = await avisos(gil), gp = await SF.negocioIdo(gil, n5b);
+    ok(g5.length === 1 && g5[0].href === `/n/${n5b}` && gp?.cosas.length === 2 && [g1, g2].every((y) => gp.cosas.some((x) => x.href.endsWith(`/${y.numero}`))), 'con dos cosas: a la página del negocio, que le enseña las dos', [g5, gp]);
+    ok((await SF.negocioIdo(luis, n5b)) === null, 'a quien no tiene nada, la página de siempre'); await q(`update users set delete_at = null where id = $1::uuid`, [dora]);
+
+    console.log('Doctores y lo reservado: el aviso es neutro');
+    const sal = async (u) => [await avisos(u, 'sal_negocio_se_fue'), await avisos(u)], NEUTRO = 'Quien te atiende no está recibiendo nada nuevo por ahora. Lo que ya te aceptó sigue igual. Detalles en la app.';
+    const mar = await persona('Mar'), leo = await persona('Leo'), nie = await persona('Nieves'), ns = await negocio('Consultorio Sol', { cat: 'NEG-SALUD' }), ni = await negocio('Iglesia Paz', { cat: 'NEG-FE' });
+    const cs = await op(ns, mar, 'appointment'); await op(ni, leo, 'enrollment', { det: { neutro: true } }); await op(ni, leo, 'enrollment'); const en = await op(ni, nie, 'enrollment'); await estado(ns, 'suspended'); await estado(ni, 'suspended'); await SF.barrerNegociosIdos(); await SFB.barrerNegociosIdos();
+    const [s1, s2] = await sal(mar), [l2, l3] = await sal(leo), [e2, e3] = await sal(nie), TS = await v1(`select push_private as p, sms, title, body from notif_templates where key = 'sal_negocio_se_fue'`);
+    ok(s1.length === 1 && s2.length === 0 && s1[0].body === NEUTRO && !J([s1[0].title, s1[0].body]).includes('Consultorio') && s1[0].href === `/cita/${cs.numero}`, 'Doctores: un aviso, sin el nombre del consultorio', [s1, s2]);
+    ok(l2.length === 1 && l3.length === 0 && !l2[0].body.includes('Iglesia'), 'una inscripción reservada entre otras: neutro también', [l2, l3]); ok(e2.length === 0 && e3.length === 1 && e3[0].href.endsWith(`/${en.numero}`), 'lo demás del mismo negocio, con su nombre', [e2, e3]);
+    ok(TS.p === true && TS.sms === false && !/\{/.test(J([TS.title, TS.body]).replace(/\{"(es|en)"/g, '')), 'privado en la pantalla bloqueada, sin SMS y sin variables', TS); await mirar('la versión neutra', J(TS));
+
+    console.log('La mesa y el viaje que ya pasaron sin que nadie los marcara');
+    const pia = await persona('Pía'), nm = await negocio('Mesas', { cat: 'NEG-FOOD' }), vieja = await op(nm, pia, 'table', { cuando: '-14 days' }), viaje = await op(nm, pia, 'trip', { cuando: '-14 days' }); await estado(nm, 'suspended'); await SF.barrerNegociosIdos();
+    ok((await avisos(pia)).length === 0 && (await SF.franjaSeFue(pia, vieja.numero)) === null && (await SF.franjaSeFue(pia, viaje.numero)) === null && (await SF.negocioIdo(pia, nm)) === null, 'de hace dos semanas: ni aviso, ni franja, ni página');
+    const man = await op(nm, pia, 'table', { cuando: '1 day' }), ahora = await op(nm, pia, 'table', { cuando: '-2 hours' }), camino = await op(nm, pia, 'trip', { cuando: '-20 hours' }), nov = await op(nm, pia, 'trip'); await S.query(`update operations set scheduled_at = null where id = $1::bigint`, [nov.id]);
+    const pm = await SF.negocioIdo(pia, nm); ok(pm?.cosas.length === 4 && [man, ahora, camino, nov].every((y) => pm.cosas.some((x) => x.href.endsWith(`/${y.numero}`))), 'la de mañana, la de hace un rato, el viaje de anoche y el que no tiene hora: sí', pm);
 
     console.log('La renta que nadie recogió');
     const n6 = await negocio('Rentas', { cat: 'NEG-TIENDA' }), it = (await v1(`insert into items (business_id, module, name, price_cents, stock_mode, stock_left) values ($1, 'shop', '{"es":"Taladro","en":"Drill"}', 2000, 'qty', 3) returning id::text`, [n6])).id;

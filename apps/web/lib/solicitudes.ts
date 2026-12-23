@@ -364,6 +364,14 @@ export async function solicitudCliente(userId: string, numero: string, que: "can
     // La vigencia empieza de cero con la respuesta nueva (responderSolicitud la pone solo si está vacía).
     await c.query(`update service_requests set status = 'sent', valid_until = null, respond_by = now() + case when mode = 'pz' then make_interval(hours => ${cfgSql("sol_pz_h")}) when mode = 'em' then make_interval(mins => ${cfgSql("sol_em_min")}) when mode = 'pre' then make_interval(hours => ${cfgSql("sol_pre_h")}) else make_interval(hours => ${cfgSql("sol_pq_h")}) end, updated_at = now(),
                      form = case when $2::boolean then jsonb_set(form, '{re}', (case when jsonb_typeof(form->'re') = 'array' then form->'re' else '[]'::jsonb end) || to_jsonb(now())) else form end where id = $1::bigint`, [s.id, pqAuto]);
+    // La respuesta que se va a pedir otra vez queda en la auditoría, entera, antes de limpiarla. Y quien quedó fuera del reenvío (se fue, en pausa o en su tope) se cierra con
+    // su respuesta guardada: su rango viejo no puede volver a valer cuando conteste otro.
+    await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after)
+                   select 'user', $2::text, 'solicitud.reenviar', 'business', t.business_id, r.city_id,
+                          jsonb_build_object('solicitud', r.number, 'estado', t.status, 'respuesta', t.reply, 'respondida', t.answered_at, 'por', t.answered_by), jsonb_build_object('solicitud', r.number, 'estado', 'sent')
+                     from request_targets t join service_requests r on r.id = t.request_id
+                    where t.request_id = $1::bigint and t.answered_at is not null and t.status in ('expired', 'sent', 'rng', 'see') and t.business_id = any($3::text[]) order by t.id`, [s.id, userId, solo]);
+    if (s.vencida) await c.query(`update request_targets set status = 'expired' where request_id = $1::bigint and status in ('sent', 'rng', 'see') and business_id <> all($2::text[])`, [s.id, solo]);
     const B = (await c.query<{ b: string }>(`update request_targets set status = 'sent', notified_at = now(), reply = null, answered_at = null, answered_by = null where request_id = $1::bigint and status in ('expired', 'sent', 'rng', 'see') and business_id = any($2::text[]) returning business_id as b`, [s.id, solo])).rows.map((x) => x.b);
     return { ok: true, biz: B, mode: s.mode, svc: { es: s.svc, en: s.svc_en }, cl: s.cl ?? undefined, mi };
   });
@@ -1178,7 +1186,8 @@ export async function candidatosEm(userId: string | null, ek: string, punto?: Pu
 
 /* H-1b · «LLAMA DIRECTO»: a quién llamar cuando la urgencia no salió (ningún Pro llega, nadie aceptó o el tope del día). Como la lista de emergencias de
    Angi, pero llama la persona: al negocio no le llega nada (ni solicitud, ni aviso, ni el lugar). Negocios activos con 24/7 encendido, de una subcategoría
-   que hace ese trabajo (EMER / EMER_AUTO), con teléfono, con punto y con el lugar dentro de su zona, sin mirar el plan. Del más cerca al más lejos, hasta
+   que hace ese trabajo (EMER / EMER_AUTO), con teléfono, con punto y con el lugar dentro de su zona, sin mirar el plan. No sale quien dejó de
+   dar servicio, el que el equipo cerró un tiempo ni el que cerró hoy. Del más cerca al más lejos, hasta
    LLAMAR_MAX. No es el despacho (candEm), que sigue igual. Sale solo id, nombre, foto, teléfono y millas enteras. `menos`: los que ya están en la lista. */
 export type ParaLlamar = { id: string; nombre: string; foto: string | null; telefono: string; millas: number };
 const LLAMAR_MAX = 5;
@@ -1189,9 +1198,10 @@ async function llamarDesde(ek: string, p: Punto | null | undefined, menos: strin
   return (await db().query<ParaLlamar>(
     `with p as (select st_setsrid(st_point($1::float8, $2::float8), 4326)::geography as g)
      select b.id, b.name as nombre, b.logo_url as foto, b.phone as telefono, round((ST_Distance(p.g, b.geo_publico) / 1609.344)::numeric)::int as millas
-       from p, businesses b join trade_settings t on t.business_id = b.id
+       from p, businesses b join trade_settings t on t.business_id = b.id join cities ci on ci.id = b.city_id
       where b.category_id = $3 and b.status = 'active' and t.h24 and b.subcategory_ids && $4::text[] and b.phone is not null and not (b.id = any($5::text[]))
         and ST_DWithin(p.g, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344)
+        and not negocio_se_fue(b.id) and not coalesce(b.temp_closed_until > now(), false) and b.closed_on is distinct from (now() at time zone ci.timezone)::date
       order by ST_Distance(p.g, b.geo_publico), b.id limit ${LLAMAR_MAX}`, [p.lng, p.lat, MOTOR_EM[r].cat, MOTOR_EM[r].tipos[ek]![2], menos])).rows;
 }
 /* Al pedir: desde la casa de la persona (la misma del despacho) o, en Auto, desde el punto del carro que ya pasó por lugarDe. */

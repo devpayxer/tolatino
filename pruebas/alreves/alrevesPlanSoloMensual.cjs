@@ -15,6 +15,8 @@ const casos = [
   ['packages/db/migrations/0592_planes_con_su_frecuencia.sql', " or i.svc_attrs->>'fr' = 'temp')", " or true)", 'perfil_fuerza cuenta planes'],
   [O, ' && v.v.a.fr !== antes?.fr) return no(', ' && false) return no(', 'se guarda un plan nuevo'],
   [S, "t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now() and ${MISMO_SERVICIO} for update", "t.status in ('rng', 'see') and r.status = 'answered' and ${MISMO_SERVICIO} for update", 'usarPre deja reservar'],
+  [S, " and status in ('sent', 'rng', 'see') and business_id <> all($2::text[])", " and status = 'sent' and business_id <> all($2::text[])", 'cierra a quien quedó fuera'],
+  [S, "'respuesta', t.reply, ", '', 'guarda la respuesta anterior'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

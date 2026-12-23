@@ -22,6 +22,8 @@ const casos = [
   [L + 'citas-salidas.ts', 'now() + make_interval(hours => ${cfgSql("cita_prop_h")}), ($4::date', "now() + interval '2 hours', ($4::date", 'vence sola'],
   [L + 'citas-flujo.ts', 'const hasta = await abrirPropuesta(c, {', 'const hasta = await otraCuenta(c, {', 'usa el mismo plazo'],
   [L + 'citas-flujo.ts', 'const hasta = await abrirPropuesta(c, {', "await c.query(`insert into change_proposals (operation_id, kind, proposed, side) values ($1, 'time', $2, 'business')`); const hasta = await abrirPropuesta(c, {", 'un solo plazo para todas'],
+  [L + 'citas-flujo.ts', 'alt = !ok && o.status === "change_proposed"', 'alt = o.status === "change_proposed"', '«No puedo» con otra hora propuesta'],
+  [L + 'citas-flujo.ts', "where operation_id = $1::bigint and side = 'business' and status = 'open'`, [o.id]);\n", "where operation_id = $1::bigint and status = 'open'`, [o.id]);\n", '«No puedo» con otra hora propuesta'],
   [N, "p.kind = 'time' and p.side = 'business' and p.status = 'open'", "p.kind = 'time' and p.status = 'open'", 'retirar cierra solo la propuesta del negocio'],
   [N, 'const o = await citaDelNegocio(c, negocio, numero, true);\n    if (!o) return NO_ES;\n    if (!sinEmpezar(o)) return YA;\n    const p =', 'const o = await citaDelNegocio(c, negocio, numero, false);\n    if (!o) return NO_ES;\n    if (!sinEmpezar(o)) return YA;\n    const p =', 'retirarHora trabaja dentro del candado'],
   [N, 'const o = await citaDelNegocio(c, negocio, numero, true);\n    if (!o) return NO_ES;\n    if (!cancelable(o)) return YA;', 'const o = await citaDelNegocio(c, negocio, numero, false);\n    if (!o) return NO_ES;\n    if (!cancelable(o)) return YA;', 'cancelarCitaNegocio trabaja dentro del candado'],

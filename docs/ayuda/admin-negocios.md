@@ -183,8 +183,9 @@ nuevo. Termina lo que ya aceptaste; si tienes dudas, escríbele a Soporte.» Sus
 
 **Lo que recibe el cliente.** En la siguiente pasada del barrido, cada persona con algo vivo recibe **un** aviso por negocio (no uno por pedido), sin el motivo, y ve una franja
 en la página de cada cosa. Lo que esperaba respuesta (solicitud, pre-estimado) dice «Ya no está disponible» y ofrece buscar otro. La renta que nadie recogió se cierra sola, sin
-cobro. Si reactivas el negocio antes de esa pasada, el aviso no sale; después, la franja se quita sola. Nada de esto cancela, cobra ni devuelve. La página del negocio solo la abre
-quien tiene algo vivo con él; para los demás no existe.
+cobro. Si reactivas el negocio antes de esa pasada, el aviso no sale; después, la franja se quita sola. Nada de esto cancela, cobra ni devuelve. Quien tiene
+algo vivo con él abre su página y ve lo suyo; para los demás no existe. Si se va porque su dueño pidió borrar la cuenta, los demás la siguen viendo
+hasta que se borra. En Doctores y en las inscripciones reservadas el aviso es neutro: no dice el nombre. Una mesa o un viaje que ya pasó y nadie marcó no cuenta.
 
 **Licencias desde el 360° › Lo que vende.** Marcarla **Vencida** o **retirarla** le avisa al negocio, igual que desde Colas › Licencias. Tu nota interna no va en el aviso.
 
@@ -385,8 +386,9 @@ Finish what you already accepted; if you have questions, contact Support." Suspe
 
 **What the customer gets.** On the next sweep, each person with something live gets **one** notice per business (not one per order), without the reason, and sees a strip on the page
 of each thing. What was waiting for a reply (request, pre-estimate) says "No longer available" and offers to find another. A rental nobody picked up closes by itself, with no charge.
-If you reactivate the business before that sweep, the notice does not go out; after it, the strip goes away by itself. None of this cancels, charges or refunds. Only someone with
-something live with the business can open its page; for everyone else it does not exist.
+If you reactivate the business before that sweep, the notice does not go out; after it, the strip goes away by itself. None of this cancels, charges or refunds. Someone with
+something live with it opens its page and sees what is theirs; for everyone else it does not exist. If it leaves because its owner asked to delete the account, others keep seeing the page
+until it is deleted. For Doctors and private enrollments the notice is neutral: it does not say the name. A table or a trip that already passed and nobody marked does not count.
 
 **Licenses from the 360° › What it sells.** Marking one **Expired** or **withdrawing** it notifies the business, same as from Queues › Licenses. Your internal note is not in the notice.
 

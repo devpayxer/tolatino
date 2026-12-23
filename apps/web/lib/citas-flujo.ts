@@ -318,8 +318,10 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
     }
     if (o.detail === "seg") { const h = await valor("sp_seguro_guardar_h"); return no(`El paciente está eligiendo qué hacer (hasta ${h} h).`, `The patient is choosing what to do (up to ${h} h).`); }
     if (paso === "confirmar" || paso === "nopuedo") {
-      if (o.status !== "pending") return o.status === "expired" ? { ok: false, msg: vencidaPanel(o) } : ya;
-      const ok = paso === "confirmar";
+      // H-1b · «No puedo» vale también mientras el cliente decide si le sirve la otra hora: se cierra la propuesta y sigue el mismo camino (la retención se suelta y la hora queda libre).
+      const ok = paso === "confirmar", alt = !ok && o.status === "change_proposed";
+      if (o.status !== "pending" && !alt) return o.status === "expired" ? { ok: false, msg: vencidaPanel(o) } : ya;
+      if (alt) await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and side = 'business' and status = 'open'`, [o.id]);
       await c.query(`update operations set status = $2, answered_at = now(), confirmed_at = case when $2 = 'confirmed' then now() end, updated_at = now() where id = $1::bigint`, [o.id, ok ? "confirmed" : "declined"]);
       await ev(c, o.id, ok ? "accepted" : "declined", "member", actorId);
       despues = ok
@@ -342,7 +344,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       const hasta = await abrirPropuesta(c, { id: o.id, ymd, m: alt.m, member: o.mid, tz: o.tz, actorId });
       await c.query(`update operations set status = 'change_proposed', answered_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
       await ev(c, o.id, "change_proposed", "member", actorId, { es: `Propusiste ${ymd.slice(8)}/${Number(ymd.slice(5, 7))} a las ${horaL(alt.m)}`, en: `You proposed ${Number(ymd.slice(5, 7))}/${ymd.slice(8)} at ${horaL(alt.m)}` });
-      despues = async () => { await avisarCliente(numero, "cita_alt", { hasta: limiteAviso(hasta) }); };
+      despues = async () => { const h = limiteAviso(hasta); await avisarCliente(numero, "cita_alt", { dev: { es: ` Tienes hasta las ${h.es}.`, en: ` You have until ${h.en}.` } }); }; // la cola {dev} (0594)
       return { ok: true };
     }
     if (o.status !== "confirmed") return ya;

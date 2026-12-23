@@ -40,9 +40,23 @@ const DELATA = /suspend|sancion|fraud|closed for|cerr[óo] su/i;
       const d = await abrir(Ana, v, lang, `/pre/${sol}`);
       ok(new RegExp(es ? `${nombre} ya no está disponible` : `${nombre} is no longer available`).test(await d.p.innerText('body')) && await d.p.getByText(es ? 'Buscar otro negocio' : 'Find another business', { exact: true }).count() > 0, `${m}: la solicitud dice que ya no está disponible y ofrece otro`); await sin(d.p, 'la solicitud'); await foto(d.p, 'solicitud'); await d.fin();
     }
+    // Su plan, que la persona tenía en pausa (el que estaba activo se para solo y ya lo dice): solo habla de cancelar, que es lo que esa pantalla tiene.
+    const pl = 'PL-' + (800000000 + Math.floor(Math.random() * 99999999)), it = X.servicio(neg.id, null, 4000);
+    sql(`with o as (insert into operations (number, kind, city_id, business_id, user_id, status, details, total_cents, pay_mode, sent_at, confirmed_at, client_key, is_test, service_fee_cents, small_order_fee_cents) values ('${pl}', 'plan', 'hzl', '${neg.id}', '${Ana.id}', 'confirmed', '{"svc":{"es":"Plan","en":"Plan"},"casa":{"dir":"1 Calle"}}', 4000, 'none', now(), now(), gen_random_uuid(), true, 0, 0) returning id)
+      insert into plan_subscriptions (operation_id, business_id, user_id, city_id, item_id, price_cents, dow, nth, window_m, charge_day, first_visit_on, next_visit_on, next_charge_on, payment_method, status, paused_until) select id, '${neg.id}', '${Ana.id}', 'hzl', ${it}, 4000, 1, 1, 600, 10, current_date + 20, current_date + 50, current_date + 50, 'pm_sim_visa_4242', 'paused', current_date + 40 from o`);
+    for (const v of VISTAS) for (const lang of ['es', 'en']) { const es = lang === 'es', x = await abrir(Ana, v, lang, `/plan/${pl}`), tx = await franja(x.p).innerText().catch(() => ''); ok(tx.includes(es ? 'aquí puedes cancelarlo.' : 'you can cancel it here.') && !/ayuda|help/i.test(tx) && await x.p.getByText(es ? 'Cancelar el plan' : 'Cancel the plan', { exact: true }).count() > 0, `${v.k} ${lang}: su plan enseña la franja y solo ofrece cancelarlo`); if (FOTOS) await x.p.screenshot({ path: `${FOTOS}/plan-${v.k}-${lang}.png` }); await x.fin(); }
+    sql(`update plan_subscriptions set status = 'active', paused_until = null where business_id = '${neg.id}'`);
+    { const x = await abrir(Ana, VISTAS[0], 'es', `/plan/${pl}`), tx = await x.p.innerText('body'); ok(/El negocio no está dando servicio por ahora/.test(tx) && (await franja(x.p).count()) === 0, 'el que estaba activo ya lo dice arriba: sin repetirlo'); await x.fin(); }
+    sql(`update plan_subscriptions set status = 'cancelled', cancelled_at = now() where business_id = '${neg.id}'; update operations set status = 'cancelled', cancelled_at = now() where number = '${pl}'`);
     for (const [quien, q] of [[Luz, 'otra persona'], [null, 'sin sesión']]) { const o = await abrir(quien, VISTAS[0], 'es', `/n/${neg.id}`); ok(o.st === 404 && (await pagina(o.p).count()) === 0 && !(await o.p.innerText('body')).includes(nombre), `${q}: la página del negocio no existe`); await o.fin(); }
     sql(`update businesses set status = 'active', status_reason = null, status_at = now() where id = '${neg.id}'`);
     const z = await abrir(Ana, VISTAS[0], 'es', `/cita/${c1}`); ok((await franja(z.p).count()) === 0, 'el negocio vuelve: la franja se quita sola'); await z.fin();
+    // La dueña pide borrar su cuenta: la página sigue abierta para los demás, y quien tiene lo suyo ve lo suyo.
+    sql(`insert into business_stats_cache (business_id) values ('${neg.id}') on conflict (business_id) do nothing`); // sin ella no hay ficha
+    sql(`update users set delete_at = now() + interval '30 days' where id = '${Dora.id}'`);
+    const y = await abrir(Ana, VISTAS[0], 'es', `/n/${neg.id}`); ok((await pagina(y.p).locator('a').count()) === 3 && /míralo ahí/.test(await pagina(y.p).innerText()), 'la dueña borra su cuenta: a quien tiene dos o más cosas, la página le enseña lo suyo'); if (FOTOS) await y.p.screenshot({ path: `${FOTOS}/negocio-duena.png` }); await y.fin();
+    const y2 = await abrir(Luz, VISTAS[0], 'es', `/n/${neg.id}`); ok(y2.st === 200 && (await pagina(y2.p).count()) === 0 && (await y2.p.innerText('body')).includes(nombre), 'los demás siguen viendo la página de siempre'); await y2.fin();
+    sql(`update users set delete_at = null where id = '${Dora.id}'`);
     ok(!errores.length, `sin errores de página ${errores.join(' | ').slice(0, 300)}`);
     console.log(`\n✓ negocio-se-fue-ui: ${n}`);
   } catch (e) { console.error('✗', e.message); process.exitCode = 1; } finally {

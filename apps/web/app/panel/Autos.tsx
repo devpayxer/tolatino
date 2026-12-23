@@ -2,7 +2,7 @@
 /* Lo que vendes de Venta de Autos (4ic · fase4-iglesias-inmuebles-autos.md §1b hueco #2, §4ic y §5). Compuesto solo con los bloques del
    panel (rows, step, chips, field, kv, note, photos, mprev, kpis, acts):
    - «Inventario»: la lista con su estado (En el lote · Apartado en persona · Vendido · Oculto) y el editor de cada vehículo (VIN, año,
-     marca, modelo, versión, carrocería, millaje, transmisión, combustible, tracción, título, historial, inspección de PA, garantía, «no va
+     marca, modelo, versión, carrocería, millaje, transmisión, combustible, tracción, título, historial, inspección del estado, garantía, «no va
      por la calle», CDL, precio, fotos). El total en la puerta lo calcula el servidor mientras se escribe el precio (autosTotal): aquí solo
      se muestra, con su desglose. «Tómale foto al precio del parabrisas» es la ayuda de las fotos.
    - «Tu herramienta · Inventario del lote» (dash2-cat.js L429–443): cada toque se guarda, deja su línea en la auditoría y el servidor
