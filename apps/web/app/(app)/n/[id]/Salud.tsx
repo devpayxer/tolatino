@@ -44,7 +44,7 @@ export function useSalud(sp: SaludPublico | null, es: boolean, alElegir?: (id: s
   const cp = compat(sp.clinica, seg, sp.cat, es);
   const tg = (k: string) => sp.tags.includes(k);
   const soloSinCita = sp.servicios.every((s) => s.k === "walk");
-  const meta = (s: SvcPub) => [{ cons: E2("CONSULTA", "VISIT"), tele: E2("POR VIDEO", "VIDEO"), walk: E2("SIN CITA", "WALK-IN"), free: E2("GRATIS CON TU SEGURO", "FREE WITH INSURANCE"), proc: E2("PRECIO FIJO", "FLAT PRICE") }[s.k] ?? "",
+  const meta = (s: SvcPub) => [{ cons: E2("CONSULTA", "VISIT"), tele: E2("POR VIDEO", "VIDEO"), walk: E2("SIN CITA", "WALK-IN"), free: E2("GRATIS CON TU SEGURO", "FREE WITH INSURANCE"), proc: E2("PRECIO FIJO", "FLAT PRICE"), desde: E2("CON CITA", "BY APPOINTMENT"), cotiza: E2("CON CITA", "BY APPOINTMENT"), pack: E2("PAQUETE", "PACKAGE") }[s.k] ?? "",
     s.k !== "walk" ? `${s.dur} MIN` : "", s.k === "walk" && sp.espera ? E2(`ESPERA ~${sp.espera.min} MIN AHORA`, `~${sp.espera.min} MIN WAIT NOW`) : ""].filter(Boolean).join(" · ");
   const item = (s: SvcPub) => { const P = precioSalud(s, sp.clinica, seg, es); return { id: s.id, name: nm(s.name), foto: s.foto, meta: `${meta(s)}${P.s ? ` · ${P.s}` : ""}`, price: P.l, walk: s.k === "walk" }; };
   const secs = [...sp.secciones.map((sc) => ({ title: nm(sc.name).toUpperCase(), items: sp.servicios.filter((s) => s.sec === sc.id).map(item) })),
@@ -153,6 +153,8 @@ export function SaHoja({ v }: { v: Sa }) {
   const pagoT = P.declarado ? E2("El consultorio dice que normalmente no tiene costo con tu seguro. Confírmalo con ellos antes de ir.", "The clinic says it usually has no cost with your insurance. Confirm with them before you go.")
     : P.copago ? E2("Pregunta tu copago al consultorio o a tu seguro. Pagas en la consulta; nada se cobra antes.", "Ask the clinic or your insurer about your copay. You pay at the visit; nothing is charged before.")
     : !sp.clinica.sin && v.cp && !v.cp.puede ? E2("Este consultorio solo atiende con un seguro que acepte.", "This clinic only sees patients with an insurance it takes.")
+      : s.k === "pack" ? E2("Apartas la primera sesión. El paquete se paga en el consultorio; nada se cobra en la app.", "You book the first session. The package is paid at the clinic; nothing is charged in the app.")
+      : s.k === "cotiza" || s.k === "desde" ? E2("El consultorio te dice el total en la consulta, antes de hacer nada. Nada se cobra en la app.", "The clinic gives you the total at the visit, before doing anything. Nothing is charged in the app.")
       : E2("Pagas en la consulta. Nada se cobra antes.", "You pay at the visit. Nothing is charged before.");
   return (
     <div data-screen-label="Servicio · Salud" className="fixed inset-0 z-[60]">

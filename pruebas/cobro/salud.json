@@ -2,6 +2,9 @@
   "cons": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"si","por":"la consulta puede ser gratis"},
   "tele": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no"},
   "walk": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"si","por":"la visita sin cita puede ser gratis"},
-  "free": {"va":{"cents":5000,"a":{}},"cero":"siempre","por":"gratis con el seguro: el motor la guarda siempre a $0"},
-  "proc": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no"}
+  "free": {"va":{"cents":5000,"a":{}},"cero":"si","por":"gratis con el seguro: el precio sin seguro es opcional"},
+  "proc": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no"},
+  "desde": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no"},
+  "cotiza": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"si","por":"se dice en la consulta: el «desde» es opcional"},
+  "pack": {"va":{"cents":20000,"dur":30,"a":{"ses":6}},"cero":"no","mal":[{"cents":20000,"a":{"ses":1}},{"cents":20000,"a":{"ses":61}}]}
 }

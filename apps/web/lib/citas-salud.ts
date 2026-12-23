@@ -5,7 +5,7 @@ import { cifrar } from "./cifrado";
 import { contexto, fecha, gente, huecos, ocupadas, type Ctx, type Hueco, type Persona, type Q } from "./citas";
 import { db } from "./db";
 import { ponerAcceso } from "./acceso-db";
-import { aceptan, nombreSeguro, precioSalud, sinSeguroDe, type CatSeguro, type Clinica, type SeguroRef } from "./salud-compat";
+import { aceptan, nombreSeguro, precioSalud, precioSinSeguro, esDesde, sinSeguroDe, type CatSeguro, type Clinica, type SeguroRef } from "./salud-compat";
 import { herramientaSP } from "./salud-pro";
 import { precioCambio } from "./total-servicio";
 
@@ -25,8 +25,8 @@ export { filtroHoy };
 export const MOTIVOS = ["nuevo", "seguimiento", "receta", "papeles", "chequeo"] as const;
 
 async function servicio(c: Q, negocio: string, id: string) {
-  return (await c.query<{ id: string; name: Bi; k: string; cents: number; dur: number; esc: boolean; gratis: boolean; who: string[] }>(
-    `select i.id::text, i.name, coalesce(i.svc_kind, 'cons') as k, i.price_cents as cents, coalesce(i.duration_min, 30) as dur, coalesce((i.svc_attrs->>'esc')::boolean, false) as esc, i.is_free as gratis,
+  return (await c.query<{ id: string; name: Bi; k: string; cents: number; dur: number; esc: boolean; ses: number | null; gratis: boolean; who: string[] }>(
+    `select i.id::text, i.name, coalesce(i.svc_kind, 'cons') as k, i.price_cents as cents, coalesce(i.duration_min, 30) as dur, coalesce((i.svc_attrs->>'esc')::boolean, false) as esc, (i.svc_attrs->>'ses')::int as ses, i.is_free as gratis,
             coalesce((select array_agg(s.member_id::text) from staff_services s where s.item_id = i.id), '{}') as who
        from items i where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}`, [id, negocio])).rows[0] ?? null;
 }
@@ -105,11 +105,12 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     if (!seg) { await c.query("rollback"); return no("Agrega tu seguro o elige «No tengo seguro».", "Add your insurance or choose “No insurance”."); }
     const cat = (await c.query<CatSeguro>(`select key, kind, name, plans from insurers where state = 'PA'`)).rows;
     const cl: Clinica = { ins: H.ins, sin: H.sin, cash: H.cash, escala: H.escala };
-    const it = { k: s.k, cents: s.cents, esc: s.esc, gratis: s.gratis }, acc = aceptan(cl, seg);
+    const it = { k: s.k, cents: s.cents, esc: s.esc, ses: s.ses, gratis: s.gratis }, acc = aceptan(cl, seg);
     if (!acc && !H.sin) { await c.query("rollback"); return seg.kind === "none" ? no(`${x.name} no atiende sin seguro.`, `${x.name} does not see uninsured patients.`, { seguro: true }) : no(`${x.name} no acepta tu seguro y no atiende sin seguro. Elige otro seguro u otro consultorio.`, `${x.name} does not take your insurance and does not see uninsured patients. Choose another insurance or another clinic.`, { seguro: true }); }
     const pagoSin = !acc && seg.kind !== "none" && !s.gratis; // lo gratis no tiene precio que elegir
     if (pagoSin && f.pagoSin !== true) { await c.query("rollback"); return no(`${x.name} no acepta tu seguro. Elige pagar el precio sin seguro u otro consultorio.`, `${x.name} does not take your insurance. Choose to pay the uninsured price or another clinic.`, { seguro: true }); }
     const P0 = precioSalud(it, cl, seg, true), P1 = precioSalud(it, cl, seg, false);
+    const frase = (es: boolean) => { const N = precioSinSeguro(it, es); return `${N.l}${N.s ? ` · ${N.s}` : ""}`; }; // la que queda si sigue sin seguro
     const dur = Math.max(15, s.dur);
     const h = huecos(x, P.cand, i, dur, 0, P.occ).filter(filtroHoy(x, i, s.k === "tele")).find((z) => z.m === m);
     if (!h?.free || !h.who) { await c.query("rollback"); return no("Esa hora ya no está libre. Elige otra.", "That time is no longer open. Pick another.", { hora: true }); }
@@ -121,9 +122,9 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     const auto = x.pol.auto && !acc, ymd = fecha(x.hoy, i);
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
     const det = {
-      ...(s.gratis ? { gratis: true } : {}), ...(s.esc ? { esc: true } : {}), rubro: "salud", svc: s.name, svcId: s.id, k: s.k, tele: s.k === "tele", para, sms: f.sms !== false, cualquiera: f.con === "any",
+      ...(s.gratis ? { gratis: true } : {}), ...(esDesde(it) ? { esc: true } : {}), rubro: "salud", svc: s.name, svcId: s.id, k: s.k, tele: s.k === "tele", para, sms: f.sms !== false, cualquiera: f.con === "any",
       seguro: { kind: seg.kind, insurer: seg.insurer, plan: seg.plan, last4: seg.last4, acepta: acc, ...(pagoSin ? { pagoSin: true } : {}), nombre: { es: nombreSeguro(seg, cat, true), en: nombreSeguro(seg, cat, false) } },
-      precio: { es: `${P0.l}${P0.s ? ` · ${P0.s}` : ""}`, en: `${P1.l}${P1.s ? ` · ${P1.s}` : ""}` }, sinSeg, sinid: H.sinid,
+      precio: { es: `${P0.l}${P0.s ? ` · ${P0.s}` : ""}`, en: `${P1.l}${P1.s ? ` · ${P1.s}` : ""}` }, precioSin: { es: frase(true), en: frase(false) }, sinSeg, sinid: H.sinid,
     };
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, customer_note, details,

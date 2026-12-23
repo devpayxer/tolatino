@@ -10,7 +10,7 @@ export type Bi = { es: string; en: string };
 export type SeguroRef = { kind: "medicaid" | "medicare" | "chip" | "priv" | "none"; insurer: string | null; plan: string | null };
 export type CatSeguro = { key: string; kind: "pub" | "priv"; name: Bi; plans: { key: string; name: Bi }[] };
 export type Clinica = { ins: string[]; sin: boolean; cash: number | null; escala: boolean };
-export type SvcSalud = { k: string; cents: number; esc: boolean; gratis?: boolean };
+export type SvcSalud = { k: string; cents: number; esc: boolean; gratis?: boolean; ses?: number | null };
 
 export function nombreSeguro(x: SeguroRef, cat: CatSeguro[], es: boolean): string {
   if (x.kind === "none") return es ? "Sin seguro" : "No insurance";
@@ -38,20 +38,34 @@ export function compat(c: Clinica, x: SeguroRef | null, cat: CatSeguro[], es: bo
    precio propio no toma el de la consulta (una vacuna no cuesta lo que una consulta): se pregunta. */
 export const sinSeguroDe = (it: SvcSalud): number | null => (it.gratis ? 0 : it.cents || null);
 
+/* El precio es un «desde», no el total. */
+export const esDesde = (it: SvcSalud): boolean => !it.gratis && (it.esc || it.k === "desde" || it.k === "cotiza");
+
+/* Cómo se dice el precio sin seguro (el que puso el consultorio): exacto, «desde», de un paquete o «se dice en la consulta». La cita guarda esta frase, así
+   que nadie la vuelve a armar. Nada se cobra en la app, sea cual sea la forma. */
+export function precioSinSeguro(it: SvcSalud, es: boolean): { l: string; s: string } {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), cents = sinSeguroDe(it), D = cents ? `${E2("Desde ", "From ")}${usd(cents)}` : "";
+  if (it.gratis) return { l: E2("Gratis", "Free"), s: "" };
+  if (it.k === "cotiza") return D ? { l: D, s: E2("SE COTIZA EN LA CONSULTA", "QUOTED AT THE VISIT") } : { l: E2("Se cotiza", "Quoted"), s: E2("EN LA CONSULTA", "AT THE VISIT") };
+  if (!cents) return { l: E2("Pregunta el precio", "Ask the price"), s: E2("SIN SEGURO", "UNINSURED") };
+  if (it.esc) return { l: D, s: E2("SEGÚN TUS INGRESOS", "INCOME-BASED") };
+  if (it.k === "desde") return { l: D, s: E2("SIN SEGURO · EL TOTAL SE DICE EN LA CONSULTA", "UNINSURED · THE TOTAL IS GIVEN AT THE VISIT") };
+  if (it.k === "pack") return { l: usd(cents), s: it.ses ? E2(`SIN SEGURO · ${it.ses} SESIONES`, `UNINSURED · ${it.ses} SESSIONS`) : E2("SIN SEGURO · EL PAQUETE", "UNINSURED · THE PACKAGE") };
+  return { l: usd(cents), s: E2("SIN SEGURO", "UNINSURED") };
+}
+
 /* El precio que se dice de un servicio: l, lo grande; s, la aclaración. */
 export function precioSalud(it: SvcSalud, c: Clinica, x: SeguroRef | null, es: boolean): { l: string; s: string; copago?: boolean; declarado?: boolean } {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (it.gratis) return { l: E2("Gratis", "Free"), s: "" };
-  const cents = sinSeguroDe(it), pide = E2("Pregunta el precio", "Ask the price");
+  const cents = sinSeguroDe(it), N = precioSinSeguro(it, es), vago = esDesde(it);
   if (x && aceptan(c, x)) {
     if (it.k === "free") return { l: E2("Sin costo", "No cost"), s: E2("NORMALMENTE, CON TU SEGURO · LO CONFIRMA EL CONSULTORIO", "USUALLY, WITH YOUR INSURANCE · THE CLINIC CONFIRMS"), declarado: true };
     if (it.k === "proc" && cents) return { l: usd(cents), s: E2("PREGUNTA SI TU SEGURO LO CUBRE", "ASK IF YOUR INSURANCE COVERS IT") };
-    return { l: E2("Pregunta tu copago", "Ask your copay"), s: cents && c.sin ? E2(`SIN SEGURO ${it.esc ? "DESDE " : ""}${usd(cents)}`, `UNINSURED ${it.esc ? "FROM " : ""}${usd(cents)}`) : "", copago: true };
+    return { l: E2("Pregunta tu copago", "Ask your copay"), s: cents && c.sin ? E2(`SIN SEGURO ${vago ? "DESDE " : ""}${usd(cents)}`, `UNINSURED ${vago ? "FROM " : ""}${usd(cents)}`) : "", copago: true };
   }
   if (!c.sin) return { l: E2("Con seguro", "With insurance"), s: E2("NO ATIENDEN SIN SEGURO", "NO UNINSURED VISITS") };
-  if (!cents) return { l: pide, s: x ? E2("SIN SEGURO", "UNINSURED") : "" };
-  if (it.esc) return { l: `${E2("Desde ", "From ")}${usd(cents)}`, s: E2("SEGÚN TUS INGRESOS", "INCOME-BASED") };
-  return { l: usd(cents), s: E2("SIN SEGURO", "UNINSURED") };
+  return !cents && !x && it.k !== "cotiza" ? { l: N.l, s: "" } : N;
 }
 
 /* Qué llevar (dentro de la app; nunca en un aviso): por video, nada; sin seguro, sin tarjeta; donde no piden papeles, sin identificación. */

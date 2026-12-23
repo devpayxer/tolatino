@@ -9,7 +9,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import { esGratis } from "@/lib/total-servicio";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { HorasSalud } from "@/lib/citas-salud";
-import { compat, nombreSeguro, precioSalud, queLlevar, sinSeguroDe, type SeguroRef } from "@/lib/salud-compat";
+import { compat, nombreSeguro, precioSalud, queLlevar, esDesde, sinSeguroDe, type SeguroRef } from "@/lib/salud-compat";
 import type { SaludPublico } from "@/lib/salud-publico";
 import { SaSeguro, useSalud } from "../Salud";
 import { horasDeConsulta, pedirConsulta } from "./acciones";
@@ -91,14 +91,14 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
       <div><div className="flex items-center justify-between gap-2"><span className={K}>{E2("TU SEGURO", "YOUR INSURANCE")}</span><span className="font-mono text-[9px] font-bold tracking-[0.1em] text-pro-ink">{E2("OBLIGATORIO", "REQUIRED")}</span></div>
         <div role="radiogroup" aria-label={E2("Tu seguro", "Your insurance")} className="mt-2.5 flex flex-col gap-2">
           {sa.segs.filter((x) => x.kind !== "none").map((x) => radio(segSel === x.id, nombreSeguro(x, sa.cat, es), [x.last4 ? `••• ${x.last4}` : "", PARA.find((z) => z[0] === x.para)?.[es ? 1 : 2] ?? ""].filter(Boolean).join(" · ").toUpperCase(), E2("EN TU CUENTA", "IN YOUR ACCOUNT"), () => elegirSeg(x.id), x.id))}
-          {radio(segSel === "none", E2("No tengo seguro", "No insurance"), !sa.h.sin ? E2("AQUÍ NO ATIENDEN SIN SEGURO", "NOT SEEN WITHOUT INSURANCE HERE") : s.gratis ? E2("GRATIS", "FREE") : sinP ? E2(`PAGAS ${s.esc ? "DESDE " : ""}${usd(sinP)}`, `YOU PAY ${s.esc ? "FROM " : ""}${usd(sinP)}`) : E2("PREGUNTA EL PRECIO", "ASK THE PRICE"), "", () => elegirSeg("none"), "none")}
+          {radio(segSel === "none", E2("No tengo seguro", "No insurance"), !sa.h.sin ? E2("AQUÍ NO ATIENDEN SIN SEGURO", "NOT SEEN WITHOUT INSURANCE HERE") : s.gratis ? E2("GRATIS", "FREE") : sinP ? E2(`PAGAS ${esDesde(s) ? "DESDE " : ""}${usd(sinP)}`, `YOU PAY ${esDesde(s) ? "FROM " : ""}${usd(sinP)}`) : E2("PREGUNTA EL PRECIO", "ASK THE PRICE"), "", () => elegirSeg("none"), "none")}
         </div>
         <div className="mt-2.5 flex">{yo ? <Button variant="secondary" size="md" icon="plus" onClick={() => { if (segSel) v.elegir(segSel); v.setSegHoja(true); }}>{sa.segs.length ? E2("Agregar otro seguro", "Add another insurance") : E2("Agrega tu seguro", "Add your insurance")}</Button>
           : <Button variant="secondary" size="md" icon="users" onClick={entrar}>{E2("Entra para usar tu seguro", "Sign in to use your insurance")}</Button>}</div>
         {cp && <div className="mt-2.5 flex items-start gap-[7px] text-[12px] font-bold leading-[1.45]" style={{ color: cp.ok ? "var(--tl-open-text)" : "var(--tl-pro-ink)" }}><span className="grid flex-none pt-px"><Icon name={cp.ok ? "check" : "warning"} size={13} color="currentColor" /></span>{cp.t}.</div>}
         {cp && !cp.ok && (
           <div data-screen-label="Booking · no aceptan tu seguro" className="mt-3 flex flex-col gap-2">
-            {pideSin && radio(pagoSin, E2("Pagar el precio sin seguro", "Pay the uninsured price"), sinP ? `${s.esc ? E2("DESDE ", "FROM ") : ""}${usd(sinP)}${E2(" · EN LA CONSULTA", " · AT THE VISIT")}` : E2("PREGUNTA EL PRECIO AL CONSULTORIO", "ASK THE CLINIC FOR THE PRICE"), "", () => setPagoSin(!pagoSin), "sin")}
+            {pideSin && radio(pagoSin, E2("Pagar el precio sin seguro", "Pay the uninsured price"), sinP ? `${esDesde(s) ? E2("DESDE ", "FROM ") : ""}${usd(sinP)}${E2(" · EN LA CONSULTA", " · AT THE VISIT")}` : E2("PREGUNTA EL PRECIO AL CONSULTORIO", "ASK THE CLINIC FOR THE PRICE"), "", () => setPagoSin(!pagoSin), "sin")}
             <div className="flex"><Button variant="secondary" size="md" icon="search" onClick={() => router.push("/c/doctores")}>{E2("Buscar otro consultorio", "Find another clinic")}</Button></div>
           </div>)}
       </div>
