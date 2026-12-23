@@ -7,6 +7,15 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 23 dic · Citas: cuando algo no sale como estaba (B, «salidas»; sin servir todavía)
+**Qué hace:** «No llegó» y «No me atendieron» del cliente, el negocio pasa, propone otra hora o cancela, rebaja acordada a media cita, y las citas que nadie marcó se cierran a las 48 horas.
+**Revisión de dos miradas (otro modelo, 23 dic):** sin cobros ni devoluciones dobles, y sin acceso entre cuentas. Arreglado lo encontrado: cambiar la hora tarde ya no salta la regla de cancelar tarde; reponer la visita de un plan ya no puede frenar la cancelación; una visita de repuesto no la quita una pausa del plan; el equipo puede resolver una cita con el depósito retenido; topes a los avisos y más cuidado con el motivo en Profesionales.
+**Elegido mientras tanto (se puede cambiar):**
+- El negocio puede proponer hasta 3 horas y cambiar 3 veces a la persona en una misma cita.
+- «No había nadie» se marca hasta la hora en que el cliente puede decir «No llegó».
+- Con «No me atendieron» abierto, el negocio no marca «No llegó»: contesta en la Ayuda.
+- Una rebaja acordada en una cita que nadie marcó no se devuelve sola (regla 8 del plan): la decide el equipo.
+
 ## 23 dic · Impuesto por tipo de artículo, al cobrar (C-b; lista para subir, sin servir todavía)
 **Aprobado el 23 dic (sandbox):** los dos cierres anteriores, dinero de las citas y la porción C. No es OK para encender categorías ni para producción; un contador confirma las tasas antes de cobrar de verdad.
 **Qué hace:** comida, mercados, apartados y encargos cobran la tasa que toca a cada artículo en su ciudad, con hasta tres decimales. Lo que no tiene tasa se ve y no se vende. Lo que un negocio ya tenía sin clase cobra igual que antes hasta que su dueño elija.

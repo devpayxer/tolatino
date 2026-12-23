@@ -32,10 +32,11 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 23 dic 2026. A
 | Cancelas tarde o no llegas | Se queda con el negocio (o con la silla). |
 | Cancelas cuando el negocio ya va en camino | El depósito se queda con el negocio. La hoja lo dice antes de confirmar. |
 | Nadie llega a tu casa (botón **No llegó**, pasada tu franja) | La visita se cancela y vuelve todo lo que pagaste en la app. El mismo día, antes de esa hora, tu cita dice desde cuándo podrás marcarlo. Una visita de tu plan se repone. |
-| Nadie marca cómo terminó | Tu cita queda «sin marcar». No se cobra nada nuevo. Si algo no salió bien, pide ayuda desde la cita. |
+| Nadie marca cómo terminó | Tu cita queda «sin marcar». No se cobra nada nuevo. Si algo no salió bien, pide ayuda desde la cita. Si ya habían acordado una rebaja en la Ayuda, la revisa el equipo de To'Latino. |
 | Cambias la hora | Pasa a la nueva; si el negocio no acepta el cambio, sigues con tu cita actual. |
+| Cambias la hora cuando ya sería tarde para cancelar | Lo acepta el negocio, aunque confirme al instante. Mientras contesta, tu cita sigue a su hora. |
 | Cambias la hora de una cita de Auto o de Hogar | Igual: eliges solo el día y la hora (o la franja de llegada de 2 horas, si van a donde estás). El precio, el depósito, el vehículo o la casa y lo que ya dijiste no se tocan. |
-| El negocio cancela tu cita confirmada | Vuelve todo lo que pagaste en la app, aunque falte poco o ya vaya en camino. Te llega un aviso y tu cita dice el motivo. Una visita de tu plan se repone una semana después. |
+| El negocio cancela tu cita confirmada | Vuelve todo lo que pagaste en la app, aunque falte poco o ya vaya en camino. Te llega un aviso y tu cita dice el motivo. Una visita de tu plan se repone una semana después (o la siguiente, si ese día está cerrado). Si el plan está en pausa o el negocio ya no recibe nada nuevo, no se repone sola. |
 | El negocio te propone otra hora con la cita confirmada | Tu cita sigue a su hora. Si aceptas, cambia y el depósito pasa a la nueva; si dices que no, o no contestas a tiempo, nada cambia. |
 | El negocio pasa tu cita a otra persona | Misma hora y mismo depósito. Te decimos quién te atiende. |
 | La cita ya empezó (va en camino, el taller recibió el carro o están trabajando) | Ya no se cambia desde la app: llama o escribe al negocio. Si habías pedido un cambio sin respuesta, se cierra. |
