@@ -514,3 +514,76 @@ Dónde: /mercado/M-6101, computadora, EN y ES (mismo código), cliente 570555015
 Dónde: /n/ferreira-injury-law, computadora, EN. Pasos: abrir la ficha y mirar «Services». Se ve: «Car accident case · % ONLY IF YOU WIN · OF WHAT YOU WIN · ONLY IF YOU WIN · IF NOT, $0 · 33 %»; en la consulta, «CONSULTATION … FREE CONSULTATION». Debería verse: cada idea una vez («ONLY IF YOU WIN · IF NOT, $0») y «33%». Código probable: apps/web/app/(app)/n/[id]/Servicios.tsx (arma meta juntando tipo de precio y nota). Repetido: en el resumen y en la pestaña Services, dos cargas.
 
 **Comprobación:** Solo visto en pantalla.
+
+### CAT-9 · Fiestas: el paquete «Viernes o domingo» ($1,440) se puede pedir para un SÁBADO, y el de «Sábado» ($1,800) para un domingo · frena abrir
+
+Dónde: /n/salon-imperial/fiesta?s=655 (computadora, EN, vecino 5705550433) y ?s=654 (teléfono, EN, vecino 5705550122). Pasos: 1) en «Services» tocar «Booking» en «Friday or Sunday · 6 hours» › «Request the date»; 2) elegir SAT 9, 5 PM, cumpleaños, 100 › «Send request». Al revés: «Saturday · 6 hours» con SUN 17. Se ve: las dos pasan sin un solo aviso. F-5102 quedó «sábado 9 ene» con total $1,440 ($360 menos que el sábado); F-5105 quedó «domingo 17 ene» con total $1,800 ($360 de más). Depósito $500 retenido en ambas. El calendario ofrece todos los días (incluso jueves con «Friday or Sunday») y «Next free date» no mira el paquete. Debería verse: el calendario del paquete solo con sus días (o el precio según el día elegido), y el servidor rechazando el resto. Así el negocio no pierde dinero ni el cliente paga de más. En la base el día es solo texto en el nombre: items 654/655 no tienen ningún campo de días. Código probable: apps/web/lib/fiestas-reservas.ts pedirFecha (valida fecha libre y hora, nunca el día contra el paquete) y panel Servicios (no hay control de días; el catálogo 0538 sí trae opción «Día» con p=0). Repetido: en los dos sentidos, dos vecinos, computadora y teléfono.
+
+**Comprobación:** Comprobado: `pedirFecha` mira que la fecha esté libre, la hora y el plazo, nunca el día contra el paquete. El paquete solo dice el día en su nombre.
+
+### CAT-10 · En el teléfono, «Atrás» en el paso 2 de «Request the date» (fiesta) sale del formulario y se pierde todo · se nota
+
+Dónde: /n/salon-imperial/fiesta?s=654, teléfono, EN, vecino 5705550122. Pasos: 1) elegir evento e invitados › «Continue»; 2) en «2 / 3» elegir día y hora; 3) botón Atrás del teléfono/navegador. Se ve: no vuelve al paso 1: sale del formulario (a la pantalla anterior) y al regresar está en «1 / 3» vacío. Debería verse: Atrás vuelve al paso anterior con lo escrito (como la flecha de arriba). Código probable: apps/web/app/(app)/n/[id]/fiesta/ (el paso es estado local, sin historial). Repetido: dos veces (con y sin recargar la ficha antes).
+
+**Comprobación:** Solo visto en pantalla, en fiesta y en mesa de noche.
+
+### CAT-11 · «Add another address» en el envío de caja no regresa al formulario: «Back» va a Mi cuenta y se pierde todo lo escrito · se nota
+
+Dónde: /n/envios-quisqueya-cargo/viaje?s=736, computadora, EN, vecino 5705550155. Pasos: 1) escribir los datos del destinatario; 2) «Add another address»; 3) guardar una dirección (o no); 4) «Back» en Addresses. Se ve: se llega a /cuenta/direcciones?volver=%2Fn%2F…%2Fviaje%3Fs%3D736, pero «Back» lleva a /cuenta. Volviendo al envío, el destinatario está vacío. Debería verse: regresar al envío con lo escrito (la pantalla misma dice «?volver= regresa a donde estaba»). Código probable: apps/web/app/(app)/cuenta/direcciones/page.tsx:22 y [id]/page.tsx:22: la expresión /^\/[a-z0-9/_-]*$/ rechaza el «?s=736» y deja volver=null. Mismo patrón en fiesta/Booking.tsx:176 (manda pathname+search). Repetido: dos veces (con y sin guardar dirección).
+
+**Comprobación:** Visto en pantalla dos veces; la causa la cita quien lo encontró.
+
+### CAT-12 · Envío de caja: en el panel «Another time» no hace nada (botón muerto) · se nota
+
+Dónde: /panel/envios-quisqueya-cargo/hoy?det=viaje:V-9101, teléfono y computadora, EN (mismo código en ES), dueño 5705550333. Pasos: 1) un vecino manda una caja (V-9101); 2) el dueño abre la solicitud; 3) tocar «Another time». Se ve: nada: no salen horas, ni aviso, ni error. Solo quedan «Confirm» o «No room». Debería verse: elegir otra hora de recogida (docs/ayuda/enviar-una-caja-y-pedir-una-mudanza.md: «Caja: Confirmar · Otra hora · No hay cupo»). Código probable: apps/web/app/panel/ViajesPanel.tsx:123 pinta el botón para todo lo que no es «cotiza», pero las opciones solo salen con x.k === "priv" o "asiento"; falta "caja". Repetido: teléfono y computadora, cargas separadas.
+
+**Comprobación:** Comprobado en ViajesPanel.tsx:123-126: el botón solo enseña opciones para el viaje privado y el asiento.
+
+### CAT-13 · En el panel en inglés, las solicitudes de viaje salen con fecha día/mes («Fri 25/12») · menor
+
+Dónde: /panel/envios-quisqueya-cargo/hoy (lista y detalle), EN, dueño 5705550333. Pasos: abrir Today con V-9101. Se ve: «V-9101 · Fri 25/12 · 5:00 AM» (la línea de tiempo de abajo sí dice «Dec 23»). Debería verse: «Fri Dec 25». Misma familia que CAT-3, otra pantalla. Código probable: la función dia(ymd, es) que usa apps/web/app/panel/ViajesPanel.tsx. Repetido: lista y detalle, teléfono y computadora.
+
+**Comprobación:** Solo visto en pantalla.
+
+### CAT-14 · La ficha de noche en inglés dice «Tomorrow thursday» y «1 reviews on To'Latino» · menor
+
+Dónde: /n/la-terraza-night, teléfono, EN. Pasos: abrir la ficha. Se ve: la pestaña «Tomorrow thursday» (día en minúscula; la sección sí dice «Tomorrow Thursday») y en opiniones «1 reviews on To'Latino». Debería verse: «Tomorrow Thursday» y «1 review on To'Latino». Código probable: apps/web/app/(app)/n/[id]/Noche.tsx:65 (la pestaña pasa a minúsculas) y Resenas.tsx:325 (plural fijo; en ES «1 reseñas»). Repetido: dos cargas (antes y después de volver del formulario).
+
+**Comprobación:** Comprobado en Resenas.tsx:325 (plural fijo). La pestaña, solo en pantalla.
+
+### CAT-15 · «Awaiting you 0 · Nothing pending» con una inscripción esperando respuesta, y la fecha repetida «Starts Jan 10 · starts Jan 10» · menor
+
+Dónde: /panel/ingles-para-todos/hoy, teléfono, EN, dueño 5705550377 (misma familia que CAT-6). Pasos: 1) un vecino pide inscripción (I-4101); 2) el dueño abre Today y el detalle. Se ve: «AWAITING YOU 0 · Nothing pending» y debajo «ENROLLMENTS AWAITING YOUR REPLY · 1» (vence en 24 h). En lista y detalle: «Starts Jan 10 · starts Jan 10». Debería verse: el contador en 1, y la fecha una vez. Código probable: contador de Hoy en apps/web/app/panel (no suma inscripciones); el renglón del grupo en el panel de inscripciones concatena el nombre del grupo («Starts Jan 10») y la fecha de inicio. Repetido: lista y detalle, dos cargas (también computadora al confirmar).
+
+**Comprobación:** Solo visto en pantalla.
+
+### CAT-16 · Inscripciones: la escuela puede marcar «Started» semanas antes de que empiece el curso y el alumno pierde la matrícula al cancelar · frena abrir
+
+Dónde: /panel/ingles-para-todos/hoy (teléfono, EN, dueño 5705550377) y /insc/I-4102 (computadora, EN, cliente 5705550433). Pasos: 1) inscribirse en «Citizenship prep» (empieza 10 ene; hoy 23 dic); la escuela confirma y se cobran $50; 2) la escuela toca «Started» (un toque, sin preguntar y sin deshacer); 3) el cliente toca «Cancel the enrollment». Se ve: «It already started: the $50 registration is not refunded» y, al aceptar, «kept the $50 registration: it had already started», con «starts Jan 10» en la misma pantalla. Debería verse: el botón solo desde la fecha de inicio (como el del grupo, que sí lo exige), y antes del 10 de enero la devolución completa: la pantalla de envío promete «You cancel before it starts (Jan 10): We refund $50». Código probable: apps/web/app/panel/Inscripciones.tsx:139 (botón sin mirar la fecha); apps/web/lib/inscripciones.ts:628-640 marcarInsc (no valida starts_on) y :393 (status_detail 'started' cuenta como empezado). Repetido: I-4101 (hasta la confirmación de cancelar) e I-4102 (cancelada de verdad: $50 retenidos).
+
+**Comprobación:** Comprobado: `marcarInsc` (inscripciones.ts:628) no mira la fecha de inicio, y `empezo` (:393) da el curso por empezado con esa marca. El de grupo sí consulta la fecha (:653).
+
+### CAT-17 · Renta: un apartado CANCELADO sin cobro sale en el panel como «RENT $89 · charged» · se nota
+
+Dónde: /panel/renta-camionetas-hzl/hoy?det=renta:T-8101, computadora, EN (mismo código en ES: «cobrada»), dueño 5705550355. Pasos: 1) un vecino aparta la Cargo van (sin cobro); 2) el dueño toca «Cancel the hold» (o la cancela el vecino); 3) mirar el detalle. Se ve: «RENTAL · CANCELLED … RENT $89 · charged» y abajo «The hold was cancelled. Nothing was charged.» Además «DEPOSIT $300 · at pickup». Debería verse: «Not charged». El dueño puede creer que tiene $89 cobrados (o que debe devolverlos). Código probable: apps/web/app/panel/Rentas.tsx:45: todo estado distinto de «held» dice «cobrada». Repetido: justo al cancelar y con carga directa del detalle.
+
+**Comprobación:** Comprobado en Rentas.tsx:45: todo lo que no está apartado dice «cobrada».
+
+### CAT-18 · La pantalla de la renta llama «TOOL» a una camioneta · menor
+
+Dónde: /renta/T-8101, teléfono, EN, 5705550155 (renta-camionetas-hzl). Se ve: «YOUR RENTAL · TOOL · Cargo van». Debería verse: «VEHICLE» o «ITEM».
+
+**Comprobación:** Solo visto en pantalla.
+
+### CAT-19 · Bautizo para un niño de 1 año: «Mateo · 1 yrs» y en el panel «1 years» · menor
+
+Dónde: /n/parroquia-santa-maria/inscribirme?svc=869 (teléfono, resumen «3 / 3») y /panel/parroquia-santa-maria/hoy?det=insc:I-4103 (computadora), EN. Pasos: «Ask for a date» en Baptism › For my child › edad «1 year» › resumen; el dueño abre la solicitud. Se ve: «FOR Mateo · 1 yrs»; panel «AGE OR GRADE 1 years». Debería verse: «1 yr» / «1 year» (ES: «1 año»). Código probable: resumen de app/(app)/n/[id]/inscribirme y el detalle en app/panel/Inscripciones.tsx (plural fijo). Repetido: resumen y panel.
+
+**Comprobación:** Solo visto en pantalla.
+
+**Amplía lo ya anotado:**
+- Añadido a CAT-10 (noche, teléfono, EN, 5705550299): mismo comportamiento en /n/la-terraza-night/noche (mesa VIP, «3 / 3»): Atrás sale a la ficha y Adelante vuelve a «1 / 3» vacío (ocasión, noche y hora perdidas).
+- Nota a CAT-2 (no es nuevo) · La misma pantalla congelada pasa en la mesa de noche, con depósito /noche/N-7101, teléfono, EN, 5705550299: el local cancela y devuelve ($100) con el cliente en «Cancel the booking?»; al tocar «Yes, cancel» sale «This booking already changed. Refresh the screen.» y la pantalla sigue en «TABLE CONFIRMED · Door code 6842 · $100 CHARGED». Código probable: apps/web/app/(app)/noche/[num]/ (sin router.refresh()).
+- Nota a CAT-2 (no es nuevo) · Igual en renta: /renta/T-8101 (teléfono) con «No longer needed?» abierto mientras el dueño cancela: al aceptar sale el aviso y la pantalla sigue en «ON HOLD · Pick it up tomorrow» hasta recargar.
+- Añadido a CAT-8 (misma familia, /n/tecnofix-hazleton, EN): los servicios dicen «WALK-IN · WALK-IN» y «FLAT PRICE · 120 MIN · FLAT PRICE».
+- Añadido a CAT-15: la parroquia igual («AWAITING YOU 0 · Nothing pending» con «ENROLLMENTS AWAITING YOUR REPLY · 1», y «Talk · Fri Jan 1 · starts Jan 1»).
