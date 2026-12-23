@@ -42,6 +42,10 @@ const casos = [
   [G, MAPA, '"address_geom": "null", "tow_dest": "null", "dest_geom": "null", "form"', '"address_geom": "null", "dest_geom": "null", "form"'], // el destino queda al borrar la cuenta
   [G, MAPA, '"customer_vin": "null", "address_text": "null", "address_ref": "null", "address_geom": "null", "tow_dest": "null", "dest_geom": "null", "details"', '"customer_vin": "null", "address_ref": "null", "address_geom": "null", "tow_dest": "null", "dest_geom": "null", "details"'], // la dirección de la cita queda al borrar la cuenta
   [G, CP, 'export const PV_DIAS = 30;', "export const PV_DIAS = 30;\nexport const LUGAR_SQL = 'o.address_text';"], // el panel lee el lugar por su cuenta
+  [G, S, "where r.user_id = $1 and r.number = $2 and r.mode = 'em' and r.status = 'nobody'", "where $1::uuid is not null and r.number = $2 and r.mode = 'em' and r.status = 'nobody'"], // la lista de la urgencia de otra persona
+  [G, S, 'round((ST_Distance(p.g, b.geo_publico) / 1609.344)::numeric)::int as millas\n       from p', 'round((ST_Distance(p.g, b.geo_publico) / 1609.344)::numeric, 3) as millas\n       from p'], // millas al detalle
+  [G, S, '  return llamarDesde(ek, casa);', '  const L = await llamarDesde(ek, casa); for (const x of L) await (await import("./avisos")).avisarNegocio(x.id, "biz_em", {}); return L;'], // «Llama directo» le avisa al negocio
+  [G, S, "and t.h24 and b.subcategory_ids && $4::text[] and b.phone is not null", "and b.subcategory_ids && $4::text[] and b.phone is not null"], // uno que no atiende 24/7
   [E, S, 'llama primero al 911.", en: "If anyone is hurt', 'considera llamar al 911.", en: "If anyone is hurt'], // la línea suavizada
   [E, S, 'linea911: s.rubro === "auto" && s.mode === "em" ? LINE911_AUTO : LINE911,', 'linea911: LINE911,'], // la urgencia de Auto con la línea de la casa
   [E, EA, 'data-screen-label="Emergencia · 911"', 'hidden data-screen-label="Emergencia · sin 911"'], // la pantalla sin su línea

@@ -25,7 +25,8 @@ import { atiendeEnDestino, ESTADO_DIR, ESTADO_TEXTO, SIN_PERMISO_AHI } from "./e
    El servidor decide todo (quién puede, zona, plazos); la pantalla solo muestra. Nada se borra: estados. */
 type Q = PoolClient | ReturnType<typeof db>;
 type Bi = { es: string; en: string };
-type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi };
+/* `directo`: no hubo a quién mandarla (o se llegó al tope del día) y la pantalla ofrece «LLAMA DIRECTO» (paraLlamarEm). */
+type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; directo?: true };
 const no = (es: string, en: string): { ok: false; msg: Bi } => ({ ok: false, msg: { es, en } });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, NUM = /^[PQEZ]-\d{1,10}$/;
 /* Fechas en los dos idiomas (to_char de Postgres solo sabe inglés: «Fri 13 Nov» saldría en la pantalla en español). */
@@ -395,6 +396,8 @@ export type SolicitudVista = {
   fotos: string[]; destinos: Destino[]; otros: { id: string; nombre: string; foto: string | null; meta: string }[]; cita: string | null;
   /* C-2a · La cerró el equipo de To'Latino (no la persona): la clave del motivo de la lista cerrada (MOTIVOS_CIERRE, lib/admin-cotizaciones-comun.ts). */
   cierre: { por: "equipo"; motivo: string | null } | null;
+  /* H-1b · Una urgencia que nadie aceptó: a quién más llamar (paraLlamarDe); vacío en lo demás. */
+  llamar: ParaLlamar[];
 };
 /* C-2b · La forma de llanta guardada en form (medida, n, pref), validada al leer; null si no es una pregunta de llantas. */
 function trDe(f: Record<string, unknown>): { fecha: string; enc: boolean; rueda: boolean } | null {
@@ -461,7 +464,8 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
       pieza: (f.pieza as unknown as string) ?? null, parte: (f.parte as unknown as string) ?? null, lado: (f.lado as unknown as string) ?? null, llanta: llantaDe(f), tr: trDe(f), flota: flotaDe(f.flota) },
     linea911: s.rubro === "auto" && s.mode === "em" ? LINE911_AUTO : LINE911,
     lugar: s.rubro === "auto" ? await lugarMio(db(), userId, { solicitudId: s.id }) : null,
-    fotos, destinos: D.map(({ bid: _b, k: _k, svc: _s, ...d }) => ({ ...d, pz: pzDe(d) })), otros, cita: s.cita, cierre: cierreDe(s.st, f.cierre) };
+    fotos, destinos: D.map(({ bid: _b, k: _k, svc: _s, ...d }) => ({ ...d, pz: pzDe(d) })), otros, cita: s.cita, cierre: cierreDe(s.st, f.cierre),
+    llamar: s.mode === "em" && s.st === "nobody" ? await paraLlamarDe(userId, numero) : [] };
 }
 
 /* ── El panel: las que esperan respuesta (Hoy) y el detalle ── */
@@ -1072,7 +1076,7 @@ async function pedirPzTx(userId: string, f: PzIn): Promise<Res<{ numero: string 
 
 /* ── Emergencia 24/7: un solo motor para Hogar y Auto. Diseño neg-hogar-mas.js (Hogar) y, para Auto, como Urgently y Honk (la grúa o el auxilio
    que llega a donde está el carro; el candidato ve la zona y las millas, el punto exacto solo el que acepta) y el despacho de Uber (los más cerca
-   primero, el primero que acepta la toma). A TODOS los Pro con 24/7 que hacen ese trabajo y llegan al lugar; el primero que acepta la toma
+   primero, el primero que acepta la toma). A los Pro con 24/7 que hacen ese trabajo y llegan al lugar; el primero que acepta la toma
    (update … where accepted_business_id is null: gana uno, sin carreras) y se vuelve una visita «va en camino»; nadie a tiempo → «nadie disponible».
    No se retiene tarjeta: se paga al negocio al terminar, al precio de su servicio. La línea del 911 nunca se suaviza. ── */
 export const LINE911: Bi = { es: "Si huele a gas, hay chispas o humo, sal de la casa y llama al 911.", en: "If you smell gas, see sparks or smoke, leave the house and call 911." };
@@ -1104,7 +1108,7 @@ export const rubroEm = (ek: unknown): RubroEm | null => {
   return k.startsWith("e:") && EMER[k] ? "hogar" : k.startsWith("u:") && EMER_AUTO[k] ? "auto" : null;
 };
 const tipoEm = (ek: string) => { const r = rubroEm(ek); return r ? MOTOR_EM[r].tipos[ek]! : null; };
-const NADIE_AUTO = no("Ningún negocio 24/7 llega ahora a donde estás.", "No 24/7 business can reach you right now.");
+const NADIE_AUTO = { ...no("Ningún negocio Pro 24/7 llega ahora a donde estás.", "No Pro 24/7 business can reach you right now."), directo: true as const };
 
 export type CandEm = { id: string; nombre: string; foto: string | null; telefono: string | null; item: string; salida: number; recargo: number; eta: number; millas: number | null };
 type PuntoEm = { lat: number; lng: number; ciudad: string | null };
@@ -1145,6 +1149,44 @@ async function candEm(c: Q, userId: string, ek: string, punto?: PuntoEm | null):
 /* Para la pantalla: los candidatos de un tipo. En Auto hace falta el punto (sin él, ninguno: la pantalla lo pide primero). */
 export async function candidatosEm(userId: string | null, ek: string, punto?: PuntoEm | null): Promise<CandEm[]> { return userId && rubroEm(ek) ? candEm(db(), userId, ek, punto) : []; }
 
+/* H-1b · «LLAMA DIRECTO»: a quién llamar cuando la urgencia no salió (ningún Pro llega, nadie aceptó o el tope del día). Como la lista de emergencias de
+   Angi, pero llama la persona: al negocio no le llega nada (ni solicitud, ni aviso, ni el lugar). Negocios activos con 24/7 encendido, de una subcategoría
+   que hace ese trabajo (EMER / EMER_AUTO), con teléfono, con punto y con el lugar dentro de su zona, sin mirar el plan. Del más cerca al más lejos, hasta
+   LLAMAR_MAX. No es el despacho (candEm), que sigue igual. Sale solo id, nombre, foto, teléfono y millas enteras. `menos`: los que ya están en la lista. */
+export type ParaLlamar = { id: string; nombre: string; foto: string | null; telefono: string; millas: number };
+const LLAMAR_MAX = 5;
+type Punto = { lat: number; lng: number };
+async function llamarDesde(ek: string, p: Punto | null | undefined, menos: string[] = []): Promise<ParaLlamar[]> {
+  const r = rubroEm(ek);
+  if (!r || p?.lat == null || p.lng == null) return [];
+  return (await db().query<ParaLlamar>(
+    `with p as (select st_setsrid(st_point($1::float8, $2::float8), 4326)::geography as g)
+     select b.id, b.name as nombre, b.logo_url as foto, b.phone as telefono, round((ST_Distance(p.g, b.geo_publico) / 1609.344)::numeric)::int as millas
+       from p, businesses b join trade_settings t on t.business_id = b.id
+      where b.category_id = $3 and b.status = 'active' and t.h24 and b.subcategory_ids && $4::text[] and b.phone is not null and not (b.id = any($5::text[]))
+        and ST_DWithin(p.g, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344)
+      order by ST_Distance(p.g, b.geo_publico), b.id limit ${LLAMAR_MAX}`, [p.lng, p.lat, MOTOR_EM[r].cat, MOTOR_EM[r].tipos[ek]![2], menos])).rows;
+}
+/* Al pedir: desde la casa de la persona (la misma del despacho) o, en Auto, desde el punto del carro que ya pasó por lugarDe. */
+export async function paraLlamarEm(userId: string | null, ek: string, punto?: Punto | null): Promise<ParaLlamar[]> {
+  const r = rubroEm(ek);
+  if (!userId || !r) return [];
+  if (MOTOR_EM[r].lugar === "punto") return llamarDesde(ek, punto);
+  const casa = (await db().query<Punto>(
+    `select st_y(a.geo::geometry) as lat, st_x(a.geo::geometry) as lng from user_homes h join user_addresses a on a.id = h.address_id
+      where h.user_id = $1 and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1`, [userId])).rows[0];
+  return llamarDesde(ek, casa);
+}
+/* En una urgencia que nadie aceptó: solo a quien la pidió, desde el lugar de ESA solicitud y sin repetir a los Pro que ya la recibieron. */
+export async function paraLlamarDe(userId: string | null, numero: string): Promise<ParaLlamar[]> {
+  if (!userId || !/^E-\d{1,10}$/.test(numero)) return [];
+  const s = (await db().query<{ ek: string; lat: number | null; lng: number | null; ya: string[] }>(
+    `select coalesce(r.form->>'ek', '') as ek, st_y(l.g::geometry) as lat, st_x(l.g::geometry) as lng, array(select t.business_id from request_targets t where t.request_id = r.id) as ya
+       from service_requests r left join lateral (select coalesce(r.address_geom, (select a.geo from user_homes h join user_addresses a on a.id = h.address_id where h.id = r.home_id and h.user_id = r.user_id)) as g) l on true
+      where r.user_id = $1 and r.number = $2 and r.mode = 'em' and r.status = 'nobody'`, [userId, numero])).rows[0];
+  return s && s.lat != null && s.lng != null ? llamarDesde(s.ek, { lat: Number(s.lat), lng: Number(s.lng) }, s.ya) : [];
+}
+
 /* Cuántas urgencias de ese rubro (Hogar o Auto) pidió la persona en el último día, contando cada «mandar otra vez» (form.re guarda cuándo se reenvió).
    El tope (sol_em_dia) vale igual para los dos rubros, cada uno con su cuenta. */
 async function urgenciasHoy(c: Q, userId: string, rubro: RubroEm): Promise<number> {
@@ -1153,12 +1195,12 @@ async function urgenciasHoy(c: Q, userId: string, rubro: RubroEm): Promise<numbe
               + (select count(*) from jsonb_array_elements_text(case when jsonb_typeof(r.form->'re') = 'array' then r.form->'re' else '[]'::jsonb end) x where x::timestamptz > now() - interval '1 day')), 0)::int as n
        from service_requests r where r.user_id = $1 and r.mode = 'em' and r.rubro = $2 and r.updated_at > now() - interval '1 day'`, [userId, rubro])).rows[0]!.n;
 }
-const topeDia = (n: number, rubro: RubroEm) => rubro === "auto"
+const topeDia = (n: number, rubro: RubroEm) => ({ ...(rubro === "auto"
   ? no(`Llegaste a ${n} urgencias de auto hoy. Si es grave, llama al 911 o a un negocio directo.`, `You reached ${n} roadside requests today. If it is serious, call 911 or a business directly.`)
-  : no(`Llegaste a ${n} urgencias del hogar hoy. Si es grave, llama al 911 o a un negocio directo.`, `You reached ${n} home emergency requests today. If it is serious, call 911 or a business directly.`);
-const NADIE_HOGAR = no("Ningún negocio 24/7 llega ahora a tu casa para esto.", "No 24/7 business can reach your home for this right now.");
+  : no(`Llegaste a ${n} urgencias del hogar hoy. Si es grave, llama al 911 o a un negocio directo.`, `You reached ${n} home emergency requests today. If it is serious, call 911 or a business directly.`)), directo: true as const });
+const NADIE_HOGAR = { ...no("Ningún negocio Pro 24/7 llega ahora a tu casa para esto.", "No Pro 24/7 business can reach your home for this right now."), directo: true as const };
 
-export type EmIn = { ek: string; nota?: string; acceso?: string; cuando: string; fotos?: string[]; clave: string;
+export type EmIn = { ek: string; nota?: string; acceso?: string; fotos?: string[]; clave: string;
   /* Auto: dónde está el carro (mapa o dirección, con referencia corta), el vehículo (uno suyo; si no llega, el de siempre) y el destino del remolque. */
   lugar?: EntradaLugar | null; veh?: string | null; dest?: string | null };
 export async function pedirEm(userId: string, f: EmIn): Promise<Res<{ numero: string }>> {
@@ -1219,7 +1261,7 @@ export async function pedirEm(userId: string, f: EmIn): Promise<Res<{ numero: st
     if (!L.length) return NADIE_HOGAR;
     const city = casa.city ?? (await c.query<{ c: string }>(`select city_id as c from businesses where id = $1`, [L[0]!.id])).rows[0]!.c;
     numero = `E-${(await c.query<{ n: string }>(`select nextval('service_request_seq')::text as n`)).rows[0]!.n}`;
-    const form = { clave: f.clave, svc: { es: tipo[0], en: tipo[1] }, k: "emer", ek: f.ek, nota, acceso: acceso || null, cuando: f.cuando === "3h" ? "3h" : "now", casa: { dir: casa.dir, tenure: casa.tenure } };
+    const form = { clave: f.clave, svc: { es: tipo[0], en: tipo[1] }, k: "emer", ek: f.ek, nota, acceso: acceso || null, cuando: "now", casa: { dir: casa.dir, tenure: casa.tenure } };
     const id = (await c.query<{ id: string }>(
       `insert into service_requests (number, mode, user_id, city_id, category_id, rubro, home_id, form, respond_by) values ($1, 'em', $2, $3, 'NEG-HOGAR', 'hogar', $4::uuid, $5::jsonb, now() + make_interval(mins => ${cfgSql("sol_em_min")})) returning id::text`,
       [numero, userId, city, casa.id, JSON.stringify(form)])).rows[0]!.id;

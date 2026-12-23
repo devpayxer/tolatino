@@ -12,6 +12,7 @@ import { useEffect, useState, type ComponentType } from "react";
 import type { SolicitudVista } from "@/lib/solicitudes";
 import { MOTIVOS_CIERRE } from "@/lib/admin-cotizaciones-comun";
 import { solicitudAccion } from "./acciones";
+import { FilaLlamar, filasLlamar } from "../../emergencia/LlamaDirecto";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 
@@ -61,7 +62,7 @@ export function Solicitud({ s, es }: { s: SolicitudVista; es: boolean }) {
   const em = s.mode === "em", acc = s.destinos.find((x) => x.st === "taken");
   const stE = s.st === "cancelled" ? "cx" : s.st === "nobody" ? "exp" : s.st === "taken" ? "used" : "sent";
   if (em) {
-    H.sent = ["warning", "bg-danger/10", "var(--tl-danger)", E2("BUSCANDO QUIEN VAYA", "FINDING SOMEONE"), E2(`Se lo mandamos a ${n} ${n === 1 ? "negocio" : "negocios"} 24/7`, `Sent to ${n} ${n === 1 ? "business" : "businesses"} on 24/7 call`), auto ? E2("El primero que acepta, va a donde está tu carro. Hoy no se cobra nada.", "The first to accept comes to where your car is. Nothing is charged now.") : E2("El primero que acepta, va. Hoy no se cobra nada.", "The first to accept comes. Nothing is charged now.")];
+    H.sent = ["warning", "bg-danger/10", "var(--tl-danger)", E2("BUSCANDO QUIEN VAYA", "FINDING SOMEONE"), E2(`Se lo mandamos a ${n} ${n === 1 ? "negocio" : "negocios"} Pro 24/7`, `Sent to ${n} Pro 24/7 ${n === 1 ? "business" : "businesses"}`), auto ? E2("El primero que acepta, va a donde está tu carro. Hoy no se cobra nada.", "The first to accept comes to where your car is. Nothing is charged now.") : E2("El primero que acepta, va. Hoy no se cobra nada.", "The first to accept comes. Nothing is charged now.")];
     H.used = ["truck", "bg-action/10", "var(--tl-action)", E2("ACEPTÓ · VA EN CAMINO", "ACCEPTED · ON THE WAY"), acc?.negocio.nombre ?? "", acc ? E2(`Llega en unos ${acc.eta ?? 60} min. Salida ${dinero(acc.precio ?? 0)}${acc.recargo ? `, con el recargo de ${dinero(acc.recargo)} incluido` : ""}.`, `Arrives in about ${acc.eta ?? 60} min. Call-out ${dinero(acc.precio ?? 0)}${acc.recargo ? `, ${dinero(acc.recargo)} surcharge included` : ""}.`) : ""];
     H.exp = ["warning", "bg-danger/10", "var(--tl-danger)", E2("NADIE DISPONIBLE", "NOBODY AVAILABLE"), E2(`Nadie aceptó en ${minTxt(s.plazo, true)}`, `Nobody accepted in ${minTxt(s.plazo, false)}`), E2("No se cobró nada. Mándala otra vez o llama a uno de esta lista.", "Nothing was charged. Send it again or call one on this list.")];
     H.cx = ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADA", "CANCELLED"), E2("Ya no la necesitas", "No longer needed"), E2("No se cobró nada.", "Nothing was charged.")];
@@ -118,11 +119,9 @@ export function Solicitud({ s, es }: { s: SolicitudVista; es: boolean }) {
         {em && (stE === "sent" || stE === "exp") && (
           <div data-screen-label="Emergencia · a quién" className="rounded-[18px] border border-ink/[.07] bg-white p-4">
             <div className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{stE === "exp" ? E2("LLAMA DIRECTO", "CALL DIRECTLY") : E2("SE LO MANDAMOS A", "SENT TO")}</div>
-            <div className="mt-2.5 flex flex-col gap-2">{s.destinos.map((x) => <a key={x.negocio.id} href={x.negocio.telefono ? `tel:${x.negocio.telefono}` : `/n/${x.negocio.id}`} className="flex items-center gap-3 rounded-[14px] border border-ink/[.08] px-3 py-2.5">
-              <span className="h-10 w-10 flex-none rounded-xl bg-photo-bg" style={fondo(x.negocio.foto, 40)} />
-              <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-bold">{x.negocio.nombre}</span>
-                <span className="mt-0.5 block font-mono text-[9.5px] font-semibold text-ink/60">{`${stE === "sent" ? E2("ESPERANDO · ", "WAITING · ") : ""}${E2("SALIDA ", "CALL-OUT ")}${dinero(x.precio ?? 0)}${x.eta ? E2(` · LLEGA EN ~${x.eta} MIN`, ` · ~${x.eta} MIN`) : ""}`}</span></span>
-              <Icon name={x.negocio.telefono ? "phone" : "chevronRight"} size={15} color="rgba(11,14,18,.35)" /></a>)}</div>
+            <div className="mt-2.5 flex flex-col gap-2">{s.destinos.map((x) => <FilaLlamar key={x.negocio.id} n={x.negocio} dato={`${stE === "sent" ? E2("ESPERANDO · ", "WAITING · ") : ""}${E2("SALIDA ", "CALL-OUT ")}${dinero(x.precio ?? 0)}${x.eta ? E2(` · LLEGA EN ~${x.eta} MIN`, ` · ~${x.eta} MIN`) : ""}`} />)}
+              {/* H-1b · Nadie aceptó: además, los que atienden 24/7 y llegan ahí sin ser Pro o sin urgencias en la app (a ellos no se les mandó nada). */}
+              {stE === "exp" && filasLlamar(s.llamar, es)}</div>
           </div>
         )}
         {pq && (

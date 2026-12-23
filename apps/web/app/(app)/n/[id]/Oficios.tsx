@@ -91,7 +91,8 @@ export function accionDe(op: OficiosPublico, s: OficioPub, tienda = false): Acci
 export function modoDe(op: OficiosPublico, s: OficioPub, tienda: boolean, pre = false) {
   const auto = op.rubro === "auto", a = s.a ?? {}, acc = accionDe(op, s, tienda);
   const tiendaGo = acc === "piezas" && tienda, cotizarSolo = acc === "cotizar";
-  const emer = s.k === "emer" && op.tool.h24, plan = s.k === "plan" && (!a.fr || a.fr === "mes") && !auto;
+  // H-1b · La emergencia solo se pide aquí si el despacho puede elegir a ESTE negocio (s.desp, del servidor); si no, se llama.
+  const emer = s.k === "emer" && s.desp === true, plan = s.k === "plan" && (!a.fr || a.fr === "mes") && !auto;
   // Auto C1 · Una grúa que el despacho de urgencias puede elegir (s.desp: lo calcula el servidor con la misma condición del motor) se pide ahora en
   // /emergencia?r=auto; el servidor decide quién llega (Pro, zona, 24/7).
   const desp = auto && s.k === "grua" && op.can && s.desp === true;
@@ -106,7 +107,7 @@ export function modoDe(op: OficiosPublico, s: OficioPub, tienda: boolean, pre = 
 /* La etiqueta de ese botón cuando no depende de lo que la persona vaya eligiendo (null = reserva normal). `corto` quita el precio del plan (la fila ya lo muestra). */
 export function etiquetaBase(op: OficiosPublico, s: OficioPub, es: boolean, tienda: boolean, corto = false, pre = false): string | null {
   const E2 = (x: string, y: string) => dosIdiomas(es, x, y), m = modoDe(op, s, tienda, pre);
-  if (m.emer) return E2("Pedir ayuda ahora", "Get help now");
+  if (m.emer) return corto ? E2("Pedir ahora", "Request now") : E2("Pedir ayuda ahora", "Get help now");
   if (m.desp) return E2("Pedir ahora", "Request now");
   if (m.plan && !m.llamar) return corto ? E2("Empezar el plan", "Start the plan") : `${E2("Empezar el plan · ", "Start the plan · ")}${dinero(s.cents)}${E2("/mes", "/mo")}`;
   if (m.pmGo) return E2("Preguntar precio", "Ask for the price");
@@ -137,7 +138,7 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
   const veh = vehs.find((v) => v.def) ?? vehs[0] ?? null, casa = casas.find((c) => c.def) ?? casas[0] ?? null;
   const cp = auto ? compatVeh(op, veh, es) : compatCasa(op, casa, es);
   const abrir = (svc: string, e?: MouseEvent) => { stop(e); setHoja({ svc, opts: {}, adds: [], sz: null, wm: null }); };
-  const item = (s: OficioPub) => ({ id: s.id, name: nm(s.name), foto: s.foto, meta: detalleL(op.rubro, s, es).toUpperCase(), price: precioL(s, es), k: s.k, walk: !!s.a?.walk, lbl: auto ? etiquetaBase(op, s, es, !!tienda, true, !!pre) : null, desp: modoDe(op, s, !!tienda, !!pre).desp, llama: !op.atiende && modoDe(op, s, !!tienda, !!pre).llamar, pm: modoDe(op, s, !!tienda, !!pre).pm });
+  const item = (s: OficioPub) => ({ id: s.id, name: nm(s.name), foto: s.foto, meta: detalleL(op.rubro, s, es).toUpperCase(), price: precioL(s, es), k: s.k, walk: !!s.a?.walk, lbl: auto || s.k === "emer" ? etiquetaBase(op, s, es, !!tienda, true, !!pre) : null, emer: modoDe(op, s, !!tienda, !!pre).emer, desp: modoDe(op, s, !!tienda, !!pre).desp, llama: !op.atiende && modoDe(op, s, !!tienda, !!pre).llamar, pm: modoDe(op, s, !!tienda, !!pre).pm });
   const seccionesDe = (L: OficioPub[]) => [...op.secciones.map((sc) => ({ title: nm(sc.name).toUpperCase(), items: L.filter((s) => s.sec === sc.id).map(item) })),
     { title: E2("OTROS", "OTHER"), items: L.filter((s) => !op.secciones.some((sc) => sc.id === s.sec)).map(item) }].filter((x) => x.items.length);
   // Con servicios en 2 o más especialidades, primero por especialidad (en el orden del negocio) y dentro las secciones de siempre; sin especialidad, al final. Con 0 o 1, la lista de hoy.
@@ -179,7 +180,7 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
 export type Of = NonNullable<ReturnType<typeof useOficio>>;
 
 function Fila({ v, it, tarjeta }: { v: Of; it: Of["top"][number]; tarjeta?: boolean }) {
-  const cta = !v.op.can || it.llama || (it.k === "grua" && !it.desp) ? v.E2("Llamar", "Call") : it.walk ? v.E2("Ver", "See") : it.lbl ?? v.E2("Reservar", "Book");
+  const cta = it.emer && it.lbl ? it.lbl : !v.op.can || it.llama || (it.k === "grua" && !it.desp) || it.k === "emer" ? v.E2("Llamar", "Call") : it.walk ? v.E2("Ver", "See") : it.lbl ?? v.E2("Reservar", "Book");
   return (
     <div className={tarjeta ? "flex items-center gap-[13px] rounded-[18px] border border-ink/[.08] bg-white p-3.5" : "flex items-center gap-[13px] border-b border-ink/[.07] py-3.5"}>
       <button type="button" onClick={(e) => v.abrir(it.id, e)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-[13px] text-left">
@@ -278,7 +279,7 @@ export function OfHoja({ v }: { v: Of }) {
   const pend = groups.find((g) => !g.done), bad = (!!cpU && !cpU.ok) || !!zipM, sinDato = auto ? vehM === "req" && !v.veh : !v.casa;
   // Lo que no tiene Booking en este bloque: la grúa y «solo sin cita» se llaman o se visitan; emergencia, presupuesto a
   // varios y planes llegan con sus bloques (4e y 4f): por ahora se llama al negocio.
-  // 4e: la emergencia se pide a todos los 24/7 que llegan a tu casa (/emergencia); la grúa y los planes, todavía llamando.
+  // 4e: la emergencia se pide a los Pro 24/7 que llegan a tu casa (/emergencia); la grúa y los planes, todavía llamando.
   const { acc, tiendaGo, cotizarSolo, emer, desp, plan, llamar, pm, pmGo } = modoDe(op, s, !!v.tienda, !!v.pre);
   const cta = etiquetaBase(op, s, es, !!v.tienda, false, !!v.pre) ?? (sinDato ? (auto ? E2("Agrega tu vehículo", "Add your vehicle") : E2("Agrega tu casa", "Add your home"))
     : bad ? E2("No se puede con este", "Not possible with this one") : pend ? `${E2("Elige: ", "Choose: ")}${pend.title.toLowerCase()}` : sinTotal ? E2("Elige otra opción", "Choose another option") : acc === "reservar" ? ctaEtiqueta("reservar", !es) : auto ? E2("Elegir día y hora", "Choose day and time") : E2("Elegir franja", "Choose a time window"));
