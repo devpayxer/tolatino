@@ -63,6 +63,7 @@ const accion = async (p, nombre, args) => {
     await llegar(a, IT); sql(`update items set svc_attrs = svc_attrs - 'cov' where id = ${IT}`); await enviar(a); const nCov = await laMia(a);
     ok(pago(nCov) === 'held:5000:0' && sql(`select details ? 'bajo' from operations where number = '${nCov}'`) === 'f' && !/quedó lo menor/.test(await texto(a)), 'el local dejó de decir lo del cover: el precio no bajó, y no se dice que bajó');
     sql(`update items set svc_attrs = svc_attrs || '{"cov":false}' where id = ${IT}`);
+    { const r = await accion(a, 'nocheAccion', [nCov, 'cancelar', 0]); ok(r?.ok === true && st(nCov).startsWith('cancelled'), 'esa se cancela gratis (con tres esperando respuesta no se pide otra)'); }
     await llegar(a, LI); pon(LI, 6000, null); c0 = cuantas(); await enviar(a);
     ok(await espera(async () => /Ahora es: \$60\/hora/.test(await texto(a))) && cuantas() === c0, 'por hora: dice el precio de la hora, no un total');
     const sin = await accion(a, 'reservarNocheAccion', [N, { svc: IT, noche: sql(`select (night_date)::text from operations where number = '${n1}'`), llega: 600, pax: 4, pm: 'pm_sim_visa_4242', clave: crypto.randomUUID() }]);
