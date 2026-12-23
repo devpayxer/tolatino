@@ -1,6 +1,6 @@
 # Servicios Profesionales, completa — plan del 23 dic (carril Planes, decisión DQ)
 
-**No se construye hasta el OK del fundador.** Sale de leer el código de las tres puntas (main 204bd03) y de recorrer la app de verdad (base local, teléfono de 390).
+**No se construye hasta el OK del fundador.** Sale de leer el código de las tres puntas (main 204bd03) y de recorrer la app de verdad (base local, teléfono de 390; sin recorrer: computadora, inglés, «Terminó el trámite», la reseña y las acciones del Super Admin).
 **[V]** = visto en pantalla. Lo que no lleva marca está **leído en el código**, no probado. Rutas desde `apps/web/`. Lo que toca seguridad va en el documento privado, en su propia subida (PR-0).
 
 ## En corto
@@ -17,11 +17,12 @@
 ### Dinero
 | # | Qué pasa | Dónde |
 |---|---|---|
-| D1 | Al escribir el total, la vista previa de la oficina no resta la consulta que se descuenta. Consulta de $75, honorario de $500: la oficina lee $500 y al cliente le llega $425. Ya mandado, los dos leen lo mismo | `app/panel/Citas.tsx:337` suma sin restar; `lib/total-escrito.ts:85-86` sí resta |
-| D2 | Un porcentaje siempre dice «SOLO SI GANAS · SI NO, $0», también en el cambio de cheques, las fianzas y el despacho de camiones | `lib/pro-comun.ts:14`, `Pro.tsx:28,130`, `Tramite.tsx:113` |
+| D1 | Al escribir el total, la vista previa de la oficina no resta la consulta que se descuenta. Consulta de $75, honorario de $500: la oficina lee $500 y al cliente le llega $425. Ya mandado, los dos leen lo mismo. Con la tarifa del gobierno, $965 y $890 [V] | `app/panel/Citas.tsx:337` suma sin restar; `lib/total-escrito.ts:85-86` sí resta |
+| D2 | Un porcentaje siempre dice «SOLO SI GANAS · SI NO, $0», también en el cambio de cheques, las fianzas y el despacho de camiones. Visto en «Fianza · 10 %» y «Cambio de cheque · 1 %» [V] | `lib/pro-comun.ts:14`, `Pro.tsx:28,130`, `Tramite.tsx:113` |
 | D3 | «Cancelar es gratis hasta 24 horas antes», escrito a mano. El plazo real lo pone el negocio y, como no hay depósito, cancelar nunca cuesta [V] | `Tramite.tsx:133`; `lib/citas.ts:46` |
 | D4 | El precio aceptado no se puede cambiar, aunque la pantalla y el panel prometen «si algo cambia, te piden tu OK». La ayuda sí dice que no se puede. La promesa, [V] | `lib/total-escrito.ts:83`; `Estado.tsx:142,269`; `Citas.tsx:334` |
 | D5 | Los servicios «más la tarifa del gobierno» (67 sugeridos) se activan sin esa línea: el cliente cree que el precio es todo | 0602 guarda la marca y nadie la lee |
+| D6 | El dinero de la misma cita no cuadra: aceptado $890, y la tarjeta «Dinero» dice $425; en un precio fijo de $69 o de $150 dice $0; y una consulta por video dice «en la oficina» [V] | `Estado.tsx`; `Citas.tsx` |
 
 ### Callejones sin salida
 | # | Qué pasa | Dónde |
@@ -30,20 +31,24 @@
 | S2 | Entre «Pasó la consulta» y el total, el cliente no puede cancelar ni pedir ayuda. La pantalla de ayuda contesta «se pide cuando la cita ya pasó» [V]. Con el total en la mano solo puede aceptarlo o decir que no [V] | `lib/citas-salidas.ts:115`; `lib/ayuda-cita.ts:187`; `Estado.tsx:251` |
 | S3 | «Pasó la consulta» se puede tocar días **antes** de la consulta, y deja al cliente en S2. Una consulta del 28 quedó «hecha» el 23, y se contrató sin haberse dado [V] | `Citas.tsx:323`; `lib/total-escrito.ts:46-48` |
 | S4 | Si la oficina no manda el total, la consulta queda abierta para siempre: nada la vence y el panel no tiene cómo cerrarla sin total | `lib/citas-salidas.ts:168` |
-| S5 | Contratado, nadie puede salirse: ni el cliente que se arrepiente ni el abogado que renuncia. Lo único que queda es «Terminó el trámite», que es mentira | `lib/citas-salidas.ts:115`; `lib/citas-negocio.ts:46` |
+| S5 | Contratado, nadie puede salirse: ni el cliente que se arrepiente ni el abogado que renuncia. Lo único que queda es «Terminó el trámite», que es mentira [V] | `lib/citas-salidas.ts:115`; `lib/citas-negocio.ts:46` |
 | S6 | Consulta el viernes, y la oficina quiere mandar el total el lunes sin haberla marcado: ya se cerró sola a las 48 horas y no se puede | `lib/citas-salidas.ts:168,202` |
 | S7 | Un total que vence se cierra como «no contrató» sin avisar a nadie, y no se puede mandar otro | `lib/total-escrito.ts:139-143` |
-| S8 | La oficina no puede marcar «No llegó»: la cita se cierra sola y cuenta como cualquier otra | `Citas.tsx:314-343` |
+| S8 | La oficina no puede marcar «No llegó»: la cita se cierra sola y cuenta como cualquier otra. El botón no está [V] | `Citas.tsx:314-343` |
 | S9 | Una consulta por video no tiene enlace, y la oficina no puede escribir primero en Mensajes (LAUNCH 2424 y 2464, bloquea abrir). La pantalla le pide al cliente que lo acuerde él [V] | `Estado.tsx:143` |
 | S10 | Cerrar sin total no existe como tal: el servidor solo sabe decir «terminado», que avisa «tu trámite terminó» y cuenta como contratado en los números | `lib/total-escrito.ts:52`; `lib/admin-analitica.ts:101` |
+| S11 | Un negocio sin nadie que tome citas enseña su botón y, después de llenar todo, «No hay horas para pedir en línea». Así está la imprenta de ejemplo, y 25 de los 29 de la semilla [V] | semilla y ficha |
+| S12 | Pone el precio, como le pidieron, y el servicio sigue «Oculto»: hay que encender además «Se ve en tu página», y nadie se lo dice. «Agrega 3 o más servicios», con tres ya puestos, no lleva a ningún lado [V] | `app/panel/Servicios.tsx` |
+| S13 | La hora ya pasó y el cliente sigue con «Confirmada», «Voy tarde» y «Cancelar»; la oficina, con «Proponer otra hora» [V] | `Estado.tsx`; `Citas.tsx` |
+| S14 | La ficha dice «Preparador con PTIN» y, al pedir, «No declaró licencia» [V]. Si la oficina toca «No puedo», el cliente lee que «no tiene otra hora», aunque la tenga [V]. Mi cuenta dice «Tu semana está libre» con cuatro citas [V] | ficha, reserva y Mi cuenta |
 
 ### Promesas que nadie cumple
-«Garantía de 90 días», «listo en un día» y «comparan 6 compañías»: salen de fábrica en la ficha de quien nunca las dijo (`lib/salud-pro-comun.ts:16`; `lib/salud-pro.ts:40`) · «Primera consulta gratis», marcada de fábrica en el alta (`lib/onb/datos.ts:256`), contra CZ y DN-3 · «Te mandan la prueba: nada se imprime sin tu OK»: no existe ninguna prueba
-(`Pro.tsx:42`) · «Lo revisan y te dicen el precio antes de arreglar»: no hay estimado de reparación · «El cliente elige una opción al pedir la cita»: la ficha no enseña opciones (`Servicios.tsx:374`; `lib/citas-pro.ts:83`) ·
+«Garantía de 90 días», «listo en un día» y «comparan 6 compañías»: salen de fábrica en la ficha de quien nunca las dijo [V] (`lib/salud-pro-comun.ts:16`; `lib/salud-pro.ts:40`) · «Primera consulta gratis», marcada de fábrica en el alta (`lib/onb/datos.ts:256`), contra CZ y DN-3 · «Te mandan la prueba: nada se imprime sin tu OK»: no existe ninguna prueba
+(`Pro.tsx:42`) · «Lo revisan y te dicen el precio antes de arreglar»: no hay estimado de reparación · «El cliente elige una opción al pedir la cita»: la ficha no enseña opciones [V] (`Servicios.tsx:374`; `lib/citas-pro.ts:83`) ·
 «También por video o teléfono» en 98 sugeridos, que se activan solo en oficina · «Trae tu identificación y los papeles de tu trámite», a quien pidió 500 tarjetas · quien pide un rótulo llena «Tu trámite» con el ejemplo «es para renovar; vence en noviembre», y un arreglo de computadora se llama «honorario» [V] · «Tengo una fecha límite», sin sitio donde poner la fecha.
 
 **Textos de Pensilvania en una app de todo el país:** notario, arquitecto y emisores de licencia (`packages/db/seeds/licencias.sql`), «Fiscalía de Pennsylvania» (`AyudaCita.tsx:349`), el aviso del alta (`lib/onb/datos.ts:255`) y unas 140 menciones en
-el catálogo. El alta sugiere además «Notario público» y «Envío de dinero», dos especialidades que esperan al abogado (`datos.ts:252`).
+el catálogo. Con el catálogo apagado, el alta lee además «Notario público» y «Envío de dinero», que esperan al abogado (`datos.ts:252`); encendido ya no salen [V].
 
 ## 2. Los cuatro caminos (la idea del plan)
 
@@ -175,8 +180,8 @@ recordatorios de temporada. Un caso cuenta una sola vez al mes en que empieza, y
 El número es el nombre, no el orden: se hacen de arriba abajo.
 | | Mandato | Qué deja hecho | Se puede encender | Horas | % tokens |
 |---|---|---|---|---|---|
-| **PR-1** | Cuentas y salidas | D1 a D4 y S2 a S8, S10: cancelar y cerrar en cualquier paso, cambio de precio con OK, total que avisa y se renueva, «No llegó», «sí pasó»; la oficina puede escribir primero a quien tiene algo vivo con ella; la ayuda abierta desde la consulta | | 8 a 10 | 21 |
-| **PR-2a** | Alta, ficha y caminos | S1: el alta con el catálogo encendido, y pasar lo ya guardado; nada de fábrica se publica; el camino de cada subcategoría como dato; las citas de una vez | | 5 a 6 | 12 |
+| **PR-1** | Cuentas y salidas | D1 a D4, D6, S2 a S8, S10 y S13: cancelar y cerrar en cualquier paso, cambio de precio con OK, total que avisa y se renueva, «No llegó», «sí pasó»; la oficina puede escribir primero a quien tiene algo vivo con ella; la ayuda abierta desde la consulta | | 9 a 11 | 23 |
+| **PR-2a** | Alta, ficha y caminos | S11, S12, S14 y S1: el alta con el catálogo encendido, y pasar lo ya guardado; nada de fábrica se publica; el camino de cada subcategoría como dato; las citas de una vez | | 6 a 7 | 14 |
 | **PR-2b** | Catálogo de verdad | D5; gobierno, video, opciones y preguntas hasta la reserva; los datos de licencia y textos por estado; buscar por necesidad | Apostilla | 6 a 7 | 14 |
 | **PR-6** | Video y teléfono | el enlace que pone la oficina, con aviso si cambia; quién llama a quién. Lo usa también Doctores | | 3 a 4 | 8 |
 | **PR-3** | Encargo con prueba | archivos, cantidad y fecha; prueba con su versión, cambios, aprobar; listo para recoger; depósito opcional; traducción sin subir el documento | Diseño, imprenta y mercadeo; traducción | 9 a 11 | 22 |
@@ -186,7 +191,7 @@ El número es el nombre, no el orden: se hacen de arriba abajo.
 | **PR-8** | Proyecto y servicio mensual | presupuesto formal y etapas de Hogar; el mes de contabilidad o soporte con los planes de H-5 | Arquitectura e ingeniería | 4 a 5 | 10 |
 | **PR-9** | Cierre | lo que quede del Super Admin, comparación final, inglés, teléfono y computadora, las diez familias de punta a punta | Oficiante; lo legal y la notaría, **cuando el abogado conteste** | 7 a 8 | 17 |
 
-**Total: 59 a 72 horas y cerca del 146 % de los tokens de una semana; con PR-0, 66 a 81 horas y el 164 %.** Es una estimación hecha con lo que costaron S-1, S-2 y los mandatos de Hogar.
+**Total: 61 a 74 horas y cerca del 150 % de los tokens de una semana; con PR-0, 68 a 83 horas y el 168 %.** Es una estimación hecha con lo que costaron S-1, S-2 y los mandatos de Hogar.
 **De qué depende:** PR-2b, del filtro por permiso (CA-7a) y de la tabla de «Reglas por estado»; PR-6, del interruptor de video de ese mismo mandato (DI): aquí se usan, no se construyen. PR-4 espera a H-3; PR-7, a H-2; PR-8, a H-4a, H-4b y H-5. Por DQ,
 Profesionales empieza cuando Hogar ya cerró. Opus escribe PR-1 y todo lo de dinero, permisos y datos, y lo revisa otro modelo, de dos miradas; Sonnet, las pantallas. Una subida por mandato, con sus capturas en teléfono y computadora y su ayuda.
 
