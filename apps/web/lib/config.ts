@@ -125,6 +125,8 @@ export type ClaveConfig =
   | "ana_auto_min" // E-2 · Analítica de Auto por subcategoría: el mínimo de casos por cifra (0512; Configuración › Hogar y Auto)
   // 22 dic · las salidas de una cita confirmada (0583, lib/citas-salidas.ts)
   | "cita_nollego_min" | "cita_sinmarcar_h" | "cita_camino_min"
+  // 0901 · Fiestas: los días de cada política y el rato para arrepentirse (lib/fiestas-politica.ts).
+  | "fiesta_flexible_d" | "fiesta_normal_d" | "fiesta_firme_d" | "fiesta_arrepentirse_h"
   | "cita_prop_h" // 23 dic · cuánto tiene el cliente para contestar la hora que le propone el negocio (0594)
   | "veh_recordatorios" | "veh_int_aceite_m" | "veh_int_aceite_mi" | "veh_int_rot_m" | "veh_int_rot_mi" | "veh_int_insp_m" | "veh_recordatorio_hora"
   // C-2a · cotizar a hasta 3 en Auto y preguntar por una pieza: topes, plazos e interruptores (0494; Configuración › Hogar y Auto)

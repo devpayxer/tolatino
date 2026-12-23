@@ -19,10 +19,8 @@ create table if not exists fiesta_cancel_rules (
   max_days    smallint not null check (max_days between 0 and 365),
   status      text not null default 'off' check (status in ('on', 'off')),
   source      text,
-  updated_at  timestamptz not null default now(),
-  updated_by  uuid references users (id)
+  updated_at  timestamptz not null default now()
 );
-create index if not exists fiesta_cancel_rules_updated_by_idx on fiesta_cancel_rules (updated_by);
 
 insert into config_keys (key, min, max, def, unit, section, label, help, sort) values
   ('fiesta_flexible_d', 1, 30, 7, '{"es":"días","en":"days"}', 'negocios', '{"es":"Fiestas · plazo de la política Flexible","en":"Parties · Flexible policy window"}',

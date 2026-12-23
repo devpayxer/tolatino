@@ -12,6 +12,8 @@ import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 type Q = PoolClient | ReturnType<typeof db>;
 import { diasOcupados, recalcularFiltrosFiesta } from "./fiestas";
 import { diaFiesta, EVT, sumarDias, type Bi, type SvcFiesta } from "./fiestas-comun";
+import { esPolitica, pierdeDeposito, razonCancelar, diasDe, type Plazo, type Politica, type RazonCx, type Terminos } from "./fiestas-politica";
+import { cfgSql } from "./config";
 import { PAUSA_COT } from "./modulo-pausa";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
@@ -54,11 +56,18 @@ async function servicio(c: PoolClient | ReturnType<typeof db>, negocio: string, 
             coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.svc_attrs->'u' as u, (i.svc_attrs->>'per')::int as per, (i.svc_attrs->>'min')::int as min, i.photos[1] as foto, coalesce(i.duration_min, 120) as dur
        from items i where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}`, [id, negocio])).rows[0] ?? null;
 }
-type Ajustes = { dep: number; guests: number | null; perDay: number; ahead: number; cancel: number };
+type Ajustes = { dep: number; guests: number | null; perDay: number; ahead: number };
 async function ajustes(c: PoolClient | ReturnType<typeof db>, negocio: string): Promise<Ajustes> {
-  const s = (await c.query<{ dep: number; guests: number | null; per: number; ahead: number; cancel: number }>(
-    `select deposit_cents as dep, guests_max as guests, events_per_day as per, book_ahead_days as ahead, cancel_full_days as cancel from fiesta_settings where business_id = $1`, [negocio])).rows[0];
-  return { dep: s?.dep ?? 0, guests: s?.guests ?? null, perDay: s?.per ?? 1, ahead: s?.ahead ?? 180, cancel: s?.cancel ?? 30 };
+  const s = (await c.query<{ dep: number; guests: number | null; per: number; ahead: number }>(
+    `select deposit_cents as dep, guests_max as guests, events_per_day as per, book_ahead_days as ahead from fiesta_settings where business_id = $1`, [negocio])).rows[0];
+  return { dep: s?.dep ?? 0, guests: s?.guests ?? null, perDay: s?.per ?? 1, ahead: s?.ahead ?? 180 };
+}
+/* D5 · La política que rige (fiesta_plazo, 0901): la elegida por el negocio y los días que valen con la regla de su estado y la del lugar de la fiesta.
+   lugar: null = en el local del negocio; el estado de la casa o del salón; "" = no se sabe cuál (rige Flexible). */
+export async function plazoFiesta(c: Q, negocio: string, lugar: string | null): Promise<Plazo> {
+  const r = (await c.query<{ pol: string; dias: number; suyo: number; lim: boolean }>(`select elegida as pol, dias, dias_elegida as suyo, limitada as lim from fiesta_plazo($1, $2)`, [negocio, lugar])).rows[0];
+  if (!r) throw new Error(`fiesta_plazo: el negocio ${negocio} no existe`);
+  return { politica: esPolitica(r.pol) ? r.pol : "normal", dias: r.dias, diasElegida: r.suyo, limitada: r.lim };
 }
 /* Las horas de inicio de ese día que ya toma otra fiesta (pendiente, con otra hora propuesta o confirmada) cuando el negocio
    no puede atender más a la vez. Nunca al azar: salen de las reservas del día. */
@@ -73,9 +82,9 @@ const choca = (m: number, d: number, L: { m: number; d: number }[], perDay: numb
 /* ── El Booking (APP-NEG-FIESTA-BOOKING): lo que la pantalla necesita para pedir la fecha. ── */
 export type BookingFiesta = {
   negocio: { id: string; nombre: string; foto: string | null; ciudad: string; direccion: string | null; alConfirmar: boolean; telefono: string | null };
-  svc: SvcFiesta; dur: number; aj: Ajustes; depositoEnApp: boolean; hoy: string; hasta: string; ocupadas: string[];
-  tomadas: Record<string, { m: number; d: number }[]>; zone: number | null; va: boolean; salones: { id: string; nombre: string; dir: string | null }[];
-  dirs: { id: string; t: string; enZona: boolean; def: boolean }[]; booking: boolean;
+  svc: SvcFiesta; dur: number; aj: Ajustes; plazo: Plazo; arrepentirse: { horas: number; dias: number }; depositoEnApp: boolean; hoy: string; hasta: string; ocupadas: string[];
+  tomadas: Record<string, { m: number; d: number }[]>; zone: number | null; va: boolean; salones: { id: string; nombre: string; dir: string | null; cancel: number }[]; // cancel: los días que rigen si la fiesta es ahí (su estado también cuenta)
+  dirs: { id: string; t: string; enZona: boolean; def: boolean; cancel: number }[]; booking: boolean;
 };
 export async function bookingFiesta(negocio: string, svcId: string, userId: string | null): Promise<BookingFiesta | null> {
   const c = db(), x = await contexto(c, negocio, ["NEG-FIESTA"]);
@@ -92,15 +101,17 @@ export async function bookingFiesta(negocio: string, svcId: string, userId: stri
   const tom: BookingFiesta["tomadas"] = {};
   for (const t of T) (tom[t.dia] ??= []).push({ m: t.m, d: t.d });
   const va = (b.zone ?? 0) > 0 && s.k !== "visita";
-  const S = await (va ? c.query<{ id: string; nombre: string; dir: string | null }>(
-      `select b.id, b.name as nombre, case when b.works_from_home then null else b.address end as dir from businesses b where b.city_id = $1 and b.category_id = 'NEG-FIESTA' and b.status = 'active' and b.subcategory_ids && array['NEG-FIESTA-07']::text[] and b.id <> $2 order by b.name limit 40`, [x.city, negocio]) : Promise.resolve({ rows: [] }));
-  const A = await (va && userId ? c.query<{ id: string; t: string; enZona: boolean; def: boolean }>(
+  const S = await (va ? c.query<{ id: string; nombre: string; dir: string | null; cancel: number }>(
+      `select b.id, b.name as nombre, case when b.works_from_home then null else b.address end as dir, (select dias from fiesta_plazo($2, coalesce((select ci.state from cities ci where ci.id = b.city_id), ''))) as cancel from businesses b where b.city_id = $1 and b.category_id = 'NEG-FIESTA' and b.status = 'active' and b.subcategory_ids && array['NEG-FIESTA-07']::text[] and b.id <> $2 order by b.name limit 40`, [x.city, negocio]) : Promise.resolve({ rows: [] }));
+  const A = await (va && userId ? c.query<{ id: string; t: string; enZona: boolean; def: boolean; cancel: number }>(
       `select a.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as t, a.is_default as def,
+              (select dias from fiesta_plazo($2, coalesce(a.state, estado_de_zip(a.zip), ''))) as cancel,
               coalesce(a.geo is null or bz.geo_publico is null or st_dwithin(a.geo, bz.geo_publico, bz.service_radius_mi * 1609.344), true) as "enZona"
          from user_addresses a, businesses bz where bz.id = $2 and a.user_id = $1 and a.removed_at is null order by a.is_default desc, a.created_at limit 10`, [userId, negocio]) : Promise.resolve({ rows: [] }));
+  const arr = (await c.query<{ h: number; d: number }>(`select ${cfgSql("fiesta_arrepentirse_h")}::int as h, ${cfgSql("fiesta_flexible_d")}::int as d`)).rows[0]!;
   return {
     negocio: { id: x.id, nombre: x.name, foto: x.foto, ciudad: b.ciudad, direccion: x.address, alConfirmar: x.alConfirmar, telefono: x.phone },
-    svc: s, dur: calcularFiesta(s, null, {}).dur, aj, depositoEnApp: !!x.cuenta, hoy: x.hoy, hasta, ocupadas: D.filter((d) => d.ocupada).map((d) => d.day), tomadas: tom,
+    svc: s, dur: calcularFiesta(s, null, {}).dur, aj, plazo: await plazoFiesta(c, negocio, null), arrepentirse: { horas: arr.h, dias: arr.d }, depositoEnApp: !!x.cuenta, hoy: x.hoy, hasta, ocupadas: D.filter((d) => d.ocupada).map((d) => d.day), tomadas: tom,
     zone: b.zone, va, salones: S.rows, dirs: A.rows, booking: x.mods.includes("citas") && !x.off.citas && !x.off.svc && !(s.k === "cotiza" && x.off.cot),
   };
 }
@@ -109,8 +120,9 @@ export async function bookingFiesta(negocio: string, svcId: string, userId: stri
 export type FiestaIn = { vistoGratis?: boolean;
   svc: string; day: string; m: number; e?: string; g?: number | null; qty?: number | null; horas?: number | null;
   donde?: { k: "local" | "casa" | "salon"; id?: string } | null; nota?: string; sms?: boolean; pm?: string | null; clave: string;
+  vistoCancel?: number; // los días para cancelar gratis que vio antes de la tarjeta
 };
-type Res = { ok: true; numero: string } | { ok: false; msg: Bi; precio?: true; tarjeta?: true; fecha?: true; verificar?: import("./pagos/pasarela").Verificar };
+type Res = { ok: true; numero: string } | { ok: false; msg: Bi; precio?: true; regla?: true; tarjeta?: true; fecha?: true; verificar?: import("./pagos/pasarela").Verificar };
 export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, entorno: string, ip: string | null): Promise<Res> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.svc)) || !YMD.test(String(f?.day))) return no("Revisa tu solicitud y vuelve a intentarlo.", "Check your request and try again.");
   const nota = String(f.nota ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 300);
@@ -175,6 +187,16 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
     if (pend >= 3) { await c.query("rollback"); return no("Tienes 3 solicitudes esperando respuesta. Espera a que te contesten.", "You have 3 requests waiting for a reply. Wait for an answer."); }
     // El depósito: solo con la cuenta de cobro del negocio; nunca más que el total; la visita, $0.
     const dep = vis || !x.cuenta ? 0 : Math.min(aj.dep, calc.tot);
+    // D5 · La regla de cancelar que rige aquí y ahora, con el estado del lugar; se guarda con la solicitud y ya no cambia. Si es peor que la que vio, no se retiene nada: la ve primero.
+    const lugar = donde.k === "local" ? null : (await c.query<{ st: string | null }>(donde.k === "casa" ? `select coalesce(a.state, estado_de_zip(a.zip)) as st from user_addresses a where a.id = $1::uuid`
+      : `select ci.state as st from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [donde.id])).rows[0]?.st ?? "";
+    const plazo = await plazoFiesta(c, negocio, lugar);
+    // Una pantalla abierta desde antes no manda lo que vio: decía 30 días.
+    if (dep > 0 && plazo.dias > (Number.isInteger(f.vistoCancel) ? f.vistoCancel! : 30)) {
+      await c.query("rollback");
+      return no(`La regla para cancelar de ${x.name} cambió: ahora es gratis hasta ${plazo.dias} días antes. Revísala y vuelve a enviar.`, `${x.name}'s cancellation rule changed: it is now free up to ${plazo.dias} days before. Check it and send again.`, { regla: true });
+    }
+    const arr = (await c.query<{ h: number; d: number }>(`select ${cfgSql("fiesta_arrepentirse_h")}::int as h, ${cfgSql("fiesta_flexible_d")}::int as d`)).rows[0]!;
     const numero = `F-${(await c.query<{ n: string }>(`select nextval('party_seq')::text as n`)).rows[0]!.n}`;
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (dep > 0) {
@@ -190,7 +212,7 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
     // El paquete se copia al enviar: si el negocio cambia el precio o lo que incluye después, lo pedido no cambia.
     const det = {
       ...(s.gratis ? { gratis: true } : {}), svc: s.name, svcId: s.id, k: s.k, qty: calc.qty, horas: calc.horas, unit: s.cents, u: s.u, inc: s.inc, h: s.h, cap: s.cap, mont: s.mont, visit: vis,
-      e: vis ? null : e, g: vis ? null : g, donde, sms: f.sms !== false, terms: { v: 1, cancel: aj.cancel, dep, ip: ip ? ip.slice(0, 64) : null },
+      e: vis ? null : e, g: vis ? null : g, donde, sms: f.sms !== false, terms: { v: 2, pol: plazo.politica, cancel: plazo.dias, arrH: arr.h, arrD: arr.d, dep, ip: ip ? ip.slice(0, 64) : null },
     };
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, buffer_min, customer_note, details,
@@ -217,12 +239,13 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
 
 /* ── Datos y avisos ── */
 type Op = { id: string; num: string; biz: string; negocio: string; uid: string; cliente: string | null; status: string; ymd: string; m: number; dur: number; tz: string; city: string;
-  det: Record<string, unknown>; dep: number; tot: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; days_to: number; past: boolean };
+  det: Record<string, unknown>; dep: number; tot: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; days_to: number; past: boolean; conf_min: number | null };
 const SEL_FIESTA = `select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.user_id::text as uid, nullif(u.first_name, '') as cliente, o.status,
                     (o.scheduled_at at time zone c.timezone)::date::text as ymd, (extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int as m,
                     o.duration_min as dur, c.timezone as tz, o.city_id as city, o.details as det, o.deposit_cents as dep, o.total_cents as tot, o.pay_status as pay,
                     p.id::text as pid, p.amount_cents as amount, p.refunded_cents as refunded,
-                    ((o.scheduled_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int as days_to, o.scheduled_at < now() as past
+                    ((o.scheduled_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int as days_to, o.scheduled_at <= now() as past,
+                    floor(extract(epoch from now() - o.confirmed_at) / 60)::int as conf_min
                from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
                left join payments p on p.operation_id = o.id and p.kind = 'deposit'`;
 async function leerFiesta(c: Q, where: string, args: unknown[], lock = false): Promise<Op | null> {
@@ -348,7 +371,11 @@ export async function responderFecha(negocio: string, numero: string, paso: Paso
 
 /* ── El cliente: cancelar, aceptar la otra hora o «No me sirve» ── */
 export type QueFiesta = "cancelar" | "aceptar" | "nogracias";
-export async function fiestaCliente(userId: string, numero: string, que: QueFiesta): Promise<ResF & { soltada?: SoltadaVista }> {
+/* La regla de cancelar, con el reloj de la base: la usan la cancelación y lo que enseña la pantalla. */
+const razonDe = (o: { status: string; past: boolean; days_to: number; conf_min: number | null; det: Record<string, unknown> }): RazonCx =>
+  razonCancelar({ status: o.status, pasada: o.past, diasFaltan: o.days_to, minConfirmada: o.conf_min, terms: o.det.terms as Terminos | undefined });
+/* vioGratis: la pantalla decía que cancelar era gratis. Si mientras tanto dejó de serlo, no se cancela: se le dice y decide. */
+export async function fiestaCliente(userId: string, numero: string, que: QueFiesta, vioGratis = true): Promise<ResF & { soltada?: SoltadaVista }> {
   if (!NUM_F.test(numero)) return no("Esa fiesta no existe.", "That party does not exist.");
   await barrerFiestas({ userId, numero });
   const o0 = await leerFiestaComo({ usuario: userId }, "o.user_id = $1 and o.number = $2", [userId, numero]);
@@ -362,10 +389,12 @@ export async function fiestaCliente(userId: string, numero: string, que: QueFies
     const ya = no("Esta fiesta ya cambió. Actualiza la pantalla.", "This party already changed. Refresh the screen.");
     if (que === "cancelar") {
       if (!["pending", "change_proposed", "confirmed"].includes(o.status)) return ya;
-      const conf = o.status === "confirmed", reglaDias = Number((o.det.terms as { cancel?: number } | undefined)?.cancel ?? 30);
-      const aTiempo = !conf || o.days_to >= reglaDias, pierde = conf && !aTiempo && o.dep > 0 && (o.pay === "captured" || o.pay === "partially_refunded");
+      const razon = razonDe(o), reglaDias = diasDe(o.det.terms as Terminos | undefined);
+      if (razon === "empezo") return no("Ya es la hora de tu fiesta: no se cancela desde aquí. Si nadie ha llegado, llama al negocio.", "It is already party time: it can’t be cancelled here. If nobody has arrived, call the business.");
+      const pierde = pierdeDeposito(razon) && o.dep > 0 && (o.pay === "captured" || o.pay === "partially_refunded");
+      if (pierde && vioGratis) return no("Ya pasó el plazo para cancelar gratis: si cancelas ahora, el depósito se queda con el negocio. Actualiza la pantalla y decide.", "The free cancellation window has passed: if you cancel now, the business keeps the deposit. Refresh the screen and decide.");
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = $2, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
-        [o.id, conf ? (aTiempo ? "a_tiempo" : "tarde") : "solicitud", JSON.stringify({ perdio: pierde })]);
+        [o.id, razon, JSON.stringify({ perdio: pierde })]);
       await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);
       await c.query(`update party_days set removed_at = now() where operation_id = $1::bigint and removed_at is null`, [o.id]);
       await ev(c, o.id, "cancelled", "user", userId, pierde ? { es: `Canceló a menos de ${reglaDias} días: el depósito se queda con el negocio`, en: `Cancelled less than ${reglaDias} days before: the business keeps the deposit` } : undefined);
@@ -518,7 +547,7 @@ export type FiestaVista = {
   devolucion: { camino: number; fallida: number };
   numero: string; status: string; detalle: string | null; negocio: { id: string; nombre: string; telefono: string | null; foto: string | null; direccion: string | null; alConfirmar: boolean };
   svc: Bi; svcId: string; k: string; visita: boolean; ymd: string; m: number; dur: number; e: string | null; g: number | null; qty: number; horas: number | null; donde: { k: string; t: string; mi: number | null } | null;
-  tot: number; dep: number; pago: { st: string | null; monto: number; devuelto: number; marca: string | null; l4: string | null }; cancelDias: number; diasFaltan: number; pasada: boolean;
+  tot: number; dep: number; pago: { st: string | null; monto: number; devuelto: number; marca: string | null; l4: string | null }; cancelDias: number; diasFaltan: number; pasada: boolean; razon: RazonCx; politica: Politica | null; arrepentirse: { horas: number; dias: number } | null;
   alt: { m: number; hasta: string } | null; libres: string[]; motivoNeg: string | null; perdio: boolean; inc: Bi[]; nota: string | null;
   linea: { at: number; kind: string; note: Bi | null }[]; resena: boolean; acuerdo: { v: number; fee: number; credit: number; total: number; at: string } | null;
 };
@@ -526,11 +555,11 @@ export async function fiestaVista(userId: string, numero: string): Promise<Fiest
   if (!NUM_F.test(numero)) return null;
   await barrerFiestas({ userId, numero });
   const o = (await qAcceso<{ id: string; status: string; detail: string | null; biz: string; nombre: string; phone: string | null; foto: string | null; address: string | null; alConfirmar: boolean; det: Record<string, unknown>;
-    ymd: string; m: number; dur: number; tot: number; dep: number; pst: string | null; amt: number | null; dev: number | null; marca: string | null; l4: string | null; days_to: number; past: boolean; nota: string | null; hoy: string; tz: string; resena: boolean }>({ usuario: userId },
+    ymd: string; m: number; dur: number; tot: number; dep: number; pst: string | null; amt: number | null; dev: number | null; marca: string | null; l4: string | null; days_to: number; past: boolean; conf_min: number | null; nota: string | null; hoy: string; tz: string; resena: boolean }>({ usuario: userId },
     `select o.id::text, o.status, o.status_detail as detail, o.business_id as biz, b.name as nombre, b.phone, b.logo_url as foto, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", o.details as det,
             (o.scheduled_at at time zone c.timezone)::date::text as ymd, (extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int as m,
             o.duration_min as dur, o.total_cents as tot, o.deposit_cents as dep, p.status as pst, p.amount_cents as amt, p.refunded_cents as dev, p.card_brand as marca, p.card_last4 as l4,
-            ((o.scheduled_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int as days_to, o.scheduled_at < now() as past, o.customer_note as nota,
+            ((o.scheduled_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int as days_to, o.scheduled_at <= now() as past, floor(extract(epoch from now() - o.confirmed_at) / 60)::int as conf_min, o.customer_note as nota,
             (now() at time zone c.timezone)::date::text as hoy, c.timezone as tz,
             exists (select 1 from reviews r where r.operation_id = o.id) as resena
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id left join payments p on p.operation_id = o.id and p.kind = 'deposit'
@@ -548,13 +577,13 @@ export async function fiestaVista(userId: string, numero: string): Promise<Fiest
     const oc = new Set(D.filter((d) => d.ocupada).map((d) => d.day));
     for (let i = 1; i < aj.ahead && libres.length < 3; i++) { const d = sumarDias(o.hoy, i), w = new Date(`${d}T12:00:00Z`).getUTCDay(); if ((w === 6 || w === 0) && !oc.has(d)) libres.push(d); }
   }
-  const det = o.det;
+  const det = o.det, terms = det.terms as Terminos | undefined;
   return {
     numero, status: o.status, detalle: o.detail, negocio: { id: o.biz, nombre: o.nombre, telefono: o.phone, foto: o.foto, direccion: o.address, alConfirmar: o.alConfirmar },
     svc: det.svc as Bi, svcId: String(det.svcId ?? ""), k: String(det.k ?? ""), visita: !!det.visit, ymd: o.ymd, m: o.m, dur: o.dur, e: (det.e as string | null) ?? null, g: (det.g as number | null) ?? null,
     qty: Number(det.qty ?? 1), horas: (det.horas as number | null) ?? null, donde: (det.donde as FiestaVista["donde"]) ?? null,
-    tot: o.tot, dep: o.dep, pago: { st: o.pst, monto: o.amt ?? o.dep, devuelto: o.dev ?? 0, marca: o.marca, l4: o.l4 }, cancelDias: Number((det.terms as { cancel?: number } | undefined)?.cancel ?? 30),
-    diasFaltan: o.days_to, pasada: o.past, alt: P.rows[0] ?? null, libres, motivoNeg: (det.motivoNeg as string | undefined) ?? null, perdio: !!det.perdio, inc: (det.inc as Bi[] | undefined) ?? [],
+    tot: o.tot, dep: o.dep, pago: { st: o.pst, monto: o.amt ?? o.dep, devuelto: o.dev ?? 0, marca: o.marca, l4: o.l4 }, cancelDias: diasDe(terms),
+    diasFaltan: o.days_to, pasada: o.past, razon: razonDe(o), politica: esPolitica(terms?.pol) ? terms.pol : null, arrepentirse: (terms?.v ?? 1) >= 2 && terms?.arrH ? { horas: terms.arrH, dias: terms.arrD ?? 0 } : null, alt: P.rows[0] ?? null, libres, motivoNeg: (det.motivoNeg as string | undefined) ?? null, perdio: !!det.perdio, inc: (det.inc as Bi[] | undefined) ?? [],
     nota: o.nota, linea: E.rows, resena: o.resena, acuerdo: W.rows[0] ?? null,
     devolucion: await devolucionesDe(o.id),
   };
@@ -612,6 +641,6 @@ export async function fiestaPanel(negocio: string, numero: string): Promise<Fies
   return {
     ...base, dur: o.dur, tot: o.tot, qty: Number(o.det.qty ?? 1), horas: (o.det.horas as number | null) ?? null, k: String(o.det.k ?? ""), donde: dondePanel(o.det.donde as DondeFiesta | null | undefined, casa),
     nota: N.rows[0]?.nota ?? null, pay: o.pay, alt: P.rows[0]?.m ?? null, otras: O.rows, ocupadoManual: !!D[0]?.manual, libreHoras, acuerdo: W.rows[0] ?? null, eventos: E.rows,
-    cancel: Number((o.det.terms as { cancel?: number } | undefined)?.cancel ?? aj.cancel), motivoNeg: (o.det.motivoNeg as string | undefined) ?? null,
+    cancel: diasDe(o.det.terms as Terminos | undefined), motivoNeg: (o.det.motivoNeg as string | undefined) ?? null,
   };
 }
