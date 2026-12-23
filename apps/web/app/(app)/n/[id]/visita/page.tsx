@@ -43,7 +43,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (s.opts.some((_, gi) => opts[String(gi)] == null)) redirect(`/n/${id}?tab=svc${sp.pre && /^[PQ]-\d{1,10}$/.test(sp.pre) ? `&of=${s.id}&pre=${sp.pre}` : ""}`);
   const adds = [...new Set(String(sp.a ?? "").split(",").filter((x) => /^[0-5]$/.test(x)).map(Number))].filter((i) => !!s.a?.x?.[i]);
   const w = sp.w === "espera" || sp.w === "deja" ? sp.w : null, z = /^[0-2]$/.test(sp.z ?? "") ? Number(sp.z) : null;
-  const nU = /^[1-6]$/.test(sp.n ?? "") ? Number(sp.n) : null; // la cantidad de una cita anterior («Reservar otra vez»); el servidor la valida al calcular
+  const nU = /^[1-9]\d{0,4}$/.test(sp.n ?? "") ? Number(sp.n) : null; // la cantidad de una cita anterior («Reservar otra vez»); el servidor la valida al calcular
   const modo = await modoDeNegocio(id); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: u ? await misTarjetas(u.id, modo) : [] } : null;
   // 4e: con un pre-estimado o presupuesto vigente (P-/Q-), la cita lo lleva; la nota sale de lo que mandaste.

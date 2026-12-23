@@ -114,6 +114,9 @@ const CAP = process.env.CAPTURAS || path.join(process.env.PRUEBAS_SALIDA || '/tm
     console.log('1 · A media cita: se pide, se acuerda y se aplica al cerrar');
     const dia = servicio(A.id, 'diag', 8900), fijo = servicio(A.id, 'fijo', 10000);
     const n = cita(A.id, 'auto', dia, 8900, { k: 'diag', dep: 2000 }); bien(await accion(A.p, MANDAR, [A.id, n, [L()]]), 'mandar'); bien(await accion(c, DECIDIR, [n, [linea(n)], pm]), 'aprobar');
+    // Por donde entra la persona: «Ayuda con la cita» abre El Compa, que ofrece la ayuda (23 dic: antes no salía a media cita).
+    const porCompa = async (num, opcion) => { await ir(c, `/cita/${num}/ayuda`); await ve(c, opcion, `El Compa ofrece «${opcion}»`); ok((await c.locator('[data-razones]').getByText('Voy tarde').count()) === 0, 'y no «Voy tarde»'); await foto(c, `/cita/${num}/ayuda`, `c0-compa-${num}`); await c.getByText(opcion, { exact: true }).locator('visible=true').first().click(); await c.waitForURL(/ayuda\?de=compa/, { timeout: 20000 }); await ve(c, /Cuéntalo con calma/, 'y abre el formulario'); };
+    await porCompa(n, 'Algo no salió bien');
     await ir(c, ayuda(n)); await ve(c, 'Dejaron el trabajo a medias'); await ve(c, /el dinero no vuelve ahora/, 'antes de enviar dice que hoy no vuelve dinero'); await noVe(c, 'No quedó como lo pedí', 'sin los motivos de una cita terminada');
     await llena(c, 'Dejaron el trabajo a medias', '40'); await ve(c, /Que me rebajen el precio/);
     await foto(c, ayuda(n), 'c1-pedir', 'es', (p) => llena(p, 'Dejaron el trabajo a medias', '40')); await foto(c, ayuda(n), 'c1-pedir', 'en', (p) => llena(p, 'They left the job half done', '40', true));
@@ -136,7 +139,7 @@ const CAP = process.env.CAPTURAS || path.join(process.env.PRUEBAS_SALIDA || '/tm
 
     console.log('3 · «No me atendieron»');
     const temprano = cita(BAR, '', null, 4000, { dep: 1000, paso: null, hace: 5 }); await ir(c, ayuda(temprano)); await ve(c, /puedes decirlo desde las /, 'si todavía no toca, dice desde cuándo'); await foto(c, ayuda(temprano), 'c7-todavia');
-    const b = cita(BAR, '', null, 4000, { dep: 1000, paso: null }); await ir(c, ayuda(b));
+    const b = cita(BAR, '', null, 4000, { dep: 1000, paso: null }); await porCompa(b, 'No me atendieron'); await ir(c, ayuda(b));
     await ve(c, /tiene \d+ h para contestar/, 'dice el plazo'); await ve(c, /se te devuelve lo que pagaste/, 'y qué pasa si no contesta');
     const escribe = async (p, en) => p.getByLabel(en ? 'What happened' : 'Qué pasó', { exact: true }).locator('visible=true').fill(en ? 'I have been waiting for an hour and nobody sees me.' : 'Llevo una hora esperando y nadie me atiende.');
     await foto(c, ayuda(b), 'c8-noatendio', 'es', (p) => escribe(p)); await foto(c, ayuda(b), 'c8-noatendio', 'en', (p) => escribe(p, true));

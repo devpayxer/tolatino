@@ -127,7 +127,7 @@ const UUID = () => require('crypto').randomUUID();
     ok(c1?.total === 4500 && c1?.dep === 1000, `una llanta: $45 y depósito de $10 (${c1?.total}, ${c1?.dep})`);
 
     parte('3. Una cantidad rara no calcula ni envía');
-    // C-2b (cambio 3): la cantidad sale de Number() con Math.trunc, así que '4' y 4.5 se leen como 4 (pruebas/e2e/llanta-medida.cjs lo comprueba).
+    // C-2b (cambio 3): '4' se lee como 4 y 4.5 no vale (H-1a) (pruebas/e2e/llanta-medida.cjs lo comprueba).
     for (const [n, que] of [[NaN, 'NaN'], [0, '0'], [7, '7 (tope 6)'], [1e12, 'enorme'], [-2, '-2'], [null, 'null'], ['cuatro', "'cuatro'"]]) {
       const h = await V.horasVisita(NEG, pedir(gomaId, n), DIA, 'c');
       const e = await enviar(gomaId, n);
