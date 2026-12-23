@@ -56,7 +56,7 @@ function ventana(av: Av | null, dow: number, now: number, es: boolean): { off: b
 
 export type PItem = {
   id: string; sec: string; name: string; desc: string; cents: number; tax: number | null /* porción C · su tasa en %; null = sin tasa: se ve y no se pide */; alc: boolean /* es alcohol: su impuesto va aparte y el cupón no lo toca */; img: string | null; tags: string[]; grp: string[];
-  ago: boolean; left: number | null; maxQ: number; extra: number; nosell: boolean; hrsOff: boolean; hrsL: string | null; hasta: number | null;
+  ago: boolean; left: number | null; maxQ: number; extra: number; nosell: boolean; sinCobro: boolean; hrsOff: boolean; hrsL: string | null; hasta: number | null;
   pick: boolean; dlv: boolean; // se pide para pickup / para delivery (Panel · Menú › Se piden)
   was: number | null; // C-008 · el precio del menú cuando una oferta en vivo (Novedades) lo baja: sale tachado. Nunca un número escrito a mano.
   encargo: ReglaItem | null; // P-2 · se hace por encargo (días antes, paquete, mínimo y lo que se personaliza): se pide con fecha (PedidoIn.encargo)
@@ -216,6 +216,9 @@ type FilaItem = {
      pide nada que sea solo en la tienda, y lo que es alcohol (es_alc: el predicado de la base, lib/alcohol-venta.ts › esAlcoholSql) solo si la base lo
      deja vender (alc_ok: alcohol_negocio_venta una vez por consulta y alcohol_articulo_ok por fila, 0442). alc = su clase (o null). */
   edad: number; tienda: boolean; alc: string | null; es_alc: boolean; alc_ok: boolean;
+  /* C-6 · FRENO hasta la pieza 9: el pedido aún no sabe cobrar un combo ni una opción que abre otro grupo (sus partes y extras no viajarían). No mira menu_completo: apagarlo no
+     quita los combos ya creados. */
+  sin_cobro: boolean;
 };
 /* Precio: el de la oferta en vivo (Novedades) si la hay para esta persona; si no, el del menú. Lo mismo al mostrar y al cobrar. */
 async function filas(c: Q, negocio: string, tz: string, lock = false, userId: string | null = null) {
@@ -226,7 +229,9 @@ async function filas(c: Q, negocio: string, tz: string, lock = false, userId: st
       `select i.id::text, i.section_id::text as sec, i.name, i.descr as "desc", coalesce(oferta_precio(i.id, $2::uuid), i.price_cents) as cents, i.price_cents as base, tasa_articulo_o_nula(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax, i.photos, i.sell, i.channels as ch,
               ${AGOTADO_SQL("i", tzq)} as agotado, i.stock_mode as stk, ${QUEDAN_SQL("i", tzq)} as quedan, i.max_qty as "maxQ", i.tags, i.extra_min as extra,
               i.featured as feat, i.avail, i.av, array(select x::text from unnest(i.group_ids) x) as grp, s.avail as sec_avail, s.av as sec_av,
-              i.age_min as edad, i.in_store_only as tienda, i.alcohol_class as alc, ${esAlcoholSql("i")} as es_alc, ${alcoholOkSql("i")} as alc_ok
+              i.age_min as edad, i.in_store_only as tienda, i.alcohol_class as alc, ${esAlcoholSql("i")} as es_alc, ${alcoholOkSql("i")} as alc_ok,
+              (exists (select 1 from combo_slots cs where cs.item_id = i.id and cs.removed_at is null)
+               or exists (select 1 from option_groups og where og.id = any(i.group_ids) and og.removed_at is null and jsonb_path_exists(og.options, '$[*].sub'))) as sin_cobro
          from items i join item_sections s on s.id = i.section_id and s.removed_at is null and s.visible ${VENTA_NEGOCIO_SQL("$1")}
         where i.business_id = $1 and ${PLATO_VIVO("i")}
         order by s.sort, s.id, i.sort, i.id${lock ? " for update of i" : ""}`, [negocio, userId]);
@@ -264,7 +269,7 @@ function armar(b: Base, F: Awaited<ReturnType<typeof filas>>, est: PEstado, es: 
     items[i.id] = {
       id: i.id, sec: i.sec, name: tx(i.name, es), desc: tx(i.desc, es), cents: i.cents, tax: i.tax, alc: i.es_alc, img: i.photos[0] ?? null, tags: i.tags, grp,
       ago: i.agotado || (i.stk !== "none" && i.quedan <= 0) || reqAgotado, left: i.stk !== "none" ? Math.max(0, i.quedan) : null, maxQ: i.maxQ, extra: i.extra,
-      nosell: !i.sell || i.tienda || !i.alc_ok || i.tax === null, edad: i.edad, hrsOff: !!own?.off, hrsL: i.avail === "own" ? own?.l ?? null : null, hasta: own?.hasta ?? null, encargo: null, pick: i.ch.includes("pick"), dlv: i.ch.includes("dlv"),
+      nosell: !i.sell || i.tienda || !i.alc_ok || i.tax === null || i.sin_cobro, sinCobro: i.sin_cobro, edad: i.edad, hrsOff: !!own?.off, hrsL: i.avail === "own" ? own?.l ?? null : null, hasta: own?.hasta ?? null, encargo: null, pick: i.ch.includes("pick"), dlv: i.ch.includes("dlv"),
       was: i.base > i.cents ? i.base : null,
     };
     sec.items.push(i.id);
@@ -510,6 +515,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       if (modo === "pickup" ? !it.pick : !it.dlv) { await c.query("rollback"); return no(`«${nom}» es solo ${modo === "pickup" ? "delivery" : "para recoger"}: cambia a ${modo === "pickup" ? "Delivery" : "Recoger"} o quítalo.`, `“${fila.name.en || nom}” is ${modo === "pickup" ? "delivery" : "pickup"} only: switch to ${modo === "pickup" ? "Delivery" : "Pickup"} or remove it.`, { menu: true }); }
       // Porción C (regla 12) · Sin tasa no se vende: se dice cuál, y nunca se cuenta como 0.
       if (fila.tax === null) { await c.query("rollback"); const t = sinTasa(fila.name); return no(t.es, t.en, { menu: true }); }
+      if (it.sinCobro) { await c.query("rollback"); return no(`«${nom}» no se puede pedir ahora. Quítalo de tu pedido.`, `“${fila.name.en || nom}” can’t be ordered right now. Remove it from your order.`, { menu: true }); }
       // P-2 · En un encargo, lo agotado y los horarios se miran para SU día (reglasCarrito y reservarEncargo), no para hoy.
       if ((!E && (it.ago || it.hrsOff)) || it.nosell) { await c.query("rollback"); return no(`«${nom}» no está disponible ${programado != null ? "a esa hora" : "ahora"}. Quítalo de tu pedido.`, `“${fila.name.en || nom}” is not available ${programado != null ? "at that time" : "now"}. Remove it from your order.`, { menu: true }); }
       const ch = l.ch && typeof l.ch === "object" ? l.ch : {};
