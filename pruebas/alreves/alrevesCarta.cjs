@@ -20,6 +20,7 @@ const casos = [
   [C, 'insert into menu_reading_photos (id,', 'insert into media (id,', 'nunca a media'],
   [RU, 'if (!(await dentroDelTope("carta_subir", me.id, SUBIDAS, VENTANA_S)))', 'if (false)', 'antes de leer el cuerpo'],
   [RU, ', "cat")', ', "ord")', 'antes de leer el cuerpo'],
+  [RU, 'if (rv.estado !== "ok") return err(', 'if (false) return err(', 'la foto se revisa antes de guardarla'],
   [A, 'if (!a || a.soloVer) return SIN_ACCESO;', 'if (!a) return SIN_ACCESO;', 'solo mira'],
   [M, "('carta_foto', false, true,", "('carta_foto', true, true,", 'nace APAGADO'],
   [M, '"(dietary|tags|', '"(tags|', 'no acepta un borrador'],

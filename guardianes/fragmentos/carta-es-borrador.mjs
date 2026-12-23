@@ -2,7 +2,7 @@
 //   (a) Solo lib/compa/modelo-claude.ts habla con el proveedor y lee su llave; la lectura de la carta va por la interfaz `Modelo`.
 //   (b) lib/compa/carta-lectura.ts aparta el gasto (carta_reservar) ANTES de llamar y lo liquida (carta_anotar) también cuando el modelo falla.
 //   (c) Agregar al menú crea categorías OCULTAS y platos sin vender, y no escribe dietary, tags ni alérgenos; la fila se toma y solo se aplica una lectura «lista».
-//   (d) Las fotos viven en privado/carta/, fuera de media; la ruta mira permiso, interruptor y tope antes de leer el cuerpo.
+//   (d) Las fotos viven en privado/carta/, fuera de media; la ruta mira permiso, interruptor y tope antes de leer el cuerpo, y el modelo propio la revisa antes de guardarla: solo lo que está «ok» puede salir al proveedor.
 //   (e) El interruptor nace apagado y la base no acepta alérgenos ni dieta en el borrador.
 // Al revés: pruebas/alreves/alrevesCarta.cjs. De punta a punta: pruebas/e2e/c6-carta-base.cjs.
 import { readdirSync, readFileSync } from "node:fs";
@@ -39,6 +39,8 @@ export function cartaEsBorrador({ existsSync, falla, sinComent }) {
   if (/\bmedia\b/.test(c.replace(/\.\/medios/g, "")) || !/`privado\/carta\/\$\{id\}\.jpg`/.test(c)) no(C, "las fotos de la carta van a privado/carta/ y nunca a media (galería y revisión pública)");
   const r = sinComent(R), orden = ["await mismoOrigen()", "await yo()", 'accesoPanel(req.nextUrl.searchParams.get("negocio") ?? "", "cat")', "await cartaOn(", 'dentroDelTope("carta_subir"', "return conFotoSubida(req"].map((x) => r.indexOf(x));
   if (orden.some((x, j) => x < 0 || (j && x < orden[j - 1]))) no(R, "mismo origen, sesión, «Lo que vendes», interruptor y tope, en ese orden, antes de leer el cuerpo");
+  const v1 = r.indexOf("await revisarImagen(img,"), v2 = r.indexOf('if (rv.estado !== "ok") return err('), v3 = r.indexOf("await guardarFotoCarta(");
+  if (v1 < 0 || v2 < v1 || v3 < v2 || r.split("guardarFotoCarta(").length !== 2) no(R, "la foto se revisa antes de guardarla: marcada o sin revisar, no se guarda ni sale al proveedor");
   if ((sinComent(A).match(/if \(!a \|\| a\.soloVer\) return SIN_ACCESO;/g) ?? []).length !== 3) no(A, "empezar, agregar y descartar son de una persona del negocio con «Lo que vendes», no de quien solo mira");
 
   // (e) · La base.

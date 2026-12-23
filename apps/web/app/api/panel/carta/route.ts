@@ -3,6 +3,8 @@ import { cartaOn, guardarFotoCarta } from "@/lib/carta-foto";
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { abrirImagenSubida } from "@/lib/formato-imagen";
 import { mediosListos } from "@/lib/medios";
+import { reglasMod } from "@/lib/moderacion";
+import { revisarImagen } from "@/lib/moderacion-img";
 import { editorDe } from "@/lib/modulos-editor";
 import { accesoPanel } from "@/lib/panel";
 import { conFotoSubida } from "@/lib/subida";
@@ -10,7 +12,7 @@ import { dentroDelTope } from "@/lib/topes";
 
 /* C-6, pieza 8 · Una foto de la carta de un negocio (?negocio=…), para leerla. Solo quien edita «Lo que vendes» de ESE negocio, con carta_foto encendido en su ciudad. Todo lo que
    decide se mira ANTES de leer el cuerpo. La foto se endereza, se reduce a 1568 px (lo que mira el modelo) y se rehace sin metadatos (sin GPS); queda en privado/carta/, fuera de media:
-   ni galería ni revisión pública. Nunca devuelve una dirección: la pantalla enseña la del teléfono. */
+   ni galería ni revisión pública. Antes de guardarla la mira el modelo propio (el de las fotos de Mensajes): marcada, o si no responde, no se guarda y nunca sale al proveedor. Nunca devuelve una dirección: la pantalla enseña la del teléfono. */
 export const dynamic = "force-dynamic";
 const MAX = 12 * 1024 * 1024, SUBIDAS = 30, VENTANA_S = 600, LADO = 1568;
 const err = (status: number, es: string, en: string) => NextResponse.json({ ok: false, mensaje: { es, en } }, { status });
@@ -39,6 +41,10 @@ export async function POST(req: NextRequest) {
     } catch {
       return err(415, "Eso no parece una foto. Prueba con otra.", "That doesn’t look like a photo. Try another one.");
     }
+    // Siempre, aunque la regla `img` esté apagada para lo demás: esta foto sale a un tercero.
+    const rv = await revisarImagen(img, (await reglasMod()).img.p.umbral ?? 0.6);
+    if (rv.estado === "marcada") return err(422, "Esa foto no se puede usar. Sube una de tu carta.", "That photo can’t be used. Upload one of your menu.");
+    if (rv.estado !== "ok") return err(503, "Ahora no podemos revisar tu foto. Prueba en un rato o escribe tus platos a mano.", "We can’t check your photo right now. Try again later or type your items by hand.");
     return NextResponse.json({ ok: true, id: await guardarFotoCarta(a.negocio.id, me.id, img) });
   });
 }

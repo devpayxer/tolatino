@@ -46,9 +46,9 @@ const conFotoSubida = async (req, o, hacer) => {
   try { fs.writeFileSync(ruta, Buffer.from(await a.arrayBuffer())); const f = { ruta, bytes: fs.statSync(ruta).size, tipo: a.type, textos: {} }; return (o.antes ? await o.antes(f) : null) ?? (await hacer(f)); }
   finally { fs.rmSync(dir, { recursive: true, force: true }); }
 };
-let topeSube = true;
+let topeSube = true, mira = 'ok';
 const { NextRequest } = require(require.resolve('next/server', { paths: [path.join(ENT.RAIZ, 'apps/web')] }));
-const RUTA = cargarApp('apps/web/app/api/panel/carta/route.ts', { '@/lib/carta-foto': CF, '@/lib/cuenta': cuenta, '@/lib/medios': medios, '@/lib/modulos-editor': ME, '@/lib/panel': panel, '@/lib/subida': { conFotoSubida }, '@/lib/topes': { dentroDelTope: async () => topeSube } });
+const RUTA = cargarApp('apps/web/app/api/panel/carta/route.ts', { '@/lib/carta-foto': CF, '@/lib/cuenta': cuenta, '@/lib/medios': medios, '@/lib/moderacion': { reglasMod: async () => ({ img: { on: false, p: { umbral: 0.6 } } }) }, '@/lib/moderacion-img': { revisarImagen: async () => ({ estado: mira, desnudez: null, ms: 1 }) }, '@/lib/modulos-editor': ME, '@/lib/panel': panel, '@/lib/subida': { conFotoSubida }, '@/lib/topes': { dentroDelTope: async () => topeSube } });
 const luego = [];
 const ACC = cargarApp('apps/web/app/panel/acciones-carta.ts', { 'next/server': { after: (f) => { luego.push(f); } }, '@/lib/carta-foto': CF, '@/lib/cuenta': cuenta, '@/lib/panel': panel });
 const sharp = require(require.resolve('sharp', { paths: [path.join(ENT.RAIZ, 'apps/web')] }));
@@ -88,6 +88,8 @@ async function main() {
   ok(SES.recibidos === 0, 'en ninguno se leyó el cuerpo', SES.recibidos);
   ser(ana, N.a);
   ok((await subir(N.a.id, Buffer.from('no soy una foto'))).st === 415, 'lo que no es una foto: 415');
+  { const antes = [ALM.size, await vivas(N.a)]; mira = 'marcada'; const m1 = await subir(N.a.id, F); mira = 'sin_servicio'; const m2 = await subir(N.a.id, F); mira = 'ok';
+    ok(m1.st === 422 && m2.st === 503 && !m1.j?.id && !m2.j?.id && ALM.size === antes[0] && (await vivas(N.a)) === antes[1], 'marcada o sin revisar: ni se guarda ni tiene id que mandar a leer', { m1, m2 }); }
   const s = await subir(N.a.id, F), clave = `privado/carta/${s.j?.id}.jpg`, g = ALM.get(clave), m = g && await sharp(g.b).metadata();
   ok(s.st === 200 && Object.keys(s.j).sort().join() === 'id,ok' && g?.tipo === 'image/jpeg', 'en regla: 200, solo el id y en privado/carta/', s);
   ok(m && m.width === 1568 && !m.exif && !g.b.includes('dato privado'), 'reducida y sin metadatos', m && { w: m.width, exif: !!m.exif });
