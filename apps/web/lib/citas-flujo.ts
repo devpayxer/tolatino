@@ -34,7 +34,7 @@ import { sinMedida } from "./oficios-texto";
 import { enteroONulo } from "./llave-sql";
 export type Op = {
   id: string; number: string; status: string; detail: string | null; biz: string; uid: string; mid: string | null; ymd: string; hm: string; dur: number; buf: number; tz: string;
-  dep: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; cxh: number; exp: number; tol: number; mins_to: number; pasan: number; fin: number; nl_min: number; nl_h: string; det: Record<string, unknown>;
+  dep: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; cxh: number; conf_tarde: boolean; exp: number; tol: number; mins_to: number; pasan: number; fin: number; nl_min: number; nl_h: string; det: Record<string, unknown>;
 };
 const SEL_CITA = `select o.id::text, o.number, o.status, o.status_detail as detail, o.business_id as biz, o.user_id::text as uid, o.member_id::text as mid,
        (o.scheduled_at at time zone c.timezone)::date::text as ymd, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hm, coalesce(o.duration_min, 30) as dur, o.buffer_min as buf,
@@ -531,7 +531,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
       if (nadie) await (await import("./citas-no-atendida")).cerrarNoAtendida(c, o.id, "La cita quedó cancelada porque el negocio no llegó: se devuelve lo pagado.");
       // La visita de un plan que se perdió así se repone (lib/planes.ts): el plan ya la pagó.
       if (nadie && typeof o.det?.plan === "string") await (await import("./planes")).reponerVisita(c, o.det.plan, { id: o.id, numero, ymd: o.ymd });
-      await ev(c, o.id, "cancelled", por, userId, nadie ? { es: "Canceló: el negocio no llegó", en: "Cancelled: the business did not come" } : pierde && S.razon === "camino" ? { es: "Canceló con el negocio en camino: el depósito se queda", en: "Cancelled with the business on the way: deposit kept" } : pierde ? { es: `Canceló con menos de ${o.cxh} h: el depósito se queda`, en: `Cancelled less than ${o.cxh} h before: deposit kept` } : undefined);
+      await ev(c, o.id, "cancelled", por, userId, nadie ? { es: "Canceló: el negocio no llegó", en: "Cancelled: the business did not come" } : pierde && S.razon === "camino" ? { es: "Canceló con el negocio en camino: el depósito se queda", en: "Cancelled with the business on the way: deposit kept" } : pierde ? { es: `Canceló con menos de ${o.cxh} h: el depósito se queda`, en: `Cancelled less than ${o.cxh} h before: deposit kept` } : S.razon === "confirmo_tarde" ? { es: `Canceló sin costo: se confirmó cuando ya faltaban menos de ${o.cxh} h`, en: `Cancelled at no cost: it was confirmed less than ${o.cxh} h before` } : undefined);
       // 9v (sexta tanda) · Lo que de verdad pasó con el depósito (devolverAlCancelar: hecha · en camino · fallida, que alerta al equipo · liberada · retenida,
       // que alerta hold_stuck · nada), nunca tirar lo que contestó la pasarela. Al negocio, {dinero} de biz_cita_cx (0223) con lo que pasó, y lo que se queda
       // es lo que queda del depósito (una devolución parcial previa ya salió: queda = lo cobrado menos lo devuelto). La pantalla lo lee de la base (citaVista).

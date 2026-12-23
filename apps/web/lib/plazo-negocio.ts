@@ -1,0 +1,71 @@
+import "server-only";
+import type { Q } from "./citas";
+import { db } from "./db";
+import type { Limite } from "./plazo-txt";
+
+/* 23 dic (Hogar H-1b; docs/diseno/plan/plazo-del-negocio.md) · El plazo que tiene un negocio para contestar: cuenta solo con el local abierto. La única puerta desde la app a las
+   funciones de la base (0596: plazo_negocio y plazo_cita, que lleva los topes de una cita). Nadie más suma horas: el plazo se calcula DENTRO del mismo insert o update, con el reloj de la
+   base, y se guarda con él operations.answer_from (desde cuándo corre el tiempo de respuesta). Si el negocio cambia su horario después, la base lo alarga sola (0597).
+   Los textos, reglas y casos: pruebas/e2e/plazo-negocio.cjs (la cuenta) y plazo-citas.cjs (por el servidor). */
+
+/* ── Para escribir. Los argumentos son parámetros ($n) o columnas de quien arma la consulta, nunca texto de afuera. ── */
+/* Un día y unos minutos del día, en la hora de la ciudad. */
+export const EN = (ymd: string, m: string, tz: string) => `((${ymd}::date + make_interval(mins => ${m}::int)) at time zone ${tz})`;
+/* La primera línea de un insert: `with z as (…)`; después, «(select vence from z)» y «(select abre from z)». Solo se calcula si se usa. */
+export const PLAZO_CITA = (biz: string, hora: string) => `with z as materialized (select vence, abre from plazo_cita(${biz}, ${hora}))`;
+/* El cambio de hora que pide el cliente en una cita confirmada: el plazo del negocio, antes de la primera de las dos horas (la de ahora y la que pide). */
+export const PLAZO_CAMBIO = (biz: string, vieja: string, nueva: string) => `(select vence from plazo_cita(${biz}, least(${vieja}, ${nueva})))`;
+
+/* ── Lo que tardó en contestar, en minutos (con «o» = operations y answered_at puesto) ── Desde que empezó a contar (la apertura, si pidieron con el local cerrado); contestada antes, 0. */
+export const RESPUESTA_MIN = `(greatest(0, extract(epoch from o.answered_at - coalesce(o.answer_from, o.sent_at))) / 60)`;
+
+/* ── Al mover una solicitud sin contestar ── El tope se mide desde que se envió: si ya casi se cumplió, la hora nueva no le daría tiempo a nadie. */
+const MIN_MOVER = 30;
+export const CABE_MOVER = `cita_tope_envio(sent_at) > now() + interval '${MIN_MOVER} minutes'`;
+export async function noCabeMover(c: Q, id: string): Promise<{ es: string; en: string } | null> {
+  const r = (await c.query<{ no: boolean }>(`select status = 'pending' and coalesce(respond_by > now(), true) and not (${CABE_MOVER}) as no from operations where id = $1::bigint`, [id])).rows[0];
+  return r?.no ? { es: "Esta solicitud lleva casi 6 días esperando y ya no se puede mover. Cancélala, sin costo, y pide otra vez con la hora nueva.", en: "This request has been waiting almost 6 days and can no longer be moved. Cancel it, at no cost, and ask again with the new time." } : null;
+}
+
+/* ── Para leer: lo que se le dice al cliente ── La hora límite con su día (lib/plazo-txt.ts); nula si la columna está vacía. */
+export const LIMITE_SQL = (col: string, tz: string) =>
+  `json_build_object('h', to_char(${col} at time zone ${tz}, 'FMHH12:MI AM'), 'dias', (${col} at time zone ${tz})::date - (now() at time zone ${tz})::date, 'ymd', (${col} at time zone ${tz})::date::text)`;
+export type PlazoCita = {
+  hasta: Limite;          // hasta cuándo contesta el negocio
+  abierto: boolean;       // ahora mismo cuenta: está abierto (y no son las horas en que los avisos callan)
+  abre: Limite | null;    // cuándo abre, si está cerrado; nulo: no abre en 14 días
+  margen: number;         // los minutos con el local abierto que le quedan para contestar antes de que venza sí o sí
+  poco: boolean;          // menos de 30: puede que no alcance a confirmar, y se dice ANTES de enviar
+  conHorario: boolean;    // el negocio puso su horario
+};
+const POCO_MIN = 30;
+type Fila = { hasta: Limite; abierto: boolean; abre: Limite | null; margen: number; hor: boolean };
+const vista = (r: Fila | undefined): PlazoCita | null => (r ? { hasta: r.hasta, abierto: r.abierto, abre: r.abierto ? null : r.abre, margen: r.margen, poco: r.margen < POCO_MIN, conHorario: r.hor } : null);
+const VISTA = (hasta: string) => `select ${LIMITE_SQL(hasta, "x.tz")} as hasta, coalesce(z.abre <= now(), false) as abierto, case when z.abre is not null then ${LIMITE_SQL("z.abre", "x.tz")} end as abre,
+            coalesce(z.abiertos_min, 0) as margen, z.con_horario as hor`;
+
+/* ANTES de enviar: qué plazo tendría el negocio si se envía ahora. `i` y `m`: el día (0 = hoy) y los minutos de la hora elegida; sin ellos, todavía no la eligió. `cambia`: la cita propia
+   que se está moviendo (la solicitud conserva su envío; la confirmada mira también su hora de ahora). */
+export async function plazoAntesDeEnviar(negocio: string, i: number | null, m: number | null, cambia: { userId: string; numero: string } | null = null, c: Q = db()): Promise<PlazoCita | null> {
+  return vista((await c.query<Fila>(
+    `with x as (select b.id, coalesce(ci.timezone, 'America/New_York') as tz from businesses b left join cities ci on ci.id = b.city_id where b.id = $1),
+          h as (select case when $2::int is not null and $3::int is not null then ((now() at time zone x.tz)::date + $2::int + make_interval(mins => $3::int)) at time zone x.tz end as at from x),
+          o as (select status, scheduled_at, sent_at from operations where number = $4 and user_id = $5::uuid and business_id = $1 and kind = 'appointment')
+     ${VISTA("z.vence")}
+       from x cross join h left join o on true
+      cross join lateral plazo_cita(x.id, case when o.status = 'confirmed' then least(o.scheduled_at, h.at) else h.at end, case when o.status = 'pending' then o.sent_at else now() end) z`,
+    [negocio, i, m, cambia?.numero ?? null, cambia?.userId ?? null])).rows[0]);
+}
+/* Ya enviada: la hora límite que se guardó, si el negocio está abierto ahora y cuánto le queda abierto. Solo la solicitud viva que espera al negocio (y suya: quien llama la lee por persona). */
+export async function plazoDeSolicitud(opId: string, c: Q = db()): Promise<PlazoCita | null> {
+  return vista((await c.query<Fila>(
+    `with x as (select o.business_id as id, o.respond_by, coalesce(ci.timezone, 'America/New_York') as tz from operations o left join cities ci on ci.id = o.city_id
+                 where o.id = $1::bigint and o.kind = 'appointment' and o.status = 'pending' and o.respond_by is not null and coalesce(o.status_detail, '') <> 'seg')
+     ${VISTA("x.respond_by")} from x cross join lateral plazo_negocio(x.id, now(), 1, x.respond_by, null, true) z`, [opId])).rows[0]);
+}
+
+/* El plazo de una visita o una prueba de manejo (lib/visitas-inm.ts): las horas de Configuración con el local abierto y nunca después de una hora antes. ok: queda más de media hora para contestar. */
+export async function plazoVisita(c: Q, negocio: string, hora: string): Promise<{ rb: string; abre: string | null; ok: boolean }> {
+  return (await c.query<{ rb: string; abre: string | null; ok: boolean }>(
+    `select vence::text as rb, abre::text as abre, vence > now() + interval '30 minutes' as ok from plazo_negocio($1, now(), cfg_int('vis_responder_h') * 60, $2::timestamptz - interval '1 hour')`, [negocio, hora])).rows[0]!;
+}

@@ -3,6 +3,7 @@ import { mismoOrigen, yo } from "@/lib/cuenta";
 import { ENTORNO } from "@/lib/entorno";
 import { alertaDe, alertaHora, avisarCitaNueva, enviarCita, horasCita, idCita, proximas, type CitaIn } from "@/lib/citas";
 import { avisarCambioPedido } from "@/lib/citas-flujo";
+import { plazoAntesDeEnviar, type PlazoCita } from "@/lib/plazo-negocio";
 
 /* Pedir hora desde la ficha (pestaña Servicios → hoja → Booking). Ver las horas no pide cuenta; enviar sí. El servidor
    recalcula precio, duración, depósito y si la hora sigue libre: el cliente solo muestra. */
@@ -23,6 +24,16 @@ export async function horasDeCita(negocio: string, q: { svc: string; opts: Recor
   let sin: string | null = null;
   if (typeof cambiar === "string" && /^C-\d{1,10}$/.test(cambiar)) { const u = await yo(); if (u) sin = await idCita(u.id, cambiar); }
   return horasCita(negocio, limpio(q), sin);
+}
+
+/* 23 dic (Hogar H-1b, regla 6) · Hasta cuándo contestaría el negocio si se envía ahora, cuándo abre y si quizá no alcance a confirmar: para decirlo ANTES de enviar, en las cinco categorías que
+   dan citas. i y m: el día (0 = hoy) y los minutos de la hora elegida; sin ellos, todavía no la eligió. `cambiar`: la cita propia que se está moviendo. */
+// solo lectura
+export async function plazoDeCita(negocio: string, i?: number | null, m?: number | null, cambiar?: string | null): Promise<PlazoCita | null> {
+  if (typeof negocio !== "string" || !ID.test(negocio)) return null;
+  const dia = Number(i), min = Number(m), hora = i != null && m != null && Number.isInteger(dia) && dia >= 0 && dia <= 60 && Number.isInteger(min) && min >= 0 && min < 1440;
+  const u = typeof cambiar === "string" && /^C-\d{1,10}$/.test(cambiar) ? await yo() : null;
+  return plazoAntesDeEnviar(negocio, hora ? dia : null, hora ? min : null, u ? { userId: u.id, numero: cambiar! } : null);
 }
 
 // solo lectura

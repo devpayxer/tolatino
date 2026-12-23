@@ -96,7 +96,8 @@ const limpiar = () => {
   await m.getByText('PENDIENTE DE CONFIRMAR').waitFor(); ok(!!(await vis(m.getByText('Solicitud enviada').first())), `${n1}: Solicitud enviada · pendiente de confirmar`);
   ok(sql(`select status || '|' || deposit_cents || '|' || total_cents || '|' || (member_id = ${LUIS}) || '|' || to_char(scheduled_at at time zone 'America/New_York', 'HH24:MI') || '|' || buffer_min from operations where number = '${n1}'`) === 'pending|1000|2800|true|11:00|5', 'cita guardada: pendiente, $10 de $28, con Luis, 11:00, 5 min entre citas');
   ok(sql(`select kind || '|' || status || '|' || amount_cents || '|' || fee_cents from payments where operation_id = (select id from operations where number = '${n1}')`) === 'deposit|held|1000|80', 'depósito retenido $10, comisión 8 % ($0.80)');
-  ok(sql(`select round(extract(epoch from respond_by - sent_at) / 3600)::int from operations where number = '${n1}'`) === '2', 'vence a las 2 h');
+  // 23 dic · Las 2 horas cuentan con el local abierto (docs/diseno/plan/plazo-del-negocio.md): de noche vence después de abrir. La cuenta con hora fija: plazo-negocio.cjs.
+  ok(sql(`select (abs(extract(epoch from o.respond_by - z.vence)) < 5 and o.answer_from is not null and o.respond_by >= o.sent_at + interval '2 hours')::text || '|' || z.con_horario from operations o cross join lateral plazo_cita(o.business_id, o.scheduled_at, o.sent_at, o.sent_at, o.sent_at) z where o.number = '${n1}'`) === 'true|true', 'vence tras 2 horas con el local abierto');
   ok(sql(`select count(*) from notifications n join users u on u.id = n.user_id where u.phone = '+15705550166' and n.tpl = 'biz_cita' and n.ref_id = '${n1}'`) === '1', 'aviso a Luis: nueva solicitud de cita');
   ok(sql(`select customer_note from operations where number = '${n1}'`) === 'Fade bajo, dejar largo arriba', 'nota guardada');
   await m.screenshot({ path: OUT + 'b7-estado-m.png', fullPage: true });
