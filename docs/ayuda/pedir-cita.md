@@ -43,7 +43,7 @@ El negocio tiene sus horas para contestar **con el local abierto** (no cuenta de
 - Poco margen antes de tu cita: «Puede que {negocio} no alcance a confirmarte antes de tu cita. Si no contesta, la solicitud vence y no se cobra nada.»
 - Si no contesta: «{negocio} no contestó a tiempo.»
 
-**Para el negocio:** el plazo se elige en el panel, en Citas («Plazo para contestar una cita», de 1 a 48 h con el local abierto); los avisos dicen «Contesta antes de …» y, si llegaron solicitudes mientras no contaba, sale un solo aviso al abrir.
+**Para el negocio:** el plazo se elige en el panel, en Citas («Plazo para contestar una cita», de 1 a 48 h). Menos de 24 h cuentan solo con el local abierto; 24 y 48 h son de reloj, y siempre con al menos 4 h con el local abierto. Si después cambias el plazo, lo que ya te pidieron conserva el suyo. Los avisos dicen «Contesta antes de …» y, si llegaron solicitudes mientras no contaba, sale un solo aviso al abrir.
 
 ## Preguntas frecuentes
 **¿Cuándo me cobran el depósito?** Al enviar la solicitud; se descuenta del total. Si no se confirma, vuelve a tu tarjeta.
@@ -92,7 +92,7 @@ The business has its hours to reply **while it is open** (10 PM to 7 AM do not c
 - Little time before your appointment: “{business} may not be able to confirm before your appointment. If there is no reply, the request expires and nothing is charged.”
 - No reply: “{business} did not reply in time.”
 
-**For the business:** the deadline is set in the panel under Bookings (1 to 48 h while open); notices say “Reply before …” and, for requests that arrived while it was not counting, one notice goes out at opening.
+**For the business:** the deadline is set in the panel under Bookings (1 to 48 h). Less than 24 h only counts while you are open; 24 and 48 h are clock hours, and always include at least 4 h while open. If you change the deadline later, requests you already have keep theirs. Notices say “Reply before …” and, for requests that arrived while it was not counting, one notice goes out at opening.
 
 ### FAQ
 **When is my deposit charged?** When you send the request; it is deducted from the total. If it isn't confirmed, it goes back to your card.
