@@ -82,7 +82,7 @@ const HOY = `((now() at time zone 'America/New_York') - interval '6 hours')::dat
     ok(o.d === 'por_aclarar' && o.det.duda_vence && o.pay === 'captured', 'con depósito: queda por aclarar y el dinero no se mueve');
     ok(de(av, 'noche_duda').length === 1 && de(av, 'biz_noche_duda').length === 1 && !de(av, 'noche_done').length, 'se pregunta a los dos, y no sale «buena noche»');
     [, av] = await abre(d1); ok(!av.length, 'otra pasada no vuelve a preguntar');
-    ok((await N.nocheHoy(B)).dudas.some((z) => z.num === d1.num), 'sale en el panel del local');
+    ok((await N.nocheHoy(B)).dudas.some((z) => z.numero === d1.num), 'sale en el panel del local');
     const otro = await A.usuario('OtroNoche');
     ok(!(await N.aclararNoche({ usuario: otro }, d1.num, true, otro)).ok && (await lee(d1)).det.fue_cli === undefined, 'otra persona no puede contestar');
     ok((await N.aclararNoche({ usuario: u }, d1.num, true, u)).ok && (await lee(d1)).d === 'por_aclarar', 'contesta el cliente: se espera al local');
