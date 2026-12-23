@@ -24,7 +24,7 @@ function tagDe(c: Ctx, x: FilaNoche): [string, string] {
   const { E2 } = c;
   if (x.st === "pending") return [x.resp != null ? E2(`RESPONDE EN ${x.resp} MIN`, `REPLY IN ${x.resp} MIN`) : E2("VENCE", "EXPIRES"), "action"];
   if (x.st === "change_proposed") return [E2("ESPERA AL CLIENTE", "AWAITING CLIENT"), "ink"];
-  if (x.st === "done") return x.detalle === "noid" ? [E2("SIN IDENTIFICACIÓN", "NO ID"), "danger"] : x.detalle === "nollegaron" ? [E2("NO LLEGARON", "NO-SHOW"), "neutral"] : x.detalle === "por_aclarar" ? (x.fueNeg == null ? [E2("¿LLEGARON?", "DID THEY ARRIVE?"), "action"] : [E2("ESPERA AL CLIENTE", "AWAITING CLIENT"), "ink"]) : x.detalle === "en_ayuda" ? [E2("EN REVISIÓN", "UNDER REVIEW"), "ink"] : [E2("CERRADA", "CLOSED"), "neutral"];
+  if (x.st === "done") return x.detalle === "noid" ? [E2("SIN IDENTIFICACIÓN", "NO ID"), "danger"] : x.detalle === "nollegaron" ? [E2("NO LLEGARON", "NO-SHOW"), "neutral"] : x.detalle === "por_aclarar" ? (x.fueNeg == null ? [E2("¿LLEGARON?", "DID THEY ARRIVE?"), "action"] : [E2("ESPERA AL CLIENTE", "AWAITING CLIENT"), "ink"]) : x.detalle === "en_ayuda" ? [E2("EN REVISIÓN", "UNDER REVIEW"), "ink"] : x.detalle === "resuelta" ? [E2("RESUELTA", "RESOLVED"), "neutral"] : [E2("CERRADA", "CLOSED"), "neutral"];
   if (x.llego || (x.inN ?? 0) > 0) return [x.k === "lista" ? E2(`ENTRARON ${x.inN} DE ${x.pax}`, `${x.inN} OF ${x.pax} IN`) : E2("LLEGARON", "ARRIVED"), "signal"];
   return [E2("CONFIRMADA", "CONFIRMED"), "signal"];
 }
@@ -87,7 +87,7 @@ export function nocheDetalle(c: Ctx): Sec {
         : r?.cobro === "retenido" ? E2("Confirmada: le llegó su código. El depósito sigue retenido, todavía no se cobró.", "Confirmed: they got their code. The deposit is still held, not charged yet.")
         : r?.cobro === "nosepudo" ? E2("Confirmada: le llegó su código. El depósito no se pudo cobrar.", "Confirmed: they got their code. The deposit could not be charged.") : E2("Confirmada: le llegó su código.", "Confirmed: they got their code.")) },
       { l: E2("Otra hora", "Another time"), v: "secondary", icon: "clock", off: c.pending || !x.slots.length, onClick: () => c.setUi({ nOtra: otra ? null : x.numero }) },
-      { l: E2("No hay mesa", "No table"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.run(() => nocheResponder(c.d.id, x.numero, "nohay"), (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : E2("Listo: el cliente sabe y se liberó su depósito.", "Done: the client knows and the deposit was released."))) }] });
+      { l: E2("No hay mesa", "No table"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.run(() => nocheResponder(c.d.id, x.numero, "nohay"), (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : E2("Listo: el cliente sabe y no se cobra nada.", "Done: the client knows and nothing is charged."))) }] });
     if (otra) out.push({ type: "chips", k: E2("¿A QUÉ HORA SÍ TIENES MESA?", "WHAT TIME DO YOU HAVE A TABLE?"), help: E2("EL CLIENTE TIENE 30 MIN PARA ACEPTAR", "THE CLIENT HAS 30 MIN TO ACCEPT"),
       items: x.slots.map((m) => ({ l: hNoche(m), v: "filter", onClick: () => c.run(() => nocheResponder(c.d.id, x.numero, "otra", m), E2(`Propusiste las ${hNoche(m)}.`, `You proposed ${hNoche(m)}.`), () => c.setUi({ nOtra: null })) })) });
   }
@@ -97,7 +97,7 @@ export function nocheDetalle(c: Ctx): Sec {
       const yaPuede = x.nowN >= x.llega + x.hold, yaHora = x.nowN >= x.llega;
       out.push({ type: "acts", items: [
         { l: E2("Llegaron", "They arrived"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => nocheMarcar(c.d.id, x.numero, "llegaron"), E2("Listo: llegaron.", "Done: they arrived.")) },
-        { l: E2("No llegaron", "No-show"), v: "secondary", icon: "clock", off: c.pending || !yaPuede, onClick: () => c.run(() => nocheMarcar(c.d.id, x.numero, "nollegaron"), E2("Marcada: no llegaron. El depósito se queda contigo.", "Marked: no-show. You keep the deposit.")) },
+        { l: E2("No llegaron", "No-show"), v: "secondary", icon: "clock", off: c.pending || !yaPuede, onClick: () => c.run(() => nocheMarcar(c.d.id, x.numero, "nollegaron"), x.dep && x.pay === "captured" ? E2("Marcada: no llegaron. El depósito se queda contigo.", "Marked: no-show. You keep the deposit.") : E2("Marcada: no llegaron.", "Marked: no-show.")) },
         { l: E2("No entró: sin identificación", "Turned away: no ID"), v: "ghost", icon: "warning", off: c.pending || !yaHora, onClick: () => c.run(() => nocheMarcar(c.d.id, x.numero, "noid"), E2("Marcada: no entró sin identificación.", "Marked: turned away without ID.")) }] });
       if (!yaPuede) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`«No llegaron» se puede marcar desde las ${hNoche(x.llega + x.hold)} (su mesa se guarda ${x.hold} min).${yaHora ? "" : ` «Sin identificación», desde las ${hNoche(x.llega)}.`}`, `“No-show” can be marked from ${hNoche(x.llega + x.hold)} (the table is held ${x.hold} min).${yaHora ? "" : ` “No ID”, from ${hNoche(x.llega)}.`}`) });
     }
@@ -110,7 +110,8 @@ export function nocheDetalle(c: Ctx): Sec {
       { l: E2("Sí llegaron", "They arrived"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => nocheAclarar(c.d.id, x.numero, true), E2("Listo: quedó tu respuesta.", "Done: your answer is saved.")) },
       { l: E2("No llegaron", "No-show"), v: "secondary", icon: "clock", off: c.pending, onClick: () => c.run(() => nocheAclarar(c.d.id, x.numero, false), E2("Listo: quedó tu respuesta.", "Done: your answer is saved.")) }] });
   }
-  if (x.detalle === "nadie_dijo") out.push({ type: "note", tone: "ink", icon: "clock", t: E2("Nadie dijo si llegaron a tiempo: el depósito vuelve al cliente.", "Nobody said in time whether they arrived: the deposit goes back to the customer.") });
+  if (x.detalle === "nadie_dijo") out.push({ type: "note", tone: "ink", icon: "clock", t: x.pay === "refunded" || x.pay === "released" ? E2("Nadie dijo a tiempo si llegaron: el depósito volvió al cliente.", "Nobody said in time whether they arrived: the deposit went back to the customer.") : E2("Nadie dijo a tiempo si llegaron: pedimos que el depósito vuelva al cliente.", "Nobody said in time whether they arrived: we are requesting that the deposit go back to the customer.") });
+  if (x.detalle === "resuelta") out.push({ type: "note", tone: "ink", icon: "check", t: E2(`El equipo de To’Latino ya decidió este caso. El depósito: ${pay}.`, `The To’Latino team has decided this case. The deposit: ${pay}.`) });
   if (x.detalle === "en_ayuda") out.push({ type: "note", tone: "ink", icon: "help", t: E2("No quedó claro si llegaron: lo revisa el equipo de To’Latino. El depósito sigue como está hasta entonces.", "It is not clear whether they arrived: the To’Latino team is reviewing it. The deposit stays as it is until then.") });
   if (x.st === "confirmed" && !lista && !x.llego) {
     const k = `ncx:${x.numero}`, mot = (ui[k] as string | undefined) ?? null;
@@ -130,7 +131,7 @@ export function nocheDetalle(c: Ctx): Sec {
   return { blocks: out, ed: null };
 }
 function verbo(k: string, es: boolean) {
-  const V: Record<string, [string, string]> = { night_list: ["Se anotó en la lista", "Joined the list"], night_sent: ["Pidió la mesa", "Requested the table"], night_ok: ["Confirmaste", "You confirmed"], night_no: ["No había mesa", "No table"],
+  const V: Record<string, [string, string]> = { night_said: ["El cliente contestó", "The customer answered"], night_biz_said: ["Contestaste", "You answered"], night_list: ["Se anotó en la lista", "Joined the list"], night_sent: ["Pidió la mesa", "Requested the table"], night_ok: ["Confirmaste", "You confirmed"], night_no: ["No había mesa", "No table"],
     night_alt: ["Propusiste otra hora", "You proposed another time"], alt_accepted: ["Aceptó la otra hora", "Accepted the other time"], alt_declined: ["No le sirvió la otra hora", "The other time did not work"],
     night_exp: ["Venció sin respuesta", "Expired without reply"], night_cx: ["Canceló", "Cancelled"], night_cx_kept: ["Canceló después del corte", "Cancelled after the cutoff"], night_biz_cx: ["Cancelaste", "You cancelled"],
     night_in: ["Entraron", "Got in"], night_noshow: ["No llegaron", "No-show"], night_noid: ["No entró: sin identificación", "Turned away: no ID"], cancelled: ["Cancelada", "Cancelled"],

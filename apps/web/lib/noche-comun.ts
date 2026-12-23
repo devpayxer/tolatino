@@ -141,7 +141,7 @@ export function nocheCorta(fecha: string, es: boolean): string {
 /* ── No-1 · Las cuentas de una mesa (noche-completa.md §1 D1, D5, D7 y §4) ── Las leen el servidor, el cliente y el panel: una sola cuenta, sin acceso a la base. */
 type Despues = { min: number; cents: number } | null;
 /* Lo que se paga en el local por una mesa, dicho igual antes de enviar (Reservar) y después (la copia guardada). `cov`: true = el cover va dentro del mínimo, false = aparte;
-   sin él (reservas de antes) no se dice nada del cover. Una mesa por hora sin precio guardado lo dice así: nunca «Sin mínimo». */
+   sin él (el local no lo ha dicho, o una reserva de antes) no se dice nada del cover ni se suma. Una mesa por hora sin precio guardado lo dice así: nunca «Sin mínimo». */
 export type MesaCuenta = { gratis: boolean; hr: boolean; cents: number | null; cover: number; after: Despues; llega: number | null; cov?: boolean; pax: number };
 export function mesaPuertaL(m: MesaCuenta, es: boolean): string {
   if (m.gratis) return mesaGratisL(m.cover, m.after, m.llega, es);
@@ -157,7 +157,7 @@ export type FilaCuenta = { k: Bi; v: string };
 export type CuentaNoche = { filas: FilaCuenta[]; total: number | null; resta: number | null; pie: Bi };
 export const PIE_CUENTA: Bi = { es: "Aproximado: no incluye impuesto ni propina. Se paga en el local.", en: "Approximate: tax and tip are not included. Paid at the venue." };
 export function cuentaNoche(m: MesaCuenta, pagado: number): CuentaNoche {
-  const c = coverAl(m.cover, m.after, m.llega), aparte = m.cov === true ? 0 : c * m.pax, min = m.gratis || m.hr ? 0 : m.cents ?? 0, filas: FilaCuenta[] = [];
+  const c = coverAl(m.cover, m.after, m.llega), aparte = m.cov === false ? c * m.pax : 0, min = m.gratis || m.hr ? 0 : m.cents ?? 0, filas: FilaCuenta[] = [];
   if (m.hr) filas.push({ k: { es: "Por hora", en: "Per hour" }, v: m.cents ? usdN(m.cents) : "—" });
   else if (min) filas.push({ k: { es: "Mínimo en consumo", en: "Minimum spend" }, v: usdN(min) });
   if (c && m.cov === true) filas.push({ k: { es: "Cover incluido", en: "Cover included" }, v: usdN(0) });

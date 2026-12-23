@@ -22,6 +22,7 @@ const HOY = `((now() at time zone 'America/New_York') - interval '6 hours')::dat
     ok(/cover aparte: \$10 por persona/.test(M.mesaPuertaL(m(), true)) && /cover va incluido/.test(M.mesaPuertaL(m({ cov: true }), true)), 'D7 · el cover, aparte o incluido');
     let q = M.cuentaNoche(m(), 5000);
     ok(q.total === 34000 && q.resta === 29000 && /no incluye impuesto ni propina/.test(q.pie.es) && /tax and tip are not included/.test(q.pie.en), 'D7 · $300 + 4 × $10 − $50 = $290, sin impuesto ni propina');
+    q = M.cuentaNoche(m({ cov: undefined }), 0); ok(q.total === 30000 && !/cover/i.test(JSON.stringify(q)) && !/cover/i.test(M.mesaPuertaL(m({ cov: undefined }), true)), 'D7 · si el local no lo dijo, del cover no se dice nada');
     q = M.cuentaNoche(m({ cov: true }), 5000); ok(q.total === 30000 && q.resta === 25000, 'D7 · con el cover incluido no se suma');
     q = M.cuentaNoche(m({ after: { min: 540, cents: 2000 } }), 0); ok(q.total === 38000, 'D7 · llegando después de la hora, el cover de esa hora');
     q = M.cuentaNoche(m({ hr: true, cents: 5000 }), 0); ok(q.total === null && q.resta === null, 'D7 · por hora no hay total');
@@ -35,6 +36,8 @@ const HOY = `((now() at time zone 'America/New_York') - interval '6 hours')::dat
       && !M.coverSube({ cover: 1000, after: { min: 660, cents: 2000 } }, { cover: 1000, after: null }) && !M.coverSube({ cover: 1000, after: null }, { cover: 1000, after: null }), 'cover · sube también por «después de» o si empieza antes; bajar o quedar igual no avisa');
 
     const u = await A.usuario('CuentasNoche'), B = await A.negocio('nq', 'NEG-NOCHE', 'Prueba cuentas noche');
+    const articulo = async () => (await q1(`insert into items (business_id, module, name, price_cents, svc_kind, sell, status, svc_attrs, deposit_cents) values ($1, 'svc', '{"es":"Mesa cuentas","en":"Tab table"}', 30000, 'mesa', true, 'live', '{"pax":10,"tables":40}'::jsonb, 5000) returning id::text`, [B])).id;
+    const IT = await articulo();
     let cod = 2000;
     // llega: minutos desde ahora. noche: días desde esta noche (−1 = anoche).
     const mesa = async ({ llega = 120, noche = 0, st = 'pending', dep = 5000, pay = 'held', det = {}, k = 'mesa' } = {}) => {
@@ -43,7 +46,7 @@ const HOY = `((now() at time zone 'America/New_York') - interval '6 hours')::dat
           values ($1, 'night', 'hzl', $2, $3, $4, ${HOY} + $5::int, 4,
                   $6::jsonb || jsonb_build_object('arrive', (extract(epoch from (now() at time zone 'America/New_York') - (${HOY} + time '12:00')) / 60)::int + $7::int), 0, 0, $8, 'app', $9, gen_random_uuid(), true, $10,
                   case when $4 = 'confirmed' then now() end, case when $4 = 'pending' then now() + interval '30 minutes' end) returning id::text`,
-        [num, B, u, st, noche, JSON.stringify({ k, hold: 30, cut: -2000, cover_cents: 1000, after: null, svc: { es: 'Mesa cuentas', en: 'Tab table' }, ...det }), llega, dep, dep ? pay : null, String(++cod)])).id;
+        [num, B, u, st, noche, JSON.stringify({ k, item: IT, hold: 30, cut: -2000, cover_cents: 1000, after: null, svc: { es: 'Mesa cuentas', en: 'Tab table' }, ...det }), llega, dep, dep ? pay : null, String(++cod)])).id;
       if (dep) { await A.retencion(op, u, B, dep); if (pay !== 'held') await db.query(`update payments set status = $2, captured_at = now() where operation_id = $1::bigint`, [op, pay]); }
       return { num, op };
     };
@@ -86,14 +89,21 @@ const HOY = `((now() at time zone 'America/New_York') - interval '6 hours')::dat
     const otro = await A.usuario('OtroNoche');
     ok(!(await N.aclararNoche({ usuario: otro }, d1.num, true, otro)).ok && (await lee(d1)).det.fue_cli === undefined, 'otra persona no puede contestar');
     ok((await N.aclararNoche({ usuario: u }, d1.num, true, u)).ok && (await lee(d1)).d === 'por_aclarar', 'contesta el cliente: se espera al local');
+    const delLocal = JSON.stringify([await N.nochePanel(B, d1.num), (await N.nocheHoy(B)).dudas]);
+    ok(!/night_said|fue_cli|dijo que s/.test(delLocal), 'el local no recibe la respuesta del cliente mientras falta la suya (ni en los datos de la página)');
+    ok(/night_said/.test(JSON.stringify(await N.nocheVista(u, d1.num))), 'el cliente sí ve la suya');
+    const d0 = await vieja(); await abre(d0); await N.aclararNoche({ negocio: B }, d0.num, false, u);
+    ok(!/night_biz_said|fue_neg|no llegaron/.test(JSON.stringify(await N.nocheVista(u, d0.num))), 'el cliente no recibe la del local');
     ok(!(await N.aclararNoche({ usuario: u }, d1.num, false, u)).ok && (await lee(d1)).det.fue_cli === true, 'la respuesta no se cambia');
     [r, av] = await desde(() => N.aclararNoche({ negocio: B }, d1.num, true, u)); o = await lee(d1);
+    ok(/va a tu cuenta/.test(de(av, 'noche_duda_fin')[0]?.[3].dinero.es) && /\$50 se cobró y va a su cuenta/.test(de(av, 'biz_noche_duda_fin')[0]?.[3].dinero.es), 'los dos avisos dicen el mismo destino del depósito');
     ok(r.ok && o.d === 'entro' && o.pay === 'captured' && de(av, 'noche_duda_fin').length === 1 && de(av, 'biz_noche_duda_fin').length === 1, 'los dos dicen que sí: entró, el depósito es del local, un aviso a cada uno');
     const d2 = await vieja(); await abre(d2); await N.aclararNoche({ usuario: u }, d2.num, false, u); await N.aclararNoche({ negocio: B }, d2.num, false, u);
     o = await lee(d2); ok(o.d === 'nollegaron' && o.pay === 'captured', 'los dos dicen que no: no llegó, el depósito es del local');
     const d3 = await vieja(); await abre(d3); await N.aclararNoche({ negocio: B }, d3.num, false, u);
     [, av] = await desde(() => N.aclararNoche({ usuario: u }, d3.num, true, u)); o = await lee(d3);
-    const h = await q1(`select h.id::text, h.status as st, (select count(*)::int from queue_items i where i.subject_kind = 'help_request' and i.subject_id = h.id::text) as cola from help_requests h where h.operation_id = $1::bigint`, [d3.op]);
+    const ayuda = (x) => q1(`select h.id::text, h.status as st, (select count(*)::int from queue_items i where i.subject_kind = 'help_request' and i.subject_id = h.id::text and i.status = 'open') as cola from help_requests h where h.operation_id = $1::bigint`, [x.op]);
+    const h = await ayuda(d3);
     ok(o.d === 'en_ayuda' && o.pay === 'captured' && h?.st === 'escalated' && h.cola === 1, `dicen cosas distintas: caso abierto con el equipo, dinero quieto (${o.d}, ${h?.st}, ${h?.cola})`);
     ok(de(av, 'noche_duda_ayuda').length === 1 && de(av, 'biz_noche_duda_ayuda').length === 1, 'y un aviso a cada uno');
     const d4 = await vieja(); await abre(d4); await abre(d4); ok((await lee(d4)).d === 'por_aclarar', 'antes del plazo no se decide nada');
@@ -109,6 +119,62 @@ const HOY = `((now() at time zone 'America/New_York') - interval '6 hours')::dat
     await db.query(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, body) values ('H-' || nextval('help_request_number_seq'), $1::bigint, $2, 'hzl', $3, 'otro', 'avisar', 'Prueba')`, [d6.op, B, u]);
     await vence(d6); await barrer(d6); o = await lee(d6);
     ok(o.d === 'en_ayuda' && o.pay === 'captured', 'con una Ayuda ya abierta el dinero no se mueve solo');
+    let y = await ayuda(d6); ok(y.st === 'escalated' && y.cola === 1, 'y esa Ayuda pasa a la cola del equipo');
+    const resuelve = (x) => db.query(`update help_requests set status = 'resolved', resolved_at = now(), closed_by = 'admin', resolution = 'Prueba' where operation_id = $1::bigint`, [x.op]);
+    await resuelve(d6); await barrer(d6);
+    ok((await lee(d6)).d === 'resuelta' && (await N.nocheVista(u, d6.num)).detalle === 'resuelta' && (await N.nochePanel(B, d6.num)).detalle === 'resuelta', 'el equipo la resuelve: nadie la ve ya en revisión');
+    const pide = (x, st) => db.query(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, body, status) values ('H-' || nextval('help_request_number_seq'), $1::bigint, $2, 'hzl', $3, 'otro', 'avisar', 'Prueba', $4)`, [x.op, B, u, st]);
+    const d7 = await vieja(); await pide(d7, 'resolved'); await abre(d7); await vence(d7); await barrer(d7); o = await lee(d7);
+    ok(o.d === 'nadie_dijo' && o.pay === 'refunded', 'una Ayuda ya resuelta no detiene la devolución');
+    const d8 = await vieja(); await pide(d8, 'resolved'); await abre(d8); await N.aclararNoche({ usuario: u }, d8.num, true, u); await N.aclararNoche({ negocio: B }, d8.num, false, u); y = await ayuda(d8);
+    ok((await lee(d8)).d === 'en_ayuda' && y.st === 'escalated' && y.cola === 1, 'si dicen cosas distintas y había una resuelta, se abre otra vez y queda en la cola');
+
+    console.log('Con el depósito solo retenido');
+    const repara = () => A.cobros.repararPagos(B).catch((e) => console.log(`    (repararPagos: ${String(e.message).slice(0, 120)})`));
+    const cobro = async (x) => (await q1(`select status as st from payments where operation_id = $1::bigint`, [x.op])).st;
+    const e1 = await vieja({ pay: 'held' }), e2 = await vieja({ pay: 'held' }), e3 = await vieja({ pay: 'held' }); await abre(e1); await abre(e2); await abre(e3);
+    await repara(); ok(await cobro(e1) === 'held', 'por aclarar: el barrido no la cobra ni la suelta');
+    const liberar = P.liberar; P.liberar = async () => ({ ok: false, codigo: 'api_error' });
+    await vence(e1); [, av] = await desde(() => barrer(e1)); o = await lee(e1);
+    ok(o.d === 'nadie_dijo' && o.det.duda_dev == null && !de(av, 'noche_duda_nadie').length, 'si la pasarela no la suelta, no se da por hecho ni se avisa');
+    P.liberar = liberar; await repara(); ok(await cobro(e1) === 'released', 'el barrido la suelta: nunca la cobra');
+    [, av] = await desde(() => barrer(e1));
+    ok((await lee(e1)).det.duda_dev === 'liberada' && de(av, 'noche_duda_nadie').length === 1, 'y entonces se avisa, una vez');
+    P.liberar = async () => ({ ok: false, codigo: 'cobrada', cobrado: 5000 });
+    await vence(e2); await barrer(e2); P.liberar = liberar; await barrer(e2); o = await lee(e2);
+    ok(o.d === 'nadie_dijo' && await cobro(e2) !== 'captured', `si la pasarela ya la había cobrado, se devuelve (${await cobro(e2)})`);
+    await N.aclararNoche({ usuario: u }, e3.num, true, u); await N.aclararNoche({ negocio: B }, e3.num, false, u); await repara();
+    ok(await cobro(e3) === 'held' && (await lee(e3)).d === 'en_ayuda', 'en revisión: tampoco se cobra');
+    await resuelve(e3); await barrer(e3); await repara(); ok(await cobro(e3) === 'captured', 'resuelta sin monto: se cobra para el local');
+    const e4 = await vieja({ pay: 'held' }); await abre(e4); await db.query(`update operations set status_detail = 'resuelta', details = details || '{"a_favor":"cliente"}'::jsonb where id = $1::bigint`, [e4.op]); await repara();
+    ok(await cobro(e4) === 'released', 'resuelta a favor del cliente: se suelta');
+
+    console.log('«Entraron 0»');
+    const c0 = async (min) => { const x = await vieja(); await db.query(`update operations o set details = o.details || jsonb_build_object('in_n', 0, 'llego', false, 'in_at', (o.night_date + time '12:00' + make_interval(mins => (o.details->>'arrive')::int + $2::int)) at time zone 'America/New_York') where id = $1::bigint`, [x.op, min]); const [, w] = await abre(x); return [await lee(x), w]; };
+    let [z, w] = await c0(40); ok(z.d === 'nollegaron' && de(w, 'noche_nollego').length === 1 && !de(w, 'noche_duda').length, 'pasado lo que se guarda la mesa: el local la marcó, no se pregunta');
+    [z] = await c0(5); ok(z.d === 'por_aclarar', 'antes de esa hora no dice que no llegaron: se pregunta');
+
+    console.log('Local suspendido');
+    const s2 = await vieja(); await abre(s2); await db.query(`update businesses set status = 'suspended' where id = $1`, [B]);
+    const hoyS = await N.nocheHoy(B); r = await N.aclararNoche({ negocio: B }, s2.num, true, u); const pS = await N.nochePanel(B, s2.num);
+    await db.query(`update businesses set status = 'active' where id = $1`, [B]);
+    ok(hoyS.dudas.some((q) => q.numero === s2.num) && !hoyS.mesas.length && r.ok && pS?.fueNeg === true, 've la mesa sin marcar y puede contestar');
+
+    console.log('S-46');
+    const poner = (id, st) => db.query(`update items set status = $2 where id = $1::bigint`, [id, st]);
+    const I2 = await articulo(), v1 = await mesa({ det: { item: I2 } }), v2 = await mesa({ det: { item: I2 } });
+    await db.query(`update operations set status = 'change_proposed' where id = $1::bigint`, [v2.op]);
+    await A.propuesta(v2.op, u, new Date(Date.now() + 18e5).toISOString(), { m: 700 });
+    await poner(I2, 'hidden');
+    const r1 = await N.responderMesa(B, v1.num, 'confirmar', u), rc = await N.nocheCliente(u, v2.num, 'aceptar');
+    ok(!r1.ok && r1.msg.es && r1.msg.en && (await lee(v1)).st === 'pending' && await cobro(v1) === 'held', 'el local: no, y nada se escribió');
+    ok(!rc.ok && rc.msg.es && rc.msg.en && (await lee(v2)).st === 'change_proposed' && await cobro(v2) === 'held', 'el cliente: no, y nada se escribió');
+    // A la vez: quien cambia el artículo primero manda.
+    await poner(I2, 'live'); const cx = await db.connect(); await cx.query('begin'); await cx.query(`update items set status = 'hidden' where id = $1::bigint`, [I2]);
+    const espera = N.responderMesa(B, v1.num, 'confirmar', u); await new Promise((k) => setTimeout(k, 400)); await cx.query('commit'); cx.release();
+    ok(!(await espera).ok && (await lee(v1)).st === 'pending', 'dos a la vez: espera y no');
+    ok((await N.responderMesa(B, v1.num, 'nohay', u)).ok, '«No hay mesa» sigue valiendo');
+    await poner(I2, 'live'); ok((await N.nocheCliente(u, v2.num, 'aceptar')).ok && (await lee(v2)).st === 'confirmed', 'vigente: se confirma');
     const tarde = await N.aclararNoche({ negocio: B }, d4.num, true, u); ok(!tarde.ok, 'contestar después de cerrada se rechaza');
 
     console.log('El aviso del cover');
@@ -126,9 +192,11 @@ const HOY = `((now() at time zone 'America/New_York') - interval '6 hours')::dat
     L = await covers(() => pon(1500, 660, 2500));
     ok(L.length === todas && /\$25 después de las/.test(L[0][3].cover.es) && /\$25 after/.test(L[0][3].cover.en), 'sube solo lo de «después de»: también avisa');
     ok(!(await covers(() => pon(1000, null, null))).length, 'si baja, no avisa');
+    await db.query(`update operations set details = details || '{"cover_cents":3000}'::jsonb where business_id = $1 and kind = 'night' and status = any('{pending,change_proposed,confirmed}')`, [B]);
+    ok(!(await covers(() => pon(2000, null, null))).length, 'a quien ya copió un cover mayor no se le dice que subió');
 
-    const T = (await db.query(`select key, body from notif_templates where key like '%noche_duda%' or key = 'noche_cover'`)).rows;
-    ok(T.length === 9 && T.every((x) => x.body.es && x.body.en) && !/Esta noche/.test(T.find((x) => x.key === 'noche_cover').body.es), 'las plantillas existen en ES/EN y la del cover vale para cualquier noche');
+    const T = (await db.query(`select key, body from notif_templates where key like '%noche_duda%' or key in ('noche_cover', 'biz_noche_alt_ok_dinero')`)).rows;
+    ok(T.length === 10 && T.every((x) => x.body.es && x.body.en) && !/Esta noche/.test(T.find((x) => x.key === 'noche_cover').body.es), 'las plantillas existen en ES/EN y la del cover vale para cualquier noche');
   } catch (x) { A.fallo(x); }
   await A.cerrar('noche-cuentas');
 })();
