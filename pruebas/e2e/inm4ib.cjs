@@ -52,7 +52,7 @@ const cuota = (precio, pct) => {
   let f = fv(); ok(/rentar/.test(f) && /sinssn/.test(f) && /itin/.test(f) && /mascotas/.test(f) && /\bs8\b/.test(f) && /visita/.test(f) && /\besp\b/.test(f) && /y10/.test(f), `filtros derivados (esp y y10 se conservan): ${f}`);
   ok(tj().eta?.es === '4 propiedades disponibles' && tj().fee?.es === 'Para mudarte: primer mes + depósito, sin cargos extra', `tarjeta: ${tj().eta?.es} | ${tj().fee?.es}`);
   ok(tj(HIP).eta?.es === 'Precalificación en 2 días' && /enganche desde 10 % con ITIN/.test(tj(HIP).fee?.es), `préstamos: ${tj(HIP).eta?.es} | ${tj(HIP).fee?.es}`);
-  ok(/cuarto/.test(fv('cuartos-dona-mary')) && /^2 cuartos libres desde el /.test(tj('cuartos-dona-mary').eta?.es), `cuartos: ${tj('cuartos-dona-mary').eta?.es}`);
+  ok(/cuarto/.test(fv('cuartos-dona-mary')) && /^2 cuartos libres desde (?:hoy|el )/.test(tj('cuartos-dona-mary').eta?.es), `cuartos: ${tj('cuartos-dona-mary').eta?.es}`);
   ok(sql(`select count(*) from items i join property_listings pl on pl.item_id = i.id where coalesce(i.deposit_cents, 0) <> 0`) === '0', 'ninguna propiedad lleva depósito cobrable en el ítem (nada se cobra en la app)');
 
   const b = await chromium.launch(); const err = [];
