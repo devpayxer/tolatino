@@ -5,9 +5,12 @@
 --   · lo sugerido de tienda y botánica (0539) pasa de «total de funeraria» a precio de caja, y las cosas sueltas de la funeraria, a pieza.
 --   · fe_settings.prices_on: el día de la lista de precios que puso la funeraria. fe_settings.rep_countries: a qué países repatría y en cuántos días
 --     ([{p, a, b}]); nace vacío: nadie inventa días. rep_days (un solo país, con valor de fábrica) queda sin leer.
--- compatible: agrega columnas con valor de fábrica, amplía un check y cambia de forma plantillas de una categoría apagada. La app anterior no sugiere esas
---   plantillas mientras el servidor cambia de versión, y sus escrituras entran igual.
--- Vuelta atrás: soltar los disparadores y las columnas. Repetible; nada se borra.
+-- compatible: agrega columnas con valor de fábrica, amplía un check y cambia de forma plantillas de una categoría apagada, que la app anterior deja de sugerir. De lo que ya
+--   existe solo cambia lo agregado de esos sugeridos que sigue SIN precio: no sale en ninguna página (CON_PRECIO_CATALOGO), tampoco en la de la app anterior, que en su panel
+--   lo llamaría «gratis» hasta terminar el cambio de versión. Lo que una tienda tiene como «donativo» NO se toca: la app nueva lo enseña como precio de caja al leerlo
+--   (cajaAlLeer, lib/fe-comun.ts) y pasa a serlo cuando el dueño lo guarda.
+-- Vuelta atrás de la app sola: un precio de caja o una pieza ya guardados saldrían con su precio pero sin decir «se paga allá»; antes de volver, apágalos:
+--   update items set sell = false where svc_attrs->>'fe' in ('pcaja', 'pieza'). De la base: soltar los disparadores y las columnas. Repetible; nada se borra.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '2min';
@@ -29,18 +32,37 @@ create or replace function fe_forma_cabe(negocio text, forma text) returns boole
            in (select s.kind_override union all select sc.business_type from subcategories sc where sc.id = any(b.subcategory_ids) and sc.category_id = 'NEG-FE'))
 $$;
 
+-- De qué tipo es lo que se ofrece: su subcategoría y la de su sugerido. Si una de las dos no es tienda ni funeraria (un sacramento, una ayuda), manda esa.
+create or replace function fe_tipo_de(sub text, plantilla bigint) returns text language sql stable as $$
+  select sc.business_type from subcategories sc
+   where sc.id = sub or sc.id = (select t.subcategory_id from service_templates t where t.id = plantilla)
+   order by coalesce(sc.business_type in ('tienda', 'fun'), false), (sc.id = sub) desc nulls last limit 1
+$$;
+create or replace function fe_tipo_item(negocio text, item bigint) returns text language sql stable as $$
+  select fe_tipo_de(i.subcategory_id, i.template_id) from items i where i.id = item and i.business_id = negocio
+$$;
+-- La forma cabe si el negocio es de la familia y lo que se ofrece también (o se escribió a mano, sin subcategoría).
+create or replace function fe_item_cabe(negocio text, forma text, sub text, plantilla bigint) returns boolean language sql stable as $$
+  select fe_forma_cabe(negocio, forma) and not exists (
+    select 1 from subcategories sc where (sc.id = sub or sc.id = (select t.subcategory_id from service_templates t where t.id = plantilla))
+       and sc.business_type is distinct from case forma when 'pcaja' then 'tienda' when 'pieza' then 'fun' end)
+$$;
+
 create or replace function items_fe_forma() returns trigger language plpgsql as $$
 begin
-  if new.svc_kind is distinct from 'fijo' or coalesce(new.deposit_cents, 0) <> 0 or new.is_extra or not fe_forma_cabe(new.business_id, new.svc_attrs->>'fe') then
+  -- Guardar igual una fila (o apagarla) no se revisa: así lo que ya no cabe se puede ocultar. Encenderla sí.
+  if tg_op = 'UPDATE' and (old.sell or not new.sell) and (new.svc_attrs->>'fe', new.svc_kind, new.business_id, new.deposit_cents, new.is_extra, new.subcategory_id, new.template_id)
+     is not distinct from (old.svc_attrs->>'fe', old.svc_kind, old.business_id, old.deposit_cents, old.is_extra, old.subcategory_id, old.template_id) then return new; end if;
+  if new.svc_kind is distinct from 'fijo' or coalesce(new.deposit_cents, 0) <> 0 or new.is_extra or not fe_item_cabe(new.business_id, new.svc_attrs->>'fe', new.subcategory_id, new.template_id) then
     raise exception 'La forma % no va en este negocio (ítem de %)', new.svc_attrs->>'fe', new.business_id using errcode = 'check_violation';
   end if;
   return new;
 end $$;
 
--- Lo que ya no cabe deja de venderse (no se borra: vuelve a salir si el dueño lo enciende y cabe).
+-- Lo que ya no cabe deja de venderse (no se borra: el dueño lo vuelve a encender si cabe otra vez). También lo quitado: si se repone, vuelve apagado.
 create or replace function fe_formas_al_dia(negocio text) returns void language sql as $$
   update items i set sell = false, updated_at = now()
-   where i.business_id = negocio and i.sell and i.removed_at is null and i.svc_attrs->>'fe' in ('pcaja', 'pieza') and not fe_forma_cabe(negocio, i.svc_attrs->>'fe')
+   where i.business_id = negocio and i.sell and i.svc_attrs->>'fe' in ('pcaja', 'pieza') and not fe_item_cabe(negocio, i.svc_attrs->>'fe', i.subcategory_id, i.template_id)
 $$;
 create or replace function negocio_fe_formas() returns trigger language plpgsql as $$ begin perform fe_formas_al_dia(new.id); return null; end $$;
 create or replace function fe_tipo_formas() returns trigger language plpgsql as $$ begin perform fe_formas_al_dia(new.business_id); return null; end $$;
@@ -54,14 +76,10 @@ update service_templates set form = 'pieza' where subcategory_id in ('NEG-FE-29'
   and key in ('ataud', 'urna', 'copias_del_certificado_de_defuncion', 'arreglos_de_flores', 'recordatorios_impresos', 'libro_de_condolencias', 'video_homenaje_con_fotos', 'limusina_para_la_familia', 'transmision_en_vivo_del_servicio');
 -- Lo que un negocio ya había agregado de esos sugeridos y no ha podido poner a la venta (sin precio).
 update items i set svc_attrs = i.svc_attrs || jsonb_build_object('fe', t.form), updated_at = now() from service_templates t
- where t.id = i.template_id and t.form in ('pcaja', 'pieza') and i.svc_kind = 'fijo' and i.svc_attrs->>'fe' = 'tot' and i.price_cents = 0 and not i.is_extra and fe_forma_cabe(i.business_id, t.form);
--- D1 · En una tienda, lo que salía como «donativo sugerido» era su precio.
-update items i set svc_kind = 'fijo', svc_attrs = (i.svc_attrs - 'dur') || '{"fe":"pcaja"}'::jsonb, updated_at = now() from businesses b left join fe_settings s on s.business_id = b.id
- where b.id = i.business_id and b.category_id = 'NEG-FE' and coalesce(s.kind_override, tipo_negocio(b.category_id, b.subcategory_ids)) = 'tienda'
-   and i.module = 'svc' and i.svc_kind = 'clase' and i.svc_attrs->>'fe' = 'don' and i.price_cents > 0 and not i.is_extra and i.removed_at is null;
-
+ where t.id = i.template_id and t.form in ('pcaja', 'pieza') and i.svc_kind = 'fijo' and i.svc_attrs->>'fe' = 'tot' and i.price_cents = 0 and not i.is_free and not i.is_extra and coalesce(i.deposit_cents, 0) = 0
+   and fe_item_cabe(i.business_id, t.form, i.subcategory_id, i.template_id);
 drop trigger if exists items_fe_forma on items;
-create trigger items_fe_forma before insert or update of svc_attrs, svc_kind, business_id, deposit_cents, is_extra on items
+create trigger items_fe_forma before insert or update of svc_attrs, svc_kind, business_id, deposit_cents, is_extra, subcategory_id, template_id, sell on items
   for each row when (new.svc_attrs->>'fe' in ('pcaja', 'pieza')) execute function items_fe_forma();
 drop trigger if exists negocio_fe_formas on businesses;
 create trigger negocio_fe_formas after update of subcategory_ids, category_id on businesses

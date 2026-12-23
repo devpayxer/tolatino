@@ -19,7 +19,7 @@ const pon = (neg, fe, extra = '') => `begin; insert into items (business_id, mod
   const antes = sql(`select jsonb_agg(jsonb_build_object('b', business_id, 'l', prices_on, 'r', rep_countries, 'k', kind_override)) from fe_settings where business_id in ('${FUN}', '${CRE}', '${TDA}')`), marca = sql('select now()');
   const subs = sql(`select subcategory_ids from businesses where id = '${TDA}'`), on = sql(`select catalog_on from categories where id = 'NEG-FE'`);
   for (const n of [FUN, TDA]) sql(`insert into business_members (business_id, user_id, kind, display_name, role, status, show_on_page, panel_access, since_year, sort, same_as_business_hours) select '${n}', u.id, 'owner', 'Padre Luis Herrera', '{"es":"Prueba","en":"Test"}'::jsonb, 'active', false, '{all}', 2020, 9, true from users u where u.phone = '+15705550422' and not exists (select 1 from business_members m where m.business_id = '${n}' and m.user_id = u.id)`);
-  const b = await chromium.launch(); const err = [];
+  const b = await chromium.launch(); const err = []; let P = null;
   try {
     const mira = (pg) => { pg.on('pageerror', (e) => err.push(e.message)); pg.on('console', (m) => { if (m.type() === 'error' && !/net::ERR_TUNNEL_CONNECTION_FAILED/.test(m.text()) && !/\/teselas\//.test(m.location()?.url ?? '')) err.push('console: ' + m.text()); }); };
     const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })).newPage(); mira(p);
@@ -74,11 +74,40 @@ const pon = (neg, fe, extra = '') => `begin; insert into items (business_id, mod
     sql(`update businesses set subcategory_ids = '${subs}' where id = '${TDA}'`); ok(it('sell') === 'f', 'si deja de ser tienda, el precio de caja deja de venderse');
     ok(sql(`select count(*) from operations where business_id in ('${FUN}', '${TDA}') and created_at >= '${marca}'`) === '0', 'nada de esto creó una operación');
     ok(err.filter((e) => !/404/.test(e)).length === 0, 'sin errores en el navegador' + (err.length ? ': ' + err.join(' | ') : ''));
+
+    console.log('6 · Una tienda que además hace bautizos: cada cosa por lo que es (las acciones de verdad del panel)');
+    sql(`update businesses set subcategory_ids = '{NEG-FE-42,NEG-FE-22}' where id = '${TDA}'`);
+    P = require('../lib/panel-acciones.cjs').panelAcciones(); await P.sesion(sql(`select id from users where phone = '+15705550422'`));
+    const sec = sql(`select id from item_sections where business_id = '${TDA}' and module = 'svc' and removed_at is null order by id limit 1`);
+    const guarda = (neg, i, name, k, price, o = {}) => P.servicios.servicioGuardar(neg, i, { name, en: name, desc: '', descEn: '', sec: o.sec ?? sec, newSec: '', price, desde: false, dur: 30, buf: 0, foto: null, visible: true, extra: false, hacen: {}, opts: [], k, a: {}, ...o });
+    let g = await guarda(TDA, 'new', 'Bautizo', 'pcaja', 150); ok(!g.ok && /Donativo sugerido/.test(g.es), 'un bautizo no lleva precio de caja: ofrece «Donativo sugerido» o «Gratis»');
+    ok((await guarda(TDA, 'new', 'Bautizo', 'don', 150)).ok, 'y como donativo sugerido sí');
+    g = await guarda(TDA, 'new', 'Vela de bautizo', 'pcaja', 12.5); ok(g.ok, 'una vela de bautizo sí lleva precio de caja'); const vela = g.id;
+    const sac = sql(`insert into items (business_id, module, section_id, name, price_cents, svc_kind, svc_attrs, sell, subcategory_id) values ('${TDA}', 'svc', ${sec}, '{"es":"Ceremonia del domingo","en":"Sunday"}', 5000, 'clase', '{"fe":"don"}', true, 'NEG-FE-22') returning id`);
+    ok(!(await guarda(TDA, sac, 'Rosario grande', 'pcaja', 50)).ok, 'lo que es de Bautizos no lleva precio de caja aunque cambie de nombre'); ok((await guarda(TDA, sac, 'Ceremonia del domingo', 'don', 50)).ok, 'y sigue como donativo');
+    ok(rechaza(`update items set svc_kind = 'fijo', svc_attrs = '{"fe":"pcaja"}' where id = ${sac}`), 'la base tampoco lo deja');
+
+    console.log('7 · Lo que la tienda tenía como «donativo» se enseña como su precio');
+    const vieja = sql(`insert into items (business_id, module, section_id, name, price_cents, svc_kind, svc_attrs, sell) values ('${TDA}', 'svc', ${sec}, '{"es":"Medalla antigua","en":"Old medal"}', 1500, 'clase', '{"fe":"don"}', true) returning id`);
+    h = await texto(TDA); const cerca = (n) => h.slice(h.indexOf(n), h.indexOf(n) + 160); ok(/PRECIO DE CAJA/.test(cerca('Medalla antigua')) && !/DONATIVO|Pedir fecha/.test(cerca('Medalla antigua').split('$15')[0]), 'la medalla: precio de caja'); ok(/DONATIVO SUGERIDO/.test(h), 'el bautizo: donativo sugerido');
+    ok(sql(`select svc_attrs->>'fe' from items where id = ${vieja}`) === 'don', 'sin tocar la fila'); ok((await guarda(TDA, vieja, 'Medalla antigua', 'pcaja', 15)).ok && sql(`select svc_attrs->>'fe' from items where id = ${vieja}`) === 'pcaja', 'al guardarla pasa a precio de caja');
+
+    console.log('8 · Una iglesia que además es tienda, y lo que deja de caber no se vuelve a encender');
+    sql(`update businesses set subcategory_ids = '{NEG-FE-22,NEG-FE-42}' where id = '${TDA}'`); await p.goto(`${B}/panel/${TDA}/vendes/servicios?det=svc:new`); ok(!!(await vis(p.getByRole('button', { name: 'Precio de caja', exact: true }))) || await ve(p.getByRole('button', { name: 'Precio de caja', exact: true })), 'le ofrece «Precio de caja»');
+    ok((await guarda(TDA, 'new', 'Estampa', 'pcaja', 2)).ok && !(await guarda(TDA, 'new', 'Boda', 'pcaja', 200)).ok, 'para una estampa sí, para una boda no');
+    sql(`update businesses set subcategory_ids = '{NEG-FE-22}' where id = '${TDA}'`); ok(sql(`select sell from items where id = ${vela}`) === 'f', 'deja de ser tienda: la vela se apaga');
+    g = await P.servicios.servicioVisible(TDA, vela, true); ok(!g.ok && /ya no lo es/.test(g.es), '«Mostrar» explica por qué no'); ok(rechaza(`update items set sell = true where id = ${vela}`), 'y la base no la deja encender'); ok((await P.servicios.servicioVisible(TDA, vela, false)).ok, 'ocultarla sí se puede');
+
+    console.log('9 · La fecha de la lista cambia con un precio, no con un nombre');
+    const pz = sql(`select id || ':' || section_id from items where business_id = '${FUN}' and name->>'es' = '${PRB}' and removed_at is null`).split(':'), ayer = () => sql(`update fe_settings set prices_on = ${HOY} - 5 where business_id = '${FUN}'`), esHoy = () => sql(`select prices_on = ${HOY} from fe_settings where business_id = '${FUN}'`) === 't';
+    ayer(); ok((await guarda(FUN, pz[0], `${PRB} 2`, 'pieza', 20, { sec: pz[1] })).ok && !esHoy(), 'otro nombre: la misma fecha'); ok((await guarda(FUN, pz[0], `${PRB} 2`, 'pieza', 25, { sec: pz[1] })).ok && esHoy(), 'otro precio: la de hoy');
+    ayer(); ok((await guarda(FUN, 'new', 'Pieza nueva', 'pieza', 30, { sec: pz[1] })).ok && esHoy(), 'una pieza nueva con precio: la de hoy');
+    const en = await (await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' })).newPage(); await en.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]); await en.goto(`${B}/n/${FUN}?tab=info`); ok(!/as of [a-z]{3} \d/.test(await en.locator('body').innerText()), 'en inglés el mes va con mayúscula');
   } finally {
-    await b.close();
+    await b.close(); if (P) await P.cerrarSesiones();
     sql(`update items set removed_at = now(), sell = false where created_at >= '${marca}' and business_id in ('${FUN}', '${TDA}'); update businesses set subcategory_ids = '${subs}' where id = '${TDA}'; update categories set catalog_on = ${on === 't'} where id = 'NEG-FE';
       update fe_settings s set prices_on = (x->>'l')::date, rep_countries = x->'r', kind_override = x->>'k', derived_on = null from jsonb_array_elements('${antes}'::jsonb) x where s.business_id = x->>'b';
       delete from business_members where business_id = '${TDA}' and display_name = 'Padre Luis Herrera' and created_at >= '${marca}';`);
   }
-  console.log('OK fe-precios');
+  console.log('OK fe-precios'); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

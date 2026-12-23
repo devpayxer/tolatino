@@ -12,7 +12,7 @@ import { NOCHE } from "./cobro/noche";
 import { PRO } from "./cobro/pro";
 import { SALUD } from "./cobro/salud";
 import { TRANS } from "./cobro/trans";
-import { FAMILIA_DE_FORMA, type KindFe } from "./fe-comun";
+import { FAMILIA_DE_FORMA, cajaAlLeer, type KindFe } from "./fe-comun";
 
 /* Servicios y reglas de citas (Fase 3 · 3a). Los servicios son `items` con module 'svc' (como el menú): categoría en
    item_sections, duración, tiempo entre citas (el cliente no lo ve), «desde · varía», opciones que cambian precio y
@@ -67,6 +67,7 @@ export function limpiarFe(forma0: unknown, cents: number, a0: unknown, funeraria
   const bi = (v: unknown, m: number): Bi | null => { const es = t((v as Bi)?.es, m); return es.length >= 2 ? { es, en: t((v as Bi)?.en, m) || es } : null; };
   const lista = (v: unknown, max: number, m: number) => (Array.isArray(v) ? v : []).slice(0, max).map((z) => bi(z, m)).filter((z): z is Bi => !!z);
   if (forma === "pcaja" || forma === "pieza") {
+    if (familia === "sacr" || familia === "ayuda") return { ok: false, es: "Un sacramento o una ayuda no lleva precio. Ponlo con «Donativo sugerido» o «Gratis».", en: "A sacrament or community help has no price. Set it as “Suggested donation” or “Free”." };
     if (familia !== undefined && familia !== FAMILIA_DE_FORMA[forma]) return forma === "pcaja" ? { ok: false, es: "El precio de caja es de las tiendas religiosas y botánicas. Aquí es gratis o con donativo sugerido.", en: "Register price is for religious goods stores and botánicas. Here it is free or a suggested donation." }
       : { ok: false, es: "Las piezas sueltas son de las funerarias.", en: "Single items are for funeral homes." };
     if (forma === "pcaja" && funeraria && familia === undefined) return { ok: false, es: "Una funeraria usa piezas sueltas.", en: "A funeral home uses single items." };
@@ -306,9 +307,9 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
     db().query<{ model: SvcPanel["model"]; rent: number | null; comm: number | null; mods: string[]; off: Record<string, { reason?: string }> | null; cat: string }>(
       `select svc_model as model, svc_rent_cents as rent, svc_comm_pct as comm, modules_on as mods, modules_off as off, category_id as cat from businesses where id = $1`, [negocio]),
     db().query<{ id: string; name: Bi; sort: number }>(`select id::text, name, sort from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
-    db().query<Omit<Servicio, "hacen">>(
+    db().query<Omit<Servicio, "hacen"> & { tipo: string | null }>(
       `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, coalesce(i.duration_min, 30) as dur, i.buffer_min as buf,
-              i.price_from as desde, i.svc_opts as opts, i.svc_kind as k, coalesce(i.svc_attrs, '{}'::jsonb) as a, i.is_extra as extra, i.is_free as gratis, i.photos[1] as foto, not i.sell as oculto, case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm, i.sort
+              i.price_from as desde, i.svc_opts as opts, i.svc_kind as k, coalesce(i.svc_attrs, '{}'::jsonb) as a, case when i.svc_attrs->>'fe' = 'don' then fe_tipo_de(i.subcategory_id, i.template_id) end as tipo, i.is_extra as extra, i.is_free as gratis, i.photos[1] as foto, not i.sell as oculto, case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm, i.sort
          from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and coalesce(i.svc_kind, '') not in ('renta', 'venta', 'auto') order by i.is_extra, i.sort, i.id`, [negocio]),
     db().query<{ item: string; member: string; cents: number | null }>(
       `select s.item_id::text as item, s.member_id::text as member, s.price_cents as cents from staff_services s join items i on i.id = s.item_id where i.business_id = $1`, [negocio]),
@@ -321,17 +322,19 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
       `select auto_approve as auto, response_min as resp, deposit_cents as dep, cancel_free_h as cxh, tolerance_min as tol, staff_pick as pick, expires_h as exp, close_cut_min as corte from booking_policies where business_id = $1`, [negocio]),
   ]);
   const x = b.rows[0]!, off = x.off ?? {}, rub = rubroSP(x.cat);
+  const fe = x.cat === "NEG-FE" ? await (await import("./fe")).herramientaFe(negocio) : null;
   return {
     rubro: rubroSvc(x.cat), sp: rub ? await herramientaSP(negocio, rub) : null, fiesta: x.cat === "NEG-FIESTA" ? await (await import("./fiestas")).herramientaFiesta(negocio) : null, trans: x.cat === "NEG-TRANS" ? await (await import("./transporte")).herramientaTrans(negocio) : null,
     noche: x.cat === "NEG-NOCHE" ? await (await import("./noche")).herramientaNochePanel(negocio) : null, edu: x.cat === "NEG-EDU" ? await (await import("./edu")).herramientaEdu(negocio) : null,
     ninos: x.cat === "NEG-NINOS" ? await (await import("./ninos")).herramientaNinos(negocio) : null,
     dep: x.cat === "NEG-DEPORTE" ? await (await import("./deporte")).herramientaDeporte(negocio) : null,
-    fe: x.cat === "NEG-FE" ? await (await import("./fe")).herramientaFe(negocio) : null, feEdu: x.cat === "NEG-FE" ? await (await import("./edu")).herramientaEdu(negocio) : null,
+    fe, feEdu: x.cat === "NEG-FE" ? await (await import("./edu")).herramientaEdu(negocio) : null,
     // Bienes Raíces (4ib): las propiedades viven en property_listings (no salen en Servicios) y «Tu herramienta».
     inm: x.cat === "NEG-INMUEBLE" ? await (await import("./inmuebles")).herramientaInm(negocio) : null,
     // Venta de Autos (4ic): los vehículos viven en vehicle_listings (no salen en Servicios) y «Inventario del lote».
     autos: x.cat === "NEG-DEALER" ? await (await import("./autos")).herramientaAutos(negocio) : null, model: x.model, rent: x.rent, comm: x.comm, secciones: S.rows,
-    servicios: I.rows.map((s) => ({ ...s, hacen: H.rows.filter((h) => h.item === s.id).map((h) => ({ id: h.member, cents: h.cents })) })),
+    // Ig-2 · Lo que una tienda guardó como donativo se abre como precio de caja, igual que en su página; queda así cuando lo guarda.
+    servicios: I.rows.map(({ tipo, ...s }) => ({ ...s, ...(fe && cajaAlLeer(fe.kind, { k: s.k, fe: s.a?.fe, cents: s.cents, tipo, name: s.name }) ? { k: "fijo", a: { ...s.a, fe: "pcaja" as const } } : {}), hacen: H.rows.filter((h) => h.item === s.id).map((h) => ({ id: h.member, cents: h.cents })) })),
     gente: G.rows, pol: P.rows[0] ?? POL_DEF, on: (x.mods ?? []).includes("citas"),
     // 6b · Noche especial: los eventos del negocio a los que puede llevar (la página pública sale solo si están en vivo).
     eventos: x.cat === "NEG-NOCHE" ? (await db().query<{ id: string; t: Bi; dia: string; vivo: boolean }>(

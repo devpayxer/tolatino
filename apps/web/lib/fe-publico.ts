@@ -3,7 +3,7 @@ import { db } from "./db";
 import { herramientaFe } from "./fe";
 import { SERVICIO_VIVO } from "./visible-publico";
 import {
-  DONATIVO, HELP, LANG_FE, ayudaDiasTexto, ayudaHoyTexto, cortoFe, costoFe, horaFe, lineaFe, largoFe, listaAl, listaTexto, llevaDespensa, DIA_FE, masDias, paisTexto, papelesFe, respuestaFe, serviciosPorFecha,
+  DONATIVO, HELP, LANG_FE, ayudaDiasTexto, ayudaHoyTexto, cortoFe, costoFe, horaFe, lineaFe, largoFe, cajaAlLeer, listaAl, listaTexto, llevaDespensa, DIA_FE, masDias, minIni, paisTexto, papelesFe, respuestaFe, serviciosPorFecha,
   type AyudaDiaFe, type AyudaHorFe, type FechaFe, type HelpFe, type HorarioFe, type KindFe, type PaisRep, type PregFe, type RespFe, type ServicioFe,
 } from "./fe-comun";
 import { fechaCorta, type Bi } from "./inscripciones-comun";
@@ -45,8 +45,8 @@ export async function fePublica(negocio: string): Promise<FePublica | null> {
   // Una consulta por cosa, sin N+1: secciones, servicios a la venta, grupos del catecismo y sellos verificados.
   const [S, I, L] = await Promise.all([
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
-    (b.off ?? {}).svc ? Promise.resolve({ rows: [] as (Omit<SvcFePub, "grupos" | "forma" | "don"> & { k: string | null; fe: string | null })[] }) : db().query<Omit<SvcFePub, "grupos" | "forma" | "don"> & { k: string | null; fe: string | null }>(
-      `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.svc_kind as k, i.svc_attrs->>'fe' as fe, i.price_cents as cents, i.is_free as gratis,
+    (b.off ?? {}).svc ? Promise.resolve({ rows: [] as (Omit<SvcFePub, "grupos" | "forma" | "don"> & { k: string | null; fe: string | null; tipo: string | null })[] }) : db().query<Omit<SvcFePub, "grupos" | "forma" | "don"> & { k: string | null; fe: string | null; tipo: string | null }>(
+      `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.svc_kind as k, i.svc_attrs->>'fe' as fe, case when i.svc_attrs->>'fe' = 'don' then fe_tipo_de(i.subcategory_id, i.template_id) end as tipo, i.price_cents as cents, i.is_free as gratis,
               i.svc_attrs->'dur' as dur, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, coalesce(i.svc_attrs->'no', '[]'::jsonb) as no, i.photos[1] as foto
          from items i where i.business_id = $1 and ${SERVICIO_VIVO("i")} order by i.sort, i.id`, [negocio]),
     db().query<{ kind: string; titulo: Bi; numero: string | null; etiqueta: string }>(
@@ -59,7 +59,7 @@ export async function fePublica(negocio: string): Promise<FePublica | null> {
        from class_groups g join businesses b on b.id = g.business_id join cities ci on ci.id = b.city_id
       where g.item_id = any($1::bigint[]) and g.purpose = 'insc' and g.status = 'open' and (g.ends_on is null or g.ends_on >= (now() at time zone ci.timezone)::date)
       order by g.starts_on, g.id`, [cursos])).rows : [];
-  const servicios: SvcFePub[] = I.rows.map(({ k, fe, ...x }) => ({ ...x, forma: k === "curso" ? "curso" : fe === "don" || fe === "tot" || fe === "pcaja" || fe === "pieza" ? fe : "gratis", don: fe === "don", grupos: G.filter((g) => g.item === x.id).map(({ item: _i, ...g }) => g) }));
+  const servicios: SvcFePub[] = I.rows.map(({ k, fe: fe0, tipo, ...x }) => { const fe = cajaAlLeer(h.kind, { ...x, k, fe: fe0, tipo }) ? "pcaja" : fe0; return { ...x, forma: k === "curso" ? "curso" : fe === "don" || fe === "tot" || fe === "pcaja" || fe === "pieza" ? fe : "gratis", don: fe === "don", grupos: G.filter((g) => g.item === x.id).map(({ item: _i, ...g }) => g) }; });
   const usados = new Set(servicios.map((x) => x.sec));
   const fv = b.fv ?? [];
   return {
@@ -127,7 +127,7 @@ export function faqFe(p: FePublica, es: boolean): { q: string; a: string }[] {
     consejo: [P(E2("¿Es un terapeuta?", "Is it a therapist?"), E2("No. Es consejería de la iglesia, no terapia médica. Si piensas hacerte daño, llama o escribe al 988.", "No. It is church counseling, not medical therapy. If you think of hurting yourself, call or text 988.")),
       CUANTO, R(E2("¿Es privado?", "Is it private?"), "privado"), MEM],
     fun: [P(E2("¿Atienden a cualquier hora?", "Do you answer at any hour?"), p.h24 ? E2("Sí, las 24 horas, todos los días.", "Yes, 24 hours, every day.") : null),
-      P(E2("¿Me dan el precio antes?", "Do I get the price first?"), p.lista ? `${E2("Sí. Aquí está su", "Yes. Here is their")} ${listaTexto(p.lista, p.hoy, es).toLowerCase()}. ${E2("El total va por escrito antes de firmar, con lo que va aparte.", "The total is in writing before you sign, with anything extra.")}` : E2("No está en su página. Pregunta el precio: por teléfono te lo tienen que decir y en persona te dan la lista.", "It is not on their page. Ask for the price: they have to tell you by phone and give you the list in person.")),
+      P(E2("¿Me dan el precio antes?", "Do I get the price first?"), p.lista ? `${E2("Sí. Aquí está su", "Yes. Here is their")} ${minIni(listaTexto(p.lista, p.hoy, es))}. ${E2("El total va por escrito antes de firmar, con lo que va aparte.", "The total is in writing before you sign, with anything extra.")}` : E2("No está en su página. Pregunta el precio: por teléfono te lo tienen que decir y en persona te dan la lista.", "It is not on their page. Ask for the price: they have to tell you by phone and give you the list in person.")),
       P(E2("¿Cuánto tarda la repatriación?", "How long does repatriation take?"), p.paises.length ? `${p.paises.map((x) => paisTexto(x, es)).join(" · ")}. ${E2("Los papeles pueden alargarlo.", "Paperwork can make it longer.")}` : null),
       P(E2("¿Hay plan de pagos?", "Is there a payment plan?"), null)],
     oracion: [P(E2("¿Cuesta?", "Does it cost?"), E2("No. Nunca se cobra por orar.", "No. Prayer is never charged.")),

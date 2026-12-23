@@ -4,10 +4,9 @@ import { TIPO_SQL } from "./tipo-negocio";
 import { db } from "./db";
 import type { Bi } from "./inscripciones-comun";
 import {
-  AYUDA, DIAS_FECHAS_FE, DIAS_REP_MAX, FREQ, NOMBRE_ATAJO, PAISES_REP, atajosDe, ayudaHoyTexto, conHorarios, enlaceTransmision, etaHorarios, kindFeDe, listaAl, listaTexto, llevaDespensa, masDias, paisTexto, paisesOk, pideUnHorario, preguntasDe, serviciosPorFecha,
+  AYUDA, DIAS_FECHAS_FE, DIAS_REP_MAX, FREQ, NOMBRE_ATAJO, PAISES_REP, atajosDe, ayudaHoyTexto, conHorarios, enlaceTransmision, etaHorarios, kindFeDe, listaAl, listaTexto, llevaDespensa, masDias, minIni, nombreSacro, paisTexto, paisesOk, pideUnHorario, preguntasDe, serviciosPorFecha,
   type AyudaDiaFe, type AyudaHorFe, type FechaFe, type HelpFe, type HerrFe, type HorarioFe, type KindFe, type RespFe, type ServicioFe,
 } from "./fe-comun";
-import { CONTROL_OK } from "./visible-publico";
 import { diasEspeciales, horasDelDia, rangosDia, type Semana } from "./dias-especiales";
 
 /* Iglesias (Fase 4 · bloque 4ia). Plan: docs/diseno/plan/fase4-iglesias-inmuebles-autos.md §2 «0091», §3, §4ia y §5. Diseño: dash2-cat.js
@@ -20,14 +19,15 @@ import { diasEspeciales, horasDelDia, rangosDia, type Semana } from "./dias-espe
      items_fe_sin_deposito), el plan de pagos es texto. */
 type Q = Pool | PoolClient;
 const HOY_SQL = `(now() at time zone ci.timezone)::date`;
+const MIXTA_SQL = `exists (select 1 from subcategorias_vivas sm where sm.id = any(b.subcategory_ids) and sm.business_type is distinct from 'tienda')`;
 type Fila = { subs: string[]; tipo: string | null; fv: string[]; ov: string | null; hay: boolean; bil: boolean | null; help: string[] | null; sinid: boolean | null; answers: RespFe | null; confirmado: string | null; transmision: string | null; agot: string | null;
-  cat: boolean | null; h24: boolean | null; plan_n: number | null; paises: unknown; al: string | null; hoy: string; ahora: number; cerrado: string | null };
+  cat: boolean | null; h24: boolean | null; plan_n: number | null; paises: unknown; al: string | null; hoy: string; ahora: number; cerrado: string | null; caja: boolean; pieza: boolean; mixta: boolean };
 
 export async function herramientaFe(negocio: string, c: Q = db()): Promise<HerrFe | null> {
   const b = (await c.query<Fila>(
     `select ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
             b.filter_values as fv, s.kind_override as ov, s.business_id is not null as hay, s.bil, s.help, s.sinid, s.answers, s.sched_checked_on::text as confirmado, s.stream_url as transmision, s.out_today_on::text as agot, s.catequesis_open as cat,
-            s.h24, s.plan_n, s.rep_countries as paises, s.prices_on::text as al, ${HOY_SQL}::text as hoy,
+            s.h24, s.plan_n, s.rep_countries as paises, s.prices_on::text as al, fe_forma_cabe(b.id, 'pcaja') as caja, fe_forma_cabe(b.id, 'pieza') as pieza, ${MIXTA_SQL} as mixta, ${HOY_SQL}::text as hoy,
             (extract(hour from now() at time zone ci.timezone) * 60 + extract(minute from now() at time zone ci.timezone))::int as ahora,
             case when b.temp_closed_until > now() then (b.temp_closed_until at time zone ci.timezone)::date::text end as cerrado
        from businesses b join cities ci on ci.id = b.city_id left join fe_settings s on s.business_id = b.id where b.id = $1 and b.category_id = 'NEG-FE'`, [negocio])).rows[0];
@@ -64,6 +64,7 @@ export async function herramientaFe(negocio: string, c: Q = db()): Promise<HerrF
     h24: b.h24 ?? fv.includes("24h"), plan: (b.plan_n ?? 0) > 0, paises,
     repatria: paises.length > 0 || b.subs.includes("Repatriación de restos") || I.rows.some((x) => x.vende && /^repatriaci/i.test(x.name.es)),
     totales: precios("tot"), piezas: precios("pieza"), preciosAl: kind === "fun" ? b.al : null, hoy: b.hoy,
+    conCaja: b.caja, conPieza: b.pieza, mixta: b.mixta,
   };
 }
 
@@ -281,7 +282,8 @@ export async function guardarFe(c: PoolClient, negocio: string, p: FeIn, actor: 
     if (!it) return err("Ese servicio ya no está.", "That service is gone.");
     if (!(Number.isFinite(v) && v >= 50000 && v <= 3000000 && v % 100 === 0)) return err("El precio total va de $500 a $30,000.", "The total price goes from $500 to $30,000.");
     await c.query(`update items set price_cents = $2, updated_at = now() where id = $1 and business_id = $3 and removed_at is null and svc_attrs->>'fe' = 'tot'`, [it.id, v, negocio]);
-    await tocarLista(c, negocio); return { ok: true };
+    if (it.cents !== v) await tocarLista(c, negocio); // volver a poner el mismo precio no cambia la fecha
+    return { ok: true };
   }
   return err("No hay nada que guardar.", "Nothing to save.");
 }
@@ -290,14 +292,20 @@ export async function guardarFe(c: PoolClient, negocio: string, p: FeIn, actor: 
 export async function tocarLista(c: Q, negocio: string) {
   await c.query(`update fe_settings s set prices_on = ${HOY_SQL}, updated_at = now() from businesses b join cities ci on ci.id = b.city_id where s.business_id = $1 and b.id = s.business_id and s.prices_on is not null`, [negocio]);
 }
-/* De qué familia es lo que se guarda (Ig-2): la del lugar, o la de la subcategoría del sugerido de donde salió si el lugar también la tiene (una iglesia que
-   además es tienda religiosa). La usa limpiarFe para el precio de caja y las piezas. */
-export async function familiaFe(c: Q, negocio: string, itemId: string): Promise<KindFe | null> {
-  const r = (await c.query<{ tipo: string | null; ov: string | null; sub: string | null }>(
-    `select ${TIPO_SQL()} as tipo, s.kind_override as ov,
-            (select sc.business_type from items i join subcategorias_vivas sc on sc.id = i.subcategory_id where i.business_id = b.id and i.id = $2::bigint and i.subcategory_id = any(b.subcategory_ids) and ${CONTROL_OK("i")}) as sub
+/* De qué familia es lo que se guarda (Ig-2); la usa limpiarFe. Manda la subcategoría del servicio (o la de su sugerido): un sacramento o una ayuda nunca es «tienda», aunque el
+   lugar también lo sea. Luego el nombre. Lo demás escrito a mano: el precio de caja si el lugar tiene una subcategoría de tienda y la pieza si la tiene de funeraria. */
+export async function familiaFe(c: Q, negocio: string, itemId: string, forma: unknown, nombre: Bi): Promise<KindFe | null> {
+  const r = (await c.query<{ tipo: string | null; ov: string | null; sub: KindFe | null; caja: boolean; pieza: boolean; mixta: boolean }>(
+    `select ${TIPO_SQL()} as tipo, s.kind_override as ov, fe_tipo_item(b.id, $2::bigint) as sub, fe_forma_cabe(b.id, 'pcaja') as caja, fe_forma_cabe(b.id, 'pieza') as pieza, ${MIXTA_SQL} as mixta
        from businesses b left join fe_settings s on s.business_id = b.id where b.id = $1 and b.category_id = 'NEG-FE'`, [negocio, ID.test(itemId) ? itemId : null])).rows[0];
-  return !r ? null : r.sub === "tienda" || r.sub === "fun" ? r.sub : kindFeDe(r.tipo, r.ov);
+  if (!r) return null;
+  if (r.sub && r.sub !== "tienda" && r.sub !== "fun") return r.sub;
+  const s = nombreSacro(nombre), k = kindFeDe(r.tipo, r.ov), conPrecio = forma === "pcaja" || forma === "pieza";
+  if (s) return s;
+  if (r.sub) return (r.sub === "tienda" ? r.caja : r.pieza) ? r.sub : conPrecio ? null : k;
+  if (forma === "pcaja" && r.caja) return "tienda";
+  if (forma === "pieza" && r.pieza) return "fun";
+  return k === "tienda" && forma === "curso" && r.mixta ? "sacr" : k; // una tienda que además prepara sacramentos sí abre un curso
 }
 
 /* Los filtros de Iglesias que salen de los datos (nunca se editan a mano) y la tarjeta del buscador (apply L254–267). Cada variante
@@ -346,7 +354,7 @@ export async function recalcularFiltrosFe(c: Q, negocio: string) {
     if (px) tj.eta = { es: `Repatriación · ${paisTexto(px, true)}`, en: `Repatriation · ${paisTexto(px, false)}` };
     else if (h.h24) tj.eta = { es: "Atiende las 24 horas", en: "Open 24 hours" };
     // «Precio claro» solo con su lista de precios puesta (decisión GV 4).
-    tj.fee = al ? { es: `Precio claro · ${listaTexto(al, h.hoy, true).toLowerCase()}`, en: `Clear price · ${listaTexto(al, h.hoy, false)}` } : { es: "Pregunta el precio", en: "Ask for the price" };
+    tj.fee = al ? { es: `Precio claro · ${minIni(listaTexto(al, h.hoy, true))}`, en: `Clear price · ${listaTexto(al, h.hoy, false)}` } : { es: "Pregunta el precio", en: "Ask for the price" };
   }
   const fv = [...(b.fv ?? []).filter((x) => !DER.includes(x)), ...F];
   // Lo que se derivó la última vez y hoy ya no aplica se quita (fe_der); lo que puso el prototipo y nadie deriva se conserva.

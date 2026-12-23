@@ -53,7 +53,10 @@ Todo sale en su página, en la tarjeta del buscador («Misa en español: domingo
 - **Repatriación**: cada país sale con los días que tú pusiste («República Dominicana: 5 a 7 días»). Si no pones ninguno, tu página dice «Pregunta a
   qué países»: la app no inventa días.
 - **Precio de caja y piezas sueltas**: se pagan en el lugar. No llevan depósito ni el botón «Pedir fecha», y aceptan centavos. Si dejas de ser tienda
-  religiosa o funeraria, dejan de salir en tu página.
+  religiosa o funeraria, dejan de salir en tu página y no se pueden volver a mostrar así.
+- **Eres iglesia y también tienda**: lo de la tienda lleva «Precio de caja»; un bautizo, una boda, una misa o la despensa van «Gratis» o con «Donativo
+  sugerido». «Vela de bautizo» es un producto y sí lleva precio.
+- **Tu tienda tenía cosas con «donativo sugerido»**: tu página ya las enseña como precio de caja. No tienes que hacer nada.
 - **Iglesias no cobra nada en la app**: no hay depósito (la base no lo deja guardar), el donativo es sugerido y la matrícula del catecismo se
   paga en la parroquia. No hay diezmo ni ofrenda en línea.
 - **Tiendas de artículos religiosos y botánicas**: cada cosa sale con su precio de caja, nunca como donativo; la gente llama, escribe o va a la tienda.
@@ -121,7 +124,10 @@ filters («Spanish mass», «Food pantry», «Rides», «For youth», «No paper
 - **Repatriation**: each country shows with the days you set («Dominican Republic: 5 to 7 days»). If you set none, your page says «Ask to which
   countries»: the app never makes up days.
 - **Register price and single items**: they are paid at the place. They have no deposit and no «Ask for a date» button, and they take cents. If you stop
-  being a religious goods store or a funeral home, they stop showing on your page.
+  being a religious goods store or a funeral home, they stop showing on your page and cannot be shown again that way.
+- **You are a church and also a store**: store goods take «Register price»; a baptism, a wedding, a mass or the food pantry are «Free» or a «Suggested
+  donation». «Baptism candle» is a product and does take a price.
+- **Your store had things with a «suggested donation»**: your page already shows them as a register price. You do not need to do anything.
 - **Churches charge nothing in the app**: there is no deposit (the database does not let it be saved), the donation is suggested and the catechism
   tuition is paid at the parish. There are no online tithes or offerings.
 - **Religious goods stores and botánicas**: each thing shows its register price, never as a donation; people call, write or go to the store.

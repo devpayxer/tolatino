@@ -26,7 +26,7 @@ import { filaHerramientaDeporte } from "./Deporte";
 import { filaHerramientaFe } from "./Fe";
 import { filaHerramientaInm, filaPropiedades } from "./Inmuebles";
 import { filaHerramientaAutos, filaInventario } from "./Autos";
-import { DONATIVO, FE_DE_ITEM, LINEA_FE, LINEA_FUN, PAGO_ALLA } from "@/lib/fe-comun";
+import { DONATIVO, FE_DE_ITEM, LINEA_FE, LINEA_FUN, PAGO_ALLA, nombreSacro } from "@/lib/fe-comun";
 import { hNoche } from "@/lib/noche-comun";
 
 import { usd as fp } from "@/lib/dinero-comun";
@@ -334,14 +334,15 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
   }
   if (rub === "fe" && !ex) {
     // Iglesias (neg-fe-listing.js fe; §4ia): gratis · donativo sugerido · precio total (solo funerarias) · curso con grupos (catecismo).
-    // Ig-2 · precio de caja (solo tienda religiosa y botánica) y pieza suelta (solo funeraria); una tienda no usa donativo ni curso. El servidor lo revisa.
-    const tiendaF = X.fe?.kind === "tienda", cajaF = d.k === "pcaja", piezaF = d.k === "pieza";
+    // Ig-2 · precio de caja (solo tienda religiosa y botánica) y pieza suelta (solo funeraria); lo decide la subcategoría, también en una iglesia que además es tienda. El servidor lo revisa.
+    const cajaF = d.k === "pcaja", piezaF = d.k === "pieza", sacroF = nombreSacro({ es: d.name, en: d.en }), soloTienda = X.fe?.kind === "tienda" && !X.fe.mixta;
     const KF0: [string, string, string][] = [["gratis", E2("Gratis", "Free"), E2("MISAS, CULTOS, GRUPOS, DESPENSA, ORACIÓN Y CONSEJERÍA · LLEGAN A LA HORA", "MASSES, SERVICES, GROUPS, PANTRY, PRAYER AND COUNSELING · THEY COME AT THE TIME")],
       ["don", E2("Donativo sugerido", "Suggested donation"), E2("SACRAMENTOS Y CELEBRACIONES · SI NO PUEDEN, NO SE COBRA", "SACRAMENTS AND CELEBRATIONS · IF THEY CANNOT, THERE IS NO CHARGE")],
       ...(X.fe?.kind === "fun" ? [["tot", E2("Precio total por escrito", "Written total price"), E2("EL TOTAL ANTES DE FIRMAR · LO QUE VA APARTE SE DICE", "THE TOTAL BEFORE SIGNING · ANYTHING EXTRA IS STATED")] as [string, string, string]] : []),
-      ...(X.fe?.kind === "fun" || piezaF ? [["pieza", E2("Pieza suelta", "Single item"), E2("URNA, COPIA DE UN CERTIFICADO, FLORES · SE PAGA ALLÁ", "URN, CERTIFICATE COPY, FLOWERS · PAID THERE")] as [string, string, string]] : []),
-      ...(tiendaF || cajaF ? [["pcaja", E2("Precio de caja", "Register price"), E2("LO QUE VENDES EN TU TIENDA · SE PAGA ALLÁ", "WHAT YOU SELL IN YOUR STORE · PAID THERE")] as [string, string, string]] : []),
-      ["curso", E2("Curso con grupos", "Course with groups"), E2("CATECISMO O PREPARACIÓN · CON FECHA DE INICIO Y CUPO · SIN MATRÍCULA EN LA APP", "CATECHISM OR PREPARATION · WITH START DATE AND SPOTS · NO FEE IN THE APP")]], KF = tiendaF ? KF0.filter((x) => x[0] === "pcaja" || x[0] === "gratis").reverse() : KF0;
+      ...(X.fe?.conPieza || piezaF ? [["pieza", E2("Pieza suelta", "Single item"), E2("URNA, COPIA DE UN CERTIFICADO, FLORES · SE PAGA ALLÁ", "URN, CERTIFICATE COPY, FLOWERS · PAID THERE")] as [string, string, string]] : []),
+      ...(X.fe?.conCaja || cajaF ? [["pcaja", E2("Precio de caja", "Register price"), E2("LO QUE VENDES EN TU TIENDA · SE PAGA ALLÁ", "WHAT YOU SELL IN YOUR STORE · PAID THERE")] as [string, string, string]] : []),
+      ["curso", E2("Curso con grupos", "Course with groups"), E2("CATECISMO O PREPARACIÓN · CON FECHA DE INICIO Y CUPO · SIN MATRÍCULA EN LA APP", "CATECHISM OR PREPARATION · WITH START DATE AND SPOTS · NO FEE IN THE APP")]], // Solo tienda: precio de caja o gratis; «Donativo sugerido» sale si lo que escribe es un sacramento o una ayuda.
+      KF = soloTienda ? KF0.filter((x) => x[0] === "pcaja" || x[0] === "gratis" || x[0] === d.k || (x[0] === "don" && sacroF)).reverse() : KF0;
     out.push({ type: "chips", k: E2("CÓMO SE DA", "HOW IT IS OFFERED"), help: KF.find((x) => x[0] === d.k)?.[2], items: KF.map(([k, l]) => ({ l, v: d.k === k ? "selected" : "filter", onClick: () => setF({ k, price: k === "gratis" ? "" : d.price }) })) });
     if (d.k === "curso") out.push({ type: "step", t: E2("Semanas", "Weeks"), s: E2("Cuánto dura, por ejemplo 40 semanas.", "How long it lasts, for example 40 weeks."), v: String(d.esem), onM: () => setF({ esem: Math.max(1, d.esem - 1) }), onP: () => setF({ esem: Math.min(104, d.esem + 1) }) });
     if (!cajaF && !piezaF) out.push({ type: "field", k: E2("CUÁNDO Y CUÁNTO DURA · OPCIONAL", "WHEN AND HOW LONG · OPTIONAL"), val: d.fdur, max: 40, count: `${d.fdur.length}/40`, ph: E2("Ej. Con cita · 1 hora", "e.g. By appointment · 1 hour"), onChange: (v) => setF({ fdur: v.slice(0, 40) }) });
