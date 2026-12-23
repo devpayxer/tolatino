@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { yo } from "@/lib/cuenta";
 import { db } from "@/lib/db";
 import { formatosDe, organizadorDe } from "@/lib/evt";
@@ -6,9 +5,10 @@ import { idioma } from "@/lib/idioma";
 import { valores } from "@/lib/config";
 import { ubicacion } from "@/lib/ubicacion";
 import { Publicar, type VistaPub } from "./Publicar";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Publica tu evento · To'Latino" };
+export const generateMetadata = titulo("Publica tu evento · To'Latino", "Publish your event · To'Latino");
 
 /* APP-EVT-EDITAR (diseño «To'Latino Publica tu evento»): el formulario corto. Los negocios que la persona maneja (dueño o con la parte
    «evt» del equipo), los formatos de cada uno, si es Pro (Eventos es Pro, §6 #5) y si el organizador está bloqueado. Sin sesión se llena

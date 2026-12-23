@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -6,9 +5,10 @@ import { visVista } from "@/lib/visitas-inm";
 import { VisEstado } from "./VisEstado";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaVisita } from "@/lib/puede-cancelar";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Tu visita · To'Latino" };
+export const generateMetadata = titulo("Tu visita · To'Latino", "Your visit · To'Latino");
 
 /* APP-NEG-EDU-ESTADO con visit (D-…). Solo la ve quien la pidió; la dirección exacta de la propiedad llega aquí cuando la confirman. */
 export default async function Page({ params }: { params: Promise<{ num: string }> }) {

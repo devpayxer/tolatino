@@ -142,6 +142,7 @@
    "sqlsq2-novedades",
    "sub-formatos",
    "taller-progreso",
+   "titulo-en-ingles",
    "veh-mios",
    "visita-cambiar"
   ],
@@ -1101,6 +1102,7 @@
   "tarifa-citas": 60,
   "tarjeta-fila": 60,
   "tarjeta-hoja": 60,
+  "titulo-en-ingles": 60,
   "traslado-ui": 120,
   "traslado": 60,
   "veh-base": 60,
