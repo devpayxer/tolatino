@@ -84,38 +84,48 @@ export type FormaFe = "gratis" | "don" | "tot" | "curso" | "pcaja" | "pieza";
 export const FORMAS_FE: FormaFe[] = ["gratis", "don", "tot", "curso", "pcaja", "pieza"];
 /* La familia que puede usar cada forma con precio de verdad. El servidor la revisa (limpiarFe) y la base también (1021, items_fe_forma). */
 export const FAMILIA_DE_FORMA = { pcaja: "tienda", pieza: "fun" } as const satisfies Partial<Record<FormaFe, KindFe>>;
-/* ¿El nombre es el de un sacramento o una ayuda? «Bautizo», «Misa de quinceañera», «Ceremonia de boda» y «Food pantry» sí: van gratis o con donativo. Un producto que
-   solo los nombra no: «Vela de bautizo», «Recuerdos de primera comunión», «Biblia para confirmación», «Baptism candle». Se mira lo que la cosa ES (lo de antes de «de»,
-   «para», «for»…), sin tildes y por palabra entera, en los dos idiomas. */
+/* ¿El nombre es el de un sacramento, una ayuda o algo que se da? «Bautizo», «Intención de misa», «House blessing», «Ofrenda» y «Food pantry» sí: van gratis o con donativo. Un
+   producto que solo los nombra no: «Vela de bautizo», «Recuerdos de primera comunión», «Baptism candle». Se mira lo que la cosa ES (lo de antes de «de», «para», «for»…), sin
+   tildes, por palabra entera y en los dos idiomas; si es un acto o un paquete («Celebración de…», «Paquete de…»), manda lo que sigue. Si el nombre sirve para las dos cosas
+   («Paquete de bautizo», «Oración de sanación»), no se le llama precio de caja: el mensaje dice cómo escribir el producto (limpiarFe). */
 const W = (s: string) => new Set(s.split(" "));
-const SACR_ES = W("bautizo bautizos bautismo bautismos boda bodas matrimonio matrimonios casamiento casamientos comunion comuniones confirmacion confirmaciones quinceanera quinceaneras quinceanero quinceaneros misa misas eucaristia confesion confesiones sacramento sacramentos uncion");
-const SACR_EN = W("baptism baptisms christening christenings wedding weddings marriage marriages communion communions confirmation confirmations quince mass masses eucharist confession confessions sacrament sacraments anointing");
+const SACR_ES = W("bautizo bautizos bautismo bautismos bautizar boda bodas nupcias matrimonio matrimonios casamiento casamientos comunion comuniones confirmacion confirmaciones quinceanera quinceaneras quinceanero quinceaneros misa misas eucaristia confesion confesiones sacramento sacramentos uncion extremauncion exequias presentacion presentaciones dedicacion bendicion bendiciones responso responsos ofrenda ofrendas diezmo diezmos limosna limosnas donativo donativos donacion donaciones");
+const SACR_EN = W("baptism baptisms christening christenings wedding weddings marriage marriages communion communions confirmation confirmations quince xv 15 mass masses eucharist confession confessions sacrament sacraments anointing blessing blessings dedication dedications votos vow vows funeral funerales funerals offering offerings tithe tithes donation donations bautismal bautismales baptismal prebautismal prebautismales prebaptismal prematrimonial prematrimoniales premarital prenupcial prenupciales matrimonial matrimoniales");
 const AYUDA_ES = W("despensa despensas consejeria capellania");
 const AYUDA_EN = W("pantry pantries counseling chaplaincy");
-const TRAS_ACTO = W("catecismo catequesis catechism ropa clothing comida food alimentos oracion prayer"); // sueltas son productos (un catecismo, una oración impresa); tras un acto, no
-const ACTO = W("ceremonia ceremonias celebracion celebraciones servicio servicios preparacion clase clases curso cursos platica platicas charla charlas inscripcion inscripciones matricula cita citas reserva reservas donacion donaciones entrega ayuda fecha derecho derechos cuota pago costo precio donativo ofrenda oficio ceremony ceremonies celebration celebrations service services preparation prep class classes course registration enrollment appointment booking donation donations help fee payment cost price offering");
-const DE_PASO = W("el la los las un una unos unas mi tu su nuestra nuestro the a an our your my primera primeras primer 1ra 1a first 1st santa santo sagrada sagrado holy sacred catolica catolico catholic cristiana cristiano christian religiosa religioso religious comunitaria comunitario community food privada privado private grupal group individual familiar family nino ninos nina ninas bebe bebes adulto adultos kids children child baby babies adult adults infant");
+const TRAS_ACTO = W("catecismo catequesis catechism ropa clothing comida food alimentos oracion oraciones prayer prayers"); // sueltas son productos (un catecismo, una oración impresa); tras un acto, no
+const SANAR = W("sanacion liberacion intercesion enfermos healing deliverance intercession sick");
+const ACTO = W("ceremonia ceremonias celebracion celebraciones servicio servicios preparacion clase clases curso cursos taller talleres platica platicas charla charlas inscripcion inscripciones matricula cita citas reserva reservas entrega ayuda fecha derecho derechos cuota pago costo precio oficio intencion intenciones rito ritos ritual liturgia renovacion aniversario enlace culto cultos paquete paquetes salon iglesia templo parroquia capilla sacerdote padre pastor ceremony ceremonies celebration celebrations service services preparation prep class classes course registration enrollment appointment booking help fee payment cost price intention intentions rite rites liturgy renewal anniversary package packages church chapel priest");
+const DE_PASO = W("el la los las un una unos unas mi tu su nuestra nuestro the a an our your my primera primeras primer 1ra 1a first 1st santa santo sagrada sagrado holy sacred catolica catolico catholic cristiana cristiano christian religiosa religioso religious comunitaria comunitario community food privada privado private grupal group individual familiar family nino ninos nina ninas bebe bebes adulto adultos kids children child baby babies adult adults infant anos year years casa casas hogar carro negocio house home car business");
 const CORTE = W("de del para con por en al y e for of with and to at in on");
 export function nombreSacro(n: Partial<Bi> | null | undefined): "sacr" | "ayuda" | null {
-  const uno = (v: string): "sacr" | "ayuda" | null => {
-    const P = v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean), c = P.findIndex((x) => CORTE.has(x)), H = c < 0 ? P : P.slice(0, c), R = c < 0 ? [] : P.slice(c + 1);
-    const tipo = (x: string) => (SACR_ES.has(x) || SACR_EN.has(x) ? "sacr" as const : AYUDA_ES.has(x) || AYUDA_EN.has(x) ? "ayuda" as const : null), util = H.filter((x) => !DE_PASO.has(x)), p0 = util[0];
-    if (p0 === undefined) return null;
-    if (SACR_ES.has(p0) || AYUDA_ES.has(p0)) return tipo(p0); // en español la cosa va primero
-    if (util.length === 1 && (p0 === "oracion" || p0 === "oraciones" || p0 === "prayer" || p0 === "prayers") && (c < 0 || P[c] === "por" || P[c] === "for")) return "ayuda";
-    if (!util.every((x) => ACTO.has(x) || TRAS_ACTO.has(x) || tipo(x))) return null; // hay otra cosa: es un producto
-    const s = util.map(tipo).find(Boolean);
-    if (s) return s;
-    if (!util.some((x) => ACTO.has(x))) return null;
-    return [...util, ...R].map((x) => tipo(x) ?? (TRAS_ACTO.has(x) ? "ayuda" as const : null)).find(Boolean) ?? null;
+  const tipo = (x: string) => (SACR_ES.has(x) || SACR_EN.has(x) ? "sacr" as const : AYUDA_ES.has(x) || AYUDA_EN.has(x) ? "ayuda" as const : null);
+  const uno = (P0: string[], tras: boolean): "sacr" | "ayuda" | null => {
+    const i = P0.findIndex((x) => !CORTE.has(x)), P = i < 0 ? [] : P0.slice(i), c = P.findIndex((x) => CORTE.has(x)), H = c < 0 ? P : P.slice(0, c), R = c < 0 ? [] : P.slice(c + 1);
+    const util = H.filter((x) => !DE_PASO.has(x)), p0 = util[0];
+    if (!P.length) return null;
+    if (p0 !== undefined) {
+      if (SACR_ES.has(p0) || AYUDA_ES.has(p0)) return tipo(p0); // en español la cosa va primero
+      if (/^(oracion|oraciones|prayers?)$/.test(p0) && ((util.length === 1 && (c < 0 || P[c] === "por" || P[c] === "for")) || P.some((x) => SANAR.has(x)))) return "ayuda";
+      if (!util.every((x) => ACTO.has(x) || TRAS_ACTO.has(x) || SANAR.has(x) || tipo(x))) return null; // hay otra cosa: es un producto
+      const s = util.map(tipo).find(Boolean), acto = tras || util.some((x) => ACTO.has(x) || SANAR.has(x));
+      if (s) return s;
+      if (acto && util.some((x) => TRAS_ACTO.has(x))) return "ayuda";
+      if (!util.some((x) => ACTO.has(x))) return null;
+    }
+    return uno(R, true); // un acto o un paquete «de…»: es lo que sigue
   };
-  for (const v of [n?.es, n?.en]) for (const t of String(v ?? "").split("+")) { const r = uno(t); if (r) return r; }
+  for (const v of [n?.es, n?.en]) for (const t of String(v ?? "").split("+")) {
+    const r = uno(t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean), false);
+    if (r) return r;
+  }
   return null;
 }
 /* Lo que una tienda guardó como «donativo» antes de existir el precio de caja se enseña como lo que es: su precio. No se toca la fila (la guarda el dueño), y un sacramento
-   o una ayuda siguen como donativo. `tipo` = el de la subcategoría del servicio, si la tiene. */
-export const cajaAlLeer = (kind: KindFe, x: { k: string | null; fe: string | null | undefined; cents: number; tipo: string | null; name: Bi }): boolean =>
-  kind === "tienda" && x.k !== "curso" && x.fe === "don" && x.cents > 0 && (!x.tipo || x.tipo === "tienda") && !nombreSacro(x.name);
+   o una ayuda siguen como donativo. `tipo` = el de la subcategoría del servicio, si la tiene: si es de tienda, es de la tienda. Escrito a mano, solo en un lugar que no es más que
+   tienda: en uno que además es iglesia (`mixta`) no se sabe qué es, y se queda como lo escribió. Lo que aquí sigue como donativo, familiaFe lo deja guardar así. */
+export const cajaAlLeer = (h: { kind: KindFe; mixta: boolean; conCaja: boolean }, x: { k: string | null; fe: string | null | undefined; cents: number; tipo: string | null; name: Bi }): boolean =>
+  x.k !== "curso" && x.fe === "don" && x.cents > 0 && (x.tipo ? x.tipo === "tienda" && h.conCaja : h.kind === "tienda" && !h.mixta) && !nombreSacro(x.name);
 export const PAGO_ALLA: Bi = { es: "Se paga allá, en el lugar. Este pago no pasa por la app.", en: "You pay there, at the place. This payment does not go through the app." };
 export const FE_DE_ITEM = (k: string | null, fe: string | undefined): FormaFe => (k === "curso" ? "curso" : fe === "don" || fe === "tot" || fe === "pcaja" || fe === "pieza" ? fe : "gratis");
 
