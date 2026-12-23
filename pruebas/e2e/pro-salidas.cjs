@@ -183,6 +183,10 @@ async function enFila(biz, a, b) {
         await p.goto(B + `/panel/${N.id}/hoy?det=cita:${cierreCliente}`); await detalleOPagina(p).getByText(t('LA CERRÓ', 'CLOSED BY'), { exact: true }).first().waitFor(); await espera(700); await p.screenshot({ path: `${CAP}pro1-panel-cerrada-${z}-${l}.png`, fullPage: true });
       }
     }
+    const Adm = await (await br.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); await X.entrar(Adm, '5705550199');
+    for (const l of ['es', 'en']) for (const [z, vp] of [['d', { width: 1360, height: 900 }], ['m', { width: 390, height: 844 }]]) { await idioma(Adm, l); await Adm.setViewportSize(vp); await Adm.goto(B + '/admin/transacciones?tab=pro'); await Adm.getByText(l === 'es' ? /cerrada sin total/ : /closed with no total/).first().waitFor(); await Adm.getByText(l === 'es' ? /cerrada sin total/ : /closed with no total/).first().scrollIntoViewIfNeeded(); await espera(700); await Adm.screenshot({ path: `${CAP}pro1-admin-${z}-${l}.png` });
+      const A = await Adm.locator('body').innerText(); if (/· ·/.test(A) || /notomar|No puedo tomarlo|I cannot take it/i.test(A)) throw new Error('ASSERT el Super Admin: un paso sin nombre o un motivo privado'); if (l === 'es' && !/\$950/.test(A)) throw new Error('ASSERT el Super Admin dice la misma cifra ($950) que el cliente y la oficina'); }
+    ok(true, 'Super Admin: cada salida con su nombre, la misma cifra que ven el cliente y la oficina, y ningún motivo');
     ok(true, 'cambio, «no puede seguir», cerrar, y el panel: teléfono y computadora, ES y EN; la vista previa del panel también dice $890');
     ok(!err.length, 'sin errores en el navegador' + (err.length ? ': ' + [...new Set(err)].join(' | ').slice(0, 400) : ''));
     console.log('OK pro-salidas');

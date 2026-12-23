@@ -7332,6 +7332,7 @@
   {"id":"ADM-TRANSACCIONES.e2-69c357c4da7c","es":"PLANES · RENTAS · APARTADOS","en":"PLANS · RENTALS · HOLDS","max_len":50,"locked":false,"n":1,"donde":["app/admin/Transacciones.tsx"]},
   {"id":"ADM-TRANSACCIONES.e2-6ac68498cb33","es":"se quitó","en":"removed","max_len":40,"locked":false,"n":1,"donde":["app/admin/Transacciones.tsx"]},
   {"id":"ADM-TRANSACCIONES.e2-70415ea54d48","es":" (ya en el total)","en":" (already in the total)","max_len":40,"locked":false,"n":1,"donde":["app/admin/Transacciones.tsx"]},
+  {"id":"ADM-TRANSACCIONES.e2-70579cdc6fe1","es":"nadie la marcó","en":"nobody marked it","max_len":40,"locked":false,"n":1,"donde":["app/admin/Transacciones.tsx"]},
   {"id":"ADM-TRANSACCIONES.e2-70d0b9df0b7a","es":"un día más: su banco no lo confirmó","en":"one more day: their bank did not confirm it","max_len":70,"locked":false,"n":1,"donde":["app/admin/Transacciones.tsx"]},
   {"id":"ADM-TRANSACCIONES.e2-726449a8e654","es":"su día ya pasó","en":"their day has passed","max_len":40,"locked":false,"n":1,"donde":["app/admin/Transacciones.tsx"]},
   {"id":"ADM-TRANSACCIONES.e2-73dce470b3ce","es":" · se quedó con el local","en":" · the venue kept it","max_len":40,"locked":false,"n":1,"donde":["app/admin/Transacciones.tsx"]},
