@@ -454,14 +454,16 @@ async function hechosCita(c: PoolClient | Pool, opId: string, rubro: Exclude<Rub
     if (rubro === "salud") return { seg: tiene, segOk: tiene && !!z.seguro?.acepta, ...(z.precio ? { pago: z.precio } : {}) };
     return { ...(o.tot != null ? { tot: o.tot } : {}), hired: o.hired };
   }
-  const o = (await c.query<{ win: number | null; ok: number | null; cob: number | null; xtra: boolean; total: number }>(
+  const o = (await c.query<{ win: number | null; ok: number | null; cob: number | null; min: number; xtra: boolean; total: number }>(
     `select (select greatest(0, round(extract(epoch from e.at - (o.scheduled_at + interval '120 minutes')) / 60))::int from operation_events e where e.operation_id = o.id and e.kind = 'arrived' order by e.at limit 1) as win,
             (select sum(l.line_total_cents)::int from estimate_lines l where l.operation_id = o.id and l.decision = 'ok') as ok,
             (select sum(coalesce(l.final_cents, l.line_total_cents))::int from estimate_lines l where l.operation_id = o.id and l.decision = 'ok') as cob,
+            coalesce((select max(e.credit_cents) from estimates e where e.operation_id = o.id and e.status = 'answered' and e.visit_min), 0)::int as min,
             exists (select 1 from estimate_lines l where l.operation_id = o.id and l.is_extra and l.decision = 'ok') as xtra, o.total_cents as total
        from operations o where o.id = $1::bigint and o.kind = 'appointment'`, [opId])).rows[0];
   if (!o) return {};
-  const ok = o.ok ?? o.total, cob = o.cob ?? o.total;
+  // Con la visita como mínimo (0733), lo aprobado y lo cobrado nunca son menos que ella.
+  const ok = o.ok == null ? o.total : Math.max(o.ok, o.min), cob = o.cob == null ? o.total : Math.max(o.cob, o.min);
   return { ...(rubro === "hogar" && o.win != null ? { win: o.win } : {}), ok, cob, ...(o.xtra ? { xtra: true } : {}) };
 }
 

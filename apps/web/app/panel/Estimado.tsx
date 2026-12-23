@@ -32,7 +32,7 @@ export function estimadoVista(c: Ctx, x: CitaPanel): Bloque[] {
   const rc = d.recibo, aprobo = !!(e.estimado || e.extras.length); // 23 dic (H-1b) · cerrada: lo que pagó en total, hecho en el servidor (lib/cita-recibo.ts)
   if (aprobo || d.vuelve || (rc && rc.pagado > 0)) out.push({ type: "kv", items: [
     ...(aprobo || !rc ? [{ k: E2("APROBADO", "APPROVED"), v: money(d.aprobado) }] : []),
-    ...(d.base ? [{ k: x.rubro === "hogar" ? E2("VISITA O SERVICIO", "VISIT OR SERVICE") : E2("SERVICIO O DIAGNÓSTICO", "SERVICE OR DIAGNOSIS"), v: d.credito ? `${money(d.base)} · ${E2("se descuenta", "credited")}` : money(d.base) }] : []),
+    ...(d.base ? [{ k: x.rubro === "hogar" ? E2("VISITA O SERVICIO", "VISIT OR SERVICE") : E2("SERVICIO O DIAGNÓSTICO", "SERVICE OR DIAGNOSIS"), v: d.credito ? d.credito < (e.estimado?.credit ?? 0) ? `${money(d.base)} · ${E2(`se descuentan ${money(d.credito)}`, `${money(d.credito)} credited`)}` : `${money(d.base)} · ${E2("se descuenta", "credited")}` : money(d.base) }] : []),
     ...(d.rebaja ? [{ k: E2("REBAJA ACORDADA", "AGREED DISCOUNT"), v: `−${money(d.rebaja)}` }] : []),
     ...(d.dep || d.volvio ? [{ k: E2("DEPÓSITO PAGADO", "DEPOSIT PAID"), v: `−${money(d.dep + d.volvio)}` }] : []),
     ...(d.volvio ? [{ k: E2("VOLVIÓ A SU TARJETA", "WENT BACK TO THEIR CARD"), v: money(d.volvio) }] : []),
@@ -118,10 +118,13 @@ export function loFinal(c: Ctx, x: CitaPanel): Bloque[] {
   if (!c.ui.finOpen) return [{ type: "acts", items: [{ l: E2("Lo final (si algo salió más barato)", "Final amount (if something came in cheaper)"), v: "secondary", icon: "edit", onClick: () => c.setUi({ finOpen: true, fin: Object.fromEntries(ap.map((l) => [l.id, String((l.final ?? l.tot) / 100)])) }) }] }];
   const F = (c.ui.fin as Record<string, string>) ?? {};
   const malo = ap.find((l) => cents(F[l.id] ?? "") > l.tot);
+  // La visita (o el diagnóstico) es lo mínimo: si lo final baja de ahí, el total no baja más (lib/cuenta-cita.ts).
+  const est = x.est?.estimado, minimo = est?.minimo && ap.some((l) => !l.extra) && ap.reduce((n, l) => n + cents(F[l.id] ?? String(l.tot / 100)), 0) < est.credit ? est.credit : 0;
   return [
     { type: "group", k: E2("LO FINAL · PUEDE BAJAR, NUNCA SUBIR", "FINAL · CAN GO DOWN, NEVER UP") },
     ...ap.map((l): Bloque => ({ type: "field", k: `${(es ? l.t.es : l.t.en).toUpperCase()} · ${E2("APROBADO", "APPROVED")} ${money(l.tot)}`, val: F[l.id] ?? "", pre: "$", im: "decimal", onChange: (v) => c.setUi({ fin: { ...F, [l.id]: v.replace(/[^\d.]/g, "").slice(0, 8) } }) })),
     ...(malo ? [{ type: "note", tone: "warn", t: E2(`«${es ? malo.t.es : malo.t.en}» no puede pasar ${money(malo.tot)}.`, `“${malo.t.en}” cannot go over ${money(malo.tot)}.`) } as Bloque] : []),
+    ...(minimo && !malo ? [{ type: "note", tone: "info", t: x.rubro === "hogar" ? E2(`Lo mínimo que paga es la visita: ${money(minimo)}.`, `The minimum they pay is the visit: ${money(minimo)}.`) : E2(`Lo mínimo que paga es el diagnóstico: ${money(minimo)}.`, `The minimum they pay is the diagnosis: ${money(minimo)}.`) } as Bloque] : []),
     { type: "acts", items: [{ l: E2("Guardar lo final", "Save final"), v: "primary", icon: "check", off: !!malo || c.pending, onClick: () => c.run(() => finalAjustar(c.d.id, x.numero, Object.fromEntries(ap.map((l) => [l.id, cents(F[l.id] ?? String(l.tot / 100))]))), E2("Lo final quedó guardado.", "Final saved."), () => c.setUi({ finOpen: false })) },
       { l: E2("Cancelar", "Cancel"), v: "secondary", icon: null, onClick: () => c.setUi({ finOpen: false }) }] },
   ];

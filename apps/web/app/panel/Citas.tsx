@@ -99,15 +99,24 @@ export function hoyCitas(c: Ctx): { pend: Fila[]; agenda: Fila[] } {
   return { pend: [...(c.citas?.sol ?? []).map((x) => solicitudFila(c, x)), ...V.filter((x) => x.st === "pend" || x.chg).map((x) => citaRow(c, x))], agenda: V.filter((x) => x.dia === 0 && ["ok", "in", "alt", "road", "work", "ready", "est", "xtra"].includes(x.st) && !x.chg).map((x) => citaRow(c, x, false)) };
 }
 
+/* El total: con estimado, extras o rebaja, el de la cuenta del servidor (lo final y, si bajó, lo aprobado); si no, lo reservado. Sin precio todavía, se dice. */
+function totalL(c: Ctx, x: CitaPanel): string {
+  const { E2 } = c, d = x.est?.dinero, est = x.est?.estimado, def = E2("Por definir", "To be set");
+  if (x.st === "done" || ["nos", "no", "exp", "sm", "cx"].includes(x.st)) return x.gratis && !x.total ? E2("Gratis", "Free") : `${x.desde ? E2("Desde ", "From ") : ""}${money(x.total)}`;
+  if (d && (est || x.est!.extras.length || d.rebaja)) return !d.final && est?.st === "sent" ? def : d.final < d.apTotal ? `${money(d.final)} · ${E2("aprobado", "approved")} ${money(d.apTotal)}` : money(d.final);
+  return x.total ? `${x.desde ? E2("Desde ", "From ") : ""}${money(x.total)}` : x.gratis ? E2("Gratis", "Free") : def;
+}
 /* 23 dic (salidas) · Con la cita confirmada sin empezar: pasarla, proponer otra hora o cancelarla. Qué se puede, a quién, cuánto vuelve y desde cuándo se marca lo dice el
    servidor (citaSalidas); aquí solo se enseña y se manda. */
 type HorasOk = Extract<HorasNegocio, { dias: unknown }>;
 function salidasCita(c: Ctx, x: CitaPanel): Bloque[] {
   const { E2, es, d } = c, S = c.citas?.salidas, n = x.who.split(" ")[0]!;
   const aDom = x.rubro === "hogar" || (x.rubro === "auto" && !!x.of?.dom), antes: Bloque[] = [];
-  if (aDom && (x.st === "ok" || x.st === "road")) {
-    const cuando = x.dia > 0 ? diaL(c, x.ymd, x.dia) : "", llegue = `${E2("«Llegué» desde las ", "“I arrived” from ")}${hora(x.m - 60)}`;
-    const desde = S?.camino && x.st === "ok" ? E2(`«Voy en camino» desde las ${hora(x.m - S.camino.min)} y ${llegue}`, `“On my way” from ${hora(x.m - S.camino.min)} and ${llegue}`) : llegue;
+  // Solo lo que todavía no se puede marcar: pasada esa hora, la nota sobra (el botón ya funciona).
+  if (aDom && S?.llegue && !S.llegue.puede && (x.st === "ok" || x.st === "road")) {
+    const de = (m: number) => (hora(m).startsWith("1:") ? E2("desde la ", "from ") : E2("desde las ", "from ")) + hora(m);
+    const cuando = x.dia > 0 ? diaL(c, x.ymd, x.dia) : "", llegue = `${E2("«Llegué» ", "“I arrived” ")}${de(x.m - S.llegue.min)}`;
+    const desde = S.camino && !S.camino.puede && x.st === "ok" ? E2(`«Voy en camino» ${de(x.m - S.camino.min)} y ${llegue}`, `“On my way” ${de(x.m - S.camino.min)} and ${llegue}`) : llegue;
     antes.push({ type: "note", tone: "info", icon: "clock", t: cuando ? E2(`${cuando}: podrás marcar ${desde}.`, `${cuando}: you can mark ${desde}.`) : E2(`Podrás marcar ${desde}.`, `You can mark ${desde}.`) });
   }
   if (!S) return antes;
@@ -180,7 +189,7 @@ export function citaDetalle(c: Ctx): Sec {
     { type: "kv", items: [
       { k: E2("CLIENTE", "CLIENT"), v: x.para === "me" || !x.nombre ? x.who : `${x.nombre}${x.edad ? ` · ${x.edad}${E2(" años", " yrs")}` : ""} (${E2("la pidió", "booked by")} ${x.who})` },
       { k: E2("CUÁNDO", "WHEN"), v: cuando }, ...(x.con ? [{ k: E2("CON", "WITH"), v: x.con }] : []),
-      { k: E2("TOTAL", "TOTAL"), v: x.gratis && !x.total ? E2("Gratis", "Free") : `${x.desde ? E2("Desde ", "From ") : ""}${money(x.total)}` },
+      { k: E2("TOTAL", "TOTAL"), v: totalL(c, x) },
       ...(x.dep ? [{ k: E2("DEPÓSITO", "DEPOSIT"), v: `${money(x.dep)} · ${x.pago === "captured" ? E2("cobrado", "charged") : x.pago === "held" ? E2("retenido hasta que confirmes", "held until you confirm") : x.pago === "refunded" ? E2("devuelto", "refunded") : x.pago === "partially_refunded" ? `${money(x.devuelto)} ${E2("devueltos", "refunded")}` : x.pago === "released" ? E2("liberado", "released") : "—"}` }] : []),
       ...(x.tel ? [{ k: E2("TELÉFONO", "PHONE"), v: x.tel }] : []),
     ] },
