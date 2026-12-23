@@ -47,7 +47,7 @@ export const familias = (s: readonly SubAlta[]) => new Set(s.map((x) => x.famili
 
 /* «Lo que sigue» de un taller recién publicado, por familia (cambio 10): lo calcula el servidor (lib/onb/alta-auto.ts loQueSigue) y la pantalla
    solo lo pinta. Cada paso dice si ya está y a qué parte del panel lleva. */
-export type Sigue = { que?: [string, string]; k: "permiso" | "precio" | "h24" | "pro" | "punto" | "grua" | "cotiza" | "medida"; ok: boolean; n?: number; href: string };
+export type Sigue = { que?: [string, string]; k: "permiso" | "precio" | "h24" | "pro" | "punto" | "grua" | "cotiza" | "medida" | "cobro"; ok: boolean; n?: number; href: string };
 export const SIGUE_T: Record<Sigue["k"], { t: [string, string]; s: [string, string] }> = {
   permiso: { t: ["Manda tu permiso a verificar", "Send your permit for verification"], s: ["Hasta que esté verificado, lo que lo pide no sale en tu página ni se vende.", "Until it is verified, what needs it does not show on your page or get sold."] },
   precio: { t: ["Pon el precio a tus servicios", "Set the price of your services"], s: ["Sin precio no salen en tu página ni se reservan.", "Without a price they do not show on your page or get booked."] },
@@ -57,4 +57,5 @@ export const SIGUE_T: Record<Sigue["k"], { t: [string, string]; s: [string, stri
   grua: { t: ["Ponle precio a tu servicio de grúa", "Set the price of your tow service"], s: ["Sin precio de salida no se manda ninguna urgencia.", "Without a call-out price no emergency is sent."] },
   cotiza: { t: ["Muestra un servicio que se cotiza", "Show a quoted service"], s: ["Así te llegan las solicitudes de precio de tu especialidad.", "So price requests for your specialty reach you."] },
   medida: { t: ["Marca tus llantas por medida", "Mark your tires by size"], s: ["En el servicio de llantas: «el precio depende de la medida».", "In the tire service: “price depends on the size”."] },
+  cobro: { t: ["Conecta tu cuenta de cobro", "Connect your payout account"], s: ["Para cobrar con tarjeta en la app. Sin ella, los depósitos esperan y tus clientes no los ven.", "To take cards in the app. Without it, deposits wait and your clients don’t see them."] },
 };

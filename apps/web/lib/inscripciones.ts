@@ -8,6 +8,7 @@ import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registra
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, sinDevoluciones, soltadaO, vistaSoltada, type DevCancelar, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { TIPO_SQL } from "./tipo-negocio";
 import { db, tx } from "./db";
+import { AHORA_PIDE } from "./cuenta-activa";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { etiquetaGrupo, fechaCorta, horaInsc, KINDS_INSC, rubroInsc, sumarDiasI, usdI, type Bi, type KindInsc, type RubroInsc } from "./inscripciones-comun";
 import { esCuidado, kindNinosDe, type KindNinos } from "./ninos-comun";
@@ -156,6 +157,7 @@ export async function bookingInsc(negocio: string, svcId: string, userId: string
        from waitlist_entries w where w.user_id = $1::uuid and w.item_id = $2::bigint and w.status in ('waiting', 'offered') order by w.id desc limit 1`, [userId, s.id])).rows[0] ?? null : null;
   const mias = userId ? ((await db().query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1::uuid and kind = 'enrollment' and (details->>'item_id') = $2 and status = any($3::text[])`, [userId, s.id, VIVAS])).rows[0]?.n ?? 0) : 0;
   const tarjeta = !!x.cuenta && x.plan === "pro" && x.rubro !== "fe";
+  if (!tarjeta) s.mat = 0; // IV (POR-6) · sin cuenta activa la matrícula puesta espera: ni se ve ni se cobra (el precio es el mismo)
   const mat = s.k === "curso" && s.mat > 0 && tarjeta ? s.mat : 0;
   const fecha = x.rubro === "fe" && s.k === "clase" && !tieneGrupos;
   const tope = x.rubro === "fe" && x.plan !== "pro" && await topeFe(db(), x.id);
@@ -255,13 +257,14 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
     const g1 = s.g1 && s.k !== "curso" && !(await c.query(`select 1 from operations o join operation_events e on e.operation_id = o.id and e.kind = 'insc_g1' where o.user_id = $1 and o.business_id = $2 and e.at > now() - interval '90 days' limit 1`, [userId, negocio])).rowCount;
     // El dinero: solo la matrícula de un curso, y solo si el lugar cobra con tarjeta.
     // Iglesias nunca cobra en la app (sinDineroEnVisitas): ni matrícula ni donativo.
+    if (!x.cuenta) s.mat = 0; // IV (POR-6) · la matrícula en espera tampoco queda en la inscripción
     const mat = x.rubro === "fe" ? 0 : s.k === "curso" && s.mat > 0 && x.cuenta ? s.mat : 0;
     const planN = f.plan === true && s.k === "curso" && s.plan > 0 && (g?.inicio ?? null) ? s.plan : 0;
     const numero = `I-${(await c.query<{ n: string }>(`select nextval('insc_seq')::text as n`)).rows[0]!.n}`;
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (mat > 0) {
       const pm = typeof f.pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(f.pm) ? f.pm : null;
-      if (!pm) { await c.query("rollback"); return no("Elige la tarjeta para la matrícula.", "Choose the card for the registration fee.", { tarjeta: true }); }
+      if (!pm) { await c.query("rollback"); return no(...AHORA_PIDE, { tarjeta: true, precio: true }); }
       fee = Math.min(await comision(c, "insc", mat), mat);
       const cliente = await pasarela.cliente(userId, pm).catch(() => null);
       ret = await pasarela.retener({ centavos: mat, comision: fee, destino: x.cuenta!, pm, cliente, idem: `insc-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { enrollment: numero, business_id: x.id } });

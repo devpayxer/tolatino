@@ -10,10 +10,11 @@ import { ubicacion } from "@/lib/ubicacion";
 import { cocinaCasa, daysOf, derive, descEs, items as itemsDe, needZone, ok as okPaso, opOf, limpiasC1, plantillaHoras, SEQ, zoneOf, type Borrador, type PlantillaCat } from "./logica";
 import { evento } from "@/lib/eventos";
 import { ACEPTABLES, aceptarEn, contextoAceptar } from "@/lib/legal";
-import { altaAuto, AltaAutoNo, datosAlta, loQueSigue } from "@/lib/onb/alta-auto";
+import { altaAuto, AltaAutoNo, datosAlta } from "@/lib/onb/alta-auto";
 import { asegurarTarifa } from "@/lib/tarifa";
 import { nacerSalud } from "@/lib/salud-pro";
-import { altaCatalogo, AltaCatNo, catalogoOn, datosAltaCat, sigueCatalogo, siguePermiso } from "@/lib/onb/alta-catalogo";
+import { altaCatalogo, AltaCatNo, catalogoOn, datosAltaCat } from "@/lib/onb/alta-catalogo";
+import { sigueDe } from "@/lib/onb/alta-sigue";
 import { aplicarRespuestas } from "@/lib/onb/alta-respuestas";
 import { altaLista } from "@/lib/onb/alta-lista";
 import { CHIP_ESP, zonaAuto, type Sigue } from "@/lib/onb/alta-auto-comun";
@@ -138,11 +139,6 @@ async function publicadoDe(userId: string): Promise<RespPublicar> {
   // La fecha como la escribe publicar() (en español, sin to_char: saldría en inglés).
   const hasta = r.hasta ? fechaEn(r.hasta, true, r.tz, { day: "numeric", month: "short" }).replace(".", "") : "";
   return { ok: true, negocio: { id: r.id, nombre: r.name, minutos: r.minutos ?? 0, hasta, items: r.items, fotos: r.fotos, sigue: await sigueDe(r.id) } };
-}
-/* «Lo que sigue»: Auto por familia (loQueSigue); otra categoría con catalog_on, poner el precio a lo que creó el alta (CA-5). */
-async function sigueDe(negocio: string): Promise<Sigue[]> {
-  const a = await loQueSigue(negocio), p = await siguePermiso(negocio); // CA-7a · el permiso que falte, arriba
-  return [...p, ...(a.length ? a : await sigueCatalogo(negocio))];
 }
 export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   const no = (es: string, en: string, paso?: string, campo?: "promo"): RespPublicar => ({ ok: false, mensaje: { es, en }, paso, ...(campo ? { campo } : {}) });

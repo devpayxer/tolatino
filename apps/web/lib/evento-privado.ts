@@ -93,8 +93,7 @@ export async function guardarAjustesEvp(negocio: string, actorId: string, p: Aju
   if (!menus.length) return no("Agrega al menos un menú (o «Que me propongan»).", "Add at least one menu (or “Let them suggest”).");
   const on = p.on === undefined ? a0.on : p.on === true;
   if (on) {
-    const t = await (await import("./cobros")).tarjetaDe(negocio);
-    if (!t.cuenta) return no("Para encender Evento privado, conecta Cobros con tarjeta: el depósito se cobra en la app.", "To turn on Private event, connect Card payouts: the deposit is charged in the app.");
+    if (!(await (await import("./cuenta-activa")).cuentaActiva(negocio))) return no("Para encender Evento privado, conecta Cobros con tarjeta: el depósito se cobra en la app.", "To turn on Private event, connect Card payouts: the deposit is charged in the app.");
   }
   return tx(async (c): Promise<Res> => {
     const b = (await c.query<{ city: string; cat: string }>(`select city_id as city, category_id as cat from businesses where id = $1 for update`, [negocio])).rows[0];

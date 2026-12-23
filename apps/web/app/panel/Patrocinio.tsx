@@ -9,6 +9,7 @@
    con la misma clave. «Cancelar reserva» pide la devolución de todo (lo dice antes de confirmar como un intento: devolverYDecir dice después lo que pasó); los recibos muestran las devoluciones. */
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { Consulta, FilaPat, PatPanel } from "@/lib/patrocinio";
+import { subCobros } from "./cobro-espera";
 import { TarjetaAlta } from "../(app)/c/[slug]/Patrocinados";
 import { patAvisame, patComprar, patPuestos, patPuestosRenovar, patRenovarSolo, patTerminar } from "./acciones-patrocinio";
 import type { Ctx } from "./Panel";
@@ -87,7 +88,7 @@ export function patBloques(c: Ctx, x: PatData | undefined): Bloque[] {
   const { E2, es, ui, setUi, d } = c;
   if (!x) return [{ type: "empty", icon: "star", t: E2("Patrocinio", "Sponsorship"), s: E2("No se pudo cargar. Vuelve a intentarlo.", "Could not load. Try again.") }];
   const N = x.negocio, tz = N.tz, catL = es ? N.catL.es : N.catL.en, donde = `${catL} · ${N.ciudadN}`, eye = donde.toUpperCase();
-  const volver = () => c.go("pay", d.cat === "NEG-FOOD" ? null : "plan");
+  const volver = () => c.go("pay", subCobros(d));
   const head = (t: string, onBack = volver, eyeL = eye): Bloque => ({ type: "head", eye: eyeL, t, onBack });
   const muestra = x.previa?.video ? E2("Tu video de presentación", "Your intro video") : E2("Tu foto de portada", "Your cover photo");
   const P = x.precios, precio = (k: "week" | "month") => (k === "week" ? P.week : P.month), durL = (k: "week" | "month") => (k === "week" ? E2("1 semana", "1 week") : E2("1 mes", "1 month"));

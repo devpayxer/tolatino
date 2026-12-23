@@ -10,6 +10,7 @@ import { vigilarNoche } from "./noche-vigilar";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, SWEEP, type Retenida } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, pideSoltarSi, sinDevoluciones, soltadaO, vistaSoltada, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
+import { AHORA_PIDE } from "./cuenta-activa";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { herramientaNoche, NOCHE_SQL } from "./noche";
 import { diaNoche, hNoche, mesaGratisL, usdN, type Bi } from "./noche-comun";
@@ -115,7 +116,7 @@ export async function bookingNoche(negocio: string, svcId: string, userId: strin
   const dep = s.k !== "lista" && pro && x.cuenta ? s.dep : 0;
   const mias = userId ? (await db().query<{ numero: string; fecha: string }>(
     `select number as numero, night_date::text as fecha from operations where user_id = $1 and business_id = $2 and kind = 'night' and status = any($3::text[]) and night_date >= $4::date`, [userId, negocio, VIVAS, x.hoy])).rows : [];
-  const { dows: _d, tables: _t, ...svc } = s;
+  const { dows: _d, tables: _t, ...svc } = { ...s, dep }; // IV (POR-6) · el depósito que viaja es el que se cobra
   return { negocio: { id: x.id, nombre: x.name, direccion: x.address, alConfirmar: x.alConfirmar, ciudad: x.ciudad, foto: x.foto }, svc, noches: await noches(db(), x, s), edad: h.edad,
     listaHasta: h.listaHasta, hold: x.hold, reply: x.reply, corte: await valor("noche_corte_min"), booking, dep, free: !pro, mias };
 }
@@ -169,7 +170,7 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (dep > 0) {
       const pm = typeof f.pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(f.pm) ? f.pm : null;
-      if (!pm) { await c.query("rollback"); return no("Elige la tarjeta para el depósito.", "Choose the card for the deposit.", { tarjeta: true }); }
+      if (!pm) { await c.query("rollback"); return no(...AHORA_PIDE, { tarjeta: true, precio: true }); }
       fee = Math.min(await comision(c, "noche", dep), dep);
       const cliente = await pasarela.cliente(userId, pm).catch(() => null);
       ret = await pasarela.retener({ centavos: dep, comision: fee, destino: x.cuenta!, pm, cliente, idem: `noche-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { night: numero, business_id: x.id } });

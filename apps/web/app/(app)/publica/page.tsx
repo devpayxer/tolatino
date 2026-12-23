@@ -9,8 +9,7 @@ import type { Borrador, CatalogoPublica, PlantillaCat } from "./logica";
 import { valores } from "@/lib/config";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
 import { Publica } from "./Publica";
-import { loQueSigue } from "@/lib/onb/alta-auto";
-import { siguePermiso } from "@/lib/onb/alta-catalogo";
+import { sigueDe } from "@/lib/onb/alta-sigue";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Publica tu negocio · To'Latino" };
@@ -38,7 +37,7 @@ export default async function Page() {
   ]);
   const catalogo: CatalogoPublica = { plantillas: Object.fromEntries(cats.rows.map((x) => [x.id, x.onb ?? {}])), limites: { items: lim.free_items, fotos: lim.free_fotos, ops: lim.free_ops_cap } };
   const nombre = u ? { nombre: [u.first_name, u.last_name?.[0] ? `${u.last_name[0]}.` : ""].filter(Boolean).join(" ") || u.nick || "", primero: u.first_name ?? "" } : null;
-  const sigue = r?.business_id ? [...await siguePermiso(r.business_id), ...await loQueSigue(r.business_id)] : []; // E-1 · «Lo que sigue» de un taller de Auto (vacío en lo demás)
+  const sigue = r?.business_id ? await sigueDe(r.business_id) : []; // «Lo que sigue»: la misma lista que al publicar
   const mes = (s: string | null) => (s && lang === "es" ? s.replace(/Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec/, (m) => ({ Jan: "ene", Feb: "feb", Mar: "mar", Apr: "abr", May: "may", Jun: "jun", Jul: "jul", Aug: "ago", Sep: "sep", Oct: "oct", Nov: "nov", Dec: "dic" })[m]!) : s ?? "");
   return (
     <Publica v={{

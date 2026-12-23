@@ -5,6 +5,8 @@ import type { PoolClient } from "pg";
 import { db, tx } from "@/lib/db";
 import { ponerAcceso, qAcceso } from "@/lib/acceso-db";
 import { actualizarCuenta } from "@/lib/cobros";
+import { TARJETA_EN_COBROS } from "@/lib/cobros-modulos";
+import { cuentaActiva } from "@/lib/cuenta-activa";
 import { pasarela } from "@/lib/pagos/pasarela";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
@@ -69,6 +71,22 @@ export async function cobrosStripe(id: string): Promise<Res & { url?: string }> 
     await tx((c) => auditar(c, a, "cobros.abrir_stripe", null)); // sin cambio en la base: la apertura misma es lo auditado
     return url ? { ok: true, url } : no("No se pudo abrir Stripe.", "Could not open Stripe.");
   } catch { return no("Stripe no respondió. Prueba de nuevo en un momento.", "Stripe did not respond. Try again in a moment."); }
+}
+
+/* «Tarjeta en la app» de un mercado o una tienda (Comida la enciende en Pedidos, con su efectivo). Encender pide la cuenta activa; apagar, no. */
+export async function cobrosTarjeta(id: string, on: boolean): Promise<Res> {
+  const a = await entrar(id);
+  if (!a) return SIN_ACCESO;
+  if (!TARJETA_EN_COBROS.includes(a.negocio.category_id)) return no("La tarjeta se enciende en Pedidos.", "Cards are turned on in Orders.");
+  const va = on === true;
+  return tx(async (c) => {
+    if (va && !(await cuentaActiva(a.negocio.id, c))) return no("Para cobrar con tarjeta, conecta primero tu cuenta de cobro.", "To take cards, connect your payout account first.");
+    const antes = (await c.query<{ on: boolean }>(`select pay_card as on from delivery_settings where business_id = $1 for update`, [a.negocio.id])).rows[0]?.on ?? false;
+    if (antes === va) return { ok: true };
+    await c.query(`insert into delivery_settings (business_id, pay_card) values ($1, $2) on conflict (business_id) do update set pay_card = $2, updated_at = now()`, [a.negocio.id, va]);
+    await auditar(c, a, "cobros.tarjeta", { tarjeta: va ? "Sí" : "No" });
+    return { ok: true };
+  });
 }
 
 /* Plan Pro (Cobros y plan): seguir con Pro (o volver), pasar a Free y deshacer. Solo el dueño; paga con su tarjeta guardada. */

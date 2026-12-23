@@ -1,6 +1,7 @@
 import "server-only";
 import type { Pool, PoolClient } from "pg";
 import { db } from "./db";
+import { cuentaActiva, depositoVisible } from "./cuenta-activa";
 import { sumarDias, type DiaFiesta, type HerrFiesta } from "./fiestas-comun";
 import { fechaCorta, type Bi } from "./inscripciones-comun";
 
@@ -91,7 +92,7 @@ export async function recalcularFiltrosFiesta(c: Q, negocio: string) {
   if ((b.zone ?? 0) > 0) F.add("traslado");
   if (S.some((x) => x.k === "visita")) F.add("visita");
   if (S.some((x) => x.k === "hora")) F.add("hora");
-  if ((s?.dep ?? 0) > 0) F.add("deposit");
+  if (depositoVisible(s?.dep ?? 0, await cuentaActiva(negocio, c)) > 0) F.add("deposit"); // IV (POR-6) · solo el que de verdad se pide
   const fv = [...(b.fv ?? []).filter((x) => !DER.includes(x)), ...F];
   // Sin calendario (ni ajustes ni fechas) o tienda que no aparta fechas: no se sabe, la tarjeta no dice ninguna.
   const soloTienda = fv.includes("walk") && !fv.includes("cita") && !fv.includes("visita");

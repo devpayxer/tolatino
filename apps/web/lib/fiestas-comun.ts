@@ -9,9 +9,9 @@ export type HerrFiesta = {
 };
 const usd = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
 /* La línea de Lo que vendes y del 360 del Super Admin (dash2-cat.js summary L323). */
-export function resumenFiesta(h: HerrFiesta, es: boolean): string {
+export function resumenFiesta(h: HerrFiesta, es: boolean, sinCuenta = false): string {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), n = h.dias.filter((d) => d.ocupada).length;
-  return [`${n} ${n === 1 ? E2("fecha ocupada", "date booked") : E2("fechas ocupadas", "dates booked")}`, h.dep ? `${E2("depósito ", "deposit ")}${usd(h.dep)}` : E2("sin depósito", "no deposit"),
+  return [`${n} ${n === 1 ? E2("fecha ocupada", "date booked") : E2("fechas ocupadas", "dates booked")}`, h.dep ? `${E2("depósito ", "deposit ")}${usd(h.dep)}${sinCuenta ? E2(" en espera de la cuenta de cobro", " waiting for the payout account") : ""}` : E2("sin depósito", "no deposit"),
     h.guests ? `${E2("hasta ", "up to ")}${h.guests} ${E2("invitados", "guests")}` : "", h.zone ? `${E2("va hasta ", "travels up to ")}${h.zone} mi` : ""].filter(Boolean).join(" · ");
 }
 
