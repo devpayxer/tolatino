@@ -1,7 +1,7 @@
 // Prueba al revés de inscripcionesReservadas (23 dic · Seguridad · S-36): se mete cada defecto, el guardián debe fallar; se restaura.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, L = 'apps/web/lib/', G = 'inscripcionesReservadas', I = L + 'inscripciones.ts', N = L + 'ninos.ts', NP = L + 'ninos-privado.ts', A = L + 'admin-tx.ts', X = L + 'datos/exportar.ts', M2 = 'packages/db/migrations/0816_avisos_inscripciones_reservadas.sql';
+const R = ENT.RAIZ, L = 'apps/web/lib/', G = 'inscripcionesReservadas', I = L + 'inscripciones.ts', N = L + 'ninos.ts', NP = L + 'ninos-privado.ts', A = L + 'admin-tx.ts', X = L + 'datos/exportar.ts', M1 = 'packages/db/migrations/0815_inscripciones_reservadas.sql', M2 = 'packages/db/migrations/0816_avisos_inscripciones_reservadas.sql';
 const casos = [
   [N, 'coalesce(l.expires_on, l.next_review) >= hoy_en_ciudad(b.city_id)', 'true', 'la fecha de la licencia no se mira'],
   [I, 'await noRecibeNinos(c, x.id, x.kn)', 'null', 'inscribirse sin mirar la regla'],
@@ -25,10 +25,10 @@ const casos = [
   [L + 'operacion-delicada.ts', 'or negocio_delicado(${o}.business_id)', '', 'sin la lista de la base'],
   [A, "case when not ${OPERACION_DELICADA(\"o\")} then o.details->'group'->>'es' end", "o.details->'group'->>'es'", 'Transacciones dice el grupo'],
   [X, 'case when not ${OPERACION_DELICADA("o")} then o.customer_note end', 'o.customer_note', 'el archivo del negocio con la nota'],
-  [X, 'chat_threads: DE_DELICADO("chat_threads.business_id"),', '', 'el equipo lee la última línea de la conversación'],
+  [X, 'chat_threads: "conversacion_reservada(chat_threads.business_id)",', '', 'el equipo lee la última línea de la conversación'],
   [X, 'user_insurances: "true",', '', 'el equipo lee el seguro'],
-  [X, "(b.category_id = 'NEG-PRO' or negocio_delicado(b.id))", "b.category_id = 'NEG-PRO'", 'solo Profesionales'],
-  [X, 'datosDeCuenta(userId, undefined, true)', 'datosDeCuenta(userId)', 'el archivo del equipo, entero'],
+  [M1, 'where h.id = p_hilo), true)', 'where h.id = p_hilo), false)', 'un hilo que no se ve sale entero'],
+  [X, 'paraElEquipo(await datosDeCuenta(userId))', 'await datosDeCuenta(userId)', 'el archivo del equipo, entero'],
 ];
 let malos = 0;
 for (const [f, de, a, que] of casos) {

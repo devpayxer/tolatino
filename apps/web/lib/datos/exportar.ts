@@ -46,19 +46,23 @@ export type Consulta = { nombre: string; sql: string; args: unknown[]; fuera: Se
 /* 29 nov · La carpeta de lo de cada cuenta fusionada en la persona, dentro del ZIP: cuenta-fusionada-1/, -2/… */
 export const FUSIONADA = "cuenta-fusionada-";
 
-/* Una fila legible: fechas en ISO, sin binarios, sin lo que nunca sale ni lo de otra persona, y sin las notas internas del equipo (9u-2: una nota
-   «interna» o sin clasificar no sale; una que sale solo en ciertas filas va vacía en las demás: la bandera «__sale__<col>» la pone la consulta). */
 /* Seguridad · S-36 · Lo que el equipo no lee al armar o mirar los datos de una persona: qué pidió en una operación delicada, lo que habló con ese negocio y lo que su reseña guarda de
-   la visita. La condición, por tabla; las columnas, juntas (solo se vacían en una fila marcada). Su seguro médico, nunca. */
+   la visita (Profesionales, entero). La condición, por tabla; las columnas, juntas: solo se vacían en una fila marcada. Su seguro médico, nunca. El archivo que pide la propia persona
+   lo trae todo: es suyo. Guardián inscripcionesReservadas. */
 const QUE_PIDIO = new Set(["details", "customer_note", "customer_answers", "last_text", "context", "body", "facts", "answers", "insurer", "plan", "member_last4"]);
-const DE_DELICADO = (n: string) => `exists (select 1 from businesses b where b.id = ${n} and (b.category_id = 'NEG-PRO' or negocio_delicado(b.id)))`;
 const OCULTO_AL_EQUIPO: Record<string, string> = {
   operations: OPERACION_DELICADA("operations"),
-  chat_threads: DE_DELICADO("chat_threads.business_id"),
-  chat_messages: `exists (select 1 from chat_threads h where h.id = chat_messages.thread_id and ${DE_DELICADO("h.business_id")})`,
-  reviews: DE_DELICADO("reviews.business_id"),
+  chat_threads: "conversacion_reservada(chat_threads.business_id)",
+  chat_messages: "hilo_reservado(chat_messages.thread_id)",
+  reviews: "conversacion_reservada(reviews.business_id)",
   user_insurances: "true",
 };
+/* Las mismas consultas, marcando esas filas: «limpiar» las vacía. */
+export const paraElEquipo = (Q: Consulta[]): Consulta[] =>
+  Q.map((q) => (q.tabla && Object.hasOwn(OCULTO_AL_EQUIPO, q.tabla) ? { ...q, sql: q.sql.replace(/^select \*/, `select *, ${OCULTO_AL_EQUIPO[q.tabla]} as "__delicada__"`) } : q));
+
+/* Una fila legible: fechas en ISO, sin binarios, sin lo que nunca sale ni lo de otra persona, y sin las notas internas del equipo (9u-2: una nota
+   «interna» o sin clasificar no sale; una que sale solo en ciertas filas va vacía en las demás: la bandera «__sale__<col>» la pone la consulta). */
 function limpiar(f: Fila, fuera: Set<string>, tabla?: string): Fila {
   const o: Fila = {};
   for (const [k, v] of Object.entries(f)) {
@@ -123,9 +127,7 @@ export const NO_ES_SUYA: Record<string, string> = { content_reports: " and not b
    cuenta que quedó, lo que no se mueve: puntos, boletos, mensajes…) es de la misma persona. Cada fusionada en su carpeta (FUSIONADA + 1, 2… por
    nivel y id), con las MISMAS consultas por persona (el índice de cada tabla por la columna de la persona: guardián archivoPorPersonaConIndice) y sin
    sus partes vacías (siHay). Guardián fusionSigueALaPersona. */
-/* Seguridad · S-36 · equipo: lo que arma o mira el equipo («Exportar sus datos», «Ver como») no dice lo de OCULTO_AL_EQUIPO (QUE_PIDIO va vacío). El
-   archivo que pide la propia persona lo trae todo: es suyo. */
-export async function datosDeCuenta(cuenta: string, c?: PoolClient, equipo = false): Promise<Consulta[]> {
+export async function datosDeCuenta(cuenta: string, c?: PoolClient): Promise<Consulta[]> {
   const M = await mapa(c), refs = await columnasDePersona(c);
   const qf = `select f.id::text from fusionadas_en($1::uuid) f order by f.nivel, f.id`;
   const fusionadas = (c ? await c.query<{ id: string }>(qf, [cuenta]) : await db().query<{ id: string }>(qf, [cuenta])).rows.map((x) => x.id);
@@ -137,7 +139,7 @@ export async function datosDeCuenta(cuenta: string, c?: PoolClient, equipo = fal
       // Solo sus filas: la columna de la persona es su id. De OTRA persona no sale nada (sus columnas se quitan).
       const fuera = new Set([...(refs.get(f.tabla) ?? [])].filter((x) => x !== f.columna));
       if (f.tabla === "users") fuera.add("merged_into");
-      out.push({ nombre: pre + f.exporta, sql: `select *${banderasDeNotas(f.tabla)}${equipo && Object.hasOwn(OCULTO_AL_EQUIPO, f.tabla) ? `, ${OCULTO_AL_EQUIPO[f.tabla]} as "__delicada__"` : ""} from ${ident(f.tabla)} where ${ident(f.columna)} = $1::uuid${NO_ES_SUYA[f.tabla] ?? ""} order by ${await ordenDe(f.tabla, c)}`, args: [k], fuera, tabla: f.tabla, siHay });
+      out.push({ nombre: pre + f.exporta, sql: `select *${banderasDeNotas(f.tabla)} from ${ident(f.tabla)} where ${ident(f.columna)} = $1::uuid${NO_ES_SUYA[f.tabla] ?? ""} order by ${await ordenDe(f.tabla, c)}`, args: [k], fuera, tabla: f.tabla, siHay });
     }
     // Sus sanciones (el equipo las pone con target = su cuenta): qué, por qué y hasta cuándo; nunca quién del equipo ni sus notas.
     out.push({ nombre: pre + "sanciones", sql: `select kind as tipo, reason as motivo, starts_at as desde, ends_at as hasta, lifted_at as levantada from sanctions where target_kind = 'user' and target_id = $1::text order by starts_at, id`, args: [k], fuera: new Set(), siHay });
@@ -477,7 +479,7 @@ export async function armarParaEquipo(id: string, userId: string, alListo: (c: P
     const t0 = Date.now();
     await mkdir(DIR_EXPORTES(), { recursive: true, mode: 0o700 });
     ruta = join(DIR_EXPORTES(), `${id}.zip`);
-    const { secciones, sha256, bytes } = await armarADisco(await datosDeCuenta(userId, undefined, true), false, ruta);
+    const { secciones, sha256, bytes } = await armarADisco(paraElEquipo(await datosDeCuenta(userId)), false, ruta);
     const clave = `privado/exportes/${id}.zip`;
     await guardarArchivo(clave, ruta, "application/zip", sha256);
     await tx(async (c) => {

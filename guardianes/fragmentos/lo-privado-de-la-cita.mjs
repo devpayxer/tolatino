@@ -52,5 +52,5 @@ export function loPrivadoDeLaCita({ readFileSync, existsSync, falla, sinComent, 
   const rt = una(sinComent(RT)), k = rt.indexOf("if (c.sp) {"), sp = k < 0 ? "" : rt.slice(k, rt.indexOf("return f.slice(0, 6);", k));
   if (!sp || /F\.(?:seg|segOk|tot|pago)\b|A\.seguro/.test(sp)) falla(G, RT, 0, "la tarjeta de Doctores o Profesionales pinta el seguro o lo que costó");
   const es = una(sinComent(ES));
-  if (!es.includes("rec: reservada ? [] :") || !es.includes("reservada ? { ...ans, seguro: undefined } : ans") || (es.match(/Esto lo ves solo tú: en tu reseña no salen/g) ?? []).length !== 2) falla(G, ES, 0, "«Así la van a ver» de Doctores o Profesionales enseña o promete algo que la reseña no publica");
+  if (!es.includes("rec: reservada ? [] :") || !es.includes("reservada ? { ...ans, seguro: undefined } : ans") || (es.match(/Esto lo ves solo tú\. Tu reseña no muestra/g) ?? []).length !== 2) falla(G, ES, 0, "«Así la van a ver» de Doctores o Profesionales enseña o promete algo que la reseña no publica");
 }

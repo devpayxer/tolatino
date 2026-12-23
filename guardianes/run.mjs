@@ -4038,7 +4038,7 @@ const guardianes = {
     // (3) Las reglas de la clase.
     const T = J.tablas ?? {}, regla = (t, col) => (T[t]?.reglas ?? []).find((r) => r.col === col), igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const OP = [{ tabla: "operations", id: "id", persona: "user_id" }];
-    const POR = [["op_private", "operation_id", OP, { note_enc: "null", patient_enc: "null", patient_age: "null", reason: "case when reason in ('nino', 'fe', 'casa', 'otro', 'destinatario') then reason else null end", purge_at: "coalesce(purge_at, now())" }], ["operation_lines", "operation_id", OP, { instructions: "null" }],
+    const POR = [["op_private", "operation_id", OP, { note_enc: "null", patient_enc: "null", patient_age: "null", interp: "false", reason: "case when reason in ('nino', 'fe', 'casa', 'otro', 'destinatario') then reason else null end", purge_at: "coalesce(purge_at, now())" }], ["operation_lines", "operation_id", OP, { instructions: "null" }],
       ["operation_events", "operation_id", [{ ...OP[0], si: "kind in ('change_asked', 'counter')" }], { note: `'{"es": "Pidió un cambio", "en": "Asked for a change"}'::jsonb` }],
       ["com_edits", "target_id", [{ tabla: "com_posts", id: "id", persona: "author_user_id", si: "target_kind in ('post')" }, { tabla: "com_comments", id: "id", persona: "author_user_id", si: "target_kind in ('comment')" }], { old_body: "''" }],
       ["delivery_messages", "operation_id", [{ ...OP[0], si: "sender in ('client') and kind in ('texto')" }], { body: "''" }],
@@ -22286,7 +22286,7 @@ const guardianes = {
       if (!/set status = 'bajado', downloaded_at = now\(\)[^`]*where id = \$1::uuid and requested_by = \$2::uuid and status = 'listo' and expires_at > now\(\)/.test(be) || /leerObjeto|arrayBuffer|Buffer\.concat/.test(be)) falla(G, X, 0, "bajarExportacionEquipo: un uso (listo y vigente en el mismo update) y en flujo");
     }
     const ae = cuerpoFn(x, "armarParaEquipo"), vm = /export const EQUIPO_VENCE_MIN = (\d+);/.exec(x);
-    if (!ae || !/await armarADisco\(await datosDeCuenta\(userId\), false, ruta\)/.test(ae) || !/await guardarArchivo\(clave, ruta, "application\/zip", sha256\);/.test(ae) || !/\} finally \{\s*if \(ruta\) await rm\(ruta, \{ force: true \}\)/.test(ae) || !/await alListo\(c, secciones\);/.test(ae) || /armarZip\(|guardarObjeto\(/.test(ae))
+    if (!ae || !/await armarADisco\(paraElEquipo\(await datosDeCuenta\(userId\)\), false, ruta\)/.test(ae) || !/await guardarArchivo\(clave, ruta, "application\/zip", sha256\);/.test(ae) || !/\} finally \{\s*if \(ruta\) await rm\(ruta, \{ force: true \}\)/.test(ae) || !/await alListo\(c, secciones\);/.test(ae) || /armarZip\(|guardarObjeto\(/.test(ae))
       falla(G, X, 0, "armarParaEquipo: el mismo armado a disco que el de la persona (armarADisco de datosDeCuenta), sube desde el disco, la auditoría en la transacción que lo deja listo y borra su temporal");
     if (!vm || +vm[1] < 1 || +vm[1] > 60 || !/make_interval\(mins => \$5::int\)/.test(ae ?? "")) falla(G, X, 0, "el enlace del equipo vence en minutos (EQUIPO_VENCE_MIN, de 1 a 60)");
     // Lo de la persona: solo sus pedidos (requested_by is null).

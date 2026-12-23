@@ -6,11 +6,11 @@
 //   (4) un aviso que lleve {negocio} o {cliente} junto a un texto libre ({texto}, {titulo}, {que}) y salga de estos archivos entra en AVISOS_DELICADOS;
 //   (5) las plantillas: las de Doctores e Iglesias, sin ninguna variable y privadas; las demás, sin el texto; ninguna migración posterior se lo devuelve;
 //   (6) la respuesta fija de una iglesia lleva su horario de misas o cultos leído de su herramienta, sin los grupos y sin mirar el mensaje.
-// Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesDelicadoReservado.cjs. Lo que pasa de verdad: pruebas/e2e/confidencial-s36.cjs.
+// Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesDelicadoReservado.cjs. Lo que pasa de verdad: pruebas/e2e/compa-confidencial-s36.cjs.
 const G = "delicadoReservado";
 export const NOMBRE = G;
 const D = "apps/web/lib/delicado.ts", A = "apps/web/lib/avisos.ts", K = "apps/web/lib/compa/conversacion.ts", R = "apps/web/lib/compa/respuesta-auto.ts", PN = "apps/web/app/panel/CompaPanel.tsx",
-  ME = "apps/web/app/panel/MensajesPanel.tsx", PA = "apps/web/app/panel/Panel.tsx", MS = "apps/web/lib/mensajes.ts", FH = "apps/web/lib/fe-horario.ts", M = "packages/db/migrations/0805_subcategorias_delicadas.sql", T = "pruebas/e2e/confidencial-s36.cjs";
+  ME = "apps/web/app/panel/MensajesPanel.tsx", PA = "apps/web/app/panel/Panel.tsx", MS = "apps/web/lib/mensajes.ts", FH = "apps/web/lib/fe-horario.ts", M = "packages/db/migrations/0805_subcategorias_delicadas.sql", T = "pruebas/e2e/compa-confidencial-s36.cjs";
 // Archivos que mandan avisos con lo que alguien escribió, publicó o buscó en un negocio.
 const MANDAN = [MS, "apps/web/lib/novedades.ts", "apps/web/lib/hoy.ts", "apps/web/lib/canales/barrido.ts", K];
 

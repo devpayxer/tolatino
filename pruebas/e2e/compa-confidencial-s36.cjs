@@ -5,7 +5,7 @@
 //   2. En uno confidencial El Compa no lee, no contesta y no sugiere (respuesta automática, espera, hilo en cola, borrador, WhatsApp y SMS, «Pruébalo»), y el panel dice por qué.
 //   3. La respuesta fija de fuera de horario sigue saliendo.   4. Doctores: avisos neutros y privados.   5. Profesionales: el nombre sí, el texto no.
 //   6. Las demás categorías: el mismo aviso de siempre, letra por letra, y El Compa como siempre.
-// Todo va dentro de una transacción que se deshace: no deja nada. Uso: node pruebas/e2e/confidencial-s36.cjs
+// Todo va dentro de una transacción que se deshace: no deja nada. Uso: node pruebas/e2e/compa-confidencial-s36.cjs
 const ENT = require('../lib/entorno.cjs');
 const path = require('path'), { randomBytes } = require('crypto'), { AsyncLocalStorage } = require('async_hooks');
 const { cargarApp } = require('../lib/ts-servidor.cjs');

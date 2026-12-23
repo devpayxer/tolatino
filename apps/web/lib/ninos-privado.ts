@@ -83,7 +83,6 @@ export async function leerNotaFe(operacion: string, negocio: string): Promise<st
    La fecha del grupo NO es un final: una mensualidad o una semana puede seguir después, y los datos de quien puede seguir inscrito no se borran. Por eso tampoco cuenta el grupo que
    el barrido de inscripciones pone en «terminado» por su fecha (vencerInsc); si lo termina el negocio, marcarGrupo cierra cada inscripción y vale el punto 1. */
 const TANDA = 200;
-const DIAS = `make_interval(days => ${cfgSql("ninos_purga_dias")})`;
 let ultimasVivas = 0;
 export async function purgarNinos(): Promise<number> {
   // Si cifrar lo de antes falla, lo que ya cumplió su plazo se borra igual; el fallo sale al final, para que el barrido lo cuente.
@@ -94,6 +93,7 @@ export async function purgarNinos(): Promise<number> {
   return n;
 }
 async function borrarCumplidas(): Promise<number> {
+  const DIAS = `make_interval(days => ${cfgSql("ninos_purga_dias")})`;
   let n = 0;
   n += (await qAcceso({ sistema: "barrido-ninos" },
     `with z as (select p.operation_id from op_private p join operations o on o.id = p.operation_id
@@ -119,11 +119,12 @@ async function borrarCumplidas(): Promise<number> {
    misma condición). La que ya cumplió su plazo se vacía sin copiarla. updated_at no se toca: de él cuelga el plazo de las vencidas. */
 export const POR_CIFRAR = `kind = 'enrollment' and ((customer_note is not null and (details->>'rubro' = 'fe' or details->>'for' = 'otro')) or (details->>'rubro' = 'fe' and coalesce(details->>'neutro', '') <> 'true'))`;
 async function cifrarNotasViejas(): Promise<number> {
+  const DIAS = `make_interval(days => ${cfgSql("ninos_purga_dias")})`;
   return txAcceso({ sistema: "barrido-ninos" }, async (c) => {
     const L = (await c.query<{ id: string; nota: string | null; fe: boolean; tarde: boolean }>(
       `select id::text, customer_note as nota, coalesce(details->>'rubro' = 'fe', false) as fe,
               status in ('done', 'cancelled', 'expired', 'declined') and coalesce(done_at, cancelled_at, updated_at) < now() - ${DIAS} as tarde
-         from operations where ${POR_CIFRAR} order by operations.id limit ${TANDA} for update skip locked`)).rows;
+         from operations where operations.kind = 'enrollment' and ${POR_CIFRAR} order by operations.id limit ${TANDA} for update skip locked`)).rows;
     for (const x of L) if (x.nota && !x.tarde) await guardarNotaFe(c, x.id, x.nota, x.fe ? "fe" : "otro");
     if (L.length) await c.query(`update operations set customer_note = null, details = case when details->>'rubro' = 'fe' then details || '{"neutro": true}'::jsonb else details end where id = any($1::bigint[])`, [L.map((x) => x.id)]);
     return L.length;

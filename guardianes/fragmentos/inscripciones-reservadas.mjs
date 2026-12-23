@@ -64,10 +64,12 @@ export function inscripcionesReservadas({ readFileSync, existsSync, falla, sinCo
   pide(x, X, `case when not ${D} then o.customer_note end as nota_del_cliente`, "el archivo del negocio no lleva la nota de una operación delicada");
   pide(x, X, 'if (f.__delicada__ === true && QUE_PIDIO.has(k)) { o[k] = null; continue; }', "el archivo que arma el equipo deja vacío qué se pidió en lo delicado");
   pide(x, X, 'new Set(["details", "customer_note", "customer_answers", "last_text", "context", "body", "facts", "answers", "insurer", "plan", "member_last4"])', "lo que el equipo no lee: qué se pidió, lo que se habló, los hechos de la reseña y el seguro");
-  for (const t of ['operations: OPERACION_DELICADA("operations"),', 'chat_threads: DE_DELICADO("chat_threads.business_id"),', 'h.id = chat_messages.thread_id and ${DE_DELICADO("h.business_id")})`', 'reviews: DE_DELICADO("reviews.business_id"),', 'user_insurances: "true",'])
+  for (const t of ['operations: OPERACION_DELICADA("operations"),', 'chat_threads: "conversacion_reservada(chat_threads.business_id)",', 'chat_messages: "hilo_reservado(chat_messages.thread_id)",', 'reviews: "conversacion_reservada(reviews.business_id)",', 'user_insurances: "true",'])
     pide(x, X, t, "OCULTO_AL_EQUIPO: la operación, la conversación, la reseña y el seguro van marcados");
-  pide(x, X, "(b.category_id = 'NEG-PRO' or negocio_delicado(b.id))", "DE_DELICADO: Profesionales entero y la única lista");
-  pide(x, X, 'equipo && Object.hasOwn(OCULTO_AL_EQUIPO, f.tabla) ?', "la marca se pone en toda tabla de OCULTO_AL_EQUIPO");
-  pide(x, X, "datosDeCuenta(userId, undefined, true)", "el archivo que arma el equipo se pide como del equipo");
-  pide(una(sinComent(AU)), AU, "datosDeCuenta(u.id, c, true)", "la vista previa del equipo se pide como del equipo");
+  pide(x, X, 'Q.map((q) => (q.tabla && Object.hasOwn(OCULTO_AL_EQUIPO, q.tabla) ? { ...q, sql: q.sql.replace(/^select \\*/, `select *, ${OCULTO_AL_EQUIPO[q.tabla]} as "__delicada__"`) } : q))', "paraElEquipo marca toda tabla de OCULTO_AL_EQUIPO");
+  const m1 = una(readFileSync(M1, "utf8"));
+  pide(m1, M1, "coalesce((select b.category_id = 'NEG-PRO' or negocio_delicado(b.id) from businesses b where b.id = p_negocio), true)", "conversacion_reservada: Profesionales entero y la única lista; sin negocio, reservada");
+  pide(m1, M1, "coalesce((select conversacion_reservada(h.business_id) from chat_threads h where h.id = p_hilo), true)", "hilo_reservado: un hilo que no se ve cuenta como reservado");
+  pide(x, X, "paraElEquipo(await datosDeCuenta(userId))", "el archivo que arma el equipo se pide como del equipo");
+  pide(una(sinComent(AU)), AU, "paraElEquipo(await datosDeCuenta(u.id, c))", "la vista previa del equipo se pide como del equipo");
 }

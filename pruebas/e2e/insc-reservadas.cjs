@@ -152,13 +152,13 @@ const barrer = async () => { await app('apps/web/lib/ninos-privado.ts').purgarNi
   }
   const lee = async (Q) => { const cx = await DB.db().connect(); try { return JSON.stringify(await Y.vistaPrevia(Q.filter((q) => /^operaciones$|^pedidos_citas/.test(q.nombre)), cx, 500)); } finally { cx.release(); } };
   const nS = await lee(Y.datosDeNegocio(S)), nE = await lee(Y.datosDeNegocio(E)); ok(nS.includes(cita) && !nS.includes('zznota del caso'), 'archivo de un negocio delicado: sin la nota'); ok(nE.includes('zzvieja') && !nE.includes('zznota de otro'), 'el de un curso: con la nota de quien se inscribió, sin la de otra persona');
-  const mio = await lee(await Y.datosDeCuenta(U)), suyo = await lee(await Y.datosDeCuenta(U, undefined, true)); ok(mio.includes('zznota del caso') && mio.includes('zzsvc'), 'el archivo que pide la persona lo trae todo: es suyo');
+  const mio = await lee(await Y.datosDeCuenta(U)), suyo = await lee(Y.paraElEquipo(await Y.datosDeCuenta(U))); ok(mio.includes('zznota del caso') && mio.includes('zzsvc'), 'el archivo que pide la persona lo trae todo: es suyo');
   // Lo que habló con un negocio delicado, los hechos de su reseña y su seguro: en el del equipo, vacíos; en el suyo, enteros. Lo de una tienda sale en los dos.
   const TI = uno(`select id from businesses where category_id = 'NEG-TIENDA' and status = 'active' order by id limit 1`) || uno(`select id from businesses where category_id = 'NEG-REST' and status = 'active' order by id limit 1`);
   for (const [n, m] of [[S, 'zzhablo del caso'], [TI, 'zzhablo de zapatos']]) sql(`with h as (insert into chat_threads (kind, user_id, business_id, city_id, last_text) values ('user_business', '${U}', '${n}', 'hzl', '${m}') returning id) insert into chat_messages (thread_id, sender, sender_user_id, body) select id, 'user', '${U}', '${m}' from h`);
   sql(`insert into user_insurances (user_id, kind, insurer, plan) values ('${U}', 'priv', (select key from insurers order by key limit 1), 'zzplan')`);
   const leeT = async (Q) => { const cx = await DB.db().connect(); try { return JSON.stringify(await Y.vistaPrevia(Q.filter((q) => ['chat_threads', 'chat_messages', 'reviews', 'user_insurances'].includes(q.tabla)), cx, 500)); } finally { cx.release(); } };
-  const mT = await leeT(await Y.datosDeCuenta(U)), eT = await leeT(await Y.datosDeCuenta(U, undefined, true));
+  const mT = await leeT(await Y.datosDeCuenta(U)), eT = await leeT(Y.paraElEquipo(await Y.datosDeCuenta(U)));
   ok(['zzhablo del caso', 'zzhablo de zapatos', 'zzplan'].every((x) => mT.includes(x)), 'el suyo: sus mensajes y su seguro, enteros');
   ok(eT.includes('zzhablo de zapatos') && !/zzhablo del caso|zzplan/.test(eT), 'el del equipo: sin lo que habló con el centro legal ni su seguro; lo de la tienda, sí');
   ok(suyo.includes(cita) && !suyo.includes('zznota del caso') && suyo.includes('zzvieja'), 'el que arma el equipo no dice qué pidió en lo delicado');

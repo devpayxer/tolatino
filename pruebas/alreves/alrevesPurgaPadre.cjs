@@ -20,7 +20,7 @@ const casos = [
   [G, MAPA, '"si": "kind in (\'change_asked\', \'counter\')" } ], "set"', '"si": "kind in (\'change_asked\', \'counter\', \'quote_sent\')" } ], "set"'], // se pisa la nota de otros eventos
   [G, MAPA, '"si": "sender in (\'client\') and kind in (\'texto\')"', '"si": "kind in (\'texto\')"'], // se vacía también lo que escribió el repartidor
   [G, MAPA, '"persona": "author_user_id", "si": "target_kind in (\'comment\')"', '"persona": "author_user_id", "si": "target_kind in (\'post\')"'], // la versión anterior de un comentario ajeno
-  [G, MAPA, '"set": { "note_enc": "null", "purge_at": "coalesce(purge_at, now())" }', '"set": { "purge_at": "coalesce(purge_at, now())" }'], // la nota privada queda
+  [G, MAPA, '"set": { "note_enc": "null", "patient_enc": "null", ', '"set": { "patient_enc": "null", '], // la nota privada queda
   [G, MAPA, '"token_enc": "null", "webpush_keys_enc": "null"', '"webpush_keys_enc": "null"'], // el token del aparato queda
   [G, EV, '"user", userId, { es: "Pidió un cambio", en: "Asked for a change" });', '"user", userId, { es: `Pidió un cambio: ${nota}`, en: `Asked for a change: ${nota}` });'], // el texto libre en el historial
   [G, M, "  if tg_op = 'UPDATE' and current_setting('tl.purga', true) = 'si' and new.old_body = '' and", "  if tg_op = 'UPDATE' and new.old_body = '' and"], // cualquiera con update vacía la versión anterior

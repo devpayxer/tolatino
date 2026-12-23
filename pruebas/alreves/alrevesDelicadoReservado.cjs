@@ -1,5 +1,5 @@
 // Prueba al revés de delicadoReservado (23 dic, Seguridad · S-36; guardianes/fragmentos/delicado-reservado.mjs): un defecto por regla; el guardián tiene que fallar con SU mensaje; se restaura y
-// al final todo queda limpio. Solo textos (sin base). Lo que pasa de verdad en el servidor: pruebas/e2e/confidencial-s36.cjs.
+// al final todo queda limpio. Solo textos (sin base). Lo que pasa de verdad en el servidor: pruebas/e2e/compa-confidencial-s36.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'delicadoReservado', L = 'apps/web/lib/', D = L + 'delicado.ts', K = L + 'compa/conversacion.ts', RA = L + 'compa/respuesta-auto.ts', MS = L + 'mensajes.ts', PN = 'apps/web/app/panel/',
