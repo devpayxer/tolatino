@@ -21091,7 +21091,7 @@ const guardianes = {
     // motivo. POR SITIO (archivo + función); una nueva sin clasificar cae y una que ya no existe, también.
     const CAMINOS = {
       [AN]: Object.fromEntries(["mensajeAlDueno", "invitarReclamar", "cambiarEstado", "restaurar", "cierreTemporal", "reabrir", "sello", "editarCampo", "especialidadesCambiar", "foto", "staffPagina", "nota", "licencia", "platoOcultar",
-        "resenaOcultar", "novedadOcultar", "vacanteOcultar", "comentarioOcultar", "tipoForzado", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado",
+        "resenaOcultar", "novedadOcultar", "vacanteOcultar", "comentarioOcultar", "tipoForzado", "especialidadVerificar", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado",
         "pedirCategoria", "pedirTransferencia", "accesoPanelEquipo"].map((x) => [x, ["hacer"]])),
       [PL]: Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])),
       [AD]: { pagosPausar: [] }, [A + "acciones-cotizaciones.ts"]: { cotizacionCerrar: [] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },

@@ -77,7 +77,7 @@ export async function herramientaInm(negocio: string, c: Q = db()): Promise<Herr
        from businesses b join cities ci on ci.id = b.city_id left join inm_settings s on s.business_id = b.id where b.id = $1 and b.category_id = 'NEG-INMUEBLE'`, [negocio])).rows[0];
   if (!b) return null;
   const P = await c.query<FilaP>(
-    `select i.id::text, pl.kind, i.svc_kind as deal, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.photos as fotos, pl.beds, pl.baths::float as baths, pl.sqft,
+    `select i.id::text, pl.kind, i.svc_kind as deal, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.photos as fotos, pl.beds, pl.baths::float as baths, pl.sqft,
             pl.rent_cents as rent, pl.price_cents as price, pl.deposit_cents as dep, pl.app_fee_cents as "appFee", pl.fees, pl.move_in_cents as "moveIn", pl.est_payment_cents as cuota,
             pl.est_down_pct::float as "downPct", pl.available_on::text as disponible, pl.furnished, pl.pets, pl.s8, pl.ssn_required as "ssnReq", pl.utilities, pl.parking, pl.laundry,
             pl.papers, pl.lease, pl.senior_62 as senior, pl.senior_status as "seniorSt", pl.addr_line as addr, pl.zip, pl.geom is not null as ubicada, pl.addr_public as "addrPublic",
