@@ -50,7 +50,7 @@ Las letras sueltas (CZ, DE, DG, DH, DI, EA) son decisiones de `docs/DECISIONES.m
 - «Te llevan el carro a tu casa»; al confirmar, el aviso dice «Te recogen en tu casa» [C] (`Dealer.tsx:56`; `lib/visitas-inm.ts:360`).
 - Garantía «por escrito, en motor y transmisión»: sale solo por una casilla del alta [C] (`lib/autos-publico.ts:105`).
 - Consignación: «Una tarifa fija por escrito, nunca un porcentaje escondido»: el negocio nunca lo dijo [C] (`lib/autos-publico.ts:122`).
-- «Pagar a tiempo te ayuda a subir tu puntaje» y «Nadie te cobra por la grúa»: respuestas fijas que el negocio no dio [L] (`lib/autos-publico.ts:114,126`).
+- «Pagar a tiempo te ayuda a subir tu puntaje» y «Nadie te cobra por la grúa»: lo añade la app cuando el negocio solo dijo que reporta los pagos o hasta dónde recoge [C] (`lib/autos-publico.ts:114,126`).
 - «Sin tasa no hay ejemplo» (`docs/ayuda/inventario-del-lote.md:43-44`): el panel la pone solo (D6) [L].
 
 **Textos de un solo estado:** el tope de $477 del cargo del dealer es de Pensilvania y rige para todo el país [C] (`packages/db/migrations/0093_autos_inventario.sql:141`); las licencias son las de allá; «Inspección del estado: No» sale también donde el estado no la tiene; a quien prueba un bote se le habla de «CARRO» y licencia de conducir [L].
