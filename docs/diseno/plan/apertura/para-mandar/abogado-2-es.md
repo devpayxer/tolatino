@@ -467,6 +467,11 @@ Dónde usa To'Latino inteligencia artificial, qué ve, quién la revisa y dónde
   mensajes de esa conversación, la página del negocio y la nota del dueño pasan por el mismo proveedor de IA. Viene apagado; lo enciende el negocio.
 - **Sugerir respuesta:** el negocio puede pedirle un borrador; el borrador no sale solo, lo envía una persona del negocio. Para
   escribirlo, los últimos mensajes de esa conversación y la página del negocio van al mismo proveedor.
+- **Leer tu menú de una foto:** cuando un negocio usa «Leer tu menú de una foto», las fotos de su carta van a Anthropic para sacar los platos y los precios.
+  Van reducidas (hasta 1568 píxeles por lado), sin los datos de la cámara ni la ubicación, y sin decir qué negocio es ni quién las subió; si la
+  carta trae impreso un nombre o un teléfono, se ven en la foto. Antes las revisa el modelo de To'Latino: una foto que no pasa no se guarda ni se
+  manda. No salen en la página del negocio. Se borran cuando el negocio agrega los platos o descarta la lectura, o si la lectura falla; si no
+  hace nada, a partir de los 30 días. Una foto que se sube y no se manda a leer se borra a partir de las 24 horas. [pendiente: todavía apagado.]
 
 ### Soporte
 El equipo puede pedirle a El Compa un borrador de respuesta para tu caso. El borrador nunca te llega solo: una persona del equipo lo lee, lo

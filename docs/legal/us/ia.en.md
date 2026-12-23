@@ -36,6 +36,12 @@ Where To'Latino uses artificial intelligence, what it sees, who reviews it and w
   that conversation, the business page and the owner's note go through the same AI provider. It comes turned off; the business turns it on.
 - **Suggest a reply:** the business can ask it for a draft; the draft does not go out on its own, a person from the business sends it. To write it, the
   latest messages in that conversation and the business page go to the same provider.
+- **Read your menu from a photo:** when a business uses «Read your menu from a photo», the photos of its menu go to Anthropic to get the items and prices.
+  They are downsized (up to 1568 pixels per side), without the camera's data or the location, and without saying which business it is or who
+  uploaded them; if a name or a phone number is printed on the menu, it is visible in the photo. To'Latino's model checks them first: a photo
+  that does not pass is neither stored nor sent. They do not appear on the business page. They are deleted when the business adds the items or
+  discards the reading, or if the reading fails; if it does nothing, from 30 days on. A photo that is uploaded but never read is deleted from
+  24 hours on. [pending: still off.]
 
 ## Support
 The team can ask El Compa for a draft reply to your case. The draft never reaches you on its own: a person on the team reads it, corrects it

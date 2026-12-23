@@ -7,7 +7,7 @@ Qué datos guarda To'Latino, para qué, con quién se comparten, cuánto tiempo 
 ## Lo que cambió
 - Primera versión: sale del inventario de datos y del mapa de lo que se exporta y se borra.
 - Corregido: fotos dudosas reducidas a Anthropic; se nombran Cloudflare y Stripe. Portadas propias (23 nov): Pexels ya no recibe datos.
-- Añadido: DoorDash y llamadas con número oculto (dic); mensajes de texto, ubicación del repartidor conectado y Vultr (23 dic).
+- Añadido: DoorDash y llamadas con número oculto (dic); mensajes de texto, ubicación del repartidor conectado, Vultr y fotos de la carta (23 dic).
 
 ## Lo que no hacemos
 - No te rastreamos entre apps ni sitios. No usamos el identificador de publicidad del teléfono.
@@ -75,6 +75,7 @@ La lista completa, dato por dato, está abajo en «Los datos que usamos y para q
       dirección) no se tapa. Más en [Inteligencia artificial](/ia).
     - Respuestas automáticas de un negocio que las encendió: el mensaje del cliente, ya tapado, y la página del negocio.
     - Borradores de Soporte: tu caso, tapado y sin teléfonos ni correos.
+    - Fotos de la carta de un negocio que pide leerlas. Se explica abajo.
     - Fotos que se van a ver en público y que la primera revisión no pudo dar por buenas: una versión reducida de la foto. Se explica abajo.
     - [pendiente: cuánto tiempo conserva Anthropic lo que recibe y si se contrata retención cero; se confirma al abrir la cuenta de producción, con el abogado.]
   - Apple y Google: los avisos al teléfono (el texto del aviso; los de salud, niños, Soporte, sanciones y cuenta salen solo como «Tienes un aviso
@@ -93,6 +94,11 @@ La lista completa, dato por dato, está abajo en «Los datos que usamos y para q
   segunda opinión: hasta 640 píxeles por lado, sin los datos de la cámara y sin nada de quién la subió, de su negocio ni de su ciudad. No se
   difuminan caras ni textos. Si Anthropic no responde, la foto queda en revisión y no se publica. Un negocio verificado, con 10 fotos visibles o
   más y ninguna quitada en 90 días, publica sus fotos dudosas sin esa segunda opinión.
+- **Las fotos de la carta de un negocio:** cuando un negocio usa «Leer tu menú de una foto», las fotos de su carta van a Anthropic para sacar los platos y los precios.
+  Van reducidas (hasta 1568 píxeles por lado), sin los datos de la cámara ni la ubicación, y sin decir qué negocio es ni quién las subió; si la
+  carta trae impreso un nombre o un teléfono, se ven en la foto. Antes las revisa el modelo de To'Latino: una foto que no pasa no se guarda ni se
+  manda. No salen en la página del negocio. Se borran cuando el negocio agrega los platos o descarta la lectura, o si la lectura falla; si no
+  hace nada, a partir de los 30 días. Una foto que se sube y no se manda a leer se borra a partir de las 24 horas. [pendiente: todavía apagado.]
 - **Las fotos privadas** (Mensajes, ayuda, entrega, reclamos, citas, solicitudes, viajes) no se mandan a Anthropic: solo las mira el modelo de
   To'Latino. La foto de la entrega sí puede ir a Stripe si un banco disputa el cobro (arriba).
 - **«Cómo llegar»:** si lo tocas, la dirección del lugar pasa a la app de mapas de tu teléfono (en una computadora, a Google Maps en tu navegador).

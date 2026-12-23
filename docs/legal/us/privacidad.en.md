@@ -7,7 +7,7 @@ What data To'Latino keeps, why, who it is shared with, how long it is kept and w
 ## What changed
 - First version: it comes from the data inventory and the map of what is exported and deleted.
 - Corrected: doubtful photos go downsized to Anthropic; Cloudflare and Stripe are named. Own covers (23 Nov): Pexels no longer receives data.
-- Added: DoorDash and hidden-number calls (Dec); text messages, location of an online driver, and Vultr (23 Dec).
+- Added: DoorDash and hidden-number calls (Dec); text messages, location of an online driver, Vultr and menu photos (23 Dec).
 
 ## What we do not do
 - We do not track you across apps or websites. We do not use the phone's advertising ID.
@@ -75,6 +75,7 @@ The full list, item by item, is below in «The data we use and why».
       is not masked. More in [Artificial intelligence](/ia).
     - A business's auto-replies, if it turned them on: the customer's message, already masked, and the business page.
     - Support drafts: your case, masked and without phone numbers or emails.
+    - Photos of a business's menu, if it asks to have them read. Explained below.
     - Photos that will be shown in public and that the first review could not clear: a downsized version of the photo. Explained below.
     - [pending: how long Anthropic keeps what it receives and whether zero retention is contracted; to be confirmed when the production account is opened, with the lawyer.]
   - Apple and Google: phone notifications (the text of the notice; those about health, children, Support, sanctions and your account go only as
@@ -93,6 +94,12 @@ The full list, item by item, is below in «The data we use and why».
   pixels per side, without the camera's data and without anything about who uploaded it, their business or their city. Faces and text are not
   blurred. If Anthropic does not answer, the photo stays under review and is not published. A verified business with 10 or more visible photos
   and none removed in 90 days publishes its doubtful photos without that second opinion.
+- **Photos of a business's menu:** when a business uses «Read your menu from a photo», the photos of its menu go to Anthropic to get the items and prices.
+  They are downsized (up to 1568 pixels per side), without the camera's data or the location, and without saying which business it is or who
+  uploaded them; if a name or a phone number is printed on the menu, it is visible in the photo. To'Latino's model checks them first: a photo
+  that does not pass is neither stored nor sent. They do not appear on the business page. They are deleted when the business adds the items or
+  discards the reading, or if the reading fails; if it does nothing, from 30 days on. A photo that is uploaded but never read is deleted from
+  24 hours on. [pending: still off.]
 - **Private photos** (Messages, help, delivery, claims, appointments, requests, trips) are not sent to Anthropic: only To'Latino's model looks at
   them. The delivery photo can go to Stripe if a bank disputes the charge (above).
 - **«Directions»:** if you tap it, the address of the place goes to your phone's maps app (on a computer, to Google Maps in your browser).
