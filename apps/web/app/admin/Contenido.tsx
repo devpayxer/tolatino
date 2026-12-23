@@ -12,7 +12,7 @@ import { conRedAdm } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FilaCont, FiltrosCont, ListaCont } from "@/lib/admin-contenido";
 import { comentarioOcultar, novedadOcultar, resenaOcultar, vacanteOcultar } from "./acciones-negocios";
 import { cmComOcultar, pubComentarios, pubFijar, pubOcultar } from "./acciones-comunidad";
@@ -54,6 +54,7 @@ export function Contenido({ d, f, porPagina, puede, puedeCom, editaCom, auto = n
   const router = useRouter(), path = usePathname(), sp = useSearchParams(), w = useAncho(), desk = w >= 1024, { E2 } = useE2();
   const EN = E2("", "x") === "x", TIPO = TIPO_T(E2), PB = PUB(E2);
   const [q, setQ] = useState(f.q), [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast(), [lote, setLote] = useState<Lote>(null);
+  useEffect(() => setQ(f.q), [f.q]); // ADM-14 · la caja sigue a la búsqueda de la dirección (volver atrás)
   const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("c" in p)) u.delete("c"); router.push(`${path}${u.size ? `?${u}` : ""}`); };
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const accion = (x: FilaCont, ocultar: boolean): Promise<ResAdm> => {

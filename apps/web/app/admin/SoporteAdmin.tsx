@@ -73,6 +73,7 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
   const origen = ORIGEN(E2), opst = OPST(E2), verbo = VERBO_SOP(E2), kind = KIND(E2), sistema = SISTEMA(E2, en);
   const [toast, setToast] = useToast(), [conf, setConf] = useState<Confirmar | null>(null), [pend, start] = useTransition();
   const [v, setV] = useState(q), [resp, setResp] = useState(""), [macro, setMacro] = useState<string | null>(null), [modo, setModo] = useState<"persona" | "nota">("persona");
+  useEffect(() => setV(q), [q]); // ADM-14 · la caja sigue a la búsqueda de la dirección (volver atrás)
   const [edit, setEdit] = useState<{ key: string | null; tituloEs: string; tituloEn: string; textoEs: string; textoEn: string; tema: string; motivo: string } | null>(null);
   const [cop, setCop] = useState<Cop | null>(null), [copBusy, setCopBusy] = useState(false), [borrador, setBorrador] = useState<string | null>(null);
   useEffect(() => { setConf(null); setResp(""); setMacro(null); setModo("persona"); setCop(null); setBorrador(null); setCopBusy(false); }, [caso?.num]);
@@ -261,7 +262,7 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
       out.push(<PanelBloques key="dev2" bloques={[{ type: "acts", items: [{ l: E2("Resolver y devolver", "Resolve and refund"), icon: "card", onClick: () => { const clave = nuevaClave(); setConf({
         titulo: E2("Resolver y devolver", "Resolve and refund"), sub: E2(`A su ${pago.tarjeta ?? "tarjeta"}. Cobrado ${money(pago.amount)}, ya devuelto ${money(pago.devuelto)}. ${k.tope == null ? "Tu rol devuelve hasta lo cobrado." : `Tu rol devuelve hasta ${money(k.tope)} por caso${k.devueltoCaso ? ` (ya ${money(k.devueltoCaso)})` : ""}; más, Finanzas o un Admin.`} El mensaje lo lee la persona.`,
           `To their ${pago.tarjeta ?? "card"}. Charged ${money(pago.amount)}, already refunded ${money(pago.devuelto)}. ${k.tope == null ? "Your role refunds up to the amount charged." : `Your role refunds up to ${money(k.tope)} per case${k.devueltoCaso ? ` (already ${money(k.devueltoCaso)})` : ""}; more needs Finance or an Admin.`} The person reads the message.`),
-        valor: { k: E2("MONTO A DEVOLVER (USD)", "AMOUNT TO REFUND (USD)"), ini: "", max: 9 }, plantillas: [...(borrador && resp.trim() ? [resp.trim().slice(0, 300)] : []), E2("Tienes razón. Te devolvemos lo cobrado de más a tu tarjeta: lo ves en 3 a 5 días hábiles.", "You’re right. We’re refunding the overcharge to your card: you’ll see it in 3 to 5 business days.")], cta: E2("Resolver y devolver", "Resolve and refund"), peligro: true,
+        valor: { k: E2("MONTO A DEVOLVER (USD)", "AMOUNT TO REFUND (USD)"), dinero: true, ini: "", max: 9 }, plantillas: [...(borrador && resp.trim() ? [resp.trim().slice(0, 300)] : []), E2("Tienes razón. Te devolvemos lo cobrado de más a tu tarjeta: lo ves en 3 a 5 días hábiles.", "You’re right. We’re refunding the overcharge to your card: you’ll see it in 3 to 5 business days.")], cta: E2("Resolver y devolver", "Resolve and refund"), peligro: true,
         nota: "persona", hacer: (m, _e, monto) => sopDevolver(k.num, monto, clave, m, borrador).then((r) => { if (r.ok) { setBorrador(null); setCop(null); } return r; }) }); } }] }]} />);
     }
     if (abierto && puede.editar && !suyo) {

@@ -46,10 +46,18 @@ async function filaEquipo(u: Yo): Promise<Staff | null> {
 
 }
 
+/* ADM-11 · La sesión del equipo venció a media acción, con una pantalla de /admin abierta. Ni se cambia de pantalla (se perdía lo escrito) ni se dice «tu rol no puede»
+   (no es verdad): falla con su marca, antes de tocar nada, y conRed (lib/con-red.ts) lo dice. Fuera de /admin, al abrir una página y en los dos pasos, sigue como siempre. */
+async function cortarAccion(u: Yo | null): Promise<void> {
+  const h = await headers(), ruta = h.get(RUTA_ADMIN);
+  if (!h.has("next-action") || !ruta || /^\/admin\/dos-pasos(\W|$)/.test(ruta)) return;
+  if (!u || ((await estadoDosPasos(u)).estado !== "ok" && (await filaEquipo(u)))) throw Object.assign(new Error("La sesión del equipo terminó"), { digest: SESION_TERMINO });
+}
 /* 9j · Del equipo Y con el segundo factor dado en ESTA sesión (lib/equipo/dos-pasos.ts): sin eso, null (ninguna pantalla, acción ni ruta del
    Super Admin abre; guardián equipoConDosPasos). */
 export async function staff(): Promise<Staff | null> {
   const u = await yo();
+  await cortarAccion(u);
   if (!u) return null;
   const s = await filaEquipo(u);
   if (!s) return null;
@@ -66,14 +74,10 @@ export async function miembroEquipo(): Promise<{ staff: Staff; dos: Dos } | null
   return { staff: s, dos: await estadoDosPasos(u) };
 }
 
-/* ADM-11 · A media acción no se manda a otra pantalla (se perdía lo escrito): falla con su marca, antes de tocar nada, y conRed (lib/con-red.ts) lo dice. */
-async function cortarAccion() {
-  if ((await headers()).has("next-action")) throw Object.assign(new Error("La sesión del equipo terminó"), { digest: SESION_TERMINO });
-}
 /* Sin cuenta → a entrar. Sin permiso → al inicio del admin con aviso (nunca un error en pantalla). */
 export async function requerir(seccion: string, accion: Accion = "ver"): Promise<Staff> {
   const m = await miembroEquipo();
-  if (!m || m.dos.estado !== "ok") await cortarAccion();
+  if (!m || m.dos.estado !== "ok") await cortarAccion(await yo());
   if (!m) redirect(entrarYVolver((await headers()).get(RUTA_ADMIN)));
   // 9j · Del equipo pero sin el segundo factor de esta sesión: a la pantalla de los dos pasos (nunca a la sección).
   if (m.dos.estado !== "ok") redirect("/admin/dos-pasos");

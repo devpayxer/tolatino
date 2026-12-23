@@ -909,6 +909,13 @@ for (const src of archivos) {
     }
   }
 
+  // AdminBar (ADM-9, 23 dic): el monto de ReasonConfirm admite otro teclado (`amount.im`): un monto con signo necesita el «-», que el decimal del iPhone no trae.
+  if (rel === "admin/AdminBar.js") {
+    const de = `    placeholder: amount.placeholder,\n    inputMode: "decimal",`;
+    if (t.split(de).length - 1 !== 1) throw new Error("parche AdminBar (ADM-9, teclado del monto): el origen cambió, revisar");
+    t = t.replace(de, () => `    placeholder: amount.placeholder,\n    inputMode: amount.im || "decimal",`);
+  }
+
   // MenuItemRow «no disponible hoy» (17 nov, axe color-contrast): atenuaba TODA la fila con opacity .45 y el nombre, el precio y las etiquetas
   // quedaban a 1,9–3,1:1. Ahora se atenúa solo la foto; el texto va en el gris AA (ink al 60 %) y las etiquetas conservan su tono. Se ve apagada igual.
   if (rel === "menu/MenuItemRow.js") {

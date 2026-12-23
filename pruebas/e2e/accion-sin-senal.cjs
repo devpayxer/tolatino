@@ -20,7 +20,7 @@ const accion = (r) => r.request().method() === 'POST' && r.request().headers()['
       const c = await b.newContext({ viewport: vp, isMobile: vp.width < 500, deviceScaleFactor: 2 }), p = await c.newPage(); await entrar(p, ADM);
       if (en) await c.addCookies([{ name: 'tl_lang', value: 'en', url: B }]);
       const foto = (x) => (CAP ? p.screenshot({ path: `${CAP}/${x}-${en ? 'pc-en' : 'tel-es'}.png` }) : null);
-      const T = `Nota sin senal ${id} ${nom}`, cuantas = () => Number(sql(`select count(*) from audit_entries where target_id = '${uid}' and reason = '${T}'`));
+      const T = `Nota sin senal ${id} ${nom}`, cuantas = () => Number(sql(`select count(*) from admin_notes where target_kind = 'user' and target_id = '${uid}' and text = '${T}'`));
       await p.goto(`${B}/admin/usuarios/${uid}`, { waitUntil: 'networkidle' });
       await p.getByText(en ? 'Add note' : 'Agregar nota', { exact: true }).first().click();
       const caja = p.locator('textarea').first(), boton = p.getByRole('button', { name: en ? /^(Save|Add)( note)?$/ : /^(Guardar|Agregar)( nota)?$/ }).last();
@@ -41,7 +41,7 @@ const accion = (r) => r.request().method() === 'POST' && r.request().headers()['
       await boton.click(); await caja.waitFor({ state: 'detached', timeout: 9000 }).catch(() => undefined);
       ok(cuantas() === 1, `${nom} · con señal otra vez, se guarda una sola vez`);
       // ADM-11 · La sesión vence a media acción: no se va a otra pantalla, lo escrito sigue, y al volver a entrar (otra pestaña) se guarda. Al abrir una página, «volver».
-      const T2 = T + ' b', cuantas2 = () => Number(sql(`select count(*) from audit_entries where target_id = '${uid}' and reason = '${T2}'`));
+      const T2 = T + ' b', cuantas2 = () => Number(sql(`select count(*) from admin_notes where target_kind = 'user' and target_id = '${uid}' and text = '${T2}'`));
       await p.getByText(en ? 'Add note' : 'Agregar nota', { exact: true }).first().click(); await caja.fill(T2);
       const galletas = await c.cookies(); await c.clearCookies({ name: 'tl_s' });
       await boton.click(); ok(await ve(p, en ? /Your session ended/ : /Tu sesión terminó/), `${nom} · la sesión vence: lo dice`);

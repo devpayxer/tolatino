@@ -7,7 +7,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState, useTransition, type ComponentType } from "react";
+import { useEffect, useState, useTransition, type ComponentType } from "react";
 import type { FilaLiqAdm, LiqAdmin } from "@/lib/evt-liquidacion";
 import { diaSemanaTxt } from "@/lib/plazo-txt";
 import { liqCsv, liqRetener, liqSoltar } from "./acciones-eventos";
@@ -31,6 +31,7 @@ const HOLD_EN: Record<string, string> = { disputa: "Open dispute (releases on it
 export function Liquidaciones({ d, st, q, puede }: { d: LiqAdmin; st: string | null; q: string; puede: { decidir: boolean; exportar: boolean } }) {
   const router = useRouter(), path = usePathname(), sp = useSearchParams(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", stTxt = ST(E2);
   const [qq, setQ] = useState(q), [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast(), [pend, start] = useTransition();
+  useEffect(() => setQ(q), [q]); // ADM-14 · la caja sigue a la búsqueda de la dirección (volver atrás)
   const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } router.push(`${path}${u.size ? `?${u}` : ""}`); };
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const head: Bloque = { type: "head", eye: E2("DINERO DE EVENTOS", "EVENT MONEY"), t: E2("Liquidaciones de eventos", "Event settlements"), s: E2(`Lo que se le transfiere a cada organizador por fecha, ${diaSemanaTxt(d.pagoDia, true)} después: lo cobrado menos la comisión, lo devuelto y lo perdido en disputas. Con una disputa abierta o un organizador nuevo, se retiene.`, `What each organizer is paid per date, the following ${diaSemanaTxt(d.pagoDia, false)}: what was charged minus the commission, refunds and dispute losses. With an open dispute or a new organizer, it is held.`), onBack: () => router.push("/admin/eventos"), h1: desk ? 26 : 22,
