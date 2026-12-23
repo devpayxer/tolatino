@@ -4,10 +4,10 @@ _Actualizado: 22 dic 2026 (ver «Ahora»). Antes: 11 dic 2026 (noche). Antes: 6 
 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
 - **23 dic (léelo primero; Auto y Hogar):** se sigue sin pausa. Las ramas son locales, con respaldo en `claude/keen-mccarthy-tnz3yq` (cada una es un padre del último commit). La porción C está **SERVIDA** (28a9a15d).
-  (1) **C-b, impuesto por clase al cobro** (rama `cb-impuesto`, 0585): terminada, revisada (dos miradas) y unida a «datos» de Productos; 17 de 17 pruebas de cobro en verde sobre base recién sembrada. Sube detrás de «datos». El contador confirma las tasas antes de cobrar de verdad.
-  (2) **B, «salidas»** (rama `salidas`; 0583, 0584, 0586): el motor completo está (mover la hora, «No llegó», cierre a las 48 h, Ayuda a media cita, el negocio pasa, propone otra hora o cancela, y la garantía que se perdió por el negocio se reserva otra vez), con los cinco retoques de Auto. Faltan sus pantallas, `VE_LA_CASA`,
-  la revisión de dos miradas y subir.
-  (3) **H-1a de Hogar**: después de B; por medida y por hora, la foto que pide el servicio, licencias, y lo que sobre del depósito vuelve (DS).
+  (1) **C-b, impuesto por clase al cobro**: **SERVIDA** (e8032582, 473 migraciones; corrida de `main` 51266268977 en verde). El contador confirma las tasas antes de cobrar de verdad.
+  (2) **B, «salidas»** (0583, 0584, 0586): **SERVIDA** (70e320c2, 476 migraciones; dirigida 51279074300 con su repaso 51288890497; corrida de `main` 51296653549 en verde). Recorrida en un taller: faltaba la entrada a «No me atendieron» en El Compa; va en H-1a.
+  (3) **H-1a de Hogar** (rama local `hogar-1a`; plan `docs/diseno/plan/hogar-1a.md`; 0587, 0588 y 0589): por medida, por hora, y lo que sobra del depósito vuelve (DS). Terminada y revisada de dos miradas. Sube con el turno, detrás de A-1 de Productos. Al servirse: recorrido
+  completo de un taller y página de cierre de Autos. Le sigue **H-1b** (rama local `hogar-1b`, 0590-0593): urgencias, negocio que deja de atender, promesas, textos, y el plazo del cliente cuando le proponen otra hora (24 h).
 - **22 dic, tarde (léelo primero al abrir sesión):** **una categoría entera cada vez, de dos en dos (DQ): Comida (carril Productos) y Hogar (esta rama).** Hogar: primero su plan completo, `docs/diseno/plan/hogar-completa.md`;
   **aprobado (DR)**, diez mandatos en serie sin pedir otro OK. Orden de subidas de esta rama: 0570 + 0573 **SERVIDA** (42603485) → «dinero de las citas» A (`docs/diseno/plan/citas-dinero-salidas.md`; 0579, 0581, 0582 y S-26; dirigida 51142181601 con
   su repaso 51150143205) → porción C **SERVIDA** (28a9a15d; dirigida 51170642020 con su repaso 51182192746; Comida, Mercados y Tiendas cargadas y APAGADAS hasta C-b; los alérgenos se le sugieren al dueño y no salen hasta que él los marca) → «salidas» B (0583; en construcción

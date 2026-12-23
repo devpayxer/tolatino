@@ -12770,6 +12770,7 @@
   {"id":"APP-FICHA-VISITA-CAMBIAR-HORA.e2-49205ccb0dca","es":"Lo demás sigue igual: el precio y lo que ya le dijiste al negocio.","en":"Everything else stays the same: the price and what you already told the business.","max_len":130,"locked":false,"n":1,"donde":["app/(app)/n/[id]/visita/CambiarHora.tsx"]},
   {"id":"APP-FICHA-VISITA-CAMBIAR-HORA.e2-ebe0b769fd23","es":"Tu cita","en":"Your booking","max_len":40,"locked":false,"n":1,"donde":["app/(app)/n/[id]/visita/CambiarHora.tsx"]},
   {"id":"APP-FICHA-VISITA.e2-01a01f64717b","es":"Te recordamos la cita en Avisos.","en":"We remind you of the booking in Alerts.","max_len":60,"locked":false,"n":1,"donde":["app/(app)/n/[id]/visita/Visita.tsx"]},
+  {"id":"APP-FICHA-VISITA.e2-029a7ab83ce6","es":"Ej.: ","en":"E.g. ","max_len":40,"locked":false,"n":1,"donde":["app/(app)/n/[id]/visita/Visita.tsx"]},
   {"id":"APP-FICHA-VISITA.e2-051a6c9c7aac","es":"Tengo el permiso de mi landlord","en":"I have my landlord’s permission","max_len":50,"locked":false,"n":1,"donde":["app/(app)/n/[id]/visita/Visita.tsx"]},
   {"id":"APP-FICHA-VISITA.e2-05bbbdab1795","es":"$0. No se cobra nada.","en":"$0. Nothing is charged.","max_len":40,"locked":false,"n":1,"donde":["app/(app)/n/[id]/visita/Visita.tsx"]},
   {"id":"APP-FICHA-VISITA.e2-0811cd9f55cd","es":"mínimo del negocio","en":"business minimum","max_len":40,"locked":false,"n":1,"donde":["app/(app)/n/[id]/visita/Visita.tsx"]},

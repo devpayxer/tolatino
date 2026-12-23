@@ -36,9 +36,9 @@ export async function devolverSobra(opId: string): Promise<void> {
 
 /* Cada minuto. 180 días: una disputa que se gana tarde todavía suelta lo que esperaba. */
 export async function barrerSobras(): Promise<number> {
-  const L = (await qAcceso<{ op: string }>({ sistema: "deposito-sobra" },
+  const L = (await txAcceso({ sistema: "deposito-sobra" }, (c) => c.query<{ op: string }>(
     `select o.id::text as op from operations o where o.done_at > now() - interval '180 days' and ${FALTA}
-        and exists (select 1 from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded') and p.amount_cents > p.refunded_cents) order by o.done_at, o.id limit 100`)).rows;
+        and exists (select 1 from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded') and p.amount_cents > p.refunded_cents) order by o.done_at, o.id limit 100`))).rows;
   await (await import("./barrido-uno")).cadaUno("depositoSobra", L, (x) => `op ${x.op}`, (x) => devolverSobra(x.op));
   return L.length;
 }

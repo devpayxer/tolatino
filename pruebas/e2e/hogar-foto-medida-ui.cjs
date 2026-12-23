@@ -5,7 +5,7 @@
 const ENT = require('../lib/entorno.cjs');
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
 const B = ENT.B, OUT = ENT.S + '/cap/', H = 'plomeria-rodriguez';
-const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -At -v ON_ERROR_STOP=1 -q`, { input: q }).toString().trim();
+const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -qAt -v ON_ERROR_STOP=1`, { input: q }).toString().trim();
 let bien = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); bien++; console.log('  ✓', m); };
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
 const entrar = async (p, tel) => { await p.goto(B + '/entrar'); sql(`delete from otp_codes where phone = '+1${tel}'`); const a = await api(p, '/api/cuenta/codigo', { telefono: tel }); await api(p, '/api/cuenta/verificar', { telefono: tel, codigo: a.codigoPrueba }); };
@@ -17,7 +17,7 @@ const svc = (n, k, c, a, sub) => { const id = sql(`insert into items (business_i
 const antes = sql(`select array_to_string(subcategory_ids, ',') from businesses where id = '${H}'`);
 const encendida = sql(`select catalog_on from categories where id = 'NEG-HOGAR'`) === 't'; // apagada, el perfil no pide nada (H2)
 let hecho = false;
-const volver = () => { if (hecho) return; hecho = true; sql(`update categories set catalog_on = ${encendida} where id = 'NEG-HOGAR'; update businesses set subcategory_ids = string_to_array('${antes}', ',') where id = '${H}'; ${creados.length ? `update items set removed_at = now(), sell = false where id in (${creados.join(',')});` : ''}`); };
+const volver = () => { if (hecho) return; hecho = true; sql(`update categories set catalog_on = ${encendida} where id = 'NEG-HOGAR'; update businesses set subcategory_ids = string_to_array('${antes}', ',') where id = '${H}'; ${creados.length ? `update items set removed_at = now(), sell = false, subcategory_id = null where id in (${creados.join(',')});` : ''}`); };
 process.on('exit', volver); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(130));
 
 (async () => {
@@ -39,13 +39,13 @@ process.on('exit', volver); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) pro
     const piso = svc('Instalar piso laminado', 'area', 900, { u: 'pie2', min: 60000 }), hora = svc('Arreglos de la casa', 'hora', 8500, { mh: 2 });
     for (const [n, o] of [['tel', TEL], ['pc', PC]]) {
       const p = n === 'tel' ? t : await abrir(o), foto = async (x) => { await p.waitForTimeout(500); await p.screenshot({ path: `${OUT}hogar-1a-${x}-${n}.png` }); };
-      await p.goto(`${B}/n/${H}/visita?s=${piso}`); await dice(p, /CUÁNTO MIDE/i, `${n}: pregunta cuánto mide`); await foto('medida-vacia');
-      const campo = p.locator('input[inputmode="numeric"]').first();
+      await p.goto(`${B}/n/${H}/visita?s=${piso}`); await dice(p, /CUÁNTO MIDE/i, `${n}: pregunta cuánto mide`); await dice(p, n === 'tel' ? /DESDE \$600/ : /Desde \$600/, `${n}: sin medida, el precio dice «Desde»`); await foto('medida-vacia');
+      const campo = p.locator('input[inputmode="numeric"]:visible').first();
       await campo.fill('500'); await dice(p, /\$4,500/, `${n}: 500 pie² a $9 son $4,500`); await foto('medida');
       await campo.fill('20'); await dice(p, /m[ií]nimo[^$]*\$600/i, `${n}: 20 pie² cobra el mínimo de $600 y lo dice`); await foto('medida-minimo');
-      await p.getByText('No sé la medida', { exact: true }).first().click(); await dice(p, /\$600/, `${n}: «No sé la medida» reserva con el mínimo`); await foto('medida-nose');
+      await p.getByText('No sé la medida', { exact: true }).filter({ visible: true }).first().click(); await dice(p, /\$600/, `${n}: «No sé la medida» reserva con el mínimo`); await foto('medida-nose');
       await p.goto(`${B}/n/${H}/visita?s=${hora}`); await dice(p, /CUÁNTAS HORAS/i, `${n}: pregunta cuántas horas`); await dice(p, /\$170/, `${n}: parte de su mínimo de 2 horas ($170)`);
-      await p.getByRole('button', { name: 'Uno más' }).first().click(); await dice(p, /\$255/, `${n}: 3 horas son $255`); await foto('horas');
+      await p.getByRole('button', { name: 'Uno más' }).filter({ visible: true }).first().click(); await dice(p, /\$255/, `${n}: 3 horas son $255`); await foto('horas');
       ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${n}: nada se sale de la pantalla`);
     }
     ok(!err.length, `sin errores de página ${err.join(' | ').slice(0, 200)}`);

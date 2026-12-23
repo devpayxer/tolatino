@@ -105,7 +105,8 @@ const abrirServicios = async (p, id) => { await p.goto(B + `/n/${id}?tab=svc`); 
       for (let i = 0; i < 40 && !(await titulos(f, RES)); i++) await new Promise((r) => setTimeout(r, 250));
       ok(!(await vis(f.getByRole('button', { name: /^servicios$/i }))), `Free (${nombre}): la ficha de siempre no tiene la pestaña de servicios (no cambió)`);
       ok((await botonDe(f, 'Por dentro y por fuera', RES)) === 'Cotizar', 'Free: en el resumen, lo de cotización ofrece «Cotizar»');
-      ok((await botonDe(f, 'Lavado exterior', RES)) === 'Reservar', 'Free: lo de estética ofrece «Reservar»');
+      // 22 dic · Este negocio de ejemplo no tiene a nadie que reciba citas: lo que se reserva con día y hora ofrece llamar (con alguien que recibe, «Reservar»: el taller de arriba).
+      ok((await botonDe(f, 'Lavado exterior', RES)) === 'Llamar', 'Free: sin nadie que reciba citas, lo de estética ofrece «Llamar»');
       await alLista(f, RES); await f.screenshot({ path: OUT + `fic-auto-free-${tag}.png` });
       await f.close();
       // Hogar: igual que antes
