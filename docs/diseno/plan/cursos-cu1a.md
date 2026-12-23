@@ -40,7 +40,6 @@ Detalles que el plan no traía:
 | 9 | D1: «se cobró» solo si se cobró; si falla, lo saben la persona y la escuela | `inscripciones.ts` | falta |
 | 10 | D2: si la matrícula cambió mientras llenaba el formulario, se enseña la nueva antes de retener | `inscripciones.ts` | falta |
 | 11 | D4: si cancela la escuela con el curso empezado, puede devolver todo o una parte, nunca menos de lo que toca | `inscripciones.ts` | falta |
-| 11b | CAT-16 (carril Revisión): «Empezó» se marca desde el día en que empieza, y lo decide el servidor, en las tres categorías. Lo que se devuelve sale de la fecha, no solo de la marca | `inscripciones.ts:393,628`, `panel/Inscripciones.tsx:139` | falta |
 | 11c | CAT-15 (carril Revisión): «Esperan 0» con inscripciones por contestar, y la fecha dos veces en la inscripción; mirar también una parroquia | Hoy del panel, `inscripciones.ts:900` | falta |
 | 12 | D8: el Super Admin separa el precio del curso de lo que pasó por la app | Super Admin | hecho |
 
