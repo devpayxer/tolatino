@@ -64,9 +64,13 @@ async function promoCortada(tpl: string | null): Promise<boolean> {
 export async function intentar(id: string): Promise<EstadoSms> {
   // Lo que ya estaba en la cola y es de promoción no sale con el interruptor apagado: se cierra sin gastar un intento y su aviso queda «sin_promo».
   // Si no se puede leer, esta fila se salta (queda como estaba y el barrido la retoma); las demás siguen.
-  let pr: { tpl: string | null } | undefined;
-  try { pr = (await db().query<{ tpl: string | null }>(`select tpl from sms_outbox where id = $1::bigint and status in ('pendiente', 'reintento', 'sin_proveedor')`, [id])).rows[0]; }
+  let pr: { tpl: string | null; ajeno: boolean } | undefined;
+  // E-3 · Un aviso de negocio que ya no es de esa persona (la quitaron del equipo mientras el SMS esperaba) no sale.
+  try { pr = (await db().query<{ tpl: string | null; ajeno: boolean }>(`select tpl, exists (select 1 from notifications n where n.sms_id = sms_outbox.id and not aviso_vive(n.member_id, n.tpl))
+      or (origin_kind = 'aviso' and origin_id ~ '^[0-9]{1,18}$' and exists (select 1 from notifications n where n.id = case when origin_id ~ '^[0-9]{1,18}$' then origin_id::bigint end and not aviso_vive(n.member_id, n.tpl))) as ajeno
+      from sms_outbox where id = $1::bigint and status in ('pendiente', 'reintento', 'sin_proveedor')`, [id])).rows[0]; }
   catch { return "pendiente"; }
+  if (pr?.ajeno) return cerrar(id, "fallo", "ya_no_es_suyo", "La persona ya no está en el equipo o perdió esa parte");
   if (pr?.tpl && (await promoCortada(pr.tpl))) return cortarPromo(id);
   // Sin llaves de Telnyx no se gasta un intento: queda «sin proveedor» y el barrido lo retoma cuando lleguen.
   if (proveedor() === "telnyx" && !hayLlaves("telnyx")) {

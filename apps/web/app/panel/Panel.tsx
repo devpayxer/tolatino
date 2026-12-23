@@ -23,7 +23,7 @@ import { aboutGuardar, avisoNegocio, cerrarPorHoy, especialAgregar, especialQuit
 import { licencias, notaSinPermiso, resumenLicencias } from "./Licencias";
 import { equipoBloques, equipoDetalle, licenciaDetalle } from "./Equipo";
 import { permisosDetalle } from "./EquipoPartes";
-import { abre } from "@/lib/equipo-partes";
+import { abre, GRUPOS_AVISO } from "@/lib/equipo-partes";
 import { menuBloques, menuDetalle, vendesBloques } from "./Menu";
 import { agendaBloques, confBloques, filaEncargos, productoEncargo, type EncPanel } from "./Encargos";
 import { hoyAyudas, clientesBloques, hoyPedidos, pedidoDetalle, pedidosModBloques, type PedPanel } from "./Pedidos";
@@ -113,6 +113,7 @@ export const PARTS: { k: string; icon: string; l: Bi; s: Bi }[] = [
 const HECHOS = new Set(PARTS.map((p) => p.k));
 /* «Tus licencias» sale en toda categoría que tenga alguna que pedir (lib/panel.ts; CA-7a). */
 /* E-2 · Equipo es su propia parte: sin ella no sale su pestaña; y quien solo tiene Equipo no ve las demás. */
+const avisosDe = (d: DatosPanel) => Object.entries(GRUPOS_AVISO).filter(([, p]) => abre(d, p)).map(([k]) => k);
 const partesDe = (d: DatosPanel) => PARTS.filter((p) => (p.k !== "lic" || !!d.lic) && abre(d, p.k === "equipo" ? "team" : "page"));
 const MES = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
 const DIA_L = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("DOMINGO", "SUNDAY"), E2("LUNES", "MONDAY"), E2("MARTES", "TUESDAY"), E2("MIÉRCOLES", "WEDNESDAY"), E2("JUEVES", "THURSDAY"), E2("VIERNES", "FRIDAY"), E2("SÁBADO", "SATURDAY")]; };
@@ -968,9 +969,9 @@ function masBloques(c: Ctx): Bloque[] {
       ...(entrega ? [{ icon: "truck", t: "To'Latino Repartidor", s: E2("Tus repartidores entran con el código que les das en Entrega › Tus repartidores.", "Your drivers join with the code you give them in Delivery › Your drivers."), onClick: () => c.go("dlv") }] : []),
       ...(d.evtAplica && (d.kind === "owner" || d.partes.includes("all") || d.partes.includes("evt")) ? [{ icon: "ticket", t: "To'Latino Puerta", s: E2("Tus porteros entran con el código de la puerta de cada evento, en Eventos.", "Your door staff join with each event's door code, in Events."), onClick: () => c.go("evt") }] : []),
     ] },
-    // 9n · Panel › Ajustes › Avisos (L934, DASH-AJUSTES «LO QUE TE AVISAMOS»): qué grupos de avisos del negocio le llegan al dueño. Dinero, disputas y
-    // sanciones no se apagan.
-    ...(d.kind === "owner" || d.partes.includes("all") ? [{ type: "rows" as const, k: E2("LO QUE TE AVISAMOS", "WHAT WE NOTIFY YOU ABOUT"), items: ([
+    // 9n · Panel › Ajustes › Avisos (L934, DASH-AJUSTES «LO QUE TE AVISAMOS»): qué grupos de avisos del negocio le llegan a quien mira.
+    // E-3 · Cada persona ve los de sus partes y apaga los suyos. Dinero, disputas y sanciones le llegan siempre al dueño.
+    ...(avisosDe(d).length && !d.soloVer ? [{ type: "rows" as const, k: E2("LO QUE TE AVISAMOS", "WHAT WE NOTIFY YOU ABOUT"), items: ([
       ["pedidos", "bag", ["Pedidos y entregas", "Orders and deliveries"], ["Un pedido nuevo, una oferta que nadie aceptó, un problema del repartidor.", "A new order, an offer nobody accepted, a driver problem."]],
       ["citas", "calendar", ["Citas y apartados", "Bookings and holds"], ["Una cita nueva, pagada o cancelada.", "A new, paid or cancelled booking."]],
       ["reservas", "users", ["Reservaciones y mesas", "Reservations and tables"], ["Una mesa nueva o un cambio.", "A new table or a change."]],
@@ -978,8 +979,10 @@ function masBloques(c: Ctx): Bloque[] {
       ["resenas", "star", ["Reseñas", "Reviews"], ["Una reseña nueva para contestar.", "A new review to reply to."]],
       ["mensajes", "chat", ["Mensajes", "Messages"], ["Un cliente te escribió.", "A client wrote to you."]],
       ["inventario", "grid", ["Quedan pocos", "Running low"], ["Un producto está por agotarse.", "A product is about to run out."]],
-    ] as [string, string, [string, string], [string, string]][]).map(([k, icon, t, s]) => { const on = !d.avisosOff.includes(k); return { key: `av-${k}`, icon, t: E2(...t), s: E2(...s), tgOn: on, chev: false,
-      onTg: () => c.run(() => avisoNegocio(d.id, k, !on), on ? E2("Apagado. Lo sigues viendo en tu panel.", "Off. You still see it in your dashboard.") : E2("Encendido.", "On.")) }; }) }] : []),
+      ["equipo", "user", ["Equipo", "Team"], ["Alguien aceptó tu invitación o pide unirse.", "Someone accepted your invite or asks to join."]],
+      ...(d.kind === "owner" ? [] : [["turno", "clock", ["También fuera de mi turno", "Also outside my shift"], ["Apagado: fuera de tu horario el aviso te espera en la campana, sin sonar.", "Off: outside your schedule, the notice waits in your bell without a sound."]]]),
+    ] as [string, string, [string, string], [string, string]][]).filter(([k]) => k === "turno" || avisosDe(d).includes(k)).map(([k, icon, t, s]) => { const on = k === "turno" ? d.fueraTurno : !d.avisosOff.includes(k); return { key: `av-${k}`, icon, t: E2(...t), s: E2(...s), tgOn: on, chev: false,
+      onTg: () => c.run(() => avisoNegocio(d.id, k, !on), on ? k === "turno" ? E2("Apagado.", "Off.") : E2("Apagado solo para ti. Lo sigues viendo en el panel.", "Off, only for you. You still see it in the dashboard.") : E2("Encendido.", "On.")) }; }) }] : []),
     { type: "rows", k: E2("TAMBIÉN", "ALSO"), items: [{ icon: "search", t: E2("Ver mi página como cliente", "View my page as a client"), onClick: () => window.open(`/n/${d.id}`, "_blank", "noopener") },
       // 9d · Exportar los datos del negocio (solo el dueño): lo que el panel ya muestra, en un ZIP que se baja una vez en 24 horas.
       ...(d.kind === "owner" && !d.soloVer ? [{ icon: "folder", t: E2("Exportar los datos del negocio", "Export business data"), s: E2("Lo que tu panel muestra, en un archivo. Lo bajas aquí durante 24 horas.", "What your dashboard shows, in one file. Download it here for 24 hours."), onClick: () => c.nav(`/panel/${d.id}/exportar`) }] : []),

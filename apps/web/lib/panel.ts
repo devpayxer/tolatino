@@ -246,14 +246,15 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
       where s.business_id = $1 and s.status = 'active' and (s.kind = 'season' or s.date_to >= (now() at time zone ci.timezone)::date) order by s.date_from limit 60`, [id])).rows;
   const fer = !pag ? [] : (await db().query<{ key: string; dia: string; name: { es: string; en: string } }>(
     `select key, day::text as dia, name from holiday_catalog where day >= (now() at time zone 'America/New_York')::date and day <= (now() at time zone 'America/New_York')::date + 365 order by day limit 16`)).rows;
-  // 9n · Panel › Más › Lo que te avisamos (business_notif_prefs): los grupos apagados.
-  const avOff = !todo ? [] : (await db().query<{ pref: string }>(`select pref from business_notif_prefs where business_id = $1 and off`, [id])).rows.map((x) => x.pref);
+  // 9n · Panel › Más › Lo que te avisamos. E-3 · Lo que apagó QUIEN MIRA (member_notif_prefs), nunca lo de otra persona del equipo; «turno» con off = false: también fuera de su turno.
+  const avP = (await db().query<{ pref: string; off: boolean }>(`select p.pref, p.off from member_notif_prefs p where p.member_id = (select e.member_id from equipo_hoy e where e.business_id = $1 and e.user_id = $2::uuid order by (e.kind = 'owner') desc limit 1)`, [id, acc.yo.id])).rows;
+  const avOff = avP.filter((x) => x.off).map((x) => x.pref);
   // 9n-2 · Los anuncios del Super Admin para negocios (announcements.audience = 'negocios'; vivos, de su ciudad): un aviso en Hoy (L1606). No los ven los vecinos.
   const anuncios = (await db().query<{ id: string; text: Bi }>(
     `select a.id::text, a.text from announcements a where a.city_id = $1 and a.audience = 'negocios' and a.retired_at is null and a.from_at <= now() and a.to_at > now() order by a.from_at desc, a.id desc limit 2`, [b.city])).rows
     .map((x) => ({ id: x.id, text: x.text[lang] ?? x.text.es }));
   return {
-    anuncios, especiales: esp, feriados: fer, avisosOff: avOff,
+    anuncios, especiales: esp, feriados: fer, avisosOff: avOff, fueraTurno: avP.some((x) => x.pref === "turno" && !x.off),
     resenas: rs, novedades: nv, cupones: cu,
     sinPublicar,
     id, name: b.name, cat: b.cat, city: b.city, ciudad: b.ciudad, ciudadAbierta: b.ciudad_on, kind: acc.kind, partes: acc.partes, pro, verified: b.verified,

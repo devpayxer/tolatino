@@ -1,4 +1,5 @@
 import { yo } from "@/lib/cuenta";
+import { AVISO_SUYO } from "@/lib/avisos";
 import { db } from "@/lib/db";
 import { irA } from "@/lib/ir-a";
 
@@ -17,7 +18,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const yoU = await yo().catch(() => null);
   if (!yoU) return ir(`/entrar?volver=${encodeURIComponent(`/app/aviso/${id}${via ? "?v=push" : ""}`)}`);
   const r = (await db().query<{ href: string | null }>(
-    `update notifications set opened_at = coalesce(opened_at, now()), opened_via = coalesce(opened_via, $3), read_at = coalesce(read_at, now())
-      where id = $1::bigint and user_id = $2 returning href`, [id, yoU.id, via])).rows[0];
+    `update notifications n set opened_at = coalesce(n.opened_at, now()), opened_via = coalesce(n.opened_via, $3), read_at = coalesce(n.read_at, now())
+      where n.id = $1::bigint and n.user_id = $2 and ${AVISO_SUYO} returning n.href`, [id, yoU.id, via])).rows[0];
   return ir(seguro(r?.href) ?? "/avisos");
 }
