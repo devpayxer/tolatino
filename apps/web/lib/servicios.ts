@@ -3,13 +3,16 @@ import { db } from "./db";
 import { KINDS_INSC_RUB, PLANES } from "./inscripciones-comun";
 import { herramientaSP } from "./salud-pro";
 import type { HerrSP } from "./salud-pro-comun";
+import { usd } from "./dinero-comun";
 import { qAcceso } from "./acceso-db";
 import { BELL } from "./cobro/bell";
+import { FE } from "./cobro/fe";
 import { FIESTA } from "./cobro/fiesta";
 import { NOCHE } from "./cobro/noche";
 import { PRO } from "./cobro/pro";
 import { SALUD } from "./cobro/salud";
 import { TRANS } from "./cobro/trans";
+import { FAMILIA_DE_FORMA, type KindFe } from "./fe-comun";
 
 /* Servicios y reglas de citas (Fase 3 · 3a). Los servicios son `items` con module 'svc' (como el menú): categoría en
    item_sections, duración, tiempo entre citas (el cliente no lo ve), «desde · varía», opciones que cambian precio y
@@ -45,21 +48,36 @@ export type AttrsSP = { esc?: boolean; gov?: number; cred?: boolean; rem?: boole
   // Deporte (4ec): la temporada de la liga, por equipo o por jugador; la cancha por hora se cobra por la cancha, no por persona.
   team?: boolean; per_field?: boolean;
   // Iglesias (4ia · neg-fe-listing.js): gratis · donativo sugerido · precio total (funeraria); cuándo y cuánto dura («Con cita · 1 hora»).
-  fe?: "gratis" | "don" | "tot"; dur?: Bi };
+  fe?: "gratis" | "don" | "tot" | "pcaja" | "pieza"; dur?: Bi };
 /* Fiestas usa el mismo editor de servicios con sus formas de cobrar. */
 export type RubroSvc = RubroSP | "fiesta" | "trans" | "noche" | "edu" | "ninos" | "dep" | "fe";
 export const rubroSvc = (cat: string): RubroSvc | null => (cat === "NEG-FIESTA" ? "fiesta" : cat === "NEG-TRANS" ? "trans" : cat === "NEG-NOCHE" ? "noche" : cat === "NEG-EDU" ? "edu" : cat === "NEG-NINOS" ? "ninos" : cat === "NEG-DEPORTE" ? "dep" : cat === "NEG-FE" ? "fe" : rubroSP(cat));
 /* Iglesias (4ia · fase4-iglesias-inmuebles-autos.md §2 y §3): la forma es gratis (precio 0: misas, cultos, grupos, despensa, oración,
    consejería) · donativo sugerido (> 0; «si no puedes, no se cobra») · precio total por escrito (> 0; solo funerarias) · curso con
    grupos (catecismo: semanas; gratis o con donativo; sin matrícula). Iglesias NUNCA cobra en la app: sin depósito siempre (la base lo
-   impide con items_fe_sin_deposito y aquí se rechaza). El servidor valida; lo que no cuadra no se guarda. */
-export function limpiarFe(forma0: unknown, cents: number, a0: unknown, funeraria: boolean): { ok: true; k: string; a: AttrsSP; cents: number } | { ok: false; es: string; en: string } {
+   impide con items_fe_sin_deposito y aquí se rechaza). El servidor valida; lo que no cuadra no se guarda.
+   Ig-2 · Precio de caja (solo tienda religiosa y botánica) y pieza suelta (solo funeraria): precio de verdad, con centavos, pagado allá. `familia` es la de lo
+   que se guarda (lib/fe.ts familiaFe) y el panel la manda SIEMPRE; solo el alta del catálogo no la manda, porque ahí la forma la trae la plantilla de su
+   subcategoría (y la base no deja entrar una que no va: 1021, items_fe_forma). */
+export function limpiarFe(forma0: unknown, cents: number, a0: unknown, funeraria: boolean, familia?: KindFe | null): { ok: true; k: string; a: AttrsSP; cents: number } | { ok: false; es: string; en: string } {
   const forma = String(forma0 ?? ""), x = (a0 && typeof a0 === "object" ? a0 : {}) as Record<string, unknown>, a: AttrsSP = {};
-  if (!["gratis", "don", "tot", "curso"].includes(forma)) return { ok: false, es: "Elige cómo se da.", en: "Pick how it is offered." };
+  if (!Object.hasOwn(FE.formas, forma)) return { ok: false, es: "Elige cómo se da.", en: "Pick how it is offered." };
   if (Number(x.dep) > 0) return { ok: false, es: "Las iglesias no cobran depósito en la app: el donativo siempre es sugerido.", en: "Churches do not take deposits in the app: donations are always suggested." };
   const t = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, n) : "");
   const bi = (v: unknown, m: number): Bi | null => { const es = t((v as Bi)?.es, m); return es.length >= 2 ? { es, en: t((v as Bi)?.en, m) || es } : null; };
   const lista = (v: unknown, max: number, m: number) => (Array.isArray(v) ? v : []).slice(0, max).map((z) => bi(z, m)).filter((z): z is Bi => !!z);
+  if (forma === "pcaja" || forma === "pieza") {
+    if (familia !== undefined && familia !== FAMILIA_DE_FORMA[forma]) return forma === "pcaja" ? { ok: false, es: "El precio de caja es de las tiendas religiosas y botánicas. Aquí es gratis o con donativo sugerido.", en: "Register price is for religious goods stores and botánicas. Here it is free or a suggested donation." }
+      : { ok: false, es: "Las piezas sueltas son de las funerarias.", en: "Single items are for funeral homes." };
+    if (forma === "pcaja" && funeraria && familia === undefined) return { ok: false, es: "Una funeraria usa piezas sueltas.", en: "A funeral home uses single items." };
+    const max = forma === "pcaja" ? 500000 : 3000000;
+    if (!Number.isInteger(cents) || cents < 25 || cents > max) return { ok: false, es: `Ponle el precio: de ${usd(25)} a ${usd(max)}.`, en: `Set the price: from ${usd(25)} to ${usd(max)}.` };
+    const inc = lista(x.inc, 8, 60);
+    if (inc.length) a.inc = inc;
+    a.fe = forma; return { ok: true, k: FE.formas[forma], a, cents };
+  }
+  // En una tienda nada se da con «donativo sugerido» (D1).
+  if (familia === "tienda" && forma !== "gratis") return { ok: false, es: "En tu tienda el precio es el de la caja.", en: "In your store the price is the register price." };
   if (!Number.isFinite(cents) || cents < 0 || cents % 100 || cents > 5000000) return { ok: false, es: "El precio va en dólares enteros.", en: "The price goes in whole dollars." };
   const inc = lista(x.inc, 8, 60), no = lista(x.no, 6, 120), dur = bi(x.dur, 40);
   if (inc.length) a.inc = inc;

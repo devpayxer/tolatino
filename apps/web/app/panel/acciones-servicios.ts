@@ -75,7 +75,8 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
       // Un servicio gratis se revisa como los demás (salidas, asientos, semanas…) con un precio de paso de $1 que nunca se guarda: queda en $0. El depósito,
       // la matrícula y los pagos van en 0 (no ausentes): mesas y cursos exigen que vengan.
       const cV = gratis ? 100 : cents, aV = gratis ? { ...sinCobros(p?.a), dep: 0, plan_n: 0 } : p?.a;
-      const v = rub === "fe" ? limpiarFe(p?.k, Math.round(Number(p?.price) * 100), p?.a, fun) : rub === "fiesta" ? limpiarFiesta(p?.k, cV, aV) : rub === "trans" ? limpiarTrans(p?.k, cV, aV) : rub === "noche" ? limpiarNoche(p?.k, cV, aV) : rub === "edu" || rub === "ninos" || rub === "dep" ? limpiarInsc(p?.k, cV, aV, rub) : limpiarSP(rub, p?.k, rub === "pro" && p?.k === "pct" ? Math.round(Number(p?.price) * 100) : cV, aV);
+      const familia = rub === "fe" ? await (await import("@/lib/fe")).familiaFe(c, a.negocio.id, itemId) : null; // Ig-2: precio de caja y piezas, solo en su familia
+      const v = rub === "fe" ? limpiarFe(p?.k, Math.round(Number(p?.price) * 100), p?.a, fun, familia) : rub === "fiesta" ? limpiarFiesta(p?.k, cV, aV) : rub === "trans" ? limpiarTrans(p?.k, cV, aV) : rub === "noche" ? limpiarNoche(p?.k, cV, aV) : rub === "edu" || rub === "ninos" || rub === "dep" ? limpiarInsc(p?.k, cV, aV, rub) : limpiarSP(rub, p?.k, rub === "pro" && p?.k === "pct" ? Math.round(Number(p?.price) * 100) : cV, aV);
       if (!v.ok) return no(v.es, v.en);
       k = v.k; attrs = v.a; cents2 = gratis ? 0 : v.cents;
       // 6b · Noche especial: el evento tiene que ser de este negocio.
@@ -147,6 +148,7 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     if (rub === "noche" || rub === "edu" || rub === "ninos" || rub === "dep") await c.query(`update items set deposit_cents = $3 where id = $2 and business_id = $1`, [a.negocio.id, id, attrs?.dep ?? 0]);
     // Iglesias (4ia): nunca un depósito (§3); el donativo es sugerido y se da en persona.
     if (rub === "fe") await c.query(`update items set deposit_cents = 0 where id = $2 and business_id = $1 and deposit_cents <> 0`, [a.negocio.id, id]);
+    if (rub === "fe" && (attrs?.fe === "tot" || attrs?.fe === "pieza")) await (await import("@/lib/fe")).tocarLista(c, a.negocio.id); // la lista de precios lleva la fecha del último cambio
     // Quién lo hace (y su precio, con sillas rentadas). Solo gente activa de este negocio.
     const gente = (await c.query<{ id: string }>(`select id::text from business_members where business_id = $1 and status = 'active'`, [a.negocio.id])).rows.map((x) => x.id);
     const hacen = Object.entries(p?.hacen ?? {}).filter(([k, v]) => UUID.test(k) && gente.includes(k) && v !== undefined);

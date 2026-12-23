@@ -256,7 +256,10 @@ export async function negocio360(s: Staff, id: string) {
         // Ig-1 e Ig-4 · Lo que su página dice de más: fechas, ayuda, transmisión, cuándo confirmó y qué contestó (lo no contestado se cuenta).
         mas: [...h.fechas.map((x) => ({ t: C.fechaFeTexto(x, true), k: "fecha" as const })), ...h.ayudaHor.map((x) => ({ t: `${x.que === "ropa" ? "Ropa" : "Despensa"} · ${C.DIA_FE(true)[x.dow]![1]} ${C.rangoFe(x.min, x.fin, true)}`, k: "ayuda" as const })),
           ...(h.transmision ? [{ t: h.transmision, k: "video" as const }] : []), ...(C.conHorarios(h.kind) ? [{ t: h.confirmado ?? "Sin confirmar", k: "confirmado" as const }] : []),
-          ...C.preguntasDe(h).map((q) => ({ t: `${q.q.es} ${C.respuestaFe(h.resp, q.k, true) ?? "Sin contestar"}`, k: "respuesta" as const }))] }; })() : null,
+          ...C.preguntasDe(h).map((q) => ({ t: `${q.q.es} ${C.respuestaFe(h.resp, q.k, true) ?? "Sin contestar"}`, k: "respuesta" as const })),
+          // Ig-2 · La funeraria: su lista de precios, sus piezas sueltas y a qué países repatría.
+          ...(h.kind === "fun" ? [{ t: ((al) => (al ? C.listaTexto(al, h.hoy, true) : "Sin lista: su página dice «Pregunta el precio»"))(C.listaAl(h.preciosAl, [...h.totales, ...h.piezas].filter((x) => x.vende))), k: "lista" as const },
+            ...h.paises.map((x) => ({ t: C.paisTexto(x, true), k: "pais" as const }))] : [])] }; })() : null,
     // Bienes Raíces (4ib): «Propiedades y visitas» y sus variantes en solo lectura (summary L319), cada propiedad con su estado y sus montos
     // (calculados por el servidor), la línea fija y la declaración de mayores por revisar. La dirección exacta no sale aquí.
     herramientaInm: b.cat_id === "NEG-INMUEBLE" ? await (async () => { const h = await (await import("./inmuebles")).herramientaInm(id); if (!h) return null;

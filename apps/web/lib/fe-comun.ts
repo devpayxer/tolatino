@@ -33,8 +33,27 @@ export const AYUDA: [HelpFe, string, string][] = [["despensa", "Despensa de comi
 export type FreqFe = "semana" | "quince" | "mes";
 export const FREQ: [FreqFe, string, string, string, string][] = [["semana", "Una vez por semana", "Once a week", "Una caja por familia a la semana.", "One box per family per week."],
   ["quince", "Cada 15 días", "Every 15 days", "Una caja por familia cada 15 días.", "One box per family every 15 days."], ["mes", "Una vez al mes", "Once a month", "Una caja por familia al mes.", "One box per family per month."]];
-export const REP = ["3–5", "5–7", "7–10"] as const;
-export type RepFe = (typeof REP)[number];
+/* Ig-2 · A qué países repatría la funeraria y en cuántos días (de a a b). Los pone ella; de fábrica no hay ninguno. Clave ISO → nombre. */
+export const PAISES_REP: Record<string, Bi> = {
+  DO: { es: "República Dominicana", en: "Dominican Republic" }, PR: { es: "Puerto Rico", en: "Puerto Rico" }, MX: { es: "México", en: "Mexico" }, GT: { es: "Guatemala", en: "Guatemala" }, HN: { es: "Honduras", en: "Honduras" },
+  SV: { es: "El Salvador", en: "El Salvador" }, NI: { es: "Nicaragua", en: "Nicaragua" }, CR: { es: "Costa Rica", en: "Costa Rica" }, PA: { es: "Panamá", en: "Panama" }, CU: { es: "Cuba", en: "Cuba" }, HT: { es: "Haití", en: "Haiti" },
+  CO: { es: "Colombia", en: "Colombia" }, VE: { es: "Venezuela", en: "Venezuela" }, EC: { es: "Ecuador", en: "Ecuador" }, PE: { es: "Perú", en: "Peru" }, BO: { es: "Bolivia", en: "Bolivia" }, CL: { es: "Chile", en: "Chile" },
+  AR: { es: "Argentina", en: "Argentina" }, UY: { es: "Uruguay", en: "Uruguay" }, PY: { es: "Paraguay", en: "Paraguay" }, BR: { es: "Brasil", en: "Brazil" } };
+export type PaisRep = { p: string; a: number; b: number };
+export const DIAS_REP_MAX = 60;
+const paisN = (p: string, es: boolean) => { const n = PAISES_REP[p]; return n ? (es ? n.es : n.en) : p; };
+export const diasRep = (x: PaisRep, es: boolean) => (x.a === x.b ? `${x.a} ${x.a === 1 ? (es ? "día" : "day") : es ? "días" : "days"}` : `${x.a} ${es ? "a" : "to"} ${x.b} ${es ? "días" : "days"}`);
+/* «República Dominicana: 5 a 7 días». */
+export const paisTexto = (x: PaisRep, es: boolean) => `${paisN(x.p, es)}: ${diasRep(x, es)}`;
+/* Lo que se guardó, revisado: solo países de la lista, sin repetir y con días posibles. */
+export function paisesOk(v: unknown): PaisRep[] {
+  const L = (Array.isArray(v) ? v : []) as PaisRep[];
+  return L.filter((x, i) => !!x && Object.hasOwn(PAISES_REP, String(x.p)) && Number.isInteger(x.a) && Number.isInteger(x.b) && x.a >= 1 && x.b >= x.a && x.b <= DIAS_REP_MAX && L.findIndex((z) => z?.p === x.p) === i);
+}
+/* La lista de precios de la funeraria: hay lista si ella le puso fecha y tiene al menos un precio a la venta. Sin lista la página dice «Pregunta el precio». */
+export const listaAl = (fecha: string | null, precios: { cents: number }[]): string | null => (fecha && precios.some((x) => x.cents > 0) ? fecha : null);
+/* «Lista de precios al 23 dic» (con el año si no es el de hoy). */
+export const listaTexto = (ymd: string, hoy: string, es: boolean) => `${es ? "Lista de precios al" : "Price list as of"} ${fechaCorta(ymd, es)}${ymd.slice(0, 4) === hoy.slice(0, 4) ? "" : es ? ` de ${ymd.slice(0, 4)}` : `, ${ymd.slice(0, 4)}`}`;
 /* Etiquetas cortas de la ficha (neg-fe-kind.js HELP L38). */
 export const HELP = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["despensa", E2("Despensa", "Food pantry")], ["ropa", E2("Ropa", "Clothing")], ["transporte", E2("Transporte", "Rides")], ["jovenes", E2("Jóvenes", "Youth")], ["ninos", E2("Niños", "Kids")], ["sinid", E2("Sin papeles", "No papers")]]; };
 
@@ -57,10 +76,14 @@ export const REGLAS_FUN: [Bi, Bi][] = [[{ es: "El precio es el total", en: "The 
   [{ es: "Sin presión", en: "No pressure" }, { es: "La familia decide con calma; no se cobra por preguntar.", en: "The family decides calmly; asking is free." }]];
 
 /* Formas de un servicio de Iglesias (neg-fe-listing.js fe; §4ia): gratis · donativo sugerido · precio total (solo funeraria) ·
-   curso con grupos (catecismo; sin matrícula en la app). */
-export type FormaFe = "gratis" | "don" | "tot" | "curso";
-export const FORMAS_FE: FormaFe[] = ["gratis", "don", "tot", "curso"];
-export const FE_DE_ITEM = (k: string | null, fe: string | undefined): FormaFe => (k === "curso" ? "curso" : fe === "don" || fe === "tot" ? fe : "gratis");
+   curso con grupos (catecismo; sin matrícula en la app).
+   Ig-2 · precio de caja (solo tienda religiosa y botánica) · pieza suelta (solo funeraria): se pagan allá, sin depósito y sin pedir fecha. */
+export type FormaFe = "gratis" | "don" | "tot" | "curso" | "pcaja" | "pieza";
+export const FORMAS_FE: FormaFe[] = ["gratis", "don", "tot", "curso", "pcaja", "pieza"];
+/* La familia que puede usar cada forma con precio de verdad. El servidor la revisa (limpiarFe) y la base también (1021, items_fe_forma). */
+export const FAMILIA_DE_FORMA = { pcaja: "tienda", pieza: "fun" } as const satisfies Partial<Record<FormaFe, KindFe>>;
+export const PAGO_ALLA: Bi = { es: "Se paga allá, en el lugar. Este pago no pasa por la app.", en: "You pay there, at the place. This payment does not go through the app." };
+export const FE_DE_ITEM = (k: string | null, fe: string | undefined): FormaFe => (k === "curso" ? "curso" : fe === "don" || fe === "tot" || fe === "pcaja" || fe === "pieza" ? fe : "gratis");
 
 export const DIA_FE = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [[E2("Dom", "Sun"), E2("domingo", "Sunday")], [E2("Lun", "Mon"), E2("lunes", "Monday")], [E2("Mar", "Tue"), E2("martes", "Tuesday")], [E2("Mié", "Wed"), E2("miércoles", "Wednesday")], [E2("Jue", "Thu"), E2("jueves", "Thursday")], [E2("Vie", "Fri"), E2("viernes", "Friday")], [E2("Sáb", "Sat"), E2("sábado", "Saturday")]]; };
 export const horaFe = horaInsc;
@@ -167,11 +190,12 @@ export function enlaceTransmision(v: unknown): string | null {
   return PARA_DAR.test(claro) || u.href.length > 300 ? null : u.href;
 }
 
+export type PrecioFe = { id: string; name: Bi; cents: number; vende: boolean };
 export type HerrFe = {
   kind: KindFe; forzado: boolean; subs: string[]; horarios: HorarioFe[];
   bil: boolean; help: HelpFe[]; sinid: boolean; agotado: boolean; catequesis: boolean; hayCurso: boolean;
   resp: RespFe; fechas: FechaFe[]; ayudaHor: AyudaHorFe[]; ayudaDia: AyudaDiaFe | null; confirmado: string | null; transmision: string | null; cerradoHasta: string | null; ahora: number;
-  h24: boolean; plan: boolean; rep: RepFe; repatria: boolean; totales: { id: string; name: Bi; cents: number }[]; hoy: string;
+  h24: boolean; plan: boolean; paises: PaisRep[]; repatria: boolean; totales: PrecioFe[]; piezas: PrecioFe[]; preciosAl: string | null; hoy: string;
 };
 
 export function tituloFe(h: Pick<HerrFe, "kind">, es: boolean) {
@@ -208,7 +232,9 @@ export function resumenFe(h: HerrFe, es: boolean) {
     return `${h.agotado ? (es ? "Se acabó por hoy · " : "Out for today · ") : ""}${pap} · ${f ? f[es ? 1 : 2].toLowerCase() : es ? "falta decir cada cuánto" : "how often not answered"}`;
   }
   if (h.kind === "fun") return [h.h24 ? (es ? "24 horas" : "24 hours") : es ? "Con horario" : "Set hours", h.totales.length ? h.totales.map((t) => usd(t.cents)).join(" / ") : es ? "sin precios totales" : "no total prices",
-    h.repatria ? (es ? `repatriación ${h.rep} días` : `repatriation ${h.rep} days`) : ""].filter(Boolean).join(" · ");
+    h.piezas.length ? `${h.piezas.length} ${h.piezas.length === 1 ? (es ? "pieza" : "item") : es ? "piezas" : "items"}` : "",
+    ((al) => (al ? listaTexto(al, h.hoy, es) : es ? "sin lista de precios" : "no price list"))(listaAl(h.preciosAl, [...h.totales, ...h.piezas].filter((x) => x.vende))),
+    h.paises.length ? `${es ? "repatriación" : "repatriation"} ${h.paises.map((x) => paisTexto(x, es)).join(", ")}` : h.repatria ? (es ? "repatriación sin países" : "repatriation, no countries") : ""].filter(Boolean).join(" · ");
   const cl = h.horarios.map((x) => cortoFe(x.dow, x.min, es));
   return `${h.kind === "misa" ? (es ? "Misa en español: " : "Spanish mass: ") : es ? "Servicios: " : "Services: "}${cl.join(" · ") || (es ? "sin horario" : "no schedule")}${h.bil ? (es ? " · también en inglés" : " · also in English") : ""} · ${h.help.length}${h.help.length === 1 ? (es ? " ayuda gratis" : " free help program") : es ? " ayudas gratis" : " free help programs"}`;
 }

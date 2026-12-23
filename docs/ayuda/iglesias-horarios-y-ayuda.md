@@ -15,7 +15,7 @@ inscribirse**. Lo que sí se pide por la app es una **fecha** (bautizo, bendici�
    próxima misa o culto y, en una despensa, «Se acabó por hoy» cuando ya no hay.
 2. **La página:** la tarjeta de Hoy (PRÓXIMA MISA · IDIOMA · AYUDA GRATIS), «¿HAY QUE INSCRIBIRSE? No: llegas al servicio» y la pestaña con
    cada servicio («Gratis» o «Donativo sugerido · si no puedes, no se cobra»). Una funeraria dice el **precio total por escrito**, con
-   todo lo que va aparte, y en cuántos días llega la **repatriación a RD**; para hablar con ellos, «Pedir información» (llamar o escribir).
+   todo lo que va aparte, sus piezas sueltas (una urna, una copia de un certificado) y a qué países hace **repatriación**, con los días de cada uno; para hablar con ellos, «Pedir información» (llamar o escribir).
 3. **Pedir fecha:** elige la fecha que te gustaría (de pasado mañana a 60 días) y la franja (mañana, tarde o noche). La oficina confirma,
    te propone otra fecha o te dice que no hay. **Catecismo:** «Inscribirme» con el nombre y la edad de tu hijo.
 4. **Tu lugar** (`/insc/I-…`): el estado, Mensaje y Cancelar (gratis). Cuando pasa, puedes dejar tu reseña y, hasta 7 días después, pedir
@@ -30,6 +30,9 @@ inscribirse**. Lo que sí se pide por la app es una **fecha** (bautizo, bendici�
 - **Fechas especiales:** Navidad, Semana Santa o un día sin servicio salen con su fecha, y la próxima misa o culto ya las tiene en cuenta.
 - **«Horarios actualizados el…»:** es el día en que el lugar los puso o los confirmó. Si pasaron más de 90 días, la página dice «Llama antes de ir».
 - **Ver la transmisión:** abre el video del lugar en YouTube, Facebook u otro sitio; To'Latino no lo transmite.
+- **«Precio claro» y «Pregunta el precio»:** una funeraria dice «precio claro» solo si puso su lista de precios, con la fecha («Lista de precios al 23
+  dic»). Si no la puso, dice «Pregunta el precio»: por teléfono te lo tienen que decir y en persona te dan la lista por escrito.
+- **Tienda religiosa y botánica:** cada cosa sale con su **precio de caja**. Se paga en la tienda; la app no la aparta.
 - **Se acabó por hoy:** la despensa lo marca y la tarjeta lo dice solo ese día; a la medianoche se vuelve a prender sola.
 - **Sin papeles:** si la despensa marca «Sin papeles ni seguro social», no te piden ID. Si piden una, la página lo dice; si no lo ha contestado,
   dice «Pregúntales».
@@ -72,7 +75,7 @@ no sign-up**. What you do ask for through the app is a **date** (baptism, house 
    mass or service and, for a food pantry, "Out for today" when there is no more.
 2. **The page:** the Today card (NEXT MASS · LANGUAGE · FREE HELP), "DO I HAVE TO SIGN UP? No: you come to the service" and the tab with each
    service ("Free" or "Suggested donation · if you cannot, nothing is charged"). A funeral home states the **total price in writing**,
-   including anything extra, and in how many days **repatriation to the Dominican Republic** arrives; to talk with them, "Ask for info" (call
+   including anything extra, its single items (an urn, a certificate copy) and to which countries it does **repatriation**, with the days for each; to talk with them, "Ask for info" (call
    or write).
 3. **Ask for a date:** pick the date you would like (from the day after tomorrow up to 60 days) and the time slot (morning, afternoon or night).
    The office confirms, proposes another date or tells you there is none. **Catechism:** "Sign up" with your child's name and age.
@@ -88,6 +91,9 @@ no sign-up**. What you do ask for through the app is a **date** (baptism, house 
 - **Special dates:** Christmas, Holy Week or a day with no service show with their date, and the next mass or service already counts them.
 - **"Times updated on…":** the day the place set or confirmed them. After 90 days the page says "Call before you go".
 - **Watch the livestream:** opens the place's video on YouTube, Facebook or another site; To'Latino does not stream it.
+- **"Clear price" and "Ask for the price":** a funeral home says "clear price" only if it posted its price list, with the date ("Price list as of Dec
+  23"). If it did not, it says "Ask for the price": they have to tell you by phone and give you the written list in person.
+- **Religious goods store and botánica:** each thing shows its **register price**. You pay at the store; the app does not hold it for you.
 - **Out for today:** the food pantry marks it and the card says so only that day; at midnight it turns back on by itself.
 - **No papers:** if the food pantry marks "No papers or SSN," they do not ask for ID. If they ask for one, the page says so; if they have
   not answered, it says "Ask them."
