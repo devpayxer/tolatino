@@ -31,6 +31,7 @@ const PIEZA = new Set([
 const SIN_PASAR = 18;
 // S-62 · Las que cancelan y pueden quedarse con algo de la persona: comparan con cargoVisto y se paran ANTES de escribir o soltar nada. Cada motor entra aquí al engancharse, y no sale.
 const CANCELA = new Set([
+  "evento-privado.ts:cancelarEvp",
 ]);
 
 export function montoQueVio({ falla, sinComent, archivos }) {
