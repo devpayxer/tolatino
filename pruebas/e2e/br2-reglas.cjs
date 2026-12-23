@@ -22,7 +22,7 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
     await pon('ZZ', 'deposit', 'cap', 10, -40, null, 30); ok(!(await R()).deposit, 'una regla vencida no se aplica');
     await pon('ZZ', 'deposit', 'cap', 10, 5); ok(!(await R()).deposit, 'una que todavía no empieza, tampoco');
     await pon('ZZ', 'deposit', 'cap', 20, -3); await pon('ZZ', 'deposit', 'cap', 15, -1);
-    let r = await R(); ok(V.topeDeposito(r, true, 100001).cents === 150001 && V.topeDeposito(r, true, 100001).meses === 1.5, 'manda la más reciente, y el tope nunca redondea hacia arriba');
+    let r = await R(); ok(V.topeDeposito(r, true, 100001).cents === 150000 && V.topeDeposito(r, true, 100001).meses === 1.5, 'manda la más reciente, y el tope baja a dólares enteros, nunca hacia arriba');
     const l = V.topeDeposito(r, false, 100000); ok(l.cents === null && l.sabe, 'un local, una bodega o un parqueo no tiene tope');
     await pon('ZZ', 'deposit', 'none', null, 0, 'alw'); ok((await R()).deposit.num === 15 && (await V.reglasVivienda('alw', C)).deposit.mode === 'none', 'la de una ciudad manda allí y solo allí');
     for (const [mode, num, puede, tope, solo] of [['cap', 3500, true, 3500, false], ['cost', null, true, null, true], ['banned', null, false, null, false], ['none', null, true, null, false]]) {
