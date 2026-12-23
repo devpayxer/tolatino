@@ -8030,6 +8030,7 @@
   {"id":"APP-CASCARA-USE-ESTE-TELEFONO.e2-f3b357c0e55f","es":"Los avisos quedaron bloqueados para To'Latino en este teléfono.","en":"Notifications are blocked for To'Latino on this phone.","max_len":100,"locked":false,"n":1,"donde":["app/_cascara/useEsteTelefono.ts"]},
   {"id":"APP-CITA-AYUDA.e2-01a7069de9ba","es":"Respuesta de ","en":"Reply from ","max_len":40,"locked":false,"n":2,"donde":["app/(app)/cita/[num]/ayuda/AyudaCita.tsx","app/(app)/pre/[num]/Solicitud.tsx"]},
   {"id":"APP-CITA-AYUDA.e2-0280f06e7f11","es":"Tú decides. Si no te sirve, pide revisión a To’Latino.","en":"You decide. If it does not work for you, ask To’Latino to review.","max_len":100,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/ayuda/AyudaCita.tsx"]},
+  {"id":"APP-CITA-AYUDA.e2-0399f8f978f2","es":"Ej.: pedí dos libras y llegó una…","en":"E.g. I ordered two pounds and got one…","max_len":60,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/ayuda/AyudaCita.tsx"]},
   {"id":"APP-CITA-AYUDA.e2-03fa32bc9d16","es":" dice que cumplió lo acordado","en":" says they did what was agreed","max_len":50,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/ayuda/AyudaCita.tsx"]},
   {"id":"APP-CITA-AYUDA.e2-04423eb6ae0a","es":"EN REVISIÓN DE TO’LATINO","en":"UNDER TO’LATINO REVIEW","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/ayuda/AyudaCita.tsx"]},
   {"id":"APP-CITA-AYUDA.e2-05e4c1ce2450","es":"VIAJE #","en":"TRIP #","max_len":40,"locked":false,"n":3,"donde":["app/(app)/cita/[num]/ayuda/AyudaCita.tsx","app/(app)/viaje/[num]/ViajeEstado.tsx"]},
