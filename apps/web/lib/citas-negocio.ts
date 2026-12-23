@@ -3,7 +3,7 @@ import { ponerAcceso, txAcceso } from "./acceso-db";
 import { noCambia, type NoCambia } from "./cambio-cita";
 import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, trabaja, DIAS, type Ctx, type Hueco, type Persona, type Q } from "./citas";
 import { AVISOS, caminoMin, citaDelNegocio, ev, horaLibre, sigueLibre, vencerCitas, type Op } from "./citas-flujo";
-import { abrirPropuesta, aDom, cambiarPersona, devolverTodo, LIMITE_SQL, llaveNegocio, propuestaAbierta } from "./citas-salidas";
+import { abrirPropuesta, aDom, cambiarPersona, devolverTodo, LIMITE_SQL, LLEGUE_ANTES_MIN, llaveNegocio, propuestaAbierta } from "./citas-salidas";
 import { txAuditada, type AlGuardar } from "./db";
 import { contar, dineroAlCancelar, sinDevoluciones, type DevCuenta } from "./devolucion-cancelar";
 import { enteroONulo, uuidONulo } from "./llave-sql";
@@ -238,6 +238,7 @@ export type SalidasNegocio = {
   propuesta: { de: "negocio" | "cliente"; ymd: string; m: number; hasta: Limite | null } | null; // la única abierta: hasta cuándo se contesta
   cancelar: { puede: boolean; no: Bi | null; vuelve: number; retenido: number }; // centavos: lo cobrado que se devuelve y lo retenido que se suelta
   camino: { puede: boolean; min: number } | null; // «Voy en camino»: solo a domicilio y sin empezar; desde cuántos minutos antes
+  llegue: { puede: boolean; min: number } | null; // «Llegué»: solo a domicilio; el mismo tope que lo rechaza en citas-flujo
 };
 /* null: la cita no está confirmada, ya empezó, o la mira el equipo de To'Latino (solo lectura: no ofrece nada). No escribe. */
 export async function salidasNegocio(negocio: string, numero: string, pagar: boolean): Promise<SalidasNegocio | null> {
@@ -254,6 +255,7 @@ export async function salidasNegocio(negocio: string, numero: string, pagar: boo
       propuesta: p ? { de: p.side === "business" ? "negocio" : "cliente", ymd: p.ymd, m: p.m, hasta: p.hasta } : null,
       cancelar: { puede: !dinero || pagar, no: dinero && !pagar ? SIN_COBROS.msg : null, vuelve: dinero && o.pay !== "held" ? (o.amount ?? o.dep) - (o.refunded ?? 0) : 0, retenido: o.pay === "held" ? o.amount ?? o.dep : 0 },
       camino: aDom(o.det) && quieta ? { puede: o.mins_to <= min, min } : null,
+      llegue: aDom(o.det) ? { puede: o.mins_to <= LLEGUE_ANTES_MIN, min: LLEGUE_ANTES_MIN } : null,
     };
   });
 }
