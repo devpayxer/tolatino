@@ -32,8 +32,8 @@ export async function direccionGuardar(negocio: string, x: { calle?: string; zip
   if (!/^\d{5}$/.test(zip)) return no("El código postal tiene 5 números.", "ZIP has 5 digits.");
   const pin = Array.isArray(x?.pin) && x.pin.length === 2 ? { lat: Number(x.pin[0]), lng: Number(x.pin[1]) } : null;
   return tx(async (c) => {
-    const b = (await c.query<{ address: string | null; lat: number | null; lng: number | null; city_id: string; casa: boolean }>(
-      `select address, st_y(geo::geometry) as lat, st_x(geo::geometry) as lng, city_id, (category_id = 'NEG-AUTO' and (works_from_home or operation = 'casa')) as casa
+    const b = (await c.query<{ address: string | null; estado: string | null; lat: number | null; lng: number | null; city_id: string; casa: boolean }>(
+      `select address, state as estado, st_y(geo::geometry) as lat, st_x(geo::geometry) as lng, city_id, (category_id = 'NEG-AUTO' and (works_from_home or operation = 'casa')) as casa
          from businesses where id = $1 for update`, [negocio])).rows[0];
     if (!b) return no("Ese negocio no existe.", "That business does not exist.");
     const u = await puntoFinal(c, calle, zip, pin);
@@ -42,8 +42,12 @@ export async function direccionGuardar(negocio: string, x: { calle?: string; zip
     const address = b.casa ? null : `${calle}, ${zip}`;
     await c.query(`update businesses set address = $2, works_from_home = works_from_home or $5::boolean, geo = st_setsrid(st_point($3::float8, $4::float8), 4326)::geography, admin_edits = admin_edits - 'address', updated_at = now() where id = $1`,
       [negocio, address, u.lng, u.lat, b.casa]);
+    // 0782 · Su estado: el de la dirección que ubicó el servidor (también el del taller a domicilio, que no guarda la dirección). Decide su impuesto y sus permisos. Si la calle no está
+    // en el mapa (solo el código postal, con el pin), queda el que tenía: un código postal escrito no lo cambia.
+    const estado = u.hallada ? u.estado : b.estado;
+    await c.query(`update businesses set state = $2::text where id = $1`, [negocio, estado]);
     await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, 'negocio.direccion', 'business', $2, $3, $4::jsonb, $5::jsonb)`,
-      [acc.yo.id, negocio, b.city_id, JSON.stringify({ address: b.address, lat: b.lat, lng: b.lng }), JSON.stringify({ address, lat: u.lat, lng: u.lng, calidad: u.calidad })]);
+      [acc.yo.id, negocio, b.city_id, JSON.stringify({ address: b.address, estado: b.estado, lat: b.lat, lng: b.lng }), JSON.stringify({ address, estado, lat: u.lat, lng: u.lng, calidad: u.calidad })]);
     return { ok: true } as const;
   });
 }

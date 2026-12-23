@@ -41,7 +41,7 @@ export async function saludGuardar(negocio: string, p: SaludIn): Promise<Res> {
     if (!h0) return no("No encontramos el negocio.", "Business not found.");
     const h = { ...h0 }, after: Record<string, string> = {};
     if (p?.ins !== undefined) {
-      const cat = await catalogoSeguros(c), L = Array.isArray(p.ins) ? [...new Set(p.ins.filter((k) => typeof k === "string" && cat.some((x) => x.key === k)))] : null;
+      const cat = await catalogoSeguros(a.negocio.id, c), L = Array.isArray(p.ins) ? [...new Set(p.ins.filter((k) => typeof k === "string" && cat.some((x) => x.key === k)))] : null;
       if (!L || L.length !== (p.ins as unknown[]).length) return no("Ese seguro no está en el catálogo.", "That insurer is not in the catalog.");
       h.ins = L; after.seguros = L.join(", ") || "ninguno";
     }

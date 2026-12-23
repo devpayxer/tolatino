@@ -150,3 +150,9 @@ se anota el gasto real de A con `scripts/medir/proceso.py` y con él se corrige 
 
 ## 10. Revisión
 La hizo otro modelo el 23 dic, contra el código y la base local: 12 hallazgos, todos recogidos arriba (guardianes que exigen el literal, retención, respaldo silencioso, topes, casos 11 a 14).
+
+**Pieza 8 (estado del negocio, 0782; 23 dic), dos miradas de otro modelo.** Hoy ningún negocio tiene un estado distinto del de su ciudad. Antes de admitir a uno así falta:
+- Los cobros que leen la tasa de la ciudad sin pasar por `tasa_articulo`: evento privado, estimados, total del carro y citas que crea el panel. Hoy son iguales; ahí darían la tasa de la ciudad.
+- Permisos: `permiso_vigente` y `articulo_en_estado` cambian juntas al estado del negocio, en la migración de Pendientes. Hasta entonces se exige el del estado de la ciudad y el del destino.
+- El cambio de dirección o de punto que hace el equipo (`acciones-negocios`) no actualiza el estado: espera a Productos.
+- El alta con una calle que no está en el mapa queda con el estado de su ciudad; la revisión del equipo lo ve.

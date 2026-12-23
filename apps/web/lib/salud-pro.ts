@@ -7,8 +7,8 @@ import { PRO_DEF, PRO_LEGAL, proKind, type Aseguradora, type Bi, type HerrPro, t
 /* Tu herramienta de Doctores (health_settings) y de Profesionales (pro_settings) · 4h-2 (fase4-salud-pro.md §6).
    Si el negocio todavía no la guardó, se lee de su página (category_attrs: ins, cash, wait) y de sus filtros. Los
    filtros de la categoría salen de aquí y de los servicios (recalcularFiltrosSP), nunca se editan a mano. */
-export async function catalogoSeguros(c?: PoolClient): Promise<Aseguradora[]> {
-  return (await (c ?? db()).query<Aseguradora>(`select key, kind, name from insurers where not hidden and state = 'PA' order by sort, key`)).rows;
+export async function catalogoSeguros(negocio: string, c?: PoolClient): Promise<Aseguradora[]> {
+  return (await (c ?? db()).query<Aseguradora>(`select key, kind, name from insurers where not hidden and state = estado_negocio($1) order by sort, key`, [negocio])).rows;
 }
 
 export async function herramientaSP(negocio: string, rubro: "salud" | "pro", c?: PoolClient): Promise<HerrSP | null> {
@@ -19,7 +19,7 @@ export async function herramientaSP(negocio: string, rubro: "salud" | "pro", c?:
     `select svc_kind as k, price_cents as c, coalesce(svc_attrs, '{}'::jsonb) as a from items where business_id = $1 and module = 'svc' and removed_at is null and sell and status = 'live'`, [negocio])).rows;
   const fv = new Set(b.fv ?? []);
   if (rubro === "salud") {
-    const cat = await catalogoSeguros(c);
+    const cat = await catalogoSeguros(negocio, c);
     const h = (await q.query<{ ins: string[]; sin: boolean; cash: number; langs: string[]; tele: boolean; nuevos: boolean; wait: number | null; escala: boolean; sinid: boolean; interp: boolean }>(
       `select insurers as ins, uninsured as sin, cash_cents as cash, langs, tele, new_patients as nuevos, walk_wait_min as wait, sliding as escala, no_id as sinid, interp from health_settings where business_id = $1`, [negocio])).rows[0];
     const walk = svc.some((s) => s.k === "walk");

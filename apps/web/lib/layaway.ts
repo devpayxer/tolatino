@@ -28,7 +28,7 @@ import { DIAS_PARA_CANCELAR, cuotas, terminos, VERSION_PLAN, type ReglaPlan } fr
 export async function reglaPlan(negocio: string): Promise<ReglaPlan | null> {
   const r = (await db().query<{ pct: number; n: number; cada: number; cargo: number }>(
     `select r.lay_down_pct as pct, r.lay_payments as n, r.lay_every_days as cada, r.lay_cancel_pct as cargo from retail_settings r join businesses b on b.id = r.business_id
-      where r.business_id = $1 and b.category_id = 'NEG-TIENDA' and r.layaway`, [negocio])).rows[0];
+      where r.business_id = $1 and b.category_id = 'NEG-TIENDA' and r.layaway and forma_abierta('apartado_abonos', b.id)`, [negocio])).rows[0];
   if (!r || !(r.pct >= 5 && r.pct <= 50) || !(r.n >= 1 && r.n <= 12) || !(r.cada >= 7 && r.cada <= 31) || !(r.cargo >= 0 && r.cargo <= 20)) return null;
   const T = await (await import("./cobros")).tarjetaDe(negocio);
   return T.on ? { pct: r.pct, n: r.n, cada: r.cada, cargo: r.cargo } : null;

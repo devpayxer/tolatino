@@ -1,5 +1,7 @@
 import "server-only";
 import type { Pool, PoolClient } from "pg";
+import { formaExigir } from "./formas-lugar";
+import { FORMA_CERRADA_PANEL } from "./formas-lugar-comun";
 import { TIPO_SQL } from "./tipo-negocio";
 import { db, tx } from "./db";
 import { fotosDeCatalogoOk } from "./fotos-catalogo";
@@ -312,6 +314,9 @@ export async function guardarHerramientaAutos(c: PoolClient, negocio: string, p:
   const carro = (id: unknown) => h.carros.find((x) => x.id === String(id) && x.adm == null);
   const bhph = h.kind === "bhph";
   let r: R = { ok: true };
+  // DI (0787) · Encender o cambiar el financiamiento, solo donde está abierto; apagarlo se puede siempre.
+  const financia = p.fin === true || p.itin === true || p.noCredit === true || p.enganche !== undefined || !!p.pago || p.bhphEng !== undefined || p.bhphSem !== undefined || p.bhphMeses !== undefined;
+  if (financia && !(await formaExigir(c, "auto_financiamiento", negocio))) return err(FORMA_CERRADA_PANEL.es, FORMA_CERRADA_PANEL.en);
   if (p.fin !== undefined) { if (bhph) return err("Compre aquí pague aquí usa enganche y pago a la semana.", "Buy here pay here uses down payment and weekly payment."); await set(p.fin === true ? `fin = true` : `fin = false, itin = false, no_credit = false`, []); }
   else if (p.itin !== undefined) { await set(p.itin === true ? `itin = true, fin = ${bhph ? "fin" : "true"}` : `itin = false`, []); }
   else if (p.noCredit !== undefined) { await set(p.noCredit === true ? `no_credit = true, fin = ${bhph ? "fin" : "true"}` : `no_credit = false`, []); }

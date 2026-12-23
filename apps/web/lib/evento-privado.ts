@@ -1,6 +1,8 @@
 import { notaLinea } from "./nota-linea";
 import { VE_LA_CASA } from "./lugar-pedido";
 import "server-only";
+import { formaAbierta, formaExigir } from "./formas-lugar";
+import { FORMA_CERRADA, FORMA_CERRADA_PANEL } from "./formas-lugar-comun";
 import { type Acceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { PoolClient } from "pg";
@@ -99,6 +101,7 @@ export async function guardarAjustesEvp(negocio: string, actorId: string, p: Aju
   return tx(async (c): Promise<Res> => {
     const b = (await c.query<{ city: string; cat: string }>(`select city_id as city, category_id as cat from businesses where id = $1 for update`, [negocio])).rows[0];
     if (!b || b.cat !== "NEG-FOOD") return no("Evento privado es para restaurantes.", "Private event is for restaurants.");
+    if (on && !a0.on && !(await formaExigir(c, "mesa_deposito", negocio))) return { ok: false, msg: FORMA_CERRADA_PANEL };
     const antes = (await c.query(`select is_on, min_party, capacity, lead_days, deposit_pct, areas, whole_cents, jsonb_array_length(menus) as menus, jsonb_array_length(extras) as extras from private_event_settings where business_id = $1`, [negocio])).rows[0] ?? null;
     await c.query(
       `insert into private_event_settings (business_id, city_id, is_on, min_party, capacity, lead_days, deposit_pct, areas, whole_cents, menus, extras, reply_h, updated_by, updated_at)
@@ -121,7 +124,7 @@ export async function paginaEvp(negocio: string, userId: string | null): Promise
   const x = await contexto(db(), negocio, ["NEG-FOOD"]);
   if (!x) return null;
   const aj = await ajustesEvp(negocio);
-  if (!aj.on) return null;
+  if (!aj.on || !(await formaAbierta("mesa_deposito", negocio))) return null; // DI (0787)
   const cfg = await valores("evp_anticipacion_dias", "evp_dias_adelante", "evp_pendientes_max");
   const ciudad = (await db().query<{ n: string }>(`select name as n from cities where id = $1`, [x.city])).rows[0]?.n ?? "";
   const u = userId ? (await db().query<{ nombre: string; tel4: string; n: number }>(
@@ -154,6 +157,8 @@ export async function pedirEvp(userId: string, negocio: string, f: EvpIn, entorn
     const x = await contexto(c, negocio, ["NEG-FOOD"]);
     if (!x) return no("Este restaurante no está disponible.", "This restaurant is not available.");
     const aj = await ajustesEvp(negocio, c);
+    // DI (0787) · La solicitud termina en un depósito: solo nace donde esa forma está abierta. Aceptar la propuesta de una ya pedida no pregunta.
+    if (!(await formaExigir(c, "mesa_deposito", negocio))) return { ok: false, msg: FORMA_CERRADA };
     if (!aj.on) return no(`${x.name} no recibe eventos privados en la app por ahora: llámalo.`, `${x.name} is not taking private events in the app right now: call them.`);
     if (p < aj.minParty || p > aj.capacity) return no(`Desde ${aj.minParty} hasta ${aj.capacity} personas.`, `From ${aj.minParty} to ${aj.capacity} guests.`);
     const desde = masDias(x.hoy, Math.max(aj.leadDays, cfg.evp_anticipacion_dias)), hasta = masDias(x.hoy, cfg.evp_dias_adelante);
@@ -711,7 +716,7 @@ export async function evpVista(userId: string, numero: string): Promise<EvpVista
   const quote = o.status === "change_proposed" || (["expired", "cancelled", "declined"].includes(o.status) && !acuerdo) ? (ult && ult.kind !== "change" ? ult : null) : null;
   const otros = ["declined", "expired"].includes(o.status) ? (await db().query<{ id: string; nombre: string; foto: string | null; cap: number }>(
     `select b.id, b.name as nombre, b.logo_url as foto, s.capacity as cap from private_event_settings s join businesses b on b.id = s.business_id
-      where s.is_on and b.status = 'active' and b.city_id = $1 and b.id <> $2 and s.capacity >= $3 order by b.name limit 2`, [o.city, o.biz, o.p])).rows : [];
+      where s.is_on and forma_abierta('mesa_deposito', b.id) and b.status = 'active' and b.city_id = $1 and b.id <> $2 and s.capacity >= $3 order by b.name limit 2`, [o.city, o.biz, o.p])).rows : [];
   const d = o.det as Record<string, unknown>, bb = b.rows[0]!;
   return {
     tz: bb.tz, tzYo: bb.tzYo, numero, status: o.status, detalle: o.detail, negocio: { id: o.biz, nombre: o.negocio, foto: bb.foto, direccion: bb.dir, alConfirmar: bb.alConfirmar, telefono: bb.tel, lat: bb.lat, lng: bb.lng },
