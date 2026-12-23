@@ -139,7 +139,7 @@ Tope del depósito y de la solicitud (hay estados que la limitan a su costo o la
 depósito tal como lo pone el dueño, se dice «revisa el tope de tu estado», y no hay solicitud ni cuota de solicitud en la app. El tope nunca se aplica a locales ni bodegas.
 
 ### Licencias (rige DH)
-El reparto de DH dejó a Bienes Raíces con 32 servicios de abogado y **ninguno de permiso**: los de agente, hipoteca, título y avalúo saldrían sin comprobar. Este plan los pasa a «permiso» (decisiones 2 y 3).
+El reparto de DH dejó a Bienes Raíces con 32 servicios de abogado y **ninguno de permiso**: los de agente, hipoteca, título y avalúo saldrían sin comprobar. Este plan los pasa a «permiso» (decisiones 2 y 3). **Condición: esos servicios no se cargan antes de que Br-2 tenga su permiso puesto.**
 
 | Quién | Regla |
 |---|---|
@@ -156,7 +156,7 @@ mueve; la tasa de referencia lleva fecha y fuente y caduca: vencida, no hay cuot
 ### Personas y datos
 - El teléfono del cliente se comparte solo cuando pide que lo llamen, para **esa** solicitud, y se tapa al cerrarla. Mejor aún: llamada por la app, sin enseñar el número.
 - La oferta por tu casa lleva tu dirección: la ven solo quienes tú eliges, y se borra a los 30 días de vencer, o a los 30 de pedirla si nadie contesta.
-- La solicitud de renta (si se aprueba) no pide seguro social, número de ITIN, estatus, ingresos exactos, hijos, estado civil ni documentos. Va a una casa a la vez, la persona ve quién la abrió y la retira cuando quiera; se borra a los 60 días. Tampoco pide de dónde viene el ingreso. El dueño publica **antes** sus criterios, iguales para todos; sin criterios no hay solicitud.
+- La solicitud de renta (si se aprueba) no pide seguro social, número de ITIN, estatus, ingresos exactos, hijos, estado civil ni documentos. La persona la guarda y la manda **casa por casa**; en cada una ve quién la abrió y la retira cuando quiera; se borra a los 60 días. Tampoco pide de dónde viene el ingreso. El dueño publica **antes** sus criterios, iguales para todos; sin criterios no hay solicitud.
 - **Con un reporte de discriminación abierto no se borra nada de esa operación** hasta cerrarlo; el plazo general de guarda lo dice el abogado.
 - No se construye una lista de «interesados» con notas del dueño sobre las personas: es donde nace la selección por quién eres.
 - Búsquedas guardadas y casas vistas son privadas, entran en exportar y borrar, y no se venden ni se usan para anuncios.
@@ -169,13 +169,13 @@ Todo anuncio, gratis o Pro, abre su hoja entera con el desglose y el aviso contr
 | | Mandato | Qué deja hecho | Horas | % tokens |
 |---|---|---|---|---|
 | **Br-1** | Cuentas y promesas | D1 a D8, D10, D11; la cuota que se mueve y se explica; cada promesa se cumple o se quita; «gratis» solo si lo marca | 6 a 7 | 14 |
-| **Br-2** | Vivienda justa y estados | las siete reglas, con motivos cerrados y todas las puertas de texto; topes, voucher, desalojo y mayores como dato; botón «creo que me discriminaron»; revisar lo ya publicado; señales de rechazo repetido | 8 a 10 | 20 |
+| **Br-2** | Vivienda justa y estados | las siete reglas, con motivos cerrados y todas las puertas de texto; el permiso de agente, hipoteca, título y avalúo; topes, voucher, desalojo y mayores como dato; botón «creo que me discriminaron»; revisar lo ya publicado; señales de rechazo repetido | 8 a 10 | 20 |
 | **Br-3** | Salidas | S2 a S4, S7 a S11: llamar desde la app, caducar y renovar, mover la visita, «no llegó», por video, agenda por propiedad; sonido y refresco. **Pieza común** con Venta de Autos | 7 a 9 | 18 |
 | **Br-4** | Buscar de verdad | D9; mapa por zona (nunca la dirección), filtros, guardar, comparar, búsquedas con aviso y baja de precio. **Pieza común** con Venta de Autos | 9 a 11 | 22 |
 | **Br-5** | Alta, catálogo y licencias | S1; los 315 con su forma, familias y botón; licencia por estado que **sí** bloquea; perfil del agente; lo del abogado, apagado | 8 a 10 | 20 |
 | **Br-6** | Contra la estafa | «es mía» o «la represento», foto y dirección repetidas, precio muy por debajo de su zona, avisos a quien ya preguntó | 5 a 6 | 12 |
 | **Br-7** | El anuncio completo | campos por tipo (terreno, casa móvil, local, edificio con unidades, cuarto), tour o video, plano, casa abierta, historial de precio, copiar anuncio | 7 a 9 | 18 |
-| **Br-8** | Solicitud de renta | criterios publicados antes, corta, sin datos delicados, para varias casas, motivos cerrados, con quién la abrió; por estado | 6 a 8 | 15 |
+| **Br-8** | Solicitud de renta | criterios publicados antes, corta, sin datos delicados, guardada y mandada casa por casa, motivos cerrados, con quién la abrió; por estado | 6 a 8 | 15 |
 | **Br-9** | Oferta y servicios | S5, S6: oferta por tu casa con sus datos y por escrito (**apagada**, familia 33); inspección, avalúo, foto y título con cita; cocina y salón por hora con De-3; conectar el interruptor de renta con depósito, que hace País | 7 a 9 | 18 |
 | **Br-10** | Cierre | alta de punta a punta, triángulo, ayuda ES/EN, comparación final, las 8 familias, capturas en teléfono y computadora | 6 a 7 | 14 |
 
