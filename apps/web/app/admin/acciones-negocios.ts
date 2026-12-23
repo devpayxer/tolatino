@@ -127,22 +127,35 @@ export async function cambiarEstado(id: string, estado: "hidden" | "suspended" |
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (!["hidden", "suspended", "closed"].includes(estado)) return no(E2("Ese estado no existe.", "That status does not exist."));
   if (estado === "closed") { const s = await staff(); if (s?.role !== "admin") return no(E2("Solo un Admin cierra negocios.", "Only an Admin closes businesses.")); }
-  return hacer(id, "retirar", motivo, async (c, s, b, m) => {
+  const r = await hacer(id, "retirar", motivo, async (c, s, b, m) => {
     if (b.status !== "active") return E2("El negocio ya no está activo. Restáuralo primero.", "The business is no longer active. Restore it first.");
     await c.query(`update businesses set status = $2, status_reason = $3, status_at = now(), status_by = $4, updated_at = now() where id = $1`, [b.id, estado, m, s.id]);
     await auditar(c, { actor: s.id, action: estado === "hidden" ? "negocio.ocultar" : estado === "suspended" ? "negocio.suspender" : "negocio.cerrar", targetKind: "business", targetId: b.id, city: b.city_id, before: { estado: "visible" }, after: { estado: ESTADO_L[estado] }, reason: m });
     return null;
   }, estado === "hidden" ? E2("Oculto. El dueño ve el motivo en su panel.", "Hidden. The owner sees the reason in their dashboard.") : estado === "suspended" ? E2("Suspendido. El dueño ve el motivo en su panel.", "Suspended. The owner sees the reason in their panel.") : E2("Cerrado. Se puede reabrir.", "Closed. It can be reopened."));
+  // Decisión DE · Con el estado ya guardado: los pagos al banco quedan en pausa (suspendido) y lo que nadie había aceptado se cancela. Lo que falte lo termina el barrido.
+  if (r.ok && estado !== "hidden") {
+    if (estado === "suspended") await (await import("@/lib/pagos-banco")).pausaPorEstado(id).catch((e) => console.error(`[suspender] los pagos de ${id}: los retoma el barrido`, e));
+    await (await import("@/lib/partes-cierre")).cerrarLoNoAceptado({ negocio: id }).catch((e) => console.error(`[suspender] lo no aceptado de ${id}: lo retoma el barrido`, e));
+  }
+  return r;
 }
 
 export async function restaurar(id: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  return hacer(id, "retirar", motivo, async (c, s, b, m) => {
+  let suspendido = false;
+  const r = await hacer(id, "retirar", motivo, async (c, s, b, m) => {
+    suspendido = b.status === "suspended";
     if (!["hidden", "suspended", "closed"].includes(b.status)) return E2("El negocio ya está activo.", "The business is already active.");
     await c.query(`update businesses set status = 'active', status_reason = null, status_at = now(), status_by = $2, updated_at = now() where id = $1`, [b.id, s.id]);
     await auditar(c, { actor: s.id, action: "negocio.restaurar", targetKind: "business", targetId: b.id, city: b.city_id, before: { estado: ESTADO_L[b.status] }, after: { estado: "visible" }, reason: m });
     return null;
   }, E2("Restaurado.", "Restored."));
+  if (r.ok && suspendido) {
+    const p = await (await import("@/lib/pagos-banco")).pausaPorEstado(id).catch((e) => { console.error(`[restaurar] los pagos de ${id}: los retoma el barrido`, e); return null; });
+    if (p?.pausados) return { ok: true, mensaje: E2("Restaurado. Sus pagos al banco siguen en pausa: el equipo los pausó aparte.", "Restored. Its bank payouts stay paused: the team paused them separately.") };
+  }
+  return r;
 }
 
 /* Cierre temporal por To'Latino: 1, 3, 7 o 14 días. La ficha dice «Cerrado temporalmente»; vuelve sola. */

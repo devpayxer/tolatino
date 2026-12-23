@@ -44,7 +44,8 @@
    "qa3-eventos",
    "rec",
    "tarjeta-fila",
-   "vi-auto-ask"
+   "vi-auto-ask",
+   "vivo-cierre"
   ],
   [
    "c2a-base",
@@ -1126,6 +1127,7 @@
   "vi-auto-pantalla": 60,
   "vid001": 14,
   "visita-cambiar": 60,
+  "vivo-cierre": 60,
   "vivo-motores": 60,
   "vivo-regla": 60,
   "zona-al-elegir": 60

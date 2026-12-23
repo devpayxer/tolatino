@@ -272,7 +272,9 @@ async function ev(c: PoolClient, op: string, kind: string, actor: "user" | "memb
 async function soltar(c: PoolClient, grupo: unknown) {
   if (grupo && ID.test(String(grupo))) await c.query(`update class_groups set seats_booked = greatest(0, seats_booked - 1), updated_at = now() where id = $1::bigint`, [String(grupo)]);
 }
-const grupoVivo = (o: Op) => (o.status === "change_proposed" ? o.det.alt_group_id : o.det.group_id);
+const grupoVivo = (o: Pick<Op, "status" | "det">) => (o.status === "change_proposed" ? o.det.alt_group_id : o.det.group_id);
+/* La hora de una visita que nadie aceptó, para lib/partes-cierre.ts: dentro de su transacción y con el candado puesto. */
+export const soltarHora = (c: PoolClient, o: Pick<Op, "status" | "det">) => soltar(c, grupoVivo(o));
 const queDe = (o: Op) => (o.det.what as QueVis) ?? "visita";
 /* 25 nov (LAUNCH e) · Lo que dicen los avisos, en los dos idiomas (avisos › avisar pone el de quien lo recibe): el artículo y el día de la visita. */
 const itemL = (o: Op): Bi | string => { const it = o.det.item as Bi | undefined; return it?.es ? { es: it.es, en: it.en || it.es } : ""; };
