@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "./db";
-import { CONTROL_OK } from "./visible-publico";
+import { CONTROL_OK, MAYORES_OK } from "./visible-publico";
 
 /* 9m · Buscar por propiedad o por carro (L559, §6 #10): las casas y apartamentos (renta o venta) y los carros del lote de la ciudad que se ve, con sus
    filtros (recámaras, precio, año, millas, marca), desde los índices que ya tenían (property_listings renta/venta por ciudad; vehicle_listings por
@@ -18,7 +18,7 @@ export async function buscarCasas(ciudad: string, f: FiltroCasa, cursor: string 
     `select i.id::text, p.business_id as biz, b.name as negocio, coalesce(i.name->>'es', '') as titulo, ${col} as precio, i.photos[1] as foto,
             p.beds, p.baths::text as baths, p.sqft, p.kind, null::text as zona, count(*) over ()::int as total
        from property_listings p join items i on i.id = p.item_id join businesses b on b.id = p.business_id
-      where p.city_id = $1 and p.status = 'available' and ${col} is not null and b.status = 'active' and i.removed_at is null and i.status = 'live' and ${CONTROL_OK("i")}
+      where p.city_id = $1 and p.status = 'available' and ${col} is not null and b.status = 'active' and i.removed_at is null and i.status = 'live' and ${MAYORES_OK("p")} and ${CONTROL_OK("i")}
         and coalesce(p.beds, 0) >= $2 and ($3::int is null or ${col} <= $3)
         and ($4::int is null or (${col}, i.id) > ($4::int, $5::bigint))
       order by ${col}, i.id limit $6`,

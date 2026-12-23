@@ -566,15 +566,15 @@ export async function propiedadOcultar(id: string, itemId: string, ocultar: bool
 
 /* Bienes Raíces (4ib · §3): la declaración de vivienda para mayores de 62 la revisa el equipo. «No se confirma» oculta la propiedad con
    el motivo (el dueño la corrige o la cambia de tipo); confirmar la deja como está. */
-export async function mayoresRevisar(id: string, itemId: string, confirma: boolean, motivo: string): Promise<ResAdm> {
+export async function mayoresRevisar(id: string, itemId: string, confirma: boolean, motivo: string, visto: string | null = null): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (!/^\d{1,18}$/.test(String(itemId))) return no(E2("Esa propiedad no existe.", "That property does not exist."));
   let nombre = "", mot = "";
   const r = await hacer(id, "retirar", motivo, async (c, s, b, m) => {
     // 4ig · La misma decisión que Colas › Vivienda justa (lib/vivienda-cola.ts): cierra el caso de esa propiedad si estaba abierto.
     const x = (await c.query<{ st: string }>(`select senior_status as st from property_listings where item_id = $1::bigint and business_id = $2`, [itemId, b.id])).rows[0];
-    const V = await (await import("@/lib/vivienda-cola")).revisarMayores(c, b.id, itemId, confirma, m, s.id);
-    if (!V.ok) return V.error;
+    const V = await (await import("@/lib/vivienda-cola")).revisarMayores(c, b.id, itemId, confirma, m, s.id, visto);
+    if (!V.ok) return V.cambio ? E2("La propiedad cambió desde que la abriste. Ábrela otra vez y revisa lo nuevo.", "The property changed since you opened it. Open it again and review what is new.") : V.error;
     nombre = V.nombre; mot = m;
     await auditar(c, { actor: s.id, action: confirma ? "inm.mayores.confirmar" : "inm.mayores.rechazar", targetKind: "business", targetId: b.id, city: b.city_id, before: { propiedad: V.nombre, mayores: x?.st ?? "—" }, after: { mayores: confirma ? "confirmada" : "no confirmada" }, reason: m });
     return null;

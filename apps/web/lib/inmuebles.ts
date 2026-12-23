@@ -8,6 +8,8 @@ import {
   DIAS_PRECAL, ENGANCHE_MIN, ENGANCHES, KINDS_PROP, PROP, TOPE_PROP_FREE, UTIL, alMes, conCuota, kindInmDe, sinPropiedades, soloZona, usd, visible,
   type Deal, type EstadoProp, type HerrInm, type KindProp, type Laundry, type PropInm, type Util, type VisitaPat,
 } from "./inmuebles-comun";
+import { diceLaDireccion } from "./direccion-oculta";
+import { MAYORES_OK } from "./visible-publico";
 import { revisarTexto } from "./vivienda-justa";
 import { cerrarAnuncio, retirarAnuncio } from "./visitas-inm";
 
@@ -77,7 +79,7 @@ export async function herramientaInm(negocio: string, c: Q = db()): Promise<Herr
        from businesses b join cities ci on ci.id = b.city_id left join inm_settings s on s.business_id = b.id where b.id = $1 and b.category_id = 'NEG-INMUEBLE'`, [negocio])).rows[0];
   if (!b) return null;
   const P = await c.query<FilaP>(
-    `select i.id::text, pl.kind, i.svc_kind as deal, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.photos as fotos, pl.beds, pl.baths::float as baths, pl.sqft,
+    `select i.id::text, pl.updated_at::text as rev, pl.kind, i.svc_kind as deal, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.photos as fotos, pl.beds, pl.baths::float as baths, pl.sqft,
             pl.rent_cents as rent, pl.price_cents as price, pl.deposit_cents as dep, pl.app_fee_cents as "appFee", pl.fees, pl.move_in_cents as "moveIn", pl.est_payment_cents as cuota,
             pl.est_down_pct::float as "downPct", pl.available_on::text as disponible, pl.furnished, pl.pets, pl.s8, pl.ssn_required as "ssnReq", pl.utilities, pl.parking, pl.laundry,
             pl.papers, pl.lease, pl.senior_62 as senior, pl.senior_status as "seniorSt", pl.addr_line as addr, pl.zip, pl.geom is not null as ubicada, pl.addr_public as "addrPublic",
@@ -125,8 +127,12 @@ export async function guardarPropiedad(c: PoolClient, negocio: string, itemId: s
   if (!b) return err("Esto es para Bienes Raíces.", "This is for real estate.");
   const p = (p0 ?? {}) as PropIn, nueva = itemId === "new";
   if (!nueva && !ID.test(String(itemId))) return err("Esa propiedad no existe.", "That property does not exist.");
-  const antes = nueva ? null : (await c.query<{ deal: Deal; kind: KindProp; status: EstadoProp; senior: string }>(
-    `select i.svc_kind as deal, pl.kind, pl.status, pl.senior_status as senior from property_listings pl join items i on i.id = pl.item_id where pl.item_id = $1::bigint and pl.business_id = $2 and i.removed_at is null for update of pl`, [itemId, negocio])).rows[0];
+  const antes = nueva ? null : (await c.query<{ deal: Deal; kind: KindProp; status: EstadoProp; senior: string; addr: string | null; zip: string | null; textos: string }>(
+    `select i.svc_kind as deal, pl.kind, pl.status, pl.senior_status as senior, pl.addr_line as addr, pl.zip,
+            (select jsonb_agg(x order by n) from unnest(array[i.name->>'es', coalesce(nullif(i.name->>'en', ''), i.name->>'es'), coalesce(i.descr->>'es', ''), coalesce(nullif(i.descr->>'en', ''), i.descr->>'es', ''),
+              coalesce(pl.papers->>'es', ''), coalesce(nullif(pl.papers->>'en', ''), pl.papers->>'es', ''), coalesce(pl.lease->>'es', ''), coalesce(nullif(pl.lease->>'en', ''), pl.lease->>'es', ''),
+              coalesce((select string_agg((f->'label'->>'es') || '|' || (f->'label'->>'en'), '|' order by k) from jsonb_array_elements(pl.fees) with ordinality z(f, k)), '')]) with ordinality u(x, n))::text as textos
+       from property_listings pl join items i on i.id = pl.item_id where pl.item_id = $1::bigint and pl.business_id = $2 and i.removed_at is null for update of pl`, [itemId, negocio])).rows[0];
   if (!nueva && !antes) return err("Esa propiedad ya no está.", "That property is gone.");
   const deal = String(p.deal) as Deal, kind = String(p.kind) as KindProp;
   if (deal !== "renta" && deal !== "venta") return err("Elige si se renta o se vende.", "Pick rent or sale.");
@@ -174,9 +180,9 @@ export async function guardarPropiedad(c: PoolClient, negocio: string, itemId: s
   if (addr.length < 4 || !/\d/.test(addr)) return err("Escribe la calle y el número.", "Type the street and number.");
   if (!/^\d{5}$/.test(zip)) return err("El código postal tiene 5 números.", "ZIP has 5 digits.");
   const zona = soloZona(kind) || p.soloZona === true;
-  // Si la dirección no sale (cuartos y «solo la zona»), tampoco puede ir en el nombre ni en la descripción.
-  const sinDir = (t: string) => !` ${t.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `.includes(` ${addr.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `);
-  if (zona && ![name.es, name.en, desc.es, desc.en].every(sinDir)) return err("Con «solo la zona», la dirección no va en el nombre ni en la descripción: llega al confirmar la visita.", "With “zone only”, the address cannot be in the name or description: it arrives when the visit is confirmed.");
+  // Si la dirección no sale (cuartos y «solo la zona»), tampoco va en ningún texto que sí sale, escrita como sea (lib/direccion-oculta.ts).
+  if (zona && [name.es, name.en, desc.es, desc.en, papers.es, papers.en, lease.es, lease.en, ...fees.flatMap((f) => [f.label.es, f.label.en])].some((t) => diceLaDireccion(t, addr)))
+    return err("Con «solo la zona», la dirección no va en el nombre, la descripción, lo que pides ni el contrato: llega al confirmar la visita.", "With “zone only”, the address cannot be in the name, description, requirements or lease: it arrives when the visit is confirmed.");
   const visitas = limpiarVisitas(p.visitas), cupo = entero(p.cupo ?? 1);
   if (!visitas) return err("Revisa las horas de visita (de 6 AM a 10 PM, sin repetir).", "Check the viewing times (6 AM to 10 PM, no repeats).");
   if (!(cupo >= 1 && cupo <= 10)) return err("Cada hora de visita es para 1 a 10 personas.", "Each viewing time is for 1 to 10 people.");
@@ -207,7 +213,11 @@ export async function guardarPropiedad(c: PoolClient, negocio: string, itemId: s
     await c.query(`update items set name = $2::jsonb, descr = $3::jsonb, price_cents = $4, photos = $5, svc_attrs = svc_attrs || $6::jsonb, updated_at = now() where id = $1::bigint and business_id = $7`,
       [id, JSON.stringify({ es: name.es, en: name.en || name.es }), JSON.stringify({ es: desc.es, en: desc.en || desc.es }), rent ?? price, fotos, JSON.stringify(attrs), negocio]);
   }
-  const senior = kind === "mayores", seniorSt = senior ? (antes?.senior === "ok" && antes.kind === "mayores" ? "ok" : "review") : "none";
+  /* La declaración confirmada vale para ESA vivienda: otra calle u otro código postal la devuelven a revisión (no sale hasta confirmarla). Cambiar solo los
+     textos la deja a la vista y reabre su caso para que el equipo los mire. */
+  const senior = kind === "mayores", igual = (a: string | null | undefined, b: string) => (a ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() === b.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const confirmada = antes?.senior === "ok" && antes.kind === "mayores" && igual(antes.addr, addr) && igual(antes.zip, zip), seniorSt = senior ? (confirmada ? "ok" : "review") : "none";
+  const textos = [name.es, name.en || name.es, desc.es, desc.en || desc.es, papers.es, papers.en || papers.es, lease.es, lease.en || lease.es, fees.map((f) => `${f.label.es}|${f.label.en}`).join("|")], cambioTexto = confirmada && JSON.stringify(JSON.parse(antes!.textos)) !== JSON.stringify(textos);
   const V = [id, negocio, b.city, kind, beds, baths, sqft, rent, price, dep, appFee, JSON.stringify(fees), m.moveIn, m.cuota, pct, disponible, !!p.furnished, !!p.pets, !!p.s8, !!p.ssnReq, utilities, !!p.parking, laundry,
     papers.es ? JSON.stringify({ es: papers.es, en: papers.en || papers.es }) : null, lease.es ? JSON.stringify({ es: lease.es, en: lease.en || lease.es }) : null, senior, seniorSt, addr, zip, u?.lng ?? null, u?.lat ?? null, !zona];
   await c.query(
@@ -230,10 +240,14 @@ export async function guardarPropiedad(c: PoolClient, negocio: string, itemId: s
                        and ((pl.geom is not null and st_dwithin(pl.geom, b.geo, 60))
                          or (pl.addr_line is not null and lower(b.address) like lower(pl.addr_line) || '%')))`, [negocio]);
   // 4ig · La declaración de vivienda para mayores por revisar abre su caso en Colas › Vivienda justa.
-  if (seniorSt === "review") await (await import("./vivienda-cola")).abrirCasoMayores(c, negocio, b.city, id!);
+  if (seniorSt === "review" || (senior && cambioTexto)) await (await import("./vivienda-cola")).abrirCasoMayores(c, negocio, b.city, id!);
   await horasVisita(c, negocio, id);
   return { ok: true, id };
 }
+
+/* La calle que se declara, para quien revisa la vivienda para mayores en Colas (lib/admin-colas.ts la quita a quien no decide). Nunca para lo público. */
+export const calleParaRevisar = async (c: Q, negocio: string, itemId: string) =>
+  (await c.query<{ a: string | null }>(`select addr_line as a from property_listings where item_id = $1::bigint and business_id = $2`, [itemId, negocio])).rows[0]?.a ?? null;
 
 /* ── Estado: Disponible · Apartada · Rentada · Vendida · Oculta ── */
 export async function cambiarEstadoPropiedad(c: PoolClient, negocio: string, itemId: string, st0: string): Promise<R> {
@@ -373,11 +387,11 @@ export async function recalcularFiltrosInm(c: Q, negocio: string) {
     `select b.filter_values as fv, b.category_attrs as ca, exists (select 1 from inm_settings s where s.business_id = b.id) as hay, ${HOY_SQL}::text as hoy,
             (select count(*)::int from class_groups g join items i on i.id = g.item_id join property_listings pl on pl.item_id = i.id
               where g.business_id = b.id and g.purpose = 'visita' and g.status in ('open', 'started') and g.starts_on >= ${HOY_SQL}
-                and g.seats_total - g.seats_booked - g.seats_outside > 0 and i.status = 'live' and i.removed_at is null and pl.status in ('available', 'pending')) as vis
+                and g.seats_total - g.seats_booked - g.seats_outside > 0 and i.status = 'live' and i.removed_at is null and pl.status in ('available', 'pending') and ${MAYORES_OK("pl")}) as vis
        from businesses b join cities ci on ci.id = b.city_id where b.id = $1 and b.category_id = 'NEG-INMUEBLE'`, [negocio])).rows[0];
   if (!b || !b.hay) return;
   const h = (await herramientaInm(negocio, c))!, F = new Set<string>(), ca = b.ca ?? {}, tj0 = (ca.tarjeta && typeof ca.tarjeta === "object" ? ca.tarjeta : {}) as Record<string, unknown>;
-  const V = h.props.filter((p) => visible(p.status) && !p.adm), R = V.filter((p) => p.deal === "renta"), Rv = R.filter((p) => VIVIENDA(p.kind)), S = V.filter((p) => p.deal === "venta");
+  const V = h.props.filter((p) => visible(p.status) && !p.adm && (p.seniorSt === "none" || p.seniorSt === "ok")), R = V.filter((p) => p.deal === "renta"), Rv = R.filter((p) => VIVIENDA(p.kind)), S = V.filter((p) => p.deal === "venta");
   const Cu = R.filter((p) => soloZona(p.kind)), tj: Tj = {};
   if (R.length) F.add("rentar");
   if (S.length || h.kind === "venta" || h.kind === "hipo") F.add("comprar");
