@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path');
 const { execSync } = require('child_process');
 const R = path.resolve(__dirname, '../..');
-const G = 'traspasoConDosFirmas', TR = 'apps/web/lib/traspaso.ts', NC = 'apps/web/lib/negocio-cambios.ts', AC = 'apps/web/app/admin/acciones-colas.ts', SU = 'apps/web/lib/suscripcion.ts', M = 'packages/db/migrations/1121_traspaso_de_negocio.sql';
+const G = 'traspasoConDosFirmas', TR = 'apps/web/lib/traspaso.ts', NC = 'apps/web/lib/negocio-cambios.ts', AC = 'apps/web/app/admin/acciones-colas.ts', SU = 'apps/web/lib/suscripcion.ts', M = 'packages/db/migrations/1124_traspaso_de_negocio.sql';
 const casos = [
   // [qué regla, archivo, texto a cambiar, por qué]
   ['T4', TR, 'consumirCodigo(c, b.tel, "biz_transfer",', 'consumirCodigo(c, b.tel, "account_delete",'],

@@ -14,7 +14,7 @@ const G = "traspasoConDosFirmas";
 export const NOMBRE = G;
 
 export function traspasoConDosFirmas({ readFileSync, existsSync, falla, sinComent, ultimaFn, archivos }) {
-  const TR = "apps/web/lib/traspaso.ts", NC = "apps/web/lib/negocio-cambios.ts", AC = "apps/web/app/admin/acciones-colas.ts", SU = "apps/web/lib/suscripcion.ts", PA = "apps/web/lib/patrocinio.ts", PE = "apps/web/lib/patrocinio-evento.ts", M = "packages/db/migrations/1121_traspaso_de_negocio.sql";
+  const TR = "apps/web/lib/traspaso.ts", NC = "apps/web/lib/negocio-cambios.ts", AC = "apps/web/app/admin/acciones-colas.ts", SU = "apps/web/lib/suscripcion.ts", PA = "apps/web/lib/patrocinio.ts", PE = "apps/web/lib/patrocinio-evento.ts", M = "packages/db/migrations/1124_traspaso_de_negocio.sql";
   for (const f of [TR, NC, AC, SU, PA, PE, M]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo del traspaso de un negocio");
   const no = (f, t) => falla(G, f, 0, t), sql = readFileSync(M, "utf8").replace(/^\s*--.*$/gm, "");
   const fn = (f, n) => { const t = sinComent(f), i = t.search(new RegExp(`(?:async )?function ${n}\\(`)); if (i < 0) { no(f, `${n}: esa función no existe (el guardián nombra la de verdad)`); return ""; } return t.slice(i, t.indexOf("\n}", i)); };

@@ -162,9 +162,10 @@ const OUT = S + '/cap/';
     const DS = sql(`select id from door_staff where invite_code = '${K}'`);
     const reenviar = async () => clic(pd.locator(`xpath=//*[text()[contains(., "Daniela Reyes")]]/ancestor::*[.//*[normalize-space()="Mandar el código otra vez"]][1]//*[normalize-space()="Mandar el código otra vez"]`));
     const sms = () => Number(sql(`select count(*) from phone_messages where tpl = 'puerta_invitado' and ref_kind = 'door_staff' and ref_id = '${DS}'`));
+    ok(await espera(() => sms() >= 1), 'el SMS de la invitación salió (después de responder)');
     const sms0 = sms();
     await reenviar();
-    ok(await espera(async () => sql(`select count(*) || '|' || bool_or(renewed) from door_staff_resends where door_staff_id = ${DS}`) === '1|false') && sql(`select invite_code from door_staff where id = ${DS}`) === K && await contiene(pd, `Código ${K}`) && sms() === sms0 + 1,
+    ok(await espera(async () => sql(`select count(*) || '|' || bool_or(renewed) from door_staff_resends where door_staff_id = ${DS}`) === '1|false') && sql(`select invite_code from door_staff where id = ${DS}`) === K && await contiene(pd, `Código ${K}`) && await espera(() => sms() === sms0 + 1),
       `2 · «Mandar el código otra vez»: el mismo código (${K}, sigue vigente) le llega otra vez por el canal de la invitación; el reenvío queda anotado`);
     const audR = sql(`select after::text from audit_entries where action = 'puerta.reenviar' and target_id = '${NEG}' and after->>'portero' = '${DS}' order by id desc limit 1`);
     ok(audR.includes(`··${PINV.slice(-4)}`) && !audR.includes(PINV) && !(await texto(pd)).includes(PINV) && !(await pd.content()).includes(PINV), '2 · el registro dice «··' + PINV.slice(-4) + '» y nunca el teléfono; tampoco la pantalla ni el HTML');
@@ -172,10 +173,11 @@ const OUT = S + '/cap/';
     await reenviar();
     ok(await espera(async () => sql(`select count(*) filter (where renewed) from door_staff_resends where door_staff_id = ${DS}`) === '1'), '2 · con el código vencido, el reenvío da uno NUEVO');
     const K2 = sql(`select invite_code || '|' || (invite_expires_at > now() + interval '6 days') from door_staff where id = ${DS}`).split('|');
-    ok(K2[0] !== K && K2[1] === 'true' && await contiene(pd, `Código ${K2[0]}`) && sms() === sms0 + 2, `2 · el código nuevo (${K2[0]}) vale 7 días y es el que llega y el que muestra la pantalla`);
+    ok(K2[0] !== K && K2[1] === 'true' && await contiene(pd, `Código ${K2[0]}`) && await espera(() => sms() === sms0 + 2), `2 · el código nuevo (${K2[0]}) vale 7 días y es el que llega y el que muestra la pantalla`);
     await reenviar();
     ok(await espera(async () => sql(`select count(*) from door_staff_resends where door_staff_id = ${DS}`) === '3'), '2 · el tercer reenvío del día');
     await reenviar();
+    ok(await espera(() => sms() === sms0 + 3), 'y su SMS salió');
     ok(await contiene(pd, 'Ya le mandaste el código varias veces hoy') && sql(`select count(*) from door_staff_resends where door_staff_id = ${DS}`) === '3' && sms() === sms0 + 3, '2 · el cuarto choca con el tope del día (3, Configuración › Eventos): no sale ningún SMS más');
     ok(sqlErr(`update door_staff_resends set renewed = true where door_staff_id = ${DS}`).length > 0 && sqlErr(`delete from door_staff_resends where door_staff_id = ${DS}`).length > 0, '2 · los reenvíos no se cambian ni se borran');
     ok(/no está invitado/.test(sqlErr(`insert into door_staff_resends (door_staff_id, business_id, city_id, by_user) values (${ST1}, '${NEG}', '', '${TERID}')`)) && /no está invitado/.test(sqlErr(`insert into door_staff_resends (door_staff_id, business_id, city_id, by_user) values (${DS}, '${PAR}', '', '${PARID}')`)),

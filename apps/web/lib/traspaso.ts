@@ -10,7 +10,7 @@ import { consumirCodigo, ErrorCuenta, normalizarTelefono, pedirCodigo } from "./
 import { cerrarTraspaso, conTraspasos, daActiva, genteDe, HORAS_AVISO, tomarTraspasos, type Gente } from "./negocio-cambios";
 import { esSuPersona } from "./su-persona";
 
-/* 23 dic (decisión DE, plan cta2 parte B; 1121) · El traspaso de un negocio. Lo pide su dueño con un código por SMS, lo acepta quien lo recibe con el enlace de su SMS y lo
+/* 23 dic (decisión DE, plan cta2 parte B; 1124) · El traspaso de un negocio. Lo pide su dueño con un código por SMS, lo acepta quien lo recibe con el enlace de su SMS y lo
    aplica un Admin en Colas › Cambios sensibles (lib/negocio-cambios.ts). Decide SIEMPRE el servidor:
    · solo el dueño activo y único lo pide, lo ve y lo cancela; con el negocio de otro, la misma respuesta que si no existe;
    · la respuesta al pedir es la misma tenga o no cuenta ese teléfono, y también si el SMS no sale: el dueño solo ve sus 4 últimos hasta que lo acepten;

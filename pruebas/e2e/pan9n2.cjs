@@ -66,7 +66,7 @@ const lang = async (p, l) => { await p.context().addCookies([{ name: 'tl_lang', 
     ok(await espera(() => sql(`select status from business_members where business_id = '${BIZ}' and phone = '+1${INV}'`), 'invited') === 'invited', 'el dueño invita desde Tu página › Equipo');
     const COD = sql(`select invite_code from business_members where business_id = '${BIZ}' and phone = '+1${INV}'`);
     ok(/^[A-Za-z0-9_-]{8}$/.test(COD), 'el código de la invitación es de 8 caracteres de azar');
-    ok(sql(`select count(*) from sms_outbox where tpl = 'equipo_invitado' and created_at > now() - interval '2 minutes'`) !== '0', 'sale el SMS «equipo_invitado» por el camino de los SMS (con su enlace /e/…)');
+    ok(await espera(() => String(sql(`select count(*) from sms_outbox where tpl = 'equipo_invitado' and created_at > now() - interval '2 minutes'`) !== '0'), 'true') === 'true', 'sale el SMS «equipo_invitado» por el camino de los SMS (con su enlace /e/…)');
     // Otro teléfono: no acepta y NO ve a qué negocio es.
     const oCtx = await b.newContext(M), o = await oCtx.newPage(); watch(o, 'otro'); await entrar(o, OTRO);
     await o.goto(B + '/e/' + COD);

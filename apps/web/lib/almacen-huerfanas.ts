@@ -5,7 +5,7 @@ import { Fallos } from "./barrido-uno";
 import { encolarBorde, purgarBordeYa } from "./borde";
 import { llaveDeUrl, llavePrivada, urlPrivada } from "./fotos-privadas";
 import { sacarCopiaRevision, sirveLoPublico } from "./fotos-revision-copia";
-import { borrarObjeto, listarObjetos, mediosListos, tamanoObjeto } from "./medios";
+import { borrarObjeto, esCopiaAparte, listarObjetos, mediosListos, tamanoObjeto } from "./medios";
 
 /* 29 nov (LAUNCH 9b «Purga 0248: la fila de una foto se da por hecha cuando su lista de llaves está completa, no comprobando el almacén»; 0250) ·
    El barrido de huérfanas: lee el almacén de fotos por prefijo (ListObjectsV2: lib/medios.ts › listarObjetos) y decide cada archivo por sus filas.
@@ -179,7 +179,7 @@ export type OpcionesHuerfanas = { prefijos?: readonly string[]; ahora?: number; 
 export async function barrerHuerfanas(o: OpcionesHuerfanas = {}): Promise<ResHuerfanas> {
   const out: ResHuerfanas = { vistos: 0, vivos: 0, nuevos: 0, enPurga: 0, sacados: 0, sinExplicar: 0, fallidos: 0, pasada: null, termino: false };
   if (!mediosListos()) return out;
-  const t0 = Date.now(), ahora = o.ahora ?? Date.now(), PRE: readonly string[] = o.prefijos ?? PREFIJOS;
+  const t0 = Date.now(), ahora = o.ahora ?? Date.now(), PRE: readonly string[] = (o.prefijos ?? PREFIJOS).filter((p) => !esCopiaAparte(p)); // S-47 · lo conservado aparte no se recorre
   const cfg = o.tope != null && o.margenMin != null ? null : await valores("huerfanas_tope_vuelta", "huerfanas_margen_min");
   const tope = o.tope ?? cfg!.huerfanas_tope_vuelta, margenMs = (o.margenMin ?? cfg!.huerfanas_margen_min) * 60_000;
   const B = new Fallos("almacenHuerfanas");

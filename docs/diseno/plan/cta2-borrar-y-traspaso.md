@@ -1,6 +1,6 @@
 # CTA-2 + L2454 · Borrar la cuenta con un negocio, y pasar el negocio a otra persona
 
-Decisión DE (regla 4) y R2. Costo: 2 días de carril, ~4 % de los tokens de la semana. Migraciones 1121 (y 1122 si hace falta).
+Decisión DE (regla 4) y R2. Costo: 2 días de carril, ~4 % de los tokens de la semana. Migraciones 1124 (y 1122 si hace falta).
 
 **Con quién se compara (BU).** Google Business Profile: el dueño principal no puede irse sin que se le diga qué pasa con el perfil, y pasa la
 propiedad a una persona de su equipo. Shopify: el traspaso lo pide el dueño confirmando que es él, la otra persona acepta desde su enlace y cada
@@ -15,7 +15,7 @@ Solo de la sesión, nunca por un id de la dirección. Filas que salen únicament
 3. **Publicaciones y comentarios, mensajes, monedas:** con su número. 4. Las filas de siempre.
 
 ## B · El traspaso
-`negocio_traspasos` (1121): negocio, quien lo da, quien lo recibe (cuando se sabe), teléfono invitado cifrado + huella + 4 últimos, huella del código,
+`negocio_traspasos` (1124): negocio, quien lo da, quien lo recibe (cuando se sabe), teléfono invitado cifrado + huella + 4 últimos, huella del código,
 estado, vence, cambio sensible. Estados: `offered → accepted → applied`; salidas `declined · canceled · expired · rejected`. Nada se borra.
 
 1. **Pide** `/cuenta/ajustes/negocio/[id]/pasar`: elige del equipo (activo, con cuenta) o escribe un teléfono; confirma con código SMS de propósito propio (`biz_transfer`).
@@ -45,7 +45,7 @@ Un reclamo aprobado pasa a usar también `ponerDueno`: un solo sitio cambia el d
 | T13 | Cancelar cierra también su cambio y su caso en la cola, con auditoría | misma transacción |
 | T14 | Al cambiar el dueño por CUALQUIER camino (traspaso, equipo, reclamo, fusión), la tarjeta del anterior deja de pagar: Pro sin su tarjeta y promociones sin renovación; quien cobra vuelve a mirar, bajo su candado, que quien paga sigue siendo el dueño | `ponerDueno`, único sitio; barrido de Pro |
 | T15 | La cuenta de cobro no se mueve sola: el Admin ve el titular; al aplicar, los envíos al banco quedan en pausa hasta que el nuevo dueño confirme esa cuenta o conecte la suya | cola, `payouts_paused`, Cobros |
-| T16 | Cada paso deja auditoría sin el teléfono completo; el teléfono va cifrado, está en el mapa de datos y la fila se limpia con la cuenta | 1121, mapa, purga |
+| T16 | Cada paso deja auditoría sin el teléfono completo; el teléfono va cifrado, está en el mapa de datos y la fila se limpia con la cuenta | 1124, mapa, purga |
 | T17 | Pedir borrar la cuenta no cancela el traspaso; si nadie acepta, el negocio queda sin dueño como dice DE | borrado |
 | T18 | No se pide en los 7 días siguientes a cambiar el teléfono de la cuenta; no se aplica antes de 72 h desde el aviso al dueño | acción; `decidirCambio` |
 | T19 | Aplicar o rechazar el cambio deja el traspaso `applied` o `rejected` en la misma transacción y avisa a las dos personas; un cambio de dueño por otro camino (reclamo, fusión) cierra el traspaso, su cambio y su caso | `decidirCambio`, `ponerDueno` |

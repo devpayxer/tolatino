@@ -37,16 +37,13 @@ async function persona(a: Acceso, mid: unknown): Promise<Fila | null> {
 /* 9l · El SMS de invitación (L106, L980): «{Negocio} te invitó a su equipo en To'Latino como {rol}. Tu código de invitación: {código}. Vence en 7 días.»,
    como la invitación de porteros: avisarTelefono (si el número ya tiene cuenta, también le llega a su campana; si no, solo el SMS, cifrado). Sale por el
    único camino de los SMS (reintentos y estado de entrega). 9n-2: el SMS lleva el enlace `/e/{código}` (lib/equipo-invitacion.ts: un solo uso, vence a los 7 días, solo con el teléfono invitado).
-   Devuelve si el SMS salió (o quedó en el simulador del sandbox); si el número pidió STOP o no hay proveedor, la pantalla dice la verdad. */
+   Seguridad · S-45 · Devuelve si se espera que el SMS le llegue ahora (smsLlegaAhora: si hay envío, el STOP de ese número y la hora de la ciudad del negocio): responde
+   igual, y tarda igual, tenga o no cuenta ese teléfono. El aviso sale después de responder (trasResponder) y lo que devuelve no sale de aquí. Guardián respuestaIgualConOSinCuenta. */
 async function enviarInvitacion(a: Acceso, tel: string | null, code: string, rol: string): Promise<boolean> {
   if (!tel) return false;
-  const { avisarTelefono } = await import("@/lib/avisos");
-  // Seguridad · S-02 (revisión de 0470, B1) · El número sin cuenta: el estado lo devuelve avisarTelefono (no se vuelve a leer phone_messages por plantilla
-  // y minuto, que podía tomar el SMS de otra invitación). Con cuenta: su aviso (notifications), como siempre.
-  const sinCuenta = await avisarTelefono(tel, "equipo_invitado", { negocio: a.negocio.name, rol: rol || { es: "equipo", en: "team" } }, { href: `/e/${code}`, ref: ["business", a.negocio.id], city: a.negocio.city_id });
-  const s = sinCuenta ?? (await db().query<{ st: string }>(
-    `select n.sms_status as st from notifications n join users u on u.id = n.user_id where u.phone = $1 and n.tpl = 'equipo_invitado' and n.created_at > now() - interval '1 minute' order by n.id desc limit 1`, [tel])).rows[0]?.st;
-  return !!s && ["pruebas", "pendiente", "enviado", "entregado", "respaldo"].includes(s);
+  const { avisarTelefono, smsLlegaAhora } = await import("@/lib/avisos");
+  await (await import("@/lib/tras-responder")).trasResponder("aviso equipo_invitado", () => avisarTelefono(tel, "equipo_invitado", { negocio: a.negocio.name, rol: rol || { es: "equipo", en: "team" } }, { href: `/e/${code}`, ref: ["business", a.negocio.id], city: a.negocio.city_id }));
+  return smsLlegaAhora(tel, a.negocio.city_id);
 }
 
 export async function equipoInvitar(id: string, x: { kind: string; name: string; phone: string; role: string }): Promise<ResEq> {

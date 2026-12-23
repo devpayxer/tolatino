@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -7,9 +6,10 @@ import { rentaVista } from "@/lib/rentas";
 import { RentaEstado } from "./RentaEstado";
 import { llave } from "@/lib/llaves-proveedores";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Tu renta · To'Latino" };
+export const generateMetadata = titulo("Tu renta · To'Latino", "Your rental · To'Latino");
 
 /* APP-NEG-RENTAR-ESTADO: una renta (T-…). Solo la ve quien la apartó. Al abrirla corre su barrido (vence, tarde, depósito). */
 export default async function Page({ params }: { params: Promise<{ num: string }> }) {

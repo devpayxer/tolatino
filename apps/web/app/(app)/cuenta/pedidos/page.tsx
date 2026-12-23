@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -6,8 +5,9 @@ import { misPedidos, type FiltroPed } from "@/lib/mi-cuenta";
 import { apartadosActivos } from "@/lib/apartados";
 import { yoMarco } from "../yo";
 import { Pedidos } from "./Pedidos";
+import { titulo } from "@/lib/titulo";
 
-export const metadata: Metadata = { title: "Pedidos · To'Latino" };
+export const generateMetadata = titulo("Pedidos · To'Latino", "Orders · To'Latino");
 export const dynamic = "force-dynamic";
 const F = new Set(["todo", "curso", "hechos", "cx"]);
 

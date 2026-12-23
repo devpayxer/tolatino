@@ -1,4 +1,4 @@
--- 1121 · 23 dic (decisión DE, plan cta2 parte B) · El traspaso de un negocio, con dos confirmaciones y la aprobación de un Admin.
+-- 1124 · 23 dic (decisión DE, plan cta2 parte B) · El traspaso de un negocio, con dos confirmaciones y la aprobación de un Admin.
 --   · negocio_traspasos: quién lo da, el teléfono invitado (cifrado, su huella y los 4 últimos), la huella del código del enlace, quién lo aceptó y su cambio sensible.
 --     Estados: offered → accepted → applied; salidas declined · canceled · expired · rejected. Uno vivo por negocio. Lo terminado no se reabre y suelta el teléfono. Nada se borra.
 --   · otp_codes admite el propósito 'biz_transfer' (su propio código: no sirve para nada más).
@@ -148,7 +148,7 @@ begin
       if x.target_kind = 'user' then cuentas := cuentas || uuid_o_nulo(x.target_id) || uuid_o_nulo(x.payload->>'into');
       elsif x.target_kind = 'business' then
         negocios := negocios || x.target_id || (x.payload->>'dup');
-        cuentas := cuentas || uuid_o_nulo(x.payload->>'to') || uuid_o_nulo(x.payload->>'de') || (select b.owner_user_id from businesses b where b.id = x.target_id); -- (1121) y quien lo pidió pasar
+        cuentas := cuentas || uuid_o_nulo(x.payload->>'to') || uuid_o_nulo(x.payload->>'de') || (select b.owner_user_id from businesses b where b.id = x.target_id); -- (1124) y quien lo pidió pasar
       end if;
     when 'claim' then
       select cl.user_id, cl.business_id into x from claims cl where cl.id = q.subject_id;
@@ -217,6 +217,10 @@ begin
     when 'event_settlement' then negocios := negocios || (select s.business_id from event_settlements s where s.id = entero_o_nulo(q.subject_id));
     when 'verification_request' then negocios := negocios || (select v.business_id from verification_requests v where v.id = entero_o_nulo(q.subject_id));
     when 'license' then negocios := negocios || (select l.business_id from licenses l where l.id = entero_o_nulo(q.subject_id));
+    when 'retencion_legal' then -- (1123) S-47: de quién es lo retenido (todas las cuentas que subieron ese contenido): su persona no lo decide
+      select array_agg(distinct o.quien_subio) as subieron into x from retencion_legal r
+        join retencion_legal o on o.id = r.id or (o.sha256 = r.sha256 and o.estado <> 'levantada') where r.id = uuid_o_nulo(q.subject_id);
+      cuentas := cuentas || x.subieron;
     when 'listing' then null; -- la propiedad de un negocio (vivienda justa): su negocio es el del caso (q.business_id, arriba)
     else desconocido := true; -- falla cerrado: lo que no conoce no se da a nadie (guardián: una rama por cada subject_kind que se inserta)
   end case;
