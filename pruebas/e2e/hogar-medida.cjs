@@ -64,10 +64,10 @@ const UUID = () => require('crypto').randomUUID();
     await C.query('begin');
     parte('1. La regla (lib/oficios-texto.ts)');
     const U = (k, a = {}) => OT.unidadDe({ k, a });
-    ok(U('area', { u: 'pie2' }) === 'pie2' && U('area', { u: 'cuarto' }) === 'cuarto' && U('area', { u: 'salida' }) === 'salida' && U('area') === 'pie2' && U('hora') === 'hora', 'por medida y por hora tienen unidad');
+    ok(U('area', { u: 'pie2' }) === 'pie2' && U('area', { u: 'cuarto' }) === 'cuarto' && U('area', { u: 'salida' }) === 'salida' && U('area') === null && U('hora') === 'hora', 'por medida (la que dice el servicio; sin decirla, ninguna) y por hora tienen unidad');
     ok(U('visita') === null && U('fijo', { u: 'pie2' }) === null && U('pres') === null, 'los demás, no');
     const vale = (k, a, n) => OT.cantidadValida({ k, a }, n);
-    ok(vale('area', {}, 20000) && !vale('area', {}, 20001) && vale('area', { u: 'cuarto' }, 20) && !vale('area', { u: 'cuarto' }, 21) && vale('area', { u: 'salida' }, 60) && !vale('area', { u: 'salida' }, 61), 'topes: 20,000 pie², 20 cuartos, 60 salidas');
+    ok(vale('area', { u: 'pie2' }, 20000) && !vale('area', { u: 'pie2' }, 20001) && !vale('area', {}, 1) && vale('area', { u: 'cuarto' }, 20) && !vale('area', { u: 'cuarto' }, 21) && vale('area', { u: 'salida' }, 60) && !vale('area', { u: 'salida' }, 61), 'topes: 20,000 pie², 20 cuartos, 60 salidas');
     ok(!vale('hora', { mh: 2 }, 1) && vale('hora', { mh: 2 }, 2) && vale('hora', {}, 10) && !vale('hora', {}, 11), 'horas: de su mínimo a 10');
 
     for (let d = 0; d < 7; d++) await q(`insert into business_hours (business_id, module, weekday, open, ranges) values ($1, '', $2, true, '[["06:00", "22:00"]]'::jsonb)

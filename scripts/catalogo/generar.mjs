@@ -299,6 +299,7 @@ for (const s of d.subcategorias ?? []) {
     // Lo que su motor exige para esa forma (`pide`, lib/cobro/<categoría>.ts): sin eso nunca se sugeriría ni se crearía.
     const faltan = (R.pide?.[t.kind] ?? []).filter((k) => a[k] === undefined);
     if (faltan.length) mal(q, `una plantilla de «${t.kind}» lleva en attrs ${faltan.join(", ")}: sin eso su motor la rechaza`);
+    if (cat === "NEG-HOGAR" && t.kind === "area" && !a.u) mal(q, "una plantilla por medida dice su unidad (attrs.u): sin ella, el editor se la tiene que preguntar al negocio");
     if (R.formas) { const f = t.fuera?.forma ?? null; if (!f && t.kind !== R.formas[t.kind]) mal(q, `falta su forma (fuera.forma: ${Object.keys(R.formas).join(", ")})`); else if (f && R.formas[f] !== t.kind) mal(q, `la forma «${f}» se guarda como «${R.formas[f]}», no como «${t.kind}»`); }
     else if (t.fuera?.forma != null) mal(q, `${cat} no lleva forma (fuera.forma)`);
     if (a.w !== undefined && !W.includes(a.w)) mal(q, `attrs.w «${a.w}» fuera de ${W.join(", ")}`);

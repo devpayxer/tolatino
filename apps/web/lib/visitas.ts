@@ -137,7 +137,7 @@ export async function horasVisita(negocio: string, q0: PedidoVisita, i0: number,
 }
 
 /* ── Enviar ── */
-export type VisitaIn = PedidoVisita & { vistoGratis?: boolean; visto?: { total: number; dep: number } | null; // H-1a · lo que la pantalla enseñó
+export type VisitaIn = PedidoVisita & { vistoGratis?: boolean; visto?: { total: number; dep: number; u?: string | null } | null; // H-1a · lo que la pantalla enseñó
   i: number; m: number; nota?: string; sms?: boolean; pm?: string | null; clave: string; fotos?: string[];
   luces?: string[]; area?: string | null; acceso?: "casa" | "llave" | null; accesoNota?: string; landlord?: boolean; piezas?: boolean;
   pre?: string | null; // 4e: reservar con un pre-estimado o un presupuesto (P-/Q-)
@@ -245,8 +245,9 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     if (quien.cuenta && !warr && faltaZip(pol, s, calc.cents, topes)) { await c.query("rollback"); return no(REVISA_ZIP.es, REVISA_ZIP.en); }
     const dep = quien.cuenta && !warr ? depositoDe(pol, s, calc.cents, topes) : 0;
     // H-1a · Se reserva lo que la persona vio: otro total, o más depósito, y no se reserva (la pantalla enseña el nuevo). Por medida o por hora, una pantalla que no lo manda es vieja.
+    // H-2 · Y la misma unidad: 500 pie² no se vuelven 500 yardas porque el total dé igual.
     const monto = warr ? 0 : calc.cents, visto = f.visto && Number.isInteger(f.visto.total) && Number.isInteger(f.visto.dep) ? f.visto : null;
-    if (visto ? visto.total !== monto || dep > visto.dep : puedeNoSaber(calc.u) && !warr) {
+    if (visto ? visto.total !== monto || dep > visto.dep || (visto.u !== undefined && visto.u !== calc.u) : puedeNoSaber(calc.u) && !warr) {
       await c.query("rollback");
       return no(`El precio cambió: ahora es ${usd(monto)}${dep ? `, con ${usd(dep)} de depósito` : ""}. Revísalo y vuelve a enviar.`, `The price changed: it is now ${usd(monto)}${dep ? `, with a ${usd(dep)} deposit` : ""}. Check it and send again.`, { precio: true });
     }
