@@ -1,6 +1,7 @@
 -- 1021 · 23 dic · Iglesias, Ig-2 (docs/diseno/plan/iglesias-completa.md; decisión GV). Precios de verdad, y la app sigue sin cobrar nada en Iglesias:
 --   · dos formas nuevas en items.svc_attrs.fe, siempre como «fijo», sin depósito y pagadas allá: 'pcaja' (precio de caja) SOLO en una tienda religiosa o botánica, y
---     'pieza' (urna, copia de un certificado) SOLO en una funeraria. Lo hace cumplir la base (items_fe_forma), venga la fila de donde venga.
+--     'pieza' (urna, copia de un certificado) SOLO en una funeraria. La base (items_fe_forma) mira tres cosas, venga la fila de donde venga:
+--     el negocio, la subcategoría del ítem y la de su sugerido. El nombre NO lo mira: que «Bautizo» escrito a mano no lleve precio lo decide la app (nombreSacro, lib/fe-comun.ts).
 --   · si un negocio deja de ser tienda o funeraria, lo que tenía con esas formas deja de venderse (negocio_fe_formas, fe_tipo_formas).
 --   · lo sugerido de tienda y botánica (0539) pasa de «total de funeraria» a precio de caja, y las cosas sueltas de la funeraria, a pieza.
 --   · fe_settings.prices_on: el día de la lista de precios que puso la funeraria. fe_settings.rep_countries: a qué países repatría y en cuántos días
@@ -41,7 +42,7 @@ $$;
 create or replace function fe_tipo_item(negocio text, item bigint) returns text language sql stable as $$
   select fe_tipo_de(i.subcategory_id, i.template_id) from items i where i.id = item and i.business_id = negocio
 $$;
--- La forma cabe si el negocio es de la familia y lo que se ofrece también (o se escribió a mano, sin subcategoría).
+-- La forma cabe si el negocio es de la familia y la subcategoría del ítem y la de su sugerido, si las tiene, también. Lo escrito a mano, sin subcategoría, aquí cabe: su nombre lo mira la app.
 create or replace function fe_item_cabe(negocio text, forma text, sub text, plantilla bigint) returns boolean language sql stable as $$
   select fe_forma_cabe(negocio, forma) and not exists (
     select 1 from subcategories sc where (sc.id = sub or sc.id = (select t.subcategory_id from service_templates t where t.id = plantilla))

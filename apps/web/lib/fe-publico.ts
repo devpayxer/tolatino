@@ -59,7 +59,7 @@ export async function fePublica(negocio: string): Promise<FePublica | null> {
        from class_groups g join businesses b on b.id = g.business_id join cities ci on ci.id = b.city_id
       where g.item_id = any($1::bigint[]) and g.purpose = 'insc' and g.status = 'open' and (g.ends_on is null or g.ends_on >= (now() at time zone ci.timezone)::date)
       order by g.starts_on, g.id`, [cursos])).rows : [];
-  const servicios: SvcFePub[] = I.rows.map(({ k, fe: fe0, tipo, ...x }) => { const fe = cajaAlLeer(h.kind, { ...x, k, fe: fe0, tipo }) ? "pcaja" : fe0; return { ...x, forma: k === "curso" ? "curso" : fe === "don" || fe === "tot" || fe === "pcaja" || fe === "pieza" ? fe : "gratis", don: fe === "don", grupos: G.filter((g) => g.item === x.id).map(({ item: _i, ...g }) => g) }; });
+  const servicios: SvcFePub[] = I.rows.map(({ k, fe: fe0, tipo, ...x }) => { const fe = cajaAlLeer(h, { ...x, k, fe: fe0, tipo }) ? "pcaja" : fe0; return { ...x, forma: k === "curso" ? "curso" : fe === "don" || fe === "tot" || fe === "pcaja" || fe === "pieza" ? fe : "gratis", don: fe === "don", grupos: G.filter((g) => g.item === x.id).map(({ item: _i, ...g }) => g) }; });
   const usados = new Set(servicios.map((x) => x.sec));
   const fv = b.fv ?? [];
   return {

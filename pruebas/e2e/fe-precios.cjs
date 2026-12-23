@@ -72,7 +72,7 @@ const pon = (neg, fe, extra = '') => `begin; insert into items (business_id, mod
     await entrar(d, '5705550199'); await d.goto(`${B}/admin/negocios/${TDA}?tab=vende`); ok(await ve(d.getByText(/Precio de caja \$15\.50/)), '360: precio de caja');
     await d.goto(`${B}/admin/negocios/${FUN}?tab=vende`); ok(await ve(d.getByText(/^Lista de precios al /)) && await ve(d.getByText('Guatemala: 6 a 9 días')) && await ve(d.getByText(/Pieza suelta \$20/)), '360: lista, países y piezas en solo lectura'); await d.screenshot({ path: OUT + 'fe-precios-admin-d.png', fullPage: true });
     sql(`update businesses set subcategory_ids = '${subs}' where id = '${TDA}'`); ok(it('sell') === 'f', 'si deja de ser tienda, el precio de caja deja de venderse');
-    ok(sql(`select count(*) from operations where business_id in ('${FUN}', '${TDA}') and created_at >= '${marca}'`) === '0', 'nada de esto creó una operación');
+    ok(sql(`select count(*) from operations where business_id in ('${FUN}', '${TDA}') and updated_at >= '${marca}'`) === '0', 'nada de esto creó una operación');
     ok(err.filter((e) => !/404/.test(e)).length === 0, 'sin errores en el navegador' + (err.length ? ': ' + err.join(' | ') : ''));
 
     console.log('6 · Una tienda que además hace bautizos: cada cosa por lo que es (las acciones de verdad del panel)');
@@ -80,15 +80,21 @@ const pon = (neg, fe, extra = '') => `begin; insert into items (business_id, mod
     P = require('../lib/panel-acciones.cjs').panelAcciones(); await P.sesion(sql(`select id from users where phone = '+15705550422'`));
     const sec = sql(`select id from item_sections where business_id = '${TDA}' and module = 'svc' and removed_at is null order by id limit 1`);
     const guarda = (neg, i, name, k, price, o = {}) => P.servicios.servicioGuardar(neg, i, { name, en: name, desc: '', descEn: '', sec: o.sec ?? sec, newSec: '', price, desde: false, dur: 30, buf: 0, foto: null, visible: true, extra: false, hacen: {}, opts: [], k, a: {}, ...o });
-    let g = await guarda(TDA, 'new', 'Bautizo', 'pcaja', 150); ok(!g.ok && /Donativo sugerido/.test(g.es), 'un bautizo no lleva precio de caja: ofrece «Donativo sugerido» o «Gratis»');
+    let g = await guarda(TDA, 'new', 'Bautizo', 'pcaja', 150); ok(!g.ok && /Donativo sugerido/.test(g.mensaje?.es), 'un bautizo no lleva precio de caja: ofrece «Donativo sugerido» o «Gratis»');
     ok((await guarda(TDA, 'new', 'Bautizo', 'don', 150)).ok, 'y como donativo sugerido sí');
     g = await guarda(TDA, 'new', 'Vela de bautizo', 'pcaja', 12.5); ok(g.ok, 'una vela de bautizo sí lleva precio de caja'); const vela = g.id;
     const sac = sql(`insert into items (business_id, module, section_id, name, price_cents, svc_kind, svc_attrs, sell, subcategory_id) values ('${TDA}', 'svc', ${sec}, '{"es":"Ceremonia del domingo","en":"Sunday"}', 5000, 'clase', '{"fe":"don"}', true, 'NEG-FE-22') returning id`);
     ok(!(await guarda(TDA, sac, 'Rosario grande', 'pcaja', 50)).ok, 'lo que es de Bautizos no lleva precio de caja aunque cambie de nombre'); ok((await guarda(TDA, sac, 'Ceremonia del domingo', 'don', 50)).ok, 'y sigue como donativo');
     ok(rechaza(`update items set svc_kind = 'fijo', svc_attrs = '{"fe":"pcaja"}' where id = ${sac}`), 'la base tampoco lo deja');
+    // Tienda primero y además iglesia: una ofrenda, o algo que no se sabe qué es, se queda como lo escribió, en los tres lados.
+    const SVC = P.accion('lib/servicios'), ADM = P.accion('lib/admin-negocios'), staff = { id: sql(`select id from users where phone = '+15705550199'`), role: 'admin', puede: () => true };
+    const tres = async (name) => { const pg = (await SVC.serviciosPanel(TDA)).servicios.find((x) => x.name.es === name), ad = (await ADM.negocio360(staff, TDA)).servicios.find((x) => x.name === name); return `${pg?.a?.fe}/${ad?.a?.fe}`; };
+    sql(`update businesses set subcategory_ids = '{NEG-FE-42,NEG-FE-01}' where id = '${TDA}'`);
+    for (const x of ['Ofrenda', 'Apoyo al coro']) { ok((await guarda(TDA, 'new', x, 'don', 20)).ok, `«${x}» se guarda como donativo sugerido`); ok(await tres(x) === 'don/don', `«${x}»: donativo en el panel y en el 360`); h = await texto(TDA); ok(/DONATIVO SUGERIDO/.test(h.slice(h.indexOf(x), h.indexOf(x) + 160)), `«${x}»: donativo en la ficha`); }
 
     console.log('7 · Lo que la tienda tenía como «donativo» se enseña como su precio');
     const vieja = sql(`insert into items (business_id, module, section_id, name, price_cents, svc_kind, svc_attrs, sell) values ('${TDA}', 'svc', ${sec}, '{"es":"Medalla antigua","en":"Old medal"}', 1500, 'clase', '{"fe":"don"}', true) returning id`);
+    sql(`update businesses set subcategory_ids = '{NEG-FE-42}' where id = '${TDA}'`); ok(await tres('Medalla antigua') === 'pcaja/pcaja', 'la medalla: precio de caja en el panel y en el 360');
     h = await texto(TDA); const cerca = (n) => h.slice(h.indexOf(n), h.indexOf(n) + 160); ok(/PRECIO DE CAJA/.test(cerca('Medalla antigua')) && !/DONATIVO|Pedir fecha/.test(cerca('Medalla antigua').split('$15')[0]), 'la medalla: precio de caja'); ok(/DONATIVO SUGERIDO/.test(h), 'el bautizo: donativo sugerido');
     ok(sql(`select svc_attrs->>'fe' from items where id = ${vieja}`) === 'don', 'sin tocar la fila'); ok((await guarda(TDA, vieja, 'Medalla antigua', 'pcaja', 15)).ok && sql(`select svc_attrs->>'fe' from items where id = ${vieja}`) === 'pcaja', 'al guardarla pasa a precio de caja');
 
@@ -96,7 +102,7 @@ const pon = (neg, fe, extra = '') => `begin; insert into items (business_id, mod
     sql(`update businesses set subcategory_ids = '{NEG-FE-22,NEG-FE-42}' where id = '${TDA}'`); await p.goto(`${B}/panel/${TDA}/vendes/servicios?det=svc:new`); ok(!!(await vis(p.getByRole('button', { name: 'Precio de caja', exact: true }))) || await ve(p.getByRole('button', { name: 'Precio de caja', exact: true })), 'le ofrece «Precio de caja»');
     ok((await guarda(TDA, 'new', 'Estampa', 'pcaja', 2)).ok && !(await guarda(TDA, 'new', 'Boda', 'pcaja', 200)).ok, 'para una estampa sí, para una boda no');
     sql(`update businesses set subcategory_ids = '{NEG-FE-22}' where id = '${TDA}'`); ok(sql(`select sell from items where id = ${vela}`) === 'f', 'deja de ser tienda: la vela se apaga');
-    g = await P.servicios.servicioVisible(TDA, vela, true); ok(!g.ok && /ya no lo es/.test(g.es), '«Mostrar» explica por qué no'); ok(rechaza(`update items set sell = true where id = ${vela}`), 'y la base no la deja encender'); ok((await P.servicios.servicioVisible(TDA, vela, false)).ok, 'ocultarla sí se puede');
+    g = await P.servicios.servicioVisible(TDA, vela, true); ok(!g.ok && /ya no lo es/.test(g.mensaje?.es), '«Mostrar» explica por qué no'); ok(rechaza(`update items set sell = true where id = ${vela}`), 'y la base no la deja encender'); ok((await P.servicios.servicioVisible(TDA, vela, false)).ok, 'ocultarla sí se puede');
 
     console.log('9 · La fecha de la lista cambia con un precio, no con un nombre');
     const pz = sql(`select id || ':' || section_id from items where business_id = '${FUN}' and name->>'es' = '${PRB}' and removed_at is null`).split(':'), ayer = () => sql(`update fe_settings set prices_on = ${HOY} - 5 where business_id = '${FUN}'`), esHoy = () => sql(`select prices_on = ${HOY} from fe_settings where business_id = '${FUN}'`) === 't';
@@ -107,7 +113,7 @@ const pon = (neg, fe, extra = '') => `begin; insert into items (business_id, mod
     await b.close(); if (P) await P.cerrarSesiones();
     sql(`update items set removed_at = now(), sell = false where created_at >= '${marca}' and business_id in ('${FUN}', '${TDA}'); update businesses set subcategory_ids = '${subs}' where id = '${TDA}'; update categories set catalog_on = ${on === 't'} where id = 'NEG-FE';
       update fe_settings s set prices_on = (x->>'l')::date, rep_countries = x->'r', kind_override = x->>'k', derived_on = null from jsonb_array_elements('${antes}'::jsonb) x where s.business_id = x->>'b';
-      delete from business_members where business_id = '${TDA}' and display_name = 'Padre Luis Herrera' and created_at >= '${marca}';`);
+      delete from business_members where business_id = '${TDA}' and display_name = 'Padre Luis Herrera' and updated_at >= '${marca}';`);
   }
   console.log('OK fe-precios'); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
