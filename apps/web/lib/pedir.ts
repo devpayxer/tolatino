@@ -86,7 +86,7 @@ export type MenuPublico = {
   efectivo: boolean; pide: boolean; // A-2 · además cobra en efectivo (al recoger o al entregar) · toma pedidos en la app (para decir el pago en la ficha)
 };
 
-type Base = {
+export type Base = {
   id: string; name: string; cat: string; plan: string; address: string | null; alConfirmar: boolean; phone: string | null; lat: number | null; lng: number | null; city: string;
   tz: string; dow: number; hm: string; hoy: string; mes: string; open: boolean; cerrado: boolean; off: Record<string, { reason?: string }>; mods: string[];
   last_min: number; pause_until: string | null; busy_min: number; low_alert: number;

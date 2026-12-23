@@ -179,7 +179,7 @@ export function citaDetalle(c: Ctx): Sec {
       { k: E2("CLIENTE", "CLIENT"), v: x.para === "me" || !x.nombre ? x.who : `${x.nombre}${x.edad ? ` · ${x.edad}${E2(" años", " yrs")}` : ""} (${E2("la pidió", "booked by")} ${x.who})` },
       { k: E2("CUÁNDO", "WHEN"), v: cuando }, ...(x.con ? [{ k: E2("CON", "WITH"), v: x.con }] : []),
       { k: E2("TOTAL", "TOTAL"), v: x.gratis && !x.total ? E2("Gratis", "Free") : `${x.desde ? E2("Desde ", "From ") : ""}${money(x.total)}` },
-      ...(x.dep ? [{ k: E2("DEPÓSITO", "DEPOSIT"), v: `${money(x.dep)} · ${x.pago === "captured" ? E2("cobrado", "charged") : x.pago === "held" ? E2("retenido hasta que confirmes", "held until you confirm") : x.pago === "refunded" || x.pago === "partially_refunded" ? E2("devuelto", "refunded") : x.pago === "released" ? E2("liberado", "released") : "—"}` }] : []),
+      ...(x.dep ? [{ k: E2("DEPÓSITO", "DEPOSIT"), v: `${money(x.dep)} · ${x.pago === "captured" ? E2("cobrado", "charged") : x.pago === "held" ? E2("retenido hasta que confirmes", "held until you confirm") : x.pago === "refunded" ? E2("devuelto", "refunded") : x.pago === "partially_refunded" ? `${money(x.devuelto)} ${E2("devueltos", "refunded")}` : x.pago === "released" ? E2("liberado", "released") : "—"}` }] : []),
       ...(x.tel ? [{ k: E2("TELÉFONO", "PHONE"), v: x.tel }] : []),
     ] },
   ];
@@ -276,6 +276,8 @@ export function citaDetalle(c: Ctx): Sec {
         const z = x.est?.dinero.cierre ?? { tarjeta: 0, local: 0 }, como = formPago(c, x.numero).d.como;
         if (z.local > 0) out.push(preguntaPago(c, x.numero, z.local));
         A([{ ...b(`${auto && !dom ? E2("Lo entregué", "Handed back") : E2("Cerrar la visita", "Close the visit")}${z.tarjeta ? ` · ${E2("se cobran", "charge")} ${money(z.tarjeta)}` : ""}`, "entregado"), onClick: () => paso(c, who, "entregado", { pago: z.local > 0 && como ? como : null }) }]);
+        const vuelve = x.est?.dinero.vuelve ?? 0; // 23 dic (DS) · lo que sobra del depósito
+        if (vuelve) out.push({ type: "note", tone: "info", icon: "card", t: E2(`Al cerrar vuelven ${money(vuelve)} a la tarjeta de ${n}: es lo que sobró del depósito.`, `Closing sends ${money(vuelve)} back to ${n}'s card: it is what was left of the deposit.`) });
         if (z.tarjeta) out.push({ type: "note", tone: "info", icon: "card", t: E2(`Al cerrar se cobran ${money(z.tarjeta)} a la tarjeta de ${n} y se suelta el resto.`, `Closing charges ${money(z.tarjeta)} to ${n}'s card and releases the rest.`) });
         out.push(...loFinal(c, x));
       }

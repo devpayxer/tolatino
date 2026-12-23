@@ -68,7 +68,7 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
   const faltaMin = modo === "delivery" && o.min > sub0 ? o.min - sub0 : 0;
   const quitar = (linea: CarritoMerc["lines"][number]) => { if (!cart) return; const n = { ...cart, lines: cart.lines.filter((l) => l !== linea) }; guardarCarritoMerc(n.lines.length ? n : null); setCart(n.lines.length ? n : null); };
   const fr = (o.dias.find((d) => d.k === dia)?.[modo === "pickup" ? "pk" : "dl"] ?? []);
-  const miss = [!lineas.length ? E2("Agrega productos", "Add products") : null, ...sinT.map((x) => sinTasa(x.p.name)[es ? "es" : "en"]), ...malas.map((x) => E2(`Elegir las opciones de ${x.p.name.es}`, `Choose the options for ${x.p.name.en || x.p.name.es}`)), !hora ? E2("Elige la hora", "Pick the time") : null, faltaMin ? E2(`Te faltan ${money(faltaMin)} para el envío`, `Add ${money(faltaMin)} for delivery`) : null,
+  const miss = [!lineas.length ? E2("Agrega productos", "Add products") : null, ...sinT.map((x) => sinTasa(x.p.name)[es ? "es" : "en"]), ...malas.map((x) => E2(`Elegir las opciones de ${x.p.name.es}`, `Choose the options for ${x.p.name.en || x.p.name.es}`)), o.paro ? o.paro.t[es ? "es" : "en"] : !hora ? E2("Elige la hora", "Pick the time") : null, faltaMin ? E2(`Te faltan ${money(faltaMin)} para el envío`, `Add ${money(faltaMin)} for delivery`) : null,
     modo === "delivery" && (!o.dir || !o.dir.dentro) ? E2("Una dirección dentro de la zona", "An address inside the area") : null, modo === "delivery" && local ? E2("El envío se paga con tarjeta", "Delivery is paid by card") : null,
     !local && !tarjeta ? E2("Tu tarjeta", "Your card") : null,
     conAlcohol && local ? E2("Pagar el alcohol con tarjeta", "Pay for the alcohol by card") : null,
@@ -160,10 +160,11 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
   const cuando = (
     <div data-screen-label="Pedido del mercado · cuándo" className={caja}>
       <div className={T17}>{E2("2 · Cuándo", "2 · When")}</div>
+      {o.paro ? <div role="status" className="mt-3 text-[13px] font-semibold leading-[1.5] text-ink/70">{o.paro.t[es ? "es" : "en"]}. {o.paro.s[es ? "es" : "en"]}</div> : <>
       <div className="mt-3 flex gap-2">{o.dias.map((d) => <button key={d.k} type="button" onClick={() => { setDia(d.k); setHora(null); }} className={`rounded-full px-4 py-2 text-[13px] font-bold ${dia === d.k ? "bg-ink text-white" : "border border-ink/15"}`}>{d.k === "hoy" ? E2("Hoy", "Today") : E2("Mañana", "Tomorrow")}</button>)}</div>
       {fr.length ? <div role="radiogroup" aria-label={E2("Hora", "Time")} className="mt-3 grid grid-cols-3 gap-2 lg:grid-cols-4">{fr.map((f) => (
         <button key={f.v} type="button" role="radio" aria-checked={hora === f.v} aria-disabled={f.lleno} disabled={f.lleno} onClick={() => setHora(f.v)} className={`rounded-[12px] px-2 py-2.5 text-center text-[12.5px] font-bold ${hora === f.v ? "bg-ink text-white" : "border border-ink/12"} ${f.lleno ? "opacity-35 line-through" : ""}`}>{f.l}</button>))}</div>
-        : <div className="mt-3 text-[13px] font-semibold text-ink/60">{dia === "hoy" ? E2("Ya no hay horas hoy. Elige mañana.", "No more times today. Choose tomorrow.") : E2("Mañana no abre.", "Closed tomorrow.")}</div>}
+        : <div className="mt-3 text-[13px] font-semibold text-ink/60">{dia === "hoy" ? E2("Ya no hay horas hoy. Elige mañana.", "No more times today. Choose tomorrow.") : E2("Mañana no abre.", "Closed tomorrow.")}</div>}</>}
     </div>);
 
   const filas: [string, string, boolean?][] = [[E2("Estimado de los productos", "Products estimate"), money(sub0 + tax)], ...(extra ? [[E2("Extra retenido por peso (10 %)", "Extra held for weight (10%)"), money(extra)] as [string, string]] : []), ...(modo === "delivery" ? [[E2("Envío", "Delivery"), envio ? money(envio) : E2("Gratis", "Free")] as [string, string]] : []),
