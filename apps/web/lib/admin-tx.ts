@@ -200,7 +200,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
   // «Devolver» y lo dice (devolverTx lo exige). Guardián equipoNoActuaSobreSuNegocio.
   const negs = [...new Set(L.rows.map((x) => x.biz).filter((x): x is string => !!x))];
   const negSuyos = new Set(negs.length ? (await db().query<{ c: string[] }>(`select array(select x from unnest($2::text[]) x where es_su_negocio($1::uuid, array[x])) as c`, [s.id, negs])).rows[0]?.c ?? [] : []);
-  const cierreCita = (x: (typeof L.rows)[number]): CierreTx | null => x.cierre && { num: x.num, k: x.k, bname: x.bname, por: x.cierre.por, quien: x.cierre.quien, cuando: x.cierre.cuando,
+  const cierreCita = (x: (typeof L.rows)[number]): CierreTx | null => x.cierre && { num: x.num, k: x.k, bname: x.bname, por: x.cierre.por, quien: x.cierre.quien, cuando: x.cierre.cuando, tz: x.tz,
     motivo: motivoCierreCita(x.cierre.razon, x.cierre.motivo, x.rub), relato: null, cobros: x.cierre.cobros, efectivo: false, pruebas: null };
   return { filas: L.rows.map((x) => ({ ...x, cierre: cierreCita(x), cant: x.cant ? cantidadMedidaDe(x.cant) : null, suya: mias.has(x.uid), suyoNeg: negSuyos.has(x.biz) })), total: n.rows[0]!.n, kpi: k.rows[0]! };
 }
