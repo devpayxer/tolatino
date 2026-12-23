@@ -230,11 +230,13 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   const DLs = (i: number, ymd: string) => { const z = new Date(`${ymd}T12:00:00Z`); return i === 0 ? E2("hoy", "today") : i === 1 ? E2("mañana", "tomorrow") : `${(DS(es)[z.getUTCDay()] ?? "").toLowerCase()} ${z.getUTCDate()}`; };
   const otra = prof ? `/n/${c.negocio.id}/tramite?s=${c.svcId ?? ""}` : sal ? `/n/${c.negocio.id}/consulta?s=${c.svcId ?? ""}` : c.rubro ? `/n/${c.negocio.id}/visita?${new URLSearchParams({ s: c.svcId ?? "", ...(c.optIdx ? { o: c.optIdx } : {}), ...(c.w === "espera" || c.w === "deja" ? { w: c.w } : {}), ...(c.cant.u && !c.cant.nose ? { n: String(c.cant.n) } : {}) })}` : `/n/${c.negocio.id}/cita?${new URLSearchParams({ s: c.svcId ?? "", ...(c.optIdx ? { o: c.optIdx } : {}), ...(c.addIds.length ? { a: c.addIds.join(",") } : {}), con: c.mid ?? "any" })}`;
   const lateOk = ok && !c.late && c.mins <= 120 && c.mins > -15;
-  // «Al calendario»: un .ics con la hora de la cita (hora local del negocio).
+  // «Al calendario»: un .ics con la hora de la cita (hora local del negocio). Un calendario se comparte: de un consultorio va solo «Cita», la hora y el enlace; de un profesional, su nombre sin el trámite.
+  const reservada = !!sal || !!prof;
   const ics = () => {
     const p = (n: number) => String(n).padStart(2, "0"), ymd = c.ymd.replace(/-/g, ""), f = (m: number) => `${ymd}T${p(Math.floor(m / 60))}${p(m % 60)}00`;
     const txt = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//To'Latino//Citas//ES", "BEGIN:VEVENT", `UID:${c.numero}@tolatino`, `DTSTART:${f(c.m)}`, `DTEND:${f(c.m + c.dur)}`,
-      `SUMMARY:${nm(c.svc)} · ${c.negocio.nombre}`, `LOCATION:${((c.dom && c.lugar ? c.lugar.texto : c.negocio.direccion) ?? "").replace(/[,;]/g, " ")}`, `DESCRIPTION:${E2("Cita", "Booking")} ${c.numero} · ${withL}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+      ...(reservada ? [`SUMMARY:${prof ? c.negocio.nombre : E2("Cita", "Booking")}`, `URL:${location.origin}/cita/${c.numero}`, `DESCRIPTION:${location.origin}/cita/${c.numero}`]
+        : [`SUMMARY:${nm(c.svc)} · ${c.negocio.nombre}`, `LOCATION:${((c.dom && c.lugar ? c.lugar.texto : c.negocio.direccion) ?? "").replace(/[,;]/g, " ")}`, `DESCRIPTION:${E2("Cita", "Booking")} ${c.numero} · ${withL}`]), "END:VEVENT", "END:VCALENDAR"].join("\r\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/calendar" })); a.download = `${c.numero}.ics`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   const llegar = () => abrirComoLlegar({ dir: c.negocio.direccion ?? c.negocio.nombre });

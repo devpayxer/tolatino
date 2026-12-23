@@ -5,6 +5,7 @@
 --       enviadas_negocio, enviadas_total: enviadas en las últimas 24 horas, en cualquier estado.
 --       cupo: la parte de las solicitudes en línea del mes de un negocio sin Pro que puede usar una sola persona (de cualquier tipo menos mesas, que no gastan cupo).
 --     Todo lo demás se cuenta dentro del mismo tipo. No cuentan las visitas de un plan, las urgencias aceptadas ni las de garantía (details: plan, emer, warr).
+--     Orden de las respuestas: cupo, enviadas, esperando y vivas. Las dos primeras no se liberan cancelando; si se cumplen a la vez que otra, se dicen ellas.
 --     Orden de los candados: 1.º el del negocio (lo toma quien llama), 2.º el de la persona (lo toma esta función), 3.º las filas. Nunca al revés. Es plpgsql y volátil a propósito: la cuenta
 --     se hace después de tener el candado y ve lo que guardó quien lo soltó.
 --   · tope_persona_valor(tipo, regla): el número de Configuración. Si existe tope_<tipo>_<regla>, manda esa; si no, tope_persona_<regla>.
@@ -55,15 +56,7 @@ begin
                    where o.user_id = p_user and o.kind = p_kind and not (o.details ?| array['plan', 'emer', 'warr'])
                      and (o.sent_at > now() - interval '24 hours' or o.status in ('pending', 'change_proposed', 'confirmed'))) y) x;
 
-  if n.esp_aqui >= tope_persona_valor(p_kind, 'esperando_negocio') then return 'esperando_negocio'; end if;
-  if n.esp >= tope_persona_valor(p_kind, 'esperando_total') then return 'esperando_total'; end if;
-  if not coalesce(p_con_deposito, false) then
-    if n.viv_aqui >= tope_persona_valor(p_kind, 'vivas_negocio') then return 'vivas_negocio'; end if;
-    if n.viv >= tope_persona_valor(p_kind, 'vivas_total') then return 'vivas_total'; end if;
-  end if;
-  if n.dia_aqui >= tope_persona_valor(p_kind, 'dia_negocio') then return 'enviadas_negocio'; end if;
-  if n.dia >= tope_persona_valor(p_kind, 'dia_total') then return 'enviadas_total'; end if;
-
+  -- Primero lo que no se arregla cancelando: quien cancela porque se lo dijimos tiene que poder pedir después.
   -- El cupo del mes de un negocio sin Pro (el mes, en la zona de su ciudad). Las mesas no lo gastan.
   select to_char(now() at time zone c.timezone, 'YYYY-MM') into v_mes
     from businesses b join cities c on c.id = b.city_id left join business_stats_cache s on s.business_id = b.id
@@ -71,6 +64,14 @@ begin
   if v_mes is not null and tope_persona_valor(p_kind, 'cupo_pct') < 100
      and (select count(*) from operations o where o.user_id = p_user and o.business_id = p_biz and o.kind <> 'table' and o.free_quota_month = v_mes)
          >= greatest(1, ceil(cfg_int('free_ops_cap') * tope_persona_valor(p_kind, 'cupo_pct') / 100.0)) then return 'cupo'; end if;
+  if n.dia_aqui >= tope_persona_valor(p_kind, 'dia_negocio') then return 'enviadas_negocio'; end if;
+  if n.dia >= tope_persona_valor(p_kind, 'dia_total') then return 'enviadas_total'; end if;
+  if n.esp_aqui >= tope_persona_valor(p_kind, 'esperando_negocio') then return 'esperando_negocio'; end if;
+  if n.esp >= tope_persona_valor(p_kind, 'esperando_total') then return 'esperando_total'; end if;
+  if not coalesce(p_con_deposito, false) then
+    if n.viv_aqui >= tope_persona_valor(p_kind, 'vivas_negocio') then return 'vivas_negocio'; end if;
+    if n.viv >= tope_persona_valor(p_kind, 'vivas_total') then return 'vivas_total'; end if;
+  end if;
   return null;
 end $$;
 

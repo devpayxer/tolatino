@@ -170,7 +170,8 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
   - **Por delante** (sin contestar o confirmadas que todavía no pasan): 8 en un negocio (`tope_persona_vivas_negocio`, 1–100) y 12 en total (`tope_persona_vivas_total`, 1–200). Las que llevan depósito no cuentan.
   - **Enviadas en 24 horas**, también las canceladas y las vencidas: 8 a un negocio (`tope_persona_dia_negocio`, 1–100) y 15 en total (`tope_persona_dia_total`, 1–200).
   - **Parte del cupo de un negocio Free** (`tope_persona_cupo_pct`, 50 %; 10–100): de las solicitudes en línea del mes, cuántas puede usar una sola persona. Con 100 no hay límite por persona.
-  - No cuentan las visitas de un plan, las urgencias ni las visitas de garantía, y cambiar la hora de una cita propia no se frena. El cambio vale para la próxima solicitud; las ya enviadas siguen igual.
+  - No cuentan las visitas de un plan, las urgencias ni las visitas de garantía, y cambiar la hora de una cita propia no se frena. En consultorios y oficinas de profesionales no hay cambio de hora: se cancela y se pide otra, y esa sí cuenta en las 24 horas y en el cupo del mes.
+  - Si se cumplen varias a la vez, la persona ve primero la que no se arregla cancelando (el cupo del mes o las 24 horas): así nadie cancela una cita para nada. El cambio vale para la próxima solicitud; las ya enviadas siguen igual.
 
 ## Avisos y canales: los SMS de promoción
 - **Avisos y canales › SMS de promoción** (`sms_promociones`, 0; 0–1): con **0** (de fábrica) no sale ningún SMS de promoción (campañas por SMS,
@@ -331,7 +332,8 @@ notices show the value from here.
   - **Coming up** (unanswered, or confirmed and not yet past): 8 with one business (`tope_persona_vivas_negocio`, 1–100) and 12 in total (`tope_persona_vivas_total`, 1–200). Those with a deposit do not count.
   - **Sent in 24 hours**, including cancelled and expired ones: 8 to one business (`tope_persona_dia_negocio`, 1–100) and 15 in total (`tope_persona_dia_total`, 1–200).
   - **Share of a Free business's monthly limit** (`tope_persona_cupo_pct`, 50%; 10–100): how many of the month's online requests one person can use. At 100 there is no per-person limit.
-  - Plan visits, emergencies and warranty visits do not count, and changing the time of your own booking is never blocked. A change applies to the next request; those already sent stay as they are.
+  - Plan visits, emergencies and warranty visits do not count, and changing the time of your own booking is never blocked. Clinics and professional offices have no time change: the person cancels and asks again, and that request does count toward the 24 hours and the monthly limit.
+  - If several apply at once, the person sees first the one that cancelling does not fix (the monthly limit or the 24 hours), so nobody cancels a booking for nothing. A change applies to the next request; those already sent stay as they are.
 
 ### Notifications and channels: promotional texts
 - **Notifications and channels › Promotional texts** (`sms_promociones`, 0; 0–1): with **0** (the default) no promotional text goes out (campaigns by
