@@ -105,6 +105,7 @@ export function nombreSacro(n: Partial<Bi> | null | undefined): "sacr" | "ayuda"
     const util = H.filter((x) => !DE_PASO.has(x)), p0 = util[0];
     if (!P.length) return null;
     if (p0 !== undefined) {
+      if (/^ofrendas?$/.test(p0) && /^floral(es)?$/.test(util[1] ?? "")) return null; // «Ofrenda floral»: un arreglo de flores
       if (SACR_ES.has(p0) || AYUDA_ES.has(p0)) return tipo(p0); // en español la cosa va primero
       if (/^(oracion|oraciones|prayers?)$/.test(p0) && ((util.length === 1 && (c < 0 || P[c] === "por" || P[c] === "for")) || P.some((x) => SANAR.has(x)))) return "ayuda";
       if (!util.every((x) => ACTO.has(x) || TRAS_ACTO.has(x) || SANAR.has(x) || tipo(x))) return null; // hay otra cosa: es un producto
