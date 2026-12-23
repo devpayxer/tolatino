@@ -79,6 +79,7 @@ async function inscribir(p, neg, svc, o = {}) {
   ok(sql(`select count(*) from plan_terms t join operations o on o.id = t.operation_id where o.number = '${I1}' and jsonb_array_length(t.schedule) = 3 and t.total_cents = 18500`) === '1', 'plan por escrito: 3 pagos que suman el resto ($185)');
   await cli.getByText('PENDIENTE').first().waitFor(); await cli.screenshot({ path: OUT + 'e4e-pend-m.png', fullPage: true });
   await edu.goto(`${B}/panel/${EDU}/hoy`); await edu.getByText(/INSCRIPCIONES QUE ESPERAN TU RESPUESTA/).first().waitFor(); ok(true, 'Hoy: la inscripción espera respuesta');
+  ok(/ESPERAN TU RESPUESTA\s*[1-9]/.test(await edu.locator('main, body').first().innerText()) && !(await edu.getByText('Nada pendiente', { exact: true }).count()), 'CAT-15 · la cifra de Hoy la cuenta y no dice «Nada pendiente»');
   await edu.goto(`${B}/panel/${EDU}/hoy?det=insc:${I1}`); await edu.getByText('PLAN DE PAGOS · POR ESCRITO · SE PAGA EN TU LUGAR').first().waitFor();
   await edu.screenshot({ path: OUT + 'e4e-panel-det-m.png', fullPage: true });
   await clic(detalleOPagina(edu).getByRole('button', { name: 'Confirmar', exact: true }));
@@ -170,6 +171,7 @@ async function inscribir(p, neg, svc, o = {}) {
   ok(await espera(() => st(M1) === 'confirmed:cancel_req'), 'la baja queda pedida con fecha y hora');
   await cli.getByText('CANCELACIÓN PEDIDA').first().waitFor(); await cli.screenshot({ path: OUT + 'e4e-baja-m.png', fullPage: true });
   await gym.goto(`${B}/panel/${GYM}/hoy`); await gym.getByText(/CANCELACIONES DE MEMBRESÍA PEDIDAS/).first().waitFor();
+  ok(/ESPERAN TU RESPUESTA\s*[1-9]/.test(await gym.locator('main, body').first().innerText()) && !(await gym.getByText('Nada pendiente', { exact: true }).count()), 'CAT-15 · la cifra de Hoy la cuenta y no dice «Nada pendiente»');
   await gym.goto(`${B}/panel/${GYM}/hoy?det=insc:${M1}`); await clic(detalleOPagina(gym).getByRole('button', { name: 'Confirmar la cancelación' }));
   ok(await espera(() => st(M1) === 'cancelled' && sql(`select count(*) from notifications where ref_id = '${M1}' and tpl = 'insc_cancelada'`) === '1'), 'el gimnasio confirma → CANCELADA y le llega la constancia');
   // A las 72 h sin confirmar, queda sola.
