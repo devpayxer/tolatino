@@ -59,7 +59,7 @@ type SvcV = SvcTrans & { dur: number };
 async function servicio(c: Q, negocio: string, id: string): Promise<SvcV | null> {
   if (!ID.test(id)) return null;
   return (await c.query<SvcV>(
-    `select i.id::text, i.section_id::text as sec, i.name, coalesce(i.descr, '{"es":"","en":""}'::jsonb) as desc, i.price_cents as cents, i.svc_kind as k, i.is_free as gratis,
+    `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, i.svc_kind as k, i.is_free as gratis,
             coalesce((select array_agg(x::int order by x::int) from jsonb_array_elements_text(coalesce(i.svc_attrs->'sal', '[]'::jsonb)) x), '{}') as sal,
             (i.svc_attrs->>'pax')::int as pax, (i.svc_attrs->>'child')::int as child, i.svc_attrs->'to' as "to", i.svc_attrs->'from' as "from", (i.svc_attrs->>'dmin')::int as dmin,
             (i.svc_attrs->>'wait')::int as wait, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, i.photos[1] as foto, null::jsonb as prox, coalesce((i.svc_attrs->>'dmin')::int, 60) as dur

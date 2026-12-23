@@ -179,7 +179,7 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
 export type Of = NonNullable<ReturnType<typeof useOficio>>;
 
 function Fila({ v, it, tarjeta }: { v: Of; it: Of["top"][number]; tarjeta?: boolean }) {
-  const cta = !v.op.can || it.llama || (it.k === "grua" && !it.desp) ? v.E2("Llamar", "Call") : it.walk ? v.E2("Ver", "See") : it.lbl ?? (v.auto ? v.E2("Reservar", "Book") : "Booking");
+  const cta = !v.op.can || it.llama || (it.k === "grua" && !it.desp) ? v.E2("Llamar", "Call") : it.walk ? v.E2("Ver", "See") : it.lbl ?? v.E2("Reservar", "Book");
   return (
     <div className={tarjeta ? "flex items-center gap-[13px] rounded-[18px] border border-ink/[.08] bg-white p-3.5" : "flex items-center gap-[13px] border-b border-ink/[.07] py-3.5"}>
       <button type="button" onClick={(e) => v.abrir(it.id, e)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-[13px] text-left">
