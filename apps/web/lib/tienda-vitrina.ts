@@ -32,5 +32,6 @@ export async function vitrinaTienda(negocio: string, conPlan: boolean): Promise<
                 left join subcategory_profiles p on p.subcategory_id = sv.id order by u.n limit 1) end as cta
          from businesses b join categories k on k.id = b.category_id where b.id = $1 and b.category_id = 'NEG-TIENDA'`, [negocio]),
   ]);
-  return { arts: A.rows.map((x) => ({ ...x, d: { es: x.d?.es ?? "", en: x.d?.en ?? "" } })), cambios: R.rows[0]?.d ?? null, cta: ctaTienda(C.rows[0]?.cta, !!C.rows[0]?.tel) };
+  const cta = ctaTienda(C.rows[0]?.cta, !!C.rows[0]?.tel); // la cita, si la recibe, tiene su propia barra (FichaNueva)
+  return { arts: A.rows.map((x) => ({ ...x, d: { es: x.d?.es ?? "", en: x.d?.en ?? "" } })), cambios: R.rows[0]?.d ?? null, cta: cta === "reservar" ? "ver" : cta };
 }

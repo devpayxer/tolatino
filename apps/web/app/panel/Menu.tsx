@@ -14,6 +14,7 @@ import { subirFoto } from "@/lib/subir-foto";
 import { categoriaGuardar, categoriaMover, categoriaQuitar, categoriaVisible, grupoDuplicar, grupoGuardar, grupoOpcion, grupoQuitar, menuAjustes, platoAgotar, platoCuenta, platoDuplicar, platoGuardar, platoMover, platosLote, type PlatoIn, type ShopIn } from "./acciones-menu";
 import { pedLine } from "./Pedidos";
 import { rsvLine } from "./Reservas";
+import { citasModulo } from "./acciones-servicios";
 import { vendesCitas } from "./Servicios";
 import { vendesOficios } from "./Oficios";
 import { filaActividad } from "./Actividad";
@@ -72,7 +73,7 @@ export function vendesBloques(c: Ctx): (Bloque | null)[] {
   const evtOn = d.mods.includes("eventos"), puedeEvt = d.evtAplica && (d.kind === "owner" || d.partes.includes("all") || d.partes.includes("evt"));
   const evt: Fila[] = puedeEvt ? [{ icon: "ticket", t: E2("Eventos", "Events"), s: evtOn ? E2("Encendido · tus eventos publicados salen en Eventos y en tu página", "On · your live events show in Events and on your page") : E2("Apagado · tus eventos no salen", "Off · your events do not show"),
     tag: evtOn ? E2("ENCENDIDO", "ON") : E2("APAGADO", "OFF"), tone: evtOn ? "signal" : "neutral", chev: true, onClick: () => c.go("evt") }] : [];
-  if (!permitido && (c.svc || c.ofi)) return [
+  if (!permitido && !c.ret && (c.svc || c.ofi)) return [
     { type: "head", t: E2("Lo que vendes", "What you sell"), s: E2("Cada módulo sale en tu página solo cuando tiene algo.", "Each module shows on your page only when it has something.") },
     { type: "rows", k: E2("MÓDULOS", "MODULES"), items: [...(c.ofi ? [...vendesOficios(c), ...(c.ofi.rubro === "auto" ? [filaActividad(c)] : [])] : vendesCitas(c)), jobs, ...evt] },
   ];
@@ -83,7 +84,11 @@ export function vendesBloques(c: Ctx): (Bloque | null)[] {
       { icon: "bag", t: E2("Productos", "Products"), s: tiene ? E2(`${nAll} productos · ${nOn} se piden o apartan${nAgo ? ` · ${nAgo} agotados` : ""}`, `${nAll} products · ${nOn} ordered or held${nAgo ? ` · ${nAgo} sold out` : ""}`) : E2("Activado · no sale hasta que agregues algo", "On · hidden until you add something"),
         ...(M?.off.menu ? { m: E2("PAUSADO POR TO’LATINO · NO SALE EN TU PÁGINA", "PAUSED BY TO’LATINO · NOT ON YOUR PAGE"), mFg: "var(--tl-danger)" } : {}),
         tag: tiene && !M?.off.menu ? E2("EN TU PÁGINA", "LIVE") : null, tone: "signal", chev: true, onClick: () => c.go("mod", "productos") },
-      filaHerramientaRetail(c)!, jobs, ...evt] },
+      filaHerramientaRetail(c)!,
+      // TIE-1b · La tienda que atiende con hora: Servicios y Citas, como en Belleza; sin encenderlos, una fila que lo explica y los enciende.
+      ...(d.cat === "NEG-TIENDA" && c.svc ? vendesCitas(c) : d.citaTienda ? [{ icon: "calendar", t: E2("Servicios con cita", "Services by appointment"), s: E2("Tus clientes reservan día y hora. Tócalo para encenderlo y poner tus servicios.", "Your customers book a day and time. Tap to turn it on and add your services."), tag: E2("APAGADO", "OFF"), tone: "neutral", chev: true,
+        onClick: () => c.run(() => citasModulo(d.id, true), E2("Encendido. Pon tus servicios.", "On. Add your services."), () => c.go("mod", "servicios")) } as Fila] : []),
+      jobs, ...evt] },
   ];
   if (!permitido) return [
     { type: "head", t: E2("Lo que vendes", "What you sell"), s: E2("Cada módulo sale en tu página solo cuando tiene algo.", "Each module shows on your page only when it has something.") },

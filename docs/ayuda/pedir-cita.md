@@ -13,6 +13,8 @@ Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 22 dic 2
   el tiempo de limpieza entre una y otra). Hoy, desde dentro de 30 minutos. Abre en el primer día con horas libres.
 - **Detalles:** para ti, para otra persona (tú recibes los avisos) o para un niño o niña (hasta 12 años); una nota para
   el barbero (280 letras, sin teléfonos), hasta 3 fotos de referencia y el recordatorio (24 h y 2 h antes, en Avisos).
+  En estética canina no se pregunta para quién es: lleva el carnet de vacunas, la tienda lo revisa al llegar y no se guarda.
+- **En una tienda** (sastrería, vestidos, trajes, estética canina) se reserva igual, desde **Servicios**; lo que vende está en **Productos**.
 - **Revisa y envía:** el precio, cómo se paga (hoy el depósito; el resto el día de la cita, a quien te atiende) y qué
   pasa con tu depósito en cada caso. **Enviar solicitud** (el negocio confirma) o **Confirmar cita** (confirma al
   instante).
@@ -52,7 +54,9 @@ final.
 - **Day and time:** 14 days. You only see times where your whole service fits, in that person's real schedule (their appointments and the
   clean-up time between them). Today, from 30 minutes from now. It opens on the first day with free times.
 - **Details:** for you, for another person (you get the notices) or for a child (up to 12 years old); a note for the barber (280 characters, no
-  phone numbers), up to 3 reference photos and the reminder (24 h and 2 h before, in Alerts).
+  phone numbers), up to 3 reference photos and the reminder (24 h and 2 h before, in Alerts). For pet grooming it does not ask who it is for: bring the
+  vaccination record, the shop checks it when you arrive and it is not saved.
+- **At a store** (tailor, dresses, suits, pet grooming) you book the same way, from **Services**; what it sells is under **Products**.
 - **Review and send:** the price, how it is paid (the deposit today; the rest on the day of the appointment, to whoever serves you) and what
   happens to your deposit in each case. **Send request** (the business confirms) or **Confirm booking** (it confirms instantly).
 

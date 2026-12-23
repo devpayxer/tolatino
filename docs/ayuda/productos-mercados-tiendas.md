@@ -33,7 +33,12 @@ productos con nombre, descripción, fotos (hasta 5), precio e impuesto. Es el mi
 
 - **Los servicios de tu tienda** (cambio de suela, ajustes, planchado) salen juntos en **Servicios en la tienda**, con su precio. No se apartan en la app.
 - **El botón de tu página** depende de lo que haces, cuando To'Latino ya encendió la lista de Tiendas: donde primero se pregunta, como una tintorería, dice **Llamar**
-  (si pusiste tu teléfono); en las demás dice **Ver la tienda**.
+  (si pusiste tu teléfono); si recibes citas y ya tienes un servicio que se puede reservar, dice **Reservar**; en las demás dice **Ver la tienda**.
+- **Servicios con cita** (vestidos de quince, trajes, sastrería, estética canina, cuando To'Latino ya encendió la lista de Tiendas): en **Lo que vendes** toca
+  **Servicios con cita** y se encienden **Servicios** y **Citas**. Lo que ya tenías como servicio en tus productos sale ahí para pasarlo a cita con un toque: deja de salir
+  en Productos, conserva su nombre y su precio y queda en 30 minutos; ponle lo que dura de verdad. Lo de 21+ y lo que se vende como mercancía no se pasa. Tus clientes ven
+  **Servicios** y **Productos** en tu página, eligen día y hora, y tú confirmas en **Hoy**. La cita se paga en tu tienda, salvo el depósito si lo pides en **Citas**.
+- **Estética canina:** antes de enviar, el cliente lee que lleve el carnet de vacunas. Lo revisas tú al llegar: no se sube ni se guarda en To'Latino.
 - **Consignación, casa de empeño y renta de herramientas** todavía no se pueden elegir cuando la lista está encendida: un abogado las revisa primero.
 
 ## Opciones para quien pide (solo mercados)
@@ -82,7 +87,12 @@ description, photos (up to 5), price and tax. It is the same builder as the rest
 
 - **Your shop's services** (resoling, alterations, pressing) show together under **In-store services**, with their price. They cannot be held in the app.
 - **The button on your page** depends on what you do, once To'Latino has turned on the Shops list: where people ask first, like a dry cleaner, it says **Call** (if you
-  added your phone); on the rest it says **See the store**.
+  added your phone); if you take appointments and already have a service that can be booked, it says **Book**; on the rest it says **See the store**.
+- **Services by appointment** (quinceañera dresses, suits, tailoring, pet grooming, once To'Latino has turned on the Shops list): in **What you sell** tap **Services by
+  appointment** and **Services** and **Appointments** turn on. What you already had as a service in your products shows there, so you can move it with one tap: it leaves
+  Products, keeps its name and price and is set to 30 minutes; enter how long it really takes. 21+ items and merchandise cannot be moved. Your customers see **Services** and
+  **Products** on your page, choose the day and time, and you confirm in **Today**. The appointment is paid at your store, except the deposit if you ask for one in **Appointments**.
+- **Pet grooming:** before sending, the customer reads that they should bring the vaccination record. You check it when they arrive: it is not uploaded or saved in To'Latino.
 - **Consignment, pawn shops and tool rental** cannot be chosen yet when the list is on: a lawyer reviews them first.
 
 ### Options for the customer (markets only)
