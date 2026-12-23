@@ -4,7 +4,7 @@ const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos 
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'pedidoSinCallejon';
 const L = 'apps/web/lib/', NE = L + 'encargo-no-entregado.ts', NC = L + 'encargo-no-entregado-comun.ts', NA = L + 'nadie-abre.ts', PC = L + 'pedido-cancelar.ts', MC = L + 'mercado.ts', TC = L + 'entrega-tarde-comun.ts',
-  ET = L + 'entrega-tarde.ts', AY = L + 'ayuda.ts', AC = L + 'ayuda-cita.ts', BA = L + 'barrido.ts', AP = L + 'apartados.ts', PE = L + 'pedidos.ts', AR = 'apps/web/app/repartidor/acciones.ts', PN = 'apps/web/app/panel/';
+  ET = L + 'entrega-tarde.ts', AY = L + 'ayuda.ts', AC = L + 'ayuda-cita.ts', BA = L + 'barrido.ts', AP = L + 'apartados.ts', PE = L + 'pedidos.ts', AR = 'apps/web/app/repartidor/acciones.ts', M65 = 'packages/db/migrations/0565_llamada_que_sono.sql', PN = 'apps/web/app/panel/';
 // [archivo, texto, defecto, lo que dice el guardián]
 const casos = [
   // (1) El orden de bloqueo.
@@ -31,7 +31,7 @@ const casos = [
   // (3) Las tres pruebas.
   [NE, 'if (pruebas.faltan.length) {', 'if (pruebas.faltan.length > 2) {', 'pide las tres pruebas'],
   [NA, '  if (!r?.espera) faltan.push("espera");\n', '', 'que esperó'],
-  [NA, '  if (!r || r.llamadas < LLAMADAS_NADIE) faltan.push("llamadas");\n', '', 'que llamó'],
+  [NA, '  if (!r || ll.cuentan < LLAMADAS_NADIE) faltan.push("llamadas");\n', '', 'que llamó'],
   [NA, '  if (!(r?.foto || r?.nueva)) faltan.push("foto");\n', '', 'que dejó la foto'],
   [NA, '    if (p.faltan.length) {', '    if (p.faltan.length > 2) {', 'nadieAbre: avisar'],
   // (4) «No pudimos llevarlo» devuelve todo.
@@ -73,6 +73,28 @@ const casos = [
   [AP, "(ready_at < now() and stage is distinct from 'on_the_way')", 'ready_at < now()', 'no se cancela ni vence'],
   [PE, '    if (o.status !== "pending") return { ok: false, msg: o.status === "confirmed"', '    if (o.status === "done") return { ok: false, msg: o.status === "confirmed"', 'pedidos.ts — quien pidió cancela'],
   [MC, '    if (!x || x.status !== "pending") return null;\n    await c.query(`update operations set status = \'cancelled\'', '    if (!x) return null;\n    await c.query(`update operations set status = \'cancelled\'', 'mercado.ts — quien pidió cancela'],
+  // (9) Qué llamada cuenta.
+  [M65, ">= coalesce(cfg_int('nadie_llamada_min_seg'), 20) then 'si'", ">= 0 then 'si'", 'llamada_sono:'],
+  [M65, "or k.end_reason is not distinct from 'sin_aviso') then 'sin_dato'", ") then 'sin_dato'", 'llamada_sono:'],
+  [M65, "p_que in ('colgada_salida', 'colgada_contestada') and p_seg is not null", 'p_seg is not null', 'solo la pata que sale'],
+  [M65, "(old.ring_sec is not null or new.status", "(new.status", 'se escribe una vez'],
+  [M65, "('nadie_llamada_separa_seg', 60,", "('nadie_llamada_separa_seg', 0,", 'viven en Configuración'],
+  [L + 'llamada.ts', 'e.direccion === "outgoing" ? "colgada_salida" : "colgada"', '"colgada_salida"', 'se dice aparte'],
+  [NC, 'if (antes !== null && k.ini - antes < separa)', 'if (antes === -1)', 'contarLlamadas:'],
+  // (10) DoorDash.
+  [PC, 'llevado: z.llevado, disputa: z.disputa }, q)', 'disputa: z.disputa }, q)', 'lo que DoorDash recogió'],
+  [PC, '  if (o.llevado) return {', '  if (o.llevado && o.merc) return {', 'lo que DoorDash recogió'],
+  [PC, '    if (hecho) await avisarCierreSinCancelar(o.id);\n', '', 'el pedido vivo'],
+  [BA, '["cierreSinCancelar", async () => (await import("./pedido-cancelar")).avisarCierreSinCancelar()],', '', 'el pedido vivo'],
+  // (11) La comisión, lo que no se anota, una llave y las notas.
+  [MC, '  await comisionDeNadie(opId);\n', '', 'sin comisión, y solo entonces'],
+  [MC, "    const r = await pasarela.devolverComision(p.pi).catch(() => ({ ok: false, codigo: \"error\" }));", '    const r = { ok: true, codigo: "" };', 'sin comisión, y solo entonces'],
+  [MC, 'if (!va || !NO_LA_BASE(e)) throw e;', 'if (!va) throw e;', 'un corte de la base se reintenta'],
+  [MC, "and a.subject_id = 'cancelacion:mcx-' || o.id || '-p' || p.id)", "and a.subject_id = 'x')", 'sale del barrido'],
+  [NE, 'if (!an.ok) mal = ', 'if (!an.ok && op === "") mal = ', 'devolverTarde: la que no se puede anotar'],
+  [NE, " and o.pay_status in ('held', 'captured', 'partially_refunded')", '', 'de lo viejo, solo'],
+  [NE, 'idem: llaveSegun(o0.id, o0.kind, o0.enc)', 'idem: llaveSegun(o0.id, o0.kind)', 'una sola llave'],
+  [MC, 'case when $2::boolean and note is not null then note else', 'case when note is not null then note else', 'las notas de la historia'],
 ];
 let bien = 0, total = 0;
 const correr = (dice) => {

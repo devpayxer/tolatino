@@ -6,7 +6,7 @@ import { db, tx } from "./db";
 import { dineroAlCancelarVarios, type DevCancelar } from "./devolucion-cancelar";
 import { usd } from "./dinero-comun";
 import { esNoEntrega, faltaNadie, NO_ENTREGA_L, NO_ENTREGA_SQL, vuelve, type NoEntrega, type PruebaNadie, type ReglaNoEntrega } from "./encargo-no-entregado-comun";
-import { comoVaNadie, dineroDeNadie, dineroDelCancelado, DISPUTA_VIVA, llaveCancelado, porDevolverCancelado } from "./mercado";
+import { comoVaNadie, dineroDeNadie, dineroDelCancelado, DISPUTA_VIVA, llaveCancelado, NO_LA_BASE, porDevolverCancelado } from "./mercado";
 import { pruebasNadie, type PruebasNadie } from "./nadie-abre";
 import { PROBLEMAS } from "./repartidor";
 
@@ -90,7 +90,8 @@ export async function sinQuienLoLleve(negocio: string): Promise<"apagada" | "sin
 
 const llaveDe = (op: string) => `pcx-${op}`;
 const llaveTienda = (op: string) => `anx-${op}`;
-const llaveSegun = (op: string, kind: string) => (kind === "hold" ? llaveTienda(op) : llaveDe(op));
+/* Una sola llave por cierre: un encargo, siempre la suya (la que leen comoQuedo y su barrido), sea del tipo que sea. */
+const llaveSegun = (op: string, kind: string, enc = false) => (kind === "hold" && !enc ? llaveTienda(op) : llaveDe(op));
 /* visto: el monto que la pantalla enseñó al confirmar; si ya no es ese, no se hace nada y se dice el nuevo. */
 export async function noEntregado(x: { negocio: string; numero: string; userId: string; motivo: unknown; visto: unknown }): Promise<ResNoEntrega> {
   const numero = String(x.numero ?? "");
@@ -141,7 +142,7 @@ export async function noEntregado(x: { negocio: string; numero: string; userId: 
                      details = details || jsonb_build_object('cxNeg', jsonb_build_object('m', $2::text, 't', null)), updated_at = now() where id = $1::bigint`, [o0.id, m]);
     // Lo cobrado se devuelve; lo retenido se suelta después del commit. Mercados reparte lo suyo entre sus dos cobros (mercado › porDevolverCancelado).
     const deLoCobrado = Math.min(monto, Math.max(0, p.cobrado - p.devuelto));
-    const D = merc ? await porDevolverCancelado(c, o0.id) : deLoCobrado > 0 && p.pid ? [{ paymentId: p.pid, centavos: deLoCobrado, idem: llaveSegun(o0.id, o0.kind) }] : [];
+    const D = merc ? await porDevolverCancelado(c, o0.id) : deLoCobrado > 0 && p.pid ? [{ paymentId: p.pid, centavos: deLoCobrado, idem: llaveSegun(o0.id, o0.kind, o0.enc) }] : [];
     for (const d of D) {
       const an = await anotarDevolucionPago(c, { ...d, por: "business", actorId: x.userId, motivo: `${o0.enc ? "Encargo" : "Pedido"} no entregado: ${l.es}`, nadieMira: true });
       if (!an.ok) throw new Alto(an.msg); // no se cierra sin su devolución
@@ -259,6 +260,7 @@ function frases(z: Cierre, L: DevCancelar[], queda: number): Queda {
 export async function devolverTarde(op: string): Promise<void> {
   const z = await cierreDe(op);
   if (!z || z.m !== "enc_no_llevado" || z.kind === "market_order") return;
+  let mal: { falta: number; por: string; llave: string } | null = null;
   const id = await tx(async (c0) => {
     const c = c0 as PoolClient;
     await ponerAcceso(c, { sistema: "encargos" });
@@ -267,8 +269,14 @@ export async function devolverTarde(op: string): Promise<void> {
     if (o?.st !== "cancelled" || !p.pid || p.cobrado - p.devuelto <= 0 || !["captured", "partially_refunded"].includes(p.st ?? "")) return null;
     if ((await c.query(`select 1 from refunds r where r.payment_id = $1::bigint and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = $2) union all select 1 from disputes d where d.payment_id = $1::bigint and d.status in ${DISPUTA_VIVA} limit 1`, [p.pid, llave])).rowCount) return null;
     const an = await anotarDevolucionPago(c, { paymentId: p.pid, centavos: p.cobrado - p.devuelto, idem: llave, por: "policy", actorId: null, motivo: "El pedido no se entregó y la tarjeta ya se había cobrado", nadieMira: true });
+    if (!an.ok) mal = { falta: p.cobrado - p.devuelto, por: an.msg.es, llave }; // arriba se miró que no hay otra en camino: esta no entra sola
     return an.ok ? an.id : null;
-  });
+  }).catch((e: unknown) => { if (!NO_LA_BASE(e)) throw e; mal = { falta: 0, por: String((e as Error).message).slice(0, 160), llave: llaveSegun(op, z.kind) }; return null; });
+  const x = mal as { falta: number; por: string; llave: string } | null;
+  if (x) { // Una alerta al equipo de dinero y el barrido deja de insistir (barrerNoEntregados la mira).
+    const o = (await db().query<{ num: string; biz: string; ciudad: string; total: number }>(`select number as num, business_id as biz, city_id as ciudad, coalesce(total_cents, 0) as total from operations where id = $1::bigint`, [op])).rows[0]!;
+    await (await import("./dinero-alertas")).alertar("refund_stuck", `cancelacion:${x.llave}`, { monto: x.falta || o.total, negocio: o.biz, ciudad: o.ciudad, detalle: { es: `El pedido ${o.num} no se entregó y su devolución no se pudo anotar (${x.por}). Revisa el cobro y termina la devolución.`, en: `Order ${o.num} was not delivered and its refund could not be recorded (${x.por}). Check the charge and finish the refund.` } });
+  }
   if (id) await ejecutarDevolucionPago(id, { nadieMira: true });
 }
 /* Al cliente, con el motivo y lo que pasó con su dinero; al repartidor, que ya no lo lleva. Una vez cada uno. */
@@ -285,16 +293,21 @@ async function avisarNormal(op: string, d: Queda): Promise<void> {
   if (o.drv) await A.avisar(o.drv, "drv_cx", { negocio: o.bname, num }, { href: "/repartidor", ref, unaVez: `drv_cx:${op}` }).catch(() => undefined);
 }
 /* El barrido: si el proceso murió después de cerrar, el dinero y los avisos salen igual; y lo que la pasarela cobró después de cerrarlo vuelve. Lo retenido lo
-   sueltan también los de siempre (repararPagos, repararMercado, repararApartados). Lo sostiene operations_no_entregado_idx (0564). */
+   sueltan también los de siempre (repararPagos, repararMercado, repararApartados). Dos listas, cada una con su índice: los de hoy y
+   ayer sin su aviso (0564), y los de 60 días que todavía tienen algo cobrado o retenido (0566): lo que ya no debe nada no se vuelve a leer. */
 export async function barrerNoEntregados(): Promise<void> {
   const L = (await qAcceso<{ id: string }>({ sistema: "encargos" },
-    `select o.id::text from operations o
-      where o.status = 'cancelled' and o.cancel_reason in ${NO_ENTREGA_SQL} and o.cancelled_at between now() - interval '60 days' and now() - interval '2 minutes' and o.kind in ('order', 'market_order', 'hold') and not ${ES_ENCARGO}
-        and (o.cancelled_at > now() - interval '3 days' and not exists (select 1 from notif_once n where n.key = 'dlv_no_entregado:' || o.id || ':' || o.user_id)
-          or o.cancel_reason = 'enc_no_llevado' and o.kind in ('order', 'hold') and exists (select 1 from payments p where p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded') and p.amount_cents > p.refunded_cents
+    `select x.id::text from (
+       (select o.id, o.cancelled_at from operations o
+         where o.status = 'cancelled' and o.cancel_reason in ${NO_ENTREGA_SQL} and o.cancelled_at between now() - interval '3 days' and now() - interval '2 minutes' and o.kind in ('order', 'market_order', 'hold') and not ${ES_ENCARGO}
+           and not exists (select 1 from notif_once n where n.key = 'dlv_no_entregado:' || o.id || ':' || o.user_id) order by o.cancelled_at, o.id limit 50)
+       union
+       (select o.id, o.cancelled_at from operations o
+         where o.status = 'cancelled' and o.cancel_reason = 'enc_no_llevado' and o.pay_status in ('held', 'captured', 'partially_refunded') and o.cancelled_at between now() - interval '60 days' and now() - interval '2 minutes' and o.kind in ('order', 'hold') and not ${ES_ENCARGO} and exists (select 1 from payments p where p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded') and p.amount_cents > p.refunded_cents
                and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = case when o.kind = 'hold' then 'anx-' else 'pcx-' end || o.id))
-               and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ${DISPUTA_VIVA})))
-      order by o.cancelled_at, o.id limit 50`)).rows;
+               and not exists (select 1 from money_alerts a where a.kind = 'refund_stuck' and a.subject_id = 'cancelacion:' || case when o.kind = 'hold' then 'anx-' else 'pcx-' end || o.id)
+               and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ${DISPUTA_VIVA})) order by o.cancelled_at, o.id limit 50)) x
+      order by x.cancelled_at, x.id limit 50`)).rows;
   const B = new (await import("./barrido-uno")).Fallos("noEntregados");
   await B.cada(L, (x) => `op ${x.id}`, async (x) => avisarNormal(x.id, await trasCerrar(x.id)));
   B.fin();

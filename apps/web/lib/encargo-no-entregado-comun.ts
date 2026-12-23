@@ -24,6 +24,25 @@ export function vuelve(m: NoEntrega, x: CuentaNoEntrega, regla: ReglaNoEntrega =
 export const ESPERA_NADIE_MIN = 5;
 export const LLAMADAS_NADIE = 2;
 export type PruebaNadie = "espera" | "llamadas" | "foto";
+/* Cuándo cuenta una llamada (0565 › llamada_sono; los segundos y la espera, en Configuración): si la contestaron o timbró lo suficiente, y si pasó un rato desde
+   la anterior que cuenta. Lo demás se le dice al repartidor, con qué hacer. */
+export type LlamadaNoCuenta = "corta" | "seguida" | "no_salio" | "sin_dato";
+export const LLAMADA_NO_CUENTA_L: Record<LlamadaNoCuenta, Bi> = {
+  corta: { es: "Sonó muy poco: llama otra vez", en: "It barely rang: call again" },
+  seguida: { es: "Muy seguida de la anterior: espera un minuto y llama otra vez", en: "Too soon after the last one: wait a minute and call again" },
+  no_salio: { es: "La llamada no salió: llama otra vez", en: "The call did not go through: call again" },
+  sin_dato: { es: "No se pudo confirmar que sonó: llama otra vez", en: "We could not confirm it rang: call again" },
+};
+/* L: en orden; sono: lo que dice la base; ini y fin en segundos (fin null = sigue hablando). La espera se mide desde el final de la última que contó. */
+export function contarLlamadas(L: { sono: string; ini: number; fin: number | null }[], separa: number): { cuentan: number; ultima: LlamadaNoCuenta | null } {
+  let cuentan = 0, ultima: LlamadaNoCuenta | null = null, antes: number | null = null;
+  for (const k of L) {
+    if (k.sono !== "si") { ultima = k.sono === "corta" || k.sono === "no_salio" ? k.sono : "sin_dato"; continue; }
+    if (antes !== null && k.ini - antes < separa) { ultima = "seguida"; continue; }
+    cuentan++; ultima = null; antes = k.fin ?? Infinity;
+  }
+  return { cuentan, ultima };
+}
 export const PRUEBA_NADIE_L: Record<PruebaNadie, Bi> = {
   espera: { es: `esperar ${ESPERA_NADIE_MIN} minutos desde que llegó`, en: `waiting ${ESPERA_NADIE_MIN} minutes after arriving` },
   llamadas: { es: `llamar ${LLAMADAS_NADIE} veces al cliente desde la app después de llegar`, en: `calling the customer ${LLAMADAS_NADIE} times from the app after arriving` },

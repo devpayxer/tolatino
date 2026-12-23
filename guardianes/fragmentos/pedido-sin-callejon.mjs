@@ -9,8 +9,13 @@
 //   (6) El barrido termina lo que quedó a medias y la alarma entrega_stuck se abre y se cierra sola, sin tocar dinero ni estados.
 //   (7) Quien reparte no cierra, no cancela ni devuelve: el cierre se llama solo desde el panel del negocio.
 //   (8) Toda salida de «En camino» sin entregar deja quién, motivo y aviso; las demás cancelaciones no alcanzan un pedido que ya salió.
+//   (9) Una llamada cuenta solo si la contestaron o timbró lo que dice Configuración, según la pata que sale, y con su espera entre una y otra.
+//   (10) Lo que DoorDash recogió, entregó o devolvió no se cancela; si su cierre queda hecho con el pedido vivo, el equipo de dinero recibe su alerta.
+//   (11) Nadie abrió en Mercados: el viaje es del negocio, sin comisión. Lo que no se puede anotar alerta y sale del barrido, y las notas del negocio no viajan
+//        a la página de quien pidió.
 // Los permisos y las tres pruebas por dentro: encargoConFecha. La puerta del equipo: cancelarAceptado. Al revés: pruebas/alreves/alrevesPedidoSinCallejon.cjs.
 // De punta a punta: pruebas/e2e/a1-callejon.cjs y a1-carreras.cjs.
+import { readdirSync, readFileSync } from "node:fs";
 export const NOMBRE = "pedidoSinCallejon";
 
 export function pedidoSinCallejon({ existsSync, falla, sinComent, archivos }) {
@@ -35,7 +40,7 @@ export function pedidoSinCallejon({ existsSync, falla, sinComent, archivos }) {
   const trasN = txN ? h.slice(h.indexOf(txN) + txN.length) : "";
   if (!enOrden(trasN, "if (r) return r;", "h.hecho ? await trasCerrar(o0.id)") || !/for \(const id of h\.refs\) await ejecutarDevolucionPago\(id, /.test(trasN)) no(NE, "noEntregado: con el commit hecho se manda la devolución y se suelta lo retenido, y solo lo hace quien cerró");
   const cx = de(pc, "cancelar"), txC = entre(cx, "const hecho = await tx(async (c) =>", "if (hecho) return");
-  if (!enOrden(txC, "from payments where operation_id = $1::bigint order by payments.id for update`", "from operations o where o.id = $1::bigint for update of o`", "select o.status, o.stage, o.status_detail as detalle", "const p2 = z ? porQueNo({ ...o, status: z.status, stage: z.stage, detalle: z.detalle, recogido: z.recogido, disputa: z.disputa }, q)", "if (p2) return p2;", "update operations set status = 'cancelled'", "await anota("))
+  if (!enOrden(txC, "from payments where operation_id = $1::bigint order by payments.id for update`", "from operations o where o.id = $1::bigint for update of o`", "select o.status, o.stage, o.status_detail as detalle", "const p2 = z ? porQueNo({ ...o, status: z.status, stage: z.stage, detalle: z.detalle, recogido: z.recogido, llevado: z.llevado, disputa: z.disputa }, q)", "if (p2) return p2;", "update operations set status = 'cancelled'", "await anota("))
     no(PC, "cancelar: cobros por id, después el pedido, el estado releído con los dos tomados y la devolución anotada en la misma transacción");
   if (!txC || PASARELA.test(txC) || !enOrden(cx, "const hecho = await tx(async (c) =>", "if (hecho) return", "await devolverTodo(o, q, nota)")) no(PC, "cancelar: nada habla con la pasarela dentro de la transacción; el dinero se mueve después del commit");
   if (!enOrden(de(mc, "tomarCobros"), "kind in ('full', 'extra') order by payments.id for update`", "and kind = 'market_order' for update`")) no(MC, "tomarCobros: los dos cobros por id y después el pedido");
@@ -53,8 +58,33 @@ export function pedidoSinCallejon({ existsSync, falla, sinComent, archivos }) {
   // (3) Las tres pruebas de «nadie abre», en el servidor.
   if (!enOrden(txN, '} else if (m === "enc_nadie") {', "pruebas = await pruebasNadie(c, o0.id);", "if (pruebas.faltan.length) {", "faltan: pruebas.faltan }; }", "update operations set status = 'cancelled'")) no(NE, "noEntregado: «nadie lo recibió» de un pedido normal pide las tres pruebas antes de cerrar");
   const pr = de(na, "pruebasNadie");
-  for (const [re, que] of [[/if \(!r\?\.espera\) faltan\.push\("espera"\);/, "esperó"], [/if \(!r \|\| r\.llamadas < LLAMADAS_NADIE\) faltan\.push\("llamadas"\);/, "llamó"], [/if \(!\(r\?\.foto \|\| r\?\.nueva\)\) faltan\.push\("foto"\);/, "dejó la foto"]]) if (!re.test(pr)) no(NA, `pruebasNadie: falta comprobar que ${que}`);
+  for (const [re, que] of [[/if \(!r\?\.espera\) faltan\.push\("espera"\);/, "esperó"], [/if \(!r \|\| ll\.cuentan < LLAMADAS_NADIE\) faltan\.push\("llamadas"\);/, "llamó"], [/if \(!\(r\?\.foto \|\| r\?\.nueva\)\) faltan\.push\("foto"\);/, "dejó la foto"]]) if (!re.test(pr)) no(NA, `pruebasNadie: falta comprobar que ${que}`);
   if (!enOrden(de(na, "nadieAbre"), "await pruebasNadie(c, o.id, foto)", "if (p.faltan.length)", "insert into operation_events")) no(NA, "nadieAbre: avisar también exige las tres pruebas");
+
+  // (9) Qué llamada cuenta: la última definición de la base, quién le dice cuánto timbró y la cuenta.
+  const DM = "packages/db/migrations/", ultima = (n) => { let r = ["", ""]; for (const f of readdirSync(DM).filter((x) => x.endsWith(".sql")).sort()) { const s = readFileSync(DM + f, "utf8"), i = s.lastIndexOf(`create or replace function ${n}(`); if (i >= 0) r = [DM + f, s.slice(i, s.indexOf("$$;", i)).replace(/^\s*--.*$/gm, "")]; } return r; };
+  const [f1, so] = ultima("llamada_sono"), [f2, ev] = ultima("llamada_evento"), [f3, an] = ultima("masked_calls_antes"), M65 = DM + "0565_llamada_que_sono.sql";
+  if (!/when k\.answered_at is not null and \(k\.ended_at is null or k\.ended_at > k\.answered_at\) then 'si'/.test(so) || !/when k\.ring_sec is null and \(k\.rang_at is null or k\.end_reason is not distinct from 'sin_aviso'\) then 'sin_dato'/.test(so) || !/>= coalesce\(cfg_int\('nadie_llamada_min_seg'\), 20\) then 'si'\s+else 'corta' end/.test(so) || (so.match(/then 'si'/g) ?? []).length !== 2) no(f1 || M65, "llamada_sono: cuenta la contestada o la que timbró los segundos de Configuración; lo demás, no");
+  if (!/if k\.status = 'bridging' and p_que in \('colgada_salida', 'colgada_contestada'\) and p_seg is not null then timbro := /.test(ev) || !/ring_sec = coalesce\(timbro, ring_sec\)/.test(ev)) no(f2 || M65, "llamada_evento: cuánto timbró lo dice solo la pata que sale");
+  if (!/new\.rang_at := case when new\.status = 'bridging' then now\(\) else old\.rang_at end;/.test(an) || !/if new\.ring_sec is distinct from old\.ring_sec and \(old\.ring_sec is not null or/.test(an)) no(f3 || M65, "masked_calls_antes: desde cuándo timbra lo pone la base y cuánto timbró se escribe una vez");
+  if (!existsSync(M65) || !/\('nadie_llamada_min_seg', 10, 60, 20,/.test(readFileSync(M65, "utf8")) || !/\('nadie_llamada_separa_seg', 60, 600, 60,/.test(readFileSync(M65, "utf8"))) no(M65, "los segundos que timbra y la espera entre llamadas viven en Configuración, con su piso");
+  if (!/: e\.direccion === "outgoing" \? "colgada_salida" : "colgada";/.test(T(L + "llamada.ts"))) no(L + "llamada.ts", "recibirEventoVoz: el cuelgue de la pata que sale se dice aparte («colgada_salida»)");
+  const cl = de(nc, "contarLlamadas");
+  if (!/if \(k\.sono !== "si"\) \{[^\n]*continue; \}/.test(cl) || !/if \(antes !== null && k\.ini - antes < separa\) \{ ultima = "seguida"; continue; \}/.test(cl) || !/ll = contarLlamadas\(r\?\.llamadas \?\? \[\], r\?\.separa \?\? 60\);/.test(pr)) no(NC, "contarLlamadas: solo las que sonaron y separadas lo que dice Configuración");
+
+  // (10) DoorDash.
+  if (!/const DRIVE_HECHO_SQL = `\(\$\{CON_DOORDASH_SQL\} and not \$\{DRIVE_SQL\}\)`;/.test(pc) || (pc.match(/\$\{DRIVE_HECHO_SQL\} as llevado/g) ?? []).length !== 2 || !/if \(o\.llevado\) return \{/.test(de(pc, "porQueNo")) || !/llevado: z\.llevado, disputa: z\.disputa \}, q\)/.test(txC)) no(PC, "cancelar: lo que DoorDash recogió, entregó o devolvió no se cancela, mirado antes y con los candados tomados");
+  const ac2 = de(pc, "avisarCierreSinCancelar"), AD = "apps/web/app/admin/acciones-drive.ts";
+  if (!/k\.order_cancelled and o\.status = 'confirmed'/.test(ac2) || !/alertar\("refund_stuck", `cancelacion:drive-vivo-\$\{x\.id\}`/.test(ac2) || !/if \(hecho\) await avisarCierreSinCancelar\(o\.id\);\s*if \(hecho\) return/.test(cx) || !/if \(P\?\.ok && !c\?\.ok\) await avisarCierreSinCancelar\(op\)/.test(T(AD)) || !/\["cierreSinCancelar", async \(\) => \(await import\("\.\/pedido-cancelar"\)\)\.avisarCierreSinCancelar\(\)\]/.test(T(BA))) no(PC, "un cierre de DoorDash «con el pedido» y el pedido vivo: una alerta por pedido al equipo de dinero, en el momento y en el barrido");
+
+  // (11) La comisión del viaje, lo que no se puede anotar, una llave y las notas.
+  const cn = de(mc, "comisionDeNadie");
+  if (!enOrden(dcx, "await ejecutarDevolucionPago(id, ", "await comisionDeNadie(opId);") || !enOrden(cn, "COMISION_NADIE_SQL, [null, opId, ", "await pasarela.devolverComision(p.pi)", "if (!r.ok) {", "set fee_cents = 0, service_cents = 0") || !/const COMISION_NADIE_SQL = `[^`]*o\.cancel_reason = '\$\{NADIE\}'[^`]*r\.status = 'pending'\)[^`]*from disputes d/.test(mc)) no(MC, "nadie abrió: con lo demás devuelto, el negocio recibe el viaje sin comisión, y solo entonces");
+  if (!/if \(!va \|\| !NO_LA_BASE\(e\)\) throw e;/.test(dcx) || !/for \(const x of mal\) await atascadaMerc\(/.test(dcx) || !/a\.subject_id = 'cancelacion:mcx-' \|\| o\.id \|\| '-p' \|\| p\.id\)/.test(mc)) no(MC, "una devolución que no se puede anotar alerta al equipo y sale del barrido; un corte de la base se reintenta");
+  if (!/if \(!an\.ok\) mal = /.test(dt) || !/alertar\("refund_stuck", `cancelacion:\$\{x\.llave\}`/.test(dt) || !/from money_alerts a where a\.kind = 'refund_stuck'/.test(de(ne, "barrerNoEntregados"))) no(NE, "devolverTarde: la que no se puede anotar alerta al equipo y sale del barrido");
+  if (!/o\.cancel_reason = 'enc_no_llevado' and o\.pay_status in \('held', 'captured', 'partially_refunded'\)/.test(de(ne, "barrerNoEntregados"))) no(NE, "barrerNoEntregados: de lo viejo, solo lo que todavía tiene algo cobrado o retenido");
+  if (!/const llaveSegun = [^\n]*kind === "hold" && !enc \? llaveTienda\(op\) : llaveDe\(op\)/.test(ne) || !/idem: llaveSegun\(o0\.id, o0\.kind, o0\.enc\)/.test(txN)) no(NE, "un encargo se anota y se lee con una sola llave, sea del tipo que sea");
+  if (!/case when \$2::boolean and note is not null then note else [^`]*from operation_events where operation_id = \$1::bigint order by id`, \[o\.id, !!filtro\.negocio && !filtro\.userId\]/.test(mc)) no(MC, "vistaMercado: las notas de la historia son del negocio; a quien pidió, solo qué pasó y cuándo");
 
   // (4) «No pudimos llevarlo» devuelve todo.
   const vu = de(nc, "vuelve");

@@ -38417,6 +38417,7 @@ const guardianes = {
         cobrar: [true, (P, x) => P.cobrar(x.pi, 1000, 100)],
         liberar: [true, (P, x) => P.liberar(x.pi)],
         devolver: [true, (P, x) => P.devolver(x.pi, 100, "g-dev")],
+        devolverComision: [true, (P, x) => P.devolverComision(x.pi)],
         cuentaEnlace: [false, (P, x) => P.cuentaEnlace(x.acct, "/v", "/o")],
         cuentaPanel: [false, (P, x) => P.cuentaPanel(x.acct)],
         disputaResponder: [false, (P, x) => P.disputaResponder(x.dp, { texto: "t", producto: "p", cliente: "c", fecha: "2026-12-09" })],

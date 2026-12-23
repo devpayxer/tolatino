@@ -107,8 +107,8 @@ const esperaCerrado = (m, motivo) => hasta(async () => { const e = await est(m);
     // Pasan los 6 minutos y hace sus dos llamadas (como en la base: el reloj y la red no se esperan en la prueba).
     await replica(async (c) => {
       await c.query(`update operation_events set at = now() - interval '6 minutes' where operation_id = $1::bigint and kind = 'driver_arrived'`, [C1.op]);
-      for (let i = 0; i < 2; i++) await c.query(`insert into masked_calls (city_id, order_id, caller_role, caller_user, callee_role, status, provider, expires_at, created_at, pin_salt, pin_hash, claimed_at, call_ref, ended_at)
-        values ('hzl', $1::bigint, 'driver', $2, 'customer', 'missed', 'simulador', now(), now() - interval '3 minutes', $3, $3 || $3, now(), 'a1ui-' || $3, now())`, [C1.op, REPU, crypto.randomBytes(16).toString('hex')]);
+      for (let i = 0; i < 2; i++) await c.query(`insert into masked_calls (city_id, order_id, caller_role, caller_user, callee_role, status, provider, expires_at, created_at, pin_salt, pin_hash, claimed_at, rang_at, call_ref, ended_at)
+        values ('hzl', $1::bigint, 'driver', $2, 'customer', 'missed', 'simulador', now(), now() - interval '4 minutes', $3, $3 || $3, now() - $4::int * interval '100 seconds', now() - $4::int * interval '100 seconds', 'a1ui-' || $3, now() - $4::int * interval '100 seconds' + interval '25 seconds')`, [C1.op, REPU, crypto.randomBytes(16).toString('hex'), 2 - i]);
     });
     await verV(r.getByText(/2 de 2/)); await verV(r.getByText('Cumplidos.'));
     await clic(r.getByRole('button', { name: 'Tomar foto' })); await r.locator('input[type=file][capture]').setInputFiles(IMG); await verV(r.getByRole('button', { name: 'Otra foto' }));

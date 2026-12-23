@@ -38,7 +38,8 @@ efectivo, y el detalle del pedido en el panel («¿Quién lo lleva?»). Repartid
 ## Si nadie abre
 En un pedido de comida o del mercado de tu negocio, después de tocar **Llegué** sale **Nadie abre**. La pantalla te enseña lo que falta:
 1. **Esperar 5 minutos** desde que tocaste **Llegué** (sale la cuenta).
-2. **Llamar 2 veces al cliente** desde la app, después de llegar. Cuentan las llamadas que sonaron, contesten o no.
+2. **Llamar 2 veces al cliente** desde la app, después de llegar. Cuenta la que contestan (también el buzón) o la que suena al menos **20 segundos**,
+   con al menos **1 minuto** entre una y otra. Si una no cuenta, la pantalla te dice por qué: «Sonó muy poco: llama otra vez».
 3. **Una foto de la puerta.** Solo la ven el cliente, el negocio y To'Latino. No es una prueba de entrega.
 
 Con las tres, toca **Avisar al negocio: nadie abre**. **Avisar no cierra el pedido ni mueve dinero:** lo cierra el negocio desde su panel. Si te abren
@@ -127,7 +128,8 @@ También llevas los **envíos del mercado** (pedidos M-…) si repartes para un 
 ### If no one answers
 On a food or market order from your business, after you tap **I'm here** you see **No one answers**. The screen shows what is missing:
 1. **Wait 5 minutes** from when you tapped **I'm here** (you see the countdown).
-2. **Call the customer 2 times** from the app, after arriving. Calls that rang count, answered or not.
+2. **Call the customer 2 times** from the app, after arriving. A call counts if it is answered (voicemail too) or rings for at least
+   **20 seconds**, with at least **1 minute** between calls. If one does not count, the screen tells you why, for example: "It barely rang: call again".
 3. **A photo of the door.** Only the customer, the business and To'Latino see it. It is not proof of delivery.
 
 With all three, tap **Tell the business: no one answers**. **Telling them does not close the order or move money:** the business closes it from its

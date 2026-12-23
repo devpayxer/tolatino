@@ -9,7 +9,7 @@ import { liberarSoporteDrive } from "@/lib/drive-liberar";
 import { nuevosLimitesDrive, type LimitesDrive } from "@/lib/drive-dinero";
 import { cancelarEntregaDriveStaff, mandarDriveStaff, recobrosDeStaff } from "@/lib/drive-staff";
 import { anularCargaDrive, conciliarDriveOtraVez, notaDriveDif, subirReporteDrive, type AccionCarga, type AccionDif } from "@/lib/drive-conciliacion";
-import { antesDeCancelarEquipo, cancelarAceptadoEquipo } from "@/lib/pedido-cancelar";
+import { antesDeCancelarEquipo, avisarCierreSinCancelar, cancelarAceptadoEquipo } from "@/lib/pedido-cancelar";
 import { textoPanelCancelar } from "@/lib/devolucion-cancelar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { idioma } from "@/lib/idioma";
@@ -73,6 +73,7 @@ export async function driveCancelar(opId: string, conPedido: boolean, motivo: st
   if (ajeno) return { ok: false, mensaje: E2(ajeno.es, ajeno.en) };
   const r = await cancelarEntregaDriveStaff(s, { opId: op, cancelaPedido: conPedido === true, motivo: m.slice(0, 200) });
   const c = P?.ok && (r.ok || !("soporte" in r && r.soporte)) ? await cancelarAceptadoEquipo(s, { numero: P.numero, motivo: "otro", interno: m.slice(0, 200) }) : null;
+  if (P?.ok && !c?.ok) await avisarCierreSinCancelar(op).catch(() => undefined); // A-1 · el barrido la repite si esta no sale
   listo();
   if (c?.ok) { const d = textoPanelCancelar(c.devolucion); return { ok: true, mensaje: E2(`Cancelada en DoorDash y el pedido también. ${d.es} Quedó en la auditoría.`, `Canceled at DoorDash and the order too. ${d.en} It's in the audit log.`) }; }
   if (!r.ok) return { ok: false, mensaje: es ? r.msg.es : r.msg.en };

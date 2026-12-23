@@ -144,6 +144,7 @@ export type ClaveConfig =
   // 9w-6 · llamada con número oculto: el intento, los límites y los Costos (0273)
   | "llamada_intento_seg" | "llamada_max_tramo" | "llamada_rafaga_10min" | "llamada_max_min" | "llamada_sin_intento_dia" | "llamada_sin_intento_hora_total" | "llamada_sin_intento_dia_total" | "llamada_sin_intento_parte_mes" | "llamada_costo_min_mils" | "llamada_numero_mes_cents" | "llamada_tope_mes_cents"
   | "llamada_pin_intentos" | "despacho_espera_corre_max_min"   // 9w-12o1
+  | "nadie_llamada_min_seg" | "nadie_llamada_separa_seg"   // A-1 · «Nadie abre»: cuándo cuenta una llamada (0565; los lee la base)
   // 9w-12h2 · el tope de los SMS con el link de la otra persona de un Mandao, por persona y por número (0289; los cuenta la base: mandao_link_cupo)
   | "mandao_sms_persona_dia" | "mandao_sms_destino_dia" | "mandao_sms_destino_semana"
   // 9w-12i1 · la geocerca de los pasos del viaje, cuán fresco es el punto y los mensajes fijos del repartidor por viaje (0290: los pide la base)

@@ -8,6 +8,7 @@ import { esSuNegocio, esSuPersona } from "./su-persona";
 import { cancelarDriveConPedidoNegocio, cerrarCierreNegocio, turnoDelPedido } from "./drive-staff";
 import { devolver as devolverInventario } from "./pedidos";
 import { devolverInventarioMercado, dineroDelCancelado, DISPUTA_VIVA, porDevolverCancelado } from "./mercado";
+import { CON_DOORDASH_SQL } from "./entrega-tarde-comun";
 import { hayAcceso, ponerAcceso, qAcceso, type Acceso } from "@/lib/acceso-db";
 import type { PoolClient } from "pg";
 
@@ -47,18 +48,21 @@ const ETAPAS = ["accepted", "preparing", "ready"];
 const CANCELANDO: Bi = { es: "Ya se está cancelando este pedido. Espera un momento.", en: "This order is already being cancelled. Wait a moment." };
 
 type Op = { id: string; status: string; stage: string | null; mode: string; ciudad: string; uid: string; negocio: string; drv: string | null; drvUid: string | null;
-  recogido: boolean; drive: boolean; pagoApp: boolean; cx: boolean; encargo: boolean; merc: boolean; detalle: string | null; disputa: boolean; bid: string };
+  recogido: boolean; drive: boolean; llevado: boolean; pagoApp: boolean; cx: boolean; encargo: boolean; merc: boolean; detalle: string | null; disputa: boolean; bid: string };
 /* Quién cancela. El negocio, ya con su permiso (la acción del panel); el equipo, con el suyo (cancelarAceptadoEquipo) y las ciudades de su rol (vacío = todas). */
 type Quien = { k: "negocio"; id: string; negocio: string; puedeDrive: boolean } | { k: "equipo"; id: string; ciudades: string[] };
 const acceso = (q: Quien): Acceso => (q.k === "negocio" ? { negocio: q.negocio } : { equipo: q.id });
 const NUMERO = /^(?:M-)?\d{1,12}$/;
 const RECOGIDO_SQL = `exists (select 1 from delivery_codes k where k.operation_id = o.id and k.recogido_at is not null)`;
 const DRIVE_SQL = `exists (select 1 from drive_deliveries d where d.operation_id = o.id and d.status not in ('delivered', 'returned', 'cancelled', 'quote_rejected'))`;
+/* A-1 · DoorDash ya no lo tiene vivo, pero lo recogió, lo entregó o lo devolvió (la misma condición del cierre «No se pudo entregar»): el pedido se cierra con lo que
+   DoorDash reporte, aunque todavía no lo haya hecho. */
+const DRIVE_HECHO_SQL = `(${CON_DOORDASH_SQL} and not ${DRIVE_SQL})`;
 async function leerPedidoCx(q: Quien, numero: string): Promise<Op | null> {
   return (await qAcceso<Op>(acceso(q),
     `select o.id::text, o.status, o.stage, coalesce(o.mode, 'pickup') as mode, o.city_id as ciudad, o.user_id::text as uid, b.name as negocio, o.driver_id::text as drv,
             (select d.user_id::text from delivery_drivers d where d.id = o.driver_id) as "drvUid",
-            ${RECOGIDO_SQL} as recogido, ${DRIVE_SQL} as drive, exists (select 1 from payments p join disputes d on d.payment_id = p.id where p.operation_id = o.id and d.status in ${DISPUTA_VIVA}) as disputa, o.kind = 'market_order' as merc, o.status_detail as detalle, o.business_id as bid,
+            ${RECOGIDO_SQL} as recogido, ${DRIVE_SQL} as drive, ${DRIVE_HECHO_SQL} as llevado, exists (select 1 from payments p join disputes d on d.payment_id = p.id where p.operation_id = o.id and d.status in ${DISPUTA_VIVA}) as disputa, o.kind = 'market_order' as merc, o.status_detail as detalle, o.business_id as bid,
             o.pay_mode = 'app' as "pagoApp", exists (select 1 from operation_encargos e where e.operation_id = o.id) as encargo,
             case when $3::boolean then o.status = 'cancelled' and o.details ? 'cxEq' else exists (select 1 from order_business_cancellations x where x.operation_id = o.id) end as cx
        from operations o join businesses b on b.id = o.business_id
@@ -79,6 +83,7 @@ function porQueNo(o: Op, q: Quien): Bi | null {
   if (o.status !== "confirmed") return { es: "Este pedido ya no está activo.", en: "This order is no longer active." };
   if (!ETAPAS.includes(o.stage ?? "preparing") || (o.merc && !ETAPAS_MERC.includes(o.detalle ?? "preparando"))) return { es: "El pedido ya va en camino: ya no se cancela desde aquí. Escríbele al cliente o pide ayuda a To'Latino.", en: "The order is already on its way: it can't be cancelled from here. Message the client or ask To'Latino for help." };
   if (o.recogido) return { es: "Tu repartidor ya lo recogió: ya no se cancela desde aquí. Escríbele al cliente o pide ayuda a To'Latino.", en: "Your driver already picked it up: it can't be cancelled from here. Message the client or ask To'Latino for help." };
+  if (o.llevado) return { es: "DoorDash ya lo recogió o lo entregó: el pedido se cierra solo con lo que DoorDash reporte. Si hay un problema, escribe a To'Latino.", en: "DoorDash already picked it up or delivered it: the order closes on its own with what DoorDash reports. If there is a problem, contact To'Latino." };
   if (o.disputa) return q.k === "equipo" ? { es: "El cobro de este pedido tiene una disputa: se resuelve desde la disputa, no cancelando.", en: "This order's charge has a dispute: it is resolved from the dispute, not by cancelling." }
     : { es: "El cliente disputó el cobro de este pedido: lo resuelve el equipo de To'Latino.", en: "The client disputed this order's charge: the To'Latino team resolves it." };
   return null;
@@ -111,6 +116,28 @@ async function devDelCierre(o: Op, entrega: string, q: Quien, motivo: string): P
 /* La alerta refund_stuck de una cancelación del negocio: una sola por llave (money_alerts es única por tipo y sujeto). */
 async function atascada(llave: string, monto: number, p: { biz: string | null; city: string | null }, detalle: Bi) {
   await (await import("./dinero-alertas")).alertar("refund_stuck", `cancelacion:${llave}`.slice(0, 200), { monto, negocio: p.biz, ciudad: p.city, detalle }).catch(() => undefined);
+}
+/* A-1 · El cierre de DoorDash «con el pedido» ya quedó hecho (y pudo devolver) pero el pedido sigue vivo: otro cambio ganó entre los dos pasos, o el proceso murió.
+   El equipo de dinero recibe UNA alerta por pedido (money_alerts es única por tipo y sujeto) y se cierra sola cuando el pedido se cierra. Con op, solo ese y ya; sin
+   op (el barrido), los que llevan 2 minutos así. */
+export async function avisarCierreSinCancelar(op: string | null = null): Promise<void> {
+  const A = await import("./dinero-alertas"), B = new (await import("./barrido-uno")).Fallos("cierreSinCancelar");
+  const L = (await db().query<{ id: string; num: string; biz: string; ciudad: string; monto: number }>(
+    `select o.id::text, o.number as num, o.business_id as biz, o.city_id as ciudad, coalesce(sum(k.customer_refund_cents), 0)::int as monto from drive_closures k join operations o on o.id = k.operation_id
+      where k.order_cancelled and o.status = 'confirmed' and ($1::bigint is null and k.created_at between now() - interval '3 days' and now() - interval '2 minutes' or o.id = $1::bigint)
+        and not exists (select 1 from money_alerts a where a.kind = 'refund_stuck' and a.subject_id = 'cancelacion:drive-vivo-' || o.id)
+      group by o.id order by o.id limit 50`, [op])).rows;
+  await B.cada(L, (x) => `op ${x.id}`, async (x) => {
+    const num = /^\d/.test(x.num) ? `#${x.num}` : x.num, m = (x.monto / 100).toFixed(2);
+    await A.alertar("refund_stuck", `cancelacion:drive-vivo-${x.id}`, { monto: x.monto, negocio: x.biz, ciudad: x.ciudad, detalle: {
+      es: `DoorDash quedó cancelado con el pedido ${num}, pero el pedido sigue vivo (al cliente se le devuelven ${m} USD por ese cierre). Mira cómo va el pedido: cancélalo o habla con el negocio.`,
+      en: `DoorDash was cancelled together with order ${num}, but the order is still open (that closing refunds the client ${m} USD). Check the order: cancel it or contact the business.` } });
+  });
+  if (!op) for (const x of (await db().query<{ s: string }>(
+    `select a.subject_id as s from money_alerts a join operations o on o.id = entero_o_nulo(substr(a.subject_id, 24)) where a.kind = 'refund_stuck' and a.subject_id like 'cancelacion:drive-vivo-%' and o.status <> 'confirmed'
+        and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta', 'resuelta_sola', 'resuelta_a_mano') order by a.id limit 50`)).rows)
+    await B.uno(x.s, () => A.cerrarAlertaSola("refund_stuck", x.s, { es: "Cerrada sola: el pedido ya se cerró.", en: "Closed by itself: the order is now closed." }));
+  B.fin();
 }
 /* La devolución completa (o lo que falte de ella con la MISMA llave). Efectivo: nada.
    Revisión de Fable (A1) · Con el cobro capturado, la devolución se ANOTA en la misma transacción que cancela (anotarDevolucionPago, llave «pcx-<pedido>»):
@@ -228,9 +255,9 @@ async function cancelar(q: Quien, numero: string, mo: { m: string; t: string | n
       // El orden de candados del proyecto: primero los cobros (por id), después el pedido; y el estado, en otra consulta, con los dos tomados.
       await c.query(`select 1 from payments where operation_id = $1::bigint order by payments.id for update`, [o.id]);
       await c.query(`select 1 from operations o where o.id = $1::bigint for update of o`, [o.id]);
-      const z = (await c.query<{ status: string; stage: string | null; detalle: string | null; recogido: boolean; disputa: boolean; drive: boolean }>(
-        `select o.status, o.stage, o.status_detail as detalle, ${RECOGIDO_SQL} as recogido, exists (select 1 from payments p join disputes d on d.payment_id = p.id where p.operation_id = o.id and d.status in ${DISPUTA_VIVA}) as disputa, ${DRIVE_SQL} as drive from operations o where o.id = $1::bigint`, [o.id])).rows[0];
-      const p2 = z ? porQueNo({ ...o, status: z.status, stage: z.stage, detalle: z.detalle, recogido: z.recogido, disputa: z.disputa }, q) ?? (z.drive ? DRIVE_VIVO : null) : { es: "Ese pedido no existe.", en: "That order does not exist." };
+      const z = (await c.query<{ status: string; stage: string | null; detalle: string | null; recogido: boolean; disputa: boolean; drive: boolean; llevado: boolean }>(
+        `select o.status, o.stage, o.status_detail as detalle, ${RECOGIDO_SQL} as recogido, exists (select 1 from payments p join disputes d on d.payment_id = p.id where p.operation_id = o.id and d.status in ${DISPUTA_VIVA}) as disputa, ${DRIVE_SQL} as drive, ${DRIVE_HECHO_SQL} as llevado from operations o where o.id = $1::bigint`, [o.id])).rows[0];
+      const p2 = z ? porQueNo({ ...o, status: z.status, stage: z.stage, detalle: z.detalle, recogido: z.recogido, llevado: z.llevado, disputa: z.disputa }, q) ?? (z.drive ? DRIVE_VIVO : null) : { es: "Ese pedido no existe.", en: "That order does not exist." };
       if (p2) return p2;
       // M4 · «Tenía DoorDash»: el viaje vivo, o el que ESTE negocio ya canceló con el pedido (un reintento después de cancelar el viaje: ya no está vivo).
       if (q.k === "negocio") {
@@ -265,6 +292,7 @@ async function cancelar(q: Quien, numero: string, mo: { m: string; t: string | n
         [q.id, o.id, o.ciudad, JSON.stringify({ pedido: ref, estado: z!.stage ?? "preparing" }), JSON.stringify({ pedido: ref, estado: "cancelado", motivo: mo.m, texto: mo.t, doordash: o.drive, repartidor: !!o.drv }), m.es]);
       return null;
     });
+    if (hecho) await avisarCierreSinCancelar(o.id);
     if (hecho) return { ok: false, msg: hecho };
     const sa = sinAnotar as { pid: string; falta: number; msg: Bi } | null;
     if (sa) await atascada(`pcx-${o.id}`, sa.falta, { biz: o.bid, city: o.ciudad }, {

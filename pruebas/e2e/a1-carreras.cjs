@@ -49,7 +49,7 @@ const MER = cargar('apps/web/lib/mercado.ts', { './partes-vivas': PV, './visible
   './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': D, './menu': MENU, './pagos/pasarela': { pasarela: P }, './pagos/verificacion': { bancoPide: () => null, pideVerificar: () => null }, './pedir': PEDIR,
   './avisos': avisos, './dinero-alertas': alertas, './margenes': MARG, './drive-despacho': { driveVivo: async () => false } });
 const auditar = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, reason) values ('staff', $1, $2, $3, $4, $5, $6)`, [a.actor, a.action, a.targetKind, a.targetId, a.city, a.reason]);
-const CX = cargar('apps/web/lib/pedido-cancelar.ts', { './db': D, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './pedido-cancelar-comun': cargar('apps/web/lib/pedido-cancelar-comun.ts', { './encargo-no-entregado-comun': comunEnc }),
+const CX = cargar('apps/web/lib/pedido-cancelar.ts', { './entrega-tarde-comun': cargar('apps/web/lib/entrega-tarde-comun.ts', { './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts') }), './db': D, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './pedido-cancelar-comun': cargar('apps/web/lib/pedido-cancelar-comun.ts', { './encargo-no-entregado-comun': comunEnc }),
   './drive-staff': cargar('apps/web/lib/drive-staff.ts', { './admin': { auditar }, './db': D, './drive-despacho': {}, './drive-dinero': {} }), './pedidos': { devolver: async () => undefined }, './dinero-alertas': alertas, './avisos': avisos, './mercado': MER,
   './admin': { auditar }, './su-persona': cargar('apps/web/lib/su-persona.ts') });
 // Pieza 4 · «No se pudo entregar» y el repartidor, con los mismos cobros, avisos y mercado de arriba.
@@ -276,8 +276,8 @@ async function limpiar() {
     const sale = async (kind, o = {}) => { const m = { kind, ...(await pedido({ kind, modo: 'delivery', etapa: 'on_the_way', detalle: 'camino', driver: DV, flete: 300, full: 3300, ...o })) };
       await db.query(`insert into operation_events (operation_id, kind, actor, actor_id, note, at) values ($1::bigint, 'driver_arrived', 'member', $2, '{}', now() - interval '6 minutes')`, [m.op, RP]);
       await D.tx(async (c) => { await c.query('set local session_replication_role = replica');
-        await c.query(`insert into masked_calls (city_id, order_id, caller_role, caller_user, callee_role, status, provider, expires_at, created_at, pin_salt, pin_hash, claimed_at, call_ref, ended_at)
-          select 'hzl', $1::bigint, 'driver', $2, 'customer', 'missed', 'simulador', now(), now() - interval '3 minutes', md5('a'), md5('a') || md5('a'), now(), 'a1car-' || $1::text || '-' || g, now() from generate_series(1, 2) g`, [m.op, RP]); });
+        await c.query(`insert into masked_calls (city_id, order_id, caller_role, caller_user, callee_role, status, provider, expires_at, created_at, pin_salt, pin_hash, claimed_at, rang_at, call_ref, ended_at)
+          select 'hzl', $1::bigint, 'driver', $2, 'customer', 'missed', 'simulador', now(), now() - interval '4 minutes', md5('a'), md5('a') || md5('a'), now() - g * interval '100 seconds', now() - g * interval '100 seconds', 'a1car-' || $1::text || '-' || g, now() - g * interval '100 seconds' + interval '25 seconds' from generate_series(2, 1, -1) g`, [m.op, RP]); });
       const f = (await q1(`insert into media (owner_kind, owner_id, url, uploaded_by, private) values ('delivery', $1, $2, $3, true) returning id::text`, [m.op, `/api/entrega/foto/a1-${crypto.randomUUID()}`, RP])).id;
       await db.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'driver_nobody', 'member', $2, $3::jsonb)`, [m.op, RP, JSON.stringify({ es: 'a1', en: 'a1', foto: f })]);
       if (o.cobrado) await cobra(m); return m; };

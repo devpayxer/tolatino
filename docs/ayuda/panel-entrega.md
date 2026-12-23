@@ -50,7 +50,7 @@ En el detalle de un pedido **en camino** que lleva tu equipo sale **No se pudo e
 | **Mercado** | Vuelve todo | Vuelve todo menos el envío y la propina |
 | **Envío de una tienda** | Vuelve todo | No existe |
 
-- **Nadie lo recibió** se enciende cuando tu repartidor esperó **5 minutos** desde que llegó, llamó **2 veces** al cliente desde la app y dejó la foto de la puerta.
+- **Nadie lo recibió** se enciende cuando tu repartidor esperó **5 minutos** desde que llegó, llamó **2 veces** al cliente desde la app (que contesten o que suene al menos 20 segundos, con 1 minuto entre una y otra) y dejó la foto de la puerta.
   Si falta algo, la pantalla dice qué. Sin eso (o si lo llevas tú, sin la app del repartidor), usa **No pudimos llevarlo**.
 - **Quién puede:** el dueño, quien tiene todo el panel, o quien tiene **Hoy y pedidos** y además **Cobros**.
 - El pedido queda cancelado y no se puede deshacer. Queda anotado quién lo dijo y por qué, y el cliente recibe el aviso con lo que pasó con su dinero.
@@ -155,7 +155,7 @@ On the detail of an order **on its way** with your team you see **Could not deli
 | **Market** | Everything goes back | Everything except the delivery fee and the tip |
 | **Store shipment** | Everything goes back | Does not exist |
 
-- **Nobody received it** turns on when your driver waited **5 minutes** after arriving, called the customer **2 times** from the app and left the photo of the door. If
+- **Nobody received it** turns on when your driver waited **5 minutes** after arriving, called the customer **2 times** from the app (answered, or ringing for at least 20 seconds, 1 minute apart) and left the photo of the door. If
   something is missing, the screen says what. Without that (or if you deliver it yourself, without the driver app), use **We could not deliver it**.
 - **Who can:** the owner, someone with the whole dashboard, or someone with **Today and orders** plus **Payouts**.
 - The order is cancelled and it cannot be undone. Who said so and why is recorded, and the customer gets the notice with what happened to their money.

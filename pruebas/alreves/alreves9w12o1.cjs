@@ -95,7 +95,7 @@ const casos = [
   // Revisión de Sonnet: la base entera, no solo lib/llamada.ts.
   ['llamadaPinSinVerificar', 'la llamada_tomar vieja toma intentos con PIN', MIG, 'and m.provider = p_provider and m.pin_hash is null order by', 'and m.provider = p_provider order by', true],
   ['llamadaPinSinVerificar', 'otra función de la base puentea sin el PIN', MIG, "with u as (update masked_calls set status = 'blocked', end_reason = 'colgo_pin' where", "with u as (update masked_calls set status = 'bridging', end_reason = 'colgo_pin' where", true],
-  ['llamadaPinSinVerificar', 'los intentos del PIN pueden bajar', MIG6, 'new.pin_tries <> old.pin_tries + 1', 'new.pin_tries > old.pin_tries + 1', true],
+  ['llamadaPinSinVerificar', 'los intentos del PIN pueden bajar', 'packages/db/migrations/0565_llamada_que_sono.sql', 'new.pin_tries <> old.pin_tries + 1', 'new.pin_tries > old.pin_tries + 1', true],
   ['llamadaPinSinVerificar', 'control: otro comentario en la migración', MIG, 'Con «A» validado sigue como hoy.', 'Con «A» validado, como hoy.', false],
   // La ida corrida.
   ['idaCorridaSeAvisa', 'la espera no queda anotada', MIG, 'on conflict on constraint delivery_leg_waits_pkey do nothing;', 'on conflict do nothing;', true],
