@@ -214,6 +214,38 @@ Dónde: /entrar paso 5, computadora, EN, vecino nuevo 5705558802. Pasos: bienven
 
 **Comprobación:** Comprobado: vecinos.ts:312 no pasa el idioma.
 
+## Tarjetas, apelaciones y encuestas
+
+### TAR-1 · Una tarjeta ya QUITADA se puede seguir cobrando desde una pantalla de pago abierta · se nota
+
+Dónde: /eventos/pagar/{apartado} + /cuenta/pagos (dos pestañas), teléfono, ES, vecino 5705550611. Pasos: 1) llegar a pagar con «Visa ·· 4242» preseleccionada 2) en otra pestaña, Mi cuenta › Pagos › Quitar 4242 (confirmar) 3) volver a la primera y «Pagar $15». Se ve: cobra y entrega boletos (payments 142 y 143 captured con la tarjeta removed, órdenes B-9415 y B-9416); el recibo/movimientos dicen VISA ·· 4242. Debería verse: «Esa tarjeta ya no está: elige otra», sin cobro (la ayuda pagar-con-tarjeta: «Deja de salir al pagar»). OJO: medido con el simulador; con Stripe la tarjeta se desliga (detach) y probablemente Stripe la rechace con un mensaje de «tu banco», no verificado. Código: apps/web/lib/boletos.ts:419-470. Repetido: dos compras.
+
+**Comprobación:** Comprobado en código: `pagarBoletos` no vuelve a mirar que la tarjeta siga guardada; Pro, Patrocinio y Mandao sí lo hacen antes de cobrar. Con Stripe de verdad no está probado.
+
+### TAR-3 · Apelación ACEPTADA: el aviso «Tenías razón» lleva a «No encontramos este aviso» · se nota
+
+Dónde: /avisos (campana) › «Revisamos tu apelación» → /cuenta/moderacion?k=…&id=…, teléfono, ES, vecino 5705550612. Pasos: 1) el equipo oculta una publicación o sanciona 2) apelar 3) otra persona del equipo «Levantar» 4) tocar el aviso. Se ve: «No encontramos este aviso · Puede que ya se vea otra vez o que la sanción ya terminó.» (en la lista «Apelaciones decididas» sí sale, pero sin poder abrirla). También pasa con el aviso viejo «Recibiste una sanción». Debería verse: la apelación con «Tenías razón: lo devolvimos.» (la pantalla ya tiene ese estado y nunca se alcanza) y «Ver dónde estaba». Código: apps/web/lib/apelaciones.ts:90-119 (FILAS solo trae hidden / lifted_at is null; lo aceptado desaparece de avisoDe). Repetido: tres apelaciones aceptadas (AP-106 y AP-107 sanciones, AP-108 publicación).
+
+**Comprobación:** Comprobado en apelaciones.ts: la lista solo trae lo que sigue oculto y las sanciones sin levantar, así que lo aceptado deja de existir para el aviso.
+
+### TAR-4 · En inglés, el motivo de plantilla del equipo sale en español («We hid your post: Venta, spam o cadena») · se nota
+
+Dónde: /cuenta/moderacion (lista, ficha y «Decided appeals»), computadora, EN, vecino 5705550612. Pasos: el equipo oculta/decide con una plantilla; abrir los avisos en inglés. Se ve: motivo y respuesta de plantilla en español («Venta, spam o cadena», «Tenía razón: no rompe las reglas», «El contexto lo justifica»). Debería verse: la plantilla en el idioma de la persona (regla 7; las plantillas son fijas). Código probable: apps/web/lib/apelaciones.ts (hidden_reason/decision_reason se guardan como texto en español). Repetido: lista y dos fichas/filas en EN.
+
+**Comprobación:** Comprobado: las plantillas tienen los dos idiomas en admin/ColasComunidad.tsx:23, pero se guarda un solo texto.
+
+### TAR-5 · Encuesta con un voto dice «1 VOTOS» («1 VOTES» en inglés) · menor
+
+Dónde: /comunidad/p/{id} y tarjetas del muro, teléfono, ES, vecino 5705550611. Pasos: encuesta sin votos, votar. Se ve: «1 VOTOS · CIERRA EN 24 H · TU VOTO NO SE CAMBIA». Debería verse: «1 VOTO». Código: apps/web/app/(app)/comunidad/Tarjeta.tsx:114 (sin singular). Repetido: tras votar y en una segunda carga.
+
+**Comprobación:** Comprobado en Tarjeta.tsx:114.
+
+### TAR-6 · Mi cuenta › Vecinos: al cambiar de pestaña, «Bloqueados y silenciados» sale vacía aunque haya gente · se nota
+
+Dónde: /cuenta/vecinos, teléfono, ES, vecino 5705550611. Pasos: 1) silenciar a un vecino (menú de su publicación) 2) Mi cuenta › Vecinos 3) tocar la pestaña «Bloqueados y silenciados». Se ve: «No has bloqueado ni silenciado a nadie» (no se puede deshacer). Recargando /cuenta/vecinos?l=bloqueados sí sale «Altagracia N. · SILENCIADO · Quitar silencio». Debería verse: la lista al tocar la pestaña. Igual cabe en «Seguidores»/«Siguiendo» (muestran la lista de la pestaña anterior). Código: apps/web/app/(app)/cuenta/vecinos/Vecinos.tsx:22 (`useState(d?.items)` no se resincroniza al cambiar ?l=; falta key={l} o efecto). Repetido: dos veces por la pestaña (con 3 s de espera); dos cargas directas sí la muestran.
+
+**Comprobación:** Comprobado: la página pinta el mismo componente sin `key`, y `useState(d?.items)` no se renueva al cambiar de pestaña.
+
 ## Buscador, inglés y Centro de ayuda
 
 Comprobados sobre lo servido y en el código por quien los encontró; falta la segunda mirada de otro modelo.
