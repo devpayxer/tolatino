@@ -652,27 +652,28 @@ const PLAN_CAMINO_REVISA: Bi = { es: "Hay un cobro de tu plan sin respuesta de S
    - duda: una pasó su hora sin marcar, o espera un cambio  - sin_dar: ninguna se dio.   vivas: las que siguen abiertas.
    Se llama con el candado de las citas del negocio (cita:<negocio>), que va antes que el del plan. Guardián parteQueSeVa. */
 type DelCobro = { pid: string; sub: string; plan: string; uid: string; monto: number; biz: string; city: string; que: "hecha" | "en_curso" | "disputa" | "devuelto" | "duda" | "sin_dar"; vivas: string[] };
-/* Las citas del plan $NUM con el día de la primera de su cadena de reposiciones. */
-const VISITAS_DEL_PLAN = (num: string, tz: string) => `(with recursive k as (
-     select v.id, v.status, v.status_detail, v.scheduled_at, (v.scheduled_at at time zone ${tz})::date as dia, v.details->>'repone' as de, 0 as n from operations v where v.kind = 'appointment' and v.details->>'plan' = ${num}
-     union all select k.id, k.status, k.status_detail, k.scheduled_at, (a.scheduled_at at time zone ${tz})::date, a.details->>'repone', k.n + 1 from k join operations a on a.number = k.de and a.kind = 'appointment' and a.details->>'plan' = ${num} where k.n < 20)
+/* Sobre s (id, op, num, tz: el plan y la hora de su ciudad). Las citas de ese plan con el día de la primera de su cadena de reposiciones. */
+const VISITAS_DEL_PLAN = `(with recursive k as (
+     select v.id, v.status, v.status_detail, v.scheduled_at, (v.scheduled_at at time zone s.tz)::date as dia, v.details->>'repone' as de, 0 as n from operations v where v.kind = 'appointment' and v.details->>'plan' = s.num
+     union all select k.id, k.status, k.status_detail, k.scheduled_at, (a.scheduled_at at time zone s.tz)::date, a.details->>'repone', k.n + 1 from k join operations a on a.number = k.de and a.kind = 'appointment' and a.details->>'plan' = s.num where k.n < 20)
    select distinct on (id) id, status, status_detail, scheduled_at, dia from k order by id, n desc)`;
-/* Los cobros aplicados del plan ${op}, cada uno con el día en que empieza su período. */
-const COBROS_DEL_PLAN = (sub: string, op: string, tz: string) => `(select p.id, p.seq, p.amount_cents, p.refunded_cents, coalesce((q.detail->>'next')::date, (p.captured_at at time zone ${tz})::date) as desde
-     from payments p left join offsession_charges q on q.kind = 'plan' and q.ref_id = ${sub}::text and q.stripe_pi = p.stripe_payment_intent
-    where p.operation_id = ${op} and p.kind = 'plan' and p.status in ('captured', 'partially_refunded', 'refunded')
+/* Sus cobros aplicados, cada uno con el día en que empieza su período. */
+const COBROS_DEL_PLAN = `(select p.id, p.seq, p.amount_cents, p.refunded_cents, coalesce((q.detail->>'next')::date, (p.captured_at at time zone s.tz)::date) as desde
+     from payments p left join offsession_charges q on q.kind = 'plan' and q.ref_id = s.id::text and q.stripe_pi = p.stripe_payment_intent
+    where p.operation_id = s.op and p.kind = 'plan' and p.status in ('captured', 'partially_refunded', 'refunded')
       and not exists (select 1 from money_alerts m where m.kind = 'offsession_unapplied' and m.subject_id = q.idem_key))`;
-async function visitaDelCobro(c: Pick<PoolClient, "query">, pid: string): Promise<DelCobro | null> {
+async function visitaDelCobro(c: PoolClient, pid: string): Promise<DelCobro | null> {
+  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "planes" }); // los cobros tienen RLS
   const r = (await c.query<Omit<DelCobro, "que" | "vivas"> & { hecha: boolean; en_curso: boolean; duda: boolean; disputa: boolean; vivas: string[] | null }>(
     `with s as (select s.id, s.operation_id as op, s.next_charge_on as cobro, s.business_id as biz, s.city_id as city, s.user_id as uid, o.number as num, ci.timezone as tz
                   from payments x join plan_subscriptions s on s.operation_id = x.operation_id join operations o on o.id = s.operation_id join cities ci on ci.id = s.city_id where x.id = $1::bigint and x.kind = 'plan')
      select p.id::text as pid, s.id::text as sub, s.num as plan, s.uid::text as uid, p.amount_cents - p.refunded_cents as monto, s.biz, s.city, coalesce(v.hecha, false) as hecha, coalesce(v.en_curso, false) as en_curso, coalesce(v.duda, false) as duda, v.vivas,
             exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted')) as disputa
-       from s join lateral ${COBROS_DEL_PLAN("s.id", "s.op", "s.tz")} p on p.id = $1::bigint
-       left join lateral (select min(z.desde) as dia from ${COBROS_DEL_PLAN("s.id", "s.op", "s.tz")} z where z.desde > p.desde) sig on true
+       from s join lateral ${COBROS_DEL_PLAN} p on p.id = $1::bigint
+       left join lateral (select min(z.desde) as dia from ${COBROS_DEL_PLAN} z where z.desde > p.desde) sig on true
        left join lateral (select bool_or(v.status = 'done') as hecha, bool_or(v.status = 'confirmed' and coalesce(v.status_detail, '') <> '') as en_curso, bool_or(v.scheduled_at <= now() or v.status = 'change_proposed') as duda,
                                  array_agg(v.id::text) filter (where v.status <> 'done') as vivas
-                            from ${VISITAS_DEL_PLAN("s.num", "s.tz")} v where v.status in ('pending', 'confirmed', 'change_proposed', 'done') and v.dia >= p.desde and v.dia < coalesce(sig.dia, s.cobro, 'infinity'::date)) v on true`, [pid])).rows[0];
+                            from ${VISITAS_DEL_PLAN} v where v.status in ('pending', 'confirmed', 'change_proposed', 'done') and v.dia >= p.desde and v.dia < coalesce(sig.dia, s.cobro, 'infinity'::date)) v on true`, [pid])).rows[0];
   if (!r) return null;
   const que = r.monto <= 0 ? "devuelto" : r.hecha ? "hecha" : r.disputa ? "disputa" : r.en_curso ? "en_curso" : r.duda ? "duda" : "sin_dar";
   return { pid: r.pid, sub: r.sub, plan: r.plan, uid: r.uid, monto: r.monto, biz: r.biz, city: r.city, que, vivas: r.vivas ?? [] };
@@ -683,8 +684,9 @@ const llaveVisita = (x: { sub: string; pid: string }) => `plan-cx-${x.sub}-${x.p
    vivo, null: cancelar es como siempre. revisar: hay una visita cuya hora ya pasó y nadie cerró: no se sabe si se dio y lo decide el equipo. Con una disputa, el banco. */
 async function visitaSinDar(c: PoolClient, subId: string): Promise<{ pid: string; monto: number; biz: string; city: string; revisar: boolean } | null> {
   const p = (await c.query<{ pid: string }>(
-    `select p.id::text as pid from plan_subscriptions s join cities ci on ci.id = s.city_id join lateral (select z.id from ${COBROS_DEL_PLAN("s.id", "s.operation_id", "ci.timezone")} z order by z.seq desc, z.id desc limit 1) p on true
-      where s.id = $1::bigint and s.charges_ok > 0 and s.next_visit_on < s.next_charge_on and negocio_se_fue(s.business_id)`, [subId])).rows[0];
+    `with s as (select s.id, s.operation_id as op, ci.timezone as tz from plan_subscriptions s join cities ci on ci.id = s.city_id
+                 where s.id = $1::bigint and s.charges_ok > 0 and s.next_visit_on < s.next_charge_on and negocio_se_fue(s.business_id))
+     select p.id::text as pid from s join lateral (select z.id from ${COBROS_DEL_PLAN} z order by z.seq desc, z.id desc limit 1) p on true`, [subId])).rows[0];
   const r = p ? await visitaDelCobro(c, p.pid) : null;
   return r && (r.que === "sin_dar" || r.que === "duda") ? { pid: r.pid, monto: r.monto, biz: r.biz, city: r.city, revisar: r.que === "duda" } : null;
 }
@@ -703,15 +705,19 @@ export async function barrerVisitasSinDar(): Promise<void> {
   const U = await import("./barrido-uno"), B = new U.Fallos("planesSinDar");
   await U.porTandas(B, 50, async (vistos) => (await db().query<{ id: string; numero: string }>(VISITAS_IDAS, [vistos])).rows, (x) => x.numero, (x) => visitaSinMarcar(x.id), { clave: (x) => x.id });
   // Lo que se devolvió y su aviso no llegó a salir (el proceso se cortó): se repite con su llave.
-  await B.cada((await db().query<{ id: string; numero: string }>(`select o.id::text, o.number as numero from operations o where o.cancel_reason in ('ya_no_disponible', 'plan_no_dada') and o.cancel_reason = 'plan_no_dada' and o.cancelled_at > now() - interval '1 day'
-      and o.cancelled_at < now() - interval '1 minute' and not exists (select 1 from notifications a where a.tpl = 'plan_visita_dev' and a.ref_id = o.number) order by o.cancelled_at, o.id limit 200`)).rows, (x) => x.numero, (x) => avisarNoDada(x.id));
+  await B.cada((await db().query<{ id: string; numero: string }>(`select o.id::text, o.number as numero from operations o where o.kind = 'appointment' and o.cancel_reason in ('ya_no_disponible', 'plan_no_dada') and o.cancel_reason = 'plan_no_dada' and o.cancelled_at > now() - interval '1 day'
+      and o.cancelled_at < now() - interval '1 minute' and not exists (select 1 from notifications a where a.tpl = 'plan_visita_dev' and a.ref_kind = 'appointment' and a.ref_id = o.number) order by o.cancelled_at, o.id limit 200`)).rows, (x) => x.numero, (x) => avisarNoDada(x.id));
   B.fin();
 }
 /* El cobro que pagó esa visita, o null si nadie la pagó todavía. */
-const cobroDeVisita = async (c: Pick<PoolClient, "query">, id: string) => (await c.query<{ pid: string; biz: string }>(
-  `select p.id::text as pid, v.business_id as biz from operations v join operations o on o.number = v.details->>'plan' and o.kind = 'plan' join plan_subscriptions s on s.operation_id = o.id join cities ci on ci.id = s.city_id
-     join lateral (select k.dia from ${VISITAS_DEL_PLAN("o.number", "ci.timezone")} k where k.id = v.id) d on true
-     join lateral (select z.id from ${COBROS_DEL_PLAN("s.id", "s.operation_id", "ci.timezone")} z where z.desde <= d.dia order by z.desde desc, z.id desc limit 1) p on true where v.id = $1::bigint`, [id])).rows[0] ?? null;
+async function cobroDeVisita(c: PoolClient, id: string): Promise<{ pid: string; biz: string } | null> {
+  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "planes" });
+  return (await c.query<{ pid: string; biz: string }>(
+  `with s as (select s.id, s.operation_id as op, o.number as num, ci.timezone as tz, v.id as visita, v.business_id as biz
+                from operations v join operations o on o.number = v.details->>'plan' and o.kind = 'plan' join plan_subscriptions s on s.operation_id = o.id join cities ci on ci.id = s.city_id where v.id = $1::bigint)
+   select p.id::text as pid, s.biz from s join lateral (select k.dia from ${VISITAS_DEL_PLAN} k where k.id = s.visita) d on true
+     join lateral (select z.id from ${COBROS_DEL_PLAN} z where z.desde <= d.dia order by z.desde desc, z.id desc limit 1) p on true`, [id])).rows[0] ?? null;
+}
 /* Una visita: se avisa, se espera o se cierra. La llaman dos barridos a la vez sin problema: el candado y el estado releído dejan pasar a uno. */
 export async function visitaSinMarcar(id: string): Promise<"nada" | "espera" | "devuelta" | "equipo"> {
   const r = await tx(async (c): Promise<{ que: "nada" | "espera" } | { que: "devuelta"; dev: string } | { que: "equipo"; x: DelCobro; numero: string }> => {

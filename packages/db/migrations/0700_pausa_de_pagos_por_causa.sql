@@ -43,8 +43,8 @@ drop trigger if exists member_payout_accounts_quien on member_payout_accounts;
 create trigger member_payout_accounts_quien before update on member_payout_accounts for each row execute function member_payout_accounts_quien();
 
 -- Las cuentas del negocio quedan como dicen sus causas. El candado va primero y en su propia sentencia: quien espera ve ya la causa que el otro abrió o cerró.
-create or replace function pausa_pagos_aplicar(p_negocio text) returns void language plpgsql security definer set search_path = public, pg_temp as $$
-declare h payout_holds;
+create or replace function payout_holds_aplicar() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+declare h payout_holds; p_negocio text := new.business_id;
 begin
   perform pg_advisory_xact_lock(hashtextextended('pausa-pagos:' || p_negocio, 0));
   select * into h from payout_holds where business_id = p_negocio and released_at is null order by (cause = 'equipo') desc, id limit 1;
@@ -52,9 +52,8 @@ begin
    where business_id = p_negocio and payouts_paused is distinct from (h.id is not null);
   update member_payout_accounts set payouts_paused = h.id is not null, payouts_sync_at = now(), updated_at = now()
    where business_id = p_negocio and payouts_paused is distinct from (h.id is not null);
+  return null;
 end $$;
-create or replace function payout_holds_aplicar() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
-begin perform pausa_pagos_aplicar(new.business_id); return null; end $$;
 drop trigger if exists payout_holds_aplicar on payout_holds;
 create trigger payout_holds_aplicar after insert or update of released_at on payout_holds for each row execute function payout_holds_aplicar();
 
@@ -83,7 +82,7 @@ end $$;
 drop trigger if exists businesses_pausa_pagos on businesses;
 create trigger businesses_pausa_pagos after update of status on businesses for each row when (old.status is distinct from new.status) execute function businesses_pausa_pagos();
 
--- La pausa escrita directo en la cuenta (la app anterior, durante el cambio de versión) es la causa 'equipo'. La que escribe pausa_pagos_aplicar llega aquí desde otro disparador.
+-- La pausa escrita directo en la cuenta (la app anterior, durante el cambio de versión) es la causa 'equipo'. La que escribe payout_holds_aplicar llega aquí desde otro disparador.
 create or replace function stripe_accounts_pausa_directa() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if pg_trigger_depth() > 1 then return null; end if;
@@ -94,7 +93,7 @@ begin
     on conflict (business_id, cause) where released_at is null do nothing;
   else
     update payout_holds set released_at = greatest(now(), held_at) where business_id = new.business_id and cause = 'equipo' and released_at is null;
-    perform pausa_pagos_aplicar(new.business_id);
+    update payout_holds set released_at = released_at where business_id = new.business_id and released_at is null; -- si queda otra causa abierta, la pausa vuelve a ponerse
   end if;
   return null;
 end $$;
@@ -127,6 +126,7 @@ insert into payout_holds (business_id, cause, reason, held_by, held_at)
   select b.id, 'suspension', left(b.status_reason, 500), b.status_by, coalesce(b.status_at, now()) from businesses b where b.status = 'suspended'
   on conflict (business_id, cause) where released_at is null do nothing;
 
-revoke execute on function pausa_pagos_aplicar(text), payout_holds_aplicar(), businesses_pausa_pagos(), stripe_accounts_pausa_directa(), cuenta_nace_con_pausa() from public;
+alter function payout_holds_fija() security definer set search_path = public, pg_temp;
+revoke execute on function payout_holds_aplicar(), payout_holds_fija(), businesses_pausa_pagos(), stripe_accounts_pausa_directa(), cuenta_nace_con_pausa() from public;
 select tolatino_privilegios();
 commit;

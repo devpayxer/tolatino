@@ -47,7 +47,8 @@ export async function registrarPayout(cuenta: string, o: Record<string, unknown>
   // transacción de quien llama (si aún no declara a nadie: nunca cambia otra declaración) o en una propia.
   if (!c) return txAcceso({ sistema: "stripe" }, (k) => registrarPayout(cuenta, o, k));
   if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "stripe" });
-  const escrito = !!(await (c ?? db()).query(
+  if (estado === "pending" || estado === "in_transit") await avisarPagoEnPausa(c, id, cuenta, Math.max(0, Math.round(Number(o.amount ?? 0))));
+  return !!(await (c ?? db()).query(
     `insert into payouts (stripe_payout_id, stripe_account_id, business_id, city_id, amount_cents, status, arrival_date, failure_code)
      select $1::text, $2::text, a.business_id, coalesce(b.city_id, r.city_id), $3::int, $4::text, $5::date, $6::text from (select 1) x
        left join stripe_accounts a on a.stripe_account_id = $2::text left join businesses b on b.id = a.business_id
@@ -58,8 +59,6 @@ export async function registrarPayout(cuenta: string, o: Record<string, unknown>
                                                                 when payouts.status = 'paid' and excluded.status <> 'failed' then payouts.status else excluded.status end,
        arrival_date = coalesce(excluded.arrival_date, payouts.arrival_date), failure_code = coalesce(excluded.failure_code, payouts.failure_code)`,
     [id, cuenta, Math.max(0, Math.round(Number(o.amount ?? 0))), estado, llega, o.failure_code ? String(o.failure_code).slice(0, 60) : null])).rowCount;
-  if (estado === "pending" || estado === "in_transit") await avisarPagoEnPausa(c, id, cuenta, Math.max(0, Math.round(Number(o.amount ?? 0))));
-  return escrito;
 }
 /* 23 dic (0700) · Un pago al banco que nace con la cuenta en pausa y Stripe ya enterado (sin marca) no debería existir: el equipo de dinero lo revisa. Una alerta por pago. */
 async function avisarPagoEnPausa(c: PoolClient, po: string, cuenta: string, monto: number): Promise<void> {
