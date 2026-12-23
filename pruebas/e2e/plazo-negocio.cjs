@@ -99,7 +99,18 @@ const TZ = 'America/New_York', BIZ = 'plz-prueba-' + Date.now().toString(36);
     await deCita('las horas salen de la política del negocio (2 de fábrica)', '2027-01-06 21:00', '2027-01-19 15:00', '2027-01-06 21:00', '2027-01-07 10:00', 'vence');
     await q(`insert into booking_policies (business_id, expires_h) values ($1, 5) on conflict (business_id) do update set expires_h = 5`, [BIZ]);
     await deCita('y si puso 5, son 5', '2027-01-06 21:00', '2027-01-19 15:00', '2027-01-06 21:00', '2027-01-07 13:00', 'vence');
-    await q('update booking_policies set expires_h = 2 where business_id = $1', [BIZ]);
+    // Regla 5 · 24 h o más: esas horas de reloj desde que se pidió y, si es más tarde, 4 con el local abierto.
+    const pol = (h) => q(`insert into booking_policies (business_id, expires_h) values ($1, $2) on conflict (business_id) do update set expires_h = $2`, [BIZ, h]);
+    const LEJOS = '2027-01-28 15:00'; await pol(48);
+    await deCita('48 h pedidas un miércoles: 48 de reloj', '2027-01-06 10:00', LEJOS, '2027-01-06 10:00', '2027-01-08 10:00', 'vence');
+    await deCita('48 h con la cita al otro día: una hora antes de la cita', '2027-01-06 10:00', '2027-01-07 15:00', '2027-01-06 10:00', '2027-01-07 14:00', 'vence');
+    await horario(Object.fromEntries([1, 2, 3, 4, 5, 6].map((d) => [d, [['08:00', '17:00']]]))); await pol(24);
+    await deCita('24 h pedidas el sábado al cerrar, domingo cerrado: el lunes, 4 h después de abrir', '2027-01-09 17:00', LEJOS, '2027-01-09 17:00', '2027-01-11 12:00', 'vence');
+    const conH = async (desde, h) => v1(`select to_char(vence at time zone '${TZ}', 'YYYY-MM-DD HH24:MI') as x, horas from plazo_cita($1, '${LEJOS}'::timestamp at time zone '${TZ}', $2::timestamp at time zone '${TZ}', $3::timestamp at time zone '${TZ}', $2::timestamp at time zone '${TZ}', $4)`, [BIZ, '2027-01-09 17:00', desde, h]);
+    let H = await conH('2027-01-11 08:00', null); ok(H.x === '2027-01-11 12:00' && H.horas === 24, `las 24 h de reloj van desde que se pidió, no desde que abre: ${H.x}`, H);
+    H = await conH('2027-01-11 08:00', 2); ok(H.x === '2027-01-11 10:00' && H.horas === 2, `una solicitud enviada con 2 h sigue con 2 aunque el negocio ahora tenga 24: ${H.x}`, H);
+    await pol(23); await deCita('23 h: con el local abierto, como las demás de menos de 24', '2027-01-11 08:00', LEJOS, '2027-01-11 08:00', '2027-01-13 13:00', 'vence');
+    await todos(['08:00', '17:00']); await pol(2);
 
     console.log('4 · Nunca nulo, infinito, cero ni pasado del tope');
     let malos = [], n = 0;
@@ -120,12 +131,25 @@ const TZ = 'America/New_York', BIZ = 'plz-prueba-' + Date.now().toString(36);
     const alConfirmar = async () => { await q('set constraints all immediate'); await q('set constraints all deferred'); };
     await todos(['00:00', '23:59']); await alConfirmar();
     const uid = (await v1(`select id from users limit 1`)).id;
-    const poner = async (o = {}) => (await v1(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, scheduled_at, sent_at, respond_by, answer_from, details, pay_mode, client_key, is_test)
-      values ('C-' || nextval('operations_appt_seq'), 'appointment', 'hzl', $1, $2, $3, $4, now() + interval '9 days', now() + $5::interval, now() + $6::interval, now() + $5::interval, '{}', 'local', gen_random_uuid(), true) returning id::text`,
-      [BIZ, uid, o.st ?? 'pending', o.detail ?? null, o.envio ?? '-1 hour', o.vence ?? '1 hour'])).id;
+    const poner = async (o = {}) => (await v1(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, scheduled_at, sent_at, respond_by, answer_from, details, pay_mode, client_key, is_test, answer_h)
+      values ('C-' || nextval('operations_appt_seq'), 'appointment', 'hzl', $1, $2, $3, $4, now() + interval '9 days', now() + $5::interval, now() + $6::interval, now() + $5::interval, '{}', 'local', gen_random_uuid(), true, $7) returning id::text`,
+      [BIZ, uid, o.st ?? 'pending', o.detail ?? null, o.envio ?? '-1 hour', o.vence ?? '1 hour', o.h === undefined ? 2 : o.h])).id;
     const lee = async (id) => v1(`select status, respond_by, answer_from, sent_at from operations where id = $1::bigint`, [id]);
     const viva = await poner(), vencida = await poner({ vence: '-1 minute' }), seg = await poner({ detail: 'seg' }), conf = await poner({ st: 'confirmed' }), casi = await poner({ envio: '-143 hours' });
     const A = Object.fromEntries(await Promise.all([viva, vencida, seg, conf, casi].map(async (id) => [id, await lee(id)])));
+    // El negocio sube su plazo a 48 h y guarda el mismo horario: lo ya enviado sigue con las horas con que se envió. De aquí en adelante todo corre con esas 48 puestas.
+    const otraVez = () => q(`select set_config('tolatino.plazos_horario', '', true)`); // la marca es de cada transacción: aquí es una sola
+    await q('savepoint subir'); await q(`insert into booking_policies (business_id, expires_h) values ($1, 48) on conflict (business_id) do update set expires_h = 48`, [BIZ]);
+    const sinH = await poner({ h: null }), B0 = await lee(sinH);
+    await otraVez(); await todos(['00:00', '23:59']); await alConfirmar();
+    const iguales = async (id) => +(await lee(id)).respond_by <= Math.max(+A[id].respond_by, +(await v1(`select vence from plazo_negocio($1, now() - interval '1 hour', 120, null, null, true)`, [BIZ])).vence);
+    ok(await iguales(viva), 'sube el plazo a 48 h y guarda el mismo horario: la ya enviada con 2 h no se alarga a 48', await lee(viva));
+    ok(+(await lee(sinH)).respond_by === +B0.sent_at + 48 * 36e5, 'una de antes, sin sus horas guardadas, usa las del negocio');
+    // La que el cliente movió: su plazo corre desde que la movió, también al alargar.
+    await q('savepoint movida'); const mov = await poner({ envio: '-5 hours' }); await q(`insert into operation_events (operation_id, kind, actor, at) values ($1::bigint, 'changed', 'user', now() - interval '10 minutes')`, [mov]);
+    await otraVez(); await todos(['00:00', '23:59']); await alConfirmar();
+    ok(+(await lee(mov)).respond_by === +(await v1(`select vence from plazo_negocio($1, now() - interval '10 minutes', 120, null, null, true)`, [BIZ])).vence, 'la que el cliente movió cuenta desde que la movió', await lee(mov));
+    await q('rollback to savepoint movida'); await otraVez();
     const DIA = (k) => (new Date(hoyCiudad() + 'T12:00:00Z').getUTCDay() + k) % 7;
     await q(`update businesses set closed_on = (now() at time zone '${TZ}')::date where id = $1`, [BIZ]); await alConfirmar();
     let V = await lee(viva);

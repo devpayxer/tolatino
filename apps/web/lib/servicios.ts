@@ -1,4 +1,5 @@
 import "server-only";
+import { valor } from "./config";
 import { db } from "./db";
 import { KINDS_INSC_RUB, PLANES } from "./inscripciones-comun";
 import { herramientaSP } from "./salud-pro";
