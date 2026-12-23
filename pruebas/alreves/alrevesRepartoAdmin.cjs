@@ -44,7 +44,7 @@ const casos = [
   ['repartoAdminPantallas', 'la lectura trae la huella del teléfono', L, 'd.display_name as repartidor, d.id::text as "repartidorId"', 'd.display_name as repartidor, u.phone_hash as h, d.id::text as "repartidorId"', true],
   ['repartoAdminPantallas', 'la lectura trae el punto del repartidor', L, 'd.display_name as repartidor, d.id::text as "repartidorId"', 'd.display_name as repartidor, d.last_geom as g, d.id::text as "repartidorId"', true],
   ['repartoAdminPantallas', 'el código del banco crudo en pantalla', V, 'falloPago(E2, p.codigo)', 'p.codigo ? p.codigo.replace(/_/g, " ") : null', true],
-  ['repartoAdminPantallas', 'la ciudad por su id en pantalla', V, 's: [ciudadDe(ciu, f.ciudad), cuandoDlv(f.creado, en)', 's: [f.ciudad, cuandoDlv(f.creado, en)', true],
+  ['repartoAdminPantallas', 'la ciudad por su id en pantalla', V, 's: [ciudadDe(ciu, f.ciudad), cuandoLugar(f.creado, en, f.tz)', 's: [f.ciudad, cuandoLugar(f.creado, en, f.tz)', true],
   ['repartoAdminPantallas', '«1 cuentas»', V, '${n1(c.connect.cuentas, "cuenta", "cuentas")}', '${c.connect.cuentas} cuentas', true],
   ['repartoAdminPantallas', 'control: un comentario nombra el código con «_» cambiado', V, 'const n1 = (n: number', '// antes: p.codigo.replace(/_/g, " ") y f.ciudad a secas\nconst n1 = (n: number', false],
   ['repartoAdminPantallas', 'control: un comentario nombra phone y operations.created_at', L, 'export const POR_PAGINA_ENVIOS = 25;', 'export const POR_PAGINA_ENVIOS = 25;\n// nunca phone ni o.created_at ni c.operation_id', false],

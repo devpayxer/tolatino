@@ -15,6 +15,7 @@ const casos = [
   [A + 'compa/e/[token]/EnlaceCompa.tsx', 'import { fechaEn } from', 'import { fechaEn, ZONA_CASA as T } from', ZONA],
   [A + 'compa/e/[token]/EnlaceCompa.tsx', 'es: boolean; tz: string;', 'es: boolean; tz?: string;', ZONA],
   [A + 'compa/e/[token]/EnlaceCompa.tsx', 'fechaEn(iso, false, tz, ', 'fechaEn(iso, false, Intl.DateTimeFormat("en", { timeZone: undefined }).resolvedOptions().timeZone, ', ZONA],
+  [A + 'compa/e/[token]/EnlaceCompa.tsx', 'fechaEn(iso, false, tz, ', 'fechaCasa(iso, false, ', ZONA],
   [A + 'publica/PasosFH.tsx', 'hoyEn(tz, new Date(ms))', 'hoyEn(undefined, new Date(ms))', ZONA],
   [A + 'publica/PasosFH.tsx', 'hoyEn(tz, new Date(ms))', '[0, 1, new Date(ms).getDate()].join("-")', FORMATO],
   [A + 'publica/PasosFH.tsx', 'hoyEn(tz, new Date(ms))', 'hoyEn()', ZONA],

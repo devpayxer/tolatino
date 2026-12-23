@@ -11,7 +11,7 @@ import type { Flota } from "./solicitudes-comun";
 type Bi = { es: string; en: string };
 export type CotAdminDestino = { negocio: string; nombre: string; st: string; reply: Record<string, unknown> | null };
 export type CotAdminFila = {
-  id: string; numero: string; mode: "pq" | "pz" | "tr"; rubro: string; ciudad: string; st: string; at: string; quien: string; svc: Bi; veh: string | null;
+  id: string; numero: string; mode: "pq" | "pz" | "tr"; rubro: string; ciudad: string; tz: string; st: string; at: string; quien: string; svc: Bi; veh: string | null;
   nota: string; resp: Respuesta[]; seguro: boolean | null; pieza: string | null; fotos: string[]; destinos: CotAdminDestino[];
   /* C-2b · Traslado (tr): fecha deseada, si enciende y si rueda; flota: cuántos, qué clases, cada cuánto. NUNCA los lugares (ni texto, ni zona, ni punto): el equipo ve solo la ciudad. */
   tr: { fecha: string; enc: boolean; rueda: boolean } | null; flota: Flota | null;
@@ -46,7 +46,7 @@ export async function cotizacionesAdmin(s: Staff, f: FiltroCot): Promise<{ filas
   const ORDEN = sin ? "r.created_at asc, r.id asc" : "r.created_at desc, r.id desc";
   const L = (await qAcceso<Omit<CotAdminFila, "fotos" | "tr" | "flota"> & { iso: string; tr: unknown; flota: unknown }>({ equipo: s.id },
     // nosemgrep: tolatino-sql-con-texto-interpolado — CORTE y ORDEN son fragmentos fijos según la vista; lo que pide el equipo va con $n
-    `select r.id::text, r.number as numero, r.mode, r.rubro, r.city_id as ciudad, r.status as st,
+    `select r.id::text, r.number as numero, r.mode, r.rubro, r.city_id as ciudad, zona_ciudad(r.city_id) as tz, r.status as st,
             to_char(r.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as iso, to_char(r.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
             coalesce(nullif(u.first_name, ''), 'Cliente') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as quien,
             r.form->'svc' as svc, r.form#>>'{veh,t}' as veh, coalesce(r.form->>'nota', '') as nota, coalesce(r.customer_answers, '[]'::jsonb) as resp,

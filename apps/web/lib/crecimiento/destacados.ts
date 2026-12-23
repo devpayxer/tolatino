@@ -128,10 +128,10 @@ export async function fijarDestacadoEvento(s: Staff, p: { evento: string; desde:
 
 /* 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · «suyo»: el negocio (o el del evento) es suyo: la pantalla no ofrece fijar, quitar ni retirar (lo exigen
    fijarDestacado, retirarDestacado, fijarDestacadoEvento y featured_reglas). Sus negocios se leen una vez (susNegocios). Guardián equipoNoActuaSobreSuNegocio. */
-export type DestacadoAdm = { id: string; negocio: string; nombre: string; modo: "fijar" | "quitar"; hasta: string; quien: string | null; motivo: string; vivo: boolean; razon: string | null; suyo?: boolean };
+export type DestacadoAdm = { id: string; negocio: string; nombre: string; modo: "fijar" | "quitar"; hasta: string; tz: string; quien: string | null; motivo: string; vivo: boolean; razon: string | null; suyo?: boolean };
 /* 9t · Un evento fijado (o que lo estuvo) en la lista del Super Admin. estado: vivo (sale ahora) · programado (empieza después) · no_sale (vivo, pero el
    evento ya no se ve: se canceló, se ocultó o pasó; se cae solo) · termino · retirado. */
-export type DestacadoEvtAdm = { id: string; evento: string; titulo: Bi; org: string; desde: string; hasta: string; quien: string | null; motivo: string; razon: string | null;
+export type DestacadoEvtAdm = { id: string; evento: string; titulo: Bi; org: string; desde: string; hasta: string; tz: string; quien: string | null; motivo: string; razon: string | null;
   estado: "vivo" | "programado" | "no_sale" | "termino" | "retirado"; negocio: string; suyo?: boolean };
 /* Lo vivo y lo reciente de una ciudad, y la vitrina de hoy tal como la ve el vecino (los 6 de Negocios › Destacados, desde el centro). 9t: lo mismo de
    Eventos (los fijados, programados y recientes, y lo que sale hoy arriba de Eventos desde el centro). */
@@ -141,7 +141,7 @@ export async function destacadosAdmin(s: Staff, ciudad: string, es = true) {
   if (!ci) return null;
   const [lista, cfg, ev, hoyC, mios] = await Promise.all([
     db().query<DestacadoAdm>(
-      `select f.id::text, f.business_id as negocio, b.name as nombre, f.mode as modo, to_char(f.to_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as hasta, f.reason as motivo,
+      `select f.id::text, zona_ciudad(f.city_id) as tz, f.business_id as negocio, b.name as nombre, f.mode as modo, to_char(f.to_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as hasta, f.reason as motivo,
               f.retired_at is null and f.to_at > now() as vivo, f.retired_reason as razon,
               nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as quien
          from featured f join businesses b on b.id = f.business_id left join users u on u.id = f.by_staff_id
@@ -149,7 +149,7 @@ export async function destacadosAdmin(s: Staff, ciudad: string, es = true) {
         order by (f.retired_at is null and f.to_at > now()) desc, f.created_at desc limit 50`, [ciudad]),
     valores("destacados_por_ciudad", "destacados_dias", "destacados_evt_por_ciudad"),
     db().query<DestacadoEvtAdm>(
-      `select f.id::text, f.event_id::text as evento, e.title as titulo, b.name as org, e.business_id as negocio, f.reason as motivo, f.retired_reason as razon,
+      `select f.id::text, zona_ciudad(f.city_id) as tz, f.event_id::text as evento, e.title as titulo, b.name as org, e.business_id as negocio, f.reason as motivo, f.retired_reason as razon,
               to_char(f.from_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde, to_char(f.to_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as hasta,
               nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as quien,
               case when f.retired_at is not null then 'retirado' when f.to_at <= now() then 'termino'

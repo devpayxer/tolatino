@@ -1,13 +1,14 @@
 "use client";
 /* 7b · Usuarios 360° › Soporte y Negocios 360° › Soporte: los casos con To'Latino (número, tema, estado, cuándo) que llevan a su ficha en
    Super Admin › Soporte. Solo quien ve Soporte (sop:ver) recibe la pestaña. */
+import { fechaCasa } from "@/lib/zona";
 import { PanelBloques } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { ESTADO_EQUIPO, TEMAS, type Tema } from "@/lib/soporte-comun";
 import { useE2 } from "./idioma-admin";
 
 export type CasoSop = { num: string; tema: Tema; status: string; priority: string; at: string; titulo: string };
-const fecha = (iso: string, loc = "es-US") => new Intl.DateTimeFormat(loc, { timeZone: "America/New_York", day: "numeric", month: "short", year: "numeric" }).format(new Date(iso)).replace(/\./g, "");
+const fecha = (iso: string, loc = "es-US") => fechaCasa(iso, loc !== "en-US", { day: "numeric", month: "short", year: "numeric" }).replace(/\./g, "");
 
 export function SoporteDe360({ casos, vacio }: { casos: CasoSop[]; vacio: string }) {
   const router = useRouter(), { E2 } = useE2(), loc = (E2("", "x") === "x" ? "en-US" : "es-US");

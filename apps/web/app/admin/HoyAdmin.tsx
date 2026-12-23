@@ -4,6 +4,7 @@
    queda — y lo retirado en las últimas 24 h. «Retirar de Hoy» pide motivo, avisa al negocio y deja la novedad en su página.
    Cuenta oficial: escribir (pregunta o encuesta de la semana, aviso), programar a una hora de la ciudad y fijar arriba (una a la vez,
    hasta 7 días). Solo Admin y Ciudad manager escriben; los demás ven. El servidor decide todo. */
+import { fechaConSigla } from "@/lib/zona";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -20,7 +21,7 @@ import { useE2 } from "./idioma-admin";
 type EF = (es: string, en: string) => string;
 const NOV = (E2: EF): Record<string, string> => ({ oferta: E2("Oferta", "Offer"), hoy: E2("Hoy hay / Llegó", "Today / Just in"), aviso: E2("Aviso", "Notice"), encuesta: E2("Encuesta", "Poll"), novedad: E2("Novedad", "Update") });
 const hace = (iso: string, ahora: number, E2: EF) => { const h = (ahora - new Date(iso).getTime()) / 3_600_000; return h < 1 ? E2("hace un momento", "just now") : E2(`hace ${Math.floor(h)} h`, `${Math.floor(h)} h ago`); };
-const fecha = (iso: string, en = false) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }).format(new Date(iso)).replace(/\./g, "");
+const fecha = (iso: string, tz: string, en = false) => fechaConSigla(iso, !en, tz, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/\./g, "");
 
 function Marco({ conf, setConf, toast, setToast, desk, children }: { conf: Confirmar | null; setConf: (c: Confirmar | null) => void; toast: string | null; setToast: (t: string | null) => void; desk: boolean; children: React.ReactNode }) {
   const router = useRouter(), { E2 } = useE2();
@@ -109,7 +110,7 @@ export function OficialAdmin({ d, escribe, arriba }: { d: CuentaOficial; escribe
     { type: "group", k: E2(`PUBLICACIONES · ${d.filas.length}`, `POSTS · ${d.filas.length}`) },
     d.filas.length ? { type: "rows", items: d.filas.map((x) => ({
       key: x.id, icon: x.kind === "encuesta" ? "check" : x.kind === "pregunta" ? "help" : "news", t: x.body, dim: x.status !== "visible",
-      s: `${nombre(x.city_id)} · ${x.kind === "pregunta" ? E2("Pregunta", "Question") : x.kind === "encuesta" ? E2("Encuesta", "Poll") : E2("Aviso", "Notice")} · ${x.prog ? `${E2("sale", "goes out")} ${fecha(x.publish, en)}` : `${hace(x.publish, ahora, E2)} · +${x.up}${x.dn ? ` / −${x.dn}` : ""} · ${x.cms} ${E2("comentarios", "comments")}${x.votos != null ? ` · ${x.votos} ${E2("votos en la encuesta", "poll votes")}` : ""}`}${x.fijada && x.hasta ? ` · ${E2("fijada hasta", "pinned until")} ${fecha(x.hasta, en)}` : ""}${x.staff ? ` · escribió ${x.staff}` : ""}`,
+      s: `${nombre(x.city_id)} · ${x.kind === "pregunta" ? E2("Pregunta", "Question") : x.kind === "encuesta" ? E2("Encuesta", "Poll") : E2("Aviso", "Notice")} · ${x.prog ? `${E2("sale", "goes out")} ${fecha(x.publish, x.tz, en)}` : `${hace(x.publish, ahora, E2)} · +${x.up}${x.dn ? ` / −${x.dn}` : ""} · ${x.cms} ${E2("comentarios", "comments")}${x.votos != null ? ` · ${x.votos} ${E2("votos en la encuesta", "poll votes")}` : ""}`}${x.fijada && x.hasta ? ` · ${E2("fijada hasta", "pinned until")} ${fecha(x.hasta, x.tz, en)}` : ""}${x.staff ? ` · escribió ${x.staff}` : ""}`,
       tag: x.status !== "visible" ? E2("OCULTA", "HIDDEN") : x.prog ? E2("PROGRAMADA", "SCHEDULED") : x.fijada ? E2("FIJADA", "PINNED") : null, tone: x.prog ? "action" : x.fijada ? "ink" : "neutral",
       acts: [...(escribe && x.status === "visible" ? [x.fijada ? { l: E2("Desfijar", "Unpin"), v: "secondary", onClick: () => fijar(x, 0) } : { l: E2("Fijar 7 días", "Pin 7 days"), v: "secondary", icon: "bolt", onClick: () => fijar(x, 7) }] : []),
         ...(x.prog ? [] : [{ l: E2("Ver", "View"), v: "secondary", onClick: () => window.open(`/comunidad/p/${x.id}`, "_blank", "noopener") }])],

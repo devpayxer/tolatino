@@ -2,6 +2,7 @@
 // de cities.state; ni una zona ni un estado se escriben a mano. Por línea, sin comentarios, en apps/web/(lib|app) y en las migraciones desde la 0780:
 //   (1) zona: un nombre de zona entre comillas («America/New_York» o cualquier otro), ZONA_CASA, o hoyEn() sin zona. Vale solo: de RESPALDO de la zona de verdad (coalesce(…timezone…, zona),
 //       ?? o ||), en una línea de la CASA o como filtro con MARGEN (listas cerradas, por trozo de línea y con su motivo).
+//       fechaCasa (lib/zona.ts), la hora de la casa con nombre, vale solo en el Super Admin (apps/web/app/admin) y en una fila que no sea de un lugar.
 //   (2) formato: una fecha escrita con toLocale(Date|Time)String o Intl.DateTimeFormat sin timeZone (sale en la del teléfono, y en el servidor en la del proceso). Se usa fechaEn (lib/zona.ts).
 //   (3) estado: «PA», Pensilvania o Pennsylvania en el código.
 // Lo que falta por cambiar está en guardianes/todo-el-pais.json, por archivo: una línea más falla. Quitar una nunca estorba
@@ -10,13 +11,17 @@
 import { pathToFileURL } from "node:url";
 const G = "todoElPais", J = "guardianes/todo-el-pais.json", MIG = "packages/db/migrations";
 export const NOMBRE = G;
-const TOPES = { zona: 259, formato: 15, estado: 54 };
+const TOPES = { zona: 194, formato: 11, estado: 54 };
 // [archivo, trozo de la línea ("" = el archivo entero), motivo]
 const CASA = [
   ["apps/web/lib/zona.ts", "", "define ZONA_CASA y da formato"],
   ["apps/web/lib/fecha-local.ts", "", "hoyEn: el valor por defecto, que (1) vigila en cada llamada"],
   ["apps/web/lib/zona-servidor.ts", "?? ZONA_CASA : ZONA_CASA)", "sin persona, negocio o ciudad: la de la casa"],
   ["apps/web/lib/ciudades/comun.ts", "", "la lista de zonas que se pueden elegir"],
+  ["apps/web/app/admin/TextosPaginas.tsx", "timeZone: ZONA_CASA", "el día en que To'Latino publica un texto"],
+  ["apps/web/app/admin/acciones-tx.ts", "${hoyEn()}.csv", "el nombre del archivo que baja el equipo"],
+  ["apps/web/app/admin/acciones-eventos.ts", "${hoyEn()}.csv", "el nombre del archivo que baja el equipo"],
+  ["apps/web/app/admin/acciones-analitica.ts", "${hoyEn()}.csv", "el nombre del archivo que baja el equipo"],
   ["apps/web/lib/moderacion.ts", "if (!r) return { kind: null", "la persona no existe: no hay sanción ni fecha que mostrar"],
   ["apps/web/app/(app)/_legal/PaginaLegal.tsx", "timeZone: ZONA_CASA", "la fecha de una versión legal es de To'Latino"],
   ["apps/web/app/(app)/beta/apk/[ficha]/BajarApk.tsx", "timeZone: ZONA_CASA", "el enlace del equipo, sin cuenta ni ciudad"],
@@ -25,7 +30,7 @@ const CASA = [
 const MARGEN = [
   ["apps/web/lib/papeles-admin.ts", "+ 31", "hoy_en_ciudad("], ["apps/web/lib/repartidor-papeles.ts", "+ 31", "hoy_en_ciudad("],
 ];
-const ZONA = /(['"`])(?:(?:America|US|Pacific|Atlantic|Canada|Etc)\/[A-Za-z0-9_+\-/]+|[ECMP][SD]T|EST5EDT|CST6CDT|MST7MDT|PST8PDT)\1|\bZONA_CASA\b|\bZONAS_HORARIAS\[|\bhoyEn\(\s*(?:\)|undefined\b|null\b)|\btz\?:|timeZone: undefined|resolvedOptions\(\)\.timeZone/;
+const ZONA = /(['"`])(?:(?:America|US|Pacific|Atlantic|Canada|Etc)\/[A-Za-z0-9_+\-/]+|[ECMP][SD]T|EST5EDT|CST6CDT|MST7MDT|PST8PDT)\1|\bZONA_CASA\b|\bfechaCasa\b|\bZONAS_HORARIAS\[|\bhoyEn\(\s*(?:\)|undefined\b|null\b)|\btz\?:|timeZone: undefined|resolvedOptions\(\)\.timeZone/;
 const FORMATO = /\.toLocale(?:Date|Time)String\(|\bIntl\.DateTimeFormat\(|new Date\((?:[^()]|\([^()]*\))*\)\.toLocaleString\(|\.get(?:Hours|Date|Day|Month)\(\)|\.setHours\(|\.toDateString\(\)/;
 const ESTADO = /(['"`])PA\1|, PA\b|Pensilvania|Pennsylvania/;
 
@@ -48,10 +53,10 @@ function contar({ archivos, sinComent, readFileSync }) {
     const mig = f.startsWith(`${MIG}/`) && f.endsWith(".sql") && Number(f.slice(MIG.length + 1, MIG.length + 5)) >= 780;
     if (!mig && !(/^apps\/web\/(lib|app)\/.+\.tsx?$/.test(f) && !/^apps\/web\/app\/(\([^)]*\)\/)?diseno-/.test(f))) continue;
     const t = mig ? readFileSync(f, "utf8").replace(/--[^\n]*/g, "").replace(/\binsert into [^;]*;/gi, (x) => x.replace(/\bPA\b/g, "__")) : sinComent(f), casa = CASA.filter((c) => c[0] === f), mg = MARGEN.filter((c) => c[0] === f);
-    if (!/New_York|ZONA_CASA|hoyEn\(\)|toLocale|DateTimeFormat|\bPA\b|Pensilvania|Pennsylvania|["'`](America|US|Pacific|Atlantic|Canada|Etc)\/|[A-Z]{3}\d[A-Z]{3}|["'`][ECMP][SD]T["'`]|ZONAS_HORARIAS\[|hoyEn\(|\btz\?:|timeZone|\.get(Hours|Date|Day|Month)\(|setHours|toDateString/.test(t)) continue;
-    const L = t.split("\n"), S = sinRespaldo(t).split("\n");
+    if (!/New_York|ZONA_CASA|fechaCasa|hoyEn\(\)|toLocale|DateTimeFormat|\bPA\b|Pensilvania|Pennsylvania|["'`](America|US|Pacific|Atlantic|Canada|Etc)\/|[A-Z]{3}\d[A-Z]{3}|["'`][ECMP][SD]T["'`]|ZONAS_HORARIAS\[|hoyEn\(|\btz\?:|timeZone|\.get(Hours|Date|Day|Month)\(|setHours|toDateString/.test(t)) continue;
+    const adm = f.startsWith("apps/web/app/admin/"), L = t.split("\n"), S = sinRespaldo(adm ? t.replace(/\bfechaCasa\b/g, "_") : t).split("\n");
     S.forEach((l, i) => {
-      if (/^\s*import\b/.test(l) && !/ZONA_CASA as\b/.test(l)) return;
+      if (/^\s*import\b/.test(l) && !/(ZONA_CASA|fechaCasa) as\b/.test(l)) return;
       if (ZONA.test(l) && !casa.some((c) => L[i].includes(c[1]))) {
         const m = mg.find((c) => L[i].includes(c[1]));
         if (!m) pon("zona", f, i); else if (!t.includes(m[2])) mal.push([f, i + 1]);

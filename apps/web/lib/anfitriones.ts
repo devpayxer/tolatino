@@ -37,7 +37,7 @@ export async function cupoCiudad(ciudad: string, modo: "auto" | "manual" | "off"
 /* ── Lo que ve el Super Admin ── */
 export type VozAdm = { id: string; slug: string; nombre: string; gender: "m" | "f"; topic: Tema; country: string; style: string; active: boolean; pubs7: number; resp7: number };
 export type CiudadAdm = { id: string; name: string; status: string; mode: "auto" | "manual" | "off"; mp: number; mr: number } & Cupo;
-export type LogAdm = { id: string; at: string; ciudad: string; voz: string | null; kind: string; ref: string; motor: string; modelo: string | null; costo: number; outcome: string; reason: string | null; detail: string | null; post: string | null; comment: string | null };
+export type LogAdm = { id: string; at: string; ciudad: string; tz: string; voz: string | null; kind: string; ref: string; motor: string; modelo: string | null; costo: number; outcome: string; reason: string | null; detail: string | null; post: string | null; comment: string | null };
 export async function anfitrionesAdmin(s: Staff) {
   const ciudades = s.cities;
   const [V, K, Q, C, G, L, k] = await Promise.all([
@@ -56,7 +56,7 @@ export async function anfitrionesAdmin(s: Staff) {
       `select coalesce(s.spent_microusd, 0)::text as gastado, coalesce(s.reserved_microusd, 0)::text as reservado, cfg_int('anf_tope_mes_cents') as tope
          from (select 1) x left join com_host_spend s on s.month = compa_mes()`),
     db().query<LogAdm>(
-      `select l.id::text, to_char(l.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, c.name as ciudad, h.name as voz, l.kind, l.source_ref as ref, l.motor, l.model as modelo,
+      `select l.id::text, to_char(l.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, c.name as ciudad, c.timezone as tz, h.name as voz, l.kind, l.source_ref as ref, l.motor, l.model as modelo,
               l.cost_microusd::float8 / 10000 as costo, l.outcome, l.reason, l.detail, l.post_id::text as post, l.comment_id::text as comment
          from com_host_log l join cities c on c.id = l.city_id left join com_hosts h on h.user_id = l.host_user_id
         where (cardinality($1::text[]) = 0 or l.city_id = any($1::text[])) order by l.created_at desc, l.id desc limit 50`, [ciudades]),

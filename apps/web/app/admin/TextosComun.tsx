@@ -2,6 +2,7 @@
 /* 9f · Super Admin › Textos y páginas: lo que comparten sus pestañas (Ayuda, Páginas, Cadenas, Rótulos, Home por ciudad): la barra de pestañas y el
    selector de idioma de quien usa el admin (cookie tl_lang, la misma del botón ES/EN de la web). El Super Admin se escribe en español primero; esta
    sección ya sale en los dos idiomas (los demás módulos del admin siguen en español: LAUNCH «Super Admin en inglés»). */
+import { fechaCasa, fechaConSigla } from "@/lib/zona";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
@@ -27,6 +28,9 @@ export function selectorIdioma(l: L, router: AppRouterInstance): Bloque {
     { l: "English", v: l === "en" ? "selected" : "filter", onClick: async () => { await idiomaAdmin("en"); refrescar(router); } }] };
 }
 
-export const cuandoL = (l: L) => (iso: string | null) => (iso ? new Intl.DateTimeFormat(l === "es" ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "") : "—");
+const CUANDO: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" };
+export const cuandoL = (l: L) => (iso: string | null) => (iso ? fechaCasa(iso, l === "es", CUANDO).replace(/\./g, "") : "—");
+/* Lo de un lugar: en la hora de su ciudad. */
+export const cuandoLugar = (l: L) => (iso: string | null, tz: string) => (iso ? fechaConSigla(iso, l === "es", tz, CUANDO).replace(/\./g, "") : "—");
 
 export { PanelBloques };

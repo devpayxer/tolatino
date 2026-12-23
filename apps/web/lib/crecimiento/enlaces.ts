@@ -84,8 +84,8 @@ export async function enlacesAdmin(s: Staff, ciudad: string | null, cursor: stri
             coalesce(d.total, 0)::int as total, coalesce(d.d30, 0)::int as d30, coalesce(d.hoy, 0)::int as hoy, cp.name as campana,
             nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as quien
        from short_links l
-       left join lateral (select sum(n) as total, sum(n) filter (where dia > (now() at time zone 'America/New_York')::date - 30) as d30,
-                                 sum(n) filter (where dia = (now() at time zone 'America/New_York')::date) as hoy from link_scan_days x where x.code = l.code) d on true
+       left join lateral (select sum(n) as total, sum(n) filter (where dia > hoy_en_ciudad(l.city_id) - 30) as d30,
+                                 sum(n) filter (where dia = hoy_en_ciudad(l.city_id)) as hoy from link_scan_days x where x.code = l.code) d on true
        left join users u on u.id = l.created_by left join campaigns cp on cp.id = l.campaign_id
       where (cardinality($1::text[]) = 0 or l.city_id = any($1::text[])) and ($2::text is null or l.city_id = $2)
         and ($3::text = '' or (l.created_at, l.code) < ($3::timestamptz, $4::text))
@@ -104,8 +104,8 @@ export async function escaneosDe(s: Staff, code: string) {
   const [dias, mix] = await Promise.all([
     db().query<{ dia: string; n: number }>(
       `select to_char(g.dia, 'YYYY-MM-DD') as dia, coalesce(x.n, 0)::int as n
-         from generate_series((now() at time zone 'America/New_York')::date - 29, (now() at time zone 'America/New_York')::date, interval '1 day') g(dia)
-         left join link_scan_days x on x.code = $1 and x.dia = g.dia::date order by g.dia`, [c0]),
+         from generate_series(hoy_en_ciudad($2) - 29, hoy_en_ciudad($2), interval '1 day') g(dia)
+         left join link_scan_days x on x.code = $1 and x.dia = g.dia::date order by g.dia`, [c0, l.city]),
     db().query<{ app: string; ua: string; n: number }>(
       `select app, ua_class as ua, count(*)::int as n from link_scans where code = $1 and at > now() - interval '30 days' group by 1, 2`, [c0]),
   ]);

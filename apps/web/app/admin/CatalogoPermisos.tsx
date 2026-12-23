@@ -3,6 +3,7 @@
    que pide ese permiso no se ofrece en ese estado. Un Admin (cat:encender) agrega, enciende o apaga una regla con motivo; todo queda en la auditoría. Las reglas de licor solo se
    ven aquí: se cambian en Alcohol, con dos personas. Comparado (regla 4): Thumbtack y Angi (requisito de licencia por oficio y por estado) y el catálogo de requisitos de Google
    Local Services (por categoría y zona, con los que faltan a la vista). Diseño: los bloques del Panel (PanelBloques), como Catálogo › Alcohol. */
+import { fechaCasa } from "@/lib/zona";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useState, type ReactNode } from "react";
 import type { ClasePermiso, PermisosAdmin, ReglaPermiso } from "@/lib/admin-permisos";
@@ -15,7 +16,7 @@ import { useE2 } from "./idioma-admin";
 export function CatalogoPermisos({ d, desk, setConf, setToast, historial }: { d: PermisosAdmin; desk: boolean; setConf: (c: Confirmar) => void; setToast: (t: string) => void; historial: ReactNode }) {
   const { E2 } = useE2(), en = E2("", "x") === "x", bi = (x: { es: string; en: string }) => (en ? x.en || x.es : x.es), est = (k: string) => bi(estadoNombre(k));
   const [nueva, setNueva] = useState<{ clase: string; scope: string; kind: string; q: string } | null>(null);
-  const dia = (iso: string) => new Date(iso).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric", timeZone: "America/New_York" });
+  const dia = (iso: string) => fechaCasa(iso, !en, { day: "numeric", month: "short", year: "numeric" });
   const cond = !d.encender ? () => setToast(E2("Solo un Admin cambia las reglas de permisos.", "Only an Admin changes permit rules.")) : null;
   const nNeg = (n: number) => `${n} ${n === 1 ? E2("negocio", "business") : E2("negocios", "businesses")}`;
 

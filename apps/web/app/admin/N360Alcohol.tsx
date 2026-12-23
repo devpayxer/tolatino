@@ -12,6 +12,7 @@ import { MOTIVO_PAUSA_ART, MOTIVO_PAUSA_NEG, MOTIVO_REANUDAR, MOTIVO_REVOCAR_LIC
 import { alcArticuloPausa, alcNegocioPausa, licAlcRevocar } from "./acciones-alcohol";
 import type { Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
+import { fechaCasa, fechaConSigla } from "@/lib/zona";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"AdminNote" | "AdminList", ComponentType<any>>;
@@ -19,7 +20,9 @@ export type PuedeAlc = { pausar: boolean; revocar: boolean };
 
 export function N360Alcohol({ a, id, nombre, desk, setConf, puede }: { a: AlcNegocio; id: string; nombre: string; desk: boolean; setConf: (c: Confirmar) => void; puede: PuedeAlc }) {
   const { E2 } = useE2(), en = E2("", "x") === "x", router = useRouter();
-  const fecha = (iso: string | null) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric", timeZone: iso.length === 10 ? "UTC" : "America/New_York" }) : "—");
+  // Sin hora (vence) o un acto del equipo (pausas): la casa. La historia de la licencia: la hora del negocio.
+  const DIA: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
+  const fecha = (iso: string | null) => (iso ? fechaCasa(iso, !en, DIA) : "—");
   const l = a.lic, vende = !!l && (l.estado === "verificada" || l.estado === "por_vencer") && !a.pausa;
   const tono = !l ? "neutral" : l.estado === "verificada" ? "signal" : l.estado === "por_vencer" ? "pro" : l.estado === "revision" ? "action" : "danger";
   const motivos = (L: Record<string, { es: string; en: string }>) => Object.entries(L).map(([k, v]) => ({ k, l: E2(v.es, v.en) }));
@@ -45,7 +48,7 @@ export function N360Alcohol({ a, id, nombre, desk, setConf, puede }: { a: AlcNeg
   ];
   if (a.pausa) B.unshift({ type: "note", tone: "danger", icon: "ban", t: E2(`El equipo pausó su alcohol el ${fecha(a.pausa.at)} (${a.pausa.quien}). Motivo: ${MOTIVO_PAUSA_NEG[a.pausa.motivo]?.es ?? a.pausa.motivo}. ${a.pausa.texto}`, `The team paused its alcohol on ${fecha(a.pausa.at)} (${a.pausa.quien}). Reason: ${MOTIVO_PAUSA_NEG[a.pausa.motivo]?.en ?? a.pausa.motivo}. ${a.pausa.texto}`) });
   if (l?.renovacion) B.push({ type: "note", tone: "info", icon: "clock", t: E2(`Envió una renovación hasta el ${fecha(l.renovacion.vence)}: espera la verificación en Colas › Licencias. Sigue vendiendo con la fecha vieja.`, `It sent a renewal until ${fecha(l.renovacion.vence)}: it awaits verification in Queues › Licenses. It keeps selling with the old date.`) });
-  if (a.historial.length) B.push({ type: "timeline", k: E2("HISTORIA DE LA LICENCIA", "LICENSE HISTORY"), items: a.historial.slice(0, 8).map((h) => ({ t: E2(EVENTO_LICENCIA_ALCOHOL[h.kind].es, EVENTO_LICENCIA_ALCOHOL[h.kind].en), s: `${fecha(h.at)}${h.motivo ? ` · ${h.motivo}` : ""}` })) });
+  if (a.historial.length) B.push({ type: "timeline", k: E2("HISTORIA DE LA LICENCIA", "LICENSE HISTORY"), items: a.historial.slice(0, 8).map((h) => ({ t: E2(EVENTO_LICENCIA_ALCOHOL[h.kind].es, EVENTO_LICENCIA_ALCOHOL[h.kind].en), s: `${fechaConSigla(h.at, !en, a.tz, DIA)}${h.motivo ? ` · ${h.motivo}` : ""}` })) });
   B.push({ type: "rows", k: E2("ARTÍCULOS CON ALCOHOL", "ALCOHOL ITEMS"), cols: desk ? "repeat(2,minmax(0,1fr))" : undefined, items: a.articulos.length ? a.articulos.map((x) => ({
     key: x.id, icon: "drink", t: x.nombre || E2("Artículo", "Item"), s: `${E2(CLASE_ALCOHOL_NOMBRE[x.clase as ClaseAlcohol]?.es ?? x.clase, CLASE_ALCOHOL_NOMBRE[x.clase as ClaseAlcohol]?.en ?? x.clase)} · ${x.ml} ml (${mlAOz(x.ml)} oz)${x.abv != null ? ` · ${x.abv} %` : ""}`,
     tag: x.pausado ? E2("PAUSADO", "PAUSED") : "21+", tone: x.pausado ? "danger" : "ink", compact: true, chev: false,

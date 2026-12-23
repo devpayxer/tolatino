@@ -12,12 +12,16 @@ import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Co
 import type { ResAdm } from "./acciones-colas";
 import { useE2 } from "./idioma-admin";
 import { numVisible } from "@/lib/reparto-comun";
+import { fechaCasa, fechaConSigla } from "@/lib/zona";
 
 type EF = (es: string, en: string) => string;
 
 export const KIND_INC = (E2: (a: string, b: string) => string): Record<string, string> => ({ accidente: E2("ACCIDENTE", "ACCIDENT"), codigo: E2("CÓDIGO", "CODE"), reclamo: E2("RECLAMO", "CLAIM"), otro: E2("INCIDENCIA", "INCIDENT"), ubicacion: E2("UBICACIÓN", "LOCATION") });
 const SANC = (E2: EF): Record<string, string> => ({ suspension: E2("SUSPENDIDO", "SUSPENDED"), baneo: E2("BANEADO", "BANNED") });
-export const cuandoDlv = (iso: string, en = false) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
+const DIA_HORA: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" };
+/* cuandoDlv: un acto del equipo o de dinero (hora de la casa). cuandoLugar: lo que pasó en un pedido, entrega o solicitud. */
+export const cuandoDlv = (iso: string, en = false) => fechaCasa(iso, !en, DIA_HORA).replace(/\./g, "");
+export const cuandoLugar = (iso: string, en: boolean, tz: string) => fechaConSigla(iso, !en, tz, DIA_HORA).replace(/\./g, "");
 
 export function Repartidores({ tab, f, lista, incid, todas, puede, tarifas = false, pagos = false }: {
   tab: "lista" | "incid"; f: FiltroDlv; lista: { filas: FilaDlv[]; mas: string | null; cab: { total: number; linea: number; sancion: number; incid: number } } | null;
@@ -62,7 +66,7 @@ export function Repartidores({ tab, f, lista, incid, todas, puede, tarifas = fal
     if (puede.editar && incid.some((i) => i.status === "open" && i.suyoNeg)) B.push({ type: "note", tone: "warn", icon: "lock", t: E2("Las incidencias de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya) salen sin «Resolver»: las resuelve otra persona del equipo.", "Incidents for a business of yours (you’re its owner or on its team, or an account merged with yours is) show without “Resolve”: another team member resolves them.") });
     if (puede.editar && incid.some((i) => i.status === "open" && i.suya)) B.push({ type: "note", tone: "warn", icon: "lock", t: E2("Las incidencias de tus entregas (tu cuenta o una que se juntó con la tuya es la del repartidor) salen sin «Resolver»: las resuelve otra persona del equipo.", "Incidents on your deliveries (your account or one merged with yours is the driver’s) show without “Resolve”: another team member resolves them.") });
     B.push(incid.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: incid.map((i): Fila => ({ key: i.id, icon: i.kind === "accidente" ? "warning" : "truck",
-      t: `${i.rep}${i.numero ? ` · ${numVisible(i.numero)}` : ""}${i.negocio ? ` · ${i.negocio}` : ""}`, s: [en ? i.nota.en || i.nota.es : i.nota.es, cuandoDlv(i.at, en), i.status === "resolved" ? E2(`Resuelta${i.quien ? ` por ${i.quien}` : ""}: ${i.resolucion ?? ""}`, `Resolved${i.quien ? ` by ${i.quien}` : ""}: ${i.resolucion ?? ""}`) : null].filter(Boolean).join(" · "),
+      t: `${i.rep}${i.numero ? ` · ${numVisible(i.numero)}` : ""}${i.negocio ? ` · ${i.negocio}` : ""}`, s: [en ? i.nota.en || i.nota.es : i.nota.es, cuandoLugar(i.at, en, i.tz), i.status === "resolved" ? E2(`Resuelta${i.quien ? ` por ${i.quien}` : ""}: ${i.resolucion ?? ""}`, `Resolved${i.quien ? ` by ${i.quien}` : ""}: ${i.resolucion ?? ""}`) : null].filter(Boolean).join(" · "),
       tag: i.status === "open" ? KIND_INC(E2)[i.kind] ?? E2("INCIDENCIA", "INCIDENT") : E2("RESUELTA", "RESOLVED"), tone: i.status === "open" ? (i.kind === "accidente" ? "danger" : "action") : "neutral", chev: true,
       onClick: () => router.push(`/admin/repartidores/${i.repId}`),
       acts: i.status === "open" && puede.editar && !i.suya && !i.suyoNeg ? [{ l: E2("Resolver", "Resolve"), v: "secondary", icon: "check", onClick: () => setConf({ titulo: E2("¿Cómo se resolvió?", "How was it resolved?"), cta: E2("Resolver", "Resolve"),

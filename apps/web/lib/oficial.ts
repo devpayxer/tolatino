@@ -20,7 +20,7 @@ const ISO = (c: string) => `to_char((${c}) at time zone 'UTC', 'YYYY-MM-DD"T"HH2
 export const puedeOficial = (s: Staff, ciudad?: string) =>
   ROLES_OFICIAL.includes(s.role) && s.puede("cont", "editar") && (!ciudad || !s.cities.length || s.cities.includes(ciudad));
 
-export type FilaOficial = { id: string; city_id: string; kind: Tipo; topic: string | null; body: string; publish: string; prog: boolean; fijada: boolean; hasta: string | null;
+export type FilaOficial = { id: string; city_id: string; tz: string; kind: Tipo; topic: string | null; body: string; publish: string; prog: boolean; fijada: boolean; hasta: string | null;
   up: number; dn: number; cms: number; status: string; staff: string | null; votos: number | null };
 export type CuentaOficial = { cuentas: { city_id: string; ciudad: string; name: Bi; bio: Bi }[]; filas: FilaOficial[]; diasEnc: number[] };
 
@@ -31,7 +31,7 @@ export async function cuentaOficial(s: Staff): Promise<CuentaOficial> {
       `select oa.city_id, ci.name as ciudad, oa.name, oa.bio from city_official_accounts oa join cities ci on ci.id = oa.city_id
         where cardinality($1::text[]) = 0 or oa.city_id = any($1::text[]) order by (ci.status = 'on') desc, ci.name`, [s.cities]),
     db().query<FilaOficial>(
-      `select p.id::text, p.city_id, p.kind, p.topic, p.body, ${ISO("p.publish_at")} as publish, p.publish_at > now() as prog,
+      `select p.id::text, p.city_id, zona_ciudad(p.city_id) as tz, p.kind, p.topic, p.body, ${ISO("p.publish_at")} as publish, p.publish_at > now() as prog,
               coalesce(p.pinned_until > now(), false) as fijada, ${ISO("p.pinned_until")} as hasta, p.up_n as up, p.down_n as dn, p.comments_n as cms, p.status,
               coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), null) as staff,
               case when p.kind = 'encuesta' then (select coalesce(sum(x), 0)::int from unnest(p.poll_counts) x) end as votos

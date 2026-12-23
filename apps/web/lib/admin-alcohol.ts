@@ -29,11 +29,11 @@ async function propuestas(s: Staff, kinds: string[], subject?: string): Promise<
 }
 
 /* ── Cola «lic»: una licencia de licor ── null si la licencia no es de alcohol (entonces la cola sigue con su detalle de siempre). */
-export type LicAlcCaso = { lic: LicenciaAlcohol; negocio: string; nombre: string; ciudad: string; historial: EventoLic[]; tipos: { key: string; t: Bi }[]; propuesta: Propuesta | null; subio: string | null };
+export type LicAlcCaso = { lic: LicenciaAlcohol; negocio: string; nombre: string; ciudad: string; tz: string; historial: EventoLic[]; tipos: { key: string; t: Bi }[]; propuesta: Propuesta | null; subio: string | null };
 export async function licAlcDeLicencia(s: Staff, licencia: string): Promise<LicAlcCaso | null> {
   if (!ID.test(licencia)) return null;
-  const b = (await db().query<{ negocio: string; nombre: string; ciudad: string }>(
-    `select l.business_id as negocio, b.name as nombre, l.city_id as ciudad from licenses l join license_kinds k on k.key = l.kind and k.alcohol
+  const b = (await db().query<{ negocio: string; nombre: string; ciudad: string; tz: string }>(
+    `select l.business_id as negocio, b.name as nombre, l.city_id as ciudad, zona_ciudad(l.city_id) as tz from licenses l join license_kinds k on k.key = l.kind and k.alcohol
        join businesses b on b.id = l.business_id where l.id = $1::bigint and l.member_id is null`, [licencia])).rows[0];
   if (!b || !enCiudad(s, b.ciudad)) return null;
   const lic = await licenciaAlcoholDe(db(), b.negocio);
@@ -50,10 +50,10 @@ export async function licAlcDeLicencia(s: Staff, licencia: string): Promise<LicA
 
 /* ── Cola «alc»: el caso de una persona ── por qué se abrió (sus motivos), sus declaraciones y revisiones recientes y si ya no puede pedir alcohol. */
 export type Declaracion = { id: string; resultado: "ok" | "menor"; contexto: string; at: string };
-export type RevisionPersona = { id: string; resultado: ResultadoId; donde: string; negocio: string | null; numero: string | null; at: string };
-export type MotivoCaso = { kind: string; at: string; detalle: Record<string, unknown>; negocio: string | null; numero: string | null };
+export type RevisionPersona = { id: string; resultado: ResultadoId; donde: string; negocio: string | null; numero: string | null; at: string; tz: string };
+export type MotivoCaso = { kind: string; at: string; detalle: Record<string, unknown>; negocio: string | null; numero: string | null; tz: string };
 export type BloqueoAlc = { pausado: boolean; motivo: string; texto: string; apelable: boolean; quien: string; at: string };
-export type AlcPersona = { uid: string; nombre: string; ciudad: string | null; declaraciones: Declaracion[]; revisiones: RevisionPersona[]; bloqueo: BloqueoAlc | null; historial: BloqueoAlc[];
+export type AlcPersona = { uid: string; nombre: string; ciudad: string | null; tz: string; declaraciones: Declaracion[]; revisiones: RevisionPersona[]; bloqueo: BloqueoAlc | null; historial: BloqueoAlc[];
   masDec: string | null; masRev: string | null };
 /* Páginas por cursor (regla 12): «antes de» el último id que se vio; 20 por página y la siguiente si hay. */
 const POR_PAG = 20;
@@ -61,14 +61,14 @@ const pagina = <T extends { id: string }>(rows: T[]) => ({ filas: rows.slice(0, 
 const cursor = (v: string | null | undefined) => (v && ID.test(v) ? v : null);
 export async function alcoholDePersona(s: Staff, uid: string, c: { dec?: string | null; rev?: string | null } = {}): Promise<AlcPersona | null> {
   if (!UUID.test(uid)) return null;
-  const u = (await db().query<{ nombre: string; ciudad: string | null }>(
-    `select coalesce(nullif(trim(coalesce(first_name, '') || ' ' || coalesce(last_name, '')), ''), 'Vecino') as nombre, home_city_id as ciudad from users where id = $1::uuid`, [uid])).rows[0];
+  const u = (await db().query<{ nombre: string; ciudad: string | null; tz: string }>(
+    `select coalesce(nullif(trim(coalesce(first_name, '') || ' ' || coalesce(last_name, '')), ''), 'Vecino') as nombre, home_city_id as ciudad, zona_persona(id) as tz from users where id = $1::uuid`, [uid])).rows[0];
   if (!u || !enCiudad(s, u.ciudad)) return null;
   // Las declaraciones y las revisiones tienen RLS (0391/0440): el equipo las lee declarado como equipo.
   const [dec, rev, blo] = await Promise.all([
     qAcceso<Declaracion>({ equipo: s.id }, `select a.id::text, a.result as resultado, a.context as contexto, a.declared_at as at from age_attestations a
                                               where a.user_id = $1::uuid and ($2::bigint is null or a.id < $2::bigint) order by a.id desc limit ${POR_PAG + 1}`, [uid, cursor(c.dec)]),
-    qAcceso<RevisionPersona>({ equipo: s.id }, `select c.id::text, c.result as resultado, c.where_at as donde, b.name as negocio, o.number as numero, c.checked_at as at
+    qAcceso<RevisionPersona>({ equipo: s.id }, `select c.id::text, c.result as resultado, c.where_at as donde, b.name as negocio, o.number as numero, c.checked_at as at, zona_ciudad(c.city_id) as tz
                                                   from alcohol_id_checks c join businesses b on b.id = c.business_id join operations o on o.id = c.operation_id
                                                  where c.customer_user_id = $1::uuid and ($2::bigint is null or c.id < $2::bigint) order by c.id desc limit ${POR_PAG + 1}`, [uid, cursor(c.rev)]),
     bloqueos(s, "user", uid, 10),
@@ -81,8 +81,8 @@ export async function alcDeCaso(s: Staff, caso: string, uid: string): Promise<Al
   const p = await alcoholDePersona(s, uid);
   if (!p) return null;
   const m = await qAcceso<MotivoCaso>({ equipo: s.id },
-    `select a.kind, a.at, a.detail as detalle, b.name as negocio, o.number as numero from alcohol_casos a left join businesses b on b.id = a.business_id
-       left join operations o on o.id = a.operation_id where a.queue_item_id = $1::bigint order by a.id desc limit 20`, [caso]);
+    `select a.kind, a.at, a.detail as detalle, b.name as negocio, o.number as numero, case when o.city_id is null then zona_persona($2::uuid) else zona_ciudad(o.city_id) end as tz from alcohol_casos a left join businesses b on b.id = a.business_id
+       left join operations o on o.id = a.operation_id where a.queue_item_id = $1::bigint order by a.id desc limit 20`, [caso, uid]);
   return { ...p, motivos: m.rows };
 }
 
@@ -95,9 +95,9 @@ async function bloqueos(s: Staff, kind: "business" | "item" | "user", id: string
 
 /* ── Negocio 360 › Alcohol ── la licencia (con su historia), la pausa del equipo y los artículos clasificados (con su pausa). */
 export type ArticuloAlc = { id: string; nombre: string; clase: string; ml: number; abv: number | null; pausado: boolean };
-export type AlcNegocio = { lic: LicenciaAlcohol | null; historial: EventoLic[]; pausa: BloqueoAlc | null; pausas: BloqueoAlc[]; articulos: ArticuloAlc[]; masArt: string | null; pedidos90: number; devueltos90: number };
+export type AlcNegocio = { tz: string; lic: LicenciaAlcohol | null; historial: EventoLic[]; pausa: BloqueoAlc | null; pausas: BloqueoAlc[]; articulos: ArticuloAlc[]; masArt: string | null; pedidos90: number; devueltos90: number };
 export async function alcoholDeNegocio(s: Staff, negocio: string, c: { art?: string | null } = {}): Promise<AlcNegocio | null> {
-  const b = (await db().query<{ ciudad: string }>(`select city_id as ciudad from businesses where id = $1`, [negocio])).rows[0];
+  const b = (await db().query<{ ciudad: string; tz: string }>(`select city_id as ciudad, zona_ciudad(city_id) as tz from businesses where id = $1`, [negocio])).rows[0];
   if (!b || !enCiudad(s, b.ciudad)) return null;
   const lic = await licenciaAlcoholDe(db(), negocio);
   const [historial, pausas, art, n] = await Promise.all([
@@ -110,7 +110,7 @@ export async function alcoholDeNegocio(s: Staff, negocio: string, c: { art?: str
                                             from operations o where o.business_id = $1 and o.kind in ('order', 'market_order') and o.alcohol and o.sent_at > now() - interval '90 days'`, [negocio]),
   ]);
   const a = pagina(art.rows);
-  return { lic, historial, pausa: pausas[0]?.pausado ? pausas[0] : null, pausas, articulos: a.filas, masArt: a.mas, pedidos90: n.rows[0]?.p ?? 0, devueltos90: n.rows[0]?.d ?? 0 };
+  return { tz: b.tz, lic, historial, pausa: pausas[0]?.pausado ? pausas[0] : null, pausas, articulos: a.filas, masArt: a.mas, pedidos90: n.rows[0]?.p ?? 0, devueltos90: n.rows[0]?.d ?? 0 };
 }
 
 /* ── Catálogo › Alcohol ── las reglas vigentes, las zonas sin entrega (de sus ciudades) y lo que espera a la segunda persona. */
