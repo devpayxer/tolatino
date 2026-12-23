@@ -39,6 +39,7 @@ const HORA = { hour: 'numeric', minute: '2-digit' };
   for (const mala of [null, undefined, '', 'Marte/Olimpo']) igual(Z.fechaEn('2027-01-16T06:00:00Z', false, mala, HORA), Z.fechaEn('2027-01-16T06:00:00Z', false, NY, HORA), `zona ${JSON.stringify(mala) ?? 'sin definir'}: la de la casa, sin error`);
   for (const z of [NY, LA, HI, 'Pacific/Auckland']) igual(Z.fechaEn('2027-03-01', false, z, { day: 'numeric', month: 'short' }), 'Mar 1', `una fecha sin hora no se convierte (${z})`);
   igual(Z.fechaEn('no es fecha', true, LA, HORA) + Z.fechaConSigla(undefined, true, LA, HORA), '', 'una fecha rota sale vacía, sin tumbar la pantalla');
+  igual(Z.fechaConSigla('2027-01-15T20:00:00Z', false, LA, { day: 'numeric', month: 'short' }), 'Jan 15', 'un día sin hora no lleva sigla');
   igual(Z.sigla('2027-03-01', LA), '', 'una fecha sin hora no lleva sigla');
 
   const inst = (d, m, z) => Z.instanteEn(d, m, z).toISOString();

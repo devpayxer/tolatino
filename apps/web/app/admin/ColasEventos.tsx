@@ -4,6 +4,7 @@
    Pedir cambios · No aprobar (con los motivos de evtNo; el negocio recibe el motivo; no aprobar se puede apelar), Ocultar del módulo /
    Volver a mostrar con motivo. Lo usan Colas (la cola «evt») y la ficha del evento (/admin/eventos/[id]). El servidor decide. */
 import { elegirCausa } from "@/lib/causa-oculto";
+import { fechaCasa } from "@/lib/zona";
 import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { Caso } from "@/lib/admin-colas";
 import type { EvtAdm } from "@/lib/evt-revision";
@@ -18,7 +19,7 @@ const ES: EF = (es) => es;
 const esEn = (E2: EF) => E2("", "x") === "x";
 type Acc = { l: string; v?: string; icon?: string; off?: boolean; onClick: () => void };
 type Ctx = { setConf: (c: Confirmar) => void; abrir: (h: string) => void; negocio: (id: string) => void; puede: { aprobar: boolean; retirar: boolean }; E2?: EF };
-const fecha = (d: string, en = false) => new Date(d).toLocaleString(en ? "en-US" : "es-US", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+const fecha = (d: string, en = false) => fechaCasa(d, !en, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const ENTRADA = (E2: EF): Record<string, string> => ({ free: E2("Entrada libre · sin lista", "Free entry · no list"), rsvp: E2("Gratis con RSVP", "Free with RSVP"), tickets: E2("Boletos", "Tickets") });
 const CAMPO = (E2: EF): Record<string, string> => ({
   dia: E2("Día", "Day"), h0: E2("Empieza", "Starts"), h1: E2("Termina", "Ends"), puertas: E2("Puertas", "Doors"), donde: E2("Dónde", "Where"),

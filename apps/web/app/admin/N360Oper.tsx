@@ -10,13 +10,14 @@ import type { Oper360 } from "@/lib/admin-negocio-oper";
 import { useE2 } from "./idioma-admin";
 import { pagoLocalAdmin } from "@/lib/pago-local";
 import { CX_ROJO_PCT, cxEnRojo } from "@/lib/cancelaciones-umbral";
+import { fechaConSigla } from "@/lib/zona";
 
 type EF = (es: string, en: string) => string;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"HBars" | "AdminNote", ComponentType<any>>;
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
-const dia = (iso: string, en = false) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short" }).format(new Date(iso)).replace(/\./g, "");
+const dia = (iso: string, en: boolean, tz: string) => fechaConSigla(iso, !en, tz, { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "");
 const DOW = (E2: EF) => [E2("D", "S"), E2("L", "M"), E2("M", "T"), E2("M", "W"), E2("J", "T"), E2("V", "F"), "S"];
 const KIND = (E2: EF): Record<string, [string, string]> => ({
   order: [E2("Pedido", "Order"), "bag"], market_order: [E2("Pedido del mercado", "Market order"), "bag"],
@@ -69,7 +70,7 @@ export function N360Oper({ o, id, grupo, desk }: { o: Oper360; id: string; grupo
     ] },
     o.cx.filas.length
       ? { type: "rows", k: E2("ÚLTIMAS, CON SU MOTIVO", "LATEST, WITH THEIR REASON"), items: o.cx.filas.map((x) => ({ key: `cx${x.num}`, icon: "close", t: `${kind[x.k]?.[0] ?? x.k} ${x.num} · ${en ? x.m.en : x.m.es}`,
-          s: [x.etapa ? ETAPA[x.etapa] ?? x.etapa : "", x.drive ? "DoorDash" : "", x.rep ? E2("con repartidor propio", "with own driver") : "", x.quien, dia(x.at, en)].filter(Boolean).join(" · "), chev: true,
+          s: [x.etapa ? ETAPA[x.etapa] ?? x.etapa : "", x.drive ? "DoorDash" : "", x.rep ? E2("con repartidor propio", "with own driver") : "", x.quien, dia(x.at, en, o.tz)].filter(Boolean).join(" · "), chev: true,
           onClick: () => router.push(`/admin/transacciones?q=${encodeURIComponent(x.num)}`) })) }
       : { type: "note", tone: "info", icon: "check", t: o.cx.citas ? E2("No ha cancelado nada de lo que aceptó.", "It has not cancelled anything it accepted.") : E2("No ha cancelado pedidos aceptados.", "It has not cancelled accepted orders.") },
   ] : [];
@@ -80,7 +81,7 @@ export function N360Oper({ o, id, grupo, desk }: { o: Oper360; id: string; grupo
     { type: "group", k: E2("OPERACIONES · 90 DÍAS", "PURCHASES · 90 DAYS"), link: o.cuenta.all ? E2("Ver en Transacciones", "See in Transactions") : undefined, onLink: () => router.push(`/admin/transacciones?q=${encodeURIComponent(id)}`) },
     ...(o.cuenta.all ? [{ type: "chips", items: CHIPS(E2).filter(([k]) => k === "all" || o.cuenta[k]).map(([k, l]) => ({ l: `${l} · ${o.cuenta[k] ?? 0}`, v: grupo === k ? "selected" : "filter", onClick: () => ir(k) })) } as Bloque] : []),
     o.filas.length
-      ? { type: "rows", items: o.filas.map((x) => ({ key: x.num, icon: kind[x.k]?.[1] ?? "bag", t: `${kind[x.k]?.[0] ?? x.k} ${x.num}${x.total ? ` · ${money(x.total)}` : ""}`, s: `${x.quien} · ${dia(x.at, en)}${x.noLlego ? E2(" · el negocio no llegó", " · the business did not come") : ""}${x.como ? ` · ${pagoLocalAdmin(!en, x.como)}` : ""}`,
+      ? { type: "rows", items: o.filas.map((x) => ({ key: x.num, icon: kind[x.k]?.[1] ?? "bag", t: `${kind[x.k]?.[0] ?? x.k} ${x.num}${x.total ? ` · ${money(x.total)}` : ""}`, s: `${x.quien} · ${dia(x.at, en, o.tz)}${x.noLlego ? E2(" · el negocio no llegó", " · the business did not come") : ""}${x.como ? ` · ${pagoLocalAdmin(!en, x.como)}` : ""}`,
           tag: st[x.st]?.[0], tone: st[x.st]?.[1] ?? "neutral", chev: true, onClick: () => router.push(`/admin/transacciones?q=${encodeURIComponent(x.num)}`) })) }
       : { type: "note", tone: "info", icon: "bag", t: E2("Sin operaciones en 90 días.", "No purchases in 90 days.") },
   ];
