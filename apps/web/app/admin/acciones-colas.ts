@@ -683,7 +683,7 @@ const SOBRE: Record<string, [string, string]> = { order: ["el pedido", "order"],
   tickets: ["la compra de boletos", "ticket order"], private_event: ["el evento privado", "private event"] };
 const enPanel = (biz: string, k: string, num: string) => k === "tickets" ? `/panel/${biz}/eventos`
   : `/panel/${biz}/hoy?det=${({ order: "ped", market_order: "merc", hold: "apt", party: "fiesta", trip: "viaje", night: "noche", enrollment: "insc", private_event: "evp" } as Record<string, string>)[k] ?? (num.startsWith("D-") ? "vis" : "cita")}:${num}`;
-async function avisarDecisionAlNegocio(caso: string, ayuda: string, decision: { es: string; en: string }) {
+async function avisarDecisionAlNegocio(caso: string, ayuda: string, { decision }: { decision: { es: string; en: string } }) {
   const h = (await db().query<{ biz: string; hnum: string; num: string; k: string }>(
     `select h.business_id as biz, h.number as hnum, o.number as num, o.kind as k from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint`, [ayuda])).rows[0];
   if (!h) return;
@@ -815,7 +815,7 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
       // noche, inscripciones y visitas) usan avisarAyudaCita, que enlaza a su propia pantalla (guardián avisoAyudaPorTipo).
       if (o?.k === "order") await (await import("@/lib/ayuda")).avisarAyuda(o.num, "help_done");
       else if (o) await (await import("@/lib/ayuda-cita")).avisarAyudaCita(o.num, "help_done");
-      if ("decision" in r && r.decision) await avisarDecisionAlNegocio(id, r.caso, r.decision).catch(() => undefined);
+      if ("decision" in r && r.decision) await avisarDecisionAlNegocio(id, r.caso, { decision: r.decision }).catch(() => undefined);
     }
     return r.ok ? { ok: true as const, mensaje: r.mensaje } : r;
   });
@@ -864,7 +864,7 @@ export async function reponerSop(id: string, mensaje: string): Promise<ResAdm> {
   const { avisarAyuda, avisarRepuesto } = await import("@/lib/ayuda");
   await avisarAyuda(r.num, "help_done").catch(() => undefined);
   await avisarRepuesto(r.nuevo).catch(() => undefined);
-  await avisarDecisionAlNegocio(id, r.ayuda, { es: `repusimos el pedido con el pedido #${r.nuevo} de $0, ya aceptado`, en: `we replaced it with order #${r.nuevo} for $0, already accepted` }).catch(() => undefined);
+  await avisarDecisionAlNegocio(id, r.ayuda, { decision: { es: `repusimos el pedido con el pedido #${r.nuevo} de $0, ya aceptado`, en: `we replaced it with order #${r.nuevo} for $0, already accepted` } }).catch(() => undefined);
   return { ok: true, mensaje: r.mensaje };
 }
 

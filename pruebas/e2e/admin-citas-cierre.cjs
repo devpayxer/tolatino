@@ -28,7 +28,7 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  âœ
       join business_members m on m.business_id = b.id and m.kind = 'owner' and m.status = 'active' where b.id = 'plomeria-rodriguez' limit 1`);
     ok(!!biz, 'el negocio de Hogar de la semilla, con su dueÃ±o');
     const [cli, equipo] = (await q(`select id::text from users u where status = 'active' and purged_at is null and not exists (select 1 from business_members m where m.user_id = u.id)
-      and not exists (select 1 from payments p where p.user_id = u.id) order by created_at, id limit 2`)).rows.map((x) => x.id);
+      and not exists (select 1 from payments p where p.user_id = u.id) order by u.created_at, u.id limit 2`)).rows.map((x) => x.id);
     STAFF.id = equipo; await q(`update users set first_name = 'Zulema', last_name = 'Quintanilla', lang = 'es' where id = $1`, [cli]);
     await q(`update users set lang = 'es', notif_prefs = '{}' where id = $1`, [biz.dueno]);
     let k = 0;
