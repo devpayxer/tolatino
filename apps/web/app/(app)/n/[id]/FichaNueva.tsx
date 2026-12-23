@@ -358,13 +358,13 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
   ) : null;
   const resumenResenas = (desk: boolean) => !rs ? null : rs.r.n < 5 ? <ResResumen v={rs} desk={desk} onAll={verRes} /> : (
     <div className="flex flex-col gap-2.5" data-screen-label="Resumen · reseñas">
-      <SectionHeader title={E2("Reseñas", "Reviews")} action={E2(`Ver las ${rs.r.n}`, `See all ${rs.r.n}`)} onAction={verRes} />
+      <SectionHeader title={E2("Reseñas", "Reviews")} action={rs.r.n === 1 ? E2("Ver la reseña", "See the review") : E2(`Ver las ${rs.r.n}`, `See all ${rs.r.n}`)} onAction={verRes} />
       <div className="flex items-center gap-3.5 rounded-[17px] bg-paper px-4 py-3.5">
         <div className="font-display text-[40px] font-extrabold leading-none tracking-[-0.05em]">{rs.r.avg?.toFixed(1)}</div>
         <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
           {hechos.length ? hechos.map((a) => (
             <div key={a.k} className="flex items-center gap-[7px] text-[12px] font-bold text-open-text"><Icon name={a.ic} size={13} color="var(--tl-open-text)" /><span className="min-w-0 flex-1 truncate">{a.k.charAt(0) + a.k.slice(1).toLowerCase()}</span><span className="font-mono text-[11.5px] font-extrabold text-ink">{a.v}</span></div>
-          )) : <div className="font-mono text-[10px] font-bold tracking-[0.08em] text-ink/60">{rs.r.n} {E2("RESEÑAS", "REVIEWS")}{rs.r.ver ? ` · ${rs.r.ver} ${E2("VERIFICADAS", "VERIFIED")}` : ""}</div>}
+          )) : <div className="font-mono text-[10px] font-bold tracking-[0.08em] text-ink/60">{rs.r.n} {rs.r.n === 1 ? E2("RESEÑA", "REVIEW") : E2("RESEÑAS", "REVIEWS")}{rs.r.ver ? ` · ${rs.r.ver} ${E2("VERIFICADAS", "VERIFIED")}` : ""}</div>}
         </div>
       </div>
       {rs.r.destacadas.slice(0, 2).map((c) => <div key={c.id} className="grid"><ReviewCard {...rs.card(c, { summary: true })} /></div>)}
@@ -480,7 +480,7 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
           </div>
           {f.nFotos > 0 ? (
             <button type="button" onClick={verFotos} className="absolute bottom-4 right-5 flex min-h-11 items-center gap-1.5 rounded-[10px] bg-white px-2.5 py-[7px] font-mono text-[10.5px] font-bold tracking-[0.08em]">
-              <Icon name="image" size={14} />{f.nFotos} {E2("FOTOS", "PHOTOS")}
+              <Icon name="image" size={14} />{f.nFotos} {f.nFotos === 1 ? E2("FOTO", "PHOTO") : E2("FOTOS", "PHOTOS")}
             </button>
           ) : null}
         </div>
@@ -616,7 +616,7 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
           <button type="button" aria-label={t.photosAll} onClick={verFotos} className="row-span-2 min-w-0">{f.hero ? <span className="block size-full" style={{ background: `center/cover ${fotoFondo(f.hero, 800)}` }} /> : <Placeholder height="100%" />}</button>
           )}
           {[1, 2, 3, 4].map((k) => <button key={k} type="button" aria-label={t.photosAll} onClick={verFotos} className="min-w-0">{f.fotos[k] ? <span className="block size-full" style={{ background: `center/cover ${fotoFondo(f.fotos[k], 360)}` }} /> : <Placeholder height="100%" />}</button>)}
-          {f.nFotos > 0 ? <button type="button" onClick={verFotos} className="absolute bottom-4 right-4 flex items-center gap-2 rounded-[13px] bg-white px-3.5 py-2.5 text-[13px] font-bold shadow-[var(--shadow-float)]"><Icon name="image" size={16} />{E2(`Ver las ${f.nFotos} fotos`, `See all ${f.nFotos} photos`)}</button> : null}
+          {f.nFotos > 0 ? <button type="button" onClick={verFotos} className="absolute bottom-4 right-4 flex items-center gap-2 rounded-[13px] bg-white px-3.5 py-2.5 text-[13px] font-bold shadow-[var(--shadow-float)]"><Icon name="image" size={16} />{t.photosAll}</button> : null}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 pb-[14px] pt-[26px]" data-pieza="cabecera-ficha">
           <div className="min-w-0 flex-[1_1_420px]">

@@ -179,8 +179,8 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
     logo: pro && b.logo ? b.logo : null, iniciales, fotos: urls.map((u) => foto(u, 350)!), nFotos: urls.length,
     subsLinea: subs.rows.map((x) => x.n).join(" · "),
     s1: n >= 5 ? (b.rating?.toFixed(1) ?? "") : n > 0 ? String(n) : L("Nuevo", "New"), s1Estrella: n >= 5,
-    s1Sub: n >= 5 ? `${n} ${L("RESEÑAS", "REVIEWS")}` : n > 0 ? L("RESEÑAS", "REVIEWS") : "EN TO'LATINO",
-    metaD: `${n >= 5 ? `★ ${b.rating?.toFixed(1)} (${n} ${L("RESEÑAS", "REVIEWS")})` : n > 0 ? `${n} ${L("RESEÑAS", "REVIEWS")}` : L("NUEVO EN TO'LATINO", "NEW ON TO'LATINO")} · ${b.mi ?? "—"} MI · ${b.ciudad.toUpperCase()}`,
+    s1Sub: n >= 5 ? `${n} ${L("RESEÑAS", "REVIEWS")}` : n > 1 ? L("RESEÑAS", "REVIEWS") : n === 1 ? L("RESEÑA", "REVIEW") : "EN TO'LATINO",
+    metaD: `${n >= 5 ? `★ ${b.rating?.toFixed(1)} (${n} ${L("RESEÑAS", "REVIEWS")})` : n > 0 ? `${n} ${n === 1 ? L("RESEÑA", "REVIEW") : L("RESEÑAS", "REVIEWS")}` : L("NUEVO EN TO'LATINO", "NEW ON TO'LATINO")} · ${b.mi ?? "—"} MI · ${b.ciudad.toUpperCase()}`,
     estado: st.text, // C-006 · el estado junto al nombre dice el porqué cuando no es el horario de siempre (cierre temporal o día especial).
     estadoCorto, estadoNota: nota.toUpperCase(), estadoResto: nota ? `· ${nota}` : "",
     dist: b.mi != null ? `${b.mi} mi` : "—", ciudad: b.ciudad.toUpperCase(),
