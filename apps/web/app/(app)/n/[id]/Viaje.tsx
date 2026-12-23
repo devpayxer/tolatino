@@ -37,7 +37,7 @@ export function useViaje(tp: TransPublico | null, es: boolean, esPro: boolean) {
   if (h?.nino) notes.push(["users", E2("Asiento de niño sin costo si lo pides al reservar.", "Free child seat if you ask when booking.")]);
   if (h?.rampa) notes.push(["users", E2("Van con rampa para silla de ruedas.", "Van with a wheelchair ramp.")]);
   if (pro && !tp.licOk) notes.push(["shield", uno ? E2("Algunos servicios se reservan llamando mientras el negocio pone al día su licencia.", "Some services are booked by phone while the business updates its license.") : tp.licEnRevision ? E2("Licencia en revisión: por ahora se reserva llamando.", "License under review: for now, book by phone.") : E2("Todavía no muestra su licencia: por ahora se reserva llamando.", "No license shown yet: for now, book by phone.")]);
-  const precios = tp.servicios.filter((s) => s.cents > 0).map((s) => s.cents);
+  const conPrecio = tp.servicios.filter((s) => s.cents > 0), reserva = conPrecio.filter((s) => s.permiso !== "llama"), precios = (reserva.length ? reserva : conPrecio).map((s) => s.cents); // «Desde» sale de lo que se reserva, no de un precio por libra
   const desde = !pro ? (tp.h24 ? E2("Abierto 24 horas", "Open 24 hours") : E2("Llama para tu viaje", "Call about your trip")) : precios.length ? `${E2("Desde ", "From ")}${usd(Math.min(...precios))}` : E2("Servicios", "Services");
   const disp = tp.h24 ? "24/7" : h?.hoy ? E2("Hoy", "Today") : E2("Con reserva", "By booking");
   const riel: { k: string; v: string }[] = h && h.kind === "caja" && h.shipDay

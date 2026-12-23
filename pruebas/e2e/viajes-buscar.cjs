@@ -28,10 +28,11 @@ const VAN = 'van-express-nyc';
 
     ok((await quien({})).x.destinos.length === 0, '8 · sin ningún destino guardado no hay qué buscar');
     const ruta = await crea('asiento', 'Ciudad Prueba', b.state, { sal: [12] }), man = await D(1), clase = async (k) => (await q(`select viaje_clases($1::bigint) as k`, [k])).rows.map((r) => r.k);
+    ok((await quien({})).x.destinos.length === 0, '8 · sin su permiso, su destino no se ofrece'); ok((await quien({ dia: man })).n === 0, '8 · ni sale ese día');
+    const permiso = async (item) => { for (const c of await clase(item)) { const kd = (await v1(`select kind from license_rules where license_class = $1 and status = 'on' and scope in ('US', $2) limit 1`, [c, b.state]))?.kind;
+      if (kd) await q(`insert into licenses (business_id, kind, title, number, status, checked_at, expires_on, city_id) values ($1, $2, '{}', 'P-1', 'valid', now(), ($3::date + 2), $4)`, [VAN, kd, await D(1), b.city]); } };
+    await permiso(ruta);
     let r = await quien({ destino: 'ciudad-prueba' }); ok(r.x.destinos.map((d) => d.id).join() === 'ciudad-prueba' && r.x.dias.length === 7 && r.x.dias[0] === await D(0) && r.n === 1, '8 · el destino sale de lo que guardó el negocio, con los 7 días que se reservan', r);
-    ok((await quien({ destino: 'ciudad-prueba', dia: man })).n === 0, '8 · sin su permiso, ese día no sale');
-    for (const c of await clase(ruta)) { const kd = (await v1(`select kind from license_rules where license_class = $1 and status = 'on' and scope in ('US', $2) limit 1`, [c, b.state]))?.kind;
-      if (kd) await q(`insert into licenses (business_id, kind, title, number, status, checked_at, expires_on, city_id) values ($1, $2, '{}', 'P-1', 'valid', now(), ($3::date + 2), $4)`, [VAN, kd, await D(1), b.city]); }
     ok((await quien({ destino: 'ciudad-prueba', dia: man })).n === 1, '8 · con su permiso y su salida, mañana sale (nadie había mirado ese día)');
     ok((await quien({ dia: man })).n === 1, '8 · también solo por el día');
     ok((await quien({ dia: await D(5) })).n === 0, '8 · un día en que el permiso ya venció, no');
@@ -44,18 +45,24 @@ const VAN = 'van-express-nyc';
     await q(`update trip_runs set status = 'cancelled' where id = $1::bigint`, [run]); ok((await quien({ dia: man })).n === 0, '8 · cancelada, no');
     await crea('priv', 'Otra Prueba', b.state); ok((await quien({ destino: 'otra-prueba', dia: man })).n === 1 && (await quien({ destino: 'ciudad-prueba', dia: man })).n === 0, '8 · un viaje privado a ese lugar sale, y solo a ese lugar');
 
+    await crea('priv', 'Bogotá Prueba', b.state); await crea('priv', 'Bogota Prueba', b.state); r = await quien({ destino: 'bogota-prueba' }); ok(r.x.destinos.filter((d) => d.id === 'bogota-prueba').length === 1 && r.x.destino.txt.length === 2, '8 · con acento o sin él es el mismo destino', r.x.destino);
+    const gr = await crea('semana', 'Prueba semanal', b.state); await q(`update licenses set status = 'review', expires_on = null where business_id = $1`, [VAN]); ok((await P.transPublico(VAN)).servicios.find((s) => s.id === gr).permiso === 'llama', '2 · una forma sin su mandato se pide llamando también con la licencia en revisión');
+    await q(`update licenses set status = 'valid', checked_at = clock_timestamp(), expires_on = ($2::date + 2) where business_id = $1`, [VAN, man]);
+
     // 9 y 10 · los filtros y lo que hay en el negocio
     const f = async () => { await T.recalcularFiltrosTrans(C, VAN); return v1(`select filter_values as f, amenities as a from businesses where id = $1`, [VAN]); };
     await q(`update businesses set amenities = array['cruza-estados', '24-7', 'para-ninos'], filter_values = array['24h', 'estados', 'esp'] where id = $1`, [VAN]);
     await q(`delete from business_hours where business_id = $1 and module = ''`, [VAN]); let x = await f();
     ok(!x.f.includes('estados') && !x.a.includes('cruza-estados'), '9 · un nombre con «Newark» no hace que cruce estados'); ok(!x.f.includes('24h') && !x.a.includes('24-7') && x.f.includes('esp') && x.a.includes('para-ninos'), '10 · sin abrir las 24 horas no dice «24/7»; lo demás se queda', x);
-    await crea('priv', 'Lejos', b.state === 'NY' ? 'NJ' : 'NY'); for (let i = 0; i < 7; i++) await q(`insert into business_hours (business_id, module, weekday, open, ranges) values ($1, '', $2, true, '[["00:00", "24:00"]]')`, [VAN, i]);
+    const lejos = await crea('priv', 'Lejos', b.state === 'NY' ? 'NJ' : 'NY'); ok(!(await f()).f.includes('estados'), '9 · un destino en otro estado sin su permiso, no'); await permiso(lejos); for (let i = 0; i < 7; i++) await q(`insert into business_hours (business_id, module, weekday, open, ranges) values ($1, '', $2, true, '[["00:00", "24:00"]]')`, [VAN, i]);
     x = await f(); ok(x.f.includes('estados') && x.a.includes('cruza-estados'), '9 · con un destino en otro estado, sí'); ok(x.f.includes('24h') && x.a.includes('24-7') && (await P.transPublico(VAN)).h24, '10 · abierto los siete días las 24 horas, sí');
     await q(`update business_hours set open = false where business_id = $1 and module = '' and weekday = 0`, [VAN]); x = await f(); ok(!x.f.includes('24h') && !(await P.transPublico(VAN)).h24, '10 · con un día cerrado, ya no');
 
     // 11 · la ficha
-    const L = (await P.transPublico(VAN)).lic; ok(L.length > 0 && L.every((l) => (l.estado === b.state || l.estado === 'US') && /^\d{4}-\d\d-\d\d$/.test(l.revisada) && l.vence), '11 · cada permiso con su estado, cuándo se revisó y hasta cuándo vale', L);
+    const L = (await P.transPublico(VAN)).lic; ok(L.length > 0 && L.every((l) => (l.estado === b.state || l.estado === 'US') && /^\d{4}-\d\d-\d\d$/.test(l.revisada) && l.vence && !('numero' in l)), '11 · cada permiso con su estado, cuándo se revisó y hasta cuándo vale', L);
     await q(`update licenses set status = 'valid', checked_at = clock_timestamp(), expires_on = ($2::date - 1) where business_id = $1`, [VAN, await D(0)]); ok((await P.transPublico(VAN)).lic.length === 0, '11 · vencido, no se enseña');
+    r = await quien({}); ok(!r.x.destinos.some((d) => d.id === 'otra-prueba'), '8 · con el permiso vencido, su destino no sale en la lista');
+    x = await f(); ok(!x.f.includes('estados') && !x.a.includes('cruza-estados'), '9 · y no dice «Cruza estados»');
     console.log('VIAJES-BUSCAR en verde');
   } finally { await C.query('rollback').catch(() => undefined); await C.end(); }
 })().catch((e) => { console.error(e); process.exit(1); });

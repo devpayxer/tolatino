@@ -110,7 +110,7 @@ export async function recalcularFiltrosTrans(c: Q, negocio: string) {
   if (!b || b.cat !== "NEG-TRANS") return;
   const h = await herramientaTrans(negocio, c);
   const S = (await c.query<{ k: string; to: string; otro: boolean; name: string }>(
-    `select svc_kind as k, coalesce(svc_attrs->'to'->>'es', '') as "to", coalesce(svc_attrs->>'st' not in ('XX', (select ci.state from businesses b join cities ci on ci.id = b.city_id where b.id = $1)), false) as otro, name->>'es' as name from items where business_id = $1 and module = 'svc' and removed_at is null and sell and status = 'live'`, [negocio])).rows;
+    `select svc_kind as k, coalesce(svc_attrs->'to'->>'es', '') as "to", coalesce(svc_attrs->>'st' not in ('XX', (select ci.state from businesses b join cities ci on ci.id = b.city_id where b.id = $1)), false) and viaje_permiso(id) <> 'no' as otro, name->>'es' as name from items where business_id = $1 and module = 'svc' and removed_at is null and sell and status = 'live'`, [negocio])).rows;
   const F = new Set<string>();
   if (S.some((x) => ["asiento", "priv", "cotiza", "semana", "mes"].includes(x.k))) F.add("viaje");
   if (S.some((x) => x.k === "caja")) F.add("envio");

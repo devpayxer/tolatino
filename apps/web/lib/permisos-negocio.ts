@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { db } from "./db";
 import { estadoDeKind } from "./estados";
 import { PERMISO_ETIQ } from "./catalogo-sub-comun";
+import { nombreCiudad } from "./onb/ciudad-plantilla";
 
 /* CA-7a, porción P (P5 · docs/diseno/plan/ca7a.md) · Qué permisos piden los servicios y las subcategorías de UN negocio, en SU estado, y cómo está cada uno. Lo lee «Tus
    licencias» (panel) y los sugeridos. Si sale o no un servicio lo sigue decidiendo la base (articulo_permitido y permiso_vigente, 0532 y 0533): aquí solo se cuenta el porqué.
@@ -48,8 +49,8 @@ export async function clasesVigentes(negocio: string, clases: readonly string[],
 
 export const SIN_PERMISOS: PermisosNeg = { st: "", permisos: [], sinPermiso: [], pide: {} };
 export async function permisosDe(negocio: string, c: Q = db()): Promise<PermisosNeg> {
-  const b = (await c.query<{ st: string; cat: string; subs: string[]; on: boolean }>(
-    `select ci.state as st, b.category_id as cat, b.subcategory_ids as subs, k.catalog_on as on from businesses b join cities ci on ci.id = b.city_id join categories k on k.id = b.category_id where b.id = $1`, [negocio])).rows[0];
+  const b = (await c.query<{ st: string; ciudad: string; cat: string; subs: string[]; on: boolean }>(
+    `select ci.state as st, ci.name as ciudad, b.category_id as cat, b.subcategory_ids as subs, k.catalog_on as on from businesses b join cities ci on ci.id = b.city_id join categories k on k.id = b.category_id where b.id = $1`, [negocio])).rows[0];
   if (!b) return SIN_PERMISOS;
   const I = (await c.query<{ id: string; name: Bi; clase: string; sale: boolean }>(ITEMS_PIDEN, [negocio])).rows;
   // Lo que podría ofrecer: los sugeridos encendidos de sus subcategorías que piden permiso, y sus subcategorías enteras en permiso (solo con el catálogo encendido).
@@ -60,7 +61,7 @@ export async function permisosDe(negocio: string, c: Q = db()): Promise<Permisos
      select p.license_need, s.name, null from subcategorias_piden_permiso p join subcategorias_vivas s on s.id = p.subcategory_id where p.subcategory_id = any ($1::text[])
      union all
      select p.license_need, t.name, t.id::text from subcategorias_piden_permiso p join service_templates t on t.subcategory_id = p.subcategory_id and t.status = 'on' and t.control = 'normal'
-      where p.subcategory_id = any ($1::text[])`, [b.subs, negocio])).rows : [];
+      where p.subcategory_id = any ($1::text[])`, [b.subs, negocio])).rows.map((x) => ({ ...x, name: nombreCiudad(x.name, b.ciudad) })) : [];
   const sinPermiso = [...new Set(I.filter((x) => !x.sale).map((x) => x.id))];
   const clases = [...new Set([...I.map((x) => x.clase), ...S.map((x) => x.clase)])].filter((k) => k && k !== "licor"); // el licor tiene su propio motor y su pantalla (Entrega › Alcohol)
   if (!clases.length) return { st: b.st, permisos: [], sinPermiso, pide: {} };

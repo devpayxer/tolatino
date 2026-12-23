@@ -7248,7 +7248,7 @@
   {"id":"ADM-TRANSACCIONES.e2-2e87b2871a18","es":"canceló antes de empezar","en":"cancelled before starting","max_len":40,"locked":false,"n":1,"donde":["app/admin/Transacciones.tsx"]},
   {"id":"ADM-TRANSACCIONES.e2-2f7c4f06635b","es":"total por escrito","en":"written total","max_len":40,"locked":false,"n":1,"donde":["app/admin/Transacciones.tsx"]},
   {"id":"ADM-TRANSACCIONES.e2-31d248423deb","es":"seguro no aceptado","en":"insurance not accepted","max_len":40,"locked":false,"n":1,"donde":["app/admin/Transacciones.tsx"]},
-  {"id":"ADM-TRANSACCIONES.e2-322bb304d8ae","es":"el","en":"on","max_len":40,"locked":false,"n":2,"donde":["app/admin/Transacciones.tsx"]},
+  {"id":"ADM-TRANSACCIONES.e2-322bb304d8ae","es":"el","en":"on","max_len":40,"locked":false,"n":1,"donde":["app/admin/Transacciones.tsx"]},
   {"id":"ADM-TRANSACCIONES.e2-3382a84c589a","es":"sin revisión de identificación","en":"no ID check","max_len":50,"locked":false,"n":1,"donde":["app/admin/Transacciones.tsx"]},
   {"id":"ADM-TRANSACCIONES.e2-33945474d2b0","es":"No se devolvió el depósito a tiempo.","en":"The deposit wasn’t returned in time.","max_len":60,"locked":false,"n":1,"donde":["app/admin/Transacciones.tsx"]},
   {"id":"ADM-TRANSACCIONES.e2-34504bc36107","es":"Mercado","en":"Market","max_len":40,"locked":false,"n":1,"donde":["app/admin/Transacciones.tsx"]},

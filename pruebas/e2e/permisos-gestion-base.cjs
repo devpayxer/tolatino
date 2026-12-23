@@ -102,7 +102,7 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', KNJ = 'nj_prueba_
       ok(sub && t?.permiso?.length === 2 && !M.marcadas(D, [sub.es], undefined).includes(TP.id) && M.marcadas(D, [sub.es], [TP.id]).includes(TP.id), 'en el alta sale con su permiso, sin marcar de fábrica, y se puede marcar');
       const T = await A.plantillasCat('NEG-HOGAR', [TP.sub], C); ok(!A.pedidasDe(T, [TP.sub], undefined).includes(TP.id) && A.pedidasDe(T, [TP.sub], [TP.id]).includes(TP.id), 'y el servidor hace lo mismo al publicar');
       await q(`update items set template_id = $2 where id = $1`, [it.id, TP.id]); ok((await A.siguePermiso(HOG))[0]?.ok === true, '«Lo que sigue»: con el permiso, listo');
-      await q(`update licenses set status = 'review' where business_id = $1 and kind = $2`, [HOG, KIND]); const s = (await A.siguePermiso(HOG))[0]; ok(s.ok === false && s.que[0] && s.href === `/panel/${HOG}/pagina/lic`, 'sin él, dice cuál falta y lleva a Tus licencias');
+      await q(`update licenses set status = 'review' where business_id = $1 and kind = $2`, [HOG, KIND]); const s = (await A.siguePermiso(HOG))[0]; ok(s.ok === false && s.que.es && s.que.en && s.href === `/panel/${HOG}/pagina/lic`, 'sin él, dice cuál falta y lleva a Tus licencias');
     });
 
     console.log('C · Las acciones del panel');

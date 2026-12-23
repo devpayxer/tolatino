@@ -66,7 +66,7 @@ const LEGITIMAS = [
   ["qué ve el público de Inscripciones y de Noche, con su condición propia (la lista encendida, el evento en vivo): sumar una forma la enseña, y eso se decide aquí", {
     "apps/web/lib/visible-publico.ts": ["#CURSO_INSC=edu+ninos+deporte", "#SERVICIO_NOCHE=noche"] }],
   ["las formas que se reservan en Viajes: calcularViaje cobra como vehículo completo una que no conoce, así que una nueva no se reserva hasta escribir ahí su cuenta", {
-    "apps/web/lib/viajes.ts": ["sql:asiento priv caja cotiza"], "apps/web/lib/viajes-buscar.ts": ["sql:asiento priv x2"], "apps/web/app/admin/Transacciones.tsx": ["obj:asiento priv caja cotiza"] }],
+    "apps/web/lib/viajes.ts": ["sql:asiento priv caja cotiza"], "apps/web/lib/viajes-buscar.ts": ["sql:asiento priv x2"], "apps/web/lib/trans-publico.ts": ["#EN_LA_APP"], "apps/web/app/admin/Transacciones.tsx": ["obj:asiento priv caja cotiza"] }],
   ["cómo se comportan algunas formas de Inscripciones y de Transporte (cuáles terminan solas, cuáles siguen cada mes, cuáles son un viaje): un subconjunto", {
     "apps/web/lib/inscripciones.ts": ["sql:curso clase hora"], "apps/web/lib/resenas.ts": ["sql:mes semana"], "apps/web/lib/transporte.ts": ["arr:asiento priv cotiza semana mes"] }],
   ["qué formas puede marcar «Gratis» el negocio (decisión CZ, items.is_free): motor por motor, y la base repite la lista en gratis_admite (0536); que otra entre se decide aquí, no al sumarla", {

@@ -147,6 +147,8 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
   let retenido: Retenida | null = null;
   try {
     await c.query("begin");
+    // TR-2 · El mismo envío dos veces a la vez: el segundo espera y recibe el viaje del primero (sin contar otro cupo ni tocar la retención del bueno).
+    await c.query(`select pg_advisory_xact_lock(hashtext('viaje-clave:' || $1 || ':' || $2))`, [userId, f.clave]);
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
     const x = await contexto(c, negocio, ["NEG-TRANS"]), s = x ? await servicio(c, negocio, String(f.svc)) : null;

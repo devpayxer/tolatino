@@ -44,6 +44,12 @@ const TX = 'taxi-latino-hzl';
     ok(cf.ok && (await v1(`select status from operations where number = $1`, [f.numero])).status === 'confirmed', '3 · un viaje ya pedido se confirma con el tope lleno', cf);
     await plan('pro'); ok((await pide(gente[3])).ok, '2 · al pasar a Pro vuelve a recibir en el momento');
 
+    // 6 · El mismo envío otra vez da el mismo viaje; y mientras el primero no termina, el segundo espera (no llega a la tarjeta).
+    const clave = randomUUID(), igual = () => VJ.reservarViaje(gente[5], TX, { svc, day: D3, m: 660, adults: 1, pickup: casa[gente[5]], pm: 'pm_sim_visa_4242', clave }, 'pruebas');
+    await D.query('begin'); await D.query(`select pg_advisory_xact_lock(hashtext('viaje-clave:' || $1 || ':' || $2))`, [gente[5], clave]); await q(`set local statement_timeout = '600ms'`);
+    ok(await igual().then(() => false, (e) => /statement timeout/.test(e.message)), '6 · el segundo envío espera al primero'); await D.query('rollback'); await q(`set local statement_timeout = 0`);
+    const d1 = await igual(), d2 = await igual(); ok(d1.ok && d2.ok && d1.numero === d2.numero, '6 · y recibe el mismo viaje', [d1, d2]);
+
     await plan('free'); await q(`update operations set free_quota_month = null where business_id = $1`, [TX]);
     await q(`update businesses set modules_on = '{svc}' where id = $1`, [TX]); const a = await pide(gente[4]); ok(!a.ok && /llama al negocio/.test(a.msg.es) && !(await TP.transPublico(TX)).booking, '4 · con Citas apagado no se reserva', a);
     await q(`update businesses set modules_on = '{svc,citas}', modules_off = '{"citas":{"reason":"prueba"}}' where id = $1`, [TX]); ok(!(await pide(gente[4])).ok, '4 · en pausa, tampoco');
