@@ -24,7 +24,7 @@ const { cargar, cargarApp } = require('../lib/ts-servidor.cjs');
   let hoy = '', equipo = [];
   try {
     await db.query(`insert into cities (id, name, state, status, timezone, center, tax_rate) select $1, 'Dealer Sin Regla', $2, 'off', timezone, center, tax_rate from cities where id = 'hzl' on conflict (id) do nothing`, [CIU, ST]);
-    await db.query(`insert into formas_por_lugar (forma, state, abierta, reason) select 'auto_financiamiento', $1, true, 'Prueba: aquí se mira la regla del dealer, no la forma' where not exists (select 1 from formas_por_lugar where forma = 'auto_financiamiento' and state = $1 and city_id is null)`, [ST]);
+    if ((await q1(`select to_regclass('formas_por_lugar') is not null as hay`)).hay) await db.query(`insert into formas_por_lugar (forma, state, abierta, reason) select 'auto_financiamiento', $1, true, 'Prueba: aquí se mira la regla del dealer, no la forma' where not exists (select 1 from formas_por_lugar where forma = 'auto_financiamiento' and state = $1 and city_id is null)`, [ST]);
     await limpia();
     hoy = (await R.reglasDealerAdmin()).hoy;
     const dueno = await H.persona('Dueno'), jefe = await H.persona('Admin'), mod = await H.persona('Mod'); equipo = [jefe, mod];
