@@ -17,7 +17,7 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 
 ## Laboratorio, imagen, vacunas y examen DOT
 - Si el tratamiento va por partes, lees **«En 3 visitas»**: qué se hace en cada una y lo que calculan sin seguro. Puede cambiar cuando te examinen y se paga allá. Si vas sin seguro, tienes derecho a
-  pedirles el estimado por escrito antes de la cita.
+  pedirles el estimado por escrito.
 - Antes de pedir la cita, y en tu cita, lee **Qué traer** y **Cómo prepararte**: lo marca el consultorio. Si dice **llámales antes** (un marcapasos, un
   posible embarazo, alergias), llama antes de ir. La app no da indicaciones médicas: no dejes una medicina por tu cuenta.
 - **Examen DOT** (para manejar un camión o un autobús): lleva tu licencia, la lista de medicinas, tus lentes o aparatos para oír y los informes de tu
@@ -96,7 +96,7 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 
 ### Labs, imaging, vaccines and the DOT physical
 - If the treatment goes in stages, you read **"In 3 visits"**: what is done at each one and their estimate without insurance. It may change once they examine you, and you pay there. If you are uninsured,
-  you have the right to ask them for the estimate in writing before the visit.
+  you have the right to ask them for the estimate in writing.
 - Before booking, and in your visit, read **What to bring** and **How to get ready**: the clinic marks it. If it says **call them first** (a pacemaker, a
   possible pregnancy, allergies), call before you go. The app does not give medical instructions: do not stop a medicine on your own.
 - **DOT physical** (to drive a truck or a bus): bring your license, your list of medicines, your glasses or hearing aids, and reports from your doctor if

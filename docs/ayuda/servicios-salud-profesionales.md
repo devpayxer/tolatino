@@ -14,7 +14,7 @@ Cada servicio dice **cómo lo cobras**, y la ficha lo muestra tal cual:
   para oír). En **«Cómo prepararse»** marcas lo de laboratorio, imagen y vacunas: en ayunas, vejiga llena, mangas fáciles de subir, sin metal, sin
   desodorante, y llamarte antes si llevan un implante, si puede haber embarazo o si tienen alergias. Sale en el servicio, antes de pedir la cita y dentro de su cita; nunca en un aviso.
   Si una **Consulta** o algo que **se cotiza** va por partes (una corona, un implante), toca **«Va en varias visitas»** y di qué se hace en cada una (de 2 a 6) y, si quieres, cuánto cuesta sin
-  seguro. Si pones precio en todas, tienen que sumar el precio del servicio (o no menos que tu «desde»). Si después cambias el precio y ya no cuadra, las visitas salen sin precio hasta que las
+  seguro. Si pones precio en todas, tienen que sumar el precio del servicio (o no menos que tu «desde»); si el servicio no tiene precio, las visitas tampoco. Si después cambias el precio y ya no cuadra, las visitas salen sin precio hasta que las
   corrijas. Escribe solo lo que haces siempre, nunca el caso de un paciente. La app no cobra nada de esto: se paga en tu local.
 - **Profesionales:** Consulta (gratis o con precio; **«se descuenta si lo contrata»**) · **Honorario fijo** (+ la **tarifa
   del gobierno** aparte: la página dice el **total**, p. ej. $350 + $465 = $815; o «por mes») · **Por hora** (con las horas
@@ -52,7 +52,7 @@ Each service says **how you charge for it**, and the page shows it as is:
   aids). Under **"How to get ready"** you mark what labs, imaging and vaccines need: fasting, full bladder, sleeves that roll up, no metal, no
   deodorant, and calling you first if they have an implant, could be pregnant or have allergies. It shows on the service, before requesting the visit and inside their visit; never in a notification.
   If a **Visit** or something **quoted** goes in stages (a crown, an implant), tap **"It takes several visits"** and say what is done at each one (2 to 6) and, if you want, what it costs without
-  insurance. If you price all of them, they must add up to the service price (or no less than your "from"). If you change the price later and it no longer adds up, the visits show without a price
+  insurance. If you price all of them, they must add up to the service price (or no less than your "from"); if the service has no price, neither do the visits. If you change the price later and it no longer adds up, the visits show without a price
   until you fix them. Write only what you always do, never a patient's case. The app does not charge any of this: it is paid at your place.
 - **Professionals:** Consultation (free or priced; **"credited if they hire you"**) · **Flat fee** (+ the **government fee** separately: the page
   states the **total**, e.g. $350 + $465 = $815; or "per month") · **Hourly** (with estimated hours, "8–15") · **% only if you win** (1 to 50 %; if

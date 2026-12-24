@@ -13,6 +13,7 @@ const visE = async (l) => { for (let i = 0; i < 60; i++) { const n = await l.cou
 const clic = async (l) => (await visE(l)).click();
 const SVC = sql(`insert into items (business_id, module, name, price_cents, duration_min, status, section_id, svc_kind, svc_attrs) select '${S}', 'svc', '{"es":"Corona de prueba","en":"Test crown"}', 90000, 30, 'live', section_id, 'cons', '{}' from items where business_id = '${S}' and module = 'svc' and sell and removed_at is null and name->>'es' = 'Consulta de medicina general' returning id`);
 sql(`insert into staff_services (item_id, member_id) select ${SVC}, member_id from staff_services where item_id = (select id from items where business_id = '${S}' and name->>'es' = 'Consulta de medicina general' and removed_at is null)`);
+const SIN = sql(`select uninsured from health_settings where business_id = '${S}'`) === 'f' ? 'false' : 'true';
 const fases = () => sql(`select coalesce(svc_attrs->'fases', '[]')::text from items where id = ${SVC}`);
 
 (async () => {
@@ -36,23 +37,25 @@ const fases = () => sql(`select coalesce(svc_attrs->'fases', '[]')::text from it
 
     console.log('B · Se lee en el servicio y antes de enviar');
     const dice = async (p) => (await (await visE(caja(p))).innerText()).replace(/\s+/g, ' ');
-    const T = /EN 3 VISITAS 1\. Examen y molde \$200 2\. Corona provisional \$300 3\. Poner la corona \$400 .*sin seguro y puede cambiar.*Se paga allá\. .*estimado por escrito antes de la cita\./;
+    const T = /EN 3 VISITAS · SIN SEGURO 1\. Examen y molde \$200 2\. Corona provisional \$300 3\. Poner la corona \$400 .*sin seguro y puede cambiar.*Se paga allá\. .*estimado por escrito\./;
     await ficha(); ok(T.test(await dice(m)), 'en el servicio, con el precio de cada una y el estimado por escrito'); await foto(m, 'servicio-m');
     await clic(m.getByRole('button', { name: 'Elegir hora' })); await m.waitForURL(/\/consulta\?/); await clic(m.getByText('No tengo seguro', { exact: true })); await clic(m.getByText('Para mí', { exact: true })); await clic(m.getByRole('button', { name: 'Continuar' }));
     await clic(m.locator('[role="radio"]:not([aria-disabled="true"])').filter({ hasText: /^\s*\d{1,2}:\d{2} (AM|PM)\s*$/ })); await clic(m.getByRole('button', { name: 'Continuar' })); ok(T.test(await dice(m)), 'antes de enviar'); await foto(m, 'enviar-m');
-    const e = await abre(TEL, D); await e.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]); await e.goto(B + `/n/${S}/consulta?s=${SVC}`); ok(/IN 3 VISITS 1\. Exam and mold \$200 .*right to ask for the estimate in writing/.test(await dice(e)), 'en inglés y en computadora'); await foto(e, 'enviar-d');
+    const e = await abre(TEL, D); await e.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]); await e.goto(B + `/n/${S}/consulta?s=${SVC}`); ok(/IN 3 VISITS · UNINSURED 1\. Exam and mold \$200 .*right to ask for the estimate in writing/.test(await dice(e)), 'en inglés y en computadora'); await foto(e, 'enviar-d');
 
     console.log('C · Nunca dos precios que se contradicen');
-    sql(`update items set price_cents = 95000 where id = ${SVC}`); await ficha(); let t = await dice(m); ok(/Examen y molde Pregunta el precio/.test(t) && !/\$\d/.test(t), 'si el precio cambió por otro lado, las visitas salen sin precio');
+    sql(`update items set price_cents = 95000 where id = ${SVC}`); await ficha(); let t = await dice(m); ok(/EN 3 VISITAS 1\. Examen y molde 2\./.test(t) && !/\$\d/.test(t), 'si el precio cambió por otro lado, las visitas salen sin precio');
+    sql(`update items set price_cents = 90000 where id = ${SVC}; update health_settings set uninsured = false where business_id = '${S}'`); await ficha(); t = await dice(m); sql(`update health_settings set uninsured = true where business_id = '${S}'`); ok(!/\$|SIN SEGURO|estimado/.test(t), 'si no atienden sin seguro, no dicen precio sin seguro');
     sql(`update items set price_cents = 0, is_free = true where id = ${SVC}`); await ficha(); t = await dice(m); ok(/1\. Examen y molde 2\./.test(t) && !/\$|precio|Se paga/.test(t), 'gratis: ni precio ni «se paga allá»');
     sql(`update items set price_cents = 90000, is_free = false, svc_kind = 'pack' where id = ${SVC}`); await m.goto(B + `/n/${S}?tab=svc`); await clic(m.getByText('Corona de prueba', { exact: true })); await visE(m.getByRole('button', { name: 'Elegir hora' })); ok(await caja(m).count() === 0, 'un paquete dice sus sesiones, no estas visitas');
 
     console.log('D · El servidor');
     const { limpiarSP } = require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/servicios.ts'), f = (cents, n = 'Visita') => ({ es: n, en: '', cents }), g = (k, cents, a) => limpiarSP('salud', k, cents, a);
-    for (const [q, r] of [['una sola', g('cons', 90000, { fases: [f(0)] })], ['siete', g('cons', 90000, { fases: Array(7).fill(f(0)) })], ['un precio negativo', g('cons', 90000, { fases: [f(-1), f(0)] })], ['un precio con letras', g('cons', 90000, { fases: [f('x'), f(0)] })], ['una sin nombre', g('cons', 90000, { fases: [f(0), f(0, '')] })], ['más que el precio', g('cons', 90000, { fases: [f(90000), f(0)] })], ['menos que el «desde»', g('cotiza', 90000, { fases: [f(100), f(100)] })]]) ok(r.ok === false, `no acepta ${q}`);
+    for (const [q, r] of [['una sola', g('cons', 90000, { fases: [f(0)] })], ['siete', g('cons', 90000, { fases: Array(7).fill(f(0)) })], ['un precio negativo', g('cons', 90000, { fases: [f(-1), f(0)] })], ['un precio con letras', g('cons', 90000, { fases: [f('x'), f(0)] })], ['una sin nombre', g('cons', 90000, { fases: [f(0), f(0, '')] })], ['más que el precio', g('cons', 90000, { fases: [f(90000), f(0)] })], ['precio en las visitas de un servicio sin precio', g('cotiza', 0, { fases: [f(100), f(100)] })], ['menos que el «desde»', g('cotiza', 90000, { fases: [f(100), f(100)] })]]) ok(r.ok === false, `no acepta ${q}`);
     ok(g('cotiza', 90000, { fases: [f(50000), f(60000)] }).a?.fases?.length === 2 && g('cons', 0, { fases: [f(0), f(0)] }).a?.fases?.length === 2 && g('pack', 90000, { fases: [f(0), f(0)] }).a?.fases === undefined, 'sí lo que suma más que un «desde» y lo que va sin precio; un paquete no lo lleva');
     ok(err.length === 0, 'sin errores en la página: ' + err.join(' · '));
   } finally {
+    sql(`update health_settings set uninsured = ${SIN} where business_id = '${S}'`);
     sql(`delete from staff_services where item_id = ${SVC}; delete from items where id = ${SVC}`); await b.close();
   }
 })().catch((e) => { console.error(e.message || e); process.exit(1); });

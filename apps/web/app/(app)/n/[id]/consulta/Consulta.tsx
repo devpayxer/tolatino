@@ -211,7 +211,7 @@ export function Consulta({ van = {}, sa, svcId, con0, seg0, why0 = null, notaDia
         conSeg ? E2(`To’Latino no da consejo médico. La cita es una solicitud hasta que ${sitio} la confirma.`, `To’Latino does not give medical advice. The visit is a request until ${sitio} confirms it.`) : E2(`La cita es una solicitud hasta que ${sitio} la confirma.`, `The visit is a request until ${sitio} confirms it.`)].map((t) => <div key={t} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.5] text-ink/70"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open)" /></span>{t}</div>)}
     </div>
   );
-  const trae = <><Visitas fases={s.fases} gratis={s.gratis} conSeguro={conSeg} es={es} /><QueTraer trae={s.trae} tele={tele} es={es} /></>;
+  const trae = <><Visitas fases={s.fases} conSeguro={conSeg} es={es} /><QueTraer trae={s.trae} tele={tele} es={es} /></>;
   const emer = !conSeg ? null : <div className="flex items-start gap-[11px] rounded-2xl bg-danger/[.07] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="emergency" size={17} color="var(--tl-danger)" /></span><span className="flex-1 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/75">{E2("Si es una emergencia, llama al 911. No esperes una cita.", "If it is an emergency, call 911. Do not wait for an appointment.")}</span></div>;
   const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   // Si confirma al instante no hay plazo que decir (como en Booking y Visita). Con un seguro que revisar, la cita espera aunque confirme solo: ahí sí se dice.

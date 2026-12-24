@@ -64,7 +64,7 @@ export async function saludPublico(negocio: string, userId: string | null): Prom
   const enLinea = (b.mods ?? []).includes("citas") && !off.citas && (h.nuevos || !userId || hist.paciente) && !hist.debeLlamar;
   return {
     negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto },
-    secciones: S.rows.filter((s) => usados.has(s.id)), servicios: I.rows.map((s) => ({ ...s, fases: fasesDe(s.fases, s.cents, s.k, s.esc, s.gratis), seg: tipo === "mascota" ? [] : s.seg.filter((k) => h.ins.includes(k)), ...(tipo === "mascota" ? { mascota: true } : {}) })), gente: G.rows, tipo,
+    secciones: S.rows.filter((s) => usados.has(s.id)), servicios: I.rows.map((s) => ({ ...s, fases: fasesDe(s.fases, s.cents, s.k, s.esc, s.gratis || (tipo !== "mascota" && !h.sin)), seg: tipo === "mascota" ? [] : s.seg.filter((k) => h.ins.includes(k)), ...(tipo === "mascota" ? { mascota: true } : {}) })), gente: G.rows, tipo,
     clinica: { st: h.st, ins: h.ins, sin: h.sin, cash: h.cash, escala: h.escala }, h, espera, fila: h.walk ? await filaPublica(negocio, userId, h.fila) : null, tags: b.fv ?? [], cat, segs, sesion: !!userId,
     can: enLinea, paciente: hist.paciente, debeLlamar: hist.debeLlamar,
     // 4j: el Booking de Doctores (/n/{id}/consulta) cuando el consultorio toma citas en línea.

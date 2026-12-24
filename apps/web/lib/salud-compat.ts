@@ -105,20 +105,20 @@ export const traeTxt = (v: unknown, es: boolean, como: boolean): string[] => TRA
 export const admiteEscala = (k: string): boolean => k !== "free" && k !== "cotiza" && k !== "pack";
 
 /* DO-7 · En cuántas visitas va el servicio (svc_attrs.fases): lo declara el consultorio en una consulta o en lo que se cotiza, con precio en las que quiera. La app no lo calcula: solo cuida que
-   las visitas no digan otra cosa que el precio del servicio. Con precio exacto, todas suman ese precio (o menos, si a alguna le falta); con «desde», no menos que el «desde». */
+   las visitas no digan otra cosa que el precio del servicio. Con precio exacto, todas suman ese precio (o menos, si a alguna le falta); con «desde», no menos que el «desde»; sin precio en el servicio, ninguna. */
 export type Fase = Bi & { cents: number };
 export const MAX_FASES = 6;
 export const admiteFases = (k: string): boolean => k === "cons" || k === "cotiza";
 export function fasesCuadran(f: { cents: number }[], cents: number, k: string, esc: boolean): boolean {
   const todas = f.every((x) => x.cents > 0), suma = f.reduce((n, x) => n + x.cents, 0);
-  if (cents <= 0) return true;
+  if (cents <= 0) return f.every((x) => x.cents === 0); // «Pregunta el precio»: las visitas no dicen otro
   if (k === "cotiza" || esc) return !todas || suma >= cents;
   return todas ? suma === cents : suma < cents;
 }
-/* Lo guardado, listo para enseñar. Si el precio cambió por otro lado (subir todos, un cambio aprobado) y ya no cuadra, o si es gratis, salen las visitas sin precio: nunca dos precios que se contradicen. */
-export function fasesDe(v: unknown, cents: number, k: string, esc: boolean, gratis: boolean): Fase[] {
+/* Lo guardado, listo para enseñar. Si el precio cambió por otro lado (subir todos, un cambio aprobado) y ya no cuadra, o si es gratis o no atienden sin seguro, salen las visitas sin precio: nunca dos precios que se contradicen. */
+export function fasesDe(v: unknown, cents: number, k: string, esc: boolean, sinPrecio: boolean): Fase[] {
   if (!admiteFases(k) || !Array.isArray(v)) return [];
   const L = v.filter((x) => x && typeof x.es === "string" && x.es).slice(0, MAX_FASES).map((x) => ({ es: String(x.es), en: String(x.en || x.es), cents: Number.isInteger(x.cents) && x.cents > 0 ? Number(x.cents) : 0 }));
   if (L.length < 2) return [];
-  return !gratis && fasesCuadran(L, cents, k, esc) ? L : L.map((x) => ({ ...x, cents: 0 }));
+  return !sinPrecio && fasesCuadran(L, cents, k, esc) ? L : L.map((x) => ({ ...x, cents: 0 }));
 }
