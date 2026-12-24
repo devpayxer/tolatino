@@ -923,11 +923,11 @@ Causa: `Estado.tsx:79` y `:231`. La ayuda dice 3 a 5.
 
 Pasa: en 14 rentas (teléfono ES, computadora EN) no se vio ningún cobro doble ni de más. Se probó «Ya la devolví» con foto, la cuenta aceptada, discutida y sin respuesta (el recordatorio no sale de noche), los días que no coinciden, el daño aceptado, discutido y sin respuesta, «No me la han devuelto», el negocio que no contesta en 48 horas, el perdón, la retención perdida, una disputa abierta, sin depósito con tarjeta rechazada y con confirmación del banco, un vehículo con millas, el doble toque, y el negocio y el equipo a la vez. Los plazos se adelantaron en la base. No se probó: la renovación semanal de la retención, un vehículo con depósito, ni que el banco no confirme.
 
-### REN-1 · El negocio dice «No me la han devuelto» y el cliente ya no puede decir que la devolvió · se nota
+### REN-1 · El negocio dice «No me la han devuelto» y el cliente ya no puede decir que la devolvió · frena abrir
 
 Pasos: renta pasada de día; el negocio toca «No me la han devuelto» antes de que el cliente diga nada. La página del cliente dice «El negocio dice que no se la has devuelto» y ya no tiene «Ya la devolví»: solo Llamar, Ayuda y Mensaje. Pierde dónde poner su foto justo cuando la necesita. Causa: `RentaEstado.tsx:163` (`!r.revisa`); el servidor (`rentaVolvi`) sí la aceptaría.
 
-**Comprobación:** Visto dos veces (ES y EN). Cierto; el otro modelo la pondría en «frena abrir».
+**Comprobación:** Visto dos veces (ES y EN). Cierto. La gravedad la decidió la coordinación.
 
 ### REN-2 · Si la tarjeta falla al cobrar los días tarde, el negocio no se entera · se nota
 
