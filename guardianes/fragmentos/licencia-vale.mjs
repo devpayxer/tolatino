@@ -3,7 +3,8 @@
 //   (2) next_review (cuándo la vuelve a mirar el equipo) no decide si vale: solo la cola la compara (lib/licencias.ts);
 //   (3) en la base, licencia_vale compara expires_on y la fecha de la ficha de licor en la ciudad, y las marcas de la tarjeta (licencias_refrescar) salen de ella;
 //   (4) el barrido rehace esas marcas al pasar la fecha;
-//   (5) la tarjeta «¿Puede hacerlo por ley?» (tarjetaLey) cuenta solo las que valen, con lo que respondió licencia_vale.
+//   (5) la tarjeta «¿Puede hacerlo por ley?» (tarjetaLey) cuenta solo las que valen, con lo que respondió licencia_vale;
+//   (6) en Doctores y Profesionales, quién atiende lo dice puede_atender (1300) para el DÍA de la cita y el permiso de ese servicio: las horas (gente y rangos), confirmar, mover y pasar.
 // Al revés: pruebas/alreves/alrevesLicenciaVale.cjs. Prueba: pruebas/e2e/licencia-vale.cjs.
 const G = "licenciaValeUnaSola";
 export const NOMBRE = G;
@@ -13,8 +14,6 @@ const APARTE = {
   [LI]: "enseña la vencida como vencida (COLS compara expires_on) y los barridos buscan justo las que vencen",
   "apps/web/lib/alcohol-licencia.ts": "el motor del licor: su ficha y alcohol_licencia_vigente (0438)",
   "apps/web/lib/admin-alcohol.ts": "la lista de licor por vencer y vencida del equipo",
-  // Los cambia el carril Doctores (lo pidió el 23 dic); al unirse su rama, estas tres líneas se quitan.
-  "apps/web/lib/citas-salud.ts": "Doctores", "apps/web/lib/salud-publico.ts": "Doctores", "apps/web/lib/salud-pro.ts": "Doctores",
 };
 // Una lectura suelta que mira el estado para otra cosa (no para decir que vale).
 const SALVO = [
@@ -42,5 +41,28 @@ export function licenciaValeUnaSola({ codigo, existsSync, falla, sinComent, ulti
   if (!/function tarjetaLey\(todas: LicFila\[\],[^)]*\) \{\s*const lic = todas\.filter\(\(x\) => x\.vale\);/.test(sinComent(LI)) || (sinComent(LI).match(/\btodas\b/g) ?? []).length !== 2 || !/licencia_vale\(l\.id\) as vale`/.test(sinComent(LI))) falla(G, LI, 0, "la tarjeta «¿Puede hacerlo por ley?» cuenta licencias que no valen");
   { const fi = sinComent("apps/web/lib/ficha.ts"), usos = codigo.filter((f) => /^apps\/web\/.*\.tsx?$/.test(f) && f !== LI && /tarjetaPorVerificar/.test(sinComent(f)));
     if (!fi.includes('const val = lic.filter((l) => l.vale), rv = lic.filter((l) => l.status === "review" && !l.checked), rev = !val.length && rv.length > 0;') || !fi.includes('x && { ...x, rev, texto: rev ? `${lang === "es" ? "Por verificar:') || usos.join() !== "apps/web/lib/ficha.ts") falla(G, "apps/web/lib/ficha.ts", 0, "lo que espera revisión sale en la tarjeta de la ley sin decir «Por verificar»"); }
+  // (6)
+  const una = (x) => x.replace(/\s+/g, " "), fn = (n) => una(String(ultimaFn(n) ?? "").replace(/--.*$/gm, "")), MA = "packages/db/migrations/1300_quien_puede_atender.sql", LB = "apps/web/lib/", lee = (x) => una(sinComent(`${LB}${x}.ts`));
+  const trozo = (t, a, z) => { const i = t.indexOf(a), j = i < 0 ? -1 : t.indexOf(z, i + a.length); return i < 0 ? "" : t.slice(i, j < 0 ? undefined : j); };
+  const pa = fn("puede_atender"), da = fn("dias_que_atiende"), tl = fn("trabaja_con_licenciados"), cl = fn("clases_del_articulo");
+  if (!pa.includes("(not trabaja_con_licenciados(p_business) or exists (select 1 from licenses l where l.business_id = p_business and l.member_id = p_member and l.status = 'valid' and licencia_vale(l.id, p_at)))")
+    || !pa.includes("and not exists (select 1 from unnest(clases_del_articulo(p_item)) k(clase) where permiso_de_persona(p_business, k.clase, p_member, p_at) is not true)")) falla(G, MA, 0, "puede_atender ya no pide que la licencia de esa persona valga en ese momento y cumpla el permiso del servicio");
+  if (!da.includes("where puede_atender(p_business, p_item, m.id, ((now() at time zone c.timezone)::date + d.n + time '12:00') at time zone c.timezone)")) falla(G, MA, 0, "dias_que_atiende ya no pregunta a puede_atender día por día");
+  if (!da.includes("and (trabaja_con_licenciados(p_business) or cardinality(clases_del_articulo(p_item)) > 0)")) falla(G, MA, 0, "dias_que_atiende deja sin mirar a un negocio con licenciados o un servicio con permiso");
+  if (!tl.includes("l.member_id is not null and l.status <> 'withdrawn' and (l.status <> 'review' or l.verified_at is not null)") || /licencia_vale|expires_on/.test(tl)) falla(G, MA, 0, "con la única licencia vencida el negocio dejaría de contar como «con licenciados» y atendería cualquiera");
+  if (!cl.includes("t.control = 'permiso'") || !cl.includes("p.control = 'permiso'") || !cl.includes("b.category_id = 'NEG-PRO' or not exists")) falla(G, MA, 0, "clases_del_articulo ya no da los permisos de la plantilla y de la subcategoría");
+  const ci = lee("citas"), cs = lee("citas-salud"), cp = lee("citas-pro"), cf = lee("citas-flujo"), cn = lee("citas-negocio");
+  if (!ci.includes('CON_LICENCIA = ["NEG-SALUD", "NEG-PRO"]') || !ci.includes("from dias_que_atiende($1, $2::bigint, $3)`, [x.id, svc, DIAS + 1])") || !ci.includes("lic: lic?.size ? lic.get(m.id) ?? 0 : null,")) falla(G, `${LB}citas.ts`, 0, "gente() ya no trae hasta qué día puede atender cada persona");
+  if (!trozo(ci, "function rangos(", "export type Hueco").slice(0, 260).includes("if (p.lic != null && i >= p.lic) return [];")) falla(G, `${LB}citas.ts`, 0, "rangos() da horas a quien ese día ya no tiene su licencia");
+  if (!cs.includes("(await gente(c, x, s.id)).filter((p) => p.recibe)") || !cs.includes("G = G.filter((p) => p.lic == null || p.lic > 0);")) falla(G, `${LB}citas-salud.ts`, 0, "el motor de Doctores y Profesionales ofrece a quien no puede atender ese servicio");
+  for (const [f, t] of [["citas-salud", trozo(cs, "export async function enviarCitaSalud(", "export async function avisar")], ["citas-pro", trozo(cp, "export async function enviarCitaPro(", "export async function avisar")]]) {
+    const i = t.indexOf("const lic = porLicencia(P, i); if (lic) {"), j = t.indexOf("huecos(x, P.cand");
+    if (i < 0 || j < i) falla(G, `${LB}${f}.ts`, 0, "al pedir la cita no se dice que ese día no hay quien atienda con licencia");
+  }
+  // Cada llamada a gente() de los motores que comparten estas dos categorías dice de qué servicio es.
+  for (const [f, t] of [["citas-flujo", cf], ["citas-negocio", cn]]) for (const m of t.matchAll(/\bgente\(c, x(, [^)]*)?\)/g)) if (!m[1]) falla(G, `${LB}${f}.ts`, 0, "gente() sin el servicio de la cita: no mira el permiso que ese trámite pide");
+  if (!trozo(cf, "export async function sigueLibre(", "export type QueCliente").includes(">= p.lic) return SIN_LIC_ESE_DIA;")) falla(G, `${LB}citas-flujo.ts`, 0, "sigueLibre deja mover o pasar una cita a un día en que su licencia ya no vale");
+  if (!trozo(cf, "async function puedeAtenderla(", "export async function sigueLibre(").includes("select puede_atender($1, $2::bigint, $3::uuid, o.scheduled_at) as ok from operations o")) falla(G, `${LB}citas-flujo.ts`, 0, "puedeAtenderla ya no mira la licencia a la hora de la cita");
+  if (!trozo(cf, "export async function citaPaso(", "export async function citaCambio(").includes("if (ok && !(await puedeAtenderla(c, o))) return no(") || !trozo(cf, 'if (que === "sinseguro") {', "status = 'confirmed'").includes("if (!(await puedeAtenderla(c, o))) return no(")) falla(G, `${LB}citas-flujo.ts`, 0, "se confirma una cita para un día en que quien la atiende ya no tiene su licencia");
   if (!/not licencia_vale\(l\.id\)[\s\S]{0,900}licencias_refrescar\(\$1\)/.test(sinComent(LI))) falla(G, LI, 0, "el barrido no rehace las marcas de la tarjeta al pasar la fecha");
 }

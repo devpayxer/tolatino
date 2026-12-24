@@ -133,7 +133,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
         <div aria-busy={cargando}><div className={K}>{E2("HORA", "TIME")}</div><div className="mt-[9px] grid"><TimeSlots slots={slots.map(({ t, taken }) => ({ t, taken }))} selected={hSel != null ? horaL(hSel) : ""} onSelect={(t: string) => { const x = slots.find((z) => z.t === t && !z.taken); if (x) setH(x.m); }} /></div></div>
       ) : (
         <div className="flex flex-col gap-2.5 rounded-[15px] bg-paper px-[15px] py-3.5">
-          <div className="text-[13.5px] font-bold leading-[1.4]">{H ? E2("Ese día no hay consulta. Elige otro.", "No visits that day. Pick another.") : E2("No hay horas para pedir en línea. Llama al consultorio.", "No times to book online. Call the clinic.")}</div>
+          <div className="text-[13.5px] font-bold leading-[1.4]">{H?.nota ? (es ? H.nota.es : H.nota.en) : H ? E2("Ese día no hay consulta. Elige otro.", "No visits that day. Pick another.") : E2("No hay horas para pedir en línea. Llama al consultorio.", "No times to book online. Call the clinic.")}</div>
           {H?.sig && <button type="button" onClick={() => { setI(H.sig!.i); setH(null); }} className="inline-flex min-h-11 items-center text-left text-[12.5px] font-bold text-action">{E2(`Ver el siguiente día libre · desde las ${horaL(H.sig.m)}`, `See the next open day · from ${horaL(H.sig.m)}`)}</button>}
         </div>
       )}

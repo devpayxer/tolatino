@@ -38,9 +38,9 @@ export async function saludPublico(negocio: string, userId: string | null): Prom
     // ¿Con quién?: solo profesionales del equipo con licencia verificada (recepción sale en Staff, no aquí).
     db().query<ProfPub>(
       `select m.id::text, m.display_name as nombre, m.role as rol, m.photo_url as foto, m.languages as langs,
-              (select coalesce(nullif(l.title, '{}'::jsonb), k.title) from licenses l join license_kinds k on k.key = l.kind where l.member_id = m.id and l.status = 'valid' order by l.sort limit 1) as lic
+              (select coalesce(nullif(l.title, '{}'::jsonb), k.title) from licenses l join license_kinds k on k.key = l.kind where l.member_id = m.id and l.status = 'valid' and licencia_vale(l.id) order by l.sort limit 1) as lic
          from business_members m where m.business_id = $1 and m.status = 'active' and m.show_on_page and m.hidden_by_admin is null and m.takes_bookings
-          and exists (select 1 from licenses l where l.member_id = m.id and l.status = 'valid') order by m.sort, m.id`, [negocio]),
+          and exists (select 1 from licenses l where l.member_id = m.id and l.status = 'valid' and licencia_vale(l.id)) order by m.sort, m.id`, [negocio]),
     herramientaSP(negocio, "salud"),
     db().query<{ wait: number | null; hace: number | null }>(`select walk_wait_min as wait, (extract(epoch from now() - walk_wait_at) / 60)::int as hace from health_settings where business_id = $1`, [negocio]),
     userId ? misSeguros(userId) : Promise.resolve([] as Seguro[]),

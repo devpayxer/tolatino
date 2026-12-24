@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import { cifrar, descifrar } from "./cifrado";
 import { textoParteFuera } from "./partes-vivas";
 import { fecha, huecos } from "./citas";
-import { DIAS_S, filtroHoy, prepararSP } from "./citas-salud";
+import { DIAS_S, filtroHoy, porLicencia, prepararSP } from "./citas-salud";
 import { db } from "./db";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { soloLectura } from "./vista-equipo";
@@ -53,7 +53,7 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number, st: ya.status === "confirmed" ? "ok" : "pend" }; }
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
     const P = await prepararSP(c, negocio, f.svc, f.con, "NEG-PRO");
-    if (!P || !P.cand.length) { await c.query("rollback"); return no("Ese servicio no se pide en línea.", "That service is not booked online."); }
+    if (!P || (!P.cand.length && !P.sinLic)) { await c.query("rollback"); return no("Ese servicio no se pide en línea.", "That service is not booked online."); }
     const { x, s } = P;
     const cambio = precioCambio(f.vistoGratis, s);
     if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
@@ -64,6 +64,8 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
     }
     const H = await herramientaSP(negocio, "pro", c);
     const dur = Math.max(15, s.dur);
+    const lic = porLicencia(P, i);
+    if (lic) { await c.query("rollback"); return no(lic.es, lic.en, { hora: true }); }
     const h = huecos(x, P.cand, i, dur, 0, P.occ).filter(filtroHoy(x, i, modo !== "oficina")).find((z) => z.m === m);
     if (!h?.free || !h.who) { await c.query("rollback"); return no("Esa hora ya no está libre. Elige otra.", "That time is no longer open. Pick another.", { hora: true }); }
     const tope = await topeSolicitudes(c, userId, x);

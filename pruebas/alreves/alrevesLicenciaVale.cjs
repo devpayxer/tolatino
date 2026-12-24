@@ -2,7 +2,7 @@
 // limpio. Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/licencia-vale.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'licenciaValeUnaSola', LIB = 'apps/web/lib', M = 'packages/db/migrations/1234_licencia_vale.sql', M5 = 'packages/db/migrations/1235_licencia_con_fecha.sql', M7 = 'packages/db/migrations/1239_licencia_una_sola_verdad.sql'; // licencia_vale vive ahora en la 1235
+const R = ENT.RAIZ, G = 'licenciaValeUnaSola', LIB = 'apps/web/lib', M = 'packages/db/migrations/1234_licencia_vale.sql', M5 = 'packages/db/migrations/1235_licencia_con_fecha.sql', MA = 'packages/db/migrations/1300_quien_puede_atender.sql', M7 = 'packages/db/migrations/1239_licencia_una_sola_verdad.sql'; // licencia_vale vive ahora en la 1235
 // [guardián, archivo, texto, defecto, mensaje que tiene que salir, varias]
 const casos = [
   [G, `${LIB}/viajes.ts`, " and licencia_vale(l.id)", "", 'sin mirar si valen'],
@@ -20,6 +20,22 @@ const casos = [
   [G, M5, "select licencia_vale(p_licencia, p_at) and exists (", "select exists (", 'licencia_con_fecha ya no empieza'],
   [G, `${LIB}/transporte.ts`, "and licencia_con_fecha(l.id, ${momento})", "", 'sin mirar si valen'],
   [G, `${LIB}/licencias.ts`, "await c.query(`select licencias_refrescar($1)`, [x.b]); ", "", 'no rehace las marcas de la tarjeta'],
+  // (6) quién atiende, el día de la cita (1300)
+  [G, MA, "l.status = 'valid' and licencia_vale(l.id, p_at))", "l.status = 'valid' and licencia_vale(l.id))", 'valga en ese momento y cumpla el permiso'],
+  [G, MA, "permiso_de_persona(p_business, k.clase, p_member, p_at) is not true", "permiso_vigente(p_business, k.clase, p_at) is not true", 'valga en ese momento y cumpla el permiso'],
+  [G, MA, "((now() at time zone c.timezone)::date + d.n + time '12:00') at time zone c.timezone", "now()", 'día por día'],
+  [G, MA, "l.status <> 'withdrawn' and (l.status <> 'review' or l.verified_at is not null)", "l.status = 'valid' and licencia_vale(l.id)", 'atendería cualquiera'],
+  [G, MA, "or cardinality(clases_del_articulo(p_item)) > 0", "", 'deja sin mirar a un negocio'],
+  [G, `${LIB}/citas.ts`, "  if (p.lic != null && i >= p.lic) return [];", "", 'rangos() da horas'],
+  [G, `${LIB}/citas.ts`, '["NEG-SALUD", "NEG-PRO"];', '["NEG-SALUD"];', 'hasta qué día puede atender'],
+  [G, `${LIB}/citas-salud.ts`, "  G = G.filter((p) => p.lic == null || p.lic > 0);\n", "", 'ofrece a quien no puede'],
+  [G, `${LIB}/citas-salud.ts`, "    const lic = porLicencia(P, i);\n    if (lic) {", "    const lic = null as Bi | null;\n    if (lic) {", 'no se dice que ese día'],
+  [G, `${LIB}/citas-pro.ts`, "    const lic = porLicencia(P, i);\n", "    const lic = null as Bi | null;\n", 'no se dice que ese día'],
+  [G, `${LIB}/citas-negocio.ts`, "(await gente(c, x, enteroONulo(o.det?.svcId))).find", "(await gente(c, x)).find", 'sin el servicio de la cita'],
+  [G, `${LIB}/citas-flujo.ts`, ">= p.lic) return SIN_LIC_ESE_DIA;", ">= 99) return SIN_LIC_ESE_DIA;", 'a un día en que su licencia ya no vale'],
+  [G, `${LIB}/citas-flujo.ts`, "$3::uuid, o.scheduled_at) as ok", "$3::uuid, now()) as ok", 'a la hora de la cita'],
+  [G, `${LIB}/citas-flujo.ts`, "      if (ok && !(await puedeAtenderla(c, o)))", "      if (false as boolean)", 'se confirma una cita'],
+  [G, `${LIB}/citas-flujo.ts`, "      if (!(await puedeAtenderla(c, o)))", "      if (false as boolean)", 'se confirma una cita'],
 ];
 let bien = 0;
 for (const [g, f, a, b, msg, varias] of casos) {

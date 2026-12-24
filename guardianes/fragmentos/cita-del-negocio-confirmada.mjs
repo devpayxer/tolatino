@@ -27,7 +27,7 @@ export function citaDelNegocioConfirmada({ existsSync, falla, sinComent }) {
 
   if (!Q.includes("p.recibe && p.id !== o.mid") || !Q.includes("from staff_services s") || !Q.includes("L.filter((p) => hacen.some((h) => h.id === p.id && h.si))")) mal(F, "se pasa solo a quien recibe citas y hace ese servicio");
   if (!Q.includes("trabaja(x, p, i, m, o.dur)") || !Q.includes("m < z.e && z.s < m + o.dur + o.buf")) mal(F, "se pasa solo a quien trabaja a esa hora y la tiene libre con su margen");
-  if (!/rubro === "salud" \|\| o\.det\?\.rubro === "pro"/.test(Q) || !Q.includes("status = 'valid' and licencia_vale(id, ($2::date + time '12:00') at time zone (select c.timezone from cities c where c.id = licenses.city_id))") || !Q.includes("L.filter((p) => lic.has(p.id))")) mal(F, "en Doctores y Profesionales se pasa solo a quien tiene su licencia verificada y sin vencer");
+  if (!/rubro === "salud" \|\| o\.det\?\.rubro === "pro"/.test(Q) || !Q.includes("(await gente(c, x, svc))") || !Q.includes("const svc = enteroONulo(o.det?.svcId)") || !Q.includes("L.filter((p) => p.lic != null && i < p.lic)")) mal(F, "en Doctores y Profesionales se pasa solo a quien tiene su licencia verificada y sin vencer");
   if (!/sillas && pagada && de === "renter"\) return nadie\(/.test(Q) || !Q.includes('!(sillas && pagada && p.kind === "renter")')) mal(F, "una cita con depósito no entra ni sale de una silla rentada");
   if (!orden(P, "await aQuien(c, o)", "sigueLibre(c, o, o.ymd, hm2m(o.hm), a)", "cambiarPersona(c,")) mal(F, "antes de pasarla se vuelve a mirar a la persona dentro del candado");
 

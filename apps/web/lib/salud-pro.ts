@@ -78,7 +78,7 @@ export async function recalcularFiltrosSP(c: PoolClient, negocio: string) {
     if (h.tele || S.some((s) => s.k === "tele")) F.add("tele");
     if (h.interp) F.add("interp");
     // «El médico habla español»: alguien del equipo con licencia VERIFICADA que habla español (nunca lo dice el negocio).
-    if ((await c.query(`select 1 from licenses l join business_members m on m.id = l.member_id where l.business_id = $1 and l.status = 'valid' and m.status = 'active' and 'es' = any(m.languages) limit 1`, [negocio])).rowCount) F.add("medesp");
+    if ((await c.query(`select 1 from licenses l join business_members m on m.id = l.member_id where l.business_id = $1 and l.status = 'valid' and licencia_vale(l.id) and m.status = 'active' and 'es' = any(m.languages) limit 1`, [negocio])).rowCount) F.add("medesp");
   } else {
     if (S.some((s) => s.k === "cons" && !s.c)) F.add("gratis");
     if (S.some((s) => s.k === "fijo")) F.add("fijo");
