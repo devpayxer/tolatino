@@ -4,8 +4,8 @@ _Pantallas: Mi cuenta › Ajustes › Pagos (USR-PAGOS): tus tarjetas y tus movi
 
 ## Qué hace
 Junta en un solo lugar tus tarjetas guardadas y **todo lo que pasó con tu dinero** en To'Latino: pedidos, citas, mesas, boletos, apartados,
-rentas y viajes. Cada movimiento dice qué fue, de qué negocio, cuándo, con qué tarjeta (la marca y los últimos 4) y cuánto. Toca uno para abrir su
-orden y su recibo.
+rentas, viajes y Mandaos. Cada movimiento dice qué fue, de qué negocio, cuándo, con qué tarjeta (la marca y los últimos 4) y cuánto. Toca uno para abrir su
+orden y su recibo. En un Mandao se ve «Mandao» en lugar del negocio, sin la tarjeta, y al tocarlo abre su seguimiento.
 
 ## Cómo se usa
 1. Entra a **Mi cuenta › Ajustes › Pagos**.
@@ -34,8 +34,8 @@ orden y su recibo.
 
 ### What it does
 It gathers in one place your saved cards and **everything that happened with your money** on To'Latino: orders, appointments, tables, tickets,
-layaways, rentals and trips. Each item says what it was, from which business, when, with which card (the brand and the last 4) and how much.
-Tap one to open its order and its receipt.
+layaways, rentals, trips and Mandaos. Each item says what it was, from which business, when, with which card (the brand and the last 4) and how much.
+Tap one to open its order and its receipt. A Mandao shows “Mandao” instead of the business, without the card, and opens its tracking.
 
 ### How to use it
 1. Go to **My account › Settings › Payments**.
