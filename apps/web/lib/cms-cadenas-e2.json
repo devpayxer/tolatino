@@ -9911,7 +9911,7 @@
   {"id":"APP-CUENTA-AJUSTES.e2-63955cf249c2","es":"Pagos","en":"Payments","max_len":40,"locked":false,"n":3,"donde":["app/(app)/cuenta/ajustes/Ajustes.tsx","app/(app)/cuenta/pagos/Pagos.tsx","app/panel/Retail.tsx"]},
   {"id":"APP-CUENTA-AJUSTES.e2-686cb0e74f1a","es":"Privacidad y seguridad","en":"Privacy and security","max_len":40,"locked":false,"n":2,"donde":["app/(app)/cuenta/ajustes/Ajustes.tsx","app/(app)/cuenta/ajustes/privacidad/Privacidad.tsx"]},
   {"id":"APP-CUENTA-AJUSTES.e2-74e21303eae2","es":"TIENES 30 DÍAS PARA ARREPENTIRTE","en":"YOU HAVE 30 DAYS TO CHANGE YOUR MIND","max_len":60,"locked":false,"n":2,"donde":["app/(app)/cuenta/ajustes/Ajustes.tsx","app/(app)/cuenta/ajustes/privacidad/Privacidad.tsx"]},
-  {"id":"APP-CUENTA-AJUSTES.e2-9949bc3833aa","es":"MÁS FÁCIL DE LEER","en":"EASIER TO READ","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cuenta/ajustes/Ajustes.tsx"]},
+  {"id":"APP-CUENTA-AJUSTES.e2-7acd6645abd4","es":"SOLO EN LA APP, NO EN TU PANEL","en":"ONLY IN THE APP, NOT IN YOUR PANEL","max_len":60,"locked":false,"n":1,"donde":["app/(app)/cuenta/ajustes/Ajustes.tsx"]},
   {"id":"APP-CUENTA-AJUSTES.e2-dc856aaa9ba8","es":"Idioma","en":"Language","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cuenta/ajustes/Ajustes.tsx"]},
   {"id":"APP-CUENTA-AJUSTES.e2-f3dab77c5b69","es":"¿Tienes negocio?","en":"Have a business?","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cuenta/ajustes/Ajustes.tsx"]},
   {"id":"APP-CUENTA-AVISOS.e2-00fcce7c5c91","es":"Los avisos al teléfono no están disponibles aquí","en":"Phone notifications are not available here","max_len":80,"locked":false,"n":1,"donde":["app/(app)/cuenta/avisos/Avisos.tsx"]},
