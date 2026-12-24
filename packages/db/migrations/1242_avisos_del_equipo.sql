@@ -102,7 +102,7 @@ select tolatino_privilegios();
 alter table notifications add column if not exists member_id uuid;
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'notifications_member_id_fkey') then
-    alter table notifications add constraint notifications_member_id_fkey foreign key (member_id) references business_members(id) not valid;
+    alter table notifications add constraint notifications_member_id_fkey foreign key (member_id) references business_members(id) on delete cascade not valid;
   end if;
 end $$;
 alter table notifications drop constraint if exists notifications_push_status_check;
