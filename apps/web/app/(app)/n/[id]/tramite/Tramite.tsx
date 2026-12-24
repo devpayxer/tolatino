@@ -11,6 +11,7 @@ import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { HorasSalud } from "@/lib/citas-salud";
 import { licenciaDice, precioPro, soloSiGanas, usd } from "@/lib/pro-comun";
 import type { ProPublico } from "@/lib/pro-publico";
+import { conOpciones, desdeOpciones, gruposPro, vistoDe } from "@/lib/pro-opciones";
 import { horasDeTramite, pedirTramite } from "./acciones";
 import { PlazoAntes } from "../../../pago/PlazoAntes";
 import { PreguntasServicio } from "../Oficios";
@@ -18,9 +19,9 @@ import { uuid } from "@/lib/uuid";
 import { diasTxt } from "@/lib/plazo-txt";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
-type N = "Icon" | "Button" | "Chip" | "StepHeader" | "DateStrip" | "TimeSlots";
+type N = "Icon" | "Button" | "Chip" | "StepHeader" | "DateStrip" | "TimeSlots" | "OptionGroup";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const { Icon, Button, Chip, StepHeader, DateStrip, TimeSlots } = UI as unknown as Record<N, ComponentType<any>>;
+const { Icon, Button, Chip, StepHeader, DateStrip, TimeSlots, OptionGroup } = UI as unknown as Record<N, ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 const horaL = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
@@ -33,13 +34,17 @@ const SIT = [["primera", "Primera vez", "First time"], ["caso", "Ya tengo un cas
 export function Tramite({ pp, svcId, con0, pide, notaDias, es, yo }: { pp: ProPublico; svcId: string; con0: string; pide: { es: string; en: string }[]; notaDias: number; es: boolean; yo: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
-  const s = pp.servicios.find((x) => x.id === svcId)!, nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), legal = pp.h.legal, una = s.una; // PR-2a D · de una vez: se reserva, se hace y se paga en la oficina, sin total por escrito
+  // PR-2b H2 · s0 = el del catálogo; s = con lo que lleva elegido (lib/pro-opciones.ts, la misma cuenta que el servidor). Sin elegir, «Desde».
+  const s0 = pp.servicios.find((x) => x.id === svcId)!, grupos = gruposPro(s0), [elige, setElige] = useState<(number | null)[]>(() => grupos.map(() => null)), eligeK = elige.join(","), formaK = JSON.stringify([s0.dur, grupos]), formaAntes = useRef(formaK);
+  const O = conOpciones(s0, elige), sinElegir = !O || O.falta !== null, s = sinElegir ? desdeOpciones(s0) : { ...s0, cents: O.cents, gov: O.gov, gx: O.gx, dur: O.dur, desde: false }, nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), legal = pp.h.legal, una = s.una; // PR-2a D · de una vez: se reserva, se hace y se paga en la oficina, sin total por escrito
   const [modo, setModo] = useState<string>(s.rem ? "" : "oficina"), [sit, setSit] = useState<string | null>(null), [nota, setNota] = useState(""), [resp, setResp] = useState<string[]>([]);
   const [con, setCon] = useState(con0), [paso, setPaso] = useState(0), [i, setI] = useState(0), [hSel, setH] = useState<number | null>(null), [H, setHoras] = useState<HorasSalud | null>(null), [cargando, setCargando] = useState(true);
   const [sms, setSms] = useState(true), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
   const clave = useRef(uuid());
   const remoto = modo === "video" || modo === "telefono";
-  useEffect(() => { let vivo = true; setCargando(true); void horasDeTramite(pp.negocio.id, s.id, con, i, remoto).then((x) => { if (!vivo) return; setHoras(x); setCargando(false); if (x && i === 0 && !x.sl.some((h) => h.free) && x.sig) setI(x.sig.i); }); return () => { vivo = false; }; }, [pp.negocio.id, s.id, con, i, remoto]);
+  // La oficina cambió las opciones mientras miraba (el servidor lo dijo y la página se refrescó): se eligen otra vez, con lo nuevo a la vista, y la hora también.
+  useEffect(() => { if (formaAntes.current === formaK) return; formaAntes.current = formaK; setElige(grupos.map(() => null)); setH(null); setPaso(0); }, [formaK]); // eslint-disable-line react-hooks/exhaustive-deps -- formaK es grupos
+  useEffect(() => { let vivo = true; setCargando(true); void horasDeTramite(pp.negocio.id, s.id, con, i, remoto, elige).then((x) => { if (!vivo) return; setHoras(x); setCargando(false); if (x && i === 0 && !x.sl.some((h) => h.free) && x.sig) setI(x.sig.i); }); return () => { vivo = false; }; }, [pp.negocio.id, s.id, con, i, remoto, eligeK, formaK]); // eslint-disable-line react-hooks/exhaustive-deps -- eligeK es elige
 
   const P = precioPro(s, es, pp.h.kind), gente = pp.gente.filter((p) => s.toma.includes(p.id)), prof = con !== "any" ? gente.find((p) => p.id === con) ?? null : null;
   const LIC = licenciaDice(pp, prof?.lic), licL = LIC.titulo ? nm(LIC.titulo) : null; // la misma función que la ficha
@@ -47,21 +52,21 @@ export function Tramite({ pp, svcId, con0, pide, notaDias, es, yo }: { pp: ProPu
   const dias = (H?.dias ?? []).map((d) => ({ id: `d${d.i}`, dow: d.i === 0 ? E2("HOY", "TODAY") : DOW(es)[d.dow], num: d.num, off: d.off }));
   const slots = (H?.sl ?? []).map((h) => ({ t: horaL(h.m), taken: !h.free, m: h.m })), hayLibres = slots.some((x) => !x.taken);
   const cuandoL = hSel != null ? `${cap(diaL)} · ${horaL(hSel)}` : E2("Elige día y hora", "Choose day and time");
-  const ok0 = !!modo, ok1 = hSel != null, listo = ok0 && ok1, okPaso = paso === 0 ? ok0 : paso === 1 ? ok1 : listo;
-  const falta = !modo ? una ? E2("Elige cómo quieres la cita", "Choose how you want the appointment") : E2("Elige cómo quieres la consulta", "Choose how you want the consultation") : hSel == null ? E2("Elige día y hora", "Choose day and time") : "";
+  const ok0 = !!modo && !sinElegir, ok1 = hSel != null, listo = ok0 && ok1, okPaso = paso === 0 ? ok0 : paso === 1 ? ok1 : listo;
+  const falta = !modo ? una ? E2("Elige cómo quieres la cita", "Choose how you want the appointment") : E2("Elige cómo quieres la consulta", "Choose how you want the consultation") : !O ? E2("Esa combinación no se puede pedir en línea", "That combination can’t be booked online") : O.falta !== null ? E2(`Elige: ${nm(grupos[O.falta]!.t)}`, `Choose: ${nm(grupos[O.falta]!.t)}`) : hSel == null ? E2("Elige día y hora", "Choose day and time") : "";
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
   const volver = () => router.push(`/n/${pp.negocio.id}?tab=svc`);
   const enviar = async () => {
     if (!listo || ocupado || hSel == null) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await pedirTramite(pp.negocio.id, { svc: s.id, vistoGratis: esGratis(s), visto: { total: s.cents, gov: s.gov, gx: s.gx, una }, con, i, m: hSel, modo, sit: una ? null : sit, nota, resp, sms, clave: clave.current })
+    const r = await pedirTramite(pp.negocio.id, { svc: s.id, vistoGratis: esGratis(s), visto: { total: s0.cents, gov: s0.gov, gx: s0.gx, una, ...(O?.ol.length ? { opc: vistoDe(O) } : {}) }, opts: elige, con, i, m: hSel, modo, sit: una ? null : sit, nota, resp, sms, clave: clave.current })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { router.push(`/cita/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
     setError(es ? r.msg.es : r.msg.en); setOcupado(false);
     if ("precio" in r && r.precio) refrescar(router);
-    if ("hora" in r && r.hora) { setH(null); setPaso(1); void horasDeTramite(pp.negocio.id, s.id, con, i, remoto).then(setHoras); }
+    if ("hora" in r && r.hora) { setH(null); setPaso(1); void horasDeTramite(pp.negocio.id, s.id, con, i, remoto, elige).then(setHoras); }
   };
   const sigue = () => { if (!okPaso) return; if (paso === 2) return void enviar(); setPaso(paso + 1); window.scrollTo({ top: 0 }); };
   const T = [legal && !una ? E2("Tu trámite", "Your case") : E2("Lo que necesitas", "What you need"), E2("Día y hora", "Day and time"), E2("Revisa y envía", "Review and send")];
@@ -84,6 +89,9 @@ export function Tramite({ pp, svcId, con0, pide, notaDias, es, yo }: { pp: ProPu
       {legal && !una && <div><div className={K}>{E2("¿QUÉ PASA CON TU TRÁMITE? · OPCIONAL", "WHAT IS GOING ON WITH YOUR CASE? · OPTIONAL")}</div>
         <div className="mt-2 flex flex-wrap gap-2">{SIT.map(([k, a, b]) => <Chip key={k} variant={sit === k ? "selected" : "filter"} onClick={() => setSit(sit === k ? null : k)}>{es ? a : b}</Chip>)}</div>
         {sit === "fecha" && <div className="mt-2 rounded-[12px] bg-pro/[.14] px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-pro-ink">{E2("Escribe la fecha límite en la nota. Si es en menos de 3 días, llama también a la oficina.", "Write the deadline in the note. If it is within 3 days, also call the office.")}</div>}</div>}
+      {grupos.map((g, gi) => <OptionGroup key={gi} title={nm(g.t)} required done={elige[gi] != null} reqLabel={E2("OBLIGATORIO", "REQUIRED")} doneLabel={E2("LISTO", "DONE")}
+        options={g.o.map((o, oi) => ({ label: nm(o.n), price: [o.p ? `${o.p > 0 ? "+" : "−"}${usd(Math.abs(o.p))}` : "", o.m ? `${o.m > 0 ? "+" : "−"}${Math.abs(o.m)} min` : ""].filter(Boolean).join(" · ") || undefined, selected: elige[gi] === oi }))}
+        onToggle={(oi: number) => { setElige(elige.map((x, j) => (j === gi ? oi : x))); setH(null); }} />)}
       {pide.length > 0 && <PreguntasServicio es={es} pide={{ ask: {}, preguntas: pide }} resp={resp} setResp={setResp} seguro={null} setSeguro={() => undefined} />}
       <div>
         <div className="flex justify-between gap-2.5"><span className={K}>{E2("NOTA PARA LA OFICINA · OPCIONAL", "NOTE FOR THE OFFICE · OPTIONAL")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{nota.length}/300</span></div>
@@ -112,12 +120,12 @@ export function Tramite({ pp, svcId, con0, pide, notaDias, es, yo }: { pp: ProPu
     </div>
   );
   const modoL = MODO.find((z) => z[0] === modo)?.[es ? 1 : 2] ?? "—";
-  const filas: [string, string][] = [[E2("SERVICIO", "SERVICE"), nm(s.name)], [E2("CUÁNDO", "WHEN"), cuandoL], [E2("CÓMO", "HOW"), modoL], [E2("CON", "WITH"), prof?.nombre ?? E2("El primero libre", "First available")],
+  const filas: [string, string][] = [[E2("SERVICIO", "SERVICE"), nm(s.name)], ...(O?.ol ?? []).map((o) => [nm(o.g).toUpperCase(), nm(o.o)] as [string, string]), [E2("CUÁNDO", "WHEN"), cuandoL], [E2("CÓMO", "HOW"), modoL], [E2("CON", "WITH"), prof?.nombre ?? E2("El primero libre", "First available")],
     ...(licL ? [[E2("LICENCIA", "LICENSE"), licL] as [string, string]] : []), [E2("DÓNDE", "WHERE"), remoto ? E2("Por video o teléfono · lo acuerdas por Mensajes", "By video or phone · you agree on it in Messages") : pp.negocio.direccion ?? (pp.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : pp.negocio.nombre)]];
   const como: [string, string][] = [[E2("Hoy, al enviar", "Today, when you send"), s.gratis ? E2("Nada", "Nothing") : "$0"],
     ...(s.k === "cons" ? [[E2("La consulta, en la oficina", "The consultation, at the office"), s.cents ? usd(s.cents) : E2("Gratis", "Free")] as [string, string]] : []),
     ...(soloSiGanas(s, pp.h.kind) ? [[E2("Solo si ganas", "Only if you win"), E2(`${s.cents / 100} %. Si no ganas, no pagas nada.`, `${s.cents / 100}%. If you do not win, you pay nothing.`)] as [string, string]] : []),
-    ...(s.k === "fijo" ? [[E2(`Honorario a ${pp.negocio.nombre}`, `Fee to ${pp.negocio.nombre}`), s.gratis ? E2("Gratis", "Free") : usd(s.cents)] as [string, string], ...(s.gov ? [[E2("Gobierno, aparte, a la agencia", "Government, separately, to the agency"), usd(s.gov)] as [string, string]] : [])] : []),
+    ...(s.k === "fijo" ? [[E2(`Honorario a ${pp.negocio.nombre}`, `Fee to ${pp.negocio.nombre}`), s.gratis ? E2("Gratis", "Free") : `${s.desde ? E2("Desde ", "From ") : ""}${usd(s.cents)}`] as [string, string], ...(s.gov ? [[E2("Gobierno, aparte, a la agencia", "Government, separately, to the agency"), usd(s.gov)] as [string, string]] : [])] : []),
     ...(s.gx ? [[E2("Gobierno, aparte, a la agencia", "Government, separately, to the agency"), una ? E2("La oficina te dice cuánto. Pregúntale antes de ir.", "The office tells you how much. Ask before you go.") : E2("Te dicen cuánto antes de empezar.", "They tell you how much before starting.")] as [string, string]] : []),
     una ? [E2("El día de tu cita", "On the day"), E2("Pagas a la oficina.", "You pay the office.")] : [E2("Antes de empezar", "Before starting"), E2("Te dan el total por escrito.", "You get the total in writing.")]];
   const resumen = (

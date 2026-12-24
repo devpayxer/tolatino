@@ -29,7 +29,7 @@ const casos = [
   [AY, `b.category_id = 'NEG-PRO' and not ${'$'}{ES_UNA_SQL("o")})`, "b.category_id = 'NEG-PRO')", 'los meses de Configuración', 'proAlta'],
   [AY, 'make_interval(months => ${cfgSql("pro_ayuda_meses")})', "interval '12 months'", 'los meses de Configuración', 'proAlta'],
   ['apps/web/lib/pro-camino.ts', " or exists (select 1 from service_templates tg where tg.id = ${i}.template_id and 'gobierno' = any(tg.marks))", '', 'o si su sugerido trae la marca'],
-  [C, '...(A.gx ? { gx: true } : {}), ', '', 'la cita guarda que la tarifa'],
+  [C, '...(O.gx ? { gx: true } : {}), ', '', 'la cita guarda que la tarifa'],
   ['apps/web/app/(app)/n/[id]/Pro.tsx', '{s.gx && <Nota ic="law"', '{false && <Nota ic="law"', 'se dice que la tarifa del gobierno va aparte'],
   ['apps/web/lib/citas-pro.ts', 'if (R.v?.some((z) => CASO_R.test(z.a)))', 'if (false)', 'pasan los filtros de la nota', 'proRespuestas'],
   ['apps/web/lib/citas-pro.ts', 'R.v ? cifrar(JSON.stringify(R.v)) : null', 'R.v ? Buffer.from(JSON.stringify(R.v)) : null', 'se guardan cifradas', 'proRespuestas'],
@@ -39,6 +39,12 @@ const casos = [
   ['apps/web/lib/admin-tx.ts', 'import "server-only";', 'import "server-only"; // answers_enc', 'no se leen desde aquí', 'proRespuestas'],
   ['apps/web/app/(app)/n/[id]/resena/Escribir.tsx', 'sinGob = Hs.sinGob ? ', 'sinGob = false ? ', 'el aviso y la reseña', 'proRespuestas'],
   ['apps/web/lib/total-escrito.ts', 'const aparte = !gov && llevaGob(o.det);', 'const aparte = false;', 'el aviso y la reseña', 'proRespuestas'],
+  ['apps/web/lib/citas-pro.ts', 'if (O.ol.length && !vioLoMismo(O, V?.opc))', 'if (false)', 'se comparan con lo que vio', 'proOpciones'],
+  ['apps/web/lib/citas-pro.ts', 'const dur = O.dur;', 'const dur = s.dur;', 'los minutos de esa cuenta', 'proOpciones'],
+  ['apps/web/lib/citas-pro.ts', 'honorario: O.cents, gov: O.gov', 'honorario: s.cents, gov: A.gov', 'los minutos de esa cuenta', 'proOpciones'],
+  ['apps/web/lib/citas-salud.ts', 'dur = O?.dur ??', 'dur =', 'del tiempo elegido', 'proOpciones'],
+  ['apps/web/lib/pro-opciones.ts', 'gov: aparte ? 0 : s.gov', 'gov: s.gov', 'va aparte si cambia', 'proOpciones'],
+  ['apps/web/app/panel/acciones-servicios.ts', 'rub === "pro" && k !== "fijo" && opts.some(', 'false && opts.some(', 'no guarda una opción con precio', 'proOpciones'],
 ];
 let bien = 0;
 for (const [f, a, b, msg, g = G] of casos) {

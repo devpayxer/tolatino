@@ -144,6 +144,8 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
       t: { es: txt(g?.t, 30), en: txt(g?.tEn, 30) },
       o: (Array.isArray(g?.o) ? g.o : []).slice(0, 5).map((o) => ({ n: { es: txt(o?.n, 30), en: txt(o?.nEn, 30) }, p: ent(Number(o?.p) * 100, OP_MIN, OP_MAX, 0), m: ent(o?.m, -120, 240, 0) })).filter((o) => o.n.es),
     })).filter((g) => g.t.es && g.o.length >= 2);
+    // PR-2b H2 · Profesionales: solo un precio fijo cambia con la opción; en las demás formas el total llega por escrito y la opción solo cambia el tiempo.
+    if (rub === "pro" && k !== "fijo" && opts.some((g) => g.o.some((o) => o.p !== 0))) return no("Solo un servicio de precio fijo lleva opciones que cambian el precio.", "Only a flat-price service can have options that change the price.");
     // S-1 · Lo del catálogo tampoco queda en $0 con las opciones que restan, y ningún servicio baja de $0 (la reserva lo rechaza igual: lib/citas.ts calcular).
     const menor = opts.reduce((n, g) => n + Math.min(...g.o.map((o) => o.p)), 0), suyos = Object.values(p?.hacen ?? {}).filter((v) => v != null && Number(v) >= 0).map((v) => Math.round(Number(v) * 100));
     const precios = delCat ? [cents2, ...suyos].filter((v) => v > 0) : cents2 > 0 || !suyos.length ? [cents2, ...suyos] : suyos;

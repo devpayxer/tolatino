@@ -109,6 +109,27 @@ async function enLaBase() {
       await q(barrido); ok((await priv(z.numero)).e, 'mientras la cita sigue viva, no se borran'); await q(`update operations set status = 'done', done_at = now() - interval '400 days', updated_at = now() - interval '400 days' where number = $1`, [z.numero]); await q(barrido); ok(!(await priv(z.numero)).e, 'cumplido el plazo, se borran aunque no hubiera nota');
       throw new Error('deshacer');
     }).catch((e) => { if (e.message !== 'deshacer') throw e; }); hora = h0;
+    // PR-2b H2 · Las opciones: la misma cuenta en la ficha, las horas y la reserva; el servidor pone los precios.
+    await conSp(async () => {
+      hora = 540; const OP = cargarApp('apps/web/lib/pro-opciones.ts'), HS2 = cargarApp('apps/web/lib/citas-salud.ts', { 'apps/web/lib/db.ts': DB, 'apps/web/lib/acceso-db.ts': ADB }), I = it(tF).id;
+      const b = (es) => ({ es, en: es }), GR = [{ t: b('Para quién'), o: [{ n: b('Individual'), p: 0, m: 0 }, { n: b('Pareja'), p: 10000, m: 45 }] }], pon = (id, g) => q(`update items set svc_opts = $2::jsonb where id = $1`, [id, JSON.stringify(g)]);
+      await pon(I, GR); await q(`update items set svc_attrs = '{"gov":5000}' where id = $1`, [I]);
+      const S = () => PP.proPublico(NEG).then((z) => z.servicios.find((x) => x.id === I)), v = (s, e) => { const c = OP.conOpciones(s, e); return { opts: e, visto: { fee: s.cents, gov: s.gov, gx: s.gx, una: s.una, opc: OP.vistoDe(c) } }; }, ped = (e, o = {}) => S().then((s) => pide(I, { i: 6, ...v(s, e), ...o }));
+      let s = await S(); ok(PC.precioPro(OP.desdeOpciones(s), true).l === 'Desde $350' && PC.precioPro(OP.desdeOpciones(s), false).l === 'From $350', 'la ficha dice «Desde» con la opción más barata y su tarifa');
+      let z = await ped([1]), o = await op(z.numero), d = o.details; ok(z.ok && d.honorario === 40000 && d.gov === 0 && d.gx === true && d.opts[0].o.es === 'Pareja' && /\$400 · MÁS LA TARIFA DEL GOBIERNO/.test(d.precio.es), 'pareja: $400, y lo del gobierno va aparte porque ya no se sabe cuánto es');
+      const li = await v1(`select l.options as x, o.duration_min as m from operation_lines l join operations o on o.id = l.operation_id where o.number = $1`, [z.numero]); ok(li.m === s.dur + 45 && li.x[0].cents === 10000, 'la agenda guarda el tiempo de esa opción');
+      z = await ped([0]); d = (await op(z.numero)).details; ok(z.ok && d.honorario === 30000 && d.gov === 5000 && !d.gx, 'individual: su precio y la tarifa de la oficina');
+      ok(!(z = await ped([])).ok && z.precio && !(await pide(I, { i: 6 })).ok, 'sin elegir no se reserva; la app anterior tampoco, si la opción cambia el precio');
+      ok(!(await ped([1], { opts: [5] })).ok && !(await ped([1], { opts: [1, 0] })).ok && !(await ped([1], { opts: ['1'] })).ok, 'una posición que no existe, de más o que no es número, no');
+      s = await S(); const viejo = v(s, [1]); await pon(I, [{ ...GR[0], o: [GR[0].o[0], { ...GR[0].o[1], p: 15000 }] }]); z = await pide(I, { i: 6, ...viejo }); ok(!z.ok && z.precio && /cambió/.test(z.msg.es), 'si la opción subió mientras miraba, no se reserva a otro precio');
+      await pon(I, [{ ...GR[0], o: [GR[0].o[0], { ...GR[0].o[1], m: 60 }] }]); ok(!(await pide(I, { i: 6, ...viejo })).ok, 'ni con otro tiempo'); await pon(I, [{ ...GR[0], o: [GR[0].o[0], { ...GR[0].o[1], p: -30000 }] }]); ok(!(await pide(I, { i: 6, ...viejo })).ok && OP.conOpciones(await S(), [1]) === null, 'una opción que lo deja en $0 no se reserva');
+      await pon(I, [{ ...GR[0], o: GR[0].o.map((x) => ({ ...x, p: 0, m: 0 })) }]); ok((await pide(I, { i: 6 })).ok, 'la app anterior reserva igual si la opción no cambia nada');
+      await pon(I, GR); const a0 = await HS2.horasSalud(NEG, I, 'any', 7, 'NEG-PRO', false, [0]), a1 = await HS2.horasSalud(NEG, I, 'any', 7, 'NEG-PRO', false, [1]); ok(a1.dur === a0.dur + 45 && a1.sl.filter((h) => h.free).at(-1).m < a0.sl.filter((h) => h.free).at(-1).m && (await HS2.horasSalud(NEG, I, 'any', 7, 'NEG-PRO', false, [9])) === null, 'las horas libres son las del tiempo que eligió'); ok(OP.conOpciones({ k: 'fijo', cents: 1, dur: 30, gov: 0, opts: [{ ...GR[0], o: GR[0].o.map((x) => ({ ...x, m: 20 })) }] }, []).dur === 50, 'sin elegir, el tiempo es el de la opción más corta');
+      await pon(it(tC).id, GR); const c = (await PP.proPublico(NEG)).servicios.find((x) => x.id === it(tC).id); z = await pide(it(tC).id, { i: 6, ...v(c, [1]) }); o = await op(z.numero); ok(z.ok && o.t === 5000 && o.details.honorario === 5000 && o.details.opts[0].p === 0, 'en una consulta la opción cambia el tiempo, nunca el precio');
+      let g = await guarda(it(tU), 'cotiza', 25, {}, { opts: [{ t: 'Plazo', tEn: '', o: [{ n: 'Normal', nEn: '', p: 0, m: 0 }, { n: 'Hoy', nEn: '', p: 20, m: 0 }] }] }); ok(!g.ok && /precio fijo/.test(JSON.stringify(g)), 'el editor no deja una opción con precio en lo que se cotiza');
+      g = await guarda(it(tF), 'fijo', 300, {}, { opts: [{ t: 'Plazo', tEn: '', o: [{ n: 'Normal', nEn: '', p: 0, m: 0 }, { n: 'Hoy', nEn: '', p: 20, m: 0 }] }] }); ok(g.ok, 'y sí en un precio fijo');
+      throw new Error('deshacer');
+    }).catch((e) => { if (e.message !== 'deshacer') throw e; }); hora = h0;
 
     // Subcategorías con control (0570): quien YA estaba conserva y vende lo suyo; lo nuevo no sale, y nadie agrega de ahí un sugerido.
     { const K = (await q(`select subcategory_id as s, control as c, license_need as l, reason as r from subcategory_controls where subcategory_id like 'NEG-PRO-%' order by 1`)).rows;
