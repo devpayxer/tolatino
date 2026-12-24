@@ -55,6 +55,7 @@ const parte = (m) => console.log(`\n${m}`);
   const CIE = cargar('apps/web/lib/cita-cierre.ts', { './cobros': { ...COB, CAPTURA_TERMINAL: new Set() }, './db': B, './acceso-db': ACC, './pago-local': PL }); // 22 dic · el cierre real, con su total final
   const FL = cargar('apps/web/lib/citas-flujo.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts', {}), './ayuda-etapa': cargar('apps/web/lib/ayuda-etapa.ts', { './config': CFG }), './ya-es-hora': cargar('apps/web/lib/ya-es-hora.ts', { './db': B, './evento-privado-comun': {} }), './oficios-texto': OT, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }),
     './pago-local': PL, './cita-cierre': CIE, './citas-salidas': require('../lib/dobles-salidas.cjs')({ './db': B, './acceso-db': ACC, './cobros': COB, './cita-cierre': CIE }),
+    './devolucion-sola': cargar('apps/web/lib/devolucion-sola.ts', { './acceso-db': ACC, './cobros': COB, './db': B, './devolucion-cancelar': DEV, './dinero-comun': cargar('apps/web/lib/dinero-comun.ts') }),
     './config': CFG, './db': B, './acceso-db': ACC, './cobros': COB, './devolucion-cancelar': DEV, './estimados': { cobrarLiquidacion: (op) => EST.cobrarLiquidacion(op), conEstimado: () => false, planLiquidar: async () => undefined },
     './citas': CIT, './avisos': AV, './vehiculos': VH, './plazo-txt': cargar('apps/web/lib/plazo-txt.ts'),
     // D-4 · los recordatorios del carro nacen al entregar, dentro de la transacción: el real (su prueba es veh-recordatorios).

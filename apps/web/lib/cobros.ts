@@ -145,7 +145,9 @@ import { usd as money } from "./dinero-comun";
 import { parteDelNegocio } from "./drive-dinero-calculo";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 /* Cómo se nombra y a dónde lleva una operación en los avisos de dinero: pedido #1051 o cita C-4801. */
-const refDe = (kind: string, num: string) => kind === "appointment"
+/* S-82 · Con su deuda sin decir (lib/devolucion-sola.ts), lo del dinero lo dice el aviso de la operación: uno solo, nunca «liberamos» o «te devolvimos» aparte. */
+const sinDecir = async (op: string) => !!(await db().query(`select 1 from refund_dues where operation_id = $1::bigint and told_at is null limit 1`, [op])).rowCount;
+export const refDe = (kind: string, num: string) => kind === "appointment"
   ? { num, href: `/cita/${num}`, ref: ["appointment", num] as [string, string] }
   : kind === "market_order" ? { num, href: `/mercado/${num}`, ref: ["order", num] as [string, string] }
   : kind === "hold" ? { num, href: `/apartado/${num}`, ref: ["apartado", num] as [string, string] }
@@ -244,7 +246,7 @@ export async function liberarOperacion(opId: string): Promise<"liberada" | "nada
     return true;
   });
   const R = refDe(p.kind, p.num);
-  if (hecho) await (await import("./avisos")).avisar(p.uid, "pay_released", { monto: money(p.amount), num: R.num }, { href: R.href, ref: R.ref });
+  if (hecho && !(await sinDecir(opId))) await (await import("./avisos")).avisar(p.uid, "pay_released", { monto: money(p.amount), num: R.num }, { href: R.href, ref: R.ref });
   return "liberada";
 }
 
@@ -595,13 +597,15 @@ export async function soltarVerificacionVieja(c: Q, userId: string, clave: strin
 /* 25 nov (revisión de ae940a7) · «completar»: la regla ya se había empezado a aplicar (reglaCobradaAt) y el proceso murió antes del aviso o de la alerta:
    se vuelve a aplicar (idempotente: la misma llave vcx-, perdio) y se completa lo que falta, con su propio texto. */
 async function cobradaConSuRegla(opId: string, motivo: Msg, como: "soltar" | "barrido" | "reparar" | "completar"): Promise<import("./devolucion-cancelar").Soltada> {
-  const c = (await qAcceso<{ id: string; amt: number; biz: string | null; city: string | null; num: string; kind: string; tarde: boolean; sola: boolean }>({ sistema: "cobros" }, 
-    `select y.id::text, y.amount_cents as amt, y.business_id as biz, y.city_id as city, o.number as num, o.kind,
+  const c = (await qAcceso<{ id: string; amt: number; biz: string | null; city: string | null; num: string; kind: string; tarde: boolean; sola: boolean; debe: boolean }>({ sistema: "cobros" }, 
+    `select y.id::text, y.amount_cents as amt, y.business_id as biz, y.city_id as city, o.number as num, o.kind, exists (select 1 from refund_dues rd where rd.operation_id = o.id and rd.status = 'open') as debe,
             coalesce(o.kind = 'appointment' and o.status = 'cancelled' and o.cancelled_by = 'user' and o.cancel_reason in ('a_tiempo', 'solicitud', 'tarde') and o.details->>'perdio' = 'false'
               and o.cancelled_at > now() - interval '9 days' and o.scheduled_at > now() - interval '9 days' and not exists (select 1 from disputes di where di.operation_id = o.id and di.status <> 'won'), false) as sola,
             coalesce(o.cancel_reason = 'tarde' and o.cancelled_by = 'user', false) as tarde from payments y join operations o on o.id = y.operation_id
       where y.operation_id = $1::bigint and y.kind in ('full', 'deposit') and y.status in ('captured', 'partially_refunded', 'refunded') order by y.id desc limit 1`, [opId])).rows[0];
   if (!c) return { e: "nada", monto: 0 };
+  // S-82 · Con su deuda abierta (lib/devolucion-sola.ts) vuelve solo: el equipo se entera solo si Stripe falla. La cancelación tarde de quien pagó sigue su regla de siempre.
+  if (c.debe && !c.tarde) return { e: "cobrada", monto: c.amt };
   // 25 nov (revisión de 90170a1) · «completar» con la devolución de la llave ya pedida (su fila, aunque haya fallado, o su refund_stuck): se LEE lo aplicado
   // (reglaTardeLeida), nunca se vuelve a pedir dinero.
   const pedida = como === "completar" && !!(await db().query(
@@ -1067,7 +1071,7 @@ export async function cerrarDevolucionPago(id: string, stripeId: string | null, 
   }
   const tarjeta = h.brand && h.l4 ? `${({ visa: "Visa", mastercard: "Mastercard", mc: "Mastercard", amex: "Amex", discover: "Discover", disc: "Discover" } as Record<string, string>)[h.brand] ?? h.brand} ·· ${h.l4}` : { es: "tarjeta", en: "card" };
   const R = refDe(h.kind, h.num);
-  await (await import("./avisos")).avisar(h.uid, "pay_refund", { monto: money(h.amt), num: R.num, tarjeta }, { href: R.href, ref: R.ref }).catch(() => undefined);
+  if (!(await sinDecir(h.op))) await (await import("./avisos")).avisar(h.uid, "pay_refund", { monto: money(h.amt), num: R.num, tarjeta }, { href: R.href, ref: R.ref }).catch(() => undefined);
   if (h.caso) await (await import("./soporte")).avisarCaso(h.caso, "sop_resuelto").catch(() => undefined);
   // 0209 · La devolución de otra vez de unos boletos quedó hecha: la alerta de la fallida de antes se cierra sola, ya (el barrido también la cierra).
   // 9dd-6 (cuarta revisión, 0432) · La devolución que pagó To'Latino quedó hecha: ahora (y no antes) se le revierte al negocio su parte, con su llave

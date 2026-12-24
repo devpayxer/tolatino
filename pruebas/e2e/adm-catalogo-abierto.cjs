@@ -1,5 +1,5 @@
 // CA-4 · Super Admin › Catálogo para cualquier categoría (plan «catalogo-abierto», pieza CA-4; cambios 6, 7, 8, 9 y 15 de su revisión).
-// En Mercados (NEG-MERC, módulo principal «shop», experiencia apagada): encender sin familias se rechaza; una familia nueva entra y se renombra; sin
+// En Bienes Raíces (NEG-INMUEBLE; hasta el 24 dic era Mercados, que ahora no se puede encender mientras siga en lib/encendido-pendiente: se comprueba al final). Con la experiencia apagada: encender sin familias se rechaza; una familia nueva entra y se renombra; sin
 // perfil tampoco enciende; con el perfil (cargado como lo carga el archivo del catálogo) se enciende y queda auditado con a cuántos negocios alcanza;
 // un miembro con cat:editar pero sin cat:encender no tiene cómo y el servidor le rechaza la petición repetida; apagar la familia en uso se rechaza y se
 // dice por qué; una plantilla de producto (por libra → «por peso») entra en la subcategoría. En Noche: el tipo de negocio de una subcategoría cambia y
@@ -17,7 +17,7 @@ const espera = async (f, ms = 10000) => { const t = Date.now(); while (Date.now(
 const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
 const contiene = (p, t, ms) => espera(async () => (await texto(p)).includes(t), ms);
 const CAP = process.env.PRUEBAS_CAPTURAS || path.join(__dirname, '..', '..', 'docs', 'capturas', 'catalogo-abierto'); fs.mkdirSync(CAP, { recursive: true });
-const ADM = '5705550199', CIUDAD = '5705559702', CAT = 'NEG-MERC', NOCHE = 'NEG-NOCHE', MOT = 'Prueba CA-4 [adm-catalogo-abierto]';
+const ADM = '5705550199', CIUDAD = '5705559702', CAT = 'NEG-INMUEBLE', NOCHE = 'NEG-NOCHE', MOT = 'Prueba CA-4 [adm-catalogo-abierto]';
 const N = String(Date.now() % 100000), FAM = `Prueba CA4 ${N}`, KEY = `prueba_ca4_${N}`, PROD = `Arroz CA4 ${N}`;
 
 // 12 · Revisión adversaria de CA-4: lo que la base rechaza en el Catálogo (el `hacer` de app/admin/acciones-catalogo.ts y lib/catalogo-errores.ts), con
@@ -45,7 +45,7 @@ async function erroresDeLaBase() {
       'next/cache': { revalidatePath() {} }, '@/lib/db': db, '@/lib/idioma': { idioma: async () => lang }, '@/lib/config': { cambiarConfig: async () => ({ ok: true }) },
       '@/lib/admin': { staff: staffTodo, auditar: async (c, e) => { auditados.push(e); } }, '@/lib/cuenta': { mismoOrigen: async () => true },
       '@/lib/admin-catalogo': { FORZADOS: 'select null::text as business_id, null::text as kind_override where false', LIMITES_PLAN: {}, MODULOS_POR_CIUDAD: [], SIN_REGLA: 'select null::text as clase, 0 as subs, 0 as sugeridos, 0 as apagados where $1::text is null' },
-      '@/lib/catalogo-sub-comun': { PERMISO_ETIQ: {} }, '@/lib/salud-pro': { recalcularFiltrosSP: async () => 0 }, '@/lib/oficios': { rubroDe: () => null }, '@/lib/catalogo-errores': ERR,
+      '@/lib/catalogo-sub-comun': { PERMISO_ETIQ: {} }, '@/lib/salud-pro': { recalcularFiltrosSP: async () => 0 }, '@/lib/oficios': { rubroDe: () => null }, '@/lib/catalogo-errores': ERR, '@/lib/encendido-pendiente': cargar('apps/web/lib/encendido-pendiente.ts'),
       // Aquí no se cambia ningún tipo de negocio (eso lo prueba cat-tipos-lectores con la función real).
       '@/lib/tipo-cambio': { cambioDeTipo: async (_c, _sub, _de, aplicar) => ({ r: await aplicar(), cambian: 0, con: 0 }) },
     });
@@ -188,7 +188,7 @@ async function erroresDeLaBase() {
     await foto(ad, 'adm-familias-escritorio.png', 'FAMILIAS ·');
     // 8 · Plantilla de producto en una categoría de productos: por libra → clase «por peso» (los checks de items).
     await ad.goto(B + `/admin/catalogo?s=${SUBP}`); await contiene(ad, 'PRODUCTOS SUGERIDOS');
-    ok((await ad.getByRole('button', { name: 'Agregar servicio', exact: true }).count()) === 0, 'Mercados no ofrece servicios sugeridos (no tiene formas de cobrar)');
+    ok((await ad.getByRole('button', { name: 'Agregar servicio', exact: true }).count()) === 0, 'la categoría no ofrece servicios sugeridos (no tiene formas de cobrar)');
     await ad.getByRole('button', { name: 'Agregar producto', exact: true }).click();
     await ad.getByRole('textbox').first().fill(PROD);
     await ad.getByRole('button', { name: 'Por libra', exact: true }).click();
@@ -218,6 +218,11 @@ async function erroresDeLaBase() {
     await tel.getByRole('button', { name: 'Agregar producto', exact: true }).click();
     await tel.getByRole('textbox').first().fill(PROD); await tel.getByRole('button', { name: 'Por libra', exact: true }).click();
     await foto(tel, 'adm-editor-producto-telefono.png', 'SE VENDE');
+    // S-82 · Una categoría con un motor en lib/encendido-pendiente no se enciende, aunque tenga familias y perfiles.
+    const PEND = sql(`select id from categories where id in ('NEG-MERC', 'NEG-NOCHE', 'NEG-FIESTA') and not catalog_on order by id limit 1`);
+    await ad.goto(B + `/admin/catalogo?c=${PEND}`); await contiene(ad, 'EXPERIENCIA POR SUBCATEGORÍA');
+    await ad.getByRole('switch').first().click(); await confirmar(ad, MOT, 'Encender');
+    ok(await contiene(ad, 'Todavía no se enciende: falta terminar el dinero de') && sql(`select catalog_on from categories where id = '${PEND}'`) === 'f', `${PEND} no se enciende mientras le falte un motor, y se dice cuál`);
     if (err.length) throw new Error('errores de página: ' + err.join(' | '));
     await erroresDeLaBase();
     console.log('adm-catalogo-abierto OK');
