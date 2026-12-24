@@ -972,9 +972,9 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
         // S-82 · Lo retenido se suelta y, si Stripe ya lo había cobrado, vuelve solo (lib/devolucion-sola.ts); si el proceso se corta, lo termina el barrido.
         await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "El mercado no puede (rechazó el pedido)", en: "The market cannot (declined the order)" }, por: "business", actorId: null });
         despues = async () => {
-          const L = await saldar(llaveSalida(numero)), d = dineroCliente(L), n = dineroNegocio(L);
+          const L = await saldar(llaveSalida(numero)), n = dineroNegocio(L);
           soltada = vistaSoltada(L[0]); dice = { es: `Listo: el cliente sabe.${n.es}`, en: `Done: the client knows.${n.en}` };
-          await avisar(numero, "merc_no", { dinero: conMotivo(motivoCxNegTexto(mo.m, mo.t), { es: ` ${d.es}`, en: ` ${d.en}` }) }); await dicho(llaveSalida(numero));
+          await avisar(numero, "merc_no", { dinero: conMotivo(motivoCxNegTexto(mo.m, mo.t), conEspacio(dineroCliente(L))) }); await dicho(llaveSalida(numero));
         };
       }
       return { ok: true };
@@ -1172,6 +1172,7 @@ export async function repararMercado(negocio: string) {
 
 /* Avisos (al cliente con enlace a su pedido; al negocio con enlace al detalle). */
 /* {dinero} de merc_no y merc_exp (0222; antes la plantilla decía «No se cobró nada» a secas, también con la retención todavía en la tarjeta). */
+const conEspacio = (d: Bi): Bi => ({ es: ` ${d.es}`, en: ` ${d.en}` });
 const dineroMerc = (s: Soltada) => soltadaO(s, { es: " No se cobró nada.", en: " Nothing was charged." });
 const conMotivo = (m: Bi, d: Bi | string): Bi => { const y = typeof d === "string" ? { es: d, en: d } : d; return { es: ` Motivo: ${m.es}.${y.es}`, en: ` Reason: ${m.en}.${y.en}` }; };
 async function avisar(numero: string, tpl: string, extra: Record<string, string | Bi>) {
