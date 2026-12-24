@@ -718,7 +718,7 @@ async function quedanPocos(negocio: string, nombre: string, L: { id: string; ant
   if (!low) return;
   const { avisarNegocio } = await import("./avisos");
   for (const x of L) if (x.antes > low && x.despues <= low && x.despues > 0)
-    await avisarNegocio(negocio, "biz_quedan_pocos", { n: x.despues, item: x.nombre, negocio: nombre }, { href: `/panel/${negocio}/menu`, ref: ["item", x.id] });
+    await avisarNegocio(negocio, "biz_quedan_pocos", { n: x.despues, item: x.nombre, negocio: nombre }, { href: `/panel/${negocio}/vendes/menu?det=item:${x.id}`, ref: ["item", x.id] });
 }
 
 /* ── El pedido (APP-NEG-PEDIDO): solo lo ve quien lo hizo. ── */

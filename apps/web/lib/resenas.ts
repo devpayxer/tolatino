@@ -634,7 +634,7 @@ export async function guardarResena(userId: string, p: ResenaIn): Promise<Res> {
     if ((await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [`resena:${rid}`]).catch(() => ({ rowCount: 0 }))).rowCount) {
       const n = (await db().query<{ n: string }>(`select name as n from businesses where id = $1`, [p.negocio]).catch(() => ({ rows: [] }))).rows[0]?.n ?? "";
       const dueños = (await db().query<{ id: string }>(`select user_id::text as id from business_members where business_id = $1 and status = 'active' and kind = 'owner'`, [p.negocio]).catch(() => ({ rows: [] as { id: string }[] }))).rows;
-      for (const d of dueños) await (await import("./avisos")).avisar(d.id, "biz_resena", { negocio: n, estrellas: stars }, { href: `/panel/${p.negocio}/resenas`, ref: ["review", rid], actor: userId });
+      for (const d of dueños) await (await import("./avisos")).avisar(d.id, "biz_resena", { negocio: n, estrellas: stars }, { href: `/panel/${p.negocio}/pagina/resenas?det=rev:${rid}`, ref: ["review", rid], actor: userId });
     }
   }
   return res;
