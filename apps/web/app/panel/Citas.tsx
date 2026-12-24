@@ -215,7 +215,7 @@ function proDetalle(c: Ctx, x: CitaPanel, p: NonNullable<CitaPanel["prof"]>, out
         { l: E2("No, seguir", "No, continue"), v: "secondary", icon: null, onClick: () => abrir() }] });
   }
   if (espera || p.renueva || (contratado && ab === "cambio")) {
-    const fee = numeroDe(z.fee, LIM_TOTAL.fee, 0), gov = numeroDe(z.gov, LIM_TOTAL.gov, 0), cambia = contratado, T = totalPro(p.det, fee, gov), van = cambia && t ? t.extras.filter((_, i) => t.extrasOk.includes(i)).reduce((s, e) => s + e.cents, 0) : 0;
+    const fee = numeroDe(z.fee, LIM_TOTAL.fee, 0) || 0, gov = numeroDe(z.gov, LIM_TOTAL.gov, 0) || 0, cambia = contratado, T = totalPro(p.det, fee, gov), van = cambia && t ? t.extras.filter((_, i) => t.extrasOk.includes(i)).reduce((s, e) => s + e.cents, 0) : 0;
     const partes = [`${E2("honorario", "fee")} ${usd(fee)}`, ...(T.credit ? [`− ${E2("crédito", "credit")} ${usd(T.credit)}`] : []), ...(gov ? [`+ ${E2("gobierno", "government")} ${usd(gov)}`] : []), ...(van ? [`+ ${E2("extras que ya aceptó", "extras already accepted")} ${usd(van)}`] : [])].join(" ");
     if (p.renueva) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`${n} no contestó a tiempo. Puedes mandarle otro total sin repetir la consulta.`, `${n} did not answer in time. You can send another total without repeating the consultation.`) });
     out.push({ type: "group", k: cambia ? E2("EL TOTAL NUEVO, POR ESCRITO", "THE NEW TOTAL, IN WRITING") : p.paso === "quote" || p.renueva ? E2("MANDAR UNA VERSIÓN NUEVA", "SEND A NEW VERSION") : E2("EL TOTAL, POR ESCRITO", "THE TOTAL, IN WRITING") });
