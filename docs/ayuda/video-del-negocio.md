@@ -8,7 +8,7 @@ Audiencia: negocio. Tema: panel._
 ## Qué hace
 - **El video:** un negocio Pro sube un video corto de su local o su trabajo. Se mueve, sin sonido, en la **celda grande de la galería** de su tarjeta de resultados (la de la izquierda) y arriba
   de su página, en lugar de la foto de portada. En la página, «SIN SONIDO · TOCA» le pone sonido.
-  - **Se sube el archivo** (no un enlace) desde Panel › Tu página › Fotos › **Subir video**. Hasta 120 MB.
+  - **Se sube el archivo** (no un enlace) desde Panel › Tu página › Fotos › **Subir video**. Hasta 95 MB; si pesa más, el panel lo dice antes de subirlo.
   - To'Latino lo prepara solo: lo deja en **30 segundos como mucho** (el equipo puede cambiar ese tope), en calidad para teléfono,
     **sin la ubicación ni los datos del teléfono** que traen los videos, y saca la portada del segundo 1. El archivo original no se guarda.
   - **Lo revisa el equipo** en menos de 24 h. Mientras está en revisión, la página sigue con la foto de portada (o con el video que ya
@@ -27,7 +27,7 @@ Audiencia: negocio. Tema: panel._
 | Negocio Free | El bloque sale con candado («Tu video · Pro») y abre los planes. Subir lo rechaza el servidor. |
 | Video de más de 30 s | Se queda con los primeros 30 s. |
 | Un archivo que no es video | No entra: «Eso no parece un video. Prueba con otro.» |
-| Más de 120 MB | No entra: «El video pesa demasiado (máximo 120 MB).» |
+| Más de 95 MB | No se sube: «El video pesa demasiado (máximo 95 MB).» Lo que había sigue igual. |
 | Sube otro mientras uno está en revisión | El nuevo reemplaza al que estaba en revisión (uno en revisión a la vez). |
 | Sube otro con uno aprobado | El aprobado sigue en la página hasta que el nuevo se apruebe; entonces lo reemplaza. |
 | No aprobado | El panel dice «No aprobado · {motivo}» y ofrece **Subir otro**. El aprobado anterior, si había, sigue. |
@@ -52,7 +52,7 @@ Audiencia: negocio. Tema: panel._
 ### What it does
 - **The video:** a Pro business uploads a short video of its place or its work. It plays muted in the **large cell of the gallery** of its result card (the left one) and at the top of its
   page, instead of the cover photo. On the page, «MUTED · TAP» turns the sound on.
-  - **You upload the file** (not a link) from Dashboard › Your page › Photos › **Upload video**. Up to 120 MB.
+  - **You upload the file** (not a link) from Dashboard › Your page › Photos › **Upload video**. Up to 95 MB; if it is larger, the dashboard says so before uploading.
   - To'Latino prepares it: **30 seconds max** (the team can change that limit), phone quality, **without the location and phone data**
     videos carry, and the cover comes from second 1. The original file is not kept.
   - **The team reviews it** in under 24 h. While in review, the page keeps the cover photo (or the video already approved). When it is
@@ -70,7 +70,7 @@ Audiencia: negocio. Tema: panel._
 | Free business | The block shows a lock («Your video · Pro») and opens the plans. The server refuses the upload. |
 | Video longer than 30 s | It keeps the first 30 s. |
 | A file that isn't a video | Refused: «That doesn't look like a video. Try another one.» |
-| Over 120 MB | Refused: «The video is too large (120 MB max).» |
+| Over 95 MB | Not uploaded: «The video is too large (95 MB max).» What you had stays. |
 | Uploads another while one is in review | The new one replaces the one in review (one in review at a time). |
 | Uploads another with one approved | The approved one stays on the page until the new one is approved; then it is replaced. |
 | Not approved | The dashboard says «Not approved · {reason}» and offers **Upload another**. The previous approved one, if any, stays. |
