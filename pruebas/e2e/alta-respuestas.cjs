@@ -89,7 +89,7 @@ async function una(br, k) {
     await p.getByText('Seguir', { exact: true }).last().click(); await p.waitForTimeout(900);
     await p.locator('input[type=file]').nth(1).setInputFiles([FP + 'portada.jpg', FP + 'galeria.png']);
     await p.waitForFunction(() => document.querySelectorAll('[aria-label="Quitar foto"]').length === 2, null, { timeout: 20000 }); await p.waitForTimeout(800);
-    await p.locator('text=/^Publicar · /').last().click(); await p.getByText('PUBLICADA').first().waitFor({ timeout: 20000 });
+    await p.locator('text=/^Publicar · /').last().click(); await p.getByText('PUBLICADA', { exact: true }).first().waitFor({ timeout: 20000 });
     const id = sql(`select b.id from businesses b join users u on u.id = b.owner_user_id where u.phone = '+1${tel}'`);
     const mal = [];
     for (const [q, v] of x.db) { const r = sql(q.replace(/\$N/g, `'${id}'`)); if (r !== v) mal.push(`base: ${q.slice(0, 110)} → «${r}», se esperaba «${v}»`); }

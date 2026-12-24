@@ -32,7 +32,7 @@ async function alta(p, tel, cat, sub, nombre, precio) {
   await p.getByText('Seguir', { exact: true }).last().click(); await p.waitForTimeout(900);
   await p.locator('input[type=file]').nth(1).setInputFiles([FP + 'portada.jpg', FP + 'galeria.png']);
   await p.waitForFunction(() => document.querySelectorAll('[aria-label="Quitar foto"]').length === 2, null, { timeout: 20000 }); await p.waitForTimeout(800);
-  await p.locator('text=/^Publicar · /').last().click(); await p.getByText('PUBLICADA').first().waitFor({ timeout: 20000 });
+  await p.locator('text=/^Publicar · /').last().click(); await p.locator('[data-sigue-auto]').first().waitFor({ timeout: 20000 });
   return sql(`select b.id from businesses b join users u on u.id = b.owner_user_id where u.phone = '+1${tel}'`);
 }
 /* Cobros abre (no «Tu plan»), se conecta la cuenta por el simulador de Stripe y queda activa. */

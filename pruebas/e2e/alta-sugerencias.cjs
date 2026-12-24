@@ -51,7 +51,7 @@ async function una(br, k) {
         await p.getByText('Seguir', { exact: true }).last().click(); await p.waitForTimeout(900);
         await p.locator('input[type=file]').nth(1).setInputFiles([FP + 'portada.jpg', FP + 'galeria.png']);
         await p.locator('[aria-label="Quitar foto"]').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(800);
-        await p.locator('text=/^Publicar · /').last().click(); await p.getByText('PUBLICADA').first().waitFor({ timeout: 20000 });
+        await p.locator('text=/^Publicar · /').last().click(); await p.getByText('PUBLICADA', { exact: true }).first().waitFor({ timeout: 20000 });
         const n = sql(`select count(i.id) from businesses b join users u on u.id = b.owner_user_id left join items i on i.business_id = b.id where u.phone = '+1${tel}'`);
         ok(n === '0', `publicó ${n} artículos y no marcó ninguno`);
       }
