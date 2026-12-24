@@ -26,7 +26,6 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
 - **Lo que está en curso no se corta:** si a los 30 días queda un pedido, una cita, una renta u otra cosa aceptada sin terminar, se borra todo menos
   los datos de esa operación, que salen cuando termina. El tope es de 90 días desde que pediste el borrado (To'Latino puede cambiar ese número): al
   llegar salen igual y se avisa al equipo.
-- **Si te debemos una devolución**, guardamos solo tu teléfono hasta que te llegue, para poder dártela. Todo lo demás se borra a los 30 días.
 - Si vuelves con **el mismo teléfono**, es **una cuenta nueva**: no trae nada de la anterior.
 
 ## Cómo se usa
@@ -68,7 +67,6 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
 | Un negocio te pregunta por un arreglo más o te pide retener más dinero | No se puede aceptar nada nuevo. Lo que ya habías aceptado sigue igual. |
 | Eres el único dueño de un negocio y pides el borrado | Desde ese día el negocio deja de cobrar cuotas y planes del hogar, y su Pro no se renueva. Lo ya aceptado se termina. Si cancelas el borrado, vuelve a como estaba lo que no haya pasado a Free. |
 | A los 30 días tienes algo aceptado sin terminar | Se borra todo lo demás; los datos de esa operación salen cuando termina, o al llegar el tope de 90 días desde que lo pediste. |
-| A los 30 días tienes una devolución en camino o que el banco rechazó | Se borra todo lo demás. Tu teléfono sale cuando la devolución termina; mientras tanto no puedes abrir una cuenta nueva con ese número. |
 
 ## Preguntas frecuentes
 - **¿Puedo recuperar mi cuenta después de los 30 días?** No. Por eso tienes 30 días para arrepentirte.
@@ -102,7 +100,6 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
 - **What is in progress is not cut off:** if after 30 days an accepted order, appointment, rental or other thing has not ended, everything is
   deleted except the data of that operation, which goes when it ends. The limit is 90 days from the day you asked (To'Latino can change that
   number): then it goes anyway and the team is told.
-- **If we owe you a refund**, we keep only your phone number until it reaches you, so we can pay you. Everything else is deleted after 30 days.
 - If you come back with **the same phone**, it is **a new account**: nothing from the old one comes back.
 
 ### How to use it
@@ -144,7 +141,6 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
 | A business asks you about extra work or to hold more money | Nothing new can be accepted. What you had already accepted stays the same. |
 | You are a business's only owner and ask to delete | From that day the business stops charging layaway installments and home plans, and its Pro is not renewed. What was already accepted is finished. If you cancel the deletion, it goes back to how it was, except what already moved to Free. |
 | After 30 days you have something accepted and unfinished | Everything else is deleted; that operation's data goes when it ends, or at the limit of 90 days from your request. |
-| After 30 days you have a refund on its way or one the bank rejected | Everything else is deleted. Your phone number goes when the refund is finished; until then you can't open a new account with that number. |
 
 ### FAQ
 - **Can I recover my account after 30 days?** No. That is why you have 30 days to change your mind.
