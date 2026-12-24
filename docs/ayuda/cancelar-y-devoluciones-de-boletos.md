@@ -17,6 +17,7 @@ orden. Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: vecino. Tema: e
 | Caso | Qué pasa |
 |---|---|
 | Cancelas a tiempo | Te devolvemos el precio menos el cargo de servicio. Te llega «Cancelaste tus boletos». |
+| To'Latino ya te había devuelto una parte (una cortesía) y ahora cancelas | Te vuelve **lo que queda** de tu cobro, nunca más. La hoja lo dice antes de confirmar. Si ya no queda nada, no se cancela y tus boletos siguen valiendo. |
 | Una orden con boletos de días distintos | La hoja ofrece los que están a tiempo, con su fecha, y lista aparte los que ya no se devuelven. Solo vuelve el dinero de los que están a tiempo. |
 | Faltan menos de 24 h | La hoja dice que ya no se puede cancelar con devolución y hasta cuándo puedes transferir. |
 | Un boleto ya se usó | No se devuelve. |
@@ -55,6 +56,7 @@ El plazo para cancelar es `bol_cancelar_h` (Configuración › Eventos).
 | Case | What happens |
 |---|---|
 | You cancel in time | We refund the price minus the service fee. You get "You cancelled your tickets." |
+| To'Latino had already refunded you a part (a courtesy) and now you cancel | You get back **what is left** of your charge, never more. The sheet says so before you confirm. If nothing is left, nothing is cancelled and your tickets are still valid. |
 | An order with tickets for different days | The sheet offers the ones still on time, each with its date, and lists the ones no longer refundable. Only the money for the ones on time goes back. |
 | Less than 24 hours left | The sheet says you can no longer cancel with a refund and until when you can transfer. |
 | A ticket was already used | It is not refunded. |

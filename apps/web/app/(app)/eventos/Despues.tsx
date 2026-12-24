@@ -82,7 +82,9 @@ export function HojaCancelar({ es, numero, tz, onClose, onDone }: { es: boolean;
   const clave = useRef(nuevaClave());
   useEffect(() => { void bolPrevioCancelar(numero).then((x) => { setP(x); setSel(x ? x.boletos.map((b) => b.code) : []); }).catch(() => setP(null)); }, [numero]);
   const todos = p && p !== "cargando" && sel.length === p.boletos.length;
-  const total = p && p !== "cargando" ? p.boletos.filter((b) => sel.includes(b.code)).reduce((s, b) => s + b.devuelve, 0) + (todos && p.extras ? p.extras.devuelve : 0) : 0;
+  const suma = p && p !== "cargando" ? p.boletos.filter((b) => sel.includes(b.code)).reduce((s, b) => s + b.devuelve, 0) + (todos && p.extras ? p.extras.devuelve : 0) : 0;
+  // 24 dic · Si ya le volvió algo de esta compra, vuelve lo que queda del cobro (el servidor hace la misma cuenta).
+  const total = p && p !== "cargando" ? Math.min(suma, p.resto) : 0;
   // 23 dic (S-61) · Los que pasaron su plazo, con su fecha y si todavía se transfieren.
   const tardeL = p && p !== "cargando" ? p.tarde.map((b) => (
     <div key={b.code} data-tarde={b.code} className="rounded-[14px] bg-paper px-3.5 py-3"><span className="block text-[13.5px] font-bold">{`${b.tipo} · ${b.code}`}</span>
@@ -121,6 +123,7 @@ export function HojaCancelar({ es, numero, tz, onClose, onDone }: { es: boolean;
                     <span className="block text-[11.5px] font-medium text-ink/60">{E2(`Cancelas hasta ${fechaHora(b.hasta, tz, es)}`, `You can cancel until ${fechaHora(b.hasta, tz, es)}`)}</span></span>
                   <span className="flex-none font-display text-[14px] font-extrabold">{dinero(b.devuelve)}</span>
                 </button>); })}
+              {suma > total && <div role="note" data-screen-label="Cancelar · lo que queda" className="rounded-[14px] bg-pro/[.14] px-3.5 py-3 text-[12.5px] font-semibold leading-[1.5] text-pro-ink">{total > 0 ? E2(`Ya te devolvimos una parte de esta compra. Quedan ${dinero(total)} y eso es lo que te vuelve ahora.`, `We already refunded part of this purchase. ${dinero(total)} is left, and that is what you get back now.`) : E2("Ya te devolvimos todo lo de esta compra: no queda nada por devolver. Tus boletos siguen valiendo.", "We already refunded everything on this purchase: there is nothing left to refund. Your tickets are still valid.")}</div>}
               {p.extras && todos && <div className="flex items-center justify-between gap-3 rounded-[14px] bg-paper px-3.5 py-3 text-[12.5px] font-semibold text-ink/70"><span>{E2(`Extras · pagaste ${dinero(p.extras.monto)} · cargo ${dinero(p.extras.cargo)}`, `Extras · you paid ${dinero(p.extras.monto)} · fee ${dinero(p.extras.cargo)}`)}</span><span className="font-display text-[14px] font-extrabold text-ink">{dinero(p.extras.devuelve)}</span></div>}
             </div>
             {p.tarde.length > 0 && <div className="mt-3 flex flex-col gap-2"><div className={K}>{E2("YA NO SE DEVUELVEN", "NO LONGER REFUNDABLE")}</div>{tardeL}</div>}
@@ -128,7 +131,7 @@ export function HojaCancelar({ es, numero, tz, onClose, onDone }: { es: boolean;
             <div className="mt-1 text-[11.5px] text-ink/60">{E2("A tu tarjeta en 3–5 días hábiles. Los boletos cancelados dejan de entrar.", "To your card in 3–5 business days. Cancelled tickets no longer get in.")}</div>
             {error && <div role="alert" className="mt-2 text-[12.5px] font-semibold text-danger">{error}</div>}
             <div className="mt-3 flex flex-col gap-2">
-              <div className="grid"><Button variant="danger" disabled={ocupado || !sel.length} onClick={() => void cancelar()}>{ocupado ? E2("Cancelando…", "Cancelling…") : E2(`Cancelar y devolver ${dinero(total)}`, `Cancel and refund ${dinero(total)}`)}</Button></div>
+              <div className="grid"><Button variant="danger" disabled={ocupado || !sel.length || !(total > 0)} onClick={() => void cancelar()}>{ocupado ? E2("Cancelando…", "Cancelling…") : E2(`Cancelar y devolver ${dinero(total)}`, `Cancel and refund ${dinero(total)}`)}</Button></div>
               <div className="grid"><Button variant="secondary" onClick={onClose}>{E2("No, me quedo con ellos", "No, keep them")}</Button></div>
             </div>
           </>

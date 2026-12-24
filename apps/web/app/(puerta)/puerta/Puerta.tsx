@@ -9,7 +9,7 @@ import { BottomNav, PanelBloques, type PanelBloqueT as Bloque, type PanelFila as
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { diaCorto } from "@/lib/evt-comun";
-import { INCIDENCIAS, lineaUltimo, MOTIVOS_MANUAL, puertaNombre, QUE_HACER, RESULTADO, textoIncidencia, type FilaPuerta, type Resumen } from "@/lib/puerta-comun";
+import { INCIDENCIAS, lineaUltimo, MOTIVOS_MANUAL, porQueNoConto, puertaNombre, QUE_HACER, RESULTADO, textoIncidencia, type FilaPuerta, type Resumen } from "@/lib/puerta-comun";
 import type { aforo as Aforo, cierre as Cierre, CtxPuerta, equipo as Equipo, incidencias as Incid, ultimos as Ultimos } from "@/lib/puerta";
 import type { cierreApp as CierreApp, MesasApp } from "@/lib/puerta-app";
 import type { FilaListaPuerta } from "@/lib/noche-reservas";
@@ -20,7 +20,7 @@ import { horaAhora } from "@/lib/puerta-veredicto";
 import type { LadoChoque } from "@/lib/puerta-comun";
 import { Cabeza, Hoja, kpiOscuro, SinAcceso } from "./Marco";
 import { avisoSinSenal, EstadoPuerta } from "./sin-conexion/Estado";
-import { soltarSesion, usePuertaLocal } from "./sin-conexion/usePuertaLocal";
+import { soltarSesion, usePuertaLocal, type NoConto } from "./sin-conexion/usePuertaLocal";
 import { refrescar as refrescarRed, sinRed } from "@/lib/nativo/senal";
 import { uuid } from "@/lib/uuid";
 import { esApp, plataforma } from "@/lib/nativo/puente";
@@ -31,11 +31,20 @@ type Bi = { es: string; en: string };
 type Tab = "escanear" | "buscar" | "lista" | "aforo" | "mas" | "mesas" | "incid" | "equipo" | "cierre" | "noche";
 type Ctx = Omit<CtxPuerta, "userId">;
 
+/* 24 dic · Lo que se marcó sin señal y no contó, uno por uno, con su hora y su porqué. */
+function filasNoContaron(L: NoConto[], es: boolean, tz: string): Bloque[] {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (!L.length) return [];
+  return [{ type: "rows", k: E2(`NO CONTARON · ${L.length}`, `NOT COUNTED · ${L.length}`), items: [...L.slice(0, 20).map((x): Fila => ({ key: x.id, icon: "ban", ibg: "rgba(192,57,43,.1)", ifg: "var(--tl-danger)",
+    t: `${tz ? `${horaAhora(tz, x.at)} · ` : ""}${x.dir === "out" ? E2("Una salida", "One exit") : x.tipo === "contar" ? E2("Una persona contada", "One person counted") : x.tipo === "rsvp" ? "RSVP" : E2("Un boleto", "One ticket")}`, s: porQueNoConto(x.por, es), compact: true, chev: false })),
+    ...(L.length > 20 ? [{ key: "mas", icon: "info", t: E2(`Y ${L.length - 20} más`, `And ${L.length - 20} more`), s: E2("Están en el historial de la puerta.", "They are in the door history."), compact: true, chev: false } as Fila] : [])] }];
+}
+
 export function PuertaCerrada({ es, sesion }: { es: boolean; sesion?: string }) {
-  const router = useRouter();
+  const router = useRouter(), [no, setNo] = useState<{ x: NoConto[]; tz: string }>({ x: [], tz: "" });
   // 6h · Sin acceso a esta puerta: lo que quedó sin subir se intenta subir y nada de ella queda en el teléfono.
-  useEffect(() => { if (sesion) void soltarSesion(sesion); }, [sesion]);
-  return <SinAcceso es={es} volver={() => router.push("/puerta")} ayuda={() => router.push("/ayuda?t=puerta")} />;
+  useEffect(() => { if (sesion) void soltarSesion(sesion, (x, tz) => setNo((y) => ({ x: [...y.x, ...x], tz }))); }, [sesion]);
+  return <><SinAcceso es={es} volver={() => router.push("/puerta")} ayuda={() => router.push("/ayuda?t=puerta")} />{no.x.length ? <div className="mx-auto w-full max-w-[640px] px-4 pb-8"><PanelBloques bloques={filasNoContaron(no.x, es, no.tz)} /></div> : null}</>;
 }
 
 export function Puerta({ es, t, f, ctx, r0, lista, conteos, mas, aforo, mesas, incid, equipo, cierre, mia, noche, ultimos }: {
@@ -343,6 +352,7 @@ export function Puerta({ es, t, f, ctx, r0, lista, conteos, mas, aforo, mesas, i
     ...(pz.choques.length ? [{ type: "rows" as const, k: E2("LO QUE CHOCÓ", "WHAT CLASHED"), items: pz.choques.map((x): Fila => ({ key: x.id, icon: "ticket", ibg: "rgba(192,57,43,.1)", ifg: "var(--tl-danger)",
       t: E2(`${x.nombre} entró dos veces`, `${x.nombre} got in twice`), s: E2(`${lado(x.primero)} y ${lado(x.repetido)}. Cuenta la primera.`, `${lado(x.primero)} and ${lado(x.repetido)}. The first one counts.`),
       tag: E2("INCIDENCIA", "INCIDENT"), tone: "danger", chev: false })) }] : []),
+    ...filasNoContaron(pz.noContaron, es, ctx.tz),
     ...(pz.cambios && pz.cambios.devueltos + pz.cambios.transferidos + pz.cambios.vendidos > 0 ? [{ type: "rows" as const, k: E2("LO QUE CAMBIÓ MIENTRAS TANTO", "WHAT CHANGED MEANWHILE"), items: [
       ...(pz.cambios.devueltos ? [{ key: "a", icon: "ban", t: cambio(pz.cambios.devueltos, { es: "1 boleto devuelto", en: "1 ticket refunded" }, { es: "{n} boletos devueltos", en: "{n} tickets refunded" }), s: E2("Ya no entra: tu lista lo sabe.", "No longer valid: your list knows."), compact: true, chev: false }] : []),
       ...(pz.cambios.transferidos ? [{ key: "b", icon: "share", t: cambio(pz.cambios.transferidos, { es: "1 boleto transferido", en: "1 ticket transferred" }, { es: "{n} boletos transferidos", en: "{n} tickets transferred" }), s: E2("El QR viejo ya no vale.", "The old QR is no longer valid."), compact: true, chev: false }] : []),

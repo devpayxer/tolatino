@@ -7,5 +7,7 @@ const cancelar = () => cargar('apps/web/lib/devolucion-cancelar.ts', {});
 const acuerdo = (db, cobros) => cargar('apps/web/lib/ayuda-acuerdo.ts', { './db': db, './cobros': cobros, './colas': cargar('apps/web/lib/colas.ts', {}) });
 const noAtendida = (db, cobros) => cargar('apps/web/lib/citas-no-atendida.ts', { './ayuda-etapa': etapa(), './cobros': cobros, './config': config, './db': db, './devolucion-cancelar': cancelar() });
 // 23 dic · lib/boletos-devolucion-equipo REAL: quién paga una devolución de boletos y si una devolución es de boletos (con otra compra no hace nada).
-const equipoBoletos = (D, cobros) => cargar('apps/web/lib/boletos-devolucion-equipo.ts', { './db': D, './cobros': cobros, './boletos-ventana': cargar('apps/web/lib/boletos-ventana.ts', {}) });
+// 24 dic · lib/boletos-deuda REAL: lo que falta por devolver de una fecha cancelada (la hoja del equipo lo dice).
+const deudaBoletos = (D, cobros) => cargar('apps/web/lib/boletos-deuda.ts', { './db': D, './cobros': cobros, './boletos-ventana': cargar('apps/web/lib/boletos-ventana.ts', {}) });
+const equipoBoletos = (D, cobros) => cargar('apps/web/lib/boletos-devolucion-equipo.ts', { './db': D, './cobros': cobros, './boletos-ventana': cargar('apps/web/lib/boletos-ventana.ts', {}), './boletos-deuda': deudaBoletos(D, cobros) });
 module.exports = { equipoBoletos, etapa, cancelar, acuerdo, noAtendida };

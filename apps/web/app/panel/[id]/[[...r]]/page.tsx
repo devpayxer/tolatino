@@ -388,14 +388,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       /^\d+$/.test(eid) ? (await import("@/lib/evt-publico")).ultimosRsvp(eid, 100, d.id) : Promise.resolve([]),
     ]);
     const lista = lista0.filas;
+    // Seguridad · S-69 · El dinero de un evento, por fecha, solo sale del servidor para quien tiene también la parte «Cobros».
+    const cobra = puedeParte(acc.partes, "pay");
     // 6c · Lo vendido del evento abierto, sus códigos y lo vendido de cada evento (barra de la lista). Solo de este negocio.
     const B6 = await import("@/lib/boletos"), C6 = await import("@/lib/codigos-evt");
-    const [ventas, codigos, vendidos] = await Promise.all([/^\d+$/.test(eid) ? B6.ventasPanel(d.id, eid, fver) : Promise.resolve(null), /^\d+$/.test(eid) ? C6.codigosDelEvento(d.id, eid) : Promise.resolve([]), B6.vendidosPorEvento(d.id)]);
+    const [ventas, codigos, vendidos] = await Promise.all([/^\d+$/.test(eid) ? B6.ventasPanel(d.id, eid, fver, cobra) : Promise.resolve(null), /^\d+$/.test(eid) ? C6.codigosDelEvento(d.id, eid) : Promise.resolve([]), B6.vendidosPorEvento(d.id)]);
     // 6d · Después de comprar: cortesías, devoluciones, transferencias, ayuda con órdenes y la lista de espera (sin teléfonos).
     const D6 = await import("@/lib/boletos-despues"), W6 = await import("@/lib/espera");
-    const [despues, espera] = /^\d+$/.test(eid) && ventas ? await Promise.all([D6.despuesPanel(d.id, eid), W6.esperaPanel(d.id, eid, fver)]) : [null, null];
+    const [despues, espera] = /^\d+$/.test(eid) && ventas ? await Promise.all([D6.despuesPanel(d.id, eid, cobra), W6.esperaPanel(d.id, eid, fver)]) : [null, null];
     // 6e · Los cambios del evento abierto y su dinero por fecha (solo de este negocio).
-    const [cambios, liq] = /^\d+$/.test(eid) ? await Promise.all([(await import("@/lib/evt-cambios")).cambiosPanel(d.id, eid), (await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, eid)]) : [null, null];
+    const [cambios, liq] = /^\d+$/.test(eid) ? await Promise.all([(await import("@/lib/evt-cambios")).cambiosPanel(d.id, eid, cobra), cobra ? (await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, eid) : null]) : [null, null];
     // 6f · VENDIDOS (o SE APUNTARON) POR DÍA de la fecha que se ve: una consulta.
     const det6 = /^\d+$/.test(eid) ? await E.eventoPanel(d.id, eid) : null;
     const fv6 = det6 ? (det6.fechas.find((x) => x.id === fver) ?? det6.fechas.find((x) => x.st === "scheduled" && !x.pasada) ?? null)?.id ?? null : null;
@@ -406,7 +408,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const PP = await import("@/lib/puerta-panel"), tabP = /@\d+\.(reglas|vivo|historial|mesas|cierre)$/.exec(ruta.det ?? "")?.[1] as import("@/lib/puerta-panel").TabPuerta | undefined;
     const puerta = puerta0 ? { ...puerta0, flujo: await PP.flujoPanel(d.id, eid, puerta0.fecha, ruta.det?.startsWith("door:") ? tabP ?? "vivo" : "reglas", lang === "es") } : null;
     // C-003 · Patrocinar el evento (evt:pat:{evento}): solo quien maneja los cobros (además de Eventos); y en la ficha, si ya tiene uno vivo.
-    const PE = await import("@/lib/patrocinio-evento"), cobra = acc.partes.includes("all") || acc.partes.includes("pay");
+    const PE = await import("@/lib/patrocinio-evento");
     const pat = ruta.det?.startsWith("evt:pat:") && /^\d+$/.test(eid) && cobra ? await PE.patEvtPanel(d.id, eid, acc.yo.id, lang) : null;
     const patVivo = det6 && cobra ? await PE.patEvtVivo(d.id, eid) : false;
     return { pat, patVivo, cobra, puerta, cambios, liq, lista, masPasados: lista0.mas, formatos, generos, org, det: det6, fver: fv6, chart, cfg: { revisionH: cfg.evt_revision_h, fotosMax: cfg.evt_fotos_max, diasAdelante: cfg.evt_dias_adelante, fechasMax: cfg.evt_fechas_max, diasMax: cfg.evt_dias_seguidos_max, pagoDia: cfg.evt_pago_dia, bancoDia: cfg.pagos_banco_dia },

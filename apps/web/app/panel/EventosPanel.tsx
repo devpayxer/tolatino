@@ -195,6 +195,8 @@ function ficha(c: Ctx, e: EvtPanel): Sec {
   if (e.log.length) out.push({ type: "timeline", k: E2("REVISIÓN", "REVIEW"), items: e.log.map((l) => ({ t: DEC[l.decision] ? E2(...DEC[l.decision]!) : l.decision, s: `${l.by === "staff" ? "TO’LATINO" : l.by === "auto" ? E2("AUTOMÁTICO · VERIFICADO", "AUTOMATIC · VERIFIED") : E2("TÚ", "YOU")} · ${new Date(l.at).toLocaleString(es ? "es-US" : "en-US", { timeZone: c.d.hoy.tz, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}${l.nota ? ` · ${l.nota}` : ""}` })) });
   return { blocks: out, ed: null };
 }
+/* Seguridad · S-69 · Lo que lee quien lleva «Eventos» sin «Cobros» donde iría el dinero. */
+const SIN_COBROS = (E2: Ctx["E2"]) => E2("El dinero de este evento lo ve quien tiene la parte «Cobros». Tú ves los boletos, las órdenes y quién compró. Si te hace falta, pídesela al dueño: se da en Más › Equipo.", "Only people with the “Payouts” part see this event’s money. You see tickets, orders and who bought. If you need it, ask the owner: it is set in More › Team.");
 /* 6c · Lo vendido (evView): estado de la venta y por qué no vende, KPI, boletos, mesas, dinero, códigos y compradores. */
 function ventaBloques(c: Ctx, e: EvtPanel): (Bloque | null)[] {
   const { E2, es } = c, X = c.evt!, V = X.ventas, out: (Bloque | null)[] = [];
@@ -204,20 +206,22 @@ function ventaBloques(c: Ctx, e: EvtPanel): (Bloque | null)[] {
   else if (!V.pro) out.push({ type: "note", tone: "warn", icon: "lock", t: E2("La venta de boletos es parte de Pro. Con Free tu evento se ve, pero no se venden boletos.", "Ticket sales are part of Pro. On Free your event shows, but tickets are not sold."), ...ctaPro(c, E2("Ver Pro", "See Pro")) });
   else if (!V.cobros) out.push({ type: "note", tone: "warn", icon: "card", t: E2(`Para vender boletos, enciende Cobros: tu cuenta de cobro recibe lo vendido ${diaSemanaTxt(X.cfg.pagoDia, true)} después del evento.`, `To sell tickets, turn on Payouts: your payout account receives sales the ${diaSemanaTxt(X.cfg.pagoDia, false)} after the event.`), cta: E2("Ir a Cobros", "Go to Payouts"), onCta: () => c.go("pay") });
   else if (V.aviso) out.push({ type: "note", tone: "ink", icon: "ticket", t: V.aviso });
-  const k = V.kpi;
+  const k = V.kpi, m = V.dinero;
   out.push({ type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [
     { k: E2("VENDIDO", "SOLD"), v: String(k.vendidos), s: E2(`de ${k.capacidad}`, `of ${k.capacidad}`) },
     { k: E2("MESAS", "TABLES"), v: String(k.mesas), s: E2(`de ${k.mesasCap}`, `of ${k.mesasCap}`) },
-    { k: E2("ÓRDENES", "ORDERS"), v: String(k.ordenes), s: dinero(k.bruto) }] });
+    { k: E2("ÓRDENES", "ORDERS"), v: String(k.ordenes), s: m ? dinero(m.bruto) : E2("pagadas en To'Latino", "paid on To'Latino") }] });
   if (V.tipos.length) out.push({ type: "rows", k: E2("BOLETOS", "TICKETS"), items: V.tipos.map((x, i) => ({ key: `t${i}`, icon: "ticket", t: x.n, s: `${dinero(x.p)} · ${E2(`${x.vendidos} ${x.vendidos === 1 ? "vendido" : "vendidos"}`, `${x.vendidos} sold`)}`,
     tag: x.quedan === 0 ? E2("AGOTADO", "SOLD OUT") : E2(`QUEDAN ${x.quedan}`, `${x.quedan} LEFT`), tone: x.quedan === 0 ? "danger" : x.quedan <= 10 ? "pro" : "neutral", compact: true, chev: false })) });
   if (V.mesas.length || k.mesasCap) out.push(V.mesas.length ? { type: "rows", k: E2("MESAS · QUIÉN LAS TIENE", "TABLES · WHO HAS THEM"), items: V.mesas.map((m, i) => ({ key: `m${i}`, icon: "drink", t: m.n, s: `${m.quien} · ${m.num}`, compact: true, chev: false })) }
     : { type: "note", tone: "ink", icon: "drink", t: E2("Todavía no se vende ninguna mesa.", "No table sold yet.") });
-  out.push({ type: "kv", cols: 2, items: [
-    { k: E2("BRUTO", "GROSS"), v: dinero(k.bruto) }, { k: E2("DEPÓSITOS DE MESA", "TABLE DEPOSITS"), v: dinero(k.depositos) }, { k: E2("EXTRAS", "EXTRAS"), v: dinero(k.extras) },
-    { k: E2("DESCUENTOS (CÓDIGOS)", "DISCOUNTS (CODES)"), v: k.descuentos ? `−${dinero(k.descuentos)}` : dinero(0) },
-    { k: E2(`COMISIÓN TO'LATINO ${feeL} POR BOLETO`, `TO'LATINO FEE ${feeL} PER TICKET`), v: `−${dinero(k.comision)}` },
-    { k: E2(`TE LLEGA · A TU BANCO CON EL PAGO DEL ${diaSemana(X.cfg.bancoDia, true).toUpperCase()} DE LA SEMANA SIGUIENTE AL EVENTO`, `YOU GET · TO YOUR BANK WITH THE ${diaSemana(X.cfg.bancoDia, false).toUpperCase()} PAYOUT OF THE WEEK AFTER THE EVENT`), v: dinero(k.neto), fg: "var(--tl-open-text)" }] });
+  // S-69 · El dinero, solo con la parte «Cobros» (el servidor no lo manda); quien no la tiene lee por qué y a quién pedirla.
+  if (!m) out.push({ type: "note", tone: "ink", icon: "lock", t: SIN_COBROS(E2) });
+  else out.push({ type: "kv", cols: 2, items: [
+    { k: E2("BRUTO", "GROSS"), v: dinero(m.bruto) }, { k: E2("DEPÓSITOS DE MESA", "TABLE DEPOSITS"), v: dinero(m.depositos) }, { k: E2("EXTRAS", "EXTRAS"), v: dinero(m.extras) },
+    { k: E2("DESCUENTOS (CÓDIGOS)", "DISCOUNTS (CODES)"), v: m.descuentos ? `−${dinero(m.descuentos)}` : dinero(0) },
+    { k: E2(`COMISIÓN TO'LATINO ${feeL} POR BOLETO`, `TO'LATINO FEE ${feeL} PER TICKET`), v: `−${dinero(m.comision)}` },
+    { k: E2(`TE LLEGA · A TU BANCO CON EL PAGO DEL ${diaSemana(X.cfg.bancoDia, true).toUpperCase()} DE LA SEMANA SIGUIENTE AL EVENTO`, `YOU GET · TO YOUR BANK WITH THE ${diaSemana(X.cfg.bancoDia, false).toUpperCase()} PAYOUT OF THE WEEK AFTER THE EVENT`), v: dinero(m.neto), fg: "var(--tl-open-text)" }] });
   // Códigos de descuento.
   const Fc = c.form<{ code: string; kind: "pct" | "amount"; value: string; usos: string }>(`det:evcod:${e.id}`, { code: "", kind: "pct", value: "10", usos: "20" });
   out.push({ type: "group", k: E2("CÓDIGOS DE DESCUENTO", "DISCOUNT CODES") });
@@ -308,7 +312,7 @@ function despuesBloques(c: Ctx, e: EvtPanel): Bloque[] {
   // DEVOLUCIONES (cancelaciones del comprador y las tuyas) y TRANSFERENCIAS.
   out.push({ type: "group", k: E2(`DEVOLUCIONES · ${D.devoluciones.length}`, `REFUNDS · ${D.devoluciones.length}`) });
   out.push(D.devoluciones.length ? { type: "rows", items: D.devoluciones.map((x, i) => ({ key: `d${i}`, icon: "dollar", t: `${x.quien} · ${x.num}`, s: x.que ? `${bi(x.que, es)} · ${cuando2(x.at)}` : `${x.por === "buyer" ? E2("Canceló", "Cancelled") : x.por === "admin" ? E2("La hizo To'Latino:", "Made by To'Latino:") : E2("Devolviste", "You refunded")} ${x.boletos} ${x.boletos === 1 ? E2("boleto", "ticket") : E2("boletos", "tickets")} · ${cuando2(x.at)}`,
-      r: dinero(x.monto), tag: x.estado === "done" ? E2("DEVUELTO", "REFUNDED") : x.estado === "pending" ? E2("EN CAMINO", "ON THE WAY") : E2("FALLÓ", "FAILED"), tone: x.estado === "done" ? "signal" : x.estado === "pending" ? "pro" : "danger", compact: true, chev: false })) }
+      r: x.monto === null ? undefined : dinero(x.monto), tag: x.estado === "done" ? E2("DEVUELTO", "REFUNDED") : x.estado === "pending" ? E2("EN CAMINO", "ON THE WAY") : E2("FALLÓ", "FAILED"), tone: x.estado === "done" ? "signal" : x.estado === "pending" ? "pro" : "danger", compact: true, chev: false })) }
     : { type: "note", tone: "ink", icon: "dollar", t: E2("Nadie ha cancelado. Si alguien cancela (hasta el plazo de Configuración), se le devuelve lo pagado menos el cargo de servicio y el lugar vuelve a la venta.", "Nobody has cancelled. If someone cancels (within the Settings window), they get back what they paid minus the service fee and the spot goes back on sale.") });
   out.push({ type: "kv", cols: 2, items: [{ k: E2("TRANSFERIDOS", "TRANSFERRED"), v: String(D.transferidos) }, { k: E2("EN CAMINO A OTRA PERSONA", "ON THE WAY TO SOMEONE"), v: String(D.pendientes) }] });
   // AYUDA CON ÓRDENES (B-): la revisa To'Latino; aquí solo se ve.

@@ -25,7 +25,7 @@ const casos = [
   [L + 'boletos-devolucion-equipo.ts', 'conservar: plan.k === "cortesia"', 'conservar: plan.k !== "normal"', "solo la cortesía la paga"],
   [L + 'boletos-devolucion-equipo.ts', ' || centavos > plan.monto', '', 'no pasa de lo que queda cobrado'],
   [L + 'boletos-devolucion-equipo.ts', 'if (!rep || rep.iguales) {', 'if (mios.length) {', 'es el repetido'],
-  [L + 'boletos-devolucion-equipo.ts', 'num: o.num, que: d.que }', 'num: o.num, que: "" }', 'la misma frase'],
+  [L + 'boletos-devolucion-equipo.ts', 'num: o.num, que }', 'num: o.num, que: "" }', 'la misma frase'],
   [A + 'admin/acciones-colas.ts', '    if (q.okind === "tickets") {', '    if (q.okind === "tickets" && elec) {', 'Colas: una orden de boletos'], // el fallo real (el dinero del organizador, sin mirar)
   [L + 'soporte-equipo.ts', '        if (deBoletos && !elec) return', '        if (deBoletos && cents < 0) return', 'Soporte: una orden de boletos'],
   [L + 'boletos-ventana.ts', 'coalesce(min(z.starts_at), d.starts_at)', 'coalesce(max(z.starts_at), d.starts_at)', 'el primero de SUS días'],
@@ -39,6 +39,31 @@ const casos = [
   [L + 'boletos-devolucion-equipo.ts', 'const vale = (p: Cobro) => p.st === "confirmed" && p.validos > 0;', 'const vale = (p: Cobro) => p.resto > 0;', 'sigue valiendo'],
   [L + 'boletos-devolucion-equipo.ts', '${vale(p) ? " y el boleto sigue valiendo" : ""}', ' y el boleto sigue valiendo', 'sigue valiendo'],
   [A + 'admin/Colas.tsx', '        warning={c.elegir?.items.find((x) => x.k === elegido)?.dice}\n', '', 'antes de confirmar'],
+  // (5) 24 dic · lo que faltaba por devolver
+  [L + 'disputas.ts', 'if (boletos) await (await import("./boletos-deuda")).anotarVueltaDisputa(d.id)', 'if (boletos) await Promise.resolve(d.id)', 'al ganar una disputa de una fecha cancelada'], // el fallo real: nadie la devolvía
+  [L + 'boletos-deuda.ts', 'if (!v || v.ya || v.duda || !(v.monto > 0)) return null;', 'if (!v || v.ya || !(v.monto > 0)) return null;', 'nunca en duda'],
+  [L + 'boletos-deuda.ts', 'idem: `evtdsp-${disputa}`', 'idem: `evtdsp-${crypto.randomUUID()}`', 'con su llave'],
+  [L + 'boletos-ventana.ts', 'greatest(0, p.amount_cents - ${DEVUELTO_COBRO})', 'greatest(0, p.amount_cents - p.refunded_cents)', 'sale de la misma cuenta'],
+  [L + 'boletos-deuda.ts', '    if (!v || v.duda) return null;', '    if (!v) return null;', 'el segundo cobro de una orden cancelada'],
+  [MG + '0822_lo_que_falta_por_devolver.sql', "and d.payment_id = new.payment_id and d.status = 'won'", "and d.payment_id = new.payment_id", 'el sistema solo hace otra vez'],
+  [L + 'barrido.ts', '(await import("./boletos-deuda")).barrerDeudas()', '0', 'lo termina el barrido'],
+  [L + 'evt-cambios.ts', 'await barrerElecciones(B)', '0', 'lo termina el barrido'],
+  [L + 'disputas.ts', '  if (deQuien) return (', '  if (false) return (', 'no se le dice que se queda'],
+  [L + 'boletos-despues.ts', 'if (k.total > 0) topar(k, await restoDe(c, o.pid));', '', 'después de una cortesía'], // el fallo real: recibía un «no»
+  [L + 'evt-cambios.ts', '({ negocio }, POR_DEVOLVER, [eventoId])', '({ negocio }, `select id::text, 0 as monto from event_dates where event_id = $1::bigint`, [eventoId])', 'el panel dice lo que se va a devolver'],
+  [L + 'evt-cambios.ts', 'filter (where z.vuelve > 0)::int as ordenes', '::int as ordenes', 'el panel dice lo que se va a devolver'], // el fallo real (EVT-31)
+  [L + 'boletos-devolucion-equipo.ts', "la paga To'Latino.`, en:", "la paga To'Latino. ${x.vale ? \"El boleto sigue valiendo.\" : \"\"}`, en:", 'es solo lo que se hizo'], // el fallo real (EVT-32)
+  [L + 'boletos-ventana.ts', "d.status <> 'cancelled' and e.status <> 'cancelled') then null", "d.status <> 'skipped') then null", 'se decide con el estado de ahora'],
+  [L + 'boletos-despues.ts', '${NOTA_EQUIPO} as que', "(select v.note from operation_events v where v.operation_id = p.operation_id and v.kind = 'team_refund' limit 1) as que", 'se lee con NOTA_EQUIPO'],
+  [MG + '0822_lo_que_falta_por_devolver.sql', 'create trigger refunds_a_mano_en_duda before update', 'create trigger refunds_a_mano_en_duda before insert', 'no se marca a mano'],
+  [A + '(app)/eventos/orden/[num]/Orden.tsx', 'ev.dias.flatMap(', '[ev].flatMap(', 'SU día'],
+  [A + 'admin/Colas.tsx', 'if (k.devBoletos?.aviso && !k.devBoletos.opciones.length) cuerpoB', 'if (false) cuerpoB', 'Colas dice por qué'], // el fallo real: el botón desaparecía sin explicación
+  // (6) S-69
+  [A + 'panel/[id]/[[...r]]/page.tsx', 'const cobra = puedeParte(acc.partes, "pay");', 'const cobra = true;', 'se piden solo con la parte'],
+  [A + 'panel/[id]/[[...r]]/page.tsx', 'cobra ? (await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, eid) : null', '(await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, eid)', 'se piden solo con la parte'],
+  [L + 'boletos.ts', 'devuelto: cobra ? x.devuelto : null', 'devuelto: x.devuelto', 'ningún monto sale del servidor'],
+  [L + 'evt-cambios.ts', 'monto: cobra ? g?.monto ?? 0 : null', 'monto: g?.monto ?? 0', 'ningún monto sale del servidor'],
+  [A + 'panel/acciones-eventos.ts', '  if (!a || !(await accesoPanel(a.negocio.id, "pay"))) return [];', '  if (!a) return [];', 'la hoja de devolver'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

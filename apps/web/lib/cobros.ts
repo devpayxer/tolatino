@@ -1056,7 +1056,7 @@ export async function cerrarDevolucionPago(id: string, stripeId: string | null, 
       `select p.user_id::text as uid, o.number as num, o.kind, p.card_brand as brand, p.card_last4 as l4 from payments p join operations o on o.id = p.operation_id where p.id = $1::bigint`, [u.pid])).rows[0]!;
     await c.query(`update operations set pay_status = $2 where id = $1::bigint`, [l.op, l.st]);
     await evento(c, l.op, "refunded", { es: `Devolución de ${money(u.amt)}`, en: `Refund of ${money(u.amt)}` });
-    return { ...p, amt: u.amt, caso, otra: u.otra, op: l.op, conserva: u.conserva };
+    return { ...p, amt: u.amt, caso, otra: u.otra, op: l.op, conserva: u.conserva, idem: u.idem };
   });
   if (!h) {
     const st = (await db().query<{ st: string; mano: boolean }>(`select status as st, manual_at is not null as mano from refunds where id = $1::bigint`, [id])).rows[0];
@@ -1066,7 +1066,8 @@ export async function cerrarDevolucionPago(id: string, stripeId: string | null, 
   const R = refDe(h.kind, h.num);
   // 23 dic · La que hizo el equipo por unos boletos lleva un solo aviso, con quién la paga y qué pasó con el boleto (lib/boletos-devolucion-equipo).
   const equipo = h.kind === "tickets" && await deEquipo(id);
-  if (equipo) await (await import("./boletos-devolucion-equipo")).avisarHecha(id, h.caso);
+  if (h.kind === "tickets" && /^evt(dsp|sob)-\d{1,18}$/.test(h.idem)) await (await import("./boletos-deuda")).avisarDeuda(id).catch(() => undefined); // 24 dic · disputa ganada o segundo cobro de una fecha cancelada: dice por qué le vuelve
+  else if (equipo) await (await import("./boletos-devolucion-equipo")).avisarHecha(id, h.caso);
   else await (await import("./avisos")).avisar(h.uid, "pay_refund", { monto: money(h.amt), num: R.num, tarjeta }, { href: R.href, ref: R.ref }).catch(() => undefined);
   if (h.caso && !equipo) await (await import("./soporte")).avisarCaso(h.caso, "sop_resuelto").catch(() => undefined);
   // 0209 · La devolución de otra vez de unos boletos quedó hecha: la alerta de la fallida de antes se cierra sola, ya (el barrido también la cierra).

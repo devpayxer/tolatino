@@ -61,8 +61,10 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
   const llegar = ev.lat != null && ev.lng != null ? { lat: ev.lat, lng: ev.lng } : ev.addr ? { dir: ev.addr } : null;
   const calendario = () => {
     const z = (s: string) => s.replace(/[-:]/g, "").replace(/\.\d+/, "");
-    const txt = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//To'Latino//Eventos//ES", "BEGIN:VEVENT", `UID:orden-${o.numero}@tolatino`, `DTSTART:${z(ev.start)}`, `DTEND:${z(ev.end)}`,
-      `SUMMARY:${ev.title.replace(/[,;\n]/g, " ")}`, `LOCATION:${[ev.venue, ev.addr].filter(Boolean).join(" ").replace(/[,;\n]/g, " ")}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    const txt = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//To'Latino//Eventos//ES", 
+      // 24 dic · Uno por día de SUS boletos: el del jueves queda el jueves.
+      ...ev.dias.flatMap((x, i) => ["BEGIN:VEVENT", `UID:orden-${o.numero}${i ? `-${i}` : ""}@tolatino`, `DTSTART:${z(x.start)}`, `DTEND:${z(x.end)}`,
+      `SUMMARY:${ev.title.replace(/[,;\n]/g, " ")}`, `LOCATION:${[ev.venue, ev.addr].filter(Boolean).join(" ").replace(/[,;\n]/g, " ")}`, "END:VEVENT"]), "END:VCALENDAR"].join("\r\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/calendar" })); a.download = `boletos-${o.numero}.ics`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   const vivos = o.boletos.filter((b) => b.estado === "valid" && !b.envio).length;
@@ -76,6 +78,7 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
   const elegir = async (x: "keep" | "refund") => { setElige(true); const r = await bolElegirCambio(o.numero, x).catch(() => null); setElige(false);
     // 9v · Lo que hizo la pasarela (r.devolucion), no lo decidido.
     toast(r?.ok ? (x === "keep" ? E2("Listo: tus boletos valen para la nueva fecha.", "Done: your tickets are valid for the new date.")
+      : r.espera ? E2("Listo, ya quedó pedida. Otra devolución de esta compra va en camino y tu banco todavía no la confirma: en cuanto lo haga, te devolvemos lo que falta. No tienes que volver.", "Done, your request is in. Another refund on this purchase is on its way and your bank has not confirmed it yet: as soon as it does, we refund what is left. You do not have to come back.")
       : r.devolucion === "hecha" ? E2(`Listo: te devolvimos ${dinero(r.monto)} completo; tu banco lo muestra en 3–5 días hábiles.`, `Done: we refunded ${dinero(r.monto)} in full; your bank shows it in 3–5 business days.`)
       : r.devolucion === "fallida" ? E2(`Tus boletos ya no entran, pero la devolución de ${dinero(r.monto)} no salió: el equipo de To'Latino ya tiene el aviso para resolverlo contigo.`, `Your tickets no longer get in, but the ${dinero(r.monto)} refund did not go through: the To'Latino team already has the alert to sort it out with you.`)
       : E2(`Listo: tus boletos ya no entran. La devolución de ${dinero(r.monto)} va en camino a tu tarjeta: la seguimos mandando sola.`, `Done: your tickets no longer get in. The ${dinero(r.monto)} refund is on its way to your card: we keep sending it automatically.`)) : r?.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again."));
@@ -110,7 +113,7 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
         {cambio.movido.puede ? <div className="mt-2.5 flex flex-wrap gap-2">
           <Button variant="primary" size="md" disabled={elige} onClick={() => void elegir("keep")}>{E2("Me quedo con la nueva fecha", "Keep the new date")}</Button>
           <Button variant="secondary" size="md" disabled={elige} onClick={() => void elegir("refund")}>{E2("Devolución total", "Full refund")}</Button>
-        </div> : <div className="mt-2 font-mono text-[10.5px] font-bold tracking-[0.12em] text-ink/60">{cambio.movido.eleccion === "keep" ? E2("ELEGISTE QUEDARTE CON LA NUEVA FECHA", "YOU KEPT THE NEW DATE") : cambio.movido.eleccion === "refund" ? E2("PEDISTE LA DEVOLUCIÓN TOTAL", "YOU ASKED FOR A FULL REFUND") : E2("YA EMPEZÓ: TUS BOLETOS VALEN PARA LA NUEVA FECHA", "IT STARTED: YOUR TICKETS ARE FOR THE NEW DATE")}</div>}
+        </div> : <div className="mt-2 font-mono text-[10.5px] font-bold tracking-[0.12em] text-ink/60">{cambio.movido.eleccion === "keep" ? E2("ELEGISTE QUEDARTE CON LA NUEVA FECHA", "YOU KEPT THE NEW DATE") : cambio.movido.eleccion === "refund" ? cambio.movido.espera ? E2("PEDISTE LA DEVOLUCIÓN TOTAL · SALE SOLA CUANDO TU BANCO CONFIRME LA ANTERIOR", "YOU ASKED FOR A FULL REFUND · IT GOES OUT ON ITS OWN ONCE YOUR BANK CONFIRMS THE EARLIER ONE") : E2("PEDISTE LA DEVOLUCIÓN TOTAL", "YOU ASKED FOR A FULL REFUND") : E2("YA EMPEZÓ: TUS BOLETOS VALEN PARA LA NUEVA FECHA", "IT STARTED: YOUR TICKETS ARE FOR THE NEW DATE")}</div>}
       </div>}
       {cambio && cambio.avisos.length > 0 && <div data-screen-label="Orden · avisos del organizador" className={`mt-3 px-3.5 py-3 ${caja}`}>
         <div className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E2("AVISOS DEL ORGANIZADOR", "NOTICES FROM THE ORGANIZER")}</div>
@@ -126,7 +129,7 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
         <span className="font-mono text-[10px] font-bold tracking-[0.1em] text-ink/60">{`${vivos}/${o.boletos.filter((b) => !b.envio).length}`}</span>
       </div>
       <div className={d ? "mt-3 grid grid-cols-2 gap-4" : "hs mt-3 flex gap-3 overflow-x-auto px-4 pb-1"}>
-        {o.boletos.filter((b) => !b.envio).map((b) => <TarjetaBoleto key={b.code} b={b} es={es} cuando={cuando} ancho={d ? undefined : 250} onClick={() => router.push(`/cuenta/boletos/${b.code}`)} />)}
+        {o.boletos.filter((b) => !b.envio).map((b) => <TarjetaBoleto key={b.code} b={b} es={es} cuando={b.suDia ? `${diaCorto(b.suDia.dia, es).toUpperCase()} · ${hora(b.suDia.h0)}` : cuando} ancho={d ? undefined : 250} onClick={() => router.push(`/cuenta/boletos/${b.code}`)} />)}
       </div>
       <div className={`mt-2.5 text-[11.5px] font-medium leading-[1.5] text-ink/60 ${d ? "" : "px-4"}`}>{E2("Tu QR es la entrada; no hace falta imprimir. Si no hay señal, el código funciona igual. Toca un boleto para verlo grande.", "Your QR is your entry; no need to print. Without signal, the code still works. Tap a ticket to see it big.")}</div>
       {enviando.length > 0 && (
