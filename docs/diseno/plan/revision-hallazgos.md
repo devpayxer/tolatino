@@ -1108,8 +1108,8 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 | BEL-2 | La cita sale con otra persona | Servicios | 902ccd2ca | Con Servicios | Sí, en copia local; falta servirse |
 | BEL-3 | Al cambiar la hora se pierden la persona y la nota | Servicios | 902ccd2ca | Con Servicios | Sí, en copia local; falta servirse |
 | BEL-4 | A domicilio, la cita no pide la dirección | Servicios | 66ca56bdc | Con Servicios | Sí, en copia local de aed5612e6; falta servirse |
-| BEL-5 | Quitar a alguien del equipo deja vivas sus citas | Servicios, pieza «citas sueltas» | f43b84317, solo el servidor | — | No: faltan las pantallas |
-| BEL-6 | Cerrar un día con citas no avisa (con CIT-3 y AUT-85) | Servicios, pieza «citas sueltas» | 902ccd2ca | Con Servicios | Sí, con CIT-3, en copia local; AUT-85 sin mirar; falta servirse |
+| BEL-5 | Quitar a alguien del equipo deja vivas sus citas | Servicios, pieza «citas sueltas» | 50e124936, falta el final | Con Servicios | Sí, en copia local; falta el commit final y servirse |
+| BEL-6 | Cerrar un día con citas no avisa (con CIT-3 y AUT-85) | Servicios, pieza «citas sueltas» | 902ccd2ca | Con Servicios | Sí, con CIT-3, en copia local; con AUT-85, visto en 50e124936; falta servirse |
 | BEL-7 | El alta con la categoría apagada pierde los servicios | Niños y Deporte (lo arregló Alta) | 1a1253f14 | Paquete 5b | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
 | POR-10 | «No llegó» en las demás citas: no avisa al cliente y le dice «Cita terminada» | Servicios | En el 5b | Paquete 5b | Salud, sí, en la unión e5dd659c1; falta servirse. Noche, por código |
 | HGR-3 | La visita sin cargo aceptada no se puede reservar | Auto y Hogar; en planes, Hogar 2 | — | — | No |
@@ -1125,7 +1125,7 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 | AUT-49 | Se guarda el precio nuevo y dice «es lo que viste» | Bienes raíces y Autos | 0e45a17a8 | Con Integración | No |
 | AUT-50 | Un GAP de $495 dice «Gratis» | Bienes raíces y Autos | 0e45a17a8 | Con Integración | No |
 | AUT-60 | Avisos que abren una página que no existe | Arreglos cortos | 691fdea23 | Paquete 6 | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
-| AUT-61 | Apagar Citas con una cita viva quita Hoy | Servicios, pieza «citas sueltas» | — | — | No |
+| AUT-61 | Apagar Citas con una cita viva quita Hoy | Servicios, pieza «citas sueltas» | 50e124936, falta el final | Con Servicios | Sí, en copia local; falta el commit final y servirse |
 | AUT-62 | Taller a domicilio sin punto en el mapa | Auto y Hogar | — | — | No |
 | HOG-5 | Cancelar a tiempo la visita ya cobrada de un plan | Hogar 2 | — | — | No: va en su segunda entrega |
 | HOG-6 | Saltar o pausar y cancelar el plan hacía perder la visita pagada | Hogar 2 | dff9c7878 | Con Hogar 2 | Sí, en copia local; falta servirse |
@@ -1320,3 +1320,23 @@ Va en la subida siguiente al Paquete 6. **Arreglados:**
 - **GUA-2:** al borrar solo «Suele salir desde», «Hasta» se queda y no deja guardar hasta completar los dos o vaciarlos. El aviso lo dice dos veces en la misma frase: un detalle (solo en teléfono ES).
 
 **Faltan, en su segunda entrega:** HOG-5, HOG-7, S-111 y HGR-6, 16 a 19, 31 y 32. En esta copia, HGR-6 sigue: «No se cobró nada» en una visita de plan ya cobrada (C-4831).
+
+## Repetido sobre Servicios `50e124936` (24 dic, copia local limpia)
+
+No es el commit final de Servicios. Teléfono ES y computadora EN, salvo lo que se dice.
+
+- **BEL-5, arreglado:** al quitar a alguien con citas se abre la lista de las que quedan por decidir y la persona aparece como «Saliendo: faltan 2 citas». Se vio pasar una a otra persona, rechazar una solicitud y cancelar todas; a cada cliente le llega su aviso. Al quedar cero, la persona sale del equipo. Una solicitud suya ya no se puede confirmar sin pasarla antes.
+- **AUT-61, arreglado:** al apagar Citas con una viva se pregunta qué hacer con ella. Hoy y Clientes siguen, también para el empleado que solo ve Hoy (esto último, solo en teléfono ES).
+- **AUT-85, arreglado:** unas vacaciones (teléfono ES) y un cierre temporal del equipo (Super Admin, computadora ES) enseñan las citas de esos días. De dos citas a la misma hora, la que quedó con «La atiendo igual» recibe «es mañana» y la que está sin decidir no.
+- **BEL-10, arreglado:** «No llegó» pregunta antes y se puede deshacer; al cliente le llega que fue un error (teléfono ES, el panel).
+- **BEL-9, arreglado:** quien fue marcado sin haber depósito ya puede contestar «Sí fui», y el negocio le responde. Con depósito, los $10 volvieron cuando el negocio le dio la razón (C-4852).
+- **POR-10, en pruebas de manejo:** al marcar «No vino» llega el aviso (D-8101 y D-8102). En visitas de inmuebles no se miró.
+- **S-104:** arreglado.
+
+### BEL-44 · El negocio acepta que sí fuiste y tu cita sigue diciendo que no llegaste · se nota
+
+Dónde: `/cita/{número}`, después de «Sí fui» y de «Sí, sí llegó». Se ve, en rojo: «Marcaron que no llegaste… Si no fue así, pide ayuda aquí abajo», aunque la solicitud ya dice «Aceptaron que sí fuiste». Con depósito dice además «No se cobró nada», cuando se cobró y se devolvió. Se espera: que la cita diga lo que se resolvió.
+
+**Comprobación:** Visto dos veces: sin depósito (computadora EN, C-4837) y con depósito (teléfono ES, C-4852). Sigue igual al cerrar la solicitud.
+
+**Textos menores:** al resolver la última, la hoja cambia su título a «Reservas en días que cierras» aunque venga de quitar a alguien o de apagar Citas. Con «Aprobar citas al instante» encendido se sigue leyendo «Apagado: tú confirmas cada una». El aviso de la prueba de manejo manda a la Ayuda para decir que sí fuiste, y la Ayuda no tiene ese motivo; la página dice «escríbele por Mensaje».
