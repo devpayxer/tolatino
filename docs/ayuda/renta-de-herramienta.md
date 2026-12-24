@@ -63,6 +63,7 @@ alfombras). En la pestaña **Tienda** ves el precio por día, el depósito y cu�
 | El negocio toca «La recogió» antes del día de recoger | No se cobra ni se retiene nada, y la pantalla dice desde cuándo se puede. Solo se adelanta si tú lo aceptas en la app. Vale también para vehículos. |
 | Dijiste que sí y después cambió la fecha | Ese sí ya no vale: era para ese día. El negocio lo propone otra vez. |
 | Se marcó entregada antes de su día y no era así | El negocio (o To'Latino) lo deshace antes de que llegue el día: vuelve todo lo cobrado, se suelta el depósito y sigue apartada. Te avisamos. |
+| (Vehículos) El negocio cambia las millas incluidas o lo que cuesta la milla de más | Tu renta sigue con las que viste al apartar. Lo nuevo vale para la siguiente. |
 
 ## FAQ
 - **¿Me cobran algo al apartar?** No. Se cobra al recogerla.
@@ -139,6 +140,7 @@ price per day, the deposit and how many are left.
 | The business taps «Picked up» before the pickup day | Nothing is charged or held, and the screen says from when it can be done. It only moves up if you accept in the app. The same goes for vehicles. |
 | You said yes and then the date changed | That yes no longer counts: it was for that day. The business proposes it again. |
 | It was marked as handed over before its day and it was not | The business (or To'Latino) undoes it before the day comes: everything charged goes back, the deposit is released and it stays reserved. We notify you. |
+| (Vehicles) The business changes the included miles or the price of the extra mile | Your rental keeps the ones you saw when you reserved. The new ones apply to the next one. |
 
 ### FAQ
 - **Do you charge me anything when I reserve?** No. It is charged when you pick it up.

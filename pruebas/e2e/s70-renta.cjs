@@ -121,6 +121,14 @@ const ZONA = 's70z';
     await dia(x.num, 0); r = await panel(x, { que: 'recogio', lic: true, odo: 1000 }, duena, V); e = await est(x); await dia(x.num, 2); const dv = await panel(x, { que: 'deshacer' }, duena, V), f0 = await est(x), li = await q1(`select license_checked_at as l, odometer_out as o from rentals where operation_id = (select id from operations where number = $1)`, [x.num]);
     ok(r.ok && e.st === 'out' && dv.ok && f0.queda === 0 && li.l === null && li.o === null, 'en su día sí; al deshacer se borran la licencia vista y las millas', [r, dv, f0, li]);
 
+    // Las millas y lo que cuesta la de más: las que aceptó al apartar, aunque el negocio las cambie después.
+    { const millas = (a) => db.query(`update items set svc_attrs = svc_attrs || $2::jsonb where id = $1::bigint`, [VAN, JSON.stringify(a)]), ve = async (y) => { const v = await REN.rentaVista(y.id, y.num); return [v.mpd, v.mi]; };
+      x = await nueva('Olga', 0, V, VAN); await millas({ mpd: 10, mi: 900 }); const a = await ve(x); await panel(x, { que: 'recogio', lic: true, odo: 1000 }, duena, V); const b = await ve(x);
+      ok(String(a) === '100,30' && String(b) === '100,30', 'el negocio cambia las millas después de apartada: valen las que aceptó', [a, b]);
+      await db.query(`update operations set details = details - 'veh' where number = $1`, [x.num]); await db.query(`update items set svc_attrs = svc_attrs || '{"mpd":100,"mi":30}' where id = $1::bigint`, [VAN]);
+      x = await nueva('Petra', 0, V, VAN); await db.query(`update operations set details = details - 'veh' where number = $1`, [x.num]); await panel(x, { que: 'recogio', lic: true, odo: 1000 }, duena, V); await millas({ mpd: 10, mi: 900 }); const d = await ve(x);
+      ok(String(d) === '100,30' && (await est(x)).st === 'out', 'una apartada de antes: quedan fijas al recogerla', d); await millas({ mpd: 100, mi: 30 }); }
+
     console.log('7 · Otra zona horaria, alrededor de la medianoche');
     ok((await q1(`select extract(epoch from inicio_de('2027-01-15'::date, 0, 'America/Chicago') - inicio_de('2027-01-15'::date, 0, 'America/New_York'))::int as s`)).s === 3600, 'el día empieza en Texas una hora después que en Pennsylvania');
     await db.query(`insert into cities select (jsonb_populate_record(null::cities, to_jsonb(c) || '{"id":"${ZONA}","name":"Zona S70","state":"TX","timezone":"America/Chicago","status":"off"}')).* from cities c where c.id = 'hzl' on conflict (id) do nothing`);

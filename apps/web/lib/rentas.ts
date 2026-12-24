@@ -126,8 +126,8 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
     if (!own && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
     // La unidad se toma con el artículo bloqueado: dos personas a la vez por la última → una se la lleva. El candado en su propia sentencia; después se lee.
     await c.query(`select 1 from items i where i.id = $1::bigint and i.business_id = $2 and ${CONTROL_OK("i")} for update`, [f.item, f.negocio]);
-    const it = (await c.query<{ n: Bi; p: number; dep: number; left: number; mode: string; city: string; tz: string; bname: string }>(
-      `select i.name as n, i.price_cents as p, i.deposit_cents as dep, i.stock_left as left, i.stock_mode as mode, b.city_id as city, ci.timezone as tz, b.name as bname
+    const it = (await c.query<{ n: Bi; p: number; dep: number; left: number; mode: string; city: string; tz: string; bname: string; veh: { mpd: number | null; mi: number | null } | null }>(
+      `select case when b.category_id = 'NEG-TRANS' then jsonb_build_object('mpd', (i.svc_attrs->>'mpd')::int, 'mi', (i.svc_attrs->>'mi')::int) end as veh, i.name as n, i.price_cents as p, i.deposit_cents as dep, i.stock_left as left, i.stock_mode as mode, b.city_id as city, ci.timezone as tz, b.name as bname
          from items i join businesses b on b.id = i.business_id join cities ci on ci.id = b.city_id
         where i.id = $1::bigint and i.business_id = $2 and i.module = 'renta' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} for update of i`, [f.item, f.negocio])).rows[0];
     if (!it) return no("Ese artículo ya no se renta.", "That item is no longer for rent.");
@@ -141,7 +141,7 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
     const cliente = (await c.query<{ n: string }>(`select nullif(first_name, '') as n from users where id = $1`, [userId])).rows[0]?.n || { es: "Un cliente", en: "A customer" };
     const numero = `T-${(await c.query<{ n: string }>(`select nextval('rental_seq')::text as n`)).rows[0]!.n}`;
     const due = addD(f.recoger, dias);
-    const det = { ...(vio.bajo ? { bajo: true } : {}), art: it.n, itemId: f.item, dias, recoger: f.recoger, devolver: due };
+    const det = { ...(vio.bajo ? { bajo: true } : {}), art: it.n, itemId: f.item, dias, recoger: f.recoger, devolver: due, ...(it.veh ? { veh: it.veh } : {}) };
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, details, subtotal_cents, total_cents, deposit_cents, pay_mode, confirmed_at, answered_at, client_key, is_test)
        values ($1, 'rental', $2, $3, $4, 'confirmed', ($5::date)::timestamp at time zone $6, $7::jsonb, $8, $8, $9, 'app', now(), now(), $10::uuid, $11) returning id::text`,
@@ -191,13 +191,17 @@ type Fila = { rid: string; op: string; numero: string; biz: string; uid: string;
   // 28 nov (LAUNCH 9q) · que: qué confirma, el depósito o el COBRO de la renta (el banco pidió autenticarlo después de retener el depósito).
   // 29 nov (LAUNCH 9q) · O «un día más» (la tiene: la hoja se abre en la app) o los días tarde (ya volvió: el aviso con el enlace).
   banco: { pi: string; min: number; que: "deposito" | "renta" | "dia" | "tarde" } | null };
+/* Las millas incluidas y la milla de más son las que la persona aceptó: quedan fijas al apartar (operations.details.veh). El negocio puede cambiar las del artículo; valen para la
+   renta que sigue. Una renta de antes, sin ellas, lee las del artículo hasta que se recoge (cierreRecoger las fija). */
+const VEH_MPD = `(case when o.details ? 'veh' then o.details->'veh'->>'mpd' else i.svc_attrs->>'mpd' end)::int`;
+const VEH_MI = `(case when o.details ? 'veh' then o.details->'veh'->>'mi' else i.svc_attrs->>'mi' end)::int`;
 const SEL = `select r.id::text as rid, r.operation_id::text as op, o.number as numero, r.business_id as biz, r.user_id::text as uid, r.city_id as city, r.status as st, r.item_name as n, r.price_cents as p, r.deposit_cents as dep,
     r.days as dias, r.week, r.rent_cents as rent, r.pick_on::text as pick, r.due_on::text as due, r.expires_at as exp, r.payment_method as pm, r.card_failed as "cardFailed", r.late_days as "lateD", r.late_cents as "lateC",
     coalesce((o.details->>'bajo')::boolean, false) as bajo, coalesce((o.details->>'deshechas')::int, 0) as des, r.damage_cents as "dmgC", r.damage_note as "dmgNota", m.url as "dmgFoto", r.damage_status as "dmgSt", r.damage_asked_at as "dmgAt", r.out_at as "outAt", r.back_at as "backAt", r.created_at as at, r.cancelled_by as "cxBy",
     i.photos[1] as foto, r.item_id::text as "itemId", b.name as bname, coalesce(case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end, '') as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, ci.timezone as tz,
     (select h.ranges->-1->>1 from business_hours h where h.business_id = r.business_id and h.module = '' and h.weekday = extract(dow from r.due_on)::int and h.open) as close,
     nullif(u.first_name, '') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as cliente,
-    b.category_id = 'NEG-TRANS' as vehiculo, (i.svc_attrs->>'mpd')::int as mpd, (i.svc_attrs->>'mi')::int as mi, r.license_checked_at is not null as lic, r.odometer_out as "odoOut", r.odometer_in as "odoIn",
+    b.category_id = 'NEG-TRANS' as vehiculo, ${VEH_MPD} as mpd, ${VEH_MI} as mi, r.license_checked_at is not null as lic, r.odometer_out as "odoOut", r.odometer_in as "odoIn",
     (select jsonb_build_object('pi', pa.pi, 'min', greatest(1, ceil(extract(epoch from pa.expires_at - now()) / 60))::int, 'que', case when pa.base_idem not like '%-cobro' then 'deposito'
               else coalesce((select q.detail->>'que' from offsession_charges q where q.idem_key = left(pa.base_idem, -6) and q.detail->>'que' in ('dia', 'tarde')), 'renta') end) from payment_actions pa
       where r.status in ('held', 'out', 'back') and pa.operation_id = r.operation_id and pa.kind = 'renta' and pa.status = 'pendiente' and pa.expires_at > now() order by pa.created_at desc limit 1) as banco
@@ -627,7 +631,9 @@ function cierreRecoger(x: Fila, a: Intencion, hold: Retenido, ap: { v: boolean }
     // 28 nov (LAUNCH 9q (B), revisión) · El depósito de esta intención queda en el libro de la renta (lo suelta o lo cobra su cierre, liquidarDeposito): se
     // anota «booked» en ESTA transacción, y ni el flujo ni el barrido lo vuelven a tomar para soltarlo (cobro-fuera › soltarDepositoDe, depositoSinSoltar).
     if (hold) await c.query(`update offsession_charges set hold_end = 'booked' where id = $1::bigint and hold_pi = $2::text and hold_end is null`, [a.id, hold.pi]);
-    await c.query(`update operations set stage = 'picked_up', pay_status = $2, updated_at = now() where id = $1::bigint`, [x.op, hold ? "held" : "captured"]);
+    // Un vehículo apartado antes de que se fijaran sus millas: quedan las de este momento.
+    await c.query(`update operations set stage = 'picked_up', pay_status = $2, details = case when $3::jsonb is null or details ? 'veh' then details else details || jsonb_build_object('veh', $3::jsonb) end, updated_at = now() where id = $1::bigint`,
+      [x.op, hold ? "held" : "captured", x.vehiculo ? JSON.stringify({ mpd: x.mpd, mi: x.mi }) : null]);
     await ev(c, x.op, "payment_captured", "business", d.actor ?? null, { es: `La recogió: renta ${money(a.monto)}${d.dep ? ` · depósito ${money(d.dep)} retenido` : ""}`, en: `Picked up: rent ${money(a.monto)}${d.dep ? ` · ${money(d.dep)} deposit held` : ""}` });
   };
 }
