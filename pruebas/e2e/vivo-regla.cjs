@@ -308,7 +308,9 @@ const TIPOS = ['order', 'market_order', 'hold', 'appointment', 'quote', 'party',
       if (x.ok === null || (x.ok ? st !== 'confirmed' : st !== 'pending')) raro++; if (x.ok) si++;
     }
     ok(!raro, `20 veces: o quedó aceptado o quedó pendiente, sin bloqueo (${si} aceptados)`);
-  } catch (e) { fallas++; console.error(e); } finally { await interruptor(antes); }
+  } catch (e) { fallas++; console.error(e); } finally { await interruptor(antes);
+    // Sus cuentas salen del rango 555: sus operaciones de mentira no son para las pruebas que toman «una de cada familia» (compa7d).
+    await db.query(`update users set phone = '+1999' || lpad(floor(random() * 10000000)::int::text, 7, '0') where last_name = 'Vivo' and phone like '+1570555%'`).catch((e) => console.log(e.message)); }
   console.log(`\n${checks - fallas}/${checks} comprobaciones${fallas ? ` · ${fallas} fallas` : ''}`);
   process.exit(fallas ? 1 : 0);
 })();

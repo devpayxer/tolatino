@@ -22,7 +22,7 @@ export type Vacante = {
   langEs: "need" | "plus" | "no"; langEn: "need" | "plus" | "no"; descr: Bi; req: [string, string][]; ben: [string, string][]; ago: number;
 };
 const VAC_SQL = `j.id::text, j.title, j.kind, j.pay_from_cents as "payFrom", j.pay_to_cents as "payTo", j.tips, j.days, j.start_min as start, j.end_min as "end", j.openings,
-  j.lang_es as "langEs", j.lang_en as "langEn", j.descr, j.requirements as req, j.benefits as ben, greatest(0, ((now() at time zone 'America/New_York')::date - (coalesce(j.published_at, j.created_at) at time zone 'America/New_York')::date))::int as ago`;
+  j.lang_es as "langEs", j.lang_en as "langEn", j.descr, j.requirements as req, j.benefits as ben, greatest(0, ((now() at time zone zona_ciudad(j.city_id))::date - (coalesce(j.published_at, j.created_at) at time zone zona_ciudad(j.city_id))::date))::int as ago`;
 
 /* Pestaña Jobs de la ficha: las vacantes en vivo, con lo guardado y la última solicitud de la persona. */
 export async function vacantesFicha(negocio: string, userId: string | null) {

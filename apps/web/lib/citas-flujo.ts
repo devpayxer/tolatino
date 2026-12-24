@@ -595,6 +595,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
     if (o.status !== "confirmed" || o.detail) return ya;
     if (o.mins_to > 120 || o.mins_to < -15) return no("Disponible 2 h antes de tu cita.", "Available 2 h before your booking.");
     const min = [5, 10, 15].includes(Number(extra)) ? Number(extra) : 10;
+    if (min <= (Number(o.det?.late) || 0)) return { ok: true }; // ya lo dijo: solo se avisa otra vez si llega más tarde
     await c.query(`update operations set late_notice_at = now(), details = details || jsonb_build_object('late', $2::int), updated_at = now() where id = $1::bigint`, [o.id, min]);
     await ev(c, o.id, "late", "user", userId, { es: `Llega ${min} min tarde`, en: `${min} min late` });
     despues = async () => { await avisarNeg(numero, "biz_cita_tarde", { min }); };

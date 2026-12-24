@@ -20,7 +20,7 @@ const espera = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f(); 
   sql(`update operations set status = 'cancelled', cancelled_by = 'admin' where user_id = '${MU}' and kind = 'appointment' and status in ('pending','confirmed','change_proposed')`);
   sql(`update businesses set modules_on = (select array(select distinct unnest(modules_on || array['svc','citas']::text[]))) where id = '${L}'`);
   sql(`insert into booking_policies (business_id) values ('${L}') on conflict do nothing`); sql(`update booking_policies set auto_approve = false where business_id = '${L}'`);
-  await entrar(m, '5705550122');
+  require('../lib/negocio-nuevo.cjs').sinTopeDeCitas('5705550122'); await entrar(m, '5705550122');
   await m.goto(B + `/n/${L}?tab=svc`); await clic(m.getByText('Consulta de inmigración', { exact: true }));
   await clic(m.getByRole('button', { name: 'Elegir hora' })); await m.waitForURL(/\/tramite\?/);
   await verV(m.getByText('¿PUEDE HACERLO POR LEY?')); ok(true, 'paso 1: ¿PUEDE HACERLO POR LEY?');

@@ -1,6 +1,6 @@
 "use server";
 /* ADM-NOTIF · editar el texto de una plantilla (ES o EN) y probarla en tu propio teléfono. Permiso notif:editar; todo queda
-   en la auditoría con el antes y el después. Un texto nuevo solo usa las variables que la plantilla ya tenía. */
+   en la auditoría con el antes y el después. Se edita el texto que sale: body_plazo si la plantilla lo tiene (0599); si no, body. Un texto nuevo solo usa las variables que la plantilla ya tenía. */
 import { auditar, staff } from "@/lib/admin";
 import { MUESTRA, variables } from "@/lib/admin-notif";
 import { avisar } from "@/lib/avisos";
@@ -19,7 +19,7 @@ export async function plantillaEditar(key: string, lang: "es" | "en", texto: str
   if (t.length < 8) return { ok: false, mensaje: E2("El texto es muy corto.", "The text is too short.") };
   return tx(async (c) => {
     const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-    const p = (await c.query<{ sms: boolean; body: { es: string; en: string } }>(`select sms, body from notif_templates where key = $1 for update`, [String(key)])).rows[0];
+    const p = (await c.query<{ sms: boolean; plazo: boolean; body: { es: string; en: string } }>(`select sms, body_plazo is not null as plazo, coalesce(body_plazo, body) as body from notif_templates where key = $1 for update`, [String(key)])).rows[0];
     if (!p) return { ok: false as const, mensaje: E2("Esa plantilla no existe.", "That template does not exist.") };
     const max = p.sms ? 160 : 300;
     if (t.length > max) return { ok: false as const, mensaje: E2(`Máximo ${max} caracteres${p.sms ? " (también sale como SMS)" : ""}.`, `Maximum ${max} characters${p.sms ? " (it also goes out as SMS)" : ""}.`) };
@@ -28,7 +28,8 @@ export async function plantillaEditar(key: string, lang: "es" | "en", texto: str
     if (t === p.body[lang]) return { ok: false as const, mensaje: E2("Es el mismo texto.", "It's the same text.") };
     // 9l · El código para entrar: el texto se edita, pero sin {codigo} el SMS no serviría.
     if (String(key) === "cuenta_codigo" && !t.includes("{codigo}")) return { ok: false as const, mensaje: E2("El texto del código para entrar tiene que llevar {codigo}.", "The sign-in code text must include {codigo}.") };
-    await c.query(`update notif_templates set body = jsonb_set(body, array[$2], to_jsonb($3::text)), edited_by = $4, updated_at = now() where key = $1`, [String(key), lang, t, s.id]);
+    const col = p.plazo ? "body_plazo" : "body";
+    await c.query(`update notif_templates set ${col} = jsonb_set(${col}, array[$2], to_jsonb($3::text)), edited_by = $4, updated_at = now() where key = $1`, [String(key), lang, t, s.id]);
     await auditar(c, { actor: s.id, action: "notificaciones.plantilla", targetKind: "notif_template", targetId: String(key), before: { [lang]: p.body[lang] }, after: { [lang]: t }, reason: m });
     return { ok: true as const, mensaje: E2("Guardada. Los avisos nuevos salen con este texto.", "Saved. New notices go out with this text.") };
   });

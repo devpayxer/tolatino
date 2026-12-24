@@ -27,7 +27,9 @@ const PARA = [["yo", "Para mí", "For me"], ["hijo", "Para mi hijo o hija", "For
 const LANG = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { es: E2("Español", "Spanish"), en: E2("English", "English"), pt: E2("Português", "Portuguese"), ht: E2("Kreyòl", "Haitian Creole") }; };
 type Seg = SeguroRef & { id: string; last4: string | null; para: string; cuenta: boolean };
 
-export function useSalud(sp: SaludPublico | null, es: boolean) {
+/* alElegir: quien lleva su propia elección (el Booking) se entera solo cuando la persona elige en la hoja «Tu seguro»;
+   `seg` es un objeto nuevo en cada pintado y no sirve para eso. */
+export function useSalud(sp: SaludPublico | null, es: boolean, alElegir?: (id: string) => void) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [hoja, setHoja] = useState<string | null>(null);
@@ -67,7 +69,7 @@ export function useSalud(sp: SaludPublico | null, es: boolean) {
   const llegar = () => abrirComoLlegar({ dir: sp.negocio.direccion ?? sp.negocio.nombre });
   return {
     sp, es, E2, nm, secs, notes, seg, segs, cp, riel, desde, soloSinCita, insL, tg, hoja, abrir: (id: string, e?: MouseEvent) => { stop(e); setHoja(id); }, cerrar: () => setHoja(null),
-    segHoja, setSegHoja, setTmp, elegir: (id: string) => setSel(id), top: sp.servicios.slice(0, 4).map(item), llamar, llegar, router,
+    segHoja, setSegHoja, setTmp, elegir: (id: string) => { setSel(id); alElegir?.(id); }, top: sp.servicios.slice(0, 4).map(item), llamar, llegar, router,
   };
 }
 export type Sa = NonNullable<ReturnType<typeof useSalud>>;

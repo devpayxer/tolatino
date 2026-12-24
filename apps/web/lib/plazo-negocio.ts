@@ -46,7 +46,7 @@ export type PlazoCita = {
   hasta: Limite;          // hasta cuándo contesta el negocio
   abierto: boolean;       // ahora mismo cuenta: está abierto (y no son las horas en que los avisos callan)
   abre: Limite | null;    // cuándo abre, si está cerrado; nulo: no abre en 14 días
-  margen: number;         // los minutos con el local abierto que le quedan para contestar antes de que venza sí o sí
+  margen: number;         // los minutos con el local abierto que le quedan para contestar antes de que la cita ya no dé tiempo; 0 si vence antes de abrir
   poco: boolean;          // menos de 30: puede que no alcance a confirmar, y se dice ANTES de enviar
   conHorario: boolean;    // el negocio puso su horario
 };
@@ -54,7 +54,7 @@ const POCO_MIN = 30;
 type Fila = { hasta: Limite; abierto: boolean; abre: Limite | null; margen: number; hor: boolean };
 const vista = (r: Fila | undefined): PlazoCita | null => (r ? { hasta: r.hasta, abierto: r.abierto, abre: r.abierto ? null : r.abre, margen: r.margen, poco: r.margen < POCO_MIN, conHorario: r.hor } : null);
 const VISTA = (hasta: string) => `select ${LIMITE_SQL(hasta, "x.tz")} as hasta, coalesce(z.abre <= now(), false) as abierto, case when z.abre is not null then ${LIMITE_SQL("z.abre", "x.tz")} end as abre,
-            coalesce(z.abiertos_min, 0) as margen, z.con_horario as hor`;
+            case when z.abre >= ${hasta} then 0 else coalesce(z.abiertos_min, 0) end as margen, z.con_horario as hor`;
 
 /* ANTES de enviar: qué plazo tendría el negocio si se envía ahora. `i` y `m`: el día (0 = hoy) y los minutos de la hora elegida; sin ellos, todavía no la eligió. `cambia`: la cita propia
    que se está moviendo (la solicitud conserva su envío; la confirmada mira también su hora de ahora). */
@@ -68,12 +68,13 @@ export async function plazoAntesDeEnviar(negocio: string, i: number | null, m: n
       cross join lateral plazo_cita(x.id, case when o.status = 'confirmed' then least(o.scheduled_at, h.at) else h.at end, case when o.status = 'pending' then o.sent_at else now() end) z`,
     [negocio, i, m, cambia?.numero ?? null, cambia?.userId ?? null])).rows[0]);
 }
-/* Ya enviada: la hora límite que se guardó, si el negocio está abierto ahora y cuánto le queda abierto. Solo la solicitud viva que espera al negocio (y suya: quien llama la lee por persona). */
+/* Ya enviada: la hora límite que se guardó, si el negocio está abierto ahora y cuánto le queda abierto hasta una hora antes de la cita (no hasta la hora límite: en la última media
+   hora de su plazo, una cita de la semana que viene sigue diciendo hasta cuándo contestan). Solo la solicitud viva que espera al negocio (y suya: quien llama la lee por persona). */
 export async function plazoDeSolicitud(opId: string, c: Q = db()): Promise<PlazoCita | null> {
   return vista((await c.query<Fila>(
-    `with x as (select o.business_id as id, o.respond_by, coalesce(ci.timezone, 'America/New_York') as tz from operations o left join cities ci on ci.id = o.city_id
+    `with x as (select o.business_id as id, o.respond_by, o.scheduled_at, coalesce(ci.timezone, 'America/New_York') as tz from operations o left join cities ci on ci.id = o.city_id
                  where o.id = $1::bigint and o.kind = 'appointment' and o.status = 'pending' and o.respond_by is not null and coalesce(o.status_detail, '') <> 'seg')
-     ${VISTA("x.respond_by")} from x cross join lateral plazo_negocio(x.id, now(), 1, x.respond_by, null, true) z`, [opId])).rows[0]);
+     ${VISTA("x.respond_by")} from x cross join lateral plazo_negocio(x.id, now(), 1, greatest(x.respond_by, x.scheduled_at - interval '60 minutes'), null, true) z`, [opId])).rows[0]);
 }
 
 /* El plazo de una visita o una prueba de manejo (lib/visitas-inm.ts): las horas de Configuración con el local abierto y nunca después de una hora antes. ok: queda más de media hora para contestar. */

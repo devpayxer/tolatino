@@ -9,8 +9,8 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 23 dic 2026. A
 - **Vence sola:** si el negocio no contesta a tiempo, la solicitud vence y el depósito vuelve. El plazo cuenta con el local abierto y la cita dice hasta cuándo, con su día (ver «Pedir una cita»).
 - **El cliente:** acepta la otra hora (queda confirmada) o «No, gracias»; **Cambiar** (si está pendiente, cambia la misma
   solicitud; si está confirmada, el negocio acepta el cambio, o al instante si confirma solo; el depósito pasa a la nueva
-  hora y no se cobra otra vez); **Cancelar**; **Voy tarde** (5, 10 o 15 min, desde 2 h antes); **Al calendario** y
-  **Cómo llegar**; al terminar, **calificar** (reseña verificada «con cita»).
+  hora y no se cobra otra vez); **Cancelar**; **Voy tarde** (5, 10 o 15 min, desde 2 h antes); **Al calendario** (de un consultorio guarda solo «Cita», la hora y el
+  enlace; de un profesional, el nombre de su oficina sin el trámite) y **Cómo llegar**; al terminar, **calificar** (reseña verificada «con cita»).
 - **El negocio, con una cita ya confirmada que no empezó:** la **pasa a otra persona** de su equipo (misma hora; el cliente recibe el nombre), **propone
   otra hora** (la cita sigue confirmada a la suya mientras el cliente contesta) o la **cancela** con un motivo que el cliente lee.
 - **El día de la cita (panel):** **Llegó · en atención** → **Terminada · cobrar**, o **No llegó**.
@@ -83,7 +83,8 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 - **It expires on its own:** if the business does not answer in time, the request expires and the deposit comes back. The time counts while the business is open and your appointment says until when, with its day (see “Booking”).
 - **The customer:** accepts the other time (it is confirmed) or «No, thanks»; **Change** (if it is pending, the same request is changed; if it
   is confirmed, the business accepts the change, or instantly if it confirms on its own; the deposit moves to the new time and is not charged
-  again); **Cancel**; **Running late** (5, 10 or 15 min, from 2 hours before); **Add to calendar** and **Directions**; when it is over, **rate**
+  again); **Cancel**; **Running late** (5, 10 or 15 min, from 2 hours before); **Add to calendar** (for a clinic it saves only «Booking», the time and
+  the link; for a professional, the name of the office without the service) and **Directions**; when it is over, **rate**
   (a verified «with appointment» review).
 - **The business, with a confirmed appointment that has not started:** it **hands it over** to someone else on the team (same time; the customer gets the
   name), **proposes another time** (the appointment stays confirmed at its time while the customer answers) or **cancels** it with a reason the customer reads.
