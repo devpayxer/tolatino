@@ -73,6 +73,7 @@ const NEG = 'laser-piel-hazleton', LASER = 'NEG-BELL-22', TATU = 'NEG-BELL-35', 
     const F = await L('ficha').ficha(NEG, 'es', P); ok(F.subsLinea === [nom[LIBRE], nom[TATU]].join(' · '), 'la ficha (y su título, su descripción y sus datos para buscadores)', F.subsLinea);
     const m = await mapa(null); sin((m.pins ?? m.items ?? Object.values(m).find(Array.isArray)).find((x) => x.id === NEG), 'el mapa');
     sin(await L('reclamos').recuperar(NEG, null, 'es'), 'reclamar el negocio'); sin(await L('resenas').paraEscribir(NEG, yo, null), 'escribir una reseña');
+    ok((await L('resenas').paraEscribir(NEG, yo, null, 'en')).subs !== (await L('resenas').paraEscribir(NEG, yo, null)).subs, 'en inglés, sus especialidades salen en inglés (BEL-35)');
     sin((await L('mi-cuenta').misGuardados(yo)).negocios.find((x) => x.id === NEG), 'Guardados');
     sin((await L('comunidad').negociosParaRecomendar(P.ciudad, 'zafiro')).find((x) => x.id === NEG), 'recomendarlo en la comunidad'); ok(!(await L('comunidad').negociosParaRecomendar(P.ciudad, nom[LASER])).some((x) => x.id === NEG), 'y ahí tampoco se encuentra por ella');
     await q(`update businesses set modules_on = array_append(modules_on, 'jobs'), modules_off = coalesce(modules_off, '{}') - 'jobs' where id = $1`, [NEG]); await q(`update job_postings set business_id = $1 where id = $2`, [NEG, job.id]); { const j = await L('jobs').vacanteDetalle(NEG, job.id, null); ok(j && !j.subs.includes(nom[LASER]), 'la vacante', j?.subs); }
