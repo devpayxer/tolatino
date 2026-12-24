@@ -1108,7 +1108,7 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 | BEL-2 | La cita sale con otra persona | Servicios | 902ccd2ca | Con Servicios | Sí, en copia local; falta servirse |
 | BEL-3 | Al cambiar la hora se pierden la persona y la nota | Servicios | 902ccd2ca | Con Servicios | Sí, en copia local; falta servirse |
 | BEL-4 | A domicilio, la cita no pide la dirección | Servicios | 66ca56bdc | Con Servicios | Sí, en copia local de aed5612e6; falta servirse |
-| BEL-5 | Quitar a alguien del equipo deja vivas sus citas | Servicios, pieza «citas sueltas» | 50e124936, falta el final | Con Servicios | Sí, en copia local; falta el commit final y servirse |
+| BEL-5 | Quitar a alguien del equipo deja vivas sus citas | Servicios, pieza «citas sueltas» | a5dd6df8b | Con Servicios | Sí, en copia local; falta servirse |
 | BEL-6 | Cerrar un día con citas no avisa (con CIT-3 y AUT-85) | Servicios, pieza «citas sueltas» | 902ccd2ca | Con Servicios | Sí, con CIT-3, en copia local; con AUT-85, visto en 50e124936; falta servirse |
 | BEL-7 | El alta con la categoría apagada pierde los servicios | Niños y Deporte (lo arregló Alta) | 1a1253f14 | Paquete 5b | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
 | POR-10 | «No llegó» en las demás citas: no avisa al cliente y le dice «Cita terminada» | Servicios | En el 5b | Paquete 5b | Salud, sí, en la unión e5dd659c1; falta servirse. Noche, por código |
@@ -1125,7 +1125,7 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 | AUT-49 | Se guarda el precio nuevo y dice «es lo que viste» | Bienes raíces y Autos | 0e45a17a8 | Con Integración | Sí, en copia local de 0e45a17a8; falta servirse |
 | AUT-50 | Un GAP de $495 dice «Gratis» | Bienes raíces y Autos | 0e45a17a8 | Con Integración | Sí, en copia local de 0e45a17a8; falta servirse |
 | AUT-60 | Avisos que abren una página que no existe | Arreglos cortos | 691fdea23 | Paquete 6 | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
-| AUT-61 | Apagar Citas con una cita viva quita Hoy | Servicios, pieza «citas sueltas» | 50e124936, falta el final | Con Servicios | Sí, en copia local; falta el commit final y servirse |
+| AUT-61 | Apagar Citas con una cita viva quita Hoy | Servicios, pieza «citas sueltas» | a5dd6df8b | Con Servicios | Sí, en copia local; falta servirse |
 | AUT-62 | Taller a domicilio sin punto en el mapa | Auto y Hogar | — | — | No |
 | HOG-5 | Cancelar a tiempo la visita ya cobrada de un plan | Hogar 2 | — | — | No: va en su segunda entrega |
 | HOG-6 | Saltar o pausar y cancelar el plan hacía perder la visita pagada | Hogar 2 | dff9c7878 | Con Hogar 2 | Sí, en copia local; falta servirse |
@@ -1348,3 +1348,11 @@ Cliente en teléfono ES y computadora EN; el panel, en teléfono ES. La base rec
 - **AUT-48, arreglado:** el teléfono del cliente y «Llamar» salen en el panel al confirmar, no antes. Visto en precalificación (D-8101 y D-8102), oferta por tu carro (D-8107) y precalificación con ITIN de Bienes Raíces (D-8108).
 - **AUT-49, arreglado:** si el precio cambia con la hoja abierta, no se envía, lo dice y enseña el nuevo; al volver a enviar se guarda ese. Visto al subir ($13,163 → $14,223), al bajar ($7,863 → $7,333) y en dos rentas, en una con la renta y en otra con el depósito.
 - **AUT-50, arreglado:** el GAP dice «La llamada · Gratis» y «Precio · $495», y la garantía extendida, $1,295.
+
+## Repetido sobre Servicios `a5dd6df8b`, su commit final (24 dic, copia local limpia)
+
+- **BEL-44, arreglado:** la cita dice «Quedó que sí fuiste» y lo que pasó con el dinero. Con depósito, «Te devolvimos $10 a tu tarjeta» (C-4833, teléfono ES); sin depósito, «Nothing was charged» (C-4832, computadora EN).
+- **Los textos menores, arreglados:** la hoja mantiene «Reservas por decidir», el interruptor dice «Encendido: se confirman solas» y el aviso de la prueba de manejo manda a Mensaje.
+- **BEL-5 y AUT-61, repetidos:** siguen bien, ahora también pasando una solicitud a otra persona.
+- **Cancelar una cita con el cobro en disputa:** el panel dice que no se devuelve nada hasta que cierre el banco, y al cliente se le avisa igual. Al cerrarla, visto en tres citas de $10: ganada, vuelven $10; perdida entera, no se devuelve dos veces; perdida por $4, vuelven los otros $6. El cierre del banco se puso en la base, no llegó por Stripe.
+- **Pasan enteras:** `cita-sin-perder`, `nada-suelto`, `belleza-domicilio`, `belleza-sin-cambios` y `cita-si-fui`.
