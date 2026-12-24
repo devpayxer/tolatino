@@ -965,15 +965,15 @@ const PLAN_CAMINO_REVISA: Bi = { es: "Hay un cobro de tu plan sin respuesta de S
   en: "A charge for your plan has no answer from Stripe: To'Latino reviews it. Nothing is charged twice; try again once it is resolved." };
 /* Decisión DE y EB · Qué pasó con lo que pagó UN cobro del plan. La única que lo decide: la usan cancelar (visitaSinDar) y el barrido de las que nadie marcó.
    Son de un cobro las visitas entre su período y el del cobro siguiente (o el próximo cobro del plan); la que repone a otra es del cobro de la primera.
-   - hecha: alguna se cerró (también «No había nadie»)  - en_curso: alguna empezó y sigue abierta  - disputa: ese cobro está en manos del banco  - devuelto: ya no queda nada de él
+   - hecha: alguna se cerró (también «No había nadie»; no la que ya se repuso, details.repuestaPor: de esa manda la nueva)  - en_curso: alguna empezó y sigue abierta  - disputa: ese cobro está en manos del banco  - devuelto: ya no queda nada de él
    - duda: una pasó su hora sin marcar, o espera un cambio  - sin_dar: ninguna se dio.   vivas: las que siguen abiertas.
    Se llama con el candado de las citas del negocio (cita:<negocio>), que va antes que el del plan. Guardián parteQueSeVa. */
 type DelCobro = { pid: string; sub: string; plan: string; uid: string; monto: number; biz: string; city: string; que: "hecha" | "en_curso" | "disputa" | "devuelto" | "duda" | "sin_dar"; ultimo: boolean; vivas: string[]; desde: string };
 /* Sobre s (id, op, num, tz: el plan y la hora de su ciudad). Las citas de ese plan con el día de la primera de su cadena de reposiciones. */
 const VISITAS_DEL_PLAN = `(with recursive k as (
-     select v.id, v.status, v.status_detail, v.scheduled_at, (v.scheduled_at at time zone s.tz)::date as dia, v.details->>'repone' as de, 0 as n from operations v where v.kind = 'appointment' and v.details->>'plan' = s.num
-     union all select k.id, k.status, k.status_detail, k.scheduled_at, (a.scheduled_at at time zone s.tz)::date, a.details->>'repone', k.n + 1 from k join operations a on a.number = k.de and a.kind = 'appointment' and a.details->>'plan' = s.num where k.n < 20)
-   select distinct on (id) id, status, status_detail, scheduled_at, dia from k order by id, n desc)`;
+     select v.id, v.status, v.status_detail, v.scheduled_at, v.details ? 'repuestaPor' as repuesta, (v.scheduled_at at time zone s.tz)::date as dia, v.details->>'repone' as de, 0 as n from operations v where v.kind = 'appointment' and v.details->>'plan' = s.num
+     union all select k.id, k.status, k.status_detail, k.scheduled_at, k.repuesta, (a.scheduled_at at time zone s.tz)::date, a.details->>'repone', k.n + 1 from k join operations a on a.number = k.de and a.kind = 'appointment' and a.details->>'plan' = s.num where k.n < 20)
+   select distinct on (id) id, status, status_detail, scheduled_at, repuesta, dia from k order by id, n desc)`;
 /* Sus cobros aplicados, cada uno con el día en que empieza su período. */
 const COBROS_DEL_PLAN = `(select p.id, p.seq, p.amount_cents, p.refunded_cents, coalesce((q.detail->>'next')::date, (p.captured_at at time zone s.tz)::date) as desde
      from payments p left join offsession_charges q on q.kind = 'plan' and q.ref_id = s.id::text and q.stripe_pi = p.stripe_payment_intent
@@ -991,7 +991,7 @@ async function visitaDelCobro(c: PoolClient, pid: string): Promise<DelCobro | nu
        left join lateral (select min(z.desde) as dia from ${COBROS_DEL_PLAN} z where z.desde > p.desde) sig on true
        left join lateral (select bool_or(v.status = 'done') as hecha, bool_or(v.status = 'confirmed' and coalesce(v.status_detail, '') <> '') as en_curso, bool_or(v.scheduled_at <= now() or v.status = 'change_proposed') as duda,
                                  array_agg(v.id::text) filter (where v.status <> 'done') as vivas
-                            from ${VISITAS_DEL_PLAN} v where v.status in ('pending', 'confirmed', 'change_proposed', 'done') and v.dia >= p.desde and v.dia < coalesce(sig.dia, s.cobro, 'infinity'::date)) v on true`, [pid])).rows[0];
+                            from ${VISITAS_DEL_PLAN} v where v.status in ('pending', 'confirmed', 'change_proposed', 'done') and not v.repuesta and v.dia >= p.desde and v.dia < coalesce(sig.dia, s.cobro, 'infinity'::date)) v on true`, [pid])).rows[0];
   if (!r) return null;
   const que = r.monto <= 0 ? "devuelto" : r.hecha ? "hecha" : r.disputa ? "disputa" : r.en_curso ? "en_curso" : r.duda ? "duda" : "sin_dar";
   return { pid: r.pid, sub: r.sub, plan: r.plan, uid: r.uid, monto: r.monto, biz: r.biz, city: r.city, que, ultimo: r.ultimo, vivas: r.vivas ?? [], desde: r.desde };
@@ -1055,14 +1055,16 @@ export async function visitaSinMarcar(id: string): Promise<"nada" | "espera" | "
       await fin("equipo");
       return { que: "equipo" as const, x, detalle, nueva };
     };
-    // El candado de las citas del negocio, antes que el cobro, el plan y la cita: el orden de quien cancela y de quien la marca hecha.
+    // El orden de todos (cancelar una cita, la tarjeta, el cobro del mes): las citas del negocio, la visita, el plan y al final el cobro. Al revés, dos a la vez se trababan.
+    // El cobro se busca sin tomarlo, y con todo tomado se vuelve a leer: si mientras tanto cambió, lo mira la vuelta siguiente.
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || business_id)) from operations where id = $1::bigint`, [id]);
     await ponerAcceso(c, { sistema: "planes" });
     const p = await cobroDeVisita(c, id);
     if (!p) { await fin("nada"); return { que: "nada" }; }
-    await c.query(`select 1 from payments where id = $1::bigint for update`, [p.pid]);
-    await c.query(`select 1 from plan_subscriptions s join payments x on x.operation_id = s.operation_id where x.id = $1::bigint for update of s`, [p.pid]);
     await c.query(`select 1 from operations where id = $1::bigint for update`, [id]);
+    await c.query(`select 1 from plan_subscriptions s join payments x on x.operation_id = s.operation_id where x.id = $1::bigint for update of s`, [p.pid]);
+    await c.query(`select 1 from payments where id = $1::bigint for update`, [p.pid]);
+    if ((await cobroDeVisita(c, id))?.pid !== p.pid) return { que: "nada" };
     const v = (await c.query<{ numero: string; empezo: boolean; avisada: boolean; vence: boolean }>(
       `select v.number as numero, coalesce(v.status_detail, '') <> '' as empezo, v.details ? 'sinMarcar' as avisada, coalesce((v.details->>'sinMarcar')::timestamptz, now()) <= now() - make_interval(hours => cfg_int('plan_sinhecha_h')) as vence
          from operations v where v.id = $1::bigint and v.status = 'confirmed' and coalesce(v.status_detail, '') <> 'ready' and ${FIN_VISITA} < now() and negocio_se_fue(v.business_id)`, [id])).rows[0];

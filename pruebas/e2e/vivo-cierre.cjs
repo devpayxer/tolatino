@@ -228,6 +228,14 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       { const vistas = [], q0 = A.query; A.query = function (t, ...z) { if (typeof t === 'string' && t.includes('with ido as materialized') && t.includes("'sinMarcar")) return q0.call(this, t, ...z).then((y) => { vistas.push(...y.rows.map((w) => w.numero)); return y; }); return q0.call(this, t, ...z); };
         try { await PL.barrerVisitasSinDar(); } finally { delete A.query; } ok(![empezo, dis, p].some((y) => vistas.includes(y.v.numero)), 'la vuelta siguiente ya no las mira', vistas.slice(0, 10)); }
       const r = await PL.planCliente(p.u, p.numero, 'cancelar'); ok(r.ok && (await de(p)).n === 1, 'cancelar después no devuelve otra vez', r);
+      // Una visita con «No había nadie» que ya se repuso no cuenta como dada: manda la que la repone.
+      const rep = async (det) => { const w = await nuevo({ st: 'done', dt: 'noshow', visita: '-6 days' });
+        const w2 = await op(b, w.u, 'appointment', { st: 'confirmed', acepto: true, cuando: '-2 days', monto: 0, det: { rubro: 'hogar', dom: true, plan: w.numero, repone: w.v.numero, svc: { es: 'Plan casa', en: 'Home plan' } } });
+        await S.query(`update payments set captured_at = now() - interval '8 days' where id = $1::bigint`, [w.pid]); await S.query(`update operations set details = details || $2::jsonb where id = $1::bigint`, [w.v.id, J(det(w2.numero))]);
+        await PL.visitaSinMarcar(w2.id); await vence(w2); const que = await PL.visitaSinMarcar(w2.id); return { que, x: await de(w), v: await de(w2) }; };
+      const r1 = await rep((n) => ({ repuesta: n, repuestaPor: 'nadie' })), r2 = await rep(() => ({ cuenta: true }));
+      ok(r1.que === 'devuelta' && r1.x.dev === 14900 && r1.x.n === 1 && r1.v.st === 'cancelled', '«No había nadie» ya repuesta y la nueva sin dar: vuelve entero lo de ese mes, una vez', r1);
+      ok(r2.que === 'nada' && r2.x.n === 0, '«No había nadie» que cuenta como dada: no vuelve nada', r2);
       // El negocio vuelve: el mes devuelto no deja una visita gratis.
       const g = await nuevo(); await q(`update plan_subscriptions set next_charge_on = current_date + 400 where id = $1::bigint`, [g.sub]); await PL.barrerVisitasSinDar(); await vence(g.v); await PL.barrerVisitasSinDar(); await PL.barrerPlanes({ numero: g.numero }); await estado(b, 'active'); await PL.barrerPlanes({ numero: g.numero });
       const f = await g.fila(); ok((await de(g)).dev === 14900 && f.st === 'active' && f.cobro === f.visita, 'el negocio vuelve: la próxima visita se cobra su día', f);
@@ -279,6 +287,15 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       mal = [];
       for (let i = 0; i < 6; i++) { const u = await persona('Raúl'), p = await plan(b, u); await vence(p.v); const r = await Promise.all([PLB.visitaSinMarcar(p.v.id), PL.planCliente(u, p.numero, 'cancelar').catch((e) => ({ ok: false, e: e.message }))]); const x = await de(p); if (x.n > 1 || x.dev > 14900 || r[1].e || !r[1].ok) mal.push({ r, x }); }
       ok(!mal.length, 'el barrido y quien cancela su plan a la vez, 6 veces: nunca dos devoluciones ni un candado cruzado', mal);
+      mal = [];
+      for (let i = 0; i < 6; i++) { const u = await persona('Raisa'), p = await plan(b, u); await vence(p.v); const r = await Promise.all([PLB.visitaSinMarcar(p.v.id).catch((e) => e.message), CF.citaCliente(u, p.v.numero, 'cancelar').catch((e) => ({ ok: false, e: e.message }))]), x = await de(p); if (x.n > 1 || x.dev > 14900 || r[1].e || !['devuelta', 'nada'].includes(r[0]) || (r[0] === 'devuelta') !== (x.dev === 14900)) mal.push({ r, x }); }
+      ok(!mal.length, 'el barrido y quien cancela esa visita a la vez, 6 veces: una sola devolución como mucho y ningún candado cruzado', mal);
+      // El orden de todos: la visita, el plan y después el cobro. Con el plan tomado por otro, el barrido espera sin haber tomado el cobro.
+      { const u = await persona('Rufo'), p = await plan(b, u); await vence(p.v); const T = await O.connect(); let libre = false, r = null;
+        try { await T.query('begin'); await T.query(`select 1 from plan_subscriptions where id = $1::bigint for update`, [p.sub]); const va = PLB.visitaSinMarcar(p.v.id).catch((e) => e.message);
+          for (let i = 0; i < 100 && !(await v1(`select 1 as x from pg_locks l join pg_stat_activity a on a.pid = l.pid where not l.granted and a.usename = 'tolatino_app' and a.query like '%plan_subscriptions s%for update of s%'`)); i++) await new Promise((s) => setTimeout(s, 50));
+          libre = await T.query(`select 1 from payments where id = $1::bigint for update nowait`, [p.pid]).then(() => true, () => false); await T.query(libre ? 'commit' : 'rollback'); r = await va;
+        } finally { T.release(); } ok(libre && r === 'devuelta' && (await de(p)).n === 1, 'el barrido toma el plan antes que el cobro, como el cobro del mes y la tarjeta: no se cruzan', { libre, r }); }
     }
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
   finally {
