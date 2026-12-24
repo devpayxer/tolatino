@@ -1,6 +1,6 @@
 # Estética y lavado de Auto · Auto detailing and car wash
 
-_Pantallas: la ficha de un negocio de papel ahumado, detallado o lavado › **Servicios**, el Booking (`/n/{negocio}/visita`), tu cita (`/cita/{n}`). Versión: 21 dic 2026. Audiencia: vecino. Tema: citas._
+_Pantallas: la ficha de un negocio de papel ahumado, detallado o lavado › **Servicios**, el Booking (`/n/{negocio}/visita`), tu cita (`/cita/{n}`). Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 Reservas el cuidado de la apariencia de tu carro: papel ahumado, detallado interior o exterior, recubrimiento cerámico, pulido, lavado exterior o interior, lavado de motor y más. Son servicios con un tiempo y un precio claros, que reservas con día y hora.
@@ -16,7 +16,7 @@ Reservas el cuidado de la apariencia de tu carro: papel ahumado, detallado inter
 2. Toca **Reservar**; si es un servicio que se cotiza (por ejemplo, la película protectora de pintura), toca **Cotizar**.
 3. Elige tu vehículo, el día y la hora (o la franja, si es a domicilio) y contesta las preguntas que salgan.
 4. Revisa y envía. Si el negocio pide depósito, eliges la tarjeta ahí.
-5. Sigues tu cita en `/cita/{n}` hasta que termina; revisa el trabajo antes de pagar.
+5. Sigues tu cita en su página hasta que termina; revisa el trabajo antes de pagar.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -48,7 +48,7 @@ You book the care of your car's appearance: window tint, interior or exterior de
 2. Tap **Book**; if it is a quoted service (for example, paint protection film), tap **Get a quote**.
 3. Pick your vehicle, the day and time (or the window, if it comes to you) and answer the questions that appear.
 4. Review and send. If the business asks for a deposit, you pick the card there.
-5. You follow your booking at `/cita/{n}` until it ends; check the work before paying.
+5. You follow your booking on its page until it ends; check the work before paying.
 
 ### What happens in each case
 | Case | What happens |

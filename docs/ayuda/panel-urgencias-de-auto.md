@@ -1,7 +1,7 @@
 # Urgencias de Auto y citas a domicilio en tu panel · Auto emergencies and at-location appointments in your dashboard
 
 _Pantallas: Panel › Hoy (arriba, en rojo, **Ver y aceptar**), el detalle de la urgencia, Panel › Citas (el detalle de la cita a domicilio), Tu herramienta y
-Lo que vendes › **Servicios**. Versión: 19 dic 2026. Audiencia: negocio. Tema: panel._
+Lo que vendes › **Servicios**. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 Recibes urgencias en carretera de gente cercana y atiendes las citas de Auto que van a donde está el carro. La urgencia se paga al terminar; no se
@@ -24,7 +24,7 @@ guardar el servicio, solo te llegan urgencias de esos tipos.
 - Este bloque solo sale en el servicio de grúa; en los demás servicios no hay nada que marcar.
 
 ## Cómo se usa
-1. La urgencia sale **arriba en Hoy, en rojo**: «EMERGENCIA #{n}», el tipo, las millas hasta el carro y cuántos minutos quedan. Te llega también el aviso
+1. La urgencia sale **arriba en Hoy, en rojo**: «EMERGENCIA #…», el tipo, las millas hasta el carro y cuántos minutos quedan. Te llega también el aviso
    «EMERGENCIA cerca». Toca **Ver y aceptar**.
 2. **Antes de aceptar** ves el tipo, **tus millas hasta el carro** y **tu salida** (el precio que pusiste a ese servicio). La dirección, la referencia,
    el punto y el destino **no se muestran**: el servidor solo te da la zona aproximada.
@@ -48,15 +48,15 @@ taller sigue con **Recibí el carro** y **Lo entregué**, sin cambios.
   encontraron». Si hubo depósito, se queda contigo; si no, no se cobra nada.
 - El cierre de una cita a domicilio no dice que se entregó o recogió el carro.
 - En el detalle de la cita ves **Vehículo**, **El cliente: Vas donde está el carro**, **Dónde está el carro** y **Franja**. Antes de confirmar, esta fila
-  dice «Zona aproximada · {n} mi» o «La dirección se ve al confirmar».
+  dice «Zona aproximada · … mi» o «La dirección se ve al confirmar».
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
 | Dos negocios aceptan a la vez | Gana uno; el otro ve «Ya la tomó otro negocio» y le llega el aviso. |
-| Pasaron los minutos | «Pasaron los {n} minutos: la emergencia se cerró.» |
+| Pasaron los minutos | «Pasaron los … minutos: la emergencia se cerró.» |
 | Tu plan no es Pro o el 24/7 está apagado | «Para tomar urgencias necesitas el plan Pro con 24/7 encendido.» |
-| El cliente reserva un servicio a domicilio fuera de tu zona | No lo puede enviar: «Queda fuera de la zona de {tu negocio}». |
+| El cliente reserva un servicio a domicilio fuera de tu zona | No lo puede enviar: «Queda fuera de la zona de *tu negocio*». |
 
 **Los plazos y topes** (cuántos minutos hay para aceptar, cuántas urgencias pide una persona por día y a cuántos negocios llega cada una) los fija
 To'Latino en su Configuración; la pantalla siempre dice el que vale en ese momento.
@@ -89,7 +89,7 @@ service, you only get emergencies of those types.
 - This block only shows on the tow service; other services have nothing to mark.
 
 ### How to use it
-1. The emergency shows **at the top of Today, in red**: «EMERGENCY #{n}», the type, the miles to the car and how many minutes are left. You also get the
+1. The emergency shows **at the top of Today, in red**: «EMERGENCY #…», the type, the miles to the car and how many minutes are left. You also get the
    notice «EMERGENCY nearby». Tap **View and accept**.
 2. **Before accepting** you see the type, **your miles to the car** and **your call-out** (the price you set on that service). The address, the reference,
    the point and the destination **are not shown**: the server only gives you the approximate area.
@@ -113,15 +113,15 @@ The shop appointment keeps **Car received** and **Handed back**, unchanged.
   you». If there was a deposit, you keep it; if not, nothing is charged.
 - The closing of an at-location appointment does not say the car was handed back or picked up.
 - In the appointment detail you see **Vehicle**, **The client: You go to the car**, **Where the car is** and **Window**. Before you confirm, that row
-  says «Approximate area · {n} mi» or «The address shows once you confirm».
+  says «Approximate area · … mi» or «The address shows once you confirm».
 
 ### What happens in each case
 | Case | What happens |
 |---|---|
 | Two businesses accept at the same time | One wins; the other sees «Another business took it» and gets the notice. |
-| The minutes passed | «The {n} minutes passed: the emergency closed.» |
+| The minutes passed | «The … minutes passed: the emergency closed.» |
 | Your plan is not Pro or 24/7 is off | «To take emergencies you need the Pro plan with 24/7 on.» |
-| A customer books an at-location service outside your area | They cannot send it: «It is outside {your business}'s service area». |
+| A customer books an at-location service outside your area | They cannot send it: «It is outside *your business's* service area». |
 
 **The time limits and caps** (how many minutes to accept, how many emergencies one person can request per day and how many businesses get each one) are
 set by To'Latino in its Settings; the screen always shows the one in force at that moment.

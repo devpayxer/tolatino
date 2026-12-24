@@ -148,6 +148,8 @@ export async function logoPoner(id: string, mediaId: string | null): Promise<Res
 }
 
 /* ── Horario ── Free: un tramo por día. Pro: dos. */
+/* Iglesias (Ig-1, S4): la tarjeta de una despensa dice «Hoy 9 AM a 12 PM»; si cambia el horario o un día especial, se rehace en la misma transacción. */
+const alDiaFe = async (c: PoolClient, a: Acceso) => { if (a.negocio.category_id === "NEG-FE") await (await import("@/lib/fe")).recalcularFiltrosFe(c, a.negocio.id); };
 export async function horarioGuardar(id: string, dias: DiaPanel[]): Promise<Res> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
@@ -166,6 +168,7 @@ export async function horarioGuardar(id: string, dias: DiaPanel[]): Promise<Res>
     }
     await c.query(`update businesses set updated_at = now() where id = $1`, [a.negocio.id]);
     await auditar(c, a, "panel.horario", antes, filas);
+    await alDiaFe(c, a);
   });
   return { ok: true };
 }
@@ -209,6 +212,7 @@ export async function feriadoMarcar(id: string, key: string, dia: string, cierra
       await c.query(`update special_hours set status = 'removed', removed_at = now() where business_id = $1 and holiday_key = $2 and date_from = $3::date and status = 'active'`, [a.negocio.id, key, dia]);
     }
     await auditar(c, a, "panel.feriado", null, { feriado: f.name.es, día: dia, cierra: !!cierra });
+    await alDiaFe(c, a);
   });
   return { ok: true };
 }
@@ -239,6 +243,7 @@ export async function especialAgregar(id: string, x: { kind: string; desde: stri
     await c.query(`insert into special_hours (business_id, kind, date_from, date_to, closed, ranges, label, created_by) values ($1, $2, $3::date, $4::date, $5, $6::jsonb, $7::jsonb, $8)`,
       [a.negocio.id, kind, d1, d2, cerrado, JSON.stringify(ranges), label ? JSON.stringify(label) : null, a.yo.id]);
     await auditar(c, a, "panel.dia_especial", null, { tipo: kind === "vacation" ? "vacaciones" : kind === "season" ? "temporada" : "día propio", desde: d1, hasta: d2, cerrado, horas: ranges.map((r) => r.join("–")).join(", ") || null });
+    await alDiaFe(c, a);
   });
   return { ok: true };
 }
@@ -249,6 +254,7 @@ export async function especialQuitar(id: string, eid: string): Promise<Res> {
   const r = await tx(async (c) => {
     const r = (await c.query<{ desde: string; hasta: string }>(`update special_hours set status = 'removed', removed_at = now() where id = $1::bigint and business_id = $2 and status = 'active' returning date_from::text as desde, date_to::text as hasta`, [eid, a.negocio.id])).rows[0];
     if (r) await auditar(c, a, "panel.dia_especial_quitar", { desde: r.desde, hasta: r.hasta }, null);
+    await alDiaFe(c, a);
     return r;
   });
   if (!r) return no("Ese día ya no está.", "That day is no longer there.");
