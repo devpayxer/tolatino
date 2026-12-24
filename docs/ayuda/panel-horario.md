@@ -32,7 +32,7 @@ _Pantallas: Panel › Tu página › Horario (`/panel/{negocio}/pagina/hor`), te
 | Guardaste sin resolverlas | Nada se cancela solo. En Hoy queda «Tienes 5 reservas en días que cierras» hasta que decidas qué hacer con cada una. |
 | «Proponer otra hora» | La persona recibe la hora nueva y contesta. Mientras tanto dice «Esperando respuesta». Si no le sirve, vuelve a pedirte una salida. |
 | «Cancelar y avisar» | La persona recibe el aviso con tu motivo. Si pagó un depósito, le vuelve completo, porque cancelas tú. Para devolver un depósito hace falta el permiso de Cobros. |
-| «La atiendo igual» | La reserva sigue en pie aunque ese día cierres. Si después cambias otra vez ese día, te volvemos a preguntar. |
+| «La atiendo igual» | La reserva sigue en pie aunque ese día cierres, y la persona recibe un aviso que se lo dice. Si después cambias otra vez ese día, te volvemos a preguntar. |
 | «Cancelar todas y avisar» | Van una por una. Si alguna no se puede, se queda en la lista con el motivo. |
 | Tenías solicitudes de cita sin contestar | Tu plazo para contestar se alarga, porque solo cuenta con tu local abierto. Si cambia 30 minutos o más, la persona recibe un aviso con la hora límite nueva. |
 | Alguien quiere aceptar una hora que ya cerraste | No se puede: se le pide elegir otra. Tú tampoco confirmas por descuido una hora que ya cerraste. |
@@ -80,7 +80,7 @@ Los feriados que cierras, tus vacaciones, tus días con otras horas y «Abro por
 | You saved without sorting them out | Nothing is cancelled on its own. Today keeps «You have 5 bookings on days you close» until you decide what to do with each one. |
 | «Propose another time» | The person gets the new time and replies. Until then it says «Waiting for a reply». If it does not work for them, we ask you again. |
 | «Cancel and notify» | The person gets a notice with your reason. If they paid a deposit, it goes back in full, because you are the one cancelling. Refunding a deposit needs the Payments permission. |
-| «I will still take it» | The booking stands even though you close that day. If you change that day again later, we ask you again. |
+| «I will still take it» | The booking stands even though you close that day, and the person gets a notice saying so. If you change that day again later, we ask you again. |
 | «Cancel all and notify» | They go one by one. If one cannot be done, it stays on the list with the reason. |
 | You had unanswered booking requests | Your time to reply gets longer, because it only counts while you are open. If it changes by 30 minutes or more, the person gets a notice with the new deadline. |
 | Someone wants to accept a time you already closed | They cannot: they are asked to choose another. You cannot confirm a closed time by mistake either. |

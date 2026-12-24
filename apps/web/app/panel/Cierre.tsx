@@ -111,7 +111,7 @@ function Resolver({ c }: { c: Ctx }) {
       bloques.push({ type: "rows", items: [{ ...filaDe(c, x), acts: [
         ...(x.proponer ? [{ l: E2("Proponer otra hora", "Propose another time"), v: "secondary", icon: null, off: c.pending, onClick: () => { c.setUi({ resolver: false }); c.nav(`/panel/${d.id}/hoy?det=${DET[x.motor]}:${x.numero}`); } }] : []),
         ...(bloqueada(x) ? [] : [{ l: SALIDA_L[x.salida][l], v: "secondary", icon: null, off: c.pending, onClick: () => (x.salida === "cancelar" ? abrir(x.clave) : cancelar([x], MOTIVO_CIERRE[l])) }]),
-        ...(x.atender ? [{ l: E2("La atiendo igual", "I’ll still take it"), v: "soft", icon: null, off: c.pending, onClick: () => void c.run(() => cierreAtender(d.id, x.numero, x.clave), E2("Anotado: la atiendes igual.", "Noted: you’ll still take it.")).then(cargar) }] : []),
+        ...(x.atender ? [{ l: E2("La atiendo igual", "I will still take it"), v: "soft", icon: null, off: c.pending, onClick: () => void c.run(() => cierreAtender(d.id, x.numero, x.clave), E2("Anotado: la atiendes igual.", "Noted: you’ll still take it.")).then(cargar) }] : []),
       ] }] });
       if (bloqueada(x)) bloques.push({ type: "note", tone: "info", icon: "lock", t: E2("Tiene un depósito: la cancela quien tiene el permiso de Cobros", "It has a deposit: someone with the Payouts permission cancels it") });
       if (fallas[x.numero]) bloques.push({ type: "note", tone: "danger", icon: "warning", t: fallas[x.numero]![l] });

@@ -46,6 +46,6 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
   ('sal_reserva_sigue', 'tx', 'cit', true, 'sin_push', true, true, 'cliente', false, null, '{"es":"Tu {que} sigue en pie","en":"Your {que} still stands"}',
     '{"es":"Tu {que} del {dia} a las {hora} sigue en pie. No tienes que hacer nada.","en":"Your {que} on {dia} at {hora} still stands. You do not need to do anything."}'),
   ('biz_cierre_dentro', 'biz', null, true, 'sin_push', true, false, 'negocio', false, 'citas', '{"es":"Tienes reservas en días que cierras","en":"You have bookings on days you close"}',
-    '{"es":"Tu página está cerrada temporalmente y tienes {cuantas} en esos días. Nada se cancela solo: abre Hoy y decide qué hacer con cada una.","en":"Your page is temporarily closed and you have {cuantas} on those days. Nothing is cancelled automatically: open Today and decide what to do with each one."}')
+    '{"es":"Tu página está cerrada temporalmente y tienes {cuantas} en días que cierras. Nada se cancela solo: abre Hoy y decide qué hacer con cada una.","en":"Your page is temporarily closed and you have {cuantas} on days you close. Nothing is cancelled automatically: open Today and decide what to do with each one."}')
 on conflict (key) do nothing;
 commit;

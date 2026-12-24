@@ -63,6 +63,11 @@ const propone = (num, side, p) => sql(`insert into change_proposals (operation_i
     r = await CC.atenderIgual(n, a, P.find((x) => x.numero === a).clave, due.id, aud); P = await CC.porResolver(n); ok(r.ok && P.length === 2 && !P.some((x) => [a, sol].includes(x.numero)), 'y salen de la tarea');
     ok(X.avisos(a, 'reserva_sigue') === 1 && /sigue en pie/.test(X.aviso(a, 'reserva_sigue')) && X.avisos(sol, 'reserva_sigue') === 0, `a la confirmada se le avisa que sigue en pie, y a la solicitud solo que está confirmada («${X.aviso(a, 'reserva_sigue')}»)`);
     await CC.atenderIgual(n, a, (await fuera(n)).find((x) => x.numero === a).clave, due.id, aud); ok(X.avisos(a, 'reserva_sigue') === 1, 'tocarlo otra vez no repite el aviso');
+    { // Una solicitud que ya no se puede confirmar no se queda anotada como atendida: sigue en la tarea.
+      const n2 = X.cita(n, cli, '', { d: 3, h: 15 }, { status: 'pending' }); sql(`update operations set respond_by = now() + interval '20 hours', sent_at = now(), confirmed_at = null, answered_at = null where number = '${n2}'`);
+      const k = (await esta(n, n2)).clave; sql(`update operations set respond_by = now() - interval '1 minute' where number = '${n2}'`);
+      r = await CC.atenderIgual(n, n2, k, due.id, aud); ok(!r.ok && sql(`select status <> 'pending' or not details ? 'igual' from operations where number = '${n2}'`) === 't', 'si no se pudo confirmar, no queda anotada como atendida'); sql(`update operations set status = 'cancelled' where number = '${n2}'`);
+      propone(tarde, 'business', { ymd: D(4), m: 660 }); const e = await esta(n, tarde); r = await CC.atenderIgual(n, tarde, e.clave, due.id, aud); ok(e.espera && !r.ok && /Retírala/.test(r.msg.es), 'con otra hora propuesta, primero se retira'); sql(`update change_proposals set status = 'declined' where operation_id = ${X.deOp(tarde)}`); }
     s = primero(sql(`insert into special_hours (business_id, kind, date_from, date_to, closed, ranges) values ('${n}', 'vacation', '${D(2)}', '${D(5)}', true, '[]'::jsonb) returning id`));
     P = await CC.porResolver(n); ok(P.some((x) => x.numero === a), 'con otro cierre encima se vuelve a preguntar'); quita(s);
     const K = (await CC.porResolver(n)).map((x) => x.clave), R = await CC.cancelarDentro(n, K, 'Ese día no abrimos.', due.id, true, aud);

@@ -30,7 +30,7 @@ export function salidaDe(x: Fuera): Salida {
 export const vista = (L: Fuera[]): FueraVista[] => L.map((x) => ({
   numero: x.numero, motor: x.motor, st: x.st, cual: x.cual, ymd: x.ymd, dia: diaFuera(x.ymd), hora: horaL(x.m), quien: x.quien, que: x.que, personas: x.personas, dep: x.dep, espera: x.espera, clave: x.clave, salida: salidaDe(x),
   // Con una propuesta en pie primero se espera o se retira; el paciente que elige por su seguro no recibe otra hora.
-  proponer: x.cual === "hora" && !x.espera && x.st !== "seg", atender: x.cual !== "suya" && x.st !== "seg",
+  proponer: x.cual === "hora" && !x.espera && x.st !== "seg", atender: x.cual !== "suya" && x.st !== "seg" && !x.espera,
 }));
 export const listaDe = (L: Fuera[]): ListaFuera => ({ n: cuentaDe(L), lista: vista(L), huella: huellaDe(L) });
 export const cuentaDe = (L: Fuera[]) => ({
@@ -54,10 +54,12 @@ async function avisarSigue(x: Fuera): Promise<void> {
 
 /* «La atiendo igual»: se anota la excepción, atada a esa hora y a ese cierre. Una solicitud, además, se confirma (con su aviso de siempre); a la confirmada se le avisa que sigue en pie. */
 export async function atenderIgual(negocio: string, numero: string, clave: string, actorId: string, aud: Auditar): Promise<{ ok: true } | No> {
-  const r = await tx(async (c): Promise<{ ok: true; x: Fuera } | No> => {
+  const r = await tx(async (c): Promise<{ ok: true; x: Fuera | null } | No> => {
     await candados(c, negocio);
     const x = (await fueraDeHorario(c, negocio)).find((z) => z.numero === numero && z.clave === clave);
     if (!x) return YA;
+    if (x.igual) return { ok: true, x: null }; // ya lo dijo: ni otro aviso ni otra auditoría
+    if (x.espera) return no("Ya le propusiste otra hora. Retírala primero.", "You already proposed another time. Withdraw it first.");
     if (x.cual === "suya" || x.st === "seg") return no("Esa no se puede atender igual desde aquí.", "That one cannot be kept from here.");
     await c.query(`update operations set details = details || jsonb_build_object('igual', $2::jsonb), updated_at = now() where id = $1::bigint and business_id = $3 and status in ('pending', 'change_proposed', 'confirmed')`,
       [x.id, JSON.stringify({ ymd: x.ymd, m: x.m, causa: x.causa }), negocio]);
@@ -65,10 +67,18 @@ export async function atenderIgual(negocio: string, numero: string, clave: strin
     return { ok: true, x };
   });
   if (!r.ok) return r;
-  if (r.x.cual !== "hora") return { ok: true };
-  if (r.x.st === "ok") { await avisarSigue(r.x); return { ok: true }; }
-  if (r.x.motor === "cita") { const z = await citaPaso(negocio, numero, "confirmar", actorId, (c) => aud(c, "cita.confirmar", { cita: numero, estado: "Confirmada" })); return z.ok ? { ok: true } : z; }
-  if (r.x.motor === "visita") { const z = await responderVisita(negocio, numero, "confirmar", actorId); return z.ok ? { ok: true } : z; }
+  const x = r.x;
+  if (!x || x.cual !== "hora") return { ok: true };
+  if (x.st === "ok") { await avisarSigue(x); return { ok: true }; }
+  const z = await confirmar(negocio, x, actorId, aud);
+  // Si no se pudo confirmar, la excepción se quita: la solicitud vuelve a pedir una salida en Hoy.
+  if (!z.ok) await db().query(`update operations set details = details - 'igual' where id = $1::bigint and business_id = $2 and status = 'pending'`, [x.id, negocio]);
+  return z;
+}
+async function confirmar(negocio: string, x: Fuera, actorId: string, aud: Auditar): Promise<{ ok: true } | No> {
+  const numero = x.numero;
+  if (x.motor === "cita") { const z = await citaPaso(negocio, numero, "confirmar", actorId, (c) => aud(c, "cita.confirmar", { cita: numero, estado: "Confirmada" })); return z.ok ? { ok: true } : z; }
+  if (x.motor === "visita") { const z = await responderVisita(negocio, numero, "confirmar", actorId); return z.ok ? { ok: true } : z; }
   const z = await rsvPaso(negocio, numero, "confirmar", actorId, (c) => aud(c, "reserva.confirmar", { reservacion: numero, paso: "Confirmada" }));
   if (!z.ok) return z;
   await avisarMesa(numero, "rsv_ok");

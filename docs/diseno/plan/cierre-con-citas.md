@@ -53,7 +53,7 @@ Se mira la hora de la reserva y también la que está **propuesta** o pedida por
 | 6 | Sin el permiso de Cobros, las **confirmadas** con depósito no se cancelan y se dice; las demás sí. |
 | 7 | Con un reclamo abierto no se propone ni se mueve nada. |
 | 8 | Proponer otra hora la deja en la tarea como «esperando respuesta» hasta que la persona acepte; si la rechaza, vuelve a pedir una salida. |
-| 9 | «La atiendo igual» se guarda atada a esa hora y a ese cierre: si cambia la hora, o llega otro cierre, se vuelve a preguntar. Queda en la auditoría. |
+| 9 | «La atiendo igual» se guarda atada a esa hora y a ese cierre: si cambia la hora, o llega otro cierre, se vuelve a preguntar. Queda en la auditoría. La persona recibe el aviso de que su reserva sigue en pie; una solicitud, el de confirmada. Con otra hora propuesta, primero se retira. |
 | 10 | Al aceptar una hora (la persona o el negocio; cita, mesa o visita) se vuelve a mirar el horario: una hora que ya se cerró no se acepta y se ofrece otra. |
 | 11 | La visita de un plan que se repone salta también los días de la semana que cierra, no solo los especiales; al cancelar se dice qué fecha queda. |
 | 12 | Permisos: la lista y sus botones piden el de pedidos y citas. Quien solo edita la página ve el **número** y «Guardar y resolver después». Quien solo ve su agenda, solo las suyas. En un negocio delicado, sin el servicio. |
