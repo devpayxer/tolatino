@@ -37,7 +37,7 @@ const casos = [
   [AN, '.frenarPersona(c, ', '.frenarPersona(db(), ', 'la persona se congela fuera de la transacción'],
   [CO, 'if (k === "seguridad" && !s.puede("neg", "retirar")) return', 'if (false) return', 'desde Colas frena quien solo revisa'],
   [FR, 'if (faltan) return { err: E2(`Todavía', 'if (false) return', 'se suelta con devoluciones por salir'],
-  [FR, ".sinTerminar(c, negocio)", ".sinTerminar(db(), negocio)", 'lo que falta se cuenta fuera de la transacción que suelta'],
+  [FR, "const faltan = await FN.sinTerminar(c, negocio);", "const faltan = await FN.sinTerminar(db(), negocio);", 'lo que falta se cuenta fuera de la transacción que suelta'],
   [FN, "and ${SIN_RECIBIR} and ${FRENADO})\n", "and false)\n", 'se suelta antes de cancelar lo pendiente'],
   [PL, 'cerrado = true;', '', 'el plan de una visita ya devuelta a mano no termina nunca'],
   ['apps/web/lib/ayuda-estafa.ts', 'if (h.kind === "item") await (await import("./visitas-inm")).cerrarAnuncio(c, h.business_id, h.ref);', '', 'reanudar toma el anuncio antes que el negocio'],
