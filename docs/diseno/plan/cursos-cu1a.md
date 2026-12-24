@@ -40,7 +40,7 @@ Detalles que el plan no traía:
 | 9 | D1: «se cobró» solo si se cobró; si falla, lo saben la persona y la escuela | `inscripciones.ts` | falta |
 | 10 | D2: si la matrícula cambió mientras llenaba el formulario, se enseña la nueva antes de retener | `inscripciones.ts` | hecho |
 | 11 | D4: si cancela la escuela con el curso empezado, puede devolver todo o una parte, nunca menos de lo que toca | `inscripciones.ts` | pasa a Cu-5, con la regla de retiro |
-| 11c | CAT-15 (carril Revisión): «Esperan 0» con inscripciones por contestar, y la fecha dos veces en la inscripción; mirar también una parroquia | Hoy del panel, `inscripciones.ts:900` | hecho; falta probar una parroquia |
+| 11c | CAT-15 (carril Revisión): «Esperan 0» con inscripciones por contestar, y la fecha dos veces en la inscripción; mirar también una parroquia | Hoy del panel, `inscripciones.ts:900` | hecho; probado también en una parroquia |
 | 12 | D8: el Super Admin separa el precio del curso de lo que pasó por la app | Super Admin | hecho |
 
 Cerrar un grupo de Niños pone en marcha el plazo para borrar los datos del niño: solo pasa cuando la inscripción termina de verdad. Se conservan las comprobaciones de
@@ -53,7 +53,7 @@ licencia vigente al responder y al enviar.
 Todo está en `claude/carril-cursos`, que trae S-36 (carril Pendientes) y FI-1a hasta 1593b99ed (carril Fiestas). Nada de esto está en `main`.
 
 - **Hecho:** Cu-1a filas 1 a 4b, 6, 7, 10 y 12, y Seguridad S-50, S-62, S-48 (solo Inscripciones) y S-46 (Inscripciones, primera mitad).
-- **Falta de Cu-1a:** filas 5, 8 y 9, y probar CAT-15 en una parroquia.
+- **Falta de Cu-1a:** filas 5, 8 y 9. Y un texto: al cancelar un curso mensual, la hoja y el botón dicen «membresía»; en una escuela es «inscripción» (`InscEstado.tsx`).
 - **Falta de S-46:** cancelar lo pendiente cuando se oculta por seguridad. Espera la pieza común de Planes (`lib/frenar.ts`).
 - **Falta juntar:** S-51 (Niños y Deporte) y S-42 en Inscripciones; S-70, con la función común de Servicios (`lib/ya-es-hora.ts` y 0607, commit 0270b61d5 de `claude/carril-servicios`, con su revisión pendiente): engancharla en `marcarInsc` y `marcarGrupo`, que hoy solo miran el día de inicio, y sumarlas a `MARCA` en su guardián.
 - **Sin correr:** la verificación completa del CI y los 9 dispositivos.
