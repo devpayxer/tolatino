@@ -511,7 +511,7 @@ export function HojaVehiculo({ v, vin = false }: { v: Of; vin?: boolean }) {
       const campo = campoDelError(r.msg.es, vin);
       if (campo) setErrC({ [campo]: m }); else setErr(m);
     } else setErr(E2("No se pudo guardar.", "Could not save.")); };
-  const elegir = async (id: string) => { const r = await vehiculoElegir(id).catch(() => null); if (r?.ok) v.setVehs(r.lista); };
+  const elegir = async (id: string) => { setErr(""); const r = await vehiculoElegir(id).catch(() => null); if (r?.ok) v.setVehs(r.lista); else setErr(r ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); };
   const lista = modo === "list" && v.vehs.length > 0;
   return (
     <Marco v={v} titulo={E2("Tu vehículo", "Your vehicle")} sub={E2("Los talleres lo usan para el precio, el estimado y la garantía.", "Shops use it for the price, the estimate and the warranty.")}
@@ -541,7 +541,7 @@ export function HojaCasa({ v }: { v: Of }) {
     const r = await casaGuardar(v.op.negocio.id, { address: f.address!, kind: f.kind!, tenure: f.tenure!, beds: f.beds ? Number(f.beds.replace("+", "")) : null, baths: f.baths ? Number(f.baths.replace("+", "")) : null, sqft: f.sqft?.trim() ? enteroDe(f.sqft) : null,
       year: f.year || null, pets: f.pets || null, heat: f.heat || null, heatAge: f.heatAge || null, wh: f.wh || null, whAge: f.whAge || null, access: f.access || null }).catch(() => null); setBusy(false);
     if (r?.ok) { v.setCasas(r.lista); v.setSheet(null); } else setErr(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo guardar.", "Could not save.")); };
-  const elegir = async (id: string) => { const r = await casaElegir(v.op.negocio.id, id).catch(() => null); if (r?.ok) v.setCasas(r.lista); };
+  const elegir = async (id: string) => { setErr(""); const r = await casaElegir(v.op.negocio.id, id).catch(() => null); if (r?.ok) v.setCasas(r.lista); else setErr(r ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); };
   const lista = modo === "list" && v.casas.length > 0, volver = encodeURIComponent(typeof location !== "undefined" ? location.pathname + location.search : "/");
   return (
     <Marco v={v} titulo={E2("Tu casa", "Your home")} sub={E2("Con esto te decimos quién llega hasta ahí y el negocio llega preparado.", "With this we tell you who reaches you and the business comes prepared.")}

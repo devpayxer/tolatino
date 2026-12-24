@@ -31,6 +31,19 @@ const casos = [
   ['apps/web/lib/envios.ts', 'const t = soloLectura() ? null : descifrar(', 'const t = descifrar('],
   ['apps/web/lib/visitas-inm.ts', '    const t = r && !soloLectura() ? descifrar(r.enc) : null;', '    const t = r ? descifrar(r.enc) : null;'],
   ['apps/web/lib/citas-panel.ts', 'motivo: !soloLectura() ? p?.reason ?? null : null,', 'motivo: p?.reason ?? null,'],
+  // 23 dic (S-73) · el texto de Mensajes y de lo que contestó El Compa, en la vista del equipo
+  ['apps/web/lib/mensajes.ts', 'case when $4::boolean then null else t.last_text end as last', 't.last_text as last', 'la lista de Mensajes sale sin el texto'],
+  ['apps/web/lib/mensajes.ts', 'antes : null, soloLectura()]', 'antes : null, false]', 'la lista de Mensajes sale sin el texto'],
+  ['apps/web/lib/mensajes.ts', '  if (soloLectura()) {\n    const k = ', '  if (!t.id) {\n    const k = ', 'sin leer el texto'],
+  ['apps/web/lib/compa/respuesta-auto.ts', 'const conTexto = puede && !(await import("../vista-equipo")).soloLectura();', 'const conTexto = puede;', 'lo que contestó El Compa no sale'],
+  [P, 'hoy: ruta.sec === "hoy" && vMsg ?', 'zz: await qAcceso({ negocio: d.id }, `select last_text from chat_threads where business_id = $1`, [d.id]), hoy: ruta.sec === "hoy" && vMsg ?', 'por su cuenta'],
+  // 23 dic (S-73) · lo que escribió una persona en una operación o una ayuda
+  [P, ' ped={ve(ped)}', ' ped={ped}', 'pasa por sinTextoDePersonas'],
+  ['apps/web/lib/vista-equipo.ts', '"motivo", ', '', '«motivo» es lo que escribió una persona'],
+  ['apps/web/lib/ayuda.ts', 'limit 10`, [negocio])).rows.map(paraQuienMira)', 'limit 10`, [negocio])).rows', 'la ayuda con un pedido sale sin'],
+  ['apps/web/lib/ayuda-cita.ts', 'if (soloLectura()) Object.assign(r, { body: null,', 'if (soloLectura()) Object.assign(r, { zz: null,', 'la ayuda con una cita sale sin'],
+  ['apps/web/lib/pedidos.ts', 'nota: soloVer ? null : l.instructions', 'nota: l.instructions', 'la nota de cada plato'],
+  ['apps/web/lib/citas-panel.ts', 'case when not $3::boolean then o.customer_note end as nota', 'o.customer_note as nota', 'la nota de una cita'],
   ['apps/web/lib/noche-reservas.ts', '({ ...z, nota: soloLectura() ? null : z.nota,', '({ ...z,'],
   ['apps/web/lib/reservas.ts', 'const NOTA = soloLectura() ? "false" : VE_LA_NOTA_FECHA("o");', 'const NOTA = VE_LA_NOTA_FECHA("o");'],
   ['apps/web/lib/reservas.ts', 'const lee = !soloLectura() && !!(', 'const lee = !!('],
@@ -54,13 +67,14 @@ const correr = () => {
   catch (e) { const l = String(e.stderr).split('\n').find((x) => x.trim().startsWith(`[${G}]`)) ?? ''; return [!!l, l]; }
 };
 const informe = (que, [falla, out]) => { total++; console.log(`  ${falla ? '✓' : '✗'} ${G} al revés (${que})${out ? ' → ' + out.trim().slice(0, 170) : ''}`); if (falla) bien++; };
-for (const [f, a, b] of casos) {
+for (const [f, a, b, msg] of casos) {
   const ruta = path.join(R, f);
   if (!fs.existsSync(ruta)) { total++; console.log(`  ✗ ${G}: no existe ${f}`); continue; }
   const orig = fs.readFileSync(ruta, 'utf8');
   if (!orig.includes(a)) { total++; console.log(`  ✗ ${G}: no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
   fs.writeFileSync(ruta, orig.replace(a, () => b));
   let r; try { r = correr(); } finally { fs.writeFileSync(ruta, orig); }
+  if (msg && !r[1].includes(msg)) r = [false, `otro mensaje: ${r[1]}`]; // S-73 · los que dicen su mensaje, con SU mensaje
   informe(f.split('/').pop(), r);
 }
 for (const [f, c] of crear) {

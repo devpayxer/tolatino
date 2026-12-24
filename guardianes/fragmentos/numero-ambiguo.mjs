@@ -29,11 +29,11 @@ const LO_QUE_NO_ES_UN_NUMERO = [
   ["app/panel/AlcoholPanel.tsx", "F.set({ lid: x", 1, "número de registro del PLCB"], ["app/panel/Apartados.tsx", "c.setUi({ [key]: v", 2, COD], ["app/panel/Citas.tsx", "F.set({ hrs: v", 1, HORAS], ["app/panel/Cobros.tsx", "F.set({ codigo: v", 1, COD],
   ["app/panel/Entrega.tsx", "{ ...inv, t: v", 1, TEL], ["app/panel/Entrega.tsx", "inv.t", 1, TEL], ["app/panel/Equipo.tsx", "x.phone", 1, TEL], ["app/panel/Equipo.tsx", "F.set({ phone: v", 1, TEL], ["app/panel/Equipo.tsx", "m.phone", 1, TEL],
   ["app/panel/EventoPrivado.tsx", "set({ fecha: v", 1, FECHA], ["app/panel/EventosPanel.tsx", "Fc.set({ tel: v", 1, TEL], ["app/panel/EventosPanel.tsx", "set({ cp: v", 1, ZIP], ["app/panel/EventosPuerta.tsx", "nuevo.t", 1, TEL],
-  ["app/panel/Fiestas.tsx", "c.setUi({ fiOtra: v", 1, FECHA], ["app/panel/Inmuebles.tsx", "set({ zip: v", 1, ZIP], ["app/panel/JobsPanel.tsx", '(a.phone ?? "")', 1, TEL], ["app/panel/Puestos.tsx", "V.t", 1, TEL],
+  ["app/panel/Fiestas.tsx", "c.setUi({ fiOtra: v", 1, FECHA], ["app/panel/Inmuebles.tsx", "set({ zip: v", 1, ZIP], ["app/panel/JobsPanel.tsx", "a.phone", 1, TEL], ["app/panel/Puestos.tsx", "V.t", 1, TEL],
   ["app/panel/Panel.tsx", "set({ desde: v", 2, FECHA], ["app/panel/Panel.tsx", "set({ hasta: v", 2, FECHA], ["app/panel/Panel.tsx", "set({ a: v", 1, FECHA], ["app/panel/Panel.tsx", "set({ b: v", 1, FECHA],
   ["app/panel/Panel.tsx", "F.set({ fundado: v", 1, "año de fundación"], ["app/panel/Servicios.tsx", "setF({ hrs: v", 1, HORAS], ["app/panel/[id]/exportar/Exportar.tsx", "setCode(v", 1, COD],
   ["app/panel/envios-bloques.ts", "S({ zip: v", 1, ZIP], ["app/panel/envios-bloques.ts", "a.tel", 1, TEL],
-  ["lib/admin-alcohol-comun.ts", "=> { const d = v", 1, FECHA], ["lib/admin-buscar.ts", "const dig = q", 1, TEL], ["lib/admin-dm.ts", 'String(mensaje ?? "0")', 1, ID], ["lib/admin-negocios.ts", "const dig = f.q", 1, TEL], ["lib/admin-negocios.ts", "{ tel: f.q", 1, TEL], ["lib/admin-usuarios.ts", "{ tel: f.q", 1, TEL], ["lib/admin-usuarios.ts", "const dig = f.q", 1, TEL],
+  ["lib/admin-alcohol-comun.ts", "=> { const d = v", 1, FECHA], ["lib/admin-buscar.ts", "const dig = q", 1, TEL], ["lib/admin-dm.ts", 'String(mensaje ?? "0")', 1, ID], ["lib/admin-negocios.ts", "const dig = f.q", 1, TEL], ["lib/admin-negocios.ts", "{ tel: f.q", 1, TEL], ["lib/admin-usuarios.ts", "{ tel: f.q", 1, TEL],
   ["lib/admin-busqueda-rastro.ts", 'String(b.tel ?? "")', 1, TEL],
   ["lib/ciudades/apertura.ts", 'String(t ?? "")', 1, TEL],
 ];
@@ -56,7 +56,7 @@ const FORMA_VIEJA = [["app/(app)/eventos/publicar/acciones.ts", 'typeof x.precio
 // Las opciones (de un plato y de un servicio) también son un precio guardado, y renombrarlas no se salta la confirmación.
 const OPCIONES = ["app/panel/acciones-menu.ts", "app/panel/acciones-servicios.ts"];
 const LIMPIA = /\.replace(?:All)?\(\s*(?:\/((?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\\\n[])+)\/([a-z]*)|(["'])(.*?)\3)\s*,\s*(["'`])(.*?)\5\s*\)/g;
-const FECHA_ESCRITA = /(?:month|weekday|hour): "(?:short|numeric)"|\bfecha(?:Casa|ConSigla)\(iso, /;
+const FECHA_ESCRITA = /(?:month|weekday|hour): "(?:short|numeric)"/;
 
 export function numeroAmbiguo({ existsSync, falla, sinComent, codigo }) {
   for (const f of [MOD, CFG, PAN]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");

@@ -80,7 +80,7 @@ export function retenidoSeConserva({ readFileSync, existsSync, falla, sinComent,
   if (/MOTIVO_TEXTO\[(?!motivoVisible\(|real as MotivoRechazo\] : null;)/.test(sinComent(AP))) no(AP, "un texto para quien la subió pasa por motivoVisible");
   if (!/if \(tabla === "media" && typeof o\.rev_motivo === "string"\) \{\s*o\.rev_motivo = motivoVisible\(o\.rev_motivo\);\s*if \(o\.status === "removed" && [^\n]*o\.removed_note = `No se publicó: \$\{MOTIVO_TEXTO\[o\.rev_motivo as MotivoRechazo\]\.es\}\.`;/.test(sinComent(`${L}/datos/exportar.ts`))) no(`${L}/datos/exportar.ts`, "Mis datos dice el motivo que ve en la pantalla");
   const ap = sinComent(AP), fi = ap.slice(ap.indexOf("const FILAS"), ap.indexOf("const QUE_FOTO")).replace(/^\s*--.*$/gm, "");
-  if (!/puedeApelar: !ap && Date\.now\(\) </.test(ap) || !/vence, *fotoRev|vence,\s/.test(ap) || /retencion_\w+/.test(fi)) no(AP, "su aviso y su plazo son los de cualquier foto rechazada");
+  if (!/puedeApelar: !ap && (?:!x\.fin && )?Date\.now\(\) </.test(ap) || !/vence, *fotoRev|vence,\s/.test(ap) || /retencion_\w+/.test(fi)) no(AP, "su aviso y su plazo son los de cualquier foto rechazada");
   // (4b) Una rechazada no se sirve ni se pinta a quien la subió.
   const FP = `${L}/foto-propia.ts`, REV = `${W}/app/api/medios/revision/[id]/route.ts`, MOD = `${W}/app/(app)/cuenta/moderacion/Moderacion.tsx`, AV = `${W}/app/AvisoFoto.tsx`, VISOR = "/api/medios/revision/";
   for (const f of [FP, REV, MOD, AV]) if (!existsSync(f)) return no(f, "falta un archivo de lo que ve quien subió una foto rechazada");
@@ -109,6 +109,7 @@ export function retenidoSeConserva({ readFileSync, existsSync, falla, sinComent,
   const SIN = {
     [RUTA]: "la suya: sus reglas, abajo",
     [`${W}/app/api/datos/archivo/[id]/route.ts`]: "la exportación de datos: no es una foto",
+    [`${W}/app/entrar/suspendida/archivo/[id]/route.ts`]: "la misma exportación, con la cuenta suspendida: no es una foto",
     [`${W}/app/api/repartidor/documento/[id]/route.ts`]: "un papel del repartidor: sin fila en media; su subida pasa por la huella (8)",
     [`${W}/app/api/alcohol/ramp/[id]/route.ts`]: "una constancia: sin fila en media; su subida pasa por la huella (8)",
   };

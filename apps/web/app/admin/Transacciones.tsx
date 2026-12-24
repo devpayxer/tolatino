@@ -2,6 +2,7 @@
 /* ADM-TX · Transacciones (Super Admin.dc.html secTx / txRow): cifras (hoy, terminados 90 d, no se dieron, reservaciones),
    búsqueda por número, negocio o cliente, pestañas (Todas, Pedidos, Reservaciones), estados y exportar a CSV. Hoy todo se
    paga en el local: sin retenido, devoluciones ni comisión hasta Stripe (2d). Citas, boletos y apartados con sus fases. */
+import { direccionDe } from "@/app/_buscar/ir";
 import { conRedAdm } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
@@ -31,11 +32,11 @@ import type { Atascado, CierreTx, sinContestar } from "@/lib/admin-pedidos-cierr
 import { MOTIVOS_CX_EQ, MOTIVO_CX_EQ_L } from "@/lib/pedido-cancelar-comun";
 import { CierrePedido } from "./CierrePedido";
 import type { ResAdm } from "./acciones-colas";
-import { uuid } from "@/lib/uuid";
+import { abrirLlave } from "@/lib/llave-pantalla"; // Seguridad · S-65
 import { useE2 } from "./idioma-admin";
 import { numVisible } from "@/lib/reparto-comun";
 import { RESULTADO_ID_CORTO } from "@/lib/admin-alcohol-comun";
-import { fechaConSigla } from "@/lib/zona";
+import { horaAdmin, horaLugar } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 
@@ -46,10 +47,10 @@ const ST = (E2: EF): Record<EstTx, [string, string]> => ({
   cx: [E2("CANCELADO", "CANCELLED"), "neutral"], no: [E2("NO SE DIO", "DIDN’T HAPPEN"), "danger"]
 });
 const money = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const cuandoL = (iso: string, en: boolean, tz: string) => fechaConSigla(iso, !en, tz, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/\./g, "");
+const cuandoL = (iso: string, en: boolean, tz: string) => horaLugar(iso, en, tz);
 
 /* 23 dic (admin-avisos-7) · «24 dic, 10:00 AM»: la hora ya viene en la de la ciudad de la cita (no se vuelve a convertir). */
-const paraCita = (t: string, en: boolean) => { const d = new Date(`${t}:00Z`); return `${new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "UTC", day: "numeric", month: "short" }).format(d).replace(/\./g, "")}, ${new Intl.DateTimeFormat("en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit" }).format(d)}`; };
+const paraCita = (t: string, en: boolean) => horaAdmin(`${t}:00Z`, en, { timeZone: "UTC" });
 const DISP = (E2: EF): Record<string, string> => ({
   needs_response: E2("DISPUTA · FALTA RESPONDER", "DISPUTE · NEEDS RESPONSE"),
   under_review: E2("DISPUTA · EL BANCO REVISA", "DISPUTE · BANK REVIEWING"), won: E2("DISPUTA GANADA", "DISPUTE WON"),
@@ -122,7 +123,7 @@ export function Transacciones({ garantias = [], cierre = null, atascados = [], s
   const [lla, setLla] = useState<{ numero: string; negocio: string; ciudad: string; tz: string; llamadas: LlamadaPedido[] } | null>(null), conLlamadas = new Set(llamadas);
   const { E2 } = useE2(), en = E2("", "x") === "x", cuando = (iso: string, tz: string) => cuandoL(iso, en, tz), DSP = DISP(E2), stl = ST(E2), RID = Object.fromEntries(Object.entries(RESULTADO_ID_CORTO).map(([k, v]) => [k, E2(v.es, v.en).toLowerCase()])), dup = E2("Cobro duplicado.", "Duplicate charge.");
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
-  const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("pag" in p)) u.delete("pag"); router.push(`${path}${u.size ? `?${u}` : ""}`); };
+  const ir = async (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); if ("q" in p) u.delete("b"); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("pag" in p)) u.delete("pag"); const h = await direccionDe(path, u, "q", (m) => setToast(E2(m.es, m.en))); if (h) router.push(h); };
   const tg = (k: EstTx) => { const l = f.st.includes(k) ? f.st.filter((x) => x !== k) : [...f.st, k]; ir({ st: l.join(",") || null }); };
   const bajar = () => start(async () => {
     const r = await conRedAdm(() => exportarTx(Object.fromEntries(sp.entries())), E2("", "x") === "x");
@@ -259,10 +260,10 @@ export function Transacciones({ garantias = [], cierre = null, atascados = [], s
               nota: "interna", hacer: async (m) => { const r = await verRutaTx(x.num, m); if (r.ok && r.ruta) setRec(r.ruta); return r; } }) }] : []),
             // 10 dic (W4) · Las llamadas del pedido (el espejo de lo que ve el repartidor y el cliente): solo lectura, sin números.
             ...((x.k === "order" || x.k === "market_order") && conLlamadas.has(x.num) ? [{ label: E2("Ver llamadas", "See calls"), variant: "secondary", onClick: async () => { const r = await conRedAdm(() => verLlamadasTx(x.num), E2("", "x") === "x"); if (r.ok && r.llamadas) setLla(r.llamadas); else setToast(r.mensaje ?? E2("No se pudo.", "Couldn’t do it.")); } }] : []),
-            ...(devolver && !x.suya && DEVUELVE.has(x.k) && !x.suyoNeg && !x.apt?.plan && (PERIODOS.has(x.k) ? x.cob > 0 : x.pago === "captured" || x.pago === "partially_refunded") ? [{ label: E2("Devolver", "Refund"), variant: "secondary", onClick: () => { const clave = uuid(); const resto = PERIODOS.has(x.k) ? x.cob : (x.k === "appointment" || x.k === "party" || x.k === "night" || x.k === "enrollment" || x.k === "private_event" ? x.dep : x.total) - x.devuelto; setConf({
+            ...(devolver && !x.suya && DEVUELVE.has(x.k) && !x.suyoNeg && !x.apt?.plan && (PERIODOS.has(x.k) ? x.cob > 0 : x.pago === "captured" || x.pago === "partially_refunded") ? [{ label: E2("Devolver", "Refund"), variant: "secondary", onClick: () => { const llave = abrirLlave("devolucion_tx", x.num); const resto = PERIODOS.has(x.k) ? x.cob : (x.k === "appointment" || x.k === "party" || x.k === "night" || x.k === "enrollment" || x.k === "private_event" ? x.dep : x.total) - x.devuelto; setConf({
               titulo: x.k === "plan" ? E2(`Devolver · plan ${x.num}`, `Refund · plan ${x.num}`) : x.k === "rental" ? E2(`Devolver · renta ${x.num}`, `Refund · rental ${x.num}`) : x.k === "table" ? E2(`Devolver garantía · reservación ${x.num}`, `Refund guarantee · reservation ${x.num}`) : x.k === "private_event" ? E2(`Devolver depósito · evento privado ${x.num}`, `Refund deposit · private event ${x.num}`) : x.k === "enrollment" ? E2(`Devolver matrícula · inscripción ${x.num}`, `Refund registration fee · enrollment ${x.num}`) : x.k === "night" ? E2(`Devolver depósito · noche ${x.num}`, `Refund deposit · night ${x.num}`) : x.k === "party" ? E2(`Devolver depósito · fiesta ${x.num}`, `Refund deposit · party ${x.num}`) : x.k === "appointment" ? E2(`Devolver depósito · cita ${x.num}`, `Refund deposit · booking ${x.num}`) : x.k === "trip" ? E2(`Devolver dinero · viaje ${x.num}`, `Refund money · trip ${x.num}`) : x.k === "hold" ? E2(`Devolver dinero · apartado ${x.num}`, `Refund money · hold ${x.num}`) : E2(`Devolver dinero · pedido #${x.num}`, `Refund money · order #${x.num}`), cta: E2("Devolver", "Refund"), peligro: true, sub: E2(`Hasta ${money(resto)}. Vuelve a la tarjeta del cliente en 3 a 5 días hábiles; la comisión baja en proporción. Si hubo varios cobros, se reparte entre ellos. El motivo queda en la auditoría.`, `Up to ${money(resto)}. It goes back to the customer’s card in 3 to 5 business days; the commission drops proportionally. If there were several charges, it is split among them. The reason stays in the audit log.`),
               valor: { k: E2("MONTO EN DÓLARES", "AMOUNT IN DOLLARS"), dinero: true, ini: (resto / 100).toFixed(2), max: 14 }, plantillas: x.k === "table" ? [E2("El cliente sí fue, o avisó a tiempo.", "The customer did come, or gave notice in time."), dup] : PERIODOS.has(x.k) ? [E2("Cobro de un período que no se dio.", "Charge for a period that didn’t happen."), E2("El negocio no cumplió el servicio.", "The business didn’t provide the service."), dup] : x.k === "private_event" ? [E2("El restaurante no cumplió lo acordado.", "The restaurant didn’t deliver what was agreed."), E2("El restaurante canceló el evento.", "The restaurant cancelled the event."), dup] : x.k === "enrollment" ? [E2("El grupo no abrió.", "The group didn’t open."), E2("No entregaron el certificado prometido.", "They didn’t deliver the promised certificate."), dup] : x.k === "night" ? [E2("El local no respetó la mesa.", "The venue didn’t honor the table."), E2("El local canceló la noche.", "The venue cancelled the night."), dup] : x.k === "trip" ? [E2("El negocio no salió.", "The business didn’t depart."), E2("El viaje no fue como se acordó.", "The trip wasn’t as agreed."), dup] : x.k === "party" ? [E2("El negocio canceló la fiesta.", "The business cancelled the party."), E2("No se cumplió el acuerdo.", "The agreement wasn’t kept."), dup] : x.k === "appointment" ? [E2("El negocio canceló la cita.", "The business cancelled the booking."), E2("No se devolvió el depósito a tiempo.", "The deposit wasn’t returned in time."), dup] : x.k === "hold" ? [E2("La tienda no entregó lo apartado.", "The store didn’t hand over the item."), E2("El producto salió mal o no era el que pidió.", "The item was faulty or not the one ordered."), dup] : [E2("Falta un plato del pedido.", "An item is missing from the order."), E2("El pedido llegó mal.", "The order arrived wrong."), E2("El negocio no entregó el pedido.", "The business didn’t deliver the order."), dup],
-              nota: "interna", hacer: (m, _e, v) => devolverTx(x.num, v, m, clave) }); } }] : []),
+              nota: "interna", hacer: (m, _e, v) => llave.mandar((clave) => conRedAdm(() => devolverTx(x.num, v, m, clave, x.devTot), E2("", "x") === "x", { repetible: true }), (t) => ({ ok: false as const, mensaje: E2(t.es, t.en) })) }); } }] : []),
             // A-1 · El equipo cancela lo aceptado que no ha salido (cancelarAceptadoEquipo decide): se ve antes cuánto vuelve.
             ...(devolver && !x.suya && !x.suyoNeg && x.cxPuede ? [{ label: E2("Cancelar pedido", "Cancel order"), variant: "secondary", onClick: () => { const n = x.k === "order" ? `#${x.num}` : x.num, vuelve = x.cob + x.reten; setConf({
               titulo: E2(`Cancelar pedido · ${n}`, `Cancel order · ${n}`), peligro: true, textoSi: "otro",

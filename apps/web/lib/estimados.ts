@@ -178,7 +178,8 @@ async function retenerFalta(c: PoolClient, o: Op, kind: "estimate" | "extra", se
   if (!own && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
   const fee = Math.min(await comision(c, "cita", falta), falta);
   const cliente = await pasarela.cliente(o.uid, pm).catch(() => null);
-  const r = await pasarela.retener({ centavos: falta, comision: fee, destino: t.cuenta, pm, cliente, idem: `${kind}-${o.id}-${seq}-${pm.slice(-24)}`, usuario: { id: o.uid, negocio: o.biz, ciudad: o.city }, meta: { appointment: o.numero, business_id: o.biz, kind } });
+  // La llave no lleva la versión del estimado: solo una se contesta, y con otra versión la pasarela suelta lo que el banco verificaba de la de antes. El extra lleva su número (solo sube al pagarse).
+  const r = await pasarela.retener({ centavos: falta, comision: fee, destino: t.cuenta, pm, cliente, idem: `${kind}-${o.id}-${kind === "extra" ? seq : "e"}-${pm.slice(-24)}`, usuario: { id: o.uid, negocio: o.biz, ciudad: o.city }, meta: { appointment: o.numero, business_id: o.biz, kind } });
   if (!r.ok) return no(r.mensaje.es, r.mensaje.en, { tarjeta: true });
   if (r.estado === "accion") return bancoPide(r, { que: { es: `Cita ${o.numero} (lo que falta del estimado pidió verificación del banco)`, en: `Appointment ${o.numero} (the rest of the estimate asked for bank verification)` }, monto: falta, persona: o.uid, negocio: o.biz, ciudad: o.city });
   await c.query(

@@ -26,7 +26,10 @@ un Admin. Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
   «Está bien» / «Quitar foto» como arriba.
 - **Colas › Apelaciones:** quién apela, qué, el motivo que recibió, lo que escribió, lo apelado y su historial. **Levantar** (vuelve el
   contenido o termina la sanción; los casos abiertos de ese contenido se cierran) o **Mantener** (final). **Si tú lo ocultaste o sancionaste,
-  ves un candado y no la puedes decidir** (la base tampoco lo permite).
+  ves un candado y no la puedes decidir** (la base tampoco lo permite). Lo que ya volvió por otro camino (la sanción que se levantó o terminó sola, la
+  publicación que «se queda», el evento que se volvió a mostrar) **no se puede mantener**: normalmente la apelación ya se cerró sola a favor de la persona; si
+  sigue abierta, la ficha lo dice y solo queda **Levantar**, que le manda su respuesta. Cuando la cuenta de quien apeló se borra del todo (a los 30 días), su
+  apelación abierta sale de la cola como **CERRADA · CUENTA BORRADA**: no cuenta a favor ni en contra.
 - **Catálogo de sanciones** con su efecto en la Comunidad: advertencia (nada), silencio 7 días (no publica, comenta ni escribe; sí lee,
   vota, reporta), bloquear publicación 30 días (no publica; sí comenta), suspender 14 días y banear (no entra; banear, solo Admin).
 - **Fraude y bloqueos:** redes de votos y de seguidores desde un mismo dispositivo, reseñas en ráfaga (30 días), dispositivos con 3 cuentas o
@@ -118,7 +121,10 @@ ahora tampoco decides lo tuyo.
   «It's fine» / «Remove photo» as above.
 - **Queues › Appeals:** who is appealing, what, the reason they were given, what they wrote, what is being appealed and their history.
   **Lift** (the content comes back or the sanction ends; open cases on that content are closed) or **Uphold** (final). **If you hid or
-  sanctioned it, you see a lock and cannot decide it** (the database does not allow it either).
+  sanctioned it, you see a lock and cannot decide it** (the database does not allow it either). What already came back another way (a sanction that was lifted
+  or ended on its own, a post that stays, an event shown again) **cannot be upheld**: the appeal is normally already closed in the person's favor; if it is
+  still open, the case says so and only **Lift** is left, which sends them their answer. When the appellant's account is fully deleted (after 30 days), their
+  open appeal leaves the queue as **CLOSED · ACCOUNT DELETED**: it counts neither for nor against.
 - **Sanction catalog** with the effect of each on the Community: warning (nothing), silence for 7 days (cannot post, comment or write; can
   still read, vote and report), block posting for 30 days (cannot post; can still comment), suspend for 14 days and ban (cannot get in; only an
   Admin can ban).

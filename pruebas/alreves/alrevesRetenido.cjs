@@ -60,7 +60,7 @@ const casos = [
   [G, FR, "m.owner_kind = 'user' and m.uploaded_by is null)) as v", "false)) as v", 'cuenta en la confianza'],
   [G, RD, ' && !f.callada &&', ' &&', 'al levantarla se publica'],
   [G, `${API}/negocio/video/route.ts`, 'userId: a.yo.id })) return noEsVideo();', 'userId: a.yo.id })) return err(422, "", "");', 'el video contesta otra cosa'],
-  [G, AP, 'puedeApelar: !ap && Date', 'puedeApelar: !ap && !x.fm && Date', 'su aviso es distinto'],
+  [G, AP, 'puedeApelar: !ap && !x.fin && Date', 'puedeApelar: !ap && !x.fin && !x.fm && Date', 'su aviso es distinto'],
   [G, AP, "|| coalesce(m.rev_capa, '')", "|| coalesce(m.rev_capa, '') || case when retencion_de_foto(m.id) then ':x' else '' end", 'su aviso lleva una marca'],
   [G, M, 'create trigger retencion_su_cola before insert on queue_items', 'create trigger zz before insert on queue_items', 'su apelación sale en la cola general'],
   [G, M, 'create trigger retencion_al_apelar after insert on appeals', 'create trigger zz after insert on appeals', 'su apelación no llega al Admin'],

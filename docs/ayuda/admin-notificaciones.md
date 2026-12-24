@@ -11,14 +11,15 @@ WhatsApp» en español y en inglés (el selector de idioma del admin). Versión:
   en Configuración › El Compa. En los avisos de una cita por contestar se ve y se edita el texto que sale, con hasta cuándo contesta el negocio (`{vence}`); cambiar «Push» o «Abre en» no
   toca el texto. **El código para entrar** (`cuenta_codigo`) también se edita aquí, pero siempre tiene que llevar `{codigo}`; al final del SMS To'Latino agrega la línea
   que el teléfono reconoce para llenar el código solo (esa no se edita).
-- **Envíos:** cada aviso con su estado del SMS y del push.
+- **Envíos:** cada aviso con su tipo, a quién, la hora y si salió por SMS y por push. Lo que dice el aviso no se enseña; de quien no tiene nombre, solo los
+  últimos 2 números de su teléfono.
 - **SMS y WhatsApp:** la **entrega** de cada SMS, que sale por **un solo camino** (avisos, el código para entrar, los SMS a números sin cuenta y El Compa por
   SMS): enviado, **entregado** (lo confirma el operador por el aviso firmado de Telnyx), **en reintento**, **falló** o **sin proveedor**, con sus intentos. Sin
   teléfonos: solo los últimos 4. También la entrega de WhatsApp (los avisos firmados de Meta) y el **tope global de remitentes** con sus alertas.
 - **Plantillas de WhatsApp:** las de To'Latino para escribir primero por WhatsApp (el código, tus boletos, tu cita confirmada y «te respondió Soporte», en
   español y en inglés) con su **estado en Meta**: borrador, en revisión en Meta, aprobada, rechazada (con el motivo de Meta), pausada o deshabilitada.
   **Mandar a Meta** pide el motivo; la respuesta de Meta llega sola, firmada.
-- **Correos:** cada correo de la bandeja (recibos, confirmar el correo, Soporte, el resumen semanal, campañas) con su estado.
+- **Correos:** cada correo de la bandeja (recibos, confirmar el correo, Soporte, el resumen semanal, campañas) con su tipo, la hora y su estado. El asunto y lo que dice no se enseñan.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -50,7 +51,8 @@ answer in the sandbox: Notifications · edit. The numbers are for the cities of 
   many days until it repeats is in Configuration › El Compa. For the notices about a booking to answer you see and edit the text that goes out, with how long the
   business has to reply (`{vence}`); changing «Push» or «Opens in» does not touch the text. **The sign-in code** (`cuenta_codigo`) is also edited here, but it must always carry `{codigo}`; at the
   end of the SMS To'Latino adds the line the phone recognizes to fill in the code on its own (that one is not editable).
-- **Sends:** each notification with the status of its SMS and its push.
+- **Sends:** each notification with its type, who it went to, the time and whether it went out by SMS and push. What the notification says is not shown; for
+  someone without a name, only the last 2 digits of their phone.
 - **SMS and WhatsApp:** the **delivery** of every SMS, which goes out through **one path** (notifications, the sign-in code, SMS to numbers
   without an account and El Compa by SMS): sent, **delivered** (confirmed by the carrier through Telnyx's signed notice), **retrying**,
   **failed** or **no provider**, with its attempts. No phone numbers: only the last 4. Also the delivery of WhatsApp (Meta's signed notices) and
@@ -58,7 +60,7 @@ answer in the sandbox: Notifications · edit. The numbers are for the cities of 
 - **WhatsApp templates:** To'Latino's templates to write first on WhatsApp (the code, your tickets, your confirmed appointment and «Support
   replied you», in Spanish and English) with their **status at Meta**: draft, in review at Meta, approved, rejected (with Meta's reason), paused
   or disabled. **Send to Meta** asks for a reason; Meta's answer arrives on its own, signed.
-- **Emails:** every email in the outbox (receipts, confirm the email, Support, the weekly summary, campaigns) with its status.
+- **Emails:** every email in the outbox (receipts, confirm the email, Support, the weekly summary, campaigns) with its type, time and status. The subject and what it says are not shown.
 
 ### What happens in each case
 | Case | What happens |

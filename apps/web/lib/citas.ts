@@ -1,5 +1,6 @@
 import "server-only";
 import { alguienRecibe } from "./recibe-citas";
+import { cerrarLlave, llaveCambiada, llaveHecha } from "./llave-servidor"; // Seguridad · S-65
 import { cadaSilla } from "./modelo-precios";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { FOTO_ITEM, FOTO_PERSONA, LOGO_NEG } from "./foto-se-ve";
@@ -13,7 +14,7 @@ import { estadoEstimado, type EstadoEstimado } from "./estimados";
 import type { PoolClient } from "pg";
 import { db } from "./db";
 import { AHORA_PIDE } from "./cuenta-activa";
-import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
+import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { valor } from "./config";
 import { lugarMio, type Lugar } from "./lugar-auto";
 import { cambioTarde, noCambia, type NoCambia } from "./cambio-cita";
@@ -370,12 +371,23 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
   const opts: Record<string, number> = {};
   for (const [k, v] of Object.entries(f.opts && typeof f.opts === "object" ? f.opts : {})) if (/^[0-2]$/.test(k) && Number.isInteger(v) && v >= 0 && v < 5) opts[k] = v;
 
+  // Seguridad · S-65 · sobre qué es la llave: el negocio, o la cita que se cambia
+  const cambia = typeof f.cambiar === "string" && /^C-\d{1,10}$/.test(f.cambiar) ? f.cambiar : null, sobre = cambia ? `${negocio}:${cambia}` : negocio;
   const c = await db().connect();
   let retenido: Retenida | null = null;
   try {
     await c.query("begin");
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string; status: string }>(`select number, status from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number, st: ya.status === "confirmed" ? "ok" : "pend" }; }
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, userId, f.clave, "cita", sobre); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
+    // Cambiar la hora no guarda la llave en la cita: si esta ya la cambió, contesta cómo quedó y no la mueve otra vez.
+    if (cambia && (await llaveHecha(c, userId, f.clave))) {
+      const o = (await c.query<{ st: string; pide: boolean }>(`select o.status as st, exists (select 1 from change_proposals p where p.operation_id = o.id and p.side = 'customer' and p.status = 'open') as pide from operations o where o.number = $1 and o.user_id = $2::uuid`, [cambia, userId])).rows[0];
+      await c.query("rollback");
+      return { ok: true, numero: cambia, st: o?.st === "pending" ? "pend" : "ok", ...(o?.pide ? { cambio: "pend" as const } : {}) };
+    }
     // Un candado por negocio: la hora se revisa y se toma sin que otra solicitud se cruce.
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
     // Cambiar una cita propia (pendiente o confirmada): mismo servicio y misma persona; su hora actual no cuenta como ocupada.
@@ -406,6 +418,7 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
         if (tarde) { await c.query("rollback"); return { ok: false, msg: tarde }; }
         const movida = await moverHora(c, { id: cam.id, ymd: ymd0, m, tz: P.x.tz, por: { evento: "changed", actor: "user", id: userId, nota: { es: `Cambió a ${horaL(m)}`, en: `Moved to ${horaL(m)}` } } });
         if (!movida) { await c.query("rollback"); return no("Esa cita ya no se puede cambiar desde aquí.", "That booking can no longer be changed here."); }
+        await cerrarLlave(c, userId, f.clave, "cita", sobre, { numero: cam.number }); // Seguridad · S-65
         await c.query("commit");
         return { ok: true, numero: cam.number, st: cam.status === "pending" ? "pend" : "ok" };
       }
@@ -413,6 +426,7 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
                      values ($1::bigint, 'time', $2::jsonb, $3, 'customer', ${PLAZO_CAMBIO("$8", "$4::timestamptz", EN("$5", "$6", "$7"))})`,
         [cam.id, JSON.stringify({ ymd: ymd0, m, member: cam.mid }), userId, cam.start, ymd0, m, P.x.tz, P.x.id]);
       await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'change_requested', 'user', $2)`, [cam.id, userId]);
+      await cerrarLlave(c, userId, f.clave, "cita", sobre, { numero: cam.number }); // Seguridad · S-65
       await c.query("commit");
       return { ok: true, numero: cam.number, st: "ok", cambio: "pend" };
     }
@@ -429,7 +443,7 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
     if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
     // Depósito: se retiene antes de guardar la cita (si el banco la rechaza, no hay cita).
-    // La llave lleva el monto: si el depósito cambió después de verificar la tarjeta (3-D Secure), no se toma la retención de antes por otro monto; esa la suelta el barrido.
+    // Si el depósito cambió después de verificar la tarjeta (3-D Secure), la pasarela suelta lo de antes y retiene el monto nuevo con otra llave (soltarPrevioDeOtroMonto, empezarIntento).
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (dep > 0) {
       const pm = typeof f.pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(f.pm) ? f.pm : null;
@@ -438,7 +452,7 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
       const tv = await tarjetaParaCobrar(userId, pm);
       if (!tv.ok) { await c.query("rollback"); return no(tv.mensaje.es, tv.mensaje.en); }
       const cliente = await pasarela.cliente(userId, pm).catch(() => null);
-      ret = await pasarela.retener({ centavos: dep, comision: fee, destino: quien.cuenta, pm, cliente, idem: `cita-${f.clave}-${dep}-${pm.slice(-24)}`, usuario: { id: userId, negocio: P.x.id, ciudad: P.x.city }, meta: { appointment: numero, business_id: P.x.id } });
+      ret = await pasarela.retener({ centavos: dep, comision: fee, destino: quien.cuenta, pm, cliente, idem: `cita-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: P.x.id, ciudad: P.x.city }, meta: { appointment: numero, business_id: P.x.id } });
       if (!ret.ok) { await c.query("rollback"); return no(ret.mensaje.es, ret.mensaje.en, { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Cita ${numero} (se retuvo el depósito y no se guardó)`, en: `Appointment ${numero} (deposit held and not saved)` }, monto: dep, persona: userId, negocio: P.x.id, ciudad: P.x.city };
       if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
@@ -472,6 +486,7 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
     if (auto) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'accepted', 'system', $2::jsonb)`, [op, JSON.stringify({ es: "Confirmada al instante", en: "Confirmed instantly" })]);
     // Ya no hace falta avisarle de una hora libre ese día en este negocio.
     await c.query(`update appointment_alerts set removed_at = now() where user_id = $1 and business_id = $2 and day = $3::date and removed_at is null`, [userId, P.x.id, ymd]);
+    await cerrarLlave(c, userId, f.clave, "cita", sobre, { numero }); // Seguridad · S-65
     await c.query("commit");
     retenido = null;
     if (auto && dep > 0) await cobrarOperacion(op); // confirma al instante: el depósito se cobra al confirmar

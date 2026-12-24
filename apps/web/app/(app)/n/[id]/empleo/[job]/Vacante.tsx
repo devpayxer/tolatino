@@ -13,6 +13,8 @@ import { TAG_APP } from "../../Jobs";
 import { ReportarContenido } from "../../ReportarContenido";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
+import { conRed } from "@/lib/con-red";
+import { useAvisoFallo } from "../../../../AvisoFallo";
 import { fechaEn } from "@/lib/zona";
 
 type N = "Icon" | "Button" | "Chip" | "Tag";
@@ -27,9 +29,14 @@ export function Vacante({ v, tz, negocio, sesion, es }: { v: VacanteDet; tz: str
   const [sv, setSv] = useState(v.saved);
   const title = bi(v.title, es), app = v.app, vivo = !!app && app.status !== "withdrawn", tg = app ? TAG_APP(es, app.ivOk)[app.status] : null;
   const volver = () => router.push(`/n/${negocio}?tab=jobs`);
+  const [fallo, decir] = useAvisoFallo();
   const guardar = async () => {
     if (!sesion) return router.push(`/entrar?volver=${encodeURIComponent(`/n/${negocio}/empleo/${v.id}`)}`);
-    setSv(!sv); const r = await vacGuardar(v.id).catch(() => null); if (!r?.ok) setSv(sv);
+    setSv(!sv); const r = await conRed(() => vacGuardar(v.id));
+    if (r.ok) return;
+    setSv(sv);
+    if ("entrar" in r && r.entrar) router.push(`/entrar?volver=${encodeURIComponent(`/n/${negocio}/empleo/${v.id}`)}`);
+    else decir(E2(r.msg.es, r.msg.en));
   };
   const aplicar = () => vivo ? router.push(`/solicitud/${app!.number}`) : router.push(sesion ? `/n/${negocio}/empleo/${v.id}/aplicar` : `/entrar?volver=${encodeURIComponent(`/n/${negocio}/empleo/${v.id}/aplicar`)}`);
   const compartir = () => { void compartirNativo({ titulo: title, url: location.href }); };
@@ -132,6 +139,7 @@ export function Vacante({ v, tz, negocio, sesion, es }: { v: VacanteDet; tz: str
           </div>
         </div>
       </div>
+      {fallo}
     </div>
   );
 }

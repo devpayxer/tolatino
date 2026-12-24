@@ -19,7 +19,7 @@ import { useVerificacion } from "../../../pago/Verificacion";
 import { AvisoServicio, HojaCasa, HojaVehiculo, PreguntasServicio, SZ, casaMeta, compatCasa, compatVeh, depositoVer, useOficio, vehMeta, vehName, zipMalo } from "../Oficios";
 import { horasDeVisita, pedirVisita, zonaCarro } from "./acciones";
 import { PlazoAntes } from "../../../pago/PlazoAntes";
-import { uuid } from "@/lib/uuid";
+import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { conVisitaCot } from "@/lib/solicitudes-comun";
 import { TOPE_UNIDAD, TOTAL_MAX, cantidadInicial, cantidadPregunta, cantidadTexto, cobroMinimo, minimoUnidad, normalizarMedida, porMedida, precioL as tarifaL, puedeNoSaber, rangoCot, gratisSiL, seDescuenta, siNoDe, unidadDe, unidadNota, type Unidad } from "@/lib/oficios-texto";
@@ -65,7 +65,8 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas.find((t) => t.def) ?? pago?.tarjetas[0] ?? null);
   const [hoja, setHoja] = useState(false), [declinada, setDeclinada] = useState<string | null>(null), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
   const [lugar, setLugar] = useState<EntradaLugar | null>(null), [zona, setZona] = useState<ZonaLugar | null>(null);
-  const clave = useRef(uuid()), fileRef = useRef<HTMLInputElement>(null);
+  const llave = useLlave("cita", op.negocio.id, es, yo), clave = llave.clave; // Seguridad · S-65
+  const fileRef = useRef<HTMLInputElement>(null);
   const V = useVerificacion(es, pago?.modo, pago?.pk);
   // B3 · Con perfil de subcategoría (solo Auto) el paso pide lo que el perfil dice; sin perfil, como siempre. Con el vehículo «no se pide», el vehículo guardado no cuenta para el precio:
   // si el precio va por tamaño, se elige aquí y se manda z (el servidor calcula con lo mismo que ve la persona).
@@ -152,9 +153,11 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
     if (!listo || ocupado || hSel == null) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
+    const sinLlave = await llave.lista(); if (sinLlave) { setError(llave.dice(sinLlave)); setOcupado(false); return; }
     const r = await pedirVisita(op.negocio.id, { ...q, n: mide ? (sinMid ? null : cant) : q.n, vistoGratis: !warr && esGratis(s), vistoSiNo: siNo, visto: { total, dep, u: uni0, o: nombresElegidos(ol.map((x) => ({ g: x.g.t, o: x.o!.n })), al) }, ...(pideMedida ? { medida: noSe ? null : medida.trim() || null } : {}), i, m: hSel, nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), pre: pre?.num ?? null, warr, luces, area, acceso: auto ? null : acceso, accesoNota: accNota, landlord, piezas, ...(dom && pre?.mode !== "tr" ? { lugar } : {}),
       ...(P ? { resp: resp.slice(0, P.preguntas.length), seguro: P.ask.seguro ? seguro : null } : {}) })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    if (!(await llave.contesto(r, r.ok ? `/cita/${r.numero}` : null))) { setOcupado(false); return; }
     if (r.ok) { router.push(`/cita/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
     // 9n-4 · 3-D Secure: el banco pide confirmar → la hoja, y al confirmar se vuelve a enviar lo MISMO (la misma clave: nada se cobra dos veces).
@@ -395,6 +398,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, warr = nu
       <HojaVehiculo v={v} vin={pideVin} />
       <HojaCasa v={v} />
       {V.hoja}
+      {llave.hoja}
       {hoja && pago && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk}
           nota={`${E2("Para tu depósito de ", "For your ")}${dinero(dep)}${E2(". ", " deposit. ")}${op.pol.auto ? E2("Se cobra al confirmar.", "Charged on confirmation.") : E2("Se retiene al enviar y se cobra cuando el negocio confirma.", "Held when you send and charged when the business confirms.")}`}

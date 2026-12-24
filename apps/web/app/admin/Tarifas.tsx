@@ -165,6 +165,8 @@ export function Tarifas({ ciudades, vista, limites, paga }: { ciudades: CiudadTa
   // ── Quién paga el viaje (encargo «paga»): elegir el modo y, si cubre hasta un monto, cuánto; luego el motivo ──
   const MP = MODO_PAGA(E2), vigente = paga?.vigente ?? null;
   const pagaTexto = (m: ModoPaga, tope: number) => (m === "split" ? E2(`El negocio cubre hasta ${dinero(tope)}`, `The business covers up to ${dinero(tope)}`) : MP[m].t);
+  // Hasta que un pedido lo lleve un independiente, esto no cobra ni resta nada: la pantalla lo dice (quien lo encienda quita la nota).
+  const pagaAunNo: Bloque = { type: "note", tone: "info", icon: "info", t: E2("Se aplica cuando los pedidos de comida y del mercado los lleven repartidores independientes de To'Latino. Hoy no se cobra ni se resta nada.", "It applies once food and market orders are carried by To'Latino independent drivers. Today nothing is charged or deducted.") };
   const abrirPaga = () => { if (!vigente) return; setPagaSel(vigente.modo); setTopeTxt(vigente.modo === "split" ? dec(vigente.topeCents / 100) : ""); };
   const guardarPaga = (m: ModoPaga): Confirmar => ({ titulo: E2(`Quién paga el viaje en ${vista.ciudad.nombre}`, `Who pays for the trip in ${vista.ciudad.nombre}`), cta: E2("Guardar", "Save"),
     sub: E2("Aplica a los pedidos que se coticen desde ahora. Los pedidos ya hechos se quedan como estaban.", "It applies to orders quoted from now on. Orders already placed stay as they were."),
@@ -176,7 +178,7 @@ export function Tarifas({ ciudades, vista, limites, paga }: { ciudades: CiudadTa
         { type: "head", eye: E2("TARIFAS · QUIÉN PAGA EL VIAJE", "RATES · WHO PAYS FOR THE TRIP"), t: vista.ciudad.nombre, onBack: () => setPagaSel(null), h1: desk ? 26 : 22,
           s: E2("En los pedidos de comida y del mercado que lleva un repartidor independiente. Al repartidor se le paga lo mismo.", "On food and market orders carried by an independent driver. The driver is paid the same.") },
         { type: "chips", k: E2("QUIÉN PAGA", "WHO PAYS"), items: (["customer", "business", "split"] as ModoPaga[]).map((m) => ({ l: MP[m].t, v: pagaSel === m ? "selected" : "filter", onClick: () => setPagaSel(m) })) },
-        { type: "note", tone: "info", icon: "info", t: MP[pagaSel].s },
+        { type: "note", tone: "info", icon: "info", t: MP[pagaSel].s }, pagaAunNo,
         ...(pagaSel === "split" ? [cajaDinero(E2, { k: E2("LO QUE CUBRE EL NEGOCIO POR VIAJE (DE $0 A $50)", "WHAT THE BUSINESS COVERS PER TRIP ($0 TO $50)"), val: topeTxt, cero: true, max: 50, help: E2("Si el viaje cuesta menos, el negocio paga solo el viaje.", "If the trip costs less, the business pays only the trip."), onChange: (v: string) => setTopeTxt(v) })] : []),
         { type: "acts", items: [{ l: E2("Guardar", "Save"), v: "action", off: pagaSel === "split" && !(centavosDe(topeTxt) <= 5000), onClick: () => setConf(guardarPaga(pagaSel)) }] },
       ]} />
@@ -337,7 +339,7 @@ export function Tarifas({ ciudades, vista, limites, paga }: { ciudades: CiudadTa
     { key: "paga", icon: "truck", t: pagaTexto(vigente.modo, vigente.topeCents), s: vigente.id ? `${MP[vigente.modo].s} · ${vigente.quien ?? "—"} · ${vigente.cuando ?? ""} · ${vigente.motivo ?? ""}` : MP[vigente.modo].s,
       tag: vigente.id ? undefined : E2("DE FÁBRICA", "DEFAULT"), tone: "neutral", chev: paga.puedeCambiar, onClick: paga.puedeCambiar ? abrirPaga : undefined },
     ...paga.historial.slice(1, 4).map((h) => ({ key: `paga-${h.id}`, compact: true, t: `${h.cuando ?? ""} · ${pagaTexto(h.modo, h.topeCents)}`, s: `${h.quien ?? "—"} · ${h.motivo ?? ""}` })),
-  ] }];
+  ] }, pagaAunNo];
   const cuerpo = (
     <div style={{ display: "grid", gridTemplateColumns: desk ? "minmax(0,1fr) 340px" : "minmax(0,1fr)", gap: 16, alignItems: "start" }}>
       <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>{TARJETAS.map(tarjeta)}{historial}</div>

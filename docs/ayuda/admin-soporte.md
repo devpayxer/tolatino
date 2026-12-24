@@ -39,7 +39,8 @@ Audiencia: equipo. Tema: equipo._
    Devolver). En un caso tuyo la pantalla no muestra «Resolver y devolver»: dice eso mismo con el candado; en Transacciones, tus operaciones salen sin
    «Devolver» y un aviso arriba lo explica.
 5. **Ligar a una operación** (1234, C-…, H-…) de esa persona o de su negocio; **Unir a otro caso** (mismo dueño); **Reabrir** un resuelto;
-   **Ocultar un mensaje** que trae datos que no se guardan.
+   **Ocultar un mensaje** que trae datos que no se guardan. Un caso resuelto enseña su resumen y la última respuesta del equipo; para volver a leer la
+   conversación y sus fotos, **Leer con motivo**: queda en la auditoría, vale 10 minutos y solo para ti. La lista dice el número y el tema de cada caso.
 6. **Un caso tuyo lo atiende otra persona del equipo.** Es tuyo si lo abrió tu cuenta (o una que To'Latino juntó con la tuya), si la operación
    ligada es tuya, o si es de un negocio tuyo: el del panel desde el que se abrió, el de la operación ligada o el de la ayuda ligada (eres su
    dueño o estás en su equipo con algo del panel en tus manos). En ese caso no lo tomas, no respondes, no dejas notas, no lo resuelves, no lo pasas
@@ -146,7 +147,8 @@ que To'Latino juntó con la tuya, o el pedido es tuyo) sale sin botones: la resu
    in Transactions › Refund). On a case of yours the screen does not show «Resolve and refund»: it says the same with a lock; in Transactions, your
    operations show no «Refund» and a notice at the top explains why.
 5. **Link to an operation** (1234, C-…, H-…) of that person or their business; **Merge into another case** (same owner); **Reopen** a resolved
-   one; **Hide a message** that carries data that is not kept.
+   one; **Hide a message** that carries data that is not kept. A resolved case shows its summary and the team's last reply; to read the conversation and its
+   photos again, **Read with a reason**: it is logged, lasts 10 minutes and only for you. The list shows each case's number and topic.
 6. **Another team member handles a case of yours.** It's yours if your account (or one To'Latino merged with yours) opened it, if the linked
    transaction is yours, or if it's about a business of yours: the one whose dashboard it was opened from, the linked transaction's or the linked
    help request's (you're its owner or on its team with part of the dashboard in your hands). Then you don't take it, reply, leave notes, resolve it,

@@ -10,11 +10,11 @@ import type { UrgAdminFila } from "@/lib/admin-urgencias";
 import type { CaidasAdmin } from "@/lib/urgencia-reclamo";
 import { useAncho } from "./Colas";
 import { useE2 } from "./idioma-admin";
-import { fechaConSigla } from "@/lib/zona";
+import { horaLugar } from "@/lib/hora-admin";
 import { useCaidas } from "./UrgenciasCaidas";
 
 const SUBS = (E2: (es: string, en: string) => string): [string, string][] => [["NEG-AUTO-34", E2("Grúas", "Towing")], ["NEG-AUTO-35", E2("Auxilio en carretera", "Roadside assistance")], ["NEG-AUTO-33", E2("Cerrajero", "Locksmith")]];
-const cuando = (iso: string, en: boolean, tz: string) => fechaConSigla(iso, !en, tz, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const cuando = (iso: string, en: boolean, tz: string) => horaLugar(iso, en, tz);
 
 export function UrgenciasAdmin({ filas, sigue, nombres, sub, nadie, caidas }: { filas: UrgAdminFila[]; sigue: string | null; nombres: Record<string, string>; sub: string | null; nadie: boolean; caidas: CaidasAdmin | null }) {
   const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";

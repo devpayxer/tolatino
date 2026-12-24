@@ -4,6 +4,7 @@ import type { PoolClient } from "pg";
 import { esSuPersona } from "./su-persona";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { avisar, avisarNegocio } from "./avisos";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { cfgSql } from "./config";
 import { db } from "./db";
 import { diasEspeciales, rangosDia, type DiasEsp, type Semana } from "./dias-especiales";
@@ -187,6 +188,7 @@ export async function apartar(userId: string, p: ApartarIn): Promise<ApartarOut>
       await c.query(`select pg_advisory_xact_lock(hashtextextended('puestos-persona:' || $1::uuid::text, 0))`, [userId]);
       const ya = (await c.query<{ id: string; numero: string }>(`select id::text, numero from puesto_apartados where user_id = $1::uuid and clave = $2::uuid`, [userId, p.clave])).rows[0];
       if (ya) return { ...ya, nuevo: false };
+      { const cb = await llaveCambiada(c, userId, p.clave, "puesto", String(p.puesto)); if (cb) return alto({ ok: false, msg: cb }); } // Seguridad · S-65
       const donde = (await c.query<{ negocio: string }>(`select business_id as negocio from mercado_puestos where id = $1::bigint`, [p.puesto])).rows[0];
       if (!donde) return alto(no("Ese puesto ya no está en el mercado.", "That stall is no longer at the market."));
       // Contra «Hoy no abrimos» y «No voy»: con el día y el puesto tomados se vuelve a mirar el calendario.
@@ -228,6 +230,7 @@ export async function apartar(userId: string, p: ApartarIn): Promise<ApartarOut>
         [p.puesto, r.id, r.ciudad, userId, p.clave, primerNombre(u.nombre).slice(0, 40) || "Cliente", s.nombre, s.lugar, d.fecha, m.abre, m.cierra, m.corte, m.responde, total, nota.nota])).rows[0]!;
       for (const it of I) await c.query(`insert into puesto_apartado_lineas (apartado_id, producto_id, city_id, nombre, detalle, por, price_cents, qty) values ($1::bigint, $2::bigint, $3, $4::jsonb, $5::jsonb, $6, $7, $8)`,
         [a.id, it.id, r.ciudad, JSON.stringify(it.nombre), JSON.stringify(it.detalle), it.por, it.cents, p.lineas.find((l) => String(l.producto) === it.id)?.q ?? 0]);
+      await cerrarLlave(c, userId, p.clave, "puesto", String(p.puesto), { numero: a.numero, ref: `puesto_apartados:${a.id}` }); // Seguridad · S-65
       return { ...a, nuevo: true };
     });
   } catch (e) {

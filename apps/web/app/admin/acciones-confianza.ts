@@ -8,13 +8,14 @@ import { revalidatePath } from "next/cache";
 import type { PoolClient } from "pg";
 import { auditar, staff, type Staff } from "@/lib/admin";
 import { colasVisibles } from "@/lib/admin-colas";
-import { aplicarSancion, avisarDecision, avisarOculto, avisarSancion, decidirApelacion, textoSiNoAplica } from "@/lib/apelaciones";
+import { aplicarSancion, avisarDecision, avisarOculto, avisarSancion, cerrarApelacionesDe, decidirApelacion, textoSiNoAplica, textoYaVolvio, tomarLoApelado } from "@/lib/apelaciones";
 import { avisarMuchos, avisar } from "@/lib/avisos";
 import type { Cola } from "@/lib/colas";
 import { tx } from "@/lib/db";
 import { olvidarReglas } from "@/lib/moderacion";
 import { cambiarConfig } from "@/lib/config";
 import { LIMITES, PARAMS, REGLAS, TIPOS_TERMINO, type Limite, type ReglaKey, leerParam } from "@/lib/moderacion-comun";
+import { MOTIVO_VOLVIO } from "@/lib/motivos-plantilla";
 import { ORDEN_SANCIONES, SANCIONES, type Sancion } from "@/lib/sanciones";
 import type { ResAdm } from "./acciones-colas";
 import { uuidONulo } from "@/lib/llave-sql";
@@ -80,6 +81,8 @@ export async function decidirRepCom(id: string, accion: "ocultar" | "mantener", 
     } else if (x.status === "hidden" && x.hidden_by === "auto" && !(await noVuelve(c, q.subject_kind, q.subject_id, E2))) { // 24 dic · lo que retiene un aviso de derechos de autor sigue oculto
       await c.query(`update ${tabla} set status = 'visible', hidden_by = null, hidden_staff_id = null, hidden_reason = null, hidden_at = null where id = $1::bigint`, [q.subject_id]);
       restaurada = true;
+      // 23 dic (ADM-4) · Si su autor la había apelado, la apelación se cierra a su favor aquí mismo (el aviso es el de abajo, com_restore).
+      await cerrarApelacionesDe(c, q.subject_kind, [q.subject_id], s.id, MOTIVO_VOLVIO.es);
     }
     const rep = (await c.query<{ quien: string }>(`update content_reports set status = $3, decided_by = $4, decided_at = now() where target_kind = $1 and target_id = $2 and status = 'open' returning reporter_user_id::text as quien`,
       [q.subject_kind, q.subject_id, accion === "ocultar" ? "actioned" : "dismissed", s.id])).rows.map((y) => y.quien);
@@ -206,6 +209,8 @@ export async function decidirApel(id: string, accion: "lifted" | "upheld", motiv
   // 30 nov (0258) · los mensajes de su propia persona, en su idioma
   let foto: string | null = null;
   const r = await tx(async (c) => {
+    // 23 dic (ADM-4) · Primero lo apelado (la cuenta, la publicación, el evento…), en el mismo orden que quien lo devuelve por otro camino: el que llega segundo espera y ve cómo quedó.
+    await tomarLoApelado(c, id);
     const q = await abrir(c, s, id, "apel");
     if (typeof q === "string") return q;
     foto = (await c.query<{ m: string | null }>(`select uuid_o_nulo(target_id)::text as m from appeals where id = $1::bigint and target_kind = 'media'`, [q.subject_id])).rows[0]?.m ?? null;
@@ -223,6 +228,7 @@ export async function decidirApel(id: string, accion: "lifted" | "upheld", motiv
     if (await (await import("@/lib/retencion-subida")).quedoRetenida(e, foto)) return E2("Esa foto no se puede publicar: quedó rechazada.", "That photo can’t be published: it was rejected.");
     // 30 nov (0258) · La base (appeals_antes) con toda la persona: cada regla con su mensaje (antes, «su propia apelación» salía como «Tú ocultaste…»).
     if (/propia apelación/.test(String(e?.message))) return E2("Es tu apelación (de tu cuenta o de una que se juntó con la tuya): la decide otra persona del equipo.", "It’s your appeal (from your account or one merged with yours): another team member decides it.");
+    if (/lo apelado ya volvió/.test(String(e?.message))) return textoYaVolvio(E2);
     if (/otra persona/.test(String(e?.message))) return E2("Tú ocultaste o sancionaste esto: la apelación la decide otra persona del equipo.", "You hid or sanctioned this: another team member decides the appeal.");
     if (/almacenamiento|revisión:|ECONN|timeout/i.test(String(e?.message))) return E2("No se pudo mover la foto en el almacén de fotos. No cambió nada: prueba otra vez en un momento.", "The photo could not be moved in the photo store. Nothing changed: try again in a moment.");
     throw e;

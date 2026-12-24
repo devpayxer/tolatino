@@ -8,7 +8,7 @@ import type { Consulta, Retencion } from "./pasarela";
    (2) Un doble toque, un corte de red o volver de la verificación del banco es el MISMO intento: conserva su llave y Stripe contesta lo que ya hizo. Nunca se retiene dos veces.
    (3) Si se retuvo y después se soltó (la reserva no se pudo guardar), volver a pagar también es otro intento.
    (4) Con otra tarjeta (u otro monto) mientras el intento anterior del mismo pago no tiene respuesta, primero se pregunta qué pasó: si quedó retenido se suelta; si no se sabe, se pide
-       esperar. Por eso la pantalla NO estrena clave tras un «no»: la clave dice de qué pago es, y de los intentos lleva la cuenta el servidor.
+       esperar. Lo mismo con lo que quedó retenido sin compra o con el banco verificando: se cancela antes de retener con la otra. Por eso la pantalla NO estrena clave tras un «no»: la clave dice de qué pago es, y de los intentos lleva la cuenta el servidor.
    Lo que cobra sin la persona delante lleva sus propias intenciones (offsession_charges, subscription_charges, leg_charges) y no pasa por aquí. */
 const EN_VUELO_S = 20; // más que lo que se espera a Stripe (15 s): antes de eso, el otro toque sigue en camino
 const BUSQUEDA_S = 120; // la búsqueda de Stripe tarda hasta ~1 min en ver lo nuevo
@@ -52,6 +52,14 @@ export async function empezarIntento(x: Pago, llave: string, m: Mirar): Promise<
       where grp = $1 and user_id = $3::uuid and status in ('enviado', 'sin_respuesta', 'revisar') and (status = 'revisar' or base_idem <> $2 or amount_cents <> $4 or destination is distinct from $5 or created_at < now() - make_interval(hours => ${HORAS_LLAVE})) order by card_attempts.id`,
     [grp, x.idem, x.usuario!.id, x.centavos, x.destino ?? null])).rows;
   for (const o of abiertos) if (!(await resolver(o, x.usuario!.id, m))) return espera;
+  // (4) Con otra tarjeta: lo que la anterior dejó retenido o verificándose se cancela antes. Quien llama tiene tomada la llave del envío: si hubiera compra, ya habría contestado con ella.
+  const otras = (await db().query<{ id: string; pi: string | null; monto: number }>(
+    `select id::text, payment_intent as pi, amount_cents as monto from card_attempts where grp = $1 and user_id = $3::uuid and status in ('retenido', 'accion') and base_idem <> $2 order by card_attempts.id`, [grp, x.idem, x.usuario!.id])).rows;
+  for (const o of otras) {
+    const st = o.pi ? (await m.intento(o.pi))?.estado : null;
+    if (!st || (st !== "canceled" && st !== "failed" && !(await m.soltar(o.pi!, { monto: o.monto, persona: x.usuario!.id })))) return espera;
+    await cerrar(o.id, st === "failed" ? "no" : "soltado", o.pi);
+  }
   const ultima = async () => (await db().query<Fila>(`select id::text, n, status as st, payment_intent as pi, meta, user_id::text as uid, amount_cents as monto, destination as destino from card_attempts where base_idem = $1 order by n desc limit 1`, [x.idem])).rows[0];
   let f = await ultima();
   if (f && f.uid !== x.usuario!.id) return espera; // la llave de otra persona nunca se usa
@@ -82,8 +90,8 @@ export async function cerrarIntento(i: Intento, r: Retencion): Promise<Retencion
   try {
     if (r.ok) await db().query(`update card_attempts set status = $2, payment_intent = $3 where id = $1::bigint and status not in ('no', 'soltado')`, [i.id, r.estado, r.pi]);
     else if (r.definitivo || NADA_SALIO.has(r.codigo)) await cerrar(i.id, "no", null);
-    // La misma llave con otros datos: esa llave ya hizo algo y no sirve más; el siguiente toque pregunta primero qué fue.
-    else await db().query(`update card_attempts set status = $2 where id = $1::bigint and status = 'enviado'`, [i.id, r.otraLlave ? "revisar" : "sin_respuesta"]);
+    // La misma llave con otros datos (también si ya había retenido: otro destino u otra comisión): esa llave ya hizo algo y no sirve más; el siguiente toque pregunta primero qué fue y lo suelta.
+    else await db().query(`update card_attempts set status = $2 where id = $1::bigint and (status = 'enviado' or ($3::boolean and status in ('retenido', 'accion')))`, [i.id, r.otraLlave ? "revisar" : "sin_respuesta", !!r.otraLlave]);
   } catch { /* queda «enviado» */ }
   return r;
 }

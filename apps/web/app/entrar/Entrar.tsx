@@ -66,6 +66,7 @@ export function Entrar({ inicial, destino = "/cuenta", lang0 = "es", bv, llaves 
   /* 9n-7 · Suspendida o baneada: con el código ya verificado, apelar aquí mismo (ficha firmada de 30 min; /api/cuenta/apelar). */
   const [apel, setApel] = useState<{ ficha: string | null; vence: string; apelacion: { numero: string; estado: "open" | "upheld" | "lifted" } | null } | null>(null);
   const [apelTxt, setApelTxt] = useState("");
+  const [susp, setSusp] = useState(false); // S-92 · la cuenta suspendida puede ver lo suyo: /entrar/suspendida
   const [apelNum, setApelNum] = useState<string | null>(null);
   const [nombre, setNombre] = useState("");
   const [apellido, setApellido] = useState("");
@@ -126,7 +127,7 @@ export function Entrar({ inicial, destino = "/cuenta", lang0 = "es", bv, llaves 
     setOcupado(true); setError(null);
     const r = await enviar("/api/cuenta/verificar", { telefono: tel, codigo });
     setOcupado(false);
-    if (!r.ok) { setApel((r.apelar as typeof apel) ?? null); return msg(r); }
+    if (!r.ok) { setApel((r.apelar as typeof apel) ?? null); setSusp(r.suspendida === true); return msg(r); }
     if (r.nombre) return despues(() => router.replace(destino)); // ya tenía cuenta: entra directo
     setPaso(2);
   }
@@ -207,10 +208,11 @@ export function Entrar({ inicial, destino = "/cuenta", lang0 = "es", bv, llaves 
               : paso === 6
                 ? { label: aCom ? E2("Entrar a Comunidad", "Go to Community") : E2("Ir a Mi cuenta", "Go to My account"), disabled: false, onClick: () => router.replace(destino) }
                 : { label: E2("Ir a Mi cuenta", "Go to My account"), disabled: false, onClick: () => router.replace("/cuenta") };
-  const alt = paso === 3 && fueraOn ? { label: E2("Seguir con ", "Continue with ") + (d?.ciudad?.name ?? ""), onClick: () => setFueraOn(false) }
+  const alt = paso === 1 && susp ? { label: E2("Ver mi cuenta", "My account"), onClick: () => router.push("/entrar/suspendida") }
+    : paso === 3 && fueraOn ? { label: E2("Seguir con ", "Continue with ") + (d?.ciudad?.name ?? ""), onClick: () => setFueraOn(false) }
     : paso === 3 || paso === 4 ? { label: E2("Saltar por ahora", "Skip for now"), onClick: () => setPaso((paso + 1) as Paso) } : undefined;
   const atras = () => {
-    if (paso === 1 && enviado) return (setEnviado(false), setCodigo(""), setApel(null), setApelTxt(""), setApelNum(null));
+    if (paso === 1 && enviado) return (setEnviado(false), setCodigo(""), setApel(null), setApelTxt(""), setApelNum(null), setSusp(false));
     if (paso === 3 && fueraOn) return setFueraOn(false);
     if (paso === 4 || paso === 5) return setPaso((paso - 1) as Paso);
     if (paso === 3 && desde3) return router.push("/");

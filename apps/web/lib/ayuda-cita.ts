@@ -444,6 +444,8 @@ export async function ayudaCitaPanel(negocio: string, numero: string): Promise<A
   // HN · Un reporte de seguridad no le llega al negocio (ni motivo, ni palabras, ni fotos, ni quién): su ficha dice lo mismo en todas las visitas del anuncio (enRevisionDelEquipo).
   const rub = rubroDe(r.cat, numero);
   if (esReservada(r.reason, rub) || (r.antes && esReservada(r.antes.reason, rub))) return null;
+  // S-73 · En la vista del equipo (solo lectura) ni lo escrito, ni lo de antes, ni las fotos: qué pasó, qué pide, cuánto y en qué va. El texto se lee en Colas, con el caso.
+  if (soloLectura()) Object.assign(r, { body: null, reply: null, resolution: null, antes: null, fotos: [] });
   const p = SIN_DINERO.has(rubroDe(r.cat, numero)) ? null : await depositoDe(r.op, { negocio });
   const retenido = /^[AM]-/.test(numero) ? (await qAcceso<{ n: number }>({ negocio }, `select coalesce(sum(coalesce(held_cents, amount_cents)), 0)::int as n from payments where operation_id = $1::bigint and status = 'held'`, [r.op])).rows[0]?.n ?? 0 : 0;
   return { ...fila(r), devolvible: devolvible(p), tarjeta: tarjetaL(p), retenido, etapa: r.etapa, tope: r.etapa === "media" ? await txAcceso({ negocio }, (c) => topeRebaja(c, r.op)) : devolvible(p) };

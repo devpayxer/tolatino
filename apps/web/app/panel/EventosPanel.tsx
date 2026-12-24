@@ -234,7 +234,7 @@ function ventaBloques(c: Ctx, e: EvtPanel): (Bloque | null)[] {
   // Compradores (nombre + inicial; nunca teléfono ni correo).
   // 6d · «Devolver» (total o por boleto, 100 %; pide la parte de Cobros): se cargan los boletos de la orden y se confirma lo que vuelve.
   const puedeDev = c.d.kind === "owner" || c.d.partes.includes("all") || c.d.partes.includes("pay");
-  const abrirDev = async (num: string) => { const L = await evtBoletosOrden(c.d.id, num).catch(() => []); const vivos = L.filter((x) => x.estado === "valid");
+  const abrirDev = async (num: string) => { const L = await evtBoletosOrden(c.d.id, num).catch(() => null); if (!L) { c.toast(E2("No se pudo cargar. Revisa tu conexión.", "Could not load. Check your connection.")); return; } const vivos = L.filter((x) => x.estado === "valid");
     c.setUi({ evDev: { num, L, sel: vivos.map((x) => x.code), k: uuid() } }); };
   const fil = (c.ui.evBuy as string) ?? "all", q = String(c.ui.evBuyQ ?? "").toLowerCase();
   const L = V.compradores.filter((b) => (fil === "mesa" ? b.mesa : fil === "extras" ? b.extras : true) && (!q || b.quien.toLowerCase().includes(q) || b.num.toLowerCase().includes(q)));
@@ -306,7 +306,7 @@ function despuesBloques(c: Ctx, e: EvtPanel): Bloque[] {
   out.push({ type: "step", t: E2("Cuántas entradas", "How many"), v: String(Fc.d.q), onM: () => Fc.set({ q: Math.max(1, Fc.d.q - 1) }), onP: () => Fc.set({ q: Math.min(10, Fc.d.q + 1) }) });
   if (V.tipos.length > 1) out.push({ type: "chips", k: E2("DE QUÉ BOLETO", "WHICH TICKET"), items: V.tipos.map((t, i) => ({ l: `${t.n}${t.quedan ? "" : E2(" · agotado", " · sold out")}`, v: (Fc.d.tipo || (i === 0 ? t.id : "")) === t.id ? "selected" : "filter", onClick: () => Fc.set({ tipo: t.id }) })) });
   out.push({ type: "acts", items: [{ l: E2("Dar cortesía", "Give comp"), icon: "plus", v: "primary", off: c.pending || Fc.d.n.trim().length < 2,
-    onClick: () => c.run(() => evtCortesia(c.d.id, e.id, { nombre: Fc.d.n, tel: Fc.d.tel, q: Fc.d.q, tipo: Fc.d.tipo || null }), Fc.d.tel ? E2("Cortesía lista. Le avisamos a su teléfono para que la reciba en To'Latino.", "Comp ready. We notify their phone so they receive it on To'Latino.") : E2("Cortesía lista. En la puerta la buscan por nombre.", "Comp ready. At the door they find it by name."), () => Fc.set({ n: "", tel: "", q: 1 })) }] } as Bloque);
+    onClick: () => c.run(() => evtCortesia(c.d.id, e.id, { nombre: Fc.d.n, tel: Fc.d.tel, q: Fc.d.q, tipo: Fc.d.tipo || null }), (r: { numero?: string; ya?: true }) => r.ya ? E2(`Esa cortesía ya estaba dada (${r.numero}). Si es otra, cambia el nombre.`, `That comp was already given (${r.numero}). If it is another one, change the name.`) : Fc.d.tel ? E2("Cortesía lista. Le avisamos a su teléfono para que la reciba en To'Latino.", "Comp ready. We notify their phone so they receive it on To'Latino.") : E2("Cortesía lista. En la puerta la buscan por nombre.", "Comp ready. At the door they find it by name."), () => Fc.set({ n: "", tel: "", q: 1 })) }] } as Bloque);
   // DEVOLUCIONES (cancelaciones del comprador y las tuyas) y TRANSFERENCIAS.
   out.push({ type: "group", k: E2(`DEVOLUCIONES · ${D.devoluciones.length}`, `REFUNDS · ${D.devoluciones.length}`) });
   out.push(D.devoluciones.length ? { type: "rows", items: D.devoluciones.map((x, i) => ({ key: `d${i}`, icon: "dollar", t: `${x.quien} · ${x.num}`, s: `${x.por === "buyer" ? E2("Canceló", "Cancelled") : E2("Devolviste", "You refunded")} ${x.boletos} ${x.boletos === 1 ? E2("boleto", "ticket") : E2("boletos", "tickets")} · ${cuando2(x.at)}`,

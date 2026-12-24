@@ -20,7 +20,7 @@ import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "..
 import { ResumenPago, SalidasDeposito } from "../../../pago/ResumenPago";
 import { useVerificacion } from "../../../pago/Verificacion";
 import { esperaAccion, inscribirmeAccion } from "./acciones";
-import { uuid } from "@/lib/uuid";
+import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 
@@ -48,7 +48,7 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
   // 4ie · Iglesias «Pedir fecha»: la fecha deseada y la franja (la oficina confirma, propone otra o dice que no hay). Nada se cobra.
   const fe = b.rubro === "fe", [fecha, setFecha] = useState<string | null>(null), [franja, setFranja] = useState<Franja | null>(null), [masFechas, setMasFechas] = useState(false);
   const [hoja, setHoja] = useState(false), [declinada, setDeclinada] = useState<string | null>(null), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false), [anotado, setAnotado] = useState(!!b.espera);
-  const clave = useRef(uuid());
+  const llave = useLlave("inscripcion", b.negocio.id, es, !!yo), clave = llave.clave; // Seguridad · S-65
   const VB = useVerificacion(es, pago?.modo, pago?.pk);
   const G = b.grupos.find((g) => g.id === grupo) ?? null, B = b.bandas.find((x) => x.id === banda) ?? null;
   const mat = b.mat, curso = s.k === "curso", resto = s.cents - (curso ? s.mat : 0);
@@ -73,10 +73,12 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
     if (!listo || ocupado) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
+    const sinLlave = await llave.lista(); if (sinLlave) { setError(llave.dice(sinLlave)); setOcupado(false); return; }
     const r = await inscribirmeAccion(b.negocio.id, {
       svc: s.id, vistoGratis: esGratis(s), visto: { total: fe ? 0 : s.cents, deposito: mat, ...(plan && cal.length ? { cuota: Math.max(primera, cuota) } : {}) }, cond: { contrato: b.contrato, salir: b.salir, inscripcion: b.inscripcion }, grupo: usaBanda ? null : grupo, banda: usaBanda ? banda : null, para, tutor, tutorV: TUTOR.v, nino: para === "hijo" ? { nombre: nNombre.trim(), edad: nEdad === "" ? null : Number(nEdad), grado: nGrado || null, escuela: b.escuela ? nEscuela.trim() || null : null, nota: nota.trim() || null } : undefined,
       nivel, equipo: s.team ? equipo.trim() : null, nota: para === "hijo" ? "" : nota, plan, sms, pm: mat ? tarjeta?.pm ?? null : null, clave: clave.current, fecha: b.fecha ? fecha : null, franja: b.fecha ? franja : null,
     }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    if (!(await llave.contesto(r, r.ok ? `/insc/${r.numero}` : null))) { setOcupado(false); return; }
     if (r.ok) { router.push(`/insc/${r.numero}${"bajo" in r && r.bajo ? "?bajo=1" : ""}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
     // 9n-4 · 3-D Secure: el banco pide confirmar → la hoja, y al confirmar se vuelve a enviar lo MISMO (la misma clave: nada se cobra dos veces).
@@ -302,6 +304,7 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
         </div>
       </div>
       {VB.hoja}
+      {llave.hoja}
       {hoja && pago && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk}
           nota={`${E2("Para tu matrícula de ", "For your ")}${usdI(mat)}${E2(". ", " fee. ")}${E2("Se retiene al enviar y se cobra al confirmar.", "Held when you send and charged on confirmation.")}`}

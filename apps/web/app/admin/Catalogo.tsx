@@ -36,7 +36,7 @@ export type DatosCatalogo = {
   tab: string; puede: boolean;
   encender?: boolean; // CA-4 · cat:encender (0523, solo Admin): encender la experiencia de una categoría y cambiar el tipo de una subcategoría
   sub?: SubExp; // A2 · la ficha «Experiencia y servicios» de una subcategoría (?s=)
-  cats?: { id: string; es: string; icon: string; op_kind: string | null; line: string | null; subs: number; off: number; negocios: number; pro: number; filtros: number; filtros_off: number }[];
+  cats?: { id: string; es: string; en: string; icon: string; op_kind: string | null; line: string | null; line_en: string | null; subs: number; off: number; negocios: number; pro: number; filtros: number; filtros_off: number }[];
   cat?: { id: string; es: string; en: string; icon: string; op_kind: string | null; line: { es: string; en: string } | null; title: string | null; capitulos: number; slug: string;
     subs: { id: string; es: string; en: string; status: string; n: number; equipo: boolean; reason: string | null; into_id: string | null; into_es: string | null; plantillas: number; apagadas: number; familia: string | null; perfil: boolean; tipo: string | null }[];
     // CA-4 · La experiencia por subcategoría (catalog_on), sus familias, sus tipos de negocio y cuántos perfiles usan una familia encendida.
@@ -340,8 +340,8 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
     cuerpo = desk ? (
       <A.DenseTable columns="minmax(0,2fr) 120px 110px 90px 60px minmax(0,1.2fr)"
         head={[{ label: E2("CATEGORÍA", "CATEGORY") }, { label: E2("CLAVE", "KEY") }, { label: E2("SUBCATEGORÍAS", "SUBCATEGORIES"), align: "right" }, { label: E2("NEGOCIOS", "BUSINESSES"), align: "right" }, { label: "PRO", align: "right" }, { label: E2("TRANSACCIÓN", "TRANSACTION") }]}
-        rows={d.cats.map((c) => ({ onClick: () => ir({ c: c.id }), cells: [{ text: c.es, sub: c.line ?? undefined, bold: true }, { text: c.id, color: "rgba(11,14,18,.6)" }, { text: String(c.subs), align: "right" }, { text: String(c.negocios), align: "right" }, { text: String(c.pro), align: "right" }, { text: tx[c.op_kind ?? ""] ?? "—" }] }))} />
-    ) : <PanelBloques bloques={[{ type: "rows", items: d.cats.map((c) => ({ key: c.id, icon: c.icon, t: c.es, s: E2(`${c.subs} subcategorías · ${c.negocios} negocios · ${c.pro} Pro`, `${c.subs} subcategories · ${c.negocios} businesses · ${c.pro} Pro`), m: c.id, chev: true, onClick: () => ir({ c: c.id }) })) }]} />;
+        rows={d.cats.map((c) => ({ onClick: () => ir({ c: c.id }), cells: [{ text: en ? c.en || c.es : c.es, sub: (en ? c.line_en || c.line : c.line) ?? undefined, bold: true }, { text: c.id, color: "rgba(11,14,18,.6)" }, { text: String(c.subs), align: "right" }, { text: String(c.negocios), align: "right" }, { text: String(c.pro), align: "right" }, { text: tx[c.op_kind ?? ""] ?? "—" }] }))} />
+    ) : <PanelBloques bloques={[{ type: "rows", items: d.cats.map((c) => ({ key: c.id, icon: c.icon, t: en ? c.en || c.es : c.es, s: E2(`${c.subs} subcategorías · ${c.negocios} negocios · ${c.pro} Pro`, `${c.subs} subcategories · ${c.negocios} businesses · ${c.pro} Pro`), m: c.id, chev: true, onClick: () => ir({ c: c.id }) })) }]} />;
   } else if (d.tab === "syn" && d.sin) {
     const s = d.sin, a = s.total ? (s.pag - 1) * s.porPagina + 1 : 0, b = Math.min(s.total, s.pag * s.porPagina);
     cuerpo = (
@@ -353,7 +353,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
         </form>
         <PanelBloques bloques={[
           { type: "note", tone: "info", icon: "search", t: E2("Lo que el vecino escribe (izquierda) se busca también como lo de la derecha. ES/EN, sin acentos. Buscar lo usa en menos de un minuto.", "What a neighbor types (left) is also searched as what’s on the right. ES/EN, no accents. Search picks it up in under a minute.") },
-          ...(d.puede ? [{ type: "acts", pt: "0", items: [{ l: E2("Agregar sinónimo", "Add synonym"), v: "action", icon: "plus", off: pend, onClick: () => setConf({ titulo: E2("Nuevo sinónimo", "New synonym"), sub: E2("Escribe: palabra → sinónimo1, sinónimo2 (ej.: pelado → corte, barberia).", "Write: word → synonym1, synonym2 (e.g.: pelado → corte, barberia)."), cta: E2("Agregar", "Add"), nota: "interna", hacer: (m) => sinAgregar(m) }) }] } as Bloque] : []),
+          ...(d.puede ? [{ type: "acts", pt: "0", items: [{ l: E2("Agregar sinónimo", "Add synonym"), v: "action", icon: "plus", off: pend, onClick: () => setConf({ titulo: E2("Nuevo sinónimo", "New synonym"), sub: E2("Escribe: palabra → sinónimo1, sinónimo2 (ej.: pelado → corte, barberia).", "Write: word → synonym1, synonym2 (e.g.: pelado → corte, barberia)."), cta: E2("Agregar", "Add"), valor: { k: E2("SINÓNIMO (PALABRA → SINÓNIMOS)", "SYNONYM (WORD → SYNONYMS)"), ini: "", max: 300 }, nota: "interna", hacer: (m, _e, v) => sinAgregar(v, m) }) }] } as Bloque] : []),
         ]} />
         {s.filas.length ? <PanelBloques bloques={[{ type: "rows", items: s.filas.map((x) => ({
           key: `${x.term}|${x.lang}`, icon: "search", ibg: !x.on ? "rgba(192,57,43,.08)" : x.equipo ? "rgba(75,55,245,.1)" : "rgba(11,14,18,.05)", ifg: !x.on ? "var(--tl-danger)" : x.equipo ? "var(--tl-action)" : "rgba(11,14,18,.6)",
@@ -381,7 +381,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
         <PanelBloques bloques={[{ type: "note", tone: "info", icon: "grid", t: E2("Globales en toda categoría: ciudad/zona y radio, abierto ahora, Pro/Free, verificado, calificación, idioma, precio, pago, acepta citas, a domicilio, ordenar por.", "Global in every category: city/area and radius, open now, Pro/Free, verified, rating, language, price, payment, takes appointments, at-home service, sort by.") },
           { type: "group", k: E2("POR CATEGORÍA · LO QUE VE EL VECINO", "BY CATEGORY · WHAT THE NEIGHBOR SEES") },
           { type: "rows", cols: desk ? "repeat(auto-fill,minmax(320px,1fr))" : undefined, items: d.cats.map((c) => ({
-            key: c.id, icon: c.icon || "grid", t: c.es, s: c.filtros ? E2(`${c.filtros} opciones${c.filtros_off ? ` · ${c.filtros_off} apagadas` : ""}`, `${c.filtros} options${c.filtros_off ? ` · ${c.filtros_off} off` : ""}`) : E2("Solo los globales", "Global only"),
+            key: c.id, icon: c.icon || "grid", t: en ? c.en || c.es : c.es, s: c.filtros ? E2(`${c.filtros} opciones${c.filtros_off ? ` · ${c.filtros_off} apagadas` : ""}`, `${c.filtros} options${c.filtros_off ? ` · ${c.filtros_off} off` : ""}`) : E2("Solo los globales", "Global only"),
             tag: c.filtros_off ? E2("EDITADO", "EDITED") : null, tone: "action", chev: true, onClick: () => ir({ f: c.id }) })) }]} />
       </>);
   } else if (d.tab === "seg" && d.seg) {

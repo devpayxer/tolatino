@@ -3,6 +3,7 @@ import { DE_SU_APARATO_SQL } from "./voto-aparato";
 import type { PoolClient } from "pg";
 import { CARA_NEG, FOTO_CUENTA } from "./foto-se-ve";
 import { db, tx } from "./db";
+import { unoPorUno } from "./uno-por-uno";
 import { centroSQL, type Punto } from "./punto";
 import { DESHACER_S, RANGO_ENCUESTA, MAX_FOTOS, diasEncuesta, pareceEmergencia, revisarPublicacion, type Borrador, type Falla } from "./comunidad-filtro";
 import { cfgSql, valor } from "./config";
@@ -289,6 +290,7 @@ async function ponerFotos(c: PoolClient, userId: string, post: string, fotos: st
 }
 
 export type Entrada = Borrador;
+const UUID_FOTO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /* AO 5b · `extra.fuente`: el enlace a la fuente de una nota de una voz de la casa (solo lo pasa lib/compa/noticias.ts; la acción de los vecinos nunca,
    y la base lo rechaza si quien publica no es una voz: com_posts_fuente_anfitrion). */
 export async function publicar(userId: string, ciudad: string, p: Entrada, extra: { fuente?: { url: string; medio: string } } = {}): Promise<Res<{ id: string; crisis: boolean; revision: number }>> {
@@ -303,6 +305,14 @@ export async function publicar(userId: string, ciudad: string, p: Entrada, extra
     // 5d · La sanción viva decide (silencio o «bloquear publicación»: hasta cuándo y por qué).
     const e = await efectoSancion(c, userId);
     if (!e.publicar) return noPuede(e, { es: "publicar", en: "post" });
+    // Seguridad · S-65
+    await unoPorUno(c, "publicar", userId);
+    const igual = (await c.query<{ id: string }>(
+      `select p.id::text from com_posts p where p.author_user_id = $1::uuid and p.created_at > now() - interval '10 minutes' and p.city_id = $2 and p.kind = $3 and p.body = $4 and p.status in ('visible', 'hidden') and p.business_id is not distinct from $5::text
+          and p.poll_options is not distinct from $6::text[] and coalesce((select array_agg(m.id order by m.id) from media m where m.owner_kind = 'com_post' and m.owner_id = p.id::text and m.status in ('visible', 'review')), '{}') = coalesce((select array_agg(x order by x) from unnest($7::uuid[]) x), '{}')
+        order by p.id desc limit 1`,
+      [userId, ciudad, p.kind, p.body.trim(), p.kind === "recomendacion" ? String(p.business) : null, p.kind === "encuesta" ? (p.opts ?? []).map((x) => x.trim()).filter(Boolean) : null, p.kind === "encuesta" ? [] : (p.fotos ?? []).map(String).filter((x) => UUID_FOTO.test(x))])).rows[0];
+    if (igual) return { ok: true as const, id: igual.id, crisis: false, ya: true as const };
     // Límite del día (día local; la mitad el primer día de la cuenta). Las borradas cuentan.
     const lim = await limiteDia(c, userId, "publicaciones");
     if (!lim.ok) return lim;
@@ -333,6 +343,7 @@ export async function publicar(userId: string, ciudad: string, p: Entrada, extra
     throw e;
   });
   if (!r.ok) return r;
+  if ("ya" in r) return { ok: true, id: r.id, crisis: false, revision: 0 };
   const { revision } = await revisarFotosCom(r.id);
   return { ok: true, id: r.id, crisis: r.crisis, revision };
 }

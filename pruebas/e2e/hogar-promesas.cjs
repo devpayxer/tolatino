@@ -70,7 +70,7 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449;
     const ficha = async () => (await OP.oficiosPublico(lp, null)).servicios, F = (await ficha()).map((x) => x.id);
     ok(NO.every((x) => !F.includes(x)), 'la ficha no trae el de cada semana, cada dos semanas, por nevada, cada tres meses ni varias veces por semana', { F, NO });
     ok(SI.every((x) => F.includes(x)) && F.includes(plan.temp), 'sí el de cada mes (dicho o sin decir) y el «por temporada» que ya existía', { F, SI });
-    const contrata = async (svc, fecha, quien = yo) => PL.empezarPlan(quien, { negocio: lp, svc, fecha, pm: PM, clave: id() }, 'pruebas');
+    const contrata = async (svc, fecha, quien = yo) => PL.empezarPlan(quien, { negocio: lp, svc, fecha, pm: PM, clave: id(), visto: { total: 14900 } }, 'pruebas');
     const op = await PL.opcionesPlan(lp, plan.mes), fecha = op?.dias[0]?.fechas[0];
     ok(!!fecha && !!(await PL.opcionesPlan(lp, tMes)) && !!(await PL.opcionesPlan(lp, plan.sinDecir)), 'el de cada mes tiene días para empezar', op);
     const cuantos = async () => (await v1(`select (select count(*) from plan_subscriptions where business_id = $1)::int as s, (select count(*) from operations where business_id = $1)::int as o`, [lp])), a0 = await cuantos();
@@ -79,7 +79,7 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449;
     ok(J(await cuantos()) === J(a0), 'no quedó ninguna suscripción ni operación', await cuantos());
     // El candado vuelve a mirar: dejó de ser de una vez al mes entre leer las opciones y contratar.
     const PLc = cargarApp('apps/web/lib/planes.ts', { ...base, 'apps/web/lib/db.ts': { ...D, tx: async (f) => { await q(`update items set svc_attrs = '{"fr":"semana"}' where id = $1::bigint`, [plan.sinDecir]); return tx(f); } } });
-    const rc = await PLc.empezarPlan(yo, { negocio: lp, svc: plan.sinDecir, fecha, pm: PM, clave: id() }, 'pruebas'); ok(!rc.ok && J(await cuantos()) === J(a0), 'si cambia mientras se contrata, tampoco', rc);
+    const rc = await PLc.empezarPlan(yo, { negocio: lp, svc: plan.sinDecir, fecha, pm: PM, clave: id(), visto: { total: 14900 } }, 'pruebas'); ok(!rc.ok && J(await cuantos()) === J(a0), 'si cambia mientras se contrata, tampoco', rc);
 
     // H-7 (0840) · quita la casa en otra pestaña justo antes de que nazca el plan.
     const PLq = cargarApp('apps/web/lib/planes.ts', { ...base, 'apps/web/lib/db.ts': { ...D, tx: (f) => tx((c) => f({ ...c, query: async (t, p) => { if (/insert into plan_subscriptions/.test(String(t))) await c.query(`update user_homes set removed_at = now(), is_default = false where id = $1`, [casa]); return c.query(t, p); } })) } });

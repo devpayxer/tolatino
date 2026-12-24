@@ -1,5 +1,6 @@
 // Prueba al revés de los guardianes de 6d: se inyecta el defecto, el guardián debe fallar; se restaura.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
+const { archivoUltimaFn } = require('../lib/ultima-fn.cjs'); // 23 dic (1167) · el caso sigue a la última definición de la función
 const fs = require('fs'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const M9 = 'packages/db/migrations/0109_boletos_comprador.sql', D = 'apps/web/lib/boletos-despues.ts', BO = 'apps/web/lib/boletos.ts', BAD = 'apps/web/lib/boletos-admin.ts',
@@ -15,12 +16,12 @@ const casos = [
   ['qrViejoNoEntra', D, "      if (x.from === userId) throw no(", "      if (false) throw no("],
   ['qrViejoNoEntra', BAD, "bol_vigente(t.id) as vig,", "t.status = 'valid' as vig,"],
   ['qrViejoNoEntra', M9, "  check (claimed_by is null or claimed_by <> from_user_id)\n", "  check (true)\n"],
-  ['qrViejoNoEntra', M9, "  if new.status = 'claimed' and old.status = 'pending' and old.expires_at <= now() then raise exception 'esa transferencia ya venció'; end if;\n", ""],
+  ['qrViejoNoEntra', archivoUltimaFn('ticket_transfers_antes'), "  if new.status = 'claimed' and old.status = 'pending' and old.expires_at <= now() then raise exception 'esa transferencia ya venció'; end if;\n", ""],
   ['qrViejoNoEntra', M9, "select 1 from ticket_transfers x where x.ticket_id = t.id and x.status = 'pending' and x.kind = 'transfer'))", "select 1 where false))"],
   // cortesiaSinDinero
   ['cortesiaSinDinero', M9, "alter table tickets add constraint tickets_cortesia_sin_dinero check (kind <> 'comp' or (price_cents = 0 and fee_cents = 0 and discount_cents = 0));", "alter table tickets add constraint tickets_cortesia_sin_dinero check (kind <> 'comp' or fee_cents = 0);"],
-  ['cortesiaSinDinero', M9, "    if new.kind = 'comp' and pm is distinct from 'none' then raise exception 'cortesia_sin_dinero: una cortesía va en una orden sin cobro'; end if;\n", ""],
-  ['cortesiaSinDinero', M9, "    if new.status = 'refunded' and old.kind = 'comp' then raise exception 'cortesia_sin_dinero: una cortesía no se devuelve, se anula'; end if;\n", ""],
+  ['cortesiaSinDinero', archivoUltimaFn('tickets_antes'), "    if new.kind = 'comp' and pm is distinct from 'none' then raise exception 'cortesia_sin_dinero: una cortesía va en una orden sin cobro'; end if;\n", ""],
+  ['cortesiaSinDinero', archivoUltimaFn('tickets_antes'), "    if new.status = 'refunded' and old.kind = 'comp' then raise exception 'cortesia_sin_dinero: una cortesía no se devuelve, se anula'; end if;\n", ""],
   ['cortesiaSinDinero', D, "         values ($1, 'tickets', $2, $3, $4, 'confirmed', $5::jsonb, 0, 0, 'none', now(), $6::uuid, $7) returning id::text`,", "         values ($1, 'tickets', $2, $3, $4, 'confirmed', $5::jsonb, 0, 0, 'app', now(), $6::uuid, $7) returning id::text`,"],
   ['cortesiaSinDinero', D, "      if (ya + q > k0.max) throw no(", "      if (false) throw no("],
   ['cortesiaSinDinero', D, "      if (sel.some((b) => b.st !== \"valid\" || b.kind !== \"paid\")) throw no(\"Uno de esos boletos ya se canceló", "      if (sel.some((b) => b.st !== \"valid\")) throw no(\"Uno de esos boletos ya se canceló"],
@@ -29,7 +30,7 @@ const casos = [
   ['listaDeEsperaEnOrden', ES, "    await c.query(`select pg_advisory_xact_lock(hashtext('espera:' || $1))`, [fecha]);\n", ""],
   ['listaDeEsperaEnOrden', BO, "  // 6d · Lo que se liberó es primero para la lista de espera (en orden); lo que nadie de la fila puede usar queda para todos.\n  await primeroLaFila(fecha);\n", ""],
   ['listaDeEsperaEnOrden', BO, "    if (h.wl && (h.st === \"expired\" || !h.vivo)) throw no(", "    if (false) throw no("],
-  ['listaDeEsperaEnOrden', M9, "  if (new.event_date_id, new.event_id, new.city_id, new.user_id, new.party, new.created_at) is distinct from (old.event_date_id, old.event_id, old.city_id, old.user_id, old.party, old.created_at) then\n    raise exception 'el lugar en la lista de espera no cambia';", "  if (new.event_date_id, new.user_id) is distinct from (old.event_date_id, old.user_id) then\n    raise exception 'la persona no cambia';"],
+  ['listaDeEsperaEnOrden', archivoUltimaFn('waitlist_antes'), "  if (new.event_date_id, new.event_id, new.city_id, new.user_id, new.party, new.created_at) is distinct from (old.event_date_id, old.event_id, old.city_id, old.user_id, old.party, old.created_at)\n     and not (fusion_en_curso(old.user_id, new.user_id) and (to_jsonb(new) - 'user_id') = (to_jsonb(old) - 'user_id')) then\n    raise exception 'el lugar en la lista de espera no cambia';", "  if (new.event_date_id, new.user_id) is distinct from (old.event_date_id, old.user_id) then\n    raise exception 'la persona no cambia';"],
   ['listaDeEsperaEnOrden', BA, '["espera", () => espera.barrerEspera()], ', ""],
   // devolucionUnaVez
   ['devolucionUnaVez', M9, "create unique index if not exists ticket_refund_lines_boleto_idx on ticket_refund_lines (ticket_id) where ticket_id is not null;", "create index if not exists ticket_refund_lines_boleto_idx on ticket_refund_lines (ticket_id) where ticket_id is not null;"],

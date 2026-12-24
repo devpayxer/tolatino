@@ -61,10 +61,10 @@ peticiones() {
   python3 "$T/app.py" "$PA" & APP=$!
   for _ in $(seq 1 50); do curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$PA/" && break; sleep 0.1; done
   BUENA=$(pide "$U/buscar?q=$M"); pide "$U/envio/$M" >/dev/null; pide "$U/eventos/recibir/$M/x?y=1" >/dev/null; pide "$U/e/$M" >/dev/null; curl -s --noproxy '*' -o /dev/null -e "https://tolatino.com/envio/$M" "$U/eventos"
-  for x in "/envio//$M" "//envio/$M" "/Envio/$M" "//teselas/16/$M.png" "/cuenta/boletos/$M" "/admin/eventos/boleto/$M" "/eventos/orden/$M/ayuda" "/n/caf%C3%A9%20uno"; do pide --path-as-is "$U$x" >/dev/null; done
+  for x in "/envio//$M" "//envio/$M" "/Envio/$M" "//teselas/16/$M.png" "/cuenta/boletos/$M" "/admin/eventos/boleto/$M" "/eventos/orden/$M/ayuda" "/api/pases/v1/passes/pass.com.zz/$M" "/api/pases/v1/devices/$M/registrations/pass.com.zz/$M" "/n/caf%C3%A9%20uno"; do pide --path-as-is "$U$x" >/dev/null; done
   for x in "/%65nvio/$M" "/envio%2F$M" "/envio%2f$M" "/%2565nvio/$M" "/x/../envio/$M" "/./envio/$M" "/envio\\$M"; do pide --path-as-is "$U$x" >/dev/null; done
   pide --request-target "http://tolatino.com/envio/$M" "$U/" >/dev/null
-  for x in "//envio/$M" "/eventos//recibir/$M" "/%65nvio/$M"; do curl -s --noproxy '*' -o /dev/null -e "https://tolatino.com$x" "$U/eventos"; done
+  for x in "//envio/$M" "/eventos//recibir/$M" "/api/pases/v1/passes/pass.com.zz/$M" "/%65nvio/$M"; do curl -s --noproxy '*' -o /dev/null -e "https://tolatino.com$x" "$U/eventos"; done
   pide "http://127.0.0.1:$PI/api/interno/x?t=$M" >/dev/null 2>&1
   kill "$APP" 2>/dev/null; wait "$APP" 2>/dev/null; APP=""
   sleep 0.3; apagar; sleep 0.5
@@ -81,14 +81,15 @@ for c in infra/pruebas/nginx-pruebas.conf infra/produccion/nginx-produccion.conf
   ok "la petición que falló queda anotada, con su ruta y su estado" "$(grep -cE '"GET /api/direcciones HTTP/1.1" 50[23] .*"https://tolatino.com/mapa" ' "$A")" 1
   ok "… y la que salió bien" "$(grep -c '"GET /buscar HTTP/1.1" 200 ' "$A")" 1
   ok "un enlace de un uso queda sin su código (la ruta y el referer)" "$(grep -c '"GET /envio/- HTTP' "$A"):$(grep -c '"GET /eventos/recibir/- HTTP' "$A"):$(grep -c '"GET /e/- HTTP' "$A"):$(grep -c '"https://tolatino.com/envio/-"' "$A")" "2:1:1:1"
-  ok "una ruta que solo se parece no se toca" "$(grep -c '"GET /eventos HTTP' "$A"):$(grep -c '"GET /n/caf%C3%A9%20uno HTTP' "$A")" "4:1"
+  ok "una ruta que solo se parece no se toca" "$(grep -c '"GET /eventos HTTP' "$A"):$(grep -c '"GET /n/caf%C3%A9%20uno HTTP' "$A")" "5:1"
   ok "con más de una barra o en mayúsculas, igual" "$(grep -cE '"GET (/envio//|//envio/|/Envio/)- HTTP' "$A")" 3
   ok "los códigos de boleto y de orden, igual" "$(grep -cE '"GET (/cuenta/boletos|/admin/eventos/boleto|/eventos/orden)/- HTTP' "$A")" 3
+  ok "los pases, sin su tipo ni su serie" "$(grep -cE '"GET /api/pases/v1/(passes|devices)/- HTTP' "$A")" 2
   ok "una ruta escrita de otra forma queda como «/-»" "$(grep -c '"GET /- HTTP' "$A")" 7
-  ok "… y el referer igual" "$(grep -cE '"GET /eventos HTTP.*"(https://tolatino.com//envio/-|https://tolatino.com/eventos//recibir/-|-)" "curl' "$A")" 3
+  ok "… y el referer igual" "$(grep -cE '"GET /eventos HTTP.*"(https://tolatino.com//envio/-|https://tolatino.com/eventos//recibir/-|https://tolatino.com/api/pases/v1/passes/-|-)" "curl' "$A")" 4
   ok "el mapa queda sin su cuadro" "$(grep -c '"GET /teselas/- HTTP' "$A")" 2
   armar "$c" control && peticiones
   ok "control: con los formatos de fábrica la marca sí sale, en los dos registros" "$([ "$(grep -c "$M" "$D/log/access.log")" -gt 3 ] && [ "$(grep -c "$M" "$D/log/error.log")" -gt 1 ] && echo si)" si
 done
 echo "$bien/$total casos"
-[ "$bien" = "$total" ] && [ "$total" = 28 ]
+[ "$bien" = "$total" ] && [ "$total" = 30 ]

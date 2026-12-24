@@ -45,10 +45,12 @@ import { diaCorto, hora, type Bi } from "@/lib/evt-comun";
 import { useAhora } from "@/lib/ahora";
 import type { Traspaso360 } from "@/lib/traspaso";
 import { useE2 } from "./idioma-admin";
+import { botonRetirar } from "./retirar-pedido";
 import { N360Confianza } from "./N360Confianza";
 
 import { tec } from "@/lib/tec";
 import { fotoFondo } from "@tolatino/ui";
+import { horaAdmin, SOLO_HORA } from "@/lib/hora-admin";
 /* 6a · Contenido › Eventos: los eventos del negocio (no los borradores) y su estado de organizador. 6j: liquidaciones y cancelaciones. */
 const LIQ_N = (E2: (a: string, b: string) => string): Record<string, string> => ({ pending: E2("PENDIENTES", "PENDING"), held: E2("RETENIDAS", "HELD"), paid: E2("PAGADAS", "PAID"), reversed: E2("AJUSTADAS", "ADJUSTED"), paying: E2("EN CAMINO", "ON THE WAY") });
 export type Evts360 = { filas: { id: string; t: Bi; st: string; hidden: boolean; pending: string | null; dia: string; h0: number; entrada: string }[]; org: { verificado: boolean; bloqueado: string | null }; puede: { aprobar: boolean; retirar: boolean }; liq: { st: string; n: number; neto: number }[]; cx: { evento: Bi; scope: string; reason: string; by: string; ordenes: number; devuelto: number; at: string }[] };
@@ -159,7 +161,7 @@ const VENDE = ["NEG-FOOD", ...VENDE_SVC, ...VENDE_RET];
 const KL = (E2: EF): Record<string, string> => ({ club: E2("Discoteca", "Nightclub"), salsa: E2("Salsa y bachata", "Salsa and bachata"), urbano: E2("Urbano", "Urban"), banda: E2("Banda y cantina", "Banda and cantina"), bar: E2("Bar", "Bar"), sport: E2("Bar deportivo", "Sports bar"), karaoke: E2("Karaoke", "Karaoke"), billar: E2("Billar", "Pool hall"), cerve: E2("Cervecería", "Brewery"), lounge: E2("Lounge", "Lounge"), show: E2("Espectáculos", "Shows"), dj: E2("DJ (por fecha)", "DJ (by date)"), promo: E2("Promotor (por fecha)", "Promoter (by date)"), salon: E2("Salón (por fecha)", "Venue (by date)") });
 export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din, oper, operK = "all", evts = null, sop, cpa, cambios = [], cats = [], dups = null, alc, alcPuede = { pausar: false, revocar: false } }: { n: Negocio360; tab: string; din?: Dinero | null; oper?: Oper360 | null; operK?: string; evts?: Evts360 | null; sop?: CasoSop[]; cpa?: CompaNegocio | null;
   traspasos?: Traspaso360[]; puestos?: PuestoAdmin[] | null; alc?: AlcNegocio | null; alcPuede?: PuedeAlc; auto?: AutoFicha360 | null;
-  cambios?: { id: string; type: string; caso: string | null }[]; cats?: { id: string; l: string }[]; dups?: ParDup[] | null }) {
+  cambios?: { id: string; type: string; caso: string | null; retira?: boolean }[]; cats?: { id: string; l: string; l_en?: string }[]; dups?: ParDup[] | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
   const bi = (x: { es: string; en?: string } | null | undefined) => (x ? (en ? x.en || x.es : x.es) : "");
@@ -174,7 +176,7 @@ export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din,
   const stL = n.estado === "susp" ? E2("SUSPENDIDO", "SUSPENDED") : n.estado === "oculto" ? E2("OCULTO", "HIDDEN") : n.estado === "cerrado" ? E2("CERRADO", "CLOSED") : n.plan === "pro" ? (n.verified ? E2("PRO · VERIFICADO", "PRO · VERIFIED") : E2("PRO · SIN SELLO", "PRO · NO BADGE")) : "FREE";
   const casosAbiertos = n.casos.filter((c) => c.status === "open");
   const cab: (Bloque | null)[] = [
-    { type: "hero", t: n.name, s: `${n.cat}${n.subs ? ` · ${n.subs}` : ""} · ${n.ciudad}`, ph: n.fotos[0]?.status === "visible" ? `url("${n.fotos[0].url}")` : "", ini: n.fotos[0]?.status === "visible" ? "" : n.name.slice(0, 1),
+    { type: "hero", t: n.name, s: `${E2(n.cat, n.cat_en || n.cat)}${n.subs ? ` · ${E2(n.subs, n.subs_en || n.subs)}` : ""} · ${n.ciudad}`, ph: n.fotos[0]?.status === "visible" ? `url("${n.fotos[0].url}")` : "", ini: n.fotos[0]?.status === "visible" ? "" : n.name.slice(0, 1),
       st: stL, stFg: malo ? "var(--tl-pro)" : "var(--tl-signal)", stDot: malo ? "var(--tl-pro)" : "var(--tl-signal)", kn: desk ? 4 : 2,
       kpis: [
         { v: n.reviews ? `${n.rating?.toFixed(1) ?? "—"} ★` : E2("Nuevo", "New"), k: E2(`${n.reviews} RESEÑAS`, `${n.reviews} REVIEWS`) },
@@ -203,6 +205,8 @@ export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din,
   const CAMBIO_N: Record<string, string> = { mergeBiz: E2("Una fusión", "A merge"), changeCategory: E2("Un cambio de categoría", "A category change"), transferOwner: E2("Una transferencia de dueño", "An owner transfer") };
   for (const c of cambios) notasEstado.push(<A.AdminNote key={`cs-${c.id}`} tone="warn" icon="lock" cta={c.caso ? E2("Ver en Colas", "See in Queues") : undefined} onCta={() => router.push(`/admin/colas?caso=${c.caso}`)}>
     {E2(`${CAMBIO_N[c.type] ?? "Un cambio sensible"} espera en Cambios sensibles (#${c.id}): lo aplica otra persona del equipo.`, `${CAMBIO_N[c.type] ?? "A sensitive change"} is waiting in Sensitive changes (#${c.id}): someone else on the team applies it.`)}</A.AdminNote>);
+  // ADM-20 · Lo que pidió esta persona, también se retira desde aquí.
+  for (const c of cambios) if (c.retira && c.caso) notasEstado.push(<PanelBloques key={`rt-${c.id}`} bloques={[{ type: "acts", items: [botonRetirar(E2, c.caso, setConf, pend)] }]} />);
   const pendiente = (t: string) => cambios.some((c) => c.type === t);
   const LIC_ST: Record<string, [string, string, string]> = { valid: [E2("Verificada", "Verified"), E2("VERIFICADA", "VERIFIED"), "signal"], review: [E2("Pide revisión", "Needs review"), E2("EN REVISIÓN", "IN REVIEW"), "action"], expired: [E2("Vencida según el registro", "Expired per the registry"), E2("VENCIDA", "EXPIRED"), "danger"], not_found: [E2("No se pudo verificar", "Couldn’t verify"), "NO", "danger"], revoked: [E2("No se pudo verificar", "Couldn’t verify"), "NO", "danger"], sin_fecha: [E2("Falta la fecha: no cuenta", "Date missing: it doesn’t count"), E2("FALTA LA FECHA", "DATE MISSING"), "danger"] };
   // Lo que se decide de una licencia desde la ficha. La que da una autoridad local (0690) no se verifica aquí: la fila lleva a su caso en Colas › Licencias (la guía, la dirección y la fecha).
@@ -266,7 +270,7 @@ export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din,
                   plantillas: [E2("El certificado venció", "The certificate expired"), E2("El negocio ya no lo ofrece", "The business no longer offers it"), E2("No se pudo comprobar", "It could not be confirmed")], nota: "interna", hacer: (m) => especialidadVerificar(n.id, x.clave, false, m) }) }
               : { label: E2("Verificar", "Verify"), variant: "secondary", onClick: () => setConf({ titulo: E2(`Verificar · ${x.es}`, `Verify · ${x.en}`), sub: E2("Compruébalo antes con su certificado o su registro oficial. Al verificarlo sale en su página y en los filtros de Auto.", "Check their certificate or official record first. Once verified it shows on their page and in the Auto filters."),
                   plantillas: [E2("Vimos su certificado vigente", "We saw their valid certificate"), E2("Está en el registro oficial", "It is in the official registry"), E2("Lo confirmó la aseguradora", "The insurer confirmed it")], nota: "interna", hacer: (m) => especialidadVerificar(n.id, x.clave, true, m) }) }] }))]} /> : null}
-        <A.AdminList label={E2("LO QUE VE EL CLIENTE", "WHAT THE CUSTOMER SEES")} rows={[campo("name", E2("Nombre", "Name"), n.name), campo("about", E2("Quiénes somos", "About us"), n.about?.es ?? "", true), { icon: "grid", title: E2("Categoría y especialidades", "Category and specialties"), sub: `${n.cat}${n.esp.actuales.length ? ` · ${n.esp.actuales.map((id) => { const o = n.esp.opciones.find((x) => x.id === id); return o ? (en ? o.en : o.es) : id; }).join(" · ")}` : ""}`,
+        <A.AdminList label={E2("LO QUE VE EL CLIENTE", "WHAT THE CUSTOMER SEES")} rows={[campo("name", E2("Nombre", "Name"), n.name), campo("about", E2("Quiénes somos", "About us"), n.about?.es ?? "", true), { icon: "grid", title: E2("Categoría y especialidades", "Category and specialties"), sub: `${E2(n.cat, n.cat_en || n.cat)}${n.esp.actuales.length ? ` · ${n.esp.actuales.map((id) => { const o = n.esp.opciones.find((x) => x.id === id); return o ? (en ? o.en : o.es) : id; }).join(" · ")}` : ""}`,
             actions: P.editar && n.status !== "merged" ? [{ label: E2("Cambiar especialidades", "Change specialties"), variant: "secondary", onClick: () => { setEspSel(n.esp.actuales); setEspQ(""); } }] : undefined }, campo("phone", E2("Teléfono", "Phone"), n.phone), campo("address", E2("Dirección", "Address"), n.address ?? ""),
           // 24 dic · Dónde cocina: de aquí salen el permiso de comida casera y que su dirección no se vea.
           ...(n.cat_id === "NEG-FOOD" ? [{ icon: "store", title: E2("Dónde cocina", "Where they cook"), sub: n.from_home ? E2("En su casa: necesita el permiso de comida casera y su dirección no sale", "At home: needs the homemade food permit and the address is not shown") : E2("En un local", "In a commercial space"),
@@ -378,7 +382,7 @@ export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din,
           <A.AdminList label={E2("ESTA NOCHE · SOLO LECTURA", "TONIGHT · READ ONLY")} rows={[{ icon: "drink", title: E2("Esta noche", "Tonight"), sub: `${n.herramientaNoche.resumen}${E2(" · tipo ", " · type ")}${kl(n.herramientaNoche.kind, KINDS_LOCAL.find((k) => k[0] === n.herramientaNoche!.kind)?.[1] ?? n.herramientaNoche.kind)}${n.herramientaNoche.forzado ? E2(" (ajustado por To’Latino)", " (adjusted by To’Latino)") : E2(" (por subcategoría)", " (by subcategory)")}` },
             ...n.herramientaNoche.semana.map((x) => ({ icon: "calendar", title: `${nocheCorta(x.fecha, !en)} · ${en ? x.artista.en || x.artista.es : x.artista.es}`, sub: [x.fijo ? E2("Se repite cada semana", "Repeats every week") : E2("Solo esa fecha", "That date only"),
               x.nota ? (en ? x.nota.en || x.nota.es : x.nota.es) : "", x.evento ? E2("con evento", "with event") : "", x.abre ? "" : E2("ese día no abre", "closed that day")].filter(Boolean).join(" · ") })),
-            ...n.herramientaNoche.hist.map((p) => ({ icon: "clock", title: p.t, sub: `${new Date(p.at).toLocaleString(en ? "en-US" : "es-US", { weekday: "short", hour: "numeric", minute: "2-digit" })} · ${p.quien ?? "—"}` }))]} />
+            ...n.herramientaNoche.hist.map((p) => ({ icon: "clock", title: p.t, sub: `${horaAdmin(p.at, en, { ...SOLO_HORA, weekday: "short" })} · ${p.quien ?? "—"}` }))]} />
         </> : null}
         {n.tipoNegocio ? <PanelBloques bloques={[{ type: "chips", k: E2("TIPO DE NEGOCIO · DECIDE SU HERRAMIENTA, LA PESTAÑA Y EL BOTÓN", "BUSINESS TYPE · SETS THEIR TOOL, THE TAB AND THE BUTTON"), items: [
           { l: `${E2("Por subcategoría", "By subcategory")} · ${bi(n.tipoNegocio.deSubsNombre)}`, v: n.tipoNegocio.forzado ? "filter" : "selected",
@@ -592,7 +596,7 @@ export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din,
     if (P.editar && ["active", "temp_closed", "hidden", "suspended"].includes(n.status)) {
       if (!pendiente("changeCategory")) acts.push({ l: E2("Cambiar categoría", "Change category"), icon: "grid", onClick: () => setConf({ titulo: E2(`Cambiar la categoría de ${n.name}`, `Change the category of ${n.name}`), cta: E2("Enviar a la cola", "Send to queue"),
         sub: E2("Cambian sus módulos en la página, sus filtros y «lo que importa» en reseñas; el dueño vuelve a elegir sus subcategorías. Entra a Cambios sensibles; otra persona lo aprueba.", "Its page modules, filters and “what matters” in reviews change; the owner picks subcategories again. It goes to Sensitive changes; someone else approves it."),
-        elegir: { label: E2("CATEGORÍA NUEVA", "NEW CATEGORY"), items: cats.filter((c) => c.id !== n.cat_id).map((c) => ({ k: c.id, l: c.l })) },
+        elegir: { label: E2("CATEGORÍA NUEVA", "NEW CATEGORY"), items: cats.filter((c) => c.id !== n.cat_id).map((c) => ({ k: c.id, l: E2(c.l, c.l_en ?? c.l) })) },
         plantillas: [E2("Lo publicaron en la categoría equivocada", "Posted in the wrong category"), E2("El dueño lo pidió por Soporte", "The owner asked through Support"), E2("Cambió lo que vende", "What it sells changed")], nota: "interna", hacer: (m, e) => pedirCategoria(n.id, e ?? "", m) }) });
       if (!pendiente("transferOwner")) acts.push({ l: E2("Transferir dueño", "Transfer owner"), icon: "users", onClick: () => setConf({ titulo: E2(`Transferir ${n.name}`, `Transfer ${n.name}`), cta: E2("Enviar a la cola", "Send to queue"),
         sub: E2("El nuevo dueño necesita una cuenta de To’Latino con el teléfono verificado. Entra a Cambios sensibles; otra persona del equipo lo aprueba (si ya tiene dueño, un Admin).", "The new owner needs a To’Latino account with a verified phone. It goes to Sensitive changes; someone else on the team approves it (an Admin if it already has an owner)."),

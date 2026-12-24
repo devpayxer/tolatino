@@ -41,6 +41,7 @@ Audiencia: vecino. Tema: pedidos._
 | El banco pide confirmar al renovar algo que no ves en la app (Pro, la renta de herramientas al recogerla) | Pro: te llega el aviso con el enlace a la hoja. La renta: el depósito y la renta se cobran al recogerla, sin ti en la app; si tu banco pide confirmar alguno de los dos, te llega el aviso con el enlace a la hoja (el depósito sigue retenido mientras confirmas la renta). Si no lo confirmas, no se cobra nada y te pedimos cambiar la tarjeta. |
 | Tu banco no confirma (o cierras sin confirmar) | No hay pedido ni cobro: prueba con otra tarjeta. |
 | Se envía dos veces el mismo pedido (doble toque) | Una sola retención: cada intento tiene su clave. |
+| Se fue la señal al enviar, cerraste la app o la abriste en otro teléfono | Al volver, si sí quedó hecho, sale **«Ya lo pediste»** con su número: **Ver lo que pediste** te lleva ahí y **Hacer otro** empieza uno nuevo. Nunca se cobra otra vez sin que lo pidas. Vale para pedidos, mercado, apartados, rentas, planes, Mandao, viajes, fiestas, citas, noches, eventos privados e inscripciones. |
 | El banco rechaza una tarjeta que acabas de guardar | Sigue en tu lista, pero no queda elegida para la próxima vez hasta que pague algo. La puedes quitar en Mi cuenta. |
 | Cambias de tarjeta después de un rechazo | Es un intento nuevo con la otra tarjeta, sin salir de la pantalla. |
 | Vuelves a probar con la misma tarjeta (ya tiene fondos, o la activaste) | También es un intento nuevo: se le vuelve a preguntar a tu banco. |
@@ -52,6 +53,7 @@ Audiencia: vecino. Tema: pedidos._
 | To'Latino retiene los pagos al negocio | Cobros lo dice con el motivo; no se pierde nada. |
 | Devolución mayor a lo que queda | No deja: «Puedes devolver hasta $X». |
 | Stripe no contesta al devolver | La devolución queda **en camino** y se termina sola en unos minutos con la misma llave (nunca sale dos veces): «Stripe no contestó… no la repitas». Si Stripe dice que no, queda fallida y se puede intentar otra vez. |
+| Vuelves a abrir la hoja de devolver y la última sí había salido | El primer toque te lo dice con su hora y no devuelve nada; si quieres devolver otra parte, toca otra vez. |
 | Otra devolución de ese cobro va en camino | Espera a que termine: «Hay una devolución de $X en camino para este cobro». |
 | El pago seguro se está cargando | La hoja dice «Cargando el pago seguro…» y el botón queda apagado hasta que los campos están listos. |
 | El pago seguro no carga (sin conexión, o tarda más de 10 segundos) | «No se pudo cargar el pago seguro. Revisa tu conexión y vuelve a intentarlo.» con **Reintentar**. Nunca queda una caja vacía sin explicación. |
@@ -62,7 +64,13 @@ Audiencia: vecino. Tema: pedidos._
 quita en 1 a 5 días.
 **¿Dónde veo mis tarjetas?** En la hoja «Método de pago» al pagar y en **Mi cuenta › Ajustes › Pagos**; la última que pagó queda como predeterminada.
 **¿Cómo quito una tarjeta?** En **Mi cuenta › Ajustes › Pagos**, toca **Quitar** y confirma. Deja de salir al pagar; lo que ya pagaste no cambia y las
-devoluciones siguen llegando a esa tarjeta. La que paga el Pro de tu negocio se cambia primero en el panel.
+devoluciones siguen llegando a esa tarjeta. Si todavía paga algo, la hoja te lo dice y te deja usar otra en su lugar.
+**¿Por qué no me deja quitar una tarjeta?** Porque algo que sigue en pie se paga con ella: el Pro de tu negocio, un plan del hogar, una renta, un
+patrocinio que se renueva o un Mandao de cada semana. La hoja dice cada cosa, con su enlace. Toca **Usar otra tarjeta** y elige una guardada o agrega
+otra: todo pasa a esa y la primera se quita. Ese día no se cobra nada. Lo que está en curso (un Mandao en camino, dinero retenido o un cobro que espera
+a tu banco) no se puede cambiar: la tarjeta se podrá quitar cuando termine.
+**Pago el Pro de un negocio al que ya no entro, ¿cómo lo dejo?** En la misma hoja, toca **Dejar de pagarlo**. Lo ya pagado sigue hasta su fecha y
+avisamos al negocio. Un patrocinio también se suelta con **Apagar la renovación**, y un Mandao de cada semana con **Terminar la repetición**.
 **¿Cuándo le llega el dinero al negocio?** Cada martes, lo cobrado de lunes a domingo.
 **¿Por qué mi banco me pidió confirmar al pagar el depósito de mi cita?** Algunos bancos piden confirmar cualquier pago en línea (3-D Secure). Confírmalo en la hoja y la cita sale con ese mismo depósito; si no lo confirmas, no hay cita ni cobro.
 
@@ -111,6 +119,7 @@ devoluciones siguen llegando a esa tarjeta. La que paga el Pro de tu negocio se 
 | The bank asks to confirm when renewing something you don't see in the app (Pro, tool rental at pickup) | Pro: you get the notice with the link to the sheet. The rental: the deposit and the rent are charged at pickup, without you in the app; if your bank asks to confirm either one, you get the notice with the link to the sheet (the deposit stays held while you confirm the rent). If you do not confirm it, nothing is charged and we ask you to change the card. |
 | Your bank doesn't confirm (or you close without confirming) | There is no order and no charge: try another card. |
 | The same order is sent twice (double tap) | Only one hold: each attempt has its own key. |
+| The signal dropped while sending, you closed the app or opened it on another phone | When you come back, if it did go through, **«You already placed it»** shows with its number: **See what you placed** takes you there and **Make another** starts a new one. You are never charged again without asking. It covers orders, market, holds, rentals, plans, Mandao, rides, parties, appointments, nights out, private events and enrollments. |
 | You removed the card on another screen while the payment screen was open | “That card is no longer saved: choose another.” Nothing is charged or held, and what you had on hold stays the same. |
 | A plan, a rental or something that repeats has a card you removed | It isn’t charged: it goes the same way as a declined card and we ask you to add another. |
 | The bank declines a card you just saved | It stays on your list, but it is not selected next time until it pays for something. You can remove it in My account. |
@@ -122,6 +131,7 @@ devoluciones siguen llegando a esa tarjeta. La que paga el Pro de tu negocio se 
 | Stripe asks the business for one more piece of information | Payouts says «Stripe needs one more piece of information» with «Complete in Stripe». |
 | To'Latino holds payouts to the business | Payouts says so with the reason; nothing is lost. |
 | Refund larger than what remains | It doesn't allow it: «You can refund up to $X». |
+| You reopen the refund sheet and the last one did go out | The first tap tells you so, with its time, and refunds nothing; to refund another part, tap again. |
 | Stripe does not answer a refund | The refund stays **on its way** and finishes by itself in a few minutes with the same key (it never goes out twice): «Stripe did not answer… do not repeat it». If Stripe says no, it is marked failed and can be tried again. |
 | Another refund of that charge is on its way | Wait for it to finish: «A $X refund is on its way for this charge». |
 | Secure payment is loading | The sheet says «Loading secure payment…» and the button stays off until the fields are ready. |
@@ -132,7 +142,13 @@ devoluciones siguen llegando a esa tarjeta. La que paga el Pro de tu negocio se 
 **Why do I see a charge if the order didn't happen?** It is a hold, not a charge: it is released in full and your bank removes it in 1 to 5 days.
 **Where do I see my cards?** In the «Payment method» sheet when you pay and in **My account › Settings › Payments**; the last one that paid stays as the default.
 **How do I remove a card?** In **My account › Settings › Payments**, tap **Remove** and confirm. It stops showing when you pay; what you already paid
-doesn't change and refunds keep arriving on that card. The card that pays for your business's Pro is changed first in the dashboard.
+doesn't change and refunds keep arriving on that card. If it still pays for something, the sheet tells you and lets you use another one instead.
+**Why can't I remove a card?** Because something still active is paid with it: your business's Pro, a home plan, a rental, a sponsorship that renews or a
+weekly Mandao. The sheet lists each one, with its link. Tap **Use another card** and pick a saved one or add another: everything moves to that one and the
+first is removed. Nothing is charged that day. What is in progress (a Mandao on its way, money on hold or a charge waiting for your bank) can't be
+changed: you can remove the card once it finishes.
+**I pay for the Pro of a business I no longer have access to. How do I stop?** On the same sheet, tap **Stop paying for it**. What is already paid stays
+until its date and we notify the business. A sponsorship can also be let go with **Turn off renewal**, and a weekly Mandao with **End the repeat**.
 **When does the money reach the business?** Every Tuesday, what was charged from Monday to Sunday.
 **Why did my bank ask me to confirm when I paid my booking deposit?** Some banks ask to confirm any online payment (3D Secure). Confirm it in the
 sheet and the booking goes through with that same deposit; if you don't confirm it, there is no booking and no charge.
