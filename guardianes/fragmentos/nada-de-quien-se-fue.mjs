@@ -5,11 +5,12 @@
 //   (3) resolverLoSuyo pide Hoy, y Cobros si hay dinero; con una devolución que no salió, la persona no se quita; lo cobrado por una silla se cancela siempre;
 //   (4) sin decir quién la atiende no se confirma, no se acepta otra hora, no se «pasa» ni se propone hora;
 //   (5) el aviso al cliente y la devolución salen de cita_relevos, en el barrido, y se reclaman antes de mandar;
-//   (6) quien es dueño no puede salirse.
+//   (6) quien es dueño no puede salirse;
+//   (7) el panel abierto de quien se fue se cierra en el momento.
 // Al revés: pruebas/alreves/alrevesNadaDeQuienSeFue.cjs. Lo que pasa de verdad: pruebas/e2e/equipo-quitar.cjs.
 const G = "nadaDeQuienSeFue";
 export const NOMBRE = G;
-const MIG = "packages/db/migrations/", L = "apps/web/lib/", S = `${L}equipo-salida.ts`, R = `${L}citas-relevo.ts`, N = `${L}citas-negocio.ts`, F = `${L}citas-flujo.ts`, B = `${L}barrido.ts`, A = "apps/web/app/panel/acciones-equipo.ts";
+const MIG = "packages/db/migrations/", L = "apps/web/lib/", S = `${L}equipo-salida.ts`, R = `${L}citas-relevo.ts`, N = `${L}citas-negocio.ts`, F = `${L}citas-flujo.ts`, B = `${L}barrido.ts`, A = "apps/web/app/panel/acciones-equipo.ts", V = `${L}panel-vivo.ts`, W = "apps/web/app/panel/EnVivo.tsx";
 const u = (t) => t.replace(/\s+/g, " ");
 export function nadaDeQuienSeFue({ existsSync, falla, sinComent, archivos, readFileSync }) {
   for (const f of [S, R, N, F, B, A]) if (!existsSync(f)) return falla(G, f, 0, "no existe");
@@ -29,6 +30,11 @@ export function nadaDeQuienSeFue({ existsSync, falla, sinComent, archivos, readF
   for (const [re, m] of [[/create trigger business_members_suelta after update of status on business_members for each row when \(new\.status = 'removed' and old\.status is distinct from 'removed'\) execute function equipo_suelta_lo_suyo\(\)/, "el disparador de quien sale del equipo"],
     [/create trigger operations_cita_quien before insert or update of member_id, status on operations for each row when \(new\.kind = 'appointment' and new\.member_id is not null and new\.status in \('pending', 'change_proposed', 'confirmed'\)\)/, "el disparador de la cita con quien está"]]) if (!re.test(todo)) falla(G, fs, 0, `falta ${m}`);
   for (const f of migs) if (f > `${MIG}1245_` && /drop trigger (?:if exists )?(?:business_members_suelta|operations_cita_quien)(?![\s\S]*create trigger (?:business_members_suelta|operations_cita_quien))/.test(sql(f))) falla(G, f, 0, "quita el disparador que suelta lo de quien se fue");
+  // (7) su panel abierto se cierra en el momento
+  if (!/create trigger business_members_panel_vivo after update of status, panel_access, hidden_by_admin on business_members/.test(todo)) falla(G, fs, 0, "los paneles abiertos se enteran de que cambió el equipo");
+  for (const f of [V, W]) if (!existsSync(f)) return falla(G, f, 0, "no existe");
+  if (!u(sinComent(V)).includes('f(esParte(parte) ? parte : null)')) falla(G, V, 0, "el aviso «equipo» hace que cada panel vuelva a mirar su acceso");
+  if (!/if \(ev === "cerrada"\) \{ morir\(\); refrescar\(T\.router\); return; \}/.test(u(sinComent(W)))) falla(G, W, 0, "al perder el acceso la pantalla se vuelve a pedir: no sigue enseñando lo del negocio");
   // (2)
   const a = u(sinComent(A)), q = fn(a, "export async function equipoQuitar("), sa = fn(a, "export async function equipoSalir("), re = fn(a, "async function resolver(");
   pide(q, A, [[/if \(t && t\.citas \+ t\.empezadas > 0\) \{ const q = await resolver\(/, "equipoQuitar: con citas a su nombre, primero se decide qué pasa con ellas"], [/pg_advisory_xact_lock\(hashtext\('cita:' \|\| \$1\)\)`, \[a\.negocio\.id\]\); exige\(await puedeTocar\(/, "equipoQuitar: el candado de las citas va antes que la fila"], ['await retirar(c, a, m.id, "owner");', "equipoQuitar: sale por «retirar»"]]);

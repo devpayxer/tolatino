@@ -23,6 +23,9 @@ const casos = [
   [F, '    if (await porAsignar(c, o)) return SIN_QUIEN;\n', '', 'no se acepta otra hora'],
   [R, 'await aQuien(c, o, true), p = q.L.find', 'await aQuien(c, { ...o, det: {} }, true), p = q.L.find', 'relevar mira quién puede'],
   [R, 'set avisado_at = now() where operation_id = $1::bigint and avisado_at is null and', 'set avisado_at = avisado_at where operation_id = $1::bigint and', 'se reclama antes'],
+  ['apps/web/app/panel/EnVivo.tsx', '{ morir(); refrescar(T.router); return; }', '{ morir(); return; }', 'no sigue enseñando'],
+  ['apps/web/lib/panel-vivo.ts', 'f(esParte(parte) ? parte : null)', 'f(parte as ParteViva)', 'vuelva a mirar su acceso'],
+  [M, 'after update of status, panel_access, hidden_by_admin on', 'after update of status on', 'paneles abiertos se enteran'],
   [B, '["relevos", async', '["relevosNo", async', 'el barrido manda'],
 ];
 let bien = 0;

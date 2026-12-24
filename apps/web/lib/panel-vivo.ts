@@ -27,8 +27,9 @@ async function conectar(): Promise<void> {
     try {
       c.on("notification", (m) => {
         const [negocio, parte, mas] = m.channel === "panel" ? (m.payload ?? "").split("|") : [];
-        if (!negocio || !parte || mas !== undefined || !esParte(parte)) return;
-        for (const f of subs.get(negocio) ?? []) { try { f(parte); } catch { /* una pantalla cerrada no rompe a las demás */ } }
+        // «equipo» (1245): cambió quién está o qué puede hacer; cada panel vuelve a mirar su acceso, y el de quien se fue se cierra.
+        if (!negocio || !parte || mas !== undefined || !(esParte(parte) || parte === "equipo")) return;
+        for (const f of subs.get(negocio) ?? []) { try { f(esParte(parte) ? parte : null); } catch { /* una pantalla cerrada no rompe a las demás */ } }
       });
       const caer = () => { if (cliente !== c) return; cliente = null; perdidos = true; c.end().catch(() => undefined); if (subs.size) setTimeout(() => void conectar(), espera = Math.min(espera * 2, 30000)); };
       c.on("error", caer); c.on("end", caer);

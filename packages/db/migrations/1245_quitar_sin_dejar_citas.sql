@@ -3,6 +3,7 @@
 --   cita_relevos            cada vez que una cita viva cambia de persona o queda por asignar: de quién era, a quién pasó, por qué, si hay que devolver lo cobrado por su silla y si
 --                           ya se le dijo al cliente. El aviso y la devolución salen de aquí: ninguna vía se los salta.
 --   equipo_suelta_lo_suyo   al pasar a «removed», venga de donde venga: sus citas vivas quedan por asignar, sus propuestas de hora abiertas se cierran y sus conversaciones se sueltan.
+--   equipo_panel_vivo       los paneles abiertos se enteran en el momento de que cambió el equipo.
 --   cita_con_quien_esta     una cita viva no se pone a nombre de quien no está activo en ese negocio, ni se confirma con alguien que ya no está.
 -- compatible: solo agrega. La app de antes no pone citas a nombre de quien no está (elige entre los activos), y lee una cita sin persona como hoy lee las que no tienen.
 begin;
@@ -58,6 +59,13 @@ end $$;
 revoke execute on function equipo_suelta_lo_suyo() from public;
 drop trigger if exists business_members_suelta on business_members;
 create trigger business_members_suelta after update of status on business_members for each row when (new.status = 'removed' and old.status is distinct from 'removed') execute function equipo_suelta_lo_suyo();
+
+/* Si cambia quién está en el equipo o qué puede hacer, los paneles abiertos de ese negocio lo saben en el momento: el de quien se fue se cierra (/api/panel/vivo vuelve a mirar el acceso). */
+create or replace function equipo_panel_vivo() returns trigger language plpgsql set search_path = public, pg_temp as $$
+begin perform pg_notify('panel', new.business_id || '|equipo'); return null; end $$;
+drop trigger if exists business_members_panel_vivo on business_members;
+create trigger business_members_panel_vivo after update of status, panel_access, hidden_by_admin on business_members for each row
+  when (new.status is distinct from old.status or new.panel_access is distinct from old.panel_access or new.hidden_by_admin is distinct from old.hidden_by_admin) execute function equipo_panel_vivo();
 
 /* Una cita viva, solo con quien está. Mira cuando se pone la persona o cuando la cita pasa a confirmada; lo demás de una cita vieja no se frena. */
 create or replace function cita_con_quien_esta() returns trigger language plpgsql set search_path = public, pg_temp as $$

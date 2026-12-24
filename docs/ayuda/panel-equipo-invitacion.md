@@ -14,7 +14,7 @@ _Pantallas: Panel › Tu página › Equipo (`/panel/{negocio}/pagina/equipo`) y
 - **Reenviar o cancelar:** en «Invitaciones sin aceptar», abre la persona: «Reenviar SMS» o «Cancelar invitación». Un reenvío trae un enlace nuevo.
 - **Aceptar (quien recibe):** abre el enlace del SMS › revisa a qué negocio y como qué entras › sube tu foto, escribe tus palabras y elige tus
   idiomas › «Aceptar y entrar al equipo».
-- **Quitar a alguien:** Equipo › la persona › «Quitar del equipo». Su licencia se retira con ella. Nada se borra: queda en el historial.
+- **Quitar a alguien:** Equipo › la persona › «Quitar del equipo». Si tiene citas, primero eliges qué hacer con ellas. Su licencia se retira con ella. Nada se borra: queda en el historial.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -52,7 +52,7 @@ _Pantallas: Panel › Tu página › Equipo (`/panel/{negocio}/pagina/equipo`) y
 - **Resend or cancel:** under «Invites not accepted», open the person: «Resend SMS» or «Cancel invite». A resend brings a new link.
 - **Accept (the person invited):** open the link in the SMS › check which business and as what you join › add your photo, write your words and pick
   your languages › «Accept and join the team».
-- **Remove someone:** Team › the person › «Remove from team». Their license goes with them. Nothing is deleted: it stays in the history.
+- **Remove someone:** Team › the person › «Remove from team». If they have bookings, you first choose what to do with them. Their license goes with them. Nothing is deleted: it stays in the history.
 
 ### What happens in each case
 | Case | What happens |
