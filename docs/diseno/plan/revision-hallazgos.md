@@ -918,3 +918,67 @@ El aviso dice «cuando la cierre, te devolvemos solos lo que falte»; la página
 Causa: `Estado.tsx:79` y `:231`. La ayuda dice 3 a 5.
 
 **Comprobación:** Visto en cuatro citas. Cierto.
+
+## S-86, rentas que se devuelven tarde, repetido (24 dic, copia local limpia de `de9ca4afc`)
+
+Pasa: en 14 rentas (teléfono ES, computadora EN) no se vio ningún cobro doble ni de más. Se probó «Ya la devolví» con foto, la cuenta aceptada, discutida y sin respuesta (el recordatorio no sale de noche), los días que no coinciden, el daño aceptado, discutido y sin respuesta, «No me la han devuelto», el negocio que no contesta en 48 horas, el perdón, la retención perdida, una disputa abierta, sin depósito con tarjeta rechazada y con confirmación del banco, un vehículo con millas, el doble toque, y el negocio y el equipo a la vez. Los plazos se adelantaron en la base. No se probó: la renovación semanal de la retención, un vehículo con depósito, ni que el banco no confirme.
+
+### REN-1 · El negocio dice «No me la han devuelto» y el cliente ya no puede decir que la devolvió · se nota
+
+Pasos: renta pasada de día; el negocio toca «No me la han devuelto» antes de que el cliente diga nada. La página del cliente dice «El negocio dice que no se la has devuelto» y ya no tiene «Ya la devolví»: solo Llamar, Ayuda y Mensaje. Pierde dónde poner su foto justo cuando la necesita. Causa: `RentaEstado.tsx:163` (`!r.revisa`); el servidor (`rentaVolvi`) sí la aceptaría.
+
+**Comprobación:** Visto dos veces (ES y EN). Cierto; el otro modelo la pondría en «frena abrir».
+
+### REN-2 · Si la tarjeta falla al cobrar los días tarde, el negocio no se entera · se nota
+
+Pasos: renta sin depósito, tarjeta rechazada, el cliente acepta la cuenta. El último aviso del negocio es «aceptó los días tarde ($89)». Su renta dice «no se cobró nada por la app», sin el monto ni que se arregla en el local. El cliente sí recibe el aviso. Causa: `falloRenta` (`lib/rentas.ts:991-996`) avisa al negocio solo si falló la confirmación del banco.
+
+**Comprobación:** Visto dos veces. Cierto.
+
+### REN-3 · «se cobraron $50 más» cuando los $50 son del depósito · se nota
+
+El cliente lee «El depósito se usó completo. Llegó 3 días tarde: se cobraron $50 más», que suena a $100. Se cobraron $50. Causa: `RentaEstado.tsx:82` no mira si hay depósito.
+
+**Comprobación:** Visto en cuatro rentas (ES y EN). Cierto.
+
+### REN-4 · Una herramienta que no volvió dice «DEVUELTA · Gracias» · se nota
+
+El equipo cierra con «No volvió». El cliente ve «DEVUELTA · Gracias» encima de «la herramienta no volvió», y un aviso «Devuelta» que dice que se descontó «por los días tarde». Causa: `RentaEstado.tsx:116` y el título fijo de `renta_devuelta`.
+
+**Comprobación:** Visto dos veces (ES y EN). Cierto.
+
+### REN-5 · «Un día más» cobra y la renta sigue pasada de día · se nota
+
+Pasos: el 24, con la renta vencida el 21, tocar «Un día más». Cobra $40 y contesta «Listo: la devuelves el martes 22 de dic», con «SE PASÓ EL DÍA» debajo. Nada avisa antes. El día pagado sí resta uno de los tarde. Causa: `RentaEstado.tsx:125` suma un día a la fecha vencida.
+
+**Comprobación:** Visto dos veces (ES y EN). Cierto.
+
+### REN-6 · Al decir «No estoy de acuerdo» desaparece lo que se discute · se nota
+
+El cliente deja de ver el monto, la foto y la nota del daño mientras el equipo decide, y no se le pide ninguna razón. Si el caso llega al equipo por silencio, sí los sigue viendo. Causa: `RentaEstado.tsx:165` y `:179`.
+
+**Comprobación:** Visto dos veces con el daño y una con los días tarde. Cierto.
+
+### REN-7 · «La diferencia ($20) la decide To'Latino» y nadie la decide · se nota
+
+Pasos: los dos dicen días distintos y además hay un daño que llena el tope. El panel promete que el equipo decide la diferencia; al mandar queda en $0 y no va a nadie. Otra vez prometió $30 y salieron $25. Causa: `Rentas.tsx:91` y `:123` no restan el daño; `lib/rentas.ts:1333` sí.
+
+**Comprobación:** Visto dos veces. Cierto.
+
+### REN-8 · Una renta sin depósito habla del depósito · se nota
+
+«Cómo se cobra» dice «se libera el depósito» y «la milla de más se descuenta del depósito». Al volver con 850 millas de más, el panel pide al negocio «Descuéntalas del depósito» ($297.50) y no hay botón ni depósito. Causa: `Rentar.tsx:54` y `:63`, `Rentas.tsx:114`. El negocio sí puede poner depósito $0.
+
+**Comprobación:** El formulario, visto dos veces (ES y EN); el panel, una. Cierto.
+
+### REN-9 · El caso no dice que hay una disputa del banco · se nota
+
+Con una disputa abierta, la cuenta va al equipo en vez de cobrarse sola. En «Rentas por decidir» solo se lee «No contestó». Causa: `lib/admin-colas.ts:457-469` no consulta las disputas.
+
+**Comprobación:** Visto una vez; el código lo explica. Cierto.
+
+### REN-10 · Con la retención perdida, el panel dice que no se cobró y que se cobrará · menor
+
+«No se descontó nada» y, debajo, «aprobado, $55. Se cobra cuando todo quede resuelto». Causa: `Rentas.tsx:144` y `:159`.
+
+**Comprobación:** Visto una vez; el código lo explica. Cierto.
