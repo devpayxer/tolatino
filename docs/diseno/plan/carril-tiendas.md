@@ -32,6 +32,11 @@ el commit. El OK guarda el total visto y la fecha, con la comparación de `monto
 (`lib/apartados-encargo.ts`): las consultas de siempre excluyen la marca, no toca existencias, no vence por «no pasar a recoger» con la ropa en la tienda, y
 nunca enseña un total de $0. Hasta ese commit no se abre `lib/mercado.ts`.
 
+**Aviso de Productos (24 dic, 07:14 UTC; sin comprobar por este carril):** ya está en `claude/carril-comercio-mer0` @ `74be6a223`, todavía no en `main`. `pesarUna` vive en
+`apps/web/lib/pesar.ts` y exige quién es el actor de la foto. El OK atado al total: `mirarYAprobar` y `aprobarPeso` en `lib/mercado.ts` (guardan `approved_total`; corregir
+lo ya mandado anula el OK). Guardianes: `mercado-cobra-lo-visto` y `foto-puesta-una-vez`. «Lo vivo» 2 sigue fuera de `main`: Productos avisa. Al retomar, se
+empieza cuando MER-0 esté en `main`.
+
 ### Si el cliente no contesta y la ropa ya está en la tienda
 Recomendación:
 1. El silencio nunca es un sí: no se lava ni se cobra.
