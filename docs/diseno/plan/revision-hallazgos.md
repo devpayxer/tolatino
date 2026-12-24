@@ -1294,3 +1294,10 @@ Es lo que se va a subir. **Arreglados aquí:**
 - **Seguridad · S-95 y Seguridad · S-98:** repetidos; el resultado va aparte.
 
 **Siguen igual en este commit:** BEL-5 (quitar a alguien no dice que tiene una cita, que queda confirmada a su nombre), BEL-9 y BEL-10. **Sin mirar aquí:** BEL-4, AUT-61 y AUT-85.
+
+## Repetido sobre Comida 2 `22081b8f5` (24 dic, copia local limpia)
+
+Va en la subida siguiente al Paquete 6. **Arreglados:**
+
+- **COM-25:** al pagar, «Efectivo» sale solo donde el negocio lo tiene encendido. Vistas las cuatro combinaciones, al recoger y a domicilio, en teléfono ES y computadora EN. La prueba `pedido-salida-ui` pasa entera.
+- **COM-26:** lista abierta a las 9:50 y «Proponer las 10:10 AM» tocado a las 9:55:03, ya en otro tramo: al cliente le llegan las 10:10 (pedido 1095). Visto una vez en pantalla.
