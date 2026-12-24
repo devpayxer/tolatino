@@ -47,7 +47,7 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', HOG = 'plomeria-r
 
     // La licencia del negocio (member_id nulo), en la ciudad del negocio.
     const licencia = (neg, o = {}) => q(`insert into licenses (business_id, kind, title, number, status, checked_at, city_id, expires_on)
-      select b.id, $2, '{"es":"Prueba","en":"Test"}', 'P-1', $3, now(), coalesce($4, b.city_id), $5::date from businesses b where b.id = $1 returning id::text`, [neg, o.kind ?? KIND, o.st ?? 'valid', o.ciudad ?? null, o.vence ?? null]).then((r) => r.rows[0].id);
+      select b.id, $2, '{"es":"Prueba","en":"Test"}', 'P-1', $3, now(), coalesce($4, b.city_id), $5::date from businesses b where b.id = $1 returning id::text`, [neg, o.kind ?? KIND, o.st ?? 'valid', o.ciudad ?? null, o.vence ?? (o.st && o.st !== 'valid' ? null : '2031-01-01')]).then((r) => r.rows[0].id);
     const vigente = async (neg, clase = CLASE, resto = '') => (await v1(`select permiso_vigente($1, $2${resto}) as v`, [neg, clase])).v;
 
     /* ── Comprobación 1 · Uno por uno: el artículo sale, y con control deja de salir ── */
@@ -187,7 +187,7 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', HOG = 'plomeria-r
       const r2 = await cita({ m: h.m + 60 });
       ok(!r2.ok && /no se reserva en línea/.test(r2.msg.es), `y reservarlo por el enlace directo se rechaza en el servidor (${r2.msg?.es})`);
       ok((await v1(`select status from operations where number = $1`, [r.numero])).status === 'confirmed' && (await v1(`select count(*)::int as n from operation_lines l join operations o on o.id = l.operation_id where o.number = $1 and l.item_id = $2`, [r.numero, i.id])).n === 1, 'la cita ya confirmada sigue confirmada');
-      const can = await L('citas-flujo').citaCliente(cliente, r.numero, 'cancelar');
+      const can = await L('citas-flujo').citaCliente(cliente, r.numero, 'cancelar', undefined, 'user', 0);
       ok(can.ok && (await v1(`select status from operations where number = $1`, [r.numero])).status === 'cancelled', 'y se sigue manejando: el cliente la cancela cuando quiere');
       ok(await cod(`update licenses set expires_on = current_date + 400 where id = $1`, [lic]) !== 'pasó', 'la fecha solo entra en la escritura en que el equipo verifica');
       await q(`update licenses set number = 'P-2' where id = $1`, [lic]);

@@ -3,8 +3,10 @@
    paso a la vez con la barra «Booking · barra»; en escritorio, todo en una página con la columna de pago. Las horas las
    decide el servidor (horasDeCita) y al enviar vuelve a revisar todo (pedirCita). Compuesto con el sistema de diseño
    (StepHeader, DateStrip, TimeSlots, StaffPicker, Chip, PaymentSummary, DepositOutcomes, Button, Icon). */
+import { conRed } from "@/lib/con-red";
 import { vibrar } from "@/lib/nativo/haptica";
 import * as UI from "@tolatino/ui";
+import { TUTOR } from "@/lib/inscripciones-comun";
 import { useRouter } from "next/navigation";
 import { refrescar } from "@/lib/nativo/senal";
 import { esGratis } from "@/lib/total-servicio";
@@ -47,7 +49,7 @@ type Pago = { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null
 export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadMin, ejemplo }: {
   cp: CitasPublica; svcId: string; inicial: { opts: Record<string, number>; adds: string[]; con: string; i?: number; h?: number }; es: boolean; pago: Pago; yo: { nombre: string; tel: string | null } | null; // C-005 · i/h: día y hora ya elegidos en la ficha nueva
   ejemplo: EjemploNota; pide: AskServicio | null; edadMin: number; // S-1 · fotos y preguntas de la subcategoría del servicio (null = como siempre) y edad mínima (0 = cualquiera)
-  cambiar?: { numero: string; st: "pend" | "ok"; dep: number; i: number; m: number; tarde: boolean } | null; // «Cambiar» desde Tu cita: el depósito pasa a la nueva hora. tarde: ya no queda sola, la acepta el negocio
+  cambiar?: { numero: string; st: "pend" | "ok"; dep: number; i: number; m: number; tarde: boolean; nino: boolean } | null; // «Cambiar» desde Tu cita: el depósito pasa a la nueva hora. tarde: ya no queda sola, la acepta el negocio
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
@@ -65,7 +67,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   const [para, setPara] = useState<"me" | "other" | "kid">(!edadMin && /niñ|kid|child/i.test(s.name.es + s.name.en) ? "kid" : "me");
   const [mayor, setMayor] = useState(false), [resps, setResps] = useState<string[]>([]);
   const [nombre, setNombre] = useState("");
-  const [edad, setEdad] = useState<string | null>(null);
+  const [edad, setEdad] = useState<string | null>(null), [tutor, setTutor] = useState(false);
   const [nota, setNota] = useState("");
   const [fotos, setFotos] = useState<{ id: string; url: string }[]>([]);
   const [subiendo, setSubiendo] = useState(false);
@@ -139,11 +141,12 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   };
 
   // ── Detalles ──
-  const kidOK = !edadMin && /niñ|kid|child|primer corte/i.test(`${s.name.es} ${s.name.en}`);
+  // Ni-1 · Un menor siempre va por aquí (sus datos se guardan cifrados), en cualquier servicio que no pida edad mínima; «otra persona» es de 18 o más.
+  const kidOK = !edadMin;
   const whos = ([["me", E2("Para mí", "For me"), yo ? `${yo.nombre}${telL(yo.tel) ? ` · ${telL(yo.tel)}` : ""}` : E2("Con los datos de tu cuenta", "With your account details")],
-    ["other", E2("Para otra persona", "For someone else"), E2("Tú recibes los avisos", "You get the updates")],
-    ...(kidOK ? [["kid", E2("Para un niño o niña", "For a child"), E2("Hasta 12 años · tú lo acompañas", "Up to 12 · you come along")]] : [])] as ["me" | "other" | "kid", string, string][]);
-  const nombreOk = para === "me" || (nombre.trim().length > 1 && (para === "other" || !!edad)), fotoReq = pide?.ask.fotos === "req", fotoOk = !fotoReq || fotos.length > 0;
+    ["other", E2("Para otra persona", "For someone else"), E2("18 años o más · tú recibes los avisos", "18 or older · you get the updates")],
+    ...(kidOK ? [["kid", E2("Para un niño, niña o adolescente", "For a child or teen"), E2("Hasta 17 años · tú lo acompañas", "Up to 17 · you come along")]] : [])] as ["me" | "other" | "kid", string, string][]);
+  const nombreOk = !!cambiar || para === "me" || (nombre.trim().length > 1 && (para === "other" || (!!edad && tutor))), fotoReq = pide?.ask.fotos === "req", fotoOk = !fotoReq || fotos.length > 0;
   const whoOk = nombreOk && (!edadMin || mayor) && fotoOk;
   const notePh = nm(para === "kid" ? ejemplo.k : ejemplo.a);
   const notaPara = (stfN ?? (silla && quien ? quien.corto : cp.negocio.nombre)).toUpperCase();
@@ -199,7 +202,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
     auto ? ["check", E2(`${who1} confirma al instante.`, `${who1} confirms instantly.`)] : ["bell", E2(`Es una solicitud: queda confirmada cuando ${who1} la acepta.`, `This is a request: it is confirmed once ${who1} accepts it.`)]]
     .filter(Boolean) as [string, string][];
   const listo = (P.ok || !!cambiar) && hSel != null && whoOk && (!necesitaTarjeta || !!tarjeta);
-  const falta = hSel == null ? E2("Elige día y hora", "Choose day and time") : !nombreOk ? (para === "kid" && nombre.trim().length > 1 ? E2("Elige la edad", "Choose the age") : E2("Falta el nombre", "Name missing")) : edadMin && !mayor ? E2(`Confirma los ${edadMin} años`, `Confirm age ${edadMin}+`) : !fotoOk ? E2("Agrega una foto de referencia", "Add a reference photo") : necesitaTarjeta && !tarjeta ? E2("Elige la tarjeta para el depósito", "Choose the card for the deposit") : "";
+  const falta = hSel == null ? E2("Elige día y hora", "Choose day and time") : !nombreOk ? (para === "kid" && nombre.trim().length > 1 ? (edad ? E2("Confirma que eres su mamá, papá o tutor", "Confirm you are the parent or guardian") : E2("Elige la edad", "Choose the age")) : E2("Falta el nombre", "Name missing")) : edadMin && !mayor ? E2(`Confirma los ${edadMin} años`, `Confirm age ${edadMin}+`) : !fotoOk ? E2("Agrega una foto de referencia", "Add a reference photo") : necesitaTarjeta && !tarjeta ? E2("Elige la tarjeta para el depósito", "Choose the card for the deposit") : "";
   const enviarL = cambiar ? (auto || cambiar.st === "pend" ? E2("Cambiar a esta hora", "Move to this time") : E2("Pedir el cambio", "Request the change")) : auto ? E2("Confirmar cita", "Confirm booking") : E2("Enviar solicitud", "Send request");
   const payK = dep ? (auto ? E2("HOY PAGAS", "TODAY YOU PAY") : E2("HOY SE RETIENE", "HELD TODAY")) : "TOTAL", payV = dep ? dinero(dep - carry) : din(P.cents);
   const payNote = cambiar && carry ? `${E2("NADA NUEVO HOY · RESTO ", "NOTHING NEW TODAY · REST ")}${din(rest)} · ${restW}`.toUpperCase() : dep ? `${E2("RESTO ", "REST ")}${din(rest)} · ${restW}`.toUpperCase() : s.gratis && !P.cents ? E2("NO SE COBRA NADA", "NOTHING CHARGED") : `${E2("NO SE COBRA NADA AHORA · PAGAS ", "NOTHING CHARGED NOW · PAY ")}${restW}`.toUpperCase();
@@ -211,7 +214,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
     if (!yo) return entrar();
     setOcupado(true); setError(null);
     const r = await pedirCita(cp.negocio.id, {
-      svc: s.id, vistoGratis: esGratis(s), opts: inicial.opts, adds: inicial.adds, con, i, m: hSel, para, nombre, edad: edad ?? undefined, nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), cambiar: cambiar?.numero ?? null,
+      svc: s.id, vistoGratis: esGratis(s), opts: inicial.opts, adds: inicial.adds, con, i, m: hSel, para, nombre, edad: edad ?? undefined, ...(para === "kid" ? { tutor, tutorV: TUTOR.v } : {}), nota, sms, pm: necesitaTarjeta ? tarjeta?.pm ?? null : null, clave: clave.current, fotos: fotos.map((f) => f.id), cambiar: cambiar?.numero ?? null,
       ...(pide ? { resp: resps.slice(0, pide.preguntas.length) } : {}), ...(edadMin ? { mayor } : {}),
     }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { vibrar("hecho"); router.push(`/cita/${r.numero}${"cambio" in r && r.cambio ? "?cambio=1" : ""}`); return; }
@@ -220,7 +223,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
     if (V.pide(r, () => { void enviar(); })) { setOcupado(false); return; }
     setError(es ? r.msg.es : r.msg.en); setOcupado(false);
     if ("precio" in r && r.precio) refrescar(router);
-    if ("tarjeta" in r && r.tarjeta && tarjeta) { setDeclinada(tarjeta.pm); clave.current = uuid(); }
+    if ("tarjeta" in r && r.tarjeta && tarjeta) setDeclinada(tarjeta.pm); // la clave es la misma: el servidor lleva la cuenta de los intentos (ADM-50)
     if ("hora" in r && r.hora) { setH(null); setPaso(0); void horasDeCita(cp.negocio.id, q, cambiar?.numero).then(setHoras); }
   };
   // Solo falta la tarjeta (con sesión): el botón no se apaga, abre la hoja para agregarla o elegirla.
@@ -265,7 +268,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
         <div className="flex flex-col gap-2.5 rounded-[15px] bg-paper px-[15px] py-3.5">
           <div className="text-[13.5px] font-bold leading-[1.4]">{E2(`No quedan horas el ${diaLargo(cp.hoy, i, es)}`, `No times left on ${diaLargo(cp.hoy, i, es)}`)}</div>
           {H?.sig && <button type="button" onClick={() => { setI(H.sig!.i); setH(null); }} className="inline-flex min-h-11 items-center text-left text-[12.5px] font-bold text-action">{E2(`Ver el ${diaS(cp.hoy, H.sig.i, es).toLowerCase()} · desde las ${horaL(H.sig.m)}`, `See ${diaS(cp.hoy, H.sig.i, es)} · from ${horaL(H.sig.m)}`)}</button>}
-          <button type="button" onClick={async () => { if (!yo) return entrar(); const r = await avisameHora(cp.negocio.id, con, i, !alerta); if (r.ok) { setAlerta(r.on); setError(null); } else if (r.msg) setError(es ? r.msg.es : r.msg.en); }} className="flex items-center gap-[9px] text-left">
+          <button type="button" onClick={async () => { if (!yo) return entrar(); const r = await conRed(() => avisameHora(cp.negocio.id, con, i, !alerta)); if (r.ok) { setAlerta(r.on); setError(null); } else if (r.msg) setError(es ? r.msg.es : r.msg.en); }} className="flex items-center gap-[9px] text-left">
             <Icon name="bell" size={15} color={alerta ? "var(--tl-action)" : "rgba(11,14,18,.6)"} />
             <span className={`text-[12.5px] font-semibold ${alerta ? "text-action" : "text-ink/75"}`}>{alerta ? E2("Te avisamos en Avisos si se libera una hora", "We will notify you in Alerts if a time opens up") : E2("Avísame si se libera una hora", "Tell me if a time opens up")}</span>
           </button>
@@ -280,7 +283,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   );
   const bloqueDet = (
     <div className={`flex flex-col gap-4 p-4 ${caja}`}>
-      <div>
+      {!cambiar?.nino && <div>
         <div className={K}>{E2("¿PARA QUIÉN ES?", "WHO IS IT FOR?")}</div>
         <div className="mt-2.5 flex flex-col gap-2" role="radiogroup">
           {whos.map(([k, l, sub]) => (
@@ -293,17 +296,22 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
         {para !== "me" && (
           <div className="mt-3">
             <label htmlFor="cita-nombre" className={K}>{para === "kid" ? E2("NOMBRE DEL NIÑO O NIÑA", "CHILD'S NAME") : E2("NOMBRE", "NAME")}</label>
-            <input id="cita-nombre" value={nombre} onChange={(e) => setNombre(e.target.value.slice(0, 40))} placeholder={E2("Nombre y apellido", "First and last name")}
+            <input id="cita-nombre" value={nombre} onChange={(e) => setNombre(e.target.value.slice(0, 40))} placeholder={para === "kid" ? E2("Solo el nombre de pila", "First name only") : E2("Nombre y apellido", "First and last name")}
               className="mt-2 box-border h-[46px] w-full rounded-[13px] border border-ink/[.12] bg-white px-3.5 text-[14px] font-semibold outline-none" />
             {para === "kid" && (
               <>
                 <div className={`mt-3 ${K}`}>{E2("EDAD", "AGE")}</div>
-                <div className="mt-2 flex flex-wrap gap-1.5">{["1–3", "4–7", "8–12"].map((a) => <Chip key={a} variant={edad === a ? "selected" : "filter"} onClick={() => setEdad(a)}>{`${a}${E2(" años", " yrs")}`}</Chip>)}</div>
+                <div className="mt-2 flex flex-wrap gap-1.5">{["1–3", "4–7", "8–12", "13–17"].map((a) => <Chip key={a} variant={edad === a ? "selected" : "filter"} onClick={() => setEdad(a)}>{`${a}${E2(" años", " yrs")}`}</Chip>)}</div>
+                <button type="button" role="checkbox" aria-checked={tutor} onClick={() => setTutor(!tutor)} className={`mt-3 flex w-full items-center gap-3 rounded-[14px] bg-white px-3.5 py-[13px] text-left ${radio(tutor)}`}>
+                  <span className={`grid h-5 w-5 flex-none place-items-center rounded-[6px] ${tutor ? "bg-ink" : "border-[1.5px] border-ink/25"}`}>{tutor && <Icon name="check" size={12} color="var(--tl-white)" strokeWidth={2.6} />}</span>
+                  <span className="text-[13.5px] font-bold leading-[1.35]">{nm(TUTOR)}</span>
+                </button>
+                <div className="mt-2 text-pretty text-[12px] font-medium leading-[1.45] text-ink/60">{E2("Su nombre, su edad y la nota se guardan cifrados: solo los ve el negocio y se borran solos después de la cita. No escribas fechas de nacimiento ni números de seguro social.", "Their name, age and the note are stored encrypted: only the business sees them and they are deleted on their own after the appointment. Do not write birth dates or social security numbers.")}</div>
               </>
             )}
           </div>
         )}
-      </div>
+      </div>}
       {edadMin > 0 && (
         <button type="button" role="checkbox" aria-checked={mayor} onClick={() => setMayor(!mayor)} className={`flex items-center gap-3 rounded-[14px] bg-white px-3.5 py-[13px] text-left ${radio(mayor)}`}>
           <span className={`grid h-5 w-5 flex-none place-items-center rounded-[6px] ${mayor ? "bg-ink" : "border-[1.5px] border-ink/25"}`}>{mayor && <Icon name="check" size={12} color="var(--tl-white)" strokeWidth={2.6} />}</span>
@@ -331,6 +339,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
           )}
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void subir(e.target.files?.[0]); e.target.value = ""; }} />
         </div>
+        {para === "kid" && <div className="mt-2 text-pretty text-[12px] font-medium leading-[1.45] text-ink/60">{E2("Solo el estilo o el trabajo que quieres: que no salga tu niño ni sus datos.", "Only the style or work you want: without your child or their details in it.")}</div>}
       </div>
       <div role="switch" aria-checked={sms} aria-label={E2("Recordatorio", "Reminder")} tabIndex={0} onClick={() => setSms(!sms)} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setSms(!sms); } }}
         className="flex cursor-pointer items-center gap-3 border-t border-ink/[.07] pt-3.5">
@@ -432,7 +441,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk}
           nota={`${E2("Para tu depósito de ", "For your ")}${dinero(dep)}${E2(". ", " deposit. ")}${auto ? E2("Se cobra al confirmar.", "Charged on confirmation.") : E2("Se retiene al enviar y se cobra cuando el negocio confirma.", "Held when you send and charged when the business confirms.")}`}
           onClose={() => setHoja(false)}
-          onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (declinada && t.pm !== declinada) setError(null); }} />
+          onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); }} />
       )}
     </div>
   );

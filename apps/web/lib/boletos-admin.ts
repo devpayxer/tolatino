@@ -34,12 +34,14 @@ export async function buscarBoletosAdmin(s: Staff, q0: string): Promise<Busqueda
     return { filas: b ? [b] : [], qr: { firma: "valida", vigente, motivo: !b ? "Firma buena, pero ese boleto no está en tus ciudades." : vigente ? "Firma buena y es la versión vigente del boleto: entra." : b.ver !== v.d.ver ? "Firma buena, pero es un QR viejo (el boleto se reemitió o se transfirió): no entra." : b.estado === "replaced" ? "Firma buena, pero el boleto se transfirió: este QR no entra." : b.estado !== "valid" ? "Firma buena, pero el boleto no está válido: no entra." : !b.vig ? "Firma buena, pero el boleto se está transfiriendo: no entra hasta que lo reciban o lo deshagan." : "Firma buena, pero no coincide con la fecha o las entradas del boleto." } };
   }
   const p: unknown[] = [s.cities];
-  let w: string;
+  let w: string, tel: string | null = null;
   if (COD.test(q.toUpperCase())) { p.push(q.toUpperCase()); w = `t.code = $2`; }
   else if (NUM.test(q.toUpperCase())) { p.push(q.toUpperCase()); w = `o.number = $2`; }
-  else if (/^[\d\s()+.-]{7,}$/.test(q)) { const dg = q.replace(/\D/g, "").slice(-10); p.push(dg); w = `right(regexp_replace(u.phone, '\\D', '', 'g'), 10) = $2`; }
+  else if (/^[\d\s()+.-]{7,}$/.test(q)) { tel = q.replace(/\D/g, "").slice(-10); p.push(tel); w = `right(regexp_replace(u.phone, '\\D', '', 'g'), 10) = $2`; }
   else { p.push(`%${q.replace(/[%_]/g, "")}%`); w = `(u.first_name ilike $2 or t.holder_name ilike $2 or e.title->>'es' ilike $2)`; }
-  return { filas: (await db().query<FilaBoletoAdm>(`${SEL()} where ${w} and ${CIUDAD} order by t.id desc limit 30`, p)).rows, qr: null };
+  const filas = (await db().query<FilaBoletoAdm>(`${SEL()} where ${w} and ${CIUDAD} order by t.id desc limit 30`, p)).rows;
+  if (!filas.length) await (await import("./admin-busqueda-rastro")).rastroSinResultado(s, { tel, texto: q }, "eventos.boletos", { alEscribir: true }); // S-45
+  return { filas, qr: null };
 }
 
 export type BoletoAdm = FilaBoletoAdm & {

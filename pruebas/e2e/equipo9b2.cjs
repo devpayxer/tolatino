@@ -112,7 +112,7 @@ const SOP_LISTA = 'Los casos tuyos o de un negocio tuyo (tu cuenta o una que se 
   const telDe = async (id) => (await q1(`select phone from users where id = $1`, [id])).phone;
   const H = await cuenta('Hilda', 'Equipo'), G = await cuenta('Gabi', 'Equipo'), K = await cuenta('Karla', 'Equipo'), V = await cuenta('Vero', 'Vecina'), U = await cuenta('Ulises', 'Vecino');
   const mapaTs = cargar('apps/web/lib/datos/mapa.ts', { '../db': D, '../../../../packages/db/mapa-de-datos.json': require(ENT.RAIZ + '/packages/db/mapa-de-datos.json') });
-  const F = cargar('apps/web/lib/datos/fusionar.ts', { './mapa': mapaTs });
+  const F = cargar('apps/web/lib/datos/fusionar.ts', { './mapa': mapaTs, '../derechos': { alFusionarCuentas: async () => undefined } });
   // Antes de juntarlas: Gabi escribe una publicación (después será «suya» por la persona) y es dueña de NG.
   const post = async (autor, extra = '') => (await q1(`insert into com_posts (city_id, author_kind, author_user_id, kind, topic, body, lang) values ('hzl', 'user', $1, 'pregunta', 'comida', $2, 'es') returning id::text`,
     [autor, `Dónde venden un buen mangú cerca ${TAG} ${extra} ${crypto.randomBytes(2).toString('hex')}`])).id;
@@ -319,7 +319,7 @@ const SOP_LISTA = 'Los casos tuyos o de un negocio tuyo (tu cuenta o una que se 
       const pe = await ACR.patrocinioEventoTerminar(PATE, 'Prueba equipo9b2', true);
       ok(!pe.ok && pe.mensaje === PAT && (await q1(`select status from event_sponsorships where id = $1::bigint`, [PATE])).status === 'activo', `Patrocinios: no termina el de un evento que pagó su negocio (${pe.mensaje})`);
       ok((await AEV.liqSoltar(EV.s, 'Prueba equipo9b2')).mensaje === LIQ && (await AEV.liqRetener(EV.s, 'Prueba equipo9b2')).mensaje === LIQ, 'Eventos no suelta ni retiene la liquidación de su negocio');
-      ok((await AEV.evtOcultar(EV.e, true, 'Prueba equipo9b2')).mensaje === EVT && (await AEV.evtCancelarAdmin(EV.e, 'Prueba equipo9b2')).mensaje === EVT && (await AEV.evtOrganizador(NH, 'verificar', 'Prueba equipo9b2')).mensaje === NEG_H,
+      ok((await AEV.evtOcultar(EV.e, true, 'Prueba equipo9b2', 'otra')).mensaje === EVT && (await AEV.evtCancelarAdmin(EV.e, 'Prueba equipo9b2')).mensaje === EVT && (await AEV.evtOrganizador(NH, 'verificar', 'Prueba equipo9b2')).mensaje === NEG_H,
         'Eventos no oculta, cancela ni verifica lo de su negocio');
       ok((await AK.alertaDecidir(REV, 'ninguno', 'Prueba equipo9b2')).mensaje === DIN, '«Elegir cuál vale» no decide el dinero de su negocio (la revisión de la pasarela de un pedido de NH)');
       ok((await ATX.devolverTx(PH.num, '5', 'Prueba equipo9b2', crypto.randomUUID())).mensaje === DIN, 'Transacciones no devuelve desde un pedido de su negocio');

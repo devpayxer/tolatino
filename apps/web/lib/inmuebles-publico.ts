@@ -8,7 +8,7 @@ import {
 } from "./inmuebles-comun";
 import type { SelloPub } from "./fe-publico";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { CONTROL_OK } from "./visible-publico";
+import { CONTROL_OK, MAYORES_OK } from "./visible-publico";
 
 /* La ficha de Bienes Raíces (Fase 4 · 4id · fase4-iglesias-inmuebles-autos.md §1c, §3, §4id; neg-inm-kind.js faq L38–53, metaOf L84–88,
    btnOf L90, tabL L91, post L94–142). Ver una propiedad es gratis; «Para mudarte» y la cuota ESTIMADA los calculó el servidor al guardar
@@ -56,7 +56,7 @@ export async function inmPublica(negocio: string): Promise<InmPublica | null> {
               pl.est_down_pct::float as "downPct", pl.available_on::text as disponible, pl.furnished, pl.pets, pl.s8, pl.ssn_required as "ssnReq", pl.utilities, pl.parking, pl.laundry,
               pl.papers, pl.lease, pl.zip, not pl.addr_public as "soloZona", pl.status
          from property_listings pl join items i on i.id = pl.item_id
-        where pl.business_id = $1 and pl.status in ('available', 'pending') and i.removed_at is null and i.status = 'live' and i.sell and ${CONTROL_OK("i")}
+        where pl.business_id = $1 and pl.status in ('available', 'pending') and i.removed_at is null and i.status = 'live' and i.sell and ${MAYORES_OK("pl")} and ${CONTROL_OK("i")}
         order by (pl.status = 'available') desc, i.sort, i.id limit ${TOPE_PROPS_FICHA}`, [negocio]),
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     (b.off ?? {}).svc ? Promise.resolve({ rows: [] as SvcInmPub[] }) : db().query<SvcInmPub>(
@@ -65,7 +65,7 @@ export async function inmPublica(negocio: string): Promise<InmPublica | null> {
           and coalesce(i.svc_kind, '') not in ('renta', 'venta', 'auto') order by i.sort, i.id`, [negocio]),
     db().query<SelloPub>(
       `select l.kind, k.title as titulo, l.number as numero, k.number_label as etiqueta from licenses l join license_kinds k on k.key = l.kind
-        where l.business_id = $1 and l.status = 'valid' and k.category_id = 'NEG-INMUEBLE' order by k.sort, l.id`, [negocio]),
+        where l.business_id = $1 and l.status = 'valid' and licencia_vale(l.id) and k.category_id = 'NEG-INMUEBLE' order by k.sort, l.id`, [negocio]),
   ]);
   // Un cuarto nunca muestra la dirección, aunque el dato diga otra cosa (la base ya lo exige).
   const props = P.rows.map((p) => ({ ...p, fees: p.fees ?? [], fotos: p.fotos ?? [], utilities: p.utilities ?? [], soloZona: p.soloZona || soloZona(p.kind) }));

@@ -8,15 +8,18 @@
    7g · El copiloto (Super Admin.dc.html, la ficha `ticket` de Colas): «Sugerir respuesta con El Compa» / «Otro borrador con El Compa» → la nota
    «EL COMPA · {resumen} Siguiente paso: …» («(sin IA: borrador de reglas)» si no hubo IA) y el borrador en el campo RESPUESTA; «Revísalo antes de
    enviar: sale con tu nombre.». Nada se envía solo: sale con «Enviar», como siempre. Sin copiloto (apagado o al tope), la ficha es la de siempre. */
+import { fechaCasa } from "@/lib/zona";
+import { conRedAdm } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useTransition, type ComponentType, type ReactNode } from "react";
 import type { CasoEquipo, FilaSop, Macro, MsjEquipo, TabSop } from "@/lib/soporte-equipo";
+import type { Guardia } from "@/lib/guardia";
 import { ESTADO_EQUIPO, TEMAS, type Tema } from "@/lib/soporte-comun";
 import type { ResAdm } from "./acciones-colas";
-import { sopDevolver, sopEscalar, sopLigar, sopMacroEstado, sopMacroGuardar, sopNota, sopOcultar, sopReabrir, sopResolver, sopResponder, sopSoltar, sopTomar, sopTomarSiguiente, sopUnir } from "./acciones-soporte";
+import { sopDevolver, sopEscalar, sopGuardia, sopLigar, sopMacroEstado, sopMacroGuardar, sopNota, sopOcultar, sopReabrir, sopResolver, sopResponder, sopSoltar, sopTomar, sopTomarSiguiente, sopUnir } from "./acciones-soporte";
 import { copilotoSugerir } from "./acciones-copiloto";
 import type { BorradorCopiloto } from "@/lib/compa/copiloto";
 import type { CorreoEntrante } from "@/lib/correo/entrante";
@@ -35,7 +38,7 @@ const hace = (iso: string, ahora: number, E2: EF) => {
   const m = Math.floor(Math.max(0, ahora - new Date(iso).getTime()) / 60000);
   return m < 1 ? E2("ahora", "now") : m < 60 ? E2(`hace ${m} min`, `${m} min ago`) : m < 1440 ? E2(`hace ${Math.floor(m / 60)} h`, `${Math.floor(m / 60)} h ago`) : E2(`hace ${Math.floor(m / 1440)} d`, `${Math.floor(m / 1440)} d ago`);
 };
-const fecha = (iso: string | null, en = false) => (iso ? new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "") : "—");
+const fecha = (iso: string | null, en = false) => (iso ? fechaCasa(iso, !en, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/\./g, "") : "—");
 const ORIGEN = (E2: EF): Record<string, string> => ({
   form: E2("App · formulario", "App · form"), panel: E2("Panel del negocio", "Business panel"), compa: "El Compa",
   reporte_app: E2("App · Reportar un problema", "App · Report a problem"), correo: E2("Correo a Soporte", "Email to Support")
@@ -44,7 +47,7 @@ const OPST = (E2: EF): Record<string, string> => ({ pending: E2("pendiente", "pe
 const vence = (iso: string, E2: EF, en = false) => {
   const ms = new Date(iso).getTime() - Date.now();
   if (ms < 3 * 3_600_000) { const t = ms < 3_600_000 ? `${Math.max(1, Math.round(ms / 60000))} min` : `${Math.round(ms / 3_600_000)} h`; return E2(`vence en ${t}`, `due in ${t}`); }
-  const d = new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
+  const d = fechaCasa(iso, !en, { weekday: "short", hour: "numeric", minute: "2-digit" }).replace(/\./g, "");
   return E2(`vence ${d}`, `due ${d}`);
 };
 const VERBO_SOP = (E2: EF): Record<string, string> => ({ "soporte.tomar": E2("tomó el caso", "took the case"), "soporte.responder": E2("respondió", "replied"), "soporte.nota": E2("dejó una nota interna", "left an internal note"), "soporte.resolver": E2("resolvió", "resolved"),
@@ -59,8 +62,8 @@ const SISTEMA = (E2: EF, en: boolean): Record<string, (v: Record<string, string>
 });
 
 type Cop = Extract<BorradorCopiloto, { ok: true }> & { num: string };
-export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f, tema, horario, casoPedido, puede, copiloto = false, correos = [] }: {
-  tab: TabSop | "macros" | "correo"; correos?: CorreoEntrante[]; filas: FilaSop[]; sig: string | null; kpis: { abiertos: number; vencidos: number; mios: number; equipo: number; esc: number; mediana: number | null; resueltos: number; si: number; no: number;
+export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f, tema, horario, casoPedido, puede, copiloto = false, correos = [], guardia }: {
+  tab: TabSop | "macros" | "correo"; correos?: CorreoEntrante[]; guardia: Guardia; filas: FilaSop[]; sig: string | null; kpis: { abiertos: number; vencidos: number; mios: number; equipo: number; esc: number; mediana: number | null; resueltos: number; si: number; no: number;
     plazo30?: { con: number; cumplido: number; vencido: number; casos: number; compa: number } };
   caso: CasoEquipo | null; plazo: string | null; macros: Macro[]; q: string; f: string | null; tema: Tema | null; horario: string; casoPedido: string | null;
   puede: { editar: boolean; aprobar: boolean; devolver: boolean; usr: boolean; neg: boolean; tx: boolean }; copiloto?: boolean;
@@ -72,6 +75,7 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
   const origen = ORIGEN(E2), opst = OPST(E2), verbo = VERBO_SOP(E2), kind = KIND(E2), sistema = SISTEMA(E2, en);
   const [toast, setToast] = useToast(), [conf, setConf] = useState<Confirmar | null>(null), [pend, start] = useTransition();
   const [v, setV] = useState(q), [resp, setResp] = useState(""), [macro, setMacro] = useState<string | null>(null), [modo, setModo] = useState<"persona" | "nota">("persona");
+  useEffect(() => setV(q), [q]); // ADM-14 · la caja sigue a la búsqueda de la dirección (volver atrás)
   const [edit, setEdit] = useState<{ key: string | null; tituloEs: string; tituloEn: string; textoEs: string; textoEn: string; tema: string; motivo: string } | null>(null);
   const [cop, setCop] = useState<Cop | null>(null), [copBusy, setCopBusy] = useState(false), [borrador, setBorrador] = useState<string | null>(null);
   useEffect(() => { setConf(null); setResp(""); setMacro(null); setModo("persona"); setCop(null); setBorrador(null); setCopBusy(false); }, [caso?.num]);
@@ -82,7 +86,7 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
     setCop({ ...r, num }); setModo("persona"); setResp(r.borrador); setMacro(null); setBorrador(r.id); setToast(E2("Revísalo antes de enviar: sale con tu nombre.", "Review it before sending: it goes out with your name."));
   }, () => { setCopBusy(false); setToast(E2("El Compa no está disponible ahora. Escribe tu respuesta.", "El Compa isn’t available right now. Write your reply.")); }); };
   const ir = (p: Record<string, string | null>) => { const x = new URLSearchParams(sp.toString()); for (const [k, val] of Object.entries(p)) { if (val === null) x.delete(k); else x.set(k, val); } router.push(`${path}${x.size ? `?${x}` : ""}`, { scroll: false }); };
-  const run = (fn: () => Promise<ResAdm>, after?: (r: ResAdm) => void) => start(async () => { const r = await fn(); setToast(r.mensaje ?? (r.ok ? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.") : "")); if (r.ok) { after?.(r); refrescar(router); } });
+  const run = (fn: () => Promise<ResAdm>, after?: (r: ResAdm) => void) => start(async () => { const r = await conRedAdm(fn, en); setToast(r.mensaje ?? (r.ok ? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.") : "")); if (r.ok) { after?.(r); refrescar(router); } });
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const temaL = (t: Tema) => (TEMAS[t] ? tx(TEMAS[t].corto) : t);
 
@@ -123,6 +127,11 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
       { k: E2("RESUELTOS · 7 D", "RESOLVED · 7 D"), v: String(kpis.resueltos), s: kpis.si + kpis.no ? E2(`¿Se resolvió? sí ${Math.round((kpis.si / (kpis.si + kpis.no)) * 100)} % · 30 d`, `Resolved? yes ${Math.round((kpis.si / (kpis.si + kpis.no)) * 100)}% · 30 d`) : E2("¿Se resolvió?: sin respuestas", "Resolved?: no answers") },
     ] },
     // 7i · El plazo en 30 días (de soporte_analitica_dia, sin personas): primera respuesta dentro de las horas hábiles del plazo.
+    // 24 dic (Hogar H-3) · La guardia de seguridad: a quién le suena primero «No me siento seguro».
+    { type: "note", tone: guardia.quienes.length ? "ok" : "warn", icon: "shield",
+      t: guardia.quienes.length ? E2(`De guardia para avisos de seguridad: ${guardia.quienes.join(", ")}. Si nadie toma el caso a tiempo, suena a la siguiente persona.`, `On duty for safety alerts: ${guardia.quienes.join(", ")}. If nobody takes the case in time, it goes to the next person.`)
+        : E2("Nadie está de guardia. Un aviso de seguridad le suena a todo el equipo de Soporte.", "Nobody is on duty. A safety alert goes to the whole Support team."),
+      ...(puede.editar ? { cta: guardia.yo ? E2("Salir de la guardia", "Go off duty") : E2("Ponerme de guardia", "Go on duty"), onCta: () => { if (!pend) run(() => sopGuardia(!guardia.yo)); } } : {}) },
     ...(kpis.plazo30 ? [{ type: "kv" as const, cols: desk ? 3 : 1, items: [
       { k: E2("PLAZO CUMPLIDO · 30 D", "DEADLINE MET · 30 D"), v: kpis.plazo30.con ? E2(`${Math.round((kpis.plazo30.cumplido / kpis.plazo30.con) * 100)} % · ${kpis.plazo30.cumplido} de ${kpis.plazo30.con} con respuesta`, `${Math.round((kpis.plazo30.cumplido / kpis.plazo30.con) * 100)}% · ${kpis.plazo30.cumplido} of ${kpis.plazo30.con} with a reply`) : "—" },
       { k: E2("FUERA DE PLAZO · 30 D", "OVERDUE · 30 D"), v: E2(`${kpis.plazo30.vencido} de ${kpis.plazo30.casos} casos`, `${kpis.plazo30.vencido} of ${kpis.plazo30.casos} cases`), fg: kpis.plazo30.vencido ? "var(--tl-danger)" : undefined },
@@ -266,7 +275,7 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
       out.push(<PanelBloques key="dev2" bloques={[{ type: "acts", items: [{ l: E2("Resolver y devolver", "Resolve and refund"), icon: "card", onClick: () => { const clave = nuevaClave(); setConf({
         titulo: E2("Resolver y devolver", "Resolve and refund"), sub: E2(`A su ${pago.tarjeta ?? "tarjeta"}. Cobrado ${money(pago.amount)}, ya devuelto ${money(pago.devuelto)}. ${k.tope == null ? "Tu rol devuelve hasta lo cobrado." : `Tu rol devuelve hasta ${money(k.tope)} por caso${k.devueltoCaso ? ` (ya ${money(k.devueltoCaso)})` : ""}; más, Finanzas o un Admin.`} El mensaje lo lee la persona.`,
           `To their ${pago.tarjeta ?? "card"}. Charged ${money(pago.amount)}, already refunded ${money(pago.devuelto)}. ${k.tope == null ? "Your role refunds up to the amount charged." : `Your role refunds up to ${money(k.tope)} per case${k.devueltoCaso ? ` (already ${money(k.devueltoCaso)})` : ""}; more needs Finance or an Admin.`} The person reads the message.`),
-        valor: { k: E2("MONTO A DEVOLVER (USD)", "AMOUNT TO REFUND (USD)"), ini: "", max: 9 }, plantillas: [...(borrador && resp.trim() ? [resp.trim().slice(0, 300)] : []), E2("Tienes razón. Te devolvemos lo cobrado de más a tu tarjeta: lo ves en 3 a 5 días hábiles.", "You’re right. We’re refunding the overcharge to your card: you’ll see it in 3 to 5 business days.")], cta: E2("Resolver y devolver", "Resolve and refund"), peligro: true,
+        valor: { k: E2("MONTO A DEVOLVER (USD)", "AMOUNT TO REFUND (USD)"), dinero: true, ini: "", max: 9 }, plantillas: [...(borrador && resp.trim() ? [resp.trim().slice(0, 300)] : []), E2("Tienes razón. Te devolvemos lo cobrado de más a tu tarjeta: lo ves en 3 a 5 días hábiles.", "You’re right. We’re refunding the overcharge to your card: you’ll see it in 3 to 5 business days.")], cta: E2("Resolver y devolver", "Resolve and refund"), peligro: true,
         nota: "persona", hacer: (m, _e, monto) => sopDevolver(k.num, monto, clave, m, borrador).then((r) => { if (r.ok) { setBorrador(null); setCop(null); } return r; }) }); } }] }]} />);
     }
     if (abierto && puede.editar && !suyo) {
@@ -286,6 +295,8 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
     out.push(<PanelBloques key="hg" bloques={[{ type: "group", k: E2("HISTORIAL", "HISTORY") }]} />);
     out.push(k.historial.length ? <A.AuditLog key="hist" rows={k.historial.map((x) => ({ who: x.quien ?? E2("Equipo", "Team"), initials: (x.quien ?? "E").slice(0, 1), action: verbo[x.action] ?? x.action.replace("soporte.", ""), before: x.before ? JSON.stringify(x.before).replace(/[{}"]/g, "").replace(/:/g, ": ").replace(/,/g, " · ") : undefined, after: x.after ? JSON.stringify(x.after).replace(/[{}"]/g, "").replace(/:/g, ": ").replace(/,/g, " · ") : undefined, why: x.reason ?? undefined, when: hc(x.at) }))} />
       : <A.AdminNote key="hist" tone="info" icon="folder">{E2("Nadie del equipo ha hecho cambios aquí todavía.", "Nobody on the team has made changes here yet.")}</A.AdminNote>);
+    // S-55 · Quién del equipo abrió este caso (staff_reads).
+    out.push(<PanelBloques key="lec" bloques={[{ type: "rows", k: E2("QUIÉN ABRIÓ ESTE CASO", "WHO OPENED THIS CASE"), items: k.lecturas.map((r, i) => ({ key: `lec${i}`, icon: "users", t: r.quien ?? E2("Alguien del equipo", "Someone on the team"), s: fe(r.at), chev: false, compact: true })) }]} />);
     return <div style={{ display: "flex", flexDirection: "column", gap: 12 }} data-screen-label="Soporte · caso" data-tk-abierto={k.num}>{out}</div>;
   }
 

@@ -5,9 +5,13 @@ Sistema › Interruptores («repartidor.dinero», «repartidor.cobrar_ahora»). 
 con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
-- **Cargos y transferencias separados.** Cada tramo de un repartidor independiente se cobra a To'Latino (no a un negocio): se **retiene** al pedir y se **suelta** si nadie lo tomó. Sin repartidor, la base no deja cobrar. El viaje de un Mandao se
+- **Cargos y transferencias separados.** Cada tramo de un Mandao con repartidor independiente se cobra en la cuenta de To'Latino (no en la de un negocio): se **retiene** al pedir y se
+  **suelta** si nadie lo tomó. Los Envíos de negocios todavía no se cobran y, sin dinero retenido, el despacho no los ofrece a repartidores
+  independientes: hoy solo los llevan los repartidores fijos del negocio. Sin repartidor, la base no deja cobrar. El viaje de un Mandao se
   captura al «Recogí»; la vuelta al origen (nadie recibió), al «Devuelto»; la propina, justo después de contestar el «Entregado» (si el banco no contesta,
-  el barrido la reintenta); y el cargo de cancelación de un Mandao con el repartidor en camino, al cancelar. Un viaje sin cobro capturado le dice «Por
+  el barrido la reintenta); y el cargo de cancelación de un Mandao, cuando toca, al cancelar quien lo
+  pidió: con el repartidor en camino, pasados los minutos gratis desde que aceptó (de fábrica 2) y si ya llegó a recoger o se acercó a la recogida (de
+  fábrica 150 m). Un viaje sin cobro capturado le dice «Por
   confirmar» al repartidor, sin cifra. Lo que paga el cliente y lo
   que gana el repartidor salen de la cotización que guardó la base (Tarifas); nadie los escribe.
 - **El libro del repartidor** (solo inserción): cada entrega, propina, vuelta, cancelación, pago, cargo de «Cobrar ahora», pago fallido, ajuste y reclamo
@@ -78,8 +82,9 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
   repartidor) y la alerta «sin respuesta» se cierra sola. Si dos personas deciden a la vez, decide una; la otra lee «Ya lo decidió otra persona del equipo».
   Lo que salió de más en Stripe no se deshace desde aquí: queda en la auditoría y se arregla con quien pagó o con el repartidor. «Resolver a mano» solo si
   TODAS las de Stripe fallaron.
-- **Un tramo se cancela con su viaje ya cobrado** (después de «Recogí»): ese dinero no va solo al libro del repartidor. Llega la alerta **«Lo que dijo
-  Stripe no se cierra solo»** (tramo cancelado), una vez por cobro: decide si se le paga (ajuste) o se le devuelve al cliente.
+- **Un tramo cancelado con su viaje cobrado** (no pasa por el camino normal: lo ya recogido no se cancela y cancelar antes suelta lo retenido): ese
+  dinero no va solo al libro del repartidor. Si pasara, llega la alerta **«Lo que dijo Stripe no se cierra solo»** (tramo cancelado), una vez por cobro:
+  decide si se le paga (ajuste) o se le devuelve al cliente.
 - **Lo capturado que no llega al libro:** el barrido lo asienta solo; lo que falló vuelve a intentarse pasados 30 minutos, lo más viejo primero. Su alerta
   se cierra sola cuando queda asentado y **se reabre sola** si vuelve a fallar; una que el equipo marcó resuelta no se reabre. Lo capturado hace **más de
   14 días** que sigue sin asiento ya no lo intenta el barrido: deja una alerta por cobro («Lo que dijo Stripe no se cierra solo», asiento-viejo:<cobro>)
@@ -149,9 +154,13 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
 «Transactions: approve». Version: Dec 5, 2026._
 
 ### What it does
-- **Separate charges and transfers.** Each leg of an independent driver is charged to To'Latino (not to a business): it is **held** when ordered and **released** if nobody took it. Without a driver the database does not allow a charge. A Mandao's trip is
+- **Separate charges and transfers.** Each leg of a Mandao with an independent driver is charged on To'Latino's account (not a business's): it is **held** when ordered and
+  **released** if nobody took it. Business deliveries are not charged yet and, with no money held, dispatch does not offer them to independent drivers:
+  today only the business's own drivers carry them. Without a driver the database does not allow a charge. A Mandao's trip is
   captured at «Picked up»; the trip back to the pickup (nobody received it), at «Returned»; the tip, right after answering «Delivered» (if the bank does
-  not answer, the sweep retries it); and the cancellation fee of a Mandao with the driver on the way, on canceling. A trip with no captured charge shows
+  not answer, the sweep retries it); and the cancellation fee of a Mandao, when it applies, when whoever ordered it
+  cancels: with the driver on the way, after the free minutes since accepting (2 by default) and if they already arrived at the pickup or got closer
+  to it (150 m by default). A trip with no captured charge shows
   the driver "To confirm", with no figure. What
   the customer pays and what the driver earns come from the quote the database saved (Rates); nobody types them.
 - **The driver ledger** (insert-only): every delivery, tip, return, cancellation, payout, «Cash out now» fee, failed payout, adjustment and clawback is an
@@ -226,8 +235,9 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
   alert closes by itself. If two people decide at the same time, one decides; the other reads «Another team member already decided it». What went out in
   excess in Stripe is not undone from here: it stays in the audit log and is sorted out with the payer or the driver. «Resolve manually» only if ALL of
   Stripe's failed.
-- **A leg is canceled with its trip already charged** (after «Picked up»): that money does not go to the driver's ledger on its own. The **«What Stripe
-  said doesn't close by itself»** alert arrives (canceled leg), once per charge: decide whether to pay the driver (adjustment) or refund the customer.
+- **A canceled leg with its trip charged** (it does not happen on the normal path: a picked-up leg is not canceled and canceling earlier releases the
+  hold): that money does not go to the driver's ledger on its own. If it happened, the **«What Stripe said doesn't close by itself»** alert arrives
+  (canceled leg), once per charge: decide whether to pay the driver (adjustment) or refund the customer.
 - **Captured money that does not reach the ledger:** the sweep posts it on its own; what failed is retried after 30 minutes, oldest first. Its alert
   closes by itself once posted and **reopens by itself** if it fails again; one the team marked resolved does not reopen. Money captured **more than 14
   days** ago that still has no entry is no longer tried by the sweep: it leaves one alert per charge («What Stripe said doesn't close by itself»,

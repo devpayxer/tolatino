@@ -1,7 +1,7 @@
 // 23 dic · Seguridad · S-36 · Guardián licenciaVigente (permisos): si una licencia vale lo contesta UNA cuenta, licencia_vale() (0807).
 //   (1) toda consulta de apps/web que mira status = 'valid' de licenses lleva licencia_vale de esa misma fila, una vez por cada vez que lo mira. Las que no la llevan están CONTADAS en
 //       SIN_CUENTA con su porqué: una nueva sube la cuenta y cae; una que ya se arregló la baja y también cae (se quita de la lista). tickets también tiene status 'valid': no entra;
-//   (2) lo mismo en las migraciones desde la 0807, y la cuenta en sí: verificada, con la fecha de la ciudad del negocio, y sin fecha solo si no la da una autoridad local;
+//   (2) lo mismo en las migraciones desde la 0807, y la cuenta en sí: verificada, con la fecha de la ciudad del negocio, y sin fecha solo dentro de su plazo y nunca la de una autoridad local;
 //   (3) la licencia de una persona del equipo (license_rules.persona_basta) solo basta para publicar en las dos clases de abogado (0821), y nadie más lo enciende;
 //   (4) los derivados (sello y filtro) y el barrido que los pone al día al vencer usan la misma cuenta.
 // Qué permiso pide cada artículo lo mira controlEnTodoLector. Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesLicenciaVigente.cjs. Prueba: licencia-vigente.
@@ -34,8 +34,7 @@ function pasosDe(s, n) {
 const OTRA = "la cambia la sesión que tiene ese archivo; al llegar, se quita de aquí";
 // archivo → [cuántas veces mira status 'valid' sin la cuenta, por qué]
 export const SIN_CUENTA = {
-  [`${L}citas-salud.ts`]: [1, OTRA], [`${L}citas-negocio.ts`]: [1, "mira la fecha por su cuenta (expires_on hasta el día de la cita); " + OTRA], [`${L}salud-publico.ts`]: [2, OTRA], [`${L}salud-pro.ts`]: [1, OTRA], [`${L}inmuebles.ts`]: [1, OTRA], [`${L}inmuebles-publico.ts`]: [1, OTRA],
-  [`${L}autos.ts`]: [1, OTRA], [`${L}autos-publico.ts`]: [1, OTRA], [`${L}fe-publico.ts`]: [1, OTRA],
+  [`${L}citas-salud.ts`]: [1, OTRA], [`${L}salud-publico.ts`]: [2, OTRA], [`${L}salud-pro.ts`]: [1, OTRA],
 };
 // Los que miran el sello a propósito, sin decidir con él si vale.
 export const PROPIOS = {
@@ -43,14 +42,20 @@ export const PROPIOS = {
   [`${L}ninos.ts`]: [1, "el orden en que se elige cuál enseñar, después de la vigente"],
   [`${L}ayuda-cita.ts`]: [1, "cuáles vuelven a la cola para que el equipo las mire otra vez, venza cuando venza"],
 };
-// Los cuerpos de licencia_vale que se han revisado: el de la 0807 y la 1234, y el de la 1235 (sin fecha, solo dentro de su plazo). La última definición tiene que ser uno de ellos;
+// Los cuerpos de licencia_vale que se han revisado: el de la 0807 y la 1234, el de la 1235 (sin fecha, solo dentro de su plazo) y el de la 1239. La última definición tiene que ser uno de ellos;
 // quien la cambie añade aquí el suyo, a la vista.
 const BASE = "select exists ( select 1 from licenses l left join alcohol_licenses al on al.license_id = l.id where l.id = p_licencia and l.status = 'valid' and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(l.city_id, p_at)) and (al.license_id is null or (al.verified_at is not null and al.expires_on >= fecha_en_ciudad(al.city_id, p_at))))";
 const CUENTAS = [BASE, BASE.replace("licenses l left join alcohol", "licenses l left join license_kinds k on k.key = l.kind left join alcohol")
   .replace(" and (al.license_id is null", " and (l.expires_on is not null or al.license_id is not null or k.no_vence or l.sin_fecha_hasta >= fecha_en_ciudad(l.city_id, p_at)) and (al.license_id is null")];
-const EN_SQL = { [M7]: [2, "la propia cuenta, y el índice de las que vencen"] };
+// La de la 1239: la de la 1235 y, además, la de licor con su ficha y la de una autoridad local con su fecha (lo que hasta la 0807 miraba permiso_de_persona).
+CUENTAS.push(`${CUENTAS[1].slice(0, -1)} and (k.alcohol is not true or al.license_id is not null) and (k.local_issuer is not true or k.alcohol or l.expires_on is not null))`);
+// permiso_de_persona, revisado: el de la 1260 (el de la 0807 sin la condición de la autoridad local, que ya contesta licencia_vale).
+const PERSONA = "select exists (select 1 from businesses b where b.id = p_business) and not exists ( select 1 from unnest(array[estado_negocio(p_business), coalesce(p_state, estado_negocio(p_business))]) s(state) where not exists ( select 1 from license_rules r join licenses l on l.business_id = p_business and l.kind = r.kind and l.status = 'valid' and (l.member_id is null or (l.member_id = p_member and exists (select 1 from business_members m where m.id = l.member_id and m.business_id = p_business and m.status = 'active'))) join cities lc on lc.id = l.city_id join license_kinds k on k.key = l.kind where r.license_class = p_class and r.status = 'on' and r.scope = case when exists (select 1 from license_rules x where x.license_class = p_class and x.scope = s.state) then s.state else 'US' end and ((r.scope = 'US' and not k.local_issuer) or coalesce(l.state, lc.state) = s.state) and (p_class <> 'licor' or k.alcohol) and (not k.alcohol or l.id = alcohol_licencia_vigente(p_business, p_at)) and licencia_vale(l.id, p_at)))";
+const EN_SQL = { [M7]: [2, "la propia cuenta, y el índice de las que vencen"],
+  [`${DM}/1235_licencia_con_fecha.sql`]: [5, "la propia cuenta; el índice de las que no tienen fecha; y las tres funciones que buscan las verificadas sin fecha para darles su plazo y rehacer sus marcas (licencias_dar_plazo, license_kinds_no_vence y licencias_plazo_al_volver): ninguna dice que valga"],
+  [`${DM}/0846_cita_licencia_vencida.sql`]: [1, "licencia_para: busca la que ya venció, no la que vale; la reemplaza la 1260"], [`${DM}/0849_licencia_que_dejo_de_valer.sql`]: [1, "licencia_para: lo mismo; la reemplaza la 1260"] };
 
-/* Cuántas veces mira status 'valid' de licenses y cuántas llama a la cuenta, en un texto con SQL. `sueltos` = los alias de licenses de su archivo (para un trozo sin su from). */
+/* Cuántas veces mira status 'valid' de licenses y cuántas llama a la cuenta (o a licencia_con_fecha, 1235, que empieza por ella), en un texto con SQL. `sueltos` = los alias de licenses de su archivo (para un trozo sin su from). */
 const TABLA = /\blicenses(?: (?:as )?(?!(?:where|set|join|left|inner|cross|on|order|group|limit|for|using|union|natural|drop|add|to|from|is)\b)([a-z]\w*))?/gi;
 function mira(q, sueltos) {
   const ms = [...q.matchAll(TABLA)], aqui = new Set(ms.map((m) => m[1]).filter(Boolean));
@@ -60,7 +65,7 @@ function mira(q, sueltos) {
   let ve = 0, vale = 0;
   for (const a of alias) {
     ve += (q.replace(/\bset status = 'valid'/gi, "").match(new RegExp(`${a}status(?:::text)? ?(?:(?:=|<>|!=|~) ?(?:any ?\\([^)]*)?'[^']*\\bvalid\\b|(?:not )?in ?\\([^)]*'valid')`, "gi")) ?? []).length;
-    vale += (q.match(new RegExp(`\\blicencia_vale\\( ?${a}id\\b`, "gi")) ?? []).length;
+    vale += (q.match(new RegExp(`\\blicencia_(?:vale|con_fecha)\\( ?${a}id\\b`, "gi")) ?? []).length;
   }
   return Math.max(0, ve - vale);
 }
@@ -107,12 +112,13 @@ export function licenciaVigente({ readFileSync, readdirSync, existsSync, archivo
   const lv = una(ultima("licencia_vale")), pp = una(ultima("permiso_de_persona"));
   for (const [t, x, m] of [[lv, "where l.id = p_licencia and l.status = 'valid' and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(l.city_id, p_at))", "licencia_vale: solo la verificada, y el día del vencimiento vale, en la ciudad de la licencia"],
     [lv, "and (al.license_id is null or (al.verified_at is not null and al.expires_on >= fecha_en_ciudad(al.city_id, p_at)))", "licencia_vale: la de licor con ficha, por su ficha verificada y sin vencer"],
-    [pp, "and (k.alcohol or l.expires_on is not null or not k.local_issuer)", "permiso_de_persona: sin fecha vale, salvo la que da una autoridad local"], [pp, "and (not k.alcohol or l.id = alcohol_licencia_vigente(p_business, p_at))", "permiso_de_persona: el licor pide su ficha vigente"],
+    [lv, "and (k.local_issuer is not true or k.alcohol or l.expires_on is not null)", "licencia_vale: la que da una autoridad local, siempre con su fecha"], [lv, "and (k.alcohol is not true or al.license_id is not null)", "licencia_vale: la de licor, siempre con su ficha"], [pp, "and (not k.alcohol or l.id = alcohol_licencia_vigente(p_business, p_at))", "permiso_de_persona: el licor pide su ficha vigente"],
     [pp, "and licencia_vale(l.id, p_at)", "permiso_de_persona: la licencia vale en ese momento"]])
     if (!t.includes(x)) falla(G, M7, 0, m);
   // La que manda es la última (Confianza): arriba se mira esa. La 0807 la crea solo si no existe, así que en cualquier orden queda la misma; las demás tienen que reemplazarla, no
   // crear otra al lado, y por eso su firma es la misma letra por letra (arriba).
   if (defs("licencia_vale")[0]?.[0] !== M7.slice(DM.length + 1)) falla(G, M7, 0, "crea licencia_vale si no existe: permiso_de_persona la necesita en una base limpia");
+  if (pp.trim() !== PERSONA) falla(G, donde.permiso_de_persona ?? M7, 0, "permiso_de_persona cambió: su cuerpo no es el revisado (PERSONA); añádelo con la revisión del cambio");
   if (!CUENTAS.includes(lv.trim())) falla(G, donde.licencia_vale ?? M7, 0, "licencia_vale cambió: su cuerpo no es ninguno de los revisados (CUENTAS); añádelo con la revisión del cambio");
   for (const n of ["licencia_vale", "estado_negocio"]) if (!una(readFileSync(M7, "utf8")).includes(`if to_regprocedure('${n}(${n === "licencia_vale" ? "bigint, timestamptz" : "text"})') is null then`)) falla(G, M7, 0, `${n} se crea solo si no existe: la suya es de otra migración`);
   // (3)
@@ -126,5 +132,5 @@ export function licenciaVigente({ readFileSync, readdirSync, existsSync, archivo
   const lr = una(ultima("licencias_refrescar"));
   if (!lr.includes("where l.business_id = bid and l.status = 'valid' and licencia_vale(l.id)), '{}')") || !lr.includes("and l.status = 'valid' and licencia_vale(l.id) and (b.category_id = 'NEG-PRO' or l.kind = 'pa_dhs_childcare'))")) falla(G, M7, 0, "el sello y el filtro «con licencia» cuentan solo las vigentes");
   const li = una(sinComent(`${L}licencias.ts`));
-  if (!li.includes("select licencias_refrescar(x.negocio) from (") || !li.includes("l.kind = any(s.lic_valid) and not licencia_vale(l.id)")) falla(G, `${L}licencias.ts`, 0, "el barrido pone al día el sello de un negocio cuando su licencia vence");
+  if (!/l\.kind = any \(s\.lic_valid\) and not licencia_vale\(l\.id\) and not exists \(select 1 from licenses o where o\.business_id = l\.business_id and o\.kind = l\.kind and o\.status = 'valid' and licencia_vale\(o\.id\)\)[^`]*`\)\)\.rows;[\s\S]{0,600}?await c\.query\(`select licencias_refrescar\(\$1\)`, \[x\.b\]\);/.test(li)) falla(G, `${L}licencias.ts`, 0, "el barrido pone al día el sello de un negocio cuando su licencia vence");
 }

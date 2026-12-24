@@ -1,3 +1,4 @@
+import { soloLectura } from "./vista-equipo";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import { telBonito } from "./tel-bonito";
@@ -6,6 +7,7 @@ import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { PROHIBIDO } from "./jobs-txt";
 import { usd } from "./dinero-comun";
 import { CORTADA_SQL, ESTADO_SOL, paraNegocio, PLAZO_SQL, SOLICITANTE_SQL, SOLICITUD_DIAS, VENCIDA_SQL } from "./solicitante";
+import { noSeCopia } from "./derechos-retencion";
 export { PROHIBIDO };
 
 /* Jobs (prototipo jobAdd / jobDetVals / jobApVals / jobStVals; panel jobBlocks / jobDet; modelo «JobPosting» y
@@ -183,6 +185,8 @@ export async function solicitudesNuevas(negocio: string) {
 }
 
 export type VacIn = {
+  /* «Duplicar»: de qué vacante sale (el formulario llega ya escrito). */
+  de?: string | null;
   id?: string | null; t0: string; t1?: string; kind: string; lo: number; hi?: number | null; tips: boolean; days: number[]; start: number; end: number; openings: number;
   les: string; len: string; d0?: string; d1?: string; req: [string, string][]; ben: [string, string][]; pub: boolean;
 };
@@ -208,6 +212,9 @@ export async function guardarVacante(negocio: string, p: VacIn, actorId: string,
     const b = (await c.query<{ city_id: string; pro: boolean }>(`select b.city_id, coalesce(s.plan, 'free') = 'pro' as pro from businesses b left join business_stats_cache s on s.business_id = b.id where b.id = $1 for update of b`, [negocio])).rows[0];
     if (!b) return no("Ese negocio no existe.", "That business does not exist.");
     if (!b.pro) return no("Jobs es de Pro.", "Jobs is a Pro feature.");
+    // Lo que oculta un aviso de derechos no se copia (lib/derechos-retencion.ts noSeCopia).
+    const der = await noSeCopia(c, { kind: "job", id: !p.id && p.de ? String(p.de) : null });
+    if (der.cosa) return no(der.cosa.es, der.cosa.en);
     const vals = [JSON.stringify({ es: t0, en: t1 }), kind, lo, hi, p.tips === true, days, start, end, openings, les, len, JSON.stringify({ es: d0, en: d1 || d0 }), JSON.stringify(req.map(([a, e]) => [a, e || a])), JSON.stringify(ben.map(([a, e]) => [a, e || a]))];
     let id: string;
     if (p.id) {
@@ -239,12 +246,14 @@ export async function pasoVacante(negocio: string, id: string, paso: PasoVac, al
   const Q: Record<PasoVac, [string[], string]> = {
     pausar: [["live"], `status = 'paused'`], publicar: [["draft", "paused", "filled"],
       // S-42 · Cubierta hace más del plazo: vuelve como nueva (otra fecha), y las solicitudes de antes siguen cerradas.
-      `status = 'live', published_at = case when published_at is null or (status = 'filled' and updated_at <= now() - ${PLAZO_SQL}) then now() else published_at end`],
-    cubrir: [["live", "paused"], `status = 'filled'`], quitar: [["draft", "live", "paused", "filled"], `status = 'removed'`],
+      `status = 'live', published_at = case when published_at is null or (status = 'filled' and updated_at <= now() - ${PLAZO_SQL}) then now() else published_at end, filled_at = null`],
+    cubrir: [["live", "paused"], `status = 'filled', filled_at = now()`], quitar: [["draft", "live", "paused", "filled"], `status = 'removed'`],
   };
   return txAuditada(alGuardar, async (c) => {
     const j = (await c.query<{ status: string; hidden: boolean }>(`select status, hidden_at is not null as hidden from job_postings where id = $1::bigint and business_id = $2 for update`, [id, negocio])).rows[0];
     if (!j) return no("Esa vacante ya no está.", "That job is gone.");
+    const der = j.hidden && paso !== "quitar" ? await (await import("./derechos-retencion")).avisoPanel(c, "job", id) : null;
+    if (der) return no(der.es, der.en);
     if (j.hidden && paso !== "quitar") return no("To’Latino ocultó esta vacante.", "To’Latino hid this job.");
     const [desde, set] = Q[paso];
     if (!desde.includes(j.status)) return no("Esta vacante ya cambió. Actualiza la pantalla.", "This job already changed. Refresh the screen.");
@@ -285,12 +294,15 @@ export async function horarioVac(negocio: string) {
 export async function responderSolicitud(negocio: string, appId: string, paso: "contact" | "interview" | "not_selected", iv?: { d: number; h: number } | null, alGuardar?: AlGuardar): Promise<Res> {
   if (!/^\d{1,18}$/.test(appId)) return no("Esa solicitud no existe.", "That application does not exist.");
   return txAuditada(alGuardar, async (c) => {
-    const a = (await c.query<{ status: EstApp; tz: string; vencida: boolean }>(
-      `select ${ESTADO_SOL} as status, ci.timezone as tz, ${VENCIDA_SQL} as vencida from job_applications a join job_postings j on j.id = a.job_id join cities ci on ci.id = a.city_id where a.id = $1::bigint and a.business_id = $2 for update of a`, [appId, negocio])).rows[0];
+    const a = (await c.query<{ status: EstApp; tz: string; vencida: boolean; vac: string }>(
+      `select ${ESTADO_SOL} as status, ci.timezone as tz, j.status as vac, ${VENCIDA_SQL} as vencida from job_applications a join job_postings j on j.id = a.job_id join cities ci on ci.id = a.city_id where a.id = $1::bigint and a.business_id = $2 for update of a`, [appId, negocio])).rows[0];
     if (!a) return no("Esa solicitud ya no está.", "That application is gone.");
     if (a.status === "cut") return no("To’Latino cerró esta solicitud.", "To’Latino closed this application.");
     if (a.status === "withdrawn") return no("La persona retiró su solicitud.", "The person withdrew the application.");
     if (a.vencida) return no(`Esta solicitud se cerró hace más de ${SOLICITUD_DIAS} días y ya no se puede cambiar.`, `This application closed more than ${SOLICITUD_DIAS} days ago and can no longer be changed.`);
+    // Seguridad · S-74 · Con la vacante cerrada no se retoma a quien no se había contestado (volvería a verse su teléfono).
+    if (paso !== "not_selected" && a.vac !== "live" && a.vac !== "paused" && !(a.vac === "filled" && (a.status === "contact" || a.status === "interview")))
+      return no("Esta vacante está cerrada. Publícala otra vez para contactar a más personas.", "This job is closed. Publish it again to contact more people.");
     if (paso === "interview") {
       if (!iv || !Number.isInteger(iv.d) || iv.d < 1 || iv.d > 10 || !Number.isInteger(iv.h) || iv.h < 6 || iv.h > 21) return no("Elige el día y la hora.", "Pick the day and time.");
       // Un día que el negocio abre (horario general) y a una hora dentro de su horario.

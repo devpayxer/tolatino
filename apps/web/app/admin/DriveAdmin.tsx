@@ -23,11 +23,14 @@ import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Co
 import { useE2 } from "./idioma-admin";
 import { usd } from "@/lib/dinero-comun";
 import { textoPrueba } from "./IntegracionesProveedores";
+import { fechaCasa, fechaConSigla } from "@/lib/zona";
 
 type EF = (es: string, en: string) => string;
 export const dineroDrive = usd;
-const cuando = (iso: string | null, en: boolean) => (iso ? new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "") : "—");
-const hora = (iso: string | null, en: boolean) => (iso ? new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(new Date(iso)) : "—");
+const DIA_HORA: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }, SOLO_HORA: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
+const cuando = (iso: string | null, en: boolean) => (iso ? fechaCasa(iso, !en, DIA_HORA).replace(/\./g, "") : "—");
+const cuandoLugar = (iso: string | null, en: boolean, tz: string) => (iso ? fechaConSigla(iso, !en, tz, DIA_HORA).replace(/\./g, "") : "—");
+const hora = (iso: string | null, en: boolean, tz: string) => (iso ? fechaConSigla(iso, !en, tz, SOLO_HORA) : "—");
 
 /* Lo que dice cada estado de la entrega de DoorDash y de qué color va. */
 const ESTADO = (E2: EF): Record<string, [string, "action" | "signal" | "neutral" | "danger" | "warn"]> => ({
@@ -189,8 +192,8 @@ function filaEntrega({ x, en, E2 }: { x: FilaVivo; en: boolean; E2: EF }): Fila 
   const ES = ESTADO(E2), [tag, tono] = ES[x.estado] ?? [x.estado, "neutral" as const];
   return {
     key: x.id, icon: x.soporte ? "warning" : "truck", t: `#${x.numero} · ${x.negocio}`,
-    s: [x.dasher ? `${x.dasher}${x.vehiculo ? ` · ${x.vehiculo}` : ""}` : null, x.entrega ? E2(`llega ${hora(x.entrega, en)}`, `arrives ${hora(x.entrega, en)}`) : null,
-      x.costo !== null ? dineroDrive(x.costo) : null, x.intento > 1 ? E2(`intento ${x.intento}`, `attempt ${x.intento}`) : null, x.firma ? E2(`firma pendiente de ${x.firma.para}`, `signature pending from ${x.firma.para}`) : null, cuando(x.cambio, en)].filter(Boolean).join(" · "),
+    s: [x.dasher ? `${x.dasher}${x.vehiculo ? ` · ${x.vehiculo}` : ""}` : null, x.entrega ? E2(`llega ${hora(x.entrega, en, x.tz)}`, `arrives ${hora(x.entrega, en, x.tz)}`) : null,
+      x.costo !== null ? dineroDrive(x.costo) : null, x.intento > 1 ? E2(`intento ${x.intento}`, `attempt ${x.intento}`) : null, x.firma ? E2(`firma pendiente de ${x.firma.para}`, `signature pending from ${x.firma.para}`) : null, cuandoLugar(x.cambio, en, x.tz)].filter(Boolean).join(" · "),
     tag: x.soporte ? E2("SOPORTE", "SUPPORT") : tag, tone: x.soporte ? "danger" : tono, chev: true,
   };
 }
@@ -217,16 +220,16 @@ function construirDetalle({ x, en, E2, desk, setConf, onBack, ir }: { x: FilaViv
   const [tag] = ES[x.estado] ?? [x.estado];
   return [
     { type: "head", eye: E2("DOORDASH · ENTREGA", "DOORDASH · DELIVERY"), t: `#${x.numero} · ${x.negocio}`, s: `${tag} · ${x.ciudad}`, onBack, h1: desk ? 26 : 22 },
-    ...(x.soporte ? [{ type: "note" as const, tone: "danger" as const, icon: "warning", t: `${motivoSoporte(E2, x.soporte)} ${E2("En soporte desde", "In support since")} ${cuando(x.soporteDesde, en)}.` }] : []),
+    ...(x.soporte ? [{ type: "note" as const, tone: "danger" as const, icon: "warning", t: `${motivoSoporte(E2, x.soporte)} ${E2("En soporte desde", "In support since")} ${cuandoLugar(x.soporteDesde, en, x.tz)}.` }] : []),
     ...(x.firma ? [{ type: "note" as const, tone: "warn" as const, icon: "info", t: x.firma.suya ? E2(`Firmaste ${cuando(x.firma.desde, en)} para liberarla. Falta la firma de ${x.firma.para}, con su sesión.`, `You signed ${cuando(x.firma.desde, en)} to release it. ${x.firma.para}'s signature is missing, with their session.`)
       : x.firma.mia ? E2(`${x.firma.quien} firmó para liberarla y te nombró. Si confirmas lo mismo, firma tú y se libera.`, `${x.firma.quien} signed to release it and named you. If you confirm the same, sign and it is released.`)
       : E2(`${x.firma.quien} firmó para liberarla y nombró a ${x.firma.para}.`, `${x.firma.quien} signed to release it and named ${x.firma.para}.`) }] : []),
     { type: "kv", cols: desk ? 3 : 2, items: [
       { k: E2("ESTADO", "STATE"), v: tag }, { k: E2("INTENTO", "ATTEMPT"), v: String(x.intento) },
       { k: "DASHER", v: x.dasher ? `${x.dasher}${x.vehiculo ? ` · ${x.vehiculo}` : ""}` : "—" },
-      { k: E2("RECOGE", "PICKUP"), v: x.recoge ? hora(x.recoge, en) : "—" }, { k: E2("ENTREGA", "DROPOFF"), v: x.entrega ? hora(x.entrega, en) : "—" },
+      { k: E2("RECOGE", "PICKUP"), v: x.recoge ? hora(x.recoge, en, x.tz) : "—" }, { k: E2("ENTREGA", "DROPOFF"), v: x.entrega ? hora(x.entrega, en, x.tz) : "—" },
       { k: E2("COSTO PARA TO’LATINO", "COST TO TO’LATINO"), v: x.costo !== null ? dineroDrive(x.costo) : E2("Sin aceptar", "Not accepted") }, { k: E2("PROPINA", "TIP"), v: x.propina !== null ? dineroDrive(x.propina) : "—" },
-      { k: E2("PEDIDA", "REQUESTED"), v: cuando(x.creada, en) },
+      { k: E2("PEDIDA", "REQUESTED"), v: cuandoLugar(x.creada, en, x.tz) },
       ...(x.cancelo ? [{ k: E2("CANCELÓ", "CANCELED BY"), v: `${({ business: E2("el negocio", "the business"), tolatino: "To’Latino", doordash: "DoorDash", customer: E2("el cliente", "the customer") } as Record<string, string>)[x.cancelo] ?? x.cancelo}${x.motivoCancel ? ` · ${x.motivoCancel}` : ""}` }] : []),
     ] },
     { type: "acts", items: [
@@ -304,7 +307,7 @@ export function DriveLibro({ ciudades, ciudad, tab, d, puedeDinero }: { ciudades
   if (tab === "soporte") {
     B.push({ type: "note", tone: "info", icon: "info", t: E2("Entregas que DoorDash tiene y no se resolvieron solas: sin respuesta, de otra cuenta, canceladas aquí pero vivas allá, o con Dasher ya asignado. Ábrelas para ver su motivo.", "Deliveries DoorDash has that did not resolve on their own: no answer, from another account, canceled here but live there, or with a Dasher already assigned. Open them to see why.") },
       d.soporteFilas.length
-        ? { type: "rows", k: E2("EN SOPORTE", "IN SUPPORT"), items: d.soporteFilas.map((f): Fila => ({ ...filaEntrega({ x: f, en, E2 }), s: `${motivoSoporteCorto(E2, f.soporte)} · ${E2("desde", "since")} ${cuando(f.soporteDesde, en)}${f.firma ? ` · ${E2(`firma pendiente de ${f.firma.para}`, `signature pending from ${f.firma.para}`)}` : ""}`, onClick: () => setSel(f.id) })) }
+        ? { type: "rows", k: E2("EN SOPORTE", "IN SUPPORT"), items: d.soporteFilas.map((f): Fila => ({ ...filaEntrega({ x: f, en, E2 }), s: `${motivoSoporteCorto(E2, f.soporte)} · ${E2("desde", "since")} ${cuandoLugar(f.soporteDesde, en, f.tz)}${f.firma ? ` · ${E2(`firma pendiente de ${f.firma.para}`, `signature pending from ${f.firma.para}`)}` : ""}`, onClick: () => setSel(f.id) })) }
         : { type: "empty", icon: "check", t: E2("Nada en soporte", "Nothing in support"), s: E2("Cuando DoorDash tenga una entrega que no se resuelva sola, aparece aquí con su motivo.", "When DoorDash has a delivery that does not resolve on its own, it shows here with its reason.") });
   }
   if (d.mas) B.push({ type: "acts", items: [{ l: E2("Ver más", "See more"), v: "secondary", onClick: () => ir({ despues: d.mas }) }] });

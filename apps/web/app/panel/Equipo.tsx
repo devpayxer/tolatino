@@ -8,7 +8,10 @@ import type { Persona } from "@/lib/panel";
 import { fmtHora, hoyPersona, semanaNegocio, type Semana } from "@/lib/panel-reglas";
 import { subirFoto } from "@/lib/subir-foto";
 import { equipoCancelar, equipoGuardar, equipoInvitar, equipoMostrar, equipoQuitar, equipoReenviar, equipoResponder } from "./acciones-equipo";
-import { licenciaAgregar, licenciaQuitar } from "./acciones";
+import { licenciaAgregar, licenciaFecha, licenciaQuitar } from "./acciones";
+import { campoFecha, sinFechaTxt, fechaLic, tagToca, tocaTxt } from "./Licencias";
+import { tocaComprobar } from "@/lib/licencias-comun";
+import { fechaDeIso } from "@/lib/admin-alcohol-comun";
 import type { Ctx, Editor, Sec } from "./Panel";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
@@ -62,7 +65,7 @@ export function equipoBloques(c: Ctx): (Bloque | null)[] {
   return out;
 }
 
-const smsToast = (c: Ctx, si: string) => (r: { sms?: boolean }) => (r.sms ? si : c.E2("Invitación guardada, pero el SMS no salió (ese número pidió no recibir mensajes de To'Latino): avísale tú a la persona.", "Invite saved, but the text did not go out (that number asked not to get To'Latino texts): let the person know yourself."));
+const smsToast = (c: Ctx, si: string) => (r: { sms?: boolean }) => (r.sms ? si : c.E2("Invitación guardada. Puede que el SMS no le llegue ahora (por la hora, porque ese número pidió no recibirlos o porque no están saliendo SMS): avísale tú a la persona.", "Invite saved. The text may not reach them now (because of the hour, because that number asked not to get them, or because texts are not going out): let the person know yourself."));
 
 export function equipoDetalle(c: Ctx, mid: string): Sec {
   const { d, E2 } = c, out: (Bloque | null)[] = [], H = (o: { eye?: string; t: string; s?: string }): Bloque => ({ type: "head", onBack: c.closeDet, ...o });
@@ -199,13 +202,22 @@ function licenciaPersona(c: Ctx, m: Persona): Bloque[] {
   const { d, E2 } = c, L0 = d.licEq;
   if (!L0 || m.st !== "ok") return [];
   const mias = L0.filas.filter((x) => x.member === m.id), fn = first(m.name);
-  const F = c.form<{ k: string; n: string }>(`licp:${m.id}`, { k: "", n: "" });
+  const F = c.form<{ k: string; n: string; f: Record<string, string> }>(`licp:${m.id}`, { k: "", n: "", f: Object.fromEntries(mias.map((x) => [x.id, fechaDeIso(x.dicha ?? null)])) });
   const out: Bloque[] = [{ type: "group", k: E2("SU LICENCIA", "THEIR LICENSE") }];
-  const ST = (st: string) => st === "valid" ? { s: E2("Verificada por To’Latino · sale en tu página", "Verified by To’Latino · shows on your page"), tag: E2("VERIFICADA", "VERIFIED"), tone: "signal", ibg: "rgba(0,229,196,.14)", ifg: "var(--tl-open-text)" }
+  const ST = (st: string, x: (typeof mias)[number]) => st === "valid" && x.falta ? { s: sinFechaTxt(c, x.plazo, true), tag: E2("FALTA LA FECHA", "DATE MISSING"), tone: "action", ibg: "rgba(255,176,32,.14)", ifg: "var(--tl-pro-ink)" }
+    : st === "sin_fecha" ? { s: sinFechaTxt(c, x.plazo, false), tag: E2("FALTA LA FECHA", "DATE MISSING"), tone: "danger", ibg: "rgba(192,57,43,.08)", ifg: "var(--tl-danger)" }
+    : tocaComprobar(x) ? { s: tocaTxt(c, x.vence), tag: tagToca(c), tone: "danger", ibg: "rgba(192,57,43,.08)", ifg: "var(--tl-danger)" }
+    : st === "valid" ? { s: `${E2("Verificada por To’Latino · sale en tu página", "Verified by To’Latino · shows on your page")}${x.recomprobar && x.vence ? ` · ${fechaLic(c, x.vence, true)}` : ""}`, tag: E2("VERIFICADA", "VERIFIED"), tone: "signal", ibg: "rgba(0,229,196,.14)", ifg: "var(--tl-open-text)" }
     : st === "review" ? { s: E2("En revisión · To’Latino la verifica en 72 h", "In review · To’Latino verifies it within 72 h"), tag: E2("EN REVISIÓN", "IN REVIEW"), tone: "action", ibg: "rgba(255,176,32,.14)", ifg: "var(--tl-pro-ink)" }
       : { s: E2("No se pudo verificar · revisa el número", "Could not be verified · check the number"), tag: E2("NO VERIFICADA", "NOT VERIFIED"), tone: "danger", ibg: "rgba(192,57,43,.08)", ifg: "var(--tl-danger)" };
-  if (mias.length) out.push({ type: "rows", items: mias.map((x): Fila => { const st = ST(x.status); return { key: x.id, icon: "law", ibg: st.ibg, ifg: st.ifg, t: c.es ? x.title.es : x.title.en || x.title.es, s: `${st.s} · ${x.label} ${x.number ?? "—"}`, tag: st.tag, tone: st.tone,
+  if (mias.length) out.push({ type: "rows", items: mias.map((x): Fila => { const st = ST(x.status, x); return { key: x.id, icon: "law", ibg: st.ibg, ifg: st.ifg, t: c.es ? x.title.es : x.title.en || x.title.es, s: `${st.s} · ${x.label} ${x.number ?? "—"}`, tag: st.tag, tone: st.tone,
     acts: [{ l: E2("Quitar", "Remove"), v: "secondary", off: c.pending, onClick: () => c.run(() => licenciaQuitar(d.id, x.id), E2("Licencia quitada.", "License removed.")) }] }; }) });
+  // 1235 · Le falta la fecha: se escribe aquí y la confirma el equipo.
+  for (const x of c.d.soloVer ? [] : mias.filter((y) => y.falta && ["valid", "sin_fecha", "review"].includes(y.status))) {
+    const v = F.d.f?.[x.id] ?? "";
+    out.push(campoFecha(c, `${E2("VENCE", "EXPIRES")} · ${(c.es ? x.title.es : x.title.en || x.title.es).toUpperCase()}`, v, (n) => F.set({ f: { ...F.d.f, [x.id]: n } })),
+      { type: "acts", items: [{ l: E2("Mandar la fecha", "Send the date"), v: "secondary", icon: "calendar", off: c.pending || v.length !== 10 || v === fechaDeIso(x.dicha ?? null), onClick: () => c.run(() => licenciaFecha(d.id, x.id, v), E2("Enviada. El equipo la confirma.", "Sent. The team confirms it.")) }] });
+  }
   if (!mias.some((x) => x.status === "valid")) out.push({ type: "note", tone: "info", icon: "law", t: E2(`${fn} sale en tu equipo, pero no para elegir en «¿Con quién?» hasta que su licencia esté verificada.`, `${fn} shows on your team, but cannot be picked in “With whom?” until their license is verified.`) });
   const libres = L0.catalogo.filter((k) => !mias.some((x) => x.kind === k.key));
   if (!libres.length) return out;

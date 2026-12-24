@@ -104,7 +104,7 @@ const casos = [
   [M4, 'alter table stripe_accounts force row level security;\n', ''],
   [M69, 'using ((select acceso_ve_todo()) or coalesce(business_id = (select acceso_negocio()), false)) with check', 'using ((select acceso_ve_todo()) or business_id = (select acceso_negocio())) with check'],
   [M69, 'with check ((select acceso_ve_todo()) or coalesce(business_id = (select acceso_negocio()), false));', 'with check (true);'],
-  [M4, 'alter function event_settlements_antes() security definer set search_path = public, pg_temp;\n', ''],
+  ['packages/db/migrations/0994_evento_frenado_por_seguridad.sql', 'alter function event_settlements_antes() security definer set search_path = public, pg_temp;\n', ''],
   // 0474 · la última definición de negocio_cuenta_cobro (la que mira el guardián) es la de 0474.
   [M74, 'select a.stripe_account_id, a.charges_enabled, false from stripe_accounts a', 'select a.stripe_account_id, a.charges_enabled, a.payouts_paused from stripe_accounts a'],
   [M74, 'revoke execute on function negocio_cuenta_cobro(text) from public;\n', ''],
@@ -118,7 +118,7 @@ const casos = [
   [M4, 'before update or delete on stripe_accounts for each row', 'before update on stripe_accounts for each row'],
   [M4, 'if coalesce(acceso_es_dueno() or acceso_ve_todo(), false) then return coalesce(new, old); end if;', 'if coalesce(acceso_es_dueno() or acceso_ve_todo() or acceso_negocio() is not null, false) then return coalesce(new, old); end if;'],
   // Cada lectura o escritura de la cuenta de cobro del negocio declara quién pide (el sistema, el negocio o el equipo): sin ella, el guardián la nombra.
-  [CA, 'qAcceso<{ id: string; nombre: string; city: string }>({ sistema: "comision-aviso" },', 'db().query<{ id: string; nombre: string; city: string }>('],
+  [CA, 'qAcceso<Falta>({ sistema: "comision-aviso" },', 'db().query<Falta>('],
   [EL, '        await ponerAcceso(c, { sistema: "evt-liquidacion" });\n', ''],
   [PB, 'qAcceso<{ acct: string; biz: string; city: string | null }>({ sistema: "pagos-banco" },', 'db().query<{ acct: string; biz: string; city: string | null }>('],
   [PE, 'qAcceso<FilaAjustesPed>({ negocio },', 'db().query<FilaAjustesPed>('],

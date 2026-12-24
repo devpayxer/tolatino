@@ -65,7 +65,7 @@ Object.assign(DC, cargar('apps/web/lib/devolucion-consulta.ts', { './db': D, './
 const tapar = (t) => ({ texto: String(t) });
 Object.assign(SE, cargar('apps/web/lib/soporte-equipo.ts', { './boletos-devolucion-equipo': cargar('apps/web/lib/boletos-devolucion-equipo.ts', { './boletos-ventana': cargar('apps/web/lib/boletos-ventana.ts'), './db': D, './cobros': cobros }), './reportar': {}, './admin': { auditar: async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`,
   [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, a.before === undefined ? null : JSON.stringify(a.before), a.after === undefined ? null : JSON.stringify(a.after), a.reason ?? null]) },
-  './compa/tapar': { tapar }, './db': D, './panel': { telefonoBonito: (x) => x }, './soporte': { NUM_TK: /^TK-\d{4,12}$/, avisarCaso: async () => undefined, horario: () => null, prometido: () => null },
+  './compa/tapar': { tapar }, './lecturas-equipo': { anotarLectura: async () => undefined, lecturasDe: async () => [] }, './db': D, './panel': { telefonoBonito: (x) => x }, './soporte': { NUM_TK: /^TK-\d{4,12}$/, avisarCaso: async () => undefined, horario: () => null, prometido: () => null },
   './soporte-comun': { TEMAS: {} }, './cobros': cobros }));
 
 const db = D.db();
@@ -150,7 +150,7 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
   {
     // 9t8 (0207) · La devolución de un patrocinio es una intención (sponsorship_refunds): la que quedó en camino hace más de 23 h se le pregunta a la pasarela
     // (con su dato) o, sin él (como la de esta prueba: anotada antes de 0207), solo alerta; nunca vuelve a Stripe con la llave vieja. Lo demás lo prueba din9t8.
-    const PAT = cargar('apps/web/lib/patrocinio.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': { valores: async () => ({}) }, './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './categoria': {}, './dinero-alertas': alertas, './avisos': avisos,
+    const PAT = cargar('apps/web/lib/patrocinio.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts', {}), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': { valores: async () => ({}) }, './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './categoria': {}, './dinero-alertas': alertas, './avisos': avisos,
       './cobro-fuera': { SIN_RESPUESTA: new Set(['red', 'api_error', 'error']) }, './consulta-pasarela': K });
     const cat = (await q1(`select id from categories limit 1`))?.id ?? 'NEG-FOOD';
     const s = (await q1(`insert into sponsorships (business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, refund_cents, refund_days, refund_motive, ended_at)
@@ -176,7 +176,7 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
 
   console.log('3 · Ayuda de la cita: llave del caso y lo devuelto una vez');
   const XB = await datos('NEG-BELL');
-  const AY = cargar('apps/web/lib/ayuda-cita.ts', { './ayuda-acuerdo': REALES.acuerdo(D, cobros), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
+  const AY = cargar('apps/web/lib/ayuda-cita.ts', { './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './vista-equipo': { soloLectura: () => false }, './ayuda-acuerdo': REALES.acuerdo(D, cobros), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
     './ayuda': { escalarVencidas: async () => undefined }, './ayuda-estafa': { esEstafa: () => false, pausarPorAyuda: async () => undefined }, './avisos': avisos });
   async function ayuda() {
     const c = await cobro(XB, 3000, { num: `C-${++NUM}`, kind: 'appointment', pkind: 'deposit' });

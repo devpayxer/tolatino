@@ -179,7 +179,7 @@ export function alcoholLleva({ readFileSync, readdirSync, existsSync, falla, ult
     falla(G, AE, 0, "(lleva) volverConAlcohol: solo SU repartidor declara la vuelta, con la revisión que ÉL anotó");
   const vt = cuerpo(AE, "export async function volvioALaTienda(");
   if (!/from operations o where o\.business_id = \$1 and o\.number = \$2 and o\.alcohol/.test(vt)
-      || !/exists \(select 1 from business_members m where m\.business_id = o\.business_id and m\.user_id = \$3::uuid and m\.status = 'active' and m\.panel_off_at is null\s+and \(m\.kind = 'owner' or m\.panel_access && array\['all', 'ord'\]::text\[\]\)\) as puede/.test(vt)
+      || !/equipo_hoy_puede\(o\.business_id, \$3::uuid, array\['ord'\]\) as puede/.test(vt)
       || !/if \(!o\.puede \|\| o\.cli === actorId\) return no\(/.test(vt))
     falla(G, AE, 0, "(lleva) volvioALaTienda: la confirma solo el equipo de ESE negocio con «Hoy y pedidos» (dueña o 'ord'), nunca el cliente");
   if (!/if \(o\.mode === "delivery" && o\.drv && !o\.vuelta && !o\.vieja\) return no\(/.test(vt)

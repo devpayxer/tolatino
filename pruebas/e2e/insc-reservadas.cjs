@@ -29,7 +29,7 @@ function servicio(biz, nombre, k, attrs = {}) {
 }
 const grupo = (biz, item, ini, fin = null) => uno(`insert into class_groups (business_id, city_id, item_id, label, starts_on, ends_on, seats_total) values ('${biz}', 'hzl', ${item}, ${J({ es: 'Grupo zzsecreto', en: 'Group zzsecreto' })}, '${ini}', ${fin ? `'${fin}'` : 'null'}, 40) returning id`);
 const NINO = { nombre: 'Mateo', edad: 4, nota: 'zznota del niño' };
-const pide = (I, biz, svc, x = {}, quien = U) => I.inscribirme(quien, biz, { svc, para: 'yo', clave: randomUUID(), vistoGratis: true, ...x }, 'pruebas', '203.0.113.9');
+const pide = (I, biz, svc, x = {}, quien = U) => I.inscribirme(quien, biz, { svc, para: 'yo', clave: randomUUID(), vistoGratis: true, visto: { total: 0, deposito: 0 }, ...x }, 'pruebas', '203.0.113.9');
 const op = (num) => JSON.parse(uno(`select to_jsonb(o) from operations o where number = '${num}'`)), idDe = (num) => op(num).id;
 const priv = (num) => uno(`select p.reason || '|' || (p.note_enc is not null)::text from op_private p join operations o on o.id = p.operation_id where o.number = '${num}'`);
 const ultimo = (num) => JSON.parse(uno(`select coalesce((select jsonb_build_object('tpl', tpl, 't', title || ' ' || body) from notifications where ref_id = '${num}' order by id desc limit 1), '{}'::jsonb)`));
@@ -44,8 +44,8 @@ const barrer = async () => { await app('apps/web/lib/ninos-privado.ts').purgarNi
   sql(`insert into licenses (business_id, kind, title, status, expires_on, checked_at, city_id) values ('${G}', 'pa_dhs_childcare', '{}'::jsonb, 'valid', '${hoy(0)}', now(), 'hzl')`);
   const a = await pide(I, G, g1, hijo); ok(a.ok, `con la licencia vigente (vence hoy) recibe (${a.ok ? a.numero : a.msg.es})`);
   await I.anotarmeEspera(U, G, g1, null, banda);
-  sql(`update licenses set next_review = null, expires_on = null where business_id = '${G}'`); ok((await P.inscPublica(G)).booking === true, 'verificada y sin ninguna fecha: recibe, como siempre');
-  const casos = [["next_review = '" + hoy(-1) + "'", 'sin vencimiento escrito y la fecha de revisión ya pasó'], ["expires_on = '" + hoy(-1) + "', checked_at = now()", 'la fecha ya pasó'], ["expires_on = null, next_review = '" + hoy(90) + "', status = 'expired'", 'vencida'], ["status = 'review'", 'en trámite'], ["status = 'withdrawn'", 'sin licencia']];
+  sql(`update licenses set next_review = null, expires_on = null, sin_fecha_hasta = '${hoy(0)}' where business_id = '${G}'`); ok((await P.inscPublica(G)).booking === true, 'verificada y sin ninguna fecha: recibe hasta su plazo');
+  const casos = [["sin_fecha_hasta = '" + hoy(-1) + "'", 'sin ninguna fecha y pasado su plazo'], ["sin_fecha_hasta = '" + hoy(10) + "', next_review = '" + hoy(-1) + "'", 'sin vencimiento escrito y la fecha de revisión ya pasó'], ["expires_on = '" + hoy(-1) + "', checked_at = now()", 'la fecha ya pasó'], ["expires_on = null, next_review = '" + hoy(90) + "', status = 'expired'", 'vencida'], ["status = 'review'", 'en trámite'], ["status = 'withdrawn'", 'sin licencia']];
   for (const [set, que] of casos) {
     sql(`update licenses set ${set} where business_id = '${G}'`);
     const r = await pide(I, G, g1, hijo, D), e = await I.anotarmeEspera(D, G, g1, null, banda), f = await P.inscPublica(G), h = await N.herramientaNinos(G);
@@ -91,7 +91,7 @@ const barrer = async () => { await app('apps/web/lib/ninos-privado.ts').purgarNi
     await I.avisarInscNueva(c.numero); let z = ultimo(c.numero); ok(limpio(z), `catecismo: aviso al negocio neutro (${z.tpl}: ${z.t})`);
     await I.responderInsc(F, c.numero, 'otro', D, cg2); z = ultimo(c.numero); ok(limpio(z), `otro grupo, sin su nombre (${z.tpl}: ${z.t})`);
     await I.inscCliente(U, c.numero, 'aceptar'); z = ultimo(c.numero); ok(limpio(z), `aceptado (${z.tpl}: ${z.t})`);
-    await I.inscCliente(U, c.numero, 'cancelar'); ok(sql(`select count(*) from notifications where ref_id = '${c.numero}' and (title || body) ~ 'zzsecreto|Lugar ${SELLO}|Zoraida'`) === '0', 'y al cancelar: ninguno dice de más');
+    await I.inscCliente(U, c.numero, 'cancelar', { cents: 0, baja: false }); ok(sql(`select count(*) from notifications where ref_id = '${c.numero}' and (title || body) ~ 'zzsecreto|Lugar ${SELLO}|Zoraida'`) === '0', 'y al cancelar: ninguno dice de más');
   }
   await I.anotarmeEspera(U, F, c1, cg, null);
   const wf = uno(`select id from waitlist_entries where business_id = '${F}' limit 1`); if (wf) await I.ofrecerCupo(F, wf, D);
@@ -163,6 +163,6 @@ const barrer = async () => { await app('apps/web/lib/ninos-privado.ts').purgarNi
   ok(eT.includes('zzhablo de zapatos') && !/zzhablo del caso|zzplan/.test(eT), 'el del equipo: sin lo que habló con el centro legal ni su seguro; lo de la tienda, sí');
   ok(suyo.includes(cita) && !suyo.includes('zznota del caso') && suyo.includes('zzvieja'), 'el que arma el equipo no dice qué pidió en lo delicado');
 })().catch((e) => { malos++; console.error('  ✗ se cayó:', e); }).finally(() => {
-  if (hechos.length) sql(`update businesses set status = 'closed' where id like 'zzres-${SELLO}-%'`);
+  if (hechos.length) sql(`update businesses set status = 'closed', filter_values = array_remove(filter_values, 'lic') where id like 'zzres-${SELLO}-%'`);
   console.log(malos ? `insc-reservadas: ${malos} mal` : 'insc-reservadas: todo bien'); process.exit(malos ? 1 : 0);
 });

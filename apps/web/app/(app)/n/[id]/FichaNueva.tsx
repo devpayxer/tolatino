@@ -11,6 +11,8 @@
      sección; la tarjeta de reservar se queda pegada a la derecha.
    · Pestañas en este orden y solo si hay contenido: Resumen · Novedades · lo que vende · equipo · Reseñas · Eventos · Jobs ·
      Horario · Antes de ir · Relacionados. Un dato que falta se omite (nunca «undefined» ni «null»). */
+import { conRed } from "@/lib/con-red";
+import { TarjetaConfianza } from "./Confianza";
 import * as UI from "@tolatino/ui";
 import { PestanasFicha } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -28,6 +30,7 @@ import { MiniMapa } from "@/app/_dir/MiniMapa";
 import { Hoja } from "../../eventos/Despues";
 import { useAncho } from "@/app/_ancho/Ancho";
 import { guardarNegocio } from "../../acciones";
+import { dejarGuardar, useGuardarAlVolver } from "@/lib/guardar-al-volver";
 import { contarToque } from "@/lib/contar-toque";
 import { horasDeCita } from "./acciones-cita";
 import { aprL, citaUrl, dinero, diaS, durL, horaL, precio, SvcHoja, useSvc, type Svc } from "./Servicios";
@@ -62,8 +65,11 @@ import { ViBarra, ViHoja, ViRiel, ViTab, useViaje, ViResumen } from "./Viaje";
 import { NoBarra, NoHoja, NoRiel, NoTab, useNoche, NoResumen } from "./Noche";
 import { InBarra, InHoja, InRiel, InTab, useInsc, InResumen } from "./Insc";
 import { FeBarra, FeContacto, FeHoja, FeRiel, FeTab, useFe, FeResumen } from "./Fe";
+import { ReportarContenido } from "./ReportarContenido";
 import { InmBarra, InmHoja, InmRiel, InmTab, useInm, InmResumen } from "./Inmueble";
 import { DlBarra, DlHoja, DlRiel, DlTab, useDealer, DlResumen } from "./Dealer";
+import { PuestosFicha } from "./Puestos";
+import type { MercadoPuestos } from "@/lib/puestos";
 import { MeBarra, MeHoja, MeRiel, useMerc, MeResumen, MeMenu, MeOrderBar } from "./Mercado";
 import { TiendaTab } from "./Tienda";
 import { HojaEntrar } from "../../HojaEntrar";
@@ -88,7 +94,8 @@ type Grupo = { label: string; name: string; items: Fila[] };
 type Persona = { id: string; name: string; short: string; role: string; spec: string; foto: string | null; owner: boolean; silla: number | null };
 
 type TiendaP = Pick<ComponentProps<typeof TiendaTab>, "L" | "V" | "mia" | "horas" | "plan" | "local">;
-export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial }: {
+export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial }: {
+  puestos?: MercadoPuestos | null;
   f: F; t: Textos; svc: CitasPublica | null; menu?: MenuPublico | null; rsv?: RsvPublica | null; ofi?: OficiosPublico | null; salud?: SaludPublico | null; prof?: ProPublico | null;
   merc?: MercPublico | null; fiesta?: FiestaPublico | null; trans?: TransPublico | null; noche?: NochePublica | null; insc?: InscPublica | null; fe?: FePublica | null;
   inm?: InmPublica | null; dl?: AutosPublica | null; tienda?: (TiendaP & { L: ArticuloRenta[]; V: ArticuloVenta[]; pop?: string[]; g?: string[] }) | null;
@@ -190,15 +197,18 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
     if (no) return X(no, { resumen: (d) => <NoResumen v={no} desk={d} onAll={irCat} />, tab: (d) => <NoTab v={no} desk={d} />, riel: <NoRiel v={no} onCta={irCat} />, barra: <NoBarra v={no} onCta={irCat} />, capas: <NoHoja v={no} />, pick: (id, k) => no.abrir(id, k ?? ""), hoy: deTd(no.td, no.linea || f.subsLinea) });
     if (ins) return X(ins, { resumen: (d) => <InResumen v={ins} desk={d} onAll={irCat} />, tab: (d) => <InTab v={ins} desk={d} />, riel: <InRiel v={ins} />, barra: <InBarra v={ins} />, capas: <InHoja v={ins} />, pick: (id) => ins.abrir(id), hoy: deTd(ins.td, ins.linea || f.subsLinea) });
     if (fv) return X(fv, { resumen: (d) => <FeResumen v={fv} desk={d} onAll={irCat} />, tab: (d) => <FeTab v={fv} desk={d} />, riel: <FeRiel v={fv} />, barra: <FeBarra v={fv} />, capas: <><FeHoja v={fv} /><FeContacto v={fv} /></>, pick: (id) => fv.abrir(id), hoy: deTd(fv.td, f.hoy.sub || fv.linea) });
-    if (iv) return X(iv, { resumen: (d) => <InmResumen v={iv} desk={d} onAll={irCat} />, tab: (d) => <InmTab v={iv} desk={d} />, riel: <InmRiel v={iv} />, barra: <InmBarra v={iv} />, capas: <InmHoja v={iv} />, pick: (id) => iv.abrir(id), hoy: deTd(iv.td, f.hoy.sub || iv.linea) });
+    if (iv) return X(iv, { resumen: (d) => <InmResumen v={iv} desk={d} onAll={irCat} />, tab: (d) => <InmTab v={iv} desk={d} />, riel: <InmRiel v={iv} />, barra: <InmBarra v={iv} />, capas: <InmHoja v={iv} sesion={sesion} />, pick: (id) => iv.abrir(id), hoy: deTd(iv.td, f.hoy.sub || iv.linea) });
     if (dv) return X(dv, { resumen: (d) => <DlResumen v={dv} desk={d} onAll={irCat} />, tab: (d) => <DlTab v={dv} desk={d} />, riel: <DlRiel v={dv} />, barra: <DlBarra v={dv} />, capas: <DlHoja v={dv} />, pick: (id) => dv.abrir(id), hoy: deTd(dv.td, f.hoy.sub || dv.linea) });
-    if (me) return { resumen: (d) => <MeResumen v={me} desk={d} onAll={irCat} />, tab: (d) => <MeMenu v={me} desk={d} />, riel: <MeRiel v={me} onCta={irCat} />, barra: me.mio && me.tot.n ? <MeOrderBar v={me} /> : <MeBarra v={me} onCta={irCat} />, capas: <MeHoja v={me} />,
-      top: me.top.slice(0, 3).map((x) => ({ id: x.id, name: me.nm(x.name), meta: me.precio(x).s, price: me.precio(x).l })), n: me.secs.reduce((a, g) => a + g.items.length, 0), pick: (id) => me.abrir(id), hoy: deRiel(me.riel) };
+    if (me && !(puestos && !me.mp.prods.length && !me.may)) return { resumen: (d) => <MeResumen v={me} desk={d} onAll={irCat} />, tab: (d) => <MeMenu v={me} desk={d} />, riel: <MeRiel v={me} onCta={irCat} />, barra: me.mio && me.tot.n ? <MeOrderBar v={me} /> : <MeBarra v={me} onCta={irCat} />, capas: <MeHoja v={me} />,
+      top: me.top.slice(0, 3).map((x) => ({ id: x.id, name: me.nm(x.name), meta: me.precio(x).s, price: me.precio(x).l })), n: me.secs.reduce((a, g) => a + g.items.length, 0) + (me.may?.cat.productos.length ?? 0), pick: (id) => me.abrir(id), hoy: deRiel(me.riel) };
+    // C-1 · Sin pedidos en línea (ni encargos) la barra no ofrece «Ordenar»: ofrece llamar.
+    const sePide = !!mn && (mn.m.pide || mn.est.encargos.on);
     if (mn) return { tab: (d) => (d ? <MenuDesk mn={mn} unaColumna={false} pegaEn={CAB_DESK + NOMBRE_DESK + 76} /> : <MenuMovil mn={mn} card />), riel: <PedidoTarjeta mn={mn} />,
       barra: !mn.has ? (
         <div data-screen-label="Ficha · barra de pedido" className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-ink/[.08] bg-paper/95 px-5 pb-[calc(22px+env(safe-area-inset-bottom))] pt-3 backdrop-blur-[14px] lg:hidden">
-          <div className="min-w-0 flex-1"><div className="font-display text-[17px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Desde", "From")} {usd(mn.m.desde)}</div><div className="mt-1 truncate font-mono text-[9px] font-bold tracking-[0.08em] text-open-text">{mn.etaCaps}</div></div>
-          <Button variant="primary" size="lg" onClick={() => setTab("cat")}>{E2("Ordenar", "Order")}</Button>
+          <div className="min-w-0 flex-1"><div className="font-display text-[17px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Desde", "From")} {usd(mn.m.desde)}</div><div className="mt-1 truncate font-mono text-[9px] font-bold tracking-[0.08em] text-open-text">{sePide ? mn.etaCaps : f.telefono ? E2("PIDE LLAMANDO", "CALL TO ORDER") : E2("PAGO EN EL LOCAL", "PAY IN STORE")}</div></div>
+          {sePide ? <Button variant="primary" size="lg" onClick={() => setTab("cat")}>{E2("Ordenar", "Order")}</Button>
+            : f.telefono ? <Button variant="primary" size="lg" icon="phone" onClick={accFn.llamar}>{E2("Llamar", "Call")}</Button> : null}
         </div>) : null,
       capas: <><MenuCapas mn={mn} nombre={f.nombre} />{entrar ? <HojaEntrar es={es} destino={`/n/${f.id}/pagar`} onClose={() => setEntrar(false)} /> : null}</>,
       top: [], n: 1, pick: () => setTab("cat"), hoy: null };
@@ -265,11 +275,12 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
   const compartir = async () => { contarToque(f.id, "share", "ficha"); if ((await compartirNativo({ titulo: f.nombre, url: location.href })) === "copiado") avisar(E2("Enlace copiado", "Link copied")); };
   const guardar = async () => {
     const antes = guardado; setGuardado(!antes);
-    const r = await guardarNegocio(f.id);
+    const r = await conRed(() => guardarNegocio(f.id));
     if (r.ok) { setGuardado(!!r.on); avisar(r.on ? E2("Guardado en tus negocios", "Saved to your places") : E2("Quitado de guardados", "Removed from saved")); return; }
     setGuardado(antes);
-    if ("entrar" in r && r.entrar) router.push(`/entrar?volver=${encodeURIComponent(location.pathname)}`);
+    if ("entrar" in r && r.entrar) dejarGuardar("negocio", f.id), router.push(`/entrar?volver=${encodeURIComponent(location.pathname)}`);
   };
+  useGuardarAlVolver("negocio", f.id, async (id) => { const r = await guardarNegocio(id, true).catch(() => null); if (r?.ok) { setGuardado(!!r.on); if (r.on) avisar(E2("Guardado en tus negocios", "Saved to your places")); } });
   const verFotos = () => router.push(`/n/${f.id}/fotos`);
 
   // ── Encabezado (una sola vez el estado) ──
@@ -304,6 +315,8 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
     ].slice(0, 3);
     return { eyebrow: f.hoy.eyebrow, title, cols };
   }, [sv, f, es]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Sin nada que pedir ni reservar y sin datos de hoy (solo quedaría la frase general del pago), la tarjeta no sale: arriba ya está si abre y hasta cuándo.
+  const hoyVacia = !porContrato && !sv && !vende && !hoy.cols.length;
 
   // ── La barra de abajo (una sola acción) y la tarjeta de la derecha ──
   const primera = useMemo(() => {
@@ -344,9 +357,10 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
   ) : null;
   const hechos = rs ? aspectos(rs).slice(0, 3) : [];
   // Lo que la ficha de siempre ya tenía y no se pierde: «¿Puede hacerlo por ley?» (Profesionales) y «¿Es tu negocio?» (sin dueño en To'Latino).
+  const conf = f.conf ? <TarjetaConfianza conf={f.conf.l} garantia={f.conf.garantia} es={es} /> : null;
   const ley = f.ley ? (
     <button type="button" data-screen-label="Resumen · puede hacerlo por ley" disabled={!f.ley.enlace} onClick={() => router.push(`/n/${f.id}/licencia`)} className="flex w-full items-center gap-3 rounded-[17px] border border-line bg-white px-3.5 py-[13px] text-left">
-      <span className="grid size-[42px] flex-none place-items-center rounded-xl bg-ink"><Icon name={f.ley.enlace ? "verified" : "ban"} size={20} color="var(--tl-white)" /></span>
+      <span className="grid size-[42px] flex-none place-items-center rounded-xl bg-ink"><Icon name={f.ley.rev ? "law" : f.ley.enlace ? "verified" : "ban"} size={20} color="var(--tl-white)" /></span>
       <span className="min-w-0 flex-1"><span className="block font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{f.ley.enlace ? t.leyK : t.leyNoK}</span>
         <span className="mt-1 block text-[14px] font-bold leading-[1.3]">{f.ley.titulo}</span>{f.ley.texto ? <span className="mt-0.5 block text-[12px] font-medium leading-[1.45] text-ink/60">{f.ley.texto}</span> : null}</span>
       {f.ley.enlace ? <span className="flex-none text-[12.5px] font-bold text-action">{t.leyCta}</span> : null}
@@ -360,15 +374,17 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
       <Icon name="chevronRight" size={16} color="rgba(11,14,18,.35)" />
     </button>
   ) : null;
+  // 23 dic · «Reportar este negocio», discreto, al pie (Yelp).
+  const reportar = <ReportarContenido kind="business" id={f.id} es={es} conSesion={sesion} volver={`/n/${f.id}`} />;
   const resumenResenas = (desk: boolean) => !rs ? null : rs.r.n < 5 ? <ResResumen v={rs} desk={desk} onAll={verRes} /> : (
     <div className="flex flex-col gap-2.5" data-screen-label="Resumen · reseñas">
-      <SectionHeader title={E2("Reseñas", "Reviews")} action={E2(`Ver las ${rs.r.n}`, `See all ${rs.r.n}`)} onAction={verRes} />
+      <SectionHeader title={E2("Reseñas", "Reviews")} action={rs.r.n === 1 ? E2("Ver la reseña", "See the review") : E2(`Ver las ${rs.r.n}`, `See all ${rs.r.n}`)} onAction={verRes} />
       <div className="flex items-center gap-3.5 rounded-[17px] bg-paper px-4 py-3.5">
         <div className="font-display text-[40px] font-extrabold leading-none tracking-[-0.05em]">{rs.r.avg?.toFixed(1)}</div>
         <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
           {hechos.length ? hechos.map((a) => (
             <div key={a.k} className="flex items-center gap-[7px] text-[12px] font-bold text-open-text"><Icon name={a.ic} size={13} color="var(--tl-open-text)" /><span className="min-w-0 flex-1 truncate">{a.k.charAt(0) + a.k.slice(1).toLowerCase()}</span><span className="font-mono text-[11.5px] font-extrabold text-ink">{a.v}</span></div>
-          )) : <div className="font-mono text-[10px] font-bold tracking-[0.08em] text-ink/60">{rs.r.n} {E2("RESEÑAS", "REVIEWS")}{rs.r.ver ? ` · ${rs.r.ver} ${E2("VERIFICADAS", "VERIFIED")}` : ""}</div>}
+          )) : <div className="font-mono text-[10px] font-bold tracking-[0.08em] text-ink/60">{rs.r.n} {rs.r.n === 1 ? E2("RESEÑA", "REVIEW") : E2("RESEÑAS", "REVIEWS")}{rs.r.ver ? ` · ${rs.r.ver} ${E2("VERIFICADAS", "VERIFIED")}` : ""}</div>}
         </div>
       </div>
       {rs.r.destacadas.slice(0, 2).map((c) => <div key={c.id} className="grid"><ReviewCard {...rs.card(c, { summary: true })} /></div>)}
@@ -484,7 +500,7 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
           </div>
           {f.nFotos > 0 ? (
             <button type="button" onClick={verFotos} className="absolute bottom-4 right-5 flex min-h-11 items-center gap-1.5 rounded-[10px] bg-white px-2.5 py-[7px] font-mono text-[10.5px] font-bold tracking-[0.08em]">
-              <Icon name="image" size={14} />{f.nFotos} {E2("FOTOS", "PHOTOS")}
+              <Icon name="image" size={14} />{f.nFotos} {f.nFotos === 1 ? E2("FOTO", "PHOTO") : E2("FOTOS", "PHOTOS")}
             </button>
           ) : null}
         </div>
@@ -518,11 +534,12 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
             <div className="flex flex-col gap-6 px-5 pt-5" data-screen-label="Ficha · resumen">
               <div className="flex flex-col gap-3">
                 {miCita}
-                <div className="grid"><TodayCard eyebrow={hoy.eyebrow} title={hoy.title} cols={hoy.cols} /></div>
+                {hoyVacia ? null : <div className="grid"><TodayCard eyebrow={hoy.eyebrow} title={hoy.title} cols={hoy.cols} /></div>}
                 {oferta}
               </div>
               {dueno(false)}
-              {ley}
+              {ley}{conf}
+              {puestos ? <PuestosFicha m={puestos} es={es} sesion={sesion} /> : null}
               {!sv && mn ? <MenuResumen mn={mn} desk={false} onAll={() => setTab("cat")} /> : null}
               {rv ? <RsvRapida v={rv} onMas={(p, i, h) => { if (p) { rv.setP(p); if (i != null) rv.setI(i); if (h != null) rv.setSel(h); } setTab("rsv"); }} /> : null}
               {vende?.resumen ? vende.resumen(false) : popular.length ? (
@@ -546,6 +563,7 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
               ) : null}
               {resumenResenas(false)}
               {esTuyo}
+              {reportar}
             </div>
           )}
           {tab === "cat" && !sv && vende ? <div className="pb-6">{vende.tab(false)}</div> : null}
@@ -620,7 +638,7 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
           <button type="button" aria-label={t.photosAll} onClick={verFotos} className="row-span-2 min-w-0">{f.hero ? <span className="block size-full" style={{ background: `center/cover ${fotoFondo(f.hero, 800)}` }} /> : <Placeholder height="100%" />}</button>
           )}
           {[1, 2, 3, 4].map((k) => <button key={k} type="button" aria-label={t.photosAll} onClick={verFotos} className="min-w-0">{f.fotos[k] ? <span className="block size-full" style={{ background: `center/cover ${fotoFondo(f.fotos[k], 360)}` }} /> : <Placeholder height="100%" />}</button>)}
-          {f.nFotos > 0 ? <button type="button" onClick={verFotos} className="absolute bottom-4 right-4 flex items-center gap-2 rounded-[13px] bg-white px-3.5 py-2.5 text-[13px] font-bold shadow-[var(--shadow-float)]"><Icon name="image" size={16} />{E2(`Ver las ${f.nFotos} fotos`, `See all ${f.nFotos} photos`)}</button> : null}
+          {f.nFotos > 0 ? <button type="button" onClick={verFotos} className="absolute bottom-4 right-4 flex items-center gap-2 rounded-[13px] bg-white px-3.5 py-2.5 text-[13px] font-bold shadow-[var(--shadow-float)]"><Icon name="image" size={16} />{t.photosAll}</button> : null}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 pb-[14px] pt-[26px]" data-pieza="cabecera-ficha">
           <div className="min-w-0 flex-[1_1_420px]">
@@ -643,7 +661,7 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)_372px] items-start gap-12 pt-8">
           <div className="flex min-w-0 flex-col gap-16">
-            {seccion("res", null, <div className="flex flex-col gap-4">{miCita}{dueno(true)}<div className="grid"><TodayCard desktop eyebrow={hoy.eyebrow} title={hoy.title} cols={hoy.cols} /></div>{oferta}{rv ? <RsvRapida v={rv} onMas={(p, i, h) => { if (p) { rv.setP(p); if (i != null) rv.setI(i); if (h != null) rv.setSel(h); } ir("rsv"); }} /> : null}{ley}{vende?.resumen ? vende.resumen(true) : null}{esTuyo}</div>)}
+            {seccion("res", null, <div className="flex flex-col gap-4">{miCita}{dueno(true)}{hoyVacia ? null : <div className="grid"><TodayCard desktop eyebrow={hoy.eyebrow} title={hoy.title} cols={hoy.cols} /></div>}{oferta}{rv ? <RsvRapida v={rv} onMas={(p, i, h) => { if (p) { rv.setP(p); if (i != null) rv.setI(i); if (h != null) rv.setSel(h); } ir("rsv"); }} /> : null}{ley}{conf}{puestos ? <PuestosFicha m={puestos} es={es} sesion={sesion} desk /> : null}{vende?.resumen ? vende.resumen(true) : null}{esTuyo}</div>)}
             {novedades?.posts.length ? seccion("nov", E2("Novedades", "Updates"), <div className="max-w-[680px]"><NovTab v={novedades} logo={f.logo ?? null} sesion={sesion} es={es} onHoras={() => ir("hor")} onItem={(id) => { ir("cat"); if (id && me) setTimeout(() => me.abrir(id), 60); }} /></div>) : null}
             {!sv && vende ? seccion("cat", vende.tabL ?? L(cfg.title), <div>{vende.tab(true)}</div>) : null}
             {sv && nItems ? seccion("cat", L(cfg.title), (
@@ -681,6 +699,7 @@ export function FichaNueva({ f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, f
             {!sinLocal ? seccion("hor", E2("Horario y cómo llegar", "Hours and directions"), <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] items-start gap-4">{horario}</div>) : null}
             {f.faqs.length || dep ? seccion("faq", E2("Antes de ir", "Before you go"), <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] items-start gap-4">{antes}</div>) : null}
             {f.relacionados.length ? seccion("rel", E2("Relacionados", "Related"), <div className="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-2.5">{relacionados}</div>) : null}
+            {reportar}
           </div>
           <aside className="sticky min-w-0 self-start" style={{ top: CAB_DESK + NOMBRE_DESK + 78 }}>
             {sv ? <TarjetaCita v={sv} cfg={cfg} es={es} dsk={dsk} setDsk={setDsk} pulso={pulso} staffBook={staffBook} grupos={grupos} onVer={() => ir("cat")} /> : rv && (activa === "rsv" || rv.sel != null || !vende?.riel) ? <RsvRiel v={rv} /> : vende?.riel ?? null}

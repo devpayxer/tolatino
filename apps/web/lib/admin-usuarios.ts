@@ -1,6 +1,7 @@
 import "server-only";
 import { DEF_APPS } from "./app-nativa-comun";
 import type { Staff } from "./admin";
+import { anotarLectura, lecturasDe } from "./lecturas-equipo";
 import { db } from "./db";
 import { telefonoBonito } from "./panel";
 import { uuidONulo } from "./llave-sql";
@@ -91,6 +92,7 @@ export async function listaUsuarios(s: Staff, f: FiltrosUsr) {
               (select count(*)::int from (select u.id from users u where u.status in ('muted', 'suspended', 'banned') and cuenta_estado(u.status, u.status_until) <> 'active' and ${cab}
                                            union select u.id from users u join sanctions x on x.target_kind = 'user' and u.id = uuid_o_nulo(x.target_id) and x.kind = 'adv' and x.lifted_at is null where ${cab}) z) as sanc`, [s.cities]),
   ]);
+  if (f.q && total?.rows[0]?.n === 0) await (await import("./admin-busqueda-rastro")).rastroSinResultado(s, { tel: f.q.replace(/\D/g, ""), texto: f.q }, "usuarios.lista", { alEscribir: true }); // S-45
   return { filas: filas.rows.map((x) => ({ ...x, phone: telefonoBonito(x.phone) })), total: (total ? total.rows[0]?.n : k.rows[0]?.n) ?? 0, cab: k.rows[0] ?? { n: 0, duenos: 0, sanc: 0 } };
 }
 
@@ -109,7 +111,9 @@ export async function usuario360(s: Staff, id: string) {
        from users u left join cities c on c.id = u.home_city_id left join zones z on z.city_id = u.home_city_id and z.id = u.zone_id
       where u.id = $1 and (cardinality($2::text[]) = 0 or u.home_city_id = any($2::text[]))`, [id, s.cities, s.id])).rows[0];
   if (!u) return null;
-  const [neg, staff, notas, ses, compartidos, cambios, sanc, rec, reps, cl, cs, hist, ciudades] = await Promise.all([
+  await anotarLectura(s, "user", u.id, u.city_id);
+  const [lecturas, neg, staff, notas, ses, compartidos, cambios, sanc, rec, reps, cl, cs, hist, ciudades] = await Promise.all([
+    lecturasDe("user", id),
     db().query<{ id: string; name: string; kind: string; cat: string; plan: string; status: string }>(
       `select b.id, b.name, m.kind, c.name->>'es' as cat, coalesce(st.plan, 'free') as plan, b.status
          from business_members m join businesses b on b.id = m.business_id join categories c on c.id = b.category_id left join business_stats_cache st on st.business_id = b.id
@@ -179,7 +183,7 @@ export async function usuario360(s: Staff, id: string) {
     // 8d · Llaves de acceso (Face ID / huella): dispositivo, cuándo se agregó, la última vez y cuántas entradas; revocar con motivo.
     llaves: await (await import("./llaves/llaves")).llavesDe360(id),
     compartidos: compartidos.rows.map((x) => ({ ...x, phone: telefonoBonito(x.phone) })),
-    cambios: cambios.rows, sanciones: sanc.rows, recomendaciones: rec.rows, reportes: reps.rows, reclamos: cl.rows, cambiosSensibles: cs.rows, historial: hist.rows, ciudades: ciudades.rows,
+    lecturas, cambios: cambios.rows, sanciones: sanc.rows, recomendaciones: rec.rows, reportes: reps.rows, reclamos: cl.rows, cambiosSensibles: cs.rows, historial: hist.rows, ciudades: ciudades.rows,
   };
 }
 export type Usuario360 = NonNullable<Awaited<ReturnType<typeof usuario360>>>;
@@ -190,7 +194,8 @@ export type Usuario360 = NonNullable<Awaited<ReturnType<typeof usuario360>>>;
 export async function dinero360(uid: string, staffId: string) {
   const [k, tarjetas, cobros] = await Promise.all([
     qAcceso<{ cobrado: number; retenido: number; devuelto: number; n: number }>({ equipo: staffId }, 
-      `select coalesce(sum(p.amount_cents - p.refunded_cents) filter (where p.captured_at > now() - interval '90 days'), 0)::int as cobrado,
+      // 23 dic (admin-avisos-9) · «Cobrado» es BRUTO, igual que en el 360 del negocio (lib/admin-dinero): lo devuelto va aparte.
+      `select coalesce(sum(p.amount_cents) filter (where p.status in ('captured', 'partially_refunded', 'refunded') and p.created_at > now() - interval '90 days'), 0)::int as cobrado,
               coalesce(sum(p.amount_cents) filter (where p.status = 'held'), 0)::int as retenido,
               coalesce(sum(p.refunded_cents) filter (where p.created_at > now() - interval '90 days'), 0)::int as devuelto,
               count(*)::int as n

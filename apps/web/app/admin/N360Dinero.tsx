@@ -8,17 +8,22 @@ import { useRouter } from "next/navigation";
 import type { ComponentType } from "react";
 import type { Dinero } from "@/lib/admin-dinero";
 import { pagosPausar } from "./acciones-dinero";
-import { planAnular, planCortesia, planExtender, planQuitarCortesia, planReintentar } from "./acciones-planes";
+import { planAnular, planCortesia, planExtender, mayoristaConfirmar, planQuitarCortesia, planReintentar } from "./acciones-planes";
 import type { Confirmar } from "./Colas";
 import { driveBloques } from "./DriveAdmin";
 import { useE2 } from "./idioma-admin";
+import { fechaCasa, fechaConSigla } from "@/lib/zona";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"AdminNote" | "AdminList", ComponentType<any>>;
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 let EN = false;
-const fecha = (iso: string | null) => (iso ? new Intl.DateTimeFormat(EN ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", year: "numeric" }).format(new Date(iso)).replace(/\./g, "") : "—");
-const dia = (iso: string) => new Intl.DateTimeFormat(EN ? "en-US" : "es-US", { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short" }).format(new Date(iso)).replace(/\./g, "");
+const DIA_A: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" }, DIA_S: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short" };
+// Casa: pausas, pagos de Stripe e historial del plan. Del negocio (tz): las fechas de su plan y sus cobros.
+const fecha = (iso: string | null) => (iso ? fechaCasa(iso, !EN, DIA_A).replace(/\./g, "") : "—");
+const fechaNeg = (iso: string | null, tz: string) => (iso ? fechaConSigla(iso, !EN, tz, DIA_A).replace(/\./g, "") : "—");
+const dia = (iso: string) => fechaCasa(iso, !EN, DIA_S).replace(/\./g, "");
+const diaNeg = (iso: string, tz: string) => fechaConSigla(iso, !EN, tz, DIA_S).replace(/\./g, "");
 type EF = (es: string, en: string) => string;
 const CUENTA = (E2: EF): Record<string, [string, string]> => ({ enabled: [E2("Habilitada · recibe pagos", "Enabled · receives payouts"), "var(--tl-open-text)"], pending: [E2("Falta verificar la identidad", "Identity not verified yet"), "var(--tl-pro-ink)"], restricted: [E2("Restringida por Stripe", "Restricted by Stripe"), "var(--tl-pro-ink)"] });
 const SUB = (E2: EF): Record<string, string> => ({ trial: E2("En prueba", "On trial"), active: E2("Activa", "Active"), canceling: E2("Pasa a Free al final del período", "Moves to Free at the end of the period"), past_due: E2("Cobro fallido", "Charge failed"), courtesy: E2("Pro de cortesía", "Courtesy Pro"), ended: E2("Free · el contenido Pro está guardado", "Free · Pro content is saved") });
@@ -61,10 +66,10 @@ export function N360Dinero({ d, id, nombre, desk, setConf }: { d: Dinero; id: st
 
   const plan: Bloque[] = [{ type: "group", k: E2("PLAN Y FACTURAS", "PLAN AND INVOICES"), link: E2("Ver en Planes", "See in Plans"), onLink: () => router.push("/admin/planes?tab=subs") }];
   plan.push({ type: "kv", cols: desk ? 2 : 1, items: [
-    { k: "PLAN", v: !s ? "Free" : s.estado === "courtesy" ? E2(`Pro de cortesía · hasta el ${fecha(s.fin)}`, `Courtesy Pro · until ${fecha(s.fin)}`) : s.estado === "ended" ? "Free" : `Pro · ${money(s.precio * (s.ciclo === "year" ? 10 : 1))}${s.ciclo === "year" ? E2(" al año", " a year") : E2(" al mes", " a month")}` },
-    { k: E2("ESTADO", "STATUS"), v: !s ? E2("Sin plan", "No plan") : s.estado === "past_due" ? E2(`Cobro fallido · intento ${s.intentos} de 3`, `Charge failed · attempt ${s.intentos} of 3`) : s.estado === "trial" ? E2(`En prueba · termina el ${fecha(s.fin)}`, `On trial · ends ${fecha(s.fin)}`) : SB[s.estado] ?? s.estado, fg: s?.estado === "past_due" ? "var(--tl-pro-ink)" : undefined },
-    ...(s && ["active", "past_due"].includes(s.estado) ? [{ k: s.estado === "past_due" ? E2("PRÓXIMO INTENTO", "NEXT ATTEMPT") : E2("PRÓXIMO COBRO", "NEXT CHARGE"), v: fecha(s.fin) }] : []),
-    ...(s ? [{ k: E2("CLIENTE DESDE", "CUSTOMER SINCE"), v: fecha(s.desde) }] : []),
+    { k: "PLAN", v: !s ? "Free" : s.estado === "courtesy" ? E2(`Pro de cortesía · hasta el ${fechaNeg(s.fin, d.tz)}`, `Courtesy Pro · until ${fechaNeg(s.fin, d.tz)}`) : s.estado === "ended" ? "Free" : `Pro · ${money(s.precio * (s.ciclo === "year" ? 10 : 1))}${s.ciclo === "year" ? E2(" al año", " a year") : E2(" al mes", " a month")}` },
+    { k: E2("ESTADO", "STATUS"), v: !s ? E2("Sin plan", "No plan") : s.estado === "past_due" ? E2(`Cobro fallido · intento ${s.intentos} de 3`, `Charge failed · attempt ${s.intentos} of 3`) : s.estado === "trial" ? E2(`En prueba · termina el ${fechaNeg(s.fin, d.tz)}`, `On trial · ends ${fechaNeg(s.fin, d.tz)}`) : SB[s.estado] ?? s.estado, fg: s?.estado === "past_due" ? "var(--tl-pro-ink)" : undefined },
+    ...(s && ["active", "past_due"].includes(s.estado) ? [{ k: s.estado === "past_due" ? E2("PRÓXIMO INTENTO", "NEXT ATTEMPT") : E2("PRÓXIMO COBRO", "NEXT CHARGE"), v: fechaNeg(s.fin, d.tz) }] : []),
+    ...(s ? [{ k: E2("CLIENTE DESDE", "CUSTOMER SINCE"), v: fechaNeg(s.desde, d.tz) }] : []),
   ] });
   if (d.facturas.length) plan.push({ type: "rows", items: d.facturas.map((f) => ({ key: f.id, icon: f.kind === "charged" || f.kind === "failed" ? "card" : "clock",
     t: `${FA[f.kind]?.[0] ?? f.kind}${f.monto ? ` · ${money(f.monto)}` : ""}`, s: `${fecha(f.at)}${f.intento ? E2(` · intento ${f.intento} de 3`, ` · attempt ${f.intento} of 3`) : ""}${f.actor ? ` · ${f.actor}` : ""}`,
@@ -79,11 +84,26 @@ export function N360Dinero({ d, id, nombre, desk, setConf }: { d: Dinero; id: st
     sub: s.estado === "past_due" ? E2("Pasa a Free hoy (este período no se pagó). Nada se borra.", "Moves to Free today (this period wasn’t paid). Nothing is deleted.") : s.estado === "trial" ? E2("El último día de la prueba pasa a Free. Nada se borra.", "On the last day of the trial it moves to Free. Nothing is deleted.") : E2("Sigue en Pro hasta el final del período y luego baja a Free. No se devuelve lo cobrado.", "Stays Pro until the end of the period, then goes to Free. What was charged isn’t refunded."), nota: "interna", hacer: (m) => planAnular(id, m) }) });
   if (pa.length) plan.push({ type: "acts", items: pa });
 
+  // P-3 · Mayorista confirmado: las dos comisiones y la historia salen de la base (lib/mayoristas-admin.ts).
+  const may: Bloque[] = [], W = d.mayorista, pc = (bp: number) => `${bp / 100} %`;
+  if (W) {
+    const si = W.estado === "confirmado";
+    may.push({ type: "group", k: E2("MAYOREO", "WHOLESALE"), link: E2("Los que esperan", "Awaiting confirmation"), onLink: () => router.push("/admin/planes/mayoristas") },
+      { type: "kv", cols: desk ? 3 : 1, items: [
+        { k: E2("MAYORISTA", "WHOLESALER"), v: si ? E2("Mayorista confirmado", "Confirmed wholesaler") : W.estado === "quitada" ? E2("Confirmación quitada", "Confirmation removed") : E2("Pendiente de confirmar", "Awaiting confirmation"), fg: si ? "var(--tl-open-text)" : "var(--tl-pro-ink)" },
+        { k: E2("COMISIÓN AL POR MAYOR", "WHOLESALE FEE"), v: si ? pc(W.bp) : E2(`${pc(W.bp)} · la de sus pedidos de mercado`, `${pc(W.bp)} · same as its market orders`) },
+        { k: E2("VENDE POR CAJA", "SELLS BY THE CASE"), v: W.vende ? E2("Sí", "Yes") : E2("Todavía no", "Not yet") }] });
+    if (W.historia.length) may.push({ type: "rows", items: W.historia.map((h) => ({ key: h.id, icon: h.confirmado ? "check" : "close", t: h.confirmado ? E2("Confirmado", "Confirmed") : E2("Confirmación quitada", "Confirmation removed"), s: `${fecha(h.at)} · ${h.quien ?? E2("Automático", "Automatic")} · ${h.motivo}`, compact: true, chev: false })) });
+    if (P.planA) may.push({ type: "acts", items: [si
+      ? { l: E2("Quitar la confirmación", "Remove confirmation"), v: "danger", icon: "close", onClick: () => setConf({ titulo: E2(`Quitar la confirmación de ${nombre}`, `Remove the confirmation for ${nombre}`), cta: E2("Quitar", "Remove"), peligro: true, sub: E2(`Sus pedidos al por mayor nuevos pagan ${pc(W.bpSin)} en vez de ${pc(W.bpConfirmado)}. Sigue vendiendo por caja y lo ya pedido no cambia. El dueño recibe el aviso con el motivo.`, `Its new wholesale orders pay ${pc(W.bpSin)} instead of ${pc(W.bpConfirmado)}. It keeps selling by the case and past orders don’t change. The owner gets the notice with the reason.`), plantillas: [E2("No pudimos comprobar que vende al por mayor.", "We couldn’t verify that it sells wholesale."), E2("Vende sobre todo al detalle.", "It mostly sells retail.")], nota: "persona", hacer: (m) => mayoristaConfirmar(id, false, m) }) }
+      : { l: E2("Confirmar mayorista", "Confirm wholesaler"), v: "action", icon: "check", onClick: () => setConf({ titulo: E2(`Confirmar que ${nombre} es mayorista`, `Confirm ${nombre} is a wholesaler`), cta: E2("Confirmar", "Confirm"), sub: E2(`Sus pedidos al por mayor nuevos pagan ${pc(W.bpConfirmado)} en vez de ${pc(W.bpSin)}. Los demás pedidos y lo ya pedido no cambian. El dueño recibe el aviso.`, `Its new wholesale orders pay ${pc(W.bpConfirmado)} instead of ${pc(W.bpSin)}. Its other orders and past orders don’t change. The owner gets the notice.`), plantillas: [E2("Vimos su licencia o registro de mayorista.", "We saw its wholesale license or registration."), E2("Comprobamos su local y sus precios por caja.", "We verified its location and case prices.")], nota: "interna", hacer: (m) => mayoristaConfirmar(id, true, m) }) }] });
+  }
+
   const cobros: Bloque[] = [{ type: "group", k: E2("COBROS CON TARJETA", "CARD CHARGES"), link: d.cobros.length ? E2("Ver en Transacciones", "See in Transactions") : undefined, onLink: () => router.push(`/admin/transacciones?q=${encodeURIComponent(id)}`) }];
   return (
     <>
-      <PanelBloques bloques={[...B, pagos, ...L, ...plan, ...(d.drive ? driveBloques(E2, d.drive, id, nombre, setConf, EN, desk) : []), ...cobros]} />
-      {d.cobros.length ? <A.AdminList rows={d.cobros.map((x) => ({ icon: "card", title: `${x.num} · ${money(x.monto)}`, sub: `${x.quien} · ${dia(x.at)}${x.tarjeta ? ` · ${x.tarjeta}` : ""} · ${E2("comisión", "fee")} ${money(x.comision)}${x.devuelto ? ` · ${E2("devuelto", "refunded")} ${money(x.devuelto)}` : ""}`,
+      <PanelBloques bloques={[...B, pagos, ...L, ...may, ...plan, ...(d.drive ? driveBloques(E2, d.drive, id, nombre, setConf, EN, desk) : []), ...cobros]} />
+      {d.cobros.length ? <A.AdminList rows={d.cobros.map((x) => ({ icon: "card", title: `${x.num} · ${money(x.monto)}`, sub: `${x.quien} · ${diaNeg(x.at, d.tz)}${x.tarjeta ? ` · ${x.tarjeta}` : ""} · ${E2("comisión", "fee")} ${money(x.comision)}${x.devuelto ? ` · ${E2("devuelto", "refunded")} ${money(x.devuelto)}` : ""}`,
         tag: x.disputa ? DS[x.disputa] ?? E2("DISPUTA", "DISPUTE") : PG[x.estado]?.[0] ?? x.estado, tone: x.disputa ? (x.disputa === "won" ? "signal" : "danger") : PG[x.estado]?.[1] ?? "neutral" }))} />
         : <A.AdminNote tone="info" icon="card">{E2("Sin cobros con tarjeta todavía.", "No card charges yet.")}</A.AdminNote>}
     </>

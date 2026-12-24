@@ -2,6 +2,7 @@
 /* 9m · Panel › Tu página › Dirección y mapa: la dirección del negocio como DoorDash (sugerencias reales, «Usar mi ubicación», el pin en la puerta)
    con DireccionCampo y el botón del sistema. El servidor decide el punto (acciones-direccion.ts). Si el equipo de To'Latino corrigió el punto, se
    dice aquí (el dueño ve lo que hizo el admin: triángulo panel ↔ página ↔ admin). */
+import { conRed, esFallo } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -34,7 +35,7 @@ export function DireccionPanel({ negocio, es, desk, inicial = null }: { negocio:
     const r = await direccionGuardar(negocio, { calle: v.calle, zip: v.zip, pin: v.pin }).catch(() => ({ ok: false as const, mensaje: { es: "No se pudo guardar. Revisa tu conexión.", en: "Could not save. Check your connection." } }));
     if (!r.ok) { setMsg({ ok: false, t: es ? r.mensaje.es : r.mensaje.en }); return; }
     setMsg({ ok: true, t: E2("Guardado. Tu página y el mapa ya muestran este punto.", "Saved. Your page and the map now show this point.") });
-    const x = await direccionLeer(negocio); if (x) { setD(x); setV({ ...v, origen: x.lat != null && x.lng != null ? [x.lat, x.lng] : v.origen, pin: null }); }
+    const x = await conRed(() => direccionLeer(negocio)); if (x && !esFallo(x)) { setD(x); setV({ ...v, origen: x.lat != null && x.lng != null ? [x.lat, x.lng] : v.origen, pin: null }); }
     refrescar(router);
   });
   return (

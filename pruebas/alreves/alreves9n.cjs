@@ -63,7 +63,7 @@ const casos = [
   // corteDeCitas (9n-7): el motor de horas vuelve a ofrecer citas que terminan al cerrar aunque el negocio pidió terminar antes
   ['corteDeCitas', 'apps/web/lib/citas.ts', 't + dur <= z - (x.pol.corte ?? 0); t += step', 't + dur <= z; t += step'],
   // licenciasVuelvenTodas (9n-7): el barrido vuelve a devolver a revisión solo las licencias de Iglesias, Bienes Raíces y Autos
-  ['licenciasVuelvenTodas', 'apps/web/lib/licencias.ts', "      where l.status = 'valid' and l.next_review", "      where l.business_id in (select id from businesses where category_id = any(array['NEG-FE','NEG-INMUEBLE','NEG-DEALER'])) and l.status = 'valid' and l.next_review"],
+  ['licenciasVuelvenTodas', 'apps/web/lib/licencias.ts', "      where l.status = 'valid' and b.status = 'active' and (l.next_review", "      where l.business_id in (select id from businesses where category_id = any(array['NEG-FE','NEG-INMUEBLE','NEG-DEALER'])) and l.status = 'valid' and b.status = 'active' and (l.next_review"],
   // cambioNegocioOtraPersona (9n-8): quien lo pidió también lo aplica; el 360° aplica la fusión sin la cola; la ficha fusionada sin redirigir; la decisión editable
   ['cambioNegocioOtraPersona', 'apps/web/app/admin/acciones-colas.ts', '    if (sc.requested_by === s.id) return E2("Lo pediste tú: lo aplica otra persona del equipo.", "You requested it: another team member applies it.");\n', ''],
   ['cambioNegocioOtraPersona', 'apps/web/app/admin/acciones-negocios.ts', '    const cs = await encolarCambio(c, { tipo: "mergeBiz", negocio: b.id, ciudad: b.city_id, payload: { dup: o.id }, motivo: m, quien: s.id });',
@@ -84,7 +84,7 @@ const casos = [
   // calendarioConDiasEspeciales (0164): las visitas vuelven a armar las horas con la semana
   ['calendarioConDiasEspeciales', 'apps/web/lib/visitas-inm.ts', "cross join jsonb_array_elements(negocio_rangos_dia($1, d::date)) rg", "join business_hours h on h.business_id = $1 and h.module = '' and h.weekday = extract(dow from d)::int and h.open and not negocio_dia_cerrado($1, d::date)\n         cross join jsonb_array_elements(h.ranges) rg"],
   // panelSinAccesoBloqueado (9n-13): el panel vuelve a dejar entrar a quien se le quitó el acceso
-  ['panelSinAccesoBloqueado', 'apps/web/lib/panel.ts', "where m.business_id = $1 and m.user_id = $2 and m.status = 'active' and m.panel_off_at is null and b.status <> 'merged'", "where m.business_id = $1 and m.user_id = $2 and m.status = 'active' and b.status <> 'merged'"],
+  ['panelSinAccesoBloqueado', 'apps/web/lib/panel.ts', "m.kind, m.partes\n       from equipo_hoy m", "m.kind, m.panel_access as partes\n       from business_members m"],
   // disputaConEvidencia: la respuesta deja de mandar los archivos
   ['disputaConEvidencia', DI, 'archivos: { recibo: archivos.recibo, conversacion: archivos.conversacion, entrega: archivos.entrega, otro: archivos.foto_entrega } });', 'texto: "" });'],
 ];

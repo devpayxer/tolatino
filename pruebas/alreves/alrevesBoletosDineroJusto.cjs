@@ -12,6 +12,8 @@ const casos = [
   [LIQ, 'exists (select 1 from viva v where v.id = r.id or v.lines_of = r.id)', 'exists (select 1 from viva v where v.id = r.id)', 'también con su devolución de otra vez'],
   [LIQ, 'least(case when sobra then amt else sin_saldo end, amt - dev0 - lost2)', '0', 'anulados sin saldo'],
   [LIQ, 'case when lost > 0 then lost + nuestro else 0 end', 'lost', 'con una disputa perdida'],
+  [LIQ, "t.status in ('valid', 'used') and d.status = 'cancelled')", "t.status in ('valid', 'used') and (d.status = 'cancelled' or e.status = 'cancelled'))", 'la FECHA cancelada, no el evento'],
+  [LIQ, "d.id = fid and d.status = 'cancelled') as cx", "d.id = fid and d.status <> 'live') as cx", 'la FECHA cancelada, no el evento'],
   [L + 'boletos-devolucion-equipo.ts', 'p.st === "confirmed" && !p.disp && !p.duda && p.resto > 0', 'p.st === "confirmed" && p.resto > 0', 'no puede estar en disputa'],
   [L + 'boletos-devolucion-equipo.ts', '  if (mios.length > 1 && mios.some((p) => p.disp)) return { planes: [], aviso: NADA_DISPUTA };\n', '', 'no puede estar en disputa'],
   [L + 'boletos-devolucion-equipo.ts', 'p.amount_cents - ${DEVUELTO_COBRO})', 'p.amount_cents - p.refunded_cents)', 'la misma cuenta'],

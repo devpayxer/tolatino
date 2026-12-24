@@ -57,6 +57,9 @@ async function filaEnBaja(id: string): Promise<boolean | null> {
 }
 const proveedor = (): "telnyx" | "sim" => (MODO_SMS === "telnyx" ? "telnyx" : "sim");
 
+/* Seguridad · S-45 · ¿Se pueden mandar SMS ahora? El simulador del sandbox, o el proveedor con su llave y su número. No mira a quién. */
+export const hayEnvioSms = (): boolean => proveedor() === "sim" || (hayLlaves("telnyx") && !!numeroSms());
+
 export async function enviarSms(x: { tel: string; texto: string; tpl?: string | null; origen: OrigenSms; ciudad?: string | null; de?: string | null; venceSeg?: number | null; test?: boolean }): Promise<{ id: string | null; estado: EstadoSms } | null> {
   try {
     const tel = String(x.tel ?? ""), texto = String(x.texto ?? "").slice(0, 1600);

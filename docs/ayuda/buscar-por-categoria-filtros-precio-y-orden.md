@@ -17,7 +17,8 @@ primero; dentro de cada grupo, el orden es el que eliges.
    **Ver N** te lleva a los resultados). Los atajos junto a **Filtros** (por ejemplo **Abierto ahora**) se marcan con
    un toque.
 4. Lo que marcaste sale como chips arriba de la lista: toca la **×** de uno para quitarlo o **Limpiar** para quitar todo.
-5. **Ordenar** cambia el orden: **Relevancia**, **Más cerca**, **Mejor calificados** o **Más reseñas**.
+5. **Ordenar** cambia el orden: **Relevancia**, **Más cerca**, **Mejor calificados** o **Más reseñas**. Los Pro salen primero en
+   los cuatro órdenes; con **Más cerca** la página lo dice: «Los Pro salen primero.»
 6. **Mapa** muestra los mismos negocios en el mapa. Abajo, **Anterior** y **Siguiente** pasan de página (12 por página
    en la computadora, 8 en el teléfono).
 
@@ -30,6 +31,9 @@ primero; dentro de cada grupo, el orden es el que eliges.
   de su local (por ejemplo «Sin cita», «Atiende niños», «Pagas en la app»), su zona de servicio («A domicilio»), sus
   licencias y seguro, si atiende emergencias 24/7 o llega hoy. To'Latino no inventa nada: si el negocio no lo dijo, no
   sale en ese filtro.
+- **Dieta** (Comida y Bebidas; y en Buscar, encima de los platos): sale solo lo que el negocio **declaró** de un mismo plato. Un plato sin
+  declarar no sale, aunque quizás cumpla. No es una garantía médica: con una alergia, pregúntale al negocio antes de pedir.
+- **Envío gratis** y **Llega en 30 o 45 min** (Comida y Bebidas): salen del costo de envío y del tiempo que el negocio puso en su panel.
 - **Abierto ahora** mira el horario del negocio a esta hora en tu ciudad. **Verificados** son los que To'Latino
   verificó. **Calificación** (4.0 o más, 4.5 o más) sale de las reseñas.
 - **Distancia** (1, 3 o 5 mi) se mide desde tu ubicación o la de tu ciudad.
@@ -96,6 +100,9 @@ order is the one you pick.
   marked about its place (for example «Walk-ins», «Serves kids», «Pay in the app»), its service area («At your home»),
   its license and insurance, whether it handles 24/7 emergencies or arrives today. To'Latino makes nothing up: if the
   business didn't say it, it doesn't show under that filter.
+- **Diet** (Food & Drinks; and in Search, above the dishes): only what the business **declared** about a single dish shows. An undeclared dish
+  doesn't show, even if it might qualify. It is not a medical guarantee: with an allergy, ask the business before ordering.
+- **Free delivery** and **Arrives in 30 or 45 min** (Food & Drinks): they come from the delivery fee and time the business set in its dashboard.
 - **Open now** checks the business hours at this time in your city. **Verified** are the ones To'Latino verified.
   **Rating** (4.0 & up, 4.5 & up) comes from reviews.
 - **Distance** (1, 3 or 5 mi) is measured from your location or your city's.

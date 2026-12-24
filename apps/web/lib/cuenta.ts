@@ -165,7 +165,7 @@ export async function verificarCodigo(entrada: string, codigo: string): Promise<
     await c.query("update otp_codes set used_at = now() where id = $1", [fila.id]);
     if (rev) { const r = await rev.cuentaDeTelefono(c, tel); if (r) await rev.anotar(c, r.id, "entro", null, ip); }
     return abrirSesionEn(c, { dev: dev as string, ip, ua: h.get("user-agent"), via: "codigo" }, async () => (await c.query<EntradaCuenta>(
-      `insert into users (phone, phone_verified_at) values ($1, now())
+      `insert into users (phone, phone_verified_at, last_seen_at) values ($1, now(), now())
        on conflict (phone) do update set phone_verified_at = coalesce(users.phone_verified_at, now()), last_seen_at = now()
        returning id, first_name, cuenta_estado(status, status_until) as status, status_until as until, delete_at, (xmax = 0) as nuevo`,
       [tel],
@@ -280,6 +280,8 @@ export function appDeSesion(ua: string | null): { app: string; platform: string;
 /* 9t · `letra`: «Letra más grande» (Mi cuenta › Ajustes; users.big_text): el marco de la app la aplica en el servidor, sin parpadeo. */
 export type Yo = { id: string; phone: string; first_name: string | null; last_name: string | null; nick: string | null; lang: string; estado: string; hasta: string | null; letra?: boolean };
 
+/* ADM-3 · La actividad de la sesión pone también users.last_seen_at, en la misma ida y vuelta y solo si tiene más de 10 min (no una escritura por página). Si otra
+   transacción tiene la fila de la persona, no la espera (skip locked): la pone la próxima vez. */
 export async function yo(): Promise<Yo | null> {
   const t = (await cookies()).get(COOKIE)?.value;
   if (!t || t.length > 100) return null;
@@ -288,7 +290,11 @@ export async function yo(): Promise<Yo | null> {
   try { ua = (await headers()).get("user-agent"); } catch { /* fuera de una petición */ }
   const ap = appDeSesion(ua);
   const r = await db().query<Yo>(
-    `update sessions s set last_seen_at = now(),
+    `with libre as (select u.id from sessions x join users u on u.id = x.user_id
+                    where x.token_hash = $1 and x.signed_out_at is null and not x.blocked and x.expires_at > now() and cuenta_estado(u.status, u.status_until) in ('active', 'muted')
+                      and (u.last_seen_at is null or u.last_seen_at < now() - interval '10 minutes') for no key update of u skip locked),
+          visto as (update users u set last_seen_at = now() from libre where u.id = libre.id)
+     update sessions s set last_seen_at = now(),
             app_version = case when $2::text is not null and s.app = $4 and s.platform = $5 then $2 else s.app_version end,
             app_build = case when $3::int is not null and s.app = $4 and s.platform = $5 then $3 else s.app_build end
        from users u

@@ -23,15 +23,15 @@ export async function conLlamadas(s: Staff, numeros: string[]): Promise<Set<stri
 }
 
 /* Las llamadas de UN pedido (las más viejas primero, hasta TOPE_LLAMADAS_PEDIDO), con el negocio y la ciudad para el encabezado. null si el pedido no existe o no es de sus ciudades. */
-export async function llamadasDePedido(s: Staff, numero: string): Promise<{ numero: string; negocio: string; ciudad: string; llamadas: LlamadaPedido[] } | null> {
+export async function llamadasDePedido(s: Staff, numero: string): Promise<{ numero: string; negocio: string; ciudad: string; tz: string; llamadas: LlamadaPedido[] } | null> {
   if (!s.puede("tx", "ver") || !NUM_REPARTO.test(String(numero ?? ""))) return null;
-  const o = (await db().query<{ id: string; city: string; negocio: string }>(
-    `select o.id::text, o.city_id as city, b.name as negocio from operations o join businesses b on b.id = o.business_id
+  const o = (await db().query<{ id: string; city: string; tz: string; negocio: string }>(
+    `select o.id::text, o.city_id as city, zona_ciudad(o.city_id) as tz, b.name as negocio from operations o join businesses b on b.id = o.business_id
       where o.number = $1 and o.kind in ${KIND_REPARTO} and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[]))`, [numero, s.cities])).rows[0];
   if (!o) return null;
   const r = await db().query<LlamadaPedido>(
     `select m.caller_role as de, m.callee_role as a, m.status as estado, to_char(m.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as creada,
             m.duration_sec as duracion, m.cost_cents as "costoCents", m.end_reason as motivo
        from masked_calls m where m.order_id = $1::bigint and (cardinality($2::text[]) = 0 or m.city_id = any($2::text[])) order by m.id limit $3`, [o.id, s.cities, TOPE_LLAMADAS_PEDIDO]);
-  return { numero, negocio: o.negocio, ciudad: o.city, llamadas: r.rows };
+  return { numero, negocio: o.negocio, ciudad: o.city, tz: o.tz, llamadas: r.rows };
 }

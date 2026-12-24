@@ -28,9 +28,9 @@ const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) ret
   // ── Salud: 2 ★ ──
   await m.goto(B + `/n/${S}/resena?pedido=${CS}&e=2`); await verV(m.getByText('TU CITA · DATO DE LA CITA'));
   ok(!!(await vis(m.getByText(new RegExp(`^Cita ${CS} · `)))), 'sobre qué cita: la cita verificada con su servicio');
-  ok(!!(await vis(m.getByText('Aceptado', { exact: true }))) && !!(await vis(m.getByText('$0 · CON TU SEGURO'))), 'dato: SEGURO Aceptado · PAGASTE $0 con tu seguro');
+  ok(!!(await vis(m.getByText('Aceptado', { exact: true }))) && !(await vis(m.getByText('$0 · CON TU SEGURO'))) && !(await vis(m.getByText('PAGASTE', { exact: true }))), 'dato: SEGURO Aceptado; no dice «PAGASTE $0»: la app no sabe cuánto pagó con su seguro (DO-1)');
   ok(!(await vis(m.getByText(/UPMC|4471/))), 'el nombre del plan y los 4 últimos no salen en la reseña');
-  ok(!!(await vis(m.getByText('Nunca se publica el motivo de la consulta.', { exact: false }))), '«Nunca se publica el motivo de la consulta»');
+  ok(!!(await vis(m.getByText(/^Esto lo ves solo tú\. .*ni el motivo de la consulta\.$/))), '«Tu reseña no muestra … ni el motivo de la consulta» (S-36)');
   ok(!!(await vis(m.getByText('LO QUE IMPORTA EN SALUD'))) && !!(await vis(m.getByText('¿TE ENTENDIERON EN TU IDIOMA?'))) && !(await vis(m.getByText('¿ACEPTARON TU SEGURO?'))), 'preguntas de Salud (con cita no pregunta el seguro: sale del dato)');
   ok(!!(await vis(m.getByRole('button', { name: 'Ir a Ayuda con la cita' }))) && !!(await vis(m.getByText(/ni corrige un cobro/))), '≤2 ★: «no devuelve dinero ni corrige un cobro» · Ir a Ayuda con la cita');
   await grupo('¿TE ENTENDIERON EN TU IDIOMA?', 'El médico habló español'); await grupo('¿ESPERASTE LO QUE DIJERON?', 'Más de 30 min');

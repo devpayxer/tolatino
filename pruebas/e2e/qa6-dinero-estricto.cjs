@@ -130,9 +130,9 @@ const LARGO = ('<b>Devolución</b> <script>alert(1)</script> por el pedido que l
   }
   {
     const DC = cargar('apps/web/lib/dinero-comun.ts');
-    const casos = [['5.', 500], ['$5.', 500], ['5.5', 550], ['1,250.75', 125075], ['.5', 50], ['5.5.5', null], ['.', null], ['5,5', null], ['-5.', null]];
+    const casos = [['5.', 500], ['$5.', 500], ['5.5', 550], ['1,250.75', 125075], ['.5', 50], ['5.5.5', null], ['.', null], ['5,5', 550], ['1.250,75', 125075], ['1.250', null], ['0,250', null], ['-5.', null]];
     const mal = casos.filter(([t, v]) => DC.centavosDeTexto(t) !== v);
-    ok(!mal.length, `centavosDeTexto: «5.» es 5.00 como antes; «5.5.5», «.», «5,5» no (${mal.map(([t]) => t).join(', ') || 'todos bien'})`);
+    ok(!mal.length, `centavosDeTexto: «5.» es 5.00 como antes; «5,5» es 5.50; «5.5.5», «.», «1.250» no (${mal.map(([t]) => t).join(', ') || 'todos bien'})`);
   }
   {
     const r = await ACO.decidirSop('999999999999', 'Te devolvemos lo de tu pedido.', '', null, null);

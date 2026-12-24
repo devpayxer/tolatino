@@ -5,6 +5,7 @@
    Canjear · Te faltan N · Ver mi código · Agotado este mes; la hoja confirma el canje (cuesta, tienes, uno por persona, vence, sin valor en
    dinero) y después muestra el código TL-CQ-xxxx con «Muéstralo en el local» y la fecha en que vence; TUS CUPONES (en escritorio, en la
    columna derecha) y MOVIMIENTOS. El servidor decide todo (saldo, cupo, uno por persona, código); la pantalla solo pinta. */
+import { conRed, esFallo } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -100,14 +101,14 @@ export function Monedas({ es, yo, d }: { es: boolean; yo: YoCom; d: MisMonedas }
   const mas = (k: "cup" | "mios" | "log") => {
     if (busy) return;
     setBusy(true);
-    const f = k === "cup" ? monCupones(cups.mas ?? "") : k === "mios" ? monMisCupones(mios.mas ?? "") : monMovimientos(log.mas ?? "");
-    f.then((r) => {
+    void conRed<{ filas: unknown[]; mas: string | null } | null>(() => (k === "cup" ? monCupones(cups.mas ?? "") : k === "mios" ? monMisCupones(mios.mas ?? "") : monMovimientos(log.mas ?? "")), { repetible: true }).then((r) => {
       setBusy(false);
       if (!r) return;
+      if (esFallo(r)) { ui.setAviso({ t: E2(r.msg.es, r.msg.en) }); return; }
       if (k === "cup") setCups((x) => ({ filas: [...x.filas, ...(r.filas as CuponVecino[])], mas: r.mas }));
       else if (k === "mios") setMios((x) => ({ filas: [...x.filas, ...(r.filas as MiCanje[])], mas: r.mas }));
       else setLog((x) => ({ filas: [...x.filas, ...(r.filas as Movimiento[])], mas: r.mas }));
-    }).catch(() => setBusy(false));
+    });
   };
 
   const Mios = mios.filas.length > 0 && (

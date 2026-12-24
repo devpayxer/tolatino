@@ -13,7 +13,7 @@ cuenta._
   por escribir), accesos, **Tu apoyo al barrio** este mes (lo que dejaste en negocios latinos, pedidos, reservas, reseñas)
   y tu cuenta. Si pediste borrar la cuenta, arriba sale la fecha.
 - **Pedidos:** todos, por mes, con filtro (Todos, En curso, Entregados, Cancelados) y «Ver más». Cada uno con el negocio, el
-  estado, número, pickup o delivery, fecha, lo que pediste y el total; «Volver a pedir» y «Escribir reseña» en los
+  estado, número, recoger o delivery, fecha, lo que pediste y el total; «Volver a pedir» y «Escribir reseña» en los
   entregados. Tocarlo abre la página del pedido (recibo y estado en vivo).
   Bajo el total va **cómo se paga de verdad**, según el cobro y no según el estado del pedido: **TARJETA RETENIDA** (apartado en tu
   tarjeta, todavía no cobrado), **COBRO PENDIENTE**, **PAGADO**, **DEVUELTO**, **DEVOLUCIÓN EN CAMINO** (pedida y aún sin hacer),
@@ -57,10 +57,10 @@ cuenta._
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| Cambiar el número a uno con cuenta | No deja: «Ese número ya tiene una cuenta». Tampoco al mismo número. |
+| Cambiar el número a uno con cuenta | Le mandamos el código igual que a cualquier otro; al confirmarlo dice «Ese número ya tiene una cuenta» y no cambia nada. El mismo número que ya tienes no se acepta. |
 | Código malo | No cambia nada; después de varios intentos hay que pedir otro. |
 | Número cambiado | Entras con el nuevo; pedidos, reservas, reseñas y guardados siguen igual. Queda en el historial. |
-| Correo con formato malo, o de otra cuenta | No se guarda y dice por qué. |
+| Correo con formato malo, o de otra cuenta | No se guarda y dice por qué. Después de 5 cambios de correo seguidos hay que esperar unos minutos; son 10 al día. |
 | Cambiar de ciudad antes de 30 días | No deja; dice desde qué fecha. Solo ciudades abiertas. |
 | Borrar mi cuenta | 3 pasos con código a tu teléfono. Queda programado a 30 días; arriba en Mi cuenta sale la fecha. |
 | Entrar antes de los 30 días, o «Cancelar el borrado» | Se cancela. Si el borrado lo programó To'Latino, solo Soporte lo cancela. |
@@ -77,7 +77,10 @@ Safari). Mientras, todo te llega en la campana y, cuando aplica, por texto.
 **¿Puedo entrar sin esperar el código?** Sí, con una llave de acceso (Face ID o tu huella): actívala en Mi cuenta › Ajustes › Privacidad ›
 Llaves de acceso. Ver `entrar-con-face-id.md`.
 
-**¿Quién ve mi teléfono?** Solo el negocio de tu pedido, reservación o solicitud, y solo mientras dura.
+**¿Quién ve mi teléfono?** Solo el negocio de tu pedido con entrega, tu cita o tu solicitud de empleo, y solo mientras dura: desde que se confirma
+hasta 48 horas después de terminar o cancelarse. Si hay un reclamo o una disputa abiertos, hasta que se cierren. En un empleo, mientras tu solicitud siga viva; si
+te llamaron o te invitaron a una entrevista, hasta 30 días después de cubrir la vacante. Después se escriben por la app. Si DoorDash hace
+la entrega, recibe tu nombre, teléfono y dirección para llevarla, solo en esa entrega.
 
 **¿Qué se borra si borro la cuenta?** Tu perfil, direcciones, guardados, reseñas y comentarios; tus solicitudes de empleo
 se cierran y tus pedidos y reservaciones salen de tu cuenta. Tienes 30 días para arrepentirte.
@@ -123,7 +126,7 @@ quedan cifras; si borras tu cuenta, a los 30 días se vacían tus conversaciones
 ## Platos guardados
 - **Guardar un plato:** en el menú de un restaurante, abre el plato. Abajo, a la izquierda del contador, está el **corazón**: tócalo y el plato
   queda guardado (el corazón se pone rojo y sale «Guardado en Mi cuenta › Guardados»). Tócalo otra vez para quitarlo. Si no has entrado, te
-  pedimos entrar y te devolvemos al mismo plato.
+  pedimos entrar y te devolvemos al mismo plato, ya guardado.
 - **Dónde los ves:** **Mi cuenta › Guardados › Platos y productos**: la foto, el plato, el negocio, el precio de su página (con la oferta si
   hay una para ti) y **Pedir**, que abre el negocio en su menú con el plato ya abierto.
 - **Si el plato ya no está:** si el negocio lo quitó del menú, To'Latino lo ocultó, el menú está en pausa o el negocio ya no sale, el plato sigue
@@ -192,10 +195,10 @@ En el archivo de datos, los platos guardados van como `platos_guardados`.
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| Changing the number to one that has an account | It does not allow it: «That number already has an account». Nor to the same number. |
+| Changing the number to one that has an account | We text the code just like for any other number; when you confirm it, it says «That number already has an account» and nothing changes. The number you already have is not accepted. |
 | Wrong code | Nothing changes; after several tries you have to ask for another. |
 | Number changed | You sign in with the new one; orders, bookings, reviews and saved items stay the same. It goes in the history. |
-| Email with a bad format, or from another account | It is not saved and it says why. |
+| Email with a bad format, or from another account | It is not saved and it says why. After 5 email changes in a row you have to wait a few minutes; the limit is 10 a day. |
 | Changing city before 30 days | It does not allow it; it says from what date. Only open cities. |
 | Delete my account | 3 steps with a code to your phone. It is scheduled 30 days out; the date shows at the top of My account. |
 | Signing in before the 30 days, or «Cancel deletion» | It is canceled. If To'Latino scheduled the deletion, only Support cancels it. |
@@ -212,7 +215,10 @@ Meanwhile, everything reaches you in the bell and, when it applies, by text.
 **Can I sign in without waiting for the code?** Yes, with a passkey (Face ID or your fingerprint): turn it on in My account › Settings ›
 Privacy › Passkeys. See `entrar-con-face-id.md`.
 
-**Who sees my phone?** Only the business of your order, booking or request, and only while it lasts.
+**Who sees my phone?** Only the business of your delivery order, your booking or your job application, and only while it lasts: from when it is confirmed
+until 48 hours after it ends or is cancelled. If a claim or dispute is open, until it closes. For a job, while your application is active; if they
+called you or invited you to an interview, up to 30 days after the job is filled. After that, you write through the app. If DoorDash makes
+the delivery, it receives your name, phone and address to deliver it, only for that delivery.
 
 **What is deleted if I delete the account?** Your profile, addresses, saved items, reviews and comments; your job applications are closed and
 your orders and bookings leave your account. You have 30 days to change your mind.
@@ -258,7 +264,7 @@ Support cases are emptied (charges stay in Stripe).
 ### Saved dishes
 - **Save a dish:** on a restaurant's menu, open the dish. At the bottom, to the left of the counter, there is the **heart**: tap it and the
   dish is saved (the heart turns red and «Saved in My account › Saved» shows). Tap it again to remove it. If you are not signed in, we ask
-  you to sign in and bring you back to the same dish.
+  you to sign in and bring you back to the same dish, already saved.
 - **Where you see them:** **My account › Saved › Dishes & products**: the photo, the dish, the business, the price on its page (with the
   deal if there is one for you) and **Order**, which opens the business on its menu with the dish already open.
 - **If the dish is gone:** if the business removed it from the menu, To'Latino hid it, the menu is paused or the business no longer shows,

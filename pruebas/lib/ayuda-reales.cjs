@@ -8,4 +8,8 @@ const acuerdo = (db, cobros) => cargar('apps/web/lib/ayuda-acuerdo.ts', { './db'
 const noAtendida = (db, cobros) => cargar('apps/web/lib/citas-no-atendida.ts', { './ayuda-etapa': etapa(), './cobros': cobros, './config': config, './db': db, './devolucion-cancelar': cancelar() });
 // 23 dic · lib/boletos-devolucion-equipo REAL: quién paga una devolución de boletos y si una devolución es de boletos (con otra compra no hace nada).
 const equipoBoletos = (D, cobros) => cargar('apps/web/lib/boletos-devolucion-equipo.ts', { './db': D, './cobros': cobros, './boletos-ventana': cargar('apps/web/lib/boletos-ventana.ts', {}) });
-module.exports = { equipoBoletos, etapa, cancelar, acuerdo, noAtendida };
+// 23 dic (Fiestas · FI-1a) · Colas › Ayuda decide también la fiesta del caso: el archivo REAL, con la conexión que le pasa acciones-colas. Devolver y avisar de una fiesta no entra
+// en estas pruebas (no hay ninguna fiesta): si algo lo intentara, falla en voz alta. Eso lo prueba pruebas/e2e/fi1a-dia.cjs.
+const fiestaDia = () => cargar('apps/web/lib/fiestas-dia.ts', { './acceso-db': {}, './citas-salidas': {}, './colas': cargar('apps/web/lib/colas.ts', {}), './config': config, './db': {}, './devolucion-cancelar': cancelar(), './fiestas': {},
+  './fiestas-politica': cargar('apps/web/lib/fiestas-politica.ts', {}), './fiestas-vigilar': cargar('apps/web/lib/fiestas-vigilar.ts', { './config': config }) });
+module.exports = { equipoBoletos, etapa, cancelar, acuerdo, noAtendida, fiestaDia };

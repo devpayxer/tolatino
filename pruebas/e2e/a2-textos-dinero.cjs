@@ -188,7 +188,7 @@ const FILAS = [
     ok(await dice(m, 'Pagas con tarjeta en la app, o en efectivo al recoger.') && !(await texto(m)).includes('en la app o en efectivo'), 'delivery solo con tarjeta: el efectivo, solo al recoger', (await texto(m)).slice(0, 700));
     await db.query(`update stripe_accounts set charges_enabled = false where business_id = $1`, [F]);
     await m.goto(B + `/n/${F}?tab=menu`); await dice(m, 'Mangú');
-    ok(!(await texto(m)).includes('viene puesta la tarjeta') && !/delivery o pickup/i.test(await texto(m)), 'cuenta restringida: ni tarjeta ni delivery', (await texto(m)).slice(0, 700));
+    ok(!(await texto(m)).includes('viene puesta la tarjeta') && !/delivery o (pickup|recoger)/i.test(await texto(m)), 'cuenta restringida: ni tarjeta ni delivery', (await texto(m)).slice(0, 700));
     await db.query(`update delivery_settings set pay_cash_pickup = false where business_id = $1`, [F]);
     await m.goto(B + `/n/${F}?tab=menu`);
     ok(await dice(m, 'Sin pedidos en línea') && !/Pagas en (?:efectivo al recibir|el local al recoger)/.test(await texto(m)), 'cuenta restringida y sin efectivo: no toma pedidos, y no promete efectivo', (await texto(m)).slice(0, 700));
@@ -236,7 +236,7 @@ const FILAS = [
     if (b) await b.close();
     try {
       await db.query(`update feature_flags set enabled = $1, scope = $2, cities = $3 where key = 'tiendas.pago_recoger'`, [flag.enabled, flag.scope, flag.cities]);
-      await db.query(`update businesses set status = 'suspended' where id = any($1::text[])`, [[F, E, V, M, T]]);
+      await db.query(`update businesses set status = 'suspended', geo = null where id = any($1::text[])`, [[F, E, V, M, T]]);
       // Las cuentas de esta prueba salen del rango 555: sus operaciones (números y negocios de mentira) no son para las pruebas que toman «una de cada familia» (compa7d).
       await db.query(`update users set phone = '+1999' || lpad(floor(random() * 10000000)::int::text, 7, '0') where last_name = 'A2t' and is_test and phone like '+1570555%'`);
     } catch (e) { console.log(e.message); }

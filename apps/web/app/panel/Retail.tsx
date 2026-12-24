@@ -8,6 +8,7 @@ import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { resumenRetail, type HerrMerc, type HerrTienda } from "@/lib/retail-comun";
 import { mercAgotado, mercGuardar, mercPrecioLb, tallaExistencia, tiendaGuardar, type MercIn, type TiendaIn } from "./acciones-retail";
 import type { Ctx, Sec } from "./Panel";
+import { mayoreoHerramienta } from "./Mayoreo";
 
 import { usd } from "@/lib/dinero-comun";
 const lock = (t: string, s: string): Fila => ({ icon: "lock", ibg: "rgba(11,14,18,.06)", ifg: "var(--tl-ink)", t, s, compact: true });
@@ -26,7 +27,11 @@ export function herramientaRetailBloques(c: Ctx): Sec {
     t: h.rubro === "merc" ? E2("Balanza y pedidos", "Scale and orders") : E2("Tallas y apartados", "Sizes and holds"),
     s: h.rubro === "merc" ? E2("Lo que va por peso se pesa delante del cliente y se cobra el peso real. Aquí pones el precio por libra y lo que se acabó hoy.", "What goes by weight is weighed in front of the customer at the real weight. Set the price per pound and what ran out today.")
       : E2("Cuántas quedan de cada talla y cuánto tiempo guardas un apartado. Una talla en 0 no se puede apartar.", "How many are left in each size and how long you hold an item. A size at 0 cannot be held.") };
-  return { blocks: h.rubro === "merc" ? merc(c, h, head) : tienda(c, h, head), ed: null };
+  // P-3 · Un mayorista ve primero lo suyo: vender por caja.
+  if (h.rubro === "merc") { const may = mayoreoHerramienta(c), [, ...resto] = merc(c, h, head);
+    const hm: Bloque = may.length && head.type === "head" ? { ...head, t: c.E2("Mayoreo y pedidos", "Wholesale and orders"), s: c.E2("Qué vendes por caja, tu pedido mínimo, cómo te pagan y cómo entregas.", "What you sell by the case, your minimum, how you get paid and how you hand off.") } : head;
+    return { blocks: [hm, ...may, ...resto], ed: null }; }
+  return { blocks: tienda(c, h, head), ed: null };
 }
 
 function merc(c: Ctx, S: HerrMerc, head: Bloque): (Bloque | null)[] {
@@ -39,7 +44,7 @@ function merc(c: Ctx, S: HerrMerc, head: Bloque): (Bloque | null)[] {
       { icon: "truck", t: E2("Envío a casa", "Home delivery"), tgOn: S.env, onTg: () => { if (S.env && !S.pk) { c.toast(E2("Deja al menos una forma.", "Keep at least one.")); return; } save({ env: !S.env }); } }] },
     S.env ? pasoSrv({ t: E2("Costo del envío", "Delivery fee"), s: E2("Lo que paga el cliente por llevárselo a su casa.", "What the customer pays to have it brought home."),
       n: S.fee, fmt: (n) => n ? usd(n) : E2("Gratis", "Free"), sig: (n, d) => d < 0 ? Math.max(0, n - 50) : Math.min(5000, n + 50), save: (n) => save({ fee: n }) }) : null,
-    S.env ? pasoSrv({ t: E2("Pedido mínimo para envío", "Delivery minimum"), s: E2("Para pickup no hay mínimo.", "No minimum for pickup."),
+    S.env ? pasoSrv({ t: E2("Pedido mínimo para envío", "Delivery minimum"), s: E2("Para recoger no hay mínimo.", "No minimum for pickup."),
       n: S.min, fmt: (n) => n ? usd(n) : E2("Sin mínimo", "No minimum"), sig: (n, d) => d < 0 ? Math.max(0, n - 500) : Math.min(50000, n + 500), save: (n) => save({ min: n }) }) : null,
     // Hueco #3: cuántos pedidos caben por franja (pickup 30 min, envío 1 h).
     pasoSrv({ t: E2("Pedidos por franja", "Orders per time slot"), s: E2("Cuántos pedidos preparas a la vez. Una franja llena no se ofrece.", "How many orders you prepare at once. A full slot is not offered."),

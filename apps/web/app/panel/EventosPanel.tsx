@@ -132,7 +132,7 @@ function ficha(c: Ctx, e: EvtPanel): Sec {
   const editable = !["cancelled", "rejected", "done"].includes(e.st) && !X.org.bloqueado, enviable = (e.st === "draft" || e.st === "changes") && !X.org.bloqueado;
   const v = e.pending ? e.vivo : d, tix = v.entrada === "tickets";
   const enviar = () => c.run(() => evtEnviar(c.d.id, e.id), (r) => (r.envio === "publicado" ? E2("Publicado. Ya sale en Eventos y en tu página.", "Published. It shows in Events and on your page now.") : E2(`Enviado. To’Latino lo revisa en ${X.cfg.revisionH} h.`, `Sent. To’Latino reviews it within ${X.cfg.revisionH} h.`)));
-  const repetir = () => c.run(() => evtRepetir(c.d.id, e.id), E2("Copia lista como borrador, 7 días después. Revísala y envíala.", "Copy ready as a draft, 7 days later. Check it and send it."), (r) => r.id && c.det(`evt:edit:${r.id}`));
+  const repetir = () => c.run(() => evtRepetir(c.d.id, e.id), (r) => `${E2("Copia lista como borrador, 7 días después. Revísala y envíala.", "Copy ready as a draft, 7 days later. Check it and send it.")}${r.aviso ? ` ${E2(r.aviso.es, r.aviso.en)}` : ""}`, (r) => r.id && c.det(`evt:edit:${r.id}`));
   // 6f · Serie: FECHA QUE ESTÁS VIENDO (todo lo de abajo es de esa fecha); varios días: el rango y N DÍAS.
   const fx = e.kind === "series" ? fechaVista(c, e) : null;
   const publico = (e.st === "live" || e.st === "paused") && !e.hidden;
