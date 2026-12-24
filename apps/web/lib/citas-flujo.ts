@@ -331,7 +331,7 @@ export type PasoCita = "confirmar" | "otra" | "nopuedo" | "llego" | "nollego" | 
 /* Lo que el negocio se queda del depósito: lo que de verdad se cobró, menos lo devuelto. */
 const seQueda = (o: Pick<Op, "pay" | "amount" | "dep" | "refunded">) => o.pay === "captured" || o.pay === "partially_refunded" ? Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0)) : 0;
 const QUEDA_BI = (n: number): Bi => ({ es: ` El depósito de ${money(n)} se lo queda el negocio. Si no fue así, pide ayuda desde tu cita.`, en: ` The business keeps the ${money(n)} deposit. If that is not right, ask for help from your booking.` });
-export async function citaPaso(negocio: string, numero: string, paso: PasoCita, actorId: string, alGuardar?: AlGuardar, millas?: number | null, cierre?: Cierre | null, igual = false): Promise<ResC> {
+export async function citaPaso(negocio: string, numero: string, paso: PasoCita, actorId: string, alGuardar?: AlGuardar, millas?: number | null, cierre?: Cierre | null): Promise<ResC> {
   if (!NUM.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
   await vencerCitas({ negocio, numero });
   if (paso === "nollego" || paso === "nadie" || paso === "entregado" || paso === "terminada") await cobrarAntesDeCerrar({ negocio, numero });
@@ -357,7 +357,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       // H-1b · «No puedo» vale también mientras el cliente decide si le sirve la otra hora: se cierra la propuesta y sigue el mismo camino (la retención se suelta y la hora queda libre).
       const ok = paso === "confirmar", alt = !ok && o.status === "change_proposed";
       if (o.status !== "pending" && !alt) return o.status === "expired" ? { ok: false, msg: vencidaPanel(o) } : ya;
-      if (ok && !igual && (await cierraA(c, o, o.ymd, hm2m(o.hm)))) return { ok: false, msg: YA_CIERRA.negocio }; // CIT-3 · cerró ese día después de que se la pidieran
+      if (ok && (await cierraA(c, o, o.ymd, hm2m(o.hm)))) return { ok: false, msg: YA_CIERRA.negocio }; // CIT-3 · cerró ese día después de que se la pidieran
       if (alt) await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and side = 'business' and status = 'open'`, [o.id]);
       await c.query(`update operations set status = $2, status_detail = null, answered_at = now(), confirmed_at = case when $2 = 'confirmed' then now() end, updated_at = now() where id = $1::bigint`, [o.id, ok ? "confirmed" : "declined"]);
       await ev(c, o.id, ok ? "accepted" : "declined", "member", actorId);
