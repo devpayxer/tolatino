@@ -106,7 +106,7 @@ const restaurar = () => { try { sql(`update business_hours set ranges='[["11:00"
   // 9 · Rechazado → se libera
   await alCheckout(); await m.locator('[data-screen-label="Checkout · barra"]').getByText(/Enviar pedido/).click(); await m.waitForURL(/\/pedido\/\d+$/);
   const n4 = m.url().split('/').pop();
-  await d.goto(B + P + '/hoy?det=ped:' + n4); await clic(d.locator('aside[data-screen-label="Panel v2 · detalle"]').getByText('Rechazar', { exact: true })); await clic(d.locator('aside[data-screen-label="Panel v2 · detalle"]').getByText('Cierre imprevisto', { exact: true })); await clic(d.locator('aside[data-screen-label="Panel v2 · detalle"]').getByText('Sí, rechazar', { exact: true }));
+  await d.goto(B + P + '/hoy?det=ped:' + n4); await clic(d.locator('aside[data-screen-label="Panel v2 · detalle"]').getByText('Rechazar', { exact: true })); await clic(d.locator('aside[data-screen-label="Panel v2 · detalle"]').getByText('Cierre imprevisto', { exact: true })); await clic(d.locator('aside[data-screen-label="Panel v2 · detalle"]').getByText('Rechazar pedido', { exact: true }));
   ok(await espera(() => pago(n4).split('|')[0], 'released') === 'released', 'rechazado → liberado');
   // 10 · Acepta al instante → se cobra al enviar
   sql(`update delivery_settings set auto_accept=true where business_id='${BIZ}'`);

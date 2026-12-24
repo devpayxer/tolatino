@@ -70,7 +70,7 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
     const rechazar = async (P) => {
       await pd.goto(B + `/panel/${BF}/hoy?det=ped:${P.num}`);
       const det = pd.locator('aside[data-screen-label="Panel v2 · detalle"]');
-      await det.getByText('Rechazar', { exact: true }).first().click(); await det.getByText('Cierre imprevisto', { exact: true }).click(); await det.getByText('Sí, rechazar', { exact: true }).click();
+      await det.getByText('Rechazar', { exact: true }).first().click(); await det.getByText('Cierre imprevisto', { exact: true }).click(); await det.getByText('Rechazar pedido', { exact: true }).click();
     };
 
     // ── 1 · Rechazar un pedido pagado con tarjeta: la retención se suelta ──

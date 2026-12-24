@@ -3,7 +3,8 @@ import { DETALLES_PARA_NEGOCIO, VE_AL_CLIENTE, VE_LA_NOTA } from "./lugar-pedido
 import "server-only";
 import { esNoEntrega, NO_ENTREGA_SQL } from "./encargo-no-entregado-comun";
 import type { PoolClient } from "pg";
-import { cobrarOperacion, pagoDe, repararPagos, soltarRetencion, vendidoHoy, type PagoVista } from "./cobros";
+import { avisarSuDinero, dicho, llaveSalida, saldar, seDebe } from "./devolucion-sola";
+import { cobrarOperacion, pagoDe, repararPagos, vendidoHoy, type PagoVista } from "./cobros";
 import { alergiaEspera, CONTESTA, errorAlergia, responderPeticion } from "./alergia-pedido";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { qAcceso } from "./acceso-db";
@@ -58,18 +59,23 @@ export async function vencer(f: { negocio?: string; userId?: string; numero?: st
       `update operations set status = case when alergia_espera(id) = 'cliente' then 'cancelled' else 'expired' end, cancelled_at = case when alergia_espera(id) = 'cliente' then now() end,
               cancelled_by = case when alergia_espera(id) = 'cliente' then 'system' end, cancel_reason = case when alergia_espera(id) = 'cliente' then 'cambio_sin_aprobar' end, updated_at = now()
         where kind = 'order' and status = 'pending' and respond_by <= now() and ${W} returning id::text, number as num, status = 'cancelled' as aj, exists (select 1 from operation_encargos e where e.operation_id = operations.id) as enc`, v)).rows;
-    for (const { id, aj } of ids) {
+    for (const { id, num, enc, aj } of ids) {
       await devolver(c, id);
+      // S-82 · En la misma transacción queda escrito que su dinero vuelve (lib/devolucion-sola.ts). Un encargo lo devuelve su propio motor (encargos › devolverEncargo).
+      if (!enc) await seDebe(c, { opId: id, idem: llaveSalida(num), motivo: aj ? { es: "El cliente no aprobó el cambio a tiempo", en: "The client did not approve the change in time" } : SIN_CONTESTAR, por: "policy", actorId: null });
       await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, $3, 'system', $2::jsonb)`, [id, JSON.stringify(aj ? { es: "El cliente no aprobó el cambio a tiempo", en: "The client did not approve the change in time" } : SIN_CONTESTAR), aj ? "cancelled" : "expired"]);
     }
     return ids;
   });
-  // Lo retenido en tarjeta de un pedido que nadie aceptó se libera completo. 9v (quinta tanda) · Se mira: la que la pasarela no soltó alerta hold_stuck al
-  // equipo (soltarRetencion); el aviso pay_released solo sale cuando de verdad se soltó (liberarOperacion) y el barrido la vuelve a soltar.
-  for (const { id } of vencidos) if ((await soltarRetencion(id, { es: "El pedido venció sin que lo aceptaran", en: "The order expired without being accepted" })).e === "retenida") continue;
+  // Lo retenido en la tarjeta se suelta completo; si Stripe ya lo había cobrado, se devuelve solo. Lo que no salió a la primera lo termina el barrido (barrerDeudas).
   // Siempre se le dice a la persona que venció y lo que pasó con su dinero, también si pagaba en efectivo. Un encargo lleva su propio aviso, con la fecha. El que venció
   // esperando que ella aprobara un cambio (C-6) no: ahí no faltó la respuesta del negocio.
-  for (const { id, num, enc, aj } of vencidos) if (!aj) await (enc ? (await import("./encargos-ciclo")).avisarEncargoVencido(id) : (await import("./avisos")).avisarPedido(num, "ord_exp"));
+  for (const { id, num, enc, aj } of vencidos) {
+    if (enc) { await (aj ? (await import("./encargos")).devolverEncargo(id, null) : (await import("./encargos-ciclo")).avisarEncargoVencido(id)); continue; }
+    const L = await saldar(llaveSalida(num));
+    if (!aj) await (await import("./avisos")).avisarPedido(num, "ord_exp"); // cierra la deuda como dicha cuando el aviso quedó
+    else if (await avisarSuDinero(llaveSalida(num), L)) await dicho(llaveSalida(num));
+  }
 }
 
 /* ── Lo que ve el panel ── */
@@ -453,6 +459,7 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
     // Por qué no pudo (dueno-7): el mismo lugar y la misma lista que al cancelar uno aceptado; el cliente lo lee en su aviso y en su pedido.
     if (paso === "rechazar" && x.motivo) await c.query(`update operations set details = details || jsonb_build_object('cxNeg', jsonb_build_object('m', $2::text, 't', $3::text)) where id = $1::bigint and kind = 'order'`, [o.id, x.motivo.m, x.motivo.t]);
     if (paso === "rechazar") await devolver(c, o.id);
+    if (paso === "rechazar" && !o.enc) await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "El negocio rechazó el pedido", en: "The business declined the order" }, por: "business", actorId: null });
     const kind = { aceptar: "accepted", rechazar: "declined", listo: "ready", encamino: "on_the_way", entregado: o.mode === "delivery" ? "delivered" : "picked_up" }[paso];
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, $2, $4, $3)`, [o.id, kind, actorId, x.cliente ? "user" : "member"]);
     return { ok: true, op: o.id, enc: !!o.enc } as const;
@@ -473,7 +480,8 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
     // La tarjeta: se cobra al aceptar; se libera si se rechaza (después de guardar el paso, fuera de la transacción).
     if (r.ok && "op" in r && paso === "aceptar") await cobrarOperacion(r.op as string);
     // 26 nov (LAUNCH (2)) · La que no se soltó o que Stripe ya había cobrado: soltada (devolucion-cancelar › vistaSoltada); el panel lo dice con notaAlSoltar.
-    const sol = r.ok && "op" in r && paso === "rechazar" ? vistaSoltada(await soltarRetencion(r.op as string, { es: "El negocio rechazó el pedido", en: "The business declined the order" })) : undefined;
+    // S-82 · Soltar o devolver, lo que toque, lo hace la función común; el aviso al cliente (acciones-pedidos › avisarPedido) dice lo que de verdad pasó.
+    const sol = r.ok && "op" in r && paso === "rechazar" ? vistaSoltada(r.enc ? await (await import("./encargos")).devolverEncargo(r.op as string, null) : (await saldar(llaveSalida(numero)))[0]) : undefined;
     if (sol) return { ok: true as const, soltada: sol };
     if (r.ok && "op" in r && paso === "entregado") await (await import("./correo/recibos")).reciboPedido(r.op as string); // 2q: recibo por correo
     if (r.ok && "op" in r && paso === "entregado") await (await import("./avisos")).avisarEntregado(r.op as string); // 9l: «Tu pedido llegó»
@@ -517,10 +525,13 @@ export async function cancelarDelCliente(userId: string, numero: string, motivo:
     const m = (MOTIVOS_CANCELAR as readonly string[]).includes(motivo) ? motivo : null;
     await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'user', cancel_reason = $2, updated_at = now() where id = $1`, [o.id, m]);
     await devolver(c, o.id);
+    await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "El cliente canceló el pedido", en: "The client cancelled the order" }, por: "policy", actorId: userId });
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'cancelled', 'user', $2)`, [o.id, userId]);
     return { ok: true, op: o.id } as const;
   }).then(async (r) => {
-    const sol = r.ok && "op" in r ? vistaSoltada(await soltarRetencion(r.op as string, { es: "El cliente canceló el pedido", en: "The client cancelled the order" })) : undefined;
+    if (!r.ok) return r;
+    const k = llaveSalida(numero), L = await saldar(k), sol = vistaSoltada(L[0]);
+    if (await avisarSuDinero(k, L)) await dicho(k);
     if (sol) return { ok: true as const, soltada: sol };
     return r.ok ? { ok: true as const } : r;
   });
