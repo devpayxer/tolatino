@@ -4,7 +4,7 @@
    renta»). Servicios de Hogar no tiene pantalla en el diseño: es la misma de Auto con las formas de cobrar de Hogar
    (neg-hogar-listing.js: visita · fijo · hora · área · presupuesto · emergencia · plan) — anotado en docs/REVISION.md. */
 import { pasoSrv } from "@tolatino/ui";
-import { avisoPanel } from "@/app/_aviso/avisoPanel";
+import { avisoCampo } from "@/app/_aviso/avisoPanel";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { plazoChips } from "./plazo-chips";
 import { subirFoto } from "@/lib/subir-foto";
@@ -344,7 +344,7 @@ export function citasOficioBloques(c: Ctx): Sec {
   const montos = (x: FCo) => ({ dep: cts(x.dep), big: x.big ? cts(x.bigAmt) : null, bigOver: x.big ? cts(x.bigOver) : null, min: cts(x.min) || null }), D = depositoCita(montos(d)), falta = cts(d.dep) > 0 && d.big && !(cts(d.bigAmt) > 0 && cts(d.bigOver) > 0);
   // 24 dic · El porqué va justo debajo del campo que falla (al final de la pantalla, en el teléfono «Guardar» salía apagado y no se veía por qué) y se trae a la vista.
   const malo = "mal" in D ? D.campo : falta ? (cts(d.bigOver) > 0 ? "big" : "bigOver") : null;
-  const porQue = (k: typeof malo) => (malo === k ? avisoPanel("mal" in D ? E2(D.mal.es, D.mal.en) : E2("El trabajo grande necesita desde qué precio y su depósito, de 5 en 5 dólares.", "A big job needs its starting price and its deposit, in steps of $5."), "warn") : null);
+  const porQue = (k: typeof malo) => (malo === k ? avisoCampo("mal" in D ? E2(D.mal.es, D.mal.en) : E2("El trabajo grande necesita desde qué precio y su depósito, de 5 en 5 dólares.", "A big job needs its starting price and its deposit, in steps of $5.")) : null);
   out.push({ type: "group", k: E2("DEPÓSITO AL PEDIR LA CITA", "DEPOSIT WHEN BOOKING") },
     { type: "field", k: E2("DEPÓSITO", "DEPOSIT"), val: d.dep, pre: "$", im: "numeric", ph: "0", help: E2("De 5 en 5. Se retiene al enviar y se cobra cuando confirmas; se descuenta del total. Si no confirmas, se libera. En 0, sin depósito.", "In steps of 5. Held when sent and charged when you confirm; taken off the total. Released if you don’t confirm. At 0, no deposit."), onChange: (v) => F.set({ dep: v.replace(/\D/g, "").slice(0, 3) }) }, porQue("dep"));
   if (cts(d.dep)) {

@@ -3,7 +3,8 @@
    - Se mueve solo si no se ve entero: cuenta con lo que tapa (la cabecera y las barras fijas o pegadas, el teclado, el borde de una hoja).
    - Si la pantalla lleva el mensaje dos veces (teléfono y computadora), solo cuenta el que se ve.
    - Corre al aparecer, al cambiar el texto (un segundo error) y al volver a tocar el mismo botón con el mismo error todavía puesto.
-   - Nunca mueve el foco, y no quita de la vista el campo donde alguien está escribiendo (un aviso que llega solo, como el de una foto).
+   - Nunca mueve el foco, y no quita de la vista el campo donde alguien está escribiendo (un aviso que llega solo, como el de una foto). Salvo el
+     porqué de ESE campo, puesto justo debajo (data-bajo-campo): ese sí se trae, moviendo solo lo que falte, así el campo sigue a la vista.
    - Con «reducir movimiento», llega sin animación. */
 const CAMPO = 'textarea,[contenteditable="true"],input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="file"]):not([type="range"])';
 const vivos = new Map<HTMLElement, Element | null>(); // cada mensaje puesto y el botón que se tocó justo antes de que saliera
@@ -49,13 +50,14 @@ const seVe = (n: HTMLElement): boolean => {
 };
 const traer = (n: HTMLElement): void => {
   if (!n.isConnected || !n.getClientRects().length || seVe(n)) return;
-  if (escribe && document.activeElement?.matches(CAMPO)) return;
+  const escribiendo = escribe && !!document.activeElement?.matches(CAMPO);
+  if (escribiendo && !n.hasAttribute("data-bajo-campo")) return;
   const S = desplazables(n), antes = S.map((s) => s.scrollTop), { scrollMarginTop, scrollMarginBottom } = n.style;
   // Se busca el sitio sin pintarlo (varias vueltas: una columna pegada solo se mueve al final de la página) y luego se va hasta él.
   for (let k = 0; k < 12 && !seVe(n); k++) {
     const [a, b] = hueco(n), [c, d] = marco(n), y = S.map((s) => s.scrollTop).join();
     n.style.scrollMarginTop = `${Math.max(0, a - c) + 12}px`; n.style.scrollMarginBottom = `${Math.max(0, d - b) + 12}px`;
-    n.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+    n.scrollIntoView({ block: escribiendo ? "nearest" : "center", inline: "nearest", behavior: "instant" });
     if (S.map((s) => s.scrollTop).join() === y) break;
   }
   Object.assign(n.style, { scrollMarginTop, scrollMarginBottom });

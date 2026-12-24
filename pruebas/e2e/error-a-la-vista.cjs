@@ -2,7 +2,8 @@
 // a mano: reservar cita (Belleza), recomendar un negocio (formulario largo con columna pegada), tu reserva de mesa (la hoja de cancelar), mis seguros (Mi cuenta), pagar el pedido (Comida) y tu visita
 // (el estado de algo ya pedido). En cada una: 1) el error sale entero dentro de la ventana y nada lo tapa (cabecera, barra fija, hoja); 2) si ya se ve, tocar otra vez no mueve la pantalla;
 // 3) un segundo error distinto también se ve. Además: Booking en computadora lo dice ENCIMA del botón; con «reducir movimiento» llega sin animación; y un error que llega solo no quita de la
-// vista el campo donde se está escribiendo.
+// vista el campo donde se está escribiendo. En el panel (390 y 1440), «Citas» de un servicio del hogar: el porqué del monto sale justo debajo del campo que falla, sin que la barra de «Guardar» lo tape; y en
+// un editor con varias faltas (servicio nuevo), en el teléfono el porqué va en esa barra.
 // Uso: node pruebas/e2e/error-a-la-vista.cjs (base y app arriba). Los negocios y las personas son de esta prueba. Las capturas quedan en PRUEBAS_SALIDA (error-vista-*.png).
 const { chromium } = require('playwright'); const { randomUUID } = require('crypto');
 const X = require('../lib/citas-negocio-base.cjs');
@@ -130,6 +131,39 @@ const sinRed = async (p, f) => { await p.context().setOffline(true); try { await
     await w.locator('[role="alert"]').filter({ visible: true, hasText: tope }).waitFor({ timeout: 20000 }); await quieta(w);
     ok(await w.evaluate(() => scrollY) === y0 && await nota.evaluate((e) => document.activeElement === e) && /Llego en bus/.test(await nota.inputValue()), `escribiendo la nota: el error no mueve la pantalla (${y0}) ni quita el foco`);
     await toca(w, enviar); await seVe(w, tope, 'y al volver a tocar «Enviar»');
+
+    console.log('8 · Panel: «Citas» y el porqué de un «Guardar» apagado');
+    const casaDep = X.negocio('NEG-HOGAR', 'errdep', Dora), ANCHOS = { tel: VENT.tel, pc: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 } };
+    const rotulo = { dep: 'DEPÓSITO', desde: 'TRABAJO GRANDE · DESDE', grande: 'DEPÓSITO DEL TRABAJO GRANDE', min: 'SOLO SI EL TRABAJO CUESTA DESDE · OPCIONAL' };
+    for (const [k, v] of Object.entries(ANCHOS)) {
+      const p = await (await br.newContext(v)).newPage(); p.on('pageerror', (e) => errores.push(`panel ${k} ${e.message}`)); await X.entrar(p, Dora.tel);
+      await p.goto(B + `/panel/${casaDep.id}/vendes/citas`); await p.waitForLoadState('networkidle');
+      const campo = (r) => p.getByLabel(r, { exact: true }).filter({ visible: true }).first(), guardar = () => p.getByRole('button', { name: 'Guardar', exact: true }).filter({ visible: true }).last();
+      await campo(rotulo.dep).waitFor({ timeout: 20000 });
+      /* El campo vacío, tocado donde está (sin desplazar a mano) y escrito tecla a tecla: su porqué, debajo y entero a la vista. */
+      const escribe = async (r, v2) => { await campo(r).click(); await campo(r).fill(''); await p.keyboard.type(v2); };
+      const debajo = async (r, re, que, foto) => {
+        await seVe(p, re, `${que} ${k}`, foto && `${foto}-${k}`);
+        const [c, a] = [await campo(r).boundingBox(), await p.locator('[role="alert"]').filter({ visible: true, hasText: re }).boundingBox()];
+        ok(a.y >= c.y + c.height && a.y - (c.y + c.height) < 160 && c.y >= 0, `${que} ${k}: justo debajo de su campo, que sigue a la vista (${Math.round(c.y + c.height)} → ${Math.round(a.y)})`);
+        ok(await guardar().isDisabled(), `${que} ${k}: «Guardar» apagado`);
+      };
+      await escribe(rotulo.dep, '7'); await debajo(rotulo.dep, /El depósito va de 5 en 5/, 'depósito que no sirve', 'citas-deposito');
+      await campo(rotulo.dep).fill('20');
+      const gr = p.getByRole('switch', { name: /Más depósito en trabajos grandes/ }).filter({ visible: true }).first();
+      await gr.evaluate((e) => { e.scrollIntoView({ block: 'end', behavior: 'instant' }); window.scrollBy({ top: 120, behavior: 'instant' }); }); // el interruptor, abajo del todo: lo que aparece nace fuera de la pantalla
+      await gr.click(); await debajo(rotulo.desde, /El trabajo grande necesita desde qué precio/, 'trabajo grande sin sus montos', 'citas-grande');
+      await escribe(rotulo.desde, '1000'); await debajo(rotulo.grande, /El trabajo grande necesita desde qué precio/, 'falta su depósito');
+      await escribe(rotulo.grande, '150'); await escribe(rotulo.min, '7'); await debajo(rotulo.min, /«Solo si el trabajo cuesta desde» va de 5 en 5/, 'mínimo que no sirve', 'citas-minimo');
+
+      // Varias faltas a la vez (un servicio nuevo): en el teléfono el porqué va en la barra de «Guardar»; en computadora, justo encima del botón.
+      await p.goto(B + `/panel/${casaDep.id}/vendes/servicios?det=of:new`); await p.waitForLoadState('networkidle');
+      const nota = p.getByText(/Para guardar falta:/).filter({ visible: true }), agregar = p.getByRole('button', { name: 'Agregar', exact: true }).filter({ visible: true }).last();
+      await nota.first().waitFor({ timeout: 20000 });
+      const [n, b] = [await nota.first().boundingBox(), await agregar.boundingBox()];
+      ok(await nota.count() === 1 && await agregar.isDisabled() && n.y >= 0 && n.y + n.height <= b.y + 1 && (k !== 'tel' || (b.y + b.height <= v.viewport.height && await p.locator('[data-falta]').getByText(/Para guardar falta:/).count() === 1)), `servicio nuevo ${k}: lo que falta se dice una sola vez y encima de «Agregar»`);
+      await p.screenshot({ path: ENT.OUT + `error-vista-falta-${k}.png` }); await p.context().close();
+    }
 
     ok(!errores.length, 'sin errores en la página: ' + (errores.join(' · ') || 'ninguno'));
   } finally {
