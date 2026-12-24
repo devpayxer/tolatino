@@ -274,6 +274,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["vacantes", async () => (await import("./alertas")).barrerVacantes()], ["temasResenas", async () => (await import("./temas")).rehacerTemas()],
         // 9t · «Avísame si se libera» de una mesa: a quien le quedó libre su hora se le guarda la mesa y se le avisa una vez (vence lo que pasó).
         ["esperaMesas", async () => (await import("./mesa-espera")).barrerEsperaMesas()],
+        // C-11a · La fila de hoy: al cerrar el local, los que esperaban salen y se les dice; el nombre anotado en la puerta se borra a las 24 horas.
+        ["filaHoy", async () => (await import("./fila-hoy")).barrerFila()],
         // 9n · Repartidor y colas: las ofertas que vencieron (el negocio lo sabe), la foto de la entrega a los días de Configuración y el «tomado» que vence.
         // C-6 · Las fotos de una carta ya leída o que nadie mandó a leer salen del almacén, la lectura colgada caduca y el borrador sin aplicar se borra a los 30 días.
         ["cartaPurga", async () => (await import("./carta-foto")).barrerCartas()],

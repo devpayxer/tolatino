@@ -13,7 +13,7 @@ let B = null;
     await db.query(`update businesses set modules_on = array['rsv'] where id = $1`, [B]);
     await db.query(`insert into reservation_settings (business_id, areas, periods) values ($1, '{"salon":{"on":true,"t":{"2":30,"4":30,"6":0,"8":0}}}'::jsonb, '{"cena":{"on":true,"f":1020,"t":1260}}'::jsonb)`, [B]);
     // Hoy no abre; los demás días, de 11 a 11: lo que se pide ahora se contesta mañana, desde las 11:00.
-    const dow = (await q1(`select extract(dow from now() at time zone 'America/New_York')::int as d`)).d;
+    const HOY = (await q1(`select (now() at time zone 'America/New_York')::date::text as d`)).d, dow = new Date(HOY + 'T12:00:00Z').getUTCDay(); // el día, una sola vez
     for (let w = 0; w < 7; w++) await db.query(`insert into business_hours (business_id, weekday, open, ranges, module) values ($1, $2, $3, '[["11:00","23:00"]]'::jsonb, '')`, [B, w, w !== dow]);
     const manana = async (hm) => (await q1(`select (((now() at time zone 'America/New_York')::date + 1) + $1::time) at time zone 'America/New_York' as t`, [hm])).t.getTime();
     const hold = async (dias, hm, edit = null) => (await q1(`insert into reservation_holds (business_id, user_id, starts_at, party_size, area, expires_at, edit_of) values ($1, $2, (((now() at time zone 'America/New_York')::date + $3::int) + $4::time) at time zone 'America/New_York', 2, 'salon', now() + interval '5 minutes', $5::bigint) returning id::text`, [B, u, dias, hm, edit])).id;
@@ -43,7 +43,7 @@ let B = null;
     const k = await pide(1, '11:00'), vk = await R.rsvDe(u, k.numero);
     ok(vk.plazo?.poco === true && /^Puede que X no alcance a confirmarte antes de tu mesa/.test(T.plazoMesaFrase(vk.plazo, 'X', true)), 'mesa para la hora en que abre: no dice «a partir de las 11:00, antes de las 11:00»');
     // De noche con el local abierto también corre el reloj (regla 3b: las mesas no callan de 10 PM a 7 AM).
-    await db.query(`update business_hours set open = true, ranges = '[["00:00","23:59"]]'::jsonb where business_id = $1`, [B]);
+    await db.query(`update business_hours set open = true, ranges = '[["00:00","00:00"]]'::jsonb where business_id = $1`, [B]);
     const w = await pide(2, '19:00'), min = (await q1(`select extract(epoch from respond_by - sent_at) / 60 as m from operations where number = $1`, [w.numero])).m;
     ok(Math.abs(min - 30) < 0.2 && (await R.rsvDe(u, w.numero)).plazo === null, `abierto a cualquier hora, 30 minutos justos (${Number(min).toFixed(1)})`);
     await db.query(`update operations set status = 'cancelled' where number = any ($1)`, [[k.numero, w.numero]]);
