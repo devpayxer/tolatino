@@ -25,6 +25,7 @@ Todo se guarda solo: si sales, vuelves a /publica (también desde otro teléfono
 |---|---|---|
 | Ya hay un negocio con ese nombre | «Ya hay un «…» en To'Latino. ¿Es tuyo?» | «Es otro negocio» para seguir. Recuperar uno existente llega con «Recuperar negocio». |
 | Falta algo en el paso | Una nota arriba del botón (p. ej. «FALTA LA DIRECCIÓN») y el botón apagado | Completar. |
+| Tocas «Publicar» y falta algo de otro paso | Te dice qué falta por su nombre («Falta contestar: «¿Cómo te compran?».») y te lleva a ese paso. | Contestarlo y seguir; lo demás queda guardado. Pasa con un borrador de antes, si una respuesta ya no se ofrece. |
 | La foto no es una foto | «Eso no parece una foto. Prueba con otra.» | Elegir otra. |
 | Muchas fotos seguidas (60 en una hora) | «Subiste muchas fotos seguidas. Prueba en un rato.» | Esperar. |
 | Dices que tienes licencia | «Por verificar»: el equipo la revisa. Mientras tanto no sale como verificada, ni como que no la tienes. | Esperar la respuesta del equipo; el número y el papel se completan en el panel. |
@@ -84,6 +85,7 @@ Everything saves by itself: if you leave, you go back to /publica (also from ano
 |---|---|---|
 | A business with that name already exists | «There is already a «…» on To'Latino. Is it yours?» | «It's a different one» to continue. Claiming an existing one is done with «Claim business». |
 | Something is missing in the step | A note above the button (e.g. «THE ADDRESS IS MISSING») and the button off | Complete it. |
+| You tap «Publish» and something from another step is missing | It names what is missing («Still to answer: “How do people buy from you?”.») and takes you to that step. | Answer it and continue; everything else stays saved. It happens with an older draft if an answer is no longer offered. |
 | The photo isn't a photo | «That doesn't look like a photo. Try another.» | Choose another. |
 | Many photos in a row (60 in one hour) | «You uploaded many photos in a row. Try again in a while.» | Wait. |
 | You say you are licensed | «To be verified»: the team reviews it. Meanwhile it does not show as verified, nor as if you didn't have it. | Wait for the team's answer; the number and the document are completed in the dashboard. |
