@@ -6,6 +6,7 @@ const R = ENT.RAIZ, G = 'frenarPorSeguridad';
 const ER = 'apps/web/lib/evt-revision.ts', CX = 'apps/web/lib/evt-cambios.ts', FR = 'apps/web/lib/frenar.ts', LQ = 'apps/web/lib/evt-liquidacion.ts', AC = 'apps/web/app/admin/acciones-eventos.ts';
 const IN = 'apps/web/lib/inscripciones.ts';
 const PZ = 'apps/web/lib/pausas.ts', FN = 'apps/web/lib/frenar-negocio.ts', AN = 'apps/web/app/admin/acciones-negocios.ts', CO = 'apps/web/app/admin/acciones-colas.ts', PL = 'apps/web/lib/planes.ts', MN = 'packages/db/migrations/0998_negocio_frenado_por_seguridad.sql';
+const RV = 'apps/web/lib/pago-en-revision.ts', MR = 'packages/db/migrations/1002_pagos_en_revision.sql';
 const MG = 'packages/db/migrations/0994_evento_frenado_por_seguridad.sql';
 const casos = [
   [ER, 'const seguridad = ocultar && causa === "seguridad";', 'const seguridad = ocultar;', '«otra cosa» también cancela'],
@@ -35,7 +36,7 @@ const casos = [
   [AN, 'if (r.ok && seguridad) await', 'if (r.ok && false) await', 'por seguridad no se cancela nada'],
   [AN, '.frenarPersona(c, ', '.frenarPersona(db(), ', 'la persona se congela fuera de la transacción'],
   [CO, 'if (k === "seguridad" && !s.puede("neg", "retirar")) return', 'if (false) return', 'desde Colas frena quien solo revisa'],
-  [FR, 'if (faltan) return', 'if (false) return', 'se suelta con devoluciones por salir'],
+  [FR, 'if (faltan) return { err: E2(`Todavía', 'if (false) return', 'se suelta con devoluciones por salir'],
   [FR, ".sinTerminar(c, negocio)", ".sinTerminar(db(), negocio)", 'lo que falta se cuenta fuera de la transacción que suelta'],
   [FN, "and ${SIN_RECIBIR} and ${FRENADO})\n", "and false)\n", 'se suelta antes de cancelar lo pendiente'],
   [PL, 'cerrado = true;', '', 'el plan de una visita ya devuelta a mano no termina nunca'],
@@ -61,6 +62,25 @@ const casos = [
   [AN, 'if (rev && !ocultar) return { err:', 'if (false) return { err:', '360° muestra lo que está en revisión'],
   [AN, '&& await P.enRevision(c, "svc", b.id))', '&& false)', '360° levanta la revisión'],
   [AN, 'if (k === "seguridad") cortadas = await', 'if (false) cortadas = await', 'la vacante por seguridad deja vivas sus solicitudes'],
+  [RV, 'PLAZO_H = 24', 'PLAZO_H = 240', 'el plazo crece'],
+  [FN, 'await B.uno(`pagos en revisión ${negocio}`, async () => (await import("./pago-en-revision")).abrirRevisiones(negocio));', '', 'lo que iba en camino no queda en revisión'],
+  [FN, '.abrirRevisiones(m.biz, miembro)', '.nada(m.biz, miembro)', 'ni lo de una persona del equipo'],
+  [FN, '(await import("./pago-en-revision")).seguirRevisiones()', 'undefined', 'nadie mira el plazo'],
+  [FN, '(x) => terminarFrenoAnuncio(x.id)', '() => undefined', 'el anuncio suelto no avisa ni devuelve'],
+  [RV, 'and ${RESTO} > 0 and not ${EN_BANCO}', 'and ${RESTO} > 0', 'entra lo que está en disputa'],
+  [RV, 'alertar("refund_stuck", `seg-plazo:', 'nada("refund_stuck", `seg-plazo:', 'vence sin alerta'],
+  [RV, 'if (await esSuNegocio(c, s.id, negocio)) return err(', 'if (false) return err(', 'lo decide quien es del negocio'],
+  [RV, ' and not ${EN_CAMINO}', '', 'una devolución en camino cierra la revisión'],
+  [FN, 'A.alertar("refund_stuck", `seg-anuncio-op:', 'A.nada("refund_stuck", `seg-anuncio-op:', 'lo del anuncio que ya iba en camino no lo mira nadie'],
+  [RV, 'if (r.x) await avisarIgual([r.x]);', '', 'la persona no recibe la respuesta'],
+  [AC, 'const s = await requerir("tx", "aprobar");\n  const r = await (await import("@/lib/pago-en-revision"))', 'const s = await requerir("evt", "editar");\n  const r = await (await import("@/lib/pago-en-revision"))', 'lo decide quien no es del equipo de dinero'],
+  [FR, 'from payment_reviews where business_id = $1 and decided_at is null', 'from payment_reviews where false', 'el caso se cierra con pagos por decidir'],
+  [FR, '.cerrarAlSoltar(c, negocio, s.id, m)', '.nada(c, negocio, s.id, m)', 'soltar no contesta a nadie'],
+  [FN, "and (${POR_SEG}) is not true", 'and false', 'un pedido con otro artículo también se cancela'],
+  [FN, 'unaVez: `seg-anuncio:${item}`', 'sinSms: true', 'el aviso del anuncio se repite'],
+  ['apps/web/app/(app)/FranjaSeFue.tsx', 'revisionDeSuPago(persona, numero)', 'Promise.resolve(null)', 'su página no lo dice'],
+  [MR, "if coalesce(acceso_es_dueno() or acceso_ve_todo(), false) then return new; end if;\n  if tg_op = 'INSERT'", "return new;\n  if tg_op = 'INSERT'", 'cualquiera congela o suelta'],
+  [MR, "case when new.hidden_cause = 'seguridad' then neutro else left(new.status_reason, 500) end", 'left(new.status_reason, 500)', 'el dueño lee el motivo del equipo'],
   [CO, 'frenaElCambio(c, [sc.target_id, p.dup])', 'nada(c, [sc.target_id, p.dup])', 'se fusiona con los pagos congelados'],
 ];
 const guardian = () => { const r = spawnSync('node', ['guardianes/run.mjs', '--solo', G], { cwd: R, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); return `${r.stdout || ''}${r.stderr || ''}`; };

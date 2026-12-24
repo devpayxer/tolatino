@@ -361,6 +361,7 @@
     "store_listings": { "equipo": ["pushed_by"] },
     "store_secrets": { "equipo": ["retired_by", "uploaded_by"] },
     "store_submissions": { "equipo": ["by_user"] },
+    "payment_reviews": { "equipo": ["decided_by"] },
     "payout_holds": { "equipo": ["held_by", "released_by"] },
     "stripe_accounts": { "equipo": ["paused_by"] },
     "subcategories": { "equipo": ["created_by"] },

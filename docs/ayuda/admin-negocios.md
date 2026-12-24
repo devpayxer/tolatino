@@ -54,6 +54,9 @@ cuántas ya empezaron. Al confirmar:
 - Lo pedido o pagado que nadie ha recibido (pedidos, apartados, citas, reservaciones, fiestas, viajes, visitas, rentas sin recoger, clases, boletos y planes) se cancela. Lo cobrado en
   la app vuelve completo, cargos incluidos, sin que nadie lo pida; lo retenido se suelta; los códigos canjeados con monedas vuelven a monedas.
 - Lo que ya empezó o ya se entregó no se devuelve solo: queda en Colas › «Pagos congelados», para decidir una por una. Lo que está en disputa lo decide el banco.
+- Lo pagado que ya había empezado y no ha terminado (un pedido en camino, un estimado pagado) sale en ese caso como **«Pagos por decidir · 24 horas»**. La persona lee, en su aviso y en
+  la página de lo suyo, que estamos revisando su pago y para cuándo le contestamos. Lo devuelves en Transacciones, o tocas «Dejar … como está» con un motivo, y la persona recibe la
+  respuesta. Si pasan las 24 horas sin decidir, sale una alerta en Planes › Ingresos › Alertas. El caso no se cierra con pagos por decidir; soltar los pagos contesta los que quedaban.
 - Cada cliente recibe un aviso: se canceló, no es culpa suya y qué pasa con su dinero. No dice por qué. El negocio recibe el motivo que escribes.
 - Si una devolución no sale, se intenta hasta tres veces y queda a la vista en el caso y en Planes › Ingresos › Alertas.
 
@@ -61,6 +64,9 @@ cuántas ya empezaron. Al confirmar:
 pagos», cuando ya volvió todo lo de sus clientes. Los del negocio (con sus eventos) y los de una persona de su equipo se sueltan por separado. Mientras estén congelados, el negocio no se fusiona ni cambia de dueño. Uno que ya estaba oculto, suspendido o cerrado por otra cosa pasa a seguridad con «Es por seguridad».
 **Quitar a una persona del equipo por seguridad** hace lo mismo solo con lo suyo: se cancelan sus citas sin atender, se congela su cuenta de cobro si tiene, y el negocio sigue. Las
 visitas de un plan no se cancelan: el negocio las da con otra persona. **«Otra cosa» no cancela, no devuelve y no congela nada.**
+**Un anuncio suelto oculto por seguridad** (una propiedad, un carro, un producto, un servicio, una renta), con el negocio en marcha: a quien había pedido verlo le llega «Este anuncio
+ya no está disponible. No envíes dinero por fuera de To'Latino». Lo pagado en la app que es solo de ese anuncio, y no se ha recibido, se cancela y vuelve completo. Un pedido que
+lleva otro artículo sigue igual. Los pagos del negocio no se congelan.
 
 Toda acción pide motivo (salvo las aprobaciones, que guardan uno fijo) y queda en la auditoría: quién, qué, antes →
 después, motivo y cuándo. Nada se borra.
@@ -274,6 +280,9 @@ many have already started. When you confirm:
 - Anything ordered or paid that no one has received (orders, holds, appointments, reservations, parties, trips, visits, rentals not picked up, classes, tickets and plans) is cancelled.
   What was charged in the app goes back in full, fees included, without anyone asking; what was held is released; codes redeemed with coins go back to coins.
 - What already started or was delivered is not refunded automatically: it stays in Queues › “Frozen payouts”, to decide one by one. What is in dispute is decided by the bank.
+- Anything paid that had started and is not finished (an order on its way, a paid estimate) shows in that case as **“Payments to decide · 24 hours”**. The customer reads, in the notice
+  and on the page of what is theirs, that we are reviewing the payment and by when we will answer. Refund it in Transactions, or tap “Leave … as is” with a reason, and the customer
+  gets the answer. If 24 hours go by undecided, an alert shows in Plans › Revenue › Alerts. The case can’t be closed with payments to decide; releasing the payouts answers the rest.
 - Each customer gets a notice: it was cancelled, it is not their fault and what happens with their money. It does not say why. The business gets the reason you write.
 - If a refund fails, it is tried up to three times and stays visible in the case and in Plans › Revenue › Alerts.
 
@@ -281,6 +290,9 @@ many have already started. When you confirm:
 Money › “Release the payouts”, once everything owed to its customers has gone back. The business’s (with its events’) and a team member’s are released separately. While they are frozen, the business can’t be merged or change owners. One already hidden, suspended or closed for another reason moves to safety with
 “It’s for safety”. **Removing a team member for safety** does the same only with what is theirs: their upcoming appointments are cancelled, their payout account is frozen if they have one, and
 the business goes on. Plan visits are not cancelled: the business gives them with someone else. **“Something else” cancels, refunds and freezes nothing.**
+**A single listing hidden for safety** (a property, a car, a product, a service, a rental), with the business still running: whoever asked to see it gets “This listing is no longer
+available. Do not send money outside To'Latino”. What was paid in the app only for that listing, and not received, is cancelled and goes back in full. An order with another item in it
+stays the same. The business’s payouts are not frozen.
 
 Every action asks for a reason (except approvals, which store a fixed one) and goes to the audit log: who, what, before → after, reason and when.
 Nothing is deleted.

@@ -80,6 +80,7 @@ begin
   end if;
   return null;
 end $$;
+revoke execute on function businesses_pausa_pagos() from public;
 drop trigger if exists businesses_pausa_pagos on businesses;
 create trigger businesses_pausa_pagos after update of status, hidden_cause on businesses for each row
   when (old.status is distinct from new.status or (new.status = 'suspended' and new.hidden_cause = 'seguridad' and old.hidden_cause is distinct from new.hidden_cause)) execute function businesses_pausa_pagos();
