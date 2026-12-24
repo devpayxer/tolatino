@@ -1,4 +1,5 @@
 import "server-only";
+import { ES_UNA_SQL } from "./pro-camino";
 import { cfgSql, valor } from "./config";
 import { horasTxt } from "./plazo-txt";
 import { COLA_AYUDA_SQL } from "./colas";
@@ -155,6 +156,7 @@ export type CitaAyudaVista = { rubro: RubroAyuda; puede: boolean; hecho: boolean
   // 22 dic (S4) · momento: qué se puede decir ahora ('media' = la cita está en marcha: se acuerda, no se devuelve; 'noatendio' = llegó y no lo atendieron); motivos: los de ese momento;
   // ampliar: ya hay una solicitud de antes de terminar y se puede ampliar (una vez): se manda por la misma acción de pedirla. espera: los minutos para «No me atendieron».
   momento: Momento; motivos: MotivoCita[]; ampliar: boolean; espera: number;
+  una?: boolean; // PR-2a D · Profesionales: cita de una vez (sin total por escrito)
   soloNoLlego?: boolean; noEntregado?: boolean }; // A-1 · solo en Mercados y Tiendas: por qué se ofrecen esos motivos
 export type Momento = "media" | "noatendio" | "dada" | "sindar" | "aun";
 /* Profesionales, desde que pasó la consulta: la consulta ya se dio aunque el caso siga abierto. Antes de contratar no hay plazo ni papeles que reclamar (PRO_ANTES). */
@@ -174,8 +176,8 @@ const motivosDe = (r: RubroAyuda, m: Momento, detalle: string | null): MotivoCit
 export async function ayudaDeCita(userId: string, numero: string): Promise<CitaAyudaVista | null> {
   if (!NUM.test(numero)) return null;
   await escalarVencidas();
-  const o = (await db().query<{ id: string; status: string; reciente: boolean; cat: string; detalle: string | null }>(
-    `select o.id::text, ${ESTADO_SQL} as status, ${RECIENTE_SQL} as reciente, b.category_id as cat, o.status_detail as detalle
+  const o = (await db().query<{ id: string; status: string; reciente: boolean; cat: string; detalle: string | null; una: boolean }>(
+    `select o.id::text, ${ES_UNA_SQL("o")} as una, ${ESTADO_SQL} as status, ${RECIENTE_SQL} as reciente, b.category_id as cat, o.status_detail as detalle
        from operations o join businesses b on b.id = o.business_id where o.number = $1 and o.user_id = $2 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event')`, [numero, userId])).rows[0];
   if (!o) return null;
   const a = (await db().query<FilaA & { ampliable: boolean }>(`select ${COLS}, coalesce(${AMPLIABLE_SQL}, false) as ampliable from help_requests h join operations o on o.id = h.operation_id where h.operation_id = $1::bigint and h.user_id = $2`, [o.id, userId])).rows[0];
@@ -199,7 +201,7 @@ export async function ayudaDeCita(userId: string, numero: string): Promise<CitaA
            from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint`, [a.id])).rows[0] ?? null : null;
   const { ampliable, ...sola } = a ?? { ampliable: false };
   return { rubro, puede: !motivo2 && !a, hecho, motivo, momento, motivos: en ? hecho || sinEntregar ? motivosCompra(rubro, en) : MOTIVOS[rubro].filter((m) => SIN_CITA.has(m)) : motivosDe(rubro, momento, o.detalle), ampliar: !motivo2 && ampliable, espera: await valor("cita_noatendio_min"), a: a ? fila(sola as FilaA) : null, depPagado: p && ["captured", "partially_refunded", "refunded"].includes(p.status) ? p.amount : 0, devolvible: devolvible(p), tarjeta: tarjetaL(p), garantia: garantia?.svc ? garantia : null,
-    plazoH: await valor("ayuda_negocio_h"), ...(en ? { soloNoLlego: en.sinLlegar, noEntregado: en.noEntregado } : {}) };
+    plazoH: await valor("ayuda_negocio_h"), ...(o.una ? { una: true } : {}), ...(en ? { soloNoLlego: en.sinLlegar, noEntregado: en.noEntregado } : {}) };
 }
 
 export type AyudaCitaIn = { reason: string; wants?: string; body?: string; amount?: string | number | null; fotos?: string[] };

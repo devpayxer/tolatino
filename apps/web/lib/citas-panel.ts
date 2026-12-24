@@ -1,4 +1,5 @@
 import "server-only";
+import { ES_UNA_SQL } from "./pro-camino";
 import { LIMITE_SQL } from "./citas-salidas";
 import type { Limite } from "./plazo-txt";
 import { estadoEstimado, type EstadoEstimado } from "./estimados";
@@ -36,7 +37,7 @@ const COLS = `o.number as numero, trim(coalesce(u.first_name, '') || ' ' || coal
               exists (select 1 from change_proposals p where p.operation_id = o.id and p.side = 'customer' and p.status = 'open') as chg,
               (o.details->>'late')::int as late, floor(extract(epoch from now() - o.sent_at) / 60)::int as hace,
               case when o.details->>'rubro' in ('auto', 'hogar') then o.details->>'rubro' end as rubro, coalesce(o.details->>'rubro' = 'salud', false) as salud,
-              coalesce(o.details->>'rubro' = 'auto' and o.details->>'dom' = 'true', false) as dom, coalesce(${FALTA_TOTAL}, false) as falta`;
+              coalesce(o.details->>'rubro' = 'auto' and o.details->>'dom' = 'true', false) as dom, coalesce(${FALTA_TOTAL} and not ${ES_UNA_SQL("o")}, false) as falta`;
 const DESDE = `from operations o join cities c on c.id = o.city_id and o.kind = 'appointment' join users u on u.id = o.user_id left join business_members m on m.id = o.member_id`;
 
 /* Lo vivo: pendientes, otra hora propuesta y confirmadas de hoy en adelante (Hoy y la agenda). */

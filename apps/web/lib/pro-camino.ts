@@ -1,0 +1,16 @@
+/* PR-2a D · El camino de un servicio de Profesionales, decidido en un solo sitio (guardián proCaminos). Hoy hay dos recorridos de verdad: el del caso (consulta → total por escrito →
+   contratado → terminado) y la cita de una vez (se reserva, se hace y se paga en la oficina). Lista blanca: de una vez es SOLO un precio fijo, que no sea por mes, de una subcategoría
+   «una_vez», con la experiencia de Profesionales encendida. Todo lo demás es un caso: lo que se cotiza o va por porcentaje necesita su total por escrito.
+   La cita guarda el recorrido con el que nació (details.camino) y ya no cambia aunque el dato cambie. Una cita sin él es un caso. */
+export const CAMINOS = ["caso", "encargo", "reparacion", "proyecto", "una_vez"] as const;
+export type Camino = (typeof CAMINOS)[number];
+export const CAMINO_ETIQ: Record<Camino, { es: string; en: string }> = {
+  caso: { es: "Caso con total por escrito", en: "Case with a written total" }, encargo: { es: "Encargo con prueba", en: "Order with a proof" }, reparacion: { es: "Reparación", en: "Repair" }, proyecto: { es: "Proyecto por etapas", en: "Project in stages" },
+  una_vez: { es: "Cita de una vez", en: "One-time appointment" },
+};
+/* `i` es el alias de items. */
+export const UNA_VEZ_SQL = (i: string) => `(coalesce(${i}.svc_kind, '') = 'fijo' and coalesce(${i}.svc_attrs->>'mes', '') <> 'true' and exists (select 1 from subcategory_profiles sp join subcategorias_vivas sk on sk.id = sp.subcategory_id
+    join categories ck on ck.id = sk.category_id where sp.subcategory_id = ${i}.subcategory_id and sp.path = 'una_vez' and ck.id = 'NEG-PRO' and ck.catalog_on))`;
+/* `o` es el alias de operations. */
+export const ES_UNA_SQL = (o: string) => `coalesce(${o}.details->>'camino' = 'una_vez', false)`;
+export const esUna = (det: Record<string, unknown> | null | undefined) => det?.camino === "una_vez";

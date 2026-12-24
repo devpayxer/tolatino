@@ -16,6 +16,7 @@ import { cambiaIgual, MOT_CAMBIO, MOT_CLIENTE, MOT_OFICINA, totalPro, usd, type 
      pidió copia de su expediente el cliente (copia); el motivo y si hay una fecha cerca son privados (citas-pro › guardarCierre). Ninguna dice cuánto se debe.
    - Se reabre solo: un total que venció (por 'vencio'), una consulta que nadie marcó («Sí pasó») y un «No llegó» («Sí estuve»), cada una en su plazo de Configuración.
    Todo cambio toma el candado del negocio, bloquea la cita y después el total, y mira otra vez con el candado puesto. Los trozos que leen otros: total-sql.ts. Guardián proSalidas. Prueba: pruebas/e2e/pro-salidas.cjs. */
+import { ES_UNA_SQL, esUna } from "./pro-camino";
 type Bi = { es: string; en: string };
 const NUM = /^C-\d{1,10}$/;
 export type Extra = { name: Bi; cents: number };
@@ -48,10 +49,10 @@ const SIPASO_SQL = `coalesce(o.status = 'expired' and o.status_detail = 'sinmarc
     and not exists (select 1 from operations p where p.user_id = o.user_id and p.business_id = o.business_id and p.kind = 'appointment' and p.id > o.id and p.status in ('pending', 'change_proposed', 'confirmed', 'done')), false)`;
 const SIESTUVE_SQL = `coalesce(o.status = 'done' and o.status_detail = 'noshow' and o.done_at > now() - make_interval(days => ${cfgSql("pro_sipaso_d")}), false)`;
 export type Cierre = { por: "cliente" | "oficina" | "vencio" | "sistema"; copia?: boolean };
-export type VistaPro = { total: TotalDe | null; cierre: Cierre | null; pasoHora: boolean; renueva: boolean; siPaso: boolean; siEstuve: boolean; disputa: boolean; motivo: string | null; fecha: string | null };
+export type VistaPro = { una: boolean; total: TotalDe | null; cierre: Cierre | null; pasoHora: boolean; renueva: boolean; siPaso: boolean; siEstuve: boolean; disputa: boolean; motivo: string | null; fecha: string | null };
 export async function vistaPro(quien: { negocio: string } | { usuario: string }, opId: string): Promise<VistaPro> {
   const [total, r] = await Promise.all([totalDe(opId), db().query<Omit<VistaPro, "total" | "motivo" | "fecha">>(
-    `select o.details->'cierre' as cierre, o.scheduled_at <= now() as "pasoHora", ${RENUEVA_SQL} as renueva, ${SIPASO_SQL} as "siPaso", ${SIESTUVE_SQL} as "siEstuve", coalesce(o.details->>'disputa' = 'true', false) as disputa
+    `select ${ES_UNA_SQL("o")} as una, o.details->'cierre' as cierre, o.scheduled_at <= now() as "pasoHora", ${RENUEVA_SQL} as renueva, ${SIPASO_SQL} as "siPaso", ${SIESTUVE_SQL} as "siEstuve", coalesce(o.details->>'disputa' = 'true', false) as disputa
        from operations o where o.id = $1::bigint`, [opId])]);
   const x = r.rows[0]!, p = x.cierre ? await cierrePrivado(quien, opId) : { m: null, fecha: null };
   // «No puedo tomarlo» es de la oficina: al cliente solo se le dice que no puede seguir. Y al revés, el motivo del cliente lo ve la oficina.
@@ -87,6 +88,12 @@ const retirarMandado = (c: PoolClient, op: string, como: "superseded" | "decline
 const cerrar = async (c: PoolClient, op: string, detalle: "nohire" | "sintotal" | "sinterminar", cierre: Cierre) => {
   await c.query(`update operations set status = 'done', status_detail = $2, done_at = now(), details = details || jsonb_build_object('cierre', $3::jsonb), updated_at = now() where id = $1::bigint and status = 'confirmed'`, [op, detalle, JSON.stringify(cierre)]);
 };
+/* PR-2a D · Una cita de una vez termina aquí (done/done), venga de «Ya se hizo», de «Sí pasó» o de «Sí estuve»: no espera ningún total y no se reabre (a las 48 h se volvería a cerrar). */
+const terminarUna = async (c: PoolClient, op: string, marca: Record<string, unknown> = {}) => {
+  await c.query(`update operations set status = 'done', status_detail = 'done', done_at = now(), free_quota_month = coalesce(free_quota_month, details->>'qmes'), details = (details - 'qmes') || $2::jsonb, updated_at = now() where id = $1::bigint`, [op, JSON.stringify(marca)]);
+  await c.query(`update change_proposals set status = 'expired', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [op]);
+};
+const ES_UNA = no("Esta cita es de una vez: no lleva total por escrito.", "This is a one-time appointment: it has no written total.");
 /* Vuelve a «confirmada», sin las huellas del cierre anterior. */
 const reabrir = async (c: PoolClient, op: string, detalle: "consulted" | "quote", marca: Record<string, unknown> = {}) => {
   await c.query(`update operations set status = 'confirmed', status_detail = $2, done_at = null, free_quota_month = coalesce(free_quota_month, details->>'qmes'),
@@ -97,7 +104,7 @@ const aOficina = async (o: OpPro, tpl: string, v: Record<string, string | number
 type Despues = (() => Promise<void>) | null;
 
 /* ── La oficina ── «Pasó la consulta» · «Sí pasó» (se cerró sola) · «Cerrar sin total» · «Retirar el cambio» · «No puedo seguir» · «Terminó el trámite». */
-export const PASOS_PRO = ["consulta", "sipaso", "sintotal", "retirar", "nopuedo", "terminado"] as const;
+export const PASOS_PRO = ["hecha", "consulta", "sipaso", "sintotal", "retirar", "nopuedo", "terminado"] as const;
 export type PasoPro = (typeof PASOS_PRO)[number];
 export type NoPuedo = { m: MotOficina; cerca: boolean; fecha?: string | null; hable?: boolean };
 export async function pasoPro(negocio: string, numero: string, paso: PasoPro, actorId: string, alGuardar?: AlGuardar, x?: NoPuedo): Promise<Res> {
@@ -105,7 +112,19 @@ export async function pasoPro(negocio: string, numero: string, paso: PasoPro, ac
   const r = await txAuditada(alGuardar, async (c): Promise<Res> => {
     const o = await abrir(c, { negocio }, numero);
     if (!o) return NO_ES;
-    const conf = o.status === "confirmed", d = o.detail ?? "";
+    const conf = o.status === "confirmed", d = o.detail ?? "", una = esUna(o.det);
+    if (una && paso !== "hecha" && paso !== "sipaso") return ES_UNA;
+    if (paso === "hecha") {
+      // Si la app de antes la dejó en «consulta hecha» o con un total mandado, también se termina por aquí.
+      if (!una || !conf || (d && d !== "consulted" && d !== "quote")) return YA;
+      if (!o.paso_hora) return no("Todavía no es la hora de la cita.", "It is not time for the appointment yet.");
+      if (o.ayuda_at) return EN_AYUDA;
+      await retirarMandado(c, o.id);
+      await terminarUna(c, o.id);
+      await ev(c, o.id, "done", "member", actorId, { es: "Ya se hizo", en: "Done" });
+      despues = () => aCliente(o, "pro_una_hecha");
+      return { ok: true };
+    }
     if (paso === "consulta") {
       if (!conf || d) return YA;
       if (!o.paso_hora) return no("Todavía no es la hora de la consulta.", "It is not time for the consultation yet.");
@@ -118,6 +137,12 @@ export async function pasoPro(negocio: string, numero: string, paso: PasoPro, ac
     if (paso === "sipaso") {
       if (!o.si_paso) return no("Ya no se puede corregir esta consulta.", "This consultation can no longer be fixed.");
       if (!o.partes) return NO_PARTE;
+      if (una) {
+        await terminarUna(c, o.id);
+        await ev(c, o.id, "done", "member", actorId, { es: "La oficina dijo que la cita sí se hizo", en: "The office said the appointment did happen" });
+        despues = () => aCliente(o, "pro_una_hecha");
+        return { ok: true };
+      }
       await reabrir(c, o.id, "consulted");
       await ev(c, o.id, "consulted", "member", actorId, { es: "La oficina dijo que la consulta sí pasó", en: "The office said the consultation did happen" });
       despues = () => aCliente(o, "pro_reabre");
@@ -174,6 +199,12 @@ export async function casoCliente(userId: string, numero: string, que: "cerrar" 
     if (que === "siestuve") {
       if (!o.si_estuve) return no("Pasó el tiempo para decirlo.", "The time to say so has passed.");
       if (!o.partes) return NO_PARTE;
+      if (esUna(o.det)) {
+        await terminarUna(c, o.id, { disputa: true });
+        await ev(c, o.id, "done", "user", userId, { es: "El cliente dice que sí estuvo", en: "The client says they were there" });
+        despues = () => aOficina(o, "biz_pro_una_siestuve");
+        return { ok: true };
+      }
       await reabrir(c, o.id, "consulted", { disputa: true });
       await ev(c, o.id, "consulted", "user", userId, { es: "El cliente dice que sí estuvo", en: "The client says they were there" });
       despues = () => aOficina(o, "biz_pro_siestuve");
@@ -216,6 +247,7 @@ export async function mandarTotal(negocio: string, numero: string, f: TotalIn, a
   const r = await txAuditada(alGuardar, async (c): Promise<Res> => {
     const o = await abrir(c, { negocio }, numero);
     if (!o) return NO_ES;
+    if (esUna(o.det)) return ES_UNA;
     // Contratado: es un cambio (vale el aceptado hasta su OK). Vencido hace poco: otro total reabre la misma consulta. Si no, después de la consulta.
     const cambia = o.status === "confirmed" && o.detail === "hired";
     if (!cambia && !o.renueva && !(o.status === "confirmed" && ["consulted", "quote"].includes(o.detail ?? ""))) return no("El total se manda después de la consulta.", "The total is sent after the consultation.");
@@ -258,6 +290,7 @@ export async function decidirTotal(userId: string, numero: string, acepta: boole
   const r = await tx(async (c): Promise<Res> => {
     const o = await abrir(c, { usuario: userId }, numero);
     if (!o) return NO_ES;
+    if (esUna(o.det)) return ES_UNA;
     const cambio = o.detail === "hired";
     if (o.status !== "confirmed" || !(cambio || o.detail === "quote")) return no("Este total ya cambió. Actualiza la pantalla.", "This total already changed. Refresh the screen.");
     const t = (await c.query<{ id: string; version: number; total: number; fee: number; credit: number; extras: Extra[]; kept: number; vencido: boolean }>(
@@ -305,7 +338,7 @@ export async function vencerTotales() {
 }
 /* Lo que espera el total cuenta desde la última vez que la consulta quedó hecha (una reabierta empieza otra vez). */
 const DESDE_CONSULTA = `coalesce((select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'consulted'), o.updated_at)`;
-const ESPERA_TOTAL = `o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail = 'consulted' and o.details->>'rubro' = 'pro'`;
+const ESPERA_TOTAL = `o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail = 'consulted' and o.details->>'rubro' = 'pro' and not ${ES_UNA_SQL("o")}`;
 async function barrerPro() {
   const uno = async (id: string, biz: string, fn: (c: PoolClient, o: OpPro) => Promise<Despues>) => {
     try {

@@ -24,6 +24,8 @@ _Pantallas: la página de un negocio de Profesionales › Servicios y Resumen. V
 | La nota | Solo la ve la oficina, va cifrada y se borra 30 días después. No escribas números de caso, A-number ni documentos (no se acepta). |
 | Los avisos a la oficina | Dicen quién pide y cuándo, nunca el trámite. |
 | Pasó la consulta | La oficina te manda **el total por escrito**: honorario, lo del gobierno (aparte, a la agencia), el crédito de la consulta y extras opcionales. Vale 30 días. |
+| Cita de una vez | Una apostilla o un oficiante con **precio fijo** no llevan total por escrito: reservas al precio que ves, ese día se hace y lo pagas en la oficina (lo del gobierno, a la agencia). Si el precio cambió mientras mirabas, no se reserva y ves el nuevo. |
+| Tu cita de una vez terminó | La oficina toca «Ya se hizo», te avisamos y puedes calificar. Si no fue así, pide **Ayuda con la cita** (7 días). Si marcaron que no llegaste y sí estuviste, toca «Sí estuve» (7 días): queda como hecha, con lo que dijo cada uno, y sin reseña verificada. |
 | Aceptar | «Aceptar y contratar» (con los extras que marques). Queda tu acuerdo con la fecha y la hora; ese total ya no cambia. Si la oficina manda una versión nueva mientras miras, te lo dice y te enseña la nueva; los extras que habías marcado se marcan otra vez. |
 | No contratar | «No, gracias · solo la consulta»: termina ahí; solo pagas la consulta. Si no decides en 30 días, el total vence. |
 | Contratado | «Tu trámite está en manos de…»; si algo cambia, te piden tu OK primero. Cuando termina, la oficina lo marca y puedes calificar. |
@@ -33,6 +35,8 @@ _Pantallas: la página de un negocio de Profesionales › Servicios y Resumen. V
 - **Pasó la consulta** → **Mandar el total por escrito** (honorario, gobierno, horas estimadas, un extra opcional). El servidor
   calcula el total y el crédito de la consulta. Una versión nueva reemplaza a la anterior.
 - Cuando acepta: **Terminó el trámite**.
+- **Una cita de una vez** (un precio fijo de Apostilla o de Oficiante): desde su hora, **Ya se hizo** o, 30 minutos después, **No llegó**. No lleva total por
+  escrito: te pagan en la oficina el precio que vio al reservar. Si se cerró sola sin marcar, tienes 7 días para tocar «Sí se hizo».
 - **Tu página dice «Llamar»:** nadie de tu equipo puede tomar citas, o no puede tomar ese servicio. **Lo que vendes › Citas** te dice cuál. Se
   arregla en **Mi equipo**: enciende las citas de quien atiende. Si alguien tiene licencia verificada, solo esa persona las toma; y un
   servicio marcado a una persona no se le da a otra.
@@ -71,11 +75,17 @@ próximos 14 días, o no recibes citas en línea, no sale.
   credit and optional extras), valid 30 days. **Accept and hire** saves your agreement with date and time and that total no longer changes;
   **No, thanks · just the consultation** ends there. If you don't decide in 30 days, the total expires. Once hired, any change asks for your
   OK first; when it is done, the office marks it and you can review.
+- **One-time appointment:** an apostille or an officiant with a **flat price** has no written total: you book at the price you see, it is done that day and
+  you pay at the office (the government fee, to the agency). If the price changed while you were looking, nothing is booked and you see the new one. The
+  office taps «It is done», we tell you and you can review. If that is not right, ask for **Appointment help** (7 days). If they marked a no-show and you
+  were there, tap «I was there» (7 days): it is marked as done, with what each of you said, and with no verified review.
 - **Payments:** nothing is charged in the app: you pay the office; the government fee you pay to the agency.
 
 ### For the office (Dashboard › Today › the consultation)
 **Consultation done** → **Send the total in writing** (fee, government, estimated hours, an optional extra). The server calculates the total
 and the consultation credit; a new version replaces the old one. When accepted: **Case finished**.
+**A one-time appointment** (a flat price in Apostille or Officiant): from its time, **It is done** or, 30 minutes later, **No-show**. It has no written total:
+they pay you at the office the price they saw when booking. If it closed on its own unmarked, you have 7 days to tap «It did happen».
 **Your page says «Call»:** no one on your team can take bookings, or not for that service. **What you sell › Bookings** tells you which. Fix it in
 **My team**: turn on bookings for whoever sees clients. If someone has a verified license, only they take them; and a service assigned to one
 person is not given to another.

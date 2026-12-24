@@ -1,4 +1,5 @@
 import "server-only";
+import { ES_UNA_SQL } from "./pro-camino";
 import { CONTRATO_SQL, TOTAL_VIGENTE_SQL } from "./total-sql";
 import { FRANJA_MIN } from "./encargos-comun";
 import type { Pool, PoolClient } from "pg";
@@ -50,7 +51,7 @@ export type Respuestas = { taste?: -1 | 0 | 1; hot?: -1 | 0 | 1; val?: -1 | 0 | 
 export type Hechos = { promised?: string; done?: string; late?: number; win?: number; ok?: number; cob?: number; xtra?: boolean;
   // Salud: el seguro de la cita y si lo aceptaron, lo que pagó (vista); Pro: el total por escrito y si contrató. Nunca el motivo.
   // Del seguro solo si tenía y si lo aceptaron (nunca el nombre del plan en una reseña pública).
-  seg?: boolean; segOk?: boolean; pago?: Bi; tot?: number; hired?: boolean;
+  seg?: boolean; segOk?: boolean; pago?: Bi; tot?: number; hired?: boolean; una?: boolean /* de una vez: tot es el precio reservado */;
   // Mercado: cuántos artículos, si hubo algo por peso y si cada peso tiene su foto, y lo cobrado; Tienda: artículos y pagado.
   nArt?: number; pesado?: boolean; fotoPeso?: boolean; apartado?: string;
   // Fiesta / viaje (4z): el día de la reserva y lo pagado (precio del paquete o precio cerrado). Del servidor, no se editan.
@@ -447,14 +448,14 @@ async function hechosCita(c: PoolClient | Pool, opId: string, rubro: Exclude<Rub
     return z ? { dia: z.dia, tot: z.tot } : {};
   }
   if (rubro === "salud" || rubro === "pro") {
-    const o = (await c.query<{ det: Record<string, unknown>; tot: number | null; hired: boolean }>(
-      `select o.details as det, ${TOTAL_VIGENTE_SQL} as tot,
+    const o = (await c.query<{ det: Record<string, unknown>; tot: number | null; una: boolean; hired: boolean }>(
+      `select o.details as det, case when ${ES_UNA_SQL("o")} then o.total_cents else ${TOTAL_VIGENTE_SQL} end as tot, ${ES_UNA_SQL("o")} as una,
               ${CONTRATO_SQL} as hired from operations o where o.id = $1::bigint`, [opId])).rows[0];
     if (!o) return {};
     const z = o.det as { seguro?: { acepta?: boolean; kind?: string } | null; precio?: Bi };
     const tiene = !!z.seguro && !!z.seguro.kind && z.seguro.kind !== "none";
     if (rubro === "salud") return { seg: tiene, segOk: tiene && !!z.seguro?.acepta, ...(z.precio ? { pago: z.precio } : {}) };
-    return { ...(o.tot != null ? { tot: o.tot } : {}), hired: o.hired };
+    return { ...(o.tot != null ? { tot: o.tot } : {}), ...(o.una ? { una: true } : {}), hired: o.hired };
   }
   const o = (await c.query<{ win: number | null; ok: number | null; cob: number | null; xtra: boolean; total: number }>(
     `select (select greatest(0, round(extract(epoch from e.at - (o.scheduled_at + interval '120 minutes')) / 60))::int from operation_events e where e.operation_id = o.id and e.kind = 'arrived' order by e.at limit 1) as win,
