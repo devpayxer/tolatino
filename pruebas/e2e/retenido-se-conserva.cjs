@@ -399,7 +399,7 @@ const staffDe = (id, role) => ({ id, role, roleName: role, cities: [], ciudadesR
     ok(ap7.ok === true && !!q7b, 'una apelación después de confirmar abre otra vez el caso, con la misma respuesta');
     const apel7 = () => q1(`select status, decision_reason from appeals where target_id = $1`, [m7]);
     const mismo = await AC.decidirRetencion(q7b, 'confirmar', 'Una prueba con foto neutra'), q7c = (await casosDe(sha(f7))).find((x) => x.status === 'open')?.id;
-    ok(mismo.ok && (await apel7()).status === 'open' && !!q7c && q7c !== q7b, 'S-66: la apelación sigue abierta y el caso espera a otro Admin');
+    ok(mismo.ok && /otro Admin/.test(mismo.mensaje) && (await apel7()).status === 'open' && !!q7c && q7c !== q7b, 'S-66: la apelación sigue abierta y el caso espera a otro Admin');
     SESION.staff = staffDe(ADM2, 'admin'); const k7b = await AC.decidirRetencion(q7c, 'confirmar', 'Una prueba con foto neutra'), a7 = await apel7(); SESION.staff = staffDe(ADM, 'admin');
     ok(k7b.ok && a7.status === 'upheld' && a7.decision_reason === 'Rompe las reglas del barrio', `confirmar la resuelve con el texto común${k7b.ok ? '' : ': ' + k7b.mensaje}`);
     const q5L = (await casosDe(sha(f5))).find((x) => x.status === 'open').id, l5 = await AC.decidirRetencion(q5L, 'levantar', 'Rompe otra regla', 'regla');
