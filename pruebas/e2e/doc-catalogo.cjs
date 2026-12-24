@@ -40,8 +40,11 @@ const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
     sql(`update users set first_name = coalesce(nullif(first_name, ''), 'Ana'), last_name = coalesce(nullif(last_name, ''), 'Prueba'), home_city_id = 'hzl' where id = '${CLI}'`);
     // «profilaxis» es un sinónimo del catálogo: no está en el nombre del servicio. «cambio de aceite» es el control: no lo trae.
     const buscar = async (q) => { await c.goto(`${B}/buscar?q=${encodeURIComponent(q)}`); await c.waitForLoadState('networkidle').catch(() => {}); };
-    await buscar('cambio de aceite'); ok(!/Centro Médico Quisqueya/i.test(await texto(c)), '«cambio de aceite» no trae al consultorio');
-    for (const q of ['examen para el trabajo', 'limpieza dental', 'profilaxis', 'vacuna de la rabia']) { await buscar(q); ok(/Centro Médico Quisqueya/i.test(await texto(c)), `«${q}» encuentra al consultorio que lo hace`); }
+    await buscar('cambio de aceite'); ok(!/Médico Familiar Quisqueya/i.test(await texto(c)), '«cambio de aceite» no trae al consultorio');
+    ENC = sql(`select catalog_on from categories where id = 'NEG-SALUD'`); sql(`update categories set catalog_on = true where id = 'NEG-SALUD'`); // los sinónimos solo cuentan con el catálogo de la categoría encendido
+    for (const q of ['examen para el trabajo', 'limpieza dental', 'profilaxis', 'vacuna de la rabia']) { await buscar(q); ok(/Médico Familiar Quisqueya/i.test(await texto(c)), `«${q}» encuentra al consultorio que lo hace`); }
+
+    sql(`update categories set catalog_on = ${ENC === 't'} where id = 'NEG-SALUD'`); ENC = null;
 
     console.log('3 · Gratis con tu seguro, solo con el que marcó');
     const seg = (kind, ins, last, pri) => sql(`insert into user_insurances (user_id, kind, insurer, member_last4, for_whom, is_default, state) values ('${CLI}', '${kind}', '${ins}', '${last}', 'yo', ${pri}, 'PA') returning id`).split('\n')[0];

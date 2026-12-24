@@ -58,7 +58,7 @@ export async function saludPublico(negocio: string, userId: string | null): Prom
   const usados = new Set(I.rows.map((s) => s.sec));
   return {
     negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto },
-    secciones: S.rows.filter((s) => usados.has(s.id)), servicios: I.rows.map((s) => ({ ...s, seg: s.seg.filter((k) => h.ins.includes(k)), ...(tipo === "mascota" ? { mascota: true } : {}) })), gente: G.rows, tipo,
+    secciones: S.rows.filter((s) => usados.has(s.id)), servicios: I.rows.map((s) => ({ ...s, seg: tipo === "mascota" ? [] : s.seg.filter((k) => h.ins.includes(k)), ...(tipo === "mascota" ? { mascota: true } : {}) })), gente: G.rows, tipo,
     clinica: { st: h.st, ins: h.ins, sin: h.sin, cash: h.cash, escala: h.escala }, h, espera, tags: b.fv ?? [], cat, segs, sesion: !!userId,
     can: (b.mods ?? []).includes("citas") && !off.citas && h.nuevos,
     // 4j: el Booking de Doctores (/n/{id}/consulta) cuando el consultorio toma citas en línea.

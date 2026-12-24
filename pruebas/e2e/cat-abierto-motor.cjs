@@ -93,7 +93,7 @@ const parte = (m) => console.log(`\n${m}`);
 
     parte('3 · validarPerfil con las reglas de la categoría');
     const rs = await reglas('NEG-SALUD'), ra = await reglas('NEG-AUTO');
-    ok(rs.kinds.join() === 'cons,tele,walk,free,proc', `las formas de cobrar de Salud son las de limpiarSP (${rs.kinds.join(', ')})`);
+    ok(rs.kinds.join() === 'cons,tele,walk,free,proc,desde,cotiza,pack', `las formas de cobrar de Salud son las de limpiarSP (${rs.kinds.join(', ')})`);
     ok(KS.kindsDe('NEG-FE').join() === 'clase,fijo,curso' && KS.kindsDe('NEG-EDU').join() === INS.KINDS_INSC_RUB.edu.join() && KS.kindsDe('NEG-FOOD').length === 0, 'Iglesias, inscripciones y Comida: las de su motor (Comida, ninguna)');
     const vp = (r, p) => CS.validarPerfil(r, { cta: 'reservar', ask: {}, biz: [], ...p });
     ok(vp(rs, { familia: 'consulta', kinds: ['cons'] }).ok, 'un perfil de Salud con su familia y su forma de cobrar entra');
