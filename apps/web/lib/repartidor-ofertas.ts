@@ -1,4 +1,5 @@
 import "server-only";
+import { calleConDia, FRANJA_REP_SQL, franjaRep, type FranjaRep } from "./pedido-tarde-comun";
 import { avisoDeCambio, type AvisoPase } from "./repartidor-pase";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
@@ -27,13 +28,13 @@ const ID = /^\d{1,18}$/;
 
 /* ── Panel: ofrecer ── */
 /* 9n-4 · actorId null = la asignación automática (lib/repartidor-auto.ts): la oferta queda sin created_by y el evento es del sistema. */
-export async function ofrecer(negocio: string, numero: string, actorId: string | null, driverId: string | null, alGuardar?: AlGuardar): Promise<ResO & { avisos?: { uid: string; vars: Record<string, string> }[] }> {
+export async function ofrecer(negocio: string, numero: string, actorId: string | null, driverId: string | null, alGuardar?: AlGuardar): Promise<ResO & { avisos?: { uid: string; vars: Record<string, string | { es: string; en: string }> }[] }> {
   if (!NUM_REPARTO.test(numero) || (driverId !== null && !ID.test(driverId))) return no("Ese pedido no existe.", "That order does not exist.");
   const seg = await valor("oferta_seg");
   return txAuditada(alGuardar, async (c) => {
-    const o = (await c.query<{ id: string; status: string; mode: string; stage: string | null; driver: string | null; who: string; city: string; calle: string | null; negocio: string; listo: boolean; futuro: boolean; enc: boolean; alcohol: boolean; salio: boolean }>(
+    const o = (await c.query<{ id: string; status: string; mode: string; stage: string | null; driver: string | null; who: string; city: string; calle: string | null; negocio: string; franja: string | null; listo: boolean; futuro: boolean; enc: boolean; alcohol: boolean; salio: boolean }>(
       `select ${yaSalioSql("o")} as salio, o.id::text, o.status, coalesce(o.mode, 'pickup') as mode, o.stage, o.driver_id::text as driver, coalesce(d.who, 'team') as who, o.city_id as city,
-              calle_sin_numero(o.details->'to'->>'street') as calle, b.name as negocio, ${listoParaRepartoSql("o")} as listo, not (${encargoEnSuDiaSql("o")}) as futuro, exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as enc, o.alcohol
+              calle_sin_numero(o.details->'to'->>'street') as calle, b.name as negocio, ${FRANJA_REP_SQL} as franja, ${listoParaRepartoSql("o")} as listo, not (${encargoEnSuDiaSql("o")}) as futuro, exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as enc, o.alcohol
          from operations o join businesses b on b.id = o.business_id left join delivery_settings d on d.business_id = o.business_id
         where o.business_id = $1 and o.number = $2 and o.kind in ${KIND_REPARTO} for update of o`, [negocio, numero])).rows[0];
     if (!o || o.mode !== "delivery" || o.status !== "confirmed" || o.stage === "delivered") return no("Solo se ofrece un delivery aceptado que no se ha entregado.", "Only an accepted, undelivered delivery can be offered.");
@@ -62,7 +63,7 @@ export async function ofrecer(negocio: string, numero: string, actorId: string |
       [o.id, negocio, o.city, driverId, seg, actorId]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'driver_offer', $4, $2, $3::jsonb)`,
       [o.id, actorId, JSON.stringify(driverId ? { es: "Ofrecido a un repartidor", en: "Offered to a driver" } : { es: `Ofrecido a ${D.length} ${D.length === 1 ? "repartidor en línea" : "repartidores en línea"}`, en: `Offered to ${D.length} online ${D.length === 1 ? "driver" : "drivers"}` }), actorId ? "member" : "system"]);
-    return { ok: true, avisos: D.map((d) => ({ uid: d.uid, vars: { negocio: o.negocio, num: numero, calle: o.calle ?? "" } })) } as const;
+    return { ok: true, avisos: D.map((d) => ({ uid: d.uid, vars: { negocio: o.negocio, num: numero, calle: calleConDia(o.calle ?? "", o.franja) } })) } as const;
   });
 }
 /* Panel: la oferta abierta de un pedido (para mostrar «vence en N s» y «Cancelar oferta»). */
@@ -84,14 +85,14 @@ export async function cancelarOferta(negocio: string, numero: string, alGuardar?
 /* acordado: lo acordado con ESE negocio por entrega (driver_terms vigentes de su fila del equipo), del servidor; null si no hay (9w-7b, M1: antes la
    pantalla lo buscaba por el nombre del negocio). */
 export type OfertaRep = { id: string; numero: string; negocio: { nombre: string; direccion: string | null }; acordado: number | null; calle: string | null; mi: number | null; seg: number;
-  total: number; propina: number; efectivo: number | null; items: number; paraTi: boolean; mercado: boolean };
+  total: number; propina: number; efectivo: number | null; items: number; paraTi: boolean; mercado: boolean; encargo: FranjaRep | null };
 export async function misOfertas(userId: string): Promise<OfertaRep[]> {
   if (!(await db().query(`select 1 from delivery_drivers where user_id = $1 and status = 'active' limit 1`, [userId])).rowCount) return [];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const r = await db().query<{ id: string; numero: string; bname: string; baddr: string | null; calle: string | null; mi: number | null; seg: number; total: number; tip: number; pay: string; items: number; para: boolean; merc: boolean; acordado: number | null }>(
+  const r = await db().query<{ id: string; numero: string; bname: string; baddr: string | null; calle: string | null; mi: number | null; seg: number; total: number; tip: number; pay: string; items: number; para: boolean; merc: boolean; franja: string | null; acordado: number | null }>(
     `select f.id::text, o.number as numero, b.name as bname, b.address as baddr, calle_sin_numero(o.details->'to'->>'street') as calle, (o.details->'to'->>'mi')::float8 as mi, ceil(extract(epoch from f.expires_at - now()))::int as seg,
             (select k.pay_per_delivery_cents from driver_terms k where k.driver_id = d.id and k.accepted_at is not null and k.ended_at is null) as acordado,
-            o.total_cents as total, o.tip_cents as tip, o.pay_mode as pay, o.kind = 'market_order' as merc,
+            o.total_cents as total, o.tip_cents as tip, o.pay_mode as pay, o.kind = 'market_order' as merc, ${FRANJA_REP_SQL} as franja,
             (select coalesce(sum(l.qty), 0)::int from operation_lines l where l.operation_id = o.id and (o.kind = 'order' or l.status = 'ok')) as items,
             f.driver_id is not null as para
        from delivery_offers f join delivery_drivers d on d.business_id = f.business_id and d.user_id = $1 and d.status = 'active'
@@ -102,7 +103,7 @@ export async function misOfertas(userId: string): Promise<OfertaRep[]> {
         and (not o.alcohol or repartidor_puede_alcohol($1::uuid, f.business_id))
       order by f.expires_at limit 10`, [userId]);
   return r.rows.map((x) => ({ id: x.id, numero: x.numero, negocio: { nombre: x.bname, direccion: x.baddr }, acordado: x.acordado ?? null, calle: x.calle || null, mi: x.mi, seg: Math.max(0, x.seg),
-    total: x.total, propina: x.tip, efectivo: x.pay === "entrega" ? x.total : null, items: x.items, paraTi: x.para, mercado: x.merc }));
+    total: x.total, propina: x.tip, efectivo: x.pay === "entrega" ? x.total : null, items: x.items, paraTi: x.para, mercado: x.merc, encargo: franjaRep(x.franja) }));
 }
 
 async function cerrarSiNadie(c: PoolClient, ofertaId: string): Promise<{ negocio: string; numero: string } | null> {

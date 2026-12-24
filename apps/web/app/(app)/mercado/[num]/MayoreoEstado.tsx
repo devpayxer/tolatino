@@ -106,7 +106,8 @@ export function MayoreoEstado({ v, es, tz, tarde = null, cierre = null, guarda =
         </div>) : <Button block variant="secondary" icon="close" onClick={() => setCx(true)}>{E2("Cancelar pedido", "Cancel order")}</Button>)}
       {cancelaHasta && <div className="text-pretty text-[11.5px] font-medium leading-[1.5] text-ink/60">{cancelaHasta}</div>}
       {v.negocio.tel && <Button block variant="secondary" icon="phone" onClick={() => { location.href = `tel:${v.negocio.tel}`; }}>{E2("Llamar al negocio", "Call the business")}</Button>}
-      {st === "entregado" && <Button block variant="secondary" icon="help" onClick={() => router.push(`/mercado/${v.numero}/ayuda`)}>{E2("Ayuda con el pedido", "Order help")}</Button>}
+      {/* Cerrado porque nadie lo recogió y pagado en la app: 7 días para decir qué pasó (el plazo y los motivos los pone el servidor). */}
+      {(st === "entregado" || (cierre?.m === "no_recogido" && !local)) && <Button block variant="secondary" icon="help" onClick={() => router.push(`/mercado/${v.numero}/ayuda`)}>{E2("Ayuda con el pedido", "Order help")}</Button>}
       {!vivo && <Button block variant="secondary" icon="search" onClick={() => router.push(`/n/${v.negocio.id}`)}>{E2("Volver al negocio", "Back to the business")}</Button>}
     </div>);
   return (

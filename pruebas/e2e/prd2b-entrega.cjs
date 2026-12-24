@@ -141,6 +141,16 @@ const lanza = async (f, hint) => { const c = await db.connect(); try { await c.q
     ok([t1, t2].filter((t) => t.ok).length === 1, 'dos a la vez: lo toma uno', [t1, t2]);
     const me = (await REP.misEntregas(G.u))[0];
     ok(me?.calle === CALLE && me.pidePrueba && me.entrega.drop === 'mano' && me.llega && (await activos(G)) === 1 && !JSON.stringify(me).includes(SECRETO) && (await REP.misEntregas(P.u)).length === 0, 'quien lo lleva ve la dirección, en la mano y con prueba; nunca lo personalizado', me);
+    // COM-11 · Si es para hoy, solo la franja; si el cliente aceptó otra hora de mañana, también el día.
+    const enc0 = me.encargo, hoyY = (await q1(`select (now() at time zone '${TZ}')::date::text as h, ((scheduled_at + make_interval(mins => extra_min)) at time zone '${TZ}')::date::text as d from operations where number = $1`, [a.numero]));
+    ok(enc0 && (hoyY.h === hoyY.d ? enc0.dia === null && mo[0].encargo?.dia === null : !!enc0.dia), 'la oferta y el pedido llevan su franja, y el día solo si no es hoy', [enc0, mo[0].encargo, hoyY]);
+    await q(`insert into operation_delays (operation_id, business_id, city_id, new_at, proposed_at, proposed_by, accepted_at, times) select id, business_id, city_id, now() + interval '1 day', now(), $2::uuid, now(), 1 from operations where number = $1`, [a.numero, DU]);
+    const meD = (await REP.misEntregas(G.u))[0]; ok(!!meD.encargo.dia?.es && !!meD.encargo.dia?.en, 'pasó a mañana: el repartidor ve el día en su pedido', meD.encargo);
+    await REP.asignarRepartidor(B, a.numero, null, DU); const asD = await REP.asignarRepartidor(B, a.numero, G.id, DU);
+    ok(asD.ok && asD.aviso.vars.calle.es.includes(meD.encargo.dia.es) && asD.aviso.vars.calle.en.includes(meD.encargo.dia.en), 'y en el aviso', asD.aviso);
+    await REP.asignarRepartidor(B, a.numero, null, DU); const ofD = await OF.ofrecer(B, a.numero, DU, G.id), moD = await OF.misOfertas(G.u);
+    ok(ofD.ok && ofD.avisos[0].vars.calle.es.includes(meD.encargo.dia.es) && moD[0]?.encargo?.dia?.es === meD.encargo.dia.es, 'y en la oferta y su aviso', [ofD, moD[0]?.encargo]);
+    ok((await OF.aceptarOferta(G.u, moD[0].id)).ok, 'la toma otra vez'); await db.query(`delete from operation_delays where operation_id = (select id from operations where number = $1)`, [a.numero]);
     const rc = await REP.pasoRepartidor(G.u, a.numero, 'recogi'); await AV.avisarPedido(a.numero, rc.aviso?.tpl); const ew = await avisos(a.numero, 'enc_camino');
     ok(rc.ok && (await estado(a.numero)).stage === 'on_the_way' && ew.length === 1 && !/[{}]/.test(ew[0].body) && !ew[0].body.includes(CALLE) && (await avisos(a.numero, 'ord_way')).length === 0, `va en camino, con su aviso: «${ew[0]?.body}»`, rc);
     await REP.pasoRepartidor(G.u, a.numero, 'llegue'); const sp = await REP.pasoRepartidor(G.u, a.numero, 'entregado'), malo = await REP.pasoRepartidor(G.u, a.numero, 'entregado', undefined, { codigo: mio.rep9n.codigo === '1111' ? '2222' : '1111' });

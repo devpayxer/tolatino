@@ -119,7 +119,7 @@ const esperaEst = async (n, v) => { let x; for (let i = 0; i < 60; i++) { x = es
     for (let i = 0; i < 60 && sql(`select coalesce(driver_id::text, '') from operations where number = '${A}'`) !== DRV; i++) await dormir(250);
     await tel.goto(B + `/panel/${N}/hoy?det=ped:${A}`); await verV(detalleOPagina(tel).getByRole('button', { name: 'Salió en camino' })); await foto(tel, 'panel-listo-m');
     const r = await mk(true, T.REP, 'repartidor');
-    await r.goto(B + `/repartidor?p=${A}`); await verV(r.getByText(/2:00 PM–3:00 PM|LLEGA/)); ok(/ENCARGO /.test(await dice(r)) && /Encargo: se entrega entre .* y .*, en la mano/.test(await dice(r)), 'el repartidor ve que es un encargo y su franja'); await foto(r, 'repartidor-m');
+    await r.goto(B + `/repartidor?p=${A}`); await verV(r.getByText(/2:00 PM–3:00 PM|LLEGA/)); ok(/ENCARGO /.test(await dice(r)) && /Encargo: se entrega (hoy, |el .* · )\d+:\d\d [AP]M–\d+:\d\d [AP]M, en la mano/.test(await dice(r)), 'el repartidor ve que es un encargo y su franja'); await foto(r, 'repartidor-m');
     await clic(r.getByRole('button', { name: 'Recogí, voy en camino' })); ok(await esperaEst(A, 'confirmed/on_the_way'), 'el repartidor sale');
     await m.goto(B + `/pedido/${A}`); await verV(m.getByText('Va en camino').first()); await verV(m.locator('[data-codigo-cliente]'));
     const cod = sql(`select cliente from delivery_codes where operation_id = (select id from operations where number = '${A}')`);
