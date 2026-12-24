@@ -11,7 +11,7 @@
 //      2b. Lo ya cobrado: el pedido con reparto congelado se mide con SUS límites aunque la ciudad los baje después; al sacarlo por un artículo marcado
 //      no queda nada de DoorDash (ni libro ni recobro) y el envío que pagó va con el pedido.
 //   4. Checkout: el negocio que reparte él mismo («Si mi equipo no puede», con o sin repartidores) sigue con su envío, sin DoorDash y sin aviso; solo con
-//      «Siempre» y ninguna forma propia de entregar, «Este pedido lleva … (alcohol): solo para recoger» con «Cambiar a pickup», y la oferta del servidor
+//      «Siempre» y ninguna forma propia de entregar, «Este pedido lleva … (alcohol): solo para recoger» con «Cambiar a recoger», y la oferta del servidor
 //      (ofertaDriveCliente) dice lo mismo. Panel › Pedidos dice por qué DoorDash no lo lleva.
 //      4b. Lo mismo por crearPedido y crearPedidoMercado reales: con el artículo marcado sale sin Drive y con el envío del negocio; sin forma propia, rechazo.
 //   5. Super Admin › Repartidores › DoorDash: «QUIÉN PUEDE USAR DOORDASH» por ciudad; abrir Tiendas pide motivo, deja versión nueva, auditoría e historial,
@@ -308,8 +308,8 @@ const proh = async (biz, sub, mi, items) => (await q1(`select drive_prohibido($1
     const ve = await nuevo(ESC); await entrarComo(ve, VEC); await alPago(ve, [FLAN, REG]);
     ok(await ve.locator('[data-screen-label="Checkout · solo para recoger"]').isVisible().catch(() => false), 'en la computadora, el mismo aviso');
     await shot(ve, '05-checkout-solo-recoger-computadora');
-    await clic(vec.getByRole('button', { name: 'Cambiar a pickup' }));
-    ok(await (async () => { for (let i = 0; i < 40; i++) { if (!(await aviso.isVisible().catch(() => false))) return true; await dormir(250); } return false; })(), '«Cambiar a pickup»: el aviso se va y el pedido sigue como pickup');
+    await clic(vec.getByRole('button', { name: 'Cambiar a recoger' }));
+    ok(await (async () => { for (let i = 0; i < 40; i++) { if (!(await aviso.isVisible().catch(() => false))) return true; await dormir(250); } return false; })(), '«Cambiar a recoger»: el aviso se va y el pedido sigue como pickup');
     const ven = await nuevo(TEL, 'en'); await entrarComo(ven, VEC); await alPago(ven, [FLAN, REG]);
     ok(new RegExp(`This order has Gift card ${RUN} \\(high-value gift cards\\): pickup only\\.`).test(await cuerpo(ven)), 'en inglés: «This order has … (high-value gift cards): pickup only.»');
     // La oferta del servidor (la acción del checkout), con el archivo real.

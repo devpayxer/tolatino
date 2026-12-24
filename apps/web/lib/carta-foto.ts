@@ -102,7 +102,7 @@ async function borrarFotosDe(negocio: string, lectura: string): Promise<void> {
 }
 
 /* ── Empezar: una a la vez por negocio, con su tope del día ── */
-const HOY_NEGOCIO = `created_at >= date_trunc('day', now() at time zone 'America/New_York') at time zone 'America/New_York'
+const HOY_NEGOCIO = `created_at >= date_trunc('day', now() at time zone zona_negocio($1)) at time zone zona_negocio($1)
   and (reason is null or reason not in ('sin_servicio', 'tope'))`;   // lo que no llegó a llamar al modelo no cuenta
 const caducar = (c: PoolClient, negocio: string) => c.query(`update menu_readings set status = 'fallo', reason = 'caducada' where business_id = $1 and status = 'leyendo' and created_at < now() - make_interval(mins => $2)`, [negocio, CADUCA_MIN]);
 

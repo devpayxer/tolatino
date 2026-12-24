@@ -6,7 +6,7 @@ import { yo } from "@/lib/cuenta";
 import { valor } from "@/lib/config";
 import { guardados } from "@/lib/categoria";
 import { contexto, evento } from "@/lib/eventos";
-import { ficha, fusionadoEn, registrarVista, hoyConTarjeta } from "@/lib/ficha";
+import { ficha, fusionadoEn, registrarVista, hoyConTarjeta, hoySinPedidos } from "@/lib/ficha";
 import { menuPublico } from "@/lib/pedir";
 import { tarjetaDe } from "@/lib/cobros";
 import { conUnidades } from "@/lib/unidades-menu";
@@ -137,6 +137,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     : merc && merc.ord && merc.tarjeta ? { otra: merc.h.pk && merc.h.cash ? (merc.h.env ? "recoger" as const : "siempre" as const) : null }
     : tienda?.mia.pagoLinea ? { otra: "local" as const } : null;
   if (conTarjeta) f.hoy = hoyConTarjeta(f.hoy, conTarjeta.otra, lang);
+  // C-1 · Comida pide por su menú (o por encargo), Mercados por sus productos y Tiendas aparta lo que tiene en catálogo; sin eso, delivery o recoger es llamando.
+  const conCupo = f.pro || (menu?.estado.freeLeft ?? 0) > 0; // Free con el tope del mes gastado: tampoco se pide en la app
+  const sePideEnLaApp = !!(menu && !menu.vacio && conCupo && (menu.pide || menu.estado.encargos.on)) || !!merc?.ord || (f.cat === "NEG-TIENDA" && !!tienda && tienda.L.length + tienda.V.length > 0);
+  if (!sePideEnLaApp) f.hoy = hoySinPedidos(f.hoy, !!f.telefono, lang);
   // 4id · La tarjeta de Hoy, la FAQ, el rótulo de las reseñas y la variante sin local de las tres (neg-fe-kind / neg-inm-kind /
   // neg-dealer-kind post). El servidor decide: columnas con datos reales; la FAQ de Tu página gana a la automática.
   if (fe || inm || dl) {

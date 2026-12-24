@@ -7,6 +7,9 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 23 dic · C-1 · Comida dice lo que hay
+- C-1 · Comida dice lo que hay. La ficha de un negocio que no recibe pedidos en la app dice «pide llamando» y no ofrece ordenar; el mapa conserva los filtros de la lista; «Recoger» en vez de «Pickup» en español; en Mi cuenta la etiqueta larga del pago va en dos líneas; la propina dice a quién llega. Queda «Pickup» en el menú del cliente y del panel (Comida 2) y en datos sembrados de muestra.
+
 ## 23 dic · Doctores: lo que ve el equipo (Seguridad · S-77, 1076; letra IF del carril)
 - Doctores: en la vista del equipo, Transacciones, el buscador, la ficha del caso y la auditoría, una cita de Doctores sale como «Cita», sin servicio, seguro ni importe; los avisos y el calendario tampoco los nombran. Guardián saludSinDatosAlEquipo. Las filas de auditoría y los avisos ya enviados antes no se reescriben.
 

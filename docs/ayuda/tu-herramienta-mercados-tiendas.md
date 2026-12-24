@@ -7,8 +7,8 @@ En **Panel › Lo que vendes › Tu herramienta** cada mercado o tienda pone lo 
 momento, queda en el historial y cambia lo que dicen tu página y Buscar.
 
 ### Mercados · «Balanza y pedidos»
-- **Cómo entregas:** Pickup y/o Envío a casa (deja al menos una). Con envío: **costo del envío** (de 50¢ en 50¢) y **pedido
-  mínimo para envío** (para pickup no hay mínimo). Es lo mismo que Panel › Entrega.
+- **Cómo entregas:** Recoger y/o Envío a casa (deja al menos una). Con envío: **costo del envío** (de 50¢ en 50¢) y **pedido
+  mínimo para envío** (para recoger no hay mínimo). Es lo mismo que Panel › Entrega.
 - **Pedidos por franja:** cuántos pedidos preparas a la vez; una franja llena no se ofrece.
 - **Si algo no hay:** lo que sale marcado al pedir (llamar al cliente · uno parecido con su OK · quitarlo).
 - **Cómo te pagan en la tienda:** EBT/SNAP (solo comida que no está caliente; no cubre alcohol, tabaco ni el envío) y efectivo.
@@ -32,7 +32,7 @@ momento, queda en el historial y cambia lo que dicen tu página y Buscar.
 
 ## Qué pasa en cada caso
 - Lo que un cliente ya pidió o apartó **guarda su copia**: cambiar la herramienta no cambia su pedido.
-- Los filtros de Buscar (Pickup, Envío, EBT, Efectivo, Pesan delante, Layaway, Apartado, Tallas grandes) salen de aquí; nadie
+- Los filtros de Buscar (Recoger, Envío, EBT, Efectivo, Pesan delante, Layaway, Apartado, Tallas grandes) salen de aquí; nadie
   los marca a mano.
 - To'Latino ve tu herramienta en solo lectura y puede ocultar un producto o pausar Productos o Pedidos con motivo (lo ves en tu panel).
 
