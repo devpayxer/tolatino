@@ -1,6 +1,6 @@
 # Autos: cierre
 
-Lista cerrada: los 14 puntos que frenan abrir (AUT-1, 2, 3, 33, 34, 42, 43, 48, 49, 50, 60, 61, 62 y 88), los 39 que se notan (AUT-4 a 19, 35 a 38, 44, 45, 51 a 53, 63, 64, 71, 72, 74 a 79 y 83 a 86) y AUT-90. Son 54 puntos: **52 hechos y 2 faltan (AUT-19 y AUT-53)**. Revisado contra el código en 2ab4f91b5. «Hecho» quiere decir que el código ya no tiene el fallo; no se corrió ninguna prueba para esta tabla. Subida: servida = en main (598ddd5fa); citas + Belleza = c59521840, sin servir; A1 = 2ab4f91b5, sin servir; A2 = la siguiente.
+Lista cerrada: los 14 puntos que frenan abrir (AUT-1, 2, 3, 33, 34, 42, 43, 48, 49, 50, 60, 61, 62 y 88), los 39 que se notan (AUT-4 a 19, 35 a 38, 44, 45, 51 a 53, 63, 64, 71, 72, 74 a 79 y 83 a 86) y AUT-90. Son 54 puntos: **53 hechos y falta 1 (AUT-19)**. Revisado contra el código en 2ab4f91b5. «Hecho» quiere decir que el código ya no tiene el fallo; no se corrió ninguna prueba para esta tabla. Subida: servida = en main (598ddd5fa); citas + Belleza = c59521840, sin servir; A1 = 2ab4f91b5, sin servir; A2 = la siguiente.
 
 ## Frenan abrir (14 de 14)
 
@@ -21,7 +21,7 @@ Lista cerrada: los 14 puntos que frenan abrir (AUT-1, 2, 3, 33, 34, 42, 43, 48, 
 | AUT-62 | Taller sin punto en el mapa: todo «fuera de zona» | Hecho | 1e5a7772f | domicilio-sin-punto | citas + Belleza | no |
 | AUT-88 | El equipo no podía devolver una cita sin depósito | Hecho | 972216460 | tx-devolver-queda, guardián devolverDiceLoQueQueda | citas + Belleza | no |
 
-## Se notan (37 de 39)
+## Se notan (38 de 39)
 
 | Punto | Qué era | Estado | Commit | Prueba | Subida | Visto en pantalla |
 |---|---|---|---|---|---|---|
@@ -49,7 +49,7 @@ Lista cerrada: los 14 puntos que frenan abrir (AUT-1, 2, 3, 33, 34, 42, 43, 48, 
 | AUT-45 | Carro que no circula ofrecía prueba de manejo | Hecho | 591eaad78 | visitas-lo-que-vio y su guardián | A1 | no |
 | AUT-51 | «Otra hora»: decía que la hora no estaba libre | Hecho | 591eaad78 | sin prueba propia del texto | A1 | no |
 | AUT-52 | Un salvage salía igual que uno limpio al buscar | Hecho | 591eaad78 | visitas-lo-que-vio | A1 | no |
-| AUT-53 | No se cambia la hora de una prueba de manejo | **FALTA** (en construcción) | | sin prueba propia | A2 | no |
+| AUT-53 | No se cambia la hora de una prueba de manejo | Hecho | 21ad4edba | visita-cambiar-hora, guardián y «al revés» de visitas | A2 | sí, 24 dic, antes de servirse |
 | AUT-63 | La vista previa del alta decía «desde d 2026» | Hecho | 7180cfff1 | sin prueba propia | servida | no |
 | AUT-64 | En la vista previa un servicio sin precio salía «$0» | Hecho | 1a1253f14 | sin prueba propia | servida | no |
 | AUT-71 | «Cancelada» llevaba la hora de la confirmación | Hecho | 144ecd7b0 | tu-dinero-cita | citas + Belleza | no |
