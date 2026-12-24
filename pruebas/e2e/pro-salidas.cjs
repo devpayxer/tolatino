@@ -129,6 +129,7 @@ async function enFila(biz, a, b) {
     const otraDespues = sm(3); pro(300); malo(await paso(otraDespues, 'sipaso'), /Ya no se puede/, 'si ya reservó otra, no');
     const cx = pro(-60, { status: 'cancelled' }); malo(await paso(cx, 'sipaso'), /Ya no se puede/, 'una cancelada, tampoco');
     const n29 = pro(-29), n31 = pro(-32); sql(`update operations set free_quota_month = to_char(now(), 'YYYY-MM') where number = '${n31}'`); const cuota = op(n31, 'free_quota_month');
+    sql(`update operations set scheduled_at = now() - interval '29 minutes' where number = '${n29}'`); // la hora exacta: la de la base de pruebas va recortada al minuto y a :59 ya eran 30
     malo(await flujo(n29, 'nollego'), /./, '«No llegó» a los 29 min: no'); bien(await flujo(n31, 'nollego'), 'a los 31'); ok(est(n31) === 'done|noshow|' && avisos(n31, 'pro_nollego') === 1 && op(n31, `(free_quota_month is null)::text`) === 'true', 'a los 32 sí: el cliente lo sabe y no gasta el tope del mes');
     ok(!/\{\w+\}/.test(aviso(n31, 'pro_nollego')), `el aviso va completo: «${aviso(n31, 'pro_nollego')}»`);
     await Ana.p.goto(B + `/cita/${n31}`); await Ana.p.getByRole('button', { name: 'Sí estuve' }).first().waitFor(); ok(!(await Ana.p.getByText('¿Cómo te atendieron?').count()), 'puede decir «Sí estuve» y no se le pide reseña'); await Ana.p.screenshot({ path: CAP + 'pro1-nollego-m.png', fullPage: true });
