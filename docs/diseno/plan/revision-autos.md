@@ -38,37 +38,42 @@ Dónde: ficha de un taller, un diagnóstico con esa forma de cobro, computadora,
 
 **Comprobación:** en pantalla una vez y repetido dos veces con las funciones del servidor.
 
+### AUT-43 · Un negocio sin Cobros activados promete «Se retiene $25» y pide tarjeta, pero no retiene nada · frena abrir
+Dónde: ficha y reserva de cualquier negocio de Auto u Hogar con depósito puesto y sin cuenta de cobro; en la semilla, `splash-car-wash`. Pasos: reservar un servicio de $69. Se ve: depósito de $25 y «Al terminar $44». La cita se guarda con depósito $0, así que en el local debe $69. Es el lado del cliente; POR-6 es Belleza y el lado del dueño, y ahí el cliente ve bien «No pide». Código: `lib/oficios-publico.ts:80` y `:112` mandan el depósito sin mirar la cuenta; `lib/visitas.ts:248` sí la mira; `app/(app)/n/[id]/visita/Visita.tsx:101`, `:130`, `:304`.
+
+**Comprobación:** en pantalla una vez, en otro negocio; el caso de la semilla, con las funciones del servidor. Arreglo: sin cuenta, `oficiosPublico` manda depósito 0, como `lib/citas.ts:121`.
+
 ## Se nota
 
 ### AUT-4 · Un carro nuevo se publica con «Inspección del estado: Sí» sin que nadie lo diga, también con título salvage · se nota
 Dónde: panel › Inventario › Agregar. Pasos: llenar el carro con título salvage, sin tocar la inspección, y publicarlo. Debería: nacer apagada, y con salvage no poder encenderse. Código: `app/panel/Autos.tsx:93`; `app/(app)/n/[id]/Dealer.tsx:114`.
 
-**Comprobación:** repetido dos veces en pantalla. Un carro salvage, además, ofrece prueba de manejo hasta el último paso.
+**Comprobación:** repetido dos veces en pantalla.
 
 ### AUT-5 · Elegir garantía en «Tu herramienta» cambia la de todos los carros, sin avisar ni poder deshacer · se nota
 Pasos: un carro «como está» y otro de 12 meses; Tu herramienta › «3 meses». Se ve: los dos quedan en 3 meses. Solo se salvan los de garantía de fábrica o certificados. Está dicho en la ayuda, no en la pantalla. Código: `lib/autos.ts:326-332`.
 
-**Comprobación:** reproducido en la base. Arreglo: confirmar diciendo cuántos carros cambian.
+**Comprobación:** repetido tres veces en pantalla. Arreglo: confirmar diciendo cuántos carros cambian.
 
 ### AUT-6 · «Vendido» u «Oculto» cancela las pruebas de manejo con un toque, sin preguntar · se nota
 Pasos: carro con prueba confirmada; panel › Tu herramienta › apagar «En el lote»; volver a encender. Se ve: la prueba sigue cancelada y el cliente ya recibió el aviso. Código: `app/panel/Autos.tsx:239-241`, `lib/autos.ts:272-296`.
 
-**Comprobación:** en pantalla una vez y en el código. Cancelar es a propósito; falta preguntar antes si hay pruebas vivas.
+**Comprobación:** repetido dos veces en pantalla. Cancelar es a propósito; falta preguntar antes si hay pruebas vivas.
 
 ### AUT-7 · Sin señal, «Ya lo hice» contesta «Ya estaba al día», y no guardó nada · se nota
 Dónde: Mis vehículos › un vehículo › recordatorio. Código: `app/(app)/cuenta/vehiculos/[id]/Historial.tsx:70-71`. En `avisos/Bandeja.tsx:41-53` y `app/panel/Autos.tsx:99-103` hay otros botones que no dicen nada si falla la red.
 
-**Comprobación:** código. Falta en pantalla. Arreglo: usar `conRed` y separar «sin señal» de «ya cambió».
+**Comprobación:** repetido dos veces en pantalla; en `/avisos` sin señal, «En 2 semanas» no hace ni dice nada. Los de `Autos.tsx`, solo código. Arreglo: usar `conRed` y separar «sin señal» de «ya cambió».
 
 ### AUT-8 · La ayuda promete que anotar un servicio reinicia su recordatorio, y no lo hace · se nota
 Código: `lib/vehiculos.ts:302-316`; `docs/ayuda/auto-recordatorios.md:13` (ES y EN).
 
-**Comprobación:** reproducido en la base. Lo reinicia «Ya lo hice», no «Anotar».
+**Comprobación:** repetido dos veces en pantalla. Lo reinicia «Ya lo hice», no «Anotar».
 
 ### AUT-9 · Los carros que el vendedor escribe al publicar su negocio no llegan a su página ni a su panel · se nota
 Dónde: Publica tu negocio › Venta de Autos › Tu inventario. Se guardan en `category_attrs.items`, y la ficha y el panel solo leen `vehicle_listings`. Los 4 de ejemplo ya vienen marcados. Código: `app/(app)/publica/acciones.ts:216-217`, `lib/autos.ts:85-92`, `lib/onb/datos.ts:398`.
 
-**Comprobación:** código y base. Falta en pantalla.
+**Comprobación:** en pantalla, un alta completa: «0 en el lote» en la ficha y en el panel.
 
 ### AUT-10 · Un depósito por encima del tope dice «Guardado» y queda en $0 · se nota · ARREGLADO en `main` 7a0d1b811 (visto en el código)
 Pasos: Lo que vendes › Citas › DEPÓSITO 600 › Guardar. Se ve: queda en $0; el de trabajo grande de $1,500 desaparece. Debería: rechazarlo con «Hasta $500». Código: `app/panel/acciones-oficios.ts:208-209`.
@@ -140,6 +145,16 @@ La tarjeta de abajo sí avisa «Se retiene al aprobar $89»; las dos se contradi
 
 **Comprobación:** en pantalla una vez; confirmado en el código.
 
+### AUT-44 · Al elegir el modelo, la app adivina la medida de las gomas y la guarda como si la hubiera dado el cliente · se nota
+Dónde: Mis vehículos › Agregar. Un Camry queda con 215/55R17, sin mirar año ni versión, y al agregar o editar no hay campo para verla. Llega escrita a «Preguntar precio», a la cita por llanta y al filtro de la Tienda, y el taller la ve como dato del cliente. En las dos primeras se puede corregir. Código: `app/(app)/n/[id]/Oficios.tsx:37`, `:465`; `pieza/Pieza.tsx:44`; `Tienda.tsx:44`.
+
+**Comprobación:** repetido dos veces en pantalla; confirmado en el código. Arreglo: enseñarla como «sugerida» en un campo opcional.
+
+### AUT-45 · Un carro salvage que no puede ir por la calle ofrece «Prueba de manejo», también en tu casa · se nota
+El servidor la acepta. Pasa con todos los que no van por la calle. Código: `lib/visitas-inm.ts:165`, `:204-209`.
+
+**Comprobación:** en pantalla hasta el último paso, dos carros; el envío, con las funciones del servidor. Pide decisión: ¿se permite probarlo dentro del lote?
+
 ## Menor
 
 - **AUT-20 ·** Un «Sí» a «Algo más» no dice a qué línea responde (`app/(app)/cita/[num]/acciones.ts:31`). Con las funciones del servidor.
@@ -149,7 +164,7 @@ La tarjeta de abajo sí avisa «Se retiene al aprobar $89»; las dos se contradi
 - **AUT-24 ·** Una medida LT dice «Escribe la medida de tus llantas», como si no se hubiera escrito nada (`Pieza.tsx:47`). No aceptarla es a propósito; falta decir que llame. En pantalla.
 - **AUT-25 ·** «11:00 a.m..», con doble punto, en el panel y en el aviso del apartado (`app/panel/Apartados.tsx:141`). En pantalla.
 - **AUT-26 ·** «Ya no las necesito» cancela la cotización con un toque, sin confirmar. En pantalla.
-- **AUT-27 ·** «Guardado · ya se ve en tu página» sale también con un carro oculto o vendido (`app/panel/Autos.tsx:174`). Código.
+- **AUT-27 ·** «Guardado · ya se ve en tu página» sale también con un carro oculto o vendido (`app/panel/Autos.tsx:174`). En pantalla.
 - **AUT-28 ·** Plurales fijos: «Cada 1 meses», «1 vehículos», «EN 1 DÍAS»; y «o a las 90,000 mi» sin fecha delante. Código.
 - **AUT-29 ·** Los retiros de NHTSA salen sin decir que el texto es oficial y en inglés (`Historial.tsx`, `Dealer.tsx`). Código; la tabla local está vacía.
 - **AUT-30 ·** En Venta de Autos el panel dice «Visitas» y avisa «con la dirección» en una precalificación u oferta, que son por teléfono; los avisos de Auto dicen «presupuesto» donde la pantalla dice «cotización». Código y base.
@@ -158,6 +173,8 @@ La tarjeta de abajo sí avisa «Se retiene al aprobar $89»; las dos se contradi
 - **AUT-39 ·** «1 reseñas» en el panel (`ResenasPanel.tsx:37`; familia de CAT-14). En pantalla.
 - **AUT-40 ·** Super Admin › Transacciones enseña la comisión entera ($4.00) tras devolver en parte; quedan $1.60 (`lib/admin-tx.ts:122`). En pantalla y código.
 - **AUT-41 ·** La ayuda de una cita marcada «No había nadie» no tiene el motivo «Sí estaba»; solo «No me devolvieron el depósito» u «Otra cosa» (`lib/ayuda-cita.ts:87`, `:170`). Igual en Hogar. En pantalla y código.
+- **AUT-46 ·** Un millaje de «85,000.5» se guarda como 850,005 (`app/(app)/n/[id]/Oficios.tsx:468`, `Vehiculos.tsx:77`, `Historial.tsx:95`). En pantalla y código.
+- **AUT-47 ·** Mis vehículos acepta el VIN de otro carro; el panel del concesionario sí compara el año (`lib/vehiculos.ts:42`). En pantalla y código.
 
 ## Ya conocidos que también pasan en Autos
 CAT-10 («Atrás» en el paso 3 de la reserva pierde todo), CIT-2, CIT-4, CIT-6 y POR-10 (el taller no tiene «No llegó»; la decisión JS ya manda ponerlo).
