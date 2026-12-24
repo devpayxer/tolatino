@@ -2513,3 +2513,6 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · Restaurante cerrado: en «Populares» los platos se ven normales pero al tocarlos no pasa nada; en la lista de abajo sí salen apagados. Que abran la ficha solo para mirar, o que se vean apagados (24 dic).
 - [ ] **→ 9b** · Bienes Raíces no se enciende sin Br-5 y Br-6 (24 dic).
 - [ ] **→ 9b** · Pruebas y la hora: faltan por mirar las que usan negocios propios con horario de 06:00–22:00, 08:00–20:00 o 09:00–18:00 (hogar-medida, llanta-cantidad, hogar-promesas, belleza-catalogo, pro-catalogo, impuesto-cobro, prd2-*, tie0-*, vivo-motores), las reservas para «hoy» y Mandao de madrugada; las de platos ya tienen su negocio abierto todo el día (24 dic).
+- [x] **→ 9o** · Puerta de apertura (24 dic) — construida: la máquina de producción cuenta las casillas abiertas de este documento en el commit exacto y no despliega con una abierta, sin excepciones. Guardián `puertaDeApertura`.
+- [ ] **→ 9o** · **BLOQUEA ABRIR** · Seguridad · S-49: lo que queda (documento privado).
+- [ ] **→ 9o** · Al encender producción, poner `TOLATINO_OK_IDENTIDADES` en los secretos del entorno (quién puede dar el OK). Sin ese dato la máquina no despliega (24 dic).

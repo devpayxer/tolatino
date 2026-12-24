@@ -17315,7 +17315,7 @@ const guardianes = {
     const s = existsSync(S) ? readFileSync(S, "utf8") : "";
     // 26 nov · «Solo avanza» se mide contra lo último desplegado (last-deploy), no contra el HEAD: tras volver a clonar (o un clon inicial) el HEAD ya
     // puede ser la punta de la rama, y compararse con él aceptaría una historia reescrita (lo prueba pruebas/infra/sync.test.sh).
-    if (!/git merge-base --is-ancestor "\$DESPLEGADO" "\$REMOTE"/.test(s) || /--is-ancestor "\$LOCAL"/.test(s) || !/\nDESPLEGADO=\$\(desplegado_en "\$DIR"\)\n/.test(s)
+    if (!/\n    elif ! git merge-base --is-ancestor "\$DESPLEGADO" "\$REMOTE" 2>\/dev\/null; then RECHAZO="/.test(s) || /--is-ancestor "\$LOCAL"/.test(s) || !/\nDESPLEGADO=\$\(desplegado_en "\$DIR"\)\n/.test(s)
       || !/\ndesplegado_en\(\) \{\n[^}]*cat "\$STATE\/last-deploy-sha"[^}]*cat "\$STATE\/last-deploy"/.test(s))
       falla(G, S, 0, "el servidor no rechaza una rama que reescribe la historia (fast-forward contra lo último desplegado, last-deploy; no contra el HEAD, que tras volver a clonar ya es la punta)");
     if (!/git merge-base --is-ancestor "\$REMOTE" origin\/pruebas/.test(s)) falla(G, S, 0, "el servidor no comprueba que el commit pasó por pruebas");

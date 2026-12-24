@@ -13,6 +13,7 @@
 # contar, no despliega y dice por qué, sin excepciones; el OK del fundador (Seguridad · S-49); y lo que se despliega es el commit que se comprobó.
 # Uso (root): bash pruebas/infra/sync.test.sh   → «N/N casos».
 set -uo pipefail
+export GIT_CONFIG_GLOBAL=/dev/null # la configuración de git de quien corre la prueba no cuenta (push.negotiate la hacía fallar a ratos)
 RAIZ=$(cd "$(dirname "$0")/../.." && pwd)
 # shellcheck source=aislar.sh
 . "$RAIZ/pruebas/infra/aislar.sh"
