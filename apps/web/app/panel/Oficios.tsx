@@ -16,6 +16,7 @@ import { citasModulo, servicioMover, servicioQuitar, servicioVisible } from "./a
 import { filasRenta } from "./RentaArticulo";
 import { faltaPermiso, pidePermiso } from "./Licencias";
 import type { Ctx, Sec } from "./Panel";
+import { enEspera, esperaCobro } from "./cobro-espera";
 
 import { usd as money } from "@/lib/dinero-comun";
 import { depositoCita } from "@/lib/monto";
@@ -61,7 +62,7 @@ export function vendesOficios(c: Ctx): Fila[] {
       s: auto ? E2(`${money(t.rate)}/h · garantía ${t.warrM ?? 12} meses · mismo día antes de las ${hL(t.cut ?? 14)}`, `${money(t.rate)}/h · ${t.warrM ?? 12}-month warranty · same day before ${hL(t.cut ?? 14)}`)
         : E2(`${money(t.rate)}/h · hasta ${t.zone ?? 20} mi · ${t.h24 ? "emergencias 24 h" : "sin emergencias"}`, `${money(t.rate)}/h · up to ${t.zone ?? 20} mi · ${t.h24 ? "24 h emergencies" : "no emergencies"}`),
       tag: E2("TU HERRAMIENTA", "YOUR TOOL"), tone: "action", chev: true, onClick: () => c.go("mod", "herramienta") },
-    { icon: "calendar", t: E2("Citas", "Bookings"), s: !X.on ? E2("Apagado · tu página no recibe solicitudes en línea", "Off · your page takes no online requests") : `${X.pol.auto ? E2("Al instante", "Instant") : E2(`Tú confirmas · ~${X.pol.resp} min`, `You confirm · ~${X.pol.resp} min`)} · ${X.pol.dep ? E2(`depósito ${money(X.pol.dep)}`, `${money(X.pol.dep)} deposit`) : E2("sin depósito", "no deposit")}`,
+    { icon: "calendar", t: E2("Citas", "Bookings"), s: !X.on ? E2("Apagado · tu página no recibe solicitudes en línea", "Off · your page takes no online requests") : `${X.pol.auto ? E2("Al instante", "Instant") : E2(`Tú confirmas · ~${X.pol.resp} min`, `You confirm · ~${X.pol.resp} min`)} · ${X.pol.dep ? `${E2(`depósito ${money(X.pol.dep)}`, `${money(X.pol.dep)} deposit`)}${enEspera(c, X.pol.dep)}` : E2("sin depósito", "no deposit")}`,
       ...(X.off.citas != null ? { m: E2("PAUSADAS POR TO’LATINO", "PAUSED BY TO’LATINO"), mFg: "var(--tl-danger)" } : {}), tag: X.on && X.off.citas == null ? E2("ENCENDIDO", "ON") : null, tone: "signal", chev: true, onClick: () => c.go("mod", "citas") },
   ];
 }
@@ -348,6 +349,7 @@ export function citasOficioBloques(c: Ctx): Sec {
   out.push({ type: "group", k: E2("DEPÓSITO AL PEDIR LA CITA", "DEPOSIT WHEN BOOKING") },
     { type: "field", k: E2("DEPÓSITO", "DEPOSIT"), val: d.dep, pre: "$", im: "numeric", ph: "0", help: E2("De 5 en 5. Se retiene al enviar y se cobra cuando confirmas; se descuenta del total. Si no confirmas, se libera. En 0, sin depósito.", "In steps of 5. Held when sent and charged when you confirm; taken off the total. Released if you don’t confirm. At 0, no deposit."), onChange: (v) => F.set({ dep: v.replace(/\D/g, "").slice(0, 3) }) }, porQue("dep"));
   if (cts(d.dep)) {
+    out.push(...esperaCobro(c, cts(d.dep)));
     // 23 dic (DS) · El depósito no paga la ida: si no se aprueba nada, vuelve completo.
     out.push({ type: "note", tone: "info", icon: "info", t: X.rubro === "auto" ? E2("Lo que sobre del depósito vuelve al cliente al cerrar. Si no aprueba nada, vuelve completo: para cobrar la revisión, ponle precio al diagnóstico.", "What is left of the deposit goes back to the client at closing. If they approve nothing, all of it goes back: to charge for the check, set a price on the diagnosis.")
       : E2("Lo que sobre del depósito vuelve al cliente al cerrar. Si no aprueba nada, vuelve completo: para cobrar la ida, pon un cargo de visita.", "What is left of the deposit goes back to the client at closing. If they approve nothing, all of it goes back: to charge for the trip, set a visit fee.") });

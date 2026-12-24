@@ -4,9 +4,14 @@
 // 3) un segundo error distinto también se ve. Además: Booking en computadora lo dice ENCIMA del botón; con «reducir movimiento» llega sin animación; y un error que llega solo no quita de la
 // vista el campo donde se está escribiendo. En el panel (390 y 1440), «Citas» de un servicio del hogar: el porqué del monto sale justo debajo del campo que falla, sin que la barra de «Guardar» lo tape; y en
 // un editor con varias faltas (servicio nuevo), en el teléfono el porqué va en esa barra.
+// Y los dos casos graves de pagar, con quien ya bajó hasta el botón o lo mira desde arriba: el rechazo del SERVIDOR por la edad (junto a la casilla de la
+// edad; con el alcohol de la cuenta en pausa, arriba con lo que se puede hacer) y la casilla de los avisos de DoorDash sin marcar (junto a la casilla).
+// Las banderas («alcohol.venta», «reparto.drive») y la regla del alcohol se dejan como estaban.
 // Uso: node pruebas/e2e/error-a-la-vista.cjs (base y app arriba). Los negocios y las personas son de esta prueba. Las capturas quedan en PRUEBAS_SALIDA (error-vista-*.png).
 const { chromium } = require('playwright'); const { randomUUID } = require('crypto');
 const X = require('../lib/citas-negocio-base.cjs');
+const { tarjeta, direccion } = require('../lib/negocio-nuevo.cjs');
+const { base } = require('../lib/alcohol-venta-base.cjs'); // un negocio con su licencia de licor verificada, como la app
 const { sql, ok, cita, primero, B, TZ, ENT, RUN } = X;
 const VENT = { tel: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, pc: { viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1 } };
 const mesas = [], otros = []; // lo que esta prueba crea aparte de la base común
@@ -38,7 +43,8 @@ const noSeMueve = async (p, bt, re, que) => { await boton(p, bt).scrollIntoViewI
 const sinRed = async (p, f) => { await p.context().setOffline(true); try { await f(); } finally { await p.context().setOffline(false); } };
 
 (async () => {
-  const br = await chromium.launch(), errores = [];
+  const br = await chromium.launch(), errores = [], deshacer = [];
+  let A = null;
   try {
     const Ana = await X.persona(br, 'Ana'), Dora = await X.persona(br, 'Dora');
     sql(`update users set last_name = 'Reyes' where id = '${Ana.id}'`);
@@ -179,8 +185,84 @@ const sinRed = async (p, f) => { await p.context().setOffline(true); try { await
     await porque(sobre, sobre.locator('[data-falta]').getByText('El año lleva cuatro números.'), sobre.getByRole('button', { name: 'Guardar', exact: true }).filter({ visible: true }).last(), 'año de dos cifras');
     await sobre.context().close();
 
+    console.log('10 · Pagar: el servidor dice que no por la edad, y con el alcohol de la cuenta en pausa');
+    A = base('error-a-la-vista', { ok, resumen: () => ({ checks: 0, fallas: 0 }) });
+    const N = await A.negocio({ comida: true });
+    otros.push(N.B);
+    sql(`insert into business_hours (business_id, module, weekday, open, ranges) select '${N.B}', '', d, true, '[["00:00","00:00"]]'::jsonb from generate_series(0, 6) d on conflict do nothing`);
+    sql(`update business_hours set open = true, ranges = '[["00:00","00:00"]]'::jsonb where business_id = '${N.B}'`);
+    sql(`insert into delivery_settings (business_id, pickup, delivery, pay_card, pay_cash_pickup, who, fee_cents) values ('${N.B}', true, true, true, true, 'team', 300)
+      on conflict (business_id) do update set pickup = true, delivery = true, pay_card = true, auto_accept = false, who = 'team', fee_cents = 300, free_over_cents = 0, min_order_cents = 0`);
+    sql(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ('${N.B}', 'acct_sim_${N.B}', 'enabled', true, true, true)
+      on conflict (business_id) do update set status = 'enabled', charges_enabled = true, payouts_enabled = true, simulated = true, payouts_paused = false`);
+    sql(`insert into platform_config (key, value, note, updated_by) values ('entorno', '"pruebas"'::jsonb, 'Sandbox (error-a-la-vista)', 'semilla') on conflict (key) do update set value = excluded.value`);
+    // La venta de alcohol: la bandera en la ciudad, el «vendo» del negocio y una regla de PA a cualquier hora (la versión de antes vuelve al terminar).
+    const enciende = (llave) => { const [e, a, c] = sql(`select enabled::text || '|' || scope || '|' || coalesce(cities::text, '{}') from feature_flags where key = '${llave}'`).split('|');
+      deshacer.push(() => sql(`update feature_flags set enabled = ${e}, scope = '${a}', cities = '${c}'::text[] where key = '${llave}'`));
+      sql(`update feature_flags set enabled = true, scope = 'city', cities = array(select distinct unnest(coalesce(cities, '{}') || array['hzl']::text[])) where key = '${llave}'`); };
+    enciende('alcohol.venta');
+    const COLS = 'state, type_key, hours, hours_domingo, cerveza_ml_max, vino_ml_max, rtd_ml_max, licor_ml_max, entrega_clases, exige_transportista, exige_ramp, solo_tarjeta, un_pedido_activo, fabrica, created_by, reason';
+    const regla0 = primero(sql(`select coalesce((select id from alcohol_rules where state = 'PA' and type_key = 'R' order by id desc limit 1), 0)`));
+    sql(`insert into alcohol_rules (${COLS}) values ('PA', 'R', (select jsonb_object_agg(d::text, '[0, 1440]'::jsonb) from generate_series(1, 7) d), null, 5678, 3000, 0, 0, '{cerveza,vino}', false, false, true, false, false, '${N.ADMIN}', 'Prueba error-a-la-vista')`);
+    if (regla0 !== '0') deshacer.push(() => sql(`insert into alcohol_rules (${COLS}) select ${COLS} from alcohol_rules where id = ${regla0}`));
+    sql(`insert into business_alcohol_rules (business_id, city_id, vende, pickup, entrega_equipo, actor, created_by, reason) values ('${N.B}', 'hzl', true, true, true, 'negocio', '${N.DUENA}', 'Prueba error-a-la-vista')`);
+
+    /* Alguien que puede pagar con tarjeta, con ese carrito, parado en la pantalla de pagar (tel y pc). */
+    const cliente = async (nombre) => { const q = await X.persona(br, nombre); tarjeta(q.tel); direccion(q.tel); await q.p.context().close(); return q; };
+    const alPagar = async (k, quien, item, modo) => {
+      const p = await (await br.newContext(VENT[k])).newPage(); p.on('pageerror', (e) => errores.push(`pagar ${k} ${e.message}`)); await X.entrar(p, quien.tel);
+      await p.goto(B + `/n/${N.B}`); await p.evaluate(([x, i, m]) => { localStorage.setItem('tl-carrito-v1', JSON.stringify({ [x]: { at: Date.now(), lines: [{ id: i, ch: {}, q: 1, nt: '', k: {} }] } })); localStorage.setItem('tl-modo-v1', JSON.stringify({ [x]: m })); }, [N.B, item, modo]);
+      await p.goto(B + `/n/${N.B}/pagar`); await p.waitForLoadState('networkidle'); await boton(p, /^Enviar pedido/).waitFor({ timeout: 20000 });
+      await p.getByText(/Retenemos|Se cobran/).filter({ visible: true }).first().waitFor({ timeout: 20000 });
+      return p;
+    };
+    const declara = async (p) => { await p.getByLabel('FECHA DE NACIMIENTO', { exact: true }).filter({ visible: true }).first().fill('08/22/1990'); await p.locator('[data-alcohol-confirma]').filter({ visible: true }).first().click(); };
+    const arriba = (p) => p.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    const abajo = (p) => p.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+    const enviarP = /^Enviar pedido/;
+
+    // Declaró menos de 21 hace un momento: ahora escribe otra fecha y el SERVIDOR la rechaza (la espera).
+    const Mena = await cliente('Mena'), hace18 = `${new Date().getUTCFullYear() - 18}-01-15`;
+    const decl = await A.ED.declararEdad(Mena.id, hace18, 'cuenta', { ciudad: 'hzl' }); ok(decl.ok && decl.resultado === 'menor', 'quien paga ya había declarado menos de 21');
+    for (const k of Object.keys(VENT)) {
+      const p = await alPagar(k, Mena, N.I.cerveza, 'pickup'), espera = /Por ahora no puedes pedir alcohol con esta cuenta/;
+      await declara(p); await arriba(p);
+      const caja = await p.locator('[data-alcohol-edad]').filter({ visible: true }).first().boundingBox();
+      ok(caja.y + caja.height > VENT[k].viewport.height * 0.75, `edad ${k}: arriba del todo, el final de la caja de la edad queda abajo (${Math.round(caja.y + caja.height)})`);
+      await toca(p, enviarP); await seVe(p, espera, `pagar, rechazo por la edad ${k}`, `pagar-edad-${k}`);
+      ok(await p.locator('[data-alcohol-edad] [role="alert"]').filter({ visible: true, hasText: espera }).count() === 1, `edad ${k}: el porqué va dentro de la caja de la edad`);
+      await abajo(p); await p.getByLabel('FECHA DE NACIMIENTO', { exact: true }).filter({ visible: true }).first().fill('08/22/1990'); await abajo(p); await toca(p, enviarP); await seVe(p, espera, `pagar, rechazo por la edad ${k}, otra vez desde el final`);
+      await p.context().close();
+    }
+
+    // El equipo pausó el alcohol de esta cuenta: el porqué va arriba, con lo que se puede hacer.
+    const Pau = await cliente('Pau'), pausa = (on) => sql(`insert into alcohol_bloqueos (subject_kind, subject_id, paused, motive, reason, by_staff) values ('user', '${Pau.id}', ${on}, 'prueba', 'Prueba error-a-la-vista', '${N.ADMIN}')`);
+    pausa(true); deshacer.push(() => pausa(false));
+    for (const k of Object.keys(VENT)) {
+      const p = await alPagar(k, Pau, N.I.cerveza, 'pickup'), dice = /Esta cuenta no puede pedir alcohol/;
+      if (await p.getByLabel('FECHA DE NACIMIENTO', { exact: true }).filter({ visible: true }).count()) await declara(p); else await p.locator('[data-alcohol-confirma]').filter({ visible: true }).first().click();
+      await abajo(p); // quien revisó hasta el final está abajo
+      await toca(p, enviarP); await seVe(p, dice, `pagar, cuenta en pausa ${k}`, `pagar-pausa-${k}`);
+      await p.context().close();
+    }
+
+    console.log('11 · Pagar: la casilla de los avisos de DoorDash');
+    enciende('reparto.drive');
+    sql(`insert into business_drive_rules (business_id, city_id, drive_mode, customer_mode, customer_fee_cents, business_cap_cents, created_by) values ('${N.B}', 'hzl', 'fallback', 'fixed', 450, 800, '${N.ADMIN}')`);
+    const Dani = await cliente('Dani');
+    for (const k of Object.keys(VENT)) {
+      const p = await alPagar(k, Dani, N.I.postre, 'delivery'), falta = /Marca que aceptas los avisos de DoorDash/;
+      await p.locator('[data-avisos-drive]').filter({ visible: true }).first().waitFor({ timeout: 20000 });
+      const antes = sql(`select count(*) from operations where user_id = '${Dani.id}'`);
+      await arriba(p); await toca(p, enviarP); await seVe(p, falta, `pagar sin la casilla ${k}`, `pagar-drive-${k}`);
+      ok(await p.locator('[data-avisos-drive] [role="alert"]').filter({ visible: true, hasText: falta }).count() === 1 && sql(`select count(*) from operations where user_id = '${Dani.id}'`) === antes, `DoorDash ${k}: el porqué va junto a su casilla y no nace el pedido`);
+      await p.context().close();
+    }
+
     ok(!errores.length, 'sin errores en la página: ' + (errores.join(' · ') || 'ninguno'));
   } finally {
+    for (const f of deshacer.reverse()) { try { f(); } catch (e) { console.error('al dejar como estaba:', e.message); } }
+    await A?.db.end?.().catch(() => undefined);
     await br.close();
     if (mesas.length) sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where number in (${mesas.map((x) => `'${x}'`).join(',')})`);
     for (const x of otros) sql(`update businesses set status = 'closed' where id = '${x}'`); X.limpiar();

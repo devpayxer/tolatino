@@ -8,13 +8,15 @@
      depósito calculados) · Proponer otra fecha · No puedo (motivo); confirmado: lo acordado, el cambio que piden (mandar el cambio o «No puedo
      hacer el cambio») y «Cancelar el evento» (motivo; devolución completa); Mensajes, la ayuda y la línea de tiempo.
    Lo que se ve mientras se arma es solo para mirar: la base calcula el total, el impuesto y el depósito al mandarla. */
-import { cobradoVisto, quedaVisto, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
+import { cobradoVisto, hayQueDevolver, quedaVisto, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { AREAS_EVP, DURACIONES, HORAS_EVP, OCASIONES, PRESUPUESTOS, diaEvp, dinero, horaL, lbl, nm, vistaPrevia, type AjustesEvp, type ExtraEvp, type MenuEvp } from "@/lib/evento-privado-comun";
 import type { EvpPanelV, FilaEvp } from "@/lib/evento-privado";
+import { notaCobros } from "./cobros-permiso";
 import { evpCancelarNeg, evpGuardar, evpNoPuedo, evpProponer } from "./acciones-evento-privado";
 import { ayudaCita } from "./Citas";
 import type { Ctx, Sec } from "./Panel";
+import { enEspera } from "./cobro-espera";
 import { fechaEn } from "@/lib/zona";
 
 export type EvpData = { hoy?: FilaEvp[]; det?: EvpPanelV | null; aj?: AjustesEvp & { min: number; tarjeta: boolean } };
@@ -45,7 +47,7 @@ export function evpEnReservaciones(c: Ctx): Bloque[] {
   const { E2 } = c, a = c.evp?.aj;
   if (!a) return [];
   return [{ type: "group", k: E2("EVENTO PRIVADO", "PRIVATE EVENT") }, { type: "rows", items: [{ icon: "party", t: E2("Evento privado", "Private event"), chev: true, onClick: () => c.det("evp:aj"),
-    s: a.on ? E2(`Encendido · de ${a.minParty} a ${a.capacity} personas · depósito ${a.depositPct} % al aceptar`, `On · ${a.minParty} to ${a.capacity} guests · ${a.depositPct}% deposit on accept`) : E2("Apagado: los grupos grandes te llaman.", "Off: large groups call you."),
+    s: a.on ? E2(`Encendido · de ${a.minParty} a ${a.capacity} personas · depósito ${a.depositPct} % al aceptar${enEspera(c, 1)}`, `On · ${a.minParty} to ${a.capacity} guests · ${a.depositPct}% deposit on accept${enEspera(c, 1)}`) : E2("Apagado: los grupos grandes te llaman.", "Off: large groups call you."),
     tag: a.on ? E2("ENCENDIDO", "ON") : E2("APAGADO", "OFF"), tone: a.on ? "signal" : "neutral" }] }];
 }
 
@@ -59,7 +61,7 @@ export function evpAjustes(c: Ctx): Sec {
     menus: a.menus.map((z) => ({ ...z, usd: usd(z.cents) })), extras: a.extras.map((z) => ({ ...z, usd: usd(z.cents) })), replyH: a.replyH };
   const F = c.form<FormA>(`evp:${d.id}`, base), v = F.d, out: (Bloque | null)[] = [head];
   const mi = c.ui.evpMi as number | null | undefined, xi = c.ui.evpXi as number | null | undefined;
-  if (!a.tarjeta) out.push({ type: "note", tone: "warn", icon: "card", t: E2("Para encenderlo conecta Cobros con tarjeta: el depósito se cobra en la app y llega a tu cuenta.", "To turn it on, connect Card payouts: the deposit is charged in the app and goes to your account."), cta: E2("Cobros", "Payouts"), onCta: () => c.go("pay") });
+  if (!c.d.cobro.activa) out.push({ type: "note", tone: "warn", icon: "card", t: E2("Para encenderlo conecta Cobros con tarjeta: el depósito se cobra en la app y llega a tu cuenta.", "To turn it on, connect Card payouts: the deposit is charged in the app and goes to your account."), cta: E2("Cobros", "Payouts"), onCta: () => c.go("pay") });
   out.push({ type: "rows", items: [{ icon: "party", t: E2("Recibir eventos privados", "Take private events"), s: v.on ? E2("La tarjeta de grupos grandes en Reservar dice «Pedir evento privado».", "The large-group card in Book says “Request private event”.") : E2("Apagado: los grupos grandes te llaman.", "Off: large groups call you."), tgOn: v.on, onTg: () => F.set({ on: !v.on }), chev: false }] });
   out.push({ type: "group", k: E2("QUIÉN PUEDE PEDIR", "WHO CAN ASK") },
     { type: "step", t: E2("Grupos desde", "Groups from"), s: E2("Menos que esto, reservan mesa normal.", "Fewer than this, they book a regular table."), v: `${v.minParty} ${E2("personas", "guests")}`, onM: () => F.set({ minParty: Math.max(2, v.minParty - 1) }), onP: () => F.set({ minParty: Math.min(v.capacity, v.minParty + 1) }) },
@@ -225,8 +227,9 @@ export function evpDetalle(c: Ctx): Sec {
   }
   // Confirmado: cancelar el evento (devolución completa)
   if (x.st === "confirmed" && !x.pasada) {
-    const k = `evpCx:${x.numero}`, mot = (ui[k] as string | undefined) ?? null;
-    if (mot == null) out.push({ type: "acts", items: [{ l: E2("Cancelar el evento", "Cancel the event"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.setUi({ [k]: "" }) }] });
+    const k = `evpCx:${x.numero}`, mot = (ui[k] as string | undefined) ?? null, falta = notaCobros(c, hayQueDevolver({ status: x.st, pay: x.pago.st, amount: x.pago.monto, refunded: x.pago.devuelto }));
+    if (falta) out.push(falta);
+    else if (mot == null) out.push({ type: "acts", items: [{ l: E2("Cancelar el evento", "Cancel the event"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.setUi({ [k]: "" }) }] });
     else {
       out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`Si cancelas, le mandamos al cliente la devolución completa de su depósito (${dinero(x.pago.monto - x.pago.devuelto)}) y te decimos si salió. Queda en tu historial. Escribe el motivo: el cliente lo ve.`, `If you cancel, we send the client the full refund of their deposit (${dinero(x.pago.monto - x.pago.devuelto)}) and tell you whether it went through. It stays on your record. Write the reason: the client sees it.`) });
       out.push({ type: "field", k: E2("MOTIVO", "REASON"), val: mot, max: 200, ph: E2("Ej.: se nos dañó la cocina", "E.g.: our kitchen broke down"), onChange: (v) => c.setUi({ [k]: v.slice(0, 200) }) });

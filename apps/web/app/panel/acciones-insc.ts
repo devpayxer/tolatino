@@ -2,7 +2,8 @@
 /* Inscripciones desde el panel (4ee · fase4-edu-ninos-deporte.md §4ee): Confirmar · Otro grupo · No hay cupo; empezó / terminó (con
    certificado); cancelar una inscripción o el grupo entero (motivo obligatorio, devolución completa a todos); confirmar la baja de una
    membresía; ofrecer el cupo a la lista de espera; marcar la cuota del plan pagada en la escuela. Miembro activo con acceso a «Hoy y
-   pedidos» (parte ord). El servidor decide todo (lib/inscripciones.ts). */
+   pedidos» (parte ord); cancelar con dinero que devolver pide además «Cobros» (parte pay). El servidor decide todo (lib/inscripciones.ts). */
+import { sigueViniendo } from "@/lib/ninos-sigue";
 import { mismoOrigen } from "@/lib/cuenta";
 import { cancelarGrupo, cancelarInscNegocio, confirmarBaja, marcarCuota, marcarGrupo, marcarInsc, ofrecerCupo, responderInsc, type PasoInsc } from "@/lib/inscripciones";
 import { accesoPanel } from "@/lib/panel";
@@ -38,11 +39,11 @@ export async function inscMarcarGrupo(id: string, grupo: string, que: "empezo" |
 }
 export async function inscCancelarNeg(id: string, numero: string, motivo: string): Promise<Res & { devolucion?: DevCuenta }> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
-  return rDev(await cancelarInscNegocio(a.negocio.id, String(numero ?? ""), String(motivo ?? ""), a.yo.id));
+  return rDev(await cancelarInscNegocio(a.negocio.id, String(numero ?? ""), String(motivo ?? ""), a.yo.id, !!(await accesoPanel(id, "pay"))));
 }
 export async function inscCancelarGrupo(id: string, grupo: string, motivo: string): Promise<Res & { devolucion?: DevCuenta }> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
-  return rDev(await cancelarGrupo(a.negocio.id, String(grupo ?? ""), String(motivo ?? ""), a.yo.id));
+  return rDev(await cancelarGrupo(a.negocio.id, String(grupo ?? ""), String(motivo ?? ""), a.yo.id, !!(await accesoPanel(id, "pay"))));
 }
 export async function inscConfirmarBaja(id: string, numero: string): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
@@ -55,4 +56,9 @@ export async function inscOfrecer(id: string, entrada: string): Promise<Res> {
 export async function inscCuota(id: string, numero: string, n: number): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
   return r2(await marcarCuota(a.negocio.id, String(numero ?? ""), Number(n), a.yo.id));
+}
+/* Ni-1 · «Sí, sigue viniendo», dicho por el lugar. */
+export async function inscSigueNeg(id: string, numero: string): Promise<Res> {
+  const a = await entrar(id); if (!a) return SIN_ACCESO;
+  return r2(await sigueViniendo({ negocio: a.negocio.id, actor: a.yo.id }, String(numero ?? "")));
 }

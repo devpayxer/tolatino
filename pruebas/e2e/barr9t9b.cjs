@@ -160,7 +160,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
       const borradas = [];
       let rotaKey = null;
       const MED = { mediosListos: () => true, borrarObjeto: async (k) => { if (k === rotaKey) throw new Error('almacenamiento 503 (prueba)'); borradas.push(k); } };
-      const DX = cargar('apps/web/lib/datos/exportar.ts', { '../db': base, '../csv': {}, '../pases/zip': {}, './mapa': {}, '../medios': MED, '../avisos': AVISOS, '../barrido-uno': UNO, '../cuenta': {}, '../llaves/llaves': {} });
+      const DX = cargar('apps/web/lib/datos/exportar.ts', { '../operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), '../db': base, '../csv': {}, '../pases/zip': {}, './mapa': {}, '../medios': MED, '../avisos': AVISOS, '../barrido-uno': UNO, '../cuenta': {}, '../llaves/llaves': {} });
       const arch = async () => { const u = await usuario('Datos'), k = `privado/exportes/${randomUUID()}.zip`;
         // Sin el disparador (al insertar, la base la deja «pendiente» y sin archivo): uno que falló con su archivo en el almacén, de hace mucho.
         return { k, id: (await replica(() => q1(`insert into data_exports (user_id, status, media_key, requested_at, error) values ($1::uuid, 'fallo', $2, now() - interval '400 days', 'prueba') returning id::text`, [u, k]))).id }; };
@@ -318,7 +318,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     {
       const turnos = [];
       let rotoH = null;
-      const RA = cargar('apps/web/lib/compa/respuesta-auto.ts', { '../db': base, '../config': {}, './interruptores': {}, './contexto-negocio': {}, './tope': {}, '../barrido-uno': UNO,
+      const RA = cargar('apps/web/lib/compa/respuesta-auto.ts', { '../delicado': { compaSinMensajes: async () => false }, '../db': base, '../config': {}, './interruptores': {}, './contexto-negocio': {}, './tope': {}, '../barrido-uno': UNO,
         './conversacion': { turnoAuto: async (h) => { if (h === rotoH) throw new Error('modelo caído (prueba)'); turnos.push(h); return { que: 'auto' }; } } });
       const N = await negocio(`c-${RUN2}`);
       const hilo = async () => (await q1(`insert into chat_threads (user_id, business_id, compa_pending_until) values ($1::uuid, $2, '2000-01-01') returning id::text`, [await usuario('Hilo'), N])).id;

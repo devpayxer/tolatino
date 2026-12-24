@@ -56,7 +56,7 @@ export function EstadoEvp({ x, es, pago, franja = null }: { franja?: ReactNode; 
     // 9n-4 · 3-D Secure: la hoja del banco y, al confirmar, la misma aceptación con la misma clave.
     if (V.pide(r, () => { void aceptar(q); })) return;
     if ("tarjeta" in r && r.tarjeta) setRechazo(true);
-    fallo(r); clave.current = uuid();
+    fallo(r); // la clave es la misma: el servidor lleva la cuenta de los intentos (ADM-50)
   };
 
   const cuando = (ymd: string, m: number, dur: number) => `${cap(diaEvp(ymd, es))} · ${horaL(m)} – ${horaL(m + dur)}`;

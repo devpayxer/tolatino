@@ -8,6 +8,7 @@ import { ENTORNO } from "../entorno";
 import * as asc from "./asc";
 import { URL_ASC, URL_GITHUB, URL_JWKS, URL_PLAY, URL_PLAY_OAUTH } from "./direcciones";
 import { lanzar } from "./github";
+import type { DatosFirebase } from "./firebase-android";
 import { claveAlmacen, leer, type TipoLlave } from "./llavero";
 import { llavesDe, REPO, verificar, verificarVigia, type Claims, type FlujoVigia, type Motivo } from "./oidc";
 import * as play from "./play";
@@ -24,7 +25,7 @@ import * as play from "./play";
      Google contestan (o, en el APK propio, cuando el archivo llegó y su sha256 coincide). Un run solo toca los builds que él creó.
    - Envíos públicos (revisión, lanzamiento) y el sabor de producción: la base los rechaza mientras app.tiendas.publico esté apagado (Fase 9). */
 const PROD = ENTORNO === "produccion";
-export type Para = "llaves" | "build" | "archivo";
+export type Para = "llaves" | "build" | "archivo" | "llave";
 type MotivoLog = Motivo | "ok" | "sin_https" | "sin_token" | "jti_repetido" | "limite" | "apagado" | "pedido_invalido" | "build_ajeno" | "sin_llave" | "error";
 const ISO = (c: string) => `to_char((${c}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 const encendido = async (k: string) => (await db().query<{ enabled: boolean }>(`select enabled from feature_flags where key = $1`, [k])).rows[0]?.enabled === true;
@@ -38,7 +39,7 @@ export async function ramasPermitidas(): Promise<string[]> {
 export const llegoPorHttps = (req: Request) => (req.headers.get("x-forwarded-proto") ?? "").split(",")[0]!.trim().toLowerCase() === "https";
 
 const runDe = (c: Claims) => `https://github.com/${c.repository}/actions/runs/${c.run_id}`;
-async function anotar(ok: boolean, motivo: MotivoLog, para: Para | "vigia", c?: Claims, detalle?: string) {
+export async function anotar(ok: boolean, motivo: MotivoLog, para: Para | "vigia", c?: Claims, detalle?: string) {
   const v = (x: unknown, re: RegExp, max: number) => (typeof x === "string" && re.test(x) ? x.slice(0, max) : null);
   await db().query(`insert into ci_oidc_log (ok, motivo, para, repo, ref, environment, event_name, run_id, sha, detalle) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
     [ok, motivo, para, v(c?.repository, /^[\w.-]+\/[\w.-]+$/, 140), v(c?.ref, /^refs\/[\w./-]+$/, 200), v(c?.environment, /^[\w.-]+$/, 80), v(c?.event_name, /^[a-z_]+$/, 40),
@@ -73,7 +74,7 @@ export async function autenticar(req: Request, para: Para): Promise<Auth> {
   return { ok: true, c };
 }
 
-/* ── Las llaves de cada job (solo esas; nunca APNs, Firebase, Play, Wallet ni el token de GitHub: esas se quedan en el servidor) ── */
+/* ── Las llaves de cada job (solo esas; nunca APNs, la cuenta de Firebase, Play, Wallet ni el token de GitHub: esas se quedan en el servidor) ── */
 /* Seguridad · S-12 · La puerta de la vigilancia del CI (rutas /api/vigia/*): la misma forma que autenticar() con su audiencia propia
    (verificarVigia: tolatino-vigia, flujos estado-sandbox.yml o ayuda-ediciones.yml, eventos schedule o workflow_dispatch). Solo en el sandbox
    (ramas main y pruebas); en producción ninguna rama entra. El tope de fallos por minuto sale del mismo libro (ci_oidc_log), contando solo los de la vigía. El jti se gasta en UNA
@@ -104,8 +105,22 @@ export async function autenticarVigia(req: Request, flujos: readonly FlujoVigia[
 
 export const DEL_JOB = { ios: ["asc_api_key", "ios_dist_cert"], android: ["android_upload_keystore"] } as const satisfies Record<string, readonly TipoLlave[]>;
 export type Job = keyof typeof DEL_JOB;
+/* Apps listas para tiendas · Los cuatro datos de Firebase de UNA app (nunca el archivo ni los de otra). Los pide el CI nuevo (`firebase: true`). Es opcional:
+   sin él no cuenta como llave que falta y la app se compila igual, sin avisos. Que se entregó queda en el libro: de ahí sale con_firebase. */
+const entregaFirebase = (app: ClaveApp) => `firebase entregado · ${app}`;
+async function firebaseDeLaApp(c: Claims, app: ClaveApp): Promise<DatosFirebase | null> {
+  const b = await leer("firebase_android", `CI android · ${app} · run ${c.run_id}`, { run: String(c.run_id), sha: c.sha });
+  const f = b ? (await import("./firebase-android")).revisarFirebase(b) : null;
+  b?.fill(0);
+  if (!f?.ok) return null;
+  await anotar(true, "ok", "llaves", c, entregaFirebase(app));
+  return f.apps[app];
+}
+async function firebaseEntregado(c: Claims, app: ClaveApp): Promise<boolean> {
+  return !!(await db().query(`select 1 from ci_oidc_log where ok and para = 'llaves' and run_id = $1 and detalle = $2 and at > now() - interval '1 day' limit 1`, [String(c.run_id), entregaFirebase(app)])).rowCount;
+}
 export async function llavesDelJob(c: Claims, b: unknown): Promise<{ status: number; json: Record<string, unknown> }> {
-  const x = (b ?? {}) as { job?: unknown; app?: unknown };
+  const x = (b ?? {}) as { job?: unknown; app?: unknown; firebase?: unknown };
   if ((x.job !== "ios" && x.job !== "android") || !CLAVES_APP.includes(x.app as ClaveApp)) {
     await anotar(false, "pedido_invalido", "llaves", c);
     return { status: 400, json: { ok: false, msg: "job (ios | android) y app" } };
@@ -122,7 +137,8 @@ export async function llavesDelJob(c: Claims, b: unknown): Promise<{ status: num
   }
   // iOS firma con el Team ID de Apple: un dato PÚBLICO de la llave de APNs (su meta), nunca la llave.
   const equipo = job === "ios" ? (await db().query<{ e: string | null }>(`select meta->>'equipo' as e from store_secrets where kind = 'apns_key' and retired_at is null`)).rows[0]?.e ?? null : null;
-  return { status: 200, json: { ok: true, llaves, faltan, ...(equipo && /^[A-Z0-9]{10}$/.test(equipo) ? { equipo } : {}) } };
+  const firebase = job === "android" && x.firebase === true ? { firebase: await firebaseDeLaApp(c, app) } : {};
+  return { status: 200, json: { ok: true, llaves, faltan, ...firebase, ...(equipo && /^[A-Z0-9]{10}$/.test(equipo) ? { equipo } : {}) } };
 }
 
 /* ── Registrar y avanzar un build (el CI dice compilando, subido o fallo; lo demás lo decide el servidor) ── */
@@ -136,17 +152,20 @@ export async function registrarBuild(c: Claims, b: unknown): Promise<{ status: n
   const pedido = x.pedido === undefined || x.pedido === null || x.pedido === "" ? null : String(x.pedido);
   if (!CLAVES_APP.includes(app) || !Object.hasOwn(CANAL_DE, String(canal)) || CANAL_DE[canal] !== plat || typeof version !== "string" || !/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(version)
       || typeof build !== "number" || !Number.isInteger(build) || build < 1 || build > 999999999 || !["compilando", "subido", "fallo"].includes(String(estado))
-      || (estado === "fallo" && motivo.length < 3) || (pedido !== null && !/^\d{1,18}$/.test(pedido)) || (x.sabor !== undefined && x.sabor !== "pruebas" && x.sabor !== "produccion")) {
+      || (estado === "fallo" && motivo.length < 3) || (pedido !== null && !/^\d{1,18}$/.test(pedido)) || (x.sabor !== undefined && x.sabor !== "pruebas" && x.sabor !== "produccion")
+      || (x.con_firebase !== undefined && typeof x.con_firebase !== "boolean")) {
     await anotar(false, "pedido_invalido", "build", c);
     return { status: 400, json: { ok: false, msg: "app, plataforma, canal, versión, build y estado (compilando | subido | fallo; fallo con motivo)" } };
   }
   const run = runDe(c), sabor = (x.sabor as string | undefined) ?? (PROD ? "produccion" : "pruebas");
-  const r = await avanzar(c, { app, plat: plat as string, canal, version, build, estado: estado as string, motivo, pedido, run, sabor });
+  // Lleva Firebase solo si el CI lo dice Y el servidor le entregó el dato a esta corrida para esta app; el CI anterior no lo dice: no.
+  const conFirebase = plat === "android" && x.con_firebase === true && (await firebaseEntregado(c, app));
+  const r = await avanzar(c, { app, plat: plat as string, canal, version, build, estado: estado as string, motivo, pedido, run, sabor, conFirebase });
   if (r.json.ajeno) await anotar(false, "build_ajeno", "build", c);
   return r;
 }
-async function avanzar(c: Claims, x: { app: ClaveApp; plat: string; canal: Canal; version: string; build: number; estado: string; motivo: string; pedido: string | null; run: string; sabor: string }): Promise<{ status: number; json: Record<string, unknown> }> {
-  const { app, plat, canal, version, build, estado, motivo, pedido, run, sabor } = x;
+async function avanzar(c: Claims, x: { app: ClaveApp; plat: string; canal: Canal; version: string; build: number; estado: string; motivo: string; pedido: string | null; run: string; sabor: string; conFirebase: boolean }): Promise<{ status: number; json: Record<string, unknown> }> {
+  const { app, plat, canal, version, build, estado, motivo, pedido, run, sabor, conFirebase } = x;
   try {
     return await tx(async (cx) => {
       await cx.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`build:${app}:${plat}:${canal}`]);
@@ -161,8 +180,8 @@ async function avanzar(c: Claims, x: { app: ClaveApp; plat: string; canal: Canal
           if (p.status === "enviado") await cx.query(`update build_requests set status = 'corriendo' where id = $1::bigint`, [p.id]);
           req = p.id;
         }
-        const id = (await cx.query<{ id: string }>(`insert into app_builds (app, platform, version, build, commit_sha, flavor, channel, status, ci_run_url, request_id)
-            values ($1, $2, $3, $4, $5, $6, $7, 'compilando', $8, $9::bigint) returning id::text`, [app, plat, version, build, c.sha, sabor, canal, run, req])).rows[0]!.id;
+        const id = (await cx.query<{ id: string }>(`insert into app_builds (app, platform, version, build, commit_sha, flavor, channel, status, ci_run_url, request_id, con_firebase)
+            values ($1, $2, $3, $4, $5, $6, $7, 'compilando', $8, $9::bigint, $10) returning id::text`, [app, plat, version, build, c.sha, sabor, canal, run, req, conFirebase])).rows[0]!.id;
         return { status: 201, json: { ok: true, id, estado: "compilando" } };
       }
       // Un run solo toca sus builds (el que lo creó: mismo run y mismo commit).
@@ -292,8 +311,16 @@ export async function revisarTestflight(lim = 10): Promise<number> {
   return n;
 }
 
-/* El barrido: TestFlight, Play interno pendiente, pedidos que terminaron y los jti vencidos. */
-export async function barrerTiendas(): Promise<{ testflight: number; play: number; pedidos: number; jti: number }> {
+/* Apps listas para tiendas · Un trabajo del CI que muere sin avisar dejaba su build «compilando» para siempre (y su pedido abierto). Los trabajos tienen un tope de
+   60 minutos: a las 3 horas sin noticias, el build vence. Los de ejemplo de la semilla no. */
+export const COMPILANDO_VENCE_H = 3;
+export async function vencerCompilando(): Promise<number> {
+  return (await db().query(`update app_builds set status = 'fallo', fail_reason = $2 where status = 'compilando' and not is_test and updated_at < now() - make_interval(hours => $1::int)`,
+    [COMPILANDO_VENCE_H, `Venció: el CI no avisó en ${COMPILANDO_VENCE_H} horas`])).rowCount ?? 0;
+}
+
+/* El barrido: TestFlight, Play interno pendiente, builds que se quedaron compilando, pedidos que terminaron y los jti vencidos. */
+export async function barrerTiendas(): Promise<{ testflight: number; play: number; vencidos: number; pedidos: number; jti: number }> {
   // 27 nov (9t9, los barridos que no son de dinero, 2ª tanda) · Cada paso y cada build por su cuenta (lib/barrido-uno.ts): uno que lanza (aPlay anota el
   // error de Google y no lanza: lo que llega aquí es la base) no deja sin subir a los de detrás ni sin cerrar los pedidos y purgar los jti (antes la
   // tarea se cortaba ahí); la tarea sale fallida diciendo cuál. Orden estable (el que espera desde antes primero).
@@ -305,12 +332,13 @@ export async function barrerTiendas(): Promise<{ testflight: number; play: numbe
     if ((await aPlay(r.id)) === "ok") pl++;
     else await db().query(`update app_builds set updated_at = now() where id = $1::bigint and status = 'subido'`, [r.id]);
   });
+  const vencidos = (await B.uno("compilando", vencerCompilando)) ?? 0;
   const pedidos = (await B.uno("pedidos", () => db().query(`update build_requests r set status = 'terminado' where status = 'corriendo'
       and not exists (select 1 from app_builds b where b.request_id = r.id and b.status in ('compilando', 'subido', 'procesando'))
       and coalesce((select max(b.updated_at) from app_builds b where b.request_id = r.id), r.at) < now() - interval '30 minutes'`)))?.rowCount ?? 0;
   const jti = (await B.uno("jti", async () => (await db().query<{ n: number }>(`select ci_oidc_purgar() as n`)).rows[0]?.n ?? 0)) ?? 0;
   B.fin();
-  return { testflight, play: pl, pedidos, jti };
+  return { testflight, play: pl, vencidos, pedidos, jti };
 }
 
 /* ── «Pedir un build» (Super Admin › Sistema › Apps › Versiones; solo un Admin con apps:editar, motivo y auditoría) ── */
