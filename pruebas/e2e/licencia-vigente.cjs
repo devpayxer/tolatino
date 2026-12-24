@@ -130,7 +130,7 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
     const NI = L('ninos'), G = 'guarderia-mis-angelitos', h = await NI.herramientaNinos(G); ok(h.kind === 'guard', `${G} es un cuidado (${h.kind})`);
     for (const [v, si, que] of [[null, true, 'sin fecha, en su plazo: recibe'], [0, true, 'vence hoy: recibe'], [-1, false, 'vencida: no recibe']]) await deshecho(async () => {
       await q(`update licenses set expires_on = case when $2::int is null then null else fecha_en_ciudad(city_id, now()) + $2::int end, sin_fecha_hasta = fecha_en_ciudad(city_id, now()) + 10, next_review = null, checked_at = now() + interval '1 second' where business_id = $1 and kind = 'pa_dhs_childcare' and status = 'valid'`, [G, v]);
-      ok(((await L('puerta-insc').puertaInsc(G, { id: '0', k: 'clase' }, pool)) === null) === si, que); });
+      ok(((await NI.noRecibeNinos(pool, G, h.kind)) === null) === si, que); });
 
     console.log('8 · Un caso sin plazo');
     await q(`update queue_items set status = 'decided' where queue = 'ticket' and status = 'open'`);

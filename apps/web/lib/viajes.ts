@@ -6,9 +6,10 @@ import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
 import { contexto } from "./citas";
 import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
-import { contar, dineroAlCancelar, dineroAlCancelarCliente, pideSoltarSi, sinDevoluciones, soltadaO, usdTxt, vistaSoltada, type DevCancelar, type DevCuenta, type ReglaTarde, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
+import { contar, dineroAlCancelar, dineroAlCancelarCliente, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, usdTxt, vistaSoltada, type DevCancelar, type DevCuenta, type ReglaTarde, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
 import { cifrar } from "./cifrado";
 import { db, tx } from "./db";
+import { AHORA_PIDE } from "./cuenta-activa";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { valor } from "./config";
 import { destinatarioDe, fotosDe, precioDe, type Precio } from "./envios";
@@ -201,7 +202,7 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (enApp) {
       const pm = typeof f.pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(f.pm) ? f.pm : null;
-      if (!pm) { await c.query("rollback"); return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true }); }
+      if (!pm) { await c.query("rollback"); return no(...AHORA_PIDE, { tarjeta: true, precio: true }); }
       fee = Math.min(await comision(c, "viaje", tot), tot);
       const tv = await tarjetaParaCobrar(userId, pm);
       if (!tv.ok) { await c.query("rollback"); return no(`${tv.mensaje.es} No se retuvo nada.`, `${tv.mensaje.en} Nothing was held.`); }
@@ -497,17 +498,18 @@ export async function pasoSalida(negocio: string, run: string, paso: "tarde" | "
   if (r.ok && despues) await (despues as () => Promise<void>)();
   return r;
 }
-export async function cancelarSalida(negocio: string, run: string, motivo: string, actorId: string): Promise<ResV & { n?: number; devolucion?: DevCuenta }> {
+export async function cancelarSalida(negocio: string, run: string, motivo: string, actorId: string, pagar: boolean): Promise<ResV & { n?: number; devolucion?: DevCuenta }> {
   const mot = String(motivo ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 200);
   if (!ID.test(run)) return no("Esa salida no existe.", "That departure does not exist.");
   if (mot.length < 4) return no("Escribe el motivo: los pasajeros lo ven.", "Write the reason: passengers see it.");
-  let ops: { id: string; num: string; pay: string | null }[] = [];
+  let ops: { id: string; num: string; status: string; pay: string | null }[] = [];
   const r = await tx(async (c): Promise<ResV> => {
     await c.query(`select pg_advisory_xact_lock(hashtext('salida:' || $1))`, [run]);
     const R = (await c.query<{ st: string; futura: boolean }>(`select status as st, run_at > now() - interval '2 hours' as futura from trip_runs where id = $1::bigint and business_id = $2 for update`, [run, negocio])).rows[0];
     if (!R || R.st !== "scheduled" || !R.futura) return no("Esa salida ya cambió.", "That departure already changed.");
-    ops = (await c.query<{ id: string; num: string; pay: string | null }>(
-      `select o.id::text, o.number as num, o.pay_status as pay from run_seats s join operations o on o.id = s.operation_id where s.run_id = $1::bigint and s.status in ('held', 'boarded', 'noshow') and o.status in ('pending', 'change_proposed', 'confirmed') for update of o`, [run])).rows;
+    ops = (await c.query<{ id: string; num: string; status: string; pay: string | null }>(
+      `select o.id::text, o.number as num, o.status, o.pay_status as pay from run_seats s join operations o on o.id = s.operation_id where s.run_id = $1::bigint and s.status in ('held', 'boarded', 'noshow') and o.status in ('pending', 'change_proposed', 'confirmed') for update of o`, [run])).rows;
+    const sinPermiso = faltaCobros(ops, pagar); if (sinPermiso) return sinPermiso;
     for (const o of ops) {
       await c.query(`update run_seats set status = 'cancelled', updated_at = now() where operation_id = $1::bigint and run_id = $2::bigint`, [o.id, run]);
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now(), cancel_reason = 'salida', details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ motivoNeg: mot })]);
@@ -651,7 +653,7 @@ export async function viajeVista(userId: string, numero: string): Promise<ViajeV
 
 /* ── El panel: Hoy › Salidas y los que esperan respuesta ── */
 export type FilaViaje = { numero: string; st: string; who: string; svc: Bi; k: string; ymd: string; m: number; adults: number; kids: number; childSeat: boolean; bagsExtra: number; tot: number; resp: number | null; detalle: string | null; run: string | null; abordo: string | null };
-export type SalidaPanel = { run: string; svc: Bi; ymd: string; m: number; total: number; fuera: number; booked: number; st: string; tarde: number | null; chofer: string | null; pasajeros: FilaViaje[] };
+export type SalidaPanel = { run: string; svc: Bi; ymd: string; m: number; total: number; fuera: number; booked: number; st: string; tarde: number | null; chofer: string | null; dinero: boolean; pasajeros: FilaViaje[] };
 export async function viajesHoy(negocio: string): Promise<{ esperan: FilaViaje[]; salidas: SalidaPanel[]; privados: FilaViaje[]; choferes: { id: string; nombre: string }[] }> {
   await barrerViajes({ negocio });
   const L = (await db().query<FilaViaje>(
@@ -667,6 +669,7 @@ export async function viajesHoy(negocio: string): Promise<{ esperan: FilaViaje[]
   const R = runs.length ? (await db().query<Omit<SalidaPanel, "pasajeros">>(
     `select r.id::text as run, i.name as svc, (r.run_at at time zone c.timezone)::date::text as ymd, (extract(hour from r.run_at at time zone c.timezone) * 60 + extract(minute from r.run_at at time zone c.timezone))::int as m,
             r.seats_total as total, r.seats_outside as fuera, r.seats_booked as booked, r.status as st, r.driver_id::text as chofer,
+            exists (select 1 from run_seats s join operations o on o.id = s.operation_id where s.run_id = r.id and s.status in ('held', 'boarded', 'noshow') and ((o.status = 'confirmed' and o.pay_status = 'held') or o.pay_status in ('captured', 'partially_refunded'))) as dinero,
             case when r.late_until is null then null else (extract(hour from r.late_until at time zone c.timezone) * 60 + extract(minute from r.late_until at time zone c.timezone))::int end as tarde
        from trip_runs r join items i on i.id = r.item_id join cities c on c.id = r.city_id where r.id = any($1::bigint[]) order by r.run_at`, [runs])).rows : [];
   return { esperan: L.filter((x) => x.st === "pending" || x.st === "change_proposed"), salidas: R.map((r) => ({ ...r, pasajeros: L.filter((x) => x.st === "confirmed" && x.run === r.run) })),

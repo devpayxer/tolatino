@@ -318,7 +318,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     {
       const turnos = [];
       let rotoH = null;
-      const RA = cargar('apps/web/lib/compa/respuesta-auto.ts', { '../delicado': { compaSinMensajes: async () => false }, '../db': base, '../config': {}, './interruptores': {}, './contexto-negocio': {}, './tope': {}, '../barrido-uno': UNO,
+      const RA = cargar('apps/web/lib/compa/respuesta-auto.ts', { '../db': base, '../config': {}, './interruptores': { frenoMensajes: async () => null, casoSql: () => 'null' }, './contexto-negocio': {}, './tope': {}, '../barrido-uno': UNO,
         './conversacion': { turnoAuto: async (h) => { if (h === rotoH) throw new Error('modelo caído (prueba)'); turnos.push(h); return { que: 'auto' }; } } });
       const N = await negocio(`c-${RUN2}`);
       const hilo = async () => (await q1(`insert into chat_threads (user_id, business_id, compa_pending_until) values ($1::uuid, $2, '2000-01-01') returning id::text`, [await usuario('Hilo'), N])).id;

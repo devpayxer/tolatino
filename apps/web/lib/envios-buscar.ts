@@ -17,14 +17,15 @@ export async function enviosEncendido(ciudadId: string): Promise<boolean> {
 }
 
 /* Lo que la pantalla de UN envío necesita además del envío: si hay un link vigente de la otra persona y cuántas veces se puede volver a buscar. */
-export async function extrasDelEnvio(negocio: string, numero: string): Promise<{ linkVigente: boolean; buscarRestan: number; listo: boolean } | null> {
+export async function extrasDelEnvio(negocio: string, numero: string): Promise<{ linkVigente: boolean; buscarRestan: number; listo: boolean; cobrado: boolean } | null> {
   if (!NUM_ENVIO.test(String(numero))) return null;
-  const r = (await db().query<{ link: boolean; usados: number; listo: boolean }>(
+  const r = (await db().query<{ link: boolean; usados: number; listo: boolean; cobrado: boolean }>(
     `select exists (select 1 from shipment_links k where k.operation_id = s.operation_id and k.role = 'counterpart' and k.revoked_at is null and k.expires_at > now()) as link,
             (select count(*)::int from delivery_leg_events e join delivery_legs dl on dl.id = e.leg_id where dl.operation_id = s.operation_id and e.from_status = 'no_driver' and e.to_status = 'searching') as usados,
-            s.ready_at is not null as listo
+            s.ready_at is not null as listo,
+            exists (select 1 from leg_charges k join delivery_legs dl on dl.id = k.leg_id where dl.operation_id = s.operation_id and k.kind in ('leg', 'tip') and k.status in ('captured', 'partially_refunded')) as cobrado
        from shipments s join operations o on o.id = s.operation_id where o.number = $1 and s.business_id = $2`, [numero, negocio])).rows[0];
-  return r ? { linkVigente: r.link, buscarRestan: Math.max(0, BUSCAR_DE_NUEVO_MAX - r.usados), listo: r.listo } : null;
+  return r ? { linkVigente: r.link, buscarRestan: Math.max(0, BUSCAR_DE_NUEVO_MAX - r.usados), listo: r.listo, cobrado: r.cobrado } : null;
 }
 
 /* «Volver a buscar»: el tramo que quedó «nadie lo tomó» de un envío DE ESTE negocio vuelve a «buscando» (la base permite no_driver → searching), con tope por

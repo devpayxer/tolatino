@@ -1,4 +1,5 @@
 import "server-only";
+import { cadaSilla } from "./modelo-precios";
 import { ponerAcceso, txAcceso } from "./acceso-db";
 import { noCambia, type NoCambia } from "./cambio-cita";
 import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, trabaja, DIAS, type Ctx, type Hueco, type Persona, type Q } from "./citas";
@@ -62,13 +63,15 @@ async function aQuien(c: Q, o: Op): Promise<{ no: Bi | null; L: Persona[] }> {
   if (i >= DIAS) return nadie(`Podrás pasarla cuando falten menos de ${DIAS} días.`, `You can hand it over once it is less than ${DIAS} days away.`);
   const pagada = conDinero(o), sillas = x.model === "chair";
   const de = o.mid ? (await c.query<{ kind: string }>(`select kind from business_members where id = $1::uuid`, [o.mid])).rows[0]?.kind : null;
+  // El depósito está donde quedó el día que se pidió, aunque hoy trabajen de otra forma; sin ese dato (citas de antes), manda la silla de esa persona.
   if (sillas && pagada && de === "renter") return nadie("El depósito está en la cuenta de esa silla. Cancela la cita: se devuelve completo.", "The deposit is in that chair’s account. Cancel the booking: it is refunded in full.");
+  if (pagada && (o.det?.cuenta ?? (de === "renter" ? "silla" : "negocio")) === "silla") return nadie("El depósito está en la cuenta de esa silla. Cancela la cita: se devuelve completo.", "The deposit is in that chair’s account. Cancel the booking: it is refunded in full.");
   let L = (await gente(c, x)).filter((p) => p.recibe && p.id !== o.mid && !(sillas && pagada && p.kind === "renter"));
   // Quién hace ese servicio: los marcados (en lo del catálogo, con su precio); sin nadie marcado, cualquiera que recibe citas.
   const svc = enteroONulo(o.det?.svcId);
   const hacen = svc ? (await c.query<{ id: string; si: boolean }>(
-    `select s.member_id::text as id, not ((i.subcategory_id is not null or i.template_id is not null) and s.price_cents = 0 and not i.is_free) as si
-       from staff_services s join items i on i.id = s.item_id where s.item_id = $1::bigint and i.business_id = $2`, [svc, o.biz])).rows : [];
+    `select s.member_id::text as id, not ($3::boolean and (i.subcategory_id is not null or i.template_id is not null) and s.price_cents is not distinct from 0 and not i.is_free) as si
+       from staff_services s join items i on i.id = s.item_id where s.item_id = $1::bigint and i.business_id = $2`, [svc, o.biz, cadaSilla(x.model)])).rows : []; // el precio de una silla solo cuenta con sillas rentadas
   if (hacen.length) L = L.filter((p) => hacen.some((h) => h.id === p.id && h.si));
   if (!L.length) return nadie("No hay otra persona en tu equipo que haga este servicio y reciba citas.", "Nobody else on your team does this service and takes bookings.");
   if (o.det?.rubro === "salud" || o.det?.rubro === "pro") {

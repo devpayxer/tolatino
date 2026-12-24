@@ -1,5 +1,6 @@
 import "server-only";
 import { tapar } from "./compa/tapar";
+import { CONTRATO_SQL, TOTAL_VIGENTE_SQL } from "./total-sql";
 import { FRANJA_MIN } from "./encargos-comun";
 import type { Pool, PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
@@ -125,6 +126,7 @@ export async function opParaResena(c: PoolClient | ReturnType<typeof db>, negoci
       where o.business_id = $1 and o.user_id = $2 and o.kind in ('order', 'table', 'appointment', 'hold', 'market_order', 'party', 'trip', 'night', 'enrollment', 'visit')
         and (o.status = 'done' or (o.kind = 'enrollment' and o.status = 'confirmed' and o.status_detail = 'started' and o.details->>'k' in ('mes', 'semana') and o.confirmed_at < now() - interval '28 days'))
         and coalesce(o.status_detail, '') <> 'noshow'
+        and not (o.details->>'disputa' is not distinct from 'true' and not exists (select 1 from written_totals t where t.operation_id = o.id)) -- la oficina dijo que no llegó y el cliente que sí: sin acuerdo, no hay reseña verificada
         and (o.kind <> 'night' or o.status_detail = 'entro')
         -- 4ef: una membresía o la semana de la guardería se reseña a las 4 semanas de estar activa (§6 #13).
         and coalesce(o.done_at, now()) > now() - interval '${VERIFICADA_DIAS} days' and ($3::text is null or o.number = $3)
@@ -449,8 +451,8 @@ async function hechosCita(c: PoolClient | Pool, opId: string, rubro: Exclude<Rub
   }
   if (rubro === "salud" || rubro === "pro") {
     const o = (await c.query<{ det: Record<string, unknown>; tot: number | null; hired: boolean }>(
-      `select o.details as det, (select t.total_cents from written_totals t where t.operation_id = o.id and t.status in ('accepted', 'declined', 'expired') order by t.version desc limit 1) as tot,
-              o.status_detail in ('hired', 'done') as hired from operations o where o.id = $1::bigint`, [opId])).rows[0];
+      `select o.details as det, ${TOTAL_VIGENTE_SQL} as tot,
+              ${CONTRATO_SQL} as hired from operations o where o.id = $1::bigint`, [opId])).rows[0];
     if (!o) return {};
     const z = o.det as { seguro?: { acepta?: boolean; kind?: string } | null; precio?: Bi };
     const tiene = !!z.seguro && z.seguro.kind !== "none"; // pasado el plazo queda solo si lo aceptaron (S-36)
@@ -584,9 +586,10 @@ export async function guardarResena(userId: string, p: ResenaIn): Promise<Res> {
     if (rubro === "ninos" && fotos.length) return no("Las reseñas de lugares de niños no llevan fotos.", "Reviews of kids places do not include photos.");
     // 4if · Iglesias: la reseña no lleva fotos (nunca la cara de una persona en un lugar de culto, en una despensa o en un funeral).
     if (rubro === "fe" && fotos.length) return no("Las reseñas de iglesias no llevan fotos: nadie sale en una foto sin saberlo.", "Church reviews do not include photos: no one appears in a photo without knowing.");
-    if (rubro === "ninos") {
+    {
+      // Ni-1 · Ni el de una inscripción ni el de una cita, en cualquier categoría.
       const { leerNino } = await import("./ninos-privado");
-      const ops = (await c.query<{ id: string }>(`select id::text from operations where business_id = $1 and user_id = $2 and kind = 'enrollment' and details->>'for' = 'hijo' order by operations.id desc limit 10`, [b.id, userId])).rows;
+      const ops = (await c.query<{ id: string }>(`select id::text from operations where business_id = $1 and user_id = $2 and ((kind = 'enrollment' and details->>'for' = 'hijo') or (kind = 'appointment' and details->>'para' = 'kid')) order by operations.id desc limit 10`, [b.id, userId])).rows;
       for (const o of ops) {
         const n = await leerNino(o.id, { usuario: userId });
         if (n && n.nombre.length >= 2 && new RegExp(`(^|[^\\p{L}])${n.nombre.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}])`, "iu").test(body)) return no("No escribas el nombre de tu niño: la reseña es pública.", "Do not write your child's name: the review is public.");

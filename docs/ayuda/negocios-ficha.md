@@ -39,7 +39,7 @@ solo por juntar reportes.
 |---|---|---|
 | El negocio está cerrado | «Cerrado» en rojo y cuándo abre («Abre mañana a las 11 AM») | Volver a esa hora o llamar. |
 | Atiende a domicilio | «Dónde atiende: Va a domicilio hasta 15 mi» en vez de la dirección | Llamar para pedir el servicio. |
-| Toca el corazón sin haber entrado | Le lleva a **Entra** y luego vuelve a la página | Entrar con su teléfono. |
+| Toca el corazón sin haber entrado | Le lleva a **Entra** y luego vuelve a la página, con el negocio ya guardado | Entrar con su teléfono. |
 | Toca **Compartir** | El teléfono abre su hoja para compartir; en computadora se copia el enlace («Enlace copiado») | — |
 | El enlace del negocio no existe o el negocio no está activo | Página «no encontrada» | Buscarlo por su nombre. |
 | Reporta una foto sin haber entrado | Le lleva a **Entra** y vuelve a la misma foto | Entrar y enviar el reporte. |
@@ -102,7 +102,7 @@ for getting reports.
 |---|---|---|
 | The business is closed | «Closed» in red and when it opens («Opens tomorrow at 11 AM») | Come back at that time or call. |
 | It serves at your home | «Where it serves: Goes to your home up to 15 mi» instead of the address | Call to ask for the service. |
-| They tap the heart without having signed in | It takes them to **Sign in** and then returns to the page | Sign in with their phone. |
+| They tap the heart without having signed in | It takes them to **Sign in** and then returns to the page, with the business already saved | Sign in with their phone. |
 | They tap **Share** | The phone opens its share sheet; on a computer the link is copied («Link copied») | — |
 | The business link does not exist or the business is not active | «Not found» page | Search for it by name. |
 | They report a photo without having signed in | It takes them to **Sign in** and returns to the same photo | Sign in and send the report. |

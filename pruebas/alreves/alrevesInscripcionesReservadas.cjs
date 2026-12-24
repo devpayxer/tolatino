@@ -1,17 +1,15 @@
 // Prueba al revés de inscripcionesReservadas (23 dic · Seguridad · S-36): se mete cada defecto, el guardián debe fallar; se restaura.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, L = 'apps/web/lib/', G = 'inscripcionesReservadas', I = L + 'inscripciones.ts', N = L + 'ninos.ts', RS = L + 'puerta-insc.ts', NP = L + 'ninos-privado.ts', A = L + 'admin-tx.ts', X = L + 'datos/exportar.ts', M1 = 'packages/db/migrations/0815_inscripciones_reservadas.sql', M2 = 'packages/db/migrations/0816_avisos_inscripciones_reservadas.sql';
+const R = ENT.RAIZ, L = 'apps/web/lib/', G = 'inscripcionesReservadas', I = L + 'inscripciones.ts', N = L + 'ninos.ts', NP = L + 'ninos-privado.ts', A = L + 'admin-tx.ts', X = L + 'datos/exportar.ts', M1 = 'packages/db/migrations/0815_inscripciones_reservadas.sql', M2 = 'packages/db/migrations/0816_avisos_inscripciones_reservadas.sql';
 const casos = [
+  [N, "l.status = 'valid' and licencia_vale(l.id)", 'licencia_vale(l.id)', 'la licencia del cuidado sin mirar su estado'],
+  [N, 'licencia_vale(l.id) and ', '', 'la licencia del cuidado sin la cuenta común'],
+  [N, 'estado: L.vigente ? "valid" :', 'estado: L.status === "valid" ? "valid" :', 'la herramienta enseña vigente una licencia con su fecha pasada'],
   [N, 'coalesce(l.expires_on, l.next_review) >= hoy_en_ciudad(b.city_id)', 'true', 'la fecha de la licencia no se mira'],
-  [N, 'licencia_vale(l.id) and ', '', 'la fecha de la licencia no se mira con la cuenta común'],
-  [RS, 'coalesce(l.expires_on, l.next_review) >= hoy_en_ciudad(b.city_id)', 'true', 'la puerta no mira la fecha de la licencia'],
-  [RS, 'licencia_vale(l.id) and ', '', 'la puerta no mira la licencia con la cuenta común'],
-  [I, 'await puertaInsc(negocio, s, c)', 'null', 'inscribirse sin mirar la regla'],
-  [I, '?? { id: w.item, k: "clase" as KindInsc }', '', 'ofrecer un cupo de un servicio que ya no está, sin mirar la licencia'],
-  [L + 'puerta-insc-comun.ts', 'x.cual === "licencia" || x.cual === "contacto"', 'x.cual === "contacto"', 'confirmar sin que cuente la licencia'],
-  [I, 'alConfirmar(await puertaInsc(negocio, ', 'alConfirmar(await puertaLibre(negocio, ', 'confirmar sin mirar la regla'],
-  [I, 'alConfirmar(await puertaInsc(o.biz, ', 'alConfirmar(await puertaLibre(o.biz, ', 'aceptar sin mirar la regla'],
+  [I, 'await noRecibeNinos(c, x.id, x.kn)', 'null', 'inscribirse sin mirar la regla'],
+  [I, 'await negocioNoRecibeNinos(c, negocio)', 'null', 'confirmar sin mirar la regla'],
+  [I, 'await negocioNoRecibeNinos(c, o.biz)', 'null', 'aceptar sin mirar la regla'],
   [NP, "b.status = 'closed' and", "b.status in ('closed', 'suspended') and", 'el negocio suspendido borra'],
   [L + 'inscripciones-publico.ts', '!porque', 'true', 'la ficha ofrece el botón'],
   [I, ' || rubro === "fe" || x.delicado', ' || x.delicado', 'una solicitud de Iglesias sin reservar'],

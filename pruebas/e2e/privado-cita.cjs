@@ -81,7 +81,7 @@ const LIMPIA = 'false|-|false|-';
   let x = await ve(viva); ok(x.sal.last4 === '4471' && x.sal.seguro.es === 'Medicaid · UPMC' && x.sal.para === 'hijo' && x.sal.motivo === 'primera', 'viva: el consultorio ve el seguro, los 4 últimos, para quién y el motivo');
   for (const st of ['done', 'cancelled', 'declined', 'expired']) { x = await ve(op({ status: st, fin: 1, cita: 1 })); ok(nada(x), `${st}: ni el seguro ni «para quién»`); }
   ok(x.sal.motivo === 'primera', 'cerrada, el motivo sigue hasta su plazo');
-  equipo = true; x = await ve(viva); equipo = false; ok(nada(x) && x.sal.motivo === null && x.sal.nota === null, 'la vista del equipo no lo recibe nunca, tampoco con la cita viva');
+  equipo = true; x = await ve(viva); equipo = false; ok(x.sal === null && x.para === 'me' && !/UPMC|4471|hijo|SEGÚN|PER YOUR|primera/.test(JSON.stringify(x)), 'la vista del equipo no lo recibe nunca, tampoco con la cita viva');
 
   console.log('4 · Al borrar la cuenta');
   const cuenta = op({ status: 'cancelled', fin: 2, cita: 2, paciente: CON }), pend = () => sql(`select tabla || ':' || n from (select tabla, n from datos_purga_pendiente('${U}', null) union all select tabla, n from datos_purga_pendiente_hijas('${U}')) z where tabla in ('operations', 'op_private') order by 1`).split('\n').join(' ');
@@ -110,7 +110,7 @@ const LIMPIA = 'false|-|false|-';
     ok(todo[0].top.some((t) => t.id === r.it && t.n >= 1) && todo[0].n >= 1 && (biz !== S || todo[0].aspSP.v.seg != null), `${biz}: las cifras del negocio siguen`);
     const w = await R.paraEscribir(biz, r.u, null); ok(w.mia.rec.length === 1 && (biz !== S || w.mia.answers.seguro === 'si'), `${biz}: quien la escribió la edita con lo suyo`);
   }
-  const H = uno(`select id from businesses where category_id = 'NEG-AUTO' and status = 'active' limit 1`), rh = resena(H, { ok: 5000, cob: 5000 }, { trato: 1 }), lh = (await R.listaResenas(H, null, {})).cards.find((c) => c.id === rh.id);
+  const H = 'taller-hermanos-pena', rh = resena(H, { ok: 5000, cob: 5000 }, { trato: 1 }), lh = (await R.listaResenas(H, null, {})).cards.find((c) => c.id === rh.id);
   ok(lh.facts.cob === 5000 && lh.rec.length === 1, 'las demás categorías, igual');
   sql(`update reviews set status = 'removed', hidden_at = now(), hidden_reason = 'autor' where id in (${[...rs.map(([, r]) => r.id), rh.id].join(',')})`);
   for (const b of [S, P, H]) sql(`select reviews_stats('${b}')`);

@@ -64,7 +64,7 @@ export async function listaSoporte(s: Staff, f: { tab: TabSop; q?: string; alta?
             ${CUENTAS_SOP} as cuentas, ${NEGOCIOS_SOP} as negocios
        from support_cases c join users u on u.id = c.user_id left join users a on a.id = c.assigned_staff_id left join businesses b on b.id = c.business_id ${PARTES_SOP}
        left join queue_items q on q.queue = 'ticket' and q.subject_kind = 'support_case' and q.subject_id = c.id::text and q.status = 'open'
-      where ${CIUDAD("$1")}
+      where ${CIUDAD("$1")} and not caso_reservado(c.id, $2::uuid)
         and case $3 when 'res' then c.status in ('resolved', 'merged') when 'mine' then c.status not in ('resolved', 'merged') and c.assigned_staff_id = $2
                     when 'esc' then c.status not in ('resolved', 'merged') and c.escalated_to is not null else c.status not in ('resolved', 'merged') end
         and ($4::boolean is not true or c.priority = 'alta') and ($5::boolean is not true or (soporte_toca_equipo(c.status) and c.sla_due_at < now()))
@@ -91,7 +91,7 @@ export async function kpisSoporte(s: Staff) {
             count(*) filter (where c.status = 'resolved' and c.resolved_at > now() - interval '7 days')::int as resueltos,
             count(*) filter (where c.csat = 'yes' and c.csat_at > now() - interval '30 days')::int as si,
             count(*) filter (where c.csat = 'no' and c.csat_at > now() - interval '30 days')::int as no
-       from support_cases c where ${CIUDAD("$1")} and (c.status not in ('resolved', 'merged') or c.resolved_at > now() - interval '30 days' or c.csat_at > now() - interval '30 days')`,
+       from support_cases c where ${CIUDAD("$1")} and not caso_reservado(c.id, $2::uuid) and (c.status not in ('resolved', 'merged') or c.resolved_at > now() - interval '30 days' or c.csat_at > now() - interval '30 days')`,
     [s.cities, s.id])).rows[0]!;
   // 7i · El plazo de 30 días (sin personas): primera respuesta dentro del plazo de horas hábiles, vencidos, desde El Compa. 9g · De la tabla que rehace
   // el barrido cada 10 minutos (soporte_analitica_dia_cache), no de la vista que agrupaba toda la historia en cada vista.
@@ -133,7 +133,7 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
             coalesce(c.assigned_staff_id = $3, false) as mio, ${ISO("c.first_reply_at")} as "primeraRespuesta", jsonb_build_object('por', c.resolved_by, 'at', ${ISO("c.resolved_at")}) as resuelto, c.csat,
             u.id::text as uid, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Vecino') as unom, u.phone as utel, ci.name as uciudad,
             coalesce(u.lang, 'es') as ulang, ${ISO("u.created_at")} as udesde, (select count(*)::int from support_cases x where x.user_id = u.id) as ucasos, u.status as uest,
-            o.number as opnum, o.kind as opk, case when o.status = 'expired' and o.status_detail = 'sinmarcar' then 'sinmarcar' else o.status end as opst, o.total_cents as optot, ob.name as opbiz, o.business_id as opbid,
+            o.number as opnum, o.kind as opk, case when o.status = 'expired' and o.status_detail = 'sinmarcar' then 'sinmarcar' else o.status end as opst, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as optot, ob.name as opbiz, o.business_id as opbid,
             h.number as hnum, h.status as hst, ho.number as hop, b.id as bid, b.name as bname, c.device, c.app_version as version, c.summary,
             (select x.number from support_cases x where x.id = c.merged_into_id) as "unidoA", (select x.number from support_cases x where x.id = c.linked_case_id) as enlazado,
             ${CUENTAS_SOP} as cuentas, ${NEGOCIOS_SOP} as negocios
@@ -141,7 +141,7 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
        left join operations o on o.id = c.operation_id left join businesses ob on ob.id = o.business_id
        left join help_requests h on h.id = c.help_request_id left join operations ho on ho.id = h.operation_id
        left join businesses b on b.id = c.business_id
-      where c.number = $1 and ${CIUDAD("$2")}`, [numero, s.cities, s.id])).rows[0];
+      where c.number = $1 and ${CIUDAD("$2")} and not caso_reservado(c.id, $3::uuid)`, [numero, s.cities, s.id])).rows[0];
   if (!c) return null;
   await anotarLectura(s, "support_case", c.num, c.ciudad);
   const [lecturas, M, P, R, H, mac, U, tope, hs] = await Promise.all([
@@ -197,17 +197,17 @@ export async function casosDe(s: Staff, x: { userId?: string; negocio?: string }
   return (await qAcceso<{ num: string; tema: Tema; status: string; priority: string; at: string; titulo: string }>({ equipo: s.id }, 
     `select c.number as num, c.topic as tema, c.status, c.priority, ${ISO("c.created_at")} as at,
             coalesce((select left(m.body, 80) from support_messages m where m.case_id = c.id and m.sender = 'user' and m.hidden_at is null order by m.at, m.id limit 1), '') as titulo
-       from support_cases c where ${CIUDAD("$1")} and ($2::uuid is null or c.user_id = $2::uuid) and ($3::text is null or c.business_id = $3) and ($2::uuid is not null or $3::text is not null)
-      order by c.id desc limit 30`, [s.cities, x.userId ?? null, x.negocio ?? null])).rows;
+       from support_cases c where ${CIUDAD("$1")} and not caso_reservado(c.id, $4::uuid) and ($2::uuid is null or c.user_id = $2::uuid) and ($3::text is null or c.business_id = $3) and ($2::uuid is not null or $3::text is not null)
+      order by c.id desc limit 30`, [s.cities, x.userId ?? null, x.negocio ?? null, s.id])).rows;
 }
 
 /* ── Acciones (todas: permiso → caso de su ciudad → cambio → auditoría, en una transacción) ── */
 type Fila = { id: string; number: string; status: string; city_id: string; user_id: string; business_id: string | null; assigned_staff_id: string | null; operation_id: string | null; priority: string; first: string | null;
-  cuentas: string[]; negocios: string[] };
+  cuentas: string[]; negocios: string[]; topic: string };
 async function abrir(c: PoolClient, s: Staff, numero: string): Promise<Fila | string> {
   if (!NUM_TK.test(String(numero))) return "Ese caso no existe.";
   const k = (await c.query<Fila>(
-    `select c.id::text, c.number, c.status, c.city_id, c.user_id::text, c.business_id, c.assigned_staff_id::text, c.operation_id::text, c.priority, u.first_name as first,
+    `select c.id::text, c.number, c.status, c.city_id, c.user_id::text, c.business_id, c.assigned_staff_id::text, c.operation_id::text, c.priority, c.topic, u.first_name as first,
             ${CUENTAS_SOP} as cuentas, ${NEGOCIOS_SOP} as negocios
        from support_cases c join users u on u.id = c.user_id ${PARTES_SOP} where c.number = $1 and ${CIUDAD("$2")} for update of c`, [numero, s.cities])).rows[0];
   return k ?? "Ese caso no existe.";
@@ -536,6 +536,8 @@ export async function unir(s: Staff, numero: string, destino: string, motivo: st
     const k = ka.number === numero ? ka : kb, d = ka.number === numero ? kb : ka;
     if (k.status === "merged" || d.status === "merged") return no("Uno de los dos ya está unido a otro.");
     if (k.user_id !== d.user_id || k.business_id !== d.business_id) return no("Solo se unen casos de la misma persona (y del mismo negocio).");
+    // H-3 · Un aviso de seguridad no se une ni recibe a otro: es su tema y su visita lo que lo hace sonar y lo que lo esconde de la otra parte.
+    if ([k, d].some((x) => x.topic === "seguridad" && x.operation_id)) return no("Un aviso de seguridad se atiende aparte: no se une a otro caso.");
     await c.query(`update support_cases set status = 'merged', merged_into_id = $2 where id = $1`, [k.id, d.id]);
     await c.query(`insert into support_messages (case_id, city_id, sender, sys_key, vars) values ($1, $2, 'system', 'unido', $3)`, [k.id, k.city_id, JSON.stringify({ num: d.number })]);
     await c.query(`insert into support_messages (case_id, city_id, sender, sys_key, vars) values ($1, $2, 'system', 'unido_desde', $3)`, [d.id, d.city_id, JSON.stringify({ num: k.number })]);
@@ -569,6 +571,7 @@ export async function ligar(s: Staff, numero: string, ref: string, motivo: strin
     const k = await abrirAjeno(c, s, numero);
     if (typeof k === "string") return no(k);
     if (k.status === "merged") return no("Este caso se unió a otro.");
+    if (k.topic === "seguridad" && k.operation_id) return no("Un aviso de seguridad se queda ligado a su visita.");
     // 30 nov («Fusión 0260: lo que queda», (2)) · Lo que se liga, leído de la base ANTES de escribir: su clienta y su negocio. Ligarlo a una operación (o una
     // ayuda) suya o de un negocio suyo haría el caso suyo: lo liga otra persona del equipo.
     const h = r.startsWith("H-") ? (await c.query<{ id: string; op: string; cuenta: string | null; negocio: string | null }>(
