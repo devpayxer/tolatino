@@ -7,7 +7,8 @@ No entra: catálogo, tarifa del gobierno, opciones, preguntas y textos por estad
 abogado; la imprenta sin nadie que tome citas enseña su botón igual. Sin recorrer todavía: el alta y el panel, que se recorren al construir P2 y P4.
 Ya resuelto por Belleza B-0: al poner el precio, el servicio sale (mitad de S12). Hoy, en la base de trabajo, ninguna oficina activa tiene servicios guardados al modo viejo y las 29 filas de `pro_settings` son de muestra.
 
-Comparado con (falta abrir sus páginas de ayuda antes de construir; sin eso no se da por hecho): **Thumbtack** (cada oficio pregunta lo suyo y tiene su propio recorrido) y **Fresha** (un servicio sin nadie asignado no se puede reservar).
+Comparado, a partir de resultados del buscador (la red de este entorno no abre sus páginas), con **Fresha** ([disponibilidad de un servicio](https://www.fresha.com/help-center/knowledge-base/catalog/102404-manage-service-availability)): un servicio solo se ofrece si tiene a alguien asignado y disponible, y se arregla desde el propio servicio.
+**Thumbtack** ([tipos de trabajo](https://help.thumbtack.com/article/job-preferences), [licencias](https://help.thumbtack.com/article/manage-my-license)): cada servicio lleva sus propias preferencias, y la licencia dice «verificada» solo después de comprobarla en el registro público. Se toman las tres cosas.
 
 ## P1 · El camino, como dato
 | Regla | Cómo |
