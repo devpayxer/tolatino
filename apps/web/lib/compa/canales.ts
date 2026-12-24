@@ -453,6 +453,10 @@ export async function datosCanales(antes: string | null): Promise<DatosCanales> 
 type Res = { ok: true; msg: string } | { ok: false; msg: string };
 const limpiar = (m: string) => String(m ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 300);
 /* Agregar un número que recibe (compa:aprobar; lo revisa la acción). «sim» (de prueba) solo fuera de producción. */
+/* 24 dic · Un número REAL de un negocio no se conecta todavía: lo que le escriben ahí no entra en su panel, así que lo que El Compa no contesta (o lo que
+   le pasa) no lo vería nadie. Se quita cuando esos mensajes entren en «Mensajes» y se contesten desde ahí (LAUNCH). El sandbox sin llaves sigue probando:
+   ahí nada sale ni entra de verdad. Guardián avisoFijoCanales. */
+const numeroRealDeNegocio = (prov: "sim" | "telnyx" | "whatsapp") => prov !== "sim" && (ENTORNO === "produccion" || hayLlaves(prov));
 export async function agregarNumero(s: Staff, x: { canal: string; proveedor: string; numero: string; negocio: string }, motivo: string): Promise<Res> {
   const m = limpiar(motivo);
   if (m.length < 3) return { ok: false, msg: "Escribe el motivo: queda en el historial." };
@@ -469,6 +473,7 @@ export async function agregarNumero(s: Staff, x: { canal: string; proveedor: str
     if (negId && !b) return { ok: false, msg: "Ese negocio no existe (escribe su id o su nombre exacto)." };
     // 30 nov (0260 · revisión de Fable, M4) · Ni conectar un número a su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
     if (await esSuNegocio(c, s.id, b?.id)) return { ok: false, msg: E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
+    if (b && numeroRealDeNegocio(prov)) return { ok: false, msg: E2("Todavía no se conectan números de negocios: el dueño no vería en su panel lo que le escriban ahí. Se podrá cuando esos mensajes entren en Mensajes.", "Business numbers can’t be connected yet: the owner wouldn’t see in their dashboard what people write there. It’ll be possible once those messages come into Messages.") };
     if ((await c.query(`select 1 from compa_channel_numbers where address = $1 and status = 'active'`, [dir])).rowCount) return { ok: false, msg: "Ese número ya está conectado." };
     const id = (await c.query<{ id: string }>(`insert into compa_channel_numbers (channel, provider, address, business_id, city_id, reason, added_by) values ($1, $2, $3, $4, $5, $6, $7) returning id::text`,
       [canal, prov, dir, b?.id ?? null, b?.ciudad ?? "hzl", m, s.id])).rows[0]!.id;

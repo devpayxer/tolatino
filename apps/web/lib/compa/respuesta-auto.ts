@@ -125,7 +125,7 @@ export async function guardarAuto(userId: string, negocio: string, x: CambioAuto
   if (x.canales) {
     canales = ["app", ...new Set(x.canales.map(String).filter((k) => k === "whatsapp" || k === "sms"))];
     const N = (await db().query<{ channel: string }>(`select distinct channel from compa_channel_numbers where business_id = $1 and status = 'active'`, [negocio])).rows.map((r) => r.channel);
-    if (canales.some((k) => k !== "app" && !N.includes(k))) return no("Para eso hace falta tu número conectado a To’Latino. Escríbele a Soporte.", "That needs your number connected to To’Latino. Write to Support.");
+    if (canales.some((k) => k !== "app" && !N.includes(k))) return no("Para eso hace falta tu número conectado a To’Latino, y todavía no conectamos números de negocios.", "That needs your number connected to To’Latino, and we don’t connect business numbers yet.");
   }
   // 9n-7 · CUÁNDO: fuera de tu horario, si no contestas en N min, o siempre.
   const cuando = x.cuando === undefined ? null : (["closed", "no_reply_10m", "always"] as const).find((k) => k === x.cuando) ?? null;

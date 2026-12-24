@@ -22,6 +22,8 @@ const casos = [
   [K, [['if (!r?.toca || !r.t) return "auto_nada";', 'if (!r?.t) return "auto_nada";']], 'sale aunque no toque'],
   [K, [['"alta", "soporte", "aviso"];', '"alta", "soporte"];']], 'lleva la marca de El Compa'],
   [K, [['`${r.t.es} ${r.t.en}`, respuestaDe', '`${n.business_id}: ${r.t.es} ${r.t.en}`, respuestaDe']], 'sin nombrar al negocio'],
+  [K, [['    if (b && numeroRealDeNegocio(prov)) return', '    if (false) return']], 'se conecta un número real de un negocio'],
+  [K, [['(ENTORNO === "produccion" || hayLlaves(prov))', 'hayLlaves(prov)']], 'se conecta un número real de un negocio'],
   [A, [['String(key) === "canal_aviso_fijo" && !(/\\b911\\b/.test(t) && /\\b988\\b/.test(t))', 'String(key) === "canal_aviso_fijo" && !/\\b911\\b/.test(t)']], 'se puede guardar sin el 911 o el 988'],
   [M, [["and body->>'en' ~ '\\m988\\M'", '']], 'la base deja el aviso fijo sin el 988 (en)'],
 ];

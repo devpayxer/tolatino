@@ -28,6 +28,10 @@ export function avisoFijoCanales({ existsSync, falla, sinComent, codigo }) {
   if (!/const DE_PERSONA_O_BAJA = \[[^\]]*"aviso"/.test(t)) mal("el aviso fijo lleva la marca de El Compa: no lo escribe él");
   if (!/kind: "aviso", texto: r\.lang \? r\.t\[r\.lang === "en" \? "en" : "es"\] : `\$\{r\.t\.es\} \$\{r\.t\.en\}`,/.test(a)) mal("el aviso fijo sale tal cual, en el idioma de la cuenta o en los dos, y sin nombrar al negocio");
   for (const f of codigo) if (/^apps\/web\/.*\.tsx?$/.test(f) && f !== K && /compa\/canales["']/.test(sinComent(f)) && /kind: ["']aviso["']/.test(sinComent(f))) mal("el aviso fijo solo sale de avisoFijo()", f);
+  // (5) Un número real de un negocio no se conecta mientras el dueño no lea en su panel lo que le escriben ahí.
+  const g = fn("agregarNumero"), f0 = g.indexOf("if (b && numeroRealDeNegocio(prov)) return { ok: false,"), f1 = g.indexOf("insert into compa_channel_numbers");
+  if (f0 < 0 || f1 < f0 || !una(t).includes('const numeroRealDeNegocio = (prov: "sim" | "telnyx" | "whatsapp") => prov !== "sim" && (ENTORNO === "produccion" || hayLlaves(prov));')) mal("se conecta un número real de un negocio y el dueño no ve en su panel lo que le escriben");
+  for (const f of codigo) if (/^apps\/web\/.*\.tsx?$/.test(f) && f !== K && /insert into compa_channel_numbers/.test(sinComent(f))) mal("los números solo se conectan en agregarNumero()", f);
   // (4)
   if (!una(sinComent(A)).includes('if (String(key) === "canal_aviso_fijo" && !(/\\b911\\b/.test(t) && /\\b988\\b/.test(t))) return')) mal("la plantilla se puede guardar sin el 911 o el 988", A);
   const q = una(sinComent(M));

@@ -162,5 +162,8 @@ aviso «si es una emergencia, llama al 911» va siempre, igual para todos). Se t
 | dos a la vez: uno; lo que no salió lo recibe el siguiente escrito | sí |
 | el texto se edita en Notificaciones › Plantillas, con motivo y auditoría, y nunca sin los dos números | sí |
 
+**Números reales de negocios (24 dic).** En ninguna categoría se conecta uno hasta que el dueño lea y conteste en su panel lo que le escriben ahí: lo impide el servidor, con su motivo. La
+pieza que lo abre: esos mensajes entran en «Mensajes», marcados WhatsApp o SMS, y se contestan desde ahí (Podium, Booksy); el motivo de salud solo lo lee quien tiene ese permiso.
+
 ## Costo
 Unos dos días y ~8 % de los tokens de la semana, con 3 a 5 ayudantes.

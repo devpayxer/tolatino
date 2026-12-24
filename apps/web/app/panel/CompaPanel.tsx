@@ -123,8 +123,8 @@ function autoBloques(c: Ctx): Bloque[] {
     { type: "rows", k: E2("POR DÓNDE", "WHERE"), items: [{ key: "app", icon: "chat", t: E2("Chat de To’Latino", "To’Latino chat"), s: E2("En tu página y en Mensajes.", "On your page and in Messages."), tag: E2("ENCENDIDO", "ON"), tone: "signal", chev: false },
       ...(["whatsapp", "sms"] as const).map((k) => { const on = a.canales.includes(k), con = a.conectados[k], L = k === "whatsapp" ? "WhatsApp" : "SMS";
         return { key: k, icon: "phone", t: L, chev: false,
-          s: !con ? E2(`Sin tu número de ${L} conectado a To’Latino. Para conectarlo, escríbele a Soporte.`, `Your ${L} number is not connected to To’Latino. To connect it, write to Support.`)
-            : E2(`A tu número de ${L}. Lo que El Compa no contesta lo ves en tu ${k === "whatsapp" ? "WhatsApp" : "teléfono"}, como siempre.`, `To your ${L} number. What El Compa doesn’t answer you see on your ${k === "whatsapp" ? "WhatsApp" : "phone"}, as always.`),
+          s: !con ? E2(`Sin tu número de ${L} conectado a To’Latino. Todavía no conectamos números de negocios.`, `Your ${L} number is not connected to To’Latino. We don’t connect business numbers yet.`)
+            : E2(`A tu número de ${L}: ahí también contesta El Compa.`, `To your ${L} number: El Compa replies there too.`),
           ...(con ? { tgOn: on, onTg: () => c.run(() => compaAutoGuardar(d.id, { canales: on ? a.canales.filter((x) => x !== k) : [...a.canales, k] }), on ? E2(`${L} apagado.`, `${L} off.`) : E2(`${L} encendido.`, `${L} on.`)) }
             : { tag: E2("SIN NÚMERO", "NO NUMBER"), tone: "neutral" }) }; })] },
     { type: "note", tone: "ink", icon: "shield", t: E2("Siempre dice que es IA. Nunca confirma citas ni pedidos, no da descuentos ni cambia precios, no mueve dinero y no comparte tu teléfono. Si se lo piden, te lo pasa y sale en Mensajes.",

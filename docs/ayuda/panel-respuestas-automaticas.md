@@ -17,10 +17,9 @@ Mensajes en el equipo. Teléfono y escritorio. Versión: 23 dic 2026. Audiencia:
 - **Nunca te tapa:** el mensaje del cliente queda **sin leer** en tus Mensajes, como siempre. Tú lo ves y contestas cuando quieras.
 - **Con El Compa encendido no sale tu respuesta fija** («Gracias por escribir… te contestamos cuando abramos»). Si El Compa no puede contestar
   (To'Latino lo pausó, llegó al tope del mes, tu plan pasó a Free), sale tu respuesta fija de siempre, si la tienes encendida.
-- **Por dónde:** siempre el chat de To'Latino. Si To'Latino conectó **tu número de WhatsApp o de SMS** (lo pides por Soporte), también puedes
-  encender **WhatsApp** o **SMS**: cuando estás cerrado, El Compa contesta ahí con las mismas reglas. Lo que no contesta lo ves en tu WhatsApp o tu
-  teléfono, como siempre, y lo que te pasa te llega como aviso («un cliente en WhatsApp»), sin su teléfono. Sin número conectado, la fila dice
-  **Sin número**.
+- **Por dónde:** siempre el chat de To'Latino. **Todavía no conectamos números de WhatsApp o SMS de negocios:** se podrá cuando esos mensajes te
+  entren en Mensajes y los contestes desde ahí. Mientras tanto, la fila dice **Sin número**. Con tu número conectado podrás encender **WhatsApp** o
+  **SMS**, y El Compa contestará ahí con las mismas reglas.
 - **Sugerir respuesta con El Compa** (Pro), dentro de cada conversación de Mensajes: escribe un **borrador** en tu campo con la conversación y
   tu página. **Nunca se envía solo**: lo lees, lo cambias si quieres y lo envías tú, con tu nombre.
 
@@ -93,10 +92,9 @@ Mensajes en el equipo. Teléfono y escritorio. Versión: 23 dic 2026. Audiencia:
 - **It never covers you up:** the customer's message stays **unread** in your Messages, as always. You see it and reply whenever you want.
 - **With El Compa on, your fixed reply does not go out** («Thanks for writing… we will reply when we open»). If El Compa cannot reply (To'Latino
   paused it, the monthly cap was reached, your plan went to Free), your usual fixed reply goes out, if you have it on.
-- **Where:** always the To'Latino chat. If To'Latino connected **your WhatsApp or SMS number** (you ask for it through Support), you can also
-  turn on **WhatsApp** or **SMS**: when you are closed, El Compa replies there with the same rules. What it does not answer you see on your
-  WhatsApp or your phone, as always, and what it passes to you arrives as a notice («a customer on WhatsApp»), without their phone. With no
-  number connected, the row says **No number**.
+- **Where:** always the To'Latino chat. **We do not connect businesses' WhatsApp or SMS numbers yet:** it will be possible once those messages come
+  into your Messages and you reply from there. Until then, the row says **No number**. With your number connected you will be able to turn on
+  **WhatsApp** or **SMS**, and El Compa will reply there with the same rules.
 - **Suggest a reply with El Compa** (Pro), inside each conversation in Messages: it writes a **draft** in your field with the conversation and
   your page. **It is never sent on its own**: you read it, change it if you want and send it yourself, under your name.
 

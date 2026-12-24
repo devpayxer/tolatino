@@ -15225,6 +15225,7 @@
   {"id":"LIB-COMO-SE-PAGO.e2-ba9ecd9d1710","es":"LA TARJETA NO PASÓ","en":"THE CARD DID NOT GO THROUGH","max_len":50,"locked":false,"n":1,"donde":["lib/como-se-pago.ts"]},
   {"id":"LIB-COMO-SE-PAGO.e2-dc74161d4b5a","es":"ESTIMADO · EN EL LOCAL","en":"ESTIMATE · IN STORE","max_len":40,"locked":false,"n":1,"donde":["lib/como-se-pago.ts"]},
   {"id":"LIB-COMO-SE-PAGO.e2-f8f7578583b3","es":"RETENIDO · SIN SOLTAR TODAVÍA","en":"HELD · NOT RELEASED YET","max_len":50,"locked":false,"n":1,"donde":["lib/como-se-pago.ts"]},
+  {"id":"LIB-COMPA-CANALES.e2-ea9d81f01f6c","es":"Todavía no se conectan números de negocios: el dueño no vería en su panel lo que le escriban ahí. Se podrá cuando esos mensajes entren en Mensajes.","en":"Business numbers can’t be connected yet: the owner wouldn’t see in their dashboard what people write there. It’ll be possible once those messages come into Messages.","max_len":250,"locked":false,"n":1,"donde":["lib/compa/canales.ts"]},
   {"id":"LIB-COMPA-CONTEXTO-VECINO.e2-028ec5dad307","es":"noche","en":"night out","max_len":40,"locked":false,"n":1,"donde":["lib/compa/contexto-vecino.ts"]},
   {"id":"LIB-COMPA-CONTEXTO-VECINO.e2-18c4880f5e8d","es":"plan de pagos","en":"payment plan","max_len":40,"locked":false,"n":1,"donde":["lib/compa/contexto-vecino.ts"]},
   {"id":"LIB-COMPA-CONTEXTO-VECINO.e2-40056afabfac","es":"cancelada","en":"cancelled","max_len":40,"locked":false,"n":1,"donde":["lib/compa/contexto-vecino.ts"]},

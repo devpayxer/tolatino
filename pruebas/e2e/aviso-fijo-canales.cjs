@@ -94,6 +94,13 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/idioma.ts': { idioma: asy
   console.log('6 · El texto');
   for (const [l, t] of [['es', 'Llama al 911 si es una emergencia.'], ['en', 'In crisis, call or text 988.']]) { let e = ''; try { await db.query(`update notif_templates set body = jsonb_set(body, array[$1], to_jsonb($2::text)) where key = 'canal_aviso_fijo'`, [l, t]); } catch (z) { e = String(z.message); }
     ok(/notif_templates_aviso_fijo/.test(e), `la base no lo deja sin uno de los dos números (${l})`); }
+  console.log('7 · Un número real de un negocio no se conecta todavía');
+  const E0 = cargar('apps/web/lib/entorno.ts'), P0 = cargarApp('apps/web/lib/compa/canales-proveedor.ts', {}), S = { id: ADM }, nuevo = () => String(Date.now()) + String(nn++);
+  const conecta = (st, prov, neg) => cargarApp('apps/web/lib/compa/canales.ts', { ...STUBS, ...st }).agregarNumero(S, { canal: 'whatsapp', proveedor: prov, numero: nuevo(), negocio: neg }, 'prueba aviso fijo');
+  const PROD = { 'apps/web/lib/entorno.ts': { ...E0, ENTORNO: 'produccion' } }, LLAVES = { 'apps/web/lib/compa/canales-proveedor.ts': { ...P0, hayLlaves: () => true } }, SIN = { 'apps/web/lib/compa/canales-proveedor.ts': { ...P0, hayLlaves: () => false } };
+  for (const [st, q] of [[{ ...PROD, ...SIN }, 'en producción'], [LLAVES, 'en el sandbox con las llaves puestas']]) for (const b of [med, rest]) { const r = await conecta(st, 'whatsapp', b.id);
+    ok(!r.ok && /Todavía no se conectan números de negocios/.test(r.msg) && dueno(`select count(*) from compa_channel_numbers where business_id = '${b.id}' and provider = 'whatsapp'`) === '0', `${q}, ${b === med ? 'un consultorio' : 'un restaurante'}: no, y dice por qué`); }
+  { const a = await conecta({ ...PROD, ...SIN }, 'whatsapp', ''), z = await conecta(SIN, 'whatsapp', rest.id); ok(a.ok && z.ok, `el de To’Latino, sí; y en el sandbox sin llaves se sigue probando (${a.msg} ${z.msg})`); }
   console.log(`\naviso-fijo-canales: ${bien} bien · ${mal} mal`);
   process.exit(mal ? 1 : 0);
 })().catch((e) => { console.error('✗', e); process.exit(1); });
