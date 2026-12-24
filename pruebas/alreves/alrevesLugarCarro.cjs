@@ -26,7 +26,7 @@ const casos = [
   [G, S, "$2::text is null and b.status = 'active'", '$2::text is null'], // la lista de Hoy para un negocio que ya no puede aceptar
   [G, 'apps/web/lib/estimados.ts', 'if (o.det.rubro === "auto" && o.det.emer) return URGENCIA_AUTO;', ''], // la urgencia de Auto entra al estimado y a «algo más»
   [G, S, "case when x.ok then r.form->>'acceso' end as acceso, case when x.ok then r.tow_dest end as dest", "r.form->>'acceso' as acceso, r.tow_dest as dest"], // el acceso y el destino antes de aceptar
-  [G, S, "case when $3::boolean then '' else coalesce(r.form->>'nota', '') end as nota", "coalesce(r.form->>'nota', '') as nota"], // la nota a la vista del equipo
+  [G, S, "case when $3::boolean or not v.vivo then '' else coalesce(r.form->>'nota', '') end as nota", "coalesce(r.form->>'nota', '') as nota"], // la nota a la vista del equipo
   [G, S, 'if ((await urgenciasHoy(c, userId, rubro)) >= tope) return topeDia(tope, rubro);', 'if (false) return topeDia(tope, rubro);'], // sin tope por día
   [G, S, "await c.query(`select pg_advisory_xact_lock(hashtext('em:' || $1::text))`, [userId]);\n    const ya = ", "const ya = "], // sin candado por persona al pedir
   [G, S, "where b.id = $2 and b.status = 'active' and ts.h24 and coalesce(st.plan, 'free') = 'pro')\n        returning", "where b.id = $2 and b.status = 'active')\n        returning"], // aceptar sin ser Pro ni tener 24/7
@@ -45,7 +45,7 @@ const casos = [
   [G, S, "where r.user_id = $1 and r.number = $2 and r.mode = 'em' and r.status = 'nobody'", "where $1::uuid is not null and r.number = $2 and r.mode = 'em' and r.status = 'nobody'"], // la lista de la urgencia de otra persona
   [G, S, 'round((ST_Distance(p.g, b.geo_publico) / 1609.344)::numeric)::int as millas\n       from p', 'round((ST_Distance(p.g, b.geo_publico) / 1609.344)::numeric, 3) as millas\n       from p'], // millas al detalle
   [G, S, '  return llamarDesde(ek, casa);', '  const L = await llamarDesde(ek, casa); for (const x of L) await (await import("./avisos")).avisarNegocio(x.id, "biz_em", {}); return L;'], // «Llama directo» le avisa al negocio
-  [G, S, "and not negocio_se_fue(b.id) and not coalesce(b.temp_closed_until > now(), false)", "and not coalesce(b.temp_closed_until > now(), false)"], // uno que se va
+  [G, S, "not negocio_se_fue(b.id) and not coalesce(b.temp_closed_until > now(), false)", "not coalesce(b.temp_closed_until > now(), false)"], // uno que se va
   [G, S, "and t.h24 and b.subcategory_ids && $4::text[] and b.phone is not null", "and b.subcategory_ids && $4::text[] and b.phone is not null"], // uno que no atiende 24/7
   [E, S, 'llama primero al 911.", en: "If anyone is hurt', 'considera llamar al 911.", en: "If anyone is hurt'], // la línea suavizada
   [E, S, 'linea911: s.rubro === "auto" && s.mode === "em" ? LINE911_AUTO : LINE911,', 'linea911: LINE911,'], // la urgencia de Auto con la línea de la casa

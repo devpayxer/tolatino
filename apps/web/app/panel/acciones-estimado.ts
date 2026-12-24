@@ -2,7 +2,8 @@
 import { mismoOrigen } from "@/lib/cuenta";
 import type { PoolClient } from "pg";
 import { accesoPanel, type Acceso } from "@/lib/panel";
-import { ajustarFinal, mandarEstimado, pedirExtra, plantillas, type Plantilla } from "@/lib/estimados";
+import { ajustarFinal, anotarMostrador, mandarEstimado, pedirExtra, plantillas, type Plantilla } from "@/lib/estimados";
+import { comoPagoL, esComoPago, type ComoPago } from "@/lib/pago-local";
 import type { Res } from "./acciones";
 
 /* Estimado línea por línea (4d) desde el detalle de la cita: mandar el estimado (o una versión nueva), preguntar «algo
@@ -38,6 +39,17 @@ export async function finalAjustar(id: string, numero: string, finales: unknown)
   const a = typeof id === "string" ? await accesoPanel(id, "ord") : null;
   if (!a) return SIN_ACCESO;
   const r = await ajustarFinal(a.negocio.id, String(numero ?? ""), a.yo.id, finales, (c) => auditar(c, a, "cita.lo_final", { cita: numero }));
+  if (!r.ok) return { ok: false, mensaje: r.msg };
+  return { ok: true };
+}
+
+/* 24 dic (S-108) · Ya le pagaron en persona, con la cita abierta (nulo: lo quita). `vio` = el monto que decía el botón. */
+export async function mostradorAnotar(id: string, numero: string, como: ComoPago | null, vio: number): Promise<Res> {
+  if (!(await mismoOrigen())) return SIN_ACCESO;
+  const a = typeof id === "string" ? await accesoPanel(id, "ord") : null;
+  if (!a) return SIN_ACCESO;
+  if (como !== null && !esComoPago(como)) return { ok: false, mensaje: { es: "Elige cómo te pagó.", en: "Choose how they paid." } };
+  const r = await anotarMostrador(a.negocio.id, String(numero ?? ""), a.yo.id, como, Number(vio), (c) => auditar(c, a, como === null ? "cita.pago_mostrador_quitar" : "cita.pago_mostrador", { cita: numero, monto_cents: Number(vio), ...(como ? { pago: comoPagoL(true)[como] } : {}) }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
 }

@@ -58,6 +58,7 @@ const CASOS = [
     ok(d0 === await def(), 'la 0535 otra vez, dos veces: nada cambia');
     await conSp(async () => {
       await C.query(`alter table service_templates drop constraint service_templates_attrs_check, drop constraint service_templates_attrs_valores`);
+      await C.query(`update service_templates set attrs = attrs - 'u' where attrs->>'u' in ('pie', 'cuadro', 'yarda', 'punto')`); // las unidades de la 0750 no existían cuando corrió la 0535
       await C.query(`alter table service_templates add constraint service_templates_attrs_check check (jsonb_typeof(attrs) = 'object' and (attrs - array['rng', 'pm', 'w', 'u', 'cred', 'zz_ajena']) = '{}'::jsonb and (not (attrs ? 'pm') or attrs->'pm' = 'true'::jsonb)) not valid`); // not valid: las listas ya cargadas (Iglesias) llevan «sem»; la 0535 las revisa al final
       await C.query(m35);
       const l = await clavesBase();
@@ -77,7 +78,7 @@ const CASOS = [
     let n = 0; const mal = [];
     const mirar = async (k, a, va) => { n++; const [b, c] = await prueba(k, a); if ((b === 'pasó') !== va || (c === null) !== va || (b !== 'pasó' && !b.startsWith('23514'))) mal.push(`${k} ${JSON.stringify(a)}: base ${b}, código ${JSON.stringify(c)}, debía ${va ? 'pasar' : 'caer'}`); await q(`delete from catalogo_frases where template_id in (select id from service_templates where key = 'zz_valor')`); await q(`delete from service_templates where key = 'zz_valor'`); };
     for (const [clave, [si, no]] of Object.entries(MU)) for (const [l, va] of [[si, true], [no, false]]) for (const v of l) await mirar('curso', { [clave]: v }, va);
-    for (const [k, v, va] of [['unid', MANTEL, true], ['unid', 'pie2', false], ['unid', { es: 'm', en: 'm' }, false], ['unid', { es: 'mantel' }, false], ['unid', { es: 'a'.repeat(21), en: 'ab' }, false], ['cotiza', MANTEL, true], ['cotiza', 'pie2', true], ['cotiza', { es: 'm', en: 'm' }, false], ['cotiza', null, false], ['area', 'pie2', true], ['area', 'cuarto', true], ['area', 'salida', true], ['area', MANTEL, false], ['area', 'metro', false], ['curso', MANTEL, false]]) await mirar(k, { u: v }, va);
+    for (const [k, v, va] of [['unid', MANTEL, true], ['unid', 'pie2', false], ['unid', { es: 'm', en: 'm' }, false], ['unid', { es: 'mantel' }, false], ['unid', { es: 'a'.repeat(21), en: 'ab' }, false], ['cotiza', MANTEL, true], ['cotiza', 'pie2', true], ['cotiza', { es: 'm', en: 'm' }, false], ['cotiza', null, false], ['area', 'pie2', true], ['area', 'cuarto', true], ['area', 'salida', true], ['area', 'pie', true], ['area', 'cuadro', true], ['area', 'yarda', true], ['area', 'punto', true], ['cotiza', 'yarda', true], ['area', 'yardas', false], ['area', MANTEL, false], ['area', 'metro', false], ['curso', MANTEL, false]]) await mirar(k, { u: v }, va);
     ok(n > 80 && !mal.length, `${n} muestras, la misma respuesta en la base y en malAttrs${mal.length ? `\n    ${mal.join('\n    ')}` : ''}`);
 
     parte('3 · Una plantilla de cada forma: generador, base y alta');
@@ -156,8 +157,8 @@ const CASOS = [
     parte('6 · Super Admin, Auto y Hogar');
     const vp = (k, a) => CS.validarPlantilla({ kinds: [k], modulos: ['svc'] }, { key: 'zz_x', name: { es: 'Prueba', en: 'Test' }, k, a });
     ok(vp('curso', { sem: 8, dep: 0 }).ok && !vp('curso', { sem: '8' }).ok && !vp('curso', { dep: 5000 }).ok && !vp('area', { u: MANTEL }).ok && !vp('fijo', { zz: 1 }).ok && vp('goma', { pm: true }).ok && !vp('fijo', { pm: true }).ok, 'validarPlantilla: los datos que valen entran; los que no, no');
-    const ah = await v1(`select count(*)::int as n, count(*) filter (where attrs ?| array['dep', 'plan_n', 'sem', 'horas', 'until', 'pax', 'sal', 'to', 'team', 'mes', 'u'])::int as nuevas from service_templates where subcategory_id ~ '^NEG-(AUTO|HOGAR)-'`);
-    ok(ah.n >= 1014 && ah.nuevas === 0, `las ${ah.n} plantillas de Auto y Hogar no llevan ninguna clave nueva`);
+    const ah = await v1(`select count(*)::int as n, count(*) filter (where attrs ?| array['dep', 'plan_n', 'sem', 'horas', 'until', 'pax', 'sal', 'to', 'team', 'mes'] or (attrs ? 'u') <> (svc_kind = 'area'))::int as nuevas from service_templates where subcategory_id ~ '^NEG-(AUTO|HOGAR)-'`);
+    ok(ah.n >= 1014 && ah.nuevas === 0, `las ${ah.n} plantillas de Auto y Hogar no llevan ninguna clave nueva, y la unidad la dicen todas las que se cobran por medida, y solo esas (0753)`);
     for (const cat of ['NEG-AUTO', 'NEG-HOGAR']) { const T = await AC.plantillasCat(cat, null, cx), P = (await q(`select t.id::text as id, t.svc_kind = 'plan' and coalesce(t.plan_cada, 'mes') <> 'mes' as otro from service_templates t join subcategorias_vivas v on v.id = t.subcategory_id where v.category_id = $1 and t.status = 'on' and t.module = 'svc'`, [cat])).rows, salen = new Set(T.map((t) => String(t.id)));
       // 23 dic (Hogar H-1b) · Los planes que no son de cada mes (service_templates.plan_cada) no se sugieren hasta H-5.
       const on = P.filter((x) => !x.otro), otros = P.filter((x) => x.otro); ok(on.every((x) => salen.has(x.id)) && on.length > 300, `${cat}: se sugieren todas las encendidas (${on.filter((x) => salen.has(x.id)).length} de ${on.length})`);

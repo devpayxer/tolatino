@@ -48,6 +48,6 @@ export function escritoAMano({ readFileSync, existsSync, falla, sinComent }) {
   if (c1 < 0 || c2 < c1) no(W + "app/admin/acciones-colas.ts", "decidirMano toma primero el artículo y después su caso, como el panel (si no, se cruzan los candados)");
   // (4)
   for (const f of ["Servicios.tsx", "Oficios.tsx", "Menu.tsx", "RentaArticulo.tsx"]) if (!/if \(mano\) out\.push\(/.test(sinComent(W + "app/panel/" + f)) || !/notaMano\(/.test(sinComent(W + "app/panel/" + f))) no(W + "app/panel/" + f, "el editor no dice que está en revisión ni cómo seguir (notaMano)");
-  if (!/run\(async \(\) => e\.apply\(e\.F\.d, ok\)\.then\(\(r\) => confP\(e\)\.con\(async \(\) => r\)\), \(r\) => \(r\?\.aviso \?/.test(sinComent(W + "app/panel/Panel.tsx"))) no(W + "app/panel/Panel.tsx", "al guardar se dice «ya se ve» aunque quedó oculto: enseña r.aviso");
+  if (!/(?:run|guardaHorario)\(async \(\) => e\.apply\(e\.F\.d, ok\)\.then\(\(r\) => confP\(e\)\.con\(async \(\) => r\)\), \(r\) => \(r\?\.aviso \?/.test(sinComent(W + "app/panel/Panel.tsx"))) no(W + "app/panel/Panel.tsx", "al guardar se dice «ya se ve» aunque quedó oculto: enseña r.aviso");
   if (!/\.\.\.\(await sigueRevision\(negocio\)\)/.test(sinComent(W + "lib/onb/alta-sigue.ts"))) no(W + "lib/onb/alta-sigue.ts", "«Lo que sigue» no dice lo que quedó en revisión");
 }

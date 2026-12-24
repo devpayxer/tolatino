@@ -153,17 +153,18 @@ export async function pedidoSeguimiento(id: string, numero: string, url: string)
   return { ok: true };
 }
 
-/* Encender o apagar el módulo Pedidos en línea (la página sigue con su menú). */
-export async function pedidosModulo(id: string, on: boolean): Promise<Res> {
+/* Encender o apagar el módulo Pedidos en línea (la página sigue con su menú). Los que ya entraron se terminan igual en su pantalla (belleza-cierre.md, regla 11): `vivos` dice cuántos son, sin decidir nada. */
+export async function pedidosModulo(id: string, on: boolean): Promise<Res & { vivos?: number }> {
   const a = await entrar(id, "cat");
   if (!a) return SIN_ACCESO;
-  await tx(async (c) => {
+  const vivos = await tx(async (c) => {
     await c.query(
       `update businesses set modules_on = case when $2 then array(select distinct x from unnest(modules_on || array['pedidos']) x) else array_remove(modules_on, 'pedidos') end, updated_at = now() where id = $1`,
       [a.negocio.id, !!on]);
     await auditar(c, a, on ? "pedidos.encender" : "pedidos.apagar", null, { modulo: "Pedidos en línea", estado: on ? "Encendido" : "Apagado" });
+    return on ? 0 : (await c.query<{ n: number }>(`select count(*)::int as n from operations where business_id = $1 and kind in ('order', 'market_order', 'hold') and status in ('pending', 'change_proposed', 'confirmed')`, [a.negocio.id])).rows[0]!.n;
   });
-  return { ok: true };
+  return vivos ? { ok: true, vivos } : { ok: true };
 }
 
 /* Pedidos en línea: tiempo de preparación, programados, aceptar al instante y efectivo al recoger. */
@@ -258,7 +259,7 @@ export async function ayudaReponer(id: string, numero: string, texto: string): P
 
 /* Devolver dinero de un pedido pagado con tarjeta (total o parcial, con motivo). Solo el dueño (Cobros): mueve dinero.
    La comisión de To'Latino baja en proporción; el cliente recibe el aviso. Idempotente por la clave del intento. */
-export async function pedidoDevolver(id: string, numero: string, centavos: number, motivo: string, clave: string): Promise<Res> {
+export async function pedidoDevolver(id: string, numero: string, centavos: number, motivo: string, clave: string, visto: number): Promise<Res> {
   const a = await entrar(id, "pay");
   if (!a) return no("Solo el dueño puede devolver dinero.", "Only the owner can refund money.");
   if (!/^\d{1,12}$/.test(String(numero ?? "")) || !/^[0-9a-f-]{36}$/.test(String(clave ?? ""))) return no("Ese pedido no existe.", "That order does not exist.");
@@ -271,11 +272,12 @@ export async function pedidoDevolver(id: string, numero: string, centavos: numbe
   const p = (await qAcceso<{ id: string; vivo: boolean; queda: number }>({ negocio: a.negocio.id },
     `select p.id::text, encargo_vivo(o.id) as vivo, (p.amount_cents - p.refunded_cents)::int as queda from payments p join operations o on o.id = p.operation_id where o.business_id = $1 and o.number = $2 and o.kind = 'order' and p.kind = 'full'`, [a.negocio.id, String(numero)])).rows[0];
   if (!p) return no("Este pedido no se pagó con tarjeta.", "This order was not paid by card.");
+  if (!Number.isInteger(visto) || visto < 0) return no("Actualiza la pantalla antes de devolver.", "Refresh the screen before refunding.");
   // P-2 · Devolver todo un encargo que sigue en pie es cancelarlo: por ahí se devuelve completo, se avisa con su fecha y se libera su lugar.
   if (p.vivo && cents >= p.queda) return no("Este encargo sigue en pie. Para devolver todo, cancélalo.", "This special order is still on. To refund everything, cancel it.");
   const { devolverPago } = await import("@/lib/cobros");
   // La devolución va a Stripe; lo devuelto y esta auditoría entran juntos en la transacción que lo anota.
-  const r = await devolverPago({ paymentId: p.id, centavos: cents, por: "business", actorId: a.yo.id, motivo: m, idem: `neg-${clave}` },
+  const r = await devolverPago({ paymentId: p.id, centavos: cents, por: "business", actorId: a.yo.id, motivo: m, idem: `neg-${clave}`, visto: { devuelto: visto, kinds: ["full"] } },
     (c) => auditar(c, a, "pedido.devolver", { pedido: `#${numero}` }, { pedido: `#${numero}`, monto: usd(cents), motivo: m.slice(0, 120) }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };

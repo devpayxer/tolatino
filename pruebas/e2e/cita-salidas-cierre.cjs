@@ -7,7 +7,7 @@
 const { chromium } = require('playwright');
 const X = require('../lib/citas-negocio-base.cjs');
 const { cargarApp } = require('../lib/ts-servidor.cjs');
-const { sql, ok, bien, malo, msg, accion, idDe, cita, op, est, pago, salio, cobros, aviso, avisos, eventos, abiertas, barrido, configurar, deOp, primero, B, ENT } = X;
+const { sql, ok, bien, malo, msg, accion, idDe, cita, op, est, pago, salio, cobros, aviso, avisos, eventos, abiertas, barrido, callada, configurar, deOp, primero, B, ENT } = X;
 const { Client } = require(require.resolve('pg', { paths: [ENT.RAIZ + '/apps/web'] }));
 const uuid = () => require('crypto').randomUUID(), D3 = -3 * 1440, espera = (ms) => new Promise((s) => setTimeout(s, ms));
 
@@ -35,30 +35,30 @@ async function enFila(biz, a, b) {
     const pide = (num, reason = 'noatendio', o = {}) => accion(c, PEDIR, [num, { reason, wants: 'rev', body: 'Llegué a mi hora y nadie me atendió en el local.', amount: null, fotos: [], ...o }]), contesta = (n, num, dec, monto = null) => accion(Dora.p, NEG, [n.id, num, dec, 'Tienes razón, disculpa.', monto, uuid()]);
     const reclamo = (num, reason, extra = {}) => { const k = Object.keys(extra), id = primero(sql(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, body, status${k.length ? ', ' + k.join(', ') : ''}) select 'H-' || nextval('help_request_number_seq'), id, business_id, city_id, user_id, '${reason}', 'devolver', 'Prueba del cierre.', ${extra.agreed_cents ? `'answered'` : `'open'`}${k.map((x) => ', ' + extra[x]).join('')} from operations where number = '${num}' returning id`)); return id; };
     const acuerdo = (cents) => ({ agreed_cents: cents, agreed_state: `'agreed'`, agreed_at: 'now()', decision: `'ok'`, reply: `'Sí'`, reply_at: 'now()' }), ay = (num, que) => sql(`select ${que} from help_requests where operation_id = ${deOp(num)}`);
-    const CS = cargarApp('apps/web/lib/citas-salidas.ts'), CF = cargarApp('apps/web/lib/citas-flujo.ts'), pasada = () => cargarApp('apps/web/lib/citas-salidas.ts').barrerSalidas(CF.AVISOS); void CS;
+    const CS = cargarApp('apps/web/lib/citas-salidas.ts'), CF = cargarApp('apps/web/lib/citas-flujo.ts'), DS = cargarApp('apps/web/lib/devolucion-sola.ts'), pasada = async () => { await cargarApp('apps/web/lib/citas-salidas.ts').barrerSalidas(CF.AVISOS); await DS.barrerDeudas(); }; void CS;
     let r, rs;
 
     console.log('1 · La pasada general de las 48 horas');
     const casos = [];
     for (const [k, rubro, dom] of [['auto', 'auto', true], ['auto', 'auto', false], ['hogar', 'hogar', false], ['bell', '', false]]) {
-      const n = N[k].id, a = cita(n, Ana, rubro, D3, { dep: 2000, dom }), b = cita(n, Ana, rubro, D3, { dep: 2000, pago: 'held', dom }); casos.push([k, a, b]);
+      const n = N[k].id, a = callada(cita(n, Ana, rubro, D3, { dep: 2000, dom })), b = callada(cita(n, Ana, rubro, D3, { dep: 2000, pago: 'held', dom })); casos.push([k, a, b]);
     }
     const viva = cita(N.bell.id, Ana, '', D3, { dep: 1000, total: 4000, paso: 'live' }), salud = cita(N.salud.id, Ana, 'salud', D3, { total: 5000, paso: 'live' }), joven = cita(N.bell.id, Ana, '', -47 * 60, {});
-    const rec = cita(N.bell.id, Ana, '', D3, { dep: 1000 }), dev = cita(N.bell.id, Ana, '', D3, { dep: 1000 }), ret = cita(N.auto.id, Ana, 'auto', D3, { dep: 1000 }), taller = cita(N.auto.id, Ana, 'auto', D3, { dep: 1000, paso: 'work' });
+    const rec = callada(cita(N.bell.id, Ana, '', D3, { dep: 1000 })), dev = callada(cita(N.bell.id, Ana, '', D3, { dep: 1000 })), ret = callada(cita(N.auto.id, Ana, 'auto', D3, { dep: 1000 })), taller = cita(N.auto.id, Ana, 'auto', D3, { dep: 1000, paso: 'work' });
     reclamo(rec, 'noatendio'); sql(`insert into refunds (payment_id, amount_cents, status, idem_key, reason, initiated_by) select id, 300, 'pending', 'prueba-${dev}', 'prueba', 'policy' from payments where operation_id = ${deOp(dev)}`);
     sql(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, seq) select id, user_id, business_id, city_id, 'estimate', 'card', 'pi_sim_ret_' || id, 5000, 5000, 0, 'held', 'visa', '4242', now(), true, 1 from operations where number = '${ret}'`);
     const sinTocar = [joven, rec, dev, ret, taller], antes = sinTocar.map(est).join(' '), plata = () => [...casos.flatMap(([, a]) => a), viva].map(cobros).join(' '), p0 = plata();
     await Promise.all([pasada(), pasada(), ...casos.slice(0, 2).map(([, a]) => c.request.get(B + `/cita/${a}`)), c.request.get(B + `/cita/${viva}`)]);
-    for (const [k, a, b] of casos) ok(est(a) === 'expired|sinmarcar|' && pago(a) === 'captured|0' && salio(a) === '0|0' && eventos(a, 'expired') === 1 && avisos(a, 'cita_sinmarcar') === 1 && est(b) === 'expired|sinmarcar|' && pago(b) === 'released|0', `${k}: se cierra una vez; lo cobrado queda como está y lo retenido se suelta`);
+    for (const [k, a, b] of casos) ok(est(a) === 'expired|sinmarcar|' && pago(a) === 'refunded|2000' && salio(a) === '1|2000' && eventos(a, 'expired') === 1 && avisos(a, 'cita_sinmarcar') === 1 && est(b) === 'expired|sinmarcar|' && pago(b) === 'released|0', `${k}: se cierra una vez; lo cobrado vuelve una vez y lo retenido se suelta`);
     ok(op(viva, `status || '|' || total_cents || '|' || (local_paid is null)`) === 'done|4000|true' && eventos(viva, 'done') === 1 && op(salud, 'status') === 'done' && plata() === p0, 'en atención (Belleza y Doctores): se cierra con su total, y nadie cobra nada nuevo');
-    ok(sinTocar.map(est).join(' ') === antes, 'con «No me atendieron» abierto, una devolución en camino, una retención sin liquidar, en el taller o antes de 48 h: no se toca');
+    ok(sinTocar.map(est).join(' ') === antes, 'con «No me atendieron» abierto, una devolución en camino, trabajo con su retención (lo decide el equipo), en el taller o antes de su plazo: no se toca');
     sql(`update refunds set status = 'failed' where idem_key = 'prueba-${dev}'`); sql(`update payments set status = 'released' where operation_id = ${deOp(ret)} and kind = 'estimate'`);
-    await pasada(); ok(est(dev) === 'expired|sinmarcar|' && est(ret) === 'expired|sinmarcar|' && est(rec) === 'confirmed||', 'cuando ese dinero termina, sí se cierra; la del reclamo sigue esperando');
+    await pasada(); ok(est(dev) === 'expired|sinmarcar|' && est(ret) === 'confirmed||' && avisos(ret, 'cita_equipo') === 1 && est(rec) === 'confirmed||', 'cuando esa devolución termina, sí se cierra; la del equipo y la del reclamo siguen esperando');
 
     console.log('2 · La rebaja acordada');
     // Solo se acuerda con el trabajo de Auto o de Hogar a medias, y esas no las cierra sola la app como hechas: si nadie marcó nada, el dinero queda como está y el caso pasa al equipo.
     const w1 = cita(N.auto.id, Ana, 'auto', D3, { dep: 2000, paso: 'road', dom: true }), w2 = cita(N.hogar.id, Ana, 'hogar', D3, { dep: 2000, paso: 'road' }), w3 = cita(N.bell.id, Ana, '', -30, { dep: 1000, paso: 'live' }), w4 = cita(N.hogar.id, Ana, 'hogar', D3, { dep: 2000, paso: 'ready' });
-    for (const x of [w1, w2, w4]) reclamo(x, 'medias', acuerdo(500)); await Promise.all([pasada(), pasada()]);
+    for (const x of [w1, w2]) callada(x); for (const x of [w1, w2, w4]) reclamo(x, 'medias', acuerdo(500)); await Promise.all([pasada(), pasada()]);
     ok([w1, w2].every((x) => est(x) === 'expired|sinmarcar|' && ay(x, 'agreed_state') === 'cancelled' && pago(x) === 'captured|0' && salio(x) === '0|0'), 'si nadie marcó que se dio, no se mueve dinero solo');
     ok([w1, w2].every((x) => ay(x, `status || '|' || escalated_by`) === 'escalated|system' && sql(`select count(*) from queue_items where subject_kind = 'help_request' and status = 'open' and subject_id = '${ay(x, 'id')}'`) === '1' && eventos(x, 'rebate_review') === 1 && /rebaja/.test(aviso(x, 'cita_sinmarcar'))), 'y la rebaja que el negocio aceptó la revisa el equipo, una vez, dicho al cliente'); ok(est(w4) === 'confirmed|ready|' && ay(w4, 'agreed_state') === 'agreed', 'con el trabajo listo no se cierra sola: la rebaja sigue acordada');
     r = await pide(w3, 'medias', { amount: '5' }); ok(r?.ok === false && ay(w3, 'count(*)') === '0', `en Belleza no se acuerda a media cita (${msg(r)})`);
@@ -75,7 +75,7 @@ async function enFila(biz, a, b) {
       const x = cita(N[k].id, Ana, rubro, k === 'hogar' ? -300 : 600, { dep: 1800, dom: k === 'auto' }), pronto = cita(N[k].id, Ana, rubro, 600, { dep: 1800 }), corta = (y, min) => sql(`update operations set status = 'cancelled', cancel_reason = '${razon}', cancelled_by = '${por}', cancelled_at = now() - interval '${min} minutes' where number = '${y}'`); corta(x, 6); corta(pronto, 1);
       await Promise.all([pasada(), pasada(), c.request.get(B + `/cita/${x}`)]); await pasada();
       ok(pago(x) === 'refunded|1800' && salio(x) === '1|1800' && salio(pronto) === '0|0', `${k} (${razon}): el barrido devuelve los $18 una vez, y espera a la que acaba de pasar`);
-      ok(avisos(x, razon === 'negocio' ? 'cita_biz_cx' : 'biz_cita_nollego') === 1, `${k} (${razon}): y manda el aviso que faltó, una vez`);
+      ok(avisos(x, 'dev_sola') === 1 && avisos(x, 'biz_dev_sola') === 1, `${k} (${razon}): y manda el aviso que faltó a cada parte, una vez`);
     }
 
     console.log('5 · No es una venta ni se reseña');
@@ -94,7 +94,9 @@ async function enFila(biz, a, b) {
     for (const [k, rubro, p] of [['hogar', 'hogar', 'llegue'], ['auto', 'auto', 'recibido'], ['bell', '', 'llego']]) {
       const a = cita(N[k].id, Ana, rubro, 20, { dep: 1000 }), b = cita(N[k].id, Ana, rubro, 20, { dep: 1000 });
       rs = await enFila(N[k].id, () => cx(N[k], a), () => paso(N[k], a, p)); ok(rs[0]?.ok && rs[1]?.ok === false && est(a) === 'cancelled||negocio' && salio(a) === '1|1000', `${k}: primero la cancelación, y «${p}» ya no entra`);
-      rs = await enFila(N[k].id, () => paso(N[k], b, p), () => cx(N[k], b)); ok(rs[0]?.ok && rs[1]?.ok === false && /^confirmed\|(in|live)\|$/.test(est(b)) && salio(b) === '0|0', `${k}: primero «${p}», y ya no se cancela`);
+      rs = await enFila(N[k].id, () => paso(N[k], b, p), () => cx(N[k], b)); // 24 dic · En la casa y sin nada aprobado, el negocio todavía la cancela (vuelve todo); en el taller y en el local, no.
+      if (k === 'hogar') ok(rs[0]?.ok && rs[1]?.ok && est(b) === 'cancelled|in|negocio' && salio(b) === '1|1000', 'hogar: primero «Llegué», y todavía se cancela: vuelve todo, una vez');
+      else ok(rs[0]?.ok && rs[1]?.ok === false && /^confirmed\|(in|live)\|$/.test(est(b)) && salio(b) === '0|0', `${k}: primero «${p}», y ya no se cancela`);
     }
     const f1 = cita(N.bell.id, Ana, '', -60, { dep: 1000 }), f2 = cita(N.bell.id, Ana, '', -60, { dep: 1000 }), f3 = cita(N.hogar.id, Ana, 'hogar', -260, { dep: 1000 }); bien(await pide(f1), 'pedir'); bien(await pide(f2), 'pedir');
     rs = await enFila(N.bell.id, () => contesta(N.bell, f1, 'ok'), () => paso(N.bell, f1, 'llego')); ok(rs[0]?.ok && rs[1]?.ok === false && est(f1) === 'cancelled||no_atendio' && salio(f1) === '1|1000', '«No me atendieron» aceptado primero: queda cancelada y no se empieza');
@@ -102,15 +104,16 @@ async function enFila(biz, a, b) {
     rs = await enFila(N.hogar.id, () => yo(f3, 'nollego'), () => paso(N.hogar, f3, 'llegue')); ok(rs[0]?.ok && rs[1]?.ok === false && est(f3) === 'cancelled||no_llego' && salio(f3) === '1|1000', '«No llegó» primero: «Llegué» ya no entra');
 
     // Lo que el cliente ya dijo no se le voltea: con su reclamo abierto el negocio no marca «No llegó», y pasado el tiempo de «No llegó» el negocio no marca «No había nadie».
-    const f4 = cita(N.bell.id, Ana, '', -60, { dep: 1000 }), f5 = cita(N.hogar.id, Ana, 'hogar', -260, { dep: 1000 }), f6 = cita(N.hogar.id, Ana, 'hogar', -30, { dep: 1000 }); bien(await pide(f4), 'pedir');
-    malo(await paso(N.bell, f4, 'nollego'), /Contéstale en la Ayuda/, 'con «No me atendieron» abierto, «No llegó» no entra'); malo(await paso(N.hogar, f5, 'nadie'), /antes de las/, 'pasada la franja y su espera, «No había nadie» ya no'); bien(await paso(N.hogar, f6, 'nadie'), 'nadie');
-    ok(est(f4) === 'confirmed||' && est(f5) === 'confirmed||' && est(f6) === 'done|noshow|', 'a tiempo, sí');
+    const f4 = cita(N.bell.id, Ana, '', -60, { dep: 1000 }), f5 = cita(N.hogar.id, Ana, 'hogar', -260, { dep: 1000, paso: 'in' }), f6 = cita(N.hogar.id, Ana, 'hogar', -30, { dep: 1000 }); bien(await pide(f4), 'pedir');
+    malo(await paso(N.hogar, f6, 'nadie'), /Primero marca «Llegué»/, 'sin «Llegué», «No había nadie» no'); bien(await paso(N.hogar, f6, 'llegue'), 'llegué'); malo(await paso(N.hogar, f6, 'nadie'), /Espera hasta/, 'recién llegado, tampoco'); sql(`set session_replication_role = replica; update operation_events set at = at - interval '15 minutes' where kind = 'arrived' and operation_id = (select id from operations where number = '${f6}')`);
+    malo(await paso(N.bell, f4, 'nollego'), /Contéstale en la Ayuda/, 'con «No me atendieron» abierto, «No llegó» no entra'); malo(await paso(N.hogar, f5, 'nadie'), /antes de las? /, 'pasada la franja y su espera, «No había nadie» ya no'); bien(await paso(N.hogar, f6, 'nadie'), 'nadie');
+    ok(est(f4) === 'confirmed||' && est(f5) === 'confirmed|in|' && est(f6) === 'done|noshow|', 'a tiempo, sí');
 
     console.log('8 · Los plazos, desde Configuración');
     const S = await (await br.newContext(X.TEL)).newPage(); await X.entrar(S, '5705550199'); await S.goto(B + '/admin'); const CFG = idDe('configCambiar', 'acciones-config'), pon = async (k, v) => { volver.push(configurar(k, Number(sql(`select cfg_int('${k}')`)))); bien(await accion(S, CFG, [k, String(v), 'prueba']), k); };
     const g1 = cita(N.hogar.id, Ana, 'hogar', -155, { dep: 1000 }), g2 = cita(N.bell.id, Ana, '', -50, { dep: 1000 }), g3 = cita(N.bell.id, Ana, '', -30 * 60, { dep: 1000 });
     malo(await yo(g1, 'nollego'), /Todavía no/, '35 minutos después de la franja, no'); await pon('cita_nollego_min', 30); bien(await yo(g1, 'nollego'), 'con 30'); ok(salio(g1) === '1|1000', 'con el plazo en 30, sí');
-    await pon('cita_noatendio_min', 60); malo(await pide(g2), /60 minutos|1 hora/, '«No me atendieron», con 60, a los 50 no'); await pon('cita_sinmarcar_h', 24); await pasada(); ok(est(g3) === 'expired|sinmarcar|', 'con 24 horas, se cierra a las 30');
+    await pon('cita_noatendio_min', 60); malo(await pide(g2), /60 minutos|1 hora/, '«No me atendieron», con 60, a los 50 no'); await pon('cita_sinmarcar_h', 24); { const h = Number(sql(`select extract(hour from now() at time zone '${X.TZ}')`)); if (h >= 9 && h < 21) { await pasada(); ok(Math.round(Number(op(g3, `extract(epoch from (details #>> '{sm,hasta}')::timestamptz - now()) / 3600`))) <= 36 && avisos(g3, 'cita_sehizo') === 1, 'con 24 horas, el plazo que se le dice es el corto'); } else { await pasada(); ok(avisos(g3, 'cita_sehizo') === 0, 'de noche no se pregunta'); } } callada(g3); await pasada(); ok(est(g3) === 'expired|sinmarcar|', 'y se cierra al cumplirse');
     for (const k of ['cita_nollego_min', 'cita_noatendio_min', 'cita_sinmarcar_h']) { r = await accion(S, CFG, [k, '99999', 'prueba']); if (r?.ok !== false) throw new Error('ASSERT límites de ' + k); } ok(sql(`select count(*) from audit_entries where action = 'config.cambiar' and target_id = 'cita_nollego_min'`) !== '0', 'con sus límites y en la auditoría');
     while (volver.length > 1) volver.pop()();
 

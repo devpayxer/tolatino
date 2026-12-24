@@ -1,7 +1,7 @@
 # Servicio de Auto a domicilio · Auto service at your location
 
 _Pantallas: la ficha de un negocio de Auto › **Servicios**, el Booking (`/n/{negocio}/visita`) y el pre-estimado con fotos (`/n/{negocio}/preestimado`) cuando el
-servicio es a domicilio, y tu cita (`/cita/{n}`). Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
+servicio es a domicilio, y tu cita (`/cita/{n}`). Versión: 24 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 Algunos servicios de Auto se hacen **donde está tu carro**, no en el taller. El negocio va a ti: en el Booking dices dónde está, eliges una franja
@@ -34,6 +34,7 @@ de 2 horas y sigues la cita hasta que termina.
 | Caso | Qué pasa |
 |---|---|
 | La dirección queda fuera de la zona del negocio | Lo sabes en el primer paso, al elegirla: la guardada sale marcada y apagada; la nueva muestra «Queda fuera de la zona *del negocio*» bajo la dirección y la barra dice «Esa dirección queda fuera de la zona *del negocio*». No deja seguir. Elige otra dirección u otro negocio. Lo mismo en el pre-estimado. |
+| El negocio todavía no puso su punto en el mapa | Su servicio a domicilio dice «Todavía no atiende a domicilio»: no se reserva ni se pide pre-estimado. Puedes llamarlo o ir al negocio. No quiere decir que tu dirección quede fuera de su zona. |
 | El negocio cambió su zona entre que elegiste y enviaste | Al enviar se vuelve a mirar: si ya no llega, dice «Queda fuera de la zona *del negocio*» y no se cobra ni se reserva nada. |
 | La dirección no existe o el pin quedó lejos de ella | Te lo dice; corrige la calle o mueve el pin hasta donde está el carro (hasta la distancia que permite la pantalla). |
 | No dices dónde está el carro | No deja enviar: «Dinos dónde está tu carro». |
@@ -88,6 +89,7 @@ window and follow the appointment until it is done.
 | Case | What happens |
 |---|---|
 | The address is outside the business's area | You know at the first step, when you pick it: a saved one is marked and greyed out; a new one shows «It is outside *the business's* service area» under the address and the bar says «That address is outside *the business's* area». It will not let you go on. Pick another address or business. The same in the pre-estimate. |
+| The business has not put its point on the map yet | Its home service says “No home service yet”: it cannot be booked and there is no pre-estimate. You can call or go to the business. It does not mean your address is outside its area. |
 | The business changed its area between picking and sending | It is checked again when you send: if they no longer reach you, it says «It is outside *the business's* service area» and nothing is charged or booked. |
 | The address does not exist or the pin is far from it | It tells you; fix the street or move the pin to where the car is (within the distance the screen allows). |
 | You do not say where the car is | It will not let you send: «Tell us where your car is». |

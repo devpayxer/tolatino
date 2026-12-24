@@ -26,7 +26,7 @@ const usd = (c: number) => `$${(c / 100).toFixed(2)}`; /* dinero fijo: super adm
 const CIU = (col: string, i = 1) => `(cardinality($${i}::text[]) = 0 or ${col} = any($${i}::text[]))`;
 
 /* ── Cupos y venta de una fecha (la ficha del Super Admin) ── */
-export type CupoFila = { kind: "tipo" | "mesa" | "dia" | "rsvp"; ref: string | null; nombre: Bi; cantidad: number; vendidos: number; apartados: number; ajuste: { n: number; motivo: string; at: string } | null };
+export type CupoFila = { kind: "tipo" | "mesa" | "dia" | "rsvp"; ref: string | null; nombre: Bi; cantidad: number; libre: boolean; vendidos: number; apartados: number; ajuste: { n: number; motivo: string; at: string } | null };
 export type CuposFecha = { rsvp: boolean; fecha: string; dia: string; h0: number; empezo: boolean; tz: string; ventaHasta: string; ventaHastaH: string; corte: "start" | "doors" | "day_before"; extendida: string | null;
   extender: ("doors" | "start")[]; filas: CupoFila[] };
 export async function cuposFecha(s: Staff, eventoId: string, fechaId: string | null): Promise<CuposFecha | null> {
@@ -41,7 +41,7 @@ export async function cuposFecha(s: Staff, eventoId: string, fechaId: string | n
       where d.event_id = $1::bigint and ($2::bigint is null or d.id = $2::bigint) and d.status = 'scheduled' and e.entry in ('tickets', 'rsvp') and ${CIU("d.city_id", 3)}
       order by (d.starts_at < now()), d.starts_at limit 1`, [eventoId, fechaId, s.cities])).rows[0];
   if (!d) return null;
-  const F = (await db().query<CupoFila & { at: string | null; an: number | null; am: string | null }>(
+  const F = (await db().query<Omit<CupoFila, "libre"> & { at: string | null; an: number | null; am: string | null }>(
     `select 'tipo' as kind, t.id::text as ref, t.name as nombre, s.quantity as cantidad, s.sold_n as vendidos, s.held_n as apartados, o.quantity as an, o.reason as am, o.at::text as at, t.sort as k
        from ticket_stock s join ticket_types t on t.id = s.ticket_type_id
        left join lateral (select x.quantity, x.reason, x.at from event_stock_overrides x where x.event_date_id = s.event_date_id and x.kind = 'tipo' and x.ref_id = t.id order by x.id desc limit 1) o on true
@@ -70,7 +70,8 @@ export async function cuposFecha(s: Staff, eventoId: string, fechaId: string | n
   // Solo se ofrece extender hacia más tarde que el cierre de ahora (lo calcula la base).
   return { rsvp: d.entry === "rsvp", fecha: d.id, dia: d.dia, h0: d.h0, empezo: d.empezo, tz: d.tz, ventaHasta: d.hasta, ventaHastaH: d.hastaH, corte: d.corte, extendida: d.ext,
     extender: d.entry === "rsvp" ? [] : [...(d.pm ? (["doors"] as const) : []), ...(d.im ? (["start"] as const) : [])],
-    filas: F.map((x) => ({ kind: x.kind, ref: x.ref, nombre: x.nombre, cantidad: x.cantidad, vendidos: x.vendidos, apartados: x.apartados, ajuste: x.an != null ? { n: x.an, motivo: x.am ?? "", at: x.at ?? "" } : null })) };
+    // 0 = sin límite solo en el aforo del día y en el cupo del RSVP (0111, 0107): un tipo de boleto o una mesa en 0 sí está agotado.
+    filas: F.map((x) => ({ kind: x.kind, ref: x.ref, libre: (x.kind === "dia" || x.kind === "rsvp") && x.cantidad === 0, nombre: x.nombre, cantidad: x.cantidad, vendidos: x.vendidos, apartados: x.apartados, ajuste: x.an != null ? { n: x.an, motivo: x.am ?? "", at: x.at ?? "" } : null })) };
 }
 
 type FechaAdm = { fid: string; eid: string; city: string; biz: string; title: Bi; dia: string; h0: number; empezo: boolean; st: string; est: string };
@@ -123,12 +124,14 @@ export async function ajustarCupo(s: Staff, fechaId: string, kind: "tipo" | "mes
            from ${T.t} s where s.event_date_id = $1::bigint ${T.k ? `and s.${T.k} = $2::bigint` : "and $2::text is null"} for update`, [fechaId, kind === "dia" ? null : ref])).rows[0];
       if (!x) return no("Ese cupo no existe en esa fecha.");
       if (n === x.q) return no("Ya tiene ese cupo.");
+      // 23 dic (ADM-15) · En el aforo del día, 0 es «sin límite» (0111): no hay de dónde bajar. En lo demás, y en cualquier otro número, no baja de lo usado.
+      if (!(kind === "dia" && n === 0))
       if (n < x.usado) return no(`No baja de lo vendido y apartado: ${x.usado}.`);
       await c.query(`insert into event_stock_overrides (event_id, event_date_id, city_id, kind, ref_id, quantity, before_qty, reason, by_user) values ($1::bigint, $2::bigint, $3, $4, $5::bigint, $6, $7, $8, $9)`,
         [f.eid, fechaId, f.city, kind, kind === "dia" ? null : ref, n, x.q, m, s.id]);
       // El trigger evt_cupo_admin pone el último ajuste; el check de la tabla rechaza si no alcanza para lo vendido.
       await c.query(`update ${T.t} set ${T.q} = ${T.q}, updated_at = now() where event_date_id = $1::bigint ${T.k ? `and ${T.k} = $2::bigint` : "and $2::text is null"}`, [fechaId, kind === "dia" ? null : ref]);
-      const que = `${x.nombre?.es ?? "Aforo del día"}: cupo de ${x.q} a ${n}`, queEn = `${x.nombre?.en || x.nombre?.es || "Day capacity"}: capacity from ${x.q} to ${n}`;
+      const que = `${x.nombre?.es ?? "Aforo del día"}: cupo de ${kind === "dia" && !x.q ? "sin límite" : x.q} a ${kind === "dia" && !n ? "sin límite" : n}`, queEn = `${x.nombre?.en || x.nombre?.es || "Day capacity"}: capacity from ${kind === "dia" && !x.q ? "no limit" : x.q} to ${kind === "dia" && !n ? "no limit" : n}`;
       await c.query(`insert into event_changes (event_id, event_date_id, city_id, kind, before, after, reason_key, note, by_user, by_kind) values ($1::bigint, $2::bigint, $3, 'capacity_adjusted', $4, $5, 'admin', $6, $7, 'admin')`,
         [f.eid, fechaId, f.city, JSON.stringify({ cupo: x.q }), JSON.stringify({ cupo: n, que: { es: que, en: queEn } }), m, s.id]);
       await auditar(c, { actor: s.id, action: "evento.cupo.ajustar", targetKind: "event", targetId: f.eid, city: f.city, before: { [x.nombre?.es ?? "Aforo del día"]: x.q }, after: { [x.nombre?.es ?? "Aforo del día"]: n, fecha: f.dia }, reason: m });

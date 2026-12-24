@@ -22,19 +22,21 @@ Hoy («Ayuda que espera tu respuesta») y el detalle de la cita, Super Admin ›
   revisión a To'Latino»). Resuelve con un mensaje y, si hace falta, devuelve el depósito a la tarjeta (solo quien aprueba
   dinero en Transacciones).
 - **Transacciones › Citas** muestra cada cita con su servicio, total, depósito, estado del cobro, lo devuelto y la
-  comisión de To'Latino (8 % sobre el depósito).
+  comisión de To'Latino (8 % sobre lo cobrado en la app, sin el impuesto).
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
 | La cita todavía no pasa (y no es uno de los dos casos de abajo) | «La ayuda se pide cuando la cita ya pasó.» |
 | Pasaron más de 7 días | «La ayuda con una cita se pide hasta 7 días después.» |
-| Cita cancelada, vencida o no llegó, con depósito | Solo se puede preguntar por el depósito u otra cosa. |
+| Cita cancelada o vencida, con depósito | Solo se puede preguntar por el depósito u otra cosa. |
+| Marcaron que no llegaste | Durante 24 horas, **Sí fui** (ver `tu-cita.md`). Después, con o sin depósito, puedes pedir ayuda y contar qué pasó. |
 | Cita cancelada sin depósito | No hay ayuda (no hubo cita ni cobro): Mensaje o Llamar. |
-| El negocio no contestó, no pudo o la otra hora no se aceptó | No hay que pedir nada: lo retenido se suelta y, si ya se había cobrado, vuelve completo a la misma tarjeta. Un solo aviso le dice a cada parte qué pasó con el dinero. Con una disputa abierta en el banco, se espera a que se cierre. |
+| El negocio no contestó, no pudo o la otra hora no se aceptó | No hay que pedir nada: lo retenido se suelta y, si ya se había cobrado, vuelve completo a la misma tarjeta. Un solo aviso le dice a cada parte qué pasó con el dinero. Con una disputa abierta en el banco, se espera a que se cierre; si el banco ya te lo devolvió, no vuelve otra vez. |
 | Auto y Hogar: la cita está en marcha (van en camino, están en tu casa o tu carro está en el taller) | Se puede pedir ayuda. Todavía no se devuelve dinero: si el negocio (o To'Latino) acepta una rebaja, queda **acordada** y se aplica sola al cerrar la cita. Se cobra menos y, si ya pagaste más que el total rebajado, la diferencia vuelve a tu tarjeta. |
 | Había una rebaja acordada y la cita se canceló o no se dio | Lo acordado ya no vale: se aplica la regla de la cancelación. |
 | Llegaste al local y no te atendieron | Desde 30 minutos después de tu hora (To'Latino puede ajustar ese número), si el negocio no empezó tu cita: **No me atendieron**. Si el negocio lo acepta, o no contesta en su plazo, la cita queda cancelada y vuelve a tu tarjeta todo lo que pagaste en la app. Mientras no te conteste, el negocio no puede empezar la cita, cerrarla ni cambiarle la hora. Si dice que sí te atendió, te avisamos y te decimos hasta cuándo pedir que To'Latino la revise. No aplica a citas a domicilio. |
+| Disputaste el cobro con tu banco | Mientras tu banco lo revisa, aquí no se devuelve nada: la página de tu cita lo dice. Cuando la cierre, se mira si todavía te toca algo. Si tu banco ya te lo devolvió, la página lo dice y no hay que pedir nada más. Igual puedes usar la ayuda para contar qué pasó. |
 | Ya hay una solicitud | La página muestra su estado; una por cita. Si la abriste antes de que la cita terminara, después la puedes **ampliar una vez** (motivo, texto, monto y fotos nuevas), hasta 7 días después. Se guardan las dos versiones y el plazo del negocio vuelve a contar. |
 | Más de 5 solicitudes en 24 horas (To’Latino puede ajustar ese número; un reporte de seguridad nunca se frena) | «Abriste muchas solicitudes hoy. Prueba mañana.» |
 | El negocio acepta una devolución sin depósito pagado | Se arregla en el local; la persona lo ve así. |
@@ -45,6 +47,14 @@ Hoy («Ayuda que espera tu respuesta») y el detalle de la cita, Super Admin ›
 | Stripe no puede devolver nada | La respuesta no se guarda; se puede intentar de nuevo (lo que ya se devolvió de esa solicitud no sale otra vez). |
 | Stripe devuelve una parte y otra no (el depósito y el estimado van en cobros distintos) | La respuesta se queda (no se vuelve a abrir: ya salió dinero). La persona ve lo que de verdad le devolvimos (lo que salió y lo que va en camino); el negocio lee cuánto salió y cuánto no, y lo que falta lo arregla en el local. |
 | Stripe no contesta al devolver | La respuesta se queda y la devolución va **en camino**: se termina sola en unos minutos y la solicitud suma lo devuelto una vez. No la repitas. |
+
+## La garantía del trabajo (Hogar y Auto)
+Si el trabajo que te hicieron tiene garantía, puedes reclamarla desde **Ayuda con la cita** (o tocando la garantía en **Mi casa**) hasta su último día, en la hora de la ciudad de la cita. La pantalla dice «En garantía hasta el …» y qué cubre y qué no.
+- Pasados los 7 días, la garantía es para un trabajo que **quedó mal o volvió a fallar**: pides que vuelvan sin cargo o solo avisas. El dinero de vuelta se pide dentro de los 7 días.
+- Si una solicitud de esa cita ya se cerró, la puedes reclamar otra vez mientras la garantía siga viva. Con una abierta, o con tu visita sin cargo pendiente, no.
+- El negocio ve que el caso es por garantía, con lo que cubre, y tiene el mismo plazo de siempre; si no se arreglan, To'Latino lo revisa.
+- Al vencer dice «La garantía venció el …».
+- ¿Cómo se cuenta? Desde el día en que se terminó el trabajo, los meses que daba el negocio al reservar (en Auto, los del taller). Un mes desde el 31 de enero termina el 28 de febrero. En Auto, las millas las revisa el taller.
 
 ## Preguntas frecuentes
 **¿Me devuelven todo lo que pagué?** A la tarjeta vuelve, como mucho, el depósito que pagaste en la app. Lo que pagaste en
@@ -73,14 +83,16 @@ con la cita.
 - **To'Latino** reviews within 48 hours if the business did not reply in time or if the client disagrees («Ask To'Latino to review»). It resolves with
   a message and, if needed, refunds the deposit to the card (only whoever approves money in Transactions).
 - **Transactions › Appointments** shows each appointment with its service, total, deposit, charge status, what was refunded and To'Latino's commission (8 % on
-  the deposit).
+  what was charged in the app, before tax).
 
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| You disputed the charge with your bank | While your bank reviews it, nothing is refunded here: and your booking page says so. Once it closes, we check whether anything is still due. If your bank already returned it, the page says that and there is nothing else to request. You can still use help to tell us what happened. |
 | The appointment has not happened yet (and it is not one of the two cases below) | «Help can be asked once the booking is over.» |
 | More than 7 days have passed | «Booking help can be asked up to 7 days after.» |
-| Appointment canceled, expired or no-show, with a deposit | You can only ask about the deposit or something else. |
+| Appointment canceled or expired, with a deposit | You can only ask about the deposit or something else. |
+| You were marked as a no-show | For 24 hours, **I was there** (see `tu-cita.md`). After that, with or without a deposit, you can ask for help and say what happened. |
 | Appointment canceled with no deposit | No help (there was no appointment or charge): Message or Call. |
 | The business did not reply, could not take it, or the new time was not accepted | Nothing to ask for: a hold is released and, if it had already been charged, it goes back in full to the same card. One notice tells each side what happened with the money. With a dispute open at the bank, it waits until it closes. |
 | Auto and Home: the appointment is under way (they are on the way, at your home, or your car is at the shop) | You can ask for help. No money is refunded yet: if the business (or To'Latino) accepts a reduction, it is **agreed** and applied by itself when the appointment closes. You are charged less and, if you already paid more than the reduced total, the difference goes back to your card. |
@@ -96,6 +108,14 @@ con la cita.
 | Stripe cannot refund anything | The reply is not saved; you can try again (what was already refunded for that request does not go out again). |
 | Stripe refunds one part and not another (the deposit and the estimate are separate charges) | The reply stays (it is not reopened: money already went out). The client sees what was really refunded (what went out and what is on its way); the business reads how much went out and how much did not, and settles the rest at the shop. |
 | Stripe does not answer a refund | The reply stays and the refund is **on its way**: it finishes by itself in a few minutes and the request adds what was refunded once. Do not repeat it. |
+
+### The work warranty (Home and Auto)
+If your job came with a warranty, you can claim it from **Appointment help** (or by tapping the warranty in **My home**) until its last day, in the time of the booking's city. The screen says “Under warranty until …” and what it covers and does not cover.
+- After 7 days, the warranty is for work that **was not fixed or failed again**: you ask them to come back at no charge or just let them know. Money back is asked within the 7 days.
+- If a request for that booking was already closed, you can claim again while the warranty is alive. Not with an open one, or with your free visit still pending.
+- The business sees the case is under warranty, with what it covers, and has the usual time to reply; if you cannot settle it, To'Latino reviews it.
+- Once over it says “The warranty ended on …”.
+- How is it counted? From the day the job was finished, the months the business offered when you booked (for Auto, the shop's). One month from January 31 ends on February 28. For Auto, the shop checks the mileage.
 
 ### FAQ
 **Do I get back everything I paid?** At most, the deposit you paid in the app goes back to the card. What you paid at the business, the business refunds at

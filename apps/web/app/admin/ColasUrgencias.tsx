@@ -7,16 +7,19 @@ import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } fro
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { UrgAdminFila } from "@/lib/admin-urgencias";
+import type { CaidasAdmin } from "@/lib/urgencia-reclamo";
 import { useAncho } from "./Colas";
 import { useE2 } from "./idioma-admin";
+import { horaLugar } from "@/lib/hora-admin";
 import { fechaConSigla } from "@/lib/zona";
+import { useCaidas } from "./UrgenciasCaidas";
 
 const SUBS = (E2: (es: string, en: string) => string): [string, string][] => [["NEG-AUTO-34", E2("Grúas", "Towing")], ["NEG-AUTO-35", E2("Auxilio en carretera", "Roadside assistance")], ["NEG-AUTO-33", E2("Cerrajero", "Locksmith")]];
-const cuando = (iso: string, en: boolean, tz: string) => fechaConSigla(iso, !en, tz, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const cuando = (iso: string, en: boolean, tz: string) => horaLugar(iso, en, tz);
 
-export function UrgenciasAdmin({ filas, sigue, nombres, sub, nadie }: { filas: UrgAdminFila[]; sigue: string | null; nombres: Record<string, string>; sub: string | null; nadie: boolean }) {
+export function UrgenciasAdmin({ filas, sigue, nombres, sub, nadie, caidas }: { filas: UrgAdminFila[]; sigue: string | null; nombres: Record<string, string>; sub: string | null; nadie: boolean; caidas: CaidasAdmin | null }) {
   const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
-  const [sel, setSel] = useState<string | null>(null);
+  const [sel, setSel] = useState<string | null>(null), revisar = useCaidas(caidas, nombres);
   const ciu = (id: string) => nombres[id] ?? id.toUpperCase();
   const url = (p: { sub?: string | null; nadie?: boolean; despues?: string }) => { const u = new URLSearchParams(); const s2 = p.sub === undefined ? sub : p.sub, n = p.nadie ?? nadie;
     if (s2) u.set("sub", s2); if (n) u.set("nadie", "1"); if (p.despues) u.set("despues", p.despues); return `/admin/colas/urgencias${u.size ? `?${u}` : ""}`; };
@@ -36,6 +39,8 @@ export function UrgenciasAdmin({ filas, sigue, nombres, sub, nadie }: { filas: U
       f.negocios.length ? { type: "rows", k: E2(`LA RECIBIERON ${f.negocios.length} NEGOCIOS`, `${f.negocios.length} BUSINESSES GOT IT`), items: f.negocios.map((n, i): Fila => ({ key: `n${i}`, icon: "store", t: n, chev: false })) }
         : { type: "empty", icon: "store", t: E2("Sin negocios", "No businesses"), s: E2("Esta urgencia no llegó a ningún negocio.", "This emergency reached no business.") },
     ];
+    const PQ = { cancelled: E2("La canceló", "Cancelled it"), late: E2("No llegó a su hora", "Did not arrive on time"), not_there: E2("Dijo que llegó; la persona dice que no", "Marked arrived; the person says no"), address: E2("Dijo que la dirección está mal", "Said the address is wrong") };
+    if (f.fallaron.length) B.push({ type: "rows", k: E2(`LA DEJARON · VA EN LA SALIDA ${f.salidas}`, `DROPPED BY · ON ROUND ${f.salidas}`), items: f.fallaron.map((x, i): Fila => ({ key: `f${i}`, icon: "close", t: x.nombre, s: PQ[x.porque], chev: false })) });
     if (f.st === "nadie" && !f.suyo) B.push({ type: "note", tone: "warn", icon: "warning", t: E2("Nadie la tomó a tiempo. A la persona ya se le dijo que no se cobró nada y que puede mandarla otra vez o llamar directo; revisa por qué ninguno de estos negocios respondió.", "Nobody took it in time. The person was already told nothing was charged and that they can send it again or call one directly; check why none of these businesses replied.") });
     if (f.suyo) B.push({ type: "note", tone: "info", icon: "lock", t: E2("Esta urgencia es tuya o va a un negocio tuyo: la revisa otra persona del equipo.", "This emergency is yours or goes to a business of yours: another team member reviews it.") });
     B.push(aviso);
@@ -51,6 +56,7 @@ export function UrgenciasAdmin({ filas, sigue, nombres, sub, nadie }: { filas: U
     s: [subN(x.sub), ciu(x.ciudad), minT(x), E2(`${x.negocios.length} ${x.negocios.length === 1 ? "negocio" : "negocios"}`, `${x.negocios.length} ${x.negocios.length === 1 ? "business" : "businesses"}`), cuando(x.at, en, x.tz)].join(" · "),
     tag: x.suyo ? E2("TUYA", "YOURS") : ST[x.st].t, tone: x.suyo ? "neutral" : ST[x.st].tone, onClick: () => setSel(x.id) })) }
     : { type: "empty", icon: "truck", t: E2("Nada por aquí", "Nothing here"), s: E2("Cuando alguien pida auxilio en carretera, aparece aquí.", "When someone asks for roadside help, it shows here.") });
+  if (revisar.length) B.splice(1, 0, ...revisar, { type: "group", k: E2("URGENCIAS DE AUTO", "AUTO EMERGENCIES") });
   if (sigue) B.push({ type: "acts", items: [{ l: E2("Ver más", "See more"), v: "secondary", onClick: () => router.push(url({ despues: sigue })) }] });
   B.push(aviso);
   return <PanelBloques bloques={B} h1={desk ? 26 : 22} />;

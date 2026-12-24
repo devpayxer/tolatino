@@ -80,7 +80,7 @@ const CASOS = {
     // La cuenta se activa con esa pantalla abierta: no se cobra a escondidas, se le dice y aparece dónde poner la tarjeta.
     await conectar(C, p, id); const antes = sql(`select count(*) from operations where business_id = '${id}'`);
     await cli.locator('[data-screen-label="Booking · barra"]').getByRole('button', { name: /Enviar solicitud|Confirmar/ }).click();
-    await cli.getByText(/ahora pide un pago con tarjeta/).first().waitFor({ timeout: 15000 }); await cli.locator('[data-screen-label="Booking · método de pago"]').first().waitFor({ timeout: 15000 });
+    await cli.getByText(/Algo cambió mientras reservabas: el depósito ahora es \$10\. No se reservó ni se cobró nada/).first().waitFor({ timeout: 15000 }); await cli.locator('[data-screen-label="Booking · método de pago"]').first().waitFor({ timeout: 15000 });
     C.ok(sql(`select count(*) from operations where business_id = '${id}'`) === antes, 'activada a mitad de la reserva: lo dice, pide la tarjeta y no crea nada'); await C.foto(cli, '6-ahora-pide');
     C.ok(sql(`select 'deposit' = any(filter_values) from businesses where id = '${id}'`) === 't', 'el filtro «pide depósito» ya lo saca, solo');
     // Otra escritura del dueño, ya con la cuenta: el filtro se queda (lo recalcula la base con la sesión de la app, que no lee cuentas ajenas).

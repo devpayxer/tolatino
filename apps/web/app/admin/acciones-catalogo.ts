@@ -342,9 +342,10 @@ export async function limiteCambiar(key: string, valorTxt: string, motivo: strin
 }
 
 /* Sinónimo nuevo: «palabra → sinónimo1, sinónimo2». Sin acentos, en minúsculas. */
-export async function sinAgregar(texto: string): Promise<ResAdm> {
+export async function sinAgregar(texto: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const t = limpio(texto, 300), partes = t.split(/→|->|=>/);
+  const t = limpio(texto, 300), partes = t.split(/→|->|=>/), m = limpio(motivo, 300);
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   if (partes.length !== 2) return no(E2("Usa el formato palabra → sinónimos (ej.: pelado → corte, barberia).", "Use the format word → synonyms (e.g.: pelado → corte, barberia)."));
   const termino = sinAcento(partes[0]!).replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
   const destinos = [...new Set(partes[1]!.split(",").map((x) => sinAcento(x).replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim()).filter((x) => x.length >= 2 && x.length <= 40))].slice(0, 8);
@@ -354,7 +355,7 @@ export async function sinAgregar(texto: string): Promise<ResAdm> {
     for (const d of destinos) await c.query(
       `insert into synonyms (term, lang, target_kind, target, created_by, updated_at) values ($1, 'es', 'query', $2, $3, now())
        on conflict (term, lang, target_kind, target) do update set active = true, updated_at = now()`, [termino, d, s.id]);
-    await auditar(c, { actor: s.id, action: "catalogo.sinonimo.agregar", targetKind: "synonym", targetId: termino, before: { sinonimo: "—" }, after: { sinonimo: `${termino} → ${destinos.join(", ")}` }, reason: "Agregado desde Catálogo" });
+    await auditar(c, { actor: s.id, action: "catalogo.sinonimo.agregar", targetKind: "synonym", targetId: termino, before: { sinonimo: "—" }, after: { sinonimo: `${termino} → ${destinos.join(", ")}` }, reason: m });
     return null;
   }, E2("Buscar lo entiende en menos de un minuto.", "Search understands it in under a minute."));
 }

@@ -48,7 +48,7 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', KNJ = 'nj_prueba_
     await deshecho(async () => {
       await licencia();
       await q(`update items set svc_kind = 'visita' where id = $1`, [it.id]); // se pide un pre-estimado sin precio cerrado
-      const dir = async (estado, zip) => { const a = (await v1(`insert into user_addresses (user_id, street, zip, state) values ($1, 'Calle de prueba 1', $2, $3) returning id::text`, [cliente, zip, estado])).id;
+      const dir = async (estado, zip) => { const a = (await v1(`insert into user_addresses (user_id, street, zip, state, geo, geo_quality) values ($1, 'Calle de prueba 1', $2, $3, (select geo from businesses where id = $4), 'numero') returning id::text`, [cliente, zip, estado, HOG])).id;
         await q(`update user_homes set removed_at = now() where user_id = $1 and removed_at is null`, [cliente]);
         return { dir: a, casa: (await v1(`insert into user_homes (user_id, address_id, is_default) values ($1, $2, true) returning id::text`, [cliente, a])).id }; };
       const E = L('estado-cliente'), S = L('solicitudes'), NO = /estado de tu dirección/;

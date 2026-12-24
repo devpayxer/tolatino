@@ -63,7 +63,7 @@ Object.assign(K, cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cob
 Object.assign(DC, cargar('apps/web/lib/devolucion-consulta.ts', { './db': D, './cobros': cobros, './consulta-pasarela': K, './boletos-despues': BOS,
   './admin': { auditar: async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, after, reason) values ('staff', $1, $2, $3, $4, $5, $6)`, [a.actor, a.action, a.targetKind, a.targetId ?? null, JSON.stringify(a.after ?? null), a.reason ?? null]) } }));
 const tapar = (t) => ({ texto: String(t) });
-Object.assign(SE, cargar('apps/web/lib/soporte-equipo.ts', { './reportar': {}, './admin': { auditar: async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`,
+Object.assign(SE, cargar('apps/web/lib/soporte-equipo.ts', { './devolver-equipo': cargar('apps/web/lib/devolver-equipo.ts'), './reportar': {}, './admin': { auditar: async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`,
   [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, a.before === undefined ? null : JSON.stringify(a.before), a.after === undefined ? null : JSON.stringify(a.after), a.reason ?? null]) },
   './compa/tapar': { tapar }, './lecturas-equipo': { anotarLectura: async () => undefined, lecturasDe: async () => [] }, './db': D, './panel': { telefonoBonito: (x) => x }, './soporte': { NUM_TK: /^TK-\d{4,12}$/, avisarCaso: async () => undefined, horario: () => null, prometido: () => null },
   './soporte-comun': { TEMAS: {} }, './cobros': cobros }));
@@ -105,7 +105,7 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
 
   console.log('1 · Boletos: lo devuelto sale del libro');
   const pases = { pasesPronto: () => undefined };
-  const BO = cargar('apps/web/lib/boletos-despues.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': { cfgSql: () => '0', valores: async () => ({}) }, './cuenta': { normalizarTelefono: (x) => x }, './db': D,
+  const BO = cargar('apps/web/lib/boletos-despues.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': { cfgSql: () => '0', valores: async () => ({}) }, './cuenta': { normalizarTelefono: (x) => x }, './db': D,
     './evt-comun': { bi: (x) => x?.es ?? '', diaCorto: () => '', dinero: (c) => `$${(c / 100).toFixed(2)}`, hora: () => '', cuandoBi: () => ({ es: '', en: '' }) }, './pagos/pasarela': { pasarela: P }, './pases/pronto': pases, './cobros': cobros,
     './devolucion-consulta': DC, './consulta-pasarela': K, './dinero-alertas': alertas });
   Object.assign(BOS, BO);
@@ -176,7 +176,7 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
 
   console.log('3 · Ayuda de la cita: llave del caso y lo devuelto una vez');
   const XB = await datos('NEG-BELL');
-  const AY = cargar('apps/web/lib/ayuda-cita.ts', { './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './vista-equipo': { soloLectura: () => false }, './ayuda-acuerdo': REALES.acuerdo(D, cobros), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
+  const AY = cargar('apps/web/lib/ayuda-cita.ts', { './garantia-reclamo': REALES.garantia(D), './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './vista-equipo': { soloLectura: () => false }, './ayuda-acuerdo': REALES.acuerdo(D, cobros), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
     './ayuda': { escalarVencidas: async () => undefined }, './ayuda-estafa': { esEstafa: () => false, esReservada: () => false, pausarPorAyuda: async () => undefined }, './avisos': avisos });
   async function ayuda() {
     const c = await cobro(XB, 3000, { num: `C-${++NUM}`, kind: 'appointment', pkind: 'deposit' });
@@ -216,6 +216,18 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
     const r2 = await AY.responderAyudaCita(XB.b, k.num, { decision: 'ok', texto: 'Otra vez.', monto: '10', clave: crypto.randomUUID() }, XB.u, true, audCita('ay.no'));
     const h2 = await q1(`select status, refunded_cents::int as dev from help_requests where id = $1::bigint`, [k.h]);
     ok(r2.ok && h2.dev === 1000 && (await pago(k.p)).dev === 1000, 'responder otra vez (otro toque) usa la misma llave del caso, libre después del «no»: sale una vez');
+  }
+
+  // 24 dic · Tras un rechazo de verdad, el intento siguiente con la misma llave del caso manda OTRA a la pasarela (ella recuerda la de antes); sin respuesta, la misma.
+  for (const [que, monto] of [['el mismo monto', 1000], ['otro monto', 700]]) {
+    const k = await ayuda(), idem = `sop-q${k.h}-p${k.p}`, llaves = () => [...P.porLlave.keys()].filter((x) => x.startsWith(idem));
+    const anotar = async (n) => { const a = await D.tx((c) => cobros.anotarDevolucionPago(c, { paymentId: k.p, centavos: n, por: 'admin', actorId: XB.u, motivo: 'Prueba de la llave.', idem })); if (!a.ok) throw new Error(a.msg.es); return a.id; };
+    P.para = idem; P.plan = ['no', 'red', 'no'];
+    const una = await anotar(1000); await cobros.ejecutarDevolucionPago(una); ok(llaves().join() === idem, `${que}: el primer intento manda la llave de la fila`);
+    const dos = await anotar(monto), d1 = await cobros.ejecutarDevolucionPago(dos), mismo = await anotar(monto); ok(d1.enCamino && mismo === dos && llaves().join() === `${idem},${idem}-r1`, `${que}: tras el rechazo va otra llave; sin respuesta, no nace otra devolución (${llaves().length} llaves)`);
+    await cobros.ejecutarDevolucionPago(dos); ok(P.porLlave.get(`${idem}-r1`) === 2 && llaves().length === 2, `${que}: el reintento de la que quedó en duda manda la misma llave`);
+    const tres = await anotar(monto), d3 = await cobros.ejecutarDevolucionPago(tres), salidas = [...P.salio.keys()].filter((x) => x.startsWith(idem));
+    ok(d3.ok && salidas.join() === `${idem}-r2` && (await pago(k.p)).dev === monto, `${que}: con dos rechazos, la tercera llave; salió una vez y por su monto`);
   }
 
   console.log('4 · Soporte: la devolución en camino cierra la fila y el caso al terminar');
@@ -343,7 +355,7 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
   console.log('8 · Webhook charge.refund.updated (firmado)');
   process.env.STRIPE_WEBHOOK_SECRET = `whsec_prueba_${RUN}`;
   const stripe = cargar('apps/web/lib/pagos/stripe.ts');
-  const DI = cargar('apps/web/lib/disputas.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './avisos': avisos });
+  const DI = cargar('apps/web/lib/disputas.ts', { './cuenta-cita': cargar('apps/web/lib/cuenta-cita.ts'), './hora-admin': cargar('apps/web/lib/hora-admin.ts', { './zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) }), './db': D, './pagos/pasarela': { pasarela: P }, './avisos': avisos });
   class Resp { constructor(b, i) { this.body = b; this.status = i?.status ?? 200; } static json(j) { const r = new Resp(JSON.stringify(j)); r.j = j; return r; } }
   // 3 dic (0267) · La ruta solo verifica la firma; anotar, reclamar y aplicar viven en lib/stripe-eventos.ts (lo que se reprocesa lo prueba webhook9t).
   const EVS = cargar('apps/web/lib/stripe-eventos.ts', { '@/lib/db': D, '@/lib/disputas': DI, '@/lib/cobros': cobros, '@/lib/dinero-alertas': alertas });

@@ -53,6 +53,7 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
 | Quieres programar un Mandao, o repetir uno cada semana, con el borrado pedido | No se puede: «Tu cuenta se está borrando. Cancela el borrado en Mi cuenta para programar un Mandao.» Uno para «ahora» sí. |
 | Alguien iba a poner su dirección por el link de tu Mandao | Si la pone mientras tu cuenta se está borrando, ese Mandao se cancela sin cargo. |
 | Tenías un Mandao «cada semana» | Mientras tu cuenta se está borrando no se pide ni se cobra; si cancelas el borrado, la semana siguiente sale. Al cumplirse los 30 días se termina. |
+| Tenías una apelación abierta | Durante los 30 días se responde como siempre. Si llega el día y nadie la ha decidido, se cierra con la cuenta. |
 | Vuelves con tu número | Empiezas una cuenta nueva. |
 | Tenías otra cuenta que To'Latino juntó con esta | Lo que quedó en esa otra cuenta también se borra, a los mismos 30 días. Mientras tanto, si borras tu cuenta, ninguna de las dos se puede juntar con otra. |
 | Esa otra cuenta tenía otro número | Al juntarlas, To'Latino no guarda ese número (pudo pasar a otra persona). Los códigos de entrada que se mandaron a ese número se borran solos a los 7 días (nunca más de 30), así que cuando tu cuenta se borra ya no queda ninguno de antes. |
@@ -126,6 +127,7 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
 | You want to schedule a Mandao, or repeat one every week, with the deletion requested | You can't: "Your account is being deleted. Cancel the deletion in My account to schedule a Mandao." One for "now" works. |
 | Someone was going to add their address through your Mandao link | If they add it while your account is being deleted, that Mandao is cancelled at no charge. |
 | You had a weekly Mandao | While your account is being deleted it is not requested or charged; if you cancel the deletion, the following week goes out. When the 30 days are up it ends. |
+| You had an open appeal | During the 30 days it is answered as usual. If the day comes and no one has decided it, it closes with the account. |
 | You come back with your number | You start a new account. |
 | You had another account that To'Latino merged into this one | What stayed on that other account is deleted too, after the same 30 days. Meanwhile, if you delete your account, neither can be merged with another. |
 | That other account had another number | When merging, To'Latino does not keep that number (it may now belong to someone else). The sign-in codes sent to that number delete themselves after 7 days (never more than 30), so by the time your account is deleted none from before is left. |

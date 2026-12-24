@@ -72,7 +72,7 @@ for (const sg of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sg, () => process.e
     // En desarrollo la página tarda en hidratar: un toque antes de tiempo se pierde, se repite hasta que la hoja abre.
     for (let i = 0; i < 20 && !(await vis(m.getByText('Los talleres lo usan para el precio'))); i++) { await bk.getByRole('button', { name: /Agrega tu vehículo/ }).click().catch(() => undefined); await m.waitForTimeout(1500); }
     const hoja = m.locator('[role="dialog"]').last();
-    await clic(m.getByText('Honda', { exact: true })); await clic(m.getByText('Civic', { exact: true })); await clic(m.getByText('2020', { exact: true }));
+    await clic(m.getByText('Honda', { exact: true })); await clic(m.getByText('Civic', { exact: true })); await clic(m.getByText('2003', { exact: true }));
     await m.getByLabel(/^PLACA/).fill('abc-1234'); await m.getByLabel(/^VIN/).fill('1HGCM82633A00435');
     ok((await m.getByLabel(/^VIN/).inputValue()).length === 16, 'el campo VIN acepta 16 para probar el error');
     await clic(m.getByRole('button', { name: 'Guardar vehículo' }));

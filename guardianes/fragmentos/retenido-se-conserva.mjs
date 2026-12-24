@@ -34,6 +34,7 @@ export function retenidoSeConserva({ readFileSync, existsSync, falla, sinComent,
   if (!/s\.role = 'admin' and s\.status = 'active'/.test(ultimaFn("retencion_exigir_admin")) || !/s\.role = 'admin' and s\.status = 'active'/.test(ultimaFn("acceso_es_admin"))) no(M, "un Admin es uno activo de staff_members");
   if (!/datos_cifrados = null/.test(ultimaFn("retencion_levantar"))) no(M, "levantar vacía los datos guardados");
   if (!/create trigger media_retenida_no_vuelve_u before update on media for each row\s+when \(new\.status = 'visible' and old\.status is distinct from 'visible'\)/.test(sql) || !/create trigger media_retenida_no_vuelve_i before insert on media/.test(sql) || !/raise exception/.test(ultimaFn("media_retenida_no_vuelve"))) no(M, "una foto retenida no pasa a visible (disparador de media)");
+  if (!ultimaFn("appeals_antes").includes("(m.rev_llave is not null or retencion_de_foto(m.id))")) no(donde("appeals_antes"), "appeals_antes: la persona puede pedir otra revisión también de la que no tiene su copia de revisión");
   if (!/if retencion_espera\(old\.id\) then return null/.test(ultimaFn("media_retenida_purga"))) no(M, "una foto retenida no se vacía sin su copia aparte");
   if (!fn(`${L}/datos/purgar.ts`, "fotosDe").includes("not retencion_espera(x.id)") || !sinComent(`${L}/datos/purgar.ts`).includes("datosAntesDePurgar(c, cuenta)")) no(`${L}/datos/purgar.ts`, "la purga salta lo que espera su copia (fotosDe) y guarda antes los datos");
 
@@ -80,7 +81,7 @@ export function retenidoSeConserva({ readFileSync, existsSync, falla, sinComent,
   if (/MOTIVO_TEXTO\[(?!motivoVisible\(|real as MotivoRechazo\] : null;)/.test(sinComent(AP))) no(AP, "un texto para quien la subió pasa por motivoVisible");
   if (!/if \(tabla === "media" && typeof o\.rev_motivo === "string"\) \{\s*o\.rev_motivo = motivoVisible\(o\.rev_motivo\);\s*if \(o\.status === "removed" && [^\n]*o\.removed_note = `No se publicó: \$\{MOTIVO_TEXTO\[o\.rev_motivo as MotivoRechazo\]\.es\}\.`;/.test(sinComent(`${L}/datos/exportar.ts`))) no(`${L}/datos/exportar.ts`, "Mis datos dice el motivo que ve en la pantalla");
   const ap = sinComent(AP), fi = ap.slice(ap.indexOf("const FILAS"), ap.indexOf("const QUE_FOTO")).replace(/^\s*--.*$/gm, "");
-  if (!/puedeApelar: !ap && Date\.now\(\) </.test(ap) || !/vence, *fotoRev|vence,\s/.test(ap) || /retencion_\w+/.test(fi)) no(AP, "su aviso y su plazo son los de cualquier foto rechazada");
+  if (!/puedeApelar: !ap && (?:!x\.fin && )?Date\.now\(\) </.test(ap) || !/vence, *fotoRev|vence,\s/.test(ap) || /retencion_\w+/.test(fi)) no(AP, "su aviso y su plazo son los de cualquier foto rechazada");
   // (4b) Una rechazada no se sirve ni se pinta a quien la subió.
   const FP = `${L}/foto-propia.ts`, REV = `${W}/app/api/medios/revision/[id]/route.ts`, MOD = `${W}/app/(app)/cuenta/moderacion/Moderacion.tsx`, AV = `${W}/app/AvisoFoto.tsx`, VISOR = "/api/medios/revision/";
   for (const f of [FP, REV, MOD, AV]) if (!existsSync(f)) return no(f, "falta un archivo de lo que ve quien subió una foto rechazada");
@@ -109,6 +110,7 @@ export function retenidoSeConserva({ readFileSync, existsSync, falla, sinComent,
   const SIN = {
     [RUTA]: "la suya: sus reglas, abajo",
     [`${W}/app/api/datos/archivo/[id]/route.ts`]: "la exportación de datos: no es una foto",
+    [`${W}/app/entrar/suspendida/archivo/[id]/route.ts`]: "la misma exportación, con la cuenta suspendida: no es una foto",
     [`${W}/app/api/repartidor/documento/[id]/route.ts`]: "un papel del repartidor: sin fila en media; su subida pasa por la huella (8)",
     [`${W}/app/api/alcohol/ramp/[id]/route.ts`]: "una constancia: sin fila en media; su subida pasa por la huella (8)",
   };

@@ -43,3 +43,12 @@ export function cambioLegible(antes: unknown, despues: unknown, E2: EF): { antes
   };
   return { antes: uno(antes), despues: uno(despues) };
 }
+
+/* S-73 · Lo que escribió alguien de fuera del equipo (el motivo de un negocio, una nota, una frase) no sale en la auditoría que ve el equipo: su renglón dice quién, qué cambió y
+   cuándo. Lo que escribe el equipo (su motivo) sí. `quien`: audit_entries.actor_kind. */
+const ESCRITO = new Set(["texto", "motivo", "nota", "note", "frase", "mensaje", "respuesta", "comentario", "pregunta", "relato", "razon", "descripcion", "body"]);
+export function sinLoEscrito<T extends { before: unknown; after: unknown; reason: string | null }>(quien: string, x: T): T {
+  if (quien === "staff" || quien === "system") return x;
+  const quita = (v: unknown): unknown => Array.isArray(v) ? v.map(quita) : obj(v) ? Object.fromEntries(Object.entries(v).filter(([k]) => !ESCRITO.has(k)).map(([k, y]) => [k, quita(y)])) : v;
+  return { ...x, before: quita(x.before), after: quita(x.after), reason: null };
+}

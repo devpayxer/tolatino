@@ -153,11 +153,13 @@ const mediaDe = async (c: PoolClient, id: string) => (await c.query<{ media: str
 /* Las que siguen abiertas (las que esa persona no puede decidir) esperan a otro Admin en el mismo caso; las de lo levantado, su cola de siempre. */
 const apelacionesAbiertas = async (c: PoolClient, M: string[]) => (await c.query<{ id: string; media: string; ciudad: string | null }>(`select id::text, target_id as media, city_id as ciudad from appeals where target_kind = 'media' and target_id = any($1::text[]) and status = 'open'`, [M])).rows;
 /* Después de cerrar el caso (la cola admite uno abierto): lo llama la acción. */
-export async function seguirApelaciones(c: PoolClient, M: string[], levantada: boolean): Promise<void> {
-  for (const a of await apelacionesAbiertas(c, M)) {
+export async function seguirApelaciones(c: PoolClient, M: string[], levantada: boolean): Promise<number> {
+  const A = await apelacionesAbiertas(c, M);
+  for (const a of A) {
     if (levantada) await c.query(`insert into queue_items (queue, subject_kind, subject_id, city_id, priority) values ('apel', 'appeal', $1, coalesce($2, 'hzl'), 'normal') on conflict (queue, subject_kind, subject_id) where status = 'open' do nothing`, [a.id, a.ciudad]);
     else await c.query(`select retencion_reabrir($1::uuid)`, [a.media]);
   }
+  return A.length;
 }
 export async function confirmarRetencion(c: PoolClient, staffId: string, id: string): Promise<{ retenidas: Retenida[]; medias: string[]; apelaciones: ApelacionCerrada[] } | null> {
   await ponerAcceso(c, { equipo: staffId });

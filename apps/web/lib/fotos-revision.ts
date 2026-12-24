@@ -11,6 +11,7 @@ import { segundaOpinion, type ResultadoSegunda } from "./fotos-segunda-opinion";
 import { candadoCopia, llaveRevision, sacarCopiaRevision, sirveLoPublico } from "./fotos-revision-copia";
 import { borrarObjeto, guardarObjeto, leerObjeto, mediosListos, tamanoObjeto } from "./medios";
 import { reglasMod } from "./moderacion";
+import { MOTIVO_VOLVIO } from "./motivos-plantilla";
 import { revisarImagen } from "./moderacion-img";
 import { candadoRetencion, conservar, contenidoRetenido, fotoRetenida } from "./retencion-legal";
 import { COL_DE, valoresDe, type DeDonde } from "./foto-propia";
@@ -265,6 +266,11 @@ async function filaRev(c: Q, id: string, bloquear = false): Promise<Fila | null>
 const recontar = (c: Q, negocios: string[]) => negocios.length ? c.query(
   `update business_stats_cache s set photo_count = (select count(*) from media where owner_kind = 'business' and owner_id = s.business_id and status = 'visible'), updated_at = now()
     where s.business_id = any($1::text[])`, [negocios]) : Promise.resolve();
+/* 23 dic (ADM-4) · Quien había pedido la revisión de esta foto ya la tiene publicada por otro camino (Medios marcados o la segunda opinión): su pedido abierto se cierra a su favor
+   en la misma transacción. Quien publica avisa (foto_aprobada / foto_vuelve). */
+async function cerrarPedidoDeRevision(c: Q, mediaId: string, staffId: string | null) {
+  await (await import("./apelaciones")).cerrarApelacionesDe(c as PoolClient, "media", [mediaId], staffId, MOTIVO_VOLVIO.es);
+}
 async function aVisible(c: Q, f: Fila, v: Omit<Veredicto, "mediaId" | "sha" | "uploader">): Promise<void> {
   // F3 · Una de destino «privado» vuelve a SU llave privada (privado/o/), nunca a n/: sigue sin dirección pública.
   const p = f.private ? DE_URL_PRIVADA.exec(f.url) : null;
@@ -362,6 +368,7 @@ export async function revisarRetenida(id: string, R?: ReglasFotos): Promise<"pub
       for (const v of vs.slice(0, -1)) await anotarVeredicto(c, v);
       const fin = vs[vs.length - 1]!;
       await aVisible(c, g, { capa: fin.capa, decision: "publicar", puntaje: fin.puntaje, motivo: fin.motivo ?? null, modelo: fin.modelo, costo: fin.costo, tokens: fin.tokens, ms: fin.ms });
+      await cerrarPedidoDeRevision(c, f.id, null);
       return true;
     });
     if (ok) await despuesDePublicar(f);
@@ -547,7 +554,7 @@ async function quitarDeLoPublico(f: Pick<Fila, "url" | "w">, hechos: number[] | 
 /* ── Una persona del equipo decide la apelación de una foto de la revisión (lib/apelaciones.ts decidirApelacion, dentro de su transacción).
    lifted → se publica (memoria de contenido: si la vuelve a subir, entra directo); upheld → queda rechazada (memoria: se rechaza para cualquiera).
    Devuelve false si la foto no es de la revisión automática (la apelación sigue por el camino de antes). ── */
-export async function decidirFotoPorPersona(c: Q, mediaId: string, staffId: string, accion: "lifted" | "upheld", motivo: string): Promise<boolean> {
+export async function decidirFotoPorPersona(c: Q, mediaId: string, staffId: string, accion: "lifted" | "upheld", motivo: string, enApelacion = false): Promise<boolean> {
   const f = await filaRev(c, mediaId, true);
   if (!f) return false;
   if (accion === "lifted") await aVisible(c, f, { capa: "persona", decision: "publicar", motivo: null, staffId });
@@ -556,6 +563,8 @@ export async function decidirFotoPorPersona(c: Q, mediaId: string, staffId: stri
     const real = f.rev_motivo === "reglas" ? await motivoDelEquipo(c, f.id) : f.rev_motivo;
     await aRechazada(c, f, { capa: "persona", decision: "rechazar", motivo: real && real in MOTIVO_TEXTO ? (real as Motivo) : "reglas", staffId }, `Se mantiene: ${motivo}`);
   }
+  // Decidida desde Medios marcados (no desde su apelación, que la cierra decidirApelacion).
+  if (accion === "lifted" && !enApelacion) await cerrarPedidoDeRevision(c, mediaId, staffId);
   return true;
 }
 /* S-47 · Por qué se rechazó, para el equipo: el último rechazo del libro (los de protección de menores se ven en su caso, no aquí). */

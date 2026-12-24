@@ -2,19 +2,20 @@
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { db } from "@/lib/db";
 import { entradaLugar, lugarDe, type EntradaLugar } from "@/lib/lugar-auto";
+import { vistoEm, type PrecioCambio } from "@/lib/urgencia-ronda";
 import { EMER_AUTO, candidatosEm, paraLlamarEm, pedirEm, rubroEm, type EmIn, type ParaLlamar } from "@/lib/solicitudes";
 
 /* Pedir ayuda de emergencia: a todos los Pro 24/7 que hacen ese trabajo y llegan a tu casa (Hogar) o a donde está tu carro (Auto, con el lugar,
-   el vehículo y el destino del remolque). No se cobra nada al pedir. El servidor valida cada campo (lib/solicitudes.ts pedirEm). */
+   el vehículo y el destino del remolque). No se cobra nada al pedir. Si la salida subió desde que la persona la vio, no se manda: vuelve `precio` con el rango de ahora. El servidor valida cada campo (lib/solicitudes.ts pedirEm). */
 type Bi = { es: string; en: string };
-export async function pedirEmergencia(f: EmIn): Promise<{ ok: true; numero: string } | { ok: false; msg: Bi; llamar?: ParaLlamar[] }> {
+export async function pedirEmergencia(f: EmIn): Promise<{ ok: true; numero: string } | { ok: false; msg: Bi; llamar?: ParaLlamar[]; precio?: PrecioCambio }> {
   if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
   const u = await yo();
   if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
   const x = (f && typeof f === "object" ? f : {}) as Partial<EmIn>;
   const ek = String(x.ek ?? ""), lugar = entradaLugar(x.lugar);
   const r = await pedirEm(u.id, { ek, nota: typeof x.nota === "string" ? x.nota : "", acceso: typeof x.acceso === "string" ? x.acceso : "",
-    fotos: Array.isArray(x.fotos) ? x.fotos.map(String) : [], clave: String(x.clave ?? ""), lugar, veh: typeof x.veh === "string" ? x.veh : null, dest: typeof x.dest === "string" ? x.dest : null });
+    fotos: Array.isArray(x.fotos) ? x.fotos.map(String) : [], resp: Array.isArray(x.resp) ? x.resp.slice(0, 3).map(String) : [], clave: String(x.clave ?? ""), lugar, veh: typeof x.veh === "string" ? x.veh : null, dest: typeof x.dest === "string" ? x.dest : null, visto: vistoEm(x.visto) });
   if (r.ok || !r.directo) return r;
   // H-1b · No salió (nadie Pro llega o el tope del día): a quién llamar, con el mismo lugar que se pidió.
   return { ok: false, msg: r.msg, llamar: await llamarA(u.id, ek, lugar) };

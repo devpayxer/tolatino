@@ -280,11 +280,16 @@ const AYUDA = { appointment: (x) => `/cita/${x}/ayuda`, order: (x) => `/pedido/$
   const pa = await como(ADM, 1360);
   await pa.goto(B + '/admin/compa?tab=conv&canal=app'); await pa.getByText('CANAL').first().waitFor();
   ok(/DÓNDE/.test(await texto(pa)) && /RESULTADO/.test(await texto(pa)) && /CANAL/.test(await texto(pa)), 'chips DÓNDE · RESULTADO · CANAL y la búsqueda por CP-');
+  // S-73 · Sin un caso abierto de esta conversación: las cifras, sin el hilo. Con su caso de Soporte abierto, el hilo.
+  await pa.goto(B + `/admin/compa?cp=${cpR}`); await pa.getByText('QUIÉN LA LEYÓ').waitFor();
+  if (sql(`select count(*) from support_cases k join compa_conversations c on k.id = c.support_case_id or k.compa_conversation_id = c.id where c.number = '${cpR}' and k.status in ('new', 'in_progress', 'waiting', 'reopened')`) === '0')
+    ok(!(await pa.content()).includes('¿cómo reservo una mesa?') && (await texto(pa)).includes('El hilo se lee solo con un caso abierto'), 'sin caso abierto: el texto no llega a la página');
+  sql(`insert into support_cases (number, user_id, city_id, topic, origin, sla_due_at, compa_conversation_id) select 'TK-' || (90000000 + floor(random() * 9999999))::bigint, c.user_id, c.city_id, 'tecnico', 'compa', now() + interval '1 day', c.id from compa_conversations c where c.number = '${cpR}'`);
   const lecturas0 = +sql(`select count(*) from compa_reads where conversation_id = (select id from compa_conversations where number = '${cpR}')`);
   await pa.goto(B + `/admin/compa?tab=conv&buscar=${cpR}`); await pa.getByText(cpR).first().click();
   await pa.waitForURL(new RegExp(`cp=${cpR}`)); await pa.getByText('QUIÉN LA LEYÓ').waitFor();
   const ta = await texto(pa);
-  ok(ta.includes('¿cómo reservo una mesa?') && /El equipo solo lee lo que el vecino habló con El Compa/.test(ta) && /Hoja de ayuda/.test(ta) && ta.includes(sql(`select b.name from operations o join businesses b on b.id = o.business_id where o.number = '${fc.num}'`)), 'la ficha: QUIÉN · NEGOCIO · DÓNDE, el hilo y la nota del equipo'); // 9b-1 · el negocio de ESA cita
+  ok(ta.includes('¿cómo reservo una mesa?') && /El equipo solo lee lo que el vecino habló con El Compa cuando hay un caso abierto/.test(ta) && /Hoja de ayuda/.test(ta) && ta.includes(sql(`select b.name from operations o join businesses b on b.id = o.business_id where o.number = '${fc.num}'`)), 'la ficha: QUIÉN · NEGOCIO · DÓNDE, el hilo y la nota del equipo'); // 9b-1 · el negocio de ESA cita
   ok(+sql(`select count(*) from compa_reads where conversation_id = (select id from compa_conversations where number = '${cpR}')`) === lecturas0 + 1 && sql(`select staff_id from compa_reads order by id desc limit 1`) === uid(ADM), 'la lectura quedó anotada (compa_reads) con quién la abrió');
   await pa.waitForTimeout(700); await pa.screenshot({ path: OUT + 'e7d-admin-ficha-1360.png', fullPage: true });
   const pa3 = await como(ADM); await pa3.goto(B + `/admin/compa?cp=${cpR}`); await pa3.getByText('QUIÉN LA LEYÓ').waitFor(); await pa3.waitForTimeout(700); await pa3.screenshot({ path: OUT + 'e7d-admin-ficha-390.png', fullPage: true });

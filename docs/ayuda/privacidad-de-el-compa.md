@@ -36,7 +36,7 @@ web. Versión: 23 nov 2026. Audiencia: vecino. Tema: cuenta._
 - **¿Adónde va lo que escribo?** El texto, con lo que reconocemos ya tapado y solo lo necesario, se procesa con un proveedor de IA (Anthropic) en
   EE. UU. para contestarte. To'Latino no lo usa para anuncios.
 - **¿Quién lee mis conversaciones con El Compa?** Las tuyas con El Compa de To'Latino solo las lee el equipo de To'Latino con permiso de El Compa
-  (Admin y Soporte), para revisar respuestas, y **cada vez que alguien abre una queda anotado** quién y cuándo; el negocio no las ve. Si le escribes
+  (Admin y Soporte), y solo cuando hay un caso abierto de esa conversación (por ejemplo, si pasaste a Soporte); **cada vez que alguien abre una queda anotado** quién y cuándo; el negocio no las ve. Si le escribes
   al WhatsApp, al SMS o a los Mensajes de un negocio y El Compa contesta en su nombre, el negocio (el dueño y quien lleva sus Mensajes) ve lo que
   escribiste y lo que El Compa contestó.
 - **¿Dónde lo veo en la app?** En la ayuda de cada operación y en Soporte (el enlace **Qué ve y quién lo lee**), y en Mi cuenta › Ajustes ›
@@ -91,7 +91,7 @@ web. Versión: 23 nov 2026. Audiencia: vecino. Tema: cuenta._
 - **Where does what I write go?** The text, with what we recognize already covered and only what is needed, is processed with an AI provider
   (Anthropic) in the U.S. to answer you. To'Latino does not use it for ads.
 - **Who reads my conversations with El Compa?** Your conversations with To'Latino's El Compa are read only by To'Latino staff with El Compa
-  permission (Admin and Support), to review replies, and **every time someone opens one, who and when is logged**; the business does not see them.
+  permission (Admin and Support), and only when there is an open case on that conversation (for example, if you were passed to Support); **every time someone opens one, who and when is logged**; the business does not see them.
   If you write to a business's WhatsApp, SMS or Messages and El Compa replies on its behalf, the business (the owner and whoever handles its
   Messages) sees what you wrote and what El Compa replied.
 - **Where do I see this in the app?** In the help of each operation and in Support (the **What it sees and who reads it** link), and in My
