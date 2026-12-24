@@ -42,6 +42,7 @@ Audiencia: vecino. Tema: pedidos._
 | Tu banco no confirma (o cierras sin confirmar) | No hay pedido ni cobro: prueba con otra tarjeta. |
 | Se envía dos veces el mismo pedido (doble toque) | Una sola retención: cada intento tiene su clave. |
 | Se fue la señal al enviar, cerraste la app o la abriste en otro teléfono | Al volver, si sí quedó hecho, sale **«Ya lo pediste»** con su número: **Ver lo que pediste** te lleva ahí y **Hacer otro** empieza uno nuevo. Nunca se cobra otra vez sin que lo pidas. Vale para pedidos, mercado, apartados, rentas, planes, Mandao, viajes, fiestas, citas, noches, eventos privados e inscripciones. |
+| El banco rechaza una tarjeta que acabas de guardar | Sigue en tu lista, pero no queda elegida para la próxima vez hasta que pague algo. La puedes quitar en Mi cuenta. |
 | Cambias de tarjeta después de un rechazo | Es un intento nuevo con la otra tarjeta, sin salir de la pantalla. |
 | Vuelves a probar con la misma tarjeta (ya tiene fondos, o la activaste) | También es un intento nuevo: se le vuelve a preguntar a tu banco. |
 | Tu banco no contestó y pagas con otra tarjeta | Primero se averigua qué pasó con la primera: si quedó retenida, se libera antes de usar la otra. Si todavía no se sabe, la pantalla lo dice y te pide esperar un par de minutos. No se te cobra dos veces. |
@@ -121,6 +122,7 @@ avisamos al negocio. Un patrocinio también se suelta con **Apagar la renovació
 | The signal dropped while sending, you closed the app or opened it on another phone | When you come back, if it did go through, **«You already placed it»** shows with its number: **See what you placed** takes you there and **Make another** starts a new one. You are never charged again without asking. It covers orders, market, holds, rentals, plans, Mandao, rides, parties, appointments, nights out, private events and enrollments. |
 | You removed the card on another screen while the payment screen was open | “That card is no longer saved: choose another.” Nothing is charged or held, and what you had on hold stays the same. |
 | A plan, a rental or something that repeats has a card you removed | It isn’t charged: it goes the same way as a declined card and we ask you to add another. |
+| The bank declines a card you just saved | It stays on your list, but it is not selected next time until it pays for something. You can remove it in My account. |
 | You switch cards after a decline | It is a new attempt with the other card, without leaving the screen. |
 | You try the same card again (it has funds now, or you activated it) | It is also a new attempt: your bank is asked again. |
 | Your bank did not answer and you pay with another card | We first find out what happened with the first one: if it was held, it is released before using the other. If it is not known yet, the screen says so and asks you to wait a couple of minutes. You are not charged twice. |

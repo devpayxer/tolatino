@@ -177,7 +177,7 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
   console.log('3 · Ayuda de la cita: llave del caso y lo devuelto una vez');
   const XB = await datos('NEG-BELL');
   const AY = cargar('apps/web/lib/ayuda-cita.ts', { './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './vista-equipo': { soloLectura: () => false }, './ayuda-acuerdo': REALES.acuerdo(D, cobros), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
-    './ayuda': { escalarVencidas: async () => undefined }, './ayuda-estafa': { esEstafa: () => false, pausarPorAyuda: async () => undefined }, './avisos': avisos });
+    './ayuda': { escalarVencidas: async () => undefined }, './ayuda-estafa': { esEstafa: () => false, esReservada: () => false, pausarPorAyuda: async () => undefined }, './avisos': avisos });
   async function ayuda() {
     const c = await cobro(XB, 3000, { num: `C-${++NUM}`, kind: 'appointment', pkind: 'deposit' });
     await db.query(`update operations set status = 'done', done_at = now() where id = $1::bigint`, [c.op]); // 22 dic (S4): con la cita abierta la Ayuda ya no devuelve
@@ -302,6 +302,7 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
   {
     const b = (await datos()).b, pm = `pm_fake_${RUN}_${b}`;
     await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '4242', '12/30')`, [X.u, pm]);
+    await db.query(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [b, X.u]); // paga quien puede pagar
     const PS = completarPasarela({ ...P, intento: async () => null, liberar: async () => ({ ok: true }), cliente: async () => null,
       cobrarDirecto: async () => { await db.query(`insert into subscriptions (business_id, status, courtesy_until, courtesy_reason) values ($1, 'courtesy', now() + interval '30 days', 'prueba') on conflict (business_id) do update set status = 'courtesy', courtesy_until = now() + interval '30 days'`, [b]); return { ok: true, id: `pi_fake_pro_${b}` }; } }, D);
     const SU = cargar('apps/web/lib/suscripcion.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D, './pagos/pasarela': { pasarela: PS, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30, AVISO_SUBIDA_DIAS: 30 }, './avisos': avisos, './correo/recibos': { reciboPro: async () => undefined }, './dinero-alertas': alertas });

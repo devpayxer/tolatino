@@ -10,7 +10,7 @@ set local statement_timeout = '1min';
 alter table email_outbox add column if not exists private_enc bytea, add column if not exists private_purged_at timestamptz;
 alter table email_outbox drop constraint if exists email_outbox_tpl_check;
 alter table email_outbox add constraint email_outbox_tpl_check check (tpl in ('support_reply', 'support_ack', 'weekly', 'city_open', 'verify', 'receipt_order', 'receipt_table', 'receipt_pro', 'receipt_tickets',
-  'report', 'founder_daily', 'campaign', 'dmca')) not valid;
+  'report', 'founder_daily', 'campaign', 'dmca', 'bank_change')) not valid;
 alter table email_outbox validate constraint email_outbox_tpl_check;
 -- El de derechos de autor nunca va en claro: ni su correo ni su texto.
 alter table email_outbox drop constraint if exists email_outbox_privado;

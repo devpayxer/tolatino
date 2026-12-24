@@ -23,7 +23,8 @@ export const DINERO: readonly Falta[] = [
   { k: "reclamo", t: { es: "Un reclamo abierto: una ayuda con un pedido, un daño de una renta, una entrega o una disputa del banco. Ciérralo antes.", en: "An open claim: help with an order, a rental damage, a delivery or a bank dispute. Close it first." } },
 ];
 /* Solo cuenta lo que alguien puede resolver: una devolución que Stripe rechazó cuenta mientras su alerta siga abierta, y una ayuda ya contestada espera a la persona, no al equipo (y pasa
-   con ella). Una retención que nadie contestó deja de existir a los 7 días.
+   con ella). La que se manda de vuelta porque un cobro salió de más (gateway_refunds) se busca por quien pagó ese cobro. Lo que un negocio tiene por cobrar es del negocio:
+   quien es dueña o de su equipo no se fusiona (fusionar.ts). Las cuotas de un plan de pagos van con su operación, que pasa. Una retención que nadie contestó deja de existir a los 7 días.
    La consulta, fija y una sola (la comprueba sql9u): de cada cuenta de $1, las claves de DINERO que tiene sin resolver. */
 const ATRAS = `select u.id::text, array_remove(array[
     case when exists (select 1 from driver_balances b where b.user_id = u.id and b.balance_cents <> 0)
@@ -49,6 +50,10 @@ const ATRAS = `select u.id::text, array_remove(array[
     case when exists (select 1 from leg_charge_refunds r join leg_charges l on l.id = r.charge_id where l.payer_user = u.id and (r.status in ('awaiting', 'pending') or (r.status = 'failed' and exists (select 1 from money_alerts a where a.kind = 'refund_failed' and a.subject_id = 'leg_charge_refunds:' || r.id
          and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta', 'resuelta_a_mano', 'resuelta_sola')))))
        or exists (select 1 from refunds r where r.payment_id in (select p.id from payments p where p.user_id = u.id) and r.status = 'pending') or exists (select 1 from support_refunds r where r.payment_id in (select p.id from payments p where p.user_id = u.id) and r.status = 'pending')
+       or exists (select 1 from gateway_refunds z where z.manual_at is null and (z.status = 'pending' or (z.status = 'failed' and exists (select 1 from money_alerts a where a.kind = 'extra_refund_stuck' and a.subject_id = z.id::text
+         and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta', 'resuelta_a_mano', 'resuelta_sola'))))
+         and (exists (select 1 from offsession_charges y where z.subject_kind = 'offsession_charges' and y.id = z.subject_id and y.payer_user_id = u.id) or exists (select 1 from subscription_charges y where z.subject_kind = 'subscription_charges' and y.id = z.subject_id and y.payer_user_id = u.id)
+           or exists (select 1 from hold_renewals y join payments p on p.id = y.payment_id where z.subject_kind = 'hold_renewals' and y.id = z.subject_id and p.user_id = u.id)))
       then 'devolucion' end,
     case when exists (select 1 from help_requests h where h.user_id = u.id and h.status in ('open', 'escalated')) or exists (select 1 from rentals x where x.user_id = u.id and x.damage_status in ('asked', 'disputed'))
        or exists (select 1 from delivery_incidents i where i.driver_user = u.id and i.status = 'open')

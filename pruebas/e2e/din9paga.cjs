@@ -34,7 +34,7 @@ const t0 = Date.now();
     const { B, v1, suelta, falla, atrasar, T, NEG, OTRO_NEG, P, pide, otroUsuario, admin } = X;
     const AUD = [];
     const PG = cargar('apps/web/lib/reparto-paga.ts', { './db': B, './admin': { auditar: async (_c, a) => { AUD.push(a); } } });
-    const COB = cargar('apps/web/lib/cobros.ts', { './db': B, './pagos/pasarela': { pasarela: { modo: () => 'simulador', ...modosDelSandbox() } }, './vista-equipo': { soloLectura: () => false },
+    const COB = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': B, './pagos/pasarela': { pasarela: { modo: () => 'simulador', ...modosDelSandbox() } }, './vista-equipo': { soloLectura: () => false },
       './reparto-paga': PG, './avisos': {}, './dinero-alertas': {}, './soporte-equipo': {}, './soporte': {}, './consulta-pasarela': {}, './devolucion-consulta': {},
       // Cobros repara los cobros a medias del negocio antes de contar (repararPagos): aquí no hay ninguno del mercado, de apartados ni de estimados.
       './mercado': { repararMercado: async () => {} }, './apartados': { repararApartados: async () => {} }, './estimados': { repararEstimados: async () => {} } });
@@ -164,8 +164,12 @@ const t0 = Date.now();
     ok(!!(await falla(`insert into business_trip_ledger (operation_id, business_id, city_id, kind, amount_cents, idem_key) values ($1::bigint, '', '', 'cover', 500, 'prueba-sin-cubrir')`, [opC])), 'la base no deja cubrir un pedido que el negocio no cubre');
     const s1 = await PG.viajesDeLaSemana(NEG);
     ok(s1.cubierto - s0.cubierto === cub1 && s1.n - s0.n === 1 && s1.neto - s0.neto === cub1, `Cobros › la semana: «Viajes que cubres» +${s1.cubierto - s0.cubierto}`);
+    // Lo de DoorDash de esta semana de este negocio, contado aparte: otras pruebas (din9dd2, dlv9dd4…) dejan movimientos que no se borran nunca (solo inserción) y Cobros los resta, como debe.
+    const deDoordash = Number((await v1(`with w as (select date_trunc('week', now() at time zone timezone) as ini, timezone as tz from cities where id = 'hzl')
+      select coalesce(sum(case r.kind when 'return' then -r.amount_cents else r.amount_cents end), 0)::int as n from drive_recoveries r, w where r.business_id = $1 and r.kind in ('reverse', 'return') and r.created_at at time zone w.tz >= w.ini`, [NEG])).n);
     const cp = await COB.cobrosPanel(NEG);
-    ok(cp.viajes.neto === s1.neto && cp.semana.arrastre === 0 && cp.semana.neto === Math.max(0, cp.semana.cobrado - cp.semana.devuelto - cp.semana.comision - cp.semana.servicio - s1.neto), `lo que llega el martes ya lo resta (${cp.semana.neto}; sin semanas negativas antes, nada que arrastrar)`);
+    ok(cp.semana.drive - cp.semana.driveDev === deDoordash, `lo de DoorDash de la semana es el del libro (${deDoordash})`);
+    ok(cp.viajes.neto === s1.neto && cp.semana.arrastre === 0 && cp.semana.neto === Math.max(0, cp.semana.cobrado - cp.semana.devuelto - cp.semana.comision - cp.semana.servicio - s1.neto - cp.semana.drive), `lo que llega el martes ya lo resta (${cp.semana.neto}; sin semanas negativas antes, nada que arrastrar)`);
     ok(!!(await falla(`update business_trip_ledger set amount_cents = 1 where operation_id = $1::bigint`, [op1])) && !!(await falla(`delete from business_trip_ledger where operation_id = $1::bigint`, [op1])), 'el libro del negocio no se edita ni se borra');
 
     console.log('\n5. Cancelar o «Nadie lo tomó»: a cada uno lo suyo');
@@ -212,7 +216,7 @@ const t0 = Date.now();
     await cubrirAtras(7);
     const a1 = await COB.arrastreDeViajes(NEG), e1 = Math.max(0, 100000 - w1);
     ok(a1 === e1, `lo que faltó la semana pasada pasa a esta (${a1} = ${e1})`);
-    const cpA = await COB.cobrosPanel(NEG), crudo = cpA.semana.cobrado - cpA.semana.devuelto - cpA.semana.comision - cpA.semana.servicio - cpA.viajes.neto; // BO · el cargo de servicio del cliente tampoco llega el martes (de To'Latino)
+    const cpA = await COB.cobrosPanel(NEG), crudo = cpA.semana.cobrado - cpA.semana.devuelto - cpA.semana.comision - cpA.semana.servicio - cpA.viajes.neto - cpA.semana.drive; // BO · el cargo de servicio del cliente tampoco llega el martes (de To'Latino)
     ok(cpA.semana.arrastre === e1 && cpA.semana.neto === Math.max(0, crudo - e1) && cpA.semana.pasa === Math.max(0, e1 - crudo) && cpA.semana.neto - cpA.semana.pasa === crudo - e1,
       `Cobros lo descuenta de este martes y lo que no alcanza pasa al siguiente: neto ${cpA.semana.neto}, pasa ${cpA.semana.pasa} (nada se pierde)`);
     const w2 = await semana(2);

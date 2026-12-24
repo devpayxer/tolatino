@@ -82,6 +82,7 @@ export type DatosSalud = {
     firmas?: { sinConnect: boolean; iguales: boolean; cruzados: number; endpoints: { tipo: string; ok: boolean; resultado: string }[] } }[];
   // 29 nov (0250) · El barrido de huérfanas del almacén de fotos (lib/almacen-huerfanas.ts): cuántos sacó, cuántos quedan sin explicar, la última vuelta.
   huerfanas: import("../almacen-huerfanas").HuerfanasAdmin;
+  videos: import("../video-archivo").VideosAdmin; // S-47
   // s1 (0311) · La purga del borde de Cloudflare (lib/borde.ts): cuántas direcciones de fotos borradas esperan que el borde las suelte, cuántas se agotaron.
   borde: import("../borde").BordeAdmin;
 };
@@ -161,6 +162,7 @@ export async function saludAdmin(): Promise<DatosSalud> {
     servicios: s.rows, llaves: ll.rows, mantenimiento: m.rows, despliegues: dep, entorno: ENTORNO, maquinas: maq, vitales: vit, escucha: estadoEscucha(), proveedores,
     subidas: await estadoSubidas(),
     huerfanas: hu,
+    videos: await import("../video-archivo").then((x) => x.videosAdmin()),
     borde: bo,
   };
 }

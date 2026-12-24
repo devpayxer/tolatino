@@ -26,6 +26,7 @@ const OTROS = new Set([
   "apps/web/lib/ciudades/aviso.ts",
   "apps/web/lib/crecimiento/promotores.ts",
   "apps/web/lib/cuenta.ts",
+  "apps/web/lib/codigos.ts", // Seguridad · S-94 · a quién se le emite y se le comprueba su propio código: ningún negocio lo lee
   "apps/web/lib/drive-despacho.ts",
   "apps/web/lib/equipo/dos-pasos.ts",
   "apps/web/lib/panel.ts",
@@ -44,6 +45,8 @@ const OTROS = new Set([
   "apps/web/lib/cuenta-suspendida.ts", // la propia persona, al entrar con su cuenta suspendida
   "apps/web/lib/retencion-legal.ts", // S-47 · la copia cifrada de lo retenido por ley: no la ve ningún negocio
   "apps/web/lib/negocio-cambios.ts",
+  "apps/web/lib/traspaso.ts", // CTA-2 · el teléfono propio y el de quien va a recibir el negocio: en la base queda su huella; al dueño, solo los 4 últimos
+  "apps/web/lib/datos/fusionar.ts", // CTA-2 · cierra las ofertas de traspaso hechas al teléfono de la cuenta que se une: solo compara su huella
   "apps/web/app/admin/acciones.ts",
   "apps/web/app/admin/acciones-colas.ts",
   "apps/web/app/(app)/publica/acciones.ts",

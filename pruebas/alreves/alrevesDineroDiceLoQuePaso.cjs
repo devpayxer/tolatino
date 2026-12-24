@@ -372,7 +372,7 @@ const casos = [
     'const s = await soltarRetencion(o.id, { es: "No hay mesa (el local)", en: "No table (the venue)" }); const retenida = s.e === "retenida"; soltada = retenida ? { e: "retenida", monto: s.monto } : undefined;'],
   ['liberarSoloPorLaRegla', 'panel de la fiesta: «se liberó» fijo', 'apps/web/app/panel/FiestasReservas.tsx', '(r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : E2(', '(r) => (false ? "" : E2('],
   ['liberarSoloPorLaRegla', 'vistaSoltada sin la cobrada', 'apps/web/lib/devolucion-cancelar.ts', '  s && (s.e === "retenida" || s.e === "cobrada") ? { e: s.e, monto:', '  s && (s.e === "retenida") ? { e: s.e, monto:'],
-  ['liberarSoloPorLaRegla', 'pedidos: rechazar sin vistaSoltada', 'apps/web/lib/pedidos.ts', 'paso === "rechazar" ? vistaSoltada(await soltarRetencion(', 'paso === "rechazar" ? (await soltarRetencion('],
+  ['liberarSoloPorLaRegla', 'pedidos: rechazar sin vistaSoltada', 'apps/web/lib/pedidos.ts', 'paso === "rechazar" ? vistaSoltada(r.enc ?', 'paso === "rechazar" ? (r.enc ?'],
   // (a) de efe56b9 · El barrido vuelve a no encolar el aviso «pendiente» que nunca llegó a la cola; o lo cuenta sin encolarlo.
   ['pushQueNoSeEncolo', 'barrerPush no encola lo que no llegó a la cola', 'apps/web/lib/push/cola.ts', '        and not exists (select 1 from push_outbox o where o.notification_id = n.id)\n', ''],
   // ── 29 nov (LAUNCH 9q «plan_fallo dice "lo intentamos otra vez en 2 días" también al tercer rechazo», 0245): el «no» del banco al plan dice lo que sigue ──

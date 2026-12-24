@@ -79,7 +79,7 @@ const casos = [
   [M71, "  perform acceso_exigir_ve_todo('metricas_resumir');\n", ''],
   [M71, 'alter function refunds_tope() security definer set search_path = public, pg_temp;\n', ''],
   // La última definición de evt_liq_calc (0994) la vuelve a crear y a dejar como su dueño: el defecto se mete ahí.
-  ['packages/db/migrations/0994_evento_frenado_por_seguridad.sql', 'alter function evt_liq_calc(bigint) security definer set search_path = public, pg_temp;\n', ''],
+  ['packages/db/migrations/0994_evento_frenado_por_seguridad.sql', 'alter function evt_liq_calc(bigint) security definer', 'alter function evt_liq_calc(bigint) security invoker'],
   [M71, 'alter view evt_ventas_negocio_dia set (security_invoker = true);\n', ''],
   ['apps/web/lib/barrido.ts', '({ sistema: "barrido" }, ', '('],
   // Seguridad · S-02 (0471) · El nombre se resuelve en su archivo o por su import real: una consulta sin declarar sigue cayendo aunque su función se
@@ -111,7 +111,7 @@ const casos = [
   [J, '    "stripe_accounts": { "clase": "pago", "politica": "negocio"', '    "zz_stripe_accounts": { "clase": "pago", "politica": "negocio"'],
   [J, '"stripe_accounts": { "clase": "pago", "politica": "negocio"', '"stripe_accounts": { "clase": "pago", "politica": "persona"'],
   [PC, 'qAcceso<{ a: string }>({ negocio: a.negocio.id }, `select stripe_account_id as a from stripe_accounts', 'db().query<{ a: string }>(`select stripe_account_id as a from stripe_accounts'],
-  [AD, '      await ponerAcceso(c, { equipo: s.id });\n      const r = pausar\n', '      const r = pausar\n'],
+  [AD, '      await ponerAcceso(c, { equipo: s.id });\n      const n = q ?', '      const n = q ?'],
   // La cuenta y su pausa son de la plataforma: el negocio no borra la fila ni cambia la pausa (stripe_accounts_quien); el disparador, siempre.
   [M4, "  if tg_op = 'DELETE' then\n    raise exception 'acceso: la cuenta de cobro del negocio la quita solo el equipo o el sistema' using errcode = '42501';\n  end if;\n", ''],
   [M4, '\n     or new.paused_by is distinct from old.paused_by or new.paused_at', '\n     or new.paused_at'],

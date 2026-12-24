@@ -48,7 +48,7 @@ Cada página responde primero la pregunta de su tipo, con datos de verdad:
   último año («De N visitas y citas por To'Latino en los últimos 12 meses.»). Las funerarias y las tiendas religiosas muestran «Reseñas de
   vecinos», sin conteo de verificadas. Las reseñas de iglesias no llevan fotos.
 - **Ayuda:** ver `resena-y-ayuda-con-tu-visita`. Si una propiedad, un carro o «Pedir fecha» no se ve, puede estar en pausa mientras To'Latino
-  revisa una posible estafa.
+  lo revisa.
 
 **El techo de Free** (los 10 pedidos, citas o solicitudes en línea al mes) es el de hoy: To'Latino lo fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
 
@@ -108,7 +108,7 @@ Each page first answers the question for its kind of place, with real data:
   through To'Latino in the last year («From N visits and appointments through To'Latino in the last 12 months.»). Funeral homes and religious
   stores show «Neighbor reviews», without a count of verified ones. Church reviews carry no photos.
 - **Help:** see `resena-y-ayuda-con-tu-visita`. If a property, a car or «Ask for a date» does not show, it may be paused while To'Latino
-  reviews a possible scam.
+  reviews it.
 
 **The Free cap** (the 10 online orders, bookings or requests a month) is today's: To'Latino sets it in its Configuration and the screen always
 shows the one in force at that moment.

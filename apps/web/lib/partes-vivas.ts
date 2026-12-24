@@ -113,3 +113,9 @@ async function esperaServicio(c: Q, subId: string, enTx: boolean): Promise<boole
     [subId, JSON.stringify({ desde, avisos }), JSON.stringify({ es: "El plan espera a su servicio: sin visitas ni cobros", en: "The plan is waiting for its service: no visits or charges" })]);
   return true;
 }
+
+/* 23 dic (plan cta2) · Quién puede pagar por un negocio (Pro): su dueño, o alguien activo de su equipo con el permiso de cobros (la misma regla del panel, lib/panel.ts ›
+   accesoPanel). `neg` y `uid` son expresiones SQL fijas del código, nunca lo que llega de fuera. */
+export const PUEDE_PAGAR = (neg: string, uid: string) => `(exists (select 1 from businesses pb where pb.id = ${neg} and pb.owner_user_id = ${uid})
+  or equipo_hoy_puede(${neg}, ${uid}, array['pay']))`;
+export const puedePagarNegocio = async (negocio: string, uid: string): Promise<boolean> => !!(await db().query(`select 1 where ${PUEDE_PAGAR("$1::text", "$2::uuid")}`, [negocio, uid])).rowCount;

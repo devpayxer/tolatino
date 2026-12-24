@@ -262,6 +262,8 @@ let OP = null;
 
     console.log('5 · El barrido: empieza, vence, renueva o termina, y avisa a quien espera');
     const F = sql(`select string_agg(id, ',' order by id) from (select id from businesses where category_id = 'NEG-FOOD' and city_id = 'hzl' and status = 'active' and id <> '${BIZ}' order by created_at, id limit 4) x`).split(',');
+    // Paga D0: solo renueva quien puede pagar ese negocio (partes-vivas › PUEDE_PAGAR); en los de otro dueño, es de su equipo con el permiso de cobros.
+    for (const f of F) sql(`insert into business_members (business_id, user_id, kind, status, display_name, panel_access) select '${f}', '${D0}', 'staff', 'active', 'pat002', '{pay}' where not exists (select 1 from business_members where business_id = '${f}' and user_id = '${D0}' and status = 'active')`);
     const ins = (biz, st, a, z, ren, pm) => sql(`with x as (insert into sponsorships (business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, auto_renew)
       values ('${biz}', 'NEG-FOOD', 'hzl', ${a}, ${z}, 'week', '${st}', 1500, '${D0}', ${pm ? `'${pm}'` : 'null'}, ${ren}) returning id) select id from x`);
     const R1 = ins(BIZ, 'activo', "now() - interval '7 days'", "now() - interval '1 minute'", true, PM);
@@ -433,6 +435,7 @@ let OP = null;
     console.log(`\npat002 · ${n} comprobaciones en verde`);
   } finally {
     if (OP) sql(`update operations set status = 'cancelled' where number = '${OP}' and status = 'pending'`);   // el pedido de la prueba no queda pendiente en el panel
+    sql(`update business_members set status = 'removed', removed_at = now(), panel_access = '{}' where user_id = '${D0}' and display_name = 'pat002' and status = 'active'`);
     terminarVivos('NEG-FOOD'); terminarVivos('NEG-BELL');
     tarjeta(DUENO);   // la 4242 vuelve a ser la tarjeta de siempre del dueño
     for (const k of CFG) { const v = cfgAntes[k]; if (v) sql(`update platform_config set value = '${v}'::jsonb where key = '${k}'`); else sql(`delete from platform_config where key = '${k}'`); }

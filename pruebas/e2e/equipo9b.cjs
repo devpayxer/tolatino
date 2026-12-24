@@ -73,7 +73,7 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
   const QRG = (await q1(`insert into queue_items (queue, subject_kind, subject_id, city_id, priority) values ('repUsr', 'user', $1, 'hzl', 'normal') returning id::text`, [G])).id;
   // Las dos fusiones (la real, lib/datos/fusionar.ts): E → G y después G → H. Las pide V y las aprueba K (nadie del equipo todavía).
   const mapaTs = cargar('apps/web/lib/datos/mapa.ts', { '../db': D, '../../../../packages/db/mapa-de-datos.json': require(ENT.RAIZ + '/packages/db/mapa-de-datos.json') });
-  const F = cargar('apps/web/lib/datos/fusionar.ts', { './mapa': mapaTs, '../derechos': { alFusionarCuentas: async () => undefined }, './fusion-dinero': cargar('apps/web/lib/datos/fusion-dinero.ts'), './al-unir': cargar('apps/web/lib/datos/al-unir.ts') });
+  const F = cargarApp('apps/web/lib/datos/fusionar.ts', { 'apps/web/lib/db.ts': D, 'apps/web/lib/datos/mapa.ts': mapaTs });
   for (const [de, a] of [[E, G], [G, H]]) {
     const r = await D.tx((c) => F.fusionar(c, { desde: de, hacia: a, pidio: V, aprobo: K, motivo: `Prueba equipo9b ${RUN}`, cambio: null }));
     if (!r.ok) throw new Error(`la fusión de la prueba no se hizo: ${r.msg}`);

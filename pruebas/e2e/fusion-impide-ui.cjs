@@ -37,6 +37,13 @@ const PUERTA = 'La cuenta que se va trabaja en la puerta de un negocio.', REPART
       ok(/FALTA RESOLVER ANTES DE FUSIONAR/i.test(x) && x.includes(PUERTA) && x.includes('El negocio la quita de Puerta') && x.includes(REPARTO) && x.includes(DILE), `las dos cosas, y qué decirle a la persona (${nom})`);
       await p.getByText(DILE).first().evaluate((x) => x.scrollIntoView({ block: 'center' })); await p.screenshot({ path: OUT + `fusi-hoja-${nom}.png` });
     }
+    // La misma hoja en inglés.
+    for (const [ancho, alto, movil] of [[390, 844, true], [1360, 900, false]]) {
+      const cx = await b.newContext({ viewport: { width: ancho, height: alto }, isMobile: movil, hasTouch: movil }), p = await cx.newPage(); await entrarComo(p, BETO);
+      await cx.addCookies([{ name: 'tl_lang', value: 'en', url: B }]); await p.goto(URLC);
+      ok(await contiene(p, 'is suspended or banned as a courier') && /TO RESOLVE BEFORE MERGING/i.test(await texto(p)) && (await texto(p)).includes('works the door for a business') && (await texto(p)).includes('They can’t be merged right now; write to us'), `en inglés dice lo mismo (${ancho})`);
+      await p.getByText(/They can’t be merged right now/).first().evaluate((x) => x.scrollIntoView({ block: 'center' })); await p.screenshot({ path: OUT + `fusi-hoja-en-${ancho}.png` }); await cx.close();
+    }
     const aplicar = async (p) => { await p.goto(URLC); await t(p, 'Aplicar cambio').click(); await p.locator('textarea').last().fill(`Prueba ${RUN}`); await t(p, 'Aplicar').click(); };
 
     console.log('2 · Al aplicarla se vuelve a mirar');

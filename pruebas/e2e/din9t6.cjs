@@ -467,6 +467,7 @@ const revisiones = (t, id) => n1(`select count(*)::int as n from gateway_reviews
   {
     const b = (await datos('NEG-FOOD')).b, pm = `pm_fake_9t6_${RUN}_${b}`;
     await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '4242', '12/30')`, [X.u, pm]);
+    await db.query(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [b, X.u]);
     await db.query(`insert into subscriptions (business_id, status, cycle, payer_user_id, card_pm, current_period_end) values ($1, 'active', 'month', $2, $3, now() + interval '20 days')`, [b, X.u, pm]);
     const desde = (await q1(`select now() - interval '10 days' as d`)).d;
     await crudo((k) => k.query(`insert into subscription_charges (business_id, city_id, period_start, cycle, amount_cents, pm, payer_user_id, idem_key, status, stripe_pi, sent_at) values ($1, 'hzl', $2, 'month', 3000, $3, $4, $5, 'done', $6, now() - interval '26 hours')`,

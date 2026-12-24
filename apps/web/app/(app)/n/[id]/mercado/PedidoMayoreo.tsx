@@ -21,6 +21,7 @@ import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { cuentaMay, guardarCarritoMay, leerCarritoMay, siguienteTexto } from "../Mayoreo";
 import { Modos } from "../MenuCliente";
 import type { MercLineaIn } from "@/lib/merc-opciones";
+import { verAviso } from "@/lib/ver-aviso";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, DateStrip, TimeSlots } = UI as unknown as Record<"Icon" | "Button" | "DateStrip" | "TimeSlots", ComponentType<any>>;
@@ -186,7 +187,7 @@ export function PedidoMayoreo({ cat, es, yo, pago, comprador }: { cat: CatalogoM
       {!conTarjeta || <div className="text-pretty text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2("Al enviar se retiene el total en tu tarjeta. Si el mayorista no acepta, se suelta y no se cobra nada.", "The total is held on your card when you send. If the wholesaler does not accept, it is released and nothing is charged.")}</div>}
       {cambios.length > 0 && <div data-may-cambios role="status" className="rounded-[14px] bg-pro/[.14] px-3.5 py-3"><div className={K}>{E2("ESTO CAMBIÓ", "THIS CHANGED")}</div>{cambios.map((c) => <div key={c} className="mt-1 text-[12.5px] font-semibold">{c}</div>)}</div>}
       {cat.sinRecoger && <div className="rounded-[14px] bg-pro/[.12] px-3.5 py-3 text-[12.5px] font-semibold leading-[1.5] text-pro-ink">{E2(`En los últimos ${cat.sinRecoger.dias} días dejaste sin recoger ${cat.sinRecoger.veces} pedidos al por mayor. El mayorista lo verá antes de decidir si acepta este.`, `In the last ${cat.sinRecoger.dias} days you left ${cat.sinRecoger.veces} wholesale orders uncollected. The wholesaler will see that before deciding whether to accept this one.`)}</div>}
-      {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+      {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
       {miss.length > 0 && <div className="rounded-[14px] bg-pro/[.14] px-3.5 py-3"><div className={K}>{E2("TE FALTA", "STILL NEEDED")}</div>{miss.map((m) => <div key={m} className="mt-1 text-[12.5px] font-semibold text-pro-ink">{m}</div>)}</div>}
       <div className="hidden lg:flex"><Button block icon="bag" disabled={ocupado} onClick={() => void enviar()}>{ocupado ? E2("Enviando…", "Sending…") : yo ? E2("Enviar pedido", "Send order") : E2("Entra para enviar", "Sign in to send")}</Button></div>
     </div>
@@ -249,7 +250,7 @@ function HojaNegocio({ es, v, onClose, onGuardado, onQuitado }: { es: boolean; v
         <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
           <div className="text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2("Los ve el mayorista de tu pedido y salen en tu factura. El teléfono no sale en la factura: lo ve mientras el pedido está en curso y un día más.", "The wholesaler of your order sees them and they show on your invoice. The phone is not on the invoice: they see it while the order is open and one more day.")}</div>
           {campos.map(([k, l, max]) => <label key={k} className="block"><span className="text-[12.5px] font-bold">{l}</span><input value={f[k]} maxLength={max} onChange={(e) => setF({ ...f, [k]: e.target.value })} aria-invalid={mal?.campo === k} className={`${input} mt-1 ${mal?.campo === k ? "!border-danger" : ""}`} /></label>)}
-          {mal && <div role="alert" className="text-[12.5px] font-semibold text-danger">{mal.msg}</div>}
+          {mal && <div role="alert" ref={verAviso} className="text-[12.5px] font-semibold text-danger">{mal.msg}</div>}
         </div>
         {quita && <div className="flex-none px-5 pb-2 text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2("Se borran de tu cuenta. Los pedidos que ya hiciste conservan los suyos para su factura.", "They are deleted from your account. Orders you already placed keep theirs for the invoice.")}</div>}
         <div className="flex flex-none gap-2 border-t border-ink/[.08] px-4 pb-[22px] pt-3">{v && <Button variant="secondary" disabled={ocupado} onClick={() => void quitar()}>{quita ? E2("Sí, quitar", "Yes, remove") : E2("Quitar mis datos", "Remove my details")}</Button>}<Button block disabled={ocupado} onClick={() => void guardar()}>{E2("Guardar", "Save")}</Button></div>

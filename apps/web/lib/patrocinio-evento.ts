@@ -551,7 +551,7 @@ async function vencerUnoEvt(id: string): Promise<VencidoE | null> {
       // su fecha sin cobro. Una renovación ya mandada a Stripe se termina con su monto.
       const v = montoVisto({ total: mandada ? aCobrar : s.tope }, { total: aCobrar });
       if (!v.vale) return await sinSuOk(aCobrar);
-      const cobro: Cobro = { kind: "evento", negocio: s.business_id, ciudad: s.city_id, payer: s.payer_user_id, pm: tarjeta.pm, centavos: aCobrar, idem, razon: "renovacion", meta: { business_id: s.business_id, event_id: s.event_id, duration: s.duration }, ref: id };
+      const cobro: Cobro = { sinDueno: !s.card_pm, kind: "evento", negocio: s.business_id, ciudad: s.city_id, payer: s.payer_user_id, pm: tarjeta.pm, centavos: aCobrar, idem, razon: "renovacion", meta: { business_id: s.business_id, event_id: s.event_id, duration: s.duration }, ref: id };
       // 0247 · Con su período (la renovación en camino guarda su puesto) y, si la renovación se apagó o el evento ya no sigue mientras esperaba al banco, sin
       // seguir esperando (forzar: su intento se cancela; si ya la habían confirmado, se renueva con ese cobro). lib/patrocinio.ts › vencerUno.
       // 29 nov (revisión de Fable de 61f4aba (3)) · El evento que dejó de verse (oculto, en revisión, cancelado o ya pasado) también: la renovación no se puede
@@ -668,4 +668,10 @@ export async function terminarPorAdminEvento(staffId: string, ciudades: string[]
         ? { es: "Patrocinio terminado. Stripe no aceptó la devolución: el equipo de dinero tiene la alerta para hacerla por fuera. Quedó en la auditoría.", en: "Sponsorship ended. Stripe did not accept the refund: the money team has the alert to make it outside Stripe. It is in the audit log." }
         : { es: "Patrocinio terminado. La devolución sigue pendiente: el barrido la reintenta. Quedó en la auditoría.", en: "Sponsorship ended. The refund is still pending: the sweep retries it. It is in the audit log." })
     : { es: "Patrocinio terminado sin devolver. Quedó en la auditoría.", en: "Sponsorship ended with no refund. It is in the audit log." } };
+}
+
+/* 23 dic (plan cta2, T14) · El negocio cambió de dueño (lib/negocio-cambios.ts › ponerDueno, en su transacción): los patrocinios vivos de sus eventos, los haya pagado quien los haya pagado, se cumplen
+   hasta su fecha y no se renuevan; su tarjeta sale de la fila. */
+export async function soltarTarjetaDelAnteriorEvento(c: PoolClient, negocio: string): Promise<void> {
+  await c.query(`update event_sponsorships set auto_renew = false, card_pm = null, updated_at = now() where business_id = $1 and status in ('activo', 'reservado')`, [negocio]);
 }

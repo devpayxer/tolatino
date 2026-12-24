@@ -101,6 +101,12 @@ const espera = async (texto) => { for (let i = 0; i < 100; i++) { if ((await q1(
     const baja = await enSeco((s, de) => equipoDe(s, de, 'removed'), (q, de, a) => q(`select user_id::text as u, status from delivery_drivers where user_id = any ($1::uuid[])`, [[de, a]]).then((r) => [r, de]));
     ok(baja.r.ok && baja.extra[0].length === 1 && baja.extra[0][0].status === 'removed' && baja.extra[0][0].u === baja.extra[1], 'si un negocio la quitó de su equipo, se unen, y lo quitado no vuelve', baja.extra);
 
+    const plan = await enSeco(async (s, de) => {
+      const o = await op(s, de, 'order'), p = (await s(`insert into layaway_plans (operation_id, city_id, total_cents, down_pct, down_cents, n_payments, every_days, cancel_pct, terms, accepted_version, status) values ($1::bigint, 'hzl', 10000, 20, 2000, 2, 14, 10, '{}', '1', 'active') returning id::text`, [o])).id;
+      for (const n of [1, 2]) await s(`insert into layaway_payments (plan_id, seq, amount_cents, status, due_at) values ($1::bigint, $2, 4000, 'due', now() + interval '14 days')`, [p, n]);
+    }, (q, de, a) => q(`select sum(y.amount_cents)::int as debe from layaway_payments y join layaway_plans p on p.id = y.plan_id join operations o on o.id = p.operation_id where o.user_id = $1::uuid and p.status = 'active' and y.status = 'due'`, [a]));
+    ok(plan.r.ok && plan.extra[0].debe === 8000, 'un plan de pagos pasa entero: la que queda debe lo que falta y lo paga desde su cuenta', [plan.r, plan.extra]);
+
     console.log('3 · Lo que nace mientras se unen');
     const unir = async (de, a, antes) => { const c = await app.connect(); try { await c.query('begin'); const r = await F.fusionar(c, orden(de, a)); if (antes) await antes(); await c.query(r.ok ? 'commit' : 'rollback'); return r; } catch (e) { await c.query('rollback').catch(() => undefined); throw e; } finally { c.release(); } };
     const SANCION = `insert into driver_sanctions (user_id, city_id, kind, until, reason, by_user) values ($1, 'hzl', 'suspension', now() + interval '7 days', 'Prueba', $2)`;

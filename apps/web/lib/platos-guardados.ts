@@ -1,5 +1,6 @@
 import "server-only";
 import { cfgSql } from "./config";
+import { FOTO_ITEM } from "./foto-se-ve";
 import { db, tx } from "./db";
 import { ARTICULO_TIENDA_VIVO, PLATO_VIVO, PRODUCTO_MERCADO_VIVO, SECCION_MENU_VISIBLE } from "./visible-publico";
 
@@ -71,7 +72,7 @@ export async function misPlatosGuardados(userId: string): Promise<PlatoGuardado[
             b.category_id = 'NEG-MERC' and coalesce((select x.plan from business_stats_cache x where x.business_id = b.id), 'free') = 'pro'
               and 'pedidos' = any(b.modules_on) and not (coalesce(b.modules_off, '{}'::jsonb) ? 'pedidos')
               and coalesce((select d.pickup or d.delivery from delivery_settings d where d.business_id = b.id), 'pickup' = any(b.filter_values) or 'envio' = any(b.filter_values)) as ord,
-            i.name, coalesce(oferta_precio(i.id, $1::uuid), i.price_cents) as cents, i.photos[1] as foto,
+            i.name, coalesce(oferta_precio(i.id, $1::uuid), i.price_cents) as cents, ${FOTO_ITEM("i")} as foto,
             coalesce(${EN_SU_PAGINA}, false) as disponible
        from item_saves g join items i on i.id = g.item_id join businesses b on b.id = i.business_id left join item_sections s on s.id = i.section_id
       where g.user_id = $1::uuid and g.removed_at is null

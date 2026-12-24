@@ -13,7 +13,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { esApp } from "@/lib/nativo/puente";
 import { capturaGuardada, registro } from "@/lib/nativo/reporte";
-import { subirFotoPrivada } from "@/lib/subir-foto";
+import { fotoDe, subirFotoPrivada } from "@/lib/subir-foto";
 import { uuid } from "@/lib/uuid";
 import { reportar } from "./acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -49,7 +49,7 @@ export function Reportar({ es, conSesion, negocio, agitado, horario }: { es: boo
       // Lo que sale del teléfono, y solo ahora: la captura (foto privada) y el registro técnico.
       let foto: string | null = null;
       if (cap) {
-        const s = await subirFotoPrivada(new File([cap.blob], "captura.jpg", { type: cap.blob.type || "image/jpeg" })).catch(() => ({ ok: false as const, id: undefined, mensaje: undefined }));
+        const s = await subirFotoPrivada(fotoDe("support", new File([cap.blob], "captura.jpg", { type: cap.blob.type || "image/jpeg" }))).catch(() => ({ ok: false as const, id: undefined, mensaje: undefined }));
         if (!s.ok || !s.id) { setErr(s.mensaje ? (es ? s.mensaje.es : s.mensaje.en) : E2("No se pudo subir la captura. Quítala o prueba de nuevo.", "The capture could not be uploaded. Remove it or try again.")); return; }
         foto = s.id;
       }

@@ -9,7 +9,7 @@ const G = "fusionSinDineroAtras";
 export const NOMBRE = G;
 const D = "apps/web/lib/datos/fusion-dinero.ts", F = "apps/web/lib/datos/fusionar.ts", P = "apps/web/app/admin/colas/page.tsx", C = "apps/web/app/admin/Colas.tsx", CF = "apps/web/app/admin/ColasFusion.tsx", M = "packages/db/migrations";
 const MIRA = { saldo: ["driver_balances", "driver_ledger", "leg_charges"], pago: ["driver_payouts"], entrega: ["delivery_drivers"], cobro: ["offsession_charges"], mesa: ["reservation_guarantees"], ajuste: ["driver_adjust_requests"], premio: ["business_referrals"], semanal: ["mandao_recurrences"], retencion: ["payments", "leg_charges", "card_attempts"],
-  devolucion: ["leg_charge_refunds", "refunds", "support_refunds"], reclamo: ["help_requests", "rentals", "delivery_incidents", "disputes"] };
+  devolucion: ["leg_charge_refunds", "refunds", "support_refunds", "gateway_refunds", "offsession_charges", "subscription_charges", "hold_renewals"], reclamo: ["help_requests", "rentals", "delivery_incidents", "disputes"] };
 /* Tablas con montos y una columna de persona que no se mueve, que no son dinero pendiente de esa persona. */
 const NEG = "es de un negocio, y quien es dueña o de su equipo no se fusiona hasta transferirlo", MAN = "es de un Mandao: si sigue vivo frena la fusión, y lo que falte por cobrar, pagar o devolver se mira en leg_charges",
   CUP = "es un descuento o un puesto que ya se dio, no dinero que se deba";

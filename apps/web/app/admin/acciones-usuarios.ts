@@ -61,8 +61,9 @@ async function hacer(id: unknown, permisos: Accion[], motivo: unknown, fn: (c: P
   listo(id);
   return { ok: true, mensaje: ok };
 }
+/* Seguridad · S-94 · También los aparatos de los que la persona ya había salido: dejan de ser conocidos y pasan por los topes de uno nuevo. */
 const cerrarTodas = (c: PoolClient, userId: string) =>
-  c.query(`update sessions set signed_out_at = now() where user_id = $1 and signed_out_at is null`, [userId]);
+  c.query(`update sessions set signed_out_at = coalesce(signed_out_at, now()), salio_solo = false where user_id = $1 and (signed_out_at is null or salio_solo)`, [userId]);
 
 /* Nota interna: solo la ve el equipo (solo se agregan). */
 export async function notaUsuario(id: string, texto: string): Promise<ResAdm> {
@@ -129,8 +130,8 @@ export async function cerrarSesiones(id: string, motivo: string): Promise<ResAdm
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   return hacer(id, ["editar", "retirar"], motivo, async (c, s, u, m) => {
     const n = (await cerrarTodas(c, u.id)).rowCount ?? 0;
-    if (!n) return E2("No tiene sesiones abiertas.", "They have no open sessions.");
-    await auditar(c, { actor: s.id, action: "usuario.sesiones.cerrar", targetKind: "user", targetId: u.id, city: u.city_id, before: { abiertas: n }, after: { abiertas: 0 }, reason: m });
+    if (!n) return E2("No tiene sesiones abiertas ni aparatos recordados.", "They have no open sessions or remembered devices.");
+    await auditar(c, { actor: s.id, action: "usuario.sesiones.cerrar", targetKind: "user", targetId: u.id, city: u.city_id, before: { abiertas_o_recordadas: n }, after: { abiertas: 0 }, reason: m });
     return null;
   }, E2("Sesiones cerradas.", "Sessions closed."));
 }
@@ -146,9 +147,9 @@ export async function dispositivoAccion(id: string, sid: string, accion: "cerrar
     if (!se) return E2("Ese dispositivo no existe.", "That device does not exist.");
     const mismo = se.device ? "device = $1::uuid" : "id = $1";
     if (accion === "cerrar") {
-      const n = (await c.query(`update sessions set signed_out_at = now() where ${mismo} and user_id = $2 and signed_out_at is null`, [se.device ?? se.id, u.id])).rowCount ?? 0;
-      if (!n) return E2("Ese dispositivo no tiene una sesión abierta.", "That device does not have an open session.");
-      await auditar(c, { actor: s.id, action: "usuario.sesion.cerrar", targetKind: "user", targetId: u.id, city: u.city_id, before: { sesion: "abierta" }, after: { sesion: "cerrada", ref: { dispositivo: se.device ?? se.id } }, reason: m });
+      const n = (await c.query(`update sessions set signed_out_at = coalesce(signed_out_at, now()), salio_solo = false where ${mismo} and user_id = $2 and (signed_out_at is null or salio_solo)`, [se.device ?? se.id, u.id])).rowCount ?? 0;
+      if (!n) return E2("Ese dispositivo no tiene una sesión abierta ni se le recuerda.", "That device has no open session and is not remembered.");
+      await auditar(c, { actor: s.id, action: "usuario.sesion.cerrar", targetKind: "user", targetId: u.id, city: u.city_id, before: { sesion: "abierta o recordada" }, after: { sesion: "cerrada", ref: { dispositivo: se.device ?? se.id } }, reason: m });
     } else if (accion === "bloquear") {
       if (se.device && se.device === mio) return E2("Es el dispositivo desde el que estás trabajando: no se bloquea desde aquí.", "It is the device you are working from: it is not blocked from here.");
       if (se.device) {
@@ -156,8 +157,8 @@ export async function dispositivoAccion(id: string, sid: string, accion: "cerrar
         if (ya) return E2("Ese dispositivo ya está bloqueado.", "That device is already blocked.");
         await c.query(`insert into blocked_devices (device, user_id, reason, by_staff) values ($1::uuid, $2, $3, $4)`, [se.device, u.id, m, s.id]);
         // Nadie sigue dentro desde ese dispositivo, sea cual sea la cuenta.
-        await c.query(`update sessions set signed_out_at = coalesce(signed_out_at, now()), blocked = true where device = $1::uuid`, [se.device]);
-      } else await c.query(`update sessions set signed_out_at = coalesce(signed_out_at, now()), blocked = true where id = $1`, [se.id]);
+        await c.query(`update sessions set signed_out_at = coalesce(signed_out_at, now()), blocked = true, salio_solo = false where device = $1::uuid`, [se.device]);
+      } else await c.query(`update sessions set signed_out_at = coalesce(signed_out_at, now()), blocked = true, salio_solo = false where id = $1`, [se.id]);
       await auditar(c, { actor: s.id, action: "usuario.dispositivo.bloquear", targetKind: "user", targetId: u.id, city: u.city_id, before: { dispositivo: "permitido" }, after: { dispositivo: "bloqueado", ref: { id: se.device ?? se.id } }, reason: m });
     } else {
       const n = se.device ? (await c.query(`update blocked_devices set lifted_at = now(), lifted_by = $2, lift_reason = $3 where device = $1::uuid and lifted_at is null`, [se.device, s.id, m])).rowCount ?? 0 : 0;
