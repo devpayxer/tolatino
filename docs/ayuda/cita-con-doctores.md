@@ -29,6 +29,7 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 | El consultorio no puso su precio | Dice «Pregunta el precio»: la app nunca pone uno. |
 | Enviaste la solicitud | «Revisan tu seguro y confirman en unos 30 min. No se ha cobrado nada.» |
 | Tienes 3 solicitudes esperando | No puedes mandar otra hasta que te contesten. |
+| El servicio es para mayores de 18 | Te pide confirmar la edad. No se puede pedir para un hijo o hija. La app no guarda la edad; al llegar pueden pedir identificación. |
 | La hora se ocupó mientras elegías | Te pide otra hora. |
 | El consultorio solo atiende a sus pacientes | Solo puedes pedir si ya tuviste una cita ahí. |
 | Cambiar la hora | Cancela gratis y pide otra: el consultorio revisa tu seguro de nuevo. |
@@ -71,6 +72,7 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 | The clinic did not set its price | It says «Ask the price»: the app never makes one up. |
 | You sent the request | «They are checking your insurance and will confirm in about 30 min. Nothing has been charged.» |
 | You have 3 requests waiting | You cannot send another until they answer you. |
+| The service is for people 18 or older | It asks you to confirm the age. It cannot be booked for a child. The app does not keep the age; they may ask for ID on arrival. |
 | The time was taken while you were choosing | It asks you for another time. |
 | The clinic only sees its own patients | You can only request if you already had an appointment there. |
 | Changing the time | Cancel for free and request another: the clinic checks your insurance again. |
