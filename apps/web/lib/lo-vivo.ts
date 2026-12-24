@@ -4,3 +4,5 @@ const TIPOS = `'order', 'market_order', 'hold', 'appointment', 'party', 'private
 export const LE_QUEDA_VIVO = (b: string) => `exists (select 1 from operations lv where lv.business_id = ${b}.id and lv.kind in (${TIPOS}) and lv.status in ('pending', 'change_proposed', 'confirmed'))`;
 /* De qué clase es lo que le queda (operations.kind). */
 export const TIPOS_VIVOS = (b: string) => `array(select distinct lv.kind from operations lv where lv.business_id = ${b}.id and lv.kind in (${TIPOS}) and lv.status in ('pending', 'change_proposed', 'confirmed'))`;
+/* La cita que a una persona todavía le queda por delante (`o`): la que frena su baja del equipo (lib/equipo-salida.ts) y la que el panel cuenta en «Saliendo». */
+export const CITA_POR_DELANTE = `o.status in ('pending', 'change_proposed', 'confirmed') and coalesce(o.status_detail, '') in ('', 'seg') and o.scheduled_at > now()`;

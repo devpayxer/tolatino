@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { ponerAcceso } from "./acceso-db";
 import { avisarPersonaEquipo } from "./equipo-invitacion";
 import { db, tx } from "./db";
+import { CITA_POR_DELANTE } from "./lo-vivo";
 import { recalcularFiltrosNinos } from "./ninos";
 import { recalcularFiltrosSP } from "./salud-pro";
 
@@ -12,7 +13,7 @@ export async function empezarSalida(c: PoolClient, miembro: string, yo: string):
   await c.query(`update business_members set takes_bookings = false, panel_access = '{}', leaving = jsonb_build_object('at', now(), 'by', $2::text), updated_at = now() where id = $1::uuid and status = 'active'`, [miembro, yo]);
 }
 /* Le queda una cita viva por delante. La que espera respuesta a otra hora también: al aceptarla se vuelve a mirar a la persona. */
-const LE_QUEDA = `exists (select 1 from operations o where o.member_id = m.id and o.kind = 'appointment' and o.status in ('pending', 'change_proposed', 'confirmed') and coalesce(o.status_detail, '') in ('', 'seg') and o.scheduled_at > now())`;
+const LE_QUEDA = `exists (select 1 from operations o where o.member_id = m.id and o.kind = 'appointment' and ${CITA_POR_DELANTE})`;
 export async function terminarSalidas(negocio: string): Promise<number> {
   const L = (await db().query<{ id: string }>(`select m.id::text from business_members m where m.business_id = $1 and m.leaving is not null and m.status = 'active' and not ${LE_QUEDA}`, [negocio])).rows;
   let n = 0;

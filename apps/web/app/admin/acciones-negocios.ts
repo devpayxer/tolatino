@@ -52,7 +52,8 @@ async function negocio(c: PoolClient, s: Staff, id: string): Promise<B | null> {
 const listo = (id: string) => { revalidatePath(`/admin/negocios/${id}`); revalidatePath("/admin/negocios"); };
 /* 24 dic (Belleza, pieza A) · Un cambio del equipo que puede dejar reservas sin resolver (pausar, ocultar, suspender, cerrar) pasa por la puerta, dentro de esta transacción. `visto`: cuántas vio quien
    confirma (vivasDeCambio); si ya son otras, no se cambia nada y se dice cuántas son. Sin él, se guarda. `dentro`: las que quedaron, para avisar después de guardar. */
-type Vivas = { visto?: number | null; dentro: Fuera[] };
+type Vivas = { visto?: number | null; dentro: Fuera[]; que?: QueCambio; cual?: string | null };
+type QueCambio = "ocultar" | "suspender" | "cerrar" | "pausar" | "persona" | "categoria";
 class OtraCuenta extends Error { constructor(readonly n: number) { super("cambió la cuenta"); } }
 async function hacer(id: string, accion: "editar" | "retirar", motivo: unknown, fn: (c: PoolClient, s: Staff, b: B, m: string) => Promise<string | null>, ok: string, sinMotivo = false, vivas?: Vivas): Promise<ResAdm> {
   const e = await entrar(id, accion, motivo, sinMotivo);
@@ -67,8 +68,9 @@ async function hacer(id: string, accion: "editar" | "retirar", motivo: unknown, 
     // bloqueado, antes de la acción. Guardián equipoNoActuaSobreSuNegocio.
     if (await esSuNegocio(c, e.s.id, b.id)) return E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): desde aquí no cambias nada de él. Lo hace otra persona del equipo; lo tuyo, en tu panel.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): you can’t change anything on it from here. Another team member does it; your own, in your dashboard.");
     if (!vivas) return fn(c, e.s, b, e.m);
+    const hay = vivas.visto != null && vivas.que ? await contarVivas(c, id, e.s.cities, vivas.que, vivas.cual ?? null) : null;
     const g = await mirandoEn(c, id, () => fn(c, e.s, b, e.m));
-    if (g.r === null && vivas.visto != null && Number(vivas.visto) !== g.dentro.length) throw new OtraCuenta(g.dentro.length);
+    if (g.r === null && hay != null && Number(vivas.visto) !== hay) throw new OtraCuenta(hay);
     vivas.dentro = g.dentro;
     return g.r;
   }).catch(async (x) => {
@@ -170,16 +172,19 @@ async function decidirVivas(id: string, que: "cancelar" | "igual", m: string, r:
   const hecho = que === "cancelar" ? E2(`${bien} ${bien === 1 ? "reserva cancelada" : "reservas canceladas"} y avisadas.`, `${bien} ${bien === 1 ? "booking" : "bookings"} cancelled and notified.`) : E2(`${bien} ${bien === 1 ? "reserva se atiende" : "reservas se atienden"} igual.`, `${bien} ${bien === 1 ? "booking stays" : "bookings stay"} on.`);
   return { ...r, mensaje: `${r.mensaje ?? ""} ${hecho}${mal ? ` ${E2(`${mal} sin resolver: míralas en su panel.`, `${mal} not resolved: check them in its dashboard.`)}` : ""}`.trim() };
 }
-/* Cuántas reservas vivas dejaría sin resolver un cambio, para enseñarlo antes de confirmar. Solo cuenta (sin nombres). Pausar: el módulo; lo demás, todas. */
-export async function vivasDeCambio(id: string, que: "ocultar" | "suspender" | "cerrar" | "pausar" | "persona" | "categoria", cual: string | null = null): Promise<{ n: number } | null> {
+/* Cuántas reservas vivas dejaría sin resolver un cambio, para enseñarlo antes de confirmar. Solo cuenta (sin nombres). Pausar: el módulo; lo demás, todas. La misma cuenta se repite dentro de la
+   transacción que guarda (`hacer`): `visto` es lo que se enseñó, no lo que la puerta devuelve como nuevo (lo que ya estaba por decidir no es nuevo). */
+async function contarVivas(q: Pick<PoolClient, "query">, id: string, ciudades: string[], que: QueCambio, cual: string | null): Promise<number> {
+  const kinds = que !== "pausar" ? ["appointment", "table", "visit"] : cual === "rsv" ? ["table"] : cual === "svc" || cual === "citas" ? ["appointment", "visit"] : [];
+  return (await q.query<{ n: number }>(
+    `select count(*)::int as n from operations o join businesses b on b.id = o.business_id where o.business_id = $1 and (cardinality($2::text[]) = 0 or b.city_id = any($2::text[])) and o.kind = any($3::text[]) and o.status in ('pending', 'change_proposed', 'confirmed')
+        and coalesce(o.status_detail, '') in ('', 'seg') and o.scheduled_at > now() and not coalesce((o.details->>'emer')::boolean, false) and ($4::uuid is null or o.member_id = $4::uuid)`, [id, ciudades, kinds, que === "persona" ? cual : null])).rows[0]!.n;
+}
+export async function vivasDeCambio(id: string, que: QueCambio, cual: string | null = null): Promise<{ n: number } | null> {
   const s = await staff();
   if (!s?.puede("neg", "ver") || typeof id !== "string" || !ID.test(id)) return null;
   if (que === "persona" && !(typeof cual === "string" && UUID.test(cual))) return null;
-  const kinds = que !== "pausar" ? ["appointment", "table", "visit"] : cual === "rsv" ? ["table"] : cual === "svc" || cual === "citas" ? ["appointment", "visit"] : [];
-  const n = (await db().query<{ n: number }>(
-    `select count(*)::int as n from operations o join businesses b on b.id = o.business_id where o.business_id = $1 and (cardinality($2::text[]) = 0 or b.city_id = any($2::text[])) and o.kind = any($3::text[]) and o.status in ('pending', 'change_proposed', 'confirmed')
-        and coalesce(o.status_detail, '') in ('', 'seg') and o.scheduled_at > now() and not coalesce((o.details->>'emer')::boolean, false) and ($4::uuid is null or o.member_id = $4::uuid)`, [id, s.cities, kinds, que === "persona" ? cual : null])).rows[0]!.n;
-  return { n };
+  return { n: await contarVivas(db(), id, s.cities, que, cual) };
 }
 
 /* Ocultar · Suspender · Cerrar (neg:retirar; cerrar solo el rol Admin). Sale de búsquedas y de la categoría.
@@ -194,7 +199,7 @@ export async function cambiarEstado(id: string, estado: "hidden" | "suspended" |
   if (estado === "closed") { const s = await staff(); if (s?.role !== "admin") return no(E2("Solo un Admin cierra negocios.", "Only an Admin closes businesses.")); }
   const pv = seguridad ? await previoFrenar(id) : null, previo = pv === "permiso" ? null : pv;
   // Por seguridad, lo que hay por delante se cancela con su devolución (frenar-negocio): no se decide aquí.
-  const V: Vivas = { visto: reservas?.visto ?? null, dentro: [] }, que = estado !== "hidden" && !seguridad && (reservas?.que === "cancelar" || reservas?.que === "igual") ? reservas.que : null;
+  const V: Vivas = { visto: reservas?.visto ?? null, dentro: [], que: estado === "hidden" ? "ocultar" : estado === "suspended" ? "suspender" : "cerrar" }, que = estado !== "hidden" && !seguridad && (reservas?.que === "cancelar" || reservas?.que === "igual") ? reservas.que : null;
   const r = await hacer(id, "retirar", motivo, async (c, s, b, m) => {
     // S-46 · Uno que ya no se ve por otra cosa puede pasar a seguridad sin volver a mostrarse; al revés, no.
     const pasa = seguridad && b.status === estado && (await c.query<{ k: string | null }>(`select hidden_cause as k from businesses where id = $1`, [b.id])).rows[0]?.k !== "seguridad";
@@ -415,7 +420,7 @@ export async function staffPagina(id: string, memberId: string, quitar: boolean,
   if (typeof memberId !== "string" || !UUID.test(memberId)) return no(E2("Esa persona no existe.", "That person does not exist."));
   let razon = "";
   const pv = k === "seguridad" ? await previoFrenar(id, memberId) : null, previo = pv === "permiso" ? null : pv;
-  const V: Vivas = { visto, dentro: [] };
+  const V: Vivas = { visto, dentro: [], que: "persona", cual: memberId };
   const res = await hacer(id, "retirar", motivo, async (c, s, b, m) => {
     razon = m;
     const r = await c.query(
@@ -749,7 +754,7 @@ export async function moduloPausar(id: string, modulo: "menu" | "pedidos" | "del
   // 6b · Eventos: pausado, ninguno de sus eventos sale al público (la base vuelve a calcular `listable`); el panel dice el motivo.
   const nombre = modulo === "cot" ? "Cotizaciones" : modulo === "staff" ? "Staff" : modulo === "eventos" ? "Eventos" : modulo === "svc" ? "Servicios" : modulo === "citas" ? "Citas" : modulo === "menu" ? "Menú" : modulo === "jobs" ? "Jobs" : modulo === "nov" ? "Novedades" : modulo === "rsv" ? "Reservaciones" : modulo === "delivery" ? "Delivery" : "Pedidos en línea";
   let nota = "";
-  const V: Vivas = { visto, dentro: [] };
+  const V: Vivas = { visto, dentro: [], que: "pausar", cual: modulo };
   const r = await hacer(id, "retirar", motivo, async (c, s, b, m) => {
     // S-46 · Con una revisión de «Posible estafa» encima (lib/pausas.ts): esta pausa queda anotada debajo, y reanudar se decide en su caso.
     const P = await import("@/lib/pausas"), debajo = pausar ? await P.moduloDebajo(c, b.id, modulo, m, s.id) : "no";

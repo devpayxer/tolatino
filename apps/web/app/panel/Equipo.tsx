@@ -57,8 +57,8 @@ export function equipoBloques(c: Ctx): (Bloque | null)[] {
   out.push({ type: "rows", k: E2(`TU EQUIPO · ${ok.length}`, `YOUR TEAM · ${ok.length}`), link: E2("Invitar", "Invite"), onLink: () => c.det("stf:new"),
     items: ok.map((m): Fila => {
       const td = hoyPersona(semanaDe(c, m), dow, t, c.es), frX = !d.pro && m.kind !== "owner" && m.show;
-      return { ...pic(m), imgW: "44px", t: m.name, s: [L(c, m.role), td.l].filter(Boolean).join(" · "),
-        tag: m.hidden !== null ? E2("QUITADO POR TO’LATINO", "REMOVED BY TO’LATINO") : !m.show ? E2("NO SALE", "HIDDEN") : frX ? E2("NO SALE CON FREE", "NOT ON FREE") : null,
+      return { ...pic(m), imgW: "44px", t: m.name, s: m.sale != null ? saliendo(c, m.sale) : [L(c, m.role), td.l].filter(Boolean).join(" · "),
+        tag: m.sale != null ? E2("SALIENDO", "LEAVING") : m.hidden !== null ? E2("QUITADO POR TO’LATINO", "REMOVED BY TO’LATINO") : !m.show ? E2("NO SALE", "HIDDEN") : frX ? E2("NO SALE CON FREE", "NOT ON FREE") : null,
         tone: m.hidden !== null ? "danger" : "neutral", dim: !m.show || frX, onClick: () => c.det(`stf:${m.id}`) };
     }).concat(ok.length === 1 && !inv.length ? [{ icon: "plus", t: E2("Invita a quien trabaja contigo", "Invite who works with you"), s: E2("Le mandamos un SMS. Cuando acepte, sale en tu página con su foto.", "We text them. Once they accept, they show on your page with their photo."), onClick: () => c.det("stf:new") }] : []) });
   if (inv.length) out.push({ type: "rows", k: E2(`INVITACIONES SIN ACEPTAR · ${inv.length}`, `INVITES NOT ACCEPTED · ${inv.length}`), items: inv.map((m): Fila => ({ ...pic(m), imgW: "44px", t: m.name, s: `${E2("Enviada ", "Sent ")}${cuando(c, m.invitedAt, c.ahora)} · SMS · ${m.phone}`, dim: true, onClick: () => c.det(`stf:${m.id}`) })) });
@@ -66,6 +66,8 @@ export function equipoBloques(c: Ctx): (Bloque | null)[] {
   return out;
 }
 
+/* Quitada con citas por delante: ya no recibe ni entra al panel; sale del equipo al decidir la última. */
+const saliendo = (c: Ctx, n: number) => (n === 1 ? c.E2("Saliendo: falta 1 cita", "Leaving: 1 booking to go") : c.E2(`Saliendo: faltan ${n} citas`, `Leaving: ${n} bookings to go`));
 const smsToast = (c: Ctx, si: string) => (r: { sms?: boolean }) => (r.sms ? si : c.E2("Invitación guardada. Puede que el SMS no le llegue ahora (por la hora, porque ese número pidió no recibirlos o porque no están saliendo SMS): avísale tú a la persona.", "Invite saved. The text may not reach them now (because of the hour, because that number asked not to get them, or because texts are not going out): let the person know yourself."));
 
 export function equipoDetalle(c: Ctx, mid: string): Sec {
@@ -119,6 +121,11 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
     return { blocks: out, ed: null };
   }
 
+  if (m.sale != null) {
+    out.push(H({ eye: E2("SALIENDO DEL EQUIPO", "LEAVING THE TEAM"), t: m.name, s: saliendo(c, m.sale) }));
+    out.push({ type: "note", tone: "warn", icon: "calendar", t: E2(`${fn} ya no recibe citas ni entra al panel. Sale del equipo cuando no le quede ninguna sin decidir.`, `${fn} no longer takes bookings or opens the dashboard. They leave the team once none are left to sort out.`), ...(d.kind === "owner" || d.partes.includes("all") || d.partes.includes("ord") ? { cta: E2("Resolver", "Sort out"), onCta: () => c.setUi({ resolver: true }) } : {}) });
+    return { blocks: out, ed: null };
+  }
   // Persona del equipo (aceptada).
   const own = m.kind === "owner", propio = own && m.me, rent = m.kind === "renter", frX = !d.pro && !own, biz = semanaNegocio(d.horas);
   const F = c.form(`det:stf:${m.id}`, {
@@ -131,7 +138,7 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
   out.push(H({ eye: (L(c, m.role) || (own ? E2("Dueño", "Owner") : "")).toUpperCase(), t: m.name, s: tdy.l }));
   if (frX) out.push({ type: "note", tone: "warn", t: siVendePro(c, E2(`Con Free sale 1 persona en tu página: tú. ${fn} sale cuando tengas Pro.`, `On Free, 1 person shows on your page: you. ${fn} shows once you have Pro.`), E2(`Con Free sale 1 persona en tu página: tú. ${fn} no sale.`, `On Free, 1 person shows on your page: you. ${fn} does not show.`)) });
   if (!own) out.push({ type: "rows", items: [{ icon: "store", t: E2("Sale en tu página", "Shows on your page"), s: m.show ? E2("En la pestaña Staff y en «Quién está detrás».", "In the Staff tab and “Who is behind it”.") : E2("Apagado: sigue en tu equipo, pero no sale.", "Off: still on your team, but hidden."), tgOn: m.show,
-    onTg: () => c.run(() => equipoMostrar(d.id, m.id, !m.show), m.show ? E2(`${fn} ya no sale en tu página.`, `${fn} no longer shows on your page.`) : E2(`${fn} ya sale en tu página.`, `${fn} now shows on your page.`)) }] });
+    onTg: () => c.guardaHorario(() => equipoMostrar(d.id, m.id, !m.show), m.show ? E2(`${fn} ya no sale en tu página.`, `${fn} no longer shows on your page.`) : E2(`${fn} ya sale en tu página.`, `${fn} now shows on your page.`)) }] });
   if (propio) {
     out.push({ type: "group", k: E2("TU PERFIL · LO VE EL CLIENTE", "YOUR PROFILE · CLIENTS SEE IT") });
     out.push({ type: "photos", k: E2("TU FOTO", "YOUR PHOTO"), count: `${x.photoUrl ? 1 : 0}/1`, cols: 3, items: x.photoUrl ? [{ bg: `url("${x.photoUrl}")`, onClick: () => F.set({ photo: null, photoUrl: null }) }] : [],
@@ -190,7 +197,7 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
     const del = c.ui.stfDel === m.id;
     if (del) tail.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${fn} sale de tu página y de tu equipo.${rent ? " Su página propia sigue igual." : ""}`, `${fn} leaves your page and your team.${rent ? " Their own page stays the same." : ""}`) });
     tail.push({ type: "acts", items: del
-      ? [{ l: E2("Sí, quitar del equipo", "Yes, remove from team"), v: "danger", icon: "trash", onClick: () => c.run(() => equipoQuitar(d.id, m.id), E2(`${fn} ya no está en tu equipo.`, `${fn} is no longer on your team.`), () => { c.setUi({ stfDel: null }); c.closeDet(); }) }, { l: "No", v: "secondary", onClick: () => c.setUi({ stfDel: null }) }]
+      ? [{ l: E2("Sí, quitar del equipo", "Yes, remove from team"), v: "danger", icon: "trash", onClick: () => c.guardaHorario(() => equipoQuitar(d.id, m.id), (r: { dentro?: unknown }) => (r.dentro ? E2(`${fn} deja de recibir citas. Sale del equipo cuando decidas las suyas.`, `${fn} stops taking bookings and leaves the team once you sort theirs out.`) : E2(`${fn} ya no está en tu equipo.`, `${fn} is no longer on your team.`)), () => { c.setUi({ stfDel: null }); c.closeDet(); }) }, { l: "No", v: "secondary", onClick: () => c.setUi({ stfDel: null }) }]
       : [{ l: E2("Quitar del equipo", "Remove from team"), icon: "trash", v: "secondary", onClick: () => c.setUi({ stfDel: m.id }) }] });
   }
   return { blocks: out, ed, tail };

@@ -21,7 +21,6 @@ import { ayudaCitaPanel, ayudasCitasNegocio } from "@/lib/ayuda-cita";
 import { pedidosPendientes } from "@/lib/pedidos";
 import { ayudaPanel, ayudasNegocio } from "@/lib/ayuda";
 import { avisoCancelaciones } from "@/lib/cancelaciones-aviso";
-import { totalFuera } from "@/lib/cierre-txt";
 import type { RsvPanel } from "../../Reservas";
 import { panelEnVivo } from "@/lib/panel-vivo";
 import { accesoPanel, accesoPanelSoloLectura, datosPanel, primeraSeccion, puedeParte } from "@/lib/panel";
@@ -280,6 +279,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   };
   // Servicios y citas (Fase 3): Lo que vendes de un negocio de citas (servicios, reglas, sillas) y el editor.
   const conCitas = d.mods.some((m) => m === "svc" || m === "citas") || d.cat === "NEG-BELL";
+  // Belleza pieza A, regla 6 · Con una cita o visita viva, Hoy, Clientes y el detalle siguen a mano aunque el módulo esté apagado o la categoría haya cambiado. Lo demás del módulo no se abre.
+  const verCitas = conCitas || d.vivo.includes("appointment");
   // Auto y Hogar (Fase 4): sus servicios con forma de cobrar y Tu herramienta, en vez de los de Belleza.
   const oficio = !!rubroDe(d.cat), catOk = acc.partes.includes("all") || acc.partes.includes("cat");
   // Noche (4na): en Hoy también, para cambiar la fila de esta noche (la puerta: basta «Hoy y pedidos»).
@@ -344,7 +345,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     return { hoy: ruta.sec === "hoy" || ruta.det?.startsWith("salida:") ? await V.viajesHoy(d.id) : undefined, det: ruta.det?.startsWith("viaje:") ? await V.viajePanel(d.id, ruta.det.slice(6)) : undefined };
   })() : undefined;
   // Citas (Belleza): las vivas para Hoy, Clientes › Citas y el detalle. Responder pide «Hoy y pedidos».
-  if (ruta.det?.startsWith("cita:") && !(conCitas && ord)) ruta.det = null;
+  if (ruta.det?.startsWith("cita:") && !(verCitas && ord)) ruta.det = null;
   // Auto y Hogar (4d): al mirar Hoy se reintenta lo que quedó a medias (cobros de una liquidación, retenciones de citas
   // que ya no siguen) y se renuevan las retenciones que pasan de 7 días.
   if (oficio && ord && ruta.sec === "hoy") await repararEstimados(d.id).catch(() => undefined);
@@ -354,8 +355,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // Mercados y Tiendas (4s): la ayuda con el pedido / la compra usa el mismo motor y bloque que la ayuda con la cita.
   const compra = d.cat === "NEG-MERC" || d.cat === "NEG-TIENDA";
   // 6i · Restaurantes: la ayuda con un evento privado (EP-…) usa el mismo motor y bloque que la ayuda con la cita.
-  const citas = (conCitas || compra || food) && ord ? {
-    vivas: conCitas && ruta.sec === "hoy" ? await citasVivas(d.id) : undefined,
+  const citas = (verCitas || compra || food) && ord ? {
+    vivas: verCitas && ruta.sec === "hoy" ? await citasVivas(d.id) : undefined,
     // 4e: pre-estimados y presupuestos que esperan su rango (Hoy) y su detalle.
     sol: oficio && ruta.sec === "hoy" ? await solicitudesPanel(d.id) : undefined,
     resp: oficio && ruta.sec === "hoy" ? await solicitudesRespondidas(d.id) : undefined,
@@ -371,12 +372,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     aptDet: aptOk && ruta.det?.startsWith("apt:") ? await apartadoPanel(d.id, ruta.det.slice(4), !!acc.soloVer) : undefined,
     rentaDet: (oficio || d.cat === "NEG-TRANS") && ruta.det?.startsWith("renta:") ? await rentaPanel(d.id, ruta.det.slice(6)) : undefined,
     emDet: oficio && /^sol:E-/.test(ruta.det ?? "") ? (await emergenciasPanel(d.id, ruta.det!.slice(4)))[0] ?? null : undefined,
-    lista: conCitas && ruta.sec === "cli" ? await citasLista(d.id, fC, q, typeof sp.antes === "string" ? sp.antes : null) : undefined, f: fC, q,
-    det: conCitas && ruta.det?.startsWith("cita:") ? await citaPanel(d.id, ruta.det.slice(5), acc.yo.id) : undefined,
-    seg: conCitas && d.cat === "NEG-HOGAR" && ruta.det?.startsWith("cita:") && !acc.soloVer ? await (await import("@/lib/seguridad-cita")).seguridadDe(acc.yo.id, ruta.det.slice(5)) : undefined, // H-3 · solo quien va o el dueño
-    salidas: conCitas && ruta.det?.startsWith("cita:") ? await salidasNegocio(d.id, ruta.det.slice(5), !!(await accesoPanel(id, "pay"))) : undefined,
-    ayuda: conCitas && ruta.det?.startsWith("cita:") ? await ayudaCitaPanel(d.id, ruta.det.slice(5)) : compra && /^(merc|apt):/.test(ruta.det ?? "") ? await ayudaCitaPanel(d.id, ruta.det!.replace(/^(merc|apt):/, "")) : /^(fiesta|viaje|noche|insc|vis|evp):/.test(ruta.det ?? "") && ruta.det !== "evp:aj" ? await ayudaCitaPanel(d.id, ruta.det!.replace(/^(fiesta|viaje|noche|insc|vis|evp):/, "")) : undefined,
-    ayudas: (conCitas || compra || food) && ruta.sec === "hoy" ? await ayudasCitasNegocio(d.id) : undefined,
+    lista: verCitas && ruta.sec === "cli" ? await citasLista(d.id, fC, q, typeof sp.antes === "string" ? sp.antes : null) : undefined, f: fC, q,
+    det: verCitas && ruta.det?.startsWith("cita:") ? await citaPanel(d.id, ruta.det.slice(5), acc.yo.id) : undefined,
+    seg: verCitas && d.cat === "NEG-HOGAR" && ruta.det?.startsWith("cita:") && !acc.soloVer ? await (await import("@/lib/seguridad-cita")).seguridadDe(acc.yo.id, ruta.det.slice(5)) : undefined, // H-3 · solo quien va o el dueño
+    salidas: verCitas && ruta.det?.startsWith("cita:") ? await salidasNegocio(d.id, ruta.det.slice(5), !!(await accesoPanel(id, "pay"))) : undefined,
+    ayuda: verCitas && ruta.det?.startsWith("cita:") ? await ayudaCitaPanel(d.id, ruta.det.slice(5)) : compra && /^(merc|apt):/.test(ruta.det ?? "") ? await ayudaCitaPanel(d.id, ruta.det!.replace(/^(merc|apt):/, "")) : /^(fiesta|viaje|noche|insc|vis|evp):/.test(ruta.det ?? "") && ruta.det !== "evp:aj" ? await ayudaCitaPanel(d.id, ruta.det!.replace(/^(fiesta|viaje|noche|insc|vis|evp):/, "")) : undefined,
+    ayudas: (verCitas || compra || food) && ruta.sec === "hoy" ? await ayudasCitasNegocio(d.id) : undefined,
   } : undefined;
   // Noche (4nc): mesas que esperan, mesas de esta noche, la lista para la puerta y el detalle. Responder pide «Hoy y pedidos».
   const nocOk = d.cat === "NEG-NOCHE" && ord;
@@ -398,7 +399,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   })() : undefined;
   // Visitas y pruebas de manejo (4ie): esperan, hoy, próximas, por propiedad o carro y el detalle (la dirección del cliente de una prueba en
   // casa solo confirmada y auditada). Pide «Hoy y pedidos».
-  const visOk = ["NEG-INMUEBLE", "NEG-DEALER"].includes(d.cat) && ord;
+  const visOk = (["NEG-INMUEBLE", "NEG-DEALER"].includes(d.cat) || (d.vivo.includes("visit") && (ruta.sec === "hoy" || !!ruta.det?.startsWith("vis:")))) && ord;
   if (ruta.det?.startsWith("vis:") && !visOk) ruta.det = null;
   // E-3 · «Tu actividad por servicio»: solo en su pantalla y con la parte «Lo que vendes» (actividadPanel lo vuelve a comprobar). Solo conteos y minutos del propio negocio.
   const act = ruta.sec === "mod" && ruta.sub === "actividad" ? await (await import("@/lib/panel-actividad")).actividadPanel(acc) : undefined;
@@ -504,6 +505,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     || ((ruta.det?.startsWith("ped:") || ruta.det?.startsWith("merc:")) && puedeParte(acc.partes, "ord")) || (ruta.sec === "pay" && !ruta.sub && cobraPanel));
   const alc = alcSec ? await (await import("@/lib/panel-alcohol")).alcoholPanel(d.id, { cobros: ruta.sec === "pay", pedido: ruta.det?.startsWith("ped:") || ruta.det?.startsWith("merc:") ? { numero: ruta.det.slice(ruta.det.indexOf(":") + 1), usuario: acc.yo.id } : null, entrega: ruta.sec === "dlv" }) : null;
   // CIT-3 · Hoy: cuántas reservas vivas quedaron en días que el negocio cierra (solo con «Hoy y pedidos»; si falla, Hoy sale igual).
-  const porCerrar = ruta.sec === "hoy" && ord && !acc.soloVer ? await import("@/lib/cierre-citas").then(async (C) => C.listaDe(await C.porResolver(d.id))).then((x) => totalFuera(x.n)).catch(() => 0) : 0;
-  return <>{faltan.length ? <HojaTerminos es={lang === "es"} faltan={faltan} /> : null}<Panel porCerrar={porCerrar} pst={pst} act={act} alc={alc} cpa={cpa} cpaAuto={cpaAuto} d={d} lang={lang} ruta={ruta} modoPruebas={ENTORNO !== "produccion"} compraPro={await (await import("@/lib/tiendas/reglas")).compraDigitalAqui()} menu={menu} ped={ped} enc={enc} rsv={rsv} res={res} nov={nov} cup={cup} jobs={jobs} cob={cob} reps={reps} plan={plan} pat={pat} patRes={patRes} msj={msj} svc={svcVis} citas={citas} ofi={ofi} ret={ret} mped={mped} fies={fies} via={via} noc={noc} ins={ins} vis={vis} evt={evt} evp={evp} arts={arts} env={env} enVivo={await panelEnVivo().catch(() => true)} /></>;
+  const sueltas = ruta.sec === "hoy" && ord && !acc.soloVer ? await import("@/lib/cierre-citas").then((C) => C.porResolver(d.id)).catch(() => []) : [];
+  const porCerrar = sueltas.length, porOtra = sueltas.some((x) => x.tipo !== "hora");
+  return <>{faltan.length ? <HojaTerminos es={lang === "es"} faltan={faltan} /> : null}<Panel porCerrar={porCerrar} porOtra={porOtra} pst={pst} act={act} alc={alc} cpa={cpa} cpaAuto={cpaAuto} d={d} lang={lang} ruta={ruta} modoPruebas={ENTORNO !== "produccion"} compraPro={await (await import("@/lib/tiendas/reglas")).compraDigitalAqui()} menu={menu} ped={ped} enc={enc} rsv={rsv} res={res} nov={nov} cup={cup} jobs={jobs} cob={cob} reps={reps} plan={plan} pat={pat} patRes={patRes} msj={msj} svc={svcVis} citas={citas} ofi={ofi} ret={ret} mped={mped} fies={fies} via={via} noc={noc} ins={ins} vis={vis} evt={evt} evp={evp} arts={arts} env={env} enVivo={await panelEnVivo().catch(() => true)} /></>;
 }
