@@ -45,8 +45,8 @@ _Pantallas: **Super Admin › Sistema** con sus pestañas **Flags** (`/admin/sis
   campos) y agrupado con los demás iguales. Se ven en Salud y en Sistema › Apps › Salud, y «Errores en vivo» avisa a los Admins.
 - **Llaves que vencen:** toda llave del llavero con fecha (certificados y tokens) avisa a los Admins **30 días antes**, a los 7 y cuando vence; cada
   reemplazo queda anotado con la huella vieja y la nueva.
-- **Fotos de Salud («vidrio roto»):** la foto de una ayuda con un consultorio solo se le muestra al equipo después de escribir **por qué** la necesita.
-  El motivo queda en la auditoría y la foto se abre solo a esa persona durante 10 minutos.
+- **Ayudas de Salud («vidrio roto»):** qué pasó, lo escrito y las fotos de una ayuda con un consultorio solo se le muestran al equipo después de escribir **por qué**
+  los necesita. El motivo queda en la auditoría y se abren solo a esa persona durante 10 minutos.
 
 ## Cómo se usa
 - **Acotar un interruptor:** Flags → tócalo → **Por ciudad** (elige ciudades) o **Por porcentaje** (las ciudades y el porcentaje, de 1 a 99) → **Guardar**
@@ -125,8 +125,8 @@ producción (9t). Simbolizar los cierres nativos con los dSYM queda para cuando 
   with identical ones. They show in Health and in System › Apps › Health, and «Live errors» notifies the Admins.
 - **Keys that expire:** every keychain key with a date (certificates and tokens) notifies the Admins **30 days before**, at 7 days and when it expires; every
   replacement is logged with the old and new fingerprint.
-- **Health photos («break glass»):** the photo of a help request with a clinic is shown to the team only after writing **why** it is needed. The reason goes
-  to the audit log and the photo opens only for that person for 10 minutes.
+- **Health requests («break glass»):** what happened, the text and the photos of a help request with a clinic are shown to the team only after writing **why** they are
+  needed. The reason goes to the audit log and they open only for that person for 10 minutes.
 
 ### How to use it
 - **Limit a flag:** Flags → tap it → **By city** (pick cities) or **By percentage** (cities and the percentage, 1 to 99) → **Save** → reason. To go back:

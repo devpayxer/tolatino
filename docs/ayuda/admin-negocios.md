@@ -138,6 +138,9 @@ cuenta por Soporte sin pedirle capturas.
   lee una conversación solo con un caso abierto de esa conversación (Colas › Mensajes reportados), y cada lectura queda en la auditoría.
 - **Lo que escriben las personas, tampoco:** en pedidos, citas, reservas, solicitudes y ayudas ves qué es, en qué va y cuánto, sin sus notas, motivos, respuestas ni
   fotos. Una ayuda se lee en Colas, con su caso.
+- **«Hay una nota para el negocio»:** si el cliente dejó una nota en el pedido, la cita, la reserva o la solicitud que abriste, arriba sale ese aviso, sin el texto.
+  **Leer con motivo** pide por qué la necesitas (10 letras o más); la lee quien trabaja las ayudas de esa ciudad y queda en la auditoría con tu nombre. Se tapa otra
+  vez al salir. La de salud, trámites, niños o fe no se abre desde aquí: solo la lee el negocio.
 - **Lo privado no sale:** lo que el dueño ve cifrado (la nota y el motivo de una cita de salud o de un trámite, los datos de un niño inscrito, la nota de
   consejería de una iglesia, la dirección de la casa en una prueba de manejo, el destinatario de un envío) no se muestra aquí, igual que en el resto del
   Super Admin. De los teléfonos de los clientes, solo los últimos 2 números.
@@ -345,6 +348,9 @@ what the owner reports through Support without asking for screenshots.
   The team only reads a conversation with an open case on it (Queues › Reported messages), and every read is logged.
 - **Nor what people write:** in orders, appointments, bookings, applications and help requests you see what it is, its status and the amount, without their notes,
   reasons, answers or photos. A help request is read in Queues, with its case.
+- **“There’s a note for the business”:** if the customer left a note on the order, appointment, booking or request you opened, that notice shows at the top, without the
+  text. **Read with a reason** asks why you need it (10 letters or more); it can be read by whoever works help requests in that city, and it stays in the audit log with
+  your name. It is hidden again when you leave. Notes about health, legal matters, children or faith do not open from here: only the business reads them.
 - **Private details stay private:** what the owner sees encrypted (the note and reason of a health or legal appointment, an enrolled child's details, a
   church counseling note, the home address for a test drive, a package recipient) is not shown here, just like in the rest of the Super Admin. For client
   phones, only the last 2 digits show.

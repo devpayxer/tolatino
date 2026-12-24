@@ -55,6 +55,13 @@ const J = (o) => JSON.stringify(o).replace(/'/g, "''");
     h = await servido(eq, `/admin/buscar?q=${C1}`); ok(nada(h) && h.includes(C1), 'el buscador del equipo: la cita, sin su importe');
     const HID = sql(`select id from help_requests where number = 'AY-${T}'`), QI = sql(`update help_requests set status = 'escalated', escalated_at = now(), escalated_by = 'user' where id = ${HID}; insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('sop', 'help_request', '${HID}', '${S}', 'hzl') returning id`).split('\n').find((x) => /^\d+$/.test(x));
     h = await servido(eq, `/admin/colas?cola=sop&caso=${QI}`); console.log('    ficha: ' + h.length); ok(h.startsWith('200') && h.includes(`AY-${T}`) && !h.includes(SVC) && !h.includes(SEG) && !/85[.]?17/.test(h), 'la ficha del caso: la solicitud, sin el servicio, el seguro ni el importe');
+    // S-73 (24 dic) · Aunque siga abierta: qué pasó y lo que escribió, solo con motivo.
+    ok(!h.includes(LIBRE) && !/noseg/.test(h), 'ni qué pasó ni lo que escribió, hasta dar un motivo');
+    await eq.goto(`${B}/admin/colas?cola=sop&caso=${QI}`); const ver = eq.getByRole('button', { name: 'Ver con motivo' }).filter({ visible: true }).first(); await ver.waitFor();
+    await eq.screenshot({ path: OUT + 'sal-ayuda-tapada-390.png', fullPage: true }); await eq.setViewportSize({ width: 1440, height: 900 }); await eq.waitForTimeout(400); await eq.screenshot({ path: OUT + 'sal-ayuda-tapada-1440.png' }); await eq.setViewportSize({ width: 390, height: 844 });
+    await ver.click(); await eq.getByText('Revisar la factura para decidir la ayuda.').filter({ visible: true }).first().click(); await eq.getByRole('button', { name: 'Ver', exact: true }).filter({ visible: true }).first().click();
+    ok(await eq.getByText(LIBRE).filter({ visible: true }).first().waitFor({ timeout: 15000 }).then(() => true, () => false), 'con motivo: se lee'); await eq.screenshot({ path: OUT + 'sal-ayuda-abierta-390.png', fullPage: true });
+    ok(sql(`select count(*) from audit_entries where action = 'ayuda.foto.vidrio' and target_id = '${HID}' and actor_id = '${E}' and reason is not null`) === '1', 'y queda en la auditoría');
     ok(!err.length, `sin errores en el navegador${err.length ? ': ' + err[0] : ''}`);
   } finally { limpiar(); await br.close(); }
   console.log(`${n - mal}/${n}`); if (mal) process.exit(1); console.log('OK sal-equipo');
