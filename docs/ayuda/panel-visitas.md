@@ -20,10 +20,13 @@ Respondes cada solicitud de visita, prueba de manejo, cita, precalificación u o
 - **Tienes 4 horas de tu horario para responder**, y nunca después de una hora antes de la visita. Si no, vence y la hora vuelve a quedar libre.
 - **Si marcas una propiedad Rentada / Vendida (o un carro Vendido) o la ocultas**, las visitas vivas se cancelan solas, sin culpa de nadie, y
   avisamos a cada persona.
+- **Si To'Latino oculta un anuncio tuyo**, sus visitas vivas se cancelan solas y avisamos a cada persona y a ti. Si solo lo **pausa** mientras lo revisa,
+  quedan **en espera**: no las confirmes ni las atiendas hasta que te avisemos. Si la pausa sigue 2 horas antes, se cancelan. El motivo lo ves en tu panel.
 - **La misma hora no se da dos veces:** si dos personas piden la última, solo una la toma.
 - **Lo que vio la persona queda copiado** (renta, depósito, para mudarse, precio, total en la puerta, pago de ejemplo): si cambias el precio, sus
   visitas no cambian.
 - **Prueba en casa:** la dirección del cliente la ves solo después de confirmar; cada vista queda registrada y se borra a los 30 días.
+- **Carro a cambio:** lo ves con la visita abierta y hasta 30 días después de cerrarla.
 - **Licencia:** el cliente marca que la tiene vigente; tú la ves en persona. To'Latino nunca guarda el número.
 - **Nota:** si trae un seguro social o un número de tarjeta, ya llega tapada.
 - **3 «No vino» en 30 días** abren una revisión de To'Latino («Plantones»): «No vino» no abre la reseña, así que no se usa para frenarlas.
@@ -36,7 +39,7 @@ espera tu respuesta». Abre el detalle: ves qué pasó, qué quiere, sus fotos y
 **Tiene razón**, **Proponer otra cosa** o **No puedo**. Nada se cobró en To'Latino: si aceptas devolver, lo devuelves tú directamente y la
 persona confirma «Me lo devolvieron». Si no respondes, o la persona dice que no se lo devolviste, To'Latino lo revisa en 48 horas.
 - **«Me cobraron por ver», «Pidieron más para mudarme» y, en Iglesias, «Me pidieron dinero por la ayuda»** no esperan tu respuesta: van
-  directo a To'Latino («Posible estafa») y la propiedad, el carro o «Pedir fecha» quedan en pausa mientras se revisa. Ves el motivo en tu
+  directo a To'Latino («Posible estafa») y la propiedad, el carro o «Pedir fecha» quedan en pausa mientras se revisa; sus demás visitas se cancelan con aviso. Ves el motivo en tu
   panel y no lo puedes volver a encender; To'Latino decide: «Sin acción» lo vuelve a mostrar; «Sancionar» lo deja fuera y te deja una
   advertencia.
 
@@ -68,10 +71,13 @@ You answer each request for a visit, test drive, appointment, pre-qualification 
   free again.
 - **If you mark a property Rented / Sold (or a car Sold) or you hide it**, the live visits are cancelled by themselves, with no fault to
   anyone, and we notify each person.
+- **If To'Latino hides one of your listings**, its live visits are cancelled and we tell each person and you. If it is only **paused** during a review, they
+  go **on hold**: do not confirm or attend them until we let you know. If the pause continues 2 hours before, they are cancelled. You see the reason in your dashboard.
 - **The same time is not given twice:** if two people ask for the last one, only one takes it.
 - **What the person saw is saved as a copy** (rent, deposit, move-in total, price, out-the-door total, example payment): if you change the price,
   their visits do not change.
 - **Test drive at home:** you see the customer's address only after confirming; each view is recorded and is deleted after 30 days.
+- **Trade-in car:** you see it while the visit is open and up to 30 days after it closes.
 - **License:** the customer marks that they have a current one; you see it in person. To'Latino never keeps the number.
 - **Note:** if it carries a Social Security number or a card number, it already arrives covered.
 - **3 "No-shows" in 30 days** open a To'Latino review ("No-shows"): "No-show" does not open the review, so it is not used to hold reviews back.

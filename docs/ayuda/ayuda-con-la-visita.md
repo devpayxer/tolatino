@@ -16,7 +16,7 @@ Hasta 7 días después de la visita o la cita terminada (o si no se dio y pagast
 2. **Cuéntalo** (15 letras o más) y **fotos** (obligatorias si quedó mal, si dañaron algo o si cobraron de más en Auto).
 3. **Qué quieres:** que vuelva / que lo revisen **sin cargo** (en el taller, por la garantía del trabajo; en el hogar, el negocio decide si vuelve sin cobrarte), **devolución a tu tarjeta** o solo avisar.
    En el taller y el hogar, si no pagaste nada con tarjeta en la app, dice «Que me devuelvan»: lo pagado en persona te lo devuelve el negocio.
-4. El negocio responde en 24 h: **tiene razón**, **propone otra cosa** (por ejemplo, devolver una parte) o **no puede**. Si
+4. El negocio responde en 24 h (o más si estaba cerrado): **tiene razón**, **propone otra cosa** (por ejemplo, devolver una parte) o **no puede**. Si
    no responde, o no estás de acuerdo, To'Latino lo revisa en 48 h. Una solicitud por visita; nada se da por resuelto
    antes de la respuesta.
 
@@ -60,7 +60,7 @@ Up to 7 days after the visit or appointment ended (or if it did not happen and y
 2. **Tell it** (15 characters or more) and add **photos** (required if it turned out badly, if something was damaged or if they overcharged in Auto).
 3. **What you want:** that they come back / check it **at no charge** (at the shop, under the work warranty; at home, the business decides whether to come back at no charge), a **refund to your card** or just let them know.
    For shops and home services, if you paid nothing by card in the app, it says «A refund»: what you paid in person is returned by the business.
-4. The business replies within 24 h: **you are right**, **proposes something else** (for example, refunding part) or **cannot**. If it does not reply, or you
+4. The business replies within 24 h (or longer if it was closed): **you are right**, **proposes something else** (for example, refunding part) or **cannot**. If it does not reply, or you
    disagree, To'Latino reviews it within 48 h. One request per visit; nothing is considered resolved before the reply.
 
 **Where the refund comes from:** from what you paid by card in the app for that visit (the approved estimate, «something more», the visit or the deposit),

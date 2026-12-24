@@ -27,8 +27,18 @@ export type Scope = "errores" | "errores_dev" | "errores_ip" | "errores_descarta
   | "com_editar"
   // 18 dic · conexiones a la campana en vivo por persona (/api/avisos/vivo; ventana de 10 min, como «vivo»)
   | "avisos_vivo"
+  // 23 dic (Seguridad · S-36) · «¿este lugar queda en la zona?» (zonaCarro), por persona y por conexión, ventana de 10 min
+  | "zona_usuario" | "zona_ip"
   // 23 dic (A-2) · conexiones al panel en vivo por persona (/api/panel/vivo; ventana de 10 min, como «vivo»)
   | "panel_vivo"
+  // 23 dic (C-6) · fotos de la carta que sube una persona de un negocio (ventana de 10 min: topes_purgar la guarda eso)
+  | "carta_subir"
+  // 23 dic (Seguridad · S-45) · cambios de correo pedidos por persona (también los que no se guardan; lib/perfil.ts, ventana de 10 min)
+  | "correo_cambiar"
+  // 23 dic (Seguridad · S-45) · la misma búsqueda sin resultado del Super Admin se anota una vez por ventana (lib/admin-busqueda-rastro.ts)
+  | "admin_busqueda"
+  // 23 dic (Seguridad · S-45) · lo que se siguió escribiendo en esa caja: lo de a medio escribir no se anota aparte
+  | "admin_busqueda_sigue"
   // 14 dic (Seguridad · S-08) · constancias RAMP subidas por persona y por hora (ventana de una hora; topes_purgar la guarda 70 min, 0451)
   | "ramp_subir";
 const clave = (k: string) => huella(`tope:${k}`).slice(0, 40);
@@ -37,6 +47,11 @@ const clave = (k: string) => huella(`tope:${k}`).slice(0, 40);
 export async function sumarTope(scope: Scope, k: string, o: { ventanaS?: number; n?: number } = {}): Promise<number> {
   const r = await db().query<{ n: number }>(`select tope_sumar($1, $2, $3::int, $4::int) as n`, [scope, clave(k), o.ventanaS ?? 60, o.n ?? 1]);
   return r.rows[0]?.n ?? Number.MAX_SAFE_INTEGER;
+}
+
+/* Lo mismo para varias claves a la vez, en una sola sentencia. */
+export async function sumarTopes(scope: Scope, ks: string[], ventanaS: number): Promise<void> {
+  if (ks.length) await db().query(`select tope_sumar($1, k, $3::int, 1) from unnest($2::text[]) k order by k`, [scope, [...new Set(ks.map(clave))], ventanaS]);
 }
 
 /* ¿Entra uno más? Suma y compara (lo que se pasa también cuenta: quien insiste sigue afuera hasta el minuto siguiente). */

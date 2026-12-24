@@ -12,13 +12,17 @@ import { planAnular, planCortesia, planExtender, planQuitarCortesia, planReinten
 import type { Confirmar } from "./Colas";
 import { driveBloques } from "./DriveAdmin";
 import { useE2 } from "./idioma-admin";
+import { fechaCasa, fechaConSigla } from "@/lib/zona";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"AdminNote" | "AdminList", ComponentType<any>>;
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 let EN = false;
-const fecha = (iso: string | null) => (iso ? new Intl.DateTimeFormat(EN ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", year: "numeric" }).format(new Date(iso)).replace(/\./g, "") : "—");
-const dia = (iso: string) => new Intl.DateTimeFormat(EN ? "en-US" : "es-US", { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short" }).format(new Date(iso)).replace(/\./g, "");
+// Casa: pausas, pagos de Stripe e historial del plan. Del negocio (tz): las fechas de su plan y sus cobros.
+const fecha = (iso: string | null) => (iso ? fechaCasa(iso, !EN, { day: "numeric", month: "short", year: "numeric" }).replace(/\./g, "") : "—");
+const fechaNeg = (iso: string | null, tz: string) => (iso ? fechaConSigla(iso, !EN, tz, { day: "numeric", month: "short", year: "numeric" }).replace(/\./g, "") : "—");
+const dia = (iso: string) => fechaCasa(iso, !EN, { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "");
+const diaNeg = (iso: string, tz: string) => fechaConSigla(iso, !EN, tz, { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "");
 type EF = (es: string, en: string) => string;
 const CUENTA = (E2: EF): Record<string, [string, string]> => ({ enabled: [E2("Habilitada · recibe pagos", "Enabled · receives payouts"), "var(--tl-open-text)"], pending: [E2("Falta verificar la identidad", "Identity not verified yet"), "var(--tl-pro-ink)"], restricted: [E2("Restringida por Stripe", "Restricted by Stripe"), "var(--tl-pro-ink)"] });
 const SUB = (E2: EF): Record<string, string> => ({ trial: E2("En prueba", "On trial"), active: E2("Activa", "Active"), canceling: E2("Pasa a Free al final del período", "Moves to Free at the end of the period"), past_due: E2("Cobro fallido", "Charge failed"), courtesy: E2("Pro de cortesía", "Courtesy Pro"), ended: E2("Free · el contenido Pro está guardado", "Free · Pro content is saved") });
@@ -61,10 +65,10 @@ export function N360Dinero({ d, id, nombre, desk, setConf }: { d: Dinero; id: st
 
   const plan: Bloque[] = [{ type: "group", k: E2("PLAN Y FACTURAS", "PLAN AND INVOICES"), link: E2("Ver en Planes", "See in Plans"), onLink: () => router.push("/admin/planes?tab=subs") }];
   plan.push({ type: "kv", cols: desk ? 2 : 1, items: [
-    { k: "PLAN", v: !s ? "Free" : s.estado === "courtesy" ? E2(`Pro de cortesía · hasta el ${fecha(s.fin)}`, `Courtesy Pro · until ${fecha(s.fin)}`) : s.estado === "ended" ? "Free" : `Pro · ${money(s.precio * (s.ciclo === "year" ? 10 : 1))}${s.ciclo === "year" ? E2(" al año", " a year") : E2(" al mes", " a month")}` },
-    { k: E2("ESTADO", "STATUS"), v: !s ? E2("Sin plan", "No plan") : s.estado === "past_due" ? E2(`Cobro fallido · intento ${s.intentos} de 3`, `Charge failed · attempt ${s.intentos} of 3`) : s.estado === "trial" ? E2(`En prueba · termina el ${fecha(s.fin)}`, `On trial · ends ${fecha(s.fin)}`) : SB[s.estado] ?? s.estado, fg: s?.estado === "past_due" ? "var(--tl-pro-ink)" : undefined },
-    ...(s && ["active", "past_due"].includes(s.estado) ? [{ k: s.estado === "past_due" ? E2("PRÓXIMO INTENTO", "NEXT ATTEMPT") : E2("PRÓXIMO COBRO", "NEXT CHARGE"), v: fecha(s.fin) }] : []),
-    ...(s ? [{ k: E2("CLIENTE DESDE", "CUSTOMER SINCE"), v: fecha(s.desde) }] : []),
+    { k: "PLAN", v: !s ? "Free" : s.estado === "courtesy" ? E2(`Pro de cortesía · hasta el ${fechaNeg(s.fin, d.tz)}`, `Courtesy Pro · until ${fechaNeg(s.fin, d.tz)}`) : s.estado === "ended" ? "Free" : `Pro · ${money(s.precio * (s.ciclo === "year" ? 10 : 1))}${s.ciclo === "year" ? E2(" al año", " a year") : E2(" al mes", " a month")}` },
+    { k: E2("ESTADO", "STATUS"), v: !s ? E2("Sin plan", "No plan") : s.estado === "past_due" ? E2(`Cobro fallido · intento ${s.intentos} de 3`, `Charge failed · attempt ${s.intentos} of 3`) : s.estado === "trial" ? E2(`En prueba · termina el ${fechaNeg(s.fin, d.tz)}`, `On trial · ends ${fechaNeg(s.fin, d.tz)}`) : SB[s.estado] ?? s.estado, fg: s?.estado === "past_due" ? "var(--tl-pro-ink)" : undefined },
+    ...(s && ["active", "past_due"].includes(s.estado) ? [{ k: s.estado === "past_due" ? E2("PRÓXIMO INTENTO", "NEXT ATTEMPT") : E2("PRÓXIMO COBRO", "NEXT CHARGE"), v: fechaNeg(s.fin, d.tz) }] : []),
+    ...(s ? [{ k: E2("CLIENTE DESDE", "CUSTOMER SINCE"), v: fechaNeg(s.desde, d.tz) }] : []),
   ] });
   if (d.facturas.length) plan.push({ type: "rows", items: d.facturas.map((f) => ({ key: f.id, icon: f.kind === "charged" || f.kind === "failed" ? "card" : "clock",
     t: `${FA[f.kind]?.[0] ?? f.kind}${f.monto ? ` · ${money(f.monto)}` : ""}`, s: `${fecha(f.at)}${f.intento ? E2(` · intento ${f.intento} de 3`, ` · attempt ${f.intento} of 3`) : ""}${f.actor ? ` · ${f.actor}` : ""}`,
@@ -83,7 +87,7 @@ export function N360Dinero({ d, id, nombre, desk, setConf }: { d: Dinero; id: st
   return (
     <>
       <PanelBloques bloques={[...B, pagos, ...L, ...plan, ...(d.drive ? driveBloques(E2, d.drive, id, nombre, setConf, EN, desk) : []), ...cobros]} />
-      {d.cobros.length ? <A.AdminList rows={d.cobros.map((x) => ({ icon: "card", title: `${x.num} · ${money(x.monto)}`, sub: `${x.quien} · ${dia(x.at)}${x.tarjeta ? ` · ${x.tarjeta}` : ""} · ${E2("comisión", "fee")} ${money(x.comision)}${x.devuelto ? ` · ${E2("devuelto", "refunded")} ${money(x.devuelto)}` : ""}`,
+      {d.cobros.length ? <A.AdminList rows={d.cobros.map((x) => ({ icon: "card", title: `${x.num} · ${money(x.monto)}`, sub: `${x.quien} · ${diaNeg(x.at, d.tz)}${x.tarjeta ? ` · ${x.tarjeta}` : ""} · ${E2("comisión", "fee")} ${money(x.comision)}${x.devuelto ? ` · ${E2("devuelto", "refunded")} ${money(x.devuelto)}` : ""}`,
         tag: x.disputa ? DS[x.disputa] ?? E2("DISPUTA", "DISPUTE") : PG[x.estado]?.[0] ?? x.estado, tone: x.disputa ? (x.disputa === "won" ? "signal" : "danger") : PG[x.estado]?.[1] ?? "neutral" }))} />
         : <A.AdminNote tone="info" icon="card">{E2("Sin cobros con tarjeta todavía.", "No card charges yet.")}</A.AdminNote>}
     </>

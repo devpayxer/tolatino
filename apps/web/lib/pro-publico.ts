@@ -12,13 +12,13 @@ export type ProfPro = { id: string; nombre: string; foto: string | null; langs: 
 export type ProPublico = {
   negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
   secciones: { id: string; name: Bi }[]; servicios: SvcPro[]; gente: ProfPro[]; h: HerrPro;
-  lic: { titulo: Bi; puede: Bi } | null; cant: Bi | null; langs: string[]; booking: boolean;
+  lic: { titulo: Bi; puede: Bi } | null; cant: Bi | null; langs: string[]; booking: boolean; auto: boolean; // auto: confirma al instante (no hay plazo que decir)
 };
 
 export async function proPublico(negocio: string): Promise<ProPublico | null> {
-  const b = (await db().query<{ id: string; name: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; cat: string; attrs: Record<string, unknown>; langs: string[] }>(
+  const b = (await db().query<{ id: string; name: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; cat: string; attrs: Record<string, unknown>; langs: string[]; auto: boolean }>(
     `select b.id, b.name, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            b.modules_on as mods, b.modules_off as off, b.category_id as cat, b.category_attrs as attrs, b.languages as langs
+            b.modules_on as mods, b.modules_off as off, b.category_id as cat, b.category_attrs as attrs, b.languages as langs, coalesce((select p.auto_approve from booking_policies p where p.business_id = b.id), false) as auto
        from businesses b where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   if (!b || b.cat !== "NEG-PRO" || (b.off ?? {}).svc) return null;
   const [S, I, G, L, H] = await Promise.all([
@@ -32,11 +32,11 @@ export async function proPublico(negocio: string): Promise<ProPublico | null> {
          from items i where i.business_id = $1 and ${SERVICIO_VIVO("i")} order by i.sort, i.id`, [negocio]),
     db().query<ProfPro>(
       `select m.id::text, m.display_name as nombre, m.photo_url as foto, m.languages as langs,
-              (select coalesce(nullif(l.title, '{}'::jsonb), k.title) from licenses l join license_kinds k on k.key = l.kind where l.member_id = m.id and l.status = 'valid' order by l.sort limit 1) as lic
+              (select coalesce(nullif(l.title, '{}'::jsonb), k.title) from licenses l join license_kinds k on k.key = l.kind where l.member_id = m.id and l.status = 'valid' and licencia_vale(l.id) order by l.sort limit 1) as lic
          from business_members m where m.business_id = $1 and m.status = 'active' and m.show_on_page and m.hidden_by_admin is null and m.takes_bookings order by m.sort, m.id`, [negocio]),
     db().query<{ titulo: Bi; puede: Bi }>(
       `select coalesce(nullif(l.title, '{}'::jsonb), k.title) as titulo, k.can as puede from licenses l join license_kinds k on k.key = l.kind
-        where l.business_id = $1 and l.member_id is null and l.status = 'valid' order by l.sort limit 1`, [negocio]),
+        where l.business_id = $1 and l.member_id is null and l.status = 'valid' and licencia_vale(l.id) order by l.sort limit 1`, [negocio]),
     herramientaSP(negocio, "pro"),
   ]);
   if (!H || H.rubro !== "pro" || !I.rows.length) return null;
@@ -47,6 +47,6 @@ export async function proPublico(negocio: string): Promise<ProPublico | null> {
     secciones: S.rows.filter((s) => usados.has(s.id)), servicios: I.rows, gente: G.rows.filter((p) => p.lic || !H.legal), h: H,
     lic: L.rows[0] ?? null, cant: cant && cant.es ? cant : null, langs: b.langs ?? ["es"],
     // 4l: la consulta se pide en línea (/n/{id}/tramite) cuando la oficina toma citas.
-    booking: (b.mods ?? []).includes("citas") && !(b.off ?? {}).citas,
+    booking: (b.mods ?? []).includes("citas") && !(b.off ?? {}).citas, auto: b.auto,
   };
 }

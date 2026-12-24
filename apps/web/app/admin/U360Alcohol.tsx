@@ -12,6 +12,7 @@ import { MOTIVO_CUENTA, MOTIVO_REANUDAR, RESULTADO_ID_CORTO } from "@/lib/admin-
 import { alcCuenta } from "./acciones-alcohol";
 import type { Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
+import { horaAdmin, horaLugar } from "@/lib/hora-admin";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"AdminNote", ComponentType<any>>;
@@ -19,18 +20,18 @@ const A = UI as unknown as Record<"AdminNote", ComponentType<any>>;
 export function U360Alcohol({ a, corto, desk, puede, setConf }: { a: AlcPersona; corto: string; desk: boolean; puede: boolean; setConf: (c: Confirmar) => void }) {
   const { E2 } = useE2(), en = E2("", "x") === "x", router = useRouter();
   const mas = (k: "dec" | "rev", v: string) => router.push(`/admin/usuarios/${encodeURIComponent(a.uid)}?tab=alc&${k}=${v}`);
-  const cuando = (iso: string) => new Date(iso).toLocaleString(en ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+  const cuando = (iso: string) => horaAdmin(iso, en, { year: "numeric" }), cuandoLugar = (iso: string, tz: string) => horaLugar(iso, en, tz, { year: "numeric" });
   const motivos = (L: Record<string, { es: string; en: string }>) => Object.entries(L).map(([k, v]) => ({ k, l: E2(v.es, v.en) }));
   const b = a.bloqueo;
   const B: Bloque[] = [
     b ? { type: "note", tone: "danger", icon: "ban", t: E2(`Esta cuenta no puede pedir alcohol desde el ${cuando(b.at)} (${b.quien}). Motivo: ${MOTIVO_CUENTA[b.motivo]?.es ?? b.motivo}. ${b.texto} ${b.apelable ? "Puede apelar." : "Sin apelación (orden legal)."}`, `This account can’t order alcohol since ${cuando(b.at)} (${b.quien}). Reason: ${MOTIVO_CUENTA[b.motivo]?.en ?? b.motivo}. ${b.texto} ${b.apelable ? "Can appeal." : "No appeal (legal order)."}`) }
       : { type: "note", tone: "info", icon: "shield", t: E2("Puede pedir alcohol si declara 21 o más y muestra su identificación al recibir. Nunca se guarda su fecha de nacimiento ni su identificación.", "Can order alcohol if they state 21 or older and show ID on receipt. Their date of birth and ID are never stored.") },
     { type: "rows", k: E2("DECLARACIONES DE EDAD", "AGE STATEMENTS"), cols: desk ? "repeat(2,minmax(0,1fr))" : undefined, items: a.declaraciones.length ? a.declaraciones.map((d, i) => ({
-      key: `d${i}`, icon: "calendar", t: d.resultado === "ok" ? E2("Declaró 21 o más", "Stated 21 or older") : E2("Declaró menos de 21", "Stated under 21"), s: `${cuando(d.at)} · ${d.contexto === "checkout" ? E2("al pagar", "at checkout") : E2("en su cuenta", "in their account")}`,
+      key: `d${i}`, icon: "calendar", t: d.resultado === "ok" ? E2("Declaró 21 o más", "Stated 21 or older") : E2("Declaró menos de 21", "Stated under 21"), s: `${cuandoLugar(d.at, a.tz)} · ${d.contexto === "checkout" ? E2("al pagar", "at checkout") : E2("en su cuenta", "in their account")}`,
       tag: d.resultado === "ok" ? "21+" : E2("MENOR", "UNDER 21"), tone: d.resultado === "ok" ? "signal" : "danger", compact: true, chev: false })) : [{ key: "0", icon: "calendar", t: E2("No ha declarado su edad", "Has not stated their age"), compact: true, chev: false }] },
     ...(a.masDec ? [{ type: "acts" as const, items: [{ l: E2("Ver más declaraciones", "See more statements"), v: "secondary", onClick: () => mas("dec", a.masDec!) }] }] : []),
     { type: "rows", k: E2("REVISIONES DE IDENTIFICACIÓN", "ID CHECKS"), cols: desk ? "repeat(2,minmax(0,1fr))" : undefined, items: a.revisiones.length ? a.revisiones.map((r, i) => ({
-      key: `r${i}`, icon: "shield", t: `${r.negocio ?? E2("Negocio", "Business")}${r.numero ? ` · #${r.numero}` : ""}`, s: `${cuando(r.at)} · ${r.donde === "puerta" ? E2("en la puerta", "at the door") : r.donde === "mostrador" ? E2("en el mostrador", "at the counter") : E2("en la mesa", "at the table")}`,
+      key: `r${i}`, icon: "shield", t: `${r.negocio ?? E2("Negocio", "Business")}${r.numero ? ` · #${r.numero}` : ""}`, s: `${cuandoLugar(r.at, r.tz)} · ${r.donde === "puerta" ? E2("en la puerta", "at the door") : r.donde === "mostrador" ? E2("en el mostrador", "at the counter") : E2("en la mesa", "at the table")}`,
       tag: E2(RESULTADO_ID_CORTO[r.resultado]?.es ?? r.resultado, RESULTADO_ID_CORTO[r.resultado]?.en ?? r.resultado).toUpperCase(), tone: r.resultado === "ok" ? "signal" : "danger", compact: true, chev: false })) : [{ key: "0", icon: "shield", t: E2("Sin revisiones de identificación", "No ID checks"), compact: true, chev: false }] },
     ...(a.masRev ? [{ type: "acts" as const, items: [{ l: E2("Ver más revisiones", "See more checks"), v: "secondary", onClick: () => mas("rev", a.masRev!) }] }] : []),
   ];

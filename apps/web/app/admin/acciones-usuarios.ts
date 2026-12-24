@@ -18,6 +18,8 @@ import type { ResAdm } from "./acciones-colas";
 import { esSuPersona } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import type { ParteVista } from "@/lib/ver-como";
+import { nombreOTel } from "@/lib/nombre-equipo";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
@@ -28,7 +30,7 @@ type T = (a: string, b: string) => string;
 async function persona(c: PoolClient, s: Staff, id: string): Promise<U | null> {
   return (await c.query<U>(
     `select u.id, u.home_city_id as city_id, u.status, cuenta_estado(u.status, u.status_until) as estado, u.delete_at, u.photo_url as photo, u.phone_verified_at as phone_ok,
-            coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as nombre,
+            ${nombreOTel("u")} as nombre,
             exists (select 1 from staff_members m where m.user_id = u.id and m.status = 'active') as staff,
             cuenta_que_queda(u.id) = cuenta_que_queda($3::uuid) as suya
        from users u where u.id = $1 and (cardinality($2::text[]) = 0 or u.home_city_id = any($2::text[])) for update of u`, [id, s.cities, s.id])).rows[0] ?? null;
@@ -38,10 +40,7 @@ const BORRADA = ["deleted_pending", "deleted", "merged"];
 const EST: Record<string, string> = { active: "activa", muted: "silenciada", suspended: "suspendida", banned: "baneada", deleted_pending: "borrándose", deleted: "borrada", merged: "fusionada" };
 const listo = (id: string) => { revalidatePath(`/admin/usuarios/${id}`); revalidatePath("/admin/usuarios"); };
 
-/* 28 nov · `sinRevalidar`: la respuesta de la acción no trae la pantalla nueva (sin revalidatePath). Solo «Exportar sus datos»: la pantalla baja el archivo
-   en cuanto vuelve la acción, y en Safari esa descarga corta lo que siga llegando de la respuesta; refresca ella cuando la descarga ya arrancó
-   (lib/bajar-post.ts; guardián bajarSinCarrera). */
-async function hacer(id: unknown, permisos: Accion[], motivo: unknown, fn: (c: PoolClient, s: Staff, u: U, m: string, E2: T) => Promise<string | null>, ok: string, opc: { sinMotivo?: string; borrada?: boolean; sinRevalidar?: boolean } = {}): Promise<ResAdm> {
+async function hacer(id: unknown, permisos: Accion[], motivo: unknown, fn: (c: PoolClient, s: Staff, u: U, m: string, E2: T) => Promise<string | null>, ok: string, opc: { sinMotivo?: string; borrada?: boolean } = {}): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !permisos.some((a) => s.puede("usr", a))) return no(E2("Tu rol no puede hacer esto.", "Your role can't do this."));
@@ -59,7 +58,7 @@ async function hacer(id: unknown, permisos: Accion[], motivo: unknown, fn: (c: P
     return fn(c, s, u, m, E2);
   }).catch(textoSiNoAplica); // 29 nov · aplicarSancion sobre una cuenta fusionada: el texto claro y la transacción entera se deshace.
   if (r) return no(r);
-  if (!opc.sinRevalidar) listo(id);
+  listo(id);
   return { ok: true, mensaje: ok };
 }
 const cerrarTodas = (c: PoolClient, userId: string) =>
@@ -233,47 +232,33 @@ export async function restaurarCuenta(id: string, motivo: string): Promise<ResAd
   }, E2("Cuenta restaurada.", "Account restored."), { borrada: true });
 }
 
-/* Exportar sus datos (pedido de privacidad): 9d · el MISMO archivo que la persona pide en Mi cuenta (por el mapa de datos: JSON + CSV + LEEME en un
-   ZIP), para un pedido que llega por Soporte. Queda en la auditoría.
-   26 nov · Por el mismo camino que el de la persona (antes: el ZIP entero en memoria y en base64 en esta respuesta): con el permiso, la ciudad y el
-   motivo revisados (hacer), se aparta la fila; se arma a disco y sube al almacén privado (lib/datos/exportar.ts armarParaEquipo); al quedar
-   «listo», en la misma transacción, la auditoría de siempre. Lo que vuelve es solo el id del enlace: la pantalla lo baja con un POST a
-   /api/admin/usuarios/archivo/<id> (un uso, EQUIPO_VENCE_MIN minutos, solo quien lo armó, con su permiso revisado otra vez). Guardián
-   exportacionEnFlujo. */
-export async function exportarDatos(id: string, motivo: string): Promise<ResAdm & { enlace?: string }> {
+/* Exportar sus datos (pedido de privacidad que llega por Soporte). 23 dic (S-73) · Con el permiso, la ciudad, el motivo y un caso ABIERTO de esa persona sobre su
+   cuenta (lib/datos/pedido-equipo.ts). El archivo le llega a ELLA, por el camino de «Descargar mis datos»: aquí no se arma ni se baja nada, y la acción no devuelve
+   ningún enlace. Guardianes verComoTapado y exportacionEnFlujo. */
+export async function exportarDatos(id: string, motivo: string, caso: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const { apartarParaEquipo, armarParaEquipo } = await import("@/lib/datos/exportar");
-  let ap: { enlace: string; s: Staff; u: U; m: string } | null = null;
-  const r = await hacer(id, ["exportar"], motivo, async (c, s, u, m) => {
-    ap = { enlace: await apartarParaEquipo(c, u.id, s.id), s, u, m };
+  const { pedirParaLaPersona } = await import("@/lib/datos/pedido-equipo");
+  return hacer(id, ["exportar"], motivo, async (c, s, u, m) => {
+    const r = await pedirParaLaPersona(c, { persona: u.id, caso });
+    if (!r.ok) return E2(r.es, r.en);
+    await auditar(c, { actor: s.id, action: "usuario.exportar", targetKind: "user", targetId: u.id, city: u.city_id, after: { caso: r.caso, para: "la persona" }, reason: m });
     return null;
-  }, E2("Datos exportados. Quedó en la auditoría.", "Data exported. It is in the audit log."), { borrada: true, sinRevalidar: true });
-  const a = ap as { enlace: string; s: Staff; u: U; m: string } | null;
-  if (!r.ok || !a) return r;
-  try {
-    await armarParaEquipo(a.enlace, a.u.id, (c, secciones) =>
-      auditar(c, { actor: a.s.id, action: "usuario.exportar", targetKind: "user", targetId: a.u.id, city: a.u.city_id, after: { archivo: `ZIP por el mapa de datos (${secciones.size} partes)` }, reason: a.m }));
-  } catch {
-    listo(id); // sin archivo no hay descarga: la pantalla ya puede traer la fila que no salió
-    return no(E2("No pudimos armar el archivo. Prueba otra vez.", "We could not build the file. Try again."));
-  }
-  // 28 nov · Sin listo(id): la respuesta lleva solo el enlace; la pantalla refresca cuando la descarga ya arrancó (U360 › hecho).
-  return { ...r, enlace: a.enlace };
+  }, E2("Pedido. Le avisamos a la persona cuando esté listo; lo baja en Mi cuenta. Quedó en la auditoría.", "Requested. We tell the person when it’s ready; they download it in My account. It’s in the audit log."));
 }
 
-/* 9d · «Ver como» (L189): lo que To'Latino guarda de la persona, tal como lo tiene, en SOLO LECTURA (las mismas partes de su archivo, las
-   primeras filas de cada una). Nada se cambia; el motivo queda en la auditoría ANTES de ver. */
-export async function verComo(id: string, motivo: string): Promise<ResAdm & { partes?: { k: string; n: number; filas: Record<string, unknown>[] }[] }> {
+/* 9d · «Ver como» (L189): qué guarda To'Latino de la persona, en SOLO LECTURA: de cada parte, cuántos hay, con quién y la fecha (lib/ver-como.ts:
+   solo las columnas de ver-como.json y según el permiso de quien mira; nunca lo que alguien escribió; S-73). El motivo queda en la auditoría ANTES de ver. */
+export async function verComo(id: string, motivo: string): Promise<ResAdm & { partes?: ParteVista[] }> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  let partes: { k: string; n: number; filas: Record<string, unknown>[] }[] = [];
+  let partes: ParteVista[] = [];
   const r = await hacer(id, ["ver"], motivo, async (c, s, u, m) => {
     await auditar(c, { actor: s.id, action: "usuario.ver_como", targetKind: "user", targetId: u.id, city: u.city_id, after: { vista: "solo lectura" }, reason: m });
-    const { datosDeCuenta, vistaPrevia } = await import("@/lib/datos/exportar");
+    const { datosDeCuenta, paraElEquipo } = await import("@/lib/datos/exportar"), { vistaPrevia } = await import("@/lib/ver-como");
     await ponerAcceso(c, { equipo: s.id }); // E5 · las partes con RLS (papeles del repartidor) las lee el equipo, declarado
-    partes = await vistaPrevia(await datosDeCuenta(u.id, c), c);
+    partes = await vistaPrevia(paraElEquipo(await datosDeCuenta(u.id, c)), c, s);
     // D-4 (cambio 10) · «Ver como» nunca lleva la placa ni el VIN (ni los últimos 4).
     const { sinPlacaNiVin } = await import("@/lib/vehiculos");
-    partes = partes.map((p) => ({ ...p, filas: p.filas.map(sinPlacaNiVin) }));
+    partes = partes.map((p) => ({ ...p, filas: p.filas.map((f) => sinPlacaNiVin(f)) }));
     return null;
   }, E2("Solo lectura. Quedó en la auditoría.", "Read only. It is in the audit log."), { borrada: true });
   return r.ok ? { ...r, partes } : r;
@@ -283,12 +268,13 @@ export async function verComo(id: string, motivo: string): Promise<ResAdm & { pa
    la cuenta del teléfono que se escribe; esta queda fusionada (no entra). */
 export async function pedirFusion(id: string, telefono: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const falta: { s: Staff | null; tel: string; ciudad: string | null } = { s: null, tel: "", ciudad: null }; // S-45 · no hay cuenta con ese teléfono: queda en la auditoría
   return hacer(id, ["editar"], motivo, async (c, s, u, m, E2) => {
     if (u.staff) return E2("Es del equipo de To’Latino: se revisa desde Sistema › Equipo.", "It belongs to the To’Latino team: it is reviewed from System › Team.");
     const t = String(telefono ?? "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
     if (!/^[2-9]\d{9}$/.test(t)) return E2("Escribe los 10 números del teléfono de la otra cuenta.", "Write the 10 digits of the other account’s phone number.");
-    const h = (await c.query<{ id: string; status: string }>(`select id::text, status from users where phone = $1`, [`+1${t}`])).rows[0];
-    if (!h) return E2("No hay una cuenta con ese teléfono.", "There is no account with that phone number.");
+    const tel = `+1${t}`, h = (await c.query<{ id: string; status: string }>(`select id::text, status from users where phone = $1`, [tel])).rows[0];
+    if (!h) { falta.s = s; falta.tel = tel; falta.ciudad = u.city_id; return E2("No hay una cuenta con ese teléfono.", "There is no account with that phone number."); }
     if (h.id === u.id) return E2("Ese es el teléfono de esta misma cuenta.", "That is this same account’s phone number.");
     // 30 nov (0258) · La otra punta tampoco es su propia persona (juntar una cuenta con la suya): lo pide otra persona del equipo.
     if (await esSuPersona(c, s.id, h.id)) return E2("Ese teléfono es de tu cuenta, o de una que se juntó con la tuya: lo pide otra persona del equipo.", "That phone belongs to your account, or one merged with yours: another team member requests it.");
@@ -300,7 +286,7 @@ export async function pedirFusion(id: string, telefono: string, motivo: string):
     await c.query(`insert into queue_items (queue, subject_kind, subject_id, city_id) values ('cambio', 'sensitive_change', $1, $2)`, [cs.id, u.city_id]);
     await auditar(c, { actor: s.id, action: "usuario.fusion.pedir", targetKind: "user", targetId: u.id, city: u.city_id, after: { pedido: cs.id, hacia: h.id }, reason: m });
     return null;
-  }, E2("En la cola de Cambios sensibles: lo aplica otra persona del equipo.", "In the Sensitive changes queue: another team member applies it."));
+  }, E2("En la cola de Cambios sensibles: lo aplica otra persona del equipo.", "In the Sensitive changes queue: another team member applies it.")).finally(async () => { if (falta.s) await (await import("@/lib/admin-busqueda-rastro")).rastroSinResultado(falta.s, { tel: falta.tel }, "usuarios.fusion", { ciudad: falta.ciudad }); });
 }
 
 /* 5i · Usuarios 360° › Comunidad › «Abrir caso de red de cuentas» (MEM 699): seguidores o votos desde el mismo dispositivo que esta cuenta.

@@ -3,6 +3,7 @@
    ES/EN por la cookie del idioma, sin emoji. El servidor decide todo (lib/equipo/dos-pasos.ts); aquí solo se muestra.
    · Códigos nuevos: pide el código de la app → salen 10 UNA vez; los anteriores dejan de servir.
    · Cambiar mi app: el código de la app de siempre → QR de la nueva → el primer código de la nueva → 10 códigos UNA vez. Las otras sesiones vuelven a pedir el código. */
+import { fechaCasa } from "@/lib/zona";
 import { conRed } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
@@ -27,7 +28,7 @@ export function MisDosPasos({ app, quedan, llaves, pruebas, ultimo, l }: { app: 
   const [nueva, setNueva] = useState<{ secreto: string; matriz: boolean[][]; testigo: string } | null>(null);
   const [codigos, setCodigos] = useState<string[] | null>(null);
   const msg = (m: { es: string; en: string }) => setErr(l === "es" ? m.es : m.en);
-  const fecha = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(l === "es" ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short", year: "numeric" }) : "—");
+  const fecha = (iso: string | null) => (iso ? fechaCasa(iso, l === "es", { day: "numeric", month: "short", year: "numeric" }) : "—");
   const campo: Bloque = { type: "field", k: E2("CÓDIGO DE 6 NÚMEROS", "6-DIGIT CODE"), val: codigo, onChange: (v) => setCodigo(v.replace(/\D/g, "").slice(0, 6)), ph: "······", im: "numeric", max: 6 };
   const head = (t: string, s?: string): Bloque => ({ type: "head", eye: E2("SUPER ADMIN · MIS DOS PASOS", "SUPER ADMIN · MY TWO STEPS"), t, s, h1: 24, onBack: paso === "inicio" ? () => router.push("/admin/sistema") : () => { setPaso("inicio"); setCodigo(""); setErr(null); setNueva(null); } });
   const B: Bloque[] = [], pie: Bloque[] = [];

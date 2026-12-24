@@ -1,3 +1,4 @@
+import { fechaCasa } from "@/lib/zona";
 import { AdminRow } from "@tolatino/ui";
 import { requerir } from "@/lib/admin";
 import { db } from "@/lib/db";
@@ -9,6 +10,7 @@ import { AgregarMiembro } from "./AgregarMiembro";
 import { PestanasSistema } from "./Pestanas";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { telTapado } from "@/lib/nombre-equipo";
 
 /* ADM-SYS · Sistema: equipo y roles, matriz de permisos (2am), auditoría (2al) y (5i) la pestaña Configuración.
    8d · Cada miembro dice si tiene llave de acceso (Face ID / huella).
@@ -22,7 +24,7 @@ export default async function Sistema() {
   const loc = lang === "en" ? "en-US" : "es-US";
   const [eq, roles, secc, perms] = await Promise.all([
     db().query<{ user_id: string; nombre: string; phone: string; role: string; rol: string; status: string; desde: Date; llaves: number }>(
-      `select m.user_id, trim(coalesce(u.first_name,'') || ' ' || coalesce(u.last_name,'')) as nombre, u.phone, m.role,
+      `select m.user_id, trim(coalesce(u.first_name,'') || ' ' || coalesce(u.last_name,'')) as nombre, ${telTapado("u")} as phone, m.role,
               coalesce(r.name->>$1::text, r.name->>'es') as rol, m.status, m.added_at as desde,
               (select count(*)::int from passkeys p where p.user_id = m.user_id and p.revoked_at is null) as llaves
          from staff_members m join users u on u.id = m.user_id join staff_roles r on r.key = m.role
@@ -34,7 +36,7 @@ export default async function Sistema() {
   ]);
   const permisos = Object.fromEntries(perms.rows.map((p) => [p.k, true]));
   const factores = await factoresDelEquipo(eq.rows.map((m) => m.user_id));
-  const dia = (iso: string) => new Date(iso).toLocaleDateString(loc, { timeZone: "America/New_York", day: "numeric", month: "short" });
+  const dia = (iso: string) => fechaCasa(iso, loc !== "en-US", { day: "numeric", month: "short" });
   const segundo = (id: string, llaves: number) => {
     const f = factores.get(id);
     if (f?.app) return E2(`app de códigos desde ${dia(f.app)} (${f.quedan} de recuperación)`, `authenticator app since ${dia(f.app)} (${f.quedan} recovery codes left)`);
@@ -42,7 +44,6 @@ export default async function Sistema() {
     if (f?.pruebas) return E2("MODO PRUEBAS: entra sin segundo factor", "TEST MODE: signs in without a second factor");
     return E2("SIN SEGUNDO FACTOR: lo da de alta al entrar", "NO SECOND FACTOR: sets it up on sign-in");
   };
-  const fmt = (p: string) => p.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3");
   return (
     <>
       <Titulo eyebrow={E2("SUPER ADMIN · SISTEMA", "SUPER ADMIN · SYSTEM")} titulo={E2("Equipo, permisos y auditoría", "Team, permissions and audit log")} sub={E2("Cada cambio pide motivo y queda en la auditoría, que nadie puede editar ni borrar. Para entrar aquí, cada miembro usa su llave de acceso o su app de códigos además del SMS.", "Every change asks for a reason and stays in the audit log, which nobody can edit or delete. To get in here, each member uses their passkey or authenticator app in addition to SMS.")} />
@@ -55,7 +56,7 @@ export default async function Sistema() {
               <AdminRow
                 initials={m.nombre.split(" ").map((x) => x[0]).join("").slice(0, 2).toUpperCase()}
                 title={m.nombre || E2("(sin nombre)", "(no name)")}
-                sub={`${fmt(m.phone)} · ${E2("desde", "since")} ${new Date(m.desde).toLocaleDateString(loc, { timeZone: "America/New_York" })} · ${m.llaves ? E2(`con llave de acceso (${m.llaves})`, `with passkey (${m.llaves})`) : E2("sin llave de acceso: solo SMS", "no passkey: SMS only")} · ${segundo(m.user_id, m.llaves)}`}
+                sub={`${m.phone} · ${E2("desde", "since")} ${fechaCasa(m.desde, loc !== "en-US", {})} · ${m.llaves ? E2(`con llave de acceso (${m.llaves})`, `with passkey (${m.llaves})`) : E2("sin llave de acceso: solo SMS", "no passkey: SMS only")} · ${segundo(m.user_id, m.llaves)}`}
                 tag={m.rol.toUpperCase()}
                 tone={m.role === "admin" ? "ink" : "neutral"}
               />

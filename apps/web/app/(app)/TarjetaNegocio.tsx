@@ -56,7 +56,7 @@ export function TarjetaNegocio({ b, origen, textos, es = true, urgente = false }
       <TarjetaVitrina nombre={b.name} verificado={b.verified} verificadoEtiqueta={E2("Verificado", "Verified")}
         calificacion={b.rating} resenas={b.reviews} calificacionNota={b.reviewsNote} dato={b.meta}
         estado={b.status} abierto={b.open} fotos={b.fotos} fotosTotal={b.nfotos} urgente={urgente}
-        masFotosEtiqueta={(n) => `+${n} ${E2("FOTOS", "PHOTOS")}`} masFotosNombre={(n) => `${E2("Ver las fotos de", "See the photos of")} ${b.name} (+${n})`}
+        masFotosEtiqueta={(n) => `+${n} ${n === 1 ? E2("FOTO", "PHOTO") : E2("FOTOS", "PHOTOS")}`} masFotosNombre={(n) => `${E2("Ver las fotos de", "See the photos of")} ${b.name} (+${n})`}
         onMasFotos={() => router.push(`/n/${b.id}/fotos`)}
         media={b.video ? <VideoTarjeta src={b.video.src} poster={b.video.poster} nombre={b.name} es={es} solo={b.fotos.length < 2} /> : null}
         chips={b.chips} horarioNombre={(l) => `${E2("Horario", "Time")} ${l} · ${b.name}`}

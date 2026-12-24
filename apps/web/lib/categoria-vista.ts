@@ -192,10 +192,11 @@ function conNecesidad(cfg: Cfg, icono: (f: string) => string | undefined = () =>
 }
 /* Las familias de Hogar con los íconos que ya tenía su fila (C-020). Una familia sin el suyo sale con el de siempre. */
 const HOG_ICONO: Record<string, string> = { oficios: "hc-plom", arreglos: "hc-handy", obra: "hc-remo", acabados: "hc-pint", exterior: "hc-techo", jardin: "hc-jard", plagas: "hc-plaga", limpieza: "hc-limp", mudanza: "hc-mud", tecnologia: "hc-electro" };
-/* 22 dic · Fiestas, Iglesias, Comida, Mercados y Tiendas: los dibujos que ya tiene el paquete, uno distinto por familia; provisionales, como los de Auto. */
+/* 22 dic · Fiestas, Iglesias, Noche, Comida, Mercados y Tiendas: los dibujos que ya tiene el paquete, uno distinto por familia; provisionales, como los de Auto. */
 const FAM_ICONO: Record<string, Record<string, string>> = {
   "NEG-FIESTA": { planea: "bunting", lugar: "casapatio", renta: "armchair", deco: "vase", juegos: "carousel", comida: "cake", musica: "notes", anima: "mic", foto: "phone", corte: "dress" },
   "NEG-FE": { misa: "candle", culto: "atril", grupo: "chat", sacr: "dress", consejo: "consejo", fun: "vase", oracion: "librabierto", ayuda: "crate", tienda: "store" },
+  "NEG-NOCHE": { bar: "cocktail", baile: "disco", lounge: "armchair", escena: "notes", juego: "mic", fecha: "bunting" },
   "NEG-FOOD": { mesa: "fc-lugar-rest", mostrador: "fc-taco", encargo: "cake", casera: "bowl", evento: "cocktail", calle: "truck" },
   "NEG-MERC": { despensa: "cart", fresco: "banana", mayoreo: "forklift", edad: "champagne", especial: "candle" },
   "NEG-TIENDA": { ropa: "sneakers", medida: "dress", mostrador: "parcel", unico: "chain", hogar: "armchair", tecnologia: "phone", obra: "hammer", general: "toyblock" },

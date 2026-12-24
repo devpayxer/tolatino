@@ -31,14 +31,19 @@ export function estimadoVista(c: Ctx, x: CitaPanel): Bloque[] {
   if (e.estimado) out.push({ type: "rows", k: `${x.rubro === "hogar" ? E2("PRECIO COMPLETO", "FULL PRICE") : E2("ESTIMADO", "ESTIMATE")} · ${E2("VERSIÓN", "VERSION")} ${e.estimado.v}${e.estimado.st === "sent" ? E2(" · ESPERA SU OK", " · AWAITING OK") : ""}`, items: e.estimado.lineas.map(fila) });
   if (e.extras.length) out.push({ type: "rows", k: E2("ALGO MÁS", "SOMETHING ELSE"), items: e.extras.map(fila) });
   const d = e.dinero;
-  if (e.estimado || e.extras.length || d.vuelve) out.push({ type: "kv", items: [
-    { k: E2("APROBADO", "APPROVED"), v: money(d.aprobado) },
+  const rc = d.recibo, aprobo = !!(e.estimado || e.extras.length); // 23 dic (H-1b) · cerrada: lo que pagó en total, hecho en el servidor (lib/cita-recibo.ts)
+  if (aprobo || d.vuelve || (rc && rc.pagado > 0)) out.push({ type: "kv", items: [
+    ...(aprobo || !rc ? [{ k: E2("APROBADO", "APPROVED"), v: money(d.aprobado) }] : []),
     ...(d.base ? [{ k: x.rubro === "hogar" ? E2("VISITA O SERVICIO", "VISIT OR SERVICE") : E2("SERVICIO O DIAGNÓSTICO", "SERVICE OR DIAGNOSIS"), v: d.credito ? `${money(d.base)} · ${E2("se descuenta", "credited")}` : money(d.base) }] : []),
+    ...(d.rebaja ? [{ k: E2("REBAJA ACORDADA", "AGREED DISCOUNT"), v: `−${money(d.rebaja)}` }] : []),
     ...(d.dep || d.volvio ? [{ k: E2("DEPÓSITO PAGADO", "DEPOSIT PAID"), v: `−${money(d.dep + d.volvio)}` }] : []),
     ...(d.volvio ? [{ k: E2("VOLVIÓ A SU TARJETA", "WENT BACK TO THEIR CARD"), v: money(d.volvio) }] : []),
     ...(d.vuelve > d.volvio ? [{ k: x.st === "done" ? E2("VUELVE A SU TARJETA", "GOES BACK TO THEIR CARD") : E2("VUELVE A SU TARJETA AL CERRAR", "GOES BACK TO THEIR CARD AT CLOSING"), v: money(d.vuelve - d.volvio) }] : []),
-    ...(d.retenido ? [{ k: E2("RETENIDO EN SU TARJETA", "HELD ON THEIR CARD"), v: money(d.retenido) }] : []),
-    ...(d.cobrado ? [{ k: E2("COBRADO", "CHARGED"), v: money(d.cobrado) }] : []),
+    ...(d.retenido && !rc ? [{ k: E2("RETENIDO EN SU TARJETA", "HELD ON THEIR CARD"), v: money(d.retenido) }] : []),
+    ...(d.cobrado ? [{ k: E2("COBRADO A SU TARJETA", "CHARGED TO THEIR CARD"), v: money(d.cobrado) }] : []),
+    ...(rc?.enCamino ? [{ k: E2("SE ESTÁ COBRANDO", "BEING CHARGED"), v: money(rc.enCamino) }] : []),
+    ...(rc?.noCobrado ? [{ k: E2("NO SE PUDO COBRAR A SU TARJETA", "COULD NOT BE CHARGED TO THEIR CARD"), v: money(rc.noCobrado) }] : []),
+    ...(rc ? [{ k: E2("PAGÓ EN TOTAL", "PAID IN TOTAL"), v: money(rc.pagado) }] : []),
     ...(x.st === "done" ? [] : [{ k: E2("POR COBRAR EN PERSONA", "TO COLLECT IN PERSON"), v: money(d.cierre.local) }]), // con lo final; ya cerrada lo dice pagoCerrada (Citas.tsx), con cómo le pagaron
   ] });
   return out;

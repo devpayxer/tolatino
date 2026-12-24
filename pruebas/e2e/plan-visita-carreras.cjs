@@ -4,7 +4,7 @@
 //   · en el mismo mes, dos «No había nadie» a la vez: una se repone y la otra cuenta como hecha
 //   A dos del negocio marcan «No había nadie» · B «No había nadie» y el negocio cancela · C «No había nadie» y la persona dice «No llegó» · D dos visitas del mismo mes
 //   E «No había nadie» y la persona cancela el plan · F el negocio cancela y la persona salta la próxima · G el equipo la pone desde Colas y la persona cancela el plan
-//   H dos del negocio aceptan volver · I dos del equipo desde Colas · K la tarjeta nueva y el barrido, con la repuesta que quitó la pausa · J «No había nadie» y el barrido que cobra el mes
+//   L dos botones del plan a la vez con la visita ya pagada (HOG-6) · H dos del negocio aceptan volver · I dos del equipo desde Colas · K la tarjeta nueva y el barrido, con la repuesta que quitó la pausa · J «No había nadie» y el barrido que cobra el mes
 // Precondiciones: solo la base sembrada (pruebas/servir/base.sh) y DATABASE_URL; sin servidor web ni build. Sus datos son de prueba: el negocio queda cerrado y sus planes cancelados.
 // Uso: node pruebas/e2e/plan-visita-carreras.cjs [rondas]   ·   En rojo con el código de antes: PLANES_REF=<commit> node pruebas/e2e/plan-visita-carreras.cjs
 const ENT = require('../lib/entorno.cjs');
@@ -101,6 +101,10 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     await carrera('K', async () => { const p = await plan(undefined, false); await nadie(p); await q(`update operations set status = 'cancelled', cancel_reason = 'plan_pausa', cancelled_by = 'system' where kind = 'appointment' and details->>'plan' = $1 and details ? 'repone'`, [p.num]);
       await q(`update operations set details = (details - 'repuesta') || jsonb_build_object('repuestaQuitada', details->>'repuesta', 'repuestaVuelve', true) where number = $1`, [p.cita]); await q(`update plan_subscriptions s set status = 'paused', fail_count = 3 from operations o where o.id = s.operation_id and o.number = $1`, [p.num]); return p; },
       (p) => PL.planCliente(yo, p.num, 'tarjeta', PM), async (p) => { await PL.barrerPlanes({ numero: p.num }); return { ok: true }; }, [['un cobro y una sola visita viva', (r) => r.pg.n === 1 && r.reps.filter((z) => z.st === 'confirmed').length === 1 && r.v.repuesta]], true);
+    // HOG-6 · Con el mes cobrado y su visita por venir, dos botones del plan a la vez: la pagada nunca se queda sin dar.
+    const boton = (que) => (p) => PL.planCliente(yo, p.num, que), enPie = ['la visita pagada sigue en pie, sin otra en su mes', (r) => r.v.st === 'confirmed' && r.extra === 1];
+    for (const [a, z] of [['saltar', 'cancelar'], ['pausar', 'cancelar'], ['saltar', 'pausar'], ['pausar', 'reanudar'], ['cancelar', 'cancelar']]) { const k = `L · «${a}» y «${z}»`; console.log(k);
+      await carrera(k, async () => { const p = await plan(`now() + interval '3 hours'`); p.extra = async () => (await v1(`select count(*)::int as n from operations v join operations x on x.number = $2 where v.kind = 'appointment' and v.details->>'plan' = $1 and v.status = 'confirmed' and to_char(v.scheduled_at at time zone 'America/New_York', 'YYYY-MM') = to_char(x.scheduled_at at time zone 'America/New_York', 'YYYY-MM')`, [p.num, p.cita])).n; return p; }, boton(a), boton(z), [enPie]); }
     console.log('J · «No había nadie» y el barrido que cobra el mes'); await carrera('J', () => plan(undefined, false), nadie, async (p) => { await PL.barrerPlanes({ numero: p.num }); return { ok: true }; }, [['la visita se repone y el mes se cobra una vez', (r) => r.reps.length === 1 && r.pg.n === 1]]);
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
   finally {

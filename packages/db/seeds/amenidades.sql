@@ -73,7 +73,7 @@ insert into amenities (key, icon, label, categories, sort) values ('apartado', '
 on conflict (key) do update set icon = excluded.icon, label = excluded.label, categories = excluded.categories, sort = excluded.sort;
 insert into amenities (key, icon, label, categories, sort) values ('envio', 'truck', '{"es":"Envío","en":"Shipping"}'::jsonb, '{NEG-TIENDA}', 36)
 on conflict (key) do update set icon = excluded.icon, label = excluded.label, categories = excluded.categories, sort = excluded.sort;
-insert into amenities (key, icon, label, categories, sort) values ('pickup-en-tienda', 'store', '{"es":"Pickup en tienda","en":"In-store pickup"}'::jsonb, '{NEG-TIENDA}', 37)
+insert into amenities (key, icon, label, categories, sort) values ('pickup-en-tienda', 'store', '{"es":"Recoger en tienda","en":"In-store pickup"}'::jsonb, '{NEG-TIENDA}', 37)
 on conflict (key) do update set icon = excluded.icon, label = excluded.label, categories = excluded.categories, sort = excluded.sort;
 insert into amenities (key, icon, label, categories, sort) values ('asiento-de-nino', 'smile', '{"es":"Asiento de niño","en":"Child seat"}'::jsonb, '{NEG-TRANS}', 38)
 on conflict (key) do update set icon = excluded.icon, label = excluded.label, categories = excluded.categories, sort = excluded.sort;

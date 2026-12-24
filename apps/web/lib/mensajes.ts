@@ -1,4 +1,5 @@
 import "server-only";
+import { horarioHabitualFe, textoHorarioFe } from "./fe-horario";
 import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import type { PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
@@ -213,8 +214,11 @@ export async function enviarCliente(userId: string, negocio: string, texto: unkn
 /* La respuesta fija fuera de horario (2p), tal cual: la usa enviarCliente y, si El Compa no pudo contestar al final (se apagó o llegó al tope
    entre el mensaje y su respuesta), lib/compa también, para que el cliente reciba exactamente lo de siempre. */
 export const textoFijo = (nombre: string, lang: "es" | "en") => (lang === "en" ? `Thanks for writing to ${nombre}. We are closed now; we will reply when we open.` : `Gracias por escribir a ${nombre}. Ahora estamos cerrados; te contestamos cuando abramos.`);
+/* Iglesias (Seguridad · S-36): detrás de la fija va su horario de misas o cultos de siempre (lib/fe-horario.ts). Sale solo de su herramienta: no mira el mensaje. */
 export async function ponerRespuestaFija(c: PoolClient, threadId: string, nombre: string, lang: "es" | "en") {
-  const txt = textoFijo(nombre, lang);
+  const fe = (await c.query<{ id: string }>(`select t.business_id as id from chat_threads t join businesses b on b.id = t.business_id where t.id = $1 and b.category_id = 'NEG-FE'`, [threadId])).rows[0];
+  const H = fe ? await horarioHabitualFe(c, fe.id) : [];
+  const txt = `${textoFijo(nombre, lang)}${textoHorarioFe(H, lang)}`;
   await c.query(`insert into chat_messages (thread_id, sender, body) values ($1, 'auto', $2)`, [threadId, txt]);
   await c.query(`update chat_threads set last_at = now(), last_from = 'auto', last_text = $2 where id = $1`, [threadId, corto(txt)]);
 }
@@ -222,16 +226,18 @@ export async function ponerRespuestaFija(c: PoolClient, threadId: string, nombre
 async function avisarEquipo(negocio: string, v: Record<string, string | { es: string; en: string }>, threadId: string) {
   const { avisar } = await import("./avisos");
   const L = (await db().query<{ id: string }>(
-    `select distinct user_id::text as id from business_members where business_id = $1 and status = 'active' and (kind = 'owner' or 'all' = any(panel_access) or 'msg' = any(panel_access))`, [negocio])).rows;
-  for (const u of L) await avisar(u.id, "biz_msg", v, { href: `/panel/${negocio}/mensajes?det=msg:${threadId}`, ref: ["chat", threadId] });
+    `select distinct user_id::text as id from equipo_hoy where business_id = $1 and partes && array['all', 'msg']::text[]`, [negocio])).rows;
+  for (const u of L) await avisar(u.id, "biz_msg", v, { deNegocio: negocio, href: `/panel/${negocio}/mensajes?det=msg:${threadId}`, ref: ["chat", threadId] });
 }
 
-/* ── Negocio ── */
+/* ── Negocio ──
+   23 dic (S-73) · En la vista del equipo (soloLectura) salen cuántos mensajes hay, con quién y la fecha; el texto no se lee de la base. El equipo lee una
+   conversación solo desde su caso abierto (Colas › Mensajes reportados). Guardián panelEquipoSoloLectura. */
 export type HiloNeg = { id: string; quien: string; ctx: Bi | null; last: string | null; lastFrom: string; at: string; unread: number; lleva: string | null; bloqueado: boolean; lastCompa: boolean };
 export async function hilosNegocio(negocio: string, filtro: "todas" | "sin" = "todas", antes?: string | null): Promise<{ hilos: HiloNeg[]; mas: string | null; sinLeer: number; auto: boolean }> {
   const [L, k] = await Promise.all([
     qAcceso<HiloNeg & { cur: string }>({ negocio }, 
-      `select /* pantalla */ t.id::text, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Cliente') as quien, t.context as ctx, t.last_text as last,
+      `select /* pantalla */ t.id::text, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Cliente') as quien, t.context as ctx, case when $4::boolean then null else t.last_text end as last,
               t.last_from as "lastFrom", ${ISO("t.last_at")} as at, t.biz_unread as unread, t.blocked_at is not null as bloqueado,
               t.last_from = 'auto' and coalesce((select m.compa from chat_messages m where m.thread_id = t.id order by m.id desc limit 1), false) as "lastCompa",
               (select coalesce(nullif(trim(coalesce(a.first_name, '')), ''), 'Equipo') from users a where a.id = t.assigned_user_id) as lleva,
@@ -239,13 +245,14 @@ export async function hilosNegocio(negocio: string, filtro: "todas" | "sin" = "t
          from chat_threads t join users u on u.id = t.user_id
         where t.business_id = $1 and t.last_text is not null and ($2 = 'todas' or t.biz_unread > 0)
           and ($3::text is null or (t.last_at, t.id) < (split_part($3, '|', 1)::timestamptz, split_part($3, '|', 2)::bigint))
-        order by t.last_at desc, t.id desc limit 41`, [negocio, filtro, antes && /^[0-9TZ:.-]+\|\d+$/.test(antes) ? antes : null]),
+        order by t.last_at desc, t.id desc limit 41`, [negocio, filtro, antes && /^[0-9TZ:.-]+\|\d+$/.test(antes) ? antes : null, soloLectura()]),
     qAcceso<{ n: number; auto: boolean }>({ negocio }, `select (select count(*)::int from chat_threads where business_id = $1 and biz_unread > 0) as n, (select chat_auto_reply from businesses where id = $1) as auto`, [negocio]),
   ]);
   const mas = L.rows.length > 40 ? L.rows[39]!.cur : null;
   return { hilos: L.rows.slice(0, 40).map(({ cur: _c, ...h }) => { void _c; return h; }), mas, sinLeer: k.rows[0]?.n ?? 0, auto: !!k.rows[0]?.auto };
 }
-export type ConvNeg = { id: string; quien: string; ctx: Bi | null; msjs: Msj[]; lleva: string | null; llevaId: string | null; bloqueado: boolean; telCompartido: boolean; equipo: { id: string; nombre: string }[] };
+export type ConvNeg = { id: string; quien: string; ctx: Bi | null; msjs: Msj[]; lleva: string | null; llevaId: string | null; bloqueado: boolean; telCompartido: boolean; equipo: { id: string; nombre: string }[];
+  tapada?: { n: number; desde: string | null; hasta: string | null } };
 export async function conversacionNegocio(negocio: string, threadId: string, yo?: string | null): Promise<ConvNeg | null> {
   const t = (await qAcceso<{ id: string; quien: string; ctx: Bi | null; unread: number; lleva: string | null; llevaId: string | null; bloqueado: boolean; tel: boolean }>({ negocio }, 
     `select /* pantalla */ t.id::text, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Cliente') as quien, t.context as ctx, t.biz_unread as unread,
@@ -253,11 +260,15 @@ export async function conversacionNegocio(negocio: string, threadId: string, yo?
             t.blocked_at is not null as bloqueado, t.phone_shared_at is not null as tel
        from chat_threads t join users u on u.id = t.user_id where t.id = $1 and t.business_id = $2`, [Number(threadId) || 0, negocio])).rows[0];
   if (!t) return null;
+  if (soloLectura()) {
+    const k = (await qAcceso<{ n: number; desde: string | null; hasta: string | null }>({ negocio }, `select count(*)::int as n, ${ISO("min(m.created_at)")} as desde, ${ISO("max(m.created_at)")} as hasta from chat_messages m where m.thread_id = $1`, [t.id])).rows[0];
+    return { id: t.id, quien: t.quien, ctx: t.ctx, msjs: [], lleva: t.lleva, llevaId: t.llevaId, bloqueado: t.bloqueado, telCompartido: t.tel, equipo: [], tapada: k ?? { n: 0, desde: null, hasta: null } };
+  }
   const [M, E] = await Promise.all([
     qAcceso<FilaMsj>({ negocio }, MSJS.replace("__filtro__", ""), [t.id]),
     db().query<{ id: string; nombre: string }>(
-      `select m.user_id::text as id, coalesce(nullif(trim(coalesce(u.first_name, '')), ''), m.display_name, 'Equipo') as nombre from business_members m join users u on u.id = m.user_id
-        where m.business_id = $1 and m.status = 'active' and m.user_id is not null and (m.kind = 'owner' or 'all' = any(m.panel_access) or 'msg' = any(m.panel_access)) order by (m.kind = 'owner') desc, m.id`, [negocio]),
+      `select m.user_id::text as id, coalesce(nullif(trim(coalesce(u.first_name, '')), ''), m.display_name, 'Equipo') as nombre from equipo_hoy e join business_members m on m.id = e.member_id join users u on u.id = e.user_id
+        where e.business_id = $1 and e.partes && array['all', 'msg']::text[] order by (m.kind = 'owner') desc, m.id`, [negocio]),
   ]);
   // 9n-23 · En la vista del equipo (solo lectura) abrir la conversación no la marca leída: sigue «sin leer» para el dueño.
   if (t.unread && !soloLectura()) await qAcceso({ negocio }, `update chat_threads set biz_unread = 0, biz_read_at = now() where id = $1`, [t.id]);
@@ -298,7 +309,7 @@ export async function enviarNegocio(negocio: string, nombreNegocio: string, user
   if (!r) return no("No encontramos esa conversación.", "We could not find that conversation.");
   if (r.unread === 0) {
     const { avisar } = await import("./avisos");
-    await avisar(r.user, "msg_user", { negocio: nombreNegocio, texto: corto(L.t || FOTO_TXT).slice(0, 80) }, { href: `/cuenta/mensajes/${negocio}`, ref: ["chat", r.id] }).catch(() => undefined);
+    await avisar(r.user, "msg_user", { negocio: nombreNegocio, texto: corto(L.t || FOTO_TXT).slice(0, 80) }, { deNegocio: negocio, href: `/cuenta/mensajes/${negocio}`, ref: ["chat", r.id] }).catch(() => undefined);
   }
   return { ok: true, id: r.id, tapado: L.tapado, revision: r.revision };
 }
@@ -319,7 +330,7 @@ export async function compartirTelefono(negocio: string, userId: string, threadI
 }
 export async function asignarHilo(negocio: string, threadId: string, a: string | null): Promise<ResM> {
   if (a) {
-    const ok = (await db().query(`select 1 from business_members where business_id = $1 and user_id = $2 and status = 'active' and (kind = 'owner' or 'all' = any(panel_access) or 'msg' = any(panel_access))`, [negocio, a])).rowCount;
+    const ok = (await db().query(`select 1 where equipo_hoy_puede($1, $2::uuid, array['msg'])`, [negocio, a])).rowCount;
     if (!ok) return no("Esa persona no lleva Mensajes en tu equipo.", "That person does not handle Messages on your team.");
   }
   const r = await qAcceso({ negocio }, `update chat_threads set assigned_user_id = $3 where id = $1 and business_id = $2`, [Number(threadId) || 0, negocio, a]);
@@ -377,6 +388,6 @@ export async function avisarFotoAprobada(media: string, staffId: string): Promis
   if (x.de === "user") await avisarEquipo(x.biz, { cliente: x.cliente ?? { es: "Un cliente", en: "A customer" }, texto: FOTO_TXT }, x.tid);
   else if (x.de === "business") {
     const { avisar } = await import("./avisos");
-    await avisar(x.user, "msg_user", { negocio: x.negocio, texto: FOTO_TXT }, { href: `/cuenta/mensajes/${x.biz}`, ref: ["chat", x.tid] });
+    await avisar(x.user, "msg_user", { negocio: x.negocio, texto: FOTO_TXT }, { deNegocio: x.biz, href: `/cuenta/mensajes/${x.biz}`, ref: ["chat", x.tid] });
   }
 }

@@ -9,6 +9,7 @@
    el mensaje (o sola). En el hilo: la foto, «Foto en revisión» (la del cliente mientras To'Latino la revisa; la tuya la ves con «EN REVISIÓN»)
    o «Foto quitada por To’Latino». «Ver traducción» ES↔EN bajo los mensajes del cliente que no están en tu idioma (lo mismo de la Comunidad,
    con el estado en `ui.tr`: traductor propio, caché y tope; el original se queda). */
+import { fechaEn } from "@/lib/zona";
 import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { ConvNeg, HiloNeg } from "@/lib/mensajes";
 import { LineaTr, traducirCon, type EstTr } from "../(app)/Traducir";
@@ -18,7 +19,7 @@ import { mensajeAsignar, mensajeAuto, mensajeBloquear, mensajeReportarNeg, mensa
 import type { Ctx, Sec } from "./Panel";
 
 export type MsjPanel = { lista?: { hilos: HiloNeg[]; mas: string | null; sinLeer: number; auto: boolean }; det?: ConvNeg | null; hoy?: HiloNeg[]; n: number;
-  compa?: { pro: boolean; enabled: boolean; on: boolean; apagadoPor: boolean; cuando: { es: string; en: string } } | null; sugerir?: boolean };
+  compa?: { reservado: boolean; pro: boolean; enabled: boolean; on: boolean; apagadoPor: boolean; cuando: { es: string; en: string } } | null; sugerir?: boolean };
 
 function hace(c: Ctx, iso: string, ahora: number) {
   const min = Math.floor((ahora - new Date(iso).getTime()) / 60000), E2 = c.E2;
@@ -34,7 +35,7 @@ function fila(c: Ctx, x: HiloNeg) {
   const { E2 } = c;
   return {
     key: x.id, icon: "chat", t: `${x.quien} · ${ctxL(c, x)}`,
-    s: `${x.lastFrom === "business" ? E2("Tú: ", "You: ") : x.lastFrom === "auto" ? (x.lastCompa ? "El Compa: " : E2("Automática: ", "Auto: ")) : ""}${x.lastFrom === "system" || x.last === "Foto · Photo" ? sistema(x.last ?? "", c.es) : x.last ?? ""}`,
+    s: c.d.soloVer ? E2("El texto no se muestra en la vista del equipo.", "The text is not shown in the team view.") : `${x.lastFrom === "business" ? E2("Tú: ", "You: ") : x.lastFrom === "auto" ? (x.lastCompa ? "El Compa: " : E2("Automática: ", "Auto: ")) : ""}${x.lastFrom === "system" || x.last === "Foto · Photo" ? sistema(x.last ?? "", c.es) : x.last ?? ""}`,
     m: `${hace(c, x.at, c.ahora)}${x.lleva ? E2(` · LO LLEVA ${x.lleva.toUpperCase()}`, ` · HANDLED BY ${x.lleva.toUpperCase()}`) : ""}${x.bloqueado ? E2(" · BLOQUEADO", " · BLOCKED") : ""}`,
     tag: x.unread ? String(x.unread) : null, tone: "action", onClick: () => c.det(`msg:${x.id}`),
   };
@@ -44,13 +45,15 @@ export function mensajesBloques(c: Ctx): Sec {
   const { E2, d } = c, L = c.msj?.lista, food = d.cat === "NEG-FOOD"; // los textos de restaurante, solo en Comida
   const out: (Bloque | null)[] = [
     { type: "head", t: E2("Mensajes", "Messages"), s: E2("Tu teléfono no se muestra: todo pasa por aquí hasta que tú lo compartas.", "Your phone stays hidden: everything goes through here until you share it.") },
-    { type: "rows", items: [{ icon: "clock", t: E2("Respuesta automática fuera de horario", "Auto-reply when closed"), s: E2("«Gracias. Te contestamos cuando abramos.»", "“Thanks. We reply when we open.”"),
+    { type: "rows", items: [{ icon: "clock", t: E2("Respuesta automática fuera de horario", "Auto-reply when closed"), s: d.cat === "NEG-FE" ? E2("«Gracias. Te contestamos cuando abramos.» Lleva tu horario de misas o cultos.", "“Thanks. We reply when we open.” It includes your Mass or service schedule.")
+        : E2("«Gracias. Te contestamos cuando abramos.»", "“Thanks. We reply when we open.”"),
       tgOn: !!L?.auto, onTg: () => c.run(() => mensajeAuto(d.id, !L?.auto), L?.auto ? E2("Respuesta automática apagada.", "Auto-reply off.") : E2("Encendida: cuando estés cerrado, contesta sola (una vez cada 12 horas por cliente).", "On: when you are closed, it replies (once every 12 hours per client).")) },
       ...(c.msj?.compa ? [((k) => ({ icon: "help", t: E2("El Compa contesta por ti", "El Compa replies for you"),
-        s: k.pro ? (k.on ? E2(`Encendido · ${k.cuando.es}`, `On · ${k.cuando.en}`) : k.apagadoPor ? E2("Lo apagó To’Latino. Escríbele a Soporte.", "Turned off by To’Latino. Write to Support.")
+        s: k.reservado ? E2("El Compa no contesta aquí: lo que te escriben es confidencial. Contestas tú o tu equipo.", "El Compa does not reply here: what people write to you is confidential. You or your team reply.")
+          : k.pro ? (k.on ? E2(`Encendido · ${k.cuando.es}`, `On · ${k.cuando.en}`) : k.apagadoPor ? E2("Lo apagó To’Latino. Escríbele a Soporte.", "Turned off by To’Latino. Write to Support.")
           : k.enabled ? E2("Encendido, pero El Compa no está contestando ahora: sale tu respuesta de siempre.", "On, but El Compa is not replying right now: your usual reply goes out.") : food ? E2("Apagado. Contesta horario, menú y cómo pedir con los datos de tu página.", "Off. Answers hours, menu and how to order from your page.") : E2("Apagado. Contesta horario, servicios y cómo reservar con los datos de tu página.", "Off. Answers hours, services and how to book from your page."))
           : food ? E2("Con Pro: contesta horario, menú y cómo pedir cuando tú no puedes.", "With Pro: answers hours, menu and how to order when you can’t.") : E2("Con Pro: contesta horario, servicios y cómo reservar cuando tú no puedes.", "With Pro: answers hours, services and how to book when you can’t."),
-        tag: k.pro ? (k.on ? E2("ENCENDIDO", "ON") : null) : "PRO", tone: k.on ? "signal" : "neutral", onClick: () => c.go("cpa") }))(c.msj.compa)] : []),
+        tag: k.reservado ? null : k.pro ? (k.on ? E2("ENCENDIDO", "ON") : null) : "PRO", tone: k.on ? "signal" : "neutral", onClick: () => c.go("cpa") }))(c.msj.compa)] : []),
     ] },
   ];
   if (L?.auto && c.msj?.compa?.on) out.push({ type: "note", tone: "info", icon: "help", t: E2("Cuando El Compa está encendido, contesta él y no sale la respuesta fija.", "When El Compa is on, it replies and the fixed reply does not go out.") });
@@ -71,6 +74,15 @@ export function hoyMensajes(c: Ctx): Bloque[] {
 export function mensajeDetalle(c: Ctx): Sec {
   const { E2, es, d } = c, x = c.msj?.det;
   if (!x) return { blocks: [{ type: "head", t: E2("Conversación no encontrada", "Conversation not found"), onBack: c.closeDet }, { type: "empty", icon: "chat", t: E2("Esa conversación no está", "That conversation is not here"), s: E2("Vuelve a Mensajes.", "Go back to Messages.") }], ed: null };
+  // 23 dic (S-73) · La vista del equipo: con quién, cuántos y la fecha. El texto no llega aquí (lib/mensajes.ts › conversacionNegocio).
+  if (x.tapada) {
+    const dia = (iso: string | null) => (iso ? fechaEn(iso, es, d.hoy.tz, { day: "numeric", month: "short", year: "numeric" }) : "—");
+    return { blocks: [
+      { type: "head", eye: `${E2("CONVERSACIÓN · ", "CONVERSATION · ")}${ctxL(c, x)}`.toUpperCase(), t: x.quien, onBack: c.closeDet },
+      { type: "kv", cols: 3, items: [{ k: E2("MENSAJES", "MESSAGES"), v: String(x.tapada.n) }, { k: E2("PRIMERO", "FIRST"), v: dia(x.tapada.desde) }, { k: E2("ÚLTIMO", "LAST"), v: dia(x.tapada.hasta) }] },
+      { type: "note", tone: "info", icon: "lock", t: E2("El equipo no lee las conversaciones desde aquí. Se leen solo con un caso abierto de esa conversación, en Colas › Mensajes reportados, y cada lectura queda en la auditoría.", "The team does not read conversations from here. They are only read with an open case on that conversation, in Queues › Reported messages, and every read is logged.") },
+    ], ed: null };
+  }
   const key = `det:msg:${x.id}`, F = c.form(key, { txt: "", foto: "", fotoUrl: "", rev: "" }), t = F.d.txt;
   // 9t · «Ver traducción» con el estado en ui.tr (las secciones del panel no son componentes: sin hooks).
   const tr = traducirCon(es, (c.ui.tr ?? {}) as Record<string, EstTr>, (k, e) => c.setUi((z) => ({ tr: { ...(z.tr ?? {}), [k]: e } })));

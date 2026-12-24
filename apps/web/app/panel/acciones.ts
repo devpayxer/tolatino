@@ -149,6 +149,8 @@ export async function logoPoner(id: string, mediaId: string | null): Promise<Res
 }
 
 /* ── Horario ── Free: un tramo por día. Pro: dos. */
+/* Iglesias (Ig-1, S4): la tarjeta de una despensa dice «Hoy 9 AM a 12 PM»; si cambia el horario o un día especial, se rehace en la misma transacción. */
+const alDiaFe = async (c: PoolClient, a: Acceso) => { if (a.negocio.category_id === "NEG-FE") await (await import("@/lib/fe")).recalcularFiltrosFe(c, a.negocio.id); };
 export async function horarioGuardar(id: string, dias: DiaPanel[]): Promise<Res> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
@@ -167,6 +169,7 @@ export async function horarioGuardar(id: string, dias: DiaPanel[]): Promise<Res>
     }
     await c.query(`update businesses set updated_at = now() where id = $1`, [a.negocio.id]);
     await auditar(c, a, "panel.horario", antes, filas);
+    await alDiaFe(c, a);
   });
   return { ok: true };
 }
@@ -208,6 +211,7 @@ export async function feriadoMarcar(id: string, key: string, dia: string, cierra
       await c.query(`update special_hours set status = 'removed', removed_at = now() where business_id = $1 and holiday_key = $2 and date_from = $3::date and status = 'active'`, [a.negocio.id, key, dia]);
     }
     await auditar(c, a, "panel.feriado", null, { feriado: f.name.es, día: dia, cierra: !!cierra });
+    await alDiaFe(c, a);
   });
   return { ok: true };
 }
@@ -238,6 +242,7 @@ export async function especialAgregar(id: string, x: { kind: string; desde: stri
     await c.query(`insert into special_hours (business_id, kind, date_from, date_to, closed, ranges, label, created_by) values ($1, $2, $3::date, $4::date, $5, $6::jsonb, $7::jsonb, $8)`,
       [a.negocio.id, kind, d1, d2, cerrado, JSON.stringify(ranges), label ? JSON.stringify(label) : null, a.yo.id]);
     await auditar(c, a, "panel.dia_especial", null, { tipo: kind === "vacation" ? "vacaciones" : kind === "season" ? "temporada" : "día propio", desde: d1, hasta: d2, cerrado, horas: ranges.map((r) => r.join("–")).join(", ") || null });
+    await alDiaFe(c, a);
   });
   return { ok: true };
 }
@@ -248,6 +253,7 @@ export async function especialQuitar(id: string, eid: string): Promise<Res> {
   const r = await tx(async (c) => {
     const r = (await c.query<{ desde: string; hasta: string }>(`update special_hours set status = 'removed', removed_at = now() where id = $1::bigint and business_id = $2 and status = 'active' returning date_from::text as desde, date_to::text as hasta`, [eid, a.negocio.id])).rows[0];
     if (r) await auditar(c, a, "panel.dia_especial_quitar", { desde: r.desde, hasta: r.hasta }, null);
+    await alDiaFe(c, a);
     return r;
   });
   if (!r) return no("Ese día ya no está.", "That day is no longer there.");
@@ -351,7 +357,8 @@ export async function licenciaAgregar(id: string, kind: string, miembro?: string
     const ins = (await c.query<{ id: string }>(
       `insert into licenses (business_id, city_id, kind, title, can, cannot, issuer, registry_url, status, source, sort, member_id, number, state, issued_by)
        select $1, $2, k.key, k.title, k.can, coalesce(k.cannot, '[]'::jsonb), k.issuer->>'es', k.registry_url, 'review', 'panel',
-              (select coalesce(max(sort), 0) + 1 from licenses where business_id = $1), $5::uuid, nullif($6, ''), $7, $8
+              (select coalesce(max(sort), 0) + 1 from licenses where business_id = $1), $5::uuid, nullif($6, ''),
+              coalesce($7, (select nullif(estado_negocio($1), ci.state) from cities ci where ci.id = $2)), $8 -- sin estado escrito es el de su ciudad: si el del negocio es otro, se escribe
          from license_kinds k where k.key = $3 and not k.alcohol and ($5::uuid is null or exists (select 1 from license_kind_categories kc where kc.kind = k.key and kc.category_id = $4))
        on conflict do nothing returning id::text`, [a.negocio.id, a.negocio.city_id, kind, a.negocio.category_id, mid, num, adm.estado, dio])).rows[0];
     if (!ins) return "ya";
@@ -401,7 +408,7 @@ export async function licenciaRenovada(id: string, licId: string): Promise<Res> 
   if (!/^\d{1,18}$/.test(String(licId))) return no("Esa licencia no existe.", "That license doesn’t exist.");
   const r = await tx(async (c) => {
     const l = (await c.query<{ id: string; numero: string | null; vigente: boolean; pronto: boolean; est: string }>(
-      `select l.id::text, l.number as numero, l.status as est, l.status = 'valid' and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(l.city_id, now())) as vigente,
+      `select l.id::text, l.number as numero, l.status as est, l.status = 'valid' and licencia_vale(l.id) as vigente,
               coalesce(l.expires_on <= fecha_en_ciudad(l.city_id, now()) + $3::int, false) as pronto
          from licenses l join license_kinds k on k.key = l.kind and not k.alcohol where l.id = $1::bigint and l.business_id = $2 and l.status <> 'withdrawn' for update of l`, [licId, a.negocio.id, RENUEVA_DIAS])).rows[0];
     if (!l) return "no";

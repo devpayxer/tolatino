@@ -9,7 +9,7 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { esGratis } from "@/lib/total-servicio";
 import { useRef, useState, type ComponentType } from "react";
-import { etiquetaGrupo, fechaCorta, FORMA, LINEA_EDU, usdI as usdB, VOC } from "@/lib/inscripciones-comun";
+import { etiquetaGrupo, fechaCorta, FORMA, LINEA_EDU, TUTOR, usdI as usdB, VOC } from "@/lib/inscripciones-comun";
 import { DONATIVO, LINEA_FE } from "@/lib/fe-comun";
 import { AVISO_NOTA, FRANJAS, diaVis, type Franja } from "@/lib/visitas-inm-comun";
 import { contratoTexto } from "@/lib/deporte-comun";
@@ -19,7 +19,7 @@ import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "..
 import { ResumenPago, SalidasDeposito } from "../../../pago/ResumenPago";
 import { useVerificacion } from "../../../pago/Verificacion";
 import { esperaAccion, inscribirmeAccion } from "./acciones";
-import { uuid } from "@/lib/uuid";
+import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 
@@ -47,7 +47,7 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
   // 4ie · Iglesias «Pedir fecha»: la fecha deseada y la franja (la oficina confirma, propone otra o dice que no hay). Nada se cobra.
   const fe = b.rubro === "fe", [fecha, setFecha] = useState<string | null>(null), [franja, setFranja] = useState<Franja | null>(null), [masFechas, setMasFechas] = useState(false);
   const [hoja, setHoja] = useState(false), [declinada, setDeclinada] = useState<string | null>(null), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false), [anotado, setAnotado] = useState(!!b.espera);
-  const clave = useRef(uuid());
+  const llave = useLlave("inscripcion", b.negocio.id, es, !!yo), clave = llave.clave; // Seguridad · S-65
   const VB = useVerificacion(es, pago?.modo, pago?.pk);
   const G = b.grupos.find((g) => g.id === grupo) ?? null, B = b.bandas.find((x) => x.id === banda) ?? null;
   const mat = b.mat, curso = s.k === "curso", resto = s.cents - (curso ? s.mat : 0);
@@ -72,17 +72,19 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
     if (!listo || ocupado) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
+    const sinLlave = await llave.lista(); if (sinLlave) { setError(llave.dice(sinLlave)); setOcupado(false); return; }
     const r = await inscribirmeAccion(b.negocio.id, {
-      svc: s.id, vistoGratis: esGratis(s), grupo: usaBanda ? null : grupo, banda: usaBanda ? banda : null, para, tutor, nino: para === "hijo" ? { nombre: nNombre.trim(), edad: nEdad === "" ? null : Number(nEdad), grado: nGrado || null, escuela: nEscuela.trim() || null, nota: nota.trim() || null } : undefined,
+      svc: s.id, vistoGratis: esGratis(s), grupo: usaBanda ? null : grupo, banda: usaBanda ? banda : null, para, tutor, tutorV: TUTOR.v, nino: para === "hijo" ? { nombre: nNombre.trim(), edad: nEdad === "" ? null : Number(nEdad), grado: nGrado || null, escuela: nEscuela.trim() || null, nota: nota.trim() || null } : undefined,
       nivel, equipo: s.team ? equipo.trim() : null, nota: para === "hijo" ? "" : nota, plan, sms, pm: mat ? tarjeta?.pm ?? null : null, clave: clave.current, fecha: b.fecha ? fecha : null, franja: b.fecha ? franja : null,
     }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    if (!(await llave.contesto(r, r.ok ? `/insc/${r.numero}` : null))) { setOcupado(false); return; }
     if (r.ok) { router.push(`/insc/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
     // 9n-4 · 3-D Secure: el banco pide confirmar → la hoja, y al confirmar se vuelve a enviar lo MISMO (la misma clave: nada se cobra dos veces).
     if (VB.pide(r, () => { void enviar(); })) { setOcupado(false); return; }
     setError(es ? r.msg.es : r.msg.en); setOcupado(false);
     if ("precio" in r && r.precio) refrescar(router);
-    if ("tarjeta" in r && r.tarjeta && tarjeta) { setDeclinada(tarjeta.pm); clave.current = uuid(); }
+    if ("tarjeta" in r && r.tarjeta && tarjeta) { setDeclinada(tarjeta.pm); void llave.otra(); }
     if ("grupo" in r && r.grupo) { setPaso(1); refrescar(router); }
   };
   const anotarme = async () => {
@@ -129,7 +131,7 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
         {b.rubro === "ninos" && <label className="flex flex-col gap-1.5"><span className="text-[12.5px] font-bold">{E2("Escuela · solo si los recogen ahí", "School · only if they pick up there")}</span><input value={nEscuela} onChange={(e) => setNEscuela(e.target.value.slice(0, 60))} className={campo} aria-label={E2("Escuela", "School")} autoComplete="off" /></label>}
         <div role="checkbox" aria-checked={tutor} tabIndex={0} onClick={() => setTutor(!tutor)} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setTutor(!tutor); } }} className="flex cursor-pointer items-start gap-2.5 rounded-[13px] bg-paper px-3.5 py-3">
           <span className={`mt-px grid h-[20px] w-[20px] flex-none place-items-center rounded-[6px] ${tutor ? "bg-ink" : "border-[1.5px] border-ink/30 bg-white"}`}>{tutor && <Icon name="check" size={13} color="var(--tl-white)" strokeWidth={2.4} />}</span>
-          <span className="text-[13px] font-bold leading-[1.4]">{E2("Soy su mamá, papá o tutor legal.", "I am the parent or legal guardian.")}</span>
+          <span className="text-[13px] font-bold leading-[1.4]">{nm(TUTOR)}</span>
         </div>
         <div className="text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2("No pedimos fecha de nacimiento, fotos, acta ni vacunas: eso se entrega en persona al lugar.", "We do not ask for birth date, photos, birth certificate or vaccines: those are handed in person.")}</div>
       </div>}
@@ -142,7 +144,7 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
         <div className="flex justify-between gap-2.5"><span className={K}>{E2("NOTA · OPCIONAL", "NOTE · OPTIONAL")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{nota.length}/200</span></div>
         <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 200))} rows={2} aria-label={E2("Nota", "Note")} placeholder={E2("Ej.: trabajo de noche los viernes…", "E.g. I work nights on Fridays…")}
           className="mt-2 box-border w-full resize-none rounded-[13px] border border-ink/[.12] px-[13px] py-[11px] text-[13px] font-medium leading-[1.5] outline-none" />
-        <div className="mt-1.5 text-[11.5px] font-medium leading-[1.45] text-ink/60">{fe ? `${nm(AVISO_NOTA)}${b.neutro ? E2(` Tu nota va cifrada: solo la ve la oficina y se borra a los ${b.plazos.purga} días.`, ` Your note is encrypted: only the office sees it and it is deleted after ${b.plazos.purga} days.`) : ""}` : E2("No escribas datos médicos aquí; los hablas en persona con el lugar.", "Do not write medical details here; talk about them in person with the place.")}</div>
+        <div className="mt-1.5 text-[11.5px] font-medium leading-[1.45] text-ink/60">{fe ? `${nm(AVISO_NOTA)}${b.neutro ? E2(` Tu nota va cifrada: solo la ve la oficina y se borra a los ${b.plazos.purga} días.`, ` Your note is encrypted: only the office sees it and it is deleted after ${b.plazos.purga} days.`) : ""}` : E2("No escribas datos médicos aquí; los hablas en persona con el lugar.", "Do not write medical details here; talk about them in person with the place.") + (para === "otro" ? E2(` Tu nota va cifrada: solo la ve el lugar y se borra a los ${b.plazos.purga} días de terminar.`, ` Your note is encrypted: only the place sees it and it is deleted ${b.plazos.purga} days after it ends.`) : "")}</div>
       </div>
       {lineaNota}
     </div>
@@ -298,6 +300,7 @@ export function Inscribirme({ b, es, pago, yo, grupo0, banda0 }: { b: BookingIns
         </div>
       </div>
       {VB.hoja}
+      {llave.hoja}
       {hoja && pago && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk}
           nota={`${E2("Para tu matrícula de ", "For your ")}${usdI(mat)}${E2(". ", " fee. ")}${E2("Se retiene al enviar y se cobra al confirmar.", "Held when you send and charged on confirmation.")}`}

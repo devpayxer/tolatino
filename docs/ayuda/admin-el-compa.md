@@ -39,8 +39,9 @@ Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
   lista (número, nivel, dónde —Soporte, hoja de ayuda o Panel—, canal, mensajes, ciudad, resultado, motivo y si contestó sin IA), sin el texto.
   **DÓNDE › Panel del negocio** son las conversaciones del asistente del panel (dueños y su equipo). Al tocar una, **la ficha**: QUIÉN · NEGOCIO · CANAL · RESULTADO · MOTIVO · CASO EN SOPORTE · DÓNDE, el hilo tal
   como se guardó (tapado), «Contestó sin IA (reglas fijas)» si pasó, las acciones que preparó y en qué quedaron, y **QUIÉN LA LEYÓ**. La ficha
-  la abren **Admin y Soporte**; **cada apertura queda anotada** (quién y cuándo) antes de mostrar el hilo y esa lista no se borra. Solo lectura
-  ve las cifras, no el hilo.
+  la abren **Admin y Soporte**; **cada apertura queda anotada** (quién y cuándo) antes de mostrar el hilo y esa lista no se borra. **El hilo
+  sale solo con un caso abierto de esa conversación** (su caso de Soporte, la ayuda escalada en que nació o el reporte de la conversación con el
+  negocio); sin él, la ficha dice cuántos mensajes hay y sus cifras. Solo lectura ve las cifras, no el hilo.
 
 - **COPILOTO EN SOPORTE · 30 D** (Conversaciones): cuántos borradores pidió el equipo (en casos y en ayudas escaladas) y qué se hizo con ellos:
   **enviados tal cual**, **editados**, **descartados** (pidieron otro, eligieron una macro o nadie lo envió en un día) y cuántos sin IA (reglas).
@@ -157,8 +158,9 @@ Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
   AI), without the text. **WHERE › Business dashboard** are the dashboard assistant's conversations (owners and their team). Tapping one opens
   **the record**: WHO · BUSINESS · CHANNEL · OUTCOME · REASON · SUPPORT CASE · WHERE, the thread as it was stored (covered), «Replied without AI
   (fixed rules)» if that happened, the actions it prepared and how they ended, and **WHO READ IT**. **Admin and Support** open the record;
-  **every opening is logged** (who and when) before the thread is shown, and that list is never deleted. Read-only sees the numbers, not the
-  thread.
+  **every opening is logged** (who and when) before the thread is shown, and that list is never deleted. **The thread only shows with an open
+  case on that conversation** (its Support case, the escalated help request it started in, or the report on the conversation with the business);
+  without one, the record says how many messages there are and its numbers. Read-only sees the numbers, not the thread.
 - **COPILOT IN SUPPORT · 30 D** (Conversations): how many drafts the team asked for (in cases and in escalated help requests) and what was done
   with them: **sent as is**, **edited**, **discarded** (they asked for another, picked a macro, or nobody sent it within a day) and how many
   without AI (rules). No people and no text. In **BY LEVEL**, the **Copilot** row shows what it spent this month (it uses Claude Sonnet) and its

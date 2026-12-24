@@ -8,6 +8,7 @@
    7g · El copiloto (Super Admin.dc.html, la ficha `ticket` de Colas): «Sugerir respuesta con El Compa» / «Otro borrador con El Compa» → la nota
    «EL COMPA · {resumen} Siguiente paso: …» («(sin IA: borrador de reglas)» si no hubo IA) y el borrador en el campo RESPUESTA; «Revísalo antes de
    enviar: sale con tu nombre.». Nada se envía solo: sale con «Enviar», como siempre. Sin copiloto (apagado o al tope), la ficha es la de siempre. */
+import { direccionDe } from "@/app/_buscar/ir";
 import { conRedAdm } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
@@ -18,26 +19,26 @@ import type { CasoEquipo, FilaSop, Macro, MsjEquipo, TabSop } from "@/lib/soport
 import type { Guardia } from "@/lib/guardia";
 import { ESTADO_EQUIPO, TEMAS, type Tema } from "@/lib/soporte-comun";
 import type { ResAdm } from "./acciones-colas";
-import { sopDevolver, sopEscalar, sopGuardia, sopLigar, sopMacroEstado, sopMacroGuardar, sopNota, sopOcultar, sopReabrir, sopResolver, sopResponder, sopSoltar, sopTomar, sopTomarSiguiente, sopUnir } from "./acciones-soporte";
+import { sopDevolver, sopEscalar, sopGuardia, sopLigar, sopMacroEstado, sopMacroGuardar, sopNota, sopOcultar, sopReabrir, sopReleer, sopResolver, sopResponder, sopSoltar, sopTomar, sopTomarSiguiente, sopUnir } from "./acciones-soporte";
 import { copilotoSugerir } from "./acciones-copiloto";
 import type { BorradorCopiloto } from "@/lib/compa/copiloto";
 import type { CorreoEntrante } from "@/lib/correo/entrante";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
-import { uuid } from "@/lib/uuid";
+import { abrirLlave } from "@/lib/llave-pantalla"; // Seguridad · S-65
 import { useAhora } from "@/lib/ahora";
 import { useE2 } from "./idioma-admin";
+import { horaAdmin, SOLO_HORA } from "@/lib/hora-admin";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"QueueCard" | "AdminNote" | "AdminList" | "AuditLog" | "Button", ComponentType<any>>;
 type Bi = { es: string; en: string };
 type EF = (es: string, en: string) => string;
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
-const nuevaClave = () => (uuid());
 const hace = (iso: string, ahora: number, E2: EF) => {
   const m = Math.floor(Math.max(0, ahora - new Date(iso).getTime()) / 60000);
   return m < 1 ? E2("ahora", "now") : m < 60 ? E2(`hace ${m} min`, `${m} min ago`) : m < 1440 ? E2(`hace ${Math.floor(m / 60)} h`, `${Math.floor(m / 60)} h ago`) : E2(`hace ${Math.floor(m / 1440)} d`, `${Math.floor(m / 1440)} d ago`);
 };
-const fecha = (iso: string | null, en = false) => (iso ? new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "") : "—");
+const fecha = (iso: string | null, en = false) => (iso ? horaAdmin(iso, en) : "—");
 const ORIGEN = (E2: EF): Record<string, string> => ({
   form: E2("App · formulario", "App · form"), panel: E2("Panel del negocio", "Business panel"), compa: "El Compa",
   reporte_app: E2("App · Reportar un problema", "App · Report a problem"), correo: E2("Correo a Soporte", "Email to Support")
@@ -46,12 +47,12 @@ const OPST = (E2: EF): Record<string, string> => ({ pending: E2("pendiente", "pe
 const vence = (iso: string, E2: EF, en = false) => {
   const ms = new Date(iso).getTime() - Date.now();
   if (ms < 3 * 3_600_000) { const t = ms < 3_600_000 ? `${Math.max(1, Math.round(ms / 60000))} min` : `${Math.round(ms / 3_600_000)} h`; return E2(`vence en ${t}`, `due in ${t}`); }
-  const d = new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
+  const d = horaAdmin(iso, en, { ...SOLO_HORA, weekday: "short" });
   return E2(`vence ${d}`, `due ${d}`);
 };
 const VERBO_SOP = (E2: EF): Record<string, string> => ({ "soporte.tomar": E2("tomó el caso", "took the case"), "soporte.responder": E2("respondió", "replied"), "soporte.nota": E2("dejó una nota interna", "left an internal note"), "soporte.resolver": E2("resolvió", "resolved"),
   "soporte.devolver": E2("resolvió y devolvió", "resolved and refunded"), "soporte.escalar": E2("lo pasó", "escalated it"), "soporte.unir": E2("lo unió a otro caso", "merged it into another case"), "soporte.reabrir": E2("lo reabrió", "reopened it"), "soporte.ligar": E2("lo ligó", "linked it"),
-  "soporte.ocultar": E2("ocultó un mensaje", "hid a message"), "soporte.foto.ver": E2("vio una foto del caso", "viewed a case photo"), "soporte.soltar": E2("lo soltó", "released it") });
+  "soporte.ocultar": E2("ocultó un mensaje", "hid a message"), "soporte.foto.ver": E2("vio una foto del caso", "viewed a case photo"), "soporte.soltar": E2("lo soltó", "released it"), "soporte.releer": E2("lo volvió a leer", "read it again") });
 const KIND = (E2: EF): Record<string, string> => ({ order: E2("Pedido", "Order"), market_order: E2("Pedido del mercado", "Market order"), hold: E2("Apartado", "Hold"), appointment: E2("Cita", "Appointment"), table: E2("Reservación", "Reservation"), party: E2("Fiesta", "Party"), trip: E2("Viaje", "Trip"), night: E2("Noche", "Night"), enrollment: E2("Inscripción", "Enrollment"), visit: E2("Visita", "Visit"), tickets: E2("Boletos", "Tickets"), private_event: E2("Evento privado", "Private event"), quote: E2("Cotización", "Quote"), rental: E2("Renta", "Rental") });
 const SISTEMA = (E2: EF, en: boolean): Record<string, (v: Record<string, string>) => string> => ({
   recibido: (v) => E2(`Aviso automático: recibimos el caso y le dijimos que responde una persona ${v.es ?? "pronto"}.`, `Automatic notice: we got the case and told them a person will reply ${(en ? v.en ?? v.es : v.es) ?? "soon"}.`), resuelto_usuario: () => E2("La persona lo marcó como resuelto.", "The person marked it as resolved."),
@@ -84,7 +85,7 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
     if (!r.ok) { setToast(r.msg); if (r.apagado) refrescar(router); return; }
     setCop({ ...r, num }); setModo("persona"); setResp(r.borrador); setMacro(null); setBorrador(r.id); setToast(E2("Revísalo antes de enviar: sale con tu nombre.", "Review it before sending: it goes out with your name."));
   }, () => { setCopBusy(false); setToast(E2("El Compa no está disponible ahora. Escribe tu respuesta.", "El Compa isn’t available right now. Write your reply.")); }); };
-  const ir = (p: Record<string, string | null>) => { const x = new URLSearchParams(sp.toString()); for (const [k, val] of Object.entries(p)) { if (val === null) x.delete(k); else x.set(k, val); } router.push(`${path}${x.size ? `?${x}` : ""}`, { scroll: false }); };
+  const ir = async (p: Record<string, string | null>) => { const x = new URLSearchParams(sp.toString()); if ("q" in p) x.delete("b"); for (const [k, val] of Object.entries(p)) { if (val === null) x.delete(k); else x.set(k, val); } const h = await direccionDe(path, x, "q", () => setToast(E2("Sin conexión: no se pudo buscar.", "No connection: could not search."))); if (h) router.push(h, { scroll: false }); };
   const run = (fn: () => Promise<ResAdm>, after?: (r: ResAdm) => void) => start(async () => { const r = await conRedAdm(fn, en); setToast(r.mensaje ?? (r.ok ? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.") : "")); if (r.ok) { after?.(r); refrescar(router); } });
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const temaL = (t: Tema) => (TEMAS[t] ? tx(TEMAS[t].corto) : t);
@@ -182,15 +183,15 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
   const tarjetas = filas.length ? filas.map((x) => {
     const estado = x.status === "resolved" || x.status === "merged" ? "ok" : !x.equipo ? "ok" : x.vencido ? "late" : x.r >= 0.7 ? "soon" : "ok";
     const sla = x.status === "resolved" ? E2("RESUELTO", "RESOLVED") : x.status === "merged" ? E2("UNIDO", "MERGED") : !x.equipo ? E2("ESPERA A LA PERSONA", "WAITING ON THE PERSON") : x.vencido ? `${E2("VENCIDO", "OVERDUE")} · ${hc(x.due)}` : vence(x.due, E2, en);
-    return <div key={x.num} data-tk={x.num}><A.QueueCard icon={x.suyo ? "lock" : x.escalado ? "card" : "chat"} state={estado} title={x.titulo || E2("(sin texto)", "(no text)")}
-      sub={`${x.num} · ${temaL(x.tema)} · ${x.negocio ? `${x.negocio} · ` : ""}${x.quien}`} meta={`${(ESTADO_EQUIPO[x.status] ? tx(ESTADO_EQUIPO[x.status]!) : x.status).toUpperCase()}${x.escalado ? ` · ${x.escalado === "admin" ? E2("A ADMIN", "TO ADMIN") : E2("A FINANZAS", "TO FINANCE")}` : ""}${x.suyo ? ` · ${E2("TUYO", "YOURS")}` : ""}`}
+    return <div key={x.num} data-tk={x.num}><A.QueueCard icon={x.suyo ? "lock" : x.escalado ? "card" : "chat"} state={estado} title={`${x.num} · ${temaL(x.tema)}`}
+      sub={`${x.negocio ? `${x.negocio} · ` : ""}${x.quien}`} meta={`${(ESTADO_EQUIPO[x.status] ? tx(ESTADO_EQUIPO[x.status]!) : x.status).toUpperCase()}${x.escalado ? ` · ${x.escalado === "admin" ? E2("A ADMIN", "TO ADMIN") : E2("A FINANZAS", "TO FINANCE")}` : ""}${x.suyo ? ` · ${E2("TUYO", "YOURS")}` : ""}`}
       priority={x.priority === "alta" ? E2("ALTA", "HIGH") : undefined} who={{ name: x.quien, initials: x.quien.slice(0, 1) }} sla={sla} assignee={x.asignado ? { name: x.asignado } : undefined}
       wide={ancho} columns={ancho ? "40px minmax(0,1.6fr) minmax(0,1fr) auto" : "40px minmax(0,1fr) auto"} active={caso?.num === x.num} onClick={() => ir({ caso: x.num })} /></div>;
   }) : [<PanelBloques key="v" bloques={[{ type: "empty", icon: "help", t: E2("Nada aquí", "Nothing here"), s: tab === "mine" ? E2("No tienes casos asignados. Toma uno de Abiertos.", "You have no assigned cases. Take one from Open.") : E2("Bandeja limpia con estos filtros.", "Inbox clear with these filters.") }]} />];
 
   const detalle = caso ? ficha(caso) : casoPedido ? <PanelBloques bloques={[{ type: "empty", icon: "help", t: E2("Ese caso no existe", "That case doesn’t exist"), s: E2("O es de una ciudad que no ves.", "Or it’s from a city you can’t see.") }]} /> : null;
   function ficha(k: CasoEquipo): ReactNode {
-    const titulo = k.msjs.find((m) => m.sender === "user" && m.body)?.body?.slice(0, 90) ?? k.num, abierto = k.status !== "resolved" && k.status !== "merged";
+    const titulo = k.msjs.find((m) => m.sender === "user" && m.body)?.body?.slice(0, 90) ?? `${k.num} · ${temaL(k.tema)}`, abierto = k.status !== "resolved" && k.status !== "merged";
     const B: Bloque[] = [{ type: "head", eye: `${E2("SOPORTE", "SUPPORT")} · ${k.num} · ${temaL(k.tema).toUpperCase()}`, t: titulo, h1: 22, onBack: lado ? undefined : () => ir({ caso: null }) }];
     const notas: ReactNode[] = [];
     // 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (2)) · Un caso suyo (de su persona o de un negocio suyo): sin tomar, responder, resolver, pasar, ligar,
@@ -266,11 +267,11 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
     if (abierto && puede.devolver && k.suyoNeg && pago && queda > 0) out.push(<A.AdminNote key="dev-suyo-neg" tone="warn" icon="lock">{E2("Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money belongs to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.")}</A.AdminNote>);
     if (abierto && puede.devolver && k.puedeDevolver && k.suya && pago && queda > 0) out.push(<A.AdminNote key="dev-suya" tone="warn" icon="lock">{E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.", "That money goes to your account, or one merged with yours: another team member makes the refund.")}</A.AdminNote>);
     if (abierto && !suyo && puede.devolver && k.puedeDevolver && !k.suya && pago && queda > 0) {
-      out.push(<PanelBloques key="dev2" bloques={[{ type: "acts", items: [{ l: E2("Resolver y devolver", "Resolve and refund"), icon: "card", onClick: () => { const clave = nuevaClave(); setConf({
+      out.push(<PanelBloques key="dev2" bloques={[{ type: "acts", items: [{ l: E2("Resolver y devolver", "Resolve and refund"), icon: "card", onClick: () => { const llave = abrirLlave("devolucion_caso", k.num); setConf({
         titulo: E2("Resolver y devolver", "Resolve and refund"), sub: E2(`A su ${pago.tarjeta ?? "tarjeta"}. Cobrado ${money(pago.amount)}, ya devuelto ${money(pago.devuelto)}. ${k.tope == null ? "Tu rol devuelve hasta lo cobrado." : `Tu rol devuelve hasta ${money(k.tope)} por caso${k.devueltoCaso ? ` (ya ${money(k.devueltoCaso)})` : ""}; más, Finanzas o un Admin.`} El mensaje lo lee la persona.`,
           `To their ${pago.tarjeta ?? "card"}. Charged ${money(pago.amount)}, already refunded ${money(pago.devuelto)}. ${k.tope == null ? "Your role refunds up to the amount charged." : `Your role refunds up to ${money(k.tope)} per case${k.devueltoCaso ? ` (already ${money(k.devueltoCaso)})` : ""}; more needs Finance or an Admin.`} The person reads the message.`),
         valor: { k: E2("MONTO A DEVOLVER (USD)", "AMOUNT TO REFUND (USD)"), dinero: true, ini: "", max: 14 }, plantillas: [...(borrador && resp.trim() ? [resp.trim().slice(0, 300)] : []), E2("Tienes razón. Te devolvemos lo cobrado de más a tu tarjeta: lo ves en 3 a 5 días hábiles.", "You’re right. We’re refunding the overcharge to your card: you’ll see it in 3 to 5 business days.")], cta: E2("Resolver y devolver", "Resolve and refund"), peligro: true,
-        nota: "persona", hacer: (m, _e, monto) => sopDevolver(k.num, monto, clave, m, borrador).then((r) => { if (r.ok) { setBorrador(null); setCop(null); } return r; }) }); } }] }]} />);
+        nota: "persona", hacer: (m, _e, monto) => llave.mandar((clave) => conRedAdm(() => sopDevolver(k.num, monto, clave, m, borrador), E2("", "x") === "x", { repetible: true }), (t) => ({ ok: false as const, mensaje: E2(t.es, t.en) })).then((r) => { if (r.ok) { setBorrador(null); setCop(null); } return r; }) }); } }] }]} />);
     }
     if (abierto && puede.editar && !suyo) {
       out.push(<PanelBloques key="mas" bloques={[{ type: "acts", items: [
@@ -281,10 +282,12 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
       ] }]} />);
     }
     if (puede.aprobar && !suyo) {
-      const ocultables = k.msjs.filter((m) => m.sender !== "system" && !m.oculto && m.body);
+      const ocultables = k.tapado ? [] : k.msjs.filter((m) => m.sender !== "system" && !m.oculto && m.body);
       if (ocultables.length) out.push(<PanelBloques key="oc" bloques={[{ type: "acts", items: [{ l: E2("Ocultar un mensaje", "Hide a message"), icon: "ban", onClick: () => setConf({ titulo: E2("Ocultar el texto de un mensaje", "Hide a message’s text"), sub: E2("La persona ve «Mensaje oculto por el equipo». El texto no se borra; el motivo queda en la auditoría.", "The person sees “Message hidden by the team”. The text isn’t deleted; the reason stays in the audit log."),
         elegir: { label: E2("¿CUÁL?", "WHICH ONE?"), items: ocultables.map((m) => ({ k: m.id, l: `${m.internal ? E2("Nota · ", "Note · ") : ""}${m.quien ?? "—"}: ${(m.body ?? "").slice(0, 60)}` })) }, plantillas: [E2("Trae datos que no se guardan (cuenta, código, contraseña)", "Has data we don’t store (account, code, password)"), E2("Ofensivo", "Offensive")], peligro: true, nota: "interna", hacer: (m, id) => sopOcultar(k.num, id ?? "", m) }) }] }]} />);
     }
+    if (k.tapado && !suyo) out.push(<PanelBloques key="rl" bloques={[{ type: "note", tone: "warn", icon: "lock", t: `${E2("Caso resuelto: este es el resumen", "Resolved case: this is the summary")}. ${E2("Para volver a leer la conversación y sus fotos, escribe un motivo. Queda en la auditoría y vale 10 minutos.", "To read the conversation and its photos again, write a reason. It stays in the audit log and lasts 10 minutes.")}` },
+        { type: "acts", items: [{ l: E2("Leer con motivo", "Read with a reason"), v: "secondary", icon: "lock", off: false, onClick: () => setConf({ titulo: E2("¿Por qué lo vuelves a leer?", "Why are you reading it again?"), sub: E2("Se abre solo para ti durante 10 minutos; el caso sigue resuelto.", "It opens only for you for 10 minutes; the case stays resolved."), plantillas: [E2("La persona escribió de nuevo", "The person wrote again"), E2("Hay que revisar cómo se resolvió", "How it was resolved needs a review")], nota: "interna", hacer: (m) => sopReleer(k.num, m) }) }] }]} />);
     if (k.status === "resolved" && puede.editar && !suyo) out.push(<PanelBloques key="re" bloques={[{ type: "acts", items: [{ l: E2("Reabrir", "Reopen"), icon: "edit", onClick: () => setConf({ titulo: E2("¿Por qué se reabre?", "Why is it being reopened?"), sub: E2("Vuelve a la cola con plazo nuevo.", "It goes back to the queue with a new deadline."), plantillas: [E2("La persona escribió de nuevo", "The person wrote again"), E2("Falta un paso", "A step is missing")], nota: "interna", hacer: (m) => sopReabrir(k.num, m) }) }] }]} />);
     out.push(<PanelBloques key="hg" bloques={[{ type: "group", k: E2("HISTORIAL", "HISTORY") }]} />);
     out.push(k.historial.length ? <A.AuditLog key="hist" rows={k.historial.map((x) => ({ who: x.quien ?? E2("Equipo", "Team"), initials: (x.quien ?? "E").slice(0, 1), action: verbo[x.action] ?? x.action.replace("soporte.", ""), before: x.before ? JSON.stringify(x.before).replace(/[{}"]/g, "").replace(/:/g, ": ").replace(/,/g, " · ") : undefined, after: x.after ? JSON.stringify(x.after).replace(/[{}"]/g, "").replace(/:/g, ": ").replace(/,/g, " · ") : undefined, why: x.reason ?? undefined, when: hc(x.at) }))} />

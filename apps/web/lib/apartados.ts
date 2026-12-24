@@ -1,4 +1,5 @@
 import { notaLinea } from "./nota-linea";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { VE_AL_CLIENTE, VE_LA_CASA } from "./lugar-pedido";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
@@ -7,12 +8,13 @@ import type { PoolClient } from "pg";
 import { cfgSql, valor } from "./config";
 import { esAlcoholSql } from "./alcohol-comun";
 import { db, tx, type AlGuardar } from "./db";
-import { qAcceso, txAcceso, type Acceso } from "./acceso-db";
+import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { populares, ventasSqlDe, type Ventas30 } from "./menu-ventas";
 import { impuestoDeLinea, sinTasa, usd as money } from "./dinero-comun";
 import { PUNTO_PUBLICO } from "./punto";
 import { ARTICULO_TIENDA_VIVO, CONTROL_OK } from "./visible-publico";
 import type { ReglaItem } from "./encargos-comun";
+import { AGOTADO_SQL } from "./menu";
 import { soloLectura } from "./vista-equipo";
 import { COBRO_SQL, type Cobro } from "./como-se-pago";
 
@@ -49,11 +51,14 @@ const addD = (s: string, n: number) => { const d = s2d(s); d.setUTCDate(d.getUTC
 const mins = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
 const DIA_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], DIA = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"], MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const horaL = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? `:${String(mm).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`; };
+/* TIE-0 · S1 · El reloj de la ciudad de un artículo, para AGOTADO_SQL («hoy» y «hasta el viernes» son los de la tienda). */
+export const RELOJ = (i: string) => `(select rc.timezone from businesses rb join cities rc on rc.id = rb.city_id where rb.id = ${i}.business_id)`;
+export const agotado = (n: Bi): Bi => ({ es: `«${n.es}» está agotado. Quítalo para seguir.`, en: `“${n.en || n.es}” is sold out. Remove it to continue.` });
 export const MAX_LINEAS = 10, MAX_QTY = 3;
 
 /* ── Lo que se vende en la tienda (ficha › Tienda) ── */
 export type TallaVenta = { id: string; label: string; quedan: number };
-export type ArticuloVenta = { id: string; n: Bi; d: Bi; precio: number; was: number | null; foto: string | null; quedan: number; cond: "n" | "u" | null; size: string | null;
+export type ArticuloVenta = { id: string; n: Bi; d: Bi; precio: number; was: number | null; foto: string | null; fotos: string[]; quedan: number; cond: "n" | "u" | null; size: string | null;
   // Tiendas (4q): cómo se vende, sección y tallas con lo que queda («Talla» / «Número»).
   k: string | null; sec: string | null; tallas: TallaVenta[]; label: Bi | null;
   sinTasa: boolean; // porción C (regla 12) · le falta la tasa de esta ciudad: se ve y no se aparta ni se encarga
@@ -68,16 +73,17 @@ export async function tiendaPopulares(negocio: string, V: ArticuloVenta[]): Prom
   const vende = (id: string) => V.some((x) => x.id === id && x.quedan > 0 && x.k !== "plan");
   return populares(ventas, F.rows.map((r) => r.id).filter(vende), vende);
 }
+/* TIE-0 · S1 · Lo que la tienda marcó «Agotado» (AGOTADO_SQL, la regla del menú, con el reloj de su ciudad) sale en 0, también por encargo y en cada talla. */
 export async function tiendaVenta(negocio: string, userId: string | null = null): Promise<ArticuloVenta[]> {
-  return (await db().query<ArticuloVenta & { base: number; a: { cond?: string; size?: string } }>(
-    `select i.id::text, i.name as n, i.descr as d, coalesce(oferta_precio(i.id, $2::uuid), i.price_cents) as precio, i.price_cents as base, i.photos[1] as foto, i.attrs as a, i.shop_kind as k, i.section_id::text as sec, i.size_label as label, tasa_articulo_o_nula(i.id, b.city_id) is null as "sinTasa",
+  return (await db().query<ArticuloVenta & { base: number; ago: boolean; a: { cond?: string; size?: string } }>(
+    `select i.id::text, i.name as n, i.descr as d, coalesce(oferta_precio(i.id, $2::uuid), i.price_cents) as precio, i.price_cents as base, i.photos[1] as foto, coalesce(i.photos, '{}') as fotos, ${AGOTADO_SQL("i", RELOJ("i"))} as ago, i.attrs as a, i.shop_kind as k, i.section_id::text as sec, i.size_label as label, tasa_articulo_o_nula(i.id, b.city_id) is null as "sinTasa",
             (select jsonb_build_object('lead', greatest(ie.lead_days, ${cfgSql("encargo_anticipacion_min")})::int, 'pack', ie.pack, 'min', ie.min_packs, 'campos', ie.campos) from item_encargo ie where ie.item_id = i.id and ie.enabled) as encargo,
             coalesce((select jsonb_agg(jsonb_build_object('id', v.id::text, 'label', v.label, 'quedan', v.stock_left) order by v.sort, v.id) from item_variants v where v.item_id = i.id and v.removed_at is null), '[]'::jsonb) as tallas,
             case when exists (select 1 from item_variants v where v.item_id = i.id and v.removed_at is null) then (select coalesce(sum(v.stock_left), 0)::int from item_variants v where v.item_id = i.id and v.removed_at is null)
                  when i.stock_mode = 'qty' then greatest(i.stock_left, 0) else 99 end as quedan
        from items i join businesses b on b.id = i.business_id
       where i.business_id = $1 and ${ARTICULO_TIENDA_VIVO("i")} and b.status = 'active' and 'shop' = any(b.modules_on) and not (b.modules_off ? 'shop')
-      order by i.sort, i.id limit 120`, [negocio, userId])).rows.map(({ a, base, ...x }) => ({ ...x, ...(x.encargo ? { quedan: 99, tallas: x.tallas.map((t) => ({ ...t, quedan: 99 })) } : {}), was: base > x.precio ? base : null, d: { es: x.d?.es ?? "", en: x.d?.en ?? "" }, cond: a?.cond === "n" || a?.cond === "u" ? a.cond : null, size: typeof a?.size === "string" ? a.size : null }));
+      order by i.sort, i.id limit 120`, [negocio, userId])).rows.map(({ a, base, ago, ...x }) => ({ ...x, ...(ago ? { quedan: 0, tallas: x.tallas.map((t) => ({ ...t, quedan: 0 })) } : x.encargo ? { quedan: 99, tallas: x.tallas.map((t) => ({ ...t, quedan: 99 })) } : {}), was: base > x.precio ? base : null, d: { es: x.d?.es ?? "", en: x.d?.en ?? "" }, cond: a?.cond === "n" || a?.cond === "u" ? a.cond : null, size: typeof a?.size === "string" ? a.size : null }));
 }
 
 /* ── Cuándo pasas: hoy, mañana y pasado; horas en que abre (desde una hora después de abrir; hoy, desde dentro de una hora) ── */
@@ -231,16 +237,21 @@ export async function apartar(userId: string, f: ApartarIn, entorno: string, ip:
     await c.query(`select pg_advisory_xact_lock(hashtextextended('apartar:' || $1::text, 0))`, [userId]);
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, userId, f.clave, "apartado", f.negocio); if (cb) return no(cb.es, cb.en); } // Seguridad · S-65
     if (Number((await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and business_id = $2 and kind = 'hold' and status in ('pending', 'change_proposed', 'confirmed') and not exists (select 1 from operation_encargos e where e.operation_id = operations.id)`, [userId, f.negocio])).rows[0]!.n) >= 3)
       return no("Ya tienes 3 apartados abiertos en esta tienda.", "You already have 3 open holds at this store.");
     // Los artículos bloqueados en orden: dos personas a la vez por las últimas unidades → una se las lleva.
-    const I = (await c.query<{ id: string; n: Bi; p: number; mode: string; left: number; k: string | null; sin: boolean }>(
-      `select id::text, tasa_articulo_o_nula(items.id, (select nb.city_id from businesses nb where nb.id = items.business_id)) is null as sin, name as n, coalesce(oferta_precio(id, $3::uuid), price_cents) as p, stock_mode as mode, stock_left as left, shop_kind as k from items
+    const I = (await c.query<{ id: string; n: Bi; p: number; mode: string; left: number; k: string | null; sin: boolean; ago: boolean }>(
+      `select id::text, tasa_articulo_o_nula(items.id, (select nb.city_id from businesses nb where nb.id = items.business_id)) is null as sin, name as n, coalesce(oferta_precio(id, $3::uuid), price_cents) as p, stock_mode as mode, stock_left as left, shop_kind as k, ${AGOTADO_SQL("items", RELOJ("items"))} as ago from items
         where business_id = $1 and id = any($2::bigint[]) and module = 'shop' and ${CONTROL_OK("items")} and removed_at is null and sell and not in_store_only and age_min = 0 and not ${esAlcoholSql("items")} and status = 'live' order by items.id for update`, [f.negocio, [...new Set(L.map((l) => l.item))], userId])).rows;
     if (I.length !== new Set(L.map((l) => l.item)).size) return no("Algo de tu apartado ya no está en la tienda. Revísalo.", "Something in your hold is no longer in the store. Check it.");
     // Porción C (regla 12) · Sin tasa no se vende por ningún camino: ni en línea, ni en la caja, ni en plan.
     const sin = I.find((x) => x.sin);
     if (sin) return { ok: false, msg: sinTasa(sin.n) };
+    // TIE-0 · S1 · Lo que la tienda marcó «Agotado» no se aparta por ningún camino (con el artículo ya bloqueado), aunque lleve la cuenta y queden.
+    const ago = I.find((x) => x.ago);
+    if (ago) return { ok: false, msg: agotado(ago.n) };
     // P-2 · Lo que se hace por encargo lo dice la base, no la pantalla: nunca se aparta para hoy ni por este camino (con el artículo ya bloqueado).
     const porEncargo = (await c.query<{ id: string }>(`select item_id::text as id from item_encargo where enabled and item_id = any($1::bigint[]) order by item_id limit 1`, [I.map((x) => x.id)])).rows[0];
     if (porEncargo) { const n = I.find((x) => x.id === porEncargo.id)?.n ?? { es: "Este producto", en: "This item" }; return no(`«${n.es}» se hace por encargo: elige el día y la hora.`, `“${n.en || n.es}” is made to order: pick the day and time.`); }
@@ -326,6 +337,7 @@ export async function apartar(userId: string, f: ApartarIn, entorno: string, ip:
     }
     await ev(c, op, "sent", "user", userId, conPlan ? { es: "Mandó el apartado en plan · aceptó el acuerdo · se retuvo el abono", en: "Sent the layaway hold · accepted the agreement · down payment held" } : ship ? { es: `Mandó el pedido con envío · se retuvieron ${money(tot + imp + fee)}`, en: `Sent the order to ship · ${money(tot + imp + fee)} held` } : conPago ? { es: `Mandó el apartado pagado en línea · se retuvieron ${money(tot + imp)}`, en: `Sent the hold paid online · ${money(tot + imp)} held` } : { es: "Mandó el apartado", en: "Sent the hold" });
     aviso = { cliente: (await c.query<{ n: string }>(`select coalesce(nullif(first_name, ''), '') as n from users where id = $1`, [userId])).rows[0]?.n || { es: "Un cliente", en: "A customer" }, n: L.reduce((s, l) => s + l.qty, 0) };
+    await cerrarLlave(c, userId, f.clave, "apartado", f.negocio, { numero }); // Seguridad · S-65
     return { ok: true, numero };
   });
   // Lo retenido de un pedido que no se guardó (la base dijo que no) se libera en el acto.
@@ -396,6 +408,8 @@ export async function apartarPieza(userId: string, f: ApartarPiezaIn, entorno: s
   const r = await tx(async (c): Promise<Res<{ numero: string }>> => {
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, userId, f.clave, "pieza", f.numero); if (cb) return no(cb.es, cb.en); } // Seguridad · S-65
     // El candado sobre la solicitud y el destino: dos toques, o dos respuestas a la vez, apartan una sola vez.
     const v = await piezaVigente(c, userId, f.numero, f.negocio, true);
     if (!v) {
@@ -422,6 +436,7 @@ export async function apartarPieza(userId: string, f: ApartarPiezaIn, entorno: s
     // Los demás negocios se cierran (y se les avisa después).
     const cerrados = (await c.query<{ b: string }>(`update request_targets set status = 'closed' where request_id = $1::bigint and id <> $2::bigint and status in ('sent', 'ten', 'con') returning business_id as b`, [v.rid, v.tid])).rows.map((x) => x.b);
     aviso = { cliente: (await c.query<{ n: string }>(`select coalesce(nullif(first_name, ''), '') as n from users where id = $1`, [userId])).rows[0]?.n || { es: "Un cliente", en: "A customer" }, cerrados };
+    await cerrarLlave(c, userId, f.clave, "pieza", f.numero, { numero }); // Seguridad · S-65
     return { ok: true, numero };
   }).catch(sinParte("cliente")); // Decisión DE
   if (r.ok && aviso) {

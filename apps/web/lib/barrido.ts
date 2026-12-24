@@ -40,6 +40,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["apartados", () => apartados.barrerApartados({})], ["layaway", () => layaway.barrerPlanes({})], ["planes", () => planes.barrerPlanes({})], ["rentas", () => rentas.barrerRentas({})],
         ["fiestas", () => fiestas.barrerFiestas({})], ["viajes", () => viajes.barrerViajes({})], ["solicitudes", () => solicitudes.vencerSolicitudes({})], ["emergencias", () => solicitudes.vencerEmergencias({})],
         ["totales", () => totales.vencerTotales()], ["ayudas", () => ayuda.escalarVencidas()],
+        // 23 dic (H-1b, regla 8) · Al abrir: un aviso al negocio con lo que le pidieron mientras no contaba (lib/citas-aviso-abrir.ts).
+        ["citasAlAbrir", async () => (await import("./citas-aviso-abrir")).avisarAlAbrir()],
         // 22 dic (Citas · salidas) · «No me atendieron» sin respuesta del negocio a tiempo: la cita se cancela y vuelve lo pagado. Y la rebaja acordada a media cita que no se terminó de aplicar.
         ["citasNoAtendidas", async () => (await import("./citas-no-atendida")).barrerNoAtendidas()], ["ayudaRebajas", async () => (await import("./ayuda-acuerdo")).barrerRebajas()],
         ["depositoSobra", async () => (await import("./deposito-sobra")).barrerSobras()],
@@ -204,7 +206,7 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["pases", async () => (await import("./pases/pases")).barrerPases()],
         ["beta", async () => (await import("./beta")).barrerBeta()],
         // 8d · Llaves de acceso: los retos vencidos hace más de un día se purgan (un uso y 2 minutos de vida; después no sirven para nada).
-        ["llaves", async () => (await import("./llaves/llaves")).purgarRetos()],
+        ["llaves", async () => (await import("./llaves/llaves")).purgarRetos()], ["llavesAccion", async () => (await import("./llave-servidor")).purgarLlaves()],
         // 8h · La tubería de las tiendas: TestFlight (Apple procesó → grupo interno), Play interno pendiente, pedidos que terminaron y los jti vencidos.
         ["tiendas", async () => (await import("./tiendas/tuberia")).barrerTiendas()],
         // 9b-3 · La escala: los meses de la analítica (particiones), su resumen por día y su retención (eventos_retener_meses); el vocabulario de
@@ -249,6 +251,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["conciliacion", async () => (await import("./conciliacion")).conciliarAyer()], ["conciliacionVigilar", async () => (await import("./conciliacion")).vigilarConciliacion()],
         // 9dd-10 · El aviso a los negocios de un cambio de comisión programado (Comisiones o Márgenes), una vez por negocio y cambio, lo que falte.
         ["avisoComision", async () => (await import("./comision-aviso")).avisarCambiosDeComision()],
+        // ADM-40 · Y el de una comisión programada que se anuló, a quien recibió el primero.
+        ["avisoComisionAnulada", async () => (await import("./comision-aviso")).avisarComisionesAnuladas()],
         ["verificaciones", async () => (await import("./pagos/verificacion")).vencerVerificaciones()], ["tarjetasDesligar", async () => (await import("./tarjeta-depende")).barrerDesligues()], ["pagosAlBanco", async () => (await import("./pagos-banco")).pagarAlBanco()],
         // 9t2 · Pausar o reanudar los pagos al banco se anota antes de Stripe: lo que Stripe no confirmó se le vuelve a pedir (fijar un estado).
         ["pausasStripe", async () => (await import("./pagos-banco")).sincronizarPausas()],
@@ -276,6 +280,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // 9t · «Avísame si se libera» de una mesa: a quien le quedó libre su hora se le guarda la mesa y se le avisa una vez (vence lo que pasó).
         ["esperaMesas", async () => (await import("./mesa-espera")).barrerEsperaMesas()],
         // 9n · Repartidor y colas: las ofertas que vencieron (el negocio lo sabe), la foto de la entrega a los días de Configuración y el «tomado» que vence.
+        // C-6 · Las fotos de una carta ya leída o que nadie mandó a leer salen del almacén, la lectura colgada caduca y el borrador sin aplicar se borra a los 30 días.
+        ["cartaPurga", async () => (await import("./carta-foto")).barrerCartas()],
         ["ofertas", async () => (await import("./repartidor-ofertas")).vencerOfertas()], ["fotosEntrega", async () => (await import("./repartidor-barrido")).purgarFotosEntrega()],
         ["colasTomado", async () => (await import("./repartidor-barrido")).soltarTomados()],
         // 9w-4 · El despacho por tramos: lo programado empieza a buscar, las ofertas vencen en la base, «nadie lo tomó» suelta el dinero y avisa, y cada
@@ -296,6 +302,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // Revisión automática de las fotos públicas (decisión AJ): las retenidas vuelven a pasar por las capas por tandas (con tope de intentos y el tope
         // de gasto de la capa 2), y se sueltan las reservas de la capa 2 que nunca volvieron (foto2_soltar_reservas). lib/fotos-revision.ts.
         ["fotosRevision", async () => (await import("./fotos-revision")).barrerRevision()],
+        // Seguridad · S-47 · Lo retenido por protección de menores: su copia aparte y sus datos si faltaban, lo público fuera, y la copia de lo levantado.
+        ["retencion_legal", async () => (await import("./retencion-legal")).barrerRetenciones()],
         // Fotos a la medida · F3: las fotos de destino privado que quedaron bajo n/ antes de F3 pasan a su llave privada (privado/o/) con su dirección
         // con permiso, y las privadas sin variantes las reciben (lib/fotos-privadas.ts barrerPrivadas). Las fotos privadas de una ayuda (Salud, Pro…)
         // se borran a los sp_fotos_ayuda_dias de cerrarse, con su renglón en la auditoría (lib/ayuda-cita.ts purgarFotosAyuda). Guardián fotosPrivadasConPermiso.

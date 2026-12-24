@@ -1,8 +1,11 @@
 import { notFound, redirect } from "next/navigation";
+import { conBusqueda } from "@/lib/busqueda";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { editorDe } from "@/lib/modulos-editor";
 import { menuPanel } from "@/lib/menu";
+import { comboPanel } from "@/lib/combos";
+import { verCarta } from "@/lib/carta-foto";
 import { ajustesPedidos, pedidoNegocio, pedidosHoy, pedidosLista, type FiltroPed } from "@/lib/pedidos";
 import type { PedPanel } from "../../Pedidos";
 import { mesaDetalle, mesasPanel, mesasPendientes, rsvAjustes, type FiltroMesa } from "@/lib/reservas";
@@ -21,7 +24,7 @@ import { avisoCancelaciones } from "@/lib/cancelaciones-aviso";
 import type { RsvPanel } from "../../Reservas";
 import { panelEnVivo } from "@/lib/panel-vivo";
 import { accesoPanel, accesoPanelSoloLectura, datosPanel, primeraSeccion, puedeParte } from "@/lib/panel";
-import { marcarSoloLectura } from "@/lib/vista-equipo";
+import { marcarSoloLectura, sinTextoDePersonas } from "@/lib/vista-equipo";
 import { auditar } from "@/lib/admin";
 import { resenaPanel, resenasPanel, resenasSinResponder, type FiltroPanel } from "@/lib/resenas";
 import type { ResPanel } from "../../ResenasPanel";
@@ -57,20 +60,21 @@ import { ENTORNO } from "@/lib/entorno";
    solo aquí), con el aviso arriba y cada sección que abre en la auditoría. Las acciones siguen con accesoPanel: lo que se intente guardar, el
    servidor lo rechaza. Nada de lo que se lee aquí marca, cobra ni abre lo privado (lib/vista-equipo.ts). */
 const SUBS = new Set(["hor", "fotos", "about", "equipo", "ver", "lic", "conf", "resenas", "nov", "cup", "dir"]);   // 9m · «dir»: Dirección y mapa
-const DET = /^(stf:(new|[0-9a-f-]{36})|(item|mcat|mgrp):(new|\d{1,18})|ped:\d{1,12}|enc:\d{1,18}|rsv:R-\d{1,10}|rev:\d{1,18}|nov:(new|(edit|dup):\d{1,18}|\d{1,18})|cup:(new|edit:\d{1,18})|vac:(new|(edit|dup):\d{1,18}|\d{1,18})|vap:\d{1,18}|msg:\d{1,18}|svc:(new|new:extra|\d{1,18})|svm|of:(new|new:\d{1,18}|sug:\d{1,18}|\d{1,18})|cita:C-\d{1,10}|noche:N-\d{1,10}|insc:I-\d{1,10}|vis:D-\d{1,10}|grp:(new|list):\d{1,18}|fe:hor:new|inm:(new|\d{1,18})|auto:(new|\d{1,18})|sol:[PQEZ]-\d{1,10}|renta:T-\d{1,10}|art:(new|\d{1,18})|apt:A-\d{1,10}|merc:M-\d{1,10}|fiesta:F-\d{1,10}|evp:(aj|EP-\d{1,10})|env:E-\d{1,12}|envsr|rep:\d{1,18}|viaje:V-\d{1,10}|salida:\d{1,18}|evt:(new(:[a-z]{2,12})?|(edit|pat):\d{1,18}|\d{1,18}(@\d{1,18})?)|door:\d{1,18}@\d{1,18}(\.(reglas|vivo|historial|mesas|cierre))?)$/;
+const DET = /^(stf:(new|[0-9a-f-]{36})|(item|mcat|mgrp):(new|\d{1,18})|combo:[1-9]\d{0,17}|carta|ped:\d{1,12}|enc:\d{1,18}|rsv:R-\d{1,10}|rev:\d{1,18}|nov:(new|(edit|dup):\d{1,18}|\d{1,18})|cup:(new|edit:\d{1,18})|vac:(new|(edit|dup):\d{1,18}|\d{1,18})|vap:\d{1,18}|msg:\d{1,18}|svc:(new|new:extra|\d{1,18})|svm|of:(new|new:\d{1,18}|sug:\d{1,18}|\d{1,18})|cita:C-\d{1,10}|noche:N-\d{1,10}|insc:I-\d{1,10}|vis:D-\d{1,10}|grp:(new|list):\d{1,18}|fe:((hor|fecha|ayu):new|fin|video)|inm:(new|\d{1,18})|auto:(new|\d{1,18})|sol:[PQEZ]-\d{1,10}|renta:T-\d{1,10}|art:(new|\d{1,18})|apt:A-\d{1,10}|merc:M-\d{1,10}|fiesta:F-\d{1,10}|evp:(aj|EP-\d{1,10})|env:E-\d{1,12}|envsr|rep:\d{1,18}|viaje:V-\d{1,10}|salida:\d{1,18}|evt:(new(:[a-z]{2,12})?|(edit|pat):\d{1,18}|\d{1,18}(@\d{1,18})?)|door:\d{1,18}@\d{1,18}(\.(reglas|vivo|historial|mesas|cierre))?)$/;
 const FILTROS = new Set(["all", "pend", "cur", "done", "no"]);
 /* PERM · Cada detalle (?det=) es de UNA parte del panel: sin ella no se abre ni se lee nada para él, venga de la sección que venga (guardián
    panelPartesSinFuga: cada prefijo de DET está aquí). «evp:aj» (los ajustes del evento privado) es de Lo que vendes; «evp:EP-…», de Hoy y pedidos. */
 const DET_PARTE: Record<string, string> = {
   stf: "page", rev: "page", nov: "page", cup: "page",
-  item: "cat", enc: "cat", mcat: "cat", mgrp: "cat", svc: "cat", svm: "cat", grp: "cat", fe: "cat", inm: "cat", auto: "cat", of: "cat", art: "cat", vac: "cat", vap: "cat", "evp:aj": "cat",
+  item: "cat", combo: "cat", carta: "cat", enc: "cat", mcat: "cat", mgrp: "cat", svc: "cat", svm: "cat", grp: "cat", fe: "cat", inm: "cat", auto: "cat", of: "cat", art: "cat", vac: "cat", vap: "cat", "evp:aj": "cat",
   ped: "ord", rsv: "ord", cita: "ord", noche: "ord", insc: "ord", vis: "ord", sol: "ord", renta: "ord", apt: "ord", merc: "ord", fiesta: "ord", viaje: "ord", salida: "ord", evp: "ord",
   msg: "msg", rep: "dlv", env: "dlv", envsr: "dlv", evt: "evt", door: "evt",
 };
 
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string; r?: string[] }>; searchParams: Promise<{ det?: string; f?: string; q?: string; antes?: string; t?: string; vuelta?: string; equipo?: string; h?: string; m?: string; l?: string; p?: string }> }) {
-  const [{ id, r = [] }, sp, lang, u] = await Promise.all([params, searchParams, idioma(), yo()]);
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string; r?: string[] }>; searchParams: Promise<{ det?: string; f?: string; q?: string; b?: string; antes?: string; t?: string; vuelta?: string; equipo?: string; h?: string; m?: string; l?: string; p?: string }> }) {
+  const [{ id, r = [] }, sp0, lang, u] = await Promise.all([params, searchParams, idioma(), yo()]);
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent(`/panel/${id}${r.length ? `/${r.join("/")}` : ""}`)}`);
+  const sp: typeof sp0 = conBusqueda(`/panel/${encodeURIComponent(id)}${r.length ? `/${r.join("/")}` : ""}`, sp0, u.id); // S-75 · lo buscado llega en su llave (?b=)
   let ruta: Ruta;
   if (r.length === 0) ruta = { sec: "pag", sub: null, det: null };
   else if (r.length === 1 && r[0] === "hoy") ruta = { sec: "hoy", sub: null, det: null };
@@ -149,6 +153,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // Lo que vendes · Menú (Comida): el menú del negocio, calculado en el servidor.
   // La clase (menú o productos) sale de la única lista de editores (lib/modulos-editor.ts): la misma que usan el alta, los sugeridos y el Super Admin.
   const editor = editorDe(d.cat), menu = ruta.sec === "mod" && editor ? await menuPanel(d.id, editor) : undefined;
+  const detPlato = /^(?:item|combo):([1-9]\d{0,17})$/.exec(ruta.det ?? "")?.[1];
+  // C-6 · Si la lectura de la carta no se puede mirar, el menú se abre igual.
+  if (menu?.mod === "menu" && dueno && !acc.soloVer) { const v = await verCarta(acc.negocio).catch(() => null); menu.carta = !!v && (v.on || v.lectura?.estado === "leyendo" || v.lectura?.estado === "lista"); }
+  if (menu?.completo && menu.mod === "menu" && detPlato) menu.combo = await comboPanel(db(), d.id, detPlato);
   // Pedidos (Comida): lo que pide cada sección, y el detalle solo con acceso a «Hoy y pedidos».
   const food = d.cat === "NEG-FOOD", ord = acc.partes.includes("all") || acc.partes.includes("ord");
   if ((ruta.det?.startsWith("ped:") || ruta.det?.startsWith("rsv:")) && !(food && ord)) ruta.det = null;
@@ -268,7 +276,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const nocheHoy = d.cat === "NEG-NOCHE" && ruta.sec === "hoy" && (catOk || acc.partes.includes("ord"));
   const svc = conCitas && !oficio && (((ruta.sec === "mod" || ruta.det?.startsWith("svc:") || ruta.det?.startsWith("grp:") || ruta.det?.startsWith("fe:") || ruta.det?.startsWith("inm:") || ruta.det?.startsWith("auto:") || ruta.det === "svm") && catOk) || nocheHoy) ? await serviciosPanel(d.id) : undefined;
   // PERM · Noche: quien solo tiene «Hoy y pedidos» recibe de Lo que vendes solo «Esta noche» (la fila); ni servicios, ni equipo, ni renta o comisión de sillas.
-  const svcVis: typeof svc = svc && !catOk ? { rubro: null, model: svc.model, rent: null, comm: null, secciones: [], servicios: [], gente: [], pol: svc.pol, on: svc.on, off: { svc: null, citas: null },
+  const svcVis: typeof svc = svc && !catOk ? { rubro: null, model: svc.model, rent: null, comm: null, secciones: [], servicios: [], gente: [], pol: svc.pol, plazoMin: svc.plazoMin, on: svc.on, off: { svc: null, citas: null },
     sp: null, fiesta: null, trans: null, noche: svc.noche, edu: null, ninos: null, dep: null, fe: null, feEdu: null, inm: null, autos: null } : svc;
   const ofi = oficio && (ruta.sec === "mod" || ruta.det?.startsWith("of:")) && catOk ? (await oficiosPanel(d.id, d.cat)) ?? undefined : undefined;
   if (ruta.det?.startsWith("of:") && !ofi) ruta.det = null;
@@ -379,7 +387,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const [eid = "", fver = null] = ruta.det?.startsWith("evt:") ? ruta.det.slice(4).replace(/^(edit|pat):/, "").split("@") : ruta.det?.startsWith("door:") ? ruta.det.slice(5).replace(/\.(reglas|vivo|historial|mesas|cierre)$/, "").split("@") : [""];
     const [lista0, formatos, generos, org, cfg, fee, b, mod, quien] = await Promise.all([
       E.eventosDelNegocio(d.id), E.formatosDe(d.cat, d.id), E.generos(), E.organizadorDe(d.id), valores("evt_revision_h", "evt_fotos_max", "evt_dias_adelante", "evt_fechas_max", "evt_dias_seguidos_max", "evt_pago_dia", "pagos_banco_dia"),
-      db().query<{ bp: number; fixed: number }>(`select rate_bp as bp, fixed_cents as fixed from fee_rules where kind = 'bol' and effective_from <= now() order by effective_from desc, id desc limit 1`),
+      db().query<{ bp: number; fixed: number }>(`select rate_bp as bp, fixed_cents as fixed from fee_rules where kind = 'bol' and effective_from <= now() and voided_at is null order by effective_from desc, id desc limit 1`),
       db().query<{ dir: string | null }>(`select address as dir from businesses where id = $1`, [d.id]),
       // 6b · El módulo Eventos: si su categoría lo admite, si está encendido y si To'Latino lo pausó (con el motivo).
       db().query<{ aplica: boolean; on: boolean; pausa: string | null }>(
@@ -463,5 +471,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const alcSec = (await import("@/lib/admin-alcohol-comun")).vendeAlcohol(d.cat) && ((ruta.sec === "dlv" && puedeParte(acc.partes, "dlv")) || ((ruta.det?.startsWith("item:") || menu?.sug?.alc.length) && puedeParte(acc.partes, "cat"))
     || ((ruta.det?.startsWith("ped:") || ruta.det?.startsWith("merc:")) && puedeParte(acc.partes, "ord")) || (ruta.sec === "pay" && !ruta.sub && cobraPanel));
   const alc = alcSec ? await (await import("@/lib/panel-alcohol")).alcoholPanel(d.id, { cobros: ruta.sec === "pay", pedido: ruta.det?.startsWith("ped:") || ruta.det?.startsWith("merc:") ? { numero: ruta.det.slice(ruta.det.indexOf(":") + 1), usuario: acc.yo.id } : null, entrega: ruta.sec === "dlv" }) : null;
-  return <>{faltan.length ? <HojaTerminos es={lang === "es"} faltan={faltan} /> : null}<Panel act={act} alc={alc} cpa={cpa} cpaAuto={cpaAuto} d={d} lang={lang} ruta={ruta} modoPruebas={ENTORNO !== "produccion"} compraPro={await (await import("@/lib/tiendas/reglas")).compraDigitalAqui()} menu={menu} ped={ped} enc={enc} rsv={rsv} res={res} nov={nov} cup={cup} jobs={jobs} cob={cob} reps={reps} plan={plan} pat={pat} patRes={patRes} msj={msj} svc={svcVis} citas={citas} ofi={ofi} ret={ret} mped={mped} fies={fies} via={via} noc={noc} ins={ins} vis={vis} evt={evt} evp={evp} arts={arts} env={env} enVivo={await panelEnVivo().catch(() => true)} /></>;
+  // S-73 · Lo que escribió una persona no viaja a la vista del equipo (lib/vista-equipo.ts). Lo del negocio (su menú, sus servicios, sus eventos) sigue igual.
+  const ve = <T,>(x: T): T => (acc.soloVer ? sinTextoDePersonas(x) : x);
+  // S-93 · Y la nota que el cliente dejó al negocio: solo si la hay (se lee con motivo; lib/nota-negocio.ts).
+  const notaEq = acc.soloVer ? await (await import("@/lib/nota-negocio")).hayNotaParaNegocio(d.id, ruta.det) : null;
+  return <>{faltan.length ? <HojaTerminos es={lang === "es"} faltan={faltan} /> : null}<Panel notaEq={notaEq} act={act} alc={alc} cpa={cpa} cpaAuto={cpaAuto} d={d} lang={lang} ruta={ruta} modoPruebas={ENTORNO !== "produccion"} compraPro={await (await import("@/lib/tiendas/reglas")).compraDigitalAqui()} menu={menu} ped={ve(ped)} enc={ve(enc)} rsv={ve(rsv)} res={res} nov={nov} cup={cup} jobs={ve(jobs)} cob={cob} reps={reps} plan={plan} pat={pat} patRes={patRes} msj={msj} svc={svcVis} citas={ve(citas)} ofi={ofi} ret={ret} mped={ve(mped)} fies={ve(fies)} via={ve(via)} noc={ve(noc)} ins={ve(ins)} vis={ve(vis)} evt={evt} evp={ve(evp)} arts={arts} env={ve(env)} enVivo={await panelEnVivo().catch(() => true)} /></>;
 }

@@ -10,10 +10,10 @@ Audiencia: equipo. Tema: equipo._
   por qué (auditoría, seguridad, dinero). Lo mismo dicen Privacidad y las tiendas.
 - **Usuarios 360° › Privacidad** trae, de una persona:
   - **Sus archivos (Descargar mis datos)**: los 10 pedidos más recientes, si lo pidió ella o alguien del equipo, cuánto pesó y si lo bajó. Nunca el contenido.
-    **«Exportar sus datos»** (rol con «exportar») baja el MISMO archivo que la persona pide en Mi cuenta, para un pedido que llegó por Soporte; el
-    motivo queda en la auditoría. Se arma en el momento y el navegador lo guarda solo; el enlace sirve **una vez**, **10 minutos**, y solo para
-    quien lo armó (con su permiso revisado otra vez al bajarlo). Cada exportación queda en esta lista como «Lo pidió <nombre> (equipo)» y el
-    archivo sale del almacén al bajarse o al vencer. La persona no la ve en Mi cuenta ni le cuenta para pedir el suyo.
+    **«Exportar sus datos»** (rol con «exportar») pide el archivo **para la persona**, con el número de su caso de Soporte (TK-…) abierto, suyo y sobre
+    su cuenta, y un motivo que queda en la auditoría. Es el mismo que ella pide en Mi cuenta: cuando está listo le llega el aviso y **lo baja solo
+    ella**, en Mi cuenta › Privacidad. El equipo no lo baja ni lo ve. El equipo puede pedir uno cada 7 días por persona (Configuración); ese pedido no le
+    gasta a ella el suyo.
   - **Borrado a los 30 días**: si hay un borrado programado, la fecha y quién lo pidió; cuando ya corrió, **la purga**: cuándo, si quedó completa,
     cuántas filas, cuántas tablas se revisaron, cuántos negocios quedaron sin dueño, cuántas fotos salieron del almacenamiento y **cada tabla** con
     sus filas borradas, vaciadas o seudonimizadas.
@@ -23,8 +23,9 @@ Audiencia: equipo. Tema: equipo._
     borrada»), la nota de una recomendación y las llaves de los avisos de su teléfono (el aviso queda apagado). Si el pedido o la cita sigue en curso (aceptado y sin terminar, o todavía dentro de su plazo para contestar), todo lo de esa operación (la fila misma, las instrucciones, la nota privada y lo escrito al repartidor) espera a que termine, con un plazo por tipo (por ejemplo, una cita que nadie cierra, hasta 30 días después de su fecha); a los 90 días de empezar el borrado (Configuración > Retención) sale igual y se avisa a los Admins. **Se queda**, porque es del negocio o
     del dinero: la fila de cada pedido, línea y evento con sus montos, cantidades y estados; lo que el negocio y el repartidor escribieron; y los
     demás eventos del pedido (por ejemplo, el precio que mandó el negocio).
-  - **Ver como (solo lectura)**: lo mismo que trae su archivo, las primeras filas de cada parte, sin poder cambiar nada. Pide motivo y queda en la
-    auditoría **antes** de ver.
+  - **Ver como (solo lectura)**: de cada parte, **cuántos hay, con quién y la fecha**, según lo que tu rol puede ver; de lo demás, solo cuántos hay.
+    Nunca sale lo que la persona escribió (mensajes, notas, motivos, direcciones) ni sus seguros. Ciudad ve solo gente de su ciudad. Una conversación se
+    lee solo desde su caso abierto (Colas o Soporte), y esa lectura queda en la auditoría. Pide motivo y queda en la auditoría **antes** de ver.
   - **Términos que aceptó**, con versión y fecha.
   - **Avisos que recibe**: los que apagó y si respeta las horas de silencio.
   - **Fusionar cuentas**: ver abajo.
@@ -121,7 +122,7 @@ Audiencia: equipo. Tema: equipo._
   Sistema › Configuración › Retención.
 
 ## Cómo se usa
-- Un pedido de datos por Soporte: Usuarios 360° de la persona › Privacidad › **Exportar sus datos**, motivo, «Descargar».
+- Un pedido de datos por Soporte: Usuarios 360° de la persona › Privacidad › **Exportar sus datos**, el número de su caso y el motivo. El archivo le llega a ella.
 - Un pedido de borrado por Soporte: Usuarios 360° › Resumen › **Borrar datos** → Cambios sensibles → lo aplica otra persona; 30 días de gracia
   (un Admin puede **Restaurar**); después la purga corre sola y su resultado sale en Privacidad.
 - Dos cuentas de la misma persona: en la cuenta que se va, Privacidad › **Fusionar con otra cuenta**; otra persona lo aplica en Cambios sensibles.
@@ -183,7 +184,7 @@ Audiencia: equipo. Tema: equipo._
 | Sancionar una cuenta fusionada (o que se fusiona en ese momento) | No se aplica: «Esa cuenta se fusionó con la de …: sanciona la que quedó (Usuarios 360°). No se guardó nada.» Si la decisión también ocultaba algo, tampoco se ocultó: decide otra vez sin sanción. Una sanción que llega mientras la fusión se aplica espera a que termine y ve la cuenta ya fusionada; una fusión que llega después de una sanción ve la sanción y no fusiona. |
 | El historial de sanciones de una cuenta con fusionadas | Muestra también las de sus cuentas fusionadas, con «de una cuenta fusionada en esta». La escalera sigue a la persona: fusionar no la reinicia. «Levantar» levanta solo las de esta cuenta. |
 | Alguien quiere el archivo de otra persona | No existe para él: cada archivo lo baja solo quien lo pidió. |
-| «Exportar sus datos» y la descarga no empezó | Vuelve a tocar «Exportar sus datos»: arma uno nuevo. El anterior vence solo a los 10 minutos y sale del almacén. |
+| «Exportar sus datos» no se deja pedir | La pantalla dice por qué: el caso no es de esa persona, no es sobre su cuenta o ya está cerrado; ella ya tiene un archivo pedido; o el equipo pidió uno hace menos de 7 días (dice desde qué fecha se puede). |
 | Otra persona del equipo (o alguien sin el permiso «exportar», o de otra ciudad) usa el enlace | No existe para ella: el enlace es solo de quien lo armó, con su permiso y su ciudad revisados al bajarlo. |
 | La persona ya pidió su archivo en Mi cuenta | No choca: el del equipo es aparte y el suyo sigue igual. |
 | Un negocio cuyo único dueño se borró | Queda sin dueño («sin reclamar»), su Pro termina y se puede reclamar. |
@@ -223,11 +224,10 @@ Audiencia: equipo. Tema: equipo._
   keeping it) and what is kept and why (audit, safety, money). Privacy and the app stores say the same.
 - **Users 360° › Privacy** shows, for a person:
   - **Their files (Download my data)**: the 10 most recent requests, whether they or a team member requested it, its size and whether it was downloaded. Never
-    the content. **"Export their data"** (a role with "export") downloads the SAME file the person requests in My account, for a request that came
-    through Support; the reason goes into the audit log. It is built on the spot and the browser saves it on its own; the link works **once**, for
-    **10 minutes**, and only for whoever built it (their permission is checked again when downloading). Each export stays in this list as
-    "Requested by <name> (team)" and the file leaves storage once downloaded or expired. The person does not see it in My account and it does not
-    count against requesting their own.
+    the content. **"Export their data"** (a role with "export") requests the file **for the person**, with the number of their open Support case
+    (TK-…), which must be theirs and about their account, and a reason that goes into the audit log. It is the same file they request in My account:
+    when it is ready they get the notice and **only they download it**, in My account › Privacy. The team neither downloads nor sees it. The team can
+    request one every 7 days per person (Settings); that request does not use up the person's own.
   - **Deletion after 30 days**: if a deletion is scheduled, the date and who requested it; once it ran, **the purge**: when, whether it was complete,
     how many rows, how many tables were checked, how many businesses were left without an owner, how many photos left storage and **each table**
     with its deleted, emptied or pseudonymized rows.
@@ -237,8 +237,9 @@ Audiencia: equipo. Tema: equipo._
     recommendation and the keys of their phone notifications (the notification is turned off). If the order or appointment is still in progress (accepted and not finished, or still within its time to be answered), everything on that operation (the row itself, the instructions, the private note and what was written to the driver) waits until it ends, with a limit for each type (for example, an appointment nobody closes waits until 30 days after its date); 90 days after the deletion started (Settings > Retention) it goes anyway and the Admins are told. **It stays**, because it belongs to the business or
     to the money: the row of each order, line and event with its amounts, quantities and statuses; what the business and the driver wrote; and the
     other events of the order (for example, the price the business sent).
-  - **View as (read-only)**: the same as their file, the first rows of each part, without being able to change anything. It asks for a reason that
-    goes into the audit log **before** viewing.
+  - **View as (read-only)**: for each part, **how many there are, with whom and the date**, depending on what your role can see; for the rest, only how
+    many. What the person wrote (messages, notes, reasons, addresses) and their insurance never show. City managers only see people in their city. A
+    conversation is only read from its open case (Queues or Support), and that read is logged. It asks for a reason that goes into the audit log **before** viewing.
   - **Terms they accepted**, with version and date.
   - **Notifications they get**: the ones they turned off and whether quiet hours apply.
   - **Merge accounts**: see below.
@@ -339,7 +340,7 @@ Audiencia: equipo. Tema: equipo._
   System › Settings › Retention.
 
 ### How to use it
-- A data request through Support: the person's Users 360° › Privacy › **Export their data**, reason, "Download".
+- A data request through Support: the person's Users 360° › Privacy › **Export their data**, their case number and the reason. The file goes to them.
 - A deletion request through Support: Users 360° › Summary › **Delete data** → Sensitive changes → another person applies it; 30 days of grace (an
   Admin can **Restore**); after that the purge runs on its own and its result shows in Privacy.
 - Two accounts of the same person: on the account that goes away, Privacy › **Merge with another account**; another person applies it in Sensitive changes.
@@ -401,7 +402,7 @@ Audiencia: equipo. Tema: equipo._
 | Sanctioning a merged account (or one being merged at that moment) | It is not applied: «Esa cuenta se fusionó con la de …: sanciona la que quedó (Usuarios 360°). No se guardó nada.» If the decision also hid something, it was not hidden either: decide again without a sanction. A sanction that arrives while the merge is being applied waits for it to finish and sees the account already merged; a merge that arrives after a sanction sees the sanction and does not merge. |
 | The sanction history of an account with merged accounts | It also shows those of its merged accounts, with "from an account merged into this one". The ladder follows the person: merging does not reset it. "Lift" only lifts this account's. |
 | Someone wants another person's file | It does not exist for them: each file is downloaded only by whoever requested it. |
-| "Export their data" and the download did not start | Tap "Export their data" again: it builds a new one. The previous one expires on its own after 10 minutes and leaves storage. |
+| "Export their data" cannot be requested | The screen says why: the case is not that person's, is not about their account or is already closed; they already have a file requested; or the team requested one less than 7 days ago (it says from which date it can be requested). |
 | Another team member (or someone without the "export" permission, or from another city) uses the link | It does not exist for them: the link belongs to whoever built it, with their permission and city checked when downloading. |
 | The person already requested their file in My account | No conflict: the team's export is separate and theirs stays the same. |
 | A business whose only owner was deleted | It is left without an owner ("unclaimed"), its Pro ends and it can be claimed. |

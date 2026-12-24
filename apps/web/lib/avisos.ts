@@ -1,9 +1,10 @@
 import "server-only";
 import { qAcceso } from "./acceso-db";
 import { db } from "./db";
+import { avisoDe } from "./delicado";
 import { MODO_SMS } from "./entorno";
 import { canales, destino, encolar, estadoPushSql } from "./push/cola";
-import { enviarSms } from "./sms";
+import { enviarSms, hayEnvioSms } from "./sms";
 
 /* Avisos (Super Admin secNotif): cada evento deja un aviso en la bandeja de la persona (siempre) y, si la plantilla va por
    SMS, decide si sale: lo crítico siempre; lo demás respeta sus preferencias (users.notif_prefs) y las horas de silencio
@@ -64,13 +65,15 @@ async function enBajaSms(tel: string): Promise<boolean> {
 /* 18 dic (0483) · grupo: el aviso de la Comunidad agrupado (lib/avisos-comunidad.ts): se anota con su grupo y quiénes van, y los anteriores del mismo grupo
    sin leer quedan unidos a este (leídos y vistos, merged_into: no salen ni cuentan; nada se borra; lo une lib/avisos-comunidad.ts). sinPush: solo a la campana (el Me gusta que no es el
    primero del grupo, o el tope de push por hora de la Comunidad). */
-export async function avisar(userId: string, tpl: string, v: Vars, o: { href?: string; ref?: [string, string]; sinSms?: boolean; actor?: string | null; unaVez?: string; sinPush?: boolean; grupo?: { key: string; actores: string[] } } = {}): Promise<boolean | undefined> {
+/* Seguridad · S-36 · deNegocio: de qué negocio habla el aviso. Los de AVISOS_DELICADOS (lib/delicado.ts) eligen con él su plantilla: la de siempre, la que no lleva el texto o la neutra. */
+export async function avisar(userId: string, tpl: string, v: Vars, o: { deNegocio?: string; href?: string; ref?: [string, string]; sinSms?: boolean; actor?: string | null; unaVez?: string; sinPush?: boolean; grupo?: { key: string; actores: string[] } } = {}): Promise<boolean | undefined> {
   try {
+    tpl = await avisoDe(tpl, o.deNegocio);
     const r = (await db().query<{ grp: string; pref: string | null; sms: boolean; sms_mode: string; push: boolean; enlace: boolean; title: { es: string; en: string }; body: { es: string; en: string }; lang: string; phone: string; prefs: Record<string, boolean>; city: string | null; tz: string; silencio: boolean; pn: number }>(
-      `select tp.grp, tp.pref, tp.sms, tp.sms_mode, tp.push, tp.sms_enlace as enlace, tp.title, tp.body, u.lang, u.phone, u.notif_prefs as prefs, u.home_city_id as city, coalesce(c.timezone, 'America/New_York') as tz,
+      `select tp.grp, tp.pref, tp.sms, tp.sms_mode, tp.push, tp.sms_enlace as enlace, tp.title, case when $4 then coalesce(tp.body_plazo, tp.body) else tp.body end as body, u.lang, u.phone, u.notif_prefs as prefs, u.home_city_id as city, coalesce(c.timezone, 'America/New_York') as tz,
               extract(hour from now() at time zone coalesce(c.timezone, 'America/New_York')) not between 7 and 21 as silencio,
               (select count(*)::int from push_tokens t where ${destino("u.id", "tp.app", "$3::text[]")}) as pn
-         from notif_templates tp, users u left join cities c on c.id = u.home_city_id where tp.key = $1 and u.id = $2`, [tpl, userId, await canales()])).rows[0];
+         from notif_templates tp, users u left join cities c on c.id = u.home_city_id where tp.key = $1 and u.id = $2`, [tpl, userId, await canales(), v.vence != null])).rows[0];
     if (!r) return false;
     // 6j · El título también lleva las variables («Tus boletos para {evento}» salía con la llave escrita): guardián avisoTituloLleno.
     v = porIdioma(v, r.lang !== "en"); // AO · los valores en dos idiomas, en el de quien lo recibe
@@ -139,6 +142,17 @@ export async function smsRespaldo(nid: string): Promise<string | null> {
   } catch { return null; }
 }
 
+/* Seguridad · S-45 · ¿Se espera que un SMS que no es crítico le llegue ahora a este teléfono? Solo mira si hay envío de SMS (el proveedor con sus llaves), el número (si
+   pidió STOP) y la hora de la ciudad de quien lo manda: responde igual tenga o no cuenta ese número. Es lo que se le puede decir a quien invita; lo que pasó con el SMS queda en su aviso. Ante la duda, no. */
+export async function smsLlegaAhora(tel: string, ciudad: string | null): Promise<boolean> {
+  try {
+    if (!hayEnvioSms()) return false;
+    const [baja, h] = await Promise.all([enBajaSms(tel), db().query<{ noche: boolean }>(
+      `select extract(hour from now() at time zone coalesce((select timezone from cities where id = $1), 'America/New_York')) not between 7 and 21 as noche`, [ciudad])]);
+    return !baja && h.rows[0]?.noche === false;
+  } catch { return false; }
+}
+
 /* 6d · Un aviso a un TELÉFONO (el boleto que te mandan o una cortesía): si el número ya tiene cuenta, es un aviso normal (bandeja + SMS
    según la plantilla y sus horas de silencio); si todavía no tiene cuenta, solo el SMS, guardado en phone_messages con el teléfono
    cifrado y su huella (nunca en claro). El silencio es el de la ciudad del evento. Nunca rompe la acción que lo dispara. */
@@ -166,10 +180,11 @@ export async function avisarTelefono(tel: string, tpl: string, v: Vars, o: { hre
 
 /* El mismo aviso a muchas personas en una sola escritura (p. ej. el resultado de una encuesta a quienes votaron). Solo plantillas
    sin SMS (las que llevan SMS van una por una con avisar()). Las variables pueden cambiar con el idioma de cada persona. */
-export async function avisarMuchos(ids: string[], tpl: string, v: { es: Vars; en: Vars }, o: { href?: string; ref?: [string, string]; actor?: string | null } = {}) {
+export async function avisarMuchos(ids: string[], tpl: string, v: { es: Vars; en: Vars }, o: { deNegocio?: string; href?: string; ref?: [string, string]; actor?: string | null } = {}) {
   const L = [...new Set(ids)].filter(Boolean);
   if (!L.length) return;
   try {
+    tpl = await avisoDe(tpl, o.deNegocio);
     // Un valor { es, en } dentro de v.es o v.en sale en el idioma de quien lo recibe (v.es para quien lee en español, v.en para quien lee en inglés).
     const ves = porIdioma(v.es, true), ven = porIdioma(v.en, false);
     const t = (await db().query<{ sms: boolean; grp: string; pref: string | null; title: { es: string; en: string }; body: { es: string; en: string } }>(`select sms, grp, pref, title, body from notif_templates where key = $1`, [tpl])).rows[0];

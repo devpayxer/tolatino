@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -7,9 +6,10 @@ import { planVista } from "@/lib/planes";
 import { PlanEstado } from "./PlanEstado";
 import { llave } from "@/lib/llaves-proveedores";
 import { FranjaSeFue } from "../../FranjaSeFue";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Tu plan · To'Latino" };
+export const generateMetadata = titulo("Tu plan · To'Latino", "Your plan · To'Latino");
 
 /* Estado de un plan (PL-…). Solo lo ve quien lo empezó. Al abrirlo corre su barrido (cobro del período y próxima visita). */
 export default async function Page({ params, searchParams }: { params: Promise<{ num: string }>; searchParams: Promise<{ bajo?: string }> }) {

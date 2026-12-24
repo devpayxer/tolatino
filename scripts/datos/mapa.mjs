@@ -26,6 +26,8 @@ const VALORES = [
   /^case when status in \('[a-z_]+'(, '[a-z_]+')*\) then '[a-z_]+' else status end$/,
   /^case when status = '[a-z_]+' then '[a-z_]+' else status end$/,
   /^case when private then 'privado\/borrada' else 'borrada' end$/,
+  // 23 dic · Seguridad · S-36 · Vacía una clave y deja solo las que dicen de qué tipo es la fila (op_private: niño, iglesia, casa, destinatario).
+  /^case when ([a-z_]+) in \('[a-z_]+'(, '[a-z_]+')*\) then \1 else null end$/,
 ];
 /* 19 dic · «quita:ruta,ruta»: al borrar la cuenta se quitan esas claves de una columna jsonb (texto libre de la persona o dónde vive, dentro de
    operations.details y service_requests.form), y el resto del objeto (montos, pasos, servicio) se queda. Solo rutas de nombres simples, hasta 3 niveles
@@ -89,6 +91,7 @@ export function filas(m = leer()) {
         if (QUITA.test(v)) return quitaPend(c, v);
         if (literal(v)) return v === "null" ? `"${c}" is not null` : `"${c}" is distinct from ${v}`;
         const co = /^coalesce\(([a-z_]+), /.exec(v); if (co && co[1] === c) return `"${c}" is null`;
+        const qu = /^case when ([a-z_]+) in (\(.+\)) then \1 else null end$/.exec(v); if (qu && qu[1] === c) return `("${c}" is not null and "${c}" not in ${qu[2]})`;
         const le = /^least\(([a-z_]+), now\(\)\)$/.exec(v); if (le && le[1] === c) return `"${c}" > now()`;
         return null;
       }).filter(Boolean) : [];
@@ -134,6 +137,7 @@ export function problemas(m = leer(), cols = columnas()) {
         const R = rutasQuita(v);
         if (new Set(R).size !== R.length) P.push(`${k}: set ${c} repite una ruta de «quita:»`);
         for (const r of R) if (!r.includes(".") && RAICES_QUE_SE_LEEN.includes(r)) P.push(`${k}: set ${c} quita «${r}» entero (la app lo lee sin «?.»: quita su clave hija)`);
+        const cq = /^case when ([a-z_]+) in \(.+ else null end$/.exec(v ?? ""); if (cq && cq[1] !== c) P.push(`${k}: ${c} = ${v} (solo de la misma columna)`);
         const co = /^(?:coalesce|least)\(([a-z_]+),/.exec(v ?? ""); if (co && co[1] !== c) P.push(`${k}: ${c} = ${v} (coalesce/least solo de la misma columna)`);
       }
       if (r.donde && !DONDE.test(r.donde)) P.push(`${k}: donde «${r.donde}» (solo «columna in ('a', 'b')», o dos unidas por « and »)`);

@@ -209,12 +209,12 @@ export async function campanasProgramadas(): Promise<number> {
 }
 
 /* ── El Super Admin ── */
-export type CampanaAdm = { id: string; nombre: string; city: string; tipo: string; canal: Canal; estado: string; seg: Segmento; titulo: Bi; texto: Bi; href: string | null; cuando: string | null; personas: number | null;
+export type CampanaAdm = { id: string; nombre: string; city: string; tz: string; tipo: string; canal: Canal; estado: string; seg: Segmento; titulo: Bi; texto: Bi; href: string | null; cuando: string | null; personas: number | null;
   enviados: number; tope: number; sinCorreo: number; abiertos: number; quien: string | null; aprobo: string | null; creadaPorMi: boolean; razon: string | null; at: string };
 export async function campanasAdmin(s: Staff, ciudad: string | null, cursor: string | null, n = 20): Promise<{ filas: CampanaAdm[]; mas: string | null }> {
   const c = cursor && ID.test(cursor) ? cursor : null;
   const r = await db().query<CampanaAdm>(
-    `select k.id::text, k.name as nombre, k.city_id as city, k.kind as tipo, k.channel as canal, k.status as estado, k.segment as seg, k.title as titulo, k.body as texto, k.href,
+    `select k.id::text, k.name as nombre, k.city_id as city, zona_ciudad(k.city_id) as tz, k.kind as tipo, k.channel as canal, k.status as estado, k.segment as seg, k.title as titulo, k.body as texto, k.href,
             to_char(k.scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as cuando, k.audience_n as personas, k.sent_n as enviados,
             coalesce(r.tope, 0) as tope, coalesce(r.sin, 0) as "sinCorreo", coalesce(o.n, 0) as abiertos, k.retired_reason as razon,
             to_char(k.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, k.created_by = $4::uuid as "creadaPorMi",

@@ -1,11 +1,11 @@
 # Panel: servicios y productos sugeridos para tu negocio · Dashboard: suggested services and products for your business
 
 _Pantallas: «Publica tu negocio» › paso 3 (lo que vendes); `/panel/{negocio}/vendes/servicios`, `/panel/{negocio}/vendes/menu` y
-`/panel/{negocio}/vendes/productos` › «Sugeridos para tu negocio» y «Pon el precio». Teléfono y escritorio. Versión: 22 dic 2026.
+`/panel/{negocio}/vendes/productos` › «Sugeridos para tu negocio» y «Pon el precio». Teléfono y escritorio. Versión: 23 dic 2026.
 Audiencia: negocio. Tema: panel._
 
 ## Qué hace
-- **Una lista sugerida por lo que haces.** Cuando To'Latino ya tiene la lista de tu categoría (el equipo la arma en el Super Admin, por
+- **Una lista sugerida por lo que haces.** Cuando To'Latino ya tiene la lista de tu categoría (el equipo la arma, por
   subcategoría), al publicar tu negocio ves los servicios, platos o productos que suelen ofrecer los negocios como el tuyo: por ejemplo,
   «Consulta general» para un médico o «Bistec de res (por libra)» para una carnicería. Vienen con su nombre en español e inglés, su duración
   o su unidad (por libra, por unidad).
@@ -43,8 +43,8 @@ Audiencia: negocio. Tema: panel._
   sirve de sustituto en un pedido. No se puede quitar.
 - **Lo que viene fijo en el sugerido** (21+, solo en la tienda, sin EBT) no tiene interruptor en el editor. Puedes ponerle más cuidado, no menos.
 - **Un plato por libra** se pide en libras enteras y se cobra lo que se pidió, sin pesarlo. En un mercado, lo que va por libra sí se pesa.
-- **Los alérgenos los marcas tú.** Si el sugerido suele llevar alguno, el editor te lo dice. Tu página no dice nada hasta que lo marcas en
-  **Lleva o es**; entonces sale como **Puede contener**. Revisa tu receta: puede llevar otros.
+- **Los alérgenos los marcas tú.** Si el sugerido suele llevar alguno, el editor te lo dice. Hasta que lo marques en
+  **Alergias y dieta**, tu página dice que no lo has dicho. Revisa tu receta: puede llevar otros.
 - **Qué es, para el impuesto.** Elige la opción que describe lo que vendes. Si no estás seguro, pregúntale a tu contador. A lo que ya tenías
   publicado no se le pone sola.
 - **Duplicas un plato o producto.** La copia lleva todo: unidad, tallas (en 0), 21+, EBT, alérgenos y lo del impuesto.
@@ -56,12 +56,12 @@ Audiencia: negocio. Tema: panel._
 - **¿Por qué no me sugieren el precio?** Porque cada negocio cobra distinto; así lo hacen también Fresha, Square y Angi.
 - **¿Puedo cambiar el nombre?** Sí, en tu panel, como cualquier servicio o producto tuyo.
 - **¿Se ve en mi página algo que no he revisado?** No: sin precio no sale.
-- **¿Quién arma la lista?** El equipo de To'Latino en el Super Admin, por subcategoría.
+- **¿Quién arma la lista?** El equipo de To'Latino, por subcategoría.
 
 ## English
 
 ### What it does
-- **A suggested list for what you do.** When To'Latino already has the list for your category (the team builds it in the Super Admin, by
+- **A suggested list for what you do.** When To'Latino already has the list for your category (the team builds it, by
   subcategory), you see the services, menu items or products that businesses like yours usually offer when you publish, e.g. «General
   visit» for a doctor or «Beef steak (per pound)» for a butcher shop. They come with their Spanish and English names, duration or unit.
 - **We never suggest a price.** The price is yours alone. Everything you check goes into your dashboard **without a price** and **does not
@@ -97,8 +97,8 @@ Audiencia: negocio. Tema: panel._
   special-ordered or used as a substitute in an order. This cannot be removed.
 - **What the suggestion sets** (21+, in store only, no EBT) has no switch in the editor. You can be stricter, not looser.
 - **A dish sold by the pound** is ordered in whole pounds and charged as ordered, without weighing. In a market, items sold by the pound are weighed.
-- **You mark the allergens.** If the suggestion usually has any, the editor tells you. Your page says nothing until you mark them under
-  **Contains or is**; then they show as **May contain**. Check your recipe: it may have others.
+- **You mark the allergens.** If the suggestion usually has any, the editor tells you. Until you mark them under
+  **Allergies and diet**, your page says you haven't said. Check your recipe: it may have others.
 - **What it is, for tax.** Pick the option that describes what you sell. If you are not sure, ask your accountant. Nothing you had already
   published gets one by itself.
 - **You duplicate a dish or product.** The copy keeps everything: unit, sizes (at 0), 21+, EBT, allergens and the tax choice.
@@ -110,4 +110,4 @@ Audiencia: negocio. Tema: panel._
 - **Why don't you suggest a price?** Because every business charges differently; Fresha, Square and Angi do the same.
 - **Can I change the name?** Yes, in your dashboard, like any of your services or products.
 - **Does anything I have not reviewed show on my page?** No: without a price it does not show.
-- **Who builds the list?** The To'Latino team, in the Super Admin, by subcategory.
+- **Who builds the list?** The To'Latino team, by subcategory.

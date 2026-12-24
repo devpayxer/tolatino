@@ -1,4 +1,5 @@
 import { VE_LA_CASA } from "./lugar-pedido";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { diasEspeciales, horasDelDia } from "./dias-especiales";
 import { textoParteFuera } from "./partes-vivas";
 import { VENTAS_SQL, populares, type Ventas30 } from "./menu-ventas";
@@ -449,6 +450,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     // 23 dic · Un envío anterior que se quedó sin respuesta (sin señal) sí pudo ser un pedido: si lo fue, la persona va a ese; nunca nace un segundo con otro monto.
     const antes = await pedidoDeOtroIntento(c, userId, p.clave, p.anteriores);
     if (antes) { await c.query("rollback"); return { ok: true, numero: antes }; }
+    { const cb = await llaveCambiada(c, userId, p.clave, "comida", p.negocio); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
     // 9dd-10 · El monto cambió y la pantalla manda otra clave: la verificación del banco del intento anterior (3-D Secure, retenida a su nombre) se suelta
     // ya, con el candado del negocio puesto (un envío con la clave vieja espera detrás), y queda anotada (cobros › soltarVerificacionVieja). Antes quedaba
     // retenida hasta que la soltaba el barrido.
@@ -481,7 +483,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       if (!conTarjeta && !E.efectivo) { await c.query("rollback"); return no("Este negocio cobra los encargos con tarjeta. Elige con qué tarjeta pagas.", "This business charges special orders by card. Choose the card you pay with.", { tarjeta: true }); }
       if (conTarjeta && !T?.cuenta) { await c.query("rollback"); return no("Este negocio no está cobrando con tarjeta ahora.", "This business is not taking cards right now.", { tarjeta: true }); }
     }
-    if (!E && est.canOrd && !est.modes.includes(modo)) { await c.query("rollback"); return modo === "delivery" ? no(`${b.name} no hace delivery ahora. Pide pickup.`, `${b.name} is not delivering now. Order pickup.`, { menu: true }) : no(`${b.name} no tiene pickup ahora.`, `${b.name} has no pickup now.`, { menu: true }); }
+    if (!E && est.canOrd && !est.modes.includes(modo)) { await c.query("rollback"); return modo === "delivery" ? no(`${b.name} no hace delivery ahora. Pide para recoger.`, `${b.name} is not delivering now. Order pickup.`, { menu: true }) : no(`${b.name} no tiene para recoger ahora.`, `${b.name} has no pickup now.`, { menu: true }); }
     if (!E && !est.canOrd) { await c.query("rollback"); return no(est.closedT ? `${est.closedT}.` : "Este negocio no toma más pedidos en línea este mes. Llama para pedir.", est.closedT ? "Online ordering is not available right now." : "This business takes no more online orders this month. Call to order."); }
     // La forma de pago es una de las que el negocio tiene encendidas ahora (una pantalla vieja puede traer otra). Lo del encargo ya se miró arriba.
     if (!E) {
@@ -508,7 +510,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       const nom = fila.name.es;
       const q = Math.floor(+l.q);
       if (!(q >= 1 && q <= 20)) { await c.query("rollback"); return no(`Revisa la cantidad de «${nom}».`, `Check the quantity of “${fila.name.en || nom}”.`); }
-      if (modo === "pickup" ? !it.pick : !it.dlv) { await c.query("rollback"); return no(`«${nom}» es solo ${modo === "pickup" ? "delivery" : "pickup"}: cambia a ${modo === "pickup" ? "Delivery" : "Pickup"} o quítalo.`, `“${fila.name.en || nom}” is ${modo === "pickup" ? "delivery" : "pickup"} only: switch to ${modo === "pickup" ? "Delivery" : "Pickup"} or remove it.`, { menu: true }); }
+      if (modo === "pickup" ? !it.pick : !it.dlv) { await c.query("rollback"); return no(`«${nom}» es solo ${modo === "pickup" ? "delivery" : "para recoger"}: cambia a ${modo === "pickup" ? "Delivery" : "Recoger"} o quítalo.`, `“${fila.name.en || nom}” is ${modo === "pickup" ? "delivery" : "pickup"} only: switch to ${modo === "pickup" ? "Delivery" : "Pickup"} or remove it.`, { menu: true }); }
       // Porción C (regla 12) · Sin tasa no se vende: se dice cuál, y nunca se cuenta como 0.
       if (fila.tax === null) { await c.query("rollback"); const t = sinTasa(fila.name); return no(t.es, t.en, { menu: true }); }
       // P-2 · En un encargo, lo agotado y los horarios se miran para SU día (reglasCarrito y reservarEncargo), no para hoy.
@@ -566,11 +568,11 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     // (la decide y la congela el servidor; la base la comprueba al congelar). Sin eso, el envío del negocio, como siempre.
     let RD: Awaited<ReturnType<typeof reglaDriveDe>> = null;
     if (modo === "delivery") {
-      if (!D) { await c.query("rollback"); return no(`${b.name} no hace delivery ahora. Pide pickup.`, `${b.name} is not delivering now. Order pickup.`, { menu: true }); }
+      if (!D) { await c.query("rollback"); return no(`${b.name} no hace delivery ahora. Pide para recoger.`, `${b.name} is not delivering now. Order pickup.`, { menu: true }); }
       dir = await dirEntrega(c, userId, b.id, D.zone, typeof p.direccion === "string" && UUID.test(p.direccion) ? p.direccion : null);
       if (!dir) { await c.query("rollback"); return no("Agrega la dirección a donde te lo llevan.", "Add the address to deliver to."); }
-      if (dir.mi == null) { await c.query("rollback"); return no("No encontramos tu dirección en el mapa. Revisa la calle y el número en Mis direcciones, o pide pickup.", "We couldn't find your address on the map. Check the street and number in My addresses, or order pickup."); }
-      if (!dir.dentro) { await c.query("rollback"); return no(`Tu dirección queda a ${dir.mi} mi y ${b.name} lleva hasta ${D.zone} mi. Pide pickup.`, `Your address is ${dir.mi} mi away and ${b.name} delivers up to ${D.zone} mi. Order pickup.`); }
+      if (dir.mi == null) { await c.query("rollback"); return no("No encontramos tu dirección en el mapa. Revisa la calle y el número en Mis direcciones, o pide para recoger.", "We couldn't find your address on the map. Check the street and number in My addresses, or order pickup."); }
+      if (!dir.dentro) { await c.query("rollback"); return no(`Tu dirección queda a ${dir.mi} mi y ${b.name} lleva hasta ${D.zone} mi. Pide para recoger.`, `Your address is ${dir.mi} mi away and ${b.name} delivers up to ${D.zone} mi. Order pickup.`); }
       if (D.min && sub < D.min) { await c.query("rollback"); return no(`Delivery desde ${money(D.min)}: te faltan ${money(D.min - sub)}.`, `Delivery from ${money(D.min)}: you need ${money(D.min - sub)} more.`, { menu: true }); }
       envio = D.free && sub >= D.free ? 0 : D.fee;
       let R0 = E ? null : await reglaDriveDe(c, b.id, b.city); // P-2b · un encargo lo lleva el equipo del negocio: nunca la regla de DoorDash
@@ -695,6 +697,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     if (dir && drop && p.entrega?.guardar) await c.query(`update user_addresses set drop_pref = $2::jsonb, updated_at = now() where id = $1 and user_id = $3`, [dir.id, JSON.stringify(drop), userId]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [opId, userId]);
     if (auto) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'accepted', 'system', $2::jsonb)`, [opId, JSON.stringify({ es: "Aceptado al instante", en: "Accepted instantly" })]);
+    await cerrarLlave(c, userId, p.clave, "comida", p.negocio, { numero: num }); // Seguridad · S-65
     await c.query("commit");
     retenido = null;
     if (ret?.ok && auto) await cobrarOperacion(opId); // acepta pedidos al instante: se cobra al enviar

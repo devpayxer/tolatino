@@ -1,3 +1,4 @@
+import { conBusqueda } from "@/lib/busqueda";
 import { requerir } from "@/lib/admin";
 import { idioma } from "@/lib/idioma";
 import { casoEquipo, horario, kpisSoporte, listaMacros, listaSoporte, plazoDicho, type TabSop } from "@/lib/soporte-equipo";
@@ -11,7 +12,7 @@ import { SoporteAdmin } from "../SoporteAdmin";
 const TABS = new Set(["open", "mine", "esc", "res", "macros", "correo"]); // 9l · «correo»: los correos que entraron a Soporte
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await requerir("sop", "ver");
-  const sp = await searchParams;
+  const sp = conBusqueda("/admin/soporte", await searchParams, s.id);
   const tab = (TABS.has(sp.tab ?? "") ? sp.tab : "open") as TabSop | "macros" | "correo";
   const tema = sp.tema && TEMAS[sp.tema as Tema] ? (sp.tema as Tema) : null;
   const [lista, k, caso, macros, h, guardia] = await Promise.all([

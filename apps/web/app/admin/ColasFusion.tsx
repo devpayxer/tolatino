@@ -6,6 +6,7 @@ import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { ComponentType } from "react";
 import type { Caso } from "@/lib/admin-colas";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { fechaEn } from "@/lib/zona";
 
 type Fusion = NonNullable<NonNullable<Extract<NonNullable<Caso>, { cambio: unknown }>["cambio"]>["fusion"]>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -13,10 +14,10 @@ const { AdminList } = UI as unknown as Record<"AdminList", ComponentType<any>>;
 
 export function CuentasFusion({ f, en, abrir }: { f: Fusion; en: boolean; abrir: (href: string) => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(!en, a, b);
-  const alta = (x: string | null) => (x ? new Date(x).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric", timeZone: "America/New_York" }) : "");
+  const alta = (x: string | null, tz: string | null) => (x ? fechaEn(x, !en, tz, { day: "numeric", month: "short", year: "numeric" }) : "");
   return <div data-screen-label="Cambio · las dos cuentas"><AdminList rows={f.cuentas.map((c) => ({
     initials: (c.nombre ?? "?").slice(0, 1), title: c.nombre ?? E2("(sin nombre todavía)", "(no name yet)"),
-    sub: [c.queda ? E2("Queda", "Stays") : E2("Se va: ya no podrá entrar", "Goes away: it won’t be able to sign in"), c.tel, c.ciudad, c.alta ? `${E2("alta", "joined")} ${alta(c.alta)}` : ""].filter(Boolean).join(" · "),
+    sub: [c.queda ? E2("Queda", "Stays") : E2("Se va: ya no podrá entrar", "Goes away: it won’t be able to sign in"), c.tel, c.ciudad, c.alta ? `${E2("alta", "joined")} ${alta(c.alta, c.tz)}` : ""].filter(Boolean).join(" · "),
     chevron: c.ve, onClick: c.ve ? () => abrir(`/admin/usuarios/${c.id}`) : undefined,
   }))} /></div>;
 }

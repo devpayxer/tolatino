@@ -1,7 +1,7 @@
 -- 1272 · 24 dic · Dinero (KG + JP, pieza 3 de 6). El caso del equipo cuando el mes de un plan queda en revisión (plan_months.state = 'review'): su pago tiene una
 -- devolución en camino o fallida, o una disputa. Lo abre y lo cierra lib/plan-meses.ts › mesSegunPago, en la transacción de quien anota o confirma.
 -- (1) queue_items acepta la cola «plan» y el sujeto «plan_month» (subject_id = plan_months.id). La pantalla de Colas y sus roles llegan con la pieza 6.
--- (2) caso_partes, con su rama: la persona del plan y su negocio (nadie del equipo decide lo suyo). Lo demás, igual que en 0455_rls_tanda2_mensajes_seguros.sql.
+-- (2) caso_partes, con su rama: la persona del plan y su negocio (nadie del equipo decide lo suyo). Lo demás, igual que en 1123_retencion_legal.sql (la última).
 -- Prueba: pruebas/e2e/plan-meses-dinero.cjs. Guardián planUnMesUnPago.
 -- compatible: los dos checks solo SUMAN un valor y caso_partes conserva su firma y todas sus ramas; la app anterior no abre casos de esta cola.
 -- Vuelta atrás: puede quedarse.
@@ -116,10 +116,6 @@ begin
       -- (0436) La liberación a dos firmas de una entrega de DoorDash: la clienta del pedido y el negocio de la entrega (las dos firmas ya no pueden ser suyas).
       select o.user_id as cliente, d.business_id into x from drive_deliveries d join operations o on o.id = d.operation_id where d.id = entero_o_nulo(q.subject_id);
       cuentas := cuentas || x.cliente; negocios := negocios || x.business_id;
-    when 'plan_month' then
-      -- (1272) Un mes de un plan del Hogar en revisión: la persona del plan y su negocio.
-      select s.user_id, s.business_id into x from plan_months m join plan_subscriptions s on s.id = m.plan_id where m.id = entero_o_nulo(q.subject_id);
-      cuentas := cuentas || x.user_id; negocios := negocios || x.business_id;
     when 'recommendation' then
       select r.by_user_id, r.business_id into x from recommendations r where r.id = entero_o_nulo(q.subject_id);
       cuentas := cuentas || x.by_user_id; negocios := negocios || x.business_id;
@@ -127,6 +123,14 @@ begin
     when 'event_settlement' then negocios := negocios || (select s.business_id from event_settlements s where s.id = entero_o_nulo(q.subject_id));
     when 'verification_request' then negocios := negocios || (select v.business_id from verification_requests v where v.id = entero_o_nulo(q.subject_id));
     when 'license' then negocios := negocios || (select l.business_id from licenses l where l.id = entero_o_nulo(q.subject_id));
+    when 'plan_month' then
+      -- (1272) Un mes de un plan del Hogar en revisión: la persona del plan y su negocio.
+      select s.user_id, s.business_id into x from plan_months m join plan_subscriptions s on s.id = m.plan_id where m.id = entero_o_nulo(q.subject_id);
+      cuentas := cuentas || x.user_id; negocios := negocios || x.business_id;
+    when 'retencion_legal' then -- (1123) S-47: de quién es lo retenido (todas las cuentas que subieron ese contenido): su persona no lo decide
+      select array_agg(distinct o.quien_subio) as subieron into x from retencion_legal r
+        join retencion_legal o on o.id = r.id or (o.sha256 = r.sha256 and o.estado <> 'levantada') where r.id = uuid_o_nulo(q.subject_id);
+      cuentas := cuentas || x.subieron;
     when 'listing' then null; -- la propiedad de un negocio (vivienda justa): su negocio es el del caso (q.business_id, arriba)
     else desconocido := true; -- falla cerrado: lo que no conoce no se da a nadie (guardián: una rama por cada subject_kind que se inserta)
   end case;

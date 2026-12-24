@@ -3,6 +3,7 @@ import type { Staff } from "./admin";
 import { qAcceso } from "./acceso-db";
 import { db } from "./db";
 import { motivoCxNegTexto } from "./pedido-cancelar-comun";
+import { nombreOTel } from "./nombre-equipo";
 
 /* A-1, pieza 8 · Lo que el Super Admin (Transacciones) ve de los pedidos con salida: los que salieron y nadie cerró (alerta entrega_stuck) y, de uno cerrado,
    quién lo cerró, por qué, qué pasó con el dinero y las pruebas de «nadie abre». Solo lee, en las ciudades del rol de quien mira. */
@@ -17,18 +18,18 @@ export async function pedidosSinCerrar(s: Staff): Promise<Atascado[]> {
       order by a.at, a.id limit 20`, [s.cities])).rows;
 }
 
-export type CierreTx = { num: string; k: string; bname: string; por: string; quien: string | null; cuando: string; motivo: Bi; relato: Bi | null;
+export type CierreTx = { num: string; k: string; bname: string; por: string; quien: string | null; cuando: string; tz: string; motivo: Bi; relato: Bi | null;
   cobros: { st: string; monto: number; devuelto: number }[]; efectivo: boolean;
   pruebas: { llego: string | null; llamadas: number; foto: string | null; rep: string | null } | null };
 export async function cierreDeTx(s: Staff, numero: string): Promise<CierreTx | null> {
   if (!/^(?:[AM]-)?\d{1,12}$/.test(numero)) return null;
-  const o = (await db().query<{ id: string; num: string; k: string; bname: string; por: string; m: string; det: { cxNeg?: { m: string; t: string | null }; cxEq?: { m: string; t: string | null } }; cuando: string; pago: boolean }>(
-    `select o.id::text, o.number as num, o.kind as k, b.name as bname, o.cancelled_by as por, o.cancel_reason as m, o.details as det, to_char(o.cancelled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as cuando, o.pay_mode = 'app' as pago
+  const o = (await db().query<{ id: string; num: string; k: string; bname: string; por: string; m: string; det: { cxNeg?: { m: string; t: string | null }; cxEq?: { m: string; t: string | null } }; cuando: string; tz: string; pago: boolean }>(
+    `select o.id::text, o.number as num, o.kind as k, b.name as bname, o.cancelled_by as por, o.cancel_reason as m, o.details as det, zona_ciudad(o.city_id) as tz, to_char(o.cancelled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as cuando, o.pay_mode = 'app' as pago
        from operations o join businesses b on b.id = o.business_id
       where o.number = $1 and o.status = 'cancelled' and o.kind in ('order', 'market_order', 'hold') and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[]))`, [numero, s.cities])).rows[0];
   if (!o) return null;
   const ev = (await db().query<{ nota: Bi | null; quien: string | null }>(
-    `select e.note as nota, (select coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) from users u where u.id = uuid_o_nulo(e.actor_id)) as quien
+    `select e.note as nota, (select ${nombreOTel("u")} from users u where u.id = uuid_o_nulo(e.actor_id)) as quien
        from operation_events e where e.operation_id = $1::bigint and e.kind in ('not_delivered', 'cancelled') order by e.at desc, e.id desc limit 1`, [o.id])).rows[0] ?? null;
   const a = (await db().query<{ x: { pruebas?: { llego: string | null; llamadas: number; foto: string | null }; repartidor?: { rep: string } | null } }>(
     `select after as x from audit_entries where action = 'pedido.no_entregado' and target_kind = 'operation' and target_id = $1 order by id desc limit 1`, [o.id])).rows[0]?.x;
@@ -36,6 +37,6 @@ export async function cierreDeTx(s: Staff, numero: string): Promise<CierreTx | n
     `select p.status as st, case when p.status in ('held', 'released') then coalesce(p.held_cents, p.amount_cents) else p.amount_cents end as monto, p.refunded_cents as devuelto
        from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') order by p.id`, [o.id])).rows;
   const cx = o.por === "admin" ? o.det?.cxEq : o.det?.cxNeg;
-  return { num: o.num, k: o.k, bname: o.bname, por: o.por, quien: ev?.quien ?? null, cuando: o.cuando, motivo: motivoCxNegTexto(cx?.m ?? o.m, cx?.t ?? null), relato: ev?.nota ?? null, cobros, efectivo: !o.pago,
+  return { num: o.num, k: o.k, bname: o.bname, por: o.por, quien: ev?.quien ?? null, cuando: o.cuando, tz: o.tz, motivo: motivoCxNegTexto(cx?.m ?? o.m, cx?.t ?? null), relato: ev?.nota ?? null, cobros, efectivo: !o.pago,
     pruebas: a?.pruebas ? { ...a.pruebas, rep: a.repartidor?.rep ?? null } : null };
 }

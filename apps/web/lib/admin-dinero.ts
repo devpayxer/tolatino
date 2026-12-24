@@ -59,7 +59,9 @@ export async function datosDinero(s: Staff, negocio: string) {
   });
   // 9dd-8 · Lo de DoorDash de este negocio (costo, cubierto, recobrado, pendiente y la pausa); null = sin Drive en su ciudad ni pedidos con Drive: la pestaña queda como era.
   const drive = await (await import("./drive-admin")).driveDeNegocio(s, negocio);
+  const tz = (await db().query<{ tz: string }>(`select zona_negocio($1) as tz`, [negocio])).rows[0]!.tz;
   return {
+    tz,
     modo: c ? pasarela.modoDe(c.acct) : pasarela.modo(), // 9 dic (modo por cuenta) · el de SU cuenta
     drive,
     kpi: k.rows[0]!,

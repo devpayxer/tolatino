@@ -1,6 +1,6 @@
 # Buscar negocios por categoría: filtros, precio y orden · Browse a category: filters, price and sort
 
-_Pantallas: APP-NEG-CAT «página de categoría» (/c/<categoría>, las 17 categorías; teléfono y computadora). Versión: 17 dic 2026. Audiencia: vecino. Tema: explorar._
+_Pantallas: APP-NEG-CAT «página de categoría» (/c/<categoría>, las 17 categorías; teléfono y computadora). Versión: 23 dic 2026. Audiencia: vecino. Tema: explorar._
 
 ## Qué hace
 La página de cada categoría (Comida, Belleza, Servicios del Hogar, Doctores, Mercados, Vida Nocturna y las demás) muestra
@@ -17,7 +17,8 @@ primero; dentro de cada grupo, el orden es el que eliges.
    **Ver N** te lleva a los resultados). Los atajos junto a **Filtros** (por ejemplo **Abierto ahora**) se marcan con
    un toque.
 4. Lo que marcaste sale como chips arriba de la lista: toca la **×** de uno para quitarlo o **Limpiar** para quitar todo.
-5. **Ordenar** cambia el orden: **Relevancia**, **Más cerca**, **Mejor calificados** o **Más reseñas**.
+5. **Ordenar** cambia el orden: **Relevancia**, **Más cerca**, **Mejor calificados** o **Más reseñas**. Los Pro salen primero en
+   los cuatro órdenes; con **Más cerca** la página lo dice: «Los Pro salen primero.»
 6. **Mapa** muestra los mismos negocios en el mapa. Abajo, **Anterior** y **Siguiente** pasan de página (12 por página
    en la computadora, 8 en el teléfono).
 
@@ -30,6 +31,9 @@ primero; dentro de cada grupo, el orden es el que eliges.
   de su local (por ejemplo «Sin cita», «Atiende niños», «Pagas en la app»), su zona de servicio («A domicilio»), sus
   licencias y seguro, si atiende emergencias 24/7 o llega hoy. To'Latino no inventa nada: si el negocio no lo dijo, no
   sale en ese filtro.
+- **Dieta** (Comida y Bebidas; y en Buscar, encima de los platos): sale solo lo que el negocio **declaró** de un mismo plato. Un plato sin
+  declarar no sale, aunque quizás cumpla. No es una garantía médica: con una alergia, pregúntale al negocio antes de pedir.
+- **Envío gratis** y **Llega en 30 o 45 min** (Comida y Bebidas): salen del costo de envío y del tiempo que el negocio puso en su panel.
 - **Abierto ahora** mira el horario del negocio a esta hora en tu ciudad. **Verificados** son los que To'Latino
   verificó. **Calificación** (4.0 o más, 4.5 o más) sale de las reseñas.
 - **Distancia** (1, 3 o 5 mi) se mide desde tu ubicación o la de tu ciudad.
@@ -38,8 +42,8 @@ primero; dentro de cada grupo, el orden es el que eliges.
   indicó no sale cuando filtras por precio. Si To'Latino lo corrige, el dueño lo ve en su panel.
 - En Belleza, **Para quién** (Hombres, Mujeres, Niños, Novias y quince) sale de lo que **el propio negocio marca** en su
   panel (Quiénes somos › Para quién atiendes); Hombres y Mujeres también salen como atajos en el teléfono. Un negocio
-  que no marcó ninguno no sale cuando filtras por «Para quién»: tiene que marcar a quién atiende. Los marcados se
-  ven en la ficha del negocio en el Super Admin; no se editan desde allí.
+  que no marcó ninguno no sale cuando filtras por «Para quién»: tiene que marcar a quién atiende. Los marcados los
+  ve también el equipo de To'Latino, que no los edita.
 - En Comida, **Por país** y **Tipo de comida** salen de las subcategorías del negocio; en Servicios del Hogar,
   **¿Emergencia en casa?** muestra solo a los que atienden 24/7.
 
@@ -96,6 +100,9 @@ order is the one you pick.
   marked about its place (for example «Walk-ins», «Serves kids», «Pay in the app»), its service area («At your home»),
   its license and insurance, whether it handles 24/7 emergencies or arrives today. To'Latino makes nothing up: if the
   business didn't say it, it doesn't show under that filter.
+- **Diet** (Food & Drinks; and in Search, above the dishes): only what the business **declared** about a single dish shows. An undeclared dish
+  doesn't show, even if it might qualify. It is not a medical guarantee: with an allergy, ask the business before ordering.
+- **Free delivery** and **Arrives in 30 or 45 min** (Food & Drinks): they come from the delivery fee and time the business set in its dashboard.
 - **Open now** checks the business hours at this time in your city. **Verified** are the ones To'Latino verified.
   **Rating** (4.0 & up, 4.5 & up) comes from reviews.
 - **Distance** (1, 3 or 5 mi) is measured from your location or your city's.
@@ -105,7 +112,7 @@ order is the one you pick.
 - In Beauty, **For whom** (Men, Women, Kids, Brides and quinceañeras) comes from what **the business itself marks** in its
   dashboard (About us › Who you serve); Men and Women also show as shortcuts on the phone. A business that marked none
   doesn't show when you filter by "For whom": it has to mark who it serves. What they marked shows on the business's
-  card in the Super Admin; it is not edited from there.
+  card, and the To'Latino team sees it too but does not edit it.
 - In Food, **By country** and **Type of food** come from the business subcategories; in Home Services, **Emergency at
   home?** shows only those that handle 24/7.
 

@@ -1,4 +1,6 @@
 import "server-only";
+import { hayAcceso, ponerAcceso } from "./acceso-db";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import type { PoolClient } from "pg";
 import { valores } from "./config";
 import { db, tx } from "./db";
@@ -170,6 +172,11 @@ export async function comprarPatrocinioEvento(negocio: string, evento: string, q
   try {
     const r = await tx(async (c): Promise<ResPat & { aviso?: { hasta: string } }> => {
       await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`patevt:${e.ciudad}`]);
+      // Seguridad · S-65
+      const hecha = (await c.query<{ id: string }>(`select ref_id::text as id from sponsorship_payments where idem_key = $1`, [idem])).rows[0];
+      if (hecha) return { ok: true, id: hecha.id };
+      if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: quien }); // Seguridad · S-65 · la llave tiene RLS
+      { const cb = await llaveCambiada(c, quien, x.clave, "patrocinio_evento", evento); if (cb) return no(cb.es, cb.en); }
       const cruza = (await c.query(`select 1 from event_sponsorships where event_id = $1::bigint and status in ('reservado', 'activo') and starts_at < $3::timestamptz and ends_at > $2::timestamptz`, [evento, f.a, f.b])).rowCount;
       if (cruza) return no("Este evento ya tiene un patrocinio en esas fechas.", "This event already has a sponsorship on those dates.");
       // 0247 · Su propia renovación en camino (esperando al banco de quien la paga, o a que Stripe conteste) cubre esas fechas: otro sería cobrar dos veces.
@@ -192,6 +199,7 @@ export async function comprarPatrocinioEvento(negocio: string, evento: string, q
       const cobrado = await capturarCobro(p, centavos);
       await anotarPago(c, { ...cobro, centavos: cobrado, ref: id, pi: p.pi, marca: p.marca, l4: p.l4 });
       otroMonto = { id, cobrado };
+      await cerrarLlave(c, quien, x.clave, "patrocinio_evento", evento, {}); // Seguridad · S-65
       await c.query(`update sponsorship_waits set status = 'compro' where kind = 'evento' and business_id = $1 and status = 'espera'`, [negocio]);
       await auditarEvento(c, quien, evento, e.ciudad, renovarDe ? "patrocinio_evento.renovar" : "patrocinio_evento.comprar",
         { patrocinio: id, negocio, duracion: x.dur, desde: f.a, hasta: f.b, monto: money(centavos), semanas: f.semanas, renovar_solo: renovar, estado: empiezaHoy ? "activo" : "reservado" });
@@ -564,7 +572,7 @@ export async function patrociniosEventosAdmin(ciudades: string[], ciudad: string
   // Cursor por id (sin offset): lo nuevo primero. Una consulta para la página con lo pagado y las cifras (sin N+1).
   const r = await db().query<PatAdm>(
     `select s.id::text, 'evento' as kind, s.business_id as negocio, e.business_id as "negEvento", b.name as nombre, coalesce(nullif(e.title->>$3, ''), e.title->>'es') as evento,
-            ${lang === "en" ? "'Events · '" : "'Eventos · '"} || ci.name as donde, s.city_id as ciudad, s.status as estado,
+            ${lang === "en" ? "'Events · '" : "'Eventos · '"} || ci.name as donde, s.city_id as ciudad, ci.timezone as tz, s.status as estado,
             to_char(s.starts_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde, to_char(s.ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as hasta,
             s.price_cents as precio, coalesce(pg.n, 0)::int as pagado, coalesce(pg.dev, 0)::int as devuelto, s.auto_renew as renovar, s.end_kind as "finKind", s.end_reason as "finMotivo",
             coalesce(st.views, 0)::int as vistas, coalesce(st.entries, 0)::int as entraron, coalesce(st.orders, 0)::int as pedidos,

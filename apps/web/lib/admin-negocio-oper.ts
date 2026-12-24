@@ -1,7 +1,12 @@
 import "server-only";
+import { conversionFicha } from "./conversion";
+import { valor } from "./config";
 import { db } from "./db";
+import { RESPUESTA_MIN } from "./plazo-negocio";
 import { EST_TX, motivoCierreCita, type EstTx } from "./admin-tx";
 import { motivoCxNegTexto } from "./pedido-cancelar-comun";
+import { citasSinTope } from "./plan";
+import { ZONA_CASA } from "./zona";
 
 /* 9n-18 · Negocio 360° › Operación (Super Admin.dc.html, tab 'oper'): cómo trabaja el negocio con lo que le piden. Arriba, 90 días: operaciones,
    cuánto acepta de lo que le piden, en cuánto responde (promedio) y cuántas se cancelaron o no se dieron; 30 días: vistas, contactos (toques en
@@ -10,10 +15,12 @@ import { motivoCxNegTexto } from "./pedido-cancelar-comun";
 export type FilaOper = { id: string; num: string; k: string; st: EstTx; quien: string; at: string; total: number; noLlego: boolean; como: import("./pago-local").ComoPago | null };
 export type Oper360 = {
   k90: { ops: number; acepta: number | null; resp: number | null; canc: number; noLlego: number }; // noLlego: citas en que el negocio no llegó (lo marcó el cliente)
-  k30: { vistas: number; contactos: number; ops: number; conv: number | null };
-  dias: { d: string; n: number }[]; toques: { k: string; n: number }[]; free: { quedan: number; cap: number } | null;
+  k30: { vistas: number; contactos: number; ops: number; conv: number | null /* null = pocas personas la vieron (lib/conversion.ts) */; vieron: number; pidieron: number };
+  dias: { d: string; n: number }[]; toques: { k: string; n: number }[]; free: { quedan: number; cap: number; soloPedidos: boolean } | null;
   cuenta: Record<string, number>; filas: FilaOper[]; siguiente: string | null;
-  cx: CxNeg360;
+  cx: CxNeg360; tz: string;
+  plazoCita: number | null; // 23 dic · horas para contestar una cita (booking_policies.expires_h, 1 a 48); null = sin reglas de citas
+  plazoMin: number; // si son 24 o más (de reloj), las que siempre tiene con el local abierto (plazo_min_abierto_h)
 };
 /* BX (12 dic) · Las cancelaciones de pedidos YA aceptados que hizo el negocio: su tasa de 30 días (derivada en la base: tasa_cancelacion_negocio, 0433;
    nunca se guarda ni se edita) y las últimas 10 con su motivo, en qué estado estaba, si tenía DoorDash o repartidor propio y quién lo hizo. */
@@ -54,23 +61,23 @@ const POR = 8;
 
 export async function operacion360(id: string, grupo: string, antes: string | null): Promise<Oper360> {
   const kinds = GRUPOS_OPER[grupo] ?? null, cur = antes && /^\d{1,18}$/.test(antes) ? antes : null;
-  const [K, D, T, F, C, L, X] = await Promise.all([
+  const [K, D, T, F, C, L, X, V, P] = await Promise.all([
     db().query<{ ops: number; acepta: number | null; resp: number | null; canc: number; noLlego: number; ops30: number; vistas: number; contactos: number }>(
       `select count(*)::int as ops,
               round(100.0 * count(*) filter (where o.confirmed_at is not null) / nullif(count(*) filter (where o.confirmed_at is not null or o.status in ('declined', 'expired')), 0))::int as acepta,
-              round(avg(extract(epoch from o.answered_at - o.sent_at) / 60) filter (where o.answered_at is not null and o.answered_at >= o.sent_at))::int as resp,
+              round(avg(${RESPUESTA_MIN}) filter (where o.answered_at is not null and o.answered_at >= o.sent_at))::int as resp,
               count(*) filter (where o.status in ('cancelled', 'expired') or o.status_detail = 'noshow')::int as canc,
               count(*) filter (where o.status = 'cancelled' and o.cancel_reason = 'no_llego')::int as "noLlego",
               count(*) filter (where o.sent_at > now() - interval '30 days')::int as ops30,
-              (select coalesce(sum(n), 0)::int from business_views_daily where business_id = $1 and day > (now() at time zone 'America/New_York')::date - 30) as vistas,
+              (select coalesce(sum(n), 0)::int from business_views_daily where business_id = $1 and day > (now() at time zone zona_negocio($1))::date - 30) as vistas,
               (select count(*)::int from contact_taps where business_id = $1 and at > now() - interval '30 days') as contactos
          from operations o where o.business_id = $1 and o.sent_at > now() - interval '90 days' and not (o.kind = 'tickets' and o.pay_mode = 'none')`, [id]),
     db().query<{ d: string; n: number }>(
-      `select g::date::text as d, coalesce(v.n, 0)::int as n from generate_series((now() at time zone 'America/New_York')::date - 6, (now() at time zone 'America/New_York')::date, interval '1 day') g
+      `select g::date::text as d, coalesce(v.n, 0)::int as n from generate_series((now() at time zone zona_negocio($1))::date - 6, (now() at time zone zona_negocio($1))::date, interval '1 day') g
          left join business_views_daily v on v.business_id = $1 and v.day = g::date order by g`, [id]),
     db().query<{ k: string; n: number }>(`select kind as k, count(*)::int as n from contact_taps where business_id = $1 and at > now() - interval '30 days' group by kind order by n desc limit 6`, [id]),
-    db().query<{ plan: string; cap: number; usados: number }>(
-      `select coalesce(s.plan, 'free') as plan, cfg_int('free_ops_cap') as cap,
+    db().query<{ plan: string; tz: string; cap: number; usados: number; cat: string | null; pedidos: boolean }>(
+      `select coalesce(s.plan, 'free') as plan, c.timezone as tz, b.category_id as cat, 'pedidos' = any(b.modules_on) as pedidos, cfg_int('free_ops_cap') as cap,
               (select count(*)::int from operations o where o.business_id = b.id and o.kind <> 'table' and o.free_quota_month = to_char(now() at time zone c.timezone, 'YYYY-MM')) as usados
          from businesses b join cities c on c.id = b.city_id left join business_stats_cache s on s.business_id = b.id where b.id = $1`, [id]),
     db().query<{ k: string; n: number }>(
@@ -85,14 +92,16 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
           and ($2::text[] is null or o.kind = any($2::text[])) and ($3::bigint is null or o.id < $3::bigint)
         order by o.id desc limit ${POR + 1}`, [id, kinds, cur]),
     cancelacionesNegocio(id),
+    conversionFicha(id),
+    db().query<{ h: number }>(`select expires_h as h from booking_policies where business_id = $1`, [id]),
   ]);
   const k = K.rows[0]!, f = F.rows[0], cuenta: Record<string, number> = { all: 0 };
   for (const x of C.rows) { cuenta.all! += x.n; for (const [g, ks] of Object.entries(GRUPOS_OPER)) if (ks.includes(x.k)) cuenta[g] = (cuenta[g] ?? 0) + x.n; }
   const mas = L.rows.length > POR, filas = L.rows.slice(0, POR);
   return {
     k90: { ops: k.ops, acepta: k.acepta, resp: k.resp, canc: k.canc, noLlego: k.noLlego },
-    k30: { vistas: k.vistas, contactos: k.contactos, ops: k.ops30, conv: k.vistas ? Math.round((1000 * k.ops30) / k.vistas) / 10 : null },
-    dias: D.rows, toques: T.rows, free: f && f.plan !== "pro" ? { quedan: Math.max(0, f.cap - f.usados), cap: f.cap } : null,
-    cuenta, filas, siguiente: mas ? filas.at(-1)!.id : null, cx: X,
+    k30: { vistas: k.vistas, contactos: k.contactos, ops: k.ops30, conv: V.conv, vieron: V.vieron, pidieron: V.pidieron },
+    dias: D.rows, toques: T.rows, free: f && f.plan !== "pro" && !(citasSinTope(f.cat) && !f.pedidos) ? { quedan: Math.max(0, f.cap - f.usados), cap: f.cap, soloPedidos: citasSinTope(f.cat) } : null,
+    cuenta, filas, siguiente: mas ? filas.at(-1)!.id : null, cx: X, tz: f?.tz ?? ZONA_CASA, plazoCita: P.rows[0]?.h ?? null, plazoMin: await valor("plazo_min_abierto_h"),
   };
 }

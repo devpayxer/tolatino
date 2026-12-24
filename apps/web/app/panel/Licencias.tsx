@@ -30,6 +30,7 @@ const pronto = (c: Ctx, vence: string | null) => !!vence && (Date.parse(`${vence
 /* La fila de un servicio que hoy no sale porque le falta su permiso: lo dice y lleva a Tus licencias (quien no tiene «Tu página» solo lo lee). */
 export function faltaPermiso(c: Ctx, id: string): Partial<Fila> | null {
   if (!c.d.sinPermiso.includes(id)) return null;
+  if (c.d.enRevision.includes(id)) return { m: c.E2("ESPECIALIDAD EN REVISIÓN · NO SALE EN TU PÁGINA", "SPECIALTY UNDER REVIEW · NOT ON YOUR PAGE"), mFg: "var(--tl-danger)" }; // ninguna licencia lo cambia: no se manda a buscar una
   return { m: c.E2("FALTA TU PERMISO · NO SALE EN TU PÁGINA", "PERMIT NEEDED · NOT ON YOUR PAGE"), mFg: "var(--tl-danger)", ...(c.d.lic ? { acts: [{ l: c.E2("Ver el permiso que falta", "See the permit needed"), v: "secondary", icon: "law", onClick: () => c.go("pag", "lic") }] } : {}) };
 }
 /* Un sugerido que pide un permiso que el negocio no tiene: no se ofrece como listo. Dice cuál y lleva a pedirlo; con él verificado vuelve a decir «Agregar». */
@@ -40,8 +41,8 @@ export function pidePermiso(c: Ctx, tpl: string): Partial<Fila> | null {
 }
 /* La nota de Lo que vendes: cuántos no salen por esto. Sirve a toda categoría, tenga o no una fila propia. */
 export function notaSinPermiso(c: Ctx): Bloque | null {
-  const n = c.d.sinPermiso.length;
-  if (!n) return null;
+  const rev = c.d.enRevision.length, n = c.d.sinPermiso.length - rev;
+  if (!n) return rev ? { type: "note", tone: "warn", icon: "law", t: rev === 1 ? c.E2("1 de lo que vendes no sale en tu página: una de tus especialidades está en revisión.", "1 of the things you sell doesn’t show on your page: one of your specialties is under review.") : c.E2(`${rev} de lo que vendes no salen en tu página: una de tus especialidades está en revisión.`, `${rev} of the things you sell don’t show on your page: one of your specialties is under review.`) } : null;
   return { type: "note", tone: "warn", icon: "law", t: n === 1 ? c.E2("1 de lo que vendes no sale en tu página: falta un permiso.", "1 of the things you sell doesn’t show on your page: a permit is needed.") : c.E2(`${n} de lo que vendes no salen en tu página: falta un permiso.`, `${n} of the things you sell don’t show on your page: a permit is needed.`),
     ...(c.d.lic ? { cta: c.E2("Tus licencias", "Your licenses"), onCta: () => c.go("pag", "lic") } : {}) };
 }

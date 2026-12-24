@@ -98,9 +98,10 @@ export async function transferir(userId: string, code: string, telRaw: unknown):
   if ("ya" in r) return { ok: true, a: `••${tel.slice(-2)}` };
   // 8g · El pase de Wallet ya quedó tocado en la transacción (trigger de 0129): que salga ya.
   pasesPronto();
-  const { avisarTelefono } = await import("./avisos");
-  await avisarTelefono(tel, "bol_transfer_in", { de: r.de ?? { es: "Vecino", en: "Neighbor" }, cuantos: cuantosL(1, r.mesa, r.admits), evento: r.title, cuando: cuandoBi(r.dia, r.h0), enlace: `${await base()}/eventos/recibir/${token}` },
-    { href: `/eventos/recibir/${token}`, ref: ["ticket_transfer", r.id], city: r.city });
+  // Seguridad · S-45 · El aviso sale después de responder: contesta y tarda igual tenga o no cuenta ese teléfono.
+  const { avisarTelefono } = await import("./avisos"), url = `${await base()}/eventos/recibir/${token}`;
+  await (await import("./tras-responder")).trasResponder("aviso bol_transfer_in", () => avisarTelefono(tel, "bol_transfer_in", { de: r.de ?? { es: "Vecino", en: "Neighbor" }, cuantos: cuantosL(1, r.mesa, r.admits), evento: r.title, cuando: cuandoBi(r.dia, r.h0), enlace: url },
+    { href: `/eventos/recibir/${token}`, ref: ["ticket_transfer", r.id], city: r.city }));
   return { ok: true, a: `••${tel.slice(-2)}` };
 }
 
@@ -627,7 +628,7 @@ export async function darCortesia(negocio: string, actorId: string, eventoId: st
       await c.query(`select 1 from event_dates where id = $1::bigint for update`, [d.fid]);
       // Seguridad · S-65
       const igual = (await c.query<{ num: string }>(
-        `select o.number as num from operations o join tickets t on t.operation_id = o.id where o.business_id = $1 and o.user_id = $2::uuid and o.kind = 'tickets' and o.created_at > now() - interval '10 minutes'
+        `select o.number as num from operations o join tickets t on t.operation_id = o.id where o.business_id = $1 and o.user_id = $2::uuid and o.kind = 'tickets' and o.sent_at > now() - interval '10 minutes'
             and t.event_date_id = $3::bigint and t.kind = 'comp' and t.status in ('valid', 'used') and t.comp_name = $4 and ($5::bigint is null or t.ticket_type_id = $5::bigint)
             and (select x.to_phone_hash from ticket_transfers x where x.operation_id = o.id and x.kind = 'comp' order by x.id limit 1) is not distinct from $6::text
           group by o.id, o.number having count(*) = $7::int order by o.id desc limit 1`, [negocio, actorId, d.fid, nombre, tipo, tel ? huella(tel) : null, q])).rows[0];
@@ -668,9 +669,9 @@ export async function darCortesia(negocio: string, actorId: string, eventoId: st
   } catch (e) { return atrapa(e); }
   if ("ya" in r) return { ok: true, numero: r.ya, sms: !!tel, ya: true };
   if (tel && r.xid) {
-    const { avisarTelefono } = await import("./avisos");
-    await avisarTelefono(tel, "bol_cortesia", { negocio: r.org, cuantos: q === 1 ? { es: "1 entrada", en: "1 entry" } : { es: `${q} entradas`, en: `${q} entries` }, evento: r.title, cuando: cuandoBi(r.dia, r.h0), enlace: `${await base()}/eventos/recibir/${token}` },
-      { href: `/eventos/recibir/${token}`, ref: ["ticket_transfer", r.xid], city: r.city });
+    const { avisarTelefono } = await import("./avisos"), url = `${await base()}/eventos/recibir/${token}`, ref: [string, string] = ["ticket_transfer", r.xid];
+    await (await import("./tras-responder")).trasResponder("aviso bol_cortesia", () => avisarTelefono(tel, "bol_cortesia", { negocio: r.org, cuantos: q === 1 ? { es: "1 entrada", en: "1 entry" } : { es: `${q} entradas`, en: `${q} entries` }, evento: r.title, cuando: cuandoBi(r.dia, r.h0), enlace: url },
+      { href: `/eventos/recibir/${token}`, ref, city: r.city }));
   }
   return { ok: true, numero: r.numero, sms: !!tel };
 }

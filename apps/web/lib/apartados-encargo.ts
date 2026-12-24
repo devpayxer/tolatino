@@ -1,8 +1,9 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { sinParte, textoParteFuera } from "./partes-vivas";
 import { esAlcoholSql } from "./alcohol-comun";
-import { cuentaDe, MAX_LINEAS, NO_TASA, SinTasa, tasasDe, type ApartadoVista, type ApartarIn, type QueNegocioApt, type ResNegocioApt } from "./apartados";
+import { agotado, cuentaDe, MAX_LINEAS, NO_TASA, RELOJ, SinTasa, tasasDe, type ApartadoVista, type ApartarIn, type QueNegocioApt, type ResNegocioApt } from "./apartados";
 import { valor } from "./config";
 import { db, tx, type AlGuardar } from "./db";
 import type { DevCancelar } from "./devolucion-cancelar";
@@ -13,6 +14,7 @@ import { diaTexto, momentoTexto } from "./encargos-comun";
 import { notaLinea } from "./nota-linea";
 import { leerMotivoCxNeg, motivoCxNegTexto } from "./pedido-cancelar-comun";
 import type { FechasEncargo } from "./pedir";
+import { AGOTADO_SQL } from "./menu";
 import { CONTROL_OK } from "./visible-publico";
 
 /* P-2, pieza 4 (DB; plan docs/diseno/plan/productos-p2.md) · Los encargos con fecha de Tiendas: un apartado (A-…) con details.como = 'encargo'. No es el
@@ -70,19 +72,22 @@ export async function encargar(userId: string, f: ApartarIn, entorno: string): P
       await c.query(`select pg_advisory_xact_lock(hashtextextended('encargar:' || $1::text, 0))`, [userId]);
       const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1::uuid and client_key = $2::uuid`, [userId, f.clave])).rows[0];
       if (ya) return { ok: true, numero: ya.number };
+      { const cb = await llaveCambiada(c, userId, f.clave, "apartado", f.negocio); if (cb) return no(cb.es, cb.en); } // Seguridad · S-65
       const esperando = (await c.query<{ n: number }>(`select count(*)::int as n from operations o where o.user_id = $1::uuid and o.kind = 'hold' and o.status = 'pending' and o.respond_by > now() and ${ES_ENCARGO}`, [userId])).rows[0]!.n;
       if (esperando >= MAX_ESPERANDO) return no(`Tienes ${MAX_ESPERANDO} encargos esperando respuesta. Espera a que te contesten.`, `You have ${MAX_ESPERANDO} special orders waiting for a reply. Wait for an answer.`);
       const res = await reservarEncargo(c, { negocio: f.negocio, userId, modo: "pickup", fecha: f.encargo?.fecha, hora: f.encargo?.hora, lineas: L.map((l) => ({ item: l.item, q: l.qty, campos: l.campos })) });
       if (!res.ok) return { ok: false, msg: res.msg, encargo: { ...(res.fecha ? { fecha: true as const } : {}), ...(res.item ? { item: res.item } : {}), ...(res.campo ? { campo: res.campo } : {}) } };
       const plan = res.plan, ids = [...new Set(L.map((l) => l.item))];
-      const I = new Map((await c.query<{ id: string; n: Bi; p: number; sin: boolean }>(
-        `select id::text, tasa_articulo_o_nula(items.id, (select nb.city_id from businesses nb where nb.id = items.business_id)) is null as sin, name as n, coalesce(oferta_precio(id, $3::uuid), price_cents) as p from items
+      const I = new Map((await c.query<{ id: string; n: Bi; p: number; sin: boolean; ago: boolean }>(
+        `select id::text, tasa_articulo_o_nula(items.id, (select nb.city_id from businesses nb where nb.id = items.business_id)) is null as sin, name as n, coalesce(oferta_precio(id, $3::uuid), price_cents) as p, ${AGOTADO_SQL("items", RELOJ("items"))} as ago from items
           where business_id = $1 and id = any($2::bigint[]) and module = 'shop' and removed_at is null and sell and not in_store_only and age_min = 0 and not ${esAlcoholSql("items")} and status = 'live' and shop_kind is distinct from 'plan' and ${CONTROL_OK("items")}`,
         [f.negocio, ids, userId])).rows.map((x) => [x.id, x]));
       const falta = ids.find((x) => !I.has(x));
       if (falta) return { ...no("Algo de tu encargo ya no está en la tienda. Revísalo.", "Something in your special order is no longer in the store. Check it."), encargo: { item: falta } };
       const sin = ids.map((x) => I.get(x)!).find((x) => x.sin); // porción C (regla 12) · sin tasa no se vende
       if (sin) { const t = sinTasa(sin.n); return { ...no(t.es, t.en), encargo: { item: sin.id } }; }
+      const ago = ids.map((x) => I.get(x)!).find((x) => x.ago); // TIE-0 · S1 · lo marcado «Agotado» tampoco se encarga
+      if (ago) return { ok: false, msg: agotado(ago.n), encargo: { item: ago.id } };
       // La talla o el color se elige igual que en un apartado; lo que queda hoy no cuenta: se hace para su día.
       const V = (await c.query<{ id: string; item: string; label: string }>(`select id::text, item_id::text as item, label from item_variants where item_id = any($1::bigint[]) and removed_at is null order by item_variants.id`, [ids])).rows;
       for (const l of L) {
@@ -119,6 +124,7 @@ export async function encargar(userId: string, f: ApartarIn, entorno: string): P
       await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'sent', 'user', $2::uuid, $3::jsonb)`,
         [op, userId, JSON.stringify({ es: `Mandó el encargo · se retuvieron ${usd(cta.total)}`, en: `Sent the special order · ${usd(cta.total)} held` })]);
       nuevo = true;
+      await cerrarLlave(c, userId, f.clave, "apartado", f.negocio, { numero }); // Seguridad · S-65
       return { ok: true, numero };
     });
     if (!r.ok && retenido) await cob.soltarSuelta((retenido as import("./cobros").Retenida).pi, retenido);

@@ -28,7 +28,7 @@ Mientras tu carro está en el taller, ves cada paso con su hora y no tienes que 
 | El carro ya está listo | Ya no hay «Listo aprox.»: el cliente ve «Listo para recoger». |
 | El estimado lleva 4 horas sin respuesta | Un aviso «Te espera tu OK», solo entre las 7 AM y las 9 PM de la ciudad; si se cumple de noche, llega a las 7 AM. |
 | «Algo más» (el taller para y pregunta) | También cuenta para «Te espera tu OK»; no repite «Empezaron con tu carro». |
-| El taller dice «Lo entregué» o tú «Ya lo recogí» | Llega «Tu carro está entregado» (una vez, con lo cobrado o «lo pagas en el negocio»). |
+| El taller dice «Lo entregué» o tú «Ya lo recogí» | Llega «Tu carro está entregado» (una vez, con lo cobrado; si todavía debes algo, «lo pagas en el negocio»; si tu depósito alcanzó, «tu depósito cubrió todo» y lo que vuelve a tu tarjeta). |
 | El cobro a tu tarjeta no pasa al entregar | No te llega «lo pagas en el negocio»: el cobro se vuelve a intentar solo y, cuando pasa, te llega «Tu carro está entregado» con lo cobrado. |
 
 ## Preguntas frecuentes
@@ -64,6 +64,7 @@ While your car is at the shop you see each step with its time.
 | “Ready about” is in the past or more than 14 days away | It is not saved. |
 | The car is already ready | No “Ready about”: the customer sees “Ready for pickup”. |
 | The estimate has gone 4 hours without a reply | One “Waiting for your OK” notice, only between 7 AM and 9 PM in the city; if it falls at night it arrives at 7 AM. |
+| The shop says “Delivered” or you say “I picked it up” | «Your car is delivered» arrives once, with the amount charged; if you still owe something, «you pay at the business»; if your deposit was enough, «your deposit covered everything» and what goes back to your card. |
 | The charge to your card does not go through at delivery | You do not get «you pay at the business»: the charge is retried automatically and, when it goes through, «Your car is delivered» arrives with the amount charged. |
 
 ### FAQ

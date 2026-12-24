@@ -64,7 +64,7 @@ export async function armarReporte(): Promise<CuerpoReporte> {
               (select count(*) from app_error_groups g where g.status = 'nuevo')::int as vivos`),
     dbAnalisis().query<{ name: string }>(`select replace(name, 'barrido.', '') as name from system_jobs where name like 'barrido.%' and last_error is not null and last_run_at > now() - interval '1 day' order by name limit 10`),
     dbAnalisis().query<{ queue: Cola; n: number }>(
-      `select q.queue, count(*)::int as n from queue_items q where q.status = 'open' and extract(epoch from now() - q.opened_at) > (${sla}) * 3600 group by 1 order by 2 desc`),
+      `select q.queue, count(*)::int as n from queue_items q where q.status = 'open' and q.subject_kind <> 'retencion_legal' and extract(epoch from now() - q.opened_at) > (${sla}) * 3600 group by 1 order by 2 desc`),
     dbAnalisis().query<{ n: number }>(`select count(*)::int as n from support_cases c where c.status in ('new', 'in_progress', 'reopened') and c.first_reply_at is null and c.sla_due_at < now()`),
     dbAnalisis().query<{ n: number }>(`select count(*)::int as n from evt_sobreventa`),
     dbAnalisis().query<{ pct: number | null }>(
@@ -172,7 +172,8 @@ export async function mandarmeElReporte(s: Staff): Promise<{ ok: boolean; mensaj
 /* Arma y manda el de hoy: correo a cada Admin con correo y push a cada Admin. Queda en founder_reports con a dónde salió (por número, nunca a quién). */
 export async function enviarReporteDiario(): Promise<{ id: string; created_at: string } | null> {
   const b = await armarReporte();
-  const admins = (await dbAnalisis().query<{ id: string; email: string | null; lang: string }>(
+  // Seguridad · S-36 · A quién le llega se lee por la conexión de la app; por la de análisis van solo las cifras.
+  const admins = (await db().query<{ id: string; email: string | null; lang: string }>(
     `select u.id::text, u.email::text as email, coalesce(u.lang, 'es') as lang from staff_members m join users u on u.id = m.user_id where m.role = 'admin' and m.status = 'active' order by u.id`)).rows;
   const correos: string[] = [];
   let push = 0;

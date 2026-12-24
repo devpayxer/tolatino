@@ -39,10 +39,10 @@ export function Bandeja({ d, es, yo, pagina }: { d: D; es: boolean; yo: Yo; pagi
     const m = x.tpl === "casa_recordatorio" && x.href ? REC_CASA.exec(x.href) : null;
     if (!m) return undefined;
     const id = m[1]!, ciclo = Number(m[2]), fin = (ok: boolean, si: string, siEn: string) => { setLeidos((L) => new Set(L).add(x.id)); void avisoAbrir(x.id); ui.toast(ok ? E2(si, siEn) : E2("Ese recordatorio ya cambió.", "That reminder already changed.")); refrescar(router); };
-    return [[E2("Buscar quien lo haga", "Find someone"), "primary", () => { void recCasaBuscar(id).then((r) => { if (r.ok && r.href) router.push(r.href); else fin(false, "", ""); }); }],
-      [E2("Ya lo hice", "Done"), "secondary", () => { void recCasaHecho(id, ciclo).then((r) => fin(r.ok, "Listo: empieza de nuevo desde hoy.", "Done: it starts again from today.")); }],
-      [E2("En 2 semanas", "In 2 weeks"), "secondary", () => { void recCasaAplazar(id, ciclo).then((r) => fin(r.ok, "Te lo recordamos en 2 semanas.", "We will remind you in 2 weeks.")); }],
-      [E2("No me avises", "Stop"), "secondary", () => { void recCasaApagar(id).then((r) => fin(r.ok, "No te avisamos más de esto.", "We will not remind you about this anymore.")); }]];
+    return [[E2("Buscar quien lo haga", "Find someone"), "primary", () => { void recCasaBuscar(id).then((r) => { if (r.ok && r.href) router.push(r.href); else fin(false, "", ""); }).catch(sinSenal); }],
+      [E2("Ya lo hice", "Done"), "secondary", () => { void recCasaHecho(id, ciclo).then((r) => fin(r.ok, "Listo: empieza de nuevo desde hoy.", "Done: it starts again from today.")).catch(sinSenal); }],
+      [E2("En 2 semanas", "In 2 weeks"), "secondary", () => { void recCasaAplazar(id, ciclo).then((r) => fin(r.ok, "Te lo recordamos en 2 semanas.", "We will remind you in 2 weeks.")).catch(sinSenal); }],
+      [E2("No me avises", "Stop"), "secondary", () => { void recCasaApagar(id).then((r) => fin(r.ok, "No te avisamos más de esto.", "We will not remind you about this anymore.")).catch(sinSenal); }]];
   };
   const rec = (x: D["filas"][number]): [string, string, () => void][] | undefined => {
     const m = x.tpl === "veh_recordatorio" && x.href ? REC.exec(x.href) : null;

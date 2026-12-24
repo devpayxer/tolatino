@@ -61,7 +61,7 @@ const AY = (n, col) => sql(`select ${col} from help_requests h join operations o
   await m.screenshot({ path: OUT + 's3-ayuda-merc-m.png', fullPage: true });
   await m.locator('[data-screen-label="Ayuda con la cita · barra"]').getByRole('button', { name: 'Enviar solicitud' }).click(); await m.getByText('PENDIENTE').first().waitFor();
   ok(AY(MO, "h.reason || '|' || h.wants || '|' || h.status") === 'peso|devolver|open', 'guardada: peso · devolver · abierta');
-  await hm.goto(B + `/panel/${M}/hoy`); ok(await espera(hm.getByText('AYUDA QUE ESPERA TU RESPUESTA · 24 H')) && await espera(hm.getByText(new RegExp(`Pedido #${MO}`))), 'panel Hoy: la ayuda del pedido espera respuesta');
+  await hm.goto(B + `/panel/${M}/hoy`); ok(await espera(hm.getByText('AYUDA QUE ESPERA TU RESPUESTA')) && await espera(hm.getByText(new RegExp(`Pedido #${MO}`))), 'panel Hoy: la ayuda del pedido espera respuesta');
   const det = hm.locator('[data-screen-label="Panel v2 · detalle"]');
   await hm.goto(B + `/panel/${M}/hoy?det=merc:${MO}`); await det.getByText(/AYUDA CON EL PEDIDO · H-/).first().waitFor();
   ok(await espera(det.getByText('El peso no cuadra').first()), 'panel: el motivo del mercado con su nombre');
@@ -92,7 +92,7 @@ const AY = (n, col) => sql(`select ${col} from help_requests h join operations o
   await clic(g.getByRole('radio', { name: /Cambiarlo/ }));
   await m.screenshot({ path: OUT + 's5-ayuda-tienda-m.png', fullPage: true }); await m.locator('[data-screen-label="Ayuda con la cita · barra"]').getByRole('button', { name: 'Enviar solicitud' }).click(); await m.getByText('PENDIENTE').first().waitFor();
   ok(AY(AP, "h.reason || '|' || h.wants") === 'talla|reponer', 'guardada: talla · cambiarlo');
-  sql(`update help_requests set created_at = now() - interval '25 hours' where operation_id = (select id from operations where number = '${AP}')`);
+  sql(`update help_requests set created_at = now() - interval '25 hours', respond_by = now() - interval '1 minute' where operation_id = (select id from operations where number = '${AP}')`);
   await m.goto(B + `/apartado/${AP}/ayuda?de=compa`); await m.waitForTimeout(500);
   ok(AY(AP, 'h.status') === 'escalated' && sql(`select count(*) from queue_items q join help_requests h on q.subject_kind = 'help_request' and h.id::text = q.subject_id join operations o on o.id = h.operation_id where q.queue = 'sop' and o.number = '${AP}' and q.status = 'open'`) === '1', 'sin respuesta en 24 h: pasa a To’Latino (cola de ayuda)');
   await m.goto(B + `/n/${T}/resena?pedido=${AP}`); ok(await espera(m.getByText('TU APARTADO · DATO DEL APARTADO')) && await espera(m.getByText('¿LA TALLA O MEDIDA CORRECTA?')), 'reseña de la tienda: dato del apartado y preguntas');

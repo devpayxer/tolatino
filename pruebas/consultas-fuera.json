@@ -86,6 +86,7 @@
     "apps/web/lib/total-escrito.ts": 1,
     "apps/web/lib/transporte.ts": 1,
     "apps/web/lib/vecinos.ts": 1,
+    "apps/web/lib/ver-como.ts": 2,
     "apps/web/lib/viajes.ts": 2,
     "apps/web/lib/visitas-inm.ts": 4,
     "scripts/carga/lib/comun.mjs": 4

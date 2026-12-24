@@ -1,4 +1,5 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { cerradoElDia, diasEspeciales } from "./dias-especiales";
 import { hoyEn } from "./fecha-local";
 import type { PoolClient } from "pg";
@@ -54,6 +55,8 @@ export function siguienteVisita(desde: string, dow: number, nth: number, meses: 
   }
   return addD(desde, 28);
 }
+/* La siguiente visita que ya no es de ese mes (una movida puede caer antes del día de su propio mes). */
+const visitaOtroMes = (desde: string, dow: number, nth: number, meses: number[] | null): string => { let f = siguienteVisita(desde, dow, nth, meses); while (f.slice(0, 7) === desde.slice(0, 7)) f = siguienteVisita(f, dow, nth, meses); return f; };
 /* El mismo día del mes, el mes siguiente (tope 28). */
 const mesSiguiente = (s: string, dia: number) => { const d = s2d(s); return d2s(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, dia, 12))); };
 /* 23 dic (dinero) · REGLA: lo que estuvo parado no se cobra al volver. La primera fecha de cobro del calendario del plan (su día del mes) que no quede en el
@@ -110,6 +113,8 @@ export async function empezarPlan(userId: string, f: PlanIn, entorno: string): P
     await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string }>(`select o.number from operations o where o.user_id = $1 and o.client_key = $2::uuid`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, userId, f.clave, "plan", `${f.negocio}:${f.svc}`); if (cb) return no(cb.es, cb.en); } // Seguridad · S-65
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [f.negocio]);
     if ((await c.query(`select 1 from plan_subscriptions where user_id = $1 and item_id = $2::bigint and status <> 'cancelled'`, [userId, f.svc])).rowCount) return no("Ya tienes este plan.", "You already have this plan.");
     const tv = await tarjetaParaCobrar(userId, f.pm);
@@ -146,6 +151,7 @@ export async function empezarPlan(userId: string, f: PlanIn, entorno: string): P
        values ($1::bigint, $2, $3, $4, $5::bigint, $6::uuid, $7, $8, $9, $10, $11::smallint[], $12, $13::date, $13::date, $13::date, nullif($14, ''), nullif($15, ''), $16)`,
       [op, f.negocio, userId, x.city, f.svc, casa.id, x.cents, dia.dow, nth, dia.m, o.meses, chargeDay, f.fecha, nota, acceso, f.pm]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'sent', 'user', $2, $3::jsonb)`, [op, userId, JSON.stringify({ es: "Empezó el plan", en: "Started the plan" })]);
+    await cerrarLlave(c, userId, f.clave, "plan", `${f.negocio}:${f.svc}`, { numero }); // Seguridad · S-65
     await crearVisita(c, numero, f.fecha, entorno);
     aviso = { negocio: f.negocio, nombre: x.bname, plan: x.name, dia: f.fecha, cliente: x.cl };
     return { ok: true, numero, ...(v.bajo ? { bajo: x.cents } : {}) };
@@ -167,7 +173,7 @@ async function crearVisita(c: PoolClient, numero: string, fecha: string, entorno
   if (!p) return null;
   // La que el cliente marcó «No llegó», o la que canceló el negocio, tampoco se vuelve a crear ese día: ya tiene la suya de repuesto (reponerVisita).
   // Y una de repuesto que la persona movió al día de la que toca no se la come: la que toca se crea igual.
-  if ((await c.query(`select 1 from operations where kind = 'appointment' and details->>'plan' = $1 and (scheduled_at at time zone $3)::date = $2::date and (status <> 'cancelled' or cancel_reason in ('no_llego', 'negocio'))
+  if ((await c.query(`select 1 from operations where kind = 'appointment' and details->>'plan' = $1 and (scheduled_at at time zone $3)::date = $2::date and (status <> 'cancelled' or cancel_reason in ('no_llego', 'negocio', 'lic_vencida'))
       and ($4 or not (details ? 'repone'))`, [numero, fecha, p.tz, !!repone])).rowCount) return null;
   const mem = (await c.query<{ id: string }>(`select id::text from business_members where business_id = $1 and kind = 'owner' and status = 'active' limit 1`, [p.biz])).rows[0]?.id ?? null;
   const pl = p.plan as { svc: Bi; svcId: string; casa: { dir: string; tenure: string } };
@@ -243,6 +249,19 @@ async function pagadasPorVenir(c: PoolClient, plan: string): Promise<string[]> {
   const L = (await c.query<{ num: string }>(`select number as num from operations where kind = 'appointment' and details->>'plan' = $1 and status in ('pending', 'confirmed') and scheduled_at > now()`, [plan])).rows, S: string[] = [];
   for (const v of L) if ((await enRevision(c, v.num)) || await visitaYaPagada(c, v.num)) S.push(v.num);
   return S;
+}
+/* HOG-6 · Las mismas, con su día del plan (el de la original si repone a otra) y la fecha en que caen. */
+async function pagadasEnPie(c: PoolClient, plan: string): Promise<{ dia: string; fecha: string }[]> {
+  return (await c.query<{ dia: string; fecha: string }>(`select ${DIA_PLAN("v", "ci.timezone")}::text as dia, (v.scheduled_at at time zone ci.timezone)::date::text as fecha from operations v join cities ci on ci.id = v.city_id
+     where v.kind = 'appointment' and v.number = any($1::text[]) order by v.scheduled_at`, [await pagadasPorVenir(c, plan)])).rows;
+}
+/* Los meses (AAAA-MM) que un plan de cada mes ya cobró: la misma cuenta que visitaYaPagada. */
+async function mesesCobrados(c: PoolClient, plan: string): Promise<Set<string>> {
+  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "planes" });
+  return new Set((await c.query<{ mes: string }>(`select to_char(coalesce((q.detail->>'next')::date, (p.captured_at at time zone ci.timezone)::date), 'YYYY-MM') as mes
+       from payments p join operations o on o.id = p.operation_id join plan_subscriptions s on s.operation_id = o.id join cities ci on ci.id = s.city_id
+       left join offsession_charges q on q.kind = 'plan' and q.ref_id = s.id::text and q.stripe_pi = p.stripe_payment_intent
+      where o.number = $1 and p.kind = 'plan' and p.status in ('captured', 'partially_refunded') and not exists (select 1 from money_alerts a where a.kind = 'offsession_unapplied' and a.subject_id = q.idem_key)`, [plan])).rows.map((x) => x.mes));
 }
 /* La pausa, la espera de la cuenta o un cambio del plan quitaron la que reponía a otra: la original deja de decir que tiene repuesta (y queda anotada cuál era), para que ninguna
    pantalla prometa una visita que no va a pasar. La llama quien las quita, en su misma transacción. vuelve: la quitó el sistema porque ese mes no se cobraba; si luego se cobra, se
@@ -388,7 +407,7 @@ export const TOCA_PLAN = `with h as (select max((now() at time zone timezone)::d
            and not (s.id = any(array(select q.ref_id::bigint from offsession_charges q join payment_actions pa on pa.base_idem = q.idem_key || '-cobro'
                                       where q.kind = 'plan' and q.status = 'pending' and q.ref_id ~ '^[0-9]{1,18}$' and pa.status = 'pendiente' and pa.expires_at > now()))))
        or (s.status = 'active' and s.next_visit_on is not null and s.updated_at > now() - interval '1 day'
-           and not exists (select 1 from operations v where v.kind = 'appointment' and v.details->>'plan' = o.number and not (v.details ? 'repone') and (v.status <> 'cancelled' or v.cancel_reason in ('no_llego', 'negocio'))
+           and not exists (select 1 from operations v where v.kind = 'appointment' and v.details->>'plan' = o.number and not (v.details ? 'repone') and (v.status <> 'cancelled' or v.cancel_reason in ('no_llego', 'negocio', 'lic_vencida'))
                              and (v.scheduled_at at time zone ci.timezone)::date = s.next_visit_on)))
    order by least(case when s.status = 'paused' then s.paused_until end, s.next_charge_on, s.next_visit_on) nulls last, s.id
    limit 50`;
@@ -961,13 +980,13 @@ const PLAN_CAMINO_LENTO: Bi = { es: "Hay un cobro de tu plan que Stripe todavía
 const PLAN_CAMINO_REVISA: Bi = { es: "Hay un cobro de tu plan sin respuesta de Stripe: lo revisa To'Latino. No se cobra dos veces; vuelve a intentarlo cuando se resuelva.",
   en: "A charge for your plan has no answer from Stripe: To'Latino reviews it. Nothing is charged twice; try again once it is resolved." };
 /* Decisión DE · Al cancelar con el negocio ido: el último cobro aplicado del plan si pagó una visita que no se dio (la próxima cae antes del próximo cobro y,
-   desde ese cobro, ninguna se hizo ni está en curso). Con el negocio vivo, null: cancelar es como siempre. Vuelve lo que queda de ese cobro. revisar: hay una
+   desde ese cobro, ninguna se hizo ni está en curso). También la pagada que sigue en pie después de saltar o pausar el mes siguiente (HOG-6): ahí la próxima ya no cae antes del próximo cobro. Con el negocio vivo, null: cancelar es como siempre. Vuelve lo que queda de ese cobro. revisar: hay una
    visita cuya hora ya pasó y nadie cerró (o espera un cambio): no se sabe si se dio y lo decide el equipo. Con una disputa, lo decide el banco. */
 async function visitaSinDar(c: PoolClient, subId: string): Promise<{ pid: string; monto: number; biz: string; city: string; revisar: boolean; equipo: boolean; desde: string } | null> {
   const r = (await c.query<{ pid: string; monto: number; biz: string; city: string; hecha: boolean; duda: boolean; equipo: boolean; desde: string }>(
     `with s as (select s.id, s.operation_id as op, s.next_charge_on as cobro, s.business_id as biz, s.city_id as city, o.number as num, ci.timezone as tz
                   from plan_subscriptions s join operations o on o.id = s.operation_id join cities ci on ci.id = s.city_id
-                 where s.id = $1::bigint and s.charges_ok > 0 and (s.next_visit_on < s.next_charge_on or exists (select 1 from operations w where w.kind = 'appointment' and w.details->>'plan' = o.number and w.status = 'confirmed' and w.details ? 'repone'))
+                 where s.id = $1::bigint and s.charges_ok > 0 and (s.next_visit_on < s.next_charge_on or exists (select 1 from operations w where w.kind = 'appointment' and w.details->>'plan' = o.number and w.status = 'confirmed' and (w.details ? 'repone' or (w.scheduled_at at time zone ci.timezone)::date < s.next_charge_on)))
                    and negocio_se_fue(s.business_id))
      select p.id::text as pid, p.amount_cents - p.refunded_cents as monto, s.biz, s.city, p.desde::text as desde, coalesce(v.hecha, false) as hecha, coalesce(v.duda, false) as duda,
             exists (select 1 from plan_months m where m.payment_id = p.id and m.state = 'review') as equipo
@@ -995,10 +1014,10 @@ async function devolverVisita(x: DevVisita, numero: string): Promise<Bi> {
     en: `The customer cancelled plan ${numero} of a business that no longer gives service and its last charge (${money(x.monto)}) was not refunded automatically: ${x.equipo ? "that month was already in the team's review and its visit still stands" : x.revisar ? "its visit already passed and nobody marked it as done" : "the refund could not be recorded"}. Decide whether to refund it.` } });
   return { es: `El equipo de To'Latino revisa si te toca la devolución de ${money(x.monto)} de tu última visita pagada.`, en: `The To'Latino team is reviewing whether you are due a ${money(x.monto)} refund for your last paid visit.` };
 }
-export async function planCliente(userId: string, numero: string, que: "saltar" | "pausar" | "reanudar" | "cancelar" | "tarjeta", pm?: string, soloTarjeta = false): Promise<Res<{ dinero?: Bi }>> {
+export async function planCliente(userId: string, numero: string, que: "saltar" | "pausar" | "reanudar" | "cancelar" | "tarjeta", pm?: string, soloTarjeta = false): Promise<Res<{ dinero?: Bi; dicho?: Bi }>> {
   if (!NUM.test(numero)) return no("Ese plan no existe.", "That plan does not exist.");
   await barrerPlanes({ numero });
-  let aviso: { tpl: string; v: Record<string, string | Bi>; biz: string; que: Bi; cl: string | null; plan: Bi } | null = null, visita: DevVisita | null = null, dinero: Bi | null = null, perd: Perdonada[] = [], ciudad = "";
+  let aviso: { tpl: string; v: Record<string, string | Bi>; biz: string; que: Bi; cl: string | null; plan: Bi } | null = null, visita: DevVisita | null = null, dinero: Bi | null = null, dicho: Bi | null = null, perd: Perdonada[] = [], ciudad = "";
   const perdidas: Bi[] = [];
   const r = await tx(async (c): Promise<Res> => {
     // El candado de las citas del negocio, antes que el plan: el mismo orden que quien cancela una visita y la repone (la cita y después el plan).
@@ -1012,7 +1031,7 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
     const hoy = await hoyDe(c, s.city);
     ciudad = s.city;
     // Saltar, pausar o cancelar no quita la que repone a una visita ya pagada; sí la de un mes que no se cobró. Con el negocio ido y el cobro devuelto (visitaSinDar), se quitan todas menos las de un mes en revisión.
-    const quitarProxima = async (todas = false) => c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = 'plan' where kind = 'appointment' and details->>'plan' = $1 and status in ('confirmed', 'pending') and coalesce(status_detail, '') = '' and scheduled_at > now() and number <> all($2::text[])`, [numero, todas ? await enRevisionPorVenir(c, numero) : [...await repuestasPagadas(c, numero), ...(que === "cancelar" ? await pagadasPorVenir(c, numero) : [])]]).then(() => soltarRepuestas(c, numero, false));
+    const quitarProxima = async (todas = false) => c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = 'plan' where kind = 'appointment' and details->>'plan' = $1 and status in ('confirmed', 'pending') and coalesce(status_detail, '') = '' and scheduled_at > now() and number <> all($2::text[])`, [numero, todas ? await enRevisionPorVenir(c, numero) : [...await repuestasPagadas(c, numero), ...await pagadasPorVenir(c, numero)]]).then(() => soltarRepuestas(c, numero, false));
     if (que === "tarjeta") {
       if (!pm || !/^pm_[A-Za-z0-9_]{3,200}$/.test(pm)) return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true });
       const tv = await tarjetaParaCobrar(userId, pm);
@@ -1067,6 +1086,9 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
           where o.kind = 'appointment' and o.number = any($1::text[]) and o.status = 'cancelled' and coalesce((select m.payment_id <> $4::bigint from plan_months m where m.plan_id = s.id and m.state = 'paid'
                  and m.month = plan_mes_de_visita(o.details, o.scheduled_at, ci.timezone)), (o.details->>'reponeDe')::date < $2::date)`, [deOtroMes, sd.desde, s.id, sd.pid])).rows)
         if (await (await import("./dinero-alertas")).anotarNuevaEnTx(c, "plan_visit_lost", `visita:${w.id}`, { monto: w.cents, negocio: s.biz, ciudad: s.city, detalle: visitaPerdida(numero, w.neg, w.num) })) perdidas.push(visitaPerdida(numero, w.neg, w.num));
+      // HOG-6 · Una pagada que la persona había quitado antes (al saltar o pausar, hasta el 24 dic) se quedaba sin visita y sin devolución: decide el equipo de dinero (0839).
+      if (!sd) for (const w of (await c.query<{ id: string; num: string; cents: number; neg: string }>(`select x.op::text as id, x.numero as num, s.price_cents as cents, b.name as neg from plan_subscriptions s join businesses b on b.id = s.business_id cross join lateral plan_pagadas_sin_visita(s.id) x where s.id = $1::bigint`, [s.id])).rows)
+        if (await (await import("./dinero-alertas")).anotarNuevaEnTx(c, "plan_visit_lost", `visita:${w.id}`, { monto: w.cents, negocio: s.biz, ciudad: s.city, detalle: visitaPerdida(numero, w.neg, w.num) })) perdidas.push(visitaPerdida(numero, w.neg, w.num));
       aviso = { tpl: "plan_cancelado", v: { plan: s.plan }, biz: s.biz, que: { es: "canceló el plan", en: "canceled the plan" }, cl: s.cl, plan: s.plan };
       return { ok: true };
     }
@@ -1077,9 +1099,12 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
       const pn = await puedeCobrarNuevo({ negocio: s.biz, persona: userId }, c); // Decisión DE · la razón de la pausa se borra sola al reanudar
       if (!pn.ok) return { ok: false, msg: pn.parte === "negocio" ? PLAN_PARADO.negocio : textoParte("persona", "cliente") };
       if (s.razon === "servicio") return { ok: false, msg: PLAN_PARADO.servicio };
-      const next = siguienteVisita(hoy, s.dow, s.nth, s.meses);
+      // HOG-6 · El mes de una visita pagada que sigue en pie ya tiene la suya: el plan sigue en el siguiente. Y en un plan de cada mes, el mes que vuelve se cobra con su visita si no estaba cobrado.
+      const enPie = new Set((await pagadasEnPie(c, numero)).map((v) => v.dia.slice(0, 7))), cobrados = s.meses?.length ? null : await mesesCobrados(c, numero);
+      let next = siguienteVisita(hoy, s.dow, s.nth, s.meses);
+      while (enPie.has(next.slice(0, 7))) next = siguienteVisita(next, s.dow, s.nth, s.meses);
       perd = await perdonadas(c, s.id, next);
-      await c.query(`update plan_subscriptions set status = 'active', paused_until = null, next_visit_on = $2::date, next_charge_on = greatest(coalesce(next_charge_on, $2::date), $2::date), retry_on = null, fail_count = 0, updated_at = now() where id = $1::bigint`, [s.id, next]);
+      await c.query(`update plan_subscriptions set status = 'active', paused_until = null, next_visit_on = $2::date, next_charge_on = case when $3 then $2::date else greatest(coalesce(next_charge_on, $2::date), $2::date) end, retry_on = null, fail_count = 0, updated_at = now() where id = $1::bigint`, [s.id, next, !!cobrados && !cobrados.has(next.slice(0, 7))]);
       aviso = { tpl: "", v: {}, biz: s.biz, que: { es: "reanudó el plan", en: "resumed the plan" }, cl: s.cl, plan: s.plan };
       return { ok: true };
     }
@@ -1087,7 +1112,9 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
     if (s.st !== "active" || !s.next) return no("Este plan no está activo.", "This plan is not active.");
     // 23 dic (dinero, provisional) · Con meses fijos la próxima visita puede quedar a medio año: «Pausar un mes» no se acepta.
     if (que === "pausar" && s.meses?.length) return no(PLAN_FIJO_SIN_PAUSA.es, PLAN_FIJO_SIN_PAUSA.en);
-    const next = siguienteVisita(s.next, s.dow, s.nth, s.meses), charge0 = s.charge && s.charge <= mesSiguiente(s.next, 28) ? mesSiguiente(s.charge, s.day) : s.charge;
+    // HOG-6 (24 dic) · Si la próxima ya está pagada, sigue en pie: lo que se salta o se pausa es el mes siguiente.
+    const suya = (await pagadasEnPie(c, numero)).find((v) => v.dia.slice(0, 7) === s.next!.slice(0, 7))?.fecha ?? null, salta = suya ? visitaOtroMes(s.next, s.dow, s.nth, s.meses) : s.next;
+    const next = siguienteVisita(salta, s.dow, s.nth, s.meses), charge0 = s.charge && s.charge <= mesSiguiente(s.next, 28) ? mesSiguiente(s.charge, s.day) : s.charge;
     const charge = charge0 ? primerCobro(charge0, s.day, addD(hoy, 1)) : charge0;
     // 23 dic · El plan vuelve con su próxima visita o con su cobro, lo que llegue antes: el mes de la visita que sí se da se cobra en su día.
     const vuelve = charge && charge < next ? charge : next;
@@ -1095,8 +1122,11 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
     if (charge) perd = await perdonadas(c, s.id, charge); // el mes que se salta pudo tener su visita y su cobro fallado
     await c.query(`update plan_subscriptions set next_visit_on = $2::date, next_charge_on = $3::date, status = case when $4 then 'paused' else status end, paused_until = case when $4 then $5::date end, updated_at = now() where id = $1::bigint`,
       [s.id, next, charge, que === "pausar", vuelve]);
-    if (que === "pausar") aviso = { tpl: "plan_pausa", v: { plan: s.plan, dia: diaMes(next) }, biz: s.biz, que: { es: "pausó un mes", en: "paused for a month" }, cl: s.cl, plan: s.plan };
-    else aviso = { tpl: "", v: {}, biz: s.biz, que: { es: "saltó la próxima visita", en: "skipped the next visit" }, cl: s.cl, plan: s.plan };
+    if (suya) dicho = que === "pausar"
+      ? { es: `Tu visita del ${diaLargo(suya).es} ya está pagada y sigue en pie. Después, el plan vuelve el ${diaLargo(next).es}`, en: `Your visit on ${diaLargo(suya).en} is already paid for and still stands. After that, the plan resumes on ${diaLargo(next).en}` }
+      : { es: `Tu visita del ${diaLargo(suya).es} ya está pagada y sigue en pie. Se salta la del ${diaLargo(salta).es} y ese mes no se cobra`, en: `Your visit on ${diaLargo(suya).en} is already paid for and still stands. The one on ${diaLargo(salta).en} is skipped and that month is not charged` };
+    if (que === "pausar") aviso = { tpl: suya ? "plan_pausa_pagada" : "plan_pausa", v: { plan: s.plan, dia: diaMes(next), ...(suya ? { visita: diaMes(suya) } : {}) }, biz: s.biz, que: { es: "pausó un mes", en: "paused for a month" }, cl: s.cl, plan: s.plan };
+    else aviso = { tpl: "", v: {}, biz: s.biz, que: suya ? { es: `saltó la visita del ${diaMes(salta).es}`, en: `skipped the visit on ${diaMes(salta).en}` } : { es: "saltó la próxima visita", en: "skipped the next visit" }, cl: s.cl, plan: s.plan };
     return { ok: true };
   });
   if (r.ok) await avisarPerdonadas(perd);
@@ -1123,11 +1153,12 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
       if (a) await terminarCobroPlan(a);
     } catch (e) { console.error(`[planes] cerrar el cobro en camino del plan ${numero} tras «${que}»: lo retoma el barrido`, e); }
   }
-  return r.ok && dinero ? { ...r, dinero } : r;
+  return r.ok ? { ...r, ...(dinero ? { dinero } : {}), ...(dicho ? { dicho } : {}) } : r;
 }
 
 /* ── Lo que ve la persona ── */
 export type PlanVista = {
+  vuelve: string | null; // en pausa de un mes: la visita con la que vuelve (HOG-7)
   numero: string; st: "active" | "paused" | "cancelled"; negocio: { id: string; nombre: string; telefono: string | null; foto: string | null; quien: string | null };
   svc: Bi; precio: number; inc: Bi[]; dow: number; nth: number; win: number; meses: number[] | null; casa: string | null; nota: string | null; acceso: string | null;
   proximas: { fecha: string; cita: string | null; m?: number; repone?: boolean }[]; cobros: { seq: number; monto: number; at: string }[]; proxCobro: string | null; fallos: number; reintento: string | null;
@@ -1149,7 +1180,7 @@ export type PlanVista = {
 export async function planVista(userId: string, numero: string): Promise<PlanVista | null> {
   if (!NUM.test(numero)) return null;
   await barrerPlanes({ numero });
-  const p = (await db().query<Omit<PlanVista, "proximas" | "cobros" | "parado"> & { next: string | null; tz: string }>(
+  const p = (await db().query<Omit<PlanVista, "proximas" | "cobros" | "parado" | "vuelve"> & { next: string | null; tz: string; pausaMes: boolean }>(
     `select o.number as numero, s.status as st, jsonb_build_object('id', b.id, 'nombre', b.name, 'telefono', b.phone, 'foto', b.logo_url,
               'quien', (select display_name from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active' limit 1)) as negocio,
             i.name as svc, s.price_cents as precio, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, s.dow, s.nth, s.window_m as win, s.visit_months as meses, o.details#>>'{casa,dir}' as casa,
@@ -1160,7 +1191,7 @@ export async function planVista(userId: string, numero: string): Promise<PlanVis
             (select jsonb_build_object('pi', pa.pi, 'min', greatest(1, ceil(extract(epoch from pa.expires_at - now()) / 60))::int, 'monto', pa.amount_cents) from payment_actions pa
               where pa.operation_id = s.operation_id and pa.kind = 'plan' and pa.status = 'pendiente' and pa.expires_at > now() order by pa.created_at desc limit 1) as banco,
             coalesce((select q.last_error = 'plan_sin_verificar' from offsession_charges q where q.kind = 'plan' and q.ref_id = s.id::text and q.status = 'failed' order by q.id desc limit 1), false) as "sinVerificar",
-            s.status = 'paused' and s.account_wait_at is not null as espera, case when s.status = 'paused' then s.pause_reason end as razon
+            s.status = 'paused' and s.paused_until is not null as "pausaMes", s.status = 'paused' and s.account_wait_at is not null as espera, case when s.status = 'paused' then s.pause_reason end as razon
        from plan_subscriptions s join operations o on o.id = s.operation_id join businesses b on b.id = s.business_id join items i on i.id = s.item_id join cities ci on ci.id = s.city_id
       where s.user_id = $1 and o.number = $2`, [userId, numero])).rows[0];
   if (!p) return null;
@@ -1173,16 +1204,16 @@ export async function planVista(userId: string, numero: string): Promise<PlanVis
     const V = (await db().query<{ fecha: string; cita: string; m: number; repone: boolean; viva: boolean }>(
       `select (scheduled_at at time zone $2)::date::text as fecha, number as cita, (extract(hour from scheduled_at at time zone $2) * 60 + extract(minute from scheduled_at at time zone $2))::int as m, details ? 'repone' as repone, status = 'confirmed' and scheduled_at > now() as viva
          from operations where kind = 'appointment' and details->>'plan' = $1 and (scheduled_at at time zone $2)::date >= (now() at time zone $2)::date
-          and (status in ('confirmed', 'done') or status = 'cancelled' and cancel_reason in ('negocio', 'no_llego')) order by scheduled_at limit 24`, [numero, p.tz])).rows;
+          and (status in ('confirmed', 'done') or status = 'cancelled' and cancel_reason in ('negocio', 'no_llego', 'lic_vencida')) order by scheduled_at limit 24`, [numero, p.tz])).rows;
     for (const v of V) if (v.viva) proximas.push({ fecha: v.fecha, cita: v.cita, m: v.m, repone: v.repone });
-    let f = p.st === "paused" ? null : p.next;
+    let f = p.st === "paused" && !p.pausaMes ? null : p.next; // HOG-7 · en pausa de un mes vuelve en su próxima visita, no en la que se acaba de quitar
     if (!f && p.st === "paused") f = siguienteVisita(addD(hoyEn(), 0), p.dow, p.nth, p.meses);
     for (let k = 0; f && k < 5; k++) { if (!V.some((v) => v.fecha === f)) proximas.push({ fecha: f, cita: null }); f = siguienteVisita(f, p.dow, p.nth, p.meses); }
     proximas.sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : (a.m ?? 0) - (b.m ?? 0))).splice(4);
   }
   const cobros = (await qAcceso<{ seq: number; monto: number; at: string }>({ usuario: userId }, `select seq, amount_cents as monto, captured_at::text as at from payments py join operations o on o.id = py.operation_id where o.number = $1 and py.kind = 'plan' and py.status in ('captured', 'partially_refunded') order by seq desc limit 12`, [numero])).rows;
-  const { next: _n, tz: _t, ...rest } = p;
-  return { ...rest, parado: p.razon ? PLAN_PARADO[p.razon] : null, proximas, cobros };
+  const { next: vuelve, tz: _t, pausaMes, ...rest } = p;
+  return { ...rest, vuelve: pausaMes ? vuelve : null, parado: p.razon ? PLAN_PARADO[p.razon] : null, proximas, cobros };
 }
 
 /* ── El panel: los planes del negocio (próxima visita de cada uno) ── */

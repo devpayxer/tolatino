@@ -1,3 +1,4 @@
+import { conBusqueda } from "@/lib/busqueda";
 import { requerir } from "@/lib/admin";
 import { leerFiltros, listaNegocios, POR_PAGINA } from "@/lib/admin-negocios";
 import { Negocios } from "../Negocios";
@@ -13,19 +14,22 @@ const CATS_EN: Record<string, string> = { "NEG-FOOD": "Food", "NEG-BELL": "Beaut
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await requerir("neg", "ver");
-  const sp = await searchParams;
+  const sp = conBusqueda("/admin/negocios", await searchParams, s.id);
   const f = leerFiltros(sp);
   // 9n-8 · Vistas del prototipo (secNeg): Lista · Posibles duplicados · Reclamos. Cada vista lee solo lo suyo.
-  const vista = sp.vista === "dup" || sp.vista === "rec" || sp.vista === "cx" ? sp.vista : "lista";
-  const D = await import("@/lib/admin-negocios-dup");
-  const [r, n, dup, rec, cx, ncx] = await Promise.all([
+  const vista = sp.vista === "dup" || sp.vista === "rec" || sp.vista === "cx" || sp.vista === "px" ? sp.vista : "lista";
+  const D = await import("@/lib/admin-negocios-dup"), P = await import("@/lib/admin-precios");
+  const [r, n, dup, rec, cx, ncx, px, hx, npx] = await Promise.all([
     listaNegocios(s, vista === "lista" ? f : { ...f, cur: null, ant: [] }),
     D.cuentasVistas(s),
     vista === "dup" ? D.paresDup(s, { cur: sp.cur ?? null }) : null,
     vista === "rec" ? D.vistaReclamos(s, sp.cur ?? null) : null,
     vista === "cx" ? D.vistaCancelaciones(s, sp.cur ?? null) : null, // BX · cancelaciones de pedidos aceptados, la tasa más alta primero
     D.cuentaCancelaciones(s),
+    vista === "px" && !sp.item ? P.vistaPrecios(s, sp.cur ?? null) : null, // precios que cambiaron diez veces o más; ?item= el historial de uno
+    vista === "px" && sp.item ? P.historialPrecio(s, sp.item) : null,
+    P.cuentaPrecios(s),
   ]);
-  return <Negocios vista={vista} cuentas={{ ...n, cx: ncx }} dup={dup} rec={rec} cx={cx} filas={r.filas} siguiente={r.siguiente} total={r.total} porCat={r.porCat} cab={r.cab} f={f} cats={(await idioma()) === "en" ? CATS.map((c) => ({ id: c.id, s: CATS_EN[c.id] ?? c.s })) : CATS} porPagina={POR_PAGINA}
+  return <Negocios vista={vista} cuentas={{ ...n, cx: ncx, px: npx }} px={px} hx={hx} item={vista === "px" ? sp.item ?? null : null} dup={dup} rec={rec} cx={cx} filas={r.filas} siguiente={r.siguiente} total={r.total} porCat={r.porCat} cab={r.cab} f={f} cats={(await idioma()) === "en" ? CATS.map((c) => ({ id: c.id, s: CATS_EN[c.id] ?? c.s })) : CATS} porPagina={POR_PAGINA}
     puedeExportar={s.puede("neg", "exportar")} puedeEditar={s.puede("neg", "editar")} />;
 }

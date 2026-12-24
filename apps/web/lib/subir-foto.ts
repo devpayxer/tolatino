@@ -52,6 +52,8 @@ function avisoDeEstado(j: Resp): Resp {
 export const subirFotoPrivada = (file: File): Promise<Subida> => mandar("/api/ayuda/foto", file);
 /* 9n · La foto de la entrega (privada; solo el repartidor asignado a un delivery activo): /api/repartidor/foto?numero=… devuelve el id. */
 export const subirFotoEntrega = (numero: string, file: File): Promise<Subida> => mandar(`/api/repartidor/foto?numero=${encodeURIComponent(numero)}`, file);
+/* C-6 · Una foto de la carta del negocio, para leerla (privada; nunca va a su galería): devuelve el id que se manda a leer. */
+export const subirFotoCarta = (negocio: string, file: File): Promise<Subida> => mandar(`/api/panel/carta?negocio=${encodeURIComponent(negocio)}`, file);
 /* 9w-7 · La foto de un viaje (Envío o Mandao: al recoger, en la puerta, al devolver): /api/repartidor/foto?viaje=… (privada, del tramo en curso del repartidor). */
 export const subirFotoViaje = (viaje: string, file: File): Promise<Subida> => mandar(`/api/repartidor/foto?viaje=${encodeURIComponent(viaje)}`, file);
 /* AJ · destino «privado»: la foto va solo a un negocio o al equipo (solicitud, cita, estimado, viaje, la balanza o el daño de una renta…), no a una

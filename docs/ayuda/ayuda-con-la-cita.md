@@ -1,7 +1,7 @@
 # Ayuda con la cita · Appointment help
 
 _Pantallas: la cita (`/cita/{n}`, botón **Ayuda con la cita** y aviso de la solicitud), `/cita/{n}/ayuda` (APP-NEG-CITA-AYUDA y su estado), Panel ›
-Hoy («Ayuda con citas · responde en 24 h») y el detalle de la cita, Super Admin › Colas › **Ayuda con pedidos y citas** y Super Admin › Transacciones
+Hoy («Ayuda que espera tu respuesta») y el detalle de la cita, Super Admin › Colas › **Ayuda con pedidos y citas** y Super Admin › Transacciones
 › **Citas**. Versión: 21 nov 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
@@ -13,12 +13,12 @@ Hoy («Ayuda con citas · responde en 24 h») y el detalle de la cita, Super Adm
   depósito* u *Otra cosa*; cuenta qué pasó (15 letras o más), agrega fotos (obligatorias si es un cobro o si no quedó como
   lo pidió; hasta 4) y dice qué quiere: **que se lo arreglen sin cargo** (otra cita), **que le devuelvan** (con el monto,
   opcional, si es un cobro) o **solo avisar**.
-- **El negocio** responde en 24 horas desde Hoy o el detalle de la cita: **Tiene razón** (acepta), **Proponer otra cosa**
+- **El negocio** responde en 24 horas (o más si estaba cerrado) desde Hoy o el detalle de la cita: **Tiene razón** (acepta), **Proponer otra cosa**
   (un monto a devolver) o **No puedo**, siempre con un mensaje que la persona lee.
 - **El dinero:** lo único que se pagó en la app es el **depósito**. Lo que vuelve a la tarjeta sale de ahí (hasta lo que
   queda del depósito); lo pagado en el local se arregla en el local. Si el negocio acepta una devolución, se hace al
   momento; si propone un monto, se devuelve cuando la persona lo acepta. Devolver dinero solo lo puede el dueño (Cobros).
-- **To'Latino** revisa en 48 horas si el negocio no respondió en 24 horas o si la persona no está de acuerdo («Pedir
+- **To'Latino** revisa en 48 horas si el negocio no respondió en su plazo o si la persona no está de acuerdo («Pedir
   revisión a To'Latino»). Resuelve con un mensaje y, si hace falta, devuelve el depósito a la tarjeta (solo quien aprueba
   dinero en Transacciones).
 - **Transacciones › Citas** muestra cada cita con su servicio, total, depósito, estado del cobro, lo devuelto y la
@@ -39,7 +39,8 @@ Hoy («Ayuda con citas · responde en 24 h») y el detalle de la cita, Super Adm
 | El negocio acepta una devolución sin depósito pagado | Se arregla en el local; la persona lo ve así. |
 | El negocio propone más que el depósito | No deja: «A su tarjeta puedes devolver hasta $X (el depósito)». |
 | Responde alguien del equipo sin permiso de Cobros y hay que devolver | «Solo el dueño puede devolver dinero.» |
-| Pasan 24 h sin respuesta | Pasa a To'Latino (cola Ayuda con pedidos y citas) y la persona lo ve. |
+| El negocio está cerrado cuando pides ayuda | Su plazo son 24 horas y, si en ese tiempo no abrió al menos 4, sigue hasta que las tenga abiertas, con un máximo de 7 días. La solicitud dice hasta cuándo. Si cambia su horario después, el plazo no se mueve. |
+| Pasa el plazo del negocio sin respuesta | Pasa a To'Latino (cola Ayuda con pedidos y citas) y la persona lo ve. |
 | Stripe no puede devolver nada | La respuesta no se guarda; se puede intentar de nuevo (lo que ya se devolvió de esa solicitud no sale otra vez). |
 | Stripe devuelve una parte y otra no (el depósito y el estimado van en cobros distintos) | La respuesta se queda (no se vuelve a abrir: ya salió dinero). La persona ve lo que de verdad le devolvimos (lo que salió y lo que va en camino); el negocio lee cuánto salió y cuánto no, y lo que falta lo arregla en el local. |
 | Stripe no contesta al devolver | La respuesta se queda y la devolución va **en camino**: se termina sola en unos minutos y la solicitud suma lo devuelto una vez. No la repitas. |
@@ -63,12 +64,12 @@ con la cita.
   *Something else*; tell what happened (15 characters or more), add photos (required if it is a charge or if it did not turn out as asked; up to 4) and say
   what you want: **that they fix it at no charge** (another appointment), **that they refund you** (with the amount, optional, if it is a charge) or **just
   let them know**.
-- **The business** replies within 24 hours from Today or the appointment detail: **You are right** (accepts), **Propose something else** (an amount to
+- **The business** replies within 24 hours (or longer if it was closed) from Today or the appointment detail: **You are right** (accepts), **Propose something else** (an amount to
   refund) or **I can't**, always with a message the client reads.
 - **The money:** the only thing paid in the app is the **deposit**. What goes back to the card comes from there (up to what is left of the deposit); what was
   paid at the business is settled at the business. If the business accepts a refund, it is made right away; if it proposes an amount, it is refunded when the
   client accepts it. Only the owner can refund money (Charges).
-- **To'Latino** reviews within 48 hours if the business did not reply within 24 hours or if the client disagrees («Ask To'Latino to review»). It resolves with
+- **To'Latino** reviews within 48 hours if the business did not reply in time or if the client disagrees («Ask To'Latino to review»). It resolves with
   a message and, if needed, refunds the deposit to the card (only whoever approves money in Transactions).
 - **Transactions › Appointments** shows each appointment with its service, total, deposit, charge status, what was refunded and To'Latino's commission (8 % on
   the deposit).
@@ -88,7 +89,8 @@ con la cita.
 | The business accepts a refund with no deposit paid | It is settled at the business; the client sees it that way. |
 | The business proposes more than the deposit | It will not let it: «You can refund up to $X (the deposit) to their card». |
 | Someone on the team without Charges permission replies and a refund is needed | «Only the owner can refund money.» |
-| 24 h pass with no reply | It goes to To'Latino (Order and appointment help queue) and the client sees it. |
+| The business is closed when you ask for help | It has 24 hours and, if it was not open for at least 4 of them, the time runs until it has been, up to 7 days. The request says until when. If it changes its hours later, the deadline does not move. |
+| The business's deadline passes with no reply | It goes to To'Latino (Order and appointment help queue) and the client sees it. |
 | Stripe cannot refund anything | The reply is not saved; you can try again (what was already refunded for that request does not go out again). |
 | Stripe refunds one part and not another (the deposit and the estimate are separate charges) | The reply stays (it is not reopened: money already went out). The client sees what was really refunded (what went out and what is on its way); the business reads how much went out and how much did not, and settles the rest at the shop. |
 | Stripe does not answer a refund | The reply stays and the refund is **on its way**: it finishes by itself in a few minutes and the request adds what was refunded once. Do not repeat it. |

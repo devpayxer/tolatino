@@ -4,7 +4,6 @@ import { sinOferta } from "../admin-catalogo";
 import { db, tx } from "../db";
 import { bien, mal, type Modo, type Res } from "./comun";
 import { diaDeApertura, diaReal, NO_EXISTE } from "../fecha-real";
-import { hoyEn } from "../fecha-local";
 
 /* 9h · Super Admin › Crecimiento (ADM-MKT; prototipo secMkt): las cifras de arriba, la Semilla (recomendaciones de vecinos, búsquedas sin oferta, semillas
    creadas) y la Lista de espera de la landing (por ciudad, código postal, negocios apartados por tipo y «Pide tu ciudad»). La lista NO muestra teléfonos ni
@@ -21,7 +20,7 @@ export async function resumen(s: Staff, ciudad: string | null) {
             (select count(*)::int from promo_codes k where k.kind = 'promotor' and k.retired_at is null and ${scope("k.city_id")} and ($2::text is null or k.city_id = $2)) as promotores,
             (select count(*)::int from featured f where f.retired_at is null and f.to_at > now() and f.mode = 'fijar' and ${scope("f.city_id")} and ($2::text is null or f.city_id = $2)) as fijados,
             (select coalesce(sum(d.n), 0)::int from link_scan_days d join short_links l on l.code = d.code
-              where d.dia > (now() at time zone 'America/New_York')::date - 30 and ${scope("l.city_id")} and ($2::text is null or l.city_id = $2)) as escaneos`, [s.cities, ciudad])).rows[0]!;
+              where d.dia > hoy_en_ciudad(l.city_id) - 30 and ${scope("l.city_id")} and ($2::text is null or l.city_id = $2)) as escaneos`, [s.cities, ciudad])).rows[0]!;
   return r;
 }
 
@@ -81,7 +80,9 @@ export async function ponerFechaLanding(s: Staff, visible: boolean, fecha: strin
   if (f && !/^\d{4}-\d{2}-\d{2}$/.test(f)) return mal("La fecha va como AAAA-MM-DD.", "The date goes as YYYY-MM-DD.");
   if (f && !diaReal(f)) return mal(NO_EXISTE.es, NO_EXISTE.en);
   // ADM-33 · Lo que se publica no puede haber pasado (ocultarla sí se puede, con la fecha que tenga).
-  if (visible && f && f < hoyEn()) return mal("Esa fecha ya pasó: la landing solo anuncia un día que todavía no llega.", "That date has passed: the landing only announces a day still to come.");
+  // Una sola fecha para todas las ciudades: ya pasó cuando pasó en la última en llegar a la medianoche (la más al oeste).
+  const hoy = visible && f ? (await db().query<{ d: string }>(`select min((now() at time zone timezone)::date)::text as d from cities`)).rows[0]!.d : "";
+  if (visible && f && f < hoy) return mal("Esa fecha ya pasó: la landing solo anuncia un día que todavía no llega.", "That date has passed: the landing only announces a day still to come.");
   if (visible && !f) return mal("Para mostrarla, escribe la fecha.", "To show it, write the date.");
   if (m.length < 3) return mal("Escribe el motivo.", "Write the reason.");
   return tx(async (c) => {

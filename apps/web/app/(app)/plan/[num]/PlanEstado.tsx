@@ -30,11 +30,12 @@ export function PlanEstado({ p, es, pago, franja, bajo = false }: { p: PlanVista
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []);
   const fL = (f: string) => { const d = new Date(`${f}T12:00:00Z`); return es ? `${DL(es)[d.getUTCDay()]} ${d.getUTCDate()} ${MO(es)[d.getUTCMonth()]}` : `${DL(es)[d.getUTCDay()]}, ${MO(es)[d.getUTCMonth()]} ${d.getUTCDate()}`; };
   const win = `${hL(p.win)}–${hL(p.win + 120)}`, nx = p.proximas[0]?.fecha ?? null, nxM = p.proximas[0]?.m ?? p.win, nxWin = `${hL(nxM)}–${hL(nxM + 120)}`; // la hora de ESA visita: pudo cambiarla
+  const enPie = p.vuelve ? p.proximas.find((v) => v.cita)?.fecha ?? null : null; // HOG-6 · en pausa solo queda en pie la que ya se pagó
   const hacer = async (que: "saltar" | "pausar" | "reanudar" | "cancelar" | "tarjeta", ok: string, pm?: string) => {
     if (ocupado) return; setOcupado(true); setError(null);
     const r = await conRed(() => planAccion(p.numero, que, pm));
     setOcupado(false); setConfirmar(false);
-    if (r.ok) { const din = "dinero" in r ? r.dinero : undefined; setFlash(din ? `${ok}. ${es ? din.es : din.en}` : ok); setTimeout(() => setFlash(null), din ? 9000 : 3200); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
+    if (r.ok) { const din = "dinero" in r ? r.dinero : undefined; const dicho = "dicho" in r ? r.dicho : undefined; setFlash(dicho ? (es ? dicho.es : dicho.en) : din ? `${ok}. ${es ? din.es : din.en}` : ok); setTimeout(() => setFlash(null), din || dicho ? 9000 : 3200); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
   };
   const banco = p.st === "paused" && !p.espera && p.fallos >= 3;
   // 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · El cobro del mes esperando que lo confirmes con tu banco: «Confirmar con mi banco»
@@ -49,8 +50,8 @@ export function PlanEstado({ p, es, pago, franja, bajo = false }: { p: PlanVista
     paused: p.espera ? ["clock", "bg-pro/20", "var(--tl-pro-ink)", E2("EN ESPERA", "ON HOLD"), E2("El negocio todavía no puede cobrar tu plan", "The business cannot charge your plan yet"),
       E2(`${p.negocio.nombre} no ha conectado su cuenta para recibir pagos en la app. No se cobró nada y no hay visitas mientras tanto. No tienes que hacer nada: el plan sigue solo cuando la conecte y te avisamos.`, `${p.negocio.nombre} has not connected its account to receive payments in the app. Nothing was charged and there are no visits meanwhile. You do not need to do anything: the plan continues by itself once they connect it and we will let you know.`)]
       : p.parado ? ["clock", "bg-pro/20", "var(--tl-pro-ink)", E2("EN PAUSA", "PAUSED"), nx ? `${E2("Visita ya pagada: ", "Visit already paid: ")}${fL(nx)}` : E2("Tu plan está en pausa", "Your plan is paused"), E2(p.parado.es, p.parado.en)]
-      : ["clock", "bg-pro/20", "var(--tl-pro-ink)", E2("EN PAUSA", "PAUSED"), banco ? (p.sinTarjeta ? E2("Sin tarjeta: elige una", "No card: choose one") : p.sinVerificar ? E2("El cobro no se confirmó con tu banco", "The charge was not confirmed with your bank") : E2("Tu banco rechazó el cobro", "Your bank declined the charge")) : nx ? `${E2("Vuelve el ", "Resumes ")}${fL(nx)}` : "",
-      banco ? E2("Cambia la tarjeta y el plan sigue. Mientras, no hay visitas ni cobros.", "Change the card and the plan continues. Meanwhile, no visits or charges.") : E2("Este mes no se cobra ni hay visita.", "No charge and no visit this month.")],
+      : ["clock", "bg-pro/20", "var(--tl-pro-ink)", E2("EN PAUSA", "PAUSED"), banco ? (p.sinTarjeta ? E2("Sin tarjeta: elige una", "No card: choose one") : p.sinVerificar ? E2("El cobro no se confirmó con tu banco", "The charge was not confirmed with your bank") : E2("Tu banco rechazó el cobro", "Your bank declined the charge")) : p.vuelve ?? nx ? `${E2("Vuelve el ", "Resumes ")}${fL((p.vuelve ?? nx)!)}` : "",
+      banco ? E2("Cambia la tarjeta y el plan sigue. Mientras, no hay visitas ni cobros.", "Change the card and the plan continues. Meanwhile, no visits or charges.") : enPie ? E2(`Tu visita del ${fL(enPie)} ya está pagada y sigue en pie. Después no hay visita ni cobro hasta que vuelva.`, `Your visit on ${fL(enPie)} is already paid for and still stands. After that, no visit or charge until it resumes.`) : E2("Este mes no se cobra ni hay visita.", "No charge and no visit this month.")],
     cancelled: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADO", "CANCELLED"), E2("Ya no tienes este plan", "You no longer have this plan"), `${E2("No se cobra el mes siguiente.", "Next month is not charged.")}${p.cobros.length ? E2(` Cobrado en total: ${dinero(p.cobros.reduce((n, c) => n + c.monto, 0))}.`, ` Total charged: ${dinero(p.cobros.reduce((n, c) => n + c.monto, 0))}.`) : ""}`],
   };
   const h = H[p.st];

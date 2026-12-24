@@ -133,7 +133,7 @@ export async function pedidosAjustes(id: string, p: { prep: number; sched: boole
   // La tarjeta pide la cuenta de cobro activa (Cobros); sin ella, cada forma de entrega necesita su efectivo.
   if (p.card && !e.cargos) return no("Para cobrar con tarjeta, conecta tu cuenta en Cobros.", "To take cards, connect your account in Payouts.");
   const card = !!p.card && e.cargos;
-  if (e.pickup && !p.cashP && !card) return no("Para guardar falta: cómo te pagan en pickup.", "To save, add: how they pay for pickup.");
+  if (e.pickup && !p.cashP && !card) return no("Para guardar falta: cómo te pagan al recoger.", "To save, add: how they pay for pickup.");
   if (e.delivery && !cashD && !card) return no("Para guardar falta: cómo te pagan en delivery.", "To save, add: how they pay for delivery.");
   const si = (v: boolean | undefined) => (v === undefined ? null : v ? "Sí" : "No");
   await tx(async (c) => {

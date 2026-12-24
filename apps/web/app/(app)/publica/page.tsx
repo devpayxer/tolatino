@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { yo } from "@/lib/cuenta";
 import { SIN_ABOGADO } from "@/lib/catalogo-sub";
 import { db } from "@/lib/db";
@@ -11,9 +10,10 @@ import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
 import { Publica } from "./Publica";
 import { loQueSigue } from "@/lib/onb/alta-auto";
 import { siguePermiso } from "@/lib/onb/alta-catalogo";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Publica tu negocio · To'Latino" };
+export const generateMetadata = titulo("Publica tu negocio · To'Latino", "List your business · To'Latino");
 
 /* ONB-NEG-* · Publica tu negocio v2 (diseño «Publica tu negocio v2»). ?paso=A1…F1|H1. */
 export default async function Page() {

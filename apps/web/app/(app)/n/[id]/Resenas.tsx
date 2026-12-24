@@ -30,7 +30,7 @@ export function revWhen(d: number, es: boolean) {
   return es ? `HACE ${Math.floor(d / 30)} MESES` : `${Math.floor(d / 30)} MONTHS AGO`;
 }
 const SRC: Record<Tarjeta["src"], [string, string, string]> = {
-  dl: ["VERIFICADA · DELIVERY", "VERIFIED · DELIVERY", "signal"], pk: ["VERIFICADA · PICKUP", "VERIFIED · PICKUP", "signal"],
+  dl: ["VERIFICADA · DELIVERY", "VERIFIED · DELIVERY", "signal"], pk: ["VERIFICADA · PARA RECOGER", "VERIFIED · PICKUP", "signal"],
   rsv: ["VERIFICADA · RESERVÓ", "VERIFIED · BOOKED", "signal"], cita: ["VERIFICADA · CON CITA", "VERIFIED · BOOKED", "signal"], vis: ["VISITANTE", "VISITOR", "neutral"],
 };
 
@@ -86,13 +86,11 @@ function hechos(c: Tarjeta, es: boolean) {
     if (A.trato != null && A.trato !== 0) add(A.trato === 1, "bubble", A.trato === 1 ? E2("Con respeto", "With respect") : E2("Mal trato", "Treated badly"));
     return f.slice(0, 6);
   }
-  // Doctores y Profesionales (4m): seguro aceptado, idioma, espera, explicación, cobro, lo que podía por ley, fecha, trato.
-  if (["lengua", "explico", "cobro", "ley", "fecha", "seguro"].some((k) => k in A) || F.seg != null || F.hired != null) {
+  // Doctores y Profesionales (4m): idioma, espera, explicación, cobro, lo que podía por ley, fecha, trato.
+  if (c.sp) {
     const add = (ok: boolean | null, icon: string, label: string) => f.push({ icon, label, color: ok === null ? NEUTRO : ok ? BIEN : MAL });
-    if (F.seg) add(!!F.segOk, "shield", F.segOk ? E2("Aceptaron su seguro", "Took their insurance") : E2("No aceptaron su seguro · avisaron antes", "Did not take their insurance · told them first"));
-    else if (A.seguro) add(A.seguro === "sin" ? null : A.seguro === "si", "shield", A.seguro === "si" ? E2("Aceptaron su seguro", "Took their insurance") : A.seguro === "no" ? E2("No aceptaron su seguro", "Did not take their insurance") : E2("Fue sin seguro", "Went uninsured"));
-    if (F.hired != null && F.tot != null && F.hired) add(true, "dollar", E2(`Total por escrito: $${Math.round(F.tot / 100).toLocaleString("en-US")}`, `Written total: $${Math.round(F.tot / 100).toLocaleString("en-US")}`));
-    if (A.lengua) add(A.lengua === "no" ? false : true, "bubble", A.lengua === "es" ? ("ley" in A || "fecha" in A || F.hired != null ? E2("Lo atendieron en español", "Served in Spanish") : E2("El médico habló español", "The doctor spoke Spanish")) : A.lengua === "int" ? E2("Con intérprete", "With an interpreter") : E2("No lo entendieron", "Not understood"));
+    // Seguridad · S-36 · Ni el seguro ni lo que costó salen junto al nombre: el servidor no los manda (lib/resenas-filtro.ts publicable).
+    if (A.lengua) add(A.lengua === "no" ? false : true, "bubble", A.lengua === "es" ? (c.sp === "pro" ? E2("Lo atendieron en español", "Served in Spanish") : E2("El médico habló español", "The doctor spoke Spanish")) : A.lengua === "int" ? E2("Con intérprete", "With an interpreter") : E2("No lo entendieron", "Not understood"));
     if (A.wait) add(A.wait === "a" ? true : A.wait === "c" ? false : null, "clock", { a: E2("Lo atendieron a la hora", "Seen on time"), b: E2("Esperó hasta 30 min", "Waited up to 30 min"), c: E2("Esperó más de 30 min", "Waited over 30 min") }[A.wait]);
     if (A.explico != null && A.explico !== 0) add(A.explico === 1, "check", A.explico === 1 ? E2("Le explicaron todo", "Explained everything") : E2("No le explicaron", "Did not explain"));
     if (A.cobro != null) add(A.cobro === 1, "dollar", A.cobro === 1 ? E2("Cobraron lo que dijeron", "Charged what they said") : E2("Cobraron algo que no dijeron", "Charged something not mentioned"));
@@ -210,7 +208,7 @@ function Cifras({ v, size }: { v: CtlResenas; size: number }) {
       <span className="font-display font-extrabold leading-none tracking-[-0.05em]" style={{ fontSize: size }}>{r.avg?.toFixed(1)}</span>
       <div>
         <div className="text-[14px] font-bold leading-none tracking-[1.5px]"><span className="text-[var(--tl-pro)]">{"★★★★★".slice(0, s)}</span><span className="text-ink/[.16]">{"★★★★★".slice(s)}</span></div>
-        <div className="mt-[7px] font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{r.n} {es ? "RESEÑAS" : "REVIEWS"}</div>
+        <div className="mt-[7px] font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{r.n} {r.n === 1 ? (es ? "RESEÑA" : "REVIEW") : es ? "RESEÑAS" : "REVIEWS"}</div>
       </div>
     </div>
   );
@@ -324,7 +322,7 @@ function Pocas({ v }: { v: CtlResenas }) {
     <div className="flex items-center gap-3.5 rounded-[18px] bg-paper px-4 py-3.5">
       <span className="flex-none font-display text-[34px] font-extrabold leading-none tracking-[-0.05em]">{r.n}</span>
       <div className="min-w-0">
-        <div className="text-[13.5px] font-bold leading-[1.3]">{r.n}{es ? " reseñas en To'Latino" : " reviews on To'Latino"}</div>
+        <div className="text-[13.5px] font-bold leading-[1.3]">{r.n}{r.n === 1 ? (es ? " reseña en To'Latino" : " review on To'Latino") : es ? " reseñas en To'Latino" : " reviews on To'Latino"}</div>
         <div className="mt-[3px] text-[12px] font-medium leading-[1.45] text-ink/60">{es ? "Con menos de 5 reseñas no mostramos promedio." : "With fewer than 5 reviews we show no average."}</div>
       </div>
     </div>
@@ -370,7 +368,7 @@ export function ResResumen({ v, desk, onAll }: { v: CtlResenas; desk: boolean; o
   const titulo = (
     <div className="flex items-baseline justify-between gap-3 lg:items-end lg:gap-5">
       <h2 className="font-display text-[18px] font-extrabold leading-[1.1] tracking-[-0.03em] lg:text-[24px] lg:tracking-[-0.035em]">{es ? "Lo que dicen los vecinos" : "What neighbors say"}</h2>
-      {onAll && r.n > 0 && <button type="button" onClick={onAll} className="inline-flex min-h-11 flex-none items-center text-[12.5px] font-bold text-action lg:text-[13.5px]">{es ? `Ver las ${r.n}` : `See all ${r.n}`}{desk ? " →" : ""}</button>}
+      {onAll && r.n > 0 && <button type="button" onClick={onAll} className="inline-flex min-h-11 flex-none items-center text-[12.5px] font-bold text-action lg:text-[13.5px]">{r.n === 1 ? (es ? "Ver la reseña" : "See the review") : es ? `Ver las ${r.n}` : `See all ${r.n}`}{desk ? " →" : ""}</button>}
     </div>
   );
   const ricas = rich && (
@@ -466,7 +464,7 @@ export function ResTab({ v, desk, onMenu }: { v: CtlResenas; desk: boolean; onMe
       <div className="flex items-end gap-3">
         <span className="font-display text-[52px] font-extrabold leading-none tracking-[-0.05em]">{r.avg?.toFixed(1)}</span>
         <div className="pb-[5px]"><span className="whitespace-nowrap text-[14px] font-bold leading-none tracking-[1.5px]"><span className="text-[var(--tl-pro)]">{"★★★★★".slice(0, s)}</span><span className="text-ink/[.16]">{"★★★★★".slice(s)}</span></span>
-          <div className="mt-1.5 font-mono text-[10px] font-semibold tracking-[0.06em] text-ink/60">{r.n} {E2("RESEÑAS", "REVIEWS")}</div></div>
+          <div className="mt-1.5 font-mono text-[10px] font-semibold tracking-[0.06em] text-ink/60">{r.n} {r.n === 1 ? E2("RESEÑA", "REVIEW") : E2("RESEÑAS", "REVIEWS")}</div></div>
       </div>
       <div className="mt-3"><Verif v={v} /></div>
     </div>
@@ -475,7 +473,7 @@ export function ResTab({ v, desk, onMenu }: { v: CtlResenas; desk: boolean; onMe
       <div className="flex-none">
         <div className="font-display text-[44px] font-extrabold leading-none tracking-[-0.05em]">{r.avg?.toFixed(1)}</div>
         <div className="mt-[7px]"><span className="whitespace-nowrap text-[13px] font-bold leading-none tracking-[1.5px]"><span className="text-[var(--tl-pro)]">{"★★★★★".slice(0, s)}</span><span className="text-ink/[.16]">{"★★★★★".slice(s)}</span></span></div>
-        <div className="mt-[7px] font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{r.n} {E2("RESEÑAS", "REVIEWS")}</div>
+        <div className="mt-[7px] font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{r.n} {r.n === 1 ? E2("RESEÑA", "REVIEW") : E2("RESEÑAS", "REVIEWS")}</div>
       </div>
       {barras}
     </div>

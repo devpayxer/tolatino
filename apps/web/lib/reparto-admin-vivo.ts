@@ -1,4 +1,6 @@
 import "server-only";
+import { hayAcceso, ponerAcceso } from "./acceso-db";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
 import { PASOS_CANCELABLES, PASOS_EN_CAMINO } from "./reparto-comun";
@@ -122,6 +124,8 @@ export async function cancelarEnvioEquipo(s: Staff, numero: string, motivo: stri
     r = await tx(async (c) => {
       const L = (await c.query<{ id: string; s: string }>(`select l.id::text, l.status as s from delivery_legs l where l.operation_id = $1::bigint order by l.id for update`, [e.op])).rows;
       const enPie = L.filter((t) => !TERMINADO.has(t.s));
+      if (!(await hayAcceso(c))) await ponerAcceso(c, { equipo: s.id }); // Seguridad · S-65 · la llave tiene RLS
+      if (devolver) { const cb = await llaveCambiada(c, s.id, String(devolver), "cancelar_envio", String(numero)); if (cb) return no(cb.es, cb.en); } // Seguridad · S-65
       if (!enPie.length) return no("Ese envío ya terminó: no hay nada que cancelar.", "That delivery already ended: there is nothing to cancel.");
       if (enPie.some((t) => PASOS_EN_CAMINO.has(t.s))) return EN_CAMINO;
       if (enPie.some((t) => !PASOS_CANCELABLES.has(t.s))) return RECOGIDO;
@@ -145,6 +149,7 @@ export async function cancelarEnvioEquipo(s: Staff, numero: string, motivo: stri
       const antes = enPie.map((t) => PASO_ES[t.s] ?? "—");
       const conLlave = devolver ? { llave: String(devolver), devolver: usd(total) } : {};
       await auditar(c, { actor: s.id, action: "reparto.cancelar", targetKind: "operation", targetId: e.op, city: e.ciudad, before: { envio: String(numero), tramos: antes }, after: { tramos: ids, ...conLlave, cancelados: enPie.length }, reason: m });
+      if (devolver) await cerrarLlave(c, s.id, String(devolver), "cancelar_envio", String(numero), { numero: String(numero) }); // Seguridad · S-65
       return { ok: true as const, ids, antes, devs };
     });
   } catch (x) {
