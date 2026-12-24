@@ -35,8 +35,8 @@ const casos = [
   [G, 'sms_promo_cortado puede devolver null', M, '  return coalesce(v, false);', '  return v;', true],
   // (2) El único punto que corta.
   [G, 'enviarSms no pregunta el interruptor', S, '    if (await promoCortada(x.tpl ?? null)) return { id: null, estado: "sin_promo" };\n', '', true],
-  [G, 'enviarSms pregunta DESPUÉS de encolar', S, '    if (await promoCortada(x.tpl ?? null)) return { id: null, estado: "sin_promo" };\n    const cfg = await valores("sms_reintentos");',
-    '    const cfg = await valores("sms_reintentos");', true],
+  [G, 'enviarSms pregunta DESPUÉS de encolar', S, '    if (await promoCortada(x.tpl ?? null)) return { id: null, estado: "sin_promo" };\n    const baja = await hashEnBaja(huella(tel), x.origen);',
+    '    const baja = await hashEnBaja(huella(tel), x.origen);', true],
   [G, 'intentar manda lo de promoción que ya estaba en la cola', S, '  if (pr?.tpl && (await promoCortada(pr.tpl))) return cortarPromo(id);\n', '', true],
   [G, 'si la base no contesta, se corta TODO (también el código para entrar)', S, '  } catch { /* la base no contestó: decide la lista fija */ }\n  return promoFija(tpl);', '  } catch { return true; }\n  return true;', true],
   [G, 'si la base devuelve null, se corta todo', S, '    if (v === true || v === false) return v;', '    return v !== false;', true],
@@ -51,11 +51,11 @@ const casos = [
   [G, 'cortarPromo cierra sin su motivo', S, "error_code = 'promo_apagado'", "error_code = null", true],
   // (3) Cada enviarSms con su plantilla.
   [G, 'un SMS del Mandao sin su plantilla', MA, 'const sms = { tel, ciudad, tpl: "mandao_link", texto:', 'const sms = { tel, ciudad, texto:', true],
-  [G, 'el código para entrar sin su plantilla', CO, 'tpl: "cuenta_codigo", origen: { kind: "codigo" }', 'origen: { kind: "codigo" }', true],
+  [G, 'el código para entrar sin su plantilla', CO, 'tpl: "cuenta_codigo", origen: { kind: "codigo",', 'origen: { kind: "codigo",', true],
   [G, 'un SMS nuevo por fuera, sin plantilla', NV, 'import "server-only";', 'import "server-only";\nexport async function promoPorFuera(tel: string) { await (await import("./sms")).enviarSms({ tel, texto: "Oferta de hoy", origen: { kind: "telefono" } }); }', true],
   // (4) El aviso dice la verdad.
   [G, 'el aviso del SMS cortado dice «en modo pruebas»', A, '  const anotar = () => pruebas && !sinPromo', '  const anotar = () => pruebas', true],
-  [G, 'el estado sin_promo no llega al aviso', A, ', sin_promo: "sin_promo" };', ' };', true],
+  [G, 'el estado sin_promo no llega al aviso', A, ', sin_promo: "sin_promo", baja: "baja" };', ', baja: "baja" };', true],
   // (5) La campaña por SMS con una plantilla de la lista.
   [G, 'la campaña por SMS con otra plantilla', CC, 'sms: "mkt_campana_sms"', 'sms: "mkt_campana_texto"', true],
   // (6) Mi cuenta › Avisos.

@@ -1,6 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
-import { avisar } from "./avisos";
+import { avisarCom } from "./avisos-comunidad";
 import { db, tx } from "./db";
 import { insignias } from "./puntos";
 import { acreditar, avisarMonedas, saldo } from "./monedas";
@@ -107,14 +107,15 @@ export async function seguir(userId: string, target: string): Promise<Res<{ sigu
     return { ok: true as const, sigues: true, nuevo: (ins.rowCount ?? 0) > 0 };
   }).catch((e) => { if (/bloqueo|sí mismo/.test(String(e?.message))) return NO_ESTA(); throw e; });
   if (!r.ok) return r;
-  // Aviso a quien sigues (una vez cada 30 días por persona; nunca si te silenció).
+  // Aviso a quien sigues (una vez cada 30 días por persona; nunca con un bloqueo o un silencio en cualquier sentido: avisarCom).
   if ("nuevo" in r && r.nuevo) {
     const puede = (await db().query(
-      `select 1 from users u where u.id = $2 and not exists (select 1 from user_blocks b where b.user_id = $2 and b.target_user_id = $1 and b.removed_at is null)
+      `select 1 from users u where u.id = $2
           and not exists (select 1 from notifications n where n.user_id = $2 and n.tpl = 'com_follow' and n.actor_user_id = $1 and n.created_at > now() - interval '30 days')`, [userId, target])).rowCount;
     if (puede) {
       const yo = (await db().query<{ f: string | null; l: string | null }>(`select first_name as f, last_name as l from users where id = $1`, [userId])).rows[0];
-      await avisar(target, "com_follow", { nombre: corto(yo?.f ?? null, yo?.l ?? null) }, { href: `/comunidad/v/${userId}`, ref: ["user", userId], actor: userId });
+      const nombre = corto(yo?.f ?? null, yo?.l ?? null);
+      await avisarCom(target, "com_follow", userId, { nombre: { es: nombre, en: nombre }, grupo: null, texto: "", href: `/comunidad/v/${userId}`, ref: ["user", userId] });
     }
   }
   return { ok: true, sigues: true };

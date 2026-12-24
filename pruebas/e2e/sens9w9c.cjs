@@ -48,7 +48,7 @@ const adminDe = (B) => cargar('apps/web/lib/repartidor-admin.ts', { './db': B, '
       ok(!r2.ok && /acaba de ocupar/.test(r2.msg.es), `la de 40 no cabe: «${r2.ok ? 'ok' : r2.msg.es}»`);
       ok(quedan.length === 1 && quedan[0] === bien.hold, 'y la retención que tenía SIGUE guardada (la misma)');
 
-      const V = cargar('apps/web/lib/vecinos.ts', { './db': B, './avisos': {}, './puntos': {}, './monedas': {}, './comunidad-filtro': { revisarTexto: () => null }, './comunidad-comun': {},
+      const V = cargar('apps/web/lib/vecinos.ts', { './db': B, './avisos-comunidad': {}, './puntos': {}, './monedas': {}, './comunidad-filtro': { revisarTexto: () => null }, './comunidad-comun': {},
         './comunidad': { no: (es, en, campo) => ({ ok: false, msg: { es, en }, campo }) }, './direcciones': {}, './mensajes-vecinos': {} });
       const nueva = (await v1(`insert into users (phone, phone_verified_at, first_name, last_name, is_test) values ($1, now(), 'Nueva', 'Prueba', true) returning id::text`, [await tel.telNuevo((q, p) => v1(q, p))])).id;
       const otraZona = (await v1(`select id from zones where city_id <> 'hzl' order by zones.id limit 1`)).id;

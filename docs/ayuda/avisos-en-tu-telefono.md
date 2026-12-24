@@ -36,7 +36,7 @@ Versión: 11 nov 2026. Audiencia: vecino. Tema: cuenta._
 | Saliste de tu cuenta en un teléfono | Ese teléfono deja de recibir tus avisos al instante. |
 | Bloqueaste los avisos en el teléfono | Mi cuenta te dice dónde volver a permitirlos (en la app, «Abrir Ajustes»). |
 | «No están disponibles aquí» | El navegador no puede recibirlos (por ejemplo, sin conexión segura https, o el iPhone sin la web en la pantalla de inicio). Te llegan en la campana y por texto. |
-| Respondiste STOP al número de To'Latino | No te mandamos más textos. Los avisos push siguen si los tienes encendidos. |
+| Respondiste STOP a un mensaje nuestro | No te mandamos **ningún** texto más, tampoco el link de un Mandao. Solo te llega el código que tú mismo pides para entrar o para tu cuenta. Los avisos push y la campana siguen. Para volver a recibir textos, responde **START** a ese mismo número. |
 
 ## Preguntas frecuentes
 **¿Me cobran algo?** No. Los avisos son gratis.
@@ -45,7 +45,8 @@ Versión: 11 nov 2026. Audiencia: vecino. Tema: cuenta._
 
 **¿Puedo tener avisos en varios teléfonos?** Sí. Te llega a cada uno donde los encendiste.
 
-**¿Qué ven Apple o Google?** Solo el título y el texto del aviso; lo de Salud, Soporte y tu cuenta, ni eso. Tu número no viaja en el aviso.
+**¿Qué ven Apple o Google?** El título y el texto del aviso y, en un pedido normal, su número (sirve para que el estado nuevo reemplace al
+anterior). De Salud, Soporte y tu cuenta, ni eso: solo que tienes un aviso nuevo. Tu teléfono no viaja en el aviso.
 
 ## English
 
@@ -81,7 +82,7 @@ Versión: 11 nov 2026. Audiencia: vecino. Tema: cuenta._
 | You signed out on a phone | That phone stops receiving your notifications at once. |
 | You blocked notifications on the phone | My account tells you where to allow them again (in the app, «Open Settings»). |
 | «Not available here» | This browser cannot receive them (for example without a secure https connection, or iPhone without the web on the home screen). You get them in the bell and by text. |
-| You replied STOP to To'Latino's number | We stop texting you. Push notifications continue if you have them on. |
+| You replied STOP to one of our texts | We send you **no** more texts, not even a Mandao link. You only get the code you ask for yourself to sign in or for your account. Push notifications and the bell continue. To get texts again, reply **START** to that same number. |
 
 ### FAQ
 **Does it cost anything?** No. Notifications are free.
@@ -90,4 +91,5 @@ Versión: 11 nov 2026. Audiencia: vecino. Tema: cuenta._
 
 **Can I have notifications on several phones?** Yes. Each one where you turned them on gets them.
 
-**What do Apple or Google see?** Only the notice's title and text; for Health, Support and your account, not even that. Your number does not travel in the notice.
+**What do Apple or Google see?** The notice's title and text and, for a regular order, its number (so the new status replaces the previous one).
+For Health, Support and your account, not even that: only that you have a new notice. Your phone number does not travel in the notice.

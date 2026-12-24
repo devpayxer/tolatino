@@ -330,8 +330,8 @@ const DE_QUIEN_ENTREGA = (m: Bi): Bi => ({ es: `Link de quien entrega: ${m.es}`,
 
 const LINK_NO_SALIO: Bi = { es: "No pudimos mandar el mensaje. Intenta otra vez.", en: "We couldn't send the message. Try again." };
 /* 9w-12j1 · El link existe pero su SMS no le llegó (el proveedor lo rechazó o se acabaron los intentos): se dice en palabras, con «Reenviar link». */
-const LINK_SMS_FALLO: Bi = { es: "Su link está listo, pero el mensaje no le llegó. Toca «Reenviar link» para mandárselo otra vez.",
-  en: "Their link is ready, but the message didn't reach them. Tap «Resend link» to send it again." };
+const LINK_SMS_FALLO: Bi = { es: "Su link está listo, pero el mensaje no le llegó. Toca «Reenviar link» para mandárselo otra vez. Si alguna vez nos respondió STOP, primero tiene que responder START a ese mensaje.",
+  en: "Their link is ready, but the message didn't reach them. Tap «Resend link» to send it again. If they ever replied STOP to us, they need to reply START to that text first." };
 
 /* «Detalle para el repartidor»: sin controles ni espacios de más; vacío = null; más de 200 = false. */
 function limpioNota(x: unknown): string | null | false {
@@ -781,6 +781,7 @@ export async function mandarLink(userId: string, numero: string, papel: "counter
   // 9w-12j1 · Lo que de verdad pasó con el SMS: si no salió o falló, el link existe pero NO le llegó, y se dice así (antes bastaba con que la fila naciera).
   if (!sms) return no("No pudimos mandar el mensaje. Intenta otra vez.", "We couldn't send the message. Try again.");
   if (sms === "fallo" || sms === "vencido") return { ok: false, msg: LINK_SMS_FALLO };
+  if (sms === "baja") return { ok: false, msg: LINK_SMS_FALLO };   // S-78
   return { ok: true };
 }
 /* Revisión de 9w-12l1 · «Reenviar link»: a la parte cuyo link no salió o cuyo SMS falló (seguimientoMandao › reenviar: la otra persona primero; si no,

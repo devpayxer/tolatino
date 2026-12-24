@@ -130,7 +130,7 @@ export async function enviar(o: Salir): Promise<string> {
   // 9l · Por SMS, EL ÚNICO CAMINO (lib/sms: reintentos y estado de entrega); por WhatsApp, directo (el estado llega por los `statuses` de Meta).
   if (st === "pendiente" && o.n.provider === "telnyx") {
     const s = await enviarSms({ tel: o.tel, texto, origen: { kind: "compa", id }, ciudad: o.ciudad, de: o.n.address });
-    const e = s?.estado ?? "fallo", fin = e === "fallo" || e === "vencido" ? "fallo" : e === "sin_proveedor" || e === "pendiente" ? "pendiente" : "enviado";
+    const e = s?.estado ?? "fallo", fin = e === "fallo" || e === "vencido" || e === "baja" ? "fallo" : e === "sin_proveedor" || e === "pendiente" ? "pendiente" : "enviado";
     await db().query(`update compa_outbound set sms_id = $2::bigint, status = $3, sent_at = case when $3 = 'enviado' then now() else sent_at end,
                              provider_msg_id = (select a.provider_msg_id from sms_attempts a where a.sms_id = $2::bigint and a.accepted order by a.n desc limit 1) where id = $1::bigint`, [id, s?.id ?? null, fin]);
     if (e === "entregado") await db().query(`update compa_outbound set status = 'entregado' where id = $1::bigint and status = 'enviado'`, [id]);
@@ -181,6 +181,12 @@ type Fila = { id: string; provider: string; channel: Canal; from_hash: string; f
 async function turnoCanal(e: Fila): Promise<{ result: string; userId?: string | null; conv?: number | null }> {
   const n = e.number_id ? (await db().query<Numero>(`select id::text, channel, provider, address, business_id, city_id from compa_channel_numbers where id = $1::bigint`, [e.number_id])).rows[0] : null;
   const tel = descifrar(e.from_enc ? Buffer.from(e.from_enc, "base64") : null);
+  // S-78 · STOP y START por SMS se anotan aunque el número que los recibió no esté en la lista o el teléfono no se pueda leer: cuentan como los de To'Latino.
+  if ((!n || !tel) && e.channel === "sms" && (e.kind === "stop" || e.kind === "start")) {
+    await db().query(`insert into compa_canal_consent (phone_hash, channel, business_id, action, via, inbound_id) values ($1, 'sms', $2, $3, $4, $5::bigint)`,
+      [e.from_hash, n?.business_id ?? null, e.kind, e.provider === "sim" ? "simulador" : "mensaje", e.id]);
+    return { result: e.kind === "stop" ? "baja" : "alta" };
+  }
   if (!n || !tel) return { result: "sin_ruta" };
   const via = e.provider === "sim" ? "simulador" : "mensaje", texto = e.body ?? "", canal = n.channel, negocio = n.business_id;
   const lang0: Lang = idiomaDe(texto, "es");

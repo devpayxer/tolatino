@@ -22,7 +22,26 @@ import { simularEnvio } from "./simulador";
    no se encola (enviarSms devuelve «sin_promo», sin fila en sms_outbox) y el que ya estaba en la cola no sale (intentar lo cierra). Lo decide la base
    (sms_promo_cortado). Su aviso queda «sin_promo»: sigue en la campana y por push. */
 export type OrigenSms = { kind: "aviso" | "telefono" | "codigo" | "compa" | "prueba"; id?: string | null };
-export type EstadoSms = "pendiente" | "enviado" | "entregado" | "reintento" | "fallo" | "vencido" | "sin_proveedor" | "sin_promo";
+export type EstadoSms = "pendiente" | "enviado" | "entregado" | "reintento" | "fallo" | "vencido" | "sin_proveedor" | "sin_promo" | "baja";
+/* Seguridad · S-78 · STOP. Un teléfono de baja no recibe ningún SMS: se pregunta aquí, antes del primer intento (enviarSms) y antes de cada reintento
+   (intentar), así que ninguna llamada se la salta. Lo suyo queda en sms_outbox cerrado sin intentos («fallo», código «baja») y su aviso dice «baja».
+   - La baja es por teléfono: un STOP a cualquiera de los números que mandan SMS. La quita un START posterior a ese mismo número o al de To'Latino.
+   - Una sola excepción, CODIGO_PROPIO: el código que la persona pide para su propia cuenta (lib/cuenta.ts › pedirCodigo). El del reclamo de un negocio no lo es.
+   - Si la baja no se puede leer, no sale (null): enviarSms no lo encola e intentar deja la fila como estaba (el barrido la retoma). Guardián avisosPorSuPuerta. */
+export const CODIGO_PROPIO = "codigo_propio";
+const BAJA_SQL = (hash: string) => `exists (select 1 from compa_canal_consent s where s.phone_hash = ${hash} and s.channel = 'sms' and s.action = 'stop'
+  and not exists (select 1 from compa_canal_consent a where a.phone_hash = s.phone_hash and a.channel = 'sms' and a.action = 'start' and a.id > s.id
+                    and (a.business_id is null or a.business_id is not distinct from s.business_id)))`;
+async function hashEnBaja(hash: string, o: OrigenSms): Promise<boolean | null> {
+  if (o.kind === "codigo" && o.id === CODIGO_PROPIO) return false;
+  try { return (await db().query<{ v: boolean }>(`select ${BAJA_SQL("$1")} as v`, [hash])).rows[0]?.v ?? null; } catch { return null; }
+}
+async function filaEnBaja(id: string): Promise<boolean | null> {
+  try {
+    const f = (await db().query<{ h: string } & OrigenSms>(`select to_hash as h, origin_kind as kind, origin_id as id from sms_outbox where id = $1::bigint`, [id])).rows[0];
+    return f ? await hashEnBaja(f.h, f) : null;
+  } catch { return null; }
+}
 const proveedor = (): "telnyx" | "sim" => (MODO_SMS === "telnyx" ? "telnyx" : "sim");
 
 export async function enviarSms(x: { tel: string; texto: string; tpl?: string | null; origen: OrigenSms; ciudad?: string | null; de?: string | null; venceSeg?: number | null; test?: boolean }): Promise<{ id: string | null; estado: EstadoSms } | null> {
@@ -31,6 +50,8 @@ export async function enviarSms(x: { tel: string; texto: string; tpl?: string | 
     if (!/^\+1\d{10}$/.test(tel) || !texto) return null;
     // Un SMS de promoción con el interruptor apagado no se encola (ni se intenta): lo decide la base.
     if (await promoCortada(x.tpl ?? null)) return { id: null, estado: "sin_promo" };
+    const baja = await hashEnBaja(huella(tel), x.origen);
+    if (baja === null) return null;
     const cfg = await valores("sms_reintentos");
     const p = proveedor();
     // En producción sin llaves (o sin el número que manda) queda «sin proveedor»: sale cuando lleguen (el barrido lo retoma).
@@ -40,6 +61,7 @@ export async function enviarSms(x: { tel: string; texto: string; tpl?: string | 
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, case when $14::int is null then null else now() + make_interval(secs => $14::int) end, $15) returning id::text`,
       [x.ciudad ?? null, huella(tel), cifrar(tel), tel.slice(-4), x.de ?? null, x.tpl ?? null, x.origen.kind, x.origen.id ?? null, cifrar(texto), texto.length, p,
         sin ? "sin_proveedor" : "pendiente", Math.max(1, cfg.sms_reintentos), x.venceSeg ?? null, !!x.test || ENTORNO !== "produccion"])).rows[0]!.id;
+    if (baja) return { id, estado: await cortarBaja(id) };
     if (sin) return { id, estado: "sin_proveedor" };
     return { id, estado: await intentar(id) };
   } catch { return null; }
@@ -68,6 +90,9 @@ export async function intentar(id: string): Promise<EstadoSms> {
   try { pr = (await db().query<{ tpl: string | null }>(`select tpl from sms_outbox where id = $1::bigint and status in ('pendiente', 'reintento', 'sin_proveedor')`, [id])).rows[0]; }
   catch { return "pendiente"; }
   if (pr?.tpl && (await promoCortada(pr.tpl))) return cortarPromo(id);
+  const baja = await filaEnBaja(id);
+  if (baja === null) return "pendiente";
+  if (baja) return cortarBaja(id);
   // Sin llaves de Telnyx no se gasta un intento: queda «sin proveedor» y el barrido lo retoma cuando lleguen.
   if (proveedor() === "telnyx" && !hayLlaves("telnyx")) {
     await db().query(`update sms_outbox set status = 'sin_proveedor', next_at = null where id = $1::bigint and status in ('pendiente', 'reintento')`, [id]).catch(() => undefined);
@@ -124,6 +149,16 @@ async function cortarPromo(id: string): Promise<EstadoSms> {
     return "sin_promo";
   }
   return ((await db().query<{ s: EstadoSms }>(`select status as s from sms_outbox where id = $1::bigint`, [id])).rows[0]?.s ?? "fallo");
+}
+/* El SMS a un teléfono de baja: nunca salió. Su aviso queda «baja» (también en el sandbox). */
+async function cortarBaja(id: string): Promise<EstadoSms> {
+  const c = await db().query(`update sms_outbox set status = 'fallo', next_at = null, error_code = 'baja', error = 'El teléfono pidió STOP'
+                               where id = $1::bigint and status in ('pendiente', 'reintento', 'sin_proveedor')`, [id]);
+  if (!c.rowCount) return ((await db().query<{ s: EstadoSms }>(`select status as s from sms_outbox where id = $1::bigint`, [id])).rows[0]?.s ?? "fallo");
+  await db().query(`update notifications set sms_status = 'baja' where sms_id = $1::bigint and sms_status in ('pendiente', 'pruebas', 'enviado', 'sin_proveedor')`, [id]);
+  await qAcceso({ sistema: "sms" }, `update phone_messages set sms_status = 'baja' where sms_id = $1::bigint and sms_status in ('pendiente', 'pruebas', 'enviado', 'sin_proveedor')`, [id]);
+  await reflejar(id);
+  return "baja";
 }
 async function cerrar(id: string, estado: "fallo" | "vencido", codigo: string | null, motivo: string): Promise<EstadoSms> {
   await db().query(`update sms_outbox set status = $2, next_at = null, error_code = coalesce($3, error_code), error = $4 where id = $1::bigint and status not in ('entregado', 'fallo', 'vencido')`,

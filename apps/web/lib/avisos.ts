@@ -23,7 +23,7 @@ const porIdioma = (v: Vars, es: boolean): Vars => Object.fromEntries(Object.entr
    arma el texto («To'Latino: …» y, si la plantilla lo pide, el enlace de seguimiento) y se anota el SMS en su aviso. En el sandbox el aviso sigue
    «en modo pruebas» (el simulador lleva el recorrido en sms_outbox). */
 const BASE_URL = () => (process.env.TOLATINO_URL || "https://pruebas.tolatino.com").replace(/\/$/, "");
-const DE_SMS: Record<string, string> = { entregado: "entregado", enviado: "enviado", reintento: "enviado", pendiente: "enviado", fallo: "fallo", vencido: "fallo", sin_proveedor: "sin_proveedor", sin_promo: "sin_promo" };
+const DE_SMS: Record<string, string> = { entregado: "entregado", enviado: "enviado", reintento: "enviado", pendiente: "enviado", fallo: "fallo", vencido: "fallo", sin_proveedor: "sin_proveedor", sin_promo: "sin_promo", baja: "baja" };
 async function salirSms(tabla: "notifications" | "phone_messages", id: string, tel: string, body: string, tpl: string, ciudad: string | null, pruebas: boolean, href?: string | null, fin?: { st?: string }): Promise<void> {
   const texto = `To'Latino: ${body}${href && /^\/[A-Za-z0-9/_?=&.%-]*$/.test(href) ? ` ${BASE_URL()}${href}` : ""}`;
   const r = await enviarSms({ tel, texto, tpl, origen: { kind: tabla === "notifications" ? "aviso" : "telefono", id }, ciudad });
@@ -32,6 +32,7 @@ async function salirSms(tabla: "notifications" | "phone_messages", id: string, t
   // 10 dic · Un SMS de promoción con el interruptor apagado no se encoló (lib/sms › enviarSms, el único punto que lo corta): el aviso dice «sin_promo»,
   // también en el sandbox (no es «en modo pruebas»: no salió).
   const sinPromo = r?.estado === "sin_promo";
+  if (r?.estado === "baja") pruebas = false;   // S-78 · el teléfono está de baja: el aviso dice «baja», también en el sandbox
   // Seguridad · S-02 · phone_messages tiene RLS: lo anota el sistema declarado (los avisos); el aviso de una cuenta (notifications), como siempre.
   const pm = tabla === "phone_messages", sms = r?.id ?? null, est = r ? DE_SMS[r.estado] ?? "fallo" : "fallo";
   const anotar = () => pruebas && !sinPromo
