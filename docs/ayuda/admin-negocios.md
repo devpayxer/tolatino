@@ -22,10 +22,11 @@ Compa como copiloto del equipo). Versión: 30 nov 2026. Audiencia: equipo. Tema:
 | Aprobar sello (marcando las 3 comprobaciones) | Cola sello | colas · aprobar | Check Verificado en la ficha; «Tienes el sello» en su panel |
 | Pedir un dato / No aprobar (con motivo) | Cola sello | colas · aprobar | «To’Latino necesita un dato más» / «No se aprobó esta vez» con el motivo, y el botón para volver a pedirlo |
 | Todo bien / Ocultar | Negocios nuevos | colas · aprobar | Ocultar: sale de búsquedas y categoría; aviso con el motivo en su panel |
-| Está bien / Quitar foto | Medios marcados | colas · aprobar | La foto sale de la ficha; «To'Latino quitó 1 foto…» con el motivo en Fotos. La única foto visible no se quita |
+| Está bien / Quitar foto | Medios marcados | colas · aprobar | La foto sale de la ficha; «To'Latino quitó 1 foto…» con el motivo en Fotos. Si era la única visible, la página queda sin fotos y el dueño recibe el aviso «Tu página quedó sin fotos» con el motivo, para que suba otra. Lo mismo al quitarla desde la ficha 360 |
 | Ya existe (cuál) / Crear semilla / Descartar | Recomendaciones | colas · aprobar | Crear semilla: sale al final de su categoría como «Sin reclamar · ¿Es tuyo?» hasta que el dueño lo publique |
 | Aplicar cambio / Rechazar (con motivo) | Cambios sensibles | colas · aprobar | Aplicar: quien reclamó queda como dueño y abre el panel; el dueño anterior sale del equipo. Si ya tenía dueño, solo un Admin y pasados 7 días del aviso en su panel (R2). Rechazar: ve el motivo |
-| Dar / Quitar sello | 360 › Resumen | neg · editar | Ficha y panel; al quitarlo, aviso en su panel |
+| Revisar el sello | 360 › Resumen | neg · editar, y ver la cola del sello | Abre su caso en Colas › Sello (o lleva al que ya está abierto). Solo negocios Pro activos sin sello. El sello se da ahí, con las 3 comprobaciones; desde el 360 no se da |
+| Quitar sello | 360 › Resumen | neg · editar | Ficha y panel; aviso en su panel |
 | Cierre temporal (1, 3, 7, 14 días) / Reabrir | 360 › Resumen | neg · editar | Ficha y listas: «Cerrado temporalmente»; panel: «To’Latino cerró tu página por unos días…»; vuelve solo |
 | Invitar a reclamar | 360 › Resumen (negocio sin dueño, con teléfono) | neg · editar | Un SMS al teléfono de la página con el enlace para reclamarla gratis; una vez cada 30 días; respeta STOP y las horas de silencio. Es un SMS de promoción: con «SMS de promoción» apagado (Configuración › Avisos y canales, de fábrica) la acción lo dice y no anota nada |
 | Destacar | 360 › Resumen | mkt · editar | Sale primero en Negocios › Destacados de su ciudad los días de Configuración y vuelve solo a la rotación (se retira en Crecimiento › Destacados) |
@@ -42,11 +43,32 @@ Compa como copiloto del equipo). Versión: 30 nov 2026. Audiencia: equipo. Tema:
 | Mantener / Ocultar / Ocultar y sancionar (advertencia, silencio 7 días, bloquear publicación 30 días, suspender 14 días) | Reportes de contenido (reseñas, 24 h) | colas · aprobar | Mantener: la reseña se queda; si el negocio pidió revisarla, el cliente ve «Revisada». Ocultar: sale de la página y de las ★; el autor ve OCULTA y el motivo en «Tu reseña» |
 | Ocultar / Restaurar una reseña | 360 › Contenido | neg · retirar | Igual que Ocultar en Reportes de contenido; Restaurar la devuelve a la página y a las ★ |
 | Ocultar / Mostrar una novedad · Pausar / Reanudar Novedades | 360 › Contenido | neg · retirar | La novedad sale de su página; panel: «OCULTA POR TO’LATINO» con el motivo. En pausa: sin pestaña y sin precios de oferta; el dueño ve el motivo |
-| Ocultar / Mostrar una vacante · Pausar / Reanudar Jobs | 360 › Contenido | neg · retirar | La vacante sale de su página y nadie nuevo aplica (las solicitudes se quedan); panel: «OCULTA POR TO’LATINO» con el motivo. En pausa: sin pestaña Jobs; el dueño ve el motivo |
+| Ocultar / Mostrar una vacante · Pausar / Reanudar Jobs | 360 › Contenido | neg · retirar | La vacante sale de su página y nadie nuevo aplica (las solicitudes se quedan; por seguridad, las abiertas se cierran, cada persona recibe su aviso y el negocio deja de ver sus datos); panel: «OCULTA POR TO’LATINO» con el motivo. En pausa: sin pestaña Jobs; el dueño ve el motivo |
 
 **Al ocultar** un negocio, un artículo (plato, producto, servicio, propiedad o carro), a alguien del equipo, una vacante o un evento se elige además por qué: **Seguridad o
-posible estafa** u **Otra cosa** (fotos, datos, repetido). No viene nada marcado y sin elegirlo no se oculta. Queda en la auditoría; el negocio lee el motivo que escribes, no
-esta elección. «Pausar» no lo pide: todavía no se ha decidido nada.
+posible estafa** u **Otra cosa** (fotos, datos, repetido). No viene nada marcado y sin elegirlo no se oculta. Queda en la auditoría. Con **Otra cosa**, el negocio lee
+el motivo que escribes. Con **Seguridad** lee un aviso fijo («Estamos revisando tu página por seguridad», y que puede escribir a Soporte) y tu motivo queda interno. «Pausar» no lo pide: todavía no se ha decidido nada.
+**Suspender y cerrar** un negocio también lo piden.
+
+**Con «Seguridad o posible estafa»** en un negocio (ocultar, suspender o cerrar), antes de confirmar lees a cuántas personas se les cancela, cuánto se devuelve, cuánto se suelta y
+cuántas ya empezaron. Al confirmar:
+- Sus pagos al banco quedan congelados en ese mismo momento, también los de sus eventos y los de las personas de su equipo con cuenta propia.
+- Lo pedido o pagado que nadie ha recibido (pedidos, apartados, citas, reservaciones, fiestas, viajes, visitas, rentas sin recoger, clases, boletos y planes) se cancela. Lo cobrado en
+  la app vuelve completo, cargos incluidos, sin que nadie lo pida; lo retenido se suelta; los códigos canjeados con monedas vuelven a monedas.
+- Lo que ya empezó o ya se entregó no se devuelve solo: queda en Colas › «Pagos congelados», para decidir una por una. Lo que está en disputa lo decide el banco.
+- Lo pagado que ya había empezado y no ha terminado (un pedido en camino, un estimado pagado) sale en ese caso como **«Pagos por decidir · 24 horas»**. La persona lee, en su aviso y en
+  la página de lo suyo, que estamos revisando su pago y para cuándo le contestamos. Lo devuelves en Transacciones, o tocas «Dejar … como está» con un motivo, y la persona recibe la
+  respuesta. Si pasan las 24 horas sin decidir, sale una alerta en Planes › Ingresos › Alertas. El caso no se cierra con pagos por decidir; soltar los pagos contesta los que quedaban.
+- Cada cliente recibe un aviso: se canceló, no es culpa suya y qué pasa con su dinero. No dice por qué. El negocio recibe el aviso fijo, sin tu motivo.
+- Si una devolución no sale, se intenta hasta tres veces y queda a la vista en el caso y en Planes › Ingresos › Alertas.
+
+**Volver a mostrarlo no suelta los pagos ni revive lo cancelado.** Los suelta quien aprueba transacciones, con motivo, desde su caso en Colas o en su 360° › Dinero › «Soltar los
+pagos», cuando ya volvió todo lo de sus clientes. Los del negocio (con sus eventos) y los de una persona de su equipo se sueltan por separado. Mientras estén congelados, el negocio no se fusiona ni cambia de dueño. Uno que ya estaba oculto, suspendido o cerrado por otra cosa pasa a seguridad con «Es por seguridad».
+**Quitar a una persona del equipo por seguridad** hace lo mismo solo con lo suyo: se cancelan sus citas sin atender, se congela su cuenta de cobro si tiene, y el negocio sigue. Las
+visitas de un plan no se cancelan: el negocio las da con otra persona. **«Otra cosa» no cancela, no devuelve y no congela nada.**
+**Un anuncio suelto oculto por seguridad** (una propiedad, un carro, un producto, un servicio, una renta), con el negocio en marcha: a quien había pedido verlo le llega «Este anuncio
+ya no está disponible. No envíes dinero por fuera de To'Latino». Lo pagado en la app que es solo de ese anuncio, y no se ha recibido, se cancela y vuelve completo. Un pedido que
+lleva otro artículo sigue igual. Los pagos del negocio no se congelan.
 
 Toda acción pide motivo (salvo las aprobaciones, que guardan uno fijo) y queda en la auditoría: quién, qué, antes →
 después, motivo y cuándo. Nada se borra.
@@ -187,7 +209,7 @@ borrador o cerrada por unos días no cuenta: no recibe nada nuevo, pero lo que y
 | Entregar una renta que nadie recogió (al tocar «La recogió» se cancela sin cobro) | Un cobro que ya iba en camino |
 
 Al negocio nunca se le dice por qué su cliente ya no está, ni al cliente por qué el negocio no recibe. Al negocio le sale: «Tu página no está recibiendo nada
-nuevo. Termina lo que ya aceptaste; si tienes dudas, escríbele a Soporte.» Suspender no cancela por sí solo lo que está pendiente (en Doctores, la suspensión por licencia o seguridad sí: abajo).
+nuevo. Termina lo que ya aceptaste; si tienes dudas, escríbele a Soporte.» Desde el 23 dic, al suspender (o cerrar) lo que el negocio todavía no había aceptado se cancela solo, también si tenía un cambio de hora propuesto: lo retenido se suelta, lo ya cobrado vuelve entero y el cliente recibe un aviso que no dice por qué. Lo aceptado sigue; si el cliente lo cancela, recupera todo, sin importar el plazo. Al suspender, además, sus pagos al banco y los de sus sillas quedan en pausa; al restaurar vuelven solos, salvo que el equipo los haya pausado aparte. Lo que se canceló no vuelve al restaurar. En Doctores, la suspensión por licencia o seguridad cancela además las citas ya aceptadas: abajo.
 
 **Lo que recibe el cliente.** En la siguiente pasada del barrido, cada persona con algo vivo recibe **un** aviso por negocio (no uno por pedido), sin el motivo, y ve una franja
 en la página de cada cosa. Lo que esperaba respuesta (solicitud, pre-estimado) dice «Ya no está disponible» y ofrece buscar otro. La renta que nadie recogió se cierra sola, sin
@@ -195,7 +217,7 @@ cobro. Si reactivas el negocio antes de esa pasada, el aviso no sale; después, 
 algo vivo con él abre su página y ve lo suyo; para los demás no existe. Si se va porque su dueño pidió borrar la cuenta, los demás la siguen viendo
 hasta que se borra. En Doctores y en las inscripciones reservadas el aviso es neutro: no dice el nombre. Una mesa o un viaje que ya pasó y nadie marcó no cuenta.
 
-**Licencias desde el 360° › Lo que vende.** Marcarla **Vencida** o **retirarla** le avisa al negocio, igual que desde Colas › Licencias. Tu nota interna no va en el aviso.
+**Licencias desde el 360° › Lo que vende.** **Verificar** pide hasta cuándo vale. Marcarla **Vencida** o **retirarla** le avisa al negocio, igual que desde Colas › Licencias. Tu nota interna no va en el aviso.
 
 Si un cliente cancela un plan del hogar y su visita pagada ya pasó sin que nadie la marcara como hecha, el equipo recibe una alerta de devolución atascada y decide.
 
@@ -241,10 +263,11 @@ A los 90 días de pedido el borrado (se cambia en Configuración › Retención,
 | Approve badge (checking the 3 checks) | Badge queue | queues · approve | Verified check on the page; «You have the badge» in their dashboard |
 | Ask for a detail / Do not approve (with a reason) | Badge queue | queues · approve | «To’Latino needs one more detail» / «Not approved this time» with the reason, and the button to ask again |
 | All good / Hide | New businesses | queues · approve | Hide: it leaves search and its category; a notice with the reason in their dashboard |
-| It's fine / Remove photo | Flagged media | queues · approve | The photo leaves the page; «To'Latino removed 1 photo…» with the reason in Photos. The only visible photo is not removed |
+| It's fine / Remove photo | Flagged media | queues · approve | The photo leaves the page; «To'Latino removed 1 photo…» with the reason in Photos. If it was the only visible one, the page has no photos and the owner gets the notice "Your page has no photos" with the reason, to upload another. Same when removing it from the business 360 view |
 | Already listed (which) / Create seed / Dismiss | Recommendations | queues · approve | Create seed: it shows at the end of its category as «Unclaimed · Is this yours?» until the owner publishes it |
 | Apply change / Reject (with a reason) | Sensitive changes | queues · approve | Apply: whoever claimed becomes the owner and opens the dashboard; the previous owner leaves the team. If it already had an owner, only an Admin and after 7 days from the notice in their dashboard (R2). Reject: they see the reason |
-| Give / Remove badge | 360 › Overview | biz · edit | Page and dashboard; when it is removed, a notice in their dashboard |
+| Review the badge | 360 › Overview | biz · edit, and seeing the badge queue | Opens its case in Queues › Badge (or takes you to the one already open). Only active Pro businesses without the badge. The badge is given there, with the 3 checks; it is not given from the 360 |
+| Remove badge | 360 › Overview | biz · edit | Page and dashboard; a notice in their dashboard |
 | Temporary closure (1, 3, 7, 14 days) / Reopen | 360 › Overview | biz · edit | Page and lists: «Temporarily closed»; dashboard: «To’Latino closed your page for a few days…»; it comes back on its own |
 | Invite to claim | 360 › Overview (business without an owner, with a phone) | biz · edit | An SMS to the page's phone with the link to claim it for free; once every 30 days; it respects STOP and quiet hours. It is a promotional text: with «Promotional texts» off (Configuration › Notifications and channels, the default) the action says so and records nothing |
 | Feature | 360 › Overview | mkt · edit | It shows first in Businesses › Featured in its city for the days set in Settings and returns to the rotation on its own (it is removed in Growth › Featured) |
@@ -260,11 +283,32 @@ A los 90 días de pedido el borrado (se cambia en Configuración › Retención,
 | Keep / Hide / Hide and sanction (warning, 7-day mute, 30-day posting block, 14-day suspension) | Content reports (reviews, 24 h) | queues · approve | Keep: the review stays; if the business asked for a review of it, the customer sees «Reviewed». Hide: it leaves the page and the ★; the author sees HIDDEN and the reason in «Your review» |
 | Hide / Restore a review | 360 › Content | biz · remove | Same as Hide in Content reports; Restore puts it back on the page and in the ★ |
 | Hide / Show an update · Pause / Resume Updates | 360 › Content | biz · remove | The update leaves its page; dashboard: «HIDDEN BY TO’LATINO» with the reason. When paused: no tab and no deal prices; the owner sees the reason |
-| Hide / Show an opening · Pause / Resume Jobs | 360 › Content | biz · remove | The opening leaves its page and no new person applies (applications stay); dashboard: «HIDDEN BY TO’LATINO» with the reason. When paused: no Jobs tab; the owner sees the reason |
+| Hide / Show an opening · Pause / Resume Jobs | 360 › Content | biz · remove | The opening leaves its page and no new person applies (applications stay; if it is for safety, open ones are closed, each person is notified and the business no longer sees their details); dashboard: «HIDDEN BY TO’LATINO» with the reason. When paused: no Jobs tab; the owner sees the reason |
 
 **When you hide** a business, an item (dish, product, service, property or car), someone on its team, a job or an event, you also pick why: **Safety or possible scam** or
-**Something else** (photos, details, duplicate). Nothing is preselected, and without it nothing is hidden. It stays in the audit log; the business reads the reason you write,
-not this choice. “Pause” does not ask for it: nothing has been decided yet.
+**Something else** (photos, details, duplicate). Nothing is preselected, and without it nothing is hidden. It stays in the audit log. With **Something else**, the business reads
+the reason you write. With **Safety** it reads a fixed notice (“We are reviewing your page for safety”, and that it can contact Support) and your reason stays internal. “Pause” does not ask for it: nothing has been decided yet.
+**Suspending and closing** a business ask for it too.
+
+**With “Safety or possible scam”** on a business (hide, suspend or close), before confirming you read how many people are affected, how much is refunded, how much is released and how
+many have already started. When you confirm:
+- Its bank payouts are frozen right then, including those of its events and of team members with their own account.
+- Anything ordered or paid that no one has received (orders, holds, appointments, reservations, parties, trips, visits, rentals not picked up, classes, tickets and plans) is cancelled.
+  What was charged in the app goes back in full, fees included, without anyone asking; what was held is released; codes redeemed with coins go back to coins.
+- What already started or was delivered is not refunded automatically: it stays in Queues › “Frozen payouts”, to decide one by one. What is in dispute is decided by the bank.
+- Anything paid that had started and is not finished (an order on its way, a paid estimate) shows in that case as **“Payments to decide · 24 hours”**. The customer reads, in the notice
+  and on the page of what is theirs, that we are reviewing the payment and by when we will answer. Refund it in Transactions, or tap “Leave … as is” with a reason, and the customer
+  gets the answer. If 24 hours go by undecided, an alert shows in Plans › Revenue › Alerts. The case can’t be closed with payments to decide; releasing the payouts answers the rest.
+- Each customer gets a notice: it was cancelled, it is not their fault and what happens with their money. It does not say why. The business gets the fixed notice, without your reason.
+- If a refund fails, it is tried up to three times and stays visible in the case and in Plans › Revenue › Alerts.
+
+**Showing it again does not release the payouts or bring back what was cancelled.** Whoever approves transactions releases them, with a reason, from the case in Queues or in its 360° ›
+Money › “Release the payouts”, once everything owed to its customers has gone back. The business’s (with its events’) and a team member’s are released separately. While they are frozen, the business can’t be merged or change owners. One already hidden, suspended or closed for another reason moves to safety with
+“It’s for safety”. **Removing a team member for safety** does the same only with what is theirs: their upcoming appointments are cancelled, their payout account is frozen if they have one, and
+the business goes on. Plan visits are not cancelled: the business gives them with someone else. **“Something else” cancels, refunds and freezes nothing.**
+**A single listing hidden for safety** (a property, a car, a product, a service, a rental), with the business still running: whoever asked to see it gets “This listing is no longer
+available. Do not send money outside To'Latino”. What was paid in the app only for that listing, and not received, is cancelled and goes back in full. An order with another item in it
+stays the same. The business’s payouts are not frozen.
 
 Every action asks for a reason (except approvals, which store a fixed one) and goes to the audit log: who, what, before → after, reason and when.
 Nothing is deleted.
@@ -407,7 +451,7 @@ hidden, in draft or closed for a few days does not count: it takes nothing new, 
 | Handing over a rental nobody picked up (tapping "Picked up" cancels it, no charge) | A charge already on its way |
 
 The business is never told why its customer is gone, nor the customer why the business takes nothing. The business sees: "Your page is not taking anything new.
-Finish what you already accepted; if you have questions, contact Support." Suspending does not by itself cancel what is pending.
+Finish what you already accepted; if you have questions, contact Support." Since Dec 23, when you suspend (or close) a business, what it had not accepted yet is cancelled automatically, also if a new time had been proposed: what was held is released, what was charged goes back in full, and the customer gets a notice that does not say why. What was accepted continues; if the customer cancels it, they get everything back regardless of the deadline. Suspending also pauses its bank payouts and those of its chairs; restoring resumes them, unless the team paused them separately. What was cancelled does not come back when you restore.
 
 **What the customer gets.** On the next sweep, each person with something live gets **one** notice per business (not one per order), without the reason, and sees a strip on the page
 of each thing. What was waiting for a reply (request, pre-estimate) says "No longer available" and offers to find another. A rental nobody picked up closes by itself, with no charge.
@@ -415,7 +459,7 @@ If you reactivate the business before that sweep, the notice does not go out; af
 something live with it opens its page and sees what is theirs; for everyone else it does not exist. If it leaves because its owner asked to delete the account, others keep seeing the page
 until it is deleted. For Doctors and private enrollments the notice is neutral: it does not say the name. A table or a trip that already passed and nobody marked does not count.
 
-**Licenses from the 360° › What it sells.** Marking one **Expired** or **withdrawing** it notifies the business, same as from Queues › Licenses. Your internal note is not in the notice.
+**Licenses from the 360° › What it sells.** **Verify** asks for its expiration date. Marking one **Expired** or **withdrawing** it notifies the business, same as from Queues › Licenses. Your internal note is not in the notice.
 
 If a customer cancels a home plan and its paid visit already passed with nobody marking it done, the team gets a stuck-refund alert and decides.
 

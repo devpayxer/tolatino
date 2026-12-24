@@ -3,16 +3,16 @@ import { qAcceso, txAcceso } from "../acceso-db";
 import type { Staff } from "../admin";
 import { valor, valores } from "../config";
 import { db, tx } from "../db";
-import { SIN_COMPA, compaSinMensajes } from "../delicado";
 import { ponerRespuestaFija } from "../mensajes";
 import { proponer, validarAccion, type Propuesta } from "./acciones";
+import { esCrisisCompa, TEXTO_CRISIS } from "./crisis";
 import { articulo, audienciasDe, titulosVisibles, trozosCompa, type Audiencia } from "./ayuda-indice";
 import { contextoCopiloto } from "./contexto-copiloto";
 import { contextoNegocio, TEMAS, type ContextoNegocio, type Tema } from "./contexto-negocio";
 import { contextoPanel, seccionPedida } from "./contexto-panel";
 import { contextoVecino, type ContextoVecino, type OpRef } from "./contexto-vecino";
 import { opVecino, razonesDe, type RazonK } from "./hoja";
-import { disponible, hiloApagado } from "./interruptores";
+import { disponible, hiloApagado, DESDE_COMPA_SQL, frenoMensajes, TXT_FRENO } from "./interruptores";
 import { ErrorModelo, ESQUEMA_COPILOTO, modelo, motorActivo, type Canal, type Lang, type MensajeModelo, type Motor, type Salida, type TrozoModelo, type Uso } from "./modelo";
 import { borradorCopilotoConReglas, ordenConReferencia, responderAutoConReglas, responderConReglas, responderPanelConReglas, soloReferencia, verboPreguntado, type OpCtx } from "./modelo-reglas";
 import { pasarAPersona, type Motivo } from "./persona";
@@ -91,12 +91,36 @@ async function anotarNoSupo(c: import("pg").PoolClient, x: { conv: number; ciuda
   await c.query(`insert into compa_unknowns (conversation_id, city_id, audience, lang, query_tapada) values ($1, $2, $3, $4, $5) on conflict do nothing`, [x.conv, x.ciudad, x.audiencia, x.lang, q]);
 }
 
+/* Crisis en la app (lib/compa/crisis.ts): antes de todo (apagado, topes de la persona y de la conversación, emergencia y modelo). Guarda la pregunta
+   tapada y la línea del 988 en la conversación abierta, o en una nueva. Cada vez: nunca sigue al modelo. */
+async function crisisApp(q: { userId: string }, x: { uso: "neighbor" | "owner"; canal: Canal; superficie: string; ciudad: string; negocio: string | null; conversacion?: string | null; lang: Lang; texto: string }): Promise<TurnoOk> {
+  const t = tapar(x.texto), linea = TEXTO_CRISIS[x.lang], ciudad = x.ciudad;
+  const numero = await txAcceso({ usuario: q.userId }, async (c): Promise<string> => {
+    await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`compa:${q.userId}`]);
+    let conv = NUM_CP.test(String(x.conversacion ?? "")) ? (await c.query<{ id: number; number: string }>(
+      `select id::int, number from compa_conversations where number = $1 and user_id = $2 and use = $3 and closed_at is null and ($4::text is null or business_id = $4) for update`,
+      [x.conversacion, q.userId, x.uso, x.uso === "owner" ? x.negocio : null])).rows[0] : undefined;
+    conv ??= (await c.query<{ id: number; number: string }>(
+      `insert into compa_conversations (number, use, channel, surface, user_id, city_id, lang, business_id) values ('CP-' || nextval('compa_conversation_seq'), $1, $2, $3, $4, $5, $6, $7) returning id::int, number`,
+      [x.uso, x.canal, x.superficie, q.userId, x.ciudad, x.lang, x.negocio])).rows[0]!;
+    await c.query(`insert into compa_messages (conversation_id, city_id, sender, user_id, text) values ($1, $2, 'user', $3, $4)`, [conv.id, ciudad, q.userId, t.texto]);
+    await c.query(`insert into compa_messages (conversation_id, city_id, sender, text, chips, engine) values ($1, $2, 'compa', $3, '{}', 'reglas')`, [conv.id, ciudad, tapar(linea).texto]);
+    return conv.number;
+  });
+  // Como en la emergencia: tipo «emergencia», con «Con una persona» a la vista en la pantalla.
+  return { ok: true, conversacion: numero, motor: "reglas", texto: linea, tipo: "emergencia", fuente: null, fuenteCuenta: false, chips: [], accion: null, persona: null, aviso: t.tapado ? AVISO_TAPADO : null, porque: "crisis" };
+}
+
 export async function turno(q: { userId: string }, x: { conversacion?: string | null; texto: string; uso: Uso; canal: Canal; superficie: "support_page" | "help_sheet" | "channel"; lang: Lang; operacion?: string | null;
   accionMin?: number }): Promise<Turno> {   // 7h · por WhatsApp/SMS: superficie «channel» y la acción vive lo que su enlace (compa_link_min)
   const lang: Lang = x.lang === "en" ? "en" : "es", es = lang === "es";
   if (x.uso !== "neighbor") return { ok: false, msg: { es: "Ese uso de El Compa todavía no está.", en: "That El Compa use is not available yet." } };
   const crudo = limpio(x.texto, 800);
   if (crudo.length < 2) return { ok: false, msg: { es: "Escribe tu pregunta.", en: "Write your question." } };
+  if (esCrisisCompa(crudo)) {
+    const suya = (await db().query<{ c: string }>(`select coalesce(home_city_id, 'hzl') as c from users where id = $1`, [q.userId])).rows[0]?.c ?? "hzl";
+    return crisisApp(q, { uso: "neighbor", canal: x.canal, superficie: x.superficie, ciudad: suya, negocio: null, conversacion: x.conversacion, lang, texto: crudo });
+  }
   // 7d · La hoja de una operación: la operación tiene que ser de ESTA persona (y no sensible); si no, no existe.
   const op = x.operacion ? await opVecino(q.userId, String(x.operacion)) : null;
   if (x.operacion && !op) return { ok: false, msg: NO_OP };
@@ -151,7 +175,7 @@ export async function turno(q: { userId: string }, x: { conversacion?: string | 
       fuenteCuenta: r.fuente === "cuenta", chips, accion: acc, persona: r.persona ?? null, aviso, porque: r.porque ?? null };
   };
   const historial = async (): Promise<string[]> => (await qAcceso<{ text: string }>({ usuario: q.userId }, 
-    `select text from (select text, at, id from compa_messages where conversation_id = $1 and sender = 'user' order by at desc, id desc limit 4) x order by at, id`, [conv.id])).rows.map((r) => r.text);
+    `select text from (select text, at, id from compa_messages where conversation_id = $1 and sender = 'user' and text is not null order by at desc, id desc limit 4) x order by at, id`, [conv.id])).rows.map((r) => r.text);
   const aPersona = async (motivo: Motivo, linea: Bi, porque: string): Promise<TurnoOk> => {
     const p = await pasarAPersona({ userId: q.userId, conversacionId: conv.id, motivo, textos: await historial(), lang, operacion: op?.numero ?? null });
     // El caso no se pudo abrir (p. ej. el límite de casos del día): se dice tal cual; «Con una persona» sigue a la vista en la pantalla.
@@ -236,7 +260,7 @@ async function consultar(x: Consulta & { verificador?: Verificador<unknown> }): 
   const id = motor === "simulador" ? "simulador" : await modeloDe(x.uso);
   if (!id) return { ok: false, porque: "sin_modelo" };
   const mensajes: MensajeModelo[] = x.historial ?? (await qAcceso<{ sender: string; text: string }>(x.userId ? { usuario: x.userId } : { sistema: "compa" }, 
-    `select sender, text from (select sender, text, at, id from compa_messages where conversation_id = $1 and sender in ('user', 'compa') order by at desc, id desc limit 12) x order by at, id`, [x.convId]))
+    `select sender, text from (select sender, text, at, id from compa_messages where conversation_id = $1 and sender in ('user', 'compa') and text is not null order by at desc, id desc limit 12) x order by at, id`, [x.convId]))
     .rows.map((r) => ({ de: r.sender === "user" ? "persona" : "compa", texto: tapar(r.text).texto }));
   const entrada = { uso: x.uso, modelo: id, lang: x.lang, sistema: x.sistema, datos: x.datos, trozos: x.trozos, mensajes, maxTokens: cfg.compa_salida_tokens, esperaMs: cfg.compa_espera_ms, esquema: x.esquema };
   const largo = x.sistema.length + JSON.stringify(x.datos).length + JSON.stringify(x.trozos).length + mensajes.reduce((s, z) => s + z.texto.length + 12, 0) + 400;
@@ -350,7 +374,7 @@ export async function paso(q: { userId: string }, x: { conversacion?: string | n
   };
   const aPersona = async (motivo: Motivo, linea: Bi, porque: string): Promise<PasoOk> => {
     const textos = (await qAcceso<{ text: string }>({ usuario: q.userId }, 
-      `select text from (select text, at, id from compa_messages where conversation_id = $1 and sender = 'user' order by at desc, id desc limit 4) x order by at, id`, [conv.id])).rows.map((r) => r.text);
+      `select text from (select text, at, id from compa_messages where conversation_id = $1 and sender = 'user' and text is not null order by at desc, id desc limit 4) x order by at, id`, [conv.id])).rows.map((r) => r.text);
     const opNum = op?.numero ?? (conv.op ? (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint and user_id = $2`, [conv.op, q.userId])).rows[0]?.n ?? null : null);
     const grupo = op?.grupo ?? null;
     const p = await pasarAPersona({ userId: q.userId, conversacionId: conv.id, motivo, textos, lang, operacion: opNum,
@@ -422,6 +446,9 @@ export async function turnoPanel(q: { userId: string }, x: { negocio: string; co
   const crudo = x.persona ? PERSONA_PANEL[lang] : limpio(x.texto, 800);
   if (crudo.length < 2) return { ok: false, msg: { es: "Escribe tu pregunta.", en: "Write your question." } };
   const ciudad = ctx.negocio.ciudad, negocio = ctx.negocio.id;
+  if (!x.persona && esCrisisCompa(crudo)) {
+    return { ...(await crisisApp(q, { uso: "owner", canal: "app", superficie: "panel", ciudad, negocio, conversacion: x.conversacion, lang, texto: crudo })), etiqueta: null };
+  }
   const d = await disponible({ uso: "owner", canal: "app", ciudad, negocio });
   if (!d.ok || (await alTope())) return { ok: false, apagado: true, msg: LINEAS.panelApagado };
   const t = tapar(crudo);
@@ -474,7 +501,7 @@ export async function turnoPanel(q: { userId: string }, x: { negocio: string; co
     // Lo de cobros lo ve quien tiene Cobros (la misma regla de Soporte del negocio): sin esa parte no se abre un caso de pago.
     if (motivo === "money" && !ctx.pay) return fija(LINEAS.dueno, `${porque}:sin_cobros`);
     const textos = (await qAcceso<{ text: string }>({ usuario: q.userId }, 
-      `select text from (select text, at, id from compa_messages where conversation_id = $1 and sender = 'user' order by at desc, id desc limit 4) x order by at, id`, [conv.id])).rows.map((r) => r.text);
+      `select text from (select text, at, id from compa_messages where conversation_id = $1 and sender = 'user' and text is not null order by at desc, id desc limit 4) x order by at, id`, [conv.id])).rows.map((r) => r.text);
     const p = await pasarAPersona({ userId: q.userId, conversacionId: conv.id, motivo, textos, lang, negocio });
     if (!p.ok) return responder({ texto: p.msg[lang], tipo: "persona", fuente: "", chips: [], motor: "reglas", porque: `persona_fallida:${porque}` });
     return responder({ texto: linea[lang], tipo: "persona", fuente: "", chips: [], motor: "reglas", persona: { caso: p.caso, promesa: p.promesa }, porque });
@@ -544,7 +571,7 @@ export async function hiloPanel(userId: string, negocio: string): Promise<HiloPa
   if (!c) return null;
   const [M, A, K, aud] = await Promise.all([
     qAcceso<{ de: "user" | "compa"; t: string; slug: string | null; label: string | null; motor: string | null }>({ usuario: userId }, 
-      `select sender as de, text as t, source_slug as slug, source_label as label, engine as motor from (select * from compa_messages where conversation_id = $1::bigint and sender in ('user', 'compa') order by at desc, id desc limit 40) x order by at, id`, [c.id]),
+      `select sender as de, text as t, source_slug as slug, source_label as label, engine as motor from (select * from compa_messages where conversation_id = $1::bigint and sender in ('user', 'compa') and text is not null order by at desc, id desc limit 40) x order by at, id`, [c.id]),
     qAcceso<{ id: string; seccion: string }>({ usuario: userId }, 
       `select id::text, target->>'seccion' as seccion from compa_actions where conversation_id = $1::bigint and user_id = $2 and type = 'go_to_panel' and status = 'proposed' and expires_at > now()
         and message_id = (select max(id) from compa_messages where conversation_id = $1::bigint and sender = 'compa') order by proposed_at desc limit 1`, [c.id, userId]),
@@ -633,6 +660,13 @@ export const MODOS_AUTO = ["closed", "no_reply_10m", "always"] as const;
 export type ModoAuto = (typeof MODOS_AUTO)[number];
 /* 9n-7 · ¿Contesta El Compa este mensaje y cuándo? «ahora» (fuera de tu horario o siempre) o «espera» (si nadie del negocio contesta en
    compa_auto_espera_min). null = no contesta (Mensajes sigue como siempre, con la fija si la tiene). */
+/* Crisis en el hilo de un negocio: solo donde el negocio tiene encendidas sus respuestas de El Compa. Cada vez que lo escribe. */
+export async function crisisEnHilo(negocio: string, texto: string): Promise<boolean> {
+  // Doctores, abogados, reservados y Profesionales: El Compa no escribe solo en esos mensajes, tampoco esto (interruptores.ts); el chat lleva la línea fija del 911 y el 988.
+  if ((await frenoMensajes(negocio)) || !esCrisisCompa(texto)) return false;
+  return !!(await qAcceso<{ si: boolean }>({ sistema: "compa-auto" },
+    `select (s.enabled and b.status = 'active') as si from businesses b join compa_business_settings s on s.business_id = b.id where b.id = $1`, [negocio])).rows[0]?.si;
+}
 export async function cuandoContesta(negocio: string, hilo: string | null, userId: string): Promise<"ahora" | "espera" | null> {
   // Lectura barata primero (la mayoría de los negocios no lo tiene encendido): solo entonces la decisión completa.
   const m = (await db().query<{ on: boolean; cuando: string }>(`select enabled as on, coalesce("when", 'closed') as cuando from compa_business_settings where business_id = $1`, [negocio])).rows[0];
@@ -648,7 +682,7 @@ export async function debeContestarAuto(negocio: string, hilo: string | null, us
   // 9n-7 · CUÁNDO: «Fuera de tu horario» (closed) solo con el negocio cerrado; «Si no contestas en N min» (no_reply_10m) y «Siempre, al instante»
   // (always) a cualquier hora. La espera de no_reply_10m la lleva el hilo (compa_wait_until), no esta lectura.
   if (!r || !r.on || !r.pro || !MODOS_AUTO.includes(r.cuando as ModoAuto) || (r.cuando === "closed" && r.abierto)) return false;
-  if (await compaSinMensajes(negocio)) return false; // Seguridad · S-36 · un negocio delicado: contesta su gente (y el hilo que ya esperaba cae en «como antes»)
+  if (await frenoMensajes(negocio)) return false; // Seguridad · S-36 · contesta su gente (y el hilo que ya esperaba cae en «como antes»)
   const [d, tope, lim, off, n] = await Promise.all([
     disponible({ uso: "auto_reply", canal: "app", ciudad: r.ciudad, negocio }), alTope(), valores("compa_auto_dia_negocio", "compa_msgs_hora", "compa_msgs_dia"),
     hilo ? hiloApagado(hilo) : Promise.resolve(false),
@@ -659,11 +693,15 @@ export async function debeContestarAuto(negocio: string, hilo: string | null, us
 
 // Exportada para la batería de El Compa (scripts/compa/bateria/servidor.mjs): es el camino de las respuestas automáticas y de «Sugerir respuesta».
 export async function respuestaAuto(q: { userId: string | null }, x: { borrador: boolean; convId: number; ciudad: string; negocio: { id: string; nombre: string }; lang: Lang; ultimo: string;
-  historial: MensajeModelo[] | null; ctx: ContextoNegocio; canal?: Canal }): Promise<Auto | { off: true; porque: string }> {
-  if (await compaSinMensajes(x.negocio.id)) return { off: true, porque: "delicado" }; // la última puerta antes del modelo, para todos los que llegan aquí
+  historial: MensajeModelo[] | null; ctx: ContextoNegocio; canal?: Canal; crisis?: boolean }): Promise<Auto | { off: true; porque: string }> {
+  // Doctores, abogados y reservados: ni la respuesta ni el borrador; el resto de Profesionales: solo el borrador. Última puerta, antes de leer nada.
+  const freno = await frenoMensajes(x.negocio.id, x.borrador);
+  if (freno) return { off: true, porque: freno };
   const lang = x.lang, N = x.negocio.nombre;
   const pasar = (l: Bi, porque: string): Auto => (x.borrador ? { texto: LINEAS_AUTO.borradorRevisar[lang], pasar: false, motor: "reglas", fuente: null, porque: `borrador:${porque}` }
     : { texto: l[lang], pasar: true, motor: "reglas", fuente: null, porque });
+  // Crisis: la línea del 988 antes que nada.
+  if (x.crisis) return crisisAuto(N, lang, x.borrador);
   // ── Lo que decide el servidor antes del modelo ──
   const det = detectar(x.ultimo);
   if (det?.tipo === "emergencia") return pasar((det.casa ? LINEAS_AUTO.peligroCasa : LINEAS_AUTO.emergencia)(N), "emergencia");
@@ -695,6 +733,14 @@ export async function respuestaAuto(q: { userId: string | null }, x: { borrador:
   if (r.persona !== "ninguno" || r.tipo === "no_se" || r.tipo === "persona") return pasar(r.persona === "dinero" || r.persona === "cuenta" ? LINEAS_AUTO.decide(N) : LINEAS_AUTO.noSe(N), `modelo:${r.persona}:${r.tipo}`);
   const t = titulos.get(r.fuente);
   return { texto: r.respuesta, pasar: false, motor: q2.motor, fuente: r.fuente && r.fuente !== "cuenta" && t ? { slug: r.fuente, titulo: t } : "pagina", porque: "" };
+}
+// En un hilo de un negocio: la línea del 988 (al cliente se le dice que su mensaje pasó; el borrador del negocio lleva solo la línea).
+const crisisAuto = (n: string, lang: Lang, borrador = false): Auto => ({ texto: borrador ? TEXTO_CRISIS[lang] : `${TEXTO_CRISIS[lang]} ${lang === "es" ? `Le pasé tu mensaje a ${n}.` : `I passed your message to ${n}.`}`,
+  pasar: !borrador, motor: "reglas", fuente: null, porque: borrador ? "borrador:crisis" : "crisis" });
+// La penúltima del límite del hilo: la emergencia pasa primero.
+function ultimaDelHilo(ultimo: string, n: string, lang: Lang): Auto {
+  const det = detectar(ultimo), l = det?.tipo === "emergencia" ? (det.casa ? LINEAS_AUTO.peligroCasa : LINEAS_AUTO.emergencia)(n) : LINEAS_AUTO.ultimo(n);
+  return { texto: l[lang], pasar: true, motor: "reglas", fuente: null, porque: det?.tipo === "emergencia" ? "emergencia" : "limite_hilo" };
 }
 const etiquetaAuto = (a: Auto, n: string, es: boolean) => (a.fuente === "pagina" ? (es ? `SEGÚN LA PÁGINA DE ${n.toUpperCase()}` : `PER ${n.toUpperCase()}'S PAGE`).slice(0, 80)
   : a.fuente ? (es ? "SEGÚN EL CENTRO DE AYUDA" : "PER THE HELP CENTER") : null);
@@ -736,15 +782,18 @@ async function comoAntes(t: HiloAuto, porque: string): Promise<string> {
 }
 
 async function unaRespuestaAuto(t: HiloAuto): Promise<string> {
+  if (await frenoMensajes(t.negocio)) return comoAntes(t, "ya_no"); // antes de leer el hilo: donde El Compa no entra, lo de siempre
   // Lo que el cliente escribió y nadie contestó todavía (lo del negocio o una respuesta automática cierra la tanda).
   // 9t · Un mensaje que es solo la foto llega como «[foto]»: El Compa no ve fotos (y un texto vacío no se le manda al modelo).
   const M =(await qAcceso<{ id: string; sender: string; body: string; compa: boolean }>({ sistema: "compa-auto" }, 
-    `select x.id::text as id, x.sender, case when x.body = '' and x.media_id is not null then '[foto]' else x.body end as body, x.compa from (select * from chat_messages where thread_id = $1 and hidden_at is null order by id desc limit 10) x order by x.id`, [t.id])).rows;
+    `select x.id::text as id, x.sender, case when x.body = '' and x.media_id is not null then '[foto]' else x.body end as body, x.compa from (select * from chat_messages m where m.thread_id = $1 and m.hidden_at is null and ${DESDE_COMPA_SQL("m", "$2")} order by m.id desc limit 10) x order by x.id`, [t.id, t.negocio])).rows;
   const iUlt = M.map((m) => m.sender !== "user").lastIndexOf(true), pendientes = M.slice(iUlt + 1).filter((m) => m.sender === "user");
   if (!pendientes.length) { await qAcceso({ sistema: "compa-auto" }, `update chat_threads set compa_pending_until = null where id = $1`, [t.id]); return "nada"; }
   const hasta = pendientes[pendientes.length - 1]!.id;
+  // Crisis: se contesta aunque El Compa esté apagado, al tope o al límite del hilo, cada vez.
+  const crisis = await crisisEnHilo(t.negocio, pendientes.map((m) => m.body).join("\n"));
   // ¿Sigue tocando a El Compa? (se pudo apagar o llegar al tope entre el mensaje y ahora; el negocio pudo abrir).
-  if (!(await debeContestarAuto(t.negocio, t.id, t.cliente).catch(() => false))) return comoAntes(t, "ya_no");
+  if (!crisis && !(await debeContestarAuto(t.negocio, t.id, t.cliente).catch(() => false))) return comoAntes(t, "ya_no");
   const [lim, seguidas, aj] = await Promise.all([
     valores("compa_auto_hilo_max", "compa_turnos_max"),
     qAcceso<{ n: number; pasado: boolean; primera: boolean }>({ sistema: "compa-auto" }, 
@@ -756,6 +805,7 @@ async function unaRespuestaAuto(t: HiloAuto): Promise<string> {
     ajustesNegocio(t.negocio),
   ]);
   const S = seguidas.rows[0]!;
+  if (crisis) S.n = -1;   // la crisis no cuenta el límite del hilo (tampoco con el límite en 0)
   if (S.n >= lim.compa_auto_hilo_max) { await qAcceso({ sistema: "compa-auto" }, `update chat_threads set compa_pending_until = null where id = $1`, [t.id]); return "limite_hilo"; }
   const ultimo = tapar(pendientes.map((m) => m.body).join("\n").slice(0, 800)).texto, lang = idiomaDe(ultimo, t.lang === "en" ? "en" : "es"), es = lang === "es";
   const q = { userId: t.cliente }, ciudad = t.ciudad;
@@ -777,7 +827,8 @@ async function unaRespuestaAuto(t: HiloAuto): Promise<string> {
 
   // La penúltima del límite: sin modelo, «Le paso tu mensaje…» (y después El Compa espera al negocio).
   let a: Auto | { off: true; porque: string };
-  if (S.n >= lim.compa_auto_hilo_max - 1) a = { texto: LINEAS_AUTO.ultimo(t.nombre)[lang], pasar: true, motor: "reglas", fuente: null, porque: "limite_hilo" };
+  if (crisis) a = crisisAuto(t.nombre, lang);
+  else if (S.n >= lim.compa_auto_hilo_max - 1) a = ultimaDelHilo(ultimo, t.nombre, lang);
   else {
     const ctx = await contextoNegocio(t.negocio, lang, aj.temas, aj.nota);
     if (!ctx) return comoAntes(t, "sin_negocio");
@@ -816,8 +867,8 @@ async function unaRespuestaAuto(t: HiloAuto): Promise<string> {
    presentación la primera vez y «Le paso tu mensaje…» al negocio (aviso compa_te_paso). Nunca datos de una cuenta: la conversación es del
    CONTACTO (su teléfono como huella y cifrado), aunque ese teléfono tenga cuenta. null = nada de El Compa (el negocio contesta como siempre). */
 export async function respuestaAutoCanal(x: { negocio: { id: string; nombre: string; ciudad: string }; canal: "whatsapp" | "sms"; contacto: { hash: string; enc: string };
-  texto: string; lang: Lang; numero: string }): Promise<{ texto: string; pasar: boolean; conversacion: number; numero: string; motor: Motor } | null> {
-  if (await compaSinMensajes(x.negocio.id)) return null; // Seguridad · S-36 · antes de guardar nada de lo que escribió
+  texto: string; lang: Lang; numero: string; crisis?: boolean }): Promise<{ texto: string; pasar: boolean; conversacion: number; numero: string; motor: Motor } | null> {
+  if (await frenoMensajes(x.negocio.id)) return null; // Seguridad · S-36 · antes de guardar nada de lo que escribió
   const lim = await valores("compa_auto_hilo_max", "compa_turnos_max"), ultimo = tapar(x.texto).texto.slice(0, 800), lang = x.lang, ciudad = x.negocio.ciudad;
   type Conv = { id: number; number: string; seguidas: number; primera: boolean };
   const conv = await txAcceso({ sistema: "compa-canal" }, async (c): Promise<Conv> => {
@@ -839,9 +890,10 @@ export async function respuestaAutoCanal(x: { negocio: { id: string; nombre: str
     return { id: v.id, number: v.number, seguidas: s.n, primera: s.primera !== false };
   });
   // Como en Mensajes: como mucho compa_auto_hilo_max seguidas en un día; la última ya es «Le paso tu mensaje…»; después, nada.
-  if (conv.seguidas >= lim.compa_auto_hilo_max) return null;
+  if (!x.crisis && conv.seguidas >= lim.compa_auto_hilo_max) return null;
   let a: Auto | { off: true; porque: string };
-  if (conv.seguidas >= lim.compa_auto_hilo_max - 1) a = { texto: LINEAS_AUTO.ultimo(x.negocio.nombre)[lang], pasar: true, motor: "reglas", fuente: null, porque: "limite_hilo" };
+  if (x.crisis) a = crisisAuto(x.negocio.nombre, lang);
+  else if (conv.seguidas >= lim.compa_auto_hilo_max - 1) a = ultimaDelHilo(ultimo, x.negocio.nombre, lang);
   else {
     const aj = await ajustesNegocio(x.negocio.id), ctx = await contextoNegocio(x.negocio.id, lang, aj.temas, aj.nota);
     if (!ctx) return null;
@@ -877,7 +929,7 @@ export async function registroCanalNegocio(negocio: string): Promise<{ id: strin
             left(m.text, 220) as a, exists (select 1 from compa_handoffs h where h.conversation_id = m.conversation_id and h."to" = 'owner' and h.at between m.at - interval '5 seconds' and m.at + interval '5 seconds') as paso,
             to_char(m.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
        from compa_messages m join compa_conversations c on c.id = m.conversation_id
-      where c.business_id = $1 and c.use = 'auto_reply' and c.channel in ('whatsapp', 'sms') and m.sender = 'compa' and m.at > now() - interval '30 days' order by m.at desc, m.id desc limit 8`, [String(negocio ?? "")])).rows;
+      where c.business_id = $1 and c.use = 'auto_reply' and c.channel in ('whatsapp', 'sms') and m.sender = 'compa' and m.text is not null and m.at > now() - interval '30 days' order by m.at desc, m.id desc limit 8`, [String(negocio ?? "")])).rows;
 }
 
 /* «Pruébalo como cliente» (Panel › El Compa): la misma respuesta con los ajustes de AHORA, sin escribir en Mensajes ni en el registro del
@@ -888,18 +940,20 @@ export async function probarAuto(q: { userId: string }, x: { negocio: string; te
   if (crudo.length < 2) return { ok: false, msg: { es: "Escribe lo que preguntaría un cliente.", en: "Write what a client would ask." } };
   const b = (await db().query<{ nombre: string; ciudad: string; pro: boolean }>(`select name as nombre, city_id as ciudad, compa_negocio_pro(id) as pro from businesses where id = $1`, [String(x.negocio ?? "")])).rows[0];
   if (!b) return { ok: false, msg: NO_NEG };
-  if (await compaSinMensajes(String(x.negocio))) return { ok: false, msg: SIN_COMPA };
-  if (!b.pro) return { ok: false, msg: { es: "Las respuestas automáticas de El Compa son de Pro.", en: "El Compa auto-replies are a Pro feature." } };
-  const ciudad = b.ciudad, negocio = String(x.negocio);
+  // Antes de mirar lo que se escribió.
+  const freno = await frenoMensajes(String(x.negocio));
+  if (freno) return { ok: false, msg: TXT_FRENO[freno] };
+  if (!b.pro) return { ok: false, msg: { es: "Las respuestas automáticas de El Compa no están en tu plan.", en: "El Compa auto-replies are not in your plan." } };
+  const ciudad = b.ciudad, negocio = String(x.negocio), crisis = esCrisisCompa(crudo);
   const d = await disponible({ uso: "auto_reply", canal: "app", ciudad, negocio });
-  if (!d.ok || (await alTope())) return { ok: false, apagado: true, msg: { es: "El Compa no está contestando ahora. Mientras tanto, tus clientes reciben tu respuesta de siempre.", en: "El Compa is not replying right now. Meanwhile, your clients get your usual reply." } };
+  if (!crisis && (!d.ok || (await alTope()))) return { ok: false, apagado: true, msg: { es: "El Compa no está contestando ahora. Mientras tanto, tus clientes reciben tu respuesta de siempre.", en: "El Compa is not replying right now. Meanwhile, your clients get your usual reply." } };
   const t = tapar(crudo), lang = idiomaDe(t.texto, x.lang), lim = await valores("compa_msgs_hora", "compa_msgs_dia", "compa_turnos_max");
   type Conv = { id: number; number: string; turns: number };
   const c0 = await txAcceso({ usuario: q.userId }, async (c): Promise<Conv | { limite: Bi } | { msg: Bi }> => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`compa:${q.userId}`]);
     const n = (await c.query<{ h: number; d: number }>(
       `select count(*) filter (where at > now() - interval '1 hour')::int as h, count(*)::int as d from compa_messages where user_id = $1 and sender = 'user' and at > now() - interval '1 day'`, [q.userId])).rows[0]!;
-    if (n.h >= lim.compa_msgs_hora || n.d >= lim.compa_msgs_dia) return { limite: LINEAS.limite };
+    if (!crisis && (n.h >= lim.compa_msgs_hora || n.d >= lim.compa_msgs_dia)) return { limite: LINEAS.limite };
     let conv: Conv | undefined;
     if (x.conversacion) {
       if (!NUM_CP.test(String(x.conversacion))) return { msg: { es: "Esa prueba no existe.", en: "That test does not exist." } };
@@ -919,7 +973,7 @@ export async function probarAuto(q: { userId: string }, x: { negocio: string; te
   const ctx = await contextoNegocio(negocio, lang, aj.temas, aj.nota);
   if (!ctx) return { ok: false, msg: NO_NEG };
   const primera = !(await qAcceso({ usuario: q.userId }, `select 1 from compa_messages where conversation_id = $1 and sender = 'compa'`, [conv.id])).rowCount;
-  const a = await respuestaAuto(q, { borrador: false, convId: conv.id, ciudad, negocio: { id: negocio, nombre: b.nombre }, lang, ultimo: t.texto, historial: null, ctx });
+  const a = await respuestaAuto(q, { borrador: false, convId: conv.id, ciudad, negocio: { id: negocio, nombre: b.nombre }, lang, ultimo: t.texto, historial: null, ctx, crisis });
   if ("off" in a) return { ok: false, apagado: true, msg: { es: "El Compa no está contestando ahora. Mientras tanto, tus clientes reciben tu respuesta de siempre.", en: "El Compa is not replying right now. Meanwhile, your clients get your usual reply." } };
   const texto = `${primera ? `${LINEAS_AUTO.presentacion(b.nombre)[lang]} ` : ""}${a.texto}`.slice(0, 1000), label = etiquetaAuto(a, b.nombre, lang === "es");
   await qAcceso({ usuario: q.userId }, `insert into compa_messages (conversation_id, city_id, sender, text, source_slug, source_label, chips, engine) values ($1, $2, 'compa', $3, $4, $5, '{}', $6)`,
@@ -931,29 +985,34 @@ export async function probarAuto(q: { userId: string }, x: { negocio: string; te
    envía ni escribe en Mensajes (guardián borradorSoloBorrador): lo lee, lo cambia y lo envía la persona, con su nombre. Pro, el nivel del panel
    y el tope; quien llama ya revisó accesoPanel(negocio, "msg"). Queda como conversación de El Compa de esa persona (draft). */
 export type Borrador = { ok: true; texto: string; motor: Motor } | { ok: false; msg: Bi };
+const NOTA_CRISIS: Bi = { es: "Para ti: este mensaje habla de hacerse daño. Contesta con calma y dale la línea 988 (llamar o escribir). Si hay peligro ahora, llama al 911.",
+  en: "For you: this message talks about self-harm. Reply calmly and give them the 988 line (call or text). If there is danger right now, call 911." };
 export async function borradorNegocio(q: { userId: string }, x: { negocio: string; hilo: string; lang: Lang }): Promise<Borrador> {
   const negocio = String(x.negocio ?? "");
   const b = (await qAcceso<{ nombre: string; ciudad: string; pro: boolean; hilo: string | null; lang: string | null }>({ negocio },
     `select b.name as nombre, b.city_id as ciudad, compa_negocio_pro(b.id) as pro, t.id::text as hilo, u.lang
        from businesses b left join chat_threads t on t.id = $2 and t.business_id = b.id left join users u on u.id = t.user_id where b.id = $1`, [negocio, Number(x.hilo) || 0])).rows[0];
   if (!b || !b.hilo) return { ok: false, msg: { es: "No encontramos esa conversación.", en: "We could not find that conversation." } };
-  if (await compaSinMensajes(negocio)) return { ok: false, msg: SIN_COMPA };
-  if (!b.pro) return { ok: false, msg: { es: "Sugerir respuesta con El Compa es de Pro.", en: "Suggest a reply with El Compa is a Pro feature." } };
+  const freno = await frenoMensajes(negocio, true);
+  if (freno) return { ok: false, msg: TXT_FRENO[freno] };
+  if (!b.pro) return { ok: false, msg: { es: "Sugerir respuesta con El Compa no está en tu plan.", en: "Suggest a reply with El Compa is not in your plan." } };
   const ciudad = b.ciudad, NO_DISP: Bi = { es: "El Compa no está disponible ahora. Escribe tu respuesta.", en: "El Compa is not available right now. Write your reply." };
-  const d = await disponible({ uso: "owner", canal: "app", ciudad, negocio });
-  if (!d.ok || (await alTope())) return { ok: false, msg: NO_DISP };
+  const d = await disponible({ uso: "owner", canal: "app", ciudad, negocio, mensajes: true });
   const M = (await qAcceso<{ sender: string; body: string }>({ negocio },
-    `select sender, case when body = '' and media_id is not null then '[foto]' else body end as body from (select * from chat_messages where thread_id = $1 and hidden_at is null and sender in ('user', 'business', 'auto') order by id desc limit 10) x order by id`, [b.hilo])).rows;
+    `select sender, case when body = '' and media_id is not null then '[foto]' else body end as body from (select * from chat_messages m where m.thread_id = $1 and m.hidden_at is null and m.sender in ('user', 'business', 'auto') and ${DESDE_COMPA_SQL("m", "$2")} order by m.id desc limit 10) x order by id`, [b.hilo, negocio])).rows;
   // Lo que va al modelo termina en el último mensaje del cliente (es lo que se contesta).
   const iUser = M.map((m) => m.sender === "user").lastIndexOf(true), ult = iUser >= 0 ? M[iUser] : undefined;
   if (!ult) return { ok: false, msg: { es: "Todavía no hay un mensaje del cliente para contestar.", en: "There is no client message to answer yet." } };
+  // Crisis: la nota y la línea salen aunque El Compa esté apagado o al tope.
+  const crisis = esCrisisCompa(ult.body);
+  if (!crisis && (!d.ok || (await alTope()))) return { ok: false, msg: NO_DISP };
   const ultimo = tapar(ult.body.slice(0, 800)).texto, lang = idiomaDe(ultimo, b.lang === "en" ? "en" : x.lang), lim = await valores("compa_msgs_hora", "compa_msgs_dia");
   type Conv = { id: number; number: string };
   const c0 = await txAcceso({ usuario: q.userId }, async (c): Promise<Conv | { limite: Bi }> => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`compa:${q.userId}`]);
     const n = (await c.query<{ h: number; d: number }>(
       `select count(*) filter (where at > now() - interval '1 hour')::int as h, count(*)::int as d from compa_messages where user_id = $1 and sender = 'user' and at > now() - interval '1 day'`, [q.userId])).rows[0]!;
-    if (n.h >= lim.compa_msgs_hora || n.d >= lim.compa_msgs_dia) return { limite: LINEAS.limite };
+    if (!crisis && (n.h >= lim.compa_msgs_hora || n.d >= lim.compa_msgs_dia)) return { limite: LINEAS.limite };
     const conv = (await c.query<Conv>(`select id::int, number from compa_conversations where chat_thread_id = $1 and user_id = $2 and use = 'owner' and closed_at is null order by started_at desc limit 1 for update`, [b.hilo, q.userId])).rows[0]
       ?? (await c.query<Conv>(
         `insert into compa_conversations (number, use, channel, surface, user_id, city_id, lang, business_id, chat_thread_id) values ('CP-' || nextval('compa_conversation_seq'), 'owner', 'app', 'business_chat', $1, $2, $3, $4, $5::bigint)
@@ -966,7 +1025,7 @@ export async function borradorNegocio(q: { userId: string }, x: { negocio: strin
   const ctx = await contextoNegocio(negocio, lang, TEMAS, aj.nota);
   if (!ctx) return { ok: false, msg: NO_DISP };
   const historial: MensajeModelo[] = M.slice(0, iUser + 1).map((m) => ({ de: m.sender === "user" ? "persona" as const : "compa" as const, texto: tapar(m.body).texto }));
-  const a = await respuestaAuto(q, { borrador: true, convId: conv.id, ciudad, negocio: { id: negocio, nombre: b.nombre }, lang, ultimo, historial, ctx });
+  const a = await respuestaAuto(q, { borrador: true, convId: conv.id, ciudad, negocio: { id: negocio, nombre: b.nombre }, lang, ultimo, historial, ctx, crisis });
   if ("off" in a) return { ok: false, msg: NO_DISP };
   await qAcceso({ usuario: q.userId }, `insert into compa_messages (conversation_id, city_id, sender, text, source_slug, source_label, chips, engine, draft) values ($1, $2, 'compa', $3, $4, $5, '{}', $6, true)`,
     [conv.id, ciudad, tapar(a.texto).texto, a.fuente && a.fuente !== "pagina" ? a.fuente.slug : null, etiquetaAuto(a, b.nombre, lang === "es"), a.motor === "claude" ? "modelo" : a.motor]);
@@ -1006,10 +1065,29 @@ export type BorradorCopiloto = {
 } | { ok: false; apagado?: true; msg: string };
 const NO_COP = { es: "Ese caso no existe o ya se cerró.", en: "That case does not exist or is already closed." },
   NO_DISP_COP = { es: "El Compa no está disponible ahora. Escribe tu respuesta.", en: "El Compa is not available right now. Write your reply." };
+async function crisisCopiloto(staff: string, ctx: NonNullable<Awaited<ReturnType<typeof contextoCopiloto>>>, eq: Lang): Promise<BorradorCopiloto> {
+  const ciudad = ctx.ciudad, lang = ctx.lang, resumen = NOTA_CRISIS[eq], borrador = TEXTO_CRISIS[lang], siguiente = eq === "en" ? "Reply right away, with care." : "Contesta ya, con cuidado.";
+  const id = await txAcceso({ equipo: staff }, async (c) => {
+    await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`compa:copiloto:${staff}`]);
+    const conv = (await c.query<{ id: number }>(
+      `select id::int from compa_conversations where use = 'copilot' and user_id = $1 and closed_at is null and (support_case_id = $2::bigint or help_request_id = $3::bigint) order by started_at desc limit 1 for update`, [staff, ctx.casoId, ctx.ayudaId])).rows[0]
+      ?? (await c.query<{ id: number }>(
+        `insert into compa_conversations (number, use, channel, surface, user_id, city_id, lang, support_case_id, help_request_id) values ('CP-' || nextval('compa_conversation_seq'), 'copilot', 'app', 'ticket', $1, $2, $3, $4::bigint, $5::bigint)
+         returning id::int`, [staff, ciudad, lang, ctx.casoId, ctx.ayudaId])).rows[0]!;
+    await c.query(`update compa_drafts set used = 'discarded' where staff_id = $1 and used is null and (case_id = $2::bigint or help_request_id = $3::bigint)`, [staff, ctx.casoId, ctx.ayudaId]);
+    await c.query(`insert into compa_messages (conversation_id, city_id, sender, text, chips, engine, draft) values ($1, $2, 'compa', $3, '{}', 'reglas', true)`, [conv.id, ciudad, tapar(borrador).texto]);
+    return (await c.query<{ id: string }>(
+      `insert into compa_drafts (conversation_id, case_id, help_request_id, staff_id, city_id, lang, summary, draft, next_step, engine) values ($1, $2::bigint, $3::bigint, $4, $5, $6, $7, $8, $9, 'reglas') returning id::text`,
+      [conv.id, ctx.casoId, ctx.ayudaId, staff, ciudad, lang, resumen, borrador, siguiente])).rows[0]!.id;
+  });
+  return { ok: true, id, resumen, borrador, siguiente, macro: null, devolver: false, fuente: null, ai: false, motor: "reglas", lang };
+}
 export async function borradorCopiloto(s: Staff, x: { caso?: string | null; cola?: string | null }, eq: Lang = "es"): Promise<BorradorCopiloto> {
   const ctx = await contextoCopiloto(s, { caso: x.caso ? String(x.caso).slice(0, 20) : null, cola: x.cola ? String(x.cola).slice(0, 20) : null });
   if (!ctx) return { ok: false, msg: NO_COP[eq] };
   const ciudad = ctx.ciudad, lang = ctx.lang, q = { userId: s.id };
+  // Crisis: la nota para quien contesta y la línea del 988 como borrador, sin modelo y aunque el copiloto esté apagado o al límite del día.
+  if (esCrisisCompa(ctx.ultimo)) return crisisCopiloto(s.id, ctx, eq);
   const d = await disponible({ uso: "copilot", canal: "app", ciudad, negocio: ctx.negocio });
   if (!d.ok) return { ok: false, apagado: true, msg: NO_DISP_COP[eq] };
   const lim = await valor("compa_copiloto_dia_staff");

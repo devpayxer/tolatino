@@ -9,6 +9,7 @@ import { vencer } from "./pedidos";
 import { vencerMesas } from "./reservas";
 import { EN_PAUSA } from "./visitas-inm";
 import { NOVEDAD_CONTROL_OK } from "./visible-publico";
+import { ESTADO_SOL } from "./solicitante";
 
 /* Mi cuenta (diseño «To'Latino Mi cuenta»: homeV, ordersV, citasV): lo de la persona, del servidor. Fechas al navegador en
    ISO con Z y la zona de la ciudad para mostrarlas. Listas con cursor (sent_at, id). Solo lo de quien pregunta. */
@@ -252,7 +253,7 @@ export type MisResenas = Awaited<ReturnType<typeof misResenas>>;
 /* ── Empleos: tus solicitudes ── */
 export async function misSolicitudes(userId: string) {
   return (await db().query<{ num: string; job: string; biz: string; bname: string; foto: string | null; title: Bi; st: string; ivOk: boolean; iv: string | null; at: string; tz: string }>(
-    `select a.number as num, a.job_id::text as job, a.business_id as biz, b.name as bname, ${FOTO} as foto, j.title, a.status as st, a.interview_confirmed as "ivOk",
+    `select a.number as num, a.job_id::text as job, a.business_id as biz, b.name as bname, ${FOTO} as foto, j.title, ${ESTADO_SOL} as st, a.interview_confirmed as "ivOk",
             ${ISO("a.interview_at")} as iv, ${ISO("a.created_at")} as at, c.timezone as tz
        from job_applications a join job_postings j on j.id = a.job_id join businesses b on b.id = a.business_id join cities c on c.id = a.city_id
       where a.user_id = $1 order by a.id desc limit 100`, [userId])).rows;

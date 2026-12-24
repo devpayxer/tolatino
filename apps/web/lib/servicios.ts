@@ -1,6 +1,7 @@
 import "server-only";
 import { cadaSilla, type PrecioSilla } from "./modelo-precios";
 import { valor } from "./config";
+import { ANUNCIO_EN, ANUNCIO_ES, lenguaDe, motivoNegocioSql, motivoParaNegocio } from "./motivo-seguridad";
 import { db } from "./db";
 import { CONTROL_OK } from "./visible-publico";
 import { ESTADOS } from "./estados";
@@ -330,6 +331,7 @@ export type SvcPanel = {
 export const POL_DEF: Politica = { auto: false, resp: 30, dep: 0, cxh: 2, tol: 15, pick: true, exp: 2, corte: 0 };
 
 export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
+  const lang = await lenguaDe();
   const [b, S, I, H, G, P] = await Promise.all([
     db().query<{ model: SvcPanel["model"]; rent: number | null; comm: number | null; mods: string[]; off: Record<string, { reason?: string }> | null; cat: string; silla: boolean }>(
       `select category_id = 'NEG-BELL' and svc_model = 'emp' and coalesce(category_attrs #>> '{onb,own,team}' = 'chair', false) as silla, svc_model as model, svc_rent_cents as rent, svc_comm_pct as comm, modules_on as mods, modules_off as off, category_id as cat from businesses where id = $1`, [negocio]),
@@ -337,7 +339,7 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
     db().query<Omit<Servicio, "hacen"> & { tipo: string | null }>(
       `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, coalesce(i.duration_min, 30) as dur, i.buffer_min as buf,
               i.price_from as desde, i.svc_opts as opts, i.svc_kind as k, coalesce(i.svc_attrs, '{}'::jsonb) as a, case when i.svc_attrs->>'fe' = 'don' then fe_tipo_de(i.subcategory_id, i.template_id) end as tipo, i.is_extra as extra, i.is_free as gratis, exists (select 1 from service_templates tg where tg.id = i.template_id and 'gobierno' = any(tg.marks)) as gx, i.photos[1] as foto, not i.sell as oculto,
-              i.subcategory_id as sub, case when i.svc_kind is not null and not i.is_extra and (select b.category_id from businesses b where b.id = i.business_id) = 'NEG-TRANS' then viaje_permiso(i.id) end as permiso, case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm, i.sort
+              i.subcategory_id as sub, case when i.svc_kind is not null and not i.is_extra and (select b.category_id from businesses b where b.id = i.business_id) = 'NEG-TRANS' then viaje_permiso(i.id) end as permiso, case when i.status = 'hidden' then coalesce(${motivoNegocioSql("i.hidden_reason", "i.hidden_cause", lang === "en" ? ANUNCIO_EN : ANUNCIO_ES)}, '') end as adm, i.sort
          from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and coalesce(i.svc_kind, '') not in ('renta', 'venta', 'auto') order by i.is_extra, i.sort, i.id`, [negocio]),
     db().query<{ item: string; member: string; cents: number | null }>(
       `select s.item_id::text as item, s.member_id::text as member, s.price_cents as cents from staff_services s join items i on i.id = s.item_id where i.business_id = $1`, [negocio]),
@@ -380,7 +382,7 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
     eventos: x.cat === "NEG-NOCHE" ? (await db().query<{ id: string; t: Bi; dia: string; vivo: boolean }>(
       `select e.id::text, e.title as t, e.start_date::text as dia, exists (select 1 from event_dates d where d.event_id = e.id and d.listable) as vivo
          from events e where e.business_id = $1 and e.status not in ('cancelled', 'rejected', 'done') order by e.start_date, e.id limit 60`, [negocio])).rows : [],
-    off: { svc: off.svc ? off.svc.reason ?? "" : null, citas: off.citas ? off.citas.reason ?? "" : null },
+    off: { svc: off.svc ? motivoParaNegocio("anuncio", off.svc.reason ?? "", null, lang) : null, citas: off.citas ? off.citas.reason ?? "" : null },
     sug: await (await import("./onb/alta-catalogo")).sugeridosPanel(negocio, "svc"),
   };
 }

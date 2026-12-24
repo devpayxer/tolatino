@@ -42,7 +42,7 @@ export async function transPublico(negocio: string): Promise<TransPublico | null
     `select l.kind, coalesce(nullif(l.title, '{}'::jsonb), lk.title) as titulo, l.expires_on::text as vence,
             (l.checked_at at time zone ci.timezone)::date::text as revisada, case when exists (select 1 from license_rules r where r.kind = l.kind and r.scope = 'US' and r.status = 'on') then 'US' else coalesce(l.state, ci.state) end as estado
        from licenses l join license_kinds lk on lk.key = l.kind join businesses b on b.id = l.business_id join cities ci on ci.id = b.city_id
-      where l.business_id = $1 and l.member_id is null and l.status = 'valid' and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, now())) order by l.sort`, [negocio]);
+      where l.business_id = $1 and l.member_id is null and l.status = 'valid' and licencia_vale(l.id) order by l.sort`, [negocio]);
   const h0 = await herramientaTrans(negocio);
   // La próxima salida con asientos de cada ruta: hoy (las que faltan) o mañana.
   let prox: Record<string, { m: number; hoy: boolean; quedan: number }> = {};

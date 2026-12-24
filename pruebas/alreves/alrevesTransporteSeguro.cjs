@@ -30,7 +30,7 @@ const casos = [
   [PV, V, 'if (!dd?.ok) return no(', 'if (!dd) return no(', 'proponer una hora pasada', 'futura y dentro de los días'],
   [PV, E, 'if ((await permisoDe(c, o.id)) !== "ok") return no(', 'if ((await permisoDe(c, o.id)) === "x") return no(', 'el precio cerrado sin permiso', 'mandarPrecio'],
   [PV, E, 'if (perm !== "ok") { await c.query("rollback");', 'if (perm === "x") { await c.query("rollback");', 'aceptar el precio sin permiso', 'aceptarPrecio'],
-  [PV, T, "l.status = 'valid' and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, now()))", "l.status = 'valid'", 'la ficha enseña una licencia vencida', 'solo licencias vigentes'],
+  [PV, T, "l.status = 'valid' and licencia_vale(l.id)", "l.status = 'valid'", 'la ficha enseña una licencia vencida', 'solo licencias vigentes'],
   [PV, VI, '!(cot && tp.cotOff) && s.permiso === "ok"', '!(cot && tp.cotOff)', 'la ficha reserva lo que no tiene permiso', 'solo el servicio con su permiso'],
   [PV, AS, 'const f = p?.visible !== false ? await faltaPermiso(c, id) : null;', 'const f = null as { p: string; msg: { es: string; en: string } } | null;', 'publicar sin permiso', 'servicioGuardar'],
   [PV, AS, 'if (f?.p === "no") return no(f.msg.es, f.msg.en);', '', 'mostrar sin permiso', 'servicioVisible'],

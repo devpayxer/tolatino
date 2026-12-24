@@ -47,6 +47,7 @@ Cada toque se guarda al momento y tu página y Buscar lo dicen enseguida.
   del estado (en Pensilvania, PALS) en 72 h.
 - Mientras no esté verificada, la persona sale en tu equipo pero **no para elegir en «¿Con quién?»**. Recepción nunca se elige.
 - Si alguien del equipo con licencia verificada habla español, Buscar dice **«El médico habla español»**.
+- Si dice **Falta la fecha**, escribe en su hoja hasta cuándo vale y toca **Mandar la fecha**: el equipo la confirma. Sin ella cuenta 30 días y luego deja de contar.
 - Si la persona sale del equipo, su licencia se retira con ella.
 - EN: add each professional's license and number from their Team page; it shows only after To'Latino verifies it in the
   state registry. Only verified professionals can be picked when booking.
@@ -101,6 +102,7 @@ Every tap is saved right away, and your page and Search say so immediately.
   within 72 hours.
 - While it is not verified, the person shows on your team but **cannot be chosen under "With whom?"**. Reception is never chosen.
 - If someone on the team with a verified license speaks Spanish, Search says **"Doctor speaks Spanish."**
+- If it says **Date missing**, enter its expiration date on their page and tap **Send the date**: the team confirms it. Without it, it counts for 30 days and then stops.
 - If the person leaves the team, their license is withdrawn with them.
 
 ### Team settings

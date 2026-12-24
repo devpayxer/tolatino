@@ -65,7 +65,7 @@ export async function autosPublica(negocio: string): Promise<AutosPublica | null
           and coalesce(i.svc_kind, '') not in ('renta', 'venta', 'auto') order by i.sort, i.id`, [negocio]),
     db().query<SelloPub>(
       `select l.kind, k.title as titulo, l.number as numero, k.number_label as etiqueta from licenses l join license_kinds k on k.key = l.kind
-        where l.business_id = $1 and l.status = 'valid' and k.category_id = 'NEG-DEALER' order by k.sort, l.id`, [negocio]),
+        where l.business_id = $1 and l.status = 'valid' and licencia_vale(l.id) and k.category_id = 'NEG-DEALER' order by k.sort, l.id`, [negocio]),
   ]);
   const carros: CarroPub[] = C.rows.map((x) => (b.financia ? x : { ...x, ep: null, bt: null })).map((x) => ({ // DI (0787) · sin financiamiento de autos en su estado, ningún pago en la ficha
     id: x.id, name: x.name, desc: x.desc, fotos: x.fotos ?? [], vin: x.vin, year: x.year, make: x.make, model: x.model, trim: x.trim, body: x.body, miles: x.miles, hours: x.hours, trans: x.trans, fuel: x.fuel,

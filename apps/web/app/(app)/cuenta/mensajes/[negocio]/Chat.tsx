@@ -12,6 +12,7 @@
 import { conRed } from "@/lib/con-red";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { AdminNote } from "@tolatino/ui";
 import { subirFotoMensaje } from "@/lib/subir-foto";
 import { LineaTr, useTraducir } from "../../../Traducir";
 import type { Conversacion, Msj } from "@/lib/mensajes";
@@ -82,6 +83,12 @@ export function Chat({ c, op, es, yo }: { c: Conversacion; op: string | null; es
   if (hilo) B.unshift({ type: "tel", b: [{ type: "sec", t: E2("Conversación", "Conversation"), a: rep ? E2("Cancelar", "Cancel") : E2("Reportar", "Report"), onA: () => setRep((x) => !x), mt: "0" }] });
   // 24 dic (DO-3) · Con un consultorio: qué no escribir aquí y cuánto se guarda; con el aviso ya mandado, el día en que se borra.
   if (c.salud) B.push({ type: "note", tone: "info", ic: "shield", s: `${E2("No escribas aquí síntomas ni resultados. Los mensajes con un consultorio se borran 12 meses después del último.", "Do not write symptoms or results here. Messages with a health office are deleted 12 months after the last one.")}${c.borra ? E2(` Esta conversación se borra el ${diaCorto(c.borra, yo.tz, true)}, si nadie escribe antes.`, ` This conversation will be deleted on ${diaCorto(c.borra, yo.tz, false)}, unless someone writes first.`) : ""}` });
+  // 24 dic · Donde El Compa no contesta solo (Doctores, abogados y Profesionales): la línea fija, siempre y sin leer nada. Se queda pegada bajo el
+  // encabezado, porque la conversación se abre en lo último.
+  if (c.emergencia) B.unshift({ type: "pieza", el: (
+    <div role="note" data-screen-label="Chat · emergencia" className="sticky top-[116px] z-[15] -my-2 bg-paper py-2 lg:top-[136px]">
+      <AdminNote tone="bad" icon="emergency">{E2("Emergencia: 911. Crisis emocional: 988.", "Emergency: 911. Emotional crisis: 988.")}</AdminNote>
+    </div>) });
   B.push({
     type: "chat", ph: c.negocio.foto, ini: c.negocio.nombre.slice(0, 1), ctx, onBiz: () => router.push(`/n/${c.negocio.id}`),
     msgs: msjs.length ? [...msjs.map((m) => {

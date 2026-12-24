@@ -5,6 +5,7 @@
 import { formaExigir } from "@/lib/formas-lugar";
 import { FORMA_CERRADA_PANEL } from "@/lib/formas-lugar-comun";
 import type { PoolClient } from "pg";
+import { avisoPanel } from "@/lib/derechos-retencion";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
@@ -79,6 +80,8 @@ export async function mercPrecioLb(negocio: string, item: string, cents: number)
 export async function mercAgotado(negocio: string, item: string, agotado: boolean): Promise<Res> {
   return hacer(negocio, "NEG-MERC", async (c, a) => {
     if (!ID.test(String(item))) return no("Ese producto no existe.", "That product does not exist.");
+    const der = !agotado && (await c.query(`select 1 from items where id = $2::bigint and business_id = $1`, [a.negocio.id, item])).rowCount ? await avisoPanel(c, "item", item) : null;
+    if (der) return no(der.es, der.en);
     const r = (await c.query<{ name: string }>(`update items set sold_out = $3, sold_out_until = 'hoy', sold_out_at = case when $3 then now() else null end, updated_at = now()
       where id = $2::bigint and business_id = $1 and module = 'shop' and removed_at is null returning name->>'es' as name`, [a.negocio.id, item, !!agotado])).rows[0];
     if (!r) return no("Ese producto no existe.", "That product does not exist.");

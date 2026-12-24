@@ -195,7 +195,7 @@ create or replace function velorio_publicador(negocio text) returns boolean lang
        and case when fe_forma_cabe(b.id, 'pieza') then exists (
              select 1 from licenses l join license_kinds k on k.key = l.kind
               where l.business_id = b.id and l.member_id is null and l.kind = lower(c.state) || '_funeraria' and l.status = 'valid'
-                and (l.state is null or upper(l.state) = upper(c.state)) and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, now())))
+                and (l.state is null or upper(l.state) = upper(c.state)) and licencia_vale(l.id))
            else coalesce((select st.verified from business_stats_cache st where st.business_id = b.id), false)
              and case when s.kind_override is not null then s.kind_override in ('misa', 'culto', 'grupo', 'sacr', 'consejo', 'oracion')
                else exists (select 1 from subcategories sc where sc.id = any (b.subcategory_ids) and sc.category_id = 'NEG-FE' and sc.business_type in ('misa', 'culto', 'grupo', 'sacr', 'consejo', 'oracion')) end

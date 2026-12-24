@@ -70,7 +70,7 @@ const estado = (s) => ({
   quo: sql(`select note::text from operation_events where operation_id = ${s.CI} and kind = 'quote_sent'`),
   cnt: sql(`select note::text from operation_events where operation_id = ${s.CI} and kind = 'counter'`),
   rec: sql(`select coalesce(note, 'null') from recommendations where by_user_id = (select user_id from operations where id = ${s.CI}) order by id desc limit 1`),
-  ops: sql(`select string_agg(status || ':' || total_cents, ',' order by id) from operations where id in (${s.CI}, ${s.PI})`),
+  ops: sql(`select string_agg(status || coalesce('-' || status_detail, '') || ':' || total_cents, ',' order by id) from operations where id in (${s.CI}, ${s.PI})`),
 });
 
 // Qué cambió entre dos miradas (para decirlo si falla).
@@ -176,9 +176,8 @@ const intento = (q, { app = true, marca = false } = {}) => {
     ok(tokensDe(TKB) === tkb0 && tkb0 === 'fcm:false:-:false:true / apns:true:salir:false:true / webpush:false:-:false:false', 'push_tokens: los de la cuenta ajena, intactos');
     ok(sql(`select count(*) || '|' || count(instructions) from operation_lines where operation_id = ${PL}`) === '5|0', 'con el lote en 2: el pedido de 5 líneas, entero sin instrucciones (más de una vuelta)');
     ok(a.rec === 'null', 'recommendations: sin la nota');
-    // 24 dic · Con el reloj 45 días atrás, el barrido de cada minuto de la app puede cerrar la cita antes que la purga («sin marcar», del sistema): no es la purga. Solo ese cierre, con su marca y su evento.
-    const sinMarcar = sql(`select count(*) from operations o where o.id = ${A.CI} and o.status = 'expired' and o.status_detail = 'sinmarcar' and exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'expired' and e.actor = 'system' and e.note->>'es' like 'Nadie marcó cómo terminó%')`) === '1';
-    ok(a.ops === `${sinMarcar ? 'expired' : 'confirmed'}:15000,confirmed:954`, `la cita y el pedido: estados y montos iguales (${a.ops})`);
+    // La cita ya pasó y nadie la marcó: el mismo barrido, en su pasada por hora, puede cerrarla «sin marcar» (lib/citas-salidas.ts). La purga no toca ni estados ni montos.
+    ok(['confirmed:15000,confirmed:954', 'expired-sinmarcar:15000,confirmed:954'].includes(a.ops), `la cita y el pedido: la purga no cambia estados ni montos (${a.ops})`);
     ok(sql(`select count(*) from datos_purga_pendiente('${UA}', null)`) === '0' && sql(`select count(*) from datos_purga_pendiente_hijas('${UA}')`) === '0', 'datos_purga_pendiente y datos_purga_pendiente_hijas: nada pendiente');
     for (const x of Object.values(A.T)) ok(!JSON.stringify(estado(A)).includes(x), `ningún texto suyo queda: «${x}»`);
     ok(JSON.stringify(estado(Bs)) === JSON.stringify(b0), `la cuenta ajena, con lo mismo, queda intacta (${distinto(estado(Bs), b0)})`);

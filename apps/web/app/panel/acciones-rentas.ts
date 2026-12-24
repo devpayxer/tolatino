@@ -1,7 +1,8 @@
 "use server";
+import { avisoPanel } from "@/lib/derechos-retencion";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
-import { fotosDeCatalogoOk } from "@/lib/fotos-catalogo";
+import { fotosDeCatalogoOk, fotosPorAviso } from "@/lib/fotos-catalogo";
 import { accesoPanel } from "@/lib/panel";
 import { formaExigir } from "@/lib/formas-lugar";
 import { FORMA_CERRADA_PANEL } from "@/lib/formas-lugar-comun";
@@ -51,6 +52,8 @@ export async function articuloRentaGuardar(negocio: string, itemId: string, x: A
     const b = (await c.query<{ veh: boolean; renta: boolean }>(`select category_id = 'NEG-TRANS' as veh, 'renta' = any(modules_on) as renta from businesses where id = $1`, [a.negocio.id])).rows[0];
     if (!b?.renta) return noA("Tu página no tiene «Renta» encendida.", "Your page does not have “Rentals” on.");
     // F3 · Una foto nueva: de media, visible, no privada (lib/fotos-catalogo.ts; el mismo criterio que los demás destinos públicos).
+    const der = await fotosPorAviso(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos });
+    if (der) return noA(der.es, der.en);
     if (!(await fotosDeCatalogoOk(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos }))) return noA("Vuelve a subir la foto.", "Upload the photo again.");
     const mpd = b.veh ? entero(x?.mpd, 0, 2000) : null, mi = b.veh ? entero(x?.mi, 0, 500) : null;
     if (b.veh && (mpd == null || mi == null)) return noA("Pon las millas incluidas por día y el precio de la milla de más (0 si no cobras).", "Set the miles included per day and the price per extra mile (0 if you don’t charge).");
@@ -107,6 +110,8 @@ export async function articuloRentaVisible(negocio: string, itemId: string, visi
   return tx(async (c) => {
     if (visible && (await c.query(`select 1 from items where id = $1::bigint and business_id = $2 and coalesce(deposit_cents, 0) > 0`, [itemId, a.negocio.id])).rowCount && !(await formaExigir(c, "renta_deposito", a.negocio.id)))
       return { ok: false as const, mensaje: FORMA_CERRADA_PANEL };
+    const der = visible && (await c.query(`select 1 from items where id = $1::bigint and business_id = $2`, [itemId, a.negocio.id])).rowCount ? await avisoPanel(c, "item", itemId) : null;
+    if (der) return noA(der.es, der.en);
     const r = (await c.query<{ n: string }>(`update items set sell = $3, updated_at = now() where id = $1::bigint and business_id = $2 and module = 'renta' and removed_at is null returning name->>'es' as n`, [itemId, a.negocio.id, !!visible])).rows[0];
     if (!r) return noA("Ese artículo ya no está.", "That item is gone.");
     await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, $2, 'business', $3, $4, null, $5::jsonb)`,

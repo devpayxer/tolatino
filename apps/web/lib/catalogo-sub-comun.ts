@@ -60,6 +60,8 @@ export const PERMISO_ETIQ: Record<string, Bi2> = {
   carga_comercial: { es: "Número USDOT de vehículo comercial", en: "Commercial vehicle USDOT number" },
   envio_al_extranjero: { es: "Licencia de envíos al extranjero", en: "Overseas shipping license" },
   transporte_escolar: { es: "Autorización de transporte escolar", en: "School transport authorization" },
+  inmigracion: { es: "Licencia de abogado o acreditación del Departamento de Justicia", en: "Attorney license or Department of Justice accreditation" },
+  abogado: { es: "Licencia de abogado", en: "Attorney license" },
   autoridad_corredor_fmcsa: { es: "Autoridad de corredor de carga (FMCSA)", en: "Freight broker authority (FMCSA)" },
   licencia_dietista: { es: "Licencia de dietista o nutricionista", en: "Dietitian-nutritionist license" },
   licencia_agencia_cuidado_casa: { es: "Licencia de agencia de cuidado en casa", en: "Home care agency license" },

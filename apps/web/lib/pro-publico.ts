@@ -35,11 +35,11 @@ export async function proPublico(negocio: string): Promise<ProPublico | null> {
          from items i where i.business_id = $1 and ${SERVICIO_VIVO("i")} order by i.sort, i.id`, [negocio]),
     db().query<ProfPro>(
       `select m.id::text, m.display_name as nombre, m.photo_url as foto, m.languages as langs,
-              (select coalesce(nullif(l.title, '{}'::jsonb), k.title) from licenses l join license_kinds k on k.key = l.kind where l.member_id = m.id and l.status = 'valid' order by l.sort limit 1) as lic
+              (select coalesce(nullif(l.title, '{}'::jsonb), k.title) from licenses l join license_kinds k on k.key = l.kind where l.member_id = m.id and l.status = 'valid' and licencia_vale(l.id) order by l.sort limit 1) as lic
          from business_members m where m.business_id = $1 and m.status = 'active' and m.show_on_page and m.hidden_by_admin is null and m.takes_bookings order by m.sort, m.id`, [negocio]),
     db().query<{ titulo: Bi; puede: Bi }>(
       `select coalesce(nullif(l.title, '{}'::jsonb), k.title) as titulo, k.can as puede from licenses l join license_kinds k on k.key = l.kind left join business_members m on m.id = l.member_id
-        where l.business_id = $1 and (l.member_id is null or m.status = 'active') and l.status = 'valid' order by l.member_id is not null, l.sort limit 1`, [negocio]),
+        where l.business_id = $1 and (l.member_id is null or m.status = 'active') and l.status = 'valid' and licencia_vale(l.id) order by l.member_id is not null, l.sort limit 1`, [negocio]),
     herramientaSP(negocio, "pro"),
     db().query(`select 1 from licenses l left join business_members m on m.id = l.member_id where l.business_id = $1 and l.status = 'review' and (l.member_id is null or m.status = 'active') limit 1`, [negocio]),
     tomanSP(negocio, "NEG-PRO"),

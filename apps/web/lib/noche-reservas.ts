@@ -3,7 +3,7 @@ import { soloLectura } from "./vista-equipo";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO, DE_LA_OPERACION } from "./visible-publico";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
-import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
+import { negocioSeFue, sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import { COLA_AYUDA_SQL } from "./colas";
 import { cfgSql, valor } from "./config";
 import { randomInt } from "node:crypto";
@@ -264,6 +264,8 @@ function puertaNueva(m: MesaCuenta, dep: number, hasta?: number | null, falta = 
 /* ── Datos y avisos ── */
 type Op = { id: string; num: string; biz: string; negocio: string; uid: string; cliente: string | null; status: string; detail: string | null; night: string; tz: string; city: string; det: Record<string, unknown>;
   pax: number; dep: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; code: string | null; nowN: number; hoy: string };
+/* El código de una noche que nadie aceptó deja de valer (lib/partes-cierre.ts, dentro de su transacción). */
+export const soltarCodigo = (c: PoolClient, op: string) => c.query(`update operations set door_code = null where id = $1::bigint`, [op]);
 const SEL_NOCHE = `select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.user_id::text as uid, nullif(u.first_name, '') as cliente, o.status, o.status_detail as detail,
                     o.night_date::text as night, c.timezone as tz, o.city_id as city, o.details as det, o.party_size as pax, o.deposit_cents as dep, o.pay_status as pay,
                     p.id::text as pid, p.amount_cents as amount, p.refunded_cents as refunded, o.door_code as code,
@@ -431,7 +433,7 @@ export async function nocheCliente(userId: string, numero: string, que: QueNoche
       if (!VIVAS.includes(o.status)) return ya;
       if (yaEntro(o)) return no("Ya entraste esta noche.", "You already got in tonight."); // también la mesa: el depósito va a su cuenta. Si el local se equivocó, lo deshace
       // El corte se mide con la hora real de esa noche (nunca la fija del prototipo, Preguntas #14).
-      const conf = o.status === "confirmed", aTiempo = lista || !conf || o.nowN < Number(o.det.cut ?? 360);
+      const conf = o.status === "confirmed", aTiempo = lista || !conf || o.nowN < Number(o.det.cut ?? 360) || (await negocioSeFue(c, o.biz)); // Decisión DE · si el local ya no da servicio, todo vuelve
       const pierde = conf && !aTiempo && o.dep > 0 && (o.pay === "captured" || o.pay === "partially_refunded");
       // Lo que se queda es lo que queda del depósito (una devolución parcial previa ya salió: queda = lo cobrado menos lo devuelto).
       const queda = Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0));

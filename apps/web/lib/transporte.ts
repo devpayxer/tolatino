@@ -26,6 +26,12 @@ export async function kindTrans(negocio: string, c: Q = db()): Promise<{ kind: K
   return { kind, tipos: forzado ? [kind] : [...new Set([kind, ...KINDS_TRANS.filter((k) => r.tipos.includes(k))])], forzado };
 }
 
+/* 1235 · Una salida NUEVA (una ruta o una hora que nunca salió) se abre solo con cada permiso que pide ese viaje (viaje_clases, 0870: por lo que vende, de dónde sale y a dónde va)
+   vigente y con su fecha ese día (licencia_con_fecha). La que ya salía sigue. `i` = el servicio. */
+const LIC_ABRE = (momento: string) => `not exists (select 1 from viaje_clases(i.id) k(clase) where not exists (select 1 from license_rules r join licenses l on l.kind = r.kind
+          where r.license_class = k.clase and r.status = 'on' and l.business_id = i.business_id and l.member_id is null and l.status = 'valid' and licencia_con_fecha(l.id, ${momento})))`;
+const YA_SALIA = (hora: string, tz: string) => `exists (select 1 from trip_runs v where v.item_id = i.id and extract(hour from v.run_at at time zone ${tz}) = ${hora})`;
+
 /* Las salidas de un día de los servicios por asiento (se crean si faltan; nunca se borran). C-0a · `op`: el viaje ya pedido al que se le propone otra salida; las de
    su ruta se crean aunque hoy su control no la deje salir (la página solo enseña lo que pasa por SERVICIO_VIVO). */
 export async function salidasDe(negocio: string, dia: string | null = null, c: Q = db(), op: string | null = null): Promise<SalidaHoy[]> {
@@ -38,6 +44,7 @@ export async function salidasDe(negocio: string, dia: string | null = null, c: Q
      select i.business_id, $2, i.id, ($3::date + make_interval(hours => h)) at time zone $4, least(56, greatest(1, coalesce((i.svc_attrs->>'pax')::int, 14)))
        from items i cross join lateral jsonb_array_elements_text(coalesce(i.svc_attrs->'sal', '[]'::jsonb)) as s(hs) cross join lateral (select hs::int as h) z
       where i.business_id = $1 and i.module = 'svc' and i.svc_kind = 'asiento' and i.removed_at is null and i.sell and i.status = 'live' and (${CONTROL_OK("i")} or ${DE_LA_OPERACION("i", "$5")})
+        and (${YA_SALIA("h", "$4")} or ${LIC_ABRE("($3::date + make_interval(hours => h)) at time zone $4")})
      on conflict (item_id, run_at) do nothing`, [negocio, b.city, d, b.tz, op]);
   return (await c.query<SalidaHoy>(
     `select r.id::text as run, r.item_id::text as item, i.name as svc, (extract(hour from r.run_at at time zone $3) * 60 + extract(minute from r.run_at at time zone $3))::int as m,
@@ -60,7 +67,11 @@ export async function herramientaTrans(negocio: string, c: Q = db()): Promise<He
   const fecha = (await c.query<{ d: string }>(`select (now() at time zone ci.timezone)::date::text as d from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [negocio])).rows[0]!.d;
   let salidas = asiento ? (await salidasDe(negocio, null, c)).filter((x) => x.futura) : [], cuando: HerrTrans["cuando"] = "hoy";
   if (asiento && !salidas.length) { const man = (await c.query<{ d: string }>(`select ($1::date + 1)::text as d`, [fecha])).rows[0]!.d; salidas = await salidasDe(negocio, man, c); cuando = "manana"; }
-  return { kind: k.kind, tipos: k.tipos, tieneCaja, forzado: k.forzado, bags: s?.bags ?? 2, extraBag: s?.extra ?? null, hoy: !!s?.hoy, nino: !!s?.nino, rampa: !!s?.rampa, shipDay: s?.ship_day ?? null, shipWeeks: s?.ship_weeks ?? null,
+  // Cuántas horas de sus rutas esperan la licencia con su fecha para abrirse: el panel lo dice.
+  const esperan = asiento ? (await c.query<{ n: number }>(
+    `select count(*)::int as n from items i join businesses b on b.id = i.business_id join cities ci on ci.id = b.city_id cross join lateral jsonb_array_elements_text(coalesce(i.svc_attrs->'sal', '[]'::jsonb)) as s(hs)
+      where i.business_id = $1 and i.module = 'svc' and i.svc_kind = 'asiento' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} and not ${YA_SALIA("s.hs::int", "ci.timezone")} and not ${LIC_ABRE("now()")}`, [negocio])).rows[0]!.n : 0;
+  return { esperan, kind: k.kind, tipos: k.tipos, tieneCaja, forzado: k.forzado, bags: s?.bags ?? 2, extraBag: s?.extra ?? null, hoy: !!s?.hoy, nino: !!s?.nino, rampa: !!s?.rampa, shipDay: s?.ship_day ?? null, shipWeeks: s?.ship_weeks ?? null,
     salidas, tieneAsiento: asiento, fecha, cuando };
 }
 

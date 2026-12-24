@@ -26,6 +26,15 @@ async function ponerDueno(c: PoolClient, bid: string, uid: string, razon: "trans
   await c.query(`update businesses set owner_user_id = $2, updated_at = now() where id = $1`, [bid, uid]);
 }
 
+/* Lo que un negocio tiene en curso, dicho para el equipo: con algo de esto no se fusiona ni se cierra por reincidencia (derechos de autor). */
+const EN_CURSO: Record<string, [string, string]> = { order: ["pedidos", "orders"], market_order: ["pedidos de Market", "Market orders"], hold: ["apartados", "holds"], appointment: ["citas", "appointments"], party: ["fiestas", "parties"], private_event: ["eventos privados", "private events"], table: ["mesas", "tables"], night: ["noches", "nights"], trip: ["viajes", "trips"], enrollment: ["inscripciones", "enrollments"], visit: ["visitas", "visits"], tickets: ["compras de boletos", "ticket orders"], rental: ["rentas", "rentals"], plan: ["planes", "plans"] };
+export async function enCurso(c: Pick<PoolClient, "query">, id: string): Promise<{ es: string; en: string }[]> {
+  const L = (await c.query<{ k: string; n: number }>(`select kind as k, count(*)::int as n from operations where business_id = $1 and kind = any ($2::text[]) and status in ('pending', 'change_proposed', 'confirmed') group by kind order by kind`, [id, Object.keys(EN_CURSO)])).rows;
+  const R = L.map((x) => ({ es: `${EN_CURSO[x.k]![0]}: ${x.n}`, en: `${EN_CURSO[x.k]![1]}: ${x.n}` }));
+  if ((await c.query(`select 1 from subscriptions where business_id = $1 and status in ('active', 'past_due', 'canceling') limit 1`, [id])).rowCount) R.push({ es: "suscripción Pro", en: "Pro subscription" });
+  return R;
+}
+
 /* Fusionar: `dup` se une a `queda`. Reseñas (las que no chocan con una de la misma persona en el que queda), seguidores y guardados pasan al que
    queda; el duplicado queda «merged» (sale de todo y su ficha redirige). Si el que queda no tiene dueño y el duplicado sí, el dueño pasa con él. */
 export async function aplicarFusion(c: PoolClient, x: { queda: string; dup: string; aprobo: string; motivo: string }): Promise<Aplicado> {
@@ -43,6 +52,7 @@ export async function aplicarFusion(c: PoolClient, x: { queda: string; dup: stri
   const movidas = (await c.query<{ id: string }>(
     `update reviews r set business_id = $1 where r.business_id = $2 and r.status <> 'removed'
         and not exists (select 1 from reviews k where k.business_id = $1 and k.user_id = r.user_id and k.status <> 'removed') returning r.id::text`, [q.id, d.id])).rows.map((r) => r.id);
+  await (await import("./derechos")).alFusionar(c, q.id, d.id); // sus avisos de derechos de autor, y lo que cuentan, pasan al que queda
   // El historial de respuestas (review_reply_history) es solo inserción: queda con el negocio que respondió; se lee por la reseña.
   await c.query(`select reviews_stats($1)`, [q.id]);
   await c.query(`select reviews_stats($1)`, [d.id]);

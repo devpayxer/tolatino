@@ -1,6 +1,7 @@
--- 1322 · 24 dic · caso_partes la definían tres carriles: el velorio de Iglesias (1031), la vivienda justa (1046, unida en la 1320) y la retención legal (1123, ya servida). Al aplicarse por
---   número, la 1320 borraba la rama del velorio y sus casos quedaban «desconocidos»: nadie del equipo los podía decidir. Aquí van las tres: es la 1320 más esa rama, y nada más.
--- compatible: solo agrega una rama. Vuelta atrás: la función de la 1320.
+-- 1322 · 24 dic · caso_partes la definían cuatro carriles: el velorio de Iglesias (1031), la vivienda justa (1046), la retención legal (1123, ya servida; unida con la 1046 en la 1320) y los reportes y derechos
+--   de autor (1124, 1223, 1228). Al aplicarse por número, la 1320 borraba las ramas de los otros dos y sus casos quedaban «desconocidos»: nadie del equipo los podía decidir.
+--   Aquí van todas: es la 1228 con la de vivienda y la del velorio, y nada más. Quien la cambie, parte de aquí.
+-- compatible: solo agrega ramas. Vuelta atrás: la función de la 1320.
 begin;
 set local lock_timeout = '5s';
 
@@ -32,7 +33,7 @@ begin
       if x.target_kind = 'user' then cuentas := cuentas || uuid_o_nulo(x.target_id) || uuid_o_nulo(x.payload->>'into');
       elsif x.target_kind = 'business' then
         negocios := negocios || x.target_id || (x.payload->>'dup');
-        cuentas := cuentas || uuid_o_nulo(x.payload->>'to') || (select b.owner_user_id from businesses b where b.id = x.target_id);
+        cuentas := cuentas || uuid_o_nulo(x.payload->>'to') || uuid_o_nulo(x.payload->>'de') || (select b.owner_user_id from businesses b where b.id = x.target_id); -- (1124) y quien lo pidió pasar
       end if;
     when 'claim' then
       select cl.user_id, cl.business_id into x from claims cl where cl.id = q.subject_id;
@@ -101,6 +102,16 @@ begin
     when 'event_settlement' then negocios := negocios || (select s.business_id from event_settlements s where s.id = entero_o_nulo(q.subject_id));
     when 'verification_request' then negocios := negocios || (select v.business_id from verification_requests v where v.id = entero_o_nulo(q.subject_id));
     when 'license' then negocios := negocios || (select l.business_id from licenses l where l.id = entero_o_nulo(q.subject_id));
+    -- (1223) La propiedad reportada: el negocio que la publica (además del que lleva el caso).
+    when 'property' then negocios := negocios || (select i.business_id from items i where i.id = entero_o_nulo(q.subject_id));
+    -- (1228) Derechos de autor: de quién es lo señalado (persona o negocio, también lo que está dentro de su página) y, en la contranotificación, quien la firma.
+    when 'dmca_notice' then
+      cuentas := cuentas || array(select i.user_id from dmca_items i where i.notice_id = entero_o_nulo(q.subject_id) and i.user_id is not null);
+      negocios := negocios || array(select i.business_id from dmca_items i where i.notice_id = entero_o_nulo(q.subject_id) and i.business_id is not null);
+    when 'dmca_counter' then
+      cuentas := cuentas || (select k.user_id from dmca_counters k where k.id = entero_o_nulo(q.subject_id))
+        || array(select i.user_id from dmca_items i join dmca_counters k on k.notice_id = i.notice_id where k.id = entero_o_nulo(q.subject_id) and i.user_id is not null);
+      negocios := negocios || array(select i.business_id from dmca_items i join dmca_counters k on k.notice_id = i.notice_id where k.id = entero_o_nulo(q.subject_id) and i.business_id is not null);
     when 'retencion_legal' then -- (1123) S-47: de quién es lo retenido (todas las cuentas que subieron ese contenido): su persona no lo decide
       select array_agg(distinct o.quien_subio) as subieron into x from retencion_legal r
         join retencion_legal o on o.id = r.id or (o.sha256 = r.sha256 and o.estado <> 'levantada') where r.id = uuid_o_nulo(q.subject_id);

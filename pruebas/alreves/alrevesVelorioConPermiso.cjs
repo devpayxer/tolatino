@@ -10,7 +10,7 @@ const casos = [
   ["packages/db/migrations/1029_iglesias_aviso_de_velorio.sql", "  if not m and new.status <> 'cancelled' and not (velorio_publicador(new.business_id) and", "  if not m and tg_op = 'INSERT' and not (velorio_publicador(new.business_id) and", "crear y cambiar un aviso exigen"],
   ["packages/db/migrations/1029_iglesias_aviso_de_velorio.sql", "  if not (velorio_publicador(n.business_id) and flag", "  if not (true and flag", "tocar una fecha exige"],
   ["packages/db/migrations/1029_iglesias_aviso_de_velorio.sql", "l.kind = lower(c.state) || '_funeraria' and l.status = 'valid'", "l.kind like '%_funeraria' and l.status = 'valid'", "la licencia de su estado"],
-  ["packages/db/migrations/1029_iglesias_aviso_de_velorio.sql", " and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, now())))", ")", "una licencia vencida"],
+  ["packages/db/migrations/1029_iglesias_aviso_de_velorio.sql", " and licencia_vale(l.id))", ")", "una licencia vencida"],
   ["packages/db/migrations/1029_iglesias_aviso_de_velorio.sql", "coalesce((select st.verified from business_stats_cache st where st.business_id = b.id), false)", "true", "su sello de verificada"],
   ["packages/db/migrations/1029_iglesias_aviso_de_velorio.sql", "if new.photo_id is not null and not coalesce(p.photo_ok, false) then", "if false then", "la foto pide la casilla"],
   ["packages/db/migrations/1029_iglesias_aviso_de_velorio.sql", "if new.search_on and not coalesce(p.search_ok, false) then", "if false then", "los buscadores piden la casilla"],

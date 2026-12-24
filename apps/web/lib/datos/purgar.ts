@@ -83,6 +83,7 @@ export async function purgarVencidas(max = 5): Promise<ResPurga[]> {
       where u.delete_at is not null and u.delete_at <= now() and u.purged_at is null and u.status <> 'merged'
         and not exists (select 1 from purge_runs p where p.user_id = u.id and (p.ok or p.finished_at > now() - interval '1 hour'))
         and not (exists (select 1 from purge_runs p where p.user_id = u.id and p.finished_at > now() - interval '1 day') and cuenta_con_vivo(u.id))
+        and not derechos_retiene_cuenta(u.id) -- 24 dic (1227) · algo suyo lo guarda un aviso de derechos de autor con el caso abierto: espera a que se cierre
         and not exists (select 1 from staff_members s where s.user_id = u.id and s.status = 'active')
         and not (u.id = any($2::uuid[]))
       order by u.delete_at, u.id limit $1`, [max, vistos])).rows, (x) => `cuenta ${x.id}`, async (x) => {
@@ -414,6 +415,8 @@ export async function purgarCuenta(cuenta: string): Promise<ResPurga> {
     // Br-2 (1046) · Con un reporte de discriminación abierto (suyo o de una cuenta que se juntó con la suya) la cuenta espera: se borra en la pasada siguiente a cerrarlo.
     const espera = (await c.query<{ x: boolean }>(`select vivienda_reporto($1::uuid) or exists (select 1 from fusionadas_en($1::uuid) f where vivienda_reporto(f.id)) as x`, [cuenta])).rows[0]!.x;
     if (espera) return { cuenta, ok: false, filas: 0, tablas: 0, pendientes: 1, negocios: 0, fotos: 0, cola: [] };
+    // 24 dic · Un aviso de derechos de autor pudo llegar entre elegirla y aquí: lo que guarda un caso abierto no se borra; el barrido la toma cuando se cierre.
+    if ((await c.query<{ r: boolean }>(`select derechos_retiene_cuenta($1::uuid) as r`, [cuenta])).rows[0]?.r) return { cuenta, ok: false, filas: 0, tablas: 0, pendientes: 0, negocios: 0, fotos: 0, cola: [] };
     await c.query(`select set_config('tl.purga', 'si', true)`);
     const lote = (await c.query<{ n: number }>(`select cfg_int('purga_lote') as n`)).rows[0]!.n;
     // Sus fusionadas sin purga completa, con candado, primero (fusionar ya no fusiona en una cuenta que se está borrando: ninguna llega a mitad).

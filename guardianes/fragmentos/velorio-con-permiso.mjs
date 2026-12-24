@@ -28,7 +28,7 @@ export function velorioConPermiso({ readFileSync, existsSync, falla, ultimaFn, s
   pide(srv, "if not (velorio_publicador(n.business_id) and flag_en_ciudad('iglesias_velorio', n.city_id)) then raise exception", M, "tocar una fecha exige quién puede publicar y el interruptor");
   pide(pub, "b.status = 'active' and b.category_id = 'NEG-FE'", M, "publica solo un negocio activo de Iglesias");
   pide(pub, "l.member_id is null and l.kind = lower(c.state) || '_funeraria' and l.status = 'valid'", M, "la funeraria publica con la licencia de su estado, válida y del negocio");
-  pide(pub, "(l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, now()))", M, "una licencia vencida en la fecha de su ciudad no publica");
+  pide(pub, "l.status = 'valid' and (l.state is null or upper(l.state) = upper(c.state)) and licencia_vale(l.id)", M, "una licencia vencida en la fecha de su ciudad no publica");
   pide(pub, "coalesce((select st.verified from business_stats_cache st where st.business_id = b.id), false) and case", M, "la iglesia publica con su sello de verificada y siendo un lugar de culto");
   pide(antes, "if new.photo_id is not null and not coalesce(p.photo_ok, false) then raise exception", M, "la foto pide la casilla de la familia");
   pide(antes, "if new.search_on and not coalesce(p.search_ok, false) then raise exception", M, "los buscadores piden la casilla de la familia");

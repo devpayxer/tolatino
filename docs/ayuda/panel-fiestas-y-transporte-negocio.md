@@ -38,6 +38,7 @@ distinto del de un viaje en tu ciudad. En **Tus licencias** ves cuáles te falta
 ## Con el plan Free
 Recibes viajes en la app hasta el tope de reservas del mes, el mismo de las demás categorías. Al llegar, tu página pide que llamen, y lo
 que ya te pidieron se confirma y se cierra igual. Con Pro no hay tope.
+Una **salida nueva** (una ruta o una hora que nunca salió) se abre solo con esa licencia verificada **y con su fecha**; Tu herramienta dice cuántas esperan. Las que ya salían siguen.
 
 ## English
 
@@ -77,3 +78,4 @@ state needs a different one from a ride in your city. **Your licenses** shows wh
 ### On the Free plan
 You receive trips in the app up to the monthly booking limit, the same one as the other categories. Once you reach it, your page asks
 people to call, and trips already requested are confirmed and closed as usual. With Pro there is no limit.
+A **new departure** (a route or a time that never ran) opens only with that license verified **and with its date**; Your tool says how many are waiting. The ones already running continue.

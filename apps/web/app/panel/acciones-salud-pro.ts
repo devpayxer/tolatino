@@ -55,7 +55,7 @@ export async function saludGuardar(negocio: string, p: SaludIn): Promise<Res> {
       if (!L.length) return no("Deja al menos un idioma.", "Keep at least one language.");
       h.langs = LANGS_SALUD.map((x) => x[0]).filter((l) => L.includes(l)); after.idiomas = h.langs.join(" · ");
     }
-    if (p?.fila === true && !(await esProNegocio(c, a.negocio.id))) return no("La fila de hoy es de Pro.", "Today’s line is a Pro feature.");
+    if (p?.fila === true && !(await esProNegocio(c, a.negocio.id))) return no("La fila de hoy no está en tu plan.", "Today’s line is not in your plan.");
     let espera = false;
     if (p?.wait !== undefined) { const w = Math.round(Number(p.wait)); if (!(w >= 0 && w <= 180 && w % 5 === 0)) return no("La espera va de 0 a 180 minutos.", "The wait goes from 0 to 180 minutes."); h.wait = w; espera = true; after.espera = `~${w} min`; }
     for (const [k, l] of [["tele", "consulta_por_video"], ["nuevos", "pacientes_nuevos"], ["escala", "segun_ingresos"], ["sinid", "sin_papeles"], ["interp", "interprete"], ["llamar", "llamar_si_no_llego"], ["fila", "fila_de_hoy"]] as const)

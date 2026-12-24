@@ -38,7 +38,7 @@ async function servidor() {
     const AP = cargarApp('apps/web/app/panel/acciones.ts', { ...comun, 'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => ({ id: yo }) },
       'apps/web/lib/panel.ts': { accesoPanel: async () => ({ negocio: { id: neg, city_id: (await v1(`select city_id from businesses where id = $1`, [neg])).city_id, category_id: cat }, yo: { id: yo }, partes: ['all'], kind: 'owner' }) } });
     const lic = async (k) => v1(`select id::text, status, number, issued_by as dio, expires_on::text as vence from licenses where business_id = $1 and kind = $2 and status <> 'withdrawn'`, [neg, k]);
-    const verifica = (id, dias = null) => q(`update licenses set status = 'valid', checked_at = coalesce(checked_at, now()) + interval '1 second', expires_on = case when $2::int is null then null else fecha_en_ciudad(city_id, now()) + $2::int end where id = $1`, [id, dias]);
+    const verifica = (id, dias = 200) => q(`update licenses set status = 'valid', checked_at = coalesce(checked_at, now()) + interval '1 second', expires_on = case when $2::int is null then null else fecha_en_ciudad(city_id, now()) + $2::int end where id = $1`, [id, dias]);
 
     console.log('A1 · Una licencia por clase, con regla US: vale en todo estado que no tenga la suya');
     for (const [clase, kind, sub] of CLASES) await deshecho(async () => {
@@ -101,22 +101,22 @@ async function servidor() {
     console.log('A3 · Un estado con su propia regla');
     await deshecho(async () => {
       neg = await negocio(`pc-${RUN}-oh`, 'oh-comida', ['NEG-FOOD-05']); const it = await plato(neg, 'NEG-FOOD-05');
-      await AP.licenciaAgregar(neg, 'comida_preparada', null, 'A-1', DIO); await verifica((await lic('comida_preparada')).id); ok(await sale(it), 'sin regla propia, vale la US');
+      await AP.licenciaAgregar(neg, 'comida_preparada', null, 'A-1', DIO); await verifica((await lic('comida_preparada')).id, 200); ok(await sale(it), 'sin regla propia, vale la US');
       await q(`insert into license_kinds select (jsonb_populate_record(k, '{"key":"oh_prueba_comida"}')).* from license_kinds k where k.key = 'comida_preparada'`); await q(`insert into license_rules (license_class, scope, kind) values ('alimentos', 'OH', 'oh_prueba_comida')`);
       let p = await permiso(neg, 'alimentos'); ok(!(await sale(it)) && p.estado === 'falta' && p.opciones.map((o) => o.kind).join() === 'oh_prueba_comida', 'con la suya, manda la del estado: la general ya no basta');
-      ok((await AP.licenciaAgregar(neg, 'oh_prueba_comida', null, 'B-1', DIO)).ok, 'se manda la suya'); await verifica((await lic('oh_prueba_comida')).id); ok(await sale(it), 'y con ella verificada sale');
+      ok((await AP.licenciaAgregar(neg, 'oh_prueba_comida', null, 'B-1', DIO)).ok, 'se manda la suya'); await verifica((await lic('oh_prueba_comida')).id, 200); ok(await sale(it), 'y con ella verificada sale');
       await q(`update license_rules set status = 'off' where license_class = 'alimentos' and scope = 'OH'`); p = await permiso(neg, 'alimentos');
       ok(!(await sale(it)) && p.estado === 'sin_regla' && !p.opciones.length, 'con la propia apagada, la US no la sustituye');
     });
 
     console.log('A4 · Solo vale verificada, sin vencer, suya y del estado que la dio');
     await deshecho(async () => {
-      const otro = await negocio(`pc-${RUN}-otro`, 'alw', ['NEG-FOOD-04']); neg = otro; await AP.licenciaAgregar(neg, 'comida_preparada', null, 'A-1', DIO); await verifica((await lic('comida_preparada')).id);
+      const otro = await negocio(`pc-${RUN}-otro`, 'alw', ['NEG-FOOD-04']); neg = otro; await AP.licenciaAgregar(neg, 'comida_preparada', null, 'A-1', DIO); await verifica((await lic('comida_preparada')).id, 200);
       neg = await negocio(`pc-${RUN}-mio`, 'alw', ['NEG-FOOD-04']); const it = await plato(neg, 'NEG-FOOD-04'); ok(!(await sale(it)), 'la de otro negocio no sirve');
       await AP.licenciaAgregar(neg, 'comida_preparada', null, 'A-2', DIO); const id = (await lic('comida_preparada')).id; ok(!(await sale(it)), 'en revisión, no');
       for (const s of ['not_found', 'revoked', 'expired']) { await q(`update licenses set status = $2 where id = $1`, [id, s]); ok(!(await sale(it)), `${s}: no`); }
       await verifica(id, 0); ok(await sale(it), 'el último día todavía vale'); await verifica(id, -1); ok(!(await sale(it)) && (await permiso(neg, 'alimentos')).estado === 'vencida', 'pasada su fecha, no, aunque la fila siga «valid»');
-      await verifica(id); const en = async (e) => (await v1(`select articulo_en_estado($1, $2) as v`, [it, e])).v;
+      await verifica(id, 200); const en = async (e) => (await v1(`select articulo_en_estado($1, $2) as v`, [it, e])).v;
       ok(await en('PA') && !(await en('OH')), 'un chef de PA cocina en PA; en la casa de un cliente de OH su permiso local no cuenta');
       await q(`update businesses set city_id = 'oh-comida' where id = $1`, [neg]); ok(!(await sale(it)) && (await permiso(neg, 'alimentos')).estado === 'falta', 'y si el negocio se muda de estado, la de antes no lo sigue');
     });

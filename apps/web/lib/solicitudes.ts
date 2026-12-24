@@ -1343,7 +1343,7 @@ export async function aceptarEm(negocio: string, numero: string, actorId: string
                          where b.id = $2 and b.status = 'active' and ts.h24 and coalesce(st.plan, 'free') = 'pro') as puede
            from service_requests r where r.id = $1::bigint`, [t.rid, negocio])).rows[0]!;
       if (x.acc) return no("Ya la tomó otro negocio.", "Another business already took it.");
-      if (!x.puede) return no("Para tomar urgencias necesitas el plan Pro con 24/7 encendido.", "To take emergencies you need the Pro plan with 24/7 on.");
+      if (!x.puede) return no("Para tomar urgencias, tu plan tiene que incluirlas y el 24/7 estar encendido.", "To take emergencies, your plan has to include them and 24/7 has to be on.");
       if (x.abierta && !x.vivo) return no("Esta urgencia ya no está disponible para tu negocio.", "This emergency is no longer available to your business.");
       const m = await valor("sol_em_min");
       return no(`Pasaron los ${m} minutos: la emergencia se cerró.`, `The ${m} minutes passed: the emergency closed.`);
