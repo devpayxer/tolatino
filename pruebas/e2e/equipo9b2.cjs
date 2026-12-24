@@ -65,7 +65,7 @@ const STUBS = {
   'apps/web/lib/db.ts': D,
   'apps/web/lib/admin.ts': { staff: async () => SESION.staff, auditar: AUDITAR, requerir: async () => SESION.staff },
   'apps/web/lib/idioma.ts': { idioma: async () => SESION.lang },
-  'apps/web/lib/avisos.ts': new Proxy({}, { get: () => nada }), // cualquier aviso, sin mandar nada
+  'apps/web/lib/avisos.ts': new Proxy({}, { get: (_, k) => (k === 'then' ? undefined : nada) }), // cualquier aviso, sin mandar nada
   'apps/web/lib/cuenta.ts': { dispositivo: async () => null, normalizarTelefono: (t) => t, mismoOrigen: async () => true },
   'next/cache': { revalidatePath: () => undefined, revalidateTag: () => undefined },
 };
@@ -345,8 +345,8 @@ const SOP_LISTA = 'Los casos tuyos o de un negocio tuyo (tu cuenta o una que se 
       // (Revisión de Fable, M1 · M4) El Compa: ni pausar ni levantar la pausa en su negocio (ni en el negocio donde está en el equipo), ni retirar su número,
       // ni apagarlo en una conversación de su negocio. (Conectar un número pide un negocio activo: lo cubre el al revés.)
       // (El índice de la ayuda de El Compa carga un .mjs que el cargador de las pruebas no lee: lo de El Compa que no se prueba aquí va con dobles.)
-      const ACP = cargarApp('apps/web/app/admin/acciones-compa.ts', { ...STUBS, 'apps/web/lib/compa/admin-compa.ts': new Proxy({}, { get: () => nada }),
-        'apps/web/lib/compa/conversacion.ts': new Proxy({}, { get: () => nada }) });
+      const ACP = cargarApp('apps/web/app/admin/acciones-compa.ts', { ...STUBS, 'apps/web/lib/compa/admin-compa.ts': new Proxy({}, { get: (_, k) => (k === 'then' ? undefined : nada) }),
+        'apps/web/lib/compa/conversacion.ts': new Proxy({}, { get: (_, k) => (k === 'then' ? undefined : nada) }) });
       const rc = [await ACP.compaPausarEn('business', NH, '', 'Prueba equipo9b2'), await ACP.compaPausarEn('business', NM, 'owner', 'Prueba equipo9b2'), await ACP.compaLevantar(PAUSA, 'Prueba equipo9b2'),
         await ACP.compaNumeroRetirar(NUM, 'Prueba equipo9b2'), await ACP.compaHilo(QCH, false, 'Prueba equipo9b2')];
       ok(rc.every((x) => !x.ok && x.mensaje === NEG_H), `El Compa no se pausa, ni se levanta su pausa, ni se retira su número, ni se apaga en una conversación de su negocio${rc.some((x) => x.mensaje !== NEG_H) ? ` (${JSON.stringify(rc.map((x) => x.mensaje))})` : ''}`);

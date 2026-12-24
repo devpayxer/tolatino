@@ -21,7 +21,7 @@ const flag = (k, on) => dueno(`update feature_flags set enabled = ${on} where ke
 let RETIRA = () => undefined;
 process.on('exit', () => { try { RETIRA(); dueno(`update businesses set status = 'hidden' where id like 'afc-${RUN}-%'`); dueno(`update feature_flags set enabled = true where key like 'compa.channel.%'`); if (FL.length) dueno(`update feature_flags set enabled = false where key in (${FL.map((k) => `'${k}'`).join(',')})`); } catch { /* la base ya no está */ } });
 const espia = { n: 0 }, nada = async () => undefined, M = cargarApp('apps/web/lib/compa/modelo.ts', {});
-const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/avisos.ts': new Proxy({}, { get: () => nada }),
+const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/avisos.ts': new Proxy({}, { get: (_, k) => (k === 'then' ? undefined : nada) }),
   'apps/web/lib/compa/modelo.ts': { ...M, modelo: async () => { espia.n++; return null; } }, 'next/cache': { revalidatePath: () => undefined, revalidateTag: () => undefined } };
 
 (async () => {
@@ -39,7 +39,7 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/idioma.ts': { idioma: asy
       dueno(`insert into compa_channel_numbers (channel, provider, address, business_id, city_id, reason, added_by) values ('${canal}', 'sim', '${a}', '${id}', 'hzl', 'prueba aviso fijo', '${ADM}')`); num[canal] = a; }
     return { id, num }; };
   const med = await negocio('med', 'NEG-SALUD', ''), abo = await negocio('abo', 'NEG-PRO', 'NEG-PRO-01'), imp = await negocio('imp', 'NEG-PRO', 'NEG-PRO-20'), imp2 = await negocio('imp2', 'NEG-PRO', 'NEG-PRO-20'), rest = await negocio('rest', 'NEG-FOOD', '');
-  const entra = async (b, tel, texto, { canal = 'sms', media = false } = {}) => (await K.recibir({ proveedor: 'sim', canal, id: `afc-${crypto.randomUUID()}`, de: `+1${tel}`, para: b.num[canal], texto, media, hora: null })).id;
+  const entra = async (b, tel, texto, { canal = 'sms', media = false } = {}) => (await K.recibir({ proveedor: 'sim', canal, id: `afc-${crypto.randomUUID()}`, de: `+1${tel}`, para: b.num[canal], texto, media, hora: new Date() })).id;
   const salio = (id) => dueno(`select coalesce(string_agg(kind || '|' || status || '|' || coalesce(body, ''), E'\\n' order by id), '') from compa_outbound where inbound_id = ${id}`).split('\n').filter(Boolean).map((l) => { const [k, s, ...t] = l.split('|'); return { k, s, t: t.join('|') }; });
   const escribe = async (b, tel, texto, o) => { const id = await entra(b, tel, texto, o), r = await K.procesar(id); return { id, r, out: salio(id) }; };
   const F = JSON.parse(dueno(`select body from notif_templates where key = 'canal_aviso_fijo'`)), DOS = `${F.es} ${F.en}`;

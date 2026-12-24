@@ -152,8 +152,9 @@ const PARR = 'parroquia-santa-maria', CASA = 'taquiza-don-chuy';
     await clic(c2.getByRole('button', { name: 'Guardar' }));
     ok(await espera(() => c2.url().includes('/entrar?volver=')), 'guardar sin sesión manda a entrar con «volver»');
     await entrar(c2, C2); await c2.goto(B + `/eventos/${slug(R)}`);
-    await clic(c2.getByRole('button', { name: 'Guardar' }));
-    ok(await contiene(c2, 'Guardado') && await espera(() => sql(`select count(*) from favorites where user_id = '${uid(C2)}' and kind = 'event' and target_id = '${R}'`) === '1'), 'guardado (favorites.kind event)');
+    // POR-4 · «Guardar» sin sesión se completa solo al volver de entrar: no hay que tocar otra vez.
+    ok(await contiene(c2, 'Guardado') && await espera(() => sql(`select count(*) from favorites where user_id = '${uid(C2)}' and kind = 'event' and target_id = '${R}'`) === '1'), 'guardado al volver, sin tocar otra vez (favorites.kind event)');
+    ok(await espera(async () => await c2.getByRole('button', { name: 'Quitar de guardados' }).count() > 0), 'y el corazón lo enseña');
     await c2.goto(B + '/cuenta/guardados?f=evt');
     ok(await contiene(c2, 'Sancocho de prueba'), 'Mi cuenta › Guardados › Eventos lo muestra');
     await c2.screenshot({ path: OUT + 'e6b-guardados-m.png', fullPage: true });
