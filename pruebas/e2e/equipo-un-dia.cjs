@@ -69,6 +69,10 @@ const TODO = ['Hoy', 'Clientes', 'Mensajes', 'Lo que vendes', 'Entrega', 'Cobros
     const nombre = (await q1(`select first_name as n from users where id = $1`, [gente['Recepción']])).n;
     z = await mira(gente.Profesional, `${salon}/hoy`); ok((await z.p.evaluate(() => document.body.innerText)).includes(`${nombre} cerró por hoy`), 'a los demás se les dice quién cerró'); await z.cx.close();
     z = await mira(gente['Recepción'], `${salon}/hoy`); ok(/Cerraste por hoy/.test(await z.p.evaluate(() => document.body.innerText)), 'y a quien cerró, «Cerraste»'); await z.cx.close();
+    await P.sesion(dueno); await P.acciones.cerrarPorHoy(salon, false);
+    // Una invitación vencida se ve vencida
+    await q1(`insert into business_members (business_id, kind, display_name, phone, status, invite_code, invited_at, invite_expires_at) values ($1, 'staff', 'Nadia Tarde', '+15705550188', 'invited', $2, now() - interval '9 days', now() - interval '2 days') returning id`, [salon, 'v' + Date.now().toString(36)]);
+    z = await mira(dueno, `${salon}/pagina/equipo`); ok(/VENCIDA/.test(await z.p.evaluate(() => document.body.innerText)), 'la invitación vencida lo dice'); await z.cx.close();
   } finally {
     for (const n of negs) await q1(`update businesses set status = 'closed' where id = $1 returning id`, [n]).catch(() => undefined);
     await br?.close().catch(() => undefined); await P.cerrarSesiones().catch(() => undefined); await P.db.end().catch(() => undefined);

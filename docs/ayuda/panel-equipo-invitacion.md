@@ -10,7 +10,7 @@ _Pantallas: Panel › Tu página › Equipo (`/panel/{negocio}/pagina/equipo`) y
   avisamos si la aceptas o no. Si **quitas** a alguien del equipo, esa persona se entera.
 
 ## Cómo se usa
-- **Invitar:** Tu página › Equipo › «Invitar» › nombre, teléfono, qué puede hacer en tu panel y qué hace › «Mandar invitación». La invitación vence a los **7 días**.
+- **Invitar:** Tu página › Equipo › «Invitar» › nombre, teléfono, qué puede hacer en tu panel y qué hace › «Mandar invitación». La invitación vence a los **7 días**; en Equipo sale «Vencida» y con «Reenviar SMS» vale 7 días más.
 - **Reenviar o cancelar:** en «Invitaciones sin aceptar», abre la persona: «Reenviar SMS» o «Cancelar invitación». Un reenvío trae un enlace nuevo.
 - **Aceptar (quien recibe):** abre el enlace del SMS › revisa a qué negocio y como qué entras › sube tu foto, escribe tus palabras y elige tus
   idiomas › «Aceptar y entrar al equipo».
@@ -48,7 +48,7 @@ _Pantallas: Panel › Tu página › Equipo (`/panel/{negocio}/pagina/equipo`) y
   whether you accept or not. If you **remove** someone from the team, they find out.
 
 ### How to use it
-- **Invite:** Your page › Team › «Invite» › name, phone, what they can do in your dashboard and what they do › «Send invite». The invite expires in **7 days**.
+- **Invite:** Your page › Team › «Invite» › name, phone, what they can do in your dashboard and what they do › «Send invite». The invite expires in **7 days**; Team then shows «Expired», and «Resend SMS» makes it good for 7 more days.
 - **Resend or cancel:** under «Invites not accepted», open the person: «Resend SMS» or «Cancel invite». A resend brings a new link.
 - **Accept (the person invited):** open the link in the SMS › check which business and as what you join › add your photo, write your words and pick
   your languages › «Accept and join the team».

@@ -16,7 +16,7 @@ _Pantallas: Panel › Tu página › Equipo › la persona; Hoy › una cita por
 - **Quitar:** Tu página › Equipo › la persona › «Quitar del equipo». Elige qué hacer con sus citas y toca «Sí, quitar del equipo».
 - **Asignar una cita:** Hoy › la cita que dice «Por asignar» › «Asignar a alguien». Solo salen quienes pueden tomarla a esa hora.
 - **Alguien que sigue en tu equipo pero ya no lleva Hoy:** Equipo › la persona › «Ver las citas a su nombre». Tienes las mismas tres salidas, sin quitarlo.
-- **Salirte tú de un equipo:** Más › «Salir de este equipo». Toca otra vez para confirmar.
+- **Salirte tú de un equipo:** en el teléfono, Más › «Salir de este equipo»; en la computadora, Tus avisos y más › «Salir de este equipo». Toca otra vez para confirmar.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -56,7 +56,7 @@ _Pantallas: Panel › Tu página › Equipo › la persona; Hoy › una cita por
 - **Remove:** Your page › Team › the person › «Remove from team». Choose what to do with their bookings and tap «Yes, remove from team».
 - **Assign a booking:** Today › the booking that says «To assign» › «Assign someone». Only people who can take it at that time show up.
 - **Someone still on your team who no longer has Today:** Team › the person › «See bookings in their name». Same three choices, without removing them.
-- **Leaving a team yourself:** More › «Leave this team». Tap again to confirm.
+- **Leaving a team yourself:** on the phone, More › «Leave this team»; on a computer, Your notices and more › «Leave this team». Tap again to confirm.
 
 ### What happens in each case
 | Case | What happens |

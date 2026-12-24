@@ -20,7 +20,7 @@ notificación del teléfono. Panel › Más › «Lo que te avisamos». Teléfon
 
 ## Cómo se usa
 - **En To'Latino Negocios:** al abrir el panel, la app te pregunta una vez si quieres avisos; toca **Continuar** y después **Permitir**.
-- **En la web** (por ejemplo en la computadora del negocio): Panel › **Más** › **Tus apps** › «Avisos del panel en este teléfono».
+- **En la web** (por ejemplo en la computadora del negocio): Panel › **Tus avisos y más** (en el teléfono, **Más**) › **Tus apps** › «Avisos del panel en este teléfono».
 - **Tus repartidores y porteros** usan To'Latino Repartidor y To'Latino Puerta: entran con el código que les das en Entrega y en Eventos, y
   ahí encienden sus propios avisos (te asignan una entrega; hoy escaneas en la puerta).
 - Para apagarlos en un teléfono: el mismo interruptor.

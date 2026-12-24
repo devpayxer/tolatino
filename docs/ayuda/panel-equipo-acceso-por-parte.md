@@ -26,7 +26,9 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 |---|---|
 | Solo lleva Mensajes y abre el panel | Entra a Mensajes. Abajo ve Mensajes y Más. No ve Tu página, Hoy ni Clientes, ni las cifras. |
 | Lleva Hoy y pedidos y Mensajes (el negocio recibe pedidos, citas, reservaciones o cotizaciones) | Entra a Hoy. Ve Hoy, Clientes y Mensajes. En Hoy ve las vistas de HOY; las de 7 días y la fuerza no. |
-| Abre a mano la dirección de una parte que no lleva | «Sin acceso a esta área». El servidor lo decide en cada pantalla y en cada cambio. |
+| Abre a mano la dirección de una parte que no lleva | «Sin acceso a esta área», con un botón para volver a lo que sí puede hacer o a su cuenta. El servidor lo decide en cada pantalla y en cada cambio. |
+| Toca una función de Pro y no lleva Cobros y plan | Ve qué es, sin el botón «Ver Pro»: el plan lo decide quien lleva Cobros. |
+| Alguien del equipo tocó «Cerrar por hoy» | A los demás se les dice quién fue. |
 | Abre un enlace a algo de otra parte (una persona del equipo, un repartidor) | No se abre: la pantalla sigue en su sección. |
 | Despacha un pedido sin la parte Entrega | Ve el nombre de cada repartidor, si está en línea y cuántos lleva; su teléfono, su código de invitación y el efectivo del día, no. |
 | Abre Lo que vendes › Tu herramienta sin Tu página | Las licencias no salen: son de Tu página. |
@@ -72,7 +74,9 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 |---|---|
 | Only handles Messages and opens the dashboard | Lands on Messages. The bar shows Messages and More. No Your page, Today or Clients, and no numbers. |
 | Handles Today and orders and Messages (the business takes orders, bookings, reservations or quotes) | Lands on Today. Sees Today, Clients and Messages. Today shows TODAY’s views; 7-day views and strength do not. |
-| Types the address of a part they do not have | «No access to this area». The server decides on every screen and every change. |
+| Types the address of a part they do not have | «No access to this area», with a button back to what they can do or to their account. The server decides on every screen and every change. |
+| Opens a Pro feature without Payouts and plan | They see what it is, without the «See Pro» button: the plan is up to whoever has Payouts. |
+| Someone on the team tapped «Close for today» | Everyone else is told who it was. |
 | Opens a link to something from another part (a team member, a driver) | It does not open: the screen stays on their section. |
 | Dispatches an order without the Delivery part | Sees each driver’s name, whether they are online and how many they carry; not their phone, invite code or the day’s cash. |
 | Opens What you sell › Your tool without Your page | Licenses do not show: they belong to Your page. |

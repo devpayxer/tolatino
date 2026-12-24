@@ -21,6 +21,8 @@ const SP = (es: unknown): Record<string, string> => { const E2 = (a: string, b: 
 const first = (n: string) => primerNombre(n) || n;
 const ahoraDec = (hm: string) => Number(hm.slice(0, 2)) + Number(hm.slice(3)) / 60;
 const L = (c: Ctx, b: { es: string; en: string } | null | undefined) => (b ? (c.es ? b.es : b.en || b.es) : "");
+/* E-5 · La invitación venció: su enlace ya no abre (equipo-invitacion › vivo). */
+const vencida = (c: Ctx, m: Persona) => !!m.expires && Date.parse(m.expires) < c.ahora;
 function cuando(c: Ctx, iso: string | null, ahora: number) {
   if (!iso) return "";
   const dias = Math.floor((ahora - Date.parse(iso)) / 86_400_000);
@@ -60,7 +62,7 @@ export function equipoBloques(c: Ctx): (Bloque | null)[] {
         tag: m.hidden !== null ? E2("QUITADO POR TO’LATINO", "REMOVED BY TO’LATINO") : !m.show ? E2("NO SALE", "HIDDEN") : frX ? E2("NO SALE CON FREE", "NOT ON FREE") : null,
         tone: m.hidden !== null ? "danger" : "neutral", dim: !m.show || frX, onClick: () => c.det(`stf:${m.id}`) };
     }).concat(ok.length === 1 && !inv.length ? [{ icon: "plus", t: E2("Invita a quien trabaja contigo", "Invite who works with you"), s: E2("Le mandamos un SMS. Cuando acepte, sale en tu página con su foto.", "We text them. Once they accept, they show on your page with their photo."), onClick: () => c.det("stf:new") }] : []) });
-  if (inv.length) out.push({ type: "rows", k: E2(`INVITACIONES SIN ACEPTAR · ${inv.length}`, `INVITES NOT ACCEPTED · ${inv.length}`), items: inv.map((m): Fila => ({ ...pic(m), imgW: "44px", t: m.name, s: `${E2("Enviada ", "Sent ")}${cuando(c, m.invitedAt, c.ahora)} · SMS · ${m.phone}`, dim: true, onClick: () => c.det(`stf:${m.id}`) })) });
+  if (inv.length) out.push({ type: "rows", k: E2(`INVITACIONES SIN ACEPTAR · ${inv.length}`, `INVITES NOT ACCEPTED · ${inv.length}`), items: inv.map((m): Fila => ({ ...pic(m), imgW: "44px", t: m.name, s: `${E2("Enviada ", "Sent ")}${cuando(c, m.invitedAt, c.ahora)} · SMS · ${m.phone}`, ...(vencida(c, m) ? { tag: E2("VENCIDA", "EXPIRED"), tone: "warn" as const } : {}), dim: true, onClick: () => c.det(`stf:${m.id}`) })) });
   if (!d.pro && ok.length > 1) out.push({ type: "note", tone: "warn", t: E2("Con Free sale 1 persona en tu página: tú. Con Pro sale todo tu equipo, cada quien con su horario.", "On Free, 1 person shows on your page: you. On Pro, your whole team shows, each with a schedule.") });
   return out;
 }
@@ -85,8 +87,7 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
     if (!bell) out.push(txt(E2("QUÉ HACE · LO VE EL CLIENTE", "WHAT THEY DO · CLIENTS SEE IT"), x.r0, (v) => F.set({ r0: v }), E2("Ej. Cocina, Delivery, Caja", "e.g. Kitchen, Delivery, Register"), 40));
     out.push({ type: "group", k: E2("QUÉ PUEDE HACER EN TU PANEL", "WHAT THEY CAN DO IN YOUR DASHBOARD") });
     out.push(...partesBloques(c, { nombre: x.name.trim() ? first(x.name.trim()) : "", partes: x.partes, set: (partes) => F.set({ partes }), renta: x.kind === "renta" }));
-    const dueño = first(d.owner ?? d.name);
-    out.push({ type: "note", tone: "ink", icon: "chat", t: E2(`Le llega: «${dueño} te invitó al equipo de ${d.name} en To’Latino. Acepta y pon tu foto aquí: (enlace)». Vence en 7 días.`, `They get: “${dueño} invited you to the ${d.name} team on To’Latino. Accept and add your photo here: (link)”. Expires in 7 days.`) });
+    out.push({ type: "note", tone: "ink", icon: "chat", t: E2(`Le llega: «${d.name} te invitó a su equipo en To’Latino como ${x.r0.trim() || "(lo que hace)"}. Acepta y pon tu foto aquí. Vence en 7 días. (enlace)»`, `They get: “${d.name} invited you to its team on To’Latino as ${x.r0.trim() || "(what they do)"}. Accept and add your photo here. It expires in 7 days. (link)”`) });
     const dup = ph.length === 10 && d.equipo.some((m) => m.st !== "gone" && m.phone.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "") === ph);
     const miss = [x.name.trim().length < 2 ? E2("nombre", "name") : null, ph.length !== 10 ? E2("teléfono de 10 números", "10-digit phone") : null, !bell && !x.r0.trim() ? E2("qué hace", "what they do") : null, !x.partes ? E2("su puesto en el panel", "their dashboard role") : null].filter(Boolean);
     if (dup) out.push({ type: "note", tone: "warn", t: E2("Ese teléfono ya está en tu equipo.", "That phone is already on your team.") });
@@ -101,7 +102,7 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
   if (m.st === "inv") {
     const cx = c.ui.stfCx === m.id;
     out.push(H({ eye: E2("INVITACIÓN SIN ACEPTAR", "INVITE NOT ACCEPTED"), t: m.name, s: L(c, m.role) }));
-    out.push({ type: "kv", items: [{ k: E2("TELÉFONO", "PHONE"), v: m.phone || "—" }, { k: E2("ENVIADA", "SENT"), v: `${cuando(c, m.invitedAt, c.ahora)} · SMS` }, { k: E2("VENCE", "EXPIRES"), v: E2("A los 7 días · la puedes reenviar", "After 7 days · you can resend it") }] });
+    out.push({ type: "kv", items: [{ k: E2("TELÉFONO", "PHONE"), v: m.phone || "—" }, { k: E2("ENVIADA", "SENT"), v: `${cuando(c, m.invitedAt, c.ahora)} · SMS` }, { k: E2("VENCE", "EXPIRES"), v: vencida(c, m) ? E2("Ya venció: su enlace no abre. Reenvíala y vale 7 días más.", "Expired: their link no longer opens. Resend it and it is good for 7 more days.") : E2("A los 7 días · la puedes reenviar", "After 7 days · you can resend it") }] });
     out.push({ type: "rows", items: [{ icon: "shield", t: E2("Qué va a poder hacer", "What they will be able to do"), s: resumenPartes(c, m.partes, m.dicho), onClick: () => c.det(`per:${m.id}`) }] });
     out.push({ type: "note", tone: "info", icon: "users", t: E2("No sale en tu página hasta que acepte. Cuando acepte, pone su foto y su bio, y te avisamos.", "Not on your page until they accept. Then they add their photo and bio, and we let you know.") });
     const nt = noTocas(c, m); if (nt) { out.push(nt); return { blocks: out, ed: null }; }
