@@ -73,6 +73,7 @@ en la caja) o *Envío a tu casa* (llega en los días que dice la tienda, con el 
 | No pasas a tiempo (24, 48 o 72 horas) | Vence y vuelve al estante (también la talla). No se cobra nada. |
 | Cancelas | Vuelve al estante y la tienda lo sabe. |
 | Con envío: la tienda no lo tiene, cancelas antes de que salga o no lo envía en 6 días | Se libera lo retenido en tu tarjeta. No se cobra nada. Si tu tarjeta no la soltó todavía, Tu apartado lo dice y la seguimos soltando sola. |
+| Se cierra (cancelas, vence, no lo tienen o no pudieron llevarlo) y tu tarjeta ya se había cobrado | Todo vuelve solo a tu tarjeta. El aviso dice cuánto volvió o si va en camino. Si reclamaste el cobro a tu banco, lo decide tu banco. La tienda también recibe el aviso. |
 | Con envío: tu banco pide una verificación extra | Por ahora no se puede con esa tarjeta: prueba otra o recógelo en la tienda. |
 | Pagado en línea: la tarjeta no pasa al entregarlo | Se paga en la caja; lo retenido se suelta y te avisamos. |
 | Pagado en línea: la red de pagos no responde al entregarlo | Te lo entregan; el cobro se termina solo después, una vez. |
@@ -166,6 +167,7 @@ register) or *Ship to your home* (it arrives in the days the store says, with th
 | You do not come by in time (24, 48 or 72 hours) | It expires and goes back on the shelf (the size too). Nothing is charged. |
 | You cancel | It goes back on the shelf and the store knows. |
 | With shipping: the store does not have it, you cancel before it leaves, or it is not shipped within 6 days | The hold on your card is released. Nothing is charged. If your card has not released it yet, Your hold says so and we keep releasing it automatically. |
+| It closes (you cancel, it expires, they do not have it or could not deliver it) and your card was already charged | Everything goes back to your card on its own. The notice says how much went back or if it is on its way. If you disputed the charge with your bank, your bank decides. The store is told too. |
 | With shipping: your bank asks for extra verification | For now it cannot be done with that card: try another or pick it up in store. |
 | Paid online: the card does not go through at handover | You pay at the register; the hold is released and we tell you. |
 | Paid online: the payment network does not answer at handover | They hand it over; the charge finishes later by itself, once. |

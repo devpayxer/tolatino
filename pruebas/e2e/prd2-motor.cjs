@@ -32,7 +32,10 @@ const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/
 const NOTA = cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') });
 const COMUN = cargar('apps/web/lib/encargos-comun.ts', { './nota-linea': NOTA });
 const vista = { on: false };
-const E = cargar('apps/web/lib/encargos.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './cobros': cobros, './config': { cfgSql: (k) => `cfg_int('${k}')` }, './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'),
+// S-82 · Lo que devuelve solo, de verdad, con esta base y esta pasarela.
+const SOLA = cargar('apps/web/lib/devolucion-sola.ts', { './db': D, './cobros': cobros, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './dinero-comun': cargar('apps/web/lib/dinero-comun.ts'), './avisos': avisos, './dinero-alertas': alertas });
+const SALT = cargar('apps/web/lib/salida-tienda.ts', { './db': D, './cobros': cobros, './devolucion-sola': SOLA, './avisos': avisos });
+const E = cargar('apps/web/lib/encargos.ts', { './devolucion-sola': SOLA, './salida-tienda': SALT, './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './cobros': cobros, './config': { cfgSql: (k) => `cfg_int('${k}')` }, './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'),
   './encargos-comun': COMUN, './vista-equipo': { soloLectura: () => vista.on }, './dinero-alertas': alertas });
 const medios = { mediosListos: () => true }, V = { ANCHOS: [320, 640, 1080, 1600], cifrasGuardadas: async () => ({}), clavesVariantes: () => [] }, borde = { encolarBorde: async () => [], purgarBordeYa() {} };
 const FP = cargar('apps/web/lib/fotos-privadas.ts', { './db': D, './medios': medios, './fotos-variantes': V, './borde': borde });

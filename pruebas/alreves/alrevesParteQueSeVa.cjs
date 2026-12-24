@@ -46,7 +46,7 @@ const casos = [
   // El plan de pagos: un cargo, un atraso o una devolución en disputa.
   [G, LA, 'const cargo = p.sigue ? Math.round((pagado * p.cargo) / 100) : 0', 'const cargo = Math.round((pagado * p.cargo) / 100)'],
   [G, LA, "where business_id in (select business_id from siguen)", ''],
-  [G, LA, 'if (x.disputa) continue;', ''],
+  [G, LA, 'const L = (await saldar(llavePlan(x.numero)))', 'await cob.devolverPago({} as never); const L = (await saldar(llavePlan(x.numero)))'],
   // Los textos.
   [G, PV, 'es: "Ese cliente ya no está disponible. No se le cobró nada."', 'es: "Ese cliente está borrando su cuenta."'],
   [G, PV, 'es: "Este negocio no está recibiendo nada nuevo por ahora.', 'es: "Este negocio está suspendido.'],
@@ -83,7 +83,7 @@ const casos = [
   [G, L + 'planes.ts', 'return r && !r.hecha ?', 'return r ?'],
   [G, L + 'planes.ts', 'const idem = `plan-cx-${s.id}-${sd.pid}`;', 'const idem = `plan-cx-${Date.now()}`;'],
   [G, L + 'planes.ts', 'const sd = await visitaSinDar(c, s.id);', 'const sd = null as Awaited<ReturnType<typeof visitaSinDar>>;'],
-  [G, LA, 'es: `Te devuelven ${money(dev.devuelto)}', 'es: `Te devuelven ${money(dev.objetivo)}'],
+  [G, LA, 'dev = suma("hecha"),', 'dev = suma("hecha", "fallida"),'],
   // Un barrido que pregunta por cada plan.
   [G, L + 'planes.ts', 'select business_id from parados where not negocio_se_fue(business_id)', 'select business_id from parados'],
   [G, M6, 'create index if not exists plan_subs_parado_negocio_idx on plan_subscriptions (business_id)', 'create index if not exists plan_subs_parado_negocio_idx on plan_subscriptions (updated_at)'],
