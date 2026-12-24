@@ -66,7 +66,7 @@ const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': D0, './cobros': cobr
 const K = cargar('apps/web/lib/drive-dinero-calculo.ts');
 const PC = cargar('apps/web/lib/drive-panel-calculo.ts');
 const LOG = cargar('apps/web/app/(app)/publica/logica.ts', { '@/lib/onb/datos': cargar('apps/web/lib/onb/datos.ts'), '@/lib/dos-idiomas': cargar('apps/web/lib/dos-idiomas.ts'), '@/lib/dinero-comun': cargar('apps/web/lib/dinero-comun.ts'),
-  '@/lib/onb/alta-auto-comun': cargar('apps/web/lib/onb/alta-auto-comun.ts') });
+  '@/lib/onb/alta-auto-comun': cargar('apps/web/lib/onb/alta-auto-comun.ts'), '@/lib/onb/sugerencias-comun': cargar('apps/web/lib/onb/sugerencias-comun.ts') });
 
 const SUB = 2119, TAX = 127, TIP = 300, PM = 'pm_sim_visa_4242';
 const ACCT = () => q1(`select stripe_account_id as a from stripe_accounts where business_id = $1`, [BIZ]).then((r) => r.a);

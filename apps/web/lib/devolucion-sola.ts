@@ -74,6 +74,7 @@ function contar(P: Pago[], F: Map<string, number>): DevCancelar[] {
     if (p.mia === "pending") return [{ e: "en_camino", monto: p.mia_amt }];
     const f = F.get(p.id) ?? 0;
     if (f > 0) return [{ e: rechazada(p) ? "fallida" : p.duda === "mano" ? "fallida" : p.disp ? "disputada" : "en_camino", monto: f }];
+    if (p.perd > 0 && COBRADO.has(p.st)) return [{ e: "banco", monto: Math.min(p.perd, p.amt) }]; // S-98 · ya se lo devolvió su banco
     return p.st === "refunded" ? [{ e: "hecha", monto: p.ref }] : [];
   });
 }

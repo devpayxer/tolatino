@@ -23,6 +23,9 @@ resultado del banco); Negocio 360° › Dinero; Panel › **Cobros** (aviso y et
 | El banco da la razón al cliente / se acepta | DISPUTA PERDIDA o ACEPTADA; el dinero vuelve al cliente. |
 | Stripe no acepta la respuesta | No cambia nada y lo dice; se intenta otra vez. |
 | La misma disputa llega dos veces | Se guarda una sola vez (no abre dos casos ni manda dos avisos). |
+| Alguien quiere devolver ese cobro mientras la disputa sigue abierta (Soporte, Colas, Transacciones, Reparto, el negocio) | No se puede y lo dice: «El banco tiene una disputa de este cobro: no se devuelve nada hasta que la cierre.» |
+| Ese cobro tenía que volver solo (la cita se canceló, sobró del depósito) | Espera a que el banco cierre la disputa. Ganada, vuelve sola. Perdida, no sale otra vez: el banco ya lo devolvió. |
+| El banco devolvió solo una parte | Se puede devolver el resto, nunca más que eso. |
 | Quién decide | Hace falta permiso de colas y de dinero (Admin, Finanzas). Todo queda en el Historial con el motivo. |
 
 ## Preguntas frecuentes
@@ -71,6 +74,9 @@ already paid it is deducted once from the next payout (or reversed after 14 days
 | The bank sides with the customer / it is accepted | DISPUTE LOST or ACCEPTED; the money goes back to the customer. |
 | Stripe does not accept the response | Nothing changes and it says so; it is tried again. |
 | The same dispute arrives twice | It is saved only once (it does not open two cases or send two notices). |
+| Someone wants to refund that charge while the dispute is open (Support, Queues, Transactions, Delivery, the business) | Not allowed, and it says so: "The bank has a dispute on this charge: nothing is refunded until it closes." |
+| That charge was due back automatically (the booking was cancelled, part of the deposit was left over) | It waits for the bank to close the dispute. If won, it goes back on its own. If lost, it is not sent again: the bank already returned it. |
+| The bank returned only part | The rest can be refunded, never more than that. |
 | Who decides | Permission for queues and for money is needed (Admin, Finance). Everything goes in the History with the reason. |
 
 ### FAQ

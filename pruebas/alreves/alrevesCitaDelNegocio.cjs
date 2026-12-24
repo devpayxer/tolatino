@@ -19,6 +19,7 @@ const casos = [
   [N, '  const abierta = await propuestaAbierta(c, o.id);\n  if (abierta) return { no: HAY_CAMBIO[abierta] };\n', '', 'una sola propuesta abierta: se mira'],
   [L + 'visitas-cambio.ts', 'await propuestaAbierta(c, ', 'await otraCosa(c, ', 'el cliente también la mira'],
   [L + 'citas-salidas.ts', ", case when o.status = 'confirmed' then o.scheduled_at end)", ')', 'vence sola'],
+  [L + 'citas-salidas.ts', "then cita_tope_envio(o.sent_at) end, case when o.status = 'confirmed'", "then null end, case when o.status = 'confirmed'", 'lo que vive la retención'],
   [L + 'citas-salidas.ts', 'now() + make_interval(hours => ${cfgSql("cita_prop_h")}), ($4::date', "now() + interval '2 hours', ($4::date", 'vence sola'],
   [L + 'citas-flujo.ts', 'const hasta = await abrirPropuesta(c, {', 'const hasta = await otraCuenta(c, {', 'usa el mismo plazo'],
   [L + 'citas-flujo.ts', 'const hasta = await abrirPropuesta(c, {', "await c.query(`insert into change_proposals (operation_id, kind, proposed, side) values ($1, 'time', $2, 'business')`); const hasta = await abrirPropuesta(c, {", 'un solo plazo para todas'],

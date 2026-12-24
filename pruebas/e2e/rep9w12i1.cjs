@@ -39,7 +39,7 @@ const t0 = Date.now();
       './repartidor-admin': { incidenciaACola: async (id, alta) => { COLA.push({ id: String(id), alta }); if (COLA.falla) throw new Error('cola caída'); } } });
     // 9w-12k1 · Lo retenido de un tramo se suelta SOLO por soltarTramoConCandado (el real), con ESTE repartidor-dinero.ts (pruebas/lib/candado-tramo.cjs).
     const CANDADO = candadoCon(X.B, () => RD);
-    const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './db': X.B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set(['sin_respuesta']), VIEJO: { es: 'viejo', en: 'old' } },
+    const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': X.B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set(['sin_respuesta']), VIEJO: { es: 'viejo', en: 'old' } },
       './pagos/pasarela': { pasarela: K.PAS }, './pagos/verificacion': { pideVerificar: () => null },
       './cobros': { soltarSuelta: async () => ({ e: 'liberada' }), capturaSinRespuesta: () => false, HORAS_LLAVE_STRIPE: 24, llaveDe: (a) => a },
       './dinero-alertas': { alertar: async () => true, alertarOReabrir: async () => true, alertarOtroMonto: async () => {}, cerrarAlertaSola: async () => {} }, './avisos': { avisar: async () => true }, './repartidor-ofertas': CANDADO });

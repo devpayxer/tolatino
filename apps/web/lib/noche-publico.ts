@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { enLugar } from "./encendido-pendiente";
+import { cuentaActiva, depositoVisible, esPro } from "./cuenta-activa";
 import { herramientaNoche, programaSemana } from "./noche";
 import { SERVICIO_NOCHE, SERVICIO_VIVO } from "./visible-publico";
 import { POR_FECHA, type Bi, type EstaNoche, type FilaNoche, type KindNoche, type NocheDia } from "./noche-comun";
@@ -40,6 +41,7 @@ export async function nochePublica(negocio: string): Promise<NochePublica | null
   if (!b || b.cat !== "NEG-NOCHE") return null;
   const h = await herramientaNoche(negocio);
   if (!h) return null;
+  const activa = await cuentaActiva(negocio) && await esPro(negocio); // IV (POR-6) · sin cuenta de cobro, la página no anuncia el depósito
   const S = await db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]);
   const I = (b.off ?? {}).svc ? { rows: [] as SvcNoche[] } : await db().query<SvcNoche>(
     `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, i.is_free as gratis, i.svc_kind as k,
@@ -57,7 +59,7 @@ export async function nochePublica(negocio: string): Promise<NochePublica | null
         and ${SERVICIO_NOCHE("i")} order by i.sort, i.id`, [negocio]);
   // La Lista sigue a «Esta noche»: sin lista esa noche, no sale; la hora es la de la herramienta.
   // La noche especial sale solo con su evento en vivo (6b).
-  const servicios = I.rows.filter((s) => (s.k !== "lista" || h.lista) && (s.k !== "evento" || !!s.ev)).map((s) => (s.k === "lista" && h.listaHasta != null ? { ...s, until: h.listaHasta } : s)).map((s) => (enLugar("noche-reservas") ? { ...s, dep: 0 } : s));
+  const servicios = I.rows.filter((s) => (s.k !== "lista" || h.lista) && (s.k !== "evento" || !!s.ev)).map((s) => ({ ...s, dep: enLugar("noche-reservas") ? 0 : depositoVisible(s.dep, activa), ...(s.k === "lista" && h.listaHasta != null ? { until: h.listaHasta } : {}) }));
   const usados = new Set(servicios.map((x) => x.sec));
   const lic = (await db().query(`select 1 from licenses where business_id = $1 and kind = 'pa_plcb' and status = 'valid' and member_id is null limit 1`, [negocio])).rowCount! > 0;
   // Hoy (la fecha de la noche, corte 6 AM): ¿abrió, abre más tarde o no abre? Con los días especiales (los lee herramientaNoche).

@@ -28,7 +28,6 @@ const EXTRA = (E2: EF): Record<string, { k: string; l: string; ph: string } | un
   apns_key: { k: "equipo", l: E2("TEAM ID (DE APPLE DEVELOPER)", "TEAM ID (FROM APPLE DEVELOPER)"), ph: "A1B2C3D4E5" },
   // 8g · Google Wallet: el ID del emisor (Google Pay & Wallet Console) va con la cuenta de servicio.
   google_wallet_sa: { k: "emisor", l: E2("ISSUER ID (DE GOOGLE PAY & WALLET CONSOLE)", "ISSUER ID (FROM GOOGLE PAY & WALLET CONSOLE)"), ph: "3388000000012345678" },
-  android_upload_keystore: { k: "alias", l: E2("ALIAS DE LA LLAVE", "KEY ALIAS"), ph: "subida" },
 });
 
 // 8h · Lo que dice cada intento de la tubería (ci_oidc_log.motivo), en palabras.
@@ -64,7 +63,7 @@ export function Integraciones({ filas, tipos, admin, listo, subir: subirInicial 
     const datos = f ? Object.entries(f.meta).map(([k, v]) => `${k.replace("_", " ")} ${v}`).join(" · ") : "";
     return {
       key: t.k, icon: f ? "key" : "lock", t: nomT(t),
-      s: f ? [`v${f.version} · SHA-256 ${huellaCorta(f.fingerprint)}`, datos, `${f.quien ?? E2("equipo", "team")} · ${cuando(f.at)}`, f.vence ? `${E2("vence", "expires")} ${f.vence}` : null, `${f.lecturas} ${f.lecturas === 1 ? E2("lectura", "read") : E2("lecturas", "reads")}${f.ultima ? ` · ${E2("última", "last")} ${cuando(f.ultima)}${f.ultimaOk === false ? E2(" (falló)", " (failed)") : ""}` : ""}`].filter(Boolean).join(" · ")
+      s: f ? [`v${f.version} · SHA-256 ${huellaCorta(f.fingerprint)}`, datos, `${f.run ? E2(`la creó el CI (run ${f.run})`, `created by CI (run ${f.run})`) : f.quien ?? E2("equipo", "team")} · ${cuando(f.at)}`, f.vence ? `${E2("vence", "expires")} ${f.vence}` : null, `${f.lecturas} ${f.lecturas === 1 ? E2("lectura", "read") : E2("lecturas", "reads")}${f.ultima ? ` · ${E2("última", "last")} ${cuando(f.ultima)}${f.ultimaOk === false ? E2(" (falló)", " (failed)") : ""}` : ""}`].filter(Boolean).join(" · ")
         : E2(`Falta · archivo ${t.ext.join(" o ")}`, `Missing · ${t.ext.join(" or ")} file`),
       tag: f ? E2("VIVA", "LIVE") : E2("FALTA", "MISSING"), tone: f ? "signal" : "neutral",
       ...(admin && listo ? { acts: [
@@ -113,9 +112,9 @@ function Subir({ t, desk, onBack, onHecho }: { t: Tipo; desk: boolean; onBack: (
     f.set("tipo", t.k); f.set("codigo", codigo.trim()); f.set("motivo", motivo); f.set("archivo", archivo);
     if (vence) f.set("vence", vence);
     if (ex && extra.trim()) f.set(ex.k, extra.trim());
-    const r = await fetch("/api/admin/llavero", { method: "POST", body: f }).then((x) => x.json()).catch(() => ({ ok: false, msg: E2("Sin conexión.", "No connection.") })) as { ok: boolean; msg?: string; huella?: string };
+    const r = await fetch("/api/admin/llavero", { method: "POST", body: f }).then((x) => x.json()).catch(() => ({ ok: false, msg: E2("Sin conexión.", "No connection.") })) as { ok: boolean; msg?: string; en?: string; huella?: string };
     setEnviando(false);
-    if (!r.ok) { setErr(r.msg ?? E2("No se pudo.", "It didn’t work.")); return; }
+    if (!r.ok) { setErr(r.msg ? E2(r.msg, r.en ?? r.msg) : E2("No se pudo.", "It didn’t work.")); return; }
     setHuella(r.huella ?? null); setArchivo(null); if (input.current) input.current.value = "";
     onHecho(r.msg ?? E2("Guardada.", "Saved."));
   };

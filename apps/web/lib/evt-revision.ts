@@ -33,6 +33,12 @@ const panel = (negocio: string, id: string) => `/panel/${negocio}/eventos?det=ev
 export async function avisarEvtOculto(negocio: string, id: string, evento: string, motivo: string) {
   await avisarNegocio(negocio, "evt_oculto", { evento, motivo: motivo.slice(0, 160) }, { href: RUTA_AVISO("event", id), ref: ["event", id] }).catch(() => undefined);
 }
+/* S-46 · Oculto por seguridad: el mismo motivo y la misma apelación, y además qué pasa con los boletos y con sus pagos. */
+export async function avisarEvtFrenado(negocio: string, id: string, evento: string, motivo: string, cancelado: boolean) {
+  const boletos: Bi = cancelado ? { es: "Se canceló y a cada persona se le devuelve lo que pagó.", en: "It was cancelled and everyone gets back what they paid." }
+    : { es: "Lo que ya empezó o ya pasó lo revisa nuestro equipo.", en: "What already started or already happened is reviewed by our team." };
+  await avisarNegocio(negocio, "evt_oculto_seguridad", { evento, motivo: motivo.slice(0, 160), boletos }, { href: RUTA_AVISO("event", id), ref: ["event", id] }).catch(() => undefined);
+}
 export async function avisarOrgBloqueado(negocio: string, nombre: string, motivo: string) {
   await avisarNegocio(negocio, "evt_bloqueado", { negocio: nombre, motivo: motivo.slice(0, 160) }, { href: RUTA_AVISO("evt_org", negocio), ref: ["business", negocio] }).catch(() => undefined);
 }
@@ -86,21 +92,48 @@ export async function ocultarEvento(s: Staff, id: string, ocultar: boolean, moti
   if (m.length < 3) return { err: "Escribe el motivo." };
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (ocultar && !causa) return { err: FALTA_CAUSA(E2) };
-  const r = await tx(async (c): Promise<R & { neg?: string; t?: string }> => {
+  // S-46 (decisión IY) · Por seguridad, además: lo que no ha empezado se cancela con su devolución total, y los pagos de eventos del organizador se congelan. Todo en
+  // la misma transacción: `hacer` corre dentro de cancelarEvento cuando hay algo que cancelar, y en la suya cuando no.
+  const seguridad = ocultar && causa === "seguridad";
+  const hacer = async (c: Q, porDevolver: number | null): Promise<R & { neg?: string; t?: string; cx?: boolean }> => {
     const e = await filaEvento(c, id, null, true);
     if (!e || (s.cities.length && !s.cities.includes(e.city_id))) return { err: "Ese evento no existe." };
     // 30 nov (0260) · Ni ocultar ni volver a mostrar un evento de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
     if (await esSuNegocio(c, s.id, e.business_id)) return { err: E2("Este evento es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This event is from a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
-    if (ocultar === !!e.hidden_at) return { err: ocultar ? "Ya está oculto." : "Ya se ve." };
+    // Uno ya oculto por otra cosa puede pasar a seguridad; al revés no: se vuelve a mostrar.
+    const antes = (await c.query<{ k: string | null }>(`select hidden_cause as k from events where id = $1::bigint`, [id])).rows[0]?.k ?? null;
+    if (ocultar ? !!e.hidden_at && (!seguridad || antes === "seguridad") : !e.hidden_at) return { err: ocultar ? "Ya está oculto." : "Ya se ve." };
     if (ocultar) await c.query(`update events set hidden_at = now(), hidden_by = $2, hidden_reason = $3, hidden_cause = $4 where id = $1::bigint`, [id, s.id, m, causa]);
     else await c.query(`update events set hidden_at = null, hidden_by = null, hidden_reason = null where id = $1::bigint`, [id]);
     await auditar(c as PoolClient, { actor: s.id, action: ocultar ? "evt.ocultar" : "evt.mostrar", targetKind: "event", targetId: id, city: e.city_id,
-      before: { visible: ocultar ? "Sí" : "No" }, after: { visible: ocultar ? "No · oculto por To'Latino" : "Sí", ...(ocultar ? { causa } : {}) }, reason: m });
-    return { err: null, neg: e.business_id, t: titulo(e) };
-  });
+      before: { visible: e.hidden_at ? "No" : "Sí" }, after: { visible: ocultar ? "No · oculto por To'Latino" : "Sí", ...(ocultar ? { causa } : {}),
+        ...(seguridad ? { pagos_de_eventos: "congelados", ...(porDevolver === null ? { cancelado: "nada sin empezar" } : { cancelado: "lo que no había empezado", por_devolver: porDevolver }) } : {}) }, reason: m });
+    if (seguridad) await (await import("./frenar")).congelarPagosEvt(c, { negocio: e.business_id, ciudad: e.city_id, staff: s.id, motivo: m });
+    return { err: null, neg: e.business_id, t: titulo(e), cx: e.status === "cancelled" };
+  };
+  let r: Awaited<ReturnType<typeof hacer>>;
+  if (seguridad && (await (await import("./frenar")).tieneSinEmpezar(id))) {
+    class NoSePuede extends Error {}
+    let x: Awaited<ReturnType<typeof hacer>> = { err: null };
+    try {
+      const k = await (await import("./evt-cambios")).cancelarEvento({ tipo: "admin", userId: s.id, cities: s.cities }, id, "event", null, "admin", "", async (c, g) => {
+        x = await hacer(c, g.porDevolver);
+        if (x.err) throw new NoSePuede();
+      }, true);
+      // En ese segundo empezó o ya lo canceló el organizador: no queda nada que cancelar, pero se oculta y se congela igual.
+      r = k.ok ? x : await tx((c) => hacer(c, null));
+    } catch (e) {
+      if (!(e instanceof NoSePuede)) throw e;
+      r = x;
+    }
+  } else r = await tx((c) => hacer(c, null));
   if (r.err || !r.neg) return { err: r.err };
-  if (ocultar) await avisarEvtOculto(r.neg, id, r.t!, m);
-  else await avisarNegocio(r.neg, "evt_visible", { evento: r.t! }, { href: panel(r.neg, id), ref: ["event", id] }).catch(() => undefined);
+  if (seguridad) {
+    // Lo que ya tenía su liquidación queda retenido a la vista desde ahora; la base ya no lo deja pagar aunque esto se corte (lo sigue el barrido).
+    await (await import("./evt-liquidacion")).retenerCongeladas(r.neg).catch((e) => console.error("[evt-revision] retener", String((e as Error)?.message ?? e).slice(0, 200)));
+    await avisarEvtFrenado(r.neg, id, r.t!, m, !!r.cx);
+  } else if (ocultar) await avisarEvtOculto(r.neg, id, r.t!, m);
+  else await avisarNegocio(r.neg, r.cx ? "evt_visible_cancelado" : "evt_visible", { evento: r.t! }, { href: panel(r.neg, id), ref: ["event", id] }).catch(() => undefined);
   return { err: null };
 }
 
@@ -176,6 +209,7 @@ export type EvtAdm = {
   id: string; slug: string; st: EstadoEvt; t: Bi; desc: Bi; fmt: FormatoKey; fmtL: Bi; dark: boolean; org: { id: string; name: string; verificado: boolean; bloqueado: string | null; eventos: number; rechazados: number };
   ciudad: string; tz: string; d: BorradorEvt; pendiente: BorradorEvt | null; cambios: string[]; hidden: string | null; nota: string | null; caso: string | null; enviado: string | null; esperaH: number | null; sla: number;
   log: { decision: string; by: string; quien: string | null; at: string; nota: string | null }[]; version: number; origen: string; generos: Bi[];
+  causa: CausaOculto | null; congelado: string | null; // S-46 · con qué motivo está oculto, y desde cuándo están congelados los pagos de eventos de su organizador
   kind: "single" | "series" | "span";
 };
 /* Todo lo que hace falta para decidir (la cola y la ficha del admin): lo publicado y, si hay, el cambio que espera. */
@@ -196,7 +230,8 @@ export async function eventoAdmin(s: Staff, id: string): Promise<EvtAdm | null> 
       `select l.decision, l.by_kind as by, nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as quien, l.at, l.note as nota
          from event_review_log l left join users u on u.id = l.by_user where l.event_id = $1::bigint order by l.at desc, l.id desc limit 20`, [id]),
     db().query<{ id: string; h: number }>(`select id::text, extract(epoch from now() - opened_at) / 3600 as h from queue_items where queue = 'evt' and subject_kind = 'event' and subject_id = $1 and status = 'open'`, [id]),
-    db().query<{ ciudad: string; tz: string; label: Bi; dark: boolean; sla: number }>(`select c.name as ciudad, c.timezone as tz, f.label, f.dark, ${cfgSql("evt_revision_h")} as sla from cities c, event_formats f where c.id = $1 and f.key = $2`, [e.city_id, e.format]),
+    db().query<{ ciudad: string; tz: string; label: Bi; dark: boolean; sla: number; causa: CausaOculto | null; congelado: string | null }>(`select c.name as ciudad, c.timezone as tz, f.label, f.dark, ${cfgSql("evt_revision_h")} as sla,
+         (select z.hidden_cause from events z where z.id = $3::bigint) as causa, (select o.pay_frozen_at::text from event_organizers o where o.business_id = $4) as congelado from cities c, event_formats f where c.id = $1 and f.key = $2`, [e.city_id, e.format, id, e.business_id]),
   ]);
   const vivo = aBorrador(e, { lu: x[0].rows, fotos: x[1].rows }), pend = e.pending ? { ...vivo, ...e.pending } as BorradorEvt : null;
   const G = (await db().query<{ label: Bi }>(`select label from event_genres where key = any($1::text[]) order by sort`, [e.genres])).rows;
@@ -204,7 +239,7 @@ export async function eventoAdmin(s: Staff, id: string): Promise<EvtAdm | null> 
     id: e.id, slug: e.slug, st: e.status, t: e.title, desc: e.description, fmt: e.format, fmtL: extra.rows[0]!.label, dark: extra.rows[0]!.dark,
     org: { id: e.business_id, ...org.rows[0]! }, ciudad: extra.rows[0]!.ciudad, tz: extra.rows[0]!.tz, d: vivo, pendiente: e.pending_status === "review" ? pend : null, cambios: pend ? cambiosQueImportan(vivo, pend) : [],
     hidden: e.hidden_reason, nota: e.review_note ?? e.pending_note, caso: caso.rows[0]?.id ?? null, enviado: e.pending_at ?? e.submitted_at, esperaH: caso.rows[0] ? Math.floor(caso.rows[0].h) : null,
-    sla: extra.rows[0]!.sla, log: log.rows, version: e.version, origen: e.origin, generos: G.map((g) => g.label), kind: e.kind,
+    sla: extra.rows[0]!.sla, log: log.rows, version: e.version, origen: e.origin, generos: G.map((g) => g.label), kind: e.kind, causa: extra.rows[0]!.causa, congelado: extra.rows[0]!.congelado,
   };
 }
 /* Organizadores: quién publica eventos, cuántos, verificado o bloqueado. */

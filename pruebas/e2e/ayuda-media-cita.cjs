@@ -7,7 +7,7 @@
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const { telLibre, medios, sql, tarjeta } = require('../lib/negocio-nuevo.cjs');
-const { hastaD1 } = require('../lib/alta-hasta-d1.cjs');
+const { hastaD1, direccionE1 } = require('../lib/alta-hasta-d1.cjs');
 const { cargarApp } = require('../lib/ts-servidor.cjs');
 const B = ENT.B, FP = ENT.rec('fotos') + '/';
 const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
@@ -30,7 +30,7 @@ async function publicar(br, cat, sub, nombre) {
   const ctx = await br.newContext(TEL); await medios(ctx); const p = await ctx.newPage(), tel = telLibre();
   await hastaD1(p, B, tel, cat, [sub], `${nombre} ${tel.slice(-4)}`);
   await p.locator('button, span, div').filter({ hasText: /^Seguir( · .*)?$/ }).last().click(); await p.locator('[data-screen-label^="ONB-NEG-E1"]').first().waitFor({ timeout: 20000 });
-  const dir = p.getByPlaceholder('312 N Wyoming St'); if (await dir.count()) await dir.fill('412 N Wyoming St');
+  await direccionE1(p);
   await p.waitForTimeout(500); await p.getByText('Seguir', { exact: true }).last().click(); await p.waitForTimeout(900);
   await p.locator('input[type=file]').nth(1).setInputFiles([FP + 'portada.jpg', FP + 'galeria.png']);
   await p.waitForFunction(() => document.querySelectorAll('[aria-label="Quitar foto"]').length === 2, null, { timeout: 20000 }); await p.waitForTimeout(1200);
@@ -159,7 +159,7 @@ const CUENTO = 'Dejaron el carro abierto y se fueron, llevo dos horas aquí.', u
     console.log('7 · «No me atendieron»');
     const modo = sql(`select coalesce(modules_on::text, '') || '' from businesses where id = '${BAR}'`); if (!/citas/.test(modo)) { sql(`update businesses set modules_on = array_append(modules_on, 'citas') where id = '${BAR}'`); restaurar = () => sql(`update businesses set modules_on = array_remove(modules_on, 'citas') where id = '${BAR}'`); }
     const Z = { id: BAR, p: await (await br.newContext(TEL)).newPage() }; await entrar(Z.p, '5705550166'); await Z.p.goto(B + `/panel/${BAR}/hoy`);
-    const estado = (n) => op(n, `status || '|' || coalesce(status_detail, '-') || '|' || coalesce(cancel_reason, '-')`), vence = (n) => sql(`update help_requests set created_at = now() - interval '80 hours' where operation_id = ${deOp(n)}`);
+    const estado = (n) => op(n, `status || '|' || coalesce(status_detail, '-') || '|' || coalesce(cancel_reason, '-')`), vence = (n) => sql(`update help_requests set created_at = now() - interval '80 hours', respond_by = now() - interval '1 minute' where operation_id = ${deOp(n)}`);
     const pronto = cita(BAR, '', null, 4000, { dep: 1000, paso: null, hace: 20 }), casa = cita(A.id, 'auto', fijo, 10000, { k: 'fijo', dep: 1000, paso: null, dom: true });
     malo(await pide(pronto, 'noatendio'), /30 minutos/, 'a los 20 minutos todavía no'); malo(await pide(casa, 'noatendio'), /30 minutos/, 'a domicilio no va por aquí');
     const b1 = cita(BAR, '', null, 4000, { dep: 1000, paso: null }); malo(await pide(b1, 'noatendio', {}, Eva.p), /no existe/, 'otra persona no'); malo(await pide(b1, 'quien'), /sigue abierta/, 'solo ese motivo'); bien(await pide(b1, 'noatendio'), 'pedir');

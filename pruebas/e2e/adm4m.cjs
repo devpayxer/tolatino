@@ -24,7 +24,7 @@ const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) ret
   ok(!(await vis(a.getByText(/seguro (no )?aceptado|Cita de salud · sin seguro/).first())), 'Doctores: la fila tampoco dice nada del seguro de la persona (S-77)');
   await a.screenshot({ path: OUT + 'o1-tx-doctores-d.png' });
   await a.goto(B + '/admin/transacciones?tab=pro'); await verV(a.getByText(/total por escrito \$[\d,]+/).first());
-  ok(!!(await vis(a.getByText(/total por escrito \$740(\.00)? · trámite terminado/).first())), 'Profesionales: total por escrito $740 · trámite terminado');
+  ok(!!(await vis(a.getByText(/total por escrito \$800(\.00)? · trámite terminado/).first())), 'Profesionales: total por escrito $800 (con el extra de $60 que aceptó: la cifra que ven ella y la oficina) · trámite terminado');
   ok(!!(await vis(a.getByText(/no contrató/).first())), 'Profesionales: «no contrató»');
   await a.screenshot({ path: OUT + 'o2-tx-pro-d.png' });
   await a.goto(B + '/admin/analitica?tab=sp&p=90'); await verV(a.getByText('SEGURO ACEPTADO'));

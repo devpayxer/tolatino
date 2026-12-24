@@ -51,7 +51,7 @@ export function retenidoSeConserva({ readFileSync, existsSync, falla, sinComent,
   const CI = `${L}/cifrado.ts`, ci = sinComent(CI), MISMA = /Buffer\.from\("tl:conservado:v1"\), Buffer\.from\("S-47"\), 32\)/;
   if (!MISMA.test(ci) || !MISMA.test(sinComent(ABRE)) || !/const v = Buffer\.from\(\[APARTE_VERSION\]\)/.test(fn(CI, "cifrarAparte")) || !fn(CI, "descifrarAparte").includes("llaveAparte(b[0]!)")) no(CI, "lo conservado se cifra con su propia llave derivada y lleva su versión al principio (y abrir-conservado.mjs lo abre igual)");
   const ba = fn(RL, "barrerRetenciones");
-  if (!/\["retenciones", async \(\) => \(await import\("\.\/retencion-legal"\)\)\.barrerRetenciones\(\)\]/.test(sinComent(`${L}/barrido.ts`))) no(`${L}/barrido.ts`, "barrerRetenciones no corre en el barrido");
+  if (!/\["retencion_legal", async \(\) => \(await import\("\.\/retencion-legal"\)\)\.barrerRetenciones\(\)\]/.test(sinComent(`${L}/barrido.ts`))) no(`${L}/barrido.ts`, "barrerRetenciones no corre en el barrido");
   if (!antes(ba, "abrirCopia(await leerObjeto(copiaAparte(x.id))", "retencion_anotar_vista(") || !/if \(F\) await B\.uno\("copias", async \(\) => \{ throw/.test(ba) || !/B\.fin\(\)/.test(ba)) no(RL, "barrerRetenciones abre cada copia y deja la tarea fallida si una falta o no es la misma");
   if (/B\.uno\(`[^`]*\$\{x\./.test(ba)) no(RL, "el registro no nombra ninguna foto ni retención");
 

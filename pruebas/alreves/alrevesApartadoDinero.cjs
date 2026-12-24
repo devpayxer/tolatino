@@ -13,7 +13,7 @@ const casos = [
   // (b) El plan de pagos.
   [TX, 'if (o.kind === "hold" && (await db().query(`select 1 from layaway_plans', 'if (o.kind === "order" && (await db().query(`select 1 from layaway_plans', 'no se devuelve por monto'],
   [UI, '!x.suyoNeg && !x.apt?.plan &&', '!x.suyoNeg &&', 'no ofrece «Devolver» en un plan'],
-  [TX, "d.status <> 'won'", "d.status = 'nunca'", 'con una disputa del banco'],
+  [TX, 'and cobro_en_disputa(p.id)`', 'and false`', 'con una disputa del banco'],
   [PA, 'else if (sinPagar) out.push', 'else if (false) out.push', 'un encargo devuelto entero'],
   // (c) El panel y el carrito.
   [PA, ': x.plan ? E2("Recogido · el plan ya estaba pagado completo."', ': x.nota ? E2("Recogido · el plan ya estaba pagado completo."', 'el detalle de un plan'],

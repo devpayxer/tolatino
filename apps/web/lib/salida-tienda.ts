@@ -27,7 +27,7 @@ export async function deber(c: PoolClient, x: Deuda & { dicha?: boolean }): Prom
 export async function decirNegocio(x: { biz: string; kind: string; num: string }, idem: string, L: DevCancelar[]): Promise<void> {
   if (!L.length) return;
   const R = refDe(x.kind, x.num);
-  await (await import("./avisos")).avisarNegocio(x.biz, "biz_dev_sola", { num: R.num, dinero: dineroNegocio(L) }, { href: `/panel/${x.biz}/hoy?det=${x.kind === "hold" ? "apt" : "ped"}:${x.num}`, ref: R.ref, unaVez: `biz_dev_sola:${idem}` });
+  await (await import("./avisos")).avisarNegocio(x.biz, "biz_dev_sola", { num: R.num, dinero: dineroNegocio(L) }, { href: `/panel/${x.biz}/hoy?det=${x.kind === "hold" ? "apt" : x.kind === "market_order" ? "merc" : "ped"}:${x.num}`, ref: R.ref, unaVez: `biz_dev_sola:${idem}` });
 }
 /* Una frase dentro de otra: con espacio delante. */
 export const conEspacio = (t: Bi): Bi => ({ es: t.es ? ` ${t.es.trim()}` : "", en: t.en ? ` ${t.en.trim()}` : "" });

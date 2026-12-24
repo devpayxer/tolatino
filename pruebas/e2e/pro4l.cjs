@@ -20,7 +20,7 @@ const espera = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f(); 
   sql(`update operations set status = 'cancelled', cancelled_by = 'admin' where user_id = '${MU}' and kind = 'appointment' and status in ('pending','confirmed','change_proposed')`);
   sql(`update businesses set modules_on = (select array(select distinct unnest(modules_on || array['svc','citas']::text[]))) where id = '${L}'`);
   sql(`insert into booking_policies (business_id) values ('${L}') on conflict do nothing`); sql(`update booking_policies set auto_approve = false where business_id = '${L}'`);
-  await entrar(m, '5705550122');
+  require('../lib/negocio-nuevo.cjs').sinTopeDeCitas('5705550122'); await entrar(m, '5705550122');
   await m.goto(B + `/n/${L}?tab=svc`); await clic(m.getByText('Consulta de inmigración', { exact: true }));
   await clic(m.getByRole('button', { name: 'Elegir hora' })); await m.waitForURL(/\/tramite\?/);
   await verV(m.getByText('¿PUEDE HACERLO POR LEY?')); ok(true, 'paso 1: ¿PUEDE HACERLO POR LEY?');
@@ -34,7 +34,8 @@ const espera = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f(); 
   await m.screenshot({ path: OUT + 'l2-pro-booking-3-m.png', fullPage: true });
   await clic(m.getByRole('button', { name: 'Enviar solicitud' }));
   await m.waitForURL(/\/cita\/C-\d+/); const num = m.url().match(/C-\d+/)[0];
-  await verV(m.getByText(/Confirman la hora en unos/)); ok(true, `${num}: «Confirman la hora… No se ha cobrado nada.»`);
+  /* 23 dic (H-1b) · Ya no dice en cuántos minutos: dice hasta cuándo contesta (o desde cuándo), según la hora del día. */
+  await verV(m.getByText(/(te contesta (antes|a partir)|no alcance a confirmarte).*No se ha cobrado nada/)); ok(true, `${num}: dice hasta cuándo contesta y «No se ha cobrado nada.»`);
   const op = sql(`select id from operations where number = '${num}'`);
   ok(sql(`select details->>'modo' || '|' || pay_mode || '|' || coalesce(customer_note, '') from operations where id = ${op}`) === 'video|local|', 'cita: por video, pago en la oficina, sin nota en operations');
   // 9b-1 · Lo cifrado se busca como bytes: convert_from(…, 'LATIN1') fallaba al azar cuando el cifrado traía un byte 0 (inestable).

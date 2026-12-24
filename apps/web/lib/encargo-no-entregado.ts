@@ -55,7 +55,7 @@ const COBRADO = new Set(["captured", "partially_refunded", "refunded"]);
 /* DoorDash lo tiene o lo llevó: su cierre es el de Drive (decisión BO). */
 const CON_DOORDASH = `exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and (dd.status not in ('cancelled', 'quote_rejected') or dd.picked_up_at is not null))`;
 const ES_ENCARGO = `exists (select 1 from operation_encargos e where e.operation_id = o.id)`;
-const CON_ENVIO = `o.kind in ('order', 'market_order', 'hold') and coalesce(o.mode, 'pickup') = 'delivery'`;
+const CON_ENVIO = `o.kind in ('order', 'market_order', 'hold') and not o.mayoreo and coalesce(o.mode, 'pickup') = 'delivery'`;
 type Tipo = { kind: string; enc: boolean };
 /* Mercados sigue la regla de los encargos (DD); la comida normal, la suya (EA-1). */
 const reglaDe = (o: Tipo): ReglaNoEntrega => (!o.enc && o.kind === "order" ? "normal" : "encargo");
@@ -226,16 +226,21 @@ async function comoVa(op: string): Promise<Queda> {
   if (!z) return NADA;
   if (!z.pago) return frases(z, [], 0);
   if (z.kind === "market_order" && z.m === "enc_nadie") { const d = await comoVaNadie(op); return frases(z, d.L, d.queda); }
-  const P = (await qAcceso<{ id: string; st: string; held: number; falta: number; mano: boolean }>({ sistema: "encargos" },
-    `select p.id::text, p.status as st, coalesce(p.held_cents, p.amount_cents) as held, p.amount_cents - p.refunded_cents as falta, cobro_en_duda(p.id) is not distinct from 'mano' as mano from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') order by p.id`, [op])).rows;
+  const P = (await qAcceso<{ id: string; st: string; held: number; mano: boolean; queda: number; banco: number; disputa: boolean }>({ sistema: "encargos" },
+    `select p.id::text, p.status as st, coalesce(p.held_cents, p.amount_cents) as held, cobro_en_duda(p.id) is not distinct from 'mano' as mano,
+            cobro_queda(p.id) as queda, cobro_al_banco(p.id) as banco, cobro_en_disputa(p.id) as disputa from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') order by p.id`, [op])).rows;
   const L: DevCancelar[] = [];
   for (const p of P) {
     if (p.st === "held") L.push({ e: "retenida", monto: p.held });
     else if (p.st === "released") L.push({ e: "liberada", monto: p.held });
     else if (COBRADO.has(p.st)) {
-      const d = await devDeLaLlave(p.id, z.kind === "market_order" ? llaveCancelado(op, p.id) : llaveSegun(op, z.kind));
-      if (d) L.push(d);
-      else if (z.m === "enc_no_llevado") L.push(p.falta > 0 ? { e: p.mano ? "fallida" : "en_camino", monto: p.falta } : { e: "hecha", monto: 0 }); // el resto lo manda el barrido; o ya había vuelto todo
+      const d = await devDeLaLlave(p.id, z.kind === "market_order" ? llaveCancelado(op, p.id) : llaveSegun(op, z.kind)), q = p;
+      if (d && (d.e === "hecha" || d.e === "en_camino")) L.push(d);
+      else if (q.queda <= 0 && q.banco > 0) L.push({ e: "banco", monto: q.banco });
+      // S-98 · Con una disputa abierta nada va en camino: espera a que el banco la cierre.
+      else if (q.disputa) L.push({ e: "disputada", monto: q.queda });
+      else if (d) L.push(d);
+      else if (z.m === "enc_no_llevado") L.push(q.queda > 0 ? { e: p.mano ? "fallida" : "en_camino", monto: q.queda } : { e: "hecha", monto: 0 }); // el resto lo manda el barrido; o ya había vuelto todo
     }
   }
   return frases(z, L, 0);
@@ -301,7 +306,7 @@ export async function barrerNoEntregados(): Promise<void> {
                and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = case when o.kind = 'hold' then 'anx-' else 'pcx-' end || o.id))
                and not exists (select 1 from money_alerts a where a.kind = 'refund_stuck' and a.subject_id = 'cancelacion:' || case when o.kind = 'hold' then 'anx-' else 'pcx-' end || o.id)
                and not exists (select 1 from refund_dues d where d.operation_id = o.id)
-               and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ${DISPUTA_VIVA})) order by o.cancelled_at, o.id limit 50)) x
+               and cobro_queda(p.id) > 0) order by o.cancelled_at, o.id limit 50)) x
       order by x.cancelled_at, x.id limit 50`)).rows;
   const B = new (await import("./barrido-uno")).Fallos("noEntregados");
   await B.cada(L, (x) => `op ${x.id}`, async (x) => avisarNormal(x.id, await trasCerrar(x.id), true));

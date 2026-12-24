@@ -16,9 +16,10 @@ import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useTransition, type ComponentType, type ReactNode } from "react";
 import type { CasoEquipo, FilaSop, Macro, MsjEquipo, TabSop } from "@/lib/soporte-equipo";
+import type { Guardia } from "@/lib/guardia";
 import { ESTADO_EQUIPO, TEMAS, type Tema } from "@/lib/soporte-comun";
 import type { ResAdm } from "./acciones-colas";
-import { sopDevolver, sopEscalar, sopLigar, sopMacroEstado, sopMacroGuardar, sopNota, sopOcultar, sopReabrir, sopResolver, sopResponder, sopSoltar, sopTomar, sopTomarSiguiente, sopUnir } from "./acciones-soporte";
+import { sopDevolver, sopEscalar, sopGuardia, sopLigar, sopMacroEstado, sopMacroGuardar, sopNota, sopOcultar, sopReabrir, sopResolver, sopResponder, sopSoltar, sopTomar, sopTomarSiguiente, sopUnir } from "./acciones-soporte";
 import { copilotoSugerir } from "./acciones-copiloto";
 import type { BorradorCopiloto } from "@/lib/compa/copiloto";
 import type { CorreoEntrante } from "@/lib/correo/entrante";
@@ -61,8 +62,8 @@ const SISTEMA = (E2: EF, en: boolean): Record<string, (v: Record<string, string>
 });
 
 type Cop = Extract<BorradorCopiloto, { ok: true }> & { num: string };
-export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f, tema, horario, casoPedido, puede, copiloto = false, correos = [] }: {
-  tab: TabSop | "macros" | "correo"; correos?: CorreoEntrante[]; filas: FilaSop[]; sig: string | null; kpis: { abiertos: number; vencidos: number; mios: number; equipo: number; esc: number; mediana: number | null; resueltos: number; si: number; no: number;
+export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f, tema, horario, casoPedido, puede, copiloto = false, correos = [], guardia }: {
+  tab: TabSop | "macros" | "correo"; correos?: CorreoEntrante[]; guardia: Guardia; filas: FilaSop[]; sig: string | null; kpis: { abiertos: number; vencidos: number; mios: number; equipo: number; esc: number; mediana: number | null; resueltos: number; si: number; no: number;
     plazo30?: { con: number; cumplido: number; vencido: number; casos: number; compa: number } };
   caso: CasoEquipo | null; plazo: string | null; macros: Macro[]; q: string; f: string | null; tema: Tema | null; horario: string; casoPedido: string | null;
   puede: { editar: boolean; aprobar: boolean; devolver: boolean; usr: boolean; neg: boolean; tx: boolean }; copiloto?: boolean;
@@ -126,6 +127,11 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
       { k: E2("RESUELTOS · 7 D", "RESOLVED · 7 D"), v: String(kpis.resueltos), s: kpis.si + kpis.no ? E2(`¿Se resolvió? sí ${Math.round((kpis.si / (kpis.si + kpis.no)) * 100)} % · 30 d`, `Resolved? yes ${Math.round((kpis.si / (kpis.si + kpis.no)) * 100)}% · 30 d`) : E2("¿Se resolvió?: sin respuestas", "Resolved?: no answers") },
     ] },
     // 7i · El plazo en 30 días (de soporte_analitica_dia, sin personas): primera respuesta dentro de las horas hábiles del plazo.
+    // 24 dic (Hogar H-3) · La guardia de seguridad: a quién le suena primero «No me siento seguro».
+    { type: "note", tone: guardia.quienes.length ? "ok" : "warn", icon: "shield",
+      t: guardia.quienes.length ? E2(`De guardia para avisos de seguridad: ${guardia.quienes.join(", ")}. Si nadie toma el caso a tiempo, suena a la siguiente persona.`, `On duty for safety alerts: ${guardia.quienes.join(", ")}. If nobody takes the case in time, it goes to the next person.`)
+        : E2("Nadie está de guardia. Un aviso de seguridad le suena a todo el equipo de Soporte.", "Nobody is on duty. A safety alert goes to the whole Support team."),
+      ...(puede.editar ? { cta: guardia.yo ? E2("Salir de la guardia", "Go off duty") : E2("Ponerme de guardia", "Go on duty"), onCta: () => { if (!pend) run(() => sopGuardia(!guardia.yo)); } } : {}) },
     ...(kpis.plazo30 ? [{ type: "kv" as const, cols: desk ? 3 : 1, items: [
       { k: E2("PLAZO CUMPLIDO · 30 D", "DEADLINE MET · 30 D"), v: kpis.plazo30.con ? E2(`${Math.round((kpis.plazo30.cumplido / kpis.plazo30.con) * 100)} % · ${kpis.plazo30.cumplido} de ${kpis.plazo30.con} con respuesta`, `${Math.round((kpis.plazo30.cumplido / kpis.plazo30.con) * 100)}% · ${kpis.plazo30.cumplido} of ${kpis.plazo30.con} with a reply`) : "—" },
       { k: E2("FUERA DE PLAZO · 30 D", "OVERDUE · 30 D"), v: E2(`${kpis.plazo30.vencido} de ${kpis.plazo30.casos} casos`, `${kpis.plazo30.vencido} of ${kpis.plazo30.casos} cases`), fg: kpis.plazo30.vencido ? "var(--tl-danger)" : undefined },
@@ -222,11 +228,13 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
       m: `${m.internal ? E2("NOTA INTERNA · ", "INTERNAL NOTE · ") : m.sender === "system" ? E2("SISTEMA · ", "SYSTEM · ") : ""}${(m.quien ?? (m.sender === "user" ? k.persona.nombre : "To'Latino")).toUpperCase()}${m.macro ? " · MACRO" : ""} · ${hc(m.at).toUpperCase()}`,
     })).filter((x) => x.t);
     const fotos = k.msjs.filter((m) => m.foto && !m.oculto);
-    const pago = k.pago, queda = pago ? pago.amount - pago.devuelto : 0, topeQueda = k.tope == null ? null : Math.max(0, k.tope - k.devueltoCaso);
+    const pago = k.pago, queda = pago && !pago.disputa ? pago.queda : 0, /* S-98 · en disputa, nada; el banco ya cuenta */ topeQueda = k.tope == null ? null : Math.max(0, k.tope - k.devueltoCaso);
     const out: ReactNode[] = [<PanelBloques key="h" bloques={B} />, ...notas, <PanelBloques key="kv" bloques={[kv, { type: "group", k: E2("CONTEXTO", "CONTEXT") }]} />, <A.AdminList key="ctx" rows={ctx} />];
     if (pago) out.push(<PanelBloques key="pago" bloques={[{ type: "group", k: E2("LO PAGADO EN LA APP", "PAID IN THE APP") }, { type: "kv", cols: 2, items: [
       { k: E2("COBRADO", "CHARGED"), v: money(pago.amount) }, { k: E2("YA DEVUELTO", "ALREADY REFUNDED"), v: money(pago.devuelto) }, { k: E2("TARJETA", "CARD"), v: pago.tarjeta ?? "—" },
       { k: E2("TU TOPE EN ESTE CASO", "YOUR CAP ON THIS CASE"), v: k.tope == null ? E2(`Hasta lo cobrado (${money(queda)})`, `Up to the amount charged (${money(queda)})`) : k.tope === 0 ? E2("Tu rol no devuelve", "Your role doesn’t refund") : E2(`${money(topeQueda ?? 0)} de ${money(k.tope)}`, `${money(topeQueda ?? 0)} of ${money(k.tope)}`) }] }]} />);
+    if (pago && (pago.disputa || pago.banco > 0)) out.push(<A.AdminNote key="banco" tone="warn" icon="warning">{pago.disputa ? E2("El banco tiene una disputa de este cobro: no se devuelve nada hasta que la cierre. Está en Colas › Disputas con el banco.", "The bank has a dispute on this charge: nothing is refunded until it closes. It is in Queues › Bank disputes.")
+      : E2(`El banco ya le devolvió ${money(pago.banco)} de este cobro a quien pagó. Queda por devolver: ${money(queda)}.`, `The bank already returned ${money(pago.banco)} of this charge to the payer. Left to refund: ${money(queda)}.`)}</A.AdminNote>);
     if (k.devoluciones.length) out.push(<A.AdminList key="dev" rows={k.devoluciones.map((d) => ({ icon: "card", title: `${money(d.monto)} · ${d.status === "done" ? E2("devuelto", "refunded") : d.status === "failed" ? E2("no se pudo", "failed") : E2("en camino", "on its way")}`, sub: `${d.quien ?? E2("Equipo", "Team")}${d.rol ? ` (${d.rol})` : ""} · ${fe(d.at)}` }))} />);
     // 8f · «Reportar un problema»: el registro técnico que mandó el teléfono al tocar «Enviar» (familias de pantalla, errores, señal; tapado).
     if (k.registro) out.push(<PanelBloques key="reg" bloques={[{ type: "group", k: E2("REGISTRO DE LA APP · LO QUE MANDÓ EL TELÉFONO", "APP LOG · WHAT THE PHONE SENT") },

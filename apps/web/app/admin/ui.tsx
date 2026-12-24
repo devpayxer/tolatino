@@ -143,7 +143,7 @@ export function SeccionesMovil({ grupos }: { grupos: GrupoNav[] }) {
 
 /* Acción sobre un tercero: siempre con motivo (patrón 2ao). Envía un server action con campos ocultos. */
 export function ConMotivo({
-  accion, campos, boton, titulo, sub, plantillas = [], peligro, cta = "Confirmar",
+  accion, campos, boton, titulo, sub, plantillas = [], peligro, cta: ctaPedido,
 }: {
   accion: (p: Resultado | null, f: FormData) => Promise<Resultado>;
   campos: Record<string, string>;
@@ -155,6 +155,7 @@ export function ConMotivo({
   cta?: string;
 }) {
   const { E2 } = useE2();
+  const cta = ctaPedido ?? E2("Confirmar", "Confirm");
   const [abierto, setAbierto] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [estado, enviar, pendiente] = useActionState((p: Resultado | null, f: FormData) => conRedAdm(() => accion(p, f), E2("", "x") === "x"), null);

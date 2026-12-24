@@ -2,6 +2,7 @@
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const fs = require('fs'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
+const MT = require('../lib/ultima-fn.cjs').archivoUltimaFn('refunds_tope');
 const M9 = 'packages/db/migrations/0109_boletos_comprador.sql', D = 'apps/web/lib/boletos-despues.ts', BO = 'apps/web/lib/boletos.ts', BAD = 'apps/web/lib/boletos-admin.ts',
   ES = 'apps/web/lib/espera.ts', BA = 'apps/web/lib/barrido.ts', PA = 'apps/web/lib/pagos/pasarela.ts', AD = 'apps/web/app/(app)/eventos/acciones-despues.ts', AE = 'apps/web/app/panel/acciones-eventos.ts',
   TX = 'apps/web/app/admin/Transacciones.tsx', ATX = 'apps/web/app/admin/acciones-tx.ts', EP = 'apps/web/app/panel/EventosPanel.tsx';
@@ -33,8 +34,8 @@ const casos = [
   ['listaDeEsperaEnOrden', BA, '["espera", () => espera.barrerEspera()], ', ""],
   // devolucionUnaVez
   ['devolucionUnaVez', M9, "create unique index if not exists ticket_refund_lines_boleto_idx on ticket_refund_lines (ticket_id) where ticket_id is not null;", "create index if not exists ticket_refund_lines_boleto_idx on ticket_refund_lines (ticket_id) where ticket_id is not null;"],
-  ['devolucionUnaVez', M9, "  if ya + new.amount_cents > p.amount_cents then raise exception", "  if false then raise exception"],
-  ['devolucionUnaVez', M9, "  select * into p from payments where id = new.payment_id for update;", "  select * into p from payments where id = new.payment_id;"],
+  ['devolucionUnaVez', MT, "  if ya + new.amount_cents > p.amount_cents then raise exception", "  if false then raise exception"],
+  ['devolucionUnaVez', MT, "  select * into p from payments where id = new.payment_id for update;", "  select * into p from payments where id = new.payment_id;"],
   ['devolucionUnaVez', D, "set status = 'done', stripe_refund_id = coalesce(r.stripe_refund_id, $2), done_at = now(), last_error = null from payments p\n        where r.id = $1::bigint and r.status = 'pending' and p.id = r.payment_id", "set status = 'done', stripe_refund_id = coalesce(r.stripe_refund_id, $2), done_at = now(), last_error = null from payments p\n        where r.id = $1::bigint and p.id = r.payment_id"],
   ['devolucionUnaVez', D, "const x = await pasarela.devolver(r.pi, r.amt, llaveDe(r.idem, r.kn),", "const x = await pasarela.devolver(r.pi, r.amt, `${r.idem}-${Date.now()}`,"],
   ['devolucionUnaVez', D, "devuelve: Math.max(0, b.precio - b.cargo)", "devuelve: Math.max(0, b.precio)"],
