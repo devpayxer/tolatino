@@ -33,19 +33,19 @@ const CAP = process.env.CAP_DIR;
 
     console.log('2 · «Buscar otra»');
     const h = cita(Z.id, Ana, '', { d: 2, h: 11 }, { dep: 1500, pago: 'held', status: 'change_proposed' });
-    sql(`insert into change_proposals (operation_id, side, status, proposed, respond_by) select id, 'business', 'open', jsonb_build_object('ymd', to_char((now() + interval '3 days') at time zone 'America/New_York', 'YYYY-MM-DD'), 'm', 720), now() + interval '20 hours' from operations where number = '${h}'`);
+    sql(`insert into change_proposals (operation_id, kind, side, status, proposed, respond_by) select id, 'time', 'business', 'open', jsonb_build_object('ymd', to_char((now() + interval '3 days') at time zone 'America/New_York', 'YYYY-MM-DD'), 'm', 720), now() + interval '20 hours' from operations where number = '${h}'`);
     await c.goto(B + `/cita/${h}`); await c.getByRole('button', { name: 'Buscar otra' }).click(); await c.waitForURL((u) => !u.pathname.startsWith('/cita/'), { timeout: 15000 });
     ok(!/^(pending|change_proposed|confirmed)/.test(est(h)) && /^released/.test(pago(h)), `la solicitud vieja quedó cerrada y su retención suelta (${est(h)})`);
 
     console.log('3 · Cuánto puede volver');
-    await c.goto(B + `/cita/${g}/ayuda`); await c.locator('h1').first().waitFor(); const t = await c.locator('body').innerText(); ok(/pueden volver hasta \$15, lo que pagaste en la app/.test(t), 'pedir ayuda dice que pueden volver hasta $15'); await foto(c, 'ayuda-cuanto');
+    await c.goto(B + `/cita/${g}/ayuda?de=compa`); await c.getByText("Cobraron más del precio publicado").first().click(); const t = await c.locator('body').innerText(); ok(/pueden volver hasta \$15, lo que pagaste en la app/.test(t), 'pedir ayuda dice que pueden volver hasta $15'); await foto(c, 'ayuda-cuanto');
 
     console.log('4 · «No llegó» en el panel');
     const n = cita(Z.id, Ana, '', -40, { dep: 1500 }); await d.goto(B + `/panel/${Z.id}/hoy?det=cita:${n}`);
     await d.getByRole('button', { name: 'No llegó', exact: true }).first().click(); await d.getByRole('button', { name: 'Sí, no llegó' }).waitFor(); ok(est(n) === 'confirmed||' && /depósito de \$15 queda detenido/.test(await d.locator('body').innerText()), 'el primer toque solo pregunta'); await foto(d, 'nollego-confirma');
     await d.getByRole('button', { name: 'Sí, no llegó' }).click(); await d.getByRole('button', { name: 'Me equivoqué: sí llegó' }).waitFor({ timeout: 15000 }); ok(est(n) === 'done|noshow|' && /no cuentes con él/.test(await d.locator('body').innerText()), 'marcada: dice que el depósito está detenido'); await foto(d, 'nollego-detenido');
     await d.getByRole('button', { name: 'Me equivoqué: sí llegó' }).click(); await d.getByRole('button', { name: 'Llegó · en atención' }).first().waitFor({ timeout: 15000 }); ok(est(n) === 'confirmed||', 'y se deshace');
-    bien(await accion(d, PASO, [Z.id, n, 'nollego', null, null]), 'no llegó'); await c.goto(B + `/cita/${n}`); await c.getByText('¿Sí fuiste?').waitFor(); await foto(c, 'clienta-sifui');
+    bien(await accion(d, PASO, [Z.id, n, 'nollego', null, null]), 'no llegó'); await c.goto(B + `/cita/${n}`); await c.getByText('¿Sí fuiste?').waitFor(); await foto(c, 'clienta-sifui'); await c.getByRole('button', { name: 'Sí fui' }).click(); await c.waitForURL(/ayuda/); await c.getByText('Ayuda con la cita').first().waitFor(); ok((await c.locator('[data-razones]').count()) === 0, '«Sí fui» va directo a decirlo'); await foto(c, 'clienta-sifui-envia');
     bien(await accion(c, idDe('ayudaCitaPedir', 'ayuda/acciones'), [n, { reason: 'sifui', wants: 'rev', body: '', amount: null, fotos: [] }]), 'sí fui');
     await d.goto(B + `/panel/${Z.id}/hoy?det=cita:${n}`); await d.getByRole('button', { name: 'No, no llegó' }).click(); const pt = await d.locator('body').innerText();
     ok(/dice que sí fue/.test(pt) && /si nadie muestra nada, el depósito de \$15 vuelve a Ana/.test(pt) && !/Proponer otra cosa|Me equivoqué/.test(pt), 'el panel le pide contestar y dice qué pasa con cada respuesta'); await foto(d, 'panel-contesta');

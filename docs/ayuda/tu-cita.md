@@ -33,7 +33,11 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 24 dic 2026. A
 | Cancelas una cita confirmada con tiempo (≥ las horas que pone el negocio) | Se devuelve completo (3 a 5 días hábiles). |
 | Cancelas tarde o no llegas | Se queda con el negocio (o con la silla). |
 | Abriste «Cancelar» cuando era gratis y al tocar ya cuesta | No se cancela nada. La hoja te dice cuánto cuesta ahora y tú decides otra vez. |
-| El negocio marca que no llegaste | Te avisamos, y tu cita dice qué pasó con el depósito. Si no fue así, toca **Ayuda con la cita**. Esa cita no abre una reseña. |
+| El negocio marca que no llegaste | Te avisamos y tienes 24 horas para tocar **Sí fui** en tu cita. Hasta entonces tu depósito queda detenido. Si no dices nada, se lo queda el negocio. Esa cita no abre una reseña. |
+| Dices **Sí fui** | El negocio tiene un plazo para contestar, y tu cita dice cuál. Si te da la razón o no contesta, tu depósito vuelve completo a tu tarjeta. Si dice que no llegaste, decide To'Latino con lo que muestren los dos; si nadie muestra nada, vuelve a ti. |
+| Se equivocaron al marcarlo | El negocio puede corregirlo durante 15 minutos. Te avisamos y tu cita sigue. |
+| El negocio corrige el precio final | Puede hacerlo durante 24 horas si reservaste con «desde». Te avisamos con el precio de antes y el nuevo. La app no cobra ni devuelve nada por eso. Si ya pediste ayuda, no puede subirlo. |
+| Te proponen otra hora y tocas **Buscar otra** | Esa solicitud se cierra, se suelta lo retenido de tu tarjeta y eliges otra hora desde cero. |
 | Reservaste con «desde» y el precio final fue mayor | Te avisamos con el precio final y el que viste al reservar. Si no es lo que acordaron, toca **Ayuda con la cita**. |
 | El precio, el depósito o la cancelación gratis cambian mientras reservas | Si algo sube o se acorta, la cita no se crea: te decimos qué cambió y tú decides si la envías otra vez. Si baja, pagas lo más bajo. |
 | Cancelas cuando el negocio ya va en camino | El depósito se queda con el negocio. La hoja lo dice antes de confirmar. |
@@ -128,6 +132,11 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 | You cancel late or do not show | It stays with the business (or the chair). |
 | You opened «Cancel» when it was free and by the time you tap it has a cost | Nothing is canceled. The sheet tells you what it costs now and you decide again. |
 | Your Beauty booking is at your place | It says **At your place** with your address. When you change the time, the place stays the same; for another address, cancel and book again. |
+| The business marks you as a no-show | We let you know and you have 24 hours to tap **I was there** on your booking. Until then your deposit is on hold. If you say nothing, the business keeps it. That booking does not open a review. |
+| You say **I was there** | The business has a time limit to reply, shown on your booking. If they agree or do not reply, your full deposit goes back to your card. If they say you did not come, To'Latino decides with what you both show; if neither shows anything, it goes back to you. |
+| They marked it by mistake | The business can correct it for 15 minutes. We let you know and your booking stands. |
+| The business corrects the final price | They can for 24 hours if you booked with “from”. We tell you the old and the new price. The app charges and refunds nothing for that. If you already asked for help, they cannot raise it. |
+| They propose another time and you tap **Find another** | That request closes, the hold on your card is released and you pick another time from scratch. |
 | Your Beauty booking is at your place and nobody comes | Once the time and the length of the service have passed, **Nobody came** shows: it is canceled and what you paid in the app comes back. If they came and nobody was there, it counts as a no-show. |
 | The business marks that you did not show | We let you know, and your booking says what happened to the deposit. If that is not right, tap **Appointment help**. That booking does not open a review. |
 | You booked with a «from» price and the final price was higher | We let you know the final price and the one you saw when you booked. If that is not what you agreed, tap **Appointment help**. |

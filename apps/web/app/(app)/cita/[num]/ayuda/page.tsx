@@ -19,7 +19,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const [c, a] = await Promise.all([citaVista(u.id, num), ayudaDeCita(u.id, num)]);
   if (!c || !a) notFound();
   // 7d · El Compa primero: donde hoy se abre la «Ayuda con …», la hoja (2as) va antes, sobre la operación. Si no aplica (apagado, al tope, ya hay solicitud…) o falla: lo de siempre.
-  const hoja = await hojaAyuda(u, num, (await searchParams).de, ["appointment"], () => <Operacion params={params} searchParams={Promise.resolve({})} />);
+  // S-104 · «Sí fui» ya es la respuesta: va directo a decirlo.
+  const hoja = a.momento === "sifui" && !a.a ? null : await hojaAyuda(u, num, (await searchParams).de, ["appointment"], () => <Operacion params={params} searchParams={Promise.resolve({})} />);
   if (hoja) return hoja;
   return <AyudaCita c={c} v={a} es={lang === "es"} />;
 }
