@@ -61,7 +61,7 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
 const D = cargar('apps/web/lib/db.ts');
 const MAPA_JSON = JSON.parse(fs.readFileSync(path.join(ENT.RAIZ, 'packages/db/mapa-de-datos.json'), 'utf8'));
 const mapaTs = cargar('apps/web/lib/datos/mapa.ts', { '../db': D, '../../../../packages/db/mapa-de-datos.json': MAPA_JSON });
-const F = cargar('apps/web/lib/datos/fusionar.ts', { './mapa': mapaTs });
+const F = cargar('apps/web/lib/datos/fusionar.ts', { './mapa': mapaTs, '../derechos': { alFusionarCuentas: async () => undefined } });
 // 29 nov · La exportación y la sanción reales (con sus importaciones de la app: las que no tocan la base, las reales; avisos y config, dobles).
 const X9 = cargar('apps/web/lib/datos/exportar.ts', { '../db': D, './mapa': mapaTs, '../csv': cargar('apps/web/lib/csv.ts'), '../pases/zip': cargar('apps/web/lib/pases/zip.ts') });
 const AP = cargar('apps/web/lib/apelaciones.ts', { './derechos-retencion': { retenidoPor: async () => null, noVuelve: async () => null }, './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './db': D, './avisos': { avisar: async () => undefined }, './config': { cfgSql: (k) => `cfg_int('${k}')` },

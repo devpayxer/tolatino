@@ -53,7 +53,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
   };
   const V = cargar('apps/web/lib/fotos-variantes.ts', { './db': base, './medios': medios });
   const F = cargar('apps/web/lib/fotos-privadas.ts', { './db': base, './medios': medios, './fotos-variantes': V });
-  const CAT = cargar('apps/web/lib/fotos-catalogo.ts', {});
+  const CAT = cargar('apps/web/lib/fotos-catalogo.ts', { './derechos-retencion': cargar('apps/web/lib/derechos-retencion.ts', {}) });
   const AY = cargar('apps/web/lib/ayuda-cita.ts', { './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './ayuda-acuerdo': REALES.acuerdo(base, {}), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: (k) => `cfg_int('${k}')`, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
     './db': base, './cobros': {}, './ayuda': {}, './ayuda-estafa': {}, './medios': medios, './fotos-privadas': F, './fotos-variantes': V });
   const REV = cargar('apps/web/lib/fotos-revision.ts', { './db': base, './medios': medios, './fotos-privadas': F, './fotos-variantes': V, './avisos': {}, './fotos-decision': {},

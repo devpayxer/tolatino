@@ -5,6 +5,7 @@ import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { detectarIdioma } from "./traductor";
 import { quedanEnHoy } from "./hoy";
 import { CONTROL_OK, NOVEDAD_CONTROL_OK } from "./visible-publico";
+import { AVISO_PANEL, noSeCopia } from "./derechos-retencion";
 
 /* Novedades (prototipo novVals / panel sub 'nov' / det 'nov:'; modelo «BusinessPost»). Solo Pro. En vivo, programada y
    terminada se derivan de las fechas; «oculta» = la ocultó To'Latino. La oferta se cobra de verdad: el menú y el pedido
@@ -249,6 +250,8 @@ export type NovPanelDet = NonNullable<Awaited<ReturnType<typeof novedadPanel>>>;
    normal; el normal sale del menú si no se dice), encuesta de 2 a 4 opciones, enlace https, fotos propias (hasta 4),
    cuándo sale (ahora o una fecha futura) y cuándo vence. */
 export type NovIn = {
+  /* «Duplicar»: de qué novedad sale (el formulario llega ya escrito). */
+  de?: string | null;
   id?: string | null; kind: string; title: string; body?: string; link?: string; item?: string | null; url?: string; was?: number | null; now?: number | null;
   aviso?: { day?: string; hrs?: string; hrsT?: string } | null; poll?: string[]; audience?: string; ends?: string; prog?: { d: number; m: number } | null; fotos?: string[];
   evento?: string | null; job?: string | null; avisar?: boolean;
@@ -299,6 +302,12 @@ export async function guardarNovedad(negocio: string, p: NovIn, actorId: string,
       `select b.city_id, ci.timezone as tz, coalesce(s.plan, 'free') = 'pro' as pro from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache s on s.business_id = b.id where b.id = $1 for update of b`, [negocio])).rows[0];
     if (!b) return { ok: false as const, msg: { es: "Ese negocio no existe.", en: "That business does not exist." } };
     if (!b.pro) return { ok: false as const, msg: { es: "Novedades es de Pro.", en: "Updates is a Pro feature." } };
+    // Lo que oculta un aviso de derechos no se copia ni se vuelve a usar: la novedad de la que sale, el producto o el evento del botón y las fotos que ya estaban.
+    const ph = fotos.length ? (await c.query<{ url: string }>(`select url from media where id = any ($1::uuid[]) and ((owner_kind = 'business' and owner_id = $2) or (owner_kind = 'user' and uploaded_by = $3))`, [fotos, negocio, actorId])).rows.map((x) => x.url) : [];
+    for (const o of [{ kind: "post" as const, id: p.id ? null : p.de, fotos: ph }, { kind: "item" as const, id: link === "item" ? p.item : null }, { kind: "event" as const, id: link === "event" ? p.evento : null }]) {
+      const der = await noSeCopia(c, { ...o, id: o.id ? String(o.id) : null });
+      if (der.cosa || der.fotos.length) return { ok: false as const, msg: AVISO_PANEL };
+    }
     let item: { id: string; cents: number } | null = null;
     if (link === "item") {
       // 9n · Un plato del menú (Comida) o un producto del catálogo (Mercado, Tienda); nunca un producto de 21+ (se compra en la tienda con ID; la base

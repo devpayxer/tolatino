@@ -190,6 +190,8 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   // 29 nov · «sancion»: una sanción activa, con el criterio que ya usa la app: el estado de la cuenta (cuenta_estado, como Usuarios 360° y
   // efectoSancion de la Comunidad: silenciada, suspendida o baneada y sin vencer) o una sanción viva de la Comunidad que quita algo (sanctions sin
   // levantar ni vencer, como apelaciones.ts: mute7, nopub, susp14, ban; la advertencia no quita nada).
+  // 24 dic · El mismo orden de candados que decidirReincide (el caso y después la cuenta): decidir su reincidencia a la vez que se juntan no se traba.
+  await c.query(`select id from queue_items where queue = 'dmca' and subject_kind = 'user' and subject_id = any ($1::text[]) and status = 'open' order by id for update`, [[o.desde, o.hacia]]);
   const U = (await c.query<{ id: string; status: string; borrar: boolean; staff: boolean; sancion: boolean }>(
     `select u.id::text, u.status, u.delete_at is not null as borrar, exists (select 1 from staff_members s where s.user_id = u.id and s.status = 'active') as staff,
             (cuenta_estado(u.status, u.status_until) in ('muted', 'suspended', 'banned')
@@ -310,6 +312,7 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   // mismo (follows.ended_at, un estado), el voto doble a lo de un tercero (cuenta el de la que queda; los puntos del otro se devuelven), el «útil» doble, y la
   // primera recomendación que abrió un voto de la persona; y recalcula las cifras de la Comunidad de cada cuenta de la persona.
   await c.query(`update users set status = 'merged', merged_into = $2::uuid, phone = null, status_reason = 'Fusionada con otra cuenta' where id = $1::uuid`, [o.desde, o.hacia]);
+  await (await import("../derechos")).alFusionarCuentas(c, o.desde, o.hacia); // 24 dic · su caso por avisos de derechos de autor pasa a la que queda
   // 29 nov (0244) · Ya fusionada: el «útil» de la que se va a reseñas de la que queda deja de contar (reviews_utiles no cuenta las marcas de las
   // fusionadas en la autora, igual que marcarUtil). 29 nov (0246) · Y al revés: el «útil» de la que queda a reseñas de la que se va que se quedaron en la
   // fusionada (por esa marca no se movieron: «No puedes marcar tu propia reseña») deja de contar: reviews_utiles no cuenta las marcas de la cuenta en que

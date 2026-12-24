@@ -74,6 +74,44 @@ export function derechosDeAutor({ readFileSync, readdirSync, falla, sinComent, c
   if (vistos < 14) falla(G, L, 0, `esperaba 14 o más sitios que vuelven a mostrar; vi ${vistos}: ¿se leyó bien?`);
   for (const f of codigo) if (/^apps\/web\/.*\.tsx?$/.test(f) && f !== `${L}/derechos-vuelta.ts` && /update dmca_items[^`]*held = false/.test(sinComent(f))) falla(G, f, 0, "la marca se suelta fuera de derechos-vuelta.ts");
   if (!trozo(`${L}/datos/purgar.ts`, "purgarVencidas").includes("and not derechos_retiene_cuenta(u.id)")) falla(G, `${L}/datos/purgar.ts`, 0, "la purga borra algo que guarda un aviso con el caso abierto");
+  // Lo que se vio fallar el 24 dic (dos a la vez, cuentas que se juntan, lotes): cada uno con su «al revés».
+  const RE = `${L}/derechos-retencion.ts`, MN = "apps/web/app/panel/acciones-menu.ts", lote = trozo(MN, "platosLote");
+  if (!trozo(RE, "calla").includes("if (new RegExp(SOLO_AVISO).test(motivo.trim())) return true;")) falla(G, RE, 0, "sale «puedes apelar» de algo que un aviso no llegó a ocultar");
+  orden(`${L}/datos/fusionar.ts`, trozo(`${L}/datos/fusionar.ts`, "fusionar"), ["from queue_items where queue = 'dmca' and subject_kind = 'user'", "for update of u", "set status = 'merged'", "alFusionarCuentas(c, o.desde, o.hacia)"], "al juntar dos cuentas el caso de reincidencia se queda en la que se fue");
+  if (!/set subject_id = \$2 where q\.queue = 'dmca'.*decision = 'fusion'.*mirarReincidencia\(c, x\.n\)/.test(trozo(DE, "alFusionarCuentas"))) falla(G, DE, 0, "al juntar dos cuentas quedan dos casos de reincidencia, o ninguno");
+  if (!/ret = cual === "sin" \? \[\] : \(await c\.query.*derechos_retenido\('item', x\.id::text\) is not null/.test(lote) || !lote.includes('op === "on" && (await ninguna("on"))') || (lote.match(/\[b, entran\(\)\]/g) ?? []).length !== 3) falla(G, MN, 0, "el lote dice «listo» de algo que oculta un aviso");
+  if (!/const der = nuevo \? null : await avisoPanel\(c, "item", id\);/.test(trozo(MN, "platoGuardar")) || !/r\.aviso \? `\$\{E2\("Guardado\."/.test(sinComent("apps/web/app/panel/Menu.tsx"))) falla(G, MN, 0, "guardar un plato que oculta un aviso dice que ya se ve");
+  if (!/if \(p\) \{ await auditar\(.*return `aviso\|\$\{p\}`;/.test(trozo(AC, "pausaEstafa"))) falla(G, AC, 0, "quitar la pausa por estafa de algo que retiene un aviso dice que no se pudo, y no queda en la auditoría");
+  // 24 dic · Dos avisos sobre lo mismo a la vez: quien suelta, retiene o acepta toma antes el candado de sus cosas, todos y en el mismo orden.
+  const VUE = `${L}/derechos-vuelta.ts`, can = trozo(RE, "candadoCosas"), CANDADO = "sin el candado de cada cosa: dos avisos sobre lo mismo a la vez la dejan oculta sin nada que la retenga";
+  if (!can.includes("`derechos:${x.kind}:${x.target_id}`))].sort();") || !can.includes("pg_advisory_xact_lock(hashtextextended(x.k, 0))") || !can.includes("order by x.n`, [K]")) falla(G, RE, 0, "los candados de las cosas no se toman todos en el mismo orden: dos avisos a la vez se traban");
+  orden(VUE, trozo(VUE, "volverAMostrar"), ["await candadoCosas(c, L);", "of enOrden(L)", "held = false", "await reponer(c, x)"], `volverAMostrar suelta ${CANDADO}`);
+  orden(VUE, trozo(VUE, "soltarNoAceptado"), ["for update`, [aviso])).rows", "await candadoCosas(c, L);", "held = false", "of enOrden(L)", "await reponer(c, x)"], `soltarNoAceptado suelta ${CANDADO}`);
+  orden(AC, trozo(AC, "decidirDmca"), ["await candadoCosas(c, x.L);", "set held = true", "await candadoCosas(c, x.L);", "V.seVe(c, y.kind as CosaD, y.target_id!)", "set status = 'accepted'"], `decidirDmca acepta ${CANDADO}`);
+  for (const f of codigo) if (/^apps\/web\/.*\.ts$/.test(f)) for (const x of sinComent(f).split(/\n(?=(?:export )?(?:async )?function )/)) { const k = x.search(/update dmca_items[^`]*\bheld = /); if (k >= 0 && !(x.indexOf("candadoCosas(c, ") >= 0 && x.indexOf("candadoCosas(c, ") < k)) falla(G, f, 0, `${/function (\w+)/.exec(x)?.[1] ?? "?"} cambia la marca ${CANDADO}`); }
+  // 24 dic · Copiar o volver a crear desde algo que ya existe: noSeCopia (o la marca) en cada vía. Las que se conocen, por su nombre; las nuevas, por su forma.
+  const COPIA = "copia algo que oculta un aviso de derechos de autor", nsc = trozo(RE, "noSeCopia");
+  if (!nsc.includes("await avisoPanel(c, x.kind, x.id)") || !nsc.includes("derechos_retenido('media', m.id::text) is not null") || !nsc.includes("strpos(m.url, m.id::text) = 0")) falla(G, RE, 0, "noSeCopia ya no mira la marca del origen o la de cada imagen (también en sus otras filas)");
+  orden(MN, trozo(MN, "platoDuplicar"), ['noSeCopia(c, { kind: "item", id: o ? itemId : null, fotos: o?.photos ?? [] })', "if (der.cosa) return no(", "insert into items (", "if (der.fotos.length) await c.query(`update items set photos", "aviso: der.faltan"], `platoDuplicar ${COPIA}`);
+  orden(MN, trozo(MN, "platoGuardar"), ["noSeCopia(c, { fotos: nuevas })", "if (der.fotos.length) return no(AVISO_PANEL.es, AVISO_PANEL.en);"], "un plato usa una foto que oculta un aviso de derechos de autor");
+  orden(`${L}/evt.ts`, trozo(`${L}/evt.ts`, "repetirEvento"), ['noSeCopia(db(), { kind: "event", id, fotos: suyas })', "if (der.cosa) return no(", "await guardarEvento(", "not (url = any ($4::text[]))", "aviso: der.faltan"], `repetirEvento ${COPIA}`);
+  orden(`${L}/novedades.ts`, trozo(`${L}/novedades.ts`, "guardarNovedad"), ['{ kind: "post" as const, id: p.id ? null : p.de, fotos: ph }', '{ kind: "item" as const, id: link === "item" ? p.item : null }', '{ kind: "event" as const, id: link === "event" ? p.evento : null }', "await noSeCopia(c, ", "if (der.cosa || der.fotos.length) return", "insert into business_posts", "insert into media ("], `guardarNovedad ${COPIA}`);
+  orden(`${L}/jobs.ts`, trozo(`${L}/jobs.ts`, "guardarVacante"), ['noSeCopia(c, { kind: "job", id: !p.id && p.de ? String(p.de) : null })', "if (der.cosa) return no(", "insert into job_postings"], `guardarVacante ${COPIA}`);
+  if (!trozo(`${L}/fotos-catalogo.ts`, "fotosPorAviso").includes("(await noSeCopia(c, { fotos: nuevas })).fotos.length ? AVISO_PANEL : null")) falla(G, `${L}/fotos-catalogo.ts`, 0, "fotosPorAviso ya no pregunta por la marca");
+  const sinSub = (x) => x.replace(/\(select (?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/g, "()"); // el origen es el «from» de afuera, no una cuenta suelta
+  let vias = 0, dups = 0, cats = 0;
+  for (const f of codigo) {
+    if (!/^apps\/web\/(lib|app)\/.*\.tsx?$/.test(f)) continue;
+    const t = sinComent(f);
+    if (/\.ts$/.test(f)) for (const x of t.split(/\n(?=(?:export )?(?:async )?function )/)) {
+      const n = /function (\w+)/.exec(x)?.[1] ?? "?";
+      if (/insert into (items|events|job_postings|business_posts|media|com_posts|com_comments|reviews|post_comments) \([^)]*\)\s*select [^`]*\bfrom \1\b/.test(sinSub(x))) { vias++; if (!/noSeCopia\(|derechos_retenido\(/.test(x)) falla(G, f, 0, `${n} ${COPIA}: falta noSeCopia`); }
+      if (n !== "fotosDeCatalogoOk" && /await fotosDeCatalogoOk\(c, /.test(x)) { cats++; const a = x.search(/const der = await fotosPorAviso\(c, \{[^\n]*\}\);\n\s*if \(der\) return \w+\(der\.es, der\.en\);/); if (a < 0 || a > x.indexOf("await fotosDeCatalogoOk(c, ")) falla(G, f, 0, `${n} usa una foto que oculta un aviso de derechos de autor: falta fotosPorAviso`); }
+    }
+    // «Duplicar» que llena un formulario nuevo: el servidor tiene que saber de dónde sale.
+    if (/startsWith\("dup:"\)/.test(t)) { dups++; if (!/Guardar\w*\(d\.id, \{ id: edita \? \w+!\.id : null, de: edita \? null : \w+\?\.id \?\? null,/.test(t)) falla(G, f, 0, "«Duplicar» no dice de dónde sale: el servidor no puede saber si lo oculta un aviso"); }
+  }
+  if (vias < 3 || dups < 2 || cats < 5) falla(G, L, 0, `esperaba 3 copias, 2 «Duplicar» y 5 catálogos o más; vi ${vias}, ${dups} y ${cats}: ¿se leyó bien?`);
   // (5)
   if (!todo.includes("mn := least(14, greatest(10, cfg_int('dmca_volver_min_dias'))); mx := least(14, greatest(mn, cfg_int('dmca_volver_max_dias')));") || !todo.includes("new.until_on := derechos_mas_habiles(hoy, mx);") || !todo.includes("(hoy < old.from_on or old.lawsuit_at is not null)")) falla(G, DM, 0, "la base no cuida los plazos (10 a 14 días hábiles, y nada con demanda)");
   if (!/\["derechos", async \(\) => \(await import\("\.\/derechos"\)\)\.barrerDerechos\(\)\]/.test(sinComent(`${L}/barrido.ts`))) falla(G, `${L}/barrido.ts`, 0, "nadie corre los plazos de los avisos");
