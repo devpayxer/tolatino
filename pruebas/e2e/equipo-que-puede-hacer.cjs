@@ -119,11 +119,16 @@ const partes = async (mid) => (await q1(`select array_to_string(array(select unn
     const telN = await nueva('nocturna'); await q1(`update users set notif_prefs = coalesce(notif_prefs, '{}'::jsonb) - 'quiet' where id = $1 returning id`, [u.nocturna]);
     i = await invita('duena', telN, ['ord']);
     await q1(`update notifications set sms_status = 'silencio', sms_id = null where user_id = $1 and tpl = 'equipo_invitado' returning id`, [u.nocturna]);
-    await q1(`update business_members set invited_at = (date_trunc('day', now() at time zone 'America/New_York') - interval '1 hour') at time zone 'America/New_York' where id = $1::uuid returning id`, [i.m.id]);
     const st = async () => q1(`select sms_status as s, sms_id::text as sms from notifications where user_id = $1 and tpl = 'equipo_invitado' order by id desc limit 1`, [u.nocturna]);
-    const hora = (await q1(`select extract(hour from now() at time zone 'America/New_York')::int as h`)).h, deDia = hora >= 7 && hora <= 21;
-    await AV.barrerInvitacionesDeNoche(); const s1 = await st(); await AV.barrerInvitacionesDeNoche(); const s3 = await st();
-    ok(deDia ? s1.s !== 'silencio' && !!s1.sms && s3.sms === s1.sms : s1.s === 'silencio' && !s1.sms, deDia ? 'la invitación de noche sale en la mañana, una vez' : 'de noche la invitación sigue esperando', { s1, s3 });
+    // La hora la pone la prueba: la zona de la ciudad se mueve para que allí sean las 3 AM y después las 12 del día; al final vuelve la suya.
+    const ciudad = await q1(`select c.id, c.timezone as tz from cities c join businesses b on b.city_id = c.id where b.id = $1`, [N]);
+    const enHora = async (h) => { const d = ((h - new Date().getUTCHours() + 36) % 24) - 12, z = `Etc/GMT${d <= 0 ? '+' : '-'}${Math.abs(d)}`; await q1(`update cities set timezone = $2 where id = $1 returning id`, [ciudad.id, z]);
+      await q1(`update business_members set invited_at = (date_trunc('day', now() at time zone $2) - interval '1 hour') at time zone $2 where id = $1::uuid returning id`, [i.m.id, z]); };
+    try {
+      await enHora(3); await AV.barrerInvitacionesDeNoche(); const s0 = await st(); ok(s0.s === 'silencio' && !s0.sms, 'a las 3 AM la invitación sigue esperando', s0);
+      await enHora(12); await AV.barrerInvitacionesDeNoche(); const s1 = await st(); await AV.barrerInvitacionesDeNoche(); const s3 = await st();
+      ok(s1.s !== 'silencio' && !!s1.sms && s3.sms === s1.sms, 'de día sale, una sola vez', { s1, s3 });
+    } finally { await q1(`update cities set timezone = $2 where id = $1 returning id`, [ciudad.id, ciudad.tz]); }
     await P.sesion(u.duena); let en = await E.equipoEnlace(N, i.m.id); ok(en.ok && en.ruta === `/e/${i.m.code}`, 'la dueña copia el enlace', en);
     await P.sesion(u.meche); en = await E.equipoEnlace(N, i.m.id); ok(!en.ok && !en.ruta, 'quien no maneja el equipo no lee el enlace', en);
 
