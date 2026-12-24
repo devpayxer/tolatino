@@ -70,7 +70,15 @@ const mesa = (i, cuando) => { const num = `R-${base + i}`;
     // 4 · «Escribirle»
     await detalle(d).getByText('Escribirle', { exact: true }).click(); await d.waitForURL(/mensajes\?det=msg:/);
     await d.getByText(`Reservación #${Y}`).first().waitFor(); ok(true, '«Escribirle» abre la conversación con esa reservación');
+    // 5 · S12: los que esperan mesa, en la pantalla del restaurante (la fila puede haberle guardado ya la mesa: el barrido corre cada minuto)
+    sql(`insert into reservation_waitlist (city_id, business_id, user_id, day, at_min, starts_at, party_size) select b.city_id, b.id, u.id, d, 1200, (d + time '20:00') at time zone 'America/New_York', 4
+      from businesses b, users u, (select (now() at time zone 'America/New_York')::date + 1 as d) x where b.id = '${BIZ}' and u.phone = '+1${CLI}'`);
+    for (const [p, k] of [[t, 'tel'], [d, 'pc']]) {
+      await p.goto(B + P + '/clientes?t=rsv'); await p.getByText('ESPERAN QUE SE LIBERE UNA MESA').first().waitFor();
+      ok(await p.getByText(/^Mañana .* · 8:00 PM$/).first().isVisible() && await p.getByText(/^(1 ESPERA|4 personas · 1 con la mesa guardada.*)$/i).first().isVisible(), `el restaurante ve quién espera mesa y para cuándo (${k})`);
+      ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `sin desbordarse (${k})`); await shot(p, `c11-esperan-${k}.png`);
+    }
     ok(err.length === 0, 'sin errores en la página: ' + err.join(' | '));
     console.log(`✓ c11-mesa-ui: ${n}/${n}`);
-  } finally { sql(`update reservation_blocks set removed_at = now() where id > ${cierres} and business_id = '${BIZ}' and removed_at is null`); sql(`update operations set status = 'cancelled' where number in ('${X}', '${Y}', '${Z}') and status = 'confirmed'`); await b.close(); }
+  } finally { sql(`update reservation_waitlist set status = 'left', ended_at = now() where business_id = '${BIZ}' and at_min = 1200 and status in ('waiting', 'offered')`); sql(`update reservation_blocks set removed_at = now() where id > ${cierres} and business_id = '${BIZ}' and removed_at is null`); sql(`update operations set status = 'cancelled' where number in ('${X}', '${Y}', '${Z}') and status = 'confirmed'`); await b.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });

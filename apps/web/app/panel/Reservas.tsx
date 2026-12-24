@@ -8,13 +8,14 @@ import type { FiltroMesa, FilaMesa, MotivoCxMesa, mesaDetalle, mesasPanel, rsvAj
 import { mesaCambio, mesaPaso, mesaProponer, reservasAjustes, reservasBloqueo, reservasModulo } from "./acciones-reservas";
 import { mensajeAbrir } from "./acciones-mensajes";
 import { evpEnReservaciones } from "./EventoPrivado";
+import type { EsperanMesa } from "@/lib/mesa-espera";
 import type { Ctx, Editor } from "./Panel";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { antesDe } from "@/lib/plazo-txt";
 
 export type RsvPanel = {
   vivas?: FilaMesa[]; lista?: Awaited<ReturnType<typeof mesasPanel>>; f?: FiltroMesa; q?: string; pendPed?: number; pendRsv?: number;
-  det?: Awaited<ReturnType<typeof mesaDetalle>>; aj?: Awaited<ReturnType<typeof rsvAjustes>>;
+  det?: Awaited<ReturnType<typeof mesaDetalle>>; aj?: Awaited<ReturnType<typeof rsvAjustes>>; esperan?: EsperanMesa[];
 };
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 type Paso = "confirmar" | "otra" | "nohay" | "llegaron" | "nollegaron" | "sefueron" | "cancelar" | "sivinieron";
@@ -91,10 +92,26 @@ export function rsvRow(c: Ctx, x: FilaMesa, conActs = true): Fila {
     acts: conActs && x.st === "pend" ? accionesPend(c, x) : undefined, bd: x.st === "pend" || x.chg ? "1.5px solid var(--tl-ink)" : undefined,
   };
 }
+/* C-11a (S12) · Los que tocaron «Avísame si se libera»: cuántos, para qué hora y para cuántas personas. No hay nada que contestar: la mesa que se libera se le ofrece sola al primero. */
+const grupos = (E2: Ctx["E2"], n: number) => (n === 1 ? E2("1 espera", "1 waiting") : E2(`${n} esperan`, `${n} waiting`));
+export function esperanBloques(c: Ctx): Bloque[] {
+  const { E2 } = c, L = c.rsv?.esperan ?? [];
+  if (!L.length) return [];
+  return [{ type: "rows", k: E2("ESPERAN QUE SE LIBERE UNA MESA", "WAITING FOR A TABLE TO OPEN UP"), items: L.map((x) => ({
+    icon: "clock", t: `${diaL(c, x.ymd, x.dia)} · ${hora(x.h)}`, compact: true, chev: false,
+    s: [`${x.p} ${x.p === 1 ? E2("persona", "guest") : E2("personas", "guests")}`, x.guardadas ? E2(`${x.guardadas} con la mesa guardada por unos minutos`, `${x.guardadas} with a table held for a few minutes`) : null].filter(Boolean).join(" · "),
+    tag: x.esperan ? grupos(E2, x.esperan) : null, tone: "action" as const })) },
+    { type: "note", tone: "info", icon: "calendar", t: E2("No tienes que hacer nada: si cancelan una mesa a esa hora o agregas mesas, se la ofrecemos al primero de la fila.", "Nothing to do: if a table at that time is cancelled or you add tables, we offer it to the first in line.") }];
+}
 /* Para Hoy: las que esperan respuesta y las de hoy (confirmadas, sentados, otra hora propuesta). */
 export function hoyMesas(c: Ctx): { pend: Fila[]; agenda: Fila[] } {
   const V = c.rsv?.vivas ?? [];
-  return { pend: V.filter((x) => x.st === "pend" || x.chg).map((x) => rsvRow(c, x)), agenda: V.filter((x) => x.dia === 0 && ["ok", "in", "alt"].includes(x.st)).map((x) => rsvRow(c, x, false)) };
+  return { pend: V.filter((x) => x.st === "pend" || x.chg).map((x) => rsvRow(c, x)), agenda: [...V.filter((x) => x.dia === 0 && ["ok", "in", "alt"].includes(x.st)).map((x) => rsvRow(c, x, false)), ...hoyEsperan(c)] };
+}
+
+function hoyEsperan(c: Ctx): Fila[] {
+  const { E2 } = c, L = (c.rsv?.esperan ?? []).filter((x) => x.dia === 0 && x.esperan), n = L.reduce((m, x) => m + x.esperan, 0);
+  return n ? [{ icon: "clock", t: E2("Esperan que se libere una mesa hoy", "Waiting for a table to open up today"), s: [...new Set(L.map((x) => hora(x.h)))].slice(0, 4).join(" · "), tag: grupos(E2, n), tone: "action", chev: true, onClick: () => c.nav(`/panel/${c.d.id}/clientes?t=rsv`) }] : [];
 }
 
 /* Detalle de una reservación (detBlocks k='rsv'). */
@@ -175,6 +192,7 @@ export function clientesMesas(c: Ctx): (Bloque | null)[] {
     if (p.antes) s.set("antes", p.antes);
     c.nav(`/panel/${c.d.id}/clientes?${s}`);
   };
+  if (!q) out.push(...esperanBloques(c));
   if (!L || !L.cuentas || (!L.cuentas.all && !q)) {
     out.push({ type: "empty", icon: "restaurant", t: E2("Aún no hay reservaciones", "No reservations yet"), s: E2("Cuando alguien reserve una mesa desde tu página, aparece aquí.", "When someone books a table from your page, it shows up here.") });
     return out;
@@ -278,6 +296,8 @@ export function reservasModBloques(c: Ctx): Sec {
       };
     }) });
   }
+
+  out.push(...esperanBloques(c));
 
   // Mesas por área (rvar + mesas por tamaño).
   out.push({ type: "group", k: E2("MESAS POR ÁREA", "TABLES BY AREA"), first: !V.length });

@@ -5,6 +5,7 @@ const A = require('../lib/alt-fin.cjs');
 const { db, q1, n1, ok } = A;
 const R = A.modulo('apps/web/lib/reservas.ts');
 const M = A.modulo('apps/web/lib/mensajes.ts');
+const W = A.modulo('apps/web/lib/mesa-espera.ts');
 
 let negocioPropio = null;
 (async () => {
@@ -115,6 +116,17 @@ let negocioPropio = null;
     await db.query(`update users set status = 'banned' where id = $1::uuid`, [u]);
     ok(!(await M.abrirHiloDe(B, otra.num)).ok, 'a una cuenta expulsada no se le escribe');
     await db.query(`update users set status = 'active' where id = $1::uuid`, [u]);
+
+    console.log(' · S12: el restaurante ve cuántos esperan mesa, sin nombres');
+    const v2 = await A.usuario('EsperaDos'), ciudad = (await q1(`select city_id as c from businesses where id = $1`, [B])).c;
+    const anota = async (uid, dias, hm, per, st, hold = null) => db.query(`insert into reservation_waitlist (city_id, business_id, user_id, day, at_min, starts_at, party_size, status, hold_id) select $1, $2, $3::uuid, d, extract(hour from $5::time)::int * 60, (d + $5::time) at time zone 'America/New_York', $6::int, $7, $8::uuid from (select (now() at time zone 'America/New_York')::date + $4::int as d) x`, [ciudad, B, uid, dias, hm, per, st, hold]);
+    const guardada = (await q1(`insert into reservation_holds (business_id, user_id, starts_at, party_size, area, expires_at) values ($1, $2::uuid, now() + interval '3 days', 2, 'salon', now() + interval '10 minutes') returning id::text as id`, [B, u])).id;
+    await anota(u, 2, '19:00', 4, 'waiting'); await anota(v2, 2, '19:00', 4, 'waiting'); await anota(u, 2, '20:00', 2, 'offered', guardada); await anota(u, 3, '19:00', 2, 'left'); await anota(v2, 3, '19:00', 2, 'offered', '00000000-0000-4000-8000-000000000000');
+    const E = await W.esperanMesa(B);
+    ok(E.length === 2 && E[0].h === 1140 && E[0].p === 4 && E[0].esperan === 2 && E[0].dia === 2 && E[1].h === 1200 && E[1].esperan === 0 && E[1].guardadas === 1, 'junta por día, hora y personas; quien se quitó o dejó pasar su mesa no cuenta');
+    ok(JSON.stringify(Object.keys(E[0]).sort()) === JSON.stringify(['dia', 'esperan', 'guardadas', 'h', 'p', 'ymd']), 'sin nombre, teléfono ni número de nadie');
+    ok((await W.esperanMesa('sabor-dominicano')).every((x) => !(x.dia === 2 && x.h === 1140 && x.p === 4 && x.esperan === 2)), 'cada restaurante ve solo su fila');
+    await db.query(`update reservation_waitlist set status = 'left', ended_at = now() where business_id = $1 and status in ('waiting', 'offered')`, [B]);
   } catch (e) { A.fallo(e); }
   finally { // su restaurante queda sin reservas en línea ni horario, como nació
     await db.query(`delete from reservation_settings where business_id = $1`, [negocioPropio]).catch(() => undefined);
