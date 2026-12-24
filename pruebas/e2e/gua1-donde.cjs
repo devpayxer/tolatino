@@ -189,6 +189,8 @@ const nombreDe = (s) => sql(`select name->>'es' from subcategories where id = '$
     ok(errores.length === 0, `sin errores de la página (${errores.join(' · ')})`);
   } finally {
     if (cats) sql(`update categories set catalog_on = false where id in (${cats.split(',').map((c) => `'${c}'`).join(',')})`);
+    // Lo de esta prueba no queda a la venta: otra que mire «los negocios de la categoría» (fiestas-sin-cambios) lo contaría como de verdad.
+    sql(`update items set removed_at = now(), sell = false where business_id like 'cn-gua1%' and removed_at is null`);
     X.limpiar(); await br.close();
   }
   console.log('gua1-donde ✓'); process.exit(0);
