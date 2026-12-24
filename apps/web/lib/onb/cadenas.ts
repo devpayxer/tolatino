@@ -1,5 +1,5 @@
 // GENERADO por scripts/catalogo/portar-onboarding.mjs junto con datos.ts. No editar a mano.
-// fuente: sha256 de datos.ts = 257aeaaa28a8e0af82516169470f94f9870050c83d368e91a9f73c1263cf02a2
+// fuente: sha256 de datos.ts = 9925616457a55e1b76608a0608bbbb18780332444b3487dd1b3bf3b825139f01
 /* Cada par ES/EN que trae la config de «Publica tu negocio» (datos.ts), escrito como E2("es", "en") para que el extractor de cadenas (scripts/cms/extraer.mjs) lo
    meta al catálogo del CMS. La pantalla los lee con E2(x[0], x[1]) y dosIdiomas busca el par exacto: lo que se edite en Super Admin › Cadenas sale ahí.
    No se llama: solo existe para que el catálogo vea los textos. */
@@ -73,7 +73,7 @@ export const CADENAS_ONB = (es: unknown): string[] => {
     E2("Reservas", "Bookings"),
     E2("tu servicio", "your service"),
     E2("viajes", "trips"),
-    E2("Hazleton → aeropuerto de Allentown", "Hazleton → Allentown airport"),
+    E2("Viaje al aeropuerto", "Ride to the airport"),
     E2("Se puede reservar", "Can be booked"),
     E2("Reservar viaje", "Book a trip"),
     E2("El precio del viaje es cerrado antes de salir.", "The trip price is fixed before you leave."),
@@ -521,7 +521,7 @@ export const CADENAS_ONB = (es: unknown): string[] => {
     E2("¿Qué haces?", "What do you do?"),
     E2("Con esto armamos cómo te reservan.", "This sets how people book you."),
     E2("Rutas con salidas", "Routes with departures"),
-    E2("A Nueva York, Filadelfia… por asiento.", "To New York, Philadelphia… by the seat."),
+    E2("A otra ciudad, con hora fija, por asiento.", "To another city, at a set time, by the seat."),
     E2("Viajes privados", "Private rides"),
     E2("Aeropuerto, citas, lo que pidan.", "Airport, appointments, whatever they need."),
     E2("Envíos y cajas", "Shipping and boxes"),
@@ -533,21 +533,21 @@ export const CADENAS_ONB = (es: unknown): string[] => {
     E2("Asiento de niño", "Child seat"),
     E2("Tus viajes", "Your trips"),
     E2("los transportes", "transport services"),
-    E2("Hazleton → Nueva York", "Hazleton → New York"),
+    E2("Ruta a Nueva York", "Route to New York"),
     E2("2 H 30", "2 H 30"),
-    E2("Hazleton → Filadelfia", "Hazleton → Philadelphia"),
+    E2("Ruta a Filadelfia", "Route to Philadelphia"),
     E2("2 H", "2 H"),
-    E2("Hazleton → Allentown", "Hazleton → Allentown"),
+    E2("Ruta a otra ciudad de tu estado", "Route to another city in your state"),
     E2("1 H", "1 H"),
-    E2("Aeropuerto de Allentown (ABE)", "Allentown airport (ABE)"),
+    E2("Aeropuerto más cercano", "Nearest airport"),
     E2("HASTA 4 PERSONAS", "UP TO 4 PEOPLE"),
     E2("Aeropuerto JFK o Newark", "JFK or Newark airport"),
-    E2("Viaje dentro de Hazleton", "Ride within Hazleton"),
+    E2("Viaje dentro de la ciudad", "Ride within the city"),
     E2("Caja a República Dominicana · 18×18×24", "Box to the Dominican Republic · 18×18×24"),
     E2("Barril a República Dominicana", "Barrel to the Dominican Republic"),
     E2("Paquete a otro estado", "Package to another state"),
     E2("Mudanza local · camión y 2 ayudantes", "Local move · truck and 2 helpers"),
-    E2("Mudanza fuera de Hazleton", "Move outside Hazleton"),
+    E2("Mudanza fuera de la ciudad", "Move outside the city"),
     E2("Recojo donde estén", "I pick people up"),
     E2("Sales en la zona que elijas.", "You cover the area you pick."),
     E2("Tengo oficina o parada", "I have an office or stop"),

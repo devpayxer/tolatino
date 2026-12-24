@@ -1,6 +1,6 @@
 # Permisos y licencias de lo que vendes · Permits and licenses for what you sell
 
-_Pantallas: Panel › Tu página › **Tus licencias** (`/panel/{negocio}/pagina/lic`); Panel › Lo que vendes › Servicios, Menú y Productos; «Publica tu negocio». Para toda categoría. Versión: 22 dic 2026. Audiencia: negocio. Tema: panel._
+_Pantallas: Panel › Tu página › **Tus licencias** (`/panel/{negocio}/pagina/lic`); Panel › Lo que vendes › Servicios, Menú y Productos; «Publica tu negocio». Para toda categoría. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 Algunos trabajos piden una licencia o un permiso, y cada estado tiene los suyos. **Tus licencias** junta en una sola pantalla:
@@ -33,6 +33,16 @@ Solo cuenta la licencia que To’Latino encuentra en el registro oficial. Lo que
 **Avisos:** te avisamos 30, 7 y 1 día antes de que venza, y el día que vence. Con 60 días o menos ya puedes tocar **Ya la renové**: tus servicios no dejan de salir mientras la revisamos.
 
 **Al publicar tu negocio:** nadie se queda fuera. Los servicios que piden permiso no vienen marcados; si los marcas, se crean sin salir y «Lo que sigue» te dice qué falta.
+
+## Transporte: cada servicio pide el suyo
+En **Lo que vendes › Servicios**, cada viaje, envío o mudanza dice **a qué estado va**. De ahí sale el permiso que pide: dentro de tu estado, a otro estado o a otro país.
+- Si haces varias cosas, marca también **cuál de tus servicios es**. Sin marcarlo, pide los permisos de todos. Después de guardarlo no cambia.
+- Sin el permiso no se puede mostrar: te decimos cuál falta y puedes guardarlo **sin mostrar**.
+- Con el permiso **en revisión**, o si le falta después de publicarlo, sale en tu página y **se reserva llamando**.
+- El permiso tiene que estar vigente **el día del viaje**. Los días después de que vence no se ofrecen; lo ya confirmado sigue igual. Si una reserva espera tu respuesta y la licencia ya no vale para ese día, no se puede confirmar: renuévala o usa «No hay cupo».
+- **Grúa y renta con precio a pedido** se muestran en tu página y se piden llamando.
+
+**Si cambias de tipo de negocio o de especialidad,** cada servicio sigue pidiendo el permiso que ya pedía. Si el tipo nuevo pide menos, escríbenos desde Ayuda: el equipo lo revisa y, si ya no hace falta, lo quita. Mientras tanto ese servicio no sale ni se reserva. Si ya tienes ese permiso verificado, no cambia nada.
 
 ## Preguntas frecuentes
 **¿Tengo que subir una foto o el papel?** No. Con el número, el equipo la busca en el registro oficial.
@@ -73,6 +83,16 @@ Only the license To’Latino finds in the official registry counts. What needs a
 **Notices:** we let you know 30, 7 and 1 day before it expires, and the day it expires. With 60 days or less you can already tap **I renewed it**: your services keep showing while we check it.
 
 **When you list your business:** no one is left out. Services that need a permit don’t come checked; if you check them, they are created without showing and “What’s next” tells you what is missing.
+
+### Transportation: each service needs its own
+In **What you sell › Services**, each trip, shipment or move says **which state it goes to**. That decides the permit it needs: within your state, to another state or to another country.
+- If you do several things, also mark **which of your services it is**. Unmarked, it needs the permits of all of them. It can’t change after saving.
+- Without the permit it can’t be shown: we tell you which one is missing and you can save it **hidden**.
+- With the permit **under review**, or if it goes missing after publishing, it shows on your page and **is booked by phone**.
+- The permit has to be valid **on the day of the trip**. Days after it expires are not offered; what is already confirmed stays the same. If a booking awaits your answer and the license is no longer valid for that day, it can’t be confirmed: renew it or use “No room”.
+- **Towing and rentals with a price on request** show on your page and are requested by phone.
+
+**If you change your business type or specialty,** each service keeps needing the permit it already needed. If the new type needs less, write to us from Help: the team reviews it and, if it’s no longer needed, removes it. Until then that service doesn’t show and can’t be booked. If you already have that permit verified, nothing changes.
 
 ### FAQ
 **Do I have to upload a photo or the paper?** No. With the number, the team looks it up in the official registry.

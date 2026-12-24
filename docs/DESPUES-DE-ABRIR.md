@@ -51,7 +51,7 @@ Lo menor que una revisión caza y no bloquea la apertura (decisión BG): sin lí
   filtro «primera»), «Sin crédito» (`autos.ts`, filtro «sincredito»), «Mezquita» y «Sinagoga» (`fe-comun.ts`, `fe-publico.ts`: «otra» y «sobria») y
   «Repatriación de restos» (`fe.ts`). Camino: una marca por subcategoría en la base (como business_type, columna o etiqueta del catálogo) que esos
   lectores traigan en su consulta, y el guardián tipoNoPorNombre extendido a «includes/=== nombre de subcategoría» en esos archivos.
-- **c7d · `/viaje/[num]` da 500 si el viaje no trae `details.svc`** (los de din9v4 se guardan así): o la prueba crea viajes completos, o la página aguanta un `details` incompleto con su mensaje.
+- **c7d · hecho (23 dic, TR-1):** `/viaje/[num]` y el panel dicen «Viaje» si faltan los datos del servicio, en vez de fallar.
 - **conf3 · «La foto es de un negocio tuyo» compara el sha256 exacto:** cambia con el reintento de la subida (WebKit) y con el navegador; una huella perceptual la haría firme.
 - **conf3 · La pasarela de mentira de Mandao (`pruebas/lib/mandao-prueba.cjs`) aún no usa `completarPasarela`.**
 - **inest1 · Monedas: quien pierde la última unidad sigue viendo «Canjear»** (9 dic): la lista vive en el estado local y `router.refresh` no la

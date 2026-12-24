@@ -106,7 +106,7 @@ const run = (id) => sql(`select seats_booked || '|' || status from trip_runs whe
   await reservar(m, d2, '7:00 PM', 1, false); const V2 = await enviar(m);
   await w.goto(B + `/panel/${V}/hoy?det=viaje:${V2}`); await clic(detalle(w).getByRole('button', { name: 'Confirmar', exact: true })); await w.getByText(/Confirmado/).first().waitFor();
   ok(await esperaV(() => pay(V2), 'confirmed|captured|4500|0') === 'confirmed|captured|4500|0', 'esperaba en la base «confirmed|captured|4500|0»');
-  sql(`update operations set scheduled_at = now() + interval '5 hours' where number = '${V2}'`);
+  sql(`update operations set scheduled_at = now() + interval '5 hours', confirmed_at = now() - interval '2 hours' where number = '${V2}'`); // TR-1: pasada la hora de gracia
   await m.goto(B + `/viaje/${V2}`); await clic(m.getByRole('button', { name: 'Cancelar el viaje' }));
   await m.getByText(/se cobra la mitad \(\$22\.50\)/).first().waitFor();
   await clic(m.getByRole('button', { name: 'Sí, cancelar' })); await m.getByText('CANCELADO').first().waitFor();
@@ -128,7 +128,7 @@ const run = (id) => sql(`select seats_booked || '|' || status from trip_runs whe
   await reservar(m, d2, '7:00 PM', 1, false); const V2b = await enviar(m);
   await w.goto(B + `/panel/${V}/hoy?det=viaje:${V2b}`); await clic(detalle(w).getByRole('button', { name: 'Confirmar', exact: true })); await w.getByText(/Confirmado/).first().waitFor();
   ok(await esperaV(() => pay(V2b), 'confirmed|captured|4500|0') === 'confirmed|captured|4500|0', 'esperaba en la base «confirmed|captured|4500|0»');
-  previa(V2b, 3000); sql(`update operations set scheduled_at = now() + interval '5 hours' where number = '${V2b}'`);
+  previa(V2b, 3000); sql(`update operations set scheduled_at = now() + interval '5 hours', confirmed_at = now() - interval '2 hours' where number = '${V2b}'`);
   await m.goto(B + `/viaje/${V2b}`); await clic(m.getByRole('button', { name: 'Cancelar el viaje' }));
   ok(await espera(m.getByText(/se cobra lo que queda \(\$15(\.00)?\)/)) && !(await vis(m.getByText(/se cobra la mitad/))), 'tarde con $30 ya devueltos: la hoja dice «se cobra lo que queda ($15)», nunca «la mitad»');
   await clic(m.getByRole('button', { name: 'Sí, cancelar' })); await m.getByText('CANCELADO').first().waitFor();
@@ -143,7 +143,7 @@ const run = (id) => sql(`select seats_booked || '|' || status from trip_runs whe
   await reservar(m, d2, '7:00 PM', 1, false); const V2c = await enviar(m);
   await w.goto(B + `/panel/${V}/hoy?det=viaje:${V2c}`); await clic(detalle(w).getByRole('button', { name: 'Confirmar', exact: true })); await w.getByText(/Confirmado/).first().waitFor();
   ok(await esperaV(() => pay(V2c), 'confirmed|captured|4500|0') === 'confirmed|captured|4500|0', 'esperaba en la base «confirmed|captured|4500|0»');
-  previa(V2c, 4500); sql(`update operations set scheduled_at = now() + interval '5 hours' where number = '${V2c}'`);
+  previa(V2c, 4500); sql(`update operations set scheduled_at = now() + interval '5 hours', confirmed_at = now() - interval '2 hours' where number = '${V2c}'`);
   await m.goto(B + `/viaje/${V2c}`); await clic(m.getByRole('button', { name: 'Cancelar el viaje' }));
   ok(await espera(m.getByText(/Faltan menos de 24 horas\. No se cobra nada\./)) && !(await vis(m.getByText(/se cobra la mitad|se cobra lo que queda/))), 'tarde con todo devuelto: la hoja dice «No se cobra nada.»');
   await clic(m.getByRole('button', { name: 'Sí, cancelar' })); await m.getByText('CANCELADO').first().waitFor();

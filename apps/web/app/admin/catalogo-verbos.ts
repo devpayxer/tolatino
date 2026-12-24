@@ -10,6 +10,7 @@ export const VERBO_SUB = (E2: EF): Record<string, string> => ({
   "catalogo.sub.plantilla_control": E2("cambió el control de un servicio sugerido", "changed a suggested service’s control"),
   "catalogo.sub.control": E2("cambió el permiso que pide la subcategoría", "changed the permit the subcategory needs"),
   "catalogo.permiso.regla_agregar": E2("agregó una regla de permiso", "added a permit rule"), "catalogo.permiso.regla_encender": E2("encendió una regla de permiso", "turned on a permit rule"), "catalogo.permiso.regla_apagar": E2("apagó una regla de permiso", "turned off a permit rule"),
+  "catalogo.permiso.grupo_encender": E2("encendió juntos los sugeridos de un permiso", "turned on a permit’s suggestions together"), "catalogo.permiso.grupo_apagar": E2("apagó juntos los sugeridos de un permiso", "turned off a permit’s suggestions together"),
   "catalogo.sub.plantilla_apagar": E2("apagó un servicio sugerido", "turned off a suggested service"), "catalogo.sub.plantilla_encender": E2("encendió un servicio sugerido", "turned on a suggested service"),
   "catalogo.sub.plantilla_orden": E2("cambió el orden de un servicio", "changed a service’s order"),
   // CA-4 · La experiencia de la categoría, sus familias y sus tipos de negocio.

@@ -11,6 +11,7 @@ import { ctaEtiqueta, ctaPatrocinado, ctaTienda } from "@/lib/catalogo-sub-comun
 import { ESP, espPublica } from "@/lib/catalogo-auto-comun";
 import { contexto } from "@/lib/eventos";
 import { diaFiesta } from "@/lib/fiestas-comun";
+import type { BusquedaViaje } from "@/lib/viajes-buscar";
 import type { Lang } from "@/lib/idioma";
 import type { Punto } from "@/lib/punto";
 import type { Tarjeta } from "@/lib/tarjeta";
@@ -18,6 +19,7 @@ import { db } from "@/lib/db";
 import { Armazon, type Atajo, type TarjetaVista } from "./Armazon";
 import { EnlaceCat, EnlacePagina } from "./EnlaceCat";
 import { Patrocinados } from "./Patrocinados";
+import { BuscarViaje } from "./BuscarViaje";
 
 /* C-019 → C-021 · La página de las otras 16 categorías con la carcasa de Comida (Armazon.tsx) y UNA configuración por categoría (lib/categoria-vista.ts, CFGS;
    Prototipo TLBEL / TLHOG / TLCAT). Belleza: «Qué buscas» · «Tipo de lugar»; Hogar: una fila de 12 iconos y el aviso de emergencia; las 14: sus 8
@@ -26,8 +28,8 @@ import { Patrocinados } from "./Patrocinados";
 
 type SP = Record<string, string | undefined>;
 
-export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, movil, fs, nombreCiudad, tuFecha }: {
-  slug: string; cat: string; P: Pagina; loc: Punto & { c: { name: string; state: string } | null }; lang: Lang; userId: string | null; sp: SP; movil: boolean; fs: Filtro[]; nombreCiudad: string; tuFecha: string | null;
+export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, movil, fs, nombreCiudad, tuFecha, viaje = null }: {
+  slug: string; cat: string; P: Pagina; loc: Punto & { c: { name: string; state: string } | null }; lang: Lang; userId: string | null; sp: SP; movil: boolean; fs: Filtro[]; nombreCiudad: string; tuFecha: string | null; viaje?: BusquedaViaje | null;
 }) {
   const cfg: Cfg = CFGS[cat]!, es = lang === "es", L = (a: string, b: string) => (es ? a : b);
   const [t, ctxEv, C] = await Promise.all([textosT(lang), contexto(), contextoVista(cat, lang, fs)]);
@@ -42,9 +44,10 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
   const tab = pestanas.find((x) => x.id === sp.tab)?.id ?? pestanas[0]?.id ?? "";
   const mas = String(sp.mas ?? "").split(",").filter((k) => k === "tipo");
   const pedida = Math.max(0, (parseInt(String(sp.p ?? "1"), 10) || 1) - 1);
-  const filtrando = !!sub || E.dist != null || E.precio.length > 0 || Object.values(E.sel).some((v) => v.length > 0);
+  const filtrando = !!sub || E.dist != null || E.precio.length > 0 || Object.values(E.sel).some((v) => v.length > 0) || !!viaje?.cond;
   const porPagina = movil ? 8 : 12;
-  const conds = condsEstado(grupos, E);
+  /* TR-2 · Buscar viaje por destino y día (solo Transporte) va con todos los demás filtros: la lista y los contadores dicen lo mismo. */
+  const condsDe = (salvo?: string) => [...condsEstado(grupos, E, salvo), ...(viaje?.cond ? [viaje.cond] : [])], conds = condsDe();
   /* Auto: con una familia o una subcategoría elegida, lo que no aplica (conteo 0) se esconde de la columna. */
   const escondeCeros = !!cfg.ocultarEnCero && (!!sub || (E.sel.need?.length ?? 0) > 0 || (E.sel.tipo?.length ?? 0) > 0);
   const colGrupos = grupos.filter((g) => g.columna && g.id !== "tipo" && !g.sinContador);
@@ -56,9 +59,9 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
     resultados({ punto: loc, cat, sub: regla, filtros: [], sqls: conds, orden, pagina: pedida, porPagina }),
     cifras(loc, cat, P.stats_tag),
     contar(loc, cat, null, [], todas.map((x) => x.o.pred)),
-    Promise.all(colGrupos.map((g) => contar(loc, cat, regla, condsEstado(grupos, E, g.id), g.opciones.map((o) => o.pred)))),
+    Promise.all(colGrupos.map((g) => contar(loc, cat, regla, condsDe(g.id), g.opciones.map((o) => o.pred)))),
     contarSubs(loc, cat, null, []),
-    contarSubs(loc, cat, regla, condsEstado(grupos, E, "tipo")),
+    contarSubs(loc, cat, regla, condsDe("tipo")),
     filtrando ? Promise.resolve([]) : vitrinaCategoria(loc, cat, null, []),
   ]);
   const ids = res.items.map((x) => x.id);
@@ -84,8 +87,8 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
     `select id::text, name, address, phone from seed_listings where city_id = $1 and category_id = $2 and status = 'shown' order by created_at desc limit 10`, [loc.ciudad, cat])).rows : [];
 
   // ── Direcciones: cada cambio de criterio vuelve a la página 1 (no lleva ?p); la página sí lleva #resultados ──
-  type S = { sub: string | null; sel: Record<string, string[]>; dist: number | null; precio: number[]; orden: Orden; tab: string; mas: string[]; p: number };
-  const ahora: S = { sub, sel: E.sel, dist: E.dist, precio: E.precio, orden, tab, mas, p: 1 };
+  type S = { sub: string | null; sel: Record<string, string[]>; dist: number | null; precio: number[]; orden: Orden; tab: string; mas: string[]; p: number; destino: string | null; dia: string | null };
+  const ahora: S = { sub, sel: E.sel, dist: E.dist, precio: E.precio, orden, tab, mas, p: 1, destino: viaje?.destino?.id ?? null, dia: viaje?.dia ?? null };
   const href = (c: Partial<S>) => {
     const s = { ...ahora, ...c }, q = new URLSearchParams(), f: string[] = [];
     if (s.sub) q.set("sub", s.sub);
@@ -96,6 +99,8 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
     if (s.orden !== "rel") q.set("orden", s.orden);
     if (s.tab !== (pestanas[0]?.id ?? "")) q.set("tab", s.tab);
     if (s.mas.length) q.set("mas", s.mas.join(","));
+    if (s.destino) q.set("destino", s.destino);
+    if (s.dia) q.set("dia", s.dia);
     if (s.p > 1) q.set("p", String(s.p));
     return `/c/${slug}${q.size ? `?${q}` : ""}`;
   };
@@ -103,7 +108,7 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
   /* Marcar o quitar una opción de un grupo (en los de un solo valor, elegir otro lo cambia y tocar el elegido lo quita). */
   const tog = (g: Grupo, k: string) => href({ sel: { ...E.sel, [g.id]: g.mult === "uno" ? (E.sel[g.id]!.includes(k) ? [] : [k]) : alt(E.sel[g.id] ?? [], k) } });
   const sinTodo = Object.fromEntries(grupos.map((g) => [g.id, [] as string[]]));
-  const limpiarTodo = href({ sub: null, sel: sinTodo, dist: null, precio: [] });
+  const limpiarTodo = href({ sub: null, sel: sinTodo, dist: null, precio: [], destino: null, dia: null });
 
   // ── Los grupos de la columna (y de la hoja) ──
   const fila = (id: string, label: string, count: number | undefined, marcada: boolean, h: string, radio = false) => ({ id, label, count, marcada, href: h, radio });
@@ -135,6 +140,9 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
     for (const g of P.chapters) for (const x of g.items) if (x.key === k) return x.label[lang];
     return P.band?.sub_key === k ? P.band.title[lang] : k;
   };
+  const diaViaje = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(es ? "es-US" : "en-US", { weekday: "short", day: "numeric", month: "short" });
+  if (viaje?.destino) chips.push({ id: "destino", label: L(`A ${viaje.destino.label.es}`, `To ${viaje.destino.label.en || viaje.destino.label.es}`), href: href({ destino: null }) });
+  if (viaje?.dia) chips.push({ id: "dia", label: diaViaje(viaje.dia), href: href({ dia: null }) });
   if (sub) chips.push({ id: sub, label: nombreSub(sub), href: href({ sub: null }) });
   for (const g of grupos) for (const k of E.sel[g.id]!) { const o = g.opciones.find((x) => x.id === k)!; chips.push({ id: `${g.id}-${k}`, label: o.label, href: tog(g, k) }); }
   if (E.dist != null) chips.push({ id: "dist", label: L(`Hasta ${E.dist} mi`, `Within ${E.dist} mi`), href: unaDist(null) });
@@ -181,6 +189,12 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
       style={{ borderColor: sub === "tufecha" ? "var(--tl-ink)" : "var(--tl-line-strong)", background: sub === "tufecha" ? "var(--tl-ink)" : "var(--tl-white)", color: sub === "tufecha" ? "var(--tl-white)" : "var(--tl-ink)" }}>
       {nombreSub("tufecha")}
     </EnlaceCat>) : null;
+
+  /* TR-2 · «¿A dónde vas?»: los destinos y los días salen del servidor; sin ningún destino guardado no sale. Lo demás que ya estaba elegido sigue. */
+  const buscarViaje = viaje?.destinos.length ? <BuscarViaje accion={href({ destino: null, dia: null })} destino={viaje.destino?.id ?? ""} dia={viaje.dia ?? ""} destinos={viaje.destinos.map((x) => ({ id: x.id, l: (!es && x.label.en) || x.label.es }))}
+    dias={viaje.dias.map((d, i) => ({ id: d, l: i === 0 ? L("Hoy", "Today") : i === 1 ? L("Mañana", "Tomorrow") : diaViaje(d) }))}
+    txt={{ titulo: L("¿A dónde vas?", "Where are you going?"), destino: L("Destino", "Destination"), dia: L("Día", "Day"), todos: L("Cualquier destino", "Any destination"), cualquiera: L("Cualquier día", "Any day"), buscar: L("Buscar viaje", "Find a ride"),
+      nota: viaje.dia ? L("Con un lugar libre ese día.", "With a seat open that day.") : "" }} /> : null;
 
   // ── Las tarjetas: todo viene de la consulta (lo que el negocio configuró); lo que no tiene dato no sale ──
   const etqFiltro = new Map(fs.map((f) => [f.key, f.label]));
@@ -274,7 +288,7 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
     <Armazon clave={slug} movil={movil} es={es} buscar={{ ph: L(`Buscar en ${P.title.es}`, `Search ${P.title.en}`), slug, label: P.title[lang] }} titulo={P.title[lang]} cifras={cifrasTxt} volverHref="/negocios"
       txt={{ filters: t.filters, seeN: t.seeN.replace("{n}", String(n)), resultados: `${n} ${n === 1 ? t.result : t.results}`, mapa: L("Mapa", "Map"), limpiar: t.clear, volver: t.allCatsTitle, prev: t.prev, next: t.next, paginas: L("Páginas", "Pages"),
         pagina: L(`Página ${res.pagina + 1} de ${res.paginas}`, `Page ${res.pagina + 1} of ${res.paginas}`), irA: (p) => L(`Ir a la página ${p}`, `Go to page ${p}`), quitar: L("Quitar", "Remove"), ordenar: L("Ordenar", "Sort"), sinResultados: L("Sin resultados", "No results"), proPrimero: t.proFirst }}
-      banda={banda || tuFechaChip ? <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>{banda}{tuFechaChip}</div> : undefined}
+      banda={banda || tuFechaChip || buscarViaje ? <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>{buscarViaje}{banda}{tuFechaChip}</div> : undefined}
       pestanas={tabsUi} pestanasAria={L("Cómo explorar", "How to explore")} iconos={items} iconosAria={pestana ? pestana.titulo : ""} anchoItem={anchoItem}
       spons={patrocinados.length > 0 ? <Patrocinados items={patrocinados} titulo={t.spon} es={es} bajo /> : null}
       filtros={{ grupos: columna, distancia, precio, Enlace: EnlaceCat }} chips={chips} limpiarTodo={limpiarTodo} atajos={atajos}

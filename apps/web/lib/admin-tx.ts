@@ -56,7 +56,7 @@ export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin sali
   // 4v: fiesta (día, invitados, versión del acuerdo, quién canceló y si el depósito se quedó).
   fi: { dia: string; g: number | null; v: number | null; perdio: boolean; vis: boolean; cx: boolean; conf: boolean; fin: boolean; caso: boolean } | null;
   // 4y: viaje (forma, día y hora, asientos o cajas, la mitad cobrada, si canceló la salida el negocio y la versión del precio cerrado).
-  vi: { k: string; dia: string; n: number; mitad: number; salida: boolean; precioV: number | null; rastreo: string | null } | null;
+  vi: { k: string; dia: string; n: number; mitad: number; salida: boolean; cx: string | null; ya: boolean /* TR-1 · por qué se canceló; y si ya empezó (se puede cerrar) */; precioV: number | null; rastreo: string | null } | null;
   // 4ne: noche (lista o mesa, la noche, personas, cuántos entraron, cómo cerró y si el depósito se quedó). Nunca el código de la puerta.
   no: { k: string; noche: string; pax: number; inN: number | null; cierre: string | null; perdio: boolean } | null;
   // 4eg: inscripción (rubro, forma, grupo, inicio, plan por escrito, certificado, cómo cerró y si la matrícula se quedó). Nunca datos de un niño.
@@ -149,7 +149,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
                 'cx', o.status in ('pending', 'change_proposed', 'confirmed'), 'conf', o.status = 'confirmed', 'fin', o.status = 'confirmed' and o.scheduled_at + make_interval(mins => o.duration_min) <= now(), 'caso', exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved')) end as fi,
               case when o.kind = 'trip' then jsonb_build_object('k', o.details->>'k', 'dia', to_char(o.scheduled_at at time zone zona_ciudad(o.city_id), 'YYYY-MM-DD HH24:MI'),
                 'n', case when o.details->>'k' = 'caja' then coalesce((o.details->>'boxes')::int, 1) else coalesce((o.details->>'adults')::int, 1) + coalesce((o.details->>'kids')::int, 0) end,
-                'mitad', coalesce((o.details->>'cobroMitad')::int, 0), 'salida', coalesce(o.cancel_reason = 'salida', false),
+                'mitad', coalesce((o.details->>'cobroMitad')::int, 0), 'salida', coalesce(o.cancel_reason = 'salida', false), 'cx', o.cancel_reason, 'ya', o.scheduled_at <= now(),
                 'precioV', (select max(t.version) from written_totals t where t.operation_id = o.id and t.status = 'accepted'), 'rastreo', o.details->'tracking'->>'code') end as vi,
               case when o.kind = 'night' then jsonb_build_object('k', o.details->>'k', 'noche', o.night_date::text, 'pax', coalesce(o.party_size, 1), 'inN', (o.details->>'in_n')::int,
                 'cierre', o.status_detail, 'perdio', ${QUEDO}) end as no,

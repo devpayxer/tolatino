@@ -8,7 +8,7 @@ import { puntoFinal, sugerir } from "@/lib/direcciones";
 import { dispositivo, mismoOrigen, yo } from "@/lib/cuenta";
 import { anotarReferido, codigoPermitido, codigoVivo } from "@/lib/crecimiento/promotores";
 import { ubicacion } from "@/lib/ubicacion";
-import { guardadas, cocinaCasa, daysOf, derive, descEs, items as itemsDe, needZone, ok as okPaso, opOf, limpiasC1, plantillaHoras, SEQ, zoneOf, type Borrador, type PlantillaCat } from "./logica";
+import { guardadas, cocinaCasa, daysOf, derive, descEs, horasDe, items as itemsDe, needZone, ok as okPaso, opOf, limpiasC1, plantillaHoras, SEQ, zoneOf, type Borrador, type PlantillaCat } from "./logica";
 import { evento } from "@/lib/eventos";
 import { ACEPTABLES, aceptarEn, contextoAceptar } from "@/lib/legal";
 import { altaAuto, AltaAutoNo, datosAlta } from "@/lib/onb/alta-auto";
@@ -17,6 +17,7 @@ import { herramientaAplicar } from "@/lib/oficios";
 import type { PoolClient } from "pg";
 import { nacerSalud } from "@/lib/salud-pro";
 import { altaCatalogo, AltaCatNo, catalogoOn, datosAltaCat } from "@/lib/onb/alta-catalogo";
+import { guardarTrans, recalcularFiltrosTrans } from "@/lib/transporte";
 import { sigueDe } from "@/lib/onb/alta-sigue";
 import { aplicarRespuestas } from "@/lib/onb/alta-respuestas";
 import { altaLista } from "@/lib/onb/alta-lista";
@@ -176,6 +177,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   const kc = d.cat ? (await db().query<{ ok: boolean; h: PlantillaCat["horario"] }>(
     `select status = 'on' and not ($2 = any(off_cities)) as ok, onb->'horario' as h from categories where id = $1`, [d.cat, loc.ciudad])).rows[0] : null;
   if (d.cat && !kc?.ok) return no("Esa categoría no está disponible en tu ciudad. Elige otra.", "That category isn’t available in your city. Pick another one.", "B1");
+  if (!Array.isArray(d.days) && d.cat === "NEG-TRANS" && d.own?.h24) d.days = horasDe(d.cat, d.own); // «24 horas» abre de verdad las 24 horas (TR-2, regla 10)
   if (!Array.isArray(d.days) && d.cat && d.cat !== "NEG-FE") d.days = plantillaHoras(kc?.h) ?? null;
   // CA-5 · Una categoría (que no es Auto) con el catálogo encendido: sus artículos son filas reales de items (lib/onb/alta-catalogo.ts), no la lista de
   // datos.ts; D1 lo revisa el alta común con las plantillas de la base. Dentro de la transacción se vuelve a leer «for share»: si cambió, no se publica.
@@ -328,6 +330,11 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
     // Lo que contestó en el paso 2, en la herramienta de su categoría (lib/onb/alta-respuestas.ts): su página y su panel lo dicen desde el primer minuto.
     if (d.cat) await aplicarRespuestas(c, { cat: d.cat, negocio: slug, ciudad: loc.ciudad, actor: me.id, resp: d.own });
     if (d.cat === "NEG-HOGAR") await confianzaDelAlta(c, slug, me.id, dv.cx); // H-3 · su seguro y su garantía, como declarados
+    // TR-2 (regla 6) · «Asiento de niño» del alta queda encendido de verdad (Tu herramienta, la reserva y el filtro), y los filtros salen de lo guardado.
+    if (d.cat === "NEG-TRANS") {
+      if ((o as Record<string, unknown> | null)?.silla === true && ["van", "priv"].includes(String((o as Record<string, unknown>).kind))) await guardarTrans(c, slug, { nino: true }, me.id);
+      await recalcularFiltrosTrans(c, slug);
+    }
     if (op === "rento" && d.join)
       await c.query(`insert into business_members (business_id, user_id, kind, display_name, status, phone) select $1, $2, 'renter', $3, 'requested', $4 where exists (select 1 from businesses where id = $1 and status = 'active')`, [d.join, me.id, d.name, tel]);
     await c.query(
@@ -352,7 +359,7 @@ export async function sugeridosAuto() {
 // solo lectura
 export async function sugeridosCatalogo(cat: string) {
   if (typeof cat !== "string" || !/^NEG-[A-Z]+$/.test(cat)) return null;
-  return datosAltaCat(cat);
+  return datosAltaCat(cat, (await ubicacion(await yo())).ciudad);
 }
 
 /* Código de promotor (F1): lo valida el servidor (promo_codes, 9h). El de un promotor no vale para su propia cuenta. */

@@ -1,6 +1,7 @@
 "use server";
 import { hoyEn } from "@/lib/fecha-local";
 import { claveAmenidad } from "@/lib/amenidades";
+import { recalcularFiltrosTrans } from "@/lib/transporte";
 import { nivelValido } from "@/lib/precio-nivel";
 import { quienValido } from "@/lib/quien-belleza";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
@@ -166,6 +167,7 @@ export async function horarioGuardar(id: string, dias: DiaPanel[]): Promise<Res>
         [a.negocio.id, f.weekday, f.open, JSON.stringify(f.ranges)]);
     }
     await c.query(`update businesses set updated_at = now() where id = $1`, [a.negocio.id]);
+    await recalcularFiltrosTrans(c, a.negocio.id); // Transporte: «24/7» sale del horario (TR-2)
     await auditar(c, a, "panel.horario", antes, filas);
     await alDiaFe(c, a);
   });
@@ -288,6 +290,7 @@ export async function aboutGuardar(id: string, x: { es: string; en: string; amen
     if (precio !== undefined && precio !== antes?.precio) await c.query(`update businesses set price_level = $2, admin_edits = admin_edits - 'price_level' where id = $1`, [a.negocio.id, precio]);
     if (fundado !== undefined) await c.query(`update businesses set founded_year = $2 where id = $1`, [a.negocio.id, fundado]);
     if (quien !== undefined) await c.query(`update businesses set category_attrs = jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{who}', $2::jsonb, true)${JSON.stringify(quienValido(antes?.quien) ?? []) !== JSON.stringify(quien) ? " , admin_edits = admin_edits - 'quien'" : ""} where id = $1`, [a.negocio.id, JSON.stringify(quien)]);
+    await recalcularFiltrosTrans(c, a.negocio.id); // lo de su herramienta (asiento de niño, 24/7…) no se marca aquí
     await auditar(c, a, "panel.about", antes, { about, amenities: amen, ...(precio !== undefined ? { precio } : {}), ...(fundado !== undefined ? { fundado } : {}), ...(quien !== undefined ? { quien } : {}) });
   });
   return { ok: true };

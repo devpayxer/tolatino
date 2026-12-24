@@ -18,6 +18,7 @@ import { estado } from "./tarjeta";
 import { licenciasPanel, licenciasEquipo } from "./licencias";
 import { videoPanel } from "@/lib/video-negocio";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
+import { AMEN_TRANS } from "@/lib/transporte-comun";
 
 /* Panel del negocio: quién entra. El servidor decide en cada lectura y cada cambio: la persona tiene que ser miembro
    activo del negocio (dueño, o equipo con acceso a esa parte del panel). Nunca se confía en lo que diga la pantalla. */
@@ -176,7 +177,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
               case when $5::boolean then (select count(*)::int from contact_taps where business_id = $1 and at > now() - interval '7 days') else 0 end as c7,
               case when $5::boolean then (select count(*)::int from contact_taps where business_id = $1 and at >= $3::timestamptz) else 0 end as cprueba`, [id, b.hoy, desde, (await db().query<{ e: boolean }>(`select coalesce((select enabled from feature_flags where key = 'panel.vistas_unicas'), false) as e`)).rows[0]?.e === true, pag]),  // PERM · sin «Tu página», solo las vistas de hoy
     !pag ? nada : db().query<{ n: number }>(`select count(*)::int as n from faqs where business_id = $1`, [id]),
-    !pag ? nada : db().query<{ key: string; icon: string; label: Bi }>(`select key, icon, label from amenities where categories = '{}' or $1 = any(categories) order by (categories = '{}'), sort`, [b.cat]),
+    !pag ? nada : db().query<{ key: string; icon: string; label: Bi }>(`select key, icon, label from amenities where (categories = '{}' or $1 = any(categories)) and key <> all($2::text[]) order by (categories = '{}'), sort`, [b.cat, AMEN_TRANS]),
     // 9n-23 · En la vista del equipo, «Tus negocios» es solo este (los de la persona del equipo no tienen nada que hacer aquí).
     acc.soloVer ? Promise.resolve([]) : misNegocios(acc.yo.id),
     pag ? licenciasPanel(id) : Promise.resolve([]),

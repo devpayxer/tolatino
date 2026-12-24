@@ -1,5 +1,6 @@
 import "server-only";
 import { cfgSql, valor } from "./config";
+import { VIAJE_CUMPLIO } from "./viaje-purga";
 import { sinParte, textoParte } from "./partes-vivas";
 import { horasTxt, limiteAviso, minTxt } from "./plazo-txt";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
@@ -261,7 +262,8 @@ async function borrarNotas() {
        select p.operation_id from op_private p join operations o on o.id = p.operation_id
         where (p.note_enc is not null or p.patient_enc is not null or p.patient_age is not null or p.purge_at is null or coalesce(p.reason, 'destinatario') <> 'destinatario')
           and coalesce(p.reason, '') not in ('nino', 'fe', 'casa', 'otro')
-          and ((o.status in ('done', 'cancelled', 'expired', 'declined') and coalesce(o.done_at, o.cancelled_at, o.updated_at) < now() - make_interval(days => ${DIAS_PRIVADO}))
+          and (case when o.kind = 'trip' then ${VIAJE_CUMPLIO} -- S-38 · el destinatario de una caja, con la regla de los datos de un viaje (lib/viaje-purga.ts)
+                 else (o.status in ('done', 'cancelled', 'expired', 'declined') and coalesce(o.done_at, o.cancelled_at, o.updated_at) < now() - make_interval(days => ${DIAS_PRIVADO})) end
             or (o.kind = 'appointment' and o.status in ('pending', 'change_proposed', 'confirmed')
                 and coalesce(o.scheduled_at, o.sent_at) < now() - make_interval(days => ${ESPERA_TOTAL_DIAS} + ${DIAS_PRIVADO})))
         order by p.operation_id limit 500 for update of p, o skip locked),

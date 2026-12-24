@@ -10,9 +10,9 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { esGratis } from "@/lib/total-servicio";
-import { useRef, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { subirFoto } from "@/lib/subir-foto";
-import { LINEA_TRANS } from "@/lib/transporte-comun";
+import { lineaTrans } from "@/lib/transporte-comun";
 import type { BookingViaje } from "@/lib/viajes";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { ResumenPago, SalidasDeposito } from "../../../pago/ResumenPago";
@@ -36,12 +36,12 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; yo: boolean }) {
   const E2 = (a: string, z: string) => dosIdiomas(es, a, z);
   const router = useRouter();
-  const s = b.svc, asiento = s.k === "asiento", esCaja = s.k === "caja", cot = s.k === "cotiza", nm = (x: { es: string; en: string }) => (es ? x.es : x.en || x.es), linea = nm(LINEA_TRANS);
+  const s = b.svc, asiento = s.k === "asiento", esCaja = s.k === "caja", cot = s.k === "cotiza", nm = (x: { es: string; en: string }) => (es ? x.es : x.en || x.es), linea = nm(lineaTrans([s.k]));
   // CZ (0536) · Lo marcado «Gratis» se dice «Gratis», nunca «$0».
   const dinero = (c: number) => (s.gratis && !c ? E2("Gratis", "Free") : dineroB(c));
   const i0 = Math.max(0, b.dias.findIndex((d) => d.salidas.some((z) => z.libre)));
   const [paso, setPaso] = useState(0), [i, setI] = useState(i0), [sel, setSel] = useState<{ run: string; m: number } | null>(null);
-  const [adults, setAdults] = useState(1), [kids, setKids] = useState(0), [ninoSeat, setNinoSeat] = useState(false), [extra, setExtra] = useState(0), [nota, setNota] = useState(""), [sms, setSms] = useState(true);
+  const [adults, setAdults] = useState(1), [kids, setKids] = useState(0), [ninoSeat, setNinoSeat] = useState(false), [extra, setExtra] = useState(0), [nota, setNota] = useState("");
   const dirDef = b.dirs.find((d) => d.def && d.enZona);
   const [pickup, setPickup] = useState<string | null>(dirDef?.id ?? null);
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas.find((t) => t.def) ?? pago?.tarjetas[0] ?? null);
@@ -49,6 +49,20 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
   const [boxes, setBoxes] = useState(1), [dest, setDest] = useState({ nombre: "", tel: "", prov: "", dir: "", ref: "" }), [prohibido, setProhibido] = useState(false), [drop, setDrop] = useState("");
   const [fotos, setFotos] = useState<{ id: string; url: string }[]>([]), [subiendo, setSubiendo] = useState(false), fileRef = useRef<HTMLInputElement>(null);
   const clave = useRef(uuid());
+  // Ir a guardar una dirección y volver no borra lo escrito: se guarda en esta pestaña al salir y se quita al regresar (el destinatario no queda en el teléfono).
+  const BORRADOR = `viaje-borrador:${b.negocio.id}:${s.id}`;
+  useEffect(() => {
+    const nueva = new URLSearchParams(location.search).get("dir"); if (nueva && b.dirs.some((d) => d.id === nueva && d.enZona)) setPickup(nueva); // la que acaba de guardar
+    let t: string | null = null; try { t = sessionStorage.getItem(BORRADOR); sessionStorage.removeItem(BORRADOR); } catch { return; }
+    if (!t) return;
+    try { const x = JSON.parse(t); setBoxes(x.boxes); setDest(x.dest); setProhibido(x.prohibido); setDrop(x.drop); setFotos(x.fotos); setAdults(x.adults); setNota(x.nota); } catch { /* un borrador roto se ignora */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const otraDireccion = () => {
+    if (!yo) return entrar();
+    try { sessionStorage.setItem(BORRADOR, JSON.stringify({ boxes, dest, prohibido, drop, fotos, adults, nota })); } catch { /* sin espacio: se va igual */ }
+    router.push(`/cuenta/direcciones?volver=${encodeURIComponent(`${location.pathname}?s=${s.id}`)}`);
+  };
   const V = useVerificacion(es, pago?.modo, pago?.pk);
 
   const seats = adults + kids, child = s.child ?? s.cents;
@@ -74,10 +88,10 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
     if (!listo || ocupado || !sel) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await reservarViajeAccion(b.negocio.id, { svc: s.id, vistoGratis: esGratis(s), day: dia.ymd, m: sel.m, run: sel.run || null, adults, kids, childSeat: ninoSeat, bagsExtra: bagsX, pickup, nota, sms, pm: enApp ? tarjeta?.pm ?? null : null, clave: clave.current,
+    const r = await reservarViajeAccion(b.negocio.id, { svc: s.id, vistoGratis: esGratis(s), visto: { total: tot }, day: dia.ymd, m: sel.m, run: sel.run || null, adults, kids, childSeat: ninoSeat, bagsExtra: bagsX, pickup, nota, pm: enApp ? tarjeta?.pm ?? null : null, clave: clave.current,
       ...(esCaja ? { boxes, dest, prohibido } : {}), ...(cot ? { drop, fotos: fotos.map((f) => f.id) } : {}) })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
-    if (r.ok) { router.push(`/viaje/${r.numero}`); return; }
+    if (r.ok) { router.push(`/viaje/${r.numero}${"bajo" in r && r.bajo ? "?bajo=1" : ""}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
     // 9n-4 · 3-D Secure: el banco pide confirmar → la hoja, y al confirmar se vuelve a enviar lo MISMO (la misma clave: nada se cobra dos veces).
     if (V.pide(r, () => { void enviar(); })) { setOcupado(false); return; }
@@ -147,7 +161,7 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
                 <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{d.t}</span><span className="mt-0.5 block font-mono text-[9.5px] font-semibold tracking-[0.04em] text-ink/60">{d.enZona ? E2("TU DIRECCIÓN", "YOUR ADDRESS") : E2("FUERA DE SU ZONA", "OUTSIDE THEIR AREA")}</span></span>
               </button>); })}
           </div>
-          <button type="button" onClick={() => (yo ? router.push(`/cuenta/direcciones?volver=${encodeURIComponent(location.pathname + location.search)}`) : entrar())} className="inline-flex min-h-11 items-center mt-2.5 text-[12.5px] font-bold text-action">{yo ? E2("Agregar otra dirección", "Add another address") : E2("Entra para elegir tu dirección", "Sign in to pick your address")}</button>
+          <button type="button" onClick={otraDireccion} className="inline-flex min-h-11 items-center mt-2.5 text-[12.5px] font-bold text-action">{yo ? E2("Agregar otra dirección", "Add another address") : E2("Entra para elegir tu dirección", "Sign in to pick your address")}</button>
         </div>
         {esCaja && (
           <div data-screen-label="Envío · destinatario" className="flex flex-col gap-3 border-t border-ink/[.07] pt-3.5">
@@ -164,7 +178,7 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
           </div>)}
         {cot && (
           <label className="flex flex-col gap-1.5 border-t border-ink/[.07] pt-3.5"><span className={K}>{E2("¿A DÓNDE VA?", "WHERE IS IT GOING?")}</span>
-            <input value={drop} maxLength={200} onChange={(e) => setDrop(e.target.value.slice(0, 200))} aria-label={E2("A dónde va", "Where it is going")} placeholder={E2("Ej.: 120 Alter St, Hazleton · 2.º piso", "E.g. 120 Alter St, Hazleton · 2nd floor")} className="box-border w-full rounded-[13px] border border-ink/[.12] px-[13px] py-[11px] text-[13.5px] font-medium outline-none" /></label>)}
+            <input value={drop} maxLength={200} onChange={(e) => setDrop(e.target.value.slice(0, 200))} aria-label={E2("A dónde va", "Where it is going")} placeholder={E2(`Ej.: 120 Main St, ${b.negocio.ciudad}, ${b.negocio.estado} · 2.º piso`, `E.g. 120 Main St, ${b.negocio.ciudad}, ${b.negocio.estado} · 2nd floor`)} className="box-border w-full rounded-[13px] border border-ink/[.12] px-[13px] py-[11px] text-[13.5px] font-medium outline-none" /></label>)}
       </>)}
       <div>
         <div className="flex justify-between gap-2.5"><span className={K}>{E2("NOTA · OPCIONAL", "NOTE · OPTIONAL")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{nota.length}/200</span></div>
@@ -219,9 +233,9 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
     foot: E2("Lo que se libera vuelve a tu tarjeta en unos días; lo devuelto, en 3 a 5 días hábiles.", "Released holds clear in a few days; refunds take 3 to 5 business days.") } : null;
   const extras = (
     <div className={`flex flex-col gap-3.5 p-4 ${caja}`}>
-      <div role="switch" aria-checked={sms} aria-label={E2("Recordatorio", "Reminder")} tabIndex={0} onClick={() => setSms(!sms)} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setSms(!sms); } }} className="flex cursor-pointer items-center gap-3">
-        <div className="min-w-0 flex-1"><div className="text-[13.5px] font-bold">{E2("Recordatorio", "Reminder")}</div><div className="mt-0.5 text-[12px] font-medium leading-[1.45] text-ink/60">{E2("Te avisamos en Avisos cuando confirman, cuando sale y si va tarde.", "We let you know in Alerts when they confirm, when it leaves and if it is late.")}</div></div>
-        <span className={`relative h-6 w-[42px] flex-none rounded-full transition-colors ${sms ? "bg-ink" : "bg-ink/20"}`}><span className={`absolute top-[3px] h-[18px] w-[18px] rounded-full bg-white transition-transform ${sms ? "translate-x-[21px]" : "translate-x-[3px]"}`} /></span>
+      {/* TR-2 (regla 10) · Siempre se avisa: no es un interruptor, porque no había nada que apagar. */}
+      <div data-avisos-viaje className="flex items-start gap-3"><span className="grid flex-none pt-0.5"><Icon name="bell" size={17} color="rgba(11,14,18,.6)" /></span>
+        <div className="min-w-0 flex-1"><div className="text-[13.5px] font-bold">{E2("Te avisamos", "We keep you posted")}</div><div className="mt-0.5 text-[12px] font-medium leading-[1.45] text-ink/60">{E2("En Avisos: cuando confirman, cuando sale y si va tarde.", "In Alerts: when they confirm, when it leaves and if it is late.")}</div></div>
       </div>
     </div>
   );

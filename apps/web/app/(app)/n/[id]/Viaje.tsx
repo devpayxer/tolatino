@@ -6,7 +6,8 @@
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType, type MouseEvent } from "react";
-import { LINEA_TRANS, metaTrans, precioTrans, type SvcTrans } from "@/lib/transporte-comun";
+import { lineaTrans, metaTrans, precioTrans, type SvcTrans } from "@/lib/transporte-comun";
+import { estadoNombre } from "@/lib/estados";
 import type { TransPublico } from "@/lib/trans-publico";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
@@ -19,30 +20,32 @@ const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo
 const stop = (e?: MouseEvent) => e?.stopPropagation();
 const SALE = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { sab: E2("Sábado", "Saturday"), mie: E2("Miércoles", "Wednesday"), "15d": E2("Cada 15 días", "Every 2 weeks") }; };
 
-export function useViaje(tp: TransPublico | null, es: boolean, pro: boolean) {
+export function useViaje(tp: TransPublico | null, es: boolean, esPro: boolean) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [hoja, setHoja] = useState<string | null>(null);
   if (!tp) return null;
-  const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), linea = nm(LINEA_TRANS), h = tp.h;
-  const btn = (s: SvcTrans) => (s.k === "caja" ? E2("Enviar", "Send") : s.k === "cotiza" ? (tp.cotOff ? E2("Ver", "See") : E2("Pedir precio", "Get a price")) : E2("Reservar", "Book"));
-  const item = (s: SvcTrans) => { const P = precioTrans(s, es); return { id: s.id, name: nm(s.name), foto: s.foto, price: P.l, meta: [P.s, metaTrans(s, es)].filter(Boolean).join(" · "), btn: btn(s) }; };
+  const pro = esPro || tp.booking; // TR-2 · Con Free también se reserva aquí, hasta el tope del mes
+  const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), linea = nm(lineaTrans(tp.servicios.map((x) => x.k))), h = tp.h;
+  const btn = (s: TransPublico["servicios"][number]) => (s.permiso === "llama" ? E2("Ver", "See") : s.k === "caja" ? E2("Enviar", "Send") : s.k === "cotiza" ? (tp.cotOff ? E2("Ver", "See") : E2("Pedir precio", "Get a price")) : E2("Reservar", "Book"));
+  const item = (s: TransPublico["servicios"][number]) => { const P = precioTrans(s, es); return { id: s.id, name: nm(s.name), foto: s.foto, price: P.l, meta: [P.s, metaTrans(s, es)].filter(Boolean).join(" · "), btn: btn(s) }; };
   const secs = [...tp.secciones.map((sc) => ({ title: nm(sc.name).toUpperCase(), items: tp.servicios.filter((s) => s.sec === sc.id).map(item) })),
     { title: E2("OTROS", "OTHER"), items: tp.servicios.filter((s) => !tp.secciones.some((sc) => sc.id === s.sec)).map(item) }].filter((x) => x.items.length);
   // Notas (L82–83): la línea + lo que incluye el total; el asiento de niño; la licencia en revisión.
+  const uno = tp.servicios.some((s) => s.permiso === "ok"); // S-37 · unos servicios con su permiso y otros no
   const notes: [string, string][] = [["dollar", `${linea} ${E2("El total incluye lo que dice «incluye». Nada se agrega al llegar.", "The total includes what “includes” says. Nothing is added on arrival.")}`]];
   if (h?.nino) notes.push(["users", E2("Asiento de niño sin costo si lo pides al reservar.", "Free child seat if you ask when booking.")]);
   if (h?.rampa) notes.push(["users", E2("Van con rampa para silla de ruedas.", "Van with a wheelchair ramp.")]);
-  if (pro && !tp.licOk) notes.push(["shield", tp.licEnRevision ? E2("Licencia en revisión: por ahora se reserva llamando.", "License under review: for now, book by phone.") : E2("Todavía no muestra su licencia: por ahora se reserva llamando.", "No license shown yet: for now, book by phone.")]);
-  const precios = tp.servicios.filter((s) => s.cents > 0).map((s) => s.cents);
+  if (pro && !tp.licOk) notes.push(["shield", uno ? E2("Algunos servicios se reservan llamando mientras el negocio pone al día su licencia.", "Some services are booked by phone while the business updates its license.") : tp.licEnRevision ? E2("Licencia en revisión: por ahora se reserva llamando.", "License under review: for now, book by phone.") : E2("Todavía no muestra su licencia: por ahora se reserva llamando.", "No license shown yet: for now, book by phone.")]);
+  const conPrecio = tp.servicios.filter((s) => s.cents > 0), reserva = conPrecio.filter((s) => s.permiso !== "llama"), precios = (reserva.length ? reserva : conPrecio).map((s) => s.cents); // «Desde» sale de lo que se reserva, no de un precio por libra
   const desde = !pro ? (tp.h24 ? E2("Abierto 24 horas", "Open 24 hours") : E2("Llama para tu viaje", "Call about your trip")) : precios.length ? `${E2("Desde ", "From ")}${usd(Math.min(...precios))}` : E2("Servicios", "Services");
   const disp = tp.h24 ? "24/7" : h?.hoy ? E2("Hoy", "Today") : E2("Con reserva", "By booking");
-  const riel: { k: string; v: string }[] = h?.kind === "caja" && h.shipDay
+  const riel: { k: string; v: string }[] = h && h.kind === "caja" && h.shipDay
     ? [{ k: E2("PRECIO", "PRICE"), v: E2("Cerrado", "Fixed") }, { k: E2("SALE", "SHIPS"), v: SALE(es)[h.shipDay]! }, { k: E2("LLEGA EN", "ARRIVES IN"), v: h.shipWeeks ? E2(`${h.shipWeeks.replace("-", " a ")} semanas`, `${h.shipWeeks.replace("-", " to ")} weeks`) : "—" }]
     : [{ k: E2("PRECIO", "PRICE"), v: E2("Cerrado", "Fixed") }, { k: E2("DISPONIBLE", "AVAILABLE"), v: disp }, h?.rampa ? { k: E2("RAMPA", "RAMP"), v: E2("Sí", "Yes") } : { k: E2("CRUZA ESTADOS", "CROSSES STATES"), v: tp.tags.includes("estados") ? E2("Sí", "Yes") : E2("No", "No") }];
   const llamar = () => { if (tp.negocio.telefono) location.href = `tel:${tp.negocio.telefono}`; };
   return { tp, es, E2, nm, pro, secs, notes, riel, desde, linea, hoja, router, llamar,
-    abrir: (id: string, e?: MouseEvent) => { stop(e); if (pro) setHoja(id); }, cerrar: () => setHoja(null), top: tp.servicios.slice(0, pro ? 4 : 5).map(item) };
+    abrir: (id: string, e?: MouseEvent) => { stop(e); if (pro) setHoja(id); }, cerrar: () => setHoja(null), top: (esPro ? tp.servicios.slice(0, 4) : pro ? tp.servicios : tp.servicios.slice(0, 5)).map(item) };
 }
 export type Vi = NonNullable<ReturnType<typeof useViaje>>;
 
@@ -98,12 +101,13 @@ export function ViHoja({ v }: { v: Vi }) {
   const s = tp.servicios.find((x) => x.id === v.hoja);
   if (!s) return null;
   const P = precioTrans(s, es), meta = metaTrans(s, es), cot = s.k === "cotiza";
-  const pago = cot ? E2("Mandas fotos y te dan el precio cerrado. No se cobra nada hasta que lo aceptes.", "Send photos and get a fixed price. Nothing is charged until you accept it.")
+  const pago = s.permiso === "llama" ? E2("Se pide llamando: el negocio te dice cuándo puede.", "Request it by phone: the business tells you when it can.") : cot ? E2("Mandas fotos y te dan el precio cerrado. No se cobra nada hasta que lo aceptes.", "Send photos and get a fixed price. Nothing is charged until you accept it.")
     : s.gratis ? E2("Es gratis: no se cobra nada ni se pide tarjeta.", "It is free: nothing is charged and no card is needed.")
+    : !tp.cobra ? E2("Le pagas directo al negocio: en la app no se cobra nada.", "You pay the business directly: nothing is charged in the app.")
     : E2("Se retiene en tu tarjeta al reservar y se cobra cuando confirman. Si no sale o no confirman, se libera completo.", "Held on your card when you book and charged once they confirm. If it does not run or they do not confirm, it is fully released.");
-  const enApp = tp.booking && !(cot && tp.cotOff);
+  const enApp = tp.booking && !(cot && tp.cotOff) && s.permiso === "ok";
   const go = () => { if (!enApp) return v.llamar(); v.router.push(`/n/${tp.negocio.id}/viaje?s=${s.id}`); };
-  const cta = !enApp ? E2("Llama para reservar", "Call to book") : s.k === "caja" ? E2("Enviar una caja", "Send a box") : cot ? E2("Pedir precio cerrado", "Get a fixed price") : E2("Reservar", "Book");
+  const cta = s.permiso === "llama" ? E2("Llamar", "Call") : !enApp ? E2("Llama para reservar", "Call to book") : s.k === "caja" ? E2("Enviar una caja", "Send a box") : cot ? E2("Pedir precio cerrado", "Get a fixed price") : E2("Reservar", "Book");
   const ruta = [s.from ? nm(s.from) : "", s.to ? nm(s.to) : ""].filter(Boolean).join(" → ");
   return (
     <div data-screen-label="Servicio · Transporte" className="fixed inset-0 z-[60]">
@@ -139,12 +143,15 @@ export function ViHoja({ v }: { v: Vi }) {
 
 export function ViResumen({ v, desk, onAll }: { v: Vi; desk: boolean; onAll?: () => void }) {
   const { E2, tp, nm } = v;
-  const lic = tp.lic.map((l) => nm(l.titulo)).join(" · ");
+  // TR-2 (regla 11) · Cada permiso verificado: de qué estado es, cuándo se revisó y hasta cuándo vale.
+  const fechaL = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(v.es ? "es-US" : "en-US", { day: "numeric", month: "short", year: "numeric" });
+  const lic = tp.lic.map((l) => [nm(l.titulo), l.estado ? nm(estadoNombre(l.estado)) : "",
+    l.revisada ? E2(`verificada por To’Latino el ${fechaL(l.revisada)}`, `verified by To’Latino on ${fechaL(l.revisada)}`) : E2("verificada por To’Latino", "verified by To’Latino"), l.vence ? E2(`vence el ${fechaL(l.vence)}`, `expires ${fechaL(l.vence)}`) : ""].filter(Boolean).join(" · "));
   const facts: [string, string, string][] = [
     ["dollar", E2("PRECIO", "PRICE"), E2("Cerrado antes de salir, con lo que dice «incluye»", "Fixed before leaving, with what “includes” lists")],
-    ...(lic ? [["shield", E2("LICENCIA", "LICENSE"), `${lic} · ${E2("verificada por To’Latino", "verified by To’Latino")}`] as [string, string, string]] : []),
-    ...(tp.h?.bags ? [["bag", E2("EQUIPAJE", "LUGGAGE"), `${E2(`${tp.h.bags} maletas incluidas`, `${tp.h.bags} bags included`)}${tp.h.extraBag != null ? E2(` · la extra ${usd(tp.h.extraBag)}`, ` · extra bag ${usd(tp.h.extraBag)}`) : ""}`] as [string, string, string]] : []),
-    ["card", E2("PAGO", "PAYMENT"), E2("Con tarjeta al confirmar · si no sale, se devuelve", "By card on confirmation · refunded if it does not run")],
+    ...lic.map((x): [string, string, string] => ["shield", E2("LICENCIA", "LICENSE"), x]),
+    ...(tp.h?.bags && tp.servicios.some((x) => x.k === "asiento") ? [["bag", E2("EQUIPAJE", "LUGGAGE"), `${E2(`${tp.h.bags} maletas incluidas`, `${tp.h.bags} bags included`)}${tp.h.extraBag != null ? E2(` · la extra ${usd(tp.h.extraBag)}`, ` · extra bag ${usd(tp.h.extraBag)}`) : ""}`] as [string, string, string]] : []),
+    ["card", E2("PAGO", "PAYMENT"), !tp.cobra ? E2("Le pagas directo al negocio · en la app no se cobra nada", "You pay the business directly · nothing is charged in the app") : E2("Con tarjeta al confirmar · si no sale, se devuelve", "By card on confirmation · refunded if it does not run")],
   ];
   return (
     <div>
@@ -152,7 +159,7 @@ export function ViResumen({ v, desk, onAll }: { v: Vi; desk: boolean; onAll?: ()
         <div data-screen-label="Resumen · cuánto es en total" className="mb-5 rounded-[18px] bg-ink px-4 py-4 text-white">
           <div className="font-mono text-[9px] font-bold tracking-[0.14em] text-white/60">{E2("¿CUÁNTO ES EN TOTAL?", "HOW MUCH IN TOTAL?")}</div>
           <div className="mt-1.5 font-display text-[16px] font-extrabold leading-[1.25] tracking-[-0.02em]">{v.linea}</div>
-          <div className="mt-1.5 text-pretty text-[12.5px] font-medium leading-[1.55] text-white/70">{E2("Precio cerrado con peajes y lo que incluye. Lo pagas al confirmar; si no sale, se devuelve.", "Fixed price with tolls and what is included. You pay on confirmation; if it does not run, it is refunded.")}</div>
+          <div className="mt-1.5 text-pretty text-[12.5px] font-medium leading-[1.55] text-white/70">{!tp.cobra ? E2("Precio cerrado con lo que dice «incluye». Le pagas directo al negocio.", "Fixed price with what “includes” lists. You pay the business directly.") : E2("Precio cerrado con peajes y lo que incluye. Lo pagas al confirmar; si no sale, se devuelve.", "Fixed price with tolls and what is included. You pay on confirmation; if it does not run, it is refunded.")}</div>
         </div>)}
       <div className="flex items-baseline justify-between gap-3">
         <div className="font-display text-[18px] font-extrabold leading-[1.1] tracking-[-0.03em] lg:text-[24px] lg:tracking-[-0.035em]">{E2("Servicios", "Services")}</div>
@@ -161,11 +168,11 @@ export function ViResumen({ v, desk, onAll }: { v: Vi; desk: boolean; onAll?: ()
       <div data-screen-label={desk ? "Resumen desktop · servicios" : "Resumen · servicios"} className={desk ? "mt-4 grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-2.5" : "mt-1.5"}>
         {v.top.map((it) => <Fila key={it.id} v={v} it={it} tarjeta={desk} />)}
       </div>
-      {!v.pro && <div className="mt-3 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{`${E2("No reserva en To’Latino: llama para tu viaje.", "No To’Latino bookings: call about your trip.")} ${v.linea}`}</div>}
-      {v.pro && (
+      {!v.pro && <div className="mt-3 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{`${tp.tope ? E2("Este mes ya no recibe más reservas en línea: llama para tu viaje.", "No more online bookings this month: call about your trip.") : E2("No reserva en To’Latino: llama para tu viaje.", "No To’Latino bookings: call about your trip.")} ${v.linea}`}</div>}
+      {(v.pro || lic.length > 0) && (
         <div data-screen-label="Resumen · datos del viaje" className="mt-6 rounded-[18px] border border-ink/[.08] bg-white px-4">
-          {facts.map(([ic, k, val], i) => (
-            <div key={k} className={`flex items-start gap-3 py-3.5 ${i ? "border-t border-ink/[.06]" : ""}`}>
+          {(v.pro ? facts : facts.filter((x) => x[0] === "shield")).map(([ic, k, val], i) => (
+            <div key={`${k}${i}`} className={`flex items-start gap-3 py-3.5 ${i ? "border-t border-ink/[.06]" : ""}`}>
               <span className="grid flex-none pt-0.5"><Icon name={ic} size={17} color="rgba(11,14,18,.6)" /></span>
               <div className="min-w-0 flex-1"><div className="font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{k}</div><div className="mt-1 text-pretty text-[13.5px] font-semibold leading-[1.45]">{val}</div></div>
             </div>))}

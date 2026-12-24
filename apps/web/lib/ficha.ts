@@ -196,6 +196,7 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
       dateLabel: `${L("HOY", "TODAY")} · ${hoyCorto}`, status: b.open ? L("Abierto", "Open") : L("Cerrado", "Closed"),
       nextLabel: prox.minutos == null ? "" : b.open ? L("Cierra en", "Closes in") : L("Abre en", "Opens in") },
     semana,
+    estadoUS: b.estado,
     direccion: enCasa ? null : b.address?.replace(/, ([A-Z][a-z]+) PA$/, ", $1, PA") ?? null,
     zona: enCasa && b.radius ? L(`Va a domicilio hasta ${b.radius} mi`, `Comes to you up to ${b.radius} mi`) : null,
     direccionMeta: `${b.mi ?? "—"} MI · ${b.ciudad.toUpperCase()}, ${b.estado}`,

@@ -3,6 +3,7 @@ import { cadaSilla, type PrecioSilla } from "./modelo-precios";
 import { valor } from "./config";
 import { db } from "./db";
 import { CONTROL_OK } from "./visible-publico";
+import { ESTADOS } from "./estados";
 import { KINDS_INSC_RUB, PLANES } from "./inscripciones-comun";
 import { herramientaSP } from "./salud-pro";
 import type { HerrSP } from "./salud-pro-comun";
@@ -37,6 +38,7 @@ export type AttrsSP = { esc?: boolean; gov?: number; cred?: boolean; rem?: boole
   // Transporte (4w · neg-trans-listing.js): horas de salida (0–23), de dónde sale y a dónde va, cuánto dura, asientos o personas,
   // precio de niño y espera incluida (min).
   sal?: number[]; from?: Bi; to?: Bi; dmin?: number; pax?: number; child?: number; wait?: number;
+  st?: string; // S-37 · a dónde va: la sigla del estado o 'XX' (otro país)
   // Noche (4na · neg-noche-listing.js): lista hasta (min desde las 12 PM), cuántas mesas de ese tipo hay, por hora (billar),
   // noches en que vale (0 = domingo; vacío = todas las que abre) y el depósito de la mesa (también en items.deposit_cents).
   until?: number; tables?: number; hr?: boolean; dows?: number[]; dep?: number;
@@ -169,6 +171,8 @@ export function limpiarTrans(k0: unknown, cents: number, a0: unknown): { ok: tru
   if (inc.length) a.inc = inc.map((z) => ({ es: z.es, en: z.en || z.es }));
   const bi = (v: unknown) => { const e = t((v as Bi)?.es, 40); return e.length >= 2 ? { es: e, en: t((v as Bi)?.en, 40) || e } : undefined; };
   const from = bi(x.from), to = bi(x.to);
+  // S-37 · A dónde va: la sigla del estado o 'XX' (otro país, solo una caja). De ahí sale el permiso que pide (viaje_permiso, 0870).
+  if (x.st === "XX" ? k === "caja" || k === "unid" || k === "fijo" : typeof x.st === "string" && !!ESTADOS[x.st]) a.st = x.st as string;
   if (from) a.from = from;
   if (to) a.to = to;
   if (cents <= 0) return { ok: false, es: k === "cotiza" ? "Pon el «desde»: el precio más bajo." : "Ponle el precio.", en: k === "cotiza" ? "Set the “from” price." : "Set the price." };
@@ -186,6 +190,11 @@ export function limpiarTrans(k0: unknown, cents: number, a0: unknown): { ok: tru
     const pax = n(x.pax, 1, 56); if (!pax) return { ok: false, es: "¿Hasta cuántas personas?", en: "Up to how many people?" };
     a.pax = pax;
     const w = n(x.wait, 0, 240); if (w) a.wait = w;
+  }
+  if (k === "unid") { // TR-2 · «$5 por parada», «$3 por libra»
+    const u = x.u as Bi | undefined, ue = t(u?.es, 20);
+    if (ue.length < 2) return { ok: false, es: "Escribe la unidad (parada, libra, milla…).", en: "Write the unit (stop, pound, mile…)." };
+    a.u = { es: ue, en: t(u?.en, 20) || ue };
   }
   return { ok: true, k, a, cents };
 }
@@ -261,6 +270,7 @@ export function limpiarSP(rubro: RubroSP, k0: unknown, cents: number, a0: unknow
 export type Servicio = {
   id: string; sec: string | null; name: Bi; desc: Bi; cents: number; dur: number; buf: number; desde: boolean; opts: OpcionSvc[]; k: string | null; a: AttrsSP;
   extra: boolean; /* 0536 · el negocio lo marcó «Gratis» */ gratis: boolean; foto: string | null; oculto: boolean; adm: string | null; sort: number; hacen: { id: string; cents: number | null }[];
+  sub?: string | null; permiso?: "ok" | "llama" | "review" | "no" | null; // S-37 · Transporte: qué es y si su permiso está vigente (viaje_permiso, 0870)
 };
 export type Persona = { id: string; nombre: string; kind: "owner" | "staff" | "renter"; silla: number | null; auto: boolean; resp: number | null; dep: number | null; recibe: boolean; mostrar: boolean; foto: string | null;
   cobro: "none" | "pending" | "restricted" | "enabled"; banco: string | null; invitado: boolean; usuario: boolean }; // cuenta de cobro propia (sillas rentadas, 3d)
@@ -275,7 +285,8 @@ export type SvcPanel = {
   on: boolean; off: { svc: string | null; citas: string | null };
   sp: HerrSP | null; // Tu herramienta de Doctores y Profesionales (4h-2)
   fiesta: import("./fiestas-comun").HerrFiesta | null; // Tu herramienta de Fiestas (4t)
-  trans: import("./transporte-comun").HerrTrans | null; // Tu herramienta de Transporte (4w)
+  trans: (import("./transporte-comun").HerrTrans & { falta: Array<import("./onb/alta-auto-comun").Sigue> }) | null; // Tu herramienta de Transporte (4w)
+  viaje?: { st: string; subs: { id: string; name: Bi }[]; formas: string[] } | null; // S-37 · Transporte: el estado del negocio y lo que hace (sus subcategorías)
   noche: import("./noche-comun").HerrNoche | null; // «Esta noche» (4na)
   edu: import("./inscripciones-comun").HerrEdu | null; // «Grupos y cupos» (4ea)
   ninos: import("./ninos-comun").HerrNinos | null; // «Cupos y licencia» o «Grupos y cupos» de Niños (4eb)
@@ -296,7 +307,8 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
     db().query<{ id: string; name: Bi; sort: number }>(`select id::text, name, sort from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     db().query<Omit<Servicio, "hacen">>(
       `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, coalesce(i.duration_min, 30) as dur, i.buffer_min as buf,
-              i.price_from as desde, i.svc_opts as opts, i.svc_kind as k, coalesce(i.svc_attrs, '{}'::jsonb) as a, i.is_extra as extra, i.is_free as gratis, i.photos[1] as foto, not i.sell as oculto, case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm, i.sort
+              i.price_from as desde, i.svc_opts as opts, i.svc_kind as k, coalesce(i.svc_attrs, '{}'::jsonb) as a, i.is_extra as extra, i.is_free as gratis, i.photos[1] as foto, not i.sell as oculto,
+              i.subcategory_id as sub, case when i.svc_kind is not null and not i.is_extra and (select b.category_id from businesses b where b.id = i.business_id) = 'NEG-TRANS' then viaje_permiso(i.id) end as permiso, case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm, i.sort
          from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and coalesce(i.svc_kind, '') not in ('renta', 'venta', 'auto') order by i.is_extra, i.sort, i.id`, [negocio]),
     db().query<{ item: string; member: string; cents: number | null }>(
       `select s.item_id::text as item, s.member_id::text as member, s.price_cents as cents from staff_services s join items i on i.id = s.item_id where i.business_id = $1`, [negocio]),
@@ -313,7 +325,11 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
   const porPasar = x.cat !== "NEG-TIENDA" ? [] : (await db().query<{ id: string; name: Bi; cents: number }>(
     `select i.id::text, i.name, i.price_cents as cents from items i where i.business_id = $1 and i.module = 'shop' and i.shop_kind = 'serv' and i.age_min = 0 and i.restricted is null and i.alcohol_class is null and i.removed_at is null and ${CONTROL_OK("i")} order by i.sort, i.id limit 60`, [negocio])).rows;
   return {
-    porPasar, rubro: rubroSvc(x.cat), sp: rub ? await herramientaSP(negocio, rub) : null, fiesta: x.cat === "NEG-FIESTA" ? await (await import("./fiestas")).herramientaFiesta(negocio) : null, trans: x.cat === "NEG-TRANS" ? await (await import("./transporte")).herramientaTrans(negocio) : null,
+    porPasar, rubro: rubroSvc(x.cat), sp: rub ? await herramientaSP(negocio, rub) : null, fiesta: x.cat === "NEG-FIESTA" ? await (await import("./fiestas")).herramientaFiesta(negocio) : null, trans: x.cat === "NEG-TRANS" ? await (async () => { const h = await (await import("./transporte")).herramientaTrans(negocio); return h && { ...h, falta: (await (await import("./viajes-falta")).faltaViajes(negocio)) ?? [] }; })() : null,
+    viaje: x.cat === "NEG-TRANS" ? (await db().query<{ st: string; subs: { id: string; name: Bi }[]; formas: string[] }>(
+      `select c.state as st, coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name) order by array_position(b.subcategory_ids, s.id)) from subcategorias_vivas s where s.id = any (b.subcategory_ids) and s.category_id = 'NEG-TRANS'), '[]') as subs,
+              array(select distinct k from subcategory_profiles p, unnest(p.kinds) k where p.subcategory_id = any (b.subcategory_ids) order by k) as formas
+         from businesses b join cities c on c.id = b.city_id where b.id = $1`, [negocio])).rows[0] ?? null : null,
     noche: x.cat === "NEG-NOCHE" ? await (await import("./noche")).herramientaNochePanel(negocio) : null, edu: x.cat === "NEG-EDU" ? await (await import("./edu")).herramientaEdu(negocio) : null,
     ninos: x.cat === "NEG-NINOS" ? await (await import("./ninos")).herramientaNinos(negocio) : null,
     dep: x.cat === "NEG-DEPORTE" ? await (await import("./deporte")).herramientaDeporte(negocio) : null,
