@@ -422,7 +422,7 @@ async function tel() {
   {
     const CI = cargar('apps/web/lib/correo/index.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas', secretoAuth: () => 'x' }, './ses': { enviarSES: async () => ({ ok: true }), sesListo: () => false },
       './plantillas': { marco: () => ({ html: '<p>recibo</p>', text: 'recibo' }) } });
-    const RC = cargar('apps/web/lib/correo/recibos.ts', { '../db': D, '../pedir': {}, './index': CI, './plantillas': { marco: () => ({ html: '<p>recibo</p>', text: 'recibo' }) }, '@/lib/zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) });
+    const RC = cargar('apps/web/lib/correo/recibos.ts', { '../db': D, '../pedir': {}, './index': CI, './plantillas': { marco: () => ({ html: '<p>recibo</p>', text: 'recibo' }) } });
     await db.query(`update users set email = $2, email_verified = true where id = $1`, [u, `w9t-${RUN}@example.com`]);
     const idem = `w9t-pro-${RUN}`;
     await RC.reciboPro(b, u, 3000, new Date(Date.now() + 30 * 86400000).toISOString(), 'VISA ·· 4242', idem);

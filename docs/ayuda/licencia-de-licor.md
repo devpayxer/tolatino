@@ -1,7 +1,7 @@
 # Licencia de licor (PLCB) · Liquor license (PLCB)
 
 _Pantallas: Panel › Entrega › **Alcohol** (y Tus licencias), la ficha «Licencia» del local (`/n/{negocio}/licencia`), Super Admin › Colas ›
-Licencias, Negocios 360° › Alcohol y Analítica › Alcohol. Comida, Mercados y Vida nocturna en Pennsylvania. Versión: 23 dic 2026.
+Licencias, Negocios 360° › Alcohol y Analítica › Alcohol. Comida, Mercados y Vida nocturna en Pennsylvania. Versión: 14 dic 2026.
 Audiencia: negocio. Tema: panel._
 
 ## Qué hace
@@ -20,7 +20,7 @@ Un negocio que vende o sirve alcohol en Pennsylvania necesita una licencia de la
 
 ## Cómo se usa
 1. Panel › Entrega › **Alcohol** › elige el tipo › escribe el número tal como sale en la PLCB, el LID (opcional) y el vencimiento.
-2. Toca **Enviar a verificar**. Entra a la revisión de licencias de To'Latino (72 horas): el equipo abre el registro oficial, compara y decide.
+2. Toca **Enviar a verificar**. Entra a la cola **Licencias** del Super Admin (72 horas): el equipo abre el registro oficial, compara y decide.
 3. Si cambia el número o se renueva, usa **Renovar** o edítala: lo nuevo vuelve a revisión.
 
 ## Qué pasa en cada caso
@@ -38,10 +38,6 @@ Un negocio que vende o sirve alcohol en Pennsylvania necesita una licencia de la
 - **¿Un DJ o promotor necesita licencia de licor?** No: trabajan por contrato en el local de otro.
 - **¿Cada cuánto se revisa?** Cuando cambia el número y en su fecha de vencimiento; si pasa la fecha, cuenta como vencida.
 - **¿Puedo vender licor fuerte por la app?** No: de fábrica no se vende por la app.
-
-## Ajustes del equipo
-<!-- solo-equipo -->
-La verificación cae en la cola **Licencias** del Super Admin (72 horas).
 
 ## English
 
@@ -61,7 +57,7 @@ A business that sells or serves alcohol in Pennsylvania needs a license from the
 
 ### How to use it
 1. Dashboard › Delivery › **Alcohol** › choose the type › enter the number exactly as at the PLCB, the LID (optional) and the expiration.
-2. Tap **Send for verification**. It goes into To'Latino's license review (72 hours): the team opens the official registry, compares and decides.
+2. Tap **Send for verification**. It goes into the Super Admin **Licenses** queue (72 hours): the team opens the official registry, compares and decides.
 3. If the number changes or it is renewed, use **Renew** or edit it: the new data goes back to review.
 
 ### What happens in each case
@@ -79,7 +75,3 @@ A business that sells or serves alcohol in Pennsylvania needs a license from the
 - **Does a DJ or promoter need a liquor license?** No: they work by contract at someone else's venue.
 - **How often is it reviewed?** When the number changes and on its expiration date; if the date passes, it counts as expired.
 - **Can I sell hard liquor through the app?** No: it is not sold through the app by default.
-
-### Team settings
-<!-- solo-equipo -->
-The verification lands in the Super Admin **Licenses** queue (72 hours).

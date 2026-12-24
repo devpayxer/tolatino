@@ -1,12 +1,12 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { pedidoDe } from "@/lib/pedir";
 import { Cancelar } from "./Cancelar";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Cancelar pedido · To'Latino", "Cancel order · To'Latino");
+export const metadata: Metadata = { title: "Cancelar pedido · To'Latino" };
 
 /* APP-NEG-PEDIDO-CANCELAR (prototipo, plantilla de Ayuda con el pedido · paso cancelar). Solo quien hizo el pedido. */
 export default async function Page({ params }: { params: Promise<{ num: string }> }) {

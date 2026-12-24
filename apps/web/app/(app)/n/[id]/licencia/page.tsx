@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { idioma } from "@/lib/idioma";
 import { licenciaPagina } from "@/lib/licencias";
 import { Licencia } from "./Licencia";
-import { zonaDeNegocio } from "@/lib/zona-servidor";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +15,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 /* APP-NEG-LICENCIA (archivo de diseño «To'Latino Licencia»): ¿puede hacerlo por ley? y cómo la verificamos. */
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const [{ id }, lang] = await Promise.all([params, idioma()]);
-  const [l, tz] = await Promise.all([licenciaPagina(id, lang), zonaDeNegocio(id)]);
+  const l = await licenciaPagina(id, lang);
   if (!l) notFound();
-  return <Licencia l={l} tz={tz} lang={lang} />;
+  return <Licencia l={l} lang={lang} />;
 }

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -5,10 +6,9 @@ import { misTarjetas, modoDeNegocio } from "@/lib/cobros";
 import { opcionesRenta } from "@/lib/rentas";
 import { Rentar } from "./Rentar";
 import { llave } from "@/lib/llaves-proveedores";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Rentar · To'Latino", "Rent · To'Latino");
+export const metadata: Metadata = { title: "Rentar · To'Latino" };
 
 /* APP-NEG-RENTAR: llega desde la pestaña Tienda de la ficha (?a=artículo). Los días para recoger salen del horario del
    negocio (el servidor decide). Ver no pide cuenta; apartar sí. */

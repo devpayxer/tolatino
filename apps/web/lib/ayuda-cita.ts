@@ -274,7 +274,6 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
       const { avisar, avisarNegocio } = await import("./avisos");
       await avisar(userId, "help_directo", { num: hnum }, { href: hrefAyuda(numero), ref: ["help", hnum] });
       const biz = (await db().query<{ biz: string }>(`select business_id as biz from operations where number = $1`, [numero])).rows[0]?.biz;
-      if (esEstafa(reason, rubro) && biz) await (await import("./visitas-inm")).avisarRetiradas(biz).catch(() => undefined); // S-40 · si falla, lo manda el barrido
       if (pausado != null && biz) await avisarNegocio(biz, "biz_help_pausa", { item: `«${pausado}»`, num: hnum }, { href: detPanel(biz, numero), ref: ["help", hnum] });
     }
     // «No tenían licencia» (Niños) también abre la cola Licencias, como «ley» de Profesionales.

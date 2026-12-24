@@ -1,6 +1,6 @@
 # Pedir y seguir tu pedido cuando lo lleva DoorDash · Order and tracking when DoorDash delivers
 
-_Pantallas: Finalizar pedido (`/n/{negocio}/pagar`) y tu pedido (`/pedido/{número}`). Pedidos con delivery y pago con tarjeta, en negocios que tienen DoorDash de respaldo. Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: vecino. Tema: pedidos._
+_Pantallas: Finalizar pedido (`/n/{negocio}/pagar`) y tu pedido (`/pedido/{número}`). Pedidos con delivery y pago con tarjeta, en negocios que tienen DoorDash de respaldo. Teléfono y escritorio. Versión: 13 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 - **Al pagar pagas lo mismo venga quien venga.** No sabemos todavía si lo lleva el equipo del negocio o DoorDash. El cargo de entrega que ves es el que se cobra; no cambia después.
@@ -11,7 +11,7 @@ _Pantallas: Finalizar pedido (`/n/{negocio}/pagar`) y tu pedido (`/pedido/{núme
 - **La propina se elige antes de pagar** y va completa («100 % para quien te lo lleva»). Después de la entrega no se puede dar propina en un pedido con DoorDash.
 - **En tu pedido:** «Lo lleva DoorDash», con el nombre corto del repartidor, la hora estimada, los pasos con su hora y **«Seguir en el mapa»**, que abre la página de DoorDash fuera de la app. Al entregarse, si DoorDash manda una foto de la entrega, la ves aquí durante 7 días (la guarda DoorDash, no To'Latino).
 - **No compartimos el teléfono del repartidor.** Si necesitas algo, escribe al negocio desde tu pedido.
-- **Si el negocio cancela** un pedido ya aceptado, ves «*El negocio* canceló tu pedido: *el motivo*» y te devolvemos **todo** lo que pagaste, en **una sola** devolución, aunque DoorDash ya hubiera cobrado el viaje: eso lo paga el negocio, no tú.
+- **Si el negocio cancela** un pedido ya aceptado, ves «{negocio} canceló tu pedido: {motivo}» y te devolvemos **todo** lo que pagaste, en **una sola** devolución, aunque DoorDash ya hubiera cobrado el viaje: eso lo paga el negocio, no tú.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -43,7 +43,7 @@ _Pantallas: Finalizar pedido (`/n/{negocio}/pagar`) y tu pedido (`/pedido/{núme
 - **The tip is chosen before paying** and goes in full ("100% for whoever delivers it"). After delivery you cannot add a tip on an order that DoorDash carries.
 - **In your order:** "DoorDash has it", with the driver's short name, the estimated time, the steps with their time and **"Follow on the map"**, which opens DoorDash's page outside the app. Once delivered, if DoorDash sends a delivery photo, you see it here for 7 days (DoorDash keeps it, not To'Latino).
 - **We don't share the driver's phone.** If you need something, message the business from your order.
-- **If the business cancels** an order it already accepted, you see "*the business* cancelled your order: *the reason*" and we refund **everything** you paid, in **one** refund, even if DoorDash had already charged for the trip: the business pays that, not you.
+- **If the business cancels** an order it already accepted, you see "{business} cancelled your order: {reason}" and we refund **everything** you paid, in **one** refund, even if DoorDash had already charged for the trip: the business pays that, not you.
 
 ### What happens in each case
 | Case | What happens |

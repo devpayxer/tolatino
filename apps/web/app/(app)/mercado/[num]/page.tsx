@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -13,10 +14,9 @@ import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaMercado } from "@/lib/puede-cancelar";
 import { ayudaDeCita } from "@/lib/ayuda-cita";
 import { cierreDelCliente } from "@/lib/cierre-cliente";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Tu pedido del mercado · To'Latino", "Your market order · To'Latino");
+export const metadata: Metadata = { title: "Tu pedido del mercado · To'Latino" };
 
 /* APP-NEG-MERC-ESTADO: el pedido del mercado de la persona (solo el suyo). */
 export default async function Page({ params }: { params: Promise<{ num: string }> }) {

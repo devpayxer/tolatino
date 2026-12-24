@@ -1,11 +1,10 @@
 # Community rules
 
-_Clave: reglas. Jurisdicción: us. Idioma: en. Fecha del texto: 23 dic 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
+_Clave: reglas. Jurisdicción: us. Idioma: en. Fecha del texto: 14 nov 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
 
 The Community is the place to ask and recommend in your city. Nothing is bought here: neighbor votes set the order.
 
 ## What changed
-- Corrected (23 Dec): photos can be held automatically, and how many reports hide something.
 - First version of the Community rules, with how things are reported, hidden and appealed.
 
 ## The rules
@@ -20,12 +19,11 @@ To enter the Community you accept these rules and tell us you are 18 or older.
 
 ## How they are kept
 - **Reporting:** any neighbor can report a post, a comment, a profile or a conversation. What was reported stops showing for the person who
-  reported it and a person on the team reviews it within 48 hours. The reported person does not know who it was.
-- **What the automatic rules check:** repeated texts, hate, scam or immigration words, signs of where someone lives or license plates, and phrases
-  suggesting someone may hurt themselves: they flag it so a person
-  decides. A photo can be held or rejected automatically, and you can ask for a person to review it. Phones, emails and private numbers are not posted: they are stopped while typing.
-- **Auto-hide:** if five different people report a post or a comment within 24 hours, it is hidden while we review it, and the person who posted
-  it is notified. A top-ranked neighbor counts as three and newly created accounts do not count. A public photo is hidden after three reports.
+  reported it and a person on the team reviews it within 48 hours. Nobody knows who reported.
+- **What the automatic rules check:** repeated texts, hate or scam words, signs of where someone lives and photos. They flag it so a person
+  decides; they do not hide anything on their own. Phones, emails and private numbers are not posted: they are stopped while typing.
+- **Auto-hide:** if five different people report the same thing within 24 hours, it is hidden while we review it, and the person who posted
+  it is notified.
 - **Daily limits:** the same for everyone, to stop spam.
 
 ## If To'Latino hides something of yours
@@ -36,7 +34,7 @@ To enter the Community you accept these rules and tell us you are 18 or older.
   never the one who decided, and we reply within 72 hours. That answer is final.
 
 ## If someone is in danger
-If it is an emergency, call 911. If in a post, a comment or a message to a neighbor we detect that someone is thinking of hurting themselves, we show them the 988 line (call or text, also
+If it is an emergency, call 911. If someone writes that they are thinking of hurting themselves, we show them the 988 line (call or text, also
 in Spanish).
 
 ## What you post and the law

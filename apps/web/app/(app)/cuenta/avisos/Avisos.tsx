@@ -25,7 +25,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 
 const hora12 = (h: number) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
 type P = Awaited<ReturnType<typeof avisosDe>>;
-const fecha = (iso: string, es: boolean, tz: string) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: tz, day: "numeric", month: "short", year: "numeric" }).format(new Date(iso)).replace(/\./g, "").toUpperCase();
+const fecha = (iso: string, es: boolean) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short", year: "numeric" }).format(new Date(iso)).replace(/\./g, "").toUpperCase();
 export function Avisos({ p, es, yo, horaResumen, horaRecordatorio, horarioEquipo = null, disp = [], alertas = [], mesas = [], smsPromo = false }: { alertas?: Alerta[]; mesas?: MesaEsperada[]; p: P; es: boolean; yo: Yo; horaResumen: number; horaRecordatorio: number; horarioEquipo?: string | null; disp?: Dispositivo[]; smsPromo?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const ui = useCuentaUi(), router = useRouter();
@@ -51,7 +51,6 @@ export function Avisos({ p, es, yo, horaResumen, horaRecordatorio, horarioEquipo
     // 21 dic (mandato D de Auto) · Tu carro: aceite, llantas, inspección, lo que el taller recomendó y los retiros para tu modelo y año. El progreso del
     // taller (te espera tu OK, listo, entregado) llega siempre con tus reservaciones.
     [E2("TU CARRO", "YOUR CAR"), [["veh", E2("Recordatorios de tu carro", "Car reminders"), E2("ACEITE · LLANTAS · INSPECCIÓN · RETIROS", "OIL · TIRES · INSPECTION · RECALLS")]]],
-    [E2("TU CASA", "YOUR HOME"), [["casa", E2("Recordatorios de tu casa", "Home reminders"), E2("FILTROS · CALEFACCIÓN · LO QUE TÚ ANOTES", "FILTERS · HEATING · WHAT YOU ADD")]]],
     // 5i · Comunidad (prototipo notifV): respuestas y votos, un resumen al día (a la hora de Configuración) y mensajes de vecinos.
     // 18 dic (0483) · Por tipo, como Facebook e Instagram: comentarios, respuestas y menciones, Me gusta; y si van al teléfono o solo a la campana.
     [E2("COMUNIDAD", "COMMUNITY"), [["comcm", E2("Comentarios en lo que publicas", "Comments on your posts"), E2("AGRUPADOS · «ANA Y 3 MÁS COMENTARON»", "GROUPED · «ANA AND 3 OTHERS COMMENTED»")],
@@ -82,7 +81,7 @@ export function Avisos({ p, es, yo, horaResumen, horaRecordatorio, horarioEquipo
     s: esApp() ? E2("Para recibirlos, enciéndelos en los Ajustes del teléfono, en esta app.", "To get them, turn them on in your phone Settings, under this app.") : E2("Para recibirlos, permítelos en la configuración de este sitio en tu navegador.", "To get them, allow them in this site's settings in your browser."),
     ...(esApp() ? { a: E2("Abrir Ajustes", "Open Settings"), onA: () => { void abrirAjustes(); } } : {}) });
   if (disp.length) B.push({ type: "sec", t: E2("TUS TELÉFONOS CON AVISOS", "YOUR PHONES WITH NOTIFICATIONS"), fs: "14px", mt: "8px" }, { type: "rows", rows: disp.map((d) => ({
-    key: d.id, ic: d.platform === "web" ? "globe" : "phone", t: d.label, s: `${E2("DESDE", "SINCE")} ${fecha(d.desde, es, yo.tz)}${d.ultimo ? ` · ${E2("ÚLTIMO AVISO", "LAST NOTICE")} ${fecha(d.ultimo, es, yo.tz)}` : ""}`,
+    key: d.id, ic: d.platform === "web" ? "globe" : "phone", t: d.label, s: `${E2("DESDE", "SINCE")} ${fecha(d.desde, es)}${d.ultimo ? ` · ${E2("ÚLTIMO AVISO", "LAST NOTICE")} ${fecha(d.ultimo, es)}` : ""}`,
     tag: d.este ? [E2("ESTE", "THIS ONE"), "ok"] as [string, string] : null, acts: [[E2("Apagar", "Turn off"), "secondary", () => apagarOtro(d)]] as [string, string, () => void][] })) });
   B.push({ type: "note", tone: "info", ic: "lock", t: E2("Esto siempre te llega", "You always get these"),
     s: E2("El código para entrar, y lo crítico (una cancelación o un cambio de fecha u hora de tu evento): aunque apagues los avisos en todos tus teléfonos, eso te llega por SMS. Lo demás, si no tienes avisos, te llega por SMS cuando aplica y siempre en la campana.",
@@ -111,7 +110,7 @@ export function Avisos({ p, es, yo, horaResumen, horaRecordatorio, horarioEquipo
   B.push(alertas.length || filasMesa.length ? { type: "rows", rows: filasMesa.concat(alertas.map((a) => ({
     key: `al-${a.id}`, ic: a.kind === "vacantes" ? "brief" : "search",
     t: a.kind === "vacantes" ? E2(`Vacantes nuevas en ${a.ciudad}`, `New jobs in ${a.ciudad}`) : E2(`«${a.q}» en ${a.ciudad}`, `“${a.q}” in ${a.ciudad}`),
-    s: `${E2("DESDE", "SINCE")} ${fecha(a.at, es, yo.tz).toUpperCase()}${a.avisada ? E2(" · YA TE AVISAMOS", " · ALREADY NOTIFIED") : ""}`,
+    s: `${E2("DESDE", "SINCE")} ${fecha(a.at, es).toUpperCase()}${a.avisada ? E2(" · YA TE AVISAMOS", " · ALREADY NOTIFIED") : ""}`,
     acts: [[E2("Quitar", "Remove"), "secondary", () => void alertaQuitar(a.id).then((r) => { ui.toast(r.ok ? E2("Alerta quitada.", "Alert removed.") : E2("No se pudo.", "Could not.")); refrescar(router); })]] as [string, string, () => void][],
   }))) } : { type: "note", tone: "info", ic: "search", s: E2("No tienes alertas. En Buscar, «Avísame cuando haya» te avisa cuando llega lo que buscaste; en Empleos, «Avísame de nuevas vacantes»; en una reservación que no se pudo, «Avísame si se libera a esa hora».", "You have no alerts. In Search, “Notify me” tells you when what you searched for arrives; in Jobs, “Notify me of new jobs”; in a reservation that could not be made, “Notify me if it opens up”.") });
   B.push({ type: "sec", t: E2("Horas de silencio", "Quiet hours"), fs: "14px", mt: "8px" }, { type: "rows", rows: [{ ic: "clock", t: E2("De 10 PM a 7 AM", "10 PM to 7 AM"), s: E2("SOLO PASA LO CRÍTICO", "ONLY CRITICAL ONES GET THROUGH"), tog: v.quiet, onTog: () => void tg("quiet") }] });

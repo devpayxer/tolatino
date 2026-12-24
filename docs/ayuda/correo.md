@@ -1,7 +1,7 @@
 # Correo y recibos · Email and receipts
 
 _Pantallas: Mi cuenta › **Perfil** (correo y «Confirma tu correo»), el enlace `/cuenta/correo`, Mi cuenta › **Avisos** › Correo › **Recibos**; Super
-Admin › Notificaciones › **Correos** (y ver un correo). Versión: 23 dic 2026. Audiencia: vecino. Tema: cuenta._
+Admin › Notificaciones › **Correos** (y ver un correo). Versión: 6 nov 2026. Audiencia: vecino. Tema: cuenta._
 
 ## Qué hace
 - **Confirmar el correo:** en Perfil escribes tu correo y lo guardas; sale «Confirma tu correo» → **Mandar el enlace**.
@@ -21,16 +21,11 @@ Admin › Notificaciones › **Correos** (y ver un correo). Versión: 23 dic 202
 | Cambiaste el correo después de pedir el enlace | El enlace viejo no confirma el correo nuevo. |
 | El negocio marca el pedido otra vez o se repite un cobro | Nunca llega un recibo dos veces. |
 | El proveedor de correo falla | El correo queda en la bandeja y se reintenta (hasta 5 veces en 3 días). |
+| Sandbox | Ningún correo sale: queda «en modo pruebas». En Perfil sale «Abrir el enlace» para confirmar sin correo, y el equipo ve cada correo en Super Admin › Notificaciones › Correos. |
 
 ## Preguntas frecuentes
 **¿Para qué sirve mi correo?** Para tus recibos y para recuperar tu cuenta. No mandamos publicidad por correo.
 **¿Puedo dejar de recibir recibos?** Sí: Mi cuenta › Avisos › Correo › Recibos.
-
-## Pruebas (equipo)
-<!-- solo-equipo -->
-| Caso | Qué pasa |
-|---|---|
-| Sandbox | Ningún correo sale: queda «en modo pruebas». En Perfil sale «Abrir el enlace» para confirmar sin correo, y el equipo ve cada correo en Super Admin › Notificaciones › Correos. |
 
 ## English
 
@@ -51,13 +46,8 @@ Admin › Notificaciones › **Correos** (y ver un correo). Versión: 23 dic 202
 | You changed the email after asking for the link | The old link does not confirm the new email. |
 | The business marks the order again or a charge repeats | A receipt never arrives twice. |
 | The email provider fails | The email stays in the outbox and is retried (up to 5 times in 3 days). |
+| Sandbox | No email goes out: it stays «in test mode». In Profile, «Open the link» shows so you can confirm without email, and the team sees every email in Super Admin › Notifications › Emails. |
 
 ### FAQ
 **What is my email for?** For your receipts and to recover your account. We do not send advertising by email.
 **Can I stop receiving receipts?** Yes: My account › Notices › Email › Receipts.
-
-### Testing (team)
-<!-- solo-equipo -->
-| Case | What happens |
-|---|---|
-| Sandbox | No email goes out: it stays «in test mode». In Profile, «Open the link» shows so you can confirm without email, and the team sees every email in Super Admin › Notifications › Emails. |

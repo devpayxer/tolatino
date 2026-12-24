@@ -1,6 +1,6 @@
 # Noche en la página del local · Nightlife on the venue page
 
-_Pantallas: la página de un local de noche (`/n/{negocio}`): «Esta noche», la pestaña de Noche y su riel. Versión: 23 dic 2026. Audiencia: vecino.
+_Pantallas: la página de un local de noche (`/n/{negocio}`): «Esta noche», la pestaña de Noche y su riel. Versión: 14 nov 2026. Audiencia: vecino.
 Tema: explorar._
 
 ## Qué hace
@@ -12,8 +12,6 @@ edad (21+ o 18+), quién toca, el código de vestimenta y **cómo está la fila*
 - **Resumen:** la tarjeta de esta noche (o del próximo día que abre: «Mañana viernes», «El sábado») y la de la fila.
 - **Pestaña «Esta noche»:** Entrada (se paga en la puerta), Lista (gratis o con su precio hasta la hora que dice), Mesas y VIP
   (personas, mínimo de consumo y depósito). Toca una para ver el detalle y cómo se paga.
-- **Esta semana:** cada noche que el local abre, con su cover, quién toca y, si hay evento, **Boletos** (o **Ver evento** si es
-  gratis). Los días especiales en que cierra no salen.
 - **DJ, promotor y salón** trabajan por fecha: «Para tu fecha» y **Pedir fecha** (te escriben con el precio).
 
 ## Qué pasa en cada caso
@@ -48,8 +46,6 @@ at the door.»**
 - **«Tonight» tab:** Entry (paid at the door), Guest list (free or priced until its time), Tables and VIP (people, minimum spend and
   deposit). Tap one for the detail and how it is paid. Joining the list and requesting a table happen in the app from the sheet (see Guest
   list and table).
-- **This week:** every night the venue is open, with its cover, who plays and, if there is an event, **Tickets** (or **See event** if
-  free). Special days when it is closed are not listed.
 - **DJs, promoters and halls** work by date: «For your date» and **Ask for a date** (they write back with the price).
 - **Special night** shows only when linked to a published event of the venue; **See event** opens the event page, where tickets are bought.
 

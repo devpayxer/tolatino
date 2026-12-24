@@ -89,7 +89,7 @@ export function Chat({ c, op, es, yo }: { c: Conversacion; op: string | null; es
         foto: m.foto, fotoAlt: E2("Foto", "Photo"),
         fotoL: m.foto || !m.fotoEst || m.fotoEst === "quitada" ? undefined : m.fotoEst === "revision" ? E2("Foto en revisión", "Photo under review") : E2("Foto", "Photo"),
         tr: x.translate ? <LineaTr t={x.translate} mt={0} /> : undefined,
-        time: `${m.de === "auto" ? (m.compa ? E2("EL COMPA · IA · ", "EL COMPA · AI · ") : E2("RESPUESTA AUTOMÁTICA · ", "AUTO-REPLY · ")) : m.de === "business" && m.quien ? `${m.quien.toUpperCase()} · ` : ""}${m.fotoEst === "revision" && m.de === "user" ? E2("EN REVISIÓN · ", "UNDER REVIEW · ") : ""}${cuando(m.at, es, ahora, yo.tz)}`,
+        time: `${m.de === "auto" ? (m.compa ? E2("EL COMPA · IA · ", "EL COMPA · AI · ") : E2("RESPUESTA AUTOMÁTICA · ", "AUTO-REPLY · ")) : m.de === "business" && m.quien ? `${m.quien.toUpperCase()} · ` : ""}${m.fotoEst === "revision" && m.de === "user" ? E2("EN REVISIÓN · ", "UNDER REVIEW · ") : ""}${cuando(m.at, es, ahora)}`,
       };
     }), ...(escribe ? [{ yo: false, suave: true, t: E2("El Compa está escribiendo…", "El Compa is typing…"), time: E2("EL COMPA · IA", "EL COMPA · AI") }] : [])] : [{ yo: false, suave: true, t: E2(`Escríbele a ${c.negocio.nombre}. Te contesta aquí y te avisamos.`, `Write to ${c.negocio.nombre}. They reply here and we let you know.`), time: c.negocio.abierto ? E2("ABIERTO AHORA", "OPEN NOW") : E2("AHORA CERRADO · CONTESTA CUANDO ABRA", "CLOSED NOW · THEY REPLY WHEN THEY OPEN") }],
     v, onV: (x) => setV(x.slice(0, 1000)), ph2: E2(`Escribe a ${c.negocio.nombre}…`, `Write to ${c.negocio.nombre}…`), send: E2("Enviar", "Send"), onSend: enviar,

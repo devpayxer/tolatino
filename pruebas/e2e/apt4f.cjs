@@ -44,9 +44,9 @@ const O = (n, col) => sql(`select ${col} from operations o where o.number = '${n
   await m.screenshot({ path: OUT + 'p1-tienda-taller-m.png', fullPage: true });
   await tomar('Batería Interstate', 1);
   const card = m.locator('[data-screen-label="Ficha · tienda"] > div.grid > div').filter({ hasText: 'Limpiaparabrisas' }); await clic(card.getByRole('button', { name: 'Apartar' }));
-  const hoja = m.locator('[data-screen-label="Tienda · artículo"]'); await hoja.waitFor(); ok(!!(await vis(hoja.getByText(/Apartar no cobra nada\. Te lo guardan 48 horas\. Precio: \$24\. Pagas en la caja\. La tienda suma el impuesto si el artículo lo lleva\./))), 'hoja: apartar no cobra nada · $24 en la caja');
+  const hoja = m.locator('[data-screen-label="Tienda · artículo"]'); await hoja.waitFor(); ok(!!(await vis(hoja.getByText(/Apartar no cobra nada. Te lo guardan 48 horas y pagas \$24 en la caja/))), 'hoja: apartar no cobra nada · $24 en la caja');
   await m.screenshot({ path: OUT + 'p2-hoja-m.png' });
-  await clic(hoja.getByText('2', { exact: true })); ok(!!(await vis(hoja.getByText(/Precio: \$48\. Pagas en la caja/))), 'hoja: 2 → $48');
+  await clic(hoja.getByText('2', { exact: true })); ok(!!(await vis(hoja.getByText(/pagas \$48 en la caja/))), 'hoja: 2 → $48');
   await clic(hoja.getByRole('button', { name: 'Apartar', exact: true })); await hoja.waitFor({ state: 'detached' });
   ok(!!(await vis(m.getByText('$207 en la caja'))) && !!(await vis(m.getByText(/TU APARTADO · 3 ARTÍCULOS/))), 'barra: Tu apartado · 3 artículos · $207 en la caja');
   await tienda(); ok(await m.getByText('$207 en la caja').first().waitFor({ timeout: 8000 }).then(() => true, () => false), 'el carrito sigue al volver a la ficha'); // C-006: la ficha llega antes de hidratar

@@ -1,12 +1,12 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { pantallaBoletos } from "@/lib/boletos";
 import { idioma } from "@/lib/idioma";
 import { Boletos } from "./Boletos";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Boletos · To'Latino", "Tickets · To'Latino", { robots: { index: false } });
+export const metadata: Metadata = { title: "Boletos · To'Latino", robots: { index: false } };
 
 /* APP-EVT-BOLETOS (prototipo tkVals L1289): tipos con cantidad, una mesa por orden, extras, código y «Continuar» (aparta). Ver no pide
    cuenta; continuar sí (vuelve aquí con lo elegido). Lo que se vende y cuánto queda lo dice el servidor. */

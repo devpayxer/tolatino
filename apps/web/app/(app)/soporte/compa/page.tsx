@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { estadoVecino, opsVecino } from "@/lib/compa/hoja";
@@ -6,10 +7,9 @@ import { contexto, evento } from "@/lib/eventos";
 import { idioma } from "@/lib/idioma";
 import { lineaHorario } from "@/lib/soporte";
 import { CompaVecino } from "./CompaVecino";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Ayuda · El Compa · To'Latino", "Help · El Compa · To'Latino", { robots: { index: false } });
+export const metadata: Metadata = { title: "Ayuda · El Compa · To'Latino", robots: { index: false } };
 
 /* 7d · APP-COMPA · pasos guiados (2at; `To'Latino Compa.dc.html` mode page, variante 1c), desde «Pregúntale al Compa» de Soporte. Sin sesión:
    «Entra para que El Compa vea tus pedidos y citas.». Apagado para esta persona (nivel, canal o ciudad): vuelve a Soporte, donde sale

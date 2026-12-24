@@ -23,7 +23,7 @@ const ACTIVO = (u: string) => `cuenta_estado(${u}.status, ${u}.status_until) in 
 const corta = (s: string, n: number) => { const t = s.replace(/\s+/g, " ").trim(); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t; };
 
 /* El día de hoy es el de la costa este (como el resto de la Comunidad). */
-const HOY = `(select date_trunc('day', now() at time zone z.tz) at time zone z.tz from zona_ciudad($1) z(tz))`; // la medianoche de la ciudad ($1), una vez por consulta
+const HOY = `(date_trunc('day', now() at time zone 'America/New_York') at time zone 'America/New_York')`;
 /* Vecinos activos y respuestas de hoy (y, si hoy dan 0, de los últimos 7 días): agregados por ciudad, 60 s en memoria (no cambian por quien mira). */
 const DESDE_SEM = `(now() - interval '7 days')`;
 /* 16 dic · Vecino activo = el que entró a la app en ese plazo o el que preguntó o respondió en la ciudad (antes solo contaba la entrada: con

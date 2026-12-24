@@ -1,4 +1,5 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { menuPublico } from "@/lib/pedir";
@@ -8,10 +9,9 @@ import { sinAceptarVigente } from "@/lib/legal";
 import { Pagar } from "./Pagar";
 import { llave } from "@/lib/llaves-proveedores";
 import { db } from "@/lib/db";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Finalizar pedido · To'Latino", "Checkout · To'Latino");
+export const metadata: Metadata = { title: "Finalizar pedido · To'Latino" };
 
 /* APP-NEG-CHECKOUT (prototipo ckVals, master 1f · pantalla 3): pickup o delivery, con tarjeta (si el negocio cobra con
    tarjeta) o en el local. Sin sesión → Entra y vuelve. */
@@ -19,8 +19,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const [{ id }, lang, u] = await Promise.all([params, idioma(), yo()]);
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent(`/n/${id}/pagar`)}`);
   const m = await conUnidades(await menuPublico(id, lang, u.id));
-  // Con un carrito de antes y sin nada que vender ahora (platos ocultos, menú apagado): a su página, que lo dice; no a un «no existe».
-  if (!m || m.vacio) redirect(`/n/${encodeURIComponent(id)}?tab=menu`);
+  if (!m || m.vacio) notFound();
   // Tarjeta en la app: si el negocio cobra con tarjeta, el modo de la pasarela, la llave pública y tus tarjetas guardadas.
   const T = await tarjetaDe(id), modo = T.modo; // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = T.on && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : null;

@@ -53,13 +53,12 @@ export async function pedirCita(negocio: string, f: CitaIn): Promise<{ ok: true;
   return r;
 }
 
-export async function avisameHora(negocio: string, con: string, i: number, on: boolean): Promise<{ ok: boolean; on: boolean; entrar?: true; msg?: Bi }> {
+export async function avisameHora(negocio: string, con: string, i: number, on: boolean): Promise<{ ok: boolean; on: boolean; entrar?: true }> {
   if (!(await mismoOrigen())) return { ok: false, on: !on };
   const u = await yo();
   if (!u?.first_name) return { ok: false, on: false, entrar: true };
   if (typeof negocio !== "string" || !ID.test(negocio)) return { ok: false, on: !on };
-  const r = await alertaHora(u.id, negocio, String(con ?? ""), Number(i), !!on);
-  return { ok: !r.msg, ...r };
+  return { ok: true, on: await alertaHora(u.id, negocio, String(con ?? ""), Number(i), !!on) };
 }
 
 // solo lectura

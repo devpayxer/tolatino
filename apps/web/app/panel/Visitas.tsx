@@ -32,14 +32,14 @@ const icono = (x: { que: string }) => (x.que === "prueba" ? "car" : x.que === "v
 
 function fila(c: Ctx, x: FilaVis, acts = false): Fila {
   const { E2 } = c;
-  const [tag, tone] = x.enPausa ? [E2("EN ESPERA", "ON HOLD"), "ink"] : x.estado === "pending" ? [venceL(c, x.vence), "action"] : x.estado === "change_proposed" ? [E2("ESPERA A LA PERSONA", "AWAITING CLIENT"), "ink"]
+  const [tag, tone] = x.estado === "pending" ? [venceL(c, x.vence), "action"] : x.estado === "change_proposed" ? [E2("ESPERA A LA PERSONA", "AWAITING CLIENT"), "ink"]
     : x.estado === "confirmed" ? [x.hoy ? E2("HOY", "TODAY") : E2("CONFIRMADA", "CONFIRMED"), "signal"] : x.detalle === "noshow" ? [E2("NO VINO", "NO-SHOW"), "ink"]
     : x.estado === "done" ? [E2("PASÓ", "HAPPENED"), "signal"] : x.estado === "expired" ? [E2("VENCIÓ", "EXPIRED"), "ink"] : x.estado === "declined" ? [E2("NO SE PUDO", "DECLINED"), "ink"] : [E2("CANCELADA", "CANCELLED"), "ink"];
   const base: Fila = { key: x.numero, icon: icono(x), t: `${x.cliente} · ${nm(c, QUE[x.que].t)}`,
     s: [x.numero, nm(c, x.item), cuandoVis(x.dia, x.min, c.es), x.enCasa ? E2("en su casa", "at their home") : "", tradeL(c, x.trade)].filter(Boolean).join(" · "), tag, tone, chev: !acts, onClick: () => c.det(`vis:${x.numero}`) };
   if (acts && x.estado === "pending") return { ...base, acts: [
-    { l: E2("Confirmar", "Confirm"), v: "primary", off: c.pending || x.enPausa, onClick: () => c.run(() => visResponder(c.d.id, x.numero, "confirmar"), E2("Confirmada: le llegó el aviso con la dirección.", "Confirmed: they got the notice with the address.")) },
-    { l: E2("Otra hora", "Another time"), v: "secondary", off: c.pending || x.enPausa, onClick: () => c.det(`vis:${x.numero}`) },
+    { l: E2("Confirmar", "Confirm"), v: "primary", off: c.pending, onClick: () => c.run(() => visResponder(c.d.id, x.numero, "confirmar"), E2("Confirmada: le llegó el aviso con la dirección.", "Confirmed: they got the notice with the address.")) },
+    { l: E2("Otra hora", "Another time"), v: "secondary", off: c.pending, onClick: () => c.det(`vis:${x.numero}`) },
     { l: E2("No se puede", "Cannot"), v: "ghost", off: c.pending, onClick: () => c.run(() => visResponder(c.d.id, x.numero, "nopuede"), E2("Listo: la persona sabe. No se cobró nada.", "Done: they know. Nothing was charged.")) }] };
   if (acts && x.estado === "confirmed" && x.yaPaso) return { ...base, acts: [
     { l: E2("Pasó", "It happened"), v: "primary", off: c.pending, onClick: () => c.run(() => visMarcar(c.d.id, x.numero, "paso"), E2("Listo: le pedimos su reseña.", "Done: we asked for their review.")) },
@@ -90,7 +90,7 @@ export function visDetalleBloques(c: Ctx): Sec {
   const { E2, es, ui } = c, x = c.vis?.det;
   if (!x) return { blocks: [{ type: "head", t: E2("Solicitud no encontrada", "Request not found"), onBack: c.closeDet }, { type: "empty", icon: "calendar", t: E2("Esa solicitud no existe", "That request does not exist"), s: E2("Puede ser de otro negocio.", "It may belong to another business.") }], ed: null };
   const Q = QUE[x.que], cp = x.copia, prueba = x.que === "prueba";
-  const stL = x.enPausa ? E2("EN ESPERA", "ON HOLD") : ({ pending: E2("ESPERA TU RESPUESTA", "AWAITING YOUR REPLY"), change_proposed: E2("PROPUSISTE OTRA HORA", "YOU PROPOSED ANOTHER TIME"), confirmed: E2("CONFIRMADA", "CONFIRMED"),
+  const stL = ({ pending: E2("ESPERA TU RESPUESTA", "AWAITING YOUR REPLY"), change_proposed: E2("PROPUSISTE OTRA HORA", "YOU PROPOSED ANOTHER TIME"), confirmed: E2("CONFIRMADA", "CONFIRMED"),
     declined: E2("NO SE PUDO", "DECLINED"), expired: E2("VENCIÓ", "EXPIRED"), cancelled: E2("CANCELADA", "CANCELLED"), done: x.detalle === "noshow" ? E2("NO VINO", "NO-SHOW") : E2("PASÓ", "HAPPENED") } as Record<string, string>)[x.estado] ?? x.estado.toUpperCase();
   const total = x.que === "visita" ? (cp.moveIn != null ? `${usd(cp.moveIn)} · ${mudarteTexto({ rent: cp.rent, dep: cp.dep, appFee: cp.appFee, fees: cp.fees, moveIn: cp.moveIn }, es)}` : cp.price != null ? usd(cp.price) : "")
     : prueba && cp.puerta ? `${usdA(cp.puerta.otd)} · ${puertaTexto(cp.puerta, es)}${cp.est ? `. ${pagoTexto(cp.est, es)}` : ""}` : cp.svcCents ? usd(cp.svcCents) : "";
@@ -99,7 +99,6 @@ export function visDetalleBloques(c: Ctx): Sec {
   const out: (Bloque | null)[] = [
     { type: "head", eye: `${nm(c, Q.t).toUpperCase()} · ${stL}`, t: x.numero, s: `${x.cliente} · ${nm(c, x.item)}`, onBack: c.closeDet },
     x.estado === "pending" && x.vence ? { type: "note", tone: "info", icon: "clock", t: E2(`Responde antes de ${new Date(x.vence).toLocaleString("es-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}. Si no, vence y la hora vuelve a quedar libre.`, `Reply before ${new Date(x.vence).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}. Otherwise it expires and the time is free again.`).replace(/\.\./g, ".") } : null,
-    x.enPausa ? { type: "note", tone: "info", icon: "clock", t: E2("Este anuncio está en pausa mientras To'Latino lo revisa. La solicitud espera: ya se lo dijimos a la persona. El motivo está en tu lista de lo que vendes.", "This listing is paused while To'Latino reviews it. The request is on hold: we already told the person. The reason is in your listings.") } : null,
     { type: "kv", items: [
       { k: E2("QUÉ", "WHAT"), v: nm(c, Q.t) }, { k: prueba ? E2("CARRO", "CAR") : x.que === "visita" ? E2("PROPIEDAD", "PROPERTY") : E2("SERVICIO", "SERVICE"), v: `${nm(c, x.item)}${nm(c, x.sub) ? ` · ${nm(c, x.sub)}` : ""}` },
       { k: E2("CUÁNDO", "WHEN"), v: cuandoVis(x.dia, x.min, es) }, { k: E2("DÓNDE", "WHERE"), v: donde },
@@ -116,8 +115,8 @@ export function visDetalleBloques(c: Ctx): Sec {
   if (x.estado === "pending") {
     const otra = ui.vOtra === x.numero;
     out.push({ type: "acts", items: [
-      { l: E2("Confirmar", "Confirm"), v: "primary", icon: "check", off: c.pending || x.enPausa, onClick: () => c.run(() => visResponder(c.d.id, x.numero, "confirmar"), E2("Confirmada: le llegó el aviso con la dirección.", "Confirmed: they got the notice with the address.")) },
-      { l: E2("Otra hora", "Another time"), v: "secondary", icon: "calendar", off: c.pending || x.enPausa || !x.otras.length, onClick: () => c.setUi({ vOtra: otra ? null : x.numero }) },
+      { l: E2("Confirmar", "Confirm"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => visResponder(c.d.id, x.numero, "confirmar"), E2("Confirmada: le llegó el aviso con la dirección.", "Confirmed: they got the notice with the address.")) },
+      { l: E2("Otra hora", "Another time"), v: "secondary", icon: "calendar", off: c.pending || !x.otras.length, onClick: () => c.setUi({ vOtra: otra ? null : x.numero }) },
       { l: E2("No se puede", "Cannot"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.run(() => visResponder(c.d.id, x.numero, "nopuede"), E2("Listo: la persona sabe. No se cobró nada.", "Done: they know. Nothing was charged.")) }] });
     if (otra) out.push({ type: "chips", k: E2("¿A QUÉ HORA SÍ PUEDES?", "WHAT TIME WORKS?"), help: E2("LA PERSONA TIENE HASTA 24 H PARA ACEPTAR", "THEY HAVE UP TO 24 H TO ACCEPT"),
       items: x.otras.map((h) => ({ l: cuandoVis(h.dia, h.min, es), v: "filter", onClick: () => c.run(() => visResponder(c.d.id, x.numero, "otra", h.id), E2("Propusiste otra hora.", "You proposed another time."), () => c.setUi({ vOtra: null })) })) });
@@ -147,7 +146,6 @@ function verbo(k: string, es: boolean) {
   const V: Record<string, [string, string]> = { vis_sent: ["Lo pidió", "Requested"], vis_ok: ["Confirmaste", "You confirmed"], vis_no: ["No se pudo", "Declined"], vis_alt: ["Propusiste otra hora", "You proposed another time"],
     alt_accepted: ["Aceptó la otra hora", "Accepted the other time"], alt_declined: ["No le sirvió la otra hora", "The other time did not work"], vis_exp: ["Venció sin respuesta", "Expired without reply"],
     vis_cx: ["Canceló", "Cancelled"], vis_biz_cx: ["Cancelaste", "You cancelled"], vis_done: ["Pasó", "It happened"], vis_noshow: ["No vino", "No-show"], vis_remind: ["Le recordamos 2 horas antes", "Reminded 2 hours before"],
-    vis_listing_gone: ["Se canceló: el anuncio ya no estaba", "Cancelled: the listing was gone"], vis_gone_sent: ["Le avisamos que ya no estaba", "We told them it was gone"],
-    vis_pausa: ["En espera: To'Latino revisa el anuncio", "On hold: To'Latino is reviewing the listing"], vis_pausa_sent: ["Le avisamos que espere", "We told them to wait"], vis_sigue: ["Sigue en pie", "Back on"], vis_sigue_sent: ["Le avisamos que sigue en pie", "We told them it is back on"] };
+    vis_listing_gone: ["Se canceló: el anuncio ya no estaba", "Cancelled: the listing was gone"], vis_gone_sent: ["Le avisamos que ya no estaba", "We told them it was gone"] };
   const v = V[k]; return v ? v[es ? 0 : 1] : k;
 }

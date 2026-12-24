@@ -100,10 +100,6 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
   "vehicle_odometer.user_id": { columnas: { vehicle_id: SUYO, operation_id: SUYO } },
   "vehicle_services.user_id": { columnas: { vehicle_id: SUYO } },
   "vehicle_reminders.user_id": { columnas: { vehicle_id: SUYO, operation_id: SUYO, source_line_id: NADIE } },
-  // 23 dic (Hogar H-7, 0840) · Los equipos, los apuntes y los recordatorios van con su casa.
-  "home_equipment.user_id": { columnas: { home_id: SUYO, kind: NADIE } },
-  "home_services.user_id": { columnas: { home_id: SUYO, equipment_id: SUYO } },
-  "home_reminders.user_id": { columnas: { home_id: SUYO, equipment_id: SUYO } },
   // D-4 (0508) · Los retiros que ya vio el vehículo van con su vehículo (la llave es vehículo y campaña: la fusión no repite el aviso, cambio 9).
   "vehicle_recall_seen.user_id": { columnas: { vehicle_id: SUYO } },
   "operations.user_id": { columnas: { business_id: NEGOCIO_PASA, member_id: NEGOCIO_PASA, driver_id: EQUIPO, coupon_post_id: NEGOCIO_PASA, margin_rule_id: NADIE,

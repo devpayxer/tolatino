@@ -1,7 +1,7 @@
 # Servicio de Auto a domicilio · Auto service at your location
 
 _Pantallas: la ficha de un negocio de Auto › **Servicios**, el Booking (`/n/{negocio}/visita`) y el pre-estimado con fotos (`/n/{negocio}/preestimado`) cuando el
-servicio es a domicilio, y tu cita (`/cita/{n}`). Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
+servicio es a domicilio, y tu cita (`/cita/{n}`). Versión: 20 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 Algunos servicios de Auto se hacen **donde está tu carro**, no en el taller. El negocio va a ti: en el Booking dices dónde está, eliges una franja
@@ -12,8 +12,8 @@ de 2 horas y sigues la cita hasta que termina.
   La **Referencia** es opcional (hasta 80 letras): por ejemplo, frente al portón azul o nivel 2 del parqueo. Una dirección guardada sin ubicación en el
   mapa sale apagada con «Falta ubicarla en el mapa» y un enlace a **Mis direcciones**.
 - **La zona se mira al elegir, no al pagar.** Una dirección guardada que queda fuera de la zona del negocio sale marcada «Fuera de la zona de
-  *el negocio*» y no se puede elegir; si todas quedan fuera, lo dice y ofrece **Escribir otra dirección**. Una dirección nueva se comprueba sola en cuanto
-  tiene calle con número y código postal (y otra vez si mueves el pin): mientras, dice «Comprobando la zona…»; dentro, «Dentro de la zona *del negocio*»;
+  {negocio}» y no se puede elegir; si todas quedan fuera, lo dice y ofrece **Escribir otra dirección**. Una dirección nueva se comprueba sola en cuanto
+  tiene calle con número y código postal (y otra vez si mueves el pin): mientras, dice «Comprobando la zona…»; dentro, «Dentro de la zona de {negocio}»;
   fuera, el aviso sale en rojo bajo la dirección y **Continuar** no avanza hasta que eliges una que quede dentro.
 - **Franja de 2 horas.** En lugar de una hora, eliges **Llega entre** (por ejemplo, 8–10 o 10–12). El negocio llega dentro de esa franja.
 - **Revisa y envía.** El resumen dice «Van a donde está tu carro», la dirección y la franja. Si te falta algo, la barra dice «Te falta» y qué.
@@ -26,15 +26,15 @@ de 2 horas y sigues la cita hasta que termina.
 4. Revisa y envía. Si el negocio pide depósito, eliges la tarjeta ahí; el negocio responde como en cualquier cita.
 5. Ya confirmada, tu cita muestra **Visita confirmada** con «llega entre» y la franja, y **Dónde está tu carro** con tu dirección. No lleva el
    botón **Cómo llegar**, porque el negocio va a ti.
-6. Cuando el día llega, sigues los pasos: **Va en camino** (te llega el aviso «Va en camino»: «*El negocio* va en camino a donde está tu carro»),
+6. Cuando el día llega, sigues los pasos: **Va en camino** (te llega el aviso «Va en camino»: «{negocio} va en camino a donde está tu carro»),
    **Donde está tu carro** (llegó), **Trabajando** y **Terminado · revisa el trabajo**. Te llega «Servicio terminado: revisa el trabajo antes de pagar».
 7. Revisas el trabajo y lo confirmas. Lo que quede por pagar se paga **al terminar**.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| La dirección queda fuera de la zona del negocio | Lo sabes en el primer paso, al elegirla: la guardada sale marcada y apagada; la nueva muestra «Queda fuera de la zona *del negocio*» bajo la dirección y la barra dice «Esa dirección queda fuera de la zona *del negocio*». No deja seguir. Elige otra dirección u otro negocio. Lo mismo en el pre-estimado. |
-| El negocio cambió su zona entre que elegiste y enviaste | Al enviar se vuelve a mirar: si ya no llega, dice «Queda fuera de la zona *del negocio*» y no se cobra ni se reserva nada. |
+| La dirección queda fuera de la zona del negocio | Lo sabes en el primer paso, al elegirla: la guardada sale marcada y apagada; la nueva muestra «Queda fuera de la zona de {negocio}» bajo la dirección y la barra dice «Esa dirección queda fuera de la zona de {negocio}». No deja seguir. Elige otra dirección u otro negocio. Lo mismo en el pre-estimado. |
+| El negocio cambió su zona entre que elegiste y enviaste | Al enviar se vuelve a mirar: si ya no llega, dice «Queda fuera de la zona de {negocio}» y no se cobra ni se reserva nada. |
 | La dirección no existe o el pin quedó lejos de ella | Te lo dice; corrige la calle o mueve el pin hasta donde está el carro (hasta la distancia que permite la pantalla). |
 | No dices dónde está el carro | No deja enviar: «Dinos dónde está tu carro». |
 | La franja ya se ocupó | «Esa franja ya no está libre. Elige otra.» |
@@ -64,9 +64,9 @@ window and follow the appointment until it is done.
   **Another address**: you type the street and number, the 5-digit ZIP code and, if needed, move the pin to where the car is. The **Reference** is
   optional (up to 80 characters): for example, in front of the blue gate or level 2 of the parking. A saved address that is not placed on the map
   shows greyed out with «It still needs to be placed on the map» and a link to **My addresses**.
-- **The area is checked when you pick, not when you pay.** A saved address outside the business's area is marked «Outside *the business's* area» and
+- **The area is checked when you pick, not when you pay.** A saved address outside the business's area is marked «Outside {business}'s area» and
   cannot be picked; if all of them are outside, it says so and offers **Type another address**. A new address is checked on its own as soon as it has a
-  street with a number and a ZIP code (and again if you move the pin): meanwhile it says «Checking the area…»; inside, «Inside *the business's* area»;
+  street with a number and a ZIP code (and again if you move the pin): meanwhile it says «Checking the area…»; inside, «Inside {business}'s area»;
   outside, the warning shows in red under the address and **Continue** does not move on until you pick one inside.
 - **2-hour window.** Instead of a time, you pick **Arrives between** (for example 8–10 or 10–12). The business arrives within that window.
 - **Review and send.** The summary says «They come to where your car is», the address and the window. If something is missing, the bar says «Still
@@ -80,15 +80,15 @@ window and follow the appointment until it is done.
 4. Review and send. If the business asks for a deposit, you pick the card there; the business answers like in any appointment.
 5. Once confirmed, your appointment shows **Visit confirmed** with «arrives between» and the window, and **Where your car is** with your address. It
    has no **Directions** button, because the business comes to you.
-6. When the day comes, you follow the steps: **On the way** (you get the notice «On the way»: «*The business* is on the way to where your car is»),
+6. When the day comes, you follow the steps: **On the way** (you get the notice «On the way»: «{business} is on the way to where your car is»),
    **Where your car is** (they arrived), **In progress** and **Done · check the work**. You get «Service done: check the work before paying».
 7. You check the work and confirm it. Whatever is left to pay is paid **when it is done**.
 
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| The address is outside the business's area | You know at the first step, when you pick it: a saved one is marked and greyed out; a new one shows «It is outside *the business's* service area» under the address and the bar says «That address is outside *the business's* area». It will not let you go on. Pick another address or business. The same in the pre-estimate. |
-| The business changed its area between picking and sending | It is checked again when you send: if they no longer reach you, it says «It is outside *the business's* service area» and nothing is charged or booked. |
+| The address is outside the business's area | You know at the first step, when you pick it: a saved one is marked and greyed out; a new one shows «It is outside {business}'s service area» under the address and the bar says «That address is outside {business}'s area». It will not let you go on. Pick another address or business. The same in the pre-estimate. |
+| The business changed its area between picking and sending | It is checked again when you send: if they no longer reach you, it says «It is outside {business}'s service area» and nothing is charged or booked. |
 | The address does not exist or the pin is far from it | It tells you; fix the street or move the pin to where the car is (within the distance the screen allows). |
 | You do not say where the car is | It will not let you send: «Tell us where your car is». |
 | The window was taken | «That window is no longer open. Pick another.» |

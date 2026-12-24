@@ -1,7 +1,7 @@
 # Preguntar por una pieza de Auto a hasta 3 negocios · Ask up to 3 businesses about a car part
 
 _Pantallas: la ficha de un negocio de piezas › **Servicios** (tarjeta «¿Buscas una pieza?»), `/n/{negocio}/pieza` (**Preguntar por una pieza**), el estado
-`/pre/{Z-…}` y **Apartar con este**. Versión: 23 dic 2026. Audiencia: vecino. Tema: pedidos._
+`/pre/{Z-…}` y **Apartar con este**. Versión: 20 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 Preguntas por una pieza para tu vehículo a hasta 3 negocios de piezas de tu ciudad. Te dicen si la tienen, el precio y la garantía, y apartas la de uno. **No
@@ -22,32 +22,32 @@ se cobra nada en la app, ni al preguntar ni al apartar.** La recoges en el negoc
 1. En la ficha, toca **Preguntar por una pieza**.
 2. Agrega tu vehículo, escribe qué pieza buscas y, si lo sabes, el número de parte, el lado y el VIN. Agrega fotos si ayudan.
 3. Marca los negocios (hasta 3) y toca **Preguntar por la pieza**.
-4. Te avisamos con cada respuesta: «*El negocio* respondió tu pregunta …». El aviso abre el estado de tu pregunta.
-5. En el estado ves **RESPONDIERON 2 DE 3** y **Desde $…**. Cada respuesta dice **LA TIENE** o **LA CONSIGUE EN … DÍAS**, **CONDICIÓN**, **GARANTÍA** y
-   «El precio vale hasta el ….»
+4. Te avisamos con cada respuesta: «{negocio} respondió tu pregunta {número}». El aviso abre `/pre/{número}`.
+5. En el estado ves **RESPONDIERON 2 DE 3** y **Desde $…**. Cada respuesta dice **LA TIENE** o **LA CONSIGUE EN {N} DÍAS**, **CONDICIÓN**, **GARANTÍA** y
+   «El precio vale hasta el {fecha}.»
 6. Toca **Apartar con este**. Elige el día y la **HORA EN QUE PASAS**, deja una nota si quieres y toca **Apartar la pieza**. Sigues en **Ver tu apartado**.
    Los otros negocios se cierran y se les avisa.
 
-Para volver a una pregunta: **Mi cuenta › Mis cotizaciones** (`/cuenta/cotizaciones`), o el aviso que te llega.
+Para volver a una pregunta: **Mi cuenta › Mis cotizaciones** (`/cuenta/cotizaciones`), el aviso o el enlace `/pre/{número}`.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
 | Un negocio no la tiene | Su renglón dice **No la tiene**. Si nadie la tiene: «Nadie la tiene» y «Prueba con otra pieza o llama a un negocio.» |
 | Nadie respondió a tiempo | **SIN RESPUESTA**. Puedes **Mandarla otra vez** o preguntar a otros negocios. No se cobró nada. |
-| Un negocio la consigue en N días | No puedes pasar antes: «La consiguen en … días: eliges desde ese día.» |
+| Un negocio la consigue en N días | No puedes pasar antes: «La consiguen en {N} días: eliges desde ese día.» |
 | El precio ya no vale | El botón **Apartar con este** ya no sale. El precio vale las horas que fija To'Latino en su Configuración; pregunta de nuevo. |
 | Apartas la pieza | Se guarda a nombre tuyo al precio de la respuesta. Hoy no se cobra nada; el negocio confirma, propone otra hora o te dice que no. |
 | Ya tienes 3 apartados abiertos en ese negocio | «Ya tienes 3 apartados abiertos en este negocio.» |
 | Ya preguntaste por la misma pieza | «Ya tienes una abierta para lo mismo. Espera sus respuestas.» Se abre la que ya tenías. |
-| Llegaste al tope de abiertas | «Ya tienes … cotizaciones o preguntas por piezas abiertas. Espera sus respuestas o cancela una para pedir otra.» |
-| Llegaste al tope del día | «Llegaste a … cotizaciones o preguntas por piezas hoy. Vuelve a intentarlo mañana.» Cada **Mandarla otra vez** cuenta en el día. |
+| Llegaste al tope de abiertas | «Ya tienes {n} cotizaciones o preguntas por piezas abiertas. Espera sus respuestas o cancela una para pedir otra.» |
+| Llegaste al tope del día | «Llegaste a {n} cotizaciones o preguntas por piezas hoy. Vuelve a intentarlo mañana.» Cada **Mandarla otra vez** cuenta en el día. |
 | Un negocio ya no recibe preguntas | «Uno de esos negocios ya no recibe preguntas por piezas. Elige otro.» |
 | To'Latino apagó la función | «Por ahora no se puede preguntar por una pieza en la app.» Lo que ya preguntaste sigue su curso. |
 | Ya no la necesitas | **Ya no la necesito**: queda **CANCELADA**. No se cobró nada. |
 | El equipo de To'Latino cierra la pregunta | Ves **CERRADA**, «La cerró el equipo de To'Latino» y el motivo. |
 
-**El apartado.** La pantalla **Apartar con este** muestra **PIEZA**, **PRECIO**, **DÓNDE**, **CUÁNDO**, **TE LA GUARDAN … horas** y **CÓMO SE PAGA**: «En
+**El apartado.** La pantalla **Apartar con este** muestra **PIEZA**, **PRECIO**, **DÓNDE**, **CUÁNDO**, **TE LA GUARDAN {n} horas** y **CÓMO SE PAGA**: «En
 caja, al recogerla». El precio lo toma el servidor de la respuesta del negocio; no lo escribes tú. El tiempo que te la guardan cuenta desde la hora que
 eliges y es el que fija To'Latino en su Configuración. Puedes dejar una **Nota para el negocio** (hasta 200 letras; sin teléfonos).
 
@@ -66,7 +66,7 @@ vale en ese momento. Nunca va a más de 3 negocios.
 **¿Se cobra algo al apartar?** No. Apartar no cobra nada: la recoges en el negocio y pagas en caja.
 **¿Puedo apartar con dos negocios?** No. Al apartar con uno, los otros se cierran.
 **¿Qué es «la consigue en N días»?** El negocio no la tiene hoy pero la trae. Eliges recogerla desde ese día.
-**¿Dónde veo mis preguntas?** En el aviso que te llega o en **Mi cuenta › Mis cotizaciones**.
+**¿Dónde veo mis preguntas?** En el aviso que te llega o en `/pre/{número}`.
 
 ## English
 
@@ -90,32 +90,32 @@ counter.
 1. On the business page, tap **Ask about a part**.
 2. Add your vehicle, write which part you need and, if you know them, the part number, the side and the VIN. Add photos if they help.
 3. Check the businesses (up to 3) and tap **Ask about the part**.
-4. We notify you with each reply: «*The business* replied to request …». The alert opens the status of your request.
-5. In the status you see **REPLIED 2 OF 3** and **From $…**. Each reply says **HAS IT** or **CAN GET IT IN … DAYS**, **CONDITION**, **WARRANTY** and
-   «The price is good until *the date*.»
+4. We notify you with each reply: «{business} replied to request {number}». The alert opens `/pre/{number}`.
+5. In the status you see **REPLIED 2 OF 3** and **From $…**. Each reply says **HAS IT** or **CAN GET IT IN {N} DAYS**, **CONDITION**, **WARRANTY** and
+   «The price is good until {date}.»
 6. Tap **Hold with this one**. Pick the day and the **PICKUP TIME**, leave a note if you want and tap **Hold the part**. You go on at **See your hold**.
    The other businesses close and are told.
 
-To get back to a request: **My account › My quotes** (`/cuenta/cotizaciones`), or the alert you get.
+To get back to a request: **My account › My quotes** (`/cuenta/cotizaciones`), the alert or the link `/pre/{number}`.
 
 ### What happens in each case
 | Case | What happens |
 |---|---|
 | A business does not have it | Its row says **Does not have it**. If nobody has it: «Nobody has it» and «Try another part or call a business.» |
 | Nobody replied in time | **NO REPLY**. You can **Send again** or ask other businesses. Nothing was charged. |
-| A business can get it in N days | You cannot come earlier: «They can get it in … days: you pick from that day.» |
+| A business can get it in N days | You cannot come earlier: «They can get it in {N} days: you pick from that day.» |
 | The price is no longer good | The **Hold with this one** button no longer shows. The price is good for the hours To'Latino sets in its Settings; ask again. |
 | You hold the part | It is held in your name at the price of the reply. Nothing is charged today; the business confirms, proposes another time or tells you no. |
 | You already have 3 open holds at that business | «You already have 3 open holds at this business.» |
 | You already asked about the same part | «You already have an open one for the same thing. Wait for its replies.» The one you already had opens. |
-| You reached the open limit | «You already have … open quote or part requests. Wait for their replies or cancel one to send another.» |
-| You reached the daily limit | «You reached … quote or part requests today. Try again tomorrow.» Each **Send again** counts in the day. |
+| You reached the open limit | «You already have {n} open quote or part requests. Wait for their replies or cancel one to send another.» |
+| You reached the daily limit | «You reached {n} quote or part requests today. Try again tomorrow.» Each **Send again** counts in the day. |
 | A business no longer takes part requests | «One of those businesses no longer takes part requests. Pick another.» |
 | To'Latino turned the feature off | «Asking for a part in the app is not available right now.» What you already asked carries on. |
 | You no longer need it | **No longer needed**: it becomes **CANCELLED**. Nothing was charged. |
 | The To'Latino team closes the request | You see **CLOSED**, «Closed by the To'Latino team» and the reason. |
 
-**The hold.** The **Hold with this one** screen shows **PART**, **PRICE**, **WHERE**, **WHEN**, **HELD FOR … hours** and **HOW YOU PAY**: «At the counter,
+**The hold.** The **Hold with this one** screen shows **PART**, **PRICE**, **WHERE**, **WHEN**, **HELD FOR {n} hours** and **HOW YOU PAY**: «At the counter,
 when you pick it up». The server takes the price from the business reply; you do not type it. The time they hold it for counts from the time you pick and is
 the one To'Latino sets in its Settings. You can leave a **Note for the business** (up to 200 characters; no phone numbers).
 
@@ -134,4 +134,4 @@ always says the one that applies at that moment. It never goes to more than 3 bu
 **Is anything charged when I hold?** No. Holding charges nothing: you pick it up at the business and pay at the counter.
 **Can I hold with two businesses?** No. When you hold with one, the others close.
 **What does «can get it in N days» mean?** The business does not have it today but brings it in. You pick it up from that day.
-**Where do I see my requests?** In the alert you get or in **My account › My quotes**.
+**Where do I see my requests?** In the alert you get or at `/pre/{number}`.

@@ -1,6 +1,6 @@
-# Catálogo de Cursos y Educación por subcategoría — aprobada (22 dic 2026)
+# Catálogo de Cursos y Educación por subcategoría — propuesta para aprobar (21 dic 2026)
 
-> **Aprobada por el fundador (22 dic: «Apruebo las 9», a la pregunta «¿Apruebas las 9 listas que faltan, dejando apagado lo que necesita abogado?»).** La condición es parte de la aprobación: lo que necesita abogado queda apagado y aparte; desde el mismo día, separado en tres grupos (permiso, abogado, normal): `carga/tres-grupos.md`. Las decisiones del final siguen abiertas y rige lo más conservador. Nada de esto está cargado todavía en la base ni en el código. Es el bloque 3 de `categorias-por-subcategoria.md` (decisión CT) para `NEG-EDU`: el perfil de cada una de sus 48 subcategorías y **413 servicios sugeridos sin precio** (el negocio activa el que ofrece y le pone su precio). Mismo formato que las listas de Comida, Mercados, Tiendas, Venta de Autos, Bienes Raíces y Belleza; modelo de servicios: Servicios de Auto (`auto-por-subcategoria.md`). Se carga cuando la base del catálogo esté abierta a cualquier categoría (bloque 2).
+> **Propuesta, pendiente del OK del fundador.** Nada de esto está cargado en la base ni en el código. Es el bloque 3 de `categorias-por-subcategoria.md` (decisión CT) para `NEG-EDU`: el perfil de cada una de sus 48 subcategorías y **413 servicios sugeridos sin precio** (el negocio activa el que ofrece y le pone su precio). Mismo formato que las listas de Comida, Mercados, Tiendas, Venta de Autos, Bienes Raíces y Belleza; modelo de servicios: Servicios de Auto (`auto-por-subcategoria.md`). Se carga cuando la base del catálogo esté abierta a cualquier categoría (bloque 2).
 
 ## Qué se aprueba aquí
 
@@ -1262,7 +1262,7 @@ _Cursos con total para aprender lo básico o un tema; talleres de una sola sesi�
 | | **Clases privadas** | **Private lessons** | | | |
 | 9 | Clase privada de fotografía | Private photography lesson | Clase uno a uno sobre tu cámara o tu celular, con el tema y el ritmo que tú pides. | Por hora: sesión privada (base: hora) · 60 | Elige duración de la sesión; Elige modalidad; ¿Qué quieres aprender o mejorar? · _Para quien empieza desde cero, Se puede tomar en línea_ |
 
-## Decisiones abiertas (la lista ya aplica lo más conservador)
+## Decisiones que pido
 
 1. ¿La marca oficial (CDL, barbería, cosmetología, OSHA, CPR, ServSafe, notario, bienes raíces, seguros) se muestra solo con la licencia verificada por To'Latino, o basta con lo que declara el negocio mientras tanto?
 2. ¿Se permite cobrar por ayudar a llenar la FAFSA (siempre diciendo que la FAFSA es gratis), o solo se aceptan negocios que ayuden gratis?

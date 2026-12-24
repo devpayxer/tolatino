@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -6,9 +7,8 @@ import { misArchivos } from "@/lib/datos/exportar";
 import { hayLlaveParaConfirmar } from "@/lib/llaves/llaves";
 import { yoMarco } from "../../../yo";
 import { Datos } from "./Datos";
-import { titulo } from "@/lib/titulo";
 
-export const generateMetadata = titulo("Descargar mis datos · To'Latino", "Download my data · To'Latino");
+export const metadata: Metadata = { title: "Descargar mis datos · To'Latino" };
 export const dynamic = "force-dynamic";
 
 /* 9d · USR-DATOS (hueco #4): tu archivo (estado, vence, bajar una vez) y pedirlo con el código (9t: o con tu llave de acceso, si tienes una y

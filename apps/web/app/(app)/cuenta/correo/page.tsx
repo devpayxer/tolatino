@@ -1,12 +1,12 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { confirmarCorreo } from "@/lib/correo";
 import { idioma } from "@/lib/idioma";
 import { yoMarco } from "../yo";
 import { Correo } from "./Correo";
-import { titulo } from "@/lib/titulo";
 
-export const generateMetadata = titulo("Correo · To'Latino", "Email · To'Latino");
+export const metadata: Metadata = { title: "Correo · To'Latino" };
 export const dynamic = "force-dynamic";
 
 /* El enlace del correo «Confirma tu correo» (2q): pide sesión (la misma persona) y se usa una vez. */

@@ -1,12 +1,12 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { miResena } from "@/lib/resenas";
 import { Tuya } from "./Tuya";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Tu reseña · To'Latino", "Your review · To'Latino");
+export const metadata: Metadata = { title: "Tu reseña · To'Latino" };
 
 /* APP-NEG-RESENA-ESTADO (prototipo revSVals): la reseña propia, su estado, hasta cuándo se edita, Editar y Borrar. */
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string }> }) {

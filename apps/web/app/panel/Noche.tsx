@@ -6,8 +6,8 @@
    REGLAS · NO SE APAGAN con candado. Cada toque se guarda en el servidor (acciones-noche.ts) con su historia. */
 import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
-import { AFTER_HORAS, diaNoche, FILAS, hNoche, LISTA_HORAS, MUSICA, nocheCorta, resumenNoche, tituloNoche, usdN, type HerrNoche, type NocheIn, type NocheSemana, type ProgramaIn } from "@/lib/noche-comun";
-import { nocheFila, nocheGuardar, nocheProgramaQuitar, nocheProgramar, nocheRepetirSemana } from "./acciones-noche";
+import { diaNoche, FILAS, hNoche, LISTA_HORAS, MUSICA, resumenNoche, tituloNoche, usdN, type HerrNoche, type NocheIn } from "@/lib/noche-comun";
+import { nocheFila, nocheGuardar } from "./acciones-noche";
 import type { Ctx, Sec } from "./Panel";
 
 const lock = (t: string, s: string): Fila => ({ icon: "lock", ibg: "rgba(11,14,18,.06)", ifg: "var(--tl-ink)", t, s, compact: true });
@@ -28,40 +28,6 @@ export function filaAhoraBloque(c: Ctx, h: HerrNoche, hoy: boolean): Bloque {
       onClick: () => c.run(() => (hoy ? nocheFila(c.d.id, v) : nocheGuardar(c.d.id, { fila: v })), E2("Listo. La gente lo ve en tu página.", "Done. People see it on your page.")) })) };
 }
 
-/* «La semana»: las noches que abre y quién toca en cada una; al tocar una se abre su formulario debajo. */
-function semanaBloques(c: Ctx, semana: NocheSemana[]): Bloque[] {
-  const { E2, es } = c, nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
-  const cada = (dow: number) => E2(`cada ${diaNoche(dow, true)}`, `every ${diaNoche(dow, false)}`);
-  const titulo = (f: string) => { const t = nocheCorta(f, es); return `${t.charAt(0).toUpperCase()}${t.slice(1)}`; };
-  const f = c.ui.ntProg as ProgramaIn | null | undefined, n = f ? semana.find((x) => x.fecha === f.fecha) : undefined;
-  const abrir = (x: NocheSemana) => c.setUi({ ntProg: { fecha: x.fecha, fijo: x.prog?.fijo ?? false, es: x.prog?.artista.es ?? "", en: x.prog?.artista.en ?? "", notaEs: x.prog?.nota?.es ?? "", notaEn: x.prog?.nota?.en ?? "",
-    evento: x.eventos.find((e) => e.id === x.prog?.evento)?.id ?? null } satisfies ProgramaIn });
-  const out: Bloque[] = [{ type: "rows", k: E2("LA SEMANA · QUIÉN TOCA", "THE WEEK · WHO PLAYS"), items: semana.map((x): Fila => ({ key: x.fecha, icon: "calendar", t: titulo(x.fecha),
-    s: x.prog ? [nm(x.prog.artista), x.prog.fijo ? cada(x.dow) : E2("solo esa fecha", "that date only"), x.prog.href ? E2("con evento", "with event") : ""].filter(Boolean).join(" · ") : E2("Sin anunciar", "Not announced"),
-    chev: true, onClick: () => abrir(x) })) }];
-  if (f && n) {
-    const set = (p: Partial<ProgramaIn>) => c.setUi((z) => ({ ntProg: { ...(z.ntProg as ProgramaIn), ...p } }));
-    const campo = (k: string, key: "es" | "en" | "notaEs" | "notaEn", max: number, ph = ""): Bloque => { const v = f[key] ?? ""; return { type: "field", k, val: v, max, count: `${v.length}/${max}`, ph, onChange: (x) => set({ [key]: x.slice(0, max) }) }; };
-    const cerrar = () => c.setUi({ ntProg: null });
-    out.push({ type: "group", k: titulo(n.fecha).toUpperCase() });
-    out.push(campo(E2("QUIÉN TOCA ESA NOCHE", "WHO PLAYS THAT NIGHT"), "es", 60, E2("Ej. DJ Kelvin", "e.g. DJ Kelvin")));
-    out.push(campo(E2("EN INGLÉS · OPCIONAL", "IN ENGLISH · OPTIONAL"), "en", 60));
-    out.push(campo(E2("NOTA · OPCIONAL", "NOTE · OPTIONAL"), "notaEs", 80, E2("Ej. Bachata y merengue toda la noche", "e.g. Bachata and merengue all night")));
-    out.push(campo(E2("NOTA EN INGLÉS · OPCIONAL", "NOTE IN ENGLISH · OPTIONAL"), "notaEn", 80));
-    out.push({ type: "chips", k: E2("CUÁNDO VALE", "WHEN IT APPLIES"), items: [{ l: E2("Solo esta fecha", "This date only"), v: !f.fijo ? "selected" : "filter", onClick: () => set({ fijo: false }) },
-      { l: E2(`Se repite cada ${diaNoche(n.dow, true)}`, `Repeats every ${diaNoche(n.dow, false)}`), v: f.fijo ? "selected" : "filter", onClick: () => set({ fijo: true }) }] });
-    if (n.eventos.length) out.push({ type: "chips", k: E2("TU EVENTO EN TO’LATINO · OPCIONAL", "YOUR TO’LATINO EVENT · OPTIONAL"), items: [{ l: E2("Sin evento", "No event"), v: !f.evento ? "selected" : "filter", onClick: () => set({ evento: null }) },
-      ...n.eventos.map((e) => ({ l: nm(e.titulo), v: f.evento === e.id ? "selected" : "filter", onClick: () => set({ evento: e.id }) }))] });
-    out.push({ type: "acts", items: [{ l: E2("Guardar la noche", "Save the night"), icon: "check", onClick: () => c.run(() => nocheProgramar(c.d.id, f), E2("Guardado · tu página ya lo dice.", "Saved · your page says so now."), cerrar) },
-      ...(n.prog ? [{ l: E2("Quitar", "Remove"), v: "ghost", icon: "close", onClick: () => c.run(() => nocheProgramaQuitar(c.d.id, n.prog!.id), E2("Quitado.", "Removed."), cerrar) }] : []),
-      { l: E2("Cerrar", "Close"), v: "ghost", onClick: cerrar }] });
-  }
-  if (semana.some((x) => x.prog && !x.prog.fijo)) out.push({ type: "acts", items: [{ l: E2("Repetir la semana", "Repeat the week"), v: "ghost", icon: "calendar",
-    onClick: () => c.run(() => nocheRepetirSemana(c.d.id), (r) => { const k = (r as { copiadas?: number } | undefined)?.copiadas ?? 0;
-      return k ? E2(`Copiado a la semana que viene: ${k} ${k === 1 ? "noche" : "noches"}.`, `Copied to next week: ${k} ${k === 1 ? "night" : "nights"}.`) : E2("La semana que viene ya lo tiene: no se cambió nada.", "Next week already has it: nothing changed."); }) }] });
-  return out;
-}
-
 export function herramientaNocheBloques(c: Ctx): Sec {
   const h = c.svc!.noche!, { E2, es } = c, cols2 = c.desk ? "repeat(2,minmax(0,1fr))" : undefined;
   const ok = E2("Guardado · tu página ya lo dice.", "Saved · your page says so now.");
@@ -76,14 +42,12 @@ export function herramientaNocheBloques(c: Ctx): Sec {
   }
   // El cover de la próxima noche que abre (hoy si abre): «Cover de esta noche» o «Cover del viernes».
   const n0 = h.noches.find((n) => n.abre) ?? h.noches[0]!, hoy = n0 === h.noches[0];
-  if (!h.noches.some((n) => n.abre)) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("Tu horario y tus días especiales no dejan noches abiertas esta semana: tu página no dice el cover. Revisa Tu página › Horario.", "Your hours and special days leave no open nights this week: your page shows no cover. Check Your page › Hours."), cta: E2("Horario", "Hours"), onCta: () => c.go("pag", "horario") });
+  if (!h.noches.some((n) => n.abre)) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("Tu horario no tiene noches abiertas esta semana: tu página no dice el cover. Revisa Tu página › Horario.", "Your hours have no open nights this week: your page shows no cover. Check Your page › Hours."), cta: E2("Horario", "Hours"), onCta: () => c.go("pag", "horario") });
   out.push(pasoSrv({ t: hoy ? E2("Cover de esta noche", "Tonight’s cover") : E2(`Cover del ${diaNoche(n0.dow, true)}`, `${diaNoche(n0.dow, false)} cover`), s: E2("El que ves es el que pagas en la puerta.", "What you see is what you pay at the door."),
     n: h.cover, fmt: (x) => x ? usdN(x) : E2("Gratis", "Free"), sig: (x, d) => d < 0 ? Math.max(0, x - 500) : Math.min(10000, x + 500), save: (x) => save({ cover: x }) }));
-  const sube = h.afterCents != null && h.afterCents > h.cover ? h.afterCents : h.cover + 500;
-  out.push({ type: "chips", k: E2("DESPUÉS DE CIERTA HORA", "AFTER A CERTAIN TIME"), help: E2("solo si sube", "only if it goes up"), items: [{ l: E2("Igual toda la noche", "Same all night"), v: h.afterMin == null ? "selected" : "filter", onClick: () => save({ after: null }) },
-    ...AFTER_HORAS.map((m) => ({ l: hNoche(m), v: h.afterMin === m ? "selected" : "filter", onClick: () => save({ after: { min: m, cents: sube } }) }))] });
-  if (h.afterMin != null) { const min = h.afterMin; out.push(pasoSrv({ t: E2(`Cover después de las ${hNoche(min)}`, `Cover after ${hNoche(min)}`), s: E2("Siempre más que el cover, hasta $150.", "Always more than the cover, up to $150."),
-    n: sube, fmt: usdN, sig: (x, d) => d < 0 ? (x - 500 > h.cover ? x - 500 : x) : Math.min(15000, x + 500), save: (x) => save({ after: { min, cents: x } }) })); }
+  out.push({ type: "chips", k: E2("DESPUÉS DE CIERTA HORA", "AFTER A CERTAIN TIME"), help: E2("solo si sube", "only if it goes up"), items: ([[null, E2("Igual toda la noche", "Same all night")], [660, E2(`Después de las 11 PM · ${usdN(h.cover + 500)}`, `After 11 PM · ${usdN(h.cover + 500)}`)],
+    [720, E2(`Después de las 12 AM · ${usdN(h.cover + 1000)}`, `After 12 AM · ${usdN(h.cover + 1000)}`)]] as [number | null, string][]).map(([m, l]) => ({ l, v: (h.afterMin ?? null) === m ? "selected" : "filter",
+      onClick: () => save({ after: m == null ? null : { min: m, cents: h.cover + (m === 660 ? 500 : 1000) } }) })) });
   if (h.afterMin != null && h.afterCents != null) out.push({ type: "note", tone: "info", icon: "info", t: E2(`Tu página dice: ${usdN(h.afterCents)} después de las ${hNoche(h.afterMin)}.`, `Your page says: ${usdN(h.afterCents)} after ${hNoche(h.afterMin)}.`) });
   // Las 3 próximas noches que abre, si esa noche es distinto.
   const otras = h.noches.filter((n) => n.abre && n !== n0).slice(0, 3);
@@ -109,7 +73,6 @@ export function herramientaNocheBloques(c: Ctx): Sec {
   };
   txt("ntNota", E2("QUIÉN TOCA · OPCIONAL", "WHO PLAYS · OPTIONAL"), E2("Ej. DJ Kelvin · bachata y merengue", "e.g. DJ Kelvin · bachata and merengue"), h.musicaNota?.es ?? "", "nota");
   txt("ntDress", E2("CÓDIGO DE VESTIMENTA · OPCIONAL", "DRESS CODE · OPTIONAL"), E2("Ej. Sin gorra ni chancletas", "e.g. No caps or flip-flops"), h.vestimenta?.es ?? "", "vestimenta");
-  if (h.semana?.length) out.push(...semanaBloques(c, h.semana));
   out.push({ type: "rows", k: E2("REGLAS · NO SE APAGAN", "RULES · ALWAYS ON"), cols: cols2, items: [
     lock(E2("El cover publicado es el de la puerta", "The posted cover is the door price"), E2("Si cambia, cambia aquí primero.", "If it changes, change it here first.")),
     lock(E2("El mínimo de mesa no es un cargo extra", "Table minimum is not an extra fee"), E2("Se consume en la noche.", "It is spent during the night.")),

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -5,9 +6,8 @@ import { llavesAqui } from "@/lib/llaves/config";
 import { ubicacion } from "@/lib/ubicacion";
 import { datosBienvenida } from "@/lib/vecinos";
 import { Entrar } from "./Entrar";
-import { titulo } from "@/lib/titulo";
 
-export const generateMetadata = titulo("Entra · To'Latino", "Sign in · To'Latino");
+export const metadata: Metadata = { title: "Entra · To'Latino" };
 export const dynamic = "force-dynamic";
 
 /* ?volver=/c/comida → al terminar regresa ahí. Solo rutas del mismo sitio (nada de «//otro.com» ni «/\\»).

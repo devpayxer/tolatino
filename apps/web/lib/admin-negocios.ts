@@ -9,7 +9,7 @@ import { herramientaFiesta } from "./fiestas";
 import { resumenFiesta } from "./fiestas-comun";
 import { herramientaTrans } from "./transporte";
 import { resumenTrans, tituloTrans } from "./transporte-comun";
-import { herramientaNoche, historialNoche, programaSemana } from "./noche";
+import { herramientaNoche, historialNoche } from "./noche";
 import { postTexto, resumenNoche } from "./noche-comun";
 import { db } from "./db";
 import { aPanel, fuerza, prueba } from "./panel-reglas";
@@ -180,8 +180,8 @@ export async function negocio360(s: Staff, id: string) {
          and (status = 'visible' or removed_reason = 'admin') order by status = 'visible' desc, sort, created_at`, [id]),
     db().query<{ weekday: number; open: boolean; ranges: [string, string][] }>(`select weekday, open, ranges from business_hours where business_id = $1 and module = '' order by weekday`, [id]),
     db().query<{ id: string; kind: string; status: string; name: string; role: { es: string } | null; since: number | null; phone: string | null; show: boolean; hidden: boolean; hidden_reason: string | null;
-      panel: boolean; panel_off: string | null; seat: number | null; cauto: boolean | null; cdep: number | null }>(
-      `select id, kind, status, chair_seat as seat, chair_auto as cauto, chair_deposit_cents as cdep, display_name as name, role, since_year as since, phone, show_on_page as show, hidden_by_admin is not null as hidden, hidden_reason,
+      panel: boolean; panel_off: string | null }>(
+      `select id, kind, status, display_name as name, role, since_year as since, phone, show_on_page as show, hidden_by_admin is not null as hidden, hidden_reason,
               (user_id is not null and cardinality(panel_access) > 0) as panel, panel_off_reason as panel_off
          from business_members where business_id = $1 and status <> 'removed' order by (kind = 'owner') desc, sort, id`, [id]),
     db().query<{ text: string; quien: string | null; at: string }>(
@@ -229,10 +229,6 @@ export async function negocio360(s: Staff, id: string) {
     // CA-3 · El tipo de negocio (las 9 categorías con tipos): el que vale, el de sus subcategorías, el forzado y los tipos encendidos de su categoría.
     tipoNegocio: await (await import("./tipo-negocio")).tipoDelNegocio(id),
     // Tu herramienta (Auto y Hogar, 4a): solo lectura en el Super Admin.
-    // B-0 · Belleza: cómo trabaja su equipo y su regla de citas (lo de cada silla va en equipo), en solo lectura.
-    comoTrabaja: b.cat_id === "NEG-BELL" ? (await db().query<{ model: string; auto: boolean; resp: number; dep: number; cxh: number; tol: number }>(
-      `select z.svc_model as model, coalesce(p.auto_approve, false) as auto, coalesce(p.response_min, 30) as resp, coalesce(p.deposit_cents, 0) as dep, coalesce(p.cancel_free_h, 2) as cxh, coalesce(p.tolerance_min, 15) as tol
-         from businesses z left join booking_policies p on p.business_id = z.id where z.id = $1`, [id])).rows[0] ?? null : null,
     herramienta: (await db().query<{ rate: number; warrM: number | null; warrMi: number | null; cut: number | null; h24: boolean; zone: number | null }>(`select t.labor_rate_cents as rate, t.warranty_months as "warrM", t.warranty_miles as "warrMi", t.same_day_cutoff_h as cut, t.h24, b.service_radius_mi as zone from trade_settings t join businesses b on b.id = t.business_id where t.business_id = $1`, [id])).rows[0] ?? null,
     // Tu herramienta de Doctores y Profesionales (4h-2): el mismo resumen que ve el dueño, en solo lectura.
     // Mercados y Tiendas (4n): Tu herramienta en solo lectura.
@@ -256,39 +252,31 @@ export async function negocio360(s: Staff, id: string) {
     herramientaFe: b.cat_id === "NEG-FE" ? await (async () => { const h = await (await import("./fe")).herramientaFe(id); if (!h) return null;
       const C = await import("./fe-comun");
       return { titulo: h.kind === "tienda" ? "Por contacto" : C.tituloFe(h, true), resumen: C.resumenFe(h, true), kind: h.kind, forzado: h.forzado,
-        horarios: h.horarios.map((x) => `${x.label.es} · ${C.cortoFe(x.dow, x.min, true)} · ${C.LANG_FE[x.lang].es}`), linea: C.lineaFe(h.kind, h.subs).es,
-        // Ig-1 e Ig-4 · Lo que su página dice de más: fechas, ayuda, transmisión, cuándo confirmó y qué contestó (lo no contestado se cuenta).
-        mas: [...h.fechas.map((x) => ({ t: C.fechaFeTexto(x, true), k: "fecha" as const })), ...h.ayudaHor.map((x) => ({ t: `${x.que === "ropa" ? "Ropa" : "Despensa"} · ${C.DIA_FE(true)[x.dow]![1]} ${C.rangoFe(x.min, x.fin, true)}`, k: "ayuda" as const })),
-          ...(h.transmision ? [{ t: h.transmision, k: "video" as const }] : []), ...(C.conHorarios(h.kind) ? [{ t: h.confirmado ?? "Sin confirmar", k: "confirmado" as const }] : []),
-          ...C.preguntasDe(h).map((q) => ({ t: `${q.q.es} ${C.respuestaFe(h.resp, q.k, true) ?? "Sin contestar"}`, k: "respuesta" as const }))] }; })() : null,
+        horarios: h.horarios.map((x) => `${x.label.es} · ${C.cortoFe(x.dow, x.min, true)} · ${C.LANG_FE[x.lang].es}`), linea: C.lineaFe(h.kind, h.subs).es }; })() : null,
     // Bienes Raíces (4ib): «Propiedades y visitas» y sus variantes en solo lectura (summary L319), cada propiedad con su estado y sus montos
     // (calculados por el servidor), la línea fija y la declaración de mayores por revisar. La dirección exacta no sale aquí.
     herramientaInm: b.cat_id === "NEG-INMUEBLE" ? await (async () => { const h = await (await import("./inmuebles")).herramientaInm(id); if (!h) return null;
-      const esp = await (await import("./visitas-inm")).enEspera(id);
       const C = await import("./inmuebles-comun");
       return { titulo: C.sinPropiedades(h.kind) ? "Por servicios" : C.tituloInm(h, true), resumen: C.resumenAdminInm(h), kind: h.kind, forzado: h.forzado, linea: C.lineaInm(h.kind, h.subs).es,
-        props: h.props.map((p) => ({ id: p.id, name: p.name.es, adm: p.adm, espera: esp[p.id] ?? 0, senior: p.senior ? p.seniorSt : null,
+        props: h.props.map((p) => ({ id: p.id, name: p.name.es, adm: p.adm, senior: p.senior ? p.seniorSt : null,
           sub: [C.PROP[p.kind].es, p.rent != null ? `${C.usd(p.rent)}${C.porL(p.kind, true)}` : p.price != null ? C.usd(p.price) : "", p.moveIn != null ? `Para mudarte ${C.usd(p.moveIn)}` : "",
             p.cuota != null ? C.cuotaTexto(p.cuota, p.downPct, true) : "", C.ESTADO(ES)[p.status], p.deal === "renta" ? (p.ssnReq ? "piden seguro social" : "sin seguro social") : "",
             p.addrPublic ? "dirección en su página" : "solo la zona", `${p.horas} horas de visita`].filter(Boolean).join(" · ") })) }; })() : null,
     // Venta de Autos (4ic): «Inventario del lote» en solo lectura (summary L321), cada vehículo con su total en la puerta (del servidor), la
     // línea fija y el cargo del dealer con el tope de PA.
     herramientaAutos: b.cat_id === "NEG-DEALER" ? await (async () => { const h = await (await import("./autos")).herramientaAutos(id); if (!h) return null;
-      const esp = await (await import("./visitas-inm")).enEspera(id);
       const C = await import("./autos-comun");
       return { titulo: C.conInventario(h.kind) ? C.tituloAutos(h, true) : "Por servicios", resumen: C.resumenAutos(h, true), kind: h.kind, forzado: h.forzado, linea: C.lineaAutos(h.kind, h.pro).es,
         cargo: `Cargo del dealer ${C.usd(h.fee)} · tope del estado ${C.usd(h.tope)} · placas y título ${C.usd(h.tags)}${h.taxBp != null ? ` · impuesto ${C.pctBp(h.taxBp)}` : " · falta el impuesto de la ciudad"}`,
-        carros: h.carros.map((x) => ({ id: x.id, name: x.name.es, adm: x.adm, espera: esp[x.id] ?? 0, sub: [C.BODY[x.body].es, x.vin ? `VIN ${x.vin}` : "sin VIN", C.TITULO(ES)[x.title], x.miles != null ? `${x.miles.toLocaleString("en-US")} millas` : "",
+        carros: h.carros.map((x) => ({ id: x.id, name: x.name.es, adm: x.adm, sub: [C.BODY[x.body].es, x.vin ? `VIN ${x.vin}` : "sin VIN", C.TITULO(ES)[x.title], x.miles != null ? `${x.miles.toLocaleString("en-US")} millas` : "",
           C.puertaTexto(x.puerta, true), x.est ? C.pagoTexto(x.est, true) : "", x.bhph ? C.bhphTexto(x.bhph, true) : "", x.title === "salvage" ? C.SALVAGE.es : "", C.ESTADO_CARRO(ES)[x.status]].filter(Boolean).join(" · ") })) }; })() : null,
     herramientaDep: b.cat_id === "NEG-DEPORTE" ? await (async () => { const h = await (await import("./deporte")).herramientaDeporte(id); if (!h) return null;
       const C = await import("./deporte-comun");
       return { titulo: h.memb || h.liga ? C.tituloDep(h, true) : "Por contacto", resumen: h.memb || h.liga ? C.resumenDep(h, true) : "Visita, club, tiro o nutrición: la gente llama o escribe", kind: h.kind,
         contrato: h.memb ? C.contratoTexto(h, true) : null }; })() : null,
     herramientaNoche: b.cat_id === "NEG-NOCHE" ? await (async () => { const h = await herramientaNoche(id); if (!h) return null;
-      const H = await historialNoche(id, null, 12), S = await programaSemana(id, h.hoy);
-      // La semana anunciada (quién toca), en solo lectura.
-      const semana = h.noches.flatMap((n) => { const p = S.get(n.fecha); return p ? [{ fecha: n.fecha, abre: n.abre, artista: p.artista, nota: p.nota, fijo: p.fijo, evento: !!p.href }] : []; });
-      return { semana, resumen: resumenNoche(h, true), kind: h.kind, forzado: h.forzado, hist: H.map((p) => ({ t: postTexto(p.field, p.value, true), at: p.at, quien: p.quien })) }; })() : null,
+      const H = await historialNoche(id, null, 12);
+      return { resumen: resumenNoche(h, true), kind: h.kind, forzado: h.forzado, hist: H.map((p) => ({ t: postTexto(p.field, p.value, true), at: p.at, quien: p.quien })) }; })() : null,
     herramientaFiesta: b.cat_id === "NEG-FIESTA" ? await (async () => { const h = await herramientaFiesta(id); return h ? { resumen: resumenFiesta(h, true) } : null; })() : null,
     herramientaSP: b.cat_id === "NEG-SALUD" || b.cat_id === "NEG-PRO" ? await (async () => { const h = await herramientaSP(id, b.cat_id === "NEG-SALUD" ? "salud" : "pro"); return h ? { resumen: resumenSP(h, true, { ok: lic.filter((l) => l.status === "valid").length, rev: lic.filter((l) => l.status === "review").length }), gov: h.rubro === "pro" ? h.gov : [], acepta: h.rubro === "salud" && h.ins.length ? aceptaTexto(h, true) : null } : null; })() : null,
     rsvMes: mods.rows[0]?.rmes ?? 0, rsvPend: mods.rows[0]?.rpend ?? 0, rsvOn: !!mods.rows[0]?.rsv,

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { enComunidad } from "@/lib/comunidad";
 import { yo } from "@/lib/cuenta";
@@ -6,9 +7,8 @@ import { bloqueadosYSilenciados, seguidores, siguiendo } from "@/lib/vecinos";
 import { yoMarco } from "../yo";
 import { nombresRangos } from "@/lib/puntos";
 import { Vecinos } from "./Vecinos";
-import { titulo } from "@/lib/titulo";
 
-export const generateMetadata = titulo("Vecinos · To'Latino", "Neighbors · To'Latino", { robots: { index: false, follow: false } });
+export const metadata: Metadata = { title: "Vecinos · To'Latino", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 /* Mi cuenta › Vecinos: Siguiendo (en cualquier ciudad, con su ciudad a la vista) · Seguidores · Bloqueados y silenciados (con

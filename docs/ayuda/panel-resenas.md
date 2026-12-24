@@ -1,7 +1,7 @@
 # Panel: Reseñas · Dashboard: Reviews
 
 _Pantallas: `/panel/{negocio}/pagina/resenas` (Tu página › Reseñas), `?det=rev:{id}` (detalle) y «Reseñas sin responder» en **Hoy**. Teléfono y
-escritorio. Acceso: «Tu página». Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
+escritorio. Acceso: «Tu página». Versión: 6 nov 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **Cifras:** calificación (★ y cuántas), sin responder (en negro si hay alguna; con Free, «—»), cuántos recomiendan (4 o
@@ -20,7 +20,7 @@ escritorio. Acceso: «Tu página». Versión: 23 dic 2026. Audiencia: negocio. T
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| Respondes | La respuesta sale debajo de la reseña («Respuesta *del negocio*») y el cliente ve «El negocio respondió». |
+| Respondes | La respuesta sale debajo de la reseña («Respuesta de {negocio}») y el cliente ve «El negocio respondió». |
 | Ya respondiste | «Respondida. Se ve debajo de la reseña.» No se cambia. |
 | Pides revisión | El cliente ve «En revisión». To'Latino decide: se queda («Revisada») o se oculta con motivo. |
 | Ya la pediste | No se pide dos veces; ves en qué va. |
@@ -53,7 +53,7 @@ calma; si rompe las reglas, pide revisión.
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| You reply | The reply shows below the review («Reply from *the business*») and the customer sees «The business replied». |
+| You reply | The reply shows below the review («Reply from {business}») and the customer sees «The business replied». |
 | You already replied | «Replied. It shows below the review.» It can't be changed. |
 | You ask for a review | The customer sees «In review». To'Latino decides: it stays («Reviewed») or is hidden with a reason. |
 | You already asked | It can't be asked twice; you see where it stands. |

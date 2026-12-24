@@ -165,14 +165,6 @@
    "tipo": "bz"
   },
   {
-   "key": "ebt",
-   "label": {
-    "es": "Acepta EBT / SNAP",
-    "en": "Takes EBT / SNAP"
-   },
-   "tipo": "bz"
-  },
-  {
    "key": "sinssn",
    "label": {
     "es": "Sin seguro social",

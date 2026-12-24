@@ -1,4 +1,5 @@
 import { cambioTarde } from "@/lib/cambio-cita";
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -9,10 +10,9 @@ import { askServicio, edadMinima, subsDeNota } from "@/lib/catalogo-sub";
 import { notaEjemplo } from "@/lib/nota-ejemplo";
 import { Booking } from "./Booking";
 import { llave } from "@/lib/llaves-proveedores";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Tu cita · To'Latino", "Your booking · To'Latino");
+export const metadata: Metadata = { title: "Booking · To'Latino" };
 
 /* APP-NEG-BOOKING (prototipo bookVals): Día y hora → Detalles → Revisa y envía. Llega desde la hoja del servicio con lo
    elegido en la dirección (?s=servicio&o=opciones&a=extras&con=persona). Ver las horas no pide cuenta; enviar sí. */

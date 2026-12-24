@@ -2,7 +2,6 @@ import "server-only";
 import { cfgSql } from "./config";
 import { db } from "./db";
 import type { Lang } from "./idioma";
-import { VISTO_LIC_SQL } from "./licencias-comun";
 
 /* Licencia (APP-NEG-LICENCIA): lo que la licencia le permite al negocio, quién la emitió y cómo verificarla en el
    registro oficial. El texto, el emisor y el enlace al registro salen del catálogo (license_kinds), nunca del dueño.
@@ -12,19 +11,13 @@ export type LicFila = {
   id: string; kind: string; status: "review" | "valid" | "expired" | "not_found" | "revoked" | "withdrawn"; title: Bi; can: Bi; cannot: Bi | null;
   issuer: Bi; site: string; url: string; label: string; number: string | null; checked: string | null; next: string | null; sort: number;
   vence: string | null; motivo: string | null; estado: string | null; // CA-7a · hasta cuándo vale, por qué no se pudo verificar (LIC_MOTIVO) y el estado que la dio (nulo = el de su ciudad)
-  local: boolean; quien?: string | null; // 0690 · la da una autoridad local (sin registro único) y quién la dio, como lo escribió el negocio: solo para su panel y el equipo, nunca en la página pública
-  visto?: string; // lo que miró quien verifica (VISTO_LIC_SQL): solo su panel y el equipo
-  caso?: string | null; // su caso abierto en Colas › Licencias: solo el equipo (licenciasTodas)
   member: string | null; who: string | null; // licencia de una persona del equipo (4h-3: Doctores y Profesionales)
 };
 // CA-7a · Una verificada con su fecha pasada se enseña vencida ya, sin esperar a que nadie la cambie (la misma cuenta de permiso_vigente, 0532).
-const COLS = `l.id::text, k.local_issuer as local, l.kind, case when l.status = 'valid' and l.expires_on < fecha_en_ciudad(l.city_id, now()) then 'expired' else l.status end as status, l.expires_on::text as vence, l.biz_reason as motivo, l.state as estado, coalesce(nullif(l.title, '{}'::jsonb), k.title) as title, k.can, k.cannot, k.issuer, k.registry_site as site,
+const FILAS = `select l.id::text, l.kind, case when l.status = 'valid' and l.expires_on < fecha_en_ciudad(l.city_id, now()) then 'expired' else l.status end as status, l.expires_on::text as vence, l.biz_reason as motivo, l.state as estado, coalesce(nullif(l.title, '{}'::jsonb), k.title) as title, k.can, k.cannot, k.issuer, k.registry_site as site,
                       k.registry_url as url, k.number_label as label, l.number, l.checked_at as checked, l.next_review as next, l.sort,
-                      l.member_id::text as member, m.display_name as who`;
-const DESDE = `from licenses l join license_kinds k on k.key = l.kind left join business_members m on m.id = l.member_id`;
-const FILAS = `select ${COLS} ${DESDE}`;
-const FILAS_CASA = `select l.issued_by as quien, ${VISTO_LIC_SQL("l")} as visto, ${COLS} ${DESDE}`; // solo el panel del negocio y el equipo
-const FILAS_EQUIPO = `select (select q.id::text from queue_items q where q.queue = 'lic' and q.subject_kind = 'license' and q.subject_id = l.id::text and q.status = 'open') as caso, l.issued_by as quien, ${VISTO_LIC_SQL("l")} as visto, ${COLS} ${DESDE}`;
+                      l.member_id::text as member, m.display_name as who
+                 from licenses l join license_kinds k on k.key = l.kind left join business_members m on m.id = l.member_id`;
 
 export async function licenciasDe(businessId: string): Promise<LicFila[]> {
   return (await db().query<LicFila>(`${FILAS} where l.business_id = $1 and l.member_id is null and l.status <> 'withdrawn' order by l.sort, l.created_at`, [businessId])).rows;
@@ -33,13 +26,9 @@ export async function licenciasDe(businessId: string): Promise<LicFila[]> {
 export async function licenciasEquipo(businessId: string): Promise<LicFila[]> {
   return (await db().query<LicFila>(`${FILAS} where l.business_id = $1 and l.member_id is not null and m.status = 'active' and l.status <> 'withdrawn' order by m.sort, l.sort, l.created_at`, [businessId])).rows;
 }
-/* Las del negocio para su propio panel: con quién la dio. */
-export async function licenciasPanel(businessId: string): Promise<LicFila[]> {
-  return (await db().query<LicFila>(`${FILAS_CASA} where l.business_id = $1 and l.member_id is null and l.status <> 'withdrawn' order by l.sort, l.created_at`, [businessId])).rows;
-}
 /* Todas (negocio y equipo): lo que revisa el Super Admin. */
 export async function licenciasTodas(businessId: string): Promise<LicFila[]> {
-  return (await db().query<LicFila>(`${FILAS_EQUIPO} where l.business_id = $1 and l.status <> 'withdrawn' order by l.member_id nulls first, l.sort, l.created_at`, [businessId])).rows;
+  return (await db().query<LicFila>(`${FILAS} where l.business_id = $1 and l.status <> 'withdrawn' order by l.member_id nulls first, l.sort, l.created_at`, [businessId])).rows;
 }
 
 export async function licenciaPagina(id: string, lang: Lang) {

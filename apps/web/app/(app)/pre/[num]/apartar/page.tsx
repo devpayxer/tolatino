@@ -1,12 +1,12 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { opcionesPieza } from "@/lib/apartados";
 import { ApartarPieza } from "./ApartarPieza";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Apartar la pieza · To'Latino", "Hold the part · To'Latino");
+export const metadata: Metadata = { title: "Apartar la pieza · To'Latino" };
 
 /* C-2a · «Apartar con este»: cuándo pasas por la pieza que respondió un negocio. El precio, los días y las horas salen del servidor
    (opcionesPieza); si la respuesta ya no se puede apartar, se vuelve a la solicitud. */

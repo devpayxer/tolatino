@@ -2,12 +2,13 @@
 
 _Pantallas: **la bienvenida** (`/entrar`, pasos 3–5 = APP-COM-BIENVENIDA), **el perfil de un vecino** (`/comunidad/v/{id}`, APP-COM-VECINO;
 `/comunidad/v/yo` = mi perfil), **Mensajes** (`/comunidad/mensajes`, APP-COM-MENSAJES) y **la conversación** (`/comunidad/mensajes/{id}`,
-APP-COM-CHAT), y **Mi cuenta › Vecinos** (`/cuenta/vecinos`). Teléfono y escritorio. Solo con cuenta; nada de vecinos sale en buscadores. Versión: 23 dic 2026. Audiencia: vecino. Tema: comunidad._
+APP-COM-CHAT), y **Mi cuenta › Vecinos** (`/cuenta/vecinos`). Teléfono y escritorio. Solo con cuenta; nada de vecinos sale en buscadores. Versión: 19
+nov 2026. Audiencia: vecino. Tema: comunidad._
 
 ## Qué hace
 - **La bienvenida (3 pasos, una vez):** la primera vez que entras a la Comunidad (o al crear tu cuenta desde Mi cuenta) haces:
   1. **Tu zona:** tu ciudad (se cambia cada 30 días) y tu zona. En la Comunidad tus publicaciones dicen tu zona, **nunca tu
-     dirección**. «No vivo en *tu ciudad*» guarda tu ciudad para avisarte cuando abramos ahí.
+     dirección**. «No vivo en {ciudad}» guarda tu ciudad para avisarte cuando abramos ahí.
   2. **Lo que te gusta:** categorías de negocios y lo que te interesa de la Comunidad. Se puede saltar.
   3. **El barrio:** las 6 reglas, «Empiezas como Recluta · ya puedes publicar, comentar y votar», vecinos que más ayudan para
      seguir (opcional) y dos casillas: **«Acepto las reglas del barrio»** y **«Tengo 18 años o más»**. Sin las dos no se entra.
@@ -16,7 +17,7 @@ APP-COM-CHAT), y **Mi cuenta › Vecinos** (`/cuenta/vecinos`). Teléfono y escr
 - **18 años o más:** es una **declaración** (sí o no) con su fecha. **Nunca pedimos ni guardamos tu fecha de nacimiento.** Quien dice
   que tiene menos de 18 no entra a la Comunidad ni a los mensajes entre vecinos; puede seguir usando To'Latino para buscar, pedir y
   reservar.
-- **El perfil de un vecino:** foto, nombre (apellido en inicial) y «Le dicen …», rango, presentación, zona y «en *tu ciudad* desde»,
+- **El perfil de un vecino:** foto, nombre (apellido en inicial) y «Le dicen …», rango, presentación, zona y «en {ciudad} desde»,
   «Fundador», y cuántas publicaciones, seguidores y seguidos tiene (cada quien puede ocultar sus cuentas). Botones: **Seguir /
   Siguiendo**, **Mensaje** (solo si te sigue o ya te escribió) y **⌄** (silenciar, bloquear). Abajo, lo que publicó.
 - **Mi perfil:** editar presentación (160 letras), cómo te dicen (20), desde qué año vives aquí y **ocultar mis cuentas**; accesos a
@@ -47,8 +48,8 @@ APP-COM-CHAT), y **Mi cuenta › Vecinos** (`/cuenta/vecinos`). Teléfono y escr
 - **Mi cuenta › Vecinos:** Siguiendo · Seguidores · Bloqueados y silenciados, cada uno con su acción y **Deshacer**.
 
 ## Avisos que llegan (en la campana, sin SMS)
-- «Tienes un seguidor nuevo»: «*Su nombre* te empezó a seguir. Ya le puedes escribir.»
-- «Mensaje de un vecino»: «*Su nombre*: «…»» (uno por tanda: si ya tenías algo sin leer de esa persona, no se repite).
+- «Tienes un seguidor nuevo»: «{nombre} te empezó a seguir. Ya le puedes escribir.»
+- «Mensaje de un vecino»: «{nombre}: «…»» (uno por tanda: si ya tenías algo sin leer de esa persona, no se repite).
 - «Ocultamos tu mensaje»: con el motivo, cuando el equipo oculta un mensaje tuyo reportado.
 - «Ocultamos tu foto»: con el motivo, cuando el equipo quita una foto que mandaste.
 - Si el mensaje es solo una foto, el aviso y la lista dicen «Foto».
@@ -62,7 +63,7 @@ APP-COM-CHAT), y **Mi cuenta › Vecinos** (`/cuenta/vecinos`). Teléfono y escr
 | Dices que tienes menos de 18 | «La Comunidad es para personas de 18 años o más»; no entras. Si te equivocaste, escribes a Ayuda. |
 | Creas tu cuenta desde un pedido o una cita | Terminas en tu nombre y sigues con el pedido; la bienvenida la haces al entrar a la Comunidad. |
 | Abres el perfil de alguien que te bloqueó (o que no existe) | «No encontramos a este vecino» (lo mismo en los dos casos). |
-| Abres el perfil de alguien que bloqueaste | «Bloqueaste a *su nombre*» con **Desbloquear**. |
+| Abres el perfil de alguien que bloqueaste | «Bloqueaste a {nombre}» con **Desbloquear**. |
 | Tus dos cuentas se seguían, o seguían a la misma persona o negocio, y To'Latino las juntó | Ese seguimiento doble deja de contar (queda guardado): sigues una vez, desde esta cuenta, y nadie te cuenta dos veces como seguidor. |
 | Sigues, bloqueas o silencias a tu otra cuenta (la que To'Latino juntó con esta) | «Esa es tu otra cuenta, la que To'Latino juntó con esta: no se sigue.» (o «…: no se bloquea.» / «…: no se silencia.»). Es tu misma persona; no se guarda nada. |
 | Le escribes a alguien que no te sigue | «Solo le escribes a quien te sigue.» y no hay caja para escribir. |
@@ -109,14 +110,14 @@ APP-COM-CHAT), y **Mi cuenta › Vecinos** (`/cuenta/vecinos`). Teléfono y escr
 ### What it does
 - **The welcome (3 steps, once):** the first time you enter the Community (or when you create your account from My account) you do:
   1. **Your area:** your city (can be changed every 30 days) and your area. In the Community your posts show your area, **never your address**. «I don't
-     live in *your city*» saves your city so we can tell you when we open there.
+     live in {city}» saves your city so we can tell you when we open there.
   2. **What you like:** business categories and what interests you in the Community. You can skip it.
   3. **The neighborhood:** the 6 rules, «You start as Recruit · you can already post, comment and vote.», neighbors who help the most to follow (optional)
      and two boxes: **«I accept the neighborhood rules»** and **«I am 18 or older»**. Without both you do not get in.
   At the end: «Founders · #n · Recruit» (or «No. n · Recruit») and the greeting. You receive the **100 welcome coins** (see `monedas-y-cupones.md`).
 - **18 or older:** it is a **declaration** (yes or no) with its date. **We never ask for or save your date of birth.** Whoever says they are under 18 does not
   enter the Community or messages between neighbors; they can keep using To'Latino to search, order and book.
-- **A neighbor's profile:** photo, name (last name as an initial) and «They call me …», rank, intro, area and «in *their city* since», «founder», and how many
+- **A neighbor's profile:** photo, name (last name as an initial) and «They call me …», rank, intro, area and «in {city} since», «founder», and how many
   posts, followers and following they have (each person can hide their counts). Buttons: **Follow / Following**, **Message** (only if they follow you or
   already wrote to you) and **⌄** (mute, block). Below, what they posted.
 - **My profile:** edit your intro (160 characters), what people call you (20), since which year you live here and **hide my counts**; links to Following and
@@ -146,8 +147,8 @@ APP-COM-CHAT), y **Mi cuenta › Vecinos** (`/cuenta/vecinos`). Teléfono y escr
 - **My account › Neighbors:** Following · Followers · Blocked and muted, each with its action and **Undo**.
 
 ### Notices you get (in the bell, no SMS)
-- «You have a new follower»: «*Their name* started following you. You can write to them now.»
-- «Message from a neighbor»: «*Their name*: «…»» (one per batch: if you already had something unread from that person, it is not repeated).
+- «You have a new follower»: «{name} started following you. You can write to them now.»
+- «Message from a neighbor»: «{name}: «…»» (one per batch: if you already had something unread from that person, it is not repeated).
 - «We hid your message»: with the reason, when the team hides a reported message of yours.
 - «We hid your photo»: with the reason, when the team removes a photo you sent.
 - If the message is only a photo, the notice and the list say «Photo».
@@ -161,7 +162,7 @@ APP-COM-CHAT), y **Mi cuenta › Vecinos** (`/cuenta/vecinos`). Teléfono y escr
 | You say you are under 18 | «The Community is for people 18 or older»; you do not get in. If you made a mistake, you write to Help. |
 | You create your account from an order or an appointment | You end on your name and continue with the order; you do the welcome when you enter the Community. |
 | You open the profile of someone who blocked you (or who does not exist) | «We could not find this neighbor» (the same in both cases). |
-| You open the profile of someone you blocked | «You blocked *their name*» with **Unblock**. |
+| You open the profile of someone you blocked | «You blocked {name}» with **Unblock**. |
 | Your two accounts followed each other, or followed the same person or business, and To'Latino merged them | That double follow stops counting (it stays stored): you follow once, from this account, and nobody counts you twice as a follower. |
 | You follow, block or mute your other account (the one To'Latino merged into this one) | «That's your other account, the one To'Latino merged into this one: you can't follow it.» (or «…: you can't block it.» / «…: you can't mute it.»). It is you; nothing is saved. |
 | You write to someone who does not follow you | «You can only message people who follow you.» and there is no box to write in. |

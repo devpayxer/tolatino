@@ -119,7 +119,7 @@ export function SigueAuto({ sigue, es }: { sigue: Sigue[]; es: boolean }) {
   if (!sigue.length) return null;
   return (
     <div data-sigue-auto style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 8 }}>
-      <span style={K}>{E2("PARA EMPEZAR A RECIBIR CLIENTES", "TO START GETTING CUSTOMERS")}{falta.length ? E2(` · ${falta.length === 1 ? "FALTA" : "FALTAN"} ${falta.length}`, ` · ${falta.length} LEFT`) : ""}</span>
+      <span style={K}>{E2("PARA EMPEZAR A RECIBIR CLIENTES", "TO START GETTING CUSTOMERS")}{falta.length ? E2(` · FALTAN ${falta.length}`, ` · ${falta.length} LEFT`) : ""}</span>
       {sigue.map((s) => { const T = SIGUE_T[s.k], t = s.que ? E2(`Te falta un permiso: ${s.que[0]}`, `You need a permit: ${s.que[1]}`) : s.k === "precio" && s.n ? E2(`Pon el precio a tus ${s.n} servicios`, `Set the price of your ${s.n} services`) : E2(T.t[0], T.t[1]); return (
         <div key={s.k} role="link" onClick={() => { window.location.href = s.href; }} {...tec(() => { window.location.href = s.href; })} style={{ ...fila, cursor: "pointer" }}>
           <span style={{ width: 34, height: 34, borderRadius: 11, background: s.ok ? "rgba(0,229,196,.14)" : "var(--tl-paper)", display: "grid", placeItems: "center", flex: "none" }}><Icon name={s.ok ? "check" : "chevronRight"} size={16} /></span>

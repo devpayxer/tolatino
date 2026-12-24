@@ -1,11 +1,11 @@
+import type { Metadata } from "next";
 import { CompuertaApp } from "@/app/_cascara/Compuerta";
 import { MomentoAvisos } from "@/app/_cascara/HojaPermiso";
 import { idioma } from "@/lib/idioma";
 import { anchoInicial } from "@/lib/ancho";
 import { AnchoInicial } from "@/app/_ancho/Ancho";
-import { titulo } from "@/lib/titulo";
 
-export const generateMetadata = titulo("Panel · To'Latino", "Dashboard · To'Latino", { robots: { index: false, follow: false } });
+export const metadata: Metadata = { title: "Panel · To'Latino", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 /* El panel del negocio tiene su propio marco (sin el encabezado del sitio): barra del negocio en el teléfono, menú en

@@ -1,12 +1,12 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { rsvHold } from "@/lib/reservas";
 import { Detalles } from "./Detalles";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Solicitud de mesa · To'Latino", "Table request · To'Latino");
+export const metadata: Metadata = { title: "Solicitud de mesa · To'Latino" };
 
 /* APP-NEG-RESERVA (prototipo rsvDetVals): la mesa retenida 5 minutos, a nombre de quién, ocasión, necesidades, nota y SMS.
    Sin sesión → Entra y vuelve a la pestaña. Sin retención (ya se envió o se eligió otra hora) → vuelve a la pestaña. */

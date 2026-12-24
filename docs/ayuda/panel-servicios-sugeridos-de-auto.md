@@ -1,6 +1,6 @@
 # Sugeridos para tu negocio de Auto · Suggested services for your Auto business
 
-_Pantallas: Panel › Lo que vendes › **Servicios** (arriba, el bloque **SUGERIDOS PARA TU NEGOCIO**) y el detalle de un servicio sugerido. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
+_Pantallas: Panel › Lo que vendes › **Servicios** (arriba, el bloque **SUGERIDOS PARA TU NEGOCIO**) y el detalle de un servicio sugerido. Versión: 21 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 En vez de empezar con la hoja en blanco, tu panel te muestra los servicios que suele hacer cada una de tus especialidades (por ejemplo, cambio de aceite sintético o rotación de llantas). Tú marcas los que haces y **pones tu precio**: To'Latino nunca te sugiere uno.
@@ -8,9 +8,9 @@ En vez de empezar con la hoja en blanco, tu panel te muestra los servicios que s
 - **Por especialidad.** Si tienes más de una, ves una píldora por cada una con cuántos te faltan por agregar (por ejemplo, «Frenos · 8»).
 - **Cada sugerido llega lleno:** nombre en español e inglés, descripción, cómo se cobra, cuánto dura y dónde se hace. Solo falta tu precio.
 - **Ya lo ofreces.** Los que ya agregaste salen apagados con la etiqueta **YA LO OFRECES**; no se repiten.
-- **Se ven cinco** a la vez; **Ver los … sugeridos** abre la lista completa y **Ver menos** la cierra.
+- **Se ven cinco** a la vez; **Ver los {n} sugeridos** abre la lista completa y **Ver menos** la cierra.
 - Cuando ya agregaste todos, el bloque dice «Ya ofreces todos los servicios sugeridos de tu especialidad».
-- La lista depende de las especialidades de tu negocio. Para cambiarlas, escribe a To'Latino: las cambia el equipo.
+- La lista depende de las especialidades de tu negocio. Para cambiarlas, escribe a To'Latino: se cambian desde el Super Admin.
 
 ## Cómo se usa
 1. Entra a Panel › Lo que vendes › **Servicios**.
@@ -41,9 +41,9 @@ Instead of starting with a blank sheet, your panel shows the services each of yo
 - **By specialty.** If you have more than one, you see a pill for each with how many are left to add (for example, “Brakes · 8”).
 - **Each suggestion arrives filled in:** name in Spanish and English, description, how it is charged, how long it takes and where it is done. Only your price is missing.
 - **You already offer it.** The ones you already added show dimmed with the tag **YOU ALREADY OFFER IT**; they are not repeated.
-- **Five show** at a time; **See all … suggestions** opens the full list and **Show less** closes it.
+- **Five show** at a time; **See all {n} suggestions** opens the full list and **Show less** closes it.
 - Once you added them all, the block says “You already offer every suggested service for your specialty”.
-- The list depends on your business's specialties. To change them, write to To'Latino: the team changes them.
+- The list depends on your business's specialties. To change them, write to To'Latino: they are changed from the Super Admin.
 
 ### How to use it
 1. Go to Panel › What you sell › **Services**.

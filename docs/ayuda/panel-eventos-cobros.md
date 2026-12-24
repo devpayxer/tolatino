@@ -1,10 +1,10 @@
 # Panel › Cobros de eventos: se transfiere el lunes, sale a tu banco con el pago del martes · Event payouts: transferred Monday, to your bank with Tuesday's payout
 
 _Pantallas: **Panel › Cobros y plan › Cobros con tarjeta › PAGOS DE EVENTOS · POR FECHA** y **Panel › Eventos › la ficha › DINERO DEL EVENTO**. Solo
-el dueño o quien maneja Cobros. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
+el dueño o quien maneja Cobros. Versión: 11 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
-- Los boletos se cobran **en To'Latino** (no en tu cuenta) y se te **transfieren el lunes después de cada fecha** y salen a tu banco **con el pago del día siguiente, el martes** (los pagos al banco de To'Latino; si Stripe todavía no lo tuviera disponible, con el siguiente pago).
+- Los boletos se cobran **en To'Latino** (no en tu cuenta) y se te **transfieren el lunes después de cada fecha** (Configuración: día de pago) y salen a tu banco **con el pago del día siguiente, el martes** (los pagos al banco de To'Latino; si Stripe todavía no lo tuviera disponible, con el siguiente pago).
   Así, si un evento se cancela, cada comprador siempre recibe el 100 %.
 - Por cada fecha ves: **Bruto** (lo cobrado) − **comisión** de To'Latino (5 % + $1 por boleto) − **devuelto** − **disputas** perdidas − **ajuste
   anterior** (si te devolvimos algo de una fecha ya pagada) = **lo que te llega**. El monto lo calcula To'Latino de lo cobrado y lo devuelto; no
@@ -36,7 +36,7 @@ el dueño o quien maneja Cobros. Versión: 23 dic 2026. Audiencia: negocio. Tema
 ## English
 
 ### What it does
-- Tickets are charged **at To'Latino** (not in your account) and are **transferred to you on the Monday after each date** and go to your bank **with the next day's payout, Tuesday** (To'Latino's bank payouts; if Stripe did not have it available yet, with the next payout). That way,
+- Tickets are charged **at To'Latino** (not in your account) and are **transferred to you on the Monday after each date** (Configuration: payout day) and go to your bank **with the next day's payout, Tuesday** (To'Latino's bank payouts; if Stripe did not have it available yet, with the next payout). That way,
   if an event is canceled, every buyer always receives 100 %.
 - For each date you see: **Gross** (what was charged) − To'Latino's **commission** (5 % + $1 per ticket) − **refunded** − lost **disputes** − **previous
   adjustment** (if we refunded something from a date already paid) = **what reaches you**. The amount is calculated by To'Latino from what was charged and

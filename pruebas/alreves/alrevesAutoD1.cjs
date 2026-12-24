@@ -38,7 +38,7 @@ const casos = [
   [G, VH, 'and u.purged_at is null`, [ids]);\n    const b', '`, [ids]);\n    const b'], // enlaza cuentas purgadas
   [G, BR, '        ["vehiculosRelleno", async () => (await import("./vehiculos")).rellenarVehiculoCitas()],\n', ''], // el barrido sin el relleno
   // (7) El mapa de datos
-  [G, MAPA, '"exporta": "vehiculos_servicios_propios", "fusion": "mover", "set": { "what": "\'{\\"es\\":\\"—\\",\\"en\\":\\"—\\"}\'::jsonb", "note": "null", "removed_at"', '"exporta": "vehiculos_servicios_propios", "fusion": "mover", "set": { "what": "\'{\\"es\\":\\"—\\",\\"en\\":\\"—\\"}\'::jsonb", "removed_at"'], // «Lo hice yo» conserva la nota al borrar la cuenta
+  [G, MAPA, '"note": "null", "removed_at"', '"removed_at"'], // «Lo hice yo» conserva la nota al borrar la cuenta
   [G, MAPA, '"exporta": "vehiculos_recordatorios", ', ''], // los recordatorios no se exportan
   [G, MAPA, '"exporta": "vehiculos_millaje", "fusion": "mover"', '"exporta": "vehiculos_millaje", "fusion": "no"'], // el odómetro no se mueve al fusionar
   // (8) Revisión de D: la corrección del dueño, el orden de los candados y la 0503

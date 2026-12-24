@@ -1,7 +1,7 @@
 # Notificaciones · Notifications
 
 _Pantallas: la campana del encabezado, `/avisos` (APP-NOTIF, la bandeja), Mi cuenta › Avisos (qué llega por teléfono) y Super Admin › Notificaciones
-(ADM-NOTIF). Versión: 23 dic 2026. Audiencia: vecino. Tema: cuenta._
+(ADM-NOTIF). Versión: 18 dic 2026. Audiencia: vecino. Tema: cuenta._
 
 ## Qué hace
 - Cuando pasa algo con lo tuyo, To'Latino te avisa: **el negocio aceptó o no tu pedido, está listo, va en camino; confirmó
@@ -26,13 +26,13 @@ _Pantallas: la campana del encabezado, `/avisos` (APP-NOTIF, la bandeja), Mi cue
   nuevo.
 - **Al teléfono:** los comentarios, respuestas y menciones pueden llegarte como aviso push (si encendiste «Avisos en este teléfono»). Los
   **Me gusta nunca te mandan un push por cada uno**: solo el primero de cada publicación o comentario; los demás se suman en la campana. Y hay
-  un **tope por hora** de avisos de la Comunidad al teléfono (hoy 8): pasado, llegan solo a la campana.
+  un **tope por hora** de avisos de la Comunidad al teléfono (8 de fábrica, en Configuración): pasado, llegan solo a la campana.
 - **Nunca** te avisamos de algo tuyo, de alguien con quien hay un bloqueo o un silencio (en cualquier sentido) ni de algo oculto o borrado.
   Si algo se oculta después, su aviso deja de verse y de contar.
 - En **Mi cuenta › Avisos › Comunidad** apagas cada tipo: **Comentarios en lo que publicas**, **Respuestas y menciones**, **Me gusta y
   votos**, **Lo demás de la Comunidad** («Me sirvió», seguidores nuevos, encuestas cerradas y tu rango) y **Mensajes de vecinos**: apagados,
   **no llegan** a la campana. **Avisos de la Comunidad al teléfono** apagado: siguen llegando a la campana, nunca al teléfono. **Un resumen al día en vez
-  de cada aviso**: lo de la Comunidad se guarda y llega **uno** a la hora fijada (7 PM de tu ciudad de fábrica), p. ej. «Hoy en la
+  de cada aviso**: lo de la Comunidad se guarda y llega **uno** a la hora de Configuración (7 PM de tu ciudad de fábrica), p. ej. «Hoy en la
   Comunidad: 3 respuestas y 1 seguidor nuevo.» Una vez al día. Lo de alguien con quien hay un bloqueo no se cuenta.
 - Lo de moderación (ocultamos, sanción, apelación) y las monedas **siempre llegan**. Nada de la Comunidad va con SMS.
 
@@ -44,16 +44,16 @@ _Pantallas: la campana del encabezado, `/avisos` (APP-NOTIF, la bandeja), Mi cue
 | Un pedido no aceptado o la respuesta a tu ayuda | No tienen interruptor: llegan siempre. |
 | El negocio recibe un pedido nuevo de noche | Le llega igual: solo recibe pedidos mientras está abierto. |
 | Encendiste «Novedades de To'Latino» en Mi cuenta › Avisos | Te llegan las campañas de To'Latino de tu ciudad: nunca de 10 PM a 7 AM y con tope por semana. Apagado de fábrica. Por ahora no llegan por mensaje de texto (la fila dice «SIN SMS»): en la campana, por push y por correo. Más en «Mensajes de texto de promoción». |
+| Sandbox (pruebas) | Ningún mensaje de texto sale: queda «en modo pruebas» y se ve en Super Admin › Notificaciones › Envíos. |
 | Sin proveedor de mensajes | Queda «sin proveedor» en Envíos; la bandeja funciona igual. |
 | Tres vecinos comentan tu publicación antes de que la veas | Un solo aviso: «Ana y 2 más comentaron tu publicación». Lleva al último comentario. |
 | Veinte Me gusta a tu publicación | Un solo aviso que se pone al día; un solo push (el primero), nunca uno por cada Me gusta. |
-| Muchos avisos de la Comunidad en una hora | Pasado el tope por hora (lo fija To'Latino), llegan a la campana y no al teléfono. |
+| Muchos avisos de la Comunidad en una hora | Pasado el tope por hora (Configuración › Comunidad), llegan a la campana y no al teléfono. |
 | Alguien con quien hay un bloqueo comenta o le da Me gusta | No te llega nada; lo suyo que ya estaba deja de verse. |
 | Ocultamos el comentario que provocó un aviso | El aviso deja de verse y de contar en la campana. |
 | No diste permiso de avisos en este teléfono | Todo llega a la campana; ningún push. |
 
 ## Super Admin › Notificaciones
-<!-- solo-equipo -->
 - **Cifras de 24 h:** avisos, mensajes enviados, frenados (por los avisos de la persona o el silencio) y con problema.
 - **Plantillas:** cada evento con su texto en español y en inglés. **Editar** pide el motivo (queda en la auditoría) y solo
   deja usar las variables que la plantilla ya tenía (`{negocio}`, `{num}`…); 160 letras si sale como mensaje de texto.
@@ -69,15 +69,16 @@ era de noche (horas de silencio).
 
 ## Eventos
 - **Mi cuenta › Avisos › EVENTOS:** **Boletos y cambios** (avisos del organizador, cambio de programa, tu RSVP, la transferencia que recibieron,
-  el turno de la lista de espera que venció), **Recordatorios** («Mañana: …» y «¡Es hoy!», desde la hora fijada, 10 AM de fábrica) y
+  el turno de la lista de espera que venció), **Recordatorios** («Mañana: …» y «¡Es hoy!», desde la hora de Configuración, 10 AM de fábrica) y
   **Eventos que guardas** (un día antes). Apagado = no llega ni a la campana.
 - **Siempre te llega** (no tiene interruptor): tu boleto comprado, devuelto o anulado, el QR nuevo, el boleto que te mandan, una cortesía, el
   lugar de la lista de espera, la devolución total, la propuesta y la confirmación de un evento privado; la **cancelación** y el **cambio de
   fecha u hora** salen también de noche.
 - Por SMS solo lo crítico: cancelación, cambio de fecha u hora, el boleto que te mandan, una cortesía, el lugar de la lista de espera, la
   invitación a la puerta y la propuesta y la confirmación de un evento privado.
-- **Al negocio:** «Tu evento casi se agota» (vendió el 90 % de una fecha; una vez por fecha) y «To'Latino ajustó tu evento» (cupo
+- **Al negocio:** «Tu evento casi se agota» (vendió el 90 % de una fecha, Configuración; una vez por fecha) y «To'Latino ajustó tu evento» (cupo
   o venta extendida, con el motivo).
+- **Super Admin › Notificaciones › Solo Eventos:** las plantillas de Eventos con su interruptor (SE APAGA EN …).
 
 **English:** **My account › Notifications › EVENTS** has **Tickets and changes**, **Reminders** (the day before and «It's today!», from the
 configured hour) and **Events you save**. Turning them off means they don't arrive. Critical ones always arrive (your ticket, a ticket sent to
@@ -89,10 +90,14 @@ En **Mi cuenta › Avisos › Soporte**: lo de tus casos **siempre te llega** y 
 equipo, cuando queda resuelto y cuando El Compa te pasa con una persona (también el caso de tu negocio). Llega a la campana (sin SMS). Ahí mismo
 dice el horario del equipo («El equipo atiende lunes a viernes, de 9 AM a 6 PM», según lo que tenga To'Latino configurado).
 
+En **Super Admin › Notificaciones**, el chip **Solo Soporte y El Compa** muestra esas plantillas (grupo **SOPORTE · LO DEL CASO SIEMPRE LLEGA**),
+las del equipo (tope de El Compa, caso fuera de plazo) y las del negocio (respuestas automáticas), cada una en español e inglés y editable con
+motivo. En **Reglas**: «Soporte: lo del caso siempre llega».
+
 ## Avisos nuevos y cómo llega el mensaje de texto
 - **Avisos nuevos:** «Tu pedido va tarde» (si pasa su hora de listo), «Tu pedido llegó» (con entrega), «Hoy tienes mesa» (el día de tu reservación, si
-  pediste el SMS al reservar), el resultado de la foto que reportaste, «*El negocio* ya está en To'Latino» (el negocio que recomendaste publicó su página),
-  «Ya hay *lo que buscaste*» (cuando un negocio nuevo coincide con «Avísame cuando haya»), «To'Latino abrió en *tu ciudad*» (si estabas en la lista de
+  pediste el SMS al reservar), el resultado de la foto que reportaste, «{negocio} ya está en To'Latino» (el negocio que recomendaste publicó su página),
+  «Ya hay {lo que buscaste}» (cuando un negocio nuevo coincide con «Avísame cuando haya»), «To'Latino abrió en {ciudad}» (si estabas en la lista de
   espera: un solo mensaje, el día que abre) y «Tu número de To'Latino cambió» (al número viejo, por si no fuiste tú).
 - **Al negocio:** la decisión del sello (aprobado, falta un dato o no aprobado, con el motivo), «Quedan pocos» (Menú › Inventario: cuando quedan 2, 3 o
   5), una reseña nueva, su semana (los lunes: visitas, pedidos y reseñas) y los días 20 y último de la prueba Pro (a las 10 AM).
@@ -106,22 +111,9 @@ dice el horario del equipo («El equipo atiende lunes a viernes, de 9 AM a 6 PM�
 
 | Caso | Qué pasa |
 |---|---|
-| El SMS no llegó al primer intento | To'Latino lo reintenta solo (hasta 3 veces). |
+| El SMS no llegó al primer intento | To'Latino lo reintenta solo (hasta 3 veces). En Super Admin › Notificaciones › SMS y WhatsApp se ve cada intento. |
 | Muchos números escriben a la vez al número de To'Latino | Pasado el tope por minuto, no se contesta en ese minuto (protege de números falsos). STOP siempre se respeta. |
 | Reservaste sin «Avísame por SMS» | Los avisos de tu reservación llegan a la campana y por push, sin SMS. |
-
-## Más para el equipo
-<!-- solo-equipo -->
-- **Super Admin › Notificaciones › Solo Eventos:** las plantillas de Eventos con su interruptor (SE APAGA EN …).
-- En Super Admin › Notificaciones › SMS y WhatsApp se ve cada intento de un SMS.
-
-En **Super Admin › Notificaciones**, el chip **Solo Soporte y El Compa** muestra esas plantillas (grupo **SOPORTE · LO DEL CASO SIEMPRE LLEGA**),
-las del equipo (tope de El Compa, caso fuera de plazo) y las del negocio (respuestas automáticas), cada una en español e inglés y editable con
-motivo. En **Reglas**: «Soporte: lo del caso siempre llega».
-
-| Caso | Qué pasa |
-|---|---|
-| Sandbox (pruebas) | Ningún mensaje de texto sale: queda «en modo pruebas» y se ve en Super Admin › Notificaciones › Envíos. |
 
 ## English
 
@@ -147,13 +139,13 @@ motivo. En **Reglas**: «Soporte: lo del caso siempre llega».
   notice.
 - **On your phone:** comments, replies and mentions can reach you as a push notification (if you turned on "Notifications on this phone").
   **Likes never send one push each**: only the first one for each post or comment; the rest add up in the bell. There is also an **hourly
-  limit** on Community phone notifications (8 by default): past it, they reach the bell only.
+  limit** on Community phone notifications (8 by default, in Configuration): past it, they reach the bell only.
 - We **never** notify you about something of your own, from someone you have a block or a mute with (either way) or about something hidden or
   deleted. If something is hidden later, its notice stops showing and counting.
 - In **My account › Notifications › Community** you turn each type off: **Comments on your posts**, **Replies and mentions**, **Likes and
   votes**, **Everything else in the Community** ("Helped me," new followers, closed polls and your rank) and **Messages from neighbors**: when
   off, **they do not reach** the bell. **Community notifications on your phone** off: they keep reaching the bell, never your phone. **One summary a day
-  instead of each notice**: Community items are saved and **one** arrives at the set hour (7 PM your city's time by default), e.g.
+  instead of each notice**: Community items are saved and **one** arrives at the hour in Configuration (7 PM your city's time by default), e.g.
   "Today in Community: 3 replies and 1 new follower." Once a day. Anything from someone you have a block with is not counted.
 - Moderation items (we hid, sanction, appeal) and coins **always arrive**. Nothing from Community goes by SMS.
 
@@ -165,16 +157,16 @@ motivo. En **Reglas**: «Soporte: lo del caso siempre llega».
 | An order that was not accepted, or the reply to your help request | They have no switch: they always arrive. |
 | The business receives a new order at night | It arrives anyway: it only receives orders while open. |
 | You turned on "To'Latino updates" in My account › Notifications | You get To'Latino campaigns for your city: never from 10 PM to 7 AM and with a weekly cap. Off by default. For now they do not come by text message (the row says «NO TEXTS»): in the bell, by push and by email. More in «Promotional text messages». |
+| Sandbox (testing) | No text message goes out: it stays "in test mode" and shows in Super Admin › Notifications › Sends. |
 | No message provider | It stays "no provider" in Sends; the inbox works the same. |
 | Three neighbors comment on your post before you see it | One notice: "Ana and 2 others commented on your post." It takes you to the latest comment. |
 | Twenty likes on your post | One notice that keeps updating; one push (the first), never one per like. |
-| Many Community notices in one hour | Past the hourly limit (set by To'Latino), they reach the bell, not your phone. |
+| Many Community notices in one hour | Past the hourly limit (Configuration › Community), they reach the bell, not your phone. |
 | Someone you have a block with comments or likes | Nothing reaches you; what they had sent stops showing. |
 | We hid the comment that triggered a notice | The notice stops showing and counting in the bell. |
 | You did not allow notifications on this phone | Everything reaches the bell; no push. |
 
 ### Super Admin › Notifications
-<!-- solo-equipo -->
 - **24-hour numbers:** notices, messages sent, held back (by the person's notice settings or quiet hours) and with a problem.
 - **Templates:** each event with its text in Spanish and English. **Edit** asks for the reason (it goes in the audit log) and only lets you use
   the variables the template already had (`{negocio}`, `{num}`…); 160 characters if it goes out as a text message. **Test on my phone** sends you
@@ -189,25 +181,30 @@ it was at night (quiet hours).
 
 ### Events
 - **My account › Notifications › EVENTS:** **Tickets and changes** (notices from the organizer, a change of program, your RSVP, the transfer they
-  received, the waitlist turn that expired), **Reminders** ("Tomorrow: …" and "It's today!", from the set hour, 10 AM by default) and
+  received, the waitlist turn that expired), **Reminders** ("Tomorrow: …" and "It's today!", from the hour in Configuration, 10 AM by default) and
   **Events you save** (one day before). Off = it does not arrive, not even in the bell.
 - **It always reaches you** (no switch): your ticket bought, refunded or voided, the new QR, the ticket sent to you, a comp, your waitlist spot,
   the full refund, the proposal and the confirmation of a private event; the **cancellation** and the **change of date or time** also go out at night.
 - By SMS only the critical ones: cancellation, change of date or time, the ticket sent to you, a comp, the waitlist spot, the door invitation and
   the proposal and confirmation of a private event.
-- **To the business:** "Your event is almost sold out" (it sold 90 % of a date; once per date) and "To'Latino adjusted your event"
+- **To the business:** "Your event is almost sold out" (it sold 90 % of a date, Configuration; once per date) and "To'Latino adjusted your event"
   (capacity or extended sale, with the reason).
+- **Super Admin › Notifications › Events only:** the Events templates with their switch (TURNED OFF IN …).
 
 ### Support
 In **My account › Notifications › Support**: what is about your cases **always reaches you** and has no switch — when we receive your case, when the
 team replies to you, when it is resolved and when El Compa passes you to a person (also your business's case). It arrives in the bell (no SMS).
 Right there it states the team's hours ("The team is available Monday to Friday, 9 AM to 6 PM," according to what To'Latino has configured).
 
+In **Super Admin › Notifications**, the **Support and El Compa only** chip shows those templates (group **SUPPORT · CASE UPDATES ALWAYS ARRIVE**),
+the team's (El Compa cap, case past its deadline) and the business's (automatic replies), each one in Spanish and English and editable with a
+reason. In **Rules**: "Support: case updates always arrive."
+
 ### New notices and how the text message arrives
 - **New notices:** "Your order is running late" (if it passes its ready time), "Your order arrived" (with delivery), "You have a table today" (the
-  day of your reservation, if you asked for the SMS when booking), the result of the photo you reported, "*the business* is now on To'Latino" (the
-  business you recommended published its page), "*what you searched for* is now available" (when a new business matches "Let me know when
-  there is"), "To'Latino opened in *your city*" (if you were on the waitlist: a single message, the day it opens) and "Your To'Latino number changed"
+  day of your reservation, if you asked for the SMS when booking), the result of the photo you reported, "{business} is now on To'Latino" (the
+  business you recommended published its page), "{what you searched for} is now available" (when a new business matches "Let me know when
+  there is"), "To'Latino opened in {city}" (if you were on the waitlist: a single message, the day it opens) and "Your To'Latino number changed"
   (to the old number, in case it was not you).
 - **To the business:** the seal decision (approved, one detail missing or not approved, with the reason), "Running low" (Menu › Inventory: when 2, 3
   or 5 are left), a new review, their week (on Mondays: visits, orders and reviews) and days 20 and the last day of the Pro trial (at 10 AM).
@@ -221,19 +218,6 @@ Right there it states the team's hours ("The team is available Monday to Friday,
 
 | Case | What happens |
 |---|---|
-| The SMS did not arrive on the first attempt | To'Latino retries by itself (up to 3 times). |
+| The SMS did not arrive on the first attempt | To'Latino retries by itself (up to 3 times). In Super Admin › Notifications › SMS and WhatsApp each attempt is visible. |
 | Many numbers write to To'Latino's number at once | Past the per-minute cap, there is no reply in that minute (it protects against fake numbers). STOP is always respected. |
 | You booked without "Text me" | The notices for your reservation arrive in the bell and by push, without SMS. |
-
-### More for the team
-<!-- solo-equipo -->
-- **Super Admin › Notifications › Events only:** the Events templates with their switch (TURNED OFF IN …).
-- In Super Admin › Notifications › SMS and WhatsApp each attempt of a text is visible.
-
-In **Super Admin › Notifications**, the **Support and El Compa only** chip shows those templates (group **SUPPORT · CASE UPDATES ALWAYS ARRIVE**),
-the team's (El Compa cap, case past its deadline) and the business's (automatic replies), each one in Spanish and English and editable with a
-reason. In **Rules**: "Support: case updates always arrive."
-
-| Case | What happens |
-|---|---|
-| Sandbox (testing) | No text message goes out: it stays "in test mode" and shows in Super Admin › Notifications › Sends. |

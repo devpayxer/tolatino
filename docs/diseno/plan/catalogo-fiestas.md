@@ -1194,7 +1194,7 @@ Dudas para el fundador:
 **Datos del negocio:** autorizaciones pa, seguro, bilingue, habla espanol, trae equipo, zona millas, eventos por dia, anticipacion dias
 **Quien atiende:** Maestro de ceremonias / Master of ceremonies
 _Pedir la fecha porque el MC trabaja el día del evento; se pide cotización para programas largos o a tu medida._
-**Sensible:** Menores: si hay niños en el evento, solo se pide el rango de edades y cuántos son, nunca nombre completo, foto, escuela ni edad exacta; antecedentes_menores es distintivo declarado, no requisito legal.
+**Sensible:** Menores: si hay niños en el evento, solo se pide el rango de edades y cuántos son, nunca nombre completo, foto, escuela ni edad exacta; autorizaciones_pa es distintivo declarado, no requisito legal.
 
 | # | Servicio | In English | Qué es | Cobro · min | Elige, pregunta y marcas |
 |---|---|---|---|---|---|
@@ -1218,7 +1218,7 @@ _Pedir la fecha porque el MC trabaja el día del evento; se pide cotización par
 **Datos del negocio:** autorizaciones pa, seguro, zona millas, eventos por dia, anticipacion dias, habla espanol
 **Quien atiende:** Payaso / Clown
 _Pedir la fecha porque el show es en un día y hora; la cotización sirve para shows con más de un artista._
-**Sensible:** Menores: pide solo rango de edades y cuántos niños, nunca nombre completo, foto, escuela ni edad exacta; antecedentes_menores es distintivo declarado, no requisito legal.
+**Sensible:** Menores: pide solo rango de edades y cuántos niños, nunca nombre completo, foto, escuela ni edad exacta; autorizaciones_pa es distintivo declarado, no requisito legal.
 
 | # | Servicio | In English | Qué es | Cobro · min | Elige, pregunta y marcas |
 |---|---|---|---|---|---|
@@ -1241,7 +1241,7 @@ _Pedir la fecha porque el show es en un día y hora; la cotización sirve para s
 **Datos del negocio:** autorizaciones pa, seguro, zona millas, eventos por dia, anticipacion dias, habla espanol
 **Quien atiende:** Animador de personaje / Character performer
 _Pedir la fecha porque el personaje llega en un día y hora; los nombres son genéricos para no usar marcas registradas._
-**Sensible:** Menores: pide solo rango de edades y cuántos niños, nunca nombre completo, foto, escuela ni edad exacta; antecedentes_menores es distintivo declarado, no requisito legal. Ningún nombre de personaje con marca registrada: se ofrecen personajes genéricos (princesa, superhéroe, botarga).
+**Sensible:** Menores: pide solo rango de edades y cuántos niños, nunca nombre completo, foto, escuela ni edad exacta; autorizaciones_pa es distintivo declarado, no requisito legal. Ningún nombre de personaje con marca registrada: se ofrecen personajes genéricos (princesa, superhéroe, botarga).
 
 | # | Servicio | In English | Qué es | Cobro · min | Elige, pregunta y marcas |
 |---|---|---|---|---|---|
@@ -1267,7 +1267,7 @@ Dudas para el fundador:
 **Datos del negocio:** autorizaciones pa, seguro, zona millas, eventos por dia, anticipacion dias, habla espanol
 **Quien atiende:** Pintacaritas / Face painter
 _Pedir la fecha porque el artista va a la fiesta por horas; el cobro por niño sirve cuando solo quieren caritas._
-**Sensible:** Menores: pide solo rango de edades y cuántos niños, nunca nombre completo, foto, escuela ni edad exacta; antecedentes_menores es distintivo declarado, no requisito legal. Sin preguntas de salud ni promesas sobre la piel.
+**Sensible:** Menores: pide solo rango de edades y cuántos niños, nunca nombre completo, foto, escuela ni edad exacta; autorizaciones_pa es distintivo declarado, no requisito legal. Sin preguntas de salud ni promesas sobre la piel.
 
 | # | Servicio | In English | Qué es | Cobro · min | Elige, pregunta y marcas |
 |---|---|---|---|---|---|
@@ -1291,7 +1291,7 @@ _Pedir la fecha porque el artista va a la fiesta por horas; el cobro por niño s
 **Datos del negocio:** autorizaciones pa, seguro, zona millas, eventos por dia, anticipacion dias, habla espanol
 **Quien atiende:** Mago / Magician
 _Pedir la fecha porque el show es en un día y hora; el espacio libre es dato clave del show y la edad es opcional porque también hay shows para adultos._
-**Sensible:** Menores: pide solo rango de edades y cuántos niños, nunca nombre completo, foto, escuela ni edad exacta; antecedentes_menores es distintivo declarado, no requisito legal.
+**Sensible:** Menores: pide solo rango de edades y cuántos niños, nunca nombre completo, foto, escuela ni edad exacta; autorizaciones_pa es distintivo declarado, no requisito legal.
 
 | # | Servicio | In English | Qué es | Cobro · min | Elige, pregunta y marcas |
 |---|---|---|---|---|---|
@@ -1315,7 +1315,7 @@ _Pedir la fecha porque el show es en un día y hora; el espacio libre es dato cl
 **Datos del negocio:** autorizaciones pa, seguro, bilingue, habla espanol, trae equipo, zona millas, eventos por dia, anticipacion dias
 **Quien atiende:** Bailarín / Dancer
 _Pedir la fecha porque los bailarines van al evento; la hora loca es música, disfraces y accesorios, sin bebidas._
-**Sensible:** La hora loca no sirve ni reparte bebidas con alcohol; si hay niños en el evento, el negocio ajusta el contenido. Menores: si hay niños en el evento, solo se pide el rango de edades y cuántos son, nunca nombre completo, foto, escuela ni edad exacta; antecedentes_menores es distintivo declarado, no requisito legal.
+**Sensible:** La hora loca no sirve ni reparte bebidas con alcohol; si hay niños en el evento, el negocio ajusta el contenido. Menores: si hay niños en el evento, solo se pide el rango de edades y cuántos son, nunca nombre completo, foto, escuela ni edad exacta; autorizaciones_pa es distintivo declarado, no requisito legal.
 
 | # | Servicio | In English | Qué es | Cobro · min | Elige, pregunta y marcas |
 |---|---|---|---|---|---|
@@ -1342,7 +1342,7 @@ Dudas para el fundador:
 **Datos del negocio:** autorizaciones pa, seguro, zona millas, eventos por dia, anticipacion dias, habla espanol
 **Quien atiende:** Animador infantil / Kids entertainer
 _Pedir la fecha porque la animación es por horas en un día; ayuda a combinar juegos y shows según las edades._
-**Sensible:** Menores: pide solo rango de edades y cuántos niños, nunca nombre completo, foto, escuela ni edad exacta; antecedentes_menores es distintivo declarado, no requisito legal.
+**Sensible:** Menores: pide solo rango de edades y cuántos niños, nunca nombre completo, foto, escuela ni edad exacta; autorizaciones_pa es distintivo declarado, no requisito legal.
 
 | # | Servicio | In English | Qué es | Cobro · min | Elige, pregunta y marcas |
 |---|---|---|---|---|---|
@@ -1518,7 +1518,7 @@ Dudas para el fundador:
 **Datos del negocio:** autorizaciones pa, ensayos, habla espanol, anticipacion dias, zona millas, eventos por dia
 **Quien atiende:** Coreógrafo / Choreographer
 _Cotizar porque la corte y los ensayos cambian en cada quince; la primera cita de coreografía es gratis._
-**Sensible:** Menores: solo se pide el rango de edades y cuántos son, nunca nombre completo, foto, escuela ni edad exacta; antecedentes_menores es distintivo declarado.
+**Sensible:** Menores: solo se pide el rango de edades y cuántos son, nunca nombre completo, foto, escuela ni edad exacta; autorizaciones_pa es distintivo declarado.
 
 | # | Servicio | In English | Qué es | Cobro · min | Elige, pregunta y marcas |
 |---|---|---|---|---|---|
@@ -1581,7 +1581,7 @@ Dudas para el fundador:
 
 - Abrir el motor de catálogo a Fiestas: hoy `subcategory_profiles` y `service_templates` solo tienen Auto, el check de `family` está cerrado a las familias de Auto y `FAMILIAS` de catalogo-sub.ts es fijo de Auto. Hacen falta las 10 familias de Fiestas, la fuente packages/db/catalogo/fiesta.json y KINDS.fiesta con las 6 formas de KINDS_FIESTA.
 - El check de `ask` solo admite claves de vehículo y el de `attrs` no admite h, cap ni mont, que usa limpiarFiesta. Hace falta el vocabulario de pide de Fiestas (fecha, invitados, lugar, superficie, espacio, edades, confirma_21…) y que una plantilla pueda llevar horas, invitados máximos y montaje.
-- Nuevas claves de licencia para Fiestas que hoy no existen: licencia_licor (con el estado como dato), permiso_pirotecnia, certificado_dron_faa, licencia_transporte_pasajeros y las autorizaciones del estado como declaración. Las tres de la migración 0070 son sellos y no bloquean.
+- Nuevas claves de licencia para Fiestas que hoy no existen: licencia_plcb (para Fiestas), permiso_pirotecnia, faa_107, puc y autorizaciones_pa como declaración. Las tres de la migración 0070 son sellos y no bloquean.
 - Flujo M del bloque 5 «Pedir a hasta 3»: el mismo evento (fecha, invitados, presupuesto) a hasta 3 proveedores, para comparar los totales por escrito. Hoy cotiza va a un solo negocio.
 - Flujo M del bloque 5 «A domicilio con zona y dirección»: renta con entrega, montaje y recogida en la dirección del evento, con cargo por zona, depósito por daños y recogida. Hoy rentas.ts solo deja recoger en el local, y el servicio con montaje no tiene cargo por zona.
 - Que el tipo deducido del nombre pase al perfil: hoy el tipo existe solo en la semilla y en el onboarding (renta, lugar o serv), y la app no tiene ningún mapa de subcategoría a tipo para Fiestas.
@@ -1608,7 +1608,7 @@ La columna «Comparar con» es la propuesta de con quién medirse; cada pantalla
 - Dinero: el depósito, la cancelación y la zona son del negocio, no del servicio. Ningún sugerido promete «fecha asegurada», «sin depósito» ni «reembolso garantizado», y un cotiza nunca dice «precio final». Lo que no está escrito en el paquete no está incluido.
 - Inflables y juegos (18, 19): el registro pa_inflables se muestra como sello y se pide un adulto presente. El cliente da la superficie y el espacio antes de pedir. La descripción nunca dice «seguro» ni «certificado». Falta verificar con el Departamento de Agricultura si cada unidad necesita inspección anual.
 - Alcohol (25, 27, y 26 si sirve): la lista solo tiene servicio (bartender por hora, barra sin alcohol, montaje, hielo). Las barras que incluyen el licor se quedan en Comida 52, que exige licencia PLCB verificada. Se confirma que quienes beben tienen 21 o más, sin pedir la edad ni un ID, y nunca va en eventos con boletos.
-- Menores (05, 40 a 46, 53, 18, 19): antecedentes_menores es un distintivo declarado, no un requisito: la ley se dirige a programas y escuelas, y su alcance en fiestas privadas no está confirmado. Solo se pide el rango de edades y cuántos niños son. No se usan nombres de personajes con marca registrada.
+- Menores (05, 40 a 46, 53, 18, 19): autorizaciones_pa es un distintivo declarado, no un requisito: la ley se dirige a programas y escuelas, y su alcance en fiestas privadas no está confirmado. Solo se pide el rango de edades y cuántos niños son. No se usan nombres de personajes con marca registrada.
 - Licencias sin verificar: la pirotecnia necesita permiso del municipio, el dron el certificado FAA y la limosina o el party bus el certificado de la PUC. Las tres claves no existen en la base y se escribieron de memoria. La lista entera espera al abogado (LAUNCH, 9s, A-42).
 - Datos personales: no se pide ni se guarda la religión del cliente ni sus documentos sacramentales (55), ni medidas o fotos del cuerpo (54). La cabina de fotos no pide teléfono ni correo, y no se publican fotos de eventos con menores sin permiso.
 

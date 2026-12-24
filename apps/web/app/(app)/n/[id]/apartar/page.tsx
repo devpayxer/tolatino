@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -6,10 +7,9 @@ import { misTarjetas, modoDeNegocio } from "@/lib/cobros";
 import { Apartar } from "./Apartar";
 import { llave } from "@/lib/llaves-proveedores";
 import { db } from "@/lib/db";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Tu apartado · To'Latino", "Your hold · To'Latino");
+export const metadata: Metadata = { title: "Tu apartado · To'Latino" };
 
 /* APP-NEG-TIENDA-APARTADO: lo que apartaste en la Tienda de la ficha (el carrito vive en el teléfono), cuándo pasas y
    revisar y enviar. Los días y horas salen del horario de la tienda (el servidor decide). Enviar pide cuenta. */

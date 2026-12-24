@@ -1280,7 +1280,7 @@
   const STATS = { 'boutique-yaritza': { ver: 140, orders: 120, caja: 99, hay: 95, talla: 94, apa: 98, dev: 93, trato: 97 }, 'muebleria-la-familia': { ver: 100, orders: 90, caja: 97, hay: 92, talla: 96, apa: 96, dev: 84, trato: 93 } };
   window.TLTienda = { B, SUBS, TOP, SUBG, ROWS, NEED, WHO, LBL, inSub, SUBPH: PH, GROUPS, QL, SVC, OPTS, STAFF, ABOUT, RV, STATS, QUICK: ['apartado', 'layaway', 'envio'], QUICK5: [['open', 'clock'], ['apartado', 'bag'], ['layaway', 'card'], ['envio', 'truck'], ['domingo', 'calendar']],
     title: ['Tiendas', 'Shops & Stores'], hero: 8387807, searchPh: ['Ropa, tenis, muebles, celulares…', 'Clothes, sneakers, furniture, phones…'], statsK: ['APARTAN 48 H', '48 H HOLD'], statsTag: 'apartado', crav: ['Qué buscas', 'What you need'], mapL: ['tiendas en el mapa', 'stores on the map'],
-    line: ['Pagas en la caja. La tienda suma el impuesto si el artículo lo lleva.', 'Pay at the register. The store adds tax if the item is taxable.'],
+    line: ['El precio que ves es el que pagas en la caja.', 'The price you see is what you pay at the register.'],
     lineSub: ['Cada tienda publica precio y existencia al día. Apartar no cobra nada; te lo guardan 48 horas.', 'Each store posts current prices and stock. Holding costs nothing; they keep it 48 hours.'] };
 })();
 

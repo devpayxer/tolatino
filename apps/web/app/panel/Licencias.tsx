@@ -7,7 +7,7 @@
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { ESTADO_LICENCIA_ALCOHOL } from "@/lib/alcohol-comun";
 import { estadoNombre } from "@/lib/estados";
-import { motivoLic, QUIEN_MAX, RENUEVA_DIAS } from "@/lib/licencias-comun";
+import { LIC_MOTIVO, RENUEVA_DIAS } from "@/lib/licencias-comun";
 import { LIC_LEGAL, NO_HAGO } from "@/lib/no-hago";
 import type { LicOpcion, PermisoNeg } from "@/lib/permisos-negocio";
 import { licenciaAgregar, licenciaNumero, licenciaQuitar, licenciaRenovada, noHago } from "./acciones";
@@ -19,11 +19,7 @@ const VERDE = { tone: "signal", ibg: "rgba(0,229,196,.14)", ifg: "var(--tl-open-
 const limpio = (v: string) => v.replace(/[^A-Za-z0-9 #./-]/g, "").slice(0, 40);
 const bi = (c: Ctx, x: Bi) => (c.es ? x.es : x.en || x.es);
 const dia = (c: Ctx, iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString(c.es ? "es-US" : "en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).replace(/\./g, "");
-const motivoL = (c: Ctx, m: string | null, local = false) => { const x = m ? motivoLic(m, local) : null; return x ? bi(c, x) : null; };
-/* Permisos de comida (0690) · La que da una autoridad local: quién te la dio (el servidor lo exige y lo revisa) y la ayuda del número, sin prometer un registro oficial. */
-const quienTxt = (v: string) => v.replace(/[\p{Cc}\p{Cf}]/gu, "").slice(0, QUIEN_MAX);
-const campoQuien = (c: Ctx, k: string, val: string, onChange: (v: string) => void): Bloque => ({ type: "field", k, val, max: QUIEN_MAX, ph: c.E2("Ej.: la ciudad o el departamento de salud de tu condado", "E.g.: the city or your county health department"), onChange, help: c.E2("El equipo la comprueba con quien te la dio. Vale en el estado que la dio.", "The team checks it with whoever issued it. It counts in the state that issued it.") });
-const ayudaNum = (c: Ctx, local: boolean) => local ? c.E2("Con el número y quién te la dio, el equipo la comprueba.", "With the number and who issued it, the team checks it.") : c.E2("Con el número, el equipo la busca en el registro oficial.", "With the number, the team looks it up in the official registry.");
+const motivoL = (c: Ctx, m: string | null) => (m && LIC_MOTIVO[m] ? bi(c, LIC_MOTIVO[m]!) : null);
 const enviada = (c: Ctx) => c.E2("Enviada. To’Latino la verifica en 72 h.", "Sent. To’Latino verifies it within 72 h.");
 const pronto = (c: Ctx, vence: string | null) => !!vence && (Date.parse(`${vence}T12:00:00Z`) - Date.parse(`${c.d.hoy.fecha}T12:00:00Z`)) / 864e5 <= RENUEVA_DIAS;
 
@@ -55,32 +51,29 @@ export function resumenLicencias(c: Ctx): string {
 
 /* Pedir una licencia con su número (elige cuál si su estado acepta más de una). */
 function pedir(c: Ctx, clave: string, op: LicOpcion[], k: string): Bloque[] {
-  const { E2, d } = c, F = c.form<{ n: string; k: string; q: string }>(`licn:${d.id}:${clave}`, { n: "", k: op[0]?.kind ?? "", q: "" }), o = op.find((x) => x.kind === F.d.k) ?? op[0];
+  const { E2, d } = c, F = c.form<{ n: string; k: string }>(`licn:${d.id}:${clave}`, { n: "", k: op[0]?.kind ?? "" }), o = op.find((x) => x.kind === F.d.k) ?? op[0];
   if (!o || d.soloVer) return [];
-  const manda = () => c.run(() => licenciaAgregar(d.id, o.kind, null, F.d.n, o.local ? F.d.q : null), enviada(c), () => F.set({ n: "", q: "" }));
+  const manda = () => c.run(() => licenciaAgregar(d.id, o.kind, null, F.d.n), enviada(c), () => F.set({ n: "" }));
   return [
     ...(op.length > 1 ? [{ type: "chips", k: E2("CUÁL TIENES", "WHICH ONE YOU HAVE"), items: op.map((x) => ({ l: bi(c, x.t), v: x.kind === o.kind ? "selected" : "filter", onClick: () => F.set({ k: x.kind }) })) } as Bloque] : []),
-    { type: "field", k: `${E2("NÚMERO", "NUMBER")} · ${k.toUpperCase()}`, val: F.d.n, max: 40, pre: o.label, ph: E2("Como sale en tu licencia", "As it appears on your license"), onChange: (v: string) => F.set({ n: limpio(v) }), help: ayudaNum(c, o.local) },
-    ...(o.local ? [campoQuien(c, E2("QUIÉN TE LA DIO", "WHO ISSUED IT"), F.d.q, (v) => F.set({ q: quienTxt(v) }))] : []),
-    { type: "acts", items: [{ l: E2("Mandar a verificar", "Send for verification"), v: "primary", icon: "law", off: c.pending || !F.d.n.trim() || (o.local && F.d.q.trim().length < 3), onClick: manda }] },
+    { type: "field", k: `${E2("NÚMERO", "NUMBER")} · ${k.toUpperCase()}`, val: F.d.n, max: 40, pre: o.label, ph: E2("Como sale en tu licencia", "As it appears on your license"), onChange: (v: string) => F.set({ n: limpio(v) }), help: E2("Con el número, el equipo la busca en el registro oficial.", "With the number, the team looks it up in the official registry.") },
+    { type: "acts", items: [{ l: E2("Mandar a verificar", "Send for verification"), v: "primary", icon: "law", off: c.pending || !F.d.n.trim(), onClick: manda }] },
   ];
 }
 
 function permisoBloques(c: Ctx, p: PermisoNeg): Bloque[] {
-  const { E2, d } = c, st = bi(c, estadoNombre(d.lic!.st)), nombre = bi(c, p.t), v = p.lic?.vence, local = p.opciones.some((o) => o.local);
-  const T = p.estado === "verificada" ? { ...VERDE, tag: E2("VERIFICADA", "VERIFIED"), s: v ? E2(`Verificada · vence el ${dia(c, v)}`, `Verified · expires ${dia(c, v)}`) : local ? E2("Verificada por To’Latino", "Verified by To’Latino") : E2("Verificada en el registro oficial", "Verified in the official registry") }
+  const { E2, d } = c, st = bi(c, estadoNombre(d.lic!.st)), nombre = bi(c, p.t), v = p.lic?.vence;
+  const T = p.estado === "verificada" ? { ...VERDE, tag: E2("VERIFICADA", "VERIFIED"), s: v ? E2(`Verificada · vence el ${dia(c, v)}`, `Verified · expires ${dia(c, v)}`) : E2("Verificada en el registro oficial", "Verified in the official registry") }
     : p.estado === "revision" ? { ...AMBAR, tag: E2("EN REVISIÓN", "IN REVIEW"), s: p.lic?.numero ? E2("To’Latino la verifica en 72 h", "To’Latino verifies it within 72 h") : E2("Falta el número: escríbelo abajo", "The number is missing: enter it below") }
     : p.estado === "vencida" ? { ...ROJO, tag: E2("VENCIDA", "EXPIRED"), s: v ? E2(`Venció el ${dia(c, v)}`, `Expired on ${dia(c, v)}`) : E2("Venció: manda la renovada", "It expired: send the renewal") }
-    : p.estado === "no" ? { ...ROJO, tag: E2("NO VERIFICADA", "NOT VERIFIED"), s: motivoL(c, p.lic?.motivo ?? null, local) ?? E2("No se pudo verificar · revisa el número", "Could not be verified · check the number") }
-    : p.estado === "falta" ? { ...ROJO, tag: E2("FALTA", "NEEDED"), s: local ? E2("Con él verificado, lo que lo pide sale en tu página", "Once verified, what needs it shows on your page") : E2(`Lo pide tu estado (${st})`, `Required in your state (${st})`) }
+    : p.estado === "no" ? { ...ROJO, tag: E2("NO VERIFICADA", "NOT VERIFIED"), s: motivoL(c, p.lic?.motivo ?? null) ?? E2("No se pudo verificar · revisa el número", "Could not be verified · check the number") }
+    : p.estado === "falta" ? { ...ROJO, tag: E2("FALTA", "NEEDED"), s: E2(`Lo pide tu estado (${st})`, `Required in your state (${st})`) }
     : { ...GRIS, tag: E2("AÚN NO", "NOT YET"), s: E2("Todavía no podemos comprobar este permiso en tu estado", "We can’t check this permit in your state yet") };
   const lista = (L: Bi[]) => L.map((x) => bi(c, x)).join(", ");
   const m = p.para.length ? `${E2("PARA", "FOR")}: ${lista(p.para)}${p.ocultos ? E2(` · ${p.ocultos} ${p.ocultos === 1 ? "NO SALE" : "NO SALEN"} HOY`, ` · ${p.ocultos} NOT SHOWING TODAY`) : ""}` : `${E2("SI OFRECES", "IF YOU OFFER")}: ${lista(p.podria)}`;
   const out: Bloque[] = [{ type: "rows", items: [{ key: `perm:${p.clase}`, icon: "law", ibg: T.ibg, ifg: T.ifg, t: nombre, s: T.s, m, tag: T.tag, tone: T.tone, chev: false }] }];
   if (p.estado === "sin_regla") out.push({ type: "note", tone: "info", icon: "info", t: E2(`En ${st} todavía no sabemos con qué registro comprobarlo. Hasta entonces, lo que lo pide no sale en tu página ni se vende. Lo demás sigue igual.`, `In ${st} we don’t know yet which registry to check it against. Until then, what needs it doesn’t show on your page or get sold. Everything else stays the same.`) });
-  // La guía de quién lo da ahí llega solo si el equipo la confirmó (lib/permisos-negocio.ts); sin confirmar, ni siquiera viaja.
-  if (p.guia && p.estado !== "verificada") { const g = p.guia; out.push({ type: "note", tone: "info", icon: "info", t: `${E2("Donde estás lo da", "Where you are, it is issued by")}: ${bi(c, g.quien)}.`, cta: E2("Ver su página", "See their page"), onCta: () => window.open(g.url, "_blank", "noopener") }); }
-  if (p.estado === "falta") out.push(...pedir(c, p.clase, p.opciones, nombre));
+  else if (p.estado === "falta") out.push(...pedir(c, p.clase, p.opciones, nombre));
   return out;
 }
 
@@ -103,7 +96,7 @@ export function licencias(c: Ctx): Sec {
   // 23 dic (H-1a) · Una categoría sin nada que comprobar (sin sugeridos con permiso ni licencia propia) no trae `lic`: se dice, no se rompe.
   if (!c.d.lic) return { blocks: [{ type: "note", tone: "info", icon: "info", t: c.E2("Tu categoría no pide licencias en To’Latino.", "Your category does not need licenses on To’Latino.") }], ed: null };
   const { d, E2 } = c, L = d.lic!, out: (Bloque | null)[] = [], vivas = L.filas, legal = ["NEG-PRO", "NEG-FE", "NEG-INMUEBLE", "NEG-DEALER"].includes(d.cat);
-  const F = c.form<{ nums: Record<string, string>; quien: Record<string, string> }>(`lic:${d.id}`, { nums: Object.fromEntries(vivas.map((x) => [x.id, x.number ?? ""])), quien: Object.fromEntries(vivas.filter((x) => x.local).map((x) => [x.id, x.quien ?? ""])) });
+  const F = c.form<{ nums: Record<string, string> }>(`lic:${d.id}`, { nums: Object.fromEntries(vivas.map((x) => [x.id, x.number ?? ""])) });
   if (L.permisos.length) {
     out.push({ type: "group", k: E2("PERMISOS QUE PIDE LO QUE VENDES", "PERMITS NEEDED FOR WHAT YOU SELL") });
     for (const p of L.permisos) out.push(...permisoBloques(c, p));
@@ -112,16 +105,15 @@ export function licencias(c: Ctx): Sec {
   if (vivas.length) out.push({ type: "rows", k: E2("TUS LICENCIAS", "YOUR LICENSES"), items: vivas.map((x): Fila => {
     const st = x.status === "valid" ? { ...VERDE, s: `${E2("Verificada por To’Latino", "Verified by To’Latino")}${x.vence ? E2(` · vence el ${dia(c, x.vence)}`, ` · expires ${dia(c, x.vence)}`) : legal ? E2(" · sale en tu página", " · shows on your page") : ""}`, tag: E2("VERIFICADA", "VERIFIED") }
       : x.status === "review" ? { ...AMBAR, s: E2("En revisión · To’Latino la verifica en 72 h", "In review · To’Latino verifies it within 72 h"), tag: E2("EN REVISIÓN", "IN REVIEW") }
-      : x.status === "expired" ? { ...ROJO, s: x.vence ? E2(`Venció el ${dia(c, x.vence)}`, `Expired on ${dia(c, x.vence)}`) : motivoL(c, x.motivo, x.local) ?? E2("Venció según el registro oficial", "Expired per the official registry"), tag: E2("VENCIDA", "EXPIRED") }
-      : { ...ROJO, s: motivoL(c, x.motivo, x.local) ?? E2("No se pudo verificar · revisa el número", "Could not be verified · check the number"), tag: E2("NO VERIFICADA", "NOT VERIFIED") };
+      : x.status === "expired" ? { ...ROJO, s: x.vence ? E2(`Venció el ${dia(c, x.vence)}`, `Expired on ${dia(c, x.vence)}`) : motivoL(c, x.motivo) ?? E2("Venció según el registro oficial", "Expired per the official registry"), tag: E2("VENCIDA", "EXPIRED") }
+      : { ...ROJO, s: motivoL(c, x.motivo) ?? E2("No se pudo verificar · revisa el número", "Could not be verified · check the number"), tag: E2("NO VERIFICADA", "NOT VERIFIED") };
     const deCat = L.catalogo.some((k) => k.key === x.kind), quita = !d.soloVer && (!deCat || vivas.filter((y) => L.catalogo.some((k) => k.key === y.kind)).length > 1), renueva = !d.soloVer && !!x.number && (x.status === "valid" ? pronto(c, x.vence) : x.status !== "review");
     const acts = [
       ...(renueva ? [{ l: x.status === "not_found" ? E2("Mandarla otra vez", "Send it again") : E2("Ya la renové", "I renewed it"), v: "secondary", icon: "calendar", off: c.pending, onClick: () => c.run(() => licenciaRenovada(d.id, x.id), enviada(c)) }] : []),
       ...(quita ? [{ l: E2("Quitar", "Remove"), v: "secondary", off: c.pending, onClick: () => c.run(() => licenciaQuitar(d.id, x.id), E2("Licencia quitada.", "License removed.")) }] : [])];
-    return { key: x.id, icon: "law", ibg: st.ibg, ifg: st.ifg, t: `${bi(c, x.title)}${x.estado ? ` · ${x.estado}` : ""}`, s: st.s, ...(x.quien ? { m: `${E2("LA DIO", "ISSUED BY")}: ${x.quien}` } : {}), tag: st.tag, tone: st.tone, chev: false, acts: acts.length ? acts : undefined };
+    return { key: x.id, icon: "law", ibg: st.ibg, ifg: st.ifg, t: `${bi(c, x.title)}${x.estado ? ` · ${x.estado}` : ""}`, s: st.s, tag: st.tag, tone: st.tone, chev: false, acts: acts.length ? acts : undefined };
   }) });
-  for (const x of vivas) { out.push({ type: "field", k: `${E2("NÚMERO", "NUMBER")} · ${bi(c, x.title).toUpperCase()}`, val: F.d.nums[x.id] ?? "", max: 40, pre: x.label, ph: E2("Como sale en tu licencia", "As it appears on your license"), onChange: (v) => F.set({ nums: { ...F.d.nums, [x.id]: limpio(v) } }), help: x.status === "valid" ? E2("Si cambias el número, vuelve a revisión y deja de contar hasta que se verifique.", "If you change the number, it goes back to review and stops counting until it is verified.") : ayudaNum(c, x.local) });
-    if (x.local) out.push(campoQuien(c, `${E2("QUIÉN TE LA DIO", "WHO ISSUED IT")} · ${bi(c, x.title).toUpperCase()}`, F.d.quien[x.id] ?? "", (v) => F.set({ quien: { ...F.d.quien, [x.id]: quienTxt(v) } }))); }
+  for (const x of vivas) out.push({ type: "field", k: `${E2("NÚMERO", "NUMBER")} · ${bi(c, x.title).toUpperCase()}`, val: F.d.nums[x.id] ?? "", max: 40, pre: x.label, ph: E2("Como sale en tu licencia", "As it appears on your license"), onChange: (v) => F.set({ nums: { ...F.d.nums, [x.id]: limpio(v) } }), help: x.status === "valid" ? E2("Si cambias el número, vuelve a revisión y deja de contar hasta que se verifique.", "If you change the number, it goes back to review and stops counting until it is verified.") : E2("Con el número, el equipo la busca en el registro oficial.", "With the number, the team looks it up in the official registry.") });
   // Salud y Profesionales: la licencia es de cada persona; se agrega en su ficha del equipo.
   if (L.personas) out.push(L.personas.length ? { type: "rows", k: E2("LAS DE TU EQUIPO", "YOUR TEAM’S"), items: L.personas.map((x): Fila => ({ key: `per:${x.id}`, icon: "users", t: x.who ?? "—", s: `${bi(c, x.title)}${x.number ? ` · ${x.number}` : ""}`, tag: x.status === "valid" ? E2("VERIFICADA", "VERIFIED") : x.status === "review" ? E2("EN REVISIÓN", "IN REVIEW") : x.status === "expired" ? E2("VENCIDA", "EXPIRED") : E2("NO VERIFICADA", "NOT VERIFIED"), tone: x.status === "valid" ? "signal" : x.status === "review" ? "action" : "danger", chev: true, onClick: () => c.det(`stf:${x.member}`) })) }
     : { type: "note", tone: "info", icon: "users", t: E2("La licencia de cada persona se agrega en su ficha del equipo.", "Each person’s license is added in their team profile."), cta: E2("Tu equipo", "Your team"), onCta: () => c.go("pag", "equipo") });
@@ -135,8 +127,7 @@ export function licencias(c: Ctx): Sec {
     : d.cat === "NEG-DEALER" ? { type: "note", tone: "ink", icon: "law", t: E2("El sello de dealer con licencia sale solo cuando To’Latino revisa tu licencia en el registro público de tu estado. Si vendes a plazos, agrega la licencia de venta a plazos. Nadie garantiza la aprobación de un préstamo.", "The licensed dealer badge shows only after To’Latino checks your license in your state’s public registry. If you sell on installments, add the installment seller license. No one guarantees loan approval.") }
     : d.cat === "NEG-INMUEBLE" ? { type: "note", tone: "ink", icon: "law", t: E2("El sello de agente con licencia o «NMLS» sale solo cuando To’Latino revisa tu licencia en el registro público de tu estado. Nadie garantiza la aprobación de un préstamo.", "The licensed agent or “NMLS” badge shows only after To’Latino checks your license in your state’s public registry. No one guarantees loan approval.") }
     : d.cat === "NEG-PRO" ? { type: "note", tone: "ink", icon: "law", t: E2("Nadie te garantiza un resultado. En EE. UU. un notario no es abogado: tu página lo dice.", "No one can guarantee a result. In the U.S. a notary is not a lawyer: your page says so.") }
-    : vivas.some((x) => x.local) || L.permisos.some((p) => p.opciones.some((o) => o.local)) ? { type: "note", tone: "ink", icon: "law", t: E2("Lo que declaras y lo que comprobamos no es lo mismo: solo cuenta la licencia que To’Latino comprueba.", "What you declare and what we check are not the same: only the license To’Latino verifies counts.") }
     : { type: "note", tone: "ink", icon: "law", t: E2("Lo que declaras y lo que comprobamos no es lo mismo: solo cuenta la licencia que To’Latino encuentra en el registro oficial.", "What you declare and what we check are not the same: only the license To’Latino finds in the official registry counts.") });
   return { blocks: out, ed: vivas.length ? { F, l: E2("Guardar", "Save"), valid: true, toast: E2("Enviado. To’Latino lo revisa en 72 h.", "Sent. To’Latino checks it within 72 h."),
-    apply: async (z: { nums: Record<string, string>; quien: Record<string, string> }) => { for (const x of vivas) { const v = (z.nums[x.id] ?? "").trim(), q = x.local ? (z.quien[x.id] ?? "").trim() : null; if (v && (v !== (x.number ?? "") || (q !== null && q !== (x.quien ?? "")))) { const r = await licenciaNumero(d.id, x.id, v, q); if (!r.ok) return r; } } return { ok: true } as Res; } } as unknown as Sec["ed"] : null };
+    apply: async (z: { nums: Record<string, string> }) => { for (const x of vivas) { const v = (z.nums[x.id] ?? "").trim(); if (v && v !== (x.number ?? "")) { const r = await licenciaNumero(d.id, x.id, v); if (!r.ok) return r; } } return { ok: true } as Res; } } as unknown as Sec["ed"] : null };
 }

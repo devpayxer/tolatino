@@ -1,11 +1,10 @@
 # Derechos de autor (DMCA)
 
-_Clave: dmca. Jurisdicción: us. Idioma: es. Fecha del texto: 23 dic 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
+_Clave: dmca. Jurisdicción: us. Idioma: es. Fecha del texto: 14 nov 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
 
 Qué hacer si algo publicado en To'Latino usa tu obra (una foto, un texto, un logo) sin tu permiso, y qué hacer si quitaron algo tuyo por error.
 
 ## Lo que cambió
-- Corregido (23 dic): cómo se manda el aviso por Soporte y cómo se entera quien lo publicó.
 - Primera versión: cómo pedir que se quite algo y cómo responder si quitaron lo tuyo.
 
 ## Si alguien usa tu obra sin permiso
@@ -18,12 +17,11 @@ Mándanos un aviso con:
 6. Tu firma (puede ser tu nombre escrito).
 
 **Dónde se manda:** [pendiente: el agente designado de To'Latino registrado en la Oficina de Derechos de Autor de EE. UU., con su dirección y su
-correo.] Mientras no esté registrado, entra con tu teléfono, escríbenos en
-[Soporte](/soporte) con el tema «Un negocio o una reseña» y empieza tu mensaje con «Derechos de autor».
+correo.] Mientras no esté registrado, escríbenos en [Soporte](/soporte) con «Derechos de autor» en el asunto.
 
 ## Lo que hacemos
-Revisamos el aviso. Si está completo, ocultamos lo señalado y anotamos el motivo. Quien lo publicó lo ve en un aviso o en el panel de su
-negocio, y puede contestar. Nada se borra: queda oculto.
+Revisamos el aviso. Si está completo, ocultamos lo señalado y le avisamos a quien lo publicó, con el motivo y con lo que puede hacer. Nada se
+borra: queda oculto.
 
 ## Si quitaron algo tuyo por error
 Puedes mandar una contranotificación con:

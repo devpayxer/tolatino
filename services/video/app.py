@@ -2,7 +2,7 @@
 
 Servicio HTTP pequeño, solo en la red interna del compose (sin puertos públicos, sin salida a internet):
 - GET  /salud     -> {"ok": true, "ffmpeg": "<versión>"}
-- POST /procesar  -> cuerpo = el video tal como lo subió el negocio (MP4, MOV del iPhone, WebM…; hasta 95 MB).
+- POST /procesar  -> cuerpo = el video tal como lo subió el negocio (MP4, MOV del iPhone, WebM…; hasta 120 MB).
                      Responde {"ok": true, "segundos": n, "ancho": w, "alto": h, "mp4": <base64>, "portada": <base64 jpg>}
                      o {"ok": false, "error": "no_es_video" | "muy_grande" | "fallo"}.
                      9t · Medios en flujo: con «Accept: application/x-tolatino-video» (la app de hoy) contesta en BINARIO: cabeceras x-segundos,
@@ -22,7 +22,7 @@ import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-MAX = 95 * 1024 * 1024
+MAX = 120 * 1024 * 1024
 TROZO = 1024 * 1024  # 9t · de a 1 MB: la entrada y la salida nunca enteras en memoria
 PUERTO = int(os.environ.get("PUERTO", "8791"))
 TIEMPO = 150  # segundos como mucho para procesar un video

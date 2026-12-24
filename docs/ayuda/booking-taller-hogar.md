@@ -1,7 +1,7 @@
 # Pedir cita en un taller o un servicio del hogar · Booking for auto shops and home services
 
 _Pantallas: la ficha › **Servicios** (hoja del servicio, **Tu vehículo**, **Tu casa**) y el Booking (`/n/{negocio}/visita`: APP-NEG-AUTO-BOOKING y
-APP-NEG-HOGAR-BOOKING). Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
+APP-NEG-HOGAR-BOOKING). Versión: 22 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 - **Tu vehículo (Auto):** marca, modelo, año, millaje y tipo (carro, SUV o pickup, van, moto, camión o diésel). Se guarda
@@ -25,7 +25,7 @@ APP-NEG-HOGAR-BOOKING). Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
   (**Uno menos** y **Uno más**). Parte de 4 en llantas y sensores y de 1 en ejes; el tope es 6 llantas, 6 sensores o 3 ejes. Debajo ves la cuenta, por
   ejemplo «4 × $25 = $100». El total es (precio + opciones) × cantidad; los extras se suman una sola vez. El depósito, si lo hay, se calcula sobre ese
   total. Si la visita es de garantía (sin cargo), es una sola unidad y no sale el selector. La cantidad queda en la cita: en **Revisa y envía**
-  («CANTIDAD»), en la cita que ves después («4 llantas»), en el panel del negocio y en los registros de To'Latino.
+  («CANTIDAD»), en la cita que ves después («4 llantas»), en el panel del negocio y en las Transacciones del Super Admin.
 - **¿Cuánto mide? (Hogar, por medida):** si el servicio se cobra por pie², por cuarto o por salida de aire, escribes la medida y ves la cuenta. Si el negocio tiene un mínimo y tu
   medida da menos, pagas el mínimo y la cuenta lo dice. Si no la sabes, toca **No sé la medida**: reservas con el mínimo y el negocio mide y te manda el precio antes de seguir.
 - **¿Cuántas horas? (Hogar, por hora):** eliges las horas con **Uno menos** y **Uno más**, desde el mínimo del negocio hasta 10. Ves la cuenta y tu visita aparta ese tiempo.
@@ -43,11 +43,7 @@ APP-NEG-HOGAR-BOOKING). Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
 | Aún no tienes tarjeta y piden depósito | La fila dice «Agregar tarjeta» y el botón de abajo dice **Agregar tarjeta** (no queda apagado): te abre la hoja para agregarla. Con tarjetas guardadas dice **Elegir tarjeta**. Al elegirla vuelve a su rótulo de siempre. |
 | Revisas y envías con depósito (el negocio confirma a mano) | En la barra de abajo el rótulo dice **HOY SE RETIENE**: el depósito se aparta de tu tarjeta al enviar y se cobra cuando el negocio confirma. Si confirma al instante, dice **HOY PAGAS**. |
 | La ley del estado pone un máximo al depósito de un trabajo de Hogar | Solo se retiene hasta ese máximo; ves el monto antes de reservar. |
-| Ya tienes 4 citas esperando respuesta en el mismo negocio, o 6 en total | No se puede pedir otra: espera a que te contesten, cancela una o llama al negocio. Las que ya vencieron no cuentan. |
-| Ya tienes 8 citas por delante en el mismo negocio, o 12 en total | Cancela una que no necesites o llama al negocio para pedir más. Las que llevan depósito no cuentan. |
-| Enviaste 8 solicitudes al mismo negocio en 24 horas, o 15 en total | Vuelve a intentarlo más tarde o llama al negocio. Cuentan también las que cancelaste. |
-| Ya usaste tu parte de las solicitudes en línea del mes de ese negocio | Para pedir otra, llama al negocio. |
-| Reservas la visita sin cargo de una garantía | No cuenta para esos límites. |
+| Tienes 3 solicitudes esperando | No deja enviar otra hasta que contesten. |
 | Quieres más del tope de la cantidad | El selector se detiene en el tope (6 llantas, 6 sensores o 3 ejes). |
 | Tu medida pasa del tope (20,000 pie², 20 cuartos o 60 salidas) o el total pasa de $20,000 | No se reserva así: pide un presupuesto. |
 | El negocio cambió el precio mientras reservabas | No se envía ni se retiene nada: «El precio cambió», y ves el nuevo. |
@@ -61,10 +57,6 @@ termina o se cancela, ya no la ve.
 después de que termina.
 **¿Puedo tener varios carros o casas?** Sí, hasta 10; eliges cuál usar en la hoja.
 **¿Cuántas llantas puedo pedir?** Hasta 6 (sensores, hasta 6; ejes, hasta 3).
-
-## Ajustes del equipo
-<!-- solo-equipo -->
-La cantidad también sale en las Transacciones del Super Admin.
 
 ## English
 
@@ -90,7 +82,7 @@ La cantidad también sale en las Transacciones del Super Admin.
   and **One more**). It starts at 4 for tires and sensors and at 1 for axles; the limit is 6 tires, 6 sensors or 3 axles. Below it you see the math, for
   example «4 × $25 = $100». The total is (price + options) × quantity; extras are added once. The deposit, if there is one, is worked out on that total.
   If the visit is a warranty visit (no charge), it is a single unit and the selector does not show. The quantity stays on the appointment: in **Review and
-  send** («QUANTITY»), in the appointment you see afterwards («4 tires»), in the business dashboard and in To'Latino's records.
+  send** («QUANTITY»), in the appointment you see afterwards («4 tires»), in the business dashboard and in the Super Admin Transactions.
 - **How big is it? (Home, by size):** if the service is charged per square foot, per room or per air vent, you type the size and see the math. If the business has a minimum and your size
   comes to less, you pay the minimum and the math says so. If you do not know it, tap **I don't know**: you book with the minimum, and the business measures and sends you the price before going on.
 - **How many hours? (Home, by the hour):** you choose the hours with **One less** and **One more**, from the business's minimum up to 10. You see the math and your visit holds that time.
@@ -108,11 +100,7 @@ La cantidad también sale en las Transacciones del Super Admin.
 | You have no card yet and a deposit is asked | The row says «Add a card» and the button below says **Add card** (it is not greyed out): it opens the sheet to add one. With saved cards it says **Choose card**. Once chosen it goes back to its usual label. |
 | You review and send with a deposit (the business confirms by hand) | The bottom bar says **HELD TODAY**: the deposit is held on your card when you send and charged when the business confirms. If it confirms instantly, it says **TODAY YOU PAY**. |
 | State law caps the deposit on a home job | Only up to that maximum is held; you see the amount before booking. |
-| You already have 4 bookings waiting for a reply from the same business, or 6 in total | You can't request another: wait for an answer, cancel one or call the business. Expired ones don't count. |
-| You already have 8 bookings coming up with the same business, or 12 in total | Cancel one you don't need or call the business to ask for more. Those with a deposit don't count. |
-| You sent 8 requests to the same business in 24 hours, or 15 in total | Try again later or call the business. The ones you cancelled count too. |
-| You already used your share of that business's online requests for the month | To ask for another, call the business. |
-| You book the free visit of a warranty | It does not count toward those limits. |
+| You have 3 requests waiting | It does not let you send another until they reply. |
 | You want more than the quantity limit | The selector stops at the limit (6 tires, 6 sensors or 3 axles). |
 | Your size is over the limit (20,000 sq ft, 20 rooms or 60 vents) or the total is over $20,000 | It cannot be booked like this: ask for a quote. |
 | The business changed the price while you were booking | Nothing is sent or held: «The price changed», and you see the new one. |
@@ -126,7 +114,3 @@ ends or is canceled, it no longer sees it.
 from the appointment about 30 days after it ends.
 **Can I have several cars or homes?** Yes, up to 10; you choose which one to use on the sheet.
 **How many tires can I ask for?** Up to 6 (sensors, up to 6; axles, up to 3).
-
-### Team settings
-<!-- solo-equipo -->
-The quantity also shows in the Super Admin Transactions.

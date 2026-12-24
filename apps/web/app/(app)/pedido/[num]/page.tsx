@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { MomentoAvisos } from "@/app/_cascara/HojaPermiso";
@@ -14,10 +15,9 @@ import { Pedido } from "./Pedido";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaPedido } from "@/lib/puede-cancelar";
 import { cierreDelCliente } from "@/lib/cierre-cliente";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Tu pedido · To'Latino", "Your order · To'Latino");
+export const metadata: Metadata = { title: "Tu pedido · To'Latino" };
 
 /* APP-NEG-PEDIDO (prototipo ordVals): el pedido que hizo la persona. Solo lo ve quien lo hizo. */
 export default async function Page({ params }: { params: Promise<{ num: string }> }) {

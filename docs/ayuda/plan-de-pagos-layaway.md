@@ -25,8 +25,6 @@ un **abono** y lo pagas en partes, **sin intereses**. Te lo entregan cuando term
   cambia («Falta uno» no aparece).
 - En el plan vivo: lo pagado, lo que falta, el próximo pago y la lista de pagos. **Pagó en la tienda · $X** anota el pago que
   sigue (sin comisión). Con **14 días de atraso** aparece **Cancelar el plan**.
-- El detalle del plan dice **lo recoge al terminar de pagar**; ya pagado, **pagado completo: no se cobra nada al entregarlo**. No lo
-  cobres otra vez en la caja.
 - Los valores (abono %, número de pagos, cada cuántos días, cargo si cancela) se cambian en **Lo que vendes › Tu herramienta**.
   Un plan ya aceptado sigue con los valores que tenía.
 
@@ -77,8 +75,6 @@ pay for it in parts, **with no interest**. They hand it to you when you finish p
   is not changed ("One is missing" does not appear).
 - On a live plan: what was paid, what is left, the next payment and the list of payments. **Paid at the store · $X** records the next payment
   (no commission). With **14 days late**, **Cancel the plan** appears.
-- The layaway details say **picks it up once fully paid**; once paid, **paid in full: nothing to collect at handover**. Do not charge it
-  again at the register.
 - The values (down payment %, number of payments, how many days apart, fee if cancelled) are changed in **What you sell › Your tool**. A plan
   that was already accepted continues with the values it had.
 

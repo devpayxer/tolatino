@@ -218,13 +218,7 @@ const RUBRO = { 'NEG-EDU': 'edu', 'NEG-DEPORTE': 'dep', 'NEG-NINOS': 'ninos' };
       await NO.recalcularFiltrosNoche(C, n7.id);
       await rechazada(() => ACC.subEstado(n7.sub, true, 'Prueba'), 'restaurar');
     });
-    // Mover: el candado de la 0519 no deja mover una que tenga perfil o sugeridos (con la 1100, todas las de Noche los tienen). La prueba se hace la suya, sin perfil, del mismo
-    // tipo y rango, y pone al local en ella; todo dentro del punto que se deshace.
-    const sub0 = n7.sub;
     await aparte(async () => {
-      await q(`insert into subcategories (id, category_id, sort, name, status, business_type, business_type_rank)
-          select 'NEG-NOCHE-990', category_id, 990, '{"es":"Prueba de mover","en":"Move test"}'::jsonb, 'on', business_type, business_type_rank from subcategories where id = $1`, [sub0]);
-      await q(`update businesses set subcategory_ids = array['NEG-NOCHE-990'] where id = $1`, [n7.id]); n7.sub = 'NEG-NOCHE-990'; await NO.recalcularFiltrosNoche(C, n7.id);
       await rechazada(() => ACC.subMover(n7.sub, 'NEG-FIESTA', 'Prueba'), 'mover');
       const t0 = await sub7(n7.sub), r = await ACC.subMover(n7.sub, 'NEG-FIESTA', 'Prueba'), ida = aud.at(-1);
       ok(r.ok && (await sub7(n7.sub)).tipo === null && ida.before.tipo && auditada(ida.after.cambian), `mover a una categoría sin tipos: sin tipo, y la auditoría dice el que tenía (${ida.before.tipo}; ${ida.after.cambian})`);
@@ -235,7 +229,6 @@ const RUBRO = { 'NEG-EDU': 'edu', 'NEG-DEPORTE': 'dep', 'NEG-NINOS': 'ninos' };
       const w = await ACC.subMover(n7.sub, 'NEG-NOCHE', 'Prueba');
       ok(w.ok && (await sub7(n7.sub)).tipo === 'bar' && /está apagado/.test(w.mensaje) && aud.at(-1).after.tipo_anterior_apagado === ida.before.tipo, `si su tipo se apagó mientras tanto, toma el de fábrica y se dice (${w.mensaje})`);
     });
-    n7.sub = sub0;
     await aparte(async () => {
       const otra = (await v1(`select id from subcategories where category_id = 'NEG-NOCHE' and status = 'on' and business_type = 'bar' order by id limit 1`)).id;
       await rechazada(() => ACC.subFusionar(n7.sub, otra, 'Prueba'), 'fusionar');

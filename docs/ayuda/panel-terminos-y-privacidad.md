@@ -2,7 +2,7 @@
 
 _Pantallas: **Publica tu negocio** (el último paso, «Una foto y listo»), la hoja **Aceptar los términos nuevos** en **Hoy** del panel y
 **Mi cuenta › Ajustes › Privacidad › Términos que aceptaste**; las páginas **/terminos** (la parte «Si tienes un negocio») y **/privacidad**.
-Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
+Teléfono y escritorio. Versión: 14 nov 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **Al publicar tu negocio** aceptas los Términos y la Privacidad de To'Latino para negocios. El último paso lo dice («Al publicar aceptas los
@@ -18,7 +18,7 @@ Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 1. En Publica tu negocio, lee la línea del último paso; los enlaces abren las páginas en otra pestaña sin perder lo que llenaste.
 2. Toca **Publicar**: la aceptación queda anotada al publicar.
 3. Si sale la hoja en Hoy, lee lo que cambió y toca **Acepto** (o **Ahora no**: vuelve la próxima vez que abras Hoy).
-4. Lo que aceptaste está en Mi cuenta › Ajustes › Privacidad › **Términos que aceptaste** («Términos de uso · por *tu negocio*»).
+4. Lo que aceptaste está en Mi cuenta › Ajustes › Privacidad › **Términos que aceptaste** («Términos de uso · por {tu negocio}»).
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -49,7 +49,7 @@ Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 1. In List your business, read the line on the last step; the links open the pages in another tab without losing what you filled in.
 2. Tap **Publish**: the acceptance is recorded when you publish.
 3. If the sheet shows in Today, read what changed and tap **I accept** (or **Not now**: it comes back the next time you open Today).
-4. What you accepted is in My account › Settings › Privacy › **Terms you accepted** («Terms of use · for *your business*»).
+4. What you accepted is in My account › Settings › Privacy › **Terms you accepted** («Terms of use · for {your business}»).
 
 ### What happens in each case
 | Case | What happens |

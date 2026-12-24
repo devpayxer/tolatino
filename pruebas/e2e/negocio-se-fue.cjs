@@ -186,9 +186,9 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
     const ADM = PA('apps/web/lib/admin.ts', { 'next/headers': { cookies: async () => ({ get: () => undefined }), headers: async () => new Map() } }), auditado = [];
     const N = PA('apps/web/app/admin/acciones-negocios.ts', { 'apps/web/lib/admin.ts': { ...ADM, staff: async () => ({ id: jefe, cities: [], puede: () => true }), auditar: async (c, x) => { auditado.push(x); } }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'next/cache': { revalidatePath: () => undefined, revalidateTag: () => undefined } });
     for (const [que, txt] of [['expired', /ya venció/], ['revoked', /la retiró/]]) {
-      const id = await lic(), nota = `Nota interna ${RUN}`, visto = (await v1(`select ${PA('apps/web/lib/licencias-comun.ts', {}).VISTO_LIC_SQL('l')} as v from licenses l where l.id = $1::bigint`, [id])).v, r = await N.licencia(n8, id, que, nota, visto), av = (await avisos(nora, 'biz_licencia_no')).filter((x) => x.ref_id === id);
+      const id = await lic(), nota = `Nota interna ${RUN}`, r = await N.licencia(n8, id, que, nota), av = (await avisos(nora, 'biz_licencia_no')).filter((x) => x.ref_id === id);
       ok(r.ok && av.length === 1 && txt.test(av[0].body) && !av[0].body.includes('Nota interna') && av[0].href === `/panel/${n8}/pagina/lic`, `${que === 'expired' ? 'marcada vencida' : 'retirada'}: el negocio recibe su aviso, sin la nota interna`, [r, av]);
-      const r2 = await N.licencia(n8, id, que, nota, visto); ok(!r2.ok && (await avisos(nora, 'biz_licencia_no')).filter((x) => x.ref_id === id).length === 1, 'otra vez: no se puede, y no hay otro aviso');
+      const r2 = await N.licencia(n8, id, que, nota); ok(!r2.ok && (await avisos(nora, 'biz_licencia_no')).filter((x) => x.ref_id === id).length === 1, 'otra vez: no se puede, y no hay otro aviso');
     }
     ok(auditado.length === 2 && !!c4, 'las dos decisiones quedaron en la auditoría');
   } catch (e) { fallas++; console.error('✗', e); } finally {

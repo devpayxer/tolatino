@@ -1,11 +1,10 @@
 # Fair housing
 
-_Clave: vivienda-justa. Jurisdicción: us. Idioma: en. Fecha del texto: 23 dic 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
+_Clave: vivienda-justa. Jurisdicción: us. Idioma: en. Fecha del texto: 14 nov 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
 
 A property on To'Latino is advertised for what it is, never for who may live in it. Equal housing opportunity.
 
 ## What changed
-- Corrected (23 Dec): the sample phrases and how to tell us about a property.
 - First version: what cannot be advertised, how To'Latino checks it and the exceptions.
 
 ## What the law says
@@ -15,7 +14,7 @@ disability or familial status (for example, having children). Each state's laws 
 ## What To'Latino does not let you post
 - A property that prefers or excludes someone because of who they are or who lives with them: race, color, religion, sex, orientation or
   identity, disability, familial status, national origin, ancestry or age.
-- Phrases such as «no children», «adults only», «Christians only», «Hispanics only» or «no Section 8», in Spanish or in
+- Phrases such as «no children», «adults only», «ideal for a couple», «Christians only», «for Hispanics» or «no Section 8», in Spanish or in
   English. Section 8 can be **accepted**; excluding it is never advertised.
 - On saving, To'Latino checks the name, the description, what is required, the lease and the other payments. If it finds a phrase like that,
   the property is not saved and it says which one to remove.
@@ -32,5 +31,5 @@ Only with the declaration of the exemption the law allows; it opens a case the T
 reviews; if it is not confirmed, the property is hidden with the reason.
 
 ## If you see something wrong
-Write to us in [Support](/soporte), under «A business or a review», and tell us which property it is. [pending: where to file a complaint with the government (HUD and the state
+Report the property or write to us in [Support](/soporte). [pending: where to file a complaint with the government (HUD and the state
 office), to be confirmed with the lawyer.]

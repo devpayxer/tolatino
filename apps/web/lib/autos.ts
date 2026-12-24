@@ -4,7 +4,7 @@ import { TIPO_SQL } from "./tipo-negocio";
 import { db, tx } from "./db";
 import { fotosDeCatalogoOk } from "./fotos-catalogo";
 import { cfgSql } from "./config";
-import { cerrarAnuncio, horasPrueba, retirarAnuncio } from "./visitas-inm";
+import { horasPrueba, retirarAnuncio } from "./visitas-inm";
 import type { Bi } from "./inscripciones-comun";
 import {
   BODIES, BODY, DRIVE, FUEL, GARANTIAS_DEALER, MESES_BHPH, MESES_PAGO, TOPE_CARROS_FREE, TRANS, anioCoincide, anioDeVin, conCdl, conInventario, kindAutosDe, limpiarVin, nombreCarro,
@@ -273,7 +273,6 @@ export async function cambiarEstadoCarro(c: PoolClient, negocio: string, itemId:
   if (!ID.test(String(itemId))) return err("Ese vehículo no existe.", "That vehicle does not exist.");
   const st = String(st0) as EstadoCarro;
   if (!["lot", "pending", "sold", "hidden"].includes(st)) return err("Elige el estado.", "Pick the status.");
-  await cerrarAnuncio(c, negocio, itemId); // S-40 · el artículo primero: quien pide una prueba ahora mismo espera
   const x = (await c.query<{ status: EstadoCarro; vin: string | null }>(
     `select v.status, v.vin from vehicle_listings v join items i on i.id = v.item_id where v.item_id = $1::bigint and v.business_id = $2 and i.removed_at is null for update of v`, [itemId, negocio])).rows[0];
   if (!x) return err("Ese vehículo ya no está.", "That vehicle is gone.");

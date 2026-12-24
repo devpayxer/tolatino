@@ -42,8 +42,6 @@ const NEG = 'hermanos-diaz-multiservicios', TALLER = 'taller-hermanos-pena', CLI
 
     console.log('\n2 · Lo que se ve es lo que se retiene');
     const yo = (await v1(`select id::text from users where phone = '+1${CLIENTA}'`)).id;
-    // Lo que Marisol pidió en otras pruebas no gasta su tope del día (0720); dentro de la transacción, que no se guarda.
-    await q(`update operations set sent_at = sent_at - interval '1 day' where user_id = $1 and kind = 'appointment' and sent_at > now() - interval '1 day'`, [yo]);
     await q(`insert into user_vehicles (user_id, year, make, model, size, is_default) values ($1, 2019, 'toyota', 'Corolla', 's', true)`, [yo]);
     const dir = (await v1(`insert into user_addresses (user_id, street, zip, city_id) select $1, '100 W Broad St', '18201', city_id from businesses where id = $2 returning id`, [yo, NEG])).id;
     await q(`insert into user_homes (user_id, address_id, tenure, is_default) values ($1, $2, 'dueno', true)`, [yo, dir]);
@@ -53,7 +51,7 @@ const NEG = 'hermanos-diaz-multiservicios', TALLER = 'taller-hermanos-pena', CLI
     const it = await svc(NEG), ta = await svc(TALLER);
     const ve = async (b, id) => { const op = await OP.oficiosPublico(b, yo), s = op.servicios.find((x) => x.id === id), casa = op.casas[0]; return TS.depositoDe(op.pol, s, s.cents, casa?.topes ?? op.topes); };
     const reserva = async (b, id, pm) => { let r = null; for (let i = 1; i < 13; i++) for (let m = 480; m < 1140; m += 30) { r = await VI.enviarVisita(yo, b, { svc: id, opts: {}, adds: [], z: null, w: null, n: 1, i, m, acceso: 'casa', pm, clave: randomUUID() }, 'pruebas'); if (r.ok || r.tarjeta || !r.hora) return r; } return r; };
-    const guardado = async (r) => { if (!r.ok) throw new Error('no se pudo reservar: ' + JSON.stringify(r)); const o = await v1(`select coalesce(o.deposit_cents, 0)::int as dep, (select coalesce(sum(p.amount_cents), 0)::int from payments p where p.operation_id = o.id) as ret from operations o where number = $1`, [r.numero]); await q(`update operations set status = 'cancelled' where number = $1`, [r.numero]); return o; };
+    const guardado = async (r) => { const o = await v1(`select coalesce(o.deposit_cents, 0)::int as dep, (select coalesce(sum(p.amount_cents), 0)::int from payments p where p.operation_id = o.id) as ret from operations o where number = $1`, [r.numero]); await q(`update operations set status = 'cancelled' where number = $1`, [r.numero]); return o; };
     let r = await reserva(NEG, it, 'pm_sim_visa_4242_c13c3c00'), g = r.ok ? await guardado(r) : null, v = await ve(NEG, it);
     ok(r.ok && v === 33333 && g.dep === 33333 && g.ret === 33333, `$1,000.01 en PA: el cliente ve $333.33, se guarda y se retiene $333.33 (${JSON.stringify({ v, ...g, msg: r.msg?.es })})`);
     await q(`update items set price_cents = 100000 where id = $1`, [it]); r = await reserva(NEG, it, 'pm_sim_visa_4242_c13c3c00'); g = await guardado(r); v = await ve(NEG, it);

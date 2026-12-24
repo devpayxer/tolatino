@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -5,10 +6,9 @@ import { inscVista } from "@/lib/inscripciones";
 import { InscEstado } from "./InscEstado";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaInsc } from "@/lib/puede-cancelar";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Tu inscripción · To'Latino", "Your enrollment · To'Latino");
+export const metadata: Metadata = { title: "Tu inscripción · To'Latino" };
 
 /* APP-NEG-EDU-ESTADO: una inscripción (I-…). Solo la ve quien la pidió (con los datos de su niño, si los hay). */
 export default async function Page({ params }: { params: Promise<{ num: string }> }) {

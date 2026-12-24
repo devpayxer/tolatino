@@ -1,6 +1,6 @@
 # Envíos del negocio · Business deliveries
 
-_Pantallas: Panel › Envíos (pedir un envío, seguirlo, «Ya está listo»), el link que recibe tu cliente (`/envio/…`) y To'Latino Repartidor. Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
+_Pantallas: Panel › Envíos (pedir un envío, seguirlo, «Ya está listo»), el link que recibe tu cliente (`/envio/…`) y To'Latino Repartidor. Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 Con Envíos tu negocio manda a un repartidor a llevar o recoger algo de un cliente, aunque no sea un pedido de la app:
@@ -44,7 +44,7 @@ hasta 2 horas, o que tu cliente escoja la hora). Si tu cliente paga, en su link 
 | Tu equipo no puede con un pedido | En Envíos, **«Si no hay repartidor»**: mandarlo a independientes (solo si están encendidos en tu ciudad) o esperar a tu equipo. Los independientes cobran solo si alguien lo toma. |
 | Quieres cambiar el turno o el pago de tu repartidor | En Entrega, toca al repartidor y **«Proponer los nuevos»** (turno de 2 a 80 letras, pago por entrega de $0 a $100, cada cuánto). La persona los ve y acepta o no; proponer reemplaza la propuesta sin respuesta. |
 | El código de entrega se bloquea (5 intentos equivocados) | En el detalle del envío sale «El código de entrega se bloqueó». Tu cliente lo ve en su link y el repartidor deja de pedirlo. Nuestro equipo puede abrirlo **una vez**; si necesitas ayuda, escríbenos desde Ayuda y soporte. Si se vuelve a bloquear, ya no se abre: el repartidor lo lleva de vuelta. |
-| El repartidor no pudo recogerlo o nuestro equipo lo canceló | El detalle lo dice con quién fue («El repartidor no pudo recogerlo y se canceló» o «Nuestro equipo canceló este envío»); no se cobra nada. Tu cliente ve lo mismo en su link (nunca «*Tu negocio* canceló» si no fuiste tú). |
+| El repartidor no pudo recogerlo o nuestro equipo lo canceló | El detalle lo dice con quién fue («El repartidor no pudo recogerlo y se canceló» o «Nuestro equipo canceló este envío»); no se cobra nada. Tu cliente ve lo mismo en su link (nunca «{tu negocio} canceló» si no fuiste tú). |
 
 ## Preguntas frecuentes
 **¿Uso mis propios repartidores?** Sí: tus repartidores fijos llevan los envíos de tu negocio; los independientes de To'Latino también pueden.
@@ -101,7 +101,7 @@ a window of up to 2 hours, or let your customer choose). If your customer pays, 
 | Your team can't take an order | In Deliveries, **«If there is no driver»**: send it to independent drivers (only if they are turned on in your city) or wait for your team. Independents are charged only if someone takes it. |
 | You want to change your driver's shift or pay | In Delivery, tap the driver and **«Propose the new terms»** (shift 2 to 80 characters, pay per delivery $0 to $100, how often). The person sees them and accepts or not; proposing replaces the unanswered proposal. |
 | The delivery code locks (5 wrong tries) | The shipment detail says «The delivery code locked». Your customer sees it on their link and the driver stops being asked for it. Our team can open it **once**; if you need help, write to us from Help and support. If it locks again, it can't be opened: the driver takes it back. |
-| The driver couldn't pick it up or our team cancelled it | The detail says who it was («The driver couldn't pick it up and it was cancelled» or «Our team cancelled this shipment»); nothing is charged. Your customer sees the same on their link (never «*Your business* cancelled» if it wasn't you). |
+| The driver couldn't pick it up or our team cancelled it | The detail says who it was («The driver couldn't pick it up and it was cancelled» or «Our team cancelled this shipment»); nothing is charged. Your customer sees the same on their link (never «{your business} cancelled» if it wasn't you). |
 
 ### FAQ
 **Can I use my own drivers?** Yes: your fixed drivers carry your business's deliveries; To'Latino independent drivers can too.

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -5,9 +6,8 @@ import { pasarela } from "@/lib/pagos/pasarela";
 import { verificacionDe } from "@/lib/pagos/verificacion";
 import { VerificarCobro } from "./VerificarCobro";
 import { llave } from "@/lib/llaves-proveedores";
-import { titulo } from "@/lib/titulo";
 
-export const generateMetadata = titulo("Confirmar el pago · To'Latino", "Confirm payment · To'Latino");
+export const metadata: Metadata = { title: "Confirmar el pago · To'Latino" };
 export const dynamic = "force-dynamic";
 
 /* 9k · 3-D Secure fuera de sesión (L382): el enlace del aviso (/pago/verificar?pi=…) «Tu banco pide confirmar el cobro de Pro». Solo la persona que paga lo abre (otra cuenta:

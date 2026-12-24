@@ -4,7 +4,7 @@ _Pantallas: **la publicación y el muro de la Comunidad** (`/comunidad`, `/comun
 del hilo**, **las reseñas de la ficha** (`/n/{id}?tab=rev`) con **la respuesta del negocio**, **los comentarios de Novedades** (`/n/{id}?tab=nov`) y **los mensajes** (con un negocio: Mi cuenta › Mensajes y Panel › Mensajes;
 entre vecinos: Comunidad › Mensajes).
 Teléfono y escritorio. En la Comunidad, con cuenta; las reseñas y Novedades, también sin cuenta. Super Admin › Contenido › Auto-moderación muestra si
-el traductor responde y el tope. Versión: 23 dic 2026. Audiencia: vecino. Tema: cuenta._
+el traductor responde y el tope. Versión: 19 nov 2026. Audiencia: vecino. Tema: cuenta._
 
 ## Qué hace
 - Debajo de un texto escrito **en el otro idioma** que el de tu app (inglés si tienes la app en español, español si la tienes en inglés)
@@ -38,7 +38,7 @@ el traductor responde y el tope. Versión: 23 dic 2026. Audiencia: vecino. Tema:
   el otro idioma. Solo tú y la otra persona pueden pedir esa traducción; nadie más la ve. Los mensajes de antes del 19 de noviembre de 2026
   no traen el botón (no tienen el idioma guardado).
 - **¿Se traduce a otros idiomas?** Por ahora solo español ↔ inglés.
-- **¿El equipo de To'Latino ve la traducción?** No: el equipo de To'Latino ve siempre el original, para decidir sobre lo que la persona escribió.
+- **¿El equipo de To'Latino ve la traducción?** No: el Super Admin ve siempre el original, para decidir sobre lo que la persona escribió.
 
 ## Para El Compa
 <!-- solo-equipo -->
@@ -83,7 +83,7 @@ el traductor responde y el tope. Versión: 23 dic 2026. Audiencia: vecino. Tema:
   to you in the other language. Only you and the other person can ask for that translation; nobody else sees it. Messages from before
   November 19, 2026 don't have the button (their language wasn't saved).
 - **Other languages?** For now only Spanish ↔ English.
-- **Does the To'Latino team see the translation?** No: the To'Latino team always sees the original, to decide on what the person wrote.
+- **Does the To'Latino team see the translation?** No: the Super Admin always sees the original, to decide on what the person wrote.
 
 ### For El Compa
 <!-- solo-equipo -->

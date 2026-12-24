@@ -12,7 +12,7 @@ type C = Awaited<ReturnType<typeof ciudadDe>>;
 export function Ciudad({ c, es, yo }: { c: C; es: boolean; yo: Yo }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi();
-  const fecha = (iso: string | null) => (iso ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: yo.tz, day: "numeric", month: "long", year: "numeric" }).format(new Date(iso)) : "—");
+  const fecha = (iso: string | null) => (iso ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "long", year: "numeric" }).format(new Date(iso)) : "—");
   const yo1 = c.abiertas.find((x) => x.id === c.id);
   const cambiar = (id: string, name: string) => ui.setHoja({ title: E2(`¿Cambiar tu ciudad a ${name}?`, `Change your city to ${name}?`), sub: E2("La puedes volver a cambiar en 30 días.", "You can change it again in 30 days."), yes: E2("Cambiar", "Change"),
     onYes: async () => { const r = await ciudadCambiar(id).catch(() => null); if (r?.ok) { ui.toast(E2(`Tu ciudad ahora es ${name}.`, `Your city is now ${name}.`)); refrescar(router); } else ui.toast(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo.", "Could not do it.")); } });

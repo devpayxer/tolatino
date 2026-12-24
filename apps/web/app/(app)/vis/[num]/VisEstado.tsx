@@ -58,8 +58,7 @@ export function VisEstado({ x, es, franja = null }: { franja?: ReactNode; x: Vis
     done: noFue ? ["close", "bg-ink/[.06]", grey, E2("NO FUISTE", "MISSED"), E2(`${B} marcó que no fuiste`, `${B} marked that you did not go`), E2("No hay multa. Si es un error, escríbele por Mensaje.", "There is no penalty. If it is a mistake, send them a Message.")]
       : ["verified", "bg-signal/[.18]", G, E2("PASÓ", "HAPPENED"), nm(Q.paso), E2("Tu reseña sale verificada.", "Your review shows as verified.")],
   };
-  // S-40 · El equipo pausó el anuncio: no hay a dónde ir hasta que termine la revisión. Nunca se dice por qué.
-  const h = x.enPausa ? ["clock", "bg-pro/20", "var(--tl-pro-ink)", E2("EN ESPERA", "ON HOLD"), E2("Espera nuestro aviso", "Wait for our notice"), E2("Estamos revisando este anuncio. No vayas hasta que te avisemos. No se cobró nada.", "We are reviewing this listing. Do not go until we let you know. Nothing was charged.")] as [string, string, string, string, string, string] : H[x.estado] ?? H.pending!;
+  const h = H[x.estado] ?? H.pending!;
   const pos = ({ pending: 0, change_proposed: 0, confirmed: 1, done: 3 } as Record<string, number>)[x.estado];
   const steps = pos == null || noFue ? [] : x.pasos.map((p, i) => ({ label: nm(p.t), time: "", state: i < pos ? "done" : i === pos ? "current" : "next" }));
   const totalL = x.que === "visita" ? (cp.moveIn != null ? usd(cp.moveIn) : cp.price != null ? usd(cp.price) : "") : prueba ? (cp.puerta ? usdA(cp.puerta.otd) : "") : cp.svcCents ? usd(cp.svcCents) : "";
@@ -105,7 +104,7 @@ export function VisEstado({ x, es, franja = null }: { franja?: ReactNode; x: Vis
         {x.estado === "change_proposed" && x.alt && (
           <div data-screen-label="Visita · otra hora" className="flex flex-col gap-2.5 rounded-[18px] border border-ink/[.07] bg-white p-4">
             <div className="text-[13.5px] font-bold">{E2(`Te proponen: ${diaVis(x.alt.dia, true)} a las ${horaVis(x.alt.min)}.`, `They propose: ${diaVis(x.alt.dia, false)} at ${horaVis(x.alt.min)}.`)}</div>
-            <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block icon="check" disabled={ocupado || x.enPausa} onClick={() => void hacer("aceptar", E2("Listo: quedó confirmada", "Done: it is confirmed"))}>{E2("Aceptar", "Accept")}</Button></div>
+            <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block icon="check" disabled={ocupado} onClick={() => void hacer("aceptar", E2("Listo: quedó confirmada", "Done: it is confirmed"))}>{E2("Aceptar", "Accept")}</Button></div>
               <div className="flex min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={() => void hacer("nogracias", E2("Listo: quedó cancelada", "Done: it is cancelled"))}>{E2("No me sirve", "Doesn’t work")}</Button></div></div>
           </div>)}
         {steps.length > 0 && <div className="grid"><OrderTracker steps={steps} /></div>}
@@ -131,7 +130,7 @@ export function VisEstado({ x, es, franja = null }: { franja?: ReactNode; x: Vis
         {x.que === "visita" && pie(es)}
         <div className="flex flex-col gap-2.5">
           {vivo && x.direccion && !x.enCasa && <Button variant="secondary" icon="pin" onClick={llegar}>{E2("Cómo llegar", "Directions")}</Button>}
-          {conf && !x.enPausa && <Button variant="secondary" icon="calendar" onClick={ics}>{E2("Calendario", "Calendar")}</Button>}
+          {conf && <Button variant="secondary" icon="calendar" onClick={ics}>{E2("Calendario", "Calendar")}</Button>}
           <Button variant="secondary" icon="bubble" onClick={() => router.push(`/cuenta/mensajes/${x.negocio.id}?op=${encodeURIComponent(x.numero)}`)}>{E2("Mensaje", "Message")}</Button>
           {vivo && <Button variant="ghost" icon="close" disabled={ocupado} onClick={() => void hacer("cancelar", E2("Listo: cancelada. No se cobró nada.", "Done: cancelled. Nothing was charged."))}>{E2(`Cancelar la ${nm(Q.t).toLowerCase()}`, `Cancel the ${nm(Q.t).toLowerCase()}`)}</Button>}
           {vivo && <div className="text-center text-[11.5px] font-medium text-ink/60">{E2("Cancelar es gratis, con un toque.", "Cancelling is free, with one tap.")}</div>}

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { yo } from "@/lib/cuenta";
 import { db } from "@/lib/db";
 import { idioma } from "@/lib/idioma";
@@ -11,10 +12,9 @@ import { recomendadosPorVecinos } from "@/lib/comunidad-portada";
 import { PantallaPronto } from "../PantallaPronto";
 import { Negocios } from "./Negocios";
 import { PieWeb } from "../_legal/PieWeb";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Negocios · To'Latino", "Businesses · To'Latino");
+export const metadata: Metadata = { title: "Negocios · To'Latino" };
 
 /* APP-NEG-HOME. 5e: «Hoy en el barrio» (Novedades < 24 h, en StoryCard) y «Recomendados por vecinos» (los negocios que más
    recomiendan los vecinos en la Comunidad, por votos; sin lo de quien la persona bloqueó o silenció; solo negocios y cuántos, nunca

@@ -1,7 +1,7 @@
 # Panel › Eventos: pausar, cambiar la fecha, cancelar y avisar · Pause, change the date, cancel and notify
 
 _Pantallas: **Panel › Eventos › la ficha del evento** (`/panel/{negocio}/eventos?det=evt:…`), parte «Eventos» del equipo; **cancelar** pide también la
-parte «Cobros» (devuelve dinero). Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
+parte «Cobros» (devuelve dinero). Teléfono y escritorio. Versión: 11 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **VENTA · Vendiendo / Venta pausada** (interruptor): páusala si se llenó el local o hay un problema. La página del evento dice «Venta
@@ -17,7 +17,7 @@ parte «Cobros» (devuelve dinero). Teléfono y escritorio. Versión: 23 dic 202
   días hábiles, **To'Latino no cobra su comisión y pone el costo de la tarjeta**, las cortesías se anulan y todos reciben el aviso por SMS.
   **No se puede deshacer.**
 - **AVISOS A LOS QUE VAN · N DE 3**: un texto corto (hasta 160 letras) con **IDEAS** («Abrimos puertas 30 min antes»…). Les llega **en la
-  app** (sin SMS) y sale primero en «Antes de ir» de la página del evento y en su orden. Hasta **3 por fecha**.
+  app** (sin SMS) y sale primero en «Antes de ir» de la página del evento y en su orden. Hasta **3 por fecha** (Configuración).
 - **DINERO DEL EVENTO · POR FECHA**: lo que te toca de cada fecha y cuándo llega (ver «Panel › Cobros de eventos»).
 
 ## Qué pasa en cada caso
@@ -55,7 +55,7 @@ parte «Cobros» (devuelve dinero). Teléfono y escritorio. Versión: 23 dic 202
   When you confirm: the date stops showing, **every buyer receives 100 %** (tickets, table and extras) in 3–5 business days, **To'Latino does not charge its
   commission and covers the card cost**, complimentary tickets are voided and everyone gets the notice by SMS. **It cannot be undone.**
 - **NOTICES TO THOSE GOING · N OF 3**: a short text (up to 160 characters) with **IDEAS** («We open doors 30 min early»…). It reaches them **in the app** (no
-  SMS) and shows first in «Before you go» on the event page and in their order. Up to **3 per date**.
+  SMS) and shows first in «Before you go» on the event page and in their order. Up to **3 per date** (Configuration).
 - **EVENT MONEY · BY DATE**: what is yours from each date and when it arrives (see «Panel › Event payouts»).
 
 ### What happens in each case

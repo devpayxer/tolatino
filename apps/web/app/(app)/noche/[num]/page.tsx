@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -5,10 +6,9 @@ import { nocheVista } from "@/lib/noche-reservas";
 import { NocheEstado } from "./NocheEstado";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaNoche } from "@/lib/puede-cancelar";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Tu noche · To'Latino", "Your night · To'Latino");
+export const metadata: Metadata = { title: "Tu noche · To'Latino" };
 
 /* APP-NEG-NOCHE-ESTADO: una lista o una mesa (N-…). Solo la ve quien la pidió (el código de la puerta es solo suyo). */
 export default async function Page({ params }: { params: Promise<{ num: string }> }) {

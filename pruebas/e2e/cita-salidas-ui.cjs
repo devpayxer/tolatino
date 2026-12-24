@@ -47,8 +47,7 @@ const VISTAS = [{ k: 'telefono', viewport: { width: 393, height: 852 }, deviceSc
       await boton(p, es ? /^No llegó$/ : /^Nobody came$/).click(); await hay(p, es ? /La visita se cancela sin costo para ti\. Pedimos la devolución de \$20/ : /cancelled at no cost to you\. We request a refund of \$20/, `${m}: antes de confirmar dice qué pasa con el dinero`);
       ok((await p.getByRole('button', { name: es ? /^Cancelar cita$/ : /^Cancel booking$/ }).count()) === 0, `${m}: «Cancelar cita» no sale junto a «No llegó»`);
     });
-    // El título exacto: «Ya pasó tu franja. ¿Nadie llegó?» y la hoja «¿Nadie llegó?» ya estaban ANTES de confirmar, y la base se leía con la acción a medias (nocturna 51373266238).
-    await ir(tel, `/cita/${x1}`); await boton(tel, /^No llegó$/).click(); await boton(tel, /^Sí, no llegó$/).click(); await hay(tel, /^Nadie llegó$/, 'queda «Nadie llegó»');
+    await ir(tel, `/cita/${x1}`); await boton(tel, /^No llegó$/).click(); await boton(tel, /^Sí, no llegó$/).click(); await hay(tel, /Nadie llegó/, 'queda «Nadie llegó»');
     ok(est(x1) === 'cancelled||no_llego' && pago(x1) === 'refunded|2000', `cancelada y devuelto (${est(x1)} ${pago(x1)})`); await foto(tel, 'cliente-no-llego-hecho-telefono-es');
 
     console.log('2 · Cancelar con el negocio en camino');

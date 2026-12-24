@@ -1,6 +1,6 @@
-# Catálogo de Venta de Autos por subcategoría — aprobada (22 dic 2026)
+# Catálogo de Venta de Autos por subcategoría — propuesta para aprobar (21 dic 2026)
 
-> **Aprobada por el fundador (22 dic: «Apruebo las 9», a la pregunta «¿Apruebas las 9 listas que faltan, dejando apagado lo que necesita abogado?»).** La condición es parte de la aprobación: lo que necesita abogado queda apagado y aparte; desde el mismo día, separado en tres grupos (permiso, abogado, normal): `carga/tres-grupos.md`. Las decisiones del final siguen abiertas y rige lo más conservador. Nada de esto está cargado todavía en la base ni en el código. Es el bloque 3 de `categorias-por-subcategoria.md` (decisión CT) para `NEG-DEALER`: el perfil de cada una de sus 39 subcategorías y **309 servicios sugeridos sin precio** (el negocio activa el que ofrece y le pone su precio). Mismo formato que las listas aprobadas de Comida, Mercados y Tiendas; modelo de servicios: Servicios de Auto (`auto-por-subcategoria.md`). Se carga cuando la base del catálogo esté abierta a cualquier categoría (bloque 2).
+> **Propuesta, pendiente del OK del fundador.** Nada de esto está cargado en la base ni en el código. Es el bloque 3 de `categorias-por-subcategoria.md` (decisión CT) para `NEG-DEALER`: el perfil de cada una de sus 39 subcategorías y **309 servicios sugeridos sin precio** (el negocio activa el que ofrece y le pone su precio). Mismo formato que las listas aprobadas de Comida, Mercados y Tiendas; modelo de servicios: Servicios de Auto (`auto-por-subcategoria.md`). Se carga cuando la base del catálogo esté abierta a cualquier categoría (bloque 2).
 
 ## Qué se aprueba aquí
 
@@ -1062,13 +1062,13 @@ Dudas para el fundador:
 - ¿Se ofrece seguro de carga del envío? No se puso porque es un seguro y pide licencia.
 - ¿Se exige al negocio licencia de intermediario marítimo de la FMC (OTI) y se marca licencia en los envíos?
 
-## Decisiones abiertas (la lista ya aplica lo más conservador)
+## Decisiones que pido
 
 1. ¿El Taller del dealer (37) y la Inspección de seguridad de PA se muestran solo si el negocio es estación oficial de inspección de PA?
 2. ¿Se renombra Sin crédito (05) a Poco o ningún crédito, para que el nombre no suene a aprobación segura?
 3. ¿En carros salvage sin título reconstruido (25 y subastas) se apaga el botón Prueba de manejo?
 4. ¿El GAP lleva la marca licencia de seguros, o se trata como un complemento del prestamista sin licencia?
-5. ¿Los trámites de PennDOT (36, 29 y 32) solo se activan si el negocio marca gestor_vehicular, y se quita Cambio de dirección?
+5. ¿Los trámites de PennDOT (36, 29 y 32) solo se activan si el negocio marca messenger_penndot, y se quita Cambio de dirección?
 6. ¿Se exige licencia de la FMC (intermediario marítimo) a quien ofrece exportación y envío (39), y se marca licencia en esos servicios?
 7. ¿La subasta (26) y el mayorista (27) atienden al público o solo a dealers con licencia? Cambia Registro de comprador.
 8. ¿En compre aquí pague aquí (04) se agrega un servicio que explique el GPS o el bloqueo de arranque que algunos lotes instalan?

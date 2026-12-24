@@ -53,7 +53,6 @@ async function enLaBase() {
   try {
     await C.query('begin');
     const yo = (await v1(`select id::text from users where phone = '+1${CLIENTA}'`)).id;
-    await q(`update operations set sent_at = sent_at - interval '1 day' where user_id = $1 and kind = 'appointment' and sent_at > now() - interval '1 day'`, [yo]); // lo que Marisol pidió en otras pruebas no gasta su tope del día (0720)
     // Lo que cada motor pide de la clienta: su carro, su casa y que no tenga solicitudes sin contestar.
     await q(`insert into user_vehicles (user_id, year, make, model, size, is_default) values ($1, 2019, 'toyota', 'Corolla', 's', true)`, [yo]);
     const dir = (await v1(`insert into user_addresses (user_id, street, zip, city_id) select $1, '100 W Broad St', '18201', city_id from businesses where id = 'hermanos-diaz-multiservicios' returning id`, [yo])).id;

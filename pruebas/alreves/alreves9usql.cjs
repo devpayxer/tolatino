@@ -19,8 +19,8 @@ const NE = 'pruebas/consultas-no-ejecutadas.txt', NTOT = Number((/NO ejecutó (\
 // [archivo que se rompe, texto, texto roto, lo que tiene que decir, (opcional) archivo que lo dice, (opcional) 'guardian' si lo caza el guardián]
 const casos = [
   ['apps/web/app/admin/acciones-colas.ts', "|| ' · ' || (r.name->>'es') as nombre", "|| ' · ' || r.name->>'es' as nombre", 'operator does not exist: text ->> unknown'],
-  ['apps/web/lib/oficios-publico.ts', 'where id = $16 and user_id = $1 and address_id = $2 and removed_at is null returning id::text', 'where id = $16 returning id::text', 'could not determine data type of parameter $1'],
-  ['apps/web/lib/oficios-publico.ts', 'a.id = h.address_id where h.user_id = $1 and h.removed_at is null`', 'a.id = h.address_id where h.user_id = $1 and h.quitada_el is null`', 'column h.quitada_el does not exist'],
+  ['apps/web/lib/oficios-publico.ts', 'where id = $15 and user_id = $1 and address_id = $2 returning id::text', 'where id = $15 returning id::text', 'could not determine data type of parameter $1'],
+  ['apps/web/lib/oficios-publico.ts', 'select count(*)::int as n from user_homes where user_id = $1 and removed_at is null', 'select count(*)::int as n from user_homes where user_id = $1 and quitada_el is null', 'column "quitada_el" does not exist'],
   // Consultas armadas SOLO con constantes de texto: también entran (una pieza `${SEL}` del mismo archivo, y la consulta entera pasada por su nombre).
   ['apps/web/lib/cobro-fuera.ts', 'idem_key as idem', 'idem_llave as idem', 'column "idem_llave" does not exist'],
   ['apps/web/lib/planes.ts', 'select s.id::text, o.number as numero, s.city_id as city from plan_subscriptions s join operations o on o.id = s.operation_id join cities ci on ci.id = s.city_id', 'select s.id::text, o.number as numero, s.ciudad_id as city from plan_subscriptions s join operations o on o.id = s.operation_id join cities ci on ci.id = s.city_id', 'column s.ciudad_id does not exist'],

@@ -5,7 +5,6 @@ import { idioma } from "@/lib/idioma";
 import { paginaPara, titulosLegales, type ClaveLegal, type VersionLegal } from "@/lib/legal";
 import { datosPie } from "@/lib/pie-datos";
 import { ubicacion } from "@/lib/ubicacion";
-import { ZONA_CASA } from "@/lib/zona";
 import { Md } from "../ayuda/md";
 import { CambiarIdioma, LadoLegal, PieLegal } from "./PieLegal";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -64,7 +63,7 @@ function Cuerpo({ md, es }: { md: string; es: boolean }) {
     </section>))}</>;
 }
 
-const fecha = (iso: string, en: boolean) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: ZONA_CASA, day: "numeric", month: "short", year: "numeric" }).format(new Date(iso)).replace(/\./g, "").toUpperCase();
+const fecha = (iso: string, en: boolean) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", year: "numeric" }).format(new Date(iso)).replace(/\./g, "").toUpperCase();
 function linea(v: VersionLegal, en: boolean): string {
   const E2 = (a: string, b: string) => dosIdiomas(!en, a, b);
   if (v.status === "publicado" && v.effective_at) return `${E2("VERSIÓN ", "VERSION ")}${v.version}${E2(" · VIGENTE DESDE ", " · EFFECTIVE ")}${fecha(v.effective_at, en)}`;

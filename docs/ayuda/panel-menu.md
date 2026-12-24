@@ -16,8 +16,7 @@ El dueño (o quien tenga acceso a «Lo que vendes») arma su carta:
 - **Inventario:** lo agotado ahora (platos y opciones), lo que se cuenta («cuenta del día» que vuelve cada mañana a las
   6 AM, o «cantidad en stock»), − / + y al llegar a 0 se agota solo, y el aviso de pocos.
 - **Horarios:** pausar pedidos en línea (15 min, 30 min, 1 hora, resto del día), tiempo extra de cocina, último pedido
-  antes de cerrar y lo que tiene horario propio. En un mercado vale igual: con la pausa puesta o con «Cerrar por hoy» no entra ningún pedido (tampoco
-  para mañana) y el cliente lo lee antes de enviar; el tiempo extra corre la primera hora que se le ofrece.
+  antes de cerrar y lo que tiene horario propio.
 - **Cada plato:** vista previa «Así se ve en tu menú», hasta 5 fotos (subir o elegir de la galería), nombre y
   descripción en español e inglés, categoría, precio, impuesto (con la tasa de tu ciudad o exento; si tu categoría ya tiene sugeridos, eliges **qué es** y sale su tasa), opciones,
   disponibilidad, inventario, máximo por pedido, delivery / pickup, alergias (picante, vegetariano, sin gluten,
@@ -61,8 +60,7 @@ The owner (or whoever has access to «What you sell») builds their menu:
 - **Stock:** what is sold out now (items and options), what is counted («daily count» that comes back every morning at 6 AM, or «stock quantity»),
   − / + and at 0 it sells out by itself, and the low-stock notice.
 - **Hours:** pause online orders (15 min, 30 min, 1 hour, rest of the day), extra kitchen time, last order before closing and whatever has its own
-  hours. In a market it works the same: while paused or after “Close for today” no order comes in (not even for
-  tomorrow) and the client reads it before sending; extra time moves the first time offered.
+  hours.
 - **Each item:** a «This is how it looks on your menu» preview, up to 5 photos (upload or pick from the gallery), name and description in Spanish
   and English, category, price, tax (your city’s rate or exempt; once your category has suggestions, you choose **what it is** and its rate shows), options, availability, stock, maximum per order, delivery / pickup, allergens
   (spicy, vegetarian, gluten-free, fish or shellfish, dairy, egg, peanuts or tree nuts), extra kitchen time and «Pin to Popular». Duplicate or

@@ -1,7 +1,7 @@
 # Panel: Entrega · Dashboard: Delivery
 
 _Pantallas: `/panel/{negocio}/entrega` (Entrega; en el teléfono, desde **Más**). Teléfono y escritorio. Comida y Bebidas con Pedidos en línea.
-Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
+Versión: 13 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **Cómo entregas:** Delivery (lo llevas a la casa) y Pickup (lo recogen en tu local). Al menos una encendida.
@@ -81,7 +81,7 @@ To’Latino Repartidor (ver `repartidor.md`). Si no tienes repartidores, marcas 
 ## Ofrecer solo y los pedidos programados
 En **Entrega › Al recoger y al entregar**, **Ofrecer solo a los repartidores**: cuando aceptas un delivery que no tiene
 repartidor, se ofrece **solo** a los que están en línea (la misma oferta con cuenta regresiva: el primero que acepta se lo
-lleva). Si vence sin nadie, se ofrece otra vez, hasta 3 veces. Si nadie lo toma, o no hay nadie en línea, te llega
+lleva). Si vence sin nadie, se ofrece otra vez, hasta 3 veces (Configuración). Si nadie lo toma, o no hay nadie en línea, te llega
 **un aviso** («Nadie tomó el pedido») y lo asignas tú o lo marcas tú. Los **pedidos programados** no se ofrecen al aceptarlos:
 se ofrecen **30 minutos antes** de estar listos y a esa hora te llega el recordatorio «El pedido es para las …» (también al
 repartidor, si ya lo tiene). Apagado de fábrica; queda en la auditoría.

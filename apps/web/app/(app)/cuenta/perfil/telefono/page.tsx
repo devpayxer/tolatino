@@ -1,11 +1,11 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { yoMarco } from "../../yo";
 import { Telefono } from "./Telefono";
-import { titulo } from "@/lib/titulo";
 
-export const generateMetadata = titulo("Cambiar mi número · To'Latino", "Change my number · To'Latino");
+export const metadata: Metadata = { title: "Cambiar mi número · To'Latino" };
 export const dynamic = "force-dynamic";
 
 /* USR-TELEFONO (diseño phoneV): el número nuevo y el código que le mandamos. */

@@ -15,7 +15,8 @@ Super Admin › Soporte (cola «Ayuda con pedidos y citas»). Versión: 23 dic 2
   To'Latino. Si el negocio respondió y no se arregló, el cliente toca **Pedir que To'Latino lo revise**.
 - **El negocio** la ve en **Hoy** («Ayuda que espera tu respuesta») y en el detalle del pedido, con qué pasó, los
   platos, qué quiere y su nota, y **Enviar respuesta** (500 letras).
-- **To'Latino** (plazo 24 h): el equipo ve tu solicitud y la respuesta del negocio y te contesta con un mensaje o, si pagaste con tarjeta, resuelve y te devuelve. El cliente ve «Solicitud resuelta por To'Latino» en su pedido.
+- **To'Latino** (Super Admin › Soporte = cola «Ayuda con pedidos y citas», plazo 24 h): el caso con la solicitud, la respuesta del
+  negocio y **Resolver con un mensaje** (plantillas) o, si se pagó con tarjeta, **Resolver y devolver**. El cliente ve «Solicitud resuelta por To'Latino» en su pedido.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -64,7 +65,8 @@ el equipo puede **resolver y reponer** igual, o **resolver y devolver** a tu tar
   To'Latino by itself. If the business replied and it was not fixed, the customer taps **Ask To'Latino to review it**.
 - **The business** sees it in **Today** ("Help awaiting your reply") and in the order detail, with what happened, the dishes, what the
   customer wants and their note, and **Send reply** (500 characters).
-- **To'Latino** (24-hour deadline): the team sees your request and the business's reply and answers with a message or, if you paid by card, resolves it and refunds you. The customer sees "Request resolved by
+- **To'Latino** (Super Admin › Support = the "Order and booking help" queue, 24-hour deadline): the case with the request, the business's reply
+  and **Resolve with a message** (templates) or, if it was paid by card, **Resolve and refund**. The customer sees "Request resolved by
   To'Latino" on their order.
 
 ### What happens in each case

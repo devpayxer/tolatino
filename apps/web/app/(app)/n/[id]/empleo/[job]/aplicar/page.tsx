@@ -1,12 +1,12 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { vacanteDetalle } from "@/lib/jobs";
 import { Aplicar } from "./Aplicar";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Aplicar · To'Latino", "Apply · To'Latino");
+export const metadata: Metadata = { title: "Aplicar · To'Latino" };
 
 /* APP-NEG-JOB-APLICAR (prototipo jobApVals): perfil corto sin CV. Sin sesión → Entra y vuelve. Si ya tiene una solicitud
    viva para esta vacante → su estado. */

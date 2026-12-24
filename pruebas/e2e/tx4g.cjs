@@ -17,7 +17,7 @@ const clic = async (l) => { for (let i = 0; i < 24; i++) { const x = await vis(l
   { const { requiere } = require('../lib/requiere.cjs');
     requiere('renta4f', () => sql(`select o.number from operations o where o.kind = 'rental' and exists (select 1 from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded')) limit 1`), { que: 'una renta cobrada' });
     requiere('plan4f', () => sql(`select o.number from operations o where o.kind = 'plan' and exists (select 1 from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded')) limit 1`), { que: 'un plan cobrado' });
-    requiere('apt4f', () => sql(`select o.number from operations o where o.kind = 'hold' and o.pay_mode = 'local' and o.user_id = (select id from users where phone = '+15705550122') limit 1`), { que: 'un apartado de Marisol que se paga en la caja' }); }
+    requiere('apt4f', () => sql(`select o.number from operations o where o.kind = 'hold' and o.pay_mode = 'local' limit 1`), { que: 'un apartado que se paga en la caja' }); }
   await a.goto(B + '/admin/transacciones'); await a.getByText('PLANES · RENTAS · APARTADOS').waitFor(); ok(true, 'KPI: planes · rentas · apartados');
   for (const [tab, pre, rx] of [['Rentas', 'Renta T-', /cobrado \$/], ['Planes', 'Plan PL-', /cobrado \$/], ['Apartados', 'Apartado A-', /en la caja · sin cobro en la app/]]) {
     await clic(a.getByRole('button', { name: tab, exact: true }).or(a.getByText(tab, { exact: true }))); await a.getByText(new RegExp(`^${pre}`)).first().waitFor();

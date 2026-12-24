@@ -17,15 +17,12 @@ export async function abrirCasoMayores(c: PoolClient, negocio: string, ciudad: s
 /* Confirmar o no la declaración de mayores. «No se confirma» oculta la propiedad con el motivo (el dueño la corrige o la cambia de tipo).
    Cierra el caso abierto de esa propiedad (si lo hay). Devuelve el nombre de la propiedad o un texto de error. */
 export async function revisarMayores(c: PoolClient, negocio: string, itemId: string, confirma: boolean, motivo: string, staffId: string): Promise<{ ok: true; nombre: string } | { ok: false; error: string }> {
-  const V = await import("./visitas-inm");
-  await V.cerrarAnuncio(c, negocio, itemId); // S-40 · el artículo primero
   const x = (await c.query<{ name: string; st: string }>(
     `select i.name->>'es' as name, pl.senior_status as st from property_listings pl join items i on i.id = pl.item_id
       where pl.item_id = $1::bigint and pl.business_id = $2 and pl.senior_62 for update of pl`, [itemId, negocio])).rows[0];
   if (!x) return { ok: false, error: "Esa propiedad no declara vivienda para mayores." };
   await c.query(`update property_listings set senior_status = $2, updated_at = now() where item_id = $1::bigint`, [itemId, confirma ? "ok" : "rejected"]);
   if (!confirma) await c.query(`update items set status = 'hidden', hidden_reason = $3, hidden_by = $4, updated_at = now() where id = $1::bigint and business_id = $2`, [itemId, negocio, `Vivienda para mayores no confirmada: ${motivo}`, staffId]);
-  if (!confirma) await V.retirarAnuncio(c, negocio, itemId, "equipo"); // S-40 · sus visitas vivas se cancelan aquí; el aviso, el barrido
   const I = await import("./inmuebles");
   await I.horasVisita(c, negocio, itemId);
   await I.recalcularFiltrosInm(c, negocio);

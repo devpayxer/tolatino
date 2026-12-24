@@ -1,11 +1,11 @@
+import type { Metadata } from "next";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { audienciasDe, buscarAyuda, listaAyuda, temasAyuda } from "@/lib/compa/ayuda-indice";
 import { CentroAyuda } from "./CentroAyuda";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Centro de ayuda · To'Latino", "Help center · To'Latino", { description: "Respuestas cortas a lo que más nos preguntan, en español y en inglés." });
+export const metadata: Metadata = { title: "Centro de ayuda · To'Latino", description: "Respuestas cortas a lo que más nos preguntan, en español y en inglés." };
 
 /* 7a · Centro de ayuda (WEB-AYUDA compuesto con la plantilla de «To'Latino Página»: hueco #2 de fase7-compa.md §1b). Buscar, temas y la
    lista de artículos. Lo que se ve lo decide el servidor con la sesión: vecino (y sin cuenta) solo «vecino»; quien tiene un panel suma

@@ -22,5 +22,5 @@ export function enVivoCadaQuien({ falla, sinComent, archivos }) {
       if (!/import \{ AsyncResource \} from "node:async_hooks";/.test(s)) falla(G, f, 0, `${m[1]}: AsyncResource es el de node:async_hooks`);
     }
   }
-  if (n < 6) falla(G, "apps/web/lib/ruta-vivo.ts", 0, `solo encontré ${n} escuchas en vivo (puerta, ruta, avisos, mensajes, comunidad y panel): el guardián no está mirando donde debe`);
+  if (n < 5) falla(G, "apps/web/lib/ruta-vivo.ts", 0, `solo encontré ${n} escuchas en vivo (puerta, ruta, avisos, mensajes y comunidad): el guardián no está mirando donde debe`);
 }

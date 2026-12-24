@@ -169,8 +169,8 @@ export async function borrarDireccion(userId: string, id: string): Promise<boole
 
 /* El número de vecino («N.º 1,241 en Hazleton»): su lugar por fecha de entrada entre los de su ciudad. Derivado. */
 export async function numeroVecino(userId: string) {
-  const r = await db().query<{ n: number; ciudad: string | null; founder: boolean; tz: string }>(
+  const r = await db().query<{ n: number; ciudad: string | null; founder: boolean }>(
     `select (select count(*)::int from users v where v.home_city_id is not distinct from u.home_city_id and v.created_at <= u.created_at and v.status <> 'deleted') as n,
-            c.name as ciudad, u.founder, coalesce(c.timezone, 'America/New_York') as tz from users u left join cities c on c.id = u.home_city_id where u.id = $1`, [userId]);
+            c.name as ciudad, u.founder from users u left join cities c on c.id = u.home_city_id where u.id = $1`, [userId]);
   return r.rows[0] ?? null;
 }

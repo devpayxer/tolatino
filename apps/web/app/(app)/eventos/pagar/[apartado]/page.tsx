@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { misTarjetas } from "@/lib/cobros";
@@ -5,10 +6,9 @@ import { pantallaPago } from "@/lib/boletos";
 import { idioma } from "@/lib/idioma";
 import { Pagar } from "./Pagar";
 import { llave } from "@/lib/llaves-proveedores";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Pagar boletos · To'Latino", "Pay for tickets · To'Latino", { robots: { index: false } });
+export const metadata: Metadata = { title: "Pagar boletos · To'Latino", robots: { index: false } };
 
 /* APP-EVT-PAGO (prototipo pay L1337 · pyVals L1347): solo la persona que apartó lo ve (por su cuenta). Pagada → la orden. */
 export default async function Page({ params }: { params: Promise<{ apartado: string }> }) {

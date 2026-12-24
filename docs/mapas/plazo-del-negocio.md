@@ -32,7 +32,7 @@ Mira varios tramos, cruce de medianoche, `23:59` como medianoche, días especial
 | Mover la hora de una solicitud | `citas-salidas.ts › moverHora`: plazo nuevo con el tope del envío original; la vencida no vuelve. Con el local abierto, `answer_from` sigue donde estaba (ni tiempo de respuesta nuevo ni aviso «al abrir») |
 | El plazo del cliente cuando el negocio propone otra hora | `citas-salidas.ts › abrirPropuesta`: 24 h de Configuración y, con el depósito retenido en una solicitud, nunca más de las 144 h del envío |
 | Cancelar sin costo si se confirmó tarde | `citas-salidas.ts › CONFIRMO_TARDE` y `alCancelar` (`confirmo_tarde`): solo antes de la hora y si eligió esa hora antes de que empezara el plazo con costo |
-| Cuántas solicitudes puede tener una persona | `tope_persona` (0720), por `tope-persona.ts › topePersona` y, en las citas, `citas-tope.ts › topeSolicitudes`: candado del negocio, candado de la persona y después las filas. Los números, en Configuración (`tope_persona_*`) |
+| Cuántas solicitudes a la vez (2 por negocio, 3 en total) | `citas-tope.ts › topeSolicitudes`, con candado por persona, después del candado del negocio |
 | Si cambia el horario, se alarga | 0597: disparadores diferidos en `business_hours`, `special_hours` y `businesses` → `plazos_alargar`. Solo solicitudes de cita vivas que esperan al negocio; solo hacia adelante, y con las horas con que se envió cada una (`answer_h`) |
 
 **Para la pantalla:** la acción `plazoDeCita(negocio, i, m, cambiar?)` (`n/[id]/acciones-cita.ts`) dice, antes de enviar, `{ hasta, abierto, abre, margen, poco, conHorario }`; sin `i` ni `m`, lo mismo para la ficha.
@@ -50,7 +50,7 @@ Pruebas: `plazo-ayuda.cjs` y `cita-pago-total.cjs`.
 
 ## Lo que se lee y el aviso al abrir
 - Antes de enviar: `apps/web/app/(app)/pago/PlazoAntes.tsx` (pregunta `plazoDeCita`); las frases, `plazoFrase` en `lib/plazo-txt.ts`.
-- Avisos al negocio con su hora y día: `venceDeAviso` (`lib/plazo-negocio.ts`) y `notif_templates.body_plazo` (0599), que es el texto que ve y edita el Super Admin; sin `vence` sale `body`.
+- Avisos al negocio con su hora y día: `venceDeAviso` (`lib/plazo-negocio.ts`) y `notif_templates.body_plazo` (0599); sin `vence` sale el texto de antes.
 - Aviso al abrir: `lib/citas-aviso-abrir.ts`, en el barrido como `citasAlAbrir`.
 - Plazo que elige el negocio: `app/panel/plazo-chips.ts` y `lib/plazos-cita.ts`; el Super Admin lo ve en `N360Oper.tsx`.
 - Prueba en el navegador: `pruebas/e2e/plazo-citas-ui.cjs`.

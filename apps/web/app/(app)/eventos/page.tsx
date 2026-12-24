@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { after } from "next/server";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -13,10 +14,9 @@ import { PantallaPronto } from "../PantallaPronto";
 import { Eventos, type FlyerDato } from "./Eventos";
 import { PieWeb } from "../_legal/PieWeb";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Eventos · To'Latino", "Events · To'Latino", { description: "Fiestas, shows, clases, cultos y eventos de la comunidad cerca de ti, con filtros por día, género, precio y edad." });
+export const metadata: Metadata = { title: "Eventos · To'Latino", description: "Fiestas, shows, clases, cultos y eventos de la comunidad cerca de ti, con filtros por día, género, precio y edad." };
 
 /* APP-EVT-BUSQ · C-022 (canvas, «To'Latino Eventos búsqueda»; reemplaza la de C-003): la cartelera con filtros. El estado vive en la dirección
    (?dia ?cuando ?i ?precio ?edad ?lugar ?dist ?orden ?p) y el servidor lo valida contra listas cerradas (lib/evt-cartelera.ts · leerEstado). UNA consulta

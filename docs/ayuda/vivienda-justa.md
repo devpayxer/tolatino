@@ -2,7 +2,7 @@
 
 _Pantallas: Panel › Lo que vendes › Propiedades (al guardar); cada propiedad (pie «Igualdad de oportunidad en la vivienda»); Super Admin › Catálogo ›
 Vivienda justa, Colas › Vivienda justa y Negocios 360° › Lo que vende. Los textos legales y la lista están por revisar con un abogado (Fair Housing
-Act y Pennsylvania Human Relations Act). Versión: 23 dic 2026. Audiencia: vecino. Tema: explorar._
+Act y Pennsylvania Human Relations Act). Versión: 7 nov 2026. Audiencia: vecino. Tema: explorar._
 
 ## Qué hace
 To'Latino no deja publicar una propiedad que prefiera o excluya a alguien por **quién vive**: raza, color, religión, sexo,
@@ -17,13 +17,15 @@ mascotas: se aceptan siempre.»**
    otro pago obligatorio, en español y en inglés.
 2. Si una frase de la lista aparece (ej. «sin niños», «solo adultos», «ideal para pareja», «solo cristianos», «para hispanos», «no Section 8»,
    y sus versiones en inglés), **la propiedad no se guarda** y la app dice cuál frase quitar. Queda una línea en la auditoría.
-3. **El equipo de To'Latino** mantiene la lista: puede sumar frases, siempre con motivo; las de fábrica no se apagan. Nada se borra.
+3. **El Super Admin** ve la lista en Catálogo › Vivienda justa. Solo un **Admin** agrega una frase («es: frase» o «en: frase») o apaga una
+   agregada, siempre con motivo; las frases de fábrica no se apagan. Nada se borra.
 
 ## Qué pasa en cada caso
 - **Una frase nueva** frena los anuncios desde el próximo guardado; los ya publicados se revisan cuando el dueño los vuelva a guardar o el
   equipo los oculte con motivo (Negocios 360° › Ocultar).
 - **Mayúsculas y acentos no importan**: «NO NIÑOS», «no ninos» y «No niños» son la misma frase.
-- **Vivienda para mayores de 62**: solo con la declaración de la excepción de la ley; al guardarla abre un caso de revisión. El equipo la confirma o no (con motivo, desde la cola o desde Negocios 360°); si no se confirma, la propiedad queda oculta con el
+- **Vivienda para mayores de 62**: solo con la declaración de la excepción de la ley; al guardarla abre un caso en **Colas › Vivienda
+  justa**. El equipo la confirma o no (con motivo, desde la cola o desde Negocios 360°); si no se confirma, la propiedad queda oculta con el
   motivo. En los dos casos te llega el aviso («Vivienda para mayores confirmada» o «… no confirmada»).
 - **Un texto frenado** no se publica y abre (o se suma a) un caso en **Colas › Vivienda justa** con la frase, la propiedad y quién lo
   escribió. El equipo lo cierra como revisado (error de buena fe) o deja una **advertencia** en el negocio; con advertencia te llega el
@@ -39,11 +41,6 @@ mascotas: se aceptan siempre.»**
   excluir a alguien, queda una advertencia en tu negocio y te avisamos.
 - **¿Quién decide la lista?** El equipo de To'Latino con un abogado; el Admin la mantiene en Catálogo con auditoría.
 
-## En el Super Admin
-<!-- solo-equipo -->
-La lista está en Catálogo › Vivienda justa. Solo un **Admin** agrega una frase («es: frase» o «en: frase») o apaga una agregada, siempre con motivo.
-Los casos caen en Colas › Vivienda justa; también se ven en Negocios 360° › Lo que vende.
-
 ## English
 
 ### What it does
@@ -58,7 +55,8 @@ property carries at the bottom **"Equal Housing Opportunity"** and the note **"S
    the other mandatory payment, in Spanish and in English.
 2. If a phrase from the list appears (e.g. "no kids," "adults only," "ideal for a couple," "Christians only," "for Hispanics," "no Section 8," and
    their versions in Spanish), **the property is not saved** and the app says which phrase to remove. A line is left in the audit log.
-3. **The To'Latino team** keeps the list: it can add phrases, always with a reason; the built-in ones are not turned off. Nothing is deleted.
+3. **The Super Admin** sees the list in Catalog › Fair housing. Only an **Admin** adds a phrase ("es: phrase" or "en: phrase") or turns off one
+   that was added, always with a reason; the built-in phrases are not turned off. Nothing is deleted.
 
 ### What happens in each case
 - **A new phrase** stops listings from the next save on; the ones already published are reviewed when the owner saves them again or the team
@@ -80,8 +78,3 @@ property carries at the bottom **"Equal Housing Opportunity"** and the note **"S
 - **Am I punished for trying to save a phrase?** Not for a mistake: the case is closed as reviewed. If it repeats in order to prefer or exclude
   someone, a warning is left on your business and we notify you.
 - **Who decides the list?** To'Latino's team with a lawyer; the Admin maintains it in Catalog with an audit log.
-
-### In the Super Admin
-<!-- solo-equipo -->
-The list is in Catalog › Fair housing. Only an **Admin** adds a phrase ("es: phrase" or "en: phrase") or turns off an added one, always with a reason.
-Cases land in Queues › Fair housing; they also show in Business 360 › What it sells.

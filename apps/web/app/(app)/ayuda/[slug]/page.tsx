@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const [{ slug }, lang, u] = await Promise.all([params, idioma(), yo().catch(() => null)]);
   const a = await articulo(slug, await audienciasDe(u?.id ?? null));
-  return { title: a ? `${lang === "es" ? a.title.es : a.title.en} · To'Latino` : `${lang === "es" ? "Ayuda" : "Help"} · To'Latino`, robots: a && a.audience === "vecino" ? undefined : { index: false } };
+  return { title: a ? `${lang === "es" ? a.title.es : a.title.en} · To'Latino` : "Ayuda · To'Latino", robots: a && a.audience === "vecino" ? undefined : { index: false } };
 }
 
 export default async function Page({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ l?: string }> }) {

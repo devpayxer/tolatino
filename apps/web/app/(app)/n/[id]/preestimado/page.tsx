@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -8,10 +9,9 @@ import { misDirecciones } from "@/lib/direcciones";
 import { dirsCarro } from "@/lib/lugar-auto";
 import { db } from "@/lib/db";
 import { PreEstimado } from "./PreEstimado";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Pre-estimado · To'Latino", "Pre-estimate · To'Latino");
+export const metadata: Metadata = { title: "Pre-estimado · To'Latino" };
 
 /* APP-NEG-AUTO-PREEST / APP-NEG-HOGAR-PREEST: llega desde la hoja del servicio (?s=servicio). Solo para servicios sin precio
    cerrado (Auto «desde» y «se cotiza»; Hogar visita, por hora y por medida). Ver no pide cuenta; mandar sí. */

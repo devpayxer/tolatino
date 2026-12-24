@@ -1,7 +1,7 @@
 # Comprar boletos · Buying tickets
 
 _Pantallas: **la ficha del evento** (`/eventos/{evento}`) → **Boletos** (`/eventos/{evento}/boletos`) → **Pago** (`/eventos/pagar/{apartado}`) → **la
-orden** (`/eventos/orden/B-…`). Teléfono y escritorio. Para vecinos con cuenta. Versión: 23 dic 2026. Audiencia: vecino. Tema: eventos._
+orden** (`/eventos/orden/B-…`). Teléfono y escritorio. Para vecinos con cuenta. Versión: 10 nov 2026. Audiencia: vecino. Tema: eventos._
 
 ## Qué hace
 - En un evento con boletos, **Boletos** abre la compra. Eliges cuántos de cada tipo (con **MÁX. N POR PERSONA**), **una mesa por orden**
@@ -9,7 +9,7 @@ orden** (`/eventos/orden/B-…`). Teléfono y escritorio. Para vecinos con cuent
   **SOLO CON MESA**). Debajo de cada boleto dice **Solo quedan N.** o **Agotado.**
 - **¿Tienes un código?** Escríbelo y toca **Aplicar**: el servidor dice **CÓDIGO APLICADO · −$X** o por qué no vale. Si lo escribes y tocas **Continuar** sin tocar Aplicar, vale igual: se revisa en ese momento; si vale, la pantalla de pago ya muestra el descuento antes de cobrar, y si no vale, no se aparta nada y se dice por qué (bórralo para seguir sin código). El código baja el
   precio de los boletos (no la mesa ni los extras).
-- **Continuar** te guarda boletos y mesa por **unos minutos** mientras pagas (lo fija To'Latino; la pantalla muestra el tiempo que te queda). Si no pagas a
+- **Continuar** te guarda boletos y mesa por **{N} minutos** mientras pagas (lo pone To'Latino en Configuración; hoy 8). Si no pagas a
   tiempo, vuelven a la venta.
 - **Pago**: «TUS BOLETOS ESTÁN GUARDADOS» con el tiempo que queda, **nombre en cada boleto** (opcional), tu tarjeta (guardada o nueva),
   el resumen y **Pagar $X**. **El precio que ves es el que pagas: cargos incluidos. Nada más en la puerta.**
@@ -39,10 +39,6 @@ orden** (`/eventos/orden/B-…`). Teléfono y escritorio. Para vecinos con cuent
   después, puedes **transferirlo** hasta 2 h antes. Si se agotó, anótate en la **lista de espera**. Ver «Transferir boletos», «Cancelar y
   devoluciones de boletos» y «Lista de espera».
 
-## Ajustes del equipo
-<!-- solo-equipo -->
-Los minutos que se guardan boletos y mesa mientras se paga se cambian en Configuración (hoy 8).
-
 ## English
 
 ### What it does
@@ -51,7 +47,7 @@ Los minutos que se guardan boletos y mesa mientras se paga se cambian en Configu
   **TABLE ONLY**). Below each ticket it says **Only N left.** or **Sold out.**
 - **Have a code?** Type it and tap **Apply**: the server says **CODE APPLIED · −$X** or why it is not valid. If you type it and tap **Continue** without tapping Apply, it still counts: it is checked right then; if it is valid, the payment screen already shows the discount before charging, and if it is not, nothing is held and it says why (clear it to continue without a code). The code lowers the price of the
   tickets (not the table or the extras).
-- **Continue** holds your tickets and table for **a few minutes** while you pay (To'Latino sets how long; the screen shows the time you have left). If you do not pay in
+- **Continue** holds your tickets and table for **{N} minutes** while you pay (To'Latino sets this in Configuration; today 8). If you do not pay in
   time, they go back on sale.
 - **Payment**: "YOUR TICKETS ARE HELD" with the time left, a **name on each ticket** (optional), your card (saved or new), the summary and
   **Pay $X**. **The price you see is the price you pay: fees included. Nothing extra at the door.**
@@ -80,7 +76,3 @@ Los minutos que se guardan boletos y mesa mientras se paga se cambian en Configu
 - **What if the event is cancelled?** We refund you everything. **If you cancel** (up to 24 hours before), the ticket is refunded minus the service
   fee; after that, you can **transfer it** up to 2 hours before. If it sold out, join the **waitlist**. See "Transfer tickets", "Cancelling and
   ticket refunds" and "Waitlist".
-
-### Team settings
-<!-- solo-equipo -->
-The minutes tickets and table are held during payment are changed in Configuration (today 8).

@@ -17,7 +17,6 @@ const pago = (n) => sql(`select status || '|' || amount_cents || '|' || refunded
 const nt = (tpl, n) => sql(`select count(*) from notifications where tpl = '${tpl}' and ref_id = '${n}'`);
 const limpiar = () => {
   // Tarjeta de prueba 4242 y cuenta de cobro simulada (otras pruebas las reinician).
-  require('../lib/negocio-nuevo.cjs').sinTopeDeCitas('5705550122');
   require('../lib/negocio-nuevo.cjs').tarjeta('5705550122'); // la 4242 de Marisol; si ese id ya es de otra cuenta, el helper le da el suyo
   sql(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, requirements, bank_last4, simulated) values ('${BIZ}', 'acct_sim_${BIZ}', 'enabled', true, true, '[]'::jsonb, '4321', true) on conflict (business_id) do nothing`);
   sql(`update payments set status = 'released', released_at = now() where status = 'held' and operation_id in (select id from operations where user_id = ${MARISOL} and business_id = '${BIZ}')`);

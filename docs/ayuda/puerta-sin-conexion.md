@@ -2,20 +2,20 @@
 
 _Pantallas: **la puerta abierta** (`/puerta/s/…`: la línea **EN LÍNEA / SIN CONEXIÓN · N POR SUBIR · lista de las …** arriba) y **la puerta sin
 señal** (`/puerta/sin-conexion`: se abre sola si abres la app sin señal). Para porteros y para quien tiene «Eventos» en el negocio. Hecha para el
-teléfono. Versión: 23 dic 2026. Audiencia: portero. Tema: puerta._
+teléfono. Versión: 10 dic 2026. Audiencia: portero. Tema: puerta._
 
 ## Qué hace
 - **Al abrir tu puerta con señal**, el teléfono baja **la lista de esa fecha** («Preparando la puerta · N boletos»): cada boleto con su versión, sus
   entradas, su estado, el nombre y la inicial, los últimos 4 del código y los días que vale. **Nunca** trae teléfonos, correos ni lo que pagó
   cada quien. Viene **firmada por To'Latino** y se guarda **cifrada** en el teléfono con una llave que solo tiene **tu puerta abierta**.
-- **Con señal**, cada 15 segundos el teléfono sube lo que escaneaste y baja los cambios: devueltos, transferidos, boletos nuevos y
+- **Con señal**, cada 15 segundos (Configuración) el teléfono sube lo que escaneaste y baja los cambios: devueltos, transferidos, boletos nuevos y
   quién entró por otra puerta. Arriba dice **EN LÍNEA · Sincronizado · lista de las 10:42**.
 - **Sin señal** sigues escaneando igual: el teléfono revisa **la firma del QR** y **la lista**, y decide con las mismas reglas que con señal
   (**VÁLIDO**, **YA ENTRÓ**, **QR ANULADO**, **DEVUELTO**, **SE ESTÁ TRANSFIRIENDO**, **ES DE OTRO DÍA**, **NO ES DE ESTE EVENTO**, **QR NO
   VÁLIDO**…). El resultado dice **«SIN CONEXIÓN · lo decidió este teléfono»** y arriba **SIN CONEXIÓN · N POR SUBIR · lista de las 10:42**.
 - **Buscar** sin señal: por nombre, por el código o por sus **últimos 4 números**, en la lista del teléfono. **Dejar entrar** pide el motivo, igual
   que con señal. Un RSVP que llega: **Llegó 1**.
-- Pasados **10 minutos sin señal** sale un aviso grande: lo que se devolvió o transfirió después de la lista, ese teléfono no lo sabe.
+- Pasados **10 minutos sin señal** (Configuración) sale un aviso grande: lo que se devolvió o transfirió después de la lista, ese teléfono no lo sabe.
 - **Si abres la app sin señal**, se abre «Tus puertas en este teléfono» con la puerta que tenías abierta: escaneas y buscas igual. Cuando vuelve la
   señal y todo está subido: **Volver a la puerta**.
 - **Al volver la señal** se sube todo en orden. To'Latino tiene la última palabra:
@@ -43,7 +43,7 @@ teléfono. Versión: 23 dic 2026. Audiencia: portero. Tema: puerta._
 | El negocio cierra tu puerta | Lo que escaneaste sin señal antes del cierre todavía sube; después se borra todo del teléfono. |
 | El negocio **revoca tu teléfono** (por ejemplo, se perdió) | En la próxima señal el teléfono borra todo y sale **Ya no tienes acceso a esta puerta**. Lo que no se subió **ya no cuenta** (no se sube). |
 | Sales de tu cuenta | Se borra todo lo de la puerta guardado en el teléfono. |
-| Pasan 6 horas después del final | La lista vence: el teléfono la borra y ya no se puede subir nada de esa fecha. |
+| Pasan 6 horas después del final (Configuración) | La lista vence: el teléfono la borra y ya no se puede subir nada de esa fecha. |
 | Otro teléfono con tu misma cuenta | No recibe la lista de tu puerta: abre su propia puerta. |
 
 ## Preguntas frecuentes

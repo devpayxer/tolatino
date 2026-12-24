@@ -89,10 +89,7 @@ const CASOS = [
       // Fiestas e Iglesias ya vienen cargadas (0538, 0539): su perfil de verdad manda sobre el de esta prueba. Se quita dentro de la transacción, que se deshace.
       await q(`delete from service_templates where subcategory_id = $1`, [sub]); await q(`delete from subcategory_profiles where subcategory_id = $1`, [sub]);
       await q(g.stdout.replace(/^(begin|commit);$/gm, ''));
-      // 1100: Noche ya trae sugeridos con edad. Esa puerta se prueba más abajo con Deporte: aquí se abre solo para encenderla y se vuelve a cerrar (la lista queda como la dejó 0603).
-      const abre = cat === 'NEG-NOCHE' && (await v1(`with x as (insert into catalog_age_ready (category_id) values ($1) on conflict do nothing returning 1) select count(*)::int as n from x`, [cat])).n;
       await q(`update categories set catalog_on = true where id = $1`, [cat]);
-      if (abre) await q(`delete from catalog_age_ready where category_id = $1`, [cat]);
       const b = NEG[cat] = await v1(`select id, city_id as city, owner_user_id::text as yo, operation as op from businesses where category_id = $1 and status = 'active' order by id limit 1`, [cat]);
       await q(`update businesses set subcategory_ids = array[$2] where id = $1`, [b.id, sub]);
       const T = await AC.plantillasCat(cat, [sub], cx), mias = T.filter((t) => t.name.es.startsWith('Prueba '));

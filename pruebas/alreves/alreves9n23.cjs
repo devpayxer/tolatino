@@ -31,9 +31,6 @@ const casos = [
   ['apps/web/lib/envios.ts', 'const t = soloLectura() ? null : descifrar(', 'const t = descifrar('],
   ['apps/web/lib/visitas-inm.ts', '    const t = r && !soloLectura() ? descifrar(r.enc) : null;', '    const t = r ? descifrar(r.enc) : null;'],
   ['apps/web/lib/citas-panel.ts', 'motivo: !soloLectura() ? p?.reason ?? null : null,', 'motivo: p?.reason ?? null,'],
-  ['apps/web/lib/noche-reservas.ts', '({ ...z, nota: soloLectura() ? null : z.nota,', '({ ...z,'],
-  ['apps/web/lib/reservas.ts', 'nota: soloLectura() ? null : x.nota,', 'nota: x.nota,'],
-  ['apps/web/lib/reservas.ts', 'return { ...v, nota: soloLectura() ? null : v.nota,', 'return { ...v,'],
   // (5) la pantalla y el 360°
   [PN, 'off: soloVer || !(e.F.dirty', 'off: !(e.F.dirty'],
   [PN, '<AvisoSoloLectura es={es} negocio={d.name} />', 'null'],

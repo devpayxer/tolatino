@@ -1,13 +1,13 @@
+import type { Metadata } from "next";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { estaNoche } from "@/lib/evt-publico";
 import { ubicacion } from "@/lib/ubicacion";
 import { PantallaPronto } from "../../PantallaPronto";
 import { EstaNoche } from "./EstaNoche";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Esta noche · Eventos · To'Latino", "Tonight · Events · To'Latino");
+export const metadata: Metadata = { title: "Esta noche · Eventos · To'Latino" };
 
 /* APP-EVT-NOCHE (prototipo nvVals L1178): lo de hoy en la ciudad como historias a pantalla completa; flechas en escritorio. */
 export default async function Page({ searchParams }: { searchParams: Promise<{ i?: string }> }) {

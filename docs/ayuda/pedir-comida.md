@@ -1,7 +1,7 @@
 # Pedir comida · Ordering food
 
 _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu`), **Finalizar pedido** (`/n/{negocio}/pagar`) y **Tu pedido**
-(`/pedido/{número}`), teléfono y escritorio. Comida y Bebidas. Pickup y delivery, con tarjeta o pago en el local según el negocio. Versión: 23 dic 2026. Audiencia: vecino. Tema: pedidos._
+(`/pedido/{número}`), teléfono y escritorio. Comida y Bebidas. Pickup y delivery, con tarjeta o pago en el local según el negocio. Versión: 25 nov 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 - **Menú (Pro):** pestaña con las categorías arriba (se pegan al bajar), **Populares**, y cada plato con foto, precio y
@@ -32,7 +32,7 @@ _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu
 - **Tu pedido con delivery:** enviado → preparando → en camino → entregado, **LLEGA** entre tal y tal hora, «Pagas $X en
   efectivo al recibir» (o lo pagado con tarjeta), a dónde se entrega y cómo, envío y propina. Si el negocio usa una app externa (DoorDash, Uber
   Eats) y pega el enlace, sale **Seguir en DoorDash**.
-- **Cancelar pedido** (en la página de tu pedido): gratis mientras el negocio no lo acepta; eliges por qué (opcional).
+- **Cancelar pedido** (`/pedido/{número}/cancelar`): gratis mientras el negocio no lo acepta; eliges por qué (opcional).
 - **Volver a pedir:** al terminar o si no se pudo, pone los mismos platos con sus opciones en tu carrito.
 
 ## Qué pasa en cada caso
@@ -118,7 +118,7 @@ no la pantalla: si algo cambió mientras pagabas, te lo dice y el pedido no sale
 - **Your order with delivery:** sent → preparing → on its way → delivered, **ARRIVES** between such and such time, «You pay $X in cash on receipt» (or what was
   paid by card), where it is delivered and how, delivery fee and tip. If the business uses an outside app (DoorDash, Uber Eats) and pastes the link, **Follow on
   DoorDash** shows.
-- **Cancel order** (on your order page): free while the business has not accepted it; you choose why (optional).
+- **Cancel order** (`/pedido/{número}/cancelar`): free while the business has not accepted it; you choose why (optional).
 - **Order again:** when it finishes or if it could not be done, it puts the same dishes with their options in your cart.
 
 ### What happens in each case

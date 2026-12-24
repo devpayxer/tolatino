@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -5,10 +6,9 @@ import { misTarjetas, modoDeNegocio } from "@/lib/cobros";
 import { bookingNoche } from "@/lib/noche-reservas";
 import { ReservarNoche } from "./Reservar";
 import { llave } from "@/lib/llaves-proveedores";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Lista y mesas · To'Latino", "List and tables · To'Latino");
+export const metadata: Metadata = { title: "Lista y mesas · To'Latino" };
 
 /* APP-NEG-NOCHE-RESERVA (neg-noche-flow.js bookVals): llega desde la hoja con ?s=servicio y ?p=personas. 1 Tu noche → 2 Noche y hora
    → 3 Revisa y envía. Ver no pide cuenta; enviar sí. */

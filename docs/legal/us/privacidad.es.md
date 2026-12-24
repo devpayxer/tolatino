@@ -1,13 +1,13 @@
 # Privacidad
 
-_Clave: privacidad. Jurisdicción: us. Idioma: es. Fecha del texto: 23 dic 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
+_Clave: privacidad. Jurisdicción: us. Idioma: es. Fecha del texto: 14 dic 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
 
 Qué datos guarda To'Latino, para qué, con quién se comparten, cuánto tiempo se guardan y lo que puedes hacer con ellos. Más abajo, cada dato y lo que pasa con él al borrar tu cuenta salen de la lista real de lo que guardamos.
 
 ## Lo que cambió
 - Primera versión: sale del inventario de datos y del mapa de lo que se exporta y se borra.
 - Corregido: fotos dudosas reducidas a Anthropic; se nombran Cloudflare y Stripe. Portadas propias (23 nov): Pexels ya no recibe datos.
-- Añadido: DoorDash y llamadas con número oculto (dic); mensajes de texto, ubicación del repartidor conectado, Vultr y fotos de la carta (23 dic).
+- Añadido: DoorDash (11 dic); llamadas con número oculto y cuánto guarda Telnyx cada registro (14 dic).
 
 ## Lo que no hacemos
 - No te rastreamos entre apps ni sitios. No usamos el identificador de publicidad del teléfono.
@@ -19,13 +19,8 @@ Qué datos guarda To'Latino, para qué, con quién se comparten, cuánto tiempo 
 - **Tu cuenta:** tu teléfono, tu nombre y, si lo pones, tu correo.
 - **Lo que haces:** tus pedidos, citas, reservaciones, boletos y pagos; tus direcciones de entrega si las guardas.
 - **Lo que publicas:** reseñas, publicaciones, comentarios, fotos y mensajes.
-- **Tu ubicación:** solo cuando tocas «Usar mi ubicación», para mostrarte lo que tienes cerca. Como cliente, nunca en segundo plano.
-- **Si eres repartidor:** durante una entrega tu ubicación se comparte también con la pantalla apagada, con un aviso visible en tu teléfono. El
-  negocio del pedido ve dónde vas y por dónde pasaste; quien lo pidió ve tu última posición desde que recoges. El equipo de To'Latino puede ver el
-  recorrido, con un motivo anotado. Se guarda 14 días.
-- **Si eres repartidor independiente:** mientras estás conectado, To'Latino recibe además tu ubicación cada 30 segundos y guarda solo la última, para
-  ofrecerte entregas, calcular el precio y revisar que la ubicación sea real. El punto de cada paso de un viaje se guarda 14 días. [pendiente: se
-  enciende con los repartidores independientes.]
+- **Tu ubicación:** solo cuando tocas «Usar mi ubicación», para mostrarte lo que tienes cerca. Nunca en segundo plano. Si eres repartidor, la
+  ubicación se comparte solo durante una entrega activa.
 - **Tu teléfono para To'Latino:** un número propio de To'Latino para este dispositivo (no el del fabricante ni el de publicidad).
 - **Cómo se usa la app:** qué pantallas se abren y qué falla, para mejorarla, sin anuncios.
 
@@ -44,21 +39,9 @@ La lista completa, dato por dato, está abajo en «Los datos que usamos y para q
 - Para avisarte de lo tuyo (tu pedido, tu cita, tus mensajes), por el camino que elijas en Mi cuenta › Avisos.
 - Para mejorar To'Latino con nuestra analítica propia.
 
-## Mensajes de texto
-- Usamos tu número para mandarte los códigos que pides y, si los aceptas, los avisos de lo tuyo, de tu cuenta y de tu negocio. [pendiente: la casilla para
-  aceptar los avisos por mensaje, que se pone en la app antes de abrir.]
-- No vendemos ni compartimos tu número ni tu permiso para recibir mensajes con terceros ni afiliados para su publicidad o promoción.
-- Tu permiso para mensajes solo lo tienen quienes nos prestan ese servicio: entregar los mensajes y guardar los datos. Tu número lo recibe además quien lo necesita para lo que pediste: el
-  negocio y, si lleva tu pedido, DoorDash.
-- La cantidad de mensajes varía. Tu compañía de teléfono puede cobrarte mensajes y datos.
-- Responde STOP para no recibir más, START para volver o HELP para ayuda. [pendiente: antes de abrir se construye que STOP corte
-  todos los mensajes y que STOP y HELP contesten siempre.]
-- Si otra persona nos da tu número para invitarte o mandarte algo, podemos escribirte. [pendiente: cambia antes de abrir; el abogado revisa todo este
-  apartado (TCPA y 10DLC).]
-
 ## Con quién se comparten
-- **El negocio** con el que haces algo recibe solo lo que necesita para atenderte (tu nombre, lo que pediste y, cuando hace falta, tu
-  dirección o tu teléfono: una entrega, una cita confirmada, una solicitud de empleo).
+- **El negocio** con el que haces algo recibe solo lo que necesita para atenderte (tu nombre, lo que pediste y, si es a domicilio, tu
+  dirección y tu teléfono para esa entrega).
 - **Los servicios que trabajan para To'Latino**, solo con lo necesario para su parte:
   - Stripe: cobros con tarjeta y pagos a los negocios. En la pantalla de pagar, tu navegador carga el formulario de Stripe (js.stripe.com): Stripe
     ve tu navegador y tu dirección de internet. Si un banco disputa un cobro, a Stripe va la evidencia de ese pedido: el recibo, la conversación
@@ -75,7 +58,6 @@ La lista completa, dato por dato, está abajo en «Los datos que usamos y para q
       dirección) no se tapa. Más en [Inteligencia artificial](/ia).
     - Respuestas automáticas de un negocio que las encendió: el mensaje del cliente, ya tapado, y la página del negocio.
     - Borradores de Soporte: tu caso, tapado y sin teléfonos ni correos.
-    - Fotos de la carta de un negocio que pide leerlas. Se explica abajo.
     - Fotos que se van a ver en público y que la primera revisión no pudo dar por buenas: una versión reducida de la foto. Se explica abajo.
     - [pendiente: cuánto tiempo conserva Anthropic lo que recibe y si se contrata retención cero; se confirma al abrir la cuenta de producción, con el abogado.]
   - Apple y Google: los avisos al teléfono (el texto del aviso; los de salud, niños, Soporte, sanciones y cuenta salen solo como «Tienes un aviso
@@ -85,8 +67,7 @@ La lista completa, dato por dato, está abajo en «Los datos que usamos y para q
   - DoorDash (DoorDash Drive, entregas de respaldo): si el negocio pide entrega por DoorDash, tu nombre de pila, tu teléfono y la dirección de
     entrega, solo para llevar ese pedido, con el número del pedido, «N artículos» (sin los nombres de los platos), el valor del pedido y la
     propina para el repartidor. Al pagar se muestra una línea corta con esto. [pendiente: se enciende con las entregas de DoorDash.]
-  - Vultr: las máquinas de producción, en Nueva Jersey, donde corre To'Latino y se guardan tus datos. [pendiente: se confirma al encenderlas.]
-  - Cloudflare R2: copias de respaldo de la base y de las fotos. [pendiente: se confirma al encenderlas.]
+  - [pendiente: el proveedor de los servidores de producción, que se elige antes de abrir.]
 - **Lo que no se manda a otra empresa:** el traductor de «Ver traducción», la primera revisión de las fotos, los mapas, la ubicación de las
   direcciones y la analítica corren en servidores de To'Latino. Tus fotos se guardan en servidores de To'Latino.
 - **La revisión de las fotos que se ven en público:** la hace primero un modelo de To'Latino, en servidores de To'Latino. Solo si ese modelo duda
@@ -94,11 +75,6 @@ La lista completa, dato por dato, está abajo en «Los datos que usamos y para q
   segunda opinión: hasta 640 píxeles por lado, sin los datos de la cámara y sin nada de quién la subió, de su negocio ni de su ciudad. No se
   difuminan caras ni textos. Si Anthropic no responde, la foto queda en revisión y no se publica. Un negocio verificado, con 10 fotos visibles o
   más y ninguna quitada en 90 días, publica sus fotos dudosas sin esa segunda opinión.
-- **Las fotos de la carta de un negocio:** cuando un negocio usa «Leer tu menú de una foto», las fotos de su carta van a Anthropic para sacar los platos y los precios.
-  Van reducidas (hasta 1568 píxeles por lado), sin los datos de la cámara ni la ubicación, y sin decir qué negocio es ni quién las subió; si la
-  carta trae impreso un nombre o un teléfono, se ven en la foto. Antes las revisa el modelo de To'Latino: una foto que no pasa no se guarda ni se
-  manda. No salen en la página del negocio. Se borran cuando el negocio agrega los platos o descarta la lectura, o si la lectura falla; si no
-  hace nada, a partir de los 30 días. Una foto que se sube y no se manda a leer se borra a partir de las 24 horas. [pendiente: todavía apagado.]
 - **Las fotos privadas** (Mensajes, ayuda, entrega, reclamos, citas, solicitudes, viajes) no se mandan a Anthropic: solo las mira el modelo de
   To'Latino. La foto de la entrega sí puede ir a Stripe si un banco disputa el cobro (arriba).
 - **«Cómo llegar»:** si lo tocas, la dirección del lugar pasa a la app de mapas de tu teléfono (en una computadora, a Google Maps en tu navegador).
@@ -130,7 +106,7 @@ Todo viaja cifrado (HTTPS). Lo más delicado (las notas de salud, los datos de n
 de To'Latino ve solo lo que su rol permite, y cada vez que alguien abre algo delicado queda anotado quién y por qué.
 
 ## Cookies
-Usamos solo cookies propias, ninguna para anuncios. La lista está en [Cookies](/cookies).
+Usamos solo las cookies que To'Latino necesita para funcionar. La lista está en [Cookies](/cookies).
 
 ## Cambios a esta página
 Cada versión tiene su número y su fecha. Si cambia algo importante, te lo mostramos al entrar y te pedimos aceptarlo.

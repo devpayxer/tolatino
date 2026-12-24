@@ -1,7 +1,7 @@
 # Prueba de entrega, código de recogida y ofertas · Proof of delivery, pickup code and offers
 
 _Pantallas: To'Latino Repartidor (`/repartidor`, Inicio y el detalle del pedido), Panel › Entrega y el detalle del pedido, tu pedido
-(`/pedido/{número}`). Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
+(`/pedido/{número}`). Teléfono y escritorio. Versión: 17 nov 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **Ofertas con cuenta regresiva:** el negocio ofrece un delivery a **un** repartidor o a **todos los que están en línea**. El repartidor ve la
@@ -34,7 +34,7 @@ _Pantallas: To'Latino Repartidor (`/repartidor`, Inicio y el detalle del pedido)
 | Un repartidor suspendido | No se pone en línea ni recibe ofertas hasta que se levanta. |
 
 ## Preguntas frecuentes
-**¿Cuánto se guarda la foto?** Los días que fija To'Latino (90 de fábrica); con una disputa abierta, hasta que se cierre.
+**¿Cuánto se guarda la foto?** Los días de Configuración (90 de fábrica); con una disputa abierta, hasta que se cierre.
 
 **¿La foto lleva mi ubicación?** No. Se le quitan los datos de la cámara antes de guardarla.
 
@@ -78,7 +78,7 @@ repartidor lo tiene (si no puede terminarlo, el mercado se lo quita y lo termina
 | A suspended driver | Cannot go online or get offers until it is lifted. |
 
 ### FAQ
-**How long is the photo kept?** The days To'Latino sets (90 by default); with an open dispute, until it closes.
+**How long is the photo kept?** The days in Configuration (90 by default); with an open dispute, until it closes.
 
 **Does the photo carry my location?** No. Camera data is removed before saving it.
 

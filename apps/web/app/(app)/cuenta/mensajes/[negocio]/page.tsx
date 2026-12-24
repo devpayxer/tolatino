@@ -1,12 +1,12 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { conversacionCliente } from "@/lib/mensajes";
 import { yoMarco } from "../../yo";
 import { Chat } from "./Chat";
-import { titulo } from "@/lib/titulo";
 
-export const generateMetadata = titulo("Mensajes · To'Latino", "Messages · To'Latino");
+export const metadata: Metadata = { title: "Mensajes · To'Latino" };
 export const dynamic = "force-dynamic";
 
 /* USR-CHAT-NEG (diseño chatV): la conversación con un negocio. ?op= el pedido o la reservación de donde vienes. */

@@ -1,11 +1,11 @@
 # Panel: servicios y productos sugeridos para tu negocio · Dashboard: suggested services and products for your business
 
 _Pantallas: «Publica tu negocio» › paso 3 (lo que vendes); `/panel/{negocio}/vendes/servicios`, `/panel/{negocio}/vendes/menu` y
-`/panel/{negocio}/vendes/productos` › «Sugeridos para tu negocio» y «Pon el precio». Teléfono y escritorio. Versión: 23 dic 2026.
+`/panel/{negocio}/vendes/productos` › «Sugeridos para tu negocio» y «Pon el precio». Teléfono y escritorio. Versión: 22 dic 2026.
 Audiencia: negocio. Tema: panel._
 
 ## Qué hace
-- **Una lista sugerida por lo que haces.** Cuando To'Latino ya tiene la lista de tu categoría (el equipo la arma, por
+- **Una lista sugerida por lo que haces.** Cuando To'Latino ya tiene la lista de tu categoría (el equipo la arma en el Super Admin, por
   subcategoría), al publicar tu negocio ves los servicios, platos o productos que suelen ofrecer los negocios como el tuyo: por ejemplo,
   «Consulta general» para un médico o «Bistec de res (por libra)» para una carnicería. Vienen con su nombre en español e inglés, su duración
   o su unidad (por libra, por unidad).
@@ -56,12 +56,12 @@ Audiencia: negocio. Tema: panel._
 - **¿Por qué no me sugieren el precio?** Porque cada negocio cobra distinto; así lo hacen también Fresha, Square y Angi.
 - **¿Puedo cambiar el nombre?** Sí, en tu panel, como cualquier servicio o producto tuyo.
 - **¿Se ve en mi página algo que no he revisado?** No: sin precio no sale.
-- **¿Quién arma la lista?** El equipo de To'Latino, por subcategoría.
+- **¿Quién arma la lista?** El equipo de To'Latino en el Super Admin, por subcategoría.
 
 ## English
 
 ### What it does
-- **A suggested list for what you do.** When To'Latino already has the list for your category (the team builds it, by
+- **A suggested list for what you do.** When To'Latino already has the list for your category (the team builds it in the Super Admin, by
   subcategory), you see the services, menu items or products that businesses like yours usually offer when you publish, e.g. «General
   visit» for a doctor or «Beef steak (per pound)» for a butcher shop. They come with their Spanish and English names, duration or unit.
 - **We never suggest a price.** The price is yours alone. Everything you check goes into your dashboard **without a price** and **does not
@@ -110,4 +110,4 @@ Audiencia: negocio. Tema: panel._
 - **Why don't you suggest a price?** Because every business charges differently; Fresha, Square and Angi do the same.
 - **Can I change the name?** Yes, in your dashboard, like any of your services or products.
 - **Does anything I have not reviewed show on my page?** No: without a price it does not show.
-- **Who builds the list?** The To'Latino team, by subcategory.
+- **Who builds the list?** The To'Latino team, in the Super Admin, by subcategory.

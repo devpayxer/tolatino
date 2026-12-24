@@ -52,7 +52,7 @@ const limpiar = () => {
   ok(await eq.getByText(/Silla 2/).count() === 1 && !!(await vis(eq.getByText(cuenta ? /RESPONDE EN ~15 MIN/ : /CONTESTA AL ABRIR/).first())), `equipo: silla, confirma al instante / ${cuenta ? 'responde en ~15 min' : 'contesta al abrir'}`);
   await m.screenshot({ path: OUT + 'b2-barberos-m.png', fullPage: true });
   // 2. Marisol: la hoja nueva (servicio y con quién) y, con extras, la hoja de siempre del Fade
-  require('../lib/negocio-nuevo.cjs').sinTopeDeCitas('5705550122'); await entrar(m, '5705550122');
+  await entrar(m, '5705550122');
   await m.goto(B + `/n/${BIZ}?tab=svc`); await tab.waitFor(); await clic(tab.getByText('Fade', { exact: true }));
   const nueva = m.locator('[data-screen-label="App · Booking"]'); await nueva.getByText('Servicio y con quién').waitFor();
   ok(!!(await vis(nueva.getByRole('button', { name: 'Elige con quién' }))), 'sin elegir con quién: «Elige con quién»');

@@ -30,8 +30,7 @@ function useAncho() {
 const corta = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
 const nuevaClave = () => (uuid());
 
-export function Soporte({ es, conSesion, negocio, temas, casos, ops, revs, horario, caso, casoPedido, pre, compa = false, tz }: {
-  tz: string;
+export function Soporte({ es, conSesion, negocio, temas, casos, ops, revs, horario, caso, casoPedido, pre, compa = false }: {
   es: boolean; conSesion: boolean; negocio: { id: string; name: string } | null; temas: Tema[]; casos: CasoFila[]; ops: OpSop[];
   revs: { hnum: string; num: string; t: Bi; href: string }[]; horario: { dias: number; desde: number; hasta: number };
   caso: CasoVecino | null; casoPedido: string | null; pre: { tema: Tema | null; op: string | null; otro: string | null } | null; compa?: boolean;
@@ -58,7 +57,7 @@ export function Soporte({ es, conSesion, negocio, temas, casos, ops, revs, horar
   const ago = (iso: string) => {
     const m = Math.floor(Math.max(0, ahora - new Date(iso).getTime()) / 60000);
     return m < 1 ? E2("AHORA", "NOW") : m < 60 ? E2(`HACE ${m} MIN`, `${m} MIN AGO`) : m < 1440 ? E2(`HACE ${Math.floor(m / 60)} H`, `${Math.floor(m / 60)} H AGO`)
-      : new Date(iso).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "short", timeZone: tz }).replace(/\./g, "").toUpperCase();
+      : new Date(iso).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "short", timeZone: "America/New_York" }).replace(/\./g, "").toUpperCase();
   };
   const corto = (t: Tema) => L(TEMAS[t].corto).toUpperCase();
   const eye = negocio ? `${negocio.name.toUpperCase()} · ${E2("TU NEGOCIO", "YOUR BUSINESS")}` : E2("TO'LATINO · EN ESPAÑOL", "TO'LATINO · IN SPANISH");

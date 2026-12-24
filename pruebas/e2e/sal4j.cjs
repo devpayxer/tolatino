@@ -20,7 +20,7 @@ const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) ret
   sql(`insert into user_insurances (user_id, kind, insurer, plan, member_last4, for_whom, is_default) values ('${MU}', 'medicaid', 'medicaid', 'upmcfy', '4471', 'yo', true)`);
   sql(`update businesses set modules_on = (select array(select distinct unnest(modules_on || array['citas']::text[]))) where id = '${S}'`);
   sql(`update booking_policies set auto_approve = false where business_id = '${S}'`);
-  require('../lib/negocio-nuevo.cjs').sinTopeDeCitas('5705550122'); await entrar(m, '5705550122');
+  await entrar(m, '5705550122');
   await m.goto(B + `/n/${S}?tab=svc`); await clic(m.getByText('Consulta de medicina general', { exact: true }));
   await clic(m.getByRole('button', { name: 'Elegir hora' }));
   await m.waitForURL(/\/consulta\?/); await verV(m.getByText('TU SEGURO', { exact: true }));

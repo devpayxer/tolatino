@@ -1,12 +1,12 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { paginaEvp } from "@/lib/evento-privado";
 import { PedirEvp } from "./PedirEvp";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Evento privado · To'Latino", "Private event · To'Latino");
+export const metadata: Metadata = { title: "Evento privado · To'Latino" };
 
 /* APP-NEG-EVENTO-PRIVADO (To'Latino Evento privado.dc.html, 6i): desde Reservar cuando el grupo pasa del máximo («Pedir evento privado»). Móvil en
    3 pasos con StepHeader y barra fija; escritorio en una página con la columna de 372. Ver no pide cuenta; enviar sí. Nada se cobra al pedir. */

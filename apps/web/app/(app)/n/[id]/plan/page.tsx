@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -6,10 +7,9 @@ import { oficiosPublico } from "@/lib/oficios-publico";
 import { opcionesPlan } from "@/lib/planes";
 import { Plan } from "./Plan";
 import { llave } from "@/lib/llaves-proveedores";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Empezar el plan · To'Latino", "Start the plan · To'Latino");
+export const metadata: Metadata = { title: "Empezar el plan · To'Latino" };
 
 /* APP-NEG-HOGAR-PLAN: llega desde la hoja de un servicio «plan» (?s=servicio). Los días y fechas salen del horario del
    negocio (el servidor decide). Ver no pide cuenta; empezar sí. */

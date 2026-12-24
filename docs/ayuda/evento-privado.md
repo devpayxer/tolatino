@@ -2,14 +2,14 @@
 
 _Pantallas: **Pedir evento privado** (`/n/{restaurante}/evento-privado`: en el teléfono 3 pasos — Tu evento · Fecha y hora · Menú y presupuesto —; en
 escritorio una sola página con la columna del restaurante) y **tu solicitud** (`/privado/EP-…`). Se llega desde **Reservar** de un restaurante cuando
-el grupo pasa de lo que reserva (el botón «9+», «13+»…) y el restaurante recibe eventos privados. Versión: 23 dic 2026. Audiencia: vecino. Tema:
+el grupo pasa de lo que reserva (el botón «9+», «13+»…) y el restaurante recibe eventos privados. Versión: 10 nov 2026. Audiencia: vecino. Tema:
 eventos._
 
 ## Qué hace
 - **Pides** un evento privado a un restaurante: qué celebran, cuántos son (entre el mínimo y el máximo del restaurante), dónde los sientan (salón,
   terraza o «Todo el local», que tiene costo aparte), el día (con los días de anticipación que pide el restaurante; 3 o más), la hora, cuánto
   dura, qué van a comer, tu presupuesto por persona, lo que también necesitan (bizcocho, decoración, música…) y una nota. **Nada se cobra al pedir.**
-- **El restaurante responde** dentro del plazo (hoy 24 h): te manda **su propuesta** con cada línea (menú × personas, el área, los
+- **El restaurante responde** dentro del plazo (24 h en Configuración): te manda **su propuesta** con cada línea (menú × personas, el área, los
   extras), el **impuesto de la ciudad**, el **total**, el **depósito** (un porcentaje del total que fija el restaurante: 10 %, 25 % o 50 %) y lo
   que **pagas en el local el día del evento**. También puede **proponerte otra fecha** o decirte **«No puedo»** con el motivo.
 - **Tu solicitud** dice en qué va: **PENDIENTE · TE MANDARON SU PROPUESTA · TE PROPONEN UN CAMBIO · CONFIRMADO · NO PUDO · SIN RESPUESTA ·
@@ -26,7 +26,7 @@ eventos._
 | Caso | Qué pasa |
 |---|---|
 | El restaurante no responde a tiempo | La solicitud vence sola (SIN RESPUESTA). No se cobró nada. Te mostramos otros restaurantes que hacen eventos privados. |
-| No aceptas la propuesta a tiempo | La propuesta **vence** (hoy a las 24 h, nunca después del evento) y ya no se puede pagar. No se cobró nada. |
+| No aceptas la propuesta a tiempo | La propuesta **vence** (24 h en Configuración, nunca después del evento) y ya no se puede pagar. No se cobró nada. |
 | El restaurante manda una propuesta nueva | La anterior queda **reemplazada**: solo se acepta la última. Si tenías la pantalla vieja abierta, te dice «mandó una propuesta nueva». |
 | Tu tarjeta es rechazada | «No se cobró nada; la propuesta sigue». Prueba otra tarjeta. |
 | Tocas «Aceptar y pagar» dos veces | Se cobra **una sola vez**. |

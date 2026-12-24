@@ -5,7 +5,7 @@ Hoy › «Apartados» y su detalle. En las Tiendas la pestaña se llama **Produc
 
 ## Qué hace
 En la Tienda de un taller o de un negocio del hogar (baterías, gomas, termostatos, calentadores…) puedes **apartar** lo que
-quieres y pagarlo en la caja cuando pases. **Apartar no cobra nada.** Pagas en la caja. La tienda suma el impuesto si el artículo lo lleva.
+quieres y pagarlo en la caja cuando pases. **Apartar no cobra nada.** El precio que ves es el que pagas en la caja.
 1. Tocas **Apartar** en el artículo, eliges la **talla** o el **número** si lo tiene (una talla agotada no se puede elegir; si
    quedan 1 o 2 lo dice), eliges cuántos (1 a 3, nunca más de los que quedan en esa talla) y se suma a **Tu apartado** (se
    guarda en tu teléfono). Puedes apartar dos tallas de la misma pieza; la tarjeta dice «APARTADO: N».
@@ -66,9 +66,6 @@ en la caja) o *Envío a tu casa* (llega en los días que dice la tienda, con el 
 | Falta algo | Ves qué falta: **Quitarlo y seguir** (te guardan lo demás) o **Cancelar**. Si no decides en 24 horas, se cierra. |
 | Falta tu talla | La tienda te ofrece otra talla al mismo precio: **Sí, la talla X** (te la guardan si todavía queda), **Quitarlo** (sigues con lo demás) o **Cancelar**. Mientras decides, la otra talla no se aparta. Tienes 24 horas. |
 | La talla se agotó mientras apartabas | No deja enviar: «está agotado en talla X». Elige otra. |
-| Dice **Agotado** | La tienda lo marcó así: sale atenuado y no se aparta ni se encarga, aunque sea por talla. Si ya lo llevabas, al enviar te dice cuál quitar. Vuelve en la fecha que puso la tienda o cuando ella lo cambie. |
-| Sale en **Se compra en la tienda** | Es de 21+ (piden identificación) o la tienda no lo aparta en la app. Ves su precio y pasas por el local. |
-| La tienda dice sus **días de cambio** | «Cambios con el recibo: hasta N días» sale en la página y en cada producto. Si dice «Pregunta en la tienda si acepta cambios», o no dice nada, pregúntale antes de apartar. |
 | No lo tienen | Te avisamos. No se cobra nada. Ese artículo queda «Agotado» en la Tienda hasta que la tienda lo corrija. |
 | No pasas a tiempo (24, 48 o 72 horas) | Vence y vuelve al estante (también la talla). No se cobra nada. |
 | Cancelas | Vuelve al estante y la tienda lo sabe. |
@@ -93,15 +90,13 @@ en la caja) o *Envío a tu casa* (llega en los días que dice la tienda, con el 
 - **¿Y si no tienen mi talla?** Te ofrecen la de al lado al mismo precio; tú decides.
 - **¿Cuándo me cobran el envío?** Cuando la tienda lo envía. Antes solo se retiene.
 - **Mi envío dice que no se entregó. ¿Qué me cobran?** Nada: vuelve todo, con el envío. Si algo no cuadra, pide ayuda desde tu apartado hasta 7 días después.
-- **¿Por qué no puedo apartarlo?** Porque la tienda lo marcó «Agotado», o porque sale en «Se compra en la tienda»: lo de 21+ y lo que la tienda no aparta en la app.
-- **¿Puedo cambiarlo después?** Lo decide cada tienda. Sus días salen en la página y en la hoja del producto; guarda el recibo.
-- **¿Puedo apartar varias cosas?** Sí, hasta 10 artículos distintos y 3 de cada uno. El 11 no entra: la app te lo dice y lo demás se queda.
+- **¿Puedo apartar varias cosas?** Sí, hasta 10 artículos distintos y 3 de cada uno.
 
 ## English
 
 ### What it does
 In the Store of a shop or a home business (batteries, tires, thermostats, water heaters…) you can **hold** what you want and pay at the register
-when you come by. **Holding costs nothing.** Pay at the register. The store adds tax if the item is taxable.
+when you come by. **Holding costs nothing.** The price you see is the price you pay at the register.
 1. Tap **Hold** on the item, pick the **size** or **number** if it has one (a sold-out size cannot be picked; if only 1 or 2 are left, it says so),
    pick how many (1 to 3, never more than are left in that size) and it is added to **Your hold** (saved on your phone). You can hold two sizes
    of the same piece; the card says "HOLD: N".
@@ -159,9 +154,6 @@ register) or *Ship to your home* (it arrives in the days the store says, with th
 | Something is missing | You see what is missing: **Remove it and continue** (they keep the rest for you) or **Cancel**. If you do not decide within 24 hours, it closes. |
 | Your size is missing | The store offers you another size at the same price: **Yes, size X** (they keep it for you if any is still left), **Remove it** (you continue with the rest) or **Cancel**. While you decide, the other size is not held. You have 24 hours. |
 | The size sold out while you were holding | It does not let you send: "sold out in size X." Pick another. |
-| It says **Sold out** | The store marked it that way: it shows dimmed and cannot be held or special-ordered, in any size. If it was already in your hold, sending tells you which one to remove. It comes back on the date the store set, or when the store changes it. |
-| It shows under **Bought in store** | It is 21+ (they ask for ID) or the store does not hold it in the app. You see its price and stop by the store. |
-| The store states its **exchange days** | "Exchanges with receipt: up to N days" shows on the page and on each product. If it says "Ask the store if it takes exchanges", or says nothing, ask before holding. |
 | They do not have it | We tell you. Nothing is charged. That item is marked "Sold out" in the Store until the store corrects it. |
 | You do not come by in time (24, 48 or 72 hours) | It expires and goes back on the shelf (the size too). Nothing is charged. |
 | You cancel | It goes back on the shelf and the store knows. |
@@ -187,6 +179,4 @@ for auto shops and home businesses, To'Latino sets them in its Configuration, an
 - **What if they do not have my size?** They offer you the next one at the same price; you decide.
 - **When am I charged for shipping?** When the store ships it. Before that it is only held.
 - **My shipment says it was not delivered. What am I charged?** Nothing: everything comes back, shipping included. If something is off, ask for help from your hold up to 7 days later.
-- **Why can't I hold it?** Because the store marked it "Sold out", or because it is under "Bought in store": 21+ items and what the store does not hold in the app.
-- **Can I exchange it later?** Each store decides. Its days show on the page and on the product's sheet; keep the receipt.
-- **Can I hold several things?** Yes, up to 10 different items and 3 of each. The 11th does not go in: the app tells you and the rest stays.
+- **Can I hold several things?** Yes, up to 10 different items and 3 of each.

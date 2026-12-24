@@ -105,9 +105,9 @@ _Para nosotros: LAUNCH «El texto final de las 14 páginas de docs/legal/»._
 
 #### A-05 · Cookies sin aviso de consentimiento
 
-**La pregunta.** Con solo cookies propias, ¿basta la página de Cookies, sin banner de consentimiento, según las leyes de privacidad de los estados donde abre To'Latino?
+**La pregunta.** Con solo cookies propias y necesarias, ¿basta la página de Cookies, sin banner de consentimiento, según las leyes de privacidad de los estados donde abre To'Latino?
 
-**Qué hace hoy To'Latino.** Ocho cookies propias: sesión (180 días), un número al azar del navegador para la analítica propia y frenar el abuso (5 años), idioma, ciudad, la llave para abrir boletos sin señal el código de una invitación (30 días), el código QR por el que llegó la persona (30 días) y el ancho de la pantalla (1 año). Además guardamos en el navegador el carrito, el borrador de «Publica tu negocio» y los boletos sin señal. No cargamos publicidad ni herramientas de seguimiento de otras empresas; la analítica es propia y no sale de To'Latino.
+**Qué hace hoy To'Latino.** Seis cookies propias: sesión (180 días), un número al azar del navegador para la analítica propia y frenar el abuso (5 años), idioma, ciudad, la llave para abrir boletos sin señal y el código de una invitación (30 días). Además guardamos en el navegador el carrito, el borrador de «Publica tu negocio» y los boletos sin señal. No cargamos publicidad ni herramientas de seguimiento de otras empresas; la analítica es propia y no sale de To'Latino.
 
 **Qué asumimos.** El plan asume que no hace falta banner (fase 9, §6 #12); queda marcado «[pendiente]» en la página de Cookies para que usted lo confirme.
 
@@ -179,7 +179,7 @@ _Para nosotros: LAUNCH «Agente designado DMCA registrado en la Copyright Office
 
 **La pregunta.** ¿Qué protocolo debe seguir To'Latino cuando detecte o le reporten material de abuso sexual infantil (reporte al CyberTipline de NCMEC, preservación, quién lo hace y con qué acceso)?
 
-**Qué hace hoy To'Latino.** En construcción: se enciende antes de abrir la Comunidad. No existe todavía un protocolo escrito para el equipo.
+**Qué hace hoy To'Latino.** El material se oculta al instante y se preserva con acceso restringido. Un administrador lo reporta a mano; no hay envío automático al CyberTipline. Los reportes de abuso infantil saltan al frente de la cola de moderación. No existe todavía un protocolo escrito para el equipo.
 
 **Qué asumimos.** El plan cita la obligación de 18 U.S.C. § 2258A y la preservación; no hemos fijado un plazo de preservación.
 
@@ -1287,9 +1287,9 @@ _For us: LAUNCH "El texto final de las 14 páginas de docs/legal/" (in Spanish, 
 
 ##### A-05 · Cookies without a consent notice
 
-**The question.** With only first-party cookies, is the Cookies page enough, with no consent banner, under the privacy laws of the states where To'Latino opens?
+**The question.** With only first-party, necessary cookies, is the Cookies page enough, with no consent banner, under the privacy laws of the states where To'Latino opens?
 
-**What To'Latino does today.** Eight first-party cookies: session (180 days), a random browser number for our own analytics and abuse prevention (5 years), language, city, the key to open tickets offline, an invitation code (30 days), the QR code the person came from (30 days) and the screen width (1 year). We also store in the browser the cart, the "Publish your business" draft and offline tickets. We load no advertising or tracking tools from other companies; analytics are our own and never leave To'Latino.
+**What To'Latino does today.** Six first-party cookies: session (180 days), a random browser number for our own analytics and abuse prevention (5 years), language, city, the key to open tickets offline and an invitation code (30 days). We also store in the browser the cart, the "Publish your business" draft and offline tickets. We load no advertising or tracking tools from other companies; analytics are our own and never leave To'Latino.
 
 **What we assume.** The plan assumes no banner is needed (phase 9, §6 #12); it is marked "[pending]" on the Cookies page for you to confirm.
 
@@ -1361,7 +1361,7 @@ _For us: LAUNCH "Agente designado DMCA registrado en la Copyright Office»; «5d
 
 **The question.** What protocol should To'Latino follow when it detects, or is told about, child sexual abuse material (report to NCMEC's CyberTipline, preservation, who does it and with what access)?
 
-**What To'Latino does today.** Under construction: it is turned on before the Community opens. There is not yet a written protocol for the team.
+**What To'Latino does today.** The material is hidden immediately and preserved with restricted access. An administrator reports it by hand; there is no automatic submission to the CyberTipline. Child-abuse reports jump to the front of the moderation queue. There is not yet a written protocol for the team.
 
 **What we assume.** The plan cites the obligation in 18 U.S.C. § 2258A and preservation; we have not set a preservation period.
 

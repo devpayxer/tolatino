@@ -1,7 +1,7 @@
 # Transferir boletos · Transfer tickets
 
 _Pantallas: **la orden** (`/eventos/orden/B-…` › **Transferir boletos**), **el boleto** (`/cuenta/boletos/TL-…` › **Transferir este boleto**),
-**recibir** (`/eventos/recibir/…`, el enlace del aviso) y **Mi cuenta › Boletos**. Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: vecino.
+**recibir** (`/eventos/recibir/…`, el enlace del aviso) y **Mi cuenta › Boletos**. Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: vecino.
 Tema: eventos._
 
 ## Qué hace
@@ -15,8 +15,8 @@ Tema: eventos._
 - **Solo lo recibe la cuenta con ese teléfono.** Si el enlace llega a otra persona, ve «Este boleto se mandó a otro teléfono» y no puede
   recibirlo. Quien lo manda tampoco.
 - **Cambiar un nombre** del boleto es gratis, hasta el mismo plazo. El nombre no va en el QR.
-- Plazos (los de hoy; To'Latino los puede cambiar): **transferir y cambiar el nombre hasta 2 h antes** del evento;
-  **hasta 10 transferencias al día** por persona.
+- Plazos (Super Admin › Configuración › Eventos): **transferir y cambiar el nombre hasta 2 h antes** del evento (`bol_transferir_h`);
+  **hasta 10 transferencias al día** por persona (`bol_transferencias_dia_max`).
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -35,10 +35,6 @@ Tema: eventos._
 - **¿Quien recibe el boleto puede cancelarlo con devolución?** No: el dinero es de quien pagó. Lo puede transferir otra vez.
 - **¿La otra persona ve mi teléfono?** No. Ve tu nombre e inicial. Tú solo ves los últimos 2 números del suyo.
 
-## Ajustes del equipo
-<!-- solo-equipo -->
-Se cambian en Super Admin › Configuración › Eventos: `bol_transferir_h` (plazo para transferir y cambiar el nombre) y `bol_transferencias_dia_max` (transferencias al día).
-
 ## English
 
 ### What it does
@@ -53,8 +49,8 @@ Se cambian en Super Admin › Configuración › Eventos: `bol_transferir_h` (pl
 - **Only the account with that phone can receive it.** If the link reaches someone else, they see «This ticket was sent to another phone» and
   cannot receive it. The sender cannot either.
 - **Changing a name** on the ticket is free, up to the same deadline. The name is not in the QR.
-- Deadlines (today's; To'Latino can change them): **transfer and change the name up to 2 hours before** the event; **up to
-  10 transfers per day** per person.
+- Deadlines (Super Admin › Settings › Events): **transfer and change the name up to 2 hours before** the event (`bol_transferir_h`); **up to
+  10 transfers per day** per person (`bol_transferencias_dia_max`).
 
 ### What happens in each case
 | Case | What happens |
@@ -72,7 +68,3 @@ Se cambian en Super Admin › Configuración › Eventos: `bol_transferir_h` (pl
 - **Can I sell my ticket?** No: transferring is free and without a price (there is no resale in the app).
 - **Can whoever receives the ticket cancel it for a refund?** No: the money belongs to whoever paid. They can transfer it again.
 - **Does the other person see my phone?** No. They see your name and initial. You only see the last 2 digits of theirs.
-
-### Team settings
-<!-- solo-equipo -->
-Changed in Super Admin › Settings › Events: `bol_transferir_h` (deadline to transfer and change the name) and `bol_transferencias_dia_max` (transfers per day).

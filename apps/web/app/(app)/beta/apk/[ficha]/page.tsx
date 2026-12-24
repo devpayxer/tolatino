@@ -1,13 +1,13 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { defApp } from "@/lib/app-nativa-comun";
 import { verEnlace } from "@/lib/beta";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { BajarApk } from "./BajarApk";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("App de prueba · To'Latino", "Test app · To'Latino", { robots: { index: false, follow: false } });
+export const metadata: Metadata = { title: "App de prueba · To'Latino", robots: { index: false, follow: false } };
 
 /* 8f · El enlace de un uso del APK propio (fase8-apps.md §6 #10). Ver esta página NO gasta el enlace (una vista previa de un mensajero tampoco):
    solo «Descargar» (un POST a ./bajar) lo gasta. Solo la cuenta del tester la abre: para cualquier otra, no existe (404). Sin sesión, a entrar. */

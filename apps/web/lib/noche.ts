@@ -4,8 +4,7 @@ import type { Pool, PoolClient } from "pg";
 import { TIPO_SQL } from "./tipo-negocio";
 import { db } from "./db";
 import { tipoDe } from "./tipo-negocio-comun";
-import { diasEspeciales, horasDelDia } from "./dias-especiales";
-import { etaNoche, filaTexto, hNoche, KINDS_LOCAL, LISTA_HORAS, MUSICA, POR_FECHA, type Bi, type EstaNoche, type FilaNoche, type HerrNoche, type KindNoche, type NocheDia, type NocheIn, type NocheSemana, type ProgramaIn, type ProgramaNoche, AFTER_HORAS } from "./noche-comun";
+import { etaNoche, filaTexto, hNoche, KINDS_LOCAL, LISTA_HORAS, MUSICA, POR_FECHA, type Bi, type EstaNoche, type FilaNoche, type HerrNoche, type KindNoche, type NocheDia, type NocheIn } from "./noche-comun";
 export type { NocheIn } from "./noche-comun";
 
 /* Noche (Fase 4 · bloque 4na). Plan: docs/diseno/plan/fase4-noche.md §2, §4na y §5. Diseño: neg-noche.js (nt), neg-noche-kind.js
@@ -54,15 +53,9 @@ export async function herramientaNoche(negocio: string, c: Q = db()): Promise<He
        left join business_hours h on h.business_id = $1 and coalesce(h.module, '') = '' and h.weekday = extract(dow from d)::int
       order by d`, [negocio, s.hoy])).rows;
   const cover = s.cover ?? 0, byDow = s.by_dow ?? {}, edad = s.edad ?? 21;
-  // Feriados, días propios, temporada y cierre temporal (una sola lectura para las 7 noches): mandan sobre el horario de la semana.
-  const de = await diasEspeciales(c, negocio, s.hoy, 7);
-  const dias = H.map((x) => {
-    const e = horasDelDia(de, x.fecha), semana = x.open && x.ranges?.length ? x.ranges : [];
-    return { rangos: e ?? semana, abre: e !== null ? e.length > 0 : x.hay ? semana.length > 0 : true };
-  });
-  const noches: NocheDia[] = H.map((x, k) => { const v = byDow[String(x.dow)]; return { fecha: x.fecha, dow: x.dow, abre: dias[k]!.abre, cover: v ?? cover, distinto: v != null && v !== cover }; });
-  const i = noches.findIndex((n) => n.abre), n0 = i >= 0 ? noches[i]! : null;
-  const rg = i >= 0 && dias[i]!.rangos.length ? dias[i]!.rangos[dias[i]!.rangos.length - 1]! : null;
+  const noches: NocheDia[] = H.map((x) => { const v = byDow[String(x.dow)]; return { fecha: x.fecha, dow: x.dow, abre: x.hay ? !!x.open && (x.ranges?.length ?? 0) > 0 : true, cover: v ?? cover, distinto: v != null && v !== cover }; });
+  const i = noches.findIndex((n) => n.abre), n0 = i >= 0 ? noches[i]! : null, h0 = i >= 0 ? H[i]! : null;
+  const rg = h0?.ranges?.length ? h0.ranges[h0.ranges.length - 1]! : null;
   const prox: EstaNoche | null = n0 ? { fecha: n0.fecha, dow: n0.dow, cuando: i === 0 ? "hoy" : i === 1 ? "manana" : "dia", cover: n0.cover,
     after: s.after_min != null && s.after_cents != null && s.after_cents > n0.cover ? { min: s.after_min, cents: s.after_cents } : null, edad,
     lista: s.list_on ? s.list_until : null, cierra: rg ? minNoche(rg[1], rg[0]) : null } : null;
@@ -70,7 +63,7 @@ export async function herramientaNoche(negocio: string, c: Q = db()): Promise<He
   const fila: FilaNoche | null = s.line_at && s.line_min != null ? { min: s.line_min, at: s.line_at, viva: s.viva, hoy: s.f_noche === s.hoy, anoche: s.f_noche === anoche, dow: s.f_dow ?? 0, hora: s.f_hora ?? 0 } : null;
   return { kind: k.kind, forzado: k.forzado, porFecha: POR_FECHA.includes(k.kind), cover, afterMin: s.after_min, afterCents: s.after_cents, byDow, edad,
     lista: !!s.list_on, listaHasta: s.list_until, listaTope: s.list_cap, fila, musica: s.music ?? [], musicaNota: s.music_note, vestimenta: s.dress,
-    hoy: s.hoy, abreHoy: noches[0]?.abre ?? false, noches, prox, rangosHoy: dias[0]?.rangos ?? [] };
+    hoy: s.hoy, abreHoy: noches[0]?.abre ?? false, noches, prox };
 }
 
 /* Lo que el local publicó en una noche (la Ayuda y el Super Admin lo leen). */
@@ -107,8 +100,7 @@ export async function guardarNoche(c: PoolClient, negocio: string, p: NocheIn, a
     if (p.after === null) { add("after_min", null); add("after_cents", null); posts.push(["after", null]); }
     else {
       const m = Number(p.after.min), n = dinero(p.after.cents, 15000);
-      if (!AFTER_HORAS.includes(m)) return err("Elige después de qué hora sube, de las 9 PM a las 2 AM.", "Pick after what time it goes up, from 9 PM to 2 AM.");
-      if (n == null || (n % 500 !== 0 && (n - cover) % 500 !== 0)) return err("Sube de $5 en $5, hasta $150.", "It goes up in $5 steps, up to $150.");
+      if (![660, 720].includes(m) || n == null) return err("Elige después de qué hora sube.", "Pick after what time it goes up.");
       if (n <= cover) return err("«Después de» solo si sube: ponle más que el cover.", "“After” only if it goes up: set more than the cover.");
       add("after_min", m); add("after_cents", n); posts.push(["after", { min: m, cents: n }]);
     }
@@ -146,90 +138,6 @@ export async function guardarNoche(c: PoolClient, negocio: string, p: NocheIn, a
   // La entrada (k cover) no tiene precio propio: sigue al cover de la herramienta.
   if (p.cover !== undefined) await c.query(`update items set price_cents = $2, updated_at = now() where business_id = $1 and module = 'svc' and svc_kind = 'cover' and removed_at is null and price_cents <> $2`, [negocio, cover]);
   return { ok: true };
-}
-
-/* ── La semana (1101 · night_program): quién toca cada noche. ── */
-/* El programa que vale cada noche de las 7 desde `hoy`: el de la fecha y, si no hay, el fijo de ese día. El enlace al evento sale solo si es del
-   local, está en vivo y tiene una fecha listable ESA noche. */
-export async function programaSemana(negocio: string, hoy: string, c: Q = db()): Promise<Map<string, ProgramaNoche>> {
-  const r = await c.query<{ fecha: string; id: string; fijo: boolean; artista: Bi; nota: Bi | null; evento: string | null; slug: string | null; fid: string | null; entry: string | null }>(
-    `select n.d::date::text as fecha, p.id::text, p.dow is not null as fijo, p.artist as artista, p.note as nota, p.event_id::text as evento, e.slug, f.id::text as fid, e.entry
-       from generate_series($2::date, $2::date + 6, interval '1 day') n(d)
-       join lateral (select * from night_program p where p.business_id = $1 and p.removed_at is null and (p.night = n.d::date or p.dow = extract(dow from n.d))
-                      order by p.night nulls last limit 1) p on true
-       left join events e on e.id = p.event_id and e.business_id = $1 and e.status = 'live' and e.hidden_at is null
-       left join lateral (select d.id from event_dates d join cities ci on ci.id = d.city_id
-                           where d.event_id = e.id and d.listable and d.ends_at > now() and ${NOCHE_SQL("d.starts_at", "ci.timezone")} = n.d::date order by d.starts_at limit 1) f on true`,
-    [negocio, hoy]);
-  return new Map(r.rows.map((x) => [x.fecha, { id: x.id, fijo: x.fijo, artista: x.artista, nota: x.nota, evento: x.evento,
-    href: x.fid ? `/eventos/${x.slug}?fecha=${x.fid}` : null, boletos: !!x.fid && x.entry === "tickets" }]));
-}
-/* Los eventos del local que se pueden enlazar, por noche (en vivo y con fecha esa noche). */
-async function eventosDelLocal(negocio: string, hoy: string, c: Q) {
-  return (await c.query<{ fecha: string; id: string; titulo: Bi }>(
-    `select distinct ${NOCHE_SQL("d.starts_at", "ci.timezone")}::text as fecha, e.id::text, e.title as titulo
-       from events e join event_dates d on d.event_id = e.id join cities ci on ci.id = d.city_id
-      where e.business_id = $1 and e.status = 'live' and e.hidden_at is null and d.listable and d.ends_at > now()
-        and ${NOCHE_SQL("d.starts_at", "ci.timezone")} between $2::date and $2::date + 6`, [negocio, hoy])).rows;
-}
-/* «Esta noche» como la ve el panel: con las noches que abre, lo que está anunciado y los eventos que puede enlazar. */
-export async function herramientaNochePanel(negocio: string, c: Q = db()): Promise<HerrNoche | null> {
-  const h = await herramientaNoche(negocio, c);
-  if (!h || h.porFecha) return h;
-  const P = await programaSemana(negocio, h.hoy, c), E = await eventosDelLocal(negocio, h.hoy, c);
-  const semana: NocheSemana[] = h.noches.filter((n) => n.abre).map((n) => ({ fecha: n.fecha, dow: n.dow, cover: n.cover, prog: P.get(n.fecha) ?? null,
-    eventos: E.filter((e) => e.fecha === n.fecha).map((e) => ({ id: e.id, titulo: e.titulo })) }));
-  return { ...h, semana };
-}
-
-/* Anunciar una noche (valida AQUÍ). Fijo: vale cada semana ese día, y quita lo que hubiera solo de esa fecha (si no, taparía lo que se acaba de
-   escribir). Quien llama abre la transacción con el negocio bloqueado. */
-export async function guardarPrograma(c: PoolClient, negocio: string, p: ProgramaIn, actor: string): Promise<{ ok: true } | Err> {
-  const h = await herramientaNoche(negocio, c);
-  if (!h || h.porFecha) return err("Esto es para un local de noche que abre sus puertas.", "This is for a nightlife venue.");
-  const n = h.noches.find((x) => x.fecha === p?.fecha && x.abre);
-  if (!n) return err("Esa noche no abres o ya no está en la semana.", "You are closed that night or it is no longer in the week.");
-  const es = txt(p.es, 60), en = txt(p.en, 60), nes = txt(p.notaEs, 80), nen = txt(p.notaEn, 80);
-  if (es.length < 2) return err("Escribe quién toca (al menos 2 letras).", "Write who plays (at least 2 letters).");
-  if (!nes && nen) return err("Escribe la nota en español; el inglés es opcional.", "Write the note in Spanish; English is optional.");
-  let evento: string | null = null;
-  if (p.evento != null && p.evento !== "") {
-    evento = String(p.evento);
-    if (!(await eventosDelLocal(negocio, h.hoy, c)).some((e) => e.id === evento && e.fecha === n.fecha)) return err("Ese evento no es tuyo, no está en vivo o no es esa noche.", "That event is not yours, is not live or is not on that night.");
-  }
-  const fijo = p.fijo === true;
-  if (fijo) await c.query(`update night_program set removed_at = now(), updated_at = now() where business_id = $1 and night >= $2::date and extract(dow from night) = $3::int and removed_at is null`, [negocio, n.fecha, n.dow]);
-  const llave = fijo ? [null, n.dow] : [n.fecha, null];
-  const datos = [JSON.stringify({ es, en }), nes ? JSON.stringify({ es: nes, en: nen }) : null, evento, actor];
-  const u = await c.query(`update night_program set artist = $4::jsonb, note = $5::jsonb, event_id = $6::bigint, created_by = $7, updated_at = now()
-                            where business_id = $1 and removed_at is null and (night = $2::date or dow = $3::int)`, [negocio, ...llave, ...datos]);
-  if (!u.rowCount) await c.query(`insert into night_program (business_id, city_id, night, dow, artist, note, event_id, created_by)
-                                  select b.id, b.city_id, $2::date, $3::smallint, $4::jsonb, $5::jsonb, $6::bigint, $7 from businesses b where b.id = $1`, [negocio, ...llave, ...datos]);
-  return { ok: true };
-}
-/* Quitar: no se borra, se marca. */
-export async function quitarPrograma(c: PoolClient, negocio: string, id: string): Promise<{ ok: true } | Err> {
-  if (!/^\d{1,18}$/.test(id)) return err("Eso ya no está.", "That is no longer there.");
-  const r = await c.query(`update night_program set removed_at = now(), updated_at = now() where id = $1::bigint and business_id = $2 and removed_at is null`, [id, negocio]);
-  return r.rowCount ? { ok: true } : err("Eso ya no está.", "That is no longer there.");
-}
-/* «Repetir la semana»: lo anunciado para una fecha de estas 7 noches pasa a la misma noche de la semana siguiente, sin pisar lo que ya haya. El
-   evento va solo si también tiene fecha esa noche. Lo fijo ya se repite solo. */
-export async function repetirSemana(c: PoolClient, negocio: string, actor: string): Promise<{ ok: true; copiadas: number } | Err> {
-  const h = await herramientaNoche(negocio, c);
-  if (!h || h.porFecha) return err("Esto es para un local de noche que abre sus puertas.", "This is for a nightlife venue.");
-  const r = await c.query(
-    `insert into night_program (business_id, city_id, night, artist, note, event_id, created_by)
-     select p.business_id, p.city_id, p.night + 7, p.artist, p.note,
-            case when exists (select 1 from events e join event_dates d on d.event_id = e.id join cities ci on ci.id = d.city_id
-                               where e.id = p.event_id and e.business_id = p.business_id and e.status = 'live' and e.hidden_at is null and d.listable
-                                 and ${NOCHE_SQL("d.starts_at", "ci.timezone")} = p.night + 7) then p.event_id end, $3
-       from night_program p
-      where p.business_id = $1 and p.removed_at is null and p.night between $2::date and $2::date + 6
-        and not exists (select 1 from night_program q where q.business_id = p.business_id and q.night = p.night + 7 and q.removed_at is null)
-        and not exists (select 1 from night_program f where f.business_id = p.business_id and f.dow = extract(dow from p.night) and f.removed_at is null)`,
-    [negocio, h.hoy, actor]);
-  return { ok: true, copiadas: r.rowCount ?? 0 };
 }
 
 /* Los filtros de Noche que salen de los datos (nunca se editan a mano) y la tarjeta del buscador. Los demás (terraza, karaoke,

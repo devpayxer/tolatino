@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { sesionActual, yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -6,9 +7,8 @@ import { llavesAqui } from "@/lib/llaves/config";
 import { misLlaves } from "@/lib/llaves/llaves";
 import { yoMarco } from "../../yo";
 import { Privacidad } from "./Privacidad";
-import { titulo } from "@/lib/titulo";
 
-export const generateMetadata = titulo("Privacidad y seguridad · To'Latino", "Privacy and security · To'Latino");
+export const metadata: Metadata = { title: "Privacidad y seguridad · To'Latino" };
 export const dynamic = "force-dynamic";
 
 /* USR-PRIVACIDAD (diseño privV): quién te ve, tus llaves de acceso (8d) y tus sesiones abiertas. */

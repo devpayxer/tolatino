@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { ordenBoletos } from "@/lib/boletos";
@@ -6,10 +7,9 @@ import { idioma } from "@/lib/idioma";
 import { Orden } from "./Orden";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaBoletos } from "@/lib/puede-cancelar";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Tu orden · To'Latino", "Your order · To'Latino", { robots: { index: false } });
+export const metadata: Metadata = { title: "Tu orden · To'Latino", robots: { index: false } };
 
 /* APP-EVT-ORDEN (prototipo odVals L1399): solo quien compró la ve (se busca por su cuenta; la de otra persona no existe). */
 export default async function Page({ params }: { params: Promise<{ num: string }> }) {

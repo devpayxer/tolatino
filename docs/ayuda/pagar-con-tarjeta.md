@@ -1,7 +1,7 @@
 # Pagar con tarjeta · Paying by card
 
 _Pantallas: Finalizar pedido (APP-NEG-CHECKOUT · PAGO y la hoja «Método de pago»), la página del pedido, Panel › Cobros (DASH-COBROS), Panel › Lo que
-vendes › Pedidos (Tarjeta en la app), el detalle del pedido en el panel («Devolver dinero») y Super Admin › Transacciones, la hoja «Tu banco pide confirmar» (3-D Secure) y Mi cuenta › Ajustes › Pagos. Versión: 23 dic 2026.
+vendes › Pedidos (Tarjeta en la app), el detalle del pedido en el panel («Devolver dinero») y Super Admin › Transacciones, la hoja «Tu banco pide confirmar» (3-D Secure) y Mi cuenta › Ajustes › Pagos. Versión: 20 dic 2026.
 Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
@@ -47,6 +47,8 @@ Audiencia: vecino. Tema: pedidos._
 | El pago seguro se está cargando | La hoja dice «Cargando el pago seguro…» y el botón queda apagado hasta que los campos están listos. |
 | El pago seguro no carga (sin conexión, o tarda más de 10 segundos) | «No se pudo cargar el pago seguro. Revisa tu conexión y vuelve a intentarlo.» con **Reintentar**. Nunca queda una caja vacía sin explicación. |
 | El pago con tarjeta no está disponible (falta configurarlo) | «El pago con tarjeta no está disponible en este momento.» con **Reintentar**; no se puede agregar la tarjeta. |
+| Sandbox con las llaves de prueba de Stripe | La hoja lo dice: «Sandbox de Stripe: usa 4242 4242 4242 4242, una fecha futura y cualquier CVC. No se cobra nada real.» |
+| Sandbox (pruebas) | Todo corre contra el simulador de To'Latino: 4242 4242 4242 4242 aprueba, 4000 0000 0000 0002 rechaza, 4000 0000 0000 9995 sin fondos, 4000 0027 6000 3184 pide confirmar (el «banco» de pruebas contesta en la hoja). Nada real se cobra. |
 
 ## Preguntas frecuentes
 **¿Por qué me aparece un cargo si el pedido no se dio?** Es una retención, no un cobro: se libera completa y tu banco la
@@ -56,13 +58,6 @@ quita en 1 a 5 días.
 devoluciones siguen llegando a esa tarjeta. La que paga el Pro de tu negocio se cambia primero en el panel.
 **¿Cuándo le llega el dinero al negocio?** Cada martes, lo cobrado de lunes a domingo.
 **¿Por qué mi banco me pidió confirmar al pagar el depósito de mi cita?** Algunos bancos piden confirmar cualquier pago en línea (3-D Secure). Confírmalo en la hoja y la cita sale con ese mismo depósito; si dices «No fui yo», no hay cita ni cobro.
-
-## Pruebas (equipo)
-<!-- solo-equipo -->
-| Caso | Qué pasa |
-|---|---|
-| Sandbox con las llaves de prueba de Stripe | La hoja lo dice: «Sandbox de Stripe: usa 4242 4242 4242 4242, una fecha futura y cualquier CVC. No se cobra nada real.» |
-| Sandbox (pruebas) | Todo corre contra el simulador de To'Latino: 4242 4242 4242 4242 aprueba, 4000 0000 0000 0002 rechaza, 4000 0000 0000 9995 sin fondos, 4000 0027 6000 3184 pide confirmar (el «banco» de pruebas contesta en la hoja). Nada real se cobra. |
 
 ## English
 
@@ -108,6 +103,8 @@ devoluciones siguen llegando a esa tarjeta. La que paga el Pro de tu negocio se 
 | Secure payment is loading | The sheet says «Loading secure payment…» and the button stays off until the fields are ready. |
 | Secure payment does not load (no connection, or more than 10 seconds) | «Could not load secure payment. Check your connection and try again.» with **Try again**. A box is never left empty without an explanation. |
 | Card payment is not available (not set up yet) | «Card payment is not available right now.» with **Try again**; the card cannot be added. |
+| Sandbox with Stripe's test keys | The sheet says so: «Stripe sandbox: use 4242 4242 4242 4242, any future date and any CVC. Nothing real is charged.» |
+| Sandbox (testing) | Everything runs against To'Latino's simulator: 4242 4242 4242 4242 approves, 4000 0000 0000 0002 declines, 4000 0000 0000 9995 insufficient funds, 4000 0027 6000 3184 asks to confirm (the test «bank» answers in the sheet). Nothing real is charged. |
 
 ### FAQ
 **Why do I see a charge if the order didn't happen?** It is a hold, not a charge: it is released in full and your bank removes it in 1 to 5 days.
@@ -117,10 +114,3 @@ doesn't change and refunds keep arriving on that card. The card that pays for yo
 **When does the money reach the business?** Every Tuesday, what was charged from Monday to Sunday.
 **Why did my bank ask me to confirm when I paid my booking deposit?** Some banks ask to confirm any online payment (3D Secure). Confirm it in the
 sheet and the booking goes through with that same deposit; if you say «It wasn't me», there is no booking and no charge.
-
-### Testing (team)
-<!-- solo-equipo -->
-| Case | What happens |
-|---|---|
-| Sandbox with Stripe's test keys | The sheet says so: «Stripe sandbox: use 4242 4242 4242 4242, any future date and any CVC. Nothing real is charged.» |
-| Sandbox (testing) | Everything runs against To'Latino's simulator: 4242 4242 4242 4242 approves, 4000 0000 0000 0002 declines, 4000 0000 0000 9995 insufficient funds, 4000 0027 6000 3184 asks to confirm (the test «bank» answers in the sheet). Nothing real is charged. |

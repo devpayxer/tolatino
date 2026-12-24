@@ -1305,24 +1305,6 @@
    "tipo": "bz"
   },
   {
-   "key": "ebt",
-   "frases": [
-    "ebt",
-    "snap",
-    "food stamps",
-    "foodstamps",
-    "cupones de alimentos",
-    "cupones de comida",
-    "estampillas de comida",
-    "estampillas de alimentos"
-   ],
-   "label": {
-    "es": "Acepta EBT / SNAP",
-    "en": "Takes EBT / SNAP"
-   },
-   "tipo": "bz"
-  },
-  {
    "key": "sinssn",
    "frases": [
     "sin seguro social",

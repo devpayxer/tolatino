@@ -1,6 +1,6 @@
 # Entrar o crear tu cuenta · Sign in or sign up
 
-_Pantallas: ONB-USR-1 «Entra», ONB-USR-2 «Tú», USR «Mi cuenta». Versión: 23 dic 2026. Audiencia: vecino. Tema: cuenta._
+_Pantallas: ONB-USR-1 «Entra», ONB-USR-2 «Tú», USR «Mi cuenta». Versión: 5 nov 2026. Audiencia: vecino. Tema: cuenta._
 
 ## Qué hace
 Una sola cuenta de To'Latino con tu número de teléfono de EE. UU. Sin contraseñas: te mandamos un código de
@@ -24,9 +24,9 @@ Una sola cuenta de To'Latino con tu número de teléfono de EE. UU. Sin contrase
 | Código equivocado | «Ese código no es. Revísalo e inténtalo otra vez.» | Revisar el texto recibido. |
 | 5 códigos equivocados, o más de 5 códigos pedidos en una hora | «Demasiados intentos. Prueba otra vez en una hora.» | Esperar una hora. Es para proteger tu cuenta. |
 | El código tiene más de 10 minutos | «El código venció. Pide uno nuevo.» | Tocar Reenviar. |
-| Cuenta suspendida (14 días) | «Tu cuenta está suspendida hasta el …. Motivo: *el motivo*.» | Esperar a la fecha (se levanta sola) o escribir a Soporte. |
-| Cuenta baneada, cerrada o fusionada | «Esta cuenta no puede entrar. Motivo: *el motivo*. Escríbele a Soporte.» | Pasar a una persona de Soporte. |
-| Cuenta borrándose (30 días de gracia) | «Esta cuenta se está borrando: se borra del todo el …. Si fue un error, escríbele a Soporte antes.» | Soporte puede pedir a un Admin que la restaure antes de la fecha. |
+| Cuenta suspendida (14 días) | «Tu cuenta está suspendida hasta el {fecha}. Motivo: {motivo}.» | Esperar a la fecha (se levanta sola) o escribir a Soporte. |
+| Cuenta baneada, cerrada o fusionada | «Esta cuenta no puede entrar. Motivo: {motivo}. Escríbele a Soporte.» | Pasar a una persona de Soporte. |
+| Cuenta borrándose (30 días de gracia) | «Esta cuenta se está borrando: se borra del todo el {fecha}. Si fue un error, escríbele a Soporte antes.» | Soporte puede pedir a un Admin que la restaure antes de la fecha. |
 | Dispositivo bloqueado por el equipo | «Desde este dispositivo no se puede entrar. Escríbele a Soporte.» | Pasar a Soporte (puede ser un teléfono perdido o robado). |
 
 ## Preguntas frecuentes
@@ -65,9 +65,9 @@ straight in; if it is new, we ask for your name.
 | Wrong code | «That code is not right. Check it and try again.» | Check the text you received. |
 | 5 wrong codes, or more than 5 codes asked in an hour | «Too many attempts. Try again in an hour.» | Wait an hour. It is to protect your account. |
 | The code is more than 10 minutes old | «The code expired. Ask for a new one.» | Tap Resend. |
-| Suspended account (14 days) | «Your account is suspended until *the date*. Reason: *the reason*.» | Wait for the date (it lifts on its own) or write to Support. |
-| Banned, closed or merged account | «This account cannot sign in. Reason: *the reason*. Write to Support.» | Pass to a Support person. |
-| Account being deleted (30 days of grace) | «This account is being deleted: it is fully deleted on *the date*. If it was a mistake, write to Support before then.» | Support can ask an Admin to restore it before the date. |
+| Suspended account (14 days) | «Your account is suspended until {date}. Reason: {reason}.» | Wait for the date (it lifts on its own) or write to Support. |
+| Banned, closed or merged account | «This account cannot sign in. Reason: {reason}. Write to Support.» | Pass to a Support person. |
+| Account being deleted (30 days of grace) | «This account is being deleted: it is fully deleted on {date}. If it was a mistake, write to Support before then.» | Support can ask an Admin to restore it before the date. |
 | Device blocked by the team | «You cannot sign in from this device. Write to Support.» | Pass to Support (it may be a lost or stolen phone). |
 
 ### FAQ

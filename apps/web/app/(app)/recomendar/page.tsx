@@ -1,13 +1,13 @@
+import type { Metadata } from "next";
 import { yo } from "@/lib/cuenta";
 import { valores } from "@/lib/config";
 import { categorias } from "@/lib/directorio";
 import { idioma } from "@/lib/idioma";
 import { ciudades, ubicacion } from "@/lib/ubicacion";
 import { Recomendar } from "./Recomendar";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Recomienda un negocio · To'Latino", "Recommend a business · To'Latino");
+export const metadata: Metadata = { title: "Recomienda un negocio · To'Latino" };
 
 /* APP-NEG-RECOMENDAR (diseño «Recomendar»). ?ciudad = la ciudad «pronto» de donde viene (CitySoon); ?cat = categoría
    (desde la página de categoría); ?q = lo que buscaba en Buscar («Buscabas: …»). */

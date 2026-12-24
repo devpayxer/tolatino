@@ -63,12 +63,10 @@ const EDU = new Set(["NEG-EDU", "NEG-NINOS", "NEG-DEPORTE", "NEG-FE", "NEG-INMUE
 const CITA = new Set(["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO", "NEG-FIESTA"]);
 export type Accion = "ficha" | "llamar" | "llegar";
 
-/* `pide`: este negocio recibe pedidos en la app, ahora o a otra hora (lib/pide-en-app.ts). Sin eso no se le dice «Ordenar» (A-2 · regla 13). */
-export function botonPrincipal(cat: string, pro: boolean, tags: string[], lang: Lang, pide: boolean): { label: string; icon: string; accion: Accion } {
+export function botonPrincipal(cat: string, pro: boolean, tags: string[], lang: Lang): { label: string; icon: string; accion: Accion } {
   const es = lang === "es", L = (a: string, b: string) => (es ? a : b);
   const llamar = { label: L("Llamar", "Call"), icon: "phone", accion: "llamar" as const };
   const llegar = { label: L("Cómo llegar", "Directions"), icon: "pin", accion: "llegar" as const };
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), ordenar = { label: L("Ordenar", "Order"), icon: "bag", accion: "ficha" as const };
   if (EDU.has(cat)) {
     if (!pro) return llamar;
     if (cat === "NEG-DEALER") return { label: L("Prueba de manejo", "Test drive"), icon: "calendar", accion: "ficha" };
@@ -80,10 +78,10 @@ export function botonPrincipal(cat: string, pro: boolean, tags: string[], lang: 
   if (cat === "NEG-TRANS") return pro ? { label: L("Reservar", "Book"), icon: "calendar", accion: "ficha" } : llamar;
   if (cat === "NEG-TIENDA") return pro && tags.includes("apartado") ? { label: L("Apartar", "Hold"), icon: "bag", accion: "ficha" } : llegar;
   if (cat === "NEG-NOCHE") return tags.includes("lista") || tags.includes("mesas") ? { label: L("Lista y mesas", "List & tables"), icon: "drink", accion: "ficha" } : llegar;
-  if (cat === "NEG-MERC") return !(tags.includes("pickup") || tags.includes("envio")) ? llegar : pide ? ordenar : { label: E2("Ver productos", "See products"), icon: "bag", accion: "ficha" };
+  if (cat === "NEG-MERC") return tags.includes("pickup") || tags.includes("envio") ? { label: L("Ordenar", "Order"), icon: "bag", accion: "ficha" } : llegar;
   if (["NEG-SALUD", "NEG-PRO", "NEG-FIESTA"].includes(cat) && !tags.includes("cita")) return llegar;
   if (CITA.has(cat)) return { label: "Booking", icon: "calendar", accion: "ficha" };
-  return pide ? ordenar : { label: E2("Ver menú", "View menu"), icon: "restaurant", accion: "ficha" };
+  return { label: L("Ordenar", "Order"), icon: "bag", accion: "ficha" };
 }
 
 type BiOpt = { es?: string; en?: string } | undefined;

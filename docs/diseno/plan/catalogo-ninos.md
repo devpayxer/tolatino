@@ -1,6 +1,6 @@
-# Catálogo de Niños por subcategoría — aprobada (22 dic 2026)
+# Catálogo de Niños por subcategoría — propuesta para aprobar (21 dic 2026)
 
-> **Aprobada por el fundador (22 dic: «Apruebo las 9», a la pregunta «¿Apruebas las 9 listas que faltan, dejando apagado lo que necesita abogado?»).** La condición es parte de la aprobación: lo que necesita abogado queda apagado y aparte; desde el mismo día, separado en tres grupos (permiso, abogado, normal): `carga/tres-grupos.md`. Las decisiones del final siguen abiertas y rige lo más conservador. Nada de esto está cargado todavía en la base ni en el código. Es el bloque 3 de `categorias-por-subcategoria.md` (decisión CT) para `NEG-NINOS`: el perfil de cada una de sus 35 subcategorías y **299 servicios sugeridos sin precio** (el negocio activa el que ofrece y le pone su precio). Mismo formato que las listas de Comida, Mercados, Tiendas, Venta de Autos, Bienes Raíces y Belleza; modelo de servicios: Servicios de Auto (`auto-por-subcategoria.md`). Se carga cuando la base del catálogo esté abierta a cualquier categoría (bloque 2).
+> **Propuesta, pendiente del OK del fundador.** Nada de esto está cargado en la base ni en el código. Es el bloque 3 de `categorias-por-subcategoria.md` (decisión CT) para `NEG-NINOS`: el perfil de cada una de sus 35 subcategorías y **299 servicios sugeridos sin precio** (el negocio activa el que ofrece y le pone su precio). Mismo formato que las listas de Comida, Mercados, Tiendas, Venta de Autos, Bienes Raíces y Belleza; modelo de servicios: Servicios de Auto (`auto-por-subcategoria.md`). Se carga cuando la base del catálogo esté abierta a cualquier categoría (bloque 2).
 
 ## Qué se aprueba aquí
 
@@ -937,7 +937,7 @@ _Reservar porque las sesiones tienen fecha y hora; eventos y bautizos se cotizan
 | | **Extras** | **Add-ons** | | | |
 | 9 | Álbum impreso | Printed album | Álbum impreso con las fotos de tu sesión, que se suma a cualquier sesión. | Precio fijo |  |
 
-## Decisiones abiertas (la lista ya aplica lo más conservador)
+## Decisiones que pido
 
 1. ¿El cuidado después de la escuela (09) debe llevar la marca licencia del DHS y quedar fuera de la app si no la tiene, como el cuidado de 01 a 05?
 2. ¿El campamento de verano cobra matrícula o depósito por la app (forma curso) o se paga solo la semana en el lugar?

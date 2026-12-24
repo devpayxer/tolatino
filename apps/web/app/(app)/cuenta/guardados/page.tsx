@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -5,9 +6,8 @@ import { misGuardados } from "@/lib/mi-cuenta";
 import { misEventos } from "@/lib/rsvp";
 import { yoMarco } from "../yo";
 import { Guardados } from "./Guardados";
-import { titulo } from "@/lib/titulo";
 
-export const generateMetadata = titulo("Guardados · To'Latino", "Saved · To'Latino");
+export const metadata: Metadata = { title: "Guardados · To'Latino" };
 export const dynamic = "force-dynamic";
 
 /* USR-FAVORITOS (diseño favV): negocios que guardas o sigues, platos y productos (9t), vacantes, novedades y (6b) eventos: a los que vas y los que

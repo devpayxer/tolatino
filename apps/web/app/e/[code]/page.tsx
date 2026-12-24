@@ -1,12 +1,12 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { CODIGO_EQ, verInvitacion } from "@/lib/equipo-invitacion";
 import { AceptarEquipo } from "./AceptarEquipo";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Invitación al equipo", "Team invite", { robots: { index: false, follow: false } });
+export const metadata: Metadata = { title: "Invitación al equipo", robots: { index: false, follow: false } };
 
 /* 9n-2 · /e/{código}: la invitación al equipo de un negocio (L101). Solo con cuenta (el teléfono invitado); el servidor revisa el código, que vence a los
    7 días y se usa una sola vez. Un código malo o de otro teléfono nunca dice a qué negocio pertenece. Compuesta con las piezas del sistema (como entrar al

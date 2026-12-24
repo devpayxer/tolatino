@@ -1,11 +1,11 @@
 # Novedades · Business updates
 
 _Pantallas: pestaña **Novedades** de la página de un negocio Pro (`/n/{negocio}?tab=nov`) y Tu página › **Novedades** en el panel
-(`/panel/{negocio}/pagina/nov`, el detalle `?det=nov:{id}` y el editor `?det=nov:new`). Teléfono y escritorio. Solo Pro. Versión: 23 dic 2026.
+(`/panel/{negocio}/pagina/nov`, el detalle `?det=nov:{id}` y el editor `?det=nov:new`). Teléfono y escritorio. Solo Pro. Versión: 18 nov 2026.
 Audiencia: vecino. Tema: explorar._
 
 ## Qué hace
-- **En la página (cliente):** «Sigue *al negocio*» (Seguir / Siguiendo), filtros por tipo (Todo, Ofertas, Hoy hay, Avisos,
+- **En la página (cliente):** «Sigue a {negocio}» (Seguir / Siguiendo), filtros por tipo (Todo, Ofertas, Hoy hay, Avisos,
   Encuestas, Novedades) y cada publicación con el nombre del negocio, hace cuánto, FIJADO y su tipo.
   - **Oferta:** el plato, el precio de la oferta y el de antes tachado, hasta cuándo y **Pedir · $X** (abre el plato en el
     menú). **El precio de la oferta es el que se cobra** mientras la oferta está en vivo (en el menú, el carrito y el pedido).
@@ -79,7 +79,7 @@ qué no vale) y todavía no envía; con el segundo toque envías con el precio q
 ## English
 
 ### What it does
-- **On the page (client):** «Follow *the business*» (Follow / Following), filters by type (All, Deals, Today we have, Notices, Polls, Updates) and each post with the
+- **On the page (client):** «Follow {business}» (Follow / Following), filters by type (All, Deals, Today we have, Notices, Polls, Updates) and each post with the
   business name, how long ago, PINNED and its type.
   - **Deal:** the dish, the deal price and the crossed-out previous price, until when and **Order · $X** (opens the dish in the menu). **The deal price is what
     is charged** while the deal is live (in the menu, the cart and the order).

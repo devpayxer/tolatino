@@ -6,7 +6,6 @@ import { BASE_URL, encolar } from "./index";
 import { marco, type Fila } from "./plantillas";
 import { usd } from "../dinero-comun";
 import { qAcceso } from "@/lib/acceso-db";
-import { fechaEn } from "@/lib/zona";
 
 /* Recibos por correo (Mi cuenta › Avisos › «Recibos», encendido por defecto). Solo a un correo confirmado. Uno por pedido,
    por reservación confirmada y por cobro de Pro (idem_key): repetir la acción no manda otro. Nunca rompe el flujo que lo
@@ -96,8 +95,8 @@ export async function reciboPro(negocio: string, userId: string, centavos: numbe
   try {
     const u = await destino(userId);
     if (!u) return;
-    const es = u.lang !== "en", neg = (await db().query<{ name: string; tz: string }>(`select name, zona_negocio(id) as tz from businesses where id = $1`, [negocio])).rows[0], b = neg?.name ?? "";
-    const money = usd(centavos), fin = fechaEn(hasta, es, neg?.tz, { day: "numeric", month: "short", year: "numeric" });
+    const es = u.lang !== "en", b = (await db().query<{ name: string }>(`select name from businesses where id = $1`, [negocio])).rows[0]?.name ?? "";
+    const money = usd(centavos), fin = new Date(hasta).toLocaleDateString(es ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short", year: "numeric" });
     const { html, text } = marco({ es, pre: es ? `Recibo de Pro · ${b}` : `Pro receipt · ${b}`, titulo: es ? "Recibo de To’Latino Pro" : "To’Latino Pro receipt",
       intro: es ? `Cobramos Pro de ${b}.` : `We charged Pro for ${b}.`,
       filas: [["Plan", "Pro"], [es ? "Hasta" : "Until", fin], [es ? "Tarjeta" : "Card", tarjeta], ["Total", money, true]],

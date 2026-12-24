@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -5,10 +6,9 @@ import { fiestaVista } from "@/lib/fiestas-reservas";
 import { FiestaEstado } from "./FiestaEstado";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaFiesta } from "@/lib/puede-cancelar";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Tu fiesta · To'Latino", "Your party · To'Latino");
+export const metadata: Metadata = { title: "Tu fiesta · To'Latino" };
 
 /* APP-NEG-FIESTA-CITA: una fiesta (F-…). Solo la ve quien la pidió. Al abrirla corre su barrido (vence, otra hora, terminó). */
 export default async function Page({ params }: { params: Promise<{ num: string }> }) {

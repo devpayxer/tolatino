@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -5,9 +6,8 @@ import { misTarjetas } from "@/lib/cobros";
 import { misMovimientos } from "@/lib/movimientos";
 import { yoMarco } from "../yo";
 import { Pagos } from "./Pagos";
-import { titulo } from "@/lib/titulo";
 
-export const generateMetadata = titulo("Pagos · To'Latino", "Payments · To'Latino");
+export const metadata: Metadata = { title: "Pagos · To'Latino" };
 export const dynamic = "force-dynamic";
 
 /* USR-PAGOS (diseño «To'Latino Mi cuenta» · USR-TARJETAS → USR-PAGOS): tus tarjetas guardadas y quitar una (9k, L360). Las tarjetas se agregan al pagar

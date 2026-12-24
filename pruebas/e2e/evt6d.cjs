@@ -168,8 +168,6 @@ const repetir = async (ctx, cap, body) => (await (await ctx.request.post(cap.url
     await p1.goto(B + `/eventos/recibir/${TOKEN1}`); ok(await contiene(p1, 'Tú lo mandaste'), 'quien lo manda abre su enlace: «Tú lo mandaste»');
     const cs = await ctx(390, 844, true), ps = await cs.newPage();
     await ps.goto(B + `/eventos/recibir/${TOKEN1}`);
-    const metas = await ps.evaluate(() => [...document.querySelectorAll('meta[name="robots"], meta[name="referrer"]')].map((m) => m.name + '=' + m.content).join(' '));
-    ok(/robots=noindex/.test(metas) && /referrer=no-referrer/.test(metas), `el enlace con llave no se indexa ni sale en el referrer (${metas})`);
     ok(await contiene(ps, 'Entra con tu teléfono para recibirlo') && await contiene(ps, 'TE LO MANDA'), 'sin sesión: qué es, quién lo manda (nombre + inicial) y «Entrar con mi teléfono»');
     await ps.screenshot({ path: OUT + 'e6d-recibir-entrar-m.png', fullPage: true }); await cs.close();
     await p2.goto(B + `/eventos/recibir/${TOKEN1}`);

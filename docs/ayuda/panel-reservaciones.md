@@ -37,7 +37,6 @@ negocio. Tema: panel._
 | El cliente pide cambiar una reservación confirmada | Sale en **Hoy** con «PIDE CAMBIO» (y te llega un aviso). En el detalle: la hora, personas y área que pide, **Aceptar el cambio** o **No se puede**. Su reservación actual sigue en pie hasta que respondas. |
 | No respondes al cambio en 30 minutos (o llega la hora) | Se cierra solo y la reservación queda como estaba. |
 | Aceptas un cambio y ya no tienes mesa a esa hora | No deja aceptarlo: usa «No se puede». |
-| Tocas «No llegaron» antes de tiempo | No se puede: se marca cuando pasa la hora de la reservación más los minutos que guardas la mesa. El detalle dice desde qué hora. «Llegaron» se marca desde el día de la reservación. |
 | Tienes «Confirmar al instante» | Los cambios con mesa libre se hacen solos; lo ves en el historial. |
 | Dos de tu equipo tocan a la vez | Gana el primero; el otro ve «Esta reservación ya cambió». |
 | Guardar sin mesas, sin turno o sin días | No deja: dice qué falta. |
@@ -88,7 +87,6 @@ detalle. Si no puedes, todo queda como estaba.
 | The customer asks to change a confirmed reservation | It shows in **Today** with "CHANGE ASKED" (and you get a notice). In the detail: the time, people and area they ask for, **Accept the change** or **Can't**. Their current reservation stays in place until you reply. |
 | You do not reply to the change within 30 minutes (or the time arrives) | It closes by itself and the reservation stays as it was. |
 | You accept a change and you no longer have a table at that time | It does not let you accept: use "Can't." |
-| You tap "No-show" too early | Not allowed: it can be marked once the reservation time plus the minutes you hold the table has passed. The detail says from what time. "Arrived" can be marked from the day of the reservation. |
 | You have "Confirm instantly" | Changes with a free table are made automatically; you see it in the history. |
 | Two people on your team tap at the same time | The first one wins; the other sees "This reservation has already changed." |
 | Save with no tables, no shift or no days | Not allowed: it says what is missing. |

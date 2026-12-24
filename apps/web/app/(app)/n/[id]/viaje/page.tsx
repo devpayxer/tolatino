@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -5,10 +6,9 @@ import { misTarjetas, modoDeNegocio } from "@/lib/cobros";
 import { bookingViaje } from "@/lib/viajes";
 import { ViajeBooking } from "./ViajeBooking";
 import { llave } from "@/lib/llaves-proveedores";
-import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const generateMetadata = titulo("Reservar · To'Latino", "Book · To'Latino");
+export const metadata: Metadata = { title: "Reservar · To'Latino" };
 
 /* APP-NEG-TRANS-RESERVA (neg-trans-flow.js bookVals): llega desde la hoja del servicio con ?s=servicio. 1 Tu viaje → 2 Día y hora →
    3 Revisa y envía. Asiento, vehículo completo, caja (4y-2) y mudanza con fotos (4y-2). Sin licencia válida → la ficha. */

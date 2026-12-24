@@ -13,8 +13,6 @@ Cambiar algo pide **cat/encender** (hoy, el rol Admin), un motivo, y queda en la
 - **Control de la subcategoría entera:** en su ficha, **Control de la subcategoría**: normal, pide permiso (cuál) o **lo revisa un abogado** (con su motivo en español y en inglés). Se pone tenga o no su experiencia creada. Con «pide permiso» puedes poner un **plazo**: hasta ese día siguen saliendo los servicios que ya estaban publicados; lo nuevo pide el permiso desde hoy. Si la categoría está **apagada**, el control queda puesto y empieza a pedirse al encenderla.
 - **Verificar una licencia (Colas › Licencias):** **Verificada**, si el registro no da fecha; **Verificada con vencimiento**, si la da: cópiala. **No aparece** pide qué ve el negocio (no aparece, el número no coincide, está a otro nombre, es de otro estado) y una nota que solo ve el equipo.
 
-- **Las de una autoridad local** (los cuatro permisos de comida): no hay un registro único. El caso dice **Quién la dio**, como lo escribió el negocio, y **Quién da este permiso ahí**, con su enlace. Lo que dice **POR CONFIRMAR** es una pista que nadie ha comprobado: el negocio no la ve. Compruébalo con quien la dio. El número puede ser público: compara también el **nombre y la dirección** del negocio. La fecha se copia del documento, nunca se calcula: no siempre vale un año. **Sin fecha no se verifica:** si el documento no trae ninguna, pon la de un año desde hoy, que es cuando se vuelve a revisar. Se verifica solo en **Colas › Licencias**; la ficha del negocio lleva a su caso con **Ver en Colas** y, si no hay caso abierto, el negocio la vuelve a mandar. Si es un **chef privado**, el caso dice **POR CONFIRMAR SI APLICA**: cocina en casa del cliente y no sabemos si ese permiso le toca; se lo sigue pidiendo y lo revisas igual.
-
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
@@ -26,8 +24,6 @@ Cambiar algo pide **cat/encender** (hoy, el rol Admin), un motivo, y queda en la
 | Pasa la fecha de una licencia verificada | Deja de contar ese día, sin que nadie toque nada. El negocio recibe avisos a 30, 7 y 1 día, y al vencer. |
 | Intentas verificar una con la fecha pasada | No deja: usa «Verificada con vencimiento» con la fecha nueva. |
 | Enciendes una categoría con subcategorías en permiso | La hoja dice cuántas empiezan a pedirlo y cuántas no tienen regla en ningún estado (ahí nadie podrá vender algo nuevo). Lo ya publicado sigue; lo que se cree desde entonces pide el permiso. |
-| Hay permisos sin regla en ningún estado | La categoría y la hoja de encender los nombran, con cuántas especialidades y sugeridos dejan sin salida. Queda en la auditoría. |
-| Un permiso de comida y un cliente de otro estado | Aunque su regla valga en todo el país, el permiso local solo cuenta en el estado que lo dio. |
 | La apagas y la vuelves a encender | Mientras está apagada, el control no se pide. Al volver, cuenta desde la **primera** vez: lo publicado sin permiso entre medias no queda dado por bueno. |
 | Una subcategoría dice **Lo revisa un abogado** | Nadie la agrega, ni sus sugeridos: ni un negocio nuevo, ni desde el panel, ni el equipo. Lo que se cree ahí no sale ni se reserva, tenga la licencia que tenga el negocio. Lo publicado antes sigue saliendo y reservándose (hasta su plazo, si le pones uno), y una cita o un encargo ya hecho sigue su curso. |
 | Quitas el control de una subcategoría | Hace falta **cat/encender** y un motivo; queda en la auditoría con el control que tenía. Vuelve a ofrecerse, también lo que no salía. |
@@ -56,8 +52,6 @@ Changing anything needs **cat/encender** (today, the Admin role) and a reason, a
 - **Control of a whole subcategory:** on its page, **Subcategory control**: normal, needs a permit (which one) or **under legal review** (with its reason in Spanish and English). It can be set whether or not its experience exists. With “needs a permit” you can set a **deadline**: until that day the services already published keep showing; new ones need the permit from today. If the category is **off**, the control stays set and starts being required when you turn it on.
 - **Verify a license (Queues › Licenses):** **Verified**, if the registry gives no date; **Verified with expiration**, if it does: copy it. **Not found** asks what the business sees (not in the registry, number doesn’t match, under another name, from another state) and a note only the team sees.
 
-- **Those from a local authority** (the four food permits): there is no single registry. The case shows **Issued by**, as the business entered it, and **Who issues this permit there**, with its link. What says **TO CONFIRM** is a lead nobody has checked: the business doesn’t see it. Check it with the issuer. The number may be public: also compare the business’s **name and address**. The date is copied from the document, never worked out: it isn’t always valid for a year. **It can’t be verified without a date:** if the document has none, enter one year from today, which is when it gets reviewed again. It is verified only in **Queues › Licenses**; the business record leads to its case with **See in Queues** and, if there is no open case, the business sends it again. For a **private chef**, the case says **TO CONFIRM IF IT APPLIES**: they cook at the client’s home and we don’t know if that permit covers them; it is still required and you review it the same way.
-
 ### What happens in each case
 | Case | What happens |
 |---|---|
@@ -69,8 +63,6 @@ Changing anything needs **cat/encender** (today, the Admin role) and a reason, a
 | A verified license’s date passes | It stops counting that day, with no one touching anything. The business gets notices at 30, 7 and 1 day, and when it expires. |
 | You try to verify one whose date has passed | It won’t let you: use “Verified with expiration” with the new date. |
 | You turn on a category with subcategories that need a permit | The sheet says how many start requiring it and how many have no rule in any state (nobody will be able to sell anything new there). What is already listed stays; what is created from then on needs the permit. |
-| Some permits have no rule in any state | The category and the turn-on sheet name them, with how many specialties and suggestions they leave out. It stays in the audit log. |
-| A food permit and a client in another state | Even if its rule covers the whole country, a local permit only counts in the state that issued it. |
 | You turn it off and on again | While it is off, the control is not required. Once back on, it counts from the **first** time: what was listed without a permit in between is not accepted. |
 | A subcategory says **Under legal review** | Nobody can add it or its suggestions: not a new business, not from the panel, not the team. What is created there doesn’t show and can’t be booked, whatever license the business has. What was listed before keeps showing and being booked (until its deadline, if you set one), and a booking or special order already made goes on as usual. |
 | You remove a subcategory’s control | It needs **cat/encender** and a reason; the audit log keeps the control it had. It is offered again, including what wasn’t showing. |
