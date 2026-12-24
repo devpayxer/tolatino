@@ -17,9 +17,13 @@ Rama `claude/carril-fiestas`. En pausa por orden de la coordinadora: se vuelve s
 - FI-1b y de FI-2 a FI-10, en serie (`fiestas-completa.md`). Ninguno empezado.
 - Enganches que esperan a otros en `main`: S-42 y las funciones comunes de topes y plazos (Auto); `lib/frenar.ts` (Planes); el interruptor del depósito por estado, `c20de1105` (País); la lista de inflables, dron, licor y pirotecnia con su fuente se le manda a País al abrir FI-2.
 - Texto por arreglar en `FiestaEstado.tsx`: el acuerdo dice «después, el depósito se queda con el negocio» aunque la fiesta no tenga depósito (lo vio País). Con su prueba, al reabrir esa pantalla.
+- Aviso que sobra en `FiestaEstado.tsx`: si el negocio cancela con la hoja del cliente abierta, la pantalla se pone al día pero arriba sigue «Esta fiesta ya cambió. Actualiza la pantalla.» (lo vio Revisión, CAT-2; menor).
+
+## Revisado en pantalla por Revisión (24 dic, base recién sembrada)
+Bien: S-62 por los dos caminos, precio y depósito que suben con el formulario abierto, días del paquete, paquete que deja de estar publicado, CAT-2 y CAT-10. No probó: precio que baja, «Otra hora» con paquete no publicado, dos acciones a la vez, ni P4.
 
 ## Sin probar
-Base recién sembrada (`limpia.sh`), el CI, y la junta con otros carriles. El guardián `loQueCuelgaClasificado` no está en esta rama: `fiesta_dia` ya está clasificada en `mapa-de-datos.json`, pero aquí no se pudo correr.
+Las pruebas automáticas sobre base recién sembrada (`limpia.sh`), el CI, y la junta con otros carriles. El guardián `loQueCuelgaClasificado` no está en esta rama: `fiesta_dia` ya está clasificada en `mapa-de-datos.json`, pero aquí no se pudo correr.
 Tras construir la app solo se partió una línea de `fiestaCliente` en dos, sin cambio de lógica.
 
 ## Al juntar
