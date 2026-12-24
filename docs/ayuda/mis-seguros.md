@@ -18,7 +18,7 @@ cubre lo sabe tu seguro: la app no lo calcula.
 | To'Latino oculta un seguro del catálogo | Ya no lo puedes elegir; los consultorios dejan de mostrarlo. |
 
 ## FAQ
-- **¿To'Latino ve mi historial médico?** No. Tu seguro solo se usa para decirte si lo aceptan.
+- **¿To'Latino ve mi historial médico?** No, no lo guardamos. Tu seguro se usa para decirte si lo aceptan, y cuando pides una cita le llega al consultorio: qué seguro, el plan, para quién es y, si lo pusiste, los últimos 4 del número de miembro.
 
 ## English
 
@@ -38,4 +38,4 @@ much it covers is something your insurer knows: the app does not work it out.
 | To'Latino hides an insurance from the catalog | You can no longer choose it; clinics stop showing it. |
 
 ### FAQ
-- **Does To'Latino see my medical history?** No. Your insurance is only used to tell you whether they accept it.
+- **Does To'Latino see my medical history?** No, we do not keep it. Your insurance is used to tell you whether they accept it, and when you request an appointment the clinic gets it: which insurance, the plan, who it is for and, if you added it, the last 4 of the member number.
