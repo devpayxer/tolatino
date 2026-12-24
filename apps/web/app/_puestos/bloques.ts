@@ -2,13 +2,13 @@
    Solo pinta y manda: quién puede y qué pasa lo decide el servidor (lib/puestos.ts). */
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { ApartadoPuesto, MiPuesto, PasoApartado, ProductoIn, ProductoMio, ProgramasIn } from "@/lib/puestos";
-import { ESTADOS, MOTIVOS, MOTIVOS_CANCELAR, PAGOS, POR, type Bi } from "@/lib/puestos-comun";
+import { ESTADOS, MOTIVOS, MOTIVOS_CANCELAR, PAGOS, POR, PRECIO_PUESTO, TOPE_PUESTO, type Bi } from "@/lib/puestos-comun";
 import { diaTexto, horaPared } from "@/lib/encargos-comun";
-import { usd } from "@/lib/dinero-comun";
+import { cajaCantidad, cajaDinero, confirmaPrecio, textoDeCentavos, usd, type CambioPrecio, type EstadoConfirma } from "@/lib/dinero-comun";
 import { subirFoto } from "@/lib/subir-foto";
 import { fotoCss } from "@tolatino/ui";
 
-export type ResUi = { ok: boolean; mensaje?: Bi };
+export type ResUi = { ok: boolean; mensaje?: Bi; confirma?: CambioPrecio[] };
 export type PuestoApi = {
   E2: (a: string, b: string) => string; es: boolean; desk: boolean; pending: boolean; cat: boolean; ord: boolean;
   ui: Record<string, any>; setUi: (p: Record<string, any>) => void; toast: (t: string) => void; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -67,27 +67,28 @@ export function apartadosBloques(p: MiPuesto, a: PuestoApi): Bloque[] {
 
 type Form = { id: string | null; es: string; en: string; des: string; den: string; por: string; precio: string; tope: string; foto: string | null; url: string | null; esta: boolean };
 const formDe = (x: ProductoMio | null): Form => ({ id: x?.id ?? null, es: x?.nombre.es ?? "", en: x && x.nombre.en !== x.nombre.es ? x.nombre.en : "", des: x?.detalle.es ?? "", den: x && x.detalle.en !== x.detalle.es ? x.detalle.en : "",
-  por: x?.por ?? "unidad", precio: x ? (x.cents / 100).toFixed(2) : "", tope: x?.tope == null ? "" : String(x.tope), foto: x?.fotoId ?? null, url: x?.foto ?? null, esta: x ? x.esta : true });
+  por: x?.por ?? "unidad", precio: x ? textoDeCentavos(x.cents) : "", tope: x?.tope == null ? "" : String(x.tope), foto: x?.fotoId ?? null, url: x?.foto ?? null, esta: x ? x.esta : true });
 
 export function productosBloques(p: MiPuesto, a: PuestoApi): Bloque[] {
   const { E2, es, ui, setUi } = a, B: Bloque[] = [], n = (t: Bi) => (es ? t.es : t.en);
   const F = ui.prodPst as Form | undefined | null, poner = (x: Partial<Form>) => setUi({ prodPst: { ...F!, ...x } });
   if (F) {
-    const cents = Math.round(Number(F.precio.replace(",", ".")) * 100), tope = F.tope.trim() ? Number(F.tope) : null;
-    const valido = F.es.trim().length >= 2 && Number.isFinite(cents) && cents > 0;
+    const precio = cajaDinero(E2, { k: E2("PRECIO", "PRICE"), val: F.precio, cero: false, ph: "3.50", onChange: (v) => poner({ precio: v }), ...PRECIO_PUESTO });
+    const tope = cajaCantidad(E2, { k: E2("TOPE POR DÍA DE MERCADO · OPCIONAL", "LIMIT PER MARKET DAY · OPTIONAL"), val: F.tope, decimales: 0, ph: E2("Sin tope", "No limit"), onChange: (v) => poner({ tope: v }), help: E2("Cuántos se pueden apartar para un mismo día.", "How many can be reserved for the same day."), ...TOPE_PUESTO });
+    const valido = F.es.trim().length >= 2 && !!precio.leido?.ok && tope.leido?.ok !== false;
+    const conf = confirmaPrecio(E2, { estado: ui.confPst as EstadoConfirma, poner: (x) => setUi({ confPst: x }), huella: `${F.id} ${F.precio}` }), hecho = () => setUi({ prodPst: null });
     B.push({ type: "group", k: F.id ? E2("EDITAR PRODUCTO", "EDIT ITEM") : E2("PRODUCTO NUEVO", "NEW ITEM"), first: true },
       { type: "field", k: E2("NOMBRE (ESPAÑOL)", "NAME (SPANISH)"), val: F.es, onChange: (v) => poner({ es: v }), ph: E2("Tomate de la casa", "Tomate de la casa"), max: 60 },
       { type: "field", k: E2("NOMBRE EN INGLÉS · OPCIONAL", "NAME IN ENGLISH · OPTIONAL"), val: F.en, onChange: (v) => poner({ en: v }), ph: "Home-grown tomatoes", max: 60 },
       { type: "field", k: E2("DETALLE · OPCIONAL", "DETAIL · OPTIONAL"), val: F.des, onChange: (v) => poner({ des: v }), ph: E2("Unas 3 lb", "Unas 3 lb"), max: 80 },
       { type: "field", k: E2("DETALLE EN INGLÉS · OPCIONAL", "DETAIL IN ENGLISH · OPTIONAL"), val: F.den, onChange: (v) => poner({ den: v }), ph: "About 3 lb", max: 80 },
       { type: "chips", k: E2("CÓMO SE VENDE", "HOW IT IS SOLD"), items: Object.entries(POR).map(([id, t]) => ({ l: n(t), v: F.por === id ? "selected" : "filter", onClick: () => poner({ por: id }) })) },
-      { type: "field", k: E2("PRECIO", "PRICE"), val: F.precio, onChange: (v) => poner({ precio: v.replace(/[^0-9.,]/g, "").slice(0, 8) }), pre: "$", ph: "3.50", im: "decimal" },
-      { type: "field", k: E2("TOPE POR DÍA DE MERCADO · OPCIONAL", "LIMIT PER MARKET DAY · OPTIONAL"), val: F.tope, onChange: (v) => poner({ tope: v.replace(/\D/g, "").slice(0, 3) }), ph: E2("Sin tope", "No limit"), im: "numeric",
-        help: E2("Cuántos se pueden apartar para un mismo día.", "How many can be reserved for the same day.") },
+      precio, tope,
       { type: "rows", items: [{ icon: "calendar", t: E2("Lo hay para el próximo día", "Available for the next day"), s: p.proximo ? n(p.proximo.dia) : undefined, tgOn: F.esta, onTg: () => poner({ esta: !F.esta }) }] },
       { type: "photos", k: E2("FOTO · OPCIONAL", "PHOTO · OPTIONAL"), cols: 3, items: F.url ? [{ bg: fotoBloque(F.url), tag: E2("Quitar", "Remove"), onClick: () => poner({ foto: null, url: null }) }] : [], addL: F.url ? undefined : E2("Subir foto", "Upload photo"),
         onAdd: F.url ? undefined : () => a.pick((fs) => { void subir(a, fs[0]!, (id, url) => poner({ foto: id, url })); }) },
-      { type: "acts", items: [{ l: E2("Guardar", "Save"), v: "primary", icon: "check", off: a.pending || !valido, onClick: () => a.run(() => a.producto(F.id, { nombre: { es: F.es, en: F.en }, detalle: { es: F.des, en: F.den }, por: F.por, cents, foto: F.foto, tope, esta: F.esta }), E2("Guardado.", "Saved."), () => setUi({ prodPst: null })) },
+      ...conf.bloques((f) => a.run(f, E2("Guardado.", "Saved."), hecho)),
+      { type: "acts", items: [{ l: E2("Guardar", "Save"), v: "primary", icon: "check", off: a.pending || !valido, onClick: () => a.run(() => conf.con((confirmado) => a.producto(F.id, { nombre: { es: F.es, en: F.en }, detalle: { es: F.des, en: F.den }, por: F.por, precio: F.precio, foto: F.foto, tope: F.tope, esta: F.esta, confirmado })), E2("Guardado.", "Saved."), () => setUi({ prodPst: null })) },
         { l: E2("Mejor no", "Never mind"), v: "secondary", icon: "close", onClick: () => setUi({ prodPst: null }) }] });
     return B;
   }

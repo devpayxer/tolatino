@@ -75,3 +75,6 @@ export const MOTIVOS_CANCELAR: Record<string, Bi> = {
   sin_existencias: { es: "no hay existencias", en: "out of stock" }, cerrado: { es: "el negocio no abre ese día", en: "the business is closed that day" },
   no_llegamos: { es: "no puede llevarlo a esa dirección", en: "it cannot deliver to that address" }, otro: { es: "el negocio no puede cumplirlo", en: "the business cannot fulfill it" },
 };
+
+/* Lo que se escribe en «Vender por caja»: un objeto de límites por campo, el mismo en la caja y en el servidor (el precio, en dólares). */
+export const TRAE_CAJA = { min: 0.01, max: 99999 }, DESDE_CAJAS = { min: 2, max: 99 }, PRECIO_CAJA = { min: 0.01, max: 100000 };

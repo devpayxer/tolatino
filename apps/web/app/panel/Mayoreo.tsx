@@ -5,11 +5,11 @@
 import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { FilaMayoreo, MayoreoVista, ProductoPanel, ReglasMayoreo } from "@/lib/mayoreo";
-import { EMPAQUES, ESCALONES_MAX, empaqueTexto, MOTIVOS_CANCELAR } from "@/lib/mayoreo-comun";
+import { DESDE_CAJAS, PRECIO_CAJA, TRAE_CAJA, EMPAQUES, ESCALONES_MAX, empaqueTexto, MOTIVOS_CANCELAR } from "@/lib/mayoreo-comun";
 import { cajasTexto, escalonesTexto, porUnaTexto, vieneTexto } from "@/lib/mayoreo-texto";
 import { diaTexto, franjaTexto, horaPared } from "@/lib/encargos-comun";
 import { opcionesTexto } from "@/lib/merc-texto";
-import { usd as money } from "@/lib/dinero-comun";
+import { cajaCantidad, cajaDinero, confirmaPrecio, textoDeCentavos, usd as money, type EstadoConfirma } from "@/lib/dinero-comun";
 import { mayoreoCancelar, mayoreoFalto, mayoreoGuardarAjustes, mayoreoGuardarProducto, mayoreoMenos, mayoreoPaso } from "./acciones-mayoreo";
 import type { Ctx, Sec } from "./Panel";
 
@@ -97,7 +97,7 @@ const pc = (bp: number) => `${bp / 100} %`;
 /* ── Tu herramienta: los ajustes y «Vender por caja» ── */
 type Edit = { id: string; empaque: string; trae: string; es: string; en: string; sueltas: boolean; min: number; esc: { n: string; c: string }[] };
 const abrirCaja = (p: ProductoPanel): Edit => { const m = p.mayoreo; return { id: p.id, empaque: m?.empaque ?? "caja", trae: m ? String(m.trae) : "", es: m?.unidad.es ?? "", en: m?.unidad.en ?? "", sueltas: m?.sueltas ?? false, min: m?.min ?? 1,
-  esc: Array.from({ length: ESCALONES_MAX }, (_, i) => ({ n: m?.escalones[i] ? String(m.escalones[i]!.n) : "", c: m?.escalones[i] ? (m.escalones[i]!.c / 100).toFixed(2) : "" })) }; };
+  esc: Array.from({ length: ESCALONES_MAX }, (_, i) => ({ n: m?.escalones[i] ? String(m.escalones[i]!.n) : "", c: m?.escalones[i] ? textoDeCentavos(m.escalones[i]!.c) : "" })) }; };
 
 export function mayoreoHerramienta(c: Ctx): (Bloque | null)[] {
   const M = c.mped?.may, aj = M?.aj;
@@ -122,11 +122,11 @@ export function mayoreoHerramienta(c: Ctx): (Bloque | null)[] {
   const e = ui.mayProd as Edit | undefined, P = M.prods ?? [], p = e ? P.find((x) => x.id === e.id) : undefined;
   if (e && p) {
     const set = (x: Partial<Edit>) => c.setUi({ mayProd: { ...e, ...x } });
-    const num = (s: string) => s.replace(/[^0-9.]/g, "").slice(0, 8);
+    const conf = confirmaPrecio(E2, { estado: ui.mayConf as EstadoConfirma, poner: (x) => c.setUi({ mayConf: x }), huella: `${p.id} ${JSON.stringify(e.esc)}` });
     out.push({ type: "group", k: `${E2("VENDER POR CAJA", "SELL BY THE CASE")} · ${nm(p.nombre).toUpperCase()} · ${money(p.cents)}` },
       { type: "note", tone: "info", t: E2("El precio del producto es el precio de UNA caja.", "The item price is the price of ONE case.") },
       { type: "chips", k: E2("CÓMO VIENE", "HOW IT COMES"), items: EMPAQUES.map((x) => ({ l: nm(empaqueTexto(x, 1)), v: e.empaque === x ? "selected" : "filter", onClick: () => set({ empaque: x }) })) },
-      { type: "field", k: E2("CUÁNTAS TRAE", "HOW MANY IT HOLDS"), val: e.trae, im: "decimal", ph: "24", onChange: (v) => set({ trae: num(v) }) },
+      cajaCantidad(E2, { k: E2("CUÁNTAS TRAE", "HOW MANY IT HOLDS"), val: e.trae, ph: "24", onChange: (v) => set({ trae: v }), ...TRAE_CAJA }),
       { type: "field", k: E2("DE QUÉ (ESPAÑOL)", "OF WHAT (SPANISH)"), val: e.es, ph: "latas", onChange: (v) => set({ es: v.slice(0, 24) }) },
       { type: "field", k: E2("DE QUÉ (INGLÉS)", "OF WHAT (ENGLISH)"), val: e.en, ph: "cans", onChange: (v) => set({ en: v.slice(0, 24) }) },
       { type: "rows", items: [fila("bag", E2("Las unidades se venden sueltas", "Units are sold loose"), undefined, e.sueltas, () => set({ sueltas: !e.sueltas }))] },
@@ -135,11 +135,12 @@ export function mayoreoHerramienta(c: Ctx): (Bloque | null)[] {
     e.esc.forEach((x, i) => {
       if (i && !e.esc[i - 1]!.n && !x.n) return;
       const pon = (y: Partial<{ n: string; c: string }>) => set({ esc: e.esc.map((z, j) => (j === i ? { ...z, ...y } : z)) });
-      out.push({ type: "field", k: `${E2("PRECIO", "PRICE")} ${i + 1} · ${E2("DESDE CUÁNTAS CAJAS", "FROM HOW MANY CASES")}`, val: x.n, im: "numeric", ph: "5", onChange: (v) => pon({ n: v.replace(/\D/g, "").slice(0, 2) }) },
-        { type: "field", k: `${E2("PRECIO", "PRICE")} ${i + 1} · ${E2("CADA CAJA, EN DÓLARES", "EACH CASE, IN DOLLARS")}`, val: x.c, im: "decimal", ph: (p.cents / 100).toFixed(2), onChange: (v) => pon({ c: num(v) }) });
+      out.push(cajaCantidad(E2, { k: `${E2("PRECIO", "PRICE")} ${i + 1} · ${E2("DESDE CUÁNTAS CAJAS", "FROM HOW MANY CASES")}`, val: x.n, decimales: 0, ph: "5", onChange: (v) => pon({ n: v }), ...DESDE_CAJAS }),
+        cajaDinero(E2, { k: `${E2("PRECIO", "PRICE")} ${i + 1} · ${E2("CADA CAJA, EN DÓLARES", "EACH CASE, IN DOLLARS")}`, val: x.c, cero: false, ph: textoDeCentavos(p.cents), onChange: (v) => pon({ c: v }), ...PRECIO_CAJA }));
     });
-    const enviar = (on: boolean) => c.run(() => mayoreoGuardarProducto(c.d.id, p.id, { on, empaque: e.empaque, trae: Number(e.trae), unidad: { es: e.es, en: e.en }, sueltas: e.sueltas, min: e.min, escalones: e.esc.filter((x) => x.n || x.c).map((x) => ({ n: Number(x.n), c: Math.round(Number(x.c) * 100) })) }),
+    const enviar = (on: boolean) => c.run(() => conf.con((confirmado) => mayoreoGuardarProducto(c.d.id, p.id, { on, empaque: e.empaque, trae: e.trae, unidad: { es: e.es, en: e.en }, sueltas: e.sueltas, min: e.min, escalones: e.esc.filter((x) => x.n.trim() || x.c.trim()), confirmado })),
       on ? E2("Guardado · tu página ya lo dice.", "Saved · your page says so now.") : E2("Ya no se vende por caja.", "No longer sold by the case."), () => c.setUi({ mayProd: undefined }));
+    out.push(...conf.bloques((f) => c.run(f, E2("Guardado · tu página ya lo dice.", "Saved · your page says so now."), () => c.setUi({ mayProd: undefined }))));
     out.push({ type: "acts", items: [{ l: E2("Guardar", "Save"), v: "primary", icon: "check", off: ver || c.pending, onClick: () => enviar(true) },
       ...(p.mayoreo?.on ? [{ l: E2("Dejar de vender por caja", "Stop selling by the case"), v: "secondary" as const, icon: "close", off: ver || c.pending, onClick: () => enviar(false) }] : []),
       { l: E2("Volver", "Back"), v: "secondary", icon: null, off: false, onClick: () => c.setUi({ mayProd: undefined }) }] });

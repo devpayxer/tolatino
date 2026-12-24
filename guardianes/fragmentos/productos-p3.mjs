@@ -51,6 +51,9 @@ export function mayoreoPrecioDeLaBase({ readFileSync, existsSync, falla, sinCome
   if ((mq.match(/cancelarEncargoNegocio\(/g) ?? []).length !== 1 || !antes(me, "leerMotivoCxEq(", "await cancelarEncargoNegocio(")) no(MQ, "el equipo cancela uno al por mayor: todo se mira antes de cancelar");
   if (!antes(cn, "d.status in ('needs_response', 'under_review', 'lost', 'accepted')", "update operations set status = 'cancelled'") || (cn.match(/idem: `ccx-\$\{id\}`/g) ?? []).length !== 2 || !cn.includes("await cajasVuelven(c, id);")) no(E, "cancelarEncargoNegocio: el equipo no cancela con una disputa; vuelve todo con la llave ccx- y vuelven las cajas");
   pide(L + "pedido-cancelar.ts", fn(sinComent(L + "pedido-cancelar.ts"), "cancelarAceptadoEquipo"), "return MQ.cancelarMayoreoEquipo(s, {", "Transacciones › Cancelar pedido lleva uno al por mayor a su motor");
+  // Lo escrito se lee con el lector de la app, y un precio que cambia diez veces o más se confirma.
+  const AK = "apps/web/app/panel/acciones-mayoreo.ts", gp = fn(sinComent(AK), "mayoreoGuardarProducto");
+  for (const [x, t] of [["leerDecimal(p.trae, TRAE_CAJA)", "cuántas trae"], ["leerEntero(x?.n, DESDE_CAJAS)", "desde cuántas"], ["leerDinero(x?.c, PRECIO_CAJA)", "el precio por caja"], ["p.confirmado);", "la confirmación"], ["if (pide) return pide;", "sin confirmar no se guarda"]]) pide(AK, gp, x, `vender por caja, lo escrito: ${t}`);
   // Sus datos: los quita cuando quiere, y van en su archivo.
   pide(M, fn(m, "quitarComprador"), "await qAcceso({ usuario: userId }, `delete from compradores where user_id = $1::uuid`, [userId]);", "«Quitar mis datos» borra lo guardado, solo lo suyo");
   const XP = L + "datos/exportar.ts", xp = fn(sinComent(XP), "datosDeCuenta");

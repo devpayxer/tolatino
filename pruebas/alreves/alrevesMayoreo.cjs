@@ -21,7 +21,9 @@ const casos = [
   [G, M, 'if (visto !== t.total) return', 'if (false) return'],
   [G, M, 'if (l.falta) return', 'if (false) return'],
   // 23 dic
-  [G, E, "o.status in ('cancelled', 'declined', 'expired') and o.updated_at", "o.status = 'cancelled' and o.updated_at"],
+  [G, AP, 'leerDinero(x?.c, PRECIO_CAJA)', '({ ok: true as const, v: Math.round(Number(x?.c) * 100) })'],
+  [G, AP, 'if (pide) return pide;', ''],
+  [G, E, "p.kind = 'full' and o.mayoreo and o.status in ('cancelled', 'declined', 'expired')", "p.kind = 'full' and o.mayoreo and o.status = 'cancelled'"],
   [G, E, 'p.id limit 50`', 'p.id`'],
   [G, L + 'barrido.ts', '(await import("./encargos")).barrerMayoreoSinSoltar()', '0'],
   [G, L + 'mayoreo-equipo.ts', 'if (!s.puede("tx", "aprobar")) return no(', 'if (false) return no('],

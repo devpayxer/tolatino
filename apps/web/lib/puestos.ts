@@ -10,7 +10,8 @@ import { diasEspeciales, rangosDia, type DiasEsp, type Semana } from "./dias-esp
 import { diaTexto, masDias, momentoTexto } from "./encargos-comun";
 import { primerNombre } from "./nombre";
 import { notaLinea } from "./nota-linea";
-import { abiertoAhora, APARTAR_DIAS, CANT_MAX, estaSemana, LINEAS_MAX, MOTIVOS, MOTIVOS_CANCELAR, PAGOS, POR, type Bi, type Dia, type EstadoApartado, type Programas } from "./puestos-comun";
+import { abiertoAhora, APARTAR_DIAS, CANT_MAX, estaSemana, LINEAS_MAX, MOTIVOS, MOTIVOS_CANCELAR, PAGOS, POR, PRECIO_PUESTO, TOPE_PUESTO, type Bi, type Dia, type EstadoApartado, type Programas } from "./puestos-comun";
+import { leerDinero, leerEntero, pideConfirmar, type CambioPrecio } from "./dinero-comun";
 
 /* P-3 (plan docs/diseno/plan/productos-p3.md, «Los cambios de la revisión» A1 a A5) · Los puestos de un mercado de agricultores (NEG-MERC-18).
    - Un puesto vive dentro del mercado. Lo lleva su vendedor (una persona invitada por teléfono) o, sin vendedor, el mercado.
@@ -20,7 +21,7 @@ import { abiertoAhora, APARTAR_DIAS, CANT_MAX, estaSemana, LINEAS_MAX, MOTIVOS, 
    - Un solo final: el estado cambia con la fila tomada y solo desde donde toca; el aviso queda anotado en la misma transacción y se manda una vez.
    - Candados, siempre en este orden: la persona, el día del mercado, el puesto, los productos (por id), el apartado. */
 type Q = Pick<PoolClient, "query">;
-type No = { ok: false; msg: Bi };
+type No = { ok: false; msg: Bi; confirma?: CambioPrecio[] /* diez veces o más: se confirma */ };
 export type ResP = { ok: true } | No;
 const no = (es: string, en: string): No => ({ ok: false, msg: { es, en } });
 const ID = /^\d{1,18}$/, NEG = /^[a-z0-9-]{1,80}$/, NUM = /^PU-\d{1,12}$/;
@@ -418,15 +419,16 @@ async function proximoDe(c: Q, p: Puesto): Promise<string | null> {
   return proximoDia(H, de, r, { dias: p.dias, noVa: p.no_va })?.fecha ?? null;
 }
 /* esta = true: lo hay para el próximo día. false no lo baja: eso es «Ya no traigo» (hayProducto), que avisa a quien lo apartó. */
-export type ProductoIn = { nombre: Bi; detalle: Bi; por: string; cents: number; foto: string | null; tope: number | null; esta: boolean };
+export type ProductoIn = { nombre: Bi; detalle: Bi; por: string; precio: string; foto: string | null; tope: string; esta: boolean; confirmado?: unknown };
 export async function guardarProducto(q: Quien, puesto: string, producto: string | null, x: ProductoIn): Promise<ResP & { id?: string }> {
-  const nombre = dosTextos(x?.nombre, 60), detalle = dosTextos(x?.detalle, 80), tope = x?.tope == null ? null : x.tope;
+  const nombre = dosTextos(x?.nombre, 60), detalle = dosTextos(x?.detalle, 80), pr = leerDinero(x?.precio, PRECIO_PUESTO), tp = String(x?.tope ?? "").trim() ? leerEntero(x.tope, TOPE_PUESTO) : { ok: true as const, v: null };
   if (nombre.es.length < 2 || nombre.es.length > 60 || nombre.en.length < 2 || nombre.en.length > 60) return no("Escribe el nombre del producto (2 a 60 letras).", "Enter the item name (2 to 60 characters).");
   if (detalle.es.length > 80 || detalle.en.length > 80) return no("El detalle es de hasta 80 letras.", "The detail can be up to 80 characters.");
   if (!sinContacto(nombre) || !sinContacto(detalle)) return CONTACTO;
   if (typeof x?.por !== "string" || !(x.por in POR)) return no("Elige cómo se vende: cada uno, por libra, el manojo…", "Choose how it is sold: each, per pound, per bunch…");
-  if (!Number.isInteger(x.cents) || x.cents < 1 || x.cents > 1000000) return no("El precio va de 1 centavo a 10,000 dólares.", "The price goes from 1 cent to 10,000 dollars.");
-  if (tope !== null && (!Number.isInteger(tope) || tope < 1 || tope > 999)) return no("El tope por día va de 1 a 999, o déjalo vacío.", "The daily limit goes from 1 to 999, or leave it empty.");
+  if (!pr.ok) return { ok: false, msg: pr.msg };
+  if (!tp.ok) return { ok: false, msg: tp.msg };
+  const cents = pr.v, tope = tp.v;
   if (producto !== null && !ID.test(String(producto))) return NO_PRODUCTO;
   return conBase<ResP & { id?: string } | No>(() => txAcceso(accesoDe(q), async (c): Promise<ResP & { id?: string } | No> => {
     const p = await tomarPuesto(c, q, puesto);
@@ -434,13 +436,15 @@ export async function guardarProducto(q: Quien, puesto: string, producto: string
     const antes = producto === null ? null : (await c.query<{ foto: string | null; hasta: string | null; nombre: Bi; cents: number }>(`select foto_media::text as foto, hasta::text, nombre, price_cents as cents from puesto_productos where id = $1::bigint and puesto_id = $2::bigint and removed_at is null for update`, [producto, p.id])).rows[0];
     if (producto !== null && !antes) return NO_PRODUCTO;
     if (!antes && (await c.query<{ n: number }>(`select count(*)::int as n from puesto_productos where puesto_id = $1::bigint and removed_at is null`, [p.id])).rows[0]!.n >= PRODUCTOS_MAX) return no(`Un puesto lleva hasta ${PRODUCTOS_MAX} productos. Quita alguno.`, `A stall holds up to ${PRODUCTOS_MAX} items. Remove one.`);
+    const pide = pideConfirmar([{ campo: "precio", nombre, antes: antes?.cents, ahora: cents }], x.confirmado); // diez veces o más: se confirma
+    if (pide) return { ok: false, msg: pide.mensaje, confirma: pide.confirma };
     const foto = await fotoDe(c, actorDe(q), x.foto, antes?.foto ?? null);
     if (foto === undefined) return FOTO_MAL;
     const f = x.esta === true ? await proximoDe(c, p) : null, hasta = f ?? antes?.hasta ?? null;
-    const v = [JSON.stringify(nombre), JSON.stringify(detalle), x.por, x.cents, foto, hasta, tope];
+    const v = [JSON.stringify(nombre), JSON.stringify(detalle), x.por, cents, foto, hasta, tope];
     const id = antes ? (await c.query<{ id: string }>(`update puesto_productos set nombre = $2::jsonb, detalle = $3::jsonb, por = $4, price_cents = $5, foto_media = $6::uuid, hasta = $7::date, tope = $8, updated_at = now() where id = $1::bigint returning id::text`, [producto, ...v])).rows[0]!.id
       : (await c.query<{ id: string }>(`insert into puesto_productos (puesto_id, business_id, city_id, nombre, detalle, por, price_cents, foto_media, hasta, tope, sort) values ($1::bigint, $2, $3, $4::jsonb, $5::jsonb, $6, $7, $8::uuid, $9::date, $10, (select coalesce(max(sort), 0) + 1 from puesto_productos where puesto_id = $1::bigint)) returning id::text`, [p.id, p.negocio, p.ciudad, ...v])).rows[0]!.id;
-    await auditar(c, actorDe(q), antes ? "puesto.producto.editar" : "puesto.producto.agregar", p, antes ? { producto: antes.nombre.es, precio: antes.cents } : null, { puesto: p.nombre, producto: nombre.es, precio: x.cents });
+    await auditar(c, actorDe(q), antes ? "puesto.producto.editar" : "puesto.producto.agregar", p, antes ? { producto: antes.nombre.es, precio: antes.cents } : null, { puesto: p.nombre, producto: nombre.es, precio: cents });
     return { ok: true, id };
   }));
 }
