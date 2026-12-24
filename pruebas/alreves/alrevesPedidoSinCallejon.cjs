@@ -21,7 +21,7 @@ const casos = [
   [MC, "kind in ('full', 'extra') order by payments.id for update`, [opId])).rows;", "kind in ('full', 'extra')`, [opId])).rows;", 'tomarCobros:'],
   [MC, '  if (o?.status !== "cancelled") return L;\n', '', 'porDevolverCancelado:'],
   [MC, 'if (a.ok && a.estado === "pending") nuevas.push(a.id);', 'if (a.ok && a.estado === "pending") await ejecutarDevolucionPago(a.id, { nadieMira: true });', 'devolverCancelado:'],
-  [NE, 'await tomarCobros(c, op); await deber(', 'await deber(', 'devolverTarde:'],
+  [NE, 'await tomarCobros(c, op); if (await yaLaResolvio', 'if (await yaLaResolvio', 'devolverTarde:'],
   [NE, 'if (sola) await deber(c, ', 'if (false) await deber(c, ', 'deja escrita la deuda'],
   // (2) El monto.
   [NE, 'if (Number(x.visto) !== monto) return {', 'if (Number(x.visto) < 0) return {', 'el monto se recalcula'],

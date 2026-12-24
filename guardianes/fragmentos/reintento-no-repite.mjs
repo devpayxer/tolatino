@@ -5,8 +5,8 @@ const L = "apps/web/lib/", A = "apps/web/app/", N = `${A}(app)/n/[id]/`;
 const u = (t) => t.replace(/\s+/g, " ");
 // [archivo, textos EN ESTE ORDEN dentro de la función (o del archivo), función o null, mensaje]
 const ORDEN = [
+  [`${L}layaway.ts`, ["export const planTomado = async", "from layaway_plans where operation_id = $1::bigint for update`"], null, "planTomado ya no toma el candado del plan antes de cobrar la cuota"],
   [`${L}layaway.ts`, ["await planTomado(c, x.op)", "const cual = cuotaValida(visto?.seq) ? visto!.seq : null;", "const pagada = cual ? await cuotaPagada(c, x.plan, cual) : null;", "if (cual && pagada) {", "if (cual && s.seq !== cual) {", "if (!vio.vale) return", "retenerPedido("], "pagarCuota", "la cuota que se cobra no es la que la pantalla estaba viendo"],
-  [`${L}layaway.ts`, ["export const planTomado = ", "from layaway_plans where operation_id = $1::bigint for update`"], null, "planTomado: el plan se lee con su candado"],
   [`${L}layaway.ts`, ["if (!cuotaValida(cuota)) return NO_CUOTA;", "const antes = await cuotaPagada(c, x.plan, cuota);", "if (s?.seq !== cuota) return NO_CUOTA;"], "pagoEnTienda", "«Pagó en la tienda» anota otra cuota que la que se veía"],
   [`${L}cobros.ts`, ["for update", "if (x.visto) {", "h.hecho !== x.visto.devuelto", "yaDevuelto("], "anotarDevolucionPago", "la devolución no compara lo que veía la pantalla con el cobro bloqueado"],
   [`${L}cobros.ts`, ["...(x.visto && !partes ? { visto: x.visto } : {})"], "devolverOperacion", "la devolución por partes no pasa lo que veía la pantalla"],
