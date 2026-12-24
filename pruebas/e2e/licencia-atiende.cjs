@@ -47,6 +47,7 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/idioma.ts': { idioma: asy
   const a1 = await persona(A, 'Dra. Uno', 'owner'), sA = await servicio(A, 'cons');
   let h = await S.horasSalud(A, sA, 'any', 2); ok(libres(h) > 0, 'sin licencia verificada nunca: se reserva como hasta hoy', h);
   const lr = await lic(A, 'md', a1, null, 'review'); h = await S.horasSalud(A, sA, 'any', 2); ok(libres(h) > 0, 'con una esperando su primera revisión: igual', h);
+  for (const st of ['not_found', 'expired']) { await q(`update licenses set status = $2 where id = $1::bigint`, [lr, st]); h = await S.horasSalud(A, sA, 'any', 2); ok(libres(h) > 0, `«${st}» sin haberse verificado nunca: igual`, h); }
   await q(`update licenses set status = 'withdrawn' where id = $1::bigint`, [lr]);
   const l1 = await lic(A, 'md', a1, dia(4));
   h = await S.horasSalud(A, sA, 'any', 4); ok(libres(h) > 0 && !h.dias[4].off && h.dias[5].off && h.dias[13].off, 'el día que vence todavía hay horas; desde el siguiente, ninguna', h?.dias);
@@ -66,6 +67,12 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/idioma.ts': { idioma: asy
   const l2 = await lic(A, 'md', a2, dia(40));
   r = await pide(A, sA, 8); ok(r.ok && (await quien(r.numero)).m === a2, 'después del vencimiento de una, la toma la otra', r);
   r = await pide(A, sA, 8, 660, a1); ok(!r.ok && r.msg.es === S.SIN_LICENCIA.es, 'pedida con la que vence: no', r);
+
+  const s1 = await servicio(A, 'cons'); await q(`insert into staff_services (item_id, member_id) values ($1::bigint, $2::uuid)`, [s1, a1]);
+  await fecha(l1, dia(-1)); r = await pide(A, s1, 1, 900); ok(!r.ok && /licencia/.test(r.msg.es), 'lo que solo hace ella, con la suya vencida, no lo toma quien no lo hace', r); await fecha(l1, dia(4));
+  const cuenta = async (n) => Object.fromEntries((await q(`select member_id::text as m, dias from dias_que_atiende($1, $2::bigint, $3)`, [A, sA, n])).rows.map((y) => [y.m, y.dias]));
+  for (const [d, esp] of [[-1, 0], [0, 1], [1, 2], [6, 7], [12, 13], [13, 14], [14, 15], [15, 15], [90, 15]]) { await fecha(l1, dia(d)); const n = (await cuenta(15))[a1]; if (n !== esp) ok(false, `vence en ${d} días: ${esp}`, n); }
+  await fecha(l1, dia(4)); ok((await cuenta(15))[a1] === 5, 'los días se cuentan bien en los bordes (vencida, hoy, mañana, el último)');
 
   console.log('4 · lo pedido antes');
   // Quien la tiene, a mano: así cada caso empieza igual.

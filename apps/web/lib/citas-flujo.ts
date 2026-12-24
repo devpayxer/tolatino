@@ -365,6 +365,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       let alt: { i: number; m: number } | null = null;
       const hogar = aDom(o.det);
       for (let i = Math.max(0, i0); i < DIAS && !alt; i++) { const h = huecos(x, [p], i, o.dur, o.buf, occ).find((z) => z.free && (i > i0 || z.m > m0) && (!hogar || z.m % 120 === 0)); if (h) alt = { i, m: h.m }; }
+      if (!alt && p.lic != null && p.lic < DIAS) return no("No hay otra hora libre mientras su licencia esté al día. Renuévala en Licencias o usa «No puedo».", "There is no other open time while their license is current. Renew it in Licenses or use “Can’t”.");
       if (!alt) return no("No hay otra hora libre en los próximos 14 días. Usa «No puedo».", "There is no other open time in the next 14 days. Use “Can’t”.");
       const ymd = fecha(x.hoy, alt.i);
       const hasta = await abrirPropuesta(c, { id: o.id, ymd, m: alt.m, member: o.mid, tz: o.tz, actorId });
@@ -505,6 +506,7 @@ export async function citaCambio(negocio: string, numero: string, que: "aceptar"
     const x = await contexto(c, negocio, undefined, { loAceptado: true }); if (!x) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE · la cita ya está aceptada
     const G = await gente(c, x, enteroONulo(o.det?.svcId)), per = G.find((z) => z.id === o.mid), i = Math.round((Date.parse(p.ymd) - Date.parse(x.hoy)) / 864e5);
     // La hora pedida sigue libre (sin contar esta misma cita ni su propuesta).
+    if (per?.lic != null && i >= per.lic) return no("Quien tiene esta cita no tiene su licencia al día para esa fecha. Renuévala en Licencias o usa «No se puede».", "The license of whoever has this booking is not current for that date. Renew it in Licenses or use “Can’t”.");
     const occ = (await ocupadas(c, x, o.id));
     if (!per || !huecos(x, [per], i, o.dur, o.buf, occ).some((h) => h.m === p.m && h.free)) return no("Esa hora ya no está libre. Usa «No se puede».", "That time is no longer open. Use “Can’t”.");
     if (!(await moverHora(c, { id: o.id, ymd: p.ymd, m: p.m, tz: o.tz, por: { evento: "change_accepted", actor: "member", id: actorId } }))) return no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");

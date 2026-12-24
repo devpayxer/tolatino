@@ -131,7 +131,7 @@ async function agenda(c: Q, o: Op): Promise<{ no: Bi } | { no: null; x: Ctx; lib
   if (!x) return { no: CERRADO };
   const per = (await gente(c, x, enteroONulo(o.det?.svcId))).find((p) => p.id === o.mid && p.recibe);
   if (!per) return { no: bi("Quien tiene esta cita ya no recibe citas. Pásala a otra persona primero.", "Whoever has this booking no longer takes bookings. Hand it over first.") };
-  if (per.lic === 0) return { no: bi("Quien tiene esta cita no tiene su licencia al día: no puede tomar otra hora. Renuévala o pásala a otra persona.", "The license of whoever has this booking is not current: they cannot take another time. Renew it or hand the booking over.") };
+  if (per.lic != null && per.lic <= 0) return { no: bi("Quien tiene esta cita no tiene su licencia al día: no puede tomar otra hora. Renuévala o pásala a otra persona.", "The license of whoever has this booking is not current: they cannot take another time. Renew it or hand the booking over.") };
   const occ = await ocupadas(c, x, o.id), i0 = diaDe(x, o.ymd), m0 = hm2m(o.hm);
   return { no: null, x, libres: (k) => { const h = huecos(x, [per], k, o.dur, o.buf, occ).filter((z) => k !== i0 || z.m !== m0); return aDom(o.det) ? franjas(h) : h; } };
 }

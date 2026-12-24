@@ -79,7 +79,7 @@ export type Ctx = {
   cerradoHasta: string | null; cerradoHoy: boolean; pol: Politica; cuenta: string | null; barberia: boolean;
 };
 export type Persona = PersonaPub & { recibe: boolean; mismo: boolean; wk: ([number, number] | null)[] | null; cuenta: string | null; // cuenta: a dónde va el depósito
-  lic: number | null }; // S-58 · Doctores y Profesionales: cuántos días seguidos desde hoy puede atender por su licencia (0 = ninguno); null = no aplica
+  lic: number | null }; // S-58 · Doctores y Profesionales: cuántos días seguidos desde hoy puede atender por su licencia (0 = ninguno; -1 = ninguno y nunca tuvo una verificada); null = no aplica
 
 export async function contexto(c: Q, negocio: string, cats: string[] = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR"], o: LoAceptado = {}): Promise<Ctx | null> {
   const b = (await c.query<{
@@ -133,7 +133,7 @@ export async function gente(c: Q, x: Ctx, svc: string | null = null): Promise<Pe
       id: m.id, nombre: m.nombre, corto: m.nombre.split(" ")[0] ?? m.nombre, kind: m.kind, silla: silla ? m.silla : null, foto: m.foto,
       auto: silla ? m.auto : x.pol.auto, resp: silla ? (m.resp ?? x.pol.resp) : x.pol.resp,
       dep: cuenta ? dep : 0,
-      recibe: m.recibe, mismo: m.mismo, wk: m.wk, cuenta, lic: lic?.size ? lic.get(m.id) ?? 0 : null,
+      recibe: m.recibe, mismo: m.mismo, wk: m.wk, cuenta, lic: lic?.size ? lic.get(m.id) ?? -1 : null,
     };
   });
 }

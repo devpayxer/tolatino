@@ -41,9 +41,10 @@ async function preparar(c: Q, negocio: string, svc: string, con: string, cat: "N
   const s = await servicio(c, negocio, svc);
   if (!s || s.k === "walk") return null;
   let G: Persona[] = (await gente(c, x, s.id)).filter((p) => p.recibe);
+  // Quien lo hace se mira antes que la licencia: si a esa persona se le venció, no lo toma otra que no lo hace. Marcado solo a quien nunca tuvo licencia, lo toma quien la tiene, como siempre.
+  const W = G.filter((p) => s.who.includes(p.id)); if (W.some((p) => p.lic == null || p.lic >= 0)) G = W;
   const sinLic = G.some((p) => p.lic != null) && !G.some((p) => p.lic! > 0); // hay a quién pedírsela y hoy no le vale a nadie
   G = G.filter((p) => p.lic == null || p.lic > 0);
-  if (s.who.length) { const W = G.filter((p) => s.who.includes(p.id)); if (W.length) G = W; }
   const cand = con !== "any" && UUID.test(con) ? G.filter((p) => p.id === con) : G;
   return { x, s, G, cand, sinLic, occ: await ocupadas(c, x) };
 }
