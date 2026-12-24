@@ -3,7 +3,7 @@ import { db } from "./db";
 import { TIPO_SQL } from "./tipo-negocio";
 import type { Bi } from "./inscripciones-comun";
 import {
-  BODY, conInventario, garantiaLote, kindAutosDe, lineaAutos, pctBp, usd,
+  BODY, conInventario, garantiaLote, puertaK, kindAutosDe, lineaAutos, pctBp, usd,
   type Bhph, type CarroAuto, type EstadoCarro, type KindAutos, type Pago, type Puerta,
 } from "./autos-comun";
 import type { SelloPub } from "./fe-publico";
@@ -20,7 +20,7 @@ import { CONTROL_OK } from "./visible-publico";
    - Un título salvage lleva siempre su línea (autos-comun notasCarro). Los sellos (dealer de PA, vendedor, venta a plazos, NMLS) salen
      solo de una licencia «valid». Una consulta indexada para hasta 40 carros, sin N+1. */
 // 9m · retiros: los del fabricante para su marca, modelo y año (NHTSA, lib/retiros.ts).
-export type CarroPub = Omit<CarroAuto, "adm" | "status"> & { status: EstadoCarro; retiros?: Retiro[] };
+export type CarroPub = Omit<CarroAuto, "adm" | "status" | "tagsOwn"> & { status: EstadoCarro; retiros?: Retiro[] };
 export type SvcAutoPub = { id: string; sec: string | null; name: Bi; desc: Bi; cents: number; gratis: boolean; foto: string | null };
 export type AutosPublica = {
   retirosCargados?: boolean; // 9m · ¿hay datos de NHTSA cargados? (sin ellos no se dice «no tiene retiros»)
@@ -33,7 +33,7 @@ export type AutosPublica = {
   td?: { k: string; v: string }[]; // las columnas de la tarjeta de Hoy (las pone la página)
 };
 export const TOPE_CARROS_FICHA = 40;
-type FilaC = Omit<CarroPub, "puerta" | "est" | "bhph"> & { price: number; taxBp: number; tax: number; tagsC: number; feeC: number; otd: number | null;
+type FilaC = Omit<CarroPub, "puerta" | "est" | "bhph"> & { price: number; taxBp: number; tax: number; tagsC: number | null; feeC: number; otd: number | null;
   ed: number | null; ea: number | null; em: number | null; ep: number | null; et: number | null; bd: number | null; bw: number | null; bk: number | null; bt: number | null; ba: number | null; total: number };
 
 export async function autosPublica(negocio: string): Promise<AutosPublica | null> {
@@ -99,7 +99,7 @@ const pct = (p: AutosPublica, es: boolean) => (p.taxBp != null ? (es ? pctBp(p.t
 /* Preguntas por tipo (faq L39–63) con los datos de verdad; la de Tu página gana (lo mezcla la página). */
 export function faqAutos(p: AutosPublica, es: boolean): { q: string; a: string }[] {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), c0 = minBy(p.carros, (x) => x.puerta.otd), nm = (x: CarroPub) => (es ? x.name.es : x.name.en || x.name.es);
-  const TOT = { q: E2("¿Cuánto pago en total?", "How much do I pay in total?"), a: c0 ? E2(`El precio + ${pct(p, true)} de impuesto + placas y título ${usd(c0.puerta.tags)} + el cargo del dealer ${usd(c0.puerta.fee)}. Por ejemplo, el ${nm(c0)}: ${usd(c0.puerta.price)} → ${usd(c0.puerta.otd)} en la puerta.`, `Price + ${pct(p, false)} tax + ${usd(c0.puerta.tags)} tags and title + ${usd(c0.puerta.fee)} dealer fee. For example, the ${nm(c0)}: ${usd(c0.puerta.price)} → ${usd(c0.puerta.otd)} out the door.`)
+  const TOT = { q: E2("¿Cuánto pago en total?", "How much do I pay in total?"), a: c0 ? E2(`El precio + ${pct(p, true)} de impuesto + ${c0.puerta.tags == null ? "placas y título, que se cotizan aparte," : `placas y título ${usd(c0.puerta.tags)}`} + el cargo del dealer ${usd(c0.puerta.fee)}. Por ejemplo, el ${nm(c0)}: ${usd(c0.puerta.price)} → ${usd(c0.puerta.otd)} en la puerta.`, `Price + ${pct(p, false)} tax + ${c0.puerta.tags == null ? "tags and title, quoted separately," : `${usd(c0.puerta.tags)} tags and title`} + ${usd(c0.puerta.fee)} dealer fee. For example, the ${nm(c0)}: ${usd(c0.puerta.price)} → ${usd(c0.puerta.otd)} out the door.`)
     : E2("El precio + impuesto + placas + el cargo del dealer, antes de firmar.", "Price + tax + tags + dealer fee, before you sign.") };
   const ITIN = { q: E2("¿Puedo comprar con ITIN?", "Can I buy with ITIN?"), a: p.itin ? E2("Sí. La tasa, los meses y el enganche te los dan por escrito antes de firmar; nadie garantiza la aprobación.", "Yes. Rate, term and down payment are put in writing before you sign; no one guarantees approval.") : E2("No financian con ITIN; puedes pagar al contado o traer tu préstamo.", "No ITIN financing; you can pay cash or bring your own loan.") };
   const GAR = { q: E2("¿Tiene garantía?", "Is there a warranty?"), a: p.garantia === "todas" ? E2("Sí, todos los que ves aquí. Cada carro dice cuánto dura la suya.", "Yes, every car you see here. Each one says how long its warranty lasts.") : p.garantia === "algunas" ? E2("Unos sí y otros se venden como están. Cada carro lo dice.", "Some do and some are sold as is. Each car says so.") : E2("Se vende como está; pide que tu mecánico lo revise antes de comprar. Cada carro dice la suya.", "Sold as is; have your mechanic check it before buying. Each car shows its own.") };
@@ -139,7 +139,7 @@ export function faqAutos(p: AutosPublica, es: boolean): { q: string; a: string }
 export function hoyAutos(p: AutosPublica, es: boolean, hoy: string) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), k = p.kind, b = (t: Bi) => (es ? t.es : t.en);
   const c0 = minBy(p.carros, (x) => x.puerta.otd), sMin = minBy(p.servicios.filter((x) => x.cents > 0), (x) => x.cents), idi = p.esp ? E2("Español", "Spanish") : E2("Inglés", "English");
-  const DOOR = c0 ? { k: E2("EN LA PUERTA", "OUT THE DOOR"), v: `${E2("Desde", "From")} ${usd(c0.puerta.otd)}` } : { k: E2("PRECIO", "PRICE"), v: E2("Pregunta", "Ask") };
+  const DOOR = c0 ? { k: puertaK(c0.puerta, es), v: `${E2("Desde", "From")} ${usd(c0.puerta.otd)}` } : { k: E2("PRECIO", "PRICE"), v: E2("Pregunta", "Ask") };
   const ITC = { k: E2("CON ITIN", "WITH ITIN"), v: p.itin ? E2("Sí · tasa y meses por escrito", "Yes · rate and term in writing") : "No" };
   const GRC = { k: E2("GARANTÍA", "WARRANTY"), v: p.garantia === "todas" ? E2("Sí, en cada carro", "Yes, on every car") : p.garantia === "algunas" ? E2("Lo dice cada carro", "Each car says") : E2("Se vende como está", "Sold as is") };
   const limpios = p.carros.length > 0 && p.carros.every((x) => x.title === "limpio");

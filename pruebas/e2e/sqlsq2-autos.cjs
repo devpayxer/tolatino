@@ -45,7 +45,7 @@ const { cargar } = require('../lib/ts-servidor.cjs');
     ok(e1.ok && e1.id === c1.id, 'editar el primero (precio, modelo y descripción)');
     const a1 = await car(c1.id);
     igual([a1.price_cents, a1.ip, a1.nombre, a1.d], [1650000, 1650000, '2015 Honda Civic EX LX', 'Dos llaves'], 'el ítem y la ficha tienen el precio, el nombre y la descripción nuevos');
-    igual(a1.otd_cents, 1650000 + a1.tax_cents + a1.tags_cents + a1.doc_fee_cents, 'el total en la puerta es precio + impuesto + placas + cargo (la misma fórmula)');
+    igual(a1.otd_cents, 1650000 + a1.tax_cents + (a1.tags_cents ?? 0) + a1.doc_fee_cents, 'el total en la puerta es precio + impuesto + placas + cargo (la misma fórmula)');
     igual(await n1(`select count(*)::int as n from vehicle_listings where business_id = $1`, [B]), 3, 'editar no crea otro vehículo');
     ok(await n1(`select count(*)::int as n from audit_entries where target_id = $1 and action = 'autos.carro.editar'`, [B]) === 1, 'la auditoría anota «editar»');
     noOk(await A.autosGuardar(B, '999999999', carro(v1)), 'editar uno que ya no está');
@@ -100,7 +100,7 @@ const { cargar } = require('../lib/ts-servidor.cjs');
     ok((await A.autosHerramienta(B, { precio: { item: c1.id, cents: 1800000 } })).ok, 'cambiar el precio del primero a $18,000');
     const n = await car(c1.id);
     igual([n.price_cents, n.ip], [1800000, 1800000], 'la ficha y el ítem tienen el precio nuevo');
-    igual(n.otd_cents, 1800000 + n.tax_cents + n.tags_cents + n.doc_fee_cents, 'el total en la puerta se rehace con la misma fórmula');
+    igual(n.otd_cents, 1800000 + n.tax_cents + (n.tags_cents ?? 0) + n.doc_fee_cents, 'el total en la puerta se rehace con la misma fórmula');
     ok(n.tax_cents > ant.tax_cents, 'y el impuesto sube con el precio');
     ok(ant.est_payment_cents > 0 && n.est_payment_cents > ant.est_payment_cents, `y el pago de ejemplo se rehace con el total nuevo (${ant.est_payment_cents} → ${n.est_payment_cents}), no queda el viejo`);
     noOk(await A.autosHerramienta(B, { precio: { item: c2.id, cents: 1800000 } }), 'el vendido no cambia de precio');
@@ -111,6 +111,19 @@ const { cargar } = require('../lib/ts-servidor.cjs');
 
     const insp = async (o) => { const r = await A.autosGuardar(B, 'new', carro(vin(2013), { year: 2013, model: 'Fit', ...o })); const x = (await q1(`select pa_inspection as i from vehicle_listings where item_id = $1::bigint`, [r.id])).i; await A.autosEstado(B, r.id, 'sold'); return x; };
     igual([await insp({ inspeccion: true }), await insp({ inspeccion: false }), await insp({ inspeccion: true, title: 'salvage', street: false })], [true, false, false], 'la inspección del estado es la que dice el dealer, y con título salvage nunca');
+
+    console.log('4a · Placas y título: los dice el dealer (D1)');
+    const pl = async (id) => { const x = await car(id); return [x.tags_cents, x.otd_cents - x.price_cents - x.tax_cents - x.doc_fee_cents]; };
+    igual([(await q1(`select tags_cents as t from dealer_settings where business_id = $1`, [B])).t, await pl(c1.id)], [null, [null, 0]], 'un dealer nuevo no trae placas y título: no entran en el total');
+    ok((await A.autosHerramienta(B, { placas: 21000 })).ok, 'pone $210 generales'); igual(await pl(c1.id), [21000, 21000], 'y entran en el total del carro');
+    const con = async (o) => { const r = await A.autosGuardar(B, 'new', carro(vin(2012), { year: 2012, model: 'Fit', ...o })); if (!r.ok) return r.mensaje.es; const x = await pl(r.id); await A.autosEstado(B, r.id, 'sold'); return x; };
+    igual([await con({ placas: 9500 }), await con({ placas: 0 }), await con({ title: 'salvage' }), await con({ body: 'remolque' }), await con({ body: 'bote', hours: 200, placas: 6000 })], [[9500, 9500], [0, 0], [null, 0], [null, 0], [6000, 6000]], 'el suyo manda ($0 también); salvage y remolque no llevan el general; el bote, solo el suyo');
+    const t1 = await A.autosTotal(B, 1800000, { placas: null, body: 'carro', calle: true }), t2 = await A.autosTotal(B, 1800000, { placas: 4000, body: 'bote', calle: false }), t3 = await A.autosTotal(B, 1800000, { placas: null, body: 'remolque', calle: true });
+    igual([t1.puerta.tags, t2.puerta.tags, t3.puerta.tags], [21000, 4000, null], 'mientras se escribe, la misma cuenta que al guardar');
+    for (const v of [-100, 100100, 1550, '210', NaN]) noOk(await A.autosHerramienta(B, { placas: v }), `placas y título que no valen (${v})`);
+    ok(typeof (await con({ placas: 100100 })) === 'string', 'ni en el carro');
+    let mal = false; try { await db.query(`update vehicle_listings set otd_cents = otd_cents + 100 where item_id = $1::bigint`, [c1.id]); } catch { mal = true; } ok(mal, 'la base rechaza un total que no es la suma');
+    ok((await A.autosHerramienta(B, { placas: null })).ok, 'y las puede quitar'); igual(await pl(c1.id), [null, 0], 'el carro vuelve a decir que se cotizan aparte');
 
     console.log('4b · Garantía por carro, último carro y tasa (Va-1)');
     ok((await A.autosGuardar(B, c1.id, carro(v1, { price: 1800000, warranty: 'dealer', wMonths: 6, wMiles: 6000 }))).ok, 'el primero con 6 meses de garantía (la de su papel de la ventana)');

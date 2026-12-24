@@ -84,8 +84,15 @@ export const SIN_GARANTIA: Bi = { es: "To’Latino no consulta tu crédito, no d
 export const usd = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
 export const pctBp = (bp: number) => `${(bp / 100).toFixed(2).replace(/\.?0+$/, "")} %`;
 /* El total en la puerta con su desglose, tal como lo devolvió el servidor. */
-export type Puerta = { price: number; taxBp: number; tax: number; tags: number; fee: number; otd: number };
+/* D1 · tags null: el dealer no ha dicho sus placas y título; se cotizan aparte, no entran en el total y se dice donde salga ese total. */
+export type Puerta = { price: number; taxBp: number; tax: number; tags: number | null; fee: number; otd: number };
+export const puertaK = (d: Pick<Puerta, "tags">, es: boolean) => (d.tags == null ? (es ? "EN LA PUERTA, SIN PLACAS" : "OUT THE DOOR, BEFORE TAGS") : es ? "EN LA PUERTA" : "OUT THE DOOR");
+export const PLACAS_APARTE: Bi = { es: "Placas y título se cotizan aparte: pide el número por escrito.", en: "Tags and title are quoted separately: ask for the number in writing." };
+/* El valor general es para lo que se registra para la calle; un bote, un remolque o un carrito de golf lleva el suyo o se cotiza aparte. */
+export const usaPlacasGenerales = (b: Body, calle: boolean) => calle && BODY[b].calle && b !== "trailer" && b !== "remolque";
 export function puertaTexto(d: Puerta, es: boolean) {
+  if (d.tags == null) return es ? `En la puerta: ${usd(d.price)} + impuesto ${pctBp(d.taxBp)} ${usd(d.tax)} + cargo del dealer ${usd(d.fee)} = ${usd(d.otd)}. ${PLACAS_APARTE.es}`
+    : `Out the door: ${usd(d.price)} + ${pctBp(d.taxBp).replace(" %", "%")} tax ${usd(d.tax)} + dealer fee ${usd(d.fee)} = ${usd(d.otd)}. ${PLACAS_APARTE.en}`;
   return es ? `En la puerta: ${usd(d.price)} + impuesto ${pctBp(d.taxBp)} ${usd(d.tax)} + placas y título ${usd(d.tags)} + cargo del dealer ${usd(d.fee)} = ${usd(d.otd)}`
     : `Out the door: ${usd(d.price)} + ${pctBp(d.taxBp).replace(" %", "%")} tax ${usd(d.tax)} + tags and title ${usd(d.tags)} + dealer fee ${usd(d.fee)} = ${usd(d.otd)}`;
 }
@@ -168,12 +175,12 @@ export type CarroAuto = {
   id: string; name: Bi; desc: Bi; fotos: string[]; vin: string | null; year: number; make: string; model: string; trim: string | null; body: Body;
   miles: number | null; hours: number | null; trans: Trans | null; fuel: Fuel | null; drive: Drive | null; title: Titulo; history: boolean; historySrc: string | null; inspeccion: boolean;
   warranty: Garantia; wMonths: number | null; wMiles: number | null; street: boolean; cdl: boolean;
-  puerta: Puerta; est: Pago | null; bhph: Bhph | null; status: EstadoCarro; adm: string | null;
+  tagsOwn: number | null; puerta: Puerta; est: Pago | null; bhph: Bhph | null; status: EstadoCarro; adm: string | null;
 };
 export type HerrAutos = {
   kind: KindAutos; forzado: boolean; subs: string[]; pro: boolean; carros: CarroAuto[];
   fin: boolean; itin: boolean; noCredit: boolean; itinDown: number; aprBp: number | null; termM: number | null; trade: boolean; casa: boolean; reporta: boolean; garantia: number;
-  fee: number; tags: number; tope: number; taxBp: number | null; vendidos30: number; bhphDown: number; bhphWeek: number; bhphMonths: number; lic: string | null;
+  fee: number; tags: number | null; tope: number; taxBp: number | null; vendidos30: number; bhphDown: number; bhphWeek: number; bhphMonths: number; lic: string | null;
   // 4ie · Horas de prueba de manejo «cualquier carro» (patrón semanal → 14 días adelante) y cuántas siguen abiertas.
   prueba: { pattern: { dow: number; min: number; on: boolean }[]; cupo: number; horas: number };
 };

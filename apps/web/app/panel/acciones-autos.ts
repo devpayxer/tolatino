@@ -63,10 +63,10 @@ export async function autosHerramienta(negocio: string, p: AutosIn): Promise<Res
 
 /* El total en la puerta de un precio, mientras el dueño lo escribe: lo calcula el servidor (impuesto de la ciudad, placas, cargo ≤ tope)
    y el editor solo lo muestra. Solo lee: no guarda nada. */
-export async function autosTotal(negocio: string, priceCents: number): Promise<{ ok: true; puerta: Puerta; est: Pago | null; bhph: Bhph | null } | { ok: false }> {
+export async function autosTotal(negocio: string, priceCents: number, o: { placas: number | null; body: string; calle: boolean }): Promise<{ ok: true; puerta: Puerta; est: Pago | null; bhph: Bhph | null } | { ok: false }> {
   if (!(await mismoOrigen())) return { ok: false };
   const a = typeof negocio === "string" ? await accesoPanel(negocio, "cat") : null;
   if (!a) return { ok: false };
-  const r = await cotizarCarro(a.negocio.id, Number(priceCents));
+  const r = await cotizarCarro(a.negocio.id, Number(priceCents), { placas: o?.placas ?? null, body: String(o?.body ?? ""), calle: o?.calle === true });
   return r ? { ok: true, ...r } : { ok: false };
 }

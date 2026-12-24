@@ -7,7 +7,7 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import type { Bi } from "@/lib/inscripciones-comun";
 import {
-  DRIVE, FUEL, NO_OBLIGATORIA, SIN_GARANTIA, TITULO, TRANS, bhphTexto, notasCarro, pagoTexto, pctBp, totalPagoTexto, usd,
+  DRIVE, FUEL, NO_OBLIGATORIA, PLACAS_APARTE, SIN_GARANTIA, TITULO, TRANS, bhphTexto, notasCarro, pagoTexto, pctBp, puertaK, totalPagoTexto, usd,
 } from "@/lib/autos-comun";
 import type { AutosPublica, CarroPub, SvcAutoPub } from "@/lib/autos-publico";
 import { Barra, Caja, Datos, Hoja, Lista, Nota, Renglon, Resumen, Riel, Top, stop, type Cta, type Item, type Td, type TopT } from "./Kit4i";
@@ -29,7 +29,7 @@ export function useDealer(ap: AutosPublica | null, es: boolean, pro: boolean, ac
   const nm = (b: Bi | null | undefined) => (b ? bi(b, es) : "");
   const k = ap.kind, linea = nm(ap.linea), vende = VENDEN.includes(k) && !(k === "broker" && !ap.pro);
   // metaOf (L101–104): EN LA PUERTA $X · N MILLAS · TÍTULO; un salvage lleva su línea en la fila (notasCarro la pone primero).
-  const metaC = (x: CarroPub) => [x.status === "pending" ? E2("APARTADO EN PERSONA", "HELD IN PERSON") : "", E2(`EN LA PUERTA ${usd(x.puerta.otd)}`, `OUT THE DOOR ${usd(x.puerta.otd)}`),
+  const metaC = (x: CarroPub) => [x.status === "pending" ? E2("APARTADO EN PERSONA", "HELD IN PERSON") : "", `${puertaK(x.puerta, es)} ${usd(x.puerta.otd)}`,
     x.miles != null ? E2(`${x.miles.toLocaleString("en-US")} MILLAS`, `${x.miles.toLocaleString("en-US")} MILES`) : x.hours != null ? E2(`${x.hours.toLocaleString("en-US")} HORAS DE MOTOR`, `${x.hours.toLocaleString("en-US")} ENGINE HOURS`) : "",
     TITULO(E2)[x.title].toUpperCase()].filter(Boolean).join(" · ");
   const itemC = (x: CarroPub): Item => ({ id: x.id, name: nm(x.name), desc: nm(x.desc), foto: x.fotos[0] ?? null, price: usd(x.puerta.price), meta: metaC(x),
@@ -62,13 +62,13 @@ export function useDealer(ap: AutosPublica | null, es: boolean, pro: boolean, ac
   if (!pro) notes.unshift(["phone", E2("Pide la prueba de manejo o la cita aquí, o llama al lugar.", "Request the test drive or booking here, or call the place.")]);
   // D10 · Un solo «desde»: el total en la puerta más bajo, el mismo de la tarjeta de Hoy.
   // fromLabel, barra y CTA (L129–141, L154).
-  const vMin = ap.carros.length ? Math.min(...ap.carros.map((x) => x.puerta.otd)) : null, sMin = ap.servicios.filter((x) => x.cents > 0).map((x) => x.cents).sort((a, b) => a - b)[0];
+  const vMin = ap.carros.length ? Math.min(...ap.carros.map((x) => x.puerta.otd)) : null, cMin = ap.carros.find((x) => x.puerta.otd === vMin), sMin = ap.servicios.filter((x) => x.cents > 0).map((x) => x.cents).sort((a, b) => a - b)[0];
   const desde = pro ? (vende && vMin != null ? `${E2("Desde", "From")} ${usd(vMin)}` : k === "fin" ? E2("Precalificación gratis", "Free pre-qualification") : sMin ? `${E2("Desde", "From")} ${usd(sMin)}` : ap.servicios.length && ap.servicios.every((x) => x.gratis) ? E2("Gratis", "Free") : E2("Pregunta el precio", "Ask for the price"))
     : k === "cash" ? E2("Oferta gratis · llama", "Free offer · call") : k === "placas" ? E2("Llama o pasa", "Call or stop by") : vMin != null ? `${E2("Desde", "From")} ${usd(vMin)}` : E2("Llama", "Call");
   const llamarC: Cta = ap.negocio.telefono ? { l: E2("Llamar", "Call"), icon: "phone", go: acc.llamar } : { l: E2("Escribir", "Message"), icon: "bubble", go: acc.escribir };
   const cta: Cta = !pro ? llamarC : vende ? { l: E2("Prueba de manejo", "Test drive"), icon: "car", go: acc.irTab } : k === "mayor" ? { l: E2("Ver la subasta", "See the auction"), icon: "car", go: acc.irTab }
     : k === "cash" ? { l: E2("Pedir oferta", "Get an offer"), icon: "calendar", go: acc.irTab } : k === "fin" ? { l: E2("Pedir precalificación", "Get pre-qualified"), icon: "calendar", go: acc.irTab } : { l: E2("Pedir cita", "Book"), icon: "calendar", go: acc.irTab };
-  const sub = vende ? [vMin != null ? E2("EN LA PUERTA", "OUT THE DOOR") : "", k === "bhph" ? E2("SIN CRÉDITO", "NO CREDIT") : ap.itin ? E2("CON ITIN", "WITH ITIN") : "", ap.lot ? E2(`${ap.lot} EN EL LOTE`, `${ap.lot} ON THE LOT`) : ""].filter(Boolean).join(" · ") : "";
+  const sub = vende ? [cMin ? puertaK(cMin.puerta, es) : "", k === "bhph" ? E2("SIN CRÉDITO", "NO CREDIT") : ap.itin ? E2("CON ITIN", "WITH ITIN") : "", ap.lot ? E2(`${ap.lot} EN EL LOTE`, `${ap.lot} ON THE LOT`) : ""].filter(Boolean).join(" · ") : "";
   return { ap, es, E2, nm, pro, secs, notes: notes.slice(0, 4), desde, linea, tabL, top, top2, hoja, cta, llamarC, acc, sub, td: ap.td ?? [],
     abrir: (id: string, ev?: MouseEvent) => { stop(ev); if (pro) setHoja(id); else if (pide) acc.pedir(pedirHref(id)); }, cerrar: () => setHoja(null),
     primeros: [...ap.carros.map(itemC), ...ap.servicios.map(itemS)].slice(0, pro ? 4 : 5), itemC, itemS, pide, pedirHref };
@@ -105,8 +105,8 @@ export function DlHoja({ v }: { v: DlV }) {
   }
   const c = x!, it = v.itemC(c), p = c.puerta, notas = notasCarro(c, es);
   const pct = es ? pctBp(p.taxBp) : pctBp(p.taxBp).replace(" %", "%");
-  const filas: [string, string, boolean][] = [[E2("Precio", "Price"), usd(p.price), false], [E2(`Impuesto ${pct}`, `Tax ${pct}`), usd(p.tax), false], [E2("Placas y título", "Tags and title"), usd(p.tags), false],
-    [E2("Cargo del dealer", "Dealer fee"), usd(p.fee), false], [E2("En la puerta", "Out the door"), usd(p.otd), true]];
+  const filas: [string, string, boolean][] = [[E2("Precio", "Price"), usd(p.price), false], [E2(`Impuesto ${pct}`, `Tax ${pct}`), usd(p.tax), false], [E2("Placas y título", "Tags and title"), p.tags == null ? E2("Aparte", "Separate") : usd(p.tags), false],
+    [E2("Cargo del dealer", "Dealer fee"), usd(p.fee), false], [p.tags == null ? E2("En la puerta, sin placas", "Out the door, before tags") : E2("En la puerta", "Out the door"), usd(p.otd), true]];
   const datos: Td[] = [{ k: E2("AÑO", "YEAR"), v: String(c.year) },
     ...(c.miles != null ? [{ k: E2("MILLAS", "MILES"), v: c.miles.toLocaleString("en-US") }] : c.hours != null ? [{ k: E2("HORAS DE MOTOR", "ENGINE HOURS"), v: c.hours.toLocaleString("en-US") }] : []),
     { k: E2("TÍTULO", "TITLE"), v: TITULO(E2)[c.title] },
@@ -119,14 +119,14 @@ export function DlHoja({ v }: { v: DlV }) {
   const pago = pagoTexto(c.est, es), bh = bhphTexto(c.bhph, es);
   return (
     <Hoja label="Carro · hoja" titulo={it.name} fotos={c.fotos.length ? c.fotos : [ap.negocio.foto].filter((u): u is string => !!u)} price={it.price} meta={it.meta} desc={it.desc} cerrar={v.cerrar} cerrarL={E2("Cerrar", "Close")}
-      pieK={E2("EN LA PUERTA", "OUT THE DOOR")} pieV={usd(p.otd)} cta={cta}>
-      <Caja k={E2("EN LA PUERTA", "OUT THE DOOR")} label="Carro · en la puerta">
+      pieK={puertaK(p, es)} pieV={usd(p.otd)} cta={cta}>
+      <Caja k={puertaK(p, es)} label="Carro · en la puerta">
         {filas.map(([a, b, t]) => (
           <div key={a} className={`flex items-baseline justify-between gap-3 py-1.5 ${t ? "mt-1 border-t border-ink/[.08] pt-2.5" : ""}`}>
             <span className={t ? "text-[14px] font-extrabold" : "text-[13px] font-semibold text-ink/70"}>{a}</span>
             <span className={t ? "font-display text-[17px] font-extrabold tracking-[-0.02em]" : "text-[13px] font-bold"}>{b}</span>
           </div>))}
-        <div className="mt-1.5 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Antes de firmar; nada se agrega después.", "Before you sign; nothing is added later.")}</div>
+        <div className="mt-1.5 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{p.tags == null ? bi(PLACAS_APARTE, es) : E2("Antes de firmar; nada se agrega después.", "Before you sign; nothing is added later.")}</div>
       </Caja>
       <Datos L={datos} />
       <Caja k={E2("LO QUE DEBES SABER", "GOOD TO KNOW")} label="Carro · lo que debes saber">{notas.map((n) => <Renglon key={n} t={n} />)}</Caja>
@@ -139,6 +139,7 @@ export function DlHoja({ v }: { v: DlV }) {
               {x.resumen ? <div className="mt-1 text-pretty text-[12px] font-medium leading-[1.5] text-ink/65">{x.resumen}</div> : null}
               <div className="mt-1 font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`NHTSA ${x.campana}${x.fecha ? ` · ${x.fecha}` : ""}`}</div>
             </div>))}
+          {es && (c.retiros ?? []).some((x) => x.resumen) ? <div className="mt-2 text-[12px] font-medium leading-[1.5] text-ink/60">El texto es el oficial de NHTSA, en inglés.</div> : null}
           <div className="mt-2 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{(c.retiros?.length ?? 0) > 0
             ? E2(`Son los retiros de este modelo y año. Si ESTE carro ya se arregló lo confirma su VIN${c.vin ? ` (${c.vin})` : ""}: pídele el comprobante al dealer o búscalo en nhtsa.gov/recalls. Arreglarlo es gratis en el concesionario de la marca.`, `These are the recalls for this model and year. Whether THIS car was fixed is confirmed by its VIN${c.vin ? ` (${c.vin})` : ""}: ask the dealer for proof or look it up at nhtsa.gov/recalls. The repair is free at the brand's dealership.`)
             : E2("NHTSA no tiene retiros para este modelo y año.", "NHTSA has no recalls for this model and year.")}</div>

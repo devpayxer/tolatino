@@ -41,6 +41,9 @@ semanas) y la tasa que resulta.
 - **Título salvage**: siempre dice «Título salvage: no se maneja en la calle hasta pasar la inspección del estado.» y queda como «no va por la calle».
 - **La garantía** que marques tiene que ser la misma de la **Buyers Guide** de la ventana del carro. La de la herramienta solo es con la que
   nace el próximo carro; la de uno que ya está se cambia en ese carro. Tu página dice «Sí, en cada carro» solo si todos los que se ven la tienen.
+- **Placas y título los dices tú.** En Tu herramienta pones lo que cobras por los que van por la calle, y en cada carro puedes poner el suyo ($0 si
+  no lo cobras). Si no los pones, tu página dice «EN LA PUERTA, SIN PLACAS» y «Placas y título se cotizan aparte: pide el número por escrito», y no
+  entran en el total. Botes, remolques, tráileres, carritos de golf, cuatrimotos y títulos salvage no usan el general: llevan el suyo o van aparte.
 - **La inspección del estado** empieza sin marcar: márcala solo si está al día. Con título salvage no se puede marcar.
 - **«Desde» en tu página** es el total en la puerta más bajo de los carros que se ven, no el precio solo.
 - **Un servicio sin precio** dice «Pregunta el precio». Dice «Gratis» solo si lo marcaste gratis.
@@ -113,6 +116,10 @@ and the resulting rate.
   legal."
 - **The warranty** you mark has to be the same as the **Buyers Guide** on the car's window. The one in the tool is only what the
   next car starts with; to change one already there, open that car. Your page says "Yes, on every car" only if every car shown has one.
+- **You set the tags and title.** In Your tool you enter what you charge for street-legal vehicles, and each car can have its own ($0 if you do not
+  charge it). If you do not enter it, your page says "OUT THE DOOR, BEFORE TAGS" and "Tags and title are quoted separately: ask for the number in
+  writing," and they stay out of the total. Boats, trailers, semi trailers, golf carts, ATVs and salvage titles do not use the general amount: they
+  carry their own or are quoted separately.
 - **The state inspection** starts unmarked: mark it only if it is current. A salvage title cannot be marked.
 - **"From" on your page** is the lowest out-the-door total among the cars shown, not the price alone.
 - **A service with no price** says "Ask for the price." It says "Free" only if you marked it free.

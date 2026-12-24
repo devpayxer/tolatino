@@ -13,7 +13,7 @@ import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import {
   BODIES, BODY, BUYERS_GUIDE, DRIVE, ESTADO_CARRO, FUEL, GARANTIA, LINEA_AUTOS_SUB, MESES_BHPH, MESES_PAGO, NO_OBLIGATORIA, PARABRISAS, SALVAGE, SIN_GARANTIA, TITULO, TOPE_CARROS_FREE, TRANS,
-  anioDeVin, bhphTexto, conCdl, conInventario, garantiaTexto, limpiarVin, lineaAutos, marcaDeVin, nombreCarro, notasCarro, pagoTexto, pctBp, pideMillas, puertaTexto, reglasAutos, resumenAutos, sinVin,
+  anioDeVin, bhphTexto, conCdl, conInventario, garantiaTexto, limpiarVin, lineaAutos, marcaDeVin, nombreCarro, notasCarro, pagoTexto, pctBp, pideMillas, puertaK, puertaTexto, usaPlacasGenerales, reglasAutos, resumenAutos, sinVin,
   tituloAutos, totalPagoTexto, usd, vinValido, visibleCarro,
   type Bhph, type Body, type CarroAuto, type Drive, type EstadoCarro, type Fuel, type Garantia, type HerrAutos, type Pago, type Puerta, type Titulo, type Trans,
 } from "@/lib/autos-comun";
@@ -63,7 +63,7 @@ export function inventarioBloques(c: Ctx): Sec {
   else out.push({ type: "rows", cols: c.desk && c.w >= 1100 && !c.ruta.det ? "repeat(2,minmax(0,1fr))" : undefined, items: L.map((x): Fila => ({
     key: x.id, img: x.fotos[0] ? `url("${x.fotos[0]}")` : undefined, imgIni: x.fotos[0] ? undefined : x.make.slice(0, 1), imgW: "52px", t: bi(x.name, es),
     s: [millasL(x, es), TITULO(E2)[x.title], x.title === "salvage" ? bi(SALVAGE, es) : ""].filter(Boolean).join(" · "),
-    m: x.adm != null ? E2("OCULTO POR TO’LATINO", "HIDDEN BY TO’LATINO") : `${E2("EN LA PUERTA", "OUT THE DOOR")} ${usd(x.puerta.otd)}`,
+    m: x.adm != null ? E2("OCULTO POR TO’LATINO", "HIDDEN BY TO’LATINO") : `${puertaK(x.puerta, es)} ${usd(x.puerta.otd)}`,
     mFg: x.adm != null ? "var(--tl-danger)" : undefined, r: usd(x.puerta.price), tag: estL(x.status, E2).toUpperCase(), tone: tone(x.status), chev: true, onClick: () => c.det(`auto:${x.id}`) })) });
   if (!h.pro) out.push({ type: "note", tone: "warn", t: E2(`Con Free se ven ${TOPE_CARROS_FREE} vehículos en tu página. Los vendidos u ocultos no cuentan.`, `On Free, ${TOPE_CARROS_FREE} vehicles show on your page. Sold or hidden ones do not count.`), ...ctaPro(c, "Pro") });
   out.push({ type: "note", tone: "info", icon: "info", t: bi(LINEA_AUTOS_SUB, es) });
@@ -73,9 +73,9 @@ export function inventarioBloques(c: Ctx): Sec {
 /* ── Vehículo: el editor (auto:new · auto:{id}) ── */
 type FC = {
   vin: string; year: string; make: string; model: string; trim: string; body: Body; miles: string; hours: string; trans: Trans | null; fuel: Fuel | null; drive: Drive | null; title: Titulo;
-  history: boolean; historySrc: string; inspeccion: boolean; warranty: Garantia; wMonths: string; wMiles: string; street: boolean; cdl: boolean; price: string; desc: string; descEn: string; fotos: string[];
+  history: boolean; historySrc: string; inspeccion: boolean; warranty: Garantia; wMonths: string; wMiles: string; street: boolean; cdl: boolean; price: string; placas: string; desc: string; descEn: string; fotos: string[];
 };
-type Cot = { price: number; puerta: Puerta; est: Pago | null; bhph: Bhph | null };
+type Cot = { k: string; puerta: Puerta; est: Pago | null; bhph: Bhph | null };
 const dol = (s: string) => Math.round(parseFloat(s.replace(/[^0-9.]/g, "")) || 0) * 100;
 const num = (v: string, n = 9) => v.replace(/[^0-9]/g, "").slice(0, n);
 let espera: ReturnType<typeof setTimeout> | null = null;
@@ -86,23 +86,28 @@ export function carroDetalle(c: Ctx, id: string): Sec {
   const base: FC = x0 ? {
     vin: x0.vin ?? "", year: String(x0.year), make: x0.make, model: x0.model, trim: x0.trim ?? "", body: x0.body, miles: x0.miles != null ? String(x0.miles) : "", hours: x0.hours != null ? String(x0.hours) : "",
     trans: x0.trans, fuel: x0.fuel, drive: x0.drive, title: x0.title, history: x0.history, historySrc: x0.historySrc ?? "", inspeccion: x0.inspeccion, warranty: x0.warranty,
-    wMonths: x0.wMonths != null ? String(x0.wMonths) : "", wMiles: x0.wMiles != null ? String(x0.wMiles) : "", street: x0.street, cdl: x0.cdl, price: String(x0.puerta.price / 100),
+    wMonths: x0.wMonths != null ? String(x0.wMonths) : "", wMiles: x0.wMiles != null ? String(x0.wMiles) : "", street: x0.street, cdl: x0.cdl, price: String(x0.puerta.price / 100), placas: x0.tagsOwn != null ? String(x0.tagsOwn / 100) : "",
     desc: x0.desc.es, descEn: x0.desc.en === x0.desc.es ? "" : x0.desc.en, fotos: x0.fotos,
   } : {
     vin: "", year: "", make: "", model: "", trim: "", body: h.kind === "moto" ? "moto" : h.kind === "work" ? "trabajo" : "carro", miles: "", hours: "", trans: "automatica", fuel: "gasolina", drive: null, title: "limpio",
     history: false, historySrc: "", inspeccion: false, warranty: h.garantia ? "dealer" : "como_esta", wMonths: h.garantia ? String(h.garantia) : "", wMiles: h.garantia ? String(h.garantia * 1000) : "",
-    street: true, cdl: false, price: "", desc: "", descEn: "", fotos: [],
+    street: true, cdl: false, price: "", placas: "", desc: "", descEn: "", fotos: [],
   };
   const F = c.form<FC>(`det:auto:${id}`, base), d = F.d, set = F.set, B = BODY[d.body];
   const vin = limpiarVin(d.vin), yr = Number(d.year) || 0, cents = dol(d.price);
   // El total en la puerta mientras se escribe el precio: lo calcula el servidor (impuesto de la ciudad, placas y cargo ≤ tope).
-  const cotizar = (precio: number) => {
+  const llave = (z: FC) => `${dol(z.price)}|${z.placas}|${usaPlacasGenerales(z.body, z.street)}`;
+  const cotizar = (z: FC) => {
+    const precio = dol(z.price), k = llave(z);
     if (espera) clearTimeout(espera);
     if (!(precio >= 10000)) { c.setUi({ [`otd:${id}`]: null }); return; }
-    espera = setTimeout(() => { void autosTotal(c.d.id, precio).then((r) => c.setUi({ [`otd:${id}`]: r.ok ? ({ price: precio, puerta: r.puerta, est: r.est, bhph: r.bhph } as Cot) : { price: precio, falla: true } })).catch(() => c.setUi({ [`otd:${id}`]: { price: precio, falla: true } })); }, 350);
+    espera = setTimeout(() => { void autosTotal(c.d.id, precio, { placas: z.placas ? dol(z.placas) : null, body: z.body, calle: z.street }).then((r) => c.setUi({ [`otd:${id}`]: r.ok ? ({ k, puerta: r.puerta, est: r.est, bhph: r.bhph } as Cot) : { k, falla: true } })).catch(() => c.setUi({ [`otd:${id}`]: { k, falla: true } })); }, 350);
   };
-  const cot0 = c.ui[`otd:${id}`] as Cot | { price: number; falla: true } | null | undefined, falla = !!cot0 && "falla" in cot0 && cot0.price === cents, cot = cot0 && !("falla" in cot0) ? cot0 : null;
-  const vivo: Cot | null = cot && cot.price === cents ? cot : x0 && cents === x0.puerta.price ? { price: x0.puerta.price, puerta: x0.puerta, est: x0.est, bhph: x0.bhph } : null;
+  // Lo que mueve el total (precio, placas, qué es, título, si va por la calle) pide la cuenta otra vez.
+  const setC = (z: Partial<FC>) => { set(z); cotizar({ ...d, ...z }); };
+  const gen = usaPlacasGenerales(d.body, d.street) ? h.tags : null;
+  const cot0 = c.ui[`otd:${id}`] as Cot | { k: string; falla: true } | null | undefined, kAhora = llave(d), falla = !!cot0 && "falla" in cot0 && cot0.k === kAhora, cot = cot0 && !("falla" in cot0) ? cot0 : null;
+  const vivo: Cot | null = cot && cot.k === kAhora ? cot : x0 && kAhora === llave(base) ? { k: kAhora, puerta: x0.puerta, est: x0.est, bhph: x0.bhph } : null;
   const out: (Bloque | null)[] = [{ type: "head", eye: isNew ? E2("VEHÍCULO NUEVO", "NEW VEHICLE") : `${E2("VEHÍCULO", "VEHICLE")} · ${estL(x0!.status, E2).toUpperCase()}`,
     t: isNew ? E2("Nuevo vehículo", "New vehicle") : bi(x0!.name, es), s: isNew ? E2("Con el VIN, el millaje y el precio ya sale en tu página con su total en la puerta.", "With the VIN, mileage and price it shows on your page with its out-the-door total.") : [es ? B.es : B.en, millasL(x0!, es)].filter(Boolean).join(" · "), onBack: c.closeDet }];
   if (x0?.adm != null) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`To’Latino ocultó este vehículo: no sale en tu página. Motivo: ${x0.adm}`, `To’Latino hid this vehicle: it is not on your page. Reason: ${x0.adm}`) });
@@ -110,7 +115,7 @@ export function carroDetalle(c: Ctx, id: string): Sec {
   out.push({ type: "photos", k: E2("FOTOS · LA PRIMERA SALE EN LA LISTA", "PHOTOS · THE FIRST ONE SHOWS IN THE LIST"), count: `${d.fotos.length}/12`, cols: 4, items: d.fotos.map((u) => ({ key: u, bg: `url("${u}")`, onClick: () => set({ fotos: d.fotos.filter((z) => z !== u) }) })),
     addL: E2("Subir foto", "Upload photo"), onAdd: d.fotos.length >= 12 ? undefined : () => c.pickFiles(true, async (fs) => { const L = [...d.fotos]; for (const f of fs.slice(0, 12 - L.length)) { const r = await subirFoto(f); if (r.ok && r.url) L.push(r.url); else { c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); break; } } set({ fotos: L }); }) });
   out.push({ type: "note", tone: "info", icon: "image", t: E2(`${bi(PARABRISAS, true)}: así el precio de la app es el mismo del carro. Toca una foto para quitarla; nada de personas ni papeles con datos.`, `${bi(PARABRISAS, false)}: so the app price matches the car. Tap a photo to remove it; no people or documents with personal data.`) });
-  out.push({ type: "chips", k: E2("QUÉ ES", "WHAT IT IS"), items: BODIES.map((k) => ({ l: es ? BODY[k].es : BODY[k].en, v: d.body === k ? "selected" : "filter", onClick: () => set({ body: k, street: BODY[k].calle && d.title !== "salvage", cdl: conCdl(k) ? d.cdl : false }) })) });
+  out.push({ type: "chips", k: E2("QUÉ ES", "WHAT IT IS"), items: BODIES.map((k) => ({ l: es ? BODY[k].es : BODY[k].en, v: d.body === k ? "selected" : "filter", onClick: () => setC({ body: k, street: BODY[k].calle && d.title !== "salvage", cdl: conCdl(k) ? d.cdl : false }) })) });
   // VIN: 17 letras y números (sin I, O ni Q). El servidor revisa el dígito verificador; aquí solo se avisa mientras se escribe.
   out.push({ type: "group", k: E2("EL VEHÍCULO", "THE VEHICLE") },
     { type: "field", k: sinVin(d.body, yr || 2000) ? E2("VIN · OPCIONAL", "VIN · OPTIONAL") : "VIN", val: d.vin, max: 17, count: `${vin.length}/17`, ph: "1HGCM82633A004352", help: E2("Está en el parabrisas, abajo del lado del chofer, y en la puerta.", "It is on the windshield, driver’s side, and on the door."), onChange: (v) => set({ vin: limpiarVin(v) }) });
@@ -132,14 +137,14 @@ export function carroDetalle(c: Ctx, id: string): Sec {
   }
   // Título e historial: lo declara el dealer (To'Latino no compra historiales); salvage = no va por la calle.
   out.push({ type: "group", k: E2("TÍTULO E HISTORIAL", "TITLE AND HISTORY") },
-    { type: "chips", k: E2("TÍTULO", "TITLE"), items: (["limpio", "reconstruido", "salvage"] as Titulo[]).map((t) => ({ l: TITULO(E2)[t], v: d.title === t ? "selected" : "filter", onClick: () => set({ title: t, street: t === "salvage" ? false : BODY[d.body].calle, inspeccion: t !== "salvage" && d.inspeccion }) })) });
+    { type: "chips", k: E2("TÍTULO", "TITLE"), items: (["limpio", "reconstruido", "salvage"] as Titulo[]).map((t) => ({ l: TITULO(E2)[t], v: d.title === t ? "selected" : "filter", onClick: () => setC({ title: t, street: t === "salvage" ? false : BODY[d.body].calle, inspeccion: t !== "salvage" && d.inspeccion }) })) });
   if (d.title === "salvage") out.push({ type: "note", tone: "danger", icon: "ban", t: bi(SALVAGE, es) });
   out.push({ type: "rows", cols: c.desk ? "repeat(2,minmax(0,1fr))" : undefined, items: [
     { icon: "check", t: E2("Tiene historial del carro", "Has a vehicle history report"), s: E2("Lo das tú; To’Latino no compra historiales.", "You provide it; To’Latino does not buy reports."), tgOn: d.history, onTg: () => set({ history: !d.history }), compact: true },
     d.title === "salvage" ? lock(E2("Sin inspección del estado", "No state inspection"), E2("Con título salvage no la tiene; al pasarla cambia su título.", "A salvage title does not have it; once it passes, the title changes."))
       : { icon: "shield", t: E2("Inspección del estado al día", "State inspection current"), tgOn: d.inspeccion, onTg: () => set({ inspeccion: !d.inspeccion }), compact: true },
     d.title === "salvage" ? lock(E2("No va por la calle", "Not street legal"), E2("Salvage: hasta pasar la inspección del estado.", "Salvage: until it passes state inspection."))
-      : { icon: "car", t: E2("Va por la calle", "Street legal"), s: d.street ? E2("Se puede manejar en la calle.", "Can be driven on the street.") : E2("Tu página dice «No va por la calle».", "Your page says “Not street legal”."), tgOn: d.street, onTg: () => set({ street: !d.street }), compact: true },
+      : { icon: "car", t: E2("Va por la calle", "Street legal"), s: d.street ? E2("Se puede manejar en la calle.", "Can be driven on the street.") : E2("Tu página dice «No va por la calle».", "Your page says “Not street legal”."), tgOn: d.street, onTg: () => setC({ street: !d.street }), compact: true },
     ...(conCdl(d.body) ? [{ icon: "law", t: E2("Necesita CDL (26,001 libras o más)", "Needs a CDL (26,001 lbs or more)"), tgOn: d.cdl, onTg: () => set({ cdl: !d.cdl }), compact: true } as Fila] : [])] });
   if (d.history) out.push({ type: "field", k: E2("DE QUIÉN ES EL HISTORIAL", "WHO PROVIDES THE HISTORY"), val: d.historySrc, max: 30, ph: "Carfax", onChange: (v) => set({ historySrc: v.slice(0, 30) }) });
   // Garantía: lo mismo que la Buyers Guide de la ventana.
@@ -150,7 +155,9 @@ export function carroDetalle(c: Ctx, id: string): Sec {
   out.push({ type: "note", tone: "ink", icon: "law", t: bi(BUYERS_GUIDE, es) });
   // Precio y total en la puerta (del servidor).
   out.push({ type: "group", k: E2("PRECIO", "PRICE") },
-    { type: "field", k: E2("PRECIO · ANTES DE IMPUESTO, PLACAS Y CARGOS", "PRICE · BEFORE TAX, TAGS AND FEES"), val: d.price, pre: "$", im: "numeric", ph: "0", onChange: (v) => { const p = num(v, 6); set({ price: p }); cotizar(dol(p)); } });
+    { type: "field", k: E2("PRECIO · ANTES DE IMPUESTO, PLACAS Y CARGOS", "PRICE · BEFORE TAX, TAGS AND FEES"), val: d.price, pre: "$", im: "numeric", ph: "0", onChange: (v) => setC({ price: num(v, 6) }) },
+    { type: "field", k: E2("PLACAS Y TÍTULO DE ESTE CARRO · OPCIONAL", "TAGS AND TITLE FOR THIS CAR · OPTIONAL"), val: d.placas, pre: "$", im: "numeric", max: 4, ph: gen != null ? String(gen / 100) : "",
+      help: gen != null ? E2(`Vacío: usa tus ${usd(gen)} generales.`, `Blank: uses your general ${usd(gen)}.`) : E2("Vacío: tu página dice que se cotizan aparte y no entran en el total.", "Blank: your page says they are quoted separately, outside the total."), onChange: (v) => setC({ placas: num(v, 4) }) });
   out.push({ type: "kv", items: [{ k: E2("EN LA PUERTA · LO CALCULA TO’LATINO", "OUT THE DOOR · CALCULATED BY TO’LATINO"), v: vivo ? puertaTexto(vivo.puerta, es) : cents && falla ? E2("No se pudo calcular ahora. Al guardar sale con su total.", "Could not calculate it now. It gets its total when you save.") : cents ? E2("Calculando…", "Calculating…") : E2("Escribe el precio", "Type the price") }] });
   if (vivo?.est) out.push({ type: "note", tone: "info", icon: "dollar", t: `${pagoTexto(vivo.est, es)}. ${totalPagoTexto(vivo.est, es)}.` });
   if (vivo?.bhph) out.push({ type: "note", tone: "info", icon: "dollar", t: `${bhphTexto(vivo.bhph, es)}.` });
@@ -162,7 +169,7 @@ export function carroDetalle(c: Ctx, id: string): Sec {
   const nombre = yr && d.make && d.model ? nombreCarro(yr, d.make, d.model, d.trim || null) : E2("Año, marca y modelo", "Year, make and model");
   const notas = notasCarro({ title: d.title, street: d.street, body: d.body, cdl: d.cdl, warranty: d.warranty, wMonths: Number(d.wMonths) || null, wMiles: Number(d.wMiles) || null, history: d.history, historySrc: d.historySrc || null }, es);
   out.push({ type: "mprev", k: E2("ASÍ SE VE EN TU PÁGINA", "HOW IT LOOKS ON YOUR PAGE"), name: nombre, desc: (es ? d.desc : d.descEn || d.desc) || "", price: cents ? usd(cents) : "$0",
-    tags: [...(vivo ? [{ label: `${E2("EN LA PUERTA", "OUT THE DOOR")} ${usd(vivo.puerta.otd)}`, tone: "ink" }] : []), ...(d.miles ? [{ label: `${Number(d.miles).toLocaleString("en-US")} ${E2("MILLAS", "MILES")}`, tone: "neutral" }] : []),
+    tags: [...(vivo ? [{ label: `${puertaK(vivo.puerta, es)} ${usd(vivo.puerta.otd)}`, tone: "ink" }] : []), ...(d.miles ? [{ label: `${Number(d.miles).toLocaleString("en-US")} ${E2("MILLAS", "MILES")}`, tone: "neutral" }] : []),
       { label: TITULO(E2)[d.title].toUpperCase(), tone: d.title === "limpio" ? "signal" : "danger" }], image: d.fotos[0] ?? "" });
   for (const t of notas) out.push({ type: "note", tone: t === bi(SALVAGE, es) ? "danger" : "info", icon: t === bi(SALVAGE, es) ? "ban" : "info", t });
   const ponEstado = (s: EstadoCarro) => c.run(() => autosEstado(c.d.id, id, s), E2("Guardado · tu página ya lo dice.", "Saved · your page says so now."));
@@ -177,7 +184,7 @@ export function carroDetalle(c: Ctx, id: string): Sec {
     apply: (z: FC) => autosGuardar(c.d.id, isNew ? "new" : id, {
       vin: z.vin, year: z.year ? Number(z.year) : null, make: z.make, model: z.model, trim: z.trim, body: z.body, miles: z.miles ? Number(z.miles) : null, hours: z.hours ? Number(z.hours) : null,
       trans: z.trans, fuel: z.fuel, drive: z.drive, title: z.title, history: z.history, historySrc: z.historySrc, inspeccion: z.inspeccion, warranty: z.warranty,
-      wMonths: z.wMonths ? Number(z.wMonths) : null, wMiles: z.wMiles ? Number(z.wMiles) : null, street: z.street, cdl: z.cdl, price: dol(z.price), desc: { es: z.desc, en: z.descEn }, fotos: z.fotos,
+      wMonths: z.wMonths ? Number(z.wMonths) : null, wMiles: z.wMiles ? Number(z.wMiles) : null, street: z.street, cdl: z.cdl, price: dol(z.price), placas: z.placas ? dol(z.placas) : null, desc: { es: z.desc, en: z.descEn }, fotos: z.fotos,
     }) } };
 }
 
@@ -232,6 +239,12 @@ export function herramientaAutosBloques(c: Ctx): Sec {
   }
   out.push(pasoSrv({ t: E2("Cargo del dealer", "Dealer fee"), s: E2(`Se suma al total en la puerta de cada carro. Tope del estado: ${usd(h.tope)}.`, `Added to each car’s out-the-door total. State cap: ${usd(h.tope)}.`), n: h.fee, fmt: usd,
     sig: (n, d) => d < 0 ? Math.max(0, n - 5000) : n + 5000 > h.tope ? undefined : n + 5000, tope: () => c.toast(E2(`El cargo del dealer no puede pasar del tope del estado (${usd(h.tope)}).`, `The dealer fee cannot exceed the state cap (${usd(h.tope)}).`)), save: (n) => save({ cargo: n }) }));
+  // D1 · Placas y título: el general de los que van por la calle. La app no pone ninguno.
+  const plc = (c.ui.placasG as string | undefined) ?? (h.tags != null ? String(h.tags / 100) : ""), plcC = plc ? dol(plc) : null;
+  out.push({ type: "field", k: E2("PLACAS Y TÍTULO · LOS QUE VAN POR LA CALLE", "TAGS AND TITLE · STREET-LEGAL ONES"), val: plc, pre: "$", im: "numeric", max: 4, ph: "",
+    help: h.tags == null ? E2("Hoy tu página dice que se cotizan aparte. Pon lo que cobras y entra en el total de cada carro. Botes y remolques llevan el suyo.", "Today your page says they are quoted separately. Enter what you charge and it goes into each car’s total. Boats and trailers carry their own.")
+      : E2("Entra en el total de cada carro sin el suyo. Déjalo vacío si se cotizan aparte.", "It goes into the total of each car without its own. Leave it blank if quoted separately."), onChange: (v) => c.setUi({ placasG: num(v, 4) }) });
+  if (plcC !== h.tags) out.push({ type: "acts", pt: "0", items: [{ l: E2("Guardar placas y título", "Save tags and title"), v: "secondary", icon: "check", off: c.pending || (plcC != null && plcC > 100000), onClick: () => { c.setUi({ placasG: undefined }); save({ placas: plcC }); } }] });
   const V = h.carros.filter((x) => x.adm == null && x.status !== "hidden"), enApp = V.filter((x) => visibleCarro(x.status)).length;
   // 4ie · Horas de prueba de manejo «cualquier carro»: patrón semanal → 14 días adelante; toca para prender o apagar. La prueba es gratis.
   const P0 = h.prueba.pattern, pDow = (c.ui.pDow as number | undefined) ?? 6, pMin = (c.ui.pMin as number | undefined) ?? 600;
