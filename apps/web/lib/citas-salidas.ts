@@ -4,11 +4,11 @@ import { cerrarCita, cobrarAntesDeCerrar, depositoPendiente } from "./cita-cierr
 import type { Q } from "./citas";
 import { noCambia } from "./cambio-cita";
 import { CANCELADA, llaveCita, MOTIVO, vuelveTodo, type Razon } from "./cita-razones";
-import { soltarRetencion } from "./cobros";
+import { devolverAlCancelar, soltarRetencion } from "./cobros";
 import { cfgSql } from "./config";
 import { db, tx } from "./db";
 import { rebajaAlEquipo } from "./ayuda-acuerdo";
-import { soltadaO } from "./devolucion-cancelar";
+import { soltadaO, type DevCancelar } from "./devolucion-cancelar";
 import { seDebe } from "./devolucion-sola";
 import { cobrarLiquidacion, estadoEstimado, planLiquidar } from "./estimados";
 import { usd } from "./dinero-comun";
@@ -194,6 +194,19 @@ export async function deberDevolucion(c: Q, x: { opId: string; razon: Razon; per
   const idem = llaveCita(x.razon, o.num, o.hid);
   await seDebe(c, { opId: x.opId, idem, motivo: MOTIVO[x.razon] ?? CANCELADA, por: x.razon === "negocio" ? "business" : "policy", actorId: x.actorId, kinds: ["deposit"] });
   return idem;
+}
+
+/* Fiestas (lib/fiestas-*.ts): su depósito vuelve entero; lo retenido se suelta y, si ya estaba cobrado, se devuelve con la misma llave. Las citas van por la puerta común (devolucion-sola.ts). */
+type Deposito = { id: string; pay: string | null; pid: string | null; amount: number | null; refunded: number | null };
+type ParaDevolver = { actorId: string | null; motivo: string; idem: string; por: "business" | "policy" };
+export async function devolverTodo(o: Deposito, x: ParaDevolver): Promise<DevCancelar> {
+  const d = await devolverAlCancelar(o, x);
+  return d.e === "cobrada" ? devolverLoCobrado(o.id, x) : d;
+}
+export async function devolverLoCobrado(id: string, x: ParaDevolver): Promise<DevCancelar> {
+  const p = (await qAcceso<Deposito>({ sistema: "cobros" },
+    `select operation_id::text as id, status as pay, id::text as pid, amount_cents as amount, refunded_cents as refunded from payments where operation_id = $1::bigint and kind = 'deposit' order by payments.id desc limit 1`, [id])).rows[0];
+  return p ? devolverAlCancelar(p, x) : { e: "nada", monto: 0 };
 }
 
 /* ── El barrido ── */

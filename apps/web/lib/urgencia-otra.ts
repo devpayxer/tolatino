@@ -110,7 +110,7 @@ export async function urgenciaCliente(userId: string, cita: string, que: QueClie
     if (d === "in" && Number(visto) !== 1) return no(`${o.negocio} dice que ya llegó. Si no hay nadie, actualiza la pantalla y elige otra vez.`, `${o.negocio} says they arrived. If nobody is there, refresh the screen and choose again.`);
     if (!cx && d !== "in" && !o.ya) return no(`Prometió llegar cerca de las ${o.hora}. Podrás buscar a otro desde las ${o.desde}.`, `They promised to arrive around ${o.hora}. You can find someone else from ${o.desde}.`);
     // En una urgencia no hay depósito. Si algún día lo hubiera y se perdiera al cancelar, manda la regla del dinero (y su confirmación) de citaCliente.
-    if (cx && alCancelar({ status: o.status, detail: o.detail, det: o.det, mins_to: 0, cxh: 0, conf_tarde: false, fin: -1, nl_min: 0, dep: o.dep, pay: o.pay, amount: o.amount, refunded: o.refunded }).queda > 0) return null;
+    if (cx && alCancelar({ status: o.status, detail: o.detail, det: o.det, mins_to: 0, cxh: 0, conf_tarde: false, fin: -1, nl_min: 0, ido: false, dep: o.dep, pay: o.pay, amount: o.amount, refunded: o.refunded }).queda > 0) return null;
     const razon: Razon = cx ? "a_tiempo" : "no_llego";
     await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = $2, details = details || '{"perdio": false}'::jsonb, updated_at = now() where id = $1::bigint`, [o.id, razon]);
     deuda = await deberDevolucion(c, { opId: o.id, razon, perdio: false, actorId: userId }); // si hubo algún pago, lo que se debe, en la misma transacción
