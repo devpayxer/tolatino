@@ -1,6 +1,6 @@
 import { usd } from "@/lib/dinero-comun";
 import type { ResAdm } from "./acciones-colas";
-import { pagosPausar } from "./acciones-dinero";
+import { pagosPausar, pausaTraspasoQuitar } from "./acciones-dinero";
 import { evtPagosCongelados } from "./acciones-eventos";
 import { previoFrenar } from "./acciones-negocios";
 import type { Confirmar } from "./Colas";
@@ -33,6 +33,8 @@ const dosPasos = (E2: EF, nombre: string, setConf: (c: Confirmar) => void, llama
 };
 export const soltarPagos = (E2: EF, id: string, nombre: string, que: "negocio" | "equipo", setConf: (c: Confirmar) => void) => dosPasos(E2, nombre, setConf, (m, igual) => evtPagosCongelados(id, true, m, que, igual));
 export const reanudarPagos = (E2: EF, id: string, nombre: string, setConf: (c: Confirmar) => void) => dosPasos(E2, nombre, setConf, (m, igual) => pagosPausar(id, false, m, igual));
+/* La pausa por cambio de dueño: lo mismo. */
+export const quitarPausaTraspaso = (E2: EF, id: string, nombre: string, setConf: (c: Confirmar) => void) => dosPasos(E2, nombre, setConf, (m, igual) => pausaTraspasoQuitar(id, m, igual));
 
 /* «Soltar» lo congelado, en su caso de Colas y en 360° › Dinero: los pagos del negocio (y sus eventos) por un lado y los de personas de su equipo por otro; cada decisión con su motivo. */
 export const soltarCongelados = (E2: EF, id: string, nombre: string, todo: boolean, gente: string, setConf: (c: Confirmar) => void) => {

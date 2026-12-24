@@ -164,7 +164,7 @@ const casos = [
   [G, MP, "papel_en_espera(v_clase, old.id) or", '', 'el equipo decide un papel que espera al Admin'],
   [G, MP, 'or (new.purged_at is not null and old.purged_at is null)', '', 'la constancia pierde su archivo mientras espera'],
   [G, MP, "owner_kind <> 'papel' or (status = 'removed' and private and uploaded_by is null)", "owner_kind <> 'papel' or private", 'su fila lleva a quien lo subió'],
-  [G, MP, 'select * into y from retencion_papel_partes(uuid_o_nulo(q.subject_id));', "select '{}'::uuid[] as cuentas, '{}'::text[] as negocios into y;", 'decide el papel de su persona'],
+  [G, require('../lib/ultima-fn.cjs').archivoUltimaFn('caso_partes'), 'select * into y from retencion_papel_partes(uuid_o_nulo(q.subject_id));', "select '{}'::uuid[] as cuentas, '{}'::text[] as negocios into y;", 'decide el papel de su persona'],
   [G, MP, 'when \'papel\' then case', 'when \'zz\' then case', 'una constancia sin su negocio'],
   [G, MP, "r.estado = 'retenida') or papel_contenido_retenido(p_clase, p_id)", "r.estado = 'retenida')", 'el papel que ya estaba se sigue abriendo'],
   [G, `${L}/retencion-legal.ts`, 'repasarPapeles(TANDA)', 'repasarNada(TANDA)', 'el papel que ya estaba no abre su caso'],

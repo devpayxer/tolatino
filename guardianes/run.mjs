@@ -21046,7 +21046,7 @@ const guardianes = {
       [AN, "noEsDuplicado", N, String.raw`c, s\.id, b`, /insert into business_dup_decisions/], [AN, "resenaOcultar", P, String.raw`c, s\.id, r\.autor`, /update reviews/],
       [AN, "comentarioOcultar", P, String.raw`c, s\.id, x\.autor`, /update post_comments/],
       [PL, "hacer", N, String.raw`db\(\), s\.id, String\(negocio\)`, /const r = await hacer\(s,/], [PL, "mayoristaConfirmar", N, String.raw`db\(\), s\.id, id`, /insert into mayorista_confirmaciones/], [AD, "pagosPausar", N, String.raw`db\(\), s\.id, id`, /update stripe_accounts|aplicarPausaEnStripe\(/],
-      [AD, "pausaTraspasoQuitar", N, String.raw`db\(\), s\.id, id`, /update payout_holds|aplicarPausaEnStripe\(/],
+      [AD, "pausaTraspasoQuitar", N, String.raw`db\(\), s\.id, id`, /F\.quitarPausa\(|update payout_holds|aplicarPausaEnStripe\(/],
       [AD, "pagosPausarAnterior", N, String.raw`db\(\), s\.id, a\.biz`, /update stripe_accounts_past|aplicarPausaAnterior\(/], [AD, "pagosPausarAnterior", P, String.raw`db\(\), s\.id, a\.dueno`, /update stripe_accounts_past|aplicarPausaAnterior\(/],
       [ACP, "compaAutoNegocio", N, String.raw`db\(\), s\.id, id`, /pausarEn\(|levantarPausa\(/],
       // FI-1a · Cancelar o cerrar una fiesta desde el equipo: ni la de su propia cuenta ni la de un negocio suyo.

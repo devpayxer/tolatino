@@ -7,9 +7,9 @@ import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import type { ComponentType } from "react";
 import type { Dinero } from "@/lib/admin-dinero";
-import { pagosPausar, pagosPausarAnterior, pausaTraspasoQuitar } from "./acciones-dinero";
+import { pagosPausar, pagosPausarAnterior } from "./acciones-dinero";
 import { planAnular, planCortesia, planExtender, mayoristaConfirmar, planQuitarCortesia, planReintentar } from "./acciones-planes";
-import { reanudarPagos, soltarCongelados } from "./previo-negocio";
+import { quitarPausaTraspaso, reanudarPagos, soltarCongelados } from "./previo-negocio";
 import type { Confirmar } from "./Colas";
 import { driveBloques } from "./DriveAdmin";
 import { useE2 } from "./idioma-admin";
@@ -69,7 +69,7 @@ export function N360Dinero({ d, id, nombre, desk, setConf }: { d: Dinero; id: st
     : { l: E2("Pausar pagos", "Pause payouts"), v: "danger", icon: "lock", onClick: () => setConf({ titulo: E2(`Pausar los pagos de ${nombre}`, `Pause payouts for ${nombre}`), cta: E2("Pausar", "Pause"), peligro: true, sub: E2("El dinero sigue cobrándose pero no sale al banco hasta que lo reanudes. Úsalo con disputas o sospecha de fraude. El dueño recibe el aviso.", "Money is still charged but doesn’t go to the bank until you resume. Use it with disputes or suspected fraud. The owner gets the notice."), plantillas: POR(E2), nota: "persona", hacer: (m) => pagosPausar(id, true, m) }) }]),
     ...(trasp ? [{ l: E2("Quitar la pausa por cambio de dueño", "Remove the owner-change pause"), v: "secondary", icon: "check", onClick: () => setConf({ titulo: E2(`Quitar la pausa por cambio de dueño de ${nombre}`, `Remove the owner-change pause for ${nombre}`), cta: E2("Quitar la pausa", "Remove the pause"),
       sub: `${E2("Hazlo solo si comprobaste con el nuevo dueño que la cuenta de cobro es la suya.", "Do it only if you checked with the new owner that the payout account is theirs.")} ${delEquipo || susp ? E2("Por la otra causa siguen en pausa.", "They stay paused for the other reason.") : E2("Lo pendiente sale el próximo martes y el negocio recibe el aviso.", "What’s pending goes out next Tuesday and the business gets the notice.")}`,
-      plantillas: [E2("El nuevo dueño confirmó la cuenta por Soporte", "The new owner confirmed the account through Support"), E2("La cuenta de cobro ya está a su nombre", "The payout account is already in their name")], nota: "interna", hacer: (m) => pausaTraspasoQuitar(id, m) }) }] : [])] });
+      plantillas: [E2("El nuevo dueño confirmó la cuenta por Soporte", "The new owner confirmed the account through Support"), E2("La cuenta de cobro ya está a su nombre", "The payout account is already in their name")], nota: "interna", hacer: quitarPausaTraspaso(E2, id, nombre, setConf) }) }] : [])] });
   // 24 dic (1144) · Las cuentas de dueños anteriores: lo que cobraron en su tiempo sigue siendo suyo y sale a su banco; el equipo puede pausarlo.
   if (d.anteriores.length) L.push({ type: "group", k: E2("CUENTAS ANTERIORES", "PREVIOUS ACCOUNTS") }, { type: "rows", items: d.anteriores.map((a) => ({ key: a.id, icon: "card", chev: P.pausar,
     t: `${a.dueno}${a.banco ? ` · ·· ${a.banco}` : ""}`, s: E2(`Del ${fecha(a.desde)} al ${fecha(a.hasta)}. Lo que cobró entonces le sigue llegando.`, `From ${fecha(a.desde)} to ${fecha(a.hasta)}. What it charged then still goes to it.`),

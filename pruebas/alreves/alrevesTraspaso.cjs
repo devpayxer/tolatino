@@ -60,7 +60,7 @@ const casos = [
   ['R1b', 'apps/web/lib/cobro-fuera.ts', 'if (q.e === "hecho") { await devolverSinAplicar(a, q.pi); return "devuelta"; }', 'if (q.e === "hecho") return false;'],
   ['R1c', SU, '(a.user_id <> $2::uuid and not ${PUEDE_PAGAR("a.business_id", "a.user_id")})', 'a.user_id <> $2::uuid'],
   ['R1c', SU, 'where a.kind = \'renovacion\' and (a.status = \'pendiente\' or (a.status = \'verificada\' and a.created_at', 'where s.payer_user_id is null and a.kind = \'renovacion\' and (a.status = \'pendiente\' or (a.status = \'verificada\' and a.created_at'],
-  ['R2', 'apps/web/app/admin/acciones-dinero.ts', "cause = 'traspaso' and released_at is null`", "released_at is null`"],
+  ['R2', 'apps/web/app/admin/acciones-dinero.ts', 'F.quitarPausa(c, s, id, "traspaso", m, igualA, E2)', 'F.quitarPausa(c, s, id, "equipo", m, igualA, E2)'],
   ['R2', 'apps/web/app/admin/acciones-dinero.ts', 'const sig = SIGUEN(a.causas);', 'const sig = SIGUEN(["suspension"]);'],
   ['R3', M3, "silla := exists (select 1 from payout_holds s where s.business_id = p_negocio and s.released_at is null and s.cause <> 'traspaso')", 'silla := h.id is not null'],
   ['R3', M3, "(tg_table_name = 'stripe_accounts' or s.cause <> 'traspaso')", 'true'],

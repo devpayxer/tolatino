@@ -283,8 +283,11 @@ export async function confirmarCuentaCobro(userId: string, negocio: string): Pro
   const r = await txAcceso(SISTEMA, async (c) => {
     const b = await suNegocio(c, userId, negocio);
     if (!b) return NO_EXISTE();
-    if (!(await c.query(`update payout_holds set released_at = greatest(now(), held_at), released_by = $2::uuid where business_id = $1 and cause = 'traspaso' and released_at is null`, [b.id, userId])).rowCount)
-      return no("No hay nada que confirmar.", "There is nothing to confirm.");
+    if (!(await c.query(`select 1 from payout_holds where business_id = $1 and cause = 'traspaso' and released_at is null`, [b.id])).rowCount) return no("No hay nada que confirmar.", "There is nothing to confirm.");
+    // S-96 · Con devoluciones a clientes sin terminar los pagos no salen: el mismo control que el equipo (lib/frenar.ts › quitarPausa), y se dice.
+    const quita = (idioma: 0 | 1) => (x: string, y: string) => (idioma ? y : x), F = await import("./frenar"), yo = { id: userId, role: "dueno" as const };
+    const q = await F.quitarPausa(c, yo, b.id, "traspaso", "", null, quita(0));
+    if (q.err !== null) return no(q.err, (await F.quitarPausa(c, yo, b.id, "traspaso", "", null, quita(1))).err ?? q.err);
     await auditar(c, { quien: userId, accion: "cobros.confirmar_cuenta", negocio: b.id, ciudad: b.city, after: { causa: "traspaso" } });
     return { ok: true as const };
   });

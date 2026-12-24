@@ -78,7 +78,7 @@ export async function pagosPausar(negocio: string, pausar: boolean, motivo: stri
 
 /* 23 dic (plan cta2) · La pausa por cambio de dueño la quita el nuevo dueño al confirmar la cuenta de cobro; si no puede, el equipo, con su motivo en la auditoría. Mismo permiso,
    ciudades y «no es su negocio» que pausar. Solo cierra esa causa: con otra abierta siguen en pausa y no se avisa «reanudados». */
-export async function pausaTraspasoQuitar(negocio: string, motivo: string): Promise<ResAdm> {
+export async function pausaTraspasoQuitar(negocio: string, motivo: string, igualA: string | null = null): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no reanuda pagos.", "Your role does not resume payouts.") };
@@ -87,13 +87,21 @@ export async function pausaTraspasoQuitar(negocio: string, motivo: string): Prom
   const b = (await db().query<{ city: string; name: string }>(`select city_id as city, name from businesses where id = $1 and status <> 'merged' and (cardinality($2::text[]) = 0 or city_id = any($2::text[]))`, [id, s.cities])).rows[0];
   if (!b) return { ok: false, mensaje: E2("Ese negocio no está en tus ciudades.", "That business is not in your cities.") };
   if (await esSuNegocio(db(), s.id, id)) return { ok: false, mensaje: E2("Este negocio es tuyo: lo hace otra persona del equipo.", "This business is yours: another team member does it.") };
-  const otras = await tx(async (c) => {
+  const r = await tx(async (c): Promise<{ otras: string[] | null; err?: string; confirma?: import("@/lib/frenar").Confirma }> => {
+    // S-96 · Quitar esta pausa pasa por el mismo control que las demás, con el negocio bloqueado (lib/frenar.ts › quitarPausa).
+    const F = await import("@/lib/frenar");
+    await c.query(`select 1 from businesses where id = $1 for update`, [id]);
+    if (await esSuNegocio(c, s.id, id)) return { otras: null, err: E2("Este negocio es tuyo: lo hace otra persona del equipo.", "This business is yours: another team member does it.") };
     await ponerAcceso(c, { equipo: s.id });
-    if (!(await c.query(`update payout_holds set released_at = greatest(now(), held_at), released_by = $2::uuid where business_id = $1 and cause = 'traspaso' and released_at is null`, [id, s.id])).rowCount) return null;
+    if (!(await c.query(`select 1 from payout_holds where business_id = $1 and cause = 'traspaso' and released_at is null`, [id])).rowCount) return { otras: null };
+    const p = await F.quitarPausa(c, s, id, "traspaso", m, igualA, E2);
+    if (p.err !== null) return { otras: null, err: p.err, confirma: p.confirma };
     const q = (await c.query<{ cause: string }>(`select cause from payout_holds where business_id = $1 and released_at is null order by payout_holds.id`, [id])).rows.map((x) => x.cause);
-    await auditar(c, { actor: s.id, action: "negocio.pagos.reanudar", targetKind: "business", targetId: id, city: b.city, before: { pagos: "en pausa", causa: "cambio de dueño" }, after: { pagos: q.length ? "en pausa" : "activos" }, reason: m });
-    return q;
+    await auditar(c, { actor: s.id, action: "negocio.pagos.reanudar", targetKind: "business", targetId: id, city: b.city, before: { pagos: "en pausa", causa: "cambio de dueño" }, after: { pagos: q.length ? "en pausa" : "activos", ...F.loQueFaltaba(p.debe) }, reason: m });
+    return { otras: q };
   });
+  if (r.err) return { ok: false, mensaje: r.err, confirma: r.confirma };
+  const otras = r.otras;
   if (!otras) return { ok: true, mensaje: E2("Esa pausa ya no estaba.", "That pause was already gone.") };
   const igual = await (await import("@/lib/pagos-banco")).aplicarPausaEnStripe(id);
   if (otras.length) { const q = SIGUEN(otras); return { ok: true, mensaje: E2(`Quitada. Los pagos siguen en pausa: ${q.es}.`, `Removed. Payouts stay paused: ${q.en}.`) }; }

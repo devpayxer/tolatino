@@ -76,9 +76,11 @@ const MOTIVO_IGUAL = 10;
 /* Seguridad · S-96 · El único sitio de la app que quita una causa de pausa de los pagos de un negocio, sea cual sea ('seguridad' o la que puso el equipo a mano), y siempre con el mismo control. La
    llama quien ya bloqueó el negocio y comprobó que no es suyo. Con causa null, solo el control: lo que se suelta es de una persona de su equipo. La de 'suspension' la abre y la cierra la base con el
    estado del negocio: al restaurarlo pasa antes por pausaAlRestaurar. Guardián frenarPorSeguridad. */
-export type CausaQuitable = "seguridad" | "equipo";
+export type CausaQuitable = "seguridad" | "equipo" | "traspaso";
+/* 24 dic · La del cambio de dueño la quita el equipo o el dueño nuevo al confirmar su cuenta de cobro (lib/traspaso.ts): con el mismo control, y a él nunca se le ofrece soltarla igual. */
+export type DuenoQueConfirma = { id: string; role: "dueno" };
 type Quitada = { err: string; confirma?: Confirma } | { err: null; quitadas: number; debe: Confirma };
-export async function quitarPausa(c: PoolClient, s: Staff, negocio: string, causa: CausaQuitable | null, m: string, igual: string | null, E2: (es: string, en: string) => string): Promise<Quitada> {
+export async function quitarPausa(c: PoolClient, s: Staff | DuenoQueConfirma, negocio: string, causa: CausaQuitable | null, m: string, igual: string | null, E2: (es: string, en: string) => string): Promise<Quitada> {
   // Con algo de sus clientes por cancelar o por devolver, el dinero no se suelta: primero vuelve lo suyo. Se cuenta aquí, con todo bloqueado.
   const FN = await import("./frenar-negocio");
   const faltan = await FN.sinTerminar(c, negocio);
@@ -90,7 +92,7 @@ export async function quitarPausa(c: PoolClient, s: Staff, negocio: string, caus
       : { err: `${cual} ${E2("Los pagos se sueltan cuando terminen. Antes, solo lo decide un Admin.", "The payouts are released once they finish. Before that, only an Admin decides.")}` };
   }
   if (debe.n && (m.match(/\p{L}/gu) ?? []).length < MOTIVO_IGUAL) return { err: E2("Escribe con tus palabras por qué se sueltan antes de que terminen esas devoluciones.", "Write in your own words why they are released before those refunds finish.") };
-  await ponerAcceso(c, { equipo: s.id });
+  await ponerAcceso(c, s.role === "dueno" ? { sistema: "traspaso" } : { equipo: s.id });
   const h = await c.query(`update payout_holds set released_at = greatest(now(), held_at), released_by = $2::uuid where business_id = $1 and cause = $3 and released_at is null`, [negocio, s.id, causa]);
   return { err: null, quitadas: h.rowCount ?? 0, debe };
 }
