@@ -404,11 +404,14 @@ export async function licenciaNumero(id: string, licId: string, numero: string, 
   return { ok: true };
 }
 /* CA-7a (P5) · «Ya la renové»: muchas se renuevan con el mismo número. La que venció o no se pudo verificar vuelve a revisión; la que sigue vigente y vence pronto
-   (RENUEVA_DIAS) solo abre su caso: sus servicios no dejan de salir mientras el equipo la mira. La fecha nueva la pone el equipo, nunca el negocio. */
-export async function licenciaRenovada(id: string, licId: string): Promise<Res> {
+   (RENUEVA_DIAS) solo abre su caso: sus servicios no dejan de salir mientras el equipo la mira. La fecha nueva la pone el equipo, nunca el negocio.
+   S-58 · `tramite`: el número de la renovación que da el estado. Con él, antes de vencer, los carros de un dealer siguen hasta 10 días más; sin él se manda igual y no da días. */
+export async function licenciaRenovada(id: string, licId: string, tramite?: string | null): Promise<Res> {
   const a = await entrar(id, "page");
   if (!a) return SIN_ACCESO;
   if (!/^\d{1,18}$/.test(String(licId))) return no("Esa licencia no existe.", "That license doesn’t exist.");
+  const t = typeof tramite === "string" ? tramite.trim().slice(0, 40) : "";
+  if (t && !(/^[A-Za-z0-9 #./-]{3,40}$/.test(t) && /\d/.test(t))) return no("Escribe el número de trámite como sale en tu renovación.", "Type the application number as it appears on your renewal.");
   const r = await tx(async (c) => {
     const l = (await c.query<{ id: string; numero: string | null; vigente: boolean; pronto: boolean; est: string }>(
       `select l.id::text, l.number as numero, l.status as est, l.status = 'valid' and licencia_vale(l.id) as vigente,
@@ -416,19 +419,21 @@ export async function licenciaRenovada(id: string, licId: string): Promise<Res> 
          from licenses l join license_kinds k on k.key = l.kind and not k.alcohol where l.id = $1::bigint and l.business_id = $2 and l.status <> 'withdrawn' for update of l`, [licId, a.negocio.id, RENUEVA_DIAS])).rows[0];
     if (!l) return "no";
     if (!l.numero) return "numero";
+    if (t && t === l.numero) return "mismo";
     if (l.est === "review") return null; // ya está en revisión
     if (l.vigente && !l.pronto) return "lejos";
-    if (l.vigente) await c.query(`update licenses set renovada_at = now(), updated_at = now() where id = $1::bigint`, [licId]); // S-58 · enviada a tiempo: la base calcula hasta cuándo sigue publicado (1301)
+    if (l.vigente) await c.query(`update licenses set renovada_at = now(), renovacion_num = coalesce($2, renovacion_num), updated_at = now() where id = $1::bigint`, [licId, t || null]); // S-58 · enviada a tiempo: la base calcula hasta cuándo sigue publicado (1303)
     else {
-      await c.query(`update licenses set status = 'review', renovada_at = now(), biz_reason = null, updated_at = now() where id = $1::bigint`, [licId]);
+      await c.query(`update licenses set status = 'review', renovada_at = now(), renovacion_num = coalesce($2, renovacion_num), biz_reason = null, updated_at = now() where id = $1::bigint`, [licId, t || null]);
       await c.query(`select licencias_refrescar($1)`, [a.negocio.id]); await (await import("@/lib/ninos")).recalcularFiltrosNinos(c, a.negocio.id);
       await recalcularFiltrosSP(c, a.negocio.id);
     }
     await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('lic', 'license', $1, $2, $3) on conflict do nothing`, [l.id, a.negocio.id, a.negocio.city_id]);
-    await auditar(c, a, "panel.licencia_renovada", null, { licencia: licId, vigente: l.vigente });
+    await auditar(c, a, "panel.licencia_renovada", null, { licencia: licId, vigente: l.vigente, tramite: !!t });
     return null;
   });
   if (r === "numero") return no("Primero escribe el número de tu licencia.", "First enter your license number.");
+  if (r === "mismo") return no("Ese es el número de tu licencia. Escribe el del trámite de la renovación.", "That is your license number. Enter the renewal application number.");
   if (r === "lejos") return no("Todavía le queda tiempo: avísanos cuando falten 60 días o menos.", "It still has time: let us know when 60 days or fewer are left.");
   if (r) return no("Esa licencia no existe.", "That license doesn’t exist.");
   return { ok: true };

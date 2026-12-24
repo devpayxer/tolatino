@@ -4,7 +4,7 @@
 //   (3) en la base, licencia_vale compara expires_on y la fecha de la ficha de licor en la ciudad, y las marcas de la tarjeta (licencias_refrescar) salen de ella;
 //   (4) el barrido rehace esas marcas al pasar la fecha;
 //   (5) la tarjeta «¿Puede hacerlo por ley?» (tarjetaLey) cuenta solo las que valen, con lo que respondió licencia_vale;
-//   (6) en Doctores y Profesionales, quién atiende lo dice puede_atender (1300) para el DÍA de la cita y el permiso de ese servicio: las horas (gente y rangos), confirmar, mover y pasar.
+//   (6) en Doctores y Profesionales, quién atiende lo dice puede_atender (1302) para el DÍA de la cita y el permiso de ese servicio: las horas (gente y rangos), confirmar, mover y pasar.
 // Al revés: pruebas/alreves/alrevesLicenciaVale.cjs. Prueba: pruebas/e2e/licencia-vale.cjs.
 const G = "licenciaValeUnaSola";
 export const NOMBRE = G;
@@ -42,7 +42,7 @@ export function licenciaValeUnaSola({ codigo, existsSync, falla, sinComent, ulti
   { const fi = sinComent("apps/web/lib/ficha.ts"), usos = codigo.filter((f) => /^apps\/web\/.*\.tsx?$/.test(f) && f !== LI && /tarjetaPorVerificar/.test(sinComent(f)));
     if (!fi.includes('const val = lic.filter((l) => l.vale), rv = lic.filter((l) => l.status === "review" && !l.checked), rev = !val.length && rv.length > 0;') || !fi.includes('x && { ...x, rev, texto: rev ? `${lang === "es" ? "Por verificar:') || usos.join() !== "apps/web/lib/ficha.ts") falla(G, "apps/web/lib/ficha.ts", 0, "lo que espera revisión sale en la tarjeta de la ley sin decir «Por verificar»"); }
   // (6)
-  const una = (x) => x.replace(/\s+/g, " "), fn = (n) => una(String(ultimaFn(n) ?? "").replace(/--.*$/gm, "")), MA = "packages/db/migrations/1300_quien_puede_atender.sql", LB = "apps/web/lib/", lee = (x) => una(sinComent(`${LB}${x}.ts`));
+  const una = (x) => x.replace(/\s+/g, " "), fn = (n) => una(String(ultimaFn(n) ?? "").replace(/--.*$/gm, "")), MA = "packages/db/migrations/1302_quien_puede_atender.sql", LB = "apps/web/lib/", lee = (x) => una(sinComent(`${LB}${x}.ts`));
   const trozo = (t, a, z) => { const i = t.indexOf(a), j = i < 0 ? -1 : t.indexOf(z, i + a.length); return i < 0 ? "" : t.slice(i, j < 0 ? undefined : j); };
   // Los cuatro cuerpos, enteros: un «or …» añadido al final también se ve.
   if (fn("trabaja_con_licenciados").trim() !== "select exists (select 1 from licenses l where l.business_id = p_business and l.member_id is not null and l.status <> 'withdrawn' and (l.status = 'valid' or l.verified_at is not null))") falla(G, MA, 0, "trabaja_con_licenciados cambió: con la única licencia vencida el negocio atendería cualquiera");

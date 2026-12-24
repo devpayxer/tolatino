@@ -111,7 +111,7 @@ export async function contexto(c: Q, negocio: string, cats: string[] = ["NEG-BEL
   };
 }
 
-/* S-58 · En Doctores y Profesionales cada persona trae hasta qué día puede atender (dias_que_atiende, 1300): `rangos` no le da horas después, así que lo respeta todo lo que sale de aquí
+/* S-58 · En Doctores y Profesionales cada persona trae hasta qué día puede atender (dias_que_atiende, 1302): `rangos` no le da horas después, así que lo respeta todo lo que sale de aquí
    (reservar, proponer, «otra hora», cambiar, pasar la cita, la etiqueta de la tarjeta). `svc`: el servicio, para pedir también el permiso que ese trámite exige. Guardián licenciaValeUnaSola. */
 export const CON_LICENCIA = ["NEG-SALUD", "NEG-PRO"];
 export async function gente(c: Q, x: Ctx, svc: string | null = null): Promise<Persona[]> {

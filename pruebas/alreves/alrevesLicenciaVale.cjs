@@ -2,7 +2,7 @@
 // limpio. Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/licencia-vale.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'licenciaValeUnaSola', LIB = 'apps/web/lib', M = 'packages/db/migrations/1234_licencia_vale.sql', M5 = 'packages/db/migrations/1235_licencia_con_fecha.sql', MA = 'packages/db/migrations/1300_quien_puede_atender.sql', M7 = 'packages/db/migrations/1239_licencia_una_sola_verdad.sql'; // licencia_vale vive ahora en la 1235
+const R = ENT.RAIZ, G = 'licenciaValeUnaSola', LIB = 'apps/web/lib', M = 'packages/db/migrations/1234_licencia_vale.sql', M5 = 'packages/db/migrations/1235_licencia_con_fecha.sql', MA = 'packages/db/migrations/1302_quien_puede_atender.sql', M7 = 'packages/db/migrations/1239_licencia_una_sola_verdad.sql'; // licencia_vale vive ahora en la 1235
 // [guardián, archivo, texto, defecto, mensaje que tiene que salir, varias]
 const casos = [
   [G, `${LIB}/viajes.ts`, " and licencia_vale(l.id)", "", 'sin mirar si valen'],
@@ -20,7 +20,7 @@ const casos = [
   [G, M5, "select licencia_vale(p_licencia, p_at) and exists (", "select exists (", 'licencia_con_fecha ya no empieza'],
   [G, `${LIB}/transporte.ts`, "and licencia_con_fecha(l.id, ${momento})", "", 'sin mirar si valen'],
   [G, `${LIB}/licencias.ts`, "await c.query(`select licencias_refrescar($1)`, [x.b]); ", "", 'no rehace las marcas de la tarjeta'],
-  // (6) quién atiende, el día de la cita (1300)
+  // (6) quién atiende, el día de la cita (1302)
   [G, MA, "l.status = 'valid' and licencia_vale(l.id, p_at))", "l.status = 'valid' and licencia_vale(l.id))", 'valga en ese momento y cumpla el permiso'],
   [G, MA, "permiso_de_persona(p_business, k.clase, p_member, p_at) is not true", "permiso_vigente(p_business, k.clase, p_at) is not true", 'valga en ese momento y cumpla el permiso'],
   [G, MA, "(hoy + d + time '12:00') at time zone tz", "now()", 'por el día de la cita'],

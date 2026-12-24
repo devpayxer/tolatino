@@ -51,7 +51,7 @@ const PERSONA = "select exists (select 1 from businesses b where b.id = p_busine
 const EN_SQL = { [M7]: [2, "la propia cuenta, y el índice de las que vencen"],
   [`${DM}/1235_licencia_con_fecha.sql`]: [5, "la propia cuenta; el índice de las que no tienen fecha; y las tres funciones que buscan las verificadas sin fecha para darles su plazo y rehacer sus marcas (licencias_dar_plazo, license_kinds_no_vence y licencias_plazo_al_volver): ninguna dice que valga"],
   [`${DM}/0846_cita_licencia_vencida.sql`]: [1, "licencia_para: busca la que ya venció, no la que vale; la reemplaza la 1260"], [`${DM}/0849_licencia_que_dejo_de_valer.sql`]: [1, "licencia_para: lo mismo; la reemplaza la 1260"],
-  [`${DM}/1300_quien_puede_atender.sql`]: [2, "si el negocio o esa persona tuvo alguna vez una verificada (trabaja_con_licenciados y el -1 de dias_que_atiende): valga hoy o no; si vale lo dice puede_atender, con licencia_vale"] };
+  [`${DM}/1302_quien_puede_atender.sql`]: [2, "si el negocio o esa persona tuvo alguna vez una verificada (trabaja_con_licenciados y el -1 de dias_que_atiende): valga hoy o no; si vale lo dice puede_atender, con licencia_vale"] };
 
 /* Cuántas veces mira status 'valid' de licenses y cuántas llama a la cuenta (o a licencia_con_fecha, 1235, que empieza por ella), en un texto con SQL. `sueltos` = los alias de licenses de su archivo (para un trozo sin su from). */
 const TABLA = /\blicenses(?: (?:as )?(?!(?:where|set|join|left|inner|cross|on|order|group|limit|for|using|union|natural|drop|add|to|from|is)\b)([a-z]\w*))?/gi;

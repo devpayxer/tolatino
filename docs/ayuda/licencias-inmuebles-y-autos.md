@@ -22,14 +22,16 @@ de poner el **sello**; sin licencia verificada no hay sello. Las de este grupo:
    registro público»). Se vuelve a revisar **cada 3 meses**.
 
 ## Qué pasa en cada caso
-- **Se acerca su fecha:** te avisamos 30, 7 y 1 día antes de que venza. En Tus licencias toca «Ya la renové» desde 60 días antes.
+- **Se acerca su fecha:** te avisamos 30, 7 y 1 día antes de que venza. En Tus licencias toca «Ya la renové» desde 60 días antes. En la de dealer,
+  escribe también el **número de trámite** que te dio el estado: es lo que da los 10 días de abajo.
 - **El día después de su fecha:** el sello se quita solo, en la hora de tu ciudad, sin esperar a nadie.
 - **Venta de Autos: sin la licencia de dealer al día tus carros no salen.** Quedan **en pausa**: no salen en tu página ni en Buscar y no entran
   solicitudes de prueba de manejo ni ofertas. No se borra nada, y vuelven solos cuando la verificamos. Lo mismo si todavía no la agregaste.
-- **Mandaste la renovación antes de que venciera:** tus carros siguen en tu página, sin el sello, mientras la revisamos, **hasta 10 días después
+- **Mandaste la renovación con su número de trámite antes de que venciera:** tus carros siguen en tu página, sin el sello, mientras la revisamos, **hasta 10 días después
   de su fecha**. Si escribes un número nuevo, el sello se quita ese día y los 10 días cuentan desde entonces. Si el equipo decide antes,
   vale lo que decida.
-- **Mandaste la renovación después de que venciera:** los carros siguen en pausa hasta que la verifiquemos.
+- **Tocaste «Ya la renové» sin el número de trámite, o después de que venciera:** los carros quedan en pausa desde el día que vence hasta
+  que la verifiquemos. Si todavía no vence, puedes escribir el número y mandarla otra vez.
 - **Ya tenías una prueba de manejo confirmada:** sigue en pie. Avisamos a la persona y a ti; si ella prefiere cancelar, es gratis. La que
   todavía no habías contestado no se puede confirmar hasta que la licencia esté al día.
 - **Volver a mirarla:** cada 3 meses, y 14 días antes de esa fecha, vuelve sola a Colas › Licencias. Si nadie la miró a tiempo, sube
@@ -45,7 +47,7 @@ de poner el **sello**; sin licencia verificada no hay sello. Las de este grupo:
 - **¿Por qué no sale mi sello si ya puse el número?** Porque lo revisa una persona en el registro oficial; mientras, dice «en revisión».
 - **¿To'Latino garantiza al negocio?** No: confirma que la licencia existe en el registro oficial.
 - **¿Qué pasa si mi licencia vence?** El sello se quita solo. Si es la de dealer, tus carros quedan en pausa. Renuévala en el estado y toca «Ya la renové»
-  en Tus licencias, mejor antes de que venza.
+  en Tus licencias, mejor antes de que venza y con el número de trámite.
 - **¿Pierdo mis carros publicados?** No. Quedan guardados con sus fotos y su precio, y vuelven solos.
 - **¿El tope del cargo del dealer está aquí?** No: está en `inventario-del-lote` (y lo cambia el equipo en Catálogo › Cargo del dealer).
 
@@ -72,14 +74,16 @@ without a verified license there is no seal. The ones in this group:
    public registry»). It is checked again **every 3 months**.
 
 ### What happens in each case
-- **Its date is close:** we let you know 30, 7 and 1 day before it expires. In Your licenses, tap «I renewed it» from 60 days before.
+- **Its date is close:** we let you know 30, 7 and 1 day before it expires. In Your licenses, tap «I renewed it» from 60 days before. For the dealer
+  license, also enter the **application number** the state gave you: that is what gives you the 10 days below.
 - **The day after its date:** the seal is removed by itself, on your city's time, without waiting for anyone.
 - **Car Sales: without a current dealer license your cars do not show.** They are **paused**: they are not on your page or in Search, and no
   test drive requests or offers come in. Nothing is deleted, and they come back by themselves once we verify it. The same applies if you have not added it yet.
-- **You sent the renewal before it expired:** your cars stay on your page, without the seal, while we review it, **up to 10 days after its
+- **You sent the renewal with its application number before it expired:** your cars stay on your page, without the seal, while we review it, **up to 10 days after its
   date**. If you enter a new number, the seal is removed that day and the 10 days count from then. If the team decides sooner, that
   decision applies.
-- **You sent the renewal after it expired:** the cars stay paused until we verify it.
+- **You tapped «I renewed it» without the application number, or after it expired:** the cars are paused from the day it expires until we
+  verify it. If it has not expired yet, you can enter the number and send it again.
 - **You already had a confirmed test drive:** it still stands. We let the person and you know; if they prefer to cancel, it is free. One you had
   not answered yet cannot be confirmed until the license is current.
 - **Checking it again:** every 3 months, and 14 days before that date, it goes back by itself to Queues › Licenses. If nobody looked at it in
@@ -97,7 +101,7 @@ Settings and the screen always shows the one in force at that moment.
   review».
 - **Does To'Latino guarantee the business?** No: it confirms that the license exists in the official registry.
 - **What happens if my license expires?** The seal is removed by itself. If it is your dealer license, your cars are paused. Renew it with the state and tap
-  «I renewed it» in Your licenses, ideally before it expires.
+  «I renewed it» in Your licenses, ideally before it expires and with the application number.
 - **Do I lose my published cars?** No. They are kept with their photos and price, and they come back by themselves.
 - **Is the dealer fee cap here?** No: it is in `inventario-del-lote` (and the team changes it in Catalog › Dealer fee).
 

@@ -2,7 +2,7 @@
 // Lo que pasa de verdad: pruebas/e2e/anuncio-licencia.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'anuncioConSuLicencia', L = 'apps/web/lib', M = 'packages/db/migrations/1301_anuncio_con_su_licencia.sql';
+const R = ENT.RAIZ, G = 'anuncioConSuLicencia', L = 'apps/web/lib', M = 'packages/db/migrations/1303_anuncio_con_su_licencia.sql';
 // [archivo, texto, defecto, mensaje que tiene que salir]
 const casos = [
   [`${L}/autos-publico.ts`, ' and ${ANUNCIO_OK_NEGOCIO("$1", "auto")}', '', 'lee carros sin mirar'],
@@ -21,6 +21,8 @@ const casos = [
   [M, "(new.checked_at is distinct from old.checked_at and new.status <> 'valid') or ", '', 'después de que el equipo decidió'],
   [M, " and licencia_vale(old.id) and not exists", ' and not exists', 'a una licencia que ya no valía'],
   [M, 'old.expires_on) + 10; -- otro', 'old.expires_on) + 30; -- otro', 'ya no son 10 días como mucho'],
+  [M, ' and new.renovacion_num is not null and new.renovacion_num is distinct from old.number then', ' then', 'sin su número de trámite'],
+  [M, 'new.gracia_hasta := null; new.renovacion_num := null; return new;', 'new.gracia_hasta := null; return new;', 'para la renovación siguiente'],
   [M, 'new.gracia_hasta := old.expires_on + 10;', 'new.gracia_hasta := old.expires_on + 60;', 'ya no son 10 días desde que vence'],
   [M, 'create trigger licenses_gracia before insert or update on licenses', 'create trigger licenses_gracia before update on licenses', 'no mira todos los cambios'],
   [M, 'l.gracia_hasta >= fecha_en_ciudad(l.city_id, p_at)', 'l.gracia_hasta >= p_at::date', 'en la fecha de su ciudad'],
@@ -28,10 +30,10 @@ const casos = [
   [M, "v.item_id = p_item and not anuncio_permitido(v.business_id, 'auto')", 'v.item_id = p_item and false', 'la novedad de un carro en pausa'],
   [`${L}/ninos.ts`, 'import "server-only";', 'import "server-only";\nexport const X_AL_REVES = "gracia_hasta";', 'no decide un sello'],
   [`${L}/autos-publico.ts`, '${ANUNCIO_OK_NEGOCIO("$1", "auto")}', '(${ANUNCIO_OK_NEGOCIO("$1", "auto")} or true)', 'un «or» al lado'],
-  ['packages/db/migrations/1300_quien_puede_atender.sql', 'begin;', 'begin;\ndrop trigger if exists licenses_gracia on licenses;', 'otra migración cambia'],
-  ['packages/db/migrations/1300_quien_puede_atender.sql', 'begin;', 'begin;\ncreate or replace function novedad_permitida(p_item bigint) returns boolean language sql as $$ select true $$;', 'otra migración cambia'],
-  ['packages/db/migrations/1300_quien_puede_atender.sql', 'begin;', 'begin;\nalter table licenses disable trigger user;', 'otra migración cambia'],
-  ['packages/db/migrations/1300_quien_puede_atender.sql', 'begin;', 'begin;\nselect gracia_hasta from licenses limit 0;', 'otra migración cambia'],
+  ['packages/db/migrations/1302_quien_puede_atender.sql', 'begin;', 'begin;\ndrop trigger if exists licenses_gracia on licenses;', 'otra migración cambia'],
+  ['packages/db/migrations/1302_quien_puede_atender.sql', 'begin;', 'begin;\ncreate or replace function novedad_permitida(p_item bigint) returns boolean language sql as $$ select true $$;', 'otra migración cambia'],
+  ['packages/db/migrations/1302_quien_puede_atender.sql', 'begin;', 'begin;\nalter table licenses disable trigger user;', 'otra migración cambia'],
+  ['packages/db/migrations/1302_quien_puede_atender.sql', 'begin;', 'begin;\nselect gracia_hasta from licenses limit 0;', 'otra migración cambia'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

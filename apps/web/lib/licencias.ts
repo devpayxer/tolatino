@@ -17,6 +17,8 @@ export type LicFila = {
   falta?: boolean; plazo?: string | null; dicha?: string | null; noVence?: boolean; alcohol?: boolean; // 1235 · le falta la fecha, hasta qué día cuenta así, y la que dice el negocio: solo su panel y el equipo
   recomprobar?: boolean; tope?: string; // 1236 · `vence` es el día en que se vuelve a comprobar (el documento no trae vencimiento); tope: lo más lejos que el equipo la puede poner hoy. Solo su panel y el equipo
   vale: boolean; // licencia_vale: cuenta hoy. Lo que afirma algo por ella (tarjetaLey) pregunta esto, no el estado
+  tramite?: string | null; // S-58 · el número de trámite de su renovación: solo su panel y el equipo
+  dealer?: boolean; // es la que hace falta para publicar carros: solo su panel
   visto?: string; // lo que miró quien verifica (VISTO_LIC_SQL): solo su panel y el equipo
   caso?: string | null; // su caso abierto en Colas › Licencias: solo el equipo (licenciasTodas)
   member: string | null; who: string | null; // licencia de una persona del equipo (4h-3: Doctores y Profesionales)
@@ -27,8 +29,8 @@ const COLS = `l.id::text, k.local_issuer as local, l.kind, case when l.status = 
                       l.member_id::text as member, m.display_name as who, ${FALTA_FECHA_SQL("l", "k")} as falta, ${PLAZO_SQL("l", "k")} as plazo, l.fecha_dicha::text as dicha, k.no_vence as "noVence", k.alcohol, licencia_vale(l.id) as vale`;
 const DESDE = `from licenses l join license_kinds k on k.key = l.kind left join business_members m on m.id = l.member_id`;
 const FILAS = `select ${COLS} ${DESDE}`;
-const FILAS_CASA = `select l.issued_by as quien, ${VISTO_LIC_SQL("l")} as visto, ${COLS} ${DESDE}`; // solo el panel del negocio y el equipo
-const FILAS_EQUIPO = `select (select q.id::text from queue_items q where q.queue = 'lic' and q.subject_kind = 'license' and q.subject_id = l.id::text and q.status = 'open') as caso, l.issued_by as quien, ${RECOMPROBAR_TOPE_SQL("l")}::text as tope, ${VISTO_LIC_SQL("l")} as visto, ${COLS} ${DESDE}`;
+const FILAS_CASA = `select l.issued_by as quien, ${VISTO_LIC_SQL("l")} as visto, l.renovacion_num as tramite, exists (select 1 from license_rules rd where rd.kind = l.kind and rd.license_class = 'dealer_autos') as dealer, ${COLS} ${DESDE}`; // solo el panel del negocio y el equipo
+const FILAS_EQUIPO = `select (select q.id::text from queue_items q where q.queue = 'lic' and q.subject_kind = 'license' and q.subject_id = l.id::text and q.status = 'open') as caso, l.issued_by as quien, ${RECOMPROBAR_TOPE_SQL("l")}::text as tope, l.renovacion_num as tramite, ${VISTO_LIC_SQL("l")} as visto, ${COLS} ${DESDE}`;
 
 /* La página pública: sin lo que es del panel y del equipo (la fecha que dice el negocio y su plazo). La que dejó de contar por falta de fecha, o porque toca volver a comprobarla,
    se enseña en revisión: no venció. */

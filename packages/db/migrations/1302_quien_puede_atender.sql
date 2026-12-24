@@ -1,4 +1,4 @@
--- 1300 · 24 dic · Seguridad · S-58. En Doctores y Profesionales, quién puede atender una cita, por persona y por el DÍA de la cita (no el de hoy).
+-- 1302 · 24 dic · Seguridad · S-58. En Doctores y Profesionales, quién puede atender una cita, por persona y por el DÍA de la cita (no el de hoy).
 --   · trabaja_con_licenciados(negocio): si alguien de su equipo tiene o tuvo una licencia verificada y no la retiró, valga hoy o no. Una que nunca se verificó (esperando su primera
 --     revisión, o rechazada) no cuenta: el negocio sigue como antes de subirla.
 --   · clases_del_articulo(artículo, momento): los permisos que pide ese servicio, los mismos que articulo_permitido (con su plazo de lo publicado antes, mirado al día de la cita).

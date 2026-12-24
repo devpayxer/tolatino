@@ -5,7 +5,7 @@
 //   (3) los días de más de la renovación los pone solo la base: solo si la licencia valía justo antes, 10 como mucho desde que vence, nunca al licor ni a la de una persona, y se borran cuando el equipo dice que no o pone la fecha nueva;
 //   (4) esos días sirven solo para seguir publicado: nadie más lee gracia_hasta (ni el sello, ni quién atiende, ni Niños) y ninguna otra función de la base los mira.
 // Al revés: pruebas/alreves/alrevesAnuncioLicencia.cjs. Prueba: pruebas/e2e/anuncio-licencia.cjs.
-const G = "anuncioConSuLicencia", L = "apps/web/lib/", DM = "packages/db/migrations", M = `${DM}/1301_anuncio_con_su_licencia.sql`;
+const G = "anuncioConSuLicencia", L = "apps/web/lib/", DM = "packages/db/migrations", M = `${DM}/1303_anuncio_con_su_licencia.sql`;
 export const NOMBRE = G;
 const una = (t) => t.replace(/--[^\n]*/g, "").replace(/\s+/g, " ");
 // archivo → [cuántas veces lee vehicle_listings sin preguntar por la licencia, por qué]
@@ -46,6 +46,8 @@ export function anuncioConSuLicencia({ readFileSync, readdirSync, existsSync, fa
     ["if (new.checked_at is distinct from old.checked_at and new.status <> 'valid') or (new.expires_on is not null and new.expires_on is distinct from old.expires_on) or new.status not in ('review', 'valid')", "los días de más siguen después de que el equipo decidió"],
     ["if old.member_id is null and licencia_vale(old.id) and not exists (select 1 from license_kinds k where k.key = old.kind and k.alcohol) then", "los días de más se dan a una licencia que ya no valía, a la de licor o a la de una persona"],
     ["new.gracia_hasta := least(fecha_en_ciudad(old.city_id, now()), old.expires_on) + 10;", "con un número nuevo ya no son 10 días como mucho"],
+    ["elsif new.renovada_at is distinct from old.renovada_at and new.renovacion_num is not null and new.renovacion_num is distinct from old.number then", "la renovación da días de más sin su número de trámite"],
+    ["new.gracia_hasta := null; new.renovacion_num := null; return new;", "el trámite ya usado sirve para la renovación siguiente"],
     ["new.gracia_hasta := old.expires_on + 10;", "la renovación ya no son 10 días desde que vence"],
     ["create trigger licenses_gracia before insert or update on licenses for each row", "el disparador no mira todos los cambios de la licencia"],
     ["l.gracia_hasta >= fecha_en_ciudad(l.city_id, p_at)", "los días de más no se cuentan en la fecha de su ciudad"],

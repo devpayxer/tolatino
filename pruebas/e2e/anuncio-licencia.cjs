@@ -83,8 +83,20 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/idioma.ts': { idioma: asy
     ok(!antes && (await V.bookingVisita(E, s, c1))?.item.que === 'oferta', 'quien compra carros recibe ofertas solo con su licencia'); }
 
   console.log('3 · La renovación enviada a tiempo');
-  const renueva = () => q(`update licenses set renovada_at = clock_timestamp(), updated_at = now() where id = $1::bigint`, [lic]), en = async (n) => (await q1(`select anuncio_permitido($1, 'auto', (($2::date + time '12:00') at time zone 'America/New_York')) v`, [N, dia(n)])).v;
-  await vence(5); await renueva(); ok((await fila()).g === dia(15), 'sale hasta 10 días después de vencer', await fila());
+  const renueva = (t = 'REN-2026-1') => q(`update licenses set renovada_at = clock_timestamp(), renovacion_num = $2, updated_at = now() where id = $1::bigint`, [lic, t]), en = async (n) => (await q1(`select anuncio_permitido($1, 'auto', (($2::date + time '12:00') at time zone 'America/New_York')) v`, [N, dia(n)])).v;
+  await vence(5); await renueva(null); ok((await fila()).g === null, '«Ya la renové» sin el número de trámite no da ningún día', await fila());
+  { const num = (await q1(`select number n from licenses where id = $1::bigint`, [lic])).n; await renueva(num); ok((await fila()).g === null, 'el número de la misma licencia no sirve de trámite', await fila()); }
+  { let mal = 0; for (const t of ['ab', 'sin numero', 'x'.repeat(41) + '1', '<b>1</b>']) await renueva(t).catch(() => { mal++; }); ok(mal === 4, 'la base no guarda un trámite que no lo parece', mal); }
+  // La misma regla por la acción del panel.
+  { const PN = cargarApp('apps/web/app/panel/acciones.ts', { ...STUBS, 'apps/web/lib/cuenta.ts': { dispositivo: async () => null, normalizarTelefono: (t) => t, mismoOrigen: async () => true, usuarioActual: async () => null, yo: async () => ({ id: due }) },
+      'apps/web/lib/panel.ts': { accesoPanel: async () => ({ negocio: { id: N, city_id: 'hzl', category_id: 'NEG-DEALER' }, yo: { id: due }, partes: ['all'], kind: 'owner' }) } });
+    const t = async () => (await q1(`select renovacion_num t from licenses where id = $1::bigint`, [lic])).t, num = (await q1(`select number n from licenses where id = $1::bigint`, [lic])).n;
+    await vence(200); await vence(5); let r7 = await PN.licenciaRenovada(N, lic); ok(r7.ok && (await fila()).g === null, 'el panel: sin trámite se manda y no da días', [r7, await fila()]);
+    ok(!(await PN.licenciaRenovada(N, lic, 'sin numero')).ok && !(await PN.licenciaRenovada(N, lic, num)).ok && (await fila()).g === null, 'el panel: ni un texto sin número ni el de la misma licencia');
+    r7 = await PN.licenciaRenovada(N, lic, ' REN-55 '); ok(r7.ok && await t() === 'REN-55' && (await fila()).g === dia(15), 'el panel: con el trámite, hasta 10 días después', [r7, await t(), await fila()]);
+    ok((await L.licenciasDe(N)).every((x) => !('tramite' in x)) && (await L.licenciasPanel(N)).some((x) => x.tramite === 'REN-55') && (await L.licenciasTodas(N)).some((x) => x.tramite === 'REN-55'), 'el trámite lo ven su panel y el equipo, no la página pública');
+    await vence(200); await vence(5); }
+  await renueva(); ok((await fila()).g === dia(15), 'sale hasta 10 días después de vencer', await fila());
   ok(await en(5) && await en(15) && !(await en(16)), 'el día 10 todavía sale; el 11, no');
   await renueva(); await renueva(); ok((await fila()).g === dia(15), 'mandarla otra vez no alarga nada');
   await decide('valid'); ok((await fila()).g === dia(15), 'el equipo la comprueba sin poner fecha nueva: no los quita');
@@ -97,8 +109,9 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/idioma.ts': { idioma: asy
   await q(`update licenses set status = 'review' where id = $1::bigint`, [lic]); ok(await est() === 'gracia', 'tocarla otra vez ya vencida no la quita ni la alarga'); ok((await fila()).g === dia(9), 'el mismo día');
   { const m = await q1(`select count(*) filter (where permiso_para_anunciar(id, 'dealer_autos') is distinct from (permiso_vigente(id, 'dealer_autos') or id = $1))::int mal, count(*) filter (where permiso_vigente(id, 'dealer_autos'))::int si from businesses`, [N]); ok(m.mal === 0 && m.si > 5, 'en todos los negocios dice lo mismo que permiso_vigente (este, por los 10 días)', m); }
   await decide('not_found'); ok(await sale() === NO && (await fila()).g === null, 'el equipo dice que no: en pausa ese día', await fila());
-  await vence(-1); await q(`update licenses set status = 'review', renovada_at = clock_timestamp() where id = $1::bigint`, [lic]); ok((await fila()).g === null && await sale() === NO, 'enviada después de vencer: en pausa hasta verificarla', await fila());
-  await vence(100); await q(`update licenses set number = 'VD-9', expires_on = null, status = 'review' where id = $1::bigint`, [lic]); ok((await fila()).g === dia(10) && await sale() === SI && await sello() === 0, 'con un número nuevo: 10 días desde hoy, sin sello', await fila());
+  await vence(-1); await q(`update licenses set status = 'review', renovada_at = clock_timestamp(), renovacion_num = 'REN-2' where id = $1::bigint`, [lic]); ok((await fila()).g === null && await sale() === NO, 'enviada después de vencer: en pausa hasta verificarla', await fila());
+  await vence(100); ok((await q1(`select renovacion_num t from licenses where id = $1::bigint`, [lic])).t === null, 'con la fecha nueva, el trámite usado se borra');
+  await q(`update licenses set number = 'VD-9', expires_on = null, status = 'review' where id = $1::bigint`, [lic]); ok((await fila()).g === dia(10) && await sale() === SI && await sello() === 0, 'con un número nuevo: 10 días desde hoy, sin sello', await fila());
   await q(`update licenses set number = 'VD-10' where id = $1::bigint`, [lic]); ok((await fila()).g === dia(10), 'otro número más no suma días', await fila());
   await q(`update licenses set status = 'withdrawn' where id = $1::bigint`, [lic]);
   const l2 = (await q1(`insert into licenses (business_id, city_id, kind, title, status, source, number, gracia_hasta) values ($1, 'hzl', 'pa_dealer', '{"es":"D","en":"D"}', 'review', 'panel', 'VD-3', $2::date) returning id::text, gracia_hasta::text g`, [N, dia(50)]));
