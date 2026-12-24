@@ -34,7 +34,7 @@ const vis = (p, t) => p.getByText(t).locator('visible=true').first(), boton = (p
     const foto = async (p, n, loc) => { if (loc) await loc.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${CAP}${n}.png` }); };
     const ultimo = () => F.q1(`select o.id::text, o.number as num, o.status, a.respuesta, a.ajuste, a.alergenos from operations o left join operation_allergies a on a.operation_id = o.id where o.business_id = $1 order by o.id desc limit 1`, [B]);
     const hasta = async (f, m) => { let x; for (let k = 0; k < 60; k++) { x = await ultimo(); if (x && f(x)) return x; await new Promise((r) => setTimeout(r, 200)); } throw new Error(`${m} · ${JSON.stringify(x)}`); };
-    const alPago = async (p) => { await p.goto(`${U}/n/${B}?tab=menu`); await p.evaluate((b) => localStorage.setItem('tl-modo-v1', JSON.stringify({ [b]: 'pickup' })), B); await vis(p, /Pollo en salsa|Chicken in sauce/).waitFor(); await p.getByRole('button', { name: /^(Agregar|Add).*(Pollo|Chicken)/ }).locator('visible=true').first().click();
+    const alPago = async (p) => { await p.goto(`${U}/n/${B}?tab=menu`); await p.evaluate((b) => localStorage.setItem('tl-modo-v1', JSON.stringify({ [b]: 'pickup' })), B); await vis(p, /Pollo en salsa|Chicken in sauce/).waitFor(); await p.getByRole('button', { name: /^(Agregar|Add)\b/ }).locator('visible=true').first().click();
       await p.goto(`${U}/n/${B}/pagar`); await p.locator('[data-alergia]').waitFor(); };
 
     // 1 · Al pagar
@@ -67,7 +67,7 @@ const vis = (p, t) => p.getByText(t).locator('visible=true').first(), boton = (p
     o = await hasta((x) => x.status === 'confirmed', 'no se aceptó'); ok(o.respuesta === 'aceptada', 'aceptar la petición acepta el pedido');
 
     // 5 · No atenderlas
-    await n.goto(`${P}/vendes/menu`); await boton(n, 'Horarios').click(); await vis(n, 'PETICIONES DE ALERGIA').waitFor(); await foto(n, '7-ajuste-tel', vis(n, 'PETICIONES DE ALERGIA')); await boton(n, 'No las atiendo').click(); await vis(n, /que te llame si tiene una alergia/).waitFor();
+    await n.goto(`${P}/vendes/menu`); await n.locator('[role=tab], button').filter({ hasText: /^Horarios$/ }).locator('visible=true').last().click(); await vis(n, 'PETICIONES DE ALERGIA').waitFor(); await foto(n, '7-ajuste-tel', vis(n, 'PETICIONES DE ALERGIA')); await boton(n, 'No las atiendo').click(); await vis(n, /que te llame si tiene una alergia/).waitFor();
     await alPago(t); ok(await t.locator('[data-alergia=no-atiende]').isVisible() && !(await t.locator('[data-alergia-nota]').count()), 'al pagar se dice que no las atiende, sin campo'); await foto(t, '8-no-atiende-tel', t.locator('[data-alergia]'));
 
     // 6 · Con el interruptor apagado no sale nada

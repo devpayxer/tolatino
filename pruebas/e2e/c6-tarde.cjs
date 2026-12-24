@@ -44,7 +44,7 @@ const era = (n, min) => mueve(n, `update operations set ready_at = now() - make_
     ok(await ct.locator('[data-tarde=espera]').isVisible() && !(await boton(ct, /devuelvan todo/).count()), 'a los 16 min: va tarde, y todavía no hay botón de cancelar'); await foto(ct, '1-cliente-espera-tel', ct.locator('[data-tarde]'));
     await nt.goto(P); await vis(nt, 'VA TARDE').waitFor(); await foto(nt, '2-hoy-tel', vis(nt, 'VA TARDE')); ok(true, 'Hoy lo marca «VA TARDE»');
     await nt.goto(`${P}?det=ped:${n}`); await boton(nt, 'Proponer otra hora').click(); ok(await boton(nt, 'Elige una hora').isDisabled(), 'sin elegir no se envía');
-    await boton(nt, /^las? \d/).click(); await foto(nt, '3-propone-tel', boton(nt, /^Proponer las? /)); await boton(nt, /^Proponer las? /).click(); await vis(nt, /El cliente todavía no contesta/).waitFor(); ok(true, 'propuesta: el panel espera al cliente');
+    await boton(nt, /^\d+:\d\d [AP]M$/).click(); await foto(nt, '3-propone-tel', boton(nt, /^Proponer las? /)); await boton(nt, /^Proponer las? /).click(); await vis(nt, /El cliente todavía no contesta/).waitFor(); ok(true, 'propuesta: el panel espera al cliente');
     await cc.goto(`${U}/pedido/${n}`); await vis(cc, 'The business suggests another time').waitFor(); await foto(cc, '4-cliente-decide-comp', cc.locator('[data-tarde=propone]')); await boton(cc, 'That works').click(); await cc.locator('[data-tarde=acepto]').waitFor(); ok(true, 'el cliente la acepta en computadora, en inglés');
     await nc.goto(`${P}?det=ped:${n}`); await vis(nc, /The client accepted the new time/).waitFor(); await foto(nc, '5-aceptada-comp', vis(nc, /The client accepted/)); ok(true, 'y el panel lo sabe');
 
@@ -56,9 +56,10 @@ const era = (n, min) => mueve(n, `update operations set ready_at = now() - make_
 
     n = await pide(); const l = await L('pedidos').cambiarPaso(B, n, 'listo', dueno.id); if (!l.ok) throw new Error(l.msg.es);
     await era(n, 40); await mueve(n, `update operation_events set at = now() - make_interval(mins => $2::int) where kind = 'ready' and operation_id = (select id from operations where number = $1)`, [40]);
+    await q(`insert into notif_once (key, at) select 'ord_sin_recoger:' || id, now() - interval '61 minutes' from operations where number = $1 on conflict (key) do update set at = excluded.at`, [n]);
     await nc.goto(`${P}?det=ped:${n}`); await boton(nc, 'Nobody picked it up').click(); await vis(nc, /nothing is refunded/).waitFor(); await foto(nc, '9-norecogido-comp', boton(nc, 'Confirm and close')); await boton(nc, 'Confirm and close').click();
     const z = await hasta(n, (w) => w.status === 'cancelled', 'no se cerró'); ok(z.motivo === 'no_recogido' && z.queda > 0, 'se cierra y lo cobrado se queda', z);
-    await ct.goto(`${U}/pedido/${n}`); await vis(ct, 'Nadie lo recogió').waitFor(); await foto(ct, '10-norecogido-tel'); await ct.goto(`${U}/pedido/${n}/ayuda`); await vis(ct, 'No estaba listo').waitFor(); await foto(ct, '11-ayuda-tel'); ok(true, 'el cliente lo ve y puede decir que no estaba listo');
+    await ct.goto(`${U}/pedido/${n}`); await vis(ct, 'Nadie lo recogió').waitFor(); await foto(ct, '10-norecogido-tel'); await ct.goto(`${U}/pedido/${n}/ayuda?de=compa`); await vis(ct, 'No estaba listo').waitFor(); await foto(ct, '11-ayuda-tel'); ok(true, 'el cliente lo ve y puede decir que no estaba listo');
     ok(!err.length, 'sin errores de JavaScript', err);
   } catch (e) { fallas++; console.log('  ✗ excepción:', e?.stack ?? e); }
   finally { await q(`update businesses set status = 'suspended' where id = $1`, [B]).catch(() => undefined); if (br) await br.close(); await db.end().catch(() => undefined); }
