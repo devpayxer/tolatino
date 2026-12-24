@@ -1,4 +1,5 @@
 import "server-only";
+import { conOpciones, type GrupoPro } from "./pro-opciones";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
 import { textoParteFuera } from "./partes-vivas";
 import { cifrar } from "./cifrado";
@@ -27,8 +28,8 @@ export { filtroHoy };
 export const MOTIVOS = ["nuevo", "seguimiento", "receta", "papeles", "chequeo"] as const;
 
 async function servicio(c: Q, negocio: string, id: string) {
-  return (await c.query<{ id: string; name: Bi; k: string; cents: number; dur: number; esc: boolean; gratis: boolean; who: string[] }>(
-    `select i.id::text, i.name, coalesce(i.svc_kind, 'cons') as k, i.price_cents as cents, coalesce(i.duration_min, 30) as dur, coalesce((i.svc_attrs->>'esc')::boolean, false) as esc, i.is_free as gratis,
+  return (await c.query<{ id: string; name: Bi; k: string; cents: number; dur: number; esc: boolean; gratis: boolean; opts: GrupoPro[]; who: string[] }>(
+    `select i.id::text, i.name, coalesce(i.svc_opts, '[]'::jsonb) as opts, coalesce(i.svc_kind, 'cons') as k, i.price_cents as cents, coalesce(i.duration_min, 30) as dur, coalesce((i.svc_attrs->>'esc')::boolean, false) as esc, i.is_free as gratis,
             coalesce((select array_agg(s.member_id::text) from staff_services s where s.item_id = i.id), '{}') as who
        from items i where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}`, [id, negocio])).rows[0] ?? null;
 }
@@ -68,10 +69,13 @@ async function preparar(c: Q, negocio: string, svc: string, con: string, cat: "N
 const filtroHoy = (x: Ctx, i: number, tele: boolean) => (h: Hueco) => i > 0 || h.m >= x.now + (tele ? 30 : 60);
 
 export type HorasSalud = { dias: { i: number; ymd: string; dow: number; num: string; off: boolean }[]; sl: Hueco[]; sig: { i: number; m: number } | null; dur: number };
-export async function horasSalud(negocio: string, svc: string, con: string, i0: number, cat: "NEG-SALUD" | "NEG-PRO" = "NEG-SALUD", remoto = false): Promise<HorasSalud | null> {
+export async function horasSalud(negocio: string, svc: string, con: string, i0: number, cat: "NEG-SALUD" | "NEG-PRO" = "NEG-SALUD", remoto = false, elige: readonly unknown[] = []): Promise<HorasSalud | null> {
   const c = db(), P = await preparar(c, negocio, svc, con, cat);
   if (!P || !P.cand.length) return null;
-  const tele = P.s.k === "tele" || remoto, dur = Math.max(15, P.s.dur);
+  // PR-2b H2 · En Profesionales la opción elegida cambia cuánto dura: las horas que se enseñan son las de ese tiempo, el mismo que mira el envío.
+  const O = cat === "NEG-PRO" ? conOpciones({ ...P.s, gov: 0 }, elige) : null;
+  if (cat === "NEG-PRO" && !O) return null;
+  const tele = P.s.k === "tele" || remoto, dur = O?.dur ?? Math.max(15, P.s.dur);
   const L = (k: number) => huecos(P.x, P.cand, k, dur, 0, P.occ).filter(filtroHoy(P.x, k, tele));
   const i = Math.max(0, Math.min(DIAS_S - 1, Math.floor(i0) || 0));
   const dias = Array.from({ length: DIAS_S }, (_, k) => { const ymd = fecha(P.x.hoy, k); return { i: k, ymd, dow: new Date(`${ymd}T12:00:00Z`).getUTCDay(), num: String(Number(ymd.slice(8))), off: !L(k).some((h) => h.free) }; });

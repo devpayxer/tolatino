@@ -8,6 +8,7 @@ import { db } from "./db";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { soloLectura } from "./vista-equipo";
 import { precioPro } from "./pro-comun";
+import { cambiaAlgo, conOpciones, vioLoMismo, type VistoOpc } from "./pro-opciones";
 import { herramientaSP } from "./salud-pro";
 import { precioCambio } from "./total-servicio";
 import { ES_UNA_SQL, GOV_APARTE_SQL, UNA_VEZ_SQL } from "./pro-camino";
@@ -24,7 +25,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, I
 export const SITUACION = ["primera", "caso", "carta", "fecha"] as const;
 export const MODOS = ["oficina", "video", "telefono"] as const;
 /* visto: lo que la persona tenía delante al enviar (honorario, gobierno y si era de una vez). */
-export type CitaProIn = { visto?: { fee: number; gov: number; gx?: boolean; una: boolean }; vistoGratis?: boolean; svc: string; con: string; i: number; m: number; modo: string; sit?: string | null; nota?: string; resp?: unknown; sms?: boolean; clave: string };
+export type CitaProIn = { visto?: { fee: number; gov: number; gx?: boolean; una: boolean; opc?: VistoOpc }; /* la posición elegida en cada grupo de opciones; la app anterior no lo manda */ opts?: unknown; vistoGratis?: boolean; svc: string; con: string; i: number; m: number; modo: string; sit?: string | null; nota?: string; resp?: unknown; sms?: boolean; clave: string };
 type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; precio?: true; hora?: true };
 const no = (es: string, en: string, extra?: { hora?: true; precio?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
 
@@ -62,6 +63,11 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
     // PR-2a D · El camino y lo del gobierno se leen aquí dentro. De una vez el precio es el acuerdo: si no es el que vio, no se reserva y se le enseña el nuevo. En los demás, igual con lo que vio (la app anterior no lo manda).
     const A = await attrs(negocio, String(f.svc), c), V = f.visto && typeof f.visto === "object" ? f.visto : null;
     if (!A || (A.una ? !V || V.una !== true : V?.una === true) || (V && (Number(V.fee) !== s.cents || Number(V.gov) !== A.gov || (V.gx !== undefined && V.gx !== A.gx)))) { await c.query("rollback"); return no("El precio cambió mientras lo mirabas. Revísalo y envía otra vez.", "The price changed while you were looking. Check it and send again.", { precio: true }); }
+    // PR-2b H2 · Las opciones: posiciones de la pantalla, precios y minutos del servicio. La app anterior no las pide: reserva igual solo si ninguna cambia el precio ni el tiempo.
+    const B = { ...s, gov: A.gov, gx: A.gx }, elige = Array.isArray(f.opts) ? f.opts : [];
+    const O = conOpciones(B, elige), sinPedir = f.opts === undefined && !cambiaAlgo(B);
+    if (!O || (O.falta !== null && !sinPedir)) { await c.query("rollback"); return no("Elige las opciones de este servicio. Si no las ves, recarga la página.", "Choose this service’s options. If you don’t see them, reload the page.", { precio: true }); }
+    if (O.ol.length && !vioLoMismo(O, V?.opc)) { await c.query("rollback"); return no("El precio o el tiempo de lo que elegiste cambió. Revísalo y envía otra vez.", "The price or time of what you chose changed. Check it and send again.", { precio: true }); }
     const cambio = precioCambio(f.vistoGratis, s);
     if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
     if (!x.mods.includes("citas") || x.off.citas || x.off.svc) { await c.query("rollback"); return no(`${x.name} no toma consultas en línea por ahora: llama a la oficina.`, `${x.name} is not taking online consultations right now: call the office.`); }
@@ -70,7 +76,7 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
       if (r && r.usados >= r.cap) { await c.query("rollback"); return no(`${x.name} no recibe más consultas en línea este mes. Llama a la oficina.`, `${x.name} takes no more online consultations this month. Call the office.`); }
     }
     const H = await herramientaSP(negocio, "pro", c);
-    const dur = Math.max(15, s.dur);
+    const dur = O.dur;
     const h = huecos(x, P.cand, i, dur, 0, P.occ).filter(filtroHoy(x, i, modo !== "oficina")).find((z) => z.m === m);
     if (!h?.free || !h.who) { await c.query("rollback"); return no("Esa hora ya no está libre. Elige otra.", "That time is no longer open. Pick another.", { hora: true }); }
     // PR-2b H1 · Las preguntas salen del catálogo, aquí dentro y por posición; la pantalla solo manda respuestas. Mismos filtros que la nota.
@@ -79,14 +85,14 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
     if (R.v?.some((z) => CASO_R.test(z.a))) { await c.query("rollback"); return no("No escribas números de caso, A-number ni documentos en tus respuestas.", "Do not write case numbers, A-numbers or documents in your answers."); }
     const tope = await topeSolicitudes(c, userId, x);
     if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }
-    const pr = { k: s.k, cents: s.cents, gratis: s.gratis, gov: A.gov, gx: A.gx, mes: A.mes, hrs: A.hrs, unit: A.unit, cred: A.cred, u: A.u };
+    const pr = { k: s.k, cents: O.cents, gratis: s.gratis, gov: O.gov, gx: O.gx, mes: A.mes, hrs: A.hrs, unit: A.unit, cred: A.cred, u: A.u };
     const P0 = precioPro(pr, true, H?.rubro === "pro" ? H.kind : null), P1 = precioPro(pr, false, H?.rubro === "pro" ? H.kind : null);
     // Lo de la consulta: si es una consulta con precio, ese precio (se paga en la oficina); lo demás llega por escrito (4l-2).
-    const total = s.k === "cons" || s.k === "walk" || A.una ? s.cents : 0, auto = x.pol.auto, ymd = fecha(x.hoy, i);
+    const total = s.k === "cons" || s.k === "walk" || A.una ? O.cents : 0, auto = x.pol.auto, ymd = fecha(x.hoy, i);
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
     const det = {
       ...(s.gratis ? { gratis: true } : {}), rubro: "pro", camino: A.una ? "una_vez" : "caso", legal: !!(H && H.rubro === "pro" && H.legal), svc: s.name, svcId: s.id, k: s.k, modo, sms: f.sms !== false, cualquiera: f.con === "any",
-      precio: { es: `${P0.l}${P0.s ? ` · ${P0.s}` : ""}`, en: `${P1.l}${P1.s ? ` · ${P1.s}` : ""}` }, honorario: s.cents, gov: A.gov, ...(A.gx ? { gx: true } : {}), cred: A.cred, hrs: A.hrs,
+      precio: { es: `${P0.l}${P0.s ? ` · ${P0.s}` : ""}`, en: `${P1.l}${P1.s ? ` · ${P1.s}` : ""}` }, honorario: O.cents, gov: O.gov, ...(O.gx ? { gx: true } : {}), ...(O.ol.length ? { opts: O.ol } : {}), cred: A.cred, hrs: A.hrs,
     };
     const op = (await c.query<{ id: string }>(
       `${PLAZO_CITA("$3", EN("$7", "$8", "$9"))}
@@ -96,7 +102,7 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
                $12, $12, 0, 'local', case when $6 = 'pending' then (select vence from z) end, case when $6 = 'pending' then (select abre from z) end, case when $6 = 'pending' then (select horas from z) end,
                case when $6 = 'confirmed' then now() end, case when $6 = 'confirmed' then now() end, $13, $14, $15) returning id::text`,
       [numero, x.city, x.id, userId, h.who, auto ? "confirmed" : "pending", ymd, m, x.tz, dur, JSON.stringify(det), total, x.plan === "pro" ? null : x.mes, f.clave, entorno !== "produccion"])).rows[0]!.id;
-    await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2, $3::jsonb, 1, $4, $4, 0, '[]'::jsonb)`, [op, s.id, JSON.stringify(s.name), total]);
+    await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2, $3::jsonb, 1, $4, $4, 0, $5::jsonb)`, [op, s.id, JSON.stringify(s.name), total, JSON.stringify(O.ol.map((o) => ({ g: o.g, o: o.o, cents: o.p })))]);
     await ponerAcceso(c, { usuario: userId }); // E5 (BM) · op_private tiene RLS: la escribe quien pide la consulta
     await c.query(`insert into op_private (operation_id, reason, note_enc, answers_enc) values ($1::bigint, $2, $3, $4)`, [op, A.una ? null : sit, nota ? cifrar(nota) : null, R.v ? cifrar(JSON.stringify(R.v)) : null]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op, userId]);

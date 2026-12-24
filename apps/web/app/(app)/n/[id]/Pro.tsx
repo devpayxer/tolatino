@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useState, type ComponentType, type MouseEvent } from "react";
 import { dichoPro } from "@/lib/salud-pro-comun";
 import { licenciaDice, lineaPro, precioPro, soloSiGanas, usd } from "@/lib/pro-comun";
+import { desdeOpciones, gruposPro } from "@/lib/pro-opciones";
 import type { ProPublico, SvcPro } from "@/lib/pro-publico";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -28,7 +29,7 @@ export function usePro(pp: ProPublico | null, es: boolean) {
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), h = pp.h, legal = h.legal, dicho = dichoPro(h);
   const meta = (s: SvcPro) => ({ cons: E2("CONSULTA", "CONSULTATION"), fijo: E2("PRECIO FIJO", "FLAT PRICE"), hora: E2("POR HORA", "HOURLY"), pct: "", walk: E2("SIN CITA", "WALK-IN"), cotiza: E2("SE COTIZA", "QUOTED") }[s.k] ?? "");
   const medio = (s: SvcPro) => [s.k !== "walk" && s.k !== "pct" ? `${s.dur} MIN` : "", s.rem ? E2("VIDEO O TELÉFONO", "VIDEO OR PHONE") : ""];
-  const item = (s: SvcPro) => { const P = precioPro(s, es, h.kind); return { id: s.id, name: nm(s.name), foto: s.foto, meta: lineaPro(meta(s), medio(s), P.s, s.k === "pct"), price: P.l, walk: s.k === "walk", pide: s.toma.length > 0 }; };
+  const item = (s0: SvcPro) => { const s = desdeOpciones(s0), P = precioPro(s, es, h.kind); return { id: s.id, name: nm(s.name), foto: s.foto, meta: lineaPro(meta(s), medio(s), P.s, s.k === "pct"), price: P.l, walk: s.k === "walk", pide: s.toma.length > 0 }; };
   const secs = [...pp.secciones.map((sc) => ({ title: nm(sc.name).toUpperCase(), items: pp.servicios.filter((s) => s.sec === sc.id).map(item) })),
     { title: E2("OTROS", "OTHER"), items: pp.servicios.filter((s) => !pp.secciones.some((sc) => sc.id === s.sec)).map(item) }].filter((x) => x.items.length);
   const notes: [string, string][] = [];
@@ -49,7 +50,7 @@ export function usePro(pp: ProPublico | null, es: boolean) {
     ? [{ k: E2("LICENCIA", "LICENSE"), v: licenciaDice(pp).titulo ? E2("Verificada", "Verified") : pp.licRev ? E2("En revisión", "Under review") : "—" }, { k: E2("CONSULTA", "CONSULTATION"), v: cons ? (cons.cents ? usd(cons.cents) : E2("Gratis", "Free")) : "—" }, { k: E2("PLAN DE PAGOS", "PAYMENT PLAN"), v: dicho.plan ? E2("Sí", "Yes") : "—" }]
     : h.kind === "seg" ? [{ k: E2("COMPAÑÍAS", "INSURERS"), v: dicho.cos == null ? "—" : String(dicho.cos) }, { k: E2("COMPARA", "COMPARES"), v: dicho.cmp ? E2("Sí", "Yes") : "—" }, { k: E2("COTIZACIÓN", "QUOTE"), v: cons && !cons.cents ? E2("Gratis", "Free") : "—" }]
       : [{ k: h.kind === "repair" || h.kind === "print" ? E2("LISTO EN", "READY IN") : E2("ENTREGA", "DELIVERY"), v: dicho.days == null ? "—" : dl(dicho.days) }, { k: E2("GARANTÍA", "WARRANTY"), v: dicho.warr ? E2(`${dicho.warr} días`, `${dicho.warr} days`) : "—" }, { k: E2("PRESUPUESTO", "ESTIMATE"), v: dicho.est ? E2("Antes", "First") : "—" }]).filter((z) => z.v !== "—"); // lo que no dijo no se enseña
-  const precios = pp.servicios.filter((s) => s.k !== "pct" && s.cents > 0).map((s) => ({ v: s.cents + s.gov, gx: s.gx })).sort((x, y) => x.v - y.v);
+  const precios = pp.servicios.map(desdeOpciones).filter((s) => s.k !== "pct" && s.cents > 0).map((s) => ({ v: s.cents + s.gov, gx: s.gx })).sort((x, y) => x.v - y.v);
   const desde = cons && !cons.cents ? E2("Consulta gratis", "Free consultation") : precios.length ? `${E2("Desde ", "From ")}${usd(precios[0]!.v)}${precios[0]!.gx ? E2(" + gobierno", " + government") : ""}` : E2("Servicios", "Services");
   const llamar = () => { if (pp.negocio.telefono) location.href = `tel:${pp.negocio.telefono}`; };
   const llegar = () => abrirComoLlegar({ dir: pp.negocio.direccion ?? pp.negocio.nombre });
@@ -98,8 +99,9 @@ export function PrHoja({ v }: { v: Pr }) {
   const router = useRouter();
   const [elegida, setCon] = useState("any");
   if (!v.hoja) return null;
-  const s = pp.servicios.find((x) => x.id === v.hoja);
-  if (!s) return null;
+  const s0 = pp.servicios.find((x) => x.id === v.hoja);
+  if (!s0) return null;
+  const s = desdeOpciones(s0), grupos = gruposPro(s0);
   const P = precioPro(s, es, pp.h.kind), walk = s.k === "walk";
   const gente = pp.gente.filter((p) => s.toma.includes(p.id)), con = s.toma.includes(elegida) ? elegida : "any"; // la elegida en otro servicio no se arrastra
   const llamar = !walk && !s.toma.length;
@@ -124,12 +126,17 @@ export function PrHoja({ v }: { v: Pr }) {
                 <div className="pb-1 pt-3 font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E2("EL TOTAL", "THE TOTAL")}</div>
                 {[[E2(`Honorario de ${pp.negocio.nombre}`, `${pp.negocio.nombre} fee`), usd(s.cents)], [E2("Tarifa del gobierno (se paga aparte, a la agencia)", "Government fee (paid separately, to the agency)"), usd(s.gov)]].map(([k, val]) => (
                   <div key={k} className="flex justify-between gap-3 border-b border-ink/[.06] py-2.5 text-[13px] font-semibold"><span className="text-ink/70">{k}</span><span>{val}</span></div>))}
-                <div className="flex justify-between gap-3 py-3 text-[14px] font-extrabold"><span>Total</span><span>{usd(s.cents + s.gov)}</span></div>
+                <div className="flex justify-between gap-3 py-3 text-[14px] font-extrabold"><span>Total</span><span>{`${s.desde ? E2("Desde ", "From ") : ""}${usd(s.cents + s.gov)}`}</span></div>
               </div>)}
             {s.gx && <Nota ic="law" t={E2("Este precio no incluye la tarifa del gobierno. Se paga aparte, a la agencia: la oficina te dice cuánto es.", "This price does not include the government fee. It is paid separately, to the agency: the office tells you how much.")} />}
             {s.una && <Nota ic="calendar" t={E2("Cita de una vez: ese día se hace y lo pagas en la oficina.", "One-time appointment: it is done that day and you pay at the office.")} />}
             {soloSiGanas(s, v.pp.h.kind) && <Nota ic="dollar" t={E2(`Cobra el ${s.cents / 100} % solo si ganas. Si no ganas, no pagas nada.`, `Charges ${s.cents / 100}% only if you win. If you do not win, you pay nothing.`)} />}
             {s.k === "cons" && s.cred && <Nota ic="dollar" t={E2("Si contratas el servicio, la consulta se descuenta del total.", "If you hire the service, the consultation is credited to the total.")} />}
+            {grupos.length > 0 && (
+              <div data-screen-label="Servicio · opciones" className="rounded-2xl border border-ink/[.08] px-4 py-3">
+                <div className={K}>{walk || llamar ? E2("OPCIONES", "OPTIONS") : E2("LO ELIGES AL PEDIR", "YOU CHOOSE WHEN BOOKING")}</div>
+                {grupos.map((g) => <div key={g.t.es} className="mt-2 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/75"><b className="font-bold text-ink">{nm(g.t)}:</b> {g.o.map((o) => `${nm(o.n)}${o.p ? ` (${o.p > 0 ? "+" : "−"}${usd(Math.abs(o.p))})` : ""}`).join(" · ")}</div>)}
+              </div>)}
             {s.no.length > 0 && (
               <div className="rounded-2xl bg-pro/[.14] px-3.5 py-3">
                 <div className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-pro-ink">{E2("LO QUE NO INCLUYE", "WHAT IT DOES NOT INCLUDE")}</div>

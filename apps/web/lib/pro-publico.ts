@@ -4,12 +4,13 @@ import { tomanPro } from "./pro-toman";
 import { GOV_APARTE_SQL, UNA_VEZ_SQL } from "./pro-camino";
 import { SERVICIO_VIVO } from "./visible-publico";
 import { herramientaSP } from "./salud-pro";
+import type { GrupoPro } from "./pro-opciones";
 import type { HerrPro } from "./salud-pro-comun";
 
 /* La ficha de un profesional (4k · fase4-salud-pro.md §4k): servicios con el TOTAL (honorario + gobierno por separado), la
    licencia de la oficina y la de cada persona (solo verificadas), lo que no puede hacer y cómo trabaja (legal o no). */
 type Bi = { es: string; en: string };
-export type SvcPro = { una: boolean; id: string; sec: string | null; name: Bi; desc: Bi; cents: number; gratis: boolean; dur: number; k: string; gov: number; gx: boolean; mes: boolean; hrs: string | null; unit: string | null; u: Bi | null; rem: boolean; cred: boolean; no: Bi[]; foto: string | null; who: string[]; toma: string[] };
+export type SvcPro = { una: boolean; id: string; sec: string | null; name: Bi; desc: Bi; cents: number; gratis: boolean; dur: number; k: string; gov: number; gx: boolean; mes: boolean; hrs: string | null; unit: string | null; u: Bi | null; rem: boolean; cred: boolean; no: Bi[]; opts: GrupoPro[]; foto: string | null; who: string[]; toma: string[] };
 export type ProfPro = { id: string; nombre: string; foto: string | null; langs: string[]; lic: Bi | null };
 export type ProPublico = {
   negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
@@ -29,7 +30,7 @@ export async function proPublico(negocio: string): Promise<ProPublico | null> {
       `select ${UNA_VEZ_SQL("i")} as una, i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, i.is_free as gratis, coalesce(i.duration_min, 30) as dur,
               coalesce(i.svc_kind, 'cons') as k, coalesce((i.svc_attrs->>'gov')::int, 0) as gov, ${GOV_APARTE_SQL("i")} as gx, coalesce((i.svc_attrs->>'mes')::boolean, false) as mes, i.svc_attrs->>'hrs' as hrs,
               i.svc_attrs->>'unit' as unit, i.svc_attrs->'u' as u, coalesce((i.svc_attrs->>'rem')::boolean, false) as rem, coalesce((i.svc_attrs->>'cred')::boolean, false) as cred,
-              coalesce(i.svc_attrs->'no', '[]'::jsonb) as no, i.photos[1] as foto,
+              coalesce(i.svc_attrs->'no', '[]'::jsonb) as no, coalesce(i.svc_opts, '[]'::jsonb) as opts, i.photos[1] as foto,
               coalesce((select array_agg(s.member_id::text) from staff_services s where s.item_id = i.id), '{}') as who
          from items i where i.business_id = $1 and ${SERVICIO_VIVO("i")} order by i.sort, i.id`, [negocio]),
     db().query<ProfPro>(
