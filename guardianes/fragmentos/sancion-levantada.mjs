@@ -58,6 +58,7 @@ export function sancionLevantada({ existsSync, falla, sinComent, archivos, ultim
   if (!d.includes("if (a.por_suya || a.suya) decide = null;") || !d.includes("[a.id, accion, decide, motivo]")) falla(G, AP, 0, "quien sancionó (o apela) no firma la decisión aunque la haya levantado");
   // (7)
   if (!antes(d, "if (a.oculta_hoy) a.por_suya = true;", "if (a.por_suya) return { err:") || !d.includes("cuenta_que_queda(apelado_oculto_por(target_kind, target_id)) = cuenta_que_queda($2::uuid)")) falla(G, AP, 0, "Seguridad · S-66 en el servidor");
+  if (!fn(AP, "cerrarPorElCaso").includes("and coalesce(cuenta_que_queda(apelado_oculto_por(target_kind, target_id)) <> cuenta_que_queda($2::uuid), true)")) falla(G, AP, 0, "Seguridad · S-66 al cerrar por el caso");
   if (!antes(d, "update appeals set status", '"upheld", motivo)')) falla(G, AP, 0, "la decisión se guarda antes de rechazar la foto (la foto rechazada lleva a quien decidió)");
   if (!b.includes("if cuenta_que_queda(new.decided_by) = cuenta_que_queda(apelado_oculto_por(old.target_kind, old.target_id)) then raise exception")) falla(G, MIG, 0, "Seguridad · S-66 en la base");
   const cola = u(sinComent(COLAS));

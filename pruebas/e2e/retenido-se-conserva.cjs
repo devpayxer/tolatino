@@ -81,7 +81,7 @@ const staffDe = (id, role) => ({ id, role, roleName: role, cities: [], ciudadesR
   try {
     equipo('5705550188', '5705550693', '5705550694');
     const uid = async (t) => (await q1(`select id::text from users where phone = $1`, [`+1${t}`])).id;
-    const ADM = await uid('5705550188'), LEC = await uid('5705550693'), SOP = await uid('5705550694');
+    const ADM = await uid('5705550188'), ADM2 = await uid('5705550199'), LEC = await uid('5705550693'), SOP = await uid('5705550694');
     const sesion = async (tel, o) => { const ctx = await b.newContext(); const p = await ctx.newPage(); await entrarComo(p, tel, o); return (ruta) => ctx.request.get(ENT.B + ruta); };
     const TA0 = telLibre(), pideA = APP ? await sesion(TA0, { nombre: 'Yolotzin', apellido: 'Neutra' }) : null, A = APP ? await uid(TA0) : await cuenta('Yolotzin'), TA = (await q1(`select phone from users where id = $1`, [A])).phone.slice(-10);
     await q(`update users set email = coalesce(email, $2) where id = $1`, [A, `neutra-${crypto.randomBytes(4).toString('hex')}@example.com`]);
@@ -397,7 +397,10 @@ const staffDe = (id, role) => ({ id, role, roleName: role, cities: [], ciudadesR
     ok((await q1(`select status from queue_items where id = $1::bigint`, [q7L])).status === 'decided', 'el caso se cierra');
     const ap7 = await AP.apelar(A, 'media', m7, TXT), q7b = (await casosDe(sha(f7))).find((x) => x.status === 'open')?.id;
     ok(ap7.ok === true && !!q7b, 'una apelación después de confirmar abre otra vez el caso, con la misma respuesta');
-    const k7b = await AC.decidirRetencion(q7b, 'confirmar', 'Una prueba con foto neutra'), a7 = await q1(`select status, decision_reason from appeals where target_id = $1`, [m7]);
+    const apel7 = () => q1(`select status, decision_reason from appeals where target_id = $1`, [m7]);
+    const mismo = await AC.decidirRetencion(q7b, 'confirmar', 'Una prueba con foto neutra'), q7c = (await casosDe(sha(f7))).find((x) => x.status === 'open')?.id;
+    ok(mismo.ok && (await apel7()).status === 'open' && !!q7c && q7c !== q7b, 'S-66: la apelación sigue abierta y el caso espera a otro Admin');
+    SESION.staff = staffDe(ADM2, 'admin'); const k7b = await AC.decidirRetencion(q7c, 'confirmar', 'Una prueba con foto neutra'), a7 = await apel7(); SESION.staff = staffDe(ADM, 'admin');
     ok(k7b.ok && a7.status === 'upheld' && a7.decision_reason === 'Rompe las reglas del barrio', `confirmar la resuelve con el texto común${k7b.ok ? '' : ': ' + k7b.mensaje}`);
     const q5L = (await casosDe(sha(f5))).find((x) => x.status === 'open').id, l5 = await AC.decidirRetencion(q5L, 'levantar', 'Rompe otra regla', 'regla');
     ok(l5.ok && (await q1(`select status from appeals where target_id = $1`, [m5])).status === 'open' && (await colaDe(m5)).some((x) => x.status === 'open'), 'levantar y sigue quitada: su apelación vuelve a la cola de siempre');

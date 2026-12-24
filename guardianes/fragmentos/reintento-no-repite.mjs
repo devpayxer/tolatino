@@ -115,7 +115,7 @@ export function reintentoNoRepite({ existsSync, falla, sinComent, codigo }) {
   }
   for (const k of CON_CLAVE) {
     const f = `${L}${k}.ts`, t = lee(f); if (t === null) { falla(G, f, 0, "falta el archivo"); continue; }
-    if (!/pg_advisory_xact_lock\(hashtextextended\('intento:' \|\| \$1::text \|\| ':' \|\| lower\(\$2::text\), 0\)\)`, \[(quien\.)?userId, [af]\.clave\]\);[^;]{0,40}const ya = \(await c\.query/.test(t)) falla(G, f, 0, "mira la clave sin esperar a otro envío con la misma");
+    if (!/pg_advisory_xact_lock\(hashtextextended\('intento:' \|\| \$1::text \|\| ':' \|\| lower\(\$2::text\), 0\)\)`, \[(quien\.)?userId, [af]\.clave\]\);[^;]{0,40}(?:const ya = \(await c\.query|const yaEntro = async \(\) => \(await c\.query[^;]+; let ya = await yaEntro\(\);)/.test(t)) falla(G, f, 0, "mira la clave sin esperar a otro envío con la misma");
   }
   for (const [f, x] of PANTALLAS) { const t = lee(f); if (t === null || !t.includes(x)) falla(G, f, 0, "la pantalla no manda lo que estaba viendo"); }
   const S = `${L}llave-servidor.ts`, s = lee(S) ?? "", pide = (x, msg) => { if (!s.includes(x)) falla(G, S, 0, msg); };

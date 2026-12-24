@@ -369,13 +369,14 @@ export async function cerrarApelacionesDe(c: PoolClient, k: Apelable, ids: strin
 }
 
 /* Seguridad · S-47 · Las apelaciones que esperaban un caso del Admin, con lo que él decidió (lib/retencion-decidir.ts, en su transacción). No cierra la que
-   escribió su persona ni la de algo que ella sancionó: la misma regla de appeals_antes; esa la decide otro Admin en Apelaciones. */
+   escribió su persona ni la de algo que ella sancionó o quitó (S-66): la misma regla de appeals_antes; esa la decide otro Admin en Apelaciones. */
 export type ApelacionCerrada = { k: "media"; numero: string; tid: string; uid: string; estado: "upheld" | "lifted"; motivo: string };
 export async function cerrarPorElCaso(c: PoolClient, medias: string[], staffId: string, estado: "upheld" | "lifted", motivo: string): Promise<ApelacionCerrada[]> {
   if (!medias.length) return [];
   return (await c.query<{ uid: string; numero: string; tid: string }>(
     `update appeals set status = $3, decided_by = $2::uuid, decided_at = now(), decision_reason = $4 where target_kind = 'media' and target_id = any($1::text[]) and status = 'open'
         and cuenta_que_queda(user_id) is distinct from cuenta_que_queda($2::uuid) and (sanctioned_by is null or cuenta_que_queda(sanctioned_by) is distinct from cuenta_que_queda($2::uuid))
+        and coalesce(cuenta_que_queda(apelado_oculto_por(target_kind, target_id)) <> cuenta_que_queda($2::uuid), true)
       returning user_id::text as uid, number as numero, target_id as tid`, [medias, staffId, estado, motivo])).rows.map((x) => ({ ...x, k: "media" as const, estado, motivo }));
 }
 
