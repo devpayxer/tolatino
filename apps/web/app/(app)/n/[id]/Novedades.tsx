@@ -122,7 +122,7 @@ export function NovTab({ v, logo, sesion, es, onItem, onHoras }: { v: NovedadesF
       );
     }
     if (p.kind === "encuesta" && p.poll) {
-      const P = p.poll, voto = P.mine != null, tot = P.total;
+      const P = p.poll, voto = P.mine != null || P.aparato, tot = P.total;
       return (
         <div className="mt-3 flex flex-col gap-1.5">
           {P.opts.map((o, j) => {
@@ -136,8 +136,9 @@ export function NovTab({ v, logo, sesion, es, onItem, onHoras }: { v: NovedadesF
             );
           })}
           <div className="mt-1 text-[12.5px] font-medium leading-[1.4] text-ink/60">
-            {sc1(`${tot} ${E2("VOTOS", "VOTES")}${P.closesH != null ? E2(` · CIERRA EN ${P.closesH} H`, ` · CLOSES IN ${P.closesH} H`) : ""}${voto ? E2(" · YA VOTASTE", " · YOU VOTED") : ""}`)}
+            {sc1(`${tot} ${E2("VOTOS", "VOTES")}${P.closesH != null ? E2(` · CIERRA EN ${P.closesH} H`, ` · CLOSES IN ${P.closesH} H`) : ""}${P.mine != null ? E2(" · YA VOTASTE", " · YOU VOTED") : ""}`)}
           </div>
+          {P.aparato ? <div className="text-[12.5px] font-medium leading-[1.4] text-ink/60">{E2("Ya se votó desde este teléfono. En una encuesta cuenta un voto por aparato.", "Someone already voted from this phone. A poll counts one vote per device.")}</div> : null}
         </div>
       );
     }

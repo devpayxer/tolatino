@@ -17,7 +17,7 @@ export type PermisoNeg = {
   clase: string; t: Bi; estado: EstadoPermiso;
   para: Bi[]; ocultos: number;            // sus servicios que lo piden (nombres, hasta 6) y cuántos no salen hoy por esto
   podria: Bi[];                            // los sugeridos de sus subcategorías que lo piden y todavía no ofrece
-  lic: { id: string; numero: string | null; vence: string | null; motivo: string | null; label: string; t: Bi; plazo: string | null /* sin fecha, cuenta hasta ese día */ } | null;
+  lic: { id: string; numero: string | null; vence: string | null; motivo: string | null; label: string; t: Bi; plazo: string | null /* sin fecha, cuenta hasta ese día */; recomprobar: boolean /* 1236 · `vence` es cuándo se vuelve a comprobar */ } | null;
   opciones: LicOpcion[];                   // las licencias que lo cumplen en su estado (o la federal)
   guia: { quien: Bi; url: string } | null; // 0690 · quién lo da donde está el negocio, SOLO si el equipo ya lo confirmó
   fuera: { estado: string; t: Bi; opciones: LicOpcion[]; lic: { id: string; estado: EstadoPermiso } | null }[]; // otros estados con regla: para ir allá a domicilio
@@ -72,8 +72,8 @@ export async function permisosDe(negocio: string, c: Q = db()): Promise<Permisos
   const [R, L, vig] = [
     (await c.query<{ clase: string; scope: string; kind: string; t: Bi; label: string; local: boolean }>(
       `select r.license_class as clase, r.scope, r.kind, k.title as t, k.number_label as label, k.local_issuer as local from license_rules r join license_kinds k on k.key = r.kind where r.license_class = any ($1::text[]) and r.status = 'on' order by r.scope, k.sort, r.kind`, [clases])).rows,
-    (await c.query<{ id: string; kind: string; status: string; numero: string | null; vence: string | null; motivo: string | null; label: string; t: Bi; st: string; pasada: boolean; sin_fecha: boolean; plazo: string | null }>(
-      `select l.id::text, l.kind, l.status, l.number as numero, l.expires_on::text as vence, l.biz_reason as motivo, k.number_label as label, coalesce(nullif(l.title, '{}'::jsonb), k.title) as t,
+    (await c.query<{ id: string; kind: string; status: string; numero: string | null; vence: string | null; motivo: string | null; label: string; t: Bi; st: string; pasada: boolean; sin_fecha: boolean; plazo: string | null; recomprobar: boolean }>(
+      `select l.id::text, l.kind, l.status, l.number as numero, l.expires_on::text as vence, l.recomprobar, l.biz_reason as motivo, k.number_label as label, coalesce(nullif(l.title, '{}'::jsonb), k.title) as t,
               coalesce(l.state, ci.state) as st, coalesce(l.expires_on < fecha_en_ciudad(l.city_id, now()), false) as pasada, ${SIN_FECHA_SQL("l", "k")} as sin_fecha,
               ${PLAZO_SQL("l", "k")} as plazo
          from licenses l join license_kinds k on k.key = l.kind join cities ci on ci.id = l.city_id where l.business_id = $1 and l.member_id is null and l.status <> 'withdrawn'`, [negocio])).rows,
@@ -93,7 +93,7 @@ export async function permisosDe(negocio: string, c: Q = db()): Promise<Permisos
     return {
       clase, t: permisoNombre(clase), estado: !mias.length ? "sin_regla" : vig.has(clase) ? "verificada" : lic ? (estadoLic(lic) === "verificada" ? "revision" : estadoLic(lic)) : "falta",
       para: nombres(deEsta.map((x) => x.name)), ocultos: new Set(deEsta.filter((x) => !x.sale).map((x) => x.id)).size, podria: nombres(S.filter((x) => x.clase === clase && (x.tpl === null || !S.some((y) => y.tpl === null && y.clase === clase))).map((x) => x.name)),
-      lic: lic ? { id: lic.id, numero: lic.numero, vence: lic.vence, motivo: lic.motivo, label: lic.label, t: lic.t, plazo: lic.plazo } : null, opciones: mias.map((r) => op(r, null)), guia: GUIA.filter((g) => g.clase === clase).map((g) => ({ quien: g.quien, url: g.url }))[0] ?? null,
+      lic: lic ? { id: lic.id, numero: lic.numero, vence: lic.vence, motivo: lic.motivo, label: lic.label, t: lic.t, plazo: lic.plazo, recomprobar: lic.recomprobar } : null, opciones: mias.map((r) => op(r, null)), guia: GUIA.filter((g) => g.clase === clase).map((g) => ({ quien: g.quien, url: g.url }))[0] ?? null,
       fuera: otros.map((estado) => { const rs = R.filter((r) => r.clase === clase && r.scope === estado), l = mejor(rs.map((r) => r.kind), estado); return { estado, t: rs[0]!.t, opciones: rs.map((r) => op(r, estado)), lic: l ? { id: l.id, estado: estadoLic(l) } : null }; }),
     };
   });

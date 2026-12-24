@@ -1,7 +1,7 @@
 // 23 dic (1235; docs/diseno/plan/carril-confianza.md §6) · La fecha de la licencia es obligatoria: una comprobación por regla de su tabla y de sus ajustes, con las acciones y lecturas REALES del
 // servidor (cargarApp) y el rol de la app en la base. Sin navegador ni servidor.
 //   1. Verificar pide fecha: en la base, en la cola y en la ficha 360.        2. El plazo de las de antes: 30 días en su ciudad, una vez, solo a quien toca, con su caso.
-//   3. Lo que escribe el negocio no cuenta; cambiar el número lo borra todo.  4. «No vence»: con permiso y motivo; quitarlo da el plazo una sola vez.
+//   3. Lo que escribe el negocio no cuenta; cambiar el número lo borra todo.  4. «No vence»: ningún tipo se marca (1236); quitarlo da el plazo una sola vez.
 //   5. Los avisos, uno por umbral y dueña.   6. Transporte: lo nuevo no se abre sin fecha; lo que salía sigue.   7. Carreras.   8. La semilla trae fechas.
 // Uso: node pruebas/e2e/licencia-con-fecha.cjs. Guardián: licenciaConFecha.
 const ENT = require('../lib/entorno.cjs');
@@ -98,13 +98,16 @@ const PAN = { ...ST, 'apps/web/lib/panel.ts': { accesoPanel: async () => ({ nego
   dueno(`update license_kinds set no_vence = false where key = '${K}'`);
   P.enc = false; ok(!(await AD.tipoNoVence(K, true, 'Prueba')).ok, 'sin cat:encender, no'); P.enc = true;
   ok(!(await AD.tipoNoVence(K, true, '  ')).ok && !(await AD.tipoNoVence('pa_plcb', true, 'x')).ok && !(await AD.tipoNoVence('comida_preparada', true, 'x')).ok, 'ni sin motivo, ni una de licor, ni la de una autoridad local');
-  r = await AD.tipoNoVence(K, true, 'Norma de prueba'); ok(r.ok && aud.at(-1).action === 'catalogo.licencia.no_vence' && aud.at(-1).reason === 'Norma de prueba', 'con motivo, y queda en la auditoría', r);
+  r = await AD.tipoNoVence(K, true, 'Norma de prueba'); ok(!r.ok && /12 meses/.test(r.mensaje), 'con motivo tampoco: ningún tipo queda sin fecha, y dice qué hacer', r);
+  ok(await falla(() => q(`update license_kinds set no_vence = true where key = $1`, [K]), /ningún tipo queda sin fecha/) && (await q1(`select count(*)::int n from license_kinds where no_vence`)).n === 0, 'la base se lo impide a la app, y no hay ninguno marcado');
+  // Si alguno lo estuviera (solo a mano, como el dueño de la base), quitarlo sigue haciendo lo suyo.
+  dueno(`update license_kinds set no_vence = true where key = '${K}'`);
   c = await abre(n1); r = await AC.decidirLicencia(c, 'valid', '', { visto: await visto(n1) }); x = await L(n1); ok(r.ok && x.vale && x.con && x.vence === null, 'se verifica sin fecha y vale', [r, x]);
   const marca = async (b) => (await q1(`select lic_valid v from business_stats_cache where business_id = $1`, [b])).v.includes(K);
   ok((await L(n2)).vale && await marca(`licf-${RUN}-e2`), 'la que no contaba por su fecha vuelve a contar, también en la tarjeta');
-  r = await AD.tipoNoVence(K, false, 'Sí vence'); x = await L(n1); ok(r.ok && x.plazo === dia(30) && x.vale && !x.con && await casos(n1) === 1, 'quitarlo le da 30 días y abre su caso', [r, x]);
+  r = await AD.tipoNoVence(K, false, 'Sí vence'); x = await L(n1); ok(r.ok && aud.at(-1).action === 'catalogo.licencia.vence' && aud.at(-1).reason === 'Sí vence' && x.plazo === dia(30) && x.vale && !x.con && await casos(n1) === 1, 'quitarlo le da 30 días y abre su caso', [r, x]);
   ok((await L(n2)).plazo === dia(-5) && !(await L(n2)).vale && !await marca(`licf-${RUN}-e2`), 'a la que ya gastó su plazo, no');
-  dueno(`update licenses set sin_fecha_hasta = sin_fecha_hasta - 3 where id = ${n1}`); await AD.tipoNoVence(K, true, 'x'); await AD.tipoNoVence(K, false, 'x'); ok((await L(n1)).plazo === dia(27), 'encender y apagar otra vez no lo reinicia');
+  dueno(`update licenses set sin_fecha_hasta = sin_fecha_hasta - 3 where id = ${n1}`); dueno(`update license_kinds set no_vence = true where key = '${K}'`); await AD.tipoNoVence(K, false, 'x'); ok((await L(n1)).plazo === dia(27), 'encender y apagar otra vez no lo reinicia');
 
   console.log('5 · Los avisos');
   const s1 = vieja(A, 'ptin', 30), DE = async () => { const n = avisos.length; await LI.barrerLicenciasFecha(); return avisos.slice(n).filter((y) => y.o?.ref?.[1] === s1); };
