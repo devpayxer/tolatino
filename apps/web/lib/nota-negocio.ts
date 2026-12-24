@@ -20,7 +20,7 @@ const OPERACION = `select o.id::text, o.city_id as city, ${OPERACION_DELICADA("o
 const SOLICITUD = `select r.id::text, r.city_id as city, negocio_delicado(t.business_id) as delicada, nullif(trim(r.form->>'nota'), '') as nota
     from request_targets t join service_requests r on r.id = t.request_id where t.business_id = $1 and r.number = $2`;
 const HAY = { op: `select x.nota is not null as hay, x.delicada, x.id, x.city from (${OPERACION}) x`, sol: `select x.nota is not null as hay, x.delicada, x.id, x.city from (${SOLICITUD}) x` };
-const TEXTO = { op: `select x.nota from (${OPERACION}) x`, sol: `select x.nota from (${SOLICITUD}) x` };
+const TEXTO = { op: `select x.nota from (${OPERACION}) x where not x.delicada`, sol: `select x.nota from (${SOLICITUD}) x where not x.delicada` };
 const cual = (det: string): { k: "op" | "sol"; num: string } | null => {
   const o = DE_OPERACION.exec(det)?.[1], s = DE_SOLICITUD.exec(det)?.[1];
   return o ? { k: "op", num: o } : s ? { k: "sol", num: s } : null;
@@ -38,10 +38,11 @@ export async function leerNotaNegocio(s: Staff, negocio: string, det: string, mo
   if (m.length < 10) return { ok: false, msg: { es: "Escribe por qué necesitas leerla (al menos 10 letras).", en: "Write why you need to read it (at least 10 letters)." } };
   const no: { ok: false; msg: Bi } = { ok: false, msg: { es: "Esa nota no se puede abrir desde aquí.", en: "That note can’t be opened from here." } };
   if (!q) return no;
+  if (!colasVisibles(s).includes("sop")) return { ok: false, msg: { es: "Tu rol no lee las notas de los clientes.", en: "Your role can’t read customer notes." } };
   return tx(async (c) => {
     const x = (await c.query<{ id: string; city: string | null; delicada: boolean; hay: boolean }>(HAY[q.k], [negocio, q.num])).rows[0];
-    if (!x || !x.hay || x.delicada) return no;
-    if (!colasVisibles(s).includes("sop") || (s.cities.length && (!x.city || !s.cities.includes(x.city)))) return { ok: false as const, msg: { es: "Tu rol no lee las notas de los clientes en esa ciudad.", en: "Your role can’t read customer notes in that city." } };
+    // Las ciudades de su rol (las mismas con que abrió el panel); una nota de otra ciudad contesta lo mismo que si no existiera.
+    if (!x || !x.hay || x.delicada || (s.ciudadesRol.length && (!x.city || !s.ciudadesRol.includes(x.city)))) return no;
     await auditar(c, { actor: s.id, action: "nota.negocio.leer", targetKind: det.startsWith("sol:") ? "service_request" : "operation", targetId: x.id, city: x.city, after: { numero: q.num, negocio }, reason: m });
     const nota = (await c.query<{ nota: string | null }>(TEXTO[q.k], [negocio, q.num])).rows[0]?.nota;
     return nota ? { ok: true as const, nota } : no;

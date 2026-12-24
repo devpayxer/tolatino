@@ -43,9 +43,11 @@ const casos = [
   [L + 'rastro-lectura.ts', "interval '10 minutes' and action = 'soporte.releer'", "interval '10 days' and action = 'soporte.releer'", 'vale 10 minutos para quien lo dio'],
   ['apps/web/app/api/ayuda/foto/[id]/route.ts', ' && (!m.tkcerrado || (await motivoVigente(s.id, m.tk)))', '', 'la foto de un caso resuelto'],
   [L + 'admin-colas.ts', "o.details->>'rubro' = 'salud' or ${OPERACION_DELICADA(\"o\")} then null else coalesce(", "o.details->>'rubro' = 'salud' then null else coalesce(", 'no dice el servicio de la cita'],
+  [L + 'admin-colas.ts', 'case when not ${SAL_TAPADA} then h.amount_cents end as amount', 'h.amount_cents as amount', 'no dice cuánto pide'],
+  [L + 'admin-colas.ts', 'case when not ${SAL_TAPADA} then ${ACUERDO_SQL} end as acuerdo', '${ACUERDO_SQL} as acuerdo', 'no dice cuánto pide'],
   [L + 'admin-colas.ts', "(h.status = 'resolved' or ${AYUDA_SALUD}) and not", "h.status = 'resolved' and not", 'una ayuda resuelta o de Salud'],
   [L + 'admin-colas.ts', "case when not (${AYUDA_SALUD} and ${AYUDA_TAPADA}) or h.reason = 'noatendio' then h.reason end as reason", 'h.reason', 'una ayuda de Salud tapada'],
-  [L + 'admin-colas.ts', "b.category_id is distinct from 'NEG-SALUD' and q.queue in", 'q.queue in', 'la lista de colas'],
+  [L + 'admin-colas.ts', "where not ${AYUDA_SALUD} and q.queue in", 'where q.queue in', 'la lista de colas'],
   [L + 'auditoria-texto.ts', 'reason: null };', 'reason: x.reason };', 'lo que escribió alguien de fuera del equipo'],
   ['apps/web/app/admin/sistema/Auditoria.tsx', '.map((x0) => sinLoEscrito(x0.actor_kind, x0))', '', 'pasan por sinLoEscrito'],
 ];

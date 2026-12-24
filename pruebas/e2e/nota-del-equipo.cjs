@@ -42,7 +42,7 @@ let n = 0, mal = 0; const ok = (x, m) => { n++; if (!x) mal++; console.log(`  ${
     ok(sql(`select count(*) || '|' || coalesce(bool_or(coalesce(after::text, '') || coalesce(reason, '') like '%${T}%')::text, '') from audit_entries where action = 'nota.negocio.leer' and actor_id = '${E}'`) === '1|false', 'queda en la auditoría, sin el texto');
     await ir(eq); ok(!(await eq.content()).includes(T), 'al volver a entrar, otra vez tapada');
     if (rol) { const ve = await abre(tels[2]); await ir(ve); await ve.getByRole('button', { name: 'Leer con motivo' }).click(); await ve.getByText('El cliente escribió a Soporte por este pedido.').click(); await ve.getByRole('button', { name: 'Leer la nota' }).click();
-      ok(await ve.getByText('Tu rol no lee las notas de los clientes en esa ciudad.').waitFor({ timeout: 15000 }).then(() => true, () => false) && !(await ve.content()).includes(T), `con el papel «${rol}», que no trabaja las ayudas: no se abre`); }
+      ok(await ve.getByText('Tu rol no lee las notas de los clientes.').waitFor({ timeout: 15000 }).then(() => true, () => false) && !(await ve.content()).includes(T), `con el papel «${rol}», que no trabaja las ayudas: no se abre`); }
     ok(!err.length, `sin errores en el navegador${err.length ? ': ' + err[0] : ''}`);
   } finally { sql(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'system' where user_id = '${U}'; update staff_members set status = 'removed' where user_id in ('${E}', '${V}')`); await br.close(); }
   console.log(`${n - mal}/${n}`); if (mal) process.exit(1); console.log('OK nota-del-equipo');

@@ -6,9 +6,11 @@ const R = ENT.RAIZ, G = 'notaDelNegocio', N = 'apps/web/lib/nota-negocio.ts', P 
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
   [N, 'const HAY = { op: `select x.nota is not null as hay,', 'const HAY = { op: `select x.nota is not null as hay, x.nota,', 'no trae su texto'],
-  [N, 'if (!x || !x.hay || x.delicada) return no;', 'if (!x || !x.hay) return no;', 'no abre lo delicado'],
+  [N, 'x.hay || x.delicada || (s.', 'x.hay || (s.', 'no abre lo delicado'],
   [N, 'if (m.length < 10) return', 'if (m.length < 0) return', 'pide motivo, rol y ciudad'],
-  [N, '!colasVisibles(s).includes("sop") || ', '', 'pide motivo, rol y ciudad'],
+  [N, 'if (!colasVisibles(s).includes("sop")) return', 'if (!s) return', 'pide motivo, rol y ciudad'],
+  [N, 'op: `select x.nota from (${OPERACION}) x where not x.delicada`', 'op: `select x.nota from (${OPERACION}) x`', 'se vuelve a mirar que no sea delicado'],
+  [N, ' || (s.ciudadesRol.length && (!x.city || !s.ciudadesRol.includes(x.city)))', '', 'pide motivo, rol y ciudad'],
   [N, 'action: "nota.negocio.leer"', 'action: "otra"', 'deja su rastro antes'],
   [N, 't.business_id = $1 and r.number = $2', 'r.number = $2 and $1 <> \'\'', 'la nota es de este negocio'],
   [P, 'const notaEq = acc.soloVer ? await', 'const notaEq = d ? await', 'solo al equipo'],
