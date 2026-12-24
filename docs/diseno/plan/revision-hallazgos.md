@@ -1119,7 +1119,7 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 | AUT-33 | «No se ha cobrado nada» con el depósito cobrado | Auto y Hogar | — | — | No |
 | AUT-34 | Tras «No había nadie», textos de una visita hecha | Auto y Hogar | — | — | No |
 | AUT-42 | Los $95 del diagnóstico no se cobran nunca | Auto y Hogar | — | — | No |
-| AUT-43 | Promete retener un depósito sin Cobros activados | Auto y Hogar | a036d0923 | Paquete 5b | No |
+| AUT-43 | Promete retener un depósito sin Cobros activados | Auto y Hogar | a036d0923 | Paquete 5b |Sí, en copia local del 5b; falta servirse |
 | AUT-48 | El concesionario debe llamar y no tiene el teléfono | Transporte | — | — | No |
 | AUT-49 | Se guarda el precio nuevo y dice «es lo que viste» | Transporte | — | — | No |
 | AUT-50 | Un GAP de $495 dice «Gratis» | Transporte | — | — | No |
@@ -1145,3 +1145,7 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 **CIT-1, arreglado:** «Citas» guarda en un taller y en un negocio del hogar con «Más depósito en trabajos grandes» apagado; en el taller, también encendido y al apagarlo otra vez.
 
 **AUT-2, sigue y ahora pasa siempre · frena abrir:** «25.00» en DEPÓSITO se guarda como $250 y dice «Guardado» (visto en los dos negocios). Llevado hasta el cobro: una visita de $0 retuvo $250 y los cobró al confirmar. «5.00» queda en $500 y «12,50» en $125. Código: `apps/web/app/panel/Oficios.tsx:343` y `:351-353`. Lo lleva Super Admin con COM-19.
+
+## Repetido sobre el Paquete 5b (24 dic, copia local de 6e17a2421)
+
+**AUT-43, arreglado:** en un negocio con depósito puesto y sin Cobros activados, la reserva dice «Hoy $0, no se cobra nada» y ya no pide tarjeta. Visto en `splash-car-wash` (C-4831 y C-4832) y en `plomeria-rodriguez` (C-4833 y C-4834), en teléfono ES y computadora EN. La ficha dice «Depósito: No pide». La versión anterior, con los mismos pasos, prometía retener $25 y $40. Con Cobros activados el depósito sigue igual: retenido al pedir y cobrado al confirmar (C-4835).
