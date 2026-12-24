@@ -275,7 +275,7 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
       await avisar(userId, "help_directo", { num: hnum }, { href: hrefAyuda(numero), ref: ["help", hnum] });
       const biz = (await db().query<{ biz: string }>(`select business_id as biz from operations where number = $1`, [numero])).rows[0]?.biz;
       if (esEstafa(reason, rubro) && biz) await (await import("./visitas-inm")).avisarRetiradas(biz).catch(() => undefined); // S-40 · si falla, lo manda el barrido
-      if (pausado != null && biz) await avisarNegocio(biz, "biz_help_pausa", { item: `«${pausado}»` }, { href: `/panel/${biz}/hoy`, ref: ["help", hnum] });
+      if (pausado != null && biz) await avisarNegocio(biz, "biz_help_pausa", { item: `«${pausado}»` }, { href: `/panel/${biz}/hoy`, ref: ["business", biz] });
     }
     // «No tenían licencia» (Niños) también abre la cola Licencias, como «ley» de Profesionales.
     if (reason === "ley" || reason === "lic") await marcarLicencia(numero).catch(() => undefined);
@@ -409,8 +409,7 @@ export async function ayudaCitaPanel(negocio: string, numero: string): Promise<A
   if (!r) return null;
   // HN · Un reporte de seguridad no le llega al negocio (ni motivo, ni palabras, ni fotos, ni quién): su ficha dice lo mismo en todas las visitas del anuncio (enRevisionDelEquipo).
   const rub = rubroDe(r.cat, numero);
-  if (esReservada(r.reason, rub)) return null;
-  if (r.antes && esReservada(r.antes.reason, rub)) { r.antes = null; r.ampliada = null; }
+  if (esReservada(r.reason, rub) || (r.antes && esReservada(r.antes.reason, rub))) return null;
   const p = SIN_DINERO.has(rubroDe(r.cat, numero)) ? null : await depositoDe(r.op, { negocio });
   const retenido = /^[AM]-/.test(numero) ? (await qAcceso<{ n: number }>({ negocio }, `select coalesce(sum(coalesce(held_cents, amount_cents)), 0)::int as n from payments where operation_id = $1::bigint and status = 'held'`, [r.op])).rows[0]?.n ?? 0 : 0;
   return { ...fila(r), devolvible: devolvible(p), tarjeta: tarjetaL(p), retenido, etapa: r.etapa, tope: r.etapa === "media" ? await txAcceso({ negocio }, (c) => topeRebaja(c, r.op)) : devolvible(p) };

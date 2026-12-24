@@ -110,7 +110,7 @@ const reset = () => {
   await y.screenshot({ path: OUT + 'h4if-estado-revision-m.png', fullPage: true });
   await m.goto(`${B}/n/${INM}?tab=svc`); await m.waitForLoadState('networkidle');
   ok(!(await m.content()).includes(PNAME), 'la ficha pública ya no ofrece la propiedad');
-  ok(sql(`select count(*) from notifications n where n.ref_id = '${HN1}' and n.tpl = 'biz_help_pausa'`) !== '0' && sql(`select count(*) from notifications n where n.ref_id = '${HN1}' and n.tpl = 'help_directo'`) !== '0', 'avisos: al negocio la pausa, a la persona que lo revisa To\'Latino');
+  ok(sql(`select count(*) from notifications n where n.ref_id = '${INM}' and n.tpl = 'biz_help_pausa' and n.created_at > now() - interval '10 minutes'`) !== '0' && sql(`select count(*) from notifications n where n.ref_id = '${HN1}' and n.tpl = 'help_directo'`) !== '0', 'avisos: al negocio la pausa, a la persona que lo revisa To\'Latino');
   await yes.goto(`${B}/panel/${INM}/hoy?det=vis:${V1}`); ok(await ve(yes.getByText(/To’Latino revisa esta visita\. En la app no se cobró nada/)), 'el panel de la agencia: la frase neutra y qué pasa con el dinero');
   // HN · Ni el motivo, ni las palabras, ni la foto, ni que fue esta persona; otra visita del mismo anuncio dice lo mismo.
   const txt = await yes.content(); ok(!/posible estafa|possible scam|Me cobraron por ver|me pidió \$50/i.test(txt) && !txt.includes(HN1), 'la agencia no lee el motivo, las palabras ni la solicitud');

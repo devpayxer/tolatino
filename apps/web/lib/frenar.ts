@@ -89,7 +89,7 @@ export async function quitarPausa(c: PoolClient, s: Staff, negocio: string, caus
     return s.role === "admin" ? { err: `${cual} ${E2("Decídelo desde su caso en Colas o en su 360° › Dinero.", "Decide it from the case in Queues or in its 360° › Money.")}`, confirma: debe }
       : { err: `${cual} ${E2("Los pagos se sueltan cuando terminen. Antes, solo lo decide un Admin.", "The payouts are released once they finish. Before that, only an Admin decides.")}` };
   }
-  if (debe.n && m.length < MOTIVO_IGUAL) return { err: E2("Escribe con tus palabras por qué se sueltan antes de que terminen esas devoluciones.", "Write in your own words why they are released before those refunds finish.") };
+  if (debe.n && (m.match(/\p{L}/gu) ?? []).length < MOTIVO_IGUAL) return { err: E2("Escribe con tus palabras por qué se sueltan antes de que terminen esas devoluciones.", "Write in your own words why they are released before those refunds finish.") };
   await ponerAcceso(c, { equipo: s.id });
   const h = await c.query(`update payout_holds set released_at = greatest(now(), held_at), released_by = $2::uuid where business_id = $1 and cause = $3 and released_at is null`, [negocio, s.id, causa]);
   return { err: null, quitadas: h.rowCount ?? 0, debe };
@@ -98,16 +98,19 @@ const cuantasFaltan = (d: Confirma, E2: (es: string, en: string) => string) => E
   `${d.n === 1 ? "1 refund to its customers is" : `${d.n} refunds to its customers are`} not finished: ${usd(d.centavos)}${d.fallidas ? `, ${d.fallidas} that failed (Plans › Revenue › Alerts)` : ""}.`);
 /* Lo que dice la auditoría cuando un Admin lo decidió con devoluciones sin terminar. */
 export const loQueFaltaba = (d: Confirma) => (d.n ? { con_devoluciones_sin_terminar: d.n, por_devolver: d.centavos, no_salieron: d.fallidas, clave: d.clave, confirmado_dos_veces: "sí" } : {});
-/* Al restaurar un negocio suspendido, su causa la cierra la base. Si le quedan devoluciones a clientes sin terminar, antes queda una del equipo, con el texto neutro que lee el dueño: los pagos siguen en
+/* Al restaurar un negocio suspendido, su causa la cierra la base. Si le quedan cancelaciones o devoluciones a clientes sin terminar, antes queda una del equipo, con el texto neutro que lee el dueño: los pagos siguen en
    pausa y se reanudan como cualquier otra. Con otra causa ya abierta no hace falta. Dentro de la transacción que restaura; devuelve la frase para el equipo, o null. */
-export async function pausaAlRestaurar(c: PoolClient, s: Staff, negocio: string, E2: (es: string, en: string) => string): Promise<string | null> {
+export async function pausaAlRestaurar(c: PoolClient, s: Staff, negocio: string, E2: (es: string, en: string) => string): Promise<{ frase: string; debe: Confirma } | null> {
   const h = (await c.query<{ causa: string }>(`select cause as causa from payout_holds where business_id = $1 and released_at is null`, [negocio])).rows.map((x) => x.causa);
   if (h.length !== 1 || h[0] !== "suspension") return null;
-  const FN = await import("./frenar-negocio"), debe = await FN.porDevolver(c, negocio);
+  const FN = await import("./frenar-negocio"), faltan = await FN.sinTerminar(c, negocio), debe = await FN.porDevolver(c, negocio);
   await ponerAcceso(c, { equipo: s.id });
-  if (!debe.n) return null;
+  if (!faltan && !debe.n) return null;
   await c.query(`insert into payout_holds (business_id, cause, reason, held_by) values ($1, 'equipo', $2, $3::uuid) on conflict (business_id, cause) where released_at is null do nothing`, [negocio, FN.MOTIVO_NEUTRO, s.id]);
-  return cuantasFaltan(debe, E2);
+  // Que alguien se acuerde de reanudarlos: queda en las alertas de dinero hasta que el equipo la cierre.
+  await (await import("./dinero-alertas")).alertarEnTx(c, "refund_stuck", `restaurado:${negocio}:${(await c.query<{ t: string }>(`select extract(epoch from now())::bigint::text as t`)).rows[0]!.t}`, { monto: debe.centavos, negocio, detalle: {
+    es: "Volvió de una suspensión con devoluciones a clientes sin terminar: sus pagos al banco siguen en pausa. Cuando terminen, reanúdalos en su 360° › Dinero.", en: "It came back from a suspension with customer refunds not finished: its bank payouts stay paused. Once they finish, resume them in its 360° › Money." } });
+  return { frase: debe.n ? cuantasFaltan(debe, E2) : E2(`${faltan === 1 ? "Falta 1 cancelación o devolución" : `Faltan ${faltan} cancelaciones o devoluciones`} de sus clientes.`, `${faltan === 1 ? "1 customer cancellation or refund is" : `${faltan} customer cancellations or refunds are`} still going out.`), debe };
 }
 export type QueSuelta = "negocio" | "equipo"; // los del negocio y sus eventos, o los de las personas de su equipo: cada decisión suelta lo suyo
 export async function soltarPagosEvt(s: Staff, negocio: string, motivo: string, que: QueSuelta = "negocio", igual: string | null = null): Promise<{ err: string | null; confirma?: Confirma }> {
