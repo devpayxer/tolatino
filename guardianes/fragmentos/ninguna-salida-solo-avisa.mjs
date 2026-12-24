@@ -37,11 +37,11 @@ export function ningunaSalidaSoloAvisa({ falla, sinComent }) {
   const J = sinComent(`${L}citas-flujo.ts`), dec = sm.slice(sm.indexOf("export const DECIDE_EQUIPO"), sm.indexOf("export const REVISA_EQUIPO"));
   if (!/const RECLAMO_CONTESTADO = [^;]*h\.reason = 'noatendio' and h\.status in \('answered', 'resolved'\)/.test(sm) || !dec.includes("h.reason <> 'noatendio' and h.agreed_state is distinct from 'agreed')") || /h\.status/.test(dec)) mal(S, "una Ayuda ya contestada o resuelta contaría como silencio: el depósito volvería contra lo que se habló o decidió");
   if (!J.includes('if ((paso === "nollego" || paso === "nadie") && ["", "road"].includes(o.detail ?? "") && yaDijeron(o.det) === "si") return no(') || !J.includes("if (!(await negocioDiceQueNo(c, o.id))) return { ok: true };")) mal(`${L}citas-flujo.ts`, "con el sí del cliente, «No llegó» se quedaría el depósito, o «No se hizo» no lo pasaría al equipo");
+  }
   const d = sinComent(D);
   pide(D, d, "idem: `${d.idem}-p${p.id}`", "cada cobro lleva su propia llave");
   pide(D, d, "qAcceso<Pago>({ sistema: \"cobros\" }", "los cobros se leen declarando quién (sin eso salen cero filas y parecería que no se debe nada)");
   pide(D, d, "x.status in ('needs_response', 'under_review') limit 1`, [p.id, d.op])).rowCount) throw new Disputada();", "la disputa se mira otra vez con el candado del cobro");
-  }
   pide(D, d, "if (falta <= 0 || p.disp || p.espera || p.mia || p.duda) continue;", "con una disputa, otra en camino o la suya ya pedida no se pide otra");
   pide(D, d, "p.amt - p.dev - p.fuera - p.perd", "lo que falta descuenta lo ya devuelto, lo que va en camino, lo resuelto por fuera y lo que devolvió el banco");
   pide(D, d, 'const st = !deben.length && !viva ? "done"', "se cierra solo cuando no falta nada ni hay nada en camino");
