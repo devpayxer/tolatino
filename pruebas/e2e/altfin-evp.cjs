@@ -4,9 +4,9 @@
 // está a tiempo no se toca ni avisa. Sin depósito que soltar (este se cobra al aceptar). Los avisos se anotan en memoria, no se mandan.
 // Precondiciones propias (corre dos veces seguidas): su negocio, su cliente y sus solicitudes; el barrido va filtrado por SU negocio y SU número.
 // Uso: node pruebas/e2e/altfin-evp.cjs   (la base de pruebas arriba; sin servidor). Cada comprobación escribe «✓ …» o «✗ …» (pruebas/lib/alt-fin.cjs › ok) y el total al final.
-const A = require('../lib/alt-fin.cjs');
+const A = require('../lib/alt-fin.cjs'), { cargar } = require('../lib/ts-servidor.cjs');
 const { db, q1, n1, ok, avisados } = A;
-const R = A.modulo('apps/web/lib/evento-privado.ts', { './config': { valor: async () => '60', cfgSql: () => '48', valores: async () => ({ evp_responder_h: 24, evp_propuesta_h: 48 }) }, './mensajes': {} });
+const R = A.modulo('apps/web/lib/evento-privado.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './config': { valor: async () => '60', cfgSql: () => '48', valores: async () => ({ evp_responder_h: 24, evp_propuesta_h: 48 }) }, './mensajes': {} });
 const TPL = ['evp_vence', 'evp_biz_vence'];
 
 (async () => {

@@ -514,7 +514,7 @@ function detalle(c: Ctx): Sec | null {
   if (id === "envsr") return sinRepartidorPantalla(c);
   if (id.startsWith("rep:")) return repartidorDetalle(c, id.slice(4));
   if (id.startsWith("stf:")) return equipoDetalle(c, id.slice(4));
-  if (/^(item|mcat|mgrp):/.test(id)) return menuDetalle(c, id);
+  if (id === "carta" || /^(item|combo|mcat|mgrp):/.test(id)) return menuDetalle(c, id);
   if (id.startsWith("ped:")) return pedidoDetalle(c);
   if (id.startsWith("enc:")) return productoEncargo(c, id.slice(4)); // P-2
   if (id.startsWith("rsv:")) return rsvDetalle(c);
@@ -726,6 +726,8 @@ function videoBloques(c: Ctx): (Bloque | null)[] {
   const subir = () => c.pickFiles(false, (files) => {
     const f = files[0];
     if (!f) return;
+    // Cloudflare gratis corta en 100 MB: el tope (el mismo de app/api/negocio/video) se mira ANTES de subir; lo que ya había no se toca.
+    if (f.size > 95 * 1024 * 1024) { c.toast(E2("El video pesa demasiado (máximo 95 MB).", "The video is too large (95 MB max).")); return; }
     c.setUi({ vSub: 0 });
     c.run(() => new Promise((ok) => {
       const x = new XMLHttpRequest(), fd = new FormData();

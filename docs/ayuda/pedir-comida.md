@@ -1,7 +1,7 @@
 # Pedir comida · Ordering food
 
 _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu`), **Finalizar pedido** (`/n/{negocio}/pagar`) y **Tu pedido**
-(`/pedido/{número}`), teléfono y escritorio. Comida y Bebidas. Recoger y delivery, con tarjeta o pago en el local según el negocio. Versión: 25 nov 2026. Audiencia: vecino. Tema: pedidos._
+(`/pedido/{número}`), teléfono y escritorio. Comida y Bebidas. Recoger y delivery, con tarjeta o pago en el local según el negocio. Versión: 23 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 - **Menú (Pro):** pestaña con las categorías arriba (se pegan al bajar), **Populares**, y cada plato con foto, precio y
@@ -24,15 +24,15 @@ _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu
 - **Finalizar pedido con delivery:** **Entrega** (tu dirección predeterminada de Mis direcciones; **Cambiar** te lleva a
   elegir otra o agregar una y vuelve al pago), cuándo llega, **Cómo te lo entregamos** (en la mano o dejar en la puerta),
   **Al llegar** (toca el timbre, no toques el timbre, llámame, escríbeme), instrucciones para el repartidor (200 letras),
-  **Guardar para Casa** (la próxima vez sale igual), **Propina al repartidor** (15, 18, 20 % u otra; va completa a quien
-  entrega) y el resumen con envío y propina. Pagas con tarjeta en la app o en efectivo al recibir, según lo que acepte el negocio.
+  **Guardar para Casa** (la próxima vez sale igual), **Propina al repartidor** (15, 18, 20 % u otra; es para quien
+  te lo entrega) y el resumen con envío y propina. Pagas con tarjeta en la app o en efectivo al recibir, según lo que acepte el negocio.
 - **Tu pedido enviado:** número, estado (enviado → aceptado → en la cocina → listo → recogido, con la hora real de cada
   paso), a qué hora está listo, cuánto pagas (o si ya va con tarjeta: RETENIDO o PAGADO), dónde recoges y lo que pediste. Llamar al negocio. Se
   actualiza solo mientras está en curso.
 - **Tu pedido con delivery:** enviado → preparando → en camino → entregado, **LLEGA** entre tal y tal hora, «Pagas $X en
   efectivo al recibir» (o lo pagado con tarjeta), a dónde se entrega y cómo, envío y propina. Si el negocio usa una app externa (DoorDash, Uber
   Eats) y pega el enlace, sale **Seguir en DoorDash**.
-- **Cancelar pedido** (`/pedido/{número}/cancelar`): gratis mientras el negocio no lo acepta; eliges por qué (opcional).
+- **Cancelar pedido** (en la página de tu pedido): gratis mientras el negocio no lo acepta; eliges por qué (opcional).
 - **Volver a pedir:** al terminar o si no se pudo, pone los mismos platos con sus opciones en tu carrito.
 
 ## Qué pasa en cada caso
@@ -78,13 +78,19 @@ negocio.
 **¿Por qué no veo delivery?** Ese negocio no lleva a domicilio, tu dirección queda fuera de su zona, ya pasó su último
 delivery de hoy o lo tiene en pausa. Recoger sigue disponible.
 
-**¿La propina es obligatoria?** No. Puedes elegir 15, 18, 20 % u otra cantidad, incluso $0. Va completa a quien entrega.
+**¿La propina es obligatoria?** No. Puedes elegir 15, 18, 20 % u otra cantidad, incluso $0. Es para quien te lo entrega; con el equipo del negocio, si pagas en efectivo se la queda en el momento; con tarjeta, la recibe el negocio y se la paga.
 
 **¿Cómo pago el delivery?** Con tarjeta en la app o en efectivo al recibir, según lo que acepte el negocio.
 
 **¿Y si cambian el precio después de pedir?** Tu pedido guarda el precio con el que lo hiciste.
 
-**¿Qué es «Lleva o es» en un plato?** Las etiquetas que marcó el negocio en su panel (picante, vegetariano, sin gluten, pescado o mariscos, lácteos, huevo, maní o nueces). Las pone el negocio, no To'Latino: no son una garantía médica. Si tienes una alergia, pregúntale al negocio antes de pedir (Mensaje o Llamar) y escríbelo en las instrucciones del plato.
+**¿Cómo sé si un plato lleva algo que no puedo comer?** Abre el plato. Verás hasta tres listas: lo que **lleva**, lo que el negocio dice que **no lleva**, y lo que **el negocio no ha dicho**. Que algo no esté dicho no significa que no lo lleve. Si eliges una opción que sí lo lleva, la hoja del plato te avisa.
+
+**¿Quién dice lo que lleva un plato?** El negocio, no To'Latino: no es una garantía médica. Si tienes una alergia, pregúntale antes de pedir (Mensaje o Llamar) y escríbelo en las instrucciones del plato.
+
+**¿Puedo buscar dentro del menú?** Sí, si el menú tiene seis platos o más. Escribe el plato, un ingrediente o la categoría. Debajo salen los filtros de dieta que algún plato de ese menú cumple; solo muestran lo que el negocio declaró.
+
+**¿Por qué falta un plato en mi pedido guardado?** Porque el menú cambió: el negocio quitó el plato o una de las opciones que elegiste. Te lo decimos arriba del menú. Si lo quieres, agrégalo otra vez.
 
 ## Cupón
 Si sigues a un negocio y publicó un **cupón para seguidores**, al pagar escribe el código en **Código de cupón** y toca **Aplicar**. Si vale, dice «−$3.00 ·
@@ -112,14 +118,14 @@ no la pantalla: si algo cambió mientras pagabas, te lo dice y el pedido no sale
   (**Card** if the business accepts it in the app, or **Pay at the place**) and the summary. **Send order**.
 - **Checkout with delivery:** **Delivery** (your default address from My addresses; **Change** takes you to choose another or add one and returns to checkout),
   when it arrives, **How we deliver it** (hand it to me or leave at the door), **On arrival** (ring the bell, do not ring the bell, call me, text me),
-  instructions for the courier (200 characters), **Save for Home** (next time it comes out the same), **Courier tip** (15, 18, 20 % or another; all of it goes
-  to whoever delivers) and the summary with the delivery fee and tip. You pay by card in the app or in cash on receipt, depending on what the business accepts.
+  instructions for the courier (200 characters), **Save for Home** (next time it comes out the same), **Courier tip** (15, 18, 20 % or another; it is for
+  whoever delivers) and the summary with the delivery fee and tip. You pay by card in the app or in cash on receipt, depending on what the business accepts.
 - **Your sent order:** number, status (sent → accepted → in the kitchen → ready → picked up, with the real time of each step), what time it is ready, how much you
   pay (or if it already goes by card: HELD or PAID), where you pick up and what you ordered. Call the business. It updates by itself while it is in progress.
 - **Your order with delivery:** sent → preparing → on its way → delivered, **ARRIVES** between such and such time, «You pay $X in cash on receipt» (or what was
   paid by card), where it is delivered and how, delivery fee and tip. If the business uses an outside app (DoorDash, Uber Eats) and pastes the link, **Follow on
   DoorDash** shows.
-- **Cancel order** (`/pedido/{número}/cancelar`): free while the business has not accepted it; you choose why (optional).
+- **Cancel order** (on your order page): free while the business has not accepted it; you choose why (optional).
 - **Order again:** when it finishes or if it could not be done, it puts the same dishes with their options in your cart.
 
 ### What happens in each case
@@ -162,7 +168,7 @@ If you choose to pay at the place, you pay when you pick up.
 **Why don't I see delivery?** That business does not deliver, your address is outside its area, its last delivery of today already passed or it has it paused.
 Pickup is still available.
 
-**Is the tip required?** No. You can choose 15, 18, 20 % or another amount, even $0. All of it goes to whoever delivers.
+**Is the tip required?** No. You can choose 15, 18, 20 % or another amount, even $0. It is for your driver; with the business's own team, if you pay in cash they keep it on the spot; by card, the business receives it and pays it to them.
 
 **How do I pay for delivery?** By card in the app or in cash on receipt, depending on what the business accepts.
 
@@ -170,9 +176,13 @@ Pickup is still available.
 
 **What if they change the price after I order?** Your order keeps the price you made it with.
 
-**What is «CONTAINS OR IS» on a dish?** The labels the business marked in its panel (spicy, vegetarian, gluten-free, fish or shellfish, dairy, egg, peanuts or tree
-nuts). The business sets them, not To'Latino: they are not a medical guarantee. If you have an allergy, ask the business before ordering (Message or Call) and
-write it in the dish instructions.
+**How do I know if a dish has something I can't eat?** Open the dish. You will see up to three lists: what it **contains**, what the business says it is **free of**, and what **the business hasn't said**. Not said does not mean it is free of it. If you pick an option that does contain it, the dish sheet warns you.
+
+**Who says what a dish contains?** The business, not To'Latino: it is not a medical guarantee. If you have an allergy, ask before ordering (Message or Call) and write it in the dish instructions.
+
+**Can I search inside the menu?** Yes, if the menu has six dishes or more. Type the dish, an ingredient or the category. Below it are the diet filters that some dish on that menu meets; they only show what the business declared.
+
+**Why is a dish missing from my saved order?** Because the menu changed: the business removed the dish or one of the options you picked. We tell you above the menu. If you still want it, add it again.
 
 ### Coupon
 If you follow a business and it posted a **follower coupon**, type the code in **Coupon code** at checkout and tap **Apply**. If it works, it says «−$3.00 ·

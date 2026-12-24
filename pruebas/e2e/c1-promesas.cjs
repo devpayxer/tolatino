@@ -3,20 +3,35 @@
 // B · el mapa conserva país y tipo de lugar de Comida, y «volver a la lista» también.
 // C · un negocio sin pedidos en la app dice «pide llamando»: sin botón de pedir ni costo de envío.
 // D · con una sola foto y una sola reseña, en singular.
+// E · Mi cuenta › Pedidos: el rótulo de cómo se paga ocupa dos líneas como mucho y deja sitio a la izquierda.
+// F · en español se dice «Recoger», no «Pickup» (el inglés sigue «Pickup»).
 // Datos propios (vale dos veces seguidas); al terminar suspende sus negocios. Uso: node pruebas/e2e/c1-promesas.cjs
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs');
 const { chromium } = require('playwright');
 const crypto = require('crypto');
 const { cargarApp } = require('../lib/ts-servidor.cjs');
-const { telLibre, medios } = require('../lib/negocio-nuevo.cjs');
+const { telLibre, medios, entrarComo } = require('../lib/negocio-nuevo.cjs');
 const OUT = ENT.OUT, B = ENT.B, RUN = crypto.randomBytes(3).toString('hex');
-const DOM = `c1pd-${RUN}`, MEX = `c1pm-${RUN}`;
+const DOM = `c1pd-${RUN}`, MEX = `c1pm-${RUN}`, MERC = `c1pk-${RUN}`;
 const ok = (c, m, x) => { if (!c) throw new Error('ASSERT ' + m + (x === undefined ? '' : ' · ' + JSON.stringify(x))); console.log('  ✓', m); };
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 const D = cargarApp('apps/web/lib/db.ts'), db = D.db();
 const q1 = async (s, v = []) => (await db.query(s, v)).rows[0];
 const texto = async (p) => (await p.locator('body').innerText()).replace(/\s+/g, ' ');
+/* Una operación ya en su estado, sin los disparadores (la base no deja nacer cancelada o cobrada). */
+async function operacion(user, o, k) {
+  const c = await db.connect();
+  try {
+    await c.query('begin'); await c.query(`set local session_replication_role = replica`);
+    const total = 1000 + k * 101;
+    const id = (await c.query(`insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, scheduled_at, details, subtotal_cents, total_cents, pay_mode, client_key, is_test)
+        values ($1, $2, 'hzl', $3, $4, $5, $6, 'pickup', now(), '{}'::jsonb, $7, $7, $8, gen_random_uuid(), true) returning id::text`,
+      [`${o.kind === 'market_order' ? 'M-' : ''}71${String(Date.now()).slice(-7)}${k}`, o.kind, o.biz, user, o.st, o.stage ?? null, total, o.pm])).rows[0].id;
+    if (o.cobro) await c.query(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, amount_cents, held_cents, refunded_cents, status, simulated) values ($1::bigint, $2, $3, 'hzl', 'full', 'card', $4, $4, 0, $5, true)`, [id, user, o.biz, total, o.cobro]);
+    await c.query('commit');
+  } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); }
+}
 const foto = async (p, n) => { await dormir(700); await p.screenshot({ path: OUT + `c1-${n}.png`, fullPage: false }); };
 
 /* Publica tu negocio (comida) hasta «dónde y cuándo», y ahí elige «Cocino en mi casa» o «Tengo local». */
@@ -37,12 +52,6 @@ async function hastaDonde(p, casa) {
   await p.getByPlaceholder(/^Ej\.:/).first().fill(`Cocina c1 ${RUN}`); await dormir(600);
   await p.getByText('Seguir', { exact: true }).last().click();
   await p.locator('[data-screen-label^="ONB-NEG-C1"]').first().waitFor({ timeout: 20000 }); await dormir(400);
-  for (let i = 0; i < 6 && (await p.locator('text=RESPONDE LO QUE FALTA').count()); i++) {
-    const grupos = p.locator('[data-screen-label^="ONB-NEG-C1"] > div'); const n = await grupos.count();
-    for (let g = 0; g < n; g++) {
-      const opc = grupos.nth(g).locator('div[role=button], span[style*="border-radius: 999px"], div[style*="cursor: pointer"]').first(); if (await opc.count()) await opc.click().catch(() => {});
-    }
-  }
   await p.getByText('Seguir', { exact: true }).last().click();
   await p.locator('[data-screen-label^="ONB-NEG-D1"]').first().waitFor({ timeout: 20000 });
   await p.locator('button, span, div').filter({ hasText: /^Seguir · / }).last().click();
@@ -67,6 +76,11 @@ async function hastaDonde(p, casa) {
     await db.query(`insert into business_stats_cache (business_id, plan, review_count, rating_avg, photo_count) values ($1, 'pro', 1, 5, 1) on conflict (business_id) do update set plan = 'pro', review_count = 1, rating_avg = 5, photo_count = 1`, [DOM]);
 
     await db.query(`insert into business_stats_cache (business_id, plan) values ($1, 'free') on conflict (business_id) do update set plan = 'free'`, [MEX]);
+
+    await db.query(`insert into businesses (id, city_id, category_id, name, status, modules_on, filter_values, geo, address, phone) values ($1, 'hzl', 'NEG-MERC', $2, 'active', '{shop}', '{pickup}', st_geogfromtext('POINT(-75.9746 40.9584)'), '12 W Broad St', '+15705550101')`, [MERC, `Mercado c1 ${RUN}`]);
+    await db.query(`insert into business_stats_cache (business_id, plan) values ($1, 'free') on conflict (business_id) do update set plan = 'free'`, [MERC]);
+    let k = 0;
+    for (const o of [{ kind: 'market_order', biz: MERC, st: 'pending', pm: 'local' }, { kind: 'order', biz: DOM, st: 'cancelled', pm: 'app', cobro: 'held' }, { kind: 'order', biz: DOM, st: 'confirmed', stage: 'accepted', pm: 'app', cobro: 'captured' }]) await operacion(cli, o, ++k);
 
     console.log('A0 · «Tómale foto a tu menú» ya no existe');
     ok(!['datos.ts', 'cadenas.ts'].some((f) => fs.readFileSync(`${__dirname}/../../apps/web/lib/onb/${f}`, 'utf8').includes('Tómale foto a tu menú')), 'ni en los datos del alta ni en su catálogo de textos');
@@ -127,12 +141,38 @@ async function hastaDonde(p, casa) {
       }
       await p.context().close();
     }
+    for (const [movil, n] of [[true, '390'], [false, '1360']]) {
+      const p = await nuevo(movil); await entrarComo(p, tel.slice(2));
+      for (const [lang, largos, corto] of [['es', ['ESTIMADO · EN EL LOCAL', 'RETENIDO · SIN SOLTAR TODAVÍA'], 'PAGADO'], ['en', ['ESTIMATE · IN STORE', 'HELD · NOT RELEASED YET'], 'PAID']]) {
+        console.log(`E · ${n} · ${lang} · el rótulo de cómo se paga`);
+        await p.context().addCookies([{ name: 'tl_lang', value: lang, url: B }]);
+        await p.goto(B + '/cuenta/pedidos'); await p.locator('[data-como-se-pago]').first().waitFor(); await dormir(500);
+        const r = await p.locator('[data-como-se-pago]').evaluateAll((els) => els.map((e) => {
+          const col = e.parentElement, fila = col.parentElement;
+          return { t: e.textContent, alto: e.getBoundingClientRect().height, ancho: col.getBoundingClientRect().width, fila: fila.getBoundingClientRect().width };
+        }));
+        ok([...largos, corto].every((t) => r.some((x) => x.t === t)), `${n} ${lang}: salen los largos y el corto`, r.map((x) => x.t));
+        ok(r.every((x) => x.alto <= 27 && x.ancho <= 109), `${n} ${lang}: dos líneas como mucho y columna de 108 px`, r);
+        await foto(p, `e-pedidos-${lang}-${n}`);
+      }
+      await p.context().close();
+
+      console.log(`F · ${n} · «Recoger», no «Pickup»`);
+      const q = await nuevo(movil);
+      for (const [ruta, marca, nombre] of [['/n/' + MERC, `Mercado c1 ${RUN}`, 'mercado'], ['/c/comida', 'Comida y Bebidas', 'categoria']]) {
+        await q.goto(B + ruta); await q.locator(`text=${marca} >> visible=true`).first().waitFor(); await dormir(800);
+        const t = await texto(q);
+        ok(/recoger/i.test(t) && !/pickup/i.test(t), `${n}: ${ruta} dice «Recoger» y no «Pickup»`, t.match(/.{40}pickup.{30}/i)?.[0] ?? t.slice(0, 500));
+        await foto(q, `f-${nombre}-${n}`);
+      }
+      await q.context().close();
+    }
     ok(err.length === 0, 'sin errores de la página', err.slice(0, 3));
   } catch (e) { console.log('  ✗', e.message); process.exitCode = 1; }
   finally {
     if (b) await b.close();
     try {
-      await db.query(`update businesses set status = 'suspended' where id = any($1::text[])`, [[DOM, MEX]]);
+      await db.query(`update businesses set status = 'suspended' where id = any($1::text[])`, [[DOM, MEX, MERC]]);
       await db.query(`update users set phone = '+1999' || lpad(floor(random() * 10000000)::int::text, 7, '0') where last_name = 'C1p' and is_test and phone like '+1570555%'`);
     } catch (e) { console.log(e.message); }
     await db.end().catch(() => undefined);

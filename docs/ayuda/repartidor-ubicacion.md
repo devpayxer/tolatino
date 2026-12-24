@@ -2,7 +2,7 @@
 
 _Pantallas: To'Latino Repartidor (`/repartidor`, el detalle de cada entrega con **Voy por el pedido**, **Recogí, voy en camino**, **Llegué** y
 **Entregado**, y la banda **Compartiendo tu ubicación** arriba); el aviso fijo del teléfono en Android y el indicador azul en iPhone. Para los
-repartidores del propio negocio. Hecha para el teléfono. Versión: 5 dic 2026. Audiencia: vecino. Tema: pedidos._
+repartidores del propio negocio. Hecha para el teléfono. Versión: 23 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 - **Solo durante una entrega.** Tu ubicación se comparte desde que tocas **Voy por el pedido** (o **Recogí, voy en camino**, si no tocaste el
@@ -14,7 +14,7 @@ repartidores del propio negocio. Hecha para el teléfono. Versión: 5 dic 2026. 
 - **Quién la ve:** el **negocio** de ese pedido desde que empiezas (para saber cuándo llegas a recoger) y el **cliente** de ese pedido desde
   **Recogí** (solo dónde vas ahora, no por dónde pasaste). Nadie más. El equipo de To'Latino solo puede ver el recorrido de una entrega con un
   motivo escrito (por ejemplo, un reclamo), y queda anotado.
-- **Con la app To'Latino Repartidor** sigue con **la pantalla apagada**: en Android ves el aviso fijo **«Compartiendo tu ubicación con {negocio}
+- **Con la app To'Latino Repartidor** sigue con **la pantalla apagada**: en Android ves el aviso fijo **«Compartiendo tu ubicación con …
   y el cliente · Entrega #…»**; en iPhone, el indicador azul arriba. La app pide el permiso **«Mientras se usa»**: nunca «Siempre».
 - **Arriba de la app** sale la banda verde **Compartiendo tu ubicación · Entrega #… · última 3:42 PM**. Mientras hay una entrega, la pantalla se
   queda encendida.
@@ -62,7 +62,7 @@ repartidores del propio negocio. Hecha para el teléfono. Versión: 5 dic 2026. 
   from **Picked up** (only where you are going now, not where you have been). Nobody else. The To'Latino team can only see a delivery's route
   with a written reason (for example, a claim), and it is logged.
 - **With the To'Latino Driver app** it continues with **the screen off**: on Android you see the fixed notice **«Sharing your location with
-  {business} and the customer · Delivery #…»**; on iPhone, the blue indicator at the top. The app asks for the **«While using the app»**
+  … and the customer · Delivery #…»**; on iPhone, the blue indicator at the top. The app asks for the **«While using the app»**
   permission: never «Always».
 - **At the top of the app** the green banner **Sharing your location · Delivery #… · last 3:42 PM** appears. While there is a delivery, the
   screen stays on.

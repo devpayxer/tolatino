@@ -7,9 +7,12 @@ import { HTTP_RECHAZADA, HTTP_RETENIDA, mensajeSubida } from "@/lib/fotos-decisi
 import { anotarVeredicto, guardarNoPublicada, huella, reglasFotos, revisarSubida, topeQueFrena, topeSubidas, veredictosDe } from "@/lib/fotos-revision";
 import { guardarVariantesPrivadas, llavePrivada, urlPrivada } from "@/lib/fotos-privadas";
 import { guardarVariantes } from "@/lib/fotos-variantes";
-import { guardarObjeto, mediosListos, urlPublica } from "@/lib/medios";
+import { encolarBorde, purgarBordeYa } from "@/lib/borde";
+import { borrarObjeto, guardarObjeto, mediosListos, urlPublica } from "@/lib/medios";
 import { abrirImagenSubida } from "@/lib/formato-imagen";
 import { conFotoSubida } from "@/lib/subida";
+import { esFotoRetenida } from "@/lib/retencion-legal";
+import { rechazoPorHuella } from "@/lib/retencion-subida";
 
 /* Subir una foto (Publica tu negocio · portada y galería; luego el panel). Con cuenta y del mismo sitio. El servidor
    decide: abre la imagen (si no es una foto, no entra), la endereza, la reduce a 1600 px y la vuelve a codificar en
@@ -77,12 +80,22 @@ export async function POST(req: NextRequest) {
     }
     const id = v.id, clave = sinC2 ? llavePrivada(id) : `n/${id}.jpg`, url = sinC2 ? urlPrivada(id) : urlPublica(clave);
     await guardarObjeto(clave, img.data, "image/jpeg");
-    await tx(async (c) => {
+    const retenida = await tx(async (c) => {
       await c.query(
         `insert into media (id, owner_kind, owner_id, url, w, h, uploaded_by, status, sha256, rev_at, rev_capa, private, rev_sin_c2, bytes) values ($1, 'user', $2, $3, $4, $5, $6, 'visible', $7, now(), $8, $10, $10, $9)`,
         [id, me.id, url, img.info.width, img.info.height, me.id, sha, v.d.capa, img.data.length, sinC2]);
       for (const x of veredictosDe(v, { mediaId: id, sha, uploader: me.id })) await anotarVeredicto(c, x);
+      return null;
+    }).catch(async (e) => {
+      // S-47 · Ese contenido se retuvo entre medias: el archivo recién escrito sale y contesta como cualquier rechazada.
+      const r = esFotoRetenida(e) ? await rechazoPorHuella({ datos: img.data, userId: me.id, ancho: img.info.width, alto: img.info.height }) : null;
+      if (!r) throw e;
+      const borde = await encolarBorde([clave], "ocultar");
+      await borrarObjeto(clave);
+      await purgarBordeYa(borde);
+      return r;
     });
+    if (retenida) return NextResponse.json({ ok: false, estado: "rechazada", id: retenida.id, mensaje: retenida.mensaje }, { status: HTTP_RECHAZADA });
     if (sinC2) { await guardarVariantesPrivadas(id, img.data, img.info.width); return NextResponse.json({ ok: true, id, url }); }
     await guardarVariantes(id, img.data, img.info.width);
     return NextResponse.json({ ok: true, id, url });

@@ -2,7 +2,7 @@
 
 _Pantallas: la página de una iglesia, parroquia, despensa, funeraria, consejería o línea de oración (`/n/…`), la categoría Iglesias (`/c/iglesias`),
 Buscar, «Pedir fecha» e «Inscribirme» (catecismo) y Tu lugar en la iglesia (`/insc/I-…`). Para el cliente. Lo del negocio está en `horarios-y-ayuda` y
-`panel-visitas`. Versión: 14 nov 2026. Audiencia: vecino. Tema: explorar._
+`panel-visitas`. Versión: 23 dic 2026. Audiencia: vecino. Tema: explorar._
 
 ## Qué hace
 Te dice cuándo es la próxima misa o el próximo culto **en español**, qué ayuda dan **gratis** (despensa, ropa, transporte, jóvenes,
@@ -45,8 +45,8 @@ inscribirse**. Lo que sí se pide por la app es una **fecha** (bautizo, bendici�
 
 ## Si nunca dices «Me lo devolvieron»
 Cuando el lugar acepta devolverte algo fuera de la app, tu solicitud espera que digas **Me lo devolvieron** o **No me lo
-devolvieron**. Si no dices nada, a la mitad del plazo te llega **un recordatorio** y, a los **14 días** (el plazo lo pone To'Latino
-en Configuración), la solicitud **se cierra sola**. Los avisos no dicen el lugar ni el servicio. Si después resulta que no te lo
+devolvieron**. Si no dices nada, a la mitad del plazo te llega **un recordatorio** y, a los **14 días** (el plazo lo pone
+To'Latino), la solicitud **se cierra sola**. Los avisos no dicen el lugar ni el servicio. Si después resulta que no te lo
 devolvieron, escríbenos en **Soporte**: la solicitud cerrada queda con toda su historia. Vale también para Bienes Raíces y Autos.
 
 **¿Se cierra aunque no me lo hayan devuelto?** Se cierra por falta de respuesta; si no te lo devolvieron, Soporte lo retoma.
@@ -96,7 +96,7 @@ data is deleted) are today's: To'Latino sets them in its Configuration and the s
 
 ### If you never say "They refunded me"
 When the place agrees to refund you something outside the app, your request waits for you to say **They refunded me** or **They did not refund
-me**. If you say nothing, halfway through the period you get **a reminder** and, after **14 days** (To'Latino sets the period in Configuration),
+me**. If you say nothing, halfway through the period you get **a reminder** and, after **14 days** (To'Latino sets the period),
 the request **closes by itself**. The notices do not name the place or the service. If it later turns out they did not refund you, write to us in
 **Support**: the closed request keeps its whole history. This also applies to Real Estate and Cars.
 

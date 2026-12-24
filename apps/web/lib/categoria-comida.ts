@@ -2,6 +2,8 @@ import "server-only";
 import { db } from "./db";
 import { CTE, DESDE, LUGAR_SQL, LUGARES, OFERTA_VIVA, condiciones, filtroExtra, mosaicos, type Filtro, type Lugar, type Pagina, type PedidoGrupos, type Regla } from "./categoria";
 import type { Punto } from "./punto";
+import { FILTROS_DIETA } from "./dieta";
+import { CON_ENVIO, CON_PLATO_DECLARADO, ENVIO, PREFIJO_DIETA, claveDieta, declarado } from "./dieta-sql";
 
 /* C-018 · Comida y Bebidas: lo que la página nueva necesita del servidor además de resultados() — la configuración de «Qué se te antoja» y «Tipo de lugar»,
    los grupos de filtros, y los CONTADORES de cada fila (los que ve la persona, con lo ya marcado en los otros grupos: Yelp y DoorDash los cuentan así).
@@ -40,9 +42,9 @@ export const TIPOS_LUGAR: { id: Lugar; icono: string; label: Bi }[] = [
 export const ENTREGA = ["delivery", "pickup", "dinein", "catering"] as const;
 export const AHORA = ["open", "oferta", "verified", "noche"] as const;
 export const CALIFICACION = ["r40", "r45"] as const;
-export const grupoDe = (k: string): "entrega" | "ahora" | "calif" | "dist" | "precio" | "lugar" | "otro" =>
+export const grupoDe = (k: string): "entrega" | "ahora" | "calif" | "dist" | "precio" | "lugar" | "dieta" | "envio" | "otro" =>
   (ENTREGA as readonly string[]).includes(k) ? "entrega" : (AHORA as readonly string[]).includes(k) ? "ahora"
-    : (CALIFICACION as readonly string[]).includes(k) ? "calif" : /^mi[135]$/.test(k) ? "dist" : /^precio[123]$/.test(k) ? "precio" : k.startsWith("lugar-") ? "lugar" : "otro";
+    : (CALIFICACION as readonly string[]).includes(k) ? "calif" : /^mi[135]$/.test(k) ? "dist" : /^precio[123]$/.test(k) ? "precio" : k.startsWith("lugar-") ? "lugar" : claveDieta(k) ? "dieta" : (ENVIO as readonly string[]).includes(k) ? "envio" : "otro";
 
 export type EstadoComida = { sub: Regla | null; filtros: string[]; pais: string[]; tipo: string[] };
 export type Contadores = {
@@ -51,6 +53,8 @@ export type Contadores = {
   antojo: Record<string, number>; paisTotal: Record<string, number>; lugarTotal: Record<string, number>; tipoTotal: Record<string, number>;
   /* Con lo marcado en los OTROS grupos. */
   pais: Record<string, number>; tipo: Record<string, number>; lugar: Record<string, number>; entrega: Record<string, number>; ahora: Record<string, number>;
+  /* C-6 · Dieta: con lo ya marcado, cuántos quedan al sumar cada una (en el mismo plato). */
+  dieta: Record<string, number>; envio: Record<string, number>;
 };
 
 /* Las subcategorías de un mosaico (por su clave, en las filas y en los capítulos de la página). */
@@ -90,6 +94,7 @@ export function leerUrlComida(P: Pagina, fs: Filtro[], sp: { sub?: string; f?: s
   let f = [...new Set(lista(sp.f))].filter((k) => activo(k) && (validos.has(k) || filtroExtra(k)));
   const unaDe = (g: string) => { const v = f.filter((k) => grupoDe(k) === g); if (v.length > 1) f = f.filter((k) => grupoDe(k) !== g || k === v[v.length - 1]); };
   unaDe("dist");
+  unaDe("envio");
   if (f.includes("r40") && f.includes("r45")) f = f.filter((k) => k !== "r40");
   const paises = paisesDe(P), platos = platosDe(P);
   const pais = [...new Set(lista(sp.pais))].filter((k) => paises.some((x) => x.key === k));
@@ -102,9 +107,9 @@ export const urlComida = (e: { sub: string | null; f: string[]; pais: string[]; 
 
 type Col = { sql: string; param?: unknown };
 /* Cuenta, en UNA consulta, cuántos negocios de la categoría cumplen cada columna, con las condiciones de `e` (menos las del grupo que se cuenta). */
-async function contar(punto: Punto, cat: string, P: Pagina, e: EstadoComida, sin: "pais" | "tipo" | "lugar" | "entrega" | "ahora" | "ninguno" | "todo", cols: Col[]): Promise<{ total: number; n: number[] }> {
+async function contar(punto: Punto, cat: string, P: Pagina, e: EstadoComida, sin: "pais" | "tipo" | "lugar" | "entrega" | "ahora" | "dieta" | "envio" | "ninguno" | "todo", cols: Col[]): Promise<{ total: number; n: number[] }> {
   if (!cols.length) return { total: 0, n: [] };
-  const quitar = (k: string) => (sin === "entrega" && grupoDe(k) === "entrega") || (sin === "ahora" && grupoDe(k) === "ahora") || (sin === "lugar" && grupoDe(k) === "lugar");
+  const quitar = (k: string) => (sin === "entrega" && grupoDe(k) === "entrega") || (sin === "ahora" && grupoDe(k) === "ahora") || ((sin === "lugar" || sin === "dieta" || sin === "envio") && grupoDe(k) === sin);
   const est: EstadoComida = sin === "todo" ? { sub: null, filtros: [], pais: [], tipo: [] }
     : { sub: e.sub, filtros: e.filtros.filter((k) => !quitar(k)), pais: sin === "pais" ? [] : e.pais, tipo: sin === "tipo" ? [] : e.tipo };
   const params: unknown[] = [punto.ciudad, cat];
@@ -126,7 +131,9 @@ export async function contadoresComida(punto: Punto, cat: string, P: Pagina, e: 
   const porSubs = (xs: { match: Regla | null }[]): Col[] => xs.map((x) => ({ sql: "b.subcategory_ids && $?::text[]", param: x.match?.subs ?? [] }));
   const lugarCols: Col[] = LUGARES.map((l) => ({ sql: `(${LUGAR_SQL("b")}) = '${l}'` }));
   const antCols: Col[] = ANTOJOS.map((a) => ({ sql: "b.subcategory_ids && $?::text[]", param: reglaAntojo(P, a.id)?.subs ?? [] }));
-  const [tot, sinPais, sinTipo, sinLugar, sinEntrega, sinAhora] = await Promise.all([
+  const puestas = e.filtros.flatMap((k) => claveDieta(k) ?? []);
+  const dietas = FILTROS_DIETA.flatMap((x) => { const d = declarado([...new Set([...puestas, x.id])]); return d ? [{ id: x.id, d }] : []; });
+  const [tot, sinPais, sinTipo, sinLugar, sinEntrega, sinAhora, sinDieta, sinEnvio] = await Promise.all([
     // Sin ningún filtro: el total, los abiertos, y los mosaicos de las pestañas.
     contar(punto, cat, P, e, "todo", [{ sql: "negocio_abierto(b.id, t.t)" }, ...antCols, ...porSubs(paises), ...lugarCols, ...porSubs(platos)]),
     contar(punto, cat, P, e, "pais", porSubs(paises)),
@@ -139,6 +146,8 @@ export async function contadoresComida(punto: Punto, cat: string, P: Pagina, e: 
       { sql: "s.verified" },
       { sql: "b.filter_values @> array['noche']::text[]" },
     ]),
+    contar(punto, cat, P, e, "dieta", dietas.map((x) => ({ sql: CON_PLATO_DECLARADO("$?"), param: JSON.stringify(x.d) }))),
+    contar(punto, cat, P, e, "envio", ENVIO.map((k) => ({ sql: CON_ENVIO(k) }))),
   ]);
   const mapa = <T extends { key?: string; id?: string }>(xs: T[], n: number[], desde = 0) => Object.fromEntries(xs.map((x, i) => [x.key ?? x.id ?? String(i), n[desde + i] ?? 0]));
   return {
@@ -150,6 +159,7 @@ export async function contadoresComida(punto: Punto, cat: string, P: Pagina, e: 
     lugar: Object.fromEntries(LUGARES.map((l, i) => [l, sinLugar.n[i] ?? 0])),
     entrega: Object.fromEntries(ENTREGA.map((k, i) => [k, sinEntrega.n[i] ?? 0])),
     ahora: Object.fromEntries(AHORA.map((k, i) => [k, sinAhora.n[i] ?? 0])),
+    dieta: Object.fromEntries(dietas.map((x, i) => [PREFIJO_DIETA + x.id, sinDieta.n[i] ?? 0])), envio: Object.fromEntries(ENVIO.map((k, i) => [k, sinEnvio.n[i] ?? 0])),
   };
 }
 

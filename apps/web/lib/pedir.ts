@@ -107,7 +107,7 @@ export async function base(c: Q, negocio: string) {
             coalesce(ms.busy_min, 0) as busy_min, coalesce(ms.low_alert, 3) as low_alert,
             coalesce(ds.pickup, true) as pickup, coalesce(ds.pay_cash_pickup, true) as pay_cash_pickup, coalesce(ds.pay_card, false) as pay_card,
             coalesce(ds.prep_min, 20) as prep_min, coalesce(ds.scheduled_orders, true) as scheduled_orders, coalesce(ds.auto_accept, false) as auto_accept,
-            ds.pickup_note, coalesce(ds.delivery, false) as delivery, coalesce(ds.pay_cash_delivery, false) as pay_cash_delivery, coalesce(ds.ask_tip, true) as ask_tip,
+            ds.pickup_note, coalesce(ds.delivery, false) and b.geo_publico is not null as delivery, /* sin punto en el mapa no hay desde dónde medir: no se ofrece (el panel le dice al dueño que ponga el pin) */ coalesce(ds.pay_cash_delivery, false) as pay_cash_delivery, coalesce(ds.ask_tip, true) as ask_tip,
             coalesce(ds.zone_mi, 3) as zone_mi, coalesce(ds.fee_cents, 300) as fee_cents, coalesce(ds.free_over_cents, 0) as free_over_cents,
             coalesce(ds.min_order_cents, 0) as min_order_cents, coalesce(ds.travel_min, 15) as travel_min, coalesce(ds.last_delivery_min, 0) as last_delivery_min,
             coalesce(ds.who, 'team') as who, ds.external_app

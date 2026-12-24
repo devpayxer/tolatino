@@ -20,7 +20,7 @@ efectivo, y el detalle del pedido en el panel («¿Quién lo lleva?»). Repartid
   `repartidor-ganancias-y-pagos.md`.
 - **Cuenta**: **Dónde trabajo** (tus negocios y las **invitaciones con términos**: turno, pago por entrega y cada cuánto, que aceptas o rechazas),
   **Documentos** y **Cobros** (estos dos, solo si eres independiente). Mira `repartidor-cuenta.md`.
-- **Cuadre de efectivo**: en Entrega, «Efectivo de hoy» por repartidor.
+- **Cuadre de efectivo**: en Entrega, «Efectivo de hoy» por repartidor: lo que cada quien le entrega al negocio, ya sin su propina. Si a un pedido le faltó dinero, sale «FALTARON $X».
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -29,7 +29,8 @@ efectivo, y el detalle del pedido en el panel («¿Quién lo lleva?»). Repartid
 | Muchos intentos con códigos malos | Se frena una hora. |
 | El código venció | Pídele al negocio uno nuevo (Cancelar y volver a invitar). |
 | Sin señal | El paso se guarda en el teléfono y se envía solo al volver la señal; no se repite. |
-| Cobro en efectivo | Hay que confirmar el monto exacto antes de marcar entregado; queda en el cuadre. |
+| Cobro en efectivo | Antes de marcar entregado, la pantalla separa «Entrega al negocio» y «Tu propina»: la propina te la quedas en el momento. Queda en el cuadre. |
+| Te dieron menos o más que el total | Toca «Me dieron otra cantidad» y escríbela. Si es menos, lo que falta sale primero de tu propina; si no alcanza, el negocio ve cuánto le faltó. Si es más, lo de más es propina. |
 | Pagado con tarjeta | No se cobra nada: dice «Pagado con tarjeta». |
 | El negocio quita al repartidor | Lo que tenía asignado queda sin repartidor para dárselo a otro. |
 | El repartidor sale del equipo | No puede si tiene entregas activas. |
@@ -50,7 +51,7 @@ después de avisar, entrégalo como siempre.
 | Falta una de las tres | El botón no se enciende y dice cuál falta. |
 | Tu app no te deja llamar a ese cliente | «Nadie abre» no se puede completar: usa **Reportar un problema**. El negocio puede cerrarlo como «No pudimos llevarlo». |
 | Se dañó o tuviste un accidente | **Reportar un problema**. No hace falta esperar ni llamar. |
-| Lleva alcohol | No sale «Nadie abre»: sigue la revisión de la identificación (ver `repartidor-alcohol.md`). |
+| Lleva alcohol | No sale «Nadie abre»: sigue la revisión de la identificación. |
 | El pedido pasó de otro repartidor a ti | Cuenta lo que hiciste tú, no lo que hizo el otro. |
 | El negocio o To'Latino lo cierra o lo cancela | Deja de salir en tu app y te llega «Pedido cancelado». |
 
@@ -110,7 +111,7 @@ También llevas los **envíos del mercado** (pedidos M-…) si repartes para un 
   See `repartidor-ganancias-y-pagos.md`.
 - **Account**: **Where I work** (your businesses and the **offers with terms**: shift, pay per delivery and how often, which you accept or reject),
   **Documents** and **Payouts** (these two only if you are independent). See `repartidor-cuenta.md`.
-- **Cash reconciliation**: in Delivery, "Today's cash" per driver.
+- **Cash reconciliation**: in Delivery, "Today's cash" per driver: what each one hands to the business, without their tip. If an order came up short, it shows "$X SHORT".
 
 ### What happens in each case
 | Case | What happens |
@@ -119,7 +120,8 @@ También llevas los **envíos del mercado** (pedidos M-…) si repartes para un 
 | Many attempts with wrong codes | It is stopped for an hour. |
 | The code expired | Ask the business for a new one (Cancel and invite again). |
 | No signal | The step is saved on the phone and sent by itself when the signal returns; it is not repeated. |
-| Cash payment | You have to confirm the exact amount before marking delivered; it goes into the reconciliation. |
+| Cash payment | Before marking delivered, the screen separates "Hand to the business" and "Your tip": you keep the tip on the spot. It goes into the reconciliation. |
+| You were given less or more than the total | Tap "I was given another amount" and type it. If it is less, what is missing comes out of your tip first; if that is not enough, the business sees how much it is short. If it is more, the extra is your tip. |
 | Paid by card | Nothing is collected: it says "Paid by card." |
 | The business removes the driver | What was assigned to them is left with no driver so it can be given to someone else. |
 | The driver leaves the team | They cannot if they have active deliveries. |
@@ -140,7 +142,7 @@ dashboard. If someone answers afterwards, deliver it as usual.
 | One of the three is missing | The button stays off and says which one. |
 | Your app does not let you call that customer | "No one answers" cannot be completed: use **Report a problem**. The business can close it as "We could not deliver it". |
 | It was damaged or you had an accident | **Report a problem**. No need to wait or call. |
-| It has alcohol | "No one answers" does not show: the ID check applies (see `repartidor-alcohol.md`). |
+| It has alcohol | "No one answers" does not show: the ID check applies. |
 | The order moved from another driver to you | What you did counts, not what the other driver did. |
 | The business or To'Latino closes or cancels it | It leaves your app and you get "Order cancelled". |
 

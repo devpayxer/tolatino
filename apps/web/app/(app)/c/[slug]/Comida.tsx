@@ -5,6 +5,8 @@ import { armarTarjetas } from "@/lib/tarjetas";
 import { dondeTarjeta } from "@/lib/tarjeta";
 import { nombresSub, resultados, ORDENES, type Orden, type Pagina, type Filtro } from "@/lib/categoria";
 import { ANTOJOS, claveAntojo, contadoresComida, entregasDe, grupoDe, leerUrlComida, lista, paisesDe, pedidoGrupos, platosDe, TIPOS_LUGAR, urlComida, type EstadoComida } from "@/lib/categoria-comida";
+import { FILTROS_DIETA, NOMBRES } from "@/lib/dieta";
+import { ENVIO, PREFIJO_DIETA, claveDieta } from "@/lib/dieta-sql";
 import { contarVistas, vitrinaCategoria } from "@/lib/patrocinio";
 import { textosT } from "@/lib/cms";
 import { usd } from "@/lib/dinero-comun";
@@ -93,6 +95,10 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
   const paisesVer = mas.includes("pais") ? paisesVivos : paisesVivos.slice(0, PAISES_VISIBLES);
   const platosVivos = platos.filter((x) => (cont.tipoTotal[x.key] ?? 0) > 0 || tipo.includes(x.key));
   const platosVer = mas.includes("tipo") ? platosVivos : platosVivos.slice(0, SUBS_VISIBLES);
+  // C-6, pieza 2 · Dieta (solo las que algún plato de la zona declara) y envío: DoorDash y Uber Eats.
+  const nomDieta = (k: string) => { const x = FILTROS_DIETA.find((z) => PREFIJO_DIETA + z.id === k)!; return NOMBRES[x.clave][x.v][lang]; };
+  const nomEnvio: Record<(typeof ENVIO)[number], string> = { envio0: L("Envío gratis", "Free delivery"), llega30: L("Llega en 30 min o menos", "Arrives in 30 min or less"), llega45: L("Llega en 45 min o menos", "Arrives in 45 min or less") };
+  const dietas = FILTROS_DIETA.map((x) => PREFIJO_DIETA + x.id).filter((k) => (cont.dieta[k] ?? 0) > 0 || f.includes(k));
   const grupos: GrupoFiltro[] = [
     { id: "lugar", titulo: L("Tipo de lugar", "Type of place"), filas: lugares },
     { id: "pais", titulo: L("País", "Country"), filas: paisesVer.map((x) => fila(`p-${x.key}`, nom(x), cont.pais[x.key] ?? 0, pais.includes(x.key), href({ pais: alt(pais, x.key) }))), verMas: verMas("pais", paisesVivos.length, PAISES_VISIBLES) },
@@ -103,6 +109,8 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
     { id: "ahora", titulo: L("Ahora", "Right now"), filas: ([
       fila("open", L("Abierto ahora", "Open now"), cont.ahora.open ?? 0, f.includes("open"), tf("open")), fila("oferta", L("Con oferta", "With a deal"), cont.ahora.oferta ?? 0, f.includes("oferta"), tf("oferta")),
       fila("verified", L("Verificados", "Verified"), cont.ahora.verified ?? 0, f.includes("verified"), tf("verified")), fila("noche", L("Abierto de noche", "Open late"), cont.ahora.noche ?? 0, f.includes("noche"), tf("noche"))]).filter((r) => activo(r.id)) },
+    { id: "envio", titulo: L("Envío", "Delivery"), filas: activo("delivery") ? ENVIO.filter((k) => (cont.envio[k] ?? 0) > 0 || f.includes(k)).map((k) => fila(k, nomEnvio[k], cont.envio[k] ?? 0, f.includes(k), unico("envio", k), true)) : [] },
+    { id: "dieta", titulo: L("Dieta, dicha por el negocio", "Diet, as stated by the business"), filas: dietas.map((k) => fila(k, nomDieta(k), cont.dieta[k] ?? 0, f.includes(k), tf(k))) },
     { id: "calif", titulo: L("Calificación", "Rating"), filas: ([
       fila("cq", L("Cualquiera", "Any"), undefined, !f.includes("r40") && !f.includes("r45"), unico("calif", null), true),
       fila("r40", L("4.0 o más", "4.0 & up"), undefined, f.includes("r40"), unico("calif", "r40"), true), fila("r45", L("4.5 o más", "4.5 & up"), undefined, f.includes("r45"), unico("calif", "r45"), true)]).filter((r) => activo(r.id) || r.id === "cq") },
@@ -116,7 +124,7 @@ export async function ComidaPagina({ slug, cat, P, loc, lang, userId, sp, movil,
   if (sub) { const a = ANTOJOS.find((x) => claveAntojo(x.id) === sub); chips.push({ id: sub, label: a ? a.label[lang] : sub, href: href({ sub: null }) }); }
   for (const k of f) {
     const g = grupoDe(k), lugar = k.startsWith("lugar-") ? TIPOS_LUGAR.find((x) => x.id === k.slice(6))?.label[lang] : null;
-    const label = lugar ?? (g === "dist" ? L(`Hasta ${k.slice(2)} mi`, `Within ${k.slice(2)} mi`) : g === "precio" ? "$".repeat(Number(k.slice(6)))
+    const label = lugar ?? (claveDieta(k) ? nomDieta(k) : g === "envio" ? nomEnvio[k as (typeof ENVIO)[number]] : g === "dist" ? L(`Hasta ${k.slice(2)} mi`, `Within ${k.slice(2)} mi`) : g === "precio" ? "$".repeat(Number(k.slice(6)))
       : k === "r40" ? L("4.0 o más", "4.0 & up") : k === "r45" ? L("4.5 o más", "4.5 & up") : k === "oferta" ? L("Con oferta", "With a deal") : k === "noche" ? L("Abierto de noche", "Open late")
       : k === "dinein" ? L("Comer allí", "Dine in") : k === "open" ? L("Abierto ahora", "Open now") : k === "verified" ? L("Verificados", "Verified") : (fs.find((x) => x.key === k)?.label ?? k));
     chips.push({ id: `f-${k}`, label, href: tf(k) });

@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -7,9 +6,10 @@ import { bookingFiesta } from "@/lib/fiestas-reservas";
 import { tuFechaDe } from "@/lib/fiestas-publico";
 import { BookingFiestaV } from "./Booking";
 import { llave } from "@/lib/llaves-proveedores";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Booking · To'Latino" };
+export const generateMetadata = titulo("Tu fiesta · To'Latino", "Your party · To'Latino");
 
 /* APP-NEG-FIESTA-BOOKING (neg-fiesta-flow.js bookVals): llega desde la hoja del servicio con ?s=servicio y, si hay, ?d=Tu fecha.
    1 Tu fiesta → 2 Fecha y hora → 3 Revisa y envía. Ver no pide cuenta; enviar sí. «Tu fecha» de la cuenta llena los datos. */

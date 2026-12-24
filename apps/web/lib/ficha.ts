@@ -229,7 +229,7 @@ export function hoySinPedidos<H extends { sub: string; cols: { k: string; v: str
   const cols = hoy.cols.filter((c) => c.k !== L("ENVÍO", "FEE") && c.k !== L("PAGO", "PAYMENT"));
   const local = L("EN EL LOCAL", "DINE-IN");
   if (di && cols.length < 3 && !cols.some((c) => c.k === local)) cols.push({ k: local, v: L("Para comer aquí", "Eat in") });
-  if (cols.length && cols.length < 3) cols.push({ k: L("PAGO", "PAYMENT"), v: L("En el local", "In store") });
+  if (cols.length < 3) cols.push({ k: L("PAGO", "PAYMENT"), v: L("En el local", "In store") }); // con la fila vacía quedaba una raya sola
   return { ...hoy, sub: `${que}: ${como}. ${L("Pagas en el local.", "You pay in store.")}`, cols };
 }
 

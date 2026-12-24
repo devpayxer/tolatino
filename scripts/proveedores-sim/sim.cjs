@@ -218,7 +218,7 @@ async function iniciar(puertos, host = '127.0.0.1') {
   const vistaDd = (e) => ({ external_delivery_id: e.id, delivery_status: e.estado, currency: 'USD', fee: e.fee, fee_components: [{ type: 'distance_based_fee', amount: e.fee }], tax: 0, tax_components: [],
     order_value: e.order_value, tip: e.tip, pickup_time_estimated: new Date(e.creada + 15 * 60_000).toISOString(), dropoff_time_estimated: new Date(e.creada + 35 * 60_000).toISOString(),
     tracking_url: e.estado === 'quote' ? undefined : `https://doordash.com/drive/portal/track/${e.ref}`, support_reference: e.estado === 'quote' ? undefined : e.soporte,
-    dasher_name: e.dasher ?? undefined, cancellation_reason: e.motivo ?? undefined, pickup_address: e.pickup_address, dropoff_address: e.dropoff_address });
+    dasher_name: e.dasher ?? undefined, pickup_time_actual: e.recogio ?? undefined, cancellation_reason: e.motivo ?? undefined, pickup_address: e.pickup_address, dropoff_address: e.dropoff_address });
   const DESPUES = { picked_up: 1, enroute_to_dropoff: 1, arrived_at_dropoff: 1, enroute_to_return: 1, arrived_at_return: 1 };
   const yaNo = (e) => (e.estado === 'delivered' || e.estado === 'returned' ? 'delivery_completed' : e.estado === 'cancelled' ? 'delivery_cancelled' : DESPUES[e.estado] ? 'delivery_picked_up' : null);
   const doordash = async (req, res) => {
@@ -324,7 +324,7 @@ async function iniciar(puertos, host = '127.0.0.1') {
     avanzarDd(id, estado, extra = {}) {
       const e = ddEntregas.get(id); if (!e || !ESTADOS_DD.includes(estado)) throw new Error(`DoorDash: no puedo mover ${id} a ${estado}`);
       e.estado = estado; if (estado !== 'created' && estado !== 'cancelled' && !e.dasher) e.dasher = extra.dasher ?? 'Ana R.'; if (estado === 'created') e.dasher = null;
-      if (estado === 'cancelled') e.motivo = extra.motivo ?? 'cancelled_by_creator'; return vistaDd(e);
+      if (extra.recogio) e.recogio = extra.recogio; if (estado === 'cancelled') e.motivo = extra.motivo ?? 'cancelled_by_creator'; return vistaDd(e);
     },
     /* 9dd-9 · La Reporting API: con o sin acceso (por ticket); una entrega que existe allá sin pasar por cotizar (la semana simulada: { fee, tip, estado, dia });
        otra tarifa en el reporte para una entrega (reporteDd(id, { fee })); y filas sueltas (reembolsos, ajustes, entregas que aquí no están). */

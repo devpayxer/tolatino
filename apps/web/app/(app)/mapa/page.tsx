@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { yo } from "@/lib/cuenta";
 import { categorias } from "@/lib/directorio";
 import { categoriaPorSlug, conteos, filtros, mosaicos } from "@/lib/categoria";
@@ -8,9 +7,10 @@ import { leerCaja, MAPA_MAX, negociosMapa, type FiltroMapa } from "@/lib/mapa";
 import { ubicacion } from "@/lib/ubicacion";
 import { PantallaPronto } from "../PantallaPronto";
 import { Mapa } from "./Mapa";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Mapa · To'Latino" };
+export const generateMetadata = titulo("Mapa · To'Latino", "Map · To'Latino");
 
 type SP = { cat?: string; sub?: string; f?: string; pais?: string; tipo?: string; m?: string; ctx?: string; caja?: string };
 

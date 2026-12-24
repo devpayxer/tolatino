@@ -38,3 +38,26 @@ export function huella(texto: string): string {
 export function llaveDerivada(proposito: string, dueno: string): Buffer {
   return Buffer.from(hkdfSync("sha256", llave(), Buffer.from(`tl:${proposito}:v1`), Buffer.from(dueno), 32));
 }
+
+/* Seguridad · S-47 · Lo que se conserva aparte (la copia y los datos de la cuenta): AES-256-GCM con su propia llave, derivada por HKDF de la del entorno con
+   su etiqueta. Formato: 1 byte de versión · 12 iv · 16 tag · cifrado. La versión dice con qué llave se abre: rotar es sumar una aquí y volver a cifrar lo
+   anterior. `de` (la retención) va autenticado: lo de una no se abre como lo de otra. infra/comun/respaldos/abrir-conservado.mjs lo abre igual. */
+const APARTE_VERSION = 1;
+const llaveAparte = (version: number): Buffer | null => (version === 1 ? Buffer.from(hkdfSync("sha256", llave(), Buffer.from("tl:conservado:v1"), Buffer.from("S-47"), 32)) : null);
+export function cifrarAparte(datos: Buffer, de: string): Buffer {
+  const v = Buffer.from([APARTE_VERSION]), iv = randomBytes(12), c = createCipheriv("aes-256-gcm", llaveAparte(APARTE_VERSION)!, iv);
+  c.setAAD(Buffer.concat([v, Buffer.from(de)]));
+  const ct = Buffer.concat([c.update(datos), c.final()]);
+  return Buffer.concat([v, iv, c.getAuthTag(), ct]);
+}
+export function descifrarAparte(b: Buffer | null | undefined, de: string): Buffer | null {
+  if (!b || b.length < 30) return null;
+  const k = llaveAparte(b[0]!);
+  if (!k) return null;
+  try {
+    const d = createDecipheriv("aes-256-gcm", k, b.subarray(1, 13));
+    d.setAAD(Buffer.concat([b.subarray(0, 1), Buffer.from(de)]));
+    d.setAuthTag(b.subarray(13, 29));
+    return Buffer.concat([d.update(b.subarray(29)), d.final()]);
+  } catch { return null; } // llave cambiada o dato dañado: nunca se entrega
+}

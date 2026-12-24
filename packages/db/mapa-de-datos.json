@@ -187,6 +187,8 @@
     "age_attestations": {"reglas": [{"col": "user_id", "accion": "guardar", "porque": "alcohol", "exporta": "declaraciones_de_edad", "fusion": "no"}]},
     "alcohol_id_checks": {"reglas": [{"col": "customer_user_id", "accion": "guardar", "porque": "alcohol", "exporta": "revisiones_de_identificacion", "fusion": "no"}, {"col": "by_user_id", "accion": "guardar", "porque": "alcohol", "fusion": "no"}]},
     "driver_alcohol_certs": {"equipo": ["reviewed_by"], "reglas": [{"col": "user_id", "accion": "guardar", "porque": "papeles", "exporta": "constancias_ramp", "fusion": "no"}, {"col": "created_by", "accion": "guardar", "porque": "negocio", "fusion": "no"}, {"col": "ended_by", "accion": "guardar", "porque": "negocio", "fusion": "no"}]},
+    "menu_readings": {"reglas": [{"col": "created_by", "accion": "guardar", "porque": "negocio", "fusion": "no"}, {"col": "closed_by", "accion": "guardar", "porque": "negocio", "fusion": "no"}]},
+    "menu_reading_photos": {"reglas": [{"col": "uploaded_by", "accion": "guardar", "porque": "negocio", "fusion": "no"}]},
     "delivery_positions": { "reglas": [ { "col": "rider_user_id", "accion": "guardar", "porque": "vence", "fusion": "no" } ] },
     "delivery_tracks": { "reglas": [ { "col": "rider_user_id", "accion": "guardar", "porque": "ley", "fusion": "no" } ] },
     "tickets": { "equipo": ["comp_by"], "reglas": [ { "col": "holder_user_id", "accion": "seudonimizar", "porque": "dinero", "exporta": "boletos", "fusion": "no", "set": { "holder_name": "null" } } ] },
@@ -224,6 +226,7 @@
     "appeals": { "equipo": ["decided_by", "sanctioned_by"], "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "seguridad", "exporta": "apelaciones", "fusion": "no" } ] },
     "mod_flags": { "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "seguridad", "fusion": "no" } ] },
     "photo_reviews": { "equipo": ["staff_id"], "reglas": [ { "col": "uploader_id", "accion": "guardar", "porque": "seguridad", "fusion": "no" } ] },
+    "retencion_legal": { "equipo": ["puesta_por", "confirmada_por", "levantada_por"], "reglas": [ { "col": "quien_subio", "accion": "guardar", "porque": "seguridad", "fusion": "no" } ] },
     "blocked_devices": { "equipo": ["by_staff", "lifted_by"], "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "seguridad", "fusion": "no" } ] },
     "app_events": { "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "analitica", "fusion": "no" } ] },
     "media": { "equipo": ["removed_by"], "fn": "fotos", "reglas": [ { "col": "uploaded_by", "accion": "vaciar", "exporta": "fotos", "fusion": "no",
@@ -613,6 +616,6 @@
     "support_email_in": {"sale": ["id", "sns_message_id", "ses_message_id", "from_domain", "subject", "body", "spf", "dkim", "spam", "virus", "status", "user_id", "case_id", "city_id", "received_at", "purged_at"], "no": {"from_hash": "nunca", "from_enc": "nunca", "reason": "nota"}},
     "city_beta_invites": {"sale": ["id", "city_id", "user_id", "created_at", "revoked_at"], "no": {"invited_by": "otra", "reason": "nota", "revoked_by": "otra", "is_test": "nunca"}},
     "city_notices": {"sale": ["id", "city_id", "launch_id", "user_id", "por_correo", "at"], "no": {}},
-    "items": {"sale": ["id", "business_id", "module", "section_id", "name", "descr", "price_cents", "unit", "tax_pct", "tax_class", "photos", "sell", "channels", "sold_out", "sold_out_until", "sold_out_at", "stock_mode", "stock_left", "stock_par", "stock_day", "max_qty", "tags", "extra_min", "featured", "avail", "av", "group_ids", "status", "hidden_reason", "sort", "created_at", "updated_at", "removed_at", "duration_min", "buffer_min", "price_from", "svc_opts", "is_extra", "svc_kind", "svc_attrs", "deposit_cents", "attrs", "shop_kind", "ebt", "age_min", "in_store_only", "size_label", "restricted", "alcohol_class", "alcohol_ml", "alcohol_abv", "subcategory_id", "template_id", "is_free"], "no": {"hidden_by": "equipo", "search_doc": "nunca"}}
+    "items": {"sale": ["id", "business_id", "module", "section_id", "name", "descr", "price_cents", "unit", "lb_step", "tax_pct", "tax_class", "photos", "sell", "channels", "sold_out", "sold_out_until", "sold_out_at", "stock_mode", "stock_left", "stock_par", "stock_day", "max_qty", "tags", "dietary", "extra_min", "featured", "avail", "av", "group_ids", "status", "hidden_reason", "sort", "created_at", "updated_at", "removed_at", "duration_min", "buffer_min", "price_from", "svc_opts", "is_extra", "svc_kind", "svc_attrs", "deposit_cents", "attrs", "shop_kind", "ebt", "age_min", "in_store_only", "size_label", "restricted", "alcohol_class", "alcohol_ml", "alcohol_abv", "subcategory_id", "template_id", "is_free"], "no": {"hidden_by": "equipo", "search_doc": "nunca"}}
   }
 }
