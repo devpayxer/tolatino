@@ -35,8 +35,9 @@ export async function datosNotif(s: Staff, tab: "tpl" | "log" | "rules" | "mail"
               count(*) filter (where n.read_at is not null)::int as leidos,
               count(*) filter (where n.push_status in ('enviado', 'pruebas'))::int as push, count(*) filter (where n.sms_status = 'ahorrado')::int as ahorrados
          from notifications n where n.created_at > now() - interval '1 day' and ${CIUD}`, [s.cities]),
+    // body: el texto que sale (0599): el que dice hasta cuándo contesta el negocio, si la plantilla lo tiene.
     db().query<Plantilla>(
-      `select t.key, t.grp, t.pref, t.sms, t.title, t.body, t.edited_by is not null as editada, t.push, t.push_private as priv, t.app, t.sms_mode,
+      `select t.key, t.grp, t.pref, t.sms, t.title, coalesce(t.body_plazo, t.body) as body, t.edited_by is not null as editada, t.push, t.push_private as priv, t.app, t.sms_mode,
               (t.key ~ '^(sal_|biz_sal_|nin_|ninos_|cuenta_)' or t.grp in ('support', 'mod')) as fija,
               (select count(*)::int from notifications n where n.tpl = t.key and n.created_at > now() - interval '7 days' and ${CIUD}) as n7
          from notif_templates t order by array_position(array['crit', 'tx', 'support', 'events', 'community', 'mod', 'biz', 'mkt'], t.grp), coalesce(array_position(array['ord_ok', 'ord_ready', 'ord_way', 'ord_no', 'rsv_ok', 'rsv_alt', 'rsv_no', 'job_reply', 'help_reply', 'help_done', 'mod_hide', 'biz_req', 'biz_help', 'biz_job'], t.key), 99), t.key`, [s.cities]),
@@ -74,6 +75,8 @@ export const MUESTRA: Record<string, string | { es: string; en: string }> = { re
   evento: "Noche de bachata", lugar: "La Terraza", que: "Entrada general: cupo de 100 a 120", pct: "90", vendidos: "90", total: "100", cuantos: "2 boletos", codigo: "TL-KQX-4821",
   // 7i · Soporte y El Compa
   cuando: "hoy antes de las 6 PM", quien: "Dayana", horas: "8", gastado: usd(8000), tope: usd(10000), texto: "¿Abren el domingo?",
+  // 0599 · Los avisos al negocio dicen hasta cuándo contesta, con su día (lib/plazo-negocio.ts › venceTxt).
+  vence: { es: "las 4:30 PM del 14/11", en: "4:30 PM on 11/14" }, servicio: { es: "Corte", en: "Haircut" }, con: { es: " con Luis", en: " with Luis" }, cuantas: { es: "2 solicitudes de cita", en: "2 booking requests" },
   // 9l · Avisos y canales
   ultimos: "0123", enlace: "https://tolatino.com/soporte", ciudad: "Hazleton", vistas: "120", ops: "14", resenas: "3", n: "2", item: "Flan de leche", estrellas: "5", rol: "barbero",
   // 9v · Lo que pasó con el dinero (0219, 0220): la prueba no sale con «{dinero}» escrito; en el idioma de quien la recibe.

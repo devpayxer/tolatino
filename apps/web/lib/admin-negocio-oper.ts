@@ -1,5 +1,7 @@
 import "server-only";
+import { valor } from "./config";
 import { db } from "./db";
+import { RESPUESTA_MIN } from "./plazo-negocio";
 import { EST_TX, motivoCierreCita, type EstTx } from "./admin-tx";
 import { motivoCxNegTexto } from "./pedido-cancelar-comun";
 import { citasSinTope } from "./plan";
@@ -16,6 +18,8 @@ export type Oper360 = {
   dias: { d: string; n: number }[]; toques: { k: string; n: number }[]; free: { quedan: number; cap: number; soloPedidos: boolean } | null;
   cuenta: Record<string, number>; filas: FilaOper[]; siguiente: string | null;
   cx: CxNeg360; tz: string;
+  plazoCita: number | null; // 23 dic · horas para contestar una cita (booking_policies.expires_h, 1 a 48); null = sin reglas de citas
+  plazoMin: number; // si son 24 o más (de reloj), las que siempre tiene con el local abierto (plazo_min_abierto_h)
 };
 /* BX (12 dic) · Las cancelaciones de pedidos YA aceptados que hizo el negocio: su tasa de 30 días (derivada en la base: tasa_cancelacion_negocio, 0433;
    nunca se guarda ni se edita) y las últimas 10 con su motivo, en qué estado estaba, si tenía DoorDash o repartidor propio y quién lo hizo. */
@@ -56,11 +60,11 @@ const POR = 8;
 
 export async function operacion360(id: string, grupo: string, antes: string | null): Promise<Oper360> {
   const kinds = GRUPOS_OPER[grupo] ?? null, cur = antes && /^\d{1,18}$/.test(antes) ? antes : null;
-  const [K, D, T, F, C, L, X] = await Promise.all([
+  const [K, D, T, F, C, L, X, P] = await Promise.all([
     db().query<{ ops: number; acepta: number | null; resp: number | null; canc: number; noLlego: number; ops30: number; vistas: number; contactos: number }>(
       `select count(*)::int as ops,
               round(100.0 * count(*) filter (where o.confirmed_at is not null) / nullif(count(*) filter (where o.confirmed_at is not null or o.status in ('declined', 'expired')), 0))::int as acepta,
-              round(avg(extract(epoch from o.answered_at - o.sent_at) / 60) filter (where o.answered_at is not null and o.answered_at >= o.sent_at))::int as resp,
+              round(avg(${RESPUESTA_MIN}) filter (where o.answered_at is not null and o.answered_at >= o.sent_at))::int as resp,
               count(*) filter (where o.status in ('cancelled', 'expired') or o.status_detail = 'noshow')::int as canc,
               count(*) filter (where o.status = 'cancelled' and o.cancel_reason = 'no_llego')::int as "noLlego",
               count(*) filter (where o.sent_at > now() - interval '30 days')::int as ops30,
@@ -88,6 +92,7 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
           and ($2::text[] is null or o.kind = any($2::text[])) and ($3::bigint is null or o.id < $3::bigint)
         order by o.id desc limit ${POR + 1}`, [id, kinds, cur]),
     cancelacionesNegocio(id),
+    db().query<{ h: number }>(`select expires_h as h from booking_policies where business_id = $1`, [id]),
   ]);
   const k = K.rows[0]!, f = F.rows[0], cuenta: Record<string, number> = { all: 0 };
   for (const x of C.rows) { cuenta.all! += x.n; for (const [g, ks] of Object.entries(GRUPOS_OPER)) if (ks.includes(x.k)) cuenta[g] = (cuenta[g] ?? 0) + x.n; }
@@ -96,6 +101,6 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
     k90: { ops: k.ops, acepta: k.acepta, resp: k.resp, canc: k.canc, noLlego: k.noLlego },
     k30: { vistas: k.vistas, contactos: k.contactos, ops: k.ops30, conv: k.vistas && k.ops30 <= k.vistas ? Math.round((1000 * k.ops30) / k.vistas) / 10 : null }, // las vistas se cuentan de menos: con más pedidos que vistas no hay conversión
     dias: D.rows, toques: T.rows, free: f && f.plan !== "pro" && !(citasSinTope(f.cat) && !f.pedidos) ? { quedan: Math.max(0, f.cap - f.usados), cap: f.cap, soloPedidos: citasSinTope(f.cat) } : null,
-    cuenta, filas, siguiente: mas ? filas.at(-1)!.id : null, cx: X, tz: f?.tz ?? ZONA_CASA,
+    cuenta, filas, siguiente: mas ? filas.at(-1)!.id : null, cx: X, tz: f?.tz ?? ZONA_CASA, plazoCita: P.rows[0]?.h ?? null, plazoMin: await valor("plazo_min_abierto_h"),
   };
 }

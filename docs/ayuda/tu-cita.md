@@ -6,11 +6,11 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 23 dic 2026. A
 ## Qué hace
 - **El negocio (o la silla) responde:** **Confirmar** (si hubo depósito, se cobra), **Otra hora** (el sistema propone la
   siguiente hora libre de esa persona; el negocio no la elige a mano) o **No puedo** (el depósito se libera).
-- **Vence sola:** si nadie contesta en 2 horas (o antes de la hora de la cita), la solicitud vence y el depósito vuelve.
+- **Vence sola:** si el negocio no contesta a tiempo, la solicitud vence y el depósito vuelve. El plazo cuenta con el local abierto y la cita dice hasta cuándo, con su día (ver «Pedir una cita»).
 - **El cliente:** acepta la otra hora (queda confirmada) o «No, gracias»; **Cambiar** (si está pendiente, cambia la misma
   solicitud; si está confirmada, el negocio acepta el cambio, o al instante si confirma solo; el depósito pasa a la nueva
-  hora y no se cobra otra vez); **Cancelar**; **Voy tarde** (5, 10 o 15 min, desde 2 h antes); **Al calendario** y
-  **Cómo llegar**; al terminar, **calificar** (reseña verificada «con cita»).
+  hora y no se cobra otra vez); **Cancelar**; **Voy tarde** (5, 10 o 15 min, desde 2 h antes); **Al calendario** (de un consultorio guarda solo «Cita», la hora y el
+  enlace; de un profesional, el nombre de su oficina sin el trámite) y **Cómo llegar**; al terminar, **calificar** (reseña verificada «con cita»).
 - **El negocio, con una cita ya confirmada que no empezó:** la **pasa a otra persona** de su equipo (misma hora; el cliente recibe el nombre), **propone
   otra hora** (la cita sigue confirmada a la suya mientras el cliente contesta) o la **cancela** con un motivo que el cliente lee.
 - **El día de la cita (panel):** **Llegó · en atención** → **Terminada · cobrar**, o **No llegó**. «Llegó» se marca ese mismo día, desde 2 horas antes en Belleza
@@ -37,6 +37,11 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 23 dic 2026. A
 | Reservaste con «desde» y el precio final fue mayor | Te avisamos con el precio final y el que viste al reservar. Si no es lo que acordaron, toca **Ayuda con la cita**. |
 | Cancelas cuando el negocio ya va en camino | El depósito se queda con el negocio. La hoja lo dice antes de confirmar. |
 | Nadie llega a tu casa (botón **No llegó**, pasada tu franja) | La visita se cancela y vuelve todo lo que pagaste en la app. El mismo día, antes de esa hora, tu cita dice desde cuándo podrás marcarlo. Una visita de tu plan se repone. |
+| Tu cita de Auto o de Hogar terminó | **Tu dinero** dice cuánto **pagaste en total** (depósito, lo cobrado a tu tarjeta y lo pagado en persona, menos lo que volvió) y, si falta algo, cuánto queda **por pagar**. |
+| El depósito fue más que el total | Pagaste el total, no el depósito. Ejemplo: $50 de depósito y $31.80 de total: «Pagaste en total $31.80. De tu depósito de $50, volvieron $18.20 a tu tarjeta». Mientras la devolución no sale, dice «vuelven». |
+| El cobro a tu tarjeta todavía no entró | Dice «Se están cobrando» y el monto; se suma cuando entra. Si ya no se puede cobrar, dice «No se pudo cobrar» y queda por pagar. |
+| El negocio no anotó cómo pagaste, o dice que falta | Lo que falta sale en **Por pagar**. Cuando el negocio lo anota, pasa a lo que pagaste, según el negocio. |
+| Es una visita de tu plan mensual | Dice «Esta visita va incluida en tu plan». El cobro del mes está en tu plan. Un extra que apruebes se suma aparte. |
 | Nadie marca cómo terminó | Tu cita queda «sin marcar». No se cobra nada nuevo. Si algo no salió bien, pide ayuda desde la cita. Si ya habían acordado una rebaja en la Ayuda, la revisa el equipo de To'Latino. |
 | Auto y Hogar: apruebas menos que el depósito, o no apruebas nada | El total es lo que aprobaste. Lo que sobra del depósito vuelve solo a tu tarjeta al cerrar la cita (3 a 5 días hábiles). Ejemplo: $50 de depósito y $30 aprobados, vuelven $20. |
 | Una visita a tu casa (o a tu carro) está «Lista» y nadie la cierra | A las 48 horas se cierra sola, como si hubieras tocado **Todo bien**: se cobra solo lo que aprobaste y vuelve lo que sobró. Los dos reciben un aviso. Si pediste ayuda, no se cierra hasta resolverla. |
@@ -80,10 +85,11 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 ### What it does
 - **The business (or the chair) responds:** **Confirm** (if there was a deposit, it is charged), **Another time** (the system proposes that
   person's next free time; the business does not pick it by hand) or **I can't** (the deposit is released).
-- **It expires on its own:** if nobody answers in 2 hours (or before the appointment time), the request expires and the deposit comes back.
+- **It expires on its own:** if the business does not answer in time, the request expires and the deposit comes back. The time counts while the business is open and your appointment says until when, with its day (see “Booking”).
 - **The customer:** accepts the other time (it is confirmed) or «No, thanks»; **Change** (if it is pending, the same request is changed; if it
   is confirmed, the business accepts the change, or instantly if it confirms on its own; the deposit moves to the new time and is not charged
-  again); **Cancel**; **Running late** (5, 10 or 15 min, from 2 hours before); **Add to calendar** and **Directions**; when it is over, **rate**
+  again); **Cancel**; **Running late** (5, 10 or 15 min, from 2 hours before); **Add to calendar** (for a clinic it saves only «Booking», the time and
+  the link; for a professional, the name of the office without the service) and **Directions**; when it is over, **rate**
   (a verified «with appointment» review).
 - **The business, with a confirmed appointment that has not started:** it **hands it over** to someone else on the team (same time; the customer gets the
   name), **proposes another time** (the appointment stays confirmed at its time while the customer answers) or **cancels** it with a reason the customer reads.
@@ -111,6 +117,11 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 | You booked with a «from» price and the final price was higher | We let you know the final price and the one you saw when you booked. If that is not what you agreed, tap **Appointment help**. |
 | You cancel when the business is already on the way | The deposit stays with the business. The sheet says so before you confirm. |
 | Nobody shows up at your home (**Nobody came** button, after your window) | The visit is cancelled and everything you paid in the app comes back. The same day, before that time, your booking says from when you can mark it. A visit from your plan is made up. |
+| Your Auto or Home booking is over | **Your money** says how much **you paid in total** (deposit, what was charged to your card and what you paid in person, minus what went back) and, if something is missing, how much is **left to pay**. |
+| The deposit was more than the total | You paid the total, not the deposit. Example: $50 deposit and a $31.80 total: «You paid in total $31.80. Of your $50 deposit, $18.20 went back to your card». Until the refund goes out, it says «is going back». |
+| The charge to your card has not gone through yet | It says the amount «is being charged»; it is added once it goes through. If it can no longer be charged, it says «could not be charged» and stays left to pay. |
+| The business has not noted how you paid, or says something is owed | What is missing shows under **Left to pay**. Once the business notes it, it moves to what you paid, according to the business. |
+| It is a visit from your monthly plan | It says «This visit is included in your plan». The monthly charge is in your plan. An extra you approve is added on its own. |
 | Nobody marks how it ended | Your booking is left «unmarked». Nothing new is charged. If something went wrong, ask for help from the booking. |
 | Auto and Home: you approve less than the deposit, or nothing | The total is what you approved. What is left of the deposit goes back to your card on its own when the booking closes (3 to 5 business days). Example: $50 deposit and $30 approved, $20 goes back. |
 | A visit to your home (or your car) is «Ready» and nobody closes it | After 48 hours it closes on its own, as if you had tapped **All good**: only what you approved is charged and what was left goes back. Both get a notification. If you asked for help, it does not close until that is solved. |

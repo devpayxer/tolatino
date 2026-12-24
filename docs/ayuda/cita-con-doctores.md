@@ -25,7 +25,10 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 | Tu seguro está en su lista | La cita espera a que el consultorio lo revise, aunque confirme otras al instante. Sin seguro, puede confirmarse en el momento. |
 | El consultorio no puso su precio | Dice «Pregunta el precio»: la app nunca pone uno. |
 | Enviaste la solicitud | «Revisan tu seguro y confirman en unos 30 min. No se ha cobrado nada.» |
-| Tienes 3 solicitudes esperando | No puedes mandar otra hasta que te contesten. |
+| Ya tienes 4 citas esperando respuesta en el mismo negocio, o 6 en total | No se puede pedir otra: espera a que te contesten, cancela una o llama al negocio. Las que ya vencieron no cuentan. |
+| Ya tienes 8 citas por delante en el mismo negocio, o 12 en total | Cancela una que no necesites o llama al negocio para pedir más. |
+| Enviaste 8 solicitudes al mismo negocio en 24 horas, o 15 en total | Vuelve a intentarlo más tarde o llama al negocio. Cuentan también las que cancelaste. |
+| Ya usaste tu parte de las solicitudes en línea del mes de ese negocio | Para pedir otra, llama al negocio. |
 | La hora se ocupó mientras elegías | Te pide otra hora. |
 | El consultorio solo atiende a sus pacientes | Solo puedes pedir si ya tuviste una cita ahí. |
 | Cambiar la hora | Cancela gratis y pide otra: el consultorio revisa tu seguro de nuevo. |
@@ -66,7 +69,10 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 | Your insurance is on their list | The appointment waits for the clinic to check it, even if it confirms others instantly. Without insurance, it may be confirmed right away. |
 | The clinic did not set its price | It says «Ask the price»: the app never makes one up. |
 | You sent the request | «They are checking your insurance and will confirm in about 30 min. Nothing has been charged.» |
-| You have 3 requests waiting | You cannot send another until they answer you. |
+| You already have 4 bookings waiting for a reply from the same business, or 6 in total | You can't request another: wait for an answer, cancel one or call the business. Expired ones don't count. |
+| You already have 8 bookings coming up with the same business, or 12 in total | Cancel one you don't need or call the business to ask for more. |
+| You sent 8 requests to the same business in 24 hours, or 15 in total | Try again later or call the business. The ones you cancelled count too. |
+| You already used your share of that business's online requests for the month | To ask for another, call the business. |
 | The time was taken while you were choosing | It asks you for another time. |
 | The clinic only sees its own patients | You can only request if you already had an appointment there. |
 | Changing the time | Cancel for free and request another: the clinic checks your insurance again. |

@@ -1,5 +1,6 @@
 import "server-only";
 import { cadaSilla, type PrecioSilla } from "./modelo-precios";
+import { valor } from "./config";
 import { db } from "./db";
 import { KINDS_INSC_RUB, PLANES } from "./inscripciones-comun";
 import { herramientaSP } from "./salud-pro";
@@ -268,7 +269,7 @@ export type SvcPanel = {
   model: "emp" | "comm" | "chair"; rent: number | null; comm: number | null;
   preciosSilla?: PrecioSilla[]; // solo para «Cómo trabaja tu negocio»: qué precios cambian al pasar de un modelo a otro (lib/modelo-precios.ts)
   dijoSilla?: boolean; // B-0 · en el alta dijo «Rentan su silla» y quedó como Empleados: el panel se lo dice hasta que elija
-  secciones: { id: string; name: Bi; sort: number }[]; servicios: Servicio[]; gente: Persona[]; pol: Politica;
+  secciones: { id: string; name: Bi; sort: number }[]; servicios: Servicio[]; gente: Persona[]; pol: Politica; plazoMin: number; // 23 dic · en un plazo de 24 h o más, las horas que siempre tiene con el local abierto (Configuración)
   on: boolean; off: { svc: string | null; citas: string | null };
   sp: HerrSP | null; // Tu herramienta de Doctores y Profesionales (4h-2)
   fiesta: import("./fiestas-comun").HerrFiesta | null; // Tu herramienta de Fiestas (4t)
@@ -318,7 +319,7 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
     autos: x.cat === "NEG-DEALER" ? await (await import("./autos")).herramientaAutos(negocio) : null, model: x.model, rent: x.rent, comm: x.comm, dijoSilla: x.silla, secciones: S.rows,
     servicios: I.rows.map((s) => ({ ...s, hacen: H.rows.filter((h) => h.item === s.id).map((h) => ({ id: h.member, cents: cadaSilla(x.model) ? h.cents : null })) })),
     preciosSilla: x.cat === "NEG-BELL" ? H.rows.map((h) => ({ ...h, base: I.rows.find((i) => i.id === h.item)?.cents ?? null })).filter((h): h is PrecioSilla => h.base !== null) : [],
-    gente: G.rows, pol: P.rows[0] ?? POL_DEF, on: (x.mods ?? []).includes("citas"),
+    gente: G.rows, pol: P.rows[0] ?? POL_DEF, plazoMin: await valor("plazo_min_abierto_h"), on: (x.mods ?? []).includes("citas"),
     // 6b · Noche especial: los eventos del negocio a los que puede llevar (la página pública sale solo si están en vivo).
     eventos: x.cat === "NEG-NOCHE" ? (await db().query<{ id: string; t: Bi; dia: string; vivo: boolean }>(
       `select e.id::text, e.title as t, e.start_date::text as dia, exists (select 1 from event_dates d where d.event_id = e.id and d.listable) as vivo

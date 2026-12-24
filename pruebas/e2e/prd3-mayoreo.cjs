@@ -159,8 +159,9 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     console.log('8 · Tope con tarjeta y plazo de la retención');
     r = await pedir([{ item: ARROZ, q: 99, visto: 3200 }, { item: COLA, q: 99, visto: 1600 }, { item: POCAS, q: 3, visto: 10000 }]);
     ok(!r.ok && r.tarjeta && r.msg.es.includes('$5,000') && r.msg.es.includes('paga al recoger'), 'pasa de $5,000 con lo que se retiene: no, y dice qué hacer');
-    const horas = (a1.respond_by - a1.sent_at) / 3600000, hastaElDia = (a1.scheduled_at - a1.sent_at) / 86400000;
-    ok(horas > 3.9 && horas <= 4.01 && hastaElDia <= 6, `contesta en 4 horas y el pedido es para ${hastaElDia.toFixed(1)} días: la retención no pasa de 6`);
+    const plazo = await q1(`select abs(extract(epoch from o.respond_by - z.vence)) < 2 as es, z.abiertos_min as min, extract(epoch from o.respond_by - o.sent_at) / 86400 as dias from operations o cross join lateral plazo_negocio(o.business_id, o.sent_at, 240, least(o.scheduled_at - interval '2 hours', cita_tope_envio(o.sent_at)), null, true) z where o.id = $1::bigint`, [a1.id]);
+    const hastaElDia = (a1.scheduled_at - a1.sent_at) / 86400000;
+    ok(plazo.es && plazo.dias <= 6 && hastaElDia <= 6, `contesta en 4 horas con el local abierto y el pedido es para ${hastaElDia.toFixed(1)} días: la retención no pasa de 6`);
     ok((await pedir([cola(6)], { fecha: '2099-01-01' })).fecha === true && (await pedir([cola(6)], { hora: '10:07' })).fecha === true, 'otro día u otra hora que no se ofrecen: no');
 
     console.log('6 · «Tengo menos»');

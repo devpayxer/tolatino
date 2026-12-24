@@ -7816,7 +7816,7 @@ const guardianes = {
       if (!/m\.partes as access/.test(cp) || !/const partes = m\.access;/.test(cp) || !/\(puedeAbrir\(partes, s\.parte\) \? secciones : prohibidas\)\.set\(s\.code, s\)/.test(cp)) falla(G, P, 0, "la guía del panel se reparte con la regla de accesoPanel (dueño todo; equipo sus partes)");
       if (!/export const puedeAbrir = \(partes: string\[\], parte: string \| null\) => !parte \|\| partes\.includes\("all"\) \|\| partes\.includes\(parte\);/.test(t)) falla(G, P, 0, "puedeAbrir = la regla de accesoPanel");
       if (!/puedes_abrir: \[\.\.\.secciones\.values\(\)\]/.test(cp) || /prohibidas\.values\(\)\]\.map/.test(cp)) falla(G, P, 0, "el modelo recibe solo las secciones que esa persona puede abrir");
-      if (!/ve\("ord"\) \? db\(\)/.test(cp) || !/ve\("msg"\) \? qAcceso(<[^()]*>)?\(\{ negocio \}, /.test(cp) || !/\.\.\.\(pay \? \{ plan:/.test(cp)) falla(G, P, 0, "las cifras del panel solo de las partes de esa persona");
+      if (!/ve\("ord"\) \? db\(\)\.query<\{ n: number \}>/.test(cp) || !/ve\("ord"\) \? db\(\)\.query<\{ t: Limite \}>/.test(cp) || !/ve\("msg"\) \? qAcceso(<[^()]*>)?\(\{ negocio \}, /.test(cp) || !/\.\.\.\(pay \? \{ plan:/.test(cp)) falla(G, P, 0, "las cifras del panel solo de las partes de esa persona");
     } else falla(G, P, 0, "falta el contexto del panel");
     if (!/const s = \/\^\[a-z\]\+\(\\\/\[a-z\]\+\)\?\$\/\.test\(a\.ref\) \? x\.secciones\.get\(a\.ref\) : undefined;/.test(val)) falla(G, A, 0, "go_to_panel: solo una sección del mapa del servidor (las que esa persona puede abrir)");
     if (existsSync(C)) {
@@ -8760,9 +8760,13 @@ const guardianes = {
     const libs = codigo.filter((x) => /^apps\/web\/lib\/.*\.ts$/.test(x) && x !== B && x !== "apps/web/lib/config.ts");
     // Las funciones de nivel superior de un archivo (nombre, cuerpo, exportada).
     const funciones = (t) => [...t.matchAll(/\n(export )?(?:async )?function (\w+)\(/g)].map((m, i, L) => ({ n: m[2], exp: !!m[1], b: t.slice(m.index, L[i + 1]?.index ?? t.length) }));
-    const corre = (t, quien) => { // ¿alguna función de este archivo que use `quien` la corre el barrido (directa o desde una exportada del mismo archivo)?
+    // 24 dic · Dos archivos exportaban `barrerRetenciones`: quitar la tarea de uno no se notaba porque quedaba la del otro. Un nombre repetido solo cuenta si el
+    // barrido lo llama desde SU archivo: import("./datos/retener")).barrerRetenciones( (alreves9d lo cazó).
+    const deQuien = new Map(); for (const x of libs) for (const f of funciones(sinComent(x))) if (f.exp) deQuien.set(f.n, (deQuien.get(f.n) ?? 0) + 1);
+    const llama = (x, n) => bar.includes(`.${n}(`) && ((deQuien.get(n) ?? 0) < 2 || bar.includes(`import("./${x.slice("apps/web/lib/".length, -3)}")).${n}(`));
+    const corre = (x, t, quien) => { // ¿alguna función de este archivo que use `quien` la corre el barrido (directa o desde una exportada del mismo archivo)?
       const F = funciones(t), usa = F.filter((f) => quien(f.b));
-      return usa.some((f) => bar.includes(`.${f.n}(`) || F.some((e) => e.exp && e.n !== f.n && new RegExp(`\\b${f.n}\\(`).test(e.b) && bar.includes(`.${e.n}(`)));
+      return usa.some((f) => llama(x, f.n) || F.some((e) => e.exp && e.n !== f.n && new RegExp(`\\b${f.n}\\(`).test(e.b) && llama(x, e.n)));
     };
     const fnSql = new Map(); // nombre de función SQL → su último cuerpo
     for (const x of readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql"))) for (const m of readFileSync(`packages/db/migrations/${x}`, "utf8").matchAll(/create or replace function (\w+)\(/g)) fnSql.set(m[1], ultimaFn(m[1]));
@@ -8771,9 +8775,9 @@ const guardianes = {
       for (const x of libs) {
         const t = sinComent(x);
         if (!t.includes(k) && ![...fnSql].some(([n, b]) => b.includes(`cfg_int('${k}')`) && t.includes(`${n}(`))) continue;
-        if (corre(t, (b) => new RegExp(`["'\`]${k}["'\`]`).test(b))) ok = true;
+        if (corre(x, t, (b) => new RegExp(`["'\`]${k}["'\`]`).test(b))) ok = true;
         // En la base: una función SQL que lee la clave (o que llama a otra que la lee), llamada desde una función del archivo que corre el barrido.
-        for (const [n, b] of fnSql) if (b.includes(`cfg_int('${k}')`) && corre(t, (cuerpo) => new RegExp(`select ${n}\\(`).test(cuerpo))) ok = true;
+        for (const [n, b] of fnSql) if (b.includes(`cfg_int('${k}')`) && corre(x, t, (cuerpo) => new RegExp(`select ${n}\\(`).test(cuerpo))) ok = true;
         if (ok) break;
       }
       if (!ok) falla(G, B, 0, `«${k}» promete borrar o vaciar, pero ninguna función que el barrido central corre la lee`);
@@ -10671,7 +10675,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(barrido-uno|cuenta-activa|intento-tarjeta|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|foto-nueva|nota-linea|tarjeta-viva|retencion-legal|cobro\/[a-z]+)$/; // tarjeta-viva (TAR-1): su doble «sigue guardada» en ts-servidor.cjs · retencion-legal (S-47): la carga ts-servidor.cjs · cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
+    const AUTO = /(^|\/)(barrido-uno|cuenta-activa|intento-tarjeta|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|foto-nueva|nota-linea|plazo-negocio|citas-tope|tope-persona|cita-recibo|tarjeta-viva|retencion-legal|cobro\/[a-z]+)$/; // tarjeta-viva (TAR-1): su doble «sigue guardada» en ts-servidor.cjs · retencion-legal (S-47): la carga ts-servidor.cjs · cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -27326,7 +27330,8 @@ const guardianes = {
       const b = cuerpoFn(f, mm[1]);
       if (!/(update media set status|insert into media \()/.test(b)) continue;
       if (/db\(\)\.query(?:<[^>]*>)?\(\s*`\s*(update media set status|insert into media)/.test(b)) falla(G, F, 0, `«${mm[1]}» cambia el estado de una foto fuera de una transacción`);
-      if (!/anotarVeredicto\(c, /.test(b)) falla(G, F, 0, `«${mm[1]}» cambia el estado de una foto sin anotar su veredicto en la misma transacción`);
+      // 24 dic (S-47) · El de las OTRAS filas del mismo archivo (x.id !== f.id) no cuenta: el de la foto que se decide va siempre (alreves9urevision lo cazó).
+      if (!/anotarVeredicto\(c, /.test(b.replace(/if \(x\.id !== f\.id\) await anotarVeredicto\(c, /g, ""))) falla(G, F, 0, `«${mm[1]}» cambia el estado de una foto sin anotar su veredicto en la misma transacción`);
     }
     const r = existsSync(R) ? sinComent(R) : "", txr = r.slice(r.indexOf("await tx(async (c) => {"), r.indexOf("});", r.indexOf("await tx(async (c) => {")));
     if (!/insert into media \(/.test(txr) || !/await anotarVeredicto\(c, x\)/.test(txr)) falla(G, R, 0, "la subida publicada guarda la fila y su veredicto en la misma transacción");
@@ -28014,9 +28019,7 @@ const guardianes = {
     const gl = sinComent(GL);
     if (!gl.includes(':focus-visible:not([data-foco="caja"]) {') || (gl.match(/:focus-visible:not\(/g) ?? []).length !== 1)
       falla(G, GL, 0, 'el anillo de foco tiene una sola excepción, [data-foco="caja"] (el texto de una caja de búsqueda); cualquier otro control lo conserva');
-    const CAJAS = new Map([[BU, /\$\{foco \? "border-ink bg-white" : "border-transparent bg-paper"\}/], [DE, /border-\[1\.5px\] border-action bg-white[^"]*shadow-\[0_0_0_4px_rgba\(75,55,245,\.12\)\]/],
-      // C-6 · la caja de «Busca en el menú»: el mismo borde tinta y fondo blanco de Buscar, con focus-within (el campo está dentro de la caja).
-      ["apps/web/app/(app)/n/[id]/BuscaMenu.tsx", /border-\[1\.5px\] border-transparent bg-paper[^"]*focus-within:border-ink focus-within:bg-white/]]);
+    const CAJAS = new Map([[BU, /\$\{foco \? "border-ink bg-white" : "border-transparent bg-paper"\}/], [DE, /border-\[1\.5px\] border-action bg-white[^"]*shadow-\[0_0_0_4px_rgba\(75,55,245,\.12\)\]/]]);
     for (const f of archivos) {
       if (!/^(apps|packages)\/.*\.(tsx|jsx|js|ts)$/.test(f) || !existsSync(f)) continue;
       const s = readFileSync(f, "utf8");
@@ -28701,7 +28704,7 @@ const guardianes = {
     for (const f of migr) for (const { tabla, columna } of SUBIR.columnasDeNota(readFileSync(join(DIR, f), "utf8"))) { const k = `${tabla}.${columna}`; if (!vistas.has(k)) vistas.set(k, f); }
     // El lector tiene que ver lo que hay (225 hoy, 10 dic): si deja de ver `add column` o las de create table, el guardián estaría en verde sin mirar nada. El tope
     // sigue a lo real: con la 0319, un lector que ya no ve «add column» seguía viendo 191 y pasaba el tope viejo de 190 (alrevesSubir lo cazó).
-    if (vistas.size < 220 || !vistas.has("claims.note") || !vistas.has("events.hidden_reason") || !vistas.has("ticket_log.reason") || !vistas.has("audit_entries.reason")) falla(G, S, 0, `columnasDeNota ve ${vistas.size} columnas de nota en ${migr.length} migraciones (hay 225 o más: add column y create table): ya no lee lo que debe`);
+    if (vistas.size < 220 || !vistas.has("mandao_orders.driver_note") || !vistas.has("claims.note") || !vistas.has("events.hidden_reason") || !vistas.has("ticket_log.reason") || !vistas.has("audit_entries.reason")) falla(G, S, 0, `columnasDeNota ve ${vistas.size} columnas de nota en ${migr.length} migraciones (hay 225 o más: add column y create table): ya no lee lo que debe`);
     for (const [k, f] of vistas) {
       const t = k.split(".")[0];
       if (salen.has(t) && !notas.has(k)) falla(G, `${DIR}/${f}`, 0, `${k} es una nota o un motivo de una tabla que sale en «Descargar mis datos» y no está en «notas» de ${MJ}: clasifícala («${k}»: sale true, false o «columna = 'valor'», y «ve»); sin eso no sale del archivo y nota9u2 se pone en rojo`);

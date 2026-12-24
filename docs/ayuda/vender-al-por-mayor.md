@@ -19,7 +19,7 @@ Un negocio de la categoría Mayoristas vende por caja, saco, bulto, cubeta o pal
 | Tengo menos | Solo antes de aceptar y una vez. El cliente decide; sin su OK, vence. El cargo de servicio que él paga a To'Latino baja con las cajas (6 cajas de $17 llevan $4.99; con 2, $2.72); tu comisión se calcula sobre lo que queda. |
 | Faltó algo después de aceptar | Una vez por producto; se devuelve esa caja con su impuesto. Lo hace el dueño o quien lleva los pagos. |
 | Cancelas uno aceptado | Con motivo; se le devuelve todo. Dueño o pagos. |
-| No contestas a tiempo | El pedido vence. |
+| No contestas a tiempo | El pedido vence. Tu plazo cuenta las horas con el local abierto: lo que llega de noche empieza a contar cuando abres. |
 | El teléfono del comprador | Lo ves con el pedido aceptado y hasta un día después de entregarlo. No sale en la factura. |
 | Ya se le devolvió dinero aparte (por la ayuda) | Al marcar lo que faltó te lo decimos, para no devolver dos veces las mismas cajas. Nunca vuelve más de lo que se cobró. |
 | Equipo mirando tu panel | Solo lectura, sin los datos del comprador. |
@@ -48,6 +48,7 @@ Wholesaler businesses sell by the case with quantity prices and a minimum order.
 3. Orders show under **Today › Wholesale**: **Accept**, **I have fewer** or **I can't**, then the packing and delivery steps.
 
 ### What happens in each case
+Your time to answer counts the hours your store is open: what arrives at night starts counting when you open. With no answer, the order expires.
 Accepting charges the card. «I have fewer» works once, before accepting: the service fee the customer pays To'Latino goes down with the cases (6 cases at $17 carry $4.99; with 2, $2.72) and your
 commission is calculated on what is left. Missing cases and cancellations refund the customer and are done by the owner or
 whoever handles payments. If money was already returned through help, we tell you before you mark missing cases. You see the buyer's phone while the order is accepted and up to a day after
