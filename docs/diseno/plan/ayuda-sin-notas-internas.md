@@ -88,17 +88,14 @@ llevar llaves, porque hoy es un `for` de una sola línea:
 El caso de `P4` mete la línea justo después de la línea de metadatos, a propósito: prueba que la excepción de `_Pantallas: …_` acaba
 donde acaba esa línea. Si `pruebas/reparto-alreves.json` reparte `alreves7a` por tiempo, sube su peso (12) en proporción a los 10 casos nuevos.
 
-## Cómo entra: no entra (24 dic)
+## Cómo entró (24 dic)
 
-Esta propuesta **se retira**. El mismo encargo ya entró en `claude/integracion` (Paquete 4), hecho por Arreglos (765ba1b2f). Ese commit trae
-su propio guardián, `ayudaSinNotasInternas` (`guardianes/fragmentos/ayuda-sin-notas-internas.mjs`), con su «al revés», y deja limpios los
-artículos.
-
-Medida contra esa punta: lo único que la regla de esta página caza y la suya no son los `otro-articulo.md`. Su diseño los permite a propósito,
-porque la pantalla los vuelve un enlace con el título. Aparte quedaban dos líneas con una ruta en crudo, que van como texto en el parche de
-cuentas y privacidad (`ayuda-cuentas-y-privacidad.mbox`).
-
-Dos guardianes para la misma clase serían ruido, así que no se suma `notaInterna`. Lo que falte en su lista se le pide a quien lo tiene.
+- **Paquete 5:** Integración juntó el commit de esta página (b458d86f0). Lo hizo antes de que llegara el aviso de retirarlo.
+- **El de Arreglos:** el mismo encargo ya estaba en el Paquete 4 (765ba1b2f), con su guardián `ayudaSinNotasInternas` y su «al revés».
+- **Quedan los dos.** Un guardián no se quita. El de esta página no deja pasar los `otro-articulo.md` (pide el «Título»), cosa que el de
+  Arreglos permite.
+- **Lo que faltaba:** las rutas con número y puntos suspensivos (`/insc/I-…`). Se sumó al guardián de Arreglos, como pidió esa sesión, en
+  `ayuda-autos-comida-hogar-belleza.mbox`.
 
 ## Cómo se hizo
 
