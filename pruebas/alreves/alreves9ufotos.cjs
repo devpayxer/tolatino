@@ -21,7 +21,7 @@ const casos = [
   [G, NP, '        error_page 404 = @tl_maestra;\n', ''],
   [G, NQ, '        if ($http_accept !~* "image/webp") { return 418; }\n', ''],
   [G, NQ, 'add_header Cache-Control "public, max-age=60" always;', 'add_header Cache-Control "public, max-age=31536000, immutable" always;'],
-  [G, NP, '        proxy_intercept_errors on;\n', ''],
+  [G, NP, '        recursive_error_pages on;\n        proxy_intercept_errors on;\n', '        recursive_error_pages on;\n'] /* la ubicación de las variantes: S-84 puso la misma línea en otras */,
   [G, NP, '        rewrite ^(?:/medios)?/n/([0-9a-f-]+)\\.w[0-9]+\\.webp$ /n/$1.jpg break;\n', ''],
   [G, 'infra/produccion/cloudflare/reglas.json', '"edge_ttl": "origen"', '"edge_ttl": 31536000'],
   // El barrido sin la tarea, o con una consulta que no es la del índice parcial.
