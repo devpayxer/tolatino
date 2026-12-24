@@ -9,6 +9,7 @@ import type { PoolClient } from "pg";
 import { anotarDevolucionPago, comisionDeRegla, devDeLaLlave, ejecutarDevolucionPago, registrarRetencion, retenerPedido, sinRespuesta, soltarRetencion, soltarSuelta, SWEEP, tarjetaDe, vendedorDeOperacion, pedidoDeOtroIntento, soltarVerificacion, soltarVerificacionVieja, type Retenida } from "./cobros";
 import { alcoholOkSql, datoPublico, decidirAlcohol, decisionDeOperacion, edadAlPedir, errorAlcohol, esAlcoholSql, VENTA_NEGOCIO_SQL } from "./alcohol-venta";
 import type { MotivoAlcohol } from "./alcohol-comun";
+import { dicho, dineroCliente, dineroNegocio, llaveSalida, saldar, seDebe } from "./devolucion-sola";
 import { sinSoltarCliente, soltadaO, vistaSoltada, type DevCancelar, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
 import { impuestoDeLinea, sinTasa, usd } from "./dinero-comun";
@@ -1154,7 +1155,7 @@ export type PasoMerc = "aceptar" | "rechazar" | "mandar" | "mas" | "listo" | "ca
 export async function pasoMercado(negocio: string, numero: string, paso: PasoMerc, actorId: string): Promise<ResM> {
   if (!NUM.test(numero)) return no("Ese pedido no existe.", "That order does not exist.");
   await vencerMercado({ negocio });
-  let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined, suelta: Marcada[] = [];
+  let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined, dice: Bi | undefined, suelta: Marcada[] = [];
   const r = await tx(async (c): Promise<ResM> => {
     await ponerAcceso(c, { negocio });
     await c.query(`select pg_advisory_xact_lock(hashtext('pedido:' || $1))`, [negocio]);
@@ -1171,7 +1172,13 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
         await c.query(`update operations set status = 'declined', answered_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
         await c.query(INVENTARIO_VUELVE_SQL("select $1::bigint"), [o.id]);
         await ev(c, o.id, "declined", "member", actorId, { es: "El mercado no puede hoy", en: "The market cannot today" });
-        despues = async () => { const s = await soltarRetencion(o.id, { es: "El mercado no puede (rechazó el pedido)", en: "The market cannot (declined the order)" }); soltada = vistaSoltada(s); await avisar(numero, "merc_no", { dinero: dineroMerc(s) }); };
+        // S-82 · Lo retenido se suelta y, si Stripe ya lo había cobrado, vuelve solo (lib/devolucion-sola.ts); si el proceso se corta, lo termina el barrido.
+        await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "El mercado no puede (rechazó el pedido)", en: "The market cannot (declined the order)" }, por: "business", actorId: null });
+        despues = async () => {
+          const L = await saldar(llaveSalida(numero)), d = dineroCliente(L), n = dineroNegocio(L);
+          soltada = vistaSoltada(L[0]); dice = { es: `Listo: el cliente sabe.${n.es}`, en: `Done: the client knows.${n.en}` };
+          await avisar(numero, "merc_no", { dinero: { es: ` ${d.es}`, en: ` ${d.en}` } }); await dicho(llaveSalida(numero));
+        };
       }
       return { ok: true };
     }
@@ -1273,7 +1280,7 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
   });
   await soltarMarcadas(suelta);
   if (r.ok && despues) await (despues as () => Promise<void>)();
-  return r.ok && soltada ? { ok: true, soltada } : r;
+  return r.ok && (soltada || dice) ? { ok: true, ...(soltada ? { soltada } : {}), ...(dice ? { mensaje: dice } : {}) } : r;
 }
 
 /* Pesar una línea: peso real + foto de la balanza (subida por quien pesa). La base calcula lo que se cobra. */

@@ -83,6 +83,10 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)unidad-venta$/.test(m)) return cargar('apps/web/lib/unidad-venta.ts');
     // 24 dic (S-95) · Cuánto queda por devolver (lib/cobro-queda.ts) solo usa la conexión que le pasan: se carga la real, sin stub.
     if (/(^|\/)cobro-queda$/.test(m)) return cargar('apps/web/lib/cobro-queda.ts');
+    // 24 dic (S-82) · Lo que se debe devolver (lib/devolucion-sola.ts): se carga la real, con la base, los cobros y los textos que la prueba ya pasó en stubs. Sin su base
+    // o sus cobros falla en voz alta (no se inventa que el dinero volvió).
+    if (/(^|\/)devolucion-sola$/.test(m)) return cargar('apps/web/lib/devolucion-sola.ts', { ...(stubs['./db'] ? { './db': stubs['./db'] } : {}), ...(stubs['./cobros'] ? { './cobros': stubs['./cobros'] } : {}),
+      ...(stubs['./acceso-db'] ? { './acceso-db': stubs['./acceso-db'] } : {}), ...(stubs['./avisos'] ? { './avisos': stubs['./avisos'] } : {}), './devolucion-cancelar': stubs['./devolucion-cancelar'] ?? cargar('apps/web/lib/devolucion-cancelar.ts') });
     // 23 dic (TAR-1) · La tarjeta sigue guardada (lib/tarjeta-viva.ts) pregunta a la base a nombre de quien paga (RLS): con `cargar` la base puede ser de mentira y
     // quien paga no se declara (acceso-doble), así que sin stub este doble la da por viva. La de verdad corre con cargarApp y en el servidor (pruebas/e2e/tarjeta-quitada.cjs).
     if (/(^|\/)tarjeta-viva$/.test(m)) return DOBLE_TARJETA;

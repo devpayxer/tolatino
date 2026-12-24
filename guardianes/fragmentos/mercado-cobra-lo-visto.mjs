@@ -35,7 +35,7 @@ export function mercadoCobraLoVisto({ existsSync, falla, sinComent }) {
   for (const [f, x] of [["pesarLinea", "if (p.cambio) luego = await corregir(c, o, numero"], ["noHay", "luego = await corregir(c, o, numero"], ["decidirSustituto", "luego = si ? await corregir(c, o, numero"]]) if (!fn(f).includes(x) || !fn(f).includes("o.det.approved_at")) no(ME, `${f}: cambia un pedido ya mandado sin corregirlo, o uno ya aprobado`);
   // (4)
   const rm = fn("retenerMas");
-  if (!orden(rm, "pg_advisory_xact_lock(hashtext('merc-mas:' || $1))", "${PIDE_MAS_SQL}`, [opId])).rowCount;", "if (!va || (await totales(c, opId)).mas !== mas)", "const idem = `merc-mas-${opId}-${seq}-${mas}-", "await soltarVerifs(", "await pasarela.retener(", 'kind: "extra", seq })')) no(ME, "cada retención de más lleva su número y su llave, y no se repite si ya está o ya no hace falta");
+  if (!orden(rm, "pg_advisory_xact_lock(hashtext('merc-mas:' || $1))", "${PIDE_MAS_SQL}`, [opId])).rowCount;", "if (!va || (await totales(c, opId)).mas !== mas)", "const idem = `merc-mas-${opId}-${seq}-${mas}-", "await soltarVerifs(", "await pasarela.retener(", "idem: `merc-mas-${opId}-${seq}-${mas}-", 'kind: "extra", seq })')) no(ME, "cada retención de más lleva su número y su llave, y no se repite si ya está o ya no hace falta");
   if (!/p\.kind in \('full', 'extra'\) and p\.status <> 'released'\) as ret/.test(fn("totales"))) no(ME, "lo soltado no cuenta como retenido");
   // (6) Todo el que cierra o suelta espera (await) a que la tarjeta se suelte, y lo que no salió o quedó a medias lo termina el barrido.
   const nm = fn("noMasMercado"), ps = fn("pasoMercado"), so = fn("soltarMarcadas"), re = fn("repararMercado"), sv = fn("soltarVerificadas");

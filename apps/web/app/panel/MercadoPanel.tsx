@@ -134,7 +134,7 @@ export function mercadoDetalle(c: Ctx): Sec {
   if (x.corrige) out.push({ type: "note", tone: "warn", icon: "scale", t: E2("Cambiaste algo después de mandarlo: el cliente espera el nuevo total. Mándalo otra vez.", "You changed something after sending it: the client is waiting for the new total. Send it again.") });
   if (x.st === "pending") out.push({ type: "acts", items: [
     { l: E2("Aceptar", "Accept"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "aceptar"), conPeso ? E2("Aceptado. Ahora arma y pesa.", "Accepted. Now prepare and weigh.") : E2("Aceptado. Ahora prepáralo.", "Accepted. Now prepare it.")) },
-    { l: E2("No puedo", "I can’t"), v: "secondary", icon: "close", off: c.pending, onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "rechazar"), (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : E2("Listo: el cliente sabe y se liberó su retención.", "Done: the client knows and the hold was released."))) }] });
+    { l: E2("No puedo", "I can’t"), v: "secondary", icon: "close", off: c.pending, onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "rechazar"), (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : r?.mensaje ? (c.es ? r.mensaje.es : r.mensaje.en) : E2("Listo: el cliente sabe.", "Done: the client knows."))) }] });
   // Líneas: pesar con foto, «no hay» (quitar o proponer).
   const L = x.lineas.filter((l) => l.st !== "removed");
   out.push({ type: "group", k: E2("SUS PRODUCTOS", "THEIR PRODUCTS") });

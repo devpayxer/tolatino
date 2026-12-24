@@ -14,7 +14,7 @@ const SIN: Res = { ok: false, mensaje: { es: "No tienes acceso a esta parte del 
 async function entrar(id: unknown) { if (!(await mismoOrigen())) return null; return typeof id === "string" ? accesoPanel(id, "ord") : null; }
 // 9v (quinta tanda) · retenida: la pasarela no soltó todavía la retención que se soltaba (cobros › soltarRetencion): el panel no dice «se liberó».
 // 26 nov (LAUNCH (2)) · soltada: también la que Stripe ya había cobrado (devolucion-cancelar › vistaSoltada); el panel la dice con notaAlSoltar.
-const r2 = (r: { ok: true; soltada?: SoltadaVista } | { ok: false; msg: { es: string; en: string } }): Res & { soltada?: SoltadaVista } => (r.ok ? (r.soltada ? { ok: true, soltada: r.soltada } : { ok: true }) : { ok: false, mensaje: r.msg });
+const r2 = (r: { ok: true; soltada?: SoltadaVista; mensaje?: { es: string; en: string } } | { ok: false; msg: { es: string; en: string } }): Res & { soltada?: SoltadaVista } => (r.ok ? { ok: true, ...(r.soltada ? { soltada: r.soltada } : {}), ...(r.mensaje ? { mensaje: r.mensaje } : {}) } : { ok: false, mensaje: r.msg });
 
 export async function mercPaso(id: string, numero: string, paso: PasoMerc): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN;
