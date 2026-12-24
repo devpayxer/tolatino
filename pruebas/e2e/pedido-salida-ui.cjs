@@ -72,6 +72,13 @@ const era = (n, min) => mueve(n, `update operations set ready_at = now() - make_
       await p.goto(`${U}/n/${B}/pagar`); const frase = vis(p, lang === 'es' ? 'La dirección se ve al confirmar' : 'The address shows once confirmed'); await frase.waitFor(); const t = await p.locator('body').innerText();
       ok(!/Recoges en La|Pick up at The/.test(t) && !/Cómo llegar|Directions/.test(t), `pagar (${nom}): una frase sola y sin mapa aproximado`); await foto(p, `4-pagar-casa-${nom}`, frase);
     }
+    // COM-25 · El efectivo que el negocio tiene apagado no sale al pagar, en ninguna de las dos formas de entrega.
+    const formas = async (p, modo) => { await p.evaluate(([b, m]) => localStorage.setItem('tl-modo-v1', JSON.stringify({ [b]: m })), [B, modo]); await p.goto(`${U}/n/${B}/pagar`); await p.locator('[data-pago=card]').locator('visible=true').first().waitFor(); await p.waitForTimeout(500);
+      return p.locator('[data-pago]').evaluateAll((l) => l.filter((x) => x.offsetParent).map((x) => `${x.dataset.pago}:${x.getAttribute('aria-selected')}`).join()); };
+    for (const [p, nom] of [[ct, 'tel'], [cc, 'comp']]) for (const [cp, cd, rec, ent] of [[false, false, 'card:true', 'card:true'], [true, false, 'card:true,cash:false', 'card:true'], [false, true, 'card:true', 'card:true,cash:false']]) {
+      await q(`update delivery_settings set pay_cash_pickup = $2, pay_cash_delivery = $3 where business_id = $1`, [B, cp, cd]); const r = await formas(p, 'pickup'); if (!cp && !cd) await foto(p, `4b-solo-tarjeta-${nom}`, p.locator('[data-pago=card]').locator('visible=true').first()); const e = await formas(p, 'delivery');
+      ok(r === rec && e === ent, `pagar (${nom}): efectivo al recoger ${cp ? 'sí' : 'no'}, al entregar ${cd ? 'sí' : 'no'}: sale solo lo que acepta`, [r, e]); }
+    await q(`update delivery_settings set pay_cash_pickup = true, pay_cash_delivery = false where business_id = $1`, [B]);
     n = await pide(); await ct.goto(`${U}/pedido/${n}`); await ct.waitForTimeout(1200); ok(!/Pasa por La dirección/.test(await ct.locator('body').innerText()), 'su pedido tampoco dice «Pasa por La dirección…»'); await foto(ct, '5-pedido-casa-tel');
     await q(`update businesses set works_from_home = false where id = $1`, [B]);
     await q(`update delivery_settings set dine_in = true where business_id = $1`, [B]).catch(() => undefined);

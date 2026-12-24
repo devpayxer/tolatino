@@ -42,6 +42,8 @@ const listoHace = (n, min) => mueve(n, (c, id) => c.query(`update operation_even
 // Se le recordó hace una hora y lo que se le dijo ya pasó.
 const vence = (n) => mueve(n, async (c, id) => { await c.query(`insert into notif_once (key, at) values ('ord_sin_recoger:' || $1::text, now() - interval '60 minutes') on conflict (key) do update set at = excluded.at`, [id]); await c.query(`update operation_delays set hold_until = now() - interval '1 minute' where operation_id = $1`, [id]); });
 
+// COM-26 · Como el panel: se manda la hora que decía el botón.
+const propon = async (b, n, u, min) => T.proponerHora(b, n, u, min, (await T.tardeDelPanel(b, n))?.propone?.find((o) => o.min === min)?.at ?? null);
 (async () => {
   try {
     const PTO = 'POINT(-75.9746 40.9584)';
@@ -88,8 +90,8 @@ const vence = (n) => mueve(n, async (c, id) => { await c.query(`insert into noti
     ok(t?.puede && de(n, 'ord_tardando').length === 1 && de(n, 'ord_tardando')[0].href === `/mercado/${n}`, 'a los 30 minutos el cliente lo sabe y ya puede cancelar', t);
 
     console.log('2 · Otra hora');
-    const p = await T.tardeDelPanel(B, n); ok(p.propone.length > 0 && !(await T.proponerHora(B, n, DUENA, 7)).ok && !(await T.proponerHora(OTRO, n, DUENA, p.propone[0].min)).ok, 'solo una hora de la lista, y solo su mayorista', p);
-    ok((await T.proponerHora(B, n, DUENA, p.propone[0].min)).ok && de(n, 'ord_otra_hora')[0]?.href === `/mercado/${n}`, 'la propone y el cliente la ve');
+    const p = await T.tardeDelPanel(B, n); ok(p.propone.length > 0 && !(await propon(B, n, DUENA, 7)).ok && !(await propon(OTRO, n, DUENA, p.propone[0].min)).ok, 'solo una hora de la lista, y solo su mayorista', p);
+    ok((await propon(B, n, DUENA, p.propone[0].min)).ok && de(n, 'ord_otra_hora')[0]?.href === `/mercado/${n}`, 'la propone y el cliente la ve');
     t = await T.tardeDelCliente(U, n); ok(!(await T.aceptarHora(AJENA, n, t.visto)).ok && !(await T.aceptarHora(U, n, '2020-01-01 00:00')).ok && (await T.aceptarHora(U, n, t.visto)).ok && de(n, 'biz_otra_hora_ok').length === 1, 'la acepta quien pidió, y la que vio');
     ok(!(await CX.cancelarTardeCliente(U, n)).ok, 'con la hora aceptada, no se cancela mientras no pase');
     await demora(n, "new_at = now() - interval '31 minutes', proposed_at = now() - interval '91 minutes'", []); ok((await T.tardeDelCliente(U, n)).puede, 'si también pasa, otra vez puede');
