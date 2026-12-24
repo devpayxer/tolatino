@@ -38,7 +38,7 @@ Cada producto trae destacado **lo que pidió** (opciones y nota) para preparar y
 **Aceptar** o **No puedo** (10 min) → por cada artículo por libra: **peso real + foto de la balanza** (obligatoria; el peso no
 puede pasar de 3 veces lo pedido) → **No hay**: quitarlo (no se cobra) o proponer otro producto (por unidad o **por libra**) →
 **Mandar al cliente**. Si el total real pasa lo retenido, sale **Pedir OK por $X más** (o corta menos): el pedido no se marca listo
-hasta que el cliente diga que está bien; si dice que no, corta menos y manda el peso otra vez → **Está listo / Va en camino** →
+hasta que el cliente diga que está bien; si dice que no, corta menos y manda el peso otra vez. Si **no quedó nada** de lo que pidió, al mandarlo el pedido se cierra solo, sin cobro, y se le avisa → **Está listo / Va en camino** →
 **Lo recogió / Entregado**.
 
 ## FAQ
@@ -136,7 +136,7 @@ Each product highlights **what they asked for** (options and note) to prepare an
 **Accept** or **Can't** (10 min) → for each by-the-pound item: **real weight + scale photo** (required; the weight can't go over 3 times what was
 asked) → **Out of stock**: remove it (not charged) or offer another product (by the unit or **by the pound**) → **Send to the client**. If the
 real total goes over what was held, **Ask OK for $X more** appears (or cut less): the order isn't marked ready until the customer says it's fine;
-if they say no, cut less and send the weight again → **It's ready / On the way** → **Picked up / Delivered**.
+if they say no, cut less and send the weight again. If **nothing is left** of what they ordered, sending it closes the order with no charge and lets them know → **It's ready / On the way** → **Picked up / Delivered**.
 
 ### FAQ
 - **Can I order two cuts of the same product?** Yes: choose one, add it, then add again with the other. They show as two lines.

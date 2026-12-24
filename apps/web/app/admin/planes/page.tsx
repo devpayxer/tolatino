@@ -23,5 +23,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     const [difs, alertas] = await Promise.all([dia ? C.diferenciasDelDia(s, dia, /^\d{1,18}$/.test(sp.antes ?? "") ? sp.antes! : null) : Promise.resolve({ filas: [], sigue: null }), A.alertasDinero(s, sp.alertas !== "todas", /^\d{1,18}$/.test(sp.aantes ?? "") ? sp.aantes! : null, 30, await (await import("@/lib/config")).valor("evt_devolucion_alerta_dias"))]);
     conc = { dias, dia, difs, alertas, todas: sp.alertas === "todas" };
   }
-  return <Planes d={d} ing={ing} imp={imp} clases={clases} todas={s.ciudadesRol.length === 0} conc={conc} mar={mar} tab={tab} est={est} editar={s.puede("plan", "editar")} aprobar={s.puede("plan", "aprobar")} exportar={s.puede("tx", "exportar")} dinero={s.puede("tx", "aprobar")} />;
+  return <Planes d={d} ing={ing} imp={imp} clases={clases} todas={s.ciudadesRol.length === 0} conc={conc} mar={mar} tab={tab} est={est} editar={s.puede("plan", "editar")} porConfirmar={tab === "fees" ? await (await import("@/lib/mayoristas-admin")).cuantosPorConfirmar(s) : 0} aprobar={s.puede("plan", "aprobar")} exportar={s.puede("tx", "exportar")} dinero={s.puede("tx", "aprobar")} />;
 }
