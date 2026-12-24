@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
-import { clienteReservado, esParte, soloProfesional, type Parte } from "./equipo-partes";
+import { clienteReservado, cubre, esParte, sinRepetir, soloProfesional, type Parte } from "./equipo-partes";
 import type { Acceso } from "./panel";
 
 /* Equipo E-2 · QUIÉN PUEDE DAR QUÉ (docs/diseno/plan/carril-equipo.md, E-2 reglas 3, 4, 6 y 7). Un solo sitio, siempre dentro de la transacción que cambia algo y con la fila de quien
@@ -25,7 +25,7 @@ export async function candadoEquipo(c: PoolClient, negocio: string) {
 /* Las partes que llegan de la pantalla: solo las de la lista, sin repetir. null = llegó algo que no es una parte (no se adivina: se rechaza). */
 export function partesPedidas(x: unknown): Parte[] | null {
   if (!Array.isArray(x) || x.length > 20 || !x.every(esParte)) return null;
-  return [...new Set(x as Parte[])].sort();
+  return sinRepetir([...new Set(x as Parte[])].sort());
 }
 
 /* Lo que quien actúa tiene HOY, leído dentro de la transacción (no lo que tenía al abrir la pantalla). null = ya no maneja el equipo. */
@@ -34,13 +34,13 @@ async function mias(c: PoolClient, negocio: string, persona: string, fija = true
   const p = (await c.query<{ partes: string[] }>(`select partes from equipo_hoy where business_id = $1 and user_id = $2::uuid order by 'all' = any(partes) desc limit 1`, [negocio, persona])).rows[0]?.partes;
   return p && (p.includes("all") || p.includes("team")) ? p : null;
 }
-const cabe = (yo: readonly string[], x: readonly string[]) => yo.includes("all") || x.every((k) => yo.includes(k));
+const cabe = (yo: readonly string[], x: readonly string[]) => x.every((k) => cubre(yo, k));
 
 /* JT · En Doctores, abogados y Niños «Profesional» (solo Hoy y pedidos) todavía no se da: abriría las citas de los clientes de los demás. */
 export async function profesionalEspera(c: PoolClient, negocio: string, partes: readonly Parte[]): Promise<Bi | null> {
   if (!soloProfesional(partes)) return null;
   const b = (await c.query<{ cat: string; subs: string[] | null }>(`select category_id as cat, subcategory_ids as subs from businesses where id = $1`, [negocio])).rows[0];
-  return b && clienteReservado(b.cat, b.subs) ? { es: "Todavía no: solo con «Hoy y pedidos» vería las citas de los clientes de todos. Déjala sin panel por ahora.", en: "Not yet: with only “Today and orders” they would see everyone’s client appointments. Leave them without the dashboard for now." } : null;
+  return b && clienteReservado(b.cat, b.subs) ? { es: "Solo con «Hoy y pedidos» vería las citas de los clientes de todos. Si atiende citas, dale «Mis citas»: ve solo las suyas.", en: "With only “Today and orders” they would see everyone’s client appointments. If they take bookings, give them “My bookings”: they see only their own." } : null;
 }
 
 /* ¿Puede tocar a esta persona del equipo? Con `partes`, además, dejarla con esas. `estado`: en qué momento tiene que estar HOY

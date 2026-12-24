@@ -198,7 +198,7 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
   if (!own) {
     // E-4 · No abre Hoy (se lo quitaste, o To'Latino lo suspendió) y puede tener citas a su nombre: se miran y se reparten sin quitarlo.
     const u = c.ui.sal as { de: string; modo: string } | null | undefined;
-    if (m.st === "ok" && (m.fuera || !m.partes.includes("ord")) && !(u?.de === m.id)) tail.push({ type: "acts", items: [{ l: E2("Ver las citas a su nombre", "See bookings in their name"), icon: "calendar", v: "secondary", off: c.pending, onClick: () => abrirSalida(c, m, "soltar") }] });
+    if (m.st === "ok" && (m.fuera || !(m.partes.includes("ord") || m.partes.includes("own"))) && !(u?.de === m.id)) tail.push({ type: "acts", items: [{ l: E2("Ver las citas a su nombre", "See bookings in their name"), icon: "calendar", v: "secondary", off: c.pending, onClick: () => abrirSalida(c, m, "soltar") }] });
     tail.push(...salidaBloques(c, m));
   }
   return { blocks: out, ed, tail };

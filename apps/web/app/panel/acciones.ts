@@ -10,7 +10,7 @@ import { mismoOrigen } from "@/lib/cuenta";
 import { quienLaDio, RENUEVA_DIAS } from "@/lib/licencias-comun";
 import { db, tx } from "@/lib/db";
 import { accesoPanel, puedeParte, type Acceso } from "@/lib/panel";
-import { GRUPOS_AVISO } from "@/lib/equipo-partes";
+import { abreGrupo, GRUPOS_AVISO } from "@/lib/equipo-partes";
 import { aBase, diaValido, type DiaPanel } from "@/lib/panel-reglas";
 
 /* Lo que el dueño cambia desde el panel (Tu página · Hoy · Fotos · Horario · Quiénes somos). Cada acción: mismo
@@ -180,7 +180,7 @@ export async function avisoNegocio(id: string, pref: string, on: boolean): Promi
   if (!a) return SIN_ACCESO;
   const parte = pref === "turno" ? null : GRUPOS_AVISO[pref as keyof typeof GRUPOS_AVISO];
   if (parte === undefined || (pref === "turno" && a.kind === "owner")) return no("Ese aviso no existe.", "That notification does not exist.");
-  if (parte && !puedeParte(a.partes, parte)) return no("Ese aviso es de una parte del panel que no llevas.", "That notification belongs to a dashboard part you do not have.");
+  if (parte && !abreGrupo(a.partes, pref as keyof typeof GRUPOS_AVISO)) return no("Ese aviso es de una parte del panel que no llevas.", "That notification belongs to a dashboard part you do not have.");
   const ok = await tx(async (c) => {
     const r = await c.query(`insert into member_notif_prefs (member_id, pref, off)
       select e.member_id, $3, $4 from equipo_hoy e where e.business_id = $1 and e.user_id = $2::uuid order by (e.kind = 'owner') desc limit 1

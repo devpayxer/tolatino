@@ -5,10 +5,11 @@
    - El puesto no se guarda: se guardan las partes. Si se cambia una, deja de ser ese puesto y dice «A tu manera».
    - Cobros y Equipo van aparte, con su aviso: ningún puesto los trae. */
 type EF = (es: string, en: string) => string; // el E2 de la pantalla: así cada texto sale en el editor de textos del Super Admin
-export type Parte = "ord" | "msg" | "cat" | "page" | "dlv" | "evt" | "pay" | "team";
+export type Parte = "ord" | "own" | "msg" | "cat" | "page" | "dlv" | "evt" | "pay" | "team";
 export type ParteDicha = { k: Parte; icon: string; l: string; ve: string; aparte?: true };
 export const partesPanel = (E2: EF): ParteDicha[] => [
   { k: "ord", icon: "bag", l: E2("Hoy y pedidos", "Today and orders"), ve: E2("Abre Hoy y Clientes: los pedidos, citas y reservaciones de todo el negocio, con el nombre del cliente y el monto. Confirma, mueve y cancela.", "Opens Today and Clients: orders, appointments and reservations for the whole business, with the client’s name and amount. Confirms, moves and cancels.") },
+  { k: "own", icon: "calendar", l: E2("Mis citas", "My bookings"), ve: E2("Ve solo las citas que atiende: hora, servicio y cliente. Sin precios. Marca que ya llegó o que terminó; no acepta, mueve ni cancela.", "Sees only the bookings they take: time, service and client. No prices. Marks arrived or done; cannot accept, move or cancel.") },
   { k: "msg", icon: "chat", l: E2("Mensajes", "Messages"), ve: E2("Lee y contesta lo que escriben los clientes.", "Reads and answers what clients write.") },
   { k: "cat", icon: "grid", l: E2("Lo que vendes", "What you sell"), ve: E2("Cambia menú, servicios, precios y existencias.", "Edits menu, services, prices and stock.") },
   { k: "page", icon: "store", l: E2("Tu página", "Your page"), ve: E2("Cambia fotos, horario, novedades y cupones, y contesta reseñas.", "Edits photos, hours, posts and coupons, and answers reviews.") },
@@ -17,15 +18,22 @@ export const partesPanel = (E2: EF): ParteDicha[] => [
   { k: "pay", icon: "card", l: E2("Cobros y plan", "Payouts and plan"), ve: E2("Ve cuánto entra y a qué banco llega, y puede cambiar el plan. La cuenta del banco la cambia solo el dueño.", "Sees what comes in and which bank gets it, and can change the plan. Only the owner changes the bank account."), aparte: true },
   { k: "team", icon: "users", l: E2("Equipo", "Team"), ve: E2("Invita, quita y dice qué puede hacer cada persona, sin pasar de lo que ella misma puede.", "Invites, removes and sets what each person can do, never beyond what they can do themselves."), aparte: true },
 ];
-const TODAS: readonly Parte[] = ["ord", "msg", "cat", "page", "dlv", "evt", "pay", "team"];
+const TODAS: readonly Parte[] = ["ord", "own", "msg", "cat", "page", "dlv", "evt", "pay", "team"];
 /* E-3 · «Lo que te avisamos»: cada grupo de avisos y la parte del panel que lo abre (la misma de notif_templates.biz_parte). */
 export const GRUPOS_AVISO = { pedidos: "ord", citas: "ord", reservas: "ord", eventos: "evt", resenas: "page", mensajes: "msg", inventario: "cat", equipo: "team" } as const;
+/* E-6 · «Mis citas» (own) es una parte de «Hoy y pedidos» (ord): quien tiene ord ya ve todas, así que nunca se guardan juntas, y quien tiene ord puede dar own. */
+export const sinRepetir = (partes: readonly Parte[]): Parte[] => (partes.includes("ord") ? partes.filter((k) => k !== "own") : [...partes]);
+export const cubre = (yo: readonly string[], k: string) => yo.includes("all") || yo.includes(k) || (k === "own" && yo.includes("ord"));
+/* Los grupos de «Lo que te avisamos» de quien tiene estas partes: los de citas, también con «Mis citas». */
+export const abreGrupo = (partes: readonly string[], g: keyof typeof GRUPOS_AVISO) => partes.includes("all") || partes.includes(GRUPOS_AVISO[g]) || (g === "citas" && partes.includes("own"));
 /* ¿Quien mira el panel abre esta parte? (Para mostrar u ocultar; decide el servidor.) */
 export const abre = (d: { kind: string; partes: readonly string[] }, p: string) => d.kind === "owner" || d.partes.includes("all") || d.partes.includes(p);
 export const esParte = (x: unknown): x is Parte => typeof x === "string" && (TODAS as readonly string[]).includes(x);
 
 const COMIDA = ["NEG-FOOD", "NEG-MERC", "NEG-TIENDA"];
-/* JT · «Profesional» abre hoy las citas de todo el negocio. Donde eso cuenta la salud, un caso legal o lo de un niño, no se da hasta que cada quien vea solo lo suyo (E-6). */
+/* Las categorías que dan citas con una persona (las mismas de lib/citas-flujo.ts › CON_CITA). */
+export const DA_CITAS = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO"];
+/* JT · Solo «Hoy y pedidos» abre las citas de todo el negocio. Donde eso cuenta la salud, un caso legal o lo de un niño, no se da así: para quien atiende está «Mis citas» (E-6). */
 /* Las especialidades de abogado de Servicios Profesionales (0602): inmigración, general, familia, divorcio, penal, tránsito y DUI, accidentes, laboral, bancarrota, bienes raíces y testamentos.
    Un negocio de Servicios Profesionales que no ha dicho su especialidad cuenta como reservado hasta que la diga, y una especialidad que el equipo agregue después (de la 61 en adelante), hasta que se mire aquí. */
 const ABOGADOS = ["NEG-PRO-01", "NEG-PRO-04", "NEG-PRO-05", "NEG-PRO-06", "NEG-PRO-07", "NEG-PRO-08", "NEG-PRO-09", "NEG-PRO-10", "NEG-PRO-11", "NEG-PRO-12", "NEG-PRO-13"];
@@ -34,7 +42,7 @@ export const clienteReservado = (cat: string, subs: readonly string[] | null) =>
 export const soloProfesional = (partes: readonly string[]) => partes.includes("ord") && partes.every((k) => k === "ord" || k === "dlv" || k === "evt");
 export type Negocio2 = { cat: string; evt: boolean; dlv: boolean; reservado: boolean };
 /* Las partes que este negocio tiene: Entrega solo si reparte pedidos; Eventos si su categoría los admite (lo mismo que mira la barra del panel). */
-const hayParte = (n: Negocio2) => (k: Parte) => (k !== "dlv" || n.dlv) && (k !== "evt" || n.evt);
+const hayParte = (n: Negocio2) => (k: Parte) => (k !== "dlv" || n.dlv) && (k !== "evt" || n.evt) && (k !== "own" || DA_CITAS.includes(n.cat));
 export const partesDelNegocio = (n: Negocio2, E2: EF) => partesPanel(E2).filter((p) => hayParte(n)(p.k));
 
 export type Puesto = { k: string; l: string; partes: Parte[]; nota?: string };
@@ -43,12 +51,12 @@ export function puestos(n: Negocio2, E2: EF): Puesto[] {
   const hay = new Set(TODAS.filter(hayParte(n))), comida = COMIDA.includes(n.cat);
   const L: Puesto[] = [
     { k: "recepcion", l: E2("Recepción", "Front desk"), partes: ["ord", "msg"] },
-    comida ? { k: "cajero", l: E2("Cajero", "Cashier"), partes: n.dlv ? ["ord", "dlv"] : ["ord"] } : { k: "profesional", l: E2("Profesional", "Professional"), partes: ["ord"] },
+    comida ? { k: "cajero", l: E2("Cajero", "Cashier"), partes: n.dlv ? ["ord", "dlv"] : ["ord"] } : { k: "profesional", l: E2("Profesional", "Professional"), partes: DA_CITAS.includes(n.cat) ? ["own"] : ["ord"] },
     { k: "portero", l: E2("Portero", "Door staff"), partes: ["evt"], nota: E2("Si solo va a escanear boletos, no necesita el panel: dale el código de la puerta en Eventos.", "If they will only scan tickets they do not need the dashboard: give them the door code in Events.") },
     { k: "encargado", l: E2("Encargado", "Manager"), partes: ["ord", "msg", "cat", "page", "dlv", "evt"] },
     { k: "ninguno", l: E2("Sin panel", "No dashboard"), partes: [], nota: E2("Sale en tu página, pero no entra al panel ni ve a tus clientes.", "Shows on your page, but cannot open the dashboard or see your clients.") },
   ];
-  return L.filter((p) => (p.k !== "portero" || hay.has("evt")) && (p.k !== "profesional" || !n.reservado)).map((p) => ({ ...p, partes: p.partes.filter((x) => hay.has(x)) }));
+  return L.filter((p) => (p.k !== "portero" || hay.has("evt")) && (p.k !== "profesional" || !n.reservado || !p.partes.includes("ord"))).map((p) => ({ ...p, partes: p.partes.filter((x) => hay.has(x)) }));
 }
 /* ¿Qué puesto es esto? El que tiene justo esas partes; si ninguno, null («A tu manera»). */
 export function puestoDe(partes: readonly string[], n: Negocio2, E2: EF): Puesto | null {

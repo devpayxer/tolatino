@@ -3,10 +3,11 @@
 _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
-- A cada persona de tu equipo le das **partes** del panel: Tu página, Hoy y pedidos, Mensajes, Lo que vendes, Entrega, Eventos, Cobros y plan, y Equipo.
+- A cada persona de tu equipo le das **partes** del panel: Tu página, Hoy y pedidos, Mis citas, Mensajes, Lo que vendes, Entrega, Eventos, Cobros y plan, y Equipo.
   El dueño tiene todas, siempre.
 - **Un puesto las trae marcadas**: Recepción, Profesional o Cajero, Portero, Encargado o Sin panel. Después cambias las que quieras, una por una.
-- **Profesional abre las citas de todo el negocio**, no solo las suyas. Por eso, en Doctores, abogados y Niños todavía no se puede dar.
+- **Profesional abre solo sus citas** (la parte Mis citas) en Belleza, Auto, Hogar, Doctores y Servicios Profesionales: las que atiende, sin precios ni las de los demás. Mira [Mis citas](panel-equipo-mis-citas.md).
+- **Hoy y pedidos abre las citas de todo el negocio.** En Doctores, abogados y Niños no se puede dar sola. Quien ya la tenía la conserva: cámbiasela por Mis citas si solo atiende.
 - **Cobros y plan, y Equipo, van aparte**: ningún puesto los trae. Dalos solo a quien más confías. Quien lleva Cobros y plan ve tu dinero y puede cambiar el plan; **la cuenta del banco la cambia solo el dueño**.
 - Cada persona **entra directo a su primera parte**. Si solo lleva Mensajes, al abrir el panel (o la app Negocios) cae en Mensajes, no en una
   pantalla de «Sin acceso».
@@ -19,7 +20,7 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 - **Al invitar:** Tu página › Equipo › Invitar. Escoge el puesto, mira qué va a ver y ajusta sus partes. Valen cuando acepte.
 - **Con quien ya está:** Equipo › la persona › Qué puede hacer. Al guardar vale en su próxima pantalla, y la persona recibe un aviso.
 - **Quien entró sin que nadie lo dijera** sale en la lista con «Falta decir qué puede hacer».
-- **Qué parte abre primero:** la primera que tenga, en este orden: Tu página, Hoy (si el negocio recibe pedidos, citas, reservaciones o cotizaciones), Mensajes, Lo que vendes, Eventos, Entrega, Cobros y plan, Equipo.
+- **Qué parte abre primero:** la primera que tenga, en este orden: Tu página, Hoy (si el negocio recibe pedidos, citas, reservaciones o cotizaciones), Mis citas, Mensajes, Lo que vendes, Eventos, Entrega, Cobros y plan, Equipo.
   Sin ninguna, abre Más.
 
 ## Qué pasa en cada caso
@@ -29,7 +30,7 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 | Lleva Hoy y pedidos y Mensajes (el negocio recibe pedidos, citas, reservaciones o cotizaciones) | Entra a Hoy. Ve Hoy, Clientes y Mensajes. En Hoy ve las vistas de HOY; las de 7 días y la fuerza no. |
 | Abre a mano la dirección de una parte que no lleva | «Sin acceso a esta área», con un botón para volver a lo que sí puede hacer o a su cuenta. El servidor lo decide en cada pantalla y en cada cambio. |
 | Toca una función de Pro y no lleva Cobros y plan | Ve qué es, sin el botón «Ver Pro»: el plan lo decide quien lleva Cobros. |
-| El negocio pasa a una categoría donde «Profesional» no se puede dar | Quien lo tenía pierde ese puesto en ese momento y sigue en el equipo, sin panel. Al dueño le llega «Elige otro puesto en tu equipo» con los nombres, y a la persona también se le avisa. |
+| El negocio pasa a una categoría donde «Hoy y pedidos» no se puede dar sola | Quien solo tenía eso pierde ese puesto en ese momento y sigue en el equipo, sin panel. Al dueño le llega «Elige otro puesto en tu equipo» con los nombres, y a la persona también se le avisa. |
 | El negocio cambia de dueño | Nadie más abre el panel hasta que el dueño nuevo lo diga en Equipo › la persona › «Qué puede hacer»; con «Darle lo mismo» le devuelve lo de antes. Sus citas y su ficha siguen. A cada persona se le avisa. |
 | Quieres saber quién le cambió algo a una persona | El dueño lo ve abajo en «Qué puede hacer» › Cambios, con quién y cuándo. |
 | Alguien del equipo tocó «Cerrar por hoy» | A los demás se les dice quién fue. |
@@ -55,10 +56,11 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 ## English
 
 ### What it does
-- You give each team member **parts** of the dashboard: Your page, Today and orders, Messages, What you sell, Delivery, Events, Payouts and plan, and Team.
+- You give each team member **parts** of the dashboard: Your page, Today and orders, My bookings, Messages, What you sell, Delivery, Events, Payouts and plan, and Team.
   The owner always has them all.
 - **A role comes with parts already on**: Front desk, Professional or Cashier, Door staff, Manager or No dashboard. Then change any of them, one by one.
-- **Professional opens the whole business’s appointments**, not only their own. That is why Doctors, lawyers and Kids cannot give it yet.
+- **Professional opens only their own bookings** (the My bookings part) in Beauty, Auto, Home, Doctors and Professional Services: the ones they take, without prices or anyone else’s. See [My bookings](panel-equipo-mis-citas.md).
+- **Today and orders opens the whole business’s bookings.** In Doctors, lawyers and Kids it cannot be given on its own. Whoever already had it keeps it: switch them to My bookings if they only take bookings.
 - **Payouts and plan, and Team, are separate**: no role includes them. Give them only to those you trust most. Whoever has Payouts and plan sees your money and can change the plan; **only the owner changes the bank account**.
 - Each person **lands on their first part**. If they only handle Messages, opening the dashboard (or the Business app) takes them to Messages,
   not to a «No access» screen.
@@ -71,7 +73,7 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 - **When inviting:** Your page › Team › Invite. Pick the role, see what they will see and adjust their parts. They apply once they accept.
 - **For someone already in:** Team › the person › What they can do. Saving applies on their next screen, and they get a notice.
 - **Whoever joined before anyone said** shows on the list with «Say what they can do».
-- **Which part opens first:** the first one they have, in this order: Your page, Today (if the business takes orders, bookings, reservations or quotes), Messages, What you sell, Events, Delivery, Payouts and
+- **Which part opens first:** the first one they have, in this order: Your page, Today (if the business takes orders, bookings, reservations or quotes), My bookings, Messages, What you sell, Events, Delivery, Payouts and
   plan, Team. With none, More opens.
 
 ### What happens in each case
@@ -81,7 +83,7 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 | Handles Today and orders and Messages (the business takes orders, bookings, reservations or quotes) | Lands on Today. Sees Today, Clients and Messages. Today shows TODAY’s views; 7-day views and strength do not. |
 | Types the address of a part they do not have | «No access to this area», with a button back to what they can do or to their account. The server decides on every screen and every change. |
 | Opens a Pro feature without Payouts and plan | They see what it is, without the «See Pro» button: the plan is up to whoever has Payouts. |
-| The business moves to a category where “Professional” can't be given | Whoever had it loses that role right then and stays on the team, without the dashboard. The owner gets “Pick another role on your team” with the names, and the person is told too. |
+| The business moves to a category where “Today and orders” can't be given on its own | Whoever had only that loses that role right then and stays on the team, without the dashboard. The owner gets “Pick another role on your team” with the names, and the person is told too. |
 | The business changes owner | Nobody else opens the dashboard until the new owner sets it in Team › the person › «What they can do»; «Give the same» restores what they had. Their bookings and profile stay. Each person is told. |
 | You want to know who changed something for a person | The owner sees it at the bottom of «What they can do» › Changes, with who and when. |
 | Someone on the team tapped «Close for today» | Everyone else is told who it was. |

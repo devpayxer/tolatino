@@ -32,6 +32,7 @@ const no = (es: string, en: string): ResC => ({ ok: false, msg: { es, en } });
 const NUM = /^C-\d{1,10}$/;
 /* Las categorías que dan citas: responder, proponer y aceptar otra hora vale para todas (Doctores y Profesionales también). */
 const CON_CITA = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO"];
+import { PASOS_SUYOS, quienCita } from "./citas-quien-regla";
 import { usd as money } from "./dinero-comun";
 import { sinMedida } from "./oficios-texto";
 import { enteroONulo } from "./llave-sql";
@@ -308,6 +309,8 @@ export type PasoCita = "confirmar" | "otra" | "nopuedo" | "llego" | "nollego" | 
 export async function citaPaso(negocio: string, numero: string, paso: PasoCita, actorId: string, alGuardar?: AlGuardar, millas?: number | null, cierre?: Cierre | null, relevo = false): Promise<ResC> { // relevo (E-4): «No puedo» porque quien la llevaba se va; vale también mientras el paciente elige
   if (!NUM.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
   await vencerCitas({ negocio, numero });
+  // E-6 · Cerrar cobra ANTES de la transacción: quien no lleva «Hoy y pedidos» se queda aquí.
+  if (actorId && (paso === "entregado" || paso === "terminada") && (await quienCita(db(), negocio, actorId, { mid: null })) !== "todo") return no("Esa cita no existe.", "That booking does not exist.");
   if (paso === "entregado" || paso === "terminada") await cobrarAntesDeCerrar({ negocio, numero });
   let despues: (() => Promise<void>) | null = null;
   const r = await txAuditada(alGuardar, async (c): Promise<ResC> => {
@@ -315,6 +318,13 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
     await ponerAcceso(c, { negocio });
     const o = await leerCita(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
+    // E-6 · ¿Quién la mueve? Se mira aquí, con la cita ya bloqueada: si se la pasaron a otra persona o perdió su puesto hace un segundo, no entra. Sin actor es el sistema.
+    const quien = actorId ? await quienCita(c, negocio, actorId, o) : "todo";
+    if (!quien) return no("Esa cita no existe.", "That booking does not exist.");
+    if (quien === "mia") {
+      if (!PASOS_SUYOS.has(paso)) return no("Eso lo marca quien lleva «Hoy y pedidos».", "Whoever has “Today and orders” marks that.");
+      if (paso === "llego" && o.mins_to > LLEGUE_ANTES_MIN) return no(`Todavía es temprano: marca «Ya llegó» desde 1 hora antes de las ${horaL(hm2m(o.hm))}.`, `It is still early: mark “They are here” from 1 hour before ${horaL(hm2m(o.hm))}.`);
+    }
     const ya = no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
     // Doctores: «No aceptamos su seguro» — la hora queda guardada (Configuración · sp_seguro_guardar_h) y el paciente elige (seguir sin seguro, otro seguro u otro consultorio).
     if (paso === "noseguro") {

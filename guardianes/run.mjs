@@ -13721,12 +13721,12 @@ const guardianes = {
       [/if \(\/\^\(stf\|per\):\/\.test\(ruta\.det \?\? ""\) && !puedeParte\(acc\.partes, "team"\)\) ruta\.det = null;/, "?det=stf: y ?det=per: (una persona del equipo) solo con Equipo"],
     ]) if (!re.test(pg)) falla(G, PG, 0, msg);
     // Cada sección pide su parte (la línea de accesoPanel), y cada detalle (?det=) está en DET_PARTE con una parte que existe y se aplica.
-    if (!/const dueno = await accesoPanel\(id, ruta\.sec === "hoy" \|\| ruta\.sec === "cli" \? "ord" : ruta\.sec === "msg" \? "msg" : ruta\.sec === "mod" \? "cat" : ruta\.sec === "dlv" \|\| ruta\.sec === "env" \? "dlv" : ruta\.sec === "pay" \? "pay" : ruta\.sec === "evt" \? "evt" : ruta\.sec === "mas" \|\| ruta\.sec === "cpa" \? undefined : ruta\.sub === "equipo" \? "team" : "page"\);/.test(pg))
-      falla(G, PG, 0, "cada sección pide su parte a accesoPanel (hoy/cli → ord, msg, mod → cat, dlv/env → dlv, pay, evt; solo Más y El Compa sin parte; Equipo → team; lo demás, page)");
+    if (!/const dueno = await accesoPanel\(id, ruta\.sec === "hoy" \|\| ruta\.sec === "cli" \? "ord" : ruta\.sec === "citas" \? "own" : ruta\.sec === "msg" \? "msg" : ruta\.sec === "mod" \? "cat" : ruta\.sec === "dlv" \|\| ruta\.sec === "env" \? "dlv" : ruta\.sec === "pay" \? "pay" : ruta\.sec === "evt" \? "evt" : ruta\.sec === "mas" \|\| ruta\.sec === "cpa" \? undefined : ruta\.sub === "equipo" \? "team" : "page"\);/.test(pg))
+      falla(G, PG, 0, "cada sección pide su parte a accesoPanel (hoy/cli → ord, Mis citas → own, msg, mod → cat, dlv/env → dlv, pay, evt; solo Más y El Compa sin parte; Equipo → team; lo demás, page)");
     const dt = /const DET = \/\^\((.*)\)\$\/;/.exec(pg), tb = /const DET_PARTE: Record<string, string> = \{([\s\S]*?)\};/.exec(pg);
     if (!dt || !tb) falla(G, PG, 0, "no encuentro DET o DET_PARTE (la parte de cada detalle)");
     else {
-      const PARTES = new Set(["page", "ord", "msg", "cat", "dlv", "pay", "evt", "team"]), tabla = new Map([...tb[1].matchAll(/"?([a-z:]+)"?: "([a-z]+)"/g)].map((x) => [x[1], x[2]]));
+      const PARTES = new Set(["page", "ord", "own", "msg", "cat", "dlv", "pay", "evt", "team"]), tabla = new Map([...tb[1].matchAll(/"?([a-z:]+)"?: "([a-z]+)"/g)].map((x) => [x[1], x[2]]));
       let prof = 0, cur = "", alts = [];
       for (const ch of dt[1]) { if (ch === "(") prof++; if (ch === ")") prof--; if (ch === "|" && prof === 0) { alts.push(cur); cur = ""; } else cur += ch; }
       alts.push(cur);

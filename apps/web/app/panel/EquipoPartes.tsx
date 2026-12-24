@@ -3,7 +3,7 @@
    al invitar (dentro de la invitación) y en la ficha de cada persona (?det=per:…). Solo compone bloques del panel; quién puede dar qué lo decide el servidor (acciones-equipo.ts). */
 import { primerNombre } from "@/lib/nombre";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
-import { abre, dichas, esParte, partesDelNegocio, puestoDe, puestos, soloProfesional, type Negocio2, type ParteDicha } from "@/lib/equipo-partes";
+import { cubre, dichas, esParte, partesDelNegocio, sinRepetir, puestoDe, puestos, soloProfesional, type Negocio2, type ParteDicha } from "@/lib/equipo-partes";
 import { fechaEn } from "@/lib/zona";
 import { equipoPermisos } from "./acciones-equipo";
 import type { Ctx, Sec } from "./Panel";
@@ -12,7 +12,7 @@ import type { Ctx, Sec } from "./Panel";
 const fechaCorta = (iso: string, es: boolean, tz: string) => `${fechaEn(iso, es, tz, { day: "numeric", month: "short" })} · ${fechaEn(iso, false, tz, { hour: "numeric", minute: "2-digit" })}`;
 export const negocioDe = (c: Ctx): Negocio2 => ({ cat: c.d.cat, evt: c.d.evtAplica, reservado: c.d.reservado, dlv: (c.d.cat === "NEG-FOOD" || c.d.cat === "NEG-MERC") && c.d.mods.includes("pedidos") });
 /* Lo que quien mira puede dar: lo que él mismo tiene (la dueña, todo). */
-const puedeDar = (c: Ctx, k: string) => abre(c.d, k);
+const puedeDar = (c: Ctx, k: string) => c.d.kind === "owner" || cubre(c.d.partes, k);
 /* ¿Por qué quien mira no puede cambiar nada de esta persona? null = sí puede (o es el dueño en su propio perfil). Las mismas reglas que el servidor (puedeTocar). */
 export function noTocas(c: Ctx, m: { kind: string; me: boolean; name: string; partes: readonly string[] }): Bloque | null {
   const { E2 } = c, fn = primerNombre(m.name) || m.name;
@@ -33,18 +33,19 @@ export function resumenPartes(c: Ctx, partes: readonly string[], dicho = false):
 
 /* `partes: null` = todavía nadie eligió: solo los puestos (al invitar, y con quien entró sin que se dijera). */
 export function partesBloques(c: Ctx, o0: { nombre: string; partes: string[] | null; set: (p: string[]) => void; renta?: boolean }): Bloque[] {
-  const { E2 } = c, o = { ...o0, partes: o0.partes ?? [] }, elige = o0.partes === null, n = negocioDe(c), Fn = o.nombre || E2("Esta persona", "This person"), hay = partesDelNegocio(n, E2), actual = elige ? null : puestoDe(o.partes, n, E2);
-  const pon = (k: string) => o.set(o.partes.includes(k) ? o.partes.filter((x) => x !== k) : [...o.partes, k]);
+  const { E2 } = c, o = { ...o0, partes: o0.partes ?? [] }, elige = o0.partes === null, n = negocioDe(c), Fn = o.nombre || E2("Esta persona", "This person"), hay = partesDelNegocio(n, E2).filter((p) => p.k !== "own" || !o0.renta), actual = elige ? null : puestoDe(o.partes, n, E2);
+  // «Mis citas» y «Hoy y pedidos» se reemplazan: la segunda ya las abre todas.
+  const pon = (k: string) => o.set(o.partes.includes(k) ? o.partes.filter((x) => x !== k) : [...o.partes.filter((x) => !(k === "ord" && x === "own") && !(k === "own" && x === "ord")), k]);
   const fila = (p: ParteDicha): Fila => {
     const on = o.partes.includes(p.k), mia = puedeDar(c, p.k);
     return { key: `pt-${p.k}`, icon: p.icon, t: p.l, s: mia ? p.ve : E2("Tú no tienes esta parte, así que no la puedes dar ni quitar.", "You do not have this part, so you cannot give it or take it away."), dim: !mia, chev: false, ...(mia ? { tgOn: on, onTg: () => pon(p.k) } : { tag: on ? E2("LA TIENE", "HAS IT") : null, tone: "neutral" }) };
   };
   const out: Bloque[] = [
     { type: "chips", k: E2("PUESTO", "ROLE"), help: elige ? E2("ELIGE UNO", "PICK ONE") : actual ? E2("LO PUEDES AJUSTAR ABAJO", "ADJUST IT BELOW") : E2("A TU MANERA", "YOUR OWN MIX"),
-      items: puestos(n, E2).filter((p) => p.partes.every((k) => puedeDar(c, k))).map((p) => ({ l: p.l, v: actual?.k === p.k ? "selected" : "filter", onClick: () => o.set([...p.partes, ...o.partes.filter((k) => !puedeDar(c, k))]) })) },
+      items: puestos(n, E2).filter((p) => p.partes.every((k) => puedeDar(c, k) && (k !== "own" || !o0.renta))).map((p) => ({ l: p.l, v: actual?.k === p.k ? "selected" : "filter", onClick: () => o.set(sinRepetir([...p.partes, ...o.partes.filter(esParte).filter((k) => !puedeDar(c, k))])) })) },
   ];
   if (elige) return out;
-  if (n.reservado && soloProfesional(o.partes)) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`Solo con «Hoy y pedidos» no se puede guardar todavía: ${Fn} vería las citas de los clientes de todos.`, `You cannot save only “Today and orders” yet: ${Fn} would see everyone’s client appointments.`) });
+  if (n.reservado && soloProfesional(o.partes)) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`Solo con «Hoy y pedidos» no se puede guardar: ${Fn} vería las citas de los clientes de todos. Si atiende citas, dale «Mis citas».`, `You cannot save only “Today and orders”: ${Fn} would see everyone’s client appointments. If they take bookings, give them “My bookings”.`) });
   if (actual?.nota) out.push({ type: "note", tone: "info", t: actual.nota });
   out.push({ type: "rows", k: E2("QUÉ PUEDE ABRIR", "WHAT THEY CAN OPEN"), items: hay.filter((p) => !p.aparte).map(fila) });
   if (o.renta && o.partes.includes("ord")) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${Fn} renta su espacio, pero con «Hoy y pedidos» ve las citas y los clientes de todo tu negocio, no solo los suyos.`, `${Fn} rents a space, but with “Today and orders” they see appointments and clients for your whole business, not only their own.`) });

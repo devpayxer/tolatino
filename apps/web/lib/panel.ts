@@ -56,6 +56,7 @@ export async function primeraSeccion(acc: Acceso): Promise<string> {
             (b.category_id in ('NEG-FOOD', 'NEG-MERC') and 'pedidos' = any(b.modules_on)) as dlv
        from businesses b left join categories c on c.id = b.category_id where b.id = $1`, [acc.negocio.id, VENDE])).rows[0];
   if (puedeParte(p, "ord") && b?.vende) return "/hoy";
+  if (puedeParte(p, "own")) return "/citas"; // E-6 · Mis citas
   if (puedeParte(p, "msg")) return "/mensajes";
   if (puedeParte(p, "cat")) return "/vendes";
   if (puedeParte(p, "evt") && b?.evt) return "/eventos";
