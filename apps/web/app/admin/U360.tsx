@@ -408,7 +408,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
         <PanelBloques bloques={[{ type: "group", k: E2("BORRADO A LOS 30 DÍAS", "DELETION AFTER 30 DAYS") }]} />
         {x?.purga ? <>
           <PanelBloques bloques={[{ type: "kv", cols: desk ? 3 : 2, items: [
-            { k: E2("PURGADA", "PURGED"), v: fecha(x.purga.at) }, { k: E2("RESULTADO", "RESULT"), v: x.purga.ok ? E2("Completa", "Complete") : E2(`Faltan ${x.purga.pendientes} filas`, `${x.purga.pendientes} rows left`), fg: x.purga.ok ? OK : BAD },
+            { k: E2("PURGADA", "PURGED"), v: fecha(x.purga.at) }, { k: E2("RESULTADO", "RESULT"), v: x.purga.ok ? E2("Completa", "Complete") : x.purga.devolucion ? E2("Falta devolverle un dinero: su teléfono se guarda hasta entonces", "A refund is still owed: their phone is kept until then") : E2(`Faltan ${x.purga.pendientes} filas`, `${x.purga.pendientes} rows left`), fg: x.purga.ok ? OK : BAD },
             { k: E2("FILAS", "ROWS"), v: String(x.purga.filas) }, { k: E2("TABLAS REVISADAS", "TABLES CHECKED"), v: String(x.purga.tablas) }, { k: E2("NEGOCIOS SIN DUEÑO", "BUSINESSES WITHOUT OWNER"), v: String(x.purga.negocios) }, { k: E2("FOTOS FUERA DEL ALMACÉN", "PHOTOS REMOVED FROM STORAGE"), v: String(x.purga.fotos - x.purga.fotosEsperan - x.purga.fotosCompartidas) },
           ] }]} />
           {/* 29 nov (0246) · Las fotos salen del almacén después del commit de la purga; la que no salió espera su reintento (el barrido). */}
