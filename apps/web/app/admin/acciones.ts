@@ -54,7 +54,7 @@ export async function agregarMiembro(_: Resultado | null, f: FormData): Promise<
   if (!motivo) return { ok: false, mensaje: E2("Escribe el motivo.", "Write the reason.") };
   let sinCuenta = false; // S-45 · no hay cuenta con ese teléfono: queda en la auditoría
   const res = await tx(async (c) => {
-    const u = await c.query<{ id: string; first_name: string | null }>("select id, first_name from users where phone = $1 and status <> 'deleted'", [tel]);
+    const u = await c.query<{ id: string; first_name: string | null }>("select id, first_name from users where phone = $1", [tel]);
     if (!u.rows[0]) { sinCuenta = true; return E2("La persona tiene que crear su cuenta primero (entrar con su teléfono).", "The person has to create their account first (sign in with their phone)."); }
     // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda», Sistema › Equipo) · Con el teléfono de su propia persona (su cuenta, una que se juntó con la
     // suya o la cuenta en que terminó), «on conflict do update» le cambiaba el rol a quien lo usa: su rol lo cambia otra persona del equipo. Antes del
