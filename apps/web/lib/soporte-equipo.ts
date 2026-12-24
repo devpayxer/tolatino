@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { registroDelCaso, type RegistroEquipo } from "./reportar";
 import type { PoolClient } from "pg";
@@ -19,8 +20,11 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
    Este es el ÚNICO archivo que lee las notas internas (guardián notaInternaNoSale). Toda escritura deja su AuditEntry en la misma
    transacción; los mensajes del equipo también pasan por tapar(). */
 type Bi = { es: string; en: string };
-export type ResE = { ok: true; mensaje?: string; numero?: string } | { ok: false; mensaje: string };
-const no = (mensaje: string): ResE => ({ ok: false, mensaje });
+/* otra: ese intento terminó sin devolver lo que pedía; la hoja pide otra llave y el siguiente toque es un intento nuevo. */
+export type ResE = { ok: true; mensaje?: string; numero?: string } | { ok: false; mensaje: string; otra?: true };
+const no = (mensaje: string, otra = false): ResE => ({ ok: false, mensaje, ...(otra ? { otra: true as const } : {}) });
+/* La misma llave con otro monto mientras la primera sigue en camino: se dice en camino, nunca devuelta. */
+const YA_VA = (E2: E2T, n: number) => E2(`Con este envío ya va en camino una devolución de ${money(n)}. No se mandó nada más: actualiza en un momento.`, `This request already has a ${money(n)} refund on its way. Nothing else was sent: refresh in a moment.`);
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const limpio = (t: unknown, max: number) => String(t ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, max);
@@ -394,10 +398,11 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
     `select r.id::text, r.status, r.amount_cents as amount, r.payment_id::text as pid, r.fail_reason as fail, r.created_at < now() - interval '30 seconds' as viejo,
             (select d.id::text from refunds d where d.idem_key = r.idem_key) as rf
        from support_refunds r join support_cases c on c.id = r.case_id where r.idem_key = $1 and c.number = $2 and r.staff_id = $3`, [idem, numero, s.id])).rows[0];
+  // SOP-1 · Un intento que no devolvió nada nunca se cuenta como devuelto: se dice por qué no salió y el siguiente toque es otro intento.
+  if (fila?.status === "failed") return no(fila.fail ?? E2("No se pudo devolver.", "It could not be refunded."), true);
   // Seguridad · S-65 · la misma llave con otro monto no es la misma devolución
-  if (fila && cents > 0 && fila.amount !== cents) { const o = (await import("./llave-servidor")).otroMonto(fila.amount); return no(E2(o.es, o.en)); }
+  if (fila && cents > 0 && fila.amount !== cents) { if (fila.status !== "done") return no(YA_VA(E2, fila.amount)); const o = (await import("./llave-servidor")).otroMonto(fila.amount); return no(E2(o.es, o.en)); }
   if (fila?.status === "done") return { ok: true, mensaje: E2("Ya se devolvió.", "Already refunded.") };
-  if (fila?.status === "failed") return no(fila.fail ?? "No se pudo devolver.");
   if (fila && !fila.viejo) return no(E2("La devolución ya está en camino. Actualiza en un momento.", "The refund is already on its way. Refresh in a moment."));
   // 24 dic · En una cita, una parte por cobro (`tk-<clave>-p<cobro>`), todas anotadas juntas.
   type Parte = { id: string; rf: string; amount: number };
@@ -406,10 +411,11 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
     const P = (await db().query<Parte & { status: string; viejo: boolean }>(`select r.id::text, r.status, r.amount_cents as amount, r.created_at < now() - interval '30 seconds' as viejo, (select d.id::text from refunds d where d.idem_key = r.idem_key) as rf
        from support_refunds r join support_cases c on c.id = r.case_id where c.number = $2 and r.staff_id = $3 and r.idem_key = $1::text || '-p' || r.payment_id::text order by r.id`, [idem, numero, s.id])).rows;
     const mandado = P.reduce((n, x) => n + x.amount, 0); // S-65 · lo mismo, con sus partes
-    if (P.length && cents > 0 && mandado !== cents && P.every((x) => x.status !== "failed")) { const o = (await import("./llave-servidor")).otroMonto(mandado); return no(E2(o.es, o.en)); }
+    if (P.length && cents > 0 && mandado !== cents && P.every((x) => x.status !== "failed")) { if (P.some((x) => x.status !== "done")) return no(YA_VA(E2, mandado)); const o = (await import("./llave-servidor")).otroMonto(mandado); return no(E2(o.es, o.en)); }
     if (P.length && P.every((x) => x.status === "done")) return { ok: true, mensaje: E2("Ya se devolvió.", "Already refunded.") };
     partes = P.filter((x) => x.status === "pending");
-    if (P.length && !partes.length) return no(E2("Una parte no se pudo devolver. Actualiza y devuelve lo que falta.", "One part could not be refunded. Refresh and refund what is left."));
+    if (P.length && P.every((x) => x.status === "failed")) return no(E2("No se pudo devolver: no salió nada. Inténtalo otra vez.", "It could not be refunded: nothing went out. Try again."), true);
+    if (P.length && !partes.length) return no(E2("Una parte no se pudo devolver. Actualiza y devuelve lo que falta.", "One part could not be refunded. Refresh and refund what is left."), true);
     if (P.some((x) => x.status === "pending" && !x.viejo)) return no(E2("La devolución ya está en camino. Actualiza en un momento.", "The refund is already on its way. Refresh in a moment."));
   }
   const nueva = !fila && !partes.length;
@@ -452,11 +458,17 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
       // que queda por devolver), de la devolución no queda nada (savepoint) y el INTENTO queda en el libro del caso como fallido con su motivo
       // (support_refunds es solo inserción: quién quiso devolver cuánto también se ve; sop7b).
       const fx = r;
+      // SOP-1 · Un intento que no cabe queda anotado con una llave propia: la de la hoja no se gasta en uno que no salió, y corregir el monto vale.
+      const conLlavePropia = async () => {
+        await c.query("rollback to savepoint dev");
+        fx.id = (await c.query<{ id: string }>(`insert into support_refunds (case_id, payment_id, idem_key, amount_cents, staff_id) values ($1, $2, $3, $4, $5) returning id::text`, [k.id, fx.pid, `tk-${randomUUID()}`, fx.amount, s.id])).rows[0]!.id;
+      };
       await c.query("savepoint anota");
       const a = await cobros.anotarDevolucionPago(c, { paymentId: fx.pid, centavos: fx.amount, por: "admin", actorId: s.id, motivo: crudo.slice(0, 300), idem },
         (c2, x) => audit(c2, s, k, "soporte.devolver", { estado: EST[k.status] }, { devolucion: money(x.centavos), cobro: `pago ${x.pago}`, estado: "en camino" }, crudo.slice(0, 300)));
       if (!a.ok) {
         await c.query("rollback to savepoint anota");
+        if (!previa) await conLlavePropia();
         await c.query(`update support_refunds set status = 'failed', fail_reason = left($2, 200), done_at = now() where id = $1::bigint and status = 'pending'`, [fx.id, a.msg.es]);
         return a.msg.es;
       }
@@ -482,7 +494,7 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
     if (!d.enCamino) {
       // Un «no» de Stripe: la fila ya quedó fallida con la devolución (misma transacción); por si la cerró otro camino, aquí también (una vez).
       await db().query(`update support_refunds set status = 'failed', fail_reason = $2, done_at = now() where id = $1::bigint and status = 'pending'`, [f.id, d.msg.es.slice(0, 200)]);
-      return no(E2(d.msg.es, d.msg.en));
+      return no(E2(d.msg.es, d.msg.en), true);
     }
     // 9t · Stripe no contestó: la devolución sigue en camino (el barrido la termina con la misma llave y cierra el caso solo). La respuesta queda
     // guardada como nota interna (solo la ve el equipo) y sale a la persona cuando la devolución termine. Una vez por devolución.
@@ -504,8 +516,8 @@ async function motivoTope(c: PoolClient, s: Staff, caso: string, e: unknown, E2:
   const m = String((e as Error)?.message ?? "");
   if (/devolucion_sobre_tope/.test(m)) {
     const t = (await c.query<{ t: number | null }>(`select soporte_tope_devolver($1) as t`, [s.role])).rows[0]?.t ?? 0;
-    const ya = (await c.query<{ n: number }>(`select coalesce(sum(amount_cents), 0)::int as n from support_refunds where case_id = $1 and status in ('pending', 'done')`, [caso])).rows[0]!.n;
-    return E2(`Tu rol devuelve hasta ${money(t)} por caso${ya ? ` (ya se devolvieron ${money(ya)})` : ""}. Pásalo a Finanzas o a un Admin.`, `Your role refunds up to ${money(t)} per case${ya ? ` (${money(ya)} already refunded)` : ""}. Pass it to Finance or an Admin.`);
+    const ya = (await c.query<{ n: number; va: boolean }>(`select coalesce(sum(amount_cents), 0)::int as n, coalesce(bool_or(status = 'pending'), false) as va from support_refunds where case_id = $1 and status in ('pending', 'done')`, [caso])).rows[0]!;
+    return E2(`Tu rol devuelve hasta ${money(t)} por caso${ya.n ? (ya.va ? ` (en este caso ya van ${money(ya.n)})` : ` (ya se devolvieron ${money(ya.n)})`) : ""}. Pásalo a Finanzas o a un Admin.`, `Your role refunds up to ${money(t)} per case${ya.n ? (ya.va ? ` (${money(ya.n)} so far in this case)` : ` (${money(ya.n)} already refunded)`) : ""}. Pass it to Finance or an Admin.`);
   }
   if (/devolucion_sin_rol/.test(m)) return E2("Tu rol no devuelve dinero.", "Your role does not refund money.");
   if (/devolucion_sin_cobro|devolucion_otro_cobro/.test(m)) return E2("Ahí no hay nada cobrado para devolver.", "There is nothing charged there to refund.");
@@ -537,7 +549,7 @@ async function anotarDeCita(c: PoolClient, s: Staff, k: Fila, cents: number, ide
       return partes.length ? { partes } : E2("Ahí no hay nada cobrado para devolver.", "There is nothing charged there to refund.");
     }
     await c.query("rollback to savepoint cita");
-    const f = (await c.query<{ id: string }>(FILA, [k.id, p.id, idem, cents, s.id])).rows[0]!;
+    const f = (await c.query<{ id: string }>(FILA, [k.id, p.id, `tk-${randomUUID()}`, cents, s.id])).rows[0]!; // SOP-1 · con una llave propia: la de la hoja no se gasta y corregir el monto vale
     await c.query(`update support_refunds set status = 'failed', fail_reason = left($2, 200), done_at = now() where id = $1::bigint and status = 'pending'`, [f.id, a.msg.es]);
     return E2(a.msg.es, a.msg.en);
   } catch (e) {
@@ -573,13 +585,13 @@ async function mandarDeCita(s: Staff, numero: string, idem: string, partes: { id
   // Una rechazada y otra en camino: se dicen las dos cosas (el caso no se cierra solo).
   if (rechazo && camino) return no(E2(`${hecho ? `Se devolvieron ${money(hecho)} de ${money(total)}. ` : ""}Stripe no pudo con ${money(total - hecho - enCamino)} y ${money(enCamino)} van en camino. El caso sigue abierto: cuando termine, actualiza y devuelve lo que falta.`,
     `${hecho ? `${money(hecho)} of ${money(total)} refunded. ` : ""}Stripe could not do ${money(total - hecho - enCamino)}, and ${money(enCamino)} is on its way. The case stays open: when it finishes, refresh and refund what is left.`));
-  if (rechazo) return no(hecho ? E2(`Se devolvieron ${money(hecho)} de ${money(total)}; Stripe no pudo con el resto. El caso sigue abierto: actualiza y devuelve lo que falta.`, `${money(hecho)} of ${money(total)} refunded; Stripe could not do the rest. The case stays open: refresh and refund what is left.`) : rechazo);
+  if (rechazo) return no(hecho ? E2(`Se devolvieron ${money(hecho)} de ${money(total)}; Stripe no pudo con el resto. El caso sigue abierto: actualiza y devuelve lo que falta.`, `${money(hecho)} of ${money(total)} refunded; Stripe could not do the rest. The case stays open: refresh and refund what is left.`) : rechazo, true);
   if (camino) return no(E2(`${camino} Cuando termine, el caso se cierra solo y tu respuesta le llega a la persona.`, `${camino} When it finishes, the case closes by itself and your reply reaches the person.`));
   // Todas las partes del intento, no solo las que se mandaron ahora: con una rechazada antes, el caso sigue abierto y no se dice «Resuelto».
   const { n: st, mal, van, todo } = (await db().query<{ n: number; mal: number; van: number; todo: number }>(`select count(*) filter (where r.status not in ('done', 'failed'))::int as n, count(*) filter (where r.status = 'failed')::int as mal,
        coalesce(sum(r.amount_cents) filter (where r.status = 'done'), 0)::int as van, coalesce(sum(r.amount_cents), 0)::int as todo
      from support_refunds r where r.idem_key like left($1::text, 39) || '-p%' and r.case_id = (select x.case_id from support_refunds x where x.id = $2::bigint)`, [idem, partes[0]!.id])).rows[0]!;
-  if (mal && !st) return no(E2(`Se devolvieron ${money(van)} de ${money(todo)}; Stripe no pudo con el resto. El caso sigue abierto: actualiza y devuelve lo que falta.`, `${money(van)} of ${money(todo)} refunded; Stripe could not do the rest. The case stays open: refresh and refund what is left.`));
+  if (mal && !st) return no(E2(`Se devolvieron ${money(van)} de ${money(todo)}; Stripe no pudo con el resto. El caso sigue abierto: actualiza y devuelve lo que falta.`, `${money(van)} of ${money(todo)} refunded; Stripe could not do the rest. The case stays open: refresh and refund what is left.`), true);
   return st ? no(E2("La devolución ya está en camino. Actualiza en un momento.", "The refund is already on its way. Refresh in a moment.")) : { ok: true, mensaje: E2(`Resuelto y devueltos ${money(todo)} a su tarjeta.`, `Resolved, and ${money(todo)} refunded to their card.`), numero };
 }
 /* Las otras partes del mismo intento (la llave sin su cobro): cuántas no han quedado hechas y sus filas. */

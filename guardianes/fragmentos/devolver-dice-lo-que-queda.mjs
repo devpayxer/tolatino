@@ -7,6 +7,7 @@
 //   (6) tras una devolución rechazada, el intento siguiente manda a la pasarela otra llave (LLAVES_GASTADAS), siempre la misma para esa fila;
 //   (7) la hoja de Colas, con una parte ya hecha, propone el total del caso; y el mensaje de Soporte a la persona cuenta todo lo que volvió desde el anterior.
 //   (8) Seguridad · S-124: lo que la app de antes dejó a medias lo revisa el equipo de dinero; nada de eso se manda solo.
+//   (9) SOP-1: un intento que no salió no se dice devuelto ni traba la hoja: se corrige el monto y sale.
 // Al revés: pruebas/alreves/alreves9k.cjs. De punta a punta: pruebas/e2e/tx-devolver-queda.cjs.
 export const NOMBRE = "devolverDiceLoQueQueda";
 
@@ -55,6 +56,12 @@ export function devolverDiceLoQueQueda({ existsSync, readFileSync, falla, sinCom
   { const md = se.slice(se.indexOf("async function mandarDeCita("), se.indexOf("async function otrasPartes(")); if (!/r\.idem_key like left\(\$1::text, 39\)/.test(md) || !/if \(mal && !st\) return no\(/.test(md)) falla(G, SE, 0, "Soporte mira todas las partes del intento antes de decir «Resuelto»"); }
   // (6)
   if (!c.includes("const LLAVES_GASTADAS = `(select coalesce(sum(x.key_n + 1), 0)::int from refunds x where x.payment_id = r.payment_id and x.id < r.id and x.status = 'failed' and split_part(x.idem_key, '~fallida-', 1) = left(r.idem_key, 180))`;") || !fn(c, "ejecutarDevolucionPago").includes("r.key_n + ${LLAVES_GASTADAS} as kn")) falla(G, C, 0, "tras un rechazo, la llave que va a la pasarela es otra (cuenta las que ya gastaron las fallidas de esa misma llave)");
+  // (9) SOP-1
+  { const ry = fn(se, "resolverYDevolver"), pa = sinComent(`${W}/lib/llave-pantalla.ts`), cae = ry.indexOf('if (fila?.status === "failed") return no('), otro = ry.indexOf("otroMonto(fila.amount)");
+    if (cae < 0 || cae > otro || !/if \(fila\.status !== "done"\) return no\(YA_VA\(/.test(ry) || !/if \(P\.some\(\(x\) => x\.status !== "done"\)\) return no\(YA_VA\(/.test(ry)) falla(G, SE, 0, "Soporte dice «ya se devolvieron» solo de lo que quedó hecho");
+    if (!ry.includes("if (!previa) await conLlavePropia();") || (se.match(/`tk-\$\{randomUUID\(\)\}`/g) ?? []).length !== 2) falla(G, SE, 0, "un intento que no cabe no gasta la llave de la hoja: corregir el monto vale");
+    if (!pa.includes("(r as { otra?: unknown }).otra)") || !fn(c, "anotarDevolucionPago").includes("!(await algoVivo(c, p.id, x.idem))) return { ok: false, msg: NO_SALIO, otra: true };") || !c.includes("msg: STRIPE_NO, otra: true };")) falla(G, C, 0, "lo que la pasarela rechazó entero no cuenta como devuelto: el monto corregido es otro intento");
+    if (!/r\.status <> 'failed' and starts_with\(r\.idem_key, \$1\)/.test(sinComent(`${W}/lib/drive-staff.ts`)) || !/if \(ya\?\.estado === "failed" && centavos !== "resto" && centavos !== Number\(ya\.monto\)\) return \{ ok: false, msg: NO_SALIO, otra: true \};/.test(sinComent(`${W}/lib/repartidor-dinero.ts`))) falla(G, C, 0, "una devolución de DoorDash o de un tramo que la pasarela rechazó se dice devuelta"); }
   // (8) Seguridad · S-124
   { const ej = fn(c, "ejecutarDevolucionPago"), rev = ej.indexOf("if (r.sinsaber) return aRevision(r);"), dc = sinComent(`${W}/lib/devolucion-consulta.ts`), M = "packages/db/migrations/0774_soporte_devuelve_varios_cobros.sql", mg = existsSync(M) ? readFileSync(M, "utf8").replace(/--.*$/gm, "") : "";
     if (!/export const LLAVE_SIN_SABER = `\(r\.sent_at is not null and r\.sent_key_n is null and \$\{LLAVES_GASTADAS\} > 0 and /.test(c) || !ej.includes("${LLAVE_SIN_SABER} as sinsaber") || rev < 0 || rev > ej.indexOf("update refunds set gateway_ref")
