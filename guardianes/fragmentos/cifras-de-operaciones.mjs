@@ -8,7 +8,7 @@
 export const NOMBRE = "cifrasDeOperaciones";
 const J = "packages/db/lectura.json", MD = "packages/db/migrations";
 const COLUMNAS = ["id", "kind", "city_id", "business_id", "status", "status_detail", "mode", "pay_mode", "total_cents", "sent_at", "answer_from", "answered_at", "confirmed_at", "cancelled_by", "cancel_reason"];
-const CLAVES = { "->>'rubro'": "rubro", "->>'k'": "k", "->>'item_id'": "item_id", "->>'svcid'": "svc_id", "->>'est_cents'": "est_cents", "->>'como'": "como", "->>'cobromitad'": "cobro_mitad" };
+const CLAVES = { "->>'rubro'": "rubro", "->>'k'": "k", "->>'item_id'": "item_id", "->>'svcid'": "svc_id", "->>'est_cents'": "est_cents", "->>'como'": "como", "->>'cobromitad'": "cobro_mitad", "->>'camino'": "camino" };
 // Del seguro sale una sola cosa: si lo aceptan (nulo si la persona paga por su cuenta). Nunca de qué clase es, ni la aseguradora, ni el número.
 const SEGURO = "case when coalesce(o.details->'seguro'->>'kind', '') <> 'none' then o.details->'seguro'->>'acepta' end as seguro_acepta";
 const PERSONA = /^(details|email|phone|first_name|last_name|nick|photo_url|customer_\w+|address_\w+|tow_dest|dest_geom|vehicle_id|door_code|client_key)$/;

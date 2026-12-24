@@ -220,8 +220,9 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
       const tv = await tarjetaParaCobrar(userId, pm);
       if (!tv.ok) { await c.query("rollback"); return no(`${tv.mensaje.es} No se retuvo nada.`, `${tv.mensaje.en} Nothing was held.`); }
       const cliente = await pasarela.cliente(userId, pm).catch(() => null), idem = `viaje-${f.clave}-${pm.slice(-24)}`;
+      await ponerAcceso(c, { usuario: userId }); // payment_actions tiene RLS: sin declararse no se vería la retención vieja
       if (!(await soltarOtroMonto(c, { base: idem, monto: tot, userId, negocio: x.id, ciudad: x.city, numero }))) { await c.query("rollback"); return no("Tu banco no respondió. Prueba de nuevo en un momento.", "Your bank did not respond. Try again in a moment."); }
-      ret = await pasarela.retener({ centavos: tot, comision: fee, destino: x.cuenta!, pm, cliente, idem, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { trip: numero, business_id: x.id } });
+      ret = await pasarela.retener({ centavos: tot, comision: fee, destino: x.cuenta!, pm, cliente, idem: `viaje-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { trip: numero, business_id: x.id } });
       if (!ret.ok) { await c.query("rollback"); return no(`${ret.mensaje.es} No se retuvo nada.`, `${ret.mensaje.en} Nothing was held.`, { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Viaje ${numero} (se retuvo el total y no se guardó)`, en: `Trip ${numero} (total held and not saved)` }, monto: tot, persona: userId, negocio: x.id, ciudad: x.city };
       if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
@@ -602,7 +603,7 @@ export async function cancelarSalida(negocio: string, run: string, motivo: strin
   return { ok: true, n: ops.length, devolucion };
 }
 /* 23 dic (TR-1, regla 1) · El negocio cancela un vehículo completo, una mudanza o una caja que no ha recogido, con motivo: vuelve todo. El asiento se cancela con su salida. */
-export async function negocioCancela(negocio: string, numero: string, motivo: string, actorId: string): Promise<ResV & { devolucion?: DevCuenta }> {
+export async function negocioCancela(negocio: string, numero: string, motivo: string, actorId: string, pagar: boolean): Promise<ResV & { devolucion?: DevCuenta }> {
   const mot = String(motivo ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 200);
   if (!NUM_V.test(numero)) return no("Ese viaje no existe.", "That trip does not exist.");
   if (mot.length < 4) return no("Escribe el motivo: tu cliente lo ve.", "Write the reason: your customer sees it.");
@@ -614,6 +615,7 @@ export async function negocioCancela(negocio: string, numero: string, motivo: st
     if (!o || o.status !== "confirmed") return no("Este viaje ya cambió.", "This trip already changed.");
     if (o.det.run) return no("Este pasajero va en una salida: cancela la salida.", "This passenger is on a departure: cancel the departure.");
     if (o.det.k === "caja" && o.detail) return no("Ya recogiste la caja: entrégala o escribe a Soporte.", "You already picked up the box: deliver it or write to Support.");
+    const sinPermiso = faltaCobros(o, pagar); if (sinPermiso) return sinPermiso;
     id = o.id;
     return (await cancelarEntero(c, { id, razon: "negocio", motivo: mot, sinMarcar: false, por: "business", actorId, nota: { es: `El negocio canceló: ${mot}`, en: `The business cancelled: ${mot}` } })) ? ok1 : no("Este viaje ya cambió.", "This trip already changed.");
   });

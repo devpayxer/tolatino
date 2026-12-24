@@ -323,8 +323,9 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
     if (catOn) creados = await altaCatalogo(c, { cat: d.cat!, negocio: slug, ciudad: loc.ciudad, actor: me.id, op: op ?? "local", tpls: dIn.tpls, cust: d.cust.map((x) => ({ n: x.n, p: Number(x.p) || 0 })) });
     // PR-2a F · Profesionales con el catálogo apagado: lo de la lista son servicios de verdad, con su precio y sin vender (pro_servicios_de_alta, 1185 y 1321), también lo que el catálogo retiene.
     if (deAlta) {
-      creados = (await c.query<{ n: number }>(`select pro_servicios_de_alta($1, $2::jsonb) as n`, [slug, JSON.stringify([...its, ...guardadas(d)].map((it) => ({ name: it.n[0], ne: it.n[1], price: Number(it.p) || 0, unit: it.u || "fijo", dur: Number(it.dur) || 0, desc: descEs(it) })))])).rows[0]?.n ?? 0;
+      creados = (await c.query<{ n: number }>(`select pro_alta_con_lista($1, $2::jsonb) as n`, [slug, JSON.stringify([...its, ...guardadas(d)].map((it) => ({ name: it.n[0], ne: it.n[1], price: Number(it.p) || 0, unit: it.u || "fijo", dur: Number(it.dur) || 0, desc: descEs(it) })))])).rows[0]?.n ?? 0;
       if (creados) await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('user', $1, 'alta.servicios', 'business', $2, $3, $4::jsonb)`, [me.id, slug, loc.ciudad, JSON.stringify({ filas: creados, sin_vender: true })]);
+      creados = 0; // «Publicada» cuenta lo que ya sale: estos están guardados y «Lo que sigue» dice cuántos faltan por poner
     }
     await altaZonaY24(c, { cat: d.cat!, negocio: slug, actor: me.id, zona, tool: dv.tool as { h24?: boolean; zone?: number | null } | undefined });
     // FI-1a (D1) · El depósito que contestó en el alta queda donde lo leen su panel, su página y la reserva (fiesta_settings, en centavos y de $50 en $50).
@@ -353,7 +354,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
   await evento("publicar_negocio", { ref: id, ciudad: loc.ciudad, userId: me.id, props: { cat: d.cat } });
   // 9n-2 · Quien pidió rentar un espacio: el dueño se entera (Lo que te avisamos › Equipo) para aceptarlo o no desde Tu página › Equipo.
   if (op === "rento" && d.join) await (await import("@/lib/avisos")).avisarNegocio(d.join, "biz_equipo_pide", { nombre: d.name }, { href: `/panel/${d.join}/pagina/equipo`, ref: ["business", d.join] });
-  return { ok: true, negocio: { id, nombre: d.name, minutos, hasta, items: deAlta ? 0 /* guardados, sin salir todavía */ : creados, fotos: fotos.length, sigue: await sigueDe(id) } };
+  return { ok: true, negocio: { id, nombre: d.name, minutos, hasta, items: creados, fotos: fotos.length, sigue: await sigueDe(id) } };
 }
 
 /* E-1 · Las especialidades de Auto con su perfil y sus servicios sugeridos (Catálogo › Experiencia y servicios): la pantalla los pide al elegir Auto. */

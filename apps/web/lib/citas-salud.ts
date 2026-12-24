@@ -11,7 +11,8 @@ import { herramientaSP } from "./salud-pro";
 import { edadMinima } from "./catalogo-sub";
 import { precioCambio } from "./total-servicio";
 import { EN, PLAZO_CITA } from "./plazo-negocio";
-import { topeSolicitudes } from "./citas-tope";
+import { mesLleno, topeSolicitudes } from "./citas-tope";
+import { citasSinTope } from "./plan";
 import { historiaSalud } from "./salud-faltas";
 
 /* El Booking de Doctores (Fase 4 · 4j · neg-salud-flow.js APP-NEG-SALUD-BOOKING: 1 Tu seguro + para quién + motivo → 2 Día y
@@ -50,10 +51,7 @@ export function quienToma(G: Persona[], lic: Set<string>, who: string[], cat: "N
 export async function tomanSP(negocio: string, cat: "NEG-SALUD" | "NEG-PRO"): Promise<((who: string[]) => string[]) | null> {
   const c = db(), x = await contexto(c, negocio, [cat]);
   if (!x || !x.mods.includes("citas") || x.off.citas || x.off.svc) return null;
-  if (x.plan !== "pro") { // el mismo tope del mes que aplica al pedir
-    const r = (await c.query<{ lleno: boolean }>(`select count(*) >= cfg_int('free_ops_cap') as lleno from operations where business_id = $1 and kind <> 'table' and free_quota_month = $2`, [negocio, x.mes])).rows[0];
-    if (r?.lleno) return null;
-  }
+  if (x.plan !== "pro" && !citasSinTope(cat) && (await mesLleno(negocio, x.mes))) return null; // el mismo tope del mes que aplica al pedir
   const G = await gente(c, x), lic = await licenciados(c, negocio);
   return (who) => quienToma(G, lic, who, cat).map((p) => p.id);
 }

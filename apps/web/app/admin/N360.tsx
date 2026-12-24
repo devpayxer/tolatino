@@ -306,7 +306,7 @@ export function N360({ puestos = null, auto = null, n, tab, din, oper, operK = "
         {conCita ? <A.AdminList label={E2(`SERVICIOS CON CITA · ${n.servicios.length}`, `SERVICES BY APPOINTMENT · ${n.servicios.length}`)} rows={n.servicios.map((i) => ({
           icon: "calendar", title: i.name, sub: `$${(i.cents / 100).toFixed(2)}${i.hidden ? E2(` · Oculto: ${i.reason ?? ""}`, ` · Hidden: ${i.reason ?? ""}`) : ""}`, tag: i.hidden ? E2("OCULTO", "HIDDEN") : undefined, tone: i.hidden ? "danger" : undefined,
           actions: P.retirar ? [i.hidden ? { label: E2("Volver a mostrar", "Show again"), variant: "secondary", onClick: () => setConf({ titulo: E2(`¿Por qué vuelve «${i.name}»?`, `Why is “${i.name}” coming back?`), nota: "interna", hacer: (m) => platoOcultar(n.id, i.id, false, m) }) }
-            : { label: E2("Ocultar", "Hide"), variant: "secondary", onClick: () => setConf({ titulo: E2(`Ocultar «${i.name}»`, `Hide “${i.name}”`), sub: E2("Deja de salir en su página. El dueño ve el motivo en su panel.", "It stops showing on their page. The owner sees the reason in their dashboard."), peligro: true, plantillas: PLR, nota: "persona", hacer: (m) => platoOcultar(n.id, i.id, true, m) }) }] : undefined,
+            : { label: E2("Ocultar", "Hide"), variant: "secondary", onClick: () => setConf({ titulo: E2(`Ocultar «${i.name}»`, `Hide “${i.name}”`), sub: E2("Deja de salir en su página. El dueño ve el motivo en su panel.", "It stops showing on their page. The owner sees the reason in their dashboard."), peligro: true, plantillas: PLR, elegir: elegirCausa(E2), nota: "persona", hacer: (m, k) => platoOcultar(n.id, i.id, true, m, k) }) }] : undefined,
         }))} /> : null}
       </>);
   } else if (tab === "vende" && VENDE_SVC.includes(n.cat_id)) {

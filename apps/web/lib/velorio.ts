@@ -149,7 +149,7 @@ export async function fotoDeVelorio(id: string): Promise<FotoVel | null> {
 /* ── El Super Admin ── */
 export type CasoVel = { id: string; estado: string; menor: boolean; nombre: string; foto: string | null; fotoOk: boolean; escondido: boolean; version: number; revisada: boolean; busca: boolean; comparte: boolean; cierra: string;
   permiso: { familiar: string; parentesco: string; fecha: string; foto: boolean; busca: boolean } | null; peticion: string | null; pendiente: boolean;
-  peticiones: { id: string; motivo: string; hid: boolean; at: string; decision: string | null }[]; servicios: { id: string; tipo: string; dia: string; hora: string; lugar: string; publico: string | null; direccion: string | null; zona: Bi | null }[] };
+  peticiones: { id: string; motivo: string; hid: boolean; at: string; decision: string | null }[]; servicios: { id: string; tipo: string; dia: string; hora: string; lugar: string; publico: string | null; direccion: string | null; zona: Bi | null }[]; tz: string };
 export async function velorioDeCaso(staff: string, id: string): Promise<CasoVel | null> {
   if (!ID_VEL.test(id)) return null;
   const x = (await qAcceso<CasoVel>({ equipo: staff }, `select w.id::text, w.status as estado, w.is_minor as menor, concat_ws(' ', w.first_name, w.last_name) as nombre, w.photo_id::text as foto, coalesce(w.photo_id = w.photo_ok_id, false) as "fotoOk",
@@ -158,7 +158,7 @@ export async function velorioDeCaso(staff: string, id: string): Promise<CasoVel 
         (select max(r.id)::text from wake_removals r where r.notice_id = w.id) as peticion, exists (select 1 from wake_removals r where r.notice_id = w.id and r.decision is null) as pendiente,
         coalesce((select jsonb_agg(jsonb_build_object('id', r.id::text, 'motivo', r.reason, 'hid', r.hid, 'at', r.created_at, 'decision', r.decision) order by r.id desc) from (select * from wake_removals r0 where r0.notice_id = w.id order by r0.id desc limit 20) r), '[]'::jsonb) as peticiones,
         coalesce((select jsonb_agg(jsonb_build_object('id', s.id::text, 'tipo', s.kind, 'dia', s.day, 'hora', to_char(s.at, 'HH24:MI'), 'lugar', s.place, 'publico', s.public_kind, 'direccion', s.address, 'zona', z.name) order by s.day, s.at)
-          from wake_services s left join zones z on z.city_id = s.city_id and z.id = s.zone_id where s.notice_id = w.id), '[]'::jsonb) as servicios
+          from wake_services s left join zones z on z.city_id = s.city_id and z.id = s.zone_id where s.notice_id = w.id), '[]'::jsonb) as servicios, zona_ciudad(w.city_id) as tz
       from wake_notices w where w.id = $1::uuid and w.status <> 'closed'`, [id])).rows[0];
   return x ? { ...x, foto: x.foto ? `/api/aviso/foto/${x.id}?f=${x.foto.slice(0, 8)}` : null } : null;
 }

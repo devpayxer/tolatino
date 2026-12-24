@@ -36,7 +36,8 @@ export const FREQ: [FreqFe, string, string, string, string][] = [["semana", "Una
 /* Ig-2 · A qué países repatría la funeraria y en cuántos días (de a a b). Los pone ella; de fábrica no hay ninguno. Clave ISO → nombre. */
 export const PAISES_REP: Record<string, Bi> = {
   DO: { es: "República Dominicana", en: "Dominican Republic" }, PR: { es: "Puerto Rico", en: "Puerto Rico" }, MX: { es: "México", en: "Mexico" }, GT: { es: "Guatemala", en: "Guatemala" }, HN: { es: "Honduras", en: "Honduras" },
-  SV: { es: "El Salvador", en: "El Salvador" }, NI: { es: "Nicaragua", en: "Nicaragua" }, CR: { es: "Costa Rica", en: "Costa Rica" }, PA: { es: "Panamá", en: "Panama" }, CU: { es: "Cuba", en: "Cuba" }, HT: { es: "Haití", en: "Haiti" },
+  SV: { es: "El Salvador", en: "El Salvador" }, NI: { es: "Nicaragua", en: "Nicaragua" }, CR: { es: "Costa Rica", en: "Costa Rica" },
+  PA: { es: "Panamá", en: "Panama" }, CU: { es: "Cuba", en: "Cuba" }, HT: { es: "Haití", en: "Haiti" },
   CO: { es: "Colombia", en: "Colombia" }, VE: { es: "Venezuela", en: "Venezuela" }, EC: { es: "Ecuador", en: "Ecuador" }, PE: { es: "Perú", en: "Peru" }, BO: { es: "Bolivia", en: "Bolivia" }, CL: { es: "Chile", en: "Chile" },
   AR: { es: "Argentina", en: "Argentina" }, UY: { es: "Uruguay", en: "Uruguay" }, PY: { es: "Paraguay", en: "Paraguay" }, BR: { es: "Brasil", en: "Brazil" } };
 export type PaisRep = { p: string; a: number; b: number };

@@ -39,8 +39,8 @@ export async function daTurnos(negocio: string): Promise<boolean> {
 export async function abreTurnos(negocio: string, miembro: string, cat: boolean): Promise<boolean> {
   if (soloLectura()) return false;
   return (await db().query<{ si: boolean }>(
-    `select exists (select 1 from businesses b join business_members m on m.business_id = b.id where b.id = $1 and b.status = 'active' and flag_en_ciudad('iglesias.turnos', b.city_id)
-        and m.user_id = $2 and m.status = 'active' and m.panel_off_at is null and ($3 or m.aid_list)) as si`, [negocio, miembro, cat])).rows[0]!.si;
+    `select exists (select 1 from businesses b join equipo_hoy e on e.business_id = b.id where b.id = $1 and b.status = 'active' and flag_en_ciudad('iglesias.turnos', b.city_id)
+        and e.user_id = $2 and ($3 or (select m.aid_list from business_members m where m.id = e.member_id))) as si`, [negocio, miembro, cat])).rows[0]!.si;
 }
 
 /* ── La persona ── */
@@ -72,7 +72,7 @@ export async function misTurnos(usuario: string): Promise<{ turnos: MiTurno[]; v
 export async function panelTurnos(negocio: string, miembro: string, dueno: boolean): Promise<PanelTurnos | null> {
   if (soloLectura()) return null;
   const b = (await db().query<{ id: string; nombre: string; hoy: string; mia: boolean }>(
-    `select b.id, b.name as nombre, hoy_en_ciudad(b.city_id)::text as hoy, coalesce((select bool_or(m.aid_list) from business_members m where m.business_id = b.id and m.user_id = $2 and m.status = 'active' and m.panel_off_at is null), false) as mia
+    `select b.id, b.name as nombre, hoy_en_ciudad(b.city_id)::text as hoy, coalesce((select bool_or((select m.aid_list from business_members m where m.id = e.member_id)) from equipo_hoy e where e.business_id = b.id and e.user_id = $2), false) as mia
        from businesses b where b.id = $1 and b.status = 'active' and b.category_id = 'NEG-FE' and flag_en_ciudad('iglesias.turnos', b.city_id)
         and not exists (select 1 from staff_members s where s.user_id = $2 and s.status = 'active')`, [negocio, miembro])).rows[0];
   if (!b) return null;
@@ -83,8 +83,8 @@ export async function panelTurnos(negocio: string, miembro: string, dueno: boole
     db().query<{ ymd: string; estado: "cerrado" | "acabo" }>(`select on_date::text as ymd, state as estado from aid_day_state where business_id = $1 and on_date between $2::date and $2::date + 7 and state <> 'abierto'`, [negocio, b.hoy]),
     db().query<{ min: number; quedan: number }>(`select hora as min, quedan from aid_cupos($1, $2::date, true)`, [negocio, b.hoy]),
     dueno ? db().query<{ id: string; nombre: string; lista: boolean; yo: boolean }>(
-      `select m.id::text, coalesce(nullif(trim(m.display_name), ''), nullif(trim(u.first_name), ''), '—') as nombre, m.aid_list as lista, m.user_id = $2 as yo from business_members m join users u on u.id = m.user_id
-        where m.business_id = $1 and m.status = 'active' and m.panel_off_at is null order by (m.user_id = $2) desc, 2 limit 50`, [negocio, miembro]) : { rows: [] },
+      `select m.id::text, coalesce(nullif(trim(m.display_name), ''), nullif(trim(u.first_name), ''), '—') as nombre, m.aid_list as lista, e.user_id = $2 as yo from equipo_hoy e join business_members m on m.id = e.member_id join users u on u.id = e.user_id
+        where e.business_id = $1 order by (e.user_id = $2) desc, 2 limit 50`, [negocio, miembro]) : { rows: [] },
   ]);
   const est = new Map(E.rows.map((x) => [x.ymd, x.estado])), dias = new Map(D.map((x) => [x.ymd, x]));
   for (const k of est.keys()) if (!dias.has(k)) dias.set(k, { ymd: k, horas: [] });

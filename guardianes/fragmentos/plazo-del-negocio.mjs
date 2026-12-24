@@ -22,6 +22,7 @@ const POR_RELOJ = {
   "inscripciones.ts › responderInsc": [4, CLIENTE],
   "noche-reservas.ts › responderMesa": [2, CLIENTE],
   "viajes.ts › responderViaje": [2, CLIENTE],
+  "viajes-cambios.ts › proponerCambio": [1, CLIENTE],           // el negocio pide otra hora o baja el precio de lo confirmado
   "visitas-inm.ts › responderVisita": [2, CLIENTE],
   "visitas-inm.ts › seguirVisitas": [1, CLIENTE],               // tras una pausa del equipo, la otra hora que propuso el negocio; lo que contesta el negocio va por plazo_negocio
   "mayoreo.ts › proponerMenos": [1, CLIENTE],                  // hay menos cajas: el cliente dice si las quiere

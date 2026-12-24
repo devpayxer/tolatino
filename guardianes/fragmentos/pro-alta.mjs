@@ -11,7 +11,7 @@ export function proAlta({ existsSync, falla, sinComent }) {
   if (!m.includes("else '{\"alta\":true}'::jsonb end, false, x.unidad = 'gratis', (x.o - 1)::int, sub")) mal(M, "lo del alta se guarda sin vender: nada sale sin que la oficina lo revise");
   if (!m.includes("or exists (select 1 from items i where i.business_id = bid and i.module = 'svc') then return 0;")) mal(M, "solo si la oficina no tiene ningún servicio");
   if (!m.includes("where coalesce(p.path, 'caso') <> 'una_vez' and cardinality(subs) = 1;")) mal(M, "la subcategoría no se adivina, y un trámite de la lista nunca hereda el camino «de una vez»");
-  if (!lee(P).includes('if (deAlta) { creados = (await c.query<{ n: number }>(`select pro_servicios_de_alta($1, $2::jsonb) as n`')) mal(P, "el alta de Profesionales crea servicios de verdad");
+  if (!lee(P).includes('if (deAlta) { creados = (await c.query<{ n: number }>(`select pro_alta_con_lista($1, $2::jsonb) as n`')) mal(P, "el alta de Profesionales crea servicios de verdad");
   if (!lee(C).includes('i.cat === "NEG-PRO" && !i.sell && i.alta && !sin.includes(i)')) mal(C, "se dice cuántos servicios faltan por poner en su página");
   if (!a.includes("o.status_detail in ('done', 'sinterminar') and b.category_id = 'NEG-PRO' and not ${ES_UNA_SQL(\"o\")})") || !a.includes('(${PRO_TERMINADO} and coalesce(o.done_at, o.updated_at) > now() - make_interval(months => ${cfgSql("pro_ayuda_meses")}))')) mal(A, "la Ayuda de un trámite contratado sigue los meses de Configuración, y solo esa");
 }

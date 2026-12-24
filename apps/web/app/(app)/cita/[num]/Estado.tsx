@@ -374,7 +374,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null, segurida
             </div>
           </div>
         )}
-        {!(prof && prof.disputa && !prof.total) && done && !c.noshow && (
+        {!(prof && prof.disputa && !prof.total) && (<>{done && !c.noshow && (
           <div data-screen-label="Cita · calificar" className="rounded-[20px] border border-ink/[.07] bg-white p-4 text-center">
             {c.resena ? (
               <button type="button" onClick={() => router.push(`/n/${c.negocio.id}/resena/tuya`)} className="flex w-full items-center justify-center gap-2 text-[13px] font-bold"><Icon name="check" size={15} color="var(--tl-open)" />{E2("Tu reseña está publicada", "Your review is posted")}<span className="text-action">{E2("Ver", "See")}</span></button>
@@ -387,7 +387,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null, segurida
               </>
             )}
           </div>
-        )}
+        )}</>)}
         {sal?.volver && done && !c.noshow && <ProximaCita numero={c.numero} volver={sal.volver} es={es} href={`/n/${c.negocio.id}/consulta?${new URLSearchParams({ s: c.svcId ?? "", ...(c.mid ? { c: c.mid } : {}), por: "seguimiento" })}`} />}
         {c.ayuda && <button type="button" onClick={() => router.push(`/cita/${c.numero}/ayuda`)} className="flex w-full items-center gap-3 rounded-[18px] border border-ink/[.07] bg-white px-[15px] py-3.5 text-left">
           <span className="grid h-[34px] w-[34px] flex-none place-items-center rounded-[11px] bg-action/10"><Icon name="help" size={16} color="var(--tl-action)" /></span>

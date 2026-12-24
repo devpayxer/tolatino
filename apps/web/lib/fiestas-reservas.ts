@@ -213,8 +213,10 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
     }
     const arr = (await c.query<{ h: number; d: number }>(`select ${cfgSql("fiesta_arrepentirse_h")}::int as h, ${cfgSql("fiesta_flexible_d")}::int as d`)).rows[0]!;
     // DI (0789) · Si mientras el banco verificaba la tarjeta el depósito dejó de pedirse, esa retención ya no se usa: se suelta ahora, no cuando venza. Si no se suelta, no se sigue.
-    if (dep === 0 && !(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // es su verificación
-    if (dep === 0 && !(await soltarSinDeposito(c, userId, x, f.clave))) { await c.query("rollback"); return no("Tu banco no respondió. Prueba de nuevo en un momento.", "Your bank did not respond. Try again in a moment."); }
+    if (dep === 0) {
+      await ponerAcceso(c, { usuario: userId }); // es su verificación
+      if (!(await soltarSinDeposito(c, userId, x, f.clave))) { await c.query("rollback"); return no("Tu banco no respondió. Prueba de nuevo en un momento.", "Your bank did not respond. Try again in a moment."); }
+    }
     const numero = `F-${(await c.query<{ n: string }>(`select nextval('party_seq')::text as n`)).rows[0]!.n}`;
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (dep > 0) {

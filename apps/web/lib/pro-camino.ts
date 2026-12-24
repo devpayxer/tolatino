@@ -13,6 +13,8 @@ export const UNA_VEZ_SQL = (i: string) => `(coalesce(${i}.svc_kind, '') = 'fijo'
     join categories ck on ck.id = sk.category_id where sp.subcategory_id = ${i}.subcategory_id and sp.path = 'una_vez' and ck.id = 'NEG-PRO' and ck.catalog_on))`;
 /* `o` es el alias de operations. */
 export const ES_UNA_SQL = (o: string) => `coalesce(${o}.details->>'camino' = 'una_vez', false)`;
+/* Lo mismo en operations_cifras (1323), que es lo que lee Analítica: ahí la marca es una columna. */
+export const ES_UNA_CIFRA_SQL = (o: string) => `coalesce(${o}.camino = 'una_vez', false)`;
 export const esUna = (det: Record<string, unknown> | null | undefined) => det?.camino === "una_vez";
 /* PR-2a G · La tarifa del gobierno, siempre a la vista. `i` es el alias de items: el servicio la lleva y la oficina no puso cuánto es (lo dijo ella: svc_attrs.gx; o su sugerido
    trae la marca «gobierno» del catálogo). Con la cantidad puesta (svc_attrs.gov) sale la cantidad. */

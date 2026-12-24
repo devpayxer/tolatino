@@ -27,6 +27,6 @@ export function proCaminos({ archivos, existsSync, falla, sinComent }) {
   if ((t.match(/await terminarUna\(c, o\.id/g) ?? []).length !== 3 || !t.includes("await terminarUna(c, o.id, { disputa: true });")) mal(T, "«Sí pasó» y «Sí estuve» terminan una cita de una vez, y «Sí estuve» deja escrito que no coinciden");
   const m = existsSync(M) ? sinComent(M).replace(/\s+/g, " ") : "";
   if (!m.includes("if cat = 'NEG-PRO' then new.path := coalesce(new.path, 'caso');") || !m.includes("elsif new.path is not null then raise exception") || !m.includes("before insert or update of path, subcategory_id")) mal(M, "el camino es solo de Profesionales y vacío es «caso»");
-  if (!lee("apps/web/lib/admin-analitica.ts").includes(`o.details->>'rubro' = 'pro' and not \${ES_UNA_SQL("o")}`)) mal("apps/web/lib/admin-analitica.ts", "una cita de una vez no entra en el embudo de contratos");
+  if (!lee("apps/web/lib/admin-analitica.ts").includes(`o.rubro = 'pro' and not \${ES_UNA_CIFRA_SQL("o")}`)) mal("apps/web/lib/admin-analitica.ts", "una cita de una vez no entra en el embudo de contratos");
   if (!lee("apps/web/lib/resenas.ts").includes('case when ${ES_UNA_SQL("o")} then o.total_cents else ${TOTAL_VIGENTE_SQL} end as tot')) mal("apps/web/lib/resenas.ts", "la reseña de una cita de una vez enseña el precio reservado");
 }

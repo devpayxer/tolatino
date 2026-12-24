@@ -41,7 +41,7 @@ export async function viajeCancelarSalida(id: string, run: string, motivo: strin
 }
 export async function viajeNegocioCancela(id: string, numero: string, motivo: string): Promise<Res & { devolucion?: DevCuenta }> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
-  return rDev(await negocioCancela(a.negocio.id, String(numero ?? ""), String(motivo ?? ""), a.yo.id));
+  return rDev(await negocioCancela(a.negocio.id, String(numero ?? ""), String(motivo ?? ""), a.yo.id, !!(await accesoPanel(id, "pay"))));
 }
 /* 23 dic (TR-1, regla 9) · Pedir otra hora (o salida) o bajar el precio de lo confirmado: el cliente decide. */
 export async function viajePedirCambio(id: string, numero: string, x: { run?: string; day?: string; m?: number; cents?: number; motivo?: string }): Promise<Res> {

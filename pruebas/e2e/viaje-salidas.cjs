@@ -49,13 +49,13 @@ const VN = 'van-express-nyc', MU = 'mudanzas-el-primo', CJ = 'envios-quisqueya-c
 
     console.log('1 · El negocio cancela');
     for (const [b, kk, paso, m] of [[VN, 'priv', null, 'vehículo completo'], [VN, 'priv', 'camino', 'vehículo ya en camino'], [MU, 'cotiza', null, 'mudanza'], [CJ, 'caja', null, 'caja sin recoger']]) {
-      x = await h({ b, k: kk, paso, min: 60 }); r = await VJ.negocioCancela(b, x, 'Se dañó la van', yo);
+      x = await h({ b, k: kk, paso, min: 60 }); r = await VJ.negocioCancela(b, x, 'Se dañó la van', yo, true);
       ok(r.ok && (await E(x)) === 'cancelled|negocio|10000|1' && de(x, 'viaje_neg_cx') === 1, `${m}: con motivo, vuelve todo y se avisa`, [r, await E(x)]);
-      r = await VJ.negocioCancela(b, x, 'Se dañó la van', yo); ok(!r.ok && (await E(x)) === 'cancelled|negocio|10000|1', '  y otra vez no devuelve dos');
+      r = await VJ.negocioCancela(b, x, 'Se dañó la van', yo, true); ok(!r.ok && (await E(x)) === 'cancelled|negocio|10000|1', '  y otra vez no devuelve dos');
     }
-    x = await h({ b: CJ, k: 'caja', paso: 'recogida', min: 60 }); ok(!(await VJ.negocioCancela(CJ, x, 'Ya no podemos', yo)).ok && (await E(x)) === 'confirmed||0|0', 'la caja ya recogida no');
-    x = await h({ min: 60 }); ok(!(await VJ.negocioCancela(VN, x, ' a ', yo)).ok && !(await VJ.negocioCancela(MU, x, 'Se dañó la van', yo)).ok && (await E(x)) === 'confirmed||0|0', 'sin motivo, o de otro negocio, no');
-    let run = await salida(-300); x = await h({ k: 'asiento', run, min: -300 }); ok(!(await VJ.negocioCancela(VN, x, 'Se dañó la van', yo)).ok, 'un pasajero se cancela con su salida');
+    x = await h({ b: CJ, k: 'caja', paso: 'recogida', min: 60 }); ok(!(await VJ.negocioCancela(CJ, x, 'Ya no podemos', yo, true)).ok && (await E(x)) === 'confirmed||0|0', 'la caja ya recogida no');
+    x = await h({ min: 60 }); ok(!(await VJ.negocioCancela(VN, x, ' a ', yo, true)).ok && !(await VJ.negocioCancela(MU, x, 'Se dañó la van', yo, true)).ok && (await E(x)) === 'confirmed||0|0', 'sin motivo, o de otro negocio, no');
+    let run = await salida(-300); x = await h({ k: 'asiento', run, min: -300 }); ok(!(await VJ.negocioCancela(VN, x, 'Se dañó la van', yo, true)).ok, 'un pasajero se cancela con su salida');
     r = await VJ.cancelarSalida(VN, run, 'Se dañó la van', yo); ok(r.ok && (await E(x)) === 'cancelled|salida|10000|1', 'una salida que no salió se cancela también a las 5 horas', r);
 
     console.log('2 · «No ha llegado»');
@@ -79,7 +79,7 @@ const VN = 'van-express-nyc', MU = 'mudanzas-el-primo', CJ = 'envios-quisqueya-c
       ok(!(await cl(z, 'nollego')).ok && !(await cl(z, 'cancelar')).ok, '  una sola vez, y tampoco se cancela');
     }
     x = await h({ min: -400 }); r = await cl(x, 'nollego'); ok(r.ok && (await E(x)) === 'confirmed||0|0', 'y si nadie marcó y ya terminó hace rato, también', r);
-    ok((await VJ.negocioCancela(VN, x, 'Es verdad, no fuimos', yo)).ok && (await q(`select h.status || '|' || i.status as s from help_requests h join operations o on o.id = h.operation_id join queue_items i on i.subject_id = h.id::text and i.subject_kind = 'help_request' where o.number = $1`, [x])).rows[0].s === 'resolved|decided', 'si el negocio lo reconoce y cancela, el reclamo se cierra');
+    ok((await VJ.negocioCancela(VN, x, 'Es verdad, no fuimos', yo, true)).ok && (await q(`select h.status || '|' || i.status as s from help_requests h join operations o on o.id = h.operation_id join queue_items i on i.subject_id = h.id::text and i.subject_kind = 'help_request' where o.number = $1`, [x])).rows[0].s === 'resolved|decided', 'si el negocio lo reconoce y cancela, el reclamo se cierra');
 
     console.log('4 y 5 · La mitad, solo cuando toca, y la hora de gracia');
     x = await h({ min: 600 }); r = await cl(x, 'cancelar'); ok(!r.ok && /Cancelar ahora cuesta \$50/.test(r.msg.es) && (await E(x)) === 'confirmed||0|0', 'si la pantalla no dijo que se cobra, no se cobra', r);
@@ -113,7 +113,7 @@ const VN = 'van-express-nyc', MU = 'mudanzas-el-primo', CJ = 'envios-quisqueya-c
     await pide(x, { day: d3, m: 840 }); r = await CB.responderCambio(yo, x, (await abierto(x)).id, true); ok(r.ok && (await hora(x)) === `${d3} 14:00` && (await E(x)) === 'confirmed||0|0' && de(x, 'biz_viaje_cambio_ok') === 1, 'lo acepta: cambia la hora y no el dinero', r);
     ok(!(await pide(x, { cents: 10000 })).ok && !(await pide(x, { cents: 12000 })).ok, 'un precio igual o mayor no entra por aquí');
     await pide(x, { cents: 7000 }); r = await CB.responderCambio(yo, x, (await abierto(x)).id, true); ok(r.ok && (await E(x)) === 'confirmed||3000|1' && (await q(`select total_cents as t from operations where number = $1`, [x])).rows[0].t === 7000, 'un precio menor devuelve la diferencia', r);
-    ok((await VJ.negocioCancela(VN, x, 'Se dañó la van', yo)).ok && (await E(x)) === 'cancelled|negocio|10000|2', 'y si después se cancela, vuelve el resto y no más');
+    ok((await VJ.negocioCancela(VN, x, 'Se dañó la van', yo, true)).ok && (await E(x)) === 'cancelled|negocio|10000|2', 'y si después se cancela, vuelve el resto y no más');
     x = await h9({ min: 600 }); await pide(x, { cents: 7000 }); await CB.responderCambio(yo, x, (await abierto(x)).id, true); ok((await cl(x, 'cancelar', 3500)).ok && (await E(x)) === 'cancelled|tarde|6500|2', 'cancelar tarde cobra la mitad del precio nuevo');
     x = await h9(); await pide(x, { cents: 7000 }); await q(`update change_proposals set respond_by = now() where operation_id = (select id from operations where number = $1)`, [x]); c9 = await abierto(x); await CB.barrerCambiosViaje(); await CB.barrerCambiosViaje(); ok(c9 === null && de(x, 'biz_viaje_cambio_no') === 1 && (await E(x)) === 'confirmed||0|0', 'sin respuesta a tiempo queda lo acordado, y se dice una vez');
     x = await h9(); await pide(x, { cents: 7000 }); const idp = (await abierto(x)).id; await q(`update change_proposals set status = 'accepted', answered_at = now() - interval '6 minutes' where id = $1`, [idp]); await q(`update operations set total_cents = 7000 where number = $1`, [x]); await CB.barrerCambiosViaje(); await CB.barrerCambiosViaje(); ok((await E(x)) === 'confirmed||3000|1', 'aceptado y cortado antes de devolver: el barrido lo devuelve una vez');
@@ -167,7 +167,7 @@ const VN = 'van-express-nyc', MU = 'mudanzas-el-primo', CJ = 'envios-quisqueya-c
     for (const [reason, queda] of [['inseguro', 'escalated'], ['equipaje', 'open'], ['cobro', 'resolved']]) {
       x = await h({ min: -20, paso: 'camino' });
       await q(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, body, status) select 'H-' || nextval('help_request_number_seq'), id, business_id, city_id, user_id, $2, 'devolver', 'Prueba de una queja abierta', $3 from operations where number = $1`, [x, reason, queda === 'escalated' ? 'escalated' : 'open']);
-      r = await VJ.negocioCancela(VN, x, 'Se dañó la van', yo); y = (await q(`select h.status from help_requests h join operations o on o.id = h.operation_id where o.number = $1`, [x])).rows[0].status;
+      r = await VJ.negocioCancela(VN, x, 'Se dañó la van', yo, true); y = (await q(`select h.status from help_requests h join operations o on o.id = h.operation_id where o.number = $1`, [x])).rows[0].status;
       ok(r.ok && y === queda, `el negocio cancela con una queja «${reason}» abierta: queda ${queda}`, [r, y]);
     }
     x = await h({ b: CJ, k: 'caja', min: -20000, paso: 'recogida' }); y = await AYU.ayudaDeCita(yo, x); ok(y.puede, 'la caja recogida, también a las dos semanas', y);

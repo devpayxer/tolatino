@@ -70,7 +70,7 @@ export function nocheCuentas({ existsSync, falla, sinComent }) {
   if (!/set priority = 'alta' from help_requests h.*p\.held_at < now\(\) - make_interval\(hours => \$4::int\).*HORAS_VIVE - 48\]\)/.test(ce)) falla(G, N, 0, "una mesa en revisión con la retención a punto de caducar sube en la cola del equipo");
   if (!/new Set\(\["fue_neg", "fue_neg_at"\]\)/.test(u(sinComent(X))) || !/f\.status_detail === "por_aclarar" \? sinLoDelLocal\(v\) : v/.test(u(sinComent(X)))) falla(G, X, 0, "mientras falta aclarar, el archivo del cliente no trae la respuesta del local");
   // D7 y D8
-  const om = n.search(/if \(!\(await soltarOtroMonto\(c, \{ base: idem, monto: dep, [^\n]*\) \{ await c\.query\("rollback"\); return no\(/), rt = n.search(/ret = await pasarela\.retener\(\{ centavos: dep, [^\n]*, idem, /);
+  const om = n.search(/if \(!\(await soltarOtroMonto\(c, \{ base: idem, monto: dep, [^\n]*\) \{ await c\.query\("rollback"\); return no\(/), rt = n.search(/ret = await pasarela\.retener\(\{ centavos: dep, [^\n]*, idem: `noche-\$\{f\.clave\}-\$\{pm\.slice\(-24\)\}`, /);
   if (om < 0 || rt < om) falla(G, N, 0, "S-48: si el depósito cambió mientras el banco verificaba, lo verificado se suelta antes de retener lo de ahora");
   if (!/no incluye impuesto ni propina/.test(c) || !/cuentaNoche\(mesa, dep\)/.test(r)) falla(G, R, 0, "antes de enviar se ve el total aproximado y que faltan impuesto y propina");
   if (!/payK = dep \? E2\("HOY SE RETIENE", "HELD TODAY"\)/.test(r) || !/totalLabel: payK/.test(r)) falla(G, R, 0, "con depósito, hoy se retiene: no dice «hoy pagas»");

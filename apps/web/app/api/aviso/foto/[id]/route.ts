@@ -5,6 +5,7 @@ import { tx } from "@/lib/db";
 import { entregarPrivado } from "@/lib/entrega-privada";
 import { llaveDeUrl, llavesAEntregar } from "@/lib/fotos-privadas";
 import { accesoPanel } from "@/lib/panel";
+import { fotoRetenida } from "@/lib/retencion-legal";
 import { fotoDeVelorio } from "@/lib/velorio";
 
 /* Ig-7 · La foto de un aviso de velorio. Vive en privado/o/ y sale solo por aquí, que mira el estado en cada petición: al público, la aprobada de un aviso que se ve
@@ -25,6 +26,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     }
   }
   if (!ok) return no();
+  if (await fotoRetenida(f!.id)) return no(); // S-47 · lo retenido no se entrega a nadie por aquí
   const cab = { "cache-control": "private, no-store", "x-content-type-options": "nosniff", "content-disposition": "inline", vary: "Accept, Cookie" };
   const llaves = llavesAEntregar(req, url!, f!.w);
   return entregarPrivado(req, llaves, cab, no, ver).catch(() => entregarPrivado(req, llaves.slice(-1), cab, no, ver));

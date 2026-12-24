@@ -53,6 +53,7 @@ export const DESTINOS: Record<string, Record<string, Destino>> = {
     ins: d("health_settings.insurers", "lib/salud-pro.ts#nacerSalud", "Seguros que acepta", HERR, "Filtro por seguro"),
     cash: d("health_settings.cash_cents", "lib/salud-pro.ts#nacerSalud", "Consulta sin seguro", HERR),
     tele: d("health_settings.tele", "lib/salud-pro.ts#nacerSalud", "Por video", HERR, "Filtro Telemedicina"),
+    langs: d("health_settings.langs", "lib/salud-pro.ts#nacerSalud", "Idiomas en la consulta", HERR),
     kids: d("businesses.amenities", F, CAR, EDITA),
   },
   "NEG-PRO": {

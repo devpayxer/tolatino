@@ -5,6 +5,7 @@
    «Disponibilidad y servicio» (disponible hoy, asiento de niño, rampa). REGLAS · NO SE APAGAN con candado. Cada toque se guarda. */
 import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
+import { fechaEn } from "@/lib/zona";
 import { haceCaja, resumenTrans, tituloHerrTrans } from "@/lib/transporte-comun";
 import { sigueT } from "@/lib/onb/alta-auto-comun";
 import { transFuera, transGuardar, transSalida } from "./acciones-transporte";
@@ -12,7 +13,7 @@ import { filasRenta } from "./RentaArticulo";
 import type { Ctx, Sec } from "./Panel";
 
 const usd = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
-const fechaV = (d: string, es: boolean) => new Date(`${d}T12:00:00`).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "short", year: "numeric" });
+const fechaV = (d: string, es: boolean) => fechaEn(d, es, null, { day: "numeric", month: "short", year: "numeric" });
 const hL = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "AM" : "PM"}`;
 const lock = (t: string, s: string): Fila => ({ icon: "lock", ibg: "rgba(11,14,18,.06)", ifg: "var(--tl-ink)", t, s, compact: true });
 

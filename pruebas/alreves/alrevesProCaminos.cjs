@@ -19,7 +19,7 @@ const casos = [
   [T, 'if (esUna(o.det)) return ES_UNA;\n    const cambio', 'const cambio', 'ni aceptar un total ni el barrido'],
   [T, ` and not ${'$'}{ES_UNA_SQL("o")}`, '', 'ni aceptar un total ni el barrido'],
   [M, "elsif new.path is not null then raise exception", "elsif false then raise exception", 'el camino es solo de Profesionales'],
-  ['apps/web/lib/admin-analitica.ts', ' and not ${ES_UNA_SQL("o")}', '', 'no entra en el embudo de contratos'],
+  ['apps/web/lib/admin-analitica.ts', ' and not ${ES_UNA_CIFRA_SQL("o")}', '', 'no entra en el embudo de contratos'],
   ['apps/web/lib/resenas.ts', 'case when ${ES_UNA_SQL("o")} then o.total_cents else ${TOTAL_VIGENTE_SQL} end as tot', '${TOTAL_VIGENTE_SQL} as tot', 'enseña el precio reservado'],
   [ALTA, `else '{"alta":true}'::jsonb end, false,`, `else '{"alta":true}'::jsonb end, true,`, 'sin vender', 'proAlta'],
   [ALTA, " or exists (select 1 from items i where i.business_id = bid and i.module = 'svc')", '', 'solo si la oficina no tiene', 'proAlta'],

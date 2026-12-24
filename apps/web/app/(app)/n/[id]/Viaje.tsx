@@ -6,6 +6,7 @@
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType, type MouseEvent } from "react";
+import { fechaEn } from "@/lib/zona";
 import { lineaTrans, metaTrans, precioTrans, type SvcTrans } from "@/lib/transporte-comun";
 import { estadoNombre } from "@/lib/estados";
 import type { TransPublico } from "@/lib/trans-publico";
@@ -144,7 +145,7 @@ export function ViHoja({ v }: { v: Vi }) {
 export function ViResumen({ v, desk, onAll }: { v: Vi; desk: boolean; onAll?: () => void }) {
   const { E2, tp, nm } = v;
   // TR-2 (regla 11) · Cada permiso verificado: de qué estado es, cuándo se revisó y hasta cuándo vale.
-  const fechaL = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(v.es ? "es-US" : "en-US", { day: "numeric", month: "short", year: "numeric" });
+  const fechaL = (d: string) => fechaEn(d, v.es, null, { day: "numeric", month: "short", year: "numeric" });
   const lic = tp.lic.map((l) => [nm(l.titulo), l.estado ? nm(estadoNombre(l.estado)) : "",
     l.revisada ? E2(`verificada por To’Latino el ${fechaL(l.revisada)}`, `verified by To’Latino on ${fechaL(l.revisada)}`) : E2("verificada por To’Latino", "verified by To’Latino"), l.vence ? E2(`vence el ${fechaL(l.vence)}`, `expires ${fechaL(l.vence)}`) : ""].filter(Boolean).join(" · "));
   const facts: [string, string, string][] = [

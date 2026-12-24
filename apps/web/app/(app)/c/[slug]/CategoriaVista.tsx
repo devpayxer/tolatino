@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { Icon, IconoCategoria, ICONO_DE_SUBCATEGORIA, type ChipMarcado, type GrupoFiltro, type ItemIcono, type OpcionSegmento, type PildoraCategoria } from "@tolatino/ui";
+import { fechaEn } from "@/lib/zona";
 import { armarTarjetas } from "@/lib/tarjetas";
 import { dondeTarjeta } from "@/lib/tarjeta";
 import { cifras, mosaicos, prepararCategoria, resultados, ORDENES, type Filtro, type Orden, type Pagina, type Resultado } from "@/lib/categoria";
@@ -140,7 +141,7 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
     for (const g of P.chapters) for (const x of g.items) if (x.key === k) return x.label[lang];
     return P.band?.sub_key === k ? P.band.title[lang] : k;
   };
-  const diaViaje = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(es ? "es-US" : "en-US", { weekday: "short", day: "numeric", month: "short" });
+  const diaViaje = (d: string) => fechaEn(d, es, null, { weekday: "short", day: "numeric", month: "short" });
   if (viaje?.destino) chips.push({ id: "destino", label: L(`A ${viaje.destino.label.es}`, `To ${viaje.destino.label.en || viaje.destino.label.es}`), href: href({ destino: null }) });
   if (viaje?.dia) chips.push({ id: "dia", label: diaViaje(viaje.dia), href: href({ dia: null }) });
   if (sub) chips.push({ id: sub, label: nombreSub(sub), href: href({ sub: null }) });

@@ -17,9 +17,10 @@ begin
     raise exception 'turnos: lo pide el propio miembro, declarado en esta transacción' using errcode = '42501';
   end if;
   if exists (select 1 from staff_members s where s.user_id = p_miembro and s.status = 'active') then raise exception 'turnos: el equipo de To''Latino no entra aquí' using errcode = '42501'; end if;
-  select b.city_id into ciudad from business_members m join businesses b on b.id = m.business_id
-   where m.business_id = p_negocio and m.user_id = p_miembro and m.status = 'active' and m.panel_off_at is null and b.status = 'active' and b.category_id = 'NEG-FE'
-     and case when p_lista then m.aid_list else m.kind = 'owner' or m.panel_access && array['all', 'cat']::text[] end limit 1;
+  -- Quién es del equipo hoy sale de equipo_hoy (1240; plpgsql la busca al correr, no al crearse).
+  select b.city_id into ciudad from equipo_hoy e join businesses b on b.id = e.business_id
+   where e.business_id = p_negocio and e.user_id = p_miembro and b.status = 'active' and b.category_id = 'NEG-FE'
+     and case when p_lista then (select m.aid_list from business_members m where m.id = e.member_id) else equipo_hoy_puede(p_negocio, p_miembro, array['cat']) end limit 1;
   if ciudad is null or not flag_en_ciudad('iglesias.turnos', ciudad) then raise exception 'turnos: sin permiso' using errcode = '42501'; end if;
   return ciudad;
 end $$;

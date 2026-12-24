@@ -14,7 +14,7 @@ export function proSePuede({ existsSync, falla, sinComent }) {
   if (!q.includes("G.filter((p) => p.recibe && (!lic.size || lic.has(p.id)))") || !q.includes('return W.length || cat === "NEG-PRO" ? W : T;')) mal(S, "toma un servicio quien recibe citas, con su licencia si el equipo la tiene, y en Profesionales nadie más que los marcados");
   if (!s.includes("const G = quienToma(await gente(c, x), lic, s.who, cat);") || !s.includes("quienToma(G, lic, who, cat).map(")) mal(S, "el motor y la ficha usan la misma regla de quién atiende (quienToma)");
   if (!s.includes('if (!x || !x.mods.includes("citas") || x.off.citas || x.off.svc) return null;')) mal(S, "con las citas apagadas o pausadas no se ofrece pedir");
-  if (!/cfg_int\('free_ops_cap'\)[^;]*; if \(r\?\.lleno\) return null;/.test(s.slice(s.indexOf("function tomanSP")))) mal(S, "con el tope del mes lleno no se ofrece pedir");
+  if (!s.slice(s.indexOf("function tomanSP")).includes('if (x.plan !== "pro" && !citasSinTope(cat) && (await mesLleno(negocio, x.mes))) return null;') || !/mesLleno = async [^;]*cfg_int\('free_ops_cap'\)[^;]*free_quota_month = \$2/.test(sinComent("apps/web/lib/citas-tope.ts"))) mal(S, "con el tope del mes lleno no se ofrece pedir");
   const u = lee(U);
   if (!u.includes("toman(s.who)") || !u.includes("booking: hay.size > 0")) mal(U, "la página ofrece pedir solo lo que alguien puede tomar");
   if (!lee(G).includes("if (!s || !s.toma.length) redirect(")) mal(G, "sin quien lo tome, la página de pedir vuelve a la ficha");

@@ -1,6 +1,7 @@
 import "server-only";
 import { fecha, horaL, huecos, ocupadas } from "./citas";
 import { DIAS_S, filtroHoy, prepararSP } from "./citas-salud";
+import { mesLleno } from "./citas-tope";
 import { db } from "./db";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
 
@@ -28,10 +29,7 @@ export async function proximaHora(negocio: string, cat: "NEG-PRO" = "NEG-PRO"): 
   let s = S[0], P: Awaited<ReturnType<typeof prepararSP>> = null;
   for (const z of S) { s = z; P = await prepararSP(c, negocio, z.id, "any", cat); if (P?.cand.length) break; }
   if (!s || !P || !P.cand.length || !P.x.mods.includes("citas") || P.x.off.citas || P.x.off.svc) return null;
-  if (P.x.plan !== "pro") { // el mismo tope del mes que aplica al pedirla
-    const r = (await c.query<{ lleno: boolean }>(`select count(*) >= cfg_int('free_ops_cap') as lleno from operations where business_id = $1 and kind <> 'table' and free_quota_month = $2`, [negocio, P.x.mes])).rows[0];
-    if (r?.lleno) return null;
-  }
+  if (P.x.plan !== "pro" && (await mesLleno(negocio, P.x.mes))) return null; // el mismo tope del mes que aplica al pedirla
   const dur = Math.max(15, P.s.dur), occ = await ocupadas(c, P.x);
   for (let i = 0; i < DIAS_S; i++) {
     const h = huecos(P.x, P.cand, i, dur, 0, occ).filter(filtroHoy(P.x, i, false)).find((z) => z.free);

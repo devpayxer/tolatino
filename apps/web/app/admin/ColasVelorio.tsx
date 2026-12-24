@@ -5,13 +5,14 @@ import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { Caso } from "@/lib/admin-colas";
 import { fechaCorta } from "@/lib/inscripciones-comun";
 import { MOTIVOS_EQUIPO_VEL, MOTIVOS_QUITAR, PARENTESCOS_VEL, TIPOS_VEL, cuandoVel, lugarVel, type DecisionVel, type LugarVel, type MotivoQuitar, type ParentescoVel, type PublicoVel, type TipoVel } from "@/lib/velorio-comun";
+import { fechaEn } from "@/lib/zona";
 import { decidirVelorio } from "./acciones-velorio";
 import type { Confirmar } from "./Colas";
 
 type EF = (es: string, en: string) => string;
 const ES: EF = (es) => es;
 type Acc = { l: string; v?: string; icon?: string; off?: boolean; onClick: () => void };
-const cuando = (d: string, en: boolean) => new Date(d).toLocaleString(en ? "en-US" : "es-US", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+const cuando = (d: string, en: boolean, tz: string) => fechaEn(d, !en, tz, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 /* Devolver: lo que pasa después con otra petición (también en Negocios 360°). */
 export const DEVOLVER_VEL = (E2: EF) => E2("Vuelve a verse. Una petición de otra persona lo esconde otra vez; una más desde la misma conexión no lo esconde sola: entra urgente en Colas.", "It becomes visible again. A request from someone else hides it again; one more from the same connection does not hide it by itself: it goes to Queues as urgent.");
 export const tituloVelorio = (k: Caso, E2: EF = ES): string | null => (k.queue === "velorio" ? E2(`Aviso de velorio · ${k.negocio?.name ?? ""}`, `Funeral notice · ${k.negocio?.name ?? ""}`) : null);
@@ -30,7 +31,7 @@ export function cuerpoVelorio(k: Caso, x: { setConf: (c: Confirmar) => void; E2?
     { type: "rows", k: E2("PERMISO DE LA FAMILIA", "THE FAMILY’S PERMISSION"), items: v.permiso ? [{ icon: "check", t: `${v.permiso.familiar} · ${B(PARENTESCOS_VEL[v.permiso.parentesco as ParentescoVel])}`, s: `${fechaCorta(v.permiso.fecha, es)} · ${E2("foto", "photo")}: ${v.permiso.foto ? E2("sí", "yes") : "no"} · ${E2("buscadores", "search engines")}: ${v.permiso.busca ? E2("sí", "yes") : "no"}`, compact: true }] : [{ icon: "warning", t: E2("Sin permiso anotado", "No permission noted"), compact: true }] },
     ...(v.servicios.length ? [{ type: "rows", k: E2("FECHAS Y LUGARES", "DATES AND PLACES"), items: v.servicios.map((s) => ({ key: s.id, icon: "calendar", t: `${B(TIPOS_VEL[s.tipo as TipoVel])} · ${cuandoVel(s, es)}`, s: lugarVel({ lugar: s.lugar as LugarVel, publico: s.publico as PublicoVel | null, direccion: s.direccion, zona: s.zona }, k.negocio?.name ?? "", es), compact: true })) } as Bloque] : []),
     ...(v.peticiones.length ? [{ type: "rows", k: E2("PETICIONES DE QUITARLO", "REQUESTS TO REMOVE IT"), items: v.peticiones.map((p) => ({ key: p.id, icon: "bubble", t: p.motivo === "equipo" ? E2("Lo escondió el equipo", "Hidden by the team") : B(MOTIVOS_QUITAR[p.motivo as MotivoQuitar]), compact: true,
-      s: `${cuando(p.at, !es)} · ${p.decision === "devolver" ? E2("se devolvió", "returned") : p.decision === "quitar" ? E2("se quedó quitado", "kept removed") : p.hid ? E2("lo escondió", "it was hidden") : E2("no lo escondió: por decidir", "not hidden: to decide")}` })) } as Bloque] : []),
+      s: `${cuando(p.at, !es, v.tz)} · ${p.decision === "devolver" ? E2("se devolvió", "returned") : p.decision === "quitar" ? E2("se quedó quitado", "kept removed") : p.hid ? E2("lo escondió", "it was hidden") : E2("no lo escondió: por decidir", "not hidden: to decide")}` })) } as Bloque] : []),
   ];
   if (!abierto) return { bloques, acts: [] };
   const con = (que: DecisionVel, titulo: string, cta: string, sub: string, peligro = false) => () => x.setConf({ titulo, cta, sub, peligro, plantillas: MOTIVOS_EQUIPO_VEL[que].map(B), nota: "interna", hacer: (m) => decidirVelorio(k.id, que, v.version, v.peticion, m) });

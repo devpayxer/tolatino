@@ -41,7 +41,7 @@ export function velorioSeBorra({ readFileSync, existsSync, falla, ultimaFn, sinC
   conductaAparte(falla);
   const ba = sinComent(V).slice(sinComent(V).indexOf("export async function barrerVelorios")); if (/flag_en_ciudad|FLAG_VEL/.test(ba)) falla(G, V, 0, "cerrar y borrar no dependen del interruptor");
   // La copia de revisión: la saca el barrido de huérfanas, bajo su candado, porque la fila quedó purgada (conducta de decidir, con el código de verdad).
-  const AH = "apps/web/lib/almacen-huerfanas.ts"; if (!/"privado\/rev\/"\];/.test(sinComent(AH)) || !/sacarCopiaRevision\(f!\.uuid, \{ sinFilaViva: dec\.d === "sacar" \}\)/.test(sinComent(AH)) || !/\["almacenHuerfanas", async/.test(sinComent(B))) falla(G, AH, 0, "la copia de revisión de una foto borrada la saca el barrido de huérfanas");
+  const AH = "apps/web/lib/almacen-huerfanas.ts"; if (!/PREFIJOS: readonly string\[\] = \[[^\]]*"privado\/rev\/"[^\]]*\];/.test(sinComent(AH)) || !/sacarCopiaRevision\(f!\.uuid, \{ sinFilaViva: dec\.d === "sacar" \}\)/.test(sinComent(AH)) || !/\["almacenHuerfanas", async/.test(sinComent(B))) falla(G, AH, 0, "la copia de revisión de una foto borrada la saca el barrido de huérfanas");
   // La campana no enseña ni cuenta un aviso vaciado.
   const CA = "apps/web/lib/avisos.ts"; if (!/const VISIBLE_AVISO = `n\.title <> '' and \(/.test(sinComent(CA))) falla(G, CA, 0, "un aviso vaciado al cerrar no se ve ni se cuenta en la campana");
   // (7)

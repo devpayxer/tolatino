@@ -35,7 +35,7 @@ export function loPrivadoDeLaCita({ readFileSync, existsSync, falla, sinComent, 
   pide(cp, CP, 'para: d.rubro === "salud" || d.rubro === "pro" ? "me" : d.para ?? "me",', "«para quién» de una cita de Doctores o Profesionales no sale por otro lado");
   if ((cp.match(/z\.seguro\b/g) ?? []).length !== 1 || (cp.match(/\.last4\b/g) ?? []).length !== 1) falla(G, CP, 0, "el panel lee el seguro de la cita sin pasar por «viva»");
   const pc = una(sinComent(PC));
-  pide(pc, PC, '...(s.ninguno || s.seguro ? [{ k: E2("SEGURO", "INSURANCE")', "sin seguro que enseñar, la fila SEGURO no sale");
+  pide(pc, PC, '...(s.para !== "mascota" && (s.ninguno || s.seguro) ? [{ k: E2("SEGURO", "INSURANCE")', "sin seguro que enseñar, la fila SEGURO no sale");
   pide(pc, PC, '...(s.para ? [{ k: E2("PARA", "FOR")', "sin «para quién», la fila PARA no sale");
   // Quién puede nombrar el seguro de una cita (details.seguro.last4): quien la crea y el panel.
   for (const f of codigo) if (/^apps\/web\/(lib|app)\/.*\.tsx?$/.test(f) && f !== CP && /details->'seguro'->>?'(?:last4|insurer|plan|nombre)'|seguro,(?:last4|insurer|plan|nombre)\}/.test(sinComent(f))) falla(G, f, 0, "lee de quién es el seguro de una cita: de una cita solo se lee si lo aceptaron");
