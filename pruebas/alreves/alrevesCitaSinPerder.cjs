@@ -15,7 +15,7 @@ const casos = [
   [S, "case when z.dicho then now() end", "null", 'no se repite'],
   [S, 'await anotarDeAntes(numero);', '', 'no recoge las canceladas de antes'],
   ['apps/web/lib/barrido.ts', '.barrerDeudas()', '.dicho("")', 'nadie termina'],
-  [CO, 'No devuelvas nada a mano mientras tanto', 'Devuélveselo.', 'devolver a mano'],
+  [CO, '(llave cx-${c.num}). No devuelvas nada a mano mientras tanto', '(llave cx-${c.num}). Devuélveselo.', 'devolver a mano'],
 ];
 for (const [f, a, b, dice] of casos) {
   const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8'); total++;

@@ -15931,7 +15931,7 @@ const guardianes = {
       // cobro de la renta no se hizo mira lo que pasó con el depósito de la intención (nadaDe: soltado · todavía en su tarjeta · ya cobrado · lo suelta otro),
       // en la respuesta de su toque (trasRecoger, noConfirmoCobro) y en los avisos del barrido (negocioTarjeta con lo anotado); nunca «no se cobró nada» a ciegas.
       const fr = cuerpoFn(re, "falloRecoger"), nd = cuerpoFn(re, "nadaDe"), trr = cuerpoFn(re, "trasRecoger"), ncc = cuerpoFn(re, "noConfirmoCobro");
-      if (/no se cobró nada/.test(fr) || !fr.includes("const n = nadaDe(dep);") || !/s\.e === "liberada"/.test(nd) || !/s\.e === "cobrada"/.test(nd) || !/s\.alertada/.test(nd) || !/if \(!s\) return/.test(nd)
+      if (/no se cobró nada/.test(fr) || !fr.includes("const n = nadaDe(dep);") || !/s\.e === "liberada"/.test(nd) || !/if \(s\.e === "cobrada" && s\.sola\) return \{/.test(nd) || !/if \(s\.e === "cobrada"\) return \{/.test(nd) || !/s\.alertada/.test(nd) || !/if \(!s\) return/.test(nd)
         || !/const sd = hold \? await CF\.soltarDepositoDe\(/.test(trr) || !/falloRecoger\(x, a, r\.msg, desdeBarrido \? [^\n]*\$\{n\.es\}[^\n]*: null, dp\);/.test(trr)
         || !/const dep: DepFallo \| undefined = a\.hold \? \{ s: sd, monto: Number\(a\.detalle\.dep \?\? 0\) \} : undefined, n = nadaDe\(dep\);/.test(ncc) || !/\$\{n\.es\}[^\n]*\}, dep\);/.test(ncc)
         || !/case when c\.hold_pi is not null then jsonb_build_object\('fin', c\.hold_end,/.test(cuerpoFn(re, "pedirTarjeta")))

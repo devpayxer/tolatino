@@ -162,6 +162,7 @@ export const refDe = (kind: string, num: string) => kind === "appointment"
   : kind === "night" ? { num, href: `/noche/${num}`, ref: ["night", num] as [string, string] }
   : kind === "tickets" ? { num, href: `/eventos/orden/${num}`, ref: ["tickets", num] as [string, string] }
   : kind === "private_event" ? { num, href: `/privado/${num}`, ref: ["private_event", num] as [string, string] }
+  : kind === "rental" ? { num, href: `/renta/${num}`, ref: ["renta", num] as [string, string] }
   : { num: `#${num}`, href: `/pedido/${num}`, ref: ["order", num] as [string, string] };
 
 /* Cobrar lo retenido de una operación (el negocio aceptó).
@@ -498,7 +499,10 @@ export type ContextoSuelta = {
   // Qué pasa con ella después: nadie la vuelve a intentar (rollback) · el barrido la sigue soltando · el barrido la deja de intentar con la alerta abierta.
   luego?: "nadie" | "sigue" | "deja"; ultimo?: boolean;
 };
-export type Suelta = { e: "liberada" } | { e: "retenida"; alertada: boolean } | { e: "cobrada"; cobrado: number };
+/* S-82 (24 dic) · sola: ese depósito de una renta no se debía y se le devuelve solo al cliente (devolverDepositoDeMas); sin ella, lo revisa el equipo (también
+   si Stripe dijo que no a esa devolución). falta: esa devolución no quedó anotada (la base falló): quien la tomó no la da por cerrada y el barrido la retoma
+   (cobro-fuera › finDeposito, rentas › noVerifico). */
+export type Suelta = { e: "liberada" } | { e: "retenida"; alertada: boolean } | { e: "cobrada"; cobrado: number; sola?: true; falta?: true };
 /* La retención recién creada en una petición, con lo que dirá su alerta si al deshacer la petición Stripe no la suelta: soltarSuelta(r.pi, r). */
 export type Retenida = ContextoSuelta & { pi: string };
 /* Las vueltas de un barrido que la sigue soltando antes de su alerta; y los minutos de gracia de uno que la deja de intentar cuando abre la alerta. */
@@ -539,6 +543,9 @@ export async function soltarSuelta(pi: string, x: ContextoSuelta): Promise<Suelt
   } catch (e) { console.error(`[suelta] ${pi}: no se pudo anotar en el libro: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
   if (cobrado === undefined && !ultimo) return { e: "retenida", alertada: false };
   let alertada = false;
+  // S-82 (24 dic) · El depósito de una renta que no se debía: se le devuelve solo al cliente. La alerta queda como rastro y lo dice.
+  const sola = cobrado !== undefined && cobrado > 0 && (await depositoDeMas(pi, x.pago ?? null).catch((e) => { console.error(`[suelta] ${pi}: no se pudo mirar si se devuelve sola: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return false; }));
+  const mira: Msg = cobrado !== undefined && !sola && (await disputaAbierta(pi)) ? { es: `${CON_DISPUTA.es} Cuando se cierre, mira`, en: `${CON_DISPUTA.en} Once it closes, check` } : { es: "Mira", en: "Check" };
   try {
     const q = (await db().query<{ quien: string | null; neg: string | null }>(
       `select (select nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), '') from users u where u.id = $1::uuid) as quien, (select b.name from businesses b where b.id = $2::text) as neg`,
@@ -551,14 +558,158 @@ export async function soltarSuelta(pi: string, x: ContextoSuelta): Promise<Suelt
     // Sin el monto a mano (0), la retención por su intento, sin cifra (nunca «$0»).
     const ret: Msg = x.monto > 0 ? { es: `la retención ${pi} de ${money(x.monto)}${de.es}`, en: `the ${money(x.monto)} hold ${pi}${de.en}` } : { es: `la retención ${pi}${de.es}`, en: `the hold ${pi}${de.en}` };
     const detalle: Msg = cobrado !== undefined
-      ? { es: `${x.que.es}: se iba a soltar ${ret.es}, pero Stripe ya la había cobrado (${money(cobrado)}).${anotada ? " La base ya la dice cobrada." : ""} Mira en Stripe si ese cobro correspondía y, si no, devuélvelo desde Stripe.`,
-          en: `${x.que.en}: ${ret.en} was going to be released, but Stripe had already charged it (${money(cobrado)}).${anotada ? " The books now show it as charged." : ""} Check in Stripe whether that charge was due and, if not, refund it from Stripe.` }
+      ? { es: `${x.que.es}: se iba a soltar ${ret.es}, pero Stripe ya la había cobrado (${money(cobrado)}).${anotada ? " La base ya la dice cobrada." : ""} ${sola ? SE_DEVUELVE_SOLO.es : `${mira.es} en Stripe si ese cobro correspondía y, si no, devuélvelo desde Stripe.`}`,
+          en: `${x.que.en}: ${ret.en} was going to be released, but Stripe had already charged it (${money(cobrado)}).${anotada ? " The books now show it as charged." : ""} ${sola ? SE_DEVUELVE_SOLO.en : `${mira.en} in Stripe whether that charge was due and, if not, refund it from Stripe.`}` }
       : { es: `${x.que.es}: no se pudo soltar ${ret.es} (Stripe no la soltó o no contestó: ${r.codigo}). ${sigue.es}`,
           en: `${x.que.en}: ${ret.en} could not be released (Stripe did not release it or did not answer: ${r.codigo}). ${sigue.en}` };
-    await (await import("./dinero-alertas")).alertar("hold_stuck", sujeto, { monto: cobrado ?? x.monto, negocio: x.negocio ?? null, ciudad: x.ciudad ?? null, detalle });
+    const nueva = await (await import("./dinero-alertas")).alertar("hold_stuck", sujeto, { monto: cobrado ?? x.monto, negocio: x.negocio ?? null, ciudad: x.ciudad ?? null, detalle });
+    if (!nueva && sola) await anotarQueVuelve(sujeto, cobrado!);
     alertada = true;
   } catch (e) { console.error(`[suelta] ${pi}: la alerta ${sujeto} no se anotó: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
-  return cobrado !== undefined ? { e: "cobrada", cobrado } : { e: "retenida", alertada };
+  if (cobrado === undefined) return { e: "retenida", alertada };
+  if (!sola) return { e: "cobrada", cobrado };
+  const hecha = await devolverDepositoDeMas(pi, cobrado, x.pago ?? null).catch((e) => { console.error(`[suelta] ${pi}: la devolución no quedó anotada: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return "falta" as const; });
+  return { e: "cobrada", cobrado, ...(hecha === "no" ? {} : { sola: true as const }), ...(hecha === "falta" ? { falta: true as const } : {}) };
+}
+
+/* S-82 (24 dic) · Lo que una renta cobró y el cliente no debía se le devuelve solo, entero, una vez, por el motor de las devoluciones (anotarDevolucionPago y
+   ejecutarDevolucionPago: comisión, libro, aviso pay_refund, el reintento con la misma llave y, si Stripe dice que no, su alerta refund_stuck).
+   Vuelve solo, y nada más:
+   - la renta cobrada cuando el apartado ya estaba cancelado o vencido y nadie se la llevó (RENTA_NO_SALIO);
+   - el depósito que al soltarlo ya estaba cobrado: el de un «La recogió» que no se cobró, el de una renta que no salió, o el de una que volvió a tiempo, sin
+     daño ni días tarde (RENTA_SIN_DEUDA);
+   - el día de más cobrado cuando ya la había devuelto así (por «dia»: lo dice el cierre, que no lo aplicó);
+   - la renta que el cliente confirmó con su banco cuando ese cobro ya se había dado por no hecho y sigue sin llevársela (por «tarde»).
+   Con algo que decidir (sigue fuera, llegó tarde, hay un daño, el cobro ya hecho que la renta todavía espera) o con una disputa del banco abierta, no: es del
+   equipo, con su alerta, y lo sigue siendo aunque después cambie (la renta vuelve limpia, la disputa se gana): el barrido no se le adelanta a quien ya lo
+   está mirando (DEL_EQUIPO). Tampoco si alguien ya le devolvió algo de ese cobro. La llave es del cobro (rdv-<cobro>): el flujo, el barrido y otro toque son la
+   misma devolución. Se anota en la MISMA transacción que pone el cobro en el libro; si el proceso se corta después, la termina barrerDevolucionesPago.
+   Guardián rentaDeMasSeDevuelve. Con la base: pruebas/e2e/renta-devuelve.cjs. */
+const RENTA_NO_SALIO = "(r.status in ('cancelled', 'expired') and r.out_at is null)";
+const RENTA_SIN_DEUDA = "(r.status = 'back' and r.late_days = 0 and r.late_cents = 0 and (r.damage_status is null or r.damage_status = 'waived'))";
+const SE_DEVUELVE_SOLO: Msg = { es: "Se le devuelve solo al cliente. No devuelvas nada a mano mientras tanto; si esa devolución falla, abre su propia alerta.",
+  en: "It is refunded to the customer automatically. Do not refund anything by hand meanwhile; if that refund fails, it opens its own alert." };
+/* Con una disputa abierta, la alerta que le deja el cobro al equipo dice que espere a que se cierre. */
+const CON_DISPUTA: Msg = { es: "Tiene una disputa abierta en el banco: no devuelvas nada hasta que se cierre. Si se gana, no se devuelve solo.",
+  en: "There is an open bank dispute: do not refund anything until it closes. If it is won, it is not refunded automatically." };
+const disputaAbierta = async (pi: string) => !!(await qAcceso({ sistema: "cobros" }, `select 1 from disputes di where di.payment_intent = $1::text and di.status in ('needs_response', 'under_review') limit 1`, [pi]).catch(() => null))?.rowCount;
+export const SU_LLAVE = "split_part(d.idem_key, '~fallida-', 1) = 'rdv-' || p.id";
+/* ¿Ese cobro (p) de verdad vuelve? Una devolución en camino o hecha, o la que el equipo dejó resuelta. La que Stripe rechazó no cuenta: no se le dice a nadie
+   que el dinero vuelve solo. */
+export const VUELVE = "exists (select 1 from refunds b where b.payment_id = p.id and (b.status in ('pending', 'done') or b.manual_at is not null or b.outside_at is not null or b.chargeback_at is not null))";
+/* Lo que una alerta (a) ya le dice al equipo, en su texto o en una nota: que se devuelve solo. */
+const YA_LO_DICE = (n: string) => `(position(${n}::text in a.detail->>'es') > 0 or exists (select 1 from money_alert_notes w where w.alert_id = a.id and position(${n}::text in w.note) > 0))`;
+/* Un cobro que ya se le dejó al equipo con su alerta: lo decide él. */
+const DEL_EQUIPO = (n: string) => `(exists (select 1 from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = 'suelta:' || p.stripe_payment_intent and not ${YA_LO_DICE(n)})
+  or exists (select 1 from offsession_charges q join money_alerts a on a.kind = 'offsession_unapplied' and a.subject_id = q.idem_key where q.kind = 'renta' and q.ref_id = r.id::text
+    and (q.stripe_pi = p.stripe_payment_intent or exists (select 1 from payment_actions v where v.pi = p.stripe_payment_intent and v.base_idem = q.idem_key || '-cobro')) and not ${YA_LO_DICE(n)}))`;
+// El depósito retenido para un cobro que no se hizo (o para una renta que no salió), que no está en el libro de la renta.
+const DEPOSITO_DE_MAS = `q.kind = 'renta' and q.purpose = 'recoger' and q.hold_end is distinct from 'booked' and (q.status = 'failed' or ${RENTA_NO_SALIO})`;
+const DE_MAS_SIEMPRE = `((p.kind = 'rental' and ${RENTA_NO_SALIO}) or (p.kind = 'security' and (${RENTA_SIN_DEUDA}
+     or exists (select 1 from offsession_charges q where q.kind = 'renta' and q.ref_id = r.id::text and q.hold_pi = p.stripe_payment_intent and ${DEPOSITO_DE_MAS}))))`;
+const DE_MAS_DIA = `(p.kind = 'rental' and ${RENTA_SIN_DEUDA})`;
+const DE_MAS_TARDE = `(p.kind = 'rental' and (${RENTA_NO_SALIO} or (r.status = 'held' and r.out_at is null)))`;
+const LIBRE_DE_MAS = `p.status = 'captured' and coalesce(p.refunded_cents, 0) = 0 and not exists (select 1 from refunds d where d.payment_id = p.id and (d.status in ('pending', 'done') or ${SU_LLAVE}))
+  and not exists (select 1 from disputes di where (di.payment_id = p.id or di.payment_intent = p.stripe_payment_intent) and di.status <> 'won')`;
+/* La alerta de esa retención ya estaba (se seguía intentando soltar y pedía devolverla a mano si aparecía cobrada): queda en ella que vuelve sola, una vez. */
+async function anotarQueVuelve(sujeto: string, cobrado: number): Promise<void> {
+  const DA = await import("./dinero-alertas");
+  await tx(async (c) => {
+    if ((await c.query(`select 1 from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = $2::text and ${YA_LO_DICE("$1")} for update`, [SE_DEVUELVE_SOLO.es, sujeto])).rowCount) return;
+    await DA.alertarEnTx(c, "hold_stuck", sujeto, { monto: cobrado, detalle: { es: `Stripe ya la había cobrado (${money(cobrado)}). ${SE_DEVUELVE_SOLO.es}`, en: `Stripe had already charged it (${money(cobrado)}). ${SE_DEVUELVE_SOLO.en}` } });
+  });
+}
+/* En la transacción de quien pone el cobro en el libro. Primero el cobro (como todo el motor) y después, en otra consulta, lo que se decide. */
+export async function anotarRentaDeMas(c: PoolClient, pi: string, por: "siempre" | "dia" | "tarde" | "deposito" = "siempre"): Promise<string | null> {
+  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "cobros" });
+  const id = (await c.query<{ id: string }>(`select id::text from payments where stripe_payment_intent = $1::text for update`, [pi])).rows[0]?.id;
+  if (!id) return null;
+  const p = (await c.query<{ amt: number; kind: string }>(`select p.amount_cents as amt, p.kind from payments p join rentals r on r.operation_id = p.operation_id where p.id = $1::bigint and ${LIBRE_DE_MAS}
+      and case $2::text when 'siempre' then ${DE_MAS_SIEMPRE} when 'dia' then ${DE_MAS_DIA} when 'tarde' then ${DE_MAS_TARDE} when 'deposito' then p.kind = 'security' else false end`, [id, por])).rows[0];
+  if (!p) return null;
+  const d = await anotarDevolucionPago(c, { paymentId: id, centavos: p.amt, por: "policy", actorId: null, idem: `rdv-${id}`,
+    motivo: p.kind === "security" ? "El depósito de la renta se cobró en vez de soltarse" : por === "dia" ? "Un día de más cobrado cuando ya la había devuelto" : "La renta se cobró y no se la llevó" });
+  return d.ok ? d.id : null;
+}
+/* ¿Se devuelve solo ese depósito? (pago: su fila en el libro, si la tiene). Lo pregunta soltarSuelta, para que su alerta diga lo que va a pasar. */
+const DEPOSITO_POR_PI = `(q.hold_pi = $1::text or q.idem_key = (select left(v.base_idem, -4) from payment_actions v where v.pi = $1::text and v.kind = 'renta' and v.base_idem like '%-dep'))`;
+const DEPOSITO_LIBRE = `${DEPOSITO_POR_PI} and (${DEPOSITO_DE_MAS} or (q.kind = 'renta' and q.purpose = 'recoger' and q.status = 'pending' and q.sent_at is null and q.hold_pi is null))
+  and not exists (select 1 from disputes di where di.payment_intent = $1::text and di.status <> 'won')`;
+async function depositoDeMas(pi: string, pago: string | null): Promise<boolean> {
+  return !!(pago ? await qAcceso({ sistema: "cobros" }, `select 1 from payments p join rentals r on r.operation_id = p.operation_id where p.id = $1::bigint and ${LIBRE_DE_MAS} and ${DE_MAS_SIEMPRE}`, [pago])
+    : await qAcceso({ sistema: "cobros" }, `select 1 from offsession_charges q join rentals r on r.id = q.ref_id::bigint where ${DEPOSITO_LIBRE}`, [pi])).rowCount;
+}
+/* El depósito cobrado que no se debía: al libro con lo que Stripe cobró, su intención cerrada («alert») y su devolución anotada, todo en una transacción; y se
+   manda. Quien llega segundo (otro barrido, o el mismo si el proceso se cortó antes de cerrar «La recogió») encuentra la fila (una por intento) y la misma
+   devolución: es «vuelve», nunca «falta». «no»: Stripe dijo que no, o ya no tocaba devolverlo solo; lo tiene el equipo. */
+async function devolverDepositoDeMas(pi: string, cobrado: number, pago: string | null): Promise<"vuelve" | "no"> {
+  const t = pago ? null : await pasarela.intento(pi).catch(() => null);
+  const id = await txAcceso({ sistema: "cobros" }, async (c) => {
+    if (!pago) {
+      const q = (await c.query<{ id: string; op: string; suyo: boolean }>(`select q.id::text, q.operation_id::text as op, q.hold_pi is not null as suyo from offsession_charges q join rentals r on r.id = q.ref_id::bigint where ${DEPOSITO_LIBRE} for update of q`, [pi])).rows[0];
+      if (!q) return null;
+      const u = await c.query(`insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, captured_at, simulated, payment_method)
+        select q.operation_id, q.payer_user_id, q.business_id, q.city_id, 'security', (select coalesce(max(z.seq), 0) + 1 from payments z where z.operation_id = q.operation_id and z.kind = 'security'), 'card', $2::text, $3::int, $3::int, 0, 'captured', $4, $5, now(), $6, q.pm
+          from offsession_charges q where q.id = $1::bigint on conflict (stripe_payment_intent) do nothing`, [q.id, pi, cobrado, t?.marca ?? null, t?.ultimos4 ?? null, pi.startsWith("pi_sim_")]);
+      if (q.suyo) await c.query(`update offsession_charges set hold_end = 'alert' where id = $1::bigint and hold_end is null`, [q.id]);
+      if (u.rowCount) await evento(c, q.op, "payment_captured", { es: `El depósito de ${money(cobrado)} salió cobrado en vez de soltarse: se le devuelve solo al cliente`, en: `The ${money(cobrado)} deposit was charged instead of released: it is refunded to the customer automatically` });
+    }
+    return anotarRentaDeMas(c, pi, pago ? "siempre" : "deposito");
+  });
+  if (id) await ejecutarDevolucionPago(id, { nadieMira: true }).catch((e) => console.error(`[devolver] ${pi}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+  return (await qAcceso({ sistema: "cobros" }, `select 1 from payments p where p.stripe_payment_intent = $1::text and ${VUELVE}`, [pi])).rowCount ? "vuelve" : "no";
+}
+/* La devolución de un cobro de más de una renta (la renta o el día), con lo que hace falta para el aviso al negocio. */
+type DeMas = { dev: string; vuelve: boolean; que: string; amt: number; biz: string; numero: string; n: Msg; cliente: string | null };
+const rentaDeMasDe = async (intencion: string) => (await qAcceso<DeMas>({ sistema: "cobros" },
+  `select d.id::text as dev, ${VUELVE} as vuelve, coalesce(q.detail->>'que', 'recoger') as que, p.amount_cents as amt, r.business_id as biz, o.number as numero, r.item_name as n, nullif(u.first_name, '') as cliente
+     from offsession_charges q join payments p on p.operation_id = q.operation_id and p.kind = 'rental'
+       and (p.stripe_payment_intent = q.stripe_pi or exists (select 1 from payment_actions v where v.pi = p.stripe_payment_intent and v.base_idem = q.idem_key || '-cobro'))
+     join refunds d on d.payment_id = p.id and ${SU_LLAVE} join rentals r on r.operation_id = p.operation_id join operations o on o.id = p.operation_id join users u on u.id = p.user_id
+    where q.id = $1::bigint and q.kind = 'renta' order by d.id desc limit 1`, [intencion])).rows[0] ?? null;
+/* Qué se le dice al equipo de lo cobrado por esta intención (la alerta de cobro-fuera › alertaSinAplicar): que se devuelve solo, o que lo decide él (con una
+   disputa abierta, cuándo). */
+const DECIDE: Msg = { es: "Decide si se devuelve.", en: "Decide whether to refund it." };
+export async function rentaDeMasDicho(intencion: string): Promise<Msg> {
+  if ((await rentaDeMasDe(intencion))?.vuelve) return SE_DEVUELVE_SOLO;
+  const pi = (await qAcceso<{ pi: string | null }>({ sistema: "cobros" }, `select stripe_pi as pi from offsession_charges where id = $1::bigint`, [intencion])).rows[0]?.pi;
+  return pi && (await disputaAbierta(pi)) ? { es: `${CON_DISPUTA.es} ${DECIDE.es}`, en: `${CON_DISPUTA.en} ${DECIDE.en}` } : DECIDE;
+}
+/* Después de la transacción: se manda a Stripe y el negocio sabe que ese cobro no es suyo, una vez (el cliente, con pay_refund cuando queda hecha). «vuelve»:
+   se le devuelve solo. «no»: Stripe dijo que no; a nadie se le dice que vuelve, lo revisa To'Latino (y si el negocio ya había leído que volvía, se le corrige,
+   una vez). null: no se devuelve solo, lo decide el equipo. */
+export type FinDeMas = "vuelve" | "no" | null;
+export async function terminarRentaDeMas(intencion: string): Promise<FinDeMas> {
+  const x0 = await rentaDeMasDe(intencion);
+  if (!x0) return null;
+  await ejecutarDevolucionPago(x0.dev, { nadieMira: true }).catch((e) => console.error(`[devolver] renta ${x0.numero}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+  const x = (await rentaDeMasDe(intencion)) ?? x0, llave = `renta_de_mas${x.vuelve ? "" : "_no"}:${x.dev}`;
+  const que: Msg = !x.vuelve ? (x.que === "dia" ? { es: `el día de más de ${money(x.amt)} se cobró cuando ya la había devuelto · la devolución al cliente no salió: la revisa To'Latino`, en: `the extra day of ${money(x.amt)} was charged after they returned it · the refund to the customer did not go through: To'Latino is reviewing it` }
+    : { es: `la renta de ${money(x.amt)} se cobró sin que se la llevara · la devolución al cliente no salió: la revisa To'Latino. No la entregues con ese cobro`, en: `the ${money(x.amt)} rent was charged but they did not take it · the refund to the customer did not go through: To'Latino is reviewing it. Do not hand it over with that charge` })
+    : x.que === "dia" ? { es: `el día de más de ${money(x.amt)} se cobró cuando ya la había devuelto · se le devuelve solo: ese día no se te paga`, en: `the extra day of ${money(x.amt)} was charged after they returned it · it is refunded to them automatically: you are not paid for that day` }
+    : { es: `la renta de ${money(x.amt)} se cobró sin que se la llevara · se le devuelve sola: no se te paga y no la entregues con ese cobro`, en: `the ${money(x.amt)} rent was charged but they did not take it · it is refunded to them automatically: you are not paid, so do not hand it over with that charge` };
+  const quedo = await (await import("./avisos")).avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que, articulo: x.n }, { href: `/panel/${x.biz}/hoy?det=renta:${x.numero}`, ref: ["renta", x.numero], unaVez: llave }).catch(() => false);
+  if (quedo) await db().query(`insert into notif_once (key) values ($1::text) on conflict do nothing`, [llave]);
+  return x.vuelve ? "vuelve" : "no";
+}
+/* El barrido (rentas › barrerRentas): lo cobrado de más que quedó sin devolución porque el proceso se cortó, y el aviso al negocio que no salió (o que
+   hay que corregir: Stripe rechazó la devolución después). Con otra devolución de ese cobro, de quien sea, no se toca; lo que ya se le dejó al equipo con su
+   alerta, tampoco. */
+export async function repararRentasDeMas(f: { negocio?: string; numero?: string } = {}): Promise<void> {
+  const B = new (await import("./barrido-uno")).Fallos("rentasDeMas"), A = [f.negocio ?? null, f.numero ?? null];
+  const L = (await qAcceso<{ pi: string }>({ sistema: "cobros" }, `select p.stripe_payment_intent as pi from payments p join rentals r on r.operation_id = p.operation_id join operations o on o.id = p.operation_id
+      where p.kind in ('rental', 'security') and p.captured_at between now() - interval '40 days' and now() - interval '5 minutes' and greatest(p.captured_at, r.back_at) between now() - interval '10 days' and now() - interval '5 minutes'
+        and ($1::text is null or p.business_id = $1) and ($2::text is null or o.number = $2) and ${LIBRE_DE_MAS} and ${DE_MAS_SIEMPRE} and not ${DEL_EQUIPO("$3")} order by p.captured_at limit 50`, [...A, SE_DEVUELVE_SOLO.es])).rows;
+  await B.cada(L, (x) => x.pi, async (x) => { const id = await txAcceso({ sistema: "cobros" }, (c) => anotarRentaDeMas(c, x.pi)); if (id) await ejecutarDevolucionPago(id, { barrido: true }); });
+  const N = (await qAcceso<{ id: string }>({ sistema: "cobros" }, `select q.id::text from payments p join operations o on o.id = p.operation_id join refunds d on d.payment_id = p.id and ${SU_LLAVE}
+       join offsession_charges q on q.kind = 'renta' and q.ref_id = (select r.id::text from rentals r where r.operation_id = p.operation_id)
+         and (q.stripe_pi = p.stripe_payment_intent or exists (select 1 from payment_actions v where v.pi = p.stripe_payment_intent and v.base_idem = q.idem_key || '-cobro'))
+      where p.kind = 'rental' and p.captured_at > now() - interval '10 days' and d.created_at between now() - interval '1 day' and now() - interval '2 minutes' and ($1::text is null or p.business_id = $1) and ($2::text is null or o.number = $2)
+        and not exists (select 1 from notif_once k where k.key = case when ${VUELVE} then 'renta_de_mas:' else 'renta_de_mas_no:' end || d.id) order by d.id limit 50`, A)).rows;
+  await B.cada(N, (x) => `cobro ${x.id}`, async (x) => { const CF = await import("./cobro-fuera"), a = await CF.intencion(x.id);
+    if (a) await CF.alertaSinAplicar(a, { es: "la renta ya no esperaba ese cobro.", en: "the rental no longer expected that charge." });
+    await terminarRentaDeMas(x.id); });
+  B.fin();
 }
 
 /* 9dd-10 · Soltar la retención de una verificación del banco (3-D Secure, payment_actions) que ya no se va a usar, y anotarlo: por soltarSuelta (si Stripe no la
@@ -1080,7 +1231,8 @@ export async function cerrarDevolucionPago(id: string, stripeId: string | null, 
     const l = await devueltoDelLibro(c, u.pid);
     const p = (await c.query<{ uid: string; num: string; kind: string; brand: string | null; l4: string | null }>(
       `select p.user_id::text as uid, o.number as num, o.kind, p.card_brand as brand, p.card_last4 as l4 from payments p join operations o on o.id = p.operation_id where p.id = $1::bigint`, [u.pid])).rows[0]!;
-    await c.query(`update operations set pay_status = $2 where id = $1::bigint`, [l.op, l.st]);
+    // S-82 (24 dic) · Una renta con otro cobro vivo (la que sí se llevó, o su depósito) dice el de ese: no pasa a «devuelta» porque volvió uno que no se debía.
+    await c.query(`update operations o set pay_status = coalesce(case when o.kind = 'rental' then (select max(z.status) from payments z where z.operation_id = o.id and z.status in ('held', 'captured')) end, $2::text) where o.id = $1::bigint`, [l.op, l.st]);
     await evento(c, l.op, "refunded", { es: `Devolución de ${money(u.amt)}`, en: `Refund of ${money(u.amt)}` });
     return { ...p, amt: u.amt, caso, otra: u.otra, op: l.op, conserva: u.conserva };
   });

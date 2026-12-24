@@ -412,6 +412,8 @@ const casos = [
   ['tresDSecureEnTodos', RE, 'en: `did not confirm the rent charge with their bank · ${n.en}` }, dep);', 'en: `did not confirm the rent charge with their bank · ${n.en}` });'],
   // … nadaDe sin la retención que Stripe ya había cobrado
   ['tresDSecureEnTodos', RE, '  if (s.e === "cobrada") return {', '  if (s.e === "cobrada_no") return {'],
+  // … ni con la que se devuelve sola (S-82)
+  ['tresDSecureEnTodos', RE, '  if (s.e === "cobrada" && s.sola) return {', '  if (s.e === "cobrada_no" && s.sola) return {'],
   // … el aviso del barrido sin lo anotado del depósito
   ['tresDSecureEnTodos', RE, "case when c.hold_pi is not null then jsonb_build_object('fin', c.hold_end,", "case when false then jsonb_build_object('fin', c.hold_end,"],
   // 29 nov (LAUNCH 9q «Cobros fuera de sesión 0243: lo que dejó la revisión de Fable», 0245) · Como estaba: la verificación de quien no está se le pregunta a

@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db, tx } from "./db";
-import { HORAS_LLAVE_STRIPE as HORAS_LLAVE, soltarSuelta, SUELTA_ESPERA_MIN, type ContextoSuelta, type Suelta } from "./cobros";
+import { HORAS_LLAVE_STRIPE as HORAS_LLAVE, rentaDeMasDicho, soltarSuelta, SUELTA_ESPERA_MIN, type ContextoSuelta, type Suelta } from "./cobros";
 import { pasarela } from "./pagos/pasarela";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 
@@ -496,6 +496,7 @@ export async function soltarDepositoDe(id: string, pi: string, x: ContextoSuelta
 }
 /* Lo que pasó con el depósito, una vez: soltado, o con su alerta suelta:<pi> (la abre soltarSuelta). Sin una ni otra queda sin anotar: el barrido lo retoma. */
 async function finDeposito(id: string, s: Suelta) {
+  if (s.e === "cobrada" && s.falta) return; // S-82 · se devuelve solo y su devolución no quedó anotada: sin cerrar, el barrido la retoma pasada la gracia.
   if (s.e === "liberada") await db().query(`update offsession_charges set hold_end = 'released' where id = $1::bigint and hold_end is null`, [id]);
   else await db().query(`update offsession_charges c set hold_end = 'alert' where c.id = $1::bigint and c.hold_end is null
                            and exists (select 1 from money_alerts m where m.kind = 'hold_stuck' and m.subject_id = 'suelta:' || c.hold_pi)`, [id]);
@@ -578,10 +579,13 @@ export async function noAplica(a: Intencion, porque: string, detalle: Bi, alHace
   if (r.ok && !r.ya) await alertaSinAplicar(a, detalle);
   return r.ok;
 }
+/* S-82 (24 dic) · Lo de una renta que el cliente no debía se le devuelve solo (cobros › anotarRentaDeMas, en la transacción que lo puso en el libro): la alerta
+   queda como rastro y lo dice; lo demás lo decide el equipo. */
 export async function alertaSinAplicar(a: Intencion, detalle: Bi) {
+  const solo = a.kind === "renta" ? await rentaDeMasDicho(a.id).catch(() => null) : null;
   await (await import("./dinero-alertas")).alertar("offsession_unapplied", a.idem, { monto: a.monto, negocio: a.negocio, ciudad: a.ciudad, detalle: {
-    es: `Se cobró ${QUE[a.kind].es} (${money(a.monto)}) cuando ya no aplicaba: ${detalle.es} No se aplicó. Decide si se devuelve.`,
-    en: `${QUE[a.kind].en[0]!.toUpperCase()}${QUE[a.kind].en.slice(1)} was charged (${money(a.monto)}) when it no longer applied: ${detalle.en} It was not applied. Decide whether to refund it.` } }).catch(() => undefined);
+    es: `Se cobró ${QUE[a.kind].es} (${money(a.monto)}) cuando ya no aplicaba: ${detalle.es} No se aplicó. ${solo?.es ?? "Decide si se devuelve."}`,
+    en: `${QUE[a.kind].en[0]!.toUpperCase()}${QUE[a.kind].en.slice(1)} was charged (${money(a.monto)}) when it no longer applied: ${detalle.en} It was not applied. ${solo?.en ?? "Decide whether to refund it."}` } }).catch(() => undefined);
 }
 /* 29 nov (LAUNCH 9q, revisión de 0243 (3)) · Con una verificación del banco viva no hay alerta: quien paga todavía puede confirmarla (no es «Stripe no
    contesta»); al vencer, su flujo la cierra y, si algo queda en camino, la consulta vuelve a mirarla y alerta entonces. */
