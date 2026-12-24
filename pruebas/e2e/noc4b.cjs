@@ -11,6 +11,8 @@ const barrer = () => execSync(`curl -s -X POST -H 'x-barrido-token: ${ENT.TOK}' 
 (async () => {
   sql(`update noche_settings set cover_cents = 1000, after_min = 660, after_cents = 1500, cover_by_dow = '{}', min_age = 21, list_on = true, list_until_min = 660, music = '{m:bachata,m:salsa,m:tipico,m:mixto}', music_note = '{\"es\":\"Bachata y merengue · DJ Kelvin\",\"en\":\"Bachata and merengue · DJ Kelvin\"}'::jsonb, dress = '{\"es\":\"Sin gorra ni chancletas\",\"en\":\"No caps or flip-flops\"}'::jsonb, kind_override = null, derived_night = null, line_min = 20, line_at = date_trunc('day', now() - interval '7 days') + interval '23 hours 30 minutes' where business_id = '${NEG}'`);
   sql(`update items set price_cents = 1000 where business_id = '${NEG}' and svc_kind = 'cover'`);
+  // S-36 · Una licencia de licor vale solo con su ficha del PLCB verificada y vigente: la de la semilla no la trae, y la página no la enseña hasta que la tiene.
+  sql(`set session_replication_role = replica; insert into alcohol_licenses (license_id, business_id, city_id, type_key, expires_on, verified_at, verified_by, verified_how) select l.id, l.business_id, l.city_id, 'R', current_date + 300, now(), (select id from users where phone = '+15705550199'), 'registro_plcb' from licenses l where l.business_id = '${NEG}' and l.kind = 'pa_plcb' and l.status = 'valid' on conflict (license_id) do update set expires_on = excluded.expires_on, verified_at = excluded.verified_at, verified_by = excluded.verified_by, verified_how = excluded.verified_how`);
   barrer();
   const b = await chromium.launch(); const err = [];
   const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })).newPage(); p.on('pageerror', (e) => err.push(e.message));

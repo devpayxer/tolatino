@@ -387,7 +387,7 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     const U = await persona('Nueva'), PA = await casa(U, 'PA'), pedir = (l, o = {}) => pedirDe(l, { u: U, ...o });
     console.log('29 · Lo retenido de un pedido que ya no va se suelta solo');
     await ayer();
-    const EN = cargarApp('apps/web/lib/encargos.ts', S), sueltaBien = P.liberar, viejo = (id) => q(`update operations set updated_at = now() - interval '5 minutes' where id = $1::bigint`, [id]);
+    const EN = cargarApp('apps/web/lib/encargos.ts', S), sueltaBien = P.liberar, viejo = async (id) => { await q(`update operations set updated_at = now() - interval '5 minutes' where id = $1::bigint`, [id]); await q(`update refund_dues set next_at = now() where operation_id = $1::bigint`, [id]); }; // S-82: lo que no se soltó se reintenta a la hora
     const barre = async () => EN.barrerMayoreoSinSoltar?.();
     const q29 = await quedan(COLA), a29 = (await pedir([cola(10)])).numero, b29 = (await pedir([cola(6)])).numero, c29 = (await pedir([cola(6)])).numero, [oa, ob, oc] = [await op(a29), await op(b29), await op(c29)];
     P.liberar = async () => ({ ok: false, codigo: 'red' });
@@ -416,7 +416,7 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     await q(`update businesses set status = 'active' where id = $1`, [B]);
     const det30 = await q1(`select status, cancelled_by as por, cancel_reason as motivo, details->'cxEq'->>'m' as m from operations where id = $1::bigint`, [oa30.id]);
     ok(rs.every((x) => x.ok) && det30.status === 'cancelled' && det30.por === 'admin' && det30.motivo === 'negocio_no_puede' && det30.m === 'negocio_no_puede', 'con el mayorista suspendido: cancelado por el equipo, con su motivo (dos toques a la vez)', { rs, det30 });
-    ok(pa30.dev === pa30.monto && refs30.length === 1 && refs30[0].k === `ccx-${oa30.id}` && (await quedan(COLA)) === q30, 'vuelve todo, una vez, con la llave del motor, y vuelven las cajas', { pa30, refs30 });
+    ok(pa30.dev === pa30.monto && refs30.length === 1 && refs30[0].k.startsWith(`ccx-${oa30.id}-p`) && (await quedan(COLA)) === q30, 'vuelve todo, una vez, con la llave del motor, y vuelven las cajas', { pa30, refs30 });
     ok(auditado.length === nA + 1 && auditado.at(-1).action === 'pedido.cancelar_equipo' && ['cx_equipo', 'biz_cx_equipo'].every((t) => avisados.slice(nAv).some(([k, v]) => k === t && v.num === a30)), 'queda en la auditoría una vez, y lo saben el cliente y el negocio');
     const b30 = await pedir([cola(10)], { modo: 'delivery', dir: PA, envio: 1500 }), ob30 = b30.ok ? await op(b30.numero) : null;
     if (b30.ok) { for (const p of ['aceptar', 'armar', 'listo']) await M.pasoMayoreo(B, b30.numero, p, DUENA);

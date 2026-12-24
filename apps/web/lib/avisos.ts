@@ -1,6 +1,7 @@
 import "server-only";
 import { qAcceso } from "./acceso-db";
 import { db } from "./db";
+import { AVISO_CERRADO, TEXTO_CERRADO } from "./solicitud-cerrada";
 import { avisoDe } from "./delicado";
 import { MODO_SMS } from "./entorno";
 import { canales, destino, encolar, estadoPushSql } from "./push/cola";
@@ -70,7 +71,7 @@ export async function avisar(userId: string, tpl: string, v: Vars, o: { deNegoci
   try {
     tpl = await avisoDe(tpl, o.deNegocio);
     const r = (await db().query<{ grp: string; pref: string | null; sms: boolean; sms_mode: string; push: boolean; enlace: boolean; title: { es: string; en: string }; body: { es: string; en: string }; lang: string; phone: string; prefs: Record<string, boolean>; city: string | null; tz: string; silencio: boolean; pn: number }>(
-      `select tp.grp, tp.pref, tp.sms, tp.sms_mode, tp.push, tp.sms_enlace as enlace, tp.title, case when $4 then coalesce(tp.body_plazo, tp.body) else tp.body end as body, u.lang, case when u.status <> 'deleted' then u.phone end as phone, u.notif_prefs as prefs, u.home_city_id as city, coalesce(c.timezone, 'America/New_York') as tz,
+      `select tp.grp, tp.pref, tp.sms, tp.sms_mode, tp.push, tp.sms_enlace as enlace, tp.title, case when $4 then coalesce(tp.body_plazo, tp.body) else tp.body end as body, u.lang, u.phone, u.notif_prefs as prefs, u.home_city_id as city, coalesce(c.timezone, 'America/New_York') as tz,
               extract(hour from now() at time zone coalesce(c.timezone, 'America/New_York')) not between 7 and 21 as silencio,
               (select count(*)::int from push_tokens t where ${destino("u.id", "tp.app", "$3::text[]")}) as pn
          from notif_templates tp, users u left join cities c on c.id = u.home_city_id where tp.key = $1 and u.id = $2`, [tpl, userId, await canales(), v.vence != null])).rows[0];
@@ -131,7 +132,7 @@ export async function avisar(userId: string, tpl: string, v: Vars, o: { deNegoci
 export async function smsRespaldo(nid: string): Promise<string | null> {
   try {
     const r = (await db().query<{ to: string | null; body: string; st: string; tpl: string; city: string | null; href: string | null; enlace: boolean }>(
-      `update notifications n set sms_status = case when not aviso_vive(n.member_id, n.tpl) then 'apagado' when tp.grp <> 'crit' and n.tpl not in ('biz_req', 'biz_tarde') and coalesce(u.notif_prefs->>'quiet', '') <> 'false'
+      `update notifications n set sms_status = case when ${AVISO_CERRADO("n")} then 'apagado' when not aviso_vive(n.member_id, n.tpl) then 'apagado' when tp.grp <> 'crit' and n.tpl not in ('biz_req', 'biz_tarde') and coalesce(u.notif_prefs->>'quiet', '') <> 'false'
                                                      and extract(hour from now() at time zone coalesce(c.timezone, 'America/New_York')) not between 7 and 21 then 'silencio'
                                                      when $2 then 'pruebas' else 'pendiente' end
          from notif_templates tp, users u left join cities c on c.id = u.home_city_id
@@ -385,7 +386,7 @@ export const AVISO_SUYO = `(n.member_id is null or aviso_vive(n.member_id, n.tpl
 export async function misAvisos(userId: string, antes: string | null) {
   const cur = antes && /^\d{1,18}$/.test(antes) ? antes : null;
   const L = (await db().query<{ id: string; tpl: string; title: string; body: string; href: string | null; at: string; leido: boolean }>(
-    `select id::text, tpl, title, body, href, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, read_at is not null as leido
+    `select id::text, tpl, title, case when ${AVISO_CERRADO("n")} then (select ${TEXTO_CERRADO("n", "ux")} from users ux where ux.id = n.user_id) else body end as body, href, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, read_at is not null as leido
        from notifications n where n.user_id = $1 and not n.held_digest and n.merged_into is null and ($2::bigint is null or n.id < $2::bigint) and ${AVISO_SUYO} and ${VISIBLE_AVISO} and ${SIN_BLOQUEO_GRUPO} and ${SIN_BLOQUEO_AVISO}
       order by n.id desc limit 31`, [userId, cur])).rows;
   return { filas: L.slice(0, 30), sig: L.length > 30 ? L[29]!.id : null };

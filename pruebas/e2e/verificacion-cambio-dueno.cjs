@@ -81,6 +81,7 @@ const hoja = (p) => p.locator('[data-pantalla="PAGO-3DS"]');
       await confirmar(C.p); await C.p.waitForURL(/\/cita\/C-\d+$/, { timeout: 25000 });
       const cs = await citas(C.u); ok(cs.length === 1 && cs[0].st === 'held' && cs[0].cta === a2 && cs[0].pi === L[1].pi, 'confirma y queda UN depósito retenido, en la cuenta del dueño nuevo');
     }
+    ok(frenados === 2, `los dos negocios ya cobran por la app: el cambio de dueño se frena las dos veces (${frenados})`);
     ok(errores.length === 0, 'sin errores en las pantallas' + errores.join(' · '));
     console.log(`\n${n} comprobaciones en verde`);
   } finally { await br.close(); await db.end().catch(() => undefined); }

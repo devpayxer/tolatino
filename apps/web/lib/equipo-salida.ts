@@ -106,7 +106,7 @@ export async function soltarLoSuyo(negocio: string, miembro: string, actor: stri
   });
 }
 
-/* 24 dic (Belleza, pieza A) · Quitar a alguien del equipo en dos tiempos. Al tocar «Quitar» deja de recibir citas y pierde su acceso al panel (empezarSalida, dentro de la puerta guardarMirando).
+/* 24 dic (Belleza, pieza A) · Quitar a alguien del equipo en dos tiempos. Al tocar «Quitar» deja de recibir citas, pierde su acceso al panel y ya no sale en la página (leaving; empezarSalida, dentro de la puerta guardarMirando).
    La baja completa (terminarSalidas) llega cuando no le queda ninguna cita viva: en el momento, si no tenía; si no, al decidir la última, y el barrido la revisa. */
 export async function empezarSalida(c: PoolClient, miembro: string, yo: string): Promise<void> {
   await c.query(`update business_members set takes_bookings = false, panel_access = '{}', leaving = jsonb_build_object('at', now(), 'by', $2::text), updated_at = now() where id = $1::uuid and status = 'active'`, [miembro, yo]);

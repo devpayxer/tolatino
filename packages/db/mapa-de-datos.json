@@ -396,7 +396,7 @@
     "gateway_reviews": { "equipo": ["staff_id"] },
     "gateway_refunds": { "equipo": ["manual_by"] },
     "sponsorship_refunds": { "equipo": ["manual_by"] },
-    "request_targets": { "equipo": ["answered_by"] },
+    "request_targets": { "equipo": ["answered_by", "fell_forgiven_by"] },
     "reservation_blocks": { "equipo": ["created_by"] },
     "retail_settings": { "equipo": ["updated_by"] },
     "item_encargo": { "equipo": ["updated_by"] },

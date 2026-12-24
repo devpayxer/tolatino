@@ -87,7 +87,8 @@ const app = (f) => cargarApp(`apps/web/lib/${f}.ts`);
 
   if (va('noentrega')) { const NE = app('encargo-no-entregado');
     const manda = async (x) => { const v = await NE.vistaNoEntrega(x.op, BIZ); return NE.noEntregado({ negocio: BIZ, numero: x.num, userId: DUENO, motivo: 'enc_no_llevado', visto: v?.negocio }); };
-    await ordenes('Salió y no se entregó', () => nace({ kind: 'order', stage: 'on_the_way', mode: 'delivery' }), async (x) => { const r = await manda(x); if (r.ok || !/en camino/.test(r.msg.es)) ok(false, `con una en camino dice que espere: ${JSON.stringify(r)}`); }, manda); }
+    await ordenes('Salió y no se entregó', () => nace({ kind: 'order', stage: 'on_the_way', mode: 'delivery' }), async (x) => { const r = await manda(x); // S-82 · si Stripe todavía no contó la que va, el pedido se cierra y el resto queda como deuda; si ya la contó y no está cerrada, espera.
+        if (r.ok ? r.devolucion.e !== 'en_camino' : !/en camino/.test(r.msg.es)) ok(false, `con una en camino lo dice: ${JSON.stringify(r)}`); }, async (x) => { if (sql(`select status from operations where id = ${x.op}`) !== 'cancelled') await manda(x); await deudas(x); }); }
 
   if (va('ayuda')) { console.log('Lo que ven la persona, el negocio y el equipo'); const AY = app('ayuda-cita'), SP = app('soporte-equipo');
     const x = nace({ st: 'done', detalle: 'done' }); sql(`set session_replication_role = replica; update operations set done_at = now() where id = ${x.op}`);

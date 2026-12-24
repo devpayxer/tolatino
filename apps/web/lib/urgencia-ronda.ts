@@ -23,14 +23,35 @@ export async function urgenciaConCita(c: Q, userId: string, rubro: string): Prom
    solo. `b`: la expresión del id del negocio (texto SQL fijo). */
 export const SIN_SOLTAR_DE_MAS = (b: string) => `(${cfgSql("em_suelta_n")} = 0 or (select count(*) from request_targets fx where fx.business_id = ${b} and fx.fell_at > now() - interval '24 hours' and fx.fell_why in ('cancelled', 'late') and fx.fell_forgiven_at is null) < ${cfgSql("em_suelta_n")})`;
 
-/* Pone a cada candidato en «enviada». Quien ya la dejó (fell_at) no la recibe nunca más, aunque venga en la lista; quien contestó «no» tampoco. Devuelve a quiénes salió. */
-export async function ponerRonda(c: Q, reqId: string, L: { id: string; item: string }[]): Promise<string[]> {
+/* ── El precio de salida que la persona vio es lo más que puede pagar sin decir que sí otra vez (0770) ── Como Uber (enseña el precio y, si cambió, pide confirmar) y como HONK y Urgent.ly
+   (cierran el precio antes de mandar la grúa). Cada destino guarda el precio del servidor al salir (precio_visto_cents); la visita nace con el menor entre ese y el de hoy. Lo que manda la
+   pantalla (`visto`) solo sirve para parar y preguntar: nunca es el precio de nada. Una pantalla vieja no lo manda: se guarda el precio del momento. Guardián salidaQueVio. */
+export type VistoEm = { lo: number; hi: number };
+/* Lo que se enseña al parar: cuántos pueden ir, entre qué precios y lo más que había visto. Nunca nombres ni ids. */
+export type PrecioCambio = { n: number; lo: number; hi: number; antes: number | null };
+const CENTAVOS = (x: unknown): x is number => typeof x === "number" && Number.isInteger(x) && x >= 0 && x <= 2_000_000_000;
+export const vistoEm = (x: unknown): VistoEm | null => {
+  const v = x && typeof x === "object" ? (x as Partial<VistoEm>) : null;
+  return v && CENTAVOS(v.lo) && CENTAVOS(v.hi) && v.lo <= v.hi ? { lo: v.lo, hi: v.hi } : null;
+};
+/* null: nadie pide más de lo que ya vio. Si no, el rango de ahora, para enseñarlo y preguntar. */
+export function subioEm(L: { salida: number }[], techo: number | null): PrecioCambio | null {
+  const P = L.map((x) => x.salida), hi = Math.max(...P);
+  return techo != null && hi <= techo ? null : { n: P.length, lo: Math.min(...P), hi, antes: techo };
+}
+/* Lo más que la persona ha visto en esa solicitud; null en una pedida antes de guardarlo. */
+export const techoEm = async (c: Q, reqId: string) => (await c.query<{ m: number | null }>(`select max(precio_visto_cents) as m from request_targets where request_id = $1::bigint`, [reqId])).rows[0]!.m;
+/* El precio con el que nace la visita: el que vio o, si el negocio lo bajó, el de hoy. Con «t» = request_targets, «i» = items. */
+export const SALIDA_EM = `coalesce(least(t.precio_visto_cents, nullif(i.price_cents, 0)), 0)`;
+
+/* Pone a cada candidato en «enviada», con el precio del servidor en este momento. Quien ya la dejó (fell_at) no la recibe nunca más, aunque venga en la lista; quien contestó «no» tampoco. Devuelve a quiénes salió. */
+export async function ponerRonda(c: Q, reqId: string, L: { id: string; item: string; salida: number }[]): Promise<string[]> {
   let k = (await c.query<{ n: number }>(`select count(*)::int as n from request_targets where request_id = $1::bigint`, [reqId])).rows[0]!.n;
   const B: string[] = [];
   for (const x of L) {
-    const u = await c.query(`update request_targets set status = 'sent', notified_at = now(), item_id = $3::bigint where request_id = $1::bigint and business_id = $2 and status in ('expired', 'lost') and fell_at is null`, [reqId, x.id, x.item]);
+    const u = await c.query(`update request_targets set status = 'sent', notified_at = now(), item_id = $3::bigint, precio_visto_cents = $4::int where request_id = $1::bigint and business_id = $2 and status in ('expired', 'lost') and fell_at is null`, [reqId, x.id, x.item, x.salida]);
     if (!u.rowCount) {
-      const n = await c.query(`insert into request_targets (request_id, business_id, item_id, sort) select $1::bigint, $2, $3::bigint, $4 where not exists (select 1 from request_targets where request_id = $1::bigint and business_id = $2)`, [reqId, x.id, x.item, k++]);
+      const n = await c.query(`insert into request_targets (request_id, business_id, item_id, sort, precio_visto_cents) select $1::bigint, $2, $3::bigint, $4, $5::int where not exists (select 1 from request_targets where request_id = $1::bigint and business_id = $2)`, [reqId, x.id, x.item, k++, x.salida]);
       if (!n.rowCount) continue;
     }
     B.push(x.id);

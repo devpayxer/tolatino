@@ -66,7 +66,8 @@
    "tarjeta-fila",
    "urgencia-otra",
    "ver-como-tapado",
-   "vi-auto-ask"
+   "vi-auto-ask",
+   "visita-sin-cargo"
   ],
   [
    "fi1a-equipo",
@@ -130,7 +131,8 @@
    "s46-vacante-boton",
    "sqlsq2-insc",
    "urgencia-ui",
-   "zona-al-elegir"
+   "zona-al-elegir",
+   "importe-tope"
   ],
   [
    "fi1a-politica",
@@ -200,6 +202,7 @@
    "renta-devuelve",
    "rsvadmin",
    "s41-anuncio-vivienda",
+   "salidas-tienda",
    "sqlsq2-novedades",
    "sub-formatos",
    "taller-progreso",
@@ -207,7 +210,8 @@
    "veh-mios",
    "video-oculto",
    "visita-cambiar",
-   "vivo-cierre"
+   "vivo-cierre",
+   "cita-cuenta"
   ],
   [
    "c2a-cotizar",
@@ -274,7 +278,8 @@
    "tarifa-citas",
    "una-retencion-por-pago",
    "urgencia-llego",
-   "veh-mios-ui"
+   "veh-mios-ui",
+   "solicitud-cerrada-ui"
   ],
   [
    "fi1a-cancelar",
@@ -410,7 +415,8 @@
    "tapar-formas",
    "tarAK",
    "vivo-regla",
-   "zona-una-regla"
+   "zona-una-regla",
+   "urgencia-precio"
   ],
   [
    "fi1a-visto",
@@ -478,6 +484,7 @@
    "tarjeta-hoja",
    "tie0-tienda",
    "traspaso-regla",
+   "tu-dinero-cita",
    "vi-auto-pantalla",
    "ya-es-hora"
   ],
@@ -544,7 +551,8 @@
    "sello-lecturas",
    "veh-recordatorios",
    "vi-auto-dom-ui",
-   "visita-minimo"
+   "visita-minimo",
+   "solicitud-cerrada"
   ],
   [
    "admin1i",
@@ -691,7 +699,8 @@
    "urgencia-carreras",
    "veh-recordatorios-ui",
    "video-retenido",
-   "vivo-motores"
+   "vivo-motores",
+   "urgencia-precio-ui"
   ],
   [
    "cuenta2h",
@@ -805,6 +814,7 @@
    "cuenta-suspendida",
    "deposito-estado",
    "devolver-con-disputa-ui",
+   "domicilio-sin-punto",
    "entrar-sin-senal",
    "fe-respuestas",
    "foto-puesta",
@@ -816,7 +826,6 @@
    "pednull",
    "plantilla-producto",
    "prd2-comida-ui",
-   "purga-devolucion",
    "resena-respuesta-aviso",
    "rsvpanel",
    "s46-negocio",
@@ -1360,6 +1369,7 @@
   "direccion-pedido": 60,
   "dlvsrv": 4,
   "doc-precios": 60,
+  "domicilio-sin-punto": 60,
   "em-auto-ui": 60,
   "em-auto": 60,
   "emergencia-llamar": 60,
@@ -1520,7 +1530,6 @@
   "publica": 19,
   "punto-publico-casa": 60,
   "purga-citas-hogar": 60,
-  "purga-devolucion": 60,
   "purga-hijas": 60,
   "qa1-comunidad": 25,
   "qa2-chat-y-horas": 4,
@@ -1563,6 +1572,7 @@
   "s46-revision": 60,
   "s46-vacante-boton": 60,
   "sal-equipo": 60,
+  "salidas-tienda": 60,
   "salir-sin-senal": 60,
   "sancion-levantada": 60,
   "seg10": 60,
@@ -1597,6 +1607,7 @@
   "traslado-ui": 120,
   "traslado": 60,
   "traspaso-regla": 60,
+  "tu-dinero-cita": 60,
   "un-solo-numero": 60,
   "una-retencion-por-pago": 60,
   "urgencia-carreras": 60,
@@ -1626,6 +1637,13 @@
   "votos-y-foto": 60,
   "ya-es-hora": 60,
   "zona-al-elegir": 60,
-  "zona-una-regla": 60
+  "zona-una-regla": 60,
+  "cita-cuenta": 60,
+  "urgencia-precio-ui": 40,
+  "solicitud-cerrada-ui": 32,
+  "visita-sin-cargo": 24,
+  "importe-tope": 11,
+  "solicitud-cerrada": 9,
+  "urgencia-precio": 4
  }
 }

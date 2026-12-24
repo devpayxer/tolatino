@@ -153,7 +153,7 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449; // un punto lejos de la semilla; un
     const e7 = await ed({ opts: [fg('Tipo de aceite', ['Convencional', '0'], ['Sintético', '30'])] }); ok(e7.ok && (await deItem(aceite)).o[0].o[1].p === 3000, 'y ahora las cambia él mismo', e7);
     const B7 = OS.opcionesDeBelleza([fg('Largo del pelo que pasa de treinta letras', ['Corto', 0], ['Largo', 500, 500], ['', 5]), fg('Uno', ['A', 0]), fg('', ['A', 0], ['B', 0]), fg('G4', ['A', 0], ['B', -999])]);
     ok(B7.length === 1 && B7[0].t.es.length === 30 && J(B7[0].o.map((o) => [o.p, o.m])) === '[[0,0],[50000,240]]', 'en Belleza se salta lo vacío, igual que antes', B7);
-    ok(Number.isNaN(OS.precioBelleza('900')) && Number.isNaN(OS.precioBelleza('mil')) && OS.precioBelleza('1,5') !== 150 && OS.precioBelleza('') === 0 && OS.precioBelleza('-20.50') === -2050, 'y un precio fuera de su tope o mal escrito no se recorta: servicioGuardar lo rechaza', [OS.precioBelleza('900'), OS.precioBelleza('1,5')]);
+    ok(Number.isNaN(OS.precioBelleza('900')) && Number.isNaN(OS.precioBelleza('mil')) && OS.precioBelleza('1,5') === 150 && OS.precioBelleza('') === 0 && OS.precioBelleza('-20.50') === -2050, 'y un precio fuera de su tope o mal escrito no se recorta: servicioGuardar lo rechaza («1,5» son $1.50, como en toda la app)', [OS.precioBelleza('900'), OS.precioBelleza('1,5')]);
 
     console.log('8 · Lo que se lee');
     const A = { k: 'area', a: { u: 'pie2', min: 15000 } }, HO = { k: 'hora', a: { mh: 2 } }, FI = { k: 'fijo', a: {} };
