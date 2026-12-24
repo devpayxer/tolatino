@@ -21,6 +21,8 @@ const auditorias = (k) => sql(`select count(*) from audit_entries where action =
 (async () => {
   const antes = Object.fromEntries(CLAVES.map((k) => [k, valor(k)]));
   const PLATO = sql("select id || '|' || price_cents || '|' || avail from items where business_id = 'sabor-dominicano' and name->>'es' = 'La bandera'").split('|');
+  // La primera opción de cada grupo obligatorio del plato: sin eso, el pedido no sale.
+  const OBLIGA = Object.fromEntries(sql(`select g.id from option_groups g join items i on g.id = any(i.group_ids) where i.id = ${PLATO[0]} and g.required and g.removed_at is null`).split('\n').filter(Boolean).map((g) => [g, [0]]));
   const TAG = `[numamb ${Date.now().toString(36)}]`, COMIDA = 'sabor-dominicano', NOCHE = 'la-terraza-night', VEC = telLibre();
   const TIENDA = 'boutique-yaritza';
   const ENTREGA = sql(`select row_to_json(d)::text from delivery_settings d where business_id = '${COMIDA}'`), volverHoras = abiertoTodoElDia(COMIDA);
@@ -89,7 +91,7 @@ const auditorias = (k) => sql(`select count(*) from audit_entries where action =
     const v = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })).newPage(); await entrarComo(v, VEC);
     sql(`insert into user_addresses (user_id, label, street, apt, zip, geo, geo_quality, city_id, is_default) values ((select id from users where phone = '+1${VEC}'), 'casa', '420 N Wyoming St', 'Apt 2', '18201', st_setsrid(st_point(-75.9782, 40.9546), 4326)::geography, 'numero', 'hzl', true)`);
     await v.goto(B + `/n/${COMIDA}`);
-    await v.evaluate(([n, l]) => { localStorage.setItem('tl-carrito-v1', JSON.stringify({ [n]: { at: Date.now(), lines: l } })); localStorage.setItem('tl-modo-v1', JSON.stringify({ [n]: 'delivery' })); }, [COMIDA, [{ id: PLATO[0], ch: {}, q: 2, nt: '', k: {} }]]);
+    await v.evaluate(([n, l]) => { localStorage.setItem('tl-carrito-v1', JSON.stringify({ [n]: { at: Date.now(), lines: l } })); localStorage.setItem('tl-modo-v1', JSON.stringify({ [n]: 'delivery' })); }, [COMIDA, [{ id: PLATO[0], ch: OBLIGA, q: 2, nt: '', k: {} }]]);
     await v.goto(B + `/n/${COMIDA}/pagar`); await v.getByText('PROPINA AL REPARTIDOR').waitFor();
     const total = async () => Number(((await (await vis(v.locator('[data-screen-label="Checkout · barra"]'))).innerText()).match(/\$([\d,]+\.\d\d)/) ?? [])[1]?.replace(/,/g, '') ?? NaN);
     await v.getByRole('button', { name: 'Otro', exact: true }).click(); const caja = v.locator('[data-propina-otra] input'); await caja.fill('0'); await v.waitForTimeout(400); const sin = await total();
