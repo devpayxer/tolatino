@@ -33482,14 +33482,16 @@ const guardianes = {
     if (trozos.length < 8) falla(G, GA, 0, "el guardián ya no ve las consultas de Ganancias (¿cambió db().query?)");
     if (!/\bfrom driver_cobro_ahora\(\$1::uuid\)/.test(ga)) falla(G, GA, 0, "«Cobrar ahora» se lee de driver_cobro_ahora (la base), no se calcula aquí");
     if (/cashout_bp|cashout_fixed|cashout_threshold|\bceil\(/i.test(ga)) falla(G, GA, 0, "el cargo no se calcula en TypeScript: lo da driver_cobro_ahora (la misma fórmula del disparador)");
-    if (!/create or replace function driver_cobro_ahora\([^)]*\) returns table[\s\S]*?language plpgsql stable as/.test(mg) || !/create or replace function driver_cobro_cargo\(r delivery_rates, p_monto integer\) returns integer language sql immutable/.test(mg)) falla(G, MG, 0, "driver_cobro_ahora es stable (solo lee) y driver_cobro_cargo es immutable (solo cuenta con la fila de la tarifa que le dan)");
+    // 24 dic (S-114) · La definición que vale es la última (hoy, la 1005), no la primera.
+    let mc = ""; for (const x of readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort()) { const q = readFileSync(`packages/db/migrations/${x}`, "utf8"); if (q.includes("create or replace function driver_cobro_ahora(")) mc = q; }
+    if (!/create or replace function driver_cobro_ahora\([^)]*\) returns table\s*\([^)]*\)\s*language plpgsql stable\b/.test(mc) || !/create or replace function driver_cobro_cargo\(r delivery_rates, p_monto integer\) returns integer language sql immutable/.test(mg)) falla(G, MG, 0, "driver_cobro_ahora es stable (solo lee) y driver_cobro_cargo es immutable (solo cuenta con la fila de la tarifa que le dan)");
     const ant = /create or replace function driver_payouts_antes\(\)[\s\S]*?end \$\$;/.exec(mg)?.[0] ?? "";
     if (!/new\.fee_cents := driver_cobro_cargo\(r, new\.amount_cents\);/.test(ant) || /cashout_bp/.test(ant) || [...ant.matchAll(/reparto_tarifa_vigente\(/g)].length !== 1) falla(G, MG, 0, "el disparador de driver_payouts saca el cargo de driver_cobro_cargo con la MISMA fila de la tarifa que ya leyó (una lectura, una fórmula)");
-    const lectura = /create or replace function driver_cobro_ahora\([\s\S]*?end \$\$;/.exec(mg)?.[0] ?? "";
+    const lectura = (/create or replace function driver_cobro_ahora\([\s\S]*?end \$\$;/.exec(mc)?.[0] ?? "").replace(/--.*$/gm, "");
     if (/\b(?:insert\s+into|update\s+\w+\s+set|delete\s+from|perform\s+set_config)\b/i.test(lectura) || /\bfor\s+(?:no\s+key\s+)?(?:update|share)\b/i.test(lectura)) falla(G, MG, 0, "driver_cobro_ahora no escribe ni toma candados");
     if (!/cargo := driver_cobro_cargo\(r, monto\);/.test(lectura)) falla(G, MG, 0, "driver_cobro_ahora pone el cargo con driver_cobro_cargo (la fórmula del disparador)");
     // Lo que llama driver_cobro_ahora también solo lee: una función volátil que escribiera correría aunque ella sea stable.
-    const PROPIAS = new Set(["driver_disponible", "repartidor_dinero_on", "flag_para", "reparto_tarifa_vigente", "driver_cobro_cargo", "driver_saldo", "driver_retenido", "flag_cubeta"]);
+    const PROPIAS = new Set(["driver_disponible", "repartidor_dinero_on", "flag_para", "reparto_tarifa_vigente", "driver_cobro_cargo", "driver_saldo", "driver_retenido", "flag_cubeta", "acceso_exigir_lectura"]);
     for (const n of new Set([...lectura.slice(lectura.indexOf("begin")).matchAll(/\b([a-z_][a-z0-9_]*)\(/g)].map((x) => x[1]))) {
       if (["coalesce", "least", "greatest", "floor", "ceil", "count", "now", "date", "numeric", "integer", "bigint"].includes(n)) continue;
       if (!PROPIAS.has(n)) { falla(G, MG, 0, `driver_cobro_ahora llama a ${n}(), que este guardián no conoce: si solo lee, agrégala a la lista con su volatilidad revisada`); continue; }
