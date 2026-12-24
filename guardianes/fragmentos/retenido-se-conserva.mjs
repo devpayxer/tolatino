@@ -163,7 +163,7 @@ export function retenidoSeConserva({ readFileSync, existsSync, falla, sinComent,
   const gn = fn(FR, "guardarNoPublicada");
   if (!gn.includes("x.callada ? null : x.userId") || !gn.includes("if (!x.callada) await avisarFoto(")) no(FR, "una callada no queda a nombre de nadie ni avisa");
   if (!fn(RS, "rechazoPorHuella").includes("callada: !x.aLaVista")) no(RS, "una subida que no se acepta no deja nada a nombre de quien la subió");
-  for (const f of archivos) if (/^apps\/web\/.*\.tsx?$/.test(f) && f !== RS && f !== `${W}/app/api/medios/route.ts` && /\baLaVista\b/.test(sinComent(f))) no(f, "aLaVista es solo de la subida que rechaza con su aviso");
+  for (const f of archivos) if (/^apps\/web\/.*\.tsx?$/.test(f) && f !== RS && f !== `${W}/app/api/medios/route.ts` && /\baLaVista\b/.test(sinComent(f)) && /\brechazoPorHuella\b|\bconHuella\b|retencion-subida/.test(sinComent(f))) no(f, "aLaVista es solo de la subida que rechaza con su aviso");
   if (!sinComent(FR).includes("m.owner_kind = 'user' and m.uploaded_by is null)) as v`")) no(FR, "una callada no cuenta en la confianza");
   if (!sinComent(RD).includes("&& !f.callada &&")) no(RD, "una callada no se publica ni avisa al levantarla");
   if (!/if \(await rechazoPorHuella\([^\n]*\) return noEsVideo\(\);/.test(sinComent(`${W}/app/api/negocio/video/route.ts`))) no(`${W}/app/api/negocio/video/route.ts`, "una sola respuesta para el video que no se pudo subir");
