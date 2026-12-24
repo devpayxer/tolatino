@@ -1,4 +1,4 @@
-From d04821fc5d164710bdb07c9bd85f42e808b9ce78 Mon Sep 17 00:00:00 2001
+From e7692753c42cfb281b2c1e6a55d6561fc37fc935 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 00:10:03 +0000
 Subject: [PATCH] =?UTF-8?q?Ayuda=20de=20cuentas=20y=20privacidad=20contra?=
@@ -29,7 +29,7 @@ Claude-Session: https://claude.ai/code/session_01CAVQoeZvsUbi5XoKfbzkZF
  docs/ayuda/mensajes.md                        | 23 +++---
  docs/ayuda/mi-cuenta.md                       | 46 ++++++-----
  docs/ayuda/mis-direcciones.md                 | 12 ++-
- docs/ayuda/mis-seguros.md                     |  7 +-
+ docs/ayuda/mis-seguros.md                     |  4 +-
  docs/ayuda/notificaciones.md                  | 40 +++++----
  docs/ayuda/panel-exportar-los-datos.md        | 14 ++--
  docs/ayuda/panel-terminos-y-privacidad.md     |  6 +-
@@ -38,7 +38,7 @@ Claude-Session: https://claude.ai/code/session_01CAVQoeZvsUbi5XoKfbzkZF
  docs/ayuda/recuperar-negocio.md               | 11 +--
  docs/ayuda/repartidor-cuenta.md               |  4 +-
  docs/ayuda/sms-de-promocion.md                | 13 ++-
- 22 files changed, 271 insertions(+), 175 deletions(-)
+ 22 files changed, 268 insertions(+), 175 deletions(-)
 
 diff --git a/docs/ayuda/avisos-en-tu-telefono.md b/docs/ayuda/avisos-en-tu-telefono.md
 index 0b67fb5da..8e56ab537 100644
@@ -842,27 +842,24 @@ index a5cd38309..1977d1144 100644
  **Is it really deleted?** It stops showing in your account and is not used any more; it stays stored as deleted in case there is a claim about
  an old order.
 diff --git a/docs/ayuda/mis-seguros.md b/docs/ayuda/mis-seguros.md
-index 5f0f6a038..de623a430 100644
+index 5f0f6a038..c3dff7c3a 100644
 --- a/docs/ayuda/mis-seguros.md
 +++ b/docs/ayuda/mis-seguros.md
-@@ -17,7 +17,8 @@ cuánto pagas.
+@@ -17,7 +17,7 @@ cuánto pagas.
  | To'Latino oculta un seguro del catálogo | Ya no lo puedes elegir; los consultorios dejan de mostrarlo. |
  
  ## FAQ
 -- **¿To'Latino ve mi historial médico?** No. Tu seguro solo se usa para decirte si lo aceptan y cuánto pagas.
-+- **¿To'Latino ve mi historial médico?** No, no lo guardamos. Tu seguro se usa para decirte si lo aceptan y cuánto pagas, y cuando pides una
-+  cita le llega al consultorio: qué seguro, el plan, para quién es y, si lo pusiste, los últimos 4 del número de miembro.
++- **¿To'Latino ve mi historial médico?** No, no lo guardamos. Tu seguro se usa para decirte si lo aceptan, y cuando pides una cita le llega al consultorio: qué seguro, el plan, para quién es y, si lo pusiste, los últimos 4 del número de miembro.
  
  ## English
  
-@@ -35,4 +36,6 @@ daughter, for someone else) and, if you want, your member number. At each clinic
+@@ -35,4 +35,4 @@ daughter, for someone else) and, if you want, your member number. At each clinic
  | To'Latino hides an insurance from the catalog | You can no longer choose it; clinics stop showing it. |
  
  ### FAQ
 -- **Does To'Latino see my medical history?** No. Your insurance is only used to tell you whether they accept it and how much you pay.
-+- **Does To'Latino see my medical history?** No, we do not keep it. Your insurance is used to tell you whether they accept it and how much
-+  you pay, and when you request an appointment the clinic gets it: which insurance, the plan, who it is for and, if you added it, the last 4
-+  of the member number.
++- **Does To'Latino see my medical history?** No, we do not keep it. Your insurance is used to tell you whether they accept it, and when you request an appointment the clinic gets it: which insurance, the plan, who it is for and, if you added it, the last 4 of the member number.
 diff --git a/docs/ayuda/notificaciones.md b/docs/ayuda/notificaciones.md
 index 4546eb42c..938ce7ebc 100644
 --- a/docs/ayuda/notificaciones.md
