@@ -24,6 +24,7 @@ const casos = [
   [RE, 'if (y.dicho) return "ya";', '', '«Ya la devolví»'],
   // La revisión de S-86: siete roturas que pasaban en verde.
   [RE, 'if (salio === true) await db().query(`update rentals set late_asked_at', 'await db().query(`update rentals set late_asked_at', 'cuando el aviso salió'],
+  [RE, 'hasta: hastaTarde(pedida, null, x.tz)', 'hasta: hastaTarde(Date.now(), null, x.tz)', 'cuando el aviso salió'],
   [RE, 'if (y.st !== "back" || y.lateSt !== "disputed") return YA;', 'if (y.st !== "back") return YA;', 'solo lo que ya le toca'],
   [RE, 'if (y.dmgSt === "asked") return no(', 'if (false) return no(', 'solo lo que ya le toca'],
   [RE, 'if (y.st !== "back" || !(st === "asked" || (st === "disputed" && calla))) return null;', 'if (y.st !== "back") return null;', 'solo lo que espera respuesta'],

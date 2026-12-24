@@ -1330,12 +1330,14 @@ async function contestar(x: Fila, que: "tarde_ok" | "tarde_no" | "dano_ok" | "da
   await (await import("./avisos")).avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: si ? { es: `aceptó ${de.es} (${money(r)})`, en: `accepted ${de.en} (${money(r)})` } : { es: `no está de acuerdo con ${de.es} · lo revisa To'Latino`, en: `disagrees with ${de.en} · To'Latino is reviewing it` }, articulo: x.n }, href);
   return { ok: true };
 }
-/* El aviso con la cuenta de los días tarde. Las 24 horas empiezan cuando SALIÓ (quedó en su campana), no antes; si no quedó, el barrido lo repite. */
+/* El aviso con la cuenta de los días tarde. Las 24 horas empiezan cuando SALIÓ (quedó en su campana), no antes; si no quedó, el barrido lo repite.
+   Lo que se guarda es el instante con el que el aviso dijo la hora: guardado después, la pantalla podía decir un minuto más que el aviso. */
 async function pedirTarde(rid: string): Promise<void> {
   const x = (await db().query<Fila>(`${SEL} where r.id = $1::bigint and r.status = 'back' and r.late_status = 'asked' and r.late_asked_at is null`, [rid])).rows[0];
   if (!x) return;
-  const salio = await (await import("./avisos")).avisar(x.uid, "renta_tarde_pide", { articulo: x.n, negocio: x.bname, monto: money(x.lateAsk), dias: nDias(x.lateD), hasta: hastaTarde(Date.now(), null, x.tz), calla: siCalla(x.revisa) }, { href: `/renta/${x.numero}`, ref: ["renta", x.numero], unaVez: `renta_tarde_pide:${rid}` });
-  if (salio === true) await db().query(`update rentals set late_asked_at = now(), updated_at = now() where id = $1::bigint and late_status = 'asked' and late_asked_at is null`, [rid]);
+  const pedida = new Date();
+  const salio = await (await import("./avisos")).avisar(x.uid, "renta_tarde_pide", { articulo: x.n, negocio: x.bname, monto: money(x.lateAsk), dias: nDias(x.lateD), hasta: hastaTarde(pedida, null, x.tz), calla: siCalla(x.revisa) }, { href: `/renta/${x.numero}`, ref: ["renta", x.numero], unaVez: `renta_tarde_pide:${rid}` });
+  if (salio === true) await db().query(`update rentals set late_asked_at = $2::timestamptz, updated_at = now() where id = $1::bigint and late_status = 'asked' and late_asked_at is null`, [rid, pedida]);
 }
 
 /* Lo que se le debe al negocio al recibirla, con la renta tomada: tarde, hasta el MENOR de los dos días (el que dijo el cliente y el que dice el negocio); la diferencia, si el del negocio es
