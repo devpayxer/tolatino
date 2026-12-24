@@ -268,7 +268,10 @@ const nuevas = [
   ["create or replace function zz_exige_elsif(p_b text) returns void language plpgsql stable as $$ begin if p_b is null then return; elsif acceso_negocio() != p_b then raise exception 'zz' using errcode = '42501'; end if; end $$;", /S-21/],
 ];
 let bien = 0, total = 0;
-const guardian = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return { falla: false, out: '', lineas: [] }; } catch (e) { const lineas = String(e.stderr).split('\n').filter((l) => l.includes(`[${G}]`) && !l.startsWith('⚠')); return { falla: true, out: lineas[0] || String(e.stderr).split('\n').find((l) => l.includes('[')) || '', lineas }; } };
+// 24 dic · Con 275 casos pasaba de los 25 min del corredor casi todo en arrancar el guardián: un solo proceso repite cada pasada (pruebas/lib/guardian-lote.cjs).
+const LOTE = require('../lib/guardian-lote.cjs'), SOLO_TEXTOS = !!process.env.ALREVES_SOLO_TEXTOS;
+if (!SOLO_TEXTOS) LOTE.preparar([G], R); // con el árbol limpio, antes del primer defecto
+const guardian = () => { try { if (SOLO_TEXTOS) execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); else LOTE.correrGuardian(G, R); return { falla: false, out: '', lineas: [] }; } catch (e) { const lineas = String(e.stderr).split('\n').filter((l) => l.includes(`[${G}]`) && !l.startsWith('⚠')); return { falla: true, out: lineas[0] || String(e.stderr).split('\n').find((l) => l.includes('[')) || '', lineas }; } };
 for (const [f, a, b] of casos) {
   total++;
   const ruta = path.join(R, f);
