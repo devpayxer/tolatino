@@ -1,15 +1,15 @@
 # Panel del negocio: cupones por monedas · Business dashboard: coupons for coins
 
 _Pantallas: **Panel › Tu página › Cupones por monedas** (`/panel/{negocio}/pagina/cup`; editor «Crear» / «Editar»). Teléfono y escritorio. Plan
-**Pro** (en Free se ve el candado «Ver Pro» y, si quedan códigos ya canjeados, el campo para validarlos). Crear, editar, pausar y terminar: quien tiene acceso a «Tu página»; validar un código: «Tu página», o
-«Hoy y pedidos» desde Hoy mientras haya un cupón En la Comunidad o códigos por validar. Versión: 11 nov 2026. Audiencia: negocio. Tema: panel._
+**Pro** (en Free se ve el candado «Ver Pro» y, si quedan códigos ya canjeados, el campo para validarlos). Crear, editar, pausar y terminar: quien tiene acceso a «Tu página»; validar un código: «Tu página» o
+«Hoy y pedidos». Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **Escanear cupón** (arriba): la cámara lee el QR que el vecino tiene junto a su código; lo valida igual que escribirlo.
 - **Validar un código** (arriba): escribe el código que el vecino te muestra en su teléfono (TL-CQ- y 4 letras o números; da igual
-  mayúsculas o minúsculas) → **Validar** → «Código válido: «…» para {vecino}: ya quedó usado.» Cada código se usa **una sola vez**.
+  mayúsculas o minúsculas) → **Validar** → «Código válido: «…» para *el vecino*: ya quedó usado.» Cada código se usa **una sola vez**.
 - **Crear un cupón:** qué das (español, y en inglés si quieres), condiciones (opcional), **cuántos al mes** (1–500) y **días para usarlo**
-  después de canjearlo (7 · 15 · 30 · 60 · 90; el formulario propone lo que To'Latino fija en Configuración, 30 de fábrica). **El costo en monedas lo fija To'Latino** al aprobarlo (de 80 a 1,000). Sale **Por
+  después de canjearlo (7 · 15 · 30 · 60 · 90; el formulario propone lo que fija To'Latino; hoy 30). **El costo en monedas lo fija To'Latino** al aprobarlo (de 80 a 1,000). Sale **Por
   aprobar**; te avisamos cuando está **En la Comunidad** (con el costo) o si no salió (con el motivo).
 - **Tus cupones:** estado, cuántos van este mes de tu cupo, cuántos se usaron y cuántos códigos siguen vivos. **Editar** (por aprobar:
   todo; aprobado: solo el cupo y los días — la oferta no cambia debajo de quien ya la canjeó; para otra oferta, termina este y crea otro),
@@ -21,7 +21,7 @@ _Pantallas: **Panel › Tu página › Cupones por monedas** (`/panel/{negocio}/
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| El código ya se usó | «Ese código ya se usó el {fecha}. Cada código se usa una sola vez.» |
+| El código ya se usó | «Ese código ya se usó el …. Cada código se usa una sola vez.» |
 | El código venció | «Ese código venció sin usarse: las monedas volvieron al vecino.» |
 | El código es de otro negocio o no existe | «No encontramos ese código en tus cupones.» |
 | Se acaba el cupo del mes | Los vecinos ven «Agotado este mes» hasta el día 1. |
@@ -43,9 +43,9 @@ _Pantallas: **Panel › Tu página › Cupones por monedas** (`/panel/{negocio}/
 ### What it does
 - **Scan coupon** (top): the camera reads the QR that the neighbor has next to their code; it validates the same as typing it.
 - **Validate a code** (top): type the code the neighbor shows you on their phone (TL-CQ- and 4 letters or numbers; uppercase or lowercase does not matter) →
-  **Validate** → «Valid code: «…» for {neighbor}: it is now used.» Each code is used **only once**.
+  **Validate** → «Valid code: «…» for *the neighbor*: it is now used.» Each code is used **only once**.
 - **Create a coupon:** what you give (Spanish, and English if you want), conditions (optional), **how many per month** (1–500) and **days to use it** after
-  it is redeemed (7 · 15 · 30 · 60 · 90; the form suggests what To'Latino sets in Configuration, 30 by default). **The cost in coins is set by To'Latino** when
+  it is redeemed (7 · 15 · 30 · 60 · 90; the form suggests what To'Latino sets; 30 by default). **The cost in coins is set by To'Latino** when
   it approves it (from 80 to 1,000). It shows **Awaiting approval**; we notify you when it is **In the Community** (with the cost) or if it did not go out
   (with the reason).
 - **Your coupons:** status, how many have gone out this month of your quota, how many were used and how many codes are still alive. **Edit** (awaiting approval:
@@ -58,7 +58,7 @@ _Pantallas: **Panel › Tu página › Cupones por monedas** (`/panel/{negocio}/
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| The code was already used | «That code was already used on {date}. Each code is used only once.» |
+| The code was already used | «That code was already used on *the date*. Each code is used only once.» |
 | The code expired | «That code expired without being used: the coins went back to the neighbor.» |
 | The code is from another business or does not exist | «We did not find that code in your coupons.» |
 | The monthly quota runs out | Neighbors see «Gone this month» until the first day of the month. |

@@ -124,11 +124,11 @@ const casos = [
   [G, M70, "  if coalesce(acceso_es_dueno() or acceso_ve_todo(), false) then return new; end if;", '  return new;'],
   [G, M70, 'create trigger member_payout_accounts_quien before update on', 'create trigger member_payout_accounts_quien before insert on'],
   [G, M70, 'before insert or update of business_id on member_payout_accounts', 'before insert on member_payout_accounts'],
-  [G, M70, 'then new.payouts_paused := true; new.payouts_sync_at := now();', 'then new.payouts_sync_at := now();'],
+  [G, 'packages/db/migrations/0998_negocio_frenado_por_seguridad.sql', 'then new.payouts_paused := true; new.payouts_sync_at := now();', 'then new.payouts_sync_at := now();'],
   [G, M70, "where business_id = new.business_id and cause = 'equipo' and released_at is null;", 'where business_id = new.business_id and released_at is null;'],
   [G, M70, 'before update or delete on payout_holds', 'before update on payout_holds'],
   [G, M70, 'new.held_at, new.reason, new.held_by)', 'new.held_at, old.reason, old.held_by)'],
-  [G, M70, 'paused_reason = left(h.reason, 300), paused_at = h.held_at', 'paused_at = h.held_at'],
+  [G, 'packages/db/migrations/0998_negocio_frenado_por_seguridad.sql', 'paused_reason = left(h.reason, 300), paused_at = h.held_at', 'paused_at = h.held_at'],
   [G, 'pruebas/e2e/vivo-cierre.cjs', "ENT.sec('DATABASE_URL_APP')", 'ENT.DBURL'],
   [G, 'packages/db/migrations/0701_lo_que_nadie_acepto.sql', 'notif_templates', 'notif_plantillas'],
   // El depósito de un negocio que se fue, por motor.

@@ -14,7 +14,7 @@ import { borrarCarpetaSubida, carpetaSubida, procesarVideo, turnoVideo, videoLis
 /* C-001 · Subir el video de presentación (Panel › Tu página › Fotos · «Video de presentación · Pro»). Solo un miembro con acceso a «Tu
    página» de un negocio Pro, desde el mismo sitio. El servidor decide todo: el servicio propio (ffmpeg) lo recorta a video_max_s segundos,
    lo deja en 720p sin metadatos y saca la portada; si no es un video, no entra. Queda EN REVISIÓN (cola «Medios» del Super Admin): el que
-   ya estaba aprobado sigue en la página hasta que este se apruebe. El original nunca se guarda. Hasta 120 MB (nginx abre solo esta ruta).
+   ya estaba aprobado sigue en la página hasta que este se apruebe. El original nunca se guarda. Hasta 95 MB (Cloudflare gratis corta en 100 MB; nginx abre solo esta ruta, con 96m).
    9t · Medios en flujo: el video NUNCA está entero en la memoria de la app. Llega por partes al disco (lib/subida.ts recibirArchivo, con el tope
    aplicado mientras llega), va por partes al servicio y su resultado vuelve por partes al disco y de ahí al almacén (guardarArchivo); la carpeta
    temporal se borra pase lo que pase (finally). Y hay cupo de videos a la vez (lib/video-negocio.ts turnoVideo: por proceso y entre procesos):
@@ -22,7 +22,7 @@ import { borrarCarpetaSubida, carpetaSubida, procesarVideo, turnoVideo, videoLis
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export const maxDuration = 300;
-const MAX = 120 * 1024 * 1024;
+const MAX = 95 * 1024 * 1024;
 const err = (status: number, es: string, en: string) => NextResponse.json({ ok: false, mensaje: { es, en } }, { status });
 const ocupado = () => NextResponse.json({ ok: false, mensaje: { es: "Estamos preparando otros videos en este momento. Prueba en un momento.", en: "We are processing other videos right now. Try again in a moment." } },
   { status: 503, headers: { "Retry-After": "30" } });
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
   const plan = (await db().query<{ plan: string }>(`select plan from business_stats_cache where business_id = $1`, [a.negocio.id])).rows[0]?.plan ?? "free";
   if (plan !== "pro") return err(403, "El video de presentación es de Pro.", "The intro video is a Pro feature.");
   if (!mediosListos() || !videoListo()) return err(503, "Subir videos no está disponible en este momento. Prueba en un rato.", "Video upload isn’t available right now. Try again later.");
-  if (Number(req.headers.get("content-length") ?? 0) > MAX + 64 * 1024) return err(413, "El video pesa demasiado (máximo 120 MB).", "The video is too large (120 MB max).");
+  if (Number(req.headers.get("content-length") ?? 0) > MAX + 64 * 1024) return err(413, "El video pesa demasiado (máximo 95 MB).", "The video is too large (95 MB max).");
   // Tope: 10 videos por negocio al día (el servicio de video es caro de correr).
   const n = (await db().query<{ n: number }>(`select count(*)::int as n from business_videos where business_id = $1 and created_at > now() - interval '1 day'`, [a.negocio.id])).rows[0]?.n ?? 0;
   if (n >= 10) return err(429, "Subiste muchos videos hoy. Prueba mañana.", "You uploaded many videos today. Try again tomorrow.");
@@ -47,12 +47,12 @@ export async function POST(req: NextRequest) {
   try {
     dir = await carpetaSubida();
     const rec = await recibirArchivo(req, { campo: "video", tope: MAX, ruta: join(dir, "entrada") });
-    if (!rec.ok && rec.motivo === "grande") return err(413, "El video pesa demasiado (máximo 120 MB).", "The video is too large (120 MB max).");
+    if (!rec.ok && rec.motivo === "grande") return err(413, "El video pesa demasiado (máximo 95 MB).", "The video is too large (95 MB max).");
     if (!rec.ok) return err(400, "No llegó el video.", "The video did not arrive.");
     const p = await procesarVideo({ ruta: join(dir, "entrada"), bytes: rec.bytes }, await valor("video_max_s"), dir);
     if (!p.ok) {
       if (p.error === "no_es_video") return err(415, "Eso no parece un video. Prueba con otro.", "That doesn’t look like a video. Try another one.");
-      if (p.error === "muy_grande") return err(413, "El video pesa demasiado (máximo 120 MB).", "The video is too large (120 MB max).");
+      if (p.error === "muy_grande") return err(413, "El video pesa demasiado (máximo 95 MB).", "The video is too large (95 MB max).");
       return err(503, "No pudimos procesar el video. Prueba otra vez en un rato.", "We couldn’t process the video. Try again in a while.");
     }
     // La portada pasa por sharp como cualquier foto (JPEG limpio, sin metadatos, 1280 px como mucho).

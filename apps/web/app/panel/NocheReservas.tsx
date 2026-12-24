@@ -89,12 +89,12 @@ export function nocheDetalle(c: Ctx): Sec {
   if (x.st === "confirmed" && x.esHoy) {
     if (lista) out.push(entraron(c, E2("Entraron", "Got in"), E2(`De ${x.pax} en la lista. Pagan en la puerta lo que dice «En la puerta».`, `Of ${x.pax} on the list. They pay at the door what “At the door” says.`), x));
     else if (!x.llego) {
-      const yaPuede = x.nowN >= x.llega + x.hold;
+      const yaPuede = x.nowN >= x.llega + x.hold, yaHora = x.nowN >= x.llega;
       out.push({ type: "acts", items: [
         { l: E2("Llegaron", "They arrived"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => nocheMarcar(c.d.id, x.numero, "llegaron"), E2("Listo: llegaron.", "Done: they arrived.")) },
         { l: E2("No llegaron", "No-show"), v: "secondary", icon: "clock", off: c.pending || !yaPuede, onClick: () => c.run(() => nocheMarcar(c.d.id, x.numero, "nollegaron"), E2("Marcada: no llegaron. El depósito se queda contigo.", "Marked: no-show. You keep the deposit.")) },
-        { l: E2("No entró: sin identificación", "Turned away: no ID"), v: "ghost", icon: "warning", off: c.pending, onClick: () => c.run(() => nocheMarcar(c.d.id, x.numero, "noid"), E2("Marcada: no entró sin identificación.", "Marked: turned away without ID.")) }] });
-      if (!yaPuede) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`«No llegaron» se puede marcar desde las ${hNoche(x.llega + x.hold)} (su mesa se guarda ${x.hold} min).`, `“No-show” can be marked from ${hNoche(x.llega + x.hold)} (the table is held ${x.hold} min).`) });
+        { l: E2("No entró: sin identificación", "Turned away: no ID"), v: "ghost", icon: "warning", off: c.pending || !yaHora, onClick: () => c.run(() => nocheMarcar(c.d.id, x.numero, "noid"), E2("Marcada: no entró sin identificación.", "Marked: turned away without ID.")) }] });
+      if (!yaPuede) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`«No llegaron» se puede marcar desde las ${hNoche(x.llega + x.hold)} (su mesa se guarda ${x.hold} min).${yaHora ? "" : ` «Sin identificación», desde las ${hNoche(x.llega)}.`}`, `“No-show” can be marked from ${hNoche(x.llega + x.hold)} (the table is held ${x.hold} min).${yaHora ? "" : ` “No ID”, from ${hNoche(x.llega)}.`}`) });
     }
   }
   if (x.st === "confirmed" && !lista && !x.llego) {

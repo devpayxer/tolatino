@@ -26,6 +26,7 @@ const limpiar = () => {
   const b = await chromium.launch(); const err = [];
   const d = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); await entrar(d, '5705550166'); d.on('pageerror', (e) => err.push('panel ' + e.message));
   // 1. Sin cuenta propia, la silla de Kelvin no pide depósito
+  require('../lib/negocio-nuevo.cjs').sinTopeDeCitas('5705550122');
   const m = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); await entrar(m, '5705550122'); m.on('pageerror', (e) => err.push(e.message));
   m.on('console', (x) => { if (x.type() === 'error' && !/Failed to load|404|pexels|ERR_/.test(x.text())) err.push('console ' + x.text()); });
   await m.goto(B + `/n/${BIZ}/silla/2`); const tab = m.locator('[data-screen-label="Ficha · servicios"]'); await tab.waitFor();

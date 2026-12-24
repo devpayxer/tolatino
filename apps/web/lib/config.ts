@@ -125,8 +125,11 @@ export type ClaveConfig =
   | "ana_auto_min" // E-2 · Analítica de Auto por subcategoría: el mínimo de casos por cifra (0512; Configuración › Hogar y Auto)
   // 22 dic · las salidas de una cita confirmada (0583, lib/citas-salidas.ts)
   | "cita_nollego_min" | "cita_sinmarcar_h" | "plan_sinhecha_h" | "cita_camino_min"
+  | "plazo_min_abierto_h" // 23 dic · en los plazos de 24 y 48 h, las horas que el negocio tiene siempre con el local abierto (0596)
+  // 23 dic · cuántas solicitudes puede tener una persona (0720; las lee la base: tope_persona)
+  | "tope_persona_esperando_negocio" | "tope_persona_esperando_total" | "tope_persona_vivas_negocio" | "tope_persona_vivas_total" | "tope_persona_dia_negocio" | "tope_persona_dia_total" | "tope_persona_cupo_pct"
   | "cita_prop_h" // 23 dic · cuánto tiene el cliente para contestar la hora que le propone el negocio (0594)
-  | "veh_recordatorios" | "veh_int_aceite_m" | "veh_int_aceite_mi" | "veh_int_rot_m" | "veh_int_rot_mi" | "veh_int_insp_m" | "veh_recordatorio_hora"
+  | "veh_recordatorios" | "veh_int_aceite_m" | "veh_int_aceite_mi" | "veh_int_rot_m" | "veh_int_rot_mi" | "veh_int_insp_m" | "veh_recordatorio_hora" | "casa_recordatorios" | "casa_recordatorio_hora"
   // C-2a · cotizar a hasta 3 en Auto y preguntar por una pieza: topes, plazos e interruptores (0494; Configuración › Hogar y Auto)
   | "sol_pq_n" | "sol_pq_abiertas" | "sol_pq_dia" | "sol_pq_max_neg" | "sol_pz_h" | "sol_pz_vale_h" | "sol_pq_auto" | "sol_pz"
   // 9n · Límites del plan Free/Pro por módulo (0179; Catálogo › Módulos y Free/Pro y Configuración › Negocios)

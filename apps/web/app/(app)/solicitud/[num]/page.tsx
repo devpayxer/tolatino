@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { miSolicitud } from "@/lib/jobs";
 import { Solicitud } from "./Solicitud";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Tu solicitud · To'Latino" };
+export const generateMetadata = titulo("Tu solicitud · To'Latino", "Your application · To'Latino");
 
 /* APP-NEG-JOB-ESTADO (prototipo jobStVals): la solicitud de empleo de la persona. Solo la ve quien la mandó. */
 export default async function Page({ params, searchParams }: { params: Promise<{ num: string }>; searchParams: Promise<{ ok?: string }> }) {

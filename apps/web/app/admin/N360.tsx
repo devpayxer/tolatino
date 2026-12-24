@@ -17,7 +17,7 @@ import type { ParDup } from "@/lib/admin-negocios-dup";
 import { filasDup } from "./DupFila";
 import { fmtHora } from "@/lib/panel-reglas";
 import { KIND_ETIQ } from "@/lib/catalogo-sub-comun";
-import { KINDS_LOCAL } from "@/lib/noche-comun";
+import { KINDS_LOCAL, nocheCorta } from "@/lib/noche-comun";
 import { PuntoAdmin } from "./PuntoAdmin";
 import { cambiarEstado, especialidadVerificar, precioCorregir, quienCorregir, tipoForzado, cierreTemporal, editarCampo, especialidadesCambiar, foto, licencia, moduloPausar, nota, novedadOcultar, vacanteOcultar, platoOcultar, propiedadOcultar, mayoresRevisar, carroOcultar, reabrir, resenaOcultar, restaurar, sello, staffPagina, mensajeAlDueno, invitarReclamar, pedirCategoria, pedirTransferencia, accesoPanelEquipo } from "./acciones-negocios";
 import type { ResAdm } from "./acciones-colas";
@@ -310,7 +310,8 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
         {n.herramientaRetail ? <A.AdminList label={E2("SU HERRAMIENTA · SOLO LECTURA", "THEIR TOOL · READ ONLY")} rows={[{ icon: n.cat_id === "NEG-MERC" ? "scale" : "bag", title: n.herramientaRetail.titulo, sub: n.herramientaRetail.resumen }]} /> : null}
         {n.herramientaTrans ? <A.AdminList label={E2("SU HERRAMIENTA · SOLO LECTURA", "THEIR TOOL · READ ONLY")} rows={[{ icon: "truck", title: n.herramientaTrans.titulo, sub: `${n.herramientaTrans.resumen}${E2(" · tipo ", " · type ")}${n.herramientaTrans.kind}${n.herramientaTrans.forzado ? E2(" (forzado)", " (forced)") : ""}` }]} /> : null}
         {n.herramientaFe ? <A.AdminList label={`${n.herramientaFe.titulo.toUpperCase()} · ${E2("SOLO LECTURA", "READ ONLY")}`} rows={[{ icon: "bell", title: n.herramientaFe.titulo, sub: `${n.herramientaFe.resumen}${E2(" · tipo ", " · type ")}${n.herramientaFe.kind}${n.herramientaFe.forzado ? E2(" (forzado)", " (forced)") : ""}` },
-          ...n.herramientaFe.horarios.map((t) => ({ icon: "calendar", title: t, sub: E2("Horario de la semana", "Weekly schedule") })), { icon: "lock", title: E2("Línea fija", "Fixed line"), sub: n.herramientaFe.linea }]} /> : null}
+          ...n.herramientaFe.horarios.map((t) => ({ icon: "calendar", title: t, sub: E2("Horario de la semana", "Weekly schedule") })),
+          ...n.herramientaFe.mas.map((x) => ({ icon: x.k === "respuesta" ? "help" : x.k === "video" ? "globe" : x.k === "fecha" ? "calendar" : "clock", title: x.t, sub: { fecha: E2("Fecha especial", "Special date"), ayuda: E2("Día de ayuda", "Help day"), video: E2("Transmisión en video", "Video livestream"), confirmado: E2("Horarios confirmados", "Times confirmed"), respuesta: E2("Lo que la gente pregunta", "What people ask") }[x.k] })), { icon: "lock", title: E2("Línea fija", "Fixed line"), sub: n.herramientaFe.linea }]} /> : null}
         {n.herramientaInm ? <A.AdminList label={`${n.herramientaInm.titulo.toUpperCase()} · ${E2("SOLO LECTURA", "READ ONLY")}`} rows={[{ icon: "key", title: n.herramientaInm.titulo, sub: `${n.herramientaInm.resumen}${E2(" · tipo ", " · type ")}${n.herramientaInm.kind}${n.herramientaInm.forzado ? E2(" (forzado)", " (forced)") : ""}` },
           { icon: "lock", title: E2("Línea fija", "Fixed line"), sub: n.herramientaInm.linea },
           ...n.herramientaInm.props.map((p) => ({ icon: "home", title: p.name, sub: `${p.sub}${p.senior ? E2(` · mayores de 62: ${p.senior === "review" ? "por revisar" : p.senior === "ok" ? "confirmada" : "no confirmada"}`, ` · 62 and older: ${p.senior === "review" ? "to review" : p.senior === "ok" ? "confirmed" : "not confirmed"}`) : ""}${p.adm != null ? E2(` · Oculta: ${p.adm}`, ` · Hidden: ${p.adm}`) : ""}`,
@@ -333,6 +334,8 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
           ...n.herramientaEdu.cursos.map((x) => ({ icon: "star", title: `${x.t}${x.vende ? "" : E2(" · oculto", " · hidden")}`, sub: x.s }))]} /> : null}
         {n.herramientaNoche ? <>
           <A.AdminList label={E2("ESTA NOCHE · SOLO LECTURA", "TONIGHT · READ ONLY")} rows={[{ icon: "drink", title: E2("Esta noche", "Tonight"), sub: `${n.herramientaNoche.resumen}${E2(" · tipo ", " · type ")}${kl(n.herramientaNoche.kind, KINDS_LOCAL.find((k) => k[0] === n.herramientaNoche!.kind)?.[1] ?? n.herramientaNoche.kind)}${n.herramientaNoche.forzado ? E2(" (ajustado por To’Latino)", " (adjusted by To’Latino)") : E2(" (por subcategoría)", " (by subcategory)")}` },
+            ...n.herramientaNoche.semana.map((x) => ({ icon: "calendar", title: `${nocheCorta(x.fecha, !en)} · ${en ? x.artista.en || x.artista.es : x.artista.es}`, sub: [x.fijo ? E2("Se repite cada semana", "Repeats every week") : E2("Solo esa fecha", "That date only"),
+              x.nota ? (en ? x.nota.en || x.nota.es : x.nota.es) : "", x.evento ? E2("con evento", "with event") : "", x.abre ? "" : E2("ese día no abre", "closed that day")].filter(Boolean).join(" · ") })),
             ...n.herramientaNoche.hist.map((p) => ({ icon: "clock", title: p.t, sub: `${new Date(p.at).toLocaleString(en ? "en-US" : "es-US", { weekday: "short", hour: "numeric", minute: "2-digit" })} · ${p.quien ?? "—"}` }))]} />
         </> : null}
         {n.tipoNegocio ? <PanelBloques bloques={[{ type: "chips", k: E2("TIPO DE NEGOCIO · DECIDE SU HERRAMIENTA, LA PESTAÑA Y EL BOTÓN", "BUSINESS TYPE · SETS THEIR TOOL, THE TAB AND THE BUTTON"), items: [
@@ -370,6 +373,14 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
       <>
         {dueño ? <A.AdminList label={E2("CUENTAS CON ACCESO AL PANEL", "ACCOUNTS WITH DASHBOARD ACCESS")} rows={[{ icon: "shield", title: n.owner ?? dueño.name, sub: E2(`Dueño · ${n.owner_phone || "—"}`, `Owner · ${n.owner_phone || "—"}`), tag: E2("DUEÑO", "OWNER"), tone: "ink", chevron: !!n.owner_id, onClick: n.owner_id ? () => router.push(`/admin/usuarios/${n.owner_id}`) : undefined }]} />
           : <A.AdminNote tone="warn" icon="lock">{E2("Nadie tiene acceso: el negocio no está reclamado.", "No one has access: the business isn’t claimed.")}</A.AdminNote>}
+        {n.comoTrabaja ? (() => { const t = n.comoTrabaja, silla = t.model === "chair", dep = (c: number) => (c ? E2(`depósito $${c / 100}`, `$${c / 100} deposit`) : E2("sin depósito", "no deposit"));
+          return <A.AdminList label={E2("CÓMO TRABAJA · SOLO LECTURA", "HOW THEY WORK · READ ONLY")} rows={[
+            { icon: "users", title: silla ? E2("Rentan silla", "Rent chairs") : t.model === "comm" ? E2("A comisión", "On commission") : E2("Empleados", "Employees"),
+              sub: silla ? E2("Cada persona tiene su precio, su depósito y su confirmación", "Each person has their own price, deposit and approval") : E2("Un precio y una regla de citas para todos", "One price and one booking rule for everyone") },
+            { icon: "calendar", title: E2("Regla de citas", "Booking rule"), sub: [t.auto ? E2("confirma al instante", "instant approval") : E2(`confirma a mano, en ~${t.resp} min`, `approves by hand, in ~${t.resp} min`), dep(t.dep),
+              E2(`cancelar gratis hasta ${t.cxh} h antes`, `free cancellation up to ${t.cxh} h before`), E2(`${t.tol} min de tolerancia`, `${t.tol} min grace`)].join(" · ") },
+            ...(silla ? n.equipo.filter((m) => m.status === "active").map((m) => ({ icon: "scissors", title: `${m.seat != null ? E2(`Silla ${m.seat} · `, `Chair ${m.seat} · `) : ""}${m.name}`,
+              sub: [m.cauto ? E2("confirma al instante", "instant approval") : E2("confirma a mano", "approves by hand"), dep(m.cdep ?? t.dep)].join(" · ") })) : [])]} />; })() : null}
         {/* 9n · Staff: la pausa del módulo (la misma que el Catálogo pone por ciudad). Pausado, su página no presenta al equipo; reservar sigue igual. */}
         <A.AdminList label={E2("MÓDULO", "MODULE")} rows={[(() => { const off = n.modsOff.staff as { reason?: string } | undefined; return {
           icon: "users", title: "Staff", sub: off ? E2(`Pausado por To’Latino: ${off.reason ?? ""}`, `Paused by To’Latino: ${off.reason ?? ""}`) : E2("La pestaña y el riel del equipo en su página (reservar con quién sigue igual)", "The team tab and rail on their page (choosing who to book with stays the same)"), tag: off ? E2("PAUSADO", "PAUSED") : E2("ACTIVO", "ACTIVE"), tone: off ? "danger" : "signal",

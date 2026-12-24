@@ -1,6 +1,7 @@
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 // 9b-1 · El SMS que se espera sale de la regla del servidor (de noche, lo que no es crítico espera: «silencio»).
 const { smsEsperado } = require('../lib/negocio-nuevo.cjs');
+const { fila: filaDe, botonDeFila } = require('../lib/fila.cjs');
 const { hidratado } = require('../lib/hidratado.cjs'); // 9 dic · clic antes de hidratar = clic perdido (WebKit da «load» antes; CI 48248898324, iPad)
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
 const OUT = ENT.S + '/cap/', B = ENT.B, BIZ = 'sabor-dominicano', P = '/panel/' + BIZ;
@@ -17,7 +18,10 @@ const barrido = () => JSON.parse(execSync(`curl -s -X POST -H 'x-barrido-token: 
 const visible = async (l) => { for (let i = 0; i < 40; i++) { const x = await vis(l); if (x) return x; await new Promise((r) => setTimeout(r, 250)); } throw new Error('no visible: ' + l); };
 const espera = async (f, v) => { for (let i = 0; i < 40; i++) { if (f() === v) return v; await new Promise((r) => setTimeout(r, 250)); } return f(); };
 const MARISOL = "(select id from users where phone='+15705550122')", PEDRO = "(select id from users where phone='+15705550133')", ANA = "(select id from users where phone='+15705550199')";
-const restaurar = () => { try { sql(`update business_hours set ranges='[["11:00","21:00"]]'::jsonb where business_id='${BIZ}' and module=''`); sql(`update users set notif_prefs = notif_prefs - 'ord' - 'quiet' where id = ${MARISOL}`); sql(`update notif_templates set body = jsonb_set(body, '{es}', to_jsonb('{negocio} aceptó tu pedido #{num}. Listo a las {hora}.'::text)), edited_by = null where key = 'ord_ok'`); } catch {} };
+// 23 dic (revisión del plazo) · El texto que sale en «Nueva solicitud de cita» (0599): la prueba lo edita y apaga su push, y lo deja como lo pone la migración.
+const PLAZO_ES = '{cliente} pide {servicio} el {dia} a las {hora}{con}. Contesta antes de {vence}.';
+const citaDeFabrica = () => sql(`update notif_templates set body_plazo = jsonb_set(body_plazo, '{es}', to_jsonb('${PLAZO_ES}'::text)), push = true, edited_by = null where key = 'biz_cita'`);
+const restaurar = () => { try { sql(`update business_hours set ranges='[["11:00","21:00"]]'::jsonb where business_id='${BIZ}' and module=''`); sql(`update users set notif_prefs = notif_prefs - 'ord' - 'quiet' where id = ${MARISOL}`); sql(`update notif_templates set body = jsonb_set(body, '{es}', to_jsonb('{negocio} aceptó tu pedido #{num}. Listo a las {hora}.'::text)), edited_by = null where key = 'ord_ok'`); citaDeFabrica(); } catch {} };
 (async () => {
   sql(`update business_hours set ranges='[["00:00","00:00"]]'::jsonb, open=true where business_id='${BIZ}' and module=''`);
   sql(`update items set sold_out = false, stock_left = greatest(stock_left, stock_par), stock_day = null where business_id='${BIZ}'`);
@@ -91,6 +95,23 @@ const restaurar = () => { try { sql(`update business_hours set ranges='[["11:00"
   const t2 = a.locator('div', { has: a.getByText('Pedido aceptado', { exact: true }) }).filter({ has: a.getByText('Probar en mi teléfono', { exact: true }) }).last();
   await t2.getByText('Probar en mi teléfono', { exact: true }).click(); await a.getByText(/Enviada a tu bandeja/).first().waitFor();
   ok(sql(`select body from notifications where user_id = ${ANA} and tpl = 'ord_ok' order by id desc limit 1`) === 'Sabor Dominicano aceptó tu pedido #1042. Estará listo a las 7:30 PM.', 'probar: llega a mi bandeja con valores de muestra');
+  // 23 dic (0599) · Lo que se ve y se edita en «Nueva solicitud de cita» es lo que recibe el negocio, con {vence}; y tocar «Push» no lo cambia por el de los minutos.
+  citaDeFabrica(); await a.goto(B + '/admin/notificaciones'); await a.getByText('PEDIDOS, RESERVACIONES Y SOLICITUDES').first().waitFor();
+  const CITA = /^\{cliente\} pide \{servicio\} (para )?el \{dia\}/, deCita = (b) => botonDeFila(a, CITA, b);
+  const probada = async (re, m) => { const n0 = sql(`select coalesce(max(id), 0) from notifications where user_id = ${ANA}`); await (await hidratado(deCita('Probar en mi teléfono'))).click();
+    const cuerpo = () => sql(`select body from notifications where user_id = ${ANA} and tpl = 'biz_cita' and id > ${n0} order by id desc limit 1`); let x = ''; for (let i = 0; i < 40 && !(x = cuerpo()); i++) await new Promise((r) => setTimeout(r, 250)); ok(re.test(x) && !/[{}]/.test(x), `${m}: «${x}»`); };
+  ok((await filaDe(a, CITA).innerText()).includes(PLAZO_ES), 'cita: se ve el texto que sale, «Contesta antes de {vence}»');
+  await (await hidratado(deCita('Apagar push'))).click(); await (await visible(a.getByRole('textbox').last())).fill('Prueba de push'); await clic(a.getByText('Guardar', { exact: true })); 
+  ok(await espera(() => sql(`select push || '|' || (edited_by is not null) from notif_templates where key = 'biz_cita'`), 'false|true') === 'false|true', 'cita: push apagado'); await a.goto(B + '/admin/notificaciones');
+  await probada(/Contesta antes de las 4:30 PM del 14\/11\.$/, 'tocar «Push» no cambia el texto');
+  await (await hidratado(deCita('Editar español'))).click(); const areaC = await visible(a.locator('textarea')); ok((await areaC.inputValue()) === PLAZO_ES, 'editar: abre con el texto que sale');
+  await areaC.fill('{cliente} pide {servicio} el {dia} a las {hora}{con}. Responde en {min} minutos.'); await (await vis(a.getByRole('textbox').last())).fill('Prueba de texto');
+  await clic(a.getByText('Guardar', { exact: true })); await a.getByText(/no conoce \{min\}/).first().waitFor(); ok(true, 'editar: rechaza los minutos, que ya no son su plazo');
+  await areaC.fill('{cliente} pide {servicio} para el {dia} a las {hora}{con}. Tienes hasta antes de {vence}.'); await clic(a.getByText('Guardar', { exact: true })); await a.getByText(/Guardada/).first().waitFor();
+  ok(sql(`select (body_plazo->>'es') || '|' || (body->>'es' like '%{min}%') from notif_templates where key = 'biz_cita'`) === '{cliente} pide {servicio} para el {dia} a las {hora}{con}. Tienes hasta antes de {vence}.|true', 'editar: guarda el texto que sale; el de respaldo no se toca');
+  ok(sql(`select (before->>'es') like '%{vence}.' and (after->>'es') like '%Tienes hasta%' from audit_entries where action = 'notificaciones.plantilla' and target_id = 'biz_cita' order by id desc limit 1`) === 't', 'editar: la auditoría dice el antes y el después');
+  await a.goto(B + '/admin/notificaciones'); await probada(/para el 14\/11 a las 7:30 PM con Luis\. Tienes hasta antes de las 4:30 PM del 14\/11\.$/, 'probar: sale el texto editado');
+  citaDeFabrica();
   await a.goto(B + '/admin/notificaciones?tab=log'); await a.getByText('SMS EN PRUEBAS').first().waitFor(); ok(!!(await vis(a.getByText('SMS APAGADO').first())), 'envíos: estado del SMS por aviso');
   await a.screenshot({ path: OUT + 'j4-admin-log-d.png', fullPage: true });
   await a.goto(B + '/admin/notificaciones?tab=rules'); await a.getByText('Horas de silencio').first().waitFor(); ok(true, 'reglas');

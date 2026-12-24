@@ -3,7 +3,7 @@
 _Pantallas: Panel › Lo que vendes › Propiedades (la lista y cada propiedad) y › Tu herramienta («Propiedades y visitas» para rentas, «Casas en venta»
 para agentes y vendedores, «Préstamos y requisitos» para hipotecas, «Cuartos y lo que incluye» para cuartos); Panel › Tu página › Tus licencias; Super
 Admin › Negocios 360° › Lo que vende y Catálogo › Vivienda justa. Las solicitudes de visita se responden en Panel › Visitas (ver `panel-visitas`); la
-vivienda justa completa está en `vivienda-justa`. Versión: 7 nov 2026. Audiencia: vecino. Tema: explorar._
+vivienda justa completa está en `vivienda-justa`. Versión: 23 dic 2026. Audiencia: vecino. Tema: explorar._
 
 ## Qué hace
 Lo que más preguntan en Bienes Raíces: **¿cuánto necesito para mudarme y me la rentan sin seguro social?** Cada propiedad dice su
@@ -40,7 +40,7 @@ Section 8 y mascotas, desde cuándo está libre, el contrato y **las horas de vi
 - **Lo que piden** dice qué papeles, nunca números: si escribes un número de seguro social, ITIN o cuenta, no se guarda.
 - **Vivienda justa**: si el nombre, la descripción, lo que piden o el contrato traen una frase que prefiere o excluye a alguien por quién
   vive (niños, familia, religión, origen, sexo, discapacidad, edad, «No Section 8»…), **no se guarda** y la app te dice qué frase quitar.
-  Ver «Vivienda justa» (vivienda-justa.md).
+  Ver `vivienda-justa.md`.
 - **Cuartos y vivienda compartida**: tu página muestra **solo la zona**; la dirección exacta le llega a la persona cuando confirmas su visita.
   En las demás propiedades puedes prender «Mostrar solo la zona». Con la zona, la dirección (la calle
   con su número, aunque la abrevies) no puede ir en el nombre, la descripción, lo que piden, el contrato ni el otro pago.
@@ -116,7 +116,7 @@ It also states what is included (electricity, water, gas, internet, trash, heati
 - **What you ask for** says which papers, never numbers: if you type a Social Security, ITIN or account number, it is not saved.
 - **Fair housing**: if the name, the description, what you ask for or the lease contains a phrase that prefers or excludes someone for who
   lives there (children, family, religion, origin, sex, disability, age, «No Section 8»…), it is **not saved** and the app tells you which
-  phrase to remove. See «Fair housing» (vivienda-justa.md).
+  phrase to remove. See `vivienda-justa.md`.
 - **Rooms and shared housing**: your page shows **only the area**; the exact address reaches the person when you confirm their viewing. On
   other properties you can turn on «Show the zone only». With the zone, the address (street and
   number, even abbreviated) cannot go in the name, the description, what you ask for, the lease or the other payment.

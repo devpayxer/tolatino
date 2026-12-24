@@ -5,12 +5,12 @@ const R = ENT.RAIZ, G = 'enVivoCadaQuien';
 const L = 'apps/web/lib/';
 // [archivo, texto, defecto, lo que dice el guardián]
 const casos = [
-  ...['ruta', 'puerta', 'avisos', 'mensajes', 'comunidad'].map((x) => [`${L}${x}-vivo.ts`, 'const f: Cb = AsyncResource.bind(cb);', 'const f: Cb = cb;', 'atada a la petición']),
+  ...['ruta', 'puerta', 'avisos', 'mensajes', 'comunidad', 'panel'].map((x) => [`${L}${x}-vivo.ts`, 'const f: Cb = AsyncResource.bind(cb);', 'const f: Cb = cb;', 'atada a la petición']),
   [L + 'ruta-vivo.ts', 's.add(f);', 's.add(cb);', 'atada a la petición'],
   [L + 'mensajes-vivo.ts', 'x.delete(f);', 'x.delete(cb);', 'atada a la petición'],
   [L + 'avisos-vivo.ts', 'import { AsyncResource } from "node:async_hooks";', 'const AsyncResource = { bind: (x: any) => x };', 'es el de node:async_hooks'],
   [L + 'puerta-vivo.ts', 'export function escuchar(', 'export function atender(', 'sin una función escuchar'],
-  [L + 'ruta-vivo.ts', 'await c.query("listen ruta");', 'await c.query(LISTEN);', 'solo encontré 4'],
+  [L + 'ruta-vivo.ts', 'await c.query("listen ruta");', 'await c.query(LISTEN);', 'solo encontré 5'],
   ['apps/web/app/api/ruta/vivo/route.ts', 'import { escucharRuta } from "@/lib/ruta-vivo";', 'import { escucharRuta } from "@/lib/ruta-vivo";\nimport { alCambiarConfig } from "@/lib/cambios-config"; alCambiarConfig(() => undefined);', 'una ruta no escucha la recarga'],
 ];
 let bien = 0, total = 0;

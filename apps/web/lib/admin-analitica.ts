@@ -6,6 +6,10 @@ import { analisisAparte } from "./db-analisis";
 import type { Pool } from "pg";
 import { txAcceso, type Acceso } from "./acceso-db";
 
+/* Lo que tardó el negocio en contestar una cita, en minutos: la misma cuenta que RESPUESTA_MIN (lib/plazo-negocio.ts), desde que abre. Escrita aquí para que el guardián
+   lecturaSoloAnalitica vea la columna que lee el rol de análisis. */
+const RESPUESTA_MIN = `(greatest(0, extract(epoch from o.answered_at - coalesce(o.answer_from, o.sent_at))) / 60)`;
+
 /* Seguridad · S-02 (0471) · Lo que lee analitica_cobros: por la réplica (tolatino_lectura) no se declara; sin réplica aparte (el sandbox) la consulta va
    por la conexión principal y la base exige quién pide en la MISMA transacción: el miembro del equipo que abrió Analítica, o el sistema para el reporte
    programado (lib/reportes.ts, que no lleva miembro). */
@@ -94,13 +98,13 @@ export async function saludPro(s: Alcance, dias: number) {
               count(*) filter (where coalesce(o.details->'seguro'->>'kind', 'none') <> 'none' and (o.details->'seguro'->>'acepta')::boolean)::int as segok,
               count(*) filter (where exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'declined' and e.note->>'es' like 'No aceptan su seguro%'))::int as segno,
               count(*) filter (where o.status = 'done')::int as hechas, count(*) filter (where o.status_detail = 'noshow')::int as noshow,
-              round(avg(extract(epoch from o.answered_at - o.sent_at) / 60) filter (where o.answered_at is not null))::int as resp
+              round(avg(${RESPUESTA_MIN}) filter (where o.answered_at is not null))::int as resp
          from operations o where o.kind = 'appointment' and o.details->>'rubro' = 'salud' and o.sent_at > now() - make_interval(days => $2) and ${scope("o.city_id")}`, [s.cities, dias]),
     dbAnalisis().query<{ n: number; consultas: number; contrato: number; total: number; resp: number | null }>(
       `select count(*)::int as n, count(*) filter (where o.status = 'done' or o.status_detail in ('consulted', 'quote', 'hired'))::int as consultas,
               count(*) filter (where o.status_detail in ('hired', 'done'))::int as contrato,
               count(*) filter (where exists (select 1 from written_totals t where t.operation_id = o.id))::int as total,
-              round(avg(extract(epoch from o.answered_at - o.sent_at) / 60) filter (where o.answered_at is not null))::int as resp
+              round(avg(${RESPUESTA_MIN}) filter (where o.answered_at is not null))::int as resp
          from operations o where o.kind = 'appointment' and o.details->>'rubro' = 'pro' and o.sent_at > now() - make_interval(days => $2) and ${scope("o.city_id")}`, [s.cities, dias]),
     dbAnalisis().query<{ cobro: number; base: number }>(
       `select count(*) filter (where (r.answers->>'cobro')::int = 1)::int as cobro, count(*) filter (where r.answers ? 'cobro')::int as base

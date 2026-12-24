@@ -99,16 +99,16 @@ const MiB = 1024 * 1024;
     console.log('3 · El tope a mitad de la subida');
     {
       const antes = V.recibidos.length, antesS3 = S3.pedidos.length;
-      const f = D.formularioEnFlujo({ largo: 125 * MiB, conLargo: false });
+      const f = D.formularioEnFlujo({ largo: 100 * MiB, conLargo: false });
       f.headers['content-length'] = String(1 * MiB); // miente: el tope no confía en él
       const r = await subir(f);
-      ok(r.st === 413 && /máximo 120 MB/.test(r.j.mensaje?.es ?? ''), `content-length mentiroso (1 MB) y 125 MB de cuerpo → 413 «${r.j.mensaje?.es}»`);
+      ok(r.st === 413 && /máximo 95 MB/.test(r.j.mensaje?.es ?? ''), `content-length mentiroso (1 MB) y 100 MB de cuerpo → 413 «${r.j.mensaje?.es}»`);
       ok(V.recibidos.length === antes && S3.pedidos.length === antesS3, 'nada llegó al servicio ni al almacén');
       limpio('cortado a mitad');
       const g = D.formularioEnFlujo({ largo: 1 * MiB });
-      g.headers['content-length'] = String(121 * MiB);
+      g.headers['content-length'] = String(96 * MiB);
       const r2 = await subir(g);
-      ok(r2.st === 413 && g.enviados() <= 256 * 1024, `content-length de 121 MB → 413 sin leer el cuerpo (${g.enviados()} B leídos)`);
+      ok(r2.st === 413 && g.enviados() <= 256 * 1024, `content-length de 96 MB → 413 sin leer el cuerpo (${g.enviados()} B leídos)`);
     }
 
     console.log('4 · El cupo de videos a la vez');

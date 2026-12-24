@@ -25,6 +25,7 @@ const limpiar = () => { sql(`update service_requests set status = 'cancelled' wh
   sql(`update user_homes set is_default = false where user_id = ${MARISOL} and removed_at is null`);
   sql(`update user_homes h set is_default = true, kind = 'casa' from user_addresses a where a.id = h.address_id and h.user_id = ${MARISOL} and h.removed_at is null and a.street = '112 W Oak St' and a.removed_at is null`);
   const b = await chromium.launch(); const err = [];
+  require('../lib/negocio-nuevo.cjs').sinTopeDeCitas('5705550122');
   const m = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); globalThis.__p = [m]; await entrar(m, '5705550122');
   m.on('pageerror', e => err.push(e.message)); m.on('console', x => { if (x.type() === 'error' && !/Failed to load|404|pexels|ERR_/.test(x.text())) err.push('console ' + x.text()); });
   // ── Pedir ──
