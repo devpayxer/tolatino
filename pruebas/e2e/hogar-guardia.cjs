@@ -36,7 +36,11 @@ let bien = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); bie
     const eq = (...x) => x.sort().join();
 
     const a = await caso();
-    ok(await corre(a.num) === eq(S1, S2, S3), 'sin nadie de guardia suena a todo el que puede atender en esa ciudad: no a quien solo ve ni a otra ciudad');
+    // Esta primera vuelta, con el usuario de la app y su RLS (no como el dueño de la base): es quien la corre de verdad.
+    await q(`select set_config('tolatino.acceso', 'sistema:barrido', true), set_config('tolatino.acceso_firma', encode(hmac(convert_to('sistema:barrido|' || pg_backend_pid() || '|' || (extract(epoch from now()) * 1000000)::bigint, 'UTF8'), (select llave from acceso_llave where id = 1), 'sha256'), 'hex'), true)`);
+    await q('set local role tolatino_app');
+    const primera = await corre(a.num); await q('reset role');
+    ok(primera === eq(S1, S2, S3), 'sin nadie de guardia suena a todo el que puede atender en esa ciudad: no a quien solo ve ni a otra ciudad');
     const x = sono.length ? sono[0] : null;
     ok(x.tpl === 'sop_seguridad' && x.o.href === `/admin/soporte?caso=${a.num}` && Object.keys(x.v).sort().join() === 'ciudad,num', 'el aviso lleva a su caso y solo dice la ciudad y el número');
     const t = await v1(`select grp, sms, sms_mode, push, body->>'es' as es, body->>'en' as en from notif_templates where key = 'sop_seguridad'`);

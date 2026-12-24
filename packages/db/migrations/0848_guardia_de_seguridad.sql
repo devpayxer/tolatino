@@ -55,6 +55,8 @@ create or replace function guardia_llama(p_caso bigint) returns uuid[] language 
   select coalesce((select array[x.user_id] from sigue x), (select array_agg(y.user_id order by y.user_id) from puede y))
 $$;
 alter function guardia_llama(bigint) security definer set search_path = public, pg_temp;
+revoke execute on function guardia_llama(bigint) from public;
+grant execute on function guardia_llama(bigint) to tolatino_app;
 
 insert into config_keys (key, min, max, def, unit, section, label, help, editable, bloqueo, edit_in, sort) values
   ('seguridad_guardia_min', 2, 30, 5, '{"es":"minutos","en":"minutes"}', 'soporte', '{"es":"Guardia de seguridad · cuánto espera antes de llamar a la siguiente persona","en":"Safety duty · how long before calling the next person"}',
