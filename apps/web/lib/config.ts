@@ -26,7 +26,7 @@ export type ClaveConfig =
   | "pts_tope_dia"
   | "sp_seguro_guardar_h" | "sp_total_escrito_dias" | "sp_notas_purga_dias" | "sp_fotos_ayuda_dias" | "ayuda_negocio_h" | "cita_noatendio_min"
   | "noche_responder_min" | "noche_mesa_guardada_min" | "noche_fila_viva_min" | "noche_corte_min"
-  | "insc_responder_h" | "insc_oferta_h" | "insc_baja_h" | "ninos_purga_dias" | "insc_grupos_n" | "insc_grupos_dias"
+  | "insc_responder_h" | "insc_oferta_h" | "insc_baja_h" | "ninos_purga_dias" | "ninos_sigue_dias" | "ninos_sigue_resp_dias" | "insc_grupos_n" | "insc_grupos_dias"
   | "fe_responder_h" | "vis_responder_h" | "vis_paso_h" | "vis_purga_dias" | "lic_aviso_dias" | "dealer_doc_fee_cap_cents"
   // 6a · Eventos (0106)
   | "evt_revision_h" | "evt_fechas_max" | "evt_dias_adelante" | "evt_fotos_max" | "evt_dias_seguidos_max"
@@ -125,6 +125,10 @@ export type ClaveConfig =
   | "ana_auto_min" // E-2 · Analítica de Auto por subcategoría: el mínimo de casos por cifra (0512; Configuración › Hogar y Auto)
   // 22 dic · las salidas de una cita confirmada (0583, lib/citas-salidas.ts)
   | "cita_nollego_min" | "cita_sinmarcar_h" | "cita_camino_min"
+  // 0901 · Fiestas: los días de cada política y el rato para arrepentirse (lib/fiestas-politica.ts).
+  | "fiesta_flexible_d" | "fiesta_normal_d" | "fiesta_firme_d" | "fiesta_arrepentirse_h"
+  // 0902 · Fiestas: el día (lib/fiestas-dia.ts).
+  | "fiesta_llegue_antes_h" | "fiesta_llegue_m" | "fiesta_nollego_min" | "fiesta_nollego_cancela_min" | "fiesta_nollego_equipo_h" | "fiesta_noestaba_min" | "fiesta_noestaba_resp_h" | "fiesta_cancelan_n" | "fiesta_cancelan_dias" | "fiesta_cancela_cerca_dias" | "cola_sla_fcancela"
   | "cita_prop_h" // 23 dic · cuánto tiene el cliente para contestar la hora que le propone el negocio (0594)
   | "veh_recordatorios" | "veh_int_aceite_m" | "veh_int_aceite_mi" | "veh_int_rot_m" | "veh_int_rot_mi" | "veh_int_insp_m" | "veh_recordatorio_hora" | "casa_recordatorios" | "casa_recordatorio_hora"
   // C-2a · cotizar a hasta 3 en Auto y preguntar por una pieza: topes, plazos e interruptores (0494; Configuración › Hogar y Auto)

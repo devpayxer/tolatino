@@ -7,6 +7,7 @@ const MOTIVO_CHAT: Record<string, string> = { spam: "Spam o publicidad", off: "O
 export const MOTIVO_DM: Record<string, string> = { acoso: "Acoso o amenazas", spam: "Spam o ventas", priv: "Pide o comparte datos privados", otro: "Otra cosa" };
 import type { Staff } from "./admin";
 import { INCIDENTE_SQL, UMBRAL_NOCHE } from "./noche-vigilar";
+import { FALLO_FIESTA } from "./fiestas-vigilar";
 import { AYUDA_DE, COLAS, MOTIVO_RESENA, ORDEN_COLAS, espera, slaCase, uneTicket, type ClaveCola, type Cola } from "./colas";
 import { cfgSql, valor, valores } from "./config";
 import { APELABLE, MOTIVO_REP, REGLA_L, type Apelable } from "./moderacion-comun";
@@ -157,6 +158,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
       : x.queue === "salir" ? { title: `No le dejan cancelar · ${b}`, sub: "Membresía con la baja pedida en la app" }
       : x.queue === "grupo" ? { title: `Grupos que no abrieron · ${b}`, sub: "3 o más grupos cancelados en 90 días" }
       : x.queue === "estafa" ? { title: `Posible estafa · ${b}`, sub: `${ESTAFA_L[x.sopr ?? ""] ?? "Le pidieron dinero"} · el anuncio está en pausa` }
+      : x.queue === "fcancela" ? { title: `Fiestas canceladas · ${b}`, sub: "Canceló o no llegó a fiestas confirmadas · mira cada una" }
       : x.queue === "plantones" ? { title: `Plantones · ${b}`, sub: "3 o más «No vino» en 30 días · mira cada una" }
       : x.queue === "sop" ? { title: `${AYUDA_DE[x.sopk ?? "order"] ?? "Ayuda con un pedido"} · ${b}`, sub: x.sopr === "inseguro" ? "Se sintió inseguro · va directo a To'Latino" : "El cliente espera una respuesta" }
       : x.queue === "mesa" ? { title: `Mesas no respetadas · ${b}`, sub: `${UMBRAL_NOCHE} o más en 30 noches · mira cada una` }
@@ -534,6 +536,17 @@ export async function caso(s: Staff, id: string) {
         order by o.night_date desc, o.id desc limit 50`, [q.business_id])).rows;
     const off = (await db().query<{ off: boolean }>(`select coalesce(modules_off ? 'rsv', false) as off from businesses where id = $1`, [q.business_id])).rows[0]?.off ?? false;
     return { ...base, negocio, noche: { L, pausado: off } };
+  }
+  if (q.queue === "fcancela") {
+    // FI-1a · Las fiestas confirmadas que canceló o a las que no llegó en el período, con lo que pasó con el depósito, y si «Pedir fecha» ya está en pausa.
+    const L = (await qAcceso<{ num: string; dia: string; k: string; cx: string; faltan: number; dep: number; devuelto: number; quien: string; uid: string; motivo: string | null }>({ equipo: s.id },
+      `select o.number as num, (o.scheduled_at at time zone ci.timezone)::date::text as dia, coalesce(o.details->'svc'->>'es', 'Fiesta') as k, o.cancel_reason as cx, ceil(extract(epoch from o.scheduled_at - o.cancelled_at) / 86400)::int as faltan,
+              coalesce(o.deposit_cents, 0) as dep, coalesce(p.refunded_cents, 0) as devuelto, coalesce(nullif(u.first_name, ''), 'Cliente') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as quien, u.id::text as uid,
+              coalesce(o.details->>'motivoNeg', o.details->>'motivoEq') as motivo
+         from operations o join cities ci on ci.id = o.city_id join users u on u.id = o.user_id left join payments p on p.operation_id = o.id and p.kind = 'deposit'
+        where o.business_id = $1 and ${FALLO_FIESTA} and o.cancelled_at > now() - make_interval(days => ${cfgSql("fiesta_cancelan_dias")}) order by o.cancelled_at desc limit 50`, [q.business_id])).rows;
+    const e = (await db().query<{ off: boolean; baja: boolean }>(`select coalesce(b.modules_off ? 'svc', false) as off, coalesce(f.baja_hasta > now(), false) as baja from businesses b left join fiesta_settings f on f.business_id = b.id where b.id = $1`, [q.business_id])).rows[0];
+    return { ...base, negocio, fcancela: { L, pausado: e?.off ?? false, baja: e?.baja ?? false } };
   }
   if (q.queue === "rec") {
     const r = (await db().query<{ business_name: string; cat: string | null; cat_id: string | null; where: string | null; address: string | null; contact_phone: string | null; how_known: string | null; note: string | null; ciudad: string; by_user_id: string; quien: string | null; reveal_me: boolean; is_mine: boolean }>(

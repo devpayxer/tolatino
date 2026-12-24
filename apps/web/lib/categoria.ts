@@ -194,6 +194,8 @@ export const COLUMNAS = `b.id, b.category_id as cat, b.name, s.plan = 'pro' as p
 export const DESDE = `from businesses b join business_stats_cache s on s.business_id = b.id, c, t
              where b.city_id = $1 and b.status = 'active' and ${CAT_EN_CIUDAD("b")}
                and ${DENTRO("c.default_radius")}`;
+/* FI-1a · Fiestas: quien cancela fiestas confirmadas sale al final de su grupo (Pro o no) mientras dura su baja (lib/fiestas-vigilar.ts), sea cual sea el orden elegido. */
+const BAJA_FIESTA = (cat: string) => (cat === "NEG-FIESTA" ? "(exists (select 1 from fiesta_settings f where f.business_id = r.id and f.baja_hasta > now())), " : "");
 export const FOTO = (x: string) =>
   `(select m.url from media m where m.owner_kind = 'business' and m.owner_id = ${x}.id and m.status = 'visible' order by m.sort limit 1) as photo`;
 export const conFoto = <X extends { photo: string | null }>(x: X) => ({ ...x, photo: foto(x.photo) });
@@ -259,14 +261,14 @@ export async function resultados(p: Pedido): Promise<{ items: Resultado[]; total
   params.push(pagina * n);
   const off = `$${params.length}`;
   // Pro primero siempre (prototipo negVals). En «Relevancia» los Pro rotan cada día para repartir la vitrina.
-  const orden = {
+  const orden = BAJA_FIESTA(p.cat) + {
     rel: `case when pro then mod(rn - mod(dia, greatest(npro, 1)) + npro, greatest(npro, 1)) end, score desc, id`,
     near: `mi asc nulls last, id`,
     top: `rating desc nulls last, id`,
     rev: `reviews desc, id`,
   }[p.orden];
   const r = await db().query<Resultado & ConFotosJ & { total: string }>(
-    // nosemgrep: tolatino-sql-con-texto-interpolado — condiciones() solo pone $n; el orden sale de un mapa fijo; CTE validado; offset como $n
+    // nosemgrep: tolatino-sql-con-texto-interpolado — condiciones() solo pone $n; BAJA_FIESTA es un texto fijo; el orden sale de un mapa fijo; CTE validado; offset como $n
     `${CTE(p.punto)},
           base as (select ${COLUMNAS} ${DESDE} and b.category_id = $2${extra}),
           r as (

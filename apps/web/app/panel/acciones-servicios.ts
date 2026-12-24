@@ -32,6 +32,7 @@ async function hacer(id: string, fn: (c: PoolClient, a: Acceso) => Promise<Res |
   const a = typeof id === "string" ? await accesoPanel(id, "cat") : null;
   if (!a) return SIN_ACCESO;
   const r = await tx(async (c) => {
+    await c.query(`select 1 from businesses where id = $1 for no key update`, [a.negocio.id]); // el negocio antes que el servicio, como todos (los filtros de abajo lo escriben)
     const x = await fn(c, a);
     // Doctores y Profesionales: sus filtros salen de los servicios (sin cita, consulta gratis, por video…).
     if (!x || x.ok) { await recalcularFiltrosSP(c, a.negocio.id); await recalcularFiltrosFiesta(c, a.negocio.id); await recalcularFiltrosTrans(c, a.negocio.id); await recalcularFiltrosNoche(c, a.negocio.id); await recalcularFiltrosEdu(c, a.negocio.id); await (await import("@/lib/ninos")).recalcularFiltrosNinos(c, a.negocio.id); await (await import("@/lib/deporte")).recalcularFiltrosDeporte(c, a.negocio.id); await (await import("@/lib/fe")).recalcularFiltrosFe(c, a.negocio.id); }

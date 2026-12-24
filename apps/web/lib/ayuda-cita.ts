@@ -165,7 +165,8 @@ const RECIENTE_SQL = `case when o.kind = 'tickets' then ${BOL_RECIENTE} else coa
               or (o.kind = 'enrollment' and o.status = 'confirmed' and o.status_detail in ('started', 'cancel_req')) end`;
 /* La cita ya terminó (dada, cancelada o cerrada sin marcar) y la solicitud es de antes: se puede ampliar una vez. La que se canceló por «No me atendieron» ya devolvió todo. */
 const AMPLIABLE_SQL = `(o.kind = 'appointment' and (h.widened_at is null and h.created_at < coalesce(o.done_at, o.cancelled_at)
-    or h.widened_at is null and o.status = 'expired' and h.created_at < (select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'expired')) and coalesce(o.cancel_reason, '') <> 'no_atendio')`;
+    or h.widened_at is null and o.status = 'expired' and h.created_at < (select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'expired')) and coalesce(o.cancel_reason, '') <> 'no_atendio')
+    or (o.kind = 'party' and o.status = 'done' and h.reason = 'nollego' and h.status = 'resolved' and h.widened_at is null and h.created_at < o.done_at)`; // la fiesta que sí se dio: el caso de ese día no gasta su ayuda
 const motivosDe = (r: RubroAyuda, m: Momento, detalle: string | null): MotivoCita[] => m === "noatendio" ? ["noatendio"] : m === "media" ? (detalle === "road" ? EN_CAMINO : A_MEDIAS[r] ?? []) : m === "dada" ? MOTIVOS[r] : m === "sindar" ? [...SIN_CITA] : [];
 export async function ayudaDeCita(userId: string, numero: string): Promise<CitaAyudaVista | null> {
   if (!NUM.test(numero)) return null;

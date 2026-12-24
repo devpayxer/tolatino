@@ -29,6 +29,19 @@ export function contratoTexto(h: Pick<HerrDep, "contrato" | "salir">, es: boolea
   if (!h.contrato) return es ? "Sin contrato: cancelas cuando quieras" : "No contract: cancel any time";
   return (es ? `Contrato de ${h.contrato} meses` : `${h.contrato}-month contract`) + (h.salir ? (es ? ` · cancelar antes cuesta ${usdD(h.salir)}` : ` · cancelling early costs ${usdD(h.salir)}`) : (es ? " · cancelar antes no cuesta" : " · no early cancellation fee"));
 }
+/* ND-2 (23 dic) · La cuota de inscripción se dice ANTES de enviar, se copia en la solicitud y la ven los dos: una vez, en el lugar; To'Latino no la cobra. */
+export const cuotaEntradaTexto = (cents: number, es: boolean) => (cents ? (es ? `${usdD(cents)} · una vez, en el lugar` : `${usdD(cents)} · once, at the place`) : (es ? "Sin cuota de inscripción" : "No signup fee"));
+/* Las condiciones de una membresía que la persona tenía delante contra las de ahora. Si algo quedó peor (contrato más largo, salirse o entrar cuesta más), o la pantalla no
+   las mandó, no se envía nada: se enseña lo nuevo y vuelve a tocar (como montoVisto, S-48, que mira el precio). Si mejoró, vale lo de ahora. */
+export type CondDep = { contrato: number; salir: number; inscripcion: number };
+export function condicionesVistas(visto: unknown, hoy: CondDep): Bi | null {
+  const v = (visto && typeof visto === "object" ? visto : {}) as Record<string, unknown>;
+  const K = ["contrato", "salir", "inscripcion"] as const;
+  if (K.every((k) => Number.isSafeInteger(v[k]) && (v[k] as number) >= hoy[k])) return null;
+  const L = (es: boolean) => `${contratoTexto(hoy, es)}. ${es ? "Cuota de inscripción" : "Signup fee"}: ${hoy.inscripcion ? cuotaEntradaTexto(hoy.inscripcion, es) : (es ? "ninguna" : "none")}`;
+  if (!visto) return { es: `Recarga la página: falta enseñarte las condiciones. Ahora son: ${L(true)}. No se envió nada.`, en: `Reload the page: you have not seen the terms yet. They are now: ${L(false)}. Nothing was sent.` };
+  return { es: `Revisa las condiciones antes de enviar. Ahora son: ${L(true)}. No se envió nada.`, en: `Check the terms before you send. They are now: ${L(false)}. Nothing was sent.` };
+}
 export function tituloDep(h: Pick<HerrDep, "liga">, es: boolean) { return h.liga ? (es ? "Liga e inscripciones" : "League and signups") : (es ? "Membresías y contrato" : "Memberships and contract"); }
 /* summary L308. */
 export function resumenDep(h: HerrDep, es: boolean) {

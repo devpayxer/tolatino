@@ -9,7 +9,7 @@ import { randomInt } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { vigilarNoche } from "./noche-vigilar";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, SWEEP, type Retenida } from "./cobros";
-import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, pideSoltarSi, sinDevoluciones, soltadaO, vistaSoltada, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
+import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, vistaSoltada, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { herramientaNoche, NOCHE_SQL } from "./noche";
@@ -393,7 +393,7 @@ export async function nocheCliente(userId: string, numero: string, que: QueNoche
 }
 
 /* ── El local cancela una mesa (motivo obligatorio; devolución completa siempre) ── */
-export async function cancelarNocheNegocio(negocio: string, numero: string, motivo: string, actorId: string): Promise<ResN & { devolucion?: DevCuenta }> {
+export async function cancelarNocheNegocio(negocio: string, numero: string, motivo: string, actorId: string, pagar: boolean): Promise<ResN & { devolucion?: DevCuenta }> {
   const mot = String(motivo ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 200);
   if (!NUM_N.test(numero)) return no("Esa reserva no existe.", "That booking does not exist.");
   if (mot.length < 4) return no("Escribe el motivo: el cliente lo ve.", "Write the reason: the client sees it.");
@@ -406,6 +406,7 @@ export async function cancelarNocheNegocio(negocio: string, numero: string, moti
     await ponerAcceso(c, { negocio });
     const o = await leerNoche(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o || o.status !== "confirmed" || o.det.in_n || o.det.llego) return no("Esta reserva ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
+    const sinPermiso = faltaCobros(o, pagar); if (sinPermiso) return sinPermiso;
     await c.query(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now(), cancel_reason = 'negocio', details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ motivoNeg: mot })]);
     await ev(c, o.id, "night_biz_cx", "member", actorId, { es: `Canceló el local: ${mot}`, en: `Cancelled by the venue: ${mot}` });
     // 4ne: una mesa confirmada que el local cancela cuenta para «Mesas no respetadas».

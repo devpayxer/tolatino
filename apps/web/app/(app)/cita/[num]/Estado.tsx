@@ -9,6 +9,7 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { citaAccion, totalDecidir } from "./acciones";
+import { BorrarNino } from "../../BorrarNino";
 import type { CitaVista } from "@/lib/citas";
 import { antesDe, horasTxt } from "@/lib/plazo-txt";
 import { noCambiaTxt, paginaCambiar } from "@/lib/cambio-cita";
@@ -173,7 +174,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
     steps.splice(2, steps.length - 2, ...LB.map((label, j) => ({ label: done && c.paso === "nohire" && j >= 2 ? (j === 2 ? E2("No contrataste", "You did not hire") : label) : label, time: j === 0 && !c.paso ? `${diaS} ${horaL(c.m)}`.toUpperCase() : "", state: j < k ? "done" : j === k && !done ? "current" : done && j < k ? "done" : "next" })));
   }
   const optL = c.opts.map((o) => nm(o.o)).join(" · "), addL = c.adds.map((a) => nm(a.name)).join(" · ");
-  const paraL = c.para === "me" ? yo : `${c.nombre ?? E2("Otra persona", "Someone else")}${c.para === "kid" && c.edad ? ` · ${c.edad}${E2(" años", " yrs")}` : ""}`;
+  const paraL = c.para === "me" ? yo : `${c.nombre ?? (c.para === "kid" ? E2("Tu hijo o hija", "Your child") : E2("Otra persona", "Someone else"))}${c.para === "kid" && c.edad ? ` · ${c.edad}${E2(" años", " yrs")}` : ""}`;
   const cantL = cantidadTexto(c.cant, es);
   // CZ (22 dic) · La visita o el presupuesto que el negocio marcó «Gratis» se dice así, no «$0»; con un estimado o extras, el dinero es el del estimado.
   const libre = (c.gratis || c.rubro === "hogar") && c.total === 0 && !c.dep && !(c.est && (c.est.estimado || c.est.extras.length));
@@ -190,7 +191,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   if (sal) {
     const PA: Record<string, string> = { yo: E2("Para mí", "For me"), hijo: E2("Para mi hijo o hija", "For my child"), otro: E2("Para otra persona", "For someone else") };
     rows.splice(0, rows.length, [E2("SERVICIO", "SERVICE"), nm(c.svc)], [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}`], [E2("CON", "WITH"), c.con?.nombre ?? E2("El primero libre", "First available")],
-      [E2("SEGURO", "INSURANCE"), nm(sal.seguro)], [E2("PACIENTE", "PATIENT"), PA[sal.para] ?? ""], [E2("DÓNDE", "WHERE"), sal.tele ? E2("Por video", "By video") : c.negocio.direccion ?? (c.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : c.negocio.nombre)], [E2("EN LA CONSULTA", "AT THE VISIT"), nm(sal.precio)]);
+      ...(nm(sal.seguro) ? [[E2("SEGURO", "INSURANCE"), nm(sal.seguro)]] : []), ...(sal.para ? [[E2("PACIENTE", "PATIENT"), PA[sal.para] ?? ""]] : []), [E2("DÓNDE", "WHERE"), sal.tele ? E2("Por video", "By video") : c.negocio.direccion ?? (c.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : c.negocio.nombre)], [E2("EN LA CONSULTA", "AT THE VISIT"), nm(sal.precio)]);
   }
   const rest = Math.max(0, c.total - c.dep), tarjeta = c.tarjeta ?? E2("tu tarjeta", "your card");
   const restW = silla && c.con ? E2(`en la silla de ${c.con.corto}`, `at ${c.con.corto}'s chair`) : aDom ? E2("al terminar la visita", "when the visit is done") : E2("en el local", "at the shop");
@@ -402,6 +403,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
         </div>
         {ok && !c.ayuda && c.pedirAyuda.puede && !(prof && c.paso === "hired") && <div className="grid"><Button variant="secondary" size="md" icon="help" onClick={() => router.push(`/cita/${c.numero}/ayuda`)}>{ayudaT}</Button></div>}
         {ok && !c.ayuda && !c.pedirAyuda.puede && c.pedirAyuda.desde && <div className="text-pretty px-1 text-center text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2(`Si no te atienden, podrás decirlo desde las ${c.pedirAyuda.desde}.`, `If you are not seen, you can say so from ${c.pedirAyuda.desde}.`)}</div>}
+        {(done || dead) && c.purga != null && <BorrarNino numero={c.numero} dias={c.purga} es={es} />}
         {puedeCx && <div className="py-1 text-center"><button type="button" onClick={() => setHoja("cx")} className="text-[12.5px] font-bold text-danger">{E2("Cancelar cita", "Cancel booking")}</button></div>}
       </div>
       {hoja && (

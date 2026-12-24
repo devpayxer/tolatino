@@ -36,7 +36,7 @@ export async function buscarTodo(s: Staff, entrada: string): Promise<Resultados>
       : null,
     s.puede("tx", "ver") && /^[A-Za-z]{0,3}-?[0-9A-Za-z]{2,}$/.test(q)
       ? db().query<{ number: string; kind: string; total: number | null; bname: string | null }>(
-          `select o.number, o.kind, case when o.details->>'rubro' = 'salud' then null else o.total_cents end as total, b.name as bname from operations o left join businesses b on b.id = o.business_id
+          `select o.number, o.kind, case when o.details->>'rubro' = 'salud' then null when o.kind = 'enrollment' then coalesce(o.deposit_cents, 0) else o.total_cents end as total, b.name as bname from operations o left join businesses b on b.id = o.business_id
             where o.kind in ('order', 'market_order', 'hold', 'appointment', 'party', 'private_event', 'table', 'night', 'trip', 'enrollment', 'visit', 'tickets', 'rental', 'plan') and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[])) and upper(o.number) like upper($1) || '%' order by o.sent_at desc limit ${MAX}`, [q, s.cities])
       : null,
     gruposNav((k) => s.puede(k, "ver")),
@@ -47,7 +47,7 @@ export async function buscarTodo(s: Staff, entrada: string): Promise<Resultados>
     q,
     negocios: (neg?.rows ?? []).map((x) => ({ t: x.name, s: `${x.cat} · ${x.ciudad}`, href: `/admin/negocios/${x.id}`, icon: "store" })),
     usuarios: (usr?.rows ?? []).map((x) => ({ t: x.nombre ?? "(sin nombre todavía)", s: `${telefonoBonito(x.phone)}${x.ciudad ? ` · ${x.ciudad}` : ""}`, href: `/admin/usuarios/${x.id}`, icon: "users" })),
-    operaciones: (ops?.rows ?? []).map((x) => ({ t: `#${x.number}`, s: `${x.bname ?? "Sin negocio"}${x.total == null ? "" : ` · $${(x.total / 100).toFixed(2)}`}`, href: `/admin/transacciones?q=${encodeURIComponent(x.number)}`, icon: "bag" })), /* dinero fijo: super admin */
+    operaciones: (ops?.rows ?? []).map((x) => ({ t: `#${x.number}`, s: `${x.bname ?? "Sin negocio"}${x.total == null ? "" : x.kind === "enrollment" ? (x.total ? ` · matrícula $${(x.total / 100).toFixed(2)}` : "") : ` · $${(x.total / 100).toFixed(2)}`}`, href: `/admin/transacciones?q=${encodeURIComponent(x.number)}`, icon: "bag" })), /* dinero fijo: super admin */
     secciones: grupos.flatMap((g) => g.items).filter((i) => i.href && i.label.toLowerCase().includes(ql)).slice(0, MAX).map((i) => ({ t: i.label, s: "Sección", href: i.href!, icon: i.icon })),
   };
 }

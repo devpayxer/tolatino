@@ -338,7 +338,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     rentaDet: (oficio || d.cat === "NEG-TRANS") && ruta.det?.startsWith("renta:") ? await rentaPanel(d.id, ruta.det.slice(6)) : undefined,
     emDet: oficio && /^sol:E-/.test(ruta.det ?? "") ? (await emergenciasPanel(d.id, ruta.det!.slice(4)))[0] ?? null : undefined,
     lista: conCitas && ruta.sec === "cli" ? await citasLista(d.id, fC, q, typeof sp.antes === "string" ? sp.antes : null) : undefined, f: fC, q,
-    det: conCitas && ruta.det?.startsWith("cita:") ? await citaPanel(d.id, ruta.det.slice(5)) : undefined,
+    det: conCitas && ruta.det?.startsWith("cita:") ? await citaPanel(d.id, ruta.det.slice(5), acc.yo.id) : undefined,
     salidas: conCitas && ruta.det?.startsWith("cita:") ? await salidasNegocio(d.id, ruta.det.slice(5), !!(await accesoPanel(id, "pay"))) : undefined,
     ayuda: conCitas && ruta.det?.startsWith("cita:") ? await ayudaCitaPanel(d.id, ruta.det.slice(5)) : compra && /^(merc|apt):/.test(ruta.det ?? "") ? await ayudaCitaPanel(d.id, ruta.det!.replace(/^(merc|apt):/, "")) : /^(fiesta|viaje|noche|insc|vis|evp):/.test(ruta.det ?? "") && ruta.det !== "evp:aj" ? await ayudaCitaPanel(d.id, ruta.det!.replace(/^(fiesta|viaje|noche|insc|vis|evp):/, "")) : undefined,
     ayudas: (conCitas || compra || food) && ruta.sec === "hoy" ? await ayudasCitasNegocio(d.id) : undefined,
@@ -439,7 +439,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         const llamar = vivo && (await llamadaDisponible({ userId: acc.yo.id, negocio: d.id }, vivo.id)).includes("driver") ? vivo.id : null;
         const sinTramo = v.tramos.some((t) => ["no_driver", "searching", "offered"].includes(t.estado));
         const eq = sinTramo ? (await repartidoresDe(d.id)).filter((r) => r.estado === "active").map((r) => ({ id: r.id, nombre: r.nombre, enLinea: r.enLinea })) : [];
-        e.det = { e: v, linkVigente: x.linkVigente, buscarRestan: x.buscarRestan, listo: x.listo, busqueda: await busquedaVivo(d.id, n), llamarTramo: llamar, tramoSin: v.tramos.find((t) => ["no_driver", "searching", "offered"].includes(t.estado))?.id ?? null, equipo: eq };
+        e.det = { e: v, linkVigente: x.linkVigente, buscarRestan: x.buscarRestan, listo: x.listo, cobrado: x.cobrado, busqueda: await busquedaVivo(d.id, n), llamarTramo: llamar, tramoSin: v.tramos.find((t) => ["no_driver", "searching", "offered"].includes(t.estado))?.id ?? null, equipo: eq };
       } else e.det = null;
     }
     if (ruta.det === "envsr") e.sinRep = await sinRepartidorDe(d.id);

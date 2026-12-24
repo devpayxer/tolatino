@@ -12,6 +12,8 @@ _Pantallas: **Mi cuenta › Ajustes › Privacidad y seguridad › Descargar mis
   numeradas (avisos-1.csv, avisos-2.csv…), en orden. El LEEME dice cuántas filas y en cuántas partes va cada cosa. No se corta nada.
 - **Si repartes como independiente**, también vienen **las ofertas de viaje que te llegaron**: cuándo, de qué viaje, cuánto
   tardabas en llegar (mientras se guarda: 14 días), si la aceptaste, la rechazaste o se venció, y tu motivo si la rechazaste.
+- **Lo privado que escribiste** (los datos de tu niño en una inscripción o cita, tu nota a una iglesia) viene en **datos_privados_que_escribiste**, mientras no se
+  haya borrado. Va cifrado en To'Latino y se abre solo en tu archivo: el que prepara nuestro equipo no lo trae.
 - **Lo de otras personas no viene**: ni sus nombres, ni sus teléfonos, ni sus mensajes. Tampoco claves, códigos ni la ubicación exacta.
 - **Si tenías otra cuenta y To'Latino la juntó con esta** (por ejemplo, cuando cambiaste de número), lo que quedó en esa otra cuenta también viene:
   en una carpeta aparte, **cuenta-fusionada-1** (y -2, -3… si había más), solo con lo que tiene algo. El LEEME lo dice.
@@ -70,6 +72,8 @@ En el archivo, las ofertas de viaje van como `ofertas_recibidas`.
   numbered parts (avisos-1.csv, avisos-2.csv…), in order. The LEEME says how many rows and in how many parts. Nothing is cut.
 - **If you deliver as an independent**, **the trip offers you got** also come: when, for which trip, how long you would take
   to get there (while it is kept: 14 days), whether you accepted it, declined it or it expired, and your reason if you declined it.
+- **The private things you wrote** (your child's data in an enrollment or appointment, your note to a church) come in **datos_privados_que_escribiste**, while they have not
+  been deleted. They are encrypted in To'Latino and opened only in your file: the one our team prepares does not include them.
 - **Other people's data is not included**: not their names, phones or messages. No passwords, codes or exact location either.
 - **If you had another account and To'Latino merged it into this one** (for example, when you changed your number), what stayed on that other
   account comes too: in a separate folder, **cuenta-fusionada-1** (and -2, -3… if there were more), only with what has something. The LEEME says so.

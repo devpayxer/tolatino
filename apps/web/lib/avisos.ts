@@ -1,6 +1,7 @@
 import "server-only";
 import { qAcceso } from "./acceso-db";
 import { db } from "./db";
+import { avisoDe } from "./delicado";
 import { MODO_SMS } from "./entorno";
 import { canales, destino, encolar, estadoPushSql } from "./push/cola";
 import { enviarSms, hayEnvioSms } from "./sms";
@@ -60,8 +61,10 @@ async function enBajaSms(tel: string): Promise<boolean> {
 /* 18 dic (0483) · grupo: el aviso de la Comunidad agrupado (lib/avisos-comunidad.ts): se anota con su grupo y quiénes van, y los anteriores del mismo grupo
    sin leer quedan unidos a este (leídos y vistos, merged_into: no salen ni cuentan; nada se borra; lo une lib/avisos-comunidad.ts). sinPush: solo a la campana (el Me gusta que no es el
    primero del grupo, o el tope de push por hora de la Comunidad). */
-export async function avisar(userId: string, tpl: string, v: Vars, o: { href?: string; ref?: [string, string]; sinSms?: boolean; actor?: string | null; unaVez?: string; sinPush?: boolean; grupo?: { key: string; actores: string[] } } = {}): Promise<boolean | undefined> {
+/* Seguridad · S-36 · deNegocio: de qué negocio habla el aviso. Los de AVISOS_DELICADOS (lib/delicado.ts) eligen con él su plantilla: la de siempre, la que no lleva el texto o la neutra. */
+export async function avisar(userId: string, tpl: string, v: Vars, o: { deNegocio?: string; href?: string; ref?: [string, string]; sinSms?: boolean; actor?: string | null; unaVez?: string; sinPush?: boolean; grupo?: { key: string; actores: string[] } } = {}): Promise<boolean | undefined> {
   try {
+    tpl = await avisoDe(tpl, o.deNegocio);
     const r = (await db().query<{ grp: string; pref: string | null; sms: boolean; sms_mode: string; push: boolean; enlace: boolean; title: { es: string; en: string }; body: { es: string; en: string }; lang: string; phone: string; prefs: Record<string, boolean>; city: string | null; tz: string; silencio: boolean; pn: number }>(
       `select tp.grp, tp.pref, tp.sms, tp.sms_mode, tp.push, tp.sms_enlace as enlace, tp.title, tp.body, u.lang, u.phone, u.notif_prefs as prefs, u.home_city_id as city, coalesce(c.timezone, 'America/New_York') as tz,
               extract(hour from now() at time zone coalesce(c.timezone, 'America/New_York')) not between 7 and 21 as silencio,
@@ -173,10 +176,11 @@ export async function avisarTelefono(tel: string, tpl: string, v: Vars, o: { hre
 
 /* El mismo aviso a muchas personas en una sola escritura (p. ej. el resultado de una encuesta a quienes votaron). Solo plantillas
    sin SMS (las que llevan SMS van una por una con avisar()). Las variables pueden cambiar con el idioma de cada persona. */
-export async function avisarMuchos(ids: string[], tpl: string, v: { es: Vars; en: Vars }, o: { href?: string; ref?: [string, string]; actor?: string | null } = {}) {
+export async function avisarMuchos(ids: string[], tpl: string, v: { es: Vars; en: Vars }, o: { deNegocio?: string; href?: string; ref?: [string, string]; actor?: string | null } = {}) {
   const L = [...new Set(ids)].filter(Boolean);
   if (!L.length) return;
   try {
+    tpl = await avisoDe(tpl, o.deNegocio);
     // Un valor { es, en } dentro de v.es o v.en sale en el idioma de quien lo recibe (v.es para quien lee en español, v.en para quien lee en inglés).
     const ves = porIdioma(v.es, true), ven = porIdioma(v.en, false);
     const t = (await db().query<{ sms: boolean; grp: string; pref: string | null; title: { es: string; en: string }; body: { es: string; en: string } }>(`select sms, grp, pref, title, body from notif_templates where key = $1`, [tpl])).rows[0];

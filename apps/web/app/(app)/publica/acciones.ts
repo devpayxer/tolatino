@@ -314,6 +314,11 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
     // CA-5 · Otra categoría encendida: sus sugeridos y lo que agregó, filas reales sin precio y sin vender (el mismo alta común).
     if (catOn) creados = await altaCatalogo(c, { cat: d.cat!, negocio: slug, ciudad: loc.ciudad, actor: me.id, op: op ?? "local", tpls: dIn.tpls, cust: d.cust.map((x) => ({ n: x.n, p: Number(x.p) || 0 })) });
     await altaZonaY24(c, { cat: d.cat!, negocio: slug, actor: me.id, zona, tool: dv.tool as { h24?: boolean; zone?: number | null } | undefined });
+    // FI-1a (D1) · El depósito que contestó en el alta queda donde lo leen su panel, su página y la reserva (fiesta_settings, en centavos y de $50 en $50).
+    if (d.cat === "NEG-FIESTA") {
+      const dep = Math.min(1000, Math.max(0, Math.round((Number((dv.tool as { dep?: unknown } | undefined)?.dep) || 0) / 50) * 50));
+      await c.query(`insert into fiesta_settings (business_id, deposit_cents, updated_by) values ($1, $2, $3) on conflict (business_id) do nothing`, [slug, dep * 100, me.id]);
+    }
     if (op === "rento" && d.join)
       await c.query(`insert into business_members (business_id, user_id, kind, display_name, status, phone) select $1, $2, 'renter', $3, 'requested', $4 where exists (select 1 from businesses where id = $1 and status = 'active')`, [d.join, me.id, d.name, tel]);
     await c.query(

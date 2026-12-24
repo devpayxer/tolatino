@@ -65,6 +65,7 @@ export type Hechos = { promised?: string; done?: string; late?: number; win?: nu
 export type Tarjeta = {
   id: string; name: string; ini: string; mine: boolean; cnt: number; d: number; editada: boolean; src: Src; stars: number;
   answers: Respuestas; facts: Hechos; body: string; fotos: string[]; rec: Bi[]; reply: { text: string; d: number; lang?: "es" | "en"; offer?: boolean; ed?: boolean } | null;
+  sp?: "salud" | "pro" | null; // Doctores o Profesionales: su forma de tarjeta
   lang?: "es" | "en"; // 5h: el idioma del texto (lo detecta el servidor al publicar) → «Ver traducción»
   help: number; helpOn: boolean; reported: boolean; pro?: string | null; // la cita fue con esa persona (3d)
   rango?: { n: number; es: string; en: string } | null; pts?: number; // 5f: rango (desde Sargento) y los puntos que sumó
@@ -72,7 +73,7 @@ export type Tarjeta = {
 
 export const MIN_TEXTO = 20, MAX_TEXTO = 1000, MAX_FOTOS = 6, EDITAR_H = 48, PAGINA = 6;
 // Teléfonos y correos: la reseña no se publica con ellos (mismo patrón que el prototipo).
-import { PII, PRIVADO } from "./resenas-filtro";
+import { PII, PRIVADO, publicable } from "./resenas-filtro";
 import { normalizarDatos } from "./texto-datos";
 import { puntosResena, recalcularRango } from "./puntos";
 import { CONTROL_OK } from "./visible-publico";
@@ -84,7 +85,7 @@ const iniciales = (s: string) => s.split(/\s+/).map((w) => w[0] ?? "").join("").
 
 /* Columnas de una tarjeta. $2 = la persona que mira (o null). */
 const TARJETA_SQL = `
-  r.id::text, r.user_id = $2::uuid as mine, u.first_name, u.last_name, r.src, r.stars, r.answers, r.facts, r.body, r.lang, coalesce(r.reply_lang, 'es') as reply_lang, r.rec,
+  r.id::text, r.user_id = $2::uuid as mine, u.first_name, u.last_name, r.src, r.stars, r.answers, r.facts, b.cat, r.body, r.lang, coalesce(r.reply_lang, 'es') as reply_lang, r.rec,
   ((now() at time zone 'America/New_York')::date - (r.created_at at time zone 'America/New_York')::date) as d, r.edited_at is not null as editada, r.helpful_count as help,
   case when b.pro then r.reply end as reply, case when b.pro and r.reply_at is not null then ((now() at time zone 'America/New_York')::date - (r.reply_at at time zone 'America/New_York')::date) end as reply_d, r.reply_offer, r.reply_edited_at is not null as reply_ed,
   (select count(*)::int from reviews x where x.user_id = r.user_id and x.status = 'visible') as cnt,
@@ -98,18 +99,19 @@ const TARJETA_SQL = `
 type FilaT = {
   id: string; mine: boolean; first_name: string | null; last_name: string | null; src: Src; stars: number; answers: Respuestas; facts: Hechos; body: string; lang: "es" | "en"; reply_lang: "es" | "en";
   rec: string[]; d: number; editada: boolean; help: number; reply: string | null; reply_d: number | null; reply_offer: boolean; reply_ed: boolean; cnt: number; fotos: string[]; help_on: boolean; reported: boolean; rec_names: Bi[]; con_pro: string | null;
-  rango: { n: number; es: string; en: string } | null; pts: number;
+  rango: { n: number; es: string; en: string } | null; pts: number; cat: string;
 };
-const tarjeta = (x: FilaT): Tarjeta => {
-  const name = nombreCorto(x.first_name, x.last_name);
+/* Seguridad · S-36 · Toda tarjeta sale por aquí, ya con lo que se puede publicar (publicable). «edita»: solo quien la escribió, al editarla (paraEscribir). */
+const tarjeta = (x: FilaT, edita: boolean): Tarjeta => {
+  const name = nombreCorto(x.first_name, x.last_name), todo = { facts: x.facts ?? {}, answers: x.answers ?? {}, rec: x.rec_names ?? [] }, v = publicable(x.cat, todo), w = edita ? todo : v;
   return {
-    id: x.id, name, ini: iniciales(name), mine: x.mine, cnt: x.cnt, d: x.d, editada: x.editada, src: x.src, stars: x.stars, answers: x.answers ?? {}, facts: x.facts ?? {},
-    body: x.body, lang: x.lang, fotos: x.fotos ?? [], rec: x.rec_names ?? [], reply: x.reply ? { text: x.reply, d: x.reply_d ?? 0, lang: x.reply_lang, offer: x.reply_offer, ed: x.reply_ed } : null, help: x.help, helpOn: x.help_on, reported: x.reported, pro: x.con_pro ?? null,
+    id: x.id, name, ini: iniciales(name), mine: x.mine, cnt: x.cnt, d: x.d, editada: x.editada, src: x.src, stars: x.stars, answers: w.answers, facts: w.facts, sp: v.sp,
+    body: x.body, lang: x.lang, fotos: x.fotos ?? [], rec: w.rec, reply: x.reply ? { text: x.reply, d: x.reply_d ?? 0, lang: x.reply_lang, offer: x.reply_offer, ed: x.reply_ed } : null, help: x.help, helpOn: x.help_on, reported: x.reported, pro: x.con_pro ?? null,
     // 5f · El rango se ve desde Sargento (4); «+15 puntos» si la reseña verificada sumó (y sigue sumando) al rango de quien la escribió.
     rango: x.rango && x.rango.n >= 4 ? x.rango : null, pts: x.pts > 0 ? x.pts : 0,
   };
 };
-const NEG_SQL = `(select b.id, b.name, coalesce(s.plan, 'free') = 'pro' as pro from businesses b left join business_stats_cache s on s.business_id = b.id where b.id = $1 and b.status = 'active') b`;
+const NEG_SQL = `(select b.id, b.name, b.category_id as cat, coalesce(s.plan, 'free') = 'pro' as pro from businesses b left join business_stats_cache s on s.business_id = b.id where b.id = $1 and b.status = 'active') b`;
 
 /* La operación terminada que hace verificada una reseña: pedido entregado/recogido o mesa terminada (no «no llegaron»),
    de esa persona en ese negocio, de los últimos 30 días y sin reseña. Con número, esa; sin número, la más reciente. */
@@ -269,9 +271,9 @@ export async function resumenResenas(negocio: string, userId: string | null, mie
          from reviews where business_id = $1 and status = 'visible' and created_at > now() - interval '365 days'${fm}`, [negocio]) : null,
     esDelNegocio(db(), negocio, userId), // del negocio: la ficha no le ofrece escribir reseña (a la vez que lo demás, sin otra vuelta a la base)
   ]);
-  const c = cifras.rows[0]!, a = asp.rows[0]!, m0 = mia?.rows[0], mine = m0?.visible ? tarjeta(m0) : null, tengo = !!m0;
+  const c = cifras.rows[0]!, a = asp.rows[0]!, m0 = mia?.rows[0], mine = m0?.visible ? tarjeta(m0, false) : null, tengo = !!m0;
   const n = c.n, pct = (k: number) => (n ? Math.round((100 * k) / n) : 0);
-  const destacadas = (mine && mine.stars ? [mine] : []).concat(dest.rows.map(tarjeta)).slice(0, b.pro ? 2 : 3);
+  const destacadas = (mine && mine.stars ? [mine] : []).concat(dest.rows.map((x) => tarjeta(x, false))).slice(0, b.pro ? 2 : 3);
   return {
     // verL: el rótulo de las verificadas por rubro (4id: «VERIFICADAS POR VISITA O CITA»…); lo pone la ficha, que sabe el tipo. ok null = nunca se cuentan.
     negocio: { id: b.id, name: b.name, pro: b.pro, food: b.food, dlv: b.dlv, verL: null as { ok: string | null; no: string } | null },
@@ -330,7 +332,7 @@ export async function listaResenas(negocio: string, userId: string | null, q: { 
   ]);
   const filas = lista.rows.slice(0, PAGINA), ult = filas[filas.length - 1];
   return {
-    cards: (mia?.rows[0] ? [tarjeta(mia.rows[0])] : []).concat(filas.map(tarjeta)),
+    cards: (mia?.rows[0] ? [tarjeta(mia.rows[0], false)] : []).concat(filas.map((x) => tarjeta(x, false))),
     n: cuenta.rows[0]!.n, cursor: lista.rows.length > PAGINA && ult ? `${ult.k}:${ult.id}` : null,
   };
 }
@@ -368,7 +370,7 @@ export async function paraEscribir(negocio: string, userId: string, numero: stri
     opId ? [negocio, opId] : [negocio])).rows;
   return {
     negocio: { id: b.id, name: b.name, pro: b.pro, food: b.food, logo: b.logo, ciudad: b.ciudad, meta: [b.subs, b.ciudad].filter(Boolean).join(" · "), rubro },
-    op, hechos, cita, mia: mia ? { ...tarjeta(mia), puede: mia.puede, hasta: mia.hasta, numero: mia.numero, fotoIds: fotos } : null,
+    op, hechos, cita, mia: mia ? { ...tarjeta(mia, true), puede: mia.puede, hasta: mia.hasta, numero: mia.numero, fotoIds: fotos } : null,
     pool: pool.map((x) => ({ id: x.id, name: x.name })),
     ayudaH: await valor("ayuda_negocio_h"), // 9n-5 · las horas del negocio para responder una ayuda (Configuración), para el aviso de calificación baja
   };
@@ -450,7 +452,7 @@ async function hechosCita(c: PoolClient | Pool, opId: string, rubro: Exclude<Rub
               o.status_detail in ('hired', 'done') as hired from operations o where o.id = $1::bigint`, [opId])).rows[0];
     if (!o) return {};
     const z = o.det as { seguro?: { acepta?: boolean; kind?: string } | null; precio?: Bi };
-    const tiene = !!z.seguro && !!z.seguro.kind && z.seguro.kind !== "none";
+    const tiene = !!z.seguro && z.seguro.kind !== "none"; // pasado el plazo queda solo si lo aceptaron (S-36)
     // DO-1 · Con un seguro aceptado la app no sabe cuánto pagó: «PAGASTE» sale solo con el precio sin seguro (o la marca de gratis) del consultorio.
     if (rubro === "salud") return { seg: tiene, segOk: tiene && !!z.seguro?.acepta, ...(z.precio && !(tiene && z.seguro?.acepta) && /^(\$|Gratis)/.test(z.precio.es) ? { pago: z.precio } : {}) };
     return { ...(o.tot != null ? { tot: o.tot } : {}), hired: o.hired };
@@ -581,9 +583,10 @@ export async function guardarResena(userId: string, p: ResenaIn): Promise<Res> {
     if (rubro === "ninos" && fotos.length) return no("Las reseñas de lugares de niños no llevan fotos.", "Reviews of kids places do not include photos.");
     // 4if · Iglesias: la reseña no lleva fotos (nunca la cara de una persona en un lugar de culto, en una despensa o en un funeral).
     if (rubro === "fe" && fotos.length) return no("Las reseñas de iglesias no llevan fotos: nadie sale en una foto sin saberlo.", "Church reviews do not include photos: no one appears in a photo without knowing.");
-    if (rubro === "ninos") {
+    {
+      // Ni-1 · Ni el de una inscripción ni el de una cita, en cualquier categoría.
       const { leerNino } = await import("./ninos-privado");
-      const ops = (await c.query<{ id: string }>(`select id::text from operations where business_id = $1 and user_id = $2 and kind = 'enrollment' and details->>'for' = 'hijo' order by operations.id desc limit 10`, [b.id, userId])).rows;
+      const ops = (await c.query<{ id: string }>(`select id::text from operations where business_id = $1 and user_id = $2 and ((kind = 'enrollment' and details->>'for' = 'hijo') or (kind = 'appointment' and details->>'para' = 'kid')) order by operations.id desc limit 10`, [b.id, userId])).rows;
       for (const o of ops) {
         const n = await leerNino(o.id, { usuario: userId });
         if (n && n.nombre.length >= 2 && new RegExp(`(^|[^\\p{L}])${n.nombre.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}])`, "iu").test(body)) return no("No escribas el nombre de tu niño: la reseña es pública.", "Do not write your child's name: the review is public.");
@@ -711,7 +714,7 @@ export async function miResena(negocio: string, userId: string) {
        from reviews r join users u on u.id = r.user_id cross join ${NEG_SQL}
       where r.business_id = $1 and r.user_id = $2::uuid and r.status <> 'removed' limit 1`, [negocio, userId])).rows[0];
   if (!x) return null;
-  return { card: tarjeta(x), estado: x.estado as "disp" | "kept" | null, oculta: x.status === "hidden", motivo: x.hidden_reason, pro: x.pro, negocio: { id: negocio, name: x.bname },
+  return { card: tarjeta(x, false), estado: x.estado as "disp" | "kept" | null, oculta: x.status === "hidden", motivo: x.hidden_reason, pro: x.pro, negocio: { id: negocio, name: x.bname },
     t: { pub: x.pub, rep: x.rep, disp: x.disp }, hasta: x.hasta, puede: x.puede, tz: x.tz };
 }
 export type MiResena = NonNullable<Awaited<ReturnType<typeof miResena>>>;

@@ -47,6 +47,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["rentasNoRecogidas", () => rentas.barrerNoRecogidas()],
         ["negociosIdos", async () => (await import("./negocio-se-fue")).barrerNegociosIdos()],
         // Fiestas: «Libre este sábado» (filtro y tarjeta) cambia solo cuando cambia el día en la ciudad.
+        // Fiestas, el día (FI-1a): el «no llegó» y el «no estaba» que nadie cerró, y la devolución que se cortó a medias.
+        ["fiestasElDia", async () => (await import("./fiestas-dia")).barrerDia()],
         ["fiestasDia", async () => (await import("./fiestas")).barrerDiaFiestas()],
         // Noche (4na): la tarjeta y los filtros cambian cuando cambia la noche (6 AM) o la fila deja de ser «ahora».
         ["noche", () => noche.barrerNoche()],
@@ -55,7 +57,9 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // Educación (4ea): la tarjeta y los filtros cambian cuando cambia el día (un grupo que empezó ya no es «el próximo»).
         ["edu", () => edu.barrerEdu()],
         // Niños (4eb): la tarjeta y los filtros del día, y borrar los datos de los niños 30 días después de terminar.
-        ["ninos", () => ninos.barrerNinos()], ["ninosPurga", () => ninosP.purgarNinos()],
+        ["ninos", () => ninos.barrerNinos()], ["ninosPurga", () => ninosP.purgarNinos()], ["ninosCitas", () => ninosP.cifrarCitasDeNinos()],
+        // Ni-1 · «¿Sigue viniendo?»: la inscripción de un niño sin fecha de fin; sin respuesta, termina sola.
+        ["ninosSigue", async () => (await import("./ninos-sigue")).barrerSigue()],
         // S-2 · Profesionales: «Consulta hoy · 4 PM» de la tarjeta sale de su agenda; sin hora libre, no sale.
         ["proximaHora", async () => (await import("./proxima-hora")).barrerProximaHora()],
         // Deporte (4ec): la tarjeta y los filtros del día (la fecha límite de la liga, la temporada que empezó).

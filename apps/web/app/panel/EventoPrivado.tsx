@@ -8,10 +8,11 @@
      depósito calculados) · Proponer otra fecha · No puedo (motivo); confirmado: lo acordado, el cambio que piden (mandar el cambio o «No puedo
      hacer el cambio») y «Cancelar el evento» (motivo; devolución completa); Mensajes, la ayuda y la línea de tiempo.
    Lo que se ve mientras se arma es solo para mirar: la base calcula el total, el impuesto y el depósito al mandarla. */
-import { cobradoVisto, quedaVisto, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
+import { cobradoVisto, hayQueDevolver, quedaVisto, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { AREAS_EVP, DURACIONES, HORAS_EVP, OCASIONES, PRESUPUESTOS, diaEvp, dinero, horaL, lbl, nm, vistaPrevia, type AjustesEvp, type ExtraEvp, type MenuEvp } from "@/lib/evento-privado-comun";
 import type { EvpPanelV, FilaEvp } from "@/lib/evento-privado";
+import { notaCobros } from "./cobros-permiso";
 import { evpCancelarNeg, evpGuardar, evpNoPuedo, evpProponer } from "./acciones-evento-privado";
 import { ayudaCita } from "./Citas";
 import type { Ctx, Sec } from "./Panel";
@@ -225,8 +226,9 @@ export function evpDetalle(c: Ctx): Sec {
   }
   // Confirmado: cancelar el evento (devolución completa)
   if (x.st === "confirmed" && !x.pasada) {
-    const k = `evpCx:${x.numero}`, mot = (ui[k] as string | undefined) ?? null;
-    if (mot == null) out.push({ type: "acts", items: [{ l: E2("Cancelar el evento", "Cancel the event"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.setUi({ [k]: "" }) }] });
+    const k = `evpCx:${x.numero}`, mot = (ui[k] as string | undefined) ?? null, falta = notaCobros(c, hayQueDevolver({ status: x.st, pay: x.pago.st, amount: x.pago.monto, refunded: x.pago.devuelto }));
+    if (falta) out.push(falta);
+    else if (mot == null) out.push({ type: "acts", items: [{ l: E2("Cancelar el evento", "Cancel the event"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.setUi({ [k]: "" }) }] });
     else {
       out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`Si cancelas, le mandamos al cliente la devolución completa de su depósito (${dinero(x.pago.monto - x.pago.devuelto)}) y te decimos si salió. Queda en tu historial. Escribe el motivo: el cliente lo ve.`, `If you cancel, we send the client the full refund of their deposit (${dinero(x.pago.monto - x.pago.devuelto)}) and tell you whether it went through. It stays on your record. Write the reason: the client sees it.`) });
       out.push({ type: "field", k: E2("MOTIVO", "REASON"), val: mot, max: 200, ph: E2("Ej.: se nos dañó la cocina", "E.g.: our kitchen broke down"), onChange: (v) => c.setUi({ [k]: v.slice(0, 200) }) });

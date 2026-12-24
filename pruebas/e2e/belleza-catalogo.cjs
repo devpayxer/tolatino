@@ -135,7 +135,7 @@ async function enLaBase() {
     });
     r = await cita(tt, { neg: TAT, resp: ['En el brazo'] }); ok(!r.ok && /18 años/.test(r.msg.es) && ret.length === m0, `sin confirmar la edad no se reserva ni se toca la tarjeta (${r.msg?.es})`);
     r = await cita(tt, { neg: TAT, mayor: 'true', resp: ['En el brazo'] }); ok(!r.ok && ret.length === m0, 'un «mayor» que no es verdadero no vale');
-    r = await cita(tt, { neg: TAT, mayor: true, para: 'kid', nombre: 'Leo', edad: '8–12', resp: ['Brazo'] }); ok(!r.ok && /mayores de 18/.test(r.msg.es) && ret.length === m0, `la cita de un niño se rechaza (${r.msg?.es})`);
+    r = await cita(tt, { neg: TAT, mayor: true, para: 'kid', nombre: 'Leo', edad: '8–12', tutor: true, tutorV: '1', resp: ['Brazo'] }); ok(!r.ok && /mayores de 18/.test(r.msg.es) && ret.length === m0, `la cita de un niño se rechaza (${r.msg?.es})`);
     r = await cita(tt, { neg: TAT, mayor: true, resp: ['Llámame al 570-555-0100'] }); ok(!r.ok && ret.length === m0, `un teléfono en la respuesta se rechaza (${r.msg?.es})`);
     await conSp(async () => {
       await C.query(`update subcategory_profiles set ask = ask || '{"fotos":"req"}' where subcategory_id = 'NEG-BELL-32'`);
@@ -156,7 +156,7 @@ async function enLaBase() {
     // La edad cuenta también por un extra: una perforación añadida a un corte de niño (ronda de revisión).
     await q(`update businesses set subcategory_ids = '{NEG-BELL-01,NEG-BELL-34}' where id = $1`, [NEG]);
     const nuevo = async (sub, key, x, c) => (await v1(`insert into items (business_id, module, name, price_cents, duration_min, sell, status, svc_kind, is_extra, subcategory_id, template_id) select $1, 'svc', name, $4, 30, true, 'live', svc_kind, $5, subcategory_id, id from service_templates where subcategory_id = $2 and key = $3 returning id::text`, [NEG, sub, key, c, x])).id;
-    const CN = await nuevo('NEG-BELL-01', 'corte_de_nino', false, 1500), PE = await nuevo('NEG-BELL-34', 'perforacion_adicional_en_la_misma_cita', true, 3000), nino = { para: 'kid', nombre: 'Leo', edad: '8–12' }; hora = 540;
+    const CN = await nuevo('NEG-BELL-01', 'corte_de_nino', false, 1500), PE = await nuevo('NEG-BELL-34', 'perforacion_adicional_en_la_misma_cita', true, 3000), nino = { para: 'kid', nombre: 'Leo', edad: '8–12', tutor: true, tutorV: '1' }; hora = 540;
     const m1 = ret.length; r = await cita(CN, { i: 3, ...nino, adds: [PE] }); ok(!r.ok && /mayores de 18/.test(r.msg.es) && ret.length === m1, 'una perforación como extra de un corte de niño se rechaza');
     r = await cita(CN, { i: 3, ...nino }); ok(r.ok, 'el corte de niño solo se reserva igual');
     const suelto = (n) => v1(`insert into items (business_id, module, name, price_cents, duration_min, sell, status) values ($1, 'svc', jsonb_build_object('es', $2::text, 'en', $2::text), 9000, 30, true, 'live') returning id::text`, [NEG, n]).then((x) => x.id);

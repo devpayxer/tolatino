@@ -559,6 +559,18 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
           plantillas: [E2("Cada caso tiene una explicación razonable.", "Each case has a reasonable explanation."), E2("Hablamos con el local y lo corrigió.", "We talked to the venue and they fixed it."), E2("Los depósitos ya se devolvieron.", "The deposits were already refunded.")], nota: "interna", hacer: (m) => decidirNoche(k.id, false, m) }) },
       ];
     }
+    if (k.queue === "fcancela" && "fcancela" in k && k.fcancela) {
+      // FI-1a · Fiestas: cada fiesta confirmada que canceló o a la que no llegó. Pausar quita «Pedir fecha» (modules_off.svc) hasta que se reanude desde Negocios 360°.
+      const fc = k.fcancela, usd = (c: number) => `$${(c / 100).toFixed(2).replace(/\.00$/, "")}`;
+      cuerpoB.push({ type: "kv", cols: 3, items: [{ k: E2("CANCELADAS", "CANCELLED"), v: String(fc.L.length), fg: "var(--tl-pro-ink)" }, { k: E2("EN LA LISTA", "IN THE LIST"), v: fc.baja ? E2("Sale más abajo", "Shows lower") : E2("En su lugar", "In its place") }, { k: E2("PEDIR FECHA", "REQUEST DATE"), v: fc.pausado ? E2("En pausa", "Paused") : E2("Activo", "Active") }] });
+      cuerpoB.push({ type: "rows", k: E2("CADA FIESTA", "EACH PARTY"), items: fc.L.map((x) => ({ icon: "party", t: `${x.num} · ${x.dia} · ${x.k}`, s: `${x.quien} · ${x.cx === "no_llego" ? E2("No llegó", "Did not show up") : x.faltan > 0 ? E2(`Cancelada ${x.faltan} días antes`, `Cancelled ${x.faltan} days before`) : E2("Cancelada ese día", "Cancelled that day")}${x.motivo ? ` · «${x.motivo}»` : ""}${x.dep ? ` · ${E2("depósito", "deposit")} ${usd(x.dep)}${x.devuelto ? E2(` (devuelto ${usd(x.devuelto)})`, ` (refunded ${usd(x.devuelto)})`) : ""}` : E2(" · sin depósito", " · no deposit")}`, onClick: () => router.push(`/admin/usuarios/${x.uid}`) })) });
+      if (k.puedeDecidir) acts = [
+        ...(fc.pausado ? [] : [{ l: E2("Pausar «Pedir fecha»", "Pause “Request date”"), v: "danger", icon: "warning", onClick: () => setConf({ titulo: E2("¿Por qué se pausa?", "Why is it paused?"), sub: E2("Nadie le puede pedir fecha hasta que lo reanudes desde Negocios 360°. El dueño ve el motivo en su panel. Lo ya confirmado sigue en pie.", "Nobody can request a date until you resume it from Business 360°. The owner sees the reason in their dashboard. Anything already confirmed still stands."), cta: E2("Pausar", "Pause"), peligro: true,
+          plantillas: [E2("Canceló varias fiestas ya confirmadas.", "Cancelled several confirmed parties."), E2("No llegó a una fiesta y no contesta.", "Did not show up to a party and does not answer.")], nota: "persona", hacer: (m) => decidirNoche(k.id, true, m) }) }]),
+        { l: E2("Revisado, sin cambios", "Reviewed, no changes"), v: "secondary", icon: "check", onClick: () => setConf({ titulo: E2("¿Qué encontraste?", "What did you find?"), sub: E2("El caso se cierra; si vuelve a cancelar, se abre otro.", "The case closes; if it cancels again, a new one opens."), cta: E2("Cerrar el caso", "Close the case"),
+          plantillas: [E2("Tuvo una razón seria y avisó a tiempo.", "Had a serious reason and gave notice."), E2("Ayudamos al cliente a encontrar otro.", "We helped the customer find someone else.")], nota: "interna", hacer: (m) => decidirNoche(k.id, false, m) }) },
+      ];
+    }
     if (k.queue === "renta" && "renta" in k) {
       // Daño de una renta (4f-2): la foto y el monto que mandó el negocio, el depósito retenido y el cliente que no está de
       // acuerdo. Descontar (sale del depósito; lo demás se libera) o no descontar (se libera todo, menos los días tarde).
