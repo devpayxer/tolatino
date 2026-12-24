@@ -75,6 +75,8 @@ function cargar(rel, stubs = {}) {
     // 23 dic (TAR-1) · La tarjeta sigue guardada (lib/tarjeta-viva.ts) pregunta a la base a nombre de quien paga (RLS): con `cargar` la base puede ser de mentira y
     // quien paga no se declara (acceso-doble), así que sin stub este doble la da por viva. La de verdad corre con cargarApp y en el servidor (pruebas/e2e/tarjeta-quitada.cjs).
     if (/(^|\/)tarjeta-viva$/.test(m)) return DOBLE_TARJETA;
+    // 23 dic · La foto nueva que sostiene un cobro (lib/foto-nueva.ts) solo usa la conexión que le pasan: se carga la real, sin stub.
+    if (/(^|\/)foto-nueva$/.test(m)) return cargar('apps/web/lib/foto-nueva.ts');
     // 22 dic · Quién ve la dirección en un pedido (lib/lugar-pedido.ts) no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)lugar-pedido$/.test(m)) return cargar('apps/web/lib/lugar-pedido.ts');
     // 24 dic (ADM-50) · La llave de cada intento con tarjeta (lib/pagos/intento-tarjeta.ts): se carga la real, con la base que la prueba ya pasó.

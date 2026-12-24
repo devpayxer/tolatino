@@ -25,6 +25,8 @@ import { N360Dinero } from "./N360Dinero";
 import { EspecialidadesNegocio } from "./EspecialidadesNegocio";
 import type { AutoFicha360 } from "@/lib/admin-negocio-auto";
 import { N360Oper } from "./N360Oper";
+import { N360Puestos } from "./N360Puestos";
+import type { PuestoAdmin } from "@/lib/puestos";
 import { N360Alcohol, type PuedeAlc } from "./N360Alcohol";
 import type { AlcNegocio } from "@/lib/admin-alcohol";
 import { QUIEN_BELLEZA, quienValido } from "@/lib/quien-belleza";
@@ -84,6 +86,7 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "negocio.suspender": E2("suspendió", "suspended"), "negocio.cerrar": E2("cerró", "closed"), "negocio.restaurar": E2("restauró", "restored"),
   "negocio.cierre_temporal": E2("cerró temporalmente", "temporarily closed"), "negocio.reabrir": E2("reabrió", "reopened"),
   "negocio.dueno.cambiar": E2("cambió el dueño de", "changed the owner of"),
+  "negocio.mayorista.confirmar": E2("confirmó como mayorista a", "confirmed as a wholesaler"), "negocio.mayorista.quitar": E2("quitó la confirmación de mayorista de", "removed the wholesaler confirmation from"),
   "negocio.pagos.pausar": E2("pausó los pagos al banco de", "paused payouts for"),
   "plan.cortesia": E2("dio Pro de cortesía a", "gave Courtesy Pro to"), "plan.quitar_cortesia": E2("quitó la cortesía a", "removed the courtesy from"),
   "plan.extender_prueba": E2("extendió la prueba de", "extended the trial of"),
@@ -102,6 +105,7 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "evt.organizador.quitar_verificado": E2("quitó el verificado de eventos a", "removed event verification from"),
   "evt.organizador.bloquear": E2("bloqueó la publicación de eventos de", "blocked event publishing for"),
   "evt.organizador.desbloquear": E2("permitió publicar eventos otra vez a", "allowed event publishing again for"),
+  "puesto.ocultar": E2("ocultó un puesto de", "hid a stall at"), "puesto.mostrar": E2("volvió a mostrar un puesto de", "showed again a stall at"), "puesto.producto.ocultar": E2("ocultó un producto de un puesto de", "hid a stall item at"), "puesto.producto.mostrar": E2("volvió a mostrar un producto de un puesto de", "showed again a stall item at"),
   "negocio.nota": E2("agregó una nota a", "added a note to"), "negocio.revisado": E2("revisó", "reviewed"),
   "licencia.verificar": E2("verificó la licencia de", "verified the license of"),
   "licencia.vencida": E2("marcó vencida la licencia de", "marked as expired the license of"),
@@ -133,8 +137,8 @@ const COT_CATS = ["NEG-AUTO", "NEG-HOGAR", "NEG-TRANS", "NEG-FIESTA"];
 const VENDE = ["NEG-FOOD", ...VENDE_SVC, ...VENDE_RET];
 /* KINDS_LOCAL (Noche) en los dos idiomas (el texto en español es el mismo de lib/noche-comun.ts). */
 const KL = (E2: EF): Record<string, string> => ({ club: E2("Discoteca", "Nightclub"), salsa: E2("Salsa y bachata", "Salsa and bachata"), urbano: E2("Urbano", "Urban"), banda: E2("Banda y cantina", "Banda and cantina"), bar: E2("Bar", "Bar"), sport: E2("Bar deportivo", "Sports bar"), karaoke: E2("Karaoke", "Karaoke"), billar: E2("Billar", "Pool hall"), cerve: E2("Cervecería", "Brewery"), lounge: E2("Lounge", "Lounge"), show: E2("Espectáculos", "Shows"), dj: E2("DJ (por fecha)", "DJ (by date)"), promo: E2("Promotor (por fecha)", "Promoter (by date)"), salon: E2("Salón (por fecha)", "Venue (by date)") });
-export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = null, sop, cpa, cambios = [], cats = [], dups = null, alc, alcPuede = { pausar: false, revocar: false } }: { n: Negocio360; tab: string; din?: Dinero | null; oper?: Oper360 | null; operK?: string; evts?: Evts360 | null; sop?: CasoSop[]; cpa?: CompaNegocio | null;
-  alc?: AlcNegocio | null; alcPuede?: PuedeAlc; auto?: AutoFicha360 | null;
+export function N360({ puestos = null, auto = null, n, tab, din, oper, operK = "all", evts = null, sop, cpa, cambios = [], cats = [], dups = null, alc, alcPuede = { pausar: false, revocar: false } }: { n: Negocio360; tab: string; din?: Dinero | null; oper?: Oper360 | null; operK?: string; evts?: Evts360 | null; sop?: CasoSop[]; cpa?: CompaNegocio | null;
+  puestos?: PuestoAdmin[] | null; alc?: AlcNegocio | null; alcPuede?: PuedeAlc; auto?: AutoFicha360 | null;
   cambios?: { id: string; type: string; caso: string | null }[]; cats?: { id: string; l: string }[]; dups?: ParDup[] | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
@@ -291,6 +295,7 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
           actions: P.retirar ? [i.hidden ? { label: E2("Volver a mostrar", "Show again"), variant: "secondary", onClick: () => setConf({ titulo: E2(`¿Por qué vuelve «${i.name}»?`, `Why is “${i.name}” coming back?`), nota: "interna", hacer: (m) => platoOcultar(n.id, i.id, false, m) }) }
             : { label: E2("Ocultar", "Hide"), variant: "secondary", onClick: () => setConf({ titulo: E2(`Ocultar «${i.name}»`, `Hide “${i.name}”`), sub: E2("Deja de salir en su página. El dueño ve el motivo en su panel.", "It stops showing on their page. The owner sees the reason in their dashboard."), peligro: true, plantillas: PLR, elegir: elegirCausa(E2), nota: "persona", hacer: (m, k) => platoOcultar(n.id, i.id, true, m, k) }) }] : undefined,
         }))} /> : <A.AdminNote tone="info" icon="bag">{E2("Todavía no tiene productos.", "No products yet.")}</A.AdminNote>}
+        {puestos ? <N360Puestos negocio={n.id} puestos={puestos} puede={!!P.retirar} confirmar={setConf} /> : null}
       </>);
   } else if (tab === "vende" && VENDE_SVC.includes(n.cat_id)) {
     // Servicios y citas (Fase 3 · 3a; Auto y Hogar 4a): pausar Servicios o Citas y ocultar un servicio, siempre con motivo.

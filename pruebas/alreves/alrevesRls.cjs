@@ -117,7 +117,7 @@ const casos = [
   [M4, 'before update or delete on stripe_accounts for each row', 'before update on stripe_accounts for each row'],
   [M4, 'if coalesce(acceso_es_dueno() or acceso_ve_todo(), false) then return coalesce(new, old); end if;', 'if coalesce(acceso_es_dueno() or acceso_ve_todo() or acceso_negocio() is not null, false) then return coalesce(new, old); end if;'],
   // Cada lectura o escritura de la cuenta de cobro del negocio declara quién pide (el sistema, el negocio o el equipo): sin ella, el guardián la nombra.
-  [CA, 'qAcceso<{ id: string; nombre: string; city: string }>({ sistema: "comision-aviso" },', 'db().query<{ id: string; nombre: string; city: string }>('],
+  [CA, 'qAcceso<Falta>({ sistema: "comision-aviso" },', 'db().query<Falta>('],
   [EL, '        await ponerAcceso(c, { sistema: "evt-liquidacion" });\n', ''],
   [PB, 'qAcceso<{ acct: string; biz: string; city: string | null }>({ sistema: "pagos-banco" },', 'db().query<{ acct: string; biz: string; city: string | null }>('],
   [PE, 'qAcceso<FilaAjustesPed>({ negocio },', 'db().query<FilaAjustesPed>('],

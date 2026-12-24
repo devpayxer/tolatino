@@ -10,6 +10,7 @@ _Pantallas: **Mi cuenta › Ajustes › Privacidad y seguridad › Descargar mis
   español y en inglés que explica qué es cada archivo.
 - **Un archivo grande va en partes:** si algo tiene más de 20 000 filas (por ejemplo, muchos avisos), viene completo en varias partes
   numeradas (avisos-1.csv, avisos-2.csv…), en orden. El LEEME dice cuántas filas y en cuántas partes va cada cosa. No se corta nada.
+- **Si compras al por mayor**, vienen los datos de tu negocio en cada pedido; **si apartas en un mercado de agricultores**, lo que apartaste, producto por producto.
 - **Si repartes como independiente**, también vienen **las ofertas de viaje que te llegaron**: cuándo, de qué viaje, cuánto
   tardabas en llegar (mientras se guarda: 14 días), si la aceptaste, la rechazaste o se venció, y tu motivo si la rechazaste.
 - **Lo privado que escribiste** (los datos de tu niño en una inscripción o cita, tu nota a una iglesia) viene en **datos_privados_que_escribiste**, mientras no se
@@ -70,6 +71,7 @@ En el archivo, las ofertas de viaje van como `ofertas_recibidas`.
   Spanish and English that explains each file.
 - **A large file comes in parts:** if something has more than 20,000 rows (for example, many notices), it comes complete in several
   numbered parts (avisos-1.csv, avisos-2.csv…), in order. The LEEME says how many rows and in how many parts. Nothing is cut.
+- **If you buy wholesale**, your business details on each order come too; **if you reserve at a farmers market**, what you reserved, item by item.
 - **If you deliver as an independent**, **the trip offers you got** also come: when, for which trip, how long you would take
   to get there (while it is kept: 14 days), whether you accepted it, declined it or it expired, and your reason if you declined it.
 - **The private things you wrote** (your child's data in an enrollment or appointment, your note to a church) come in **datos_privados_que_escribiste**, while they have not

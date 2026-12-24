@@ -1,5 +1,6 @@
 import { VE_LA_CASA } from "./lugar-pedido";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
+import { tomarFotoNueva } from "./foto-nueva";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
@@ -1116,6 +1117,7 @@ export async function rentaNegocio(negocio: string, numero: string, a: QueNegoci
     const destinoT = !x.dep && tarde > 0 ? await cuentaDe(db(), negocio) : null, montoT = tarde * x.p, feeT = destinoT ? Math.min(await comision(db(), "renta", montoT), montoT) : 0;
     let tardeA: import("./cobro-fuera").Intencion | null = null;
     const ok = await tx(async (c) => {
+      if (dano && !(await tomarFotoNueva(c, dano.foto, actorId))) return "foto" as const; // S-29 · una foto nueva para cada daño
       const u = await c.query(`update rentals set status = 'back', back_at = now(), late_days = $2, late_cents = $3, damage_cents = $4, damage_photo = $5::uuid, damage_note = $6, damage_status = $7, damage_asked_at = case when $7::text is null then null else now() end, odometer_in = coalesce($8::int, odometer_in), updated_at = now()
                                where id = $1::bigint and status = 'out'`, [x.rid, tarde, lateC, dano?.cents ?? null, dano?.foto ?? null, dano?.nota ?? null, dano ? "asked" : null, odoIn]);
       if (!u.rowCount) return false;
@@ -1127,6 +1129,7 @@ export async function rentaNegocio(negocio: string, numero: string, a: QueNegoci
       await alGuardar?.(c);
       return true;
     });
+    if (ok === "foto") return no("Vuelve a subir la foto.", "Upload the photo again.");
     if (!ok) return no("Ya volvió.", "It is already back.");
     // El cobro de los días tarde (sin depósito): sin cuenta de cobro, no se intenta (se arregla en el local, como siempre).
     let tardeSt: "cobrado" | "camino" | "banco" | "no" | null = null;
