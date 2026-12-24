@@ -178,7 +178,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     pag ? licenciasPanel(id) : Promise.resolve([]),
     !pag ? nada : db().query<{ key: string; title: Bi }>(`select k.key, k.title from license_kinds k join license_kind_categories kc on kc.kind = k.key where kc.category_id = $1 and not k.alcohol order by k.sort`, [b.cat]),
     pag || cat ? permisosDe(id) : Promise.resolve(SIN_PERMISOS), // CA-7a · los permisos que piden sus servicios y cuáles no salen por eso (lib/permisos-negocio.ts); con «Lo que vendes» solo viajan los que no salen
-    !ord ? nada : db().query<{ on: boolean }>(`select queue_on as on from reservation_settings where business_id = $1`, [id]), // C-11a: la fila de hoy se lleva en Hoy
+    db().query<{ fila: boolean | null }>(`select case when $2::boolean then (select q.queue_on from reservation_settings q where q.business_id = $1) end as fila`, [id, ord]), // C-11a: la fila de hoy se lleva en Hoy
   ]);
   // CA-7a · «Tus licencias» es de toda categoría que tenga alguna que pedir: las de su catálogo (las de un estado, solo en ese estado), las que piden sus servicios, las de su
   // equipo (Salud y Profesionales) y la de licor (Comida y Mercados: se gestiona en Entrega › Alcohol).
@@ -258,7 +258,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     // 9n-23 · Vista del equipo (solo lectura): el aviso arriba, «Guardar» apagado y la dirección leída aquí (la pantalla de Dirección y mapa la pide
     // con una acción que exige ser miembro del negocio).
     soloVer: !!acc.soloVer, dirEquipo: acc.soloVer ? await (await import("./direccion-negocio")).direccionNegocio(id) : null,
-    trial: pag && tr && tr.on ? tr : null, trialUsed: b.sub_used, onb, sells: sells || (pro && !!fila.rows[0]?.on), mods: b.mods, evtAplica: b.evt_aplica,
+    trial: pag && tr && tr.on ? tr : null, trialUsed: b.sub_used, onb, sells: sells || (pro && !!fila.rows[0]?.fila), mods: b.mods, evtAplica: b.evt_aplica,
     // 9n · Cotizaciones y Staff en pausa de To’Latino (el motivo que ve el dueño; null = no están en pausa; el motivo siempre se escribe).
     pausas: { cot: b.pausa_cot, staff: b.pausa_staff }, op: b.op, itemsW, items,
     st: { open: st.open, text: st.text, closedToday: b.closed_today },
