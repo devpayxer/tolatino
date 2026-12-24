@@ -761,3 +761,4 @@ console.log(`\nparte ${PARTE} de 2 · ${cuenta} casos sembrados entre las dos`);
 console.log(`\n${bien}/${total} al revés`);
 require('../lib/alreves-fin.cjs')(R, { heredar: true });
 if (bien !== total) process.exit(1);
+module.exports = { parte: PARTE, bien, total, cuenta }; // lo comprueba alrevesRlsB.cjs
