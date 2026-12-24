@@ -296,7 +296,7 @@ export function reservasModBloques(c: Ctx): Sec {
   const arL = (x: string) => (x === "all" ? E2("todas las áreas", "all areas") : areaL(c, x));
   out.push({ type: "group", k: E2("DÍAS SIN RESERVACIONES", "DAYS WITHOUT BOOKINGS"), link: bk ? E2("Cancelar", "Cancel") : E2("Agregar", "Add"), onLink: () => c.setUi({ rsvBk: bk ? null : { d: 1, sv: "all", ar: "all" } }) });
   if (a.blk.length) out.push({ type: "rows", items: a.blk.map((b) => ({ key: b.id, icon: "ban", ibg: "rgba(192,57,43,.08)", ifg: "var(--tl-danger)", compact: true, chev: false, t: diaL(c, b.day, b.dia), s: `${svL(b.period)} · ${arL(b.area)}`,
-    acts: [{ l: E2("Quitar", "Remove"), v: "soft", icon: "trash", off: c.pending, onClick: () => c.run(() => reservasBloqueo(d.id, { quitar: b.id }), E2("Se abrió otra vez para reservar.", "Open for booking again.")) }] })) });
+    acts: [{ l: E2("Quitar", "Remove"), v: "soft", icon: "trash", off: c.pending, onClick: () => c.guardaHorario((h) => reservasBloqueo(d.id, { quitar: b.id }, h), E2("Se abrió otra vez para reservar.", "Open for booking again.")) }] })) });
   else if (!bk) out.push({ type: "note", tone: "info", icon: "calendar", t: E2("Para un evento privado, un feriado o mal tiempo en la terraza: cierra un día, un turno o un área.", "For a private event, a holiday or bad weather on the patio: close a day, a shift or an area.") });
   if (bk) {
     const setK = (p: Partial<typeof bk>) => c.setUi({ rsvBk: { ...bk, ...p } });
@@ -304,7 +304,7 @@ export function reservasModBloques(c: Ctx): Sec {
     out.push({ type: "chips", k: E2("TURNO", "SHIFT"), items: ["all", ...svOn].map((x) => ({ l: svL(x), v: bk.sv === x ? "selected" : "filter", onClick: () => setK({ sv: x }) })) });
     if (onA.length > 1) out.push({ type: "chips", k: E2("ÁREA", "AREA"), items: ["all", ...onA.map((z) => z[0])].map((x) => ({ l: x === "all" ? E2("Todas", "All") : areaL(c, x), v: bk.ar === x ? "selected" : "filter", onClick: () => setK({ ar: x }) })) });
     out.push({ type: "acts", items: [{ l: `${E2("Cerrar ", "Close ")}${diaL(c, masDias(a.hoy, bk.d), bk.d).toLowerCase()}`, v: "primary", icon: "ban", off: c.pending,
-      onClick: () => c.run(() => reservasBloqueo(d.id, { dia: masDias(a.hoy, bk.d), turno: bk.sv, area: bk.ar }), E2("Cerrado para reservar. Tu página ya no lo ofrece.", "Closed for booking. Your page no longer offers it."), () => c.setUi({ rsvBk: null })) }] });
+      onClick: () => c.guardaHorario((h) => reservasBloqueo(d.id, { dia: masDias(a.hoy, bk.d), turno: bk.sv, area: bk.ar }, h), E2("Cerrado para reservar. Tu página ya no lo ofrece.", "Closed for booking. Your page no longer offers it."), () => c.setUi({ rsvBk: null }), true) }] });
   }
 
   // Reglas.
@@ -328,7 +328,7 @@ export function reservasModBloques(c: Ctx): Sec {
   const miss = [allT ? null : E2("mesas en al menos un área", "tables in at least one area"), svOn.length ? null : E2("al menos un turno", "at least one shift"), v.days.length ? null : E2("al menos un día", "at least one day")].filter(Boolean);
   if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${miss.join(" · ")}.` });
   if (a.on && !a.admOff) out.push({ type: "acts", items: [{ l: E2("Apagar Reservaciones", "Turn off Reservations"), v: "secondary", icon: null, onClick: () => c.run(() => reservasModulo(d.id, false), E2("Reservaciones apagado.", "Reservations off.")) }] });
-  const ed: Editor = { F, l: E2("Guardar", "Save"), valid: !miss.length, apply: (x: FormR) => reservasAjustes(d.id, { ...x, joinMax: Math.max(big || 2, Math.min(20, x.joinMax)), walk: Math.max(0, Math.min(Math.max(0, allT - 1), x.walk)) }),
+  const ed: Editor = { F, l: E2("Guardar", "Save"), valid: !miss.length, apply: (x: FormR, h) => reservasAjustes(d.id, { ...x, joinMax: Math.max(big || 2, Math.min(20, x.joinMax)), walk: Math.max(0, Math.min(Math.max(0, allT - 1), x.walk)) }, h),
     toast: E2("Guardado · el cliente ya lo ve así.", "Saved · clients see it like this now."), onDone: () => c.setUi({ rsvA: undefined, rsvBk: null }) };
   return { blocks: out, ed };
 }
