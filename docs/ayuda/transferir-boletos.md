@@ -9,7 +9,7 @@ Tema: eventos._
 - **EL QR ANTERIOR QUEDA ANULADO** en el momento: mientras la otra persona no lo recibe, **ningún QR de ese boleto entra** (ni el tuyo ni
   una captura). En tu orden sale en **ENVIADOS · ESPERANDO QUE LOS RECIBAN** con «A ••23» y hasta cuándo.
 - **Deshacer** mientras nadie lo reciba: el boleto vuelve a ti con un **QR nuevo**.
-- A esa persona le llega un aviso con el enlace: en To'Latino si ya tiene cuenta; si no, por SMS.
+- A esa persona le llega un aviso con el enlace (en To'Latino si ya tiene cuenta; por SMS cuando el proveedor de SMS esté conectado).
   Al abrirlo ve el evento, el tipo de boleto y quién se lo manda (nombre e inicial), **entra con su teléfono** y toca **Recibir boleto**:
   el boleto pasa a **su** Mi cuenta › Boletos con **su propio QR** (otro código de boleto).
 - **Solo lo recibe la cuenta con ese teléfono.** Si el enlace llega a otra persona, ve «Este boleto se mandó a otro teléfono» y no puede
@@ -47,7 +47,7 @@ Se cambian en Super Admin › Configuración › Eventos: `bol_transferir_h` (pl
 - **THE PREVIOUS QR IS VOIDED** at that moment: while the other person has not received it, **no QR of that ticket gets in** (not yours nor a
   screenshot). In your order it shows under **SENT · WAITING FOR THEM TO RECEIVE** with «To ••23» and until when.
 - **Undo** while nobody has received it: the ticket comes back to you with a **new QR**.
-- That person gets a notice with the link: in To'Latino if they already have an account; otherwise by SMS. When they
+- That person gets a notice with the link (in To'Latino if they already have an account; by SMS once the SMS provider is connected). When they
   open it they see the event, the ticket type and who is sending it (name and initial), **sign in with their phone** and tap **Receive
   ticket**: the ticket moves to **their** My account › Tickets with **its own QR** (another ticket code).
 - **Only the account with that phone can receive it.** If the link reaches someone else, they see «This ticket was sent to another phone» and

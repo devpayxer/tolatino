@@ -37,8 +37,8 @@ Pides ayuda para tu carro en el lugar donde está y se la mandamos a los negocio
 **Quién ve el lugar y cuándo.** Los negocios a los que se manda ven la **zona aproximada** y las **millas**. La dirección exacta, la referencia y el
 destino los ve **solo el negocio que acepta**. Se guardan en campos propios y se borran cuando borras tu cuenta.
 
-**Los plazos y topes de esta página** (hoy, 15 minutos para que un negocio acepte, 3 urgencias de auto por día y hasta 8 negocios por
-urgencia) los fija To'Latino y pueden cambiar; la pantalla siempre dice el que vale en ese momento.
+**Los plazos y topes de esta página** (cuántos minutos hay para que un negocio acepte, cuántas urgencias puedes pedir por día y a cuántos negocios llega cada
+una) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
 
 ## Preguntas frecuentes
 **¿Cuánto cuesta y cómo se paga?** La salida que ves antes de pedir. Se paga al negocio, al terminar, a ese precio.
@@ -82,8 +82,8 @@ You ask for help for your car where it is and we send it to the Pro 24/7 Auto bu
 **Who sees the place and when.** The businesses it is sent to see the **approximate area** and the **miles**. The exact address, the reference and the
 destination are seen **only by the business that accepts**. They are stored in their own fields and erased when you delete your account.
 
-**The time limits and caps on this page** (today, 15 minutes for a business to accept, 3 roadside requests per day and up to 8 businesses per
-request) are set by To'Latino and can change; the screen always shows the one in force at that moment.
+**The time limits and caps on this page** (how many minutes a business has to accept, how many requests you can make per day and how many businesses
+get each one) are today's: To'Latino sets them in its Settings and the screen always shows the one in force at that moment.
 
 ### FAQ
 **How much does it cost and how do I pay?** The call-out you see before asking. You pay the business, when it is done, at that price.

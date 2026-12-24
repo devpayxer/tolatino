@@ -12,7 +12,7 @@ APP-COM-CHAT), y **Mi cuenta › Vecinos** (`/cuenta/vecinos`). Teléfono y escr
   3. **El barrio:** las 6 reglas, «Empiezas como Recluta · ya puedes publicar, comentar y votar», vecinos que más ayudan para
      seguir (opcional) y dos casillas: **«Acepto las reglas del barrio»** y **«Tengo 18 años o más»**. Sin las dos no se entra.
   Al final: «Fundadores · #n · Recluta» (o «N.º n · Recluta») y el saludo. Te llegan las **100 monedas de bienvenida** (ver
-  «Comunidad: monedas y cupones del barrio»).
+  `monedas-y-cupones.md`).
 - **18 años o más:** es una **declaración** (sí o no) con su fecha. **Nunca pedimos ni guardamos tu fecha de nacimiento.** Quien dice
   que tiene menos de 18 no entra a la Comunidad ni a los mensajes entre vecinos; puede seguir usando To'Latino para buscar, pedir y
   reservar.
@@ -113,7 +113,7 @@ APP-COM-CHAT), y **Mi cuenta › Vecinos** (`/cuenta/vecinos`). Teléfono y escr
   2. **What you like:** business categories and what interests you in the Community. You can skip it.
   3. **The neighborhood:** the 6 rules, «You start as Recruit · you can already post, comment and vote.», neighbors who help the most to follow (optional)
      and two boxes: **«I accept the neighborhood rules»** and **«I am 18 or older»**. Without both you do not get in.
-  At the end: «Founders · #n · Recruit» (or «No. n · Recruit») and the greeting. You receive the **100 welcome coins** (see «Community: coins and neighborhood coupons»).
+  At the end: «Founders · #n · Recruit» (or «No. n · Recruit») and the greeting. You receive the **100 welcome coins** (see `monedas-y-cupones.md`).
 - **18 or older:** it is a **declaration** (yes or no) with its date. **We never ask for or save your date of birth.** Whoever says they are under 18 does not
   enter the Community or messages between neighbors; they can keep using To'Latino to search, order and book.
 - **A neighbor's profile:** photo, name (last name as an initial) and «They call me …», rank, intro, area and «in *their city* since», «founder», and how many

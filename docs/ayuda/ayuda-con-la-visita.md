@@ -7,7 +7,7 @@ Audiencia: vecino. Tema: citas._
 ## Qué hace
 - **Primero El Compa:** al tocar **Ayuda** se abre la hoja de **El Compa** (el asistente de IA de To'Latino) sobre tu operación, con opciones
   fijas; **Algo no salió bien** (en boletos, **Un problema con el pago**) te trae a este formulario de siempre. Si El Compa está apagado o en
-  pausa, si To'Latino llegó al tope del mes de la IA o si ya abriste una ayuda, llegas directo aquí. Ver «El Compa: el asistente de IA de la ayuda».
+  pausa, si To'Latino llegó al tope del mes de la IA o si ya abriste una ayuda, llegas directo aquí. Ver `el-compa.md`.
 Hasta 7 días después de la visita o la cita terminada (o si no se dio y pagaste algo):
 1. **Qué pasó.** Hogar: no llegó en la franja · cobró más de lo aprobado · quedó mal o volvió a fallar · dañó algo de la
    casa · vino otra persona · no me devolvieron el depósito · otra cosa. Auto: cobraron más del estimado sin mi OK · no
@@ -50,7 +50,7 @@ sin cargo». No cuenta para el tope de citas del negocio.
 ### What it does
 - **El Compa first:** tapping **Help** opens the sheet of **El Compa** (To'Latino's AI assistant) over your item, with fixed options; **Something went wrong**
   (on tickets, **A payment problem**) brings you to this usual form. If El Compa is off or paused, if To'Latino reached the monthly AI cap or if you already
-  opened a request, you come straight here. See «El Compa: the help AI assistant».
+  opened a request, you come straight here. See `el-compa.md`.
 
 Up to 7 days after the visit or appointment ended (or if it did not happen and you paid something):
 1. **What happened.** Home: they did not arrive in the window · charged more than approved · it turned out badly or failed again · damaged something in the

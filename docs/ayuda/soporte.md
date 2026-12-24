@@ -12,7 +12,7 @@ escritorio (tus casos a la izquierda, el caso a la derecha). Versión: 14 nov 20
 - Cada caso tiene un número (**TK-…**) y un estado: **Recibido** · **Lo están viendo** · **Te respondieron** · **Resuelto**.
 
 ## Cómo se usa
-0. Con El Compa encendido, arriba sale **El Compa te ayuda al instante** con **Pregúntale al Compa** (los pasos guiados; ver «El Compa: el asistente de IA de la ayuda») y, debajo,
+0. Con El Compa encendido, arriba sale **El Compa te ayuda al instante** con **Pregúntale al Compa** (los pasos guiados, `el-compa.md`) y, debajo,
    **Escríbenos** para ir directo a una persona. Si El Compa está apagado, solo sale Escríbenos.
 1. Toca **Escríbenos**. Elige **sobre qué es**; si es un pedido, una cita o un pago, elige **cuál** (o «Ninguno en especial»).
 2. Cuéntanos qué pasó (10 letras o más). Puedes **agregar una foto** (un recibo, una pantalla): solo la ven tú y el equipo.
@@ -59,7 +59,7 @@ escritorio (tus casos a la izquierda, el caso a la derecha). Versión: 14 nov 20
 - Each case has a number (**TK-…**) and a status: **Received** · **In review** · **They replied** · **Resolved**.
 
 ### How to use it
-0. With El Compa on, at the top you see **El Compa helps you right away** with **Ask El Compa** (the guided steps; see «El Compa: the help AI assistant») and, below it,
+0. With El Compa on, at the top you see **El Compa helps you right away** with **Ask El Compa** (the guided steps, `el-compa.md`) and, below it,
    **Write to us** to go straight to a person. If El Compa is off, only Write to us shows.
 1. Tap **Write to us**. Choose **what it is about**; if it is an order, an appointment or a payment, choose **which one** (or «None in particular»).
 2. Tell us what happened (10 characters or more). You can **add a photo** (a receipt, a screen): only you and the team see it.

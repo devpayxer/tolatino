@@ -68,7 +68,7 @@ del mercado y el apartado guardan el precio de la oferta mientras está en vivo;
 
 **¿Mis seguidores reciben un aviso?** Sí, en la campana (sin SMS): «Hoy en un negocio que sigues» cuando tu novedad para todos
 sale en **Hoy en el barrio** (24 h, negocios Pro; la persona lo apaga en Mi cuenta › Avisos › «Lo que traen hoy»). Las publicaciones «solo
-para seguidores» se ven en tu página, no en Hoy. Ver «Hoy en el barrio».
+para seguidores» se ven en tu página, no en Hoy. Ver `hoy-en-el-barrio.md`.
 
 ## Cupón para seguidores
 Algunos negocios publican un **cupón para quienes los siguen**: un descuento en sus pedidos en línea desde una compra mínima. El código solo lo ves si
@@ -140,7 +140,7 @@ deal price while it is live; if it goes by the pound, the price is per pound.
 
 **Do my followers get a notice?** Yes, in the bell (no SMS): «Today at a business you follow» when your update for everyone shows in **Today nearby** (24 h, Pro
 businesses; the person turns it off in My account › Notices › «What’s in today»). Posts «for followers only» show on your page, not in Today. See
-«Today nearby».
+`hoy-en-el-barrio.md`.
 
 ### Follower coupon
 Some businesses post a **coupon for their followers**: a discount on their online orders from a minimum order. You only see the code if you follow the

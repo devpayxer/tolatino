@@ -47,34 +47,6 @@ export const FASE_INTERNA = [
   [/\bllegan? con Stripe|\barrives? with Stripe/i, "«llega con Stripe» (los cobros con tarjeta ya existen)"],
 ];
 
-/* Notas del equipo que un vecino, un negocio o un portero nunca deben leer. Fuera de una sección solo-equipo, y en todo artículo que no
-   sea de la audiencia «equipo», no van. La línea «_Pantallas: …_» no cuenta: el indexador la lee como lista de pantallas. */
-export const NOTA_INTERNA = [
-  [/\((?:\d{1,2}[a-z]{1,2}-\d+[a-z0-9]*|[A-Z]{1,4}-?\d{1,3}[a-z]?)\)/, "un código de tarea («(9w-12m2)», «(R1)»)"],
-  [/\bdecisi[oó]n [A-Z]{1,2}\d?\b|\bdecision [A-Z]{1,2}\d?\b/, "una decisión del equipo por su letra"],
-  [/\bLAUNCH-CHECKLIST\b|\bDESPUES-DE-ABRIR\b|\b(?:PROGRESS|DECISIONES|REVISION|VELOCIDAD|PLAN)\.md\b|docs\/(?:diseno|mapas)\//, "un documento interno del equipo"],
-  [/\b[Ss]andbox\b|\b4242 ?4242\b|\b4000 ?0000 ?0000\b/, "datos del sandbox o tarjetas de prueba"],
-  [/`[a-z][a-z0-9]*(?:_[a-z0-9]+)+`/, "una clave de Configuración en crudo: di el valor y dónde se cambia"],
-  [/(?<![\w/])[a-z0-9]+(?:-[a-z0-9]+)*\.md\b/, "el nombre de un archivo de ayuda: nombra el artículo por su título"],
-  [/\{[Nn]\}/, "un número sin llenar («{n}»): pon el número o «el tope del día»"],
-  [/(?<![\w.:])\/(?:pre|cita|insc|i|r|p|n|e)\/(?:\{|[A-Z]-|…)/, "una ruta en crudo: di la pantalla"],
-];
-
-/* Notas del equipo fuera de lo solo-equipo, en artículos que no son del equipo: [[línea, qué]]. Lo usa ayudaSinFaseInterna. */
-export function notaInterna(texto, archivo = "") {
-  const r = leerAyuda(texto, archivo), out = [];
-  if ((r.meta?.audiencia ?? audienciaPorNombre(r.slug)) === "equipo") return out;
-  const L = texto.replace(/\r/g, "").split("\n"), fuera = new Set();
-  const S = [...r.secciones].sort((a, b) => a.linea - b.linea);
-  S.forEach((s, k) => { if (s.equipo) for (let n = s.linea; n < (S[k + 1]?.linea ?? L.length + 1); n++) fuera.add(n); });
-  for (let n = 3; n <= L.length && L[n - 1] !== undefined; n++) { fuera.add(n); if (/_\s*$/.test(L[n - 1])) break; } // la línea _Pantallas: …_
-  L.forEach((l, k) => {
-    if (fuera.has(k + 1)) return;
-    for (const [re, que] of NOTA_INTERNA) if (re.test(l)) { out.push([k + 1, que]); break; }
-  });
-  return out;
-}
-
 /* Lee un archivo. Devuelve { errores: [[línea, msg]], meta, titulo, secciones } — secciones = [{ lang, nivel, heading, equipo, cuerpo, linea }]. */
 export function leerAyuda(texto, archivo = "") {
   const errores = [], err = (n, m) => errores.push([n, m]);

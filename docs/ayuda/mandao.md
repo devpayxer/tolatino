@@ -22,7 +22,7 @@ mismos lugares, lo mismo, el mismo detalle, la misma propina y la misma tarjeta,
   nada de más de 25 lb o que no quepa en un carro. Para pedir tienes que aceptar la lista vigente; si la lista cambia, la vuelves a aceptar.
 - **Mandao no asegura lo que mandas.** No hay cobertura ni seguro: si algo se pierde o se daña, Mandao no lo cubre. Por eso no mandes nada que no puedas perder. Lo dice también el paso de pagar.
 - **Valor declarado:** hasta **$100** (es el tope de lo que se puede declarar al pedir, no una cobertura). No mandes nada que valga más.
-- **La otra persona** recibe un link para seguir el envío y, si se lo dejas, para poner su dirección o escoger su hora (mira «El link de tu envío o Mandao»). Ese link vence a los 7 días
+- **La otra persona** (`link-de-entrega.md`) recibe un link para seguir el envío y, si se lo dejas, para poner su dirección o escoger su hora. Ese link vence a los 7 días
   (o 24 horas después de terminar), se queda en el primer teléfono que lo abre y su dirección u hora se ponen **una sola vez**.
 - **El código para recibir:** quien recibe tiene un código de 4 números (en su app o en su link). Lo dice solo cuando tiene lo suyo en la mano. Si
   se escribe mal 5 veces, se bloquea: nadie lo ve mientras está bloqueado y cada parte ve que se bloqueó (ver «Qué pasa en cada caso»).
@@ -50,7 +50,7 @@ mismos lugares, lo mismo, el mismo detalle, la misma propina y la misma tarjeta,
 | Una dirección queda fuera de tu ciudad | No se pide: «Esa dirección queda fuera de tu ciudad. El Mandao va dentro de tu ciudad.» Lo mismo si la otra persona pone una dirección fuera de la ciudad en su link. |
 | En **Tus Mandaos** uno no tiene cobro | La fila dice lo que pasó. Con cobro, la cifra. Si todo se devolvió, **Reembolsado** (nunca $0.00). Si no se cobró ni se apartó nada y el Mandao ya terminó (nadie lo tomó y se liberó, o se canceló sin cargo), **Sin cobro**. Si sigue en curso (por ejemplo espera a la otra persona), **En curso**. |
 | Cancelas y el cargo deja de aplicar en ese momento | Si el repartidor se aleja justo cuando confirmas, se cancela gratis y el mensaje dice lo que de verdad se cobró. |
-| Cancelas con el repartidor en camino | Cuesta el cargo de cancelación de tu ciudad (normalmente $3), entero para el repartidor, y lo ves antes de confirmar. Antes de que alguien acepte, es gratis. Ya recogido, no se cancela. |
+| Cancelas con el repartidor en camino | Cuesta el cargo de cancelación de tu ciudad (de fábrica $3), entero para el repartidor, y lo ves antes de confirmar. Antes de que alguien acepte, es gratis. Ya recogido, no se cancela. |
 | Nadie abre en la entrega | El repartidor espera 5 minutos y lo devuelve al lugar de recogida, con una foto. Ves **Va de vuelta** y después **Devuelto** (no «Entregado»). La vuelta al origen se cobra con la tarjeta del Mandao: la tarifa del repartidor de ese viaje, sin cargo de To'Latino, entera para él. Se aparta al empezar la vuelta, se cobra cuando la deja y te avisamos con el monto. |
 | La tarjeta no pasa al cobrar esa vuelta | No se cobra nada solo y To'Latino lo revisa con el repartidor. |
 | Pediste con vuelta y la ida no se entregó | La vuelta se cancela sola y lo que se apartó en tu tarjeta para ella se libera. |
@@ -74,7 +74,7 @@ mismos lugares, lo mismo, el mismo detalle, la misma propina y la misma tarjeta,
 ## Preguntas frecuentes
 **¿Puedo cambiar lo que pedí?** No: cancélalo y pide otro. Solo la ventana (si la escoge la otra persona) y su dirección se ponen después, una vez.
 
-**¿Puedo llamar al repartidor?** Sí, sin ver su número: con el viaje activo, toca el botón del teléfono junto a su nombre y marca el número de To'Latino que se abre. No se graba. Mira «Llamar al repartidor sin ver su número». Si no aparece el botón, escríbele en la app.
+**¿Puedo llamar al repartidor?** Sí, sin ver su número: con el viaje activo, toca el botón del teléfono junto a su nombre y marca el número de To'Latino que se abre. No se graba. Mira `llamar-sin-ver-el-numero.md`. Si no aparece el botón, escríbele en la app.
 
 **¿Cuánto cuesta?** El precio sale de la distancia que mide To'Latino entre la recogida y la entrega y lo ves antes de pedir.
 
@@ -106,7 +106,7 @@ places, the same item, note, tip and card, at that day's price. We tell you if a
   over 25 lb or that doesn't fit in a car. To order you accept the current list; if the list changes, you accept it again.
 - **Mandao does not insure what you send.** There is no coverage or insurance: if something is lost or damaged, Mandao does not cover it. So don't send anything you can't afford to lose. The pay step says this too.
 - **Declared value:** up to **$100** (the most you can declare when ordering, not a coverage). Don't send anything worth more.
-- **The other person** gets a link to follow the delivery and, if you let them, to add their address or choose their time (see «The link for your delivery or Mandao»). The link expires after
+- **The other person** (`link-de-entrega.md`) gets a link to follow the delivery and, if you let them, to add their address or choose their time. The link expires after
   7 days (or 24 hours after it ends), stays on the first phone that opens it, and the address or time is added **only once**.
 - **The code to receive:** whoever receives has a 4-digit code (in their app or link). They say it only once they have their item in hand. If it is
   typed wrong 5 times, it locks: nobody sees it while it is locked and every party sees that it locked (see «What happens in each case»).
@@ -134,7 +134,7 @@ places, the same item, note, tip and card, at that day's price. We tell you if a
 | An address is outside your city | It isn't ordered: "That address is outside your city. Mandao works within your city." Same if the other person adds an address outside the city in their link. |
 | A Mandao in **Your Mandaos** has no charge | The row says what happened. With a charge, the amount. If everything was refunded, **Refunded** (never $0.00). If nothing was charged or set aside and the Mandao is over (nobody took it and the hold was released, or it was cancelled at no charge), **No charge**. If it is still in progress (for example waiting for the other person), **In progress**. |
 | You cancel and the fee stops applying right then | If the driver moves away just as you confirm, it is canceled for free and the message says what was really charged. |
-| You cancel with the driver on the way | It costs your city's cancellation fee (usually $3), all for the driver, and you see it before confirming. Before anyone accepts, it's free. Once picked up, it can't be canceled. |
+| You cancel with the driver on the way | It costs your city's cancellation fee (by default $3), all for the driver, and you see it before confirming. Before anyone accepts, it's free. Once picked up, it can't be canceled. |
 | Nobody answers at drop-off | The driver waits 5 minutes and returns it to the pickup place, with a photo. You see **On the way back** and then **Returned** (not «Delivered»). The trip back is charged to the Mandao's card: that trip's driver rate, with no To'Latino fee, all for the driver. It is set aside when the trip back starts, charged when it is dropped off, and we tell you the amount. |
 | The card doesn't go through for that trip back | Nothing is charged on its own and To'Latino reviews it with the driver. |
 | You ordered a return and the first trip wasn't delivered | The return is canceled on its own and what was set aside on your card for it is released. |
@@ -159,7 +159,7 @@ places, the same item, note, tip and card, at that day's price. We tell you if a
 **Can I change what I ordered?** No: cancel it and order another. Only the window (if the other person chooses it) and their address are added
 later, once.
 
-**Can I call the driver?** Yes, without seeing their number: with the trip active, tap the phone button next to their name and dial the To'Latino number that opens. It is not recorded. See «Call the driver without seeing their number». If the button does not show, message them in the app.
+**Can I call the driver?** Yes, without seeing their number: with the trip active, tap the phone button next to their name and dial the To'Latino number that opens. It is not recorded. See `llamar-sin-ver-el-numero.md`. If the button does not show, message them in the app.
 
 **How much does it cost?** The price comes from the distance To'Latino measures between pickup and drop-off, and you see it before ordering.
 

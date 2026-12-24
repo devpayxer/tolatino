@@ -24,7 +24,7 @@ _Pantallas: la página de un negocio de Doctores › Servicios y Resumen. Versi�
 | No aceptan tu seguro y no atienden sin seguro | Lo dice, y ahí no se puede pedir la cita. |
 | Sin seguro y el consultorio cobra según ingresos | «Desde $20 · SEGÚN TUS INGRESOS». |
 | Emergencia | La página dice siempre: llama al 911. To'Latino no da consejo médico. |
-| Pedir la cita | «Elegir hora» abre el Booking de Doctores (ver «Pedir una cita con un doctor»). Si el consultorio no toma citas en la app: «Llama para tu cita». |
+| Pedir la cita | «Elegir hora» abre el Booking de Doctores (ver `cita-con-doctores.md`). Si el consultorio no toma citas en la app: «Llama para tu cita». |
 
 ## English
 
@@ -51,4 +51,4 @@ _Pantallas: la página de un negocio de Doctores › Servicios y Resumen. Versi�
 | They do not take your insurance and do not see uninsured patients | It says so, and you cannot book there. |
 | No insurance and the clinic charges based on income | «From $20 · BASED ON YOUR INCOME». |
 | Emergency | The page always says: call 911. To'Latino does not give medical advice. |
-| Booking the appointment | «Choose a time» opens Doctors Booking (see «Booking a clinic visit»). If the clinic does not take appointments in the app: «Call to book». |
+| Booking the appointment | «Choose a time» opens Doctors Booking (see `cita-con-doctores.md`). If the clinic does not take appointments in the app: «Call to book». |

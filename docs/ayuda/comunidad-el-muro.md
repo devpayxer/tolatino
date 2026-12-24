@@ -33,13 +33,13 @@ vecino. Tema: comunidad._
   - Ves a quién le sale («Lo ven tus vecinos de Hazleton · sale con tu nombre y tu barrio, nunca tu dirección») y las reglas.
     En escritorio, la vista previa a la derecha.
 - **Guardar:** el menú (···) de una publicación deja **Guardar**. Lo guardado está en **Mi cuenta › Guardados › Comunidad**, donde lo abres o lo quitas con **Quitar**. No salen las que el equipo ocultó, las borradas ni las de personas que bloqueaste.
-- **Tu publicación:** el menú (···) deja **Editar** en los primeros **30 minutos** (hoy; el menú dice hasta qué hora) y **Borrar** (con **Deshacer** 10 segundos).
+- **Tu publicación:** el menú (···) deja **Editar** en los primeros **30 minutos** (de fábrica; To'Latino lo ajusta en Configuración y el menú dice hasta qué hora) y **Borrar** (con **Deshacer** 10 segundos).
 - **De otra persona:** el menú (···) también deja **ver su perfil**, **silenciarla** o **bloquearla** (con Deshacer); tocar su
   nombre abre su perfil. Arriba, **Mensajes** (con un punto si hay algo sin leer) y la pastilla de tu rango abren tus mensajes y tu
   perfil. Para entrar a la Comunidad hace falta la bienvenida con «Tengo 18 años o más». Detalle:
-  «Comunidad: vecinos, perfil, seguir, silenciar, bloquear y mensajes».
+  `comunidad-vecinos-seguir-bloquear-y-mensajes.md`.
 - **Comentarios:** en la publicación está el hilo: comentar, responder con «@Nombre», recomendar un negocio en el comentario,
-  votar comentarios, «Me sirvió» y las encuestas. Todo en «Comunidad: comentar, votar y encuestas».
+  votar comentarios, «Me sirvió» y las encuestas. Todo en `comunidad-comentar-votar-y-encuestas.md`.
 - **En vivo:** si un vecino publica en tu ciudad mientras miras el muro, arriba sale **«N publicaciones nuevas · Ver»**. Nada se mueve solo: al tocarlo,
   lo nuevo entra arriba. Si se corta la conexión, al volver se trae una vez lo que faltaba.
 
@@ -93,7 +93,7 @@ precios. Así nadie publica el teléfono de una persona.
 
 **¿Quién ve lo que publico?** Solo vecinos con cuenta. Nada de la Comunidad sale en Google.
 
-**¿Puedo escribir en inglés?** Sí. Quien lee en otro idioma toca «Ver traducción» (ver el artículo «Ver traducción»).
+**¿Puedo escribir en inglés?** Sí. Quien lee en otro idioma toca «Ver traducción» (ver `ver-traduccion.md`).
 
 ## Ajustes del equipo
 <!-- solo-equipo -->
@@ -124,21 +124,21 @@ El Super Admin prende, apaga o mueve el muro del inicio en **Textos › Inicio**
   - **Question** (optional topic: Food, Beauty, Cars, Home, Health, Paperwork, Parties, Kids, Other).
   - **Recommendation**: you search for the business in your city, confirm **«It is not my business and I don't work there»**, choose what you
     recommend it for (from its categories) and tell what they did for you, how much you paid and how they treated you.
-  - **Poll** (opens at **Corporal**, rank 3): from 2 to 4 options and it lasts **1, 3 or 7 days** (today; To'Latino can change the longest).
-    You vote once and see the percentages.
+  - **Poll** (opens at **Corporal**, rank 3): from 2 to 4 options and it lasts **1, 3 or 7 days** (the longest is set by To'Latino in Settings;
+    7 by default). You vote once and see the percentages.
   - **Post**: a notice, something you saw, a photo of the neighborhood.
   - Up to **4 photos** (not in polls); we remove the camera's location from them. Text of 10 to 1,000 characters (the counter shows how many you have of 1,000; things you can't see, like invisible spaces, don't count).
   - You see who it shows to («Your Hazleton neighbors see it · it shows with your name and your neighborhood, never your address») and the
     rules. On desktop, the preview is on the right.
 - **Save:** a post's menu (···) has **Save**. What you saved is in **My account › Saved › Community**, where you open it or remove it with **Remove**. Posts the team hid, deleted ones and posts by people you blocked don't show.
-- **Your post:** the menu (···) lets you **Edit** in the first **30 minutes** (today; the menu says
+- **Your post:** the menu (···) lets you **Edit** in the first **30 minutes** (default; To'Latino adjusts it in Settings and the menu says
   until what time) and **Delete** (with **Undo** for 10 seconds).
 - **Someone else's post:** the menu (···) also lets you **view their profile**, **mute them** or **block them** (with Undo); tapping their name
   opens their profile. At the top, **Messages** (with a dot if something is unread) and the pill with your rank open your messages and your
   profile. To enter the Community you need the welcome with «I am 18 or older». Details:
-  «Community: neighbors, profile, follow, mute, block and messages».
+  `comunidad-vecinos-seguir-bloquear-y-mensajes.md`.
 - **Comments:** the thread is on the post: comment, reply with «@Name», recommend a business in the comment, vote on comments, «Helped me» and
-  the polls. All in «Community: comments, votes and polls».
+  the polls. All in `comunidad-comentar-votar-y-encuestas.md`.
 
 - **Live:** if a neighbor posts in your city while you look at the wall, **"N new posts · View"** shows at the top. Nothing moves by itself: when you tap
   it, the new posts come in at the top. If the connection drops, when it returns it fetches what was missing once.
@@ -193,7 +193,7 @@ posts a person's phone number.
 
 **Who sees what I post?** Only neighbors with an account. Nothing from the Community shows up on Google.
 
-**Can I write in English?** Yes. Whoever reads in another language taps «See translation» (see «See translation»).
+**Can I write in English?** Yes. Whoever reads in another language taps «See translation» (see `ver-traduccion.md`).
 
 ### Team settings
 <!-- solo-equipo -->

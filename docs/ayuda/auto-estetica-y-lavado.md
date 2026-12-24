@@ -7,7 +7,7 @@ Reservas el cuidado de la apariencia de tu carro: papel ahumado, detallado inter
 
 - **Papel ahumado.** Tienes opciones por ventanas (todas, delanteras, traseras, parabrisas, techo) y el retiro del papel viejo. Te pueden preguntar si hay papel que quitar y qué porcentaje de oscuridad prefieres. Las reglas de oscuridad cambian por estado: pregunta al negocio qué es legal donde manejas.
 - **Detallado y cerámico.** Detallado completo, interior o exterior, limpieza de tapicería, tratamiento de cuero, eliminación de olores, restauración de faros, pulido y recubrimiento cerámico. Te pueden preguntar si tienes mascotas o manchas fuertes, si los asientos son de tela o cuero o si el carro es nuevo.
-- **Lavado.** Exterior, interior y exterior, aspirado, encerado a mano, motor, chasis y rines. El **lavado de flotas** se pide como cotización (mira «Servicio para flotas»).
+- **Lavado.** Exterior, interior y exterior, aspirado, encerado a mano, motor, chasis y rines. El **lavado de flotas** se pide como cotización (mira «Servicio para flotas», auto-flotas).
 - **Tu vehículo es obligatorio.** El tamaño cambia el tiempo y, a veces, el precio.
 - **A domicilio.** Si el negocio va a donde está tu carro, el Booking pide **Dónde está tu carro** y una franja de 2 horas.
 
@@ -39,7 +39,7 @@ You book the care of your car's appearance: window tint, interior or exterior de
 
 - **Window tint.** Options by windows (all, front, rear, windshield, roof) and removal of old film. They may ask whether old film has to come off and what darkness percentage you prefer. Darkness rules change by state: ask the business what is legal where you drive.
 - **Detailing and ceramic.** Full, interior or exterior detailing, upholstery cleaning, leather treatment, odor removal, headlight restoration, polishing and ceramic coating. They may ask whether you have pets or heavy stains, whether the seats are cloth or leather or whether the car is new.
-- **Washing.** Exterior, interior and exterior, vacuum, hand wax, engine, undercarriage and wheels. **Fleet washing** is asked as a quote (see «Fleet service»).
+- **Washing.** Exterior, interior and exterior, vacuum, hand wax, engine, undercarriage and wheels. **Fleet washing** is asked as a quote (see “Fleet service”, auto-flotas).
 - **Your vehicle is required.** The size changes the time and sometimes the price.
 - **At your location.** If the business comes to where your car is, the Booking asks **Where is your car** and a 2-hour window.
 

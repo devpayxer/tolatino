@@ -15,7 +15,7 @@ Versión: 23 dic 2026. Audiencia: vecino. Tema: pedidos._
   nada.
 - **Documentos.** El estado de cada papel (licencia, seguro, registro del vehículo): **En revisión**, **Aprobado**, **Rechazado**, **Vencido** o **Por
   vencer**, con el motivo si se rechazó. También el estado de la **verificación de antecedentes** (por ejemplo **En revisión**, **Al día** o
-  **Cancelada**): solo vemos su estado; lo que dice el reporte no se guarda aquí. Solo los pide To'Latino a quien reparte como independiente. Los papeles se suben y se cambian aquí mismo: toca el documento y súbelo. Si el alta de independientes está apagada en tu ciudad, no se aceptan. El detalle de cada papel, sus avisos y los antecedentes está en «Repartidor independiente: tus documentos y tus antecedentes».
+  **Cancelada**): solo vemos su estado; lo que dice el reporte no se guarda aquí. Solo los pide To'Latino a quien reparte como independiente. Hoy los papeles se ven aquí pero se cambian o se suben escribiendo a soporte. El detalle de cada papel, sus avisos y los antecedentes está en `repartidor-documentos.md`.
 - **Cobros.** El estado de tu cuenta de pagos (Stripe, a tu nombre): **Lista**, **Falta información** o **Sin terminar**, y tu banco con los últimos 4
   dígitos. Con **Conectar mi cuenta de pagos** la abres o la terminas, y al volver estás otra vez en Cobros. Los pagos y «Cobrar ahora» están en
   Ganancias.
@@ -35,7 +35,7 @@ Versión: 23 dic 2026. Audiencia: vecino. Tema: pedidos._
   pedir otra. Y hay un tope de 3 verificaciones con reporte en un año. Renovar una aprobada no espera.
 - **Borras tu cuenta:** los documentos que estaban en revisión salen de la cola y se borran, y la verificación en curso se cancela con el proveedor.
 
-- **Tu calificación:** en Perfil ves el promedio de tus Mandaos (desde 5 calificaciones) y cuántas tienes de cada estrella. Nunca ves de qué Mandao ni de qué día es cada una, el comentario que escribió quien calificó ni quién fue.
+- **Tu calificación:** en Cuenta ves el promedio de tus Mandaos y las últimas 10 (número, estrellas y día). Nunca ves el comentario que escribió quien calificó ni quién fue.
 
 ## Preguntas frecuentes
 - **¿Puedo estar en más de un negocio?** Sí. Cada uno aparece en Dónde trabajo con lo que acordaste con él.
@@ -44,6 +44,8 @@ Versión: 23 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## English
 
+_Screens: `/repartidor` › Account (**Where I work**, **Documents**, **Payouts**) and, with no team, **Join with a code**. Made for the phone.
+Version: Dec 5, 2026._
 
 ### What it does
 - **Where I work.** Lists the places you receive orders from: **To'Latino** (if you deliver as an independent; what you earn goes to your balance) and
@@ -55,7 +57,7 @@ Versión: 23 dic 2026. Audiencia: vecino. Tema: pedidos._
   proposes (shift, pay per delivery and how often). The code only works with the phone the business invited: with another phone nothing shows.
 - **Documents.** The status of each paper (license, insurance, vehicle registration): **In review**, **Approved**, **Rejected**, **Expired** or
   **Expiring**, with the reason if it was rejected. Also the status of the **background check** (for example **In review**, **Up to date** or
-  **Canceled**): we only see its status; what the report says is not kept here. To'Latino only asks independent drivers for them. Papers are uploaded and changed right here: tap the document and upload it. If independent sign-up is off in your city, they are not accepted. The detail of each paper, its notices and the background check is in «Independent driver: your documents and background check».
+  **Canceled**): we only see its status; what the report says is not kept here. To'Latino only asks independent drivers for them. Today papers are viewed here but changed or uploaded by writing to support. The detail of each paper, its notices and the background check is in `repartidor-documentos.md`.
 - **Payouts.** The status of your payout account (Stripe, in your name): **Ready**, **Information needed** or **Not finished**, and your bank with the
   last 4 digits. **Connect my payout account** opens or finishes it, and when you come back you are in Payouts again. Payouts and «Cash out now» are in
   Earnings.
@@ -75,7 +77,7 @@ Versión: 23 dic 2026. Audiencia: vecino. Tema: pedidos._
   request another. And there is a limit of 3 checks with a report in a year. Renewing an approved one does not wait.
 - **You delete your account:** documents that were in review leave the queue and are deleted, and the check in progress is canceled with the provider.
 
-- **Your rating:** Profile shows the average of your Mandaos (from 5 ratings) and how many you have of each star. You never see which Mandao or day each one is from, the comment the rater wrote or who they were.
+- **Your rating:** Account shows the average of your Mandaos and the latest 10 (number, stars and day). You never see the comment the rater wrote or who they were.
 
 ### FAQ
 - **Can I be on more than one business?** Yes. Each one shows under Where I work with what you agreed with it.

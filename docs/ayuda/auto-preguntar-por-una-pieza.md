@@ -49,7 +49,7 @@ Para volver a una pregunta: **Mi cuenta › Mis cotizaciones** (`/cuenta/cotizac
 
 **El apartado.** La pantalla **Apartar con este** muestra **PIEZA**, **PRECIO**, **DÓNDE**, **CUÁNDO**, **TE LA GUARDAN … horas** y **CÓMO SE PAGA**: «En
 caja, al recogerla». El precio lo toma el servidor de la respuesta del negocio; no lo escribes tú. El tiempo que te la guardan cuenta desde la hora que
-eliges; To'Latino puede cambiar ese plazo y la pantalla dice el que vale. Puedes dejar una **Nota para el negocio** (hasta 200 letras; sin teléfonos).
+eliges y es el que fija To'Latino en su Configuración. Puedes dejar una **Nota para el negocio** (hasta 200 letras; sin teléfonos).
 
 **Avisos.** Con **Avisos por SMS** recibes un mensaje solo cuando el negocio te confirma el apartado. Antes de que venza te avisamos en la app.
 
@@ -59,7 +59,7 @@ dirección antes de que lo elijas.** El VIN solo lo ven los negocios a los que s
 borra lo que escribiste.
 
 **Los plazos y topes de esta página** (cuántas horas tiene cada negocio para responder, cuántas horas vale el precio y se guarda la pieza, a cuántos negocios
-va, cuántas puedes tener abiertas y cuántas puedes pedir por día) son los de hoy: To'Latino puede cambiarlos y la pantalla siempre dice el que
+va, cuántas puedes tener abiertas y cuántas puedes pedir por día) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que
 vale en ese momento. Nunca va a más de 3 negocios.
 
 ## Preguntas frecuentes
@@ -117,7 +117,7 @@ To get back to a request: **My account › My quotes** (`/cuenta/cotizaciones`),
 
 **The hold.** The **Hold with this one** screen shows **PART**, **PRICE**, **WHERE**, **WHEN**, **HELD FOR … hours** and **HOW YOU PAY**: «At the counter,
 when you pick it up». The server takes the price from the business reply; you do not type it. The time they hold it for counts from the time you pick and is
-the one To'Latino sets; the screen shows the one in force. You can leave a **Note for the business** (up to 200 characters; no phone numbers).
+the one To'Latino sets in its Settings. You can leave a **Note for the business** (up to 200 characters; no phone numbers).
 
 **Alerts.** With **Text updates** you get a message only when the business confirms the hold. Before it expires we let you know in the app.
 
@@ -127,7 +127,7 @@ sees your phone or your address before you choose it.** Only the businesses you 
 When you delete your account, what you wrote is deleted.
 
 **The deadlines and limits on this page** (how many hours each business has to reply, how many hours the price is good and the part is held, how many
-businesses it goes to, how many you can have open and how many you can ask for per day) are today's: To'Latino may change them and the screen
+businesses it goes to, how many you can have open and how many you can ask for per day) are today's: To'Latino sets them in its Settings and the screen
 always says the one that applies at that moment. It never goes to more than 3 businesses.
 
 ### FAQ

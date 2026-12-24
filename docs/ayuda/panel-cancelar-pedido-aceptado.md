@@ -25,7 +25,7 @@ al confirmar le sale que no puede.
 |---|---|
 | Aceptado, en la cocina o listo | Se cancela, el cliente recibe todo de vuelta y el aviso con el motivo; queda en el historial («Cancelado por el negocio: …»), en la auditoría y en tu tasa. El inventario vuelve. |
 | Todavía no lo aceptas | No sale el botón: usa **Rechazar** (no cuenta en la tasa). |
-| Ya va en camino, o tu repartidor ya lo recogió | No sale el botón: la comida ya salió. Si no se pudo entregar, usa **No se pudo entregar** cuando esté en camino (ver «Panel: Entrega»). Si salió mientras tenías la hoja abierta, al confirmar te lo dice y no cambia nada. |
+| Ya va en camino, o tu repartidor ya lo recogió | No sale el botón: la comida ya salió. Si no se pudo entregar, usa **No se pudo entregar** cuando esté en camino (ver `panel-entrega.md`). Si salió mientras tenías la hoja abierta, al confirmar te lo dice y no cambia nada. |
 | El cliente reclamó el cobro a su banco | No se cancela: lo resuelve el equipo de To'Latino. |
 | Ya se entregó | No se cancela. Si hubo un problema, usa **Devolver dinero** en el pedido. |
 | Pagó en efectivo o en el local | Se cancela; no hay dinero que devolver. |
@@ -88,7 +88,7 @@ sheet is open, confirming tells them they can't.
 |---|---|
 | Accepted, in the kitchen or ready | It is cancelled, the client gets everything back and the notice with the reason; it goes into the history («Cancelled by the business: …»), the audit trail and your rate. The inventory comes back. |
 | Not accepted yet | No button: use **Decline** (it does not count in the rate). |
-| Already on its way, or your driver already picked it up | No button: the food already left. If it could not be delivered, use **Could not deliver** once it is on its way (see «Dashboard: Delivery»). If it left while the sheet was open, confirming tells you and nothing changes. |
+| Already on its way, or your driver already picked it up | No button: the food already left. If it could not be delivered, use **Could not deliver** once it is on its way (see `panel-entrega.md`). If it left while the sheet was open, confirming tells you and nothing changes. |
 | The client disputed the charge with their bank | It is not cancelled: the To'Latino team resolves it. |
 | Already delivered | It is not cancelled. If there was a problem, use **Refund money** on the order. |
 | Paid in cash or at the store | It is cancelled; there is no money to refund. |

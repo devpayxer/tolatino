@@ -6,7 +6,7 @@ Super Admin › Soporte (cola «Ayuda con pedidos y citas»). Versión: 23 dic 2
 ## Qué hace
 - **Primero El Compa:** al tocar **Ayuda** se abre la hoja de **El Compa** (el asistente de IA de To'Latino) sobre tu operación, con opciones
   fijas; **Algo no salió bien** (en boletos, **Un problema con el pago**) te trae a este formulario de siempre. Si El Compa está apagado o en
-  pausa, si To'Latino llegó al tope del mes de la IA o si ya abriste una ayuda, llegas directo aquí. Ver «El Compa: el asistente de IA de la ayuda».
+  pausa, si To'Latino llegó al tope del mes de la IA o si ya abriste una ayuda, llegas directo aquí. Ver `el-compa.md`.
 - **El cliente**, en un pedido ya recibido (hasta **7 días** después), toca **Ayuda con el pedido** y elige qué pasó: falta
   algo, llegó algo equivocado, frío o mal preparado, dañado o derramado; en delivery también llegó tarde o no llegó; problema
   con el pago u otro. Si es de platos, elige cuáles y cuántos. Luego qué le gustaría: **que se lo repongan** (delivery),
@@ -26,12 +26,12 @@ Super Admin › Soporte (cola «Ayuda con pedidos y citas»). Versión: 23 dic 2
 | Todavía no consta como entregado y quieres que lo repongan | No se repone: pide que te devuelvan el dinero. |
 | Ya hay una solicitud | Una por pedido: el pedido muestra su estado. |
 | Muchas solicitudes | Hasta 5 al día por persona. |
-| Pasan 24 h sin respuesta | Pasa a To'Latino. |
+| Pasan 24 h sin respuesta | Pasa a To'Latino (cola Ayuda con pedidos y citas). |
 | Devolución | Si pagaste con tarjeta, vuelve a esa tarjeta (la hace el negocio desde el pedido o To'Latino al resolver) y llega en 3 a 5 días hábiles. Si pagaste en el local o al recibir, se arregla con el negocio. |
 
 ## Preguntas frecuentes
 **¿Me devuelven el dinero solos?** Si pagaste con tarjeta, la devolución vuelve a esa tarjeta cuando el negocio o To'Latino la
-hacen (ver «Pagar con tarjeta»). Decir «No me llegó» no mueve dinero solo. Cuánto vuelve en cada caso está en «Tu pedido a domicilio: quién lo lleva y qué pasa en cada caso». Si pagaste en el local, lo que acuerdes con el negocio se arregla ahí. To'Latino revisa si el negocio
+hacen (ver `pagar-con-tarjeta.md`). Decir «No me llegó» no mueve dinero solo. Cuánto vuelve en cada caso está en `pedido-delivery.md`. Si pagaste en el local, lo que acuerdes con el negocio se arregla ahí. To'Latino revisa si el negocio
 no responde.
 
 ## Reponer sin costo
@@ -45,7 +45,7 @@ el equipo puede **resolver y reponer** igual, o **resolver y devolver** a tu tar
 |---|---|
 | Te reponen el pedido | Un pedido nuevo de $0: no se cobra nada ni se toca tu tarjeta. |
 | Ya te lo repusieron | No se repone dos veces la misma solicitud. |
-| Pagaste con tarjeta y prefieres el dinero | Lo devuelve el negocio desde el pedido, o To'Latino al resolver (3 a 5 días hábiles). |
+| Pagaste con tarjeta y prefieres el dinero | El negocio lo devuelve desde el pedido o To'Latino con «Resolver y devolver» (3 a 5 días hábiles). |
 
 **¿El pedido repuesto cuesta algo?** No: va en $0, sin envío ni propina.
 **¿Cuenta como pedido nuevo?** Sale en tus pedidos con su número, pero no se cobra ni cuenta para el tope del negocio.
@@ -55,7 +55,7 @@ el equipo puede **resolver y reponer** igual, o **resolver y devolver** a tu tar
 ### What it does
 - **El Compa first:** tapping **Help** opens the **El Compa** sheet (To'Latino's AI assistant) over your item, with fixed options; **Something
   went wrong** (on tickets, **A payment problem**) brings you to this usual form. If El Compa is off or paused, if To'Latino reached the monthly
-  AI cap, or if you already opened a help request, you come straight here. See «El Compa: the help AI assistant».
+  AI cap, or if you already opened a help request, you come straight here. See `el-compa.md`.
 - **The customer**, on an order already received (up to **7 days** later), taps **Order help** and picks what happened: something is missing,
   the wrong thing arrived, cold or badly prepared, damaged or spilled; on delivery also arrived late or did not arrive; a payment problem or
   other. If it is about dishes, they pick which ones and how many. Then what they would like: **to have it replaced** (delivery), **to be
@@ -76,12 +76,12 @@ el equipo puede **resolver y reponer** igual, o **resolver y devolver** a tu tar
 | It is not marked as delivered yet and you want a replacement | It is not replaced: ask for your money back. |
 | There is already a request | One per order: the order shows its status. |
 | Many requests | Up to 5 a day per person. |
-| 24 hours pass with no reply | It goes to To'Latino. |
+| 24 hours pass with no reply | It goes to To'Latino (the Order and booking help queue). |
 | Refund | If you paid by card, it goes back to that card (the business does it from the order, or To'Latino when resolving) and arrives in 3 to 5 business days. If you paid at the venue or on receipt, it is settled with the business. |
 
 ### FAQ
 **Do I get my money back automatically?** If you paid by card, the refund goes back to that card when the business or To'Latino makes it (see
-«Paying by card»). Saying "It never arrived" does not move money by itself. How much comes back in each case is in «Your delivery order: who carries it and what happens in each case». If you paid at the venue, what you agree with the business is settled there. To'Latino steps in if the business does
+`pagar-con-tarjeta.md`). Saying "It never arrived" does not move money by itself. How much comes back in each case is in `pedido-delivery.md`. If you paid at the venue, what you agree with the business is settled there. To'Latino steps in if the business does
 not reply.
 
 ### Replace at no cost
@@ -95,7 +95,7 @@ team can **resolve and replace** just the same, or **resolve and refund** to you
 |---|---|
 | They replace your order | A new $0 order: nothing is charged and your card is not touched. |
 | It was already replaced | The same request is not replaced twice. |
-| You paid by card and prefer the money | The business refunds it from the order, or To'Latino when resolving (3 to 5 business days). |
+| You paid by card and prefer the money | The business refunds it from the order, or To'Latino with "Resolve and refund" (3 to 5 business days). |
 
 **Does the replacement order cost anything?** No: it is $0, with no delivery fee or tip.
 **Does it count as a new order?** It shows in your orders with its number, but it is not charged and does not count toward the business's cap.

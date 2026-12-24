@@ -36,9 +36,9 @@ Super Admin › Colas › **Mensajes reportados** y **Medios** (fotos en revisi�
 
 ## Mensajes entre vecinos y reportes
 - **Mi cuenta › Mensajes** lleva a **Comunidad › Mensajes** («Mensajes con vecinos · solo con quien te sigue»). Reglas y casos en
-  «Comunidad: vecinos, perfil, seguir, silenciar, bloquear y mensajes».
-- **Los reportes también cubren las conversaciones entre vecinos:** el equipo de To'Latino las lee
-  solo con el caso y un reporte abiertos; si oculta un mensaje, avisa a quien lo escribió («Ocultamos tu mensaje», con el motivo).
+  `comunidad-vecinos-seguir-bloquear-y-mensajes.md`.
+- **Colas › Mensajes reportados** también recibe las conversaciones entre vecinos («Mensajes entre vecinos · Comunidad»): se leen
+  solo con el caso y un reporte abiertos; «Ocultar» un mensaje avisa a quien lo escribió («Ocultamos tu mensaje», con el motivo).
 - **Reportar otra vez:** si ya habías reportado una conversación y el caso se cerró, el nuevo reporte la vuelve a abrir (antes
   daba error).
 
@@ -123,9 +123,9 @@ promete nada; la IA solo ve la página del negocio y esta conversación.
 
 ### Messages between neighbors and reports
 - **My account › Messages** leads to **Community › Messages** ("Messages with neighbors · only with people who follow you"). Rules and cases in
-  «Community: neighbors, profile, follow, mute, block and messages».
-- **Reports also cover conversations between neighbors:** the To'Latino team reads them only with
-  a case and a report open; if it hides a message, it notifies whoever wrote it ("We hid your message," with the reason).
+  `comunidad-vecinos-seguir-bloquear-y-mensajes.md`.
+- **Queues › Reported messages** also receives conversations between neighbors ("Messages between neighbors · Community"): they are read only with
+  a case and a report open; "Hide" on a message notifies whoever wrote it ("We hid your message," with the reason).
 - **Reporting again:** if you had already reported a conversation and the case was closed, the new report reopens it (before, it gave an error).
 
 ### Live and what gets covered

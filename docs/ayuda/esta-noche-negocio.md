@@ -24,7 +24,7 @@ Lo que vendes › **Esta noche** sale al momento en tu página, en la tarjeta de
 - **Música, quién toca y código de vestimenta.**
 - **Servicios:** Entrada (sigue a tu cover; se paga en la puerta) · Lista (hasta qué hora y precio por persona; anotarse es gratis) ·
   Mesa (personas, **cuántas mesas así tienes**, mínimo de consumo, depósito o por hora) · VIP (lo mismo + lo que incluye) · Noche
-  especial (con boletos: se liga a un evento publicado del local; ver «Los eventos en la página del negocio y en el resto de la app») · Por fecha (DJ, promotor, salón).
+  especial (con boletos: se liga a un evento publicado del local; ver `eventos-en-la-ficha.md`) · Por fecha (DJ, promotor, salón).
 
 ## Qué pasa en cada caso
 - Un feriado, un día especial o un cierre temporal mandan sobre tu horario: si cierras, esa noche no sale como abierta; si ese día tienes

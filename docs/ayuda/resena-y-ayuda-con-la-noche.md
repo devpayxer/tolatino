@@ -12,7 +12,7 @@ en la puerta» (visitante). La página del local muestra **«Lo que importa de n
 ## Ayuda con la noche
 - **Primero El Compa:** al tocar **Ayuda** se abre la hoja de **El Compa** (el asistente de IA de To'Latino) sobre tu operación, con opciones
   fijas; **Algo no salió bien** (en boletos, **Un problema con el pago**) te trae a este formulario de siempre. Si El Compa está apagado o en
-  pausa, si To'Latino llegó al tope del mes de la IA o si ya abriste una ayuda, llegas directo aquí. Ver «El Compa: el asistente de IA de la ayuda».
+  pausa, si To'Latino llegó al tope del mes de la IA o si ya abriste una ayuda, llegas directo aquí. Ver `el-compa.md`.
 
 Desde «Tu noche» › **Ayuda con la noche** (hasta 7 días después). Motivos: cobraron más cover (foto) · no respetaron la lista · no
 respetaron la mesa · cobraron el mínimo aparte (foto) · me sentí inseguro · mal trato en la puerta · no me descontaron el depósito

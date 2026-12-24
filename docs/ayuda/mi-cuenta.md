@@ -23,7 +23,7 @@ cuenta._
   Arriba, en **Todos**, tus **Apartados** que siguen vivos («LO RECOGES Y PAGAS EN EL LOCAL»): lo que apartaste, el negocio, hasta cuándo te
   lo guardan («VENCE …»), el estado (**ESPERANDO** que confirmen, **FALTA ALGO**, **LISTO**; **EN PLAN** si va en plan de pagos;
   **CONFIRMADO** si te lo envían) y el total (**AL RECOGER**; si te lo envían, se cobra cuando lo envían). **Cómo llegar** abre el mapa
-  del teléfono hasta el negocio y **Ver el negocio**, su página; tocarlo abre el apartado («Apartar productos»). Los que ya recogiste,
+  del teléfono hasta el negocio y **Ver el negocio**, su página; tocarlo abre el apartado (`apartar-productos.md`). Los que ya recogiste,
   se cancelaron o vencieron no salen aquí.
 - **Citas y reservas:** Próximas y Pasadas, con la fecha, el estado (pendiente, confirmada, te proponen otra hora, no pudo,
   terminada…), para cuántos y a qué hora. Tocarla abre la reservación.
@@ -31,26 +31,27 @@ cuenta._
   primero. Cada renglón dice el tipo y el número, qué pediste, el rubro, la fecha, a cuántos negocios fue y cuántos respondieron (si fue a uno solo, su
   nombre). El estado va en palabras: **ESPERANDO**, **CON RESPUESTAS**, **ELEGIDA** (en una urgencia, **TOMADA**), **VENCIDA**, **CANCELADA** o **CERRADA POR EL
   EQUIPO**. Salen 10 y **Ver más** trae las siguientes. Tocar un renglón abre su página, donde comparas las respuestas. Sin pedidos, dice
-  «Todavía no has pedido cotizaciones» y **Ver negocios** te lleva a los negocios de tu ciudad («Cotizar un trabajo de Auto a hasta 3 talleres»,
-  «Preguntar por una pieza de Auto a hasta 3 negocios»). Solo ves lo tuyo.
+  «Todavía no has pedido cotizaciones» y **Ver negocios** te lleva a los negocios de tu ciudad (`auto-cotizar-a-hasta-3.md`,
+  `auto-preguntar-por-una-pieza.md`). Solo ves lo tuyo.
 - **Guardados:** Negocios (los del corazón y los que sigues, abierto o cerrado; «Editar» para quitar o dejar de seguir),
   **Platos y productos** (los platos y los productos de mercados y tiendas que guardas con el corazón), Vacantes y Novedades guardadas.
 - **Reseñas:** las que escribiste (estrellas, si es verificada, la respuesta del negocio, cuántos la marcaron Útil, si
   To'Latino la ocultó y por qué) y las que te faltan de los últimos 30 días.
 - **Empleos:** tus solicitudes (abiertas y cerradas) con su estado y la entrevista.
 - **Perfil:** foto (subir, cambiar, quitar), nombre, apellido (sale solo la inicial), cómo te dicen y correo (queda «sin
-  verificar» hasta que abres el enlace de confirmación). Teléfono → **Cambiar mi número**: el número nuevo y el código que le mandamos.
-- **Avisos:** encender los avisos en este teléfono, elegir qué te llega (pedidos y reservas, tu carro, Comunidad, Eventos, empleos, negocios que guardas, correo, Novedades de To'Latino, El Compa por WhatsApp y SMS), tus alertas y las horas de silencio (de 10 PM a 7 AM). Lo crítico te llega siempre. Ver «Notificaciones».
+  verificar» hasta que existan los correos). Teléfono → **Cambiar mi número**: el número nuevo y el código que le mandamos.
+- **Avisos:** qué te llega (pedidos, reservas, empleos, negocios que guardas, correo) y horas de silencio. Se guarda hoy y
+  se aplica cuando salgan los avisos.
 - **Ajustes:** idioma (cambia la pantalla y el idioma de la cuenta), **Letra más grande** (toda la app un poco más grande, más fácil de
   leer; se guarda en tu cuenta y vale en cualquier teléfono o computadora donde entres; se apaga igual), **Mi ciudad** (cada 30 días, solo a una ciudad
   abierta), avisos, **Privacidad** (quién ve tu teléfono, tus **llaves de acceso** —Face ID o tu huella, con su dispositivo y la última vez;
-  «Agregar» y «Quitar», «Entrar con Face ID o tu huella»—, tus sesiones abiertas, con «Cerrar» para las otras, y **El Compa**: qué ve la IA de
-  la ayuda y quién lo lee, «Privacidad de El Compa»), tu negocio
+  «Agregar» y «Quitar», `entrar-con-face-id.md`—, tus sesiones abiertas, con «Cerrar» para las otras, y **El Compa**: qué ve la IA de
+  la ayuda y quién lo lee, `privacidad-de-el-compa.md`), tu negocio
   o publícalo, cerrar sesión y **Borrar mi cuenta**.
 - **Invita vecinos:** WhatsApp, mensaje, copiar o compartir el enlace de To'Latino.
-- **Ayuda:** abre el Centro de ayuda, en español y en inglés; en escritorio está en la navegación.
-- **Ayuda y soporte:** tus casos con una persona del equipo de To'Latino («Soporte: escríbele a To'Latino»): cuántos tienes abiertos y el horario del equipo
-  (lunes a viernes, de 9 AM a 6 PM, hora de tu ciudad); con El Compa encendido dice también «El Compa · IA al instante» («El Compa: el asistente de IA de la ayuda»). También
+- **Ayuda:** abre el Centro de ayuda (`centro-de-ayuda.md`), en español y en inglés; en escritorio está en la navegación.
+- **Ayuda y soporte:** tus casos con una persona del equipo de To'Latino (`soporte.md`): cuántos tienes abiertos y el horario del equipo
+  (lunes a viernes, de 9 AM a 6 PM, hora de tu ciudad); con El Compa encendido dice también «El Compa · IA al instante» (`el-compa.md`). También
   en la navegación de escritorio.
 
 ## Qué pasa en cada caso
@@ -74,7 +75,7 @@ dice que no están disponibles aquí, te dice por qué (por ejemplo, en el iPhon
 Safari). Mientras, todo te llega en la campana y, cuando aplica, por texto.
 
 **¿Puedo entrar sin esperar el código?** Sí, con una llave de acceso (Face ID o tu huella): actívala en Mi cuenta › Ajustes › Privacidad ›
-Llaves de acceso. Ver «Entrar con Face ID o tu huella».
+Llaves de acceso. Ver `entrar-con-face-id.md`.
 
 **¿Quién ve mi teléfono?** Solo el negocio de tu pedido, reservación o solicitud, y solo mientras dura.
 
@@ -156,7 +157,7 @@ En el archivo de datos, los platos guardados van como `platos_guardados`.
   At the top, under **All**, your **On hold** items that are still active («PICK UP AND PAY IN STORE»): what you put on hold, the business, until
   when they keep it («EXPIRES …»), the status (**WAITING** for them to confirm, **SOMETHING IS OUT**, **READY**; **ON LAYAWAY** if it is on
   a payment plan; **CONFIRMED** if they ship it) and the total (**AT PICKUP**; if they ship it, you are charged when they ship it).
-  **Directions** opens your phone's map to the business and **See business**, its page; tapping it opens the hold («Hold products»).
+  **Directions** opens your phone's map to the business and **See business**, its page; tapping it opens the hold (`apartar-productos.md`).
   The ones you already picked up, canceled or that expired do not show here.
 - **Appointments and bookings:** Upcoming and Past, with the date, the status (pending, confirmed, they propose another time, could not,
   finished…), for how many and at what time. Tapping it opens the booking.
@@ -164,25 +165,26 @@ En el archivo de datos, los platos guardados van como `platos_guardados`.
   shows the type and number, what you asked for, the category, the date, how many businesses it went to and how many replied (if it went to a single
   one, its name). The status is in words: **WAITING**, **HAS REPLIES**, **CHOSEN** (for an emergency, **TAKEN**), **EXPIRED**, **CANCELED** or **CLOSED BY THE
   TEAM**. 10 show and **Show more** brings the next ones. Tapping a row opens its page, where you compare the replies. With no requests it
-  says «You have not asked for quotes yet» and **See businesses** takes you to the businesses in your city («Get a quote for a car job from up to 3 shops»,
-  «Ask up to 3 businesses about a car part»). You only see your own.
+  says «You have not asked for quotes yet» and **See businesses** takes you to the businesses in your city (`auto-cotizar-a-hasta-3.md`,
+  `auto-preguntar-por-una-pieza.md`). You only see your own.
 - **Saved:** Businesses (the ones with the heart and the ones you follow, open or closed; «Edit» to remove or unfollow), **Dishes &
   products** (the dishes and the market and store products you save with the heart), saved Jobs and Updates.
 - **Reviews:** the ones you wrote (stars, whether it is verified, the business's reply, how many marked it Helpful, whether To'Latino hid it and
   why) and the ones you still owe from the last 30 days.
 - **Jobs:** your applications (open and closed) with their status and the interview.
 - **Profile:** photo (upload, change, remove), first name, last name (only the initial shows), what people call you and email (it stays «not
-  verified» until you open the confirmation link). Phone → **Change my number**: the new number and the code we send to it.
-- **Notifications:** turn on notifications on this phone, choose what reaches you (orders and bookings, your car, Community, Events, jobs, businesses you save, email, To'Latino updates, El Compa on WhatsApp and SMS), your alerts and quiet hours (10 PM to 7 AM). Critical ones always reach you. See «Notifications».
+  verified» until emails exist). Phone → **Change my number**: the new number and the code we send to it.
+- **Notifications:** what reaches you (orders, bookings, jobs, businesses you save, email) and quiet hours. It is saved today and applies when
+  notifications go out.
 - **Settings:** language (it changes the screen and the account's language), **Larger text** (the whole app a bit bigger, easier to read;
   it is saved in your account and applies on any phone or computer where you sign in; turn it off the same way), **My city** (every 30 days, only to an open city),
   notifications, **Privacy** (who sees your phone, your **passkeys** — Face ID or your fingerprint, with their device and the last time;
-  «Add» and «Remove», «Sign in with Face ID or your fingerprint» —, your open sessions, with «Sign out» for the other ones, and **El Compa**: what the AI in help
-  sees and who reads it, «El Compa privacy»), your business or list it, sign out and **Delete my account**.
+  «Add» and «Remove», `entrar-con-face-id.md` —, your open sessions, with «Close» for the other ones, and **El Compa**: what the AI in help
+  sees and who reads it, `privacidad-de-el-compa.md`), your business or list it, sign out and **Delete my account**.
 - **Invite neighbors:** WhatsApp, message, copy or share the To'Latino link.
-- **Help:** opens the Help Center, in Spanish and English; on desktop it is in the navigation.
-- **Help and support:** your cases with a person on the To'Latino team («Support: write to To'Latino»): how many you have open and the team's hours (Monday to
-  Friday, 9 AM to 6 PM, your city's time); with El Compa on it also says «El Compa · AI right away» («El Compa: the help AI assistant»). Also in the desktop
+- **Help:** opens the Help Center (`centro-de-ayuda.md`), in Spanish and English; on desktop it is in the navigation.
+- **Help and support:** your cases with a person on the To'Latino team (`soporte.md`): how many you have open and the team's hours (Monday to
+  Friday, 9 AM to 6 PM, your city's time); with El Compa on it also says «El Compa · AI right away» (`el-compa.md`). Also in the desktop
   navigation.
 
 ### What happens in each case
@@ -206,7 +208,7 @@ says they are not available here, it tells you why (for example, on the iPhone y
 Meanwhile, everything reaches you in the bell and, when it applies, by text.
 
 **Can I sign in without waiting for the code?** Yes, with a passkey (Face ID or your fingerprint): turn it on in My account › Settings ›
-Privacy › Passkeys. See «Sign in with Face ID or your fingerprint».
+Privacy › Passkeys. See `entrar-con-face-id.md`.
 
 **Who sees my phone?** Only the business of your order, booking or request, and only while it lasts.
 

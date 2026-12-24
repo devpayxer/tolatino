@@ -7,7 +7,7 @@ Hoy («Ayuda con citas · responde en 24 h») y el detalle de la cita, Super Adm
 ## Qué hace
 - **Primero El Compa:** al tocar **Ayuda** se abre la hoja de **El Compa** (el asistente de IA de To'Latino) sobre tu operación, con opciones
   fijas; **Algo no salió bien** (en boletos, **Un problema con el pago**; si pasó tu hora y nadie te atendió, **No me atendieron**) te trae a este formulario de siempre. Si El Compa está apagado o en
-  pausa, si To'Latino llegó al tope del mes de la IA o si ya abriste una ayuda, llegas directo aquí. Ver «El Compa: el asistente de IA de la ayuda».
+  pausa, si To'Latino llegó al tope del mes de la IA o si ya abriste una ayuda, llegas directo aquí. Ver `el-compa.md`.
 - **La persona** pide ayuda con una cita que ya pasó (hasta 7 días). Elige el motivo: *Cobraron más del precio publicado*,
   *No me atendió quien reservé*, *No quedó como lo pedí*, *Esperé mucho a pesar de la cita*, *No me devolvieron el
   depósito* u *Otra cosa*; cuenta qué pasó (15 letras o más), agrega fotos (obligatorias si es un cobro o si no quedó como
@@ -57,7 +57,7 @@ con la cita.
 ### What it does
 - **El Compa first:** tapping **Help** opens the sheet of **El Compa** (To'Latino's AI assistant) over your item, with fixed options; **Something went wrong**
   (on tickets, **A payment problem**; if your time passed and nobody saw you, **They did not see me**) brings you to this usual form. If El Compa is off or paused, if To'Latino reached the monthly AI cap or if you already
-  opened a request, you come straight here. See «El Compa: the help AI assistant».
+  opened a request, you come straight here. See `el-compa.md`.
 - **The client** asks for help with an appointment that already happened (up to 7 days). Pick the reason: *They charged more than the posted price*, *The
   person I booked did not see me*, *It did not turn out as I asked*, *I waited a long time despite the appointment*, *They did not refund my deposit* or
   *Something else*; tell what happened (15 characters or more), add photos (required if it is a charge or if it did not turn out as asked; up to 4) and say

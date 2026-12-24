@@ -23,7 +23,7 @@ Es donde el dueño maneja su página de To'Latino. Todo lo que cambia aquí se v
   pone su foto, sus palabras y sus idiomas; el negocio pone el rol, desde cuándo, las especialidades y el horario.
 
 - **El Compa:** el asistente de IA del panel (en **Tu negocio** del escritorio y en **Más** del teléfono): le preguntas cómo se hace algo y
-  te lleva a la sección (ver «Panel: El Compa»).
+  te lleva a la sección (ver `panel-el-compa.md`).
 
 Entra en **/panel** con la misma cuenta con la que publicó (teléfono y código). Si tiene varios negocios, toca el
 nombre arriba para cambiar.
@@ -71,7 +71,7 @@ pones su rol, desde cuándo, sus especialidades y su horario.
 
 ## Ayuda del panel
 Panel › Más › **Ayuda** abre el Centro de ayuda en el tema **Tu panel**: cómo funciona cada parte, en español y en inglés. Solo lo ven
-quienes tienen un negocio en To'Latino («Centro de ayuda»).
+quienes tienen un negocio en To'Latino (`centro-de-ayuda.md`).
 
 ## English
 
@@ -93,7 +93,7 @@ This is where the owner manages their To'Latino page. Everything that changes he
   their languages; the business sets the role, since when, the specialties and the schedule.
 
 - **El Compa:** the panel's AI assistant (in **Your business** on desktop and in **More** on the phone): you ask how to do something and it takes you to the
-  section (see «Dashboard: El Compa»).
+  section (see `panel-el-compa.md`).
 
 Enter at **/panel** with the same account they published with (phone and code). If they have several businesses, tap the name at the top to switch.
 
@@ -136,4 +136,4 @@ can enter with their phone.
 
 ### Panel help
 Panel › More › **Help** opens the Help Center on the topic **Your panel**: how each part works, in Spanish and in English. Only people who have a business on
-To'Latino see it («Help center»).
+To'Latino see it (`centro-de-ayuda.md`).
