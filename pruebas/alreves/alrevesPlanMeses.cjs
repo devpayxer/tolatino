@@ -17,7 +17,7 @@ const casos = [
   [S4, "m.state = 'open' and coalesce(m.counted_on, d.dia) is not null", "m.state in ('open', 'review') and coalesce(m.counted_on, d.dia) is not null", 'no está abierta'],
   [S4, "greatest(coalesce(m.counted_on, d.dia), m.charge_from)", 'coalesce(m.counted_on, d.dia)', 'antes de lo anunciado'],
   [S, "(p_det->>'reponeDe')::date, ", '', 'en el mes en que cae'],
-  [S, "case when p_det ? 'repuestaPor' then 'fuera'\n              when", 'case when', 'además de su repuesta'],
+  [S5, "case when p_det ? 'repuestaPor' then 'fuera'\n              when", 'case when', 'además de su repuesta'],
   [T, 'const v = await mesDeVisita(c, cita);\n  if (!v) return null;', 'const v = { plan: cita, mes: cita };\n  if (!v) return null;', 'no mira la fila'],
   [T, 'if (duda) return { ok: false, porque: duda };', '', 'sin mirar sus devoluciones'],
   [T, "  await c.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:plan:' || $1))`, [planId]); // el de cobro-fuera", '  //', 'sin mirar sus devoluciones'],
