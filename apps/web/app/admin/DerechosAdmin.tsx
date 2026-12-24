@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FormularioAviso } from "@/app/(app)/dmca/FormularioAviso";
 import type { AvisoAceptado } from "@/lib/derechos";
+import { conRedAdm } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import type { ResAdm } from "./acciones-colas";
 import { altaDerechos, levantarDerechos } from "./acciones-derechos";
@@ -21,7 +22,7 @@ export function DerechosAdmin({ filas, mas, puede, n }: { filas: AvisoAceptado[]
       <PanelBloques h1={desk ? 26 : 22} bloques={[{ type: "head", eye: E2("COLAS · DERECHOS DE AUTOR", "QUEUES · COPYRIGHT"), t: E2("Alta a mano", "Manual entry"), s: E2("Copia lo que dice el papel o el correo, tal cual. Si le falta algo, contéstale y no lo des de alta.", "Copy exactly what the letter or email says. If something is missing, answer them and don’t add it."), onBack: () => setAlta(null) },
         { type: "chips", k: E2("CÓMO LLEGÓ", "HOW IT ARRIVED"), items: [{ l: E2("Carta", "Letter"), v: alta === "carta" ? "selected" : "filter", onClick: () => setAlta("carta") }, { l: E2("Correo", "Email"), v: alta === "correo" ? "selected" : "filter", onClick: () => setAlta("correo") }] },
         { type: "chips", k: E2("EN QUÉ IDIOMA LE ESCRIBIMOS", "LANGUAGE WE WRITE TO THEM IN"), items: [{ l: "Español", v: idi ? "selected" : "filter", onClick: () => setIdi(true) }, { l: "English", v: idi ? "filter" : "selected", onClick: () => setIdi(false) }] }]} />
-      <FormularioAviso es={es} sinCorreo={alta === "carta"} mandar={async (p) => { const r = await altaDerechos(p, alta, !idi); if (!r.ok) return { ok: false, msg: { es: r.mensaje, en: r.mensaje }, campo: r.campo }; setAlta(null); setToast(r.mensaje); refrescar(router); return { ok: true }; }} />
+      <FormularioAviso es={es} sinCorreo={alta === "carta"} mandar={async (p) => { const r = await conRedAdm(() => altaDerechos(p, alta, !idi), !es); if (!r.ok) return { ok: false, msg: { es: r.mensaje, en: r.mensaje }, campo: "campo" in r ? r.campo : undefined }; setAlta(null); setToast(r.mensaje); refrescar(router); return { ok: true }; }} />
       <Toast t={toast} desk={desk} />
     </div>);
   const pedir = (a: AvisoAceptado, que: "mostrar" | "cerrar") => setConf(que === "mostrar"

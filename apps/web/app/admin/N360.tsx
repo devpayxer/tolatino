@@ -20,6 +20,7 @@ import { KINDS_LOCAL, nocheCorta } from "@/lib/noche-comun";
 import { PuntoAdmin } from "./PuntoAdmin";
 import { LIC_SIN_VENC, NOTA_USDOT, tocaComprobar } from "@/lib/licencias-comun";
 import { cambiarEstado, especialidadVerificar, precioCorregir, quienCorregir, tipoForzado, cierreTemporal, editarCampo, especialidadesCambiar, foto, licencia, moduloPausar, nota, novedadOcultar, vacanteOcultar, platoOcultar, propiedadOcultar, mayoresRevisar, carroOcultar, reabrir, resenaOcultar, restaurar, selloQuitar, selloRevisar, staffPagina, mensajeAlDueno, invitarReclamar, pedirCategoria, pedirTransferencia, accesoPanelEquipo } from "./acciones-negocios";
+import { conRedAdm } from "@/lib/con-red";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { N360Dinero } from "./N360Dinero";
@@ -518,7 +519,7 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
     const viejo = ahora - new Date(n.updated).getTime() > 30 * 86_400_000;
     const acts: { l: string; v?: string; icon?: string; onClick: () => void }[] = [];
     if (P.editar && n.status === "active") {
-      if (n.plan === "pro" && !n.verified) acts.push({ l: E2("Revisar el sello", "Review the badge"), icon: "verified", onClick: async () => { const r = await selloRevisar(n.id); if (r.ok && r.caso) router.push(`/admin/colas?cola=sello&caso=${r.caso}`); else setToast(r.mensaje ?? E2("No se pudo. Intenta de nuevo.", "It didn’t work. Try again.")); } });
+      if (n.plan === "pro" && !n.verified) acts.push({ l: E2("Revisar el sello", "Review the badge"), icon: "verified", onClick: async () => { const r = await conRedAdm(() => selloRevisar(n.id), E2("", "x") === "x"); if (r.ok && r.caso) router.push(`/admin/colas?cola=sello&caso=${r.caso}`); else setToast(r.mensaje ?? E2("No se pudo. Intenta de nuevo.", "It didn’t work. Try again.")); } });
       if (n.verified) acts.push({ l: E2("Quitar sello", "Remove badge"), icon: "shield", onClick: () => setConf({ titulo: E2("¿Por qué se quita el sello?", "Why is the badge being removed?"), plantillas: SELLO_NO(E2), peligro: true, nota: "interna", hacer: (m) => selloQuitar(n.id, m) }) });
       if (!(n.temp_until && new Date(n.temp_until).getTime() > Date.now())) acts.push({ l: E2("Cierre temporal", "Temporary closure"), icon: "clock", onClick: () => setConf({ titulo: E2(`Cerrar ${n.name} por unos días`, `Close ${n.name} for a few days`), sub: E2("La ficha dice «Cerrado temporalmente» y no recibe pedidos ni citas. Vuelve sola al vencer. El dueño ve el motivo en su panel.", "The page says “Temporarily closed” and takes no orders or bookings. It reopens on its own when it ends. The owner sees the reason in their dashboard."), elegir: { label: E2("POR CUÁNTO", "FOR HOW LONG"), items: [["1", E2("1 día", "1 day")], ["3", E2("3 días", "3 days")], ["7", E2("7 días", "7 days")], ["14", E2("14 días", "14 days")]].map(([k, l]) => ({ k: k!, l: l! })) }, plantillas: BIZ(E2), nota: "persona", hacer: (m, e) => cierreTemporal(n.id, Number(e), m) }) });
     }

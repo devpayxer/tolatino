@@ -146,7 +146,7 @@ async function armar(userId: string, F: Fila[]): Promise<AvisoMod[]> {
     return {
       k: x.k, id: x.id, que: x.k === "sanction" && s ? { es: s.es, en: s.en } : fotoRev ? QUE_FOTO[fotoRev.estado] : { es: APELABLE[x.k].oculto.es, en: APELABLE[x.k].oculto.en }, motivo: x.motivo, at: new Date(x.at).toISOString(),
       texto: x.texto, foto: x.foto, auto: x.auto, href: x.href, efecto: s ? s.com : null, hasta: x.hasta ? new Date(x.hasta).toISOString() : null, vence,
-      puedeApelar: !ap && !der && Date.now() < new Date(vence).getTime(), derechos: der, fotoRev,
+      puedeApelar: !ap && Date.now() < new Date(vence).getTime() && !der, derechos: der, fotoRev,
       apelacion: ap ? { numero: ap.numero, estado: ap.estado, texto: ap.texto, at: new Date(ap.at).toISOString(), decision: ap.decision, decidida: ap.decidida ? new Date(ap.decidida).toISOString() : null } : null,
     };
   });

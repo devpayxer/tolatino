@@ -26,7 +26,7 @@ export function reporteDeNegocio({ readFileSync, readdirSync, existsSync, falla,
   if (/update (businesses|items)\b|cambiarEstado|propiedadOcultar/.test(r)) falla(G, RC, 0, "un reporte no oculta nada solo: lo decide una persona del equipo");
   const rc = u(sinComent(RC));
   if (!rc.includes("where content_reports.status <> 'open'`") || (rc.match(/do update set \$\{REABRE\}/g) ?? []).length !== 2) falla(G, RC, 0, "un reporte nuevo reabre solo uno ya cerrado");
-  for (const s of ["b.id = $1 and b.status = 'active'", "b.status = 'active' and b.category_id = 'NEG-INMUEBLE' and pl.status in ('available', 'pending') and i.removed_at is null and i.status = 'live' and i.sell and ${CONTROL_OK(\"i\")}"]) if (!rc.includes(s)) falla(G, RC, 0, "se reporta algo que no se ve en público");
+  for (const s of ["b.id = $1 and b.status = 'active'", "b.status = 'active' and b.category_id = 'NEG-INMUEBLE' and pl.status in ('available', 'pending') and i.removed_at is null and i.status = 'live' and i.sell and ${MAYORES_OK(\"pl\")} and ${CONTROL_OK(\"i\")}"]) if (!rc.includes(s)) falla(G, RC, 0, "se reporta algo que no se ve en público");
   for (const f of codigo) if (f !== RC && /^apps\/web\/.*\.tsx?$/.test(f) && /insert into content_reports[^`]*values \('(business|property)'/.test(sinComent(f))) falla(G, f, 0, "un reporte de negocio o propiedad fuera de reportarNegocio");
   // (2)
   const d = trozo(AC, "decidirRepNeg");

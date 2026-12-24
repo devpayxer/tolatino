@@ -1351,6 +1351,7 @@ export async function decidirRepNeg(id: string, accion: "mantener" | "ocultar" |
   if (!/^\d{1,18}$/.test(String(id))) return no(E2("Ese caso no existe.", "That case does not exist."));
   const k = accion === "ocultar" ? causaOculto(causa) : null;
   if (accion === "ocultar" && !k) return no(FALTA_CAUSA(E2));
+  const k0 = k; // dentro, `k` es de quién es el caso
   const { cosaReportada } = await import("@/lib/admin-rep-neg"), { LLAVE_REP } = await import("@/lib/reportar-negocio-comun"), { cambiarEstado, propiedadOcultar } = await import("./acciones-negocios");
   const r = await tx(async (c) => {
     const d = (await c.query<{ k: string; i: string }>(`select subject_kind as k, subject_id as i from queue_items where id = $1::bigint and queue = 'repNeg'`, [id])).rows[0];
@@ -1359,8 +1360,8 @@ export async function decidirRepNeg(id: string, accion: "mantener" | "ocultar" |
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
     if (q.queue !== "repNeg" || !q.business_id || (q.subject_kind !== "business" && q.subject_kind !== "property")) return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
-    const kp = await partesDelCaso(c, s.id, q.id);
-    if (await esSuPersona(c, s.id, ...kp.cuentas)) return MIO(E2);
+    const k = await partesDelCaso(c, s.id, q.id);
+    if (await esSuPersona(c, s.id, ...k.cuentas)) return MIO(E2);
     if ((await c.query(`select 1 from content_reports r where r.target_kind = $1 and r.target_id = $2 and r.status = 'open' and r.reporter_user_id = any ((select sus_cuentas(cuenta_que_queda($3::uuid)))::uuid[]) limit 1`, [q.subject_kind, q.subject_id, s.id])).rowCount)
       return E2("Tú también lo reportaste: lo decide otra persona del equipo.", "You reported it too: another team member decides it.");
     const x = await cosaReportada(c, q.subject_kind, q.subject_id, q.business_id, accion !== "ocultar");
@@ -1370,7 +1371,7 @@ export async function decidirRepNeg(id: string, accion: "mantener" | "ocultar" |
     if (accion === "ocultar" && x) {
       // Único sitio que oculta. La acción de la ficha 360 abre SU transacción y bloquea el negocio: por eso aquí no se bloquea antes (se esperarían una a la
       // otra). Si después no se pudiera cerrar el caso, queda abierto y dice que ya no se ve: se cierra con «Ya no está».
-      const h = q.subject_kind === "business" ? await cambiarEstado(x.biz, "hidden", m, k) : await propiedadOcultar(x.biz, q.subject_id, true, m, false, k);
+      const h = q.subject_kind === "business" ? await cambiarEstado(x.biz, "hidden", m, k0) : await propiedadOcultar(x.biz, q.subject_id, true, m, false, k0);
       if (!h.ok) return h.mensaje;
     }
     const rep = (await c.query<{ quien: string }>(
@@ -1400,8 +1401,8 @@ async function abrirDmca(c: PoolClient, s: Staff, id: string, kind: "dmca_notice
   const q = await abrir(c, s, id);
   if (typeof q === "string") return q;
   if (q.queue !== "dmca" || q.subject_kind !== kind) return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
-  const kp = await partesDelCaso(c, s.id, q.id);
-  if (await esSuPersona(c, s.id, ...kp.cuentas)) return MIO(E2);
+  const k = await partesDelCaso(c, s.id, q.id);
+  if (await esSuPersona(c, s.id, ...k.cuentas)) return MIO(E2);
   // Quien avisó tampoco lo decide (su correo es el de alguien del equipo), y todo lo señalado es de sus ciudades.
   const D = await import("@/lib/derechos"), av = kind === "dmca_notice" ? q.subject_id : (await c.query<{ n: string }>(`select notice_id::text as n from dmca_counters where id = $1::bigint`, [q.subject_id])).rows[0]?.n ?? "0";
   if (await D.esQuienAviso(c, s.id, av)) return MIO(E2);

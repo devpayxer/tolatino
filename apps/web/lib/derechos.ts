@@ -276,8 +276,7 @@ export type CasoDmca = NonNullable<Awaited<ReturnType<typeof datosDmca>>>;
 
 /* ── Contestar (contranotificación): solo quien lo publicó; en lo de un negocio, su dueño o quien edita la página; en lo de To'Latino, nadie desde aquí ── */
 const PUEDE = `((i.owner_side = 'persona' and i.user_id = any ((select sus_cuentas(cuenta_que_queda($1::uuid)))::uuid[]))
-  or (i.owner_side = 'negocio' and exists (select 1 from business_members m where m.business_id = i.business_id and m.user_id = $1::uuid and m.status = 'active' and m.panel_off_at is null
-        and (m.kind = 'owner' or m.panel_access && array['all', 'page']))))`;
+  or (i.owner_side = 'negocio' and equipo_hoy_puede(i.business_id, $1::uuid, array['page'])))`;
 /* Mi cuenta › Avisos de moderación: los avisos con algo oculto que esta persona puede ver (lo suyo y lo de sus negocios), también un plato, una vacante o una novedad. */
 export async function misDerechos(userId: string): Promise<{ numero: string; cosa: CosaD; n: number; negocio: string | null; at: string }[]> {
   return (await db().query<{ numero: string; cosa: CosaD; n: number; negocio: string | null; at: string }>(
