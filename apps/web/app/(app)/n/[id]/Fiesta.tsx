@@ -27,7 +27,7 @@ const LLAVE = "tl.tuFecha";
 const leerLocal = (): TuFecha | null => { try { const x = JSON.parse(localStorage.getItem(LLAVE) ?? "null"); return tuFechaValida(x) ? x : null; } catch { return null; } };
 const guardarLocal = (f: TuFecha) => { try { localStorage.setItem(LLAVE, JSON.stringify(f)); } catch { /* sin almacenamiento: solo esta vista */ } };
 
-export function useFiesta(fp: FiestaPublico | null, es: boolean, pro: boolean) {
+export function useFiesta(fp: FiestaPublico | null, es: boolean, pro: boolean, tope = 4) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [hoja, setHoja] = useState<string | null>(null);
@@ -72,7 +72,7 @@ export function useFiesta(fp: FiestaPublico | null, es: boolean, pro: boolean) {
     setFecha(r.fecha); refrescar(router); return null;
   };
   return { fp, es, E2, nm, pro, secs, notes, riel, desde, linea, fecha, dispo, diaF, hoja, fechaHoja, setFechaHoja, guardar, llamar, llegar, router,
-    abrir: (id: string, e?: MouseEvent) => { stop(e); if (pro) setHoja(id); }, cerrar: () => setHoja(null), top: fp.servicios.slice(0, pro ? 4 : 5).map(item) };
+    abrir: (id: string, e?: MouseEvent) => { stop(e); if (pro) setHoja(id); }, cerrar: () => setHoja(null), top: fp.servicios.slice(0, tope).map(item), total: fp.servicios.length };
 }
 export type Fi = NonNullable<ReturnType<typeof useFiesta>>;
 

@@ -3,6 +3,7 @@
    asvBlocks / asvDet (dash2-asv.js, «Servicios de Auto») y dash2-cat.js blocksB («Taller y estimados» · «Visitas, planes y
    renta»). Servicios de Hogar no tiene pantalla en el diseño: es la misma de Auto con las formas de cobrar de Hogar
    (neg-hogar-listing.js: visita · fijo · hora · área · presupuesto · emergencia · plan) — anotado en docs/REVISION.md. */
+import { claveSug } from "@/lib/onb/alta-auto-comun";
 import { pasoSrv } from "@tolatino/ui";
 import { marcasDichas } from "@/lib/marcas-cliente";
 import { avisoCampo } from "@/app/_aviso/avisoPanel";
@@ -126,7 +127,8 @@ function sugeridosBloques(c: Ctx): Bloque[] {
   const { E2, es, ui } = c, X = O(c);
   const grupos = X.espec.filter((e) => X.sug.some((t) => t.sub === e.id));
   if (!grupos.length || X.off.svc != null) return [];
-  const tiene = (t: { id: string }) => X.servicios.some((s) => s.tpl === t.id);
+  const clave = (t: { name: { es: string }; k: string }) => claveSug(t.name.es, "svc", t.k, false), suyas = new Set(X.sug.filter((t) => X.servicios.some((s) => s.tpl === t.id)).map(clave));
+  const tiene = (t: { name: { es: string }; k: string }) => suyas.has(clave(t)); // BEL-22 · el mismo servicio en dos especialidades se tiene una vez
   const pend = (id: string) => X.sug.filter((t) => t.sub === id && !tiene(t)).length;
   const out: Bloque[] = [{ type: "group", k: E2("SUGERIDOS PARA TU NEGOCIO", "SUGGESTED FOR YOUR BUSINESS") }];
   if (!grupos.some((g) => pend(g.id))) return [...out, { type: "note", tone: "ok", icon: "check", t: E2("Ya ofreces todos los servicios sugeridos de tu especialidad.", "You already offer every suggested service for your specialty.") }];

@@ -76,6 +76,24 @@ const NEG = 'sabor-dominicano';
     await caso('una parte de cada uno: baja solo la del negocio', 700, 1, async () => { const p = await pago(await op(), 1000, { status: 'partially_refunded', refunded_cents: 400 }); await dev(p, 100); await dev(p, 300, false); });
     await caso('un extra cobrado después sube el total', 1300, 1, async () => { const id = await op(); await pago(id, 1000); await pago(id, 300, { kind: 'extra', seq: 2 }); });
     await caso('depósito en la app y el resto en el local: el total entero', 1000, 1, async () => { await pago(await op({ kind: 'appointment', pay_mode: 'local' }), 200, { kind: 'deposit' }); });
+    // 24 dic (Belleza) · Lo que se cerró sin darse, y la silla rentada.
+    await caso('«No llegó» con depósito: solo el depósito, nunca el total', 1000, 1, async () => { await pago(await op({ kind: 'appointment', total_cents: 4500, pay_mode: 'local', status_detail: 'noshow' }), 1000, { kind: 'deposit' }); });
+    await caso('«No llegó» con el depósito devuelto a medias: lo que queda', 600, 1, async () => { await pago(await op({ kind: 'appointment', total_cents: 4500, pay_mode: 'local', status_detail: 'noshow' }), 1000, { kind: 'deposit', status: 'partially_refunded', refunded_cents: 400 }); });
+    await caso('«No llegó» sin depósito: no es una venta', 0, 0, () => op({ kind: 'appointment', total_cents: 4500, pay_mode: 'local', status_detail: 'noshow' }));
+    await caso('Profesionales: la consulta se dio y no contrató: la consulta sí cuenta', 7500, 1, () => op({ kind: 'appointment', total_cents: 7500, pay_mode: 'local', status_detail: 'nohire', details: JSON.stringify({ rubro: 'pro' }) }));
+    await caso('Profesionales: el trámite se cerró antes de terminar: el total escrito no se cobró', 0, 0, () => op({ kind: 'appointment', total_cents: 150000, pay_mode: 'local', status_detail: 'sinterminar', details: JSON.stringify({ rubro: 'pro' }) }));
+    await caso('y si algo se cobró en la app, solo eso', 5000, 1, async () => { await pago(await op({ kind: 'appointment', total_cents: 150000, pay_mode: 'local', status_detail: 'sinterminar', details: JSON.stringify({ rubro: 'pro' }) }), 5000, { kind: 'deposit' }); });
+    // El alcohol que volvió a la tienda: dos botellas de $5.25 al 6 %. Comida redondea la suma (63); el mercado, cada línea (32 + 32).
+    const botellas = async (id) => { for (let i = 0; i < 2; i++) await W.query(`insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents, tax_pct, alcohol_class, alcohol_ml, returned_at) values ($1, '{"es":"Vino","en":"Wine"}', 1, 525, 525, 6, 'vino', 750, now())`, [id]); return id; };
+    const CV = cargarApp('apps/web/lib/alcohol-entrega.ts', { 'apps/web/lib/db.ts': { db: () => W, tx } }).cuentaDeLaVuelta, dos = [{ total: 525, tax: 6 }, { total: 525, tax: 6 }];
+    await caso('alcohol devuelto, en efectivo: sale con su impuesto', 4000 - CV(dos, 0), 1, async () => { await botellas(await op({ total_cents: 4000, pay_mode: 'entrega', status_detail: 'devuelto' })); });
+    await caso('en el mercado, igual, línea por línea', 4000 - CV(dos, 0, true), 1, async () => { await botellas(await op({ kind: 'market_order', total_cents: 4000, pay_mode: 'entrega', status_detail: 'devuelto' })); });
+    await caso('pagado en la app no se quita dos veces', 2887, 1, async () => { await pago(await botellas(await op({ total_cents: 4000, status_detail: 'devuelto' })), 4000, { status: 'partially_refunded', refunded_cents: 1113 }); });
+    await caso('un total que nadie aceptó (mudanza, fiesta): no', 0, 0, () => op({ kind: 'appointment', total_cents: 7500, pay_mode: 'local', status_detail: 'nohire' }));
+    const gente = async (kind) => (await q(`insert into business_members (business_id, kind, display_name, status) values ($1, $2, 'Prueba', 'active') returning id`, [NEG, kind]))[0].id;
+    await caso('la cita con alguien del equipo es del local', 4500, 1, async () => op({ kind: 'appointment', total_cents: 4500, pay_mode: 'local', member_id: await gente('staff') }));
+    await caso('la de una silla rentada, no', 0, 0, async () => op({ kind: 'appointment', total_cents: 4500, pay_mode: 'local', member_id: await gente('renter') }));
+    await caso('la de quien rentaba pero cobró el local, sí', 4500, 1, async () => op({ kind: 'appointment', total_cents: 4500, pay_mode: 'local', member_id: await gente('renter'), details: JSON.stringify({ cuenta: 'negocio' }) }));
     await caso('un pago soltado o fallido no cuenta como cobrado', 1000, 1, async () => { const id = await op(); await pago(id, 5000, { status: 'released' }); await pago(id, 5000, { status: 'failed', seq: 2 }); });
     ok((await q(`select 1 from pg_indexes where indexname = 'operations_cerradas_idx'`)).length === 1, 'el índice de la 0857 está');
   } catch (e) { fallas++; console.log('  ✗ se cayó:', e.stack); } finally { await W.query('rollback').catch(() => {}); W.release(); await POOL.end(); }

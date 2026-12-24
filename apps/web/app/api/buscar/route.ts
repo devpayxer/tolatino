@@ -1,3 +1,4 @@
+import { TIENE_SUB_A_LA_VISTA } from "@/lib/visible-publico";
 import { NextResponse, type NextRequest } from "next/server";
 import { ejemplos, entender, negocios, resaltar, sugerirCatalogo, tendencias, tsq } from "@/lib/buscar";
 import { mandaProblema, problema } from "@/lib/buscar-problema";
@@ -88,7 +89,7 @@ export async function GET(req: NextRequest) {
   // La vista previa de una subcategoría nombra sus negocios (Pro primero, luego los mejor calificados), en la ciudad que se ve.
   const nombres = drop && subs.length ? new Map((await db().query<{ sub: string; names: string[] }>(
     `select s.sub, coalesce((select array_agg(z.name) from (select b.name from businesses b join business_stats_cache st on st.business_id = b.id
-        where b.city_id = $1 and b.status = 'active' and s.sub = any(b.subcategory_ids) order by st.plan = 'pro' desc, st.rating_avg desc nulls last, b.id limit 3) z), '{}') as names
+        where b.city_id = $1 and b.status = 'active' and ${TIENE_SUB_A_LA_VISTA("b", "array[s.sub]")} order by st.plan = 'pro' desc, st.rating_avg desc nulls last, b.id limit 3) z), '{}') as names
        from unnest($2::text[]) s(sub)`, [CIUDAD, subs.map((s) => s.id)])).rows.map((x) => [x.sub, x.names])) : null;
   for (const s of subs) {
     const n = `${s.n} ${s.n === 1 ? L(`negocio en ${loc.c.name}`, `business in ${loc.c.name}`) : L(`negocios en ${loc.c.name}`, `businesses in ${loc.c.name}`)}`;

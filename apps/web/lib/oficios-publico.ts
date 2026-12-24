@@ -2,7 +2,7 @@ import "server-only";
 import { etiquetasDeNegocio } from "./esp-etiquetas";
 import { db, tx } from "./db";
 import { cuentaActiva, depositoVisible } from "./cuenta-activa";
-import { SERVICIO_VIVO } from "./visible-publico";
+import { SERVICIO_VIVO, SUBS_A_LA_VISTA, FILTROS_A_LA_VISTA } from "./visible-publico";
 import { alguienRecibe } from "./recibe-citas";
 import { enPausa } from "./modulo-pausa";
 import { ESP_GUARDA, MARCAS } from "./catalogo-auto-comun";
@@ -66,9 +66,9 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
   /* CA-2b · Ficha de oficios = motor de Auto y Hogar: el filtro por categoría se queda (encender la experiencia en otra categoría no le abre este flujo). */
   const b = (await db().query<{ id: string; name: string; cat: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; attrs: Record<string, unknown>;
     fv: string[]; plan: string; hoy: string; mes: string; zone: number | null; ubic: boolean; subs: string[] | null }>(
-    `select b.id, b.name, b.category_id as cat, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, b.logo_url as foto, b.modules_on as mods, b.modules_off as off, b.category_attrs as attrs, b.filter_values as fv,
+    `select b.id, b.name, b.category_id as cat, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, b.logo_url as foto, b.modules_on as mods, b.modules_off as off, b.category_attrs as attrs, ${FILTROS_A_LA_VISTA("b")} as fv,
             coalesce(st.plan, 'free') as plan, (now() at time zone ci.timezone)::date::text as hoy, to_char(now() at time zone ci.timezone, 'YYYY-MM') as mes, b.service_radius_mi as zone,
-            b.geo is not null as ubic, b.subcategory_ids as subs
+            b.geo is not null as ubic, ${SUBS_A_LA_VISTA("b")} as subs
        from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache st on st.business_id = b.id
       where b.id = $1 and b.status = 'active' and b.category_id in ('NEG-AUTO', 'NEG-HOGAR')`, [negocio])).rows[0];
   if (!b) return null;
@@ -90,7 +90,7 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
     // CA-7a (H2) · El perfil solo cuenta con la categoría encendida (catalog_on): cargada y apagada, la ficha no enseña especialidades ni el rótulo del equipo.
     db().query<{ id: string; name: Bi; equipo: Bi | null; perfil: boolean }>(
       `select s.id, s.name, p.staff_label as equipo, p.subcategory_id is not null as perfil
-         from businesses b cross join lateral unnest(b.subcategory_ids) with ordinality u(id, n) join subcategorias_vivas s on s.id = u.id
+         from businesses b cross join lateral unnest(${SUBS_A_LA_VISTA("b")}) with ordinality u(id, n) join subcategorias_vivas s on s.id = u.id
          join categories k on k.id = s.category_id
          left join subcategory_profiles p on p.subcategory_id = s.id and k.catalog_on where b.id = $1 order by u.n`, [negocio]),
   ]);

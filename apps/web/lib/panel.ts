@@ -12,7 +12,7 @@ import { cobroDelPanel } from "./cobro-panel";
 import { yo, type Yo } from "./cuenta";
 import type { Lang } from "./idioma";
 import { TLOnbNeg } from "./onb/datos";
-import { aPanel, fuerza, prueba, seDuerme, type DiaPanel } from "./panel-reglas";
+import { aPanel, FREE_CORTA, fuerza, prueba, seDuerme, type DiaPanel } from "./panel-reglas";
 import { topeFreeDe } from "./pedir";
 import { citasSinTope } from "./plan";
 import { estado } from "./tarjeta";
@@ -278,8 +278,8 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
       : { phone: "", phoneOk: false, email: null, sello: "none", selloNote: null },
     ph: fotos.rows[0]?.url ?? null, logo: b.logo,
     kpis: { views7: k.v7, contacts7: k.c7, viewsToday: k.vhoy, viewsTrial: k.vprueba, contactsTrial: k.cprueba },
-    fuerza: f, duerme: pag || pay ? seDuerme({ galeria: fotos.rows.length, equipo: nEquipo, items, itemsW, itemsFree: lim.free_items, fotosFree: lim.free_fotos }, es) : "",
-    itemsFree: lim.free_items, fotosFree: lim.free_fotos,
+    fuerza: f, duerme: pag || pay ? seDuerme({ corta: FREE_CORTA(b.cat), galeria: fotos.rows.length, equipo: nEquipo, items, itemsW, itemsFree: lim.free_items, fotosFree: lim.free_fotos }, es) : "",
+    itemsFree: lim.free_items, freeCorta: FREE_CORTA(b.cat), fotosFree: lim.free_fotos,
     video: pag ? await videoPanel(b.id) : { aprobado: null, revision: null, rechazado: null, oculto: null }, // C-001 · Video de presentación (Pro)
     // S-47 · ¿Tiene un video aprobado? Tu plan lo dice antes de pasar a Free.
     videoAprobado: pag || pay ? await tieneVideoAprobado(b.id) : false,

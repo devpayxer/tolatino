@@ -24552,7 +24552,7 @@ const guardianes = {
       const t = sinComent(f);
       t.split("\n").forEach((l, i) => {
         if (/\b(X|TLOnbNeg)\.FREE_(ITEMS|PHOTOS|LIMIT)\b|\b(ITEMS|FOTOS|EQUIPO)_(FREE|PRO)\b/.test(l)) falla(G, f, i + 1, "un límite del plan copiado (del diseño o de lib/plan.ts): léelo de Configuración");
-        if (/^apps\/web\/app\/(panel|\(app\)\/publica)\//.test(f) && /se ven \d+ |Free muestra \d|FREE MUESTRA \d|FREE: \d+ AL MES|Free shows \d|FREE SHOWS \d|\b\d+ show on the page/.test(l)) falla(G, f, i + 1, "un texto dice un límite del plan con el número escrito: usa el valor de Configuración");
+        if (/^apps\/web\/app\/(panel|\(app\)\/publica)\//.test(f) && /se ven \d+ |página enseña \d|page shows \d|Free muestra \d|FREE MUESTRA \d|FREE: \d+ AL MES|Free shows \d|FREE SHOWS \d|\b\d+ show on the page/.test(l)) falla(G, f, i + 1, "un texto dice un límite del plan con el número escrito: usa el valor de Configuración");
       });
     }
     const PE = "apps/web/lib/pedir.ts";
