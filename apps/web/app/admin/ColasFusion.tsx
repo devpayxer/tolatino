@@ -30,6 +30,7 @@ export function resumenFusionB(r: NonNullable<Fusion["resumen"]>, en: boolean): 
   return [
     ...(r.frena.length ? [{ type: "group", k: E2("FALTA RESOLVER ANTES DE FUSIONAR", "TO RESOLVE BEFORE MERGING") } satisfies Bloque] : []),
     ...r.frena.map((x) => ({ type: "note", tone: "danger", icon: "warning", t: en ? x.en : x.es }) satisfies Bloque),
+    ...(r.frena.length ? [{ type: "note", tone: "ink", icon: "quote", t: E2("A la persona no le digas el motivo. Dile solo: «No se pueden unir ahora; escríbenos».", "Don’t tell the person the reason. Just say: “They can’t be merged right now; write to us”.") } satisfies Bloque] : []),
     { type: "group", k: E2("SE MUEVE A LA CUENTA QUE QUEDA", "MOVES TO THE ACCOUNT THAT STAYS") },
     r.mueve.length ? { type: "kv", cols: 2, items: kv(r.mueve) } : { type: "note", tone: "info", t: E2("Nada: esta cuenta no tiene nada que mover.", "Nothing: this account has nothing to move.") },
     { type: "group", k: E2("SE QUEDA EN LA CUENTA QUE SE VA", "STAYS IN THE ACCOUNT THAT GOES AWAY") },

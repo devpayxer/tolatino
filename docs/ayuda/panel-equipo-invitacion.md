@@ -27,6 +27,7 @@ _Pantallas: Panel › Tu página › Equipo (`/panel/{negocio}/pagina/equipo`) y
 | Pasaron más de 7 días | «Esa invitación venció»: pídele al negocio una nueva. |
 | Alguien se equivoca de código muchas veces | Con 8 intentos malos en una hora, espera una hora o pide una invitación nueva. |
 | Aceptas y ya estabas en el equipo | «Ya estás en el equipo de este negocio». |
+| Juntaste tus dos cuentas y la invitación era para el teléfono anterior | Caduca sola: pídele al negocio que invite a tu teléfono de ahora. |
 | Te quitan del equipo | Recibes un aviso y ya no sales en la página del negocio. |
 | El teléfono pidió no recibir SMS | La invitación se guarda, pero el SMS no sale: avísale tú a la persona. |
 
@@ -68,6 +69,7 @@ _Pantallas: Panel › Tu página › Equipo (`/panel/{negocio}/pagina/equipo`) y
 | More than 7 days passed | «That invite expired»: ask the business for a new one. |
 | Someone mistypes the code many times | After 8 bad tries in an hour, wait an hour or ask for a new invite. |
 | You accept and were already on the team | «You are already on this business’s team». |
+| You merged your two accounts and the invite was for the old phone | It expires on its own: ask the business to invite your current phone. |
 | You are removed from the team | You get a notice and no longer show on the business page. |
 | The phone asked not to get SMS | The invite is saved, but the SMS does not go out: tell the person yourself. |
 

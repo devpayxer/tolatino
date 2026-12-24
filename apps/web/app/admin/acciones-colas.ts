@@ -111,7 +111,7 @@ async function puedeTrabajar(c: PoolClient, uid: string, q: Fila): Promise<strin
         and exists (select 1 from queue_roles r where r.role = m.role and r.queue = $2 and r.allowed)
         and exists (select 1 from role_permissions p where p.role = m.role and p.section = 'colas' and p.action = 'aprobar' and p.allowed)
         and (cardinality(m.cities) = 0 or $3::text = any(m.cities))
-        and ($4::text <> 'retencion_legal' or m.role = 'admin')`, [uid, q.queue, q.city_id, q.subject_kind])).rows[0];
+        and ($4::text <> 'retencion_legal' or m.role = 'admin') and ($4::text <> 'baneo_revision' or m.role = 'admin')`, [uid, q.queue, q.city_id, q.subject_kind])).rows[0];
   return p?.nombre ?? null;
 }
 /* 9u · La nota de la hoja (por qué se le asigna o se suelta) queda en la auditoría: antes se pedía y no se guardaba.
@@ -192,6 +192,7 @@ export async function equipoDeCola(id: string): Promise<{ id: string; nombre: st
         and exists (select 1 from role_permissions p where p.role = m.role and p.section = 'colas' and p.action = 'aprobar' and p.allowed)
         and (cardinality(m.cities) = 0 or q.city_id = any(m.cities))
         and (q.subject_kind <> 'retencion_legal' or m.role = 'admin')
+        and (q.subject_kind <> 'baneo_revision' or m.role = 'admin')
         and not caso_es_de(q.id, m.user_id) order by u.first_name limit 50`, [id])).rows; // 30 nov (0260) · ni a quien es el caso (su persona o un negocio suyo)
 }
 
@@ -268,7 +269,7 @@ export async function tomarSiguiente(): Promise<ResAdm> {
     const q = (await c.query<{ id: string; city_id: string }>(
       `with top as materialized (select q.id, extract(epoch from now() - q.opened_at) / (${sla} * 3600) as r from queue_items q
                                   where q.status = 'open' and q.assigned_to is null and q.queue = any($1::text[]) and q.queue <> 'ticket' and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))
-                                    and (q.subject_kind <> 'retencion_legal' or $4::boolean)
+                                    and (q.subject_kind <> 'retencion_legal' or $4::boolean) and (q.subject_kind <> 'baneo_revision' or $4::boolean)
                                   order by r desc limit 25)
        select q.id::text, q.city_id from top join queue_items q using (id)
         where q.status = 'open' and q.assigned_to is null and not caso_es_de(q.id, $3::uuid)
@@ -708,7 +709,7 @@ export async function decidirReclamo(id: string, aprobar: boolean, motivo: strin
     await cerrar(c, q, s, aprobar ? "aprobar" : "rechazar", m);
     await auditar(c, { actor: s.id, action: aprobar ? "reclamo.aprobar" : "reclamo.rechazar", targetKind: "claim", targetId: cl.id, city: q.city_id, before: { estado: "en revisión" }, after: { estado: aprobar ? "aprobado" : "no aprobado" }, reason: m });
     return "ok";
-  }));
+  })).catch(async (e) => { const { CUENTA_UNIDA, esCuentaUnida } = await import("@/lib/cuenta-unida"); if (!esCuentaUnida(e)) throw e; return E2(CUENTA_UNIDA.equipo.es, CUENTA_UNIDA.equipo.en); });
   if (r !== "ok") return no(r);
   listo();
   if (cambiado) await despuesDeCambiarDueno(cambiado, avisosNeg);
@@ -781,7 +782,12 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
       if (!p?.into) return E2("Al pedido le falta la otra cuenta.", "The request is missing the other account.");
       const { fusionar } = await import("@/lib/datos/fusionar");
       const f = await fusionar(c, { desde: sc.target_id, hacia: p.into, pidio: sc.requested_by, aprobo: s.id, motivo: `${p.reason} · ${m}`, cambio: sc.id });
-      if (!f.ok) return f.msg;
+      if (!f.ok) {
+        const AU = await import("@/lib/datos/al-unir"), falta = await AU.porQueNo(c, s, sc.target_id, p.into); // S-113 · la misma mirada de la hoja, según su rol y sus ciudades
+        if (!falta.length) return E2(f.msg, f.en ?? f.msg);
+        const d = AU.enUnaLinea(falta);
+        return E2(d.es, d.en);
+      }
       await auditar(c, { actor: s.id, action: "usuario.fusionar", targetKind: "user", targetId: sc.target_id, city: q.city_id, before: { estado: "activa" },
         after: { estado: "fusionada", hacia: p.into, pedido: sc.id, tablas: Object.keys(f.tablas).length, boletos: f.tablas["tickets.holder_user_id"] ?? 0, quedan: Object.values(f.quedan).reduce((a, n) => a + n, 0), bloqueos: f.bloqueos,
           seguidores: f.tablas["follows.target_id"] ?? 0, votos: f.votos, utiles: f.utiles, coi: f.coi, votosVuelta: f.votosVuelta, utilesVuelta: f.utilesVuelta, ref: { quedan: f.quedan } }, reason: m });
@@ -806,7 +812,7 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
     await cerrar(c, q, s, aprobar ? "aplicar" : "rechazar", m);
     await auditar(c, { actor: s.id, action: aprobar ? "cambio.aplicar" : "cambio.rechazar", targetKind: "sensitive_change", targetId: sc.id, city: q.city_id, before: { estado: "pendiente" }, after: { estado: aprobar ? "aplicado" : "rechazado" }, reason: m });
     return sc.type === "mergeUser" ? "ok-fusion" : ["mergeBiz", "changeCategory", "transferOwner"].includes(sc.type) ? "ok-negocio" : "ok";
-  }));
+  })).catch(async (e) => { const { CUENTA_UNIDA, esCuentaUnida } = await import("@/lib/cuenta-unida"); if (!esCuentaUnida(e)) throw e; return E2(CUENTA_UNIDA.equipo.es, CUENTA_UNIDA.equipo.en); });
   if (r !== "ok" && r !== "ok-fusion" && r !== "ok-negocio") return no(r);
   listo();
   revalidatePath("/admin/usuarios");
@@ -1769,7 +1775,7 @@ export async function decidirReincide(id: string, accion: "cerrar" | "dejar", mo
       await auditar(c, { actor: s.id, action: "negocio.cerrar", targetKind: "business", targetId: q.subject_id, city: q.city_id, before: { estado: "visible" }, after: { estado: "cerrado" }, reason: m });
     }
     let sid: string | null = null;
-    if (accion === "cerrar" && persona) sid = await aplicarSancion(c, { userId: q.subject_id, ciudad: q.city_id, kind: "ban", motivo: m, staffId: s.id, ref: ["user", q.subject_id], E2 });
+    if (accion === "cerrar" && persona) sid = await aplicarSancion(c, { userId: q.subject_id, ciudad: q.city_id, kind: "ban", clase: "otra", motivo: m, staffId: s.id, ref: ["user", q.subject_id], E2 });
     await cerrar(c, q, s, accion, m);
     await auditar(c, { actor: s.id, action: accion === "cerrar" ? "derechos.reincide.cerrar" : "derechos.reincide.dejar", targetKind: persona ? "user" : "business", targetId: q.subject_id, city: q.city_id, before: { avisos: x.n }, after: { decision: accion === "cerrar" ? "cerrar" : "se queda" }, reason: m });
     return { persona, tid: q.subject_id, sid };

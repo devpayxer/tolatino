@@ -75,10 +75,10 @@ export async function confianza(s: Alcance, dias: number) {
     dbAnalisis().query<{ n: number }>(
       `select count(distinct x.target_id)::int as n from sanctions x left join users u on u.id = uuid_o_nulo(x.target_id)
         where x.target_kind = 'user' and x.lifted_at is null and (x.ends_at is null or x.ends_at > now()) and ${scope("u.home_city_id")}`, [s.cities]),
-    dbAnalisis().query<{ queue: Cola; n: number }>(`select q.queue, count(*)::int as n from queue_items q where q.status = 'open' and q.subject_kind <> 'retencion_legal' and ${scope("q.city_id")} group by 1 order by 2 desc`, [s.cities]),
+    dbAnalisis().query<{ queue: Cola; n: number }>(`select q.queue, count(*)::int as n from queue_items q where q.status = 'open' and q.subject_kind <> 'retencion_legal' and q.subject_kind <> 'baneo_revision' and ${scope("q.city_id")} group by 1 order by 2 desc`, [s.cities]),
     dbAnalisis().query<{ total: number; a_tiempo: number }>(
       `select count(*)::int as total, count(*) filter (where extract(epoch from q.decided_at - q.opened_at) <= ${sla} * 3600)::int as a_tiempo
-         from queue_items q where q.status = 'decided' and q.subject_kind <> 'retencion_legal' and q.decided_at > now() - make_interval(days => $2) and ${scope("q.city_id")}`, [s.cities, dias]),
+         from queue_items q where q.status = 'decided' and q.subject_kind <> 'retencion_legal' and q.subject_kind <> 'baneo_revision' and q.decided_at > now() - make_interval(days => $2) and ${scope("q.city_id")}`, [s.cities, dias]),
     // 9g · Reportes por cada 1,000 operaciones y casos de Soporte (L209): cuántos, nunca de quién (los cobros de un plan ya contratado no son operaciones nuevas).
     dbAnalisis().query<{ reportes: number; operaciones: number; casos: number }>(
       `select (select count(*) from content_reports x where x.created_at > now() - make_interval(days => $2) and ${scope("x.city_id")})::int as reportes,
