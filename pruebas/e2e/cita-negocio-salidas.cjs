@@ -19,7 +19,7 @@ const quien = (n) => op(n, 'member_id');
     const QUE = idDe('citaAccion', 'cita/[num]/acciones');
     const paso = (n, num, p, q = Dora.p) => accion(q, PASO, [n.id, num, p, null, null]), ver = (n, num, q = Dora.p) => accion(q, VER, [n.id, num]), horas = (n, num, i, q = Dora.p) => accion(q, HORAS, [n.id, num, i]);
     const pasar = (n, num, m, q = Dora.p) => accion(q, PASAR, [n.id, num, m]), prop = (n, num, i, m, q = Dora.p) => accion(q, PROP, [n.id, num, i, m]), cx = (n, num, mot = 'Se enfermó quien atiende', q = Dora.p) => accion(q, CX, [n.id, num, mot]);
-    const yo = (num, que, q = Ana.p) => accion(q, QUE, [num, que]);
+    const yo = (num, que, q = Ana.p) => accion(q, QUE, [num, que, null, 999999]); // S-62 · acepta lo que cueste cancelar: lo que se compara es de cita-costo-visto
     let r, rs;
 
     console.log('1 · «Voy en camino»');
