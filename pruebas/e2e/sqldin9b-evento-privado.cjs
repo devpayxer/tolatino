@@ -233,6 +233,20 @@ const { usd } = cargar('apps/web/lib/dinero-comun.ts');
       ok(r.ok && r.perdio === false && r.devuelto === dep, `al revés: vio un costo y todavía es gratis: se cancela y vuelve todo (${r.devuelto} de ${dep})`);
     }
     {
+      // A tiempo, y al ir a soltar la retención el banco dice que ya se cobró: se devuelve en ese momento, sin esperar al barrido, y una sola vez.
+      const n = await pedir(14), v = await proponer(n), soltar0 = P.liberar;
+      P.captura = 'no';
+      await EP.aceptarEvp(cliente, n, v, pm, null, crypto.randomUUID());
+      const dep = (await opDe(n)).dep, p0 = await pagoDe(n); P.captura = 'ok';
+      P.liberar = async () => ({ ok: false, codigo: 'ya_cobrada', cobrado: p0.amt });
+      let r; try { r = await EP.cancelarEvp(cliente, n, 0); } finally { P.liberar = soltar0; }
+      const p = await pagoDe(n), dv = (await q1(`select count(*)::int as n, coalesce(sum(r.amount_cents), 0)::int as c from refunds r join payments p on p.id = r.payment_id join operations o on o.id = p.operation_id where o.number = $1`, [n]));
+      ok(p0.st === 'held' && r.ok && r.devolucion === 'hecha' && r.devuelto === dep && p.st === 'refunded', `cancela a tiempo y ya estaba cobrado: se le devuelve en el momento (${p0.st} → ${p.st}, ${r.devolucion}, ${r.devuelto} de ${dep})`);
+      await EP.vencerEvp({ negocio: B, numero: n });
+      const dv2 = (await q1(`select count(*)::int as n from refunds r join payments p on p.id = r.payment_id join operations o on o.id = p.operation_id where o.number = $1`, [n]));
+      ok(dv.n === 1 && dv.c === dep && dv2.n === 1, `una sola devolución, también después del barrido (${dv.n}, ${dv2.n})`);
+    }
+    {
       // Aceptar y cancelar a la vez, en dos equipos: el cancelar espera a que la aceptación termine y tiene que ver el depósito que acaba de nacer.
       const n = await pedir(14), v = await proponer(n), retener0 = P.retener;
       P.captura = 'ok';
