@@ -7,8 +7,10 @@ const OUT = ENT.S + '/cap/', B = ENT.B, F = 'iglesias.turnos';
 const PSQL = `docker exec -i ${ENT.DB} psql -v ON_ERROR_STOP=1 -U tolatino -d tolatino -qAt`;
 const sql = (q) => execSync(PSQL, { input: q, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
 const luego = (q) => new Promise((r) => { const h = exec(PSQL, (e, out, er) => r(e ? `ERROR ${er}` : out.trim())); h.stdin.end(q); });
+// La firma (0469) la pone el dueño de la base con la llave de prueba, en la misma transacción, antes de volverse tolatino_app.
 // Como la app: la SESIÓN de tolatino_app (acceso_es_dueno() mira session_user: con «set role» seguiría siendo el dueño) y quién pide, en su transacción. La última línea es la respuesta.
-const tx = (quien, q) => `set session authorization tolatino_app; begin; select set_config('tolatino.acceso', '${quien}', true); ${q}; commit;`;
+const tx = (quien, q) => `begin; select set_config('tolatino.acceso', '${quien}', true) || left(set_config('tolatino.acceso_firma', (select encode(hmac(convert_to('${quien}|' || pg_backend_pid() || '|' || (extract(epoch from now()) * 1000000)::bigint, 'UTF8'), llave, 'sha256'), 'hex') from acceso_llave where id = 1), true), 0);
+  set session authorization tolatino_app; ${q}; commit;`;
 const como = (quien, q) => { const L = sql(tx(quien, q)).split('\n'); return L.slice(1).join('\n'); };
 const falla = (quien, q) => { try { como(quien, q); return ''; } catch (e) { return String(e.stderr); } };
 const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
