@@ -58,7 +58,7 @@ const texto = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
       if (n === 'tel') { // en inglés
         const e = await br.newContext({ viewport: vp, locale: 'en-US', storageState: sDue }); await e.addCookies([{ name: 'tl_lang', value: 'en', url: B }]); const w = await e.newPage();
         const VE = await visita(c1, 'Casa EN', 'pending'); await w.goto(`${B}/panel/${NEG}/hoy?det=vis:${VE}`); const x = detalleOPagina(w);
-        const bt = x.getByRole('button', { name: /^(Cannot|No se puede)$/ }).first(); await bt.waitFor(); await (await hidratado(bt)).click(); await w.waitForTimeout(500);
+        const bt = x.getByRole('button', { name: /^(Cannot|No se puede)$/ }).first(); await bt.waitFor(); ok(await espera(() => bt.evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps'))).catch(() => false)), 'en inglés, la página ya responde'); /* React puede cambiar el botón mientras conecta: se mira el que está */ await (await hidratado(bt)).click(); await w.waitForTimeout(500);
         ok(/WHY NOT\?/.test(await texto(x)) && /already rented/.test(await texto(x)) && /fair housing law/.test(await texto(x)), 'en inglés, igual'); await e.close();
       }
       await cy.close();
