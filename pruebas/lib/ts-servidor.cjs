@@ -110,6 +110,8 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)acceso-db$/.test(m)) return require('./acceso-doble.cjs')(stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? null);
     // 24 dic (1144) · La cuenta de cobro por dueño (lib/cuenta-cobro-dueno.ts): la real, con la base que la prueba pasó.
     if (/(^|\/)cuenta-cobro-dueno$/.test(m)) return cargar('apps/web/lib/cuenta-cobro-dueno.ts', { './db': stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? { db: () => { throw new Error('cuenta-cobro-dueno sin ./db'); } } });
+    // 24 dic (6b) · Lo que un aviso de derechos retiene (lib/derechos-retencion.ts), cuando otro archivo lo importa: el real, con la base que la prueba pasó.
+    if (/(^|\/)derechos-retencion$/.test(m)) return cargar('apps/web/lib/derechos-retencion.ts', { './db': stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? { db: () => { throw new Error('derechos-retencion sin ./db'); } } });
     // 24 dic (IX) · Lo escrito a mano (lib/escrito-a-mano.ts y sus textos): los reales, sin stub; usan la conexión que les pasan. Y los textos de los códigos (S-94), que no importan nada.
     { const x = /(?:^|\/)(escrito-a-mano|escrito-comun|codigos-textos)$/.exec(m); if (x) return cargar(`apps/web/lib/${x[1]}.ts`, x[1] === 'escrito-a-mano' ? { './derechos-retencion': cargar('apps/web/lib/derechos-retencion.ts', { './db': stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? { db: () => { throw new Error('derechos-retencion sin ./db'); } } }) } : {}); }
     // …y lo que mira si algo está retenido por derechos de autor (lib/derechos-retencion.ts), el real: escrito-a-mano no vuelve a publicar lo retenido.
@@ -131,7 +133,7 @@ function cargar(rel, stubs = {}) {
       const b = { './db': de('db'), './medios': de('medios') ?? cargar('apps/web/lib/medios.ts') };
       b['./fotos-variantes'] = de('fotos-variantes') ?? cargar('apps/web/lib/fotos-variantes.ts', b);
       b['./fotos-privadas'] = de('fotos-privadas') ?? cargar('apps/web/lib/fotos-privadas.ts', { ...b });
-      b['./fotos-revision-copia'] = de('fotos-revision-copia') ?? cargar('apps/web/lib/fotos-revision-copia.ts', { ...b });
+      b['./fotos-revision-copia'] = de('fotos-revision-copia') ?? cargar('apps/web/lib/fotos-revision-copia.ts', { './derechos-retencion': de('derechos-retencion') ?? cargar('apps/web/lib/derechos-retencion.ts', { './db': b['./db'] }), ...b });
       if (de('borde')) b['./borde'] = de('borde'); if (de('acceso-db')) b['./acceso-db'] = de('acceso-db');
       return cargar('apps/web/lib/archivo-publico.ts', b); }
     // 24 dic (CTA-2) · La purga cierra los traspasos del negocio con lib/negocio-cambios.ts: el real, con sus importaciones de verdad y la base de la prueba.

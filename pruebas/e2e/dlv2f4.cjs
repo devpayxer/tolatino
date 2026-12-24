@@ -136,7 +136,7 @@ const op = (n, c) => sql(`select ${c} from operations where number='${n}'`);
   await m.goto(B + `/n/${BIZ}?tab=menu`); await m.locator('[data-screen-label="Ficha · barra del pedido"]').click().catch(() => {});
   await m.evaluate(() => localStorage.setItem('tl-carrito-v1', JSON.stringify({ 'sabor-dominicano': { at: Date.now(), lines: [{ id: '7', ch: {}, q: 2, nt: '', k: {} }] } })));
   await m.reload(); await m.locator('[data-screen-label="Ficha · barra del pedido"]').click();
-  await cart.getByText('No llega a tu dirección').waitFor(); ok(await cart.getByText(/lleva hasta 3 mi\. Pide pickup\./).isVisible(), 'fuera de la zona: «No llega a tu dirección»');
+  await cart.getByText('No llega a tu dirección').waitFor(); ok(await cart.getByText(/lleva hasta 3 mi\. Pide para recoger\./).isVisible(), 'fuera de la zona: «No llega a tu dirección»');
   // Cambia a Pickup y se puede
   await cart.getByRole('tab', { name: 'Recoger' }).click(); await cart.getByText(/^Ir a pagar · \$29\.68$/).waitFor(); ok(true, 'cambiando a Recoger se puede pedir (sin envío)');
   sql(`update user_addresses set is_default = false where user_id=${MARISOL} and removed_at is null`);

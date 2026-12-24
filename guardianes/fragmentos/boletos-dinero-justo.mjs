@@ -71,5 +71,5 @@ export function boletosDineroJusto({ existsSync, falla, sinComent, archivos, rea
   if (i1 < 0 || i1 > i2 || !/que: b\.d\.que\.es/.test(ds)) falla(G, K, 0, "Colas: una orden de boletos se devuelve diciendo cuál devolución es, y la auditoría guarda la misma frase");
   const j1 = rd.indexOf("if (deBoletos && !elec) return"), j2 = rd.indexOf("equipoB.anotarEquipo("), j3 = rd.indexOf("cobros.anotarDevolucionPago(");
   if (j1 < 0 || j2 < j1 || j3 < j2 || !/que: b\.d\.que\.es/.test(rd)) falla(G, S, 0, "Soporte: una orden de boletos se devuelve diciendo cuál devolución es, y la auditoría guarda la misma frase");
-  if (!/warning=\{c\.elegir\?\.items\.find\(\(x\) => x\.k === elegido\)\?\.dice\}/.test(sinComent(H)) || !/dice: t\(x\.dice\)/.test(sinComent(H))) falla(G, H, 0, "la hoja dice quién lo paga y qué pasa con el boleto antes de confirmar");
+  if (!/warning=\{(?:\([^\n]*\) \?\? )?c\.elegir\?\.items\.find\(\(x\) => x\.k === elegido\)\?\.dice\}/.test(sinComent(H)) || !/dice: t\(x\.dice\)/.test(sinComent(H))) falla(G, H, 0, "la hoja dice quién lo paga y qué pasa con el boleto antes de confirmar");
 }

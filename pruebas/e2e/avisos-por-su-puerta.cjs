@@ -28,8 +28,9 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
   const APNS = { ...cargarApp(`${P}apns.ts`, {}, O), enviarApns: async (_u, _c, x) => { salio.push({ por: 'apns', x }); return bien; } };
   const FCM = { ...cargarApp(`${P}fcm.ts`, {}, O), tokenAcceso: async () => 'a', enviarFcm: async (_u, _p, _a, x) => { salio.push({ por: 'fcm', x }); return bien; } };
   const WEB = { ...cargarApp(`${P}webpush.ts`, {}, O), enviarWebPush: async (_d, carga, o) => { salio.push({ por: 'web', x: { carga, tema: o.tema } }); return bien; } };
+  let galletas = null; // con un Map, el mismo aparato de una llamada a otra (el código solo sirve donde se pidió)
   const app = (rel) => cargarApp(rel, { 'apps/web/lib/db.ts': DB, [`${P}llaves.ts`]: LL, [`${P}apns.ts`]: APNS, [`${P}fcm.ts`]: FCM, [`${P}webpush.ts`]: WEB,
-    'apps/web/lib/compa/ayuda-indice.ts': {}, 'next/headers': { cookies: async () => ({ get: () => undefined, set() {} }), headers: async () => new Map(ipx ? [['x-real-ip', ipx]] : []) }, 'next/cache': { unstable_cache: (f) => f, revalidateTag() {}, revalidatePath() {} } }, O);
+    'apps/web/lib/compa/ayuda-indice.ts': {}, 'next/headers': { cookies: async () => ({ get: (k) => galletas?.get(k), set: (k, value) => galletas?.set(k, { value }) }), headers: async () => new Map(ipx ? [['x-real-ip', ipx]] : []) }, 'next/cache': { unstable_cache: (f) => f, revalidateTag() {}, revalidatePath() {} } }, O);
   const q1 = async (t, v) => Object.values((await cli.query(t, v)).rows[0] ?? {})[0];
   // El tope al día aguanta peticiones a la vez: ocho conexiones, ocho números distintos (fuera de la transacción; su fila se quita).
   { const clave = `s78-${process.pid}-${Date.now()}`, L = await Promise.all(Array.from({ length: 8 }, async () => { const x = new Client({ connectionString: ENT.DBURL }); await x.connect(); return x; }));
@@ -191,9 +192,9 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
     ok((await B.mirarBaja('baja_mandao', yo.id, t4(), 10)) === 'no', 'y Mandao lleva su propia cuenta');
     ok((await codigo(() => CU.codigoReclamo(de2), de2)) === 'de_baja', 'el reclamo de un negocio a un teléfono de baja lo dice');
     // La alerta al número viejo.
-    { const w1 = await persona(); await K.procesar(await llega(w1.tel, 'STOP', hace(2))); const nu = t4(), c = await PF.codigoTelNuevo({ id: w1.id, phone: w1.tel, lang: 'es' }, nu.slice(2));
+    { galletas = new Map(); const w1 = await persona(); await K.procesar(await llega(w1.tel, 'STOP', hace(2))); const nu = t4(), c = await PF.codigoTelNuevo({ id: w1.id, phone: w1.tel, lang: 'es' }, nu.slice(2));
       const r = await PF.cambiarTelefono({ id: w1.id, phone: w1.tel, lang: 'es' }, nu.slice(2), c.codigoPrueba); const x = (await cli.query(`select sms_status, body from notifications where user_id = $1 and tpl = 'cuenta_tel_cambio'`, [w1.id])).rows;
-      ok(r.ok && x.length === 1 && x[0].body.includes(nu.slice(-4)) && x[0].sms_status === 'apagado', 'cambió el teléfono y el viejo está de baja: la alerta queda en la campana'); }
+      ok(r.ok && x.length === 1 && x[0].body.includes(nu.slice(-4)) && x[0].sms_status === 'apagado', 'cambió el teléfono y el viejo está de baja: la alerta queda en la campana'); galletas = null; }
     // Mandao: se dice, con el tope de sus links.
     { const MA = app('apps/web/lib/mandao-avisos.ts'), z = await persona(), r = await MA.avisoDeBaja(z.id, [{ nombre: 'Rosa Gómez', telefono: de2 }]), s = await MA.avisoDeBaja(z.id, [{ nombre: 'Ana', telefono: t4() }]);
       ok(/^Rosa pidió no recibir/.test(r.aviso?.es ?? '') && /START/.test(r.aviso.en) && s.aviso === null, 'Mandao dice que a esa persona no le llega nada, con lo de START');

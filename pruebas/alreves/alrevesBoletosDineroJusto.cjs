@@ -40,7 +40,7 @@ const casos = [
   [L + 'cobros.ts', 'return !!(await qAcceso({ sistema: "cobros" }, `select 1 from refunds r join payments p', 'return !!(await db().query(`select 1 from refunds r join payments p', 'declarando quién'], // el fallo real: con el rol de la app siempre decía que no
   [L + 'boletos-devolucion-equipo.ts', 'const vale = (p: Cobro) => p.st === "confirmed" && p.validos > 0;', 'const vale = (p: Cobro) => p.resto > 0;', 'sigue valiendo'],
   [L + 'boletos-devolucion-equipo.ts', '${vale(p) ? " y el boleto sigue valiendo" : ""}', ' y el boleto sigue valiendo', 'sigue valiendo'],
-  [A + 'admin/Colas.tsx', '        warning={c.elegir?.items.find((x) => x.k === elegido)?.dice}\n', '', 'antes de confirmar'],
+  [A + 'admin/Colas.tsx', ' ?? c.elegir?.items.find((x) => x.k === elegido)?.dice}', '}', 'antes de confirmar'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

@@ -12,7 +12,8 @@ export function precioVistoAlReservar({ falla, sinComent }) {
   const t = sinComent(TS);
   for (const [x, m] of [["if (ahora.total > x.total)", "no frena un precio que subió"], ["dep > x.dep)", "no frena un depósito que subió"], ["ahora.cxh > x.cxh)", "no frena una cancelación gratis más corta"]]) if (!t.includes(x)) falla(NOMBRE, TS, 0, `subioLoVisto ${m} (o frena también la baja)`);
   if (!sinComent("apps/web/lib/citas.ts").includes("idem: `cita-${f.clave}-${dep}-${pm.slice(-24)}`")) falla(NOMBRE, "apps/web/lib/citas.ts", 0, "la llave de la retención no lleva el monto: tras verificar la tarjeta se tomaría la de otro depósito");
-  if (!sinComent("apps/web/lib/citas-salud.ts").includes("const dice = sinSeguroDe(it), visto = f.visto?.total ?? 0, subio = !acc && dice === null && visto > 0")) falla(NOMBRE, "apps/web/lib/citas-salud.ts", 0, "lo que se compara en Doctores no es el precio que dice el servicio (en un paquete, el de todas sus sesiones)");
+  // Salud · El precio de un paquete es de todas sus sesiones: se compara el que dice el consultorio, también en las que esta cita no suma.
+  if (!sinComent("apps/web/lib/citas-salud.ts").includes("const dice = sinSeguroDe(it), visto = f.visto?.total ?? 0, subio = !acc && dice === null && visto > 0")) falla(NOMBRE, "apps/web/lib/citas-salud.ts", 0, "no compara con el precio que dice el consultorio, o calla cuando dejó de decirlo");
   for (const [lib, llama, pant, manda] of M) {
     const f = `apps/web/lib/${lib}.ts`, s = sinComent(f), i = s.indexOf(llama), corta = 'if (subio) { await c.query("rollback"); return no(subio.es, subio.en, { precio: true }); }', j = s.indexOf(corta, i), g = s.indexOf("insert into operations ("), r = s.indexOf("pasarela.retener(");
     if (i < 0 || j < 0 || j - i > 200) falla(NOMBRE, f, 0, "el motor no compara lo que vio el cliente con lo que va a guardar");
