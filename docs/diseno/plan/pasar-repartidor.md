@@ -17,5 +17,4 @@ Se cambia: aquí el equipo es del negocio, así que lo resuelve el negocio con s
 
 **Dinero.** La propina, el efectivo y el pago por entrega son de quien la termina: la cuenta de siempre, por el repartidor del pedido. Nada nuevo cobra ni paga.
 
-**Pantallas.** App del repartidor (Inicio) y el pedido del mercado en el panel: hechas. En un pedido de comida, el mismo bloque (`paseBloques`) entra en `Pedidos.tsx` cuando esté unido K1;
-hasta entonces ese panel no deja cambiar lo que ya salió (se puede quitar, como hoy).
+**Pantallas.** App del repartidor (Inicio), el pedido del mercado y el de comida en el panel: hechas, con el mismo bloque (`paseBloques`).

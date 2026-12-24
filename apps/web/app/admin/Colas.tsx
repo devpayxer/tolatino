@@ -129,10 +129,11 @@ export function useToast() {
 }
 
 
-export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, conteo, vencidos, total, visibles, caso, puedeAprobar, apelarDias = 0, slas = {}, puedeRepartir = false, ajustes = null, esAdmin = false, cfgTxt = {}, ayudaH, papeles = null }: {
+export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, conteo, vencidos, total, visibles, caso, puedeAprobar, apelarDias = 0, slas = {}, puedeRepartir = false, ajustes = null, esAdmin = false, cfgTxt = {}, ayudaH, papeles = null, garantias = null }: {
   casos: CasoLista[]; hay?: number; pag?: number; porPagina?: number; conteo: Record<string, number>; vencidos: number; total: number; visibles: Cola[]; caso: Caso | null; puedeAprobar: boolean; apelarDias?: number; slas?: Partial<Record<Cola, number>>;
   puedeRepartir?: boolean; ajustes?: AjustesColas | null; esAdmin?: boolean; cfgTxt?: Record<string, number>;
   papeles?: number | null; // 9w-9b · los documentos de repartidores por revisar (null = el rol no los ve)
+  garantias?: number | null; // C-11a · garantías de mesa por decidir (null = el rol no ve Transacciones, donde se deciden)
   ayudaH: number; // 9n-5 · las horas del negocio para responder una ayuda (Configuración · ayuda_negocio_h)
 }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
@@ -167,6 +168,8 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
     { type: "tabs", items: [{ l: E2("Todas", "All"), n: String(total || ""), on: !cola, onClick: () => ir({ cola: null, caso: null }) }, ...visibles.filter((k) => conteo[k]).map((k) => ({ l: qn(k), n: String(conteo[k]), on: cola === k, onClick: () => ir({ cola: k, caso: null }) })),
       // 9w-9b · Colas › Repartidores: los papeles por revisar (su propia pantalla; n = los pendientes de las ciudades del rol).
       ...(papeles !== null ? [{ l: E2("Repartidores · papeles", "Drivers · documents"), n: papeles ? (papeles > 99 ? "99+" : String(papeles)) : undefined, on: false, onClick: () => router.push("/admin/colas/repartidores") }] : []),
+      // C-11a · Solo cuando hay alguna: se decide en Transacciones, arriba de la lista.
+      ...(garantias ? [{ l: E2("Garantías de mesa", "Table guarantees"), n: garantias > 99 ? "99+" : String(garantias), on: false, onClick: () => router.push("/admin/transacciones") }] : []),
       // C-2a · Colas › Cotizaciones y piezas: las cotizaciones de Auto y Hogar y las preguntas por una pieza, para moderar (su propia pantalla).
       { l: E2("Cotizaciones y piezas", "Quotes and parts"), on: false, onClick: () => router.push("/admin/colas/cotizaciones") },
       // E-2 · Colas › Urgencias de Auto: sin persona, vehículo ni lugar (lib/admin-urgencias.ts).

@@ -16,6 +16,8 @@ export const MOTIVO_CX_NEG_L: Record<MotivoCxNeg, Bi> = {
   fuera_zona: { es: "La dirección está fuera de la zona", en: "The address is outside the delivery area" },
   otro: { es: "Otro motivo", en: "Other reason" },
 };
+/* Los que solo tienen sentido con entrega. */
+export const SOLO_ENTREGA_CX: readonly MotivoCxNeg[] = ["sin_reparto", "fuera_zona"];
 /* A-1 · Los motivos con que cancela el EQUIPO de To'Latino (lista cerrada). No van a la tasa del negocio. */
 export const MOTIVOS_CX_EQ = ["negocio_no_puede", "cliente_pidio", "sin_reparto", "error", "otro"] as const;
 export const MOTIVO_CX_EQ_L: Record<(typeof MOTIVOS_CX_EQ)[number], Bi> = {

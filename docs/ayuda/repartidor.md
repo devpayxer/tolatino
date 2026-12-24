@@ -53,7 +53,7 @@ Cuando el pedido ya se recogió, no cambia de repartidor con un toque: alguien l
 | Se cobra en efectivo | Cobra quien lo entrega, y ahí sale en su cuadre. |
 | La propina y el pago por la entrega | Son de quien la termina. Si quieres reconocerle algo al primero, acuérdalo con tu equipo. |
 
-En un pedido de comida el botón todavía no sale en el panel: por ahora se hace en los pedidos del mercado.
+Funciona igual en los pedidos de comida, los encargos con entrega y los del mercado.
 
 ## Si nadie abre
 En un pedido de comida o del mercado de tu negocio, después de tocar **Llegué** sale **Nadie abre**. La pantalla te enseña lo que falta:
@@ -164,7 +164,7 @@ When the order has been picked up, it does not change drivers with one tap: some
 | It is paid in cash | Whoever delivers it collects, and it shows in their cash report. |
 | The tip and the pay for the delivery | They belong to whoever finishes it. If you want to recognize the first driver, agree on it with your team. |
 
-On a food order the button is not in the dashboard yet: for now it works on market orders.
+It works the same for food orders, special orders with delivery and market orders.
 
 ### If no one answers
 On a food or market order from your business, after you tap **I'm here** you see **No one answers**. The screen shows what is missing:

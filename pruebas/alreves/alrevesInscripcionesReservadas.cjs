@@ -24,7 +24,7 @@ const casos = [
   [I, 'guardian_v: TUTOR.v, ', '', 'el tutor sin versión'],
   [L + 'operacion-delicada.ts', 'or negocio_delicado(${o}.business_id)', '', 'sin la lista de la base'],
   [A, "case when not ${OPERACION_DELICADA(\"o\")} then o.details->'group'->>'es' end", "o.details->'group'->>'es'", 'Transacciones dice el grupo'],
-  [X, 'case when not ${OPERACION_DELICADA("o")} then o.customer_note end', 'o.customer_note', 'el archivo del negocio con la nota'],
+  [X, 'case when not ${OPERACION_DELICADA("o")} and ${VE_LA_NOTA("o")} then o.customer_note end', 'case when ${VE_LA_NOTA("o")} then o.customer_note end', 'el archivo del negocio con la nota'],
   [X, 'chat_threads: "conversacion_reservada(chat_threads.business_id)",', '', 'el equipo lee la última línea de la conversación'],
   [X, 'user_insurances: "true",', '', 'el equipo lee el seguro'],
   [M1, 'where h.id = p_hilo), true)', 'where h.id = p_hilo), false)', 'un hilo que no se ve sale entero'],

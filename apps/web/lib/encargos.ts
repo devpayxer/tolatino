@@ -10,6 +10,7 @@ import type { DevCancelar } from "./devolucion-cancelar";
 import { diasEspeciales, rangosDia, type Semana } from "./dias-especiales";
 import { FRANJA_MIN, horaTexto, esFecha, horasDeEntrega, horasDeRecogida, leerCampos, masDias, type CampoEncargo, type CampoLimpio } from "./encargos-comun";
 import { uuidONulo } from "./llave-sql";
+import { PLAZO_HORAS } from "./plazo-negocio";
 import { esSuPersona } from "./su-persona";
 import { CONTROL_OK } from "./visible-publico";
 import { soloLectura } from "./vista-equipo";
@@ -90,12 +91,14 @@ export async function reglasCarrito(c: Q, negocio: string, lineas: LineaEncargo[
 
 /* Un día que el negocio podría hacerlo. horas vacío con lleno = ya no tiene cupo. quedan: null = sin tope. */
 export type DiaEncargo = { fecha: string; horas: string[]; quedan: number | null; lleno: boolean };
-export type Fechas = { ok: true; lead: number; diasMax: number; dias: DiaEncargo[] } | No;
+/* contesta: hasta cuándo contestaría el negocio si se envía ahora (pared, «AAAA-MM-DD HH:MM»), antes de mirar cuándo empieza la preparación. */
+export type Fechas = { ok: true; lead: number; diasMax: number; contesta: string; dias: DiaEncargo[] } | No;
 export async function fechasPosibles(c: Q, negocio: string, lineas: LineaEncargo[], entrega: EntregaPlan | null = null): Promise<Fechas> {
   const r = await reglasCarrito(c, negocio, lineas, entrega);
   if (!r.ok) return r;
   if (!r.hay) return no("Nada de tu pedido es por encargo.", "Nothing in your order is made to order.");
-  return { ok: true, lead: r.lead, diasMax: r.negocio.diasMax, dias: await dias(c, r, null, 0) };
+  const n = r.negocio, contesta = (await c.query<{ h: string }>(`select to_char(${PLAZO_HORAS("$1::text", "$2", "null::timestamptz")} at time zone $3, 'YYYY-MM-DD HH24:MI') as h`, [n.id, Math.min(24, n.responderH), n.tz])).rows[0]!.h;
+  return { ok: true, lead: r.lead, diasMax: n.diasMax, contesta, dias: await dias(c, r, null, 0) };
 }
 async function dias(c: Q, r: Extract<Carrito, { hay: true }>, solo: string | null, gracia: number): Promise<DiaEncargo[]> {
   const n = r.negocio, ent = r.entrega, H = (await c.query<Semana[number]>(`select weekday, open, ranges from business_hours where business_id = $1 and module = ''`, [n.id])).rows;
@@ -111,12 +114,13 @@ async function dias(c: Q, r: Extract<Carrito, { hay: true }>, solo: string | nul
   }
   if (!D.length) return [];
   // El reloj lo pone la base, con la zona de la ciudad del negocio: la hora que ese día no existe (cambio de hora) no sale; la preparación empieza a la misma
-  // hora de pared, `lead` días antes; y tiene que quedar entero el plazo para contestar.
+  // hora de pared, `lead` días antes; y tiene que quedar entero el plazo para contestar (la misma cuenta con la que vence, con el local abierto).
   const V = (await c.query<{ d: string; m: number }>(
-    `select x.d::text as d, x.m from unnest($1::date[], $2::int[]) x(d, m), lateral (select x.d + make_interval(mins => x.m) as loc) l
-      where (l.loc at time zone $3) at time zone $3 = l.loc and (l.loc - make_interval(days => $4::int)) at time zone $3 >= now() + make_interval(mins => $5::int)
+    `with z as materialized (select ${PLAZO_HORAS("$8::text", "$5", "null::timestamptz")} - make_interval(mins => $7::int) as desde)
+     select x.d::text as d, x.m from z, unnest($1::date[], $2::int[]) x(d, m), lateral (select x.d + make_interval(mins => x.m) as loc) l
+      where (l.loc at time zone $3) at time zone $3 = l.loc and (l.loc - make_interval(days => $4::int)) at time zone $3 >= z.desde
         and ($6::int = 0 or ((l.loc + make_interval(mins => $6::int)) at time zone $3) at time zone $3 = l.loc + make_interval(mins => $6::int))
-      order by x.d, x.m`, [D, M, n.tz, r.lead, n.responderH * 60 - gracia, ent ? FRANJA_MIN : 0])).rows;
+      order by x.d, x.m`, [D, M, n.tz, r.lead, Math.min(24, n.responderH), ent ? FRANJA_MIN : 0, gracia, n.id])).rows;
   const por = new Map<string, string[]>();
   for (const v of V) (por.get(v.d) ?? por.set(v.d, []).get(v.d)!).push(horaTexto(v.m));
   const usados = n.cupo == null ? new Map<string, number>() : new Map((await c.query<{ d: string; n: number }>(
@@ -128,15 +132,15 @@ async function dias(c: Q, r: Extract<Carrito, { hay: true }>, solo: string | nul
 }
 
 /* Los momentos de un encargo, en ISO (los calcula la base): para cuándo es; desde cuándo se prepara (la misma hora de pared, `lead` días antes); hasta cuándo
-   se cancela solo (lo mismo); y hasta cuándo contesta el negocio: 24 h, o antes si la preparación empieza antes. listo (P-2b): cuándo tiene que estar hecho; con
+   se cancela solo (lo mismo); y hasta cuándo contesta el negocio: encargo_responder_h con el local abierto (lib/plazo-negocio.ts › PLAZO_HORAS), o antes si la preparación empieza antes. listo (P-2b): cuándo tiene que estar hecho; con
    entrega, el viaje antes de que empiece la franja (el viaje no suma días de anticipación). */
 export type Plazos = { para: string; listo: string; prepFrom: string; cancelUntil: string; respondBy: string };
-export async function plazos(c: Q, x: { tz: string; fecha: string; hora: string; lead: number; responderH: number; viaje?: number }): Promise<Plazos> {
+export async function plazos(c: Q, x: { negocio: string; tz: string; fecha: string; hora: string; lead: number; responderH: number; viaje?: number }): Promise<Plazos> {
   const [h = 0, m = 0] = x.hora.split(":").map(Number);
   const r = (await c.query<{ para: Date; prep: Date; resp: Date }>(
-    `select l.loc at time zone $2 as para, p.prep, least(now() + make_interval(hours => $5::int), p.prep) as resp
+    `select l.loc at time zone $2 as para, p.prep, ${PLAZO_HORAS("$6::text", "$5", "p.prep")} as resp
        from (select $1::date + make_interval(mins => $3::int) as loc) l, lateral (select (l.loc - make_interval(days => $4::int)) at time zone $2 as prep) p`,
-    [x.fecha, x.tz, h * 60 + m, x.lead, Math.min(24, x.responderH)])).rows[0]!;
+    [x.fecha, x.tz, h * 60 + m, x.lead, Math.min(24, x.responderH), x.negocio])).rows[0]!;
   return { para: r.para.toISOString(), listo: new Date(r.para.getTime() - (x.viaje ?? 0) * 60_000).toISOString(), prepFrom: r.prep.toISOString(), cancelUntil: r.prep.toISOString(), respondBy: r.resp.toISOString() };
 }
 
@@ -169,7 +173,7 @@ export async function reservarEncargo(c: PoolClient, x: { negocio: string; userI
   const d = (await dias(c, r, x.fecha, GRACIA_MIN))[0];
   if (d?.lleno) return no("Ese día ya no tiene cupo. Elige otro.", "That day is full. Pick another.", { fecha: true });
   if (!d || !d.horas.includes(x.hora)) return no("Ese día o esa hora ya no se puede. Elige otra.", "That day or time is no longer available. Pick another.", { fecha: true });
-  const p = await plazos(c, { tz: r.negocio.tz, fecha: x.fecha, hora: x.hora, lead: r.lead, responderH: r.negocio.responderH, viaje: ent?.viaje ?? 0 });
+  const p = await plazos(c, { negocio: x.negocio, tz: r.negocio.tz, fecha: x.fecha, hora: x.hora, lead: r.lead, responderH: r.negocio.responderH, viaje: ent?.viaje ?? 0 });
   return { ok: true, plan: { ...p, negocio: x.negocio, modo, fecha: x.fecha, hora: x.hora, lead: r.lead, efectivo: r.negocio.efectivo, campos } };
 }
 /* lineas: los ids de operation_lines, en el mismo orden que las líneas que se reservaron. */

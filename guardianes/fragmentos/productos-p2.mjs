@@ -31,7 +31,7 @@ export function encargoConFecha({ readFileSync, existsSync, falla, sinComent, ul
   // (1) El cobro y los plazos.
   if (!/check \(cobro_pct = 100\)/.test(m)) no(M, "un encargo se cobra completo al aceptar (cobro_pct = 100, cerrado en la base)");
   if (!/new\.prep_from, new\.cancel_until, new\.modo, new\.cobro_pct\) is distinct from/.test(sql("operation_encargos_antes"))) no(M, "la fecha, los plazos y lo que se cobra de un encargo no cambian después de guardarlo");
-  if (!/least\(now\(\) \+ make_interval\(hours => \$5::int\), p\.prep\) as resp/.test(fn("plazos")) || !/Math\.min\(24, x\.responderH\)/.test(fn("plazos"))) no(E, "plazos: el negocio contesta en 24 horas o menos, y antes de que empiece la preparación (la retención de la tarjeta dura pocos días)");
+  if (!/\$\{PLAZO_HORAS\("\$6::text", "\$5", "p\.prep"\)\} as resp/.test(fn("plazos")) || !/Math\.min\(24, x\.responderH\)/.test(fn("plazos"))) no(E, "plazos: el negocio contesta en 24 horas o menos (contadas con el local abierto, plazo-negocio.ts › PLAZO_HORAS), y antes de que empiece la preparación (la retención de la tarjeta dura pocos días)");
 
   // (2) Cancelar y devolver.
   const c = fn("cancelarEncargo"), d = fn("devolverEncargo"), b = fn("barrerEncargosSinDevolver");
@@ -83,7 +83,7 @@ export function encargoConFecha({ readFileSync, existsSync, falla, sinComent, ul
   if (!/const deEncargo = !!p\.encargo \|\| !!\(await c\.query\(`select 1 from item_encargo where business_id = \$1 and enabled and item_id = any/.test(pd) || !/if \(!p\.encargo\) \{ await c\.query\("rollback"\)/.test(pd)) no(PD, "crearPedido: un producto por encargo lo decide la base, y sin fecha no entra (nunca «para hoy»)");
   if (!antes(pd, "await reservarEncargo(c,", "await retenerPedido(") || !antes(pd, "await guardarEncargo(c,", 'await c.query("commit")')) no(PD, "crearPedido: se reserva el día antes de retener la tarjeta y el encargo se guarda en la misma transacción");
   if (!/if \(!conTarjeta && !E\.efectivo\) \{ await c\.query\("rollback"\)/.test(pd)) no(PD, "crearPedido: en efectivo solo si el negocio lo encendió para sus encargos");
-  if (!/const auto = !E && /.test(pd) || !/E\?\.respondBy \?\? null\]/.test(pd) || !/if \(!E\) for \(const \[id, q\] of cuenta\)/.test(pd)) no(PD, "crearPedido: un encargo no se acepta solo, lleva su plazo y no toca el inventario de hoy");
+  if (!/const auto = !E && /.test(pd) || !/E\?\.respondBy \?\? null,/.test(pd) || !/coalesce\(\$33::timestamptz, \(select vence from z\)\)/.test(pd) || !/if \(!E\) for \(const \[id, q\] of cuenta\)/.test(pd)) no(PD, "crearPedido: un encargo no se acepta solo, lleva su plazo y no toca el inventario de hoy");
   const cp = de(ps, "cambiarPaso");
   if (!/stage = '\$\{o\.enc \? "accepted" : "preparing"\}'/.test(cp)) no(PS, "cambiarPaso: un encargo aceptado queda 'accepted'; a la cocina pasa en su día");
   if (!/'listo', clock_timestamp\(\) >= e\.prep_from, 'dia', \(clock_timestamp\(\) at time zone c\.timezone\)::date >= e\.fecha/.test(cp) || !/if \(o\.enc && paso === "listo" && !o\.enc\.listo\) return/.test(cp) || !/if \(o\.enc && paso === "entregado" && !o\.enc\.dia\) return/.test(cp)) no(PS, "cambiarPaso: «Listo» desde que empieza la preparación y «Entregado» desde su día, lo decide el servidor");

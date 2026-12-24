@@ -14,7 +14,7 @@ const casos = [
   [G, M, 'check (cobro_pct = 100)', 'check (cobro_pct between 1 and 100)'],
   [G, M, 'new.modo, new.cobro_pct) is distinct from', 'new.modo) is distinct from'],
   [G, E, 'Math.min(24, x.responderH)', 'x.responderH'],
-  [G, E, 'least(now() + make_interval(hours => $5::int), p.prep) as resp', 'now() + make_interval(hours => $5::int) as resp'],
+  [G, E, '${PLAZO_HORAS("$6::text", "$5", "p.prep")} as resp', '${PLAZO_HORAS("$6::text", "$5", "null::timestamptz")} as resp'],
   // Cancelar: sin candado, el de otro, sin mirar el plazo, fuera de la transacción, otra llave, sin releer; el barrido repite, toca otros pedidos o no corre.
   [G, E, 'where e.operation_id = o.id) for update of o`', 'where e.operation_id = o.id)`'],
   [G, E, 'o.user_id = $2::uuid and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update', '$2::uuid is not null and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update'],

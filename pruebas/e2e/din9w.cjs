@@ -128,14 +128,14 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
     sql(`insert into business_members (business_id, user_id, kind, display_name) values ('${BO}', '${OTRO.id}', 'owner', 'Otro')`);
     const po = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); po.on('pageerror', (e) => err.push(e.message));
     await entrarComo(po, OTRO.tel); await po.goto(B + `/panel/${BO}/hoy`);
-    const ro = await accion(po, 'pedidoPaso', [BF, P3.num, 'rechazar']);
+    const ro = await accion(po, 'pedidoPaso', [BF, P3.num, 'rechazar', 'agotado']);
     ok(ro.j?.ok === false, `otro dueño: pedidoPaso de un negocio que no es suyo → ok:false (${JSON.stringify(ro.j?.mensaje ?? ro.st)})`);
-    const ro2 = await accion(po, 'pedidoPaso', [BO, P3.num, 'rechazar']);
+    const ro2 = await accion(po, 'pedidoPaso', [BO, P3.num, 'rechazar', 'agotado']);
     ok(ro2.j?.ok === false, `otro dueño: con su propio negocio y un pedido ajeno → ok:false (${JSON.stringify(ro2.j?.mensaje ?? ro2.st)})`);
     await po.context().close();
     const pc = await (await telefono(b)).newPage(); pc.on('pageerror', (e) => err.push(e.message));
     await entrarComo(pc, P3.tel); await pc.goto(B + `/pedido/${P3.num}`);
-    const rc = await accion(pc, 'pedidoPaso', [BF, P3.num, 'rechazar'], `/panel/${BF}/hoy`);
+    const rc = await accion(pc, 'pedidoPaso', [BF, P3.num, 'rechazar', 'agotado'], `/panel/${BF}/hoy`);
     ok(rc.j?.ok === false, `el cliente: pedidoPaso de su propio pedido → ok:false (${JSON.stringify(rc.j?.mensaje ?? rc.st)})`);
     await pc.context().close();
     ok(sql(`select status from operations where number = '${P3.num}'`) === 'pending' && pago(P3.num) === 'held|0' && aviso(P3.num, 'ord_no') === ''

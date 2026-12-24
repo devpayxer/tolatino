@@ -126,8 +126,13 @@ let bandera = null, propios = [];
     ok(!(await G.garantiasPorDecidir({ id: eq, cities: ['atw'] })).some((x) => x.num === s9) && !(await G.decidirGarantia({ id: eq, cities: ['atw'] }, s9, 'cobrar', aud)).ok, 'quien no lleva esa ciudad ni la ve ni la decide');
     ok(!(await G.decidirGarantia({ id: u, cities: [] }, s9, 'soltar', aud)).ok, 'nadie decide sobre la suya');
     ok((await G.decidirGarantia(s, s9, 'cobrar', async (_c, x) => { visto9 = x; })).st === 'charged' && visto9.op === (await g(s9)).op && (await g(s9)).status === 'charged' && !(await G.decidirGarantia(s, s9, 'soltar', aud)).ok, 'el equipo decide cobrar: sale en el momento, una vez');
-    const s10 = await noshow(pm.ok); await R.rsvCliente(u, s10, 'sifuimos'); const m10 = (await g(s10)).status;
+    const s10 = await noshow(pm.ok); await R.rsvCliente(u, s10, 'sifuimos'); const m10 = (await g(s10)).status, k10 = `mesa:${(await g(s10)).op}`;
+    const vieja = (dias) => crudo((k) => k.query(`update reservation_guarantees set status_at = now() - make_interval(days => $2) where 'mesa:' || operation_id = $1`, [k10, dias])), al = () => q1(`select count(*)::int as n, max(a.detail->>'es') as t, max((select x.action from money_alert_notes x where x.alert_id = a.id order by x.at desc, x.id desc limit 1)) as nota from money_alerts a where a.kind = 'mesa_disputa' and a.subject_id = $1`, [k10]);
+    await vieja(4); await G.barrerGarantias(); ok((await al()).n === 0, 'a los 4 días sin decidir, todavía no molesta al equipo');
+    await vieja(5); await G.barrerGarantias(); await G.barrerGarantias(); const a10 = await al(); ok(a10.n === 1 && a10.t.includes(s10) && a10.t.includes('en 2 días se suelta') && a10.nota === null && (await g(s10)).status === 'disputed', `a los 5, una sola alerta y sigue por decidir (${a10.t})`);
+    ok((await G.garantiasPorDecidirN({ id: eq, cities: [], puede: () => true })) >= 1 && (await G.garantiasPorDecidirN({ id: eq, cities: ['atw'], puede: () => true })) === 0 && (await G.garantiasPorDecidirN({ id: eq, cities: [], puede: () => false })) === null, 'Colas las cuenta por ciudad y solo a quien ve Transacciones');
     ok(m10 === 'disputed' && (await G.decidirGarantia(s, s10, 'soltar', aud)).ok && (await g(s10)).status === 'released' && (await pagos(s10)).length === 0, '«Sí fuimos» también lo detiene; el equipo lo suelta sin cargo');
+    await G.barrerGarantias(); ok((await al()).nota === 'resuelta_sola', 'decidida, la alerta se cierra sola');
 
     console.log(' · lo que se suelta a favor del cliente');
     const s11 = await noshow(pm.ok); await vence(s11); await db.query(`update feature_flags set enabled = false where key = 'mesa_garantia'`); await G.seguirNumero(s11); await db.query(`update feature_flags set enabled = true where key = 'mesa_garantia'`);

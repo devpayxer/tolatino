@@ -61,7 +61,7 @@ export function inscripcionesReservadas({ readFileSync, existsSync, falla, sinCo
   pide(a, A, `case when not ${D} then o.details->'item'->>'es' end`, "Transacciones no dice qué se fue a ver en una visita delicada");
   if (!tramo("export async function inscDetalle(", "export const etiquetaInsc").includes("let nota = soloLectura() ? null : (await db().query")) falla(G, I, 0, "la nota de una inscripción no se abre en la vista del equipo");
   const x = una(sinComent(X));
-  pide(x, X, `case when not ${D} then o.customer_note end as nota_del_cliente`, "el archivo del negocio no lleva la nota de una operación delicada");
+  pide(x, X, `case when not ${D} and ${'${VE_LA_NOTA("o")}'} then o.customer_note end as nota_del_cliente`, "el archivo del negocio no lleva la nota de una operación delicada");
   pide(x, X, 'if (f.__delicada__ === true && QUE_PIDIO.has(k)) { o[k] = null; continue; }', "el archivo que arma el equipo deja vacío qué se pidió en lo delicado");
   pide(x, X, 'new Set(["details", "customer_note", "customer_answers", "last_text", "context", "body", "facts", "answers", "insurer", "plan", "member_last4"])', "lo que el equipo no lee: qué se pidió, lo que se habló, los hechos de la reseña y el seguro");
   for (const t of ['operations: OPERACION_DELICADA("operations"),', 'chat_threads: "conversacion_reservada(chat_threads.business_id)",', 'chat_messages: "hilo_reservado(chat_messages.thread_id)",', 'reviews: "conversacion_reservada(reviews.business_id)",', 'user_insurances: "true",'])

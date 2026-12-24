@@ -23,11 +23,11 @@ const alerta = async (n, pre = 'listo') => (await q1(`select (select x.action fr
 const mueve = async (n, f) => { const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await f(c, (await c.query('select id from operations where number = $1', [n])).rows[0].id); await c.query('commit'); } finally { c.release(); } };
 // El pedido era para hace `min` minutos (los avisos ya mandados se corren igual).
 const era = (n, min) => mueve(n, async (c, id) => {
-  await c.query(`update operations set ready_at = now() - make_interval(mins => $2::int), scheduled_at = case when exists (select 1 from operation_encargos e where e.operation_id = operations.id) then now() - make_interval(mins => $2::int) else scheduled_at end where id = $1`, [id, min]);
+  await c.query(`update operations set ready_at = now() - make_interval(mins => $2::int), promised_at = now() - make_interval(mins => $2::int), scheduled_at = case when exists (select 1 from operation_encargos e where e.operation_id = operations.id) then now() - make_interval(mins => $2::int) else scheduled_at end where id = $1`, [id, min]);
   await c.query(`update operation_encargos set fecha = (now() at time zone '${TZ}')::date, prep_from = now() - interval '2 days', cancel_until = now() - interval '2 days' where operation_id = $1`, [id]); });
 const avisado = (n, min) => mueve(n, (c, id) => c.query(`update operation_delays set warned_at = now() - make_interval(mins => $2::int) where operation_id = $1`, [id, min]));
 const otraFue = (n, min) => mueve(n, (c, id) => c.query(`update operation_delays set new_at = now() - make_interval(mins => $2::int), proposed_at = now() - make_interval(mins => $2::int + 60) where operation_id = $1`, [id, min]));
-const listoHace = (n, min) => mueve(n, async (c, id) => { await c.query(`update operation_events set at = now() - make_interval(mins => $2::int) where operation_id = $1 and kind = 'ready'`, [id, min]); await c.query(`update operations set ready_at = least(ready_at, now() - make_interval(mins => $2::int)), scheduled_at = least(scheduled_at, now() - make_interval(mins => $2::int)) where id = $1`, [id, min]); });
+const listoHace = (n, min) => mueve(n, async (c, id) => { await c.query(`update operation_events set at = now() - make_interval(mins => $2::int) where operation_id = $1 and kind = 'ready'`, [id, min]); await c.query(`update operations set ready_at = least(ready_at, now() - make_interval(mins => $2::int)), promised_at = least(promised_at, now() - make_interval(mins => $2::int)), scheduled_at = least(scheduled_at, now() - make_interval(mins => $2::int)) where id = $1`, [id, min]); });
 const recordado = (n, min) => mueve(n, (c, id) => c.query(`insert into notif_once (key, at) values ('ord_sin_recoger:' || $1::text, now() - make_interval(mins => $2::int)) on conflict (key) do update set at = excluded.at`, [id, min]));
 // Hasta cuándo se le guarda: dentro de `min` minutos (negativo: ya pasó).
 const guarda = (n, min) => mueve(n, (c, id) => c.query(`update operation_delays set hold_until = now() + make_interval(mins => $2::int) where operation_id = $1`, [id, min]));
@@ -56,6 +56,7 @@ const barre = async () => { try { await T.barrerPedidosTarde(); return true; } c
     const TAX = (await q1(`select tasa_articulo($1::bigint, 'hzl')::float as t`, [POLLO])).t;
     const pide = async (o = {}) => { // o: envio, efectivo, enc, sinAceptar
       const ef = !!o.efectivo, k = MC.cargosDe(RC, 2000, !ef), envio = o.envio ? 400 : 0, tax = Math.round(2000 * TAX / 100);
+      await q(`update operations set sent_at = sent_at - interval '1 day' where user_id = $1::uuid and kind = 'order' and sent_at > now() - interval '1 day'`, [U]); // el tope de 24 horas lo prueba c4a-plazo
       const r = await PEDIR.crearPedido(U, { negocio: B, lineas: [{ item: o.enc ? PASTEL : POLLO, ch: {}, q: 1 }], cuando: 'asap', clave: crypto.randomUUID(), modo: o.envio ? 'delivery' : 'pickup', ...(o.envio ? { direccion: CASA } : {}),
         pago: ef ? { tipo: 'efectivo' } : { tipo: 'tarjeta', pm: 'pm_sim_visa_4242' }, regla: RC.regla, visto: { envio, propina: 0, total: 2000 + tax + envio + k.servicio + k.pequeno }, ...(o.enc ? { encargo: o.enc } : {}) }, 'pruebas');
       if (!r.ok) throw new Error(`no entró: ${r.msg.es}`);
@@ -199,7 +200,16 @@ const barre = async () => { try { await T.barrerPedidosTarde(); return true; } c
 
     console.log('7 · Nadie contestó un pedido que se paga en el local');
     n = await pide({ efectivo: true, sinAceptar: true }); await mueve(n, (c, id) => c.query(`update operations set respond_by = now() - interval '1 minute' where id = $1`, [id])); await PED.vencer({ numero: n }); await PED.vencer({ numero: n });
-    a = await avisos(n, 'ord_sin_respuesta'); ok((await est(n)).status === 'expired' && a.length === 1, `se le dice, una vez: «${a[0]?.body}»`, a);
+    a = await avisos(n, 'ord_exp'); ok((await est(n)).status === 'expired' && a.length === 1, `se le dice, una vez: «${a[0]?.body}»`, a);
+
+    console.log('8 · Sin punto en el mapa: el negocio o la casa de quien pide');
+    const suelto = async () => PEDIR.crearPedido(U, { negocio: B, lineas: [{ item: POLLO, ch: {}, q: 1 }], cuando: 'asap', clave: crypto.randomUUID(), modo: 'delivery', direccion: CASA, pago: { tipo: 'tarjeta', pm: 'pm_sim_visa_4242' }, regla: RC.regla, visto: { envio: 400, propina: 0, total: 1 } }, 'pruebas');
+    const retenidos = async () => (await q1('select (select count(*) from sim_intents)::int as s, (select count(*) from operations where user_id = $1::uuid)::int as o', [U])), r0 = await retenidos();
+    await q(`update businesses set geo = null where id = $1`, [B]); let sp = await suelto(), mf = await PEDIR.menuPublico(B, 'es', U);
+    ok(!sp.ok && sp.msg.es === 'Este negocio todavía no puede entregar a domicilio.' && sp.msg.en === "This business can't deliver yet.", 'el negocio sin punto y la casa bien ubicada: lo dice del negocio, no de su dirección', sp);
+    ok(!!mf && !mf.estado.modes.includes('delivery') && mf.estado.modes.includes('pickup') && !mf.estado.dlv, 'y ni la página ni Pagar ofrecen la entrega; recoger sigue', mf?.estado?.modes);
+    await q(`update businesses set geo = st_geogfromtext('POINT(-75.9746 40.9584)') where id = $1`, [B]); await q(`update user_addresses set geo = null where id = $1::uuid`, [CASA]); sp = await suelto();
+    ok(!sp.ok && /^No encontramos tu dirección en el mapa/.test(sp.msg.es), 'al revés, la casa sin punto: ahí sí se le pide revisar su dirección', sp); ok(JSON.stringify(await retenidos()) === JSON.stringify(r0), 'en ninguno se retuvo ni se guardó nada');
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
   finally { await db.query(`update businesses set status = 'suspended' where id = any($1::text[])`, [[B, B2]]).catch(() => undefined); await db.end().catch(() => undefined); }
   console.log(`\n${fallas ? '✗' : '✓'} c6-tarde-base: ${checks - fallas}/${checks}`);

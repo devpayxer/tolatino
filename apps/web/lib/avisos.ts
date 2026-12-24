@@ -245,8 +245,8 @@ export async function avisoParte(numero: string, tpl: string, f: () => Promise<b
 }
 
 /* Atajos por evento: leen lo necesario del pedido, la mesa, la solicitud o la ayuda. */
-export async function avisarPedido(numero: string, tpl: "ord_ok" | "ord_no" | "ord_ready" | "ord_way" | "ord_cambio") {
-  if (tpl !== "ord_cambio" && await (await import("./encargos-ciclo")).avisarPasoEncargo(numero, tpl)) return; // P-2 · un encargo lleva su propio aviso, con la fecha
+export async function avisarPedido(numero: string, tpl: "ord_ok" | "ord_no" | "ord_exp" | "ord_ready" | "ord_way" | "ord_cambio") {
+  if (tpl !== "ord_cambio" && tpl !== "ord_exp" && await (await import("./encargos-ciclo")).avisarPasoEncargo(numero, tpl)) return; // P-2 · un encargo lleva su propio aviso, con la fecha
   const o = (await db().query<{ uid: string; negocio: string; hora: string; plazo: string | null; cx: { m: string; t: string | null } | null }>(
     `select o.user_id::text as uid, b.name as negocio, o.details->'cxNeg' as cx, to_char(coalesce(case when $2 then o.respond_by else o.ready_at end, now()) at time zone c.timezone, 'FMHH12:MI AM') as hora,
             case when $2 and (o.respond_by at time zone c.timezone)::date > (now() at time zone c.timezone)::date then to_char(o.respond_by at time zone c.timezone, 'YYYY-MM-DD HH24:MI') end as plazo
@@ -257,7 +257,7 @@ export async function avisarPedido(numero: string, tpl: "ord_ok" | "ord_no" | "o
   // 25 nov (restos de la clase) · Se lee el estado del cobro (no solo «¿hay retención?»): si la consulta falla, un texto que no afirma nada del dinero (antes caía
   // en «No se te cobró nada»); soltada, «no se te cobró nada» con lo que se soltó; cobrado o devuelto (no debería pasar en un pedido que no se aceptó), lo neutro.
   let dinero: Vars[string] = "";
-  if (tpl === "ord_no") {
+  if (tpl === "ord_no" || tpl === "ord_exp") {
     const q = await qAcceso<{ st: string; amt: number }>({ sistema: "avisos" }, `select p.status as st, coalesce(nullif(p.held_cents, 0), p.amount_cents) as amt from payments p join operations o on o.id = p.operation_id where o.number = $1 and o.kind = 'order' and p.kind in ('full', 'deposit') order by (p.status = 'held') desc, p.id desc limit 1`, [numero]).then((r) => r.rows, () => null);
     const h = q?.[0], dc = await import("./devolucion-cancelar"), neutro = { es: " Mira en tu pedido lo que pasó con tu pago.", en: " Check your order to see what happened with your payment." };
     dinero = !q ? neutro : !h || h.st === "failed" ? { es: " No se te cobró nada.", en: " You were not charged." } : h.st === "held" ? dc.sinSoltarCliente(h.amt)
@@ -266,7 +266,8 @@ export async function avisarPedido(numero: string, tpl: "ord_ok" | "ord_no" | "o
   }
   // C-6 · El plazo de un cambio: la hora de hoy o, en un encargo, el día y la hora.
   if (tpl === "ord_cambio") return void (await avisar(o.uid, tpl, { negocio: o.negocio, num: numero, hora: o.plazo ? (await import("./encargos-comun")).momentoTexto(o.plazo) : { es: `las ${o.hora}`, en: o.hora } }, { href: `/pedido/${numero}`, ref: ["order", numero] }));
-  await avisar(o.uid, tpl, { negocio: o.negocio, num: numero, hora: o.hora, dinero }, { href: `/pedido/${numero}`, ref: ["order", numero] });
+  const num = tpl === "ord_exp" ? (await import("./pedido-tarde-comun")).verNumero(numero) : numero; // las plantillas nuevas traen el número sin «#»
+  await avisar(o.uid, tpl, { negocio: o.negocio, num, hora: o.hora, dinero }, { href: `/pedido/${numero}`, ref: ["order", numero] });
 }
 /* 9l · «Tu pedido llegó» (L272): solo un pedido con entrega (stage delivered), una vez. Lo llaman el negocio (Hoy) y el repartidor al entregar.
    9n · También el envío del mercado que entrega el repartidor (merc_entregado, con su número M-… y su pantalla). */

@@ -8,6 +8,7 @@ import { qAcceso } from "@/lib/acceso-db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { cambiarPaso, guardarSeguimiento, type Paso } from "@/lib/pedidos";
 import { responderAyuda } from "@/lib/ayuda";
+import { pedirMinutos } from "@/lib/pedido-minutos";
 import type { Res } from "./acciones";
 import { centavosEnteros, MONTO_MAL, motivoDinero, MOTIVO_DEVOLUCION_MAX, usd } from "@/lib/dinero-comun";
 import type { DevCancelar, DevCuenta, SoltadaVista } from "@/lib/devolucion-cancelar";
@@ -34,7 +35,7 @@ async function auditar(c: PoolClient, a: Acceso, action: string, before: unknown
     [a.yo.id, action, a.negocio.id, a.negocio.city_id, JSON.stringify(before ?? null), JSON.stringify(after ?? null)]);
 }
 
-/* Aceptar · Rechazar · Listo para recoger · Entregado. */
+/* Aceptar · Rechazar (con su motivo) · Listo para recoger · Entregado. */
 export async function pedidoPaso(id: string, numero: string, paso: Paso, conPeticion = false, porQue?: { m: string; t: string } | null): Promise<Res & { soltada?: SoltadaVista; cobro?: "cobrado" | "pendiente" | "efectivo" }> {
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
@@ -56,6 +57,15 @@ export async function pedidoPaso(id: string, numero: string, paso: Paso, conPeti
   if (r.cobro) return { ok: true, cobro: r.cobro };
   const r2 = (r.soltada ? { ok: true, soltada: r.soltada } : { ok: true }) satisfies Res & { soltada?: SoltadaVista };
   return r2;
+}
+
+/* C-4a (K1) · «Más minutos» en un pedido aceptado y no listo, de Comida (#) o Mercados (M-). lib/pedido-minutos.ts lo decide y avisa al cliente. */
+export async function pedidoMinutos(id: string, numero: string, min: number): Promise<Res & { hora?: string; extra?: number }> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  const r = await pedirMinutos({ negocio: a.negocio.id, numero: String(numero ?? ""), min: Number(min), actorId: a.yo.id },
+    (c) => auditar(c, a, "pedido.mas_minutos", { pedido: String(numero) }, { pedido: String(numero), minutos: `+${Number(min)}` }));
+  return r.ok ? { ok: true, hora: r.hora, extra: r.extra } : { ok: false, mensaje: r.msg };
 }
 
 /* C-6 · «Proponer un cambio» a un pedido con petición de alergia: el cliente lo ve en su pedido y lo aprueba o lo cancela sin que se le cobre. La auditoría no lleva el texto. */
@@ -188,32 +198,38 @@ export async function pedidosAjustes(id: string, p: { prep: number; sched: boole
 }
 
 /* Entrega (DASH-ENTREGA): cómo entregas, zona y costo, tiempos y quién lleva. Pide el permiso «Entrega» (dlv). */
-export type EntregaIn = { delivery: boolean; pickup: boolean; pkNote: string; zone: number; fee: number; free: number; min: number; travel: number; dEnd: number; who: "team" | "external"; ext: string | null };
-const ZONAS = [1, 3, 5, 10], ENVIOS = [0, 200, 300, 400, 500], GRATIS = [0, 2500, 4000, 6000], MINIMOS = [0, 1000, 1500, 2000, 2500], CAMINO = [10, 15, 20], ULTIMO = [0, 30, 60];
+export type EntregaIn = { delivery: boolean; pickup: boolean; pkNote: string; zone: number; fee: number; free: number; min: number; travel: number; dEnd: number; who: "team" | "external"; ext: string | null; autoMax?: number };
+/* C-4a (regla 13) · Lo que cobra por llevarlo: cualquier valor de $0 a $15 en centavos enteros. */
+const ENVIO_MAX = 1500, AUTO_MAX = { min: 100, max: 1_000_000 };
+const ZONAS = [1, 3, 5, 10], GRATIS = [0, 2500, 4000, 6000], MINIMOS = [0, 1000, 1500, 2000, 2500], CAMINO = [10, 15, 20], ULTIMO = [0, 30, 60];
 export async function entregaAjustes(id: string, p: EntregaIn): Promise<Res> {
   const a = await entrar(id, "dlv");
   if (!a) return SIN_ACCESO;
   if (!p?.delivery && !p?.pickup) return no("Para guardar falta: una forma de entrega.", "To save, add: a delivery method.");
   const n = (v: unknown, ok: number[]) => ok.includes(Number(v));
-  if (!n(p.zone, ZONAS) || !n(p.fee, ENVIOS) || !n(p.free, GRATIS) || !n(p.min, MINIMOS) || !n(p.travel, CAMINO) || !n(p.dEnd, ULTIMO) || !["team", "external"].includes(p.who))
+  if (!n(p.zone, ZONAS) || !n(p.free, GRATIS) || !n(p.min, MINIMOS) || !n(p.travel, CAMINO) || !n(p.dEnd, ULTIMO) || !["team", "external"].includes(p.who))
     return no("Revisa la zona, el costo y los tiempos.", "Check the area, fee and times.");
+  // Lo que ya estaba guardado (de antes, o puesto por el equipo) se puede volver a guardar aunque pase de $15.
+  const ya = (await qAcceso<{ fee: number }>({ negocio: a.negocio.id }, `select fee_cents as fee from delivery_settings where business_id = $1`, [a.negocio.id])).rows[0]?.fee;
+  if (!(Number.isSafeInteger(p.fee) && p.fee >= 0 && (p.fee <= ENVIO_MAX || p.fee === ya))) return no("Lo que cobras por llevarlo va de $0 a $15.", "Your delivery fee goes from $0 to $15.");
+  if (p.autoMax !== undefined && !(Number.isSafeInteger(p.autoMax) && p.autoMax >= AUTO_MAX.min && p.autoMax <= AUTO_MAX.max)) return no("El monto para decidir tú va de $1 a $10,000.", "The amount to decide yourself goes from $1 to $10,000.");
   const ext = p.who === "external" && ["doordash", "uber_eats", "other"].includes(String(p.ext)) ? String(p.ext) : null;
   if (p.who === "external" && !ext) return no("Elige cuál app externa lleva tus pedidos.", "Pick which external app delivers your orders.");
   const nota = String(p.pkNote ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
   const usdN = (c: unknown) => (Number(c) ? usd(Number(c)) : "—");
   const L = (x: Record<string, unknown> | null) => x && { pickup: x.pickup ? "Sí" : "No", delivery: x.delivery ? "Sí" : "No", zona: `${x.zone_mi} mi`, envio: usdN(x.fee_cents), gratis_desde: usdN(x.free_over_cents),
-    minimo: usdN(x.min_order_cents), camino: `${x.travel_min} min`, quien: x.who === "external" ? `App externa (${x.external_app})` : "Mi equipo", nota: x.nota ?? "" };
+    minimo: usdN(x.min_order_cents), camino: `${x.travel_min} min`, quien: x.who === "external" ? `App externa (${x.external_app})` : "Mi equipo", decide_desde: usdN(x.auto_max_cents), nota: x.nota ?? "" };
   await tx(async (c) => {
     const antes = (await c.query<Record<string, unknown>>(
-      `select pickup, delivery, zone_mi, fee_cents, free_over_cents, min_order_cents, travel_min, last_delivery_min, who, external_app, pickup_note->>'es' as nota from delivery_settings where business_id = $1`, [a.negocio.id])).rows[0] ?? null;
+      `select pickup, delivery, zone_mi, fee_cents, free_over_cents, min_order_cents, travel_min, last_delivery_min, who, external_app, auto_max_cents, pickup_note->>'es' as nota from delivery_settings where business_id = $1`, [a.negocio.id])).rows[0] ?? null;
     await c.query(
-      `insert into delivery_settings (business_id, pickup, delivery, pickup_note, zone_mi, fee_cents, free_over_cents, min_order_cents, travel_min, last_delivery_min, who, external_app)
-       values ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12)
+      `insert into delivery_settings (business_id, pickup, delivery, pickup_note, zone_mi, fee_cents, free_over_cents, min_order_cents, travel_min, last_delivery_min, who, external_app, auto_max_cents)
+       values ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12, coalesce($13::int, 15000))
        on conflict (business_id) do update set pickup = $2, delivery = $3, pickup_note = $4::jsonb, zone_mi = $5, fee_cents = $6, free_over_cents = $7, min_order_cents = $8,
-         travel_min = $9, last_delivery_min = $10, who = $11, external_app = $12,
+         travel_min = $9, last_delivery_min = $10, who = $11, external_app = $12, auto_max_cents = coalesce($13::int, delivery_settings.auto_max_cents),
          pay_cash_delivery = case when $11 = 'external' then false else delivery_settings.pay_cash_delivery end, updated_at = now()`,
-      [a.negocio.id, !!p.pickup, !!p.delivery, nota ? JSON.stringify({ es: nota, en: nota }) : null, Number(p.zone), Number(p.fee), Number(p.free), Number(p.min), Number(p.travel), Number(p.dEnd), p.who, ext]);
-    await auditar(c, a, "entrega.ajustes", L(antes), L({ pickup: p.pickup, delivery: p.delivery, zone_mi: p.zone, fee_cents: p.fee, free_over_cents: p.free, min_order_cents: p.min, travel_min: p.travel, who: p.who, external_app: ext, nota }));
+      [a.negocio.id, !!p.pickup, !!p.delivery, nota ? JSON.stringify({ es: nota, en: nota }) : null, Number(p.zone), Number(p.fee), Number(p.free), Number(p.min), Number(p.travel), Number(p.dEnd), p.who, ext, p.autoMax ?? null]);
+    await auditar(c, a, "entrega.ajustes", L(antes), L({ pickup: p.pickup, delivery: p.delivery, zone_mi: p.zone, fee_cents: p.fee, free_over_cents: p.free, min_order_cents: p.min, travel_min: p.travel, who: p.who, external_app: ext, auto_max_cents: p.autoMax ?? antes?.auto_max_cents ?? 15000, nota }));
   });
   return { ok: true };
 }

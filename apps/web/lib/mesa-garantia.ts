@@ -26,7 +26,7 @@ const YA = () => no("Eso ya cambió. Actualiza la pantalla.", "That already chan
 export const GARANTIA_TOPE = 2500;
 export const RESPONDE_H = 48;
 /* Lo que quedó a medias se suelta a favor del cliente: una mesa que nadie marcó, un cargo que no se pudo cobrar y una respuesta que el equipo no decidió. */
-export const SUELTA = { sinMarcarH: 48, sinCobrarDias: 7, sinDecidirDias: 7 } as const;
+export const SUELTA = { sinMarcarH: 48, sinCobrarDias: 7, sinDecidirDias: 7, avisaEquipoDias: 5 } as const; // avisaEquipoDias: sin decidir, el equipo recibe la alerta antes de que se suelte sola
 
 /* ── Antes de reservar ── */
 export type AjustesGarantia = { on: boolean; monto: number; desde: number };
@@ -136,6 +136,11 @@ export async function garantiasPorDecidir(s: Staff): Promise<GarantiaPorDecidir[
             to_char(o.scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as mesa, zona_ciudad(o.city_id) as tz, o.details->>'garantiaNota' as nota, (cuenta_que_queda($2::uuid) = cuenta_que_queda(g.user_id)) as suya, es_su_negocio($2::uuid, array[g.business_id]) as "suNeg"
        from reservation_guarantees g join operations o on o.id = g.operation_id join businesses b on b.id = g.business_id join users u on u.id = g.user_id
       where g.status = 'disputed' and (cardinality($1::text[]) = 0 or o.city_id = any($1::text[])) order by g.status_at, g.operation_id limit 30`, [s.cities, s.id])).rows;
+}
+/* Cuántas esperan en las ciudades del rol (Colas › «Garantías de mesa»); null: el rol no ve Transacciones, que es donde se deciden. */
+export async function garantiasPorDecidirN(s: Staff): Promise<number | null> {
+  if (!s.puede("tx", "ver")) return null;
+  return (await db().query<{ n: number }>(`select count(*)::int as n from reservation_guarantees g join operations o on o.id = g.operation_id where g.status = 'disputed' and (cardinality($1::text[]) = 0 or o.city_id = any($1::text[]))`, [s.cities])).rows[0]!.n;
 }
 export async function decidirGarantia(s: Staff, numero: string, que: "cobrar" | "soltar", alGuardar: AlGuardar<{ op: string; ciudad: string | null }>): Promise<{ ok: true; st: EstadoG } | { ok: false; msg: Msg }> {
   if (!/^R-\d{1,10}$/.test(numero)) return YA();
@@ -280,6 +285,27 @@ const PENDIENTES = {
   cobros: `select g.operation_id::text as op from reservation_guarantees g where g.status = 'due' and g.due_at <= now() and g.notice_owed is null and not (g.operation_id = any($1::bigint[])) order by g.status_at, g.operation_id limit 50`,
   devoluciones: `select g.operation_id::text as op from reservation_guarantees g where g.status = 'owed_back' and not (g.operation_id = any($1::bigint[])) order by g.status_at, g.operation_id limit 50`,
   cortados: `select g.operation_id::text as op from reservation_guarantees g where g.status = 'charging' and g.status_at < now() - interval '2 minutes' and not (g.operation_id = any($1::bigint[])) order by g.status_at, g.operation_id limit 50` };
+/* Una disputa que nadie decide: a los 5 días, UNA alerta al equipo de dinero; decidida o soltada, se cierra sola. */
+async function alertasDeDisputa(B: import("./barrido-uno").Fallos): Promise<number> {
+  const U = await import("./barrido-uno"), D = await import("./dinero-alertas");
+  let n = 0;
+  await U.porTandas(B, 50, async (vistos) => (await db().query<{ op: string; num: string; biz: string; negocio: string; ciudad: string; monto: number; dias: number }>(
+    `select g.operation_id::text as op, o.number as num, g.business_id as biz, b.name as negocio, o.city_id as ciudad, g.amount_cents as monto, greatest(1, ceil(extract(epoch from g.status_at + make_interval(days => $2::int) - now()) / 86400))::int as dias
+       from reservation_guarantees g join operations o on o.id = g.operation_id join businesses b on b.id = g.business_id
+      where g.status = 'disputed' and g.status_at <= now() - make_interval(days => $3::int) and not (g.operation_id = any($1::bigint[]))
+        and not exists (select 1 from money_alerts a where a.kind = 'mesa_disputa' and a.subject_id = 'mesa:' || g.operation_id)
+      order by g.status_at, g.operation_id limit 50`, [vistos, SUELTA.sinDecidirDias, SUELTA.avisaEquipoDias])).rows, (x) => `disputa ${x.op}`, async (x) => {
+    if (await D.alertar("mesa_disputa", `mesa:${x.op}`, { monto: x.monto, negocio: x.biz, ciudad: x.ciudad, detalle: {
+      es: `Reservación ${x.num} de ${x.negocio}: el cliente no está de acuerdo con la garantía de ${money(x.monto)}. Decide en Transacciones; si nadie decide, en ${x.dias === 1 ? "1 día" : `${x.dias} días`} se suelta sin cargo.`,
+      en: `Reservation ${x.num} at ${x.negocio}: the customer disagrees with the ${money(x.monto)} guarantee. Decide in Transactions; if no one decides, it is released with no charge in ${x.dias === 1 ? "1 day" : `${x.dias} days`}.` } })) n++;
+  }, { clave: (x) => x.op });
+  await U.porTandas(B, 50, async (vistos) => (await db().query<{ s: string }>(
+    `select a.subject_id as s from money_alerts a where a.kind = 'mesa_disputa' and not (a.subject_id = any($1::text[]))
+        and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta', 'resuelta_sola', 'resuelta_a_mano')
+        and exists (select 1 from reservation_guarantees g where g.operation_id = entero_o_nulo(substr(a.subject_id, 6)) and g.status <> 'disputed') order by a.id limit 50`, [vistos])).rows, (x) => `alerta ${x.s}`,
+  async (x) => { await D.cerrarAlertaSola("mesa_disputa", x.s, { es: "Cerrada sola: la garantía ya se decidió o se soltó.", en: "Closed by itself: the guarantee was decided or released." }); }, { clave: (x) => x.s });
+  return n;
+}
 /* ── El barrido ── Cada una por su cuenta: una que falla no para a las demás. */
 export async function barrerGarantias(): Promise<number> {
   const U = await import("./barrido-uno"), B = new U.Fallos("garantiasMesa");
@@ -302,6 +328,7 @@ export async function barrerGarantias(): Promise<number> {
   await U.porTandas(B, 50, lista("devoluciones"), (x) => `devolucion ${x.op}`, async (x) => { await seguir(x.op); n++; }, { clave: (x) => x.op });
   // Una intención que ya terminó en «no» y cuyo paso se cortó; las que siguen en camino las termina barrerCobrosFuera.
   await U.porTandas(B, 50, lista("cortados"), (x) => `cierre ${x.op}`, async (x) => { await cerrarSinCobro(x.op); }, { clave: (x) => x.op });
+  n += await alertasDeDisputa(B);
   B.fin();
   return n;
 }

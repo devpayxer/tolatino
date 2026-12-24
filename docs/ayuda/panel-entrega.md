@@ -6,7 +6,7 @@ Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 ## Qué hace
 - **Cómo entregas:** Delivery (lo llevas a la casa) y Recoger (lo recogen en tu local). Al menos una encendida.
 - **Recoger · cómo se recoge** (opcional, hasta 120 letras): lo ve el cliente al pedir y en su pedido.
-- **Zona y costo** (con Delivery): hasta dónde llevas (1, 3, 5 o 10 millas), lo que cobras por llevarlo (gratis a $5),
+- **Zona y costo** (con Delivery): hasta dónde llevas (1, 3, 5 o 10 millas), lo que cobras por llevarlo (de $0 a $15, el monto que escribas),
   **gratis desde** ($25, $40, $60) y **pedido mínimo** para delivery ($10 a $25).
 - **Tiempo y horario:** tiempo de camino (10–20, 15–30, 20–40 min; el cliente ve preparación + camino) y último delivery
   (con tu último pedido, 30 min o 1 h antes de cerrar).
@@ -116,7 +116,7 @@ cliente. Con una app externa, el mercado marca «Va en camino» y «Entregado» 
 ### What it does
 - **How you deliver:** Delivery (you take it to the home) and Pickup (they pick it up at your location). At least one on.
 - **Pickup · how it is picked up** (optional, up to 120 characters): the customer sees it when ordering and in their order.
-- **Area and cost** (with Delivery): how far you deliver (1, 3, 5 or 10 miles), what you charge to deliver (free to $5), **free from** ($25, $40,
+- **Area and cost** (with Delivery): how far you deliver (1, 3, 5 or 10 miles), what you charge to deliver ($0 to $15, the amount you type), **free from** ($25, $40,
   $60) and **delivery minimum** for delivery ($10 to $25).
 - **Time and hours:** travel time (10–20, 15–30, 20–40 min; the customer sees preparation + travel) and last delivery (with your last order, 30
   min or 1 h before closing).
