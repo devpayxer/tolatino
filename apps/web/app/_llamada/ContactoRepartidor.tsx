@@ -3,6 +3,7 @@
    verdad). Solo se monta con «reparto.chat_cliente» encendido en la ciudad (lo decide el servidor); sin él, el seguimiento sigue con «Llamar al repartidor» de siempre.
    «Llamar» es la misma acción que LlamarRepartidor (teléfono de To'Latino + PIN, nunca el número del repartidor). El chat: frases rápidas o hasta 160 letras, solo con la
    entrega activa y con el tope del servidor. */
+import { verAviso } from "@/lib/ver-aviso";
 import { useEffect, useState, useTransition } from "react";
 import { FRASES_CLIENTE, CHAT_CLIENTE_MAX } from "@/lib/chat-cliente-frases";
 import { llamarAlRepartidor, chatEscribir, chatHilo } from "./acciones";
@@ -38,7 +39,7 @@ export function ContactoRepartidor({ numero, es, llamar, nombre }: { numero: str
   const frases = Object.entries(FRASES_CLIENTE).map(([k, v]) => ({ k, t: es ? v.es : v.en }));
   const estado = abierto ? (msgs.length ? "chat" : "chat-vacio") : !llamar ? "sin-llamada" : pin ? "llamando" : "cerrado";
   if (!activo && abierto) return <RepartidorContacto es={es} estado="sin-llamada" nombre={nom} msgs={msgs} frases={[]} borrador="" error={E2("La entrega ya no está activa.", "The delivery is no longer active.")} />;
-  return <RepartidorContacto es={es} estado={estado} nombre={nom} msgs={msgs} frases={frases.map((f) => f.t)} borrador={borrador} pin={pin} sinLlamada={!llamar} error={err} enviando={pend}
+  return <RepartidorContacto es={es} estado={estado} nombre={nom} msgs={msgs} frases={frases.map((f) => f.t)} borrador={borrador} pin={pin} sinLlamada={!llamar} error={err} verError={verAviso} enviando={pend}
     setBorrador={(v) => setBorrador(v.slice(0, CHAT_CLIENTE_MAX))} onLlamar={llama} onEnviar={() => enviar("texto", borrador)}
     onFrase={(f) => { const k = frases.find((x) => x.t === f)?.k; if (k) enviar(k, ""); }} onAbrir={() => setAbierto(true)} onCerrar={() => setAbierto(false)} />;
 }

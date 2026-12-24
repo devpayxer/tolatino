@@ -4,6 +4,7 @@
    lo que conviene recordar, Calendario · Compartir · Cómo llegar · Llamar, cambiar la solicitud y cancelar.
    9t · «No pudo» y «sin respuesta» (prototipo rvs.lost): horas con mesa ese día, «Otros restaurantes con mesa» (rvs.others) y «Avísame si se
    libera a esa hora» (rvs.wAsk / rvs.wOn); cuando se libera, «Se liberó una mesa» (rvs.hasOffer) con «Tomar la mesa» o «No, gracias». */
+import { verAviso } from "@/lib/ver-aviso";
 import { cancelaReserva } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
@@ -109,10 +110,12 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
   const llamar = r.negocio.telefono ? () => { location.href = `tel:${r.negocio.telefono}`; } : null;
   const acts = ok ? ([["calendar", E2("Calendario", "Calendar"), ics], ["share", E2("Compartir", "Share"), compartir], ["pin", E2("Cómo llegar", "Directions"), llegar], ["phone", E2("Llamar", "Call"), llamar]] as const).filter((a) => a[2]) : [];
 
+  // Con la hoja de cancelar abierta, el fallo se dice dentro de ella: detrás del fondo no lo ve nadie.
+  const fallo = error && <div role="alert" ref={verAviso} className="flex items-start gap-[11px] rounded-2xl border border-danger/25 bg-danger/[.08] px-[15px] py-3.5"><span className="grid flex-none pt-px"><Icon name="warning" size={17} color="var(--tl-danger)" /></span><span className="text-[13.5px] font-bold leading-[1.4] text-danger">{error}</span></div>;
   const aviso = (
     <>
       {flash && <div role="status" className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{flash}</span></div>}
-      {error && <div role="alert" className="flex items-start gap-[11px] rounded-2xl border border-danger/25 bg-danger/[.08] px-[15px] py-3.5"><span className="grid flex-none pt-px"><Icon name="warning" size={17} color="var(--tl-danger)" /></span><span className="text-[13.5px] font-bold leading-[1.4] text-danger">{error}</span></div>}
+      {!cx && fallo}
     </>
   );
   const principal = (desk: boolean) => (
@@ -274,7 +277,7 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
       {cancelaReserva(r) && (
         <div className="flex flex-wrap items-center justify-center gap-[22px] py-1">
           {(pend || (ok && !r.chg && r.minutosFaltan > 0)) && <button type="button" onClick={() => tab(`&editar=${r.numero}&p=${r.p}&d=${Math.max(0, r.dia)}&h=${r.h}`)} className="inline-flex min-h-11 items-center text-[13px] font-bold text-action">{pend ? E2("Cambiar solicitud", "Change request") : E2("Cambiar reservación", "Change reservation")}</button>}
-          <button type="button" onClick={() => { setWhy(""); setCx(true); }} className="text-[13px] font-bold text-danger">{pend ? E2("Cancelar solicitud", "Cancel request") : E2("Cancelar reservación", "Cancel reservation")}</button>
+          <button type="button" onClick={() => { setWhy(""); setError(""); setCx(true); }} className="text-[13px] font-bold text-danger">{pend ? E2("Cancelar solicitud", "Cancel request") : E2("Cancelar reservación", "Cancel reservation")}</button>
         </div>
       )}
     </>
@@ -289,8 +292,9 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
       <div className="mt-3.5 font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{E2("¿POR QUÉ? · OPCIONAL", "WHY? · OPTIONAL")}</div>
       <div className="mt-[9px] flex flex-wrap gap-[7px]">{WHY.map(([k, a, b]) => <Chip key={k} variant={why === k ? "selected" : "filter"} onClick={() => setWhy(why === k ? "" : k)}>{es ? a : b}</Chip>)}</div>
       <div className="mt-3.5 flex flex-col gap-2">
+        {fallo}
         <div className="flex"><Button variant="primary" block disabled={ocupado} onClick={() => hacer("cancelar", why || undefined, pend ? E2("Cancelaste tu solicitud.", "You cancelled your request.") : E2("Cancelaste tu reservación.", "You cancelled your reservation."))}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>
-        <div className="flex"><Button variant="secondary" block onClick={() => setCx(false)}>{E2("No, mantenerla", "No, keep it")}</Button></div>
+        <div className="flex"><Button variant="secondary" block onClick={() => { setCx(false); setError(""); }}>{E2("No, mantenerla", "No, keep it")}</Button></div>
       </div>
     </>
   );
@@ -316,11 +320,11 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
       {cx && (
         <>
           <div data-screen-label="Reserva · cancelar" className="fixed inset-0 z-[90] lg:hidden">
-            <button type="button" aria-label={E2("Cerrar", "Close")} onClick={() => setCx(false)} className="absolute inset-0 bg-ink/50" />
+            <button type="button" aria-label={E2("Cerrar", "Close")} onClick={() => { setCx(false); setError(""); }} className="absolute inset-0 bg-ink/50" />
             <div role="dialog" aria-modal="true" aria-label={E2("Cancelar la reservación", "Cancel the reservation")} className="absolute inset-x-0 bottom-0 rounded-t-[26px] bg-white px-5 pb-7 pt-3"><div className="mx-auto mb-4 h-1 w-[38px] rounded-full bg-ink/15" />{cancelar}</div>
           </div>
           <div data-screen-label="Reserva · cancelar · desktop" className="fixed inset-0 z-[90] hidden lg:block">
-            <button type="button" aria-label={E2("Cerrar", "Close")} onClick={() => setCx(false)} className="absolute inset-0 bg-ink/45" />
+            <button type="button" aria-label={E2("Cerrar", "Close")} onClick={() => { setCx(false); setError(""); }} className="absolute inset-0 bg-ink/45" />
             <div role="dialog" aria-modal="true" aria-label={E2("Cancelar la reservación", "Cancel the reservation")} className="absolute left-1/2 top-[18vh] w-[460px] -translate-x-1/2 rounded-[22px] bg-white p-6 shadow-[0_30px_60px_-20px_rgba(11,14,18,.5)]">{cancelar}</div>
           </div>
         </>

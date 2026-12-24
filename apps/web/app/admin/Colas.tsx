@@ -4,6 +4,7 @@
    motivo (ReasonConfirm). El servidor decide qué ve y qué puede decidir cada quien. */
 import { elegirCausa } from "@/lib/causa-oculto";
 import { conRedAdm } from "@/lib/con-red";
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import { useAncho } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
@@ -102,7 +103,7 @@ export function ConfirmarMotivo({ c, onBack, onDone, desk, objeto }: { c: Confir
         autoFocus={!c.plantillas?.length} cta={pend ? E2("Guardando…", "Saving…") : c.cta ?? E2("Confirmar", "Confirm")} danger={c.peligro} disabled={falta || pend}
         onConfirm={() => { if (falta || pend) return; start(async () => { setErr(null); const r = await conRedAdm(() => c.hacer(motivo.trim(), elegido, valor), E2("", "x") === "x"); if (!r.ok) setErr(r.mensaje); else onDone(r); }); }}
         onBack={onBack} eyebrow={objeto ? `${hojaEt(E2).eyebrow} · ${objeto}` : hojaEt(E2).eyebrow} />
-      {err ? <A.AdminNote tone="bad">{err}</A.AdminNote> : null}
+      {err ? <div role="alert" ref={verAviso}><A.AdminNote tone="bad">{err}</A.AdminNote></div> : null}
     </div>
   );
 }

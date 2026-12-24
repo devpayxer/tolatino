@@ -2,6 +2,7 @@
 /* Reservaciones en la ficha (prototipo rsvVals: «Ficha · reservaciones», «· desktop», «· tu mesa», «Ficha · reservar mesa»
    y la barra). Personas → fecha → área → hora; la disponibilidad la decide el servidor (horasMesa) y al continuar se
    retiene la mesa 5 minutos (retenerMesa). Compuesto con el sistema de diseño (Chip, DateStrip, TimeSlots, Tag, Button). */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ComponentType } from "react";
@@ -173,7 +174,7 @@ export function RsvTab({ v, desk }: { v: Rsv; desk: boolean }) {
           <div className="mt-2.5 flex flex-wrap gap-[7px]">{[{ k: "", l: E2("Cualquiera", "Any") }, ...r.areas.map((x) => ({ k: x.k, l: es ? x.l.es : x.l.en }))].map((x) => <Chip key={x.k || "any"} variant={v.a === x.k ? "selected" : "filter"} onClick={() => v.setA(x.k)}>{x.l}</Chip>)}</div>
         </div>
       )}
-      {v.error && <div role="alert" className="flex items-start gap-[11px] rounded-2xl border border-danger/25 bg-danger/[.08] px-[15px] py-3.5"><span className="grid flex-none pt-px"><Icon name="warning" size={17} color="var(--tl-danger)" /></span><span className="text-[13.5px] font-bold leading-[1.4] text-danger">{v.error}</span></div>}
+      {v.error && <div role="alert" ref={verAviso} className="flex items-start gap-[11px] rounded-2xl border border-danger/25 bg-danger/[.08] px-[15px] py-3.5"><span className="grid flex-none pt-px"><Icon name="warning" size={17} color="var(--tl-danger)" /></span><span className="text-[13.5px] font-bold leading-[1.4] text-danger">{v.error}</span></div>}
       {v.p != null && !v.big && v.hasSlots && (
         <div className={desk ? "grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] items-start gap-x-7 gap-y-[22px]" : "flex flex-col gap-5"}>
           {v.grupos.map((g) => (

@@ -3,6 +3,7 @@
    publicación como PostCard del sistema de diseño con lo propio de su tipo (oferta, hoy hay, aviso, encuesta, novedad con
    botón), votos + y −, comentarios con la respuesta del negocio, guardar (ofertas) y compartir. El servidor decide qué se
    ve (en vivo, quién lo ve) y el precio de la oferta (el mismo que se cobra). */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
 import * as UI from "@tolatino/ui";
@@ -229,7 +230,7 @@ export function NovTab({ v, logo, sesion, es, onItem, onHoras }: { v: NovedadesF
           {[["all", E2("Todo", "All")] as [string, string], ...kinds.map((k) => [k, TT[k][2]] as [string, string])].map(([k, l]) => <Chip key={k} variant={f === k ? "selected" : "filter"} onClick={() => { setF(k); setOpen(null); }}>{l}</Chip>)}
         </div>
       )}
-      {err && <div role="alert" className="rounded-[14px] bg-[rgba(192,57,43,.07)] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{err}</div>}
+      {err && <div role="alert" ref={verAviso} className="rounded-[14px] bg-[rgba(192,57,43,.07)] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{err}</div>}
       {lista.map((p) => {
         const fotos = p.fotos;
         return (

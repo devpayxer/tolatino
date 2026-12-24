@@ -2,6 +2,7 @@
 /* APP-NEG-AUTO-PREEST y APP-NEG-HOGAR-PREEST (diseño neg-auto-pre.js / neg-hogar-pre.js › formVals): tu vehículo o tu
    casa, qué pasa (luces y código del escáner en Auto; dónde es, marca y edad del equipo en Hogar), fotos 1–6, para cuándo,
    cómo funciona y lo que falta. Gratis, no te compromete; pedirlo pide entrar. Compuesto con el sistema de diseño. */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
@@ -162,7 +163,7 @@ export function PreEstimado({ op, svcId, es, yo, pide = null, dom = false, dirs 
         <div className="mt-3 flex flex-col gap-2.5">{como.map((t, i) => <div key={i} className="flex items-start gap-2.5"><span className="grid h-[22px] w-[22px] flex-none place-items-center rounded-full bg-ink font-mono text-[10px] font-bold text-white">{i + 1}</span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{t}</span></div>)}</div>
         <div className="mt-3 text-pretty text-[11.5px] font-semibold leading-[1.5] text-ink/60">{E2("Es un rango, no un precio final: con fotos no se ve todo. Pedirlo es gratis y no te compromete.", "It is a range, not a final price: photos do not show everything. It is free and there is no commitment.")}</div>
       </div>
-      {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+      {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
     </div>
   );
   const barra = (

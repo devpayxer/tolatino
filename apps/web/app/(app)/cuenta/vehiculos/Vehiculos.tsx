@@ -2,6 +2,7 @@
 /* USR-VEHICULOS · Mis vehículos (mandato D de Auto, D-2). Comparado (regla 4): el garaje de Carfax Car Care (una tarjeta por carro con su millaje y
    sus retiros, el millaje al día con un toque) y Openbay / YourMechanic (cada carro abre su historial). Compuesto con los bloques de Mi cuenta (Marco)
    y la MISMA hoja y el MISMO formulario de «Tu vehículo» de la ficha del taller (HojaVeh y FormVehiculo de n/[id]/Oficios.tsx). */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -67,12 +68,12 @@ export function Vehiculos({ es, yo, vehs, retiros }: { es: boolean; yo: Yo; vehs
     {hoja?.k === "veh" && <HojaVeh etiqueta="Mis vehículos · vehículo" titulo={hoja.id ? E2("Editar vehículo", "Edit vehicle") : E2("Agregar vehículo", "Add vehicle")}
       sub={E2("Los talleres lo usan para el precio, el estimado y la garantía.", "Shops use it for the price, the estimate and the warranty.")} cerrar={cerrar} cerrarL={E2("Cerrar", "Close")}
       pie={<div className="flex"><Button block disabled={!formListo(f) || ocupado} onClick={guardar}>{ocupado ? E2("Guardando…", "Saving…") : E2("Guardar vehículo", "Save vehicle")}</Button></div>}>
-      {err && <div role="alert" className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
+      {err && <div role="alert" ref={verAviso} className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
       <FormVehiculo es={es} f={f} setF={setF} vin errC={errC} />
     </HojaVeh>}
     {hoja?.k === "mi" && <HojaVeh etiqueta="Mis vehículos · millaje" titulo={E2("Millaje de hoy", "Today's mileage")} sub={vehName(hoja.v, es)} cerrar={cerrar} cerrarL={E2("Cerrar", "Close")}
       pie={<div className="flex"><Button block disabled={!mi || ocupado} onClick={guardarMi}>{ocupado ? E2("Guardando…", "Saving…") : E2("Guardar millaje", "Save mileage")}</Button></div>}>
-      {err && <div role="alert" className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
+      {err && <div role="alert" ref={verAviso} className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
       <div><label htmlFor="veh-mi" className="font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60">{E2("MILLAS EN EL TABLERO", "MILES ON THE DASH")}</label>
         <input id="veh-mi" autoFocus inputMode="numeric" value={mi} onChange={(e) => { setMi(e.target.value.replace(/\D/g, "").slice(0, 7)); setErr(""); }} placeholder={hoja.v.mileage != null ? String(hoja.v.mileage) : E2("Ej.: 84200", "E.g. 84200")}
           className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" /></div>

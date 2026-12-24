@@ -3,6 +3,7 @@
    escritorio, chips, título, bloques (sección, filas, nota, formulario, KV, vacío, acciones), tarjetas de la derecha,
    barra de abajo, hoja (confirmar) y aviso. Copiado 1:1 de la plantilla; los colores son tokens. Cada pantalla de Mi
    cuenta arma sus bloques y los pinta con <Marco>. */
+import { verAviso } from "@/lib/ver-aviso";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -30,7 +31,7 @@ export type Campo = {
 export type Bloque =
   | { type: "sec"; t: string; s?: string; a?: string; onA?: Fn; mt?: string; fs?: string }
   | { type: "rows"; rows: Fila[] }
-  | { type: "note"; tone?: "info" | "ok" | "warn" | "danger"; ic?: string; t?: string; s: string; a?: string; onA?: Fn }
+  | { type: "note"; tone?: "info" | "ok" | "warn" | "danger"; ic?: string; t?: string; s: string; a?: string; onA?: Fn; fallo?: boolean /* el fallo de una acción: role="alert" y se trae a la vista (lib/ver-aviso.ts) */ }
   | { type: "form"; fields: Campo[] }
   | { type: "kv"; kw?: string; rows: { k: string; v: string; l?: string; on?: Fn }[] }
   | { type: "empty"; ic: string; t: string; s: string; cta?: string; onCta?: Fn }
@@ -205,7 +206,7 @@ function Pieza({ b, M }: { b: Bloque; M: boolean }): ReactNode {
         {b.a && <span role="button" onClick={b.onA} {...tec(b.onA)} style={{ font: "700 12.5px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer", flex: "none" }}>{b.a}</span>}
       </div>);
     case "note": { const [bg, fg] = TONE[b.tone ?? "info"]; return (
-      <div style={{ padding: "12px 14px", borderRadius: 14, background: bg, display: "flex", gap: 10, alignItems: "flex-start" }}>
+      <div {...(b.fallo ? { role: "alert", ref: verAviso } : {})} style={{ padding: "12px 14px", borderRadius: 14, background: bg, display: "flex", gap: 10, alignItems: "flex-start" }}>
         <span style={{ display: "grid", flex: "none", paddingTop: 1 }}><Icon name={b.ic ?? "info"} size={15} color={fg} /></span>
         <div style={{ flex: 1, minWidth: 0 }}>{b.t && <div style={{ font: "700 13.5px/1.35 Manrope,sans-serif", color: fg, marginBottom: 3 }}>{b.t}</div>}<div style={{ font: "500 12.5px/1.5 Manrope,sans-serif", color: fg, textWrap: "pretty" }}>{b.s}</div></div>
         {b.a && <span role="button" onClick={b.onA} {...tec(b.onA)} style={{ font: "700 12.5px Manrope,sans-serif", color: fg, cursor: "pointer", flex: "none", alignSelf: "center" }}>{b.a}</span>}
@@ -319,7 +320,7 @@ function Pieza({ b, M }: { b: Bloque; M: boolean }): ReactNode {
               {f.chips ? <div style={{ marginTop: 9, display: "flex", gap: 6, flexWrap: "wrap" }}>{f.chips.map((c, j) => <Chip key={j} variant={c.on ? "selected" : "filter"} onClick={c.onClick}>{c.l}</Chip>)}</div>
                 : f.ta ? <textarea value={f.v} onChange={(e) => f.onV(e.target.value.slice(0, f.max ?? 60))} placeholder={f.ph} rows={3} aria-invalid={!!f.err} style={{ ...base, minHeight: 86, padding: "12px 14px", resize: "vertical", font: "500 15px/1.5 Manrope,sans-serif" }} />
                 : <input type={f.type ?? "text"} inputMode={f.im} value={f.v} onChange={(e) => f.onV(e.target.value.slice(0, f.max ?? 60))} placeholder={f.ph} aria-invalid={!!f.err} style={{ ...base, height: 50, padding: "0 14px", font: "600 16px Manrope,sans-serif" }} />}
-              {(f.err || f.h) && <div role={f.err ? "alert" : undefined} style={{ marginTop: 6, font: "500 12px/1.45 Manrope,sans-serif", color: f.err ? "var(--tl-danger)" : "rgba(11,14,18,.6)", textWrap: "pretty" }}>{f.err || f.h}</div>}
+              {(f.err || f.h) && <div role={f.err ? "alert" : undefined} ref={f.err ? verAviso : undefined} style={{ marginTop: 6, font: "500 12px/1.45 Manrope,sans-serif", color: f.err ? "var(--tl-danger)" : "rgba(11,14,18,.6)", textWrap: "pretty" }}>{f.err || f.h}</div>}
             </label>);
         })}
       </div>);

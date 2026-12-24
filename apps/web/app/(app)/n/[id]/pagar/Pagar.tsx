@@ -276,7 +276,7 @@ export function Pagar({ m, es, pago, tz, acepta = false }: { m: MenuFicha; es: b
       if (r.edad) { setFechaN(""); setErrEdad(es ? r.msg.es : r.msg.en); window.scrollTo({ top: 0, behavior: "smooth" }); setEnviando(false); return; }
       setError({ msg: es ? r.msg.es : r.msg.en, menu: !!r.menu }); window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
-      setError({ msg: E2("No se pudo enviar. Revisa tu conexión y prueba de nuevo.", "Could not send. Check your connection and try again."), menu: false });
+      setError({ msg: E2("No se pudo enviar. Revisa tu conexión y prueba de nuevo.", "Could not send. Check your connection and try again."), menu: false }); window.scrollTo({ top: 0, behavior: "smooth" });
     }
     setEnviando(false);
   };
