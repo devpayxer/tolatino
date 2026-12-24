@@ -1,6 +1,6 @@
 import "server-only";
 import { txAcceso } from "./acceso-db";
-import { DOM_SQL, EQ_NUEVO, FIN_SQL, LA_TIENE_EL_EQUIPO, LIMITE_SQL, PREGUNTA_MIN, REVISA_EQUIPO, SM_NUEVO, type Avisos } from "./citas-salidas";
+import { DOM_SQL, EQ_NUEVO, FIN_SQL, LA_TIENE_EL_EQUIPO, LIMITE_SQL, PREGUNTA_MIN, REVISA_EQUIPO, SIN_OTRO_DUENO, SM_NUEVO, type Avisos } from "./citas-salidas";
 import { cfgSql } from "./config";
 import { tx } from "./db";
 import { usd } from "./dinero-comun";
@@ -15,7 +15,7 @@ import { colaAviso } from "./silencio-texto";
    Se lee con citas-salidas por import(): él no importa este archivo arriba. */
 const DE_DIA = `extract(hour from now() at time zone c.timezone) between 9 and 20`;
 /* Sin marcar, sin que la tenga el equipo y sin un «No me atendieron», ni siquiera resuelto: de esa ya se contestó y no se vuelve a preguntar (lib/citas-no-atendida.ts). */
-const CALLADA = `o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.status_detail, '') in ('', 'road') and o.details #>> '{sm,eq}' is null
+const CALLADA = `o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.status_detail, '') in ('', 'road') and o.details #>> '{sm,eq}' is null and ${SIN_OTRO_DUENO}
         and not exists (select 1 from help_requests h where h.operation_id = o.id and h.reason = 'noatendio')`;
 type Fila = { id: string; number: string; epoca: string; si: boolean; v: number; decide: boolean; hasta: Limite; pago: string | null; queda: number };
 const marcar = (id: string, k: "p1" | "p2", epoca: string) => txAcceso({ sistema: "barrido-citas" }, (c) => c.query(

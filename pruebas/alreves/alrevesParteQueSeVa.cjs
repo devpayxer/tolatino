@@ -149,7 +149,9 @@ const casos = [
   [G, L + 'planes.ts', "and not (v.details ? 'sinMarcarFin')", ''],
   [G, L + 'planes.ts', "v.details ? 'sinMarcarFin') and not negocio_se_fue(v.business_id)", "v.details ? 'sinMarcarFin')"],
   [G, L + 'planes.ts', 'r.hecha ? "hecha" : r.disputa ? "disputa" :', 'r.hecha ? "hecha" :'],
-  [G, L + 'citas-salidas.ts', "        and not (coalesce(o.details->>'plan', '') <> '' and negocio_se_fue(o.business_id)) --", '        --'],
+  [G, L + 'citas-salidas.ts', "SIN_OTRO_DUENO = `not (coalesce(o.details->>'plan', '') <> '' and negocio_se_fue(o.business_id)) and ", 'SIN_OTRO_DUENO = `'],
+  [G, L + 'citas-salidas.ts', '        and ${SIN_OTRO_DUENO}\n', ''],
+  [G, L + 'cita-silencio.ts', ' and ${SIN_OTRO_DUENO}', ''],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {
