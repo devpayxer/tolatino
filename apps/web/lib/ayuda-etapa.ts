@@ -57,5 +57,7 @@ export async function frenoPorReclamo(c: Pick<PoolClient, "query">, opId: string
 /* El mismo candado que cada paso de la cita (lib/citas-flujo.ts): quien lo toma ve la cita como quedó, y dos a la vez se deciden aquí. */
 export async function etapaConCandado(c: PoolClient, negocio: string, opId: string): Promise<Etapa> {
   await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
+  // Los cobros antes que la cita: el orden de todos (salida-tienda › tomarCobros) y el de quien cierra una devolución. Al revés, dos a la vez se bloqueaban entre sí.
+  await c.query(`select 1 from payments where operation_id = $1::bigint order by id for update`, [opId]);
   return (await c.query<{ e: Etapa }>(`select ${ETAPA_SQL} as e from operations o where o.id = $1::bigint and o.business_id = $2 for update of o`, [opId, negocio])).rows[0]?.e ?? "fuera";
 }

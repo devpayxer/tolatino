@@ -58,8 +58,8 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  âœ
     const D = require(process.env.CONTRATO_OUT + '/db.js'), db0 = D.db, sim = new Map();
     const qSim = async (sql, v = []) => {
       const t = sql.trim();
-      if (/^insert into sim_intents \(id, amount_cents, fee_cents, destination, status, card, on_behalf_of, metadata\) values \(\$1, \$2, \$3, \$4, \$5, \$6, \$8, \$7::jsonb\)$/.test(t)) { sim.set(v[0], { id: v[0], status: v[4], obo: v[7] }); return { rows: [], rowCount: 1 }; }
-      if (/^insert into sim_intents \(id, amount_cents, fee_cents, destination, status, captured_cents, card, capture_method, on_behalf_of, metadata\) values/.test(t)) { sim.set(v[0], { id: v[0], status: v[4], obo: v[8] }); return { rows: [], rowCount: 1 }; }
+      if (/^insert into sim_intents \(id, amount_cents, fee_cents, destination, status, card, on_behalf_of, metadata\) values \(\$1, \$2, \$3, \$4, \$5, \$6, \$8, \$7::jsonb\) on conflict \(id\) do nothing$/.test(t)) { if (sim.has(v[0])) return { rows: [], rowCount: 0 }; sim.set(v[0], { id: v[0], status: v[4], obo: v[7] }); return { rows: [], rowCount: 1 }; }
+      if (/^insert into sim_intents \(id, amount_cents, fee_cents, destination, status, captured_cents, card, capture_method, on_behalf_of, metadata\) values .* on conflict \(id\) do nothing$/.test(t)) { if (sim.has(v[0])) return { rows: [], rowCount: 0 }; sim.set(v[0], { id: v[0], status: v[4], obo: v[8] }); return { rows: [], rowCount: 1 }; }
       if (/^select (id, )?status from sim_intents where id = \$1$/.test(t)) { const x = sim.get(v[0]); return { rows: x ? [{ id: x.id, status: x.status }] : [], rowCount: x ? 1 : 0 }; }
       return db0().query(sql, v);
     };
