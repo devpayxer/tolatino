@@ -1,6 +1,6 @@
 #!/bin/bash
 # 24 dic · Seguridad · S-75 · Lo que Postgres deja escrito, con un Postgres de verdad y los parámetros REALES de cada sitio donde arranca la base (sandbox,
-# producción, réplica, restauración de prueba y pruebas/servir): errores con una marca en la fila, en la consulta y en sus parámetros. La marca no está en el
+# producción, réplica, restauración de prueba, pruebas/servir y la carga del CI): errores con una marca en la fila, en la consulta y en sus parámetros. La marca no está en el
 # registro; el error sí, con su código y su causa; y quien se conecta (la app) sigue recibiendo el detalle, la pista y el nombre de la restricción, porque
 # eso va por el protocolo. Con un control (los valores de fábrica), para saber que la prueba mira donde es.
 # Postgres: la imagen postgis/postgis:16-3.5 si está bajada (se lee «docker logs») o el 16 del sistema (el CI lo trae). En el CI tiene que correr.
@@ -51,9 +51,9 @@ select pg_sleep(0.3), '$M';
 SQL
   sleep 0.5
 }
-for f in infra/pruebas/docker-compose.yml infra/produccion/compose-base.yml infra/produccion/compose-replica.yml infra/comun/respaldos/restaurar-prueba.sh pruebas/servir/base.sh; do parametros "$f" > "$T/p.$(basename "$f")"; done
+for f in infra/pruebas/docker-compose.yml infra/produccion/compose-base.yml infra/produccion/compose-replica.yml infra/comun/respaldos/restaurar-prueba.sh pruebas/servir/base.sh .github/workflows/carga.yml; do parametros "$f" > "$T/p.$(basename "$f")"; done
 echo "el registro de Postgres ($MODO):"
-ok "los cinco sitios arrancan con los mismos parámetros" "$(sha256sum "$T"/p.* | cut -d' ' -f1 | sort -u | wc -l):$(wc -l < "$T/p.docker-compose.yml")" 1:9
+ok "los seis sitios arrancan con los mismos parámetros" "$(sha256sum "$T"/p.* | cut -d' ' -f1 | sort -u | wc -l):$(wc -l < "$T/p.docker-compose.yml")" 1:9
 mapfile -t P < "$T/p.docker-compose.yml"
 arrancar "${P[@]}" && r=si || r=no
 ok "arranca con ellos" "$r" si

@@ -39,6 +39,7 @@ const casos = [
   ['infra/produccion/compose-replica.yml', 'log_parameter_max_length_on_error=0', 'log_parameter_max_length_on_error=64', 'los parámetros'],
   ['infra/comun/respaldos/restaurar-prueba.sh', '-c log_min_error_statement=panic ', '', 'la restaurada con la consulta'],
   ['pruebas/servir/base.sh', '-c log_error_verbosity=terse ', '', 'la local con el detalle'],
+  ['.github/workflows/carga.yml', '-c log_error_verbosity=terse ', '', 'la de la carga con el detalle'],
   ['infra/pruebas/docker-compose.yml', ' %u@%d %e "', ' %u@%d "', 'sin el código del error'],
   ['infra/pruebas/contenido.sql', '', 'alter database tolatino set log_statement = \'all\';\n', 'una base que lo cambia'],
   [K, 'bash pruebas/infra/registro-postgres.test.sh || mal=1', 'true', 'la prueba de Postgres no corre'],

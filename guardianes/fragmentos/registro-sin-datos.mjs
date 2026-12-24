@@ -18,7 +18,7 @@ const mapas = (ENLACES) => [
 ];
 const POSTGRES = ["log_error_verbosity=terse", "log_min_error_statement=panic", "log_statement=none", "log_min_duration_statement=-1", "log_min_duration_sample=-1", "log_transaction_sample_rate=0",
   "log_parameter_max_length=0", "log_parameter_max_length_on_error=0", "log_line_prefix=%m [%p] %u@%d %e "];
-const BASES = ["infra/pruebas/docker-compose.yml", "infra/produccion/compose-base.yml", "infra/produccion/compose-replica.yml", "infra/comun/respaldos/restaurar-prueba.sh", "pruebas/servir/base.sh"];
+const BASES = ["infra/pruebas/docker-compose.yml", "infra/produccion/compose-base.yml", "infra/produccion/compose-replica.yml", "infra/comun/respaldos/restaurar-prueba.sh", "pruebas/servir/base.sh", ".github/workflows/carga.yml"];
 const PUEDE = new Set(["remote_addr", "remote_user", "time_local", "request_method", "tolatino_ruta", "server_protocol", "status", "body_bytes_sent", "tolatino_viene", "http_user_agent", "request_time", "upstream_addr", "upstream_status", "msec"]);
 
 export function registroSinDatos({ readFileSync, existsSync, archivos, falla }) {
@@ -94,7 +94,7 @@ export function registroSinDatos({ readFileSync, existsSync, archivos, falla }) 
   }
   if (!/bash pruebas\/infra\/registro-postgres\.test\.sh \|\| mal=1/.test(readFileSync(K, "utf8"))) falla(G, K, 0, "la prueba del registro de Postgres no corre con las de infraestructura");
   const tp = existsSync(TP) ? readFileSync(TP, "utf8") : "";
-  if (!BASES.every((x) => tp.includes(x)) || !tp.includes('ok "la marca no está en el registro" "$(grep -c "$M" "$T/registro")" 0') || !tp.includes("arrancar log_min_duration_statement=100 && errores") || !tp.includes("quien se conecta recibe lo de siempre")) falla(G, TP, 0, "la prueba del registro de Postgres mira los cinco sitios, lo que recibe la app y su control");
+  if (!BASES.every((x) => tp.includes(x)) || !tp.includes('ok "la marca no está en el registro" "$(grep -c "$M" "$T/registro")" 0') || !tp.includes("arrancar log_min_duration_statement=100 && errores") || !tp.includes("quien se conecta recibe lo de siempre")) falla(G, TP, 0, "la prueba del registro de Postgres mira los seis sitios, lo que recibe la app y su control");
   // (5) psql en los despliegues.
   const MG = "packages/db/migrar.sh", TM = "pruebas/infra/migrar.test.sh";
   for (const f of archivos.filter((x) => /^(infra|packages\/db)\/.*\.sh$/.test(x) && existsSync(x)))
