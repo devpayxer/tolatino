@@ -80,7 +80,7 @@ const casos = [
   [G, L + 'reparto-envios.ts', '}), quien.negocio ? "negocio" : "cliente");', '}));'],
   // Cancelar el plan del Hogar: con el negocio vivo, una visita ya hecha, otra llave, después de las citas; el aviso de las cuotas con lo que tocaba.
   [G, L + 'planes.ts', 'and ($2::boolean or negocio_se_fue(s.business_id)))', ')'],
-  [G, L + 'planes.ts', 'return r && (r.que === "sin_dar" || r.que === "duda") ?', 'return r ?'],
+  [G, L + 'planes.ts', 'return r && (r.que === "sin_dar" || r.que === "duda" || r.que === "disputa") ?', 'return r ?'],
   [G, L + 'planes.ts', 'const idem = llaveVisita({ sub: s.id, pid: sd.pid });', 'const idem = `visita-${Date.now()}`;'],
   [G, L + 'planes.ts', "(w.details ? 'repone' or (w.scheduled_at at time zone ci.timezone)::date < s.next_charge_on)", "w.details ? 'repone'"],
   [G, L + 'planes.ts', 'const sd = await visitaSinDar(c, s.id);', 'const sd = null as Awaited<ReturnType<typeof visitaSinDar>>;'],
@@ -154,7 +154,7 @@ const casos = [
   [G, L + 'planes.ts', '    if ((await cobroDeVisita(c, id))?.pid !== p.pid) return { que: "nada" };\n', ''],
   [G, L + 'planes.ts', "    await c.query(`select 1 from operations where id = $1::bigint for update`, [id]);\n    await c.query(`select 1 from plan_subscriptions s join payments x", "    await c.query(`select 1 from payments where id = $1::bigint for update`, [p.pid]);\n    await c.query(`select 1 from plan_subscriptions s join payments x"],
   [G, L + 'planes.ts', "v.details ? 'sinMarcarFin') and not negocio_se_fue(v.business_id)", "v.details ? 'sinMarcarFin')"],
-  [G, L + 'planes.ts', 'r.hecha ? "hecha" : r.disputa ? "disputa" :', 'r.hecha ? "hecha" :'],
+  [G, L + 'planes.ts', 'r.en_curso ? "en_curso" : r.disputa ? "disputa" :', 'r.en_curso ? "en_curso" :'],
   [G, L + 'citas-salidas.ts', "SIN_OTRO_DUENO = `not (coalesce(o.details->>'plan', '') <> '' and negocio_se_fue(o.business_id)) and ", 'SIN_OTRO_DUENO = `'],
   [G, L + 'citas-salidas.ts', '        and ${SIN_OTRO_DUENO}\n', ''],
   [G, L + 'cita-silencio.ts', ' and ${SIN_OTRO_DUENO}', ''],

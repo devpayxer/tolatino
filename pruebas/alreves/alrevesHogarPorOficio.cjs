@@ -10,7 +10,7 @@ const casos = [
   [S, " and solicitud_admitida(b.id, ${sub})\n", '\n', 'RECIBE_HOGAR'],
   [S, '${RECIBE_HOGAR("item_subcategoria(i.id)")}', "b.status = 'active'", 'miran las mismas condiciones'],
   [S, "when 'sin_punto_destino' then 'sin_punto'", "when 'sin_punto_destino' then null", 'MOTIVO_CASA'],
-  [S, "array['dueno', 'land'] and not", "array['ninguno'] and not", 'MOTIVO_CASA'],
+  [S, "array['dueno','land'] and not", "array['ninguno'] and not", 'MOTIVO_CASA'],
   [S, '(o.sub is null or coalesce(i.subcategory_id, tp.subcategory_id) = o.sub)', '(true)', 'candHogar'],
   [S, "(b.id = $1 or (coalesce(st.plan, 'free') = 'pro' and (o.sub", "(b.id = $1 or (true and (o.sub", 'candHogar'],
   [S, 'const malo = elegidos.find((x) => !x!.ok);', 'const malo = undefined as CandPq | undefined;', 'el servidor niega'],

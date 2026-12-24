@@ -274,9 +274,11 @@ export async function devolverTarde(op: string): Promise<void> {
     const p = await cuentaDe(c, op, true), llave = llaveSegun(op, z.kind);
     const o = (await c.query<{ st: string }>(`select o.status as st from operations o where o.id = $1::bigint for update of o`, [op])).rows[0];
     if (o?.st !== "cancelled" || !p.pid || p.duda || p.cobrado - p.devuelto <= 0 || !["captured", "partially_refunded"].includes(p.st ?? "")) return null;
-    if ((await c.query(`select 1 from refunds r where r.payment_id = $1::bigint and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = $2) union all select 1 from disputes d where d.payment_id = $1::bigint and d.status in ${DISPUTA_VIVA} limit 1`, [p.pid, llave])).rowCount) return null;
-    const an = await anotarDevolucionPago(c, { paymentId: p.pid, centavos: p.cobrado - p.devuelto, idem: llave, por: "policy", actorId: null, motivo: "El pedido no se entregó y la tarjeta ya se había cobrado", nadieMira: true });
-    if (!an.ok) mal = { falta: p.cobrado - p.devuelto, por: an.msg.es, llave }; // arriba se miró que no hay otra en camino: esta no entra sola
+    if ((await c.query(`select 1 from refunds r where r.payment_id = $1::bigint and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = $2) union all select 1 where cobro_en_disputa($1::bigint) limit 1`, [p.pid, llave])).rowCount) return null;
+    const falta = (await c.query<{ n: number }>(`select cobro_queda($1::bigint) as n`, [p.pid])).rows[0]!.n; // S-98 · sin lo que ya devolvió el banco
+    if (falta <= 0) return null;
+    const an = await anotarDevolucionPago(c, { paymentId: p.pid, centavos: falta, idem: llave, por: "policy", actorId: null, motivo: "El pedido no se entregó y la tarjeta ya se había cobrado", nadieMira: true });
+    if (!an.ok) mal = { falta, por: an.msg.es, llave }; // arriba se miró que no hay otra en camino: esta no entra sola
     return an.ok ? an.id : null;
   }).catch((e: unknown) => { if (!NO_LA_BASE(e)) throw e; mal = { falta: 0, por: String((e as Error).message).slice(0, 160), llave: llaveSegun(op, z.kind) }; return null; });
   const x = mal as { falta: number; por: string; llave: string } | null;
@@ -315,7 +317,7 @@ export async function barrerNoEntregados(): Promise<void> {
                and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = case when o.kind = 'hold' then 'anx-' else 'pcx-' end || o.id))
                and not exists (select 1 from money_alerts a where a.kind = 'refund_stuck' and a.subject_id = 'cancelacion:' || case when o.kind = 'hold' then 'anx-' else 'pcx-' end || o.id)
                and not exists (select 1 from refund_dues d where d.operation_id = o.id and d.status <> 'done')
-               and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ${DISPUTA_VIVA})) order by o.cancelled_at, o.id limit 50)) x
+               and not cobro_en_disputa(p.id) and cobro_queda(p.id) > 0) order by o.cancelled_at, o.id limit 50)) x
       order by x.cancelled_at, x.id limit 50`)).rows;
   const B = new (await import("./barrido-uno")).Fallos("noEntregados");
   await B.cada(L, (x) => `op ${x.id}`, async (x) => avisarNormal(x.id, await trasCerrar(x.id)));

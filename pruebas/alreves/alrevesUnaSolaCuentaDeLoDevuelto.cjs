@@ -2,7 +2,7 @@
 // mensaje; se restaura y al final todo queda limpio. Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/devolver-lo-justo.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'unaSolaCuentaDeLoDevuelto', L = 'apps/web/lib/', C = L + 'cobros.ts', M = 'packages/db/migrations/0612_lo_que_queda.sql', S = L + 'devolucion-sola.ts', N = L + 'encargo-no-entregado.ts';
+const R = ENT.RAIZ, G = 'unaSolaCuentaDeLoDevuelto', L = 'apps/web/lib/', C = L + 'cobros.ts', M = 'packages/db/migrations/0612_lo_que_queda.sql', M2 = 'packages/db/migrations/0617_devolver_con_disputa.sql', S = L + 'devolucion-sola.ts', N = L + 'encargo-no-entregado.ts';
 const PEND = "p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)";
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
@@ -10,10 +10,10 @@ const casos = [
   [L + 'evt-cambios.ts', 'sum(cobro_queda(p.id))', `sum(${PEND})`, 'por su cuenta'],
   [N, 'y.devuelto += q.devuelto;', 'y.devuelto += p.ref + pend;', 'por su cuenta'],
   [M, "coalesce(sum(r.amount_cents) filter (where r.status = 'pending'), 0)", '0', 'lo que va de vuelta'],
-  [M, 'select greatest(0, p.amount_cents - cobro_devuelto(p.id))', 'select (p.amount_cents - cobro_devuelto(p.id))', 'nunca menos de cero'],
+  [M2, 'select greatest(0, p.amount_cents - cobro_devuelto(p.id) - cobro_al_banco(p.id))', 'select (p.amount_cents - cobro_devuelto(p.id) - cobro_al_banco(p.id))', 'nunca menos de cero'],
   [M, 'else r.amount_cents <= x.sin_cerrar', 'else r.amount_cents = x.sin_cerrar', 'la duda se dice entera'],
   [M, 'r.sent_at is not null or r.manual_at is not null', 'r.sent_at is not null', 'la duda se dice entera'],
-  [M, 'case when bool_or(cobro_en_duda(p.id) is not null) then null', 'case when false then null', 'en duda la sobra no se fija'],
+  [M2, 'case when bool_or(cobro_en_duda(p.id) is not null) then null', 'case when false then null', 'en duda la sobra no se fija'],
   [M, `new.details || '{"sobraEspera": true}'::jsonb`, 'new.details', 'queda esperando'],
   [M, "  perform acceso_exigir_sistema('cita_sobra_fijar');\n", '', 'la fija el sistema'],
   [C, '  else if (q0.duda) return { ok: false, msg: msgDuda(q0.duda) };\n', '', 'no anota nada'],
@@ -22,7 +22,7 @@ const casos = [
   [S, 'p.st === "held" || p.espera || p.duda)', 'p.st === "held" || p.espera)', 'ni manda ni se da por saldada'],
   [M, 'when m.ult is not null then true ', '', 'la duda se dice entera'],
   [C, '  if (q.duda) {\n    const k', '  if (false) {\n    const k', 'cancelar no manda nada'],
-  [M, "case when cobro_en_duda(p.id) = 'mano' then", 'case when true then', 'el equipo tiene otro tope'],
+  [M2, "case when cobro_en_duda(p.id) = 'mano' then", 'case when true then', 'el equipo tiene otro tope'],
   [S, 'P.some((p) => p.espera || p.duda)) return;', 'P.some((p) => p.espera)) return;', 'se cuenta una sola vez'],
   [L + 'mercado.ts', '!r.duda && falta > 0', 'falta > 0', 'Mercados espera'],
   [N, '|| p.duda || p.cobrado - p.devuelto <= 0', '|| p.cobrado - p.devuelto <= 0', 'no se cierra con una cuenta en duda'],
