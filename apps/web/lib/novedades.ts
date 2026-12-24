@@ -42,8 +42,8 @@ export type Post = {
 
 /* Pestaña Novedades de la ficha. Las de «solo seguidores» solo las ve quien sigue. */
 export async function novedadesFicha(negocio: string, userId: string | null) {
-  const b = (await db().query<{ name: string; cat: string; pro: boolean; on: boolean; tel: string | null; chat: boolean; fol: boolean; seguidores: number }>(
-    `select b.name, b.category_id as cat, coalesce(s.plan, 'free') = 'pro' as pro, ('nov' = any(b.modules_on) and not (b.modules_off ? 'nov')) as on, b.phone as tel, exists (select 1 from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active') as chat,
+  const b = (await db().query<{ name: string; cat: string; pro: boolean; on: boolean; tel: string | null; tz: string; tzYo: string; chat: boolean; fol: boolean; seguidores: number }>(
+    `select b.name, b.category_id as cat, coalesce(s.plan, 'free') = 'pro' as pro, ('nov' = any(b.modules_on) and not (b.modules_off ? 'nov')) as on, b.phone as tel, zona_negocio(b.id) as tz, coalesce((select c.timezone from users u join cities c on c.id = u.home_city_id where u.id = $2::uuid), zona_negocio(b.id)) as "tzYo", exists (select 1 from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active') as chat,
             coalesce($2::uuid is not null and exists (select 1 from follows f where f.follower_user_id = $2::uuid and f.target_kind = 'business' and f.target_id = b.id and f.ended_at is null), false) as fol,
             (select count(*)::int from follows f where f.target_kind = 'business' and f.target_id = b.id and f.ended_at is null) as seguidores
        from businesses b left join business_stats_cache s on s.business_id = b.id where b.id = $1 and b.status = 'active'`, [negocio, userId])).rows[0];
@@ -89,7 +89,7 @@ export async function novedadesFicha(negocio: string, userId: string | null) {
     score: x.score, myVote: x.my_vote, saved: x.saved, hoy: enHoy.get(x.id) ?? null,
     cm: cms.filter((c) => c.post === x.id).map((c) => { const name = nombreCorto(c.first_name, c.last_name); return { id: c.id, name, ini: name.split(/\s+/).map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase(), h: Math.max(0, c.h), body: c.body, lang: c.lang, up: c.up, mine: c.mine, reply: c.reply, propio: c.propio }; }),
   }));
-  return { negocio: { id: negocio, name: b.name, tel: b.tel, chat: !!b.chat }, fol: b.fol, seguidores: b.seguidores, posts };
+  return { tz: b.tz, tzYo: b.tzYo, negocio: { id: negocio, name: b.name, tel: b.tel, chat: !!b.chat }, fol: b.fol, seguidores: b.seguidores, posts };
 }
 export type NovedadesFicha = NonNullable<Awaited<ReturnType<typeof novedadesFicha>>>;
 

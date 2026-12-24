@@ -35,7 +35,7 @@ export function Vecino({ es, yo, ciudad, v, bloqueado }: { es: boolean; yo: YoCo
   const vec = useVecinoAcciones(es, ui);
   const [sigo, setSigo] = useState(v?.yoSigo ?? false), [pubs, setPubs] = useState<Pub[]>(v?.pubs ?? []), [mas, setMas] = useState(v?.mas ?? null), [busy, setBusy] = useState(false);
   useEffect(() => { setSigo(v?.yoSigo ?? false); setPubs(v?.pubs ?? []); setMas(v?.mas ?? null); }, [v]);
-  const acc = useAccionesPub(es, ui, (id, f) => setPubs((L) => L.flatMap((p) => { if (p.id !== id) return [p]; const n = f(p); return n ? [n] : []; })), undefined, () => refrescar(router));
+  const acc = useAccionesPub(es, yo.tz, ui, (id, f) => setPubs((L) => L.flatMap((p) => { if (p.id !== id) return [p]; const n = f(p); return n ? [n] : []; })), undefined, () => refrescar(router));
   const red: R = { ok: false, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not do it. Check your connection." } };
   const fallo = (r: R) => { if (r.msg) ui.setAviso({ t: es ? r.msg.es : r.msg.en }); };
   const margen = D ? 0 : "14px 16px 0";

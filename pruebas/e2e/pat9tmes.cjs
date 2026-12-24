@@ -1,7 +1,7 @@
 // 9t · El patrocinio mensual renovado no pierde su día (26 nov; LAUNCH «Patrocinio mensual renovado: el día se corre hacia atrás»). LA regla del
 // período de Pro (lib/periodo-pro.ts › finDePeriodo) con el ancla de su cadena (lib/patrocinio.ts › fechasPeriodo): el mismo día del mes siguiente o,
 // si ese mes no lo tiene, su último día; manda el día en que empezó el primer mes. Antes: interval '1 month' desde el fin anterior (31 ene → 28 feb →
-// 28 mar → 28 abr). Corta y sin depender de hoy: las fechas fijas de la parte 1 (2026, ya pasadas) se calculan con la función real; las que se renuevan de verdad son las que tocan hoy (23 dic: lo pasado no se cobra).
+// 28 mar → 28 abr). Corta y sin depender de hoy: las fechas fijas de la parte 1 (2026, ya pasadas) se calculan con la función real; las que se renuevan de verdad terminan hoy o hace unos días (23 dic: lo pasado no se cobra).
 // 1 · Un mes que empezó el 31 ene 2026, tres meses seguidos: termina el 28 feb, el 31 mar, el 30 abr y el 31 may; uno que empezó el 15 sigue en
 //     15 (15 feb, 15 mar, 15 abr, 15 may). Un cobro de renovación por período, con el precio del mes; la cuarta no encuentra puesto y termina sin cobrar.
 // 2 · Lo que ve el negocio (390 y 1360): «Renovar otro mes» de un mes reservado que empezó un 31 y termina el último día de un mes corto enseña en
@@ -54,7 +54,7 @@ const ymd = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStar
     console.log('1 · La renovación sola, con fechas fijas: 31 ene → 28 feb → 31 mar → 30 abr → 31 may, y el 15 sigue en 15');
     ok(hoyCiudad() > '2026-06-01', `las fechas fijas de esta parte ya pasaron (hoy en la ciudad: ${hoyCiudad()})`);
     // 23 dic · Un período que ya pasó entero no se cobra: las fechas fijas se calculan con la fechasPeriodo real contra la base (todo se deshace) y las
-    // renovaciones de verdad son las que tocan hoy: tres cadenas que empezaron un 31 (hace uno, dos y tres meses de 31 días) y tres que empezaron un 15.
+    // renovaciones de verdad son tres cadenas al día (de uno, dos y tres meses, que terminan hoy) y tres atrasadas (terminaron hace tres, seis y nueve días: empiezan hoy, un mes entero).
     const de = (negocio) => ({ tabla: 'sponsorships', negocio, categoria: CAT, payer: U });
     const CM = await PMS.calcular(de(N31), ['2026-01-31', '2026-02-28'], 3), CQ = await PMS.calcular(de(N15), ['2026-01-15', '2026-02-15'], 3);
     ok(CM.length === 3 && CQ.length === 3, `tres meses siguientes en cada cadena (31: ${CM.length}; 15: ${CQ.length})`);
@@ -68,27 +68,27 @@ const ymd = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStar
     const sembrar = (biz, c) => c.bordes.slice(1).map((z, i) => insM(biz, i === c.bordes.length - 2 ? 'activo' : 'terminado', c.bordes[i], z)).pop();
     const estado = (id) => sql(`select status || '|' || coalesce(renew_note, '') from sponsorships where id = ${id}`), HOY = hoyCiudad();
     ok(PUESTOS >= 6, `caben las seis cadenas a la vez (${PUESTOS} puestos)`);
-    const CAD = { 31: [1, 2, 3].map((k) => PMS.cadena31(HOY, k)), 15: [1, 2, 3].map((k) => PMS.cadenaDia(HOY, 15, k)) };
-    const PRI = { 31: CAD[31].map((c, k) => sembrar(T31[k], c)), 15: CAD[15].map((c, k) => sembrar(T15[k], c)) }, TODAS = [...PRI[31], ...PRI[15]];
+    const CAD = { dia: [1, 2, 3].map((k) => PMS.cadenaHoy(HOY, k)), tarde: [3, 6, 9].map((k) => PMS.cadenaTarde(HOY, k)) };
+    const PRI = { dia: CAD.dia.map((c, k) => sembrar(T31[k], c)), tarde: CAD.tarde.map((c, k) => sembrar(T15[k], c)) }, TODAS = [...PRI.dia, ...PRI.tarde];
     ok(per(insM(N31, 'terminado', '2026-01-31', '2026-02-28')) === '2026-01-31 00:00 → 2026-02-28 00:00' && per(insM(N15, 'terminado', '2026-01-15', '2026-02-15')) === '2026-01-15 00:00 → 2026-02-15 00:00', 'los primeros meses: 31 ene → 28 feb y 15 ene → 15 feb');
     for (let i = 0; i < 5 && !TODAS.every((id) => sig(id)); i++) await barrer();
-    for (const q of ['31', '15']) {
+    for (const q of ['dia', 'tarde']) {
       const ren = PRI[q].map(sig), ids = ren.map((x) => x || 0).join(',');
       ok(ren.every(Boolean), `${q} · las tres cadenas se renovaron`);
-      CAD[q].forEach((c, k) => ok(per(ren[k]) === `${c.bordes[c.bordes.length - 1]} 00:00 → ${c.sigue} 00:00`, `${q} · la que toca hoy en la cadena ${k + 1} (empezó el ${c.bordes[0]}): ${per(ren[k])}`));
+      CAD[q].forEach((c, k) => ok(q === 'dia' ? per(ren[k]) === `${HOY} 00:00 → ${c.sigue} 00:00` : per(ren[k]).startsWith(`${HOY} `) && per(ren[k]).endsWith(` → ${c.sigue} 00:00`), `${q} · cadena ${k + 1} (empezó el ${c.bordes[0]}, terminó el ${c.bordes[c.bordes.length - 1]}): ${per(ren[k])}`));
       ok(sql(`select count(*) || '|' || min(amount_cents) || '|' || max(amount_cents) || '|' || min(reason) || '|' || max(reason) from sponsorship_payments where kind = 'negocio' and ref_id in (${ids})`) === `3|${MES}|${MES}|renovacion|renovacion`,
         `${q} · tres cobros de renovación, uno por período, con el precio del mes (${usd(MES)})`);
       ok(sql(`select count(*) from sponsorships where id in (${ids}) and price_cents = ${MES} and duration = 'month' and renewed_from is not null`) === '3', `${q} · cada renovación: 1 mes, el precio del mes, encadenada a la anterior`);
     }
     // El aviso y la auditoría de cada renovación dicen el mismo fin que la base (sale de fechasPeriodo, una sola vez).
     ok(sql(`select count(*) from audit_entries where action = 'patrocinio.renovado_solo' and target_id in (${T31.map((x) => `'${x}'`).join(',')}) and (after->>'hasta')::timestamptz = (select ends_at from sponsorships where id = (after->>'patrocinio')::bigint)`) === '3',
-      '31 · la auditoría de cada renovación lleva el mismo fin que el patrocinio');
+      'dia · la auditoría de cada renovación lleva el mismo fin que el patrocinio');
     // Los demás puestos, si hay más de seis, los ocupan negocios de la semilla: a la cuarta cadena de cada una no le queda.
     const OCUP = sql(`select coalesce(string_agg(id, ',' order by id), '') from (select id from businesses where category_id = '${CAT}' and city_id = 'hzl' and status = 'active' and owner_user_id is null and id not like '%-reclamo-%' order by id limit ${PUESTOS - 6}) x`).split(',').filter(Boolean);
     ok(OCUP.length === PUESTOS - 6, `los ${PUESTOS} puestos quedan ocupados (6 renovados y ${OCUP.length} de la semilla)`);
     for (const o of OCUP) sql(`insert into sponsorships (business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id)
       values ('${o}', '${CAT}', 'hzl', now(), now() + interval '1 day', 'month', 'activo', ${MES}, '${U}')`);
-    for (const [c, biz, q] of [[CAD[31][0], N31, '31'], [CAD[15][0], N15, '15']]) {
+    for (const [c, biz, q] of [[CAD.dia[0], N31, 'dia'], [CAD.tarde[0], N15, 'tarde']]) {
       const id = sembrar(biz, c);
       for (let i = 0; i < 4 && !estado(id).startsWith('terminado'); i++) await barrer();
       ok(estado(id) === 'terminado|no quedaba puesto' && sig(id) === '', `${q} · la cuarta no encuentra puesto: termina sin cobrar`);
