@@ -11,7 +11,7 @@ import { useEffect, useId, useState, type ComponentType, type MouseEvent } from 
 import type { Casa, OficioPub, OficiosPublico, Vehiculo } from "@/lib/oficios-publico";
 import type { AskServicio } from "@/lib/catalogo-sub";
 import { PRE_K, cobroMinimo, desdeDe, detalleL, minimoUnidad, precioL, puedeNoSaber, puedePre, unidadDe } from "@/lib/oficios-texto";
-import { precioLista, precioOpcionL } from "@/lib/opciones-svc";
+import { conLoQueFalta, precioLista, precioOpcionL } from "@/lib/opciones-svc";
 import { admiteLlanta, admitePq, admitePz, conVisitaCot } from "@/lib/solicitudes-comun";
 import { visitaDelPresupuesto } from "./visita/acciones";
 import { casaElegir, casaGuardar, vehiculoElegir, vehiculoGuardar } from "./acciones-oficio";
@@ -268,10 +268,10 @@ export function OfHoja({ v }: { v: Of }) {
     done: q.wm != null, opts: [...((s.dur ?? 0) <= 120 ? [{ k: "espera", label: E2("Espero en el taller", "I wait at the shop") }] : []), { k: "deja", label: E2("Lo dejo y me avisan", "I drop it off and they text me") }].map((o) => ({ label: o.label, price: "", selected: q.wm === o.k })),
     onToggle: (i) => up({ wm: ((s.dur ?? 0) <= 120 ? ["espera", "deja"] : ["deja"])[i] ?? null }) });
   const extras = a.x ?? [];
-  const base = a.sz && szIdx != null ? a.sz[szIdx]! : s.cents;
+  const base = a.sz ? a.sz[szIdx ?? 0]! : s.cents, F = conLoQueFalta(s.opts, q.opts); // lo que falta por elegir cuenta con lo más barato, como en la lista
   let dur = s.dur ?? 0;
   const cambios: number[] = [];
-  s.opts.forEach((g, gi) => { const o = g.o[q.opts[String(gi)] ?? -1]; if (o) { cambios.push(o.p); dur += o.m; } });
+  s.opts.forEach((g, gi) => { const o = g.o[F.opts[String(gi)] ?? -1]; if (o) { cambios.push(o.p); if (q.opts[String(gi)] != null) dur += o.m; } });
   // La misma regla que el servidor (lib/total-servicio.ts): un total que las opciones dejan en $0 o menos no vale; nunca se dice «Gratis».
   const conOp = totalSinRecorte(base, cambios), sinTotal = conOp === null;
   let total = conOp ?? 0;
@@ -280,7 +280,7 @@ export function OfHoja({ v }: { v: Of }) {
   if (libre) total = Math.max(total * minimoUnidad(s), cobroMinimo(s));
   q.adds.forEach((i) => { const x = extras[i]; if (x) { total += x.p; dur += x.m; } });
   const precioOk = !a.sz || szIdx != null;
-  const totalL = sinTotal ? E2("No disponible", "Not available") : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : precioOk ? `${(["desde", "pres"].includes(s.k) || libre) && total > 0 ? E2("Desde ", "From ") : ""}${s.gratis && !total ? E2("Gratis", "Free") : s.k === "plan" ? precioL({ ...s, cents: total }, es) : total ? dinero(total) : E2("Gratis", "Free")}` : `${E2("Desde ", "From ")}${dinero(a.sz![0]!)}`;
+  const totalL = sinTotal ? E2("No disponible", "Not available") : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : precioOk ? `${((["desde", "pres"].includes(s.k) && s.visita == null) || libre || F.desde) && total > 0 ? E2("Desde ", "From ") : ""}${s.gratis && !total ? E2("Gratis", "Free") : s.k === "plan" ? precioL({ ...s, cents: total }, es) : total ? dinero(total) : E2("Gratis", "Free")}` : `${E2("Desde ", "From ")}${dinero(total)}`;
   const dep = depositoVer(op, s, total, auto ? null : v.casa), zipM = auto ? null : zipMalo(op, s, total, v.casa, es);
   const pend = groups.find((g) => !g.done), bad = (!!cpU && !cpU.ok) || !!zipM, sinDato = auto ? vehM === "req" && !v.veh : !v.casa;
   // Lo que no tiene Booking en este bloque: la grúa y «solo sin cita» se llaman o se visitan; emergencia, presupuesto a

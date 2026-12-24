@@ -18,7 +18,7 @@ type N = "Icon" | "Button" | "Tag" | "OptionGroup" | "AddOnRow" | "StaffPicker" 
 const { Icon, Button, Tag, OptionGroup, AddOnRow, StaffPicker, DepositNote, ReservationCard } = UI as unknown as Record<N, ComponentType<any>>;
 
 import { masBarata } from "@/lib/oficios-texto";
-import { desdeOpciones } from "@/lib/opciones-svc";
+import { conLoQueFalta, desdeOpciones } from "@/lib/opciones-svc";
 import { totalSinRecorte } from "@/lib/total-servicio";
 import { usd as __usd_dinero } from "@/lib/dinero-comun";
 export const dinero = __usd_dinero;
@@ -59,11 +59,13 @@ export function precioFila(s: ServicioPub, silla: boolean, persona: string | nul
   if (silla && !persona && s.hacen.length) return deA(s.hacen.map((h) => h.cents + mb));
   return `${desde || (!persona && s.desde) ? dosIdiomas(es, "Desde ", "From ") : ""}${dinero((s.hacen.find((h) => h.id === persona)?.cents ?? s.cents) + mb)}`;
 }
-/* El total mientras se elige: sin nadie elegido donde cada quien pone su precio, de cuánto a cuánto con las opciones puestas; con alguien, el suyo. */
-export function totalAhora(s: ServicioPub, extras: ServicioPub[], h: Pick<Hoja, "opts" | "adds">, silla: boolean, persona: string | null, es: boolean): string {
+/* El total mientras se elige: sin nadie elegido donde cada quien pone su precio, de cuánto a cuánto con las opciones puestas; con alguien, el suyo. Lo que falta por elegir cuenta
+   con lo más barato y se dice «Desde», como la fila (conLoQueFalta). */
+export function totalAhora(s: ServicioPub, extras: ServicioPub[], h0: Pick<Hoja, "opts" | "adds">, silla: boolean, persona: string | null, es: boolean): string {
+  const { opts, desde } = conLoQueFalta(s.opts, h0.opts), h = { ...h0, opts };
   if (!s.gratis && silla && !persona && s.hacen.length) return deA(s.hacen.map((x) => precio({ ...s, cents: x.cents }, extras, h, null).cents));
   const c = precio(s, extras, h, persona).cents;
-  return s.gratis && !c ? dosIdiomas(es, "Gratis", "Free") : dinero(c);
+  return s.gratis && !c ? dosIdiomas(es, "Gratis", "Free") : `${desde || (!persona && s.desde) ? dosIdiomas(es, "Desde ", "From ") : ""}${dinero(c)}`;
 }
 export function citaUrl(negocio: string, h: Hoja) {
   const q = new URLSearchParams({ s: h.svc });
@@ -272,7 +274,7 @@ export function SvcHoja({ v }: { v: Svc }) {
   }));
   const pros = v.silla ? cand.map((p) => {
     const pp = precio(s, cp.extras, q, p.id), nx = v.prx(p.id);
-    return { p, on: q.con === p.id, price: s.gratis && !pp.cents ? E2("Gratis", "Free") : dinero(pp.cents), dep: p.dep && !(s.gratis && !pp.cents) ? `${E2("DEPÓSITO ", "DEPOSIT ")}${dinero(p.dep)}` : E2("SIN DEPÓSITO", "NO DEPOSIT"),
+    return { p, on: q.con === p.id, price: totalAhora(s, cp.extras, q, true, p.id, es), dep: p.dep && !(s.gratis && !pp.cents) ? `${E2("DEPÓSITO ", "DEPOSIT ")}${dinero(p.dep)}` : E2("SIN DEPÓSITO", "NO DEPOSIT"),
       seat: p.silla ? `${v.w.silla} ${p.silla}`.toUpperCase() : "", meta: nx ? `${E2("PRÓX ", "NEXT ")}${v.nxL(nx)}`.toUpperCase() : "" };
   }) : [];
   const people = !v.silla && cp.pol.pick && cand.length > 1 ? cand.map((p) => { const nx = v.prx(p.id); return { id: p.id, name: p.corto, image: p.foto ?? undefined, next: nx ? (nx.i === 0 ? horaL(nx.m) : diaS(cp.hoy, nx.i, es)).toUpperCase() : "", soon: nx?.i === 0 }; }) : [];
@@ -281,8 +283,7 @@ export function SvcHoja({ v }: { v: Svc }) {
   const dep = s.gratis && !P.cents ? 0 : quien?.dep ?? 0;
   const depT = dep ? (quien?.auto ? E2(`Depósito de ${dinero(dep)}: se cobra al confirmar y se descuenta del total.`, `${dinero(dep)} deposit: charged on confirmation and taken off the total.`)
     : E2(`Depósito de ${dinero(dep)}: se retiene al enviar, se cobra cuando confirman y se descuenta del total. Si ${v.silla ? quien!.corto : cp.negocio.nombre} no confirma, se libera completo.`, `${dinero(dep)} deposit: held when you send, charged once confirmed and taken off the total. If ${v.silla ? quien!.corto : cp.negocio.nombre} does not confirm, it is fully released.`)) : "";
-  const rango = (() => { const ps = cand.map((p) => precio(s, cp.extras, q, p.id).cents); const lo = Math.min(...ps), hi = Math.max(...ps); return lo === hi ? dinero(lo) : `${dinero(lo)}–${dinero(hi)}`; })();
-  const total = !P.ok ? E2("No disponible", "Not available") : s.gratis && !P.cents ? E2("Gratis", "Free") : v.silla && !own ? rango : dinero(P.cents);
+  const total = !P.ok ? E2("No disponible", "Not available") : totalAhora(s, cp.extras, q, v.silla, own, es);
   const stfName = !v.silla && q.con && q.con !== "any" ? cp.gente.find((p) => p.id === q.con)?.corto : null;
   const cta = pend ? `${E2("Elige: ", "Choose: ")}${pend.title.toLowerCase()}` : needWho ? E2("Elige con quién", "Choose who") : !P.ok ? E2("Elige otra opción", "Choose another option") : E2("Elegir día y hora", "Choose day and time");
   const go = () => { if (pend || needWho || !P.ok) return; router.push(citaUrl(cp.negocio.id, { ...q, con: v.silla ? q.con : q.con ?? "any" })); };

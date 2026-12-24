@@ -98,6 +98,12 @@ export function desdeOpciones(cents: number, opts: readonly GrupoOpc[] | null | 
   const lo = cents + masBarata(opts), cambia = (opts ?? []).some((g) => g.o.some((o) => o.p !== 0));
   return lo > 0 && cambia ? lo : null;
 }
+/* Mientras falta elegir, el total cuenta lo más barato de cada grupo sin elegir: así dice lo mismo que la fila del servicio y nunca menos de lo que se puede reservar.
+   `desde` = falta un grupo que cambia el precio. */
+export function conLoQueFalta(opts: readonly GrupoOpc[] | null | undefined, elegidas: Record<string, number>): { opts: Record<string, number>; desde: boolean } {
+  const L = opts ?? [], falta = L.flatMap((g, gi) => (g.o.length && !g.o[elegidas[String(gi)] ?? -1] ? [gi] : []));
+  return { opts: { ...elegidas, ...Object.fromEntries(falta.map((gi) => { const p = L[gi]!.o.map((o) => o.p); return [String(gi), p.indexOf(Math.min(...p))]; })) }, desde: falta.some((gi) => L[gi]!.o.some((o) => o.p !== 0)) };
+}
 /* El precio en la lista de la ficha y del panel (Auto y Hogar): el de desdeDe si las opciones lo cambian; si no, precioL. Por hora, el de la hora con lo más barato. */
 export function precioLista(s: Parameters<typeof precioL>[0] & { opts?: readonly GrupoOpc[] | null }, es: boolean): string {
   if (s.gratis || !llevaOpciones(s.k) || s.k === "cotiza" || desdeOpciones(s.cents, s.opts) === null) return precioL(s, es);
