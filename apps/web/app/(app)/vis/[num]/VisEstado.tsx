@@ -54,7 +54,7 @@ export function VisEstado({ x, es, franja = null }: { franja?: ReactNode; x: Vis
     change_proposed: ["warning", "bg-pro/20", "var(--tl-pro-ink)", E2("TE PROPONEN UN CAMBIO", "THEY PROPOSE A CHANGE"), x.alt ? cuandoVis(x.alt.dia, x.alt.min, es) : "", E2("Esa hora ya no está libre. Si esta no te sirve, no pasa nada.", "That time is no longer free. If this one does not work, nothing happens.")],
     declined: ["warning", "bg-danger/10", "var(--tl-danger)", E2("NO PUDO", "COULD NOT"), E2(`No hay ${nm(Q.t).toLowerCase()} a esa hora`, `No ${nm(Q.t).toLowerCase()} at that time`), nada],
     expired: ["clock", "bg-ink/[.06]", grey, E2("SIN RESPUESTA", "NO REPLY"), E2("No contestaron a tiempo", "No reply in time"), nada],
-    cancelled: ["close", "bg-ink/[.06]", grey, E2("CANCELADA", "CANCELLED"), cx, x.motivoNeg ? `«${x.motivoNeg}». ${nada}` : x.cancelo === "retirado" ? `${E2("No es culpa tuya.", "It is not your fault.")} ${nada}` : nada],
+    cancelled: ["close", "bg-ink/[.06]", grey, E2("CANCELADA", "CANCELLED"), cx, x.motivoNeg ? `«${x.motivoNeg}». ${nada}` : x.cancelo === "retirado" ? `${E2("No es culpa tuya.", "It is not your fault.")} ${nada}${x.ayuda.abierta ? ` ${E2("Tu caso de ayuda sigue abierto.", "Your help case is still open.")}` : ""}` : nada],
     done: noFue ? ["close", "bg-ink/[.06]", grey, E2("NO FUISTE", "MISSED"), E2(`${B} marcó que no fuiste`, `${B} marked that you did not go`), E2("No hay multa. Si es un error, escríbele por Mensaje.", "There is no penalty. If it is a mistake, send them a Message.")]
       : ["verified", "bg-signal/[.18]", G, E2("PASÓ", "HAPPENED"), nm(Q.paso), E2("Tu reseña sale verificada.", "Your review shows as verified.")],
   };
