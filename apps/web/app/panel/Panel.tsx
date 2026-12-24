@@ -722,7 +722,11 @@ function fotos(c: Ctx): (Bloque | null)[] {
    sube a /api/negocio/video (el servidor lo recorta, lo deja en 720p y saca la portada) y queda en revisión; el aprobado de antes sigue. */
 function videoBloques(c: Ctx): (Bloque | null)[] {
   const { d, E2 } = c, v = d.video, cols2 = c.desk && c.w >= 1100 && !c.detCol ? "repeat(2,minmax(0,1fr))" : undefined;
+  const mmss = (s: number) => `0:${String(Math.min(59, Math.round(s))).padStart(2, "0")}`;
   if (!d.pro) return [{ type: "rows", k: E2("VIDEO DE PRESENTACIÓN · PRO", "INTRO VIDEO · PRO"), cols: cols2, items: [
+    // S-47 · Sin Pro no se ve en su página, pero sigue siendo suyo: lo ve aquí, por su dirección privada.
+    v.aprobado ? { img: `url("${v.aprobado.poster}")`, imgW: "56px", t: `${E2("Tu video", "Your video")} · ${mmss(v.aprobado.segundos)}`, s: E2("Guardado. Vuelve con Pro.", "Saved. Comes back with Pro."),
+      acts: [{ l: E2("Ver", "Watch"), icon: "image", onClick: () => { window.open(v.aprobado!.src, "_blank", "noopener"); } }, { l: "Pro", icon: "lock", onClick: () => c.setUi({ planHoja: true }) }] } :
     { icon: "image", t: E2("Tu video", "Your video"), s: E2("Un video corto que se mueve en tu tarjeta y arriba de tu página. Es de Pro.", "A short video that plays on your card and at the top of your page. It is Pro."),
       acts: [{ l: "Pro", icon: "lock", onClick: () => c.setUi({ planHoja: true }) }] }] }];
   const pct: number | null = c.ui.vSub ?? null;
@@ -740,7 +744,6 @@ function videoBloques(c: Ctx): (Bloque | null)[] {
       x.send(fd);
     }) as Promise<{ ok: true } | { ok: false; mensaje: { es: string; en: string } }>, E2("Video subido. Lo revisamos en menos de 24 h.", "Video uploaded. We review it in under 24 h."), () => c.setUi({ vSub: null }));
   }, "video/*");
-  const mmss = (s: number) => `0:${String(Math.min(59, Math.round(s))).padStart(2, "0")}`;
   const quitar = { l: E2("Quitar", "Remove"), icon: "trash", off: c.pending || pct != null, onClick: () => c.run(() => videoQuitar(d.id), E2("Quitamos tu video. Tu página vuelve a la foto de portada.", "Video removed. Your page goes back to the cover photo.")) };
   const cambiar = { l: E2("Cambiar video", "Change video"), icon: "image", off: c.pending || pct != null, onClick: subir };
   const fila = pct != null
@@ -749,8 +752,10 @@ function videoBloques(c: Ctx): (Bloque | null)[] {
       ? { img: `url("${v.revision.poster}")`, imgW: "56px", t: `${E2("Tu video", "Your video")} · ${mmss(v.revision.segundos)}`, s: E2("En revisión · menos de 24 h. Mientras, sale tu foto de portada.", "In review · under 24 h. Meanwhile your cover photo shows.") + (v.aprobado ? E2(" (o el video que ya tenías)", " (or the video you already had)") : ""), acts: [cambiar, quitar] }
       : v.aprobado
         ? { img: `url("${v.aprobado.poster}")`, imgW: "56px", t: `${E2("Tu video", "Your video")} · ${mmss(v.aprobado.segundos)}`, s: E2("Aprobado · se mueve en tu tarjeta y arriba de tu página.", "Approved · plays on your card and at the top of your page."), acts: [cambiar, quitar] }
+        : v.oculto
+          ? { icon: "ban", t: E2("Lo ocultó To'Latino", "Hidden by To'Latino"), s: E2(`Motivo: ${v.oculto.motivo.es.replace(/\.$/, "")}. Puedes subir otro.`, `Reason: ${v.oculto.motivo.en.replace(/\.$/, "")}. You can upload another one.`), acts: [{ ...cambiar, l: E2("Subir otro", "Upload another") }] }
         : v.rechazado
-          ? { icon: "image", t: E2("No aprobado", "Not approved"), s: `${E2("No aprobado", "Not approved")}${v.rechazado.motivo ? ` · ${v.rechazado.motivo}` : ""}`, acts: [{ ...cambiar, l: E2("Subir otro", "Upload another") }] }
+          ? { icon: "image", t: E2("No aprobado", "Not approved"), s: `${E2("No aprobado", "Not approved")}${v.rechazado.motivo.es ? ` · ${E2(v.rechazado.motivo.es, v.rechazado.motivo.en)}` : ""}`, acts: [{ ...cambiar, l: E2("Subir otro", "Upload another") }] }
           : { icon: "image", t: E2("Sin video", "No video"), s: E2("Tu tarjeta y tu página muestran tu foto de portada.", "Your card and page show your cover photo."), acts: [{ l: E2("Subir video", "Upload video"), icon: "image", off: c.pending, onClick: subir }] };
   return [
     { type: "rows", k: E2("VIDEO DE PRESENTACIÓN · PRO", "INTRO VIDEO · PRO"), cols: cols2, items: [fila] },

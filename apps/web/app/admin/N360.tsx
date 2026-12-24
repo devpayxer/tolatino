@@ -7,6 +7,7 @@ import { SoporteDe360, type CasoSop } from "./SoporteDe360";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
+import { MOTIVOS_VIDEO } from "@/lib/video-motivos";
 import { useState, useTransition, type ComponentType, type ReactNode } from "react";
 import type { Dinero } from "@/lib/admin-dinero";
 import type { CompaNegocio } from "@/lib/compa/admin-compa";
@@ -17,7 +18,7 @@ import { fmtHora } from "@/lib/panel-reglas";
 import { KIND_ETIQ } from "@/lib/catalogo-sub-comun";
 import { KINDS_LOCAL } from "@/lib/noche-comun";
 import { PuntoAdmin } from "./PuntoAdmin";
-import { cambiarEstado, especialidadVerificar, precioCorregir, quienCorregir, tipoForzado, cierreTemporal, editarCampo, especialidadesCambiar, foto, licencia, moduloPausar, nota, novedadOcultar, vacanteOcultar, platoOcultar, propiedadOcultar, mayoresRevisar, carroOcultar, reabrir, resenaOcultar, restaurar, sello, staffPagina, mensajeAlDueno, invitarReclamar, pedirCategoria, pedirTransferencia, accesoPanelEquipo } from "./acciones-negocios";
+import { cambiarEstado, especialidadVerificar, precioCorregir, quienCorregir, tipoForzado, cierreTemporal, editarCampo, especialidadesCambiar, foto, licencia, moduloPausar, nota, novedadOcultar, videoOcultar, vacanteOcultar, platoOcultar, propiedadOcultar, mayoresRevisar, carroOcultar, reabrir, resenaOcultar, restaurar, sello, staffPagina, mensajeAlDueno, invitarReclamar, pedirCategoria, pedirTransferencia, accesoPanelEquipo } from "./acciones-negocios";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { N360Dinero } from "./N360Dinero";
@@ -70,6 +71,9 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "negocio.invitar_reclamar": E2("invitó por SMS a reclamar", "invited by SMS to claim"), "mkt.destacado.fijar": E2("destacó a", "featured"),
   "mkt.destacado.quitar": E2("sacó de la rotación a", "removed from rotation"), "resena.ocultar": E2("ocultó una reseña de", "hid a review of"),
   "resena.mostrar": E2("volvió a mostrar una reseña de", "showed again a review of"),
+  "negocio.video.ver": E2("vio el video de", "watched the video of"),
+  "negocio.video.ocultar": E2("ocultó el video de", "hid the video of"),
+  "negocio.video.restaurar": E2("restauró el video de", "restored the video of"),
   "novedad.ocultar": E2("ocultó una novedad de", "hid an update from"),
   "novedad.mostrar": E2("volvió a mostrar una novedad de", "showed again an update from"),
   "vacante.ocultar": E2("ocultó una vacante de", "hid a job from"),
@@ -148,7 +152,7 @@ export function N360({ traspasos = [], auto = null, n, tab, din, oper, operK = "
   const bi = (x: { es: string; en?: string } | null | undefined) => (x ? (en ? x.en || x.es : x.es) : "");
   const klT = KL(E2), kl = (k: string, l: string) => klT[k] ?? l;
   const [toast, setToast] = useToast();
-  const [conf, setConf] = useState<Confirmar | null>(null);
+  const [conf, setConf] = useState<Confirmar | null>(null), [verVid, setVerVid] = useState<string | null>(null);
   const [espSel, setEspSel] = useState<string[] | null>(null), [espQ, setEspQ] = useState("");
   const [pend] = useTransition();
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); setEspSel(null); refrescar(router); };
@@ -412,6 +416,22 @@ export function N360({ traspasos = [], auto = null, n, tab, din, oper, operK = "
           ],
         }))} />
         {!n.resenas.length ? <A.AdminNote tone="info" icon="star">{E2("Sin reseñas.", "No reviews.")}</A.AdminNote> : null}
+        {/* Seguridad · S-47 · El video de presentación: verlo, ocultarlo con motivo y restaurarlo (el oculto se ve solo desde aquí). */}
+        {verVid ? (
+          <div data-video-360 style={{ position: "relative", height: 300, borderRadius: 18, overflow: "hidden", background: "var(--tl-ink)" }}>
+            <video src={`/api/medios/video/${verVid}/mp4`} poster={`/api/medios/video/${verVid}/jpg`} controls playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
+          </div>) : null}
+        {n.videos.length ? <A.AdminList label={E2(`VIDEO DE PRESENTACIÓN · ${n.videos.length}`, `INTRO VIDEO · ${n.videos.length}`)} rows={n.videos.map((v) => ({
+          icon: "image", title: `${v.dia} · ${Math.round(v.segundos)} s`,
+          sub: v.status === "oculto" ? E2(`Oculto: ${v.motivo ?? ""}`, `Hidden: ${v.motivo ?? ""}`) : v.status === "aprobado" ? (v.se ? (v.puesto ? E2("Sale en su tarjeta y en su página.", "Shows on their card and page.") : E2("Aprobado: sale en su página en cuanto esté listo.", "Approved: it shows on their page as soon as it is ready.")) : E2("Aprobado, pero no sale: el negocio no está activo o no es Pro.", "Approved, but not showing: the business is not active or not Pro."))
+            : v.status === "revision" ? E2("En revisión en Colas › Medios.", "In review in Queues › Media.") : v.status === "rechazado" ? E2(`No aprobado: ${v.motivo ?? ""}`, `Not approved: ${v.motivo ?? ""}`) : v.status === "reemplazado" ? E2("Lo reemplazó otro video.", "Replaced by another video.") : E2("Lo quitó el dueño.", "Removed by the owner."),
+          tag: v.status === "oculto" ? E2("OCULTO", "HIDDEN") : v.status === "aprobado" ? (v.se && v.puesto ? E2("EN SU PÁGINA", "ON THEIR PAGE") : E2("APROBADO", "APPROVED")) : v.status === "revision" ? E2("EN REVISIÓN", "IN REVIEW") : undefined, tone: v.status === "oculto" ? "danger" : v.status === "aprobado" ? "signal" : "neutral",
+          actions: ["aprobado", "oculto", "revision"].includes(v.status) ? [
+            { label: verVid === v.id ? E2("Cerrar el video", "Close the video") : E2("Ver el video", "Watch the video"), variant: "secondary", onClick: () => setVerVid(verVid === v.id ? null : v.id) },
+            ...(P.retirar && v.status === "aprobado" ? [{ label: E2("Ocultar el video", "Hide the video"), variant: "danger", onClick: () => setConf({ titulo: E2("¿Por qué se oculta el video?", "Why is the video being hidden?"), sub: E2("Sale de su tarjeta y de su página. El dueño ve el motivo en su panel.", "It leaves their card and page. The owner sees the reason in their dashboard."), peligro: true, plantillas: MOTIVOS_VIDEO.map((x) => E2(x.es, x.en)), nota: "persona", hacer: (m) => videoOcultar(n.id, v.id, true, m) }) }] : []),
+            ...(P.retirar && v.status === "oculto" && !v.otro ? [{ label: E2("Restaurar el video", "Restore the video"), variant: "secondary", onClick: () => setConf({ titulo: E2("¿Por qué vuelve el video?", "Why is the video coming back?"), plantillas: [E2("No rompe las reglas del barrio", "It doesn’t break the neighborhood rules"), E2("El reporte no trae evidencia", "The report has no evidence")], nota: "interna", hacer: (m) => videoOcultar(n.id, v.id, false, m) }) }] : []),
+          ] : undefined,
+        }))} /> : <A.AdminNote tone="info" icon="image">{E2("Sin video de presentación.", "No intro video.")}</A.AdminNote>}
         <A.AdminList label={E2(`NOVEDADES · ${n.novedades.length}`, `UPDATES · ${n.novedades.length}`)} rows={n.novedades.map((p) => ({
           icon: "news", title: p.title, sub: `${p.body ? `${p.body.slice(0, 90)} · ` : ""}${p.kind.toUpperCase()} · +${p.up} −${p.dn} · ${E2(`hace ${p.h < 24 ? `${Math.max(0, p.h)} h` : `${Math.floor(p.h / 24)} d`}`, `${p.h < 24 ? `${Math.max(0, p.h)} h` : `${Math.floor(p.h / 24)} d`} ago`)}${p.st === "adm" && p.hidden_reason ? E2(` · Oculta: ${p.hidden_reason}`, ` · Hidden: ${p.hidden_reason}`) : ""}`,
           tag: p.st === "adm" ? E2("OCULTA", "HIDDEN") : p.st === "quitada" ? E2("QUITADA POR EL DUEÑO", "REMOVED BY THE OWNER") : p.st === "detenida" ? E2("DETENIDA POR EL DUEÑO", "STOPPED BY THE OWNER") : p.st === "programada" ? E2("PROGRAMADA", "SCHEDULED") : p.st === "terminada" ? E2("TERMINADA", "ENDED") : undefined, tone: p.st === "adm" ? "danger" : "neutral",

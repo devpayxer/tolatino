@@ -4,7 +4,7 @@
   medios-nginx.py extraer <nginx-X.conf> <puerto_almacen> <puerto_nginx> <dir> [root]
       Saca de la configuración REAL (la del sandbox o la de producción) las ubicaciones de las fotos (/medios/…, las variantes y sus respaldos
       @tl_…), cambia el almacén por el de mentira (127.0.0.1:<puerto_almacen>) y arma un nginx.conf mínimo que escucha en <puerto_nginx>.
-      Falla si falta alguna de las cinco ubicaciones: la prueba nunca corre contra una copia a mano.
+      Falla si falta alguna de las ubicaciones: la prueba nunca corre contra una copia a mano.
   medios-nginx.py almacen <dir> <puerto>
       Un Garage de mentira: sirve los archivos de <dir> como el sitio web del bucket (404 si no está) y, como Garage, devuelve la caché de
       un año que guardó la subida (nginx tiene que esconderla en el respaldo).
@@ -13,7 +13,7 @@ import http.server
 import re
 import sys
 
-ESPERADAS = ["^~ /medios/privado/", "/medios/", r"~ ^/medios/n/[0-9a-f-]+\.w[0-9]+\.webp$", "@tl_maestra", "@tl_maestra_sin_webp", "@tl_fuera"]
+ESPERADAS = ["^~ /medios/privado/", "/medios/v/", "/medios/", r"~ ^/medios/n/[0-9a-f-]+\.w[0-9]+\.webp$", "@tl_maestra", "@tl_maestra_sin_webp", "@tl_fuera"]
 
 
 def bloques(texto):

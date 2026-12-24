@@ -7,7 +7,7 @@ const G = 'fotosConVariantes', V = 'apps/web/lib/fotos-variantes.ts', NP = 'infr
 const casos = [
   // Una ruta de subida pública que guarda la foto sin generar variantes.
   [G, 'apps/web/app/api/medios/route.ts', '  await guardarVariantes(id, img.data, img.info.width);\n', ''],
-  [G, 'apps/web/app/api/negocio/video/route.ts', 'cp = `v/${id}.jpg`;', 'cp = `n/${id}.jpg`;'],
+  [G, 'apps/web/app/api/negocio/video/route.ts', 'cp = claveOriginal(id, "jpg");', 'cp = `n/${id}.jpg`;'],
   // Variantes agrandadas, sin la calidad fija, con metadatos, o un fallo que tumba la subida.
   [G, V, 'const out: number[] = ANCHOS.filter((a) => a <= w);', 'const out: number[] = [...ANCHOS];'],
   [G, V, '.resize({ width, withoutEnlargement: true })', '.resize({ width })'],

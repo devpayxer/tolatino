@@ -1,7 +1,7 @@
 # Super Admin: Negocios y Colas · Super Admin: Businesses and Queues
 
 _Pantallas: ADM-COLAS (`/admin/colas`) y ADM-NEG (`/admin/negocios`, `/admin/negocios/{id}`), teléfono y escritorio. Para el equipo de To'Latino (y El
-Compa como copiloto del equipo). Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
+Compa como copiloto del equipo). Versión: 24 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 - **Colas:** todo lo que espera la decisión de una persona del equipo, la más vieja contra su plazo primero:
@@ -40,6 +40,7 @@ Compa como copiloto del equipo). Versión: 30 nov 2026. Audiencia: equipo. Tema:
 | Mantener / Ocultar / Ocultar y sancionar (advertencia, silencio 7 días, bloquear publicación 30 días, suspender 14 días) | Reportes de contenido (reseñas, 24 h) | colas · aprobar | Mantener: la reseña se queda; si el negocio pidió revisarla, el cliente ve «Revisada». Ocultar: sale de la página y de las ★; el autor ve OCULTA y el motivo en «Tu reseña» |
 | Ocultar / Restaurar una reseña | 360 › Contenido | neg · retirar | Igual que Ocultar en Reportes de contenido; Restaurar la devuelve a la página y a las ★ |
 | Ocultar / Mostrar una novedad · Pausar / Reanudar Novedades | 360 › Contenido | neg · retirar | La novedad sale de su página; panel: «OCULTA POR TO’LATINO» con el motivo. En pausa: sin pestaña y sin precios de oferta; el dueño ve el motivo |
+| Ver / Ocultar / Restaurar el video de presentación | 360 › Contenido | ver: neg · ver; lo demás: neg · retirar | **Ver el video** lo abre ahí mismo, también en revisión u oculto (queda en la auditoría). **Ocultar** pide motivo: sale de su tarjeta, de su página y su enlace deja de abrir; el dueño ve el motivo en su panel y en un aviso, y puede subir otro. **Restaurar** lo devuelve (si el negocio está activo y es Pro) y le avisa; si ya hay otro aprobado, primero se oculta ese. Nadie decide sobre su propio video ni el de su negocio |
 | Ocultar / Mostrar una vacante · Pausar / Reanudar Jobs | 360 › Contenido | neg · retirar | La vacante sale de su página y nadie nuevo aplica (las solicitudes se quedan); panel: «OCULTA POR TO’LATINO» con el motivo. En pausa: sin pestaña Jobs; el dueño ve el motivo |
 
 Toda acción pide motivo (salvo las aprobaciones, que guardan uno fijo) y queda en la auditoría: quién, qué, antes →
@@ -202,6 +203,11 @@ Si un cliente cancela un plan del hogar y su visita pagada ya pasó sin que nadi
 A los 90 días de pedido el borrado (se cambia en Configuración › Retención, de 30 a 180) los datos salen aunque quede algo sin terminar, y los Admins reciben
 «Cuenta borrada con algo en curso» con cuántas operaciones quedaban.
 
+## El video de presentación
+Un video es público solo mientras se ve en la página del negocio. Los motivos «desnudez», «violencia» y «contenido que no se permite» le llegan al dueño como «no cumple las
+reglas de To'Latino»; el motivo exacto queda para el equipo. En Sistema › Salud, «Videos» dice cuántos archivos no tienen explicación (nunca se borran solos) y cuántos esperan salir o
+ponerse (se reintentan solos). ¿Lo aprobé y todavía no sale? Puede tardar un minuto; mientras, sigue lo que había.
+
 ## English
 
 ### What it does
@@ -241,6 +247,7 @@ A los 90 días de pedido el borrado (se cambia en Configuración › Retención,
 | Keep / Hide / Hide and sanction (warning, 7-day mute, 30-day posting block, 14-day suspension) | Content reports (reviews, 24 h) | queues · approve | Keep: the review stays; if the business asked for a review of it, the customer sees «Reviewed». Hide: it leaves the page and the ★; the author sees HIDDEN and the reason in «Your review» |
 | Hide / Restore a review | 360 › Content | biz · remove | Same as Hide in Content reports; Restore puts it back on the page and in the ★ |
 | Hide / Show an update · Pause / Resume Updates | 360 › Content | biz · remove | The update leaves its page; dashboard: «HIDDEN BY TO’LATINO» with the reason. When paused: no tab and no deal prices; the owner sees the reason |
+| Watch / Hide / Restore the intro video | 360 › Content | watch: biz · view; the rest: biz · remove | **Watch the video** opens it right there, also in review or hidden (it goes to the audit log). **Hide** asks for a reason: it leaves their card, their page, and its link stops opening; the owner sees the reason in their dashboard and in a notice, and can upload another one. **Restore** brings it back (if the business is active and Pro) and tells them; if another one is already approved, hide that one first. Nobody decides on their own video or on their own business’s |
 | Hide / Show an opening · Pause / Resume Jobs | 360 › Content | biz · remove | The opening leaves its page and no new person applies (applications stay); dashboard: «HIDDEN BY TO’LATINO» with the reason. When paused: no Jobs tab; the owner sees the reason |
 
 Every action asks for a reason (except approvals, which store a fixed one) and goes to the audit log: who, what, before → after, reason and when.
@@ -404,3 +411,8 @@ If a customer cancels a home plan and its paid visit already passed with nobody 
 #### Deleted account with something in progress
 90 days after the deletion request (editable in Settings › Retention, 30 to 180) the data goes even if something is unfinished, and the Admins get "Deleted
 account with something in progress" with how many operations were left.
+
+### The intro video
+A video is public only while it shows on the business page. In Business 360° › Content you can **Watch**, **Hide** (with a reason the owner sees) and **Restore** it; if another
+one is already approved, hide that one first. The reasons «nudity», «violence» and «content that isn't allowed» reach the owner as «breaks To'Latino's rules»; the exact reason stays with
+the team. In System › Health, «Videos» shows how many files have no explanation (never deleted on their own) and how many are waiting (retried on their own).

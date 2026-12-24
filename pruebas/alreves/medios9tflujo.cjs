@@ -84,7 +84,7 @@ const MiB = 1024 * 1024;
       const antes = S3.pedidos.length;
       const f = D.formularioEnFlujo({ largo: 5 * MiB, conLargo: false });
       const r = await subir(f);
-      ok(r.st === 200 && r.j.ok && r.j.segundos === 30 && /^\/medios\/v\/[0-9a-f-]{36}\.mp4$/.test(r.j.src), `200 «ok», ${r.j.segundos} s, ${r.j.src}`);
+      ok(r.st === 200 && r.j.ok && r.j.segundos === 30 && !('src' in r.j) && !('poster' in r.j), `200 «ok», ${r.j.segundos} s, sin ninguna dirección`);
       const put = S3.pedidos.slice(antes).filter((p) => p.metodo === 'PUT');
       const mp4 = put.find((p) => /\.mp4$/.test(p.clave)), jpg = put.find((p) => /\.jpg$/.test(p.clave));
       ok(mp4 && mp4.bytes === 3 * MiB && mp4.largo === 3 * MiB && mp4.shaOk && mp4.firmado && mp4.tipo === 'video/mp4', `el MP4 del servicio llega al almacén entero (${mp4?.bytes} B), con content-length y firmado con su sha256`);

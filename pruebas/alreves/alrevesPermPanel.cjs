@@ -27,7 +27,7 @@ const casos = [
   [PN, '    pag ? licenciasPanel(id) : Promise.resolve([]),', '    licenciasPanel(id),', 'las licencias se consultan solo con «Tu página»'],
   [PN, 'pag || cat ? permisosDe(id) : Promise.resolve(SIN_PERMISOS),', 'permisosDe(id),', 'qué permisos le faltan se consulta solo con «Tu página» o Lo que vendes'],
   [PN, 'lic: !pag || !(licCat.rows.length', 'lic: !(licCat.rows.length', 'las licencias viajan solo con «Tu página»'],
-  [PN, 'video: pag ? await videoPanel(b.id) : { aprobado: null, revision: null, rechazado: null },', 'video: await videoPanel(b.id),', 'el video se consulta solo con «Tu página»'],
+  [PN, 'video: pag ? await videoPanel(b.id) : { aprobado: null, revision: null, rechazado: null, oculto: null },', 'video: await videoPanel(b.id),', 'el video se consulta solo con «Tu página»'],
   [PN, 'trial: pag && tr && tr.on ? tr : null,', 'trial: tr && tr.on ? tr : null,', 'la prueba Pro (con sus cifras) viaja solo con «Tu página»'],
   [PN, 'const tope = !(ord || cat || pay) ? { cap: 0, usados: 0 } : pro', 'const tope = pro', 'el uso del plan Free solo con Hoy, Lo que vendes o Cobros'],
   // Una consulta NUEVA a una tabla de una parte, sin su condición (la clase, no solo las de hoy).

@@ -312,6 +312,7 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["almacenHuerfanas", async () => (await import("./almacen-huerfanas")).barrerHuerfanas()],
         // s1 (0311) · La purga del borde: las direcciones de fotos que salieron del almacén y Cloudflare todavía no soltó se le piden otra vez (en lotes de 100,
         // con su tope de intentos y el aviso a los Admins de las agotadas). Sin la llave de Cloudflare la cola espera (Sistema › Salud). Guardián bordeSueltaLoBorrado.
+        ["videos", async () => (await import("./video-archivo")).barrerVideos()], // S-47 · un video está en su dirección pública mientras se ve
         ["bordePurga", async () => { await (await import("./borde")).barrerBorde(); }],
         // 9n-4 · «Me lo devolvieron» sin respuesta: recordatorio a la mitad y cierre a los ayuda_devuelto_dias (4if). El Repartidor: la oferta sola a los que
         // están en línea (rep_auto_intentos) y el recordatorio de los programados (rep_programado_min antes de estar listos).

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { NextResponse, type NextRequest } from "next/server";
 import sharp from "sharp";
@@ -6,6 +6,7 @@ import { mismoOrigen } from "@/lib/cuenta";
 import { db, tx } from "@/lib/db";
 import { valor } from "@/lib/config";
 import { guardarArchivo, guardarObjeto, mediosListos, urlPublica } from "@/lib/medios";
+import { claveOriginal } from "@/lib/video-archivo";
 import { LIMITE_PIXELES } from "@/lib/formato-imagen";
 import { recibirArchivo } from "@/lib/subida";
 import { accesoPanel } from "@/lib/panel";
@@ -15,7 +16,9 @@ import { rechazoPorHuella } from "@/lib/retencion-subida";
 /* C-001 · Subir el video de presentación (Panel › Tu página › Fotos · «Video de presentación · Pro»). Solo un miembro con acceso a «Tu
    página» de un negocio Pro, desde el mismo sitio. El servidor decide todo: el servicio propio (ffmpeg) lo recorta a video_max_s segundos,
    lo deja en 720p sin metadatos y saca la portada; si no es un video, no entra. Queda EN REVISIÓN (cola «Medios» del Super Admin): el que
-   ya estaba aprobado sigue en la página hasta que este se apruebe. El original nunca se guarda. Hasta 120 MB (nginx abre solo esta ruta).
+   ya estaba aprobado sigue en la página hasta que este se apruebe. El archivo que llegó nunca se guarda (solo su huella).
+   Seguridad · S-47 · El video procesado y su portada se guardan SOLO en su sitio privado (privado/v/); en su dirección pública los pone y los saca
+   lib/video-archivo.ts, mientras se ven en la página. La respuesta no trae ninguna dirección. Hasta 120 MB (nginx abre solo esta ruta).
    9t · Medios en flujo: el video NUNCA está entero en la memoria de la app. Llega por partes al disco (lib/subida.ts recibirArchivo, con el tope
    aplicado mientras llega), va por partes al servicio y su resultado vuelve por partes al disco y de ahí al almacén (guardarArchivo); la carpeta
    temporal se borra pase lo que pase (finally). Y hay cupo de videos a la vez (lib/video-negocio.ts turnoVideo: por proceso y entre procesos):
@@ -49,7 +52,7 @@ export async function POST(req: NextRequest) {
   let dir = "";
   try {
     dir = await carpetaSubida();
-    const rec = await recibirArchivo(req, { campo: "video", tope: MAX, ruta: join(dir, "entrada") });
+    const rec = await recibirArchivo(req, { campo: "video", tope: MAX, ruta: join(dir, "entrada"), huella: true });
     if (!rec.ok && rec.motivo === "grande") return err(413, "El video pesa demasiado (máximo 120 MB).", "The video is too large (120 MB max).");
     if (!rec.ok) return err(400, "No llegó el video.", "The video did not arrive.");
     const p = await procesarVideo({ ruta: join(dir, "entrada"), bytes: rec.bytes }, await valor("video_max_s"), dir);
@@ -62,7 +65,7 @@ export async function POST(req: NextRequest) {
     const portada = await sharp(p.portada, { limitInputPixels: LIMITE_PIXELES }).rotate().resize({ width: 1280, height: 1280, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
     // S-47 · La portada, como toda foto: por su huella.
     if (await rechazoPorHuella({ datos: portada, userId: a.yo.id })) return noEsVideo();
-    const id = randomUUID(), cv = `v/${id}.mp4`, cp = `v/${id}.jpg`;
+    const id = randomUUID(), cv = claveOriginal(id, "mp4"), cp = claveOriginal(id, "jpg");
     await guardarArchivo(cv, p.mp4.ruta, "video/mp4", p.mp4.sha256);
     await guardarObjeto(cp, portada, "image/jpeg");
     const fila = await tx(async (c) => {
@@ -72,15 +75,15 @@ export async function POST(req: NextRequest) {
         await c.query(`update queue_items set status = 'decided', decision = 'reemplazado', reason = 'El negocio subió otro video.', decided_at = now() where queue = 'medios' and subject_kind = 'business_video' and subject_id = $1 and status = 'open'`, [v.id]);
       }
       const r = (await c.query<{ id: string }>(
-        `insert into business_videos (business_id, city_id, url, poster_url, seconds, width, height, bytes, uploaded_by) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id::text`,
-        [a.negocio.id, a.negocio.city_id, urlPublica(cv), urlPublica(cp), p.segundos, p.ancho, p.alto, p.mp4.bytes, a.yo.id])).rows[0]!;
+        `insert into business_videos (business_id, city_id, url, poster_url, seconds, width, height, bytes, uploaded_by, sha_origen, sha_mp4, sha_portada, privado_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now()) returning id::text`,
+        [a.negocio.id, a.negocio.city_id, urlPublica(`v/${id}.mp4`), urlPublica(`v/${id}.jpg`), p.segundos, p.ancho, p.alto, p.mp4.bytes, a.yo.id, rec.sha256, p.mp4.sha256, createHash("sha256").update(portada).digest("hex")])).rows[0]!;
       await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('medios', 'business_video', $1, $2, $3)`, [r.id, a.negocio.id, a.negocio.city_id]);
       await c.query(
         `insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, 'negocio.video.subir', 'business', $2, $3, null, $4::jsonb)`,
         [a.yo.id, a.negocio.id, a.negocio.city_id, JSON.stringify({ video: r.id, segundos: p.segundos })]);
       return r;
     });
-    return NextResponse.json({ ok: true, id: fila.id, segundos: p.segundos, src: urlPublica(cv), poster: urlPublica(cp) });
+    return NextResponse.json({ ok: true, id: fila.id, segundos: p.segundos });
   } finally {
     if (dir) await borrarCarpetaSubida(dir);
     await turno();

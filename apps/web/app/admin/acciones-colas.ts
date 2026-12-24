@@ -303,10 +303,12 @@ export async function decidirNuevo(id: string, accion: "ok" | "ocultar", motivo:
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
   const m = accion === "ok" ? "Revisión ligera sin hallazgos" : motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  let nuevo: string | null = null;
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
     if (q.queue !== "nuevo") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
+    nuevo = q.business_id;
     if (accion === "ocultar") {
       await c.query(`update businesses set status = 'hidden', status_reason = $2, status_at = now(), status_by = $3, updated_at = now() where id = $1 and status = 'active'`, [q.business_id, m, s.id]);
       await auditar(c, { actor: s.id, action: "negocio.ocultar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { estado: "visible" }, after: { estado: "oculto" }, reason: m });
@@ -317,6 +319,7 @@ export async function decidirNuevo(id: string, accion: "ok" | "ocultar", motivo:
     return "ok";
   });
   if (r !== "ok") return no(r);
+  if (accion === "ocultar" && nuevo) await (await import("@/lib/video-archivo")).conciliarNegocio(nuevo); // S-47 · su video sale con él
   listo();
   return { ok: true, mensaje: accion === "ok" ? E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log.") : E2("Oculto. El dueño ve el motivo en su panel.", "Hidden. The owner sees the reason in their dashboard.") };
 }
@@ -458,7 +461,8 @@ export async function decidirVideo(id: string, accion: "aprobar" | "rechazar", m
   // 30 nov (0260) · los mensajes de lo suyo, en su idioma
   const m = accion === "aprobar" ? "Aprobado" : motivoOk(motivo);
   if (accion === "rechazar" && m.length < 3) return no(E2("Escribe el motivo.", "Write the reason."));
-  let negocio: string | null = null;
+  let negocio: string | null = null, video: string | null = null;
+  const { codigoVideo, motivoParaDueno, sinPunto } = await import("@/lib/video-motivos");
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
@@ -469,24 +473,27 @@ export async function decidirVideo(id: string, accion: "aprobar" | "rechazar", m
     const v = (await c.query<{ business_id: string; status: string }>(`select business_id, status from business_videos where id = $1::bigint for update`, [q.subject_id])).rows[0];
     if (!v || v.status !== "revision") return E2("Ese video ya no está en revisión (el negocio lo cambió o lo quitó).", "That video is no longer under review (the business changed or removed it).");
     if (accion === "aprobar") {
-      await c.query(`update business_videos set status = 'reemplazado', ended_at = now() where business_id = $1 and status = 'aprobado'`, [v.business_id]);
+      // S-47 · El que está puesto sale cuando este ya tiene su copia en la dirección pública (lib/video-archivo.ts); el que esperaba ponerse, ya.
+      await c.query(`update business_videos set status = 'reemplazado', ended_at = now() where business_id = $1 and status = 'aprobado' and publico_at is null`, [v.business_id]);
       await c.query(`update business_videos set status = 'aprobado', reviewed_by = $2, reviewed_at = now() where id = $1::bigint`, [q.subject_id, s.id]);
     } else {
-      await c.query(`update business_videos set status = 'rechazado', reject_reason = $3, reviewed_by = $2, reviewed_at = now(), ended_at = now() where id = $1::bigint`, [q.subject_id, s.id, m.slice(0, 300)]);
+      await c.query(`update business_videos set status = 'rechazado', reject_reason = $3, motivo_codigo = $4, reviewed_by = $2, reviewed_at = now(), ended_at = now() where id = $1::bigint`, [q.subject_id, s.id, m.slice(0, 300), codigoVideo(m)]);
     }
     await cerrar(c, q, s, accion, m);
     await auditar(c, { actor: s.id, action: accion === "aprobar" ? "negocio.video.aprobar" : "negocio.video.rechazar", targetKind: "business", targetId: v.business_id, city: q.city_id,
       before: { video: q.subject_id, estado: "revision" }, after: { video: q.subject_id, estado: accion === "aprobar" ? "aprobado" : "rechazado", motivo: accion === "aprobar" ? null : m } });
     negocio = v.business_id;
+    video = q.subject_id;
     return "ok";
   });
   if (r !== "ok") return no(r);
+  const puesto = video ? await (await import("@/lib/video-archivo")).conciliarYa(video) : null;
   listo();
   if (negocio) {
     const nombre = (await db().query<{ n: string }>(`select name as n from businesses where id = $1`, [negocio]).catch(() => ({ rows: [] }))).rows[0]?.n ?? "";
-    await avisarNegocio(negocio, accion === "aprobar" ? "biz_video_ok" : "biz_video_no", { negocio: nombre, motivo: accion === "aprobar" ? "" : m }, { href: `/panel/${negocio}/pagina/fotos`, ref: ["business_video", id] }).catch(() => undefined);
+    await avisarNegocio(negocio, accion === "aprobar" ? "biz_video_ok" : "biz_video_no", { negocio: nombre, motivo: accion === "aprobar" ? "" : sinPunto(motivoParaDueno(codigoVideo(m), m)) }, { href: `/panel/${negocio}/pagina/fotos`, ref: ["business_video", id] }).catch(() => undefined);
   }
-  return { ok: true, mensaje: accion === "aprobar" ? E2("Video aprobado. Ya sale en su tarjeta y en su página.", "Video approved. It now shows on their card and on their page.") : E2("No aprobado. El dueño ve el motivo en su panel.", "Not approved. The owner sees the reason in their dashboard.") };
+  return { ok: true, mensaje: accion === "aprobar" ? (puesto === "puesto" || puesto === "en_su_sitio" ? E2("Video aprobado. Ya sale en su tarjeta y en su página.", "Video approved. It now shows on their card and on their page.") : E2("Video aprobado. Sale en su página en cuanto esté listo.", "Video approved. It shows on their page as soon as it is ready.")) : E2("No aprobado. El dueño ve el motivo en su panel.", "Not approved. The owner sees the reason in their dashboard.") };
 }
 
 /* Recomendaciones: ya existe (con cuál) o descartar con motivo. «Crear semilla» llega con Reclamar negocio. */

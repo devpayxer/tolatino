@@ -11815,13 +11815,16 @@ const guardianes = {
     const G = "videoSoloAprobado", L = "apps/web/lib/video-negocio.ts", R = "apps/web/app/api/negocio/video/route.ts";
     if (!existsSync(L) || !existsSync(R)) return falla(G, existsSync(L) ? R : L, 0, "falta la pieza del video de presentación");
     const l = sinComent(L), i = l.indexOf("export async function videosVivos"), viv = i >= 0 ? l.slice(i, l.indexOf("\n}\n", i)) : "";
-    if (!/v\.status = 'aprobado'/.test(viv) || !/s\.plan = 'pro'/.test(viv) || !/b\.status = 'active'/.test(viv)) falla(G, L, 0, "videosVivos solo devuelve videos aprobados de negocios Pro activos");
+    // S-47 · La condición vive en la base (video_se_ve, 1128: su última definición), y además su copia pública ya está puesta (publico_at).
+    if (!/where v\.business_id = any\(\$1::text\[\]\) and v\.status = 'aprobado' and v\.publico_at is not null and video_se_ve\(v\.id\)`/.test(viv)) falla(G, L, 0, "videosVivos solo devuelve videos aprobados de negocios Pro activos (video_se_ve) cuya copia ya está puesta (publico_at)");
+    const sv = ultimaFn("video_se_ve").replace(/\s+/g, " ");
+    if (!/v\.status = 'aprobado' and exists \(select 1 from businesses b where b\.id = v\.business_id and b\.status = 'active'\) and exists \(select 1 from business_stats_cache s where s\.business_id = v\.business_id and s\.plan = 'pro'\)/.test(sv) || /\bor\b/.test(sv.split("$$")[1] ?? sv)) falla(G, "packages/db/migrations/1128_video_en_su_sitio.sql", 0, "video_se_ve: aprobado, negocio activo y Pro, las tres");
     const r = sinComent(R);
     if (!/if \(plan !== "pro"\) return err\(403/.test(r)) falla(G, R, 0, "subir el video exige que el negocio sea Pro (lo decide el servidor)");
     if (!/procesarVideo\(/.test(r)) falla(G, R, 0, "el video pasa por el servicio propio (procesarVideo) antes de guardarse");
     // 9t · El video procesado va del disco al almacén (guardarArchivo con la salida del servicio, p.mp4.ruta); la portada, en memoria (es chica).
     for (const m of r.matchAll(/guardar(?:Objeto|Archivo)\(([^,]+),\s*([^,]+),/g)) if (!/^(cv|cp)$/.test(m[1].trim()) || !/^(p\.mp4\.ruta|portada)$/.test(m[2].trim())) falla(G, R, 0, `se guarda algo que no es el video procesado ni su portada (${m[2].trim()}): el original nunca se guarda`);
-    const PERMITIDOS = new Set([L, R, "apps/web/app/panel/acciones.ts", "apps/web/app/admin/acciones-colas.ts", "apps/web/lib/admin-colas.ts"]);
+    const PERMITIDOS = new Set([L, R, "apps/web/app/panel/acciones.ts", "apps/web/app/admin/acciones-colas.ts", "apps/web/lib/admin-colas.ts", "apps/web/lib/video-archivo.ts", "apps/web/app/admin/acciones-negocios.ts"]);
     for (const f of codigo) {
       if (!/^apps\/web\/(app|lib)\/.*\.tsx?$/.test(f) || PERMITIDOS.has(f)) continue;
       readFileSync(f, "utf8").split("\n").forEach((x, n) => { if (/\bbusiness_videos\b/.test(x)) falla(G, f, n + 1, "lee business_videos por su cuenta: lo público va por videosVivos (solo aprobados y Pro)"); });
@@ -19631,6 +19634,9 @@ const guardianes = {
     // (4) Entregar objetos privados.
     const e = sinComent(E), ep = cuerpoFn(e, "entregarPrivado");
     if (!/if \(!\/\^private,\/\.test\(cabeceras\["cache-control"\]/.test(ep) || !/abrirObjeto\(l\.clave, inm\)/.test(ep) || !/status: 304/.test(ep) || /arrayBuffer|leerObjeto|Buffer\.concat/.test(ep)) falla(G, E, 0, "entregarPrivado: en flujo (abrirObjeto con If-None-Match → 304), y solo con caché «private»");
+    // S-47 · Por partes (un video con Range): la caché privada, el trozo pedido al almacén y en flujo, nunca entero en memoria.
+    const epp = cuerpoFn(e, "entregarPorPartes");
+    if (!/if \(cabeceras\["cache-control"\] !== CACHE_PRIVADA\) throw/.test(epp) || !/const CACHE_PRIVADA = "private, no-store";/.test(e) || !/abrirObjeto\(o\.clave, null, r === "todo" \? undefined : r\)/.test(epp) || !/status: 206/.test(epp) || !/status: 416/.test(epp) || /arrayBuffer|leerObjeto|Buffer\.concat/.test(epp)) falla(G, E, 0, "entregarPorPartes: «private, no-store», el trozo se le pide al almacén (206/416) y sale en flujo");
     if (!/"if-none-match": inm/.test(cuerpoFn(m, "abrirObjeto"))) falla(G, M, 0, "abrirObjeto pasa If-None-Match al almacén (304 sin leer el cuerpo)");
     // (4b) 21 nov (CI 44892361124) · Next parte en dos el cuerpo de todo fetch GET del servidor que no lleva `signal` y se queda con una rama:
     // esperar a soltar la nuestra no termina nunca (dm9t y rev9u2 colgadas con una foto que no estaba en el almacén) y la otra junta el objeto
@@ -19649,12 +19655,12 @@ const guardianes = {
     for (const f of archivos.filter((x) => /^apps\/web\/app\/api\/.*route\.ts$/.test(x))) {
       const t = sinComent(f);
       if (/\bleerObjeto\(/.test(t)) falla(G, f, 0, "una ruta lee un objeto del almacén entero (leerObjeto) para entregarlo: va por entregarPrivado (en flujo, ETag, después del permiso)");
-      for (const x of t.matchAll(/entregarPrivado\(req, [^\n]*/g)) {
+      for (const x of t.matchAll(/entregar(?:Privado|PorPartes)\(req, [^\n]*/g)) {
         const antes = t.slice(0, x.index);
         if (!/(if \(!(?:ok|p\.ok)\) return no\(\);|if \(!r \|\| !r\.url\.startsWith\("privado\/"\)\) return no\(\);|return new NextResponse\(null, \{ status: 404 \}\);)/.test(antes)) falla(G, f, antes.split("\n").length, "entrega un objeto privado sin antes contestar 404 a quien no tiene permiso");
         if (!/"cache-control": "private, no-store"/.test(x[0]) && !/const cab = \{ "cache-control": "private, no-store"/.test(antes)) falla(G, f, antes.split("\n").length, "un objeto privado sale con caché «private, no-store» (escrita en la ruta)");
       }
-      if (/entregarPrivado\(/.test(t) && /["']public\b/.test(t)) falla(G, f, 0, "una ruta que entrega objetos privados con caché «public»");
+      if (/entregar(?:Privado|PorPartes)\(/.test(t) && /["']public\b/.test(t)) falla(G, f, 0, "una ruta que entrega objetos privados con caché «public»");
     }
     if (!existsSync("pruebas/alreves/medios9tflujo.cjs")) falla(G, "pruebas/alreves/medios9tflujo.cjs", 0, "falta la prueba con dobles de los medios en flujo");
   },
@@ -21153,7 +21159,7 @@ const guardianes = {
     // motivo. POR SITIO (archivo + función); una nueva sin clasificar cae y una que ya no existe, también.
     const CAMINOS = {
       [AN]: Object.fromEntries(["mensajeAlDueno", "invitarReclamar", "cambiarEstado", "restaurar", "cierreTemporal", "reabrir", "sello", "editarCampo", "especialidadesCambiar", "foto", "staffPagina", "nota", "licencia", "platoOcultar",
-        "resenaOcultar", "novedadOcultar", "vacanteOcultar", "comentarioOcultar", "tipoForzado", "especialidadVerificar", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado",
+        "resenaOcultar", "novedadOcultar", "videoOcultar", "vacanteOcultar", "comentarioOcultar", "tipoForzado", "especialidadVerificar", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado",
         "pedirCategoria", "pedirTransferencia", "accesoPanelEquipo"].map((x) => [x, ["hacer"]])),
       [PL]: Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])),
       [AD]: { pagosPausar: [], pausaTraspasoQuitar: [] }, [A + "acciones-cotizaciones.ts"]: { cotizacionCerrar: [] }, [A + "acciones-pedidos-equipo.ts"]: { pedidoCancelarEquipo: ["cancelarAceptadoEquipo"] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
@@ -21752,7 +21758,7 @@ const guardianes = {
     }
     // (2) La purga misma.
     const b = sinComent(BO);
-    if (!/const PUBLICA = new RegExp\(`\^n\/\$\{UUID\}\\\\\.\(\?:jpg\|w\[0-9\]\{1,5\}\\\\\.webp\)\$`\);/.test(b)) falla(G, BO, 0, "solo se anota lo público de n/ (la maestra y sus variantes): PUBLICA");
+    if (!b.includes("const PUBLICA = new RegExp(`^(?:n/${UUID}\\\\.(?:jpg|w[0-9]{1,5}\\\\.webp)|v/${UUID}\\\\.(?:mp4|jpg))$`);")) falla(G, BO, 0, "solo se anota lo público de n/ (la maestra y sus variantes) y de v/ (un video y su portada): PUBLICA");
     const eb = cuerpoFn(b, "encolarBorde");
     if (!/on conflict \(path\) where state = 'pendiente' do update set next_at = greatest\(edge_purges\.next_at, excluded\.next_at\)/.test(eb)) falla(G, BO, 0, "encolarBorde es idempotente: una sola pendiente por dirección (on conflict … where state = 'pendiente')");
     // Revisión de 41f2c1c0 (puntos 2 y 3): anotar otra vez sube la generación y suma un borrado abierto; las filas, en orden de ruta (sin abrazo mortal).

@@ -148,6 +148,7 @@ export async function aplicarFusion(c: PoolClient, x: { queda: string; dup: stri
                   where business_id = $1 and status = 'active'`, [d.id]);
   await c.query(`update businesses set status = 'merged', merged_into = $2, status_reason = $3, status_at = now(), status_by = $4, updated_at = now() where id = $1`,
     [d.id, q.id, `Fusionado con ${q.name} · ${x.motivo}`.slice(0, 500), x.aprobo]);
+  (await import("./video-archivo")).conciliarPronto(d.id); // S-47 · el video del que se cierra sale con él
   const avisos: Aviso[] = d.owner ? [{ uid: d.owner, tpl: "biz_fusionado", vars: { negocio: d.name, queda: q.name }, href: q.owner === d.owner || pasaDueno ? `/panel/${q.id}` : `/n/${q.id}`, ref: ["business", q.id] }, ...deDueno] : deDueno;
   return { ok: true, avisos, antes: { negocios: `${q.name} · ${d.name}` }, despues: { queda: q.name, fusionado: d.name, resenas: movidas.length, seguidores: seg, guardados: fav, dueno: pasaDueno ? "pasó con el duplicado" : "sin cambio", ref: { negocio: d.id } } };
 }

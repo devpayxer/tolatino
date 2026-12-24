@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { open } from "node:fs/promises";
 import { join } from "node:path";
 import { NextResponse } from "next/server";
@@ -44,12 +45,12 @@ export async function leerFormulario(req: Request, tope: number): Promise<Leido>
    se escribe nada más (lo ya escrito lo borra quien llama, con su carpeta). Como leerFormulario, después del tope se termina de recibir tirándolo
    (Safari lee el 413 y no «se cortó la conexión») hasta el doble del tope; pasado eso, se corta. Guardián mediosEnFlujo. */
 const TEXTO_MAX = 1024;
-export type Recibido = ({ ok: true; bytes: number } | { ok: false; motivo: "grande" | "sin_archivo" | "cortado" }) & { tipo: string; textos: Record<string, string> };
+export type Recibido = ({ ok: true; bytes: number; sha256: string | null } | { ok: false; motivo: "grande" | "sin_archivo" | "cortado" }) & { tipo: string; textos: Record<string, string> };
 /* 22 nov · `textos`: los campos de texto del formulario que se quieren leer de paso (destino, para…), cada uno con tope (TEXTO_MAX); el primero de
    cada nombre, como formData().get(). `tipo`: el Content-Type de la parte del archivo, como lo deja formData() (en minúsculas; sin él, text/plain). */
-export async function recibirArchivo(req: Request, o: { campo: string; tope: number; ruta: string; margen?: number; textos?: string[] }): Promise<Recibido> {
+export async function recibirArchivo(req: Request, o: { campo: string; tope: number; ruta: string; margen?: number; textos?: string[]; huella?: boolean }): Promise<Recibido> {
   const topeCuerpo = o.tope + (o.margen ?? 64 * 1024);
-  const textos: Record<string, string> = {};
+  const textos: Record<string, string> = {}, sha = o.huella ? createHash("sha256") : null; // S-47 · `huella`: el sha256 del archivo tal como llegó, al pasar
   let tipo = "";
   const no = (motivo: "grande" | "sin_archivo" | "cortado"): Recibido => ({ ok: false, motivo, tipo, textos });
   if (Number(req.headers.get("content-length") ?? 0) > topeCuerpo) return no("grande");
@@ -88,6 +89,7 @@ export async function recibirArchivo(req: Request, o: { campo: string; tope: num
           if (estado === "parte" && esLaNuestra && hasta > 0) {
             if (escritos + hasta > o.tope) { await tirarResto(); return no("grande"); }
             await fh.write(cola.subarray(0, hasta));
+            sha?.update(cola.subarray(0, hasta));
             escritos += hasta;
           }
           if (estado === "parte" && texto !== null && hasta > 0 && valor.length < TEXTO_MAX)
@@ -117,7 +119,7 @@ export async function recibirArchivo(req: Request, o: { campo: string; tope: num
       console.warn(`[subida] sin archivo «${o.campo}»: ${total} bytes recibidos · ${(req.headers.get("content-type") ?? "sin tipo").slice(0, 80)}`);
       return no("sin_archivo");
     }
-    return { ok: true, bytes: escritos, tipo, textos };
+    return { ok: true, bytes: escritos, sha256: sha?.digest("hex") ?? null, tipo, textos };
   } finally {
     await fh.close().catch(() => undefined);
   }

@@ -407,7 +407,7 @@ export async function caso(s: Staff, id: string) {
   if (q.queue === "medios" && q.subject_kind === "business_video") {
     // C-001 · El video de presentación: se ve con controles; aprobar o no aprobar con motivo.
     const v = await (await import("./video-negocio")).casoVideo(q.subject_id);
-    return { ...base, negocio, video: v ? { src: v.src, poster: v.poster, segundos: Number(v.segundos), status: v.status, pro: v.plan === "pro" } : null };
+    return { ...base, negocio, video: v?.src ? { src: v.src, poster: v.poster, segundos: Number(v.segundos), status: v.status, pro: v.plan === "pro" } : null };
   }
   if (q.queue === "medios") {
     // R3 · Una foto que la revisión automática ocultó (capa 3, reportes) ya no tiene dirección pública: se ve por el visor privado /api/medios/revision/{id}

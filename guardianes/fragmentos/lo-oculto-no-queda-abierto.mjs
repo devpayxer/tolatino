@@ -72,7 +72,7 @@ export function loOcultoNoQuedaAbierto({ readFileSync, readdirSync, existsSync, 
   if (!/leerMovida\(m\.url\)/.test(fn(`${L}/retencion-legal.ts`, "conservar"))) no(`${L}/retencion-legal.ts`, "conservar busca también la copia privada de una foto que ya no está en su dirección");
   if (!/leerMovida\(m\.url\)/.test(fn(`${L}/retencion-decidir.ts`, "retenerFoto"))) no(`${L}/retencion-decidir.ts`, "retenerFoto busca también la copia privada de una foto que ya no está en su dirección");
   if (!/leerMovida\(publica\)/.test(fn(`${L}/fotos-privadas.ts`, "moverAPrivada"))) no(`${L}/fotos-privadas.ts`, "moverAPrivada busca también la copia privada");
-  const BORRAN = [A, H, ...["fotos-revision", "fotos-revision-copia", "fotos-variantes", "fotos-privadas", "retencion-subida", "alcohol-ramp", "repartidor-papeles", "medios", "datos/purgar", "datos/exportar"].map((x) => `${L}/${x}.ts`), "apps/web/app/api/medios/route.ts"];
+  const BORRAN = [A, H, ...["fotos-revision", "fotos-revision-copia", "fotos-variantes", "fotos-privadas", "retencion-subida", "alcohol-ramp", "repartidor-papeles", "medios", "video-archivo", "datos/purgar", "datos/exportar"].map((x) => `${L}/${x}.ts`), "apps/web/app/api/medios/route.ts"];
   for (const f of archivos) {
     if (!/^apps\/web\/.*\.tsx?$/.test(f)) continue;
     const crudo = readFileSync(f, "utf8");

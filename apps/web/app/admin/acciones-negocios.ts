@@ -2,6 +2,7 @@
 /* Acciones del 360° de un negocio (ADM-NEG). Cada una: permiso de la matriz (neg:editar / neg:retirar; cerrar = rol
    Admin) y ciudad de la persona → cambio → auditoría con motivo (y antes → después), en una transacción. El dueño ve
    el resultado y el motivo en su panel; la página, lo que corresponde (triángulo panel ↔ página ↔ admin). */
+import { codigoVideo, motivoParaDueno, sinPunto } from "@/lib/video-motivos";
 import { revalidatePath } from "next/cache";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
 import type { PoolClient } from "pg";
@@ -136,6 +137,7 @@ export async function cambiarEstado(id: string, estado: "hidden" | "suspended" |
     await auditar(c, { actor: s.id, action: estado === "hidden" ? "negocio.ocultar" : estado === "suspended" ? "negocio.suspender" : "negocio.cerrar", targetKind: "business", targetId: b.id, city: b.city_id, before: { estado: "visible" }, after: { estado: ESTADO_L[estado] }, reason: m });
     return null;
   }, estado === "hidden" ? E2("Oculto. El dueño ve el motivo en su panel.", "Hidden. The owner sees the reason in their dashboard.") : estado === "suspended" ? E2("Suspendido. El dueño ve el motivo en su panel.", "Suspended. The owner sees the reason in their panel.") : E2("Cerrado. Se puede reabrir.", "Closed. It can be reopened."));
+  if (r.ok) await (await import("@/lib/video-archivo")).conciliarNegocio(id); // S-47 · su video sale con él y vuelve con él
   // Decisión DE · Con el estado ya guardado: los pagos al banco quedan en pausa (suspendido) y lo que nadie había aceptado se cancela. Lo que falte lo termina el barrido.
   if (r.ok && estado !== "hidden") {
     if (estado === "suspended") await (await import("@/lib/pagos-banco")).pausaPorEstado(id).catch((e) => console.error(`[suspender] los pagos de ${id}: los retoma el barrido`, e));
@@ -154,6 +156,7 @@ export async function restaurar(id: string, motivo: string): Promise<ResAdm> {
     await auditar(c, { actor: s.id, action: "negocio.restaurar", targetKind: "business", targetId: b.id, city: b.city_id, before: { estado: ESTADO_L[b.status] }, after: { estado: "visible" }, reason: m });
     return null;
   }, E2("Restaurado.", "Restored."));
+  if (r.ok) await (await import("@/lib/video-archivo")).conciliarNegocio(id); // S-47 · su video sale con él y vuelve con él
   if (r.ok && suspendido) {
     const p = await (await import("@/lib/pagos-banco")).pausaPorEstado(id).catch((e) => { console.error(`[restaurar] los pagos de ${id}: los retoma el barrido`, e); return null; });
     if (p?.pausados) return { ok: true, mensaje: E2("Restaurado. Sus pagos al banco siguen en pausa por otra causa: mírala en Dinero.", "Restored. Its bank payouts stay paused for another reason: see it in Money.") };
@@ -390,6 +393,32 @@ export async function novedadOcultar(id: string, post: string, ocultar: boolean,
     await auditar(c, { actor: s.id, action: ocultar ? "novedad.ocultar" : "novedad.mostrar", targetKind: "business", targetId: b.id, city: b.city_id, before: { novedad: p.title, estado: ocultar ? "visible" : "oculta" }, after: { estado: ocultar ? "oculta" : "visible" }, reason: m });
     return null;
   }, ocultar ? E2("Novedad oculta. El dueño ve el motivo en su panel.", "Update hidden. The owner sees the reason in their panel.") : E2("La novedad se ve otra vez.", "The update shows again."));
+}
+
+/* Seguridad · S-47 · Contenido · ocultar o restaurar el video de presentación con motivo (neg:retirar; hacer() mira la ciudad y que no sea su negocio). Oculto sale
+   de su tarjeta, de su página y de su dirección pública, y el dueño ve el motivo; su original queda guardado. Restaurarlo no reemplaza al que esté aprobado. */
+export async function videoOcultar(id: string, video: string, ocultar: boolean, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (!/^\d{1,18}$/.test(String(video))) return no(E2("Ese video no existe.", "That video does not exist."));
+  let nombre: string | null = null, codigo = "otro";
+  const res = await hacer(id, "retirar", motivo, async (c, s, b, m) => {
+    const v = (await c.query<{ status: string; uid: string }>(`select status, uploaded_by::text as uid from business_videos where id = $1::bigint and business_id = $2 for update`, [video, b.id])).rows[0];
+    if (!v) return E2("Ese video no existe.", "That video does not exist.");
+    if (await esSuPersona(c, s.id, v.uid)) return E2("Es tu video: lo decide otra persona del equipo.", "It’s your video: someone else on the team decides.");
+    if (v.status !== (ocultar ? "aprobado" : "oculto")) return ocultar ? E2("Ese video ya no está aprobado.", "That video is no longer approved.") : E2("Ese video ya no está oculto.", "That video is no longer hidden.");
+    if (ocultar) await c.query(`update business_videos set status = 'oculto', oculto_por = $2, oculto_at = now(), oculto_motivo = $3, motivo_codigo = $4 where id = $1::bigint`, [video, s.id, m.slice(0, 300), (codigo = codigoVideo(m))]);
+    else {
+      if ((await c.query(`select 1 from business_videos where business_id = $1 and status = 'aprobado' limit 1`, [b.id])).rowCount) return E2("Ya tiene otro video aprobado. Oculta ese primero.", "It already has another approved video. Hide that one first.");
+      await c.query(`update business_videos set status = 'aprobado', oculto_por = null, oculto_at = null, oculto_motivo = null, motivo_codigo = null, conciliar_desde = now() where id = $1::bigint`, [video]);
+    }
+    await auditar(c, { actor: s.id, action: ocultar ? "negocio.video.ocultar" : "negocio.video.restaurar", targetKind: "business", targetId: b.id, city: b.city_id, before: { video, estado: ocultar ? "visible" : "oculto" }, after: { estado: ocultar ? "oculto" : "visible" }, reason: m });
+    nombre = b.name;
+    return null;
+  }, ocultar ? E2("Video oculto. El dueño ve el motivo en su panel.", "Video hidden. The owner sees the reason in their dashboard.") : E2("Restaurado. Vuelve a su página si el negocio está activo y es Pro.", "Restored. It’s back on their page if the business is active and Pro."));
+  if (!res.ok) return res;
+  await (await import("@/lib/video-archivo")).conciliarYa(String(video));
+  await (await import("@/lib/avisos")).avisarNegocio(id, ocultar ? "biz_video_oculto" : "biz_video_vuelve", ocultar ? { negocio: nombre ?? "", motivo: sinPunto(motivoParaDueno(codigo, motivo)) } : { negocio: nombre ?? "" }, { href: `/panel/${id}/pagina/fotos`, ref: ["business", id] }).catch(() => undefined);
+  return res;
 }
 
 /* Contenido · ocultar o mostrar una vacante con motivo (neg:retirar). Sale de su página y nadie nuevo aplica; el dueño ve

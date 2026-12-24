@@ -14,7 +14,7 @@ const casos = [
   [A, F, '  await guardarObjeto(llave, x.datos, "image/jpeg");\n', '  await guardarObjeto(`n/${r.id}.jpg`, x.datos, "image/jpeg");\n'],
   [A, F, '  if (r.d.estado === "visible") {\n    const ok = await tx(', '  if (r.d.estado !== "rechazada") {\n    const ok = await tx('],
   [A, F, 'if (accion === "lifted") await aVisible(c, f, { capa: "persona"', 'if (accion) await aVisible(c, f, { capa: "persona"'],
-  [A, 'apps/web/app/api/negocio/video/route.ts', 'cp = `v/${id}.jpg`;', 'cp = `n/${id}.jpg`;'],
+  [A, 'apps/web/app/api/negocio/video/route.ts', 'cp = claveOriginal(id, "jpg");', 'cp = `n/${id}.jpg`;'],
   // (b) La segunda opinión desde una ruta privada, sin comprobar adentro, con un dueño privado menos, con otra llave privada, con datos de la
   //     persona o la imagen sin reducir; o la prueba que deja de mirarlo.
   [P, 'apps/web/app/api/mensajes/foto/route.ts', 'import { revisarImagen } from "@/lib/moderacion-img";\n', 'import { revisarImagen } from "@/lib/moderacion-img";\nimport { segundaOpinion } from "@/lib/fotos-segunda-opinion";\n'],

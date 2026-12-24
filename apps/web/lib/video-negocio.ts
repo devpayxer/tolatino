@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { db } from "@/lib/db";
 import { enviarArchivo, textoConTope } from "@/lib/medios";
+import { verVideo } from "@/lib/video-archivo";
+import { motivoParaDueno } from "@/lib/video-motivos";
 import { renovarCupo, soltarCupo, tomarCupo } from "@/lib/topes";
 
 /* C-001 · Video de presentación del negocio (Pro). Lo sube el negocio (archivo, no enlace) desde Panel › Tu página › Fotos; el servicio
@@ -121,7 +123,8 @@ export async function borrarCarpetaSubida(dir: string): Promise<void> {
   await rm(dir, { recursive: true, force: true }).catch(() => undefined);
 }
 
-/* Lo que se ve en público: el video APROBADO de cada negocio Pro activo (una consulta para toda la lista; sin N+1). */
+/* Lo que se ve en público: el video APROBADO de cada negocio Pro activo (video_se_ve, 1128: la única definición) cuya copia ya está en su dirección
+   (publico_at). Una consulta para toda la lista; sin N+1. */
 export async function videosVivos(ids: string[]): Promise<Map<string, VideoVivo>> {
   const m = new Map<string, VideoVivo>();
   const L = [...new Set(ids.filter((x) => typeof x === "string" && x))].slice(0, 500);
@@ -129,50 +132,59 @@ export async function videosVivos(ids: string[]): Promise<Map<string, VideoVivo>
   const r = await db().query<{ id: string; src: string; poster: string }>(
     `select v.business_id as id, v.url as src, v.poster_url as poster
        from business_videos v
-       join businesses b on b.id = v.business_id and b.status = 'active'
-       join business_stats_cache s on s.business_id = v.business_id and s.plan = 'pro'
-      where v.business_id = any($1::text[]) and v.status = 'aprobado'`, [L]).catch(() => ({ rows: [] as { id: string; src: string; poster: string }[] }));
+      where v.business_id = any($1::text[]) and v.status = 'aprobado' and v.publico_at is not null and video_se_ve(v.id)`, [L]).catch(() => ({ rows: [] as { id: string; src: string; poster: string }[] }));
   for (const x of r.rows) m.set(x.id, { src: x.src, poster: x.poster });
   return m;
 }
 
-/* Panel › Tu página › Fotos: el aprobado que sale hoy, el que está en revisión y el último no aprobado (con su motivo). */
+/* Panel › Tu página › Fotos: el aprobado que sale hoy, el que está en revisión, el último no aprobado y el que ocultó To'Latino (con su motivo). Los que se ven
+   aquí van por su dirección privada (/api/medios/video/…), también con el negocio cerrado; del no aprobado y del oculto, solo el motivo. */
 export type VideoPanel = {
   aprobado: { src: string; poster: string; segundos: number } | null;
   revision: { src: string; poster: string; segundos: number; desde: string } | null;
-  rechazado: { motivo: string; cuando: string } | null;
+  rechazado: { motivo: Bi; cuando: string } | null;
+  oculto: { motivo: Bi; cuando: string } | null;
 };
 export async function videoPanel(negocio: string): Promise<VideoPanel> {
-  const r = await db().query<{ status: string; url: string; poster_url: string; seconds: number; reject_reason: string | null; created_at: string; reviewed_at: string | null }>(
-    `select status, url, poster_url, seconds, reject_reason, created_at::text, reviewed_at::text from business_videos
-      where business_id = $1 and (status in ('aprobado', 'revision') or (status = 'rechazado' and reviewed_at > now() - interval '30 days'))
+  const r = await db().query<{ id: string; status: string; seconds: number; reject_reason: string | null; motivo_codigo: string | null; oculto_motivo: string | null; created_at: string; reviewed_at: string | null; oculto_at: string | null }>(
+    `select id::text, status, seconds, reject_reason, motivo_codigo, oculto_motivo, created_at::text, reviewed_at::text, oculto_at::text from business_videos
+      where business_id = $1 and (status in ('aprobado', 'revision', 'oculto') or (status = 'rechazado' and reviewed_at > now() - interval '30 days'))
       order by business_videos.created_at desc limit 10`, [negocio]).catch(() => ({ rows: [] as never[] }));
   const ap = r.rows.find((x) => x.status === "aprobado"), rv = r.rows.find((x) => x.status === "revision");
-  // El no aprobado solo cuenta si es más nuevo que lo que hay (si después subió otro, ese manda).
-  const rc = r.rows.find((x) => x.status === "rechazado");
-  const masNuevo = rc && !r.rows.some((x) => (x.status === "aprobado" || x.status === "revision") && x.created_at > rc.created_at);
+  // El no aprobado y el oculto solo cuentan si son más nuevos que lo que hay (si después subió otro, ese manda).
+  const ultimo = (st: string) => { const x = r.rows.find((y) => y.status === st); return x && !r.rows.some((y) => (y.status === "aprobado" || y.status === "revision") && y.created_at > x.created_at) ? x : null; };
+  const rc = ultimo("rechazado"), oc = ultimo("oculto");
   return {
-    aprobado: ap ? { src: ap.url, poster: ap.poster_url, segundos: Number(ap.seconds) } : null,
-    revision: rv ? { src: rv.url, poster: rv.poster_url, segundos: Number(rv.seconds), desde: rv.created_at } : null,
-    rechazado: rc && masNuevo ? { motivo: rc.reject_reason ?? "", cuando: rc.reviewed_at ?? rc.created_at } : null,
+    aprobado: ap ? { ...verVideo(ap.id), segundos: Number(ap.seconds) } : null,
+    revision: rv ? { ...verVideo(rv.id), segundos: Number(rv.seconds), desde: rv.created_at } : null,
+    rechazado: rc ? { motivo: motivoParaDueno(rc.motivo_codigo, rc.reject_reason), cuando: rc.reviewed_at ?? rc.created_at } : null,
+    oculto: oc ? { motivo: motivoParaDueno(oc.motivo_codigo, oc.oculto_motivo), cuando: oc.oculto_at ?? oc.created_at } : null,
   };
 }
 
-/* Super Admin · Colas · Medios: el caso de un video. */
-export async function casoVideo(id: string) {
-  if (!/^\d{1,18}$/.test(id)) return null;
-  return (await db().query<{ id: string; negocio: string; nombre: string; src: string; poster: string; segundos: number; status: string; subido: string; plan: string }>(
-    `select v.id::text, v.business_id as negocio, b.name as nombre, v.url as src, v.poster_url as poster, v.seconds as segundos, v.status, v.created_at::text as subido,
-            coalesce(s.plan, 'free') as plan
-       from business_videos v join businesses b on b.id = v.business_id left join business_stats_cache s on s.business_id = v.business_id
-      where v.id = $1::bigint`, [id])).rows[0] ?? null;
+/* ¿Tiene un video aprobado? (el aviso antes de pasar a Free: Cobros y plan) */
+export async function tieneVideoAprobado(negocio: string): Promise<boolean> {
+  return ((await db().query(`select 1 from business_videos where business_id = $1 and status = 'aprobado' limit 1`, [negocio])).rowCount ?? 0) > 0;
 }
 
-/* Motivos para no aprobar un video (propios del video; el equipo puede escribir otro). */
-export const MOTIVOS_VIDEO: Bi[] = [
-  { es: "No se ve tu negocio ni tu trabajo.", en: "It doesn’t show your business or your work." },
-  { es: "Tiene música de otros artistas.", en: "It has music by other artists." },
-  { es: "Se ve mal: borroso, oscuro o de lado.", en: "It looks bad: blurry, dark or sideways." },
-  { es: "Tiene contenido que no se permite en To'Latino.", en: "It has content that isn’t allowed on To'Latino." },
-  { es: "Tiene teléfonos, precios o enlaces escritos encima.", en: "It has phone numbers, prices or links written on it." },
-];
+/* Super Admin · Colas · Medios: el caso de un video. Se mira por su dirección privada; uno que ya no se guarda para ver (no aprobado, quitado) no trae dirección. */
+export async function casoVideo(id: string) {
+  if (!/^\d{1,18}$/.test(id)) return null;
+  const v = (await db().query<{ id: string; negocio: string; nombre: string; segundos: number; status: string; subido: string; plan: string }>(
+    `select v.id::text, v.business_id as negocio, b.name as nombre, v.seconds as segundos, v.status, v.created_at::text as subido,
+            coalesce(s.plan, 'free') as plan
+       from business_videos v join businesses b on b.id = v.business_id left join business_stats_cache s on s.business_id = v.business_id
+      where v.id = $1::bigint`, [id])).rows[0];
+  if (!v) return null;
+  const se = v.status === "revision" || v.status === "aprobado" || v.status === "oculto";
+  return { ...v, ...(se ? verVideo(v.id) : { src: null, poster: null }) };
+}
+
+/* Super Admin › Negocio 360° › Contenido: sus videos aprobados y ocultos (y los que se quitaron o no se aprobaron, como historia), los más recientes. */
+export async function videosDe360(negocio: string) {
+  return (await db().query<{ id: string; status: string; segundos: number; dia: string; motivo: string | null; puesto: boolean; se: boolean; otro: boolean }>(
+    `select v.id::text, v.status, v.seconds::float as segundos, to_char(v.created_at at time zone c.timezone, 'MM/DD/YYYY') as dia, coalesce(v.oculto_motivo, v.reject_reason) as motivo,
+            v.publico_at is not null as puesto, video_se_ve(v.id) as se,
+            exists (select 1 from business_videos o where o.business_id = v.business_id and o.id <> v.id and o.status = 'aprobado') as otro
+       from business_videos v join cities c on c.id = v.city_id where v.business_id = $1 order by (v.status in ('aprobado', 'oculto', 'revision')) desc, v.id desc limit 8`, [negocio])).rows;
+}
