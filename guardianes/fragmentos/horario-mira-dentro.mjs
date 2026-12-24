@@ -93,4 +93,6 @@ export function horarioMiraDentro({ existsSync, falla, sinComent, archivos }) {
   if (!si(plano(sinComent(A)), 'accesoPanel(id, "ord")') || /export async function \w+\([^)]*\)[^{]*\{(?! const a = await entrar\(id\); if \(!a\) return)/.test(plano(sinComent(A)).replace(/Promise<[^{]*?(?:\{[^}]*\}[^{]*?)*> \{/g, "{"))) falla(G, A, 0, "una acción de decidir no entra con «Hoy y pedidos»");
   const ES = "apps/web/lib/equipo-salida.ts", sal = existsSync(ES) ? plano(sinComent(ES)) : "";
   if (!/leaving is not null and m\.status = 'active' and not \$\{LE_QUEDA\}`, \[m\.id\]/.test(sal)) falla(G, ES, 0, "la baja del equipo se da con citas por delante");
+  if (!sal.includes("set takes_bookings = false, panel_access = '{}', leaving =")) falla(G, ES, 0, "quien está saliendo del equipo sigue recibiendo citas o con su acceso");
+  for (const [f, t] of [["apps/web/lib/ficha.ts", "hidden_by_admin is null and leaving is null"], ["apps/web/lib/citas.ts", "m.hidden_by_admin is null and m.leaving is null and b.svc_model = 'chair'"]]) if (!plano(sinComent(f)).includes(t)) falla(G, f, 0, "quien está saliendo del equipo sigue en la página");
 }

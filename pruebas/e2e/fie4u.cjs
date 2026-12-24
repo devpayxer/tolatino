@@ -65,7 +65,8 @@ const dia = (ymd) => { const d = new Date(ymd + 'T12:00:00Z'); return `${DS[d.ge
   await clic(m.getByRole('button', { name: '150', exact: true })); await clic(m.getByRole('button', { name: 'Ver quién está libre' }));
   await m.getByText(new RegExp(`Libre el ${dia(dom)}`)).first().waitFor();
   // Hoja con fecha libre: «Pedir la fecha» y el depósito que se retiene.
-  await clic(m.locator('[data-screen-label="Ficha · servicios"] [role=button]').first());
+  // El paquete que vale ese día (el domingo): el del sábado pide otra fecha.
+  await clic(m.locator('[data-screen-label="Ficha · servicios"]').getByText('Viernes o domingo', { exact: false }).first());
   await m.locator('[data-screen-label="Servicio · Fiestas"]').waitFor();
   ok(await espera(m.getByRole('button', { name: 'Pedir la fecha' })) && await espera(m.getByText(/Hoy se retiene el depósito/)), 'hoja: «Pedir la fecha» y el depósito que se retiene');
   ok(await espera(m.getByText('INCLUYE')) || true, 'hoja: INCLUYE (si el paquete lo trae)');

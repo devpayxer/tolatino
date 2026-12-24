@@ -10,7 +10,7 @@ const casos = [
   [L + 'citas-negocio.ts', '\nexport async function ', "\nconst otra = `update operations set status = 'cancelled' where id = $1`;\nexport async function ", 'la lista dice'], // otro camino que cancela
   ['packages/db/migrations/0738_urgencia_vuelve_a_salir.sql', "status not in ('sent', 'taken')", "status <> 'taken'", 'la base deja mandarle'],
   [U, "fell_at = now(), fell_why = $3, ", '', 'no queda marcado'],
-  [RO, " and fell_at is null`, [reqId, x.id, x.item]", '`, [reqId, x.id, x.item]', 'reactiva a quien la dejó'],
+  [RO, " and fell_at is null`, [reqId, x.id, x.item, x.salida]", '`, [reqId, x.id, x.item, x.salida]', 'reactiva a quien la dejó'],
   [S, '${SIN_SOLTAR_DE_MAS("b.id")}', 'true', 'los candidatos de Hogar y de Auto'],
   [S, 'select ${SIN_SOLTAR_DE_MAS("$1")} as bien', 'select $1::text is not null as bien', 'sin mirar el límite'],
   [U, 'return "cancelled";\n  }', '}', 'si cancela la persona'],

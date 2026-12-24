@@ -18,5 +18,11 @@ update notif_templates set title = '{"es":"Tu solicitud venció sin precio","en"
 -- AUT-13 y AUT-15 · Las cotizaciones usadas cuyas respuestas todavía valen: las mira el barrido para reabrir las que se cayeron.
 create index if not exists service_requests_usadas_idx on service_requests (valid_until) where status = 'used';
 
+-- La memoria de la 0772 (closed_from) vale también para el elegido y para una pieza («la tengo», «la consigo»).
+comment on column request_targets.closed_from is 'El estado que tenía al elegirlo o al cerrarse porque eligieron a otro (sent, rng, see; ten y con en una pieza), o «used» si lo eligieron y no pudo. null = no aplica';
+alter table request_targets drop constraint if exists request_targets_closed_from_check;
+alter table request_targets add constraint request_targets_closed_from_check check (closed_from in ('sent', 'rng', 'see', 'ten', 'con', 'used')) not valid;
+alter table request_targets validate constraint request_targets_closed_from_check;
+
 select tolatino_privilegios();
 commit;

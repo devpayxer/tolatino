@@ -15,7 +15,7 @@ Eliges uno y reservas su visita. **No se cobra nada al pedir ni al comparar.**
 - **Si solo hay uno.** La pantalla lo dice: tu solicitud va a ese negocio y no hay otros para comparar.
 - **Son rangos.** El presupuesto por línea sale en la visita y apruebas cada parte.
 - **La visita no sube.** Lo que la lista dice que cobra cada uno por la visita queda con tu solicitud: el negocio puede bajarlo al contestar, nunca subirlo, y es lo que pagas al reservar. Si el negocio
-  pide depósito, el de esa visita nunca pasa de lo que cuesta; con visita gratis no hay depósito.
+  pide depósito, el de esa visita nunca pasa de lo que cuesta; si la lista dice «Sin cargo de visita», esa reserva no lleva depósito.
 
 ## Cómo se usa
 1. En la ficha, en el servicio, toca **Pedir a hasta 3**.
@@ -39,6 +39,7 @@ Para volver a una solicitud: **Mi cuenta › Mis cotizaciones** o el aviso.
 | Rentas y un negocio solo trabaja con dueños | Sale marcado «Solo trabaja con dueños de casa» y no se puede elegir. |
 | Un negocio ya no recibe | «Uno de esos negocios ya no recibe presupuestos. Elige otro.» |
 | Respondieron todos | **YA RESPONDIERON TODOS**: compara y reserva la visita de uno. |
+| Reservas con uno y ese negocio dice que no puede (o cancela la cita) | Si dejaste depósito, vuelve a ti, y puedes elegir a otro de los que te respondieron, si su precio todavía vale: en la cita toca **Elegir otro presupuesto**. El que no pudo ya no sale como opción. Si no queda ningún precio que valga, toca **Ver tu presupuesto** y mándalo otra vez. |
 | Pasan siete días desde el primer precio | **VENCIÓ**: esos precios ya no valen. Toca **Pedirlo otra vez**. |
 | To'Latino apagó la función | «Por ahora no se puede pedir presupuesto a varios negocios.» Lo que ya pediste sigue su curso. |
 
@@ -65,7 +66,7 @@ one and book its visit. **Nothing is charged when you ask or when you compare.**
 - **If there is only one.** The screen says so: your request goes to that business and there are no others to compare.
 - **These are ranges.** The line-by-line estimate comes at the visit and you approve each part.
 - **The visit does not go up.** What the list says each one charges for the visit stays with your request: the business can lower it when replying, never raise it, and it is what you pay when you book. If the
-  business asks for a deposit, the one for that visit is never more than the visit costs; with a free visit there is no deposit.
+  business asks for a deposit, the one for that visit is never more than the visit costs; if the list says “No visit charge”, that booking has no deposit.
 
 ### How to use it
 1. On the business page, on the service, tap **Ask up to 3**.
@@ -89,6 +90,7 @@ To get back to a request: **My account › My quotes** or the alert.
 | You rent and a business only works with owners | It shows marked «Only works with homeowners» and cannot be picked. |
 | A business no longer takes requests | The screen asks you to pick another. |
 | Everyone replied | Compare and book one visit. |
+| You book with one and that business can't do it (or cancels the appointment) | If you left a deposit, it goes back to you, and you can choose another of the ones that replied, if its price is still good: on the booking, tap **Choose another estimate**. The one that couldn't is no longer an option. If no price is still good, tap **See your estimate request** and send it again. |
 | Seven days pass from the first price | **EXPIRED**: those prices are no longer good. Tap **Ask again**. |
 | To'Latino turned the feature off | «Asking several businesses for an estimate is not available right now.» What you already asked carries on. |
 

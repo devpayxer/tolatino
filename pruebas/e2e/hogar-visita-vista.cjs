@@ -1,6 +1,6 @@
 // 24 dic (Hogar H-2) · La visita que se enseñó es la que se cobra, por las funciones REALES del servidor (lib/solicitudes.ts, lib/visitas.ts, lib/citas.ts):
 //   1. «¿A quién se lo mandas?» enseña lo que cobra cada uno y ese número queda con la solicitud; si subió con la lista abierta, no se manda sin enseñarlo.
-//   2. El negocio puede bajarla, nunca subirla (tampoco si antes subió el precio de su servicio); vacía, es la misma. «Visita gratis» sigue gratis.
+//   2. El negocio puede bajarla, nunca subirla (tampoco si antes subió el precio de su servicio); vacía, es la misma. «Sin cargo de visita» sigue sin cargo.
 //   3. La comparación, las horas del Booking y la cita dicen el mismo número; una pantalla con otro total no reserva.
 //   4. Lo pedido antes de guardar ese dato sigue como estaba, y lo que se compara también se cobra.  5. Auto no anuncia la visita: ni se guarda ni cambia nada.
 //   6. El depósito de esa visita nunca pasa de lo que cuesta, y gratis no lleva.  7. Es un precio cerrado: no depende de cómo cobre hoy el negocio ese servicio.
@@ -61,7 +61,7 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449; // un punto lejos de la semilla; un
 
     console.log('1 · Lo que enseña la lista queda con la solicitud');
     const u1 = await nuevo(), C1 = (await S.candidatosPq(u1, A, sA)).filter((x) => x.id === A || x.id === G), vio = Object.fromEntries(C1.map((x) => [x.id, x.visita]));
-    ok(vio[A] === 4950 && vio[G] === 0, 'la lista dice $49.50 y «Visita gratis»', C1);
+    ok(vio[A] === 4950 && vio[G] === 0, 'la lista dice $49.50 y «Sin cargo de visita»', C1);
     const q1 = await pide(u1, vio); ok(q1.ok && (await guardada(q1.numero, A)).vista === 4950 && (await guardada(q1.numero, G)).vista === 0, 'y con la solicitud queda lo que vio de cada uno', q1);
     await precio(sA, 8000); const u2 = await nuevo(), q2 = await pide(u2, vio); ok(!q2.ok && /cambió lo que cobra por la visita: ahora son \$80/.test(dijo(q2)) && !!q2.msg.en, 'si subió con la lista abierta, no se manda: dice el precio nuevo', q2);
     await precio(sA, 3000); const q2b = await pide(u2, vio); ok(q2b.ok && (await guardada(q2b.numero, A)).vista === 3000, 'si bajó, sale y queda el más bajo', q2b); await precio(sA, 4950);
@@ -69,7 +69,7 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449; // un punto lejos de la semilla; un
     console.log('2 · Al contestar: bajarla sí, subirla no');
     await precio(sA, 20000); // el negocio sube su precio después de recibir la solicitud
     const caro = await contesta(A, q1.numero, 5000), mucho = await contesta(A, q1.numero, 100000, { que: 'see' }); ok(!caro.ok && /vio la visita a \$49\.50/.test(dijo(caro)) && !!caro.msg.en && !mucho.ok && (await guardada(q1.numero, A)).st === 'sent', 'cinco centavos… o mil dólares más: no, tampoco habiendo subido el precio del servicio', [caro, mucho]);
-    const cg = await contesta(G, q1.numero, 100); ok(!cg.ok && /«Visita gratis»/.test(dijo(cg)), 'quien enseñó «Visita gratis» no puede cobrarla', cg);
+    const cg = await contesta(G, q1.numero, 100); ok(!cg.ok && /«Sin cargo de visita»/.test(dijo(cg)), 'quien enseñó «Sin cargo de visita» no puede cobrarla', cg);
     const b1 = await contesta(A, q1.numero, 2500), g1 = await contesta(G, q1.numero, null); ok(b1.ok && g1.ok && (await guardada(q1.numero, A)).contesto === '2500' && (await guardada(q1.numero, G)).contesto === '0', 'bajarla sí; vacía queda la misma que se enseñó', [b1, g1]);
     const nq = await contesta(A, q2b.numero, null); ok(nq.ok && (await guardada(q2b.numero, A)).contesto === '3000', 'y vacía, con otro precio en el servicio, sigue siendo la que se enseñó', nq);
 
@@ -79,7 +79,7 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449; // un punto lejos de la semilla; un
     const r1 = await reserva(u1, q1.numero, A, 2500), c1 = r1.ok ? await cita(u1, r1.numero) : r1; ok(c1.total === 2500 && c1.lineas === 2500 && c1.ve === 2500 && c1.pre.visita === 2500 && c1.pre.lo === 120000 && c1.cotizado === null, 'la cita se guarda a $25, y su pantalla lo dice (el rango del trabajo va aparte)', c1);
     ok((await compara(u2, q2b.numero, A)) === 3000 && J(await enBooking(u2, q2b.numero, A)) === '[3000,3000]', 'sin decir la visita al contestar: lo que se enseñó, $30');
     const r2 = await reserva(u2, q2b.numero, A, 3000), c2 = r2.ok ? await cita(u2, r2.numero) : r2; ok(c2.total === 3000 && c2.lineas === 3000, 'y se cobra $30', c2);
-    const u3 = await nuevo(); await precio(sA, 4950); const q3 = await pide(u3, vio); await contesta(G, q3.numero, null); await precio(sG, 9900); const r3 = await reserva(u3, q3.numero, G, 0), c3 = r3.ok ? await cita(u3, r3.numero) : r3; ok(c3.total === 0 && c3.ve === 0, '«Visita gratis» sigue gratis aunque después le ponga precio', c3);
+    const u3 = await nuevo(); await precio(sA, 4950); const q3 = await pide(u3, vio); await contesta(G, q3.numero, null); await precio(sG, 9900); const r3 = await reserva(u3, q3.numero, G, 0), c3 = r3.ok ? await cita(u3, r3.numero) : r3; ok(c3.total === 0 && c3.ve === 0, '«Sin cargo de visita» sigue sin cargo aunque después le ponga precio', c3);
 
     console.log('4 · Lo pedido antes de guardar ese dato');
     const u4 = await nuevo(), q4 = await pide(u4, null); await q(`update request_targets t set shown_visit_cents = null from service_requests r where r.id = t.request_id and r.number = $1`, [q4.numero]);
@@ -97,7 +97,7 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449; // un punto lejos de la semilla; un
       const total = contesto ?? visita, dice = await ve(b, total, u), antes = retenido.length, r = await reserva(u, p.numero, b, total, dice), g = r.ok ? await v1(`select total_cents as total, coalesce(deposit_cents, 0)::int as dep, pay_mode as modo from operations where number = $1`, [r.numero]) : r;
       ok(dice === espera && g.total === total && g.dep === espera && retenido.length === antes + (espera ? 1 : 0) && (!espera || retenido.at(-1) === espera), que, { dice, g, retenido: retenido.slice(antes) }); };
     await caso('visita de $30 y depósito de $50: se ven, se guardan y se retienen $30', 3000, null, 3000);
-    await caso('«Visita gratis»: sin depósito, aunque hoy el servicio tenga precio', 0, null, 0, () => precio(sG, 9900));
+    await caso('«Sin cargo de visita»: sin depósito, aunque hoy el servicio tenga precio', 0, null, 0, () => precio(sG, 9900));
     await caso('el negocio la bajó a $0 al contestar: sin depósito', 3000, 0, 0);
     await caso('la bajó a $10: el depósito baja con ella', 3000, 1000, 1000);
     ok(TS.depositoDe({ dep: 5000, kinds: [], min: null, big: null, bigOver: null }, { k: 'pres', a: {} }, 3000, []) === 5000 && TS.depositoDe({ dep: 2000, kinds: [], min: null, big: null, bigOver: null }, SC.conVisitaCot({ k: 'pres', a: {}, cents: 1 }, 3000), 3000, []) === 2000, 'sin una visita comparada, como siempre; y un depósito menor que la visita, entero');

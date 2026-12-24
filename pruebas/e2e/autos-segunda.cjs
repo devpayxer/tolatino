@@ -30,20 +30,20 @@ const llamar = async (p, ruta, archivo, nombre, arg) => { const t = await p.eval
     const op = sql(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, subtotal_cents, total_cents, pay_mode, client_key, details) values ('C-' || nextval('operations_appt_seq'), 'appointment', 'hzl', '${A}', '${U}', 'declined', now() + interval '2 days', 60, 0, 0, 'local', gen_random_uuid(), '{"rubro":"auto"}') returning id`).split('\n')[0];
     sql(`update operations set ${cita} where id = ${op}`);
     const id = sql(`insert into service_requests (number, mode, user_id, city_id, category_id, rubro, vehicle_id, form, status, respond_by, valid_until, operation_id) values ('${Q}', 'pq', '${U}', 'hzl', 'NEG-AUTO', 'auto', '${COTIZADO}', '{"svc":{"es":"Frenos","en":"Brakes"},"nota":"Suena al frenar.","origen":"${SA}"}', 'used', now() - interval '1 day', now() + interval '${vence}', ${op}) returning id`).split('\n')[0];
-    sql(`insert into request_targets (request_id, business_id, item_id, sort, status, reply, answered_at) values (${id}, '${A}', ${SA}, 0, 'used', '{"lo":20000,"hi":30000,"era":"rng"}', now()), (${id}, '${OTRO}', ${SO}, 1, 'closed', '{"lo":22000,"hi":28000,"era":"rng"}', now())`);
+    sql(`insert into request_targets (request_id, business_id, item_id, sort, status, closed_from, reply, answered_at) values (${id}, '${A}', ${SA}, 0, 'used', 'rng', '{"lo":20000,"hi":30000}', now()), (${id}, '${OTRO}', ${SO}, 1, 'closed', 'rng', '{"lo":22000,"hi":28000}', now())`);
     return { Q, id };
   };
-  const est = (x) => sql(`select r.status || ' ' || string_agg(t.status, ',' order by t.sort) || ' ' || (r.operation_id is null)::text || ' ' || bool_or(coalesce(t.reply ? 'era', false))::text from service_requests r join request_targets t on t.request_id = r.id where r.id = ${x.id} group by r.id`);
+  const est = (x) => sql(`select r.status || ' ' || string_agg(t.status || coalesce(':' || t.closed_from, ''), ',' order by t.sort) || ' ' || (r.operation_id is null)::text from service_requests r join request_targets t on t.request_id = r.id where r.id = ${x.id} group by r.id`);
   const br = await chromium.launch(), p = await (await br.newContext({ ...devices['iPhone 13'], locale: 'es-US' })).newPage();
   const sucio = sql(`select id::text || '~' || coalesce(svc_attrs::text, '{}') from items where business_id = 'demo-auto' and svc_kind = 'grua' and removed_at is null`).split('\n').filter(Boolean);
   try {
     await entrar(p, T);
     const fallo = usada(`status = 'declined'`, '3 days'), suya = usada(`status = 'cancelled', cancelled_by = 'user', cancelled_at = now()`, '3 days'), vieja = usada(`status = 'declined'`, '-1 hour'), viva = usada(`status = 'confirmed', confirmed_at = now()`, '3 days');
     await p.goto(B + '/pre/' + fallo.Q);
-    ok(est(fallo) === 'answered no,rng true false', 'el taller no la aceptó: ese queda en «no», el otro vale y la solicitud vuelve a estar abierta · ' + est(fallo));
-    ok(est(suya) === 'answered rng,rng true false', 'la canceló la persona: los dos valen otra vez · ' + est(suya));
-    ok(/^used used,closed false true$/.test(est(vieja)), 'con la vigencia pasada no se reabre · ' + est(vieja));
-    ok(/^used used,closed false true$/.test(est(viva)), 'con la cita en pie no se reabre · ' + est(viva));
+    ok(est(fallo) === 'answered closed:used,rng true', 'el taller no la aceptó: ese queda como el que no pudo, el otro vale y la solicitud vuelve a estar abierta · ' + est(fallo));
+    ok(est(suya) === 'answered rng,rng true', 'la canceló la persona: los dos valen otra vez · ' + est(suya));
+    ok(/^used used:rng,closed:rng false$/.test(est(vieja)), 'con la vigencia pasada no se reabre · ' + est(vieja));
+    ok(/^used used:rng,closed:rng false$/.test(est(viva)), 'con la cita en pie no se reabre · ' + est(viva));
     await p.getByText(/\$220/).first().waitFor({ timeout: 30000 }); ok(true, 'la pantalla enseña el precio que sigue valiendo');
     // (4) Cancelar pregunta antes.
     await p.getByRole('button', { name: /Ya no las? necesito/ }).first().click();

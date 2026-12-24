@@ -19,6 +19,8 @@ const casos = [
   [G, 'apps/web/app/admin/acciones-negocios.ts', '`${nombre} reanudado.`, false, V);', '`${nombre} reanudado.`);'], // To'Latino pausa sin contar
   [G, 'apps/web/lib/negocio-cambios.ts', 'await mirandoEn(c, x.id, () => c.query(', 'await sinMirar(c, x.id, () => c.query('], // la categoría
   [G, 'apps/web/lib/equipo-salida.ts', "m.leaving is not null and m.status = 'active' and not ${LE_QUEDA}`, [m.id]", "m.leaving is not null and m.status = 'active'`, [m.id]"], // la baja con citas por delante
+  [G, 'apps/web/lib/ficha.ts', ' and leaving is null', ''], // sigue en la página
+  [G, 'apps/web/lib/citas.ts', ' and m.leaving is null and b.svc_model', ' and b.svc_model'],
   [G, C, 'z.clave === f.clave', 'true'], // cumple sin mirar que siga en pie
   [G, C, 'if (!salidasDe(x, pagar).includes(d.que)', 'if (!salidasDe(x, true).includes(d.que)'], // sin mirar el permiso
   [G, F, "hashtext('mesa:' || $1)", "hashtext('mesas:' || $1)"],

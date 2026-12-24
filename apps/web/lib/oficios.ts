@@ -166,6 +166,7 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
   // Un precio que pasa del tope se dice, con su nombre; no se guarda recortado. Cada forma de cobrar mira solo los montos que guarda: en «Se cotiza» y en lavado el precio sale del rango y de los tamaños.
   const pasados: { es: string; en: string }[] = [], rg = Array.isArray(s.rng) ? s.rng.slice(0, 2) : [];
   const tope = (max: number, es: string, en: string, ...v: unknown[]) => { if (v.some((z) => Number(z) > max)) pasados.push({ es: `${es} llega hasta ${usd(max)}.`, en: `${en} goes up to ${usd(max)}.` }); };
+  const falta = (es: string, en: string) => ({ ok: false as const, ...(pasados.at(0) ?? (mal as Bi | null) ?? { es, en }) }); // si lo escrito se pasó o no se lee, se dice eso; si no está, que falta
   // En «Se cotiza» y en lavado el precio sale del rango y de los tamaños: ahí lo que venga aquí no cuenta.
   const suPrecio = rubro === "hogar" || (k !== "cotiza" && k !== "lav");
   if (suPrecio) tope(2_000_000, "El precio", "The price", p?.cents);
@@ -196,16 +197,16 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
     if (k === "cotiza") {
       tope(5_000_000, "El rango", "The range", ...rg);
       const lo = din(Array.isArray(s.rng) ? s.rng[0] : null, 5_000_000), hi = din(Array.isArray(s.rng) ? s.rng[1] : null, 5_000_000);
-      if (!lo || !hi || hi < lo) return { ok: false, es: "Pon el rango: desde y hasta.", en: "Set the range: from and to." };
+      if (!lo || !hi || hi < lo) return falta("Pon el rango: desde y hasta.", "Set the range: from and to.");
       a.rng = [lo, hi]; cents = lo;
     } else if (k === "lav") {
       tope(200_000, "El precio de cada tamaño", "The price for each size", ...(Array.isArray(s.sz) ? s.sz : []));
       const z = Array.isArray(s.sz) ? s.sz.map((v) => din(v, 200000)) : [];
-      if (z.length !== 3 || !z.every((v) => v > 0)) return { ok: false, es: "Pon el precio de cada tamaño.", en: "Set the price for each size." };
+      if (z.length !== 3 || !z.every((v) => v > 0)) return falta("Pon el precio de cada tamaño.", "Set the price for each size.");
       a.sz = [z[0]!, z[1]!, z[2]!]; cents = z[0]!;
     } else if (k === "diag") {
       if (cents > 0) a.cred = true; // regla fija (seDescuenta): lo guardado dice lo mismo que se cobra
-      else { tope(100_000, "El precio si no hace el arreglo contigo", "The price if they do not repair with you", s.alt); const alt = din(s.alt, 100000); if (!alt) return { ok: false, es: "Pon el precio si no hace el arreglo contigo.", en: "Set the price if they do not repair with you." }; a.alt = alt; }
+      else { tope(100_000, "El precio si no hace el arreglo contigo", "The price if they do not repair with you", s.alt); const alt = din(s.alt, 100000); if (!alt) return falta("Pon el precio si no hace el arreglo contigo.", "Set the price if they do not repair with you."); a.alt = alt; }
     } else if (k === "desde" && !cents) return { ok: false, es: "Ponle precio.", en: "Set a price." };
     if (["fijo", "desde", "goma"].includes(k) && ["eje", "goma", "sensor"].includes(String(s.per))) a.per = String(s.per) as Attrs["per"];
     // C-2b · «precio según la medida»: solo en un servicio por llanta (unidad goma); lo demás no lo lleva.
@@ -226,7 +227,7 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
       tope(10_000_000, "El rango", "The range", ...rg);
       const lo = din(Array.isArray(s.rng) ? s.rng[0] : null, 10_000_000), hi = din(Array.isArray(s.rng) ? s.rng[1] : null, 10_000_000);
       // GUA-2 · El rango es opcional, pero entero: con un solo lado se borraba el otro sin avisar.
-      if ((lo || hi) && !(lo && hi && hi >= lo)) return { ok: false, es: "Pon el rango: desde y hasta, o deja los dos vacíos.", en: "Set the range: from and to, or leave both empty." };
+      if ((lo || hi) && !(lo && hi && hi >= lo)) return falta("Pon el rango: desde y hasta, o deja los dos vacíos.", "Set the range: from and to, or leave both empty.");
       if (lo && hi) a.rng = [lo, hi];
       if (s.cred) a.cred = true;
     }

@@ -50,16 +50,16 @@ const limpiar = () => { sql(`update service_requests set status = 'cancelled' wh
   await m.getByText('ENVIADA').first().waitFor(); ok(!!(await vis(m.getByText('A 2 negocios'))), `enviada ${Q} a 2 negocios`);
   ok(sql(`select count(*) from request_targets t join service_requests r on r.id = t.request_id where r.number = '${Q}'`) === '2', 'dos destinos');
   ok(sql(`select count(*) from notifications where tpl = 'biz_pq' and ref_id = '${Q}'`) !== '0', 'aviso a los negocios');
-  // Tomás responde con rango y visita gratis
+  // Tomás responde con rango y sin cargo de visita
   const h = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); globalThis.__p.push(h); h.on('pageerror', e => err.push('panel ' + e.message)); await entrar(h, '5705550222');
   const ht = h.locator('[data-screen-label="Panel v2 · detalle"]');
   await h.goto(B + `/panel/${H}/hoy`); await clic(h.getByText(`Presupuesto #${Q}`));
   await ht.getByText(/lo pidió a 2 negocios/).first().waitFor(); ok(true, 'panel: presupuesto, «lo pidió a 2 negocios»');
   // 23 dic · Los ejemplos son de la casa, no del taller.
   const ej = await ht.locator('textarea').evaluateAll((L) => L.map((e) => e.placeholder).join(' | ')); await clic(ht.getByRole('button', { name: 'Hay que verlo' })); const ej2 = await ht.locator('textarea').evaluateAll((L) => L.map((e) => e.placeholder).join(' | ')); await clic(ht.getByRole('button', { name: 'Mandar un rango' }));
-  ok(/Parcho y masilla/.test(ej) && /humedad detrás de la pared/.test(ej) && /Hay que verlo en la casa/.test(ej2) && !/[Pp]astillas|discos|elevador/.test(ej + ej2), 'panel: los ejemplos son de Hogar');
+  ok(/Mano de obra\s+Materiales/.test(ej) && /Si hay daño que no se ve en las fotos/.test(ej) && /Hay que verlo en la casa/.test(ej2) && !/[Pp]astillas|discos|elevador/.test(ej + ej2), 'panel: los ejemplos son de Hogar');
   await ht.getByLabel('DESDE · DÓLARES', { exact: true }).fill('1200'); await ht.getByLabel('HASTA · DÓLARES', { exact: true }).fill('1600');
-  await ht.getByLabel('VISITA PARA MEDIR · DÓLARES (0 = GRATIS)', { exact: true }).fill('0');
+  await ht.getByLabel('VISITA PARA MEDIR · DÓLARES (0 = SIN CARGO)', { exact: true }).fill('0');
   await ht.getByLabel('CUÁNTO TARDA · OPCIONAL', { exact: true }).fill('2–3 días');
   await h.screenshot({ path: OUT + 'q2-panel-pq-d.png', fullPage: true });
   await clic(ht.getByRole('button', { name: 'Mandar respuesta' }));
@@ -68,7 +68,7 @@ const limpiar = () => { sql(`update service_requests set status = 'cancelled' wh
   // El otro: no lo hace (por la base: su dueño de prueba no tiene panel en el sandbox)
   sql(`update request_targets t set status = 'no', reply = '{"nota":"No hacemos tubería completa."}'::jsonb, answered_at = now() from service_requests r where r.id = t.request_id and r.number = '${Q}' and t.business_id <> '${H}'`);
   await m.goto(B + `/pre/${Q}`); await m.getByText('YA RESPONDIERON TODOS').first().waitFor();
-  ok(!!(await vis(m.getByText(/NO HACE ESTE TRABAJO/))) && !!(await vis(m.getByText(/\$1,200–\$1,600 · VISITA GRATIS · 2–3 DÍAS/))), 'compara: rango, visita, días · el otro no lo hace');
+  ok(!!(await vis(m.getByText(/NO HACE ESTE TRABAJO/))) && !!(await vis(m.getByText(/\$1,200–\$1,600 · Sin cargo de visita · 2–3 DÍAS/i))), 'compara: rango, visita, días · el otro no lo hace');
   await m.screenshot({ path: OUT + 'q3-pq-compara-m.png', fullPage: true });
   // Reserva la visita de Plomería Rodríguez
   await clic(m.getByRole('button', { name: /Plomería Rodríguez/ })); await m.waitForURL(new RegExp(`of=${sql(`select id from items where business_id = 'plomeria-rodriguez' and name->>'es' = 'Cambiar tubería' and removed_at is null order by id limit 1`)}&pre=Q-`)); // 9b-1 · el id del servicio, no el 232 de una base vieja
