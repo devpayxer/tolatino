@@ -95,7 +95,8 @@ const { cargar } = require('../lib/ts-servidor.cjs');
     ok(await n1(`select count(*)::int as n from audit_entries where target_id = $1 and action = 'autos.carro.estado'`, [B]) === 3, 'la auditoría anota los tres cambios de estado');
 
     console.log('4 · Tu herramienta: el precio de un carro');
-    ok((await A.autosHerramienta(B, { fin: true })).ok && (await A.autosHerramienta(B, { pago: { aprBp: 900, meses: 36 } })).ok, 'el dealer financia: tasa 9 % a 36 meses (pago de ejemplo en cada carro)');
+    igual((await q1(`select itin_down_cents as i, bhph_down_cents as d, bhph_week_cents as w, bhph_months as m from dealer_settings where business_id = $1`, [B])), { i: null, d: null, w: null, m: null }, 'un dealer nuevo no trae ni enganche ni plan semanal');
+    ok((await A.autosHerramienta(B, { fin: true })).ok && (await A.autosHerramienta(B, { pago: { aprBp: 900, meses: 36, enganche: 150000 } })).ok, 'el dealer financia: tasa 9 % a 36 meses (pago de ejemplo en cada carro)');
     const ant = await car(c1.id);
     ok((await A.autosHerramienta(B, { precio: { item: c1.id, cents: 1800000 } })).ok, 'cambiar el precio del primero a $18,000');
     const n = await car(c1.id);
@@ -149,7 +150,7 @@ const { cargar } = require('../lib/ts-servidor.cjs');
     const hoy = async () => q1(`select plan_off, est_down_cents as d, est_apr_bp as a, est_months as m, est_payment_cents as p, bhph_down_cents as bd, bhph_week_cents as bw, bhph_weeks as bk, bhph_total_cents as bt, otd_cents as otd from vehicle_listings where item_id = $1::bigint`, [c1.id]);
     const guarda = (plan) => A.autosGuardar(B, c1.id, carro(v1, { price: 1800000, plan }));
     ok((await A.autosHerramienta(B, { fin: true })).ok, 'financia en el lote');
-    igual((await q1(`select itin_down_cents as i, bhph_down_cents as d, bhph_week_cents as w, bhph_months as m from dealer_settings where business_id = $1`, [B])), { i: null, d: null, w: null, m: null }, 'un dealer nuevo no trae ni enganche ni plan semanal');
+    await db.query(`update dealer_settings set itin_down_cents = null where business_id = $1`, [B]);
     noOk(await A.autosHerramienta(B, { pago: { aprBp: 1290, meses: 48 } }), 'tasa y meses sin enganche no hacen un ejemplo');
     ok((await A.autosHerramienta(B, { pago: { aprBp: 1290, meses: 48, enganche: 200000 } })).ok, 'los tres juntos, sí');
     let x = await hoy(); igual([x.d, x.a, x.m, x.p > 0], [200000, 1290, 48, true], 'el carro usa el general');
