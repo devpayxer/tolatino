@@ -44,9 +44,9 @@ async function tarjetaDe(negocio: string): Promise<{ on: boolean; cuenta: string
 const EST_K: Record<string, string[]> = { auto: ["diag", "desde", "cotiza"], hogar: ["visita", "pres", "hora", "area"] };
 export const conEstimado = (rubro: string | null | undefined, k: string | null | undefined) => !!rubro && !!k && (EST_K[rubro] ?? []).includes(k);
 
-type Op = { id: string; numero: string; biz: string; city: string; cat: string; uid: string; status: string; detail: string | null; det: { rubro?: string; svcId?: string; emer?: unknown; k?: string; dom?: unknown; adds?: { cents?: number }[] } | null; sub: number; sobra: number | null; k: string | null };
+type Op = { id: string; numero: string; biz: string; city: string; cat: string; uid: string; status: string; detail: string | null; det: { rubro?: string; svcId?: string; emer?: unknown; k?: string; dom?: unknown; adds?: { cents?: number }[]; siNo?: number } | null; sub: number; sobra: number | null; k: string | null; free: boolean };
 const SEL = `select o.id::text, o.number as numero, o.business_id as biz, o.city_id as city, b.category_id as cat, o.user_id::text as uid, o.status, o.status_detail as detail, o.details as det,
-                    o.subtotal_cents as sub, o.surplus_cents as sobra, i.svc_kind as k
+                    o.subtotal_cents as sub, o.surplus_cents as sobra, i.svc_kind as k, coalesce(i.svc_attrs->>'free' = 'true', false) as free
                from operations o join businesses b on b.id = o.business_id left join items i on i.id = entero_o_nulo(o.details->>'svcId')
               where o.kind = 'appointment'`;
 
@@ -55,11 +55,24 @@ const SEL = `select o.id::text, o.number as numero, o.business_id as biz, o.city
    completo. La forma de cobrar es la que se copió al reservar (details.k): si el negocio la cambia después, esa cita no cambia. Se
    descuenta el diagnóstico o la visita, no los extras que el cliente sumó al reservar (details.adds). Un estimado ya creado conserva
    su credit_cents: esto solo corre al crear uno. */
+const extrasDe = (o: Op) => (o.det?.adds ?? []).reduce((n, x) => n + (Number(x?.cents) || 0), 0);
+/* 24 dic · «Gratis si lo arreglan»: lo que paga quien no aprueba nada; 0 = la cita no lleva esa opción y rige «lo mínimo es la visita». Manda lo que se copió al reservar
+   (details.siNo, siNoDe). Una visita de antes no lo copió: vale lo que su servicio dice hoy. Un diagnóstico de antes en $0 se queda en $0: al reservar no se le dijo otra cosa. */
+function siNoCita(o: Op): number {
+  const k = o.det?.k ?? o.k ?? "fijo", v = Number(o.det?.siNo);
+  if (!seDescuenta(k)) return 0;
+  if (o.det?.siNo != null) return Number.isInteger(v) && v > 0 ? v : 0;
+  return k === "visita" && o.free ? Math.max(0, o.sub - extrasDe(o)) : 0;
+}
 function regla(o: Op): { base: number; credit: number } {
   const r = o.det?.rubro, k = o.det?.k ?? o.k ?? "fijo";
   if (r === "auto" && (k === "desde" || k === "cotiza")) return { base: 0, credit: 0 };
   if (r === "hogar" && (k === "hora" || k === "area")) return { base: 0, credit: 0 };
-  if (seDescuenta(k)) return { base: o.sub, credit: Math.max(0, o.sub - (o.det?.adds ?? []).reduce((n, x) => n + (Number(x?.cents) || 0), 0)) };
+  if (seDescuenta(k)) {
+    // El diagnóstico en $0 con su «si no» se reservó sin sumar: entra en la cuenta aquí, con el estimado. Sin aprobar nada se paga; si aprueba algo, se descuenta entero.
+    const v = Math.max(0, o.sub - extrasDe(o)), si = k === "diag" && !v ? siNoCita(o) : 0;
+    return { base: o.sub + si, credit: v + si };
+  }
   return { base: o.sub, credit: 0 };
 }
 
@@ -80,7 +93,7 @@ export type DineroCita = {
   recibo: ReciboCita | null; // 23 dic (H-1b) · cerrada: lo que pagó en total y lo que falta (lib/cita-recibo.ts). Las pantallas solo lo muestran
   cierre: { tarjeta: number; local: number }; // al cerrar: lo que se cobra de lo retenido y lo que se le paga al negocio en persona
 };
-export type EstadoEstimado = { estimado: Estimado | null; extras: LineaEst[]; dinero: DineroCita; conEst: boolean };
+export type EstadoEstimado = { estimado: Estimado | null; extras: LineaEst[]; dinero: DineroCita; conEst: boolean; siNo: number /* «gratis si lo arreglan»: lo que paga si no aprueba nada (0 = no lleva esa opción) */ };
 
 async function lineas(c: Q, opId: string, estId: string | null): Promise<LineaEst[]> {
   return (await c.query<LineaEst>(
@@ -102,9 +115,10 @@ export async function estadoEstimado(c: Q, opId: string): Promise<EstadoEstimado
   const L = e ? await lineas(c, opId, e.id) : [];
   const X = await lineas(c, opId, null);
   // Sin estimado cuenta lo reservado, sea cual sea la forma de cobrar (lo mismo que cita_total_final, 0582): regla() es para crear uno.
-  // Sin decidir todavía: se aprobará con la regla de hoy, aunque se mandara antes. Ya decidido: con la que se aprobó.
-  const est: Estimado | null = e && L.length ? { v: e.v, st: e.st, rate: e.rate, partsBp: e.pbp, base: e.base, credit: e.credit, minimo: e.st === "sent" || e.minimo, at: e.at, by: e.by, lineas: L, versiones: e.n } : null;
-  return { estimado: est, extras: X, dinero: await dineroDe(c, o, e ? { base: e.base, credit: e.credit, minimo: e.minimo } : { base: o.sub, credit: 0, minimo: false }, [...L, ...X]), conEst: conEstimado(o.det?.rubro, o.det?.k ?? o.k) }; // la forma que se copió al reservar, como regla()
+  // Sin decidir todavía: se aprobará con la regla de hoy (o sin mínimo, si es «gratis si lo arreglan»), aunque se mandara antes. Ya decidido: con la que se aprobó.
+  const siNo = siNoCita(o);
+  const est: Estimado | null = e && L.length ? { v: e.v, st: e.st, rate: e.rate, partsBp: e.pbp, base: e.base, credit: e.credit, minimo: e.st === "sent" ? !siNo : e.minimo, at: e.at, by: e.by, lineas: L, versiones: e.n } : null;
+  return { estimado: est, extras: X, dinero: await dineroDe(c, o, e ? { base: e.base, credit: e.credit, minimo: e.minimo } : { base: o.sub, credit: 0, minimo: false }, [...L, ...X]), conEst: conEstimado(o.det?.rubro, o.det?.k ?? o.k), siNo }; // la forma que se copió al reservar, como regla()
 }
 
 async function dineroDe(c: Q, o: Op, r: { base: number; credit: number; minimo: boolean }, L: LineaEst[]): Promise<DineroCita> {
@@ -284,8 +298,8 @@ export async function mandarEstimado(negocio: string, numero: string, actorId: s
   return r;
 }
 
-/* ── El cliente aprueba línea por línea (ids = las que aprueba; ninguna = solo el diagnóstico o la visita). `vioMinimo`: la pantalla le dijo la regla de hoy (la
-   visita es lo mínimo). Si no se la dijo y con ella pagaría otra cosa, no se guarda nada y se le pide mirar otra vez. ── */
+/* ── El cliente aprueba línea por línea (ids = las que aprueba; ninguna = solo el diagnóstico o la visita). `vioMinimo`: la pantalla le dijo que la
+   visita es lo mínimo. Si esa no es la regla de su cita y con la suya pagaría otra cosa, no se guarda nada y se le pide mirar otra vez. ── */
 export async function decidirEstimado(userId: string, numero: string, ids: unknown, pm: string | null, vioMinimo = false): Promise<Res<{ retenido: number }>> {
   if (!NUM.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
   const biz = await negocioDe(numero, userId);
@@ -303,13 +317,14 @@ export async function decidirEstimado(userId: string, numero: string, ids: unkno
     const L = (await c.query<{ id: string; tot: number }>(`select id::text, line_total_cents as tot from estimate_lines where estimate_id = $1::bigint and not is_extra`, [e.id])).rows;
     if (sel.some((x) => !L.some((l) => l.id === x))) return no("El estimado cambió. Revísalo otra vez.", "The estimate changed. Review it again.");
     const apr = L.filter((l) => sel.includes(l.id)).reduce((s, l) => s + l.tot, 0);
-    if (!vioMinimo && descuentoVisita(e.credit, apr, sel.length > 0, true) !== descuentoVisita(e.credit, apr, sel.length > 0, false))
+    const minimo = !siNoCita(o); // «gratis si lo arreglan» no tiene mínimo
+    if (vioMinimo !== minimo && descuentoVisita(e.credit, apr, sel.length > 0, true) !== descuentoVisita(e.credit, apr, sel.length > 0, false))
       return o.det?.rubro === "auto" ? no("Cambió cómo se descuenta el diagnóstico. Abre la cita otra vez y mira el total antes de aprobar.", "How the diagnosis is credited changed. Open the booking again and check the total before approving.")
         : no("Cambió cómo se descuenta la visita. Abre la cita otra vez y mira el total antes de aprobar.", "How the visit is credited changed. Open the booking again and check the total before approving.");
     // Decisión DE · Aprobar un arreglo es comprometer algo nuevo; no aprobar ninguno (pagar solo lo ya aceptado) siempre se puede.
     if (sel.length) { const pn = await puedeCobrarNuevo({ negocio: biz, persona: userId }, c); if (!pn.ok) return { ok: false, msg: textoParte(pn.parte, "cliente") }; }
     await c.query(`update estimate_lines set decision = case when id = any($2::bigint[]) then 'ok' else 'no' end, decided_at = now() where estimate_id = $1::bigint`, [e.id, sel]);
-    await c.query(`update estimates set status = 'answered', answered_at = now(), visit_min = true where id = $1::bigint`, [e.id]);
+    await c.query(`update estimates set status = 'answered', answered_at = now(), visit_min = $2 where id = $1::bigint`, [e.id, minimo]);
     const st = await estadoEstimado(c, o.id);
     const falta = st.dinero.objetivo - (await vivoRetenido(c, o.id));
     const h = await retenerFalta(c, o, "estimate", e.v, pm, falta);
@@ -405,7 +420,7 @@ export async function ajustarFinal(negocio: string, numero: string, actorId: str
   if (!F.length || F.length > 200 || F.some(([k, v]) => !/^\d{1,18}$/.test(k) || typeof v !== "number" || !Number.isFinite(v) || v < 0)) return MAL;
   const pide = new Map(F.map(([k, v]) => [String(BigInt(k)), Math.round(v as number)]));
   if (pide.size !== F.length) return MAL;
-  let aviso: { antes: number; total: number } | null = null;
+  let aviso: { tpl: string; antes: number; total: number } | null = null;
   const r = await txAuditada(alGuardar, async (c): Promise<Res> => {
     const o = await abrirEstimado(c, negocio, numero, null);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
@@ -424,11 +439,11 @@ export async function ajustarFinal(negocio: string, numero: string, actorId: str
     const despues = await total(), minimo = baja > 0 && antes - despues < baja; // lo mínimo es la visita: el total baja menos que la línea
     await ev(c, o.id, "final_adjusted", "member", actorId, baja > 0 ? { es: `Lo final bajó ${money(baja)}${minimo ? ` · el total queda en ${money(despues)}` : ""}`, en: `Final went down ${money(baja)}${minimo ? ` · the total stays at ${money(despues)}` : ""}` }
       : L.every((l) => pide.get(l.id) === l.tot) ? { es: "Lo final quedó como lo aprobado", en: "Final kept as approved" } : { es: `Lo final quedó en ${money(despues)}`, en: `Final set to ${money(despues)}` });
-    if (despues < antes) aviso = { antes, total: despues };
+    if (despues !== antes) aviso = { tpl: despues < antes ? "est_baja" : "est_sube", antes, total: despues }; // subir: solo lo que se había bajado, nunca más de lo aprobado
     return { ok: true };
   });
-  // Uno por cambio: guardar lo mismo otra vez no baja nada y no avisa.
-  if (r.ok && aviso) { const a = aviso as { antes: number; total: number }; await avisarC(numero, "est_baja", { antes: money(a.antes), total: money(a.total) }); }
+  // Uno por cambio: guardar lo mismo otra vez no mueve el total y no avisa.
+  if (r.ok && aviso) { const a = aviso as { tpl: string; antes: number; total: number }; await avisarC(numero, a.tpl, { antes: money(a.antes), total: money(a.total) }); }
   return r;
 }
 

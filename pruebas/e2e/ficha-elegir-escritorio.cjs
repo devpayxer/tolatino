@@ -59,6 +59,7 @@ const plano = (s) => s.replace(/\s+/g, ' ').trim();
         and (select count(*) from items i where i.business_id = b.id and i.sell and i.status = 'live' and i.removed_at is null) > 1
       order by b.category_id, (select count(*) from items i where i.business_id = b.id and i.sell and i.status = 'live' and i.removed_at is null) desc, b.id`).map((l) => l.split('|')).concat([['NEG-INMUEBLE', 'rentas-hazleton-latino'], ['NEG-DEALER', 'autos-el-cibao']]);
     ok(M.length === 16, `hay una ficha para cada una de las otras 16 categorías (${M.length})`);
+    for (const [cat, id] of M) if (cat === 'NEG-FOOD') process.on('exit', require('../lib/negocio-nuevo.cjs').abiertoTodoElDia(id)); // de noche, cerrado, sus platos no se abren
     for (const [cat, id] of M) {
       const p = await nueva(PC, 'es'); await p.goto(`${B}/n/${id}`); await p.locator('#sec-cat').waitFor();
       const nombres = [...lis(`select name->>'es' from items where business_id = '${id}' and sell and status = 'live' and removed_at is null and not is_extra order by sort, id limit 40`)];

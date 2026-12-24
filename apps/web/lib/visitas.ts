@@ -15,7 +15,7 @@ import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import { usd } from "./dinero-comun";
 import { EN, PLAZO_CITA } from "./plazo-negocio";
 import { topeSolicitudes } from "./citas-tope";
-import { cantidadPedida, cantidadValida, cobroMinimo, cuantasUnidades, normalizarMedida, porMedida, puedeNoSaber, TOTAL_MAX, unidadDe } from "./oficios-texto";
+import { cantidadPedida, cantidadValida, cobroMinimo, cuantasUnidades, normalizarMedida, porMedida, puedeNoSaber, seDescuenta, siNoDe, TOTAL_MAX, unidadDe } from "./oficios-texto";
 
 /* El Booking de un taller (Auto) o un servicio del hogar (Hogar) — Fase 4 · 4b. Diseño: neg-auto-flow.js (TLAutoFlow,
    APP-NEG-AUTO-BOOKING: Tu carro → Día y hora + cómo te lo devuelven → Revisa y envía) y neg-hogar-flow.js (TLHogarFlow,
@@ -139,7 +139,7 @@ export async function horasVisita(negocio: string, q0: PedidoVisita, i0: number,
 }
 
 /* ── Enviar ── */
-export type VisitaIn = PedidoVisita & { vistoGratis?: boolean; visto?: { total: number; dep: number } | null; // H-1a · lo que la pantalla enseñó
+export type VisitaIn = PedidoVisita & { vistoGratis?: boolean; vistoSiNo?: number; /* «gratis si lo arreglan»: lo que dijo que se paga si no */ visto?: { total: number; dep: number } | null; // H-1a · lo que la pantalla enseñó
   i: number; m: number; nota?: string; sms?: boolean; pm?: string | null; clave: string; fotos?: string[];
   luces?: string[]; area?: string | null; acceso?: "casa" | "llave" | null; accesoNota?: string; landlord?: boolean; piezas?: boolean;
   pre?: string | null; // 4e: reservar con un pre-estimado o un presupuesto (P-/Q-)
@@ -253,6 +253,9 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
       await c.query("rollback");
       return no(`El precio cambió: ahora es ${usd(monto)}${dep ? `, con ${usd(dep)} de depósito` : ""}. Revísalo y vuelve a enviar.`, `The price changed: it is now ${usd(monto)}${dep ? `, with a ${usd(dep)} deposit` : ""}. Check it and send again.`, { precio: true });
     }
+    // 24 dic · «Gratis si lo arreglan» se queda como se vio al reservar. Una pantalla que no dijo el «si no» del diagnóstico no lo compromete.
+    const visita = calc.cents - calc.al.reduce((t, a) => t + a.cents, 0), siHoy = warr ? 0 : siNoDe(s, visita), siNo = f.vistoSiNo == null && s.k === "diag" ? 0 : siHoy;
+    if (f.vistoSiNo != null && f.vistoSiNo !== siHoy) { await c.query("rollback"); return no(`Cambió cuánto pagas si no haces el arreglo${siHoy ? `: ahora son ${usd(siHoy)}` : ""}. Revísalo y vuelve a enviar.`, `What you pay if you skip the repair changed${siHoy ? `: it is now ${usd(siHoy)}` : ""}. Check it and send again.`, { precio: true }); }
     const auto = pol.auto, ymd = fecha(x.hoy, i);
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
     // Lo que puede rechazar la cita va ANTES de retener la tarjeta (B3): respuestas, fotos obligatorias y el pre-estimado. Si una foto desaparece entre
@@ -291,7 +294,7 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
       ...(warr ? { warr: warr.h, garantiaDe: warr.de } : {}),
       ...(s.gratis && !calc.cents && !pre ? { gratis: true } : {}), // CZ · el negocio lo marcó «Gratis»: la cita, el panel y Transacciones lo dicen así
       ...(pre ? { pre: { num: pre.num, lo: pre.lo, hi: pre.hi }, preFotos: pre.fotos } : {}),
-      svc: s.name, svcId: s.id, k: s.k, ...(calc.u ? { n: calc.n, u: calc.u } : {}), ...(calc.nose && !warr ? { nose: true } : {}), ...(calc.min && !warr ? { min: true } : {}), ...(calc.u === "goma" && medida ? { medida } : {}), opts: calc.ol, adds: calc.al.map((a) => ({ name: a.n, cents: a.cents })), sel: q.opts, rubro, sms: f.sms !== false,
+      svc: s.name, svcId: s.id, k: s.k, ...(seDescuenta(s.k) ? { siNo } : {}), ...(calc.u ? { n: calc.n, u: calc.u } : {}), ...(calc.nose && !warr ? { nose: true } : {}), ...(calc.min && !warr ? { min: true } : {}), ...(calc.u === "goma" && medida ? { medida } : {}), opts: calc.ol, adds: calc.al.map((a) => ({ name: a.n, cents: a.cents })), sel: q.opts, rubro, sms: f.sms !== false,
       ...(veh ? { veh: { id: veh.id, t: veh.t, size: veh.size, mi: veh.mileage } } : {}),
       ...(rubro === "auto" ? { w: dom ? "dom" : q.w ?? s.a?.w ?? "espera", luces, piezas: !!f.piezas } : {}),
       ...(dom ? { dom: true } : {}),

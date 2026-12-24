@@ -6,10 +6,10 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 ## Qué hace
 - **Servicios:** cada servicio dice **cómo se cobra**, y eso es lo que el cliente ve:
   - Auto: precio cerrado · desde (el final va en el estimado) · se cotiza (con un rango típico) · diagnóstico (es
-    lo mínimo: si lo arreglan ahí se descuenta de lo aprobado, o es gratis con el arreglo) · por goma · inspección del estado · por tamaño de carro (lavado:
+    lo mínimo: si lo arreglan ahí se descuenta de lo aprobado; si lo das gratis con el arreglo, no hay mínimo y solo lo paga quien no aprueba nada) · por goma · inspección del estado · por tamaño de carro (lavado:
     carro, SUV o van) · grúa (no se reserva: el cliente llama).
   - Un servicio **por goma** (o por sensor o por eje) lo cobra por unidad: el cliente elige la cantidad al reservar y el total es precio × cantidad.
-  - Hogar: visita y diagnóstico (es lo mínimo: se descuenta de lo aprobado, o es gratis con el arreglo) · precio cerrado · por hora (con mínimo) · por
+  - Hogar: visita y diagnóstico (es lo mínimo: se descuenta de lo aprobado; si la das gratis con el arreglo, no hay mínimo y solo la paga quien no aprueba nada) · precio cerrado · por hora (con mínimo) · por
     medida (pie², cuarto o salida, con mínimo) · presupuesto en tu casa · emergencia 24/7 (con el recargo incluido) · plan
     (una visita y un cobro cada mes; otras frecuencias todavía no se ofrecen).
   - **Gratis:** en una **visita** o un **presupuesto en tu casa** (Hogar), y en un **precio cerrado**, un **diagnóstico** o una **inspección** (Auto), puedes
@@ -62,9 +62,9 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 ### What it does
 - **Services:** each service says **how it is charged**, and that is what the customer sees:
   - Auto: fixed price · from (the final price goes in the estimate) · quoted (with a typical range) · diagnosis (it is the minimum: credited against what is approved if they fix it
-    there, or free with the repair) · per tire · state inspection · by car size (wash: car, SUV or van) · towing (it isn't booked: the customer calls).
+    there; if you give it free with the repair, there is no minimum and only who approves nothing pays it) · per tire · state inspection · by car size (wash: car, SUV or van) · towing (it isn't booked: the customer calls).
   - A **per tire** service (or per sensor or per axle) is charged per unit: the customer picks the quantity when booking and the total is price × quantity.
-  - Home: visit and diagnosis (it is the minimum: credited against what is approved, or free with the repair) · fixed price · hourly (with a minimum) · by measure (sq ft, room or outlet, with
+  - Home: visit and diagnosis (it is the minimum: credited against what is approved; if you give it free with the repair, there is no minimum and only who approves nothing pays it) · fixed price · hourly (with a minimum) · by measure (sq ft, room or outlet, with
     a minimum) · estimate at your home · 24/7 emergency (with the surcharge included) · plan (one visit and one charge every month; other frequencies are not offered yet).
   - **Free:** on a **visit** or an **estimate at your home** (Home), and on a **set price**, a **diagnosis** or an **inspection** (Auto), you can turn on
     **Free**. Your page says “Free”, it is booked with no deposit and, in Home, you show in the “Free estimate” filter. Leaving the price at $0 isn’t enough: with no price and without that mark, the service doesn’t show.

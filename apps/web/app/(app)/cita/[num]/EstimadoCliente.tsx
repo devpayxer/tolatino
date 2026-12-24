@@ -9,6 +9,7 @@ import { useState, type ComponentType } from "react";
 import type { CitaVista } from "@/lib/citas";
 import type { LineaEst } from "@/lib/estimados";
 import { descuentoVisita, totalCita } from "@/lib/cuenta-cita";
+import { gratisSiL } from "@/lib/oficios-texto";
 import { MetodoPago, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../pago/MetodoPago";
 import { useVerificacion } from "../../pago/Verificacion";
 import { citaAccion, estimadoDecidir, extraDecidir } from "./acciones";
@@ -142,7 +143,7 @@ export function EstimadoCliente({ c, es, pago, aviso }: { c: CitaVista; es: bool
               <>
                 <div className="mt-2.5 flex items-baseline gap-2.5"><span className="flex-1 font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{conTarjeta ? E2("SE RETIENE AL APROBAR", "HELD ON APPROVAL") : E2("PAGAS AL TERMINAR", "YOU PAY WHEN DONE")}</span><span className="font-display text-[20px] font-extrabold leading-none">{dinero(selHold)}</span></div>
                 <div className="mt-1.5 text-[12px] font-medium text-ink/60">{conTarjeta ? E2("Se retiene en tu tarjeta; al final se cobra solo lo aprobado y se libera el resto.", "Held on your card; at the end only what you approved is charged and the rest is released.") : (recoge ? E2(`Pagas en ${who} al terminar, en efectivo o tarjeta.`, `You pay at ${who} when done, cash or card.`) : E2("Le pagas al negocio, en persona, al terminar: en efectivo o tarjeta.", "You pay the business, in person, when done: cash or card."))}</div>
-                {est.credit > 0 && <div data-screen-label="Cita · mínimo la visita" className="mt-1.5 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{auto
+                {est.credit > 0 && <div data-screen-label="Cita · mínimo la visita" className="mt-1.5 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{!est.minimo ? gratisSiL(auto, est.credit, E2) : auto
                   ? E2(`Lo mínimo es el diagnóstico de ${dinero(est.credit)}. Si lo que apruebas cuesta menos, pagas ${dinero(est.credit)} con el arreglo incluido; si cuesta más, el diagnóstico se descuenta entero.`, `The minimum is the ${dinero(est.credit)} diagnosis. If what you approve costs less, you pay ${dinero(est.credit)} with the repair included; if it costs more, the diagnosis is fully credited.`)
                   : E2(`Lo mínimo es la visita de ${dinero(est.credit)}. Si lo que apruebas cuesta menos, pagas ${dinero(est.credit)} con el arreglo incluido; si cuesta más, la visita se descuenta entera.`, `The minimum is the ${dinero(est.credit)} visit. If what you approve costs less, you pay ${dinero(est.credit)} with the work included; if it costs more, the visit is fully credited.`)}</div>}
                 {tarjetaFila}

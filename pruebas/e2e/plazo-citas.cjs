@@ -34,7 +34,7 @@ const pone = (num, q) => sql(`update operations set ${q} where number = '${num}'
     const pedida = async (k, g, i, m, x) => { const r = await pide(k, g, i, m, x); bien(r, `pedir en ${k}`); return r.numero; };
     await Dora.p.goto(B + `/panel/${N.auto.id}/hoy`);
     const PASO = idDe('citaResponder', 'acciones-citas'), QUE = idDe('citaAccion', 'cita/[num]/acciones'), VIS = idDe('pedirCambio', 'visita/acciones'), PLAZO = idDe('plazoDeCita', 'acciones-cita');
-    const paso = (n, num, p) => accion(Dora.p, PASO, [n.id, num, p, null, null]), yo = (num, que, g) => accion(g.p, QUE, [num, que]);
+    const paso = (n, num, p) => accion(Dora.p, PASO, [n.id, num, p, null, null]), yo = (num, que, g) => accion(g.p, QUE, [num, que, null, 999999]); // S-62 · acepta lo que cueste cancelar: lo que se compara es de cita-costo-visto
     let r;
 
     console.log('1 · Pedir con el local cerrado, en las cinco categorías');

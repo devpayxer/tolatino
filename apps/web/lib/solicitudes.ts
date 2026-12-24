@@ -387,7 +387,7 @@ export type PiezaResp = { que: "ten" | "con"; precio: number; cond: PzCond; cond
 export type Destino = { negocio: { id: string; nombre: string; telefono: string | null; foto: string | null; quien: string | null }; item: string | null; st: string;
   /* pre y pq: rango (lo, hi), qué incluye, días en texto; pz: precio, condición, garantía, días (número) y hasta cuándo vale (hasta). */
   reply: { lo?: number; hi?: number; inc?: string[]; chg?: string[]; nota?: string | null; visita?: number | null; dias?: string | number | null; precio?: number; cond?: string; gar?: number; hasta?: string } | null;
-  at: string | null; diag: { id: string; name: Bi; cents: number; cred: boolean } | null; resp: number; precio: number | null; dias: [number, number] | null; eta: number | null; recargo: number;
+  at: string | null; diag: { id: string; name: Bi; cents: number; cred: boolean; alt: number } | null; resp: number; precio: number | null; dias: [number, number] | null; eta: number | null; recargo: number;
   /* C-2a · Millas desde el negocio hasta el lugar guardado de la persona (null sin lugar: «misma ciudad»). */
   millas: number | null;
   /* C-2a · pz: la respuesta de la pieza (null si no es «ten» ni «con»). */
@@ -457,7 +457,7 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
               'quien', (select display_name from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active' limit 1)) as negocio,
             t.item_id::text as item, t.status as st, t.reply, to_char(t.answered_at at time zone 'America/New_York', 'FMHH12:MI AM') as at, i.svc_kind as k, i.name as svc,
             t.status in ('sent', 'rng', 'see', 'ten', 'con', 'expired') and negocio_se_fue(b.id) as fue,
-            (select jsonb_build_object('id', d.id::text, 'name', d.name, 'cents', d.price_cents, 'cred', d.price_cents > 0) from items d
+            (select jsonb_build_object('id', d.id::text, 'name', d.name, 'cents', d.price_cents, 'cred', d.price_cents > 0, 'alt', case when d.price_cents = 0 and not coalesce(d.is_free, false) then coalesce(entero_o_nulo(d.svc_attrs->>'alt'), 0) else 0 end) from items d
               where d.business_id = b.id and d.module = 'svc' and d.removed_at is null and d.sell and d.status = 'live' and d.svc_kind in ('diag', 'visita') and ${CONTROL_OK("d")} and ${CON_PRECIO_CATALOGO("d")} order by d.price_cents limit 1) as diag,
             coalesce((select response_min from booking_policies where business_id = b.id), 30) as resp, i.price_cents as precio,
             case when i.svc_attrs ? 'days' then array[(i.svc_attrs->'days'->>0)::int, (i.svc_attrs->'days'->>1)::int] end as dias,

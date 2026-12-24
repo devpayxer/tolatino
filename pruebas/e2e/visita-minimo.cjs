@@ -5,6 +5,8 @@
 //   3. Qué regla lleva: mandado antes y aprobado después, la de hoy; aprobado antes, la de antes, con su extra y con lo final; una pantalla vieja que no la dijo no guarda nada.
 //   4. «Algo más» con la regla de hoy.   5. «Lo final» por debajo de la visita: el evento y el aviso dicen el total.   6. Al cerrar: el total guardado, el evento, la reseña y el recibo de una disputa.
 //   7. Hogar con tarjeta: dicho antes de aprobar, retenido, rebajado y cobrado.   8. Solo la visita, ES e inglés, Auto y Hogar.   9. El TOTAL del panel y la nota de «Llegué».
+//  10. «Gratis si lo arreglan» (la visita con esa opción y el diagnóstico en $0 con su «si no»): reservado de verdad, con algo aprobado no se paga la visita y sin nada aprobado se paga lo dicho;
+//      la cita guarda la opción de cuando se reservó; la página, la reserva, el estimado y el panel dicen lo mismo.   11. La analítica cuenta lo mínimo en lo aprobado y en lo cobrado.
 // Capturas (teléfono) en CAP_DIR.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path');
@@ -26,7 +28,7 @@ const usd = (c) => '$' + (c / 100).toFixed(2).replace(/\.00$/, '');
     const k = o.k ?? (rubro === 'auto' ? 'diag' : 'visita'), sub = o.sub ?? 8900, base = o.base ?? sub, credit = o.credit ?? (['diag', 'visita'].includes(k) ? sub : 0);
     const x = await q1(`insert into operations (number, kind, city_id, business_id, user_id, member_id, status, status_detail, scheduled_at, duration_min, details, subtotal_cents, total_cents, deposit_cents, pay_mode, confirmed_at, answered_at, client_key, is_test)
       values ('C-' || nextval('operations_appt_seq'), 'appointment', 'hzl', $1, $2, $3, 'confirmed', $4, now() + make_interval(mins => $8::int), 60, $5::jsonb, $6, $6, $7, 'local', now(), now(), gen_random_uuid(), true) returning id::text, number as num`,
-      [n.id, cli, n.miembro, o.paso ?? 'est', JSON.stringify({ rubro, k, svc: { es: 'Servicio VM', en: 'Service VM' }, ...(rubro === 'auto' ? { veh: { t: '2016 honda CR-V', size: 's' }, w: 'deja' } : { casa: { dir: '112 W Oak St, 18201', tenure: 'dueno' }, win: 1200 }) }), sub, o.dep ?? 0, o.mins ?? -60]);
+      [n.id, cli, n.miembro, o.paso ?? 'est', JSON.stringify({ rubro, k, svc: { es: 'Servicio VM', en: 'Service VM' }, ...(o.svcId ? { svcId: o.svcId } : {}), ...(o.siNo != null ? { siNo: o.siNo } : {}), ...(rubro === 'auto' ? { veh: { t: '2016 honda CR-V', size: 's' }, w: 'deja' } : { casa: { dir: '112 W Oak St, 18201', tenure: 'dueno' }, win: 1200 }) }), sub, o.dep ?? 0, o.mins ?? -60]);
     citas.push(x.id); x.L = [];
     if (o.dep) await q1(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, captured_at, simulated)
       values ($1::bigint, $2, $3, 'hzl', 'deposit', 'card', 'pi_sim_vm_' || $1, $4, $4, 0, 'captured', 'visa', '4242', now(), now(), true) returning id`, [x.id, cli, n.id, o.dep]);
@@ -200,6 +202,62 @@ const usd = (c) => '$' + (c / 100).toFixed(2).replace(/\.00$/, '');
     await db.query(`update operations set scheduled_at = ((now() at time zone 'America/New_York')::date + 1 + time '14:38') at time zone 'America/New_York' where id = $1::bigint`, [lejos.id]);
     ok(/«Llegué» desde la 1:38 PM\./.test(await tot(lejos)), '«desde la 1:38 PM», no «desde las»');
     ok(!/odrás marcar/.test(await tot(cerca)), 'a 20 minutos ya se puede: la nota no sale');
+
+    console.log('10 · «Gratis si lo arreglan»');
+    const rosa = await P.persona('Rosa'), cr = await nav(rosa); // la suya: el tope de solicitudes por persona cuenta las de Ana
+    tarjeta((await q1(`select phone as t from users where id = $1`, [rosa])).t.replace('+1', ''));
+    const V = cargarApp('apps/web/lib/visitas.ts'), { randomUUID } = require('crypto');
+    const svc = async (n, k, cents, a) => (await q1(`insert into items (business_id, module, name, descr, price_cents, duration_min, svc_kind, svc_attrs, status, sell) values ($1, 'svc', $2::jsonb, '{"es":"","en":""}', $3, 60, $4, $5::jsonb, 'live', true) returning id::text`,
+      [n.id, JSON.stringify({ es: `Revisión ${k} ${cents}`, en: `Check ${k} ${cents}` }), cents, k, JSON.stringify(a)])).id;
+    await db.query(`insert into user_vehicles (user_id, year, make, model, size, is_default) values ($1, 2016, 'honda', 'CR-V', 's', true)`, [rosa]);
+    await db.query(`with d as (insert into user_addresses (user_id, street, zip, city_id) values ($1, '112 W Oak St', '18201', 'hzl') returning id) insert into user_homes (user_id, address_id, tenure, is_default) select $1, id, 'dueno', true from d`, [rosa]);
+    const HL = await negocio('NEG-HOGAR'); await db.query(`update businesses set modules_on = array['citas', 'svc'] where id = $1`, [HL.id]); // sin tarjeta en la app: las acciones se llaman sin elegir una
+    for (const n of [H, HL, A]) { await db.query(`insert into business_hours (business_id, module, weekday, open, ranges) select $1, '', d, true, '[["00:00","00:00"]]'::jsonb from generate_series(0, 6) d on conflict do nothing`, [n.id]); await db.query(`update business_members set takes_bookings = true, same_as_business_hours = true where business_id = $1`, [n.id]); }
+    // Reserva de verdad (enviarVisita) y la deja con el negocio ya ahí; el estimado lo manda la acción del panel.
+    const reserva = async (n, item, si, mas) => {
+      let r = null; for (let i = 1; i < 6 && !r?.ok; i++) for (const m of [600, 720, 840]) { r = await V.enviarVisita(rosa, n.id, { svc: item, i, m, clave: randomUUID(), vistoSiNo: si, ...mas }, 'pruebas'); if (r.ok || !r.hora) break; }
+      if (!r?.ok) { ok(false, `no se pudo reservar: ${JSON.stringify(r)}`); return null; }
+      const x = await q1(`update operations set status = 'confirmed', confirmed_at = now(), status_detail = 'in', scheduled_at = now() - interval '1 hour' where number = $1 returning id::text, number as num, subtotal_cents as sub, details->'siNo' as "siNo"`, [r.numero]); citas.push(x.id); return x;
+    };
+    const mandar = async (n, x, cents) => { await P.sesion(n.u); const r = await E.estimadoMandar(n.id, x.num, cents.map((c) => ({ urg: 'soon', t: 'Arreglo', why: 'Lo pide la revisión', piezas: [{ n: 'Pieza', cents: Math.round(c / 1.06) }] /* 6 % de impuesto en piezas y materiales */, horas: 0, foto: null }))); if (!r.ok) ok(false, `el estimado no salió: ${JSON.stringify(r)}`); x.e = (await q1(`select max(id)::text as id from estimates where operation_id = $1::bigint`, [x.id])).id; x.L = (await db.query(`select id::text from estimate_lines where estimate_id = $1::bigint order by sort`, [x.e])).rows.map((l) => l.id); };
+    const FORMAS = [[HL, 'hogar', 'visita', 9900, { cred: true, free: true }, 9900], [A, 'auto', 'diag', 0, { alt: 9500 }, 9500]];
+    for (const [n, rubro, k, cents, a, si] of FORMAS) {
+      const it = await svc(n, k, cents, a), ex = 5300, libre = await reserva(n, it, si); if (!libre) continue;
+      igual([libre.sub, libre.siNo], [cents, si], `${rubro}: la reserva guarda cuánto cuesta si no lo arreglan`);
+      await mandar(n, libre, [3180]); const v1 = await vista(libre), est = v1.estimado;
+      igual([est.credit, est.minimo, v1.siNo], [si, false, si], 'la pantalla del cliente sabe que con el arreglo es gratis');
+      await P.sesion(rosa); const mal = await C.estimadoDecidir(libre.num, libre.L, null, true); ok(mal.ok === false && /^Cambió cómo se descuenta/.test(mal.msg?.es ?? ''), 'una pantalla que dijo otra regla no aprueba');
+      // La opción cambia después: esta cita se queda con la suya.
+      await db.query(`update items set svc_attrs = '{"cred": true}'::jsonb where id = $1::bigint`, [it]);
+      ok((await C.estimadoDecidir(libre.num, libre.L, null, false)).ok, 'aprueba'); const x31 = await total(libre); await cobra(libre, 3180, `${rubro}: aprueba $31.80 y paga $31.80, sin la visita`); igual((await vista(libre)).dinero.objetivo, 3180, 'y eso es lo que falta pagar');
+      await linea(libre, 9, 5000, true); await db.query(`update operations set status_detail = 'xtra' where id = $1::bigint`, [libre.id]); await P.sesion(rosa); ok((await C.extraDecidir(libre.num, true, null)).ok, '«algo más» de $50'); await cobra(libre, 3180 + ex, 'suma entero');
+      await P.sesion(n.u); ok((await E.finalAjustar(n.id, libre.num, { [libre.L[0]]: 1000 })).ok, 'lo final baja a $10'); await cobra(libre, 1000 + ex, 'y la visita no aparece por detrás');
+      await db.query(`update operations set status_detail = 'ready' where id = $1::bigint`, [libre.id]); await P.sesion(rosa); ok((await C.citaAccion(libre.num, 'recibi')).ok, 'la cierra');
+      igual(await q1(`select total_cents as t, cita_en_persona(id) as p from operations where id = $1::bigint`, [libre.id]), { t: 1000 + ex, p: 1000 + ex }, 'queda guardado lo mismo');
+      await db.query(`update items set svc_attrs = $2::jsonb where id = $1::bigint`, [it, JSON.stringify(a)]);
+      const nada = await reserva(n, it, si); await mandar(n, nada, [3180]); await P.sesion(rosa); ok((await C.estimadoDecidir(nada.num, [], null, false)).ok, 'no aprueba nada'); await cobra(nada, si, `${rubro}: paga lo que se dijo`);
+      // De antes: la cita no lo guardó. La visita usa la opción que el negocio tiene; el diagnóstico en $0 se queda en $0 (nadie le dijo otra cosa al reservar).
+      const vieja = await cita(n, rosa, rubro, { k, sub: cents, lineas: [3180], svcId: it }); await P.sesion(rosa); ok((await C.estimadoDecidir(vieja.num, vieja.L, null, false)).ok, 'una cita de antes'); await cobra(vieja, 3180, 'también sin la visita');
+      const otra = await cita(n, rosa, rubro, { k, sub: 8900, lineas: [3180], svcId: it, siNo: 0 }); await P.sesion(rosa); ok((await C.estimadoDecidir(otra.num, otra.L, null, true)).ok, 'una que se reservó sin la opción'); await cobra(otra, 8900, 'sigue con lo mínimo');
+      ok(x31.total === 3180, 'nunca se sumó la visita');
+      const cambio = await V.enviarVisita(rosa, n.id, { svc: it, i: 6, m: 600, clave: randomUUID(), vistoSiNo: si - 100 }, 'pruebas'); ok(!cambio.ok && cambio.precio === true && /^Cambió cuánto pagas/.test(cambio.msg.es), 'si cambió mientras reservaba, no se reserva: se lo enseña otra vez');
+      if (k === 'diag') { const v0 = await reserva(n, it, undefined); igual(v0.siNo, 0, 'una pantalla que no dijo los $95 no los compromete'); }
+    }
+    const [hl, al] = [await reserva(H, await svc(H, 'visita', 9900, { cred: true, free: true }), 9900), await reserva(A, await svc(A, 'diag', 0, { alt: 9500 }), 9500)];
+    for (const [n, z, re, reP, boton] of [[H, hl, /Gratis si apruebas el arreglo; si no, la visita cuesta \$99\./, /Gratis con el arreglo · si no, \$99/, 'Pagar solo la visita · $99'], [A, al, /Gratis si apruebas el arreglo; si no, el diagnóstico cuesta \$95\./, /Gratis con el arreglo · si no, \$95/, 'Pagar solo el diagnóstico · $95']]) {
+      t = await ver(cr, z, re); ok(re.test(t), 'antes del estimado, la cita lo dice');
+      const pn = n === H ? h : await nav(A.u); await pn.goto(B + `/panel/${n.id}/hoy?det=cita:${z.num}`); await visto(pn.getByText('TOTAL', { exact: true })).waitFor({ timeout: 20000 }); ok(reP.test(await texto(pn)), 'y el panel también');
+      await mandar(n, z, [3180]); await ver(cr, z, /SE RETIENE AL APROBAR|PAGAS AL TERMINAR/); ok(await visto(cr.getByRole('button', { name: boton, exact: true })).count() === 1, `sin marcar nada: «${boton}»`);
+      const caja = visto(cr.getByRole('checkbox')); await caja.click(); const ap = visto(cr.getByRole('button', { name: /Aprobar 1 (trabajo|arreglo) · \$31\.80/ })); await ap.waitFor({ timeout: 10000 }); t = await texto(cr);
+      ok(re.test(t) && !/Lo mínimo es/.test(t) && /(?:SE RETIENE AL APROBAR|PAGAS AL TERMINAR) \$31\.80/.test(t), 'el estimado lo dice, no habla de un mínimo y suma $31.80') || console.log(t.slice(0, 3000));
+      await visto(cr.getByText(re)).evaluate((e) => e.scrollIntoView({ block: 'center' })); await cr.screenshot({ path: OUT + `gratis-si-${n === H ? 'hogar' : 'auto'}.png` });
+      await ap.click(); ok(await espera(paso(z), 'confirmed|work'), 'y al aprobar desde la pantalla'); await cobra(z, 3180, 'paga lo que decía el botón');
+    }
+
+    console.log('11 · La analítica');
+    const AN = cargarApp('apps/web/lib/admin-analitica.ts'), cuenta = async () => (await AN.hogarAuto({ cities: ['hzl'] }, 7)).est, a0 = await cuenta();
+    for (const [lineas, sel, o] of [[[3180], 1, {}], [[10600], 1, {}], [[3180], 0, {}], [[3180], 1, { siNo: 8900 }]]) { const z = await cita(HL, cli, 'hogar', { lineas, ...o }); await P.sesion(cli); if (!(await C.estimadoDecidir(z.num, sel ? z.L : [], null, o.siNo == null)).ok) ok(false, 'no se pudo contestar'); await db.query(`update operations set status = 'done', status_detail = 'done', done_at = now() where id = $1::bigint`, [z.id]); }
+    const a1 = await cuenta(); igual([a1.con - a0.con, a1.aprobado - a0.aprobado, a1.cobrado - a0.cobrado], [4, 8900 + 10600 + 3180, 8900 + 10600 + 3180], 'aprobar $31.80 con visita de $89 cuenta $89 en los dos; más, lo aprobado; nada, nada; gratis con el arreglo, $31.80');
     ok(err.length === 0, `sin errores en la pantalla ${err.join(' | ').slice(0, 300)}`);
   } catch (e) { fallas++; console.log(`  ✗ la prueba se cayó: ${e && e.stack ? e.stack.split('\n').slice(0, 6).join(' | ') : e}`); }
   finally {

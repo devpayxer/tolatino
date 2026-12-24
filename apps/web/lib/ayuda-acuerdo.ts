@@ -57,6 +57,8 @@ export async function aceptarTarde(x: { opId: string; ayuda: string; llave: stri
   return tx(async (c) => {
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [x.negocio]);
     await ponerAcceso(c, { usuario: x.userId });
+    // El caso antes que la cita: el orden de quien cierra o da por fallida una devolución (lib/cobros.ts, bloquearCaso). Al revés, si coinciden, una de las dos se cae.
+    await c.query(`select 1 from help_requests where id = $1::bigint for update`, [x.ayuda]);
     const o = (await c.query<{ debe: number; pagado: boolean }>(`select cita_en_persona(id) as debe, coalesce(local_paid, 'unpaid') <> 'unpaid' as pagado from operations where id = $1::bigint and status = 'done' and status_detail = 'done' for update`, [x.opId])).rows[0];
     if (!o) return null;
     const salio = Number((await c.query<{ n: number }>(`select coalesce(sum(r.amount_cents), 0)::int as n from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint and r.idem_key = $2 || '-p' || p.id::text`, [x.opId, x.llave])).rows[0]?.n ?? 0);

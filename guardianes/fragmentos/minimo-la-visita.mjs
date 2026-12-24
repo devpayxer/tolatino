@@ -2,11 +2,14 @@
 //   (1) las dos cuentas del descuento, la de la base (cita_descuento, la última versión) y la de la app (lib/cuenta-cita.ts), se calculan aquí con una tabla de casos y dan lo mismo;
 //   (2) cita_total_final y dineroDe las usan, y nadie más resta la visita por su cuenta;
 //   (3) la marca nace en la regla de antes y solo la pone decidirEstimado, al aprobar, si la pantalla dijo la regla de hoy;
-//   (4) la pantalla dice lo mínimo antes de aprobar.
+//   (4) la pantalla dice lo mínimo antes de aprobar;
+//   (5) 24 dic · «gratis si lo arreglan» (la visita con esa opción y el diagnóstico en $0 con su «si no») no lleva mínimo, y solo eso: se copia en la cita al reservar, y la ficha dice lo que se cobra;
+//   (6) 24 dic · la analítica cuenta lo mínimo en lo aprobado y en lo cobrado, con el mismo descuento de la base.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesVisitaMinimo.cjs. Contra la base y la pantalla de verdad: pruebas/e2e/visita-minimo.cjs.
 const G = "minimoLaVisita";
 export const NOMBRE = G;
 const T = "apps/web/lib/cuenta-cita.ts", E = "apps/web/lib/estimados.ts", P = "apps/web/app/(app)/cita/[num]/EstimadoCliente.tsx", M = "packages/db/migrations/0733_minimo_la_visita.sql";
+const X = "apps/web/lib/oficios-texto.ts", V = "apps/web/lib/visitas.ts", AN = "apps/web/lib/admin-analitica.ts";
 const LEEN = [E, "apps/web/lib/disputas.ts", "apps/web/lib/resenas.ts"]; // los que leen credit_cents: el recibo de la disputa y la reseña usan el mismo descuento
 const RESTAN = /^apps\/web\/(?:app\/\(app\)\/cita\/|app\/panel\/(?:Citas|Estimado)\.tsx|lib\/(?:estimados|disputas|resenas|cita-[a-z]+|citas[a-z-]*|ayuda-[a-z]+)\.ts)/; // donde vive la cuenta de una cita
 // visita, líneas, aprobó, regla de hoy → descuento
@@ -16,7 +19,7 @@ const CASOS = [
 ];
 
 export function minimoLaVisita({ existsSync, falla, sinComent, archivos, readFileSync }) {
-  for (const f of [T, E, P, M]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de la visita como mínimo");
+  for (const f of [T, E, P, M, X, V, AN]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de la visita como mínimo");
   const u = (s) => s.replace(/\s+/g, " "), t = u(sinComent(T)), e = u(sinComent(E)), p = u(sinComent(P));
   const sql = (f) => u(readFileSync(f, "utf8").replace(/--[^\n]*/g, ""));
   const migs = archivos.filter((x) => /^packages\/db\/migrations\/\d{4}_.*\.sql$/.test(x) && existsSync(x)).sort();
@@ -50,9 +53,22 @@ export function minimoLaVisita({ existsSync, falla, sinComent, archivos, readFil
   // (3)
   if (!migs.some((f) => /add column if not exists visit_min boolean not null default false/.test(sql(f))) || migs.some((f) => /set visit_min|visit_min\s*=\s*true|visit_min set default true/.test(sql(f)))) falla(G, M, 0, "la marca nace en la regla de antes y ninguna migración la pone");
   const i = e.indexOf("export async function decidirEstimado("), de = i < 0 ? "" : e.slice(i, e.indexOf("export async function pedirExtra(", i));
-  if ((e.match(/visit_min = true/g) ?? []).length !== 1 || !/update estimates set status = 'answered', answered_at = now\(\), visit_min = true where id = \$1::bigint/.test(de)) falla(G, E, 0, "la regla nueva se pone una vez, en el momento de aprobar");
-  const v = de.indexOf("if (!vioMinimo && descuentoVisita(e.credit, apr, sel.length > 0, true) !== descuentoVisita(e.credit, apr, sel.length > 0, false))"), g = de.indexOf("update estimate_lines set decision");
+  if ((e.match(/visit_min\s*=/g) ?? []).length !== 1 || !/update estimates set status = 'answered', answered_at = now\(\), visit_min = \$2 where id = \$1::bigint`, \[e\.id, minimo\]\);/.test(de)) falla(G, E, 0, "la regla nueva se pone una vez, en el momento de aprobar");
+  const v = de.indexOf("const minimo = !siNoCita(o); if (vioMinimo !== minimo && descuentoVisita(e.credit, apr, sel.length > 0, true) !== descuentoVisita(e.credit, apr, sel.length > 0, false))"), g = de.indexOf("update estimate_lines set decision");
   if (v < 0 || g < 0 || v > g) falla(G, E, 0, "si la pantalla no dijo la regla de hoy y el total cambia, no se guarda nada");
   // (4)
   if (!/est\.credit > 0 && <div data-screen-label="Cita · mínimo la visita"/.test(p) || !/estimadoDecidir\(c\.numero, sel, pm, est\.minimo\)/.test(p)) falla(G, P, 0, "lo mínimo se dice antes de aprobar, y la pantalla manda qué regla dijo");
+  // (5)
+  const x = u(sinComent(X)), v5 = u(sinComent(V));
+  const sn = /siNoDe = \([^)]*\{[^}]*\}, visita: number\): number => (s\.gratis \?.*?);/.exec(x)?.[1], fn = sn && hacer(["s", "visita"], sn);
+  const SI = [[{ k: "visita", a: { free: true } }, 9900, 9900], [{ k: "visita", a: { cred: true } }, 9900, 0], [{ k: "visita", a: { free: true }, gratis: true }, 0, 0], [{ k: "diag", a: { alt: 9500 } }, 0, 9500], [{ k: "diag", a: { alt: 9500 } }, 8900, 0], [{ k: "diag", a: null }, 0, 0], [{ k: "fijo", a: { free: true, alt: 9500 } }, 0, 0]];
+  if (!fn || SI.some(([s, c, d]) => corre(fn, [s, c]) !== d)) falla(G, X, 0, "siNoDe: solo la visita con «gratis si lo arreglan» y el diagnóstico en $0 con su «si no»");
+  if (!/function siNoCita\(o: Op\): number \{ const k = o\.det\?\.k \?\? o\.k \?\? "fijo", v = Number\(o\.det\?\.siNo\); if \(!seDescuenta\(k\)\) return 0; if \(o\.det\?\.siNo != null\) return Number\.isInteger\(v\) && v > 0 \? v : 0; return k === "visita" && o\.free \? Math\.max\(0, o\.sub - extrasDe\(o\)\) : 0; \}/.test(e)
+    || !/minimo: e\.st === "sent" \? !siNo : e\.minimo,/.test(e)) falla(G, E, 0, "sin mínimo solo si la cita se reservó como «gratis si lo arreglan»; ya aprobada, con la regla con que se aprobó");
+  if (!/siHoy = warr \? 0 : siNoDe\(s, visita\), siNo = f\.vistoSiNo == null && s\.k === "diag" \? 0 : siHoy;/.test(v5) || !/if \(f\.vistoSiNo != null && f\.vistoSiNo !== siHoy\) \{ await c\.query\("rollback"\); return no\(/.test(v5) || !/\.\.\.\(seDescuenta\(s\.k\) \? \{ siNo \} : \{\}\)/.test(v5)) falla(G, V, 0, "la cita guarda, al reservar, la opción que la persona vio");
+  if (!/mínimo, el diagnóstico/.test(x) || !/se descuenta si lo arreglan · mínimo, la visita/.test(x)) falla(G, X, 0, "la ficha dice que lo mínimo es la visita o el diagnóstico");
+  // (6)
+  const an = u(sinComent(AN)), [fa, qa] = ultima(/create or replace function cita_visita_aparte\(/);
+  if (!an.includes("x.ap + cita_visita_aparte(x.id, false)") || !an.includes("x.fin + cita_visita_aparte(x.id, true)")) falla(G, AN, 0, "aprobado y cobrado cuentan lo mínimo, con cita_visita_aparte");
+  if (!/select coalesce\(\(select e\.credit_cents - cita_descuento\(e\.credit_cents, l\.n, true, e\.visit_min\) from e cross join l where l\.aprobo\), 0\)::integer/.test(qa)) falla(G, fa, 0, "cita_visita_aparte: la visita menos cita_descuento, con la regla con que se aprobó");
 }

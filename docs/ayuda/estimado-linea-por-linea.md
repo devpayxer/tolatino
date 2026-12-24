@@ -17,11 +17,15 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
   **antes de aprobar**. Los extras que sumaste al reservar se pagan aparte. Si no apruebas nada, pagas solo lo que reservaste.
   - Ejemplo: visita de $89 y arreglo de $31.80: pagas **$89**, con el arreglo incluido.
   - Ejemplo: visita de $89 y arreglo de $106: pagas **$106**; la visita ya está descontada.
+- **«Gratis si lo arreglan»:** hay negocios que no cobran la visita (o el diagnóstico) si haces el arreglo con ellos. Ahí no hay mínimo: si apruebas algo,
+  pagas solo lo que apruebas; si no apruebas nada, pagas la visita o el diagnóstico, con el precio que viste al reservar. Lo dicen la página del
+  servicio, la reserva, tu cita y el estimado.
+  - Ejemplo: visita de $99, gratis con el arreglo, y arreglo de $31.80: pagas **$31.80**.
 - **Algo más:** si mientras trabajan encuentran otra cosa, **paran** y te preguntan con foto y precio. Si dices que no, no
   se hace ni se cobra. Si dices que sí, se retiene lo que de verdad sube tu total: si la visita ya cubre una parte, la pregunta lo dice.
 - **Lo final nunca sube:** si una pieza sale más barata, el negocio baja el precio de esa línea («Bajó a $50 (aprobaste $106)») y se
   libera la diferencia. Lo mínimo sigue siendo la visita: con una visita de $89, ese total queda en $89. Si tu total baja, te avisamos
-  con el de antes y el de ahora.
+  con el de antes y el de ahora. Si después vuelve a subir, también; nunca pasa de lo que aprobaste.
 - **Al recogerlo** (en el taller) o **al terminar** (en casa y a domicilio) ves lo aprobado, el depósito, lo que falta pagar y la garantía. Si hay dinero retenido, el
   botón dice cuánto se cobra («Ya lo recogí · se cobran $210»): se cobra lo final menos el depósito y se libera el resto. Te
   llega el aviso «Pagado». Si no hay nada retenido, tocas «Ya lo recogí» o «Todo bien» y le pagas al negocio.
@@ -38,11 +42,14 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
 - Si nunca tocaste tu tarifa, vale la de fábrica: **$95 la hora**, la misma que ves en Tu herramienta.
 - **Lo mínimo que paga el cliente es la visita o el diagnóstico.** Si aprueba algo que cuesta más, se le descuenta entero; si cuesta menos,
   paga la visita y el arreglo va incluido. No se apaga.
+- **Si la das gratis con el arreglo** («Gratis si hacen el arreglo contigo», o el diagnóstico en $0 con su precio «si no hace el arreglo contigo»), no hay
+  mínimo: si aprueba algo, paga solo eso; si no aprueba nada, paga la visita o el diagnóstico. Cada cita se queda con lo que tu servicio decía al reservar.
 - **El TOTAL de la cita** sale de la misma cuenta: lo final y, si bajó, también lo aprobado. Si todavía no hay precio, dice «Por definir».
 - Mientras el cliente no responde puedes **mandar una versión nueva** (las fotos se conservan). Cuando ya respondió, lo
   nuevo va como **Encontré algo más**.
 - **Lo final:** antes de entregar puedes bajar el precio de una línea aprobada; nunca subirlo. Si un monto no está bien, no se
-  guarda ninguno: corrígelo y guarda otra vez. Al bajar el total, el cliente recibe un aviso.
+  guarda ninguno: corrígelo y guarda otra vez. Al bajar el total, el cliente recibe un aviso; si lo vuelves
+  a subir, hasta lo aprobado, recibe otro.
 - **Al cerrar:** si hay dinero retenido, el botón dice cuánto se cobra a la tarjeta. Si te pagan en persona, marca **cómo te
   pagó**: efectivo, tarjeta en el local, otra forma o todavía no me pagó. To'Latino no cobra nada con eso.
 - Un servicio con estimado **no se puede empezar** sin el OK del cliente.
@@ -53,6 +60,9 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
 | El cliente aprueba unas líneas y otras no | Solo se hacen y se cobran las aprobadas. |
 | El cliente no aprueba nada | El botón dice «Pagar solo la visita · $89» (o el diagnóstico). No se hace ningún trabajo y paga solo eso. |
 | Lo que aprueba cuesta menos que la visita | Paga la visita, con el arreglo incluido. |
+| La visita o el diagnóstico es «gratis con el arreglo» | Si aprueba algo, paga solo lo aprobado, aunque cueste menos que la visita. Si no aprueba nada, paga la visita o el diagnóstico. |
+| El negocio cambia esa opción después de la reserva | No cambia nada en esa cita: vale lo que se vio al reservar. |
+| El negocio baja lo final y después lo sube | El cliente recibe un aviso cada vez, con el total de antes y el de ahora. Nunca pasa de lo aprobado. |
 | El estimado se mandó antes del cambio y se aprueba después | Vale la regla de hoy (lo mínimo es la visita), porque la pantalla la dice antes de aprobar. |
 | Aprobó antes del cambio | No cambia nada: paga como se aprobó, también con «algo más» y con lo final. |
 | La visita o el diagnóstico es gratis | No hay mínimo: paga lo que aprueba. |
@@ -98,11 +108,15 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
   **before you approve**. Extras you added when booking are paid separately. If you approve nothing, you pay only what you booked.
   - Example: $89 visit and a $31.80 repair: you pay **$89**, repair included.
   - Example: $89 visit and a $106 repair: you pay **$106**; the visit is already credited.
+- **«Free with the repair»:** some businesses do not charge the visit (or the diagnosis) if you do the repair with them. There is no minimum there: if you
+  approve something, you pay only what you approve; if you approve nothing, you pay the visit or the diagnosis, at the price you saw when booking. The
+  service page, the booking, your appointment and the estimate all say so.
+  - Example: $99 visit, free with the repair, and a $31.80 repair: you pay **$31.80**.
 - **Something else:** if they find something else while working, they **stop** and ask you with a photo and a price. If you say no, it is not
   done or charged. If you say yes, only what really raises your total is held: if the visit already covers part of it, the question says so.
 - **The final amount never goes up:** if a part turns out cheaper, the business lowers that line's price («Lowered to $50 (you approved
   $106)») and the difference is released. The visit is still the minimum: with an $89 visit, that total stays at $89. If your total goes down, we let
-  you know with the total before and now.
+  you know with the total before and now. If it goes back up later, we do too; it never goes over what you approved.
 - **At pickup** (at the shop) or **when it is done** (at home or on-site) you see what was approved, the deposit, what is left to pay and the warranty. If money is held, the button says
   how much is charged («I picked it up · charge $210»): the final amount minus the deposit is charged and the rest is released. You get the «Paid»
   notice. If nothing is held, you tap «I picked it up» or «All good» and pay the business.
@@ -119,12 +133,16 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
 - If you never changed your rate, the default applies: **$95 an hour**, the same one you see in Your tool.
 - **The minimum the customer pays is the visit or the diagnosis.** If they approve something that costs more, it is fully credited; if it costs
   less, they pay the visit and the work is included. It can't be turned off.
+- **If you give it free with the repair** («Free if they do the repair with you», or a $0 diagnosis with its «if they do not do the repair with you» price),
+  there is no minimum: if they approve something, they pay only that; if they approve nothing, they pay the visit or the diagnosis. Each booking keeps what
+  your service said when it was booked.
 - **The booking TOTAL** comes from the same math: the final amount and, if it went down, what was approved too. With no price yet, it says «To be
   set».
 - While the customer hasn't replied you can **send a new version** (photos are kept). Once they have replied, what is new goes as **Found
   something else**.
 - **The final amount:** before handing over you can lower the price of an approved line; never raise it. If one amount is not right,
-  none are saved: fix it and save again. When the total goes down, the customer gets a notice.
+  none are saved: fix it and save again. When the total goes down, the customer gets a notice; if you
+  raise it again, up to what was approved, they get another one.
 - **When closing:** if money is held, the button says how much is charged to the card. If they pay you in person, mark **how they paid**: cash,
   card in person, another way or not paid yet. To'Latino does not charge anything with that.
 - A service with an estimate **cannot be started** without the customer's OK.
@@ -135,6 +153,9 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
 | The customer approves some lines and not others | Only the approved ones are done and charged. |
 | The customer approves nothing | The button says «Pay just the visit · $89» (or the diagnosis). No work is done and they pay only that. |
 | What they approve costs less than the visit | They pay the visit, with the work included. |
+| The visit or diagnosis is «free with the repair» | If they approve something, they pay only what they approved, even if it costs less than the visit. If they approve nothing, they pay the visit or the diagnosis. |
+| The business changes that option after the booking | Nothing changes on that booking: what was seen when booking applies. |
+| The business lowers the final amount and then raises it | The customer gets a notice each time, with the total before and now. It never goes over what was approved. |
 | The estimate was sent before the change and approved after | Today's rule applies (the visit is the minimum), because the screen says it before approving. |
 | They approved before the change | Nothing changes: they pay as approved, also with «something else» and the final amount. |
 | The visit or diagnosis is free | There is no minimum: they pay what they approve. |

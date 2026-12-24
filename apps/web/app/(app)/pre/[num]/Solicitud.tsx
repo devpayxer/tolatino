@@ -83,7 +83,7 @@ export function Solicitud({ s, es }: { s: SolicitudVista; es: boolean }) {
     { label: E2("Reservas", "You book"), time: "", state: st === "used" ? "done" : ["rng", "see"].includes(st) ? "current" : "next" }];
   const reservar = (svc: string, b = d.negocio.id) => router.push(`/n/${b}?tab=svc&of=${svc}&pre=${s.numero}`);
   const cta = st === "rng" ? { l: E2("Reservar con este pre-estimado", "Book with this pre-estimate"), on: () => reservar(d.item ?? "") }
-    : st === "see" ? d.diag ? { l: `${auto ? E2("Reservar el diagnóstico · ", "Book the diagnosis · ") : E2("Reservar la visita · ", "Book the visit · ")}${d.diag.cents ? dinero(d.diag.cents) : E2("gratis", "free")}`, on: () => reservar(d.diag!.id) } : { l: E2("Reservar para que lo vean", "Book an inspection"), on: () => reservar(d.item ?? "") } : null;
+    : st === "see" ? d.diag ? { l: `${auto ? E2("Reservar el diagnóstico · ", "Book the diagnosis · ") : E2("Reservar la visita · ", "Book the visit · ")}${d.diag.cents ? dinero(d.diag.cents) : d.diag.alt ? E2("gratis con el arreglo", "free with the repair") : E2("gratis", "free")}`, on: () => reservar(d.diag!.id) } : { l: E2("Reservar para que lo vean", "Book an inspection"), on: () => reservar(d.item ?? "") } : null;
   const filas: [string, string][] = [
     ...(s.form.veh ? [[E2("VEHÍCULO", "VEHICLE"), `${s.form.veh.t}${s.form.veh.mi ? ` · ${s.form.veh.mi.toLocaleString("en-US")} mi` : ""}`] as [string, string]] : []),
     ...(s.form.casa?.dir ? [[E2("CASA", "HOME"), s.form.casa.dir] as [string, string]] : []),

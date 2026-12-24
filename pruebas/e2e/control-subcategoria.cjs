@@ -153,7 +153,7 @@ const RAZON = { es: 'Lo revisa un abogado (prueba).', en: 'A lawyer reviews it (
       const p = await cita(NUEVO, { cambiar: c2.numero, i: 6, m: 720 }), ac = await F.citaCambio(NEG, c2.numero, 'aceptar', yo); ok(p.ok && p.cambio === 'pend' && ac.ok && (await op(c2.numero)).t !== x.t, 'confirmada, la clienta pide otra hora y el negocio la acepta', [p, ac]);
       await q(`update operations set scheduled_at = now() where number = $1`, [c2.numero]); // S-70 · llega a su hora, no días antes
       ok((await F.citaPaso(NEG, c2.numero, 'llego', yo)).ok && (await F.citaPaso(NEG, c2.numero, 'terminada', yo)).ok && (await op(c2.numero)).status === 'done', 'llega y termina');
-      r = await F.citaCliente(cliente, c3.numero, 'cancelar', undefined, 'user', 0); x = await op(c3.numero); ok(r.ok && x.status === 'cancelled' && x.pago === 'released', 'y otra se cancela y suelta su depósito', [r, x]);
+      r = await F.citaCliente(yo, c3.numero, 'cancelar', undefined, 'user', 0); x = await op(c3.numero); ok(r.ok && x.status === 'cancelled' && x.pago === 'released', 'y otra se cancela y suelta su depósito', [r, x]);
     });
 
     console.log('5b · Una solicitud ya hecha, en los demás motores: el negocio propone otra hora, salida o grupo');

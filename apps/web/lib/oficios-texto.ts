@@ -10,6 +10,14 @@ export const TARIFA_FABRICA = 9500;
 /* 22 dic (D2 de docs/diseno/plan/citas-dinero-salidas.md) · Regla fija, sin interruptor: el diagnóstico (Auto) y la visita (Hogar) con precio se descuentan SIEMPRE si el
    cliente aprueba un trabajo del estimado, diga lo que diga svc_attrs.cred (un servicio viejo puede no traerlo). La usan el cobro (lib/estimados.ts) y todo texto que lo dice. */
 export const seDescuenta = (k: string): boolean => k === "diag" || k === "visita";
+/* 24 dic · «Gratis si lo arreglan»: la visita (Hogar) con esa opción, y el diagnóstico (Auto) en $0 con su «si no hace el arreglo contigo». Lo que paga quien no aprueba nada; 0 = no lleva
+   esa opción y rige «lo mínimo es la visita». `visita` = lo que cuesta la visita con sus opciones, sin los extras. Se copia en la cita al reservar (details.siNo, lib/visitas.ts). */
+export const siNoDe = (s: { k: string; a: Attrs | null; gratis?: boolean }, visita: number): number =>
+  s.gratis ? 0 : s.k === "visita" ? (s.a?.free ? visita : 0) : s.k === "diag" && !visita ? s.a?.alt ?? 0 : 0;
+/* Lo que se le dice al cliente de esa opción, igual en la reserva, en la cita y en el estimado. */
+export const gratisSiL = (auto: boolean, siNo: number, E2: (es: string, en: string) => string): string => auto
+  ? E2(`Gratis si apruebas el arreglo; si no, el diagnóstico cuesta ${money(siNo)}.`, `Free if you approve the repair; otherwise the diagnosis costs ${money(siNo)}.`)
+  : E2(`Gratis si apruebas el arreglo; si no, la visita cuesta ${money(siNo)}.`, `Free if you approve the work; otherwise the visit costs ${money(siNo)}.`);
 const UNIT = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { pie2: E2("pie²", "sq ft"), cuarto: E2("cuarto", "room"), salida: E2("salida", "vent") }; };
 const WL = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { espera: E2("Esperas", "You wait"), deja: E2("Lo dejas", "Drop off"), ambos: E2("Esperas o lo dejas", "Wait or drop off"), dom: E2("A domicilio", "Mobile"), call: E2("Llamas", "You call") }; };
 export function precioL(s: Pick<S, "k" | "cents" | "a"> & { gratis?: boolean }, es: boolean) {
@@ -31,10 +39,10 @@ export function detalleL(r: "auto" | "hogar", s: S, es: boolean) {
     if (a.per) L.push({ eje: E2("por eje", "per axle"), goma: E2("por goma", "per tire"), sensor: E2("por sensor", "per sensor") }[a.per]);
     if (s.k === "desde") L.push(E2("final en el estimado", "final in the estimate"));
     if (s.k === "cotiza" && a.rng) L.push(`${E2("suele ser ", "usually ")}${money(a.rng[0])}–${money(a.rng[1])}`);
-    if (seDescuenta(s.k) && s.cents) L.push(E2("se descuenta si lo arreglas aquí", "credited if fixed here"));
+    if (seDescuenta(s.k) && s.cents) L.push(E2("se descuenta si lo arreglas aquí", "credited if fixed here"), E2("mínimo, el diagnóstico", "the diagnosis is the minimum"));
     if (s.k === "diag" && !s.cents && a.alt) L.push(`${E2("gratis con el arreglo · si no, ", "free with the repair · otherwise ")}${money(a.alt)}`);
   } else {
-    if (s.k === "visita") L.push(a.free ? `${E2("gratis si lo arreglan · si no, ", "free with the repair · otherwise ")}${money(s.cents)}` : `${E2("visita", "visit")}${s.cents ? E2(" · se descuenta si lo arreglan", " · credited if they fix it") : ""}`);
+    if (s.k === "visita") L.push(a.free && s.cents ? `${E2("gratis si lo arreglan · si no, ", "free with the repair · otherwise ")}${money(s.cents)}` : `${E2("visita", "visit")}${s.cents ? E2(" · se descuenta si lo arreglan · mínimo, la visita", " · credited if they fix it · the visit is the minimum") : ""}`);
     if (s.k === "fijo") L.push(cuandoL(s, es), E2("precio cerrado", "fixed price"));
     if (s.k === "hora") L.push(`${E2("mínimo ", "minimum ")}${a.mh ?? 1} h`, E2("materiales aparte", "materials extra"));
     if (s.k === "area") L.push(cuandoL(s, es), `${E2("mínimo ", "minimum ")}${money(a.min ?? s.cents)}`);
