@@ -132,7 +132,7 @@ their business invites them.
 
 **Do a business's drivers need these papers?** No. Only people who deliver as independents for To'Latino.
 
-**Who sees my license?** Only a To'Latino team member with permission to review drivers, in their city. It is not sent in notices or emails and it is not published.
+**Who sees my license?** You and To'Latino team members with permission to review drivers in your city. It is not sent in notices or emails and it is not published.
 
 **Does To'Latino see my record?** To'Latino sees the status of the check (**Up to date**, **In review**…). What the report says is seen only by whoever decides it on the Trust team, and you are sent your copy if there is a decision against you.
 
