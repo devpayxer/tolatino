@@ -235,7 +235,7 @@ function cuposAdm(e: EvtAdm, C: CuposFecha | null, fechas: FechaPanel[], puede: 
           `Now ${x.cantidad || "no limit"} · spots saved for this date ${x.vendidos}. 0 = no limit; it can’t go below spots already saved. Capacity is for the whole event; it overrides what the organizer saves, they get a notice with the reason, and it stays in the audit log.`)
           : E2(`Ahora ${x.cantidad} · vendidos ${x.vendidos} · apartados ${x.apartados}. No baja de ${x.vendidos + x.apartados}. Manda sobre lo que guarde el organizador para esta fecha; recibe el aviso con el motivo y queda en la auditoría.`,
             `Now ${x.cantidad} · sold ${x.vendidos} · on hold ${x.apartados}. It can’t go below ${x.vendidos + x.apartados}. It overrides what the organizer saves for this date; they get a notice with the reason, and it stays in the audit log.`),
-        valor: { k: E2("CUPO NUEVO", "NEW CAPACITY"), ini: String(x.cantidad), max: 6 }, plantillas: [E2("El lugar bajó su aforo", "The venue lowered its capacity"), E2("Lo pidió el organizador", "The organizer asked for it"), E2("Sobreventa o error de carga", "Overselling or a data entry error")],
+        valor: { k: E2("CUPO NUEVO", "NEW CAPACITY"), ini: String(x.cantidad), max: 14 }, plantillas: [E2("El lugar bajó su aforo", "The venue lowered its capacity"), E2("Lo pidió el organizador", "The organizer asked for it"), E2("Sobreventa o error de carga", "Overselling or a data entry error")],
         nota: "persona", hacer: (m, _e, v) => evtCupo(C.fecha, x.kind, x.ref, v, m) }) }] : undefined };
   }) });
   const opciones = C.extender, CL = CORTE_L(E2);
