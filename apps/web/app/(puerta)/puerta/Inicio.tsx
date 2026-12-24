@@ -1,6 +1,7 @@
 "use client";
 /* To'Latino Puerta · CHK-ONB (apps-delivery-checkin.md §2.2, sin «portero sin cuenta»: §6 #11) y aceptar la invitación (hueco #2, el patrón
    del Repartidor). Arriba oscuro (la app de la puerta); abajo la hoja con los bloques del sistema. */
+import { avisoPanel } from "@/app/_aviso/avisoPanel";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -32,7 +33,7 @@ export function Inicio({ es, nombre, tel, puertas, abiertas, equipos, ventanaH }
     ok(r);
   });
   const B: Bloque[] = [];
-  if (err) B.push({ type: "note", tone: "danger", icon: "warning", t: err });
+  if (err) B.push(avisoPanel(err));
   if (toast) B.push({ type: "note", tone: "ok", icon: "check", t: toast });
   if (sel) {
     // Elegir el nombre de la puerta y abrir.

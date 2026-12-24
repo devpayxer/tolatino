@@ -6,17 +6,17 @@
    o un texto corto, solo mientras la entrega está activa. Falta la acción del servidor del cliente (no existe todavía): se anota como pregunta en el informe. */
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
-import type { ComponentType } from "react";
+import type { ComponentType, Ref } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Button } = UI as unknown as Record<"Button", ComponentType<any>>;
 export type MsgContacto = { t: string; mio: boolean; hora: string };
 export type EstadoContacto = "cerrado" | "llamando" | "chat" | "chat-vacio" | "sin-llamada";
-export function RepartidorContacto({ es, estado, nombre, msgs, frases, borrador, pin, sinLlamada, error, enviando, setBorrador, onLlamar, onEnviar, onFrase, onAbrir, onCerrar }: {
+export function RepartidorContacto({ es, estado, nombre, msgs, frases, borrador, pin, sinLlamada, error, verError, enviando, setBorrador, onLlamar, onEnviar, onFrase, onAbrir, onCerrar }: {
   es: boolean; estado: EstadoContacto; nombre: string; msgs: MsgContacto[]; frases: string[]; borrador: string; pin?: string;
   /* 9w-con · Con el chat abierto y sin llamada disponible: el aviso de siempre y sin botón «Llamar». `error` y `enviando` los pone quien conecta (el servidor dijo que no / está enviando). */
-  sinLlamada?: boolean; error?: string; enviando?: boolean;
+  sinLlamada?: boolean; error?: string; verError?: Ref<HTMLDivElement> /* lo trae a la vista (lib/ver-aviso.ts) */; enviando?: boolean;
   setBorrador?: (v: string) => void; onLlamar?: () => void; onEnviar?: () => void; onFrase?: (f: string) => void; onAbrir?: () => void; onCerrar?: () => void;
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), abierto = estado === "chat" || estado === "chat-vacio";
@@ -36,7 +36,7 @@ export function RepartidorContacto({ es, estado, nombre, msgs, frases, borrador,
       </div>
       {pin && <div data-pin-llamada className="text-pretty text-[12px] font-semibold leading-[1.45] text-ink/70">{E2(`PIN de esta llamada: ${pin}. Márcalo si te lo piden.`, `PIN for this call: ${pin}. Dial it if asked.`)}</div>}
       {(estado === "sin-llamada" || sinLlamada) && <div className="text-pretty text-[12px] font-semibold leading-[1.45] text-ink/60">{E2("La llamada no está disponible ahora. Puedes escribirle por el chat.", "Calling is not available right now. You can write to them in the chat.")}</div>}
-      {error && <div role="alert" className="text-pretty text-[12px] font-semibold leading-[1.45] text-danger">{error}</div>}
+      {error && <div role="alert" ref={verError} className="text-pretty text-[12px] font-semibold leading-[1.45] text-danger">{error}</div>}
       {B.length > 0 && <PanelBloques bloques={B} />}
     </div>
   );

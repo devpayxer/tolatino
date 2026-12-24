@@ -3,6 +3,7 @@
    (APP-NEG-AUTO-BOOKING / APP-NEG-HOGAR-BOOKING) y el aviso amarillo de «Cambiando tu cita» de Belleza. Un solo paso: el día y la hora (o la franja de 2 h); no se vuelve
    a preguntar nada y se dice qué no cambia. Comparado con Fresha y Booksy: solo se elige la hora nueva, con el mismo servicio y precio, y la de antes sigue en pie hasta
    que el negocio responde. Las horas y si se puede las decide el servidor (lib/visitas-cambio.ts). */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ComponentType } from "react";
@@ -89,7 +90,7 @@ export function CambiarHora({ c, es }: { c: CitaVista; es: boolean }) {
       <div className="border-t border-ink/[.07] px-[15px] py-3 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{c.dep > 0 ? E2(`Lo demás sigue igual: el precio, tu depósito de ${dinero(c.dep)} y lo que ya le dijiste al negocio.`, `Everything else stays the same: the price, your ${dinero(c.dep)} deposit and what you already told the business.`) : E2("Lo demás sigue igual: el precio y lo que ya le dijiste al negocio.", "Everything else stays the same: the price and what you already told the business.")}</div>
     </div>
   );
-  const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  const errorBox = error ? <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const boton = <Button variant="primary" block disabled={!listo} onClick={() => void enviar()}>{ocupado ? E2("Enviando…", "Sending…") : enviarL}</Button>;
   const T = franja ? E2("Cambiar la franja", "Change the window") : E2("Cambiar la hora", "Change the time");
 

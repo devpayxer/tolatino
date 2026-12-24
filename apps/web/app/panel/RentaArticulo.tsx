@@ -68,7 +68,7 @@ export function articuloRentaEditor(c: Ctx, id: string): Sec {
   out.push({ type: "group", k: E2("UNIDADES", "UNITS") },
     { type: "step", t: E2("Cuántas tienes", "How many you have"), s: vivas ? E2(`${vivas} apartadas o fuera ahora: no puedes bajar de ${vivas}.`, `${vivas} on hold or out now: you can’t go below ${vivas}.`) : E2("Cada apartado aparta una; vuelve al devolverla.", "Each hold takes one; it comes back on return."),
       v: String(d.u), onM: () => set({ u: Math.max(Math.max(1, vivas), d.u - 1) }), onP: () => set({ u: Math.min(99, d.u + 1) }) });
-  if (miss.length) out.push({ type: "note", tone: "warn", icon: "info", t: `${E2("Falta", "Missing")}: ${miss.join(", ")}.` });
+  if (miss.length) out.push({ type: "note", falta: true, tone: "warn", icon: "info", t: `${E2("Falta", "Missing")}: ${miss.join(", ")}.` });
   if (x0) out.push({ type: "acts", items: [{ l: E2("Quitar de la lista", "Remove from the list"), v: "secondary", icon: "trash", off: c.pending,
     onClick: () => c.run(() => articuloRentaQuitar(c.d.id, x0.id), E2("Quitado: ya no sale en tu Tienda.", "Removed: no longer in your Shop."), () => c.closeDet()) }] });
   return { blocks: out, ed: { F, l: isNew ? E2("Agregar", "Add") : E2("Guardar", "Save"), valid: !miss.length, always: isNew,

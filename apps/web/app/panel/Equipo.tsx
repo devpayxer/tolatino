@@ -94,8 +94,8 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
     out.push({ type: "note", tone: "ink", icon: "chat", t: E2(`Le llega: «${d.name} te invitó a su equipo en To’Latino como ${x.r0.trim() || "(lo que hace)"}. Acepta y pon tu foto aquí. Vence en 7 días. (enlace)»`, `They get: “${d.name} invited you to its team on To’Latino as ${x.r0.trim() || "(what they do)"}. Accept and add your photo here. It expires in 7 days. (link)”`) });
     const dup = ph.length === 10 && d.equipo.some((m) => m.st !== "gone" && m.phone.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "") === ph);
     const miss = [x.name.trim().length < 2 ? E2("nombre", "name") : null, ph.length !== 10 ? E2("teléfono de 10 números", "10-digit phone") : null, !bell && !x.r0.trim() ? E2("qué hace", "what they do") : null, !x.partes ? E2("su puesto en el panel", "their dashboard role") : null].filter(Boolean);
-    if (dup) out.push({ type: "note", tone: "warn", t: E2("Ese teléfono ya está en tu equipo.", "That phone is already on your team.") });
-    else if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: `${E2("Para enviar falta: ", "To send, add: ")}${miss.join(" · ")}.` });
+    if (dup) out.push({ type: "note", falta: true, tone: "warn", t: E2("Ese teléfono ya está en tu equipo.", "That phone is already on your team.") });
+    else if (miss.length && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: `${E2("Para enviar falta: ", "To send, add: ")}${miss.join(" · ")}.` });
     return { blocks: out, ed: { F, l: E2("Mandar invitación", "Send invite"), always: true, valid: !miss.length && !dup, apply: (z) => equipoInvitar(d.id, { kind: z.kind, name: z.name, phone: z.phone, role: z.r0, partes: z.partes ?? [] }), toast: smsToast(c, E2("Invitación enviada por SMS.", "Invite sent by SMS.")), onDone: c.closeDet } };
   }
 
@@ -196,7 +196,7 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
       : ([{ ...fotoP, imgW: "36px", t: m.name, s: `${c.es ? x.role[0] : x.role[1] || x.role[0]}${E2(" · desde ", " · since ")}${x.y}`, compact: true, chev: false }, { icon: "clock", t: tP.l, compact: true, chev: false }] as Fila[]).concat(spP.length ? [{ icon: "star", t: spP.join(" · "), compact: true, chev: false }] : []) });
   }
   const miss = [!x.role[0].trim() ? E2("rol", "role") : null, !rent && !x.same && !x.wk.some(Boolean) ? E2("al menos un día de trabajo", "at least one work day") : null].filter(Boolean);
-  if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${miss.join(" · ")}.` });
+  if (miss.length && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${miss.join(" · ")}.` });
   const ed: Editor = { F, l: E2("Guardar", "Save"), valid: !miss.length, apply: (z) => equipoGuardar(d.id, m.id, { role: z.role, y: z.y, sp: z.sp, same: z.same, wk: z.wk, ...(propio ? { photo: z.photo, bio: z.bio, langs: z.langs } : {}) }) };
   const tail: (Bloque | null)[] = [];
   if (!own) {
