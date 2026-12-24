@@ -3,7 +3,8 @@
 //   (2) cada server dice su registro (con uno de esos formatos, o apagado) y su registro de errores en «emerg»: nada hereda los formatos de fábrica;
 //       Las rutas con código son las de apps/web/lib/errores/rutas-con-codigo.ts, la lista única: la misma en los dos nginx y en los errores de la app;
 //       También los nginx provisionales que escriben los guiones de infra/: sin registro de acceso;
-//   (3) la prueba con un nginx de verdad está y corre con las demás de infraestructura.
+//   (3) la prueba con un nginx de verdad está y corre con las demás de infraestructura;
+//   (4) 24 dic · Postgres: cada sitio donde arranca la base lleva la misma lista (POSTGRES), sin la fila, la consulta ni sus parámetros, y nada la cambia.
 // Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesRegistroSinDatos.cjs. Prueba: pruebas/infra/registro-nginx.test.sh.
 const G = "registroSinDatos";
 export const NOMBRE = G;
@@ -13,6 +14,9 @@ const mapas = (ENLACES) => [
   `map $request_uri $tolatino_ruta { "~*^[^?#]*${RARA}" "/-"; "~*^/+teselas/" "/teselas/-"; "~*^(?<tl_enlace>/+(?:${ENLACES})/+)[^/?#]" "$tl_enlace-"; "~^(?<tl_ruta>[^?#]*)" $tl_ruta; }`,
   `map $http_referer $tolatino_viene { "~*^[^?#]*${RARA}" "-"; "~*^(?<tl_venlace>https?://[^/?#]+/+(?:${ENLACES})/+)[^/?#]" "$tl_venlace-"; "~^(?<tl_viene>[^?#]*)" $tl_viene; }`,
 ];
+const POSTGRES = ["log_error_verbosity=terse", "log_min_error_statement=panic", "log_statement=none", "log_min_duration_statement=-1", "log_min_duration_sample=-1", "log_transaction_sample_rate=0",
+  "log_parameter_max_length=0", "log_parameter_max_length_on_error=0", "log_line_prefix=%m [%p] %u@%d %e "];
+const BASES = ["infra/pruebas/docker-compose.yml", "infra/produccion/compose-base.yml", "infra/produccion/compose-replica.yml", "infra/comun/respaldos/restaurar-prueba.sh", "pruebas/servir/base.sh"];
 const PUEDE = new Set(["remote_addr", "remote_user", "time_local", "request_method", "tolatino_ruta", "server_protocol", "status", "body_bytes_sent", "tolatino_viene", "http_user_agent", "request_time", "upstream_addr", "upstream_status", "msec"]);
 
 export function registroSinDatos({ readFileSync, existsSync, archivos, falla }) {
@@ -63,4 +67,21 @@ export function registroSinDatos({ readFileSync, existsSync, archivos, falla }) 
   if (!/bash pruebas\/infra\/registro-nginx\.test\.sh \|\| mal=1/.test(readFileSync(K, "utf8"))) falla(G, K, 0, "la prueba del registro no corre con las de infraestructura");
   const p = readFileSync(T, "utf8");
   if (!C.every((x) => p.includes(x)) || !p.includes('ok "la marca no está en ningún registro" "$(marcas)" 0') || !p.includes('armar "$c" control && peticiones')) falla(G, T, 0, "la prueba mira los dos entornos, con su control");
+  // (4) Postgres.
+  const TP = "pruebas/infra/registro-postgres.test.sh";
+  for (const f of BASES) {
+    if (!existsSync(f)) { falla(G, f, 0, "falta"); continue; }
+    const s = readFileSync(f, "utf8").replace(/^\s*#.*$/gm, ""), hay = [...s.matchAll(/(?:- -c\n\s*- |-c )(?:(["'])(log_\w+=.*?)\1|(log_\w+=\S+))/g)].map((m) => m[2] ?? m[3]);
+    for (const p of POSTGRES) if (hay.filter((x) => x === p).length !== 1) falla(G, f, 0, `Postgres arranca sin ${p.trim()}: su registro guardaría la fila o la consulta (o perdería el código del error)`);
+    for (const x of hay) if (!POSTGRES.includes(x)) falla(G, f, 0, `Postgres arranca con ${x}: solo lo de la lista del guardián`);
+  }
+  for (const f of archivos.filter((x) => /^(infra|packages\/db)\/.*\.(sh|sql|yml|conf)$/.test(x) && existsSync(x))) {
+    const s = readFileSync(f, "utf8").replace(/^\s*(?:#|--).*$/gm, "");
+    const m = /alter\s+(?:system|database\s+\S+|role\s+\S+(?:\s+in\s+database\s+\S+)?|user\s+\S+)\s+(?:set|reset)\s+(?:log_\w+|all\b)|\bauto_explain\b/i.exec(s);
+    if (m) falla(G, f, s.slice(0, m.index).split("\n").length, "cambia el registro de Postgres para una base o un rol: la lista es la de cada arranque");
+    if (/image: (?:postgis\/postgis|tolatino\/base)/.test(s) && !BASES.includes(f)) falla(G, f, 0, "otro sitio donde arranca la base: con la lista de su registro (y en BASES de este guardián)");
+  }
+  if (!/bash pruebas\/infra\/registro-postgres\.test\.sh \|\| mal=1/.test(readFileSync(K, "utf8"))) falla(G, K, 0, "la prueba del registro de Postgres no corre con las de infraestructura");
+  const tp = existsSync(TP) ? readFileSync(TP, "utf8") : "";
+  if (!BASES.every((x) => tp.includes(x)) || !tp.includes('ok "la marca no está en el registro" "$(grep -c "$M" "$T/registro")" 0') || !tp.includes("arrancar log_min_duration_statement=100 && errores") || !tp.includes("quien se conecta recibe lo de siempre")) falla(G, TP, 0, "la prueba del registro de Postgres mira los cinco sitios, lo que recibe la app y su control");
 }

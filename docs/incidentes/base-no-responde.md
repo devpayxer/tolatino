@@ -14,6 +14,7 @@ _Manual interno de incidentes (9o; fase9-apertura.md §3.4). No es ayuda de El C
 
 ## Qué hace Claude
 - Diagnóstico por Sistema › Salud (disco y memoria de la base) y el registro del despliegue. Si el disco de la base se perdió → `servidor-perdido.md` (rol base: el disco aparte se vuelve a montar; si no existe, PITR desde el almacén).
+- El registro de Postgres dice cada error con su hora, su rol, su código (SQLSTATE) y su causa (la restricción, por ejemplo), sin la fila ni la consulta. Para saber qué consulta fue: el código y la hora, con Sistema › Errores (el grupo del mismo momento) o reproduciéndolo en el sandbox. Esos parámetros no se cambian en el servidor.
 - Si la restauración de prueba falló: correr `restaurar-prueba.sh` en la réplica (la próxima corrida del temporizador o un commit con la orden en el ensayo) y no dar por bueno ningún respaldo hasta que una salga bien.
 
 - Seguridad · S-03 · Tras restaurar un respaldo (de otro entorno o de otra fecha), la llave con la que la base verifica quién pide (`acceso_llave`)

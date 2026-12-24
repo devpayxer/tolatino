@@ -50,7 +50,7 @@ const casos = [
   ['base.sh sin --pull never (postgis)', [[B, 'docker run -d --pull never --name "$DB_CONT"', 'docker run -d --name "$DB_CONT"']]],
   ['base.sh sin imagen.sh (garage)', [[B, '  bash "$RAIZ/pruebas/servir/imagen.sh" "$IMG_GARAGE" "$HUELLA_GARAGE"\n', '']]],
   ['base.sh otra huella', [[B, 'HUELLA_GARAGE="sha256:4c9b', 'HUELLA_GARAGE="sha256:5c9b']]],
-  ['base.sh etiqueta suelta', [[B, '"${DB_CONT}-data:/var/lib/postgresql/data" "$IMG_BASE" >/dev/null', '"${DB_CONT}-data:/var/lib/postgresql/data" postgis/postgis:16-3.5 >/dev/null']]],
+  ['base.sh etiqueta suelta', [[B, '"${DB_CONT}-data:/var/lib/postgresql/data" "$IMG_BASE" postgres', '"${DB_CONT}-data:/var/lib/postgresql/data" postgis/postgis:16-3.5 postgres']]],
   ['base.sh un contenedor nuevo sin --pull never', [[B, '\n[ "${1:-}" = "--sin-datos" ] && exit 0\n', '\ndocker run -d --name tlprueba-otro redis:7\n[ "${1:-}" = "--sin-datos" ] && exit 0\n']]],
   // (2b) ci.yml (contratos, decisión BY): stripe-mock sin --pull never o sin imagen.sh
   ['contratos: stripe-mock sin --pull never', [[CI, 'docker run -d --rm --pull never --name stripe-mock', 'docker run -d --rm --name stripe-mock']]],

@@ -324,10 +324,10 @@ const formas = (x) => [iso(x), us(x), `${x.y}/${p2(x.m)}/${p2(x.d)}`, `${x.y}${p
     const salida = consola.join('');
     ok(!new RegExp(re).test(salida), 'ni en lo que la prueba y las librerías escribieron en la consola');
     // El registro de Postgres va a la salida de errores del contenedor: se leen las dos. Que de verdad se leyó lo de ESTA corrida lo prueba un error que
-    // la prueba provocó (el «no deja de tenerlo» de arriba, con su STATEMENT).
+    // la prueba provocó (el «no deja de tenerlo» de arriba). 24 dic · Seguridad · S-75 · Y ese registro ya no lleva la consulta ni el detalle.
     const L = spawnSync('docker', ['logs', '--since', inicio, ENT.DB], { encoding: 'utf8', maxBuffer: 64 << 20 });
     const reg = `${L.stdout ?? ''}${L.stderr ?? ''}`;
-    ok(L.status === 0 && /no deja de tenerlo/.test(reg) && /STATEMENT:/.test(reg) && !new RegExp(re).test(reg), `ni en el registro del contenedor de la base (${reg.split('\n').length - 1} líneas de esta corrida, con sus errores y sus STATEMENT)`);
+    ok(L.status === 0 && /no deja de tenerlo/.test(reg) && !/(STATEMENT|DETAIL):/.test(reg) && !new RegExp(re).test(reg), `ni en el registro del contenedor de la base (${reg.split('\n').length - 1} líneas de esta corrida, con sus errores, sin la consulta ni el detalle)`);
   } catch (e) {
     fallas++; console.log(`  ✗ la prueba se cayó: ${String(e?.stack ?? e).slice(0, 600)}`);
   } finally {

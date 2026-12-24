@@ -31,6 +31,17 @@ const casos = [
   ['infra/produccion/nginx-sitio.sh', '    access_log off;\n', '', 'el sitio provisional con el registro de fábrica'],
   ['infra/produccion/nginx-sitio.sh', 'error.log emerg;', 'error.log;', '… y con el de errores'],
   ['infra/produccion/deploy.sh', '    access_log off;\\n', '', 'el provisional en contenedor'],
+  // Postgres.
+  ['infra/pruebas/docker-compose.yml', '      - -c\n      - log_error_verbosity=terse\n', '', 'Postgres con el detalle'],
+  ['infra/produccion/compose-base.yml', 'log_error_verbosity=terse', 'log_error_verbosity=default', '… en producción'],
+  ['infra/produccion/compose-base.yml', 'log_min_error_statement=panic', 'log_min_error_statement=error', 'la consulta que falló'],
+  ['infra/produccion/compose-replica.yml', 'log_statement=none', 'log_statement=all', 'todas las consultas'],
+  ['infra/produccion/compose-replica.yml', 'log_parameter_max_length_on_error=0', 'log_parameter_max_length_on_error=64', 'los parámetros'],
+  ['infra/comun/respaldos/restaurar-prueba.sh', '-c log_min_error_statement=panic ', '', 'la restaurada con la consulta'],
+  ['pruebas/servir/base.sh', '-c log_error_verbosity=terse ', '', 'la local con el detalle'],
+  ['infra/pruebas/docker-compose.yml', ' %u@%d %e "', ' %u@%d "', 'sin el código del error'],
+  ['infra/pruebas/contenido.sql', '', 'alter database tolatino set log_statement = \'all\';\n', 'una base que lo cambia'],
+  [K, 'bash pruebas/infra/registro-postgres.test.sh || mal=1', 'true', 'la prueba de Postgres no corre'],
   // La lista de la app y la de nginx, la misma.
   [S, '|cuenta/+boletos|', '|cuenta/+boletos|zz|', 'nginx con una ruta que la app no tiene'],
   [K, 'bash pruebas/infra/registro-nginx.test.sh || mal=1', 'true', 'la prueba no corre'],
