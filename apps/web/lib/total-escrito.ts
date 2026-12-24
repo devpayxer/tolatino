@@ -233,11 +233,11 @@ export async function mandarTotal(negocio: string, numero: string, f: TotalIn, a
   if (!(fee >= 0 && fee <= 10_000_000 && fee % 100 === 0)) return no("El honorario va en dólares enteros.", "The fee goes in whole dollars.");
   if (!(gov >= 0 && gov <= 5_000_000 && gov % 100 === 0)) return no("Lo del gobierno va en dólares enteros.", "The government fee goes in whole dollars.");
   if (fee + gov <= 0) return no("Pon el honorario.", "Set the fee.");
-  const dijo = f?.como ? GOB_COMO.find((k) => k === f.como) : null, gobIn = Math.round(Number(f?.gobIn ?? 0));
+  const dijo = f?.como ? GOB_COMO.find((k) => k === f.como) : null, gobPuso = Math.round(Number(f?.gobIn ?? 0));
   if (dijo === undefined) return no("Di si la tarifa del gobierno va aparte, ya está incluida o no lleva.", "Say whether the government fee is separate, already included or does not apply.");
   if (gov > 0 && dijo && dijo !== "aparte") return no("Esa cantidad se suma al total solo si la tarifa del gobierno va aparte.", "That amount is added to the total only if the government fee is separate.");
-  if (!(gobIn >= 0 && gobIn % 100 === 0) || (gobIn > 0 && dijo !== "incluida")) return no("Lo del gobierno va en dólares enteros.", "The government fee goes in whole dollars.");
-  if (gobIn > fee) return no("La tarifa incluida no puede ser más que tu honorario.", "The included fee cannot be more than your own fee.");
+  if (!(gobPuso >= 0 && gobPuso % 100 === 0) || (gobPuso > 0 && dijo !== "incluida")) return no("Lo del gobierno va en dólares enteros.", "The government fee goes in whole dollars.");
+  if (gobPuso > fee) return no("La tarifa incluida no puede ser más que tu honorario.", "The included fee cannot be more than your own fee.");
   const hours = f?.hours ? limpio(f.hours, 9).replace("-", "–") : null;
   if (hours && !/^\d{1,3}(–\d{1,3})?$/.test(hours)) return no("Las horas estimadas van así: 8–15.", "Estimated hours go like this: 8–15.");
   const extras: Extra[] = [];
@@ -258,7 +258,8 @@ export async function mandarTotal(negocio: string, numero: string, f: TotalIn, a
     if (!cambia && !o.renueva && !(o.status === "confirmed" && ["consulted", "quote"].includes(o.detail ?? ""))) return no("El total se manda después de la consulta.", "The total is sent after the consultation.");
     if (o.renueva && !o.partes) return NO_PARTE;
     if (o.ayuda_at) return EN_AYUDA;
-    const lleva = llevaGob(o.det), como: GobComo | null = dijo ?? (gov > 0 || lleva ? "aparte" : null);
+    const lleva = llevaGob(o.det);
+    let gobIn = gobPuso, como: GobComo | null = dijo ?? (gov > 0 || lleva ? "aparte" : null);
     const { credit, total } = totalPro(o.det, fee, gov); // la misma cuenta que vio la oficina antes de mandarlo
     let kept: Extra[] = [], motivo: MotCambio | null = null;
     if (cambia) {
@@ -268,6 +269,7 @@ export async function mandarTotal(negocio: string, numero: string, f: TotalIn, a
       if (!Object.hasOwn(MOT_CAMBIO, String(f?.motivo ?? ""))) return no("Di por qué cambia el precio.", "Say why the price changes.");
       motivo = f.motivo as MotCambio;
       kept = t.extras.filter((_, k) => t.ok.includes(k)); // lo que ya aceptó sigue, con su precio
+      if (!dijo && !gov && t.como) { como = t.como; gobIn = t.como === "incluida" ? Math.min(t.gobIn, fee) : 0; } // un panel de antes no manda la marca: sigue la que ya aceptó
       if (cambiaIgual({ fee, gov, como, gobIn, hours, nuevos: extras.length }, { ...t, como: t.como ?? (t.gov > 0 || lleva ? "aparte" : null) })) return no("Es el mismo total que ya aceptó.", "It is the same total they already accepted.");
       if (motivo === "baja" && total >= t.total) return no("Dijiste que sale en menos, pero el total no baja.", "You said it costs less, but the total does not go down.");
     }
