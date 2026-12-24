@@ -8,23 +8,25 @@ import type { Bi } from "./fusionar";
    Colas dice qué falta, con la misma lista. Con todo en cero, se fusiona. Las que se fusionaron antes con algo de esto salen en Colas › Cambios sensibles (fusionesConDinero).
    Las condiciones se escriben en ATRAS y en ningún otro sitio. Lo que ya se movió con la persona (sus cobros, sus ayudas) no cuenta para la fusionada.
    Guardián: fusionSinDineroAtras. */
-export type Falta = { k: string; t: Bi };
+/* ve: la sección que lee el detalle, la misma para el dinero de las dos cuentas (al-unir.ts). */
+export type Falta = { k: string; ve: "tx" | "dlv"; t: Bi };
 export const DINERO: readonly Falta[] = [
-  { k: "saldo", t: { es: "Saldo de repartidor sin pagar: se le paga solo el lunes, o antes si la persona toca «Cobrar ahora». Si ya no puede cobrarlo, se resuelve con un ajuste en su ficha de Repartidores.", en: "Unpaid driver balance: it is paid automatically on Monday, or sooner if the person taps “Cash out now”. If they can no longer be paid, resolve it with an adjustment in their Drivers page." } },
-  { k: "pago", t: { es: "Un pago de repartidor en camino al banco: espera a que llegue.", en: "A driver payout on its way to the bank: wait until it arrives." } },
-  { k: "entrega", t: { es: "Una entrega que está haciendo como repartidor: espera a que la termine.", en: "A delivery they are making as a driver: wait until they finish it." } },
-  { k: "ajuste", t: { es: "Un ajuste de su saldo de repartidor sin decidir: apruébalo o recházalo.", en: "An undecided adjustment to their driver balance: approve or reject it." } },
-  { k: "premio", t: { es: "Un premio por recomendar un negocio que se le debe: págaselo antes.", en: "A reward for referring a business that is still owed: pay it first." } },
-  { k: "semanal", t: { es: "Un Mandao de cada semana sin terminar: la persona lo quita, o lo quitas tú en el envío, y lo vuelve a pedir en la cuenta que queda.", en: "An active weekly Mandao: the person removes it, or you remove it in the delivery, and they request it again in the account that stays." } },
-  { k: "retencion", t: { es: "Dinero retenido en su tarjeta: espera a que se cobre o se suelte (7 días como mucho).", en: "Money on hold on their card: wait until it is charged or released (7 days at most)." } },
-  { k: "cobro", t: { es: "Un cobro de una renta o de un plan en camino: espera a que el banco conteste.", en: "A rental or plan charge on its way: wait for the bank to answer." } },
-  { k: "mesa", t: { es: "La garantía de una mesa sin cerrar: espera a que pase la reservación o a que se cancele; si está por cobrar, en disputa o por devolver, decídela en Transacciones.", en: "An open table guarantee: wait until the reservation passes or is cancelled; if it is to be charged, disputed or owed back, decide it in Transactions." } },
-  { k: "devolucion", t: { es: "Una devolución sin terminar: espera a que llegue o resuélvela en Transacciones.", en: "An unfinished refund: wait until it arrives or resolve it in Transactions." } },
-  { k: "reclamo", t: { es: "Un reclamo abierto: una ayuda con un pedido, un daño de una renta, una entrega o una disputa del banco. Ciérralo antes.", en: "An open claim: help with an order, a rental damage, a delivery or a bank dispute. Close it first." } },
+  { k: "saldo", ve: "tx", t: { es: "Saldo de repartidor sin pagar: se le paga solo el lunes, o antes si la persona toca «Cobrar ahora». Si ya no puede cobrarlo, se resuelve con un ajuste en su ficha de Repartidores.", en: "Unpaid driver balance: it is paid automatically on Monday, or sooner if the person taps “Cash out now”. If they can no longer be paid, resolve it with an adjustment in their Drivers page." } },
+  { k: "pago", ve: "tx", t: { es: "Un pago de repartidor en camino al banco: espera a que llegue.", en: "A driver payout on its way to the bank: wait until it arrives." } },
+  { k: "entrega", ve: "dlv", t: { es: "Una entrega que está haciendo como repartidor: espera a que la termine.", en: "A delivery they are making as a driver: wait until they finish it." } },
+  { k: "ajuste", ve: "tx", t: { es: "Un ajuste de su saldo de repartidor sin decidir: apruébalo o recházalo.", en: "An undecided adjustment to their driver balance: approve or reject it." } },
+  { k: "premio", ve: "tx", t: { es: "Un premio por recomendar un negocio que se le debe: págaselo antes.", en: "A reward for referring a business that is still owed: pay it first." } },
+  { k: "semanal", ve: "tx", t: { es: "Un Mandao de cada semana sin terminar: la persona lo quita, o lo quitas tú en el envío, y lo vuelve a pedir en la cuenta que queda.", en: "An active weekly Mandao: the person removes it, or you remove it in the delivery, and they request it again in the account that stays." } },
+  { k: "retencion", ve: "tx", t: { es: "Dinero retenido en su tarjeta: espera a que se cobre o se suelte (7 días como mucho).", en: "Money on hold on their card: wait until it is charged or released (7 days at most)." } },
+  { k: "cobro", ve: "tx", t: { es: "Un cobro de una renta, de un plan o de un patrocinio en camino: espera a que el banco conteste.", en: "A rental, plan or sponsorship charge on its way: wait for the bank to answer." } },
+  { k: "patrocinio", ve: "tx", t: { es: "Un patrocinio que se renueva con su tarjeta: el negocio apaga la renovación, u otra persona del negocio pone la suya.", en: "A sponsorship that renews with their card: the business turns off the renewal, or someone else at the business adds their own." } },
+  { k: "mesa", ve: "tx", t: { es: "La garantía de una mesa sin cerrar: espera a que pase la reservación o a que se cancele; si está por cobrar, en disputa o por devolver, decídela en Transacciones.", en: "An open table guarantee: wait until the reservation passes or is cancelled; if it is to be charged, disputed or owed back, decide it in Transactions." } },
+  { k: "devolucion", ve: "tx", t: { es: "Una devolución sin terminar: espera a que llegue o resuélvela en Transacciones.", en: "An unfinished refund: wait until it arrives or resolve it in Transactions." } },
+  { k: "reclamo", ve: "tx", t: { es: "Un reclamo abierto: una ayuda con un pedido, un daño de una renta, una entrega o una disputa del banco. Ciérralo antes.", en: "An open claim: help with an order, a rental damage, a delivery or a bank dispute. Close it first." } },
 ];
 /* Solo cuenta lo que alguien puede resolver: una devolución que Stripe rechazó cuenta mientras su alerta siga abierta, y una ayuda ya contestada espera a la persona, no al equipo (y pasa
    con ella). La que se manda de vuelta porque un cobro salió de más (gateway_refunds) se busca por quien pagó ese cobro. Lo que un negocio tiene por cobrar es del negocio:
-   quien es dueña o de su equipo no se fusiona (fusionar.ts). Las cuotas de un plan de pagos van con su operación, que pasa. Una retención que nadie contestó deja de existir a los 7 días.
+   quien es dueña o de su equipo no se fusiona (fusionar.ts); pero quien pagó un patrocinio puede ya no ser de su equipo, y se busca por quien pagó. Las cuotas de un plan de pagos van con su operación, que pasa. Una retención que nadie contestó deja de existir a los 7 días.
    La consulta, fija y una sola (la comprueba sql9u): de cada cuenta de $1, las claves de DINERO que tiene sin resolver. */
 const ATRAS = `select u.id::text, array_remove(array[
     case when exists (select 1 from driver_balances b where b.user_id = u.id and b.balance_cents <> 0)
@@ -43,8 +45,12 @@ const ATRAS = `select u.id::text, array_remove(array[
     case when exists (select 1 from payments p where p.user_id = u.id and p.status = 'held') or exists (select 1 from leg_charges l where l.payer_user = u.id and l.status in ('pending', 'held'))
        or exists (select 1 from card_attempts k where k.user_id = u.id and k.status in ('enviado', 'sin_respuesta', 'revisar') and k.sent_at > now() - interval '7 days')
       then 'retencion' end,
-    case when exists (select 1 from offsession_charges f where f.payer_user_id = u.id and f.kind in ('plan', 'renta') and f.status = 'pending')
+    case when exists (select 1 from offsession_charges f where f.payer_user_id = u.id and f.kind in ('plan', 'renta', 'patrocinio_negocio', 'patrocinio_evento') and f.status = 'pending')
+       or exists (select 1 from subscription_charges f where f.payer_user_id = u.id and f.status = 'pending')
       then 'cobro' end,
+    case when exists (select 1 from sponsorships s where s.payer_user_id = u.id and s.status in ('activo', 'reservado') and s.card_pm is not null and s.auto_renew)
+       or exists (select 1 from event_sponsorships s where s.payer_user_id = u.id and s.status in ('activo', 'reservado') and s.card_pm is not null and s.auto_renew)
+      then 'patrocinio' end,
     case when exists (select 1 from reservation_guarantees g where g.user_id = u.id and g.status in ('active', 'due', 'disputed', 'charging', 'owed_back'))
       then 'mesa' end,
     case when exists (select 1 from leg_charge_refunds r join leg_charges l on l.id = r.charge_id where l.payer_user = u.id and (r.status in ('awaiting', 'pending') or (r.status = 'failed' and exists (select 1 from money_alerts a where a.kind = 'refund_failed' and a.subject_id = 'leg_charge_refunds:' || r.id
@@ -54,6 +60,8 @@ const ATRAS = `select u.id::text, array_remove(array[
          and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta', 'resuelta_a_mano', 'resuelta_sola'))))
          and (exists (select 1 from offsession_charges y where z.subject_kind = 'offsession_charges' and y.id = z.subject_id and y.payer_user_id = u.id) or exists (select 1 from subscription_charges y where z.subject_kind = 'subscription_charges' and y.id = z.subject_id and y.payer_user_id = u.id)
            or exists (select 1 from hold_renewals y join payments p on p.id = y.payment_id where z.subject_kind = 'hold_renewals' and y.id = z.subject_id and p.user_id = u.id)))
+       or exists (select 1 from sponsorship_refunds z join sponsorship_payments y on y.id = z.payment_id where y.payer_user_id = u.id and z.manual_at is null and (z.status = 'pending' or (z.status = 'failed' and exists (select 1 from money_alerts a where a.kind = 'refund_stuck' and a.subject_id = 'sponsorship_refunds:' || z.id
+         and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta', 'resuelta_a_mano', 'resuelta_sola')))))
       then 'devolucion' end,
     case when exists (select 1 from help_requests h where h.user_id = u.id and h.status in ('open', 'escalated')) or exists (select 1 from rentals x where x.user_id = u.id and x.damage_status in ('asked', 'disputed'))
        or exists (select 1 from delivery_incidents i where i.driver_user = u.id and i.status = 'open')
@@ -62,11 +70,16 @@ const ATRAS = `select u.id::text, array_remove(array[
        or exists (select 1 from leg_charges l join disputes d on d.leg_charge_id = l.id where l.payer_user = u.id and d.status in ('needs_response', 'under_review'))
       then 'reclamo' end
   ]::text[], null) as k from users u where u.id = any ($1::uuid[])`;
-const textos = (K: string[]) => DINERO.filter((f) => K.includes(f.k)).map((f) => f.t);
+/* Con el detalle de lo que el rol ve; de lo demás, una vez, que hay algo. */
+const textos = (K: string[], s: Staff): Bi[] => {
+  const L = DINERO.filter((f) => K.includes(f.k)), ve = L.filter((f) => s.puede(f.ve, "ver")).map((f) => f.t);
+  return ve.length === L.length ? ve : [...ve, { es: "Algo por resolver: lo ve quien tiene acceso a Transacciones o a Repartidores.", en: "Something to resolve: someone with access to Transactions or Couriers can see it." }];
+};
 
 /* Lo que falta por resolver de UNA cuenta, en el orden de la lista. */
-export async function dineroAtras(c: PoolClient, uid: string): Promise<Bi[]> {
-  return textos((await c.query<{ id: string; k: string[] }>(ATRAS, [[uid]])).rows[0]?.k ?? []);
+export async function dineroAtras(c: PoolClient, uid: string): Promise<Falta[]> {
+  const K = (await c.query<{ id: string; k: string[] }>(ATRAS, [[uid]])).rows[0]?.k ?? [];
+  return DINERO.filter((f) => K.includes(f.k));
 }
 
 export type FusionConDinero = { id: string; nombre: string | null; queda: string | null; at: string; tz: string | null; faltan: Bi[] };
@@ -80,7 +93,7 @@ export async function fusionesConDinero(s: Staff): Promise<{ L: FusionConDinero[
         where u.status = 'merged' and ($1::text[] is null or u.home_city_id = any ($1::text[])) order by m.at desc limit 5000`, [s.cities.length ? s.cities : null])).rows;
     if (!F.length) return { L: [], hay: 0 };
     const K = new Map((await c.query<{ id: string; k: string[] }>(ATRAS, [F.map((x) => x.id)])).rows.map((x) => [x.id, x.k]));
-    const T = F.map((x) => ({ ...x, faltan: textos(K.get(x.id) ?? []) })).filter((x) => x.faltan.length);
+    const T = F.map((x) => ({ ...x, faltan: textos(K.get(x.id) ?? [], s) })).filter((x) => x.faltan.length);
     return { L: T.slice(0, 100), hay: T.length };
   });
 }

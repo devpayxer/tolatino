@@ -75,6 +75,7 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "usuario.red.caso": E2("abrió un caso de red de cuentas de", "opened an account-network case for"),
   "usuario.evt.caso": E2("abrió un caso de Eventos de", "opened an Events case for"),
   "usuario.ver_como": E2("vio en solo lectura los datos de", "viewed read-only the data of"),
+  "usuario.fusion.negada": E2("pidió fusionar, y no se pudo, la cuenta de", "requested merging, and it was not possible, the account of"),
   "usuario.fusion.pedir": E2("pidió fusionar la cuenta de", "requested merging the account of"),
   "usuario.fusionar": E2("fusionó la cuenta de", "merged the account of")
 });

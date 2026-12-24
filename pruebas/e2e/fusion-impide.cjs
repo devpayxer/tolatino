@@ -1,6 +1,6 @@
 // 24 dic (Productos, S-113) · Qué impide unir dos cuentas, contra la base de pruebas, con los archivos REALES (al-unir, fusionar, sanciones) y el rol de la app: la RLS cuenta.
 // 1 cada cosa que impide, en la cuenta que se va y en la que queda; 2 lo que no impide; 3 las dos cuentas bloqueadas: lo que nace a la vez no se cuela; 4 una cuenta unida no
-// recibe nada nuevo; 5 la beta de una ciudad pasa; 6 lo que lee cada rol. 1, 2 y 5 van en una transacción que se deshace. Uso: node pruebas/e2e/fusion-impide.cjs · Guardián alUnirCuentas.
+// recibe nada nuevo; 5 la beta de una ciudad pasa; 6 lo que lee cada rol; 7 un código de promotor y una invitación de una cuenta unida. 1, 2 y 5 van en una transacción que se deshace. Uso: node pruebas/e2e/fusion-impide.cjs · Guardián alUnirCuentas.
 const ENT = require('../lib/entorno.cjs');
 const { cargarApp, cargar } = require('../lib/ts-servidor.cjs');
 const { telNuevo } = require('../lib/telefono-libre.cjs');
@@ -46,6 +46,7 @@ const espera = async (texto) => { for (let i = 0; i < 100; i++) { if ((await q1(
     const fecha = (s, cuando) => s(`insert into event_dates (event_id, city_id, starts_at, ends_at, doors_at, local_date) select e.id, 'hzl', now() + $1::interval, now() + $1::interval + interval '3 hours', now() + $1::interval, (now() + $1::interval)::date from events e order by e.id limit 1 returning id::text, event_id::text as ev`, [cuando]);
     const boleto = async (s, u, cuando) => { const f = await fecha(s, cuando); return s(`insert into tickets (code, event_id, event_date_id, city_id, operation_id, ticket_type_id, holder_user_id, price_cents, fee_cents, discount_cents, kind, status) values ($1, $2::bigint, $3::bigint, 'hzl', 1, 1, $4, 1000, 0, 0, 'paid', 'valid')`, [`TL-${[0, 1, 2].map(() => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[crypto.randomInt(24)]).join('')}-${[0, 1, 2, 3].map(() => crypto.randomInt(2, 10)).join('')}`, f.ev, f.id, u]); };
     const sancionRep = (s, u, k, hasta, lev = null) => s(`insert into driver_sanctions (user_id, city_id, kind, until, reason, by_user, lifted_at) values ($1, 'hzl', $2, now() + $3::interval, 'Prueba', $4, $5::timestamptz)`, [u, k, hasta, APRUEBA, lev]);
+    const unida = async (s, u) => (await s(`insert into users (phone, first_name, last_name, status, merged_into) values (null, 'Vieja', 'Unida', 'merged', $1::uuid) returning id::text`, [u])).id;
     // [clave de IMPIDE, qué, cómo se pone en la cuenta u]
     const CASOS = [
       ['sancion', 'silenciada', (s, u) => s(`update users set status = 'muted', status_until = now() + interval '7 days' where id = $1::uuid`, [u])],
@@ -55,6 +56,8 @@ const espera = async (texto) => { for (let i = 0; i < 100; i++) { if ((await q1(
       ['sancionReparto', 'suspendida como independiente', (s, u) => s(`insert into driver_profiles (user_id, city_id, display_name, indep_status) values ($1, 'hzl', 'Prueba', 'suspended')`, [u])],
       ['sancionOtra', 'un dispositivo bloqueado', (s, u) => s(`insert into blocked_devices (device, user_id, reason, by_staff) values (gen_random_uuid(), $1, 'Prueba', $2)`, [u, APRUEBA])],
       ['sancionOtra', 'el alcohol en pausa', (s, u) => s(`insert into alcohol_bloqueos (subject_kind, subject_id, paused, motive, reason, by_staff) values ('user', $1, true, 'prueba', 'Prueba', $2)`, [u, APRUEBA])],
+      ['sancionReparto', 'baneada como repartidora en una cuenta que ya se unió a esta', async (s, u) => sancionRep(s, await unida(s, u), 'baneo', null)],
+      ['sancionOtra', 'un dispositivo bloqueado en una cuenta que ya se unió a esta', async (s, u) => s(`insert into blocked_devices (device, user_id, reason, by_staff) values (gen_random_uuid(), $1, 'Prueba', $2)`, [await unida(s, u), APRUEBA])],
       ['equipo', 'del equipo, activa', (s, u) => s(`insert into staff_members (user_id, role, status) values ($1, 'lectura', 'active')`, [u])],
       ['equipo', 'del equipo, en pausa', (s, u) => s(`insert into staff_members (user_id, role, status) values ($1, 'lectura', 'paused')`, [u])],
       ['casa', 'una cuenta de revisión de las tiendas', (s, u) => s(`insert into review_accounts (app, user_id, purpose, code_ref, active, created_by) values ('cliente', $1, 'Prueba', 'REVISION_CODIGO_CLIENTE', true, $2)`, [u, APRUEBA])],
@@ -68,6 +71,7 @@ const espera = async (texto) => { for (let i = 0; i < 100; i++) { if ((await q1(
       ['reparto', 'en el equipo de reparto de un negocio', (s, u) => equipoDe(s, u, 'active')],
       ['puerta', 'en la puerta de un negocio', (s, u) => s(`insert into door_staff (business_id, city_id, user_id, display_name, phone_enc, phone_hash, phone_last4, status, accepted_at) values ($1, 'hzl', $2, 'Prueba', '\\x00', $3, '0000', 'active', now())`, [B, u, crypto.randomBytes(32).toString('hex')])],
       ['negocio', 'en el equipo de un negocio', (s, u) => s(`insert into business_members (business_id, user_id, kind, display_name, status) values ($1, $2, 'staff', 'Prueba', 'active')`, [B, u])],
+      ['negocio', 'con una solicitud de silla sin contestar', (s, u) => s(`insert into business_members (business_id, user_id, kind, display_name, status) values ($1, $2, 'renter', 'Prueba', 'requested')`, [B, u])],
       ['negocio', 'con un reclamo por decidir', (s, u) => s(`insert into claims (business_id, user_id, role, method, doc_kind, doc_media, city_id, status) values ($1, $2, 'dueno', 'document', 'otro', gen_random_uuid(), 'hzl', 'pending')`, [B, u])],
       ['beta', 'prueba una app', (s, u) => s(`insert into beta_testers (user_id, app, platform, channel, invited_by, invite_reason) values ($1, 'cliente', 'android', 'apk_propio', $2, 'Prueba')`, [u, APRUEBA])],
       ['promotor', 'con un código vivo', (s, u) => s(`insert into promo_codes (code, kind, promoter_user_id, trial_days) values ($1, 'promotor', $2, 30)`, [`P${RUN.toUpperCase()}`, u])],
@@ -148,6 +152,33 @@ const espera = async (texto) => { for (let i = 0; i < 100; i++) { if ((await q1(
     ok(todo.length === 3 && /suspendida o baneada/.test(todo[0].que.es) && /suspended or banned/.test(todo[0].que.en) && todo.every((x) => x.hacer.es && x.hacer.en), 'el equipo lee qué hay, en cuál cuenta y qué hacer, ES/EN', todo);
     ok(poco.length === 2 && poco[0].que.es === 'La cuenta que se va tiene algo por resolver.' && /Repartidores/.test(poco[0].hacer.es) && !/baneada|papeles/.test(JSON.stringify(poco)) && /cuenta de cobro/.test(poco[1].que.es), 'sin acceso a Repartidores no lee ese detalle, sino a quién pedírselo', poco);
     ok(AU.A_LA_PERSONA.es === 'No se pueden unir ahora; escríbenos.' && AU.A_LA_PERSONA.en === 'They can’t be merged right now; write to us.', 'a la persona no se le dice el motivo');
+    // La mirada entera, con el rol de la app: lo que lee cada rol de las dos cuentas a la vez, y de una de otra ciudad.
+    const mira = async (pone, roles) => { const c = await db.connect(); try {
+      await c.query('begin'); const L = []; for (const n of ['Va', 'Queda']) L.push((await c.query(`insert into users (phone, first_name, last_name, home_city_id) values ($1, 'Mira', $2, 'hzl') returning id::text`, [await telNuevo(q1), n])).rows[0].id);
+      await pone((s, v) => pon(c, s, v), ...L); await c.query(`set local role tolatino_app`);
+      const out = []; for (const [cities, ve] of roles) out.push(await AU.porQueNo(c, { id: APRUEBA, cities, puede: (x) => ve.includes(x) }, ...L)); return out;
+    } finally { await c.query('rollback').catch(() => undefined); c.release(); } };
+    const [adm, sinTx, soloTx, otraCiudad] = await mira(async (s, de, a) => { for (const u of [de, a]) await s(`insert into driver_balances (user_id, city_id, balance_cents) values ($1, 'hzl', 500)`, [u]); await s(`update users set status = 'muted', status_until = now() + interval '7 days' where id = $1::uuid`, [de]); await equipoDe(s, de, 'active'); },
+      [[[], ['usr', 'tx', 'dlv', 'neg']], [[], ['usr', 'dlv']], [[], ['tx']], [['scr'], ['usr', 'tx', 'dlv', 'neg']]]);
+    const dice = (L, l) => L.map((x) => `${x.que[l]} ${x.hacer[l]}`).join(' | ');
+    ok(adm.length === 4 && /se va .*sanci/i.test(dice(adm, 'es')) && /se va · Saldo de repartidor sin pagar/.test(dice(adm, 'es')) && /queda .*saldo/i.test(dice(adm, 'es')) && !/La cuenta que|sanción|saldo/i.test(dice(adm, 'en')), 'lee todo a la vez, de las dos cuentas, y en inglés todo en inglés', adm);
+    ok((dice(sinTx, 'es').match(/Lo ve quien tiene acceso a Transacciones/g) ?? []).length === 2 && !/saldo/i.test(dice(sinTx, 'es')), 'el dinero de cualquiera de las dos lo lee la misma sección', sinTx);
+    ok(!/sanci|equipo de reparto/i.test(dice(soloTx, 'es')) && /Saldo de repartidor sin pagar/.test(dice(soloTx, 'es')), 'quien solo ve Transacciones no lee la sanción ni el equipo', soloTx);
+    ok(otraCiudad.length === 2 && otraCiudad.every((x) => /tiene algo por resolver\.$/.test(x.que.es) && x.hacer.es === 'Es de otra ciudad: pídeselo a un Admin.' && x.hacer.en === 'It belongs to another city: ask an Admin.'), 'de una cuenta de otra ciudad, solo que tiene algo por resolver', otraCiudad);
+
+    console.log('7 · Con una cuenta que ya se unió, lo demás sigue y lo dice claro');
+    const PR = cargarApp('apps/web/lib/crecimiento/promotores.ts', S), EI = cargarApp('apps/web/lib/equipo-invitacion.ts', S), COD = `V${RUN.toUpperCase()}`, INV = crypto.randomBytes(6).toString('base64url'), telInv = await telNuevo(q1);
+    const fila = async (s, v) => { const c = await db.connect(); try { await c.query('begin'); const r = await pon(c, s, v); await c.query('commit'); return r; } finally { c.release(); } };
+    await fila(`insert into promo_codes (code, kind, promoter_user_id, trial_days) values ($1, 'promotor', $2, 30)`, [COD, H2]);
+    try {
+      const vivo = await PR.codigoVivo(COD); await fila(`update promo_codes set promoter_user_id = $2 where code = $1`, [COD, A2]);
+      ok(vivo?.promotor === H2 && (await PR.codigoVivo(COD)) === null, 'el código de un promotor deja de valer cuando su cuenta se une con otra', vivo);
+      const c = await app.connect(); let n; try { await c.query('begin'); await PR.anotarReferido(c, { ...vivo, promotor: A2 }, `s113-${RUN}`, 'hzl', H1, null); n = (await c.query(`select count(*)::int as n from business_referrals where business_id = $1`, [`s113-${RUN}`])).rows[0].n; } catch (e) { n = e.message; } finally { await c.query('rollback'); c.release(); }
+      ok(n === 0, 'si se unió justo al publicar, no se anota el referido y el negocio se publica igual', n);
+    } finally { await fila(`delete from promo_codes where code = $1`, [COD]); }
+    const INVI = (await fila(`insert into business_members (business_id, kind, display_name, status, phone, invite_code, invited_at, invite_expires_at, role) values ($1, 'staff', 'Prueba', 'invited', $2, $3, now(), now() + interval '1 day', '{"es":"Prueba","en":"Test"}') returning id::text`, [B, telInv, INV])).id;
+    try { const r = await EI.aceptarEquipo(A2, telInv, INV, {}).catch((e) => ({ revienta: e.message })); ok(r.ok === false && /ya no está en uso/.test(r.mensaje.es) && /no longer in use/.test(r.mensaje.en) && (await q1(`select status from business_members where id::text = $1`, [INVI])).status === 'invited', 'aceptar una invitación con una cuenta unida: un texto claro, ES/EN, y la invitación sigue', r); }
+    finally { await fila(`delete from business_members where id::text = $1`, [INVI]); }
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
   finally { await db.end().catch(() => undefined); await Promise.race([app.end(), new Promise((s) => setTimeout(s, 1000))]).catch(() => undefined); }
   console.log(`\n${fallas ? '✗' : '✓'} fusion-impide: ${checks - fallas}/${checks}`);

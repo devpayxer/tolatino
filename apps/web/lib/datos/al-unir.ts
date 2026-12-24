@@ -1,12 +1,16 @@
 import "server-only";
 import type { PoolClient } from "pg";
+import type { Staff } from "../admin";
+import { ponerAcceso } from "../acceso-db";
+import { DINERO, dineroAtras } from "./fusion-dinero";
 
 /* 24 dic (S-113) · Qué IMPIDE unir dos cuentas hasta que se resuelva, en la que se va, en la que queda o en las dos, y qué hacer antes. Lo que cuelga de una persona se decide así:
      pasa      el mapa de datos (fusion = «mover») con CON_LA_OTRA, y LO_VIVO: los dos en fusionar.ts.
      se queda  SE_QUEDA, con su porqué: guardianes/fragmentos/fusion-lleva-lo-pagado.mjs. Una columna nueva sin clasificar no sube.
      impide    IMPIDE, aquí; y el dinero de la que se va, en fusion-dinero.ts (DINERO) y su Mandao en camino (MANDAO_VIVO). No se repiten aquí.
    Se mira al pedirla (acciones-usuarios.ts), se muestra en Colas › Cambios sensibles y se vuelve a mirar al aplicarla (fusionar), con las dos cuentas bloqueadas.
-   A la persona no se le dice el motivo (A_LA_PERSONA). El equipo lee el detalle de lo que su rol puede ver; de lo demás, a quién pedírselo.
+   A la persona no se le dice el motivo (A_LA_PERSONA). El equipo lo lee en los tres sitios por porQueNo: todo a la vez, con el detalle de lo que su rol puede ver; de lo demás, a quién
+   pedírselo; y de una cuenta que no es de sus ciudades, solo que tiene algo por resolver.
    Guardián alUnirCuentas. Prueba: pruebas/e2e/fusion-impide.cjs. */
 export type Bi = { es: string; en: string };
 export const A_LA_PERSONA: Bi = { es: "No se pueden unir ahora; escríbenos.", en: "They can’t be merged right now; write to us." };
@@ -53,8 +57,8 @@ export const IMPIDE: Record<string, Impide> = {
     que: { es: "trabaja en la puerta de un negocio", en: "works the door for a business" },
     hacer: { es: "El negocio la quita de Puerta y, después de unirlas, invita al teléfono de la cuenta que queda.", en: "The business removes them from Door and, after the merge, invites the phone of the account that stays." } },
   negocio: { en: "la que se va", ve: "neg",
-    que: { es: "tiene un negocio, es de su equipo, lo está reclamando o paga su plan", en: "owns a business, is on its team, is claiming one or pays for its plan" },
-    hacer: { es: "Transfiere el negocio (o quítale el acceso en Equipo), decide el reclamo y cambia quién paga el plan.", en: "Transfer the business (or remove their access in Team), decide the claim and change who pays for the plan." } },
+    que: { es: "tiene un negocio, es de su equipo o pidió entrar, lo está reclamando o paga su plan", en: "owns a business, is on its team or asked to join, is claiming one or pays for its plan" },
+    hacer: { es: "Transfiere el negocio (o quítale el acceso en Equipo), contesta la solicitud, decide el reclamo y cambia quién paga el plan.", en: "Transfer the business (or remove their access in Team), answer the request, decide the claim and change who pays for the plan." } },
   beta: { en: "la que se va", ve: "apps",
     que: { es: "prueba una app (beta de las tiendas)", en: "is testing an app (store beta)" },
     hacer: { es: "Quítala en Apps y, después de unirlas, invita a la cuenta que queda.", en: "Remove them in Apps and, after the merge, invite the account that stays." } },
@@ -62,7 +66,7 @@ export const IMPIDE: Record<string, Impide> = {
     que: { es: "es promotora, o trajo un negocio que sigue en proceso", en: "is a promoter, or brought a business that is still in progress" },
     hacer: { es: "Retira su código en Crecimiento; con negocios traídos sin cerrar, espera a que se paguen.", en: "Retire their code in Growth; while referred businesses are still open, wait until they are paid." } },
 };
-export type Motivo = { clave: string; lado: Lado };
+export type Motivo = { clave: string; lado: Lado; dato?: string | null };
 
 /* Lo que impide unirlas, ahora. Quien llama declaró al equipo o al sistema en su transacción (lee tablas con RLS).
    La consulta es fija y una sola (la comprueba sql9u): de cada cuenta de $1, las claves de IMPIDE que tiene ahora. Ante la duda no se unen: sin respuesta cuenta como que sí. */
@@ -72,9 +76,9 @@ export async function motivosParaNoUnir(c: PoolClient, desde: string, hacia: str
     case when coalesce((cuenta_estado(u.status, u.status_until) in ('muted', 'suspended', 'banned') or exists (select 1 from sanctions x where x.target_kind = 'user' and x.target_id = u.id::text and x.lifted_at is null
         and (x.ends_at is null or x.ends_at > now()) and x.kind in ('mute7', 'nopub', 'susp14', 'ban'))), true)
       then 'sancion' end,
-    case when coalesce((repartidor_sancionado(u.id) is not null or exists (select 1 from driver_profiles p where p.user_id = u.id and p.indep_status = 'suspended')), true)
+    case when coalesce((exists (select 1 from unnest(sus_cuentas(u.id)) y (id) where repartidor_sancionado(y.id::uuid) is not null) or exists (select 1 from driver_profiles p where p.user_id::text = any (sus_cuentas(u.id)) and p.indep_status = 'suspended')), true)
       then 'sancionReparto' end,
-    case when coalesce((exists (select 1 from blocked_devices b where b.user_id = u.id and b.lifted_at is null) or alcohol_bloqueado('user', u.id::text)), true)
+    case when coalesce((exists (select 1 from blocked_devices b where b.user_id::text = any (sus_cuentas(u.id)) and b.lifted_at is null) or alcohol_bloqueado('user', u.id::text)), true)
       then 'sancionOtra' end,
     case when coalesce((exists (select 1 from staff_members s where s.user_id = u.id and s.status in ('active', 'paused'))), true)
       then 'equipo' end,
@@ -98,7 +102,7 @@ export async function motivosParaNoUnir(c: PoolClient, desde: string, hacia: str
       then 'reparto' end,
     case when coalesce((exists (select 1 from door_staff p where p.user_id = u.id and p.status in ('active', 'invited'))), true)
       then 'puerta' end,
-    case when coalesce((exists (select 1 from businesses b where b.owner_user_id = u.id and b.status <> 'merged') or exists (select 1 from business_members m join businesses b on b.id = m.business_id where m.user_id = u.id and m.status = 'active' and b.status <> 'merged')
+    case when coalesce((exists (select 1 from businesses b where b.owner_user_id = u.id and b.status <> 'merged') or exists (select 1 from business_members m join businesses b on b.id = m.business_id where m.user_id = u.id and m.status in ('active', 'requested') and b.status <> 'merged')
         or exists (select 1 from claims c where c.user_id = u.id and c.status = 'pending') or exists (select 1 from subscriptions s where s.payer_user_id = u.id and s.status <> 'ended')), true)
       then 'negocio' end,
     case when coalesce((exists (select 1 from beta_testers b where b.user_id = u.id and b.removed_at is null)), true)
@@ -112,17 +116,47 @@ export async function motivosParaNoUnir(c: PoolClient, desde: string, hacia: str
   });
 }
 
-/* Lo que lee el equipo: qué hay, en cuál cuenta y qué hacer; si su rol no ve esa sección, solo en cuál cuenta. */
+/* Lo que fusionar mira aparte de IMPIDE: el estado de cada cuenta, el Mandao vivo y el dinero de la que se va (DINERO, clave «dinero.<k>»). Solo sus textos. */
+const APARTE: Record<string, { ve: string; que: Bi; hacer: Bi }> = {
+  borrando: { ve: "usr", que: { es: "se está borrando (30 días de gracia, por el equipo)", en: "is being deleted (30-day grace period, by the team)" }, hacer: { es: "Restáurala en Usuarios 360° o deja que se borre.", en: "Restore it in Users 360° or let it be deleted." } },
+  pidioBorrar: { ve: "usr", que: { es: "tiene pedido su borrado (sus 30 días)", en: "has asked to be deleted (its 30 days)" }, hacer: { es: "La persona lo cancela entrando con esa cuenta, o deja que se borre.", en: "The person cancels it by signing in with that account, or let it be deleted." } },
+  mandao: { ve: "tx", que: { es: "tiene un Mandao en camino o programado", en: "has a Mandao on its way or scheduled" }, hacer: { es: "Espera a que termine, o que la persona lo cancele.", en: "Wait until it finishes, or the person cancels it." } },
+};
 const SECCION: Record<string, Bi> = { usr: { es: "Usuarios", en: "Users" }, dlv: { es: "Repartidores", en: "Couriers" }, conf: { es: "Confianza y seguridad", en: "Trust and safety" }, tx: { es: "Transacciones", en: "Transactions" },
   evt: { es: "Eventos y boletos", en: "Events and tickets" }, neg: { es: "Negocios", en: "Businesses" }, apps: { es: "Apps", en: "Apps" }, mkt: { es: "Crecimiento", en: "Growth" } };
-export function decirMotivos(m: Motivo[], ve: (seccion: string) => boolean): { que: Bi; hacer: Bi }[] {
-  const vistos = new Set<string>();
-  return m.flatMap(({ clave, lado }) => {
-    const i = IMPIDE[clave]!, puede = ve(i.ve), s = SECCION[i.ve]!;
-    if (!puede) { if (vistos.has(`${lado}:${i.ve}`)) return []; vistos.add(`${lado}:${i.ve}`); }
+export type Dicho = { que: Bi; hacer: Bi };
+/* Lo que lee el equipo: qué hay, en cuál cuenta y qué hacer; si su rol no ve esa sección, solo en cuál cuenta. De una cuenta de otra ciudad (ajena), una línea sin qué ni de qué sección. */
+export function decirMotivos(m: Motivo[], ve: (seccion: string) => boolean, ajena: Record<Lado, boolean> = { desde: false, hacia: false }): Dicho[] {
+  const vistos = new Set<string>(), una = (k: string) => (vistos.has(k) ? false : !!vistos.add(k));
+  return m.flatMap(({ clave, lado, dato }): Dicho[] => {
     const cual = lado === "desde" ? { es: "La cuenta que se va", en: "The account that goes away" } : { es: "La cuenta que queda", en: "The account that stays" };
-    return [puede ? { que: { es: `${cual.es} ${i.que.es}.`, en: `${cual.en} ${i.que.en}.` }, hacer: i.hacer }
-      : { que: { es: `${cual.es} tiene algo por resolver.`, en: `${cual.en} has something to resolve.` }, hacer: { es: `Lo ve quien tiene acceso a ${s.es}: pídeselo.`, en: `Someone with access to ${s.en} can see it: ask them.` } }];
+    const algo = { es: `${cual.es} tiene algo por resolver.`, en: `${cual.en} has something to resolve.` };
+    if (ajena[lado]) return una(`${lado}:ajena`) ? [{ que: algo, hacer: { es: "Es de otra ciudad: pídeselo a un Admin.", en: "It belongs to another city: ask an Admin." } }] : [];
+    const plata = DINERO.find((f) => `dinero.${f.k}` === clave), i = IMPIDE[clave] ?? APARTE[clave], sec = plata?.ve ?? i?.ve ?? "usr", s = SECCION[sec]!;
+    if (!ve(sec) || (!plata && !i)) return una(`${lado}:${sec}`) ? [{ que: algo, hacer: { es: `Lo ve quien tiene acceso a ${s.es}: pídeselo.`, en: `Someone with access to ${s.en} can see it: ask them.` } }] : [];
+    if (plata) return [{ que: { es: `${cual.es} · ${plata.t.es}`, en: `${cual.en} · ${plata.t.en}` }, hacer: { es: "", en: "" } }];
+    const d = dato ? ` («${dato}»)` : "";
+    return [{ que: { es: `${cual.es} ${i!.que.es}${d}.`, en: `${cual.en} ${i!.que.en}${d}.` }, hacer: i!.hacer }];
   });
 }
-export const enUnaLinea = (d: { que: Bi; hacer: Bi }[]): Bi => ({ es: `No se pueden unir todavía. ${d.map((x) => `${x.que.es} ${x.hacer.es}`).join(" ")}`, en: `They can’t be merged yet. ${d.map((x) => `${x.que.en} ${x.hacer.en}`).join(" ")}` });
+export const unaLinea = (x: Dicho): Bi => ({ es: `${x.que.es} ${x.hacer.es}`.trim(), en: `${x.que.en} ${x.hacer.en}`.trim() });
+export const enUnaLinea = (d: Dicho[]): Bi => ({ es: `No se pueden unir todavía. ${d.map((x) => unaLinea(x).es).join(" ")}`, en: `They can’t be merged yet. ${d.map((x) => unaLinea(x).en).join(" ")}` });
+
+/* LA mirada del equipo, una sola para pedirla, para la hoja de Colas y para cuando fusionar dice que no: todo lo que falta, a la vez. */
+export async function porQueNo(c: PoolClient, s: Pick<Staff, "id" | "puede" | "cities">, desde: string, hacia: string): Promise<Dicho[]> {
+  await ponerAcceso(c, { equipo: s.id });
+  const E = (await c.query<{ id: string; ciudad: string | null; borrando: boolean; pidio: boolean; neg: string | null }>(
+    `select u.id::text, u.home_city_id as ciudad, u.status = 'deleted_pending' as borrando, u.delete_at is not null and u.status <> 'deleted_pending' as pidio,
+            coalesce((select b.name from businesses b where b.owner_user_id = u.id and b.status <> 'merged' order by b.id limit 1),
+                     (select b.name from business_members m join businesses b on b.id = m.business_id where m.user_id = u.id and m.status in ('active', 'requested') and b.status <> 'merged' order by b.id limit 1)) as neg
+       from users u where u.id = any ($1::uuid[])`, [[desde, hacia]])).rows;
+  const de = (l: Lado) => E.find((x) => x.id === (l === "desde" ? desde : hacia)), L = ["desde", "hacia"] as const;
+  const ajena = (l: Lado) => { const x = de(l)?.ciudad; return s.cities.length > 0 && !(x && s.cities.includes(x)); };
+  const m: Motivo[] = [
+    ...L.flatMap((lado) => [...(de(lado)?.borrando ? [{ clave: "borrando", lado }] : []), ...(de(lado)?.pidio ? [{ clave: "pidioBorrar", lado }] : [])]),
+    ...(await motivosParaNoUnir(c, desde, hacia)).map((x) => (x.clave === "negocio" ? { ...x, dato: de(x.lado)?.neg } : x)),
+    ...((await (await import("./fusionar")).mandaoVivo(c, desde)) ? [{ clave: "mandao", lado: "desde" as const }] : []),
+    ...(await dineroAtras(c, desde)).map((f) => ({ clave: `dinero.${f.k}`, lado: "desde" as const })),
+  ];
+  return decirMotivos(m, (x) => s.puede(x, "ver"), { desde: ajena("desde"), hacia: ajena("hacia") });
+}

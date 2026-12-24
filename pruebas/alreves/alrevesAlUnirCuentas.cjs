@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'alUnirCuentas', U = 'apps/web/lib/datos/al-unir.ts', F = 'apps/web/lib/datos/fusionar.ts', M = 'packages/db/migrations/0714_al_unir_cuentas.sql';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
-  [U, 'repartidor_sancionado(u.id) is not null or ', '', 'IMPIDE.sancionReparto: ya no mira'],
+  [U, 'from unnest(sus_cuentas(u.id)) y (id) where', 'from unnest(array[u.id]) y (id) where', 'IMPIDE.sancionReparto: ya no mira'],
   [U, 'sancionReparto: { en: "las dos"', 'sancionReparto: { en: "la que se va"', 'IMPIDE.sancionReparto: se mira en las dos'],
   [U, 'cobro: { en: "las dos"', 'cobro: { en: "la que se va"', 'IMPIDE.cobro: se mira en las dos'],
   [U, 's.status in (\'active\', \'paused\')', 's.status = \'active\'', 'IMPIDE.equipo: ya no mira'],
@@ -20,9 +20,16 @@ const casos = [
   [F, '  if (motivos.length) return { ok: false', '  if (motivos.length > 99) return { ok: false', 'fusionar: candado de las dos personas'],
   [F, 'order by u.id for update of u', 'for update of u', 'siempre en el mismo orden'],
   ['apps/web/app/admin/acciones-usuarios.ts', '    if (mot.length) {', '    if (mot.length > 99) {', 'al pedir la unión se mira'],
-  ['apps/web/app/admin/acciones-colas.ts', 'AU.decirMotivos(f.motivos, (x) => s.puede(x, "ver"))', 'AU.decirMotivos(f.motivos, () => true)', 'la respuesta al equipo da el detalle'],
-  ['apps/web/lib/admin-colas.ts', 'frena: [...impide, ', 'frena: [', 'quien abre el caso lee qué impide unirlas'],
+  ['apps/web/app/admin/acciones-colas.ts', 'if (!falta.length) return E2(f.msg', 'if (falta.length) return E2(f.msg', 'la respuesta al equipo da el detalle'],
+  ['apps/web/lib/admin-colas.ts', ', sc.hacia_id!)), frena }', ', sc.hacia_id!)), frena: [] }', 'quien abre el caso lee qué impide unirlas'],
   ['apps/web/app/admin/ColasFusion.tsx', '«No se pueden unir ahora; escríbenos»', '«Tiene una sanción»', 'la hoja le dice al equipo qué contestar'],
+  [U, 'b.user_id::text = any (sus_cuentas(u.id)) and b.lifted_at', 'b.user_id = u.id and b.lifted_at', 'IMPIDE.sancionOtra: ya no mira'],
+  [U, "m.status in ('active', 'requested') and b.status <> 'merged')\n", "m.status = 'active' and b.status <> 'merged')\n", 'IMPIDE.negocio: ya no mira'],
+  [U, '    if (ajena[lado]) return', '    if (ajena[lado] && false) return', 'decirMotivos: de una cuenta de otra ciudad nada'],
+  [U, 'hacia: ajena("hacia") });', 'hacia: false });', 'porQueNo mira todo lo que mira fusionar'],
+  [U, '.mandaoVivo(c, desde)', '.mandaoVivo(c, hacia)', 'porQueNo mira todo lo que mira fusionar'],
+  ['apps/web/app/admin/acciones-usuarios.ts', 'order by id for update`, [otra', 'for update`, [otra', 'se bloquean las dos cuentas por id'],
+  ['apps/web/app/admin/acciones-usuarios.ts', 'if (r) { await opc.negada?.(s, m); return no(r); }', 'if (r) return no(r);', 'toda negativa al pedir la unión queda en la auditoría'],
   [M, ' for key share) = ', ') = ', 'cuenta_unida_no_recibe espera'],
   [M, '[\'driver_sanctions\', \'user_id\', \'\'], ', '', 'driver_sanctions: una cuenta unida no recibe'],
   [M, '[\'door_staff\', \'user_id\'', '[\'door_sessions\', \'user_id\'', 'door_staff: una cuenta unida no recibe'],

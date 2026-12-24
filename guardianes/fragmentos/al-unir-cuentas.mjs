@@ -11,8 +11,8 @@ const DOS = "las dos", VA = "la que se va", QUEDA = "la que queda";
 /* clave: [en cuáles, qué sección ve el detalle, lo que mira como mínimo] */
 const PISO = {
   sancion: [DOS, "usr", ["cuenta_estado(u.status, u.status_until) in ('muted', 'suspended', 'banned')", "from sanctions x", "'mute7', 'nopub', 'susp14', 'ban'"]],
-  sancionReparto: [DOS, "dlv", ["repartidor_sancionado(u.id) is not null", "p.indep_status = 'suspended'"]],
-  sancionOtra: [DOS, "conf", ["from blocked_devices b where b.user_id = u.id and b.lifted_at is null", "alcohol_bloqueado('user', u.id::text)"]],
+  sancionReparto: [DOS, "dlv", ["from unnest(sus_cuentas(u.id)) y (id) where repartidor_sancionado(y.id::uuid) is not null", "p.user_id::text = any (sus_cuentas(u.id)) and p.indep_status = 'suspended'"]],
+  sancionOtra: [DOS, "conf", ["from blocked_devices b where b.user_id::text = any (sus_cuentas(u.id)) and b.lifted_at is null", "alcohol_bloqueado('user', u.id::text)"]],
   equipo: [DOS, "usr", ["from staff_members s where s.user_id = u.id and s.status in ('active', 'paused')"]],
   casa: [DOS, "usr", ["u.kind <> 'person'", "from review_accounts r where r.user_id = u.id and r.active"]],
   papeles: [DOS, "dlv", ["p.indep_status in ('applying', 'review', 'active', 'paused')", "from driver_documents d where d.user_id = u.id and d.purged_at is null", "from driver_background_checks b", "from driver_alcohol_certs a"]],
@@ -22,7 +22,7 @@ const PISO = {
   viaje: [DOS, "dlv", ["join operations o on o.driver_id = r.id", "join trip_runs t on t.driver_id = r.id"]],
   reparto: [VA, "dlv", ["r.status in ('active', 'invited')"]],
   puerta: [VA, "evt", ["from door_staff p where p.user_id = u.id and p.status in ('active', 'invited')"]],
-  negocio: [VA, "neg", ["b.owner_user_id = u.id", "from business_members m", "from claims c where c.user_id = u.id and c.status = 'pending'", "from subscriptions s where s.payer_user_id = u.id and s.status <> 'ended'"]],
+  negocio: [VA, "neg", ["b.owner_user_id = u.id", "from business_members m join businesses b on b.id = m.business_id where m.user_id = u.id and m.status in ('active', 'requested')", "from claims c where c.user_id = u.id and c.status = 'pending'", "from subscriptions s where s.payer_user_id = u.id and s.status <> 'ended'"]],
   beta: [VA, "apps", ["from beta_testers b where b.user_id = u.id and b.removed_at is null"]],
   promotor: [VA, "mkt", ["k.promoter_user_id = u.id and k.retired_at is null", "r.status = 'traido'"]],
 };
@@ -53,12 +53,20 @@ export function alUnirCuentas({ existsSync, falla, readdirSync, readFileSync, si
   if (pasos.some((x, n) => x < 0 || (n && x < pasos[n - 1]))) falla(G, F, 0, "fusionar: candado de las dos personas, lo vivo, las dos filas, lo que impide y solo después mover");
   if (!/order by u\.id for update of u/.test(t)) falla(G, F, 0, "fusionar bloquea las dos cuentas siempre en el mismo orden");
   const p0 = sinComent(P), p = p0.slice(p0.indexOf("export async function pedirFusion("), p0.indexOf("insert into queue_items", p0.indexOf("export async function pedirFusion(")));
-  const m = p.indexOf("await AU.motivosParaNoUnir(c, u.id, h.id)"), b = p.indexOf("select 1 from users where id = $1::uuid for update");
-  if (b < 0 || m < b || p.indexOf("if (mot.length)") < m || p.indexOf("insert into sensitive_changes") < p.indexOf("if (mot.length)")) falla(G, P, 0, "al pedir la unión se mira lo que la impide, con la otra cuenta bloqueada y antes de mandarla a la cola");
+  const m = p.indexOf("await AU.porQueNo(c, s, u.id, h.id)"), todo = p0.slice(p0.indexOf("export async function pedirFusion("), p0.indexOf("\n}\n", p0.indexOf("export async function pedirFusion(")));
+  if (!/antes: async \(c\) => \{[\s\S]*?select id from users where id = any \(\$1::uuid\[\]\) order by id for update`, \[otra \? \[id, otra\] : \[id\]\]\)/.test(todo) || !/await opc\.antes\?\.\(c\);\s*const u = await persona\(c, s, id\)/.test(p0) || !p.includes("if (h.id !== otra)")) falla(G, P, 0, "al pedir la unión se bloquean las dos cuentas por id, en el mismo orden que al aplicarla, antes de leerlas");
+  if (!/if \(r\) \{ await opc\.negada\?\.\(s, m\); return no\(r\); \}/.test(p0) || !/negada: async \(s, m\)[\s\S]*?action: "usuario\.fusion\.negada"/.test(todo)) falla(G, P, 0, "toda negativa al pedir la unión queda en la auditoría");
+  if (m < 0 || p.indexOf("if (mot.length)") < m || p.indexOf("insert into sensitive_changes") < p.indexOf("if (mot.length)")) falla(G, P, 0, "al pedir la unión se mira lo que la impide, con la otra cuenta bloqueada y antes de mandarla a la cola");
   // (3)
-  const a = sinComent(A);
-  if (!/AU\.decirMotivos\(await AU\.motivosParaNoUnir\(c, sc\.target_id, sc\.hacia_id!\), \(z\) => s\.puede\(z, "ver"\)\)/.test(a) || !/frena: \[\.\.\.impide,/.test(a)) falla(G, A, 0, "quien abre el caso lee qué impide unirlas, según lo que su rol ve");
-  for (const [arch, x] of [[C, "f.motivos"], [P, "mot"]]) if (!sinComent(arch).includes(`AU.enUnaLinea(AU.decirMotivos(${x}, (x) => s.puede(x, "ver")))`)) falla(G, arch, 0, "la respuesta al equipo da el detalle solo de lo que su rol ve");
+  // porQueNo es la única mirada del equipo: lo de IMPIDE, el Mandao vivo y el dinero, con la sección de cada cosa y sin detalle de una cuenta de otra ciudad.
+  const q = u.slice(u.indexOf("export async function porQueNo("));
+  for (const x of ["await motivosParaNoUnir(c, desde, hacia)", ".mandaoVivo(c, desde)", "await dineroAtras(c, desde)", "decirMotivos(m, (x) => s.puede(x, \"ver\"), { desde: ajena(\"desde\"), hacia: ajena(\"hacia\") })", "s.cities.length > 0 && !(x && s.cities.includes(x))"])
+    if (!q.includes(x)) falla(G, U, 0, `porQueNo mira todo lo que mira fusionar, según el rol y las ciudades de quien pregunta: falta «${x}»`);
+  const dm = u.slice(u.indexOf("export function decirMotivos("), u.indexOf("export const unaLinea"));
+  if (dm.indexOf("if (ajena[lado]) return") < 0 || dm.indexOf("if (ajena[lado]) return") > dm.indexOf("const plata =") || !/sec = plata\?\.ve \?\? i\?\.ve \?\? "usr"/.test(dm) || !/if \(!ve\(sec\) \|\| /.test(dm)) falla(G, U, 0, "decirMotivos: de una cuenta de otra ciudad nada, y de una sección que el rol no ve, solo a quién pedírselo");
+  const a = sinComent(A), cd = sinComent(C);
+  if (!/frena = \(await AU\.porQueNo\(c, s, sc\.target_id, sc\.hacia_id!\)\)\.map\(AU\.unaLinea\)/.test(a) || !/resumenFusion\(c, sc\.target_id, sc\.hacia_id!\)\), frena \}/.test(a)) falla(G, A, 0, "quien abre el caso lee qué impide unirlas, según lo que su rol ve");
+  if (!/falta = await AU\.porQueNo\(c, s, sc\.target_id, p\.into\);\s*if \(!falta\.length\) return E2\(f\.msg, f\.en \?\? f\.msg\);\s*const d = AU\.enUnaLinea\(falta\)/.test(cd)) falla(G, C, 0, "la respuesta al equipo da el detalle solo de lo que su rol ve");
   const dice = ["No se pueden unir ahora; escríbenos", "They can’t be merged right now; write to us"], h = readFileSync(H, "utf8");
   if (!u.includes(`A_LA_PERSONA: Bi = { es: "${dice[0]}.", en: "${dice[1]}." }`)) falla(G, U, 0, "a la persona no se le dice el motivo: A_LA_PERSONA");
   if (!dice.every((x) => h.includes(x))) falla(G, H, 0, "la hoja le dice al equipo qué contestar a la persona, sin el motivo");

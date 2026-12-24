@@ -27,6 +27,9 @@ const shot = (p, nom) => p.screenshot({ path: OUT + `fusd-${nom}.png`, fullPage:
     values (${id}, ${id}, 'leg', 'hzl', ${quien === 'paga' ? `'${U}', '${ADMID}'` : `'${ADMID}', '${U}'`}, 900, 700, 200, 'leg-${id}', 'fusd-${RUN}-${id}', '${st}', 1, 'pi_fusd_${RUN}_${id}', now())`;
   const gw = (id, de, st) => `insert into gateway_refunds (id, review_id, subject_kind, subject_id, medio, plataforma, stripe_id, amount_cents, idem_key, status, city_id) overriding system value values (${id}, 1, '${de}', ${id}, 'refund', true, 'pi_fusd_${RUN}_${id}', 900, 'fusd-${RUN}-g${id}', '${st}', 'hzl')`;
   const cobroSolo = (id) => `insert into offsession_charges (id, kind, ref_id, purpose, business_id, city_id, payer_user_id, amount_cents, pm, idem_key, status) overriding system value values (${id}, 'renta', '1', 'prueba', '${NEG}', 'hzl', '${U}', 900, 'pm_fusd', 'fusd-${RUN}-o${id}', 'done')`;
+  const patDev = (id, st) => `insert into sponsorship_payments (id, kind, ref_id, business_id, city_id, payer_user_id, amount_cents, pi, idem_key, reason) overriding system value values (${id}, 'negocio', ${id}, '${NEG}', 'hzl', '${U}', 900, 'pi_fusd_${RUN}_${id}', 'fusd-${RUN}-sp${id}', 'compra');
+    insert into sponsorship_refunds (id, kind, ref_id, payment_id, business_id, city_id, pi, amount_cents, idem_key, status) overriding system value values (${id}, 'negocio', ${id}, ${id}, '${NEG}', 'hzl', 'pi_fusd_${RUN}_${id}', 300, 'fusd-${RUN}-sr${id}', '${st}')`;
+  const quitaPat = (id) => `delete from money_alerts where subject_id = 'sponsorship_refunds:${id}'; delete from sponsorship_refunds where id = ${id}; delete from sponsorship_payments where id = ${id}`;
   const C = [
     ['Saldo de repartidor sin pagar', `insert into driver_balances (user_id, city_id, balance_cents) values ('${U}', 'hzl', 2500)`, `delete from driver_balances where user_id = '${U}'`],
     ['Saldo de repartidor sin pagar', cobro(NUM, 'captured', 'reparte'), `delete from leg_charges where id = ${NUM}`],
@@ -43,6 +46,12 @@ const shot = (p, nom) => p.screenshot({ path: OUT + `fusd-${nom}.png`, fullPage:
     ['Una devolución sin terminar', `${gw(NUM + 3, 'offsession_charges', 'failed')}; ${cobroSolo(NUM + 3)}; insert into money_alerts (kind, subject_id) values ('extra_refund_stuck', '${NUM + 3}')`, `delete from money_alerts where subject_id = '${NUM + 3}'; delete from gateway_refunds where id = ${NUM + 3}; delete from offsession_charges where id = ${NUM + 3}`],
     ['Una devolución sin terminar', `${gw(NUM + 4, 'subscription_charges', 'pending')}; insert into subscription_charges (id, business_id, period_start, cycle, amount_cents, pm, payer_user_id, idem_key, status) overriding system value values (${NUM + 4}, '${NEG}', now(), 'month', 900, 'pm_fusd', '${U}', 'fusd-${RUN}-sc', 'done')`, `delete from gateway_refunds where id = ${NUM + 4}; delete from subscription_charges where id = ${NUM + 4}`],
     ['Una devolución sin terminar', `insert into payments (id, operation_id, user_id, business_id, amount_cents, status, seq) overriding system value values (${NUM + 5}, ${OP}, '${U}', '${NEG}', 1500, 'captured', 498); insert into support_refunds (id, case_id, payment_id, idem_key, amount_cents, staff_id, staff_role, cap_cents, status) overriding system value values (${NUM + 5}, 1, ${NUM + 5}, 'tk-' || gen_random_uuid(), 500, '${ADMID}', 'admin', 5000, 'pending')`, `delete from support_refunds where id = ${NUM + 5}; delete from payments where id = ${NUM + 5}`],
+    // 24 dic (S-113) · Un patrocinio por quien lo paga, sea o no del equipo del negocio: el que se renueva con su tarjeta, su cobro en camino y lo que se le devuelve.
+    ['Un patrocinio que se renueva con su tarjeta', `insert into sponsorships (id, business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, auto_renew) overriding system value values (${NUM + 6}, '${NEG}', (select id from categories order by id limit 1), 'hzl', now(), now() + interval '20 days', 'month', 'activo', 900, '${U}', 'pm_fusd', true)`, `delete from sponsorships where id = ${NUM + 6}`],
+    ['Un patrocinio que se renueva con su tarjeta', `insert into event_sponsorships (id, event_id, business_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, auto_renew) overriding system value values (${NUM + 7}, (select id from events order by id limit 1), '${NEG}', 'hzl', now() + interval '2 days', now() + interval '9 days', 'week', 'reservado', 900, '${U}', 'pm_fusd', true)`, `delete from event_sponsorships where id = ${NUM + 7}`],
+    ['Un cobro de una renta, de un plan o de un patrocinio en camino', cobroSolo(NUM + 8).replace("'renta'", "'patrocinio_negocio'").replace("'done'", "'pending'"), `delete from offsession_charges where id = ${NUM + 8}`],
+    ['Una devolución sin terminar', patDev(NUM + 9, 'pending'), quitaPat(NUM + 9)],
+    ['Una devolución sin terminar', `${patDev(NUM + 10, 'failed')}; insert into money_alerts (kind, subject_id) values ('refund_stuck', 'sponsorship_refunds:${NUM + 10}')`, quitaPat(NUM + 10)],
   ];
   const limpiar = () => { for (const [, , q] of C) try { sinDisp(q); } catch (e) { console.log('  (limpiar)', String(e.stderr ?? e).slice(0, 160)); } };
   const b = await chromium.launch();
@@ -65,7 +74,7 @@ const shot = (p, nom) => p.screenshot({ path: OUT + `fusd-${nom}.png`, fullPage:
     for (const [, pone] of C) sinDisp(pone);
     const aplicar = async (p) => { await p.goto(URLC); await t(p, 'Aplicar cambio').click(); await p.locator('textarea').last().fill(`Prueba ${TAG}`); await t(p, 'Aplicar').click(); };
     await pt.goto(URLC); await contiene(pt, 'Un reclamo abierto'); await shot(pt, 'falta-390'); await pe.goto(URLC); await contiene(pe, 'Un reclamo abierto'); await shot(pe, 'falta-1360');
-    await aplicar(pe); ok(await contiene(pe, 'Antes de fusionar falta resolver esto en la cuenta que se va'), 'lo dice al aplicar');
+    await aplicar(pe); ok(await contiene(pe, 'No se pueden unir todavía.') && (await texto(pe)).includes('Saldo de repartidor sin pagar'), 'lo dice al aplicar');
     ok(sql(`select status from users where id = '${U}'`) === 'active' && sql(`select count(*) from account_merges where from_user_id = '${U}'`) === '0', 'la cuenta sigue activa y no hay fusión');
     limpiar();
 

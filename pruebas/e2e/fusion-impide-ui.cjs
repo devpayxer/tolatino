@@ -30,6 +30,10 @@ const PUERTA = 'La cuenta que se va trabaja en la puerta de un negocio.', REPART
     sql(`update door_staff set status = 'active', user_id = '${U}', accepted_at = now(), invite_code = null where phone_hash = md5('${RUN}') || md5('${RUN}b')`);
     sql(`insert into driver_sanctions (user_id, city_id, kind, until, reason, by_user) values ('${H}', 'hzl', 'suspension', now() + interval '7 days', 'Prueba', '${ADMID}')`);
 
+    console.log('0 · Al pedirla ya lo dice, y la negativa queda en la auditoría');
+    await pe.goto(B + `/admin/usuarios/${U}?tab=privacidad`); await t(pe, 'Fusionar con otra cuenta').click(); await pe.locator('input[aria-label^="TELÉFONO DE LA OTRA CUENTA"]').fill(Q); await pe.locator('textarea').last().fill(`Prueba ${RUN}`); await t(pe, 'Enviar a la cola').click();
+    ok(await contiene(pe, 'Ya hay un pedido de fusión en la cola.') && await espera(async () => sql(`select count(*) from audit_entries where action = 'usuario.fusion.negada' and target_id = '${U}' and after->>'hacia' = '${H}'`) === '1'), 'con un pedido en la cola no entra otro, y queda quién lo pidió');
+
     console.log('1 · La hoja dice en cuál cuenta, qué hay y qué hacer');
     await pt.goto(B + '/admin/colas?cola=cambio'); await pt.locator(`text=/Fusionar cuentas · ${NOM}/`).first().click(); await pt.waitForURL(/caso=/); const URLC = pt.url();
     for (const [p, nom] of [[pt, '390'], [pe, '1360']]) {

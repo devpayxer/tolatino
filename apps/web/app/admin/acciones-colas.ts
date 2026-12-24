@@ -696,7 +696,7 @@ export async function decidirReclamo(id: string, aprobar: boolean, motivo: strin
     await cerrar(c, q, s, aprobar ? "aprobar" : "rechazar", m);
     await auditar(c, { actor: s.id, action: aprobar ? "reclamo.aprobar" : "reclamo.rechazar", targetKind: "claim", targetId: cl.id, city: q.city_id, before: { estado: "en revisión" }, after: { estado: aprobar ? "aprobado" : "no aprobado" }, reason: m });
     return "ok";
-  }));
+  })).catch(async (e) => { const { CUENTA_UNIDA, esCuentaUnida } = await import("@/lib/cuenta-unida"); if (!esCuentaUnida(e)) throw e; return E2(CUENTA_UNIDA.equipo.es, CUENTA_UNIDA.equipo.en); });
   if (r !== "ok") return no(r);
   listo();
   if (cambiado) await despuesDeCambiarDueno(cambiado, avisosNeg);
@@ -770,8 +770,9 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
       const { fusionar } = await import("@/lib/datos/fusionar");
       const f = await fusionar(c, { desde: sc.target_id, hacia: p.into, pidio: sc.requested_by, aprobo: s.id, motivo: `${p.reason} · ${m}`, cambio: sc.id });
       if (!f.ok) {
-        if (!f.motivos) return f.msg;
-        const AU = await import("@/lib/datos/al-unir"), d = AU.enUnaLinea(AU.decirMotivos(f.motivos, (x) => s.puede(x, "ver"))); // S-113 · el detalle, según lo que su rol ve
+        const AU = await import("@/lib/datos/al-unir"), falta = await AU.porQueNo(c, s, sc.target_id, p.into); // S-113 · la misma mirada de la hoja, según su rol y sus ciudades
+        if (!falta.length) return E2(f.msg, f.en ?? f.msg);
+        const d = AU.enUnaLinea(falta);
         return E2(d.es, d.en);
       }
       await auditar(c, { actor: s.id, action: "usuario.fusionar", targetKind: "user", targetId: sc.target_id, city: q.city_id, before: { estado: "activa" },
@@ -798,7 +799,7 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
     await cerrar(c, q, s, aprobar ? "aplicar" : "rechazar", m);
     await auditar(c, { actor: s.id, action: aprobar ? "cambio.aplicar" : "cambio.rechazar", targetKind: "sensitive_change", targetId: sc.id, city: q.city_id, before: { estado: "pendiente" }, after: { estado: aprobar ? "aplicado" : "rechazado" }, reason: m });
     return sc.type === "mergeUser" ? "ok-fusion" : ["mergeBiz", "changeCategory", "transferOwner"].includes(sc.type) ? "ok-negocio" : "ok";
-  }));
+  })).catch(async (e) => { const { CUENTA_UNIDA, esCuentaUnida } = await import("@/lib/cuenta-unida"); if (!esCuentaUnida(e)) throw e; return E2(CUENTA_UNIDA.equipo.es, CUENTA_UNIDA.equipo.en); });
   if (r !== "ok" && r !== "ok-fusion" && r !== "ok-negocio") return no(r);
   listo();
   revalidatePath("/admin/usuarios");

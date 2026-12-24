@@ -59,8 +59,6 @@ const LLAMAR = {
      palabras de otra cosa, y ni se atan ni se cuentan.
    « x2»: cuántas veces aparece en el archivo (una si no se dice). Una copia más, o una menos, es un fallo. */
 const LEGITIMAS = [
-  ["no son formas de un servicio: son las dos clases de cobro fuera de sesión (offsession_charges.kind) que frenan una fusión de cuentas", {
-    "apps/web/lib/datos/fusion-dinero.ts": ["sql:plan renta"] }],
   ["rótulos propios de la pantalla (lo que el dueño o el cliente lee de cada forma, con su explicación): al sumar una forma se suma aquí", {
     "apps/web/app/panel/Oficios.tsx": ["#formas=auto+hogar x2"], "apps/web/app/panel/Servicios.tsx": ["#KF=fiesta", "#KT=trans", "#KN=noche", "#KE=edu+ninos+deporte x3", "#KL=salud+pro x2"], "apps/web/lib/inscripciones-comun.ts": ["#FORMA=edu+ninos+deporte"],
     "apps/web/app/(app)/n/[id]/Pro.tsx": ["#meta=pro"], "apps/web/app/(app)/n/[id]/Salud.tsx": ["#meta=salud"], "apps/web/app/admin/Transacciones.tsx": ["obj:asiento priv caja cotiza=trans"],

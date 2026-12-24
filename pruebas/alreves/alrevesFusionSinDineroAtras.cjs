@@ -23,12 +23,17 @@ const casos = [
   [D, /join disputes d on/g, 'join users d on', 'DINERO.reclamo: ya no mira disputes'],
   [D, 'en: "A driver payout on its way to the bank: wait until it arrives."', 'en: ""', 'DINERO.pago: falta decir qué hacer'],
   [F, '  if (falta.length) return { ok: false', '  if (falta.length > 99) return { ok: false', 'fusionar mira el dinero con las cuentas bloqueadas'],
-  [F, '...(await dineroAtras(c, desde))]', ']', 'la hoja de la fusión dice lo mismo'],
+  ['apps/web/lib/datos/al-unir.ts', '...(await dineroAtras(c, desde))', '...(await dineroAtras(c, hacia))', 'la hoja de la fusión dice lo mismo'],
   ['apps/web/app/admin/ColasFusion.tsx', 'r.frena.map(', '[].map(', 'la hoja enseña cada cosa que falta'],
   [D, "where u.status = 'merged' and", 'where', 'la lista de Colas usa la misma lista'],
   [D, 'if (!s.puede("usr", "ver")) return { L: [], hay: 0 };', '', 'la lista de Colas es para quien ve cuentas'],
   ['apps/web/app/admin/Colas.tsx', '<FusionesConDinero ', '<Nada ', 'Colas enseña las cuentas ya fusionadas'],
-  [GU, 'driver_terms: NEG,', '', 'driver_terms: guarda montos de una persona'],
+  [D, 'from sponsorships s where', 'from users s where', 'DINERO.patrocinio: ya no mira sponsorships'],
+  [D, 'from event_sponsorships s where s.payer_user_id = u.id', 'from event_sponsorships s where s.ended_by = u.id', 'event_sponsorships que se renueva con su tarjeta'],
+  [D, "'patrocinio_negocio', 'patrocinio_evento'", "'patrocinio_negocio'", 'el cobro de un patrocinio en camino'],
+  [D, 'from sponsorship_refunds z join', 'from users z join', 'DINERO.devolucion: ya no mira sponsorship_refunds'],
+  [D, 's.puede(f.ve, "ver")', 'true', 'la lista de Colas da el detalle del dinero solo'],
+  [GU, 'driver_terms: ANOTA,', '', 'driver_terms: guarda montos de una persona'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

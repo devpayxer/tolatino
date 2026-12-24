@@ -368,11 +368,9 @@ export async function caso(s: Staff, id: string) {
         { id: sc.hacia_id, queda: true, nombre: sc.hacia, tel: tel(h_tel, h_ciudad_id), ciudad: h_ciudad, alta: h_creado, tz: h_tz, ve: ve(h_ciudad_id) }],
       // Ya decidida, no hay nada que contar: lo que pasó queda en Privacidad de las dos.
       resumen: sc.status === "pending" ? await txAcceso({ equipo: s.id }, async (c) => {
-        // S-113 · Primero lo que impide unirlas (al-unir.ts), en cuál de las dos y qué hacer: el detalle, a quien su rol ve esa sección. Al aplicar se vuelve a mirar.
-        const AU = await import("./datos/al-unir"), impide = AU.decirMotivos(await AU.motivosParaNoUnir(c, sc.target_id, sc.hacia_id!), (z) => s.puede(z, "ver")).map(({ que, hacer }) => ({ es: `${que.es} ${hacer.es}`, en: `${que.en} ${hacer.en}` }));
-        const x = await (await import("./datos/fusionar")).resumenFusion(c, sc.target_id, sc.hacia_id!);
-        // Qué dinero o reclamo tiene se dice a quien puede ver cuentas; a los demás, solo que falta algo.
-        return { ...x, frena: [...impide, ...(s.puede("usr", "ver") || !x.frena.length ? x.frena : [{ es: "Esta cuenta tiene algo por resolver: lo ve quien tiene permiso de Usuarios.", en: "This account has something to resolve: whoever has the Users permission can see it." }])] }; }) : null,
+        // S-113 · Todo lo que impide unirlas (al-unir.ts › porQueNo), en cuál de las dos y qué hacer, según lo que su rol y sus ciudades ven. Al aplicar se vuelve a mirar.
+        const AU = await import("./datos/al-unir"), frena = (await AU.porQueNo(c, s, sc.target_id, sc.hacia_id!)).map(AU.unaLinea);
+        return { ...(await (await import("./datos/fusionar")).resumenFusion(c, sc.target_id, sc.hacia_id!)), frena }; }) : null,
     } : null;
     return { ...base, negocio: null, cambio: { ...r, phone: tel(sc.phone, ciudad_id), fusion, mio: sc.requested_by === s.id, retira: q.status === "open" && sc.status === "pending" && sc.mia && s.puede("usr", "editar"), suya: await esSuPersona(db(), s.id, sc.target_id, sc.hacia_id) } };
   }
