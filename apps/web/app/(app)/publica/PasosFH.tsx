@@ -15,6 +15,7 @@ import { K } from "./PasosBC";
 import { tec } from "@/lib/tec";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
+import { hoyEn } from "@/lib/fecha-local";
 type N = "Icon" | "Button" | "Chip" | "Tag" | "BusinessPreview";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, Tag, BusinessPreview } = UI as unknown as Record<N, ComponentType<any>>;
@@ -24,8 +25,8 @@ export type Publicado = { id: string; nombre: string; minutos: number; hasta: st
 /* URL pública de una foto subida (nginx /medios → el bucket). */
 export const foto = (id: string, _h?: number) => (/^[0-9a-f-]{36}$/.test(id) ? `/medios/n/${id}.jpg` : id);
 const MES = [["ene", "Jan"], ["feb", "Feb"], ["mar", "Mar"], ["abr", "Apr"], ["may", "May"], ["jun", "Jun"], ["jul", "Jul"], ["ago", "Aug"], ["sep", "Sep"], ["oct", "Oct"], ["nov", "Nov"], ["dic", "Dec"]];
-export function fechasPrueba(len: number, es: boolean) {
-  const f = (ms: number) => { const d = new Date(ms); return es ? `${d.getDate()} ${MES[d.getMonth()]![0]}` : `${MES[d.getMonth()]![1]} ${d.getDate()}`; };
+export function fechasPrueba(len: number, es: boolean, tz: string) {
+  const f = (ms: number) => { const [, m, d] = hoyEn(tz, new Date(ms)).split("-").map(Number); return es ? `${d} ${MES[m! - 1]![0]}` : `${MES[m! - 1]![1]} ${d}`; };
   const t0 = Date.now();
   return { fin: f(t0 + len * 864e5), aviso: f(t0 + (len - 5) * 864e5) };
 }
@@ -37,7 +38,7 @@ function proRows(d: Borrador, es: boolean) {
   const LIM = limites(), FI = LIM.items, FP = LIM.fotos, dv = derive(d), o = own(d), k = d.cat ? X.cat(d.cat) : null, out: { icon: string; t: string; f: string }[] = [];
   out.push(n > FI ? { icon: "grid", t: E2(`Tus ${n} ${iw} en tu página`, `Your ${n} ${iw} on your page`), f: E2(`FREE MUESTRA ${FI}`, `FREE SHOWS ${FI}`) } : { icon: "grid", t: E2(`Tus ${iw}, con su propia pestaña`, `Your ${iw}, with their own tab`), f: E2("FREE: UNA SOLA PÁGINA", "FREE: ONE PAGE") });
   out.push({ icon: "image", t: ph > FP ? E2(`Tus ${ph} fotos`, `Your ${ph} photos`) : E2("Todas las fotos que subas", "Every photo you upload"), f: E2(`FREE MUESTRA ${FP}`, `FREE SHOWS ${FP}`) });
-  if (d.cat === "NEG-BELL" && o.team && o.team !== "solo" && opOf(d) !== "rento") out.push({ icon: "users", t: E2(`Tus ${o.seats || 4} sillas, cada una con su agenda`, `Your ${o.seats || 4} chairs, each with its own schedule`), f: E2("FREE: SIN TU EQUIPO", "FREE: NO TEAM") });
+  if (d.cat === "NEG-BELL" && o.team && o.team !== "solo" && opOf(d) !== "rento") out.push({ icon: "users", t: E2("Tu equipo, cada persona con su horario", "Your team, each person with their hours"), f: E2("FREE: SIN TU EQUIPO", "FREE: NO TEAM") });
   out.push({ icon: "users", t: E2("Tú en tu página: tu foto y tus palabras", "You on your page: your photo and your words"), f: E2("FREE: NO SALE", "FREE: HIDDEN") });
   out.push({ icon: "search", t: E2(`Sales primero en ${k ? k[1] : ""}`, `You show first in ${k ? k[2] : ""}`), f: E2("FREE: DESPUÉS DE LOS PRO", "FREE: AFTER PRO") });
   Object.keys(dv.mods || {}).filter((m) => ["rsv", "cot", "renta"].includes(m) && !X.freeOk(d.cat, m)).slice(0, 1).forEach((m) => { const L = (c && c.lbl && c.lbl[m]) || X.MOD[m]; out.push({ icon: X.MOD[m][2], t: E2(L[0], L[1]), f: E2("SOLO PRO", "PRO ONLY") }); });

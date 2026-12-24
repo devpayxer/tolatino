@@ -24,7 +24,7 @@ type N = "Icon" | "Button" | "Tag" | "QrCode";
 const { Icon, Button, Tag, QrCode } = UI as unknown as Record<N, ComponentType<any>>;
 const CARD = { borderRadius: 18, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.08)", padding: 16 } as const;
 const K = { font: `700 10px ${MONO}`, letterSpacing: ".2em", color: "rgba(11,14,18,.6)" } as const;
-const dia = (iso: string, es: boolean) => new Date(iso).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "long", timeZone: "America/New_York" });
+const dia = (iso: string, es: boolean, tz: string) => new Date(iso).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "long", timeZone: tz });
 
 export function Monedas({ es, yo, d }: { es: boolean; yo: YoCom; d: MisMonedas }) {
   const ahora = useAhora(); // 4 dic · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx; CI 47199074230, error 418 en com5c)
@@ -50,7 +50,7 @@ export function Monedas({ es, yo, d }: { es: boolean; yo: YoCom; d: MisMonedas }
             {m.estado === "used" ? E2(`Ya lo usaste en ${c.negocio.nombre}.`, `You already used it at ${c.negocio.nombre}.`)
               : E2(`Muéstralo en el local de ${c.negocio.nombre}. Lo validan desde su panel y queda usado.`, `Show it in store at ${c.negocio.nombre}. They validate it from their dashboard and it is used.`)}
           </div>
-          {m.estado !== "used" && <div style={{ marginTop: 8, font: `700 10px ${MONO}`, letterSpacing: ".08em", color: "var(--tl-pro-ink)" }}>{E2(`VENCE EL ${dia(m.vence, true).toUpperCase()}`, `EXPIRES ${dia(m.vence, false).toUpperCase()}`)}</div>}
+          {m.estado !== "used" && <div style={{ marginTop: 8, font: `700 10px ${MONO}`, letterSpacing: ".08em", color: "var(--tl-pro-ink)" }}>{E2(`VENCE EL ${dia(m.vence, true, yo.tz).toUpperCase()}`, `EXPIRES ${dia(m.vence, false, yo.tz).toUpperCase()}`)}</div>}
         </div>
         <div style={{ font: "500 12px/1.5 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{E2("Si vence sin usarse, te devolvemos las monedas. Sin valor en dinero.", "If it expires unused, we return your coins. No cash value.")}</div>
         <div style={{ display: "flex" }}><Button variant="secondary" block icon="store" onClick={() => { ui.setHoja(null); router.push(`/n/${c.negocio.id}`); }}>{E2("Ver el negocio", "See the business")}</Button></div>
@@ -123,7 +123,7 @@ export function Monedas({ es, yo, d }: { es: boolean; yo: YoCom; d: MisMonedas }
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ font: "700 13px Manrope,sans-serif" }}>{t(x.titulo)}</div>
               <div style={{ marginTop: 3, font: `600 9px ${MONO}`, letterSpacing: ".06em", color: "rgba(11,14,18,.6)" }}>
-                {`${x.negocio.nombre.toUpperCase()} · ${vivo ? E2(`VENCE EL ${dia(x.vence, true)}`, `EXPIRES ${dia(x.vence, false)}`).toUpperCase() : x.estado === "used" ? E2("USADO", "USED") : E2("VENCIÓ · MONEDAS DEVUELTAS", "EXPIRED · COINS RETURNED")}`}
+                {`${x.negocio.nombre.toUpperCase()} · ${vivo ? E2(`VENCE EL ${dia(x.vence, true, yo.tz)}`, `EXPIRES ${dia(x.vence, false, yo.tz)}`).toUpperCase() : x.estado === "used" ? E2("USADO", "USED") : E2("VENCIÓ · MONEDAS DEVUELTAS", "EXPIRED · COINS RETURNED")}`}
               </div>
             </div>
             <span style={{ font: `800 13px ${MONO}`, letterSpacing: ".1em", textDecoration: vivo ? "none" : "line-through" }}>{x.codigo}</span>

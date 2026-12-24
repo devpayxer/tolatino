@@ -20,13 +20,15 @@ const auditorias = (k) => sql(`select count(*) from audit_entries where action =
 
 (async () => {
   const antes = Object.fromEntries(CLAVES.map((k) => [k, valor(k)]));
-  const PLATO = sql("select id || '|' || price_cents from items where business_id = 'sabor-dominicano' and name->>'es' = 'La bandera'").split('|');
+  const PLATO = sql("select id || '|' || price_cents || '|' || avail from items where business_id = 'sabor-dominicano' and name->>'es' = 'La bandera'").split('|');
+  // La primera opción de cada grupo obligatorio del plato: sin eso, el pedido no sale.
+  const OBLIGA = Object.fromEntries(sql(`select g.id from option_groups g join items i on g.id = any(i.group_ids) where i.id = ${PLATO[0]} and g.required and g.removed_at is null`).split('\n').filter(Boolean).map((g) => [g, [0]]));
   const TAG = `[numamb ${Date.now().toString(36)}]`, COMIDA = 'sabor-dominicano', NOCHE = 'la-terraza-night', VEC = telLibre();
   const TIENDA = 'boutique-yaritza';
   const ENTREGA = sql(`select row_to_json(d)::text from delivery_settings d where business_id = '${COMIDA}'`), volverHoras = abiertoTodoElDia(COMIDA);
   sql(`update delivery_settings set delivery = true, pickup = true, pay_card = false, pay_cash_delivery = true, ask_tip = true, zone_mi = 3, fee_cents = 300, free_over_cents = 0, min_order_cents = 0, travel_min = 15, last_delivery_min = 0, who = 'team', auto_accept = false where business_id = '${COMIDA}'`);
   sql(`update businesses set modules_off = modules_off - 'delivery' where id = '${COMIDA}'`); sql(`update menu_settings set pause_until = null where business_id = '${COMIDA}'`);
-  sql(`update items set sold_out = false, stock_left = greatest(stock_left, stock_par), stock_day = null where id = ${PLATO[0]}`);
+  sql(`update items set avail = 'siempre', sold_out = false, stock_left = greatest(stock_left, stock_par), stock_day = null where id = ${PLATO[0]}`);
   sql(`update businesses set modules_on = array(select distinct x from unnest(modules_on || array['eventos']) x), modules_off = modules_off - 'eventos' where id = '${NOCHE}'`);
   const ADM = sql("select id from users where phone = '+15705550199'");
   const EV = sql(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, submitted_at, approved_at, approved_by, doors_before_min, created_by, min_age, tickets_cfg, rsvp_capacity, party_max)
@@ -68,15 +70,16 @@ const auditorias = (k) => sql(`select count(*) from audit_entries where action =
     await m.screenshot({ path: OUT + 'numero-ambiguo-panel-m.png' });
     await guardaM(); ok(await espera(() => precio() === '1250'), '«12,50» guarda $12.50 (antes $1,250)');
     // Cada guardado cierra la hoja y la vuelve a leer: se abre de nuevo antes de escribir otro precio.
-    const abreM = async () => { await m.reload(); await m.getByText('ASÍ SE VE EN TU MENÚ', { exact: true }).waitFor(); await m.waitForTimeout(800); };
+    const abreM = async () => { await m.goto(B + `/panel/sabor-dominicano/vendes/menu?det=item:${PLATO[0]}`); await m.getByText('ASÍ SE VE EN TU MENÚ', { exact: true }).waitFor(); await m.waitForTimeout(800); };
     await abreM(); await p.fill('12.75'); await guardaM(); ok(await espera(() => precio() === '1275'), '«12.75» guarda $12.75');
     await abreM(); await p.fill('127.50'); await guardaM();
     ok(await contiene(m, /\$12\.75 → \$127\.50/) && precio() === '1275', 'de $12.75 a $127.50 (diez veces): enseña el antes y el después y no guarda');
-    await m.screenshot({ path: OUT + 'numero-ambiguo-diez-m.png', fullPage: true });
+    ok(await m.getByRole('button', { name: 'Sí, guardar', exact: true }).first().evaluate((x) => { const r = x.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'la confirmación queda a la vista, sin buscarla');
+    await m.screenshot({ path: OUT + 'numero-ambiguo-diez-m.png' });
     await (await vis(m.getByRole('button', { name: 'Sí, guardar', exact: true }))).click(); ok(await espera(() => precio() === '12750'), '«Sí, guardar» lo guarda');
 
     console.log('3 · Una tienda: el precio con centavos');
-    const h = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); await entrarComo(h, '5705550199');
+    const h = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); await entrarComo(h, '5705550299'); // la dueña: el equipo solo mira
     for (const [escrito, nombre] of [['15,50', `Falda coma ${TAG}`], ['15.50', `Falda punto ${TAG}`]]) {
       await h.goto(B + `/panel/${TIENDA}/vendes/productos`); await (await vis(h.getByRole('button', { name: 'Agregar producto' }))).click();
       const D = h.locator('aside[data-screen-label="Panel v2 · detalle"]'); await D.getByLabel('NOMBRE', { exact: true }).fill(nombre); await D.locator('input[inputmode="decimal"]').first().fill(escrito); await (await vis(D.getByText('Ropa', { exact: true }))).click();
@@ -89,7 +92,7 @@ const auditorias = (k) => sql(`select count(*) from audit_entries where action =
     const v = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })).newPage(); await entrarComo(v, VEC);
     sql(`insert into user_addresses (user_id, label, street, apt, zip, geo, geo_quality, city_id, is_default) values ((select id from users where phone = '+1${VEC}'), 'casa', '420 N Wyoming St', 'Apt 2', '18201', st_setsrid(st_point(-75.9782, 40.9546), 4326)::geography, 'numero', 'hzl', true)`);
     await v.goto(B + `/n/${COMIDA}`);
-    await v.evaluate(([n, l]) => { localStorage.setItem('tl-carrito-v1', JSON.stringify({ [n]: { at: Date.now(), lines: l } })); localStorage.setItem('tl-modo-v1', JSON.stringify({ [n]: 'delivery' })); }, [COMIDA, [{ id: PLATO[0], ch: {}, q: 2, nt: '', k: {} }]]);
+    await v.evaluate(([n, l]) => { localStorage.setItem('tl-carrito-v1', JSON.stringify({ [n]: { at: Date.now(), lines: l } })); localStorage.setItem('tl-modo-v1', JSON.stringify({ [n]: 'delivery' })); }, [COMIDA, [{ id: PLATO[0], ch: OBLIGA, q: 2, nt: '', k: {} }]]);
     await v.goto(B + `/n/${COMIDA}/pagar`); await v.getByText('PROPINA AL REPARTIDOR').waitFor();
     const total = async () => Number(((await (await vis(v.locator('[data-screen-label="Checkout · barra"]'))).innerText()).match(/\$([\d,]+\.\d\d)/) ?? [])[1]?.replace(/,/g, '') ?? NaN);
     await v.getByRole('button', { name: 'Otro', exact: true }).click(); const caja = v.locator('[data-propina-otra] input'); await caja.fill('0'); await v.waitForTimeout(400); const sin = await total();
@@ -117,7 +120,7 @@ const auditorias = (k) => sql(`select count(*) from audit_entries where action =
     console.log('NUMERO-AMBIGUO OK');
   } catch (e) { console.error('✗', e.message); process.exitCode = 1; } finally {
     for (const k of CLAVES) { sql(`delete from platform_config where key = '${k}'`); if (antes[k] !== '-') sql(`insert into platform_config (key, value) values ('${k}', '${antes[k]}'::jsonb)`); }
-    if (PLATO[0]) sql(`update items set price_cents = ${PLATO[1]} where id = ${PLATO[0]}`);
+    if (PLATO[0]) sql(`update items set price_cents = ${PLATO[1]}, avail = '${PLATO[2]}' where id = ${PLATO[0]}`);
     sql(`update items set removed_at = now() where business_id = '${TIENDA}' and name->>'es' like '%${TAG}' and removed_at is null`);
     sql(`update events set status = 'cancelled', cancelled_at = now(), cancelled_by = 'admin', cancel_reason = 'prueba' where id = ${EV} and status <> 'cancelled'`);
     sql(`update operations set status = 'cancelled' where user_id = (select id from users where phone = '+1${VEC}') and status = 'pending'`);

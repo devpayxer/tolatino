@@ -16,7 +16,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 type T = { pm: string; marca: string; ultimos4: string; vence: string; def: boolean };
 import { usd } from "@/lib/dinero-comun";
 const IC: Record<Dep["tipo"], string> = { pro: "store", plan: "calendar", renta: "wrench", patrocinio: "star", patrocinio_evento: "ticket", semana: "clock", mandao: "bag", retencion: "lock", cobro: "card" };
-const dia = (iso: string, es: boolean) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short", year: "numeric" }).format(new Date(iso)).replace(".", "");
+const dia = (iso: string, es: boolean, tz: string) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: tz, day: "numeric", month: "short", year: "numeric" }).format(new Date(iso)).replace(".", "");
 export function Pagos({ es, yo, tarjetas, pk = null, mov = { items: [], mas: null }, pagina = false }: { es: boolean; yo: Yo; tarjetas: T[]; pk?: string | null; mov?: { items: Movimiento[]; mas: string | null }; pagina?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi();
@@ -78,7 +78,7 @@ export function Pagos({ es, yo, tarjetas, pk = null, mov = { items: [], mas: nul
       const L: Record<Movimiento["tipo"], [string, string, string]> = { cobro: ["Cobrado", "Charged", "dollar"], retenido: ["Retenido · aún no se cobra", "Held · not charged yet", "lock"], liberado: ["Liberado · no se cobró", "Released · not charged", "check"], devolucion: [m.estado === "done" ? "Devuelto" : "Devolución en camino", m.estado === "done" ? "Refunded" : "Refund on the way", "check"], fallo: ["No pasó el cobro", "Charge failed", "warning"] };
       const [a, b, ic] = L[m.tipo];
       return { key: m.id, ic, ifg: m.tipo === "devolucion" || m.tipo === "liberado" ? "var(--tl-open-text)" : m.tipo === "fallo" ? "var(--tl-danger)" : undefined,
-        t: `${es ? a : b}${m.negocio ? ` · ${m.negocio}` : ""}`, s: `${dia(m.at, es).toUpperCase()}${m.numero ? ` · ${m.numero}` : ""}${m.tarjeta ? ` · ${m.tarjeta.toUpperCase()}` : ""}`,
+        t: `${es ? a : b}${m.negocio ? ` · ${m.negocio}` : ""}`, s: `${dia(m.at, es, yo.tz).toUpperCase()}${m.numero ? ` · ${m.numero}` : ""}${m.tarjeta ? ` · ${m.tarjeta.toUpperCase()}` : ""}`,
         v: `${m.tipo === "devolucion" ? "+" : m.tipo === "liberado" || m.tipo === "fallo" ? "" : "−"}${usd(m.centavos)}`, chev: !!m.href, on: m.href ? () => router.push(m.href!) : undefined };
     }) } : { type: "empty", ic: "dollar", t: E2("Sin movimientos", "No activity"), s: E2("Cuando pagues un pedido, una cita, una mesa o un boleto, sale aquí con su recibo.", "When you pay for an order, an appointment, a table or a ticket, it shows here with its receipt.") },
     ...(mov.mas ? [{ type: "more" as const, l: E2("Ver más antiguos", "See older"), on: () => router.push(`/cuenta/pagos?c=${encodeURIComponent(mov.mas!)}`) }] : []),

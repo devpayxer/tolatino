@@ -11000,7 +11000,7 @@ const guardianes = {
       if (cad.some((re) => !re.test(fp))) falla(G, PT, 0, `fechasPeriodo: el ancla es el inicio del primer mes de la cadena (mensual; vivo o vencido al terminar, no cancelado ni terminado antes; termina el día en que empieza el siguiente): ${cad.find((re) => !re.test(fp))}`);
     }
     // 24 nov · PT tiene 4: consultarPuestos, comprarPatrocinio, la renovación sola y consultarRenovacion (las fechas de «Renovar otro mes»).
-    for (const [f, s, n] of [[PT, t, 4], [PE, te, 2]]) {
+    for (const [f, s, n] of [[PT, t, 5], [PE, te, 3]]) { // 23 dic · una más en cada uno: la renovación sola que empieza hoy
       const ll = [...s.matchAll(/\bfechasPeriodo\(([^\n]*)/g)].filter((m) => !/^c: PoolClient/.test(m[1]));
       const bien = ll.filter((m) => /, \{ tabla: "(?:event_)?sponsorships", negocio(?::|,)/.test(m[1])).length;
       if (ll.length !== n || bien !== n) falla(G, f, 0, `cada fechasPeriodo pasa su cadena (negocio y categoría, o evento) para encontrar el ancla del mes (${bien} de ${ll.length}; se esperan ${n})`);
@@ -25057,6 +25057,28 @@ const guardianes = {
     if (!(C > K + N)) falla(G, F, 0, `la mesa se ofrece desde ahora + ${C} min pero enviar() la rechaza hasta ahora + ${K + N}: el selector ofrece horas que no se pueden enviar`);
     if (!/if \(i > 0 \|\| m > x\.ahoraN \+ cerca\) slots\.push\(m\)/.test(s) || !/const cerca = s\.k === "lista" \? LISTA_CERCA_MIN : MESA_CERCA_MIN;/.test(s))
       falla(G, F, 0, "las horas de esta noche no se filtran con LISTA_CERCA_MIN / MESA_CERCA_MIN (el mismo margen que pide enviar())");
+  },
+  /* 23 dic · puertaASuHora: marcarNoche es el único que cierra una mesa desde la puerta, y lo hace con el reloj del servidor, nunca sobre
+     una mesa que ya entró, y con un aviso al cliente en cada cierre. El orden importa: las dos comprobaciones van antes del update. Prueba: noche-puerta.
+     Al revés: alrevesNochePuerta. */
+  puertaASuHora() {
+    const G = "puertaASuHora", F = "apps/web/lib/noche-reservas.ts", E = "pruebas/e2e/noche-puerta.cjs";
+    if (!existsSync(E)) falla(G, E, 0, "falta la prueba de la puerta");
+    const t = readFileSync(F, "utf8"), i = t.indexOf("export async function marcarNoche("), f = i < 0 ? "" : t.slice(i, t.indexOf("\n}\n", i));
+    if (!f) return falla(G, F, 0, "no se encuentra marcarNoche()");
+    const cierre = f.indexOf("set status = 'done', status_detail = $2"), hora = f.indexOf("\n    if (!(o.nowN >= desde)) return"), entro = f.lastIndexOf("\n    if (yaEntro(o)) return YA_ENTRO;");
+    if (cierre < 0) return falla(G, F, 0, "no se encuentra el cierre de la mesa en marcarNoche()");
+    if (hora < 0 || hora > cierre || !/const desde = desdeCuandoSeCierra\(que, Number\(o\.det\.arrive\), /.test(f)) falla(G, F, 0, "la mesa se cierra en la puerta sin comprobar antes su hora");
+    if (!/desdeCuandoSeCierra = \(que: "nollegaron" \| "noid", llega: number, guarda: number\) => \(que === "noid" \? llega : llega \+ guarda\);/.test(t)) falla(G, F, 0, "cambió desde cuándo se cierra una mesa: la hora de llegada, y más lo que se guarda la mesa si no llegaron");
+    if (entro < 0 || entro > cierre || !/yaEntro = \(o: Pick<Op, "det">\) => o\.det\.llego === true \|\| Number\(o\.det\.in_n \?\? 0\) > 0;/.test(t)) falla(G, F, 0, "se puede cerrar como «no llegó» una mesa que ya entró");
+    if (!/if \(!lista && k === 0 && yaEntro\(o\)\) return YA_ENTRO;/.test(f)) falla(G, F, 0, "la entrada de una mesa se puede borrar para cerrarla después");
+    if (!/avisarCliente\(numero, que === "noid" \? "noche_noid" : "noche_nollego", \{ dinero: await depositoAlCerrar\(o\) \}\)/.test(f) || !/^  if \(r\.ok && despues\) await /m.test(f)) falla(G, F, 0, "se cierra la mesa sin avisar al cliente con lo que pasó con su depósito");
+    // Nadie más cierra así una reserva de noche.
+    for (const x of codigo) {
+      if (!/^apps\/web\/.*\.tsx?$/.test(x)) continue;
+      const c = readFileSync(x, "utf8").split("export async function marcarNoche(").map((z, n) => (n ? z.slice(z.indexOf("\n}\n")) : z)).join("");
+      if (/status_detail = '(noid|nollegaron)'[^`]*\bwhere (\w+\.)?id\b/.test(c)) falla(G, x, 0, "una reserva de noche se cierra desde la puerta solo con marcarNoche()");
+    }
   },
   /* 9t · gotoDevuelveRespuesta (20 nov, confirmación 44685003383, neg9n20 en el iPad): cuando WebKit no da «load» pero la página ya está, el
      goto envuelto de pruebas/lib/dispositivo-precarga.cjs devolvía null y la prueba que miraba su status caía (TypeError). Devuelve la respuesta

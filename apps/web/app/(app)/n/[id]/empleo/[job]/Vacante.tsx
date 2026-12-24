@@ -15,6 +15,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 import { conRed } from "@/lib/con-red";
 import { useAvisoFallo } from "../../../../AvisoFallo";
+import { fechaEn } from "@/lib/zona";
 
 type N = "Icon" | "Button" | "Chip" | "Tag";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -22,7 +23,7 @@ const { Icon, Button, Chip, Tag } = UI as unknown as Record<N, ComponentType<any
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-[15px]";
 
-export function Vacante({ v, negocio, sesion, es }: { v: VacanteDet; negocio: string; sesion: boolean; es: boolean }) {
+export function Vacante({ v, tz, negocio, sesion, es }: { v: VacanteDet; tz: string; negocio: string; sesion: boolean; es: boolean }) {
   const router = useRouter();
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [sv, setSv] = useState(v.saved);
@@ -39,7 +40,7 @@ export function Vacante({ v, negocio, sesion, es }: { v: VacanteDet; negocio: st
   };
   const aplicar = () => vivo ? router.push(`/solicitud/${app!.number}`) : router.push(sesion ? `/n/${negocio}/empleo/${v.id}/aplicar` : `/entrar?volver=${encodeURIComponent(`/n/${negocio}/empleo/${v.id}/aplicar`)}`);
   const compartir = () => { void compartirNativo({ titulo: title, url: location.href }); };
-  const cuando = (iso: string) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { weekday: "short", day: "numeric", month: "short" }).format(new Date(iso)).replace(/\./g, "");
+  const cuando = (iso: string) => fechaEn(iso, es, tz, { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "");
   const meta = `${tipoL(v.kind, es)} · ${haceL(v.ago, es)}`.toUpperCase();
 
   const solicitud = app && tg && (

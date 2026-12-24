@@ -129,6 +129,29 @@ const caso = (vid) => sql(`select id from queue_items where queue = 'medios' and
     ok(await pv.locator('[data-portada-video]').count() === 0, 'Free: el video aprobado no sale en la ficha');
     sql(`update business_stats_cache set plan = 'pro' where business_id = '${BIZ}'`);
 
+    console.log('5b · Más de 95 MB (Cloudflare corta en 100): el servidor dice 413 sin leerlo y la pantalla avisa ANTES de subir');
+    const GRANDE = 'El video pesa demasiado (máximo 95 MB).';
+    const galletas = (await pd.context().cookies(B)).map((c) => `${c.name}=${c.value}`).join('; ');
+    // Solo la cabecera content-length (96 MB): el cuerpo nunca se manda.
+    const r413 = await new Promise((si, no) => {
+      const q = require('http').request(`${B}/api/negocio/video?negocio=${BIZ}`, { method: 'POST', headers: { cookie: galletas, origin: new URL(B).origin, 'content-type': 'multipart/form-data; boundary=x', 'content-length': String(96 * 1048576) } }, (r) => {
+        let t = ''; r.on('data', (d) => (t += d)); r.on('end', () => { q.destroy(); si({ s: r.statusCode, j: JSON.parse(t) }); });
+      });
+      q.on('error', no); q.setTimeout(15000, () => q.destroy(new Error('sin respuesta'))); q.flushHeaders();
+    });
+    ok(r413.s === 413 && r413.j.mensaje?.es === GRANDE && r413.j.mensaje?.en === 'The video is too large (95 MB max).', `content-length de 96 MB → 413 «${r413.j.mensaje?.es}»`);
+    const pesado = `${ENT.S}/vid001-grande.mp4`; fs.writeFileSync(pesado, ''); fs.truncateSync(pesado, 96 * 1048576);
+    await pd.goto(B + `/panel/${BIZ}/pagina/fotos`);
+    let envios = 0; const cuenta = (q) => { if (q.url().includes('/api/negocio/video')) envios++; }; pd.on('request', cuenta);
+    const antesV = sql(`select count(*) from business_videos where business_id = '${BIZ}'`);
+    const [fg] = await Promise.all([pd.waitForEvent('filechooser'), pd.getByRole('button', { name: 'Cambiar video' }).first().click()]);
+    await fg.setFiles(pesado);
+    ok(await espera(async () => (await texto(pd)).includes(GRANDE)), 'el panel avisa «máximo 95 MB»');
+    await new Promise((r) => setTimeout(r, 1000));
+    pd.off('request', cuenta);
+    ok(envios === 0 && sql(`select count(*) from business_videos where business_id = '${BIZ}'`) === antesV, 'y no sube nada');
+    ok((await texto(pd)).includes('Aprobado · se mueve en tu tarjeta'), 'lo que había sigue igual');
+
     console.log('6 · Quitar: la página vuelve a la foto (nada se borra)');
     await pd.goto(B + `/panel/${BIZ}/pagina/fotos`);
     await pd.getByRole('button', { name: 'Quitar' }).first().click();
@@ -144,7 +167,7 @@ const caso = (vid) => sql(`select id from queue_items where queue = 'medios' and
     try { sql(`update business_posts set status = 'removed' where id = ${POST}`); } catch (e) { console.error('limpieza', e.message); }
     for (const c of abiertas) await c.close().catch(() => {});
     await b.close();
-    for (const f of ['vid001-a.mp4', 'vid001-b.mp4']) fs.rmSync(`${ENT.S}/${f}`, { force: true });
+    for (const f of ['vid001-a.mp4', 'vid001-b.mp4', 'vid001-grande.mp4']) fs.rmSync(`${ENT.S}/${f}`, { force: true });
     if (svc) try { process.kill(-svc.pid); } catch { /* ya no está */ }
   }
 })().catch((e) => { console.error('FALLO', e.message); process.exit(1); });
