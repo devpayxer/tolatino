@@ -657,7 +657,8 @@ export async function terminarCobroPlan(a: import("./cobro-fuera").Intencion): P
   // S-46 · Y el que nunca se mandó tampoco sale si el plan ya espera a su servicio.
   const sale = espera && (a.enviada || !(await db().query(`select 1 where ${PLAN_SIN_SERVICIO("$1::bigint")}`, [a.ref])).rowCount);
   // 23 dic (dinero) · Ni el de un mes que ya pasó entero sin su visita: se suelta y sinAtrasos mueve el cobro en la siguiente vuelta.
-  const fin = mesSiguiente(d.next, d.day), paso = !a.enviada && fin <= await hoyDe(db(), p.city) && !(await visitasDe(db(), p.num, (await db().query<{ tz: string }>(`select timezone as tz from cities where id = $1`, [p.city])).rows[0]!.tz, d.next, fin)).dada;
+  // (El mes solo se mira si el cobro todavía sale: el de un plan cancelado se cierra sin calcularlo.)
+  const fin = sale ? mesSiguiente(d.next, d.day) : "9999-12-31", paso = !a.enviada && fin <= await hoyDe(db(), p.city) && !(await visitasDe(db(), p.num, (await db().query<{ tz: string }>(`select timezone as tz from cities where id = $1`, [p.city])).rows[0]!.tz, d.next, fin)).dada;
   let aplicado = false, perd: Perdonada[] = [];
   const cierre = async (c: PoolClient, h: { pi: string; marca: string | null; l4: string | null }) => {
     if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "planes" }); // Seguridad · S-02 (0471)

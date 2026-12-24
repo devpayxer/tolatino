@@ -19,7 +19,9 @@ export function decisionLlegaAlNegocio({ readFileSync, existsSync, falla, sinCom
   if (!sop.includes('if ("decision" in r && r.decision) await avisarDecisionAlNegocio(id, r.caso, { decision: r.decision })')) falla(G, AC, 0, "decidirSop no avisa la decisión al negocio");
   if ((sop.match(/return \{ ok: true as const, decision, mensaje:/g) ?? []).length !== 3) falla(G, AC, 0, "una salida de decidirSop resuelve sin decir la decisión (el negocio no se entera)");
   if ((sop.match(/\? null\b/g) ?? []).length !== 1 || !sop.includes(": a.cancelada ? null")) falla(G, AC, 0, "solo la cita cancelada (que ya tiene su aviso) va sin decisión");
-  if (!rep.includes("await avisarDecisionAlNegocio(id, r.ayuda,")) falla(G, AC, 0, "reponerSop no avisa la decisión al negocio");
+  // 24 dic · Repone por dos caminos (el pedido y la visita de un plan): cada salida buena, con su aviso justo antes. Con mirar que hubiera uno, quitar el otro no se veía.
+  const salidas = rep.split("return { ok: true, mensaje: r.mensaje };").slice(0, -1);
+  if (salidas.length < 2 || !salidas.every((t) => /await avisarDecisionAlNegocio\(id, r\.ayuda, \{ decision: \{ es: `[^;]+\.catch\(\(\) => undefined\); $/.test(t))) falla(G, AC, 0, "reponerSop no avisa la decisión al negocio en cada camino");
   const d = sinComent(DN);
   if (!d.includes(`sum(amount_cents) filter (where ${COBRADO}), 0)::int as cobrado`) || !d.includes(`count(*) filter (where ${COBRADO})::int as n`)) falla(G, DN, 0, "«cobros con tarjeta» no se cuenta con el filtro de la suma cobrada");
   if (!sinComent(US).includes("sum(p.amount_cents) filter (where p.status in ('captured', 'partially_refunded', 'refunded') and p.created_at > now() - interval '90 days'), 0)::int as cobrado")) falla(G, US, 0, "«Cobrado» de la persona no es el mismo bruto que el del negocio");
