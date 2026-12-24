@@ -10,7 +10,7 @@ import { TIPO_SQL } from "./tipo-negocio";
 import { db, tx } from "./db";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { soloLectura } from "./vista-equipo";
-import { kindAutosDe, lineaAutos, type Bhph, type Pago, type Puerta, type Titulo } from "./autos-comun";
+import { esOferta, kindAutosDe, lineaAutos, type Bhph, type Pago, type Puerta, type Titulo } from "./autos-comun";
 import { kindInmDe, lineaInm, soloZona, type KindProp } from "./inmuebles-comun";
 import { usdI } from "./inscripciones-comun";
 import { VE_TELEFONO } from "./ve-telefono";
@@ -109,14 +109,14 @@ async function itemDe(c: Q, x: Ctx & { rubro: RubroVis }, itemId: string, op: st
       where i.business_id = $1 and i.id = $2::bigint and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and (${CONTROL_OK("i")} or ${DE_LA_OPERACION("i", "$3")})
         and coalesce(i.svc_kind, '') not in ('renta', 'venta', 'auto')`, [x.id, itemId, op])).rows[0];
   if (!s) return null;
-  const que = queServicio(x, s.cents);
+  const que = queServicio(x, s.cents, s.name);
   if (!que) return null;
   return { id: s.id, que, name: s.name, foto: s.foto, kind: null, sub: { es: s.cents ? `Precio total ${usdI(s.cents)}` : s.gratis ? "Gratis" : "Pregunta el precio", en: s.cents ? `Total price ${usdI(s.cents)}` : s.gratis ? "Free" : "Ask for the price" }, gratis: s.gratis,
     copia: { ...COPIA0, svcCents: s.cents }, papers: null, ssnReq: null, soloZona: false, zip: null, groupItem: false };
 }
 /* btnOf (inm L90, dealer L106): hipotecas → precalificación; compradores en efectivo (casas) y compra de carros → oferta; financiamiento →
    precalificación; lo demás gratis o de autos → cita. Un servicio de Bienes Raíces con precio (cotización) se pide llamando. */
-function queServicio(x: Ctx & { rubro: RubroVis }, cents: number): QueVis | null {
+function queServicio(x: Ctx & { rubro: RubroVis }, cents: number, name: Bi): QueVis | null {
   if (x.rubro === "inm") {
     const k = kindInmDe(x.tipo, x.ovInm);
     if (k === "hipo") return "precal";
@@ -125,7 +125,7 @@ function queServicio(x: Ctx & { rubro: RubroVis }, cents: number): QueVis | null
   }
   const k = kindAutosDe(x.tipo, x.ovAutos);
   if (k === "mayor") return null;
-  return k === "cash" ? "oferta" : k === "fin" ? "precal" : "cita";
+  return k === "cash" && esOferta(name) ? "oferta" : k === "fin" ? "precal" : "cita";
 }
 
 /* ── Las horas que se pueden pedir ── */
@@ -398,7 +398,7 @@ async function cierraVis(c: Q, o: Op, dia: string, min: number): Promise<boolean
        from businesses b where b.id = $1`, [o.biz, dia, min, CON_CUPO.includes(queDe(o))])).rows[0]?.no === true;
 }
 /* La hora que se va a proponer, mirada otra vez dentro de los candados. */
-async function elegirHora(c: PoolClient, negocio: string, o: Op, alt: unknown): Promise<{ ok: true; h: HoraVis; x: Ctx } | { ok: false; msg: Bi; hora?: true }> {
+async function elegirHora(c: PoolClient, negocio: string, o: Op, alt: unknown): Promise<{ ok: true; h: HoraVis; x: Ctx & { rubro: RubroVis } } | { ok: false; msg: Bi; hora?: true }> {
   const x = await contexto(c, negocio);
   if (!x) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE
   const it = await itemDe(c, x, String(o.det.item_id), o.id);

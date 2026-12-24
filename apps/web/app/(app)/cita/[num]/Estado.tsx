@@ -237,7 +237,7 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
   // HGR-40 (24 dic) · La visita a $0: «Gratis» solo si el negocio la marcó; si no, «Sin cargo de visita», con su depósito si lo lleva.
   const conEst = !!c.est && (!!c.est.estimado || c.est.extras.length > 0), enPlan = !!c.plan && c.total === 0 && !conEst;
   const cero = !enPlan && !conEst && !siNo && !c.desde && q?.visita ? visitaCero(q.visita, es) : c.gratis && c.total === 0 && !c.dep && !conEst && !c.desde ? visitaCero({ gratis: true }, es) : null;
-  const rows = [[E2("SERVICIO", "SERVICE"), `${nm(c.svc)}${cantL ? ` · ${cantL}` : ""}${optL ? ` · ${optL}` : ""}`], ...(addL ? [["EXTRAS", addL]] : []), [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(c.m + c.dur)}`],
+  const rows = [[E2("SERVICIO", "SERVICE"), `${nm(c.svc)}${cantL ? ` · ${cantL}` : ""}${optL ? ` · ${optL}` : ""}`], ...(addL ? [["EXTRAS", addL]] : []), [E2("CUÁNDO", "WHEN"), `${cap(diaL)} · ${horaL(c.m)} – ${horaL(urg && c.win != null ? c.win : c.m + c.dur) /* AUT-74 · una urgencia, su ventana de llegada: la misma del panel */}`],
     [E2("CON", "WITH"), withL], ...(c.veh ? [[E2("VEHÍCULO", "VEHICLE"), c.veh]] : []),
     // B3 · placa y VIN de tu vehículo, «va por seguro» y tus respuestas a las preguntas del servicio.
     ...(c.placa ? [[E2("PLACA", "PLATE"), c.placa]] : []), ...(c.vin ? [["VIN", c.vin]] : []), ...(c.seguro != null ? [[E2("VA POR SEGURO", "INSURANCE CLAIM"), c.seguro ? E2("Sí", "Yes") : E2("No", "No")]] : []),

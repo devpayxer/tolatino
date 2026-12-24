@@ -7,7 +7,7 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import type { Bi } from "@/lib/inscripciones-comun";
 import {
-  DRIVE, FUEL, NO_OBLIGATORIA, PLACAS_APARTE, SIN_GARANTIA, TITULO, TRANS, bhphTexto, notasCarro, pagoTexto, pctBp, puertaK, totalPagoTexto, usd,
+  DRIVE, FUEL, NO_OBLIGATORIA, PLACAS_APARTE, SIN_GARANTIA, TITULO, TRANS, bhphTexto, notasCarro, pagoTexto, pctBp, puertaK, totalPagoTexto, usd, esOferta,
 } from "@/lib/autos-comun";
 import type { AutosPublica, CarroPub, SvcAutoPub } from "@/lib/autos-publico";
 import { Barra, Caja, Datos, Hoja, Lista, Nota, Renglon, Resumen, Riel, Top, stop, type Cta, type Item, type Td, type TopT } from "./Kit4i";
@@ -41,7 +41,7 @@ export function useDealer(ap: AutosPublica | null, es: boolean, pro: boolean, ac
     aviso: x.title === "salvage" ? notasCarro(x, es)[0] : undefined, btn: k === "mayor" ? (pro ? E2("Ver en la subasta", "See at auction") : "") : bi(QUE[noCircula(x) ? "lote" : "prueba"].pedir, es) });
   // 4ie · Se pide en la app: la prueba de manejo de cada carro y los servicios (oferta, precalificación o cita). La subasta, llamando.
   const pide = k !== "mayor", pedirHref = (id: string) => `/n/${ap.negocio.id}/ver?item=${id}`;
-  const btnS = (s: SvcAutoPub) => (k === "cash" ? E2("Pedir oferta", "Get an offer") : k === "fin" ? E2("Pedir precalificación", "Get pre-qualified") : E2("Pedir cita", "Book"));
+  const btnS = (s: SvcAutoPub) => (k === "cash" && esOferta(s.name) ? E2("Pedir oferta", "Get an offer") : k === "fin" ? E2("Pedir precalificación", "Get pre-qualified") : E2("Pedir cita", "Book"));
   // D12 · «Gratis» solo si el negocio lo marcó (CZ); sin precio y sin marcar, se pregunta.
   const precioS = (s: SvcAutoPub) => (s.cents ? usd(s.cents) : s.gratis ? E2("Gratis", "Free") : E2("Pregunta el precio", "Ask for the price"));
   const itemS = (s: SvcAutoPub): Item => ({ id: s.id, name: nm(s.name), desc: nm(s.desc), foto: s.foto, price: precioS(s), meta: s.cents ? E2("PRECIO TOTAL", "TOTAL PRICE") : s.gratis ? E2("SIN COMPROMISO", "NO COMMITMENT") : E2("PIDE EL PRECIO POR ESCRITO", "ASK FOR THE PRICE IN WRITING"), btn: btnS(s) });

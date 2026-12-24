@@ -74,3 +74,12 @@ Lista cerrada: los 14 puntos que frenan abrir (AUT-1, 2, 3, 33, 34, 42, 43, 48, 
 **Menores hechos:** AUT-20 a 28 (27 con Venta de Autos), 29 (menos la ficha del concesionario), 31, 32, 39 a 41, 46, 47, 54, 56 a 58, 65 a 70, 73, 80 (quedó cubierto por HGR-21, en citas + Belleza), 81, 82 y 87. De esta línea solo se comprobaron en el código 23, 27 y 80; el resto viene de la lista anterior.
 
 **Menores que quedan:** AUT-29 (la ficha del concesionario), AUT-30 (en parte, según el relevo de Venta de Autos; sin comprobar aquí), AUT-55 (el enlace de un carro oculto sigue dando «no está») y AUT-59 (la oferta por tu carro no pide los datos del carro).
+
+## Lo que encontró el recorrido final (24 dic, sobre A1)
+
+| Punto | Qué quedaba | Estado | Prueba | Subida |
+|---|---|---|---|---|
+| AUT-50 | Un servicio sin precio decía «Gratis» al ver cómo se paga, y la grúa ofrecía «Pedir oferta» | Hecho | visitas-lo-que-vio | A2 |
+| AUT-83 | «Vendido hoy» salía en $0 en Hoy fuera de Comida | Hecho | cita-pago-total (en pantalla) | A2 |
+| AUT-77 | «Esperas en el taller» debajo de la hora de un traslado | Hecho | se mira en pantalla | A2 |
+| AUT-74 | «CUÁNDO» daba dos horas de más en una urgencia | Hecho | urgencia-ui | A2 |

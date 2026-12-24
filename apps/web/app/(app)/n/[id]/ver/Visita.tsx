@@ -138,7 +138,7 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
     </div>
   );
   const pay = {
-    screenLabel: "Visita · cómo se paga", priceLabel: E2("PRECIO", "PRICE"), lines: [{ label: nm(it.name), value: llamada && !cp.svcCents ? E2("Gratis", "Free") : totalL }],
+    screenLabel: "Visita · cómo se paga", priceLabel: E2("PRECIO", "PRICE"), lines: [{ label: nm(it.name), value: totalL /* AUT-50 · «Gratis» solo si el negocio lo marcó gratis; sin precio, «Pregunta el precio» */ }],
     totalLabel: E2("HOY PAGAS", "TODAY YOU PAY"), total: "$0", howLabel: E2("CÓMO SE PAGA", "HOW YOU PAY"), bar: null, card: null,
     rows: [[E2("Hoy", "Today"), `${nm(Q.gratis)} ${E2("No se pide tarjeta.", "No card needed.")}`, "$0"],
       ...(llamada && !cp.svcCents ? [] : [[it.que === "visita" ? E2("Si la rentas o compras", "If you rent or buy") : carro ? E2("Si lo compras", "If you buy it") : llamada ? E2("Si lo tomas", "If you take it") : E2("En el lugar", "At the place"), totalS || E2("Se paga en el lugar, nunca en la app.", "Paid at the place, never in the app."), totalL]])]
