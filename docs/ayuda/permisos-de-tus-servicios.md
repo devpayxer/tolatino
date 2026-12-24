@@ -38,6 +38,7 @@ Solo cuenta la licencia que To’Latino encuentra en el registro oficial. Lo que
 **¿Tengo que subir una foto o el papel?** No. Con el número, el equipo la busca en el registro oficial.
 **¿Los permisos cambian según el estado?** Sí: se pide lo de tu estado. Si todavía no podemos comprobar ese permiso allí, la pantalla lo dice.
 **¿Quién ve el número?** Tú y quien tenga «Tu página» en tu equipo, y el equipo de To’Latino que la revisa.
+**¿Y la inspección del estado de Auto?** No lleva número: la permite la etiqueta **Inspector autorizado por el estado**. La declaras en **Tus licencias**, el equipo la comprueba y tu inspección sale sola. Si tu estado no tiene programa, no se pide.
 **¿Puedo quitar una licencia?** Sí, si no es la única de tu categoría. Lo que la pide deja de salir.
 
 ## English
@@ -78,4 +79,5 @@ Only the license To’Latino finds in the official registry counts. What needs a
 **Do I have to upload a photo or the paper?** No. With the number, the team looks it up in the official registry.
 **Do permits change by state?** Yes: your state’s requirements apply. If we can’t check that permit there yet, the screen says so.
 **Who sees the number?** You and whoever has “Your page” on your team, and the To’Latino team that reviews it.
+**What about the Auto state inspection?** It has no number: the **State-authorized inspector** label allows it. You declare it in **Your licenses**, the team checks it and your inspection shows on its own. If your state has no program, it is not needed.
 **Can I remove a license?** Yes, unless it is the only one in your category. What needs it stops showing.

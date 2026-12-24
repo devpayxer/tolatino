@@ -18,7 +18,7 @@ import { hoyEn } from "@/lib/fecha-local";
 import type { ResAdm } from "./acciones-colas";
 import { esSuNegocio, esSuPersona } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
-import { LIC_CAMBIO, motivoLic, VISTO_LIC_SQL } from "@/lib/licencias-comun";
+import { esInspeccion, LIC_CAMBIO, motivoLic, VISTO_LIC_SQL } from "@/lib/licencias-comun";
 import { FORZADO, FORZADO_OV_SQL, TIPO_SQL } from "@/lib/tipo-negocio";
 import { nivelValido } from "@/lib/precio-nivel";
 import { quienValido } from "@/lib/quien-belleza";
@@ -316,6 +316,7 @@ export async function licencia(id: string, licId: string, accion: "valid" | "not
     if (accion === "valid" && l.local) return E2("Esta la da una autoridad local: verifícala en Colas › Licencias, donde están quién la da, la dirección y su fecha.", "A local authority issues this one: verify it in Queues › Licenses, where you have who issues it, the address and its date.");
     // CA-7a · Con su fecha pasada no se da por buena aquí: la nueva se pone en Colas › Licencias.
     if (accion === "valid" && l.vencida) return E2("Su fecha ya pasó: verifícala en Colas › Licencias con la fecha nueva.", "Its date has passed: verify it in Queues › Licenses with the new date.");
+    if (esInspeccion(l.kind)) return E2("Sale de la etiqueta de inspector: se verifica o se quita en la ficha del negocio, en «Lo que declara».", "It comes from the inspector label: verify it or remove it on the business profile, under “What it declares”."); // 0792
     if (visto !== l.visto) return E2(LIC_CAMBIO.es, LIC_CAMBIO.en); // se decide sobre lo que se miró
     if ((accion === "expired" || accion === "revoked") && l.status !== "valid") return E2("Solo una licencia verificada se vence o se retira.", "Only a verified license expires or is withdrawn.");
     await c.query(
@@ -644,6 +645,7 @@ export async function puntoCorregir(id: string, lat: number, lng: number, motivo
     if (x.lejos > 60000) return E2("Ese punto queda a más de 60 km de su ciudad. Revisa el mapa.", "That point is more than 60 km from its city. Check the map.");
     await c.query(`update businesses set geo = st_setsrid(st_point($2::float8, $3::float8), 4326)::geography, geo_fixed_at = now(), geo_fixed_by = $4, geo_fixed_reason = $5, updated_at = now() where id = $1`,
       [b.id, lng, lat, s.id, m]);
+    await (await import("@/lib/oficios")).recalcularFiltros(c, b.id); // «A domicilio» de Auto pide su punto
     await auditar(c, { actor: s.id, action: "negocio.punto", targetKind: "business", targetId: b.id, city: b.city_id, before: { lat: x.lat, lng: x.lng }, after: { lat, lng }, reason: m });
     return null;
   }, E2("Punto guardado. Su página y el mapa ya lo muestran; el dueño lo ve en su panel.", "Point saved. Its page and the map already show it; the owner sees it in their panel."));

@@ -54,6 +54,8 @@ export type OfiPanel = {
   esp: Record<string, unknown>;
   /* ASE, inspector y seguros: lo que el negocio declaró (category_attrs.declarado) y lo que To’Latino ya verificó (claves de filter_values). */
   declarado: Record<string, boolean>; verificadas: string[];
+  /* 24 dic · Todavía no puso su punto en el mapa (Dirección y mapa): Auto no se reserva a domicilio sin él. */
+  sinPunto: boolean;
   /* Nombre de toda subcategoría a la que está ligado algún servicio del negocio (aunque ya no sea una de sus especialidades vivas): la pantalla nunca muestra el id. */
   subNombres: Record<string, Bi>;
   /* Los tipos de auxilio que el motor de urgencias de Auto sabe avisar (una sola fuente: EMER_AUTO); el panel los muestra en el servicio de grúa. Vacío en Hogar. */
@@ -74,7 +76,7 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
   const rubro = rubroDe(cat);
   if (!rubro) return null;
   const [b, S, I, T, P, R, V, SN] = await Promise.all([
-    db().query<{ mods: string[]; off: Record<string, { reason?: string }> | null; zone: number | null; model: string; esp: Record<string, unknown>; declarado: Record<string, boolean>; fv: string[] | null }>(`select coalesce(category_attrs->'esp', '{}'::jsonb) as esp, coalesce(category_attrs->'declarado', '{}'::jsonb) as declarado, filter_values as fv, modules_on as mods, modules_off as off, service_radius_mi as zone, svc_model as model from businesses where id = $1`, [negocio]),
+    db().query<{ mods: string[]; off: Record<string, { reason?: string }> | null; zone: number | null; sinPunto: boolean; model: string; esp: Record<string, unknown>; declarado: Record<string, boolean>; fv: string[] | null }>(`select coalesce(category_attrs->'esp', '{}'::jsonb) as esp, coalesce(category_attrs->'declarado', '{}'::jsonb) as declarado, filter_values as fv, modules_on as mods, modules_off as off, service_radius_mi as zone, geo is null as "sinPunto", svc_model as model from businesses where id = $1`, [negocio]),
     db().query<{ id: string; name: Bi; sort: number }>(`select id::text, name, sort from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     db().query<Oficio & { con?: boolean }>(
       `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur,
@@ -109,7 +111,7 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
   const servicios = I.rows.map(({ con, ...s }) => (con && !tienePrecio(cat, s.k, s.cents, s.dur, s.a, s.gratis) ? { ...s, sinPrecio: true } : s));
   return {
     etq: rubro === "auto" ? await rotulosEsp() : {},
-    rubro, secciones: S.rows, servicios, model: x.model, esp: x.esp ?? {}, declarado: x.declarado ?? {}, verificadas: x.fv ?? [], rentas: R.rows, espec, perfiles: Object.fromEntries(perfiles), sug, subNombres, urgAuto: rubro === "auto" ? Object.entries(EMER_AUTO).map(([k, t]) => ({ k, es: t[0], en: t[1] })) : [],
+    rubro, secciones: S.rows, servicios, model: x.model, esp: x.esp ?? {}, declarado: x.declarado ?? {}, verificadas: x.fv ?? [], sinPunto: x.sinPunto, rentas: R.rows, espec, perfiles: Object.fromEntries(perfiles), sug, subNombres, urgAuto: rubro === "auto" ? Object.entries(EMER_AUTO).map(([k, t]) => ({ k, es: t[0], en: t[1] })) : [],
     tool: { ...TOOL_DEF, ...(rubro === "hogar" ? { warrM: null, warrMi: null, cut: null } : {}), ...(T.rows[0] ?? {}), zone: x.zone ?? (rubro === "hogar" ? 20 : null) },
     pol: P.rows[0] ?? { auto: false, resp: 30, dep: 0, cxh: 2, pick: true, exp: 2, kinds: [], bigOver: null, big: null, min: null }, plazoMin: await valor("plazo_min_abierto_h"),
     on: (x.mods ?? []).includes("citas"), off: { svc: off.svc ? off.svc.reason ?? "" : null, citas: off.citas ? off.citas.reason ?? "" : null },
@@ -276,15 +278,15 @@ export async function herramientaAplicar(c: PoolClient, negocio: string, cat: st
 const DERIVADAS = ["walkin", "cita", "domicilio", "diagfree", "presfree", "hora", "trabajo", "plan", "h24", "grua", "online", "deposit", "garantia"];
 export async function recalcularFiltros(c: PoolClient, negocio: string) {
   const r = (await c.query(
-    `select b.category_id as cat, b.filter_values as fv, coalesce(b.category_attrs->'esp', '{}'::jsonb) as esp, b.modules_on as mods, coalesce(t.h24, false) as h24, coalesce(t.warranty_months, 0) as warr, coalesce(p.deposit_cents, 0) as dep,
+    `select b.category_id as cat, b.filter_values as fv, coalesce(b.category_attrs->'esp', '{}'::jsonb) as esp, b.modules_on as mods, b.geo is not null as punto, coalesce(t.h24, false) as h24, coalesce(t.warranty_months, 0) as warr, coalesce(p.deposit_cents, 0) as dep,
             coalesce((select jsonb_agg(jsonb_build_object('k', i.svc_kind, 'c', i.price_cents, 'a', i.svc_attrs)) from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} and ${PLAN_MENSUAL("i")}), '[]') as svc
        from businesses b left join trade_settings t on t.business_id = b.id left join booking_policies p on p.business_id = b.id where b.id = $1`, [negocio])).rows[0] as
-    { cat: string; fv: string[]; esp: Record<string, unknown>; mods: string[]; h24: boolean; warr: number; dep: number; svc: { k: string; c: number; a: Attrs }[] } | undefined;
+    { cat: string; fv: string[]; esp: Record<string, unknown>; mods: string[]; punto: boolean; h24: boolean; warr: number; dep: number; svc: { k: string; c: number; a: Attrs }[] } | undefined;
   if (!r || !rubroDe(r.cat)) return;
   const S = r.svc, on = (r.mods ?? []).includes("citas"), F = new Set<string>();
   if (S.some((s) => s.a?.walk)) F.add("walkin");
   if (on && S.some((s) => !s.a?.walk && s.k !== "grua")) { F.add("cita"); F.add("online"); }
-  if (S.some((s) => s.a?.w === "dom")) F.add("domicilio");
+  if (S.some((s) => s.a?.w === "dom") && (r.punto || r.cat !== "NEG-AUTO")) F.add("domicilio"); // Auto sin su punto en el mapa todavía no va a domicilio
   if (S.some((s) => s.k === "diag" && !s.c)) F.add("diagfree"); // «Diagnóstico gratis»: descontarse no lo hace gratis (todos se descuentan)
   if (S.some((s) => (s.k === "pres" && !s.c) || (s.k === "visita" && (s.a?.free || !s.c)))) F.add("presfree");
   if (S.some((s) => s.k === "hora")) F.add("hora");

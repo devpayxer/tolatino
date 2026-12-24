@@ -12,7 +12,7 @@ import { db, tx } from "@/lib/db";
 import { ponerAcceso, qAcceso, txAcceso } from "@/lib/acceso-db";
 import { fechaIso } from "@/lib/admin-alcohol-comun";
 import { avisar, avisarNegocio } from "@/lib/avisos";
-import { diaReal, LIC_CAMBIO, LIC_MOTIVO, LIC_SIN_FECHA, motivoLic, VISTO_LIC_SQL } from "@/lib/licencias-comun";
+import { diaReal, esInspeccion, LIC_CAMBIO, LIC_MOTIVO, LIC_SIN_FECHA, motivoLic, VISTO_LIC_SQL } from "@/lib/licencias-comun";
 import { uuidONulo } from "@/lib/llave-sql";
 import { esSuNegocio, esSuPersona, partesDelCaso } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
@@ -553,6 +553,8 @@ export async function decidirLicencia(id: string, accion: "valid" | "expired" | 
     if (!l || l.status === "withdrawn") return E2("El negocio retiró esa licencia.", "The business withdrew that license.");
     // 9al-7 · Una licencia de licor (pa_plcb*) NO se decide aquí: se verifica con dos personas contra el registro del PLCB (acciones-alcohol.ts).
     if (l.alcohol) return E2("Es una licencia de licor: se verifica en dos pasos, con otra persona del equipo, desde su detalle.", "It’s a liquor license: it’s verified in two steps, with another team member, from its detail.");
+    // 0792 · La etiqueta de inspector se verifica con especialidadVerificar (motivo y auditoría); aquí solo se dice que no aparece.
+    if (esInspeccion(l.kind) && accion !== "not_found") return E2("Sale de la etiqueta de inspector: se verifica o se quita en la ficha del negocio, en «Lo que declara».", "It comes from the inspector label: verify it or remove it on the business profile, under “What it declares”.");
     if (x?.visto !== l.visto) return E2(LIC_CAMBIO.es, LIC_CAMBIO.en); // se decide sobre lo que se miró, no sobre lo que el negocio puso después
     if (l.local && accion === "valid") m = "Comprobada con quien la dio"; // 0690 · no hay un registro único
     // Sin fecha nueva se queda la que tenía; si ya pasó, hay que poner la del registro (si no, seguiría vencida).

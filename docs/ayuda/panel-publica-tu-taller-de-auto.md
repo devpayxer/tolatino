@@ -19,7 +19,8 @@ Catálogo. Tú marcas los que haces y, en tu panel, les pones **tu precio**. Nad
   medimos hasta dónde vas y quién está más cerca de un carro varado.
 - **Lo que sigue.** Al publicar, la pantalla «Publicada» te dice qué falta para recibir clientes según lo que haces: poner el precio a tus
   servicios; para grúa y auxilio, atender las 24 horas, seguir con Pro, tu punto en el mapa y el precio de tu grúa; para cotizaciones, piezas y
-  flotas, mostrar un servicio de esa especialidad; para llantas, marcar «el precio depende de la medida».
+  flotas, mostrar un servicio de esa especialidad; si vas a donde está el carro, tu punto en el mapa (mientras falte, tu página dice que todavía
+  no atiendes a domicilio y nadie puede reservarlo); para llantas, marcar «el precio depende de la medida».
 
 ## Cómo se usa
 1. Entra a **Publica tu negocio** con tu teléfono y el código que te llega.

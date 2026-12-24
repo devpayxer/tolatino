@@ -32,8 +32,10 @@ en el momento. Se marca solo cuando está hecho de verdad.
 - [ ] **→ 9t** · **Código de arranque del primer Admin:** su huella vive en `lib/admin.ts` y solo sirve mientras no exista _E4 (10 dic): mecanismo listo: en producción solo vale ADMIN_ARRANQUE_HUELLA sellada (la del repo nunca), con tope de intentos (5 por persona, 20 por IP en 10 min) y auditoría sin el código; `scripts/produccion/arranque-admin.mjs sellar produccion` genera el código y lo enseña una vez. Falta el paso del día de apertura (paquete §11)._
       ningún Admin. En producción se genera uno nuevo (otra huella) y se usa el día de la apertura. — _9 dic (triaje BLOQUEA): no es código; es un paso del día de apertura: generar la huella nueva de producción y usarla ese día. Sigue abierta hasta la apertura._
 - [ ] **→ 9q** · **Publica tu negocio — lo que falta (bloque 1g-2):** (1) **ubicar la dirección en el mapa** (geocodificar con un
-  servicio propio sobre OpenStreetMap: Photon o Nominatim autoalojado); hoy el negocio publicado no tiene punto, así que no
-  sale como pin y cuenta como «dentro» del radio; (2) **la prueba Pro de 30 días** queda en category_attrs.onb.trial: la
+  servicio propio sobre OpenStreetMap: Photon o Nominatim autoalojado); el que publica no tiene punto hasta que lo pone
+  en «Dirección y mapa», y mientras no sale como pin. Qué pasa sin punto (24 dic): **Auto** no atiende a domicilio (se le pide en «Lo que sigue» y en su
+  panel, y su página lo dice); **Hogar** cuenta como dentro en reservas y planes, y queda fuera de urgencias y cotizaciones (se le pide el punto; una sola
+  regla para Hogar es HGR-45); (2) **la prueba Pro de 30 días** queda en category_attrs.onb.trial: la
   baja a Free al terminar llega con Suscripciones (Dinero); (3) **códigos de promotor** (HZL30 = 60 días, del diseño)
   como tabla del Super Admin; (4) «Tómale foto a tu lista: El Compa la lee» (el prototipo lo simulaba e inventaba
   precios) con El Compa; (5) «Es mío · recuperarlo» abre «Recuperar negocio» (pantalla propia); (6) H1 «Ir a mi panel» y

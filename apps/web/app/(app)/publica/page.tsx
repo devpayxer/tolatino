@@ -9,7 +9,7 @@ import { valores } from "@/lib/config";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
 import { Publica } from "./Publica";
 import { loQueSigue } from "@/lib/onb/alta-auto";
-import { siguePermiso } from "@/lib/onb/alta-catalogo";
+import { sigueCatalogo, siguePermiso } from "@/lib/onb/alta-catalogo";
 import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +38,8 @@ export default async function Page() {
   ]);
   const catalogo: CatalogoPublica = { plantillas: Object.fromEntries(cats.rows.map((x) => [x.id, x.onb ?? {}])), limites: { items: lim.free_items, fotos: lim.free_fotos, ops: lim.free_ops_cap } };
   const nombre = u ? { nombre: [u.first_name, u.last_name?.[0] ? `${u.last_name[0]}.` : ""].filter(Boolean).join(" ") || u.nick || "", primero: u.first_name ?? "" } : null;
-  const sigue = r?.business_id ? [...await siguePermiso(r.business_id), ...await loQueSigue(r.business_id)] : []; // E-1 · «Lo que sigue» de un taller de Auto (vacío en lo demás)
+  const suyo = r?.business_id ? await loQueSigue(r.business_id) : []; // E-1 · «Lo que sigue»: Auto por familia; lo demás, lo de su catálogo (la misma regla que al publicar)
+  const sigue = r?.business_id ? [...await siguePermiso(r.business_id), ...(suyo.length ? suyo : await sigueCatalogo(r.business_id))] : [];
   const mes = (s: string | null) => (s && lang === "es" ? s.replace(/Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec/, (m) => ({ Jan: "ene", Feb: "feb", Mar: "mar", Apr: "abr", May: "may", Jun: "jun", Jul: "jul", Aug: "ago", Sep: "sep", Oct: "oct", Nov: "nov", Dec: "dic" })[m]!) : s ?? "");
   return (
     <Publica v={{

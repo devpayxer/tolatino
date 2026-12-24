@@ -229,10 +229,13 @@ export async function sigueCatalogo(negocio: string, c: Q = db()): Promise<Sigue
        from items i join businesses b on b.id = i.business_id
       where i.business_id = $1 and i.removed_at is null and (not i.is_extra or i.svc_kind = 'extra') and (i.template_id is not null or i.subcategory_id is not null) and i.module in ('svc', 'menu', 'shop')`, [negocio])).rows
     .filter((i) => i.mod === "svc" || i.mod === editorDe(i.cat));
-  if (!I.length) return [];
+  // 24 dic · Hogar va a la casa del cliente: se le pide su punto en el mapa (como a Auto cuando va a domicilio).
+  const h = (await c.query<{ punto: boolean }>(`select b.geo is not null as punto from businesses b where b.id = $1 and b.category_id = 'NEG-HOGAR'`, [negocio])).rows[0];
+  const punto: Sigue[] = h ? [{ k: "punto", dom: "hogar", href: `/panel/${negocio}/pagina/dir`, ok: h.punto }] : [];
+  if (!I.length) return punto;
   const sin = I.filter((i) => (i.mod === "svc" ? !tienePrecio(i.cat, i.k, i.cents, i.dur, i.a, i.gratis) : i.cents <= 0));
   const mod = (sin[0] ?? I[0])!.mod, base = `/panel/${negocio}/vendes`;
-  return [{ k: "precio", ok: sin.length === 0, n: sin.length, href: mod === "svc" ? `${base}/servicios` : mod === "menu" ? `${base}/menu` : `${base}/productos` }];
+  return [{ k: "precio", ok: sin.length === 0, n: sin.length, href: mod === "svc" ? `${base}/servicios` : mod === "menu" ? `${base}/menu` : `${base}/productos` }, ...punto];
 }
 
 /* ── Panel · «Sugeridos para tu negocio» de una categoría encendida que no usa oficios (Auto y Hogar tienen Oficios.tsx) ── */

@@ -39,6 +39,8 @@ const enRango = (lat: number, lng: number) => Number.isFinite(lat) && Number.isF
 const SIN_LUGAR: Bi = { es: "Dinos dónde está tu carro.", en: "Tell us where your car is." };
 const NO_EXISTE: Bi = { es: "Esa dirección no existe.", en: "That address does not exist." };
 const NO_NEGOCIO: Bi = { es: "Ese negocio no existe.", en: "That business does not exist." };
+/* 24 dic · El negocio todavía no puso su punto en el mapa: no se sabe hasta dónde va, así que no atiende a domicilio. No es que la dirección quede fuera. */
+const sinPunto = (negocio: string): Bi => ({ es: `${negocio} todavía no puede atender a domicilio.`, en: `${negocio} can’t do home service yet.` });
 const fuera = (negocio: string): Bi => ({ es: `Queda fuera de la zona de ${negocio}.`, en: `It is outside ${negocio}'s service area.` });
 
 /* Lo que llega de la pantalla, con forma cerrada: solo { dir, ref } o { street, zip, pin, ref }, cada campo con su tipo y largo; lo demás se descarta.
@@ -94,11 +96,12 @@ export async function lugarDe(c: Q, userId: string, entrada: EntradaLugar, negoc
 
 /* LA regla de la zona del negocio (estricta: sin punto del negocio, no atiende ahí). La usan lugarDe al enviar y zonaLugar al elegir: una sola regla. */
 export async function zonaNegocio(c: Q, negocio: string, lat: number, lng: number): Promise<{ ok: true } | { ok: false; msg: Bi; fuera?: false }> {
-  // Sin «fuera: false» = el negocio existe y el punto queda fuera de su zona.
-    const b = (await c.query<{ name: string; dentro: boolean }>(
-      `select b.name, (b.geo is not null and st_dwithin(st_setsrid(st_point($2::float8, $3::float8), 4326)::geography, b.geo_publico, coalesce(b.service_radius_mi, ${RADIO_DEF_MI}) * ${MILLA_M})) as dentro
+  // Sin «fuera: false» = el negocio existe, tiene su punto y la dirección queda fuera de su zona.
+    const b = (await c.query<{ name: string; punto: boolean; dentro: boolean }>(
+      `select b.name, b.geo is not null as punto, (b.geo is not null and st_dwithin(st_setsrid(st_point($2::float8, $3::float8), 4326)::geography, b.geo_publico, coalesce(b.service_radius_mi, ${RADIO_DEF_MI}) * ${MILLA_M})) as dentro
          from businesses b where b.id = $1`, [negocio, lng, lat])).rows[0];
     if (!b) return { ok: false, msg: NO_NEGOCIO, fuera: false };
+    if (!b.punto) return { ok: false, msg: sinPunto(b.name), fuera: false };
     if (!b.dentro) return { ok: false, msg: fuera(b.name) };
     return { ok: true };
 }

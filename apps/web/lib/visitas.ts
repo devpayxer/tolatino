@@ -9,7 +9,7 @@ import { topesDeposito, type OficioPub, type PolPub } from "./oficios-publico";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { askServicio, pidePlacaVin, respuestasDe, vehiculoTexto } from "./catalogo-sub";
-import { lugarDe, type EntradaLugar, type Lugar } from "./lugar-auto";
+import { lugarDe, zonaNegocio, type EntradaLugar, type Lugar } from "./lugar-auto";
 import { depositoDe, faltaZip, precioCambio, REVISA_ZIP, totalSinRecorte } from "./total-servicio";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import { usd } from "./dinero-comun";
@@ -274,6 +274,8 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
       else if (f.lugar) { const l = await lugarDe(c, userId, f.lugar, negocio); if (!l.ok) { await c.query("rollback"); return { ok: false, msg: l.msg }; } lugar = l.lugar; }
       else if (pre?.lugar) lugar = pre.lugar;
       else { await c.query("rollback"); return no("Dinos dónde está tu carro.", "Tell us where your car is."); }
+      // El lugar que trae la cotización o el traslado se revisó al pedirla: si el negocio ya no tiene su punto en el mapa, no va a domicilio (lib/lugar-auto.ts zonaNegocio).
+      if (lugar && !f.lugar) { const z = await zonaNegocio(c, negocio, lugar.lat, lugar.lng); if (!z.ok && z.fuera === false) { await c.query("rollback"); return { ok: false, msg: z.msg }; } }
     }
     // CA-7a (P4) · El servicio va a la dirección del cliente: si pide permiso, también lo pide el estado de esa dirección. Antes de retener la tarjeta.
     const destino = casa ? { casa: casa.id } : lugar ? { texto: lugar.texto } : null;

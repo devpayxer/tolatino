@@ -29,3 +29,6 @@ export const quienLaDio = (v: unknown): string | null => { const s = typeof v ==
 export const RENUEVA_DIAS = 60;
 /* ¿Es un día que existe (AAAA-MM-DD)? «02/30/2027» no llega a la base. */
 export const diaReal = (iso: string | null): iso is string => { if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false; const d = new Date(`${iso}T12:00:00Z`); return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso; };
+/* 0792 · La inspección del estado y la de emisiones: su licencia es la copia de una etiqueta (la escribe solo la base), así que nadie la manda ni la decide como las demás. */
+export const CLASE_INSPECCION = "inspeccion_estado", KIND_INSPECTOR = "inspector_estatal", KIND_SIN_PROGRAMA = "inspeccion_sin_programa";
+export const esInspeccion = (kind: string) => kind === KIND_INSPECTOR || kind === KIND_SIN_PROGRAMA;

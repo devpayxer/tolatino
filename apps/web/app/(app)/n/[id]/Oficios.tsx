@@ -87,9 +87,12 @@ export function accionDe(op: OficiosPublico, s: OficioPub, tienda = false): Acci
   if (s.cta === "piezas" && tienda) return "piezas";
   return op.negocio.telefono ? (s.cta === "piezas" ? "piezas" : "llamar") : null;
 }
+/* 24 dic · Un servicio que va donde está el carro, de un negocio que todavía no puso su punto en el mapa: no se ofrece a domicilio; se llama o se va al negocio. */
+export const sinDomicilio = (op: OficiosPublico, s: OficioPub) => op.sinPunto && s.a?.w === "dom";
 /* Qué hace el botón principal de un servicio: la hoja y la fila de la lista leen ESTA misma función (así no dicen cosas distintas). */
 export function modoDe(op: OficiosPublico, s: OficioPub, tienda: boolean, pre = false) {
   const auto = op.rubro === "auto", a = s.a ?? {}, suya = accionDe(op, s, tienda);
+  if (sinDomicilio(op, s)) return { acc: null, tiendaGo: false, cotizarSolo: false, emer: false, desp: false, plan: false, llamar: true, pm: false, pmGo: false, nodom: true };
   // 23 dic · Con la cotización o el pre-estimado de este servicio en la mano, ya no se cotiza ni se llama: se reserva con él, sea cual sea el botón de su subcategoría.
   const acc = pre && suya !== "reservar" ? null : suya;
   const tiendaGo = acc === "piezas" && tienda, cotizarSolo = acc === "cotizar";
@@ -104,11 +107,12 @@ export function modoDe(op: OficiosPublico, s: OficioPub, tienda: boolean, pre = 
   const llamar = (s.k === "grua" && !desp) || (s.k === "emer" && !emer) || (s.k === "plan" && !plan) || !op.can || acc === "llamar" || (acc === "piezas" && !tiendaGo) || (pm && !pmGo)
     // 22 dic · Lo que se reserva con día y hora necesita a alguien del equipo que reciba visitas (op.atiende): sin nadie, se llama (antes la reserva moría en un paso sin días).
     || (!op.atiende && !a.walk && !desp && !emer && !plan && !pm && !tiendaGo && !cotizarSolo);
-  return { acc, tiendaGo, cotizarSolo, emer, desp, plan, llamar, pm, pmGo };
+  return { acc, tiendaGo, cotizarSolo, emer, desp, plan, llamar, pm, pmGo, nodom: false };
 }
 /* La etiqueta de ese botón cuando no depende de lo que la persona vaya eligiendo (null = reserva normal). `corto` quita el precio del plan (la fila ya lo muestra). */
 export function etiquetaBase(op: OficiosPublico, s: OficioPub, es: boolean, tienda: boolean, corto = false, pre = false): string | null {
   const E2 = (x: string, y: string) => dosIdiomas(es, x, y), m = modoDe(op, s, tienda, pre);
+  if (m.nodom && !op.negocio.telefono && op.negocio.direccion) return E2("Cómo llegar", "Directions");
   if (m.emer) return corto ? E2("Pedir ahora", "Request now") : E2("Pedir ayuda ahora", "Get help now");
   if (m.desp) return E2("Pedir ahora", "Request now");
   if (m.plan && !m.llamar) return corto ? E2("Empezar el plan", "Start the plan") : `${E2("Empezar el plan · ", "Start the plan · ")}${dinero(s.cents)}${E2("/mes", "/mo")}`;
@@ -140,7 +144,7 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
   const veh = vehs.find((v) => v.def) ?? vehs[0] ?? null, casa = casas.find((c) => c.def) ?? casas[0] ?? null;
   const cp = auto ? compatVeh(op, veh, es) : compatCasa(op, casa, es);
   const abrir = (svc: string, e?: MouseEvent) => { stop(e); setHoja({ svc, opts: {}, adds: [], sz: null, wm: null }); };
-  const item = (s: OficioPub) => ({ id: s.id, name: nm(s.name), foto: s.foto, meta: detalleL(op.rubro, s, es).toUpperCase(), price: precioL(s, es), k: s.k, walk: !!s.a?.walk, lbl: auto || s.k === "emer" ? etiquetaBase(op, s, es, !!tienda, true, pre?.svc === s.id) : null, emer: modoDe(op, s, !!tienda, pre?.svc === s.id).emer, desp: modoDe(op, s, !!tienda, pre?.svc === s.id).desp, llama: !op.atiende && modoDe(op, s, !!tienda, pre?.svc === s.id).llamar, pm: modoDe(op, s, !!tienda, pre?.svc === s.id).pm });
+  const item = (s: OficioPub) => ({ id: s.id, name: nm(s.name), foto: s.foto, meta: sinDomicilio(op, s) ? E2("TODAVÍA NO ATIENDE A DOMICILIO", "NO HOME SERVICE YET") : detalleL(op.rubro, s, es).toUpperCase(), price: precioL(s, es), k: s.k, walk: !!s.a?.walk, lbl: auto || s.k === "emer" ? etiquetaBase(op, s, es, !!tienda, true, pre?.svc === s.id) : null, emer: modoDe(op, s, !!tienda, pre?.svc === s.id).emer, desp: modoDe(op, s, !!tienda, pre?.svc === s.id).desp, llama: (!op.atiende || (sinDomicilio(op, s) && !!op.negocio.telefono)) && modoDe(op, s, !!tienda, pre?.svc === s.id).llamar, pm: modoDe(op, s, !!tienda, pre?.svc === s.id).pm });
   const seccionesDe = (L: OficioPub[]) => [...op.secciones.map((sc) => ({ title: nm(sc.name).toUpperCase(), items: L.filter((s) => s.sec === sc.id).map(item) })),
     { title: E2("OTROS", "OTHER"), items: L.filter((s) => !op.secciones.some((sc) => sc.id === s.sec)).map(item) }].filter((x) => x.items.length);
   // Con servicios en 2 o más especialidades, primero por especialidad (en el orden del negocio) y dentro las secciones de siempre; sin especialidad, al final. Con 0 o 1, la lista de hoy.
@@ -283,7 +287,7 @@ export function OfHoja({ v }: { v: Of }) {
   // varios y planes llegan con sus bloques (4e y 4f): por ahora se llama al negocio.
   // 4e: la emergencia se pide a los Pro 24/7 que llegan a tu casa (/emergencia); la grúa y los planes, todavía llamando.
   const conPre = v.pre?.svc === s.id;
-  const { acc, tiendaGo, cotizarSolo, emer, desp, plan, llamar, pm, pmGo } = modoDe(op, s, !!v.tienda, conPre);
+  const { acc, tiendaGo, cotizarSolo, emer, desp, plan, llamar, pm, pmGo, nodom } = modoDe(op, s, !!v.tienda, conPre);
   const cta = etiquetaBase(op, s, es, !!v.tienda, false, conPre) ?? (sinDato ? (auto ? E2("Agrega tu vehículo", "Add your vehicle") : E2("Agrega tu casa", "Add your home"))
     : bad ? E2("No se puede con este", "Not possible with this one") : pend ? `${E2("Elige: ", "Choose: ")}${pend.title.toLowerCase()}` : sinTotal ? E2("Elige otra opción", "Choose another option") : acc === "reservar" ? ctaEtiqueta("reservar", !es) : auto ? E2("Elegir día y hora", "Choose day and time") : E2("Elegir franja", "Choose a time window"));
   const go = () => {
@@ -293,6 +297,7 @@ export function OfHoja({ v }: { v: Of }) {
     if (pmGo) return router.push(`/n/${op.negocio.id}/pieza?s=${s.id}`);
     if (tiendaGo) { v.cerrar(); return v.tienda?.(); }
     if (cotizarSolo) return router.push(`/n/${op.negocio.id}/preestimado?s=${s.id}`);
+    if (nodom && !op.negocio.telefono) return op.negocio.direccion ? void abrirComoLlegar({ dir: op.negocio.direccion }) : undefined;
     if (llamar) return v.llamar();
     if (a.walk) return void abrirComoLlegar({ dir: op.negocio.direccion ?? op.negocio.nombre });
     if (sinDato) return v.setSheet(auto ? "veh" : "casa");
@@ -322,6 +327,16 @@ export function OfHoja({ v }: { v: Of }) {
             {(a.inc ?? []).map((z) => <div key={z.es} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.45] text-ink/75"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open)" strokeWidth={2.2} /></span>{v.nm(z)}</div>)}
             {(a.no ?? []).map((z) => <div key={z.es} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.45] text-ink/60"><span className="grid flex-none pt-0.5"><Icon name="info" size={13} color="rgba(11,14,18,.6)" /></span>{v.nm(z)}</div>)}
           </div>) : null}
+        {nodom && (
+          <div data-pieza="sin-domicilio" className="mt-5 rounded-2xl bg-paper p-3.5">
+            <div className="flex items-start gap-[11px]">
+              <span className="grid h-9 w-9 flex-none place-items-center rounded-[11px] bg-action/[.12]"><Icon name="info" size={18} color="var(--tl-action)" /></span>
+              <div className="min-w-0 flex-1"><div className="text-[14px] font-extrabold leading-[1.3]">{E2(`${op.negocio.nombre} todavía no puede atender a domicilio`, `${op.negocio.nombre} can’t do home service yet`)}</div>
+                <div className="mt-[3px] text-pretty text-[12px] font-medium leading-[1.5] text-ink/65">{op.negocio.direccion ? (op.negocio.telefono ? E2("Llama para preguntar o ve al negocio.", "Call to ask or go to the business.") : E2("Puedes ir al negocio.", "You can go to the business.")) : op.negocio.telefono ? E2("Llama para preguntar.", "Call to ask.") : E2("Vuelve a mirar más adelante.", "Check back later.")}</div></div>
+            </div>
+            {op.negocio.direccion && op.negocio.telefono && <div className="mt-3 flex"><Button variant="secondary" size="md" icon="pin" block onClick={() => void abrirComoLlegar({ dir: op.negocio.direccion! })}>{E2("Cómo llegar", "Directions")}</Button></div>}
+          </div>
+        )}
         {!llamar && !desp && !pm && !a.walk && !(auto && vehM === "no") && <div className="mt-5"><Bloque v={zipM ? { ...v, cp: zipM } : v} sz={!!a.sz} /></div>}
         {pm && (
           <div data-screen-label="Servicio · el precio depende de la medida" className="mt-5 rounded-2xl bg-paper p-3.5">
@@ -361,7 +376,7 @@ export function OfHoja({ v }: { v: Of }) {
             <div className="mt-3 flex"><Button variant="secondary" size="md" icon="search" block onClick={() => router.push(`/n/${op.negocio.id}/pieza?s=${s.id}`)}>{E2("Preguntar por una pieza", "Ask about a part")}</Button></div>
           </div>
         )}
-        {(PRE_K[op.rubro] ?? []).includes(s.k) && op.can && !op.cotOff && !cotizarSolo && !conPre && ( // la misma lista de la regla común del servidor (puedePre)
+        {(PRE_K[op.rubro] ?? []).includes(s.k) && op.can && !op.cotOff && !cotizarSolo && !conPre && !nodom && ( // la misma lista de la regla común del servidor (puedePre)
           <div data-screen-label="Servicio · pre-estimado" className="mt-[18px] rounded-2xl border-[1.5px] border-dashed border-action/35 bg-action/[.04] p-3.5">
             <div className="flex items-start gap-[11px]">
               <span className="grid h-9 w-9 flex-none place-items-center rounded-[11px] bg-action/[.12]"><Icon name="image" size={18} color="var(--tl-action)" /></span>
@@ -378,7 +393,7 @@ export function OfHoja({ v }: { v: Of }) {
   const pie = (
     <div className="flex flex-none items-center gap-3.5 border-t border-ink/[.08] bg-white px-4 pb-[22px] pt-3 lg:pb-4">
       <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{E2("TOTAL", "TOTAL")}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{pm ? E2("Pregunta el precio", "Ask for the price") : totalL}</div></div>
-      <div className="flex min-w-0 flex-1"><Button block icon={emer || desp ? "warning" : llamar ? "phone" : cotizarSolo ? "image" : pmGo ? "search" : undefined} variant={emer || desp ? "danger" : undefined} disabled={!emer && !desp && !plan && !llamar && !a.walk && !tiendaGo && !cotizarSolo && !pmGo && !sinDato && (bad || !!pend)} onClick={go}>{cta}</Button></div>
+      <div className="flex min-w-0 flex-1"><Button block icon={emer || desp ? "warning" : nodom && !op.negocio.telefono ? "pin" : llamar ? "phone" : cotizarSolo ? "image" : pmGo ? "search" : undefined} variant={emer || desp ? "danger" : undefined} disabled={(nodom && !op.negocio.telefono && !op.negocio.direccion) || !emer && !desp && !plan && !llamar && !a.walk && !tiendaGo && !cotizarSolo && !pmGo && !sinDato && (bad || !!pend)} onClick={go}>{cta}</Button></div>
     </div>
   );
   return (

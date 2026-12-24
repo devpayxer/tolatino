@@ -36,6 +36,7 @@ Cambiar algo pide **cat/encender** (hoy, el rol Admin), un motivo, y queda en la
 | Separas dos que se fusionaron | Si a la que recibió a la otra se le puso un permiso después, primero ponle el mismo a la que vuelve. |
 | Una oferta o novedad lleva un servicio que hoy no sale por su permiso | No sale, y tampoco se avisa a quienes siguen al negocio. |
 | Un sugerido dice **Pide permiso** | Se puede encender si su permiso tiene al menos una regla. Solo lo ofrece quien tenga el permiso. |
+| El permiso **Inspector autorizado por el estado** (inspección y emisiones de Auto) | No lleva número: es la etiqueta que el taller declara y el equipo verifica. La regla **Federal** la pide en todo estado. Si comprobaste en la página oficial de un estado que no tiene ni inspección ni emisiones, agrega ahí la regla **El estado no tiene programa de inspección**: sus talleres la venden sin etiqueta desde ese momento. Hoy solo Kansas. No se puede poner para todo el país. |
 | Tu rol no tiene cat/encender | Ves todo y no cambias nada; el servidor también lo rechaza. |
 
 ## Preguntas frecuentes
@@ -79,6 +80,7 @@ Changing anything needs **cat/encender** (today, the Admin role) and a reason, a
 | You split two that were merged | If the one that received the other was given a permit afterwards, first set the same one on the one that comes back. |
 | An offer or update carries a service that doesn’t show today because of its permit | It doesn’t show, and the business’s followers aren’t notified either. |
 | A suggestion says **Needs a permit** | It can be turned on if its permit has at least one rule. Only those with the permit can offer it. |
+| The **State-authorized inspector** permit (Auto inspection and emissions) | It has no number: it is the label the shop declares and the team verifies. The **Federal** rule asks for it in every state. If you confirmed on a state’s official page that it has neither inspections nor emissions tests, add the rule **The state has no inspection program** there: its shops sell it without the label from then on. Today, only Kansas. It cannot be set for the whole country. |
 | Your role lacks cat/encender | You see everything and change nothing; the server rejects it too. |
 
 ### FAQ

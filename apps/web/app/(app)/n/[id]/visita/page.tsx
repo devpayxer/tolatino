@@ -48,6 +48,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!op) notFound();
   const s = op.servicios.find((x) => x.id === sp.s);
   if (!op.can || !op.atiende || !s || s.a?.walk || ["grua", "emer", "plan"].includes(s.k)) redirect(`/n/${id}?tab=svc`);
+  // Va donde está el carro y el negocio todavía no puso su punto: no hay visita que reservar; su hoja lo dice y ofrece llamar o ir.
+  if (op.sinPunto && s.a?.w === "dom") redirect(`/n/${id}?tab=svc&of=${s.id}`);
   // Un servicio con precio según la medida se pregunta primero: sin un pre-estimado no hay horas que enseñar (vuelve a su hoja, que lo dice).
   if (s.a?.pm && !sp.pre) redirect(`/n/${id}?tab=svc&of=${s.id}`);
   const opts: Record<string, number> = {};

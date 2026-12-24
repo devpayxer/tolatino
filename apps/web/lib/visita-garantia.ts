@@ -58,6 +58,9 @@ async function agenda(c: Q, g: FotoVisita): Promise<{ ok: true; x: Ctx; G: Perso
       : { es: `${g.nombre} no está recibiendo citas en To'Latino, así que esta visita no se puede reservar por ahora.`, en: `${g.nombre} is not taking bookings on To'Latino, so this visit cannot be booked for now.` } };
   }
   if ((await puedeVisita(c, x)) === "pausa") return { ok: false, msg: { es: `${x.name} tiene las citas en pausa, así que esta visita no se puede reservar por ahora.`, en: `${x.name} has paused bookings, so this visit cannot be booked for now.` } };
+  // Un trabajo que pide un permiso (0532, 0792) no se agenda con quien hoy no lo tiene: se dice y queda pedir revisión.
+  if (g.svcId && (await c.query(`select 1 from items i where i.id = $1::bigint and i.business_id = $2 and not ${CONTROL_OK("i")}`, [g.svcId, g.negocio])).rowCount)
+    return { ok: false, msg: { es: `${x.name} no tiene hoy verificado el permiso que pide ese trabajo, así que esta visita no se puede reservar por ahora.`, en: `${x.name} does not have the permit that job needs verified today, so this visit cannot be booked for now.` } };
   const G = (await gente(c, x)).filter((p) => p.recibe);
   if (!G.length) return { ok: false, msg: { es: `${x.name} no tiene a nadie que reciba citas en línea por ahora.`, en: `${x.name} has no one taking online bookings right now.` } };
   const occ = await ocupadas(c, x);

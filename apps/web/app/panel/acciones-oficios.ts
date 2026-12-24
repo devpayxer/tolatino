@@ -123,6 +123,14 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
     if (mal) return no(mal.es, mal.en);
     if (sub !== null && p?.visible !== false && !tienePrecio(cat, v.v.k, v.v.cents, v.v.dur, v.v.a, gratis))
       return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
+    // 0792 · La inspección del estado (o la de emisiones) nace de su propio servicio: ni un extra ni otro servicio se vuelve una, y ella no se vuelve otra cosa. La base también lo rechaza.
+    if (cat === "NEG-AUTO") {
+      const z = (await c.query<{ es: boolean; extra: boolean; suya: boolean }>(`select es_inspeccion_estado($1, $2, $3) as es, exists (select 1 from jsonb_array_elements($4::jsonb) x where es_inspeccion_estado(null, x->'n'->>'es', x->'n'->>'en')) as extra,
+                   exists (select 1 from service_templates t where t.id = $5::bigint and t.license_need = 'inspeccion_estado') as suya`, [v.v.k, name, en, JSON.stringify(v.v.a.x ?? []), tpl])).rows[0]!;
+      if (z.extra) return no("La inspección del estado o de emisiones va como un servicio aparte, no como extra.", "The state inspection or emissions test goes as its own service, not as an extra.");
+      if (z.es && tpl && !z.suya) return no("Este servicio es otro: para la inspección del estado o de emisiones, crea uno nuevo.", "This is a different service: create a new one for the state inspection or emissions test.");
+      if (antes?.tpl && z.suya && !z.es && v.v.k !== antes.k) return no("Esta es tu inspección del estado: para otro servicio, crea uno nuevo.", "This is your state inspection: create a new one for a different service.");
+    }
     const foto = typeof p?.foto === "string" && /^(https?:\/\/|\/)[^\s"']{1,500}$/.test(p.foto) ? p.foto : null;
     // F3 · Una foto nueva: de media, visible, no privada (lib/fotos-catalogo.ts; el mismo criterio que los demás destinos públicos).
     if (!(await fotosDeCatalogoOk(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos: foto ? [foto] : [] }))) return no("Vuelve a subir la foto.", "Upload the photo again.");
@@ -192,7 +200,9 @@ export async function especialidadDeclarar(negocio: string, clave: string, si: b
   return hacer(negocio, async (c, a) => {
     if (!(ETIQUETAS_EDITABLES as readonly string[]).includes(clave) || typeof si !== "boolean") return no("Ese dato no se guarda aquí.", "That field is not saved here.");
     const subs = (await especialidadesVivas(a.negocio.id, c)).map((x) => x.id);
-    if (![...(await perfilesDe(subs, c)).values()].some((x) => x.biz.includes(clave))) return no("Tu especialidad no pide ese dato.", "Your specialty does not ask for that field.");
+    // 0792 · La etiqueta de inspector también la declara quien ya ofrece la inspección del estado, tenga o no esa especialidad.
+    const ofrece = clave === "inspector_pa" && !!(await c.query(`select 1 from items i join service_templates t on t.id = i.template_id where i.business_id = $1 and i.removed_at is null and t.license_need = 'inspeccion_estado' limit 1`, [a.negocio.id])).rowCount;
+    if (!ofrece && ![...(await perfilesDe(subs, c)).values()].some((x) => x.biz.includes(clave))) return no("Tu especialidad no pide ese dato.", "Your specialty does not ask for that field.");
     const antes = (await c.query<{ v: boolean | null }>(`select (category_attrs->'declarado'->>$2::text)::boolean as v from businesses where id = $1 for update`, [a.negocio.id, clave])).rows[0]?.v === true;
     await c.query(`update businesses set category_attrs = jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{declarado}', coalesce(category_attrs->'declarado', '{}'::jsonb) || jsonb_build_object($2::text, $3::boolean), true), updated_at = now() where id = $1`, [a.negocio.id, clave, si]);
     await auditar(c, a, "especialidad.declarado", { [clave]: antes ? "sí" : "no" }, { [clave]: si ? "sí" : "no" });
