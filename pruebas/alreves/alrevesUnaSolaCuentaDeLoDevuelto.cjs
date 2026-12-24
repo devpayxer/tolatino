@@ -6,7 +6,7 @@ const R = ENT.RAIZ, G = 'unaSolaCuentaDeLoDevuelto', L = 'apps/web/lib/', C = L 
 const PEND = "p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)";
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
-  [L + 'encargos.ts', 'cobro_queda(p.id) as falta', PEND + '::int as falta', 'por su cuenta'],
+  [L + 'layaway.ts', 'coalesce(sum(cobro_queda(p.id)), 0)::int as n', `coalesce(sum(${PEND}), 0)::int as n`, 'por su cuenta'],
   [L + 'evt-cambios.ts', 'sum(cobro_queda(p.id))', `sum(${PEND})`, 'por su cuenta'],
   [N, 'y.devuelto += q.devuelto;', 'y.devuelto += p.ref + pend;', 'por su cuenta'],
   [M, "coalesce(sum(r.amount_cents) filter (where r.status = 'pending'), 0)", '0', 'lo que va de vuelta'],
@@ -25,7 +25,6 @@ const casos = [
   [M, "case when cobro_en_duda(p.id) = 'mano' then", 'case when true then', 'el equipo tiene otro tope'],
   [S, 'P.some((p) => p.espera || p.duda)) return;', 'P.some((p) => p.espera)) return;', 'se cuenta una sola vez'],
   [L + 'mercado.ts', '!r.duda && falta > 0', 'falta > 0', 'Mercados espera'],
-  [N, '|| p.duda || p.cobrado - p.devuelto <= 0', '|| p.cobrado - p.devuelto <= 0', 'no se cierra con una cuenta en duda'],
   [N, 'if (p.duda === "camino"', 'if (p.duda === "nunca"', 'no se cierra con una cuenta en duda'],
   [L + 'ayuda-cita.ts', 'if (p?.duda && h.offer)', 'if (false && h.offer)', 'ni responde un monto en duda'],
   [L + 'ayuda-acuerdo.ts', 'cobro_en_duda(p.id) is not null)', 'false)', 'la rebaja no se aplica en duda'],

@@ -32,8 +32,8 @@ let n = 0; const fallas = []; const ok = (x, m) => { n++; if (x) console.log('  
     return { num, op, idem: enc ? `ccx-${op}` : `sal-${num}` };
   }; hold.n = 0;
   // Un plan aceptado: abono $64 y cuatro pagos de $64 (10 % de cargo). app y local: cuántos pagos hechos en la app y en la tienda, además del abono.
-  const plan = ({ st = 'active', app = 1, local = 0, tarde = 0, biz = BIZ, ost = 'confirmed', cap, abono = {} } = {}) => {
-    const x = hold({ st: ost, stage: 'accepted', p: null, tot: 32000, biz, listo: "now() + interval '1 day'" }); x.idem = `lay-${x.num}`;
+  const plan = ({ st = 'active', app = 1, local = 0, tarde = 0, biz = BIZ, ost = 'confirmed', cap, abono = {}, stage = 'accepted' } = {}) => {
+    const x = hold({ st: ost, stage, p: null, tot: 32000, biz, listo: "now() + interval '1 day'" }); x.idem = `lay-${x.num}`;
     const pl = sql(`insert into layaway_plans (operation_id, city_id, total_cents, down_pct, down_cents, n_payments, every_days, cancel_pct, terms, accepted_version, status) values (${x.op}, 'hzl', 32000, 20, 6400, 4, 14, 10, '{"es":"-","en":"-"}', 'lay-v1', '${st}') returning id`).split('\n')[0];
     const vivo = st !== 'pending';
     pago(x.op, { kind: 'deposit', monto: 6400, base: 'captured', ...(cap ? { cap } : {}), ...abono }, biz);
@@ -55,9 +55,10 @@ let n = 0; const fallas = []; const ok = (x, m) => { n++; if (x) console.log('  
   const pagado = { como: 'pagado' }, camino = { st: 'confirmed', stage: 'on_the_way', modo: 'delivery' };
   const SALIDAS = [
     ['el cliente cancela', (p) => hold({ p, det: pagado }), (m, x) => m.A.apartadoCliente(U, x.num, { que: 'cancelar' }), 'cancelled', 'dev_sola', 'biz_apartado'],
+    ['el cliente cancela uno guardado (con la etapa vacía)', (p) => hold({ p, det: pagado, st: 'confirmed', stage: null, listo: "now() + interval '1 day'" }), (m, x) => m.A.apartadoCliente(U, x.num, { que: 'cancelar' }), 'cancelled', 'dev_sola', 'biz_apartado'],
     ['la tienda no lo tiene', (p) => hold({ p, det: pagado }), (m, x) => m.A.apartadoNegocio(BIZ, x.num, { que: 'no' }, DUENO), 'declined', 'apt_no', ''],
     ['nadie contestó', (p) => hold({ p, det: pagado, vence: "- interval '1 minute'" }), (m, x) => m.A.barrerApartados({ numero: x.num }), 'expired', 'apt_vence', 'biz_apartado'],
-    ['no pasó a tiempo (con la etapa vacía)', (p) => hold({ p, det: pagado, st: 'confirmed', stage: null, listo: "now() - interval '1 minute'" }), (m, x) => m.A.barrerApartados({ numero: x.num }), 'expired', 'apt_vence', 'biz_apartado'],
+    ['no pasó a tiempo', (p) => hold({ p, det: pagado, st: 'confirmed', stage: 'accepted', listo: "now() - interval '1 minute'" }), (m, x) => m.A.barrerApartados({ numero: x.num }), 'expired', 'apt_vence', 'biz_apartado'],
     ['la tienda no lo envió', (p) => hold({ p, st: 'confirmed', stage: 'accepted', modo: 'delivery', listo: "now() - interval '1 minute'" }), (m, x) => m.A.barrerApartados({ numero: x.num }), 'expired', 'apt_vence', 'biz_apartado'],
     ['encargo · el cliente cancela', (p) => hold({ p, enc: true }), (m, x) => m.A.apartadoCliente(U, x.num, { que: 'cancelar' }), 'cancelled', 'enc_cx', 'biz_enc_cx'],
     ['encargo · la tienda no puede', (p) => hold({ p, enc: true }), (m, x) => m.A.apartadoNegocio(BIZ, x.num, { que: 'no' }, DUENO), 'declined', 'enc_no', ''],
@@ -109,7 +110,15 @@ let n = 0; const fallas = []; const ok = (x, m) => { n++; if (x) console.log('  
   { const x = plan({ app: 0, cap: 100 }); await cx(M, x); ok(/deposit 5760 failed/.test(devs(x)) && deuda(x).startsWith('stuck') && alertas(x) === '1' && !/Te devuelven/.test(cuerpo(U, x)), `Stripe dice que no: «${cuerpo(U, x)}» [${devs(x)}]`); }
   { const x = plan(); disputa(x); await cx(M, x); ok(devs(x) === 'balance1 6400 done' && deuda(x).startsWith('open') && /tu banco/.test(cuerpo(U, x)), `el abono en disputa espera; el otro vuelve: «${cuerpo(U, x)}»`); }
   { const b = tienda('Se fue'), x = plan({ biz: b }); sql(`update businesses set status = 'suspended' where id = '${b}'`); await cx(M, x); ok(devs(x) === 'deposit 6400 done,balance1 6400 done' && kept(x) === '0', `la tienda se fue: vuelve todo, sin cargo [${devs(x)}]`); }
-  for (const [s, que, d, k] of [['requires_capture', 'un pago a medio cobrar se cobra antes y cuenta', DOS, '1280'], ['canceled', 'un pago que ya no se deja cobrar se suelta y no cuenta', 'deposit 5760 done', '640']]) { const x = plan({ app: 0 }); pago(x.op, { kind: 'balance', seq: 1, monto: 6400, sim: s }); const r = await cx(M, x); ok(r.ok && devs(x) === d && kept(x) === k, `${que} [${devs(x)} · ${pagos(x)}]`); }
+  // La cuota a medio cobrar no es un abono: se suelta (nunca se cobra para devolverla) y no paga cargo. La de los últimos minutos espera, y si entra vuelve entera.
+  const vieja = (x) => sql(`update payments set held_at = now() - interval '11 minutes' where operation_id = ${x.op} and status = 'held'`), YA = 'deposit 5760 done';
+  for (const [s, que, d] of [['requires_capture', 'una cuota retenida que nadie está pagando se suelta', YA], ['canceled', 'una que ya no se deja cobrar, también', YA], ['succeeded', 'una que Stripe ya había cobrado vuelve entera', YA + ',balance1 6400 done']]) { const x = plan({ app: 0 }); pago(x.op, { kind: 'balance', seq: 1, monto: 6400, sim: s }); vieja(x); const r = await cx(M, x); await barre(x);
+    ok(r.ok && devs(x) === d && kept(x) === '640' && deuda(x) === 'done true', `${que} [${devs(x)} · ${pagos(x)} · ${deuda(x)}]`); }
+  for (const entra of [false, true]) { const x = plan({ app: 0 }), q = pago(x.op, { kind: 'balance', seq: 1, monto: 6400, sim: entra ? 'succeeded' : 'requires_capture' }), r = await cx(M, x); await M.P.repararPlanes(BIZ);
+    ok(r.ok && pagos(x) === 'deposit captured,balance held' && deuda(x).startsWith('open') && /retención de \$64/.test(cuerpo(U, x)), `cancelado al momento, la cuota sigue retenida (puede estar pagándose) y la deuda abierta: «${cuerpo(U, x)}»`);
+    if (entra) sql(`update payments set status = 'captured', captured_at = now() where id = ${q}`); else { vieja(x); await M.P.repararPlanes(BIZ); } await barre(x);
+    ok(devs(x) === (entra ? YA + ',balance1 6400 done' : YA) && deuda(x) === 'done true' && avisos(U, x) === 'lay_cancelado' + ',pay_refund'.repeat(entra ? 2 : 1), `… ${entra ? 'si entra, vuelve entera' : 'pasados 10 minutos el barrido la suelta y no la cobra'} [${devs(x)} · ${pagos(x)} · ${deuda(x)} · ${avisos(U, x)}]`); }
+  { const x = plan(); sql(`update operations set status = 'cancelled', cancelled_at = now() where id = ${x.op}; update layaway_plans set status = 'cancelled', cancelled_at = now(), fee_kept_cents = 0 where id = ${x.plan}`); await Promise.all([M.A.repararApartados(BIZ), M.A.repararApartados(BIZ)]); ok(devs(x) === 'deposit 6400 done,balance1 6400 done', `soltado por la tienda y el proceso cayó: el barrido (dos a la vez) lo devuelve una vez [${devs(x)}]`); }
   for (const [que, st, ost, fin] of [['la tienda no lo tiene', 'pending', 'pending', (x) => M.A.apartadoNegocio(BIZ, x.num, { que: 'no' }, DUENO)], ['cancela antes de empezar', 'pending', 'pending', (x) => M.A.apartadoCliente(U, x.num, { que: 'cancelar' })]]) { const x = plan({ st, ost, app: 0, abono: { base: 'held' } }); await fin(x); ok(devs(x) === 'deposit 6400 done' && alertas(x) === '0' && kept(x) === '0', `${que}: el abono vuelve entero, sin cargo [${devs(x)}]`); }
   { const x = plan({ st: 'pending', ost: 'change_proposed', app: 0, abono: { base: 'held', sim: 'requires_capture' } }); await M.P.repararPlanes(BIZ); ok(pagos(x) === 'deposit held' && deuda(x) === 'ninguna', 'con un cambio propuesto el plan sigue vivo: el barrido no suelta el abono'); }
   { const x = plan({ st: 'paid', app: 4 }); const r = await M.A.apartadoCliente(U, x.num, { que: 'cancelar' }); ok(!r.ok && estado(x) === 'confirmed' && devs(x) === 'ninguna', 'pagado completo: no se cierra dejando su dinero dentro'); }

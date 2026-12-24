@@ -6,7 +6,7 @@ import { dineroNegocio, seDebe, type Deuda } from "./devolucion-sola";
 import type { DevCancelar } from "./devolucion-cancelar";
 
 /* S-82 · Lo común de las salidas de una tienda (apartados, layaway, encargos y lo que salió y no se entregó): quien termina una operación deja escrito, en su misma transacción, que el
-   dinero vuelve (lib/devolucion-sola.ts es quien lo devuelve). Orden de candados, siempre: los cobros por id → la operación → el plan. Guardián salidaTiendaDevuelve. */
+   dinero vuelve (lib/devolucion-sola.ts es quien lo devuelve). Orden de candados, siempre: los cobros por id → el plan (layaway) → la operación. pagarCuota toma solo el plan: agrega su cobro y no espera por ninguno. Guardián salidaTiendaDevuelve. */
 type Bi = { es: string; en: string };
 /* Los cobros de la operación, antes que la operación: quien está cobrando y quien está cerrando se esperan, no se bloquean entre sí. */
 export async function tomarCobros(c: PoolClient, op: string): Promise<void> {

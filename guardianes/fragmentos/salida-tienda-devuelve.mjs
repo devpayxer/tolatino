@@ -1,6 +1,6 @@
 // 24 dic · Guardián salidaTiendaDevuelve (S-82; dinero: CE, nace con su «al revés»). Todo lo de una tienda que termina sin que la persona lo reciba devuelve solo. Afirma:
 //   (1) En cada salida, en este orden: los cobros con candado, el cambio de estado, la deuda en la MISMA transacción, saldar después del commit, el aviso con lo que saldar leyó y dicho al final.
-//   (2) Layaway: antes de cancelar se termina el pago a medias, la cuenta se hace con los candados puestos y se queda solo el cargo del acuerdo; un plan cerrado no cobra una cuota más.
+//   (2) Layaway: cobros → plan → operación en todos; la cuenta se hace con los candados puestos y se queda solo el cargo del acuerdo; un plan cerrado no cobra una cuota más: la suelta.
 //   (3) Nadie resta lo devuelto por su cuenta (cobro_queda) y la deuda se abre solo si hay dinero vivo, declarando quién lee.
 // Al revés: pruebas/alreves/alrevesSalidaTiendaDevuelve.cjs. De verdad: pruebas/e2e/salidas-tienda.cjs.
 import { existsSync } from "node:fs";
@@ -14,10 +14,13 @@ const SALIDAS = [
   [A, "pasarACaja", ["await tomarCobros(c, op);", "set status = 'confirmed'", "await deberCaja(c, op, u.num);", "await saldar(`caja-", "dineroCliente(L)", '"apt_caja"']],
   [A, "cobrarApartado", ["if (monto <= 0) {", "await tomarCobros(c, opId);", "idem: `cero-${p.num}`", "await saldar(`cero-${p.num}`)", "if (hecho && enCaja) {", "await deberCaja(c, opId, p.num);", "await saldar(`caja-${p.num}`)"]],
   [A, "repararApartados", [TOMA, DEBE, "await saldar(idem)"]],
-  [LA, "cancelarPlan", ["await terminarPagos(x.op, quien);", TOMA, "for no key update", "await planTomado(c, x.op)", "p.status = 'held'", "await planDe(x.op, c)", "update layaway_plans set status = 'cancelled'", "await deberPlan(c, x, v.siCancela.cargo,", "await saldar(llavePlan(x.numero))", '"lay_cancelado"', '"biz_apartado"', "await dicho(llavePlan(x.numero))"]],
+  [LA, "cancelarPlan", [TOMA, "await planTomado(c, x.op)", "for no key update", "await planDe(x.op, c)", "update layaway_plans set status = 'cancelled'", "await deberPlan(c, x, v.siCancela.cargo,", "await soltarCuotas(x.op)", "await saldar(llavePlan(x.numero))", '"lay_cancelado"', '"biz_apartado"', "await dicho(llavePlan(x.numero))"]],
   [LA, "pagarCuota", ["await planTomado(c, x.op)", 'if (vivo !== "active" && vivo !== "late") return no(', "cob.retenerPedido("]],
-  [LA, "liquidarCuota", ["if (!p.vivo) { await soltarPago(p.id); return", "await pasarela.cobrar("]],
-  [LA, "repararPlanes", ["await liquidarCuota(x.pid,", 'else if (["cancelled", "declined", "expired"].includes(x.ost) && !x.debe)', DEBE]],
+  [LA, "liquidarCuota", ["if (!p.vivo) { await soltarCuotas(p.op, p.id); return", "await pasarela.cobrar(", "if (!vivo) return {", "if (hecho?.vivo) await avisarPago("]],
+  [LA, "activarPlan", ["await tomarCobros(c, opId);", "for update of lp"]],
+  [LA, "soltarCuotas", ["interval '10 minutes'", "lp.status = 'cancelled'", "await cob.soltarSuelta("]],
+  [LA, "reembolsarPlan", ["await soltarCuotas(opId);", "await tomarCobros(c, opId); await deberPlan(c, p, p.kept,", "await saldar("]],
+  [LA, "repararPlanes", ['if (x.kind === "balance" && x.lst === "cancelled") await soltarCuotas(x.op);', "await liquidarCuota(x.pid,", 'else if (["cancelled", "declined", "expired"].includes(x.ost) && !x.debe)', DEBE]],
   [E, "cancelarEncargo", ["await tomarCobro(c, numero);", "set status = 'cancelled'", DEBE, "await devolverEncargo("]],
   [E, "cancelarEncargoNegocio", ["await tomarCobro(c, x.numero);", "set status = 'cancelled'", DEBE, "await devolverEncargo("]],
   [C, "cobrarEncargo", ["await tomarCobros(c, opId);", "for update of o`", "set status = 'cancelled'", "await deber(c, { opId, idem: `ccx-${opId}`"]],
