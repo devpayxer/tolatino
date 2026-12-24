@@ -14,6 +14,9 @@ export const VERBO_SUB = (E2: EF): Record<string, string> => ({
   "catalogo.sub.plantilla_apagar": E2("apagó un servicio sugerido", "turned off a suggested service"), "catalogo.sub.plantilla_encender": E2("encendió un servicio sugerido", "turned on a suggested service"),
   "catalogo.sub.plantilla_orden": E2("cambió el orden de un servicio", "changed a service’s order"),
   // CA-4 · La experiencia de la categoría, sus familias y sus tipos de negocio.
+  "catalogo.seguro.agregar": E2("agregó una compañía de seguros", "added an insurance company"), "catalogo.seguro.abrir_estado": E2("agregó los seguros públicos de un estado", "added a state’s public insurance"),
+  "catalogo.seguro.ocultar": E2("ocultó un seguro", "hid an insurance"), "catalogo.seguro.mostrar": E2("volvió a mostrar un seguro", "showed an insurance again"),
+  "catalogo.seguro.plan_agregar": E2("agregó un plan de seguro", "added an insurance plan"), "catalogo.seguro.plan_ocultar": E2("ocultó un plan de seguro", "hid an insurance plan"), "catalogo.seguro.plan_mostrar": E2("volvió a mostrar un plan de seguro", "showed an insurance plan again"),
   "catalogo.sub.tipo": E2("cambió el tipo de negocio de la subcategoría", "changed the subcategory’s business type"),
   "catalogo.cat.experiencia_encender": E2("encendió la experiencia por subcategoría", "turned on the per-subcategory experience"),
   "catalogo.cat.experiencia_apagar": E2("apagó la experiencia por subcategoría", "turned off the per-subcategory experience"),

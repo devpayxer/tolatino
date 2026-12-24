@@ -3341,15 +3341,15 @@ const guardianes = {
       || !/await insertarFilas\(c, x\.negocio, filas, /.test(cuerpoFn(sinComent(AA), "altaAuto"))) falla(G, AC, 0, "el alta crea el servicio, plato o producto con precio o a la venta (debe ser price_cents = 0 y sell = false, en todo módulo)");
     // 22 dic (hallazgo F) · Con la categoría: en toda, precio = price_cents > 0 (o el diagnóstico con alt), la regla de la base; rng, sz y duración, solo en Auto.
     const tp = cuerpoFn(sinComent(OF), "tienePrecio").replace(/\s+/g, " ");
-    if (!/precio = Number\(cents\) > 0 \|\| gratis === true \|\| \(k === "diag" && Number\(x\.alt\) > 0\); if \(cat !== "NEG-AUTO"\) return precio;/.test(tp)
+    if (!/precio = Number\(cents\) > 0 \|\| gratis === true \|\| \(k === "diag" && Number\(x\.alt\) > 0\) \|\| \(cat === "NEG-SALUD" && \(k === "cotiza" \|\| \(k === "free" && Array\.isArray\(x\.seg\) && x\.seg\[0\] != null\)\)\); if \(cat !== "NEG-AUTO"\) return precio;/.test(tp)
       || !/if \(k === "cotiza" && !\(Array\.isArray\(x\.rng\) && x\.rng\[0\] > 0 && x\.rng\[1\] >= x\.rng\[0\]\)\) return false; if \(k === "lav" && !\(Array\.isArray\(x\.sz\) && x\.sz\.length === 3 && x\.sz\.every\(\(v\) => Number\(v\) > 0\)\)\) return false;/.test(tp)
       || !/return precio && \(k === "grua" \|\| Array\.isArray\(x\.days\) \|\| Number\(dur\) > 0\);/.test(tp)) falla(G, OF, 0, "tienePrecio no es la regla: precio mayor que $0 (o el diagnóstico con alt, o la marca «Gratis» del negocio) en toda categoría, y en Auto además rango, tamaños y duración");
     const vp = readFileSync(VP, "utf8"), linea = (k) => { const i = vp.indexOf(`export const ${k} = `); return i < 0 ? "" : vp.slice(i, vp.indexOf("\n", i)); };
     // La regla, una sola vez: precio primero; todo servicio con subcategoría o plantilla. 22 dic (hallazgo E) · No mira si la categoría está encendida:
     // apagarla dejaba salir y reservar a $0 lo que el alta creó sin precio.
     const m = /export const CON_PRECIO_CATALOGO = \(i: string\) =>\n\s+`([^`]*)`;/.exec(vp), CP = m ? m[1] : "";
-    if (CP !== "not (${i}.price_cents <= 0 and (${i}.subcategory_id is not null or ${i}.template_id is not null) and not (coalesce(${i}.svc_kind, '') = 'diag' and coalesce((${i}.svc_attrs->>'alt')::int, 0) > 0) and not ${i}.is_free)")
-      falla(G, VP, 0, "CON_PRECIO_CATALOGO no es «sin precio no sale»: a $0 (salvo el diagnóstico con su precio aparte y lo que el negocio marcó «Gratis», is_free), todo servicio con subcategoría o plantilla, esté o no encendida su categoría");
+    if (CP !== "not (${i}.price_cents <= 0 and (${i}.subcategory_id is not null or ${i}.template_id is not null) and not (coalesce(${i}.svc_kind, '') = 'diag' and coalesce((${i}.svc_attrs->>'alt')::int, 0) > 0) and not ${i}.is_free and not ((coalesce(${i}.svc_kind, '') = 'cotiza' or (coalesce(${i}.svc_kind, '') = 'free' and (${i}.svc_attrs->'seg'->>0) is not null)) and exists (select 1 from businesses bk where bk.id = ${i}.business_id and bk.category_id = 'NEG-SALUD')))")
+      falla(G, VP, 0, "CON_PRECIO_CATALOGO no es «sin precio no sale»: a $0 (salvo el diagnóstico con su precio aparte, lo que el negocio marcó «Gratis», is_free, y en Doctores «se cotiza» y «gratis con tu seguro» con seguros), todo servicio con subcategoría o plantilla, esté o no encendida su categoría");
     for (const f of [VP, OF, AO, AS, "apps/web/lib/visitas.ts"]) if (/catalogo_encendido|catalog_on/.test(sinComent(f))) falla(G, f, 0, "«sin precio no se vende» depende de que la categoría esté encendida (catalog_on): apagarla dejaría salir y reservar a $0");
     // 22 dic (Auto, retoques) · Las solicitudes leen la misma regla que la página: elegir a quién se le pide, el pre-estimado, la visita y el diagnóstico que se ofrecen, la
     // urgencia, los planes, la zona y lo que lee El Compa. Un servicio que no sale por no tener precio tampoco se pide, ni da un estimado de $0.
@@ -4044,7 +4044,7 @@ const guardianes = {
     // (3) Las reglas de la clase.
     const T = J.tablas ?? {}, regla = (t, col) => (T[t]?.reglas ?? []).find((r) => r.col === col), igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const OP = [{ tabla: "operations", id: "id", persona: "user_id" }];
-    const POR = [["op_private", "operation_id", OP, { note_enc: "null", patient_enc: "null", patient_age: "null", near_enc: "null", close_code: "null", interp: "false", reason: "case when reason in ('nino', 'fe', 'casa', 'otro', 'destinatario') then reason else null end", purge_at: "coalesce(purge_at, now())" }], ["operation_lines", "operation_id", OP, { instructions: "null" }],
+    const POR = [["op_private", "operation_id", OP, { note_enc: "null", patient_enc: "null", patient_age: "null", near_enc: "null", close_code: "null", interp: "false", reason: "case when reason in ('nino', 'fe', 'casa', 'otro', 'destinatario') then reason else null end", purge_at: "coalesce(purge_at, now())", follow_on: "null" }], ["operation_lines", "operation_id", OP, { instructions: "null" }],
       ["operation_events", "operation_id", [{ ...OP[0], si: "kind in ('change_asked', 'counter')" }], { note: `'{"es": "Pidió un cambio", "en": "Asked for a change"}'::jsonb` }],
       ["com_edits", "target_id", [{ tabla: "com_posts", id: "id", persona: "author_user_id", si: "target_kind in ('post')" }, { tabla: "com_comments", id: "id", persona: "author_user_id", si: "target_kind in ('comment')" }], { old_body: "''" }],
       ["delivery_messages", "operation_id", [{ ...OP[0], si: "sender in ('client') and kind in ('texto')" }], { body: "''" }],
@@ -20993,6 +20993,7 @@ const guardianes = {
       [AN, "hacer", N, String.raw`c, e\.s\.id, b\.id`, /return fn\(c, e\.s, b, e\.m\)/], [AN, "pedirFusion", N, String.raw`c, s\.id, o\.id`, /encolarCambio\(/],
       [AN, "noEsDuplicado", N, String.raw`c, s\.id, b`, /insert into business_dup_decisions/], [AN, "resenaOcultar", P, String.raw`c, s\.id, r\.autor`, /update reviews/],
       [AN, "comentarioOcultar", P, String.raw`c, s\.id, x\.autor`, /update post_comments/],
+      [AN, "paradaLlamada", N, String.raw`c, s\.id, q\.biz`, /marcarLlamada\(c, /], // Doctores · avisar por teléfono de una cita de un consultorio suspendido
       [PL, "hacer", N, String.raw`db\(\), s\.id, String\(negocio\)`, /const r = await hacer\(s,/], [PL, "mayoristaConfirmar", N, String.raw`db\(\), s\.id, id`, /insert into mayorista_confirmaciones/], [AD, "pagosPausar", N, String.raw`db\(\), s\.id, id`, /update stripe_accounts|aplicarPausaEnStripe\(/],
       [ACP, "compaAutoNegocio", N, String.raw`db\(\), s\.id, id`, /pausarEn\(|levantarPausa\(/],
       // FI-1a · Cancelar o cerrar una fiesta desde el equipo: ni la de su propia cuenta ni la de un negocio suyo.
@@ -21195,7 +21196,7 @@ const guardianes = {
     const CAMINOS = {
       [AN]: Object.fromEntries(["mensajeAlDueno", "invitarReclamar", "cambiarEstado", "restaurar", "cierreTemporal", "reabrir", "sello", "editarCampo", "especialidadesCambiar", "foto", "staffPagina", "nota", "licencia", "platoOcultar",
         "resenaOcultar", "novedadOcultar", "vacanteOcultar", "comentarioOcultar", "tipoForzado", "tipoServicioRevisado", "especialidadVerificar", "precioCorregir", "quienCorregir", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado", "puestoOcultar", "puestoProductoOcultar",
-        "pedirCategoria", "pedirTransferencia", "accesoPanelEquipo"].map((x) => [x, ["hacer"]])),
+        "pedirCategoria", "pedirTransferencia", "accesoPanelEquipo", "suspenderSalud", "paradaLlamada"].map((x) => [x, x === "paradaLlamada" ? [] : ["hacer"]])),
       [A + "acciones-confianza-hogar.ts"]: { declaracionQuitar: [] },
       [PL]: { ...Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])), mayoristaConfirmar: [] },
       [AD]: { pagosPausar: [] }, [A + "acciones-cotizaciones.ts"]: { cotizacionCerrar: [] }, [A + "acciones-pedidos-equipo.ts"]: { pedidoCancelarEquipo: ["cancelarAceptadoEquipo"] }, [A + "acciones-viajes-equipo.ts"]: { viajeEquipoAccion: ["viajeEquipo"] }, [A + "acciones-fiestas.ts"]: { fiestaEquipo: ["equipoFiesta"] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
@@ -21256,9 +21257,10 @@ const guardianes = {
       [A + "acciones-anfitriones.ts", ["anfVoz", "anfTipo", "anfPregunta", "anfPreguntaRetirar", "anfCiudad", "anfPausa", "anfFuente", "anfFuenteEstado", "anfFuenteProbar"], "las voces de la casa y sus fuentes"],
       [A + "acciones-apps.ts", ["appBuild", "appPausa", "llaveRetirar", "llaveProbar", "llaveComprobar", "pushCanal", "pushConfig", "pushProbar", "fichasSubir", "revisionCuenta", "revisionInterruptor", "pasoMarcar"], "las apps y sus llaves"],
       [A + "acciones-beta.ts", ["testerInvitar", "testerQuitar", "testerEnPlay", "testerEnlace", "errorEstado", "buildPedir"], "la beta de las apps"],
+      [A + "acciones-seguros.ts", ["seguroVisible", "seguroAgregar", "segurosPublicos", "planAgregar", "planVisible"], "el catálogo de aseguradoras de un estado: de todos los consultorios, no de uno"],
       [A + "acciones-canales.ts", ["waMandar", "waSimular"], "plantillas de WhatsApp"],
       [A + "acciones-catalogo.ts", ["subAgregar", "subEstado", "subNombre", "subMover", "subFusionar", "subSeparar", "catCiudad", "modCiudad", "catHorario", "catEjemplo",
-        "limiteCambiar", "sinAgregar", "sinActivo", "filtroActivo", "filtrosTodos", "seguroVisible", "fraseAgregar", "fraseActiva", "topeCargoDealer",
+        "limiteCambiar", "sinAgregar", "sinActivo", "filtroActivo", "filtrosTodos", "fraseAgregar", "fraseActiva", "topeCargoDealer",
         // CA-4 · la experiencia por subcategoría de una categoría, sus familias y sus tipos, y el tipo de una subcategoría: de toda la categoría, no de un negocio
         "catExperiencia", "famAgregar", "famNombre", "famMover", "famEstado", "tipoNombre", "tipoMover", "tipoEstado", "subTipo"], "el catálogo de categorías, filtros y frases: de todos los negocios, no de uno (volver a la foto de fábrica no pone la de nadie); catFotoSuya solo lee si la foto es de un negocio suyo (la misma consulta de catPortada) y no escribe nada"],
       [A + "dos-pasos/acciones.ts", ["accionEmpezarAlta", "accionConfirmarAlta", "accionCodigo", "accionRecuperacion", "accionSalirParaLlave"], "el segundo factor de quien entra al Super Admin: lo suyo, no un negocio ni un caso"],
@@ -21878,6 +21880,7 @@ const guardianes = {
       "apps/web/lib/mensajes-purga.ts": "privadas (privado/m/): sin copias", "apps/web/lib/ayuda-cita.ts": "privadas de una ayuda: sin copias",
       "apps/web/lib/datos/retener.ts": "privadas (privado/r/): sin copias",
       "apps/web/lib/viaje-purga.ts": "mira enOtraFila antes: con otra fila viva del mismo archivo, el archivo se queda y solo se vacía la fila del viaje",
+      "apps/web/lib/salud-mensajes.ts": "privadas de Mensajes (privado/m/, media_chat_privada en la base): sin copias",
       "apps/web/lib/mandao-barrido.ts": "privadas (privado/e/) de lo que se manda en un Mandao, que ningún envío tomó: sin copias",
     };
     for (const x of codigo) {

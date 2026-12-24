@@ -14,6 +14,7 @@ Cada toque se guarda al momento y tu página y Buscar lo dicen enseguida.
   ejemplo, «Medicaid y Medicare · sin seguro $85».
 - **Idiomas en la consulta:** Español, English, Português, Kreyòl (al menos uno).
 - **Consulta por video**, **intérprete**, **pacientes nuevos**.
+- **Que llame si faltó 3 veces:** quien no llegó a 3 citas contigo en 6 meses te llama para pedir otra. Viene apagado y solo vale en tu consultorio.
 - **Espera ahora sin cita** (solo si tienes un servicio «Sin cita»): cámbiala cuando se llene.
 - **Quién puede venir:** precio según tus ingresos; sin papeles ni seguro social.
 
@@ -67,6 +68,7 @@ Every tap is saved right away, and your page and Search say so immediately.
   "Medicaid and Medicare · uninsured $85."
 - **Languages at the visit:** Spanish, English, Português, Kreyòl (at least one).
 - **Video visit**, **interpreter**, **new patients**.
+- **Ask for a call after 3 no-shows:** anyone who missed 3 visits with you in 6 months calls you to book again. It starts off and only applies to your clinic.
 - **Walk-in wait right now** (only if you have a "Walk-in" service): change it when it fills up.
 - **Who can come:** sliding scale pricing; no papers or Social Security number.
 

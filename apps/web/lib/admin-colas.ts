@@ -163,6 +163,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
       : x.queue === "estafa" ? { title: `Posible estafa · ${b}`, sub: `${ESTAFA_L[x.sopr ?? ""] ?? "Le pidieron dinero"} · el anuncio está en pausa` }
       : x.queue === "fcancela" ? { title: `Fiestas canceladas · ${b}`, sub: "Canceló o no llegó a fiestas confirmadas · mira cada una" }
       : x.queue === "plantones" ? { title: `Plantones · ${b}`, sub: "3 o más «No vino» en 30 días · mira cada una" }
+      : x.queue === "sop" && x.subject_kind === "business" ? { title: `Avisar por teléfono · ${b}`, sub: "Su cita de hoy se canceló y no lo han abierto" }
       : x.queue === "sop" ? { title: `${AYUDA_DE[x.sopk ?? "order"] ?? "Ayuda con un pedido"} · ${b}`, sub: x.sopr === "inseguro" ? "Se sintió inseguro · va directo a To'Latino" : "El cliente espera una respuesta" }
       : x.queue === "mesa" ? { title: `Mesas no respetadas · ${b}`, sub: `${UMBRAL_NOCHE} o más en 30 noches · mira cada una` }
       : x.queue === "noid" ? { title: `Sin identificación · ${b}`, sub: `${UMBRAL_NOCHE} o más mesas con depósito en 30 noches` }
@@ -432,6 +433,8 @@ export async function caso(s: Staff, id: string) {
     const off = (await db().query<{ off: boolean }>(`select coalesce(modules_off ? 'svc', false) as off from businesses where id = $1`, [q.business_id])).rows[0]?.off ?? false;
     return { ...base, negocio, grupos: { L, pausado: off } };
   }
+  // DO-3 · Doctores: a quién llamar porque su cita de hoy se canceló (lib/salud-parada.ts).
+  if (q.queue === "sop" && q.subject_kind === "business" && q.business_id) return { ...base, negocio, paradas: await (await import("./salud-parada")).porLlamar(q.business_id) };
   if (q.queue === "sop" || q.queue === "cuidado" || q.queue === "salir" || q.queue === "estafa") {
     // Ayuda con un pedido: la solicitud, lo que pidió, la respuesta del negocio (si hubo) y el pedido.
     // Citas (3e): también el monto que pide, la decisión del negocio, sus fotos y lo que se puede devolver a la tarjeta.

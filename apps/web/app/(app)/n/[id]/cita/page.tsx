@@ -21,7 +21,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // «Cambiar» desde Tu cita: el mismo servicio, opciones, extras y persona de esa cita.
   const cv = u && sp.cambiar && /^C-\d{1,10}$/.test(sp.cambiar) ? await citaVista(u.id, sp.cambiar) : null;
   if (cv?.rubro) redirect(paginaCambiar(cv.negocio.id, cv.numero, cv.rubro)); // Auto y Hogar se cambian en su propia reserva
-  if (cv && (cv.salud || cv.pro)) redirect(`/cita/${cv.numero}`);
+  if (cv?.salud) redirect(paginaCambiar(cv.negocio.id, cv.numero, "salud"));
+  if (cv?.pro) redirect(`/cita/${cv.numero}`);
   const cambiar = cv && cv.negocio.id === id && (cv.st === "pend" || cv.st === "ok") ? cv : null;
   if (sp.cambiar && !cambiar) redirect(u ? `/cita/${sp.cambiar}` : `/entrar?volver=${encodeURIComponent(`/n/${id}/cita?cambiar=${sp.cambiar}`)}`);
   const cp = await citasPublica(id, u?.id ?? null, u && cambiar ? await idCita(u.id, cambiar.numero) : null);

@@ -89,6 +89,12 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
       const v = rub === "fe" ? limpiarFe(p?.k, Math.round(Number(p?.price) * 100), p?.a, fun) : rub === "fiesta" ? limpiarFiesta(p?.k, cV, aV) : rub === "trans" ? limpiarTrans(p?.k, cV, aV) : rub === "noche" ? limpiarNoche(p?.k, cV, aV) : rub === "edu" || rub === "ninos" || rub === "dep" ? limpiarInsc(p?.k, cV, aV, rub) : limpiarSP(rub, p?.k, rub === "pro" && p?.k === "pct" ? Math.round(Number(p?.price) * 100) : cV, aV);
       if (!v.ok) return no(v.es, v.en);
       k = v.k; attrs = v.a; cents2 = gratis ? 0 : v.cents;
+      // Doctores · «Gratis con tu seguro»: con cuáles, de los que acepta hoy. Lo dice el consultorio; sin ninguno no se guarda como gratis.
+      if (rub === "salud" && k === "free") {
+        const mios = (await c.query<{ i: string[] }>(`select insurers as i from health_settings where business_id = $1 for share`, [a.negocio.id])).rows[0]?.i ?? [];
+        attrs.seg = (attrs.seg ?? []).filter((s) => mios.includes(s));
+        if (!attrs.seg.length) return no("Marca con qué seguros no cuesta. Si falta uno, agrégalo primero en «Seguros e idiomas».", "Pick which insurance it costs nothing with. If one is missing, add it first in “Insurance and languages”.");
+      }
       // 6b · Noche especial: el evento tiene que ser de este negocio.
       if (rub === "noche" && k === "evento" && attrs.event_id && !(await c.query(`select 1 from events where id = $1::bigint and business_id = $2`, [attrs.event_id, a.negocio.id])).rowCount) return no("Ese evento no es de tu negocio.", "That event is not from your business.");
       // Noche: la entrada sigue al cover de «Esta noche» (no tiene precio propio).

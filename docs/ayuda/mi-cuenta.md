@@ -91,6 +91,7 @@ se cierran y tus pedidos y reservaciones salen de tu cuenta. Tienes 30 días par
 - **Sesiones abiertas** (Ajustes › Privacidad): cada una dice dónde está abierta, y la de una app su nombre y su versión («Este iPhone · To'Latino
   1.0 (12)»). Cierra las que no reconozcas.
 - **Buscar con la voz** (Ajustes › Privacidad): enciéndelo o apágalo.
+- **Ocultar lo de Doctores** (Ajustes › Privacidad): si alguien más usa tu teléfono, la portada de Mi cuenta no enseña tus citas, pedidos, eventos ni mensajes con consultorios. Ver «Tus datos de salud y de tu caso».
 - **Direcciones:** sugerencias mientras escribes, «Usar mi ubicación» y el pin en tu puerta. Ver «Tus direcciones y el pin en la puerta».
 - **Mis boletos:** al abrir Boletos con señal, el teléfono guarda los QR de todos tus próximos boletos para verlos sin señal.
 
@@ -228,6 +229,7 @@ your orders and bookings leave your account. You have 30 days to change your min
 - **Open sessions** (Settings › Privacy): each one says where it is open, and an app's says its name and its version («This iPhone ·
   To'Latino 1.0 (12)»). Close the ones you do not recognize.
 - **Voice search** (Settings › Privacy): turn it on or off.
+- **Hide Doctors items** (Settings › Privacy): if someone else uses your phone, the front page of My account does not show your visits, orders, events or messages with health offices. See «Your health and case data».
 - **Addresses:** suggestions while you type, «Use my location» and the pin at your door. See «Your addresses and the pin at the door».
 - **My tickets:** when you open Tickets with a signal, the phone saves the QR codes of all your upcoming tickets so you can see them offline.
 

@@ -209,23 +209,43 @@ const PONLE = 'Ponle tu precio para que salga en tu página.';
 
     parte('6 · tienePrecio es la regla de la base, en cada motor y cada forma de cobrar (hallazgo F)');
     const KS = cargarApp('apps/web/lib/catalogo-kinds.ts', stubs), OF = cargarApp('apps/web/lib/oficios.ts', stubs);
-    const ATT = [{}, { alt: 3000 }, { alt: 0 }, { rng: [5000, 9000] }, { sz: [2000, 3000, 4000] }], casos = [];
+    const ATT = [{}, { alt: 3000 }, { alt: 0 }, { rng: [5000, 9000] }, { sz: [2000, 3000, 4000] }, { seg: ['medicaid'] }, { seg: [] }, { seg: [null] }], casos = [];
     for (const cat of [...Object.keys(KS.KINDS_CAT), 'NEG-BELL', 'NEG-TIENDA']) for (const k of new Set([...KS.kindsDe(cat), 'fijo', 'diag', 'cotiza', 'lav'])) for (const cents of [0, 5000]) for (const a of ATT) for (const dur of [null, 30]) for (const g of [false, true])
       casos.push({ n: casos.length, cat, k, cents, a, dur, g, ts: OF.tienePrecio(cat, k, cents, dur, a, g) });
-    const base = new Map((await q(`select i.n, (${VP.CON_PRECIO_CATALOGO('i')}) as v from (select x.n, x.cents as price_cents, 'S'::text as subcategory_id, null::bigint as template_id, x.k as svc_kind, x.a as svc_attrs, x.g as is_free
-        from jsonb_to_recordset($1::jsonb) as x(n int, k text, cents int, a jsonb, g boolean)) i`, [JSON.stringify(casos)])).rows.map((x) => [x.n, x.v]));
+    const base = new Map((await q(`select i.n, (${VP.CON_PRECIO_CATALOGO('i')}) as v from (select x.n, x.cents as price_cents, 'S'::text as subcategory_id, null::bigint as template_id, x.k as svc_kind, x.a as svc_attrs, x.g as is_free, (select z.id from businesses z where z.category_id = x.cat limit 1) as business_id
+        from jsonb_to_recordset($1::jsonb) as x(n int, cat text, k text, cents int, a jsonb, g boolean)) i`, [JSON.stringify(casos)])).rows.map((x) => [x.n, x.v]));
     const otras = casos.filter((x) => x.cat !== 'NEG-AUTO'), autoC = casos.filter((x) => x.cat === 'NEG-AUTO');
     const dif = otras.filter((x) => x.ts !== base.get(x.n));
+    // KE (24 dic) · La excepción de Doctores, y solo ella: a $0 y sin la marca «Gratis», salen «se cotiza» y «gratis con tu seguro» con algún seguro; nada más, y en ninguna otra categoría.
+    const ke = otras.filter((x) => !x.g && x.cents === 0 && !(x.k === 'diag' && x.a.alt > 0) && base.get(x.n)), debe = otras.filter((x) => x.cat === 'NEG-SALUD' && !x.g && x.cents === 0 && (x.k === 'cotiza' || (x.k === 'free' && x.a.seg?.[0])));
+    ok(await v1(`select 1 as v from businesses where category_id = 'NEG-SALUD' limit 1`) && debe.length > 5 && ke.length === debe.length && ke.every((x) => debe.includes(x)), `sin precio solo sale lo de Doctores que lo dice (${ke.length} de ${debe.length})`);
     ok(otras.length > 500 && !dif.length, `fuera de Auto, el código y la base dicen lo mismo en ${otras.length} combinaciones${dif.length ? ` (no: ${JSON.stringify(dif.slice(0, 3))})` : ''}`);
     const flojos = autoC.filter((x) => x.ts && !base.get(x.n));
     ok(autoC.length > 50 && !flojos.length, `en Auto, lo que el código da por bueno la base también (${autoC.length})${flojos.length ? ` (no: ${JSON.stringify(flojos.slice(0, 3))})` : ''}`);
     // Lo que el validador de Auto deja guardar con precio (limpiarOficio) tiene precio en los dos lados.
     const forma = { fijo: { cents: 4500 }, desde: { cents: 4500 }, goma: { cents: 4500 }, insp: { cents: 4500 }, diag: { cents: 0, a: { alt: 3000 } }, cotiza: { cents: 0, a: { rng: [5000, 9000] } }, lav: { cents: 0, a: { sz: [2000, 3000, 4000] } }, grua: { cents: 9000 } };
     const guard = OF.KINDS.auto.map((k) => { const v = OF.limpiarOficio('auto', { k, dur: 30, ...forma[k] }); return { k, ok: v.ok, ts: v.ok && OF.tienePrecio('NEG-AUTO', v.v.k, v.v.cents, v.v.dur, v.v.a), v: v.ok ? v.v : null }; });
-    const enBase = []; for (const g of guard.filter((z) => z.v)) enBase.push((await v1(`select (${VP.CON_PRECIO_CATALOGO('i')}) as v from (select $1::int as price_cents, 'S'::text as subcategory_id, null::bigint as template_id, $2::text as svc_kind, $3::jsonb as svc_attrs, false as is_free) i`, [g.v.cents, g.v.k, JSON.stringify(g.v.a)])).v);
+    const enBase = []; for (const g of guard.filter((z) => z.v)) enBase.push((await v1(`select (${VP.CON_PRECIO_CATALOGO('i')}) as v from (select $1::int as price_cents, 'S'::text as subcategory_id, null::bigint as template_id, $2::text as svc_kind, $3::jsonb as svc_attrs, false as is_free, null::text as business_id) i`, [g.v.cents, g.v.k, JSON.stringify(g.v.a)])).v);
     ok(guard.length > 5 && guard.every((g) => g.ok && g.ts) && enBase.every(Boolean), `cada forma de Auto con su precio pasa en los dos lados (${guard.map((g) => g.k).join(', ')})`);
     for (const cat of ['NEG-TRANS', 'NEG-FIESTA']) ok(OF.tienePrecio(cat, 'cotiza', 12000, 30, {}) === true && OF.tienePrecio(cat, 'cotiza', 0, 30, {}) === false, `${cat}: «cotiza» con su «desde» tiene precio sin rango; a $0, no`);
     ok(OF.tienePrecio('NEG-AUTO', 'cotiza', 12000, 30, {}) === false && OF.tienePrecio('NEG-AUTO', 'lav', 12000, 30, {}) === false, 'Auto: «cotiza» sin rango y «lavado» sin tamaños siguen sin tener precio');
+
+    parte('6b · Doctores, «Pregunta el precio» (decisión KE): el panel, la página y la fuerza, con cada límite');
+    const KD = await negocio('NEG-SALUD', ['NEG-SALUD-01']);
+    const filaD = async (neg, k, a, sell = false) => (await v1(`insert into items (business_id, module, name, price_cents, duration_min, sell, status, subcategory_id, svc_kind, svc_attrs) values ($1, 'svc', '{"es": "Servicio KE", "en": "KE service"}', 0, 30, $2, 'live', 'NEG-SALUD-01', $3, $4::jsonb) returning id::text as id`, [neg, sell, k, JSON.stringify(a)])).id;
+    const fD0 = await fuerza(KD), si = [await filaD(KD, 'cotiza', {}), await filaD(KD, 'free', { seg: ['medicaid'] }), await filaD(KD, 'free', { seg: ['medicare', 'chip'] })];
+    for (const id of si) { r = await SV.servicioVisible(KD, id, true); ok(r && r.ok === true && await sale(VP.SERVICIO_VIVO, id) === true, `«se cotiza» o «gratis con tu seguro» con seguros, sin precio: se muestra y sale (${msg(r)})`); }
+    ok(await contados(KD) === 3 && await fuerza(KD) === fD0 + 12, 'los 3 cuentan en la página y en la fuerza del perfil');
+    for (const [k, at, q1] of [['free', {}, 'gratis con tu seguro, sin ningún seguro'], ['free', { seg: [] }, 'gratis con tu seguro, con la lista vacía'], ['cons', { seg: ['medicaid'] }, 'una consulta a $0'], ['proc', {}, 'un precio fijo a $0']]) {
+      const id = await filaD(KD, k, at); r = await SV.servicioVisible(KD, id, true); await q(`update items set sell = true where id = $1::bigint`, [id]);
+      ok(r && r.ok === false && msg(r) === PONLE && await sale(VP.SERVICIO_VIVO, id) === false, `${q1}: ni se muestra ni sale (${msg(r)})`);
+    }
+    ok(await contados(KD) === 3, 'y no cuentan');
+    for (const [k, at] of [['cotiza', {}], ['free', { seg: ['medicaid'] }]]) {
+      const id = await filaD(N, k, at); r = await SV.servicioVisible(N, id, true); await q(`update items set sell = true where id = $1::bigint`, [id]);
+      ok(r && r.ok === false && msg(r) === PONLE && await sale(VP.SERVICIO_VIVO, id) === false, `el mismo «${k}» en otra categoría: ni se muestra ni sale`);
+      await q(`delete from items where id = $1::bigint`, [id]);
+    }
 
     parte('7 · El lote del panel: ni un precio inventado ni un lote caído (hallazgos A y B)');
     await q(`update subcategories set status = 'on' where id = $1`, [SUB]);

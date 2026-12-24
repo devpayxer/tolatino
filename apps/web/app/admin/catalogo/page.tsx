@@ -65,6 +65,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (tab === "perm") { const [p, h] = await Promise.all([permisosAdmin(puede && s.puede("cat", "encender"), s.cities), historial(["license_rule"], null)]); d.perm = { ...p, historial: h }; }
   // E-3 · Etiquetas de Auto (ASE, inspector de PA, seguros): quien ve el Catálogo las ve; quien tiene cat:editar las cambia.
   if (tab === "etq") d.etq = { filas: await (await import("@/lib/esp-etiquetas")).etiquetasEsp(), historial: await historial(["esp_label"], null) };
-  if (tab === "seg") { const [seg, h] = await Promise.all([segurosAdmin(s.id), historial(["insurer"], null)]); d.seg = { filas: seg, historial: h }; }
+  if (tab === "seg") { const [seg, h] = await Promise.all([segurosAdmin(s.id), historial(["insurer"], null)]); d.seg = { ...seg, historial: h }; }
   return <Catalogo d={d} />;
 }

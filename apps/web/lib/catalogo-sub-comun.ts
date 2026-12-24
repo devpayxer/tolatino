@@ -61,6 +61,13 @@ export const PERMISO_ETIQ: Record<string, Bi2> = {
   envio_al_extranjero: { es: "Licencia de envíos al extranjero", en: "Overseas shipping license" },
   transporte_escolar: { es: "Autorización de transporte escolar", en: "School transport authorization" },
   autoridad_corredor_fmcsa: { es: "Autoridad de corredor de carga (FMCSA)", en: "Freight broker authority (FMCSA)" },
+  licencia_dietista: { es: "Licencia de dietista o nutricionista", en: "Dietitian-nutritionist license" },
+  licencia_agencia_cuidado_casa: { es: "Licencia de agencia de cuidado en casa", en: "Home care agency license" },
+  licencia_agencia_salud_casa: { es: "Licencia de agencia de salud en casa", en: "Home health agency license" },
+  licencia_cuidado_adultos_mayores: { es: "Licencia de centro de día para adultos mayores", en: "Older adult daily living center license" },
+  licencia_hospicio: { es: "Licencia de hospicio", en: "Hospice license" },
+  licencia_transporte_medico: { es: "Permiso de transporte médico", en: "Medical transportation permit" },
+  licencia_ambulancia: { es: "Licencia de ambulancia", en: "Ambulance license" },
 };
 /* Marcas informativas de un sugerido (service_templates.marks), en claro: cada categoría trae las suyas (lib/marcas/<categoría>.ts) y son las de catalog_marks (0535). */
 export { MARCA_ETIQ } from "./marcas/indice";

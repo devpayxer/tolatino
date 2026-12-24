@@ -59,6 +59,8 @@ export function N360Oper({ o, id, grupo, desk }: { o: Oper360; id: string; grupo
   ];
   // 23 dic (admin-avisos-4) · Citas a domicilio en que el negocio no llegó (lo marcó el cliente).
   if (o.k90.noLlego) B.push({ type: "note", tone: "warn", icon: "info", t: E2(`El negocio no llegó (lo marcó el cliente): ${o.k90.noLlego} en 90 días.`, `The business did not come (marked by the customer): ${o.k90.noLlego} in 90 days.`) });
+  // DO-3 · Doctores: la lista de espera y las faltas, en conteos.
+  if (o.sal && (o.sal.espera || o.sal.faltas)) B.push({ type: "note", tone: "info", icon: "clock", t: E2(`En lista de espera ahora: ${o.sal.espera}. Pacientes que no llegaron, en 90 días: ${o.sal.faltas}. Aquí solo hay conteos: quiénes son es privado.`, `On the waitlist now: ${o.sal.espera}. Patients who did not come, in 90 days: ${o.sal.faltas}. Counts only: who they are is private.`) });
   // BX · Cancelaciones de pedidos ya aceptados (las hizo el negocio): la tasa de 30 días (derivada en la base) y las últimas con su motivo.
   const ETAPA: Record<string, string> = { accepted: E2("aceptado", "accepted"), preparing: E2("en cocina", "in the kitchen"), ready: E2("listo", "ready") };
   const cxB: Bloque[] = o.cx.aceptados || o.cx.filas.length ? [

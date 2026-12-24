@@ -107,7 +107,7 @@ const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos'
 // sin push (ningún canal) y el SMS de mentira (lib/sms nunca lanza). Solo lo usa ese caso, y solo para su cliente y su negocio.
 const FALLA = new Set();
 const DF = { ...D, db: () => { const x = D.db(); return { query: (q, a) => (FALLA.has(a?.[0]) && /^\s*with k as \(insert into notif_once/.test(q) ? Promise.reject(new Error('la base no anotó el aviso')) : x.query(q, a)) }; } };
-const avisosReal = cargar('apps/web/lib/avisos.ts', { './delicado': cargar('apps/web/lib/delicado.ts', { './db': DF }), './db': DF, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => null },
+const avisosReal = cargar('apps/web/lib/avisos.ts', { './delicado': cargar('apps/web/lib/delicado.ts', { './db': DF }), './aviso-neutro': { neutroDe: async () => null }, './db': DF, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => null },
   './push/cola': { canales: async () => [], destino: (u, app, can) => `t.user_id = ${u} and t.app = ${app} and t.provider = any(${can})`, encolar: async () => 0, estadoPushSql: () => `'no'` },
   './cifrado': { huella: (t) => crypto.createHash('sha256').update(String(t)).digest('hex'), cifrar: (t) => t }, './devolucion-cancelar': {} });
 // La pasarela de mentira: una vez por llave (como Stripe con Idempotency-Key) y la cuenta de lo que salió de verdad. El plan es solo para las llaves de

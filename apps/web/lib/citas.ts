@@ -590,7 +590,7 @@ export type CitaVista = {
   cotizado: { lo: number; hi: number } | null; // 23 dic · lo que le cotizaron, con sus extras: es lo que se dice mientras el negocio no manda el estimado ni la cierra (una visita para verlo cuesta lo suyo)
   // Doctores (4j): el seguro copiado a la cita, si lo aceptan, el precio en la consulta, para quién y si es por video.
   pro: ({ modo: string; precio: Bi; legal: boolean } & import("./total-escrito").VistaPro) | null; // Profesionales (4l): la consulta y el total por escrito
-  salud: { seguro: Bi; acepta: boolean; ninguno: boolean; precio: Bi; para: "yo" | "hijo" | "otro" | null; tele: boolean; seg: boolean; segHasta: string | null; segH: number; sinSeg: number; sinid: boolean; sin: boolean; esc: boolean } | null;
+  salud: { seguro: Bi; acepta: boolean; ninguno: boolean; precio: Bi; para: "yo" | "hijo" | "otro" | null | "mascota"; tele: boolean; seg: boolean; segHasta: string | null; segH: number; sinSeg: number; sinid: boolean; sin: boolean; esc: boolean; trae: string[]; volver: import("./salud-proxima-comun").ProximaCliente | null; parada: { activo: boolean; otros: Array<import("./salud-parada").OtroConsultorio> } | null } | null;
 };
 const cotizadoDe = (d: { pre?: { lo: number; hi: number } | null; k?: string; adds?: { cents: number }[] }) => {
   if (!d.pre || seDescuenta(String(d.k))) return null;
@@ -668,10 +668,14 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     cotizado: cotizadoDe(r.det as Parameters<typeof cotizadoDe>[0]),
     pro: (r.det as { rubro?: string }).rubro === "pro" ? await (async () => { const z = r.det as { modo?: string; precio?: Bi; legal?: boolean }; const { vistaPro } = await import("./total-escrito"); return { modo: z.modo ?? "oficina", precio: z.precio ?? { es: "", en: "" }, legal: !!z.legal, ...(await vistaPro({ usuario: userId }, r.oid)) }; })() : null,
     salud: (r.det as { rubro?: string }).rubro === "salud" ? await (async () => {
-      const z = r.det as { seguro?: { kind?: string; acepta?: boolean; nombre?: Bi }; precio?: Bi; para?: "yo" | "hijo" | "otro"; tele?: boolean; sinSeg?: number | null; sinid?: boolean; esc?: boolean };
+      const z = r.det as { seguro?: { kind?: string; acepta?: boolean; nombre?: Bi }; precio?: Bi; para?: "yo" | "hijo" | "otro" | "mascota"; tele?: boolean; sinSeg?: number | null; sinid?: boolean; esc?: boolean };
       return { seguro: z.seguro?.nombre ?? { es: "", en: "" }, acepta: !!z.seguro?.acepta, ninguno: z.seguro?.kind === "none", precio: z.precio ?? { es: "", en: "" }, para: z.para ?? null, tele: !!z.tele,
         seg: r.paso === "seg", segHasta: r.paso === "seg" ? r.seg_hasta : null, sinSeg: Number(z.sinSeg ?? 0), sinid: !!z.sinid, esc: z.esc === true,
         sin: r.paso === "seg" && !!(await db().query(`select 1 from health_settings where business_id = $1 and uninsured`, [r.biz])).rowCount, // ¿puede seguir sin seguro?
+        volver: r.status === "done" && !r.noshow ? await (await import("./salud-proxima")).proximaDe(userId, r.numero) : null, // DO-3 · cuándo volver
+        // DO-3 · Qué traer: del servicio, y solo mientras la cita está por venir.
+        trae: ["pending", "confirmed", "change_proposed"].includes(r.status) ? await (await import("./salud-publico")).traeDe(r.biz, String((r.det as { svcId?: string }).svcId ?? "")) : [],
+        parada: r.razon === "consultorio_parado" ? await (await import("./salud-parada")).trasLaParada(r.biz, (r.det as { seguro?: { kind?: string; insurer?: string | null } }).seguro ?? null) : null, // DO-3 · su consultorio no puede atender: otros cerca
         segH: await valor("sp_seguro_guardar_h") }; // 9n-5 · cuánto se guarda la hora (Configuración)
     })() : null,
   };

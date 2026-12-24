@@ -6,7 +6,8 @@ import type { AyudaCitaPanel, ayudasCitasNegocio } from "@/lib/ayuda-cita";
 import { motivoAyuda, quiereAyuda } from "@/lib/ayuda-motivos";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { CitaPanel, FilaCita, FiltroCita, citasLista } from "@/lib/citas-panel";
-import { citaAyudaResponder, citaCambioResponder, citaCancelar, citaHorasNuevas, citaListoAprox, citaPagoMarcar, citaPasar, citaProponer, citaResponder, citaRetirar } from "./acciones-citas";
+import { citaVolver, citaAyudaResponder, citaCambioResponder, citaCancelar, citaHorasNuevas, citaListoAprox, citaPagoMarcar, citaPasar, citaProponer, citaResponder, citaRetirar } from "./acciones-citas";
+import { VUELVE } from "@/lib/salud-proxima-comun";
 import type { HorasNegocio, SalidasNegocio } from "@/lib/citas-negocio";
 import { textoPanelCancelar } from "@/lib/devolucion-cancelar";
 import { proPaso, totalMandar } from "./acciones-total";
@@ -29,7 +30,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cantidadTexto } from "@/lib/oficios-texto";
 import { COMO_PAGO, comoPagoL, type ComoPago } from "@/lib/pago-local";
 
-export type CitasData = { apartados?: ApartadoFila[]; aptDet?: ApartadoPanelVista | null; rentas?: RentaFila[]; rentaDet?: RentaVista | null; planes?: PlanPanelFila[]; em?: EmFila[]; emDet?: EmFila | null; sol?: SolFila[]; solDet?: SolPanel | null; resp?: { filas: SolRespondida[]; sigue: string | null }; vivas?: FilaCita[]; lista?: Awaited<ReturnType<typeof citasLista>>; f?: FiltroCita; q?: string; det?: CitaPanel | null; seg?: SeguridadCita | null; salidas?: SalidasNegocio | null; ayuda?: AyudaCitaPanel | null; ayudas?: Awaited<ReturnType<typeof ayudasCitasNegocio>> };
+export type CitasData = { espera?: { ymd: string; n: number }[]; apartados?: ApartadoFila[]; aptDet?: ApartadoPanelVista | null; rentas?: RentaFila[]; rentaDet?: RentaVista | null; planes?: PlanPanelFila[]; em?: EmFila[]; emDet?: EmFila | null; sol?: SolFila[]; solDet?: SolPanel | null; resp?: { filas: SolRespondida[]; sigue: string | null }; vivas?: FilaCita[]; lista?: Awaited<ReturnType<typeof citasLista>>; f?: FiltroCita; q?: string; det?: CitaPanel | null; seg?: SeguridadCita | null; salidas?: SalidasNegocio | null; ayuda?: AyudaCitaPanel | null; ayudas?: Awaited<ReturnType<typeof ayudasCitasNegocio>> };
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 type Paso = "confirmar" | "otra" | "nopuedo" | "llego" | "nollego" | "terminada" | "noseguro" | "recibido" | "camino" | "llegue" | "empezar" | "listo" | "entregado" | "nadie";
 const hora = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
@@ -284,10 +285,10 @@ export function citaDetalle(c: Ctx): Sec {
   // Doctores (4j): el seguro, para quién, el motivo y la nota (cifrada; se borra a los sp_notas_purga_dias de la cita).
   if (x.sal) {
     const s = x.sal, MOT: Record<string, [string, string]> = { nuevo: ["Algo nuevo", "Something new"], seguimiento: ["Seguimiento", "Follow-up"], receta: ["Receta o resultados", "Prescription or results"], papeles: ["Papeles (trabajo, escuela)", "Forms (work, school)"], chequeo: ["Chequeo", "Checkup"] };
-    const PA: Record<string, [string, string]> = { yo: ["El paciente", "The patient"], hijo: ["Su hijo o hija", "Their child"], otro: ["Otra persona", "Someone else"] };
+    const PA: Record<string, [string, string]> = { yo: ["El paciente", "The patient"], hijo: ["Su hijo o hija", "Their child"], otro: ["Otra persona", "Someone else"], mascota: ["Su mascota", "Their pet"] };
     out.push({ type: "kv", items: [
       // Seguridad · S-36 · Cerrada la cita (o en la vista del equipo) no llegan: la fila no sale.
-      ...(s.ninguno || s.seguro ? [{ k: E2("SEGURO", "INSURANCE"), v: s.ninguno || !s.seguro ? E2("Sin seguro", "No insurance") : `${nm(s.seguro)}${s.last4 ? ` · ••• ${s.last4}` : ""}${s.acepta ? "" : E2(" · no está en tu lista: paga sin seguro", " · not on your list: pays uninsured")}` }] : []),
+      ...(s.para !== "mascota" && (s.ninguno || s.seguro) ? [{ k: E2("SEGURO", "INSURANCE"), v: s.ninguno || !s.seguro ? E2("Sin seguro", "No insurance") : `${nm(s.seguro)}${s.last4 ? ` · ••• ${s.last4}` : ""}${s.acepta ? "" : E2(" · no está en tu lista: paga sin seguro", " · not on your list: pays uninsured")}` }] : []),
       ...(s.para ? [{ k: E2("PARA", "FOR"), v: (PA[s.para] ?? PA.yo!)[es ? 0 : 1] }] : []), { k: E2("EN LA CONSULTA", "AT THE VISIT"), v: nm(s.precio) },
       ...(s.motivo ? [{ k: E2("MOTIVO", "REASON"), v: (MOT[s.motivo] ?? [s.motivo, s.motivo])[es ? 0 : 1] }] : []),
       ...(s.tele ? [{ k: E2("CÓMO", "HOW"), v: E2("Por video", "By video") }] : []),
@@ -415,6 +416,14 @@ export function citaDetalle(c: Ctx): Sec {
     out.push({ type: "acts", items: [{ l: E2("Terminada · cobrar", "Done · charge"), v: "primary", icon: "check", off: c.pending || mal, onClick: () => paso(c, who, "terminada", { pago: falta > 0 && como ? como : null, final: pide ? fin : null }) }] });
   }
   if (x.st === "done") out.push(...pagoCerrada(c, x, n ?? x.who));
+  // DO-3 · Doctores: cuándo volver. La persona lo ve en su cita y le avisamos cuando ya puede pedirla.
+  if (x.st === "done" && x.sal && (x.sal.volver.puede || x.sal.volver.fecha)) {
+    const V = x.sal.volver, dia = V.fecha ? new Date(`${V.fecha}T12:00:00Z`).toLocaleDateString(c.es ? "es-US" : "en-US", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : null;
+    if (V.puede) out.push({ type: "chips", k: E2("CUÁNDO VOLVER · OPCIONAL", "WHEN TO COME BACK · OPTIONAL"), items: [...VUELVE.map(([k, a, b]) => ({ l: E2(a, b), v: "filter", off: c.pending, onClick: () => c.run(() => citaVolver(c.d.id, x.numero, k), E2("Listo. Lo ve en su cita.", "Done. They see it in their visit.")) })),
+      ...(V.fecha ? [{ l: E2("Quitar", "Remove"), v: "filter", off: c.pending, onClick: () => c.run(() => citaVolver(c.d.id, x.numero, null), E2("Quitado.", "Removed.")) }] : [])] });
+    out.push({ type: "note", tone: "info", icon: "calendar", t: dia ? E2(`${n ?? x.who} ve que vuelva alrededor del ${dia}.${V.puede ? " Le avisamos cuando ya pueda pedir la cita." : ""}`, `${n ?? x.who} sees to come back around ${dia}.${V.puede ? " We let them know when they can request the visit." : ""}`)
+      : E2("Le recordamos pedir su próxima cita cuando ya se pueda. Lo puede quitar.", "We remind them to request their next visit when it opens. They can remove it.") });
+  }
   if (puesto) out.push({ type: "note", tone: "info", t: puesto.falta <= 0 ? E2("El depósito cubre el precio final: no hay nada más que cobrar.", "The deposit covers the final price: there is nothing else to collect.")
     : E2(`Cobras en el local ${money(puesto.falta)}${puesto.dep ? ` (el depósito de ${money(puesto.dep)} ya está pagado)` : ""}.`, `Collect ${money(puesto.falta)} at the shop${puesto.dep ? ` (the ${money(puesto.dep)} deposit is already paid)` : ""}.`) });
   else if (x.st === "in" || x.st === "ok") out.push({ type: "note", tone: "info", t: x.gratis && !x.total ? E2("Es gratis: no hay nada que cobrar.", "It is free: there is nothing to collect.") : x.salud && !x.total ? E2("Cobras en tu local el copago o el precio que le digas. La app no cobra nada.", "Collect the copay or the price you give them at your office. The app charges nothing.") : E2(`Cobras en el local ${x.desde ? "desde " : ""}${money(x.total - x.dep)}${x.dep ? ` (el depósito de ${money(x.dep)} ya está pagado)` : ""}.${x.desde ? " El cliente reservó con precio «desde»: dile el precio final antes de empezar." : ""}`, `Collect ${x.desde ? "from " : ""}${money(x.total - x.dep)} at the shop${x.dep ? ` (the ${money(x.dep)} deposit is already paid)` : ""}.${x.desde ? " The client booked a “from” price: tell them the final price before you start." : ""}`) });
@@ -506,6 +515,15 @@ export function hoyAyudasCitas(c: Ctx): Bloque[] {
   const tipo = (n: string) => (n.startsWith("B-") ? ["evt", E2("Boletos", "Tickets")] : n.startsWith("EP-") ? ["evp", E2("Evento privado", "Private event")] : n.startsWith("D-") ? ["vis", d.cat === "NEG-DEALER" ? E2("Prueba o cita", "Test drive or booking") : E2("Visita", "Visit")] : n.startsWith("M-") ? ["merc", E2("Pedido", "Order")] : n.startsWith("A-") ? ["apt", E2("Apartado", "Hold")] : n.startsWith("F-") ? ["fiesta", E2("Fiesta", "Party")] : n.startsWith("V-") ? ["viaje", E2("Viaje", "Trip")] : n.startsWith("N-") ? ["noche", E2("Noche", "Night")] : n.startsWith("I-") ? ["insc", d.cat === "NEG-FE" ? E2("Fecha", "Date") : E2("Inscripción", "Enrollment")] : ["cita", E2("Cita", "Booking")]);
   return [{ type: "rows", k: E2("AYUDA QUE ESPERA TU RESPUESTA", "HELP AWAITING YOUR REPLY"), items: L.map((a) => ({ icon: "help", t: `${a.quien} · ${tipo(a.num)[1]} #${a.num}`,
     s: `${motivoAyuda(E2, a.reason, a.rub)} · ${E2("hasta el", "until")} ${fecha(a.vence)}`, tag: E2("POR RESPONDER", "TO ANSWER"), tone: "action", onClick: () => c.nav(`/panel/${d.id}/hoy?det=${tipo(a.num)[0]}:${a.num}`) })) }];
+}
+
+/* DO-3 (Doctores) · Hoy › la lista de espera: cuántas personas esperan cada día lleno. Nunca quiénes son. */
+export function hoyEspera(c: Ctx): Bloque[] {
+  const { E2, es } = c, L = c.citas?.espera ?? [];
+  if (!L.length) return [];
+  return [{ type: "rows", k: E2("LISTA DE ESPERA · DÍAS LLENOS", "WAITLIST · FULL DAYS"), items: L.map((x): Fila => { const d = new Date(`${x.ymd}T12:00:00Z`), dia = d.getUTCDay();
+    return { key: `espera-${x.ymd}`, icon: "clock", t: `${MDAY(es)[dia]!} ${es ? `${d.getUTCDate()} ${MES(es)[d.getUTCMonth()]!}` : `${MES(es)[d.getUTCMonth()]!} ${d.getUTCDate()}`}`, s: x.n === 1 ? E2("1 persona espera una hora", "1 person is waiting for a time") : E2(`${x.n} personas esperan una hora`, `${x.n} people are waiting for a time`), chev: false }; }) },
+    { type: "note", tone: "info", icon: "lock", t: E2("Si se libera una hora o abres más horario ese día, les avisamos por orden. Por privacidad, aquí solo ves cuántas son.", "If a time opens up or you add hours that day, we notify them in order. For privacy, you only see how many there are.") }];
 }
 
 /* Clientes › Citas (Belleza): todas con filtros, buscar y ver más. */

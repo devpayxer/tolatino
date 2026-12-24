@@ -106,7 +106,7 @@ export async function permisosDe(negocio: string, c: Q = db()): Promise<Permisos
 /* La licencia que el negocio puede agregar desde el panel: una de su categoría (license_kind_categories; nunca de licor, que tiene su motor) o una que cumple un permiso que
    piden sus servicios o subcategorías. El estado sale de la regla: nulo = el de su ciudad (o la federal). Lo llama licenciaAgregar dentro de su transacción. */
 export async function licenciaAdmitida(c: Q, negocio: string, cat: string, kind: string): Promise<{ estado: string | null } | null> { // si la da una autoridad local, licenciaAgregar pide además quién la dio (0690)
-  const k = (await c.query<{ alcohol: boolean; de_cat: boolean }>(`select k.alcohol, exists (select 1 from license_kind_categories x where x.kind = k.key and x.category_id = $2) as de_cat from license_kinds k where k.key = $1`, [kind, cat])).rows[0];
+  const k = (await c.query<{ alcohol: boolean; de_cat: boolean }>(`select k.alcohol, exists (select 1 from license_kind_categories x where x.kind = k.key and x.category_id = $2 and k.holder <> 'persona') as de_cat from license_kinds k where k.key = $1`, [kind, cat])).rows[0];
   if (!k || k.alcohol) return null;
   const P = await permisosDe(negocio, c);
   for (const p of P.permisos) {

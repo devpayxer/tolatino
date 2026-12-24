@@ -181,12 +181,13 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     // 9n-23 · En la vista del equipo, «Tus negocios» es solo este (los de la persona del equipo no tienen nada que hacer aquí).
     acc.soloVer ? Promise.resolve([]) : misNegocios(acc.yo.id),
     pag ? licenciasPanel(id) : Promise.resolve([]),
-    !pag ? nada : db().query<{ key: string; title: Bi }>(`select k.key, k.title from license_kinds k join license_kind_categories kc on kc.kind = k.key where kc.category_id = $1 and not k.alcohol order by k.sort`, [b.cat]),
+    !pag ? nada : db().query<{ key: string; title: Bi; holder: string }>(`select k.key, k.title, k.holder from license_kinds k join license_kind_categories kc on kc.kind = k.key where kc.category_id = $1 and not k.alcohol order by k.sort`, [b.cat]),
     pag || cat ? permisosDe(id) : Promise.resolve(SIN_PERMISOS), // CA-7a · los permisos que piden sus servicios y cuáles no salen por eso (lib/permisos-negocio.ts); con «Lo que vendes» solo viajan los que no salen
   ]);
   // CA-7a · «Tus licencias» es de toda categoría que tenga alguna que pedir: las de su catálogo (las de un estado, solo en ese estado), las que piden sus servicios, las de su
   // equipo (Salud y Profesionales) y la de licor (Comida y Mercados: se gestiona en Entrega › Alcohol).
-  const licCatalogo = b.cat === "NEG-SALUD" ? [] : licCat.rows.filter((k) => { const e = estadoDeKind(k.key); return !e || e === permisos.st; });
+  const deAqui = (k: { key: string }) => { const e = estadoDeKind(k.key); return !e || e === permisos.st; };
+  const licCatalogo = licCat.rows.filter((k) => k.holder !== "persona" && deAqui(k)); // DO-2 (S9) · en Salud, las del negocio (farmacia, laboratorio, agencia); las de cada profesional, en su equipo
   const licAlc = pag && vendeAlcohol(b.cat) ? (await (await import("./alcohol-licencia")).estadoLicenciaAlcohol(id)).estado : null;
   const licEq = pag && (b.cat === "NEG-SALUD" || b.cat === "NEG-PRO") ? await licenciasEquipo(id) : [];
 
@@ -292,7 +293,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     conf: pag && b.cat === "NEG-HOGAR" ? await (await import("./confianza")).confianzaPanel(id) : null, // Hogar H-3 · Tu página › Confianza y garantía
     sinPermiso: permisos.sinPermiso, pidePermiso: permisos.pide, // CA-7a · sus artículos que hoy no salen por falta de permiso y los sugeridos que lo piden (id de la plantilla → qué permiso)
     // Licencias de cada persona del equipo (Doctores y Profesionales, 4h-3): solo quien la tiene verificada atiende citas.
-    licEq: pag && (b.cat === "NEG-SALUD" || b.cat === "NEG-PRO") ? { filas: licEq, catalogo: licCat.rows.map((k) => ({ key: k.key, l: k.title[lang] })) } : null,
+    licEq: pag && (b.cat === "NEG-SALUD" || b.cat === "NEG-PRO") ? { filas: licEq, catalogo: licCat.rows.filter((k) => k.holder !== "negocio").map((k) => ({ key: k.key, l: k.title[lang] })) } : null,
     negocios: acc.soloVer ? [{ id: b.id, name: b.name, plan: b.plan, foto: fotos.rows[0]?.url ?? null, trial: tr }] : negocios.map((n) => ({ id: n.id, name: n.name, plan: n.plan, foto: n.foto, trial: prueba(n.until, n.days) })),
     // 7b · Más › Ayuda y Soporte: el horario del equipo (Configuración) y los casos abiertos del negocio.
     sop: await (async () => {

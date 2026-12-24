@@ -81,6 +81,10 @@ const entrarEsc = async (br, tel) => {
     prof: lista(`select subcategory_id from subcategory_profiles where subcategory_id = any(array['${SUBS_J.join("','")}'])`),
     fam: lista(`select category_id || '|' || key from catalog_families where category_id in ('NEG-SALUD', 'NEG-MERC')`) };
   const negocios = [];
+  // 1071 (DO-2) · Doctores ya trae sus sugeridos: los de estas subcategorías se apagan mientras corre la prueba, que carga los suyos, y se encienden al final.
+  const propios = lista(`select id from service_templates where status = 'on' and subcategory_id = any(array['NEG-SALUD-01','NEG-SALUD-02','NEG-SALUD-16'])`);
+  const enciende = (v) => { if (propios.length) sql(`update service_templates set status = '${v ? 'on' : 'off'}' where id in (${propios.join(',')})`); };
+  enciende(false); process.on('exit', () => { try { enciende(true); } catch (e) { console.log('  ! limpieza:', String(e.message).split('\n')[0]); } });
   for (const f of ['pruebas/catalogo/prueba.json', 'pruebas/catalogo/pruebaproductos.json'])
     execSync(`node scripts/catalogo/generar.mjs --fuente ${f} --sql | docker exec -i ${ENT.DB} psql -q -v ON_ERROR_STOP=1 -U tolatino -d tolatino`, { cwd: R, stdio: ['pipe', 'pipe', 'pipe'] });
   sql(`insert into catalog_age_ready (category_id) values ('NEG-MERC') on conflict do nothing`); // 0577: Mercados ya trae sugeridos con edad; aquí no se prueba esa puerta
@@ -100,7 +104,7 @@ const entrarEsc = async (br, tel) => {
     const marcados = await D1.locator('[role=checkbox][aria-checked=true]').count();
     ok(marcados === 3, `D1: los sugeridos de la base (hasta 3 por subcategoría) salen marcados (${marcados})`);
     ok(await D1.getByText('Atención sin cita').count() > 0 && await D1.getByText('Consulta general').count() > 0, 'D1: los servicios de las plantillas, no la lista fija de datos.ts');
-    ok(await D1.getByText('Consulta gratis CA5').count() === 0, 'D1: una forma que solo puede ser gratis (nunca tendría precio) no se sugiere');
+    ok(await D1.getByText('Consulta gratis CA5').count() > 0, 'D1: «gratis con tu seguro» se sugiere: desde DO-2 lleva su precio sin seguro, así que puede salir'); // antes el motor solo la admitía a $0 y nunca habría salido
     await hastaF1(p);
     await p.locator('text=/^Publicar · /').last().click();
     await p.getByText('PUBLICADA').first().waitFor({ timeout: 20000 });
@@ -110,7 +114,7 @@ const entrarEsc = async (br, tel) => {
                    from items where business_id = '${id}' and removed_at is null`).split('|').map(Number);
     ok(f[0] === 3 && f[1] === 3 && f[2] === 0 && f[3] === 3 && f[4] === 3, `3 filas reales (servicios) con subcategoría, plantilla y sección, sin precio y sin vender (${f.join('/')})`);
     ok(sql(`select count(*) from items i where i.business_id = '${id}' and ((${VP.SERVICIO_VIVO('i')}) or (${VP.PRODUCTO_MERCADO_VIVO('i')}) or (${VP.PLATO_VIVO('i')}))`) === '0', 'svc: cero visibles tras el alta (SERVICIO_VIVO)');
-        ok(sql(`select count(*) from items where business_id = '${id}' and module = 'svc' and svc_kind in ('cons', 'tele', 'walk')`) === '3', 'los servicios pasan por el validador de Salud (limpiarSP) con su forma de cobrar');
+        ok(sql(`select count(*) from items where business_id = '${id}' and module = 'svc' and svc_kind in ('cons', 'tele', 'walk', 'free')`) === '3', 'los servicios pasan por el validador de Salud (limpiarSP) con su forma de cobrar');
     ok(sql(`select (category_attrs ? 'items')::text from businesses where id = '${id}'`) === 'false', 'sin JSON category_attrs.items');
     ok(sql(`select count(*) from audit_entries where action = 'alta.catalogo' and target_id = '${id}'`) === '1', 'una línea de auditoría del alta');
     let html = await (await p.request.get(B + `/n/${id}`)).text();
@@ -131,8 +135,8 @@ const entrarEsc = async (br, tel) => {
     const r3 = await accion(p, SUG, [id, 'svc', tplId('bistec_de_res')]); // un producto pedido como servicio
     ok(r1 && r1.ok === false && r2 && r2.ok === false && r3 && r3.ok === false, 'panel: plantillas ajenas (otra subcategoría, otra categoría, otro módulo) rechazadas');
     const r4 = await accion(p, SUG, [id, 'svc', tplId('consulta_gratis_ca5')]);
-    ok(r4 && r4.ok === false && sql(`select count(*) from items where business_id = '${id}' and template_id = ${tplId('consulta_gratis_ca5')}`) === '0'
-      && !(await p.content()).includes('Consulta gratis CA5'), 'panel: la forma que solo puede ser gratis ni se sugiere ni se agrega');
+    ok(r4 && sql(`select count(*) || '|' || count(*) filter (where price_cents = 0 and not sell and not is_free) from items where business_id = '${id}' and template_id = ${tplId('consulta_gratis_ca5')}`) === '1|1',
+      'panel: la que ya nació en el alta no se agrega dos veces, y sigue sin precio, sin vender y sin decir «gratis»');
     const svc = sql(`select id from items where business_id = '${id}' and module = 'svc' and name->>'es' = 'Consulta general'`);
     const sec = sql(`select section_id from items where id = ${svc}`);
     const g = await accion(p, idDe('servicioGuardar', 'acciones-servicios'), [id, svc, { name: 'Consulta general', en: 'General visit', desc: '', descEn: '', sec, newSec: '', price: 75, desde: false, dur: 30, buf: 0, foto: null, visible: true, extra: false, hacen: {}, k: 'cons', a: {}, opts: [] }]);

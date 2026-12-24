@@ -7,7 +7,7 @@ import type { PoolClient } from "pg";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
-import { catalogoSeguros, herramientaSP, recalcularFiltrosSP } from "@/lib/salud-pro";
+import { catalogoSeguros, feeSalud, herramientaSP, recalcularFiltrosSP } from "@/lib/salud-pro";
 import { LANGS_SALUD, type HerrSalud } from "@/lib/salud-pro-comun";
 import type { Res } from "./acciones";
 import { usd } from "@/lib/dinero-comun";
@@ -34,7 +34,7 @@ async function auditar(c: PoolClient, a: Acceso, action: string, after: unknown)
 }
 
 /* ── Doctores · «Seguros e idiomas» ── */
-export type SaludIn = { ins?: string[]; sin?: boolean; cash?: number | null; langs?: string[]; tele?: boolean; nuevos?: boolean; wait?: number; escala?: boolean; sinid?: boolean; interp?: boolean };
+export type SaludIn = { ins?: string[]; sin?: boolean; cash?: number | null; langs?: string[]; tele?: boolean; nuevos?: boolean; wait?: number; escala?: boolean; sinid?: boolean; interp?: boolean; llamar?: boolean };
 export async function saludGuardar(negocio: string, p: SaludIn): Promise<Res> {
   return hacer(negocio, "NEG-SALUD", async (c, a) => {
     const h0 = (await herramientaSP(a.negocio.id, "salud", c)) as HerrSalud | null;
@@ -56,26 +56,26 @@ export async function saludGuardar(negocio: string, p: SaludIn): Promise<Res> {
     }
     let espera = false;
     if (p?.wait !== undefined) { const w = Math.round(Number(p.wait)); if (!(w >= 0 && w <= 180 && w % 5 === 0)) return no("La espera va de 0 a 180 minutos.", "The wait goes from 0 to 180 minutes."); h.wait = w; espera = true; after.espera = `~${w} min`; }
-    for (const [k, l] of [["tele", "consulta_por_video"], ["nuevos", "pacientes_nuevos"], ["escala", "segun_ingresos"], ["sinid", "sin_papeles"], ["interp", "interprete"]] as const)
+    for (const [k, l] of [["tele", "consulta_por_video"], ["nuevos", "pacientes_nuevos"], ["escala", "segun_ingresos"], ["sinid", "sin_papeles"], ["interp", "interprete"], ["llamar", "llamar_si_no_llego"]] as const)
       if (p?.[k] !== undefined) { h[k] = !!p[k]; after[l] = h[k] ? "sí" : "no"; }
     if (!Object.keys(after).length) return no("Nada que guardar.", "Nothing to save.");
     await c.query(
-      `insert into health_settings (business_id, insurers, uninsured, cash_cents, langs, tele, new_patients, walk_wait_min, walk_wait_at, sliding, no_id, interp, updated_by, updated_at)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, case when $9 then now() end, $10, $11, $12, $13, now())
-       on conflict (business_id) do update set insurers = excluded.insurers, uninsured = excluded.uninsured, cash_cents = excluded.cash_cents, langs = excluded.langs, tele = excluded.tele,
+      `insert into health_settings (business_id, insurers, uninsured, cash_cents, langs, tele, new_patients, walk_wait_min, walk_wait_at, sliding, no_id, interp, updated_by, updated_at, call_after_noshow)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, case when $9 then now() end, $10, $11, $12, $13, now(), $15)
+       on conflict (business_id) do update set insurers = excluded.insurers || array(select k from unnest(health_settings.insurers) k where k <> all (excluded.insurers) and exists (select 1 from insurers i where i.state = $14 and i.key = k and i.hidden)), uninsured = excluded.uninsured, cash_cents = excluded.cash_cents, langs = excluded.langs, tele = excluded.tele,
          new_patients = excluded.new_patients, walk_wait_min = excluded.walk_wait_min, walk_wait_at = case when $9 then now() else health_settings.walk_wait_at end,
-         sliding = excluded.sliding, no_id = excluded.no_id, interp = excluded.interp, updated_by = excluded.updated_by, updated_at = now()`,
-      [a.negocio.id, h.ins, h.sin, h.cash, h.langs, h.tele, h.nuevos, h.wait, espera, h.escala, h.sinid, h.interp, a.yo.id]);
+         sliding = excluded.sliding, no_id = excluded.no_id, interp = excluded.interp, call_after_noshow = excluded.call_after_noshow, updated_by = excluded.updated_by, updated_at = now()`,
+      [a.negocio.id, h.ins, h.sin, h.cash, h.langs, h.tele, h.nuevos, h.wait, espera, h.escala, h.sinid, h.interp, a.yo.id, h.st, h.llamar]); // un seguro que el equipo ocultó no se pierde al guardar: vuelve si se muestra otra vez
+    // KE · Un seguro que ya no aceptan deja de contar en «gratis con tu seguro» (con los ocultados por el equipo no: siguen guardados). Sin ninguno y sin precio, el sugerido deja de salir.
+    if (p?.ins !== undefined) await c.query(`update items i set svc_attrs = jsonb_set(i.svc_attrs, '{seg}', (select coalesce(jsonb_agg(s), '[]'::jsonb) from jsonb_array_elements_text(i.svc_attrs->'seg') s where s in (select unnest(h.insurers)))), updated_at = now()
+        from health_settings h where h.business_id = i.business_id and i.business_id = $1 and i.module = 'svc' and i.svc_kind = 'free' and i.removed_at is null and jsonb_typeof(i.svc_attrs->'seg') = 'array'
+          and exists (select 1 from jsonb_array_elements_text(i.svc_attrs->'seg') s where s <> all (h.insurers))`, [a.negocio.id]);
     // La página y la tarjeta de Buscar leen lo mismo: seguros, precio sin seguro y espera (derivados, no se editan aparte).
-    const pubs = ["medicaid", "medicare", "chip"].filter((k) => h.ins.includes(k)), NM: Record<string, string> = { medicaid: "Medicaid", medicare: "Medicare", chip: "CHIP" };
-    const lst = (L: string[], y: string) => (L.length > 1 ? `${L.slice(0, -1).join(", ")}${y}${L[L.length - 1]}` : L[0] ?? "");
-    const fee = { es: `${pubs.length ? lst(pubs.map((k) => NM[k]!), " y ") : h.ins.length ? "Seguros privados" : "Sin seguro"}${h.sin && h.cash ? ` · sin seguro ${usd(h.cash)}` : ""}`,
-      en: `${pubs.length ? lst(pubs.map((k) => NM[k]!), " & ") : h.ins.length ? "Private insurance" : "Uninsured"}${h.sin && h.cash ? ` · uninsured ${usd(h.cash)}` : ""}` };
     const tocaFee = p?.ins !== undefined || p?.sin !== undefined || p?.cash !== undefined;
     await c.query(
       `update businesses set category_attrs = jsonb_set(jsonb_set(jsonb_set(category_attrs, '{ins}', to_jsonb($2::text[])), '{cash}', coalesce(to_jsonb($3::int), 'null'::jsonb)), '{wait}', to_jsonb($4::int))
          || case when $5 then jsonb_build_object('tarjeta', coalesce(category_attrs->'tarjeta', '{}'::jsonb) || jsonb_build_object('fee', $6::jsonb)) else '{}'::jsonb end,
-         updated_at = now() where id = $1`, [a.negocio.id, h.ins, h.cash == null ? null : h.cash / 100, h.wait, tocaFee, JSON.stringify(fee)]);
+         updated_at = now() where id = $1`, [a.negocio.id, h.ins, h.cash == null ? null : h.cash / 100, h.wait, tocaFee, JSON.stringify(feeSalud(h))]);
     await auditar(c, a, "herramienta.salud", after);
     return null;
   });
