@@ -62,7 +62,8 @@ export async function datosDinero(s: Staff, negocio: string) {
   return {
     modo: c ? pasarela.modoDe(c.acct) : pasarela.modo(), // 9 dic (modo por cuenta) · el de SU cuenta
     drive,
-    congelado: (await db().query<{ x: boolean }>(`select pagos_congelados($1) as x`, [negocio])).rows[0]!.x, // S-46 · por seguridad: el negocio, sus eventos o alguien de su equipo
+    congelado: (await qAcceso<{ todo: boolean; gente: string[] }>({ equipo: s.id }, `select exists (select 1 from payout_holds h where h.business_id = $1 and h.cause = 'seguridad' and h.released_at is null) or exists (select 1 from event_organizers o where o.business_id = $1 and o.pay_frozen_at is not null) as todo,
+      array(select coalesce(m.display_name, '—') from business_members m where m.business_id = $1 and m.pay_frozen_at is not null order by m.id) as gente`, [negocio])).rows[0]!, // S-46 · por seguridad: el negocio, sus eventos o alguien de su equipo
     kpi: k.rows[0]!,
     cuenta: c,
     pagos,

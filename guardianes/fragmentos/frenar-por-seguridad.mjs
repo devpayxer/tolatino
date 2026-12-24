@@ -26,6 +26,7 @@ export function frenarPorSeguridad({ existsSync, falla, sinComent, codigo, ultim
   ], FR);
   pide(fn(FR, "congelarPagosEvt"), [[/insert into queue_items .*'evtpago', 'business'/, "congelar deja el caso en la cola del equipo"]], FR);
   pide(fn(FR, "soltarPagosEvt"), [
+    [/if \(faltan\) return \{ err:/, "con devoluciones a clientes por salir no se suelta"],
     [/if \(m\.length < 4\) return/, "soltar los pagos pide el motivo"], [/auditar\(c, \{ actor: s\.id, action: "evento\.pagos\.soltar"/, "soltar los pagos queda en la auditoría, en su transacción"],
   ], FR);
   for (const f of codigo) if (f !== FR && f.startsWith("apps/") && /event_organizers[^`]*pay_frozen_at = (?:null|now)|pay_frozen_at = null/.test(una(f))) falla(G, f, 0, "los pagos se congelan y se sueltan solo en lib/frenar.ts");
@@ -63,21 +64,21 @@ export function frenarPorSeguridad({ existsSync, falla, sinComent, codigo, ultim
     [/if \(seguridad\) await \(await import\("@\/lib\/frenar-negocio"\)\)\.frenarNegocio\(c, .*update businesses set status = \$2/, "los pagos se congelan en la misma transacción y antes de cambiar el estado"],
     [/if \(r\.ok && seguridad\) await \(await import\("@\/lib\/frenar-negocio"\)\)\.despuesDeFrenar\(/, "por seguridad se cancela y se devuelve al guardar"],
   ], AN);
-  pide(fn(CO, "decidirNuevo"), [[/k === "seguridad"\) \{ await \(await import\("@\/lib\/frenar-negocio"\)\)\.frenarNegocio\(c, /, "decidirNuevo: congela en su transacción"], [/if \(frenado\) await \(await import\("@\/lib\/frenar-negocio"\)\)\.despuesDeFrenar\(/, "decidirNuevo: cancela y devuelve al guardar"]], CO);
+  pide(fn(CO, "decidirNuevo"), [[/if \(k === "seguridad" && !s\.puede\("neg", "retirar"\)\) return no\(/, "decidirNuevo: por seguridad pide el mismo permiso que ocultar"], [/k === "seguridad"\) \{ await \(await import\("@\/lib\/frenar-negocio"\)\)\.frenarNegocio\(c, /, "decidirNuevo: congela en su transacción"], [/if \(frenado\) await \(await import\("@\/lib\/frenar-negocio"\)\)\.despuesDeFrenar\(/, "decidirNuevo: cancela y devuelve al guardar"]], CO);
   pide(fn(AN, "staffPagina"), [[/if \(k === "seguridad"\) await \(await import\("@\/lib\/frenar-negocio"\)\)\.frenarPersona\(c, /, "quitar a una persona por seguridad congela su cuenta en la misma transacción"], [/despuesDeFrenarPersona\(id, memberId, razon\)/, "y cancela lo suyo al guardar"]], AN);
-  pide(fn(AN, "previoFrenar"), [[/await requerir\("neg", "retirar"\)/, "lo que se devolvería lo lee solo quien puede ocultar"]], AN);
+  pide(fn(AN, "previoFrenar"), [[/if \(!s\.puede\("neg", "retirar"\)\) return "permiso";/, "lo que se devolvería lo lee solo quien puede ocultar"]], AN);
   pide(fn(FN, "cortarUna"), [
     [/from payments where operation_id = \$1::bigint order by payments\.id for update.*from operations where id = \$1::bigint for update.*\$\{SIN_RECIBIR\} and \$\{FRENADO\} as ok/, "cada una se vuelve a mirar ya bloqueada: si se recibió, o el negocio volvió, no se toca"],
     [/await M\?\.candado\?\.\(c, o0\)/, "con el candado de su motor"],
   ], FN);
   pide(fn(FN, "cerrarDinero"), [
     [/p\.disputa \|\| p\.falta <= 0\) continue;/, "lo que está en disputa, o ya volvió, no se devuelve"], [/idem: llave\(p\.id\)/, "una sola llave por cobro"],
-    [/if \(await sinMasIntentos\(p\.id\)\) continue;/, "una que falla se reintenta con tope"], [/unaVez: `seg:\$\{id\}`/, "un aviso por operación"], [/if \(q === false\) throw .*'segAt'/, "sin su aviso no se da por terminada"],
+    [/if \(await sinMasIntentos\(p\.id\)\) continue;.*p\.st === "held" \|\| \(await enCaminoDev\(p\.id\)\)\) return false;/, "una que falla se reintenta con tope"], [/unaVez: `seg:\$\{id\}`/, "un aviso por operación"], [/if \(q === false && x\.vueltas < VUELTAS_AVISO\) throw .*'segAt'/, "sin su aviso no se da por terminada"],
   ], FN);
   if (/insert into refunds|update refunds|pasarela\./.test(tn)) falla(G, FN, 0, "las devoluciones van por anotarDevolucionPago, nunca a mano");
   if (!/\["frenados", async \(\) => \(await import\("\.\/frenar-negocio"\)\)\.barrerFrenados\(\)\]/.test(una("apps/web/lib/barrido.ts"))) falla(G, "apps/web/lib/barrido.ts", 0, "el barrido sigue lo que falte de un negocio frenado");
   pide(fn(PL, "cancelarPlanSeguridad"), [[/b\.hidden_cause = 'seguridad' for update of s/, "el plan se cancela solo con el negocio frenado"], [/idem: idem!/, "la visita pagada vuelve con la llave de siempre"]], PL);
-  pide(ultimaFn("payout_holds_aplicar").replace(/\s+/g, " "), [[/h\.id is not null or m\.pay_frozen_at is not null as p/, "la cuenta de una persona congelada sigue en pausa aunque el negocio no tenga causa"]], M);
+  pide(ultimaFn("payout_holds_aplicar").replace(/\s+/g, " "), [[/h\.id is not null or silla_congelada\(m\.id\) as p/, "la cuenta de una persona congelada sigue en pausa aunque el negocio no tenga causa"]], M);
   pide(ultimaFn("negocio_se_fue").replace(/\s+/g, " "), [[/b\.status = 'hidden' and b\.hidden_cause = 'seguridad'/, "uno oculto por seguridad no cobra cuotas ni renovaciones"]], M);
   if (!/MOTIVO_NEUTRO, x\.staff\]/.test(fn(FN, "frenarNegocio"))) falla(G, FN, 0, "la causa de la pausa guarda un texto neutro: la pantalla de Cobros lo enseña");
   for (const f of codigo) if (!["apps/web/lib/frenar.ts", FN].includes(f) && /(?:cause = 'seguridad' and released_at is null`|set pay_frozen_at)/.test(una(f)) && /update (?:payout_holds|business_members) set (?:released_at|pay_frozen_at)[^`]*(?:'seguridad'|pay_frozen_at)/.test(una(f))) falla(G, f, 0, "los pagos congelados se sueltan solo en lib/frenar.ts");

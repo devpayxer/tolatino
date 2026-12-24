@@ -303,6 +303,10 @@ export async function decidirNuevo(id: string, accion: "ok" | "ocultar", motivo:
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   const k = accion === "ocultar" ? causaOculto(causa) : null;
   if (accion === "ocultar" && !k) return no(FALTA_CAUSA(E2));
+  // Por seguridad se devuelve dinero y se congelan pagos: lo mismo que ocultar desde el 360°, con el mismo permiso y lo mismo en la auditoría.
+  if (k === "seguridad" && !s.puede("neg", "retirar")) return no(E2("Frenar por seguridad devuelve dinero y congela pagos: lo hace quien puede ocultar negocios (un Admin). Pásale este caso.", "Stopping for safety refunds money and freezes payouts: someone who can hide businesses (an Admin) does it. Hand them this case."));
+  const biz = k === "seguridad" && /^\d+$/.test(String(id)) ? (await db().query<{ b: string | null }>(`select business_id as b from queue_items where id = $1::bigint and queue = 'nuevo'`, [id])).rows[0]?.b : null;
+  const previo = biz ? await (await import("@/lib/frenar-negocio")).previoNegocio(s, biz) : null;
   let frenado = null as { id: string; nombre: string } | null;
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
@@ -313,7 +317,7 @@ export async function decidirNuevo(id: string, accion: "ok" | "ocultar", motivo:
       if (b && k === "seguridad") { await (await import("@/lib/frenar-negocio")).frenarNegocio(c, { negocio: q.business_id!, ciudad: q.city_id!, staff: s.id, motivo: m }); frenado = { id: q.business_id!, nombre: b.name }; }
       const u = await c.query(`update businesses set status = 'hidden', status_reason = $2, status_at = now(), status_by = $3, hidden_cause = $4, updated_at = now() where id = $1 and status = 'active'`, [q.business_id, m, s.id, k]);
       if (!u.rowCount) return E2("Ese negocio ya no está a la vista: míralo en su 360° y cierra este caso con «Todo bien».", "That business is no longer visible: check its 360° and close this case with “All good”.");
-      await auditar(c, { actor: s.id, action: "negocio.ocultar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { estado: "visible" }, after: { estado: "oculto", causa: k, ...(k === "seguridad" ? { pagos: "congelados" } : {}) }, reason: m });
+      await auditar(c, { actor: s.id, action: "negocio.ocultar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { estado: "visible" }, after: { estado: "oculto", causa: k, ...(k === "seguridad" ? { pagos: "congelados", ...(previo ? { personas: previo.personas, por_devolver: previo.devuelve, por_soltar: previo.suelta } : {}) } : {}) }, reason: m });
     } else {
       await auditar(c, { actor: s.id, action: "negocio.revisado", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { revision: "nuevo" }, after: { revision: "revisado" }, reason: m });
     }
@@ -323,7 +327,7 @@ export async function decidirNuevo(id: string, accion: "ok" | "ocultar", motivo:
   if (r !== "ok") return no(r);
   if (frenado) await (await import("@/lib/frenar-negocio")).despuesDeFrenar(frenado.id, frenado.nombre, m);
   listo();
-  return { ok: true, mensaje: accion === "ok" ? E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log.") : E2("Oculto. El dueño ve el motivo en su panel.", "Hidden. The owner sees the reason in their dashboard.") };
+  return { ok: true, mensaje: accion === "ok" ? E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log.") : frenado ? E2("Frenado por seguridad. Lo que no se había recibido se cancela con su devolución completa y sus pagos quedan congelados: el caso está en Colas.", "Stopped for safety. What had not been received is cancelled with a full refund and its payouts are frozen: the case is in Queues.") : E2("Oculto. El dueño ve el motivo en su panel.", "Hidden. The owner sees the reason in their dashboard.") };
 }
 
 /* Medios marcados: está bien (se mantiene) o quitar foto con motivo. La única foto visible no se quita. */

@@ -57,8 +57,8 @@ cuántas ya empezaron. Al confirmar:
 - Cada cliente recibe un aviso: se canceló, no es culpa suya y qué pasa con su dinero. No dice por qué. El negocio recibe el motivo que escribes.
 - Si una devolución no sale, se intenta hasta tres veces y queda a la vista en el caso y en Planes › Ingresos › Alertas.
 
-**Volver a mostrarlo no suelta los pagos ni revive lo cancelado.** Los suelta quien aprueba transacciones, con motivo, desde su caso en Colas o en su 360° › Dinero › «Soltar los pagos
-congelados». Mientras estén congelados, el negocio no se fusiona ni cambia de dueño. Uno que ya estaba oculto, suspendido o cerrado por otra cosa pasa a seguridad con «Es por seguridad».
+**Volver a mostrarlo no suelta los pagos ni revive lo cancelado.** Los suelta quien aprueba transacciones, con motivo, desde su caso en Colas o en su 360° › Dinero › «Soltar los
+pagos», cuando ya volvió todo lo de sus clientes. Los del negocio (con sus eventos) y los de una persona de su equipo se sueltan por separado. Mientras estén congelados, el negocio no se fusiona ni cambia de dueño. Uno que ya estaba oculto, suspendido o cerrado por otra cosa pasa a seguridad con «Es por seguridad».
 **Quitar a una persona del equipo por seguridad** hace lo mismo solo con lo suyo: se cancelan sus citas sin atender, se congela su cuenta de cobro si tiene, y el negocio sigue. Las
 visitas de un plan no se cancelan: el negocio las da con otra persona. **«Otra cosa» no cancela, no devuelve y no congela nada.**
 
@@ -278,7 +278,7 @@ many have already started. When you confirm:
 - If a refund fails, it is tried up to three times and stays visible in the case and in Plans › Revenue › Alerts.
 
 **Showing it again does not release the payouts or bring back what was cancelled.** Whoever approves transactions releases them, with a reason, from the case in Queues or in its 360° ›
-Money › “Release the frozen payouts”. While they are frozen, the business can’t be merged or change owners. One already hidden, suspended or closed for another reason moves to safety with
+Money › “Release the payouts”, once everything owed to its customers has gone back. The business’s (with its events’) and a team member’s are released separately. While they are frozen, the business can’t be merged or change owners. One already hidden, suspended or closed for another reason moves to safety with
 “It’s for safety”. **Removing a team member for safety** does the same only with what is theirs: their upcoming appointments are cancelled, their payout account is frozen if they have one, and
 the business goes on. Plan visits are not cancelled: the business gives them with someone else. **“Something else” cancels, refunds and freezes nothing.**
 

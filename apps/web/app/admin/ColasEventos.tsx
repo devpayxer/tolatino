@@ -8,6 +8,7 @@ import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { Caso } from "@/lib/admin-colas";
 import type { EvtAdm } from "@/lib/evt-revision";
 import { EVT_NO, diaCorto, dinero, hora, type BorradorEvt, repL } from "@/lib/evt-comun";
+import { soltarCongelados } from "./previo-negocio";
 import { evtCasoCancela, evtDecidir, evtOcultar, evtOrganizador, evtPagosCongelados, evtPrevioOcultar, liqRetener, liqSoltar } from "./acciones-eventos";
 import type { Confirmar } from "./Colas";
 import type { ResAdm } from "./acciones-colas";
@@ -167,7 +168,7 @@ export function cuerpoEventos(k: Caso, x: Omit<Ctx, "puede">): { bloques: Bloque
       { type: "note", tone: "info", icon: "info", t: E2("Soltar vuelve a pagarle lo que no se devolvió, en su día. Volver a mostrar el negocio, el evento o la persona no suelta los pagos.", "Releasing resumes paying what was not refunded, on its day. Showing the business, the event or the person again does not release the payouts.") },
     ];
     const acts: Acc[] = !(g.desde && "puedeSoltar" in k && k.puedeSoltar) ? [] : [
-      { l: E2("Soltar los pagos", "Release the payouts"), v: "action", icon: "check", onClick: () => x.setConf({ titulo: E2(`Soltar · ${g.nombre}`, `Release · ${g.nombre}`), sub: E2("Todos sus pagos vuelven a salir en su día, también los de sus eventos y los de su equipo. El negocio recibe un aviso, sin tu motivo.", "All its payouts go out on their day again, including those of its events and its team. The business is notified, without your reason."), cta: E2("Soltar", "Release"), plantillas: [E2("Revisado: no era una estafa", "Reviewed: it was not a scam"), E2("Se aclaró con el negocio", "Cleared up with the business")], nota: "interna", hacer: (m) => evtPagosCongelados(g.negocio, true, m) }) },
+      ...soltarCongelados(E2, g.negocio, g.nombre, g.organizador || !!g.negocioFrenado?.todo, (g.negocioFrenado?.gente ?? []).join(", "), x.setConf),
       { l: E2("Mantener congelados", "Keep frozen"), v: "danger", icon: "lock", onClick: () => x.setConf({ titulo: E2("¿Por qué siguen congelados?", "Why do they stay frozen?"), sub: E2("El caso se cierra y los pagos siguen congelados. Se sueltan desde la ficha 360° del negocio › Dinero.", "The case closes and the payouts stay frozen. Release them from the business 360° › Money."), peligro: true, cta: E2("Mantener", "Keep"), plantillas: [E2("Estafa confirmada", "Confirmed scam"), E2("Faltan devoluciones por decidir", "Refunds still to be decided")], nota: "interna", hacer: (m) => evtPagosCongelados(g.negocio, false, m) }) }];
     return { bloques, acts };
   }

@@ -16,7 +16,7 @@ import { CIERRE } from "./partes-cierre";
    · Un cobro en disputa no se devuelve: lo decide el banco. Las devoluciones van con una llave por cobro y anotarDevolucionPago nunca pasa de lo que queda.
    · Al cliente nunca se le dice por qué. Guardián frenarPorSeguridad; pruebas/e2e/s46-negocio.cjs. */
 type Q = Pick<PoolClient, "query">;
-const RAZON = "seguridad_oculto";
+const RAZON = "cierre_equipo";
 const MOTIVO_NEUTRO = "Los pagos están en pausa mientras To'Latino revisa la cuenta. Escribe a Soporte si tienes dudas.";
 const EN_TIEMPO = `(o.status in ('pending', 'change_proposed') or o.scheduled_at > now())`;
 const DISPUTA = `('needs_response', 'under_review', 'lost', 'accepted')`;
@@ -96,9 +96,9 @@ export async function terminarFreno(negocio: string): Promise<number> {
   await B.uno(`vacantes ${negocio}`, () => cortarVacantes(negocio));
   // Los códigos canjeados y sin usar: las monedas vuelven (cup_frenar) y cada persona lo sabe.
   await B.uno(`cupones ${negocio}`, async () => {
-    const L = (await tx((c) => c.query<{ persona: string; codigo: string; monedas: number; nombre: string }>(`select f.persona::text, f.codigo, f.monedas, b.name as nombre from cup_frenar($1) f join businesses b on b.id = $1`, [negocio]))).rows;
+    const L = (await tx((c) => c.query<{ persona: string; codigo: string; monedas: number; nombre: string; salud: boolean }>(`select f.persona::text, f.codigo, f.monedas, b.name as nombre, b.category_id = 'NEG-SALUD' as salud from cup_frenar($1) f join businesses b on b.id = $1`, [negocio]))).rows;
     const { avisar } = await import("./avisos");
-    for (const x of L) await avisar(x.persona, "seg_monedas", { negocio: x.nombre, codigo: x.codigo, n: x.monedas }, { href: "/comunidad/monedas", ref: ["coupon_expired", x.codigo], unaVez: `seg-cup:${x.codigo}` }).catch((e) => console.error(`[frenar] cupón ${x.codigo}: aviso`, e));
+    for (const x of L) await avisar(x.persona, "seg_monedas", { negocio: x.salud ? { es: "Un negocio", en: "A business" } : x.nombre, codigo: x.codigo, n: x.monedas }, { href: "/comunidad/monedas", ref: ["coupon_expired", x.codigo], unaVez: `seg-cup:${x.codigo}` }).catch((e) => console.error(`[frenar] cupón ${x.codigo}: aviso`, e));
   });
   // Los planes primero: sus visitas que no han salido van con ellos, y lo pagado que no se dio vuelve entero.
   for (const p of (await db().query<{ id: string; numero: string }>(`select s.id::text, o.number as numero from plan_subscriptions s join operations o on o.id = s.operation_id where s.business_id = $1 and s.status <> 'cancelled' order by s.id limit 500`, [negocio])).rows)
@@ -141,6 +141,9 @@ export async function terminarFrenoPersona(miembro: string): Promise<number> {
 export async function despuesDeFrenarPersona(negocio: string, miembro: string, motivo: string): Promise<void> {
   const x = (await db().query<{ negocio: string; persona: string | null }>(`select b.name as negocio, m.display_name as persona from business_members m join businesses b on b.id = m.business_id where m.id = $1::uuid and b.id = $2`, [miembro, negocio])).rows[0];
   if (x) await (await import("./avisos")).avisarNegocio(negocio, "biz_seg_persona", { negocio: x.negocio, persona: x.persona ?? { es: "Una persona de tu equipo", en: "Someone on your team" }, motivo: punto(motivo) }, { href: `/panel/${negocio}/hoy`, ref: ["business", negocio] }).catch((e) => console.error(`[frenar] ${negocio}: aviso al negocio`, e));
+  // Si cobra en su propia cuenta, lo sabe también esa persona.
+  const y = (await qAcceso<{ uid: string; negocio: string }>({ sistema: "frenar" }, `select m.user_id::text as uid, b.name as negocio from business_members m join businesses b on b.id = m.business_id join member_payout_accounts a on a.member_id = m.id where m.id = $1::uuid and m.user_id is not null limit 1`, [miembro])).rows[0];
+  if (y) await (await import("./avisos")).avisar(y.uid, "seg_persona_pagos", { negocio: y.negocio }, { href: `/cuenta/silla/${miembro}`, ref: ["business", negocio] }).catch((e) => console.error(`[frenar] ${miembro}: aviso a la persona`, e));
   await terminarFrenoPersona(miembro).catch((e) => console.error(`[frenar] ${miembro}: lo sigue el barrido`, String((e as Error)?.message ?? e).slice(0, 300)));
 }
 const punto = (m: string) => (/[.!?]$/.test(m) ? m : `${m}.`);
@@ -162,7 +165,7 @@ export async function cortarUna(id: string, por: string | null): Promise<boolean
       await c.query(`update items set stock_left = stock_left + 1, updated_at = now() where id = $1::bigint and stock_mode = 'qty'`, [r.item]);
     } else if (o.kind === "hold") await soltarApartado(c, o);
     else await M?.suelta?.(c, o);
-    await c.query(`update operations set status = 'cancelled', status_detail = null, cancelled_by = 'system', cancelled_at = now(), cancel_reason = $2, respond_by = null, details = coalesce(details, '{}'::jsonb) || jsonb_build_object('segBy', $4::text, 'segPer', not (select b.status in ('hidden', 'suspended', 'closed') and b.hidden_cause is not distinct from 'seguridad' from businesses b where b.id = operations.business_id)), updated_at = now() where id = $1::bigint and status = $3`, [id, RAZON, o.st, por]);
+    await c.query(`update operations set status = 'cancelled', status_detail = null, cancelled_by = 'system', cancelled_at = now(), cancel_reason = $2, respond_by = null, details = coalesce(details, '{}'::jsonb) || jsonb_build_object('segPer', not (select b.status in ('hidden', 'suspended', 'closed') and b.hidden_cause is not distinct from 'seguridad' from businesses b where b.id = operations.business_id)), updated_at = now() where id = $1::bigint and status = $3`, [id, RAZON, o.st]);
     await c.query(`update change_proposals set status = 'expired', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [id]);
     await c.query(`update written_totals set status = 'expired' where operation_id = $1::bigint and status = 'sent'`, [id]);
     await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'cancelled', 'system', $2::jsonb)`, [id, JSON.stringify({ es: "La canceló To'Latino", en: "Cancelled by To'Latino" })]);
@@ -180,17 +183,27 @@ const leer = async (c: Q, id: string) => (await c.query<Op>(
 /* El apartado: sin aceptar, como siempre; aceptado o a plazos, las unidades vuelven al estante y el plan se cancela sin cargo. */
 async function soltarApartado(c: PoolClient, o: Op): Promise<void> {
   if (o.st !== "confirmed") { await CIERRE.hold!.suelta!(c, o); return; }
+  const encargo = !!(await c.query(`select 1 from operation_encargos where operation_id = $1::bigint`, [o.id])).rowCount;
   await c.query(`update layaway_plans set status = 'cancelled', cancelled_at = now(), cancelled_by = 'admin', updated_at = now() where operation_id = $1::bigint and status in ('pending', 'active', 'late', 'paid')`, [o.id]);
+  if (encargo) return; // un encargo no tomó existencias
   await c.query(`update item_variants vv set stock_left = least(9999, vv.stock_left + l.qty), updated_at = now() from operation_lines l where l.operation_id = $1::bigint and l.variant_id = vv.id and l.status = 'ok'`, [o.id]);
   await c.query(`update items i set stock_left = i.stock_left + l.qty, updated_at = now() from operation_lines l where l.operation_id = $1::bigint and l.item_id = i.id and l.status = 'ok' and l.variant_id is null and i.stock_mode = 'qty'`, [o.id]);
 }
 
 /* El dinero de una cancelada: lo retenido se suelta; lo cobrado vuelve entero, salvo lo que está en disputa; después el aviso, una vez, y solo entonces se marca terminada
    (segAt). Repetirlo no cambia nada: la llave es del cobro y el aviso lleva la suya. Si un cobro entró mientras se cancelaba, la vuelta siguiente lo ve y lo devuelve. */
-const llave = (pid: string) => `seg-${pid}`, INTENTOS = 3;
-const fallos = async (pid: string) => (await qAcceso<{ n: number; hace: number | null }>({ sistema: "cobros" },
-  `select count(*)::int as n, (extract(epoch from now() - max(r.created_at)) / 60)::float8 as hace from refunds r where r.payment_id = $1::bigint and r.status = 'failed' and split_part(r.idem_key, '~fallida-', 1) = $2`, [pid, llave(pid)])).rows[0]!;
-const sinMasIntentos = async (pid: string) => { const f = await fallos(pid); return f.n >= INTENTOS || (f.n > 0 && (f.hace ?? 0) < 60); };
+const llave = (pid: string) => `seg-${pid}`, INTENTOS = 3, VUELTAS_AVISO = 60;
+const fallos = async (pid: string, k = llave(pid)) => (await qAcceso<{ n: number; hace: number | null }>({ sistema: "cobros" },
+  `select count(*)::int as n, (extract(epoch from now() - max(r.created_at)) / 60)::float8 as hace from refunds r where r.payment_id = $1::bigint and r.status = 'failed' and split_part(r.idem_key, '~fallida-', 1) = $2`, [pid, k])).rows[0]!;
+const sinMasIntentos = async (pid: string, k = llave(pid)) => { const f = await fallos(pid, k); return f.n >= INTENTOS || (f.n > 0 && (f.hace ?? 0) < 60); };
+const enCaminoDev = async (pid: string) => !!(await qAcceso({ sistema: "cobros" }, `select 1 from refunds r where r.payment_id = $1::bigint and r.status = 'pending' limit 1`, [pid])).rowCount;
+/* La devolución de la visita de un plan (lib/planes.ts), con la misma regla: 'espera' = va en camino o le toca otro intento más tarde; 'repite' = se pide otra vez ahora; 'fin' = salió, o ya no se insiste. */
+export async function pasoDevolucion(pid: string, k: string): Promise<"espera" | "repite" | "fin"> {
+  if (await enCaminoDev(pid)) return "espera";
+  if ((await qAcceso({ sistema: "cobros" }, `select 1 from refunds r where r.payment_id = $1::bigint and r.status = 'done' and split_part(r.idem_key, '~fallida-', 1) = $2 limit 1`, [pid, k])).rowCount) return "fin";
+  const f = await fallos(pid, k);
+  return f.n === 0 || f.n >= INTENTOS ? "fin" : (await sinMasIntentos(pid, k)) ? "espera" : "repite";
+}
 export async function cerrarDinero(id: string): Promise<boolean> {
   const cob = await import("./cobros"), DC = await import("./devolucion-cancelar");
   type P = { id: string; st: string; monto: number; falta: number; disputa: boolean };
@@ -215,17 +228,17 @@ export async function cerrarDinero(id: string): Promise<boolean> {
     else if (p.st === "held") L.push({ e: "retenida", monto: p.monto });
     else if (["captured", "partially_refunded", "refunded"].includes(p.st)) L.push((await cob.devDeLaLlave(p.id, llave(p.id))) ?? { e: p.st === "refunded" ? "hecha" : "cobrada", monto: p.st === "refunded" ? 0 : p.falta });
   }
-  const x = (await db().query<{ numero: string; kind: string; uid: string; negocio: string; neutro: boolean; per: boolean }>(
-    `select o.number as numero, o.kind, o.user_id::text as uid, b.name as negocio, b.category_id = 'NEG-SALUD' or coalesce(o.details->>'rubro' = 'salud', false) or coalesce(o.details->>'neutro' = 'true', false) as neutro, coalesce((o.details->>'segPer')::boolean, false) as per
+  const x = (await db().query<{ numero: string; kind: string; uid: string; negocio: string; neutro: boolean; per: boolean; vueltas: number }>(
+    `select o.number as numero, o.kind, o.user_id::text as uid, b.name as negocio, b.category_id = 'NEG-SALUD' or coalesce(o.details->>'rubro' = 'salud', false) or coalesce(o.details->>'neutro' = 'true', false) as neutro, coalesce((o.details->>'segPer')::boolean, false) as per, coalesce((o.details->>'segN')::int, 0) as vueltas
        from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint and o.cancel_reason = $2`, [id, RAZON])).rows[0];
   if (!x) return false;
   const { avisar } = await import("./avisos"), { RUTA, NOMBRE } = await import("./negocio-se-fue");
   const q = await avisar(x.uid, x.neutro ? "sal_seg_cx" : x.per ? "seg_cx_persona" : "seg_cx", x.neutro ? {} : { negocio: x.negocio, cosa: NOMBRE[x.kind] ?? { es: "Solicitud", en: "Request" }, numero: x.numero, dinero: DC.dineroAlCancelarVarios(L) },
     { href: `${RUTA[x.kind] ?? "/cuenta"}/${x.numero}`, ref: [x.kind, x.numero], unaVez: `seg:${id}` });
-  if (q === false) throw new Error("el aviso no quedó");
+  if (q === false && x.vueltas < VUELTAS_AVISO) throw new Error("el aviso no quedó"); // pasado el tope (una cuenta que ya no existe), no se insiste
   // Con algo todavía retenido, o con una devolución que se puede volver a intentar, no está terminada: el barrido la vuelve a mirar.
   for (const p of await pagos()) {
-    if (p.st === "held") return false;
+    if (p.st === "held" || (await enCaminoDev(p.id))) return false;
     if (["captured", "partially_refunded"].includes(p.st) && !p.disputa && p.falta > 0 && (await fallos(p.id)).n < INTENTOS) return false;
   }
   return !!(await db().query(`update operations set details = details || jsonb_build_object('segAt', now()), updated_at = now() where id = $1::bigint and not (details ? 'segAt')`, [id])).rowCount;
@@ -234,9 +247,13 @@ export async function cerrarDinero(id: string): Promise<boolean> {
 /* Cada minuto: los negocios frenados a los que les falte algo, y las canceladas que no han terminado con su dinero o su aviso. */
 export async function barrerFrenados(): Promise<void> {
   const U = await import("./barrido-uno"), B = new U.Fallos("frenados");
-  await B.cada((await db().query<{ id: string }>(`select b.id from businesses b where b.hidden_cause = 'seguridad' and b.status in ('hidden', 'suspended', 'closed') order by b.id`)).rows, (x) => x.id, (x) => terminarFreno(x.id));
-  await B.cada((await db().query<{ id: string }>(`select m.id::text from business_members m where m.hidden_by_admin is not null and m.hidden_cause = 'seguridad' order by m.id`)).rows, (x) => x.id, (x) => terminarFrenoPersona(x.id));
-  const L = (await db().query<{ id: string; numero: string; kind: string }>(`select id::text, number as numero, kind from operations where cancel_reason = 'seguridad_oculto' and not (details ? 'segAt') and kind not in ('enrollment', 'tickets')
+  await B.cada((await db().query<{ id: string }>(`select b.id from businesses b where b.hidden_cause = 'seguridad' and b.status in ('hidden', 'suspended', 'closed')
+      and (b.status_at > now() - interval '1 day' or exists (select 1 from operations o where o.business_id = b.id and o.kind <> 'tickets' and o.status in ('pending', 'change_proposed', 'confirmed'))
+        or exists (select 1 from plan_subscriptions s where s.business_id = b.id and s.status <> 'cancelled')
+        or exists (select 1 from events e join event_dates d on d.event_id = e.id where e.business_id = b.id and e.status in ('live', 'paused') and d.status = 'scheduled' and d.starts_at > now())) order by b.id`)).rows, (x) => x.id, (x) => terminarFreno(x.id));
+  await B.cada((await db().query<{ id: string }>(`select m.id::text from business_members m where m.hidden_by_admin is not null and m.hidden_cause = 'seguridad'
+      and (m.hidden_by_admin > now() - interval '1 day' or exists (select 1 from operations o where o.member_id = m.id and o.business_id = m.business_id and o.kind = 'appointment' and o.status in ('pending', 'change_proposed', 'confirmed'))) order by m.id`)).rows, (x) => x.id, (x) => terminarFrenoPersona(x.id));
+  const L = (await db().query<{ id: string; numero: string; kind: string }>(`select id::text, number as numero, kind from operations where cancel_reason = 'cierre_equipo' and not (details ? 'segAt') and kind not in ('enrollment', 'tickets')
       order by coalesce((details->>'segN')::int, 0), operations.id limit 100`)).rows;
   await B.cada(L, (x) => x.numero, async (x) => {
     try { if (x.kind === "plan") await (await import("./planes")).terminarPlanSeguridad(x.id); else await cerrarDinero(x.id); }
@@ -254,13 +271,13 @@ export async function casoNegocio(negocio: string): Promise<CasoNegocio | null> 
      select least(h.at, m.at)::text as desde, h.at is not null as todo, m.ids as gente, m.nombres from h, m`, [negocio])).rows[0]!;
   if (!h.desde) return null;
   const E = (await qAcceso<EmpezadaNeg>({ sistema: "frenar" },
-    `select o.number as numero, o.kind, coalesce(sum(p.amount_cents - p.refunded_cents), 0)::int as monto from operations o left join payments p on p.operation_id = o.id and p.status in ('captured', 'partially_refunded')
+    `select o.number as numero, o.kind, coalesce(sum(p.amount_cents - p.refunded_cents), 0)::int as monto from operations o left join payments p on p.operation_id = o.id and p.status in ('held', 'captured', 'partially_refunded')
       where o.business_id = $1 and o.kind not in ('tickets', 'plan') and ($3::boolean or o.member_id = any($4::uuid[])) and (o.status in ('confirmed', 'change_proposed') or o.status = 'done' and o.done_at > $2::timestamptz - interval '14 days')
-      group by o.id having sum(p.amount_cents - p.refunded_cents) > 0 or (o.kind = 'appointment' and o.status <> 'done' and coalesce(o.details->>'plan', '') <> '') order by o.id desc limit 50`, [negocio, h.desde, h.todo, h.gente ?? []])).rows;
+      group by o.id having sum(p.amount_cents - p.refunded_cents) > 0 or (o.kind = 'appointment' and o.status <> 'done' and coalesce(o.details->>'plan', '') <> '') order by o.id desc limit 200`, [negocio, h.desde, h.todo, h.gente ?? []])).rows;
   const T = (await qAcceso<Omit<CasoNegocio, "empezadas" | "todo" | "gente">>({ sistema: "frenar" },
     `select count(distinct o.user_id)::int as personas, count(*)::int as canceladas, count(*) filter (where not (o.details ? 'segAt'))::int as faltan,
             count(*) filter (where exists (select 1 from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id and r.status = 'failed' and p.status in ('captured', 'partially_refunded') and p.refunded_cents < p.amount_cents))::int as fallidas
-       from operations o where o.business_id = $1 and o.kind <> 'tickets' and o.cancel_reason = 'seguridad_oculto' and o.cancelled_at >= $2::timestamptz`, [negocio, h.desde])).rows[0]!;
+       from operations o where o.business_id = $1 and o.kind <> 'tickets' and o.cancel_reason = 'cierre_equipo' and o.cancelled_at >= $2::timestamptz`, [negocio, h.desde])).rows[0]!;
   return { ...T, empezadas: E, todo: h.todo, gente: h.nombres ?? [] };
 }
 

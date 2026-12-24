@@ -48,11 +48,11 @@ export async function evtPrevioOcultar(id: string): Promise<{ personas: number; 
   return (await import("@/lib/frenar")).previoEvento(s, String(id));
 }
 /* S-46 · Los pagos de eventos congelados de un organizador (Colas › Pagos de eventos retenidos): soltarlos o dejarlos así, con motivo (tx:aprobar). */
-export async function evtPagosCongelados(negocio: string, soltar: boolean, motivo: string): Promise<ResAdm> {
+export async function evtPagosCongelados(negocio: string, soltar: boolean, motivo: string, que: "negocio" | "equipo" = "negocio"): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await requerir("tx", "aprobar");
   const F = await import("@/lib/frenar");
-  const r = soltar ? await F.soltarPagosEvt(s, String(negocio), motivoOk(motivo)) : await F.mantenerPagosEvt(s, String(negocio), motivoOk(motivo));
+  const r = soltar ? await F.soltarPagosEvt(s, String(negocio), motivoOk(motivo), que === "equipo" ? "equipo" : "negocio") : await F.mantenerPagosEvt(s, String(negocio), motivoOk(motivo));
   if (r.err) return no(r.err);
   revalidatePath("/admin/eventos/liquidaciones"); revalidatePath("/admin/colas");
   return { ok: true, mensaje: soltar ? E2("Sueltos: cada pago sale en su día.", "Released: each payout goes out on its day.") : E2("Siguen congelados. Se sueltan desde la ficha 360° del negocio › Dinero.", "Still frozen. Release them from the business 360° › Money.") };

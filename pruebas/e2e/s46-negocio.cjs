@@ -107,7 +107,7 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       if (dcol.e) throw new Error(dcol.e);
       const pl = await plan(b, u2, { visita: '5 days' });
       const p = await FN.previoNegocio(puede, b), r = await frena(b, st), X = {}; for (const [n, o] of Object.entries(V)) X[n] = await de(o);
-      const mal = Object.entries(X).filter(([n, x]) => x.st !== 'cancelled' || x.razon !== 'seguridad_oculto' || (['citaSola', 'pedido', 'mercado'].includes(n) ? x.pago !== 'released' || x.dev !== 0 : x.pago !== 'refunded' || x.n !== 1 || x.dev !== V[n].monto));
+      const mal = Object.entries(X).filter(([n, x]) => x.st !== 'cancelled' || x.razon !== 'cierre_equipo' || (['citaSola', 'pedido', 'mercado'].includes(n) ? x.pago !== 'released' || x.dev !== 0 : x.pago !== 'refunded' || x.n !== 1 || x.dev !== V[n].monto));
       ok(r.ok && !mal.length, `${st}: lo no recibido de cada motor se cancela; lo cobrado vuelve entero una vez y lo retenido se suelta`, { r, mal });
       const Y = {}; for (const n of ['trabajo', 'pasada', 'salio', 'mesaEn']) Y[n] = await de(N[n]);
       ok(Object.values(Y).every((x) => x.st === 'confirmed' && x.dev === 0 && x.n === 0), `${st}: lo empezado, lo que salió y lo que ya pasó sigue igual`, Y);
@@ -132,10 +132,12 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
     console.log('3 · Los pagos: quién los suelta');
     {
       const b = await negocio(DU), c = await op(b, cli, 'appointment', { st: 'confirmed', acepto: true, pago: 'captured' }); await frena(b, 'suspended');
-      let r = await NEG.restaurar(b, 'Era un error'); ok(r.ok && (await abiertas(b)) === 'seguridad' && /siguen en pausa/.test(r.mensaje), 'restaurar no suelta los pagos, y lo dice', r);
+      let r = await NEG.restaurar(b, 'Era un error'); ok(r.ok && (await abiertas(b)) === 'seguridad' && /siguen congelados/.test(r.mensaje), 'restaurar no suelta los pagos, y lo dice', r);
       ok((await de(c)).st === 'cancelled', 'al volver, lo cancelado no revive');
       await FN.barrerFrenados(); const c2 = await op(b, cli, 'appointment', { st: 'confirmed', acepto: true, pago: 'captured' }); await FN.terminarFreno(b); ok((await de(c2)).st === 'confirmed', 'con el negocio de vuelta, lo nuevo no se cancela');
       r = await DIN.pagosPausar(b, false, 'Quiero soltarlos'); ok(!r.ok && /Colas/.test(r.mensaje), 'desde Dinero no se sueltan: manda a su caso', r);
+      await S.query(`update operations set details = details - 'segAt' where id = (select max(id) from operations where business_id = $1 and cancel_reason = 'cierre_equipo')`, [b]);
+      r = await FR.soltarPagosEvt(puede, b, 'Revisado con calma'); ok(/falta 1 devolución/.test(r.err ?? ''), 'con devoluciones a clientes por salir no se suelta', r); await FN.barrerFrenados();
       const fz = await FR.frenaElCambio(A, [b]); ok(typeof fz === 'string' && (await FR.frenaElCambio(A, ['no-existe', null])) === null, 'con los pagos congelados no se fusiona ni cambia de dueño', fz);
       r = await FR.soltarPagosEvt(puede, b, 'no'); ok(r.err, 'sin motivo no se sueltan', r);
       r = await FR.soltarPagosEvt({ ...puede, id: DU }, b, 'Revisado con calma'); ok(r.err && (await abiertas(b)) === 'seguridad', 'quien es del negocio no los suelta', r);
@@ -163,7 +165,13 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
       const c = await caso(b); ok(c.desde && c.motivo === RAZON && c.negocioFrenado.gente.length === 1 && !c.negocioFrenado.todo && J(c.negocioFrenado.empezadas.map((e) => e.numero).sort()) === J([en.numero, pl.v.numero].sort()), 'el caso está en la cola con su nombre, lo empezado y la visita de plan que otra persona tiene que dar', c);
       await NEG.cambiarEstado(b, 'suspended', RAZON, 'otra'); await NEG.restaurar(b, 'Todo bien'); ok(((x) => x.m && !x.m2 && !x.neg)(await z()), 'suspender y restaurar el negocio no suelta la suya', await z());
       await NEG.staffPagina(b, m, false, 'Era un error'); ok((await z()).m, 'volver a mostrarla tampoco');
-      r = await FR.soltarPagosEvt(puede, b, 'Revisado con calma'); ok(!r.err && ((x) => !x.m && !x.m2 && !x.neg)(await z()), 'la suelta el equipo, con motivo', { r, z: await z() });
+      r = await FR.soltarPagosEvt(puede, b, 'Revisado con calma'); ok(!!r.err && (await z()).m, 'soltar los pagos del negocio no suelta los de su gente', r);
+      // Si la sacan del equipo y la vuelven a invitar, la fila nueva nace con sus pagos en pausa.
+      const tel = '+1570555' + String(Math.floor(1000 + Math.random() * 8999)); await q(`update business_members set phone = $2, status = 'removed' where id = $1::uuid`, [m, tel]);
+      const m3 = await (async () => { const x = (await v1(`insert into business_members (business_id, kind, status, display_name, phone) values ($1, 'staff', 'active', 'Silla otra vez', $2) returning id::text`, [b, tel])).id; await q(`insert into member_payout_accounts (member_id, business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ($1::uuid, $2, $3, 'enabled', true, true, true)`, [x, b, 'acct_sim_' + x.slice(0, 12)]); return x; })();
+      const pau = async (x) => (await v1(`select payouts_paused as p from member_payout_accounts where member_id = $1::uuid`, [x])).p; ok(await pau(m3), 'sacarla y volver a invitarla no abre una cuenta sin congelar');
+      r = await FR.soltarPagosEvt(puede, b, 'Revisado con calma', 'equipo'); ok(!r.err && ((x) => !x.m && !x.m2 && !x.neg)(await z()) && !(await pau(m3)), 'los suelta el equipo, con motivo', { r, z: await z() });
+      const m4 = await silla(b); await NEG.staffPagina(b, m4, true, RAZON, 'otra'); r = await NEG.staffPagina(b, m4, true, RAZON, 'seguridad'); ok(r.ok && (await pau(m4)), 'quitada por otra cosa puede pasar a seguridad sin volver a mostrarse', r);
     }
 
     console.log('4 · Lo que falla, lo neutro y las monedas');

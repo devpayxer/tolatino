@@ -124,8 +124,10 @@ const LIC_EST: Record<string, string> = { review: "en revisión", valid: "verifi
 const ESTADO_L: Record<string, string> = { active: "visible", hidden: "oculto", suspended: "suspendido", closed: "cerrado", temp_closed: "cerrado temporal", draft: "borrador" };
 
 /* S-46 · Lo que pasaría al ocultarlo, suspenderlo o cerrarlo por seguridad, antes de confirmar: a cuántas personas y cuánto se devuelve. */
-export async function previoFrenar(id: string, miembro: string | null = null): Promise<import("@/lib/frenar-negocio").PrevioNeg | null> {
-  const s = await requerir("neg", "retirar");
+export async function previoFrenar(id: string, miembro: string | null = null): Promise<import("@/lib/frenar-negocio").PrevioNeg | "permiso" | null> {
+  const s = await staff();
+  if (!s) return null;
+  if (!s.puede("neg", "retirar")) return "permiso"; // desde Colas: se dice quién lo hace, sin sacar a la persona de su caso
   return ID.test(String(id)) && (miembro === null || UUID.test(String(miembro))) ? (await import("@/lib/frenar-negocio")).previoNegocio(s, String(id), miembro) : null;
 }
 /* Ocultar · Suspender · Cerrar (neg:retirar; cerrar solo el rol Admin). Sale de búsquedas y de la categoría. */
@@ -136,7 +138,7 @@ export async function cambiarEstado(id: string, estado: "hidden" | "suspended" |
   if (!k) return no(FALTA_CAUSA(E2));
   let nombre = "", razon = "";
   if (estado === "closed") { const s = await staff(); if (s?.role !== "admin") return no(E2("Solo un Admin cierra negocios.", "Only an Admin closes businesses.")); }
-  const previo = seguridad ? await previoFrenar(id) : null;
+  const pv = seguridad ? await previoFrenar(id) : null, previo = pv === "permiso" ? null : pv;
   const r = await hacer(id, "retirar", motivo, async (c, s, b, m) => {
     // S-46 · Uno que ya no se ve por otra cosa puede pasar a seguridad sin volver a mostrarse; al revés, no.
     const pasa = seguridad && b.status === estado && (await c.query<{ k: string | null }>(`select hidden_cause as k from businesses where id = $1`, [b.id])).rows[0]?.k !== "seguridad";
@@ -159,18 +161,20 @@ export async function cambiarEstado(id: string, estado: "hidden" | "suspended" |
 
 export async function restaurar(id: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  let suspendido = false;
+  let suspendido = false, congelado = false;
   const r = await hacer(id, "retirar", motivo, async (c, s, b, m) => {
     suspendido = b.status === "suspended";
     if (!["hidden", "suspended", "closed"].includes(b.status)) return E2("El negocio ya está activo.", "The business is already active.");
     await c.query(`update businesses set status = 'active', status_reason = null, status_at = now(), status_by = $2, updated_at = now() where id = $1`, [b.id, s.id]);
-    await auditar(c, { actor: s.id, action: "negocio.restaurar", targetKind: "business", targetId: b.id, city: b.city_id, before: { estado: ESTADO_L[b.status] }, after: { estado: "visible" }, reason: m });
+    congelado = (await c.query<{ x: boolean }>(`select pagos_congelados($1) as x`, [b.id])).rows[0]!.x;
+    await auditar(c, { actor: s.id, action: "negocio.restaurar", targetKind: "business", targetId: b.id, city: b.city_id, before: { estado: ESTADO_L[b.status] }, after: { estado: "visible", ...(congelado ? { pagos: "siguen congelados" } : {}) }, reason: m });
     return null;
   }, E2("Restaurado.", "Restored."));
   if (r.ok && suspendido) {
     const p = await (await import("@/lib/pagos-banco")).pausaPorEstado(id).catch((e) => { console.error(`[restaurar] los pagos de ${id}: los retoma el barrido`, e); return null; });
-    if (p?.pausados) return { ok: true, mensaje: E2("Restaurado. Sus pagos al banco siguen en pausa: se sueltan aparte, desde Dinero o desde su caso en Colas.", "Restored. Its bank payouts stay paused: they are released separately, from Money or from their case in Queues.") };
+    if (p?.pausados && !congelado) return { ok: true, mensaje: E2("Restaurado. Sus pagos al banco siguen en pausa: se sueltan aparte, desde Dinero o desde su caso en Colas.", "Restored. Its bank payouts stay paused: they are released separately, from Money or from their case in Queues.") };
   }
+  if (r.ok && congelado) return { ok: true, mensaje: E2("Restaurado. Sus pagos siguen congelados por seguridad: se sueltan aparte, desde Dinero o desde su caso en Colas.", "Restored. Its payouts stay frozen for safety: they are released separately, from Money or from their case in Queues.") };
   return r;
 }
 
@@ -300,12 +304,12 @@ export async function staffPagina(id: string, memberId: string, quitar: boolean,
   if (quitar && !k) return no(FALTA_CAUSA(E2));
   if (typeof memberId !== "string" || !UUID.test(memberId)) return no(E2("Esa persona no existe.", "That person does not exist."));
   let razon = "";
-  const previo = k === "seguridad" ? await previoFrenar(id, memberId) : null;
+  const pv = k === "seguridad" ? await previoFrenar(id, memberId) : null, previo = pv === "permiso" ? null : pv;
   const res = await hacer(id, "retirar", motivo, async (c, s, b, m) => {
     razon = m;
     const r = await c.query(
       `update business_members set hidden_by_admin = case when $3 then now() else null end, hidden_reason = case when $3 then $4 else null end, hidden_cause = $5, updated_at = now()
-        where id = $2::uuid and business_id = $1 and status = 'active' and kind <> 'owner' and (hidden_by_admin is null) = $3`, [b.id, memberId, quitar, m, k]);
+        where id = $2::uuid and business_id = $1 and status = 'active' and kind <> 'owner' and ((hidden_by_admin is null) = $3 or $5 = 'seguridad' and hidden_cause is distinct from 'seguridad')`, [b.id, memberId, quitar, m, k]);
     if (!r.rowCount) return E2("Esa persona ya no está en el equipo, o ya quedó como pides. Actualiza la pantalla.", "That person is no longer on the team, or is already how you want it. Refresh the screen.");
     await auditar(c, { actor: s.id, action: quitar ? "negocio.staff.quitar" : "negocio.staff.mostrar", targetKind: "business", targetId: b.id, city: b.city_id, before: { persona: memberId, sale: quitar }, after: { persona: memberId, sale: !quitar, ...(k ? { causa: k } : {}), ...(k === "seguridad" ? { pagos: "congelados", ...(previo ? { personas: previo.personas, por_devolver: previo.devuelve, por_soltar: previo.suelta } : {}) } : {}) }, reason: m });
     if (k === "seguridad") await (await import("@/lib/frenar-negocio")).frenarPersona(c, { negocio: b.id, ciudad: b.city_id, miembro: memberId, staff: s.id });
