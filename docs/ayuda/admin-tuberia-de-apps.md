@@ -36,9 +36,6 @@ Solo lectura; pedir un build y subir llaves: **solo un Admin**. Versión: 11 nov
 | Caso | Qué pasa |
 |---|---|
 | El build está compilando | **COMPILANDO**. Tarda unos 15 minutos por app. |
-| El build se quedó en «compilando» y el CI ya no avisa | A las 3 horas pasa solo a **FALLÓ** («Venció»). Pide otro. |
-| Es el primer build de Android y no hay llave de subida | El build la crea, el servidor la revisa y la guarda, y las cuatro apps usan la misma. |
-| No está el google-services.json de Firebase | Las apps de Android se compilan igual; ese build no recibe avisos y el SMS sigue. |
 | iPhone subido a Apple | **SUBIDO**, luego **PROCESANDO** mientras Apple lo revisa, y **DISPONIBLE** cuando entra al grupo interno de TestFlight. |
 | Apple lo rechaza | **FALLÓ** con «Apple: INVALID» (o FAILED). Hay que revisar el build y pedir otro. |
 | Android sin la cuenta de Google Play | Queda **SUBIDO** con «espera la cuenta de Play». Al subir la cuenta en Integraciones, sale sola en un par de minutos. |
@@ -99,9 +96,6 @@ iPhone sin firma. **No sube nada** y no manda ningún token. En cuanto el domini
 | Case | What happens |
 |---|---|
 | The build is compiling | **BUILDING**. It takes about 15 minutes per app. |
-| The build stayed on «building» and CI no longer reports | After 3 hours it becomes **FAILED** on its own («Venció»). Request another. |
-| It is the first Android build and there is no upload key | The build creates it, the server checks it and saves it, and the four apps use the same one. |
-| Firebase's google-services.json is not there | The Android apps still build; that build gets no notifications and texts keep going. |
 | iPhone uploaded to Apple | **UPLOADED**, then **PROCESSING** while Apple reviews it, and **AVAILABLE** when it enters the internal TestFlight group. |
 | Apple rejects it | **FAILED** with «Apple: INVALID» (or FAILED). Check the build and request another. |
 | Android without the Google Play account | It stays **UPLOADED** with «waiting for the Play account». When you upload the account in Integrations, it goes out by itself in a couple of minutes. |

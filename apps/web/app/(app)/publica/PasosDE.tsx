@@ -5,7 +5,7 @@
 import * as UI from "@tolatino/ui";
 import { useEffect, useState, type ComponentType, type CSSProperties } from "react";
 import { anfitriones } from "./acciones";
-import { hayRetenidas, ahora, cocinaCasa, DAYS, daysOf, F, fmt, Fl, horasDe, metaOf, money, needZone, opOf, own, panelDe, puntoBase, phDe, rows, status, stepOf, X, zoneOf, type Borrador, type Dia, type Fila } from "./logica";
+import { ahora, cocinaCasa, DAYS, daysOf, F, fmt, Fl, horasDe, metaOf, money, needZone, opOf, own, phDe, rows, status, stepOf, X, zoneOf, type Borrador, type Dia } from "./logica";
 import { K } from "./PasosBC";
 
 import { tec } from "@/lib/tec";
@@ -27,15 +27,7 @@ export function PasoD1({ d, up, es }: { d: Borrador; up: Up; es: boolean }) {
   const ancho = (p: number | string) => Math.max(22, (String(money(p)).length - 1) * 9.5) + "px";
   const caja = (op: number, bd: string): CSSProperties => ({ flex: "none", display: "flex", alignItems: "center", height: 34, padding: "0 2px", borderRadius: 11, border: `1px solid ${bd}`, background: "var(--tl-white)", opacity: op });
   const boton: CSSProperties = { width: 26, height: 30, display: "grid", placeItems: "center", cursor: "pointer", color: "rgba(11,14,18,.6)" };
-  const addOk = add.n.trim().length >= 2, enPanel = panelDe(d);
-  // El primer «+» de algo sin precio pone el más bajo de lo típico (o un paso); el «−» en ese piso lo deja otra vez sin precio.
-  const sube = (r: Fila, stp: number) => (r.p > 0 ? Math.round((r.p + stp) * 100) / 100 : r.lo > 0 ? r.lo : stp);
-  if (enPanel) return (
-    <div data-screen-label="ONB-NEG-D1 · en tu panel" style={{ display: "flex", alignItems: "flex-start", gap: 12, marginTop: 4, padding: 16, borderRadius: 16, background: "var(--tl-paper)", animation: "oFade .2s ease-out" }}>
-      <span style={{ display: "grid", flex: "none", marginTop: 1 }}><Icon name={d.cat === "NEG-DEALER" ? "car" : "key"} size={20} /></span>
-      <div><div style={{ font: "700 15px/1.35 Manrope,sans-serif" }}>{E2(enPanel.t[0], enPanel.t[1])}</div><div style={{ marginTop: 5, font: "500 13.5px/1.5 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{E2(enPanel.s[0], enPanel.s[1])}</div></div>
-    </div>
-  );
+  const addOk = add.n.trim().length >= 2;
   return (
     <div data-screen-label="ONB-NEG-D1 · lo que vendes" style={{ display: "flex", flexDirection: "column", gap: 12, animation: "oFade .2s ease-out" }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, marginTop: 4 }}>
@@ -56,12 +48,11 @@ export function PasoD1({ d, up, es }: { d: Borrador; up: Up; es: boolean }) {
               <div style={caja(op, "rgba(11,14,18,.12)")}>
                 <span role="button" aria-label="−" onClick={() => setRow(r.key, { p: Math.max(0, Math.round((r.p - stp) * 100) / 100), on: true, flag: false })} {...tec(() => setRow(r.key, { p: Math.max(0, Math.round((r.p - stp) * 100) / 100), on: true, flag: false }))} style={boton}><Icon name="minus" size={13} /></span>
                 <span style={{ font: "800 14px Sora,sans-serif" }}>$</span>
-                <input value={r.praw != null ? r.praw : r.p > 0 ? String(r.p) : ""} placeholder="0" onChange={(e) => setRow(r.key, { p: precio(e.target.value), on: true, flag: false })} inputMode="decimal" aria-label={E2("Precio", "Price")} style={{ width: ancho(r.p), border: 0, outline: "none", background: "none", padding: 0, font: "800 14px Sora,sans-serif", letterSpacing: "-.02em", color: "var(--tl-ink)" }} />
-                <span role="button" aria-label="+" onClick={() => setRow(r.key, { p: sube(r, stp), on: true, flag: false })} {...tec(() => setRow(r.key, { p: sube(r, stp), on: true, flag: false }))} style={{ ...boton, color: undefined }}><Icon name="plus" size={13} /></span>
+                <input value={r.praw != null ? r.praw : String(r.p)} onChange={(e) => setRow(r.key, { p: precio(e.target.value), on: true, flag: false })} inputMode="decimal" aria-label={E2("Precio", "Price")} style={{ width: ancho(r.p), border: 0, outline: "none", background: "none", padding: 0, font: "800 14px Sora,sans-serif", letterSpacing: "-.02em", color: "var(--tl-ink)" }} />
+                <span role="button" aria-label="+" onClick={() => setRow(r.key, { p: Math.round((r.p + stp) * 100) / 100, on: true, flag: false })} {...tec(() => setRow(r.key, { p: Math.round((r.p + stp) * 100) / 100, on: true, flag: false }))} style={{ ...boton, color: undefined }}><Icon name="plus" size={13} /></span>
               </div>
             ) : <span style={{ flex: "none", font: "800 13px Sora,sans-serif", color: "var(--tl-open-text)", opacity: op }}>{E2("Gratis", "Free")}</span>}
           </div>); })}
-        {hayRetenidas(d) ? <div data-retenidas="1" style={{ padding: "12px 0", borderBottom: "1px solid rgba(11,14,18,.08)", font: "500 13px/1.5 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{E2("Lo que pide licencia, permiso o revisión legal no sale en esta lista. Lo agregas después, desde tu panel.", "Anything that needs a license, a permit or a legal review is not on this list. You add it later, from your dashboard.")}</div> : null}
         {(d.cust || []).map((x, i) => (
           <div key={"c" + i} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderBottom: "1px solid rgba(11,14,18,.08)" }}>
             <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12 }}>
@@ -112,9 +103,9 @@ export function PasoE1({ d, up, es, ciudad, tz, irA }: { d: Borrador; up: Up; es
   if (!OPS && !opF) hasOps = false;
   const hasZone = needZone(op) && !f.zoneFrom;
   if (needZone(op) && f.zoneFrom && !sum) sum = { ic: "pin", t: E2("Vas hasta ", "You go up to ") + zone + E2(" millas", " miles"), s: Fl.TOWNS[zone] ? E2(Fl.TOWNS[zone][0], Fl.TOWNS[zone][1]) + "." : "" };
-  // E-1 (cambio 1) y H-3 · El taller, o el oficio de Hogar, que va a domicilio pone su punto base (su casa): se guarda solo como punto y en su página sale la zona, nunca la casa.
-  const conBase = puntoBase(d);
-  const hasAddr = (op !== "casa" || conBase) && !(rento && d.join), aq = (d.addr || "").trim();
+  // E-1 (cambio 1) · El taller que va a domicilio pone su punto base (su casa): se guarda solo como punto y en su página sale la zona, nunca la casa.
+  const autoCasa = d.cat === "NEG-AUTO" && op === "casa";
+  const hasAddr = (op !== "casa" || autoCasa) && !(rento && d.join), aq = (d.addr || "").trim();
   const days = daysOf(d), t = ahora(tz), stt = status(d, es, days, t);
   const D0: Dia[] = horasDe(d.cat ?? "", d.own), base = D0.find((x) => x.on) || { a: 9, b: 18 }; // 9n · la plantilla del Catálogo
   const TPL: [string, string, (i: number) => boolean][] = [["lv", E2("Lun a vie", "Mon–Fri"), (i) => i < 5], ["ls", E2("Lun a sáb", "Mon–Sat"), (i) => i < 6], ["todos", E2("Todos los días", "Every day"), () => true], ["fds", E2("Fines de semana", "Weekends"), (i) => i >= 5], ["cita", E2("Por cita", "By appointment"), (i) => i < 6]];
@@ -181,12 +172,12 @@ export function PasoE1({ d, up, es, ciudad, tz, irA }: { d: Borrador; up: Up; es
             </>) : (
               // 9m · La dirección como DoorDash (decisión AC): sugerencias reales, «Usar mi ubicación» y el pin ajustable; el servidor la ubica al publicar.
               <DireccionCampo es={es} ph="312 N Wyoming St"
-                etiqueta={conBase ? E2("TU PUNTO BASE · NO SE PUBLICA", "YOUR HOME BASE · NOT PUBLISHED") : op === "home" ? E2("TU DIRECCIÓN · NO SALE EN TU PÁGINA", "YOUR ADDRESS · NOT SHOWN ON YOUR PAGE") : rento ? E2("DIRECCIÓN DE ESE NEGOCIO", "THAT BUSINESS’S ADDRESS") : E2("TU DIRECCIÓN", "YOUR ADDRESS")}
+                etiqueta={autoCasa ? E2("TU PUNTO BASE · NO SE PUBLICA", "YOUR HOME BASE · NOT PUBLISHED") : op === "home" ? E2("TU DIRECCIÓN · NO SALE EN TU PÁGINA", "YOUR ADDRESS · NOT SHOWN ON YOUR PAGE") : rento ? E2("DIRECCIÓN DE ESE NEGOCIO", "THAT BUSINESS’S ADDRESS") : E2("TU DIRECCIÓN", "YOUR ADDRESS")}
                 v={{ calle: d.addr || "", zip: d.zip ?? "", lugar: d.dirLugar ?? null, estado: d.dirEstado ?? null, origen: d.dirOrigen ?? null, pin: d.pin ?? null, calidad: null }}
                 onV={(x) => up({ addr: x.calle.slice(0, 120), zip: x.zip, dirOrigen: x.origen, pin: x.pin, dirLugar: x.lugar, dirEstado: x.estado })} />
             )}
             {op === "local" || op === "ambos" ? <input value={d.ref || ""} onChange={(e) => up({ ref: e.target.value.slice(0, 50) })} placeholder={E2("Referencia (opcional): frente al parque, 2.º piso…", "Landmark (optional): across from the park, 2nd floor…")} aria-label={E2("Referencia", "Landmark")} style={{ height: 46, boxSizing: "border-box", borderRadius: 13, border: "1.5px solid rgba(11,14,18,.1)", background: "var(--tl-white)", padding: "0 14px", outline: "none", font: "500 14px Manrope,sans-serif", color: "var(--tl-ink)", width: "100%" }} /> : null}
-            {conBase ? <div data-punto-base style={{ display: "flex", gap: 9, alignItems: "flex-start", font: "500 12.5px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.62)" }}><Icon name="lock" size={15} color="rgba(11,14,18,.6)" /><span>{d.cat === "NEG-HOGAR" ? E2("Desde aquí medimos hasta dónde vas y qué trabajos te quedan cerca. En tu página sale solo la zona, nunca tu casa.", "We measure how far you go and which jobs are near you from here. Your page shows only the area, never your home.") : E2("Desde aquí medimos hasta dónde vas y quién está más cerca de un carro varado. En tu página sale solo la zona, nunca tu casa.", "We measure how far you go and who is closest to a stranded car from here. Your page shows only the area, never your home.")}</span></div> : null}
+            {autoCasa ? <div data-punto-base style={{ display: "flex", gap: 9, alignItems: "flex-start", font: "500 12.5px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.62)" }}><Icon name="lock" size={15} color="rgba(11,14,18,.6)" /><span>{E2("Desde aquí medimos hasta dónde vas y quién está más cerca de un carro varado. En tu página sale solo la zona, nunca tu casa.", "We measure how far you go and who is closest to a stranded car from here. Your page shows only the area, never your home.")}</span></div> : null}
             {op === "home" ? <div style={{ display: "flex", gap: 9, alignItems: "flex-start", font: "500 12.5px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.62)" }}><Icon name="lock" size={15} color="rgba(11,14,18,.6)" /><span>{E2("En tu página no sale tu calle; en el mapa, una zona aproximada.", "Your page does not show your street; the map shows an approximate area.")}</span></div> : null}
           </div>
         ) : null}

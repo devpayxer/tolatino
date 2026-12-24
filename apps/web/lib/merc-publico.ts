@@ -29,7 +29,6 @@ export type MercPublico = {
   /* C-008 · «Lo más pedido»: los que el mercado fija y los más pedidos en 30 días (pedidos terminados), como en el menú de Comida. */
   pop: string[];
   tarjeta?: boolean; // A-2 · este mercado cobra con tarjeta (lo pone la página de la ficha: no se dice «tarjeta» ni «en el local» sin mirarlo)
-  may?: import("./mayoreo").CatalogoMayoreo | null; // P-3 · lo que este negocio vende al por mayor (lo pone la página)
   guardados: string[]; // 9t · los productos de este mercado que la persona guardó (lib/platos-guardados.ts)
 };
 

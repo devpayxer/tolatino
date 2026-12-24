@@ -5,12 +5,11 @@
    El detalle: personas, hora, ocasión, nota, depósito, lo de la puerta, cuántas mesas de ese tipo quedan esa noche; Confirmar (cobra el
    depósito) · Otra hora · No hay mesa; «Cancelar la mesa» con motivo (devolución completa). «Pasó la noche» no es un botón: el barrido
    cierra la noche a las 6 AM. */
-import { hayQueDevolver, notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
+import { notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { hNoche, nocheCorta, usdN } from "@/lib/noche-comun";
 import type { FilaNoche, NochePanelV, nocheHoy } from "@/lib/noche-reservas";
-import { notaCobros } from "./cobros-permiso";
 import { nocheCancelarNeg, nocheMarcar, nocheResponder } from "./acciones-noche";
 import { ayudaCita } from "./Citas";
 import type { Ctx, Editor } from "./Panel";
@@ -99,9 +98,8 @@ export function nocheDetalle(c: Ctx): Sec {
     }
   }
   if (x.st === "confirmed" && !lista && !x.llego) {
-    const k = `ncx:${x.numero}`, mot = (ui[k] as string | undefined) ?? null, falta = notaCobros(c, hayQueDevolver({ status: x.st, pay: x.pay }));
-    if (falta) out.push(falta);
-    else if (mot == null) out.push({ type: "acts", items: [{ l: E2("Cancelar la mesa", "Cancel the table"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.setUi({ [k]: "" }) }] });
+    const k = `ncx:${x.numero}`, mot = (ui[k] as string | undefined) ?? null;
+    if (mot == null) out.push({ type: "acts", items: [{ l: E2("Cancelar la mesa", "Cancel the table"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.setUi({ [k]: "" }) }] });
     else {
       out.push({ type: "note", tone: "danger", icon: "warning", t: E2("Si cancelas, le mandamos al cliente la devolución completa de su depósito y te decimos si salió. Queda en tu historial. Escribe el motivo: el cliente lo ve.", "If you cancel, we send the client the full refund of their deposit and tell you whether it went through. It stays on your record. Write the reason: the client sees it.") });
       out.push({ type: "field", k: E2("MOTIVO", "REASON"), val: mot, max: 200, ph: E2("Ej.: evento privado esa noche", "E.g. private event that night"), onChange: (v) => c.setUi({ [k]: v.slice(0, 200) }) });

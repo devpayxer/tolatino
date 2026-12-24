@@ -10,7 +10,6 @@ import { useRouter } from "next/navigation";
 import { esGratis } from "@/lib/total-servicio";
 import { useRef, useState, type ComponentType } from "react";
 import { diaFiesta, EVT, GUESTS, LINEA_FIESTA, metaFiesta, precioFiesta, sumarDias } from "@/lib/fiestas-comun";
-import { POLITICA_L } from "@/lib/fiestas-politica";
 import type { BookingFiesta } from "@/lib/fiestas-reservas";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { ResumenPago, SalidasDeposito } from "../../../pago/ResumenPago";
@@ -58,10 +57,6 @@ export function BookingFiestaV({ b, es, pago, yo, inicial }: {
   const tot = vis ? 0 : s.k === "hora" ? s.cents * hR! : s.cents * qtyR;
   const dur = vis ? 30 : s.k === "pack" && s.h ? Math.min(600, Math.max(60, s.h * 60)) : s.k === "hora" ? hR! * 60 : 240;
   const dep = vis || !b.depositoEnApp ? 0 : Math.min(b.aj.dep, tot), rest = Math.max(0, tot - dep);
-  // D5 · La regla de cancelar que rige con el lugar elegido (el estado de la casa o del salón también cuenta), y lo que significa para ESTA fecha.
-  const cxD = !b.va || !donde ? b.plazo.dias : (donde.k === "casa" ? b.dirs.find((d) => d.id === donde.id) : b.salones.find((z) => z.id === donde.id))?.cancel ?? b.plazo.dias;
-  const faltanD = Math.round((Date.parse(dia) - Date.parse(b.hoy)) / 864e5), limite = sumarDias(dia, -cxD), dentroYa = !vis && faltanD < cxD, arr = b.arrepentirse.horas > 0 && faltanD > b.arrepentirse.dias ? b.arrepentirse : null;
-  const polL = nm(POLITICA_L[b.plazo.politica]);
   const max = Math.min(b.aj.guests ?? 99999, s.cap ?? 99999), capBad = !vis && g > max;
   const P = precioFiesta(s, es), qL = s.k === "unid" ? `${qtyR} × ${dinero(s.cents)}` : s.k === "hora" ? `${hR} h × ${dinero(s.cents)}` : "";
   // Las horas del día: tomadas solo si ese día ya no caben más fiestas a esa hora (salen de las reservas, nunca al azar).
@@ -89,7 +84,7 @@ export function BookingFiestaV({ b, es, pago, yo, inicial }: {
     if (!listo || ocupado || hSel == null) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await pedirFechaAccion(b.negocio.id, { svc: s.id, vistoGratis: esGratis(s), day: dia, m: hSel, e: ev, g: vis ? null : g, qty: qtyR, horas: hR, donde: b.va ? donde : null, nota, sms, vistoCancel: cxD, pm: dep ? tarjeta?.pm ?? null : null, clave: clave.current })
+    const r = await pedirFechaAccion(b.negocio.id, { svc: s.id, vistoGratis: esGratis(s), day: dia, m: hSel, e: ev, g: vis ? null : g, qty: qtyR, horas: hR, donde: b.va ? donde : null, nota, sms, pm: dep ? tarjeta?.pm ?? null : null, clave: clave.current })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { router.push(`/fiesta/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
@@ -97,8 +92,7 @@ export function BookingFiestaV({ b, es, pago, yo, inicial }: {
     if (V.pide(r, () => { void enviar(); })) { setOcupado(false); return; }
     setError(es ? r.msg.es : r.msg.en); setOcupado(false);
     if ("precio" in r && r.precio) refrescar(router);
-    if ("regla" in r && r.regla) refrescar(router);
-    if ("tarjeta" in r && r.tarjeta && tarjeta) setDeclinada(tarjeta.pm); // la clave es la misma: el servidor lleva la cuenta de los intentos (ADM-50)
+    if ("tarjeta" in r && r.tarjeta && tarjeta) { setDeclinada(tarjeta.pm); clave.current = uuid(); }
     if ("fecha" in r && r.fecha) { setH(null); setPaso(1); refrescar(router); }
   };
   const sigue = () => { if (!okPaso) return; if (paso === 2) return void enviar(); setPaso(paso + 1); window.scrollTo({ top: 0 }); };
@@ -209,17 +203,15 @@ export function BookingFiestaV({ b, es, pago, yo, inicial }: {
   const dev = `${E2("Se libera ", "Released ")}${dinero(dep)}`, GR = "var(--tl-open-text)";
   const salidas = dep > 0 ? { screenLabel: "Booking · tu depósito", title: `${E2("Tu depósito de ", "Your deposit of ")}${dinero(dep)}`.toUpperCase(),
     rows: [[E2(`${b.negocio.nombre} no puede`, `${b.negocio.nombre} cannot`), dev, GR], [E2("Te proponen otra hora y no te sirve", "They propose another time and it does not work"), dev, GR], [E2("No contestan en 24 h", "No reply within 24 h"), dev, GR],
-      ...(dentroYa ? [] : [[E2(`Cancelas hasta el ${diaFiesta(limite, true)}`, `You cancel by ${diaFiesta(limite, false)}`), `${E2("Te devolvemos ", "We refund ")}${dinero(dep)}`, GR]]),
-      ...(arr ? [[E2(`Te arrepientes en las ${arr.horas} horas desde que confirman`, `You change your mind within ${arr.horas} hours of their confirmation`), `${E2("Te devolvemos ", "We refund ")}${dinero(dep)}`, GR]] : []),
-      [dentroYa ? E2(arr ? "Cancelas después de ese rato" : "Cancelas después de que confirman", arr ? "You cancel after that" : "You cancel after they confirm") : E2(`Cancelas después del ${diaFiesta(limite, true)}`, `You cancel after ${diaFiesta(limite, false)}`), `${E2("Se queda con ", "Kept by ")}${b.negocio.nombre}`, "var(--tl-danger)"]]
+      [E2(`Cancelas ${b.aj.cancel} días antes o más`, `You cancel ${b.aj.cancel}+ days before`), `${E2("Te devolvemos ", "We refund ")}${dinero(dep)}`, GR], [E2(`Cancelas a menos de ${b.aj.cancel} días`, `You cancel less than ${b.aj.cancel} days before`), `${E2("Se queda con ", "Kept by ")}${b.negocio.nombre}`, "var(--tl-danger)"]]
       .map(([label, value, color], k) => ({ label, value, color, top: k ? "1px solid rgba(11,14,18,.07)" : "none" })),
-    foot: dentroYa ? E2(`Faltan ${faltanD} días y su política (${polL}) pide ${cxD}: ${arr ? "pasado ese rato, este" : "cuando confirmen, este"} depósito no se devuelve si cancelas.`, `The party is ${faltanD} days away and their policy (${polL}) asks for ${cxD}: ${arr ? "after that window" : "once they confirm"}, this deposit is not refunded if you cancel.`) : E2("Lo que se libera vuelve a tu tarjeta en unos días; lo devuelto, en 3 a 5 días hábiles.", "Released holds clear in a few days; refunds take 3 to 5 business days.") } : null;
+    foot: E2("Lo que se libera vuelve a tu tarjeta en unos días; lo devuelto, en 3 a 5 días hábiles.", "Released holds clear in a few days; refunds take 3 to 5 business days.") } : null;
   const bueno = (
     <div data-screen-label="Booking · bueno saber" className={`flex flex-col gap-2.5 p-4 ${caja}`}>
       <div className={K}>{E2("BUENO SABER", "GOOD TO KNOW")}</div>
       {(vis ? [E2("La visita no aparta la fecha. Si te gusta, pides la fecha con depósito.", "The tour does not hold the date. If you like it, request the date with a deposit.")]
         : [E2(`Responden en menos de 24 h. Si no confirman, ${dep ? "tu depósito se libera completo" : "no pasa nada"}.`, `They reply within 24 h. If they do not confirm, ${dep ? "your deposit is fully released" : "nothing happens"}.`),
-          !dep ? E2("Cancelar es gratis: no pagas depósito en la app.", "Cancelling is free: you pay no deposit in the app.") : E2(`Política ${polL}: cancelar es gratis hasta ${cxD} días antes. Después, el depósito se queda con el negocio.`, `${polL} policy: cancelling is free up to ${cxD} days before. After that, the business keeps the deposit.`),
+          E2(`Cancelar: gratis hasta ${b.aj.cancel} días antes. Después: el depósito se queda con el negocio.`, `Cancel: free up to ${b.aj.cancel} days before. After that: the business keeps the deposit.`),
           E2("Lo que no está escrito en el paquete, no está incluido.", "If it is not written in the package, it is not included.")]).map((t) => <div key={t} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.5] text-ink/75"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open-text)" /></span>{t}</div>)}
     </div>
   );

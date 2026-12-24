@@ -5,22 +5,22 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'puertaInsc', L = 'apps/web/lib/', RC = L + 'puerta-insc-comun.ts', IN = L + 'inscripciones.ts', NC = L + 'ninos-comun.ts', FI = 'apps/web/app/(app)/n/[id]/Insc.tsx';
 // [archivo, texto (una vez) o expresión, defecto, mensaje que tiene que salir]
 const casos = [
+  [RC, 'd.kn === "ninera"', 'd.kn === "nadie"', 'ninera · hora debía ser «contacto»'],
+  [RC, '&& !d.licencia)', '&& false)', 'guard · semana debía ser «licencia»'],
   [RC, '&& !d.bandas &&', '&& false &&', 'debía ser «edades»'],
   [RC, 'd.hasta < d.hoy', 'd.hasta <= d.hoy', 'liga · curso debía ser «abierto»'],
   [RC, 'k === "curso" && d.hasta', 'd.hasta', 'liga · hora debía ser «abierto»'],
-  [NC, 'if (kind === "ninera") return', 'if (kind === "nadie") return', 'ninera con licencia «valid» no debía recibir'],
-  [NC, 'if (!esCuidado(kind) || lic === "valid") return null;', 'if (!esCuidado(kind) || lic !== "none") return null;', 'guard con licencia «expired» no debía recibir'],
-  [IN, /cerrado = await negocioNoRecibeNinos\(c, negocio\)/, 'cerrado = null', 'responderInsc no pregunta si el lugar'],
-  [IN, /cerrado = await negocioNoRecibeNinos\(c, o\.biz\)/, 'cerrado = null', 'inscCliente no pregunta si el lugar'],
   [NC, 'n.grado ? EDAD_GRADO(n.grado) :', 'n.grado ? [0, 17] :', 'grado 8 en 2–2'],
   [IN, /const cierre = ([^;]*await puertaInsc\(negocio, s, c\)[^;]*); if \(cierre\)/, 'const cierre = null; if (cierre)', 'inscribirme no pregunta'],
   [IN, 'await edadNoCabe(c, ', 'await edadLibre(c, ', 'no compara la edad o el grado'],
-  [L + 'ninos.ts', ' && !cierreInsc(', ' || !cierreInsc(', 'decide «recibe» por su cuenta'],
+  [L + 'ninos.ts', 'recibe: !cierreInsc(', 'recibe: !!kind || !cierreInsc(', 'decide «recibe» por su cuenta'],
   [L + 'inscripciones-publico.ts', 'cerrado: puerta ? cierreInsc(', 'cerrado: false ? cierreInsc(', 'la ficha no recibe'],
   [FI, 'enApp = ip.booking && !s.cerrado', 'enApp = ip.booking', 'la ficha ofrece inscribirse'],
-  [FI, 's.grupos.length > 0 && !s.cerrado && !ip.porque &&', 's.grupos.length > 0 && !s.cerrado &&', 'enseña cupos en un servicio cerrado'],
   ['apps/web/app/(app)/n/[id]/inscribirme/page.tsx', 'if (b.cerrado) redirect(', 'if (false) redirect(', 'se abre para un servicio cerrado'],
-  ...['anotarmeEspera', 'ofrecerCupo'].map((f) => [IN, { fn: f }, 'puertaLibre(', `${f} no pregunta puertaInsc`]),
+  [L + 'puerta-insc.ts', "l.status = 'valid'", "l.status <> 'x'", 'no exige la licencia vigente'],
+  [L + 'puerta-insc.ts', " and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, now()))", '', 'no exige la licencia vigente'],
+  [L + 'ninos.ts', "and expires_on < fecha_en_ciudad(city_id, now()) then 'expired'", "and false then 'expired'", 'enseña vigente una licencia con su fecha pasada'],
+  ...['anotarmeEspera', 'ofrecerCupo', 'responderInsc', 'inscCliente'].map((f) => [IN, { fn: f }, 'puertaLibre(', `${f} no pregunta`]),
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

@@ -6,7 +6,7 @@
      (número, negocio y su dirección, nombre del cliente, dirección de entrega e indicaciones, cobrar o pagado). Sin teléfonos ni montos de
      propina. En la web no se guarda (sin la cáscara, la página sin señal no abre en frío de todos modos).
    Dónde: lib/nativo/almacen.ts (IndexedDB «tl-repartidor» en la web; TLLocal —llavero del teléfono, cifrado— en la app). Salir de la cuenta
-   lo borra (olvidarTodo), menos los pasos sin enviar: se quedan con su dueño (`de`) y se envían cuando esa misma persona vuelve a entrar. */
+   lo borra (olvidarTodo). */
 import type { EntregaRep, PasoRep } from "@/lib/repartidor";
 import { REPARTIDOR } from "@/lib/nativo/almacen";
 import { esApp } from "@/lib/nativo/puente";
@@ -15,12 +15,8 @@ import { esApp } from "@/lib/nativo/puente";
    entregar necesitan señal. */
 /* 9w-12j4 · `no`: un «Llegué» guardado sin señal que, al enviarse, la base rechazó por DISTANCIA (ya estaba lejos del lugar, o sin ubicación). No se descarta ni se
    reenvía solo: queda con lo que dijo la base, en palabras, para que la persona lo reintente DESDE el lugar (viaje › «Reintentar»), y sobrevive a cerrar la app. */
-export type Cola = { numero: string; paso: PasoRep | "tramo"; a?: string; efectivo?: number; at: number; no?: { es: string; en: string }; de?: string }[];
-type FilaCola = Cola[number] & { id: string; dejada?: boolean };
-/* De quién es lo que se guarda y se lee (lo pone la pantalla del Repartidor). Lo de otra cuenta en el mismo teléfono ni se ve, ni se envía, ni se borra. En la isla, sin cuenta: todo. */
-let dueno: string | null = null;
-export const fijarDueno = (id: string) => { dueno = id; };
-const mia = (x: Cola[number]) => !dueno || !x.de || x.de === dueno;
+export type Cola = { numero: string; paso: PasoRep | "tramo"; a?: string; efectivo?: number; at: number; no?: { es: string; en: string } }[];
+type FilaCola = Cola[number] & { id: string };
 export type EntregaIsla = {
   numero: string; negocio: string; dirNegocio: string | null; cliente: string; calle: string | null; apto: string | null; zip: string | null;
   indicaciones: string | null; efectivo: number | null; pagado: boolean; stage: string; status: string;
@@ -32,13 +28,13 @@ export async function leerCola(): Promise<Cola> {
   try {
     const vieja = (() => { try { return JSON.parse(localStorage.getItem(VIEJA) ?? "[]") as Cola; } catch { return []; } })();
     if (vieja.length) { for (const x of vieja) await ALM.poner("cola", { ...x, id: `${x.numero}:${x.paso}:${x.at}` }); localStorage.removeItem(VIEJA); }
-    return (await ALM.todos<FilaCola>("cola")).filter(mia).sort((a, b) => a.at - b.at).map(({ numero, paso, a, efectivo, at, no, de }) => ({ numero, paso, ...(a ? { a } : {}), efectivo, at, ...(no ? { no } : {}), ...(de ? { de } : {}) }));
+    return (await ALM.todos<FilaCola>("cola")).sort((a, b) => a.at - b.at).map(({ numero, paso, a, efectivo, at, no }) => ({ numero, paso, ...(a ? { a } : {}), efectivo, at, ...(no ? { no } : {}) }));
   } catch { return []; }
 }
 export async function guardarCola(c: Cola) {
   try {
-    for (const x of (await ALM.todos<FilaCola>("cola")).filter(mia)) await ALM.quitar("cola", x.id);
-    for (const x of c) await ALM.poner("cola", { ...x, ...(x.de || dueno ? { de: x.de ?? dueno } : {}), id: `${x.numero}:${x.paso}:${x.at}` });
+    await ALM.vaciar("cola");
+    for (const x of c) await ALM.poner("cola", { ...x, id: `${x.numero}:${x.paso}:${x.at}` });
   } catch { /* sin almacenamiento: el paso sigue en la pantalla */ }
 }
 export async function guardarTurno(entregas: EntregaRep[], es: boolean) {

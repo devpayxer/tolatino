@@ -1,6 +1,5 @@
 import { VE_LA_CASA } from "./lugar-pedido";
 import { noEstaGuardada, tarjetaParaCobrar } from "./tarjeta-viva";
-import { tomarFotoNueva } from "./foto-nueva";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
@@ -48,7 +47,6 @@ import { CONTROL_OK } from "./visible-publico";
      centavos que vio la persona; lo que suman las opciones va DENTRO del precio por unidad o por libra (unit_price_cents), así que el estimado, la
      retención, el pesaje (final_cents) y lo que no hubo ($0) lo llevan solos. La nota de la línea (lib/nota-linea.ts) es para quien corta: no la ve el
      equipo ni el repartidor. El sustituto hereda la nota, no las opciones. Las existencias se suman por artículo. Guardián opcionesMercado.
-   - P-3 · Lo que se vende por caja (item_mayoreo) y los pedidos de mayoreo (operations.mayoreo) son de lib/mayoreo.ts: aquí no se piden, no vencen ni se cambian.
    - Todo idempotente; candado por negocio; cada paso queda en operation_events. */
 type Bi = { es: string; en: string };
 type Q = PoolClient | ReturnType<typeof db>;
@@ -119,10 +117,10 @@ export async function opcionesMercado(negocio: string, userId: string | null): P
   const b = await base(c, negocio);
   if (!b || b.cat !== "NEG-MERC" || !(b.mods ?? []).includes("pedidos") || (b.off ?? {}).menu || (b.off ?? {}).pedidos) return null;
   const r = (await c.query<{ sub_default: OpcionesMerc["sub"]; slot_cap: number; ebt: boolean }>(`select sub_default, slot_cap, ebt from retail_settings where business_id = $1`, [negocio])).rows[0];
-  const P = (await c.query<{ id: string; name: Bi; cents: number; k: string; tax: number | null; foto: string | null; puede: boolean; edad: number; g: unknown; caja: boolean }>(
+  const P = (await c.query<{ id: string; name: Bi; cents: number; k: string; tax: number | null; foto: string | null; puede: boolean; edad: number; g: unknown }>(
     `select i.id::text, i.name, coalesce(oferta_precio(i.id, $3::uuid), i.price_cents) as cents, coalesce(i.shop_kind, 'unid') as k, tasa_articulo_o_nula(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax, i.photos[1] as foto, i.age_min as edad,
             (i.sell and not i.in_store_only and ${alcoholOkSql("i")} and i.status = 'live' and not ${AGOTADO_SQL("i", "$2")}) as puede,
-            ${GRUPOS_MERC_SQL("i")} as g, exists (select 1 from item_mayoreo im where im.item_id = i.id and im.enabled) as caja
+            ${GRUPOS_MERC_SQL("i")} as g
        from items i ${VENTA_NEGOCIO_SQL("$1")} where i.business_id = $1 and i.module = 'shop' and i.removed_at is null and ${CONTROL_OK("i")} order by i.sort, i.id limit 200`, [negocio, b.tz, userId])).rows;
   const T = await tarjetaDe(negocio);
   const d = userId ? await dirEntrega(c, userId, negocio, b.zone_mi, null) : null;
@@ -132,7 +130,7 @@ export async function opcionesMercado(negocio: string, userId: string | null): P
     cargos: await reglaCargos(c, b.city).then(({ comisionBp: _c, ...x }) => x),
     paro: paroMercado(b),
     dias: await franjas(c, negocio, r?.slot_cap ?? 6, b.busy_min),
-    prods: P.map(({ g, caja, ...x }) => { const grp = gruposMerc(g); return { ...x, puede: x.puede && x.tax !== null && !caja && !sinOpciones(grp), opc: opcVieja(grp), grp, nota: x.k === "peso" || grp.length > 0 }; }),
+    prods: P.map(({ g, ...x }) => { const grp = gruposMerc(g); return { ...x, puede: x.puede && x.tax !== null && !sinOpciones(grp), opc: opcVieja(grp), grp, nota: x.k === "peso" || grp.length > 0 }; }),
     dir: d ? { id: d.id, label: d.label, street: d.street, mi: d.mi, dentro: d.dentro } : null,
   };
 }
@@ -189,7 +187,7 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     if (antes) { await c.query("rollback"); return { ok: true, numero: antes }; }
     // Regla 13b · El monto cambió y la pantalla manda otra clave: lo que el banco verificó para el intento anterior se suelta (como en comida, lib/pedir.ts).
     if (typeof p.anterior === "string" && UUID.test(p.anterior) && p.anterior !== p.clave) await soltarVerificacionVieja(c, userId, p.anterior);
-    const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'market_order' and not mayoreo and status = 'pending'`, [userId])).rows[0]!.n;
+    const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'market_order' and status = 'pending'`, [userId])).rows[0]!.n;
     if (pend >= 3) { await c.query("rollback"); return no("Tienes 3 pedidos esperando respuesta. Espera a que te contesten.", "You have 3 orders waiting for a reply. Wait for an answer."); }
     const b = await base(c, p.negocio);
     if (!b || b.cat !== "NEG-MERC" || !(b.mods ?? []).includes("pedidos") || (b.off ?? {}).menu || (b.off ?? {}).pedidos) { await c.query("rollback"); return no("Este mercado no toma pedidos en To’Latino.", "This market does not take To’Latino orders."); }
@@ -204,10 +202,10 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     if (fr.lleno) { await c.query("rollback"); return no("Esa franja ya está llena. Elige otra hora.", "That slot is full. Pick another time."); }
     // Productos: precio, impuesto y si se puede pedir los decide el servidor (lo que vino del teléfono solo dice cuál y cuánto).
     const ids = [...new Set(lineas.map((l) => String(l?.item ?? "")).filter((x) => ID.test(x)))];
-    const I = (await c.query<{ id: string; name: Bi; cents: number; k: string; tax: number | null; puede: boolean; g: unknown; stk: string; left: number; caja: boolean }>(
+    const I = (await c.query<{ id: string; name: Bi; cents: number; k: string; tax: number | null; puede: boolean; g: unknown; stk: string; left: number }>(
       `select i.id::text, i.name, coalesce(oferta_precio(i.id, $4::uuid), i.price_cents) as cents, coalesce(i.shop_kind, 'unid') as k, tasa_articulo_o_nula(i.id, (select nb.city_id from businesses nb where nb.id = i.business_id))::float as tax, i.stock_mode as stk, ${QUEDAN_SQL("i", "$3")} as left,
               (i.sell and not i.in_store_only and ${alcoholOkSql("i")} and i.status = 'live' and not ${AGOTADO_SQL("i", "$3")}) as puede,
-              ${GRUPOS_MERC_SQL("i")} as g, exists (select 1 from item_mayoreo im where im.item_id = i.id and im.enabled) as caja
+              ${GRUPOS_MERC_SQL("i")} as g
          from items i ${VENTA_NEGOCIO_SQL("$1")} where i.business_id = $1 and i.module = 'shop' and i.removed_at is null and ${CONTROL_OK("i")} and i.id = any($2::bigint[]) for update of i`, [b.id, ids, b.tz, userId])).rows;
     const L: { it: (typeof I)[number]; q: number; peso: boolean; unit: number; tot: number; tax: number /* su tasa en %; nunca nula */; imp: number /* su impuesto, redondeado por línea */; ops: ElegidaMerc[]; nota: string | null }[] = [];
     const cuenta = new Map<string, number>(); // P-1 · lo pedido de cada artículo con existencias, sumando todas sus líneas
@@ -216,7 +214,6 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
       if (!it) { await c.query("rollback"); return no("Un producto de tu pedido ya no está. Revisa tu pedido.", "A product in your order is no longer available. Check your order."); }
       // Porción C (regla 12) · Sin tasa no se vende: se dice cuál, y nunca se cuenta como 0.
       if (it.tax === null) { await c.query("rollback"); const t = sinTasa(it.name); return no(t.es, t.en); }
-      if (it.caja) { await c.query("rollback"); return no(`«${it.name.es}» ahora se vende por caja: quítalo de este pedido y pídelo al por mayor.`, `“${it.name.en || it.name.es}” is now sold by the case: remove it from this order and order it wholesale.`); }
       const G = gruposMerc(it.g);
       if (!it.puede || sinOpciones(G)) { await c.query("rollback"); return no(`«${it.name.es}» no se puede pedir ahora. Quítalo de tu pedido.`, `“${it.name.en || it.name.es}” cannot be ordered now. Remove it from your order.`); }
       const q = Number(l.q);
@@ -368,17 +365,14 @@ export async function devueltoPorDoorDash(opId: string): Promise<boolean> {
 /* ── Totales (siempre de la base) ── */
 /* 9n-4 · mas: lo que el peso real pasa lo retenido (sin el OK del cliente no se cobra ni se marca listo); extra: lo que se retuvo con ese OK. */
 export type Totales = { est: number; real: number; sub: number; tax: number; envio: number; ret: number;
-  /* BO, DF · El cargo de servicio y el de pedido pequeño (solo con tarjeta) sobre lo que de verdad se recibe: el menor entre el que vio al pedir y la misma cuenta
-     con la regla de ese pedido (la base: cargos_de_lo_recibido, 0557). Nunca suben. Ya cobrado: los que se cobraron (payments.service_cents). */
+  /* BO · El cargo de servicio y el de pedido pequeño congelados al pedir (solo con tarjeta). Se cobran solo si se vendió algo (sub real > 0). */
   servicio: number; pequeno: number; regla: string | null; cobrado: number; liberado: number; tarjeta: string | null; pendiente: boolean; extra: number; mas: number;
   /* 9v (sexta tanda) · Lo que sigue retenido en la tarjeta y lo devuelto de lo cobrado (la pantalla de un pedido que no se dio dice lo que pasó). */
   retenido: number; devuelto: number };
 async function totales(c: Q, opId: string): Promise<Totales> {
-  const r = (await c.query<{ svc: number; peq: number; vioSvc: number; vioPeq: number; anotado: number; regla: string | null; est: number; sub: number; tax: number; envio: number; ret: number; xtra: number; cob: number; lib: number; tarjeta: string | null; pend: boolean; sigue: number; dev: number }>(
-    `select z.*, k.servicio as svc, k.pequeno as peq from (
-     select coalesce((o.details->>'est_cents')::int, o.total_cents) as est, coalesce(sum(l.final_cents), 0)::int as sub, coalesce(sum(round(l.final_cents * tasa_de_linea(l) / 100)), 0)::int as tax,
-            coalesce(o.delivery_cents, 0) as envio, o.service_fee_cents as "vioSvc", o.small_order_fee_cents as "vioPeq", o.margin_rule_id::text as regla,
-            (select coalesce(sum(y.service_cents), 0)::int from payments y where y.operation_id = o.id and y.kind in ('full', 'extra') and y.status in ('captured', 'partially_refunded', 'refunded')) as anotado,
+  const r = (await c.query<{ svc: number; peq: number; regla: string | null; est: number; sub: number; tax: number; envio: number; ret: number; xtra: number; cob: number; lib: number; tarjeta: string | null; pend: boolean; sigue: number; dev: number }>(
+    `select coalesce((o.details->>'est_cents')::int, o.total_cents) as est, coalesce(sum(l.final_cents), 0)::int as sub, coalesce(sum(round(l.final_cents * tasa_de_linea(l) / 100)), 0)::int as tax,
+            coalesce(o.delivery_cents, 0) as envio, o.service_fee_cents as svc, o.small_order_fee_cents as peq, o.margin_rule_id::text as regla,
             (select coalesce(sum(p.held_cents), 0)::int from payments p where p.operation_id = o.id and p.kind in ('full', 'extra')) as ret,
             (select coalesce(sum(p.held_cents), 0)::int from payments p where p.operation_id = o.id and p.kind = 'extra') as xtra,
             (select coalesce(sum(p.amount_cents), 0)::int from payments p where p.operation_id = o.id and p.kind in ('full', 'extra') and p.status in ('captured', 'partially_refunded', 'refunded')) as cob,
@@ -387,13 +381,10 @@ async function totales(c: Q, opId: string): Promise<Totales> {
             exists (select 1 from payments p where p.operation_id = o.id and p.kind in ('full', 'extra') and p.status = 'held') as pend,
             (select coalesce(sum(p.held_cents), 0)::int from payments p where p.operation_id = o.id and p.kind in ('full', 'extra') and p.status = 'held') as sigue,
             (select coalesce(sum(p.refunded_cents), 0)::int from payments p where p.operation_id = o.id and p.kind in ('full', 'extra')) as dev
-       from operations o left join operation_lines l on l.operation_id = o.id where o.id = $1::bigint group by o.id) z cross join lateral cargos_de_lo_recibido(z.regla::bigint, z."vioSvc", z."vioPeq", z.sub) k`, [opId])).rows[0]!;
-  // Ya cobrado, la cuenta no se vuelve a hacer: los cargos son los que se anotaron con el cobro. Sin nada recibido no se cobra nada: tampoco el envío.
-  const cerrado = r.cob > 0 && !r.pend, igual = !cerrado || r.anotado === r.svc + r.peq;
-  const servicio = igual ? r.svc : Math.min(r.vioSvc, r.anotado), pequeno = igual ? r.peq : Math.min(r.vioPeq, r.anotado - servicio), envio = r.sub > 0 || cerrado ? r.envio : 0;
-  if (r.svc == null || r.peq == null) throw new Error(`mercado: el pedido ${opId} no encuentra su regla de cargos`); // nunca cobrar sin saber el cargo
-  const real = r.sub + r.tax + envio + servicio + pequeno;
-  return { est: r.est, real, sub: r.sub, tax: r.tax, envio, servicio, pequeno, regla: r.regla, ret: r.ret, cobrado: r.cob, liberado: r.lib, tarjeta: r.tarjeta, pendiente: r.pend, extra: r.xtra, mas: r.ret > 0 ? Math.max(0, real - r.ret) : 0, retenido: r.sigue, devuelto: r.dev };
+       from operations o left join operation_lines l on l.operation_id = o.id where o.id = $1::bigint group by o.id`, [opId])).rows[0]!;
+  const servicio = r.sub > 0 ? r.svc : 0, pequeno = r.sub > 0 ? r.peq : 0;
+  const real = r.sub + r.tax + r.envio + servicio + pequeno;
+  return { est: r.est, real, sub: r.sub, tax: r.tax, envio: r.envio, servicio, pequeno, regla: r.regla, ret: r.ret, cobrado: r.cob, liberado: r.lib, tarjeta: r.tarjeta, pendiente: r.pend, extra: r.xtra, mas: r.ret > 0 ? Math.max(0, real - r.ret) : 0, retenido: r.sigue, devuelto: r.dev };
 }
 
 /* ── Cobrar lo real y liberar el resto (idempotente; repararMercado reintenta si la pasarela falla) ──
@@ -414,12 +405,9 @@ export async function liquidarMercado(opId: string, quien: Acceso = { sistema: "
   const { P, t, num, nadie } = ini;
   // Lo ya cobrado de esta orden (un reintento después de una captura a medias) cuenta: nunca se cobra dos veces lo mismo.
   let resto = Math.max(0, Math.min(t.real, t.ret) - t.cobrado);
-  // BO, DF · La comisión con la regla que el pedido congeló (comisionDeRegla) + los cargos del cliente sobre lo que recibe (totales; enteros a To'Latino).
-  // Con una de las dos retenciones ya cobrada (un reintento), la comisión y los cargos que ya quedaron anotados en ella cuentan: el pedido lleva los suyos una vez.
-  const ya = t.cobrado > 0 ? (await qAcceso<{ fee: number; svc: number }>(quien, `select coalesce(sum(fee_cents), 0)::int as fee, coalesce(sum(service_cents), 0)::int as svc from payments where operation_id = $1::bigint and kind in ('full', 'extra') and status in ('captured', 'partially_refunded', 'refunded')`, [opId])).rows[0]! : { fee: 0, svc: 0 };
-  const cargos = Math.max(0, t.servicio + t.pequeno - ya.svc);
-  let feeTot = Math.min(await comisionDeRegla(db(), "merc", Math.min(t.sub, resto), t.regla) + cargos, resto);
-  if (t.cobrado > 0) feeTot = Math.min(Math.max(0, await comisionDeRegla(db(), "merc", Math.min(t.sub, resto + t.cobrado), t.regla) - (ya.fee - ya.svc)) + cargos, resto);
+  // BO · La comisión con la regla que el pedido congeló (comisionDeRegla) + el cargo de servicio y el pequeño del cliente (enteros a To'Latino).
+  const cargos = t.servicio + t.pequeno;
+  const feeTot = Math.min(await comisionDeRegla(db(), "merc", Math.min(t.sub, resto), t.regla) + cargos, resto);
   // M4 · La parte del application_fee que es del cliente (cargos) se reparte entre las retenciones en la misma proporción que el fee: así la fila «extra»
   // también anota su parte (service_cents) y el panel no la cuenta como comisión del negocio.
   const svcTot = Math.min(cargos, feeTot);
@@ -672,7 +660,7 @@ export const devolverInventarioMercado = async (c: PoolClient, opId: string) => 
 export async function vencerMercado(f: { negocio?: string; numero?: string }) {
   const w = f.negocio ? "o.business_id = $1" : f.numero ? "o.number = $1" : "true", v = f.negocio ? [f.negocio] : f.numero ? [f.numero] : [];
   const exp = (await db().query<{ id: string; number: string }>(
-    `with e as (update operations o set status = 'expired', updated_at = now() where o.kind = 'market_order' and not o.mayoreo and o.status = 'pending' and o.respond_by <= now() and ${w} returning o.id, o.number),
+    `with e as (update operations o set status = 'expired', updated_at = now() where o.kind = 'market_order' and o.status = 'pending' and o.respond_by <= now() and ${w} returning o.id, o.number),
           inv as (${INVENTARIO_VUELVE_SQL("select e.id from e")})
      select e.id::text, e.number from e`, v)).rows;
   // 9v (quinta tanda) · {dinero} de merc_exp (0222): lo que de verdad pasó con la retención (la que no se soltó alerta hold_stuck al equipo).
@@ -773,7 +761,7 @@ async function repartoDe(opId: string, numero: string, negocio: string, status: 
 async function opDe(c: Q, numero: string, filtro: { userId?: string; negocio?: string }, lock = false) {
   return (await c.query<{ id: string; status: string; detail: string | null; mode: string; bid: string; uid: string; pay: string; det: Record<string, unknown>; driver: string | null }>(
     `select id::text, status, status_detail as detail, mode, business_id as bid, user_id::text as uid, pay_mode as pay, details as det, driver_id::text as driver from operations
-      where number = $1 and kind = 'market_order' and not mayoreo and ($2::uuid is null or user_id = $2::uuid) and ($3::text is null or business_id = $3)${lock ? " for update" : ""}`,
+      where number = $1 and kind = 'market_order' and ($2::uuid is null or user_id = $2::uuid) and ($3::text is null or business_id = $3)${lock ? " for update" : ""}`,
     [numero, filtro.userId ?? null, filtro.negocio ?? null])).rows[0] ?? null;
 }
 
@@ -932,7 +920,7 @@ export async function mercadoHoy(negocio: string): Promise<FilaMerc[]> {
             coalesce((o.details->>'est_cents')::int, o.total_cents) as est, case when o.status = 'pending' then ${ISO("o.respond_by")} end as vence,
             (select d.display_name from delivery_drivers d where d.id = o.driver_id) as rep
        from operations o join users u on u.id = o.user_id join cities ci on ci.id = o.city_id
-      where o.business_id = $1 and o.kind = 'market_order' and not o.mayoreo and (o.status in ('pending', 'confirmed') or (o.status = 'done' and o.done_at > now() - interval '12 hours'))
+      where o.business_id = $1 and o.kind = 'market_order' and (o.status in ('pending', 'confirmed') or (o.status = 'done' and o.done_at > now() - interval '12 hours'))
       order by o.status = 'pending' desc, o.scheduled_at limit 30`, [negocio])).rows;
 }
 
@@ -964,20 +952,6 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
       return { ok: true };
     }
     if (o.status !== "confirmed") return cambio;
-    // P-3 (DF) · No quedó nada de lo que pidió (todo «No hay», sin sustituto aceptado): no sale ni se entrega vacío. Se cierra como «El mercado no puede» y se
-    // suelta la tarjeta entera. Con un sustituto esperando su respuesta, primero contesta.
-    if ((paso === "mandar" || paso === "mas" || paso === "listo") && (o.detail === "preparando" || o.detail === "pesado")) {
-      const q = (await c.query<{ quedan: number; espera: number }>(`select (select count(*)::int from operation_lines l where l.operation_id = $1::bigint and l.status = 'ok') as quedan,
-        (select count(*)::int from change_proposals cp where cp.operation_id = $1::bigint and cp.kind = 'items' and cp.status = 'open') as espera`, [o.id])).rows[0]!;
-      if (!q.quedan && q.espera) return no("Espera la respuesta del cliente al cambio (10 min).", "Wait for the customer’s answer to the swap (10 min).");
-      if (!q.quedan) {
-        await c.query(`update operations set status = 'declined', updated_at = now() where id = $1::bigint`, [o.id]);
-        await c.query(INVENTARIO_VUELVE_SQL("select $1::bigint"), [o.id]);
-        await ev(c, o.id, "declined", "member", actorId, { es: "No había nada de lo que pidió: el pedido se cerró sin cobro", en: "Nothing they ordered was available: the order was closed with no charge" });
-        despues = async () => { const s = await soltarMercado(o.id, { es: "El mercado no tenía nada de lo pedido", en: "The market had none of the items ordered" }); soltada = vistaSoltada(s); await avisar(numero, "merc_no", { dinero: dineroMerc(s) }); };
-        return { ok: true };
-      }
-    }
     if (paso === "mandar" || paso === "mas") {
       if (o.detail !== "preparando" && o.detail !== "pesado") return cambio;
       const f = (await c.query<{ sin: number; prop: number }>(
@@ -1070,12 +1044,8 @@ export async function pesarLinea(negocio: string, numero: string, linea: string,
     const l = (await c.query<{ est: number; name: string }>(`select weight_est::float as est, name->>'es' as name from operation_lines where id = $1::bigint and operation_id = $2::bigint and status = 'ok' and weight_est is not null for update`, [linea, o.id])).rows[0];
     if (!l) return no("Esa línea no se pesa.", "That line is not weighed.");
     if (w > l.est * 3) return no(`Pidieron ${l.est} lb: el peso no puede pasar de ${l.est * 3} lb.`, `They asked for ${l.est} lb: the weight cannot exceed ${l.est * 3} lb.`);
-    // S-29 · Cada peso va con su foto: una nueva de quien pesa o, al corregir el número, la que ya tiene esta misma línea.
-    const suya = (await c.query(`select 1 from operation_lines l join media m on m.id = l.weigh_photo_id where l.id = $1::bigint and l.weigh_photo_id = $2::uuid and m.owner_kind = 'line' and m.owner_id = l.id::text and m.uploaded_by = $3::uuid and m.status = 'visible' and m.purged_at is null`, [linea, foto, actorId])).rowCount;
-    if (!suya) {
-      if (!(await tomarFotoNueva(c, foto, actorId))) return no("Vuelve a tomar la foto de la balanza.", "Take the scale photo again.");
-      await c.query(`update media set owner_kind = 'line', owner_id = $1 where id = $2::uuid and owner_kind = 'user'`, [linea, foto]);
-    }
+    const m = await c.query(`update media set owner_kind = 'line', owner_id = $1 where id = $2::uuid and uploaded_by = $3 and owner_kind in ('user', 'line') and status = 'visible'`, [linea, foto, actorId]);
+    if (!m.rowCount) return no("Vuelve a tomar la foto de la balanza.", "Take the scale photo again.");
     await c.query(`update operation_lines set weight_final = $2, weigh_photo_id = $3::uuid where id = $1::bigint`, [linea, w, foto]);
     await ev(c, o.id, "line_weighed", "member", actorId, { es: `${l.name}: pidió ${l.est} lb · pesó ${w} lb`, en: `${l.name}: asked ${l.est} lb · weighed ${w} lb` });
     return { ok: true };
@@ -1096,7 +1066,7 @@ export async function noHay(negocio: string, numero: string, linea: string, sust
     if (sustituto) {
       const s = (await c.query<{ name: Bi; cents: number; tax: number | null; k: string }>(
         `select name, coalesce(oferta_precio(id, $3::uuid), price_cents) as cents, tasa_articulo_o_nula(items.id, (select nb.city_id from businesses nb where nb.id = items.business_id))::float as tax, coalesce(shop_kind, 'unid') as k from items ${VENTA_NEGOCIO_SQL("$2")}
-          where id = $1::bigint and business_id = $2 and module = 'shop' and removed_at is null and status = 'live' and sell and not in_store_only and not exists (select 1 from item_mayoreo im where im.item_id = items.id and im.enabled) and ${CONTROL_OK("items")}
+          where id = $1::bigint and business_id = $2 and module = 'shop' and removed_at is null and status = 'live' and sell and not in_store_only and ${CONTROL_OK("items")}
             and (not ${esAlcoholSql("items")} or (exists (select 1 from operations x where x.id = $4::bigint and x.alcohol) and ${alcoholOkSql("items")}))`, [sustituto, negocio, o.uid, o.id])).rows[0];
       // 9al-5 · De 21+ solo un alcohol que la base deja vender y en un pedido que ya lleva alcohol (el cliente lo acepta y, al aceptarlo, el pedido entero
       // vuelve a pasar por LA decisión: decidirSustituto). Nunca alcohol en un pedido sin alcohol (su cobro no salió a nombre del negocio).
@@ -1119,16 +1089,16 @@ export async function noHay(negocio: string, numero: string, linea: string, sust
 
 /* A-1 · Los pedidos del mercado cancelados y cobrados que todavía no tienen su devolución pedida (la llave es la de llaveCancelado): los de un negocio ($1), o
    los de todos (null), los más viejos primero. Una sola consulta: la que repara (repararMercado) y la que elige a qué negocios ir (lib/barrido.ts ›
-   negociosConRetenido). La sostiene operations_merc_cancelado_idx (0562). Un pedido al por mayor no entra: lo devuelve el motor de los encargos, con su llave. */
+   negociosConRetenido). La sostiene operations_merc_cancelado_idx (0562). */
 /* Nadie abrió: queda comisión en un cobro del que ya volvió todo menos el viaje, sin nada en camino ni en disputa (alias o y p). */
 const COMISION_NADIE_SQL = `select p.id::text, p.stripe_payment_intent as pi, p.fee_cents as fee, o.id::text as op, o.status as st, o.cancel_reason as motivo, o.business_id as b
-      from operations o join payments p on p.operation_id = o.id where ($1::text is null or o.business_id = $1) and ($2::bigint is null or o.id = $2) and o.updated_at > now() - interval '60 days' and o.kind = 'market_order' and not o.mayoreo and o.status = 'cancelled' and o.cancel_reason = '${NADIE}' and p.kind in ('full', 'extra') and p.status in ('captured', 'partially_refunded') and p.fee_cents > 0 and p.amount_cents > p.refunded_cents
+      from operations o join payments p on p.operation_id = o.id where ($1::text is null or o.business_id = $1) and ($2::bigint is null or o.id = $2) and o.updated_at > now() - interval '60 days' and o.kind = 'market_order' and o.status = 'cancelled' and o.cancel_reason = '${NADIE}' and p.kind in ('full', 'extra') and p.status in ('captured', 'partially_refunded') and p.fee_cents > 0 and p.amount_cents > p.refunded_cents
       and coalesce(o.delivery_cents, 0) + coalesce(o.tip_cents, 0) >= (select coalesce(sum(y.amount_cents - y.refunded_cents), 0) from payments y where y.operation_id = o.id and y.kind in ('full', 'extra') and y.status in ('captured', 'partially_refunded'))
       and not exists (select 1 from refunds r join payments y on y.id = r.payment_id where y.operation_id = o.id and r.status = 'pending') and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ${DISPUTA_VIVA})
       and not exists (select 1 from money_alerts a where a.kind = 'refund_stuck' and a.subject_id = 'cancelacion:mcf-' || o.id || '-p' || p.id)
       order by o.updated_at, p.id limit $3`;
 const CANCELADOS_COBRADOS_SQL = `select o.id::text as op, o.status as st, o.cancel_reason as motivo, o.business_id as b from operations o
-      where ($1::text is null or o.business_id = $1) and o.kind = 'market_order' and not o.mayoreo and o.status = 'cancelled' and o.updated_at > now() - interval '60 days'
+      where ($1::text is null or o.business_id = $1) and o.kind = 'market_order' and o.status = 'cancelled' and o.updated_at > now() - interval '60 days'
         and (o.cancel_reason is distinct from '${NADIE}' or coalesce(o.delivery_cents, 0) + coalesce(o.tip_cents, 0) < (select coalesce(sum(y.amount_cents - y.refunded_cents), 0) from payments y where y.operation_id = o.id and y.kind in ('full', 'extra') and y.status in ('captured', 'partially_refunded')))
         and exists (select 1 from payments p where p.operation_id = o.id and p.kind in ('full', 'extra') and p.status in ('captured', 'partially_refunded') and p.amount_cents > p.refunded_cents
                       and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = 'mcx-' || o.id || '-p' || p.id))
@@ -1141,7 +1111,7 @@ export const negociosPorDevolver = async (): Promise<string[]> => [...(await qAc
 export async function repararMercado(negocio: string) {
   const L = (await qAcceso<{ op: string; st: string; motivo: string | null }>({ negocio },
     `select p.operation_id::text as op, o.status as st, o.cancel_reason as motivo from payments p join operations o on o.id = p.operation_id
-      where p.business_id = $1 and p.status = 'held' and o.kind = 'market_order' and not o.mayoreo and o.status in ('declined', 'expired', 'cancelled', 'done') order by p.held_at nulls first, p.id limit 20`, [negocio])).rows;
+      where p.business_id = $1 and p.status = 'held' and o.kind = 'market_order' and o.status in ('declined', 'expired', 'cancelled', 'done') order by p.held_at nulls first, p.id limit 20`, [negocio])).rows;
   const C = (await qAcceso<{ op: string; st: string; motivo: string | null }>({ negocio }, CANCELADOS_COBRADOS_SQL, [negocio, 20])).rows;
   const N = (await qAcceso<{ op: string; st: string; motivo: string | null }>({ negocio }, COMISION_NADIE_SQL, [negocio, null, 20])).rows; // A-1 · la comisión del viaje que falta devolverle
   const T = [...L, ...C, ...N].filter((x, i, a) => a.findIndex((y) => y.op === x.op) === i);

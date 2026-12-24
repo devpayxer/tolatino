@@ -190,9 +190,6 @@ const ADM = '5705550199';
     // 5 dic (9w-11s) · El pago de un Mandao de la persona con sus dos ids internos de Stripe (pm, customer): mandaos_pagados.json trae su fila y «internas»
     // tiene dónde buscar (con los triggers apagados, la llave al envío no se mira: la operación es la marca de tiempo, como el tramo de arriba).
     R(`insert into mandao_orders (operation_id, city_id, user_id, pm, customer, tip_cents, seen_cents) values (${LEG}, 'hzl', '${UA}', 'pm_sim_n9u2_${RUN}', 'cus_n9u2${RUN}', 0, 100)`);
-    // 22 dic (P-3) · Un apartado suyo en un puesto del mercado de agricultores (cancelado), con sus dos columnas internas (clave, aviso_pendiente): apartados_en_el_mercado.json.
-    R(`insert into puesto_apartados (puesto_id, business_id, city_id, user_id, clave, nombre, puesto_nombre, fecha, abre_at, cierra_at, corte_at, responde_antes, total_cents, estado, por, motivo, aviso_pendiente, cerrado_at)
-      select p.id, p.business_id, p.city_id, '${UA}', gen_random_uuid(), 'Nota', p.nombre, current_date + 2, now() + interval '2 days', now() + interval '53 hours', now() + interval '36 hours', now() + interval '1 day', 500, 'cancelado', 'mercado', 'clima', 'pst_cx', now() from mercado_puestos p order by p.id limit 1`);
     // Las de código fijo (la base solo acepta su lista): la nota única no cabe; se comprueba que la COLUMNA no salga.
     R(`insert into business_members (business_id, kind, display_name, user_id, status, removed_reason, removed_at) values ('agua-hielo-cristal', '${kind}', 'Nota Interna', '${UA}', 'removed', 'declined', now())`);
     R(`insert into business_referrals (promoter_user_id, code, business_id, city_id, status, reason) values ('${UA}', '${COD}', '${NEG.id}', 'hzl', 'rechazado', 'auto_referido')`);

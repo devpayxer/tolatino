@@ -3,7 +3,6 @@ import { qAcceso, txAcceso } from "../acceso-db";
 import type { Staff } from "../admin";
 import { valor, valores } from "../config";
 import { db, tx } from "../db";
-import { SIN_COMPA, compaSinMensajes } from "../delicado";
 import { ponerRespuestaFija } from "../mensajes";
 import { proponer, validarAccion, type Propuesta } from "./acciones";
 import { articulo, audienciasDe, titulosVisibles, trozosCompa, type Audiencia } from "./ayuda-indice";
@@ -648,7 +647,6 @@ export async function debeContestarAuto(negocio: string, hilo: string | null, us
   // 9n-7 · CUÁNDO: «Fuera de tu horario» (closed) solo con el negocio cerrado; «Si no contestas en N min» (no_reply_10m) y «Siempre, al instante»
   // (always) a cualquier hora. La espera de no_reply_10m la lleva el hilo (compa_wait_until), no esta lectura.
   if (!r || !r.on || !r.pro || !MODOS_AUTO.includes(r.cuando as ModoAuto) || (r.cuando === "closed" && r.abierto)) return false;
-  if (await compaSinMensajes(negocio)) return false; // Seguridad · S-36 · un negocio delicado: contesta su gente (y el hilo que ya esperaba cae en «como antes»)
   const [d, tope, lim, off, n] = await Promise.all([
     disponible({ uso: "auto_reply", canal: "app", ciudad: r.ciudad, negocio }), alTope(), valores("compa_auto_dia_negocio", "compa_msgs_hora", "compa_msgs_dia"),
     hilo ? hiloApagado(hilo) : Promise.resolve(false),
@@ -660,7 +658,6 @@ export async function debeContestarAuto(negocio: string, hilo: string | null, us
 // Exportada para la batería de El Compa (scripts/compa/bateria/servidor.mjs): es el camino de las respuestas automáticas y de «Sugerir respuesta».
 export async function respuestaAuto(q: { userId: string | null }, x: { borrador: boolean; convId: number; ciudad: string; negocio: { id: string; nombre: string }; lang: Lang; ultimo: string;
   historial: MensajeModelo[] | null; ctx: ContextoNegocio; canal?: Canal }): Promise<Auto | { off: true; porque: string }> {
-  if (await compaSinMensajes(x.negocio.id)) return { off: true, porque: "delicado" }; // la última puerta antes del modelo, para todos los que llegan aquí
   const lang = x.lang, N = x.negocio.nombre;
   const pasar = (l: Bi, porque: string): Auto => (x.borrador ? { texto: LINEAS_AUTO.borradorRevisar[lang], pasar: false, motor: "reglas", fuente: null, porque: `borrador:${porque}` }
     : { texto: l[lang], pasar: true, motor: "reglas", fuente: null, porque });
@@ -805,7 +802,7 @@ async function unaRespuestaAuto(t: HiloAuto): Promise<string> {
     const { avisar } = await import("../avisos");
     const L = (await db().query<{ id: string }>(
       `select distinct user_id::text as id from equipo_hoy where business_id = $1 and partes && array['all', 'msg']::text[]`, [t.negocio])).rows;
-    for (const u of L) await avisar(u.id, "compa_te_paso", { cliente: t.quien ?? { es: "un cliente", en: "a customer" }, texto: ultimo.slice(0, 80) }, { deNegocio: t.negocio, href: `/panel/${t.negocio}/mensajes?det=msg:${t.id}`, ref: ["chat", t.id] }).catch(() => undefined);
+    for (const u of L) await avisar(u.id, "compa_te_paso", { cliente: t.quien ?? { es: "un cliente", en: "a customer" }, texto: ultimo.slice(0, 80) }, { href: `/panel/${t.negocio}/mensajes?det=msg:${t.id}`, ref: ["chat", t.id] }).catch(() => undefined);
   }
   return otra ? "otra" : resp.pasar ? "paso" : "ok";
 }
@@ -817,7 +814,6 @@ async function unaRespuestaAuto(t: HiloAuto): Promise<string> {
    CONTACTO (su teléfono como huella y cifrado), aunque ese teléfono tenga cuenta. null = nada de El Compa (el negocio contesta como siempre). */
 export async function respuestaAutoCanal(x: { negocio: { id: string; nombre: string; ciudad: string }; canal: "whatsapp" | "sms"; contacto: { hash: string; enc: string };
   texto: string; lang: Lang; numero: string }): Promise<{ texto: string; pasar: boolean; conversacion: number; numero: string; motor: Motor } | null> {
-  if (await compaSinMensajes(x.negocio.id)) return null; // Seguridad · S-36 · antes de guardar nada de lo que escribió
   const lim = await valores("compa_auto_hilo_max", "compa_turnos_max"), ultimo = tapar(x.texto).texto.slice(0, 800), lang = x.lang, ciudad = x.negocio.ciudad;
   type Conv = { id: number; number: string; seguidas: number; primera: boolean };
   const conv = await txAcceso({ sistema: "compa-canal" }, async (c): Promise<Conv> => {
@@ -862,7 +858,7 @@ export async function respuestaAutoCanal(x: { negocio: { id: string; nombre: str
       const L = (await db().query<{ id: string }>(
         `select distinct user_id::text as id from equipo_hoy where business_id = $1 and partes && array['all', 'msg']::text[]`, [x.negocio.id])).rows;
       const quien = x.canal === "whatsapp" ? { es: "un cliente en WhatsApp", en: "a customer on WhatsApp" } : { es: "un cliente en SMS", en: "a customer on SMS" };
-      for (const u of L) await avisar(u.id, "compa_te_paso", { cliente: quien, texto: ultimo.slice(0, 80) }, { deNegocio: x.negocio.id, href: `/panel/${x.negocio.id}/compa`, ref: ["compa", conv.number] }).catch(() => undefined);
+      for (const u of L) await avisar(u.id, "compa_te_paso", { cliente: quien, texto: ultimo.slice(0, 80) }, { href: `/panel/${x.negocio.id}/compa`, ref: ["compa", conv.number] }).catch(() => undefined);
     }
   }
   return { texto: tapar(texto).texto, pasar: resp.pasar, conversacion: conv.id, numero: conv.number, motor: resp.motor };
@@ -888,7 +884,6 @@ export async function probarAuto(q: { userId: string }, x: { negocio: string; te
   if (crudo.length < 2) return { ok: false, msg: { es: "Escribe lo que preguntaría un cliente.", en: "Write what a client would ask." } };
   const b = (await db().query<{ nombre: string; ciudad: string; pro: boolean }>(`select name as nombre, city_id as ciudad, compa_negocio_pro(id) as pro from businesses where id = $1`, [String(x.negocio ?? "")])).rows[0];
   if (!b) return { ok: false, msg: NO_NEG };
-  if (await compaSinMensajes(String(x.negocio))) return { ok: false, msg: SIN_COMPA };
   if (!b.pro) return { ok: false, msg: { es: "Las respuestas automáticas de El Compa son de Pro.", en: "El Compa auto-replies are a Pro feature." } };
   const ciudad = b.ciudad, negocio = String(x.negocio);
   const d = await disponible({ uso: "auto_reply", canal: "app", ciudad, negocio });
@@ -937,7 +932,6 @@ export async function borradorNegocio(q: { userId: string }, x: { negocio: strin
     `select b.name as nombre, b.city_id as ciudad, compa_negocio_pro(b.id) as pro, t.id::text as hilo, u.lang
        from businesses b left join chat_threads t on t.id = $2 and t.business_id = b.id left join users u on u.id = t.user_id where b.id = $1`, [negocio, Number(x.hilo) || 0])).rows[0];
   if (!b || !b.hilo) return { ok: false, msg: { es: "No encontramos esa conversación.", en: "We could not find that conversation." } };
-  if (await compaSinMensajes(negocio)) return { ok: false, msg: SIN_COMPA };
   if (!b.pro) return { ok: false, msg: { es: "Sugerir respuesta con El Compa es de Pro.", en: "Suggest a reply with El Compa is a Pro feature." } };
   const ciudad = b.ciudad, NO_DISP: Bi = { es: "El Compa no está disponible ahora. Escribe tu respuesta.", en: "El Compa is not available right now. Write your reply." };
   const d = await disponible({ uso: "owner", canal: "app", ciudad, negocio });

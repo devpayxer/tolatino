@@ -5,7 +5,6 @@
 import { revalidatePath } from "next/cache";
 import { staff } from "@/lib/admin";
 import * as S from "@/lib/soporte-equipo";
-import { ponerGuardia } from "@/lib/guardia";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
@@ -17,13 +16,6 @@ export async function sopTomar(numero: string): Promise<R> { const s = await sta
 export async function sopTomarSiguiente(): Promise<R> { const s = await staff(); if (!s) return SIN(); return listo(await S.tomarSiguienteSop(s)); }
 // 30 nov («Fusión 0260: lo que queda», (2)) · «Soltar» lo que tiene asignado (lo único que se hace con un caso suyo). Guardián equipoNoActuaSobreSuNegocio.
 export async function sopSoltar(numero: string): Promise<R> { const s = await staff(); if (!s) return SIN(); return listo(await S.soltar(s, String(numero ?? ""))); }
-/* 24 dic (Hogar H-3) · Entrar o salir de la guardia de seguridad: cada quien la suya. */
-export async function sopGuardia(on: boolean): Promise<R> {
-  const s = await staff(); if (!s) return SIN();
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  if (!(await ponerGuardia(s, on === true))) return { ok: false, mensaje: E2("Tu rol solo puede ver Soporte.", "Your role can only view Support.") };
-  return listo({ ok: true, mensaje: on === true ? E2("Estás de guardia. Los avisos de seguridad te suenan primero.", "You are on duty. Safety alerts reach you first.") : E2("Saliste de la guardia.", "You are off duty.") });
-}
 export async function sopResponder(numero: string, texto: string, macro?: string | null, borrador?: string | null): Promise<R> {
   const s = await staff(); if (!s) return SIN();
   return listo(await S.responder(s, String(numero ?? ""), String(texto ?? ""), macro ? String(macro) : null, borrador ? String(borrador) : null));

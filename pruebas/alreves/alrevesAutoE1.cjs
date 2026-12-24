@@ -26,13 +26,13 @@ const casos = [
   [A, AC, '.find((x) => x.id === String(tpl) && x.mod === mod)', '.find((x) => x.id === String(tpl))'], // una plantilla de otro módulo
   [A, AG, 'await accesoPanel(negocio, "cat")', 'await accesoPanel(negocio, "ver")'], // sin permiso de «Lo que vendes»
   [A, PA, '  if (catOn) creados = await altaCatalogo(c, {', '  if (false) creados = await altaCatalogo(c, {'], // la categoría encendida vuelve a no crear filas
-  [A, PA, 'promo: promoOk ? promo!.code : null } } };', 'promo: promoOk ? promo!.code : null } }, ...(auto ? {} : { items: its }) };'], // la categoría encendida vuelve al JSON
+  [A, PA, '...(auto || catOn ? {} : { items: productos })', '...(auto ? {} : { items: productos })'], // la categoría encendida vuelve al JSON
   [A, AA, '    if (!p || !p.kinds.includes(t.k)) continue;', '    if (!p) continue;'], // una forma de cobrar que el perfil no admite
   [A, AA, 'if (Object.keys(esp).length) { const r = await espAplicar(c, x.negocio, esp);', 'if (Object.keys(esp).length) { const r = { ok: true as const }; await c.query("update businesses set category_attrs = category_attrs where id = $1", [x.negocio]);'], // esp a mano
   [A, AA, "  await c.query(`insert into booking_policies (business_id) values ($1) on conflict (business_id) do nothing`, [x.negocio]);\n", ''], // sin booking_policies
   [A, PA, "    await c.query(`select pg_advisory_xact_lock(hashtext('publicar:' || $1::text))`, [me.id]);\n", ''], // sin el candado: dos toques, dos negocios
   [A, PA, '  if (auto && !subIds.length) return no(', '  if (false && !subIds.length) return no('], // un taller sin especialidad
-  [A, PA, 'promo: promoOk ? promo!.code : null } } };', 'promo: promoOk ? promo!.code : null } }, items: its };'], // Auto vuelve al JSON
+  [A, PA, '...(auto || catOn ? {} : { items: productos })', 'items: productos'], // Auto vuelve al JSON
   [A, PA, '.filter((x) => !(auto && Object.hasOwn(CHIP_ESP, x))).map(claveAmenidad)', '.map(claveAmenidad)'], // «Sala de espera» vuelve a amenities
   [A, AO, 'const r = await espAplicar(c, a.negocio.id, esp);', 'const r = await espAplicar(c, a.negocio.id, esp); const _copia = MARCAS_TALLER;'], // una copia de la regla en el panel
   // servicioSinPrecioOculto
@@ -155,15 +155,11 @@ const casos = [
   [E, MN, 'return editorDe(k ?? "") ?? "menu";', 'return k === "NEG-MERC" ? "shop" : "menu";'], // las acciones, por otra lista
   [E, 'scripts/catalogo/generar.mjs', '[EDITOR] : [])];', '[EDITOR] : MOD.mods.includes("shop") ? ["shop"] : [])];'], // el generador admite más
   // puntoBaseNuncaExacto
-  [P, PA, 'conBase = autoCasa || hogarCasa;', 'conBase = autoCasa;'], // H-3 · el oficio de Hogar a domicilio, con su casa exacta
-  [P, PA, 'if (hogarCasa && !pt) throw', 'if (false) throw'], // H-3 · Hogar a domicilio publicado sin punto y sin decirlo
-  [P, PA, 'op === "home" || conBase, zona, tel,', 'op === "home", zona, tel,'], // el taller a domicilio con su casa exacta en el mapa
+  [P, PA, 'op === "home" || autoCasa, zona, tel,', 'op === "home", zona, tel,'], // el taller a domicilio con su casa exacta en el mapa
   [P, PA, 'op === "casa" ? null : d.addr.trim() || null', 'd.addr.trim() || null'], // guarda la dirección de su casa
   [P, PT, 'when ${x}.works_from_home then round(st_y(${x}.geo::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS}', 'when ${x}.works_from_home then st_y(${x}.geo::geometry)'], // sin redondeo
-  [P, 'apps/web/app/admin/acciones-negocios.ts', 'if (casa) return E2(', 'if (false) return E2('], // H-3 · el equipo escribe la calle de su casa
-  [P, AD, "category_id in ('NEG-AUTO', 'NEG-HOGAR')", "category_id = 'NEG-AUTO'"], // H-3 · Hogar guarda la calle de su casa
   [P, AD, 'const address = b.casa ? null : `${calle}, ${zip}`;', 'const address = `${calle}, ${zip}`;'], // «Dirección y mapa» guarda su casa
-  [P, AD, "(category_id in ('NEG-AUTO', 'NEG-HOGAR') and (works_from_home or operation = 'casa')) as casa", "false as casa"], // no distingue al taller a domicilio
+  [P, AD, "(category_id = 'NEG-AUTO' and (works_from_home or operation = 'casa')) as casa", "false as casa"], // no distingue al taller a domicilio
   [P, AD, 'works_from_home = works_from_home or $5::boolean, ', ''], // no lo deja «desde casa»
   [A, AA, 'export const _no = 1;', 'export const _no = 1;', false], // (relleno, se reemplaza abajo)
 ];

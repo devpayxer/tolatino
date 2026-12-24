@@ -53,7 +53,6 @@ export function herramientaNinosBloques(c: Ctx): Sec {
   out.push({ type: "group", k: E2("EDADES QUE ATIENDES", "AGES YOU SERVE") },
     pasoSrv({ t: E2("Desde", "From"), s: edadTexto(h.edad, es), n: ed[0], fmt: (n) => n === 0 ? E2("Bebés", "Babies") : E2(`${n} años`, `Age ${n}`), sig: (n, d, p) => d < 0 ? Math.max(0, n - 1) : Math.min(p.hasta ?? ed[1], n + 1), grupo: { id: `ninos-edad:${c.d.id}`, campo: "desde" }, save: (n, _d, p) => save({ edad: [n, p.hasta ?? ed[1]] }) }),
     pasoSrv({ t: E2("Hasta", "To"), s: E2("La edad mayor que recibes.", "The oldest age you take."), n: ed[1], fmt: (n) => E2(`${n} años`, `Age ${n}`), sig: (n, d, p) => d < 0 ? Math.max(p.desde ?? ed[0], n - 1) : Math.min(18, n + 1), grupo: { id: `ninos-edad:${c.d.id}`, campo: "hasta" }, save: (n, _d, p) => save({ edad: [p.desde ?? ed[0], n] }) }));
-  const saveEdu = (p: Parameters<typeof eduGuardar>[1], m = ok) => c.run(() => eduGuardar(c.d.id, p), m);
   if (h.cuidado) {
     const tot = libresNinos(h);
     out.splice(1, 0, { type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [{ k: E2("CUPOS LIBRES", "OPENINGS"), v: String(tot) }, { k: "CCIS", v: h.ccis ? E2("Sí", "Yes") : "No" }, { k: E2("POR SEMANA", "PER WEEK"), v: h.semana ? usdN0(h.semana) : "—" }] });
@@ -73,7 +72,6 @@ export function herramientaNinosBloques(c: Ctx): Sec {
       { icon: "restaurant", t: E2("Comidas incluidas", "Meals included"), tgOn: h.comidas, onTg: () => save({ comidas: !h.comidas }) },
       { icon: "clock", t: E2("Turno de noche", "Night shift"), s: E2("Para padres que trabajan de noche.", "For parents working nights."), tgOn: h.noche, onTg: () => save({ noche: !h.noche }) },
       { icon: "language", t: E2("Se habla español", "Spanish spoken"), s: E2("Sale «En español» en tu página.", "Shows «In Spanish» on your page."), tgOn: h.esp, onTg: () => save({ esp: !h.esp }) }] });
-    for (const x of h.edu?.cursos ?? []) out.push(...cursoBloques(c, x, saveEdu, true)); // la temporada con inscripción abre su grupo aquí
     out.push({ type: "rows", k: E2("REGLAS · NO SE APAGAN", "RULES · ALWAYS ON"), cols: cols2, items: [
       lock(E2("Licencia de PA (DHS) a la vista", "PA (DHS) license on display"), E2("Verificada por To’Latino; si vence, tu página lo dice.", "Verified by To’Latino; if it expires, your page says so.")),
       lock(E2("Solo recogen las personas autorizadas", "Only authorized people pick up"), E2("Con identificación, siempre.", "With ID, always."))] });
@@ -90,6 +88,7 @@ export function herramientaNinosBloques(c: Ctx): Sec {
     n: w, v: E2(`${h.espera ?? "—"} sem`, `${h.espera ?? "—"} wk`), fmt: (n) => E2(`${n} sem`, `${n} wk`), sig: (n, d) => d < 0 ? Math.max(1, n - 1) : Math.min(12, n + 1), save: (n) => save({ espera: n }) })); }
   if (!e?.cursos.length) out.push({ type: "empty", icon: "calendar", t: E2("Todavía no tienes programas", "No programs yet"), s: E2("Agrégalos en Servicios: por semana, por mes, por clase o una temporada con inscripción. Después abres sus grupos aquí.", "Add them in Services: weekly, monthly, per class or a season with a signup fee. Then open their groups here."),
     cta: E2("Ir a Servicios", "Go to Services"), onCta: () => c.go("mod", "servicios") });
+  const saveEdu = (p: Parameters<typeof eduGuardar>[1], m = ok) => c.run(() => eduGuardar(c.d.id, p), m);
   for (const x of e?.cursos ?? []) out.push(...cursoBloques(c, x, saveEdu, true));
   out.push({ type: "rows", k: E2("REGLAS · NO SE APAGAN", "RULES · ALWAYS ON"), cols: cols2, items: [
     lock(E2("El precio es el total", "The price is the total"), E2("Uniforme o materiales: incluidos o dichos aparte.", "Uniform or materials: included or listed separately.")),

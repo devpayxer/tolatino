@@ -7,8 +7,7 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { dejarGuardar, useGuardarAlVolver } from "@/lib/guardar-al-volver";
-import { platoGuardar, platoPoner } from "./acciones-platos";
+import { platoGuardar } from "./acciones-platos";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon } = UI as unknown as Record<"Icon", ComponentType<any>>;
@@ -19,17 +18,15 @@ export function useGuardados(ids: string[] | undefined, sesion: boolean, volver:
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [g, setG] = useState<Record<string, boolean>>(() => mapa(ids));
   useEffect(() => { setG(mapa(ids)); }, [ids]);
-  useGuardarAlVolver("plato", null, async (id) => { const r = await platoPoner(id).catch(() => null); if (r?.ok) setG((x) => ({ ...x, [id]: r.guardado })); });
   /* Devuelve el aviso para la pantalla (o null si fue a entrar). */
   const cambiar = async (id: string): Promise<string | null> => {
-    if (!sesion) dejarGuardar("plato", id);
     if (!sesion) { router.push(`/entrar?volver=${encodeURIComponent(volver(id))}`); return null; }
     const antes = !!g[id];
     setG((x) => ({ ...x, [id]: !antes }));
     const r = await platoGuardar(id).catch(() => null);
     if (r?.ok) { setG((x) => ({ ...x, [id]: r.guardado })); return r.guardado ? E2("Guardado en Mi cuenta › Guardados", "Saved in My account › Saved") : E2("Quitado de Guardados", "Removed from Saved"); }
     setG((x) => ({ ...x, [id]: antes }));
-    if (r && "entrar" in r && r.entrar) { dejarGuardar("plato", id); router.push(`/entrar?volver=${encodeURIComponent(volver(id))}`); return null; }
+    if (r && "entrar" in r && r.entrar) { router.push(`/entrar?volver=${encodeURIComponent(volver(id))}`); return null; }
     return r ? E2(r.msg.es, r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.");
   };
   return { guardado: (id: string) => !!g[id], cambiar };

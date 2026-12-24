@@ -95,7 +95,7 @@ export function bloquesEnvioNuevo(a: { E2: Tr; f: NuevoForm; cot: CotPanel; erro
    seguimiento y la confirmación de «Cancelar» con la devolución completa (lo decide el servidor; aquí solo se dice). */
 export type BusquedaEnvio = { minutosRestan: number; ofrecidos: number };
 export function bloquesEnvioDetalle(a: { E2: Tr; e: EnvioVisto; listo: boolean; linkVigente: boolean; volver?: Fn; yaListo?: Fn; copiarLink?: Fn; nuevoLink?: Fn; revocarLink?: Fn; cancelar?: Fn; intentar?: Fn; msg?: { es: string; en: string } | null;
-  busqueda?: BusquedaEnvio | null; equipo?: { id: string; nombre: string; enLinea: boolean }[]; asignar?: (rid: string) => void; llamar?: Fn; compartir?: Fn; confirmaCancelar?: boolean; confirmar?: Fn; no?: Fn; ocupado?: boolean; sinCobros?: Bloque | null }): Bloque[] {
+  busqueda?: BusquedaEnvio | null; equipo?: { id: string; nombre: string; enLinea: boolean }[]; asignar?: (rid: string) => void; llamar?: Fn; compartir?: Fn; confirmaCancelar?: boolean; confirmar?: Fn; no?: Fn; ocupado?: boolean }): Bloque[] {
   const { E2, e } = a, ET = ESTADO_TRAMO(E2), TT = TIPO_PANEL(E2);
   const sin = e.tramos.find((t) => t.estado === "no_driver"), vivo = e.tramos.find((t) => !["delivered", "returned", "cancelled", "no_driver"].includes(t.estado));
   const B: Bloque[] = [{ type: "head", eye: `${TT[e.tipo].toUpperCase()} · ${e.numero}`, t: e.que, s: E2(`Para ${e.otra.nombre}`, `For ${e.otra.nombre}`), onBack: a.volver ?? noop }];
@@ -127,12 +127,11 @@ export function bloquesEnvioDetalle(a: { E2: Tr; e: EnvioVisto; listo: boolean; 
   if (a.linkVigente) acts.push({ l: E2("Quitar el link", "Revoke the link"), v: "secondary", onClick: a.revocarLink ?? noop });
   if (a.llamar && vivo?.repartidor) acts.push({ l: E2("Llamar al repartidor", "Call the driver"), v: "secondary", icon: "phone", onClick: a.llamar });
   if (a.compartir) acts.push({ l: E2("Compartir el seguimiento", "Share tracking"), v: "secondary", icon: "share", onClick: a.compartir });
-  if (!a.sinCobros && vivo && ["scheduled", "waiting_counterpart", "searching", "offered"].includes(vivo.estado)) acts.push({ l: E2("Cancelar · gratis", "Cancel · free"), v: "danger", onClick: a.cancelar ?? noop });
+  if (vivo && ["scheduled", "waiting_counterpart", "searching", "offered"].includes(vivo.estado)) acts.push({ l: E2("Cancelar · gratis", "Cancel · free"), v: "danger", onClick: a.cancelar ?? noop });
   else if (vivo && ["accepted"].includes(vivo.estado)) acts.push({ l: E2("Cancelar · $3 para el repartidor", "Cancel · $3 goes to the driver"), v: "danger", onClick: a.cancelar ?? noop });
-  else if (!a.sinCobros && !vivo && sin) acts.push({ l: E2("Cancelar el envío", "Cancel the shipment"), v: "danger", onClick: a.cancelar ?? noop });
+  else if (!vivo && sin) acts.push({ l: E2("Cancelar el envío", "Cancel the shipment"), v: "danger", onClick: a.cancelar ?? noop });
   B.push({ type: "acts", items: acts });
-  if (a.sinCobros) B.push(a.sinCobros);
-  if (a.confirmaCancelar && !a.sinCobros) B.push({ type: "note", tone: "warn", icon: "warning", t: E2("Se cancela el envío y, si ya se había cobrado algo, se devuelve completo a quien pagó. Si nada se cobró, no se cobra nada.", "The shipment is cancelled and, if anything had been charged, it is refunded in full to whoever paid. If nothing was charged, nothing is charged.") },
+  if (a.confirmaCancelar) B.push({ type: "note", tone: "warn", icon: "warning", t: E2("Se cancela el envío y, si ya se había cobrado algo, se devuelve completo a quien pagó. Si nada se cobró, no se cobra nada.", "The shipment is cancelled and, if anything had been charged, it is refunded in full to whoever paid. If nothing was charged, nothing is charged.") },
     { type: "acts", items: [{ l: a.ocupado ? E2("Cancelando…", "Cancelling…") : E2("Sí, cancelar y devolver todo", "Yes, cancel and refund in full"), v: "danger", off: !!a.ocupado, onClick: a.confirmar ?? noop }, { l: E2("No, volver", "No, go back"), v: "secondary", onClick: a.no ?? noop }] });
   if (a.equipo?.length && (sin || vivo?.estado === "searching" || vivo?.estado === "offered")) B.push({ type: "group", k: E2("ASIGNAR A MI EQUIPO", "ASSIGN TO MY TEAM") },
     { type: "rows", items: a.equipo.map((r): Fila => ({ key: r.id, icon: "users", t: r.nombre, s: r.enLinea ? E2("En línea", "Online") : E2("Fuera de línea", "Offline"), tag: r.enLinea ? E2("EN LÍNEA", "ONLINE") : null, tone: "signal", chev: true, onClick: () => a.asignar?.(r.id) })) });

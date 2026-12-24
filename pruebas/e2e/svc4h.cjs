@@ -30,7 +30,7 @@ const espera = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f(); 
   // ── Profesionales ──
   await entrar(d, '5705550255');
   await d.goto(B + `/panel/${P}/vendes/servicios?det=svc:new`); await d.getByText('CÓMO LO COBRAS').first().waitFor();
-  ok(!!(await vis(d.getByText('Porcentaje', { exact: true }))) && !!(await vis(d.getByText('Honorario fijo', { exact: true }))), 'pro: consulta · honorario fijo · por hora · % · sin cita · se cotiza');
+  ok(!!(await vis(d.getByText('% solo si ganas', { exact: true }))) && !!(await vis(d.getByText('Honorario fijo', { exact: true }))), 'pro: consulta · honorario fijo · por hora · % · sin cita · se cotiza');
   await (await vis(d.getByLabel('NOMBRE', { exact: true }))).fill('Renovar green card');
   await clic(d.getByText('Honorario fijo', { exact: true }));
   await (await vis(d.getByLabel('TU HONORARIO', { exact: true }))).fill('350');
@@ -44,7 +44,7 @@ const espera = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f(); 
   // Porcentaje: 33 % (se guarda como 3300, nunca dinero); 60 % no.
   await d.goto(B + `/panel/${P}/vendes/servicios?det=svc:new`); await d.getByText('CÓMO LO COBRAS').first().waitFor();
   await (await vis(d.getByLabel('NOMBRE', { exact: true }))).fill('Accidente de trabajo');
-  await clic(d.getByText('Porcentaje', { exact: true })); await (await vis(d.getByLabel('PORCENTAJE', { exact: true }))).fill('60');
+  await clic(d.getByText('% solo si ganas', { exact: true })); await (await vis(d.getByLabel('PORCENTAJE', { exact: true }))).fill('60');
   const sec2 = await vis(d.getByText('Inmigración', { exact: true })); if (sec2) await sec2.click();
   await d.getByRole('button', { name: 'Agregar', exact: true }).last().click(); await d.getByText('El porcentaje va de 1 a 50.').first().waitFor(); ok(true, '% de 60 → «El porcentaje va de 1 a 50.»');
   await (await vis(d.getByLabel('PORCENTAJE', { exact: true }))).fill('33');

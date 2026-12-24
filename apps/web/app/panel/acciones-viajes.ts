@@ -36,7 +36,7 @@ export async function viajeSalida(id: string, run: string, paso: "tarde" | "sali
 }
 export async function viajeCancelarSalida(id: string, run: string, motivo: string): Promise<Res & { devolucion?: DevCuenta }> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
-  return rDev(await cancelarSalida(a.negocio.id, String(run ?? ""), String(motivo ?? ""), a.yo.id, !!(await accesoPanel(id, "pay"))));
+  return rDev(await cancelarSalida(a.negocio.id, String(run ?? ""), String(motivo ?? ""), a.yo.id));
 }
 export async function viajeAbordo(id: string, numero: string, si: boolean): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;

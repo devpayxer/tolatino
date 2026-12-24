@@ -17,7 +17,6 @@ Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 - Cada respuesta dice **EL COMPA · IA** y de dónde salió: **SEGÚN EL CENTRO DE AYUDA** (con el artículo, que puedes abrir) o **SEGÚN TU PANEL**.
 - Debajo, **Respuestas automáticas** (Pro, para el dueño o quien lleva Mensajes): El Compa contesta a tus clientes cuando tu negocio está cerrado,
   con lo que dice tu página. Todo en la ayuda «Panel: respuestas automáticas de El Compa».
-  En Doctores, Iglesias y las oficinas con asuntos confidenciales no contesta a tus clientes: aquí te explica tu panel y nada más.
 
 ## Cómo se usa
 1. Abre **El Compa**: en el escritorio, en el menú de la izquierda (**Tu negocio**); en el teléfono, en **Más**.

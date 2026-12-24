@@ -2,8 +2,6 @@
 /* USR-PEDIDOS (diseño «To'Latino Mi cuenta» · ordersV): filtro (Todos, En curso, Entregados, Cancelados), los pedidos
    agrupados por mes con el negocio, el estado, número, pickup o delivery, la fecha, lo que pediste y el total. «Volver a
    pedir» en los entregados. Cada uno abre la página del pedido (recibo, estado en vivo y acciones). */
-import type { ApartadoCliente } from "@/lib/puestos";
-import { bloquesPuestos } from "./puestos-bloques";
 import { useRouter } from "next/navigation";
 import type { EstPed, FiltroPed, MiPedido, MisPedidos } from "@/lib/mi-cuenta";
 import { Marco, useCuentaUi, type Bloque, type Fila, type Yo } from "../Marco";
@@ -21,7 +19,7 @@ export const tagPed = (st: EstPed, mode: string, es: boolean): [string, string] 
     : st === "no" ? [E2("NO LO ACEPTARON", "NOT ACCEPTED"), "neutral"] : st === "exp" ? [E2("SIN RESPUESTA", "NO REPLY"), "neutral"] : [E2("CANCELADO", "CANCELED"), "neutral"];
 };
 
-export function Pedidos({ puestos = [], d, f, es, yo, pagina, apartados = [] }: { puestos?: ApartadoCliente[]; d: MisPedidos; f: FiltroPed; es: boolean; yo: Yo; pagina: boolean; apartados?: ApartadoCuenta[] }) {
+export function Pedidos({ d, f, es, yo, pagina, apartados = [] }: { d: MisPedidos; f: FiltroPed; es: boolean; yo: Yo; pagina: boolean; apartados?: ApartadoCuenta[] }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi();
   const ir = (q: string) => router.push("/cuenta/pedidos" + q);
@@ -50,8 +48,7 @@ export function Pedidos({ puestos = [], d, f, es, yo, pagina, apartados = [] }: 
       };
     }) });
   }
-  B.push(...bloquesPuestos(puestos, es, (h) => router.push(h))); // P-3 · Apartados en el mercado
-  if (!d.filas.length && !puestos.length) B.push({ type: "empty", ic: "bag", t: f === "todo" ? E2("Todavía no tienes pedidos", "No orders yet") : E2("Nada por aquí", "Nothing here"),
+  if (!d.filas.length) B.push({ type: "empty", ic: "bag", t: f === "todo" ? E2("Todavía no tienes pedidos", "No orders yet") : E2("Nada por aquí", "Nothing here"),
     s: E2("Pide a los negocios de tu ciudad y aquí ves cada pedido con su recibo.", "Order from businesses in your city and every order shows here with its receipt."), cta: E2("Pedir comida", "Order food"), onCta: () => router.push("/negocios") });
   // Por mes; los que van en curso, arriba.
   const grupos = new Map<string, MiPedido[]>();

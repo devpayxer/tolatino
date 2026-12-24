@@ -2,8 +2,7 @@ import "server-only";
 import { cfgSql } from "./config";
 import type { PoolClient } from "pg";
 import { cifrar, descifrar } from "./cifrado";
-import { qAcceso, txAcceso } from "./acceso-db";
-import { db } from "./db";
+import { qAcceso } from "./acceso-db";
 import { soloLectura } from "./vista-equipo";
 
 /* Los datos de un niño en una inscripción (Fase 4 · 4eb · fase4-edu-ninos-deporte.md §3, Preguntas #6). ÚNICO lugar que los toca
@@ -13,8 +12,8 @@ import { soloLectura } from "./vista-equipo";
      recogerlo (eso se entrega en persona). El servidor rechaza una nota que parezca una fecha de nacimiento o un número de seguro
      social, y la hoja dice «No escribas datos médicos aquí».
    - Quién lo ve: el papá o la mamá que inscribió y el panel de ese negocio. Nunca en avisos, búsqueda, analítica ni El Compa.
-   - Se borra a los ninos_purga_dias de su final: cuál es el final de cada una, abajo (barrido: purgarNinos). */
-export type DatosNino = { nombre: string; edad: number | null; grado: string | null; escuela: string | null; nota: string | null; rango?: string | null; resp?: { q: { es: string; en: string }; a: string }[] | null }; // rango y resp: la edad por tramo y las respuestas a las preguntas del servicio, de una cita (Ni-1)
+   - Se borra a los 30 días de que la inscripción termina, se cancela o vence (barrido: purgarNinos). */
+export type DatosNino = { nombre: string; edad: number | null; grado: string | null; escuela: string | null; nota: string | null };
 export { GRADOS } from "./ninos-comun";
 import { GRADOS } from "./ninos-comun";
 type R<T> = { ok: true; v: T } | { ok: false; es: string; en: string };
@@ -47,167 +46,40 @@ export async function guardarNino(c: PoolClient, operacion: string, p: unknown):
   return { ok: true, v: true };
 }
 
-/* Ni-1 (24 dic) · La cita para un niño guarda lo mismo que una inscripción, en el mismo sitio y con el mismo plazo: nombre de pila, la edad por tramo y la nota, cifrados. La operación
-   no lleva ninguno de los tres. Se limpia ANTES de retener la tarjeta (limpiarNinoCita) y se guarda en la transacción que crea la cita. */
-export const RANGOS_NINO = ["1–3", "4–7", "8–12", "13–17"];
-export function limpiarNinoCita(p: { nombre: unknown; rango: unknown; nota: unknown }): R<DatosNino> {
-  const nombre = limpio(p.nombre, 40), nota = limpio(p.nota, 280) || null, rango = RANGOS_NINO.includes(String(p.rango)) ? String(p.rango) : null;
-  if (!/^[\p{L}][\p{L}' -]{0,29}$/u.test(nombre)) return no("Escribe solo el nombre de pila del niño.", "Write only the child's first name.");
-  if (!rango) return no("Elige la edad.", "Choose the age.");
-  if (nota && (FECHA.test(nota) || NUM9.test(nota))) return no("No escribas fechas de nacimiento ni números de seguro social: no hacen falta.", "Do not write birth dates or social security numbers: they are not needed.");
-  const v: DatosNino = { nombre, edad: null, grado: null, escuela: null, nota, rango };
-  return Buffer.byteLength(JSON.stringify(v)) > MAX_NINO ? no("La nota es muy larga.", "The note is too long.") : { ok: true, v };
-}
-const MAX_NINO = 1300; // sin las respuestas, que ya traen su tope (catalogo-sub, 8000); op_private.note_enc admite 9800 bytes, ya cifrado (1205)
-export async function guardarNinoCita(c: PoolClient, operacion: string, v: DatosNino) {
-  await c.query(`insert into op_private (operation_id, reason, note_enc) values ($1::bigint, 'nino', $2)`, [operacion, cifrar(JSON.stringify(v))]);
-}
-
-/* Leer: solo quien inscribió o un miembro activo del negocio de esa inscripción (lo comprueba la consulta, no quien llama).
-   Ni-1 · Quién miró: el negocio y el equipo de To'Latino dicen QUIÉN es la persona que mira, y la vista queda en la auditoría aquí mismo, antes de devolver nada: si no se pudo
-   anotar, no se enseña. Un solo sitio para todos (guardián datosDeMenores). Lo de su propia familia no se anota. Se ve en Sistema › Quién vio datos de un menor. */
-export async function leerNino(operacion: string, quien: { usuario: string } | { negocio: string; actor: string } | { cola: string; equipo: string; motivo: string }): Promise<DatosNino | null> {
+/* Leer: solo quien inscribió o un miembro activo del negocio de esa inscripción (lo comprueba la consulta, no quien llama). */
+export async function leerNino(operacion: string, quien: { usuario: string } | { negocio: string } | { cola: string; equipo: string }): Promise<DatosNino | null> {
   // { cola }: To'Latino desde un caso abierto de «Cuidado de niños» de esa misma inscripción (lo comprueba la consulta), por la persona del equipo que lo abre.
   const por = "usuario" in quien ? `o.user_id = $2::uuid` : "negocio" in quien ? `o.business_id = $2`
     : `exists (select 1 from queue_items q join help_requests h on h.id = entero_o_nulo(q.subject_id) where q.id = $2::bigint and q.queue = 'cuidado' and q.status = 'open' and h.operation_id = o.id)`;
   // E5 (BM) · Y la base lo vuelve a exigir (RLS de op_private): la persona, el negocio o el equipo, declarados.
-  const r = (await qAcceso<{ enc: Buffer | null; num: string; kind: string; ciudad: string }>("usuario" in quien ? { usuario: quien.usuario } : "negocio" in quien ? { negocio: quien.negocio } : { equipo: quien.equipo },
-    `select p.note_enc as enc, o.number as num, o.kind, o.city_id as ciudad from operations o left join op_private p on p.operation_id = o.id and p.reason = 'nino' where o.id = $1::bigint and ${por}`,
+  const r = (await qAcceso<{ enc: Buffer | null }>("usuario" in quien ? { usuario: quien.usuario } : "negocio" in quien ? { negocio: quien.negocio } : { equipo: quien.equipo },
+    `select p.note_enc as enc from op_private p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and p.reason = 'nino' and ${por}`,
     [operacion, "usuario" in quien ? quien.usuario : "negocio" in quien ? quien.negocio : quien.cola])).rows[0];
   // 9n-23 · En la vista del equipo (solo lectura) no se abre: el Super Admin no muestra los datos del niño (solo desde un caso abierto de Cuidado).
   const t = r && !soloLectura() ? descifrar(r.enc) : null;
-  if (r && !soloLectura() && !("usuario" in quien) && (t || "cola" in quien)) await anotarVista(r, quien, !!t);
   if (!t) return null;
   try { return JSON.parse(t) as DatosNino; } catch { return null; }
 }
 
-async function anotarVista(o: { num: string; kind: string; ciudad: string }, quien: { negocio: string; actor: string } | { cola: string; equipo: string; motivo: string }, vio: boolean) {
-  await db().query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ($1, $2, $3, $4, $5, $6, null, $7::jsonb, $8)`,
-    "cola" in quien ? ["staff", quien.equipo, "nino.ver", "case", quien.cola, o.ciudad, JSON.stringify({ datos: vio ? "vistos" : "ya borrados" }), quien.motivo]
-      : ["user", quien.actor, o.kind === "appointment" ? "cita.ver_nino" : "insc.ver_nino", "operation", o.num, o.ciudad, null, null]);
-}
-/* Ni-1 · Borrar ya: quien inscribió o pidió la cita borra lo de su niño cuando terminó, venció o no se dio. Con un caso de Cuidado abierto espera: puede hacer falta. */
-export async function borrarNinoYa(usuario: string, numero: string): Promise<R<true>> {
-  if (!/^[CI]-\d{1,10}$/.test(numero)) return no("Eso no existe.", "That does not exist.");
-  return txAcceso({ usuario }, async (c) => {
-    const o = (await c.query<{ id: string; status: string; caso: boolean }>(
-      `select o.id::text, o.status, exists (select 1 from queue_items q join help_requests h on h.id = entero_o_nulo(q.subject_id) where q.queue = 'cuidado' and q.status = 'open' and h.operation_id = o.id) as caso
-         from operations o where o.number = $1 and o.user_id = $2::uuid and o.kind in ('enrollment', 'appointment') for update of o`, [numero, usuario])).rows[0];
-    if (!o) return no("Eso no existe.", "That does not exist.");
-    if (!["done", "cancelled", "expired", "declined"].includes(o.status)) return no("Todavía está en curso: el lugar los necesita. Se borran cuando termine.", "It is still active: the place needs them. They can be deleted once it ends.");
-    if (o.caso) return no("Hay un caso de Cuidado de niños abierto: los datos se borran cuando se cierre.", "There is an open Child care case: the data is deleted once it is closed.");
-    await c.query(`update op_private p set note_enc = null, purge_at = now() where p.operation_id = $1::bigint and p.reason = 'nino' and p.note_enc is not null`, [o.id]);
-    await c.query(`update operations set details = details - 'nombre' - 'edad', customer_note = null, customer_answers = null where id = $1::bigint and ${CITA_EN_CLARO}`, [o.id]);
-    return { ok: true, v: true };
-  });
-}
-
-/* 4ie · La nota de Iglesias (op_private motivo 'fe') y, Seguridad · S-36, la de «Para otra persona» en Cursos y Deporte (motivo 'otro'): cifrada, solo para ese negocio
-   y la persona que la escribió, nunca en avisos ni en el archivo del negocio; se borra con el mismo plazo que los datos de los niños. */
-export async function guardarNotaFe(c: PoolClient, operacion: string, nota: string, motivo: "fe" | "otro" = "fe") {
-  const t = limpio(nota, 300);
+/* 4ie · La nota de consejería, capellanía u oración de Iglesias (op_private motivo 'fe'): cifrada, solo para la oficina de ese negocio
+   (y la persona que la escribió), nunca en avisos; se borra a los 30 días con los datos de los niños. */
+export async function guardarNotaFe(c: PoolClient, operacion: string, nota: string) {
+  const t = limpio(nota, 200);
   if (!t) return;
-  await c.query(`insert into op_private (operation_id, reason, note_enc) values ($1::bigint, $3, $2) on conflict (operation_id) do nothing`, [operacion, cifrar(t), motivo]);
+  await c.query(`insert into op_private (operation_id, reason, note_enc) values ($1::bigint, 'fe', $2) on conflict (operation_id) do nothing`, [operacion, cifrar(t)]);
 }
 export async function leerNotaFe(operacion: string, negocio: string): Promise<string | null> {
   const r = (await qAcceso<{ enc: Buffer | null }>({ negocio },
-    `select p.note_enc as enc from op_private p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and p.reason in ('fe', 'otro') and o.business_id = $2 and o.kind = 'enrollment'`, [operacion, negocio])).rows[0];
-  return r && !soloLectura() ? descifrar(r.enc) : null; // 9n-23 · no se abre en la vista del equipo
+    `select p.note_enc as enc from op_private p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and p.reason = 'fe' and o.business_id = $2 and o.kind = 'enrollment'`, [operacion, negocio])).rows[0];
+  return r && !soloLectura() ? descifrar(r.enc) : null; // 9n-23 · la nota de consejería no se abre en la vista del equipo
 }
 
-/* ── El barrido ──
-   Seguridad · S-36 · Lo privado de una inscripción (el niño, la nota de Iglesias, la de otra persona) se borra a los ninos_purga_dias de su FINAL:
-   1. La salida: terminó, se canceló (o la baja de una mensualidad o semana quedó hecha), venció o no se dio.
-   2. La que nadie cierra: su grupo se canceló, o su negocio cerró para siempre, contado desde ese día. El suspendido puede volver: no cuenta.
-   3. Iglesias, que tampoco se cierra: la solicitud de una fecha, desde ese día; y la NOTA de una ayuda por mes o semana, desde que se confirmó (o empezó, si es después). Los datos
-      de un niño que va cada mes o semana se quedan. El día sale de scheduled_at (se escribe con la fecha pedida): nada de convertir el texto de details.
-   La fecha del grupo NO es un final: una mensualidad o una semana puede seguir después, y los datos de quien puede seguir inscrito no se borran. Por eso tampoco cuenta el grupo que
-   el barrido de inscripciones pone en «terminado» por su fecha (vencerInsc); si lo termina el negocio, marcarGrupo cierra cada inscripción y vale el punto 1. */
-const TANDA = 200;
-let ultimasVivas = 0;
+/* El barrido: a los 30 días de que la inscripción terminó, se canceló, venció o no se dio, los datos del niño se borran. */
 export async function purgarNinos(): Promise<number> {
-  // Si cifrar lo de antes falla, lo que ya cumplió su plazo se borra igual; el fallo sale al final, para que el barrido lo cuente.
-  let n = 0, fallo: { e: unknown } | null = null;
-  try { n = await cifrarNotasViejas(); } catch (e) { fallo = { e }; }
-  n += await borrarCumplidas();
-  if (fallo) throw fallo.e;
-  return n;
-}
-async function borrarCumplidas(): Promise<number> {
-  const DIAS = `make_interval(days => ${cfgSql("ninos_purga_dias")})`;
-  let n = 0;
-  n += (await qAcceso({ sistema: "barrido-ninos" },
-    `with z as (select p.operation_id from op_private p join operations o on o.id = p.operation_id
-        where p.reason in ('nino', 'fe', 'otro') and p.note_enc is not null and o.status in ('done', 'cancelled', 'expired', 'declined') and coalesce(o.done_at, o.cancelled_at, o.updated_at) < now() - ${DIAS}
-        order by p.operation_id limit ${TANDA} for update of p skip locked)
-     update op_private p set note_enc = null, purge_at = now() from z where p.operation_id = z.operation_id and p.reason in ('nino', 'fe', 'otro')`)).rowCount ?? 0;
-  // Las que nadie cierra: una vez por hora y por proceso (su final se cuenta en días).
-  if (Date.now() - ultimasVivas < 3600_000) return n;
-  ultimasVivas = Date.now();
-  n += (await qAcceso({ sistema: "barrido-ninos" },
-    `with z as (select p.operation_id from op_private p join operations o on o.id = p.operation_id join businesses b on b.id = o.business_id
-         left join class_groups g on g.id = entero_o_nulo(o.details->>'group_id')
-        where p.note_enc is not null and p.reason in ('nino', 'fe', 'otro') and o.kind = 'enrollment' and o.status = 'confirmed'
-          and ((g.status = 'cancelled' and g.updated_at < now() - ${DIAS}) or (b.status = 'closed' and b.status_at < now() - ${DIAS})
-            or (o.details->>'rubro' = 'fe' and ((o.details->>'fecha' = 'true' and o.details->>'k' is distinct from 'mes' and o.details->>'k' is distinct from 'semana') or (p.reason = 'fe' and o.details->>'k' in ('mes', 'semana')))
-                and greatest(o.scheduled_at, o.confirmed_at) < now() - ${DIAS}))
-        order by p.operation_id limit ${TANDA} for update of p skip locked)
-     update op_private p set note_enc = null, purge_at = now() from z where p.operation_id = z.operation_id and p.reason in ('nino', 'fe', 'otro')`)).rowCount ?? 0;
-  // Ni-1 · La cita de un niño que nadie cerró: a esos días, más los CITA_SIN_CERRAR_DIAS que se espera el cierre, de su hora.
-  n += (await qAcceso({ sistema: "barrido-ninos" },
-    `with z as (select p.operation_id from op_private p join operations o on o.id = p.operation_id
-        where p.note_enc is not null and p.reason = 'nino' and o.kind = 'appointment' and o.status in ('pending', 'change_proposed', 'confirmed')
-          and coalesce(o.scheduled_at, o.sent_at) < now() - ${DIAS} - make_interval(days => ${CITA_SIN_CERRAR_DIAS})
-        order by p.operation_id limit ${TANDA} for update of p skip locked)
-     update op_private p set note_enc = null, purge_at = now() from z where p.operation_id = z.operation_id and p.reason = 'nino'`)).rowCount ?? 0;
-  return n;
-}
-const CITA_SIN_CERRAR_DIAS = 30;
-/* Ni-1 · Las citas de un niño de antes llevaban su nombre, su edad y la nota en la operación: pasan a su sitio cifrado, por tandas, igual que cifrarNotasViejas (abajo). La que ya
-   cumplió su plazo se vacía sin copiarla. Salud y Profesionales no usan 'kid'. */
-export const CITA_EN_CLARO = `kind = 'appointment' and details->>'para' = 'kid' and (details->>'nombre' is not null or details->>'edad' is not null or customer_answers is not null)`;
-export async function cifrarCitasDeNinos(): Promise<number> {
-  const DIAS = `make_interval(days => ${cfgSql("ninos_purga_dias")})`;
-  return txAcceso({ sistema: "barrido-ninos" }, async (c) => {
-    const L = (await c.query<{ id: string; nombre: string | null; edad: string | null; nota: string | null; resp: DatosNino["resp"]; tarde: boolean }>(
-      `select id::text, details->>'nombre' as nombre, details->>'edad' as edad, customer_note as nota, customer_answers as resp,
-              status in ('done', 'cancelled', 'expired', 'declined') and coalesce(done_at, cancelled_at, updated_at) < now() - ${DIAS} as tarde
-         from operations where kind = 'appointment' and ${CITA_EN_CLARO} order by operations.id limit ${TANDA} for update skip locked`)).rows;
-    for (const x of L) {
-      if (x.tarde) continue;
-      const v: DatosNino = { nombre: limpio(x.nombre, 40), edad: null, grado: null, escuela: null, nota: limpio(x.nota, 280) || null, rango: x.edad };
-      if (Buffer.byteLength(JSON.stringify(v)) > MAX_NINO) v.nota = v.nota!.slice(0, 200);
-      v.resp = x.resp;
-      await guardarNinoCita(c, x.id, v);
-    }
-    if (L.length) await c.query(`update operations set customer_note = null, customer_answers = null, details = details - 'nombre' - 'edad' where kind = 'appointment' and id = any($1::bigint[])`, [L.map((x) => x.id)]);
-    return L.length;
-  });
-}
-/* Las notas que se guardaron antes de esta regla (operations.customer_note de Iglesias y de «Para otra persona»): se cifran a su sitio y salen de la operación, por tandas, cada una
-   en una sola transacción. Lo hace el barrido porque la llave es de la app. Repetible: lo ya pasado no vuelve a salir (índice operations_insc_por_cifrar_idx, 0820, con esta
-   misma condición). La que ya cumplió su plazo se vacía sin copiarla. updated_at no se toca: de él cuelga el plazo de las vencidas. */
-export const POR_CIFRAR = `kind = 'enrollment' and ((customer_note is not null and (details->>'rubro' = 'fe' or details->>'for' = 'otro')) or (details->>'rubro' = 'fe' and coalesce(details->>'neutro', '') <> 'true'))`;
-async function cifrarNotasViejas(): Promise<number> {
-  const DIAS = `make_interval(days => ${cfgSql("ninos_purga_dias")})`;
-  return txAcceso({ sistema: "barrido-ninos" }, async (c) => {
-    const L = (await c.query<{ id: string; nota: string | null; fe: boolean; tarde: boolean }>(
-      `select id::text, customer_note as nota, coalesce(details->>'rubro' = 'fe', false) as fe,
-              status in ('done', 'cancelled', 'expired', 'declined') and coalesce(done_at, cancelled_at, updated_at) < now() - ${DIAS} as tarde
-         from operations where operations.kind = 'enrollment' and ${POR_CIFRAR} order by operations.id limit ${TANDA} for update skip locked`)).rows;
-    for (const x of L) if (x.nota && !x.tarde) await guardarNotaFe(c, x.id, x.nota, x.fe ? "fe" : "otro");
-    if (L.length) await c.query(`update operations set customer_note = null, details = case when details->>'rubro' = 'fe' then details || '{"neutro": true}'::jsonb else details end where id = any($1::bigint[])`, [L.map((x) => x.id)]);
-    return L.length;
-  });
-}
-
-/* Ni-1 · Lo privado que la persona escribió en sus inscripciones y citas (los datos de su niño, la nota de otra persona o de su iglesia), abierto para su propio archivo (lib/datos/exportar.ts). */
-export async function privadoDe(usuario: string): Promise<Record<string, unknown>[]> {
-  const L = (await qAcceso<{ operacion: string; reason: string; enc: Buffer }>({ usuario },
-    `select o.number as operacion, p.reason, p.note_enc as enc from op_private p join operations o on o.id = p.operation_id
-      where o.user_id = $1::uuid and o.kind in ('enrollment', 'appointment') and p.reason in ('nino', 'fe', 'otro') and p.note_enc is not null order by o.id`, [usuario])).rows;
-  return L.map((f) => {
-    const t = descifrar(f.enc), n = f.reason === "nino" && t ? JSON.parse(t) as DatosNino : null;
-    return { operacion: f.operacion, de: n ? "nino" : "nota", nombre: n?.nombre ?? null, edad: n?.edad ?? n?.rango ?? null, grado: n?.grado ?? null, escuela: n?.escuela ?? null, nota: n ? n.nota : t, respuestas: n?.resp ?? null };
-  });
+  const r = await qAcceso({ sistema: "barrido-ninos" },
+    `update op_private p set note_enc = null, purge_at = now() from operations o
+      where o.id = p.operation_id and p.reason in ('nino', 'fe') and p.note_enc is not null
+        and o.status in ('done', 'cancelled', 'expired', 'declined')
+        and coalesce(o.done_at, o.cancelled_at, o.updated_at) < now() - make_interval(days => ${cfgSql("ninos_purga_dias")})`);
+  return r.rowCount ?? 0;
 }

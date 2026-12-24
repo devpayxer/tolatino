@@ -10,8 +10,7 @@ Cada servicio dice **cómo lo cobras**, y la ficha lo muestra tal cual:
   según tus ingresos») y una línea **IMPORTANTE** (por ejemplo, «Dolor de pecho… llama al 911»).
 - **Profesionales:** Consulta (gratis o con precio; **«se descuenta si lo contrata»**) · **Honorario fijo** (+ la **tarifa
   del gobierno** aparte: la página dice el **total**, p. ej. $350 + $465 = $815; o «por mes») · **Por hora** (con las horas
-  estimadas, «8–15») · **Porcentaje** (1 a 50 %, y de qué: del cheque, de la fianza, por carga o de lo que gane; solo
-  un abogado que cobra de lo que ganes dice «solo si ganas») ·
+  estimadas, «8–15») · **% solo si ganas** (1 a 50 %; si no gana, $0; de lo que gane, del cheque, de la fianza o por carga) ·
   Sin cita · **Se cotiza** (el total por escrito en la consulta). Cualquiera puede ser **también por video o teléfono**, y
   puedes decir **lo que no incluye**.
 - Como en todos los servicios: nombre (ES/EN), descripción, categoría, duración, quién lo hace, foto, opciones y si se ve.
@@ -37,8 +36,8 @@ Each service says **how you charge for it**, and the page shows it as is:
   insurance $0; without insurance, the visit price) · Fixed price. You can mark **"Sliding scale"** (it shows "From $X · sliding scale") and an
   **IMPORTANT** line (for example, "Chest pain… call 911").
 - **Professionals:** Consultation (free or priced; **"credited if they hire you"**) · **Flat fee** (+ the **government fee** separately: the page
-  states the **total**, e.g. $350 + $465 = $815; or "per month") · **Hourly** (with estimated hours, "8–15") · **Percentage** (1 to 50 %, and of what: the check, the bond, per load, or
-  what is won; only a lawyer paid from what you win shows "only if you win") · Walk-in · **Quoted** (the total in writing at the consultation).
+  states the **total**, e.g. $350 + $465 = $815; or "per month") · **Hourly** (with estimated hours, "8–15") · **% only if you win** (1 to 50 %; if
+  they do not win, $0; of what they win, of the check, of the bond or per load) · Walk-in · **Quoted** (the total in writing at the consultation).
   Any of them can be **also by video or phone**, and you can state **what it does not include**.
 - As with all services: name (ES/EN), description, category, duration, who does it, photo, options and whether it shows.
 

@@ -39,7 +39,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const alcPuede = { pausar: s.puede("neg", "editar"), revocar: s.puede("colas", "aprobar") && colasVisibles(s).includes("lic") };
   // E-3 · Auto: «24 horas» y la zona en la ficha 360 (admin-negocio-auto.ts).
   const auto = n.cat_id === "NEG-AUTO" ? await (await import("@/lib/admin-negocio-auto")).autoFicha360(n.id) : null;
-  // P-3 · Puestos de un mercado de agricultores (para ocultar con motivo); solo en la pestaña Vende.
-  const puestos = n.cat_id === "NEG-MERC" && tab === "vende" ? await (await import("@/lib/puestos")).puestosAdmin(s.id, n.id) : null;
-  return <N360 puestos={puestos && puestos.length ? puestos : null} auto={auto} n={n} tab={tab} din={din} oper={oper} operK={operK} evts={evts} sop={sop} cpa={cpa} cambios={cambios} cats={cats} dups={dups} alc={alc} alcPuede={alcPuede} />;
+  return <N360 auto={auto} n={n} tab={tab} din={din} oper={oper} operK={operK} evts={evts} sop={sop} cpa={cpa} cambios={cambios} cats={cats} dups={dups} alc={alc} alcPuede={alcPuede} />;
 }

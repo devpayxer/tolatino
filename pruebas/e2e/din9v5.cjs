@@ -157,7 +157,7 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
     for (const C of [C1, C2, C3]) {
       const m = await (await telefono(b)).newPage(); m.on('pageerror', (e) => err.push(e.message));
       await entrarComo(m, C.tel); await m.goto(B + `/cita/${C.num}`);
-      const r = await accion(m, 'citaAccion', [C.num, 'cancelar', null, C === C3 ? 1500 : 0]); // lo que la pantalla dijo que costaba (S-62)
+      const r = await accion(m, 'citaAccion', [C.num, 'cancelar']);
       ok(r.j?.ok === true && !r.j?.soltada && sql(`select status || '|' || cancelled_by from operations where number = '${C.num}'`) === 'cancelled|user', `${C.num}: el cliente canceló (${JSON.stringify(r.j)})`);
       await m.goto(B + `/cita/${C.num}`); await m.getByText('CANCELADA').first().waitFor();
       vistas[C.num] = { m, t: await texto(m) };

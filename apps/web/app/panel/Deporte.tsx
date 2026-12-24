@@ -10,7 +10,6 @@ import { contratoTexto, resumenDep, tituloDep, usdD, type HerrDep } from "@/lib/
 import { fechaCorta, sumarDiasI } from "@/lib/inscripciones-comun";
 import { deporteGuardar } from "./acciones-deporte";
 import type { Ctx, Sec } from "./Panel";
-import { esperaCobro } from "./cobro-espera";
 
 const lock = (t: string, s: string): Fila => ({ icon: "lock", ibg: "rgba(11,14,18,.06)", ifg: "var(--tl-ink)", t, s, compact: true });
 
@@ -38,7 +37,7 @@ export function herramientaDeporteBloques(c: Ctx): Sec {
     n: h.mes.cents, fmt: usdD, sig: (n, d) => d < 0 ? Math.max(500, n - 100) : Math.min(30000, n + 100), save: (n) => save({ mes: n }) }));
   else out.push(falta(E2("la membresía (por mes)", "the membership (monthly)")));
   out.push(pasoSrv({ t: E2("Cuota de inscripción", "Signup fee"), s: h.inscripcion ? E2("Se cobra una vez al entrar.", "Charged once when joining.") : E2("Sin cuota de inscripción", "No signup fee"),
-    n: h.inscripcion ?? 0, fmt: (n) => n ? usdD(n) : E2("Sin cuota", "None"), sig: (n, d) => d < 0 ? Math.max(0, n - 500) : Math.min(20000, n + 500), save: (n) => save({ inscripcion: n }) }));
+    n: h.inscripcion, fmt: (n) => n ? usdD(n) : E2("Sin cuota", "None"), sig: (n, d) => d < 0 ? Math.max(0, n - 500) : Math.min(20000, n + 500), save: (n) => save({ inscripcion: n }) }));
   if (h.dia) out.push(pasoSrv({ t: gym ? E2("Pase de un día", "Day pass") : E2("Clase suelta", "Drop-in class"), s: gym ? E2("Sin membresía.", "No membership.") : E2("Para quien paga solo el día que va.", "For those who pay only the day they go."),
     n: h.dia.cents, fmt: usdD, sig: (n, d) => d < 0 ? Math.max(100, n - 100) : Math.min(5000, n + 100), save: (n) => save({ dia: n }) }));
   const R: Fila[] = [];
@@ -62,7 +61,7 @@ function ligaBloques(c: Ctx, h: HerrDep, save: (p: Parameters<typeof deporteGuar
       s: `${t.sem ? E2(`${t.sem} semanas. `, `${t.sem} weeks. `) : ""}${E2("Lo que se paga por toda la temporada, sin cargos por partido.", "What is paid for the whole season, no per-game charges.")}`,
       n: t.cents, fmt: usdD, sig: (n, d) => d < 0 ? Math.max(1000, n - 1000) : Math.min(200000, n + 1000), save: (n) => save({ cuota: n }) }));
     out.push(pasoSrv({ t: E2("Depósito que aparta el lugar", "Deposit that holds the spot"), s: t.dep ? E2("Se retiene al inscribirse y se descuenta. Si la liga no abre, se devuelve.", "Held at signup and taken off. If the league does not open, it is refunded.") : E2("Sin depósito: se paga todo antes del primer partido.", "No deposit: everything is paid before the first game."),
-      n: t.dep, fmt: (n) => n ? usdD(n) : E2("Sin depósito", "None"), sig: (n, d) => d < 0 ? Math.max(0, n - 1000) : Math.min(t.cents - 100, n + 1000), save: (n) => save({ deposito: n }) }), ...esperaCobro(c, t.dep, true));
+      n: t.dep, fmt: (n) => n ? usdD(n) : E2("Sin depósito", "None"), sig: (n, d) => d < 0 ? Math.max(0, n - 1000) : Math.min(t.cents - 100, n + 1000), save: (n) => save({ deposito: n }) }));
     if (t.grupo) {
       // «INSCRIPCIÓN HASTA»: las 4 semanas antes de que empiece la temporada (nunca después).
       const D = [21, 14, 7, 3].map((n) => sumarDiasI(t.grupo!.inicio, -n)).filter((d) => d >= h.hoy);

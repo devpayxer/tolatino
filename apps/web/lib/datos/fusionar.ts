@@ -116,7 +116,6 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
   "plan_subscriptions.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, home_id: SUYO } },
   "service_requests.user_id": { columnas: { vehicle_id: SUYO, home_id: SUYO, accepted_business_id: NEGOCIO_PASA, operation_id: SUYO, category_id: NADIE, subcategory_id: NADIE } },
   "waitlist_entries.user_id": { columnas: { business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, group_id: NEGOCIO_PASA, band_id: NEGOCIO_PASA, operation_id: SUYO, offered_by: EQUIPO } },
-  "puesto_apartados.user_id": { columnas: { business_id: NEGOCIO_PASA, puesto_id: { pasa: "apartar no cobra nada: si el puesto lo lleva la cuenta que queda, ve lo apartado por los dos lados y lo cancela" } } },
   "help_requests.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, reply_by: EQUIPO, resolved_by: EQUIPO, replacement_op_id: SUYO, warranty_op_id: SUYO } },
   "job_applications.user_id": { columnas: { job_id: NEGOCIO_PASA, business_id: NEGOCIO_PASA } },
   "reviews.user_id": {

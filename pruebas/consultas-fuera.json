@@ -53,7 +53,6 @@
     "apps/web/lib/evt.ts": 1,
     "apps/web/lib/fe.ts": 1,
     "apps/web/lib/ficha.ts": 2,
-    "apps/web/lib/fiestas-dia.ts": 2,
     "apps/web/lib/fiestas-reservas.ts": 5,
     "apps/web/lib/hoy.ts": 1,
     "apps/web/lib/inmuebles.ts": 1,

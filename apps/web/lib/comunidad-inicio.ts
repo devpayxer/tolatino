@@ -70,7 +70,6 @@ export async function barrioHablando(ciudad: string, viewer: string | null): Pro
          from c join com_posts p on p.id = c.id
          left join lateral (select x.author_user_id, x.body, x.score from com_comments x join users cu on cu.id = x.author_user_id and ${ACTIVO("cu")}
                              where x.post_id = p.id and x.parent_id is null and x.status = 'visible' and ${sinBloqueos("x.author_user_id", "$2::uuid")}
-                               and not exists (select 1 from com_hidden_for h where h.user_id = $2::uuid and h.target_kind = 'comment' and h.target_id = x.id)
                              order by x.score desc, x.id limit 1) t on true
         order by c.t, c.hoy desc, c.score desc, c.publish_at desc, p.id desc limit 3`, [ciudad, viewer]),
     db().query<{ autor: string }>(

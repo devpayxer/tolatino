@@ -7,7 +7,6 @@
 import { ctaPro } from "./pro-cta";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { CuponNegocio, CuponesPanel } from "@/lib/monedas-comun";
-import { diaCorto } from "@/lib/evt-comun";
 import { cupGuardar, cupPaso, cupValidar } from "./acciones-cupones";
 import type { Ctx, Editor } from "./Panel";
 
@@ -42,10 +41,10 @@ export function cupValidarBloques(c: Ctx, primero = true): Bloque[] {
   return out;
 }
 
-/* Hoy: el campo para validar un cupón, si el negocio (Pro) tiene cupones en la Comunidad o si quedan códigos ya canjeados por validar (también en Free). */
+/* Hoy: el campo para validar un cupón, solo con Pro y si el negocio tiene cupones en la Comunidad. */
 export function hoyCupon(c: Ctx): Bloque[] {
   const { d } = c;
-  if (!d.cupones.codigos && !(d.pro && d.cupones.vivos)) return [];
+  if (!d.pro || !d.cupones.vivos) return [];
   if (!(d.partes.includes("all") || d.partes.includes("page") || d.partes.includes("ord"))) return [];
   return cupValidarBloques(c, false);
 }
@@ -53,13 +52,6 @@ export function hoyCupon(c: Ctx): Bloque[] {
 export function cupBloques(c: Ctx): Sec {
   const { E2, d } = c, L = c.cup?.lista, out: (Bloque | null)[] = [];
   if (!d.pro) {
-    // 23 dic · En Free no se crea ni se renueva, pero lo que el vecino ya canjeó se cumple: se valida hasta que venza el último.
-    if (d.cupones.codigos && d.cupones.hasta) {
-      const n = d.cupones.codigos, dia = diaCorto(d.cupones.hasta, c.es);
-      out.push(...cupValidarBloques(c), { type: "note", tone: "info", icon: "ticket", t: n === 1
-        ? E2(`Queda 1 cupón canjeado por validar; vence el ${dia}. Tus cupones ya no salen en la Comunidad mientras estés en Free.`, `1 redeemed coupon is still to be validated; it expires ${dia}. Your coupons no longer show in the Community while you are on Free.`)
-        : E2(`Quedan ${n} cupones canjeados por validar; el último vence el ${dia}. Tus cupones ya no salen en la Comunidad mientras estés en Free.`, `${n} redeemed coupons are still to be validated; the last one expires ${dia}. Your coupons no longer show in the Community while you are on Free.`) });
-    }
     out.push({ type: "lock", t: E2("Ofrece cupones por monedas", "Offer coupons for coins"), s: E2("Los vecinos de la Comunidad los canjean con las monedas que ganan y te muestran su código en el local.", "Community neighbors redeem them with the coins they earn and show you their code in store."), ...ctaPro(c, E2("Ver Pro", "See Pro")) });
     return { blocks: out, ed: null };
   }

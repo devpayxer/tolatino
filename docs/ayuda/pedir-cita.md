@@ -1,7 +1,7 @@
 # Pedir una cita · Booking an appointment
 
 _Pantallas: página del negocio › **Servicios** (por servicio / por barbero), la hoja del servicio, **Booking** (`/n/{negocio}/cita`: Día y hora →
-Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 24 dic 2026. Audiencia: vecino. Tema: citas._
+Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 22 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 - **Servicios:** cada servicio con su tiempo y su precio. Si el local renta sillas, ves el rango («$22–$28») y cuántos
@@ -11,8 +11,7 @@ Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 24 dic 2
   (con sillas rentadas es obligatorio; con empleados puedes dejar **Cualquiera**). Si pide depósito, lo dice ahí.
 - **Día y hora:** 14 días. Solo ves horas en que cabe tu servicio completo, en la agenda real de esa persona (sus citas y
   el tiempo de limpieza entre una y otra). Hoy, desde dentro de 30 minutos. Abre en el primer día con horas libres.
-- **Detalles:** para ti, para otra persona de 18 años o más (tú recibes los avisos) o para un niño, niña o adolescente (hasta 17
-  años: confirmas que eres su mamá, papá o tutor legal y sus datos se guardan cifrados, ver `privacidad-de-datos-de-ninos.md`); una nota para
+- **Detalles:** para ti, para otra persona (tú recibes los avisos) o para un niño o niña (hasta 12 años); una nota para
   el barbero (280 letras, sin teléfonos), hasta 3 fotos de referencia y el recordatorio (24 h y 2 h antes, en Avisos).
 - **Revisa y envía:** el precio, cómo se paga (hoy el depósito; el resto el día de la cita, a quien te atiende) y qué
   pasa con tu depósito en cada caso. **Enviar solicitud** (el negocio confirma) o **Confirmar cita** (confirma al
@@ -68,8 +67,7 @@ final.
   required; with employees you can leave **Any**). If it asks for a deposit, it says so there.
 - **Day and time:** 14 days. You only see times where your whole service fits, in that person's real schedule (their appointments and the
   clean-up time between them). Today, from 30 minutes from now. It opens on the first day with free times.
-- **Details:** for you, for another person 18 or older (you get the notices) or for a child or teen (up to 17: you confirm you
-  are the parent or legal guardian and their data is stored encrypted, see `privacidad-de-datos-de-ninos.md`); a note for the barber (280 characters, no
+- **Details:** for you, for another person (you get the notices) or for a child (up to 12 years old); a note for the barber (280 characters, no
   phone numbers), up to 3 reference photos and the reminder (24 h and 2 h before, in Alerts).
 - **Review and send:** the price, how it is paid (the deposit today; the rest on the day of the appointment, to whoever serves you) and what
   happens to your deposit in each case. **Send request** (the business confirms) or **Confirm booking** (it confirms instantly).

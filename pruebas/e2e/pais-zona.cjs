@@ -63,7 +63,7 @@ const HORA = { hour: 'numeric', minute: '2-digit' };
       ('zz-phx', 'Prueba Phoenix', 'AZ', 'off', st_geogfromtext('POINT(-112.07 33.45)'), 0, '${PHX}');
     select 'pac=' || zona_ciudad('zz-pac'); select 'phx=' || zona_ciudad('zz-phx');
     select 'nada=' || zona_ciudad(null) || '|' || zona_ciudad('no-existe') || '|' || zona_negocio('no-existe') || '|' || zona_persona(null);
-    select 'cinco=' || count(*) filter (where zona_ciudad(id) = '${NY}') || '/' || count(*) from cities where id in ('hzl', 'alw', 'wbr', 'scr', 'rdg') and state = 'PA';
+    select 'cinco=' || count(*) filter (where zona_ciudad(id) = '${NY}') || '/' || count(*) from cities where state = 'PA';
     select 'neg=' || count(*) filter (where zona_negocio(id) is distinct from (select timezone from cities c where c.id = b.city_id)) from (select * from businesses order by id limit 200) b;
     select 'dia=' || fecha_en_ciudad('zz-pac', '2027-01-16T06:00:00Z') || '|' || fecha_en_ciudad('hzl', '2027-01-16T06:00:00Z');
     update users set home_city_id = 'zz-pac' where id = (select id from users where home_city_id is not null order by id limit 1) returning 'per=' || zona_persona(id);

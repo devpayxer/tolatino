@@ -5,7 +5,6 @@ _Pantallas: Panel › Tu página › Novedades (`/panel/{negocio}/pagina/nov`, e
 ## Qué hace
 - **Avisar a tus seguidores:** al publicar una novedad en vivo, encendiendo «Avisar a tus seguidores», les llega a su campana a quienes te guardan y tienen encendido
   «Lo que traen hoy» (las ofertas, «Ofertas»). Una vez por novedad y hasta **2 novedades avisadas al día**. Sin SMS.
-  Si eres consultorio o iglesia, el aviso no dice tu nombre ni el título; si eres de Profesionales, dice tu nombre y no el título. Al abrirlo se ve todo.
 - **«Ver vacante»:** en una novedad o un «Hoy hay», el botón puede llevar a una de tus **vacantes abiertas**. La novedad deja de salir cuando la vacante se cierra.
 - **Elegir de tu galería:** además de subir fotos nuevas, eliges hasta 4 de las fotos de tu página. Se **copian** a la novedad: tu galería no cambia.
 - **Pedidos desde una oferta:** el detalle de una oferta muestra cuántos pedidos entraron **al precio de la oferta** mientras estuvo en vivo, las unidades y lo vendido.
@@ -68,7 +67,6 @@ En **Publicar novedad › Cupón para seguidores** pones un **código** (de 4 a 
 ### What it does
 - **Tell your followers:** when you post a live update with «Tell your followers» on, it reaches the bell of people who saved you and have «What they have today»
   on (deals: «Deals»). Once per update and up to **2 announced updates a day**. No SMS.
-  If you are a doctor's office or a church, the notice does not say your name or the title; for Professionals it says your name, not the title. Opening it shows everything.
 - **«See opening»:** on an update or a «Today we have», the button can lead to one of your **open positions**. The update stops showing when the opening closes.
 - **Pick from your gallery:** besides uploading new photos, you pick up to 4 of your page photos. They are **copied** to the update: your gallery does not change.
 - **Orders from a deal:** a deal's detail shows how many orders came in **at the deal price** while it was live, the units and what was sold.

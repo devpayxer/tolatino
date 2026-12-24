@@ -38,6 +38,6 @@ export async function GET(req: NextRequest) {
     if (u.rowCount) await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('user', $1, 'cobros.activos', 'business', $2, $3, '{"modo":"simulador"}'::jsonb)`, [a.yo.id, a.negocio.id, a.negocio.city_id]);
     return u;
   });
-  if (u.rowCount) await (await import("@/lib/avisos")).avisarNegocio(a.negocio.id, "biz_stripe_on", {}, { href: `/panel/${a.negocio.id}/cobros` });
+  if (u.rowCount) await (await import("@/lib/avisos")).avisarNegocio(a.negocio.id, "biz_stripe_on", {}, { href: `/panel/${a.negocio.id}/vendes/pedidos` });
   return new NextResponse(null, { status: 303, headers: { location: volver } }); // relativa: sirve detrás del proxy
 }

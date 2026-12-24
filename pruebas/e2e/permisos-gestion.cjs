@@ -46,8 +46,10 @@ async function hastaD1(p, tel, sub, nombre) { // como hogar-catalogo.cjs
   await v(p.getByText('Otra', { exact: true })).click(); await v(p.getByPlaceholder('Busca lo que haces')).fill(sub.slice(0, 6)); await v(p.getByText(sub, { exact: true })).click(); await p.waitForTimeout(200);
   await p.getByPlaceholder(/^Ej\.: /).first().fill(nombre); await p.waitForTimeout(700); await seguir();
   await p.locator('[data-screen-label^="ONB-NEG-C1"], [data-screen-label^="ONB-NEG-D1"]').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(300);
-  // El alta pide contestar hasta dónde va y su garantía: nada viene contestado.
-  for (const t of ['10 mi', 'Sin garantía']) { const x = p.locator('[data-screen-label^="ONB-NEG-C1"]').first().getByText(t, { exact: true }); if (await x.count()) await x.first().click(); }
+  for (let i = 0; i < 6 && await p.locator('text=RESPONDE LO QUE FALTA').count(); i++) {
+    const g = p.locator('[data-screen-label^="ONB-NEG-C1"]').first().locator(':scope > div');
+    for (let k = 0, n = await g.count(); k < n; k++) { const o = g.nth(k).locator('div[role=button], span[style*="border-radius: 999px"], div[style*="cursor: pointer"]').first(); if (await o.count()) await o.click().catch(() => {}); await p.waitForTimeout(80); }
+  }
   if (await p.locator('[data-screen-label^="ONB-NEG-C1"]').count()) await seguir();
   await p.locator('[data-screen-label^="ONB-NEG-D1"]').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(600);
 }

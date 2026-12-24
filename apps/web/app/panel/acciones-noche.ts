@@ -92,5 +92,5 @@ export async function nocheMarcar(id: string, numero: string, que: MarcaMesa | "
 }
 export async function nocheCancelarNeg(id: string, numero: string, motivo: string): Promise<Res & { devolucion?: DevCuenta }> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
-  return rDev(await cancelarNocheNegocio(a.negocio.id, String(numero ?? ""), String(motivo ?? ""), a.yo.id, !!(await accesoPanel(id, "pay"))));
+  return rDev(await cancelarNocheNegocio(a.negocio.id, String(numero ?? ""), String(motivo ?? ""), a.yo.id));
 }

@@ -11,7 +11,7 @@ import { ZONA_CASA } from "./zona";
    cuánto acepta de lo que le piden, en cuánto responde (promedio) y cuántas se cancelaron o no se dieron; 30 días: vistas, contactos (toques en
    su ficha), pedidos o citas y la conversión; las vistas de 7 días; lo que tocan en su ficha; si es Free, lo que le queda del mes. Abajo, sus
    operaciones de 90 días por tipo, de a 8 con cursor, cada una a Transacciones. Lee, no escribe; cifras desde la base (índices por negocio). */
-export type FilaOper = { id: string; num: string; k: string; st: EstTx; quien: string; at: string; total: number; noLlego: boolean; mat: number | null; como: import("./pago-local").ComoPago | null };
+export type FilaOper = { id: string; num: string; k: string; st: EstTx; quien: string; at: string; total: number; noLlego: boolean; como: import("./pago-local").ComoPago | null };
 export type Oper360 = {
   k90: { ops: number; acepta: number | null; resp: number | null; canc: number; noLlego: number }; // noLlego: citas en que el negocio no llegó (lo marcó el cliente)
   k30: { vistas: number; contactos: number; ops: number; conv: number | null };
@@ -84,9 +84,8 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
     db().query<FilaOper & { quien: string }>(
       `select o.id::text, o.number as num, o.kind as k, ${EST_TX} as st,
               coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')), ''), 'Cliente') as quien,
-              to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, coalesce(case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end, 0) as total, o.local_paid as como,
-              coalesce(o.status = 'cancelled' and o.cancel_reason = 'no_llego', false) as "noLlego",
-              case when o.kind = 'enrollment' then coalesce(o.deposit_cents, 0) end as mat -- D8 · de una clase, por la app solo pasa la matrícula
+              to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, coalesce(o.total_cents, 0) as total, o.local_paid as como,
+              coalesce(o.status = 'cancelled' and o.cancel_reason = 'no_llego', false) as "noLlego"
          from operations o left join users u on u.id = o.user_id
         where o.business_id = $1 and o.sent_at > now() - interval '90 days' and not (o.kind = 'tickets' and o.pay_mode = 'none')
           and ($2::text[] is null or o.kind = any($2::text[])) and ($3::bigint is null or o.id < $3::bigint)
@@ -99,7 +98,7 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
   const mas = L.rows.length > POR, filas = L.rows.slice(0, POR);
   return {
     k90: { ops: k.ops, acepta: k.acepta, resp: k.resp, canc: k.canc, noLlego: k.noLlego },
-    k30: { vistas: k.vistas, contactos: k.contactos, ops: k.ops30, conv: k.vistas && k.ops30 <= k.vistas ? Math.round((1000 * k.ops30) / k.vistas) / 10 : null }, // las vistas se cuentan de menos: con más pedidos que vistas no hay conversión
+    k30: { vistas: k.vistas, contactos: k.contactos, ops: k.ops30, conv: k.vistas ? Math.round((1000 * k.ops30) / k.vistas) / 10 : null },
     dias: D.rows, toques: T.rows, free: f && f.plan !== "pro" && !(citasSinTope(f.cat) && !f.pedidos) ? { quedan: Math.max(0, f.cap - f.usados), cap: f.cap, soloPedidos: citasSinTope(f.cat) } : null,
     cuenta, filas, siguiente: mas ? filas.at(-1)!.id : null, cx: X, tz: f?.tz ?? ZONA_CASA, plazoCita: P.rows[0]?.h ?? null, plazoMin: await valor("plazo_min_abierto_h"),
   };

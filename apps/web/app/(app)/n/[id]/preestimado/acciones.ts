@@ -1,9 +1,8 @@
 "use server";
-import { ipCliente, mismoOrigen, yo } from "@/lib/cuenta";
+import { mismoOrigen, yo } from "@/lib/cuenta";
 import { pedirPre, type PreIn } from "@/lib/solicitudes";
 import { entradaLugar, zonaLugar, type ResZona } from "@/lib/lugar-auto";
 import { db } from "@/lib/db";
-import { dentroDelTope } from "@/lib/topes";
 
 /* Pedir un pre-estimado con fotos. El servidor revisa todo (servicio, vehículo o casa, zona, fotos suyas). */
 type Bi = { es: string; en: string };
@@ -22,8 +21,5 @@ export async function zonaCarro(negocio: string, lugar: unknown): Promise<ResZon
   const u = await yo();
   if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." }, fuera: false };
   if (typeof negocio !== "string" || !negocio || negocio.length > 64) return { ok: false, msg: { es: "Ese negocio no existe.", en: "That business does not exist." }, fuera: false };
-  // Seguridad · S-36 · Tope por persona y por conexión, antes de mirar la zona.
-  if (!(await dentroDelTope("zona_usuario", u.id, 30, 600)) || !(await dentroDelTope("zona_ip", (await ipCliente()) ?? "sin-ip", 120, 600)))
-    return { ok: false, msg: { es: "Probaste muchos lugares seguidos. Espera unos minutos.", en: "You tried many places in a row. Wait a few minutes." }, fuera: false };
   return zonaLugar(db(), u.id, entradaLugar(lugar), negocio);
 }

@@ -52,10 +52,8 @@ async function hastaDonde(p, casa) {
   await p.getByPlaceholder(/^Ej\.:/).first().fill(`Cocina c1 ${RUN}`); await dormir(600);
   await p.getByText('Seguir', { exact: true }).last().click();
   await p.locator('[data-screen-label^="ONB-NEG-C1"]').first().waitFor({ timeout: 20000 }); await dormir(400);
-  await p.locator('[data-q="how"]').getByText('Para llevar · recoger', { exact: true }).click(); // el paso pide contestar cómo le compran
   await p.getByText('Seguir', { exact: true }).last().click();
   await p.locator('[data-screen-label^="ONB-NEG-D1"]').first().waitFor({ timeout: 20000 });
-  const marca = p.locator('[data-screen-label^="ONB-NEG-D1"] [role=checkbox]').first(); if (await marca.getAttribute('aria-checked') !== 'true') await marca.click(); // nada viene marcado
   await p.locator('button, span, div').filter({ hasText: /^Seguir · / }).last().click();
   await p.locator('[data-screen-label^="ONB-NEG-E1"]').first().waitFor({ timeout: 20000 }); await dormir(500);
   await p.getByText(casa ? 'Cocino en mi casa' : 'Tengo local', { exact: true }).first().click(); await dormir(400);

@@ -41,12 +41,7 @@ const toque = async (pg, t, signo, v) => {
   let f = fv(); ok(/sincontrato/.test(f) && /guarderia/.test(f) && /gratis1/.test(f) && /membresia/.test(f) && /visita/.test(f) && /24h/.test(f), `filtros derivados (24h se conserva): ${f}`);
   ok(tj().eta?.es === 'Sin contrato · cancela cuando quieras' && tj().fee?.es === '$25 al mes · sin cuota de inscripción', `tarjeta: ${tj().eta?.es} | ${tj().fee?.es}`);
   ok(tj('cuerpo-en-balance').eta?.es === 'Contrato de 6 meses · cancelar antes cuesta $50' && !/sincontrato/.test(fv('cuerpo-en-balance')), `con contrato: ${tj('cuerpo-en-balance').eta?.es}`);
-  ok(/^(Inscripción de equipos hasta el \d+ \w+|Quedan \d+ lugares)$/.test(tj(LIGA).eta?.es ?? '') /* 9a: con pocos lugares la tarjeta dice cuántos quedan */ && tj(LIGA).fee?.es === '$450 por equipo', `liga (sin cuenta de cobro, su depósito puesto no se anuncia): ${tj(LIGA).eta?.es} | ${tj(LIGA).fee?.es}`);
-  // 23 dic (IV) · Al activarse su cuenta, la tarjeta se rehace sola en el siguiente barrido y dice el depósito; al perderla, deja de decirlo.
-  sql(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ('${LIGA}', 'acct_sim_${LIGA}', 'enabled', true, true, true) on conflict (business_id) do update set charges_enabled = true`);
-  barrer(); ok(tj(LIGA).fee?.es === '$450 por equipo · depósito $100', `con la cuenta activa: ${tj(LIGA).fee?.es}`);
-  sql(`update stripe_accounts set charges_enabled = false where business_id = '${LIGA}'`); barrer(); ok(tj(LIGA).fee?.es === '$450 por equipo', `sin ella: ${tj(LIGA).fee?.es}`);
-  sql(`delete from stripe_accounts where business_id = '${LIGA}' and simulated`);
+  ok(/^(Inscripción de equipos hasta el \d+ \w+|Quedan \d+ lugares)$/.test(tj(LIGA).eta?.es ?? '') /* 9a: con pocos lugares la tarjeta dice cuántos quedan */ && tj(LIGA).fee?.es === '$450 por equipo · depósito $100', `liga: ${tj(LIGA).eta?.es} | ${tj(LIGA).fee?.es}`);
   ok(/visita/.test(fv('hazleton-bowl')), 'un lugar de visita (sin herramienta) conserva sus filtros');
   // La base no deja «sin contrato» con penalidad.
   let mal = false; try { sql(`update insc_settings set contract_m = 0, cancel_fee_cents = 5000 where business_id = '${NEG}'`); } catch { mal = true; } ok(mal, 'la base no deja «sin contrato» con penalidad (check)');
@@ -86,7 +81,7 @@ const toque = async (pg, t, signo, v) => {
   sql(`insert into business_members (business_id, user_id, kind, display_name, role, status, show_on_page, panel_access, since_year, sort, same_as_business_hours) select '${LIGA}', u.id, 'owner', 'Anthony Guzmán', '{"es":"Prueba","en":"Test"}'::jsonb, 'active', false, '{all}', 2020, 9, true from users u where u.phone = '+15705550411' and not exists (select 1 from business_members m where m.business_id = '${LIGA}' and m.user_id = u.id)`);
   await p.goto(`${B}/panel/${LIGA}/vendes/herramienta`); await p.getByText('Liga e inscripciones', { exact: true }).first().waitFor();
   await toque(p, 'Cuota del equipo · temporada', '+', '$460');
-  ok(await espera(() => tj(LIGA).fee?.es === '$460 por equipo'), `cuota por equipo: ${tj(LIGA).fee?.es}`);
+  ok(await espera(() => tj(LIGA).fee?.es === '$460 por equipo · depósito $100'), `cuota por equipo: ${tj(LIGA).fee?.es}`);
   await toque(p, 'Depósito que aparta el lugar', '−', '$90');
   ok(await espera(() => sql(`select deposit_cents from items where business_id = '${LIGA}' and svc_kind = 'curso'`) === '9000'), 'depósito $90 (en el ítem)');
   // Hasta 4 «−» (los 4 lugares del arranque): cada uno espera a que la fila diga uno menos antes del siguiente. Antes iban con 600 ms fijos entre

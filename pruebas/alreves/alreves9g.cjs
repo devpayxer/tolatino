@@ -33,8 +33,6 @@ const casos = [
   ['analisisPorReplica', DA, 'if (!url) return db();', 'if (!url) throw new Error("sin base de análisis");'],
   ['analisisPorReplica', DA, 'void c.query("set default_transaction_read_only = on");', 'void c;'],
   ['analisisPorReplica', AN, 'dbAnalisis().query<{ n: number; nuevos: number; activos: number }>(', 'db().query<{ n: number; nuevos: number; activos: number }>('],
-  ['analisisPorReplica', RP, '(await db().query<{ id: string; tab: string;', '(await dbAnalisis().query<{ id: string; tab: string;'], // S-36 · a quién le llega
-  ['analisisPorReplica', RD, '(await db().query<{ id: string; email: string | null; lang: string }>(', '(await dbAnalisis().query<{ id: string; email: string | null; lang: string }>('],
   ['analisisPorReplica', RD, 'dbAnalisis().query<{ bruto: number; comision: number; devuelto: number }>(', 'db().query<{ bruto: number; comision: number; devuelto: number }>('],
   ['analisisPorReplica', PG, 'import { idioma } from "@/lib/idioma";', 'import { idioma } from "@/lib/idioma";\nimport { db } from "@/lib/db";'],
   ['analisisPorReplica', CO, '      DATABASE_URL_ANALISIS: ${DATABASE_URL_ANALISIS:-}\n', ''],

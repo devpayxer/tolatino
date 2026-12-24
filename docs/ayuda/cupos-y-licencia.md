@@ -12,7 +12,7 @@ público y **solo ella** hace que la página y el buscador digan «con licencia�
 
 ## Cómo se usa
 1. **Tu página › Licencias › Agregar › «Licencia de cuidado infantil (DHS)»**: el número del certificado. Mientras se revisa, tu página dice
-   «Licencia por verificar». Si al publicar dijiste que está en trámite, dice «Licencia en trámite».
+   «Licencia en trámite».
 2. **Lo que vendes › Cupos y licencia**: cupos por edad (−/+; 0 = lleno, lista de espera), agregar un grupo de edad (bebés, 2 años, 3 años,
    4 y 5 años, 6 a 12 años), precio por semana sin subsidio (−/+ $5), CCIS, horario extendido, comidas, turno de noche, español y las
    edades que atiendes.
@@ -24,10 +24,9 @@ público y **solo ella** hace que la página y el buscador digan «con licencia�
 ## Qué pasa en cada caso
 - **Licencia verificada**: tu página y tu tarjeta dicen «con licencia» y puedes recibir solicitudes de cupo por la app (llegan con las
   inscripciones).
-- **Sin licencia, en revisión o vencida** (guardería o cuidado en casa): la página lo dice («No tiene licencia del estado», «Licencia por
-  verificar», «Licencia en trámite», «Licencia vencida») y **no se piden cupos por la app**: las familias te llaman o te escriben. Tu tarjeta dice «Llama para pedir
+- **Sin licencia, en revisión o vencida** (guardería o cuidado en casa): la página lo dice («No tiene licencia del estado», «Licencia en
+  trámite», «Licencia vencida») y **no se piden cupos por la app**: las familias te llaman o te escriben. Tu tarjeta dice «Llama para pedir
   cupo».
-- **Una temporada o sesión con inscripción** (por ejemplo, un campamento) se crea en Servicios y su grupo con fecha se abre aquí mismo, en **Abrir un grupo**.
 - **To'Latino vence o retira una licencia**: el «con licencia» se quita en ese mismo momento, con el motivo en tu panel.
 - **Se venció con solicitudes pendientes**: no puedes confirmarlas, proponer otro grupo ni ofrecer un cupo de la lista de espera hasta que
   la licencia esté vigente otra vez; sí puedes decir que no hay cupo. Si no contestas, vencen solas y no se cobra nada.
@@ -63,8 +62,8 @@ and the ages it serves. The **DHS child care license** is always visible: To'Lat
 makes the page and the search say «licensed».
 
 ### How to use it
-1. **Your page › Licenses › Add › «Child care license (DHS)»**: the certificate number. While it is being reviewed, your page says «License to
-   be verified». If you said it is in process when you published, it says «License in process».
+1. **Your page › Licenses › Add › «Child care license (DHS)»**: the certificate number. While it is being reviewed, your page says «License in
+   process».
 2. **What you sell › Openings and license**: openings by age (−/+; 0 = full, waitlist), add an age group (babies, 2 years, 3 years, 4 and 5
    years, 6 to 12 years), weekly price without subsidy (−/+ $5), CCIS, extended hours, meals, night shift, Spanish and the ages you serve.
 3. **After school, camps, classes, therapies and family**: your programs in Services (by the week, by the month, by the class or a season with
@@ -75,9 +74,8 @@ makes the page and the search say «licensed».
 ### What happens in each case
 - **License verified**: your page and your card say «licensed» and you can receive spot requests through the app (they are part of
   enrollments).
-- **No license, under review or expired** (daycare or home care): the page says so («No state license», «License to be verified», «License in process»,
-  «License expired») and **spots are not requested through the app**: families call you or write to you. Your card says «Call to ask for a spot».
-- **A season or session with a signup fee** (for example, a camp) is created in Services and its dated group is opened right here, in **Open a group**.
+- **No license, under review or expired** (daycare or home care): the page says so («Has no state license», «License in process», «License
+  expired») and **spots are not requested through the app**: families call you or write to you. Your card says «Call to ask for a spot».
 - **To'Latino expires or withdraws a license**: the «licensed» label is removed at that same moment, with the reason in your dashboard.
 - **It expired with requests pending**: you can't confirm them, propose another group or offer a waitlist spot until the license is current
   again; you can still say there is no room. If you don't reply, they expire on their own and nothing is charged.

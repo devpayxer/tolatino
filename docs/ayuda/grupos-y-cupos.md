@@ -27,9 +27,6 @@ momento en tu página, en tu tarjeta del buscador («$80 al mes · primera clase
   menos un grupo con cupo. Si se llenó, abre otro grupo.»
 - **Los cupos que cuentas son los libres**: el total nunca baja de los ya inscritos (en la app o fuera de ella).
 - **Matrícula igual o mayor que el precio**: no se guarda (la matrícula aparta el cupo; no es el pago completo).
-- **Un grupo por mes o por semana sigue abierto** después de empezar: recibe gente nueva, con su tope de cupos, hasta que lo cierras en
-  Inscripciones. En un servicio por semana puedes elegir **«Solo esa semana»**, y termina a los 7 días. En un campamento siempre es así: cada
-  grupo es una semana con su fecha.
 - **Un grupo que empezó** deja de ser «el próximo» en tu tarjeta (se recalcula solo cada día).
 - **Grupo con inscritos en la app**: no se quita desde aquí; cancelarlo devuelve el dinero a cada uno (llega con las inscripciones).
 - **Cambiar el precio o la matrícula** no cambia lo que ya mandaron los clientes (llega con las inscripciones: la copia del precio).
@@ -44,8 +41,6 @@ momento en tu página, en tu tarjeta del buscador («$80 al mes · primera clase
   enviar y se cobra cuando confirmas). La mensualidad, la clase suelta y la hora se pagan en tu escuela.
 - **¿Quién decide si es «certificado oficial»?** Tú lo dices al crear el curso; si lo da el estado o una junta, pon su nombre. To'Latino lo
   revisa con tus licencias.
-- **Mi clase mensual aparecía como terminada, ¿qué pasó?** La app cerraba esos grupos al día siguiente de empezar. Ya están abiertos otra vez,
-  con sus inscritos. Si alguien se inscribió mientras tanto, entró a tu grupo si había cupo.
 - **¿Por qué mi tarjeta dice «Próximo grupo»?** Es el grupo abierto con cupo que empieza primero.
 
 ## English
@@ -74,8 +69,6 @@ payment plan, first class free).
   "Leave at least one group with seats. If it filled up, open another group."
 - **The seats you count are the open ones**: the total never goes below those already enrolled (in the app or outside it).
 - **Registration fee equal to or greater than the price**: it is not saved (the registration fee holds the seat; it is not the full payment).
-- **A monthly or weekly group stays open** after it starts: it takes new people, up to its seat limit, until you close it in Enrollments. For a
-  weekly service you can pick **"That week only"**, and it ends after 7 days. In a camp it always works that way: each group is one dated week.
 - **A group that has started** stops being "the next one" on your card (it recalculates by itself every day).
 - **A group with people enrolled in the app**: it cannot be removed from here; cancelling it refunds each one (this comes with enrollments).
 - **Changing the price or the registration fee** does not change what customers already sent (this comes with enrollments: the copy of the price).
@@ -90,6 +83,4 @@ payment plan, first class free).
   and charged when you confirm). The monthly fee, the single class and the hour are paid at your school.
 - **Who decides if it is an "official certificate"?** You say it when you create the course; if the state or a board issues it, put its name.
   To'Latino checks it against your licenses.
-- **My monthly class showed as finished, what happened?** The app was closing those groups the day after they started. They are open again, with
-  their people enrolled. Anyone who enrolled in the meantime was added to your group if there was a seat.
 - **Why does my card say "Next group"?** It is the open group with seats that starts first.

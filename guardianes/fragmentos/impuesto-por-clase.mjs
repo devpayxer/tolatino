@@ -77,7 +77,7 @@ export function impuestoPorClase({ readFileSync, readdirSync, existsSync, falla,
   if (!/select coalesce\(l\.tax_pct_exact, l\.tax_pct\)/.test(ultimaFn("tasa_de_linea").replace(/\s+/g, " "))) no(TL, "tasa_de_linea: la de tres decimales y, si la línea es de antes, la de dos");
   if (!/tax_pct = round\(tax_pct_exact, 2\)/.test(tl) || !/tax_pct_exact = round\(tax_pct_exact, 3\)/.test(tl)) no(TL, "las dos tasas de una línea son la misma (la base lo revisa)");
   const MANO = /(?:\btax|\.tax|\bpct)\)?\s*\/\s*100\b|\*\s*0\.06\b/;
-  const CUENTAS = ["pedir", "mercado", "apartados", "apartados-encargo", "alcohol-entrega", "cupon-seguidores", "mayoreo", "mayoreo-comun"].map((x) => `apps/web/lib/${x}.ts`).concat(["MenuCliente", "pagar/Pagar", "mercado/PedidoMercado", "mercado/PedidoMayoreo"].map((x) => `apps/web/app/(app)/n/[id]/${x}.tsx`));
+  const CUENTAS = ["pedir", "mercado", "apartados", "apartados-encargo", "alcohol-entrega", "cupon-seguidores"].map((x) => `apps/web/lib/${x}.ts`).concat(["MenuCliente", "pagar/Pagar", "mercado/PedidoMercado"].map((x) => `apps/web/app/(app)/n/[id]/${x}.tsx`));
   for (const f of codigo) {
     if (!/^(apps|services|scripts|packages)\/.*\.(tsx?|jsx?|mjs|cjs)$/.test(f)) continue;
     const crudo = readFileSync(f, "utf8");

@@ -15,8 +15,6 @@ horario extendido. Toda guardería muestra su licencia del estado; si no la tien
 4. Si no hay cupo para su edad, «Anotarme en la lista de espera»: si se abre uno, te lo guardan 48 horas.
 
 ## Qué pasa en cada caso
-- **Pedir cupo o anotarte en la lista de espera** en una guardería se puede solo mientras su licencia del estado está vigente y verificada. Si no, la página lo dice y puedes llamar o escribir. Lo que ya te confirmaron sigue igual; lo que estaba pendiente no se confirma hasta que la licencia esté vigente.
-- **Una niñera** no recibe solicitudes por la app: se le escribe o se le llama.
 - **«Con licencia»** solo aparece si To'Latino verificó la licencia del DHS; si vence o se retira, desaparece sola.
 - **CCIS:** el estado paga una parte; el lugar te dice lo que te toca. To'Latino no pide ingresos, número de caso ni estatus.
 - **Recogida:** solo las personas autorizadas, con identificación; la lista se entrega en persona.
@@ -43,8 +41,6 @@ Every daycare shows its state license; if it has none, the page says so.
 4. If there is no opening for that age, «Join the waitlist»: if one opens, they hold it for you for 48 hours.
 
 ### What happens in each case
-- **Asking for a spot or joining the waitlist** at a daycare works only while its state license is current and verified. If not, the page says so and you can call or write. What was already confirmed stays as it is; what was pending is not confirmed until the license is current.
-- **A babysitter** does not take requests in the app: you write or call.
 - **«Licensed»** shows only if To'Latino verified the DHS license; if it expires or is withdrawn, it disappears on its own.
 - **CCIS:** the state pays part; the place tells you your share. To'Latino never asks for income, case numbers or status.
 - **Pickup:** only authorized people, with ID; the list is handed over in person.

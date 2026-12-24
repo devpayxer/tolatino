@@ -30,7 +30,7 @@ const disp = (ua: string | null, es: boolean) => {
   const so = /iPhone|iPad/.test(u) ? "iPhone" : /Android/.test(u) ? "Android" : /Mac OS X/.test(u) ? "Mac" : /Windows/.test(u) ? "Windows" : /Linux/.test(u) ? "Linux" : "";
   return { t: so ? `${nav} · ${so}` : nav, tel: /iPhone|Android/.test(u) };
 };
-export function Privacidad({ s, es, yo, llaves = [], agregar = false, voz = null, drive = false }: { s: S; es: boolean; yo: Yo; llaves?: K; agregar?: boolean; voz?: boolean | null; drive?: boolean }) {
+export function Privacidad({ s, es, yo, llaves = [], agregar = false, voz = null }: { s: S; es: boolean; yo: Yo; llaves?: K; agregar?: boolean; voz?: boolean | null }) {
   const [vozOn, setVozOn] = useState<boolean>(voz === true);
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi();
@@ -55,7 +55,6 @@ export function Privacidad({ s, es, yo, llaves = [], agregar = false, voz = null
     { type: "sec", t: E2("Quién te ve", "Who sees you"), fs: "14px", mt: "0" },
     { type: "rows", rows: [
       { ic: "lock", t: E2("Tu teléfono solo lo ve el negocio de tu pedido o tu reservación", "Only the business of your order or booking sees your phone"), s: E2("Y SOLO MIENTRAS DURA · NO SE APAGA", "AND ONLY WHILE IT LASTS · ALWAYS ON") },
-      ...(drive ? [{ ic: "car", t: E2("Si DoorDash hace la entrega, recibe tu nombre, teléfono y dirección para llevarla", "If DoorDash makes the delivery, it receives your name, phone and address to deliver it"), s: E2("SOLO EN ESA ENTREGA", "ONLY FOR THAT DELIVERY") }] : []),
       { ic: "users", t: E2("En tus reseñas sale tu nombre con la inicial del apellido", "Your reviews show your first name and last initial"), s: E2("NUNCA TU TELÉFONO NI TU DIRECCIÓN", "NEVER YOUR PHONE OR ADDRESS") },
     ] },
     { type: "sec", t: E2("Llaves de acceso", "Passkeys"), s: `${llaves.length}`, fs: "14px" },

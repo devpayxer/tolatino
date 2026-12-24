@@ -66,7 +66,7 @@ async function leerPedidoCx(q: Quien, numero: string): Promise<Op | null> {
             o.pay_mode = 'app' as "pagoApp", exists (select 1 from operation_encargos e where e.operation_id = o.id) as encargo,
             case when $3::boolean then o.status = 'cancelled' and o.details ? 'cxEq' else exists (select 1 from order_business_cancellations x where x.operation_id = o.id) end as cx
        from operations o join businesses b on b.id = o.business_id
-      where o.number = $2 and o.kind in ('order', 'market_order') and not o.mayoreo and ($3::boolean or o.business_id = $1) and (cardinality($4::text[]) = 0 or o.city_id = any($4::text[]))`,
+      where o.number = $2 and o.kind in ('order', 'market_order') and ($3::boolean or o.business_id = $1) and (cardinality($4::text[]) = 0 or o.city_id = any($4::text[]))`,
     [q.k === "negocio" ? q.negocio : null, numero, q.k === "equipo", q.k === "equipo" ? q.ciudades : []])).rows[0] ?? null;
 }
 const DRIVE_VIVO: Bi = { es: "Cancela primero DoorDash: todavía tiene este pedido.", en: "Cancel DoorDash first: it still has this order." };
@@ -190,11 +190,6 @@ export async function cancelarAceptadoNegocio(x: { negocio: string; numero: stri
 /* A-1 · El equipo de To'Latino cancela un pedido aceptado (Comida o Mercados). Su puerta: el permiso de dinero (tx:aprobar), la ciudad de su rol, nunca un
    pedido suyo ni de su negocio, y el motivo. interno: el que escribió en DoorDash › «Cancelar» (queda en la auditoría; el cliente lee «Otro motivo»). */
 export async function cancelarAceptadoEquipo(s: Staff, x: { numero: string; motivo: unknown; texto?: unknown; interno?: string }): Promise<ResCxNeg> {
-  // P-3 · Uno al por mayor, por su motor (lib/mayoreo-equipo.ts, con esta misma puerta).
-  if ((await db().query(`select 1 from operations where number = $1 and mayoreo`, [String(x.numero ?? "")])).rowCount) {
-    const MQ = await import("./mayoreo-equipo");
-    return MQ.cancelarMayoreoEquipo(s, { numero: String(x.numero), motivo: x.motivo, texto: x.texto });
-  }
   const p = await puedeEquipo(s, String(x.numero ?? ""));
   if (!p.ok) return p;
   const interno = String(x.interno ?? "").trim(), mo = interno.length >= 3 ? { ok: true as const, m: "otro", t: null } : leerMotivoCxEq(x.motivo, x.texto);

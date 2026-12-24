@@ -485,13 +485,12 @@ export async function avisarSeguidores(negocio: string, id: string, actorId: str
     const L = (await c.query<{ id: string }>(
       `select f.follower_user_id::text as id from follows f join users u on u.id = f.follower_user_id and u.status = 'active'
         where f.target_kind = 'business' and f.target_id = $1 and f.ended_at is null and f.follower_user_id <> $2::uuid and coalesce(u.notif_prefs->>(case when $3::text = 'oferta' then 'of' else 'hoy' end), '') <> 'false'
-          and ($3::text <> 'oferta' or not exists (select 1 from notifications n where n.user_id = f.follower_user_id
-                and (n.tpl in ('sal_oferta', 'del_oferta') and n.created_at > now() - interval '1 day' or n.tpl = 'nov_oferta_seguidores' and n.created_at > now() - interval '1 day')))
+          and ($3::text <> 'oferta' or not exists (select 1 from notifications n where n.user_id = f.follower_user_id and n.tpl = 'nov_oferta_seguidores' and n.created_at > now() - interval '1 day'))
         order by f.follower_user_id limit ${MAX_SEGUIDORES_AVISO}`, [negocio, actorId, p.kind])).rows.map((x) => x.id);
     return { ok: true as const, L, kind: p.kind, title: p.title, name: p.name };
   });
   if (!r.ok) return r;
-  if (r.L.length) await (await import("./avisos")).avisarMuchos(r.L, r.kind === "oferta" ? "nov_oferta_seguidores" : "nov_seguidores", { es: { negocio: r.name, titulo: r.title }, en: { negocio: r.name, titulo: r.title } }, { deNegocio: negocio, href: `/n/${negocio}`, ref: ["post", id], actor: actorId });
+  if (r.L.length) await (await import("./avisos")).avisarMuchos(r.L, r.kind === "oferta" ? "nov_oferta_seguidores" : "nov_seguidores", { es: { negocio: r.name, titulo: r.title }, en: { negocio: r.name, titulo: r.title } }, { href: `/n/${negocio}`, ref: ["post", id], actor: actorId });
   return { ok: true, n: r.L.length };
 }
 

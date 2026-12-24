@@ -225,9 +225,7 @@ const lanza = async (f, hint) => { const c = await db.connect(); try { await c.q
 
     console.log('6 · Cancelar devuelve todo, una vez');
     const c1 = await pedir(U, dia(6)); await PED.cambiarPaso(B, c1.numero, 'aceptar', DU); await Promise.all([1, 2].map(() => PED.cancelarDelCliente(U, c1.numero, 'otra'))); y = await estado(c1.numero); det = await PED.pedidoNegocio(B, c1.numero);
-    ok(y.status === 'cancelled' && y.ref === y.total && y.devs === 1 && y.envio === 400 && det.entrega.to === null && !!det.telCliente, 'quien encargó: envío y propina incluidos; el panel deja de ver la dirección', y);
-    await q(`update operations set cancelled_at = now() - interval '60 days' where number = $1`, [c1.numero]); det = await PED.pedidoNegocio(B, c1.numero);
-    ok(!!det && det.telCliente === null && det.entrega.to === null, 'pasadas las horas de la regla (S-74), tampoco ve el teléfono de quien canceló', !!det?.telCliente);
+    ok(y.status === 'cancelled' && y.ref === y.total && y.devs === 1 && y.envio === 400 && det.entrega.to === null && det.telCliente === null, 'quien encargó: envío y propina incluidos; el panel deja de ver la dirección', y);
     const c2 = await listoHoy(U, 6), as2 = await REP.asignarRepartidor(B, c2, R2.id, DU); await Promise.all([1, 2].map(() => CXN.cancelarAceptadoNegocio({ negocio: B, numero: c2, userId: DU, motivo: 'agotado', texto: '', puedeDrive: true }))); y = await estado(c2);
     ok(as2.ok && y.status === 'cancelled' && y.ref === y.total && y.devs === 1 && (await avisos(c2, 'drv_ord_cx')).length === 1 && (await avisos(c2, 'enc_cx_neg')).length === 1, 'el negocio no puede entregar: lo mismo, y el repartidor se entera', [as2, y]);
 

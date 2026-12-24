@@ -1,9 +1,6 @@
 import "server-only";
 import type { Pool, PoolClient } from "pg";
-import { cfgSql } from "./config";
 import { db } from "./db";
-import { esPolitica, type Plazo } from "./fiestas-politica";
-import { cuentaActiva, depositoVisible } from "./cuenta-activa";
 import { sumarDias, type DiaFiesta, type HerrFiesta } from "./fiestas-comun";
 import { fechaCorta, type Bi } from "./inscripciones-comun";
 
@@ -32,14 +29,10 @@ export async function herramientaFiesta(negocio: string, c: Q = db()): Promise<H
   const b = (await c.query<{ cat: string; zone: number | null; hoy: string }>(
     `select b.category_id as cat, b.service_radius_mi as zone, (now() at time zone ci.timezone)::date::text as hoy from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [negocio])).rows[0];
   if (!b || b.cat !== "NEG-FIESTA") return null;
-  const s = (await c.query<{ dep: number; guests: number | null; per: number; ahead: number }>(
-    `select deposit_cents as dep, guests_max as guests, events_per_day as per, book_ahead_days as ahead from fiesta_settings where business_id = $1`, [negocio])).rows[0];
-  // D5 · La política elegida, lo que rige en su estado y los días de las tres para elegir (todo de la base: 0901).
-  const p = (await c.query<{ pol: string; dias: number; suyo: number; lim: boolean; f: number; n: number; m: number }>(
-    `select z.elegida as pol, z.dias, z.dias_elegida as suyo, z.limitada as lim, ${cfgSql("fiesta_flexible_d")}::int as f, ${cfgSql("fiesta_normal_d")}::int as n, ${cfgSql("fiesta_firme_d")}::int as m from fiesta_plazo($1) z`, [negocio])).rows[0]!;
-  const plazo: Plazo = { politica: esPolitica(p.pol) ? p.pol : "normal", dias: p.dias, diasElegida: p.suyo, limitada: p.lim }, politicas = { flexible: p.f, normal: p.n, firme: p.m };
+  const s = (await c.query<{ dep: number; guests: number | null; per: number; ahead: number; cancel: number }>(
+    `select deposit_cents as dep, guests_max as guests, events_per_day as per, book_ahead_days as ahead, cancel_full_days as cancel from fiesta_settings where business_id = $1`, [negocio])).rows[0];
   const hasta = (await c.query<{ d: string }>(`select ($1::date + ($2::int * 7))::text as d`, [b.hoy, SEMANAS])).rows[0]!.d;
-  return { dep: s?.dep ?? 0, guests: s?.guests ?? null, perDay: s?.per ?? 1, ahead: s?.ahead ?? 180, plazo, politicas, zone: b.zone, hoy: b.hoy,
+  return { dep: s?.dep ?? 0, guests: s?.guests ?? null, perDay: s?.per ?? 1, ahead: s?.ahead ?? 180, cancel: s?.cancel ?? 30, zone: b.zone, hoy: b.hoy,
     dias: await diasOcupados(negocio, b.hoy, hasta, c), cambiado: !!s };
 }
 
@@ -98,7 +91,7 @@ export async function recalcularFiltrosFiesta(c: Q, negocio: string) {
   if ((b.zone ?? 0) > 0) F.add("traslado");
   if (S.some((x) => x.k === "visita")) F.add("visita");
   if (S.some((x) => x.k === "hora")) F.add("hora");
-  if (depositoVisible(s?.dep ?? 0, await cuentaActiva(negocio, c)) > 0) F.add("deposit"); // IV (POR-6) · solo el que de verdad se pide
+  if ((s?.dep ?? 0) > 0) F.add("deposit");
   const fv = [...(b.fv ?? []).filter((x) => !DER.includes(x)), ...F];
   // Sin calendario (ni ajustes ni fechas) o tienda que no aparta fechas: no se sabe, la tarjeta no dice ninguna.
   const soloTienda = fv.includes("walk") && !fv.includes("cita") && !fv.includes("visita");

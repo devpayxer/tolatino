@@ -203,16 +203,15 @@ export function usePuertaLocal(sesion: string, es: boolean, o: { puerta: string;
 }
 
 /* Una puerta que ya no está abierta para esta persona: lo que quedó en su cola se sube (la base lo acepta si se cerró por ella, el panel o
-   el barrido y no venció; revocada = no) y después se borra todo de esa puerta. Sin señal: se intenta la próxima vez (sigue cifrado).
-   "ajena": la hizo otra cuenta en este mismo teléfono; se borra su lista y los escaneos se quedan cifrados hasta que esa persona vuelva a entrar. */
-export async function soltarSesion(s: string): Promise<boolean | "ajena"> {
+   el barrido y no venció; revocada = no) y después se borra todo de esa puerta. Sin señal: se intenta la próxima vez (sigue cifrado). */
+export async function soltarSesion(s: string): Promise<boolean> {
   try {
     for (let vuelta = 0; vuelta < 50; vuelta++) {
       const C = await L.cola(s);
       if (!C.length) break;
       const lote = C.slice(0, 200), r = await post("/api/puerta/escanear", { tipo: "cola", sesion: s, ahora: Date.now(), escaneos: lote });
       if (!r) return false;
-      if (!r.j.ok) { if (r.j.ajena) { await L.soloCola(s); return "ajena"; } if (r.j.cerrada) break; return false; }  // revocada o vencida: lo que quedó ya no cuenta. Otro fallo (la sesión venció, el servidor): se queda para después
+      if (!r.j.ok) break;                                   // revocada, vencida o ajena: lo que quedó ya no cuenta
       const h = ((r.j.hechos as unknown[]) ?? []).length;
       await L.quitarDeCola(lote.slice(0, h).map((x) => x.id));
       if (h < lote.length) return false;
@@ -223,5 +222,5 @@ export async function soltarSesion(s: string): Promise<boolean | "ajena"> {
 }
 /* /puerta (con señal): lo guardado de puertas que ya no están abiertas para esta persona se sube y se borra. */
 export async function limpiarSesiones(abiertas: string[]) {
-  try { for (const x of await L.sesionesGuardadas()) if (!abiertas.includes(x.s)) await soltarSesion(x.s); for (const s of await L.sesionesEnCola()) if (!abiertas.includes(s)) await soltarSesion(s); } catch { /* sin almacenamiento */ }
+  try { for (const x of await L.sesionesGuardadas()) if (!abiertas.includes(x.s)) await soltarSesion(x.s); } catch { /* sin almacenamiento */ }
 }

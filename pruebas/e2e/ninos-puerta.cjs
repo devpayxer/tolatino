@@ -58,27 +58,20 @@ const noSale = async (p, antes, re, m) => { const d = await dice(p, re); ok(d &&
   const b = await chromium.launch(), err = [];
   const ctx = async (tel, w = 390) => { const p = await (await b.newContext({ viewport: { width: w, height: 844 }, deviceScaleFactor: 2 })).newPage(); p.on('pageerror', (e) => err.push(e.message)); if (tel) await entrar(p, tel); return p; };
   const cli = await ctx(CLI), nin = await ctx('5705550388'), nadie = await ctx(null, 1280);
-  const LIC = /no tiene una licencia del estado vigente/, NEGL = /Tu licencia del DHS no está vigente en To’Latino/;
+  const LIC = /mientras su licencia no esté vigente/, NEGL = /Tu licencia del estado no está vigente/;
   try {
     // 1 · La página se abrió con la licencia vigente y se envía cuando ya no.
     await llenar(cli, NIN, SEM, { nino: { edad: 2 } }); let antes = cuantas(); lic('expired'); await enviar(cli);
     await noSale(cli, antes, LIC, 'guardería sin licencia vigente · enviar'); await cli.screenshot({ path: OUT + 'np-licencia-m.png', fullPage: true });
     // 1b · Verificada, pero con su fecha ya pasada: tampoco (nadie tiene que cambiarle el estado).
     lic('valid'); await llenar(cli, NIN, SEM, { nino: { edad: 2 } }); antes = cuantas(); fechaLic('current_date - 2'); await enviar(cli); await noSale(cli, antes, LIC, 'licencia con la fecha pasada · enviar'); fechaLic('null'); lic('expired');
-    // 1c · En computadora el porqué queda a la vista (salía debajo del borde).
-    { lic('valid'); const pc = await ctx(CLI, 1280); await pc.goto(`${B}/n/${NIN}/inscribirme?svc=${SEM}`); await (await vis(pc.getByLabel('Nombre de pila'))).fill('Mateo'); await (await vis(pc.getByLabel('Edad', { exact: true }))).selectOption('2'); await clic(pc.getByRole('checkbox', { name: /Soy su mamá/ }));
-      const e = pc.locator('[data-insc-error]:visible'); lic('expired'); await enviar(pc); await e.first().waitFor(); const cabe = () => e.first().evaluate((x) => { const r = x.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
-      ok(await espera(cabe) && LIC.test(await e.first().innerText()), 'computadora: el porqué del rechazo queda dentro de la pantalla'); await pc.screenshot({ path: OUT + 'np-licencia-d.png' });
-      await pc.goto(`${B}/n/${NIN}?tab=svc`); await pc.getByText('Guardería · tiempo completo', { exact: true }).first().waitFor(); ok(!(await vis(pc.getByRole('button', { name: 'Pedir cupo', exact: true }))), 'la ficha no ofrece «Pedir cupo» en cada renglón'); await pc.close(); }
     // 2 · Entrar directo a la dirección de la solicitud lleva a la ficha, que dice por qué.
     await cli.goto(`${B}/n/${NIN}/inscribirme?svc=${SEM}`); ok(/\/n\/guarderia-mis-angelitos\?tab=svc/.test(cli.url()), 'la solicitud de un servicio cerrado vuelve a la ficha');
     await cli.goto(`${B}/n/${NIN}?tab=svc`); await clic(cli.getByText('Guardería · tiempo completo', { exact: true })); ok(await dice(cli, LIC), 'la ficha dice por qué no se pide por la app');
     ok(!(await vis(cli.getByRole('dialog').getByRole('button', { name: 'Inscribirme' }))), 'la ficha no ofrece «Inscribirme»'); await cli.screenshot({ path: OUT + 'np-ficha-m.png' });
     // 3 · Una pedida a tiempo no se confirma sin licencia; con ella otra vez, sí.
     lic('valid'); await llenar(cli, NIN, SEM, { nino: { edad: 2 } }); await enviar(cli); const I1 = await salio(cli); ok(st(I1) === 'pending', `con licencia vigente entra (${I1})`);
-    lic('expired'); await nin.goto(`${B}/panel/${NIN}/hoy?det=insc:${I1}`); { const bt = detalleOPagina(nin).getByRole('button', { name: 'Confirmar', exact: true }).first(); await bt.waitFor(); ok(await bt.isDisabled() && /Tu licencia del DHS no está vigente en To’Latino/.test(await nin.locator('body').innerText()) && /Tus licencias/.test(await nin.locator('body').innerText()), 'vencida: el lugar lee qué hacer y dónde, y «Confirmar» sale apagado'); }
-    process.env.DATABASE_URL = ENT.DBURL; process.env.AUTH_SECRET = process.env.AUTH_SECRET || ENT.AUTH_SECRET || 'solo-pruebas-solo-pruebas-solo-pruebas';
-    { const I = require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/inscripciones.ts', {}), r = await I.responderInsc(NIN, I1, 'confirmar', sql(`select user_id from business_members where business_id = '${NIN}' and kind = 'owner' limit 1`).split('\n')[0]).catch((e) => ({ ok: false, msg: { es: String(e) } })); ok(!r.ok && /Tu licencia del DHS/.test(r.msg.es), `y el servidor tampoco la confirma (${r.msg?.es})`); }
+    lic('expired'); await nin.goto(`${B}/panel/${NIN}/hoy?det=insc:${I1}`); await clic(detalleOPagina(nin).getByRole('button', { name: 'Confirmar', exact: true }));
     ok(await dice(nin, NEGL), 'el panel dice por qué no puede confirmar'); ok(st(I1) === 'pending', 'sin licencia vigente no se confirma'); await nin.screenshot({ path: OUT + 'np-panel-m.png' });
     lic('valid'); await nin.goto(`${B}/panel/${NIN}/hoy?det=insc:${I1}`); if (st(I1) === 'pending') await clic(detalleOPagina(nin).getByRole('button', { name: 'Confirmar', exact: true })); ok(await espera(() => st(I1) === 'confirmed'), 'al día otra vez, se confirma');
     // 4 · Aceptar otro grupo tampoco (pedida con grupo, propuesta cuando la licencia estaba vigente).

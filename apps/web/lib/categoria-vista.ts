@@ -122,17 +122,16 @@ const HOG_NEED: [string, string, string, string[]][] = [
 const HOGAR: Cfg = {
   cat: "NEG-HOGAR", boton: { es: "Cotizar", en: "Get a quote" }, emergencia: true, tipoTitulo: { es: "Servicio", en: "Service" },
   pestanas: (c) => [{ id: "need", titulo: c.L("Qué necesitas", "What do you need"), grupo: "need" }],
-  // H-1b (P3) · Sin «Fines de semana» ni «Financiamiento»: en Hogar ningún dato del negocio los pone. H-3 · Los tres de Confianza los pone la base (0832): «verificado» lo revisó
-  // To'Latino; el seguro lo declara el negocio, y el filtro lo dice.
+  // H-1b (P3) · Sin «Fines de semana», «Financiamiento», «Con seguro» ni «Garantía del trabajo» hasta H-3: en Hogar ningún dato del negocio los pone todavía.
   grupos: (c) => [
     lista("cuando", c.L("Cuándo llega", "When they arrive"), "or", [["sameday", c.L("Llega hoy", "Arrives today")], ["h24", c.L("Emergencia 24/7", "24/7 emergency")]], c),
     lista("cobra", c.L("Cómo cobra", "How they charge"), "or", [["presfree", c.L("Presupuesto gratis", "Free estimate")], ["hora", c.L("Por hora", "By the hour")], ["trabajo", c.L("Por trabajo", "By the job")], ["online", c.L("Tarjeta en la app", "Card in the app")]], c),
-    lista("confianza", c.L("Confianza", "Trust"), "and", [["garantia", c.L("Garantía del trabajo", "Work warranty")], ["seguro", c.L("Seguro declarado", "Declared insurance")], ["lic", c.L("Licencia o registro verificado", "Verified license or registration")], ["y10", c.L("10 años o más", "10+ years")]], c),
+    lista("confianza", c.L("Confianza", "Trust"), "and", [["lic", c.L("Con licencia", "Licensed")], ["y10", c.L("10 años o más", "10+ years")]], c),
     lista("tamano", c.L("Tamaño del trabajo", "Job size"), "or", [["tp", c.L("Pequeño", "Small")], ["tm", c.L("Mediano", "Medium")], ["tg", c.L("Grande", "Large")]], c),
     ahora(c, []), calif(c), tipo(c, HOGAR),
     { id: "need", param: "need", titulo: c.L("Qué necesitas", "What do you need"), mult: "or", columna: false, opciones: HOG_NEED.map(([k, es, en, nombres]) => o(k, c.L(es, en), deSubs(sin(c, nombres)), { icono: `hc-${k}` })) },
   ],
-  atajos: (c) => [{ grupo: "cuando", opcion: "sameday", label: c.L("Llega hoy", "Arrives today") }, { grupo: "cobra", opcion: "presfree", label: c.L("Presupuesto gratis", "Free estimate") }, { grupo: "confianza", opcion: "garantia", label: c.L("Garantía del trabajo", "Work warranty") }, { grupo: "ahora", opcion: "open", label: c.L("Abierto ahora", "Open now") }],
+  atajos: (c) => [{ grupo: "cuando", opcion: "sameday", label: c.L("Llega hoy", "Arrives today") }, { grupo: "cobra", opcion: "presfree", label: c.L("Presupuesto gratis", "Free estimate") }, { grupo: "confianza", opcion: "lic", label: c.L("Con licencia", "Licensed") }, { grupo: "ahora", opcion: "open", label: c.L("Abierto ahora", "Open now") }],
 };
 
 /* ── Las 14 (C-021): los grupos son los filter_options activos de cada una; la fila de iconos, sus 8 subcategorías principales (TOP) ── */

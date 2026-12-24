@@ -10,7 +10,7 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync, spawnSync } = require('child_process');
 const R = ENT.RAIZ;
 const G = 'lecturaSoloAnalitica';
-const J = 'packages/db/lectura.json', M = 'packages/db/migrations/0472_lectura_solo_analitica.sql', M3 = 'packages/db/migrations/0473_lectura_por_columnas.sql', M9 = 'packages/db/migrations/0809_lectura_solo_lo_que_usa.sql', RD = 'apps/web/lib/reporte-diario.ts',
+const J = 'packages/db/lectura.json', M = 'packages/db/migrations/0472_lectura_solo_analitica.sql', M3 = 'packages/db/migrations/0473_lectura_por_columnas.sql', RD = 'apps/web/lib/reporte-diario.ts',
   AA = 'apps/web/lib/admin-analitica.ts', NV = 'apps/web/lib/noche-vigilar.ts';
 function nuevaMigracion() {
   const d = 'packages/db/migrations', u = fs.readdirSync(path.join(R, d)).filter((x) => /^\d{4}_.*\.sql$/.test(x) && !x.includes('_zz_')).sort().pop();
@@ -29,18 +29,13 @@ const casos = [
   [M, 'alter default privileges in schema public revoke select on tables from tolatino_lectura;\n', '', /el privilegio por defecto/],
   [M, 'app_error_events, ', '', /app_error_events está en .* ninguna migración/],
   // 0473 sin su revoke: users, sessions… quedarían enteras (la vigente es 0472 + 0473).
-  [M3, 'revoke select on users, sessions, push_tokens, audit_entries, operations, help_requests, onboarding_drafts, staff_members from tolatino_lectura;\n', '', /sessions: las migraciones le dan la tabla entera/],
-  // Seguridad · S-36 · 0809 sin su revoke: Soporte, la lista de espera… quedarían enteras.
-  [M9, 'revoke select on users, operations, waitlist_entries, support_cases, ', 'revoke select on users, operations, ', /support_cases: las migraciones le dan la tabla entera/],
-  [J, /"support_cases": \{ "por": "consulta", "lee": \[[^\]]*\]/, '"support_cases": { "por": "consulta", "lee": "entera"', /support_cases guarda datos de personas/],
+  [M3, 'revoke select on users, sessions, push_tokens, audit_entries, operations, help_requests, onboarding_drafts, staff_members from tolatino_lectura;\n', '', /users: las migraciones le dan la tabla entera/],
   // Por columnas (las tablas con datos de personas): una columna de más en la lista, una consulta que lee una fuera de ella, la tabla entera, select *.
-  [J, '"lee": ["created_at", "home_city_id", "id", "is_test", ', '"lee": ["created_at", "phone", "home_city_id", "id", "is_test", ', /users\.phone sobra/],
-  [RD, 'select m.user_id::text as id from staff_members m where', 'select m.user_id::text as id, u.phone::text as tel from staff_members m join users u on u.id = m.user_id where', /Analítica lee users\.phone y no está en sus columnas/],
-  [RD, 'select m.user_id::text as id from staff_members m where', 'select m.user_id::text as id, u.email::text as correo from staff_members m join users u on u.id = m.user_id where', /Analítica lee users\.email y no está en sus columnas/],
-  [AA, "from operations_cifras o where o.kind = 'trip'", "from operations o where o.details->>'rubro' <> '' and o.kind = 'trip'", /Analítica lee operations\.details y no está en sus columnas/],
+  [J, '"lee": ["created_at", "email", ', '"lee": ["created_at", "phone", "email", ', /users\.phone sobra/],
+  [RD, 'u.email::text as email, ', 'u.email::text as email, u.phone::text as tel, ', /Analítica lee users\.phone y no está en sus columnas/],
   [J, /"users": \{ "por": "consulta", "lee": \[[^\]]*\]/, '"users": { "por": "consulta", "lee": "entera"', /users guarda datos de personas/],
   [RD, 'select m.user_id::text as id from staff_members m', 'select m.*, m.user_id::text as id from staff_members m', /lee todas las columnas de staff_members/],
-  [M9, '(created_at, home_city_id, id', '(created_at, id', /users\.home_city_id está en .* ninguna migración/],
+  [M3, '(created_at, email, home_city_id', '(created_at, home_city_id', /users\.email está en .* ninguna migración/],
   // El lector ve los nombres entre comillas y no deja pasar otro esquema.
   [RD, 'select count(*)::int as n from evt_sobreventa`', 'select count(*)::int as n from evt_sobreventa, "payment_methods"`', /Analítica lee payment_methods .*no está en/],
   [RD, 'select count(*)::int as n from evt_sobreventa`', 'select count(*)::int as n from evt_sobreventa, otro.payment_methods`', /nombra otro\.payment_methods, fuera del esquema public/],
@@ -118,8 +113,7 @@ else {
     const ok = q.status === 0 && porCols.length >= 8 && String(q.stdout).trim().split('\n').length === porCols.length && !malas.length;
     console.log(`  ${ok ? '✓' : '✗'} base: las ${porCols.length} tablas con datos de personas, por columnas y solo las de la lista${malas.length ? ' → ' + malas.join(' · ').slice(0, 240) : ''}${q.status === 0 ? '' : ' → ' + String(q.stderr).slice(0, 160)}`); if (ok) bien++;
   }
-  for (const [t, c] of [['users', 'phone'], ['sessions', 'ip'], ['sessions', 'token_hash'], ['users', 'email'], ['operations', 'details'], ['support_cases', 'summary'],
-    ['waitlist_entries', 'user_id'], ['driver_payouts', 'stripe_account_id'], ['community_profiles', 'bio']]) {
+  for (const [t, c] of [['users', 'phone'], ['sessions', 'ip'], ['sessions', 'token_hash']]) {
     total++;
     const r = psql('tolatino_lectura', `select ${c} from ${t} limit 0;`);
     const ok = NO.test(String(r.stderr));

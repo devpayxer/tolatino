@@ -10,13 +10,12 @@ import { tagMesa } from "./citas/Citas";
 import { diaRel, horaDe } from "./fechas";
 import { Marco, useCuentaUi, type Bloque, type Fila, type Yo } from "./Marco";
 import { tagPed } from "./pedidos/Pedidos";
-import { useSalir } from "./useSalir";
+import { olvidarSinConexion } from "@/lib/boletos-sin-conexion";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 import { usd as money } from "@/lib/dinero-comun";
 
-export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sanciones, borrar, com, soporte, repartir = false, puesto = null }: {
-  puesto?: { n: number; pendientes: number } | null;
+export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sanciones, borrar, com, soporte, repartir = false }: {
   es: boolean; yo: Yo; r: Resumen; dirs: number; ciudad: string | null; nick: string | null; nombre: string; negocio: { id: string; name: string } | null;
   sanciones: { kind: string; reason: string; hasta: string | null }[]; borrar: string | null; com: { rango: number; nombre: { es: string; en: string }; monedas: number } | null;
   soporte: { abiertos: number; horario: string; compa?: boolean }; repartir?: boolean;
@@ -24,7 +23,7 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sancion
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi(), ir = (h: string) => router.push(h);
   const dia = (d: string) => new Date(d).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "long", timeZone: "America/New_York" });
-  const salir = useSalir(es, ui);
+  const salir = async () => { await olvidarSinConexion(); await fetch("/api/cuenta/salir", { method: "POST" }); router.replace("/entrar"); };
   const c = r.cnt, city = ciudad ?? "Hazleton";
   const B: Bloque[] = [];
   if (borrar) B.push({ type: "note", tone: "danger", ic: "warning", t: E2(`Tu cuenta se borra el ${dia(borrar)}`, `Your account will be deleted on ${dia(borrar)}`), s: E2("Si cambias de idea, cancélalo antes de esa fecha en Ajustes.", "If you change your mind, cancel before then in Settings."), a: E2("Ver", "View"), onA: () => ir("/cuenta/ajustes/borrar") });
@@ -101,7 +100,6 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sancion
     negocio ? { ic: "store", ibg: "rgba(0,229,196,.16)", ifg: "var(--tl-open-text)", t: negocio.name, s: E2("TU NEGOCIO · ABRIR MI PANEL", "YOUR BUSINESS · OPEN MY DASHBOARD"), chev: true, on: () => ir(`/panel/${negocio.id}/hoy`) }
       : { ic: "store", ibg: "rgba(0,229,196,.16)", ifg: "var(--tl-open-text)", t: E2("Publica tu negocio", "List your business"), s: E2("PRO 30 DÍAS GRATIS · SIN TARJETA", "PRO FREE FOR 30 DAYS · NO CARD"), chev: true, on: () => ir("/publica") },
     ...(repartir ? [filaRepartir] : []),
-    ...(puesto ? [{ ic: "store", t: puesto.n ? E2("Mi puesto", "My stall") : E2("Tengo un código de puesto", "I have a stall code"), s: puesto.pendientes ? E2(`${puesto.pendientes} APARTADOS POR CONTESTAR`, `${puesto.pendientes} RESERVATIONS TO ANSWER`) : E2("MERCADO DE AGRICULTORES", "FARMERS MARKET"), chev: true, on: () => ir("/puesto") }] : []),
     { ic: "close", ibg: "rgba(11,14,18,.05)", ifg: "rgba(11,14,18,.6)", t: E2("Cerrar sesión", "Sign out"), on: () => ui.setHoja({ title: E2("¿Cerrar sesión?", "Sign out?"), sub: E2("Para volver a entrar te pedimos tu teléfono.", "To sign back in we ask for your phone."), yes: E2("Cerrar sesión", "Sign out"), onYes: salir }) },
   ] }] });
   if (repartir) B.push({ type: "desk", b: [{ type: "rows", rows: [filaRepartir] }] });

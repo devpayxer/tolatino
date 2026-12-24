@@ -214,7 +214,7 @@ function TodayCard({
   onLink,
   desktop
 }) {
-  const Cols = !cols.length ? null : /*#__PURE__*/React.createElement("div", {
+  const Cols = /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'grid',
       gridTemplateColumns: 'repeat(3,minmax(0,1fr))',

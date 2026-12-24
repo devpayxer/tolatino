@@ -50,7 +50,7 @@ async function pedir(m) {
     await verV(m.getByText('HORA', { exact: true }));
   }
   const num = m.url().match(/C-\d+/)[0];
-  sql(`update operations set status = 'confirmed', confirmed_at = now(), answered_at = now(), scheduled_at = now() - interval '1 hour' where number = '${num}'`); return num; // PR-1: «Pasó la consulta» solo sale desde su hora
+  sql(`update operations set status = 'confirmed', confirmed_at = now(), answered_at = now() where number = '${num}'`); return num;
 }
 async function mandar(d, num, fee, gov, extra) {
   await d.goto(B + `/panel/${L}/hoy?det=cita:${num}`);

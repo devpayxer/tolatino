@@ -70,16 +70,16 @@ export async function misPuertas(userId: string): Promise<{ puertas: PuertaAsign
     db().query<PuertaAsignada & { h0: number }>(
       `with mias as (
          select e.id as eid, f.id as staff, false as miembro from door_staff f join events e on e.business_id = f.business_id
-          where f.user_id = $1 and f.status = 'active' and (f.scope = 'all' or e.id = any(f.event_ids)) and e.status in ('live', 'paused', 'cancelled')
+          where f.user_id = $1 and f.status = 'active' and (f.scope = 'all' or e.id = any(f.event_ids)) and e.status in ('live', 'paused')
          union all
          select e.id, null, true from business_members m join events e on e.business_id = m.business_id
-          where m.user_id = $1 and m.status = 'active' and (m.kind = 'owner' or m.panel_access && array['all', 'evt']::text[]) and e.status in ('live', 'paused', 'cancelled'))
+          where m.user_id = $1 and m.status = 'active' and (m.kind = 'owner' or m.panel_access && array['all', 'evt']::text[]) and e.status in ('live', 'paused'))
        select distinct on (d.id) d.id::text as fecha, e.id::text as evento, e.title as titulo, b.name as negocio, d.local_date::text as dia,
               (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
               to_char(d.doors_at at time zone ci.timezone, 'HH24:MI') as puertas, puerta_puede(d.id, $1, x.staff) as abrible,
               d.local_date = (now() at time zone ci.timezone)::date as hoy, x.staff::text as staff, x.miembro
          from mias x join events e on e.id = x.eid join event_dates d on d.event_id = e.id join businesses b on b.id = e.business_id join cities ci on ci.id = d.city_id
-        where puerta_sigue(d.id) and d.status in ('scheduled', 'done') and (e.status <> 'cancelled' or d.starts_at <= now()) and d.ends_at + make_interval(hours => cfg_int('puerta_ventana_h')) > now() and d.starts_at < now() + interval '7 days'
+        where puerta_sigue(d.id) and d.status in ('scheduled', 'done') and d.ends_at + make_interval(hours => cfg_int('puerta_ventana_h')) > now() and d.starts_at < now() + interval '7 days'
         order by d.id, x.miembro, d.starts_at limit 40`, [userId]),
     db().query<SesionAbierta>(
       `select s.id::text as sesion, e.title as titulo, s.door_name as puerta, b.name as negocio from door_sessions s join events e on e.id = s.event_id join businesses b on b.id = s.business_id

@@ -8,7 +8,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition, type ComponentType, type ReactNode } from "react";
+import { useState, useTransition, type ComponentType, type ReactNode } from "react";
 import type { Usuario360 } from "@/lib/admin-usuarios";
 import type { Comunidad360 } from "@/lib/admin-vecinos";
 import type { Cifras360, Dinero360 } from "@/lib/admin-usuarios";
@@ -35,7 +35,7 @@ import { useE2 } from "./idioma-admin";
 import { SoporteDe360, type CasoSop } from "./SoporteDe360";
 import type { CompaUsuario } from "@/lib/compa/admin-compa";
 import { useAhora } from "@/lib/ahora";
-import { alBajarSinSenal, bajarPorPost } from "@/lib/bajar-post";
+import { bajarPorPost } from "@/lib/bajar-post";
 
 import { tec } from "@/lib/tec";
 import { fechaCasa } from "@/lib/zona";
@@ -89,7 +89,6 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
   const PA = PUSH_APP(E2), PP = PUSH_PROV(E2), LP = LLAVE_POR(E2), PM = PUSH_MOTIVO(E2), VB = { ...VERBO_ALC(E2), ...VERBO(E2) }, EU = EST_USR(E2), PLU = PLANTILLAS_USR(E2);
   const subS = (k: Sancion) => (en ? (SANCIONES[k].dias ? `${SANCIONES[k].dias} days · lifts on its own` : k === "ban" ? "Permanent · confirmed by an Admin" : "Until a person lifts it") : subSancion(k));
   const [toast, setToast] = useToast();
-  useEffect(() => alBajarSinSenal(() => setToast(E2("Sin señal. Si el archivo no se guardó, revisa tu internet y vuelve a tocar Bajar.", "No signal. If the file did not save, check your internet and tap Download again."))));
   const [conf, setConf] = useState<Confirmar | null>(null);
   const [pend] = useTransition();
   const [comoVista, setComoVista] = useState<{ k: string; n: number; filas: Record<string, unknown>[] }[] | null>(null);

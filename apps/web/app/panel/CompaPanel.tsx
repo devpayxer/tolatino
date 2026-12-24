@@ -23,8 +23,7 @@ export type { AutoPanel, CpaPanel };
 export function compaBloques(c: Ctx): Sec {
   const { E2, d } = c, x = c.cpa ?? null, sop = `/soporte?negocio=${encodeURIComponent(d.id)}`;
   const out: (Bloque | null)[] = [
-    { type: "head", t: "El Compa", s: d.compaReservado ? E2("El asistente de IA de To’Latino. Te explica tu panel y te lleva a cada sección.", "To’Latino’s AI assistant. It explains your dashboard and takes you to each section.")
-      : E2("El asistente de IA de To’Latino. Te explica tu panel y, con Pro, contesta a tus clientes cuando tú no puedes.", "To’Latino’s AI assistant. It explains your dashboard and, with Pro, replies to your clients when you can’t.") },
+    { type: "head", t: "El Compa", s: E2("El asistente de IA de To’Latino. Te explica tu panel y, con Pro, contesta a tus clientes cuando tú no puedes.", "To’Latino’s AI assistant. It explains your dashboard and, with Pro, replies to your clients when you can’t.") },
   ];
   if (!x || !x.on) {
     out.push({ type: "note", tone: "warn", icon: "info", t: x
@@ -79,8 +78,6 @@ function autoBloques(c: Ctx): Bloque[] {
   const { E2, d, es } = c, a = c.cpaAuto;
   if (!a || !a.puede) return [];
   const out: Bloque[] = [{ type: "group", k: E2("RESPUESTAS AUTOMÁTICAS", "AUTO-REPLIES") }];
-  // Seguridad · S-36 · Un negocio delicado: por qué está apagado, sin interruptor y sin ofrecerlo en Pro.
-  if (a.reservado) { out.push({ type: "note", tone: "ink", icon: "shield", t: c.es ? a.reservado.es : a.reservado.en }, ...registro(c, a)); return out; }
   if (!a.pro) {
     out.push({ type: "lock", t: E2("El Compa contesta a tus clientes cuando tú no puedes", "El Compa replies to your clients when you can’t"),
       s: d.cat === "NEG-FOOD" ? E2("Horario, dirección, menú y cómo pedir, con los datos de tu página. Siempre dice que es IA y lo que no sabe te lo pasa.", "Hours, address, menu and how to order, from your page. It always says it’s AI and passes on what it doesn’t know.")

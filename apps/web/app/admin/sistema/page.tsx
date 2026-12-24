@@ -6,7 +6,6 @@ import { agregarMiembro, cambiarPermiso, quitarMiembro, restablecerDosPasos } fr
 import { factoresDelEquipo } from "@/lib/equipo/dos-pasos";
 import {ConMotivo, Matriz, Titulo } from "../ui";
 import { Auditoria } from "./Auditoria";
-import { VistasMenores } from "./VistasMenores";
 import { AgregarMiembro } from "./AgregarMiembro";
 import { PestanasSistema } from "./Pestanas";
 import { idioma } from "@/lib/idioma";
@@ -83,7 +82,6 @@ export default async function Sistema() {
         <span className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-text-muted">{E2("PERMISOS POR ROL", "PERMISSIONS BY ROLE")}{editar ? E2(" · TOCA UNA CASILLA PARA CAMBIARLA", " · TAP A BOX TO CHANGE IT") : ""}</span>
         <Matriz roles={roles.rows} secciones={secc.rows} acciones={["ver", "editar", "aprobar", "retirar", "exportar"]} permisos={permisos} puedeEditar={editar} accion={cambiarPermiso} />
       </section>
-      <VistasMenores />
       <Auditoria />
     </>
   );

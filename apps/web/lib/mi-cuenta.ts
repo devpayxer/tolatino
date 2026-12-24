@@ -31,7 +31,7 @@ export async function misPedidos(userId: string, f: FiltroPed, antes: string | n
   const [L, n] = await Promise.all([
     // A-2 · D1 · Cómo se paga sale de los cobros (payments tiene RLS: quién pide, declarado), en la misma consulta de la página.
     txAcceso({ usuario: userId }, (t) => t.query<MiPedido>(
-      `select o.number as num, o.business_id as biz, b.name as bname, ${FOTO} as foto, coalesce(o.mode, 'pickup') as mode, ${EST_PED} as st, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total,
+      `select o.number as num, o.business_id as biz, b.name as bname, ${FOTO} as foto, coalesce(o.mode, 'pickup') as mode, ${EST_PED} as st, o.total_cents as total,
               ${ISO("o.sent_at")} as at, c.timezone as tz, to_char(o.sent_at at time zone c.timezone, 'YYYY-MM') as mes,
               coalesce((select array_agg(case when l.qty > 1 then l.qty || ' × ' else '' end || coalesce(linea_nombre(l.item_id, l.name, l.operation_id)->>$4, linea_nombre(l.item_id, l.name, l.operation_id)->>'es') order by l.id) from operation_lines l where l.operation_id = o.id), '{}') as items,
               (select coalesce(sum(l.qty), 0)::int from operation_lines l where l.operation_id = o.id) as "nItems",

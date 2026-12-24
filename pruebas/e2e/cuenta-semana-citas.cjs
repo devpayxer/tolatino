@@ -61,15 +61,12 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
     const media = (await v1(`insert into media (owner_kind, owner_id, url, status) values ('user', $1, '/pruebas/portada.jpg', 'visible') returning id::text`, [D])).id;
     const yo = await v1(`select id::text, first_name, last_name, nick from users where id = $1`, [D]);
     const c = await v1(`select 40.9584::float8 as lat, -75.9746::float8 as lng, 'PA' as state`);
-    // El punto base tiene que ubicarse, y la base de pruebas no trae las calles del Censo: una (se deshace con lo demás).
-    await C.query(`insert into geo_streets (name, norm, l_from, l_to, r_from, r_to, zip_l, zip_r, county, state, place, geom) values
-      ('N Wyoming St', dir_abrev('N Wyoming St'), 401, 499, 400, 498, '18201', '18201', 'cuenta-semana', 'PA', 'Hazleton', st_geomfromtext('LINESTRING(-75.9782 40.9540, -75.9782 40.9570)', 4326))`);
     const AC = cargarApp('apps/web/app/(app)/publica/acciones.ts', { ...base,
       'apps/web/lib/cuenta.ts': { yo: async () => yo, mismoOrigen: async () => true, dispositivo: async () => null },
       'apps/web/lib/ubicacion.ts': { ubicacion: async () => ({ ciudad: 'hzl', c }) },
       'apps/web/lib/eventos.ts': { evento: async () => {} },
       'apps/web/lib/legal.ts': { ACEPTABLES: [], aceptarEn: async () => {}, contextoAceptar: async () => ({}) } });
-    const res = await AC.publicar({ cat: 'NEG-HOGAR', subs: ['Plomería', 'Electricista'], name: 'Plomería Prueba Semana', own: { zone: 20, h24: true, has: [], gar: 3 }, op: 'casa', cust: [], cover: media, gallery: [], addr: '412 N Wyoming St', zip: '18201', ref: '', days: null });
+    const res = await AC.publicar({ cat: 'NEG-HOGAR', subs: ['Plomería', 'Electricista'], name: 'Plomería Prueba Semana', own: { zone: 20, h24: true, has: [], gar: 3 }, op: 'casa', cust: [], cover: media, gallery: [], addr: '', ref: '', days: null });
     ok(res.ok, 'el alta de Hogar publica' + (res.ok ? '' : ': ' + JSON.stringify(res)));
     const t = await v1(`select t.h24, b.service_radius_mi as zona, b.filter_values as fv from businesses b join trade_settings t on t.business_id = b.id where b.owner_user_id = $1`, [D]);
     ok(t && t.h24 === true && t.zona === 20 && t.fv.includes('h24'), 'con «Emergencias 24 horas» queda trade_settings.h24 en true y la zona de 20 millas');

@@ -68,7 +68,7 @@ const LEGITIMAS = [
   ["las formas que se reservan en Viajes: calcularViaje cobra como vehículo completo una que no conoce, así que una nueva no se reserva hasta escribir ahí su cuenta", {
     "apps/web/lib/viajes.ts": ["sql:asiento priv caja cotiza=trans"] }],
   ["cómo se comportan algunas formas de Inscripciones y de Transporte (cuáles terminan solas, cuáles siguen cada mes, cuáles son un viaje): un subconjunto", {
-    "apps/web/lib/inscripciones.ts": ["sql:curso clase hora"], "apps/web/lib/ninos-privado.ts": ["sql:mes semana"], "apps/web/lib/resenas.ts": ["sql:mes semana"], "apps/web/lib/transporte.ts": ["arr:asiento priv cotiza"] }],
+    "apps/web/lib/inscripciones.ts": ["sql:curso clase hora"], "apps/web/lib/resenas.ts": ["sql:mes semana"], "apps/web/lib/transporte.ts": ["arr:asiento priv cotiza"] }],
   ["qué formas puede marcar «Gratis» el negocio (decisión CZ, items.is_free): motor por motor, y la base repite la lista en gratis_admite (0536); que otra entre se decide aquí, no al sumarla", {
     "apps/web/lib/oficios-texto.ts": ["#GRATIS_K x11"] }],
   ["cómo se comporta Auto y Hogar con algunas formas (sin cita, «desde», depósito, estimado previo, unidad, gancho): un subconjunto, no la lista", {

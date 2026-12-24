@@ -27,7 +27,6 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 | Abre un enlace a algo de otra parte (una persona del equipo, un repartidor) | No se abre: la pantalla sigue en su sección. |
 | Despacha un pedido sin la parte Entrega | Ve el nombre de cada repartidor, si está en línea y cuántos lleva; su teléfono, su código de invitación y el efectivo del día, no. |
 | Abre Lo que vendes › Tu herramienta sin Tu página | Las licencias no salen: son de Tu página. |
-| Cancela algo que ya se cobró en la app (una inscripción, un grupo, una salida, una fiesta, una mesa, un evento privado, una cita o un envío) | Eso devuelve dinero: además de Hoy y pedidos (o Entrega, en un envío), pide **Cobros y plan**. Sin esa parte no sale el botón: la pantalla dice por qué y a quién pedírselo. Si no se cobró nada en la app, basta su parte de siempre. |
 | Más › Lo que te avisamos y los casos de Soporte del negocio | Solo el dueño los ve. |
 | El dueño | Ve todo como siempre: sus cifras arriba del menú y todas las secciones. |
 
@@ -65,7 +64,6 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 | Opens a link to something from another part (a team member, a driver) | It does not open: the screen stays on their section. |
 | Dispatches an order without the Delivery part | Sees each driver’s name, whether they are online and how many they carry; not their phone, invite code or the day’s cash. |
 | Opens What you sell › Your tool without Your page | Licenses do not show: they belong to Your page. |
-| Cancels something already charged in the app (an enrollment, a group, a departure, a party, a table, a private event, a booking or a delivery) | That refunds money: besides Today and orders (or Delivery, for a delivery) it needs **Payouts and plan**. Without that part there is no button: the screen says why and who to ask. If nothing was charged in the app, their usual part is enough. |
 | More › What we notify you about, and the business’s Support cases | Only the owner sees them. |
 | The owner | Sees everything as always: their numbers above the menu and every section. |
 

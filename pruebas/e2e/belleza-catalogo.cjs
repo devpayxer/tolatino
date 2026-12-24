@@ -32,10 +32,7 @@ const NEGOCIO = (id, dueno, subs, nombre) => `
 async function enLaBase() {
   const C = new Client({ connectionString: ENT.DBURL }); await C.connect();
   let k = 0;
-  // Una conexión sola: lo que el código lanza a la vez (barrerPro, el barrido de Profesionales) se pone en fila, o los puntos de guardado se pisan.
-  const dentro = new (require('async_hooks').AsyncLocalStorage)(); let cola = Promise.resolve();
-  const conSp = (f) => { if (dentro.getStore()) return punto(f); const r = cola.then(() => dentro.run(true, () => punto(f))); cola = r.catch(() => {}); return r; };
-  const punto = async (f) => { const s = `bc_${++k}`; await C.query(`savepoint ${s}`); try { const r = await f(); await C.query(`release savepoint ${s}`); return r; } catch (e) { await C.query(`rollback to savepoint ${s}`); throw e; } };
+  const conSp = async (f) => { const s = `bc_${++k}`; await C.query(`savepoint ${s}`); try { const r = await f(); await C.query(`release savepoint ${s}`); return r; } catch (e) { await C.query(`rollback to savepoint ${s}`); throw e; } };
   const q = (t, p) => conSp(() => C.query(t, p)), v1 = async (t, p) => (await q(t, p)).rows[0], cod = async (t, p) => { try { await q(t, p); return 'pasó'; } catch (e) { return e.constraint || e.code; } };
   // enviarCita abre su propia transacción: aquí es un punto de guardado de la que se deshace al final.
   const conectar = async () => { const s = `cx_${++k}`; return { release() {}, query: (t, p) => (/^begin$/i.test(t) ? C.query(`savepoint ${s}`) : /^commit$/i.test(t) ? C.query(`release savepoint ${s}`) : /^rollback$/i.test(t) ? C.query(`rollback to savepoint ${s}`) : C.query(t, p)) }; };
@@ -116,12 +113,9 @@ async function enLaBase() {
     r = await cita(it('fade').id, { adds: [it('cejas_con_navaja').id] }); ok(!r.ok && !(await pub()).x.length, 'un extra del catálogo sin precio no sale ni se suma gratis');
     // El precio de la persona a $0, puesto en la base.
     await q(`insert into staff_services (item_id, member_id, price_cents) values ($1, $2, 0) on conflict (member_id, item_id) do update set price_cents = 0`, [it('fade').id, yo]);
-    ok((await pub()).s.includes(it('fade').id), 'con empleados manda el precio del negocio: el $0 guardado de una persona no cuenta (24 dic)');
-    await q(`update businesses set svc_model = 'chair' where id = $1`, [NEG]); // «rentan silla»: ahí sí manda el de cada quien
     const antes = ret.length; r = await cita(it('fade').id); ok(!r.ok && ret.length === antes && !(await pub()).s.includes(it('fade').id), 'con la única persona a $0, el servicio no sale ni se reserva a $0');
     // Un servicio propio, sin subcategoría ni sugerido, sigue como hoy: puede tener una persona a $0.
     await q(`update items set template_id = null, subcategory_id = null where id = $1`, [it('fade').id]); ok((await pub()).s.includes(it('fade').id), 'uno propio (sin catálogo) sigue igual que antes');
-    await q(`update businesses set svc_model = 'emp' where id = $1`, [NEG]);
 
     // 18+, preguntas y foto: leídos del servicio, antes de retener la tarjeta.
     const TAT = 'bellcat-tat'; await q(`update businesses set status = 'active' where id = $1`, [NEG]);
@@ -141,7 +135,7 @@ async function enLaBase() {
     });
     r = await cita(tt, { neg: TAT, resp: ['En el brazo'] }); ok(!r.ok && /18 años/.test(r.msg.es) && ret.length === m0, `sin confirmar la edad no se reserva ni se toca la tarjeta (${r.msg?.es})`);
     r = await cita(tt, { neg: TAT, mayor: 'true', resp: ['En el brazo'] }); ok(!r.ok && ret.length === m0, 'un «mayor» que no es verdadero no vale');
-    r = await cita(tt, { neg: TAT, mayor: true, para: 'kid', nombre: 'Leo', edad: '8–12', tutor: true, tutorV: '1', resp: ['Brazo'] }); ok(!r.ok && /mayores de 18/.test(r.msg.es) && ret.length === m0, `la cita de un niño se rechaza (${r.msg?.es})`);
+    r = await cita(tt, { neg: TAT, mayor: true, para: 'kid', nombre: 'Leo', edad: '8–12', resp: ['Brazo'] }); ok(!r.ok && /mayores de 18/.test(r.msg.es) && ret.length === m0, `la cita de un niño se rechaza (${r.msg?.es})`);
     r = await cita(tt, { neg: TAT, mayor: true, resp: ['Llámame al 570-555-0100'] }); ok(!r.ok && ret.length === m0, `un teléfono en la respuesta se rechaza (${r.msg?.es})`);
     await conSp(async () => {
       await C.query(`update subcategory_profiles set ask = ask || '{"fotos":"req"}' where subcategory_id = 'NEG-BELL-32'`);
@@ -158,11 +152,11 @@ async function enLaBase() {
 
     // El negocio ve lo que contestó (función real del panel).
     const CP = cargarApp('apps/web/lib/citas-panel.ts', { 'apps/web/lib/db.ts': DB, 'apps/web/lib/acceso-db.ts': { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C) }, 'apps/web/lib/pagos/pasarela.ts': PAS });
-    const dp = await CP.citaPanel(TAT, r.numero, dueno); ok(dp?.of?.mayor === 18 && dp.of.respuestas.length === 1 && dp.of.respuestas[0].a === 'En el brazo' && dp.desde === true, 'el negocio ve en la cita la respuesta y la edad confirmada');
+    const dp = await CP.citaPanel(TAT, r.numero); ok(dp?.of?.mayor === 18 && dp.of.respuestas.length === 1 && dp.of.respuestas[0].a === 'En el brazo' && dp.desde === true, 'el negocio ve en la cita la respuesta y la edad confirmada');
     // La edad cuenta también por un extra: una perforación añadida a un corte de niño (ronda de revisión).
     await q(`update businesses set subcategory_ids = '{NEG-BELL-01,NEG-BELL-34}' where id = $1`, [NEG]);
     const nuevo = async (sub, key, x, c) => (await v1(`insert into items (business_id, module, name, price_cents, duration_min, sell, status, svc_kind, is_extra, subcategory_id, template_id) select $1, 'svc', name, $4, 30, true, 'live', svc_kind, $5, subcategory_id, id from service_templates where subcategory_id = $2 and key = $3 returning id::text`, [NEG, sub, key, c, x])).id;
-    const CN = await nuevo('NEG-BELL-01', 'corte_de_nino', false, 1500), PE = await nuevo('NEG-BELL-34', 'perforacion_adicional_en_la_misma_cita', true, 3000), nino = { para: 'kid', nombre: 'Leo', edad: '8–12', tutor: true, tutorV: '1' }; hora = 540;
+    const CN = await nuevo('NEG-BELL-01', 'corte_de_nino', false, 1500), PE = await nuevo('NEG-BELL-34', 'perforacion_adicional_en_la_misma_cita', true, 3000), nino = { para: 'kid', nombre: 'Leo', edad: '8–12' }; hora = 540;
     const m1 = ret.length; r = await cita(CN, { i: 3, ...nino, adds: [PE] }); ok(!r.ok && /mayores de 18/.test(r.msg.es) && ret.length === m1, 'una perforación como extra de un corte de niño se rechaza');
     r = await cita(CN, { i: 3, ...nino }); ok(r.ok, 'el corte de niño solo se reserva igual');
     const suelto = (n) => v1(`insert into items (business_id, module, name, price_cents, duration_min, sell, status) values ($1, 'svc', jsonb_build_object('es', $2::text, 'en', $2::text), 9000, 30, true, 'live') returning id::text`, [NEG, n]).then((x) => x.id);

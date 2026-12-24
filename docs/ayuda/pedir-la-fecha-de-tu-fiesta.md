@@ -1,7 +1,7 @@
 # Pedir la fecha de tu fiesta · Requesting your party date
 
 _Pantallas: la hoja del servicio › «Pedir la fecha», el Booking de Fiestas (3 pasos), «Tu fiesta» (F-…), Panel › Hoy › Fiestas que esperan tu
-respuesta y su detalle. Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
+respuesta y su detalle. Versión: 20 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 **La fecha no es tuya hasta que te la confirmen.**
@@ -18,7 +18,7 @@ respuesta y su detalle. Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
 
 **Para el negocio (Panel › Hoy):** «Fiestas que esperan tu respuesta» con qué celebran, invitados, dónde y el depósito.
 **Confirmar** ocupa el día en tu calendario, cobra el depósito y deja el acuerdo por escrito (el paquete como se pidió).
-**Otra hora** propone otra hora ese mismo día. **No puedo**: pedimos que se suelte la retención del depósito. Cuando acaba la fiesta: **Terminó**. El día de la fiesta: [Mi proveedor no llegó](mi-proveedor-no-llego.md).
+**Otra hora** propone otra hora ese mismo día. **No puedo**: pedimos que se suelte la retención del depósito. Pasada la fiesta: **Terminó**.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -29,10 +29,8 @@ respuesta y su detalle. Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
 | No pueden | Pedimos que se suelte la retención de tu depósito y ves sus próximas fechas libres con «Pedir esta». |
 | No contestan en 24 h | «Sin respuesta»: pedimos que se suelte la retención de tu depósito. |
 | Cancelas antes de que confirmen | No se cobra nada: pedimos que se suelte la retención. |
-| Cancelas confirmada y faltan los días de la política del negocio o más (los ves, con su fecha, antes de poner la tarjeta) | Es gratis: pedimos la devolución del depósito (o que se suelte la retención, si no se había cobrado). Antes de confirmar, la hoja te dice qué vamos a pedir con tu tarjeta; lo que pasó lo ves después en la pantalla y en Avisos. |
-| Te arrepientes en las 24 horas desde que confirman, y faltan más de 7 días | También es gratis. |
+| Cancelas confirmada y faltan los días de la regla del negocio (30 normalmente) o más | Es gratis: pedimos la devolución del depósito (o que se suelte la retención, si no se había cobrado). Antes de confirmar, la hoja te dice qué vamos a pedir con tu tarjeta; lo que pasó lo ves después en la pantalla y en Avisos. |
 | Cancelas confirmada y faltan menos | El depósito se queda con el negocio. |
-| Ya es la hora de la fiesta | No se cancela: si nadie ha llegado, dilo con «No han llegado». |
 | El negocio cancela | Pedimos la devolución completa (o que se suelte la retención, si no se había cobrado), siempre; ves su motivo. Lo que pasó lo ves en la pantalla y en Avisos. |
 | Visita al salón | Gratis, sin depósito; no aparta la fecha. |
 
@@ -58,7 +56,7 @@ respuesta y su detalle. Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
 
 **For the business (Dashboard › Today):** «Parties awaiting your answer» with what they are celebrating, guests, where and the deposit.
 **Confirm** takes the day on your calendar, charges the deposit and leaves the agreement in writing (the package as it was requested).
-**Another time** proposes another time that same day. **I can't**: we ask for the deposit hold to come off. When the party ends: **It’s done**. On the day: [My vendor did not come](mi-proveedor-no-llego.md).
+**Another time** proposes another time that same day. **I can't**: we ask for the deposit hold to come off. After the party: **It finished**.
 
 ### What happens in each case
 | Case | What happens |
@@ -69,10 +67,8 @@ respuesta y su detalle. Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
 | They can't | We ask for the hold on your deposit to come off and you see their next free dates with «Request this one». |
 | They do not answer in 24 hours | «No answer»: we ask for the hold on your deposit to come off. |
 | You cancel before they confirm | Nothing is charged: we ask for the hold to come off. |
-| You cancel after confirmation and the days in the business's policy or more remain (you see them, with the date, before the card) | It is free: we request a refund of the deposit (or that the hold comes off, if it was not charged). Before you confirm, the sheet tells you what we will request with your card; what happened shows afterwards on the screen and in Notifications. |
-| You change your mind within 24 hours of their confirmation, with more than 7 days left | Also free. |
+| You cancel after confirmation and the number of days in the business's rule (normally 30) or more remain | It is free: we request a refund of the deposit (or that the hold comes off, if it was not charged). Before you confirm, the sheet tells you what we will request with your card; what happened shows afterwards on the screen and in Notifications. |
 | You cancel after confirmation and fewer remain | The deposit stays with the business. |
-| It is already party time | It cannot be cancelled: if nobody has arrived, say so with «Nobody has arrived». |
 | The business cancels | We request a full refund (or that the hold comes off, if it was not charged), always; you see their reason. What happened shows on the screen and in Notifications. |
 | Hall visit | Free, no deposit; it does not hold the date. |
 

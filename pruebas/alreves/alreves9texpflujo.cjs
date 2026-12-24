@@ -89,7 +89,7 @@ const casos = [
   [G, X, 'where id = $1::uuid and requested_by = $2::uuid and status', 'where id = $1::uuid and status'],
   [G, X, 'if (!/^[0-9a-f-]{36}$/.test(id) || !s.puede("usr", "exportar")) return { ok: false, status: 404 };', 'if (!/^[0-9a-f-]{36}$/.test(id)) return { ok: false, status: 404 };'],
   // armarParaEquipo: el ZIP entero en memoria; el temporal queda; un día en vez de minutos.
-  [G, X, 'await armarADisco(paraElEquipo(await datosDeCuenta(userId)), false, ruta)', '{ ...(await armarZip(await datosDeCuenta(userId), false)), sha256: "", bytes: 0 }'],
+  [G, X, 'await armarADisco(await datosDeCuenta(userId), false, ruta)', '{ ...(await armarZip(await datosDeCuenta(userId), false)), sha256: "", bytes: 0 }'],
   [G, X, '  } finally {\n    if (ruta) await rm(ruta, { force: true }).catch(() => undefined);\n  }\n}\n/* Bajarlo', '  } finally {\n    void ruta;\n  }\n}\n/* Bajarlo'],
   [G, X, 'export const EQUIPO_VENCE_MIN = 10;', 'export const EQUIPO_VENCE_MIN = 1440;'],
   // Lo de la persona ve o cuenta las filas del equipo.

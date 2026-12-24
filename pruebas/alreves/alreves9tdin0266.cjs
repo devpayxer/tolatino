@@ -10,7 +10,7 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
-const MG = 'packages/db/migrations/0266_martes_espera_devolucion_fallida.sql', MC = 'packages/db/migrations/0994_evento_frenado_por_seguridad.sql' /* la última evt_liq_calc */, LQ = 'apps/web/lib/evt-liquidacion.ts', DA = 'apps/web/lib/dinero-alertas.ts';
+const MG = 'packages/db/migrations/0266_martes_espera_devolucion_fallida.sql', LQ = 'apps/web/lib/evt-liquidacion.ts', DA = 'apps/web/lib/dinero-alertas.ts';
 const CB = 'apps/web/lib/cobros.ts', BD = 'apps/web/lib/boletos-despues.ts', LA = 'apps/web/app/admin/Liquidaciones.tsx', PL = 'apps/web/app/admin/Planes.tsx', IN = 'apps/web/app/admin/page.tsx';
 const M = 'martesMiraFallidas', O = 'devolverOtraVezUnaVez';
 const casos = [
@@ -38,9 +38,9 @@ const casos = [
   [M, MG, "    if exists (select 1 from refunds x where x.retry_of = old.id) then raise exception", "    if false then raise exception", 'solo la última de la cadena'],
   [M, MG, "    if (new.outside_at, new.outside_by, new.outside_note) is distinct from (old.outside_at, old.outside_by, old.outside_note) then raise exception", "    if new.outside_at is distinct from old.outside_at then raise exception", 'lo de por fuera no cambia'],
   [M, MG, '    new.outside_at := now();\n', '    new.outside_at := coalesce(new.outside_at, now());\n', 'la hora la pone la base'],
-  [M, MC, "(r.status in ('pending', 'done') or (r.status = 'failed' and r.outside_at is not null))", "r.status in ('pending', 'done')", 'una devuelta por fuera cuenta como devuelta'],
-  [M, MC, "(y.status = 'failed' and y.outside_at is not null)", 'false', 'la comisión cedida de una devuelta por fuera'],
-  [O, MC, "exists (select 1 from refunds y where y.lines_of = r.id and (y.status in ('pending', 'done')", "exists (select 1 from refunds y where y.lines_of = r.id and (false", 'la comisión cedida en unos boletos cuenta también con su devolución de otra vez'],
+  [M, MG, "(r.status in ('pending', 'done') or (r.status = 'failed' and r.outside_at is not null))", "r.status in ('pending', 'done')", 'una devuelta por fuera cuenta como devuelta'],
+  [M, MG, "(y.status = 'failed' and y.outside_at is not null)", 'false', 'la comisión cedida de una devuelta por fuera'],
+  [O, MG, "exists (select 1 from refunds y where y.lines_of = r.id and (y.status in ('pending', 'done')", "exists (select 1 from refunds y where y.lines_of = r.id and (false", 'la comisión cedida en unos boletos cuenta también con su devolución de otra vez'],
   // La app
   [M, LQ, 'evt_liq_fallidas(s.event_date_id) as fall', '0 as fall', 'mira las devoluciones de boletos fallidas'],
   [M, LQ, 's.fall > 0 ? "devolucion" : ', '', "retiene por 'devolucion'"],

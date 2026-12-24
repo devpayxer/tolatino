@@ -78,12 +78,12 @@ const pedir = async (m, lines) => {
   await h.goto(B + `/panel/${M}/hoy?det=merc:${N1}`); await clic(D.getByRole('button', { name: 'Mandar al cliente' }));
   ok(await espera(() => sql(`select status_detail from operations where id = ${O1}`), 'pesado') === 'pesado', 'mandado al cliente · pesado');
   await m.goto(B + `/mercado/${N1}`); await verV(m.getByText('ASÍ LO PESARON'));
-  ok(!!(await vis(m.getByText('Total real: $33.75', { exact: true }))) && !!(await vis(m.getByText('Pediste 3 lb · pesó 2.82 lb'))), 'cliente: total real $33.75 ($31.25 + cargo $2.50, el 8 % de lo que recibe; vio $2.75) · «Pediste 3 lb · pesó 2.82 lb»');
+  ok(!!(await vis(m.getByText('Total real: $34', { exact: true }))) && !!(await vis(m.getByText('Pediste 3 lb · pesó 2.82 lb'))), 'cliente: total real $34.00 ($31.25 + cargo $2.75) · «Pediste 3 lb · pesó 2.82 lb»');
   await clic(m.getByText('Foto de la balanza').first()); await m.screenshot({ path: OUT + 's3-asi-lo-pesaron-m.png', fullPage: true });
-  await clic(m.getByRole('button', { name: 'Está bien, cobrar $33.75' }));
-  ok(await espera(() => sql(`select status || '|' || amount_cents || '|' || held_cents || '|' || fee_cents from payments where operation_id = ${O1}`), 'captured|3375|3932|563') === 'captured|3375|3932|563', 'cobrado $33.75 de $39.32 retenidos · se liberan $5.57 · comisión 10 % de lo vendido + el cargo de servicio');
+  await clic(m.getByRole('button', { name: 'Está bien, cobrar $34' }));
+  ok(await espera(() => sql(`select status || '|' || amount_cents || '|' || held_cents || '|' || fee_cents from payments where operation_id = ${O1}`), 'captured|3400|3932|588') === 'captured|3400|3932|588', 'cobrado $34.00 de $39.32 retenidos · se liberan $5.32 · comisión 10 % de lo vendido + el cargo de servicio');
   // 4 dic · El aviso sale DESPUÉS del cobro (lib/mercado.ts avisa cuando el cobro ya quedó): se espera, no se mira en el mismo instante (CI 47199074230, iPad).
-  ok(await espera(() => sql(`select count(*) from notifications where tpl = 'merc_cobrado' and ref_id = '${N1}'`), '1') === '1', 'aviso: «Se cobraron $33.75 · se liberan $5.57»');
+  ok(await espera(() => sql(`select count(*) from notifications where tpl = 'merc_cobrado' and ref_id = '${N1}'`), '1') === '1', 'aviso: «Se cobraron $34.00 · se liberan $5.32»');
   await h.goto(B + `/panel/${M}/hoy?det=merc:${N1}`); await clic(D.getByRole('button', { name: 'Está listo' }));
   ok(await espera(() => sql(`select status_detail from operations where id = ${O1}`), 'listo') === 'listo', 'esperaba en la base «listo»');
   await clic(D.getByRole('button', { name: 'Lo recogió' }));

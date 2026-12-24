@@ -199,10 +199,10 @@ export async function purgarCorreoEntrante(): Promise<number> {
 
 /* Super Admin › Soporte: los correos que entraron (sin el remitente: su dominio; sin el texto de lo rechazado). */
 export type CorreoEntrante = { id: string; at: string; dominio: string; asunto: string | null; estado: string; motivo: string | null; caso: string | null; spf: string; dkim: string };
-export async function correosEntrantes(ciudades: string[], quien: string): Promise<CorreoEntrante[]> {
+export async function correosEntrantes(ciudades: string[]): Promise<CorreoEntrante[]> {
   return (await db().query<CorreoEntrante>(
     `select e.id::text, to_char(e.received_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, e.from_domain as dominio, e.subject as asunto, e.status as estado, e.reason as motivo,
             c.number as caso, e.spf, e.dkim
        from support_email_in e left join support_cases c on c.id = e.case_id
-      where (cardinality($1::text[]) = 0 or e.city_id = any($1::text[])) and not coalesce(caso_reservado(c.id, $2::uuid), false) order by e.id desc limit 30`, [ciudades, quien])).rows;
+      where (cardinality($1::text[]) = 0 or e.city_id = any($1::text[])) order by e.id desc limit 30`, [ciudades])).rows;
 }

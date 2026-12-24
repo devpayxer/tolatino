@@ -2,7 +2,6 @@
 /* 8c · Los avisos en ESTE teléfono (fase8-apps.md §3.3, Mi cuenta › Avisos «En este teléfono», Panel › Tus apps, la hoja previa). Cada acción:
    que venga de nuestra página (mismoOrigen), con sesión, y todo lo de la cuenta lo decide el servidor (la sesión de la cookie; nunca un id que
    mande el teléfono). Registrar ata el token a ESTA sesión; apagar solo toca los teléfonos de la persona. */
-import { appConFirebase } from "@/lib/app-nativa";
 import { mismoOrigen, sesionActual, yo } from "@/lib/cuenta";
 import { evento } from "@/lib/eventos";
 import { fcmListo, llaveVapid } from "@/lib/push/llaves";
@@ -12,11 +11,10 @@ type Res = { ok: boolean; motivo?: string };
 const PROV = ["apns", "fcm", "webpush"] as const;
 
 /* La llave pública VAPID (applicationServerKey del navegador; pública por naturaleza) y si Android ya puede pedir su token de FCM: la cáscara
-   de Android solo trae la configuración de Firebase cuando el CI de las tiendas (8h) la pone desde el llavero, y cada build guarda si la lleva
-   (app_builds.con_firebase); sin ella, pedir el token cerraría la app, así que ese build dice «no disponible» y el SMS sigue. */
+   de Android solo trae la configuración de Firebase cuando el CI de las tiendas (8h) la pone desde el llavero, con la misma cuenta de servicio;
+   sin ella, pedir el token cerraría la app, así que hasta entonces Android dice «no disponible» y el SMS sigue. */
 export async function avisosClave(): Promise<{ vapid: string; fcm: boolean }> { // solo lectura
-  const [lista, lleva] = await Promise.all([fcmListo(), appConFirebase()]);
-  return { vapid: llaveVapid().publica, fcm: lista && lleva };
+  return { vapid: llaveVapid().publica, fcm: await fcmListo() };
 }
 
 export async function avisosRegistrar(r: Registro): Promise<Res> {

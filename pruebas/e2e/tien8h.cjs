@@ -34,7 +34,7 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
   const GHTOKEN = 'github_pat_' + crypto.randomBytes(41).toString('hex').slice(0, 82);
   // ── Preparar (solo esta base local; la base no deja borrar: replica) ──
   sql(`set session_replication_role = replica; delete from store_submissions; delete from app_builds where is_test = false; update app_builds set request_id = null where request_id is not null; delete from build_requests; delete from ci_oidc_log; delete from ci_oidc_jti`);
-  sql(`set session_replication_role = replica; delete from app_signing_certs; delete from store_secret_reads where secret_id in (select id from store_secrets where kind in ('asc_api_key', 'android_upload_keystore', 'play_service_account', 'github_token', 'ios_dist_cert', 'firebase_android')); delete from store_secrets where kind in ('asc_api_key', 'android_upload_keystore', 'play_service_account', 'github_token', 'ios_dist_cert', 'firebase_android'); select pg_notify('tl_config', 'prueba tien8h')`); // 28 nov · sin el disparador el lector de llaves no se entera (guardián pruebaAvisaAlCache)
+  sql(`set session_replication_role = replica; delete from store_secret_reads where secret_id in (select id from store_secrets where kind in ('asc_api_key', 'android_upload_keystore', 'play_service_account', 'github_token', 'ios_dist_cert')); delete from store_secrets where kind in ('asc_api_key', 'android_upload_keystore', 'play_service_account', 'github_token', 'ios_dist_cert'); select pg_notify('tl_config', 'prueba tien8h')`); // 28 nov · sin el disparador el lector de llaves no se entera (guardián pruebaAvisaAlCache)
   sql(`delete from platform_config where key in ('tiendas_pedidos_hora', 'tiendas_oidc_fallos_min', 'tiendas_archivo_mb')`);
   sql(`update feature_flags set enabled = true where key = 'app.tiendas.tuberia'`); sql(`update feature_flags set enabled = false where key = 'app.tiendas.publico'`);
   const gh = await GH.arrancar({ puerto: ENT.P.github, token: GHTOKEN });
@@ -93,39 +93,10 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
     r = await ci('/api/tiendas/oidc', tok(), { job: 'android', app: 'cliente' }); ok(r.s === 503 && r.j.motivo === 'apagado', 'app.tiendas.tuberia apagado → 503');
     sql(`update feature_flags set enabled = true where key = 'app.tiendas.tuberia'`);
 
-    console.log('1b · La primera llave de subida la crea el CI (POST /api/tiendas/llave): los mismos rechazos, una sola vez, y los datos de Firebase de cada app');
-    const LLAVE = '/api/tiendas/llave', pedir = { app: 'cliente', paso: 'pedir' };
-    r = await ci(LLAVE, tok(), pedir, { http: true }); ok(r.s === 403 && r.j.motivo === 'sin_https', 'por HTTP → 403');
-    r = await ci(LLAVE, null, pedir); ok(r.s === 401 && r.j.motivo === 'sin_token', 'sin token → 401');
-    for (const [que, c, m] of casos.filter((x) => ['rama', 'entorno', 'vencido', 'flujo'].includes(x[2]))) { r = await ci(LLAVE, tok(c), pedir); ok(r.s === 401 && r.j.motivo === m && !r.j.clave, `${que} → 401 ${m}, sin contraseña`); }
-    const tl = tok(); r = await ci(LLAVE, tl, pedir);
-    ok(r.s === 200 && r.j.version === 1 && r.j.alias === 'subida' && r.j.clave === claveAlmacen('android_upload_keystore', 1), 'pedir: la versión 1 y su contraseña derivada');
-    ok((await ci(LLAVE, tl, pedir)).j.motivo === 'jti_repetido', 'el mismo token otra vez → 401');
-    const DC = fs.mkdtempSync(S + '/t8hc-'), hacer = (nom, clave) => { execSync(`openssl req -x509 -newkey rsa:2048 -nodes -keyout ${DC}/${nom}.pem -out ${DC}/${nom}.crt -days 10950 -subj "/CN=Prueba CI ${nom}" 2>/dev/null && openssl pkcs12 -export -inkey ${DC}/${nom}.pem -in ${DC}/${nom}.crt -name subida -out ${DC}/${nom}.p12 -passout pass:${clave} 2>/dev/null`); return fs.readFileSync(`${DC}/${nom}.p12`).toString('base64'); };
-    const CL1 = r.j.clave, guardarLl = (app, archivo) => ci(LLAVE, tok(), { app, paso: 'guardar', version: 1, archivo });
-    r = await guardarLl('cliente', hacer('mala', 'otraContrasena12345')); ok(r.s === 422 && r.j.motivo === 'clave' && sql(`select count(*) from store_secrets where kind = 'android_upload_keystore'`) === '0', 'un almacén con otra contraseña → 422 y no se guarda');
-    const cuatro = await Promise.all(APPS.apps.map((a) => a.key).map((k) => [k, hacer(k, CL1)]).map(([k, f]) => guardarLl(k, f)));
-    ok(cuatro.map((x) => x.s).sort().join() === '201,409,409,409' && sql(`select count(*) from store_secrets where kind = 'android_upload_keystore'`) === '1', 'los cuatro trabajos A LA VEZ → guarda uno, los demás 409');
-    ok(sql(`select count(*) || '|' || count(distinct sha256) from app_signing_certs where retired_at is null and origin = 'subida'`) === '4|1', 'las huellas del certificado: una por app');
-    r = await ci(LLAVE, tok(), pedir); ok(r.s === 409 && r.j.motivo === 'ya_hay' && !r.j.clave, 'con una viva → 409, sin contraseña');
-    const NUMF = '123456789012', fbj = { project_info: { project_number: NUMF, project_id: 'tolatino-pruebas' }, client: APPS.apps.map((a, i) => ({ client_info: { mobilesdk_app_id: `1:${NUMF}:android:abcdef01234567${i}`, android_client_info: { package_name: a.android } }, api_key: [{ current_key: `llave-de-prueba-de-firebase-${i}` }] })) };
-    r = await subirLlave(pa, 'firebase_android', 'google-services.json', JSON.stringify({ ...fbj, client: fbj.client.slice(1) })); ok(!r.ok && r.msg.includes(APPS.apps[0].android) && /Missing/.test(r.en), 'google-services.json sin una app → se dice cuál (ES y EN)');
-    ok((await subirLlave(pa, 'firebase_android', 'google-services.json', JSON.stringify(fbj))).ok, 'el google-services.json entra al llavero');
-    const cf = GH.claims(), tf = () => tok({ run_id: cf.run_id, sha: cf.sha });
-    ok(!('firebase' in (await ci('/api/tiendas/oidc', tf(), { job: 'android', app: 'cliente' })).j), 'el CI anterior no lo pide: no lo recibe');
-    r = await ci('/api/tiendas/oidc', tf(), { job: 'android', app: 'cliente', firebase: true });
-    ok(Object.keys(r.j.firebase).sort().join() === 'gcm_defaultSenderId,google_api_key,google_app_id,project_id' && r.j.firebase.google_app_id === fbj.client[0].client_info.mobilesdk_app_id && !JSON.stringify(r.j).includes(fbj.client[1].client_info.mobilesdk_app_id), 'el CI nuevo recibe SOLO los cuatro datos de su app');
-    for (const [app, espera2] of [['cliente', 'true'], ['negocio', 'false']]) { const x = await ci('/api/tiendas/build', tf(), { app, plataforma: 'android', canal: 'apk_propio', version: VERSION, build: 600, estado: 'compilando', con_firebase: true }); ok(x.s === 201 && sql(`select con_firebase from app_builds where id = ${x.j.id}`) === (espera2 === 'true' ? 't' : 'f'), `con_firebase de ${app}: ${espera2} (lo decide lo que entregó el servidor)`); }
-    // Un build que se queda compilando vence con el barrido.
-    sql(`set session_replication_role = replica; update app_builds set updated_at = now() - interval '4 hours' where build = 600 and app = 'negocio'`); await barrido();
-    ok(await espera(() => sql(`select status from app_builds where build = 600 and app = 'negocio'`) === 'fallo'), 'compilando 4 horas sin noticias → FALLÓ (venció)');
-    // Lo de aquí no se queda: la parte 2 empieza sin llaves de Android ni builds.
-    sql(`set session_replication_role = replica; delete from app_builds where build = 600; delete from app_signing_certs; delete from store_secret_reads where secret_id in (select id from store_secrets where kind in ('android_upload_keystore', 'firebase_android')); delete from store_secrets where kind in ('android_upload_keystore', 'firebase_android'); select pg_notify('tl_config', 'prueba tien8h')`);
-
     console.log('2 · El job feliz: las llaves (solo las de su job), la contraseña del almacén y cada lectura anotada');
     const vAnd = Number(sql(`select coalesce(max(version), 0) + 1 from store_secrets where kind = 'android_upload_keystore'`));
     const CLAVE = claveAlmacen('android_upload_keystore', vAnd), D = fs.mkdtempSync(S + '/t8h-'), P12 = D + '/subida.p12';
-    execSync(`openssl req -x509 -newkey rsa:2048 -nodes -keyout ${D}/k.pem -out ${D}/c.pem -days 10950 -subj "/CN=Prueba 8h llave de subida" 2>/dev/null && openssl pkcs12 -export -inkey ${D}/k.pem -in ${D}/c.pem -name subida -out ${P12} -passout pass:${CLAVE} 2>/dev/null`);
+    execSync(`openssl req -x509 -newkey rsa:2048 -nodes -keyout ${D}/k.pem -out ${D}/c.pem -days 2 -subj "/CN=Prueba 8h llave de subida" 2>/dev/null && openssl pkcs12 -export -inkey ${D}/k.pem -in ${D}/c.pem -name subida -out ${P12} -passout pass:${CLAVE} 2>/dev/null`);
     const sk = await subirLlave(pa, 'android_upload_keystore', 'subida.p12', fs.readFileSync(P12), { alias: 'subida' }); if (!sk.ok) console.log(sk);
     ok(sk.ok, `Integraciones: la llave de subida (PKCS12, versión ${vAnd}) entra al llavero`);
     ok((await subirLlave(pa, 'asc_api_key', `AuthKey_${KID}.p8`, kp.privateKey.export({ type: 'pkcs8', format: 'pem' }), { emisor: EMISOR })).ok, 'la llave de App Store Connect');

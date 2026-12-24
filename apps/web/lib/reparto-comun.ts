@@ -9,7 +9,7 @@ export const esMercado = (n: string) => n.startsWith("M-");
 /* Los tipos de pedido que lleva el Repartidor (SQL). */
 export const KIND_REPARTO = `('order', 'market_order')`;
 /* Un delivery que lleva el Repartidor (SQL sobre el alias de operations). */
-export const repartoSql = (a = "o") => `${a}.kind in ${KIND_REPARTO} and not ${a}.mayoreo and coalesce(${a}.mode, 'pickup') = 'delivery'`;
+export const repartoSql = (a = "o") => `${a}.kind in ${KIND_REPARTO} and coalesce(${a}.mode, 'pickup') = 'delivery'`;
 /* El pedido del mercado sale con el repartidor solo cuando el mercado lo marcó «Está listo» (después de pesar y del OK del cliente si hacía falta);
    el de comida, desde que se acepta (como siempre). */
 export const listoParaRepartoSql = (a = "o") => `(${a}.kind = 'order' or ${a}.status_detail = 'listo')`;

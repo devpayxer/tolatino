@@ -13,14 +13,11 @@ const vis = async (l) => { const n = await l.count(); for (let i = 0; i < n; i++
 const clic = async (l) => { for (let i = 0; i < 24; i++) { const x = await vis(l); if (x) return x.click(); await new Promise((r) => setTimeout(r, 250)); } throw new Error('no visible: ' + l + ' · la página dice: ' + (await l.page().locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)); };
 const espera = async (l) => { for (let i = 0; i < 40; i++) { if (await vis(l)) return true; await new Promise((r) => setTimeout(r, 250)); } return false; };
 const esperaV = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f(); if (x === v) return x; await new Promise((r) => setTimeout(r, 250)); } return x; };
-const quitaRegla = () => sql(`delete from fiesta_cancel_rules where source = 'fie4v'`);
 (async () => {
   // Limpieza: nada vivo del salón de pruebas anteriores; depósito $500, hasta 250, 1 por día, 30 días para cancelar.
   sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where business_id = '${F}' and kind = 'party' and status in ('pending', 'change_proposed', 'confirmed')`);
   sql(`update party_days set removed_at = now() where business_id = '${F}' and removed_at is null and source = 'booking'`);
-  sql(`update fiesta_settings set deposit_cents = 50000, guests_max = 250, events_per_day = 1, cancel_policy = 'normal' where business_id = '${F}'`);
-  // FI-1a (D5) · Los 30 días de Normal rigen con la regla del estado encendida (sin ella, 7: lo prueba fi1a-politica). Se quita al final.
-  sql(`insert into fiesta_cancel_rules (scope, max_days, status, source) values ('PA', 90, 'on', 'fie4v') on conflict (scope) do nothing`);
+  sql(`update fiesta_settings set deposit_cents = 50000, guests_max = 250, events_per_day = 1, cancel_full_days = 30 where business_id = '${F}'`);
   const sab3 = sql(`select (h + ((6 - extract(dow from h)::int + 7) % 7) + 21)::text from (select (now() at time zone 'America/New_York')::date as h) z`);
   const sab6 = sql(`select ('${sab3}'::date + 21)::text`), sab7 = sql(`select ('${sab3}'::date + 28)::text`), sab8 = sql(`select ('${sab3}'::date + 35)::text`);
   sql(`update party_days set removed_at = now() where business_id = '${F}' and day in ('${sab3}', '${sab6}', '${sab7}', '${sab8}') and removed_at is null`);
@@ -75,8 +72,7 @@ const quitaRegla = () => sql(`delete from fiesta_cancel_rules where source = 'fi
   ok(await espera(m.getByText('FECHA CONFIRMADA')) && await espera(m.getByText(/El acuerdo por escrito · versión 1/)), `${F1}: FECHA CONFIRMADA con el acuerdo`);
   await m.screenshot({ path: OUT + 'v7-confirmada-m.png', fullPage: true });
 
-  // ── 3. Cancelar a menos de 30 días: el depósito se queda con el negocio (pasadas las 24 horas para arrepentirse: FI-1a) ──
-  sql(`update operations set confirmed_at = now() - interval '25 hours' where number = '${F1}'`); await m.reload();
+  // ── 3. Cancelar a menos de 30 días: el depósito se queda con el negocio ──
   await clic(m.getByRole('button', { name: 'Cancelar la fecha' })); await m.getByText(/Faltan menos de 30 días/).first().waitFor();
   await clic(m.getByRole('button', { name: 'Sí, cancelar' })); await m.getByText('CANCELADA').first().waitFor();
   ok(sql(`select o.status || '|' || (o.details->>'perdio') || '|' || p.status || '|' || p.refunded_cents from operations o join payments p on p.operation_id = o.id where o.number = '${F1}'`) === 'cancelled|true|captured|0', 'cancelar a <30 días: el depósito se queda (sin devolución)');
@@ -139,5 +135,5 @@ const quitaRegla = () => sql(`delete from fiesta_cancel_rules where source = 'fi
   await d.screenshot({ path: OUT + 'v9-booking-d.png', fullPage: true });
   sql(`update party_days set removed_at = now() where business_id = '${F}' and source = 'booking' and removed_at is null and day in ('${sab3}', '${sab6}', '${sab7}', '${sab8}')`);
   ok(err.length === 0, 'sin errores en el navegador' + (err.length ? ': ' + err.join(' | ') : ''));
-  await b.close(); quitaRegla(); console.log('OK fie4v');
-})().catch((e) => { console.error(e); quitaRegla(); process.exit(1); });
+  await b.close(); console.log('OK fie4v');
+})().catch((e) => { console.error(e); process.exit(1); });

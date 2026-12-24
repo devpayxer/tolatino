@@ -19,8 +19,7 @@ export async function correoDe(s: Staff, id: string) {
   if (!/^\d{1,18}$/.test(id)) return null;
   const r = (await db().query<{ id: string; tpl: string; subject: string; to: string; html: string; status: string; at: string; uid: string | null }>(
     `select id::text, tpl, subject, to_email::text as to, html, status, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, user_id::text as uid
-       from email_outbox where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[]))
-        and not (ref_kind = 'support' and exists (select 1 from support_cases sc where sc.number = ref_id and caso_reservado(sc.id, $3::uuid)))`, [id, s.cities, s.id])).rows[0];
+       from email_outbox where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[]))`, [id, s.cities])).rows[0];
   if (!r) return null;
   return { ...r, to: mascara(r.to), html: r.tpl === "verify" ? r.html.replace(/\/cuenta\/correo\?t=[A-Za-z0-9_-]+/g, "/cuenta/correo?t=…") : r.html };
 }
@@ -44,14 +43,12 @@ export async function datosNotif(s: Staff, tab: "tpl" | "log" | "rules" | "mail"
     tab === "log" ? db().query<Envio>(
       `select n.id::text, n.tpl, n.title, n.body, u.id::text as uid, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as quien,
               to_char(n.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, n.sms_status as sms, n.read_at is not null as leido, n.push_status as push, n.opened_via = 'push' as abierto
-         from notifications n join users u on u.id = n.user_id where ${CIUD} and ($2::bigint is null or n.id < $2::bigint)
-          and not (n.ref_kind = 'support' and exists (select 1 from support_cases sc where n.ref_id = sc.number and caso_reservado(sc.id, $3::uuid))) order by n.id desc limit 41`, [s.cities, cur, s.id]) : Promise.resolve({ rows: [] as Envio[] }),
+         from notifications n join users u on u.id = n.user_id where ${CIUD} and ($2::bigint is null or n.id < $2::bigint) order by n.id desc limit 41`, [s.cities, cur]) : Promise.resolve({ rows: [] as Envio[] }),
     tab === "mail" ? db().query<Correo>(
       `select e.id::text, e.tpl, e.subject, e.to_email::text as to, u.id::text as uid, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as quien,
               to_char(e.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, e.status, e.error
          from email_outbox e left join users u on u.id = e.user_id
-        where (cardinality($1::text[]) = 0 or e.city_id = any($1::text[])) and ($2::bigint is null or e.id < $2::bigint)
-          and not (e.ref_kind = 'support' and exists (select 1 from support_cases sc where sc.number = e.ref_id and caso_reservado(sc.id, $3::uuid))) order by e.id desc limit 41`, [s.cities, cur, s.id]) : Promise.resolve({ rows: [] as Correo[] }),
+        where (cardinality($1::text[]) = 0 or e.city_id = any($1::text[])) and ($2::bigint is null or e.id < $2::bigint) order by e.id desc limit 41`, [s.cities, cur]) : Promise.resolve({ rows: [] as Correo[] }),
     db().query<{ hoy: number; pruebas: number; enviados: number; problemas: number }>(
       `select count(*)::int as hoy, count(*) filter (where status = 'pruebas')::int as pruebas, count(*) filter (where status = 'enviado')::int as enviados,
               count(*) filter (where status in ('fallo', 'sin_proveedor'))::int as problemas

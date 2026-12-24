@@ -26,7 +26,7 @@ export async function cobrarAntesDeSalir(quien: { negocio: string } | { repartid
   const neg = "negocio" in quien;
   // El repartidor de un encargo es siempre del equipo de ese negocio (d.business_id = o.business_id): uno independiente no lleva encargos.
   const o = (await qAcceso<{ id: string }>({ sistema: "encargos" },
-    `select o.id::text from operations o join operation_encargos e on e.operation_id = o.id where o.number = $1 and o.kind in ('order', 'market_order') and o.status = 'confirmed'
+    `select o.id::text from operations o join operation_encargos e on e.operation_id = o.id where o.number = $1 and o.kind = 'order' and o.status = 'confirmed'
         and ${neg ? "o.business_id = $2" : "exists (select 1 from delivery_drivers d where d.id = o.driver_id and d.business_id = o.business_id and d.user_id = $2::uuid and d.status = 'active')"}
         and (now() at time zone (select timezone from cities where id = o.city_id))::date >= e.fecha and exists (select 1 from payments p where p.operation_id = o.id and p.kind = 'full' and p.status = 'held')`,
     [numero, neg ? quien.negocio : uuidONulo(quien.repartidor)])).rows[0];

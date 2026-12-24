@@ -25,12 +25,12 @@ const pone = (num, q) => sql(`update operations set ${q} where number = '${num}'
     const pide = (k, g, i, h, x = {}) => accion(g.p, VIA[k][0], [N[k].id, { svc: S[k], ...VIA[k][1], i, m: h * 60, nota: '', sms: true, clave: randomUUID(), ...x }]);
     const pedida = async (k, g, i, h, x) => { const r = await pide(k, g, i, h, x); bien(r, `pedir en ${k}`); return r.numero; };
     const niega = (r, es, en, m) => ok(r?.ok === false && es.test(r.msg?.es ?? '') && en.test(r.msg?.en ?? ''), `${m} («${msg(r)}» · «${r?.msg?.en}»)`);
-    const QUE = idDe('citaAccion', 'cita/[num]/acciones'), que = (g, num, q, x) => accion(g.p, QUE, [num, q, ...(q === 'cancelar' ? [null, 0] : x == null ? [] : [x])]); // al cancelar se manda el costo que la persona vio (S-62): aquí, nada
+    const QUE = idDe('citaAccion', 'cita/[num]/acciones'), que = (g, num, q, x) => accion(g.p, QUE, [num, q, ...(x == null ? [] : [x])]);
     const cuantas = (g, w = 'true') => Number(sql(`select count(*) from operations where user_id = '${g.id}' and ${w}`)), viejas = (g) => sql(`update operations set sent_at = sent_at - interval '25 hours' where user_id = '${g.id}'`);
     let r;
 
     console.log('1 · Esperando respuesta');
-    const deAna = []; for (const h of [9, 10, 11, 12]) deAna.push(await pedida('bell', Ana, 3, h, { para: h === 9 ? 'me' : 'kid', nombre: h === 9 ? '' : 'Nena', edad: h === 9 ? null : '4–7', ...(h === 9 ? {} : { tutor: true, tutorV: '1' }) }));
+    const deAna = []; for (const h of [9, 10, 11, 12]) deAna.push(await pedida('bell', Ana, 3, h, { para: h === 9 ? 'me' : 'kid', nombre: h === 9 ? '' : `Nena ${h}`, edad: h === 9 ? null : '4–7' }));
     ok(cuantas(Ana, "status = 'pending'") === 4, 'una madre con cuatro citas en el mismo negocio: pasan las cuatro');
     niega(await pide('bell', Ana, 3, 14), /^Puedes tener hasta 4 citas esperando respuesta de Negocio tbell CN a la vez\. .*llama al negocio\.$/, /^You can have up to 4 bookings waiting for a reply from Negocio tbell CN at once\. .*call the business\.$/, 'la quinta no');
     bien(await pide('bell', Eva, 3, 14), 'la siguiente persona'); ok(true, 'la siguiente persona sí puede pedir esa hora');

@@ -5191,15 +5191,15 @@
      {
       "key": "lic",
       "label": {
-       "es": "Licencia o registro verificado",
-       "en": "Verified license or registration"
+       "es": "Con licencia",
+       "en": "Licensed"
       }
      },
      {
       "key": "seguro",
       "label": {
-       "es": "Seguro declarado",
-       "en": "Declared insurance"
+       "es": "Con seguro",
+       "en": "Insured"
       }
      },
      {

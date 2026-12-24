@@ -53,7 +53,7 @@ const COBRADO = new Set(["captured", "partially_refunded", "refunded"]);
 /* DoorDash lo tiene o lo llevó: su cierre es el de Drive (decisión BO). */
 const CON_DOORDASH = `exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and (dd.status not in ('cancelled', 'quote_rejected') or dd.picked_up_at is not null))`;
 const ES_ENCARGO = `exists (select 1 from operation_encargos e where e.operation_id = o.id)`;
-const CON_ENVIO = `o.kind in ('order', 'market_order', 'hold') and not o.mayoreo and coalesce(o.mode, 'pickup') = 'delivery'`;
+const CON_ENVIO = `o.kind in ('order', 'market_order', 'hold') and coalesce(o.mode, 'pickup') = 'delivery'`;
 type Tipo = { kind: string; enc: boolean };
 /* Mercados sigue la regla de los encargos (DD); la comida normal, la suya (EA-1). */
 const reglaDe = (o: Tipo): ReglaNoEntrega => (!o.enc && o.kind === "order" ? "normal" : "encargo");

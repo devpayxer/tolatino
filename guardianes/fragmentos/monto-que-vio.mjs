@@ -12,7 +12,6 @@ const PIDE = /\bretener(?:Pedido|Plataforma|Mas|Falta|Tramo|OtraVez)?\(|\banotar
 const OTRA = {
   "pedir.ts:crearPedido": /if \(!precioVistoVale\(p\.visto, precio\)\) \{/,
   "apartados-encargo.ts:encargar": /if \(f\.visto !== cta\.total\) return no\(/,
-  "mayoreo.ts:crearPedidoMayoreo": /if \(p\.total !== est\) alto\(/,
   "envios.ts:aceptarPrecio": /if \(t\.v !== Math\.round\(Number\(version\)\)\) \{/,
   "evento-privado.ts:aceptarEvp": /if \(q\.v !== Math\.round\(Number\(version\)\) \|\|/,
   "mandao-cliente.ts:reintentarMandao": /if \(p\.cents !== precioVistoCents\) return \{ ok: false/,
@@ -29,12 +28,10 @@ const PIEZA = new Set([
   // El monto lo escribe la persona (la propina de después) o es una constante del código (Pro).
   "mandao-cliente.ts:calificarMandao", "suscripcion.ts:cobrarPeriodo", "suscripcion.ts:terminarCobro", "suscripcion.ts:procesar", "suscripcion.ts:seguirConPro",
 ]);
-const SIN_PASAR = 13;
+const SIN_PASAR = 18;
 // S-62 · Las que cancelan y pueden quedarse con algo de la persona: comparan con cargoVisto y se paran ANTES de escribir o soltar nada. Cada motor entra aquí al engancharse, y no sale.
 const CANCELA = new Set([
   "evento-privado.ts:cancelarEvp",
-  "inscripciones.ts:inscCliente",
-  "citas-flujo.ts:citaCliente", // S-62 · citas de servicios
 ]);
 
 export function montoQueVio({ falla, sinComent, archivos }) {

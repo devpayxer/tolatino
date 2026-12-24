@@ -25,8 +25,7 @@ const DATOS = `select x.ref, split_part(x.ref, ':', 2) as uid, split_part(x.ref,
 const VALE = `from tickets t join events e on e.id = t.event_id
                join event_dates d on d.event_id = t.event_id and (case when e.kind = 'span' then d.day_index = any(t.valid_days) else d.id = t.event_date_id end)
                join cities ci on ci.id = d.city_id
-              where t.status = 'valid' and t.holder_user_id is not null and d.status = 'scheduled' and e.status in ('live', 'paused')
-                and e.hidden_cause is distinct from 'seguridad'`; // S-46 · oculto por seguridad: sin recordatorios; por otra cosa, lo comprado sigue igual
+              where t.status = 'valid' and t.holder_user_id is not null and d.status = 'scheduled' and e.status in ('live', 'paused')`;
 
 /* 27 nov (9t9, los barridos que no son de dinero) · Lo que aún no se mandó (antes la tajada de 500 se llenaba también con los ya mandados, que el
    «on conflict» descartaba DESPUÉS del tope: con más de 500 ya mandados, los nuevos no salían nunca), en orden (la fecha más cercana primero), y cada

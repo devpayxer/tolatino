@@ -3,7 +3,7 @@
 // la matrícula retenida se suelta como siempre, y ahora se avisa UNA vez al cliente (insc_alt_fin) y UNA al lugar (biz_insc_alt_fin), con lo que pasó con la matrícula;
 // otras pasadas no avisan más; la que todavía está a tiempo no se toca.
 // Y las otras clases del mismo barrido (al revés): una inscripción SIN respuesta (no «otro grupo») avisa solo insc_exp; en Iglesias el aviso del cliente es el de la
-// iglesia, siempre el NEUTRO (insc_fen_alt_fin), y el del lugar (biz_inscn_alt_fin) lleva solo el número (Seguridad · S-36).
+// iglesia (insc_fe_alt_fin) y, en consejería u oración, el NEUTRO (insc_fen_alt_fin), y el del lugar nunca nombra el servicio de una consejería.
 // Precondiciones propias (corre dos veces seguidas): su negocio, su cliente y sus inscripciones; el barrido va filtrado por SU negocio y SU número.
 // Uso: node pruebas/e2e/altfin-insc.cjs   (la base de pruebas arriba; sin servidor). Cada comprobación escribe «✓ …» o «✗ …» (pruebas/lib/alt-fin.cjs › ok) y el total al final.
 const A = require('../lib/alt-fin.cjs');
@@ -58,13 +58,13 @@ const I = A.modulo('apps/web/lib/inscripciones.ts', { './ninos-privado': {} });
     n0 = avisados.length;
     await barrer(Fe.num);
     const fe = avisados.slice(n0).map((a) => a[2]);
-    ok(fe.length === 2 && fe.includes('insc_fen_alt_fin') && fe.includes('biz_inscn_alt_fin'), `iglesia: «insc_fen_alt_fin» al cliente y el del lugar, neutros los dos (${fe.join(', ')})`);
+    ok(fe.length === 2 && fe.includes('insc_fe_alt_fin') && fe.includes('biz_insc_alt_fin'), `iglesia: «insc_fe_alt_fin» al cliente y el del lugar (${fe.join(', ')})`);
     n0 = avisados.length;
     await barrer(Ne.num);
     const ne = avisados.slice(n0);
     ok(ne.length === 2 && ne.some((a) => a[2] === 'insc_fen_alt_fin') && !ne.some((a) => a[2] === 'insc_fe_alt_fin' || a[2] === 'insc_alt_fin'), `consejería: solo la plantilla neutra «insc_fen_alt_fin» (${ne.map((a) => a[2]).join(', ')})`);
-    const nb = ne.find((a) => a[2] === 'biz_inscn_alt_fin');
-    ok(nb && !nb[3].servicio && !nb[3].cliente && !!nb[3].num, 'el aviso del lugar de una consejería lleva el número, sin el servicio ni quién');
+    const nb = ne.find((a) => a[2] === 'biz_insc_alt_fin');
+    ok(nb && nb[3].servicio.es === 'una inscripción' && nb[3].servicio.en === 'an enrollment', 'el aviso del lugar de una consejería no nombra el servicio');
     const mig = require('fs').readFileSync(require('path').join(require('../lib/entorno.cjs').RAIZ, 'packages/db/migrations/0230_avisos_otra_salida_sin_respuesta.sql'), 'utf8');
     const fen = mig.split('\n').find((l) => l.includes("('insc_fen_alt_fin'")) || '';
     ok(/"es":/.test(fen) && /"en":/.test(fen) && !/\{(negocio|servicio|cliente|motivo|nota|item|nino)\}/.test(fen), 'la plantilla neutra (ES/EN) no lleva negocio, servicio ni motivo');

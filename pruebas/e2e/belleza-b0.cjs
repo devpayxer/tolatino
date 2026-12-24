@@ -27,7 +27,7 @@ const espera = async (p, t, ms = 15000) => { const f = Date.now() + ms; while (D
       await p.goto(B + '/publica'); await p.getByText('Belleza', { exact: true }).first().click(); await p.getByText('Uñas, manicura y pedicura', { exact: true }).click();
       await p.locator('input[placeholder^="Ej."]').first().fill(`${nombre} ${tel.slice(-4)}`); await p.waitForTimeout(500); await seguir();
       await p.getByText(resp, { exact: true }).click(); await p.getByText('Con cita o sin cita', { exact: true }).click(); await p.waitForTimeout(300); await seguir();
-      await p.locator('[data-screen-label^="ONB-NEG-D1"]').first().waitFor(); await p.locator('[data-screen-label^="ONB-NEG-D1"] [role=checkbox]').first().click(); await p.locator('button, span, div').filter({ hasText: /^Seguir · / }).last().click();
+      await p.locator('[data-screen-label^="ONB-NEG-D1"]').first().waitFor(); await p.locator('button, span, div').filter({ hasText: /^Seguir · / }).last().click();
       await p.locator('[data-screen-label^="ONB-NEG-E1"]').first().waitFor(); const dir = p.getByPlaceholder('312 N Wyoming St'); if (await dir.count()) await dir.fill('412 N Wyoming St'); await p.waitForTimeout(400); await seguir();
       await p.locator('input[type=file]').nth(1).setInputFiles([FP + 'portada.jpg', FP + 'galeria.png']); await p.waitForFunction(() => document.querySelectorAll('[aria-label="Quitar foto"]').length === 2);
       ok(await espera(p, 'Tu equipo, cada persona con su horario') && !/sillas, cada una con su agenda/.test(await texto(p)), `${resp}: Pro ofrece el equipo con su horario y no sillas que no se crean`);

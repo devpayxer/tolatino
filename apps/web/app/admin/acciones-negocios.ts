@@ -216,9 +216,6 @@ export async function editarCampo(id: string, campo: keyof typeof CAMPOS, valor:
       await c.query(`update businesses set phone = $2 where id = $1`, [b.id, t]);
     } else {
       if (v.length < 5 || v.length > 160) return E2("Revisa la dirección.", "Check the address.");
-      // H-3 · Quien trabaja desde su casa no tiene calle guardada: escribirla aquí se la enseñaría a quien reserva. Guardián puntoBaseNuncaExacto.
-      const casa = (await c.query<{ casa: boolean }>(`select category_id in ('NEG-AUTO', 'NEG-HOGAR') and (works_from_home or operation = 'casa') as casa from businesses where id = $1`, [b.id])).rows[0]?.casa;
-      if (casa) return E2("Trabaja desde su casa: su calle no se guarda. El negocio cambia su punto base en su panel.", "They work from home: their street isn’t saved. The business changes its home base in its dashboard.");
       antes = (await c.query<{ address: string | null }>(`select address from businesses where id = $1`, [b.id])).rows[0]?.address; despues = v;
       await c.query(`update businesses set address = $2 where id = $1`, [b.id, v]);
     }
@@ -358,29 +355,6 @@ export async function platoOcultar(id: string, itemId: string, ocultar: boolean,
   return r;
 }
 
-/* P-3 · Mercado de agricultores: ocultar o volver a mostrar un puesto o un producto suyo (neg:retirar), con motivo. Quien lo lleva ve el motivo; nadie más lo
-   vuelve a mostrar. Lo apartado en un puesto oculto se cancela con aviso (lib/puestos.ts). */
-const ocultarEnMercado = (x: { puesto: string } | { producto: string }, ocultar: boolean, es: boolean) => async (c: PoolClient, s: Staff, b: B, m: string): Promise<string | null> => {
-  const E2 = (a: string, z: string) => dosIdiomas(es, a, z), P = await import("@/lib/puestos"), puesto = "puesto" in x;
-  const o = await P.ocultarDelMercado(c, s.id, b.id, x, ocultar, m);
-  if (!o) return E2("Eso ya no está en el mercado.", "That is no longer at the market.");
-  if (o.suyo) return E2("Ese puesto lo llevas tú (o una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "You run that stand (or an account merged with yours does): another team member decides it.");
-  if (o.estaba) return ocultar ? E2("Ya está oculto.", "It is already hidden.") : E2("Ya se ve en la página.", "It already shows on the page.");
-  await auditar(c, { actor: s.id, action: `${puesto ? "puesto" : "puesto.producto"}.${ocultar ? "ocultar" : "mostrar"}`, targetKind: "business", targetId: b.id, city: b.city_id, before: { nombre: o.nombre, estado: ocultar ? "visible" : "oculto" }, after: { estado: ocultar ? "oculto" : "visible" }, reason: m });
-  return null;
-};
-const dichoMercado = (ocultar: boolean, es: boolean) => (ocultar ? dosIdiomas(es, "Oculto. Quien lo lleva ve el motivo.", "Hidden. Whoever runs it sees the reason.") : dosIdiomas(es, "Se ve otra vez.", "It shows again."));
-export async function puestoOcultar(id: string, puesto: string, ocultar: boolean, motivo: string): Promise<ResAdm> {
-  const es = (await idioma()) !== "en", si = ocultar === true, x = { puesto: String(puesto ?? "") };
-  const r = await hacer(id, "retirar", motivo, ocultarEnMercado(x, si, es), dichoMercado(si, es));
-  if (r.ok && si) await (await import("@/lib/puestos")).cancelarOcultado(x.puesto);
-  return r;
-}
-export async function puestoProductoOcultar(id: string, producto: string, ocultar: boolean, motivo: string): Promise<ResAdm> {
-  const es = (await idioma()) !== "en", si = ocultar === true;
-  return hacer(id, "retirar", motivo, ocultarEnMercado({ producto: String(producto ?? "") }, si, es), dichoMercado(si, es));
-}
-
 /* Contenido · ocultar o restaurar una reseña con motivo (neg:retirar). Sale de la página y de las ★; el autor ve el motivo. */
 export async function resenaOcultar(id: string, resena: string, ocultar: boolean, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -429,7 +403,7 @@ export async function vacanteOcultar(id: string, job: string, ocultar: boolean, 
     const j = (await c.query<{ title: string; hidden: boolean }>(`select title->>'es' as title, hidden_at is not null as hidden from job_postings where id = $1::bigint and business_id = $2 and status <> 'removed' for update`, [job, b.id])).rows[0];
     if (!j) return E2("Esa vacante ya no está.", "That job opening is no longer there.");
     if (j.hidden === ocultar) return ocultar ? E2("Ya está oculta.", "It is already hidden.") : E2("Ya se ve.", "It is already visible.");
-    await c.query(`update job_postings set hidden_at = $3, hidden_reason = $4, hidden_by = $5, hidden_cause = $6, updated_at = case when status = 'filled' then updated_at else now() end where id = $1::bigint and business_id = $2`,
+    await c.query(`update job_postings set hidden_at = $3, hidden_reason = $4, hidden_by = $5, hidden_cause = $6, updated_at = now() where id = $1::bigint and business_id = $2`,
       [job, b.id, ocultar ? new Date() : null, ocultar ? m : null, ocultar ? s.id : null, k]);
     // 9m · Los reportes abiertos de la vacante (L309) quedan resueltos al ocultarla.
     if (ocultar) await c.query(`update content_reports set status = 'actioned', decided_by = $2, decided_at = now() where target_kind = 'job' and target_id = $1 and status = 'open'`, [String(job), s.id]);

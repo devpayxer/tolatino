@@ -42,9 +42,7 @@ Solo Pro, cualquier categoría. Versión: 6 nov 2026. Audiencia: vecino. Tema: e
 |---|---|
 | Negocio Free | No hay pestaña; el panel muestra «Publica vacantes con pago real por hora · Ver Pro». |
 | Ya aplicaste | La vacante dice «Ver mi solicitud»; no se aplica dos veces a la misma. |
-| Retiraste tu solicitud | Desde ese momento el negocio solo ve tu nombre y la inicial de tu apellido, sin teléfono ni nota; puedes volver a aplicar mientras siga abierta. |
-| No te eligieron, o la vacante se cubrió | El negocio ve tus datos 30 días más; después, solo tu nombre y la inicial, y ya no puede cambiar su respuesta. |
-| Te quedaste con el trabajo | Tu nombre completo se queda; tu teléfono y tu nota dejan de salir a los 30 días de cubrirse la vacante. |
+| Retiraste tu solicitud | El negocio ya no la ve; puedes volver a aplicar mientras siga abierta. |
 | El negocio pausa la vacante | No sale y nadie nuevo aplica; las solicitudes se quedan. |
 | «Ya la cubrí» o «Quitar» | Deja de salir; a quien esperaba respuesta le sale «No seleccionado» con vacantes parecidas. |
 | Entrevista | La persona ve el día y la hora y la confirma; el dueño ve «Entrevista confirmada». Si pasó la hora, ya no se confirma. |
@@ -62,14 +60,7 @@ notificaciones.
 **¿Por qué no puedo pedir el CV o los papeles?** Porque en To'Latino nadie tiene que mostrar su estatus, SSN ni pagar para
 pedir trabajo. Lo que necesitas saber se habla en la entrevista.
 
-**¿Quién ve mi teléfono?** Solo el negocio al que aplicaste y quien del equipo tenga acceso a «Lo que vendes», mientras tu solicitud siga viva. Si la retiras, no te
-seleccionan o cierran la vacante, dejan de verlo. Si te llamaron o te invitaron a una entrevista, lo ven hasta 30 días después de cubrirla. El equipo de To'Latino, si mira el panel del negocio, no lo ve.
-Tú siempre ves lo que mandaste.
-
-**Cubrí la vacante y ya no veo el apellido de quien contraté.** El nombre completo se queda si en «Le vas a llamar» y «Entrevista» hay como mucho tantas
-personas como puestos buscabas. Al cubrirla, marca «No seleccionado» a quien no elegiste (tienes 30 días) y guarda aparte los datos de quien contrates.
-
-**Vuelvo a publicar una vacante que cubrí hace más de 30 días, ¿y las solicitudes de antes?** Siguen cerradas. Las nuevas llegan completas.
+**¿Quién ve mi teléfono?** Solo el negocio al que aplicaste y quien del equipo tenga acceso a «Lo que vendes».
 
 ## English
 
@@ -106,9 +97,7 @@ personas como puestos buscabas. Al cubrirla, marca «No seleccionado» a quien n
 |---|---|
 | Free business | No tab; the panel shows «Post jobs with real hourly pay · See Pro». |
 | You already applied | The job post says «See my application»; you cannot apply twice to the same one. |
-| You withdrew your application | From then on the business only sees your first name and last initial, without your phone or note; you can apply again while it stays open. |
-| You were not chosen, or the job was filled | The business sees your details for 30 more days; after that, only your first name and last initial, and it can no longer change its answer. |
-| You got the job | Your full name stays; your phone and note stop showing 30 days after the job is filled. |
+| You withdrew your application | The business no longer sees it; you can apply again while it stays open. |
 | The business pauses the job post | It does not show and nobody new applies; the applications stay. |
 | «I filled it» or «Remove» | It stops showing; whoever was waiting for a reply sees «Not selected» with similar job posts. |
 | Interview | The person sees the day and time and confirms it; the owner sees «Interview confirmed». If the time passed, it can no longer be confirmed. |
@@ -125,11 +114,4 @@ personas como puestos buscabas. Al cubrirla, marca «No seleccionado» a quien n
 **Why can't I ask for the résumé or papers?** Because at To'Latino nobody has to show their status or SSN, or pay, to ask for work. What you need to know is
 discussed in the interview.
 
-**Who sees my phone?** Only the business you applied to and whoever on the team has access to «What you sell», while your application is active. If you withdraw it, you are not
-selected or the job closes, they stop seeing it. If they called you or invited you to an interview, they see it up to 30 days after the job is filled. The To'Latino team, if they look at the business panel, does not
-see it. You always see what you sent.
-
-**I filled the job and no longer see the last name of the person I hired.** The full name stays if «You will call» and «Interview» hold at most as many people
-as openings you had. When you fill it, mark «Not selected» for those you did not choose (you have 30 days) and keep your hire's details on your side.
-
-**I post again a job I filled more than 30 days ago. What about the old applications?** They stay closed. New ones arrive complete.
+**Who sees my phone?** Only the business you applied to and whoever on the team has access to «What you sell».

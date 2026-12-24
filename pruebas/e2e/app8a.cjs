@@ -222,7 +222,7 @@ const PUENTE = `if (window === window.top) {
   const cuerpo1 = K1.toString().split('\n')[1].slice(0, 40), cuerpo2 = K2.toString().split('\n')[1].slice(0, 40);
   const respuestas = [];
   pa.on('response', async (r) => { try { if (r.request().resourceType() !== 'image') respuestas.push(await r.text()); } catch { /* sin cuerpo */ } });
-  await pa.goto(B + '/admin/sistema/integraciones'); await pa.getByText('LLAVES DE LAS TIENDAS · 0 DE 10').waitFor();
+  await pa.goto(B + '/admin/sistema/integraciones'); await pa.getByText('LLAVES DE LAS TIENDAS · 0 DE 9').waitFor();
   await pa.screenshot({ path: OUT + 'a8a-llavero-vacio-1360.png', fullPage: true });
   await enFila(pa, APNS, 'Subir archivo').click();
   await pa.getByText('Apple · llave de avisos (APNs)').first().waitFor();
@@ -240,7 +240,7 @@ const PUENTE = `if (window === window.top) {
   ok(sql(`select count(*) from store_secrets`) === '0', 'con un código equivocado no se guarda nada');
   await pa.getByRole('textbox', { name: 'CÓDIGO DE 6 NÚMEROS' }).fill(cod);
   await boton(pa, 'Guardar en el llavero').click();
-  await pa.getByText(/LLAVES DE LAS TIENDAS · 1 DE 10/).waitFor();
+  await pa.getByText(/LLAVES DE LAS TIENDAS · 1 DE 9/).waitFor();
   ok(true, 'guardada: vuelve a la lista con 1 de 8');
   T = await texto(pa);
   const corta = (h) => `${h.slice(0, 16).replace(/(.{4})(?=.)/g, '$1 ')} … ${h.slice(-4)}`;
@@ -269,7 +269,7 @@ const PUENTE = `if (window === window.top) {
   await pa.getByRole('textbox', { name: 'CÓDIGO DE 6 NÚMEROS' }).fill(cod2);
   await pa.getByRole('textbox', { name: 'MOTIVO (QUEDA EN LA AUDITORÍA)' }).fill('Llave nueva de prueba 8a');
   await pa.locator('input[type=file]').setInputFiles(S + '/llaves8a/AuthKey_TEST8A0002.p8');
-  await boton(pa, 'Guardar en el llavero').click(); await pa.getByText(/LLAVES DE LAS TIENDAS · 1 DE 10/).waitFor();
+  await boton(pa, 'Guardar en el llavero').click(); await pa.getByText(/LLAVES DE LAS TIENDAS · 1 DE 9/).waitFor();
   await pa.getByText(/Reemplazada por la versión 2/).first().waitFor();
   T = await texto(pa);
   ok(T.includes(`v2 · SHA-256 ${corta(H2)}`) && T.includes('RETIRADAS · 180 DÍAS') && T.includes('Reemplazada por la versión 2'), 'reemplazar: la v2 viva, la v1 retirada con su motivo');

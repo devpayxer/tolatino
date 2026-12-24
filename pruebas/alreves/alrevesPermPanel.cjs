@@ -34,7 +34,7 @@ const casos = [
   [PN, '  const f0 = fuerza({', '  const faqsN = (await db().query<{ n: number }>(`select count(*)::int as n from faqs where business_id = $1`, [id])).rows[0]?.n ?? 0; void faqsN;\n  const f0 = fuerza({', 'datosPanel consulta faqs sin la condición de su parte'],
   // Lista permitida: tablas que el guardián no nombra (operations, coupons, chat_threads) y por «join», también caen.
   [PN, '  const f0 = fuerza({', '  const ops = (await db().query<{ n: number }>(`select count(*)::int as n from operations where business_id = $1`, [id])).rows[0]?.n ?? 0; void ops;\n  const f0 = fuerza({', 'datosPanel consulta operations sin la condición de su parte'],
-  [PN, 'const cu = !pag && !ord ? { vivos: 0, pend: 0, codigos: 0, hasta: null } : { ...(await', 'const cu = { ...(await', 'datosPanel consulta coupons sin la condición de su parte'],
+  [PN, 'const cu = !pag && !ord ? { vivos: 0, pend: 0 } : (await', 'const cu = (await', 'datosPanel consulta coupons sin la condición de su parte'],
   [PN, '  const f0 = fuerza({', '  const hilos = (await db().query(`select t.id from businesses b2 join chat_threads t on t.business_id = b2.id where b2.id = $1 limit 3`, [id])).rows; void hilos;\n  const f0 = fuerza({', 'datosPanel consulta chat_threads sin la condición de su parte'],
   // Columnas de las neutras con datos de una persona o del plan: una columna nueva de u. o x. falla; users sin alias, también.
   [PN, 'u.first_name as owner, c.timezone as tz,', 'u.first_name as owner, u.birth_date as nac, c.timezone as tz,', 'datosPanel lee users.birth_date: fuera de su lista de columnas'],

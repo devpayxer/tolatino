@@ -14,7 +14,7 @@ const EC = 'apps/web/lib/envios-cancelar.ts', RD = 'apps/web/lib/repartidor-dine
 const G = 'cancelarEnvioNegocioDevuelve', G2 = 'cancelarDevuelveMismoCamino';
 const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer]
-  [G, 'el monto lo manda la pantalla', EC, 'llave: string, pagar: boolean): Promise<Cancelado | { ok: false; msg: Bi }> {', 'llave: string, centavos = 0): Promise<Cancelado | { ok: false; msg: Bi }> {', true],
+  [G, 'el monto lo manda la pantalla', EC, 'llave: string): Promise<Cancelado | { ok: false; msg: Bi }> {', 'llave: string, centavos = 0): Promise<Cancelado | { ok: false; msg: Bi }> {', true],
   [G, 'otra sentencia que escribe una devolución', EC, '        devs.push(x.id);', '        await c.query("insert into leg_charge_refunds (charge_id) values (1)");\n        devs.push(x.id);', true],
   [G2, 'envios-cancelar.ts vuelve a escribir su devolución dentro de cancelarEnvioConDevolucion', EC, '        devs.push(x.id);', '        await c.query("insert into leg_charge_refunds (charge_id) values (1)");\n        devs.push(x.id);', true],
   [G, 'una devolución que no se puede deja el envío cancelado', EC, 'if (x && "ok" in x) throw new NoDevuelve(x);', 'if (x && "ok" in x) continue;', true],
@@ -44,7 +44,7 @@ const casos = [
   [G, 'lo retenido se suelta sin el candado del tramo', EC, 'soltarTramoConCandado(id, { esperaMs: SOLTAR_ESPERA_WEB_MS })', '(await import("./repartidor-dinero")).sinRepartidorDetalle(id)', true],
   [G, 'la devolución no va a Stripe por la función de siempre', EC, 'const e = await RD.ejecutarDevolucionTramo(id).catch(() => "pending" as const);', 'const e = "pending" as const;', true],
   [G, 'la devolución por el pool y no por la transacción', EC, 'await RD.devolucionDelNegocio(c, quien,', 'await RD.devolucionDelNegocio(db() as never, quien,', true],
-  [G, 'la acción del panel manda un monto', AC, 'cancelarEnvioConDevolucion(quien(a), String(numero ?? ""), String(llave), !!(await accesoPanel(id, "pay")))', 'cancelarEnvioConDevolucion(quien(a), String(numero ?? ""), String(llave), 1)', true],
+  [G, 'la acción del panel manda un monto', AC, 'cancelarEnvioConDevolucion(quien(a), String(numero ?? ""), String(llave))', 'cancelarEnvioConDevolucion(quien(a), String(numero ?? ""), String(llave), 1)', true],
   [G, 'la pantalla manda otra llave en cada toque', UI, 'envCancelar(id, n, canc.llave)', 'envCancelar(id, n, uuid())', true],
   [G2, 'envios-cancelar.ts escribe una devolución fuera de su función', EC, 'export function textoCancelado', 'async function _otra(c: { query: (q: string) => Promise<unknown> }) { await c.query("insert into leg_charge_refunds (charge_id) values (1)"); }\nexport function textoCancelado', true],
   [G, 'control: un comentario más', EC, 'const NUM_ENVIO = /^E-\\d{1,12}$/;', '// nota\nconst NUM_ENVIO = /^E-\\d{1,12}$/;', false],

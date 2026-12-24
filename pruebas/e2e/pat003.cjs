@@ -236,8 +236,6 @@ const totalDe = (d) => Number(sql(`select count(distinct d.event_id) from event_
     const SC = ins(C, 'now()', MEDIANOCHE7, false), SP = ins(PAS, 'now()', "now() + interval '7 days'", false);
     const PIC = cobro(SC, 1500);
     const SF = ins(F, "now() - interval '7 days'", "now() - interval '1 minute'", true);
-    // S-48 · El precio subió de $15 a $17: la renovación solo sigue si quien paga lo aceptó (sin su sí no se renueva ni se cobra: patrocinio-precio-visto).
-    sql(`update event_sponsorships set renew_ok_cents = 1700 where id = ${SF}`);
     await pc.goto(B + '/eventos');
     ok(await espera(async () => (await pc.locator(`[data-screen-label="APP-EVT-BUSQ · desktop"] [data-patrocinado-evt="${SC}"]`).count()) === 1), 'el patrocinio del evento que se va a cancelar sale');
     sql(`update events set status = 'cancelled', cancelled_at = now(), cancelled_by = 'business', cancel_reason = 'prueba ${TAG}' where id = ${C}`);

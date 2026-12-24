@@ -47,7 +47,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     `select id, name as nombre from cities where (cardinality($1::text[]) = 0 or id = any($1::text[])) order by (status = 'on') desc, sort, name`, [s.ciudadesRol])).rows;
   return (
     <AnchoInicial w={await anchoInicial()}>
-    <Shell yo={{ nombre, rol: ((lang === "en" && s.roleNameEn) || s.roleName).toUpperCase(), iniciales }} grupos={grupos} casos={{ ...(await casosAbiertos(s)), tomar: s.puede("colas", "aprobar") }} ciudades={ciudades} vista={s.ciudadVista} lang={lang}>
+    <Shell yo={{ nombre, rol: s.roleName.toUpperCase(), iniciales }} grupos={grupos} casos={{ ...(await casosAbiertos(s)), tomar: s.puede("colas", "aprobar") }} ciudades={ciudades} vista={s.ciudadVista} lang={lang}>
       <Pendiente>{children}</Pendiente>
     </Shell>
     </AnchoInicial>

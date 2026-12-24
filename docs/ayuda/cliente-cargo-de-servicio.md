@@ -1,6 +1,6 @@
 # Cargo de servicio y pedido pequeño · Service fee and small order fee
 
-_Pantallas: Finalizar pedido (`/n/{negocio}/pagar`), el pedido del mercado (`/n/{negocio}/mercado`), Tu pedido (`/pedido/{número}`), el pedido del mercado (`/mercado/{número}`) y el recibo por correo. Teléfono y escritorio. Versión: 22 dic 2026. Audiencia: vecino. Tema: pedidos._
+_Pantallas: Finalizar pedido (`/n/{negocio}/pagar`), el pedido del mercado (`/n/{negocio}/mercado`), Tu pedido (`/pedido/{número}`), el pedido del mercado (`/mercado/{número}`) y el recibo por correo. Teléfono y escritorio. Versión: 13 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 - Cuando pides comida o al mercado y **pagas con tarjeta en la app**, el total lleva un **cargo de servicio** de To'Latino: el **8 %** de lo que pagas por la comida o la compra, como mínimo **$0.99** y como máximo **$4.99**.
@@ -27,9 +27,7 @@ _Pantallas: Finalizar pedido (`/n/{negocio}/pagar`), el pedido del mercado (`/n/
 - **Ya enviado, los precios no cambian:** el envío, la propina y los precios quedan fijos con tu pedido. En el mercado, lo que va por peso se cobra por el peso real y los cambios que tú apruebas cambian el total; si algo se devuelve, sale como devolución aparte.
 - **El negocio declina o el pedido se cancela y se devuelve todo:** se devuelve también el cargo de servicio y el de pedido pequeño.
 - **Devolución de una parte:** el cargo de servicio se devuelve en la misma proporción que el pedido (si se te devuelve la mitad, vuelve la mitad del cargo).
-- **En el mercado recibes menos de lo que pediste** (faltó un producto o pesó menos): el cargo se vuelve a calcular sobre lo que de verdad recibes y **baja**. **Nunca sube**: si pesó más, pagas el cargo que viste al pedir. Lo mismo al por mayor, si aceptas menos cajas.
-  - Ejemplo: pediste **$50.00** y viste un cargo de **$4.00**. Recibes **$30.00**: el cargo queda en **$2.40**. Recibes **$10.00**: queda en **$0.99**, el mínimo. Si no hay nada de lo que pediste, no se cobra nada, tampoco el cargo.
-  - El de **pedido pequeño** no aparece si no lo tenías, aunque lo que recibas sea menos de $12.
+- **Mercado con productos por peso:** el cargo se fija al pedir, con el subtotal estimado; el peso real no lo cambia. Si al final el negocio no tiene nada de lo que pediste, no se cobra.
 - **Propina:** es aparte y es para quien te lo entrega; con el equipo del negocio, la recibe el negocio y se la paga. El cargo de servicio no es propina.
 
 ## Preguntas frecuentes
@@ -64,9 +62,7 @@ _Pantallas: Finalizar pedido (`/n/{negocio}/pagar`), el pedido del mercado (`/n/
 - **Once sent, prices don't change:** delivery, tip and prices stay fixed with your order. At a market, items by weight are charged by their real weight and the changes you approve change the total; if something is refunded, it shows as a separate refund.
 - **The business declines or the order is cancelled and fully refunded:** the service fee and the small order fee are refunded too.
 - **Partial refund:** the service fee is refunded in the same proportion as the order (if half is refunded, half the fee comes back).
-- **You get less than you ordered from a market** (an item was out or weighed less): the fee is calculated again on what you actually get and **goes down**. It **never goes up**: if it weighed more, you pay the fee you saw when you ordered. The same applies to wholesale orders if you accept fewer cases.
-  - Example: you ordered **$50.00** and saw a **$4.00** fee. You get **$30.00**: the fee is **$2.40**. You get **$10.00**: it is **$0.99**, the minimum. If the market has nothing you ordered, nothing is charged, the fee included.
-  - The **small order fee** is not added if you didn't have it, even if what you get is under $12.
+- **Market with items by weight:** the fee is set when you order, on the estimated subtotal; the real weight does not change it. If in the end the business has nothing you asked for, it is not charged.
 - **Tip:** it is separate and it is for your driver; with the business's own team, the business receives it and pays it to them. The service fee is not a tip.
 
 ### Frequently asked questions

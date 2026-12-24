@@ -222,12 +222,11 @@ export async function elegirCambio(userId: string, numero: string, eleccion: "ke
 }
 
 /* ── Cancelar una fecha o todo el evento ── */
-export async function cancelarEvento(q: Quien, eventoId: string, alcance: "date" | "event", fechaId: string | null, motivo: MotivoCx | "admin", nota: string, alGuardar?: AlGuardar<{ porDevolver: number }>, porSeguridad = false): Promise<Res<{ cx: string; devueltas: number; pendientes: number }>> {
+export async function cancelarEvento(q: Quien, eventoId: string, alcance: "date" | "event", fechaId: string | null, motivo: MotivoCx | "admin", nota: string, alGuardar?: AlGuardar<{ porDevolver: number }>): Promise<Res<{ cx: string; devueltas: number; pendientes: number }>> {
   if (!ID.test(String(eventoId)) || (fechaId !== null && !ID.test(String(fechaId)))) return falla("Ese evento no existe.", "That event does not exist.");
   if (!(motivo in MOTIVOS_CX) || (motivo === "admin") !== (q.tipo === "admin")) return falla("Elige el motivo.", "Pick the reason.");
   const n = limpiar(nota, 500);
-  // S-46 · Por seguridad la nota va vacía: el motivo del equipo queda en el evento oculto y en la auditoría, no en lo que leen los que iban.
-  if (q.tipo === "admin" && !porSeguridad && n.length < 4) return falla("Escribe el motivo.", "Write the reason.");
+  if (q.tipo === "admin" && n.length < 4) return falla("Escribe el motivo.", "Write the reason.");
   let cx: string;
   try {
     cx = await tx(async (c) => {
@@ -241,9 +240,7 @@ export async function cancelarEvento(q: Quien, eventoId: string, alcance: "date"
       if (!["live", "paused"].includes(e.st)) throw no("Solo se cancela un evento publicado.", "Only a live event can be cancelled.");
       // 6f · Un evento de varios días se cancela entero (un pase vale todos los días: no se cancela un día suelto).
       if (e.kind === "span" && alcance === "date") throw no("Un evento de varios días se cancela entero.", "A multi-day event is cancelled as a whole.");
-      // S-46 · Un evento de varios días es un solo boleto: si ya empezó el primero, ya empezó entero y no se cancela solo.
-      if (porSeguridad && e.kind === "span" && (await c.query(`select 1 from event_dates where event_id = $1::bigint and status in ('scheduled', 'done') and starts_at <= now() limit 1`, [eventoId])).rowCount) throw no("Este evento ya empezó.", "This event already started.");
-      const F = (await c.query<{ id: string }>(`select id::text from event_dates where event_id = $1::bigint and status = 'scheduled' and ends_at > now() and (not $2::boolean or starts_at > now()) order by starts_at for update`, [eventoId, porSeguridad])).rows.map((x) => x.id);
+      const F = (await c.query<{ id: string }>(`select id::text from event_dates where event_id = $1::bigint and status = 'scheduled' and ends_at > now() order by starts_at for update`, [eventoId])).rows.map((x) => x.id);
       if (!F.length) throw no("Este evento ya no tiene fechas por delante.", "This event has no dates ahead.");
       let scope = alcance;
       if (scope === "date" && (!fechaId || !F.includes(fechaId))) {

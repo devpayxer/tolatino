@@ -18,8 +18,6 @@ export const TIPOS = {
   asc_api_key: { es: "App Store Connect · llave de la API", en: "App Store Connect · API key", ext: [".p8"], forma: "pem" },
   apns_key: { es: "Apple · llave de avisos (APNs)", en: "Apple · push key (APNs)", ext: [".p8"], forma: "pem" },
   fcm_service_account: { es: "Firebase · cuenta de servicio (avisos de Android)", en: "Firebase · service account (Android push)", ext: [".json"], forma: "sa" },
-  // Apps listas para tiendas · El google-services.json: opcional (sin él, las apps de Android se compilan igual, sin avisos). firebase-android.ts.
-  firebase_android: { es: "Firebase · configuración de Android (google-services.json)", en: "Firebase · Android configuration (google-services.json)", ext: [".json"], forma: "firebase" },
   play_service_account: { es: "Google Play · cuenta de servicio", en: "Google Play · service account", ext: [".json"], forma: "sa" },
   android_upload_keystore: { es: "Android · llave de subida", en: "Android · upload key", ext: [".jks", ".keystore", ".p12"], forma: "bin" },
   ios_dist_cert: { es: "Apple · certificado de distribución", en: "Apple · distribution certificate", ext: [".p12"], forma: "bin" },
@@ -203,7 +201,7 @@ export const huellaDe = (b: Buffer) => createHash("sha256").update(b).digest("he
 
 /* Lo que se puede saber del archivo sin guardarlo en claro: que tenga la forma de su tipo y sus datos públicos. */
 type Meta = Record<string, string>;
-export function revisarArchivo(tipo: TipoLlave, nombre: string, b: Buffer, extra: Meta): { ok: true; meta: Meta } | { ok: false; msg: string; en?: string } {
+export function revisarArchivo(tipo: TipoLlave, nombre: string, b: Buffer, extra: Meta): { ok: true; meta: Meta } | { ok: false; msg: string } {
   const t = TIPOS[tipo], ext = (/\.[a-z0-9]+$/i.exec(nombre)?.[0] ?? "").toLowerCase();
   if (t.forma === "generada") return { ok: false, msg: "Esta llave no se sube: la genera el servidor." };
   if (t.forma === "texto") return { ok: false, msg: "Esta llave no es un archivo: se pega." };
@@ -222,9 +220,6 @@ export function revisarArchivo(tipo: TipoLlave, nombre: string, b: Buffer, extra
     meta.correo = String(j.client_email).slice(0, 120);
     if (typeof j.project_id === "string") meta.proyecto = j.project_id.slice(0, 80);
     if (typeof j.private_key_id === "string") meta.id_llave = j.private_key_id.slice(0, 12);
-  } else if (t.forma === "firebase") {
-    // Lo de adentro (los cuatro paquetes, un solo proyecto) lo revisa guardar(), venga de donde venga.
-    try { JSON.parse(b.toString("utf8")); } catch { return { ok: false, msg: "No es un archivo JSON válido.", en: "It is not a valid JSON file." }; }
   } else if (t.forma === "token") {
     // 8h · Un token de GitHub en un .txt (una línea): de grano fino (github_pat_…) o clásico (ghp_…). Nada más en el archivo.
     if (!/^(github_pat_[A-Za-z0-9_]{40,255}|ghp_[A-Za-z0-9]{36})\r?\n?$/.test(b.toString("utf8"))) return { ok: false, msg: "No es un token de GitHub (github_pat_… o ghp_…, una sola línea)." };
@@ -241,58 +236,22 @@ export function revisarArchivo(tipo: TipoLlave, nombre: string, b: Buffer, extra
   return { ok: true, meta };
 }
 
-/* Apps listas para tiendas · Una llave que no se puede guardar, con su porqué en los dos idiomas (quien llama deshace su transacción y lo dice). */
-export class LlaveNoSirve extends Error { constructor(readonly msg: Bi, readonly codigo: string) { super(`llave_no_sirve: ${codigo}`); this.name = "LlaveNoSirve"; } }
-/* Las dos de Firebase (la cuenta de servicio, que manda los avisos, y la configuración de las apps, que los recibe) son del MISMO proyecto: se mira en
-   las dos direcciones, con un candado común para que dos subidas a la vez no se cuelen. */
-const FIREBASE: readonly TipoLlave[] = ["fcm_service_account", "firebase_android"];
-async function mismoProyecto(c: PoolClient, tipo: TipoLlave, meta: Meta): Promise<void> {
-  if (!FIREBASE.includes(tipo)) return;
-  await c.query(`select pg_advisory_xact_lock(hashtextextended('llavero:firebase_proyecto', 0))`);
-  const otra = FIREBASE.find((x) => x !== tipo)!;
-  const f = (await c.query<{ p: string | null }>(`select meta->>'proyecto' as p from store_secrets where kind = $1 and retired_at is null`, [otra])).rows[0];
-  if (f && (!f.p || f.p !== meta.proyecto)) throw new LlaveNoSirve({ es: `Es de otro proyecto de Firebase: la que ya está («${TIPOS[otra].es}») es de ${f.p ?? "un proyecto sin nombre"}. Las dos van del mismo; si cambiaste de proyecto, retira primero esa.`,
-    en: `It is from another Firebase project: the one already there («${TIPOS[otra].en}») is from ${f.p ?? "an unnamed project"}. Both must match; if you changed projects, withdraw that one first.` }, "proyecto");
-}
-/* El candado de un tipo de llave: quien lo toma decide solo hasta que termina su transacción (guardar() toma el mismo). */
-export const candadoLlave = (c: PoolClient, tipo: TipoLlave) => c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`llavero:${tipo}`]);
-
-/* Guardar (dentro de la transacción de quien sube, que ya revisó el permiso y el código). Devuelve la huella y la versión.
-   Apps listas para tiendas · La sube una persona del equipo (`actor`) o nace en una corrida del CI (`ci`: solo la primera llave de subida, llave-subida.ts):
-   exactamente una de las dos (la base lo exige). La llave de subida, venga de quien venga, tiene que abrir con la contraseña derivada de SU versión, y la
-   huella de su certificado queda anotada para cada app en la misma transacción (al retirarla, la base retira también esas filas). */
-export async function guardar(c: PoolClient, x: { tipo: TipoLlave; contenido: Buffer; meta: Meta; vence: string | null; motivo: string } & ({ actor: string; ci?: undefined } | { actor: null; ci: { run: string } })): Promise<{ huella: string; version: number; id: string }> {
+/* Guardar (dentro de la transacción de quien sube, que ya revisó el permiso y el código). Devuelve la huella y la versión. */
+export async function guardar(c: PoolClient, x: { tipo: TipoLlave; contenido: Buffer; meta: Meta; vence: string | null; actor: string; motivo: string }): Promise<{ huella: string; version: number; id: string }> {
   const huella = huellaDe(x.contenido), sobre = sellar(x.tipo, x.contenido);
-  let meta = x.meta, cert: string | null = null;
-  if (x.tipo === "firebase_android") {
-    const f = (await import("./firebase-android")).revisarFirebase(x.contenido);
-    if (!f.ok) throw new LlaveNoSirve(f.msg, "firebase");
-    meta = { ...meta, proyecto: f.proyecto };
-  }
-  await mismoProyecto(c, x.tipo, meta);
   await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`llavero:${x.tipo}`]);
   const prev = (await c.query<{ id: string; version: number; fingerprint: string }>(`select id::text, version, fingerprint from store_secrets where kind = $1 and retired_at is null for update`, [x.tipo])).rows[0];
   const version = ((await c.query<{ v: number }>(`select coalesce(max(version), 0) + 1 as v from store_secrets where kind = $1`, [x.tipo])).rows[0]?.v) ?? 1;
-  if (x.tipo === "android_upload_keystore") {
-    const { ALIAS_SUBIDA, PORQUE_ALMACEN, revisarAlmacen } = await import("./almacen");
-    const clave = claveAlmacen(x.tipo, version), a = clave ? revisarAlmacen(x.contenido, clave) : null;
-    if (!a?.ok) throw new LlaveNoSirve(PORQUE_ALMACEN[a ? a.motivo : "clave"], a ? a.motivo : "clave");
-    cert = a.sha256; meta = { ...meta, alias: ALIAS_SUBIDA };
-  }
   if (prev) await c.query(`update store_secrets set retired_at = now(), retired_by = $2, retired_reason = $3 where id = $1`, [prev.id, x.actor, `Reemplazada por la versión ${version}`]);
   const id = (await c.query<{ id: string }>(
-    `insert into store_secrets (kind, version, blob_enc, meta, fingerprint, size_bytes, expires_on, uploaded_by, uploaded_ci_run) values ($1, $2, $3, $4::jsonb, $5, $6, $7::date, $8, $9) returning id::text`,
-    [x.tipo, version, sobre, JSON.stringify(meta), huella, x.contenido.length, x.vence, x.actor, x.ci?.run ?? null])).rows[0]!.id;
-  // Una llave de subida firma las cuatro apps: una fila por app.
-  if (cert) await c.query(`insert into app_signing_certs (app, sha256, origin, secret_id) select a, $2, 'subida', $3::bigint from unnest($1::text[]) a`, [(await import("../app-nativa-comun")).CLAVES_APP, cert, id]);
+    `insert into store_secrets (kind, version, blob_enc, meta, fingerprint, size_bytes, expires_on, uploaded_by) values ($1, $2, $3, $4::jsonb, $5, $6, $7::date, $8) returning id::text`,
+    [x.tipo, version, sobre, JSON.stringify(x.meta), huella, x.contenido.length, x.vence, x.actor])).rows[0]!.id;
   // 9j · Llaves que se reemplazan: cada rotación queda anotada (solo inserción) con la huella vieja y la nueva, quién y por qué.
   if (prev) await c.query(`insert into key_rotations (key_name, version, old_fp, new_fp, by, reason) values ($1, $2, $3, $4, $5, $6)`,
     [x.tipo, version, prev.fingerprint, huella, x.actor, String(x.motivo ?? "").trim().slice(0, 300).padEnd(3, ".")]);
-  const despues = { llave: TIPOS[x.tipo].es, version, huella: huella.slice(0, 16), ...meta, ...(cert ? { certificado: cert.slice(0, 16) } : {}) };
-  if (x.actor === null) await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, after, reason) values ('system', $1, 'llavero.crear', 'store_secret', $2, $3::jsonb, $4)`,
-    [`ci:${x.ci.run}`, id, JSON.stringify(despues), x.motivo]);
-  else await auditar(c, { actor: x.actor, action: "llavero.subir", targetKind: "store_secret", targetId: id,
-    before: prev ? { llave: TIPOS[x.tipo].es, version: prev.version, huella: prev.fingerprint.slice(0, 16) } : undefined, after: despues, reason: x.motivo });
+  await auditar(c, { actor: x.actor, action: "llavero.subir", targetKind: "store_secret", targetId: id,
+    before: prev ? { llave: TIPOS[x.tipo].es, version: prev.version, huella: prev.fingerprint.slice(0, 16) } : undefined,
+    after: { llave: TIPOS[x.tipo].es, version, huella: huella.slice(0, 16), ...x.meta }, reason: x.motivo });
   return { huella, version, id };
 }
 
@@ -325,7 +284,7 @@ export async function retirar(id: string, actor: string, motivo: string): Promis
 }
 
 export type FilaLlave = {
-  id: string; kind: TipoLlave; version: number; fingerprint: string; meta: Meta; size: number; vence: string | null; quien: string | null; run: string | null; at: string;
+  id: string; kind: TipoLlave; version: number; fingerprint: string; meta: Meta; size: number; vence: string | null; quien: string | null; at: string;
   retirada: string | null; motivo: string | null; lecturas: number; ultima: string | null; ultimaOk: boolean | null;
 };
 const ISO = (c: string) => `to_char(${c} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
@@ -333,7 +292,7 @@ const ISO = (c: string) => `to_char(${c} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:
 export async function listar(): Promise<FilaLlave[]> {
   return (await db().query<FilaLlave>(
     `select s.id::text, s.kind, s.version, s.fingerprint, s.meta, s.size_bytes as size, to_char(s.expires_on, 'YYYY-MM-DD') as vence,
-            nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as quien, s.uploaded_ci_run as run, ${ISO("s.uploaded_at")} as at,
+            nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as quien, ${ISO("s.uploaded_at")} as at,
             ${ISO("s.retired_at")} as retirada, s.retired_reason as motivo,
             (select count(*)::int from store_secret_reads r where r.secret_id = s.id) as lecturas,
             (select ${ISO("max(r.at)")} from store_secret_reads r where r.secret_id = s.id) as ultima,

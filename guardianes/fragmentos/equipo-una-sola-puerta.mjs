@@ -15,7 +15,7 @@ const PUERTA = [`${L}puerta.ts`, `${A}api/puerta/vivo/route.ts`];
 const CASA = {
   [`${L}comunidad.ts`]: "no te recomiendas a ti", [`${L}resenas.ts`]: "no reseñas lo tuyo", [`${L}toques.ts`]: "los toques de la casa no cuentan", [`${L}ficha.ts`]: "la visita de la casa no cuenta",
   [`${L}patrocinio-entrada.ts`]: "la entrada de la casa no cuenta", [`${L}datos/fusionar.ts`]: "a dónde va lo de una cuenta que se une", [`${L}negocio-se-fue.ts`]: "a quién se le dijo que se cerraba",
-  [`${L}equipo-invitacion.ts`]: "ya está en el equipo", [`${L}seguridad-cita.ts`]: "quien va a esa visita pide ayuda aunque no abra el panel", [`${L}solicitudes.ts`]: "a nombre de quién queda el trabajo", [`${L}estimados.ts`]: "a nombre de quién queda el estimado",
+  [`${L}equipo-invitacion.ts`]: "ya está en el equipo", [`${L}solicitudes.ts`]: "a nombre de quién queda el trabajo", [`${L}estimados.ts`]: "a nombre de quién queda el estimado",
   [`${L}sillas.ts`]: "la silla rentada y su propia cuenta de cobro", [`${L}admin-usuarios.ts`]: "la ficha de una persona en el Super Admin",
 };
 const VIEJAS = ["0008_negocios", "0112_puerta", "0113_puerta_sin_conexion", "0163_panel_acceso_equipo", "0260_el_equipo_no_actua_sobre_su_negocio", "0292_links_y_ajustes_con_tope", "0319_puerta_flujo_completo", "0555_partes_vivas", "1240_equipo_hoy"];

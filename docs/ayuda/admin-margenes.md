@@ -23,7 +23,7 @@ _Pantallas: Super Admin › Planes › **Márgenes** (`/admin/planes?tab=mar`) y
 - **El cliente tenía la pantalla abierta con los montos de antes:** su pedido no se envía; se le pide revisar el total.
 
 ## Dónde se ve lo cobrado
-- **Transacciones:** cada pedido con tarjeta dice su cargo de servicio (en Mercados y al por mayor, ya cobrado, el que de verdad se cobró: baja si el cliente recibió menos y nunca sube), y la tarjeta de comisión de 90 días suma aparte el cargo de servicio de los clientes. La comisión del negocio se cuenta sin el cargo de servicio.
+- **Transacciones:** cada pedido con tarjeta dice su cargo de servicio, y la tarjeta de comisión de 90 días suma aparte el cargo de servicio de los clientes. La comisión del negocio se cuenta sin el cargo de servicio.
 - **Devoluciones:** una devolución total devuelve también el cargo de servicio; una parcial, en proporción (Stripe devuelve la parte del cobro de To'Latino en la misma proporción).
 
 ## Preguntas frecuentes
@@ -53,7 +53,7 @@ _Pantallas: Super Admin › Planes › **Márgenes** (`/admin/planes?tab=mar`) y
 - **The customer had the screen open with the old amounts:** their order isn't sent; they are asked to check the total.
 
 ### Where to see what was charged
-- **Transactions:** each card order shows its service fee (for market and wholesale orders already charged, the one actually charged: it goes down if the customer got less and never goes up), and the 90-day commission card adds the customers' service fee separately. The business commission is counted without the service fee.
+- **Transactions:** each card order shows its service fee, and the 90-day commission card adds the customers' service fee separately. The business commission is counted without the service fee.
 - **Refunds:** a full refund also returns the service fee; a partial one, in proportion (Stripe returns To'Latino's part of the charge in the same proportion).
 
 ### Frequently asked questions

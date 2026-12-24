@@ -16,15 +16,15 @@ export type Accion = "ver" | "editar" | "aprobar" | "retirar" | "exportar" | "en
    Casi 270 consultas filtran con `s.cities`, así que el selector filtra todas las secciones a la vez sin tocar ninguna. Una ciudad elegida NUNCA da más
    alcance que el rol: debe estar entre las del rol. `ciudadesRol` son las del rol (vacío = todas) y `ciudadVista` la elegida (null = «Todas»).
    Lo que se exige de «alguien con todas las ciudades» (`!s.cities.length`) se vuelve más estricto mientras hay una elegida, nunca menos. */
-export type Staff = Yo & { role: string; roleName: string; roleNameEn?: string; cities: string[]; ciudadesRol: string[]; ciudadVista: string | null; puede: (s: string, a: Accion) => boolean; colas: string[] };
+export type Staff = Yo & { role: string; roleName: string; cities: string[]; ciudadesRol: string[]; ciudadVista: string | null; puede: (s: string, a: Accion) => boolean; colas: string[] };
 export const COOKIE_CIUDAD = "tl_adm_ciudad";
 
 
 /* La fila del equipo de una persona (rol, ciudades y permisos), SIN mirar el segundo factor. Solo la usan staff() y la pantalla de los dos pasos. */
 async function filaEquipo(u: Yo): Promise<Staff | null> {
   // 9n · Las colas que ve su rol (queue_roles, editable por un Admin en Colas).
-  const r = await db().query<{ role: string; role_name: string; role_name_en: string | null; cities: string[]; perms: string[] | null; colas: string[] }>(
-    `select m.role, r.name->>'es' as role_name, r.name->>'en' as role_name_en, m.cities,
+  const r = await db().query<{ role: string; role_name: string; cities: string[]; perms: string[] | null; colas: string[] }>(
+    `select m.role, r.name->>'es' as role_name, m.cities,
             array_agg(p.section || ':' || p.action) filter (where p.allowed) as perms,
             array(select q.queue from queue_roles q where q.role = m.role and q.allowed) as colas
        from staff_members m join staff_roles r on r.key = m.role
@@ -42,7 +42,7 @@ async function filaEquipo(u: Yo): Promise<Staff | null> {
     const c = (await cookies()).get(COOKIE_CIUDAD)?.value ?? "";
     if (/^[a-z0-9-]{2,24}$/.test(c) && (!rol.length || rol.includes(c)) && (await db().query("select 1 from cities where id = $1", [c])).rowCount) vista = c;
   } catch { /* sin petición (barrido, prueba): sin ciudad elegida */ }
-  return { ...u, role: m.role, roleName: m.role_name, roleNameEn: m.role_name_en ?? m.role_name, cities: vista ? [vista] : rol, ciudadesRol: rol, ciudadVista: vista, puede: (s, a) => set.has(`${s}:${a}`), colas: m.colas ?? [] };
+  return { ...u, role: m.role, roleName: m.role_name, cities: vista ? [vista] : rol, ciudadesRol: rol, ciudadVista: vista, puede: (s, a) => set.has(`${s}:${a}`), colas: m.colas ?? [] };
 
 }
 

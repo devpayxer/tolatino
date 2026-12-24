@@ -3,7 +3,6 @@ import { db, tx } from "./db";
 import { PASOS_CANCELABLES, PASOS_EN_CAMINO } from "./reparto-comun";
 import { SOLTAR_ESPERA_WEB_MS, soltarTramoConCandado } from "./repartidor-ofertas";
 import { usd } from "./dinero-comun";
-import { faltaCobros } from "./devolucion-cancelar";
 
 /* 9w-con (W2, LAUNCH «Envío de un negocio que nadie tomó, en el panel» §3.6) · «Cancelar con devolución completa», desde el panel del negocio.
    El plan (repartidor-envios-mandao.md §3.6): un Envío que nadie toma vuelve al panel y, si se cancela, la devolución es completa. Aquí NO hay un cobro
@@ -46,7 +45,7 @@ async function mandar(ids: string[]): Promise<Devuelto> {
   return out;
 }
 
-export async function cancelarEnvioConDevolucion(quien: { userId: string; negocio: string }, numero: string, llave: string, pagar: boolean): Promise<Cancelado | { ok: false; msg: Bi }> {
+export async function cancelarEnvioConDevolucion(quien: { userId: string; negocio: string }, numero: string, llave: string): Promise<Cancelado | { ok: false; msg: Bi }> {
   if (!NUM_ENVIO.test(String(numero ?? ""))) return no("Ese envío no existe.", "That delivery doesn't exist.");
   if (!LLAVE.test(String(llave ?? ""))) return no("Vuelve a abrir la confirmación para cancelar.", "Open the confirmation again to cancel.");
   const e = (await db().query<{ op: string; ciudad: string; en: boolean }>(
@@ -85,9 +84,6 @@ export async function cancelarEnvioConDevolucion(quien: { userId: string; negoci
       if (!enPie.length) return no("Ese envío ya terminó: no hay nada que cancelar.", "That delivery already ended: there is nothing to cancel.");
       if (enPie.some((t) => PASOS_EN_CAMINO.has(t.s))) return no("Un repartidor ya va en camino. Cancela con «Cancelar · $3 para el repartidor».", "A driver is already on the way. Cancel with “Cancel · $3 goes to the driver”.");
       if (enPie.some((t) => !PASOS_CANCELABLES.has(t.s))) return no("Ya se recogió: ya no se puede cancelar. Si hay un problema, escríbenos.", "It was already picked up: it can no longer be canceled. If there is a problem, write to us.");
-      // S-50 · Con algo ya cobrado de esos tramos, cancelar devuelve dinero: pide «Cobros» (antes de mover nada).
-      const cobrados = (await c.query<{ pay: string }>(`select status as pay from leg_charges where leg_id = any($1::bigint[]) and kind in ('leg', 'tip') and status in ('captured', 'partially_refunded')`, [enPie.map((t) => t.id)])).rows;
-      const sinPermiso = faltaCobros(cobrados.map((x) => ({ status: "", pay: x.pay })), pagar); if (sinPermiso) return sinPermiso;
       for (const t of enPie) {
         // La vuelta programada se cancela sola con la ida (delivery_legs_despues): se vuelve a mirar antes de moverla.
         const ahora = (await c.query<{ s: string }>(`select status as s from delivery_legs where id = $1::bigint`, [t.id])).rows[0]?.s;

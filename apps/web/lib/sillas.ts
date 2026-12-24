@@ -32,7 +32,7 @@ export type CobroSilla = { miembro: string; nombre: string; silla: number | null
 export async function cobroSilla(userId: string, miembro: string): Promise<CobroSilla | null> {
   if (!UUID.test(miembro)) return null;
   const r = (await qAcceso<{ nombre: string; silla: number | null; biz: string; bname: string; dep: number | null; estado: string | null; banco: string | null; pide: number | null }>({ usuario: userId }, 
-    `select m.display_name as nombre, m.chair_seat as silla, b.id as biz, b.name as bname, case when b.svc_model = 'chair' then m.chair_deposit_cents end as dep, mp.status as estado, mp.bank_last4 as banco, jsonb_array_length(mp.requirements) as pide
+    `select m.display_name as nombre, m.chair_seat as silla, b.id as biz, b.name as bname, m.chair_deposit_cents as dep, mp.status as estado, mp.bank_last4 as banco, jsonb_array_length(mp.requirements) as pide
        from business_members m join businesses b on b.id = m.business_id left join member_payout_accounts mp on mp.member_id = m.id
       where m.id = $1 and m.user_id = $2 and m.kind = 'renter' and m.status = 'active'`, [miembro, userId])).rows[0];
   if (!r) return null;

@@ -15,7 +15,7 @@ certificado del Department of Human Services en el registro público. Ningún in
 ## Qué pasa en cada caso
 - **Vence o la retira el estado:** To'Latino la marca vencida y tu página dice que no hay una licencia verificada; el filtro se apaga solo.
 - **Una familia dice «No tenían licencia»:** tu licencia pasa a revisión.
-- **Sin licencia vigente y verificada** puedes publicar, pero no recibes solicitudes, lista de espera ni puedes ofrecer un cupo por la app: tu página lo dice. Lo ya confirmado sigue igual. Lo que estaba pendiente no se cancela, pero no se puede confirmar ni aceptar hasta que la licencia esté vigente; «No hay cupo» sí. En cuanto To'Latino verifica la licencia, todo vuelve solo.
+- **Sin licencia verificada** puedes publicar, pero tu página lo dice antes de que pidan cupo.
 
 ## FAQ
 - **¿Por qué no salgo en «Con licencia» si la tengo?** Porque To'Latino aún no la verificó o venció.
@@ -35,7 +35,7 @@ of Human Services certificate in the public registry. No switch turns it on: it 
 - **It expires or the state withdraws it:** To'Latino marks it expired, your page says there is no verified license and the filter turns
   off on its own.
 - **A family reports «They had no license»:** your license goes back to review.
-- **Without a current, verified license** you can still publish, but you get no requests or waitlist and cannot offer a spot in the app: your page says so. What was already confirmed stays as it is. What was pending is not cancelled, but it cannot be confirmed or accepted until the license is current; «No openings» still works. Once To'Latino verifies the license, everything comes back on its own.
+- **Without a verified license** you can still publish, but your page says so before anyone asks for a seat.
 
 ### FAQ
 - **Why am I not under «Licensed» if I have one?** Because To'Latino has not verified it yet, or it expired.

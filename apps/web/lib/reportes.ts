@@ -4,6 +4,7 @@ import { compaSoporteAnalitica, contactosYVistas, dinero, embudos, eventosAnalit
 import { BASE_URL, encolar } from "./correo";
 import { marco, type Fila } from "./correo/plantillas";
 import { db, tx } from "./db";
+import { dbAnalisis } from "./db-analisis";
 
 /* 9g · Reportes programados de Analítica por correo (ADM-ANALIT «reportes programados»; prototipo secAnalit › Exportar: «Se envía cada lunes 8 AM»).
    Quien tiene analit:exportar programa una pestaña cada día, semana o mes; el barrido lo manda a las 8:00 AM de Hazleton (cada día · el lunes · el día
@@ -106,8 +107,7 @@ export async function barrerReportes(): Promise<number> {
   // en silencio para siempre: sale fallida (se pausa en Analítica › Reportes).
   const U = await import("./barrido-uno"), B = new U.Fallos("reportes"), TOPE = 50;
   let n = 0, hechos = 0;
-  // Seguridad · S-36 · A quién le llega se lee por la conexión de la app; por la de análisis van solo las cifras.
-  await U.porTandas(B, TOPE, async (vistos) => hechos >= TOPE ? [] : (await db().query<{ id: string; tab: string; cada: Cada; uid: string; email: string | null; lang: string; cities: string[]; turno: string }>(
+  await U.porTandas(B, TOPE, async (vistos) => hechos >= TOPE ? [] : (await dbAnalisis().query<{ id: string; tab: string; cada: Cada; uid: string; email: string | null; lang: string; cities: string[]; turno: string }>(
     `select r.id::text, r.tab, r.cada, u.id::text as uid, u.email::text as email, coalesce(u.lang, 'es') as lang, m.cities, to_char(${TURNO}, 'YYYY-MM-DD"T"HH24:MI') as turno
        from scheduled_reports r join users u on u.id = r.by_staff_id join staff_members m on m.user_id = r.by_staff_id and m.status = 'active'
       where r.status = 'activo'

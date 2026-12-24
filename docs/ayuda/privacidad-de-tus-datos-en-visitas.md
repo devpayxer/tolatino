@@ -29,7 +29,6 @@ pago o carta del trabajo»).
   de cerrar la prueba.
 - **La dirección de un cuarto:** el dueño no la publica; te llega a ti cuando confirma la visita.
 - **Tu nota:** se borra a los 30 días de cerrar la visita.
-- **El carro que das a cambio:** el dealer lo ve hasta 30 días después de cerrar la visita. Tú lo sigues viendo.
 - **Consejería, capellanía, oración y recuperación:** los avisos no dicen el lugar ni el servicio, y la nota va cifrada.
 - **Los datos de tu hijo:** solo los ve la parroquia y se borran a los 30 días de terminar.
 - **Fotos de una Ayuda** (recibos, contratos): son privadas; solo las ven el negocio y To'Latino para resolverla.
@@ -67,7 +66,6 @@ The papers that an owner or a dealer asks for **are brought in person**; the pag
   test drive is closed.
 - **A room's address:** the owner does not publish it; it reaches you when the visit is confirmed.
 - **Your note:** it is deleted 30 days after the visit is closed.
-- **The car you trade in:** the dealer sees it up to 30 days after the visit is closed. You keep seeing it.
 - **Counseling, chaplaincy, prayer and recovery:** the notices do not say the place or the service, and the note is encrypted.
 - **Your child's data:** only the parish sees it and it is deleted 30 days after it ends.
 - **Photos in a Help request** (receipts, contracts): they are private; only the business and To'Latino see them to resolve it.
