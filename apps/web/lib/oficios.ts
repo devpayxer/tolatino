@@ -10,6 +10,7 @@ import { AUTO } from "./cobro/auto";
 import { HOGAR } from "./cobro/hogar";
 import { CONTROL_OK, PLAN_MENSUAL, PLAN_OFRECIDO } from "./visible-publico";
 import { TARIFA_FABRICA } from "./oficios-texto";
+import { usd } from "./dinero-comun";
 
 /* Servicios de Auto y Hogar (Fase 4 · 4a). Diseño: dash2-asv.js (Servicios de Auto, una sola lista para panel, ficha,
    Booking y Super Admin), neg-hogar-listing.js / neg-hogar-book.js (Hogar), dash2-cat.js blocksB (Tu herramienta).
@@ -137,6 +138,12 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
   const k = String(p?.k ?? "");
   if (!KINDS[rubro].includes(k)) return { ok: false, es: "Elige cómo lo cobras.", en: "Pick how you charge." };
   const s = (p?.a ?? {}) as Record<string, unknown>, a: Attrs = {};
+  // Un precio que pasa del tope se dice; no se guarda recortado (lib/monto.ts es la regla de los montos opcionales).
+  const rg = Array.isArray(s.rng) ? s.rng : [], topeRg = rubro === "auto" ? 5_000_000 : 10_000_000;
+  const pasa = ([[p?.cents, 2_000_000, !["cotiza", "lav", "pres"].includes(k)], [rg[0], topeRg, k === "cotiza" || k === "pres"], [rg[1], topeRg, k === "cotiza" || k === "pres"], [s.min, 2_000_000, k === "area"],
+    [s.alt, 100_000, k === "diag"], [s.sur, 100_000, k === "emer"], ...(Array.isArray(s.sz) ? s.sz.map((z) => [z, 200_000, k === "lav"] as const) : []),
+    ...(Array.isArray(s.x) ? s.x.slice(0, 6).map((z) => [(z as { p?: unknown } | null)?.p, 200_000, k !== "grua"] as const) : [])] as [unknown, number, boolean][]).find(([v, max, va]) => va && Number(v) > max);
+  if (pasa) return { ok: false, es: `Ese precio llega hasta ${usd(pasa[1])}.`, en: `That price goes up to ${usd(pasa[1])}.` };
   let cents = ent(p?.cents, 0, 2_000_000) ?? 0;
   const days = Array.isArray(s.days) ? [ent(s.days[0], 1, 30), ent(s.days[1], 1, 30)] : null;
   let dur: number | null = days && days[0] && days[1] ? null : ent(p?.dur, 5, 600);
