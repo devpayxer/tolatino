@@ -199,9 +199,14 @@ const op = (num) => sql(`select status || '|' || coalesce(status_detail, '') fro
     };
     const E2 = await confirmada(m, C1, U1, '');
     const dep2 = Number(pago(E2).split('|')[1]);
+    // S-62 · La hoja se abre a 73 h («es gratis») y el plazo vence con ella abierta: el toque no cancela, dice el costo y la misma hoja enseña la regla nueva.
+    sql(`update operations set scheduled_at = now() + interval '73 hours' where number = '${E2}'`);
+    await m.goto(B + `/privado/${E2}`); await clic(btn(m, 'Cancelar el evento')); await contiene(m, 'es gratis');
     sql(`update operations set scheduled_at = now() + interval '71 hours' where number = '${E2}'`);
-    await m.goto(B + `/privado/${E2}`); await clic(btn(m, 'Cancelar el evento'));
+    await clic(btn(m, 'Sí, cancelar'));
+    ok(await contiene(m, 'Todavía no se canceló nada') && op(E2).startsWith('confirmed') && pago(E2) === `captured|${dep2}|0`, `la hoja decía «gratis» y ya cuesta: no se cancela y dice cuánto (${op(E2)}, ${pago(E2)})`);
     ok(await contiene(m, 'Faltan menos de 72 h: el depósito de'), 'cancelar a 71 h: «Faltan menos de 72 h: el depósito … se queda con …»');
+    await m.waitForTimeout(400); await m.screenshot({ path: OUT + 's62-hoja-m.png' }); await m.setViewportSize({ width: 1360, height: 900 }); await m.screenshot({ path: OUT + 's62-hoja-d.png' }); await m.setViewportSize({ width: 390, height: 844 });
     await clic(btn(m, 'Sí, cancelar')); await contiene(m, 'CANCELADO');
     ok(await esperaV(() => pago(E2), `captured|${dep2}|0`) === `captured|${dep2}|0` && sql(`select (details->>'perdio') || '|' || cancel_reason from operations where number = '${E2}'`) === 'true|tarde', 'a 71 h: sin devolución, el depósito se queda con el restaurante');
     ok(await contiene(m, 'El depósito se quedó con Sabor Dominicano'), 'cliente: «El depósito se quedó con …»');

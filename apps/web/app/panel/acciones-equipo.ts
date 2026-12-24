@@ -15,8 +15,7 @@ import { recalcularFiltrosSP } from "@/lib/salud-pro";
    negocio de cada persona, si sale en la página y quitar del equipo. Nada se borra: estados ('removed' + motivo).
    Solo sale quien aceptó; la foto, la bio y los idiomas los pone cada persona (el dueño, los suyos). */
 type Bi = { es: string; en: string };
-export type SmsInv = "si" | "manana" | "stop" | "no"; // salió · sale a las 7 AM · ese número pidió no recibir SMS · no salió por otra razón
-export type ResEq = { ok: true; sms?: SmsInv } | { ok: false; mensaje: Bi };
+export type ResEq = { ok: true; sms?: boolean } | { ok: false; mensaje: Bi };
 const no = (es: string, en: string): ResEq => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -49,16 +48,13 @@ async function persona(a: Acceso, mid: unknown): Promise<Fila | null> {
 /* 9l · El SMS de invitación (L106, L980): «{Negocio} te invitó a su equipo en To'Latino como {rol}. Tu código de invitación: {código}. Vence en 7 días.»,
    como la invitación de porteros: avisarTelefono (si el número ya tiene cuenta, también le llega a su campana; si no, solo el SMS, cifrado). Sale por el
    único camino de los SMS (reintentos y estado de entrega). 9n-2: el SMS lleva el enlace `/e/{código}` (lib/equipo-invitacion.ts: un solo uso, vence a los 7 días, solo con el teléfono invitado).
-   Devuelve si el SMS salió (o quedó en el simulador del sandbox); si el número pidió STOP o no hay proveedor, la pantalla dice la verdad. */
-async function enviarInvitacion(a: Acceso, tel: string | null, code: string, rol: string): Promise<SmsInv> {
-  if (!tel) return "no";
-  const { avisarTelefono } = await import("@/lib/avisos");
-  // Seguridad · S-02 (revisión de 0470, B1) · El número sin cuenta: el estado lo devuelve avisarTelefono (no se vuelve a leer phone_messages por plantilla
-  // y minuto, que podía tomar el SMS de otra invitación). Con cuenta: su aviso (notifications), como siempre.
-  const sinCuenta = await avisarTelefono(tel, "equipo_invitado", { negocio: a.negocio.name, rol: rol || { es: "equipo", en: "team" } }, { href: `/e/${code}`, ref: ["business", a.negocio.id], city: a.negocio.city_id });
-  const s = sinCuenta ?? (await db().query<{ st: string }>(
-    `select n.sms_status as st from notifications n join users u on u.id = n.user_id where u.phone = $1 and n.tpl = 'equipo_invitado' and n.created_at > now() - interval '1 minute' order by n.id desc limit 1`, [tel])).rows[0]?.st;
-  return s === "silencio" ? "manana" : s === "baja" ? "stop" : s && ["pruebas", "pendiente", "enviado", "entregado", "respaldo"].includes(s) ? "si" : "no";
+   Seguridad · S-45 · Devuelve si se espera que el SMS le llegue ahora (smsLlegaAhora: si hay envío, el STOP de ese número y la hora de la ciudad del negocio): responde
+   igual, y tarda igual, tenga o no cuenta ese teléfono. El aviso sale después de responder (trasResponder) y lo que devuelve no sale de aquí. Guardián respuestaIgualConOSinCuenta. */
+async function enviarInvitacion(a: Acceso, tel: string | null, code: string, rol: string): Promise<boolean> {
+  if (!tel) return false;
+  const { avisarTelefono, smsLlegaAhora } = await import("@/lib/avisos");
+  await (await import("@/lib/tras-responder")).trasResponder("aviso equipo_invitado", () => avisarTelefono(tel, "equipo_invitado", { negocio: a.negocio.name, rol: rol || { es: "equipo", en: "team" } }, { href: `/e/${code}`, ref: ["business", a.negocio.id], city: a.negocio.city_id }));
+  return smsLlegaAhora(tel, a.negocio.city_id);
 }
 
 export async function equipoInvitar(id: string, x: { kind: string; name: string; phone: string; role: string; partes?: string[] }): Promise<ResEq> {
@@ -85,7 +81,7 @@ export async function equipoInvitar(id: string, x: { kind: string; name: string;
       await auditar(c, a, "panel.equipo_invitar", r.rows[0]!.id, { name, kind, partes });
     });
   } catch (e) {
-    if (e instanceof NoToca) return { ok: false, mensaje: e.mensaje };
+    if (e instanceof NoToca) return no(`${e.mensaje.es}`, `${e.mensaje.en}`);
     if ((e as { code?: string }).code === "23505") return no("Ese teléfono ya está en tu equipo.", "That phone is already on your team.");
     throw e;
   }
@@ -103,7 +99,7 @@ export async function equipoReenviar(id: string, mid: string): Promise<ResEq> {
   if (!a) return SIN_ACCESO;
   const m = await persona(a, mid);
   if (!m || m.status !== "invited") return no("Esa invitación ya no está.", "That invite is gone.");
-  if (m.invite_sends >= 5) return { ok: false, mensaje: MUCHOS_SMS };
+  if (m.invite_sends >= 5) return no(`${MUCHOS_SMS.es}`, `${MUCHOS_SMS.en}`);
   const code = randomBytes(6).toString("base64url");
   const r = await cambio(async (c) => {
     const hoy = exige(await puedeTocar(c, a, m.id, undefined, ["invited"]));
@@ -112,7 +108,7 @@ export async function equipoReenviar(id: string, mid: string): Promise<ResEq> {
     await c.query(`update business_members set invite_code = $2, invited_by = $3, invited_at = now(), invite_expires_at = now() + interval '7 days', invite_sends = invite_sends + 1, updated_at = now() where id = $1 and status = 'invited'`, [m.id, code, a.yo.id]);
     await auditar(c, a, "panel.equipo_reenviar", m.id, null);
   });
-  if (!r.ok) return r;
+  if (!r.ok) return no(`${r.mensaje.es}`, `${r.mensaje.en}`);
   const pr = (await db().query<{ tel: string | null; rol: string | null }>(`select phone as tel, role->>'es' as rol from business_members where id = $1`, [m.id])).rows[0];
   return { ok: true, sms: await enviarInvitacion(a, pr?.tel ?? null, code, pr?.rol ?? "") };
 }

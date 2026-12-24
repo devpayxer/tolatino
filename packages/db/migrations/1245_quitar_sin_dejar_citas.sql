@@ -43,7 +43,7 @@ begin
   for r in select o.id, o.city_id from citas_vivas_de(m.id) v join operations o on o.id = v.id order by o.id for update of o loop
     -- La que esperaba respuesta a otra hora vuelve a pendiente, a su hora: el negocio pone a alguien o dice que no puede.
     update operations o set member_id = null, updated_at = now(), status = case when o.status = 'change_proposed' then 'pending' else o.status end,
-           respond_by = case when o.status = 'change_proposed' then greatest(o.respond_by, now() + interval '2 hours') else o.respond_by end where o.id = r.id;
+           respond_by = case when o.status = 'change_proposed' then greatest(o.respond_by, (select vence from plazo_cita(o.business_id, o.scheduled_at, o.sent_at))) else o.respond_by end where o.id = r.id;
     update change_proposals set status = 'declined', answered_at = now() where operation_id = r.id and kind = 'time' and status = 'open';
     insert into operation_events (operation_id, kind, actor, note) values (r.id, 'unassigned', 'system', jsonb_build_object('es', 'Quedó por asignar', 'en', 'Needs someone assigned'));
     insert into cita_relevos (operation_id, business_id, city_id, de_member, causa, devolver)

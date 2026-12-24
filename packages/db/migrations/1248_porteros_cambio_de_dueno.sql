@@ -26,8 +26,7 @@ create or replace function puerta_puede(fid bigint, uid uuid, staff bigint) retu
        and now() between d.doors_at - make_interval(hours => cfg_int('puerta_ventana_h')) and d.ends_at + make_interval(hours => cfg_int('puerta_ventana_h'))
        and case when staff is not null then exists (select 1 from door_staff f where f.id = staff and f.user_id = uid and f.status = 'active' and f.business_id = e.business_id
                                                      and (f.scope = 'all' or e.id = any(f.event_ids)) and now() < portero_hasta(f.owner_change_at, d.id))
-                else exists (select 1 from business_members m where m.business_id = e.business_id and m.user_id = uid and m.status = 'active'
-                                                               and (m.kind = 'owner' or m.panel_access && array['all', 'evt']::text[])) end)
+                else equipo_hoy_puede(e.business_id, uid, '{evt}') end)
 $$;
 
 create or replace function puerta_sesion_cola(p_session bigint, p_user uuid) returns door_sessions language plpgsql as $$
@@ -41,8 +40,7 @@ begin
   if s.door_staff_id is not null and not exists (select 1 from door_staff f where f.id = s.door_staff_id and f.user_id = p_user and f.status = 'active' and (portero_hasta(f.owner_change_at, s.event_date_id) is not null or d.ends_at <= f.owner_change_at)) then
     raise exception 'puerta_revocada: ya no eres portero de ese negocio';
   end if;
-  if s.member_user_id is not null and not exists (select 1 from business_members m where m.business_id = s.business_id and m.user_id = p_user and m.status = 'active'
-                                                     and (m.kind = 'owner' or m.panel_access && array['all', 'evt']::text[])) then
+  if s.member_user_id is not null and not equipo_hoy_puede(s.business_id, p_user, '{evt}') then
     raise exception 'puerta_revocada: ya no manejas los eventos de ese negocio';
   end if;
   -- Abierta pero ya fuera de la ventana (el barrido todavía no la cerró): igual que cerrada por el sistema, sube hasta que venza.

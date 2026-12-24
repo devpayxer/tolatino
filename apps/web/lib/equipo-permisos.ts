@@ -30,7 +30,7 @@ export function partesPedidas(x: unknown): Parte[] | null {
 
 /* Lo que quien actúa tiene HOY, leído dentro de la transacción (no lo que tenía al abrir la pantalla). null = ya no maneja el equipo. */
 async function mias(c: PoolClient, negocio: string, persona: string, fija = true): Promise<string[] | null> {
-  if (fija) await c.query(`select 1 from business_members where business_id = $1 and user_id = $2::uuid and status = 'active' order by id for update`, [negocio, persona]);
+  if (fija) await c.query(`select 1 from business_members where business_id = $1 and user_id = $2::uuid and status = 'active' order by business_members.id for update`, [negocio, persona]);
   const p = (await c.query<{ partes: string[] }>(`select partes from equipo_hoy where business_id = $1 and user_id = $2::uuid order by 'all' = any(partes) desc limit 1`, [negocio, persona])).rows[0]?.partes;
   return p && (p.includes("all") || p.includes("team")) ? p : null;
 }
@@ -72,7 +72,7 @@ export async function ponerPartes(c: PoolClient, miembro: string, partes: readon
 export async function quitarProfesional(c: PoolClient, negocio: string): Promise<{ uid: string; tpl: string; vars: Record<string, string>; href: string; ref: [string, string] }[]> {
   const b = (await c.query<{ cat: string; subs: string[] | null; city: string; name: string; dueno: string | null }>(`select category_id as cat, subcategory_ids as subs, city_id as city, name, owner_user_id::text as dueno from businesses where id = $1`, [negocio])).rows[0];
   if (!b || !clienteReservado(b.cat, b.subs)) return [];
-  const L = (await c.query<{ id: string; uid: string | null; nombre: string; status: string; partes: string[] }>(`select id::text, user_id::text as uid, display_name as nombre, status, panel_access as partes from business_members where business_id = $1 and status in ('active', 'invited') and kind <> 'owner' order by id for update`, [negocio])).rows.filter((m) => soloProfesional(m.partes));
+  const L = (await c.query<{ id: string; uid: string | null; nombre: string; status: string; partes: string[] }>(`select id::text, user_id::text as uid, display_name as nombre, status, panel_access as partes from business_members where business_id = $1 and status in ('active', 'invited') and kind <> 'owner' order by business_members.id for update`, [negocio])).rows.filter((m) => soloProfesional(m.partes));
   for (const m of L) {
     await ponerPartes(c, m.id, [], false);
     await c.query(`insert into audit_entries (actor_kind, action, target_kind, target_id, city_id, after, meta) values ('system', 'panel.equipo_permisos', 'business', $1, $2, $3::jsonb, $4::jsonb)`,

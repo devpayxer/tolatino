@@ -7,7 +7,6 @@ import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { AjustesPed, DetallePed, Fila as FilaPed, FilaHoy, FiltroPed, pedidosHoy, pedidosLista, TabHoy } from "@/lib/pedidos";
 import { menuAjustes } from "./acciones-menu";
 import type { Ayuda } from "@/lib/ayuda";
-import { horasTxt } from "@/lib/plazo-txt";
 import { repAsignar, repOfertaCancelar, repOfrecer, repRecogido } from "./acciones-repartidores";
 import { rutaBloque, type RutaUi } from "./RutaPanel";
 import { driveCancelar } from "./acciones-drive";
@@ -20,6 +19,7 @@ import { hoyCitas } from "./Citas";
 import { uuid } from "@/lib/uuid";
 import { avisoAceptado, avisoSinPersonal, filaEncargos, fotosPersonal, textosPersonal } from "./Encargos";
 import { abrirComoLlegar } from "@/lib/como-llegar";
+import { fechaEn } from "@/lib/zona";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { CX_ROJO_PCT, type AvisoCx } from "@/lib/cancelaciones-umbral";
 
@@ -59,7 +59,7 @@ function paso(c: Ctx, x: FilaPed, p: "aceptar" | "rechazar" | "listo" | "encamin
 export function reqRow(c: Ctx, x: FilaPed, conActs = true): Fila {
   const { E2, es } = c, tg = x.encargo?.entrega && x.st === "ready" ? ([E2("LISTO PARA LLEVAR", "READY TO GO"), "signal"] as [string, string]) : TG(E2)[x.st];
   return {
-    icon: x.encargo ? "calendar" : x.modo === "Delivery" ? "truck" : "bag", t: x.encargo ? `${E2("Encargo", "Special order")} #${x.numero}${x.encargo.entrega ? ` · ${E2("Entrega", "Delivery")}` : ""}` : `${E2("Pedido", "Order")} #${x.numero} · ${x.modo}`, s: `${nombreVisible(x.who, es)} · ${es ? x.s.es : x.s.en}`, r: money(x.amt),
+    icon: x.encargo ? "calendar" : x.modo === "Delivery" ? "truck" : "bag", t: x.encargo ? `${E2("Encargo", "Special order")} #${x.numero}${x.encargo.entrega ? ` · ${E2("Entrega", "Delivery")}` : ""}` : `${E2("Pedido", "Order")} #${x.numero} · ${x.modo === "Delivery" ? "Delivery" : E2("Recoger", "Pickup")}`, s: `${nombreVisible(x.who, es)} · ${es ? x.s.es : x.s.en}`, r: money(x.amt),
     tag: x.viaDrive ? "DOORDASH" : tg ? tg[0] : null, tone: x.viaDrive ? "signal" : tg ? tg[1] : "neutral", chev: !conActs || !!x.encargo, onClick: () => c.det(`ped:${x.numero}`),
     // P-2 · Aceptar un encargo cobra todo: se hace en su detalle, que lo dice.
     acts: conActs && x.st === "pend" && !x.encargo ? [{ l: E2("Aceptar", "Accept"), v: "primary", icon: "check", onClick: () => paso(c, x, "aceptar") }, { l: E2("Rechazar", "Decline"), v: "secondary", icon: null, onClick: () => paso(c, x, "rechazar") }] : undefined,
@@ -165,6 +165,8 @@ export function hoyTablero(c: Ctx): (Bloque | null)[] {
 /* Detalle de un pedido (detBlocks): cliente, prometido, pago, nota, platos, total, historial y lo que sigue. */
 const MOT_AY = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { falta: E2("Falta algo", "Something is missing"), equivocado: E2("Llegó algo equivocado", "Wrong item"), frio: E2("Llegó frío o mal preparado", "Cold or poorly made"), danado: E2("Llegó dañado o derramado", "Damaged or spilled"), tarde: E2("Llegó tarde", "Arrived late"), nollego: E2("No le llegó", "It never arrived"), pago: E2("Problema con el pago", "Payment issue"), otro: E2("Otro problema", "Something else") }; };
 const QUIERE_AY = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { reponer: E2("Pide que se lo repongan", "Asks for a replacement"), devolver: E2("Pide que le devuelvan lo de esos platos", "Asks for a refund of those dishes"), avisar: E2("Solo quiere que lo sepan", "Just wants you to know") }; };
+/* Hasta cuándo se contesta una ayuda (respond_by), con su día, en la hora de la ciudad del negocio. */
+const hastaAyuda = (iso: string, es: boolean, tz: string) => fechaEn(iso, es, tz, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/a\.\s?m\./i, "AM").replace(/p\.\s?m\./i, "PM");
 /* Ayuda con el pedido en el detalle (diseño Mi cuenta · solicitud; el negocio responde en las horas de Configuración · ayuda_negocio_h). */
 function ayudaBloques(c: Ctx, numero: string): (Bloque | null)[] {
   const { E2, es, d } = c, a = c.ped?.ayuda;
@@ -174,7 +176,7 @@ function ayudaBloques(c: Ctx, numero: string): (Bloque | null)[] {
     { type: "kv", items: [{ k: E2("QUÉ PASÓ", "WHAT HAPPENED"), v: m }, ...(a.items.length ? [{ k: E2("PLATOS", "DISHES"), v: a.items.map((x) => `${x.q} × ${x.n}`).join(" · ") }] : []), { k: E2("QUÉ QUIERE", "WANTS"), v: q }, ...(a.body ? [{ k: E2("SU NOTA", "THEIR NOTE"), v: a.body }] : [])] }];
   if (a.foto) out.push({ type: "photos", k: E2("SU FOTO", "THEIR PHOTO"), cols: 3, items: [{ key: a.foto, bg: `url("${a.foto}")`, onClick: () => window.open(a.foto!, "_blank", "noopener") }] });
   if (a.status === "open") out.push(
-    { type: "note", tone: "warn", icon: "clock", t: E2(`Respóndele en ${horasTxt(a.plazoH, true)}. Si no, To’Latino revisa el caso. Si pagó con tarjeta, puedes devolverle dinero desde el pedido; si pagó en el local, la devolución la arreglan ustedes.`, `Reply within ${horasTxt(a.plazoH, false)}. If not, To’Latino reviews the case. If they paid by card, you can refund from the order; if they paid in store, you settle the refund yourselves.`) },
+    { type: "note", tone: "warn", icon: "clock", t: E2(`Respóndele antes del ${hastaAyuda(a.vence, true, d.hoy.tz)}. Si no, To’Latino revisa el caso. Si pagó con tarjeta, puedes devolverle dinero desde el pedido; si pagó en el local, la devolución la arreglan ustedes.`, `Reply by ${hastaAyuda(a.vence, false, d.hoy.tz)}. If not, To’Latino reviews the case. If they paid by card, you can refund from the order; if they paid in store, you settle the refund yourselves.`) },
     { type: "field", area: true, rows: 3, max: 500, k: E2("TU RESPUESTA · LA VE EN SU PEDIDO", "YOUR REPLY · SHOWN ON THEIR ORDER"), val: txt, count: `${txt.length}/500`, ph: a.encargo ? E2("Ej. Disculpa. Te devolvemos esa parte o lo acordamos contigo.", "e.g. Sorry. We'll refund that part or work it out with you.") : E2("Ej. Disculpa, te mandamos el plato que faltó en 30 minutos.", "e.g. Sorry, we'll send the missing dish in 30 minutes."), onChange: (v) => c.setUi({ ayT: v.slice(0, 500) }) },
     { type: "acts", items: [{ l: E2("Enviar respuesta", "Send reply"), v: "primary", icon: "check", off: txt.trim().length < 5 || c.pending, onClick: () => c.run(() => ayudaResponder(d.id, numero, txt), E2("Respuesta enviada. La ve en su pedido.", "Reply sent. They see it on their order."), () => c.setUi({ ayT: "" })) },
       // 9n-4 · Reponer sin costo: un pedido nuevo de $0 con esos platos, a la misma dirección; entra aceptado a tu cocina (y al Repartidor).
@@ -229,7 +231,7 @@ export function pedidoDetalle(c: Ctx): Sec {
   // P-2 · Un encargo: la fecha manda. Lo que se puede marcar lo dice el servidor (c.enc.det: la agenda de su día).
   const enc = x.encargo, ev = enc ? c.enc?.det ?? null : null, fecha = enc ? `${es ? enc.dia.es : enc.dia.en}, ${enc.hora}` : "";
   const out: (Bloque | null)[] = [
-    { type: "head", eye: `${enc ? E2("ENCARGO", "SPECIAL ORDER") : E2("PEDIDO", "ORDER")} · ${nombreVisible(x.who, es).toUpperCase()}`, t: enc ? `${E2("Encargo", "Special order")} #${x.numero}` : `${E2("Pedido", "Order")} #${x.numero} · ${x.modo}`, s: es ? x.s.es : x.s.en, onBack: c.closeDet },
+    { type: "head", eye: `${enc ? E2("ENCARGO", "SPECIAL ORDER") : E2("PEDIDO", "ORDER")} · ${nombreVisible(x.who, es).toUpperCase()}`, t: enc ? `${E2("Encargo", "Special order")} #${x.numero}` : `${E2("Pedido", "Order")} #${x.numero} · ${x.modo === "Delivery" ? "Delivery" : E2("Recoger", "Pickup")}`, s: es ? x.s.es : x.s.en, onBack: c.closeDet },
     { type: "kv", items: [{ k: E2("CLIENTE", "CLIENT"), v: nombreVisible(x.who, es) }, enc ? { k: E2("PARA", "FOR"), v: `${fecha} · ${enc.entrega ? E2("entrega", "delivery") : E2("recoge", "pickup")}` } : { k: E2("PROMETIDO", "PROMISED"), v: x.entrega?.llega ?? x.listo }, { k: E2("PAGO", "PAYMENT"), v: x.pago ? `${E2("Tarjeta", "Card")}${x.pago.ultimos4 ? ` ·· ${x.pago.ultimos4}` : ""} · ${(PAGO_L(es)[x.pago.estado] ?? x.pago.estado)}` : x.entrega ? E2("Efectivo al entregar", "Cash on delivery") : enc ? E2("Efectivo al recoger", "Cash at pickup") : E2("En el local", "At the store") }] },
   ];
   out.push(avisoTarde(c, x.tarde));
@@ -511,7 +513,7 @@ export function pedidosModBloques(c: Ctx): Sec {
     ...(a.delivery ? [{ icon: "dollar", t: E2("Efectivo al entregar", "Cash on delivery"), s: ext ? E2(`Con ${extN} no se cobra en efectivo: solo con tu equipo.`, `${extN} does not collect cash: only your own team.`) : E2("Cobra tu repartidor y lo cuadras en Entrega.", "Your driver collects and you settle it in Delivery."),
       tgOn: v.cashD && !ext, lock: ext, onTg: () => (ext ? c.go("dlv") : F.set({ cashD: !v.cashD })) }] : []),
   ] });
-  if (a.delivery) out.push({ type: "rows", items: [{ icon: "dollar", t: E2("Pedir propina en delivery", "Ask for a tip on delivery"), s: v.tip ? E2("El cliente elige 15, 18 o 20 % u otra cantidad. Va completa a quien entrega.", "The client picks 15, 18 or 20% or another amount. All of it goes to the driver.") : E2("Apagado: el pago no pide propina.", "Off: checkout does not ask for a tip."), tgOn: v.tip, onTg: () => F.set({ tip: !v.tip }) }] });
+  if (a.delivery) out.push({ type: "rows", items: [{ icon: "dollar", t: E2("Pedir propina en delivery", "Ask for a tip on delivery"), s: v.tip ? E2("El cliente elige 15, 18 o 20 % u otra cantidad. Es de quien entrega: si es de tu equipo, llega a ti y tú se la pagas.", "The client picks 15, 18 or 20% or another amount. It belongs to whoever delivers: if they are on your team, you receive it and pay it to them.") : E2("Apagado: el pago no pide propina.", "Off: checkout does not ask for a tip."), tgOn: v.tip, onTg: () => F.set({ tip: !v.tip }) }] });
   out.push({ type: "note", tone: "ink", icon: "shield", t: E2(`Siempre igual: ${v.auto ? "" : "el cliente cancela gratis mientras no aceptes. "}En los pedidos que pagan en tu local, To’Latino no cobra nada.`, `Always the same: ${v.auto ? "" : "the client cancels for free until you accept. "}On orders paid at your store, To’Latino takes nothing.`) });
   out.push({ type: "rows", k: E2("ASÍ LO VE EL CLIENTE", "HOW THE CLIENT SEES IT"), items: [
     ...(a.pickup ? [["store", E2(`Recoger: listo en ${pk} min.`, `Pickup: ready in ${pk} min.`)]] : []),
@@ -532,7 +534,7 @@ export function pedidosModBloques(c: Ctx): Sec {
 export function hoyAyudas(c: Ctx): Bloque[] {
   const { E2, es, d } = c, L = c.ped?.ayudas ?? [];
   if (!L.length) return [];
-  return [{ type: "rows", k: E2(`AYUDA CON PEDIDOS · RESPONDE EN ${L[0]!.plazoH} H`, `ORDER HELP · REPLY WITHIN ${L[0]!.plazoH} H`), items: L.map((a) => ({ icon: "help", t: `${a.quien} · ${E2("Pedido", "Order")} #${a.num}`,
-    s: `${(MOT_AY(es)[a.reason] ?? MOT_AY(es).otro!)}${a.items.length ? ` · ${a.items.map((x) => `${x.q} × ${x.n}`).join(", ")}` : ""}`, tag: E2("POR RESPONDER", "TO ANSWER"), tone: "action",
+  return [{ type: "rows", k: E2("AYUDA CON PEDIDOS", "ORDER HELP"), items: L.map((a) => ({ icon: "help", t: `${a.quien} · ${E2("Pedido", "Order")} #${a.num}`,
+    s: `${(MOT_AY(es)[a.reason] ?? MOT_AY(es).otro!)}${a.items.length ? ` · ${a.items.map((x) => `${x.q} × ${x.n}`).join(", ")}` : ""} · ${E2("hasta el", "until")} ${hastaAyuda(a.vence, es, d.hoy.tz)}`, tag: E2("POR RESPONDER", "TO ANSWER"), tone: "action",
     onClick: () => c.nav(`/panel/${d.id}/hoy?det=ped:${a.num}`) })) }];
 }

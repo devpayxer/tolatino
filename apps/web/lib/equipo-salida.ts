@@ -93,7 +93,7 @@ export async function soltarLoSuyo(negocio: string, miembro: string, actor: stri
     await ponerAcceso(c, { negocio });
     const L = (await c.query<{ id: string; ciudad: string }>(`select o.id::text, o.city_id as ciudad from citas_vivas_de($1::uuid) v join operations o on o.id = v.id where o.business_id = $2 and v.detalle in ('', 'seg') order by o.id for update of o`, [miembro, negocio])).rows;
     for (const o of L) {
-      await c.query(`update operations set member_id = null, updated_at = now(), status = case when status = 'change_proposed' then 'pending' else status end, respond_by = case when status = 'change_proposed' then greatest(respond_by, now() + interval '2 hours') else respond_by end where id = $1::bigint`, [o.id]);
+      await c.query(`update operations set member_id = null, updated_at = now(), status = case when status = 'change_proposed' then 'pending' else status end, respond_by = case when status = 'change_proposed' then greatest(respond_by, (select vence from plazo_cita(business_id, scheduled_at, sent_at))) else respond_by end where id = $1::bigint`, [o.id]);
       await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and kind = 'time' and status = 'open'`, [o.id]);
       await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'unassigned', 'member', $2, '{"es": "Quedó por asignar", "en": "Needs someone assigned"}'::jsonb)`, [o.id, actor]);
       await c.query(`insert into cita_relevos (operation_id, business_id, city_id, de_member, causa) values ($1::bigint, $2, $3, $4::uuid, 'soltada')`, [o.id, negocio, o.ciudad, miembro]);

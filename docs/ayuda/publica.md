@@ -34,7 +34,7 @@ Todo se guarda solo: si sales, vuelves a /publica (también desde otro teléfono
 
 ## Seguridad y privacidad
 - Las fotos se limpian en el servidor: se quitan los datos ocultos de la cámara (incluida la ubicación GPS).
-- Quien trabaja desde casa: en la página solo sale la calle; en el mapa, una zona aproximada.
+- Quien trabaja desde casa: en su página no sale su calle; en el mapa, una zona aproximada.
 - Nunca pedimos estatus migratorio ni seguro social.
 
 ## Preguntas frecuentes

@@ -67,11 +67,7 @@ export function equipoBloques(c: Ctx): (Bloque | null)[] {
   return out;
 }
 
-/* E-2 · Qué pasó con el SMS, dicho como es: salió, sale a las 7 AM, ese número pidió no recibirlos, o no salió (el enlace se puede mandar por otro lado). */
-const smsToast = (c: Ctx, si: string) => (r: { sms?: "si" | "manana" | "stop" | "no" }) => r.sms === "si" ? si
-  : r.sms === "manana" ? c.E2("Invitación guardada. De noche no mandamos SMS: sale a las 7 AM.", "Invite saved. We don’t text at night: it goes out at 7 AM.")
-  : r.sms === "stop" ? c.E2("Invitación guardada, pero ese número pidió no recibir SMS de To’Latino. Mándale tú el enlace: está en su invitación.", "Invite saved, but that number asked not to get To’Latino texts. Send them the link yourself: it is in their invite.")
-  : c.E2("Invitación guardada, pero el SMS no salió. Mándale tú el enlace: está en su invitación.", "Invite saved, but the text did not go out. Send them the link yourself: it is in their invite.");
+const smsToast = (c: Ctx, si: string) => (r: { sms?: boolean }) => (r.sms ? si : c.E2("Invitación guardada. Puede que el SMS no le llegue ahora (por la hora, porque ese número pidió no recibirlos o porque no están saliendo SMS): avísale tú a la persona.", "Invite saved. The text may not reach them now (because of the hour, because that number asked not to get them, or because texts are not going out): let the person know yourself."));
 
 export function equipoDetalle(c: Ctx, mid: string): Sec {
   const { d, E2 } = c, out: (Bloque | null)[] = [], H = (o: { eye?: string; t: string; s?: string }): Bloque => ({ type: "head", onBack: c.closeDet, ...o });

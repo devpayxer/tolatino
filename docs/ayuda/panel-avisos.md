@@ -28,6 +28,7 @@ notificación del teléfono. Panel › Más › «Lo que te avisamos». Teléfon
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| To'Latino resuelve una ayuda que pidió un cliente tuyo | Te llega un aviso con la decisión, el monto si lo hubo y el enlace a ese pedido, cita o visita. No se apaga, porque puede ser de tu dinero. |
 | Llega un pedido o una solicitud nueva | Aviso con prioridad, también de noche; tócalo para abrir la solicitud en tu panel. |
 | No tienes avisos encendidos | Te llega por texto lo que lleva texto, y todo queda en la campana de tu cuenta. |
 | El aviso no pudo llegar a un teléfono | Sale el texto de respaldo y ese teléfono deja de recibir. |
@@ -75,6 +76,7 @@ notificación del teléfono. Panel › Más › «Lo que te avisamos». Teléfon
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| To'Latino resolves a help request from a customer of yours | You get a notice with the decision, the amount if there was one and the link to that order, booking or visit. It cannot be turned off, because it may be about your money. |
 | A new order or request arrives | Priority notification, also at night; tap it to open the request in your dashboard. |
 | No notifications on | You get by text what carries text, and everything stays in your account bell. |
 | The notice could not reach a phone | The backup text goes out and that phone stops receiving. |

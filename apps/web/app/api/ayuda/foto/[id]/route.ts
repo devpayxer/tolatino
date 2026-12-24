@@ -6,6 +6,7 @@ import { db, tx } from "@/lib/db";
 import { entregarPrivado } from "@/lib/entrega-privada";
 import { llavesAEntregar } from "@/lib/fotos-privadas";
 import { accesoPanel } from "@/lib/panel";
+import { fotoRetenida } from "@/lib/retencion-legal";
 import { ayudaDeSalud, vidrioVigente } from "@/lib/sistema/vidrio";
 
 /* Ver una foto privada de una ayuda (Salud y Pro). La ven: quien la subió; el negocio de esa solicitud (con permiso de
@@ -21,6 +22,7 @@ const no = () => new NextResponse(null, { status: 404, headers: { "cache-control
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return no();
+  if (await fotoRetenida(id)) return no(); // S-47 · lo retenido no se entrega a nadie por aquí, tampoco a quien la subió
   const m = (await db().query<{ url: string; var_widths: number[] | null; uploaded_by: string | null; owner_kind: string; owner_id: string; biz: string | null; city: string | null; hnum: string | null;
     tk: string | null; tkuser: string | null; tkbiz: string | null; tkcity: string | null }>(
     `select m.url, m.var_widths, m.uploaded_by::text, m.owner_kind, m.owner_id, h.business_id as biz, h.city_id as city, h.number as hnum,

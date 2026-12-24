@@ -20,7 +20,7 @@ Ciudad (evt:aprobar); **ocultar y bloquear**: Admin (evt:retirar). Pestaña **Bu
   nota; el negocio lo corrige y lo reenvía) · **No aprobar** (motivo; el negocio lo recibe por SMS y puede apelar). Motivos: falta la edad
   mínima · la capacidad supera el aforo del local · la descripción promete algo que no se puede garantizar · la foto no corresponde al
   evento · otro.
-- **Ocultar del módulo / Volver a mostrar** (con motivo): sale de Eventos y de su página; el panel del negocio dice «OCULTO POR TO'LATINO»
+- **Ocultar del módulo / Volver a mostrar** (con motivo; al ocultar se elige si es por seguridad o por otra cosa): sale de Eventos y de su página; el panel del negocio dice «OCULTO POR TO'LATINO»
   y le llega el aviso con la apelación. Volver a mostrar devuelve el estado que tenía.
 - **Organizadores:** **Verificar** (sus eventos se publican al enviarlos, sin revisión previa) / **Quitar verificado**; **Bloquear
   publicación** (no envía ni publica; aviso con motivo y apelación) / **Permitir publicar**.
@@ -181,7 +181,7 @@ adds payouts by status and cancellations.
 - **Review:** **Approve** (it shows in Events and on its page; the business is notified, also by SMS) · **Ask for changes** (reason from the list + note; the
   business fixes it and sends it again) · **Do not approve** (reason; the business gets it by SMS and can appeal). Reasons: minimum age is missing · the
   capacity exceeds the venue's capacity · the description promises something that cannot be guaranteed · the photo does not match the event · other.
-- **Hide from the module / Show again** (with a reason): it leaves Events and its page; the business panel says «HIDDEN BY TO'LATINO» and the business gets
+- **Hide from the module / Show again** (with a reason; when hiding, you pick whether it is for safety or for another reason): it leaves Events and its page; the business panel says «HIDDEN BY TO'LATINO» and the business gets
   the notice with the appeal. Showing again brings back the status it had.
 - **Organizers:** **Verify** (their events are published when sent, with no prior review) / **Remove verified**; **Block publishing** (they cannot send or
   publish; notice with the reason and appeal) / **Allow publishing**.

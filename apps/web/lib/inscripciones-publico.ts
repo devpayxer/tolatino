@@ -8,6 +8,8 @@ import { esLiga, esMembresia, type KindDep } from "./deporte-comun";
 import { herramientaNinos } from "./ninos";
 import { esCuidado, type KindNinos, type LicNinos } from "./ninos-comun";
 import { KINDS_EDU, rubroInsc, type Bi, type KindInsc, type RubroInsc } from "./inscripciones-comun";
+import { datosPuerta } from "./puerta-insc";
+import { cierreInsc, type Cierre } from "./puerta-insc-comun";
 import { CURSO_INSC, SERVICIO_VIVO } from "./visible-publico";
 
 /* La ficha de Educación, Niños y Deporte (4ed · fase4-edu-ninos-deporte.md §4ed · neg-edu-listing.js priceFor L60–65, metaOf L94–99,
@@ -16,7 +18,8 @@ import { CURSO_INSC, SERVICIO_VIVO } from "./visible-publico";
    está inscrito ni dato alguno de un niño. Inscribirse en la app (4ee, booking) solo con un negocio Pro. */
 export type GrupoPub = { id: string; label: Bi; inicio: string; fin: string | null; libres: number; min: number | null; dows: number[] };
 export type CursoPub = { id: string; sec: string | null; name: Bi; desc: Bi; k: KindInsc; cents: number; gratis: boolean; mat: number; plan: number; g1: boolean; sem: number | null; horas: number | null;
-  cert: Bi | null; certBy: Bi | null; oficial: boolean; inc: Bi[]; no: Bi[]; team: boolean; porCancha: boolean; foto: string | null; grupos: GrupoPub[] };
+  cert: Bi | null; certBy: Bi | null; oficial: boolean; inc: Bi[]; no: Bi[]; team: boolean; porCancha: boolean; foto: string | null; grupos: GrupoPub[];
+  cerrado: Cierre | null }; // no se pide por la app (sin licencia vigente, solo contacto o fecha límite pasada): lo decide puerta-insc-comun
 export type InscPublica = {
   negocio: { id: string; nombre: string; telefono: string | null; foto: string | null };
   rubro: RubroInsc; tipo: string; secciones: { id: string; name: Bi }[]; cursos: CursoPub[]; tags: string[]; hoy: string;
@@ -39,7 +42,7 @@ export async function inscPublica(negocio: string): Promise<InscPublica | null> 
   if (!b || !rubro) return null;
   const fv = b.fv ?? [];
   const S = await db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]);
-  const I = (b.off ?? {}).svc ? [] : (await db().query<Omit<CursoPub, "grupos">>(
+  const I = (b.off ?? {}).svc ? [] : (await db().query<Omit<CursoPub, "grupos" | "cerrado">>(
     `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.svc_kind as k, i.price_cents as cents, i.is_free as gratis, coalesce(i.deposit_cents, 0) as mat,
             coalesce((i.svc_attrs->>'plan_n')::int, 0) as plan, coalesce((i.svc_attrs->>'g1')::boolean, false) as g1, (i.svc_attrs->>'sem')::int as sem, (i.svc_attrs->>'horas')::int as horas,
             i.svc_attrs->'cert' as cert, i.svc_attrs->'certBy' as "certBy", coalesce((i.svc_attrs->>'oficial')::boolean, false) as oficial,
@@ -52,7 +55,8 @@ export async function inscPublica(negocio: string): Promise<InscPublica | null> 
     `select g.id::text, g.item_id::text as item, g.label, g.starts_on::text as inicio, g.ends_on::text as fin, greatest(0, g.seats_total - g.seats_outside - g.seats_booked) as libres, g.start_min as min, g.dows
        from class_groups g where g.item_id = any($1::bigint[]) and g.status = 'open' and (g.ends_on is null or g.ends_on >= $2::date) order by g.starts_on, g.start_min nulls first, g.id`, [I.map((x) => x.id), b.hoy])).rows : [];
   const activa = b.plan === "pro" && await cuentaActiva(negocio); // IV (POR-6) · sin cuenta de cobro no se retiene matrícula ni depósito: la página no los anuncia (el precio ya los incluye)
-  const cursos: CursoPub[] = I.map((x) => ({ ...x, mat: depositoVisible(x.mat, activa), grupos: G.filter((g) => g.item === x.id).map(({ item: _i, ...g }) => g) }));
+  const puerta = I.length ? await datosPuerta(negocio, db()) : null;
+  const cursos: CursoPub[] = I.map((x) => ({ ...x, mat: depositoVisible(x.mat, activa), cerrado: puerta ? cierreInsc(puerta, x.k, G.some((g) => g.item === x.id)) : null, grupos: G.filter((g) => g.item === x.id).map(({ item: _i, ...g }) => g) }));
   const usados = new Set(cursos.map((x) => x.sec));
   let tipo = "", ninos: InscPublica["ninos"] = null, dep: InscPublica["dep"] = null;
   if (rubro === "edu") tipo = tipoDe(KINDS_EDU, b.tipo, b.ov, "curso");

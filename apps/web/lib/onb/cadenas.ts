@@ -1,5 +1,5 @@
 // GENERADO por scripts/catalogo/portar-onboarding.mjs junto con datos.ts. No editar a mano.
-// fuente: sha256 de datos.ts = 1eb2876d7334df60f18161dc33c82b2bbda6b8bc58b4d552a3dba5bbb81a65b6
+// fuente: sha256 de datos.ts = 45b465c9e8077351543a140320b55e7c5f048bb92866a5b386c7dafa39c9c6c7
 /* Cada par ES/EN que trae la config de «Publica tu negocio» (datos.ts), escrito como E2("es", "en") para que el extractor de cadenas (scripts/cms/extraer.mjs) lo
    meta al catálogo del CMS. La pantalla los lee con E2(x[0], x[1]) y dosIdiomas busca el par exacto: lo que se edite en Super Admin › Cadenas sale ahí.
    No se llama: solo existe para que el catálogo vea los textos. */
@@ -62,7 +62,7 @@ export const CADENAS_ONB = (es: unknown): string[] => {
     E2("Consulta", "Consultation"),
     E2("escritorio u oficina", "desk or office"),
     E2("Nadie te garantiza un resultado.", "No one can guarantee you a result."),
-    E2("Apartar y pickup", "Hold and pickup"),
+    E2("Apartar y recoger", "Hold and pickup"),
     E2("tu tienda", "your store"),
     E2("Vestido de quinceañera", "Quinceañera dress"),
     E2("Se puede apartar o pedir", "Can be held or ordered"),
@@ -214,7 +214,7 @@ export const CADENAS_ONB = (es: unknown): string[] => {
     E2("Marca todo lo que haces. Con esto se encienden tus pedidos y tus mesas.", "Pick everything you do. This turns on your orders and tables."),
     E2("ELIGE UNA O VARIAS", "PICK ONE OR MORE"),
     E2("Comer aquí", "Dine in"),
-    E2("Para llevar · pickup", "Takeout · pickup"),
+    E2("Para llevar · recoger", "Takeout · pickup"),
     E2("Delivery propio", "Own delivery"),
     E2("Catering y eventos", "Catering and events"),
     E2("Aceptar reservaciones", "Take reservations"),
@@ -323,7 +323,7 @@ export const CADENAS_ONB = (es: unknown): string[] => {
     E2("Mesa de cumpleaños", "Birthday table"),
     E2("Con esto se encienden los pedidos en línea.", "This turns on online orders."),
     E2("ADEMÁS DE LA TIENDA", "BESIDES THE STORE"),
-    E2("Pickup: lo preparo y lo recogen", "Pickup: I pack it, they pick it up"),
+    E2("Para recoger: lo preparo y lo recogen", "Pickup: I pack it, they pick it up"),
     E2("Entrega a domicilio", "Home delivery"),
     E2("Costo de la entrega", "Delivery fee"),
     E2("0 = entrega gratis", "0 = free delivery"),

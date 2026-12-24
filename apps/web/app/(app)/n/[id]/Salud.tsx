@@ -6,7 +6,7 @@
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type ComponentType, type MouseEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type ComponentType, type MouseEvent } from "react";
 import type { Seguro } from "@/lib/mis-seguros";
 import { compat, nombreSeguro, precioSalud, type SeguroRef } from "@/lib/salud-compat";
 import type { SaludPublico, SvcPub } from "@/lib/salud-publico";
@@ -70,7 +70,7 @@ export function useSalud(sp: SaludPublico | null, es: boolean, alElegir?: (id: s
   const llegar = () => abrirComoLlegar({ dir: sp.negocio.direccion ?? sp.negocio.nombre });
   return {
     sp, es, E2, nm, secs, notes, seg, segs, cp, riel, desde, soloSinCita, insL, tg, hoja, abrir: (id: string, e?: MouseEvent) => { stop(e); setHoja(id); }, cerrar: () => setHoja(null),
-    segHoja, setSegHoja, setTmp, elegir: (id: string) => { setSel(id); alElegir?.(id); }, top: sp.servicios.slice(0, 4).map(item), llamar, llegar, router,
+    segHoja, setSegHoja, setTmp, elegir: (id: string) => { setSel(id); alElegir?.(id); }, cita: !!alElegir, sel, top: sp.servicios.slice(0, 4).map(item), llamar, llegar, router,
   };
 }
 export type Sa = NonNullable<ReturnType<typeof useSalud>>;
@@ -203,6 +203,7 @@ export function SaSeguro({ v }: { v: Sa }) {
   const [modo, setModo] = useState<"list" | "form">(v.segs.length ? "list" : "form");
   const [f, setF] = useState({ kind: "", plan: "", num: "", para: "yo" });
   const [err, setErr] = useState(""), [busy, start] = useTransition();
+  const viva = useRef(true); useEffect(() => { viva.current = true; return () => { viva.current = false; }; }, []);
   if (!v.segHoja) return null;
   const pubs = sp.cat.filter((c) => c.kind === "pub"), privs = sp.cat.filter((c) => c.kind === "priv");
   const planes = f.kind === "priv" ? privs.map((p) => ({ key: p.key, l: es ? p.name.es : p.name.en })) : (pubs.find((p) => p.key === f.kind)?.plans ?? []).map((p) => ({ key: p.key, l: es ? p.name.es : p.name.en }));
@@ -215,13 +216,16 @@ export function SaSeguro({ v }: { v: Sa }) {
       v.setTmp({ id: "tmp", kind: f.kind as SeguroRef["kind"], insurer: f.kind === "priv" ? f.plan : f.kind === "none" ? null : f.kind, plan: f.kind === "priv" || f.kind === "none" ? null : f.plan || null, last4: f.num ? f.num.slice(-4).toUpperCase() : null, para: f.para, cuenta: false });
       v.elegir("tmp"); cerrar(); return;
     }
+    if (v.cita && f.kind === "none") { v.elegir("none"); cerrar(); return; } // en el Booking, «No tengo seguro» ya es una opción: no se guarda otra
     start(async () => {
       const r = await seguroGuardar({ kind: f.kind, plan: f.plan || null, num: f.num || null, para: f.para }).catch(() => null);
       if (!r || !r.ok) { setErr(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo guardar.", "Could not save.")); return; }
-      await seguroUsar(r.id).catch(() => null); v.elegir(r.id); cerrar(); refrescar(v.router);
+      if (!viva.current) { refrescar(v.router); return; } // cerró la hoja mientras guardaba: queda en su cuenta, pero lo elegido después no se pisa
+      if (!v.cita) await seguroUsar(r.id).catch(() => null); // lo que se elige para UNA cita no cambia el principal de la cuenta
+      v.elegir(r.id); cerrar(); refrescar(v.router);
     });
   };
-  const usar = (x: Seg) => { v.elegir(x.id); if (x.cuenta) start(async () => { await seguroUsar(x.id).catch(() => null); refrescar(v.router); }); };
+  const usar = (x: Seg) => { v.elegir(x.id); if (x.cuenta && !v.cita) start(async () => { await seguroUsar(x.id).catch(() => null); refrescar(v.router); }); };
   const lista = modo === "list" && v.segs.length > 0;
   const para = (p: string) => { const x = PARA.find((z) => z[0] === p); return x ? (es ? x[1] : x[2]) : ""; };
   return (
@@ -236,7 +240,7 @@ export function SaSeguro({ v }: { v: Sa }) {
           {err && <div role="alert" className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
           {lista ? (<>
             <div role="radiogroup" aria-label={E2("Tus seguros", "Your insurance")} className="flex flex-col gap-2">
-              {v.segs.map((x) => { const on = v.seg?.id === x.id; return (
+              {v.segs.map((x) => { const on = (v.cita ? v.sel === x.id || (v.sel === "none" && x.kind === "none") : v.seg?.id === x.id); return (
                 <button key={x.id} type="button" role="radio" aria-checked={on} onClick={() => usar(x)} className={`flex items-center gap-3 rounded-[14px] px-3.5 py-3 text-left ${on ? "border-[1.5px] border-ink" : "border border-ink/10"}`}>
                   <span className={`box-border h-5 w-5 flex-none rounded-full ${on ? "border-[6px] border-ink" : "border-[1.5px] border-ink/25"}`} />
                   <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{nombreSeguro(x, sp.cat, es)}</span><span className="mt-0.5 block font-mono text-[9.5px] font-semibold tracking-[0.04em] text-ink/60">{[x.last4 ? `••• ${x.last4}` : "", para(x.para)].filter(Boolean).join(" · ").toUpperCase()}</span></span>

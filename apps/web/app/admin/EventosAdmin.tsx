@@ -4,11 +4,12 @@
    (VERIFICADO · BLOQUEADO, «Verificar», «Bloquear publicación» con motivo, aviso y apelación). 6c: «Buscar boleto» (código, orden,
    teléfono, nombre o el texto del QR con su firma verificada) → /admin/eventos/boleto/[código]; KPI BOLETOS EMITIDOS · BRUTO BOLETOS.
    6g: «Modo puerta» → /admin/eventos/puerta (solo lectura). La ficha del evento: /admin/eventos/[id]. El servidor filtra y decide. */
+import { fechaConSigla } from "@/lib/zona";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import type { EvtAdm, FiltrosEvt, FilaEvtAdm } from "@/lib/evt-revision";
 import type { BusquedaBoleto } from "@/lib/boletos-admin";
 import { diaCorto, hora, repL } from "@/lib/evt-comun";
@@ -40,6 +41,7 @@ export function EventosAdmin({ f, filas, total, cab, siguiente, sla, orgs, puede
 }) {
   const router = useRouter(), path = usePathname(), sp = useSearchParams(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
   const [q, setQ] = useState(f.q), [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
+  useEffect(() => setQ(f.q), [f.q]); // ADM-14 · la caja sigue a la búsqueda de la dirección (volver atrás)
   const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("antes" in p)) u.delete("antes"); router.push(`${path}${u.size ? `?${u}` : ""}`); };
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   const chip = (k: string) => { const l = f.chips.includes(k) ? f.chips.filter((x) => x !== k) : [...f.chips, k]; ir({ f: l.join(",") || null }); };
@@ -199,7 +201,7 @@ function cambiosAdm(e: EvtAdm, K: CambiosPanel | null, L: LiqPanel | null, puede
   if (K?.cancelacion) B.push({ type: "note", tone: "danger", icon: "ban", t: `${E2("CANCELADO", "CANCELED")} · ${K.cancelacion.motivo} · ${E2(`${K.cancelacion.ordenes} órdenes devueltas`, `${K.cancelacion.ordenes} orders refunded`)} (${usd(K.cancelacion.devuelto)})${K.cancelacion.st === "running" ? E2(" · siguen las que faltan (barrido)", " · the rest are still in progress (sweep)") : ""}${K.cancelacion.pendientes ? E2(` · ${K.cancelacion.pendientes} devoluciones pendientes en Stripe`, ` · ${K.cancelacion.pendientes} refunds pending in Stripe`) : ""}` });
   if (K?.congelado) B.push({ type: "note", tone: "danger", icon: "lock", t: `${E2("VENTA CONGELADA POR TO'LATINO", "SALES FROZEN BY TO'LATINO")} · ${K.congelado}` });
   if (K?.cambios.length) B.push({ type: "timeline", k: E2("CAMBIOS DEL EVENTO", "EVENT CHANGES"), items: K.cambios.map((x) => ({ t: CL[x.kind] ?? x.kind,
-    s: `${x.by === "admin" ? "To'Latino" : E2("El organizador", "The organizer")} · ${new Date(x.at).toLocaleString(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}${x.antes ? ` · ${E2("antes", "before")} ${x.antes} → ${x.ahora}` : ""}${x.que ? ` · ${txt(x.que, en)}` : ""}${x.nota ? ` · ${x.nota}` : x.motivo ? ` · ${x.motivo}` : ""}` })) });
+    s: `${x.by === "admin" ? "To'Latino" : E2("El organizador", "The organizer")} · ${fechaConSigla(x.at, !en, e.tz, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}${x.antes ? ` · ${E2("antes", "before")} ${x.antes} → ${x.ahora}` : ""}${x.que ? ` · ${txt(x.que, en)}` : ""}${x.nota ? ` · ${x.nota}` : x.motivo ? ` · ${x.motivo}` : ""}` })) });
   if (L?.filas.length && puede.dinero) B.push({ type: "rows", k: E2(`DINERO POR FECHA · LIQUIDACIÓN DEL ${diaSemana(L.pagoDia, true).toUpperCase()}`, `MONEY BY DATE · PAYOUT ON ${diaSemana(L.pagoDia, false).toUpperCase()}`), items: L.filas.map((x) => ({ key: x.k, icon: x.st === "retenida" ? "lock" : "dollar", t: `${diaCorto(x.dia, !en)} · ${hora(x.h0)}${x.cancelada ? E2(" · cancelada", " · canceled") : ""}`,
     s: `${x.dueno ? `${E2(`Lo vendió ${x.dueno}, dueño anterior`, `Sold by ${x.dueno}, previous owner`)} · ` : ""}${E2(`Se paga el ${diaCorto(x.payOn, true)}`, `Paid on ${diaCorto(x.payOn, false)}`)} · ${E2("bruto", "gross")} ${usd(x.bruto)} · ${E2("comisión", "fee")} ${usd(x.comision)} · ${E2("devuelto", "refunded")} ${usd(x.devuelto)}${x.disputa ? ` · ${E2("disputas", "disputes")} ${usd(x.disputa)}` : ""}${x.motivo ? ` · ${txt(x.motivo, en)}` : ""}`, r: usd(x.neto), tag: LQ[x.st]?.[0], tone: LQ[x.st]?.[1], compact: true, chev: false })) });
   const vivo = e.st === "live" || e.st === "paused";

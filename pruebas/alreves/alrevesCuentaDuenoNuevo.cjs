@@ -42,7 +42,7 @@ const casos = [
   [G, "apps/web/lib/ayuda-cita.ts", "v where not v.hoy`", "v where false`"],
   [G, "apps/web/app/admin/acciones-colas.ts", "vendioEsosBoletos(c, s.id, q.op)", "Promise.resolve(false)"],
   [G, "apps/web/lib/soporte-equipo.ts", "vendioEsosBoletos(c, s.id, k.operation_id)", "Promise.resolve(false)"],
-  [G, "apps/web/app/panel/acciones-cobros.ts", "cuenta_que_queda(owner_user_id) = cuenta_que_queda($2::uuid))`;", "true)`;"],
+  [G, "apps/web/app/panel/acciones-cobros.ts", "select stripe_account_id as a from stripe_accounts where business_id = $1 and (owner_user_id is null or cuenta_que_queda(owner_user_id) = cuenta_que_queda($2::uuid))`, [a.negocio.id, a.yo.id]", "select stripe_account_id as a from stripe_accounts where business_id = $1`, [a.negocio.id]"],
   [G, "apps/web/app/admin/acciones-colas.ts", "vendioEsosBoletos(db(), s.id, vd?.op)", "Promise.resolve(false)"],
   [G, "apps/web/app/panel/acciones-cobros.ts", "cuentaCrear(k.clave,", "cuentaCrear(a.negocio.id,"],
   [G, "apps/web/app/panel/acciones-cobros.ts", "if (!(await mismoDueno(c, a.negocio.id, k.dueno))) return false;", ""],

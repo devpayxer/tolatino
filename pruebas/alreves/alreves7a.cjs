@@ -25,7 +25,7 @@ const casos = [
   ['ayudaSinFaseInterna', P1, '| Devolución |', '| Devolución (2i) |'],
   ['ayudaSinFaseInterna', P1, 'the refund goes back to that card when the business or To\'Latino makes it', 'Card refunds arrive with Stripe'],
   ['ayudaSinFaseInterna', P2, '## Para El Compa\n<!-- solo-equipo -->', '## Para El Compa (llega con el bloque 7d)'],
-  ['ayudaSinFaseInterna', EQ, 'Invitación guardada, pero el SMS no salió. Mándale tú el enlace: está en su invitación.', 'El SMS sale con la Fase 2.'], // 9b-3 · el texto de hoy
+  ['ayudaSinFaseInterna', EQ, 'Invitación guardada. Puede que el SMS no le llegue ahora (por la hora, porque ese número pidió no recibirlos o porque no están saliendo SMS): avísale tú a la persona.', 'El SMS sale con la Fase 2.'], // 9b-3 · el texto de hoy
   // compaAyudaPorAudiencia
   ['compaAyudaPorAudiencia', P3, 'Audiencia: equipo. Tema: equipo._', 'Audiencia: vecino. Tema: cuenta._'],
   ['compaAyudaPorAudiencia', P4, 'Audiencia: negocio. Tema: panel._', 'Audiencia: vecino. Tema: pedidos._'],

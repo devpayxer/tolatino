@@ -214,7 +214,7 @@ export async function subFusionar(id: string, destino: string, motivo: string): 
     if (b.status !== "on") return `«${b.es}» no está en la página: restáurala antes de fusionar.`;
     if (a.cat !== b.cat) return E2("Solo se fusiona con una de su misma categoría (muévela antes).", "It only merges with one in its own category (move it first).");
     const suyos = (await c.query<{ id: string }>(`select id from businesses where subcategory_ids @> array[$1::text] order by id`, [id])).rows.map((x) => x.id);
-    const { r: { r: fr, cambian }, avisos: av } = await quitarProfesionalTras(c, suyos, () => conTipo(c, s, E2, id, "negocios", () => c.query<{ id: string }>(`select catalogo_fusionar($1, $2, $3::uuid, $4)::text as id`, [id, destino, s.id, m])));
+    const { r: { r: fr, cambian }, avisos: av } = await quitarProfesionalTras(c, suyos, async () => await conTipo(c, s, E2, id, "negocios", () => c.query<{ id: string }>(`select catalogo_fusionar($1, $2, $3::uuid, $4)::text as id`, [id, destino, s.id, m])));
     avisos = av; // JT · si la otra especialidad no admite «Profesional», quien lo tenía lo pierde ahora
     const fid = fr.rows[0]!.id;
     const f = (await c.query<{ n: number; syn: number }>(`select cardinality(business_ids) as n, cardinality(syn_new) as syn from subcategory_merges where id = $1::bigint`, [fid])).rows[0]!;
@@ -243,7 +243,7 @@ export async function subSeparar(id: string, motivo: string): Promise<ResAdm> {
     // Su destino también está fusionado en otra: separar esta primero dejaría sus servicios en la subcategoría equivocada (catalogo_separar lo repite).
     if (x.destino_fusionado) return E2(`«${x.into_es ?? "La otra"}» también está fusionada: separa primero la otra.`, `“${x.into_es ?? "The other one"}” is merged too: split the other one first.`);
     const suyos = (await c.query<{ ids: string[] }>(`select business_ids as ids from subcategory_merges where from_id = $1 and undone_at is null`, [id])).rows[0]?.ids ?? [];
-    const { r: { r: sr, cambian }, avisos: av } = await quitarProfesionalTras(c, suyos, () => conTipo(c, s, E2, id, "fusion", () => c.query<{ n: number }>(`select catalogo_separar($1, $2::uuid, $3) as n`, [id, s.id, m])));
+    const { r: { r: sr, cambian }, avisos: av } = await quitarProfesionalTras(c, suyos, async () => await conTipo(c, s, E2, id, "fusion", () => c.query<{ n: number }>(`select catalogo_separar($1, $2::uuid, $3) as n`, [id, s.id, m])));
     avisos = av;
     const n = sr.rows[0]!.n;
     await auditar(c, { actor: s.id, action: "catalogo.sub.separar", targetKind: "subcategory", targetId: id,

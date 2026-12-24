@@ -88,7 +88,7 @@ const ADM = '5705550199';
   // 22 nov · (2) «internas»: columnas que no salen aunque la fila sea de la persona (tickets.door_name: el texto de búsqueda de la puerta, con el nombre
   // que escribió el negocio; media.rev_llave: la ruta interna de la copia de revisión). La misma fuente: «internas» del mapa de datos.
   const COL_INTERNAS = Object.keys(MAPA.internas ?? {}).filter((k) => !k.startsWith('$'));
-  ok(COL_INTERNAS.includes('tickets.door_name') && COL_INTERNAS.includes('media.rev_llave') && COL_INTERNAS.every((k) => todas.has(k) && exp.includes(k.split('.')[0])), `cada columna de «internas» existe en la base y su tabla sale en el archivo: ${COL_INTERNAS.join(', ')}`);
+  ok(COL_INTERNAS.includes('tickets.door_name') && COL_INTERNAS.includes('media.rev_llave') && COL_INTERNAS.every((k) => todas.has(k) && tablas.includes(k.split('.')[0])), `cada columna de «internas» existe en la base y su tabla sale en el archivo: ${COL_INTERNAS.join(', ')}`);
   // Mensajes de Soporte: el archivo trae los de la columna de la persona (user_id). Las respuestas y las notas internas del equipo (internal, y el
   // «escalado» con su motivo y quién) nacen sin user_id y la base no deja cambiarlo. 0211 · Ya no se comprueba a mano en todas las filas: lo impone
   // la base (check support_messages_equipo_sin_persona, validado sobre lo que ya había): un mensaje del equipo, una nota interna o uno del sistema
@@ -252,7 +252,7 @@ const ADM = '5705550199';
       ok(filas.every((x) => !(c in x)), `la columna ${k} no sale (${f}.json, ${filas.length} filas)`);
       ok(!(z[`${f}.csv`]?.toString('utf8').split('\r\n')[0] ?? '').split(',').includes(c), `ni en la cabecera de ${f}.csv`);
     }
-    for (const k of COL_INTERNAS) {
+    for (const k of COL_INTERNAS.filter((x) => !x.startsWith('items.'))) { // las de items salen en el archivo del negocio: se miran en el catálogo, abajo
       const [t, col] = k.split('.'), f = archivo(t), filas = J(f);
       ok(filas.length > 0, `${f}.json trae sus filas (${filas.length}): hay dónde buscar ${k}`);
       ok(filas.every((x) => !(col in x)), `«internas» · ${k} no sale (${f}.json, ${filas.length} filas)`);
@@ -274,7 +274,7 @@ const ADM = '5705550199';
     // La familia «sale solo en ciertas filas», por la hoja del equipo: Negocio 360 › Lo que vende › Ocultar el plato (platoOcultar, nota persona).
     await padm.goto(`${B}/admin/negocios/${NEG.id}?tab=vende`);
     await clic(fila(padm, 'Plato oculto', 'Ocultar').last().getByText('Ocultar', { exact: true }));
-    await hoja(padm, T['items.hidden_reason (oculto)'], 'Confirmar');
+    await clic(padm.getByText('Otra cosa: fotos, datos, repetido', { exact: true })); await hoja(padm, T['items.hidden_reason (oculto)'], 'Confirmar');
     ok(await espera(() => sql(`select status || '|' || coalesce(hidden_reason, '') || '|' || (hidden_by is not null) from items where business_id = '${NEG.id}' and name->>'es' = 'Plato oculto'`) === `hidden|${T['items.hidden_reason (oculto)']}|true`),
       'por la hoja del equipo (por fila): Negocio 360 › Ocultar el plato guarda el motivo y quién del equipo');
     const E2 = sql(`insert into data_exports (user_id, business_id, is_test) values ('${UA}', '${NEG.id}', true) returning id`).split('\n')[0];
@@ -286,6 +286,10 @@ const ADM = '5705550199';
     ok(!todo2.includes(T['items.hidden_reason (visible)']), 'catálogo: el de un plato que ya no está oculto no sale (la pantalla no lo pinta)');
     ok(!/__sale__/.test(todo2) && !/__sale__/.test(todo), 'ninguna bandera interna en los archivos');
     const cat = JSON.parse(z2['catalogo.json']?.toString('utf8') ?? '[]');
+    for (const c of COL_INTERNAS.filter((x) => x.startsWith('items.')).map((x) => x.split('.')[1])) {
+      ok(sql(`select count(*) from items where business_id = '${NEG.id}' and ${c} is not null`) !== '0', `catálogo: hay un plato con ${c} (hay dónde buscar)`);
+      ok(cat.length >= 2 && cat.every((x) => !(c in x)) && !(z2['catalogo.csv']?.toString('utf8').split('\r\n')[0] ?? '').split(',').includes(c), `«internas» · items.${c} no sale en el catálogo del negocio`);
+    }
     ok(cat.length >= 2 && cat.every((x) => !('hidden_by' in x)), `catálogo: sin quién del equipo ocultó el plato (hidden_by no sale; ${cat.length} filas)`);
 
     // ── 3 · Lo que viaja al navegador ──
@@ -309,7 +313,7 @@ const ADM = '5705550199';
     T.estado = tag('EST');
     await padm.goto(`${B}/admin/negocios/${NEG.id}`);
     await clic(boton(padm, 'Ocultar'));
-    await hoja(padm, T.estado, 'Confirmar');
+    await clic(padm.getByText('Otra cosa: fotos, datos, repetido', { exact: true })); await hoja(padm, T.estado, 'Confirmar');
     ok(await espera(() => sql(`select status || '|' || coalesce(status_reason, '') from businesses where id = '${NEG.id}'`) === `hidden|${T.estado}`), 'por la hoja del equipo (persona): Negocio 360 › Ocultar guarda el motivo');
     ok((await html(pa, `/panel/${NEG.id}`)).t.includes(T.estado) && (await html(pa, `/panel/${NEG.id}/hoy`)).t.includes(T.estado), 'página oculta: el motivo viaja a Tu página y a Hoy (donde se pinta)');
     for (const u of ['/mensajes', '/pagina/ver', '/pagina/fotos', '/mas', '/vendes']) { r = await html(pa, `/panel/${NEG.id}${u}`); ok(r.s === 200 && !r.t.includes(T.estado), `página oculta: el motivo NO viaja a ${u} (no lo pinta) (${r.s})`); }
