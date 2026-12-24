@@ -160,8 +160,11 @@ La hizo otro modelo el 23 dic, contra el código y la base local: 12 hallazgos, 
 - El alta con una calle que no está en el mapa queda con el estado de su ciudad; la revisión del equipo lo ve.
 
 ## 11. Relevo (24 dic)
-**Dónde va.** Rama `claude/carril-pais`: B (en el Paquete 5) y, encima, D y E, la tasa de la ciudad con su candado (0788) y el depósito de Fiestas (0789), que van juntos en el Paquete 6. El carril los monta
-sobre `claude/integracion` cuando Integración avise de que el Paquete 5 está empujado, resuelve los choques de código y da un número nuevo.
+**Dónde va.** Rama `claude/carril-pais`. Entregado a Integración para el Paquete 6: `31a23f891`, ya montado sobre el Paquete 5 (`45823bdf0`): D, E, la tasa de la ciudad con su candado (0788) y el depósito
+de Fiestas (0789). Van juntos, nunca por separado. Migraciones nuevas: 0782, 0787, 0788 y 0789. No quedó nada a medias; el carril está en espera (JV).
+**Sin segunda mirada de otro modelo:** `soltarSinDeposito` (`lib/fiestas-reservas.ts`) y la resolución de los choques con el 5.
+**Menor, sin arreglar:** si el depósito de Fiestas se abre con la reserva ya en pantalla, hay que recargarla para elegir tarjeta; el resumen del panel sigue diciendo el monto junto al aviso de cerrado; el acuerdo
+de una fiesta sin depósito dice que el negocio se lo queda (avisado a Fiestas).
 
 **El candado (0788) se quita con otra migración cuando se cumplan las tres:**
 1. Una tasa con tres decimales, por estado, para evento privado, estimados, total del carro y citas del panel.
