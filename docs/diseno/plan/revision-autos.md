@@ -38,7 +38,7 @@ Dónde: ficha de un taller, un diagnóstico con esa forma de cobro, computadora,
 
 **Comprobación:** en pantalla una vez y repetido dos veces con las funciones del servidor.
 
-### AUT-43 · Un negocio sin Cobros activados promete «Se retiene $25» y pide tarjeta, pero no retiene nada · frena abrir
+### AUT-43 · Un negocio sin Cobros activados promete «Se retiene $25» y pide tarjeta, pero no retiene nada · frena abrir · arreglo hecho en la rama de Integración (a036d0923, visto en el código), falta servirlo
 Dónde: ficha y reserva de cualquier negocio de Auto u Hogar con depósito puesto y sin cuenta de cobro; en la semilla, `splash-car-wash`. Pasos: reservar un servicio de $69. Se ve: depósito de $25 y «Al terminar $44». La cita se guarda con depósito $0, así que en el local debe $69. Es el lado del cliente; POR-6 es Belleza y el lado del dueño, y ahí el cliente ve bien «No pide». Código: `lib/oficios-publico.ts:80` y `:112` mandan el depósito sin mirar la cuenta; `lib/visitas.ts:248` sí la mira; `app/(app)/n/[id]/visita/Visita.tsx:101`, `:130`, `:304`.
 
 **Comprobación:** en pantalla una vez, en otro negocio; el caso de la semilla, con las funciones del servidor. Arreglo: sin cuenta, `oficiosPublico` manda depósito 0, como `lib/citas.ts:121`.
