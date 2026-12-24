@@ -41,6 +41,7 @@ export async function buscarTodo(s: Staff, entrada: string): Promise<Resultados>
       : null,
     gruposNav((k) => s.puede(k, "ver")),
   ]);
+  if ((neg || usr) && !neg?.rows.length && !usr?.rows.length) await (await import("./admin-busqueda-rastro")).rastroSinResultado(s, { tel: dig, texto: q }, "buscador", { alEscribir: true }); // S-45
   const ql = q.toLowerCase();
   return {
     q,

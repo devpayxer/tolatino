@@ -1,0 +1,82 @@
+// C-6 · «Vendido hoy» (lib/cobros.ts › vendidoHoy, 0857) contra la base, sin servidor: qué entra, qué no, y la cuenta al centavo. Todo en una transacción que se deshace.
+// Uso: node pruebas/e2e/c6-vendido-base.cjs
+const ENT = require('../lib/entorno.cjs');
+const { cargar, cargarApp } = require('../lib/ts-servidor.cjs');
+if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
+let fallas = 0, checks = 0;
+const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}${d === undefined ? '' : ` · ${JSON.stringify(d).slice(0, 500)}`}`); } };
+const POOL = cargar('apps/web/lib/db.ts').db();
+let W = null, SP = 0;
+const tx = async (fn) => { const n = `v_${++SP}`; await W.query(`savepoint ${n}`); try { const r = await fn(W); await W.query(`release savepoint ${n}`); return r; } catch (e) { await W.query(`rollback to savepoint ${n}`); throw e; } };
+const V = cargarApp('apps/web/lib/cobros.ts', { 'apps/web/lib/db.ts': { db: () => W, tx } });
+const NEG = 'sabor-dominicano';
+
+(async () => {
+  W = await POOL.connect();
+  try {
+    await W.query('begin');
+    const q = async (t, v) => (await W.query(t, v)).rows;
+    const [b] = await q(`select b.city_id, c.timezone as tz, coalesce(b.owner_user_id, (select id from users order by created_at, id limit 1)) as yo from businesses b join cities c on c.id = b.city_id where b.id = $1`, [NEG]);
+    // Se aparta lo que la base ya tuviera cerrado: la cuenta empieza en cero. Los disparadores no se prueban aquí.
+    await W.query(`set local session_replication_role = replica`);
+    await W.query(`update operations set done_at = done_at - interval '10 days' where business_id = $1 and done_at is not null`, [NEG]);
+    // La primera hora de hoy en la ciudad: la prueba no depende de la hora a la que corre.
+    const HOY = `((now() at time zone '${b.tz}')::date::timestamp at time zone '${b.tz}')`;
+    let N = 0;
+    const op = async (x = {}, cuando = HOY) => {
+      const v = { number: `V${++N}${Date.now() % 1e6}`, kind: 'order', city_id: b.city_id, business_id: NEG, user_id: b.yo, status: 'done', total_cents: 1000, pay_mode: 'app', client_key: crypto.randomUUID(), ...x };
+      // Los cargos van después: la 0415 exige al crear los de la regla de la ciudad, y aquí se quieren montos redondos.
+      const { service_fee_cents: serv = 0, small_order_fee_cents: peq = 0 } = v; delete v.service_fee_cents; delete v.small_order_fee_cents;
+      const k = Object.keys(v);
+      const id = (await q(`insert into operations (${k.join(', ')}, done_at) values (${k.map((_, i) => `$${i + 1}`).join(', ')}, ${cuando}) returning id`, Object.values(v)))[0].id;
+      if (serv || peq) await W.query(`update operations set service_fee_cents = $2, small_order_fee_cents = $3 where id = $1`, [id, serv, peq]);
+      return id;
+    };
+    const pago = async (id, cents, x = {}) => {
+      const v = { operation_id: id, user_id: b.yo, business_id: NEG, amount_cents: cents, status: 'captured', ...x };
+      const k = Object.keys(v);
+      return (await q(`insert into payments (${k.join(', ')}) values (${k.map((_, i) => `$${i + 1}`).join(', ')}) returning id`, Object.values(v)))[0].id;
+    };
+    const dev = (p, cents, keep = true) => q(`insert into refunds (payment_id, amount_cents, initiated_by, status, idem_key, keep_transfer) values ($1, $2, 'admin', 'done', $3, $4)`, [p, cents, `vendido-${++N}`, keep]);
+    const caso = async (nombre, cents, n, fn) => {
+      const s = `c_${++SP}`;
+      await W.query(`savepoint ${s}`);
+      await fn();
+      const r = await V.vendidoHoy(NEG);
+      ok(r.cents === cents && r.n === n, nombre, { espero: { cents, n }, r });
+      await W.query(`rollback to savepoint ${s}`);
+    };
+
+    console.log('Qué entra');
+    await caso('sin nada cerrado: $0', 0, 0, async () => {});
+    await caso('un pedido cerrado hoy, en efectivo', 1000, 1, () => op({ pay_mode: 'entrega' }));
+    await caso('una cita cerrada hoy cuenta igual', 4500, 1, () => op({ kind: 'appointment', total_cents: 4500, pay_mode: 'local' }));
+    await caso('enviado hace tres días y cerrado hoy: entra hoy', 1000, 1, async () => { const id = await op(); await W.query(`update operations set sent_at = now() - interval '3 days' where id = $1`, [id]); });
+    await caso('dos pedidos: se suman', 2500, 2, async () => { await op(); await op({ total_cents: 1500 }); });
+
+    console.log('Qué no entra');
+    for (const st of ['pending', 'confirmed', 'declined', 'expired', 'cancelled']) await caso(`${st}: no`, 0, 0, () => op({ status: st }));
+    for (const k of ['plan', 'quote', 'tickets']) await caso(`${k}: no es de aquí`, 0, 0, () => op({ kind: k }));
+    const nadie = async (x, cuando = HOY) => { const id = await op({ status: 'cancelled', cancel_reason: 'no_recogido', ...x }); await W.query(`update operations set done_at = null, cancelled_at = ${cuando} where id = $1`, [id]); return id; };
+    await caso('nadie lo recogió y pagaba en el local: no entró dinero', 0, 0, () => nadie({ pay_mode: 'local' }));
+    await caso('nadie lo recogió y se cobró: lo que el negocio se queda, menos los cargos', 900, 1, async () => { await pago(await nadie({ service_fee_cents: 100 }), 1000); });
+    await caso('nadie lo recogió y volvió el alcohol: el resto', 600, 1, async () => { await pago(await nadie({}), 1000, { status: 'partially_refunded', refunded_cents: 400 }); });
+    await caso('nadie lo recogió, cerrado ayer: no', 0, 0, async () => { await pago(await nadie({}, `${HOY} - interval '1 second'`), 1000); });
+    await caso('cerrado ayer, un segundo antes de la medianoche de la ciudad: no', 0, 0, () => op({}, `${HOY} - interval '1 second'`));
+    await caso('otro negocio: no', 0, 0, async () => { const id = await op(); await W.query(`update operations set business_id = (select id from businesses where id <> $1 order by id limit 1) where id = $2`, [NEG, id]); });
+
+    console.log('La cuenta');
+    await caso('los cargos de To’Latino no son del negocio', 900, 1, async () => { await pago(await op({ service_fee_cents: 70, small_order_fee_cents: 30 }), 1000); });
+    await caso('devuelto a medias: sale lo devuelto', 600, 1, async () => { await pago(await op(), 1000, { status: 'partially_refunded', refunded_cents: 400 }); });
+    await caso('devuelto entero: $0, nunca menos', 0, 1, async () => { await pago(await op({ service_fee_cents: 100 }), 1000, { status: 'refunded', refunded_cents: 1000 }); });
+    await caso('a medias y con cargos: el cargo baja en proporción', 540, 1, async () => { await pago(await op({ service_fee_cents: 100 }), 1000, { status: 'partially_refunded', refunded_cents: 400 }); });
+    await caso('lo que To’Latino puso de su bolsillo no le baja al negocio', 1000, 1, async () => { await dev(await pago(await op(), 1000, { status: 'partially_refunded', refunded_cents: 400 }), 400); });
+    await caso('una parte de cada uno: baja solo la del negocio', 700, 1, async () => { const p = await pago(await op(), 1000, { status: 'partially_refunded', refunded_cents: 400 }); await dev(p, 100); await dev(p, 300, false); });
+    await caso('un extra cobrado después sube el total', 1300, 1, async () => { const id = await op(); await pago(id, 1000); await pago(id, 300, { kind: 'extra', seq: 2 }); });
+    await caso('depósito en la app y el resto en el local: el total entero', 1000, 1, async () => { await pago(await op({ kind: 'appointment', pay_mode: 'local' }), 200, { kind: 'deposit' }); });
+    await caso('un pago soltado o fallido no cuenta como cobrado', 1000, 1, async () => { const id = await op(); await pago(id, 5000, { status: 'released' }); await pago(id, 5000, { status: 'failed', seq: 2 }); });
+    ok((await q(`select 1 from pg_indexes where indexname = 'operations_cerradas_idx'`)).length === 1, 'el índice de la 0857 está');
+  } catch (e) { fallas++; console.log('  ✗ se cayó:', e.stack); } finally { await W.query('rollback').catch(() => {}); W.release(); await POOL.end(); }
+  console.log(`\n${checks - fallas}/${checks}`);
+  process.exit(fallas ? 1 : 0);
+})();

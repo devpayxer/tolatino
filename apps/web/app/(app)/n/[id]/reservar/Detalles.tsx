@@ -8,6 +8,7 @@ import type { RsvHold } from "@/lib/reservas";
 import { diaL } from "../Reservar";
 import { enviarMesa } from "../acciones-reserva";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { plazoMesaFrase } from "@/lib/plazo-txt";
 import { fotoFondo } from "@tolatino/ui";
 
 type N = "Icon" | "Button" | "Chip";
@@ -52,15 +53,17 @@ export function Detalles({ h, es }: { h: RsvHold; es: boolean }) {
   const volver = () => router.push(`/n/${h.negocio.id}?tab=rsv${ed ? `&editar=${h.editar}` : ""}`);
   const title = ed ? E2("Cambiar reservación", "Change reservation") : E2("Solicitud de mesa", "Table request");
   const durL = h.dur === 60 ? E2("1 hora", "1 hour") : h.dur === 120 ? E2("2 horas", "2 hours") : "1 h 30 min";
+  const cerrado = h.plazo && !h.plazo.abierto && !ed ? plazoMesaFrase(h.plazo, nombre, es) : null;
   const pol = [
     ["dollar", E2("Sin depósito ni cargo por reservar.", "No deposit or charge to book.")],
     ["clock", E2(`Te guardan la mesa ${h.hold} minutos después de la hora.`, `They hold your table ${h.hold} minutes past the time.`)],
     ["calendar", E2(`Cambiar o cancelar: gratis hasta ${h.cxH} ${h.cxH === 1 ? "hora" : "horas"} antes.`, `Change or cancel for free up to ${h.cxH} ${h.cxH === 1 ? "hour" : "hours"} before.`)],
+    ...(cerrado ? [["clock", cerrado] as const] : []),
     ["restaurant", E2(`La mesa es tuya por ${durL}.`, `The table is yours for ${durL}.`)],
     ["info", E2("Si no llegas ni avisas, queda en tu historial de reservaciones.", "If you don't show up or let them know, it stays in your reservation history.")],
   ] as const;
   const cta = exp ? E2("Se liberó la mesa", "Table released") : ed ? (edConf ? E2("Solicitar cambio", "Request change") : E2("Actualizar solicitud", "Update request")) : E2("Enviar solicitud", "Send request");
-  const ctaNote = (h.auto && (!ed || edConf) ? E2("SIN DEPÓSITO · SE CONFIRMA AL INSTANTE", "NO DEPOSIT · CONFIRMED INSTANTLY") : `${E2("SIN DEPÓSITO · ", "NO DEPOSIT · ")}${nombre}${E2(" RESPONDE EN UNOS ", " REPLIES IN ABOUT ")}${h.reply} MIN`).toUpperCase();
+  const ctaNote = (h.auto && (!ed || edConf) ? E2("SIN DEPÓSITO · SE CONFIRMA AL INSTANTE", "NO DEPOSIT · CONFIRMED INSTANTLY") : `${E2("SIN DEPÓSITO · ", "NO DEPOSIT · ")}${cerrado ? E2("CONTESTA AL ABRIR", "REPLIES WHEN IT OPENS") : `${nombre}${E2(" RESPONDE EN UNOS ", " REPLIES IN ABOUT ")}${h.reply} MIN`}`).toUpperCase();
 
   const enviar = async () => {
     if (exp || enviando) return;

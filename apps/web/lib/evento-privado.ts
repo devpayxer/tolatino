@@ -1,5 +1,6 @@
 import { notaLinea } from "./nota-linea";
-import { VE_LA_CASA } from "./lugar-pedido";
+import { VE_LA_CASA, VE_LA_NOTA_FECHA } from "./lugar-pedido";
+import { soloLectura } from "./vista-equipo";
 import "server-only";
 import { type Acceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
@@ -7,8 +8,11 @@ import type { PoolClient } from "pg";
 import { contexto } from "./citas";
 import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, sinDevoluciones, type DevCancelar, type DevCuenta } from "./devolucion-cancelar";
+import { cargoVisto } from "./monto-visto";
 import { valores } from "./config";
 import { db, tx } from "./db";
+import { ABIERTO_MIN, PISO_RELOJ } from "./plazo-negocio";
+import { topePersona } from "./tope-persona";
 import { AREAS_EVP, DURACIONES, EXTRAS_FABRICA, HORAS_EVP, MENUS_FABRICA, NUM_EP, OCASIONES, PRESUPUESTOS, diaEvp, dinero, horaL, lbl, type AjustesEvp, type Bi, type ExtraEvp, type MenuEvp } from "./evento-privado-comun";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
@@ -169,13 +173,16 @@ export async function pedirEvp(userId: string, negocio: string, f: EvpIn, entorn
       const r = (await c.query<{ cap: number; usados: number }>(`select cfg_int('free_ops_cap') as cap, (select count(*)::int from operations where business_id = $1 and kind <> 'table' and free_quota_month = $2) as usados`, [x.id, x.mes])).rows[0];
       if (r && r.usados >= r.cap) return no(`${x.name} no recibe más solicitudes en línea este mes. Llama.`, `${x.name} takes no more online requests this month. Call.`);
     }
+    const tope = await topePersona(c, userId, { id: x.id, name: x.name }, "private_event");
+    if (tope) return { ok: false, msg: tope };
     const numero = `EP-${(await c.query<{ n: string }>(`select nextval('private_event_seq')::text as n`)).rows[0]!.n}`;
     // Lo pedido se copia (si el restaurante cambia sus menús después, la solicitud no cambia).
     const det = { occ: f.occ, area: f.area, menu: { k: menu.k, es: menu.es, en: menu.en, cents: menu.cents }, bud: f.bud, ext: aj.extras.filter((z) => ext.includes(z.k)).map((z) => ({ k: z.k, es: z.es, en: z.en, cents: z.cents })), horas };
     const op = (await c.query<{ id: string }>(
-      `insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, party_size, customer_note, details, pay_mode, respond_by, free_quota_month, client_key, is_test)
+      `with z as materialized (select vence, abre from plazo_negocio($3, now(), ${ABIERTO_MIN("$12")}, ($5::date + make_interval(mins => $6::int)) at time zone $7, ${PISO_RELOJ("$12")}, false))
+       insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, party_size, customer_note, details, pay_mode, respond_by, answer_from, free_quota_month, client_key, is_test)
        values ($1, 'private_event', $2, $3, $4, 'pending', ($5::date + make_interval(mins => $6::int)) at time zone $7, $8, $9, nullif($10, ''), $11::jsonb, 'app',
-               least(now() + make_interval(hours => $12::int), ($5::date + make_interval(mins => $6::int)) at time zone $7), $13, $14, $15) returning id::text`,
+               (select vence from z), (select abre from z), $13, $14, $15) returning id::text`,
       [numero, x.city, x.id, userId, f.fecha, m, x.tz, horas * 60, p, nota, JSON.stringify(det), cfg.evp_responder_h, x.plan === "pro" ? null : x.mes, f.clave, entorno !== "produccion"])).rows[0]!.id;
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'sent', 'user', $2)`, [op, userId]);
     return { ok: true, numero };
@@ -193,9 +200,12 @@ const SEL = `select o.id::text, o.number as num, o.business_id as biz, b.name as
                     (extract(epoch from (o.scheduled_at - now())) / 3600)::float8 as h_left, o.scheduled_at < now() as past, o.customer_note as nota, o.cancel_reason as cxr
                from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
                left join payments p on p.operation_id = o.id and p.kind = 'deposit'`;
+/* 23 dic (S-62, revisión) · Con candado se lee dos veces: la primera espera su turno y la segunda, ya con la fila tomada, trae el cobro de AHORA. En una sola consulta, quien esperaba
+   a que terminara una aceptación veía el evento confirmado y sin depósito (Postgres relee solo la fila bloqueada, no las que se unen), y cancelaba sin devolverlo. */
 async function leerEvp(c: Q, where: string, args: unknown[], lock = false): Promise<Op | null> {
+  if (lock && !(await c.query(`select 1 from operations o where o.kind = 'private_event' and o.number = $2 and $1::text in (o.user_id::text, o.business_id) for update of o`, args)).rowCount) return null;
   // nosemgrep: tolatino-sql-con-texto-interpolado — leerEvp() es privada y cada llamada de este archivo pasa una condición fija con $1/$2
-  return (await c.query<Op>(`${SEL} where o.kind = 'private_event' and ${where}${lock ? " for update of o" : ""}`, args)).rows[0] ?? null;
+  return (await c.query<Op>(`${SEL} where o.kind = 'private_event' and ${where}`, args)).rows[0] ?? null;
 }
 /* Seguridad · S-02 · Leer fuera de una transacción: con quién pide declarado (el cobro del depósito tiene RLS; sin declarar se leería «sin cobro»). */
 async function leerEvpComo(a: Acceso, where: string, args: unknown[]): Promise<Op | null> {
@@ -326,7 +336,7 @@ export async function cancelarEvpNegocio(negocio: string, numero: string, actorI
     if (!o || o.status !== "confirmed" || o.past) return no("Este evento ya cambió. Actualiza la pantalla.", "This event already changed. Refresh the screen.");
     const dev = o.pst === "captured" || o.pst === "partially_refunded" ? Math.max(0, (o.amount ?? 0) - (o.refunded ?? 0)) : 0;
     await c.query(`update operations set status = 'cancelled', status_detail = null, cancelled_by = 'business', cancelled_at = now(), cancel_reason = 'negocio', details = details || $2::jsonb, updated_at = now() where id = $1::bigint`,
-      [o.id, JSON.stringify({ motivoNeg: mot, dev, devIdem: `evpbx-${numero}`, devPor: "business" })]);
+      [o.id, JSON.stringify({ motivoNeg: mot, dev: o.pst === "held" ? o.amount ?? 0 : dev, devIdem: `evpbx-${numero}`, devPor: "business" })]);
     await ev(c, o.id, "cancelled", "member", actorId, { es: `Canceló el restaurante: ${mot}`, en: `Cancelled by the restaurant: ${mot}` });
     return { ok: true };
   });
@@ -509,7 +519,8 @@ export async function rechazarCambioEvp(userId: string, numero: string): Promise
    depósito; menos → el depósito se queda con el restaurante. La regla y el monto los decide el servidor aquí, con la fila bloqueada.
    9v (25 nov, cuarta tanda) · El aviso (evp_cancelado, {dinero}: 0221) y la respuesta dicen lo que PASÓ (devuelto: lo que salió; devolucion: hecha · en
    camino · fallida, que alerta al equipo · liberada · retenida · nada), nunca «Te devolvemos $X en 3 a 5 días hábiles» con lo decidido. */
-export async function cancelarEvp(userId: string, numero: string): Promise<Res<{ devuelto: number; perdio: boolean; devolucion?: DevCancelar["e"] }>> {
+/* S-62 (23 dic) · `visto`: lo que la hoja dijo que se pierde, en centavos (0 = gratis). Si con la fila bloqueada sale más, no se cancela nada y se enseña lo de ahora. */
+export async function cancelarEvp(userId: string, numero: string, visto: unknown): Promise<Res<{ devuelto: number; perdio: boolean; devolucion?: DevCancelar["e"] }>> {
   if (!NUM_EP.test(numero)) return no("Esa solicitud no existe.", "That request does not exist.");
   let pago: { dev: number; perdio: boolean; held: boolean; dep: number; queda: number; pst: string | null; refunded: number } | null = null, biz = "", opId = "";
   const r = await tx(async (c): Promise<Res<{ devuelto: number; perdio: boolean }>> => {
@@ -517,19 +528,22 @@ export async function cancelarEvp(userId: string, numero: string): Promise<Res<{
     const o = await leerEvp(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);
     if (!o || !["pending", "change_proposed", "confirmed"].includes(o.status) || (o.status === "confirmed" && o.past)) return no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen.");
     biz = o.biz; opId = o.id;
-    if (o.status !== "confirmed") {
-      await c.query(`update operations set status = 'cancelled', status_detail = null, cancelled_by = 'user', cancelled_at = now(), cancel_reason = 'solicitud', respond_by = null, updated_at = now() where id = $1::bigint`, [o.id]);
-      await ev(c, o.id, "cancelled", "user", userId);
-      return { ok: true, devuelto: 0, perdio: false };
-    }
     const ac = acuerdoDe(await propuestas(c, o.id)), plazo = ac?.cancelH ?? 72, aTiempo = o.h_left >= plazo;
     const cobrado = o.pst === "captured" || o.pst === "partially_refunded" ? Math.max(0, (o.amount ?? 0) - (o.refunded ?? 0)) : 0;
     // 25 nov (regla 13) · Tarde, el restaurante se queda lo que queda de lo COBRADO (o lo retenido, que se cobra primero); si no hay nada cobrado ni
     // retenido (ya devuelto o soltado), no se queda con nada y nadie lo dice.
     const held = o.pst === "held" && (o.amount ?? 0) > 0;
     const dev = aTiempo ? cobrado : 0, perdio = !aTiempo && (cobrado > 0 || held);
+    const w = cargoVisto(visto, o.status === "confirmed" && perdio ? (held ? o.amount ?? 0 : cobrado) : 0);
+    if (!w.vale) return { ok: false, msg: w.msg };
+    if (o.status !== "confirmed") {
+      await c.query(`update operations set status = 'cancelled', status_detail = null, cancelled_by = 'user', cancelled_at = now(), cancel_reason = 'solicitud', respond_by = null, updated_at = now() where id = $1::bigint`, [o.id]);
+      await ev(c, o.id, "cancelled", "user", userId);
+      return { ok: true, devuelto: 0, perdio: false };
+    }
+    // 23 dic · Lo retenido también se anota como «a devolver»: si el cobro de la aceptación entra justo ahora, moverDinero (y el barrido) lo devuelve; si se suelta, no hay nada que devolver.
     await c.query(`update operations set status = 'cancelled', status_detail = null, cancelled_by = 'user', cancelled_at = now(), cancel_reason = $2, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
-      [o.id, aTiempo ? "a_tiempo" : "tarde", JSON.stringify({ perdio, dev, devIdem: `evpcx-${numero}`, devPor: "policy", plazo })]);
+      [o.id, aTiempo ? "a_tiempo" : "tarde", JSON.stringify({ perdio, dev: aTiempo && held ? o.amount ?? 0 : dev, devIdem: `evpcx-${numero}`, devPor: "policy", plazo })]);
     // La nota del historial dice solo la regla (neutra): lo que pasó con el dinero lo dicen la pantalla y el panel (lo leen de la base).
     await ev(c, o.id, "cancelled", "user", userId, aTiempo ? { es: `Canceló con ${plazo} h o más`, en: `Cancelled ${plazo} h or more before` } : { es: `Canceló a menos de ${plazo} h`, en: `Cancelled less than ${plazo} h before` });
     pago = { dev, perdio, held: o.pst === "held", dep: o.amount ?? 0, queda: held ? o.amount ?? 0 : cobrado, pst: o.pst, refunded: o.refunded ?? 0 };
@@ -576,7 +590,14 @@ export async function cancelarEvp(userId: string, numero: string): Promise<Res<{
       const id = o2?.id ?? o?.id;
       if (id) await db().query(`update operations set details = details || '{"perdio":true}'::jsonb where id = $1::bigint`, [id]);
     }
-  } else if (!P.perdio) d = await moverDinero(numero, { usuario: userId }).catch((): DevCancelar => ({ e: "fallida", monto: P.dev }));
+  } else if (!P.perdio) {
+    d = await moverDinero(numero, { usuario: userId }).catch((): DevCancelar => ({ e: "fallida", monto: P.dev }));
+    // S-62 (revisión) · A tiempo y el cobro de «Aceptar» entró justo mientras se soltaba: ya no hay retención que soltar, sino un cobro que devolver. Se pide ahora, con la misma llave.
+    if (d.e === "cobrada") {
+      const otra = await moverDinero(numero, { usuario: userId }).catch((): DevCancelar => ({ e: "fallida", monto: P.dev }));
+      if (otra.e !== "nada") d = otra;
+    }
+  }
   // Tarde con el cobro ya devuelto entero o la retención ya soltada: nada se queda y nada se mueve ahora; el aviso dice lo que ya había pasado (te
   // devolvimos / se soltó la retención), nunca «No se cobró nada» de un depósito que sí se cobró y se devolvió.
   if (!quedo && (!d || d.e === "nada")) d = P.pst === "refunded" && P.refunded > 0 ? { e: "hecha", monto: P.refunded } : P.pst === "released" && P.dep > 0 ? { e: "liberada", monto: P.dep } : d;
@@ -765,10 +786,12 @@ export async function evpPanel(negocio: string, numero: string): Promise<EvpPane
     valores("evp_propuesta_h", "evp_cancelar_h"),
   ]);
   const d = o.det as Record<string, unknown>, acuerdo = acuerdoDe(Q);
+  // La nota y lo que escribió al pedir un cambio: solo mientras el restaurante lo necesita (lib/lugar-pedido.ts); en la vista del equipo, nunca.
+  const lee = !soloLectura() && !!(await qAcceso({ negocio }, `select 1 from operations o where o.id = $1::bigint and o.kind = 'private_event' and ${VE_LA_NOTA_FECHA("o")}`, [o.id])).rowCount;
   return {
     numero, st: o.status, detail: o.detail, who: o.cliente ?? "Cliente",
-    pedido: { occ: String(d.occ ?? ""), personas: o.p, area: String(d.area ?? "salon"), ymd: o.ymd, m: o.m, horas: Number(d.horas ?? Math.round(o.dur / 60)), menu: menuDe(d), bud: String(d.bud ?? ""), ext: extrasDe(d), nota: o.nota },
-    ymd: o.ymd, m: o.m, dur: o.dur, p: o.p, resp: null, pasada: o.past, quotes: Q, acuerdo, asks: A.rows,
+    pedido: { occ: String(d.occ ?? ""), personas: o.p, area: String(d.area ?? "salon"), ymd: o.ymd, m: o.m, horas: Number(d.horas ?? Math.round(o.dur / 60)), menu: menuDe(d), bud: String(d.bud ?? ""), ext: extrasDe(d), nota: lee ? o.nota : null },
+    ymd: o.ymd, m: o.m, dur: o.dur, p: o.p, resp: null, pasada: o.past, quotes: Q, acuerdo, asks: lee ? A.rows : A.rows.map((z) => ({ ...z, nota: "" })),
     pago: { st: o.pst, monto: o.amount ?? 0, devuelto: o.refunded ?? 0, comision: P.rows[0]?.fee ?? 0 }, taxBp: T.rows[0]?.bp ?? 0, aj, hilo: H.rows[0]?.id ?? null, eventos: E.rows,
     motivoNo: (d.motivoNo as string | undefined) ?? null, motivoNeg: (d.motivoNeg as string | undefined) ?? null, perdio: !!d.perdio, cancelH: acuerdo?.cancelH ?? cfg.evp_cancelar_h, hLeft: o.h_left,
     cfg: { propuestaH: cfg.evp_propuesta_h, cancelarH: cfg.evp_cancelar_h },

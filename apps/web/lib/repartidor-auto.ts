@@ -44,7 +44,7 @@ export async function asignarSolos(solo: { negocio: string; numero: string } | n
        from operations o join delivery_settings d on d.business_id = o.business_id
       where d.auto_offer and coalesce(d.who, 'team') <> 'external' and o.kind in ${KIND_REPARTO} and coalesce(o.mode, 'pickup') = 'delivery' and o.status = 'confirmed'
         and o.driver_id is null and coalesce(o.stage, '') <> 'delivered' and not (o.details ? 'rep_nadie') and ${encargoEnSuDiaSql("o")}
-        and not exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and not drive_estado_final(dd.status))
+        and not exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and (not drive_estado_final(dd.status) or dd.picked_up_at is not null))
         and not (coalesce((drive_regla_negocio(o.business_id)).drive_mode, 'off') = 'always' and flag_en_ciudad('reparto.drive', o.city_id)
                  and exists (select 1 from operation_drive_splits s where s.operation_id = o.id))
         and (o.kind = 'order' and (o.scheduled_at is null or o.ready_at <= now() + make_interval(mins => $1::int))

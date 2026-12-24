@@ -91,6 +91,7 @@ export async function listaUsuarios(s: Staff, f: FiltrosUsr) {
               (select count(*)::int from (select u.id from users u where u.status in ('muted', 'suspended', 'banned') and cuenta_estado(u.status, u.status_until) <> 'active' and ${cab}
                                            union select u.id from users u join sanctions x on x.target_kind = 'user' and u.id = uuid_o_nulo(x.target_id) and x.kind = 'adv' and x.lifted_at is null where ${cab}) z) as sanc`, [s.cities]),
   ]);
+  if (f.q && total?.rows[0]?.n === 0) await (await import("./admin-busqueda-rastro")).rastroSinResultado(s, { tel: f.q.replace(/\D/g, ""), texto: f.q }, "usuarios.lista", { alEscribir: true }); // S-45
   return { filas: filas.rows.map((x) => ({ ...x, phone: telefonoBonito(x.phone) })), total: (total ? total.rows[0]?.n : k.rows[0]?.n) ?? 0, cab: k.rows[0] ?? { n: 0, duenos: 0, sanc: 0 } };
 }
 

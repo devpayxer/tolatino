@@ -51,6 +51,13 @@ export async function retenerCodigos(): Promise<number> {
     `delete from otp_codes where ctid in (select ctid from otp_codes where created_at < now() - make_interval(days => cfg_int('retener_codigos_dias')) limit 5000)`)).rowCount ?? 0;
 }
 
+/* La petición de alergia de un pedido (C-6, 0855; dato de salud): retener_alergia_dias después de cerrarse, la base borra los alérgenos y la nota y deja que hubo
+   petición y qué se contestó. Tiene RLS y la función exige al sistema: se declara. */
+export async function retenerAlergias(): Promise<number> {
+  const { qAcceso } = await import("../acceso-db");
+  return (await qAcceso<{ n: number }>({ sistema: "retencion" }, `select alergias_retener(1000) as n`)).rows[0]?.n ?? 0;
+}
+
 /* La pasada del barrido: cada retención aparte (si una falla, las demás siguen; el barrido anota el error). */
 export async function barrerRetenciones() {
   const out: Record<string, number | string> = {};
@@ -60,6 +67,7 @@ export async function barrerRetenciones() {
   await una("sesiones", () => retenerSesiones());
   await una("busquedas", () => retenerBusquedas());
   await una("codigos", () => retenerCodigos());
+  await una("alergias", () => retenerAlergias());
   if (Object.values(out).some((v) => typeof v === "string")) throw new Error(`retenciones: ${JSON.stringify(out)}`);
   return out;
 }

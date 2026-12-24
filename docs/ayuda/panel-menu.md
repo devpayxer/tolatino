@@ -20,8 +20,8 @@ El dueño (o quien tenga acceso a «Lo que vendes») arma su carta:
   para mañana) y el cliente lo lee antes de enviar; el tiempo extra corre la primera hora que se le ofrece.
 - **Cada plato:** vista previa «Así se ve en tu menú», hasta 5 fotos (subir o elegir de la galería), nombre y
   descripción en español e inglés, categoría, precio, impuesto (con la tasa de tu ciudad o exento; si tu categoría ya tiene sugeridos, eliges **qué es** y sale su tasa), opciones,
-  disponibilidad, inventario, máximo por pedido, delivery / pickup, alergias (picante, vegetariano, sin gluten,
-  pescado o mariscos, lácteos, huevo, maní o nueces), tiempo extra de cocina y «Fijar en Populares». Duplicar o quitar.
+  disponibilidad, inventario, máximo por pedido, delivery / pickup, alergias y dieta (qué lleva, qué no lleva
+  y qué no has dicho), tiempo extra de cocina y «Fijar en Populares». Duplicar o quitar.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -41,6 +41,18 @@ Cada cambio queda en la auditoría.
 **El techo de Free** (los 10 pedidos, citas o solicitudes en línea al mes) es el de hoy: To'Latino lo fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
 
 ## Preguntas frecuentes
+**¿Qué pongo en «Alergias y dieta»?** De cada alérgeno dices si el plato lo lleva o no lo lleva. Lo que no toques sale en tu página como «el negocio no lo ha dicho»: nunca lo ponemos como «no lleva» por ti. Marca «no lleva» solo si estás seguro, también de lo que se cocina al lado.
+
+**¿Y si el alérgeno viene en una opción?** Ábrela en **Opciones** y dilo ahí, en «Alergias y dieta de esta opción». Cuando el cliente la elige, su hoja le avisa.
+
+**¿Puedo no atender peticiones de alergia?** Sí. Cuando veas **Peticiones de alergia** en Horarios, elige **No las atiendo**: al pagar, el cliente lee que no las atiendes y que te llame. Si no tocas nada, las atiendes.
+
+**¿Por qué no me deja guardar?** Porque algo se contradice, por ejemplo un plato vegano que lleva lácteos. El aviso dice qué corregir.
+
+**¿Puedo vender un combo?** Los combos y la lectura del menú por foto se encienden por etapas: si no ves la fila **Combo** en Más ajustes del plato, todavía no está. Cuando esté (plan Pro), abres un plato, tocas **Volverlo un combo** y armas sus partes: qué platos se eligen, cuántos y cuánto suma cada uno. Cada parte usa su propio inventario.
+
+**¿Pueden pasar mi menú de una foto?** Cuando veas **Leer tu menú de una foto** en Platos, mandas de 1 a 6 fotos y sale un borrador que tú revisas. Nada sale en tu página hasta que lo publiques, y nunca adivina alergias: esas las dices tú.
+
 **¿Cambiar un precio cambia los pedidos que ya tengo?** No. Cada pedido guarda el precio con el que se hizo.
 
 **¿Me llega el SMS de «quedan pocos»?** La preferencia queda guardada; el SMS llega con las notificaciones.
@@ -64,8 +76,8 @@ The owner (or whoever has access to «What you sell») builds their menu:
   hours. In a market it works the same: while paused or after “Close for today” no order comes in (not even for
   tomorrow) and the client reads it before sending; extra time moves the first time offered.
 - **Each item:** a «This is how it looks on your menu» preview, up to 5 photos (upload or pick from the gallery), name and description in Spanish
-  and English, category, price, tax (your city’s rate or exempt; once your category has suggestions, you choose **what it is** and its rate shows), options, availability, stock, maximum per order, delivery / pickup, allergens
-  (spicy, vegetarian, gluten-free, fish or shellfish, dairy, egg, peanuts or tree nuts), extra kitchen time and «Pin to Popular». Duplicate or
+  and English, category, price, tax (your city’s rate or exempt; once your category has suggestions, you choose **what it is** and its rate shows), options, availability, stock, maximum per order, delivery / pickup, allergies and diet
+  (what it contains, what it is free of and what you haven't said), extra kitchen time and «Pin to Popular». Duplicate or
   remove.
 
 ### What happens in each case
@@ -87,6 +99,18 @@ Every change is recorded in the audit.
 shows the one in force at that moment.
 
 ### FAQ
+**What do I put in “Allergies and diet”?** For each allergen you say whether the item contains it or is free of it. What you leave untouched shows on your page as “the business hasn't said”: we never mark it as free of it for you. Mark “free of” only if you are sure, including what is cooked next to it.
+
+**What if the allergen comes in an option?** Open it in **Options** and say it there, under “Allergies and diet of this option”. When the customer picks it, their sheet warns them.
+
+**Can I choose not to take allergy requests?** Yes. When you see **Allergy requests** in Hours, choose **I don’t take them**: at checkout the client reads that you don’t take them and to call you. If you change nothing, you take them.
+
+**Why can't I save?** Because something contradicts itself, for example a vegan item that contains dairy. The notice says what to fix.
+
+**Can I sell a combo?** Combos and reading your menu from a photo are turned on in stages: if you don't see the **Combo** row in the dish's More settings, it isn't available yet. Once it is (Pro plan), open a dish, tap **Turn it into a combo** and build its parts: which dishes can be picked, how many and what each one adds. Each part uses its own stock.
+
+**Can you copy my menu from a photo?** When you see **Read your menu from a photo** in Items, send 1 to 6 photos and you get a draft to check. Nothing shows on your page until you publish it, and it never guesses allergies: you say those yourself.
+
 **Does changing a price change the orders I already have?** No. Each order keeps the price it was made with.
 
 **Do I get the «running low» SMS?** The preference is saved; the SMS arrives with notifications.

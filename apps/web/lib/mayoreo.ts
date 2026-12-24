@@ -21,6 +21,9 @@ import { notaLinea } from "./nota-linea";
 import { DETALLES_PARA_NEGOCIO, VE_AL_CLIENTE, VE_LA_CASA } from "./lugar-pedido";
 import { textoParteFuera } from "./partes-vivas";
 import { base, dirEntrega, topeFree } from "./pedir";
+import { ABIERTO_MIN, PISO_RELOJ } from "./plazo-negocio";
+import { EFECTIVA_SQL, SIN_LISTO_SQL } from "./pedido-tarde-comun";
+import { topePersona } from "./tope-persona";
 
 /* P-3 (plan docs/diseno/plan/productos-p3.md, «Los cambios de la revisión») · Mayoreo: el mayorista (NEG-MERC-17) vende por caja.
    - Un pedido de mayoreo es un pedido del mercado (M-…) con operations.mayoreo y su fila en operation_encargos: el ciclo del dinero (cobrar al aceptar, el «no» de
@@ -221,6 +224,8 @@ export async function crearPedidoMayoreo(userId: string, p: MayoreoIn, entorno: 
     if (modo === "pickup" ? !b.pickup : !b.delivery) alto(modo === "pickup" ? "Este mayorista no tiene recogida ahora." : "Este mayorista no hace entregas ahora. Recoge en el local.", modo === "pickup" ? "This wholesaler has no pickup now." : "This wholesaler is not delivering now. Pick up at the store.");
     if (conTarjeta ? !r.app : forma === "efectivo" ? !r.efectivo : !r.tarjetaLocal) alto("Este mayorista no recibe esa forma de pago. Elige otra.", "This wholesaler does not take that payment method. Choose another.");
     if (b.plan !== "pro") { const t = await topeFree(c, b.id, b.mes); if (t.usados >= t.cap) alto("Este mayorista no toma más pedidos en línea este mes. Ve directo.", "This wholesaler takes no more online orders this month. Walk in."); }
+    const tope = await topePersona(c, userId, { id: b.id, name: b.name }, "market_order", { conDeposito: conTarjeta }); // después del candado del negocio y antes de bloquear filas o retener
+    if (tope) throw new Alto({ ok: false, msg: tope });
     const comp = (await c.query<Comprador>(`select nombre, giro, telefono, calle, ciudad, estado, zip from compradores where user_id = $1::uuid`, [userId])).rows[0] ?? null;
     if (r.soloNegocios && !comp?.giro) alto("Este mayorista vende solo a negocios. Completa los datos del tuyo y sigue.", "This wholesaler sells to businesses only. Fill in yours and continue.", { comprador: true });
     const d = (await dias(c, r, b)).find((x) => x.fecha === fecha);
@@ -285,10 +290,10 @@ export async function crearPedidoMayoreo(userId: string, p: MayoreoIn, entorno: 
       }
     }
     const op = (await c.query<{ id: string }>(
-      `insert into operations (number, kind, mayoreo, mayoreo_bp, city_id, business_id, user_id, status, stage, mode, scheduled_at, ready_at, customer_note, subtotal_cents, tax_cents, total_cents, pay_mode, respond_by, free_quota_month,
+      `insert into operations (number, kind, mayoreo, mayoreo_bp, city_id, business_id, user_id, status, stage, mode, scheduled_at, ready_at, customer_note, subtotal_cents, tax_cents, total_cents, pay_mode, respond_by, answer_from, free_quota_month,
                                client_key, is_test, details, delivery_cents, service_fee_cents, small_order_fee_cents, margin_rule_id)
-       select $1, 'market_order', true, $2, $3, $4, $5, 'pending', 'sent', $6, z.para, z.para, $7, $8, $9, $10, $11, least(now() + make_interval(hours => $12::int), z.para - interval '2 hours'), $13, $14, $15, $16::jsonb, $17, $18, $19, $20::bigint
-         from (select ($21::date + $22::time) at time zone $23 as para) z returning id::text`,
+       select $1, 'market_order', true, $2, $3, $4, $5, 'pending', 'sent', $6, z.para, z.para, $7, $8, $9, $10, $11, pn.vence, pn.abre, $13, $14, $15, $16::jsonb, $17, $18, $19, $20::bigint
+         from (select ($21::date + $22::time) at time zone $23 as para) z cross join lateral plazo_negocio($4, now(), ${ABIERTO_MIN("$12")}, z.para - interval '2 hours', ${PISO_RELOJ("$12")}, false) pn returning id::text`,
       [num, r.bp, b.city, b.id, userId, modo, nota.nota, sub, tax, est, conTarjeta ? "app" : "local", r.responderH, b.plan === "pro" ? null : b.mes, p.clave, entorno !== "produccion",
         JSON.stringify({ mayoreo: true, est_cents: est, ...(modo === "delivery" ? { to } : { address: b.address }), ...(forma ? { pago_local: forma } : {}) }), envio, K.servicio, K.pequeno, conTarjeta ? RC.regla : null, fecha, hora, r.tz])).rows[0]!;
     for (const x of L) {
@@ -610,11 +615,11 @@ export async function facturaMayoreo(numero: string, quien: QuienVe): Promise<Fa
 }
 
 /* ── El panel ── */
-export type FilaMayoreo = { numero: string; quien: string; estado: EstadoMayoreo; modo: string; fecha: string; hora: string; cajas: number; total: number; local: boolean; responde: string | null; sinCobrar: boolean };
+export type FilaMayoreo = { numero: string; quien: string; estado: EstadoMayoreo; modo: string; fecha: string; hora: string; cajas: number; total: number; local: boolean; responde: string | null; sinCobrar: boolean; tarde: boolean /* S-89 · pasó su hora sin estar armado o sin salir */ };
 /* Lo que espera respuesta, lo aceptado por fecha y lo entregado de los últimos 7 días. equipo: el equipo mirando el panel, sin el nombre de quien compra. */
 export async function mayoreoPanel(negocio: string, equipo: boolean): Promise<FilaMayoreo[]> {
   return (await qAcceso<Omit<FilaMayoreo, "estado"> & { status: string; stage: string | null; detalle: string | null }>({ negocio },
-    `select o.number as numero, case when $2::boolean then '' else coalesce((select k.nombre from operation_comprador k where k.operation_id = o.id), nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '') end as quien, o.status, o.stage, o.status_detail as detalle, o.mode as modo,
+    `select o.number as numero, case when $2::boolean then '' else coalesce((select k.nombre from operation_comprador k where k.operation_id = o.id), nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '') end as quien, o.status, o.stage, (${SIN_LISTO_SQL} and now() >= ${EFECTIVA_SQL}) as tarde, o.status_detail as detalle, o.mode as modo,
             e.fecha::text as fecha, to_char(o.scheduled_at at time zone ci.timezone, 'HH24:MI') as hora, (select coalesce(sum(case when l.status = 'ok' then l.qty - m.q_falta else 0 end), 0)::int from operation_lines l join operation_line_mayoreo m on m.line_id = l.id where l.operation_id = o.id) as cajas,
             mayoreo_debe(o.id) as total, o.pay_mode = 'local' as local, case when o.status = 'pending' then to_char(o.respond_by at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') end as responde,
             exists (select 1 from payments p where p.operation_id = o.id and p.kind = 'full' and p.status = 'held') and o.status = 'confirmed' as "sinCobrar"

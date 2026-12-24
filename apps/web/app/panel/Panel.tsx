@@ -161,6 +161,9 @@ function PanelBase({ pst, enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, co
   // 9dd-6 · «Lo lleva DoorDash» en vivo: mientras el viaje sigue, el detalle del pedido se vuelve a leer cada 15 s (y solo con la pantalla a la vista).
   const driveVivo = !!ped?.det?.drive?.vivo;
   useEffect(() => { if (!driveVivo) return; const t = setInterval(() => { if (document.visibilityState === "visible") refrescar(router); }, 15_000); return () => clearInterval(t); }, [driveVivo, router]);
+  // C-11a · Con gente en la fila de hoy, Hoy se vuelve a leer cada 15 s: alguien se anota, contesta «Voy» o se va.
+  const filaViva = !!rsv?.fila && (rsv.fila.filas.length > 0 || (rsv.fila.on && rsv.fila.abierto)) && ruta.sec === "hoy";
+  useEffect(() => { if (!filaViva) return; const t = setInterval(() => { if (document.visibilityState === "visible") refrescar(router); }, 15_000); return () => clearInterval(t); }, [filaViva, router]);
   // 9n-4 · «Volver a Pro» con 3-D Secure: la hoja del banco se abre aquí, en Tu plan (como en el checkout).
   const V = useVerificacion(es, plan?.modo === "apagado" ? null : plan?.modo, plan?.pk);
   // C-002 / C-003 · La misma hoja del banco al comprar un patrocinio (Cobros y plan › Patrocinio, o Eventos › el evento › Patrocinar).
@@ -168,7 +171,7 @@ function PanelBase({ pst, enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, co
   const VP = useVerificacion(es, patPago && patPago.modo !== "apagado" ? patPago.modo : null, patPago?.pk);
   const w = useAncho(), desk = w >= 1024;
   const [forms, setForms] = useState<Record<string, any>>({});
-  const [ui, setUiS] = useState<Record<string, any>>({ dayOpen: -1, gSel: -1, sheet: null, allTasks: false });
+  const [ui, setUiS] = useState<Record<string, any>>({ dayOpen: -1, gSel: -1, sheet: null, allTasks: false, ...(sp.get("v") === "hrs" ? { mv: "hrs" } : {}) }); // ?v=hrs: Menú abre en Horarios
   // 9b-1 · También con una función (sobre lo ÚLTIMO que hay, no sobre lo que había al dibujar): dos cambios seguidos a la misma lista (escribir
   // el precio y tocar «Mano de obra +») no se pisan.
   const setUi = useCallback((p: Record<string, any> | ((z: Record<string, any>) => Record<string, any>)) => setUiS((z) => ({ ...z, ...(typeof p === "function" ? p(z) : p) })), []);
@@ -518,7 +521,7 @@ function detalle(c: Ctx): Sec | null {
   if (id === "envsr") return sinRepartidorPantalla(c);
   if (id.startsWith("rep:")) return repartidorDetalle(c, id.slice(4));
   if (id.startsWith("stf:")) return equipoDetalle(c, id.slice(4));
-  if (/^(item|mcat|mgrp):/.test(id)) return menuDetalle(c, id);
+  if (id === "carta" || /^(item|combo|mcat|mgrp):/.test(id)) return menuDetalle(c, id);
   if (id.startsWith("ped:")) return pedidoDetalle(c);
   if (id.startsWith("enc:")) return productoEncargo(c, id.slice(4)); // P-2
   if (id.startsWith("rsv:")) return rsvDetalle(c);

@@ -105,8 +105,8 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 2 · eventoPrivado ──
     {
-      const EP = cargar('apps/web/lib/evento-privado.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': base }), './db': base, './citas': {}, './cobros': {}, './devolucion-cancelar': {}, './config': { cfgSql: cfg, valores: async () => ({}) },
-        './evento-privado-comun': { NUM_EP: /^EP-\d{1,10}$/ }, './pagos/pasarela': {}, './pagos/verificacion': {}, './avisos': AVISOS, './mensajes': {} });
+      const EP = cargar('apps/web/lib/evento-privado.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': base }), './db': base, './citas': {}, './cobros': {}, './devolucion-cancelar': {}, './config': { cfgSql: cfg, valores: async () => ({}) },
+        './vista-equipo': { soloLectura: () => false }, './evento-privado-comun': { NUM_EP: /^EP-\d{1,10}$/ }, './pagos/pasarela': {}, './pagos/verificacion': {}, './avisos': AVISOS, './mensajes': {} });
       const molde = await q1(`select id from operations where kind = 'private_event' order by id limit 1`);
       if (!molde) throw new Error('la base no tiene un evento privado (falta la semilla de pruebas)');
       const pend = async () => replica(async () => q1(`insert into operations (number, kind, city_id, business_id, user_id, pay_mode, client_key, status, respond_by, scheduled_at, duration_min, party_size, details)

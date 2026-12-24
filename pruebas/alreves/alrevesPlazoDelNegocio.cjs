@@ -19,7 +19,7 @@ const casos = [
   [L + 'pedir.ts', 'plazo_negocio($3, now(), ${PEDIDO_MIN},', 'plazo_negocio($3, now(), 10,', 'salen de PEDIDO_MIN'],
   [A + 'n/[id]/acciones-pedido.ts', 'min: PEDIDO_MIN,', 'min: 10,', 'salen de PEDIDO_MIN'],
   [L + 'pedir.ts', 'return Math.min(x.programado, Math.max(minimo,', 'return Math.max(x.programado, Math.max(minimo,', 'nunca pasa de la hora prometida'],
-  [L + 'pedidos.ts', 'await (enc ? (await import("./encargos-ciclo")).avisarEncargoVencido(id)', 'if (enc) await (enc ? (await import("./encargos-ciclo")).avisarEncargoVencido(id)', 'la persona siempre recibe su aviso'],
+  [L + 'pedidos.ts', 'if (!aj) await (enc ? (await import("./encargos-ciclo")).avisarEncargoVencido(id)', 'if (enc) await (enc ? (await import("./encargos-ciclo")).avisarEncargoVencido(id)', 'la persona siempre recibe su aviso'],
   [L + 'apartados-encargo.ts', 'plan.para, plan.respondBy,', 'plan.para, f.respondBy,', 'encargar guarda como respond_by el del plan'],
   // Un plazo nuevo donde no había, y uno más en una función que ya está en la lista.
   [L + 'envios.ts', 'confirmed_at = now(), respond_by = null,', "confirmed_at = now(), respond_by = now() + interval '3 hours',", cuenta('envios.ts › aceptarPrecio')],

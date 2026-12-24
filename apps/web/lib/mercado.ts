@@ -1,4 +1,4 @@
-import { leerRechazo, rechazoAviso, rechazoTexto } from "./rechazo-comun";
+import { leerMotivoCxNeg, motivoCxNegTexto, SOLO_ENTREGA_CX } from "./pedido-cancelar-comun";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { tomarFotoNueva } from "./foto-nueva";
 import "server-only";
@@ -723,6 +723,7 @@ export async function vistaMercado(numero: string, filtro: { userId?: string; ne
        from operations o join businesses b on b.id = o.business_id join cities ci on ci.id = o.city_id
       where o.number = $1 and o.kind = 'market_order' and ($2::uuid is null or o.user_id = $2::uuid) and ($3::text is null or o.business_id = $3)`, [numero, filtro.userId ?? null, filtro.negocio ?? null])).rows[0];
   if (!o) return null;
+  const cx = o.det.cxNeg as { m: string; t?: string | null } | undefined;
   const L = (await db().query<Omit<LineaVista, "ops" | "opc"> & { ops0: unknown }>(
     `select l.id::text, l.name, l.qty as q, l.weight_est is not null as peso, l.line_total_cents as est, l.weight_est::float as lb, l.weight_final::float as "lbReal", l.final_cents as final,
             m.url as foto, l.options as ops0, l.status as st, l.sub_of::text as "subOf",
@@ -740,7 +741,7 @@ export async function vistaMercado(numero: string, filtro: { userId?: string; ne
   return {
     noEntrega: camino ? await (await import("./encargo-no-entregado")).vistaNoEntrega(o.id, o.bid) : null, tarde: camino ? await (await import("./entrega-tarde")).vaTarde(o.bid, o.id) : false,
     cancelado: panel && o.status === "cancelled" && o.cxr ? { m: o.cxr, t: (o.det.cxNeg as { t?: string | null } | undefined)?.t ?? null, noEntrega: esNoEntrega(o.cxr) } : null,
-    rechazo: o.status === "declined" ? rechazoTexto(o.cxr) : null, extra: o.extra, masMin: panel && o.status === "confirmed" ? await (await import("./pedido-minutos")).masMinDe(o.bid, o.id) : null,
+    rechazo: o.status === "declined" && cx ? motivoCxNegTexto(cx.m, cx.t ?? null) : null, extra: o.extra, masMin: panel && o.status === "confirmed" ? await (await import("./pedido-minutos")).masMinDe(o.bid, o.id) : null,
     numero, st: o.status, detalle: o.detail, modo: o.mode, cuando: o.cuando, win: (o.det.window_end as string) ?? null, negocio: { id: o.bid, nombre: o.bname, dir: o.addr ?? "", alConfirmar: !!o.alConfirmar, tel: o.tel },
     lineas: L.map(({ ops0, ...x }) => { const opc = opcionesDeLinea(ops0); return { ...x, ops: opc.map((z) => z.o.es), opc }; }), props: P, t: tt, local: o.pay !== "app", sub: String(o.det.sub ?? "call"),
     nota: filtro.equipo ? null : o.nota, aprobado: !!o.det.approved_at || !!o.det.settled_at, vence: o.status === "pending" ? o.resp : null, eventos: E,
@@ -956,13 +957,14 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
         await ev(c, o.id, "accepted", "member", actorId, { es: "Aceptado · lo están armando", en: "Accepted · being prepared" });
         despues = () => avisar(numero, "merc_ok", {});
       } else {
-        // C-4a (K1, regla 8) · Con su motivo de la lista: la clave se guarda y se traduce al leer.
-        const mo = leerRechazo(motivo, o.mode === "delivery");
+        // C-4a (K1, regla 8) · Con su motivo de la lista: la misma lista y el mismo lugar que Comida (pedido-cancelar-comun, details.cxNeg); se traduce al leer.
+        const x = motivo && typeof motivo === "object" ? motivo as { m?: unknown; t?: unknown } : {}, mo = leerMotivoCxNeg(x.m, x.t);
         if (!mo.ok) return mo;
-        await c.query(`update operations set status = 'declined', cancel_reason = $2, answered_at = now(), updated_at = now() where id = $1::bigint`, [o.id, mo.m]);
+        if (o.mode !== "delivery" && SOLO_ENTREGA_CX.includes(mo.m)) return no("Ese motivo es solo para pedidos con entrega.", "That reason is only for delivery orders.");
+        await c.query(`update operations set status = 'declined', details = details || jsonb_build_object('cxNeg', jsonb_build_object('m', $2::text, 't', $3::text)), answered_at = now(), updated_at = now() where id = $1::bigint`, [o.id, mo.m, mo.t]);
         await c.query(INVENTARIO_VUELVE_SQL("select $1::bigint"), [o.id]);
         await ev(c, o.id, "declined", "member", actorId, { es: "El mercado no puede hoy", en: "The market cannot today" });
-        despues = async () => { const s = await soltarRetencion(o.id, { es: "El mercado no puede (rechazó el pedido)", en: "The market cannot (declined the order)" }); soltada = vistaSoltada(s); await avisar(numero, "merc_no", { dinero: conMotivo(mo.m, dineroMerc(s)) }); };
+        despues = async () => { const s = await soltarRetencion(o.id, { es: "El mercado no puede (rechazó el pedido)", en: "The market cannot (declined the order)" }); soltada = vistaSoltada(s); await avisar(numero, "merc_no", { dinero: conMotivo(motivoCxNegTexto(mo.m, mo.t), dineroMerc(s)) }); };
       }
       return { ok: true };
     }
@@ -974,10 +976,10 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
         (select count(*)::int from change_proposals cp where cp.operation_id = $1::bigint and cp.kind = 'items' and cp.status = 'open') as espera`, [o.id])).rows[0]!;
       if (!q.quedan && q.espera) return no("Espera la respuesta del cliente al cambio (10 min).", "Wait for the customer’s answer to the swap (10 min).");
       if (!q.quedan) {
-        await c.query(`update operations set status = 'declined', cancel_reason = 'agotado', updated_at = now() where id = $1::bigint`, [o.id]); // C-4a · aquí no se pregunta: no quedó nada
+        await c.query(`update operations set status = 'declined', details = details || '{"cxNeg":{"m":"agotado","t":null}}'::jsonb, updated_at = now() where id = $1::bigint`, [o.id]); // C-4a · aquí no se pregunta: no quedó nada
         await c.query(INVENTARIO_VUELVE_SQL("select $1::bigint"), [o.id]);
         await ev(c, o.id, "declined", "member", actorId, { es: "No había nada de lo que pidió: el pedido se cerró sin cobro", en: "Nothing they ordered was available: the order was closed with no charge" });
-        despues = async () => { const s = await soltarMercado(o.id, { es: "El mercado no tenía nada de lo pedido", en: "The market had none of the items ordered" }); soltada = vistaSoltada(s); const dinero = conMotivo("agotado", dineroMerc(s)); await avisar(numero, "merc_no", { dinero }); };
+        despues = async () => { const s = await soltarMercado(o.id, { es: "El mercado no tenía nada de lo pedido", en: "The market had none of the items ordered" }); soltada = vistaSoltada(s); const dinero = conMotivo(motivoCxNegTexto("agotado", null), dineroMerc(s)); await avisar(numero, "merc_no", { dinero }); };
         return { ok: true };
       }
     }
@@ -1026,7 +1028,7 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
     if (paso === "camino") {
       if (o.mode !== "delivery" || o.detail !== "listo") return cambio;
       if (o.driver) return no("Ya lo tiene un repartidor: quítaselo primero si lo vas a llevar tú.", "A driver already has it: remove them first if you will take it yourself.");
-      if (await (await import("./drive-despacho")).driveVivo(c, o.id)) return no("Lo lleva DoorDash: si lo vas a llevar tú, cancela primero la entrega de DoorDash.", "DoorDash has it: if you will take it yourself, cancel the DoorDash delivery first.");
+      if (await (await import("./drive-despacho")).driveVivo(c, o.id, true)) return no("Lo lleva DoorDash: si lo vas a llevar tú, cancela primero la entrega de DoorDash.", "DoorDash has it: if you will take it yourself, cancel the DoorDash delivery first.");
       await c.query(`update delivery_offers set status = 'cancelled' where operation_id = $1::bigint and status = 'open'`, [o.id]);
       await c.query(`update operations set status_detail = 'camino', stage = 'on_the_way', updated_at = now() where id = $1::bigint`, [o.id]);
       await ev(c, o.id, "on_the_way", "member", actorId, { es: "Va en camino · lo lleva el mercado", en: "On the way · the market delivers it" });
@@ -1160,7 +1162,7 @@ export async function repararMercado(negocio: string) {
 /* Avisos (al cliente con enlace a su pedido; al negocio con enlace al detalle). */
 /* {dinero} de merc_no y merc_exp (0222; antes la plantilla decía «No se cobró nada» a secas, también con la retención todavía en la tarjeta). */
 const dineroMerc = (s: Soltada) => soltadaO(s, { es: " No se cobró nada.", en: " Nothing was charged." });
-const conMotivo = (m: string, d: Bi | string): Bi => { const x = rechazoAviso(m), y = typeof d === "string" ? { es: d, en: d } : d; return { es: x.es + y.es, en: x.en + y.en }; };
+const conMotivo = (m: Bi, d: Bi | string): Bi => { const y = typeof d === "string" ? { es: d, en: d } : d; return { es: ` Motivo: ${m.es}.${y.es}`, en: ` Reason: ${m.en}.${y.en}` }; };
 async function avisar(numero: string, tpl: string, extra: Record<string, string | Bi>) {
   const { avisar: a, avisarNegocio } = await import("./avisos");
   const o = (await db().query<{ uid: string; biz: string; negocio: string; cliente: string | null }>(

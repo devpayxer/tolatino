@@ -4,7 +4,7 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'controlEnTodoLector', L = 'apps/web/lib/', DM = 'packages/db/migrations/';
 const VP = L + 'visible-publico.ts', AO = 'apps/web/app/panel/acciones-oficios.ts', AM = 'apps/web/app/panel/acciones-menu.ts', AP = 'apps/web/app/admin/acciones-permisos.ts', AS = 'apps/web/app/admin/acciones-catalogo-sub.ts';
-const M2 = DM + '0690_permisos_de_comida.sql', M3 = DM + '0533_control_por_subcategoria.sql', M4 = DM + '0534_nadie_se_quita_el_control.sql', M7 = DM + '0537_licencias_que_se_ven.sql', M8 = DM + '0592_planes_con_su_frecuencia.sql', M0 = DM + '0570_control_de_subcategoria.sql', NUEVA = DM + '9999_alreves_control.sql';
+const M2 = DM + '0690_permisos_de_comida.sql', M3 = DM + '0533_control_por_subcategoria.sql', M4 = DM + '0534_nadie_se_quita_el_control.sql', M7 = DM + '0537_licencias_que_se_ven.sql', M8 = DM + '0859_cocinas_de_casa.sql' /* perfil_fuerza y articulo_permitido, desde el 24 dic */, M0 = DM + '0570_control_de_subcategoria.sql', NUEVA = DM + '9999_alreves_control.sql';
 const C = ' and ${CONTROL_OK("i")}', SIN = 'sin el control', LIC = 'permiso_vigente ya no exige';
 // [archivo, texto a cambiar (una vez) o null, por qué, qué defecto, mensaje que tiene que salir]
 const casos = [
@@ -38,7 +38,7 @@ const casos = [
   [NUEVA, null, 'begin;\ndrop trigger subcategory_merges_control on subcategory_merges;\ncommit;\n', 'quitar el candado de las fusiones', 'falta el disparador subcategory_merges_control'],
   [L + 'hoy.ts', ' and post_en_hoy(q) and ${NOVEDAD_CONTROL_OK("q")}', ' and post_en_hoy(q)', 'el aviso de Hoy nombra lo que no sale', 'saldría la oferta'],
   [L + 'novedades.ts', ' and ${NOVEDAD_CONTROL_OK("p")}) as lista', ') as lista', 'el aviso a seguidores nombra lo que no sale', 'el aviso a los seguidores nombra'],
-  [M0, "when 'abogado' then t.status = 'off' else", "when 'abogado' then false else", 'lo de abogado apagado sale', 'articulo_permitido ya no decide'],
+  [M8, "when 'abogado' then t.status = 'off' else", "when 'abogado' then false else", 'lo de abogado apagado sale', 'articulo_permitido ya no decide'],
   [NUEVA, null, 'begin;\ndrop trigger items_origen_fijo on items;\ncommit;\n', 'quitar el candado de la plantilla', 'falta el disparador items_origen_fijo'],
   [NUEVA, null, "begin;\nalter function platos_x() set tolatino.catalogo_mueve = 'on';\ncommit;\n", 'otra función que mueve de subcategoría', 'solo Fusionar y Separar'],
   [AO, 'if ((antes?.sub && sub !== antes.sub) || (antes?.tpl && tpl !== antes.tpl)) return no(', 'if (antes?.sub && sub !== antes.sub) return no(', 'el dueño quita el sugerido', 'oficioGuardar deja quitar'],
@@ -52,8 +52,13 @@ const casos = [
   [M0, "case when tg_op = 'UPDATE' then old.control_at end", "case when false then old.control_at end", 'la fecha se mueve al cambiar el control', 'apagar y encender no exime'],
   [M0, "case when tg_op = 'UPDATE' then old.control_at end", "case when tg_op = 'UPDATE' and new.control = 'permiso' then old.control_at end", 'pasar a abogado empieza de nuevo', 'apagar y encender no exime'],
   [L + 'permisos-negocio.ts', 'from subcategorias_piden_permiso p join businesses b', 'from subcategory_controls p join businesses b', 'el panel decide con el control en crudo', 'lee el control de una subcategoría en crudo'],
+  // 24 dic · Quien declara que cocina en su casa (0859).
+  [VP, "\n  `(((${i}.template_id is null or ${i}.template_id <> all ((select plantillas_con_control())::bigint[])) and case when ${i}.subcategory_id is not null then ${i}.subcategory_id <> all ((select subcategorias_en_permiso())::text[]) else (select subcategorias_en_permiso()) = '{}' or ${i}.business_id <> all ((select negocios_en_permiso())::text[]) end and ${i}.business_id <> all ((select cocinas_de_casa())::text[])", "\n  `(((${i}.template_id is null or ${i}.template_id <> all ((select plantillas_con_control())::bigint[])) and case when ${i}.subcategory_id is not null then ${i}.subcategory_id <> all ((select subcategorias_en_permiso())::text[]) else (select subcategorias_en_permiso()) = '{}' or ${i}.business_id <> all ((select negocios_en_permiso())::text[]) end", 'lo que declara no cuenta en ningún lector', 'leídas una vez por consulta'],
+  [M8, "where b.id = p_business and b.category_id = 'NEG-FOOD' and b.works_from_home", "where false", 'la regla no mira lo que declara', 'vende sin el permiso de comida casera'],
+  [M8, "and b.works_from_home)", "and false)", 'la lista de cocinas vacía', 'vende sin el permiso de comida casera'],
+  [M8, "and now() < k.plazo)", ")", 'lo de antes sigue para siempre', 'vende sin el permiso de comida casera'],
   // C-0a (0570) · La subcategoría que revisa un abogado.
-  [M0, "(p.control = 'abogado' or not permiso_vigente(", "(p.control = 'permiso' and not permiso_vigente(", 'lo de abogado sale igual', 'articulo_permitido ya no decide'],
+  [M8, "(p.control = 'abogado' or not permiso_vigente(", "(p.control = 'permiso' and not permiso_vigente(", 'lo de abogado sale igual', 'articulo_permitido ya no decide'],
   [M0, "or (tg_op = 'UPDATE' and (new.control, new.license_need, new.control_at, new.control_grace_until) is distinct from", "or (tg_op = 'UPDATE' and (new.control, new.license_need, new.control_at) is distinct from", 'el control se vuelve a escribir en su sitio de antes', 'habría dos sitios'],
   [L + 'alreves-perfil.ts', null, 'import { db } from "./db";\nexport const x = () => db().query(`select p.control from subcategory_profiles p where p.subcategory_id = $1`, []);\n', 'un lector del control en su sitio de antes', 'desde la 0570 vive en subcategory_controls'],
   [L + 'alreves-quita.ts', null, 'import { db } from "./db";\nexport const x = () => db().query(`delete from subcategory_controls where subcategory_id = $1`, []);\n', 'otro archivo quita el control', 'solo subControl'],

@@ -65,8 +65,9 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     let nH = 0; // cada pedido en su franja: el cupo por franja es del mercado
     const cuenta = (ls, o = {}) => { const s = C.sumar(ls.map((l) => ({ q: l.q, unit: l.visto, tax: cat.productos.find((p) => p.id === l.item)?.tax ?? 0 }))), k = cat.cargos, tarj = !o.local; const serv = tarj ? Math.min(k.max, Math.max(k.min, Math.floor((s.sub * k.bp + 5000) / 10000))) : 0;
       return { ...s, serv, peq: tarj && s.sub < k.bajo ? k.pequeno : 0, total: s.sub + s.tax + serv + (tarj && s.sub < k.bajo ? k.pequeno : 0) + (o.envio ?? 0) }; };
-    const pedir = (ls, o = {}) => M.crearPedidoMayoreo(o.u ?? U, { negocio: o.b ?? B, clave: o.clave ?? crypto.randomUUID(), lineas: ls, modo: o.modo ?? 'pickup', fecha: o.fecha ?? DIA, hora: o.hora ?? HORAS[nH++ % HORAS.length], pago: o.local ? { tipo: 'local', forma: o.local } : { tipo: 'tarjeta', pm: 'pm_prd3_visa' },
-      direccion: o.dir ?? null, regla: 'regla' in o ? o.regla : cat.cargos.regla, total: o.total ?? cuenta(ls, o).total, ordenCompra: o.oc, nota: o.nota }, 'pruebas');
+    let otroDia = false; // el tope de solicitudes por persona (8 al día al mismo negocio, tope_persona): lo que sigue a «DF» son más; se corre un día hacia atrás lo ya enviado, que es lo que mira el tope
+    const pedir = async (ls, o = {}) => { if (otroDia) await q(`update operations set sent_at = sent_at - interval '1 day' where kind = 'market_order' and user_id = $1::uuid and sent_at > now() - interval '1 day'`, [o.u ?? U]); return M.crearPedidoMayoreo(o.u ?? U, { negocio: o.b ?? B, clave: o.clave ?? crypto.randomUUID(), lineas: ls, modo: o.modo ?? 'pickup', fecha: o.fecha ?? DIA, hora: o.hora ?? HORAS[nH++ % HORAS.length], pago: o.local ? { tipo: 'local', forma: o.local } : { tipo: 'tarjeta', pm: 'pm_prd3_visa' },
+      direccion: o.dir ?? null, regla: 'regla' in o ? o.regla : cat.cargos.regla, total: o.total ?? cuenta(ls, o).total, ordenCompra: o.oc, nota: o.nota }, 'pruebas'); };
     const cola = (n, visto) => ({ item: COLA, q: n, visto: visto ?? (n >= 10 ? 1600 : n >= 5 ? 1700 : 1800) });
     // Contesta lo que quede esperando, para no llegar al tope de 3 por persona.
     const cerrar = async (num) => { await M.pasoMayoreo(B, num, 'rechazar', DUENA); };
@@ -160,7 +161,8 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     r = await pedir([{ item: ARROZ, q: 99, visto: 3200 }, { item: COLA, q: 99, visto: 1600 }, { item: POCAS, q: 3, visto: 10000 }]);
     ok(!r.ok && r.tarjeta && r.msg.es.includes('$5,000') && r.msg.es.includes('paga al recoger'), 'pasa de $5,000 con lo que se retiene: no, y dice qué hacer');
     const horas = (a1.respond_by - a1.sent_at) / 3600000, hastaElDia = (a1.scheduled_at - a1.sent_at) / 86400000;
-    ok(horas > 3.9 && horas <= 4.01 && hastaElDia <= 6, `contesta en 4 horas y el pedido es para ${hastaElDia.toFixed(1)} días: la retención no pasa de 6`);
+    const plazo = await q1(`select extract(epoch from (o.respond_by - z.vence))::float8 as dif, z.abiertos_min as m, o.answer_from is not distinct from z.abre as desde from operations o cross join lateral plazo_negocio(o.business_id, o.sent_at, 240, o.scheduled_at - interval '2 hours', null, false) z where o.id = $1::bigint`, [a1.id]);
+    ok(Math.abs(plazo.dif) < 2 && plazo.desde && horas > 3.9 && hastaElDia <= 6, `contesta en 4 horas con el local abierto (${horas.toFixed(1)} de reloj) y el pedido es para ${hastaElDia.toFixed(1)} días: la retención no pasa de 6`);
     ok((await pedir([cola(6)], { fecha: '2099-01-01' })).fecha === true && (await pedir([cola(6)], { hora: '10:07' })).fecha === true, 'otro día u otra hora que no se ofrecen: no');
 
     console.log('6 · «Tengo menos»');
@@ -201,6 +203,7 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     ok(r.ok && (await pago(a1.id)).dev === nuevo && P.devueltas.filter((x) => x.llave.startsWith(`ccx-${a1.id}`)).length === 1 && (await quedan(COLA)) === qa + 3, 'si después cancela, vuelve el resto del dinero una vez y al inventario solo las 3 que había');
     ok((await M.cancelarMayoreoNegocio(B, A1, 'otro', DUENA)).ok && (await pago(a1.id)).dev === nuevo, 'un segundo toque no devuelve otra vez');
 
+    otroDia = true;
     console.log('DF · El cargo de servicio baja con las cajas, y nunca sube');
     const PANC = await item('Pan en caja prd3', { cents: 500 }); await caja(PANC); cat.productos.push((await M.catalogoMayoreo(B, U)).productos.find((p) => p.id === PANC));
     const TXA = cargarApp('apps/web/lib/admin-tx.ts', S), enTx = async (n) => (await TXA.listaTx({ id: DUENA, cities: [], ciudadesRol: [], puede: () => true }, { tab: 'may', st: [], q: n, pag: 1 })).filas[0];

@@ -4,6 +4,8 @@
    equipo no tiene acciones; el servidor lo vuelve a exigir (acciones-mayoreo.ts). */
 import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
+import { tardeBloques } from "./PedidoTarde";
+import type { CierreTarde, SinRecoger, TardePanel } from "@/lib/pedido-tarde-comun";
 import type { FilaMayoreo, MayoreoVista, ProductoPanel, ReglasMayoreo } from "@/lib/mayoreo";
 import { DESDE_CAJAS, PRECIO_CAJA, TRAE_CAJA, EMPAQUES, ESCALONES_MAX, empaqueTexto, MOTIVOS_CANCELAR } from "@/lib/mayoreo-comun";
 import { cajasTexto, escalonesTexto, porUnaTexto, vieneTexto } from "@/lib/mayoreo-texto";
@@ -14,7 +16,7 @@ import { cajaCantidad, cajaDinero, confirmaPrecio, textoDeCentavos, usd as money
 import { mayoreoCancelar, mayoreoFalto, mayoreoGuardarAjustes, mayoreoGuardarProducto, mayoreoMenos, mayoreoPaso } from "./acciones-mayoreo";
 import type { Ctx, Sec } from "./Panel";
 
-export type MayPanel = { tz: string; hoy?: FilaMayoreo[]; det?: MayoreoVista | null; aj?: ReglasMayoreo | null; prods?: ProductoPanel[] };
+export type MayPanel = { tz: string; hoy?: FilaMayoreo[]; det?: MayoreoVista | null; tarde?: { otraHora: TardePanel | null; sinRecoger: SinRecoger | null; cierreTarde: CierreTarde | null } | null /* S-89 · pasó su hora, o nadie lo recoge */; aj?: ReglasMayoreo | null; prods?: ProductoPanel[] };
 
 const estadoL = (c: Ctx, e: string, modo: string) => { const { E2 } = c; return ({ espera: E2("POR CONTESTAR", "TO ANSWER"), menos: E2("ESPERA AL CLIENTE", "AWAITING CLIENT"), aceptado: E2("ACEPTADO", "ACCEPTED"), armando: E2("ARMANDO", "PACKING"), listo: E2("ARMADO", "PACKED"), camino: E2("EN CAMINO", "ON THE WAY"),
   entregado: modo === "delivery" ? E2("ENTREGADO", "DELIVERED") : E2("RECOGIDO", "PICKED UP"), cancelado: E2("CANCELADO", "CANCELLED"), rechazado: E2("NO PUDISTE", "DECLINED"), vencido: E2("VENCIÓ", "EXPIRED") } as Record<string, string>)[e] ?? e; };
@@ -30,7 +32,7 @@ export function hoyMayoreo(c: Ctx): Bloque[] {
     ...dias.map((f): Bloque => ({ type: "rows", k: (es ? diaTexto(f).es : diaTexto(f).en).toUpperCase(), items: L.filter((x) => x.fecha === f).map((x): Fila => ({ key: x.numero, icon: x.modo === "delivery" ? "truck" : "bag",
       t: `${x.quien || E2("Cliente", "Customer")} · ${x.cajas} ${x.cajas === 1 ? E2("caja", "case") : E2("cajas", "cases")} · ${money(x.total)}`,
       s: `${x.numero} · ${x.modo === "delivery" ? E2("Entrega", "Delivery") : E2("Recoger", "Pickup")} · ${es ? diaTexto(x.fecha).es : diaTexto(x.fecha).en}, ${horaL(x.modo, x.hora)}${x.local ? E2(" · paga en el local", " · pays at the store") : x.sinCobrar ? E2(" · cobro pendiente", " · charge pending") : ""}`,
-      tag: estadoL(c, x.estado, x.modo), tone: x.estado === "espera" ? "action" : x.estado === "armando" ? "ink" : "signal", chev: true, onClick: () => c.det(`merc:${x.numero}`) })) }))];
+      tag: x.tarde ? E2("VA TARDE", "LATE") : estadoL(c, x.estado, x.modo), tone: x.tarde ? "danger" : x.estado === "espera" ? "action" : x.estado === "armando" ? "ink" : "signal", chev: true, onClick: () => c.det(`merc:${x.numero}`) })) }))];
 }
 
 export function mayoreoDetalle(c: Ctx, v: MayoreoVista): Sec {
@@ -45,6 +47,7 @@ export function mayoreoDetalle(c: Ctx, v: MayoreoVista): Sec {
       { k: E2("PARA", "FOR"), v: cuando }] },
     st === "espera" && v.responde ? { type: "note", tone: "warn", icon: "clock", t: E2(`Contesta antes del ${momento(es, v.responde, c.mped?.may?.tz)}. Si no, vence y no se cobra.`, `Answer before ${momento(es, v.responde, c.mped?.may?.tz)}. Otherwise it expires and nothing is charged.`) } : null,
     st === "menos" ? { type: "note", tone: "info", icon: "clock", t: E2(`Le dijiste que tienes menos. Nuevo total ${money(v.totalMenos ?? 0)}: espera su respuesta.`, `You said you have fewer. New total ${money(v.totalMenos ?? 0)}: awaiting their answer.`) } : null,
+    ...(c.mped?.may?.tarde ? tardeBloques(c, { numero: v.numero, pago: v.pago.cobrado > 0, ...c.mped.may.tarde }).filter((b) => !ver || (b?.type !== "acts" && b?.type !== "chips")) : []),
     !ver && k ? { type: "rows", k: E2("QUIÉN COMPRA · DATOS DADOS POR EL COMPRADOR", "BUYER · DETAILS GIVEN BY THE BUYER"), items: [{ icon: "store", t: k.nombre || v.cliente || "", s: [k.giro, k.calle ? `${k.calle}, ${k.ciudad}, ${k.estado} ${k.zip}` : "", k.telefono, k.ordenCompra ? `${E2("Orden", "Order")} ${k.ordenCompra}` : ""].filter(Boolean).join(" · "), compact: true, chev: false }] } : null,
     !ver && del && v.dir ? { type: "rows", k: E2("A DÓNDE VA", "DELIVER TO"), items: [{ icon: "pin", t: v.cliente ?? "", s: [v.dir.street, v.dir.apt, v.dir.zip].filter(Boolean).join(" · "), compact: true, chev: false }] } : null,
     v.nota ? { type: "note", tone: "ink", icon: "bubble", t: `«${v.nota}»` } : null,

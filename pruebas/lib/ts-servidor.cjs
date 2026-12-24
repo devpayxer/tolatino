@@ -45,8 +45,8 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)origen-pruebas$/.test(m)) return cargar('apps/web/lib/origen-pruebas.ts');
     // 25 nov · LA regla del dinero que ve el cliente (lib/dinero-comun.ts: «$45», «$52.50») no tiene importaciones: se carga la real, sin stub.
     // 24 dic (C-4a, K1) · Quién acepta solo y los motivos de rechazar: puras, sin importaciones; se cargan las reales.
+    if (/(^|\/)pedido-cancelar-comun$/.test(m)) return cargarApp('apps/web/lib/pedido-cancelar-comun.ts'); // la lista de motivos de Comida y Mercados: pura, con sus piezas puras
     if (/(^|\/)aceptar-solo$/.test(m)) return cargar('apps/web/lib/aceptar-solo.ts');
-    if (/(^|\/)rechazo-comun$/.test(m)) return cargar('apps/web/lib/rechazo-comun.ts');
     if (/(^|\/)dinero-comun$/.test(m)) return cargar('apps/web/lib/dinero-comun.ts');
     // 29 nov · Las llaves hacia la base sin perder el índice (lib/llave-sql.ts: uuidONulo, enteroONulo) no tienen importaciones: se carga la real.
     if (/(^|\/)llave-sql$/.test(m)) return cargar('apps/web/lib/llave-sql.ts');
@@ -96,6 +96,17 @@ function cargar(rel, stubs = {}) {
     // con otra lista de formas que el servidor. Desde fuera («./cobro/auto», «@/lib/cobro/indice») y entre ellos («./auto» dentro de lib/cobro).
     { const x = /(?:^|\/)cobro\/([a-z]+)$/.exec(m) ?? (/^apps\/web\/lib\/cobro\//.test(rel) ? /^\.\/([a-z]+)$/.exec(m) : null);
       if (x) return cargar(`apps/web/lib/cobro/${x[1]}.ts`); }
+    // Seguridad · S-47 · Lo retenido se conserva aparte (lib/retencion-legal.ts): se carga la real, con la base y el almacén que la prueba pasó en stubs (o el
+    // almacén real). Un doble diría que nada está retenido.
+    if (/(^|\/)cifrado$/.test(m) && rel === 'apps/web/lib/retencion-legal.ts') return cargar('apps/web/lib/cifrado.ts');
+    if (/(^|\/)retencion-legal$/.test(m)) { const de = (n) => stubs[`./${n}`] ?? stubs[`../${n}`] ?? stubs[`@/lib/${n}`];
+      return cargar('apps/web/lib/retencion-legal.ts', { './db': de('db'), './medios': de('medios') ?? cargar('apps/web/lib/medios.ts'), ...(de('fotos-privadas') ? { './fotos-privadas': de('fotos-privadas') } : {}), ...(de('acceso-db') ? { './acceso-db': de('acceso-db') } : {}) }); }
+    // Lo mismo con la puerta de las subidas (lib/retencion-subida.ts): la real, con la base y el almacén de la prueba. Lo que solo hace falta si la foto está retenida
+    // (fotos-revision) avisa si se llama sin pasarlo: nunca contesta en falso.
+    if (/(^|\/)retencion-subida$/.test(m)) { const de = (n) => stubs[`./${n}`] ?? stubs[`../${n}`] ?? stubs[`@/lib/${n}`];
+      const falta = (f) => async () => { throw new Error(`retencion-subida usó fotos-revision › ${f}: pásalo en stubs`); };
+      return cargar('apps/web/lib/retencion-subida.ts', { ...stubs, './db': de('db'), './medios': de('medios') ?? cargar('apps/web/lib/medios.ts'),
+        './fotos-revision': de('fotos-revision') ?? { anotarVeredicto: falta('anotarVeredicto'), guardarNoPublicada: falta('guardarNoPublicada') }, './fotos-decision': de('fotos-decision') ?? cargar('apps/web/lib/fotos-decision.ts', stubs) }); }
     // 23 dic (Hogar H-1b) · El plazo del negocio y el tope de solicitudes de una cita (lib/plazo-negocio.ts, lib/citas-tope.ts y lib/tope-persona.ts): los reales, con la base que pasó la prueba. Son fragmentos de SQL y
     // dos lecturas; un doble dejaría a la prueba con otra cuenta que la del servidor.
     if (/(^|\/)(plazo-negocio|citas-tope|tope-persona)$/.test(m)) return cargar(`apps/web/lib/${m.split('/').pop()}.ts`, { './db': stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? {}, './config': stubs['./config'] ?? { cfgSql: (k) => `cfg_int('${k}')` } });

@@ -37,7 +37,7 @@ export function cocinaViva({ existsSync, falla, sinComent, archivos, ultimaFn })
   }
   const pe = sinComent(PE), cr = de(pe, "crearPedido"), pg = sinComent(PG), as = sinComent(AS);
   if (!/if \(!x\.enciende \|\| x\.encargo \|\| x\.programado\) return \{ auto: false, grande: false \};\s+const grande = \[\.\.\.x\.cantidades\]\.some\(\(q\) => q > x\.tope\.platos\) \|\| x\.sub > x\.tope\.cents;\s+return \{ auto: !grande, grande \};/.test(as)) no(AS, "un pedido grande (por platos o por monto) no se acepta solo");
-  if (!/const solo = decideAceptarSolo\(\{ enciende: enciendeAuto\(b\), encargo: !!E, programado: programado != null, cantidades: cuenta\.values\(\), sub, tope: topeAuto\(b\) \}\), grande = solo\.grande;\s+const auto = !E && solo\.auto;/.test(cr)) no(PE, "crearPedido usa decideAceptarSolo con lo que sumó el servidor");
+  if (!/const solo = decideAceptarSolo\(\{ enciende: enciendeAuto\(b\), encargo: !!E, programado: programado != null, cantidades: cuenta\.values\(\), sub, tope: topeAuto\(b\) \}\), grande = solo\.grande;\s+const auto = !E && solo\.auto && !pa\.peticion;/.test(cr)) no(PE, "crearPedido usa decideAceptarSolo con lo que sumó el servidor");
   if (!pe.includes("const enciendeAuto = (b: Pick<Base, \"auto_accept\" | \"open\" | \"pause_until\">) => b.auto_accept && b.open && !b.pause_until;")) no(PE, "enciendeAuto: solo con «Aceptar al instante» encendido, el local abierto y sin pausa");
   if (!pe.includes("const topeAuto = (b: Pick<Base, \"auto_max_cents\" | \"grande_platos\">): TopeAuto => ({ platos: b.grande_platos, cents: b.auto_max_cents });")) no(PE, "topeAuto: el monto del negocio y los platos de Configuración");
   if (!/auto \? "confirmed" : "pending"/.test(cr) || (cr.match(/"confirmed"/g) ?? []).length !== 1) no(PE, "el pedido nace aceptado solo si `auto`");
@@ -47,11 +47,14 @@ export function cocinaViva({ existsSync, falla, sinComent, archivos, ultimaFn })
   const pm = de(sinComent(PM), "pedirMinutos");
   if (!enOrden(pm, "not o.mayoreo for update`", "(await c.query<{ status: string;", "if (o.status !== \"confirmed\") return no(", "if (!o.puede) return no(", "if (!o.aTiempo) return no(", "if (o.extra + x.min > o.tope) return", "`update operations o set extra_min = o.extra_min + $2::int")) no(PM, "más minutos: el candado en su sentencia, leer después, aceptado, no listo y antes de la hora prometida, hasta el tope, y entonces escribir");
   if (!/const A_TIEMPO = `coalesce\(\$\{PROMETE\} > clock_timestamp\(\), false\)`;/.test(sinComent(PM)) || !/and \$\{NO_ENCARGO\} and \$\{A_TIEMPO\}`/.test(de(sinComent(PM), "masMinDe"))) no(PM, "el panel no ofrece más minutos pasada la hora prometida");
+  if (!/const PROMETE = VIGENTE_SQL;/.test(sinComent(PM))) no(PM, "más minutos usa el mismo reloj que «Proponer otra hora» (pedido-tarde-comun › VIGENTE_SQL): un botón a la vez");
   if ((pm.match(/avisarMinutos\(/g) ?? []).length !== 1 || !/if \(r\.ok\) await avisarMinutos\(/.test(pm)) no(PM, "un aviso por cambio, después de guardar");
   if (/drive-(?:despacho|dinero|staff)|respaldoDrive|mandarDrive/.test(sinComent(PM))) no(PM, "más minutos no le habla a DoorDash");
   // (4)
-  if (!enOrden(de(sinComent(PS), "cambiarPaso"), "const mo = paso === \"rechazar\" ? leerRechazo(motivo, o.mode === \"delivery\") : null;", "if (mo && !mo.ok) return mo;", "update operations set ${set}")) no(PS, "Comida: sin un motivo de la lista no se rechaza");
-  if (!enOrden(de(sinComent(ME), "pasoMercado"), "const mo = leerRechazo(motivo, o.mode === \"delivery\");", "if (!mo.ok) return mo;", "set status = 'declined', cancel_reason = $2")) no(ME, "Mercados: sin un motivo de la lista no se rechaza");
+  const AP = "apps/web/app/panel/acciones-pedidos.ts", UI = "apps/web/app/panel/Pedidos.tsx";
+  if (!enOrden(de(sinComent(AP), "pedidoPaso"), "leerMotivoCxNeg(porQue.m, porQue.t)", "if (mo && !mo.ok) return", "cambiarPaso(") || !/if \(paso === "rechazar" && x\.motivo\) await c\.query\(`update operations set details = details \|\| jsonb_build_object\('cxNeg'/.test(de(sinComent(PS), "cambiarPaso"))) no(PS, "Comida: el motivo al rechazar es de la lista y se guarda con el pedido");
+  if (!/off: c\.pending \|\| !h\.m \|\| !tOk/.test(de(sinComent(UI), "rechazarBloques"))) no(UI, "Comida: el panel no deja rechazar sin motivo");
+  if (!enOrden(de(sinComent(ME), "pasoMercado"), "mo = leerMotivoCxNeg(x.m, x.t);", "if (!mo.ok) return mo;", "SOLO_ENTREGA_CX.includes(mo.m)", "set status = 'declined', details = details || jsonb_build_object('cxNeg'")) no(ME, "Mercados: sin un motivo de la lista no se rechaza");
   // (5)
   if (!enOrden(de(sinComent(CH), "ponerCierreDeHoy"), "select pg_advisory_xact_lock(hashtext('pedido:' || $1))", "update businesses b set closed_on")) no(CH, "cerrar por hoy toma el candado de pedir antes de cerrar");
   if (!/await ponerCierreDeHoy\(c, a\.negocio\.id, !!cerrar\);/.test(de(sinComent(AC), "cerrarPorHoy"))) no(AC, "cerrarPorHoy usa ponerCierreDeHoy");

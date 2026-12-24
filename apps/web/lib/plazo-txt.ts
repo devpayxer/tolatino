@@ -43,3 +43,5 @@ export function plazoPedidoFrase(p: { hasta: Limite; abierto: boolean; abre: Lim
   return p.abierto || !p.abre ? `${quien} ${fin}.` : es ? `${quien} abre ${aLas(p.abre, true)}; ${fin}.` : `${quien} opens ${aLas(p.abre, false)}; it ${fin}.`;
 }
 export const sueleContestar = (min: number, es: boolean) => { const t = min >= 60 ? `${Math.round(min / 60)} h` : `${min} min`; return es ? `Suele contestar en ${t}.` : `Usually replies in ${t}.`; };
+/* C-11a · Lo mismo para una mesa que se pide fuera de horario. poco: abre a la hora de la mesa, o casi. */
+export const plazoMesaFrase = (p: PlazoVista, quien: string, es: boolean) => p.poco ? (es ? `Puede que ${quien} no alcance a confirmarte antes de tu mesa. Si no contesta, la solicitud vence.` : `${quien} may not be able to confirm before your table. If there is no reply, the request expires.`) : plazoFrase(p, quien, es);

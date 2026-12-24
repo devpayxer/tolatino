@@ -14,6 +14,7 @@ import { vacantesAvisame, vecinosMas } from "./acciones";
 import { useVoz } from "./voz";
 import type { FilaVecino } from "./vecinos";
 import type { FilaPlato } from "./platos";
+import { FILTROS_DIETA, NOMBRES } from "@/lib/dieta";
 import { TarjetaNegocio } from "../TarjetaNegocio";
 import type { TarjetaEvt } from "@/lib/evt-publico";
 import { dinero } from "@/lib/evt-comun";
@@ -51,7 +52,7 @@ export type VistaBuscar = {
     eventos?: { total: number; f: "all" | "d0" | "wk" | "free"; items: TarjetaEvt[] } | null;
     /* 9t · Platos y servicios que encajan (lo que la ficha muestra; lib/buscar-platos.ts): el total, los chips por categoría, el filtro
        (ic) y «Precio más bajo» (io), y las filas (4 en Todo, hasta 40 en su pestaña). */
-    platos?: { total: number; ic: string | null; precio: boolean; cats: { slug: string; l: string; n: number }[]; items: FilaPlato[] } | null;
+    platos?: { total: number; ic: string | null; precio: boolean; dieta: string[]; dietas: string[]; cats: { slug: string; l: string; n: number }[]; items: FilaPlato[] } | null;
     /* 9m · Vacantes que encajan (L311) y si ya pidió «Avísame de nuevas vacantes» en la ciudad. */
     vacantes?: { total: number; alerta: boolean; items: { id: string; biz: string; negocio: string; puesto: string; logo: string | null; pago: string | null }[] } | null;
   };
@@ -355,7 +356,10 @@ export function Buscar({ v }: { v: VistaBuscar }) {
                   <Chip variant={!PL.ic ? "selected" : "filter"} onClick={() => ir({ ic: null })}>{`${E2("Todos", "All")} ${PL.total}`}</Chip>
                   {PL.cats.map((c) => <Chip key={c.slug} variant={PL.ic === c.slug ? "selected" : "filter"} onClick={() => ir({ ic: c.slug })}>{`${c.l} ${c.n}`}</Chip>)}
                   <Chip variant={PL.precio ? "selected" : "feature"} onClick={() => ir({ io: PL.precio ? null : "price" })}>{E2("Precio más bajo", "Lowest price")}</Chip>
+                  {/* C-6, pieza 2 · Solo las dietas que algún plato encontrado declara. */}
+                  {FILTROS_DIETA.filter((x) => PL.dietas.includes(x.id)).map((x) => { const n = NOMBRES[x.clave][x.v], on = PL.dieta.includes(x.id); return <span key={x.id} data-dieta={x.id} className="flex flex-none"><Chip variant={on ? "selected" : "filter"} onClick={() => ir({ id: (on ? PL.dieta.filter((y) => y !== x.id) : [...PL.dieta, x.id]).join(",") || null })}>{E2(n.es, n.en)}</Chip></span>; })}
                 </div>
+                {PL.dieta.length > 0 && <div data-dieta-nota="" className="text-pretty text-[11.5px] leading-[1.45] text-ink/60">{E2("Solo sale lo que el negocio declaró. Si tienes una alergia, pregúntale antes de pedir.", "Only what the business declared is shown. If you have an allergy, ask before ordering.")}</div>}
                 {PL.items.length ? <div className="flex flex-col gap-2.5 lg:grid lg:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">{PL.items.map(filaPlato)}</div>
                   : <div className="rounded-[18px] border border-line bg-white px-5 py-6 text-center text-[13.5px] font-semibold text-ink/60">{E2("Nada con ese filtro.", "Nothing with that filter.")}</div>}
               </div>

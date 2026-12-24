@@ -7,6 +7,7 @@ import { valor } from "@/lib/config";
 import { hayLlaveParaConfirmar } from "@/lib/llaves/llaves";
 import { Exportar } from "./Exportar";
 import { titulo } from "@/lib/titulo";
+
 import { zonaDeNegocio } from "@/lib/zona-servidor";
 
 export const generateMetadata = titulo("Exportar los datos del negocio · To'Latino", "Export business data · To'Latino");

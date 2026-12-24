@@ -39,3 +39,27 @@ export const propinaSinEntregar = `(o.status = 'cancelled' and o.cancel_reason =
    mismo), se marca otra vez. a: el alias de operations; uid: su cuenta (uuid). */
 export const llegoSql = (a: string, uid: string) => `exists (select 1 from operation_events e where e.operation_id = ${a}.id and e.kind = 'driver_arrived' and e.actor_id = ${uid}::text
   and e.at >= coalesce((select max(x.at) from operation_events x where x.operation_id = ${a}.id and x.kind = 'driver_assigned'), '-infinity'))`;
+/* JW (23 dic) · El efectivo de un pedido que se cobra al entregar, con el equipo del negocio: la propina es de quien lo lleva y se la queda en el momento; al negocio
+   le entrega el resto. LA cuenta, una sola: la usan la pantalla de cobro, el paso «Entregado», el corte del negocio, Ganancias y el Super Admin.
+   · Lo del negocio es el total sin la propina. Si dieron menos, lo que falta sale primero de la propina; solo si no alcanza le falta al negocio (`falta`).
+   · Si dieron de más («quédate con el cambio»), lo de más es propina.
+   La propina con tarjeta no pasa por aquí (BA: llega al negocio y él la paga). El gemelo en SQL lee lo guardado: cash_collected_cents es lo que el cliente dio.
+   Un pedido que el negocio cerró desde su panel no tiene lo cobrado: su propina es la del pedido. Guardián efectivoUnaCuenta. */
+export const PROPINA_EFECTIVO_MAX = 20000;
+export const repartirEfectivo = (recibido: number, total: number, propina: number): { negocio: number; propina: number; falta: number } => {
+  const suyo = Math.max(0, total - propina), negocio = Math.min(recibido, suyo);
+  return { negocio, propina: recibido - negocio, falta: suyo - negocio };
+};
+/* Lo que se puede escribir como recibido, en dólares (los topes del campo). */
+export const topeEfectivo = (total: number) => ({ min: 0, max: (total + PROPINA_EFECTIVO_MAX) / 100 });
+/* Lo que dice que le dieron: un entero de centavos, desde cero y no muy por encima del pedido. null = vale. */
+export const efectivoMal = (efectivo: unknown, total: number, usd: (c: number) => string): { es: string; en: string } | null => {
+  const n = efectivo == null ? NaN : Number(efectivo);
+  if (!Number.isSafeInteger(n) || n < 0) return { es: `Confirma cuánto te dieron en efectivo. El pedido es de ${usd(total)}.`, en: `Confirm how much cash you were given. The order is ${usd(total)}.` };
+  if (n > total + PROPINA_EFECTIVO_MAX) return { es: `Eso es mucho más que el pedido (${usd(total)}). Revisa lo que escribiste.`, en: `That is much more than the order (${usd(total)}). Check what you typed.` };
+  return null;
+};
+const suyoSql = (a: string) => `greatest(0, ${a}.total_cents - ${a}.tip_cents)`;
+export const efectivoNegocioSql = (a = "o") => `least(${a}.cash_collected_cents, ${suyoSql(a)})`;
+export const efectivoFaltaSql = (a = "o") => `(${suyoSql(a)} - ${efectivoNegocioSql(a)})`;
+export const propinaRealSql = (a = "o") => `case when ${a}.pay_mode = 'entrega' and ${a}.cash_collected_cents is not null then ${a}.cash_collected_cents - ${efectivoNegocioSql(a)} else ${a}.tip_cents end`;

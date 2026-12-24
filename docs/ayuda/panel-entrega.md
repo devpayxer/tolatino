@@ -17,7 +17,10 @@ Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 - **Artículos que DoorDash no lleva:** en **Lo que vendes** marcas cada plato o producto en **¿DoorDash lo puede llevar?**. Un pedido con alcohol (o con algo marcado) no va por DoorDash: lo llevas tú o tu equipo. Solo si elegiste **Siempre** y no tienes repartidor ni app externa, el cliente ve «solo para recoger» y puede cambiar a recoger.
 - **Así lo ve el cliente** y **Guardar**. Cada cambio queda en la auditoría.
 - En **Pedidos en línea** están **Efectivo al entregar** (cobra tu repartidor) y **Pedir propina en delivery** (15, 18 o 20 % u
-  otra cantidad; es de quien entrega: si es de tu equipo, llega a ti y tú se la pagas).
+  otra cantidad; es de quien entrega: con tu equipo, en efectivo se la queda en el momento y
+  con tarjeta llega a ti y tú se la pagas).
+- **Efectivo de hoy** dice lo que cada repartidor te entrega al cerrar, ya sin su propina. Si un cliente dio menos, lo que faltó sale primero de la
+  propina; si no alcanzó, ves «FALTARON $X», y el historial del pedido dice en cuál fue.
 
 ## El repartidor en el mapa
 En el detalle de un pedido a domicilio con tu equipo, desde que tu repartidor toca **Voy por el pedido** (o **Recogí**) ves **REPARTIDOR · EN
@@ -30,6 +33,7 @@ reclamo y después se borran.
 | Caso | Qué pasa |
 |---|---|
 | Delivery y Recoger apagados | No se guarda: «Con todo apagado nadie puede pedir en la app». |
+| Tu local no está ubicado en el mapa | Aviso «No ubicamos tu local en el mapa»: tu página solo ofrece recoger hasta que pongas el pin en Dirección y mapa. |
 | Delivery encendido sin forma de pago | Aviso «Falta cómo te pagan en delivery» con el enlace a Pedidos en línea. |
 | El mínimo es igual o mayor que «gratis desde» | Aviso: todos los delivery salen gratis. |
 | Eliges una app externa | El efectivo al entregar se apaga solo. |
@@ -122,7 +126,10 @@ cliente. Con una app externa, el mercado marca «Va en camino» y «Entregado» 
 - **Items DoorDash does not carry:** in **What you sell** you mark each dish or product in **CAN DOORDASH CARRY IT?**. An order with alcohol (or anything flagged) does not go through DoorDash: you or your team deliver it. Only if you chose **Always** and have no driver or external app, the customer sees "pickup only" and can switch to pickup.
 - **How the customer sees it** and **Save**. Every change is recorded in the audit.
 - In **Online orders** are **Cash on delivery** (your driver collects) and **Ask for a tip on delivery** (15, 18 or 20 % or another amount; it
-  belongs to whoever delivers: if they are on your team, you receive it and pay it to them).
+  belongs to whoever delivers: with your team, in cash they keep it on the spot and by card
+  you receive it and pay it to them).
+- **Today's cash** shows what each driver hands you at closing, without their tip. If a customer gave less, what was missing comes out of the tip
+  first; if that was not enough, you see "$X SHORT", and the order's history says which one it was.
 
 ### The driver on the map
 In the detail of a home-delivery order with your team, from the moment your driver taps **Heading to pick up** (or **Picked up**) you see
@@ -135,6 +142,7 @@ Positions are kept for 14 days to clear up a claim and are then deleted.
 | Case | What happens |
 |---|---|
 | Delivery and Pickup both off | It isn't saved: «With everything off nobody can order in the app». |
+| Your location is not placed on the map | Notice «We could not place your business on the map»: your page only offers pickup until you set the pin in Address and map. |
 | Delivery on without a way to be paid | Notice «Missing how you get paid on delivery» with the link to Online orders. |
 | The minimum is equal to or greater than «free from» | Notice: all deliveries go out free. |
 | You choose an external app | Cash on delivery turns off by itself. |

@@ -3,6 +3,8 @@ import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { editorDe } from "@/lib/modulos-editor";
 import { menuPanel } from "@/lib/menu";
+import { comboPanel } from "@/lib/combos";
+import { verCarta } from "@/lib/carta-foto";
 import { ajustesPedidos, pedidoNegocio, pedidosHoy, pedidosLista, type FiltroPed } from "@/lib/pedidos";
 import type { PedPanel } from "../../Pedidos";
 import { mesaDetalle, mesasPanel, mesasPendientes, rsvAjustes, type FiltroMesa } from "@/lib/reservas";
@@ -42,7 +44,7 @@ import type { EnvPanel } from "../../Envios";
 import type { JobsData } from "../../JobsPanel";
 import { Panel, type Ruta } from "../../Panel";
 import type { MsjPanel } from "../../MensajesPanel";
-import { conversacionNegocio, hilosNegocio } from "@/lib/mensajes";
+import { conversacionNegocio, hilosNegocio, puedeEscribirle } from "@/lib/mensajes";
 import { serviciosPanel } from "@/lib/servicios";
 import { herramientaRetail, rubroRetail } from "@/lib/retail";
 import { faltaAceptar } from "@/lib/legal";
@@ -57,18 +59,18 @@ import { ENTORNO } from "@/lib/entorno";
    solo aquí), con el aviso arriba y cada sección que abre en la auditoría. Las acciones siguen con accesoPanel: lo que se intente guardar, el
    servidor lo rechaza. Nada de lo que se lee aquí marca, cobra ni abre lo privado (lib/vista-equipo.ts). */
 const SUBS = new Set(["hor", "fotos", "about", "equipo", "ver", "lic", "resenas", "nov", "cup", "dir"]);   // 9m · «dir»: Dirección y mapa
-const DET = /^(stf:(new|[0-9a-f-]{36})|(item|mcat|mgrp):(new|\d{1,18})|ped:\d{1,12}|enc:\d{1,18}|rsv:R-\d{1,10}|rev:\d{1,18}|nov:(new|(edit|dup):\d{1,18}|\d{1,18})|cup:(new|edit:\d{1,18})|vac:(new|(edit|dup):\d{1,18}|\d{1,18})|vap:\d{1,18}|msg:\d{1,18}|svc:(new|new:extra|\d{1,18})|svm|of:(new|new:\d{1,18}|sug:\d{1,18}|\d{1,18})|cita:C-\d{1,10}|noche:N-\d{1,10}|insc:I-\d{1,10}|vis:D-\d{1,10}|grp:(new|list):\d{1,18}|fe:((hor|fecha|ayu):new|fin|video)|inm:(new|\d{1,18})|auto:(new|\d{1,18})|sol:[PQEZ]-\d{1,10}|renta:T-\d{1,10}|art:(new|\d{1,18})|apt:A-\d{1,10}|merc:M-\d{1,10}|fiesta:F-\d{1,10}|evp:(aj|EP-\d{1,10})|env:E-\d{1,12}|envsr|rep:\d{1,18}|viaje:V-\d{1,10}|salida:\d{1,18}|evt:(new(:[a-z]{2,12})?|(edit|pat):\d{1,18}|\d{1,18}(@\d{1,18})?)|door:\d{1,18}@\d{1,18}(\.(reglas|vivo|historial|mesas|cierre))?)$/;
+const DET = /^(stf:(new|[0-9a-f-]{36})|(item|mcat|mgrp):(new|\d{1,18})|combo:[1-9]\d{0,17}|carta|ped:\d{1,12}|enc:\d{1,18}|rsv:R-\d{1,10}|rev:\d{1,18}|nov:(new|(edit|dup):\d{1,18}|\d{1,18})|cup:(new|edit:\d{1,18})|vac:(new|(edit|dup):\d{1,18}|\d{1,18})|vap:\d{1,18}|msg:\d{1,18}|svc:(new|new:extra|\d{1,18})|svm|of:(new|new:\d{1,18}|sug:\d{1,18}|\d{1,18})|cita:C-\d{1,10}|noche:N-\d{1,10}|insc:I-\d{1,10}|vis:D-\d{1,10}|grp:(new|list):\d{1,18}|fe:((hor|fecha|ayu):new|fin|video)|inm:(new|\d{1,18})|auto:(new|\d{1,18})|sol:[PQEZ]-\d{1,10}|renta:T-\d{1,10}|art:(new|\d{1,18})|apt:A-\d{1,10}|merc:M-\d{1,10}|fiesta:F-\d{1,10}|evp:(aj|EP-\d{1,10})|env:E-\d{1,12}|envsr|rep:\d{1,18}|viaje:V-\d{1,10}|salida:\d{1,18}|evt:(new(:[a-z]{2,12})?|(edit|pat):\d{1,18}|\d{1,18}(@\d{1,18})?)|door:\d{1,18}@\d{1,18}(\.(reglas|vivo|historial|mesas|cierre))?)$/;
 const FILTROS = new Set(["all", "pend", "cur", "done", "no"]);
 /* PERM · Cada detalle (?det=) es de UNA parte del panel: sin ella no se abre ni se lee nada para él, venga de la sección que venga (guardián
    panelPartesSinFuga: cada prefijo de DET está aquí). «evp:aj» (los ajustes del evento privado) es de Lo que vendes; «evp:EP-…», de Hoy y pedidos. */
 const DET_PARTE: Record<string, string> = {
   stf: "page", rev: "page", nov: "page", cup: "page",
-  item: "cat", enc: "cat", mcat: "cat", mgrp: "cat", svc: "cat", svm: "cat", grp: "cat", fe: "cat", inm: "cat", auto: "cat", of: "cat", art: "cat", vac: "cat", vap: "cat", "evp:aj": "cat",
+  item: "cat", combo: "cat", carta: "cat", enc: "cat", mcat: "cat", mgrp: "cat", svc: "cat", svm: "cat", grp: "cat", fe: "cat", inm: "cat", auto: "cat", of: "cat", art: "cat", vac: "cat", vap: "cat", "evp:aj": "cat",
   ped: "ord", rsv: "ord", cita: "ord", noche: "ord", insc: "ord", vis: "ord", sol: "ord", renta: "ord", apt: "ord", merc: "ord", fiesta: "ord", viaje: "ord", salida: "ord", evp: "ord",
   msg: "msg", rep: "dlv", env: "dlv", envsr: "dlv", evt: "evt", door: "evt",
 };
 
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string; r?: string[] }>; searchParams: Promise<{ puesto?: string; det?: string; f?: string; q?: string; antes?: string; t?: string; vuelta?: string; equipo?: string; h?: string; m?: string; l?: string; p?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string; r?: string[] }>; searchParams: Promise<{ puesto?: string; det?: string; op?: string; f?: string; q?: string; antes?: string; t?: string; vuelta?: string; equipo?: string; h?: string; m?: string; l?: string; p?: string }> }) {
   const [{ id, r = [] }, sp, lang, u] = await Promise.all([params, searchParams, idioma(), yo()]);
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent(`/panel/${id}${r.length ? `/${r.join("/")}` : ""}`)}`);
   let ruta: Ruta;
@@ -153,6 +155,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // Lo que vendes · Menú (Comida): el menú del negocio, calculado en el servidor.
   // La clase (menú o productos) sale de la única lista de editores (lib/modulos-editor.ts): la misma que usan el alta, los sugeridos y el Super Admin.
   const editor = editorDe(d.cat), menu = ruta.sec === "mod" && editor ? await menuPanel(d.id, editor) : undefined;
+  const detPlato = /^(?:item|combo):([1-9]\d{0,17})$/.exec(ruta.det ?? "")?.[1];
+  // C-6 · Si la lectura de la carta no se puede mirar, el menú se abre igual.
+  if (menu?.mod === "menu" && dueno && !acc.soloVer) { const v = await verCarta(acc.negocio).catch(() => null); menu.carta = !!v && (v.on || v.lectura?.estado === "leyendo" || v.lectura?.estado === "lista"); }
+  if (menu?.completo && menu.mod === "menu" && detPlato) menu.combo = await comboPanel(db(), d.id, detPlato);
   // Pedidos (Comida): lo que pide cada sección, y el detalle solo con acceso a «Hoy y pedidos».
   const food = d.cat === "NEG-FOOD", ord = acc.partes.includes("all") || acc.partes.includes("ord");
   if ((ruta.det?.startsWith("ped:") || ruta.det?.startsWith("rsv:")) && !(food && ord)) ruta.det = null;
@@ -169,6 +175,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     drv: ruta.sec === "dlv" ? await (await import("@/lib/drive-panel")).driveAjustes(d.id) : undefined, // 9dd-6 · DoorDash de respaldo (null con «reparto.drive» apagado)
     ayuda: ruta.det?.startsWith("ped:") && ord ? await ayudaPanel(d.id, ruta.det.slice(4)) : undefined,
     ayudas: ruta.sec === "hoy" && ord ? await ayudasNegocio(d.id) : undefined,
+    alergia: ruta.det?.startsWith("ped:") && ord && !acc.soloVer ? await (await import("@/lib/alergia-pedido")).peticionDePedido(ruta.det.slice(4), { negocio: d.id, persona: acc.yo.id }) : undefined,
+    pausa: ruta.sec === "hoy" ? (await db().query<{ p: string }>(`select pause_until as p from menu_settings where business_id = $1 and pause_until > now()`, [d.id])).rows[0]?.p ?? null : undefined, puedePausa: puedeParte(acc.partes, "cat") && !acc.soloVer,
     cx: ruta.sec === "hoy" && ord ? await avisoCancelaciones(d.id) : undefined, // BZ · el aviso de la tasa de cancelaciones (solo con «Hoy y pedidos»)
   } : undefined;
   // Reservaciones (Comida): las vivas para Hoy y el módulo, la lista de Clientes (?t=rsv), el detalle y los ajustes.
@@ -186,6 +194,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     vivas: ord && (ruta.sec === "hoy" || (ruta.sec === "mod" && ruta.sub === "reservaciones")) ? (await mesasPanel(d.id, lang)).filas : undefined,
     lista: tRsv && ord ? await mesasPanel(d.id, lang, { estado: f as FiltroMesa, q, antes: typeof sp.antes === "string" ? sp.antes : null }) : undefined, f: f as FiltroMesa, q,
     pendPed: ruta.sec === "cli" && tRsv ? await pedidosPendientes(d.id) : undefined, pendRsv: ruta.sec === "cli" ? await mesasPendientes(d.id) : undefined,
+    esperan: ord && (tRsv || ruta.sec === "hoy" || (ruta.sec === "mod" && ruta.sub === "reservaciones")) ? await (await import("@/lib/mesa-espera")).esperanMesa(d.id) : undefined,
+    fila: (ord && ruta.sec === "hoy") || (ruta.sec === "mod" && ruta.sub === "reservaciones") ? await (await import("@/lib/fila-hoy")).filaPanel(d.id, ord && !acc.soloVer) : undefined,
     det: ruta.det?.startsWith("rsv:") ? await mesaDetalle(d.id, ruta.det.slice(4)) : undefined,
     aj: ruta.sec === "mod" ? (await rsvAjustes(d.id)) ?? undefined : undefined,
   } : undefined;
@@ -249,7 +259,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const repTerm = ruta.det?.startsWith("rep:") && repsBase ? await terminosDeRepartidor(d.id, ruta.det.slice(4)) : null;
   // PERM · Sin «Entrega» (quien despacha desde el detalle de un pedido con «Hoy y pedidos») los repartidores llegan solo con lo que el despacho usa
   // (id, nombre, en línea, estado y cuántos lleva ahora): sin teléfono, código de invitación, vencimiento, entregas ni efectivo del día.
-  const repsVis = repsBase && !puedeParte(acc.partes, "dlv") ? repsBase.map((r) => ({ id: r.id, nombre: r.nombre, tel: "", vehiculo: null, estado: r.estado, enLinea: r.enLinea, codigo: null, vence: null, hoy: { entregas: 0, efectivo: 0, activos: r.hoy.activos } })) : repsBase;
+  const repsVis = repsBase && !puedeParte(acc.partes, "dlv") ? repsBase.map((r) => ({ id: r.id, nombre: r.nombre, tel: "", vehiculo: null, estado: r.estado, enLinea: r.enLinea, codigo: null, vence: null, hoy: { entregas: 0, efectivo: 0, propinas: 0, falta: 0, activos: r.hoy.activos } })) : repsBase;
   const reps = repsVis && repTerm ? repsVis.map((r) => (r.id === ruta.det!.slice(4) ? { ...r, terminos: repTerm } : r)) : repsVis;
   // Mensajes (2p): la lista, la conversación (marca leído) y «Mensajes sin responder» en Hoy. Piden acceso a Mensajes.
   const vMsg = acc.partes.includes("all") || acc.partes.includes("msg");
@@ -259,7 +269,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (ruta.det?.startsWith("msg:") && !vMsg) ruta.det = null;
   const msj: MsjPanel = {
     lista: ruta.sec === "msg" && vMsg ? await hilosNegocio(d.id, "todas", typeof sp.antes === "string" ? sp.antes : null) : undefined,
-    det: ruta.det?.startsWith("msg:") ? await conversacionNegocio(d.id, ruta.det.slice(4), acc.yo.id) : undefined,
+    det: ruta.det?.startsWith("msg:") ? await conversacionNegocio(d.id, ruta.det.slice(4), acc.yo.id, typeof sp.op === "string" ? sp.op.slice(0, 20) : null) : undefined,
+    op: typeof sp.op === "string" ? sp.op.slice(0, 20) : null, escribe: vMsg && /^(rsv|ped):/.test(ruta.det ?? "") ? await puedeEscribirle(d.id, ruta.det!.slice(4)) : false, // C-11a · «Escribirle» desde una mesa o un pedido
     hoy: ruta.sec === "hoy" && vMsg ? (await hilosNegocio(d.id, "sin")).hilos.slice(0, 5) : undefined,
     n: vMsg ? (await qAcceso<{ n: number }>({ negocio: d.id }, `select count(*)::int as n from chat_threads where business_id = $1 and biz_unread > 0`, [d.id])).rows[0]?.n ?? 0 : 0,
     compa: ruta.sec === "msg" && RA ? await RA.estadoAutoMensajes(d.id).catch(() => null) : null,
@@ -290,7 +301,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const reglas = mayHerr ? await W.reglasMayoreo(db(), d.id) : null;
     const detMay = ruta.det?.startsWith("merc:") && mercOk ? await W.vistaMayoreo(ruta.det.slice(5), { negocio: d.id, equipo: !!acc.soloVer }) : null;
     const tz = d.hoy.tz;
-    const may = { tz, hoy: ruta.sec === "hoy" && mercOk ? await W.mayoreoPanel(d.id, !!acc.soloVer) : undefined, det: detMay, ...(reglas?.esMayorista ? { aj: reglas, prods: await W.productosMayoreo(d.id) } : {}) };
+    // S-89 · Uno aceptado que pasó su hora, el armado que nadie recoge y cómo quedó el que se cerró por eso.
+    const T = detMay && ["aceptado", "armando", "listo", "cancelado"].includes(detMay.estado) ? await import("@/lib/pedido-tarde") : null, vivoMay = detMay?.estado !== "cancelado";
+    const tardeMay = T && detMay ? { otraHora: vivoMay ? await T.tardeDelPanel(d.id, detMay.numero) : null, sinRecoger: detMay.estado === "listo" ? await T.sinRecogerDelPanel(d.id, detMay.numero) : null, cierreTarde: vivoMay ? null : (await T.cierreTarde({ negocio: d.id }, detMay.numero))?.negocio ?? null } : null;
+    const may = { tz, tarde: tardeMay, hoy: ruta.sec === "hoy" && mercOk ? await W.mayoreoPanel(d.id, !!acc.soloVer) : undefined, det: detMay, ...(reglas?.esMayorista ? { aj: reglas, prods: await W.productosMayoreo(d.id) } : {}) };
     if (ruta.sec === "hoy" && mercOk) await (await import("@/lib/cobros")).repararPagos(d.id).catch(() => undefined);
     return {
       may,

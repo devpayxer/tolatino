@@ -56,6 +56,9 @@ async function hacer(id: string, accion: "editar" | "retirar", motivo: unknown, 
     // bloqueado, antes de la acción. Guardián equipoNoActuaSobreSuNegocio.
     if (await esSuNegocio(c, e.s.id, b.id)) return E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): desde aquí no cambias nada de él. Lo hace otra persona del equipo; lo tuyo, en tu panel.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): you can’t change anything on it from here. Another team member does it; your own, in your dashboard.");
     return fn(c, e.s, b, e.m);
+  }).catch(async (x) => {
+    if (await (await import("@/lib/retencion-subida")).quedoRetenida(x, null)) return E2("Esa foto no se puede publicar: quedó rechazada.", "That photo can’t be published: it was rejected.");
+    throw x;
   });
   if (r) return no(r);
   listo(id);
@@ -217,6 +220,26 @@ export async function editarCampo(id: string, campo: keyof typeof CAMPOS, valor:
     await auditar(c, { actor: s.id, action: "negocio.editar", targetKind: "business", targetId: b.id, city: b.city_id, before: { [campo]: antes }, after: { [campo]: despues }, reason: m });
     return null;
   }, E2("Guardado. El dueño lo ve en su panel.", "Saved. The owner sees it in their panel."));
+}
+
+/* 24 dic (docs/diseno/plan/comida-en-casa.md) · Dónde cocina un negocio de Comida. El dueño lo declara al registrarse y no lo cambia solo: de ahí salen el permiso de comida casera
+   (0859) y que su dirección no se vea. Lo corrige el equipo, con motivo, cuando se muda o lo dijo mal. */
+export async function cocinaCambiar(id: string, donde: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (donde !== "casa" && donde !== "local") return no(E2("Elige dónde cocina.", "Choose where they cook."));
+  const r = await hacer(id, "editar", motivo, async (c, s, b, m) => {
+    const r = await c.query(`update businesses set works_from_home = $2::boolean, admin_edits = admin_edits || jsonb_build_object('cocina', jsonb_build_object('at', now(), 'by', $3::text)), updated_at = now()
+                              where id = $1 and category_id = 'NEG-FOOD' and works_from_home is distinct from $2::boolean`, [b.id, donde === "casa", s.id]);
+    if (!r.rowCount) return E2("No cambió nada: ya estaba así o no es un negocio de Comida.", "Nothing changed: it was already set that way or it is not a Food business.");
+    await auditar(c, { actor: s.id, action: "negocio.cocina", targetKind: "business", targetId: b.id, city: b.city_id, before: { cocina: donde === "casa" ? "local" : "casa" }, after: { cocina: donde }, reason: m });
+    return null;
+  }, E2("Guardado. Su permiso y su dirección ya siguen lo nuevo.", "Saved. Their permit and address now follow the change."));
+  // Cambia si su dirección se ve: el dueño lo sabe en el momento.
+  if (r.ok) await avisarNegocio(id, "biz_msg_equipo", donde === "local"
+    ? { texto: "Anotamos que cocinas en un local: tu dirección ya se ve en tu página. Si no es así, escríbenos.", texto_en: "We noted that you cook in a commercial space: your address now shows on your page. If that is not right, write to us." }
+    : { texto: "Anotamos que cocinas en tu casa: tu dirección ya no se ve en tu página y hace falta tu permiso de comida casera.", texto_en: "We noted that you cook at home: your address no longer shows on your page and your homemade food permit is required." },
+    { href: `/panel/${id}`, ref: ["business", id] });
+  return r;
 }
 
 /* A6 · Cambiar las especialidades (subcategorías) de un negocio: la lista ordenada (la primera es la principal y da el rótulo). La regla vive en
@@ -756,11 +779,12 @@ export async function pedirTransferencia(id: string, telefono: string, motivo: s
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const tel = normalizarTelefono(typeof telefono === "string" ? telefono : "");
   if (!tel) return no(E2("Escribe el teléfono de EE. UU. del nuevo dueño.", "Write the new owner’s US phone number."));
+  const falta: { s: Staff | null; ciudad: string | null } = { s: null, ciudad: null }; // S-45 · no hay cuenta activa con ese teléfono: queda en la auditoría
   return hacer(id, "editar", motivo, async (c, s, b, m) => {
     if (!VIVO_NEG.includes(b.status)) return E2("El negocio ya no está activo.", "The business is no longer active.");
     const u = (await c.query<{ id: string; nombre: string | null; ok: boolean; status: string }>(
       `select id::text, nullif(trim(coalesce(first_name, '') || ' ' || coalesce(last_name, '')), '') as nombre, phone_verified_at is not null as ok, status from users where phone = $1`, [tel])).rows[0];
-    if (!u || u.status !== "active") return E2("Ese teléfono no tiene una cuenta activa en To’Latino. Pídele que entre a la app primero.", "That phone has no active To’Latino account. Ask them to sign in to the app first.");
+    if (!u || u.status !== "active") { falta.s = s; falta.ciudad = b.city_id; return E2("Ese teléfono no tiene una cuenta activa en To’Latino. Pídele que entre a la app primero.", "That phone has no active To’Latino account. Ask them to sign in to the app first."); }
     if (!u.ok) return E2("Esa cuenta no tiene el teléfono verificado.", "That account does not have a verified phone.");
     const dueno = (await c.query<{ owner: string | null }>(`select owner_user_id::text as owner from businesses where id = $1`, [b.id])).rows[0]?.owner ?? null;
     // 30 nov (0258 · revisión de Fable, I1) · Ni hacia su propia persona ni un negocio suyo (el nuevo dueño o el de hoy es su cuenta, una fusionada o la
@@ -771,7 +795,7 @@ export async function pedirTransferencia(id: string, telefono: string, motivo: s
     const cs = await encolarCambio(c, { tipo: "transferOwner", negocio: b.id, ciudad: b.city_id, payload: { to: u.id }, motivo: m, quien: s.id });
     await auditar(c, { actor: s.id, action: "negocio.transferir.pedir", targetKind: "business", targetId: b.id, city: b.city_id, after: { nuevo_dueno: u.nombre ?? `…${tel.slice(-4)}`, pedido: cs, ref: { usuario: u.id } }, reason: m });
     return null;
-  }, E2("En la cola de Cambios sensibles: lo aplica otra persona del equipo.", "In the Sensitive changes queue: another team member applies it."));
+  }, E2("En la cola de Cambios sensibles: lo aplica otra persona del equipo.", "In the Sensitive changes queue: another team member applies it.")).finally(async () => { if (falta.s) await (await import("@/lib/admin-busqueda-rastro")).rastroSinResultado(falta.s, { tel }, "negocios.transferir", { ciudad: falta.ciudad }); });
 }
 
 /* 9n-13 · Equipo › «Quitar acceso» / «Devolver acceso» al panel (prototipo teamOff): alguien del equipo deja de entrar al panel del negocio (accesoPanel

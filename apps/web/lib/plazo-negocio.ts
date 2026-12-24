@@ -2,7 +2,7 @@ import "server-only";
 import type { Q } from "./citas";
 import { cfgSql } from "./config";
 import { db } from "./db";
-import type { Limite } from "./plazo-txt";
+import type { Limite, PlazoVista } from "./plazo-txt";
 
 /* 23 dic (Hogar H-1b; docs/diseno/plan/plazo-del-negocio.md) · El plazo que tiene un negocio para contestar: cuenta solo con el local abierto. La única puerta desde la app a las
    funciones de la base (0596: plazo_negocio y plazo_cita, que lleva los topes de una cita). Nadie más suma horas: el plazo se calcula DENTRO del mismo insert o update, con el reloj de la
@@ -24,6 +24,10 @@ export const PLAZO_HORAS = (biz: string, h: string, tope: string) =>
   `(select vence from plazo_negocio(${biz}, now(), (case when ${h}::int >= 24 then cfg_int('plazo_min_abierto_h') else ${h}::int end) * 60, least(${tope}, cita_tope_envio(now())), case when ${h}::int >= 24 then now() + make_interval(hours => ${h}::int) end))`;
 /* Un pedido de Comida: estos minutos con el local abierto. El tope lo arma lib/pedir.ts › topeResponder. */
 export const PEDIDO_MIN = 10;
+/* Un plazo por horas, de los que no son una cita (un pedido de mayoreo): los minutos abiertos que pide y, si son 24 h o más, el suelo de reloj. La misma regla de plazo_cita (0596). `h`: un
+   parámetro o columna con las horas, nunca texto de afuera. */
+export const ABIERTO_MIN = (h: string) => `(case when ${h}::int >= 24 then cfg_int('plazo_min_abierto_h') else ${h}::int end) * 60`;
+export const PISO_RELOJ = (h: string) => `case when ${h}::int >= 24 then now() + make_interval(hours => ${h}::int) end`;
 
 /* ── Lo que tardó en contestar, en minutos (con «o» = operations y answered_at puesto) ── Desde que empezó a contar (la apertura, si pidieron con el local cerrado); contestada antes, 0. */
 export const RESPUESTA_MIN = `(greatest(0, extract(epoch from o.answered_at - coalesce(o.answer_from, o.sent_at))) / 60)`;
@@ -90,6 +94,15 @@ export async function plazoDeSolicitud(opId: string, c: Q = db()): Promise<Plazo
     `with x as (select o.business_id as id, o.respond_by, o.scheduled_at, coalesce(ci.timezone, 'America/New_York') as tz from operations o left join cities ci on ci.id = o.city_id
                  where o.id = $1::bigint and o.kind = 'appointment' and o.status = 'pending' and o.respond_by is not null and coalesce(o.status_detail, '') <> 'seg')
      ${VISTA("x.respond_by")} from x cross join lateral plazo_negocio(x.id, now(), 1, greatest(x.respond_by, x.scheduled_at - interval '60 minutes'), null, true) z`, [opId])).rows[0]);
+}
+
+/* Una mesa pedida ahora (lib/reservas.ts): cuándo contestaría el restaurante. De noche también cuenta si está abierto (regla 3b: comida y mesas no usan p_despierto). `tope`: la hora de la mesa, si ya se eligió. */
+export async function plazoMesa(negocio: string, min: number, tope: string | null = null, c: Q = db()): Promise<PlazoVista | null> {
+  return (await c.query<PlazoVista>(
+    `select ${LIMITE_SQL("z.vence", "x.tz")} as hasta, coalesce(z.abre <= now(), false) as abierto, case when z.abre > now() then ${LIMITE_SQL("z.abre", "x.tz")} end as abre,
+            coalesce(z.abre > now() and z.vence < z.abre + interval '10 minutes', false) as poco
+       from (select b.id, coalesce(ci.timezone, 'America/New_York') as tz from businesses b left join cities ci on ci.id = b.city_id where b.id = $1) x
+      cross join lateral plazo_negocio(x.id, now(), $2::int, $3::timestamptz, null, false) z`, [negocio, min, tope])).rows[0] ?? null;
 }
 
 /* El plazo de una visita o una prueba de manejo (lib/visitas-inm.ts): las horas de Configuración con el local abierto y nunca después de una hora antes. ok: queda más de media hora para contestar. */

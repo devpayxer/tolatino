@@ -1,11 +1,11 @@
 "use client";
-/* C-4a (K1, Cocina viva) · Lo que comparten Comida y Mercados en el panel: por qué no se acepta un pedido, «Más minutos», los pedidos vivos al «Cerrar por hoy» y el
-   aviso de pedido grande. Con los bloques del sistema; el servidor decide todo (lib/rechazo-comun, lib/pedido-minutos, lib/cerrar-hoy, lib/aceptar-solo). */
+/* C-4a (K1, Cocina viva) · Lo que comparten Comida y Mercados en el panel: por qué no se acepta un pedido de Mercados (el de Comida, en Pedidos.tsx; la lista es la misma), «Más minutos», los pedidos vivos al «Cerrar por hoy» y el
+   aviso de pedido grande. Con los bloques del sistema; el servidor decide todo (lib/pedido-cancelar-comun, lib/pedido-minutos, lib/cerrar-hoy, lib/aceptar-solo). */
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { VivoHoy } from "@/lib/cerrar-hoy";
 import { usd as money } from "@/lib/dinero-comun";
 import { TOQUES_MIN, type MasMin } from "@/lib/pedido-minutos-comun";
-import { motivosRechazo, MOTIVO_RECHAZO_L, type MotivoRechazo } from "@/lib/rechazo-comun";
+import { MOTIVOS_CX_NEG, MOTIVO_CX_NEG_L, OTRO_MAX, OTRO_MIN, SOLO_ENTREGA_CX, type MotivoCxNeg } from "@/lib/pedido-cancelar-comun";
 import { nombreVisible } from "@/lib/textos-cuenta";
 import { pedidoMinutos } from "./acciones-pedidos";
 import { puedeCerrar } from "./NoEntrega";
@@ -18,13 +18,15 @@ export function abrirRechazo(c: Ctx, det: string, numero: string) {
   c.setUi({ [kRec(numero)]: { m: null } });
   if (c.ruta.det !== det) c.det(det);
 }
-export function rechazoBloques(c: Ctx, o: { numero: string; entrega: boolean; tarjeta: boolean; hacer: (m: MotivoRechazo) => void }): Bloque[] {
-  const { E2, es } = c, key = kRec(o.numero), h = c.ui[key] as { m: MotivoRechazo | null } | null | undefined;
+export function rechazoBloques(c: Ctx, o: { numero: string; entrega: boolean; tarjeta: boolean; hacer: (x: { m: string; t: string }) => void }): Bloque[] {
+  const { E2, es } = c, key = kRec(o.numero), h = c.ui[key] as { m: MotivoCxNeg | null; t?: string } | null | undefined;
   if (!h) return [];
+  const t = h.t ?? "", tOk = h.m !== "otro" || (t.trim().length >= OTRO_MIN && t.trim().length <= OTRO_MAX);
   return [{ type: "group", k: E2("NO ACEPTAR EL PEDIDO", "DECLINE THE ORDER") },
-    { type: "chips", k: E2("¿POR QUÉ? · LO VE EL CLIENTE", "WHY? · THE CLIENT SEES IT"), items: motivosRechazo(o.entrega).map((m) => ({ l: MOTIVO_RECHAZO_L[m][es ? "es" : "en"], v: h.m === m ? "selected" : "filter", onClick: () => c.setUi({ [key]: { m } }) })) },
+    { type: "chips", k: E2("¿POR QUÉ? · LO VE EL CLIENTE", "WHY? · THE CLIENT SEES IT"), items: MOTIVOS_CX_NEG.filter((m) => o.entrega || !SOLO_ENTREGA_CX.includes(m)).map((m) => ({ l: MOTIVO_CX_NEG_L[m][es ? "es" : "en"], v: h.m === m ? "selected" : "filter", onClick: () => c.setUi({ [key]: { m, t } }) })) },
+    ...(h.m === "otro" ? [{ type: "field", k: E2("CUÉNTALE EL MOTIVO", "TELL THEM THE REASON"), val: t, max: OTRO_MAX, count: `${t.length}/${OTRO_MAX}`, ph: E2("Ej.: se dañó el refrigerador", "E.g. the fridge broke down"), onChange: (v: string) => c.setUi({ [key]: { m: h.m, t: v.slice(0, OTRO_MAX) } }) } as Bloque] : []),
     { type: "note", tone: "info", t: o.tarjeta ? E2("El cliente recibe el aviso con el motivo y se suelta lo retenido en su tarjeta.", "The client gets the notice with the reason and the hold on their card is released.") : E2("El cliente recibe el aviso con el motivo. No hay dinero que devolver.", "The client gets the notice with the reason. There is no money to refund.") },
-    { type: "acts", items: [{ l: E2("Sí, rechazar", "Yes, decline"), v: "primary", icon: "close", off: c.pending || !h.m, onClick: () => { if (h.m) o.hacer(h.m); } },
+    { type: "acts", items: [{ l: E2("Sí, rechazar", "Yes, decline"), v: "primary", icon: "close", off: c.pending || !h.m || !tOk, onClick: () => { if (h.m) o.hacer({ m: h.m, t }); } },
       { l: E2("No, volver", "No, go back"), v: "ghost", off: c.pending, onClick: () => c.setUi({ [key]: null }) }] }];
 }
 

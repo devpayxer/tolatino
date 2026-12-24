@@ -1,25 +1,18 @@
-// C-4a (K1, regla 8) · Rechazar pide un motivo de la lista: se guarda su clave, cada quien lo lee en su idioma (clienta, panel, aviso y Super Admin) y sin motivo no se rechaza.
+// C-4a (K1, regla 8) · Mercados: rechazar pide un motivo de la misma lista que Comida (pedido-cancelar-comun): se guarda con el pedido, cada quien lo lee en su idioma y sin motivo no se rechaza.
 // Cada comprobación (✓ / ✗) la imprime y la cuenta pruebas/lib/c4a-comun.cjs, que también termina con error si falla una o si la prueba se cae.
 require('../lib/c4a-comun.cjs')('Rechazo').then((T) => T.correr(async () => {
-  const { P, PED, MERC, ok, q1, op, avisos } = T, DU = await T.persona('Duena'), U = await T.persona('Clienta'), F = await T.negocio('NEG-FOOD', DU), M = await T.negocio('NEG-MERC', DU);
-  const LP = T.L('pedidos'), LC = T.L('pedir'), LM = T.L('mercado'), RC = T.L('rechazo-comun'); await P.sesion(DU);
-  const no = (x, m, merc) => (merc ? MERC.mercPaso(M, x.num, 'rechazar', m) : PED.pedidoPaso(F, x.num, 'rechazar', m));
-  for (const merc of [false, true]) {
-    console.log(merc ? 'Mercados' : 'Comida'); const o = (y = {}) => ({ merc, st: 'pending', det: 'enviado', ...(merc ? { prog: 120 } : {}), ...y }), B = merc ? M : F, tpl = merc ? 'merc_no' : 'ord_no';
-    const x = await T.pedido(B, U, o()), R = []; for (const m of [undefined, '', 'porque si', 'cooking', 'fuera_zona', 'toString', { a: 1 }]) R.push((await no(x, m, merc)).ok);
-    ok(R.every((v) => !v) && (await op(x.id)).status === 'pending' && !(await avisos(x.num, tpl)).length, 'sin motivo, inventado o «no llegamos» sin entrega: no se rechaza', R);
-    for (const m of RC.MOTIVOS_RECHAZO) {
-      const y = await T.pedido(B, U, o({ envio: m === 'fuera_zona' })), r = await no(y, m, merc), z = await op(y.id), A = await avisos(y.num, tpl), t = RC.rechazoTexto(m);
-      ok(r.ok && z.status === 'declined' && z.motivo === m && A.length === 1 && /Motivo: /.test(A[0].body) && A[0].body.toLowerCase().includes(t.es.toLowerCase()) && !/[{}]/.test(A[0]?.body ?? '{'), `«${t.es}»: se guarda y el aviso lo dice`, [r, z.motivo, A]);
-      if (m === 'saturado') {
-        const es = merc ? (await LM.vistaMercado(y.num, { userId: U })).rechazo.es : (await LC.pedidoDe(U, y.num, 'es')).rechazo, en = merc ? (await LM.vistaMercado(y.num, { userId: U })).rechazo.en : (await LC.pedidoDe(U, y.num, 'en')).rechazo;
-        ok(es === t.es && en === t.en, 'la clienta lo lee en su idioma', [es, en]);
-      }
-    }
-    const a = await q1(`select count(*)::int as n from audit_entries where target_id = $1 and action like '%rechazar%'`, [B]); if (!merc) ok(a.n === 5, 'cada rechazo queda en la auditoría', a);
+  const { P, PED, MERC, ok, op, avisos } = T, DU = await T.persona('Duena'), U = await T.persona('Clienta'), F = await T.negocio('NEG-FOOD', DU), M = await T.negocio('NEG-MERC', DU);
+  const LM = T.L('mercado'), LC = T.L('pedir'), RC = T.L('pedido-cancelar-comun'), una = (t) => (String(t).match(/Motivo: /g) ?? []).length === 1; await P.sesion(DU);
+  const o = (y = {}) => ({ merc: true, st: 'pending', det: 'enviado', prog: 120, ...y }), no = (x, m, t = '') => MERC.mercPaso(M, x.num, 'rechazar', m === undefined ? undefined : { m, t });
+  const x = await T.pedido(M, U, o()), R = []; for (const m of [undefined, '', 'porque si', 'cooking', 'fuera_zona', 'sin_reparto', 'toString', { a: 1 }]) R.push((await no(x, m)).ok); R.push((await no(x, 'otro', 'x')).ok, (await no(x, 'otro', 'llámame al 570-555-0101')).ok);
+  ok(R.every((v) => !v) && (await op(x.id)).status === 'pending' && !(await avisos(x.num, 'merc_no')).length, 'sin motivo, inventado, de entrega sin entrega, u «otro» sin texto o con un teléfono: no se rechaza', R);
+  for (const m of RC.MOTIVOS_CX_NEG) {
+    const y = await T.pedido(M, U, o({ envio: RC.SOLO_ENTREGA_CX.includes(m) })), r = await no(y, m, m === 'otro' ? 'Se dañó el refrigerador' : ''), z = await op(y.id), A = await avisos(y.num, 'merc_no'), t = RC.motivoCxNegTexto(m, m === 'otro' ? 'Se dañó el refrigerador' : null), v = (await LM.vistaMercado(y.num, { userId: U })).rechazo;
+    ok(r.ok && z.status === 'declined' && z.details.cxNeg?.m === m && A.length === 1 && una(A[0].body) && A[0].body.includes(t.es) && !/[{}]/.test(A[0].body) && v.es === t.es && v.en === t.en, `«${t.es}»: se guarda, el aviso lo dice una vez y la clienta lo lee en su idioma`, [r, z.details.cxNeg, A, v]);
   }
-  { const x = await T.pedido(F, U, { st: 'pending' }), R = await Promise.all([PED.pedidoPaso(F, x.num, 'aceptar'), no(x, 'otro')]), o = await op(x.id);
-    ok(R.filter((r) => r.ok).length === 1 && (o.status === 'declined') === R[1].ok && (o.motivo === 'otro') === R[1].ok, 'aceptar y rechazar a la vez: gana uno, y el motivo solo queda si se rechazó', [R, o.status, o.motivo]); }
-  { const x = await T.pedido(F, U, { st: 'pending' }), MENU = await T.persona('Menu'); await P.equipoCon(F, MENU, ['cat']); await P.sesion(MENU); ok(!(await no(x, 'otro')).ok, 'sin «Hoy y pedidos» no se rechaza'); await P.sesion(DU);
-    ok((await op(x.id)).status === 'pending', '… y sigue pendiente'); }
+  { const y = await T.pedido(F, U, { st: 'pending' }), r = await PED.pedidoPaso(F, y.num, 'rechazar', false, { m: 'agotado', t: '' }), A = await avisos(y.num, 'ord_no'), v = await LC.pedidoDe(U, y.num, 'es');
+    ok(r.ok && A.length === 1 && una(A[0].body) && v.cxNeg === RC.MOTIVO_CX_NEG_L.agotado.es && !('rechazo' in v), 'Comida: el motivo sale una vez, en su aviso y en su pedido', [r, A, v.cxNeg]); }
+  { const y = await T.pedido(M, U, o()), Q = await Promise.all([MERC.mercPaso(M, y.num, 'aceptar'), no(y, 'cierre')]), z = await op(y.id);
+    ok(Q.filter((r) => r.ok).length === 1 && (z.status === 'declined') === Q[1].ok && (z.details.cxNeg?.m === 'cierre') === Q[1].ok, 'aceptar y rechazar a la vez: gana uno, y el motivo solo queda si se rechazó', [Q, z.status]); }
+  { const y = await T.pedido(M, U, o()), MENU = await T.persona('Menu'); await P.equipoCon(M, MENU, ['cat']); await P.sesion(MENU); ok(!(await no(y, 'cierre')).ok && (await op(y.id)).status === 'pending', 'sin permiso no se rechaza'); await P.sesion(DU); }
 }));

@@ -44,7 +44,7 @@ _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu
 | Pedidos en línea en pausa (el negocio) | Se ve el menú, sin +, con la hora en que vuelve. |
 | Después del último pedido en línea (N min antes de cerrar) | «Ya no toma pedidos en línea hoy»: se ve el menú; para pedir, llamar. |
 | El negocio ofrece delivery o recoger pero no toma pedidos en la app (pedidos apagados, sin forma de cobro o sin pedidos Free este mes) | La tarjeta de Hoy dice «Delivery o recoger: pide llamando. Pagas en el local.» (solo lo que de verdad ofrece), sin costo de envío, y la barra ofrece Llamar en lugar de Pedir. |
-| Un plato tiene horario (p. ej. almuerzo hasta las 4) | Fuera de su horario sale atenuado. Programado: se puede hasta 30 min antes de que termine. |
+| Un plato tiene horario (p. ej. almuerzo hasta las 4) | Fuera de su horario sale atenuado, pero se abre: dice cuándo se sirve («Se sirve de 11 AM a 3 PM») y el botón de agregar queda apagado. Programado: se puede hasta 30 min antes de que termine. |
 | Agotado, solo en el local, o la opción obligatoria agotada | Atenuado, sin +. |
 | Cuenta del día o stock | No deja pedir más de lo que queda ni más del máximo por pedido. Al enviar, se descuenta; en 0 se agota solo hasta las 6 AM. |
 | Algo cambió entre el carrito y el pago (se agotó, cambió una opción, el precio) | El servidor no envía el pedido y dice qué pasó; el precio que vale es el del menú de ese momento. |
@@ -80,13 +80,23 @@ negocio.
 **¿Por qué no veo delivery?** Ese negocio no lleva a domicilio, tu dirección queda fuera de su zona, ya pasó su último
 delivery de hoy o lo tiene en pausa. Recoger sigue disponible.
 
-**¿La propina es obligatoria?** No. Puedes elegir 15, 18, 20 % u otra cantidad, incluso $0. Es para quien te lo entrega; con el equipo del negocio, la recibe el negocio y se la paga.
+**¿La propina es obligatoria?** No. Puedes elegir 15, 18, 20 % u otra cantidad, incluso $0. Es para quien te lo entrega; con el equipo del negocio, si pagas en efectivo se la queda en el momento; con tarjeta, la recibe el negocio y se la paga.
 
 **¿Cómo pago el delivery?** Con tarjeta en la app o en efectivo al recibir, según lo que acepte el negocio.
 
 **¿Y si cambian el precio después de pedir?** Tu pedido guarda el precio con el que lo hiciste.
 
-**¿Qué es «Lleva o es» en un plato?** Las etiquetas que marcó el negocio en su panel (picante, vegetariano, sin gluten, pescado o mariscos, lácteos, huevo, maní o nueces). Las pone el negocio, no To'Latino: no son una garantía médica. Si tienes una alergia, pregúntale al negocio antes de pedir (Mensaje o Llamar) y escríbelo en las instrucciones del plato.
+**¿Cómo sé si un plato lleva algo que no puedo comer?** Abre el plato. Verás hasta tres listas: lo que **lleva**, lo que el negocio dice que **no lleva**, y lo que **el negocio no ha dicho**. Que algo no esté dicho no significa que no lo lleve. Si eliges una opción que sí lo lleva, la hoja del plato te avisa.
+
+**¿Quién dice lo que lleva un plato?** El negocio, no To'Latino: no es una garantía médica. Si tienes una alergia, pregúntale antes de pedir (Mensaje o Llamar) y escríbelo en las instrucciones del plato.
+
+**¿Puedo avisar de una alergia al pedir?** Cuando veas **Alergias** al pagar, marca de qué o escríbelo, sin nombres ni edades. El negocio la contesta antes de que se te cobre: la acepta, propone un cambio o rechaza el pedido. Si propone un cambio, lo ves en tu pedido con la hora límite: **Aprobar el cambio** acepta el pedido, y si no lo apruebas se cancela y no se te cobra. Hay negocios que no atienden peticiones de alergia; en ese caso el pago te lo dice. Ninguna cocina puede garantizar cero contacto.
+
+**¿Quién ve mi alergia?** Quien atiende pedidos en ese negocio y, si abres un caso de ese pedido, el equipo de Soporte. El repartidor y DoorDash no la ven. Su detalle se borra 30 días después de cerrar el pedido.
+
+**¿Puedo buscar dentro del menú?** Sí, si el menú tiene seis platos o más. Escribe el plato, un ingrediente o la categoría. Debajo salen los filtros de dieta que algún plato de ese menú cumple; solo muestran lo que el negocio declaró.
+
+**¿Por qué falta un plato en mi pedido guardado?** Porque el menú cambió: el negocio quitó el plato o una de las opciones que elegiste. Te lo decimos arriba del menú. Si lo quieres, agrégalo otra vez.
 
 ## Cupón
 Si sigues a un negocio y publicó un **cupón para seguidores**, al pagar escribe el código en **Código de cupón** y toca **Aplicar**. Si vale, dice «−$3.00 ·
@@ -132,7 +142,7 @@ no la pantalla: si algo cambió mientras pagabas, te lo dice y el pedido no sale
 | Closed today | You see the menu; orders open when the business opens. |
 | Online orders paused (by the business) | You see the menu, without +, with the time it comes back. |
 | After the last online order (N min before closing) | «No more online orders today»: you see the menu; to order, call. |
-| A dish has a schedule (e.g. lunch until 4) | Outside its schedule it shows dimmed. Scheduled: you can until 30 min before it ends. |
+| A dish has a schedule (e.g. lunch until 4) | Outside its schedule it shows dimmed, but it opens: it says when it is served («Served from 11 AM to 3 PM») and the add button is off. Scheduled: you can until 30 min before it ends. |
 | Sold out, in-store only, or the required option sold out | Dimmed, without +. |
 | Daily count or stock | It does not let you order more than what is left or more than the maximum per order. When sent, it is deducted; at 0 it sells out on its own until 6 AM. |
 | Something changed between the cart and the payment (it sold out, an option changed, the price) | The server does not send the order and says what happened; the price that counts is the one on the menu at that moment. |
@@ -166,7 +176,7 @@ If you choose to pay at the place, you pay when you pick up.
 **Why don't I see delivery?** That business does not deliver, your address is outside its area, its last delivery of today already passed or it has it paused.
 Pickup is still available.
 
-**Is the tip required?** No. You can choose 15, 18, 20 % or another amount, even $0. It is for your driver; with the business's own team, the business receives it and pays it to them.
+**Is the tip required?** No. You can choose 15, 18, 20 % or another amount, even $0. It is for your driver; with the business's own team, if you pay in cash they keep it on the spot; by card, the business receives it and pays it to them.
 
 **How do I pay for delivery?** By card in the app or in cash on receipt, depending on what the business accepts.
 
@@ -174,9 +184,17 @@ Pickup is still available.
 
 **What if they change the price after I order?** Your order keeps the price you made it with.
 
-**What is «CONTAINS OR IS» on a dish?** The labels the business marked in its panel (spicy, vegetarian, gluten-free, fish or shellfish, dairy, egg, peanuts or tree
-nuts). The business sets them, not To'Latino: they are not a medical guarantee. If you have an allergy, ask the business before ordering (Message or Call) and
-write it in the dish instructions.
+**How do I know if a dish has something I can't eat?** Open the dish. You will see up to three lists: what it **contains**, what the business says it is **free of**, and what **the business hasn't said**. Not said does not mean it is free of it. If you pick an option that does contain it, the dish sheet warns you.
+
+**Who says what a dish contains?** The business, not To'Latino: it is not a medical guarantee. If you have an allergy, ask before ordering (Message or Call) and write it in the dish instructions.
+
+**Can I tell them about an allergy when I order?** When you see **Allergies** at checkout, pick what it is or write it, without names or ages. The business answers before you are charged: it accepts, suggests a change or declines the order. If it suggests a change, you see it in your order with the deadline: **Approve the change** accepts the order, and if you do not approve it the order is cancelled and you are not charged. Some businesses do not take allergy requests; checkout tells you so. No kitchen can guarantee zero contact.
+
+**Who sees my allergy?** Whoever handles orders at that business and, if you open a case about that order, the Support team. The driver and DoorDash do not see it. Its details are deleted 30 days after the order closes.
+
+**Can I search inside the menu?** Yes, if the menu has six dishes or more. Type the dish, an ingredient or the category. Below it are the diet filters that some dish on that menu meets; they only show what the business declared.
+
+**Why is a dish missing from my saved order?** Because the menu changed: the business removed the dish or one of the options you picked. We tell you above the menu. If you still want it, add it again.
 
 ### Coupon
 If you follow a business and it posted a **follower coupon**, type the code in **Coupon code** at checkout and tap **Apply**. If it works, it says «−$3.00 ·

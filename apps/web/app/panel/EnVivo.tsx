@@ -65,7 +65,11 @@ function crear(negocio: string, router: Tienda["router"]): Tienda {
     if (activo !== encendida || (otraVez && activo)) { encendida = activo; pantalla = pantalla.then(async () => { await mantenerEncendida(false); if (activo) await mantenerEncendida(true); }); }
   }
   const estadoAudio = () => poner({ audio: !ac ? "no" : ac.state === "running" ? "ok" : "bloqueado" });
-  const despertarAudio = () => { if (T.s.pide && ac && ac.state !== "running") void ac.resume().then(estadoAudio).catch(() => undefined); };
+  let ultimoIntento = 0;
+  const despertarAudio = () => { if (T.s.pide && ac && ac.state !== "running") { ultimoIntento = Date.now(); void ac.resume().then(estadoAudio).catch(() => undefined); } };
+  /* Una llamada, otra app o el propio aparato pueden callar el audio sin que nadie toque la pantalla (iPhone y iPad): mientras algo espera se intenta otra vez cada 5 s, sin tocar nada.
+     Si el navegador exige un toque, no pasa nada: la franja sigue diciendo que no suena. */
+  const insistir = () => { if (suena > 0 && !T.s.caido && Date.now() - ultimoIntento >= CADA_SONIDO) despertarAudio(); };
   function abrirAudio() {
     try { if (!ac) ac = new AudioContext(); ac.onstatechange = estadoAudio; void ac.resume().then(estadoAudio).catch(() => undefined); } catch { ac = null; }
     estadoAudio();
@@ -136,7 +140,7 @@ function crear(negocio: string, router: Tienda["router"]): Tienda {
     } catch { if (a === ctl && !a.signal.aborted) caer(); }
   }
   const vigila = setInterval(() => { if (!parado && ctl && aLaVista() && Date.now() - visto > MUDA) void conectar(); }, 10_000);
-  const sonando = setInterval(tocar, 1000);
+  const sonando = setInterval(() => { insistir(); tocar(); }, 1000);
   const volver = () => {
     if (parado || !aLaVista()) return;
     refrescar(T.router);

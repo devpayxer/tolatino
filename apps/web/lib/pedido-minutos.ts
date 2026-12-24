@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { cfgSql } from "./config";
 import { db, txAuditada, type AlGuardar } from "./db";
+import { verNumero, VIGENTE_SQL } from "./pedido-tarde-comun";
 import { TOQUES_MIN, type MasMin } from "./pedido-minutos-comun";
 
 /* C-4a (K1, regla 1) · «Más minutos» en un pedido de Comida o Mercados ya aceptado, todavía no listo y antes de la hora prometida. Comparado con DoorDash Merchant (sumar minutos de cinco en
@@ -15,8 +16,8 @@ export type ResMin = { ok: true; extra: number; hora: string } | { ok: false; ms
 const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
 const SIN_LISTO = `(o.kind = 'order' and coalesce(o.stage, 'preparing') in ('accepted', 'preparing') or o.kind = 'market_order' and coalesce(o.status_detail, 'preparando') in ('preparando', 'pesado'))`;
 const NO_ENCARGO = `not exists (select 1 from operation_encargos e where e.operation_id = o.id)`;
-/* Lo último que se le prometió: la primera promesa más lo pedido. Sin primera promesa (un pedido de antes), la hora de estar listo. */
-const PROMETE = `coalesce(o.promised_at + make_interval(mins => o.extra_min), o.ready_at)`;
+/* Lo último que se le prometió (pedido-tarde-comun › VIGENTE_SQL): el mismo reloj que abre «Proponer otra hora», para que nunca salgan los dos botones. */
+const PROMETE = VIGENTE_SQL;
 /* Solo ANTES de la hora prometida vigente: pasada esa hora ya no se suman minutos (se propone otra hora). La misma en el servidor y en lo que enseña el panel. */
 const A_TIEMPO = `coalesce(${PROMETE} > clock_timestamp(), false)`;
 const HORA = `to_char(${PROMETE} at time zone c.timezone, 'FMHH12:MI AM')`;
@@ -35,7 +36,7 @@ export async function pedirMinutos(x: { negocio: string; numero: string; min: nu
     if (o.status === "pending") return no("Primero acepta el pedido.", "Accept the order first.");
     if (o.status !== "confirmed") return no("Este pedido ya no está activo.", "This order is no longer active.");
     if (!o.puede) return no("Este pedido ya está listo: no se le suman minutos.", "This order is already ready: minutes can’t be added.");
-    if (!o.aTiempo) return no("Ya pasó la hora que le prometiste: no se le suman minutos. Llama al cliente.", "The time you promised has already passed: minutes can’t be added. Call the client.");
+    if (!o.aTiempo) return no("Ya pasó la hora que le prometiste: no se le suman minutos. Propón otra hora o llama al cliente.", "The time you promised has already passed: minutes can’t be added. Suggest another time or call the client.");
     if (o.extra + x.min > o.tope) return o.extra >= o.tope ? no(`Ya pediste ${o.extra} minutos más, el máximo. Llama al cliente.`, `You already asked for ${o.extra} more minutes, the most allowed. Call the client.`)
       : no(`Solo puedes pedir ${o.tope - o.extra} minutos más en este pedido.`, `You can only ask for ${o.tope - o.extra} more minutes on this order.`);
     const d = (await c.query<{ extra: number; hora: string }>(
@@ -58,7 +59,7 @@ async function avisarMinutos(numero: string, min: number, h: string) {
     `select o.user_id::text as uid, b.name as negocio, o.kind = 'market_order' as merc, o.mode = 'delivery' as entrega from operations o join businesses b on b.id = o.business_id where o.number = $1 and o.kind in ('order', 'market_order')`, [numero])).rows[0];
   if (!o) return;
   const hora = o.entrega ? { es: `Llega antes de las ${h}.`, en: `It arrives before ${h}.` } : { es: `Estará listo a las ${h}.`, en: `It will be ready at ${h}.` };
-  await (await import("./avisos")).avisar(o.uid, "ord_mas_min", { negocio: o.negocio, num: o.merc ? numero : `#${numero}`, min, hora }, { href: o.merc ? `/mercado/${numero}` : `/pedido/${numero}`, ref: ["order", numero] });
+  await (await import("./avisos")).avisar(o.uid, "ord_mas_min", { negocio: o.negocio, num: verNumero(numero), min, hora }, { href: o.merc ? `/mercado/${numero}` : `/pedido/${numero}`, ref: ["order", numero] });
 }
 
 /* Lo que el panel enseña para pedir minutos (null = a este pedido no se le pueden pedir). */

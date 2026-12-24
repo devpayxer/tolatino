@@ -31,6 +31,9 @@ Versión: 19 nov 2026. Audiencia: vecino. Tema: citas._
     guardamos a tu nombre** unos minutos (10, o lo que diga To'Latino) y te avisamos **una vez**: al teléfono primero y, si no te llega,
     por SMS. **Tomar la mesa** abre la solicitud con esa mesa ya guardada; **No, gracias** la suelta para la siguiente persona.
     Ves y quitas tus mesas en espera en **Mi cuenta › Avisos › Tus alertas**.
+- **Fila de hoy:** si quieres mesa ahora y el restaurante la tiene encendida, en su página ves cuántos grupos hay delante y la
+  espera aproximada. Dices cuántos son, tocas **Anotarme** y ves tu lugar en vivo. Cuando tu mesa está lista te avisamos: toca **Voy** y te esperan.
+  Es gratis y no es una reservación.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -50,14 +53,23 @@ Versión: 19 nov 2026. Audiencia: vecino. Tema: citas._
 | Ya esperas 5 mesas | Quita una en Mi cuenta › Avisos para anotarte en otra. |
 | Cambias una reservación confirmada y el restaurante confirma solo | El cambio se hace al instante. |
 | Cambias y el restaurante ya no tiene mesa a la hora nueva | No puede aceptarlo: tu reservación sigue como estaba. |
-| Nadie responde en 30 minutos (o llega la hora) | **SIN RESPUESTA**: se cierra la solicitud, sin cargo. Te llega un aviso («Tu mesa no se confirmó») y el restaurante recibe el suyo, una vez cada uno. |
+| Nadie responde en 30 minutos con el restaurante abierto (o llega la hora) | **SIN RESPUESTA**: se cierra la solicitud, sin cargo. Te llega un aviso («Tu mesa no se confirmó») y el restaurante recibe el suyo, una vez cada uno. |
+| La pides cuando está cerrado | Te decimos desde cuándo te contesta: los 30 minutos empiezan cuando abre. |
 | No contestas a la otra hora que te propusieron en 15 minutos | Se cierra la solicitud, sin cargo. Te llega un aviso («Venció la otra hora») y el restaurante recibe el suyo, una vez cada uno. Puedes pedir la mesa otra vez. |
 | Cancelas con menos aviso del que pide el restaurante | Se puede igual; el restaurante lo ve como cancelación tardía. **Nunca hay cargo.** |
 | Llegas y te sientan | **EN TU MESA**. Al irte: **TERMINADA**. Si no llegas: **NO LLEGASTE** (queda en tu historial, sin cargo). |
+| Marcaron que no llegaste, pero sí fuiste | Te avisamos al momento. En tu reservación tocas **Sí fuimos** (hasta 7 días después): el restaurante recibe el aviso y lo puede corregir; si no lo hace, **Escribir al negocio**. Cuando lo corrige te llega otro aviso y la reservación queda como **TERMINADA**. |
+| El restaurante te propone otra hora para una mesa ya confirmada | Te avisamos. Tu mesa **sigue en pie** a su hora: en tu reservación eliges **Aceptar** la nueva o **Me quedo** con la tuya. Si no contestas (tienes hasta 2 horas), se queda como está. |
+| El restaurante cancela tu mesa confirmada | Te avisamos al momento con el motivo. Tu reservación dice que la canceló el restaurante, sin cargo, y te enseña las horas con mesa de ese día y otros restaurantes con mesa. |
 | Grupo más grande que lo que el restaurante reserva | Se ofrece como evento privado: **Pedir evento privado** si el restaurante lo recibe en la app (nada se cobra hasta que aceptes su propuesta; ver «Evento privado»), o Llamar al restaurante. |
 | Tres solicitudes esperando respuesta | No deja enviar otra hasta que contesten. |
 | Día cerrado, turno cerrado o área cerrada por el restaurante | No sale para reservar; se ofrecen los días que sí tienen mesa. |
-| Restaurante Free, o To’Latino pausó sus Reservaciones | No hay pestaña Reservaciones. |
+| Restaurante Free, o To’Latino pausó sus Reservaciones | No hay pestaña Reservaciones ni fila de hoy. |
+| Te anotas en la fila de hoy sin cuenta | Te pide entrar y vuelves a la fila. |
+| Ya estás en la fila de otro restaurante | Solo puedes estar en una a la vez: sal de esa para anotarte en otra. Hasta 4 veces al día en el mismo restaurante y 8 en total. |
+| Tu mesa está lista | Te llega un aviso y el restaurante te la guarda 10 minutos. Toca **Voy**, o **Salir de la fila** si ya no quieres. Si pasa el tiempo, el restaurante decide si te quita. |
+| El restaurante te quita de la fila, o cierra | Te avisamos y la pantalla lo dice. Si todavía quieres mesa, anótate otra vez o llama. |
+| La fila está en pausa, o el restaurante está cerrado | No te puedes anotar en ese momento; la pantalla dice cuál de las dos es. |
 
 ## Preguntas frecuentes
 **¿Cuesta algo reservar?** No. Sin depósito ni cargo, nunca.
@@ -65,8 +77,10 @@ Versión: 19 nov 2026. Audiencia: vecino. Tema: citas._
 **¿Cuánto tiempo es mía la mesa?** Lo que diga el restaurante (1 h, 1 h 30 o 2 h). Te guardan la mesa 10 a 30 minutos
 después de la hora.
 
-**¿Puedo cambiar una reservación ya confirmada?** Hoy no desde la app: cancélala (gratis) y reserva otra, o llama al
-restaurante. Una solicitud que todavía no contestan sí se cambia.
+**¿Puedo cambiar una reservación ya confirmada?** Sí, antes de la hora: **Cambiar reservación** en tu reservación. La actual sigue en pie hasta que el
+restaurante confirme el cambio.
+
+**¿La espera de la fila de hoy es exacta?** No. La calculamos con los grupos que hay delante y los minutos por grupo que puso el restaurante.
 
 **¿Me avisan por SMS?** Sí, si lo eliges al reservar: te llega cuando confirman, proponen otra hora o no pueden. La pantalla de tu
 reservación también se actualiza sola.
@@ -109,6 +123,9 @@ cuando envías la solicitud.
     (10, or what To'Latino sets) and notify you **once**: on your phone first and, if that doesn't reach you, by SMS. **Take the table** opens the
     request with that table already held; **No, thanks** releases it for the next person. You see and remove your waitlisted tables in **My
     account › Notifications › Your alerts**.
+- **Today's list:** if you want a table now and the restaurant has it on, its page shows how many groups are ahead and the
+  approximate wait. You say how many you are, tap **Join** and see your place live. When your table is ready we let you know: tap **On my way** and
+  they expect you. It is free and it is not a reservation.
 
 ### What happens in each case
 | Case | What happens |
@@ -128,22 +145,33 @@ cuando envías la solicitud.
 | You are already waiting for 5 tables | Remove one in My account › Notifications to join another. |
 | You change a confirmed reservation and the restaurant confirms by itself | The change happens instantly. |
 | You change and the restaurant no longer has a table at the new time | It can't accept it: your reservation stays as it was. |
-| Nobody replies within 30 minutes (or the time arrives) | **NO ANSWER**: the request closes, with no charge. You get a notice («Your table was not confirmed») and the restaurant gets theirs, once each. |
+| Nobody replies within 30 minutes of the restaurant being open (or the time arrives) | **NO ANSWER**: the request closes, with no charge. You get a notice («Your table was not confirmed») and the restaurant gets theirs, once each. |
+| You ask while it is closed | We tell you from when it replies: the 30 minutes start when it opens. |
 | You do not answer the other time they proposed within 15 minutes | The request closes, with no charge. You get a notice («The other time expired») and the restaurant gets theirs, once each. You can ask for the table again. |
 | You cancel with less notice than the restaurant asks for | You still can; the restaurant sees it as a late cancellation. **There is never a charge.** |
 | You arrive and are seated | **AT YOUR TABLE**. When you leave: **DONE**. If you don't arrive: **NO-SHOW** (it stays in your history, with no charge). |
+| They marked you as a no-show, but you did come | We tell you right away. In your reservation you tap **We did come** (up to 7 days later): the restaurant gets a notice and can correct it; if it does not, **Message the business**. When it is corrected you get another notice and the reservation shows as **DONE**. |
+| The restaurant suggests another time for an already confirmed table | We tell you. Your table **stands** at its time: in your reservation you choose **Accept** the new one or **Keep** yours. If you do not reply (you have up to 2 hours), it stays as it is. |
+| The restaurant cancels your confirmed table | We tell you right away with the reason. Your reservation says the restaurant cancelled it, with no charge, and shows you that day's times with tables and other restaurants with tables. |
 | A group larger than what the restaurant books | It is offered as a private event: **Request private event** if the restaurant takes them in the app (nothing is charged until you accept its proposal; see «Private event»), or Call the restaurant. |
 | Three requests waiting for a reply | It doesn't let you send another until they answer. |
 | Day, shift or area closed by the restaurant | It doesn't show for booking; the days that do have a table are offered. |
-| Free restaurant, or To'Latino paused its Reservations | There is no Reservations tab. |
+| Free restaurant, or To'Latino paused its Reservations | There is no Reservations tab and no today's list. |
+| You join today's list without an account | It asks you to sign in and you come back to the list. |
+| You are already on another restaurant's list | You can only be on one at a time: leave that one to join another. Up to 4 times a day at the same restaurant and 8 in total. |
+| Your table is ready | You get a notice and the restaurant holds it for 10 minutes. Tap **On my way**, or **Leave the list** if you no longer want it. If the time passes, the restaurant decides whether to take you off. |
+| The restaurant takes you off the list, or closes | We let you know and the screen says so. If you still want a table, join again or call. |
+| The list is paused, or the restaurant is closed | You can't join at that moment; the screen says which of the two it is. |
 
 ### FAQ
 **Does it cost anything to book?** No. No deposit and no charge, ever.
 
 **How long is the table mine?** What the restaurant says (1 h, 1 h 30 or 2 h). They hold your table for 10 to 30 minutes after the time.
 
-**Can I change an already confirmed reservation?** Not from the app today: cancel it (free) and book another, or call the restaurant. A request
-that hasn't been answered yet can be changed.
+**Can I change an already confirmed reservation?** Yes, before the time: **Change reservation** in your reservation. The current one stays in place until
+the restaurant confirms the change.
+
+**Is the wait on today's list exact?** No. We estimate it from the groups ahead and the minutes per group the restaurant set.
 
 **Do they notify me by SMS?** Yes, if you choose it when booking: you get it when they confirm, suggest another time or can't. Your reservation
 screen also updates by itself.

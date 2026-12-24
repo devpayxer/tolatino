@@ -8,7 +8,7 @@ import { __ds_scope } from "../scope.js";
 
 const PH = 'repeating-linear-gradient(135deg,var(--tl-ds-e7e5e0) 0 8px,var(--tl-desk) 8px 16px)';
 /* Patrón 2i (Menú 13a). Fila de plato: texto a la izquierda, foto 92 a la derecha con botón + (o la cantidad en el pedido).
-   card = versión desktop (borde, radio 17, foto 96). off = no disponible hoy (atenuada, sin botón). */
+   card = versión desktop (borde, radio 17, foto 96). off = no disponible hoy (atenuada, sin botón); con abre, tocarla abre igual el plato (dice por qué no se puede pedir). */
 function MenuItemRow({
   name,
   desc,
@@ -19,6 +19,7 @@ function MenuItemRow({
   qty = 0,
   forms,
   off,
+  abre,
   selected,
   card,
   open,
@@ -33,8 +34,8 @@ function MenuItemRow({
   const size = card ? 96 : 92,
     ring = selected && !off ? '0 0 0 2.5px var(--tl-ink)' : 'none';
   return /*#__PURE__*/React.createElement("div", {
-    onClick: off ? undefined : onOpen,
-    ...__ds_scope.__btn(off ? undefined : onOpen, undefined, undefined, true),
+    onClick: off && !abre ? undefined : onOpen,
+    ...__ds_scope.__btn(off && !abre ? undefined : onOpen, undefined, undefined, true),
     onMouseEnter: onEnter,
     onMouseLeave: onLeave,
     style: {
@@ -46,7 +47,7 @@ function MenuItemRow({
       borderBottom: card ? '1px solid rgba(11,14,18,.08)' : '1px solid rgba(11,14,18,.07)',
       boxShadow: card ? ring : 'none',
       color: off ? 'rgba(11,14,18,.6)' : undefined,
-      cursor: off ? 'default' : 'pointer',
+      cursor: off && !abre ? 'default' : 'pointer',
       background: 'var(--tl-white)'
     }
   }, /*#__PURE__*/React.createElement("div", {
@@ -59,7 +60,7 @@ function MenuItemRow({
       font: (card ? '700 14.5px/1.3' : '700 15px/1.3') + ' Manrope,sans-serif'
     }
   }, /*#__PURE__*/React.createElement("span", {
-    ...__ds_scope.__btn(off ? undefined : onOpen),
+    ...__ds_scope.__btn(off && !abre ? undefined : onOpen),
     'data-toque': 'nombre',
     style: {
       display: 'block',

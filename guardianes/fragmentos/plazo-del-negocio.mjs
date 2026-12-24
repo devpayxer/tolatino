@@ -26,9 +26,11 @@ const POR_RELOJ = {
   "visitas-inm.ts › seguirVisitas": [1, CLIENTE],               // tras una pausa del equipo, la otra hora que propuso el negocio; lo que contesta el negocio va por plazo_negocio
   "mercado.ts › noHay": [1, CLIENTE],                           // el sustituto de un producto
   "apartados.ts › apartarPieza": [1, "apartado para recoger: la primera hora que se ofrece es una después de abrir"],
+  "alergia-pedido.ts › proponerAjuste": [1, CLIENTE],           // C-6: el cambio que propone la cocina por una alergia
+  "mayoreo.ts › proponerMenos": [1, CLIENTE],                   // P-3: «tengo menos cajas»
+  "reservas.ts › rsvProponer": [1, CLIENTE],                    // C-11a: otra hora para una mesa ya confirmada; la mesa sigue en pie
   "ayuda.ts › reponerEn": [1, "la reposición nace confirmada: su plazo es nulo"],
   // Por arreglar: cada una sale de aquí cuando pasa a plazo_negocio.
-  "reservas.ts › rsvEnviar": [3, SEGUNDA],
   "noche-reservas.ts › reservarNoche": [1, SEGUNDA],
   "fiestas-reservas.ts › pedirFecha": [1, SEGUNDA],
   "inscripciones.ts › inscribirme": [1, SEGUNDA],
@@ -39,7 +41,6 @@ const POR_RELOJ = {
   "solicitudes.ts › pedirPqAuto": [1, SEGUNDA],
   "solicitudes.ts › pedirPzTx": [1, SEGUNDA],
   "solicitudes.ts › solicitudCliente": [2, `${SEGUNDA} (una: enviarla otra vez; la otra es una urgencia y se queda)`],
-  "evento-privado.ts › pedirEvp": [1, SEGUNDA],
   "mercado.ts › crearPedidoMercado": [1, PRODUCTOS],
 };
 // Reciben el plazo ya calculado: en la misma función se ve de dónde sale.
@@ -82,7 +83,7 @@ export function plazoDelNegocioCuentaAbierto({ existsSync, falla, sinComent, arc
   const PE = `${L}pedir.ts`, pe = existsSync(PE) ? sinComent(PE) : "", PS = `${L}pedidos.ts`, ps = existsSync(PS) ? sinComent(PS) : "", AC = `${N}acciones-pedido.ts`, ac = existsSync(AC) ? sinComent(AC) : "";
   if (!/export const PEDIDO_MIN = \d+;/.test(p) || !/plazo_negocio\(\$3, now\(\), \$\{PEDIDO_MIN\},/.test(pe) || !/plazo_negocio\(\$1, now\(\), \$\{PEDIDO_MIN\},/.test(p) || !/est\.now\) \+ PEDIDO_MIN \+ 1;/.test(pe) || !/"biz_req", \{[^\n]*min: PEDIDO_MIN, \.\.\.\(await venceDeAviso\(r\.numero\)\)/.test(ac) || /plazo_negocio\([^)]*now\(\), \d/.test(pe)) falla(G, PE, 0, "los minutos para contestar un pedido salen de PEDIDO_MIN (lib/plazo-negocio.ts), sin escribir el número aparte");
   if (!/if \(x\.programado == null\) return Math\.max\(minimo, est\.now \+ est\.readyMin \+ x\.extra\);\s+return Math\.min\(x\.programado, Math\.max\(minimo, x\.programado - /.test(pe)) falla(G, PE, 0, "topeResponder: el plazo de un pedido programado nunca pasa de la hora prometida");
-  if (!/for \(const \{ id, num, enc \} of vencidos\) await \(enc \? \(await import\("\.\/encargos-ciclo"\)\)\.avisarEncargoVencido\(id\) : \(await import\("\.\/avisos"\)\)\.avisarPedido\(num, "ord_exp"\)\);/.test(ps)) falla(G, PS, 0, "al vencer un pedido, la persona siempre recibe su aviso (ord_exp o el del encargo), también en efectivo");
+  if (!/for \(const \{ id, num, enc, aj \} of vencidos\) if \(!aj\) await \(enc \? \(await import\("\.\/encargos-ciclo"\)\)\.avisarEncargoVencido\(id\) : \(await import\("\.\/avisos"\)\)\.avisarPedido\(num, "ord_exp"\)\);/.test(ps)) falla(G, PS, 0, "al vencer un pedido, la persona siempre recibe su aviso (ord_exp o el del encargo), también en efectivo");
   // (2)
   for (const f of archivos.filter((x) => /^packages\/db\/migrations\/\d{4}_.*\.sql$/.test(x) && existsSync(x))) {
     const q = readFileSync(f, "utf8").replace(/--[^\n]*/g, "");

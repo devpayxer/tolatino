@@ -3,16 +3,16 @@ import { avisarMesa } from "@/lib/avisos";
 import { mismoOrigen } from "@/lib/cuenta";
 import type { PoolClient } from "pg";
 import { tx } from "@/lib/db";
-import { accesoPanel, type Acceso } from "@/lib/panel";
-import { rsvCambio, rsvPaso, type PasoMesa } from "@/lib/reservas";
+import { accesoPanel, puedeParte, type Acceso } from "@/lib/panel";
+import { MOTIVOS_CX_MESA, rsvCambio, rsvPaso, rsvProponer, type MotivoCxMesa, type PasoMesa } from "@/lib/reservas";
 import type { Res } from "./acciones";
 
 /* Reservaciones desde el panel (Panel v2 · Hoy, Clientes y Lo que vendes › Reservaciones). Responder y marcar llegadas
    pide «Hoy y pedidos» (ord); los ajustes, «Lo que vendes» (cat). Todo queda en la auditoría. */
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
-const PASOS = new Set<PasoMesa>(["confirmar", "otra", "nohay", "llegaron", "nollegaron", "sefueron"]);
-const PASO_L: Record<PasoMesa, string> = { confirmar: "Confirmada", otra: "Otra hora propuesta", nohay: "Sin mesa", llegaron: "Llegaron", nollegaron: "No llegaron", sefueron: "Se fueron" };
+const PASOS = new Set<PasoMesa>(["confirmar", "otra", "nohay", "llegaron", "nollegaron", "sefueron", "cancelar", "sivinieron"]);
+const PASO_L: Record<PasoMesa, string> = { confirmar: "Confirmada", otra: "Otra hora propuesta", nohay: "Sin mesa", llegaron: "Llegaron", nollegaron: "No llegaron", sefueron: "Se fueron", cancelar: "La canceló el restaurante", sivinieron: "Corregido: sí vinieron" };
 
 async function entrar(id: unknown, parte: string): Promise<Acceso | null> {
   if (!(await mismoOrigen())) return null;
@@ -35,14 +35,35 @@ export async function mesaCambio(id: string, numero: string, que: "aceptar" | "r
   await avisarMesa(String(numero), que === "aceptar" ? "rsv_chg_ok" : "rsv_chg_no");
   return { ok: true };
 }
-export async function mesaPaso(id: string, numero: string, paso: PasoMesa): Promise<Res> {
+/* C-11a · Otra hora para una mesa ya confirmada: la mesa sigue en pie hasta que el cliente contesta. */
+export async function mesaProponer(id: string, numero: string, h: number): Promise<Res> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  const r = await rsvProponer(a.negocio.id, String(numero ?? ""), Number(h), a.yo.id, (c) => auditar(c, a, "reserva.proponer", { reservacion: numero }, { reservacion: numero, minutos: Number(h) }));
+  if (!r.ok) return { ok: false, mensaje: r.msg };
+  await avisarMesa(String(numero), "rsv_prop");
+  return { ok: true };
+}
+export async function mesaPaso(id: string, numero: string, paso: PasoMesa, motivo?: string): Promise<Res> {
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
   if (!PASOS.has(paso)) return no("Esa acción no existe.", "That action does not exist.");
-  const r = await rsvPaso(a.negocio.id, String(numero ?? ""), paso, a.yo.id, (c) => auditar(c, a, `reserva.${paso}`, { reservacion: numero }, { reservacion: numero, paso: PASO_L[paso] }));
+  const r = await rsvPaso(a.negocio.id, String(numero ?? ""), paso, a.yo.id, async (c) => {
+    await auditar(c, a, `reserva.${paso}`, { reservacion: numero }, { reservacion: numero, paso: PASO_L[paso], ...(paso === "cancelar" ? { motivo } : {}) });
+    // C-11a · «Ese día cerramos»: el día queda cerrado para reservar en la misma transacción (si no, la página lo seguiría ofreciendo). Los cierres son de «Lo que vendes».
+    if (paso === "cancelar" && motivo === "cierre" && puedeParte(a.partes, "cat")) {
+      const z = await c.query<{ dia: string }>(
+        `insert into reservation_blocks (business_id, day, period, area, created_by)
+         select o.business_id, (o.scheduled_at at time zone ci.timezone)::date, 'all', 'all', $3 from operations o join cities ci on ci.id = o.city_id where o.business_id = $1 and o.number = $2 and o.kind = 'table'
+            and not exists (select 1 from reservation_blocks b where b.business_id = o.business_id and b.day = (o.scheduled_at at time zone ci.timezone)::date and b.period = 'all' and b.area = 'all' and b.removed_at is null) returning day::text as dia`,
+        [a.negocio.id, numero, a.yo.id]);
+      if (z.rows[0]) await auditar(c, a, "reservas.cerrar_dia", null, { dia: z.rows[0].dia, turno: "Todo el día", area: "Todas" });
+    }
+  }, motivo);
   if (!r.ok) return { ok: false, mensaje: r.msg };
-  const AV = { confirmar: "rsv_ok", otra: "rsv_alt", nohay: "rsv_no" } as const;
+  const AV = { confirmar: "rsv_ok", otra: "rsv_alt", nohay: "rsv_no", nollegaron: "rsv_noshow", sivinieron: "rsv_noshow_fix" } as const;
   if (paso in AV) await avisarMesa(String(numero), AV[paso as keyof typeof AV]);
+  if (paso === "cancelar") await avisarMesa(String(numero), "rsv_biz_cx", undefined, MOTIVOS_CX_MESA[motivo as MotivoCxMesa]);
   if (paso === "confirmar") await (await import("@/lib/correo/recibos")).reciboMesa(String(numero)); // 2q: confirmación por correo
   return { ok: true };
 }

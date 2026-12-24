@@ -79,7 +79,7 @@ const st = (n) => sql(`select status||'|'||coalesce(stage,'-') from operations w
   // 3 · El negocio rechaza
   const n3 = await pedir([FLAN]);
   await d.goto(B + P + '/hoy'); const f3 = d.locator('div', { has: d.getByText(`Pedido #${n3} · Recoger`, { exact: true }) }).filter({ has: d.getByText('Rechazar', { exact: true }) }).last();
-  await f3.getByText('Rechazar', { exact: true }).click(); await d.getByText('Se acabó algo', { exact: true }).filter({ visible: true }).first().click(); await d.getByText('Sí, rechazar', { exact: true }).filter({ visible: true }).first().click(); await d.getByText('Marisol ya ve que no se pudo.').waitFor();
+  await f3.getByText('Rechazar', { exact: true }).click(); await d.getByText('Cierre imprevisto', { exact: true }).click(); await d.getByText('Sí, rechazar', { exact: true }).click(); await d.getByText('Marisol ya ve que no se pudo.').waitFor();
   ok(st(n3) === 'declined|sent', 'rechazado'); ok(flan0() === antes, 'inventario devuelto al rechazar');
   await m.goto(B + '/pedido/' + n3); await m.getByText('No pudieron tomar tu pedido').waitFor(); ok(true, 'cliente: «No pudieron tomar tu pedido»');
 

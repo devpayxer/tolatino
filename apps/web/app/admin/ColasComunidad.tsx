@@ -9,7 +9,7 @@ import { APELABLE, MOTIVO_REP, REP } from "@/lib/moderacion-comun";
 import { SANCIONES, type Sancion } from "@/lib/sanciones";
 import { decidirApel, decidirFotoCom, decidirRepCom, decidirRepUsr } from "./acciones-confianza";
 import type { Confirmar } from "./Colas";
-import type { ResAdm } from "./acciones-colas";
+import { decidirRetencion, retenerPorMenores, type ResAdm } from "./acciones-colas";
 
 /* 9f-4 · E2(español, English) según el idioma de la persona del equipo (Colas lo pasa con useE2()); sin él, español. */
 type EF = (es: string, en: string) => string;
@@ -41,7 +41,16 @@ const MOTIVO_REP_EN: Record<string, string> = Object.fromEntries(REP.map(([k, l]
 const sanciones = (admin: boolean, ninguna: boolean, E2: EF = ES) => { const en = esEn(E2); return [...(ninguna ? [{ k: "ninguna", l: E2("Sin sanción", "No sanction") }] : []),
   ...(["adv", "mute7", "nopub", "susp14", ...(admin ? ["ban"] : [])] as Sancion[]).map((k) => ({ k, l: en ? `${SANCIONES[k].en} · ${SANCIONES[k].com.en}` : `${SANCIONES[k].es} · ${SANCIONES[k].com.es}` }))]; };
 
+/* Seguridad · S-47 · «Retener por protección de menores», para quien ya decide ese caso; confirma con motivo. */
+export const retenerAcc = (id: string, x: { setConf: (c: Confirmar) => void; E2?: EF }): Acc => {
+  const E2 = x.E2 ?? ES;
+  return { l: E2("Retener por protección de menores", "Hold for child protection"), v: "danger", icon: "shield", onClick: () => x.setConf({ titulo: E2("Retener por protección de menores", "Hold for child protection"),
+    sub: E2("La foto se quita de todas partes, se conserva aparte y pasa a un Admin. Tú ya no la verás. Quien la subió recibe el aviso de cualquier foto rechazada.", "The photo is removed everywhere, kept separately and handed to an Admin. You will no longer see it. The uploader gets the same notice as for any rejected photo."),
+    peligro: true, cta: E2("Retener", "Hold"), plantillas: [E2("Protección de menores", "Child protection")], nota: "interna", hacer: (m) => retenerPorMenores(id, m) }) };
+};
+
 export function tituloComunidad(k: Caso, E2: EF = ES): string | null {
+  if (k.queue === "medios" && "legal" in k) return E2("Protección de menores", "Child protection");
   if (k.queue === "rep" && "com" in k && k.com) return k.com.kind === "com_post" ? E2(`Publicación de ${k.com.quien}`, `Post by ${k.com.quien}`) : E2(`Comentario de ${k.com.quien}`, `Comment by ${k.com.quien}`);
   if (k.queue === "repUsr" && "persona" in k) return E2(`Vecino reportado · ${k.persona?.quien ?? ""}`, `Reported neighbor · ${k.persona?.quien ?? ""}`);
   if (k.queue === "apel" && "apel" in k) return k.apel ? E2(`Apelación ${k.apel.numero} · ${APELABLE[k.apel.k].es}`, `Appeal ${k.apel.numero} · ${APELABLE[k.apel.k].en}`) : E2("Apelación", "Appeal");
@@ -108,7 +117,31 @@ export function cuerpoComunidad(k: Caso, x: Ctx): { bloques: Bloque[]; acts: Acc
     return { bloques: B, acts: a.mia || a.suya ? [] : [
       ...(a.contenido.href ? [{ l: E2("Ver dónde estaba", "See where it was"), icon: "search", onClick: () => x.abrir(a.contenido.href!) }] : []),
       { l: E2("Levantar", "Lift"), v: "action", icon: "check", onClick: () => x.setConf({ titulo: E2("¿Por qué se levanta?", "Why is it lifted?"), sub: a.k === "sanction" ? E2("La sanción termina y la cuenta vuelve a la normalidad. La persona recibe el motivo.", "The sanction ends and the account goes back to normal. The person gets the reason.") : E2("El contenido vuelve a verse y los casos abiertos se cierran. La persona recibe el motivo.", "The content is shown again and open cases are closed. The person gets the reason."), cta: E2("Levantar", "Lift"), plantillas: P.levantar, nota: "persona", hacer: (m) => decidirApel(k.id, "lifted", m) }) },
+      ...(a.k === "media" ? [retenerAcc(k.id, x)] : []),
       { l: E2("Mantener", "Uphold"), v: "danger", icon: "close", onClick: () => x.setConf({ titulo: E2("¿Por qué se mantiene?", "Why is it upheld?"), sub: E2("Esta revisión es final. La persona recibe el motivo.", "This review is final. The person gets the reason."), peligro: true, cta: E2("Mantener", "Uphold"), plantillas: P.mantener, nota: "persona", hacer: (m) => decidirApel(k.id, "upheld", m) }) },
+    ] };
+  }
+  // S-47 · Lo retenido por protección de menores (solo un Admin): sin miniatura; verla es un paso aparte.
+  if (k.queue === "medios" && "legal" in k) {
+    const l = k.legal;
+    if (!l) return { bloques: [{ type: "empty", icon: "lock", t: E2("Ese caso no está", "That case is not here"), s: E2("Solo lo ve un Admin.", "Only an Admin can see it.") }], acts: [] };
+    B.push({ type: "kv", cols: 2, items: [
+      { k: E2("ESTADO", "STATUS"), v: l.estado === "sin_confirmar" ? E2("Sin confirmar", "Unconfirmed") : l.estado === "confirmada" ? E2("Confirmada", "Confirmed") : E2("Levantada", "Lifted") },
+      { k: E2("LA RETUVO", "HELD BY"), v: l.origen === "modelo" ? E2("El modelo", "The model") : E2("Una persona del equipo", "A team member") },
+      { k: E2("DESDE", "SINCE"), v: `${fecha(l.puesta, en)} · ${hace(l.puesta, x.ahora, E2)}` }, { k: E2("CUENTAS QUE LA SUBIERON", "ACCOUNTS THAT UPLOADED IT"), v: String(l.cuentas) },
+      { k: E2("COPIA APARTE", "SEPARATE COPY"), v: l.sinArchivo ? E2("Sin archivo", "No file") : l.copiada ? E2("Guardada", "Saved") : E2("Pendiente", "Pending"), fg: l.copiada ? undefined : "var(--tl-danger)" },
+      { k: E2("DATOS DE LA CUENTA", "ACCOUNT DATA"), v: l.datos ? E2("Guardados, cifrados", "Saved, encrypted") : l.estado === "levantada" ? E2("Borrados", "Deleted") : E2("Pendientes", "Pending") }] });
+    if (l.subio) { const subio = l.subio; B.push({ type: "rows", items: [{ icon: "users", t: l.quien ?? E2("Cuenta borrada", "Deleted account"), s: E2("Quien la subió · ver su 360°", "Uploader · see their 360°"), chev: true, onClick: () => x.usuario(subio) }] }); }
+    if (l.nota) B.push({ type: "kv", cols: 1, items: [{ k: E2("POR QUÉ LA RETUVO", "WHY IT WAS HELD"), v: l.nota }] });
+    for (const a of l.apelaciones) B.push({ type: "kv", cols: 1, items: [{ k: `${E2("APELACIÓN", "APPEAL")} ${a.numero}`, v: a.texto }] });
+    B.push({ type: "note", tone: "warn", icon: "lock", t: E2("Nadie más la ve. Ábrela solo si hace falta para decidir: cada vez queda en la auditoría.", "No one else can see it. Open it only if you need to in order to decide: every view is logged.") });
+    if (l.estado === "levantada" || k.status !== "open" || k.suyoP) return { bloques: B, acts: [] };
+    return { bloques: B, acts: [
+      ...(l.copiada ? [{ l: E2("Abrir la foto", "Open the photo"), icon: "lock", onClick: () => x.setConf({ titulo: E2("¿Abrir la foto retenida?", "Open the held photo?"), sub: E2("Queda en la auditoría con tu nombre.", "It is logged with your name."), cta: E2("Abrir", "Open"), plantillas: [E2("Para decidir el caso", "To decide the case")], nota: "interna",
+        hacer: async () => { x.abrir(`/api/medios/legal/${l.id}`); return { ok: true as const }; } }) }] : []),
+      { l: E2("Confirmar", "Confirm"), v: "danger", icon: "shield", onClick: () => x.setConf({ titulo: E2("Confirmar la retención", "Confirm the hold"), sub: E2("Se conserva aparte, sin plazo, y no vuelve a publicarse. No se puede deshacer desde aquí.", "It is kept separately with no end date and is never published again. It can’t be undone from here."), peligro: true, cta: E2("Confirmar", "Confirm"), plantillas: [E2("Protección de menores", "Child protection")], nota: "interna", hacer: (m) => decidirRetencion(k.id, "confirmar", m) }) },
+      { l: E2("Levantar", "Lift"), icon: "check", onClick: () => x.setConf({ titulo: E2("¿Por qué se levanta?", "Why is it lifted?"), sub: E2("Solo si fue un error. Se borran su copia y los datos guardados.", "Only if it was a mistake. Its copy and the saved data are deleted."), cta: E2("Levantar", "Lift"), plantillas: [E2("Fue un error del modelo", "The model made a mistake"), E2("Se retuvo por error", "It was held by mistake")],
+        elegir: { label: E2("LA FOTO", "THE PHOTO"), items: [{ k: "bien", l: E2("Está bien: puede publicarse", "It’s fine: it can be published") }, { k: "regla", l: E2("Rompe otra regla: sigue quitada", "It breaks another rule: it stays removed") }] }, nota: "interna", hacer: (m, e) => decidirRetencion(k.id, "levantar", m, e ?? null) }) },
     ] };
   }
   // 9t · La foto de un mensaje (privada): la ves porque este caso está abierto (queda en la auditoría). La otra parte no la ve hasta decidir.
@@ -122,6 +155,7 @@ export function cuerpoComunidad(k: Caso, x: Ctx): { bloques: Bloque[]; acts: Acc
     B.push({ type: "note", tone: "info", t: E2("El modelo propio (NudeNet) solo mide desnudez. Violencia, texto promocional y fotos de otras personas los decides tú.", "Our own model (NudeNet) only checks for nudity. You decide on violence, promotional text and photos of other people.") });
     return { bloques: B, acts: [
       { l: E2("Está bien", "It's fine"), v: "action", icon: "check", onClick: () => x.run(() => decidirFotoCom(k.id, "mantener", ""), x.fuera) },
+      retenerAcc(k.id, x),
       { l: E2("Quitar foto", "Remove photo"), v: "danger", icon: "trash", onClick: () => x.setConf({ titulo: E2("¿Por qué se quita?", "Why is it removed?"), sub: E2("Quien la mandó recibe el motivo. En la conversación sale «Foto quitada por To’Latino».", "The sender gets the reason. The conversation shows “Photo removed by To’Latino”."), peligro: true, plantillas: P.foto, nota: "persona", hacer: (m) => decidirFotoCom(k.id, "quitar", m) }) },
     ] };
   }
@@ -136,6 +170,7 @@ export function cuerpoComunidad(k: Caso, x: Ctx): { bloques: Bloque[]; acts: Acc
     B.push({ type: "note", tone: "info", t: E2("El modelo propio (NudeNet) solo mide desnudez. Violencia, texto promocional y fotos de otras personas los decides tú.", "Our own model (NudeNet) only checks for nudity. You decide on violence, promotional text and photos of other people.") });
     return { bloques: B, acts: [
       { l: E2("Está bien", "It's fine"), v: "action", icon: "check", onClick: () => x.run(() => decidirFotoCom(k.id, "mantener", ""), x.fuera) },
+      retenerAcc(k.id, x),
       { l: E2("Quitar foto", "Remove photo"), v: "danger", icon: "trash", onClick: () => x.setConf({ titulo: E2("¿Por qué se quita?", "Why is it removed?"), sub: E2("Quien la mandó recibe el motivo. En la conversación sale «Foto quitada por To’Latino».", "The sender gets the reason. The conversation shows “Photo removed by To’Latino”."), peligro: true, plantillas: P.foto, nota: "persona", hacer: (m) => decidirFotoCom(k.id, "quitar", m) }) },
     ] };
   }
@@ -148,6 +183,7 @@ export function cuerpoComunidad(k: Caso, x: Ctx): { bloques: Bloque[]; acts: Acc
     return { bloques: B, acts: [
       ...(f.post ? [{ l: E2("Ver la publicación", "See the post"), icon: "search", onClick: () => x.abrir(`/comunidad/p/${f.post}`) }] : []),
       { l: E2("Está bien", "It's fine"), v: "action", icon: "check", onClick: () => x.run(() => decidirFotoCom(k.id, "mantener", ""), x.fuera) },
+      retenerAcc(k.id, x),
       { l: E2("Quitar foto", "Remove photo"), v: "danger", icon: "trash", onClick: () => x.setConf({ titulo: E2("¿Por qué se quita?", "Why is it removed?"), sub: E2(`Su autor recibe el motivo y puede apelar ${x.apelarDias} días.`, `The author gets the reason and can appeal for ${x.apelarDias} days.`), peligro: true, plantillas: P.foto, nota: "persona", hacer: (m) => decidirFotoCom(k.id, "quitar", m) }) },
     ] };
   }

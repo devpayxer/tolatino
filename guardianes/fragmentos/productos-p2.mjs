@@ -97,7 +97,7 @@ export function encargoConFecha({ readFileSync, existsSync, falla, sinComent, ul
   if (!/e\.prep_from <= now\(\)/.test(pr) || !/o\.stage = 'accepted'/.test(pr) || !/for update of o skip locked/.test(pr)) no(CI, "prepararEncargos: a la cocina cuando empieza su preparación, una sola vez");
   if (/leerPersonalizado|operation_line_encargo|\btexto\b|media_id/.test(ci) || /\{(texto|foto|campo|mensaje|nota)\}/.test(readFileSync(M4, "utf8"))) no(CI, "los avisos de un encargo no llevan el texto ni la foto");
   if (!/\(await import\("\.\/encargos-ciclo"\)\)\.barrerEncargos\(\)/.test(sinComent(B))) no(B, "el barrido lleva los encargos a su día y termina los cobros pendientes");
-  if (!/if \(o\.encargo && y\.st === "held"\) return \(await import\("\.\/encargos"\)\)\.devolverEncargo\(o\.id, q\.id\)/.test(sinComent(CN))) no(CN, "el negocio cancela un encargo con el cobro pendiente: si resultó cobrado, se devuelve");
+  if (!/if \(o\.encargo && y\.st === "held"\) return \(await import\("\.\/encargos"\)\)\.devolverEncargo\(o\.id, idDe\(q\)\)/.test(sinComent(CN))) no(CN, "el negocio cancela un encargo con el cobro pendiente: si resultó cobrado, se devuelve");
   if (!/if \(p\.vivo && cents >= p\.queda\) return no\(/.test(sinComent(AP))) no(AP, "pedidoDevolver: devolver todo un encargo vivo es cancelarlo");
   if (!/accesoPanel\(id, "cat"\)/.test(sinComent(AE)) || !/if \(C\.length > CAMPOS_MAX\) return no\(/.test(sinComent(AE)) || !/entero\(p\.lead, L\.a, L\.z\)/.test(sinComent(AE))) no(AE, "la regla de un producto la guarda quien lleva «Lo que vendes», con los topes de Configuración y hasta 2 datos");
 

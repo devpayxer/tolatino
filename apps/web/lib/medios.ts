@@ -21,6 +21,7 @@ const hmac = (k: Buffer | string, s: string) => createHmac("sha256", k).update(s
 
 /* PUT de un objeto (path-style: <url>/<bucket>/<clave>). */
 export async function guardarObjeto(clave: string, cuerpo: Buffer, tipo: string) {
+  if (esCopiaAparte(clave)) throw new Error("almacenamiento: lo conservado aparte no se escribe por aquí");
   return pedir("PUT", clave, cuerpo, tipo);
 }
 /* GET de un objeto privado (documentos de reclamo): solo el servidor, con permiso revisado por quien llama. */
@@ -28,9 +29,22 @@ export async function leerObjeto(clave: string): Promise<Buffer> {
   return (await pedir("GET", clave)) as Buffer;
 }
 /* DELETE de un objeto: el borrado de fotos privadas que vencen (ayuda de Salud y Pro, 90 días después de cerrarse). */
-export async function borrarObjeto(clave: string) {
+export async function borrarObjeto(clave: string): Promise<"borrado" | "retenida"> {
+  // Seguridad · S-47 · Lo que se conserva aparte no sale por aquí, lo pida quien lo pida: se decide por el nombre, sin consultar nada ni lanzar.
+  if (esCopiaAparte(clave)) { console.error("[almacen] un objeto conservado no se borró"); return "retenida"; }
   await pedir("DELETE", clave);
+  return "borrado";
 }
+/* Seguridad · S-47 · La copia aparte de lo retenido por protección de menores: su prefijo, su llave, quien la escribe y quien la saca. Solo lib/retencion-legal.ts
+   llama a guardarCopiaAparte (una vez por retención) y a borrarCopiaAparte (la levantó un Admin). Guardián retenidoSeConserva. */
+export const COPIA_APARTE = "privado/legal/";
+export const esCopiaAparte = (clave: string) => clave.replace(/\/{2,}/g, "/").replace(/^\//, "").toLowerCase().startsWith(COPIA_APARTE);
+export const copiaAparte = (id: string) => {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) throw new Error("almacenamiento: esa copia no tiene su forma");
+  return `${COPIA_APARTE}${id}.jpg`;
+};
+export async function guardarCopiaAparte(id: string, cuerpo: Buffer) { await pedir("PUT", copiaAparte(id), cuerpo, "image/jpeg"); }
+export async function borrarCopiaAparte(id: string) { await pedir("DELETE", copiaAparte(id)); }
 /* HEAD de un objeto: ¿sigue ahí? (Fotos a la medida: después de guardar las variantes se confirma que la maestra no se borró mientras tanto
    —la purga de una cuenta—; si se borró, las variantes recién guardadas también salen). 404 → false; otro error, se lanza. */
 export async function existeObjeto(clave: string): Promise<boolean> {

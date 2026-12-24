@@ -15,7 +15,7 @@ import { estadoNombre } from "@/lib/estados";
 import { LIC_MOTIVO } from "@/lib/licencias-comun";
 import { COLAS, ORDEN_COLAS, textoCola, type Cola } from "@/lib/colas";
 import { motivoAyuda, quiereAyuda } from "@/lib/ayuda-motivos";
-import { cuerpoComunidad, tituloComunidad } from "./ColasComunidad";
+import { cuerpoComunidad, tituloComunidad, retenerAcc } from "./ColasComunidad";
 import { cuerpoEventos, tituloEventos } from "./ColasEventos";
 import { cuerpoDrive, tituloDrive } from "./ColasDrive";
 import { cuerpoAlcohol, tituloAlcohol } from "./ColasAlcohol";
@@ -77,7 +77,7 @@ const MOTIVO_RESENA_L = (E2: EF): Record<string, string> => ({
 /* A quién le llega lo que se escribe en la nota (lo prueba el servidor, no el nombre de la acción): "persona" = se le manda a la persona o al negocio (aviso) o lo ve
    en su pantalla; "interna" = solo queda en la auditoría o en una nota del equipo; "banco" = se envía al banco en una disputa. Cada Confirmar lo dice (guardián notaDiceAQuien). */
 export type NotaPara = "persona" | "interna" | "banco";
-export type Confirmar = { titulo: string; nota: NotaPara; sub?: string; plantillas?: string[]; peligro?: boolean; cta?: string; ini?: string; elegir?: { label: string; items: { k: string; l: string }[]; ini?: string; multi?: boolean /* varias casillas: `elegido` llega como «h,n» (vacío = ninguna, válido) */ }; textoSi?: string /* A-1 · el texto solo hace falta con esta elección («Otro motivo»); con las demás puede quedar vacío */; valor?: { fecha?: boolean /* CA-7a · MM/DD/AAAA: pone las barras y abre el teclado de números */; k: string; ini: string; area?: boolean; max: number }; hacer: (motivo: string, elegido: string | null, valor: string) => Promise<ResAdm> };
+export type Confirmar = { titulo: string; nota: NotaPara; sub?: string; plantillas?: string[]; peligro?: boolean; cta?: string; ini?: string; elegir?: { label: string; items: { k: string; l: string }[]; ini?: string; multi?: boolean /* varias casillas: `elegido` llega como «h,n» (vacío = ninguna, válido) */ }; textoSi?: string /* A-1 · el texto solo hace falta con esta elección («Otro motivo»); con las demás puede quedar vacío */; valor?: { fecha?: boolean /* CA-7a · MM/DD/AAAA: pone las barras y abre el teclado de números */; k: string; ini: string; area?: boolean; max: number; ph?: string; im?: "decimal" }; valor2?: { k: string; ini: string; max: number; ph?: string } /* un segundo dato corto (la referencia de un crédito) */; hacer: (motivo: string, elegido: string | null, valor: string, valor2: string) => Promise<ResAdm> };
 
 /* Confirmación con motivo (patrón 2ao): ReasonConfirm, con elección y, si hace falta, el campo del valor nuevo. */
 /* Una sola cabecera por vista (guardián unaCabeceraPorVista): la hoja trae la suya y, si actúa sobre algo (un negocio, una persona, un pedido…), `objeto` lo nombra
@@ -85,19 +85,20 @@ export type Confirmar = { titulo: string; nota: NotaPara; sub?: string; plantill
 export function ConfirmarMotivo({ c, onBack, onDone, desk, objeto }: { c: Confirmar; onBack: () => void; onDone: (r: ResAdm) => void; desk: boolean; objeto?: string }) {
   const { E2 } = useE2();
   // C-002 · `elegir.ini`: una elección que ya viene marcada (p. ej. «Devolver lo que no se usó», encendido de entrada); se puede cambiar.
-  const [motivo, setMotivo] = useState(c.ini ?? ""), [elegido, setElegido] = useState<string | null>(c.elegir?.ini ?? null), [valor, setValor] = useState(c.valor?.ini ?? "");
+  const [motivo, setMotivo] = useState(c.ini ?? ""), [elegido, setElegido] = useState<string | null>(c.elegir?.ini ?? null), [valor, setValor] = useState(c.valor?.ini ?? ""), [valor2, setValor2] = useState(c.valor2?.ini ?? "");
   const [pend, start] = useTransition(), [err, setErr] = useState<string | null>(null);
-  const falta = (!motivo.trim() && (!c.textoSi || elegido === c.textoSi)) || (!!c.elegir && !c.elegir.multi && !elegido) || (!!c.valor && !valor.trim() && c.valor.k !== "QUIÉNES SOMOS");
+  const falta = (!motivo.trim() && (!c.textoSi || elegido === c.textoSi)) || (!!c.elegir && !c.elegir.multi && !elegido) || (!!c.valor && !valor.trim() && c.valor.k !== "QUIÉNES SOMOS") || (!!c.valor2 && !valor2.trim());
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      {c.valor ? <PanelBloques bloques={[{ type: "field", k: c.valor.k, val: valor, onChange: (v: string) => setValor(c.valor!.fecha ? fechaTecleada(v) : v), ...(c.valor.fecha ? { im: "numeric", ph: E2("MM/DD/AAAA", "MM/DD/YYYY") } : {}), area: c.valor.area, rows: 4, max: c.valor.max, count: `${valor.length}/${c.valor.max}` }]} /> : null}
+      {c.valor ? <PanelBloques bloques={[{ type: "field", k: c.valor.k, val: valor, onChange: (v: string) => setValor(c.valor!.fecha ? fechaTecleada(v) : v), ...(c.valor.fecha ? { im: "numeric", ph: E2("MM/DD/AAAA", "MM/DD/YYYY") } : {}), ...(c.valor.im ? { im: c.valor.im } : {}), ...(c.valor.ph ? { ph: c.valor.ph } : {}), area: c.valor.area, rows: 4, max: c.valor.max, count: c.valor.im ? undefined : `${valor.length}/${c.valor.max}` },
+        ...(c.valor2 ? [{ type: "field" as const, k: c.valor2.k, val: valor2, onChange: (v: string) => setValor2(v), max: c.valor2.max, ph: c.valor2.ph }] : [])]} /> : null}
       <A.ReasonConfirm {...hojaEt(E2)} desk={desk} title={c.titulo} sub={c.sub ?? (c.nota === "persona" ? E2("El motivo lo ve la persona afectada y queda en la auditoría.", "The person affected sees the reason, and it stays in the audit log.") : c.nota === "banco" ? E2("Lo lee el banco junto con la evidencia.", "The bank reads it with the evidence.") : E2("Solo lo ve el equipo.", "Only the team sees it."))}
         placeholder={c.nota === "persona" ? E2("Escríbelo como se lo dirías a la persona.", "Write it the way you would say it to the person.") : c.nota === "banco" ? E2("Escríbelo para el banco, en inglés si puedes.", "Write it for the bank, in English if you can.") : E2("Queda en la auditoría con tu nombre.", "It stays in the audit log under your name.")}
         choices={c.elegir ? [{ label: c.elegir.label, items: c.elegir.items.map((x) => ({ label: x.l, on: c.elegir!.multi ? (elegido ?? "").split(",").includes(x.k) : elegido === x.k, onClick: () => setElegido(c.elegir!.multi ? ((elegido ?? "").split(",").filter(Boolean).includes(x.k) ? (elegido ?? "").split(",").filter((y) => y && y !== x.k) : (elegido ?? "").split(",").filter(Boolean).concat(x.k)).join(",") : x.k) })), empty: E2("No hay a quién elegir.", "No one to choose.") }] : []}
         templates={(c.plantillas ?? []).map((t) => ({ label: t, on: motivo === t, onClick: () => setMotivo(t) }))}
         reason={motivo} onReason={(e: { target: { value: string } } | string) => setMotivo(typeof e === "string" ? e : e.target.value)}
         autoFocus={!c.plantillas?.length} cta={pend ? E2("Guardando…", "Saving…") : c.cta ?? E2("Confirmar", "Confirm")} danger={c.peligro} disabled={falta || pend}
-        onConfirm={() => { if (falta || pend) return; start(async () => { const r = await c.hacer(motivo.trim(), elegido, valor); if (!r.ok) setErr(r.mensaje); else onDone(r); }); }}
+        onConfirm={() => { if (falta || pend) return; start(async () => { const r = await c.hacer(motivo.trim(), elegido, valor, valor2); if (!r.ok) setErr(r.mensaje); else onDone(r); }); }}
         onBack={onBack} eyebrow={objeto ? `${hojaEt(E2).eyebrow} · ${objeto}` : hojaEt(E2).eyebrow} />
       {err ? <A.AdminNote tone="bad">{err}</A.AdminNote> : null}
     </div>
@@ -359,6 +360,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       if (unica) cuerpoB.push({ type: "note", tone: "info", icon: "image", t: E2("Es la única foto visible: para quitarla, pide al dueño que suba otra.", "It's the only visible photo: to remove it, ask the owner to upload another.") });
       acts = [
         { l: E2("Está bien", "It's fine"), v: "action", icon: "check", onClick: () => run(() => decidirMedios(k.id, "mantener", ""), () => ir({ caso: null })) },
+        retenerAcc(k.id, { setConf, E2 }),
         { l: E2("Quitar foto", "Remove photo"), v: "danger", icon: "trash", off: unica, onClick: () => setConf({ titulo: E2("¿Por qué se quita?", "Why is it removed?"), plantillas: P.foto, peligro: true, nota: "persona", hacer: (m) => decidirMedios(k.id, "quitar", m) }) },
       ];
     }
@@ -432,10 +434,10 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
     }
     if (k.queue === "sop" && "ayuda" in k && k.ayuda && k.ayuda.k === "order") {
       // Ayuda con un pedido: qué pasó, qué platos, qué quiere, su nota, la respuesta del negocio y el pedido.
-      const h = k.ayuda, MOT: Record<string, string> = { falta: E2("Falta algo", "Something missing"), equivocado: E2("Llegó algo equivocado", "Wrong item"), frio: E2("Llegó frío o mal preparado", "Arrived cold or poorly made"), danado: E2("Llegó dañado o derramado", "Arrived damaged or spilled"), tarde: E2("Llegó tarde", "Arrived late"), nollego: E2("No le llegó", "Never arrived"), pago: E2("Problema con el pago", "Payment issue"), otro: E2("Otro problema", "Other issue") };
+      const h = k.ayuda, MOT: Record<string, string> = { falta: E2("Falta algo", "Something missing"), equivocado: E2("Llegó algo equivocado", "Wrong item"), frio: E2("Llegó frío o mal preparado", "Arrived cold or poorly made"), danado: E2("Llegó dañado o derramado", "Arrived damaged or spilled"), tarde: E2("Llegó tarde", "Arrived late"), nollego: E2("No le llegó", "Never arrived"), nolisto: E2("No estaba listo", "It was not ready"), pago: E2("Problema con el pago", "Payment issue"), otro: E2("Otro problema", "Other issue") };
       const Q: Record<string, string> = { reponer: E2("Que se lo repongan", "Wants it replaced"), devolver: E2("Que le devuelvan lo de esos platos", "Wants a refund for those items"), avisar: E2("Solo quiere que lo sepan", "Just wants them to know") };
       cuerpoB.push({ type: "kv", cols: 2, items: [{ k: E2("SOLICITUD", "REQUEST"), v: h.number }, { k: E2("PEDIDO", "ORDER"), v: `#${h.num} · $${(h.total / 100).toFixed(2)}` }, { k: E2("CLIENTE", "CUSTOMER"), v: h.quien }, { k: E2("QUÉ PASÓ", "WHAT HAPPENED"), v: MOT[h.reason] ?? h.reason },
-        ...(h.items.length ? [{ k: E2("PLATOS", "ITEMS"), v: h.items.map((x) => `${x.q} × ${x.n}`).join(" · ") }] : []), { k: E2("QUÉ QUIERE", "WHAT THEY WANT"), v: Q[h.wants] ?? h.wants }] });
+        ...(h.items.length ? [{ k: E2("PLATOS", "ITEMS"), v: h.items.map((x) => `${x.q} × ${x.n}`).join(" · ") }] : []), { k: E2("QUÉ QUIERE", "WHAT THEY WANT"), v: h.wants === "devolver" && !h.items.length ? E2("Que le devuelvan el dinero del pedido", "Wants a refund of the order") : Q[h.wants] ?? h.wants }] });
       if (h.body) cuerpoB.push({ type: "note", tone: "ink", icon: "quote", t: E2(`SU NOTA · «${h.body}»`, `THEIR NOTE · “${h.body}”`) });
       if (h.fotos.length) cuerpoB.push({ type: "photos", k: E2("SU FOTO", "THEIR PHOTO"), cols: 4, items: h.fotos.map((u) => ({ bg: `url(${u})`, key: u, onClick: () => window.open(u, "_blank", "noopener") })) }); // P-2b · solo un encargo la trae
       cuerpoB.push(h.reply ? { type: "note", tone: "info", icon: "chat", t: `${E2("RESPUESTA DEL NEGOCIO", "BUSINESS REPLY")} · «${h.reply}»${h.escalated_by === "user" ? E2(" · el cliente pidió que lo revisemos", " · the customer asked us to review it") : ""}` } : { type: "note", tone: "warn", icon: "clock", t: E2(`El negocio no respondió en ${horasTxt(h.plazoH, true)}.`, `The business didn't reply within ${horasTxt(h.plazoH, false)}.`) });
@@ -455,7 +457,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
           plantillas: [E2("Hablamos con el negocio: te reponen lo que faltó sin costo. Lo ves como un pedido nuevo de $0.", "We talked to the business: they'll replace what was missing at no cost. You'll see it as a new $0 order."), E2("Lo sentimos. Te reponemos tu pedido sin costo: ya lo están preparando.", "We're sorry. We're replacing your order at no cost: they're already preparing it.")], nota: "persona", hacer: (m) => reponerSop(k.id, m) }) }] : []),
         ...("puedeDinero" in k && k.puedeDinero && h.pago > 0 ? [{ l: E2("Resolver y devolver", "Resolve and refund"), v: "secondary", icon: "card", onClick: () => { const clave = uuid(); setConf({ titulo: E2(`Resolver y devolver · pedido #${h.num}`, `Resolve and refund · order #${h.num}`), cta: E2("Resolver y devolver", "Resolve and refund"), peligro: true,
           sub: E2(`Hasta $${(h.pago / 100).toFixed(2)} (lo cobrado en la app). Vuelve a su tarjeta en 3 a 5 días hábiles; la comisión baja en proporción.`, `Up to $${(h.pago / 100).toFixed(2)} (what was charged in the app). It goes back to their card in 3 to 5 business days; the commission goes down proportionally.`),
-          valor: { k: E2("MONTO EN DÓLARES", "AMOUNT IN DOLLARS"), ini: (h.pago / 100).toFixed(2), max: 8 }, plantillas: [E2("Revisamos tu pedido: tienes razón. Te devolvemos lo de esos platos a tu tarjeta.", "We reviewed your order: you're right. We're refunding those items to your card."), ...plantP], nota: "persona", hacer: (m, _e, v) => decidirSop(k.id, m, v, clave, cp?.id ?? null) }); } }] : []),
+          valor: { k: E2("MONTO EN DÓLARES", "AMOUNT IN DOLLARS"), ini: (h.pago / 100).toFixed(2), max: 8 }, plantillas: [h.items.length ? E2("Revisamos tu pedido: tienes razón. Te devolvemos lo de esos platos a tu tarjeta.", "We reviewed your order: you're right. We're refunding those items to your card.") : E2("Revisamos tu pedido: tienes razón. Te devolvemos el dinero a tu tarjeta.", "We reviewed your order: you're right. We're refunding your card."), ...plantP], nota: "persona", hacer: (m, _e, v) => decidirSop(k.id, m, v, clave, cp?.id ?? null) }); } }] : []),
         { l: E2("Ver el cliente", "View the customer"), icon: "users", onClick: () => router.push(`/admin/usuarios/${h.uid}`) },
       ];
     }

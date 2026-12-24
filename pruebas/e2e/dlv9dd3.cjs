@@ -275,6 +275,25 @@ async function main() {
     const falso = await aviso({ ...base, event_name: 'DASHER_DROPPED_OFF', created_at: '2026-12-11T18:46:00.000Z', delivery_status: 'perdida' });
     ok(falso.status === 200 && (await vivas(P2.op))[0].status === 'delivered', 'un estado inventado dentro del aviso no se usa (manda la lectura de la API)');
 
+    console.log('5b · DoorDash la cancela DESPUÉS de recogerla (doordash-culpas, regla 7): ni otra entrega ni un cierre solo');
+    for (const cae of [false, true]) {
+      const que = cae ? 'el proceso cae antes de pasarla a soporte' : 'todo normal';
+      const Bq = await negocio(cae ? 'q2' : 'q1'); await regla(Bq.id, adm, { modo: 'always' });
+      const Pq = await pedido(Bq, u);
+      ok((await DD.mandarDrive(Pq.op, 'siempre')).ok, `${que}: DoorDash lo toma`);
+      const dq = (await vivas(Pq.op))[0];
+      SIM.avanzarDd(dq.ext, 'picked_up'); await DD.sincronizarDrive(dq.id, 'api');
+      if (cae) await q(`update drive_deliveries set status = 'cancelled', cancelled_by = 'doordash', cancel_reason = 'prueba' where id = $1::bigint`, [dq.id]);
+      else { SIM.avanzarDd(dq.ext, 'cancelled', { motivo: 'dasher_cancelled' }); await DD.sincronizarDrive(dq.id, 'api'); }
+      await DD.barridoDrive(); await DD.barridoDrive();
+      const Vq = await vivas(Pq.op), kq = (await q(`select closing from drive_closures where delivery_id = $1::bigint`, [dq.id])).length;
+      ok(Vq.length === 1 && Vq[0].status === 'cancelled', `${que}: el barrido no la pide otra vez (${Vq.length} entrega)`);
+      ok(kq === 0 && Vq[0].soporte, `${que}: sin cierre y en soporte: la resuelve el equipo (${kq} cierres, soporte ${Vq[0].soporte})`);
+      const m = await DD.mandarDrive(Pq.op, 'a_mano', adm);
+      ok(!m.ok && m.motivo === 'ya_recogida' && /ya recogió/.test(m.msg?.es ?? '') && /already picked up/.test(m.msg?.en ?? '') && (await vivas(Pq.op)).length === 1, `${que}: tampoco a mano, y dice por qué (${m.motivo})`);
+      ok(!nadie(Pq.num), `${que}: no vuelve al panel del negocio como pedido sin repartidor`);
+    }
+
     console.log('6 · Cancelar: antes del Dasher se cancela y se cierra; después, soporte');
     const d3 = (await vivas(P3.op))[0];
     const k3 = await DD.cancelarEntregaDrive({ opId: P3.op, por: 'business', actorId: adm, cancelaPedido: true, motivo: 'El negocio cerró' });

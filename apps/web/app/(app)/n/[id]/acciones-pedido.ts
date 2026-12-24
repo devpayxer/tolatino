@@ -9,6 +9,7 @@ import { crearPedido, fechasEncargo, plazoAntesDePedir, type FechasEncargo, type
 import { revisarCupon } from "@/lib/cupon-seguidores";
 import { ACEPTABLES, aceptar, contextoAceptar } from "@/lib/legal";
 import { edad21Vigente } from "@/lib/alcohol-edad";
+import { llevaLaPeticion } from "@/lib/alergia-pedido";
 
 /* Enviar el pedido (APP-NEG-CHECKOUT · Enviar pedido). Sin sesión → entrar y volver con el carrito igual; sin nombre →
    completar «Tú». El servidor vuelve a calcular precios, opciones, inventario, horario y el techo Free. */
@@ -25,6 +26,8 @@ export async function enviarPedido(p: PedidoIn): Promise<PedidoOut> {
   // P-2 · Un encargo avisa con su fecha y su plazo. Un pedido, con la hora límite que guardó la base (0704, body_plazo): con el local cerrado, después de abrir.
   if (r.ok && p.encargo) after(async () => (await import("@/lib/encargos-ciclo")).avisarEncargoNuevo(r.numero));
   else if (r.ok) after(async () => avisarNegocio(String(p.negocio), "biz_req", { tipo: { es: "pedido", en: "order" }, cliente: u.first_name ?? "", min: PEDIDO_MIN, ...(await venceDeAviso(r.numero)) }, { href: `/panel/${p.negocio}/hoy?det=ped:${r.numero}`, ref: ["order", r.numero] }));
+  // C-6 · Un reintento puede devolver el pedido de un envío anterior, hecho sin esta alergia: la pantalla lo dice.
+  if (r.ok && p.alergia && !(await llevaLaPeticion(r.numero, u.id, p.alergia))) return { ...r, sinAlergia: true };
   return r;
 }
 
