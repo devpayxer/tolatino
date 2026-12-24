@@ -15,7 +15,9 @@ import { esApp } from "@/lib/nativo/puente";
    entregar necesitan señal. */
 /* 9w-12j4 · `no`: un «Llegué» guardado sin señal que, al enviarse, la base rechazó por DISTANCIA (ya estaba lejos del lugar, o sin ubicación). No se descarta ni se
    reenvía solo: queda con lo que dijo la base, en palabras, para que la persona lo reintente DESDE el lugar (viaje › «Reintentar»), y sobrevive a cerrar la app. */
-export type Cola = { numero: string; paso: PasoRep | "tramo"; a?: string; efectivo?: number; at: number; no?: { es: string; en: string }; de?: string }[];
+/* 0829 · Lo que no se pudo enviar se espacia: `veces` que se intentó y desde cuándo toca otra vez (`luego`). `alto`: un cobro en efectivo que el servidor no puede guardar; deja de
+   enviarse, se queda a la vista con lo que dijo el servidor y solo sale si la persona lo quita (quitarParado). */
+export type Cola = { numero: string; paso: PasoRep | "tramo"; a?: string; efectivo?: number; veces?: number; luego?: number; alto?: { es: string; en: string }; at: number; no?: { es: string; en: string }; de?: string }[];
 type FilaCola = Cola[number] & { id: string; dejada?: boolean };
 /* De quién es lo que se guarda y se lee (lo pone la pantalla del Repartidor). Lo de otra cuenta en el mismo teléfono ni se ve, ni se envía, ni se borra. En la isla, sin cuenta: todo. */
 let dueno: string | null = null;
@@ -32,7 +34,7 @@ export async function leerCola(): Promise<Cola> {
   try {
     const vieja = (() => { try { return JSON.parse(localStorage.getItem(VIEJA) ?? "[]") as Cola; } catch { return []; } })();
     if (vieja.length) { for (const x of vieja) await ALM.poner("cola", { ...x, id: `${x.numero}:${x.paso}:${x.at}` }); localStorage.removeItem(VIEJA); }
-    return (await ALM.todos<FilaCola>("cola")).filter(mia).sort((a, b) => a.at - b.at).map(({ numero, paso, a, efectivo, at, no, de }) => ({ numero, paso, ...(a ? { a } : {}), efectivo, at, ...(no ? { no } : {}), ...(de ? { de } : {}) }));
+    return (await ALM.todos<FilaCola>("cola")).filter(mia).sort((a, b) => a.at - b.at).map(({ numero, paso, a, efectivo, at, no, de, veces, luego, alto }) => ({ numero, paso, ...(a ? { a } : {}), efectivo, at, ...(no ? { no } : {}), ...(de ? { de } : {}), ...(veces ? { veces, luego } : {}), ...(alto ? { alto } : {}) }));
   } catch { return []; }
 }
 /* Cada paso entra y sale solo, por su id: lo que se toca mientras se envía otro no se pisa, y la cola nunca queda vacía a medias. */
@@ -42,6 +44,15 @@ export async function ponerPaso(x: Cola[number]) {
 }
 export async function quitarPaso(x: Cola[number]) {
   try { await ALM.quitar("cola", idDe(x)); } catch { /* sin almacenamiento */ }
+}
+/* Cuánto se espera después de cada intento: 15 s, 1 min, 5 min y 15 min, y ahí se queda. Al volver la señal o abrir la app se intenta enseguida (enviarCola). */
+const ESPERAS = [15_000, 60_000, 300_000, 900_000];
+export const conEspera = (x: Cola[number], ahora = Date.now()): Cola[number] => ({ ...x, veces: (x.veces ?? 0) + 1, luego: ahora + ESPERAS[Math.min(x.veces ?? 0, ESPERAS.length - 1)]! });
+export const toca = (x: Cola[number], yaMismo: boolean, ahora = Date.now()) => !x.alto && !x.no && (yaMismo || (x.luego ?? 0) <= ahora);
+/* La persona quita un cobro parado (`alto`): es la única forma de que salga del teléfono sin haberse guardado. */
+export async function quitarParado(numero: string, at: number): Promise<Cola> {
+  for (const x of await leerCola()) if (x.alto && x.numero === numero && x.at === at) await quitarPaso(x);
+  return leerCola();
 }
 /* El mismo paso tocado otra vez cambia lo guardado, no lo repite: primero entra el nuevo y después salen los anteriores. */
 export async function reemplazarPaso(x: Cola[number]): Promise<Cola> {

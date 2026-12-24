@@ -111,7 +111,7 @@ export type ClaveConfig =
   // 9o · Despliegues: la vigilancia de 10 minutos y sus umbrales de la vuelta atrás, y el aviso del mantenimiento a los vecinos (0145; Configuración › Despliegues)
   | "vuelta_vigilancia_min" | "vuelta_5xx_pct" | "vuelta_p95_ms" | "vuelta_errores_nuevos" | "vuelta_salud_fallos" | "mantenimiento_aviso_h"
   // 9n · Repartidor: la oferta con cuenta regresiva, el código del cliente, la foto de la entrega y los mensajes al cliente (0144; Configuración › Repartidor)
-  | "oferta_seg" | "entrega_codigo_intentos" | "entrega_foto_dias" | "rep_mensajes_max"
+  | "oferta_seg" | "entrega_codigo_intentos" | "cobro_tarde_dia" | "entrega_foto_dias" | "rep_mensajes_max"
   // 9n-4 · Repartidor (asignación automática y programados) y «Me lo devolvieron» sin respuesta (0148; Configuración › Repartidor y › Iglesias, Bienes Raíces y Autos)
   | "rep_auto_intentos" | "rep_programado_min" | "ayuda_devuelto_dias"
   // 9w-4 · El despacho por tramos: lo programado empieza a buscar antes, el punto que vale, las vencidas que desconectan y cuántos por ronda (0271; Configuración › Repartidor)

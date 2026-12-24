@@ -66,3 +66,8 @@ export const propinaRealSql = (a = "o") => `case when ${a}.pay_mode = 'entrega' 
 /* ¿El pedido espera que alguien decida un cobro en efectivo que subió tarde? Con el pedido ya bloqueado y en su propia consulta: ve lo que se guardó mientras esperaba. */
 export const COBRO_ABIERTO: { es: string; en: string } = { es: "Un repartidor dice que ya cobró este pedido. Primero decide qué pasó con ese cobro.", en: "A driver says they already collected cash for this order. First decide what happened with that payment." };
 export const cobroPorAclarar = async (c: Pick<import("pg").PoolClient, "query">, op: string): Promise<boolean> => !!(await c.query<{ x: boolean }>(`select op_cobro_por_aclarar($1::bigint) as x`, [op])).rows[0]?.x;
+/* 0829 · Por pedido y repartidor cuenta UN efectivo: el que quedó en el pedido. Lo que se le dio por cobrado aparte (l: delivery_late_steps) suma solo si el pedido (o) no tiene ya
+   efectivo suyo (de su cuenta o de una juntada con la suya), y una sola vez. Todo el que sume lo anotado aparte pregunta con esto. */
+export const cuentaAparteSql = (l = "l", o = "o") => `(${l}.outcome = 'cobro' and not ${l}.in_order
+  and not (${o}.cash_collected_cents is not null and exists (select 1 from delivery_drivers dm where dm.id = ${o}.driver_id and cuenta_que_queda(dm.user_id) = cuenta_que_queda(${l}.driver_user)))
+  and not exists (select 1 from delivery_late_steps lz where lz.operation_id = ${l}.operation_id and lz.id > ${l}.id and lz.outcome = 'cobro' and not lz.in_order and cuenta_que_queda(lz.driver_user) = cuenta_que_queda(${l}.driver_user)))`;

@@ -99,17 +99,19 @@ export async function repAsignar(id: string, numero: string, rid: string | null)
   if (r.quitado) await (await import("@/lib/avisos")).avisar(r.quitado.uid, (await import("@/lib/cobro-tardio")).AVISO.quitado, r.quitado.vars, { href: "/repartidor", ref: ["order", String(numero)] }).catch(() => undefined);
   return { ok: true };
 }
-/* 0829 · Un cobro en efectivo que subió tarde: verlos y decidir qué pasó. Pide «Hoy y pedidos» (ord): quien solo tiene «Entrega» no decide dinero. Tampoco lo decide el
-   repartidor aunque trabaje en el panel (lib/cobro-tardio.ts › puedeDecidir). `monto`: el que vio quien decide. */
+const conCobros = (a: Acceso) => a.kind === "owner" || a.partes.includes("all") || a.partes.includes("pay");
+/* 0829 · Un cobro en efectivo que subió tarde: verlos y decidir qué pasó. Verlos pide «Hoy y pedidos» (ord); decidir mueve
+   dinero y pide además «Cobros» (pay), como cancelar un pedido aceptado. Tampoco lo decide el repartidor aunque trabaje en el panel (lib/cobro-tardio.ts › puedeDecidir). `monto`: el que vio quien decide. */
 export async function repCobros(id: string, o: { decididos?: boolean; numero?: string; antes?: string } = {}): Promise<{ filas: Array<import("@/lib/cobro-tardio").CobroTardio>; mas: string | null } | null> {
   const a = await entrar(id, "ord");
   if (!a) return null;
-  return (await import("@/lib/cobro-tardio")).listarCobros({ negocio: a.negocio.id, userId: a.yo.id }, { decididos: o?.decididos === true, numero: typeof o?.numero === "string" ? o.numero : null, antes: typeof o?.antes === "string" ? o.antes : null });
+  return (await import("@/lib/cobro-tardio")).listarCobros({ negocio: a.negocio.id, userId: a.yo.id, cobros: conCobros(a) }, { decididos: o?.decididos === true, numero: typeof o?.numero === "string" ? o.numero : null, antes: typeof o?.antes === "string" ? o.antes : null });
 }
 export async function repCobroDecidir(id: string, cobro: string, decision: "cobro" | "no_cobro" | "sin_efecto", motivo: string, monto: number | null): Promise<Res> {
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
-  const r = await (await import("@/lib/cobro-tardio")).resolverCobro({ negocio: a.negocio.id, userId: a.yo.id }, String(cobro ?? ""), decision, { motivo: String(motivo ?? ""), monto: typeof monto === "number" ? monto : null });
+  if (!conCobros(a)) return no("Decidir un cobro mueve dinero: lo hace el dueño o quien tiene «Cobros».", "Deciding a cash payment moves money: the owner or someone with “Payouts” does it.");
+  const r = await (await import("@/lib/cobro-tardio")).resolverCobro({ negocio: a.negocio.id, userId: a.yo.id, cobros: true }, String(cobro ?? ""), decision, { motivo: String(motivo ?? ""), monto: typeof monto === "number" ? monto : null });
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
 }

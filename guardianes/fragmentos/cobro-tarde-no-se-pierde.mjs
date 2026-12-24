@@ -20,35 +20,62 @@ export function cobroTardeNoSePierde({ existsSync, falla, sinComent, archivos })
   if (!/if \(!o\) return paso === "entregado" \? guardar\(op\)/.test(paso) || !/tomarSuyo\(c, userId, numero\)/.test(paso)) no(R, "«Entregado» de quien ya no tiene el pedido se guarda");
   if (!/if \(o\.status !== "confirmed"\) return paso === "entregado" \? guardar\(o\.id\)/.test(paso)) no(R, "«Entregado» de un pedido que se canceló se guarda");
   if (!antes(paso, "if (dejado?.n !== Number(efectivo)) return guardar(o.id);", "if (ya) return { ok: true }")) no(R, "un efectivo que no quedó en el pedido cerrado no se contesta «listo»: se guarda");
-  if (!/from delivery_assignments a join operations o/.test(g) || !/if \(!a\) return \{ ok: false \};/.test(g) || !/on conflict \(operation_id, driver_user\) do nothing/.test(g) || !/set other_cents = \$2::int/.test(g)) no(C, "se guarda solo de quien tuvo el pedido, una fila por persona, y un segundo monto queda al lado");
+  if (!/from delivery_assignments a join operations o/.test(g) || !/cuenta_que_queda\(a\.driver_user\) = cuenta_que_queda\(\$2::uuid\)/.test(g) || !/if \(!a\) return \{ ok: false \};/.test(g)) no(C, "se guarda solo de quien tuvo el pedido");
+  if (!/const y = L\.find\(\(l\) => l\.status === "open"\);/.test(g) || !/set other_cents = \$2::int, changes = changes \+ 1/.test(g) || !/if \(L\.length && \(a\.anotado === null \|\|/.test(g)) no(C, "una sola declaración abierta por pedido y persona, con el segundo monto al lado; decidida, no se abre otra salvo la que corrige");
+  if ((g.match(/if \(await tope\(\)\) return \{ ok: false, msg: TOPE_DIA, espera: true \};/g) ?? []).length !== 2 || !/cfgSql\("cobro_tarde_dia"\)/.test(g)) no(C, "un tope por persona y día para declarar cobros y cambiar su monto");
+  // Un efectivo por pedido y repartidor: el mismo no se guarda otra vez, otro monto corrige (no suma) y el corte pregunta con la regla única.
+  const rc = sinComent(`${W}/lib/reparto-comun.ts`), ap = rc.slice(rc.indexOf("export const cuentaAparteSql"));
+  if (!/if \(cents !== null && a\.anotado === cents\) return \{ ok: true, hecho: true \};/.test(g)) no(C, "el mismo efectivo que ya quedó en el pedido no se guarda otra vez");
+  if (!/cash_collected_cents is not null and \$\{MISMO\} then 'corrige'/.test(c) || !/if \(corrige\) \{\s*await c\.query\(`update operations set cash_collected_cents = \$2::int/.test(c)) no(C, "otro monto de quien ya dejó efectivo en el pedido lo sustituye: nunca se suma");
+  if (!/cash_collected_cents is not null and exists \(select 1 from delivery_drivers dm/.test(ap) || !/lz\.id > \$\{l\}\.id/.test(ap) || !/l\.driver_id = d\.id and \$\{cuentaAparteSql\(\)\}/.test(de(r, "corteDe"))) no(`${W}/lib/reparto-comun.ts`, "por pedido y repartidor cuenta un solo efectivo en el corte (cuentaAparteSql)");
+  for (const f of archivos.filter((x) => /^apps\/web\/(lib|app)\/.*\.tsx?$/.test(x) && x !== C && x !== R)) if (/from delivery_late_steps (?!lz)/.test(sinComent(f))) no(f, "el efectivo anotado aparte se lee en el corte (cuentaAparteSql) o en lib/cobro-tardio.ts");
   const cola = p.slice(p.indexOf("const enviarCola ="), p.indexOf("}, [router, iniciar, es]);"));
-  if (!/if \(!r\.guardado && !\(r\.fin && x\.efectivo === undefined\)\) \{ resto\.push\(x\); continue; \}/.test(cola)) no(P, "la cola suelta un paso solo con «hecho» o «guardado» (lo que lleva efectivo, siempre)");
-  if (!antes(cola, "if (Date.now() - enviando.current < 90000) return;", "c = await leerCola();")) no(P, "no corren dos envíos de la cola a la vez");
+  if (!/if \(!r\.guardado && !\(r\.fin && x\.efectivo === undefined\)\) \{ resto\.push\([^\n]*; continue; \}/.test(cola)) no(P, "la cola suelta un paso solo con «hecho» o «guardado» (lo que lleva efectivo, siempre)");
+  if (!/resto\.push\(r\.fin \? \{ \.\.\.x, alto: r\.msg \} : x\)/.test(cola) || !/todo\.filter\(\(x\) => toca\(x, yaMismo\)\)/.test(cola) || !/x\.no \|\| x\.alto \? x : conEspera\(x\)/.test(cola) || !/!x\.alto && !x\.no && \(yaMismo \|\| /.test(l)) no(P, "los reintentos se espacian, y un cobro que no se puede guardar queda parado y a la vista");
+  if (!/dentroDelTope\("ruta_pos", `paso:\$\{u\.id\}`, TOPE_PASO\)/.test(de(sinComent(`${W}/app/repartidor/acciones.ts`), "repPaso"))) no(`${W}/app/repartidor/acciones.ts`, "repPaso con su tope por persona");
+  if (!antes(cola, "if (Date.now() - enviando.current < 90000) return;", "const todo = await leerCola();")) no(P, "no corren dos envíos de la cola a la vez");
   if (/guardarCola/.test(p + l) || !antes(de(l, "reemplazarPaso"), "await ponerPaso(x);", "await quitarPaso(y)")) no(Q, "la cola se cambia paso por paso, nunca se vacía para volver a escribirla");
 
   // (b) La última definición de cada función, no la del día en que nació.
   const sql = readdirSync(D).filter((f) => /^\d{4}_.*\.sql$/.test(f)).sort().map((f) => readFileSync(`${D}/${f}`, "utf8"));
   const ultima = (n) => { const t = [...sql].reverse().find((x) => x.includes(`create or replace function ${n}(`)) ?? "", i = t.lastIndexOf(`create or replace function ${n}(`); return i < 0 ? "" : t.slice(i, t.indexOf("$$;", i)).replace(/--.*$/gm, ""); };
   const ab = ultima("operations_cobro_abierto"), por = ultima("op_cobro_por_aclarar"), an = ultima("delivery_late_steps_antes"), m = readFileSync(M, "utf8");
-  if (!/o\.status = 'confirmed' and \(s\.status = 'open' and s\.blocks or s\.outcome = 'cobro' and not s\.in_order\)/.test(por) || !/volatile/.test(por)) no(M, "op_cobro_por_aclarar: un cobro abierto, o ya dado por cobrado sin cerrar el pedido, lo para");
+  if (!/o\.status = 'confirmed' and s\.status = 'open' and s\.blocks\)/.test(por) || !/volatile/.test(por)) no(M, "op_cobro_por_aclarar: un cobro para el pedido solo mientras está sin decidir");
+  if (!/const POR_DEVOLVER = `l\.outcome = 'cobro' and not l\.in_order and l\.refund_at is null and \(o\.status = 'cancelled'/.test(c) || !/if \(decision === "cobro"\) await porDevolver\(f\.id\)/.test(c) || !/B\.uno\("devolver"/.test(c)) no(C, "cobrado y sin entregar: el equipo recibe el caso para devolver ese efectivo");
   if (!/new\.driver_id is not null and new\.driver_id is distinct from old\.driver_id then\s+raise exception/.test(ab)) no(M, "con un cobro por aclarar el pedido no pasa a otro repartidor");
   if (!/new\.cash_collected_cents is distinct from old\.cash_collected_cents then\s+raise exception/.test(ab)) no(M, "con un cobro por aclarar no se cobra otra vez");
   if (!/new\.cancelled_by is not distinct from 'admin' then return new/.test(ab) || !/raise exception 'cobro por aclarar: el pedido no se cierra ni se cancela'/.test(ab)) no(M, "con un cobro por aclarar solo cancela el equipo");
   if (!/create trigger operations_cobro_abierto before update of driver_id, status, cash_collected_cents on operations/.test(m) || !/create trigger drive_deliveries_aclarar_cobro before insert on drive_deliveries/.test(m)) no(M, "los disparadores que paran el pedido y a DoorDash");
-  if (sql.some((x) => /drop trigger if exists (operations_cobro_abierto|drive_deliveries_aclarar_cobro|operations_asignaciones|delivery_late_steps_antes|delivery_assignments_antes) on/.test(x) && !/create trigger (operations_cobro_abierto|drive_deliveries_aclarar_cobro|operations_asignaciones|delivery_late_steps_antes|delivery_assignments_antes) /.test(x))) no(D, "una migración quita un disparador del cobro que sube tarde");
+  for (const [t2, n] of [["operations_cobro_abierto", "operations"], ["drive_deliveries_aclarar_cobro", "drive_deliveries"], ["operations_asignaciones", "operations"], ["operations_asignaciones_nueva", "operations"], ["delivery_late_steps_antes", "delivery_late_steps"], ["delivery_assignments_antes", "delivery_assignments"]]) {
+    const todo = sql.join("\n").replace(/--.*$/gm, ""), u = todo.lastIndexOf(`create trigger ${t2} `), q2 = Math.max(todo.lastIndexOf(`drop trigger if exists ${t2} on`), todo.lastIndexOf(`drop trigger ${t2} on`));
+    if (u < 0 || q2 > u || new RegExp(`alter table (?:only )?${n} disable trigger (?:${t2}|all|user)\\b`, "i").test(todo)) no(D, `la última migración que toca ${t2} lo deja puesto`);
+  }
   if (!/driverId !== null && \(await cobroPorAclarar\(c, o\.id\)\)/.test(de(r, "asignarRepartidor")) || !/await cobroPorAclarar\(c, o\.id\)/.test(de(o, "ofrecer")) || !/await cobroPorAclarar\(c, op\)/.test(de(o, "aceptarOferta"))) no(R, "asignar, ofrecer y tomar un pedido miran si hay un cobro por aclarar");
   if (!/not op_cobro_por_aclarar\(o\.id\)/.test(sinComent(U))) no(U, "«Ofrecer solo» se salta los pedidos con un cobro por aclarar");
 
   // (c)
   if (!/cuenta_que_queda\(x\.driver_user\) = cuenta_que_queda\(new\.resolved_by\)/.test(an) || !/old\.disputed_at is not null and new\.resolved_as <> 'admin'/.test(an)) no(M, "la base no deja que decida el repartidor ni una cuenta juntada con la suya; lo que no aceptó, solo el equipo");
+  if (!/tg_op = 'DELETE' then raise exception/.test(an) || !/hint = 'cobro_ajeno'/.test(an) || !/interval '72 hours'/.test(an)) no(M, "la base: no se borra, solo declara quien tuvo el pedido y pasadas 72 horas no lo para");
+  if (!/new\.phone_at >= a\.from_at - interval '5 minutes' and new\.phone_at <= least\(coalesce\(a\.to_at, now\(\)\), now\(\)\)/.test(an) || !/case when l\.clock_ok then greatest\(a\.from_at, least\(l\.phone_at, l\.received_at\)\) else l\.received_at end/.test(c)) no(M, "la hora del teléfono: nunca en el futuro ni antes de tener el pedido; si no cuadra, la de la subida");
   const pd = de(c, "puedeDecidir"), rs = de(c, "resolverCobro");
   if (!/if \(await esSuPersona\(c, quien, \.\.\.f\.uids\)\) return/.test(pd) || !/esSuNegocio\(c, quien, f\.biz\)/.test(pd)) no(C, "nadie decide lo suyo");
+  if (!/if \(equipo \? !q\.equipo\.puede\("tx", "aprobar"\) : !q\.cobros\) return \{ puede: \[\]/.test(pd)) no(C, "decidir es de quien puede mover dinero: «Cobros» en el panel, el permiso de dinero en el equipo");
+  // De qué negocio y de qué ciudades: en la consulta, con lo que dice la sesión.
+  const ls = de(c, "listarCobros"), nd = de(c, "noDeAcuerdo"), mc = de(c, "misCobrosTarde");
+  if (!/\(\$1::text is null or l\.business_id = \$1\) and \(cardinality\(\$2::text\[\]\) = 0 or l\.city_id = any\(\$2::text\[\]\)\)/.test(ls) || !/\[equipo \? null : q\.negocio, equipo \? q\.equipo\.cities : \[\],/.test(ls)) no(C, "se ven solo los cobros de su negocio, y el equipo los de sus ciudades");
+  if (!/\(\$2::text is null or business_id = \$2\) and \(cardinality\(\$3::text\[\]\) = 0 or city_id = any\(\$3::text\[\]\)\)/.test(rs) || !/\[id, equipo \? null : q\.negocio, equipo \? q\.equipo\.cities : \[\]\]/.test(rs)) no(C, "se deciden solo los cobros de su negocio, y el equipo los de sus ciudades");
+  if (!/cuenta_que_queda\(driver_user\) = cuenta_que_queda\(\$2::uuid\) as mio/.test(nd) || !/if \(!l\?\.mio\) return/.test(nd)) no(C, "«no estoy de acuerdo» lo dice solo el repartidor de ese cobro");
+  if (!/where l\.driver_user = any \(sus_cuentas\(cuenta_que_queda\(\$1::uuid\)\)::uuid\[\]\) and/.test(mc)) no(C, "cada repartidor ve solo sus cobros");
+  for (const [f2, t2] of [["noDeAcuerdo", nd], ["porDevolver", de(c, "porDevolver")], ["barrerCobrosTarde", de(c, "barrerCobrosTarde")]]) if (!antes(t2, "select 1 from operations where id = (select operation_id from delivery_late_steps", "update delivery_late_steps")) if (f2 !== "barrerCobrosTarde" || !/select 1 from operations where id = \(select operation_id[^\n]*\n\s*if \(!\(await c\.query\(`update delivery_late_steps set team_at/.test(t2)) no(C, `${f2}: primero se toma el pedido y después la fila`);
   if (!/if \(!equipo && f\.caso === "alcohol"\) return \{ puede: \["no_cobro", "sin_efecto"\]/.test(pd)) no(C, "con alcohol sin la identificación revisada, «ya cobró» es solo del equipo");
   if (!antes(rs, "select 1 from operations where id = $1::bigint for update", "select 1 from delivery_late_steps where id = $1::bigint for update") || !/if \(!p\.puede\.includes\(decision\)\) return/.test(rs)) no(C, "se decide con el pedido y la fila tomados, y con la misma regla que ve la pantalla");
   if (!/await auditar\(c, \{/.test(rs) || !/await c\.query\(`insert into audit_entries/.test(rs)) no(C, "la decisión y su auditoría van en la misma transacción");
-  const dec = de(sinComent(AP), "repCobroDecidir"), ver = de(sinComent(AP), "repCobros"), da = de(sinComent(AA), "dlvCobroDecidir");
+  const dec = de(sinComent(AP), "repCobroDecidir"), ver = de(sinComent(AP), "repCobros"), da = de(sinComent(AA), "dlvCobroDecidir"), dv = de(sinComent(AA), "dlvCobros");
   if (![dec, ver].every((x) => /await entrar\(id, "ord"\);\s*if \(!a\) return/.test(x))) no(AP, "en el panel, ver y decidir un cobro pide «Hoy y pedidos»; «Entrega» sola no alcanza");
-  if (!/!s\.puede\("dlv", "editar"\)\) return/.test(da)) no(AA, "en el Super Admin, decidir pide Repartidores › editar");
+  if (!/if \(!conCobros\(a\)\) return no\(/.test(dec) || !/const conCobros = \(a: Acceso\) => a\.kind === "owner" \|\| a\.partes\.includes\("all"\) \|\| a\.partes\.includes\("pay"\);/.test(sinComent(AP))) no(AP, "en el panel, decidir un cobro pide además «Cobros»");
+  if (![dec, ver].every((x) => /\{ negocio: a\.negocio\.id, userId: a\.yo\.id, cobros: /.test(x))) no(AP, "el negocio y la persona salen de la sesión, no de lo que manda el cliente");
+  if (![da, dv].every((x) => /!s\.puede\("dlv", "editar"\)\) return/.test(x))) no(AA, "en el Super Admin, ver y decidir piden Repartidores › editar");
+  if (!/if \(!s\.puede\("tx", "aprobar"\)\) return/.test(da)) no(AA, "en el Super Admin, decidir pide además el permiso de dinero");
   for (const f of archivos.filter((x) => /^apps\/web\/(lib|app)\/.*\.tsx?$/.test(x) && x !== C)) if (/(?:update|insert into|delete from) (?:delivery_late_steps|delivery_assignments)\b/.test(sinComent(f))) no(f, "un cobro que sube tarde se guarda y se decide solo en lib/cobro-tardio.ts");
 
   // (d)
@@ -56,5 +83,5 @@ export function cobroTardeNoSePierde({ existsSync, falla, sinComent, archivos })
   if (/set status = 'done'/.test(c)) no(C, "otro cierre de la entrega: es el de cerrarEntrega");
   const ba = de(c, "barrerCobrosTarde");
   if (!/barrerCobrosTarde\(\)/.test(sinComent(B)) || !/interval '2 hours'/.test(ba) || !/interval '24 hours'/.test(ba) || !/interval '72 hours'/.test(ba)) no(B, "el plazo de 2, 24 y 72 horas corre en el barrido");
-  if (/resolverCobro|outcome|'resolved'/.test(ba)) no(C, "el barrido avisa: nunca decide un cobro");
+  if (/resolverCobro|set outcome|'resolved'/.test(ba)) no(C, "el barrido avisa: nunca decide un cobro");
 }

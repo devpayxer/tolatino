@@ -25,7 +25,7 @@ import type { PruebaNadie } from "@/lib/encargo-no-entregado-comun";
 
 /* App To'Latino Repartidor: cada acción la hace el repartidor con su cuenta, sobre lo que el negocio le asignó. */
 type Bi = { es: string; en: string };
-// guardado: no se hizo, pero quedó guardado para que alguien lo decida: la cola ya lo puede soltar. fin: un paso sin efectivo que ya no tiene remedio; tampoco se reintenta.
+// guardado: no se hizo, pero quedó guardado para que alguien lo decida: la cola ya lo puede soltar. fin: ya no tiene remedio; no se reintenta (con efectivo se queda a la vista).
 // sinSesion: la respuesta es «entra para seguir» (no un «no» de la base): la cola sin señal del teléfono no descarta ese paso (9w-7b, M6).
 type R = { ok: true; negocio?: string; ruta?: RutaToken | null; tramo?: string } | { ok: false; msg: Bi; sinSesion?: true; reintentar?: true; guardado?: true; fin?: true };
 const NO: R = { ok: false, sinSesion: true, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
@@ -44,10 +44,13 @@ export async function repEnLinea(id: string, on: boolean): Promise<R> {
   if (!u) return NO;
   return enLinea(u.id, String(id ?? ""), !!on);
 }
+const TOPE_PASO = 40; // pasos por persona y minuto
 export async function repPaso(numero: string, paso: PasoRep, efectivo?: number, prueba?: { codigo?: string; foto?: string }, hora?: string): Promise<R> {
   const u = await quien();
   if (!u) return NO;
   if (!["empezar", "recogi", "llegue", "entregado"].includes(paso)) return { ok: false, msg: { es: "Ese paso no existe.", en: "That step does not exist." } };
+  // Una cola que insiste o un botón repetido no pasan de aquí; el paso se queda en el teléfono y se envía después.
+  if (!(await dentroDelTope("ruta_pos", `paso:${u.id}`, TOPE_PASO))) return { ok: false, msg: { es: "Demasiados intentos seguidos. Espera un momento.", en: "Too many attempts in a row. Wait a moment." } };
   const pr = { hora: typeof hora === "string" ? hora : undefined, ...(prueba && typeof prueba === "object" ? { codigo: typeof prueba.codigo === "string" ? prueba.codigo : undefined, foto: typeof prueba.foto === "string" ? prueba.foto : undefined } : {}) };
   // 9al-8 · Un error crudo de la base (alcohol_entrega, sin_revision…) nunca llega a la pantalla: se dice en palabras (y no se confunde con «sin señal»).
   let r: Awaited<ReturnType<typeof pasoRepartidor>>;

@@ -26,7 +26,7 @@ import { bloquesOferta, bloquesTurno, bloquesViaje, MOTIVOS_RECHAZO, ofertaDePed
 import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repViajes, repOfertaAceptar, repOfertaRechazar, repPaso, repRevisarId, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoEscribir, repPedidoLlamar, repTramoLlamar, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar, repTramoNegarse, repNadieAbre, repPruebasNadie, repAltaVehiculo, repAntecedentesAutorizo, repDocumentoVer, repAntecedentesEnlace } from "./acciones";
 import { bloquesAlta, bloquesAntecedentes, bloquesAutorizo, bloquesAviso, bloquesBancoAlta, bloquesDocDetalle, bloquesDocsLista, bloquesImpuestos, bloquesSubir, bloquesUnirme, bloquesVehiculo, type SubirForm, type TipoDocA, type VehiculoForm } from "./alta-bloques";
 import { subirFotoEntrega, subirFotoViaje } from "@/lib/subir-foto";
-import { fijarDueno, guardarTurno, leerCola, ponerPaso, quitarPaso, reemplazarPaso, type Cola } from "./sin-conexion/local";
+import { fijarDueno, guardarTurno, conEspera, leerCola, ponerPaso, quitarPaso, reemplazarPaso, toca, type Cola } from "./sin-conexion/local";
 import { alCambiarRed, sinRed, refrescar } from "@/lib/nativo/senal";
 import { useAvisos, usePermiso } from "@/app/_cascara/HojaPermiso";
 import { compartirRuta, dejarDeCompartir, estadoRuta, type EstadoRuta, type TokenRuta } from "@/lib/nativo/ruta";
@@ -176,15 +176,16 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
   });
   // Sin señal: lo pendiente se envía al volver la señal (y cada 15 s mientras quede algo).
   const enviando = useRef(0), dicho = useRef(new Set<string>());
-  const enviarCola = useCallback(async () => {
+  const enviarCola = useCallback(async (yaMismo = false) => {
     // Un envío a la vez: el reloj, la señal que vuelve y la pantalla lo llaman a la par. Si un paso lleva más de 90 s sin respuesta, el siguiente intento sigue (el servidor no repite un paso).
     if (Date.now() - enviando.current < 90000) return;
     enviando.current = Date.now();
     const resto: Cola = [];
     let c: Cola = [];
     try {
-    c = await leerCola();
-    if (!c.length || sinRed()) { setCola(c); return; }
+    const todo = await leerCola();
+    c = todo.filter((x) => toca(x, yaMismo)); // cada paso a su tiempo; al volver la señal o abrir la app, todos
+    if (!c.length || sinRed()) { setCola(todo); return; }
     for (const x of c) {
       enviando.current = Date.now();
       try {
@@ -199,12 +200,13 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
           if (!r.ok) { if (r.sinSesion) resto.push(x); else if (r.reintentar) resto.push({ ...x, no: r.msg }); if (!r.reintentar) setErr(es ? r.msg.es : r.msg.en); }
           continue;
         }
-        // Un paso solo sale del teléfono cuando el servidor dice que lo hizo o que lo guardó (o, sin efectivo, que ya no tiene remedio). Cualquier otro «no» se dice una vez y el paso se queda.
+        // Un paso solo sale del teléfono cuando el servidor dice que lo hizo o que lo guardó (o, sin efectivo, que ya no tiene remedio). Un cobro en efectivo sin remedio se queda parado y a
+        // la vista (`alto`). Cualquier otro «no» se dice una vez y el paso espera su próximo intento.
         const r = await repPaso(x.numero, x.paso as PasoRep, x.efectivo, undefined, new Date(x.at).toISOString());
         if (!r.ok) {
           const m = `${numVisible(x.numero)}: ${es ? r.msg.es : r.msg.en}`, k = `${x.numero}:${x.paso}:${x.at}:${r.msg.es}`;
           if (!dicho.current.has(k)) { dicho.current.add(k); setErr(r.sinSesion ? (es ? r.msg.es : r.msg.en) : m); }
-          if (!r.guardado && !(r.fin && x.efectivo === undefined)) { resto.push(x); continue; }
+          if (!r.guardado && !(r.fin && x.efectivo === undefined)) { resto.push(r.fin ? { ...x, alto: r.msg } : x); continue; }
         }
         await quitarPaso(x);
         if (r.ok && r.ruta) iniciar(r.ruta);
@@ -214,13 +216,20 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
     // Los viajes: lo contestado sale, y lo rechazado por distancia queda con su motivo. Solo si sigue guardado: lo que la persona cambió mientras tanto manda.
     const k = (x: Cola[number]) => `${x.numero}:${x.paso}:${x.at}`, sigue = new Set((await leerCola()).map(k)), queda = new Set(resto.map(k));
     for (const x of c) if (sigue.has(k(x)) && !queda.has(k(x))) await quitarPaso(x);
-    for (const x of resto) if (x.no && sigue.has(k(x))) await ponerPaso(x);
+    for (const x of resto) if (sigue.has(k(x))) await ponerPaso(x.no || x.alto ? x : conEspera(x));
     setCola(await leerCola());
     if (resto.length < c.length) refrescar(router);
   }, [router, iniciar, es]);
   // 8a · En la app: lo pendiente y las entregas del turno quedan en el teléfono para abrir sin señal (/repartidor/sin-conexion).
   useEffect(() => { void guardarTurno(entregas, es); }, [entregas, es]);
-  useEffect(() => { void enviarCola(); const on = () => void enviarCola(); const quitar = alCambiarRed((r) => { if (r) on(); }); const i = setInterval(on, 15000); return () => { quitar(); clearInterval(i); }; }, [enviarCola]);
+  const alAbrir = useRef(true);
+  useEffect(() => {
+    void enviarCola(alAbrir.current); alAbrir.current = false;
+    const on = () => void enviarCola(true); const quitar = alCambiarRed((r) => { if (r) on(); });
+    const vuelve = () => { if (document.visibilityState === "visible") on(); }, i = setInterval(() => void enviarCola(), 15000);
+    document.addEventListener("visibilitychange", vuelve);
+    return () => { quitar(); document.removeEventListener("visibilitychange", vuelve); clearInterval(i); };
+  }, [enviarCola]);
   // 9w-7 · «¿Sigues ahí?»: mientras está conectado, el teléfono manda su ÚLTIMO punto cada 30 s (la base guarda solo ese, sin historial) y la pantalla
   // pregunta por ofertas nuevas cada 8 s (además del aviso). Sin conexión no manda nada; sin permiso de ubicación, lo dice.
   useEffect(() => {

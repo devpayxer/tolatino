@@ -5,7 +5,7 @@ import type { PoolClient } from "pg";
 import { cobrarOperacion } from "./cobros";
 import { cfgSql, valor } from "./config";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
-import { encargoEnSuDiaSql, KIND_REPARTO, llegoSql, NUM_REPARTO, propinaSinEntregar, repartoSql, efectivoFaltaSql, efectivoNegocioSql, propinaRealSql, efectivoMal, repartirEfectivo, COBRO_ABIERTO, cobroPorAclarar } from "./reparto-comun";
+import { encargoEnSuDiaSql, KIND_REPARTO, llegoSql, NUM_REPARTO, propinaSinEntregar, repartoSql, efectivoFaltaSql, efectivoNegocioSql, propinaRealSql, efectivoMal, repartirEfectivo, COBRO_ABIERTO, cobroPorAclarar, cuentaAparteSql } from "./reparto-comun";
 import type { ResultadoId } from "./alcohol-id";
 import { empezar as empezarRuta, type RutaToken } from "./ruta";
 
@@ -18,8 +18,8 @@ export async function sancionVigente(userId: string): Promise<"suspension" | "ba
    El servidor decide: solo el repartidor asignado mueve su pedido, un paso a la vez y en orden; el efectivo cobrado queda
    registrado para el cuadre con el negocio; cada paso queda en la línea de tiempo del pedido (y en la del cliente). */
 type Bi = { es: string; en: string };
-/* guardado: el paso no se hizo, pero quedó guardado para que alguien lo decida (lib/cobro-tardio.ts): el teléfono ya puede soltarlo. fin: un paso sin efectivo que ya no
-   tiene remedio (el pedido no es suyo o ya terminó): tampoco se reintenta. */
+/* guardado: el paso no se hizo, pero quedó guardado para que alguien lo decida (lib/cobro-tardio.ts): el teléfono ya puede soltarlo. fin: ya no tiene
+   remedio (el pedido no es suyo o ya terminó): no se reintenta. Sin efectivo, sale del teléfono; con efectivo, se queda a la vista hasta que la persona lo quite. */
 export type ResR = { ok: true } | { ok: false; msg: Bi; guardado?: true; fin?: true };
 const no = (es: string, en: string): ResR => ({ ok: false, msg: { es, en } });
 import { usd as money } from "./dinero-comun";
@@ -50,7 +50,7 @@ export async function corteDe(negocio: string, dia: string | null = null): Promi
        from delivery_drivers d left join lateral (select sum(${efectivoNegocioSql()})::int as efectivo, sum(${propinaRealSql()})::int as propinas, sum(${efectivoFaltaSql()})::int as falta
               from operations o join cities c on c.id = o.city_id where o.driver_id = d.id and o.kind in ${KIND_REPARTO} and (o.cash_collected_at at time zone c.timezone)::date = ${EL_DIA}) ef on true
             left join lateral (select sum(least(l.settled_cents, greatest(0, o.total_cents - o.tip_cents)))::int as efectivo, sum(greatest(0, l.settled_cents - greatest(0, o.total_cents - o.tip_cents)))::int as propinas
-              from delivery_late_steps l join operations o on o.id = l.operation_id join cities c on c.id = l.city_id where l.driver_id = d.id and l.outcome = 'cobro' and not l.in_order and (l.cash_at at time zone c.timezone)::date = ${EL_DIA}) ap on true
+              from delivery_late_steps l join operations o on o.id = l.operation_id join cities c on c.id = l.city_id where l.driver_id = d.id and ${cuentaAparteSql()} and (l.cash_at at time zone c.timezone)::date = ${EL_DIA}) ap on true
       where d.business_id = $1 and (d.status in ('invited', 'active') or coalesce(ef.efectivo, 0) + coalesce(ap.efectivo, 0) + coalesce(ef.falta, 0) > 0) order by d.status = 'active' desc, d.status = 'removed', d.display_name`, [negocio, D]);
   return r.rows.map((x) => ({ id: x.id, nombre: x.nombre, tel: x.tel, vehiculo: x.vehiculo, estado: x.estado, enLinea: x.online, codigo: x.estado === "invited" ? x.codigo : null, vence: x.vence,
     hoy: { entregas: x.entregas, efectivo: x.efectivo, propinas: x.propinas, falta: x.falta, activos: x.activos } }));
@@ -273,14 +273,15 @@ export async function pasoRepartidor(userId: string, numero: string, paso: PasoR
     // «Entregado» que ya no se puede hacer: se guarda lo que dijo (lib/cobro-tardio.ts) o, si nunca tuvo el pedido, se dice que no es suyo.
     const guardar = async (op: string) => {
       const g = await (await import("./cobro-tardio")).guardarTarde(c, { userId, op, efectivo, hora: prueba.hora ?? null });
+      if (g.ok && g.hecho) return { ok: true } as const; // es el mismo efectivo que ya quedó en el pedido
       if (g.ok) tarde = { id: g.id, nuevo: g.nuevo };
-      return g.ok ? { ok: false, guardado: true, msg: g.msg } as const : { ok: false, msg: g.msg ?? noEsTuyo } as const;
+      return g.ok ? { ok: false, guardado: true, msg: g.msg } as const : { ok: false, msg: g.msg ?? noEsTuyo, ...(g.espera ? {} : { fin: true as const }) } as const;
     };
     let o = await leer();
     if (!o) {
       // Quizá lo cambiaron de repartidor mientras este paso esperaba: con el pedido bloqueado por su número se lee otra vez, en otra consulta.
       const op = await (await import("./cobro-tardio")).tomarSuyo(c, userId, numero);
-      if (!op) return { ok: false, msg: noEsTuyo, ...(paso === "entregado" && efectivo != null ? {} : { fin: true as const }) } as const;
+      if (!op) return { ok: false, msg: noEsTuyo, fin: true } as const;
       o = await leer();
       if (!o) return paso === "entregado" ? guardar(op) : { ok: false, msg: noEsTuyo, fin: true } as const;
     }

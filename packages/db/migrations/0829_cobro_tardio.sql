@@ -1,8 +1,8 @@
 -- 0829 · 24 dic · El cobro en efectivo que un repartidor sube tarde se guarda y lo decide una persona.
 --   · delivery_assignments: quién tuvo cada pedido y entre qué horas. La llena un disparador al cambiar operations.driver_id (cualquier puerta, también las futuras); nadie la escribe a mano.
---   · delivery_late_steps: el «Entregado» de quien tuvo el pedido y ya no puede cerrarlo. Una fila por pedido y persona. La hora del teléfono se guarda y se muestra: ni admite ni rechaza.
+--   · delivery_late_steps: el «Entregado» de quien tuvo el pedido y ya no puede cerrarlo. Una declaración abierta por pedido y persona. La hora del teléfono se guarda y se muestra: ni admite ni rechaza.
 --     Queda abierta hasta que alguien del negocio o del equipo decide: 'cobro' (ya cobró), 'no_cobro' o 'sin_efecto'. Nunca decide el propio repartidor.
---   · op_cobro_por_aclarar(pedido): ¿este pedido en curso espera esa decisión (o ya se cobró y se anotó aparte)? La preguntan todos los que asignan, ofrecen, cierran o cancelan.
+--   · op_cobro_por_aclarar(pedido): ¿este pedido en curso espera esa decisión? Decidido, sigue su camino. La preguntan todos los que asignan, ofrecen, cierran o cancelan.
 --   · operations_cobro_abierto: mientras espera, el pedido no pasa a otro repartidor, no se cobra, no se cierra ni lo cancela el cliente, el negocio o el reloj. Quitar al repartidor, lo que
 --     termina DoorDash, lo devuelto a la tienda y la cancelación del equipo siguen. Pista propia: 'cobro_abierto'.
 --   · operations_prueba: el cierre que sale de esa decisión no pide además la foto o el código (solo cambia cuándo corre el disparador).
@@ -26,6 +26,7 @@ create table if not exists delivery_assignments (
 );
 create unique index if not exists delivery_assignments_abierta on delivery_assignments (operation_id) where to_at is null;
 create index if not exists delivery_assignments_pedido on delivery_assignments (operation_id, id desc);
+create index if not exists delivery_assignments_persona on delivery_assignments (driver_user, id desc);
 
 create or replace function operations_asignaciones() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 begin
@@ -36,14 +37,8 @@ begin
   end if;
   return null;
 end $$;
-drop trigger if exists operations_asignaciones_nueva on operations;
-create trigger operations_asignaciones_nueva after insert on operations for each row
-  when (new.kind in ('order', 'market_order') and new.driver_id is not null) execute function operations_asignaciones();
-drop trigger if exists operations_asignaciones on operations;
-create trigger operations_asignaciones after update of driver_id on operations for each row
-  when (new.kind in ('order', 'market_order') and new.driver_id is distinct from old.driver_id) execute function operations_asignaciones();
-
--- Los que ya tienen repartidor hoy (en curso, o terminados hace menos de 72 horas): desde la última vez que se asignó.
+-- Los que ya tienen repartidor hoy (en curso, o terminados hace menos de 72 horas): desde la última vez que se asignó. Solo lee operations: nadie espera. Lo que cambie mientras
+-- tanto lo recoge el repaso corto de (6), ya con los disparadores puestos.
 drop trigger if exists delivery_assignments_antes on delivery_assignments;
 insert into delivery_assignments (operation_id, business_id, city_id, driver_id, driver_user, from_at)
 select o.id, o.business_id, o.city_id, d.id, d.user_id,
@@ -65,7 +60,6 @@ begin
   end if;
   return new;
 end $$;
-create trigger delivery_assignments_antes before insert or update or delete on delivery_assignments for each row execute function delivery_assignments_antes();
 
 -- ── (2) Lo que subió tarde ──
 create table if not exists delivery_late_steps (
@@ -79,12 +73,16 @@ create table if not exists delivery_late_steps (
   cash_cents    integer check (cash_cents >= 0),                -- lo que dijo que le dieron, en total; null: el pedido ya estaba pagado
   other_cents   integer check (other_cents >= 0),               -- después dijo otro monto (el último)
   phone_at      timestamptz,                                    -- la hora que dice su teléfono: se muestra, no decide
+  clock_ok      boolean not null default false,                 -- esa hora cae cuando tuvo el pedido; si no, el efectivo va con la hora en que subió
   received_at   timestamptz not null default now(),
+  changes       integer not null default 0 check (changes >= 0), -- cuántas veces dijo otro monto
+  changed_at    timestamptz,
   blocks        boolean not null default false,                 -- mientras esté abierta, el pedido espera
   status        text not null default 'open' check (status in ('open', 'resolved')),
   outcome       text check (outcome in ('cobro', 'no_cobro', 'sin_efecto')),
   in_order      boolean,                                        -- 'cobro': quedó en el pedido (true) o anotado aquí, sin tocarlo (false)
   settled_cents integer check (settled_cents >= 0),             -- 'cobro': el monto que se dio por cobrado (uno de los que dijo)
+  was_cents     integer check (was_cents >= 0),                 -- 'cobro' que corrige: lo que el pedido tenía anotado de esa misma persona
   cash_at       timestamptz,                                    -- 'cobro': el día de ese efectivo, dentro del tiempo en que tuvo el pedido
   reason        text check (char_length(reason) between 3 and 500),
   resolved_by   uuid references users (id),
@@ -95,16 +93,19 @@ create table if not exists delivery_late_steps (
   warned_at     timestamptz,
   team_at       timestamptz,
   alert_at      timestamptz,
+  refund_at     timestamptz,                                    -- cobrado, y el pedido no se entregó: el caso del equipo por lo que hay que devolverle al cliente
   incident_id   bigint references delivery_incidents (id),      -- su caso en la cola del equipo
-  constraint delivery_late_steps_una unique (operation_id, driver_user),
   constraint delivery_late_steps_decidida check ((status = 'resolved') = (outcome is not null) and (outcome is null) = (resolved_at is null) and (outcome is null) = (resolved_by is null) and (outcome is null) = (resolved_as is null)),
   constraint delivery_late_steps_cobro check (coalesce(outcome = 'cobro', false) = (in_order is not null) and (in_order is null) = (cash_at is null) and (in_order is null) = (settled_cents is null)),
   constraint delivery_late_steps_motivo check (outcome is null or outcome = 'cobro' or reason is not null)
 );
+create unique index if not exists delivery_late_steps_una on delivery_late_steps (operation_id, driver_user) where status = 'open';
+create index if not exists delivery_late_steps_pedido on delivery_late_steps (operation_id);
 create index if not exists delivery_late_steps_abiertas on delivery_late_steps (received_at, id) where status = 'open';
 create index if not exists delivery_late_steps_negocio on delivery_late_steps (business_id, id desc);
 create index if not exists delivery_late_steps_persona on delivery_late_steps (driver_user, id desc);
 create index if not exists delivery_late_steps_aparte on delivery_late_steps (driver_id, cash_at) where outcome = 'cobro' and not in_order;
+create index if not exists delivery_late_steps_devolver on delivery_late_steps (id) where outcome = 'cobro' and not in_order and refund_at is null;
 
 create or replace function delivery_late_steps_antes() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 declare a delivery_assignments; o record;
@@ -116,13 +117,15 @@ begin
     if a.id is null or a.driver_user is null then raise exception 'cobro tardío: esa persona no tuvo el pedido' using errcode = '23514', hint = 'cobro_ajeno'; end if;
     select x.status, x.pay_mode into o from operations x where x.id = new.operation_id;
     new.business_id := a.business_id; new.city_id := a.city_id; new.driver_id := a.driver_id; new.driver_user := a.driver_user;
-    new.received_at := now();
+    new.received_at := now(); new.changes := 0; new.changed_at := null;
+    -- Nunca en el futuro ni antes de tenerlo (cinco minutos por relojes que no van iguales).
+    new.clock_ok := coalesce(new.phone_at >= a.from_at - interval '5 minutes' and new.phone_at <= least(coalesce(a.to_at, now()), now()) + interval '5 minutes', false);
     new.blocks := coalesce(o.status = 'confirmed' and o.pay_mode = 'entrega' and new.cash_cents is not null and (a.to_at is null or a.to_at > now() - interval '72 hours'), false);
-    if new.status <> 'open' or num_nonnulls(new.outcome, new.in_order, new.reason, new.resolved_by, new.resolved_as, new.resolved_at, new.disputed_at, new.cash_at, new.settled_cents) > 0 then raise exception 'cobro tardío: nace abierto'; end if;
+    if new.status <> 'open' or num_nonnulls(new.outcome, new.in_order, new.reason, new.resolved_by, new.resolved_as, new.resolved_at, new.disputed_at, new.cash_at, new.settled_cents, new.was_cents, new.refund_at) > 0 then raise exception 'cobro tardío: nace abierto'; end if;
     return new;
   end if;
-  if (to_jsonb(new) - array['other_cents', 'blocks', 'status', 'outcome', 'in_order', 'settled_cents', 'cash_at', 'reason', 'resolved_by', 'resolved_as', 'resolved_at', 'disputed_at', 'dispute_note', 'warned_at', 'team_at', 'alert_at', 'incident_id', 'business_id', 'city_id'])
-     <> (to_jsonb(old) - array['other_cents', 'blocks', 'status', 'outcome', 'in_order', 'settled_cents', 'cash_at', 'reason', 'resolved_by', 'resolved_as', 'resolved_at', 'disputed_at', 'dispute_note', 'warned_at', 'team_at', 'alert_at', 'incident_id', 'business_id', 'city_id']) then
+  if (to_jsonb(new) - array['other_cents', 'changes', 'changed_at', 'refund_at', 'blocks', 'status', 'outcome', 'in_order', 'settled_cents', 'was_cents', 'cash_at', 'reason', 'resolved_by', 'resolved_as', 'resolved_at', 'disputed_at', 'dispute_note', 'warned_at', 'team_at', 'alert_at', 'incident_id', 'business_id', 'city_id'])
+     <> (to_jsonb(old) - array['other_cents', 'changes', 'changed_at', 'refund_at', 'blocks', 'status', 'outcome', 'in_order', 'settled_cents', 'was_cents', 'cash_at', 'reason', 'resolved_by', 'resolved_as', 'resolved_at', 'disputed_at', 'dispute_note', 'warned_at', 'team_at', 'alert_at', 'incident_id', 'business_id', 'city_id']) then
     raise exception 'cobro tardío: lo que dijo el repartidor no se cambia';
   end if;
   if old.status = 'open' and new.status = 'resolved' then
@@ -144,7 +147,8 @@ begin
     new.blocks := false;
     return new;
   end if;
-  if (to_jsonb(new) - array['other_cents', 'warned_at', 'team_at', 'alert_at', 'incident_id', 'business_id', 'city_id']) <> (to_jsonb(old) - array['other_cents', 'warned_at', 'team_at', 'alert_at', 'incident_id', 'business_id', 'city_id']) then
+  if old.status = 'resolved' and new.other_cents is distinct from old.other_cents then raise exception 'cobro tardío: lo decidido ya no cambia'; end if;
+  if (to_jsonb(new) - array['other_cents', 'changes', 'changed_at', 'refund_at', 'warned_at', 'team_at', 'alert_at', 'incident_id', 'business_id', 'city_id']) <> (to_jsonb(old) - array['other_cents', 'changes', 'changed_at', 'refund_at', 'warned_at', 'team_at', 'alert_at', 'incident_id', 'business_id', 'city_id']) then
     raise exception 'cobro tardío: lo decidido ya no cambia';
   end if;
   return new;
@@ -155,7 +159,7 @@ create trigger delivery_late_steps_antes before insert or update or delete on de
 -- ── (3) Las preguntas ── Volátiles a propósito: quien esperó el candado del pedido ve lo que se guardó mientras esperaba.
 create or replace function op_cobro_por_aclarar(p_op bigint) returns boolean language sql volatile security definer set search_path = public, pg_temp as $$
   select exists (select 1 from delivery_late_steps s join operations o on o.id = s.operation_id
-                  where s.operation_id = p_op and o.status = 'confirmed' and (s.status = 'open' and s.blocks or s.outcome = 'cobro' and not s.in_order)) $$;
+                  where s.operation_id = p_op and o.status = 'confirmed' and s.status = 'open' and s.blocks) $$;
 -- ¿Ya se decidió que ESTE repartidor cobró este pedido, para cerrarlo a su nombre?
 create or replace function op_cobro_aclarado(p_op bigint, p_driver bigint) returns boolean language sql volatile security definer set search_path = public, pg_temp as $$
   select exists (select 1 from delivery_late_steps s where s.operation_id = p_op and s.driver_id = p_driver and s.outcome = 'cobro' and s.in_order) $$;
@@ -183,12 +187,6 @@ begin
   end if;
   return new;
 end $$;
-drop trigger if exists operations_cobro_abierto on operations;
-create trigger operations_cobro_abierto before update of driver_id, status, cash_collected_cents on operations for each row
-  when (new.kind in ('order', 'market_order') and old.status = 'confirmed'
-        and (new.driver_id is distinct from old.driver_id or new.status is distinct from old.status or new.cash_collected_cents is distinct from old.cash_collected_cents))
-  execute function operations_cobro_abierto();
-
 -- Tampoco se pide DoorDash. (El nombre lo pone antes que drive_deliveries_antes: contesta con su pista.)
 create or replace function drive_deliveries_cobro_abierto() returns trigger language plpgsql as $$
 begin
@@ -197,11 +195,6 @@ begin
 end $$;
 drop trigger if exists drive_deliveries_aclarar_cobro on drive_deliveries;
 create trigger drive_deliveries_aclarar_cobro before insert on drive_deliveries for each row execute function drive_deliveries_cobro_abierto();
-
--- La prueba al cerrar (operations_prueba, 0177 y 0463: la función no cambia): el cierre que decidió una persona no la pide otra vez.
-drop trigger if exists operations_prueba on operations;
-create trigger operations_prueba before update of status on operations for each row
-  when (new.status = 'done' and (new.driver_id is null or not op_cobro_aclarado(new.id, new.driver_id))) execute function operations_prueba();
 
 -- ── (5) La alerta del equipo de dinero a las 72 horas ── Se amplía desde la definición que tenga la base.
 do $$
@@ -217,6 +210,33 @@ begin
   execute format('alter table money_alerts add constraint %I %s not valid', 'money_alerts_kind_check', ampliada);
   alter table money_alerts validate constraint money_alerts_kind_check;
 end $$;
+
+insert into config_keys (key, min, max, def, unit, section, label, help, sort) values
+  ('cobro_tarde_dia', 3, 200, 20, '{"es":"al día","en":"per day"}', 'repartidor', '{"es":"Cobros que suben tarde · por repartidor","en":"Late cash reports · per driver"}',
+    '{"es":"Cuántos cobros en efectivo de pedidos que ya no tiene puede declarar un repartidor en 24 horas, contando los cambios de monto. Lo que pasa del tope se queda en su teléfono y se envía después.","en":"How many cash payments for orders they no longer have a driver can report in 24 hours, counting amount changes. Anything over the limit stays on their phone and is sent later."}', 974)
+on conflict (key) do nothing;
+
+-- ── (6) Los disparadores de los pedidos ── Al final: crearlos detiene las escrituras en operations hasta el commit, y después solo queda el repaso de lo que cambió durante el relleno.
+drop trigger if exists operations_asignaciones_nueva on operations;
+create trigger operations_asignaciones_nueva after insert on operations for each row
+  when (new.kind in ('order', 'market_order') and new.driver_id is not null) execute function operations_asignaciones();
+drop trigger if exists operations_asignaciones on operations;
+create trigger operations_asignaciones after update of driver_id on operations for each row
+  when (new.kind in ('order', 'market_order') and new.driver_id is distinct from old.driver_id) execute function operations_asignaciones();
+drop trigger if exists operations_cobro_abierto on operations;
+create trigger operations_cobro_abierto before update of driver_id, status, cash_collected_cents on operations for each row
+  when (new.kind in ('order', 'market_order') and old.status = 'confirmed'
+        and (new.driver_id is distinct from old.driver_id or new.status is distinct from old.status or new.cash_collected_cents is distinct from old.cash_collected_cents))
+  execute function operations_cobro_abierto();
+-- La prueba al cerrar (operations_prueba, 0177 y 0463: la función no cambia): el cierre que decidió una persona no la pide otra vez.
+drop trigger if exists operations_prueba on operations;
+create trigger operations_prueba before update of status on operations for each row
+  when (new.status = 'done' and (new.driver_id is null or not op_cobro_aclarado(new.id, new.driver_id))) execute function operations_prueba();
+update delivery_assignments a set to_at = greatest(now(), a.from_at) from operations o where o.id = a.operation_id and a.to_at is null and o.status = 'confirmed' and o.driver_id is distinct from a.driver_id;
+insert into delivery_assignments (operation_id, business_id, city_id, driver_id, driver_user, from_at)
+select o.id, o.business_id, o.city_id, d.id, d.user_id, now() from operations o join delivery_drivers d on d.id = o.driver_id
+ where o.kind in ('order', 'market_order') and o.business_id is not null and o.status = 'confirmed' and not exists (select 1 from delivery_assignments a where a.operation_id = o.id and a.to_at is null);
+create trigger delivery_assignments_antes before insert or update or delete on delivery_assignments for each row execute function delivery_assignments_antes();
 
 select tolatino_privilegios();
 commit;
