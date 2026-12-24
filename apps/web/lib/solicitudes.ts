@@ -941,10 +941,10 @@ async function laQueYaExiste(userId: string, clave: string, pedir: () => Promise
     return { ok: true, numero: ya };
   }
 }
-/* Abierta = esperando respuesta, o con un precio que vale todavía, o respondida (también solo con «no») mientras otro destino puede contestar
+/* Abierta = esperando respuesta, o con un precio que vale todavía (el suyo, reply.hasta: AUT-23), o respondida (también solo con «no») mientras otro destino puede contestar
    dentro de su plazo. Si todos dijeron «no lo hacemos» no está abierta: no queda nada que esperar ni que reservar. Una por servicio y persona (en una pieza, por la misma pieza); topes por persona (sol_pq_abiertas a la vez y sol_pq_dia al día,
    cotizaciones y piezas de Auto; cada «Mandar otra vez» cuenta en el día como un envío). */
-const ABIERTA_PQ = "(r.status = 'sent' or (r.status = 'answered' and exists (select 1 from request_targets x where x.request_id = r.id and ((x.status in ('rng', 'see', 'ten', 'con') and r.valid_until > now()) or (x.status = 'sent' and r.respond_by > now())))))";
+const ABIERTA_PQ = "(r.status = 'sent' or (r.status = 'answered' and exists (select 1 from request_targets x where x.request_id = r.id and ((x.status in ('rng', 'see', 'ten', 'con') and r.valid_until > now() and coalesce((x.reply->>'hasta')::timestamptz > now(), true)) or (x.status = 'sent' and r.respond_by > now())))))";
 const ENVIOS_HOY = "((r.created_at > now() - interval '1 day')::int + (select count(*) from jsonb_array_elements_text(case when jsonb_typeof(r.form->'re') = 'array' then r.form->'re' else '[]'::jsonb end) e(v) where e.v::timestamptz > now() - interval '1 day'))";
 async function cuentaPq(c: Q, userId: string, rubro: RubroSol = "auto"): Promise<{ abiertas: number; hoy: number }> {
   return (await c.query<{ abiertas: number; hoy: number }>(
