@@ -14,6 +14,7 @@ import { proPaso, totalMandar } from "./acciones-total";
 import { mensajeResponder } from "./acciones-mensajes";
 import { MOT_CAMBIO, MOT_CLIENTE, MOT_OFICINA, totalPro, usd, type MotCambio, type MotOficina } from "@/lib/pro-comun";
 import type { NoPuedo, PasoPro, TotalVista } from "@/lib/total-escrito";
+import { gobDe, type GobComo } from "@/lib/pro-camino";
 import type { Ctx, Editor } from "./Panel";
 import type { EmFila, SolFila, SolPanel, SolRespondida } from "@/lib/solicitudes";
 import type { PlanPanelFila } from "@/lib/planes";
@@ -183,7 +184,9 @@ function proDetalle(c: Ctx, x: CitaPanel, p: NonNullable<CitaPanel["prof"]>, out
   const filas = (z: TotalVista, k: string, fin: string): Bloque => ({ type: "rows", k: `${k} · V${z.version}`, items: [
     { icon: "dollar", t: E2("Honorario", "Fee"), r: usd(z.fee), compact: true, chev: false },
     ...(z.credit ? [{ icon: "check", t: E2("Crédito de la consulta", "Consultation credit"), r: `−${usd(z.credit)}`, compact: true, chev: false } as Fila] : []),
-    ...(z.gov ? [{ icon: "law", t: E2("Gobierno (aparte, a la agencia)", "Government (separately, to the agency)"), r: usd(z.gov), compact: true, chev: false } as Fila] : p.gx ? [{ icon: "law", t: E2("Gobierno: no está en este total", "Government: not in this total"), r: E2("Aparte", "Separate"), compact: true, chev: false } as Fila] : []),
+    ...(z.gov ? [{ icon: "law", t: E2("Gobierno (aparte, a la agencia)", "Government (separately, to the agency)"), r: usd(z.gov), compact: true, chev: false } as Fila] : gobDe(z, p.gx).k === "incluida" ? [{ icon: "law", t: E2("Gobierno: va dentro del honorario", "Government: inside the fee"), r: z.gobIn ? usd(z.gobIn) : E2("Incluida", "Included"), compact: true, chev: false } as Fila]
+      : gobDe(z, p.gx).k === "no" ? [{ icon: "law", t: E2("Tarifa del gobierno", "Government fee"), r: E2("No lleva", "None"), compact: true, chev: false } as Fila]
+      : gobDe(z, p.gx).k === "aparte" ? [{ icon: "law", t: E2("Gobierno: no está en este total", "Government: not in this total"), r: E2("Aparte", "Separate"), compact: true, chev: false } as Fila] : []),
     ...z.extras.map((e, i) => ({ icon: "plus", t: `${nm(e.name)} · ${z.status !== "accepted" && i < z.kept ? E2("ya lo aceptó", "already accepted") : `${E2("opcional", "optional")}${z.status === "accepted" ? (z.extrasOk.includes(i) ? E2(" · lo aceptó", " · accepted") : E2(" · no lo quiso", " · declined")) : ""}`}`, r: usd(e.cents), compact: true, chev: false } as Fila)),
     { icon: "check", t: `Total · ${fin}`, r: usd(z.total + z.extras.reduce((s, e, i) => s + ((z.status === "accepted" ? z.extrasOk.includes(i) : i < z.kept) ? e.cents : 0), 0)), compact: true, chev: false }] });
   if (cambio) out.push(filas(cambio, E2("CAMBIO QUE ESPERA SU OK", "CHANGE AWAITING THEIR OK"), `${E2("vale hasta el", "valid until")} ${nm(cambio.vence)}`),
@@ -210,7 +213,7 @@ function proDetalle(c: Ctx, x: CitaPanel, p: NonNullable<CitaPanel["prof"]>, out
   }
   if (p.siPaso) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("Nadie marcó esta consulta y se cerró sola. Si sí se dio, dilo y manda el total.", "Nobody marked this consultation and it closed on its own. If it did take place, say so and send the total.") },
     { type: "acts", items: [{ l: E2("Sí pasó", "It did happen"), v: "primary", icon: "check", off: c.pending, onClick: () => paso("sipaso", E2(`Listo. ${n} ya lo sabe: manda el total.`, `Done. ${n} knows: send the total.`)) }] });
-  const F = c.form<ProF>(`tot:${x.numero}`, { fee: aDolares(t?.fee ?? p.honorario), gov: aDolares(t?.gov ?? p.gov), hrs: t?.hours ?? p.hrs ?? "", xn: "", xp: "", mot: "" }), z = F.d;
+  const F = c.form<ProF>(`tot:${x.numero}`, { fee: aDolares(t?.fee ?? p.honorario), gov: aDolares(t ? t.gov || t.gobIn : p.gov), como: t?.como ?? (t?.gov || p.gx ? "aparte" : ""), hrs: t?.hours ?? p.hrs ?? "", xn: "", xp: "", mot: "" }), z = F.d;
   const espera = conf && (p.paso === "consulted" || p.paso === "quote"), contratado = conf && p.paso === "hired";
   if (p.disputa && espera) out.push({ type: "note", tone: "warn", icon: "info", t: E2(`Marcaste que no llegó y ${n} dice que sí estuvo. Mándale el total o cierra la consulta sin total.`, `You marked a no-show and ${n} says they were there. Send the total or close the consultation with no total.`) });
   if (contratado) out.push({ type: "acts", items: [
@@ -228,13 +231,14 @@ function proDetalle(c: Ctx, x: CitaPanel, p: NonNullable<CitaPanel["prof"]>, out
         { l: E2("No, seguir", "No, continue"), v: "secondary", icon: null, onClick: () => abrir() }] });
   }
   if (espera || p.renueva || (contratado && ab === "cambio")) {
-    const num = (v: string) => v.replace(/\D/g, "").slice(0, 6), fee = Number(z.fee || 0) * 100, gov = Number(z.gov || 0) * 100, cambia = contratado, T = totalPro(p.det, fee, gov), van = cambia && t ? t.extras.filter((_, i) => t.extrasOk.includes(i)).reduce((s, e) => s + e.cents, 0) : 0;
-    const partes = [`${E2("honorario", "fee")} ${usd(fee)}`, ...(T.credit ? [`− ${E2("crédito", "credit")} ${usd(T.credit)}`] : []), ...(gov ? [`+ ${E2("gobierno", "government")} ${usd(gov)}`] : []), ...(van ? [`+ ${E2("extras que ya aceptó", "extras already accepted")} ${usd(van)}`] : [])].join(" ");
+    const num = (v: string) => v.replace(/\D/g, "").slice(0, 6), fee = Number(z.fee || 0) * 100, { gov, como, gobIn } = gobF(z), cambia = contratado, T = totalPro(p.det, fee, gov), van = cambia && t ? t.extras.filter((_, i) => t.extrasOk.includes(i)).reduce((s, e) => s + e.cents, 0) : 0;
+    const partes = [`${E2("honorario", "fee")} ${usd(fee)}`, ...(T.credit ? [`− ${E2("crédito", "credit")} ${usd(T.credit)}`] : []), ...(gov ? [`+ ${E2("gobierno", "government")} ${usd(gov)}`] : []), ...(como === "incluida" ? [`${E2("con la tarifa del gobierno dentro", "with the government fee inside")}${gobIn ? ` ${usd(gobIn)}` : ""}`] : []), ...(van ? [`+ ${E2("extras que ya aceptó", "extras already accepted")} ${usd(van)}`] : [])].join(" ");
     if (p.renueva) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`${n} no contestó a tiempo. Puedes mandarle otro total sin repetir la consulta.`, `${n} did not answer in time. You can send another total without repeating the consultation.`) });
     out.push({ type: "group", k: cambia ? E2("EL TOTAL NUEVO, POR ESCRITO", "THE NEW TOTAL, IN WRITING") : p.paso === "quote" || p.renueva ? E2("MANDAR UNA VERSIÓN NUEVA", "SEND A NEW VERSION") : E2("EL TOTAL, POR ESCRITO", "THE TOTAL, IN WRITING") });
     if (cambia) out.push({ type: "chips", k: E2("¿POR QUÉ CAMBIA?", "WHY DOES IT CHANGE?"), items: (Object.keys(MOT_CAMBIO) as MotCambio[]).map((k) => ({ l: nm(MOT_CAMBIO[k]), v: z.mot === k ? "selected" : "filter", onClick: () => F.set({ mot: k }) })) });
     out.push({ type: "field", k: E2("TU HONORARIO", "YOUR FEE"), val: z.fee, pre: "$", im: "numeric", ph: "350", onChange: (v) => F.set({ fee: num(v) }) },
-      { type: "field", k: E2("TARIFA DEL GOBIERNO · APARTE · OPCIONAL", "GOVERNMENT FEE · SEPARATE · OPTIONAL"), val: z.gov, pre: "$", im: "numeric", ph: "0", onChange: (v) => F.set({ gov: num(v) }), help: p.gx && !gov ? E2("Este trámite la lleva. Si no la pones, el cliente lee que no está en el total.", "This case has one. If you leave it out, the client reads that it is not in the total.") : E2("La paga el cliente a la agencia. To’Latino nunca la cobra.", "The client pays it to the agency. To’Latino never charges it.") },
+      { type: "chips", k: E2("¿Y LA TARIFA DEL GOBIERNO?", "AND THE GOVERNMENT FEE?"), items: ([["aparte", E2("Aparte", "Separate")], ["incluida", E2("Ya incluida", "Already included")], ["no", E2("No lleva", "None")]] as const).map(([k, l]) => ({ l, v: como === k ? "selected" : "filter", onClick: () => F.set({ como: k }) })) },
+      ...(como === "no" ? [] : [{ type: "field", k: como === "incluida" ? E2("CUÁNTO DE TU HONORARIO ES LA TARIFA · OPCIONAL", "HOW MUCH OF YOUR FEE IS THE GOVERNMENT FEE · OPTIONAL") : E2("TARIFA DEL GOBIERNO · APARTE · OPCIONAL", "GOVERNMENT FEE · SEPARATE · OPTIONAL"), val: z.gov, pre: "$", im: "numeric", ph: "0", onChange: (v: string) => F.set({ gov: num(v) }), help: como === "incluida" ? E2("No se suma: el cliente lee que tu total ya la incluye y que la pagas tú a la agencia.", "It is not added: the client reads that your total already includes it and that you pay the agency.") : como === "aparte" && !gov ? E2("Si no pones cuánto es, el cliente lee que no está en el total.", "If you leave the amount out, the client reads that it is not in the total.") : E2("La paga el cliente a la agencia. To’Latino nunca la cobra.", "The client pays it to the agency. To’Latino never charges it.") } as Bloque]),
       { type: "field", k: E2("HORAS ESTIMADAS · OPCIONAL", "ESTIMATED HOURS · OPTIONAL"), val: z.hrs, ph: "8–15", max: 9, onChange: (v) => F.set({ hrs: v.replace(/[^0-9–-]/g, "") }), help: E2("Si pasa, le pides su OK antes.", "If it goes over, ask for their OK first.") },
       { type: "field", k: E2("EXTRA OPCIONAL · OPCIONAL", "OPTIONAL EXTRA · OPTIONAL"), val: z.xn, ph: E2("Ej. Traducción certificada", "e.g. Certified translation"), max: 60, onChange: (v) => F.set({ xn: v }) },
       ...(z.xn.trim() ? [{ type: "field", k: E2("PRECIO DEL EXTRA", "EXTRA PRICE"), val: z.xp, pre: "$", im: "numeric", ph: "60", onChange: (v: string) => F.set({ xp: num(v) }), help: E2("El cliente lo acepta aparte; puede traerlo él.", "The client accepts it separately; they can bring it themselves.") } as Bloque] : []),
@@ -244,7 +248,7 @@ function proDetalle(c: Ctx, x: CitaPanel, p: NonNullable<CitaPanel["prof"]>, out
       : [{ type: "acts", items: [{ l: E2("Cerrar sin total", "Close with no total"), v: "secondary", icon: null, off: c.pending, onClick: () => abrir("sintotal") }] } as Bloque]));
     out.push(...escribirle(c, x, p, n), ...ayudaCita(c, x.numero, n));
     return { blocks: out, ed: { F, l: cambia ? E2("Mandar el total nuevo", "Send the new total") : E2("Mandar el total por escrito", "Send the written total"), valid: fee > 0 && (!cambia || !!z.mot) && (!z.xn.trim() || Number(z.xp) > 0), always: true,
-      apply: (q: ProF) => totalMandar(id, x.numero, { fee: Number(q.fee || 0) * 100, gov: Number(q.gov || 0) * 100, hours: q.hrs || null, extras: q.xn.trim() ? [{ es: q.xn.trim(), cents: Number(q.xp || 0) * 100 }] : [], motivo: cambia ? q.mot : null }),
+      apply: (q: ProF) => totalMandar(id, x.numero, { fee: Number(q.fee || 0) * 100, ...gobF(q), hours: q.hrs || null, extras: q.xn.trim() ? [{ es: q.xn.trim(), cents: Number(q.xp || 0) * 100 }] : [], motivo: cambia ? q.mot : null }),
       toast: cambia ? E2(`${n} ya ve el total nuevo. Falta su OK.`, `${n} now sees the new total. Their OK is pending.`) : E2(`${n} ya tiene el total por escrito.`, `${n} now has the written total.`) } };
   }
   if (x.st === "done" && p.cierre && ["sinterminar", "sintotal", "nohire"].includes(p.paso ?? "")) {
@@ -255,7 +259,9 @@ function proDetalle(c: Ctx, x: CitaPanel, p: NonNullable<CitaPanel["prof"]>, out
   out.push(...escribirle(c, x, p, n), ...salidasCita(c, x), ...ayudaCita(c, x.numero, n));
   return { blocks: out, ed: null };
 }
-type ProF = { fee: string; gov: string; hrs: string; xn: string; xp: string; mot: string };
+/* Lo que se manda de la tarifa del gobierno: la cantidad se suma solo si va aparte; incluida, solo se dice cuánto del honorario es. */
+const gobF = (q: ProF): { gov: number; como: GobComo | null; gobIn: number } => { const n = Number(q.gov || 0) * 100, como = q.como || (n ? "aparte" : null); return { gov: como === "aparte" ? n : 0, como, gobIn: como === "incluida" ? n : 0 }; };
+type ProF = { fee: string; gov: string; /* "" = no lo ha dicho */ como: GobComo | ""; hrs: string; xn: string; xp: string; mot: string };
 const aDolares = (cents: number) => (cents ? String(Math.round(cents / 100)) : "");
 const sumaDias = (ymd: string, n: number) => new Date(Date.parse(`${ymd}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 /* La oficina escribe primero, sobre esta consulta (mensajes › ESCRIBE_SQL). Va a la conversación de siempre. */

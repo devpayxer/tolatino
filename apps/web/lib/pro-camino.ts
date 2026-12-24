@@ -21,5 +21,17 @@ export const esUna = (det: Record<string, unknown> | null | undefined) => det?.c
 /* La cita guardó que su trámite lleva tarifa del gobierno, se sepa cuánto o no. Donde se diga un total que no la incluye, va con SIN_GOB. */
 export const llevaGob = (det: { gx?: unknown; gov?: unknown } | null | undefined) => det?.gx === true || Number(det?.gov ?? 0) > 0;
 export const SIN_GOB = { es: "más la tarifa del gobierno", en: "plus the government fee" };
+/* 1188 · Lo que la oficina dice de esa tarifa al mandar el total por escrito, leído en un solo sitio: el panel, la cita, el aviso y la reseña salen de aquí (guardián proRespuestas).
+   monto: va aparte y se sabe cuánto · aparte: va aparte y no está en el total · incluida: va dentro del honorario (cents = cuánto, 0 si no lo puso) · no: no lleva · null: no dijo nada. */
+export const GOB_COMO = ["aparte", "incluida", "no"] as const;
+export type GobComo = (typeof GOB_COMO)[number];
+export type GobDe = { k: "monto" | "aparte" | "incluida" | "no" | null; cents: number };
+export const gobDe = (t: { gov: number; como: GobComo | null; gobIn: number }, lleva: boolean): GobDe =>
+  t.como === "incluida" ? { k: "incluida", cents: t.gobIn } : t.como === "no" ? { k: "no", cents: 0 } : t.gov > 0 ? { k: "monto", cents: t.gov } : { k: t.como === "aparte" || lleva ? "aparte" : null, cents: 0 };
+/* Lo que la reseña guarda de la tarifa del gobierno: si ese total no la incluye, o si va dentro (y cuánto, 0 si no lo dijo). */
+export const gobHecho = (g: GobDe): { sinGob?: true; gobIn?: number } => (g.k === "aparte" ? { sinGob: true } : g.k === "incluida" ? { gobIn: g.cents } : {});
+/* Lo que se dice pegado a un total: nada si la cantidad ya está sumada, si no lleva o si no se sabe. */
+export const conGob = (g: GobDe, usd: (n: number) => string): { es: string; en: string } => g.k === "aparte" ? { es: ` ${SIN_GOB.es}`, en: ` ${SIN_GOB.en}` }
+  : g.k === "incluida" ? { es: `, incluye la tarifa del gobierno${g.cents ? ` (${usd(g.cents)})` : ""}`, en: `, includes the government fee${g.cents ? ` (${usd(g.cents)})` : ""}` } : { es: "", en: "" };
 export const GOV_APARTE_SQL = (i: string) => `(coalesce((${i}.svc_attrs->>'gov')::int, 0) = 0
     and (coalesce(${i}.svc_attrs->>'gx', '') = 'true' or exists (select 1 from service_templates tg where tg.id = ${i}.template_id and 'gobierno' = any(tg.marks))))`;
