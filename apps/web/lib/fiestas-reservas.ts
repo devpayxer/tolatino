@@ -6,10 +6,10 @@ import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
 import { contexto, type Ctx } from "./citas";
-import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, SWEEP, type Retenida } from "./cobros";
+import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, soltarVerificacion, SWEEP, type Retenida } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, pideSoltarSi, sinDevoluciones, soltadaO, vistaSoltada, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
-import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
+import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 type Q = PoolClient | ReturnType<typeof db>;
 import { diasOcupados, recalcularFiltrosFiesta } from "./fiestas";
 import { diaFiesta, EVT, sumarDias, type Bi, type SvcFiesta } from "./fiestas-comun";
@@ -113,6 +113,13 @@ export type FiestaIn = { vistoGratis?: boolean;
   donde?: { k: "local" | "casa" | "salon"; id?: string } | null; nota?: string; sms?: boolean; pm?: string | null; clave: string;
 };
 type Res = { ok: true; numero: string } | { ok: false; msg: Bi; precio?: true; tarjeta?: true; fecha?: true; verificar?: import("./pagos/pasarela").Verificar };
+/* Las verificaciones del banco (3-D Secure) que dejó este mismo envío, vivas y sin cobro en el libro: true si no queda ninguna. */
+async function soltarSinDeposito(c: PoolClient, userId: string, x: { id: string; city: string }, clave: string): Promise<boolean> {
+  const L = (await c.query<{ pi: string; amt: number }>(`select a.pi, a.amount_cents as amt from payment_actions a where a.user_id = $1::uuid and a.kind = 'en_sesion' and a.status in ('pendiente', 'verificada')
+      and left(a.base_idem, 44) = $2::text and not exists (select 1 from payments p where p.stripe_payment_intent = a.pi) order by a.created_at`, [userId, `fiesta-${clave}-`])).rows;
+  for (const a of L) if ((await soltarVerificacion(a.pi, { que: { es: "Verificación del banco de una fiesta que ya no pide depósito", en: "Bank verification of a party that no longer asks for a deposit" }, monto: a.amt, persona: userId, negocio: x.id, ciudad: x.city, luego: "sigue", ultimo: false })).e !== "liberada") return false;
+  return true;
+}
 export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, entorno: string, ip: string | null): Promise<Res> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.svc)) || !YMD.test(String(f?.day))) return no("Revisa tu solicitud y vuelve a intentarlo.", "Check your request and try again.");
   const nota = String(f.nota ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 300);
@@ -178,6 +185,9 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
     if (pend >= 3) { await c.query("rollback"); return no("Tienes 3 solicitudes esperando respuesta. Espera a que te contesten.", "You have 3 requests waiting for a reply. Wait for an answer."); }
     // El depósito: solo con la cuenta de cobro del negocio; nunca más que el total; la visita, $0.
     const dep = vis || !x.cuenta ? 0 : Math.min(aj.dep, calc.tot);
+    // DI (0789) · Si mientras el banco verificaba la tarjeta el depósito dejó de pedirse, esa retención ya no se usa: se suelta ahora, no cuando venza. Si no se suelta, no se sigue.
+    if (dep === 0 && !(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // es su verificación
+    if (dep === 0 && !(await soltarSinDeposito(c, userId, x, f.clave))) { await c.query("rollback"); return no("Tu banco no respondió. Prueba de nuevo en un momento.", "Your bank did not respond. Try again in a moment."); }
     const numero = `F-${(await c.query<{ n: string }>(`select nextval('party_seq')::text as n`)).rows[0]!.n}`;
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (dep > 0) {

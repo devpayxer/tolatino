@@ -96,6 +96,13 @@ const clave = () => crypto.randomUUID(), pm = `pm_sim_visa_4242_${TAG}00`;
     const dF = (x) => (x.r.ok ? sql(`select o.deposit_cents || '/' || (select count(*) from payments p where p.operation_id = o.id) from operations o where o.number = '${x.r.numero}'`) : JSON.stringify(x.r));
     const f1 = await fie(); ok(f1.b.aj.dep === 0 && f1.f === 0 && dF(f1) === '0/0', 'cerrada: la fecha de la fiesta se pide sin depósito y no se retiene nada', { a: f1.b.aj.dep, f: f1.f, d: dF(f1) });
     estado('fiesta', null); const f2 = await fie(); ok(f2.b.aj.dep > 0 && f2.f === f2.b.aj.dep && /^[1-9]\d*\/1$/.test(dF(f2)), 'abierta: con su depósito retenido, como siempre', { a: f2.b.aj.dep, f: f2.f, d: dF(f2) }); estado('fiesta', 'NJ');
+    // Lo pedido antes de cerrar termina con su depósito; y si se cierra mientras el banco verifica, la retención de ese envío se suelta al volver.
+    const dF2 = sql(`select user_id from business_members where business_id = '${N.fiesta}' and kind = 'owner' and status = 'active' limit 1`), c2 = f2.r.ok ? await FR.responderFecha(N.fiesta, f2.r.numero, 'confirmar', dF2) : f2.r;
+    ok(c2.ok && sql(`select o.status || '/' || (p.status in ('captured', 'succeeded', 'paid')) from operations o join payments p on p.operation_id = o.id where o.number = '${f2.r.numero}'`) === 'confirmed/true', 'cerrada: la que ya tenía depósito se confirma y lo cobra', { c2, p: sql(`select p.status from payments p join operations o on o.id = p.operation_id where o.number = '${f2.r.numero}'`) });
+    const k3 = clave(), pm3 = `pm_sim_visa_3184_${TAG}00`, dia3 = f2.b.hoy && Array.from({ length: 60 }, (_, i) => new Date(Date.parse(`${f2.b.hoy}T12:00:00Z`) + (110 + i) * 864e5).toISOString().slice(0, 10)).find((d) => !f2.b.ocupadas.includes(d) && !f2.b.tomadas[d]);
+    const con3 = () => FR.pedirFecha(U, N.fiesta, { svc: sF, day: dia3, m: 1080, e: 'quince', g: 30, qty: 1, horas: 4, donde: null, pm: pm3, clave: k3 }, 'pruebas', null), viva = () => sql(`select coalesce(string_agg(status, ','), '') from payment_actions where base_idem like 'fiesta-${k3}-%'`);
+    estado('fiesta', null); const v1 = await con3(), antes3 = viva(); estado('fiesta', 'NJ'); const v2 = await con3();
+    ok(!v1.ok && antes3 === 'pendiente' && v2.ok && dF({ r: v2 }) === '0/0' && viva() === 'soltada', 'si se cierra mientras el banco verifica, nace sin depósito y aquella retención se suelta', { v1, antes3, v2, d: viva() });
     ok(sql(`select array_to_string(filtros_a_la_vista('${N.fiesta}', 'NEG-FIESTA', array['deposit', 'visita']), ',')`) === 'visita', 'el buscador no lo cuenta como «aparta con depósito» donde está cerrada');
     ok((await FL.formasCerradas(N.lay)).length === 6, 'el panel de ese negocio sabe cuáles están cerradas');
 

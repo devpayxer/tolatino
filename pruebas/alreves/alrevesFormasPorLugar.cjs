@@ -9,6 +9,10 @@ const R = path.join(__dirname, '..', '..'), G = 'formasPorLugar', L = 'apps/web/
   casos.push(
     // Preguntar después de retener.
     [`${L}fiestas-reservas.ts`, 'if (!vis && x.cuenta && aj.dep > 0 && !(await formaExigir(c, "fiesta_deposito", negocio))) aj.dep = 0;', '', 'fiesta_deposito'],
+    [`${L}fiestas-reservas.ts`, 'if (aj.dep > 0 && !(await formaAbierta("fiesta_deposito", negocio))) aj.dep = 0;', '', 'ya no deja de enseñar'],
+    [`${L}fiestas-reservas.ts`, 'if (dep === 0 && !(await soltarSinDeposito(c, userId, x, f.clave)))', 'if (false)', 'suelta la verificación'],
+    [`${L}categoria.ts`, ', "reporta", "deposit"];', ', "reporta"];', 'ya no deja de enseñar'],
+    ['packages/db/migrations/0789_forma_fiesta_deposito.sql', "not forma_abierta('fiesta_deposito', p_business)", 'false', 'filtros_a_la_vista'],
     [`${L}fiestas-publico.ts`, 'if (s && s.dep > 0 && !(await formaAbierta("fiesta_deposito", negocio))) s.dep = 0;', '', 'ya no deja de enseñar'],
     [`${L}noche-reservas.ts`, (t) => t.replace(R1, '').replace('    // El código de la puerta: 4 cifras', `${R1}    // El código de la puerta: 4 cifras`), null, 'tiene que ir antes'],
     // Preguntar por lo que ya está en curso.

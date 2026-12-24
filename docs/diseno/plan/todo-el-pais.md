@@ -158,3 +158,18 @@ La hizo otro modelo el 23 dic, contra el código y la base local: 12 hallazgos, 
 - Permisos: `permiso_vigente` y `articulo_en_estado` cambian juntas al estado del negocio, en la migración de Pendientes. Hasta entonces se exige el del estado de la ciudad y el del destino.
 - El cambio de dirección o de punto que hace el equipo (`acciones-negocios`) no actualiza el estado: espera a Productos.
 - El alta con una calle que no está en el mapa queda con el estado de su ciudad; la revisión del equipo lo ve.
+
+## 11. Relevo (24 dic)
+**Dónde va.** Rama `claude/carril-pais`: B (en el Paquete 5) y, encima, D y E, la tasa de la ciudad con su candado (0788) y el depósito de Fiestas (0789), que van juntos en el Paquete 6. El carril los monta
+sobre `claude/integracion` cuando Integración avise de que el Paquete 5 está empujado, resuelve los choques de código y da un número nuevo.
+
+**El candado (0788) se quita con otra migración cuando se cumplan las tres:**
+1. Una tasa con tres decimales, por estado, para evento privado, estimados, total del carro y citas del panel.
+2. Que el cambio de dirección o de punto que hace el equipo (`acciones-negocios`) actualice el estado del negocio.
+3. Los permisos por el estado del negocio: `permiso_vigente` y `articulo_en_estado` juntas, en la 0807 de Pendientes.
+
+**Sin empezar, esperan su turno:**
+- Impuesto de un envío a otro estado: hoy sale sin impuesto y así sigue hasta que conteste el contador. No se abrió a medias: pide su tabla con fuente y fecha, su gestión en Super Admin, su guardián y otra
+  mirada, y la respuesta puede ser enviar solo dentro de Pensilvania. Ojo: varios estados vecinos suman tasas locales, y la del estado sola no basta.
+- C (reparto y panel) y los informes por día (0781), sobre lo de Pendientes.
+- `compa/contexto-negocio.ts`, `ficha.ts`, `alcohol-reglas.ts`, `legal.ts`, `Entrar.tsx`, la portada y el pie: textos y reglas que dan por hecha Pensilvania.

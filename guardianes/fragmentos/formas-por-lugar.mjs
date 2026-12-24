@@ -53,6 +53,8 @@ export function formasPorLugar({ readFileSync, existsSync, falla, ultimaFn, sinC
     if (/\bforma_exigir\(/.test(txt(f))) falla(G, f, 0, "la puerta se pregunta con formaExigir (lib/formas-lugar.ts)");
   }
   for (const [f, x] of ENSENA) if (!txt(f).includes(x)) falla(G, f, 0, `ya no deja de enseñar lo que está cerrado en ese estado: falta «${x.slice(0, 90)}»`);
+  if (!/p_cat = 'NEG-FIESTA' and p_fv && array\['deposit'\] and not forma_abierta\('fiesta_deposito', p_business\) then array_remove\(p_fv, 'deposit'\)/.test(ultimaFn("filtros_a_la_vista"))) falla(G, M, 0, "filtros_a_la_vista: «aparta con depósito» ya no se quita donde está cerrado");
+  const FI = txt(`${L}fiestas-reservas.ts`), fa = FI.indexOf("if (dep === 0 && !(await soltarSinDeposito(c, userId, x, f.clave)))"); if (fa < 0 || fa > FI.indexOf("pasarela.retener(")) falla(G, `${L}fiestas-reservas.ts`, 0, "una fiesta que ya no pide depósito suelta la verificación del banco que dejó su envío");
   const u = (n) => ultimaFn(n).replace(/\s+/g, " ").toLowerCase();
   const ab = u("forma_abierta"), ex = u("forma_exigir"), ca = u("formas_por_lugar_candado");
   if (!ab.includes("f.state = coalesce(b.state, c.state) and (f.city_id is null or (f.city_id = b.city_id and c.state = f.state))") || !/order by \(f\.city_id is not null\) desc limit 1\), false\)/.test(ab)) falla(G, M, 0, "forma_abierta: manda el estado del negocio; la ciudad, solo si es de ese estado; sin fila, cerrada");
