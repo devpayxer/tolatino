@@ -984,3 +984,55 @@ Con una disputa abierta, la cuenta va al equipo en vez de cobrarse sola. En «Re
 **Comprobación:** Visto una vez; el código lo explica. Cierto.
 
 ### Seguridad · S-98
+
+## Paquete 5, repaso (24 dic, copia local limpia de `f0e929c0c`, teléfono ES y computadora EN)
+
+**Pasa:** quien cocina en casa (la calle no sale en la página ni al pagar, aparece al aceptar, otra persona no la ve y se vuelve a esconder un día después de recoger); filtro halal, del panel a la lista; seguro en la cita del consultorio (lo aceptan, no lo aceptan, sin seguro, no atienden sin seguro; elegir otro no cambia el principal); Mi cuenta › Pagos (todos los estados, y cada fila abre su pantalla en pedido, cita, mesa, boletos y evento privado); «no cobra en la app»; Free con el tope del mes gastado («pide llamando»); a quién le llega la propina; transferir boletos (a quien tiene cuenta, a quien no, a tu propio número, otra persona con el enlace, deshacer).
+
+**Arreglados y repetidos:** ADM-1, 3, 6, 7, 8, 9, 12, 13, 14, TAR-1, TAR-6, CTA-4 y CAT-2. TAR-5 solo visto en el código. ADM-11 y CAT-5 no se repitieron.
+
+**Sigue igual:** ADM-10. «12,5» guarda 125 y «1,5» guarda 15 en Super Admin › Configuración (`apps/web/lib/config.ts:232`); en el paquete solo entró la pieza común.
+
+**No se probó:** El Compa contestando la dirección de quien cocina en casa, movimientos de mercado, renta, viaje, noche, plan y Mandao en Pagos, y la transferencia que vence sola.
+
+### COM-19 · Un precio escrito con coma se publica cien veces más caro: «12,50» sale a $1,250 · frena abrir
+
+Dónde: Panel › Menú › un plato, teléfono, ES. Pasos: 1) en PRECIO escribir «12,50»; 2) Guardar. Se ve: el campo se come la coma y queda «1250»; dice «Guardado · ya se ve en tu página» y la página lo vende a $1,250. Debería verse: $12.50. Un teclado de teléfono en español puede ofrecer solo la coma para los decimales. Código: `apps/web/app/panel/Menu.tsx:351` y `app/panel/acciones-menu.ts:103`. El mismo filtro está, visto solo en el código, en `app/panel/`: `Oficios.tsx:23`, `Solicitudes.tsx:17`, `EventosPanel.tsx:57`, `EventoPrivado.tsx:21`, `Estimado.tsx:17`, `Autos.tsx:79` e `Inmuebles.tsx:85`, en la propina «Otro» de `n/[id]/pagar/Pagar.tsx:536` y en `app/admin/acciones-catalogo.ts:471`. Misma clase que ADM-10. Repetido: dos platos (12,50 → $1,250; 9,99 → $999).
+
+**Comprobación:** Comprobado: lo encontró el otro modelo en el código y se repitió en pantalla y en la base.
+
+### COM-18 · «Vendido hoy» cuenta pedidos que todavía están en cocina · se nota
+
+Dónde: Panel › Hoy, teléfono, ES. Pasos: 1) anotar «Vendido hoy» ($32); 2) aceptar un pedido de $8.48. Se ve: sube a $41 al aceptar, sin entregarlo; también cuenta uno que va en camino. La ayuda (`panel-pedidos.md:32`) dice que cuenta al entregarse. Suma por el día en que se pidió, así que uno pedido ayer y entregado hoy no entra. Código: `apps/web/lib/pedidos.ts` (columna `vendido`, cerca de la línea 175). La cuenta correcta ya existe, `vendidoHoy` en `lib/cobros.ts:1560`, pero ninguna pantalla la usa.
+
+**Comprobación:** Visto en pantalla y contra la base ($40.82 = 4 pedidos, 2 sin terminar). Sin otro modelo.
+
+### COM-17 · Al pagar a quien cocina en casa, el texto sale roto y «Cómo llegar» lleva a un punto aproximado sin decirlo · se nota
+
+Dónde: /n/{negocio}/pagar, teléfono ES y computadora EN, negocio que trabaja desde casa. Se ve: «Recoges en La dirección se ve al confirmar» («Pick up at The address shows once confirmed») y, al lado, «Cómo llegar», que abre el mapa en un punto redondeado. Debería verse: «La dirección se ve al confirmar», sin ese botón o con «zona aproximada». Código: `apps/web/app/(app)/n/[id]/pagar/Pagar.tsx:459-463`; el mismo texto en `pedido/[num]/Pedido.tsx:76`. Repetido: ES y EN.
+
+**Comprobación:** Comprobado en el código.
+
+### COM-16 · En español sigue «Pickup» en la tarjeta de Hoy · menor
+
+Dónde: página del negocio, teléfono, ES. Se ve: «Pickup o para comer aquí», con «RECOGER» justo debajo. Código: `apps/web/lib/ficha.ts:154`. Los del menú y el panel ya están anotados en LAUNCH.
+
+**Comprobación:** Comprobado: el barrido figura como hecho y este no está anotado.
+
+### EVT-34 · Pagar boletos: si la tarjeta falla, parece que el botón no hizo nada · se nota
+
+Dónde: /eventos/pagar/{apartado}, teléfono, ES. Pasos: 1) sin bajar la página, tocar «Pagar $13.50» con una tarjeta rechazada (0002) o una que ya se quitó. Se ve: la pantalla queda igual; el aviso está unos 300 px por debajo de lo visible. Debería verse: el aviso junto al botón, o subir la página como hace Comida. Código: `apps/web/app/(app)/eventos/pagar/[apartado]/Pagar.tsx:49-60` y `:115`. Repetido: tres veces, con las dos causas. El mismo orden se ve en el código, sin probarlo en pantalla, en los formularios de `n/[id]/`: cita, viaje, consulta, noche, inscribirme, apartar, fiesta, ver, tramite y visita.
+
+**Comprobación:** Comprobado en el código; la posición se midió en pantalla.
+
+### DOC-1 · Un consultorio que solo atiende con seguro dice en grande «HOY · No atienden» · se nota
+
+Dónde: /n/dental-sonrisa, teléfono ES y computadora EN («TODAY · Not seen»), con «sin seguro» apagado. Se ve: «No atienden» como título del día, con punto verde y el botón de cita activo: parece cerrado. Debería verse: «Solo con seguro». Código: `apps/web/app/(app)/n/[id]/Salud.tsx:61` y `:65`, y `FichaNueva.tsx:179-180`. No pasa si hay espera o es solo sin cita.
+
+**Comprobación:** Comprobado en el código.
+
+### DOC-2 · «Agregar otro seguro» en la cita hay que tocarlo dos veces · menor
+
+Dónde: /n/{consultorio}/consulta, teléfono, ES, con un seguro ya guardado. Se ve: el botón abre una hoja con el mismo seguro y otro «Agregar otro seguro»; solo el segundo abre el formulario. Debería abrirlo directo.
+
+**Comprobación:** Sin comprobar por otro modelo; repetido dos veces.
