@@ -43,7 +43,13 @@ negocio. Tema: panel._
 | Marcaste «No llegaron» por error, o sí vinieron | **Sí vinieron**, en el detalle, hasta 7 días después. Deja de contar en su historial y el cliente recibe el aviso. |
 | Alguien tocó «Avísame si se libera» en una hora llena | Lo ves en **Esperan que se libere una mesa** (Clientes › Reservaciones y Lo que vendes › Reservaciones): el día, la hora, para cuántas personas y cuántos esperan, sin nombres. En **Hoy** sale si es para hoy. No tienes que hacer nada: si se cancela una mesa a esa hora, o agregas mesas, se la ofrecemos al primero de la fila y se la guardamos unos minutos. |
 | Quieres decirle algo al cliente | **Escribirle**, en el detalle de la reservación: abre la conversación en Mensajes. Pide el permiso «Mensajes». Se puede mientras la mesa está viva y hasta 7 días después. |
-| El cliente cancela tarde | Lo ves en el historial como cancelación tardía. No hay cargo para nadie. |
+| El cliente cancela tarde | Lo ves en el historial como cancelación tardía. No hay cargo, salvo que esa mesa tenga una tarjeta en garantía. |
+| Pides una **tarjeta en garantía** (cuando esté disponible en tu ciudad) | En Reglas eliges cuánto por persona (hasta $25) y desde cuántas personas. Necesitas cobrar con tarjeta. Al reservar no se cobra nada. Lo que cambies vale para las reservaciones nuevas. |
+| No llegan, o cancelan tarde, con garantía | El cliente recibe el aviso y tiene 48 horas para contestar. Si no contesta, se cobra una vez y va en tu próximo pago. Si no está de acuerdo, el cobro se detiene y lo decide To’Latino; si nadie lo decide en 7 días, queda sin cargo. |
+| Marcas «No llegaron» más de 48 horas después de la reservación | Ya no hay cargo. |
+| Tú cancelas, cambias la hora o corriges con «Sí vinieron» | No hay cargo. Si ya se había cobrado, se devuelve completo. |
+| Quieres perdonar el cargo | En la reservación, **Quitar el cargo**. Si ya se cobró, **Devolver**: vuelve completo a la tarjeta del cliente. |
+| El banco no acepta el cargo | Te avisamos. No se vuelve a intentar. |
 | El cliente pide cambiar una reservación confirmada | Sale en **Hoy** con «PIDE CAMBIO» (y te llega un aviso). En el detalle: la hora, personas y área que pide, **Aceptar el cambio** o **No se puede**. Su reservación actual sigue en pie hasta que respondas. |
 | No respondes al cambio en 30 minutos con el local abierto (o llega la hora) | Se cierra solo y la reservación queda como estaba. |
 | Aceptas un cambio y ya no tienes mesa a esa hora | No deja aceptarlo: usa «No se puede». |
@@ -66,6 +72,8 @@ ajustes, «Lo que vendes».
 
 ## Preguntas frecuentes
 **¿To’Latino cobra por las reservaciones?** No. Sin cargo ni comisión.
+
+**¿Veo la tarjeta del cliente?** No. Ves cuánto es la garantía y en qué va, nunca la tarjeta.
 
 **¿Se puede cambiar una reservación ya confirmada?** El cliente lo pide desde su reservación; tú lo aceptas o no desde el
 detalle. Si no puedes, todo queda como estaba.
@@ -110,7 +118,13 @@ detalle. Si no puedes, todo queda como estaba.
 | You marked "No-show" by mistake, or they did come | **They did come**, in the detail, up to 7 days later. It stops counting in their history and the customer gets a notice. |
 | Someone tapped "Let me know if it opens up" for a full time | You see it in **Waiting for a table to open up** (Clients › Reservations and What you sell › Reservations): the day, the time, for how many guests and how many are waiting, without names. **Today** shows it when it is for today. Nothing to do: if a table at that time is cancelled, or you add tables, we offer it to the first in line and hold it for a few minutes. |
 | You want to tell the customer something | **Message**, in the reservation's detail: it opens the conversation in Messages. It needs the "Messages" permission. You can do it while the table is live and up to 7 days later. |
-| The customer cancels late | You see it in the history as a late cancellation. There is no charge for anyone. |
+| The customer cancels late | You see it in the history as a late cancellation. There is no charge, unless that table has a card guarantee. |
+| You ask for a **card as a guarantee** (when available in your city) | In Rules you choose how much per person (up to $25) and from how many guests. You need card payments on. Nothing is charged when booking. Your changes apply to new reservations. |
+| They do not show up, or cancel late, with a guarantee | The customer is told and has 48 hours to reply. With no reply, it is charged once and goes in your next payout. If they disagree, the charge is put on hold and To’Latino decides; if nobody decides within 7 days, there is no charge. |
+| You mark “No-show” more than 48 hours after the reservation | There is no charge anymore. |
+| You cancel, change the time or correct it with “They did come” | There is no charge. If it was already charged, it is refunded in full. |
+| You want to waive the charge | In the reservation, **Remove the charge**. If it was already charged, **Refund**: it goes back to the customer’s card in full. |
+| The bank declines the charge | We tell you. It is not tried again. |
 | The customer asks to change a confirmed reservation | It shows in **Today** with "CHANGE ASKED" (and you get a notice). In the detail: the time, people and area they ask for, **Accept the change** or **Can't**. Their current reservation stays in place until you reply. |
 | You do not reply to the change within 30 minutes of being open (or the time arrives) | It closes by itself and the reservation stays as it was. |
 | You accept a change and you no longer have a table at that time | It does not let you accept: use "Can't." |
@@ -133,6 +147,8 @@ Every step is recorded in the audit log with who did it. Replying and marking ar
 
 ### FAQ
 **Does To'Latino charge for reservations?** No. No fee and no commission.
+
+**Do I see the customer’s card?** No. You see how much the guarantee is and where it stands, never the card.
 
 **Can a confirmed reservation be changed?** The customer asks for it from their reservation; you accept it or not from the detail. If you cannot,
 everything stays as it was.

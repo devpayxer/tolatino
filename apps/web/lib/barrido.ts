@@ -119,6 +119,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["cierreSinCancelar", async () => (await import("./pedido-cancelar")).avisarCierreSinCancelar()],
         // S-89 · Un pedido o un encargo aceptado que llega a su hora sin estar listo, y el listo que nadie recoge: avisos, otra hora, el equipo y su cierre.
         ["pedidosTarde", async () => (await import("./pedido-tarde")).barrerPedidosTarde()],
+        // C-11a (1281) · La tarjeta en garantía de una mesa: los avisos que se deben, el cobro a las 48 horas, la devolución y lo que se suelta.
+        ["garantiasMesa", async () => (await import("./mesa-garantia")).barrerGarantias()],
         ["entregasTarde", async () => (await import("./entrega-tarde")).barrerEntregasTarde()],
         // P-2 · Los encargos aceptados: el que llega a su día de preparación pasa a «En cocina» (una vez), el recordatorio al negocio y el cobro que quedó
         // pendiente al aceptar (con su aviso y su recibo).

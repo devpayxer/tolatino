@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ComponentType } from "react";
 import type { Grupo, RsvPublica } from "@/lib/reservas";
 import { horasMesa, rapidoMesa, retenerMesa } from "./acciones-reserva";
+import { usd as dinero } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { plazoMesaFrase } from "@/lib/plazo-txt";
 
@@ -69,8 +70,10 @@ export function useRsv(r: RsvPublica | null, es: boolean, sesion: boolean, edita
     void horasMesa(r.negocio.id, i, p, a, editar).then(setG);
   };
   const cerrado = r.plazo && !r.plazo.abierto ? plazoMesaFrase(r.plazo, r.negocio.nombre, es) : null; // fuera de su horario: cuándo le contestan de verdad
+  const pide = r.gar && p != null && p >= r.gar.desde ? r.gar : null; // C-11a · tarjeta en garantía para este grupo
   const pol = [
-    ["dollar", E2("Sin depósito ni cargo por reservar.", "No deposit or charge to book.")],
+    ["dollar", !r.gar ? E2("Sin depósito ni cargo por reservar.", "No deposit or charge to book.") : r.gar.desde <= 1 ? E2(`Se pide una tarjeta en garantía: ${dinero(r.gar.porPersona)} por persona, solo si no llegan o cancelan tarde.`, `A card is kept as a guarantee: ${dinero(r.gar.porPersona)} per person, only if you do not show up or cancel late.`)
+      : E2(`Sin depósito. Desde ${r.gar.desde} personas se pide una tarjeta en garantía: ${dinero(r.gar.porPersona)} por persona, solo si no llegan o cancelan tarde.`, `No deposit. From ${r.gar.desde} guests a card is kept as a guarantee: ${dinero(r.gar.porPersona)} per person, only if you do not show up or cancel late.`)],
     ["clock", E2(`Te guardan la mesa ${r.hold} minutos después de la hora.`, `They hold your table ${r.hold} minutes past the time.`)],
     ["calendar", E2(`Cambiar o cancelar: gratis hasta ${r.cxH} ${r.cxH === 1 ? "hora" : "horas"} antes.`, `Change or cancel for free up to ${r.cxH} ${r.cxH === 1 ? "hour" : "hours"} before.`)],
     ["restaurant", E2(`La mesa es tuya por ${r.dur === 60 ? "1 hora" : r.dur === 120 ? "2 horas" : "1 h 30 min"}.`, `The table is yours for ${r.dur === 60 ? "1 hour" : r.dur === 120 ? "2 hours" : "1 h 30 min"}.`)],
@@ -92,7 +95,7 @@ export function useRsv(r: RsvPublica | null, es: boolean, sesion: boolean, edita
     editConf: !!editar && r.mia?.numero === editar && r.mia.st === "ok" ? r.mia : null,
     qp, setQp, Q,
     barLabel: selOk != null ? `${diaL(dia.ymd, i, es)} · ${hora(selOk)}` : E2("Reservar mesa", "Book a table"),
-    barSub: selOk != null && p != null ? `${P(p)} · ${a ? areaL(a) : E2("Cualquier área", "Any area")}`.toUpperCase() : p == null ? E2("ELIGE CUÁNTOS SON", "CHOOSE HOW MANY") : `${P(p)}${E2(" · SIN DEPÓSITO", " · NO DEPOSIT")}`.toUpperCase(),
+    barSub: selOk != null && p != null ? `${P(p)} · ${a ? areaL(a) : E2("Cualquier área", "Any area")}`.toUpperCase() : p == null ? E2("ELIGE CUÁNTOS SON", "CHOOSE HOW MANY") : `${P(p)}${(pide ? E2(" · CON TARJETA EN GARANTÍA", " · CARD GUARANTEE") : E2(" · SIN DEPÓSITO", " · NO DEPOSIT"))}`.toUpperCase(),
     barCta: selOk != null ? E2("Continuar", "Continue") : p == null ? E2("¿Cuántos son?", "How many?") : E2("Elige una hora", "Pick a time"),
     railNote: r.auto ? E2("Si hay mesa, queda confirmada al instante.", "If a table is free, it is confirmed instantly.") : cerrado ? `${E2("Es una solicitud.", "This is a request.")} ${cerrado}` : E2(`Es una solicitud: ${r.negocio.nombre} responde en unos ${r.reply} min.`, `This is a request: ${r.negocio.nombre} replies in about ${r.reply} min.`),
     sub: r.auto ? E2("Si hay mesa, queda confirmada al instante. Sin depósito.", "If a table is free, it is confirmed instantly. No deposit.") : cerrado ? `${E2("Es una solicitud, sin depósito.", "This is a request, no deposit.")} ${cerrado}` : E2(`Es una solicitud: ${r.negocio.nombre} responde en unos ${r.reply} min. Sin depósito.`, `This is a request: ${r.negocio.nombre} replies in about ${r.reply} min. No deposit.`),

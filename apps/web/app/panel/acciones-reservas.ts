@@ -2,7 +2,7 @@
 import { avisarMesa } from "@/lib/avisos";
 import { mismoOrigen } from "@/lib/cuenta";
 import type { PoolClient } from "pg";
-import { tx } from "@/lib/db";
+import { db, tx } from "@/lib/db";
 import { accesoPanel, puedeParte, type Acceso } from "@/lib/panel";
 import { MOTIVOS_CX_MESA, rsvCambio, rsvPaso, rsvProponer, type MotivoCxMesa, type PasoMesa } from "@/lib/reservas";
 import type { Res } from "./acciones";
@@ -61,11 +61,24 @@ export async function mesaPaso(id: string, numero: string, paso: PasoMesa, motiv
     }
   }, motivo);
   if (!r.ok) return { ok: false, mensaje: r.msg };
+  // C-11a · Con tarjeta en garantía, lo que sigue (el aviso del cargo, soltarla o devolverla) sale ahora; «No llegaron» ya se dice en el aviso del cargo.
+  const G = await import("@/lib/mesa-garantia"), debe = paso === "nollegaron" && (await G.debeGarantia(String(numero)));
+  await G.seguirNumero(String(numero));
+  if (debe) return { ok: true };
   const AV = { confirmar: "rsv_ok", otra: "rsv_alt", nohay: "rsv_no", nollegaron: "rsv_noshow", sivinieron: "rsv_noshow_fix" } as const;
   if (paso in AV) await avisarMesa(String(numero), AV[paso as keyof typeof AV]);
   if (paso === "cancelar") await avisarMesa(String(numero), "rsv_biz_cx", undefined, MOTIVOS_CX_MESA[motivo as MotivoCxMesa]);
   if (paso === "confirmar") await (await import("@/lib/correo/recibos")).reciboMesa(String(numero)); // 2q: confirmación por correo
   return { ok: true };
+}
+
+/* C-11a · «Quitar el cargo»: el restaurante perdona la garantía. Antes de cobrarse queda sin cargo; ya cobrada, se devuelve entera. */
+export async function mesaPerdonar(id: string, numero: string): Promise<Res> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  if (!/^R-\d{1,10}$/.test(String(numero ?? ""))) return no("Esa reservación no existe.", "That reservation does not exist.");
+  const r = await (await import("@/lib/mesa-garantia")).perdonarGarantia(a.negocio.id, numero, a.yo.id, (c) => auditar(c, a, "reserva.garantia.quitar", { reservacion: numero }, { reservacion: numero, cargo: "Quitado por el restaurante" }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }
 
 export async function reservasModulo(id: string, on: boolean): Promise<Res> {
@@ -83,6 +96,7 @@ export async function reservasModulo(id: string, on: boolean): Promise<Res> {
 export type AjustesIn = {
   ar: Record<string, { on: boolean; t: Record<string, number> }>; join: boolean; joinMax: number; walk: number; dur: number; days: number[];
   sv: Record<string, { on: boolean; f: number; t: number }>; auto: boolean; tol: number; cxH: number; minH: number; maxD: number; resp: number;
+  gOn?: boolean; gMonto?: number; gDesde?: number; // C-11a · tarjeta en garantía; sin ellos (una pestaña de antes) se queda como estaba
 };
 const AREAS = ["salon", "terraza", "barra"], TURNOS = ["almuerzo", "cena"];
 export async function reservasAjustes(id: string, d: AjustesIn): Promise<Res> {
@@ -105,7 +119,18 @@ export async function reservasAjustes(id: string, d: AjustesIn): Promise<Res> {
     dur: pick(d.dur, [60, 90, 120], 90), auto: !!d.auto, tol: pick(d.tol, [10, 15, 20, 30], 15), cxH: pick(d.cxH, [1, 2, 4, 24], 2), minH: pick(d.minH, [1, 2, 24], 1),
     maxD: pick(d.maxD, [7, 14, 30], 14), resp: pick(d.resp, [5, 10, 15, 30], 10),
   };
+  // C-11a · La garantía solo se activa si To'Latino la abrió en su ciudad y el negocio ya cobra con tarjeta. Apagarla se puede siempre. Las reservaciones ya hechas no cambian.
+  const gar = typeof d.gOn === "boolean" ? { on: d.gOn, monto: Math.round(Number(d.gMonto)), desde: Math.round(Number(d.gDesde)) } : null;
+  if (gar?.on) {
+    const G = await import("@/lib/mesa-garantia");
+    if (!(gar.monto >= 100 && gar.monto <= G.GARANTIA_TOPE) || !(gar.desde >= 1 && gar.desde <= 20)) return no("La garantía es de $1 a $25 por persona.", "The guarantee is $1 to $25 per person.");
+    if (!(await G.garantiaEncendida(db(), a.negocio.id))) return no("La tarjeta en garantía todavía no está disponible.", "Card guarantees are not available yet.");
+    if (!(await (await import("@/lib/cobros")).tarjetaDe(a.negocio.id)).on) return no("Para pedir una tarjeta en garantía, primero activa el pago con tarjeta en Cobros.", "To ask for a card as a guarantee, first turn on card payments in Payments.");
+  }
   await tx(async (c) => {
+    if (gar) await c.query(`insert into reservation_settings (business_id, guarantee_on, guarantee_cents, guarantee_from) values ($1, $2, $3, $4)
+        on conflict (business_id) do update set guarantee_on = $2, guarantee_cents = case when $2 then $3 else reservation_settings.guarantee_cents end, guarantee_from = case when $2 then $4 else reservation_settings.guarantee_from end`,
+      [a.negocio.id, gar.on, gar.on ? gar.monto : 1000, gar.on ? gar.desde : 6]);
     await c.query(
       `insert into reservation_settings (business_id, areas, join_tables, join_max, walk_in, dur_min, days, periods, auto_confirm, hold_min, cancel_free_h, min_ahead_h, max_days, reply_min)
        values ($1, $2::jsonb, $3, $4, $5, $6, $7::smallint[], $8::jsonb, $9, $10, $11, $12, $13, $14)
@@ -113,7 +138,7 @@ export async function reservasAjustes(id: string, d: AjustesIn): Promise<Res> {
          hold_min = $10, cancel_free_h = $11, min_ahead_h = $12, max_days = $13, reply_min = $14, updated_at = now()`,
       [a.negocio.id, JSON.stringify(ar), vals.join, vals.joinMax, vals.walk, vals.dur, days, JSON.stringify(sv), vals.auto, vals.tol, vals.cxH, vals.minH, vals.maxD, vals.resp]);
     const mesas = AREAS.filter((k) => ar[k]!.on).map((k) => `${k === "salon" ? "Salón" : k === "terraza" ? "Terraza" : "Barra"}: ${Object.entries(ar[k]!.t).filter(([, n]) => n > 0).map(([z, n]) => `${n} de ${z}`).join(", ")}`).join(" · ");
-    await auditar(c, a, "reservas.ajustes", null, { mesas, dura: `${vals.dur} min`, confirmar_al_instante: vals.auto ? "Sí" : "No", guardan_la_mesa: `${vals.tol} min`, cancelar_gratis: `${vals.cxH} h antes` });
+    await auditar(c, a, "reservas.ajustes", null, { mesas, dura: `${vals.dur} min`, confirmar_al_instante: vals.auto ? "Sí" : "No", guardan_la_mesa: `${vals.tol} min`, cancelar_gratis: `${vals.cxH} h antes`, ...(gar ? { garantia: gar.on ? `$${(gar.monto / 100).toFixed(2)} por persona, desde ${gar.desde}` : "Apagada" } : {}) });
   });
   return { ok: true };
 }

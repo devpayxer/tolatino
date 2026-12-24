@@ -3,6 +3,7 @@
    a revisar que la mesa siga libre (si pasaron los 5 minutos y nadie la tomó, se envía igual). */
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
+import { refrescar } from "@/lib/nativo/senal";
 import { useEffect, useState, type ComponentType } from "react";
 import type { RsvHold } from "@/lib/reservas";
 import { diaL } from "../Reservar";
@@ -10,6 +11,8 @@ import { enviarMesa } from "../acciones-reserva";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { plazoMesaFrase } from "@/lib/plazo-txt";
 import { fotoFondo } from "@tolatino/ui";
+import { usd as dinero } from "@/lib/dinero-comun";
+import { MetodoPago, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 
 type N = "Icon" | "Button" | "Chip";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -31,7 +34,7 @@ function Caja({ on, onClick, children }: { on: boolean; onClick: () => void; chi
   );
 }
 
-export function Detalles({ h, es }: { h: RsvHold; es: boolean }) {
+export function Detalles({ h, es, pago = null }: { h: RsvHold; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [fin] = useState(() => Date.now() + h.segundos * 1000);
@@ -44,6 +47,9 @@ export function Detalles({ h, es }: { h: RsvHold; es: boolean }) {
   const [sms, setSms] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  // C-11a · La tarjeta que deja en garantía (la primera guardada, o la que elija) y la hoja para cambiarla.
+  const [tarjetas, setTarjetas] = useState(pago?.tarjetas ?? []), [pm, setPm] = useState<string | null>(pago?.tarjetas[0]?.pm ?? null), [hoja, setHoja] = useState(false);
+  const gar = h.garantia, mia = tarjetas.find((t) => t.pm === pm) ?? null, falta = !!gar && !mia;
   useEffect(() => { window.scrollTo(0, 0); const t = setInterval(() => setAhora(Date.now()), 1000); return () => clearInterval(t); }, []);
   const left = Math.max(0, Math.ceil((fin - ahora) / 1000)), exp = left <= 0;
   const P = (n: number) => `${n} ${n > 1 ? E2("personas", "guests") : E2("persona", "guest")}`;
@@ -55,23 +61,26 @@ export function Detalles({ h, es }: { h: RsvHold; es: boolean }) {
   const durL = h.dur === 60 ? E2("1 hora", "1 hour") : h.dur === 120 ? E2("2 horas", "2 hours") : "1 h 30 min";
   const cerrado = h.plazo && !h.plazo.abierto && !ed ? plazoMesaFrase(h.plazo, nombre, es) : null;
   const pol = [
-    ["dollar", E2("Sin depósito ni cargo por reservar.", "No deposit or charge to book.")],
+    ...(gar ? [] : [["dollar", h.garantiaPuesta ? E2(`Tu tarjeta ${h.garantiaPuesta.tarjeta} sigue en garantía por ${dinero(h.garantiaPuesta.monto)}, con las reglas que ya aceptaste.`, `Your card ${h.garantiaPuesta.tarjeta} stays as a guarantee for ${dinero(h.garantiaPuesta.monto)}, with the rules you already accepted.`) : E2("Sin depósito ni cargo por reservar.", "No deposit or charge to book.")] as const]),
     ["clock", E2(`Te guardan la mesa ${h.hold} minutos después de la hora.`, `They hold your table ${h.hold} minutes past the time.`)],
     ["calendar", E2(`Cambiar o cancelar: gratis hasta ${h.cxH} ${h.cxH === 1 ? "hora" : "horas"} antes.`, `Change or cancel for free up to ${h.cxH} ${h.cxH === 1 ? "hour" : "hours"} before.`)],
     ...(cerrado ? [["clock", cerrado] as const] : []),
     ["restaurant", E2(`La mesa es tuya por ${durL}.`, `The table is yours for ${durL}.`)],
     ["info", E2("Si no llegas ni avisas, queda en tu historial de reservaciones.", "If you don't show up or let them know, it stays in your reservation history.")],
   ] as const;
-  const cta = exp ? E2("Se liberó la mesa", "Table released") : ed ? (edConf ? E2("Solicitar cambio", "Request change") : E2("Actualizar solicitud", "Update request")) : E2("Enviar solicitud", "Send request");
-  const ctaNote = (h.auto && (!ed || edConf) ? E2("SIN DEPÓSITO · SE CONFIRMA AL INSTANTE", "NO DEPOSIT · CONFIRMED INSTANTLY") : `${E2("SIN DEPÓSITO · ", "NO DEPOSIT · ")}${cerrado ? E2("CONTESTA AL ABRIR", "REPLIES WHEN IT OPENS") : `${nombre}${E2(" RESPONDE EN UNOS ", " REPLIES IN ABOUT ")}${h.reply} MIN`}`).toUpperCase();
+  const cta = falta && !exp ? E2("Elegir tarjeta", "Choose card") : exp ? E2("Se liberó la mesa", "Table released") : ed ? (edConf ? E2("Solicitar cambio", "Request change") : E2("Actualizar solicitud", "Update request")) : E2("Enviar solicitud", "Send request");
+  const SD = gar ? E2("HOY NO SE COBRA NADA", "NOTHING CHARGED TODAY") : E2("SIN DEPÓSITO", "NO DEPOSIT");
+  const ctaNote = (h.auto && (!ed || edConf) ? `${SD}${E2(" · SE CONFIRMA AL INSTANTE", " · CONFIRMED INSTANTLY")}` : `${SD} · ${cerrado ? E2("CONTESTA AL ABRIR", "REPLIES WHEN IT OPENS") : `${nombre}${E2(" RESPONDE EN UNOS ", " REPLIES IN ABOUT ")}${h.reply} MIN`}`).toUpperCase();
 
   const enviar = async () => {
     if (exp || enviando) return;
+    if (falta) { setHoja(true); return; }
     setEnviando(true); setError(null);
     try {
-      const r = await enviarMesa(h.id, { occ, needs, note: note.trim(), other, otherName: otherName.trim(), sms });
+      const r = await enviarMesa(h.id, { occ, needs, note: note.trim(), other, otherName: otherName.trim(), sms, ...(gar && mia ? { garantia: { pm: mia.pm, visto: gar.monto } } : {}) });
       if (r.ok) { router.replace(`/reserva/${r.numero}`); return; }
       if ("entrar" in r && r.entrar) { router.push(`/entrar?volver=${encodeURIComponent(`/n/${h.negocio.id}?tab=rsv`)}`); return; }
+      if ("garantia" in r && r.garantia) refrescar(router); // el monto o la tarjeta ya no son los que se veían: se vuelve a leer
       setError(es ? r.msg.es : r.msg.en); window.scrollTo({ top: 0, behavior: "smooth" });
     } catch { setError(E2("No se pudo enviar. Revisa tu conexión y prueba de nuevo.", "Could not send. Check your connection and try again.")); }
     setEnviando(false);
@@ -148,6 +157,17 @@ export function Detalles({ h, es }: { h: RsvHold; es: boolean }) {
       <div className="mt-3 border-t border-line pt-3"><Caja on={sms} onClick={() => setSms(!sms)}>{E2("Avísame por SMS cuando confirmen y el día de la reservación", "Text me when they confirm and on the day")}</Caja></div>
     </div>
   );
+  const garantia = gar && (
+    <div className={caja} data-screen-label="Reserva · garantía">
+      <div className={K}>{E2("TARJETA EN GARANTÍA", "CARD AS A GUARANTEE")}</div>
+      <div className="mt-[9px] flex items-center gap-[11px]">
+        <span className="grid size-9 flex-none place-items-center rounded-[11px] bg-action/10"><Icon name="card" size={17} color="var(--tl-action)" /></span>
+        <div className="min-w-0 flex-1"><div className="text-[13.5px] font-bold">{mia ? tarjetaL(mia) : E2("Sin tarjeta elegida", "No card chosen")}</div><div className="mt-0.5 text-[12px] font-medium leading-[1.45] text-ink/60">{E2(`Hoy: $0 · Garantía: ${dinero(gar.monto)}`, `Today: $0 · Guarantee: ${dinero(gar.monto)}`)}</div></div>
+        <button type="button" onClick={() => setHoja(true)} className="inline-flex min-h-11 flex-none items-center text-[12px] font-bold text-action">{mia ? E2("Cambiar", "Change") : E2("Elegir", "Choose")}</button>
+      </div>
+      <div className="mt-3 text-pretty border-t border-line pt-3 text-[12.5px] font-medium leading-[1.5] text-ink/70">{es ? gar.t.es : gar.t.en}</div>
+    </div>
+  );
   const politicas = (
     <div className={caja}>
       <div className={K}>{E2("ANTES DE ENVIAR", "BEFORE YOU SEND")}</div>
@@ -165,7 +185,7 @@ export function Detalles({ h, es }: { h: RsvHold; es: boolean }) {
           <button type="button" aria-label={E2("Volver", "Back")} onClick={volver} className="grid size-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={18} strokeWidth={2} /></button>
           <div className="min-w-0 flex-1"><div className="font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{title}</div><div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{meta}</div></div>
         </div>
-        <div className="flex flex-col gap-3 px-4 pt-4">{fallo}{retenida}{editando}{mesa(false)}{nombreCaja}{ocasion}{necesitan}{notaCaja}{politicas}</div>
+        <div className="flex flex-col gap-3 px-4 pt-4">{fallo}{retenida}{editando}{mesa(false)}{nombreCaja}{ocasion}{necesitan}{notaCaja}{garantia}{politicas}</div>
         <div data-screen-label="Reserva · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/95 px-4 pb-5 pt-3 backdrop-blur-[14px]">
           <div className="flex">{boton}</div><div className="mt-[9px]">{nota}</div>
         </div>
@@ -176,9 +196,13 @@ export function Detalles({ h, es }: { h: RsvHold; es: boolean }) {
         <div className="mt-3.5"><h1 className="font-display text-[32px] font-extrabold leading-[1.05] tracking-[-0.045em]">{title}</h1><div className="mt-[9px] font-mono text-[11px] font-semibold tracking-[0.06em] text-ink/60">{meta}</div></div>
         <div className="mt-6 grid items-start gap-x-12 gap-y-8 min-[1100px]:grid-cols-[minmax(0,1fr)_372px]">
           <div className="flex min-w-0 flex-col gap-3.5">{fallo}{editando}{mesa(true)}{nombreCaja}{ocasion}{necesitan}{notaCaja}</div>
-          <div className="flex flex-col gap-3.5 min-[1100px]:sticky min-[1100px]:top-[96px]">{retenida}{politicas}<div className="flex">{boton}</div>{nota}</div>
+          <div className="flex flex-col gap-3.5 min-[1100px]:sticky min-[1100px]:top-[96px]">{retenida}{garantia}{politicas}<div className="flex">{boton}</div>{nota}</div>
         </div>
       </div>
+      {hoja && gar && pago && (
+        <MetodoPago es={es} tarjetas={tarjetas} sel={pm} declinada={null} modo={pago.modo} pk={pago.pk} guardarSiempre nota={E2(`Hoy no se cobra nada. Es la garantía de tu mesa: ${dinero(gar.monto)}, solo si no llegas o cancelas tarde.`, `Nothing is charged today. It is the guarantee for your table: ${dinero(gar.monto)}, only if you do not show up or cancel late.`)}
+          onClose={() => setHoja(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setPm(t.pm); setHoja(false); }} />
+      )}
     </div>
   );
 }

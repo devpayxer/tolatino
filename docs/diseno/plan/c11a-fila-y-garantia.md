@@ -40,5 +40,10 @@ tarjeta, y el restaurante puede perdonar el cargo. Se toma eso. Nuestro añadido
 
 Nace con guardián y «al revés», y la revisan dos miradas (permisos y datos; dinero y carreras). Costo estimado: 4 días y 8 % de los tokens de la semana.
 
-## Lo que hace falta
-Dos números de migración: uno para la fila y otro para la garantía.
+**Cómo quedó (24 dic, migración 1281, `apps/web/lib/mesa-garantia.ts`).** La base decide si se debe, en la misma transacción que cambia la reservación; la app solo lee su estado.
+- «No llegaron» cuenta si se marca en las 48 horas siguientes a la reservación. Las 48 horas del cliente corren desde que su aviso salió: sin aviso no hay cobro.
+- El cliente también puede decir «No estoy de acuerdo» si canceló tarde. Lo decide el equipo en Transacciones, con motivo; a los 7 días sin decidir queda sin cargo.
+- Cancelar con cargo pide el monto que el cliente leyó. El Compa no lo hace por él: lo manda a su reservación.
+- Si el banco pide verificar al cliente, cuenta como un no. Si To'Latino apaga la garantía, lo pendiente se suelta.
+- Cambiar la reservación nunca sube el monto. Pasar a un grupo que pide garantía desde una mesa que no la tiene se hace con una reservación nueva.
+- Antes de encenderla: el visto bueno del abogado. To'Latino no cobra comisión por ella, así que hoy el costo de Stripe de ese cobro lo paga To'Latino.

@@ -14,6 +14,8 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import { LIMITE_SQL, plazoMesa } from "./plazo-negocio";
 import type { Limite, PlazoVista } from "./plazo-txt";
 import { topePersona } from "./tope-persona";
+import { cargoSiCancela, disputarGarantia, garantiaEncendida, guardarGarantia, ofreceGarantia, pideGarantia, tarjetaParaGarantia, terminos, vistaGarantia, type AceptaGarantia, type AjustesGarantia } from "./mesa-garantia";
+import { usd as money } from "./dinero-comun";
 
 /* Reservación de mesa (Fase 2 · bloque 2e; prototipo neg-rsv.js TLRsv y rsvVals / rsvDetVals / rsvStVals; Panel v2
    Lo que vendes › Reservaciones). La disponibilidad es real: las mesas de cada área por tamaño (menos las que no se
@@ -30,11 +32,12 @@ const hm2m = (hm: string) => { const [h = 0, m = 0] = hm.split(":").map(Number);
 export type Ajustes = {
   areas: Record<string, { on: boolean; t: Record<string, number> }>; join: boolean; joinMax: number; walk: number; dur: number; days: number[] | null;
   periods: Record<string, { on: boolean; f: number; t: number }>; auto: boolean; hold: number; cxH: number; minH: number; maxD: number; reply: number;
+  gar: AjustesGarantia; // C-11a · tarjeta en garantía: lo que activó el restaurante (lib/mesa-garantia.ts decide si aplica)
 };
 const FABRICA: Ajustes = {
   areas: { salon: { on: true, t: { 2: 4, 4: 6, 6: 2, 8: 0 } }, terraza: { on: true, t: { 2: 3, 4: 3, 6: 0, 8: 0 } }, barra: { on: false, t: { 2: 4, 4: 0, 6: 0, 8: 0 } } },
   join: true, joinMax: 8, walk: 0, dur: 90, days: null, periods: { almuerzo: { on: true, f: 720, t: 930 }, cena: { on: true, f: 1050, t: 1230 } },
-  auto: false, hold: 15, cxH: 2, minH: 1, maxD: 14, reply: 10,
+  auto: false, hold: 15, cxH: 2, minH: 1, maxD: 14, reply: 10, gar: { on: false, monto: 1000, desde: 6 },
 };
 
 type Q = { query: PoolClient["query"] } | ReturnType<typeof db>;
@@ -61,6 +64,7 @@ function armarCtx(b: FilaCtx, hrs: { weekday: number; open: boolean; ranges: [st
   const s: Ajustes = x ? {
     areas: x.areas ?? FABRICA.areas, join: x.join_tables ?? true, joinMax: x.join_max ?? 8, walk: x.walk_in ?? 0, dur: x.dur_min ?? 90, days: x.days ?? null,
     periods: x.periods ?? FABRICA.periods, auto: x.auto_confirm ?? false, hold: x.hold_min ?? 15, cxH: x.cancel_free_h ?? 2, minH: x.min_ahead_h ?? 1, maxD: x.max_days ?? 14, reply: x.reply_min ?? 10,
+    gar: { on: x.guarantee_on ?? false, monto: x.guarantee_cents ?? 1000, desde: x.guarantee_from ?? 6 },
   } : FABRICA;
   return { id: b.id, name: b.name, tz: b.tz, plan: b.plan, phone: b.phone, address: b.address, alConfirmar: b.alConfirmar, lat: b.lat, lng: b.lng, mods: b.mods ?? [], off: b.off ?? {}, hoy: b.hoy, dow: b.dow,
     now: hm2m(b.hm), s, horas, cerradoHasta: b.cerrado_hasta, cerradoHoy: b.cerrado_hoy, de };
@@ -191,6 +195,7 @@ export type RsvPublica = {
   mia: { numero: string; st: string; at: string; dia: number; h: number; p: number; area: string } | null;
   /* 6i · ¿Recibe eventos privados? (la tarjeta de grupo grande dice «Pedir evento privado» en vez de solo «Llamar»). */
   evp: boolean;
+  gar: { porPersona: number; desde: number } | null; // C-11a · pide tarjeta en garantía desde ese número de personas
 };
 /* La pestaña Reservaciones: null = no es un restaurante con Reservaciones encendido, o To'Latino las pausó. */
 export async function rsvPublica(negocio: string, userId: string | null): Promise<RsvPublica | null> {
@@ -208,6 +213,7 @@ export async function rsvPublica(negocio: string, userId: string | null): Promis
     if (m) mia = { numero: m.number, st: m.status === "pending" ? "pend" : m.status === "change_proposed" ? "alt" : "ok", at: m.ymd, dia: Math.round((Date.parse(m.ymd) - Date.parse(x.hoy)) / 864e5), h: hm2m(m.hm), p: m.party, area: m.area };
   }
   return {
+    gar: await ofreceGarantia(db(), x.id, x.s.gar),
     negocio: { id: x.id, nombre: x.name, telefono: x.phone, direccion: x.address, alConfirmar: x.alConfirmar }, on: true, auto: x.s.auto, plazo: x.s.auto ? null : await plazoMesa(x.id, MESA_MIN), reply: x.s.reply, hold: x.s.hold, cxH: x.s.cxH, dur: x.s.dur, max: maxGrupo(x.s),
     areas: areasOn(x.s).map((k) => ({ k, l: AREAS[k]! })),
     dias: Array.from({ length: x.s.maxD }, (_, i) => { const d = dia(x, i); return { i, ymd: d.ymd, dow: d.dow, num: Number(d.ymd.slice(8)), off: !d.abierto }; }),
@@ -285,29 +291,33 @@ export type RsvHold = {
   editar: string | null; editarConfirmada: boolean; auto: boolean; plazo: PlazoVista | null; reply: number; hold: number; cxH: number; dur: number; quien: string; telefono: string;
   /* 9t · Cuántos minutos se guarda esta mesa: 5 al elegir la hora; los de Configuración (rsv_espera_min) si la guardó la lista de espera. */
   min: number;
+  /* C-11a · Esta mesa pide tarjeta en garantía: el monto exacto y lo que se acepta; o la que ya tiene la que se cambia. */
+  garantia: { monto: number; porPersona: number; cxH: number; t: Bi } | null; garantiaPuesta: import("./mesa-garantia").VistaGarantia | null;
 };
 export async function rsvHold(userId: string, holdId: string): Promise<RsvHold | null> {
   if (!/^[0-9a-f-]{36}$/.test(String(holdId))) return null;
-  const h = (await db().query<{ business_id: string; name: string; url: string | null; ymd: string; hoy: string; hm: string; at: string; party: number; area: string; seg: number; min: number; editar: string | null; edconf: boolean | null;
+  const h = (await db().query<{ business_id: string; name: string; url: string | null; ymd: string; hoy: string; hm: string; at: string; party: number; area: string; seg: number; min: number; editar: string | null; edId: string | null; edconf: boolean | null;
     first_name: string | null; last_name: string | null; phone: string }>(
     `select h.business_id, b.name, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as url,
             (h.starts_at at time zone ci.timezone)::date::text as ymd, (now() at time zone ci.timezone)::date::text as hoy, to_char(h.starts_at at time zone ci.timezone, 'HH24:MI') as hm, h.starts_at::text as at,
             h.party_size as party, h.area, greatest(0, floor(extract(epoch from h.expires_at - now())))::int as seg, greatest(1, round(extract(epoch from h.expires_at - h.created_at) / 60))::int as min,
-            (select o.number from operations o where o.id = h.edit_of and o.status in ('pending', 'confirmed')) as editar,
+            (select o.number from operations o where o.id = h.edit_of and o.status in ('pending', 'confirmed')) as editar, h.edit_of::text as "edId",
             (select o.status = 'confirmed' from operations o where o.id = h.edit_of) as edconf, u.first_name, u.last_name, u.phone
        from reservation_holds h join businesses b on b.id = h.business_id join cities ci on ci.id = b.city_id join users u on u.id = h.user_id
       where h.id = $1 and h.user_id = $2`, [holdId, userId])).rows[0];
   if (!h) return null;
   const x = await contexto(db(), h.business_id);
   if (!x) return null;
+  const puesta = h.edId ? await vistaGarantia(h.edId, "cliente") : null, pide = h.edId ? null : await pideGarantia(db(), h.business_id, x.s.gar, x.s.cxH, h.party);
   return {
+    garantia: pide ? { ...pide, t: terminos(pide) } : null, garantiaPuesta: puesta?.st === "active" ? puesta : null,
     id: holdId, negocio: { id: h.business_id, nombre: h.name, foto: h.url ? foto(h.url, 200) : null }, ymd: h.ymd, dia: Math.round((Date.parse(h.ymd) - Date.parse(h.hoy)) / 864e5),
     h: hm2m(h.hm), p: h.party, area: h.area, segundos: h.seg, editar: h.editar, editarConfirmada: !!h.edconf && !!h.editar, auto: x.s.auto, plazo: x.s.auto ? null : await plazoMesa(h.business_id, MESA_MIN, h.at), reply: x.s.reply, hold: x.s.hold, cxH: x.s.cxH, dur: x.s.dur,
     quien: [h.first_name, h.last_name].filter(Boolean).join(" "), telefono: h.phone, min: h.min,
   };
 }
 
-export type DetallesIn = { occ?: string; needs?: string[]; note?: string; other?: boolean; otherName?: string; sms?: boolean };
+export type DetallesIn = { occ?: string; needs?: string[]; note?: string; other?: boolean; otherName?: string; sms?: boolean; garantia?: AceptaGarantia };
 const OCC = new Set(["cumple", "aniv", "cita", "neg", "cele"]), NEED = new Set(["bebe", "ruedas", "alergia", "tranq"]);
 /* Mueve una reservación confirmada a la hora, personas y área del cambio (el aviso de «voy tarde» ya no aplica). */
 type Cambio = { ymd: string; at: string; party: number; area: string };
@@ -320,9 +330,10 @@ async function aplicarCambio(c: Q, opId: string, p: Cambio, tz: string) {
 /* Los minutos que tiene el restaurante para contestar, contados con el local abierto (plazo_negocio, 0596) y nunca después de la hora de la mesa: una mesa pedida de noche ya no vence
    antes de que abra. */
 const MESA_MIN = 30;
-export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, entorno: string): Promise<ResR<{ numero: string; cambio?: "pend" | "ok" }>> {
+type EnviadaR = { ok: true; numero: string; cambio?: "pend" | "ok" } | { ok: false; msg: Bi; garantia?: true }; // garantia: falta la tarjeta, o el monto ya no es el que leyó
+export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, entorno: string): Promise<EnviadaR> {
   if (!/^[0-9a-f-]{36}$/.test(String(holdId))) return no("Elige otra vez la hora.", "Pick the time again.");
-  const r: Promise<ResR<{ numero: string; cambio?: "pend" | "ok" }>> = tx(async (c) => {
+  const r: Promise<EnviadaR> = tx(async (c): Promise<EnviadaR> => {
     const h = (await c.query<{ business_id: string; ymd: string; hm: string; party: number; area: string; vivo: boolean; edit_of: string | null }>(
       `select h.business_id, (h.starts_at at time zone ci.timezone)::date::text as ymd, to_char(h.starts_at at time zone ci.timezone, 'HH24:MI') as hm, h.party_size as party, h.area,
               h.expires_at > now() as vivo, h.edit_of::text
@@ -344,6 +355,10 @@ export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, e
     const nx = notaLinea(f.note); if (!nx.ok) return nx; // sin teléfonos, correos ni enlaces
     const nota = nx.nota ?? "";
     let numero: string;
+    // C-11a · Pasar a un grupo que pide tarjeta en garantía no se hace cambiando una que no la tiene: el cliente tiene que leer el monto y poner su tarjeta.
+    const pide = await pideGarantia(c, x.id, x.s.gar, x.s.cxH, h.party);
+    if (pide && h.edit_of && (await c.query(`select 1 from operations o where o.id = $1::bigint and o.party_size < $2 and not exists (select 1 from reservation_guarantees g where g.operation_id = o.id)`, [h.edit_of, h.party])).rowCount)
+      return no(`Para ${h.party} personas este restaurante pide una tarjeta en garantía. Haz una reservación nueva y cancela esta.`, `For ${h.party} guests this restaurant asks for a card as a guarantee. Make a new reservation and cancel this one.`);
     const ed = h.edit_of ? (await c.query<{ status: string; number: string }>(`select status, number from operations where id = $1::bigint and user_id = $2 for update`, [h.edit_of, userId])).rows[0] : null;
     if (h.edit_of && ed?.status === "confirmed") {
       // Cambiar una reservación confirmada (prototipo: el cambio queda pendiente y la actual sigue en pie). Los detalles
@@ -391,6 +406,8 @@ export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, e
       if ((pend.rows[0]?.n ?? 0) >= 3) return no("Tienes 3 solicitudes de mesa esperando respuesta. Espera a que te contesten.", "You have 3 table requests waiting for a reply. Wait for an answer.");
       const tope = await topePersona(c, userId, { id: x.id, name: x.name }, "table"); // después del candado del restaurante y antes de guardar
       if (tope) return { ok: false, msg: tope };
+      const tarjeta = pide ? await tarjetaParaGarantia(c, userId, pide, f.garantia) : null;
+      if (tarjeta && !tarjeta.ok) return tarjeta;
       numero = `R-${(await c.query<{ n: string }>(`select nextval('operations_table_seq')::text as n`)).rows[0]!.n}`;
       const auto = x.s.auto;
       const op = await c.query<{ id: string }>(
@@ -401,6 +418,7 @@ export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, e
                  gen_random_uuid(), $12) returning id::text`,
         [numero, x.id, userId, auto ? "confirmed" : "pending", h.ymd, hm2m(h.hm), x.tz, x.s.dur, h.party, nota, JSON.stringify(det), entorno !== "produccion"]);
       await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op.rows[0]!.id, userId]);
+      if (pide && tarjeta?.ok) await guardarGarantia(c, op.rows[0]!.id, pide, tarjeta);
       if (auto) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'accepted', 'system', $2::jsonb)`, [op.rows[0]!.id, JSON.stringify({ es: "Confirmada al instante", en: "Confirmed instantly" })]);
     }
     // 9t · Si esta mesa se la guardó la lista de espera («Avísame si se libera»), la entrada queda tomada.
@@ -481,6 +499,7 @@ export type RsvVista = {
   st: "pend" | "alt" | "ok" | "in" | "done" | "nos" | "no" | "exp" | "cx"; cxPorAlt: boolean; cxNeg: Bi | null; cxCierre: boolean; siFuimos: "puede" | "dicho" | null; corrige: boolean; ymd: string; dia: number; h: number; p: number; area: string; dur: number;
   hold: number; cxH: number; reply: number; enviado: string; respondido: string | null; occ: string | null; needs: string[]; nota: string | null; otro: string | null; sms: boolean;
   alt: { h: number; area: string; hasta: string } | null; prop: { h: number; at: string; area: string; hasta: string } | null; tarde: number | null;
+  gar: import("./mesa-garantia").VistaGarantia | null; cargoSiCancela: number | null; // C-11a · la tarjeta en garantía y lo que cuesta cancelar ahora
   chg: { st: "pend" | "no"; ymd: string; dia: number; h: number; p: number; area: string; hasta: Limite | null } | null; chgOk: boolean; minutosFaltan: number; quien: string; responde: Limite | null; plazo: PlazoVista | null; /* esperando y todavía no abre: cuándo le contestan */
 };
 /* C-11a · Por qué cancela el restaurante una mesa confirmada: lista cerrada (nunca texto libre a un SMS). La frase completa la lee el cliente en el aviso y en su reservación. */
@@ -524,7 +543,9 @@ export async function rsvDe(userId: string | null, numero: string, negocio?: str
     : null;
   const d = o.details as { area?: string; occ?: string; needs?: string[]; otherName?: string; sms?: boolean; cxWhy?: string; siFuimos?: string };
   const nos = o.status === "done" && o.detail === "noshow";
+  const [gar, cargo] = await Promise.all([vistaGarantia(o.id, negocio ? "negocio" : "cliente"), vivaC ? cargoSiCancela(db(), o.id) : null]);
   return {
+    gar, cargoSiCancela: cargo,
     numero: o.number, negocio: { id: o.business_id, nombre: o.name, telefono: o.phone, direccion: o.address, alConfirmar: o.alConfirmar, lat: o.lat, lng: o.lng },
     st: estadoMesa(o.status, o.detail), cxPorAlt: d.cxWhy === "alt", cxNeg: o.status === "cancelled" && o.cxq === "business" ? MOTIVOS_CX_MESA[motivoCx(o.cxm)] : null, cxCierre: o.status === "cancelled" && o.cxq === "business" && o.cxm === "cierre",
     siFuimos: !nos ? null : d.siFuimos ? "dicho" : o.atiempo ? "puede" : null, corrige: nos && o.atiempo, ymd: o.ymd, dia: Math.round((Date.parse(o.ymd) - Date.parse(o.hoy)) / 864e5), h: hm2m(o.hm), p: o.party, area: d.area ?? "salon", dur: o.dur,
@@ -540,7 +561,7 @@ export async function rsvDe(userId: string | null, numero: string, negocio?: str
 /* ── El cliente: cancelar, aceptar la hora propuesta, avisar que llega tarde ── */
 const CX = new Set(["planes", "otro", "hora", "grupo"]);
 /* 7d · `por`: «compa» = la cancelación la preparó El Compa y la persona la confirmó; el evento queda con actor 'compa'. Nada más cambia. */
-export async function rsvCliente(userId: string, numero: string, que: "cancelar" | "aceptar" | "nogracias" | "tarde" | "chgvisto" | "sifuimos", extra?: string | number, por: "user" | "compa" = "user"): Promise<ResR> {
+export async function rsvCliente(userId: string, numero: string, que: "cancelar" | "aceptar" | "nogracias" | "tarde" | "chgvisto" | "sifuimos" | "noestoy", extra?: string | number, por: "user" | "compa" = "user", visto?: number, nota?: string): Promise<ResR> {
   if (!/^R-\d{1,10}$/.test(numero)) return no("Esa reservación no existe.", "That reservation does not exist.");
   await vencerMesas({ numero });
   const r: Promise<ResR> = tx(async (c) => {
@@ -560,17 +581,29 @@ export async function rsvCliente(userId: string, numero: string, que: "cancelar"
           where id = $1 and kind = 'table' and status = 'done' and status_detail = 'noshow' and done_at > now() - interval '${DIAS_SI_FUIMOS} days' and details->>'siFuimos' is null`, [o.id]);
       if (!u.rowCount) return no("Eso ya se dijo, o ya pasó el tiempo para decirlo.", "That was already said, or the time to say it has passed.");
       await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'noshow_disputed', 'user', $2)`, [o.id, userId]);
+      await disputarGarantia(c, o.id); // con tarjeta en garantía, frena el cobro: lo mira el equipo
+      return { ok: true };
+    }
+    // C-11a · «No estoy de acuerdo» con el cargo por cancelar tarde, con lo que quiera decir (sin teléfonos ni enlaces): frena el cobro y lo mira el equipo.
+    if (que === "noestoy") {
+      const nx = notaLinea(nota); if (!nx.ok) return nx;
+      if (!(await disputarGarantia(c, o.id))) return no("Eso ya cambió. Actualiza la pantalla.", "That already changed. Refresh the screen.");
+      await c.query(`update operations set details = details || jsonb_build_object('garantiaNota', $2::text), updated_at = now() where id = $1`, [o.id, nx.nota ?? ""]);
+      await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'guarantee_disputed', 'user', $2)`, [o.id, userId]);
       return { ok: true };
     }
     if (que === "cancelar") {
       if (!["pending", "confirmed", "change_proposed"].includes(o.status) || o.detail) return no("Esta reservación ya no se puede cancelar.", "This reservation can no longer be cancelled.");
       const why = typeof extra === "string" && CX.has(extra) ? extra : "user";
+      // C-11a · Si cancelar ahora deja un cargo de la garantía, solo con el monto que el cliente LEYÓ en su reservación (El Compa no lo cancela por él).
+      const cargo = await cargoSiCancela(c, o.id);
+      if (cargo !== null && visto !== cargo) return no(`Cancelar ahora deja un cargo de ${money(cargo)}: ya pasó la hora para hacerlo gratis. Ábrela en tus reservaciones para verlo y decidir.`, `Cancelling now leaves a ${money(cargo)} charge: the free cancellation time has passed. Open it in your reservations to see it and decide.`);
       await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'user', cancel_reason = $2, details = details || jsonb_build_object('cxWhy', $2::text), updated_at = now() where id = $1`, [o.id, why]);
       await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1 and status = 'open'`, [o.id]);
       // Con menos aviso que el que pide el restaurante, cuenta como cancelación tardía (sin cargo).
       const tardia = o.status === "confirmed" && o.faltan < o.cxh * 60;
       await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1, 'cancelled', $4, $2, $3::jsonb)`,
-        [o.id, userId, tardia ? JSON.stringify({ es: "Cancelación tardía · sin cargo", en: "Late cancellation · no charge" }) : null, por === "compa" ? "compa" : "user"]);
+        [o.id, userId, tardia ? JSON.stringify(cargo !== null ? { es: `Cancelación tardía · cargo de ${money(cargo)} en 48 horas, si nadie contesta`, en: `Late cancellation · ${money(cargo)} charge in 48 hours, unless contested` } : { es: "Cancelación tardía · sin cargo", en: "Late cancellation · no charge" }) : null, por === "compa" ? "compa" : "user"]);
       return { ok: true };
     }
     if (que === "aceptar" || que === "nogracias") {
@@ -724,6 +757,8 @@ export async function rsvContestar(userId: string, numero: string, acepta: boole
       if (!areaLibre(x, d, hm2m(p.proposed.at), p.proposed.party, p.proposed.area, await ocupacion(c, x, p.proposed.ymd, { op: o.id }), await bloqueos(c, x, p.proposed.ymd, p.proposed.ymd))) {
         return no("El restaurante cerró esa hora después de proponerla. Tu mesa sigue a la suya.", "The restaurant closed that time after suggesting it. Your table stands at its own.");
       }
+      // C-11a · La hora la cambió el restaurante: la tarjeta deja de estar en garantía. Antes de moverla, para que la base no la recalcule.
+      await c.query(`update reservation_guarantees set status = 'released', reason = 'cambio_negocio' where operation_id = $1::bigint and status = 'active'`, [o.id]);
       await aplicarCambio(c, o.id, p.proposed, x.tz);
     }
     await c.query(`update change_proposals set status = $2, answered_at = now() where id = $1`, [p.id, acepta ? "accepted" : "declined"]);
@@ -838,6 +873,9 @@ export async function mesaDetalle(negocio: string, numero: string) {
     seated: () => ({ es: "Llegaron · en su mesa", en: "Arrived · seated" }),
     noshow: () => ({ es: "No llegaron · queda en su historial", en: "No-show · noted on their history" }),
     noshow_disputed: () => ({ es: "El cliente dice que sí vino", en: "The client says they did come" }),
+    guarantee: (_q, n) => n ?? { es: "Tarjeta en garantía", en: "Card as a guarantee" },
+    payment_captured: (_q, n) => n ?? { es: "Se cobró la garantía", en: "Guarantee charged" },
+    guarantee_disputed: () => ({ es: "El cliente no está de acuerdo con el cargo", en: "The client disagrees with the charge" }),
     noshow_fixed: (q) => ({ es: `Corregido: sí vinieron${q ? ` · ${q}` : ""}`, en: `Corrected: they did come${q ? ` · ${q}` : ""}` }),
     left: () => ({ es: "Se fueron · mesa libre", en: "Left · table free" }),
     expired: () => ({ es: "Nadie contestó a tiempo", en: "No reply in time" }),
@@ -867,7 +905,7 @@ export async function rsvAjustes(negocio: string) {
     `select count(*)::int as n, coalesce(sum(party_size), 0)::int as p from operations o join cities c on c.id = o.city_id
       where o.business_id = $1 and o.kind = 'table' and o.status in ('pending', 'confirmed', 'change_proposed') and coalesce(o.status_detail, '') <> 'noshow'
         and (o.scheduled_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date`, [negocio]);
-  return { s: x.s, on: x.mods.includes("rsv"), admOff: x.off.rsv?.reason ?? null, pro: x.plan === "pro", hoy: x.hoy, dow: x.dow, now: x.now, cerradoHoy: x.cerradoHoy,
+  return { garPuede: await garantiaEncendida(db(), negocio), garTarjeta: (await (await import("./cobros")).tarjetaDe(negocio)).on, s: x.s, on: x.mods.includes("rsv"), admOff: x.off.rsv?.reason ?? null, pro: x.plan === "pro", hoy: x.hoy, dow: x.dow, now: x.now, cerradoHoy: x.cerradoHoy,
     abiertos: Object.entries(x.horas).filter(([, r]) => r.length).map(([k]) => Number(k)),
     // Por día de la semana: la hora en que abre y la última en que cierra (minutos), para avisar si un turno no cabe.
     horas: Object.fromEntries(Object.entries(x.horas).filter(([, r]) => r.length).map(([k, r]) => [k, [Math.min(...r.map((z) => z[0])), Math.max(...r.map((z) => z[1]))]])) as Record<string, [number, number]>,
