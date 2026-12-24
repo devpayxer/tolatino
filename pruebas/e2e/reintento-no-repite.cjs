@@ -153,7 +153,7 @@ const persona = async (nom) => {
       await p.evaluate(([f, it]) => { localStorage.setItem('tl-carrito-v1', JSON.stringify({ [f]: { at: Date.now(), lines: [{ id: it, ch: {}, q: 1, nt: '', k: {} }] } })); localStorage.setItem('tl-modo-v1', JSON.stringify({ [f]: 'pickup' })); }, [FOOD, plato]);
       const enviar = () => clic(p.getByRole('button', { name: /^Enviar pedido · \$/ }));
       const listo = async () => { for (let i = 0; i < 120 && !(await vis(p.getByText(/Retenemos|Se cobran/))); i++) await dormir(250); };
-      await p.goto(`${B}/n/${FOOD}/pagar`); await listo();
+      await p.goto(`${B}/n/${FOOD}/pagar`); await listo(); await p.waitForLoadState('networkidle'); // ya tiene la llave del servidor: la que se corta es la respuesta del pedido
       // Las acciones llegan al servidor y su respuesta no vuelve al teléfono.
       let cortadas = 0;
       const corta = async (r) => { if (r.request().method() !== 'POST' || !r.request().headers()['next-action']) return r.fallback(); await r.fetch().catch(() => null); cortadas++; await r.abort('connectionreset').catch(() => null); };
