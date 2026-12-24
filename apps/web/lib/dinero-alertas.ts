@@ -174,7 +174,7 @@ export async function recordarCadaDia(kind: TipoAlerta, sujeto: string, x: { mon
   if (await alertarOReabrir(kind, sujeto, x)) return true;
   const re = await tx(async (c) => {
     const a = (await c.query<{ id: string }>(`select a.id::text from money_alerts a where a.kind = $1 and a.subject_id = $2 for update`, [kind, sujeto])).rows[0];
-    if (!a || (await c.query(`select 1 from money_alerts m where m.id = $1::bigint and greatest(m.created_at, (select max(n.at) from money_alert_notes n where n.alert_id = m.id and n.action = 'reabierta_sola')) > now() - interval '1 day'`, [a.id])).rowCount) return false;
+    if (!a || (await c.query(`select 1 from money_alerts m where m.id = $1::bigint and greatest(m.at, (select max(n.at) from money_alert_notes n where n.alert_id = m.id and n.action = 'reabierta_sola')) > now() - interval '1 day'`, [a.id])).rowCount) return false;
     await c.query(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'reabierta_sola', null, $2)`, [a.id, `${x.detalle.es} · ${x.detalle.en}`.slice(0, 500)]);
     return true;
   });
