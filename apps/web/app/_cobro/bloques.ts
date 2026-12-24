@@ -7,7 +7,7 @@ import { numVisible } from "@/lib/reparto-comun";
 
 type EF = (es: string, en: string) => string;
 export type FormaCobro = { id: string; d: Decision; motivo: string; monto: number | null };
-export const cuandoCobro = (iso: string | null, es: boolean) => (iso ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "") : "—");
+export const cuandoCobro = (iso: string | null, es: boolean) => (iso ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "") : "—");
 export const DECIDIDO = (E2: EF): Record<Decision, string> => ({ cobro: E2("Ya cobró", "Collected"), no_cobro: E2("No cobró", "Did not collect"), sin_efecto: E2("Sin efecto", "Set aside") });
 
 const CASO = (E2: EF, x: CobroTardio): Record<Caso, string> => ({

@@ -35,7 +35,7 @@ import { horarioVac, solicitudesNuevas, vacantePanel, vacantesPanel, verSolicitu
 import { db, tx } from "@/lib/db";
 import { qAcceso } from "@/lib/acceso-db";
 import { actualizarCuenta, cobrosPanel } from "@/lib/cobros";
-import { corteDe, repartidoresDe, type RepPanel } from "@/lib/repartidor";
+import { corteDe, repartidoresDe } from "@/lib/repartidor";
 import { cobrosIndependientes, enviosEncendido, enviosPanel, extrasDelEnvio } from "@/lib/envios-buscar";
 import { busquedaVivo, sinRepartidorDe } from "@/lib/envios-panel";
 import { terminosDeRepartidor } from "@/lib/repartidor-terminos";
@@ -254,10 +254,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // 9n · El mercado también: Entrega (sus repartidores) y el detalle de un envío del mercado (ofrecer, asignar).
   // PERM · El detalle de un repartidor (?det=rep:) es de Entrega: sin la parte «dlv» no se abre en ninguna sección (ni se leen sus términos).
   if (ruta.det?.startsWith("rep:") && !puedeParte(acc.partes, "dlv")) ruta.det = null;
-  const corteHoy = (food && (ruta.sec === "dlv" || ruta.det?.startsWith("ped:") || ruta.det?.startsWith("rep:"))) || (d.cat === "NEG-MERC" && (ruta.sec === "dlv" || ruta.det?.startsWith("merc:") || ruta.det?.startsWith("rep:"))) ? await corteDe(d.id) : undefined;
-  // REP-1 · La lista del equipo sale del corte; quien ya no está pero cobró hoy solo sale en el efectivo (y solo para «Entrega»).
-  const repsBase: RepPanel[] | undefined = corteHoy?.flatMap((x) => (x.estado === "removed" ? [] : [{ ...x, estado: x.estado }]));
-  const corte = puedeParte(acc.partes, "dlv") ? corteHoy : undefined;
+  const repsBase = (food && (ruta.sec === "dlv" || ruta.det?.startsWith("ped:") || ruta.det?.startsWith("rep:"))) || (d.cat === "NEG-MERC" && (ruta.sec === "dlv" || ruta.det?.startsWith("merc:") || ruta.det?.startsWith("rep:"))) ? await repartidoresDe(d.id) : undefined;
+  // REP-1 · El corte del día (con quien ya no está en el equipo) es solo de Entrega.
+  const corte = ruta.sec === "dlv" && repsBase && puedeParte(acc.partes, "dlv") ? await corteDe(d.id) : undefined;
   // W2 · El detalle de un repartidor: sus términos (los más nuevos primero; el servidor solo da los de ESTE negocio).
   const repTerm = ruta.det?.startsWith("rep:") && repsBase ? await terminosDeRepartidor(d.id, ruta.det.slice(4)) : null;
   // PERM · Sin «Entrega» (quien despacha desde el detalle de un pedido con «Hoy y pedidos») los repartidores llegan solo con lo que el despacho usa

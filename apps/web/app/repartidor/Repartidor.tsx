@@ -46,7 +46,7 @@ import { uuid } from "@/lib/uuid";
 const { BottomNav } = UI as unknown as Record<"BottomNav", ComponentType<any>>;
 type Tab = "inicio" | "pedidos" | "ganancias" | "perfil";
 type Gan = { dia: string; entregas: number; propinas: number; efectivo: number };
-import { cajaDinero, centavosDe, leerDinero, usd as money } from "@/lib/dinero-comun";
+import { cajaDinero, centavosDe, leerDinero, textoDeCentavos, usd as money } from "@/lib/dinero-comun";
 import { bloquesRevisionId, entradaDeRevision, REV_VACIA, type RevForm } from "./alcohol-bloques";
 const hora = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "AM" : "PM"}`;
 const hoyNY = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
@@ -478,7 +478,7 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
     const porAclarar = cobros.some((k) => k.numero === n && k.estado === "abierto"), enCola = cola.some((k) => k.numero === n && k.paso === "entregado" && !k.alto);
     B.push({ type: "note", tone: "warn", icon: "warning", t: E2(`El pedido ${numVisible(n)} ya no es tuyo: el negocio te lo quitó, se canceló o lo cerraron. Si lo tienes contigo, habla con el negocio antes de entregarlo o cobrarlo.`, `Order ${numVisible(n)} is no longer yours: the business took it off your list, it was cancelled or it was closed. If you have it with you, talk to the business before delivering or charging it.`) });
     if (!x || x.efectivo == null || porAclarar || enCola) return;
-    if (yaCobre?.n !== n) { B.push({ type: "acts", items: [{ l: E2("Ya lo había cobrado", "I had already collected it"), v: "secondary", icon: "dollar", onClick: () => setYaCobre({ n, v: (x.efectivo! / 100).toFixed(2) }) }] }); return; }
+    if (yaCobre?.n !== n) { B.push({ type: "acts", items: [{ l: E2("Ya lo había cobrado", "I had already collected it"), v: "secondary", icon: "dollar", onClick: () => setYaCobre({ n, v: textoDeCentavos(x.efectivo!) }) }] }); return; }
     const tope = topeEfectivo(x.efectivo), cents = centavosDe(yaCobre.v), l = leerDinero(yaCobre.v, tope), vale = Number.isSafeInteger(cents) && l.ok;
     B.push(cajaDinero(E2, { k: E2("¿CUÁNTO TE QUEDASTE EN TOTAL, YA DADO EL CAMBIO?", "HOW MUCH DID YOU KEEP IN TOTAL, AFTER GIVING CHANGE?"), val: yaCobre.v, onChange: (v: string) => setYaCobre({ n, v }), cero: true, ...tope }));
     B.push({ type: "acts", items: [{ l: vale ? E2(`Cobré ${money(cents)} · Entregado`, `Collected ${money(cents)} · Delivered`) : E2("Escribe cuánto te dieron", "Type how much you got"), v: "primary", icon: "check", off: pend || !vale, onClick: () => paso(n, "entregado", E2("Entregado. Gracias.", "Delivered. Thanks."), cents) },

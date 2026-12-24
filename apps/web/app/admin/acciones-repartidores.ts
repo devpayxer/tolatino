@@ -72,18 +72,26 @@ export async function dlvCobrosDevolver(o: { numero?: string; antes?: string } =
   if (!s || !s.puede("dlv", "editar")) return null;
   return (await import("@/lib/cobro-tardio")).listarPorDevolver({ equipo: s }, { numero: typeof o?.numero === "string" ? o.numero : null, antes: typeof o?.antes === "string" ? o.antes : null });
 }
-async function dlvMarcar(que: "marcarDevuelto" | "marcarRecibido", cobro: string, monto: number): Promise<ResAdm> {
+export async function dlvCobroDevuelto(cobro: string, monto: number): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("dlv", "editar")) return no(E2("Tu rol solo puede ver Repartidores.", "Your role can only view Couriers."));
   if (!s.puede("tx", "aprobar")) return no(E2("Tu rol no decide sobre dinero.", "Your role doesn't decide on money."));
-  const r = await (await import("@/lib/cobro-tardio"))[que]({ equipo: s }, String(cobro ?? ""), Number(monto));
+  const r = await (await import("@/lib/cobro-tardio")).marcarDevuelto({ equipo: s }, String(cobro ?? ""), Number(monto));
   if (!r.ok) return no(es ? r.msg.es : r.msg.en);
   listo();
   return { ok: true };
 }
-export async function dlvCobroDevuelto(cobro: string, monto: number): Promise<ResAdm> { return dlvMarcar("marcarDevuelto", cobro, monto); }
-export async function dlvCobroRecibido(cobro: string, monto: number): Promise<ResAdm> { return dlvMarcar("marcarRecibido", cobro, monto); }
+export async function dlvCobroRecibido(cobro: string, monto: number): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("dlv", "editar")) return no(E2("Tu rol solo puede ver Repartidores.", "Your role can only view Couriers."));
+  if (!s.puede("tx", "aprobar")) return no(E2("Tu rol no decide sobre dinero.", "Your role doesn't decide on money."));
+  const r = await (await import("@/lib/cobro-tardio")).marcarRecibido({ equipo: s }, String(cobro ?? ""), Number(monto));
+  if (!r.ok) return no(es ? r.msg.es : r.msg.en);
+  listo();
+  return { ok: true };
+}
 
 /* 9w-9 · Pausar o reanudar los pagos de un repartidor: dinero, así que pide el motivo y queda en la auditoría (pausarPagos exige Transacciones › aprobar). */
 export async function dlvPausarPagos(uid: string, pausar: boolean, motivo: string): Promise<ResAdm> {

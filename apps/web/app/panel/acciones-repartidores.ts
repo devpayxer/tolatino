@@ -123,15 +123,21 @@ export async function repCobrosDevolver(id: string, o: { numero?: string; antes?
   if (!a) return null;
   return (await import("@/lib/cobro-tardio")).listarPorDevolver({ negocio: a.negocio.id, userId: a.yo.id, cobros: conCobros(a) }, { numero: typeof o?.numero === "string" ? o.numero : null, antes: typeof o?.antes === "string" ? o.antes : null });
 }
-async function marcar(id: string, que: "marcarDevuelto" | "marcarRecibido", cobro: string, monto: number): Promise<Res> {
+const SOLO_COBROS = no("Esto mueve dinero: lo hace el dueño o quien tiene «Cobros».", "This moves money: the owner or someone with “Payouts” does it.");
+export async function repCobroDevuelto(id: string, cobro: string, monto: number): Promise<Res> {
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
-  if (!conCobros(a)) return no("Esto mueve dinero: lo hace el dueño o quien tiene «Cobros».", "This moves money: the owner or someone with “Payouts” does it.");
-  const r = await (await import("@/lib/cobro-tardio"))[que]({ negocio: a.negocio.id, userId: a.yo.id, cobros: conCobros(a) }, String(cobro ?? ""), Number(monto));
+  if (!conCobros(a)) return SOLO_COBROS;
+  const r = await (await import("@/lib/cobro-tardio")).marcarDevuelto({ negocio: a.negocio.id, userId: a.yo.id, cobros: conCobros(a) }, String(cobro ?? ""), Number(monto));
   return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }
-export async function repCobroDevuelto(id: string, cobro: string, monto: number): Promise<Res> { return marcar(id, "marcarDevuelto", cobro, monto); }
-export async function repCobroRecibido(id: string, cobro: string, monto: number): Promise<Res> { return marcar(id, "marcarRecibido", cobro, monto); }
+export async function repCobroRecibido(id: string, cobro: string, monto: number): Promise<Res> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  if (!conCobros(a)) return SOLO_COBROS;
+  const r = await (await import("@/lib/cobro-tardio")).marcarRecibido({ negocio: a.negocio.id, userId: a.yo.id, cobros: conCobros(a) }, String(cobro ?? ""), Number(monto));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
+}
 /* repartidor2-6 · «Pasar a otro repartidor»: un pedido que ya salió. Cambia de manos cuando la otra persona confirma en su app que lo tiene. */
 export async function repPasar(id: string, numero: string, rid: string, razon: string, donde: string): Promise<Res> {
   const a = await entrar(id, "ord", "dlv");
