@@ -6,6 +6,7 @@ import { tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { rsvCambio, rsvPaso, type PasoMesa } from "@/lib/reservas";
 import type { Res } from "./acciones";
+import { mirando, type ResHorario } from "./mirando";
 
 /* Reservaciones desde el panel (Panel v2 · Hoy, Clientes y Lo que vendes › Reservaciones). Responder y marcar llegadas
    pide «Hoy y pedidos» (ord); los ajustes, «Lo que vendes» (cat). Todo queda en la auditoría. */
@@ -64,7 +65,7 @@ export type AjustesIn = {
   sv: Record<string, { on: boolean; f: number; t: number }>; auto: boolean; tol: number; cxH: number; minH: number; maxD: number; resp: number;
 };
 const AREAS = ["salon", "terraza", "barra"], TURNOS = ["almuerzo", "cena"];
-export async function reservasAjustes(id: string, d: AjustesIn): Promise<Res> {
+export async function reservasAjustes(id: string, d: AjustesIn, huella?: string): Promise<ResHorario> {
   const a = await entrar(id, "cat");
   if (!a) return SIN_ACCESO;
   const ar = Object.fromEntries(AREAS.map((k) => {
@@ -84,7 +85,7 @@ export async function reservasAjustes(id: string, d: AjustesIn): Promise<Res> {
     dur: pick(d.dur, [60, 90, 120], 90), auto: !!d.auto, tol: pick(d.tol, [10, 15, 20, 30], 15), cxH: pick(d.cxH, [1, 2, 4, 24], 2), minH: pick(d.minH, [1, 2, 24], 1),
     maxD: pick(d.maxD, [7, 14, 30], 14), resp: pick(d.resp, [5, 10, 15, 30], 10),
   };
-  await tx(async (c) => {
+  const g = await mirando(a, huella, async (c) => {
     await c.query(
       `insert into reservation_settings (business_id, areas, join_tables, join_max, walk_in, dur_min, days, periods, auto_confirm, hold_min, cancel_free_h, min_ahead_h, max_days, reply_min)
        values ($1, $2::jsonb, $3, $4, $5, $6, $7::smallint[], $8::jsonb, $9, $10, $11, $12, $13, $14)
@@ -94,11 +95,11 @@ export async function reservasAjustes(id: string, d: AjustesIn): Promise<Res> {
     const mesas = AREAS.filter((k) => ar[k]!.on).map((k) => `${k === "salon" ? "Salón" : k === "terraza" ? "Terraza" : "Barra"}: ${Object.entries(ar[k]!.t).filter(([, n]) => n > 0).map(([z, n]) => `${n} de ${z}`).join(", ")}`).join(" · ");
     await auditar(c, a, "reservas.ajustes", null, { mesas, dura: `${vals.dur} min`, confirmar_al_instante: vals.auto ? "Sí" : "No", guardan_la_mesa: `${vals.tol} min`, cancelar_gratis: `${vals.cxH} h antes` });
   });
-  return { ok: true };
+  return g.res;
 }
 
 /* Días sin reservaciones: cerrar un día, un turno o un área (y quitar el cierre). */
-export async function reservasBloqueo(id: string, p: { dia?: string; turno?: string; area?: string; quitar?: string }): Promise<Res> {
+export async function reservasBloqueo(id: string, p: { dia?: string; turno?: string; area?: string; quitar?: string }, huella?: string): Promise<ResHorario> {
   const a = await entrar(id, "cat");
   if (!a) return SIN_ACCESO;
   if (p?.quitar) {
@@ -112,7 +113,7 @@ export async function reservasBloqueo(id: string, p: { dia?: string; turno?: str
   }
   const dia = String(p?.dia ?? ""), turno = String(p?.turno ?? "all"), area = String(p?.area ?? "all");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || !["all", "almuerzo", "cena"].includes(turno) || !["all", ...AREAS].includes(area)) return no("Elige el día, el turno y el área.", "Pick the day, shift and area.");
-  const ok = await tx(async (c) => {
+  const g = await mirando(a, huella, async (c) => {
     const ok = await c.query(
       `insert into reservation_blocks (business_id, day, period, area, created_by)
        select $1, $2::date, $3, $4, $5 from businesses b join cities c on c.id = b.city_id where b.id = $1 and $2::date >= (now() at time zone c.timezone)::date returning id`,
@@ -120,6 +121,6 @@ export async function reservasBloqueo(id: string, p: { dia?: string; turno?: str
     if (ok.rowCount) await auditar(c, a, "reservas.cerrar_dia", null, { dia, turno: turno === "all" ? "Todo el día" : turno === "almuerzo" ? "Almuerzo" : "Cena", area: area === "all" ? "Todas" : area === "salon" ? "Salón" : area === "terraza" ? "Terraza" : "Barra" });
     return ok;
   });
-  if (!ok.rowCount) return no("Ese día ya pasó.", "That day has passed.");
-  return { ok: true };
+  if (g.res.ok && !g.r?.rowCount) return no("Ese día ya pasó.", "That day has passed.");
+  return g.res;
 }

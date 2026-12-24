@@ -70,7 +70,7 @@ export async function moverHora(c: Q, x: Mover): Promise<boolean> {
   const at = `(($2::date + make_interval(mins => $3::int)) at time zone $4)`;
   const r = await c.query<{ id: string }>(
     `with z as materialized (select z.vence, z.abre, z.horas from operations q cross join lateral plazo_cita(q.business_id, ${at}, q.sent_at) z where q.id = $1::bigint and q.status = 'pending')
-     update operations set scheduled_at = ${at}, late_notice_at = null, details = (${WIN_CON}) - 'rec24' - 'rec2' - 'late' - 'espera', updated_at = now(),
+     update operations set scheduled_at = ${at}, late_notice_at = null, details = (${WIN_CON}) - 'rec24' - 'rec2' - 'late' - 'espera' - 'plazoAntes', updated_at = now(),
             respond_by = case when status = 'pending' then (select vence from z) else respond_by end, answer_h = case when status = 'pending' then (select horas from z) else answer_h end,
             answer_from = case when status = 'pending' and ((select abre from z) > now() or answer_from > now()) then (select abre from z) else answer_from end,
             confirmed_at = case when $5::boolean then now() else confirmed_at end, status = case when $5::boolean then 'confirmed' else status end

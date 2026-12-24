@@ -59,11 +59,11 @@ async function cuentas(c: PoolClient, negocio: string, L: Fila[]): Promise<Recor
     `select (now() at time zone ci.timezone)::date::text as hoy,
             coalesce(b.closed_on = (now() at time zone ci.timezone)::date, false) as "hoyNo", case when b.temp_closed_until > now() then (b.temp_closed_until at time zone ci.timezone)::date::text end as temp
        from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [negocio])).rows[0]!;
-  const S = (await c.query<{ id: string; a: string; z: string; season: boolean }>(`select id::text, date_from::text as a, date_to::text as z, kind = 'season' as season from special_hours where business_id = $1 and status = 'active' and (kind = 'season' or date_to >= $2::date) order by special_hours.id`, [negocio, b.hoy])).rows;
+  const S = (await c.query<{ k: string; a: string; z: string; season: boolean }>(`select concat_ws('|', kind, date_from, date_to, closed, ranges) as k, date_from::text as a, date_to::text as z, kind = 'season' as season from special_hours where business_id = $1 and status = 'active' and (kind = 'season' or date_to >= $2::date) order by special_hours.id`, [negocio, b.hoy])).rows;
   const W = new Map((await c.query<{ d: number; t: string }>(`select weekday as d, case when open then ranges::text else '[]' end as t from business_hours where business_id = $1 and module = ''`, [negocio])).rows.map((r) => [r.d, r.t]));
   const dow = (ymd: string) => new Date(`${ymd}T12:00:00Z`).getUTCDay();
-  // La causa: todo lo que decide ese día. Con el mismo cierre dos veces es la misma; con otro encima, otra.
-  const causa = (ymd: string, ...mas: unknown[]) => md5(JSON.stringify([S.filter((s) => s.season || (s.a <= ymd && ymd <= s.z)).map((s) => s.id), b.temp && ymd <= b.temp ? b.temp : 0, b.hoyNo && ymd === b.hoy, W.get(dow(ymd)) ?? "[]", ...mas]));
+  // La causa: todo lo que decide ese día, por lo que dice y no por su número de fila (la vista previa se deshace y se vuelve a escribir). Con el mismo cierre dos veces es la misma; con otro encima, otra.
+  const causa = (ymd: string, ...mas: unknown[]) => md5(JSON.stringify([S.filter((s) => s.season || (s.a <= ymd && ymd <= s.z)).map((s) => s.k).sort(), b.temp && ymd <= b.temp ? b.temp : 0, b.hoyNo && ymd === b.hoy, W.get(dow(ymd)) ?? "[]", ...mas]));
 
   const citas = L.some((f) => f.kind === "appointment") ? await contexto(c, negocio, CATS_CITA, { loAceptado: true }, 400) : null;
   const G = new Map(citas ? (await c.query<{ id: string } & Turno>(`select id::text, same_as_business_hours as mismo, weekly_schedule as wk from business_members where business_id = $1 and status = 'active'`, [negocio])).rows.map((p) => [p.id, p]) : []);

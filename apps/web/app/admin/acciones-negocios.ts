@@ -3,6 +3,7 @@
    Admin) y ciudad de la persona → cambio → auditoría con motivo (y antes → después), en una transacción. El dueño ve
    el resultado y el motivo en su panel; la página, lo que corresponde (triángulo panel ↔ página ↔ admin). */
 import { FALTA_CAUSA, causaOculto } from "@/lib/causa-oculto";
+import { avisarCierreDentro } from "@/lib/cierre-citas";
 import { revalidatePath } from "next/cache";
 import { recalcularFiltrosFe } from "@/lib/fe";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
@@ -156,13 +157,17 @@ export async function restaurar(id: string, motivo: string): Promise<ResAdm> {
 export async function cierreTemporal(id: string, dias: number, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (![1, 3, 7, 14].includes(Number(dias))) return no(E2("Elige por cuántos días.", "Pick for how many days."));
-  return hacer(id, "editar", motivo, async (c, s, b, m) => {
+  const r = await hacer(id, "editar", motivo, async (c, s, b, m) => {
     if (b.status !== "active") return E2("Solo se cierra temporalmente un negocio activo.", "Only an active business is closed temporarily.");
     await c.query(`update businesses set temp_closed_until = now() + make_interval(days => $2), temp_closed_reason = $3, temp_closed_by = $4, updated_at = now() where id = $1`, [b.id, Number(dias), m, s.id]);
     await auditar(c, { actor: s.id, action: "negocio.cierre_temporal", targetKind: "business", targetId: b.id, city: b.city_id, before: { estado: "abierto" }, after: { estado: `cerrado temporal ${dias} d` }, reason: m });
     await recalcularFiltrosFe(c, b.id); // solo actúa en Iglesias: su tarjeta dice la ayuda y el servicio de hoy
     return null;
   }, E2("Cerrado temporalmente. El dueño ve el motivo en su panel.", "Temporarily closed. The owner sees the reason in their panel."));
+  if (!r.ok) return r;
+  // CIT-3 · Lo que tenía dentro de esos días: nada se cancela solo; el negocio recibe un aviso y lo resuelve en Hoy, y quien lo cerró ve cuántas son.
+  const n = await avisarCierreDentro(id, `biz_cierre_dentro:${id}:${new Date().toISOString().slice(0, 16)}`);
+  return n ? { ...r, mensaje: E2(`Cerrado temporalmente. Tiene ${n} ${n === 1 ? "reserva" : "reservas"} en esos días: ya se le avisó para que las resuelva.`, `Temporarily closed. It has ${n} ${n === 1 ? "booking" : "bookings"} on those days: the business was told to sort them out.`) } : r;
 }
 export async function reabrir(id: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);

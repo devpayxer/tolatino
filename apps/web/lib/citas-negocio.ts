@@ -45,6 +45,8 @@ const yaVarias = async (c: Q, opId: string, que: "reassigned" | "change_proposed
   (await c.query<{ n: number }>(`select count(*)::int as n from operation_events where operation_id = $1::bigint and kind = $2 and actor = 'member'`, [opId, que])).rows[0]!.n >= VECES;
 
 const sinEmpezar = (o: Op) => o.status === "confirmed" && !o.detail;
+/* CIT-3 · Otra hora se propone también en una solicitud sin contestar: deja su hora y pasa a esperar al cliente, como «Otra hora» (citas-flujo › citaPaso). */
+const porContestar = (o: Op) => o.status === "pending" && !o.detail;
 const cancelable = (o: Op) => o.status === "confirmed" && (!o.detail || o.detail === "road");
 /* Hay dinero del cliente de por medio: retenido, o cobrado y todavía sin devolver del todo. */
 const conDinero = (o: Op) => o.pay === "held" || ((o.pay === "captured" || o.pay === "partially_refunded") && (o.amount ?? o.dep) > (o.refunded ?? 0));
@@ -142,7 +144,7 @@ export async function horasNegocio(negocio: string, numero: string, i: number): 
   if (!NUM.test(numero) || soloLectura()) return null;
   return txAcceso({ negocio }, async (c) => {
     const o = await citaDelNegocio(c, negocio, numero, false);
-    if (!o || !sinEmpezar(o)) return null;
+    if (!o || !(sinEmpezar(o) || porContestar(o))) return null;
     const A = await agenda(c, o);
     return A.no ? { no: A.no } : armarDias(A.x.hoy, A.libres, Number(i));
   });
@@ -153,13 +155,14 @@ export async function proponerHora(negocio: string, numero: string, f: { i: numb
   const i = Number(f?.i), m = Number(f?.m);
   if (!(Number.isInteger(i) && Number.isInteger(m) && m >= 0 && m < 1440 && i >= 0 && i < DIAS)) return no("Elige día y hora.", "Choose day and time.");
   await vencerCitas({ negocio, numero }); // la propuesta que ya venció se cierra antes de mirar
-  let hasta = null as Limite | null;
+  let hasta = null as Limite | null, solicitud = false;
   const r = await txAuditada(alGuardar, async (c): Promise<{ ok: true; ymd: string; hora: string } | No> => {
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
     await ponerAcceso(c, { negocio });
     const o = await citaDelNegocio(c, negocio, numero, true);
     if (!o) return NO_ES;
-    if (!sinEmpezar(o)) return YA;
+    const nueva = porContestar(o);
+    if (!sinEmpezar(o) && !nueva) return YA;
     const freno = await frenoPorReclamo(c, o.id, "cambio"); if (freno) return { ok: false, msg: freno }; // S-85
     if (await yaVarias(c, o.id, "change_proposed")) return no(`Ya propusiste ${VECES} horas para esta cita. Llama al cliente o cancélala.`, `You already proposed ${VECES} times for this booking. Call the client or cancel it.`);
     const A = await agenda(c, o);
@@ -168,11 +171,15 @@ export async function proponerHora(negocio: string, numero: string, f: { i: numb
     const ymd = fecha(A.x.hoy, i);
     hasta = await abrirPropuesta(c, { id: o.id, ymd, m, member: o.mid, tz: o.tz, actorId });
     const d = diaCorto(ymd), hora = horaL(m);
-    await ev(c, o.id, "change_proposed", "member", actorId, { es: `Propuso el ${d.es} a las ${hora}; la cita sigue a su hora`, en: `Proposed ${d.en} at ${hora}; the booking keeps its time` });
+    if (nueva) await c.query(`update operations set status = 'change_proposed', answered_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
+    solicitud = nueva;
+    await ev(c, o.id, "change_proposed", "member", actorId, nueva ? { es: `Propuso el ${d.es} a las ${hora}`, en: `Proposed ${d.en} at ${hora}` } : { es: `Propuso el ${d.es} a las ${hora}; la cita sigue a su hora`, en: `Proposed ${d.en} at ${hora}; the booking keeps its time` });
     return { ok: true, ymd, hora };
   });
   if (!r.ok) return r;
-  await AVISOS.cliente(numero, "cita_prop", { hasta: limiteAviso(hasta!) });
+  const h = limiteAviso(hasta!);
+  if (solicitud) await AVISOS.cliente(numero, "cita_alt", { dev: { es: ` Tienes hasta las ${h.es}.`, en: ` You have until ${h.en}.` } });
+  else await AVISOS.cliente(numero, "cita_prop", { hasta: h });
   return { ok: true };
 }
 
