@@ -1170,6 +1170,13 @@ export async function devolverAlCancelar(o: { id: string; pay: string | null; pi
   const vuela = o.amount - (o.refunded ?? 0) - seQueda;
   if (falta <= 0 && q.camino && vuela > 0 && !(await devDeLaLlave(o.pid, x.idem))) { await deber(); return { e: "en_camino", monto: vuela }; }
   if (falta <= 0) return (await devDeLaLlave(o.pid, x.idem)) ?? (x.seQueda ? { e: "nada", monto: 0 } : { e: "hecha", monto: 0 });
+  // En duda no sale nada, lo pida quien lo pida: aquí el monto lo calcula el servidor, no una persona. «mano»: no sale sola; el equipo tiene su alerta (mano:<devolución>).
+  if (q.duda) {
+    const k = await devDeLaLlave(o.pid, x.idem);
+    if (k && k.e !== "fallida") return k;
+    await deber();
+    return { e: q.duda === "mano" ? "fallida" : "en_camino", monto: falta };
+  }
   // 9dd-6 (cuarta revisión) · UNA devolución con su llave, también tras un recobro de Drive (anotarDevolucionPago decide quién la paga): sin partes.
   const r = await devolverPago({ paymentId: o.pid, centavos: falta, por, actorId: x.actorId, motivo: x.motivo, idem: x.idem, nadieMira: true });
   if (r.ok) return { e: "hecha", monto: falta };
@@ -1178,10 +1185,10 @@ export async function devolverAlCancelar(o: { id: string; pay: string | null; pi
     `select status as st, amount_cents as amt, manual_at is not null as mano from refunds where payment_id = $1::bigint and split_part(idem_key, '~fallida-', 1) = $2 order by id desc limit 1`, [o.pid, x.idem])).rows[0];
   if (f && (f.st === "done" || f.mano)) return { e: "hecha", monto: f.amt };
   if (f?.st === "pending") return { e: "en_camino", monto: f.amt };
-  // Hay otra en camino, o todavía no se sabe cuánto queda: lo que falta queda escrito como deuda y vuelve solo, exacto, cuando la otra termine (lib/devolucion-sola.ts). Quien canceló ya lo dice.
-  if (!f && (q.duda || q.camino)) {
+  // Hay otra en camino: lo que falta queda escrito como deuda y vuelve solo, exacto, cuando la otra termine (lib/devolucion-sola.ts). Quien canceló ya lo dice.
+  if (!f && q.camino) {
     await deber();
-    return { e: q.duda === "mano" ? "fallida" : "en_camino", monto: falta }; // «mano»: no sale sola; el equipo tiene su alerta (cuenta:<cobro>)
+    return { e: "en_camino", monto: falta };
   }
   if (!f) {
     const p = (await qAcceso<{ biz: string | null; city: string | null }>({ sistema: "cobros" }, `select business_id as biz, city_id as city from payments where id = $1::bigint`, [o.pid])).rows[0];

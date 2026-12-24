@@ -229,8 +229,8 @@ async function comoVa(op: string): Promise<Queda> {
   if (!z) return NADA;
   if (!z.pago) return frases(z, [], 0);
   if (z.kind === "market_order" && z.m === "enc_nadie") { const d = await comoVaNadie(op); return frases(z, d.L, d.queda); }
-  const P = (await qAcceso<{ id: string; st: string; held: number; falta: number }>({ sistema: "encargos" },
-    `select p.id::text, p.status as st, coalesce(p.held_cents, p.amount_cents) as held, p.amount_cents - p.refunded_cents as falta from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') order by p.id`, [op])).rows;
+  const P = (await qAcceso<{ id: string; st: string; held: number; falta: number; mano: boolean }>({ sistema: "encargos" },
+    `select p.id::text, p.status as st, coalesce(p.held_cents, p.amount_cents) as held, p.amount_cents - p.refunded_cents as falta, cobro_en_duda(p.id) is not distinct from 'mano' as mano from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') order by p.id`, [op])).rows;
   const L: DevCancelar[] = [];
   for (const p of P) {
     if (p.st === "held") L.push({ e: "retenida", monto: p.held });
@@ -238,7 +238,7 @@ async function comoVa(op: string): Promise<Queda> {
     else if (COBRADO.has(p.st)) {
       const d = await devDeLaLlave(p.id, z.kind === "market_order" ? llaveCancelado(op, p.id) : llaveSegun(op, z.kind));
       if (d) L.push(d);
-      else if (z.m === "enc_no_llevado") L.push(p.falta > 0 ? { e: "en_camino", monto: p.falta } : { e: "hecha", monto: 0 }); // el resto lo manda el barrido; o ya había vuelto todo
+      else if (z.m === "enc_no_llevado") L.push(p.falta > 0 ? { e: p.mano ? "fallida" : "en_camino", monto: p.falta } : { e: "hecha", monto: 0 }); // el resto lo manda el barrido; o ya había vuelto todo
     }
   }
   return frases(z, L, 0);

@@ -30,7 +30,7 @@ export function unaSolaCuentaDeLoDevuelto({ existsSync, falla, sinComent, archiv
   const pide = (n, re, q) => { const [f, x] = cuerpo(n); if (!re.test(x)) falla(G, f, 0, `${n}: ${q}`); };
   pide("cobro_devuelto", /select \(greatest\(coalesce\(p\.refunded_cents, 0\), coalesce\(sum\(r\.amount_cents\) filter \(where r\.status = 'done'\), 0\)\) \+ coalesce\(sum\(r\.amount_cents\) filter \(where r\.status = 'pending'\), 0\)\)::integer/, "lo que ya volvió y lo que va de vuelta");
   pide("cobro_queda", /select greatest\(0, p\.amount_cents - cobro_devuelto\(p\.id\)\)::integer/, "lo cobrado menos cobro_devuelto, nunca menos de cero");
-  pide("cobro_en_duda", /then 'camino' else 'mano' end .*r\.status = 'pending' and \(r\.sent_at is not null or r\.manual_at is not null\) and r\.amount_cents <= x\.sin_cerrar and \(r\.manual_at is null or not exists \(select 1 from refunds a where a\.payment_id = p\.id and a\.status = 'done' and a\.initiated_by = 'admin' and a\.created_at > r\.manual_at\)\) where p\.id = p_pago and p\.refunded_cents < p\.amount_cents having count\(\*\) > 0/, "la duda se dice entera");
+  pide("cobro_en_duda", /then 'camino' else 'mano' end .*r\.status = 'pending' and \(r\.sent_at is not null or r\.manual_at is not null\) left join lateral \(.*a\.subject_id = 'mano:' \|\| r\.id\) m on true where p\.id = p_pago and p\.refunded_cents < p\.amount_cents and case when m\.ult = 'resuelta' then false when m\.ult is not null then true else r\.amount_cents <= x\.sin_cerrar end having count\(\*\) > 0/, "la duda se dice entera");
   pide("cobro_tope_equipo", /case when cobro_en_duda\(p\.id\) = 'mano' then greatest\(0, p\.amount_cents - greatest\(p\.refunded_cents, .*else cobro_queda\(p\.id\) end/, "solo con una resuelta a mano el equipo tiene otro tope");
   pide("cita_sobra", /case when bool_or\(cobro_en_duda\(p\.id\) is not null\) then null else/, "en duda la sobra no se fija");
   pide("operations_sobra", /if new\.surplus_cents is null then new\.details := new\.details \|\| '\{"sobraEspera": true\}'::jsonb; end if;/, "la que no se fija queda esperando");
@@ -45,11 +45,12 @@ export function unaSolaCuentaDeLoDevuelto({ existsSync, falla, sinComent, archiv
   if (!/!r\.duda && falta > 0/.test(t[L + "mercado.ts"])) falla(G, L + "mercado.ts", 0, "Mercados espera a que se sepa cuánto queda");
   if (!/if \(p\.duda === "camino"[^\n]*return no\(EN_DUDA/.test(t[L + "encargo-no-entregado.ts"]) || !/\|\| p\.duda \|\| p\.cobrado - p\.devuelto <= 0/.test(t[L + "encargo-no-entregado.ts"])) falla(G, L + "encargo-no-entregado.ts", 0, "lo no entregado no se cierra con una cuenta en duda");
   if ((t[L + "ayuda-cita.ts"].match(/if \(p\?\.duda && [^\n]*msgDuda\(p\.duda\)/g) ?? []).length !== 2) falla(G, L + "ayuda-cita.ts", 0, "la Ayuda no acepta ni responde un monto en duda");
+  if (!orden(fn(C, "devolverAlCancelar"), "if (q.duda) {", "await deber();", "const r = await devolverPago(")) falla(G, C, 0, "en duda, cancelar no manda nada: lo deja como deuda");
   // (4)
   if (!/not exists \(select 1 from payments p where p\.operation_id = o\.id and p\.kind in \('deposit', 'estimate', 'extra'\) and cobro_en_duda\(p\.id\) is not null\)/.test(fn(L + "ayuda-acuerdo.ts", "aplicarRebaja"))) falla(G, L + "ayuda-acuerdo.ts", 0, "la rebaja no se aplica en duda");
   if (!/details \? 'sobraEspera'/.test(fn(L + "deposito-sobra.ts", "barrerSobras")) || !/select cita_sobra_fijar\(/.test(fn(L + "deposito-sobra.ts", "barrerSobras"))) falla(G, L + "deposito-sobra.ts", 0, "el barrido fija la sobra que esperaba");
   // (5)
-  if (!/if \(!f && \(q\.duda \|\| q\.camino\)\) \{\s*await deber\(\);/.test(fn(C, "devolverAlCancelar")) || !/if \(pg\?\.espera\) await deberResto\(/.test(t[L + "pedido-cancelar.ts"])) falla(G, C, 0, "lo que no puede salir ahora queda como deuda");
+  if (!/if \(!f && q\.camino\) \{\s*await deber\(\);/.test(fn(C, "devolverAlCancelar")) || !/if \(pg\?\.espera\) await deberResto\(/.test(t[L + "pedido-cancelar.ts"])) falla(G, C, 0, "lo que no puede salir ahora queda como deuda");
   if (!/\["cuentasDeCobro", async \(\) => \(await import\("\.\/cobro-queda-alertas"\)\)\.revisarCuentas\(\)\]/.test(t[L + "barrido.ts"])) falla(G, L + "barrido.ts", 0, "el barrido avisa al equipo de la cuenta que no se aclara");
   if (/devolverPago|devolverOperacion|anotarDevolucion|ejecutarDevolucion/.test(t[L + "cobro-queda-alertas.ts"])) falla(G, L + "cobro-queda-alertas.ts", 0, "la revisión solo avisa: no devuelve nada");
 }

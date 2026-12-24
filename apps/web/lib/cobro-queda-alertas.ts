@@ -3,24 +3,28 @@ import { qAcceso } from "./acceso-db";
 import { usd } from "./dinero-comun";
 
 /* 24 dic (Seguridad · S-95) · Lo que el equipo de dinero tiene que mirar en Colas. Solo avisa, una vez por cobro: nada se paga solo desde aquí.
-   - cuenta:<cobro> · lleva más de 10 minutos sin saberse con certeza cuánto queda por devolver (cobro_en_duda, 0612). Se cierra sola cuando se sabe.
+   - cuenta:<devolución> · lleva más de 10 minutos sin saberse con certeza cuánto queda por devolver (cobro_en_duda, 0612). Se cierra sola cuando se sabe.
+   - mano:<devolución> · se resolvió a mano y Stripe enseña dinero devuelto: la aclara una persona. Al marcarla «Resuelta», lo que quede seguro vuelve a salir solo.
    - corta:<cobro> · repaso único, la primera semana de la 0612, de operaciones terminadas con saldo en el cobro: las mira una persona. */
 type Fila = { id: string; num: string; biz: string | null; city: string | null; monto: number; duda?: string };
 export async function revisarCuentas(): Promise<void> {
   const A = await import("./dinero-alertas"), B = new (await import("./barrido-uno")).Fallos("cuentasDeCobro");
   const D = (await qAcceso<Fila>({ sistema: "cobros" },
-    `select p.id::text, o.number as num, p.business_id as biz, p.city_id as city, p.amount_cents - p.refunded_cents as monto, cobro_en_duda(p.id) as duda from payments p join operations o on o.id = p.operation_id
-      where p.id in (select r.payment_id from refunds r where r.status = 'pending' and (r.manual_at is not null or coalesce(r.sent_at, r.created_at) < now() - interval '10 minutes')) and cobro_en_duda(p.id) is not null
-        and not exists (select 1 from money_alerts a where a.kind = 'refund_stuck' and a.subject_id = 'cuenta:' || p.id) order by p.id limit 50`)).rows;
-  await B.cada(D, (x) => `cobro ${x.id}`, (x) => A.alertar("refund_stuck", `cuenta:${x.id}`, { monto: x.monto, negocio: x.biz, ciudad: x.city, detalle: x.duda === "mano" ? {
-    es: `${x.num}: una devolución de este cobro se resolvió a mano y Stripe también muestra dinero devuelto. Confirma en Stripe cuánto volvió de verdad y, si falta algo, devuélvelo desde Transacciones. Mientras tanto no sale nada solo.`,
-    en: `${x.num}: a refund for this charge was settled by hand and Stripe also shows money returned. Confirm in Stripe how much really went back and, if anything is missing, refund it from Transactions. Nothing goes out by itself meanwhile.` } : {
+    `select r.id::text, o.number as num, p.business_id as biz, p.city_id as city, p.amount_cents - p.refunded_cents as monto, case when r.manual_at is null then 'cuenta' else 'mano' end as duda
+       from refunds r join payments p on p.id = r.payment_id join operations o on o.id = p.operation_id
+      where r.status = 'pending' and (r.manual_at is not null or coalesce(r.sent_at, r.created_at) < now() - interval '10 minutes') and cobro_en_duda(p.id) is not null
+        and not exists (select 1 from money_alerts a where a.kind = 'refund_stuck' and a.subject_id = case when r.manual_at is null then 'cuenta:' else 'mano:' end || r.id) order by r.id limit 50`)).rows;
+  await B.cada(D, (x) => `devolución ${x.id}`, (x) => A.alertar("refund_stuck", `${x.duda}:${x.id}`, { monto: x.monto, negocio: x.biz, ciudad: x.city, detalle: x.duda === "mano" ? {
+    es: `${x.num}: una devolución de este cobro se resolvió a mano y Stripe también muestra dinero devuelto. Mira en Stripe cuánto volvió de verdad, devuelve lo que falte desde Transacciones y marca esta alerta como resuelta. Hasta entonces no sale nada solo de este cobro.`,
+    en: `${x.num}: a refund for this charge was settled by hand and Stripe also shows money returned. Check in Stripe how much really went back, refund anything missing from Transactions and mark this alert as resolved. Until then nothing goes out by itself on this charge.` } : {
     es: `${x.num}: una devolución lleva más de 10 minutos en camino y Stripe ya muestra dinero devuelto en ese cobro. En cuanto se confirme, lo que falte vuelve solo. No devuelvas nada a mano.`,
     en: `${x.num}: a refund has been on its way for over 10 minutes and Stripe already shows money returned on that charge. Once confirmed, whatever is left goes back by itself. Do not refund anything by hand.` } }));
+  // Se cierra sola cuando ya no hay duda; la de «en camino», también si esa pasó a resolverse a mano (tiene la suya).
   const S = (await qAcceso<{ s: string }>({ sistema: "cobros" },
-    `select a.subject_id as s from money_alerts a where a.kind = 'refund_stuck' and a.subject_id like 'cuenta:%' and cobro_en_duda(entero_o_nulo(substr(a.subject_id, 8))) is null
+    `select a.subject_id as s from money_alerts a join refunds r on r.id = entero_o_nulo(split_part(a.subject_id, ':', 2))
+      where a.kind = 'refund_stuck' and a.subject_id ~ '^(cuenta|mano):[0-9]{1,18}$' and (cobro_en_duda(r.payment_id) is null or (a.subject_id like 'cuenta:%' and r.manual_at is not null))
         and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta', 'resuelta_sola', 'resuelta_a_mano') order by a.id limit 50`)).rows;
-  await B.cada(S, (x) => x.s, (x) => A.cerrarAlertaSola("refund_stuck", x.s, { es: "Ya se sabe cuánto queda por devolver", en: "How much is left to refund is now known" }));
+  await B.cada(S, (x) => x.s, (x) => A.cerrarAlertaSola("refund_stuck", x.s, { es: "Ya no está en camino o ya se sabe cuánto queda", en: "It is no longer on its way, or what is left is now known" }));
   const C = (await qAcceso<Fila>({ sistema: "cobros" }, CORTAS)).rows;
   await B.cada(C, (x) => `cobro ${x.id}`, (x) => A.alertar("refund_stuck", `corta:${x.id}`, { monto: x.monto, negocio: x.biz, ciudad: x.city, detalle: {
     es: `${x.num}: esta operación terminó con otra devolución en camino y en el cobro quedan ${usd(x.monto)}. Revisa si se quedaron por la regla aceptada o si a la persona le faltan. No se devuelve solo.`,

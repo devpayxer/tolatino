@@ -10,7 +10,7 @@ import type { PoolClient } from "pg";
 export type Duda = "camino" | "mano" | null;
 export async function quedaDe(c: Pick<PoolClient, "query">, pago: string): Promise<{ devuelto: number; queda: number; duda: Duda; equipo: number; camino: boolean }> {
   return (await c.query<{ devuelto: number; queda: number; duda: Duda; equipo: number; camino: boolean }>(`select cobro_devuelto($1::bigint) as devuelto, cobro_queda($1::bigint) as queda, cobro_en_duda($1::bigint) as duda,
-    cobro_tope_equipo($1::bigint) as equipo, exists (select 1 from refunds r where r.payment_id = $1::bigint and r.status = 'pending') as camino`, [pago])).rows[0]!;
+    cobro_tope_equipo($1::bigint) as equipo, exists (select 1 from refunds r where r.payment_id = $1::bigint and r.status = 'pending' and r.manual_at is null) as camino`, [pago])).rows[0]!;
 }
 export const EN_DUDA = { es: "Hay una devolución de este cobro en camino y Stripe todavía no la confirma. Prueba en unos minutos: así vuelve exactamente lo que falta.",
   en: "A refund for this charge is on its way and Stripe has not confirmed it yet. Try again in a few minutes, so exactly what is left goes back." };

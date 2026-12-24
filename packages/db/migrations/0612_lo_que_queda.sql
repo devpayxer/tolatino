@@ -18,10 +18,12 @@ $$;
 create or replace function cobro_en_duda(p_pago bigint) returns text language sql stable security definer set search_path = public, pg_temp as $$
   select case when bool_or(r.manual_at is null) then 'camino' else 'mano' end
     from payments p cross join lateral (select p.refunded_cents - coalesce(sum(d.amount_cents), 0) as sin_cerrar from refunds d where d.payment_id = p.id and d.status = 'done') x
-    join refunds r on r.payment_id = p.id and r.status = 'pending' and (r.sent_at is not null or r.manual_at is not null) and r.amount_cents <= x.sin_cerrar
-     -- la resuelta a mano se aclara cuando alguien del equipo, ya con ella a la vista, devuelve lo que falta: desde ahí manda su cuenta
-     and (r.manual_at is null or not exists (select 1 from refunds a where a.payment_id = p.id and a.status = 'done' and a.initiated_by = 'admin' and a.created_at > r.manual_at))
+    join refunds r on r.payment_id = p.id and r.status = 'pending' and (r.sent_at is not null or r.manual_at is not null)
+    -- la resuelta a mano la aclara una persona del equipo: devuelve lo que falte y marca su alerta «Resuelta». Con la alerta puesta, la duda dura hasta ahí (reabrirla vuelve a parar).
+    left join lateral (select coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), 'abierta') as ult
+                         from money_alerts a where r.manual_at is not null and a.kind = 'refund_stuck' and a.subject_id = 'mano:' || r.id) m on true
    where p.id = p_pago and p.refunded_cents < p.amount_cents
+     and case when m.ult = 'resuelta' then false when m.ult is not null then true else r.amount_cents <= x.sin_cerrar end
   having count(*) > 0
 $$;
 
