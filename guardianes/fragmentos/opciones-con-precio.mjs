@@ -21,7 +21,7 @@ export function opcionesConPrecio({ existsSync, falla, sinComent, archivos }) {
     OS, "opcionesDeOficio rechaza lo que no vale (grupos, opciones y un precio sin poner), lee el precio con leerDinero y no recorta nada");
   // (2)
   const g = fn(una(AO), "oficioGuardar"), en = (x) => g.indexOf(x), escribe = en("insert into items (");
-  const pasos = ["const o = opcionesDeOficio(p.opts); if (!o.ok) return no(o.es, o.en);", "const cf = pideConfirmar(cambiosDeOpciones(opts, o.v), p.confirma); if (cf) return cf; opts = o.v;", "if (gratis && gratisCobra(v.v.a, opts)) return no(", "peorCombinacion(v.v.a.sz ?? [v.v.cents], opts);"];
+  const pasos = ["const o = opcionesDeOficio(p.opts); if (!o.ok) return no(o.es, o.en);", "suben.push(...cambiosDeOpciones(opts, o.v)); opts = o.v;", "const pide = pideConfirmar(suben, confirmado ?? p?.confirma); if (pide) return pide;", "if (gratis && gratisCobra(v.v.a, opts)) return no(", "peorCombinacion(v.v.a.sz ?? [v.v.cents], opts);"];
   si(pasos.every((x) => en(x) > 0 && en(x) < escribe) && g.includes("let opts: OpcionSvc[] = antes?.opts ?? []; if (p?.opts !== undefined) {") && g.includes("gratis, JSON.stringify(opts)];") && !/JSON\.stringify\(p\??\.opts/.test(g),
     AO, "oficioGuardar escribe las opciones que pasaron por sus reglas («Gratis», la peor combinación y el cambio de diez veces), y las conserva si no se mandan");
   si(una(AS).includes("const opts = extra ? [] : opcionesDeBelleza(p?.opts);"), AS, "servicioGuardar escribe las opciones por opcionesDeBelleza");
