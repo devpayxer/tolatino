@@ -142,7 +142,8 @@ export function Tramite({ pp, svcId, con0, notaDias, es, yo }: { pp: ProPublico;
     </div>
   );
   const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
-  const antes = <PlazoAntes negocio={pp.negocio.id} i={i} m={hSel} quien={pp.negocio.nombre} es={es} />;
+  // Si confirma al instante no hay plazo que decir (como en Booking y Visita).
+  const antes = pp.auto ? null : <PlazoAntes negocio={pp.negocio.id} i={i} m={hSel} quien={pp.negocio.nombre} es={es} />;
   const enviarL = E2("Enviar solicitud", "Send request");
   return (
     <div className="min-h-[100dvh] bg-paper">
