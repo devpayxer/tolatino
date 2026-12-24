@@ -368,7 +368,7 @@ export async function pasoMayoreo(negocio: string, numero: string, paso: PasoMay
       op = o.id;
       const pon = async (status: string, stage: string | null, kind: string, t: Bi) => {
         await c.query(`update operations set status = $2, stage = $3, answered_at = case when $4 in ('aceptar', 'rechazar') then now() else answered_at end, confirmed_at = case when $4 = 'aceptar' then now() else confirmed_at end,
-            ready_at = case when $4 = 'listo' then now() else ready_at end, done_at = case when $4 = 'entregado' then now() else done_at end, status_detail = case when $4 = 'entregado' then 'done' else status_detail end, cancel_reason = case when $4 = 'rechazar' then 'otro' else cancel_reason end, updated_at = now() where id = $1::bigint`, [o.id, status, stage, paso]);
+            ready_at = case when $4 = 'listo' then now() else ready_at end, done_at = case when $4 = 'entregado' then now() else done_at end, status_detail = case when $4 = 'entregado' then 'done' else status_detail end, updated_at = now() where id = $1::bigint`, [o.id, status, stage, paso]);
         await ev(c, o.id, kind, "member", actorId, t); await alGuardar?.(c);
         return { ok: true as const };
       };

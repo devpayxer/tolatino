@@ -167,7 +167,7 @@ const pago = (op) => q1(`select status as st, held_cents::int as held, amount_ce
     ok(ri.ok && await tres() === '6/6/9', `descuenta 3 y 3; lo que va por peso no (${ri.msg?.es ?? await tres()})`);
     const dos = await Promise.all([MER.cancelarMercado(U, ri.numero), MER.cancelarMercado(U, ri.numero)]);
     ok(dos.filter((x) => x.ok).length === 1 && await tres() === '9/9/9', `cancelar dos veces a la vez: vuelve una sola vez (${await tres()})`);
-    ri = await todo(); const rz = await MER.pasoMercado(B, ri.numero, 'rechazar', U, 'agotado');
+    ri = await todo(); const rz = await MER.pasoMercado(B, ri.numero, 'rechazar', U, { m: 'agotado', t: '' });
     ok(rz.ok && await tres() === '9/9/9', `el mercado lo rechaza: vuelve (${await tres()})`);
     ri = await todo(); await db.query(`update operations set respond_by = now() - interval '1 minute' where number = $1`, [ri.numero]);
     await Promise.all([MER.vencerMercado({ numero: ri.numero }), MER.vencerMercado({ negocio: B })]);

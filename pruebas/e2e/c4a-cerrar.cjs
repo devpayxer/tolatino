@@ -21,7 +21,7 @@ require('../lib/c4a-comun.cjs')('Cerrar').then((T) => T.correr(async () => {
     await P.sesion(ORD); ok(!(await PED.pedidoCancelar(F, v.cocina.num, 'cierre', '')).ok && (await op(v.cocina.id)).status === 'confirmed', 'quien solo lleva los pedidos no cancela uno cobrado');
     await P.sesion(OTRO); ok(!(await P.acciones.cerrarPorHoy(F, false)).ok && !!(await q1(`select closed_on from businesses where id = $1`, [F])).closed_on, 'otro dueño no abre ni cierra este negocio');
     await P.sesion(DU); ok(!(await PED.pedidoCancelar(F, v.camino.num, 'cierre', '')).ok, 'el que va en camino no se cancela');
-    ok((await PED.pedidoCancelar(F, v.listo.num, 'cierre', '')).ok && (await PED.pedidoPaso(F, v.pend.num, 'rechazar', 'cierre')).ok && (await V.vivosDeHoy(F)).length === 3, 'cancelar uno y rechazar el que esperaba: salen de la lista'); }
+    ok((await PED.pedidoCancelar(F, v.listo.num, 'cierre', '')).ok && (await PED.pedidoPaso(F, v.pend.num, 'rechazar', false, { m: 'cierre', t: '' })).ok && (await V.vivosDeHoy(F)).length === 3, 'cancelar uno y rechazar el que esperaba: salen de la lista'); }
   console.log('Cerrar y pedir a la vez');
   const sec = (await q1(`insert into item_sections (business_id, module, name) values ($1, 'menu', '{"es":"Todo","en":"All"}') returning id::text`, [F])).id;
   const it = (await q1(`insert into items (business_id, module, section_id, name, price_cents, tax_pct, channels, stock_mode) values ($1, 'menu', $2::bigint, '{"es":"Sopa","en":"Soup"}', 1000, 0, '{pick,dlv}', 'none') returning id::text`, [F, sec])).id;

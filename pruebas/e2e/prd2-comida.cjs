@@ -148,7 +148,7 @@ const mover = async (op, set) => { const c = await db.connect(); try { await c.q
     const cn = await Promise.all([1, 2].map(() => CXN.cancelarAceptadoNegocio({ negocio: B, numero: n1.numero, userId: DU, motivo: 'agotado', texto: '', puedeDrive: true }))); x = await estado(n1.numero);
     const an1 = await avisos(n1.numero, 'enc_cx_neg');
     ok(cn.some((c) => c.ok) && x.por === 'business' && x.devs === 1 && x.ref === x.total && an1.length === 1 && (await avisos(n1.numero, 'ord_cx_neg')).length === 0, `lo cancela el negocio: devolución completa, una vez, con su fecha («${an1[0]?.body}»)`);
-    const n2 = await pedir(U, [pastel()], DIA2); const rz = await PED.cambiarPaso(B, n2.numero, 'rechazar', DU, undefined, 'agotado'); await CICLO.avisarPasoEncargo(n2.numero, 'ord_no'); x = await estado(n2.numero);
+    const n2 = await pedir(U, [pastel()], DIA2); const rz = await PED.cambiarPaso(B, n2.numero, 'rechazar', DU, undefined, { motivo: { m: 'agotado', t: null } }); await CICLO.avisarPasoEncargo(n2.numero, 'ord_no'); x = await estado(n2.numero);
     ok(rz.ok && x.status === 'declined' && x.pago === 'released' && (await avisos(n2.numero, 'enc_no')).length === 1, 'rechazar suelta la tarjeta y avisa con la fecha');
 
     console.log('6 · Aceptar contra cancelar');

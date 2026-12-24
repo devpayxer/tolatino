@@ -36,7 +36,8 @@ export async function pedirMinutos(x: { negocio: string; numero: string; min: nu
     if (o.status === "pending") return no("Primero acepta el pedido.", "Accept the order first.");
     if (o.status !== "confirmed") return no("Este pedido ya no está activo.", "This order is no longer active.");
     if (!o.puede) return no("Este pedido ya está listo: no se le suman minutos.", "This order is already ready: minutes can’t be added.");
-    if (!o.aTiempo) return no("Ya pasó la hora que le prometiste: no se le suman minutos. Propón otra hora o llama al cliente.", "The time you promised has already passed: minutes can’t be added. Suggest another time or call the client.");
+    if (!o.aTiempo) return no(x.numero.startsWith("M-") ? "Ya pasó la hora que le prometiste: no se le suman minutos. Llama al cliente." : "Ya pasó la hora que le prometiste: no se le suman minutos. Propón otra hora o llama al cliente.",
+      x.numero.startsWith("M-") ? "The time you promised has already passed: minutes can’t be added. Call the client." : "The time you promised has already passed: minutes can’t be added. Suggest another time or call the client.");
     if (o.extra + x.min > o.tope) return o.extra >= o.tope ? no(`Ya pediste ${o.extra} minutos más, el máximo. Llama al cliente.`, `You already asked for ${o.extra} more minutes, the most allowed. Call the client.`)
       : no(`Solo puedes pedir ${o.tope - o.extra} minutos más en este pedido.`, `You can only ask for ${o.tope - o.extra} more minutes on this order.`);
     const d = (await c.query<{ extra: number; hora: string }>(
