@@ -46,7 +46,7 @@ const PAS = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente':
   '../tiendas/revision': { pagoBloqueado: async () => null } }).pasarela;
 const avisos = { avisar: async () => true, avisarMuchos: async () => undefined, avisarNegocio: async () => true, avisarPedido: async () => undefined, avisarEntregado: async () => undefined };
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: PAS }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: PAS }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': {} });
 const VER = cargar('apps/web/lib/pagos/verificacion.ts', { '../db': D, './pasarela': { pasarela: PAS } });
 const valores = async (...ks) => { const o = {}; for (const k of ks) o[k] = Number((await W.query(`select cfg_int($1) as v`, [k])).rows[0].v); return o; };

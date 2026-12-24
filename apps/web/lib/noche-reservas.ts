@@ -477,8 +477,7 @@ async function depositoAlCerrar(o: Op): Promise<Bi> {
   if (!(o.dep > 0)) return { es: "", en: "" };
   const p = await txAcceso({ sistema: "avisos-noche" }, async (c) => (await c.query<{ st: string; cents: number; dev: number; codigo: string | null }>(
     `select p.status as st, p.amount_cents as cents, p.failure_code as codigo,
-            greatest(p.refunded_cents, (select coalesce(sum(d.amount_cents), 0)::int from refunds d where d.payment_id = p.id and d.status = 'done'))
-              + (select coalesce(sum(d.amount_cents), 0)::int from refunds d where d.payment_id = p.id and d.status = 'pending') as dev
+            cobro_devuelto(p.id) as dev
        from payments p where p.operation_id = $1::bigint and p.kind = 'deposit'`, [o.id])).rows[0]);
   if (p?.st === "captured" || p?.st === "partially_refunded") {
     const queda = p.cents - p.dev;

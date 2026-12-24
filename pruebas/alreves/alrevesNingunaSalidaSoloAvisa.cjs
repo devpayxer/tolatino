@@ -14,7 +14,7 @@ const casos = [
   [F, 'if (!ok) await seDebe(c, {', 'if (!ok) void ({', 'el rechazo del negocio'],
   [D, 'idem: `${d.idem}-p${p.id}`', 'idem: d.idem', 'su propia llave'],
   [D, 'limit 1`, [p.id, d.op])).rowCount) throw new Disputada();', 'limit 1`, [p.id, d.op])).rowCount) return;', 'con el candado del cobro'],
-  [D, 'p.disp || p.espera || p.mia) continue', 'p.disp || p.mia) continue', 'no se pide otra'],
+  [D, 'p.disp || p.espera || p.mia || p.duda) continue', 'p.disp || p.mia || p.duda) continue', 'no se pide otra'],
   [D, ' - p.fuera - p.perd', ' - p.fuera', 'lo que devolvió el banco'],
   [D, '!deben.length && !viva ? "done"', '!deben.length ? "done"', 'no falta nada'],
   [L + 'disputas.ts', 'warning_closed: "won"', 'warning_closed: "lost"', 'sin contracargo'],

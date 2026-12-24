@@ -57,7 +57,7 @@ const avisados = [];
 const avisos = { avisar: async (_u, t, v) => { avisados.push({ t, v }); return true; }, avisarMuchos: async () => undefined, avisarNegocio: async (_b, t, v) => { avisados.push({ t, v }); return true; },
   avisarPedido: async () => undefined, avisarEntregado: async () => undefined };
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './avisos': avisos, './admin': { auditar: async () => undefined } });
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': {} });
 const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './cobros': cobros, './dinero-alertas': alertas, './pagos/pasarela': { pasarela: P }, './admin': { auditar: async () => undefined } });
 const K = cargar('apps/web/lib/drive-dinero-calculo.ts');

@@ -1317,7 +1317,7 @@ const guardianes = {
     const cb = existsSync("apps/web/lib/cobros.ts") ? sinComent("apps/web/lib/cobros.ts") : "";
     const exacta = /async function devolverMat[\s\S]{0,400}o\.amount - \(o\.refunded \?\? 0\)/.test(L.join("\n"))
       || (/= pierde \? null : await devolverAlCancelar\(o, \{ actorId: userId, motivo: "Cancelación antes de empezar", idem: `icx-\$\{numero\}`, por: "policy" \}\)/.test(sinComent(f))
-        && /const falta = o\.amount - \(o\.refunded \?\? 0\) - Math\.max\(0, Math\.round\(x\.seQueda \?\? 0\)\);/.test(cb));
+        && /const q = await txAcceso\(\{ sistema: "cobros" \}, \(c\) => quedaDe\(c, o\.pid!\)\), seQueda = Math\.max\(0, Math\.round\(x\.seQueda \?\? 0\)\);\s*const falta = \(q\.duda \? o\.amount - \(o\.refunded \?\? 0\) : q\.queda\) - seQueda;/.test(cb));
     if (!exacta) falla("matriculaInscripcion", f, 0, "la devolución de la matrícula tiene que ser exacta (todo lo cobrado menos lo ya devuelto)");
   },
   gruposSinSobreventa() {
@@ -25380,7 +25380,7 @@ const guardianes = {
     const cb = sinComent(CB);
     const an = cuerpoFn(cb, "anotarDevolucionPago"), ej = cuerpoFn(cb, "ejecutarDevolucionPago"), ce = cuerpoFn(cb, "cerrarDevolucionPago"), dp = cuerpoFn(cb, "devolverPago"), ba = cuerpoFn(cb, "barrerDevolucionesPago");
     if (!/insert into refunds \([^)]*\) values \([^)]*'pending'/.test(an) || /pasarela\./.test(an)) falla(G, CB, 0, "anotarDevolucionPago anota la devolución 'pending' (con su llave) y no llama a la pasarela");
-    if (an.indexOf("for update") < 0 || an.indexOf("from refunds where payment_id") < 0 || an.indexOf("for update") > an.indexOf("from refunds where payment_id")) falla(G, CB, 0, "anotarDevolucionPago bloquea el cobro y suma lo pendiente DESPUÉS, en otra consulta (la que espera el candado ve lo que la otra anotó)");
+    if (an.indexOf("for update`") < 0 || an.indexOf("await quedaDe(c, p0.id)") < 0 || an.indexOf("for update`") > an.indexOf("await quedaDe(c, p0.id)")) falla(G, CB, 0, "anotarDevolucionPago bloquea el cobro y suma lo pendiente DESPUÉS, en otra consulta (la que espera el candado ve lo que la otra anotó)");
     if (!/const a = await tx\(\(c\) => anotarDevolucionPago\(c, x, alGuardar\)\);[\s\S]*return ejecutarDevolucionPago\(a\.id(?:, \{ nadieMira: x\.nadieMira \})?\);/.test(dp) || /pasarela\./.test(dp)) falla(G, CB, 0, "devolverPago: primero la intención en la base (anotarDevolucionPago, en su transacción) y después la pasarela (ejecutarDevolucionPago)");
     const sr = /const SIN_RESPUESTA = new Set\(\[([^\]]*)\]\)/.exec(cb)?.[1] ?? "";
     if (!["red", "api_error", "error"].every((k) => sr.includes(`"${k}"`))) falla(G, CB, 0, "sin respuesta de Stripe (red, api_error, error) la devolución no es un «no»: sigue pendiente");
@@ -34506,7 +34506,7 @@ const guardianes = {
       || (dv.match(/devolverPago\(/g) ?? []).length !== 1 || /conservar|delCierre|-dd\b|keep_transfer/.test(dv) || !/split_part\(idem_key, '~fallida-', 1\) = \$2 order by id desc limit 1`, \[o\.pid, x\.idem\]\)/.test(dv))
       falla(G, C, 0, "devolverAlCancelar: UNA devolución por todo lo que falta, con su llave (también tras un recobro de Drive); lo que pasó se lee de esa llave");
     if (/cabeEstandarTrasDrive|\}-dd`|-dd['"]/.test(c)) falla(G, C, 0, "la devolución tras un recobro de Drive ya no se parte: ni «lo que cabe por la estándar» ni una segunda llave (-dd)");
-    if (!/const f = \(await db\(\)\.query<\{ st: string; amt: number; mano: boolean \}>\(\s*`select status as st, amount_cents as amt, manual_at is not null as mano from refunds where payment_id = \$1::bigint and split_part\(idem_key, '~fallida-', 1\) = \$2 order by id desc limit 1`, \[pid, idem\]\)\)\.rows\[0\];\s+if \(!f\) return null;/.test(cuerpoFn(c, "devDeLaLlave")))
+    if (!/const f = \(await db\(\)\.query<\{ st: string; amt: number; mano: boolean \}>\(\s*`select status as st, amount_cents as amt, manual_at is not null as mano from refunds where payment_id = \$1::bigint and split_part\(idem_key, '~fallida-', 1\) in \(\$2, \$2 \|\| '-p' \|\| payment_id\) order by id desc limit 1`, \[pid, idem\]\)\)\.rows\[0\];\s+if \(!f\) return null;/.test(cuerpoFn(c, "devDeLaLlave")))
       falla(G, C, 0, "devDeLaLlave: lo de una llave es su fila (la última de ese cobro con esa llave), sin sumar partes");
     // (C) La parte del negocio, en la línea de DoorDash y dicha.
     const cp = cuerpoFn(c, "cobrosPanel"), pc = sinComent(PC);

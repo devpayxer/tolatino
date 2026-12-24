@@ -32,10 +32,10 @@ export function ningunaSalidaSoloAvisa({ falla, sinComent }) {
   pide(D, d, "idem: `${d.idem}-p${p.id}`", "cada cobro lleva su propia llave");
   pide(D, d, "qAcceso<Pago>({ sistema: \"cobros\" }", "los cobros se leen declarando quién (sin eso salen cero filas y parecería que no se debe nada)");
   pide(D, d, "x.status in ('needs_response', 'under_review') limit 1`, [p.id, d.op])).rowCount) throw new Disputada();", "la disputa se mira otra vez con el candado del cobro");
-  pide(D, d, "if (falta <= 0 || p.disp || p.espera || p.mia) continue;", "con una disputa, otra en camino o la suya ya pedida no se pide otra");
-  pide(D, d, "p.amt - p.ref - p.pend - p.fuera - p.perd", "lo que falta descuenta lo ya devuelto, lo que va en camino, lo resuelto por fuera y lo que devolvió el banco");
+  pide(D, d, "if (falta <= 0 || p.disp || p.espera || p.mia || p.duda) continue;", "con una disputa, otra en camino o la suya ya pedida no se pide otra");
+  pide(D, d, "p.amt - p.dev - p.fuera - p.perd", "lo que falta descuenta lo ya devuelto, lo que va en camino, lo resuelto por fuera y lo que devolvió el banco");
   pide(D, d, 'const st = !deben.length && !viva ? "done"', "se cierra solo cuando no falta nada ni hay nada en camino");
-  pide(D, d, "p.st === \"held\" || p.espera), disp", "lo retenido o en camino deja la deuda abierta");
+  pide(D, d, "p.st === \"held\" || p.espera || p.duda), disp", "lo retenido o en camino deja la deuda abierta");
   for (const x of ["disputas", "conciliacion"]) pide(`${L}${x}.ts`, sinComent(`${L}${x}.ts`), 'warning_closed: "won"', "una consulta que el banco cerró sin contracargo no es dinero devuelto");
   // En producción, un motor de la lista no cobra: la cuenta se quita al leer el negocio (la pantalla dice «se paga en el lugar») y la pasarela lo rechaza por la marca del cobro.
   const p = sinComent(P);

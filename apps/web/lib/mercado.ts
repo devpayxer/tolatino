@@ -571,12 +571,13 @@ export async function porDevolverCancelado(c: PoolClient, opId: string): Promise
   if (o?.status !== "cancelled") return L;
   let queda = NADIE_ABRIO(o) ? o.viaje : 0; // nadie abrió: el viaje se queda (del primer cobro y, si no alcanza, del segundo); lo demás vuelve
   for (const p of P.filter((x) => ["captured", "partially_refunded"].includes(x.st))) {
-    const r = (await c.query<{ pend: number; ya: boolean; disputa: boolean }>(
-      `select coalesce(sum(r.amount_cents) filter (where r.status = 'pending'), 0)::int as pend, coalesce(bool_or(split_part(r.idem_key, '~fallida-', 1) = $2), false) as ya,
+    const r = (await c.query<{ queda: number; duda: boolean; ya: boolean; disputa: boolean }>(
+      `select cobro_queda($1::bigint) as queda, cobro_en_duda($1::bigint) is not null as duda, coalesce(bool_or(split_part(r.idem_key, '~fallida-', 1) = $2), false) as ya,
               exists (select 1 from disputes d where d.payment_id = $1::bigint and d.status in ${DISPUTA_VIVA}) as disputa from refunds r where r.payment_id = $1::bigint`, [p.id, llaveCancelado(opId, p.id)])).rows[0]!;
-    const hay = Math.max(0, p.amt - p.ref - r.pend), deja = Math.min(queda, hay), falta = hay - deja;
+    if (r.duda && queda > 0) break; // el viaje se queda una sola vez: primero se sabe qué hay en este cobro
+    const hay = r.queda, deja = Math.min(queda, hay), falta = hay - deja;
     queda -= deja;
-    if (!r.ya && !r.disputa && falta > 0) L.push({ paymentId: p.id, centavos: falta, idem: llaveCancelado(opId, p.id) });
+    if (!r.ya && !r.disputa && !r.duda && falta > 0) L.push({ paymentId: p.id, centavos: falta, idem: llaveCancelado(opId, p.id) });
   }
   return L;
 }
@@ -588,9 +589,8 @@ export async function dineroDelCancelado(opId: string, motivo: Bi): Promise<DevC
   for (const r of pend) await ejecutarDevolucionPago(r.id, { nadieMira: true });
   await soltarMercado(opId, motivo);
   await devolverCancelado(opId);
-  const L = (await qAcceso<{ id: string; st: string; held: number; falta: number; pend: number; disputa: boolean; cierre: number }>({ sistema: "mercado-cancelado" },
+  const L = (await qAcceso<{ id: string; st: string; held: number; falta: number; disputa: boolean; cierre: number }>({ sistema: "mercado-cancelado" },
     `select p.id::text, p.status as st, coalesce(p.held_cents, p.amount_cents) as held, p.amount_cents - p.refunded_cents as falta,
-            (select coalesce(sum(r.amount_cents), 0)::int from refunds r where r.payment_id = p.id and r.status = 'pending') as pend,
             exists (select 1 from disputes d where d.payment_id = p.id and d.status in ${DISPUTA_VIVA}) as disputa,
             (select coalesce(sum(r.amount_cents), 0)::int from refunds r where r.payment_id = p.id and r.status = 'done' and r.idem_key like 'drive-dev-%') as cierre
        from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') order by p.id`, [opId])).rows;
@@ -621,9 +621,8 @@ export async function dineroDeNadie(opId: string): Promise<{ queda: number; L: D
 }
 /* Cómo está, sin mover nada. */
 export async function comoVaNadie(opId: string): Promise<{ queda: number; L: DevCancelar[] }> {
-  const P = (await qAcceso<{ id: string; st: string; held: number; amt: number; ref: number; pend: number }>({ sistema: "mercado-cancelado" },
-    `select p.id::text, p.status as st, coalesce(p.held_cents, p.amount_cents) as held, p.amount_cents as amt, p.refunded_cents as ref,
-            (select coalesce(sum(r.amount_cents), 0)::int from refunds r where r.payment_id = p.id and r.status = 'pending') as pend
+  const P = (await qAcceso<{ id: string; st: string; held: number; amt: number; queda: number }>({ sistema: "mercado-cancelado" },
+    `select p.id::text, p.status as st, coalesce(p.held_cents, p.amount_cents) as held, p.amount_cents as amt, cobro_queda(p.id) as queda
        from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') order by p.id`, [opId])).rows;
   const S = new Map<DevCancelar["e"], number>(), suma = (e: DevCancelar["e"], n: number) => { if (n > 0) S.set(e, (S.get(e) ?? 0) + n); };
   let queda = 0, devuelto = false;
@@ -631,7 +630,7 @@ export async function comoVaNadie(opId: string): Promise<{ queda: number; L: Dev
     if (p.st === "held") { suma("retenida", p.held); continue; }
     if (p.st === "released") { suma("liberada", p.held); continue; }
     if (!["captured", "partially_refunded", "refunded"].includes(p.st)) continue;
-    queda += Math.max(0, p.amt - p.ref - p.pend);
+    queda += p.queda;
     const r = await devDeLaLlave(p.id, llaveCancelado(opId, p.id));
     if (r) { devuelto = true; suma(r.e, r.monto); }
     else suma("liberada", p.held - p.amt);

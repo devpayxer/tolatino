@@ -149,7 +149,7 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
          from support_messages m left join users st on st.id = m.staff_id left join users us on us.id = m.user_id where m.case_id = $1 order by m.at, m.id`, [c.id]),
     qAcceso<{ id: string; status: string; amount: number; devuelto: number; brand: string | null; l4: string | null }>({ equipo: s.id }, 
       `select p.id::text, p.status, p.amount_cents as amount,
-              p.refunded_cents + coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)::int as devuelto, p.card_brand as brand, p.card_last4 as l4
+              cobro_devuelto(p.id) as devuelto, p.card_brand as brand, p.card_last4 as l4
          from support_cases c join payments p on p.operation_id = c.operation_id and p.user_id = c.user_id
         where c.id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') order by (p.status <> 'refunded') desc, p.id desc limit 1`, [c.id]),
     db().query<{ monto: number; quien: string | null; rol: string | null; status: string; at: string }>(

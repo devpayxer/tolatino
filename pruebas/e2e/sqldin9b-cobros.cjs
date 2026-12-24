@@ -35,7 +35,7 @@ const P = { modo: () => 'simulador', ...modosDelSandbox(), cuentas: new Map(), l
   devueltas: [], devolverPaso: 'ok', async devolver(pi, n, idem) { this.devueltas.push(idem); return this.devolverPaso === 'red' ? { ok: false, codigo: 'red' } : { ok: true, id: `re_fake_${crypto.randomBytes(6).toString('hex')}` }; },
   buscarDevolucion: async () => ({ ok: false }) };
 const K = {}, DC = {};
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './consulta-pasarela': K, './devolucion-consulta': DC });
 
 const db = D.db();
