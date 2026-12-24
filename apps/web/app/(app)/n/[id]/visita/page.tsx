@@ -9,7 +9,7 @@ import { askServicio } from "@/lib/catalogo-sub";
 import { misDirecciones } from "@/lib/direcciones";
 import { dirsCarro } from "@/lib/lugar-auto";
 import { db } from "@/lib/db";
-import { preVigente, solicitudVista } from "@/lib/solicitudes";
+import { preVigente, solicitudVista, precioVencido } from "@/lib/solicitudes";
 import { citaVista } from "@/lib/citas";
 import { paginaCambiar } from "@/lib/cambio-cita";
 import { CambiarHora } from "./CambiarHora";
@@ -59,7 +59,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // H-1b (P3) · Con un pre-estimado que ya venció no se abre una reserva normal como si nada: vuelve a su pantalla, que lo dice y deja pedirlo otra vez.
   // AUT-23 · Lo mismo cuando venció solo el precio de este negocio y la solicitud sigue viva por el de otro.
   const sv0 = u && sp.pre && !pre ? await solicitudVista(u.id, sp.pre) : null;
-  if (sv0 && (sv0.vencida || sv0.destinos.some((d) => d.negocio.id === id && d.st === "expired"))) redirect(`/pre/${sp.pre}`);
+  if (sv0 && precioVencido(sv0, id)) redirect(`/pre/${sp.pre}`);
   // 9n-4 · La visita de garantía a $0 (?warr=H-…): la pantalla no cobra ni pide tarjeta; el servidor vuelve a mirar que la garantía es suya y sigue libre.
   const warr = sp.warr && /^H-\d{1,12}$/.test(sp.warr) ? sp.warr : null;
   // S-107 (AUT-84) · Con las cotizaciones en pausa, lo que «Se cotiza» no se reserva: vuelve a la ficha, que ofrece llamar.

@@ -166,6 +166,7 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449;
     ok(r.ok && dq[pl].vale && dq[p2].vale && dq[pl].vale.es !== dq[p2].vale.es && (await v1(`select valid_until > now() + interval '6 days' as v from service_requests where number = $1`, [Qd])).v, 'cada respuesta dice su propia fecha, y la solicitud dura lo que la última', [dq[pl].vale, dq[p2].vale]);
     await atras(Qd, pl, 3); dq = await fe(); vi = await S.solicitudVista(yo, Qd);
     ok(!vi.vencida && dq[pl].st === 'expired' && dq[p2].st === 'see' && (await S.preVigente(yo, Qd, pl, pre1)) === null && !!(await S.preVigente(yo, Qd, p2, pre2)) && (await S.solicitudPanel(pl, Qd)).vivo === false && (await S.solicitudPanel(p2, Qd)).vivo === true, 'a los 8 días del primero: ese venció y no se reserva; el segundo sí', [vi.vencida, dq[pl].st, dq[p2].st]);
+    ok(S.precioVencido(vi, pl) && !S.precioVencido(vi, p2), 'reservar con el que venció vuelve a la solicitud; con el otro, no');
     ok((await S.solicitudesRespondidas(pl)).filas.find((x) => x.numero === Qd)?.estado === 'vencida' && (await S.solicitudesRespondidas(p2)).filas.find((x) => x.numero === Qd)?.estado === 'vista', 'y cada negocio lo ve así en «Respondidas»');
     await atras(Qd, p2, 8); vi = await S.solicitudVista(yo, Qd); r = await S.solicitudCliente(yo, Qd, 'reenviar'); ok(vi.vencida && r.ok, 'sin ninguno que valga, está vencida y se pide otra vez', [vi.vencida, r]);
     await S.solicitudCliente(yo, Qd, 'cancelar');

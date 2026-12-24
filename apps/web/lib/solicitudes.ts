@@ -440,6 +440,9 @@ export async function solicitudCliente(userId: string, numero: string, que: "can
   return r.ok ? { ok: true } : r;
 }
 
+/* AUT-23 · ¿Venció el precio de ESE negocio? La solicitud entera, o solo el suyo mientras sigue vivo el de otro. La reserva vuelve entonces a la solicitud. */
+export const precioVencido = (v: Pick<SolicitudVista, "vencida" | "destinos">, negocio: string) => v.vencida || v.destinos.some((d) => d.negocio.id === negocio && d.st === "expired");
+
 /* ── Lo que ve la persona ── */
 /* C-2a · La respuesta de una pieza tal como la ve la persona: «ten» (la tiene) o «con» (la consigue en N días), con su precio exacto en centavos,
    condición, garantía en días, hasta cuándo vale y si todavía se puede apartar (lo decide el servidor: vigente, de un destino vivo y la solicitud abierta). */
