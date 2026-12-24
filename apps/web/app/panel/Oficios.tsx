@@ -331,8 +331,7 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
       : d.k === "diag" ? (!gratis && !(cts(d.price) > 0 || cts(d.alt) > 0) ? E2("el precio si no hace el arreglo contigo", "the price if they do not repair with you") : null)
       : (["desde", "hora", "area", "emer", "plan"].includes(d.k) || (!!d.tpl && !s0 && !gratis && ["fijo", "insp", "goma", "grua"].includes(d.k))) && !cts(d.price) ? E2("el precio", "the price") : conG && d.sub && !gratis && d.visible && d.k !== "diag" && !cts(d.price) ? E2("el precio, o marca «Gratis»", "the price, or mark “Free”") : sinPrecio && d.visible ? E2("el precio", "the price") : null,
     d.k === "area" && !d.u ? E2("la unidad", "the unit") : null, conOpc ? faltaOpc(d.opts, sinP, E2) : null,
-    // GUA-1 · Lo que se perdería al guardar se pide antes: un rango a medias o al revés, y un extra sin nombre.
-    d.k === "pres" && (cts(d.rng[0]) || cts(d.rng[1])) && !(cts(d.rng[0]) > 0 && cts(d.rng[1]) >= cts(d.rng[0])) ? E2("el rango completo (o deja los dos vacíos)", "the full range (or leave both empty)") : null,
+    // GUA-1 · Lo que se perdería al guardar se pide antes: un extra sin nombre (el rango a medias o al revés, arriba).
     d.k !== "grua" && d.k !== "plan" && d.x.some((z) => !z.n.trim()) ? E2("el nombre de cada extra (o quítalo)", "a name for every add-on (or remove it)") : null].filter(Boolean);
   if (miss.length && (F.dirty || isNew || seMueve || dejaSinCita)) out.push({ type: "note", falta: true, tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${miss.join(" · ")}.` });
   const tail = s0 ? [ui.ofDel === s0.id ? { l: E2(`Sí, quitar «${s0.name.es}»`, `Yes, remove “${s0.name.es}”`), v: "danger", icon: "trash", onClick: () => c.run(() => servicioQuitar(c.d.id, s0.id), E2("Quitado. Las citas ya hechas lo conservan.", "Removed. Bookings already made keep it."), () => { c.setUi({ ofDel: null }); back(); }) }
