@@ -11,17 +11,18 @@ const { sql, ok, bien, malo, accion, idDe, cita, op, configurar, primero, B, ENT
     const Rosa = await X.persona(br, 'Rosa'), Ana = await X.persona(br, 'Ana'), Olga = await X.persona(br, 'Olga'); for (const p of [Rosa.p, Ana.p]) p.on('pageerror', (e) => err.push(e.message));
     const ve = (p, t) => p.getByText(t).filter({ visible: true }).first().waitFor({ timeout: 20000 }).catch(async () => { throw new Error('no se ve ' + t + ' en ' + p.url() + ' · dice: ' + (await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 900)); });
     const filas = (id) => sql(`select (name->>'es') || '|' || svc_kind || '|' || price_cents || '|' || sell || '|' || coalesce(subcategory_id, '-') || '|' || coalesce(svc_attrs->>'mes', '') from items where business_id = '${id}' and module = 'svc' order by sort`).split('\n').filter(Boolean);
+    const SEL = { 'def:0': { on: true, p: 120 }, 'def:1': { on: true, p: 250 }, 'def:2': { on: true, p: 150 } }; // nada sale marcado ni con precio: los marca y los pone la oficina
     const publica = async (q, nombre, subs, o = {}) => {
       const foto = primero(sql(`insert into media (owner_kind, owner_id, url, uploaded_by, status) values ('user', '${q.id}', '/pro-alta-' || gen_random_uuid() || '.jpg', '${q.id}', 'visible') returning id`));
       await q.p.goto(B + '/publica');
-      const r = await accion(q.p, idDe('publicar', 'publica/acciones'), [{ v: 2, last: 'H1', reach: 6, started: true, t0: Date.now() - 180000, name: nombre, cat: 'NEG-PRO', subs, own: { lic: ['ptin'], free1: true, video: false }, sel: {}, cust: [], via: 'list', op: 'local',
+      const r = await accion(q.p, idDe('publicar', 'publica/acciones'), [{ v: 2, last: 'H1', reach: 6, started: true, t0: Date.now() - 180000, name: nombre, cat: 'NEG-PRO', subs, own: { lic: ['ptin'], free1: true, video: false }, sel: SEL, cust: [], via: 'list', op: 'local',
         addr: '412 N Wyoming St', ref: '', zone: 15, join: null, joinName: '', days: null, tpl: null, cita: false, cover: foto, gallery: [], promo: '', promoOk: false, zip: '18201', ...o }]);
       if (r?.negocio?.id) hechos.push(r.negocio.id); return bien(r, 'publicar').negocio;
     };
 
     console.log('── 1 · El alta con el catálogo apagado');
     const nom = (id) => sql(`select name->>'es' from subcategories where id = '${id}'`), impuestos = sql(`select v.name->>'es' from subcategorias_vivas v where v.name->>'es' = 'Preparación de impuestos'`);
-    const n = await publica(Rosa, `Oficina alta ${X.RUN}`, [nom('NEG-PRO-16'), impuestos], { cust: [{ n: 'Carta de invitación', p: 45, u: 'fijo', dur: 20 }], sel: {} }), F = filas(n.id);
+    const n = await publica(Rosa, `Oficina alta ${X.RUN}`, [nom('NEG-PRO-16'), impuestos], { cust: [{ n: 'Carta de invitación', p: 45, u: 'fijo', dur: 20 }] }), F = filas(n.id);
     ok(F.length >= 4 && F.every((f) => f.split('|')[3] === 'false'), `${F.length} servicios de verdad, ninguno sale solo`);
     ok(F.includes(`Impuestos personales|fijo|12000|false|-|`) && F.includes(`Impuestos de negocio|cotiza|25000|false|-|`) && F.includes(`Carta de invitación|fijo|4500|false|-|`), 'con su precio y su forma: fijo, «desde» y lo que escribió');
     ok(F.some((f) => f.startsWith('Consulta|cons|0|')) && sql(`select is_free from items where business_id = '${n.id}' and name->>'es' = 'Consulta'`) === 't', 'la primera consulta gratis queda marcada gratis, como dijo'); ok(F.every((f) => f.split('|')[4] === '-'), 'con varias subcategorías no se adivina la suya');
