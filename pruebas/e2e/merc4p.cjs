@@ -91,8 +91,12 @@ const pedir = async (m, lines) => {
   ok(await espera(() => sql(`select status || '|' || (select count(*) from payments where operation_id = ${O1} and status = 'captured') from operations where id = ${O1}`), 'done|1') === 'done|1', 'lo recogió · terminado (no se cobra dos veces)');
   // ── Cancelar antes de aceptar; vencer a los 10 min ──
   const N2 = await pedir(m, [{ item: id('Arroz 10 lb'), q: 1, o: null }]), O2 = sql(`select id from operations where number = '${N2}'`);
-  await clic(m.getByRole('button', { name: 'Cancelar pedido' }));
+  await clic(m.getByRole('button', { name: 'Cancelar pedido' })); await verV(m.locator('[data-merc-cancelar]'));
+  ok(sql(`select status from operations where id = ${O2}`) === 'pending', 'cancelar pregunta antes: el primer toque no cancela');
+  await clic(m.getByRole('button', { name: 'Sí, cancelar el pedido' }));
   ok(await espera(() => sql(`select o.status || '|' || p.status from operations o join payments p on p.operation_id = o.id where o.id = ${O2}`), 'cancelled|released') === 'cancelled|released', 'cancelado antes de aceptar → se libera todo');
+  await m.reload(); await verV(m.getByText('Cancelaste tu pedido'));
+  { const t = await m.innerText('body'); ok(!/Preparando|Preparado|Pesado|Enviado/.test(t), 'cancelado antes de aceptar: no enseña pasos que nunca pasaron'); }
   const N3 = await pedir(m, [{ item: id('Arroz 10 lb'), q: 1, o: null }]), O3 = sql(`select id from operations where number = '${N3}'`);
   sql(`update operations set respond_by = now() - interval '1 minute' where id = ${O3}`);
   await m.goto(B + `/mercado/${N3}`); await verV(m.getByText('SIN RESPUESTA'));

@@ -39,6 +39,7 @@ const caja = "rounded-[18px] border border-ink/[.07] bg-white p-4";
 export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = false, chatRep = null, alc = null, cierre = null, ayuda = null, franja = null, bajo = false, drive = null }: { drive?: DriveVista | null; bajo?: boolean; franja?: ReactNode; cierre?: CierreCliente | null; ayuda?: { ya: boolean; puede: boolean; sinLlegar: boolean; noEntregado: boolean } | null; alc?: AlcoholDelPedido | null; v: MercadoVista; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const router = useRouter();
+  const [cx, setCx] = useState(false); // CAT-7 · cancelar pregunta antes, como en mayoreo, citas y apartados
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(bajo ? (v.local ? E2(`El precio bajó: ahora son ${money(v.t.est)}.`, `The price went down: it is now ${money(v.t.est)}.`) : E2(`El precio bajó: se retuvieron ${money(v.t.ret)}.`, `The price went down: ${money(v.t.ret)} was held.`)) : null), [foto, setFoto] = useState<string | null>(null);
   // Lo que cambia por el mercado (acepta, pesa, propone) se ve sin recargar: se vuelve a leer cada 15 s mientras sigue vivo.
   useEffect(() => { if (!["pending", "confirmed"].includes(v.st)) return; const t = setInterval(() => refrescar(router), 15000); return () => clearInterval(t); }, [v.st, router]);
@@ -184,7 +185,12 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
   const acts = (
     <div className="grid gap-2">
       {v.st === "confirmed" && D !== "preparando" && !v.aprobado && !v.local && !v.props.length && v.okMas == null && t.mas === 0 && <Button block icon="check" disabled={ocupado} onClick={() => void aprobar()}>{`${E2("Está bien, cobrar ", "Looks good, charge ")}${money(t.real)}`}</Button>}
-      {cancelaMercado(v) && <Button block variant="secondary" icon="close" disabled={ocupado} onClick={() => void hacer(() => mercCancelar(v.numero), E2("Cancelado. No se cobró nada.", "Cancelled. Nothing was charged."))}>{E2("Cancelar pedido", "Cancel order")}</Button>}
+      {cancelaMercado(v) && (cx ? (
+        <div data-merc-cancelar className="grid gap-2 rounded-[18px] border-[1.5px] border-ink bg-white p-3.5">
+          <div className="text-[13px] font-semibold">{v.local ? E2("¿Cancelar este pedido?", "Cancel this order?") : E2("¿Cancelar este pedido? Lo retenido se suelta: no se cobra nada.", "Cancel this order? The hold is released: nothing is charged.")}</div>
+          <Button block size="md" disabled={ocupado} onClick={() => void hacer(() => mercCancelar(v.numero), E2("Cancelado. No se cobró nada.", "Cancelled. Nothing was charged."))}>{E2("Sí, cancelar el pedido", "Yes, cancel the order")}</Button>
+          <Button block size="md" variant="secondary" disabled={ocupado} onClick={() => setCx(false)}>{E2("No, dejarlo", "No, keep it")}</Button>
+        </div>) : <Button block variant="secondary" icon="close" disabled={ocupado} onClick={() => setCx(true)}>{E2("Cancelar pedido", "Cancel order")}</Button>)}
       {/* 9w-12p1 · Al repartidor con número oculto, solo mientras la entrega está activa (lo decide el servidor). */}
       {chatRep != null ? <ContactoRepartidor numero={v.numero} es={es} llamar={llamarRep} nombre={chatRep} /> : llamarRep && <LlamarRepartidor numero={v.numero} es={es} />}
       {v.negocio.tel && <Button block variant="secondary" icon="phone" onClick={() => { location.href = `tel:${v.negocio.tel}`; }}>{E2("Llamar al mercado", "Call the market")}</Button>}
@@ -212,7 +218,7 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
             {ruta && del && v.st === "confirmed" ? <MapaVivo pedido={v.numero} es={es} repartidor={rep} /> : null}
             {conDD}{reparto}{props}{mas}{noMas}{lineas}<div className="lg:hidden">{dinero}</div><div className="lg:hidden">{acts}</div>
           </div>
-          <div className="flex flex-col gap-3 lg:sticky lg:top-6"><div className="grid">{noEnt && alc ? <PasosAlcoholNoEntregado a={alc} es={es} enviado="" /> : cierre ? null : <OrderTracker steps={pasos} />}</div><div className="hidden lg:block">{dinero}</div><div className="hidden lg:block">{acts}</div></div>
+          <div className="flex flex-col gap-3 lg:sticky lg:top-6"><div className="grid">{noEnt && alc ? <PasosAlcoholNoEntregado a={alc} es={es} enviado="" /> : cierre || !vivo ? null : <OrderTracker steps={pasos} />}</div><div className="hidden lg:block">{dinero}</div><div className="hidden lg:block">{acts}</div></div>
         </div>
       </div>
     </div>
