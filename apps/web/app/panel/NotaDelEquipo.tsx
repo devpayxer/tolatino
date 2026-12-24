@@ -23,11 +23,11 @@ export function NotaDelEquipo({ es, negocio, nota }: { es: boolean; negocio: str
   return (
     <div data-nota-equipo={texto === null ? "tapada" : "abierta"} className="mt-2">
       {abierto ? (
-        <div className="rounded-card border border-line bg-white">
+        <div className="rounded-card border border-line bg-white p-4">
           <ReasonConfirm {...hojaEt(E2)} desk={false} title={E2("Leer la nota del cliente", "Read the customer’s note")} sub={E2("Tu motivo queda en la auditoría con tu nombre.", "Your reason stays in the audit log with your name.")}
             templates={plantillas.map((t) => ({ label: t, on: motivo === t, onClick: () => setMotivo(t) }))} reason={motivo} onReason={(e: { target: { value: string } } | string) => setMotivo(typeof e === "string" ? e : e.target.value)}
             cta={pend ? E2("Abriendo…", "Opening…") : E2("Leer la nota", "Read the note")} disabled={motivo.trim().length < 10 || pend} onConfirm={() => { if (motivo.trim().length >= 10 && !pend) leer(); }} onBack={() => setAbierto(false)} />
-          {error ? <p role="alert" className="px-4 pb-3 text-[12.5px] font-semibold text-danger">{error}</p> : null}
+          {error ? <p role="alert" className="pt-2 text-[12.5px] font-semibold text-danger">{error}</p> : null}
         </div>
       ) : (
         <InfoCard label={E2("HAY UNA NOTA PARA EL NEGOCIO", "THERE’S A NOTE FOR THE BUSINESS")} padding="11px 14px">
