@@ -21,6 +21,8 @@ create table if not exists operation_delays (
   waits_at     timestamptz,                                                -- el cliente dijo que sigue esperando
   warned_at    timestamptz,                                                -- el último aviso al negocio de que ya pasó la hora
   tried_at     timestamptz,                                                -- el último intento de cancelarlo solo que no pudo
+  hold_until   timestamptz,                                                -- listo y sin recoger: hasta cuándo se le guarda (lo que se le dijo al cliente)
+  hold_times   smallint not null default 0 check (hold_times between 0 and 3), -- cuántas veces el negocio le dio más tiempo
   created_at   timestamptz not null default now(),
   constraint operation_delays_propuesta check ((times = 0) = (new_at is null) and (new_at is null) = (proposed_at is null) and (new_at is null) = (proposed_by is null)),
   constraint operation_delays_hora check (new_at is null or new_at > proposed_at and new_at <= proposed_at + interval '36 hours'),
@@ -36,6 +38,15 @@ begin
 end $$;
 create or replace trigger operation_delays_panel_vivo after insert or update on operation_delays for each row execute function operation_delays_panel();
 
+-- El cierre del local número p_n a partir de una hora (el 1, el de ese día; el 2, el del siguiente día que abre). Un descanso de hasta seis horas no es cerrar. Null si no hay horario
+-- puesto, si no cierra nunca o si no abre en esos días.
+create or replace function cierre_del_local(p_negocio text, p_desde timestamptz, p_n int default 1) returns timestamptz language sql stable set search_path = public, pg_temp as $$
+  with z as (select c.timezone as tz, date_bin('5 minutes', p_desde at time zone c.timezone, timestamp '2000-01-01') as d0, make_interval(hours => 72 * greatest(1, p_n)) as h
+               from businesses b join cities c on c.id = b.city_id where b.id = p_negocio),
+  a as (select x, lead(x) over (order by x) as sig, z.d0 + z.h as fin, z.tz from z cross join lateral generate_series(z.d0, z.d0 + z.h, interval '5 minutes') x where negocio_abierto(p_negocio, x))
+  select ((x + interval '5 minutes') at time zone tz) from a where sig - x > interval '6 hours' or (sig is null and x < fin - interval '6 hours') order by x offset greatest(1, p_n) - 1 limit 1
+$$;
+
 insert into config_keys (key, min, max, def, unit, section, label, help, sort) values
   ('pedido_tarde_cancela_min', 15, 180, 30, '{"es":"minutos","en":"minutes"}', 'avisos', '{"es":"Pedido tarde · el cliente lo puede cancelar pasados","en":"Late order · client can cancel after"}',
     '{"es":"Desde la hora prometida. Si no está listo, o no ha salido, el cliente lo cancela y se le devuelve todo.","en":"From the promised time. If it is not ready, or has not left, the client can cancel it and is fully refunded."}', 966),
@@ -49,10 +60,16 @@ insert into config_keys (key, min, max, def, unit, section, label, help, sort) v
     '{"es":"Si el negocio no lo marca listo ni propone otra hora, sale una alerta en Transacciones.","en":"If the business does not mark it ready or suggest another time, an alert appears in Transactions."}', 970),
   ('encargo_tarde_auto_h', 4, 72, 24, '{"es":"h","en":"h"}', 'avisos', '{"es":"Encargo tarde · se cancela solo pasadas","en":"Late special order · cancels by itself after"}',
     '{"es":"Si nadie contesta en ese tiempo, se cancela y se devuelve todo.","en":"If nobody answers in that time, it is cancelled and fully refunded."}', 971),
-  ('sinrecoger_aviso_min', 15, 240, 30, '{"es":"minutos","en":"minutes"}', 'avisos', '{"es":"Listo y sin recoger · recordar al cliente pasados","en":"Ready and not picked up · remind the client after"}',
-    '{"es":"Desde que está listo o desde su hora, lo que sea después. Desde ahí el negocio puede marcar «Nadie lo recogió».","en":"From when it is ready or from its time, whichever is later. From then on the business can mark “Nobody picked it up”."}', 972),
-  ('sinrecoger_cierra_h', 3, 72, 24, '{"es":"h","en":"h"}', 'avisos', '{"es":"Listo y sin recoger · se cierra solo pasadas","en":"Ready and not picked up · closes by itself after"}',
-    '{"es":"Lo pagado con tarjeta no se devuelve solo, porque la comida se preparó; el cliente puede pedir ayuda durante 7 días.","en":"What was paid by card is not refunded automatically, because the food was made; the client can ask for help for 7 days."}', 973)
+  ('sinrecoger_aviso_min', 5, 240, 15, '{"es":"minutos","en":"minutes"}', 'avisos', '{"es":"Listo y sin recoger · recordar al cliente pasados","en":"Ready and not picked up · remind the client after"}',
+    '{"es":"Desde que está listo o desde su hora, lo que sea después. Un encargo se le recuerda también al día siguiente.","en":"From when it is ready or from its time, whichever is later. A special order is also reminded the next day."}', 972),
+  ('sinrecoger_cierra_h', 3, 72, 24, '{"es":"h","en":"h"}', 'avisos', '{"es":"Listo y sin recoger · sin horario puesto, se guarda","en":"Ready and not picked up · with no hours set, held for"}',
+    '{"es":"Con horario, un pedido del día se guarda hasta que cierra el local y un encargo hasta el cierre del día siguiente. Después queda «No recogido» y no se devuelve, porque se preparó.","en":"With hours set, a same-day order is held until the business closes and a special order until closing time the next day. After that it is “Not picked up” and is not refunded, because it was made."}', 973),
+  ('sinrecoger_aviso2_min', 20, 480, 60, '{"es":"minutos","en":"minutes"}', 'avisos', '{"es":"Listo y sin recoger · segundo recordatorio pasados","en":"Ready and not picked up · second reminder after"}',
+    '{"es":"Solo en pedidos del día.","en":"Same-day orders only."}', 974),
+  ('sinrecoger_cierre_min', 10, 120, 30, '{"es":"minutos","en":"minutes"}', 'avisos', '{"es":"Listo y sin recoger · último recordatorio antes de cerrar","en":"Ready and not picked up · last reminder before closing"}',
+    '{"es":"Solo en pedidos del día, si el horario está puesto.","en":"Same-day orders only, if hours are set."}', 975),
+  ('repartidor_llega_min', 5, 60, 10, '{"es":"minutos","en":"minutes"}', 'avisos', '{"es":"Repartidor que no llega por el pedido · avisar al negocio pasados","en":"Driver who does not come for the order · notify the business after"}',
+    '{"es":"Desde que debía salir o desde que se le asignó, lo que sea después. El negocio puede cambiarlo.","en":"From when it should have left or from when the driver was assigned, whichever is later. The business can change the driver."}', 976)
 on conflict (key) do nothing;
 
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, biz_pref, sms_enlace, title, body) values
@@ -69,7 +86,9 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
   ('biz_cx_tarde', 'biz', null, true, 'sin_push', true, false, 'negocio', null, false, '{"es":"Se canceló un pedido que iba tarde","en":"A late order was cancelled"}',
     '{"es":"{quien} el pedido #{num}: {motivo}.{dinero} Ya no lo prepares ni lo mandes.","en":"{quien} order #{num}: {motivo}.{dinero} Do not prepare or send it."}'),
   ('ord_sin_recoger', 'tx', 'ord', true, 'sin_push', true, false, 'cliente', null, true, '{"es":"Tu pedido te espera","en":"Your order is waiting for you"}',
-    '{"es":"Tu pedido #{num} en {negocio} está listo y nadie lo ha recogido. {que}","en":"Your order #{num} at {negocio} is ready and nobody has picked it up. {que}"}'),
+    '{"es":"Tu pedido #{num} en {negocio} está listo y te espera. {que}","en":"Your order #{num} at {negocio} is ready and waiting for you. {que}"}'),
+  ('biz_rep_no_llega', 'biz', null, true, 'sin_push', true, false, 'negocio', null, false, '{"es":"{rep} no llega por un pedido","en":"{rep} has not come for an order"}',
+    '{"es":"El pedido #{num} ya debía haber salido y {rep} todavía no lo recoge. Si está listo, llámale o asígnalo a otra persona.","en":"Order #{num} should have left by now and {rep} has not picked it up yet. If it is ready, call them or assign it to someone else."}'),
   ('ord_no_recogido', 'tx', null, true, 'sin_push', true, false, 'cliente', null, true, '{"es":"Tu pedido se cerró sin recoger","en":"Your order was closed without pickup"}',
     '{"es":"Nadie recogió el pedido #{num} en {negocio}.{dinero} Si no estaba listo, ábrelo y pide ayuda: tienes 7 días.","en":"Nobody picked up order #{num} at {negocio}.{dinero} If it was not ready, open it and ask for help: you have 7 days."}'),
   ('ord_sin_respuesta', 'tx', 'ord', true, 'sin_push', true, false, 'cliente', null, false, '{"es":"{negocio} no contestó tu pedido","en":"{negocio} did not answer your order"}',

@@ -373,7 +373,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, acepta = false }: { al
   const notaPago = (
     <div className="flex items-start gap-2.5 rounded-2xl bg-pro/[.12] px-3.5 py-[13px]">
       <span className="grid flex-none pt-px"><Icon name="lock" size={16} color="var(--tl-pro-ink)" /></span>
-      <span className="text-pretty text-[12.5px] font-medium leading-[1.55] text-pro-ink">{hold}</span>
+      <span className="text-pretty text-[12.5px] font-medium leading-[1.55] text-pro-ink">{hold}{!dl && conTarjeta && <span data-no-recogido className="mt-1 block">{hayEnc ? E2("Se te guarda hasta el cierre del día siguiente.", "It is held until closing time the next day.") : E2("Se te guarda hasta que cierre el local.", "It is held until the business closes.")} {E2("Si nadie lo recoge, no se devuelve, porque ya se preparó", "If nobody picks it up, it is not refunded, because it was already prepared")}{conAlcohol ? E2("; solo vuelve lo del alcohol.", "; only the alcohol is refunded.") : "."}</span>}</span>
     </div>
   );
   // 9e · El primer pedido (o el primero después de una versión nueva): «Al enviar aceptas…»; queda anotado en legal_acceptances al enviar.

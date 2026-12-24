@@ -84,6 +84,13 @@ export async function pedidoOtraHora(id: string, numero: string, min: number): P
   const num = String(numero ?? ""), r = await (await import("@/lib/pedido-tarde")).proponerHora(a.negocio.id, num, a.yo.id, min, (c) => auditar(c, a, "pedido.otra_hora", { pedido: `#${num}` }, { pedido: `#${num}`, minutos: Number(min) }));
   return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }
+/* S-89 · Listo y sin recoger: guardarlo un día más. */
+export async function pedidoGuardarMas(id: string, numero: string): Promise<Res & { hora?: { es: string; en: string } }> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  const num = String(numero ?? ""), r = await (await import("@/lib/pedido-tarde")).guardarMas(a.negocio.id, num, a.yo.id, (c) => auditar(c, a, "pedido.guardar_mas", { pedido: `#${num}` }, { pedido: `#${num}` }));
+  return r.ok ? { ok: true, hora: r.hora } : { ok: false, mensaje: r.msg };
+}
 /* S-89 · «Nadie lo recogió»: cierra uno listo que nadie vino a buscar. Lo cobrado se queda: el mismo permiso que cancelar un pedido aceptado. */
 export async function pedidoNoRecogido(id: string, numero: string): Promise<Res & { dinero?: { es: string; en: string } }> {
   const a = await entrar(id, "ord");

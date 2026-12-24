@@ -56,7 +56,10 @@ const era = (n, min) => mueve(n, `update operations set ready_at = now() - make_
 
     n = await pide(); const l = await L('pedidos').cambiarPaso(B, n, 'listo', dueno.id); if (!l.ok) throw new Error(l.msg.es);
     await era(n, 40); await mueve(n, `update operation_events set at = now() - make_interval(mins => $2::int) where kind = 'ready' and operation_id = (select id from operations where number = $1)`, [40]);
-    await q(`insert into notif_once (key, at) select 'ord_sin_recoger:' || id, now() - interval '61 minutes' from operations where number = $1 on conflict (key) do update set at = excluded.at`, [n]);
+    const guarda = (h) => q(`insert into operation_delays (operation_id, business_id, city_id, hold_until) select id, business_id, city_id, now() + make_interval(hours => $2::int) from operations where number = $1 on conflict (operation_id) do update set hold_until = excluded.hold_until`, [n, h]);
+    await q(`insert into notif_once (key, at) select 'ord_sin_recoger:' || id, now() - interval '61 minutes' from operations where number = $1 on conflict (key) do update set at = excluded.at`, [n]); await guarda(3);
+    await nt.goto(`${P}?det=ped:${n}`); await vis(nt, /se le guarda hasta/).waitFor(); ok(!(await boton(nt, 'Nadie lo recogió').count()), 'mientras se le guarda, no se puede cerrar'); await foto(nt, '9a-guarda-tel', boton(nt, /^Guardarlo hasta/)); await boton(nt, /^Guardarlo hasta/).click(); await vis(nt, /Ya se lo dijimos al cliente/).waitFor(); ok(true, 'el negocio le da más tiempo');
+    await guarda(-1);
     await nc.goto(`${P}?det=ped:${n}`); await boton(nc, 'Nobody picked it up').click(); await vis(nc, /nothing is refunded/).waitFor(); await foto(nc, '9-norecogido-comp', boton(nc, 'Confirm and close')); await boton(nc, 'Confirm and close').click();
     const z = await hasta(n, (w) => w.status === 'cancelled', 'no se cerró'); ok(z.motivo === 'no_recogido' && z.queda > 0, 'se cierra y lo cobrado se queda', z);
     await ct.goto(`${U}/pedido/${n}`); await vis(ct, 'Nadie lo recogió').waitFor(); await foto(ct, '10-norecogido-tel'); await ct.goto(`${U}/pedido/${n}/ayuda?de=compa`); await vis(ct, 'No estaba listo').waitFor(); await foto(ct, '11-ayuda-tel'); ok(true, 'el cliente lo ve y puede decir que no estaba listo');
