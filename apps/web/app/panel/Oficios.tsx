@@ -18,6 +18,7 @@ import type { Ctx, Sec } from "./Panel";
 import { enEspera, esperaCobro } from "./cobro-espera";
 
 import { usd as money } from "@/lib/dinero-comun";
+import { depositoCita } from "@/lib/monto";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { ETIQUETAS_EDITABLES, FILTRO_ETIQUETA } from "@/lib/esp-etiquetas-comun";
 import { enRevision, esMano, etiquetaOculto, notaMano } from "@/lib/escrito-comun";
@@ -360,7 +361,8 @@ export function citasOficioBloques(c: Ctx): Sec {
   out.push({ type: "chips", k: E2("CANCELAR GRATIS HASTA", "FREE CANCELLATION UP TO"), help: E2("SI CANCELAN MÁS TARDE O NO ESTÁN, EL DEPÓSITO SE QUEDA CONTIGO", "IF THEY CANCEL LATER OR ARE NOT THERE, YOU KEEP THE DEPOSIT"),
     items: ([[2, E2("2 h antes", "2 h before")], [4, E2("4 h antes", "4 h before")], [12, E2("12 h antes", "12 h before")], [24, E2("24 h antes", "24 h before")], [72, E2("3 días antes", "3 days before")]] as [number, string][]).map(([n, l]) => ({ l, v: d.cxh === n ? "selected" : "filter", onClick: () => F.set({ cxh: n }) })) });
   if (X.on && X.off.citas == null) out.push({ type: "acts", items: [{ l: E2("Apagar Citas", "Turn off Bookings"), v: "ghost", icon: "ban", onClick: () => c.run(() => citasModulo(c.d.id, false), E2("Citas apagado: tu página no recibe solicitudes en línea.", "Bookings off: your page takes no online requests.")) }] });
-  const okDep = cts(d.dep) % 500 === 0 && (!d.big || (cts(d.bigOver) > 0 && cts(d.bigAmt) % 500 === 0 && cts(d.bigAmt) > 0)) && cts(d.min) % 500 === 0;
-  if (!okDep) out.push({ type: "note", tone: "warn", t: E2("Los montos van de 5 en 5 dólares; el trabajo grande necesita desde qué precio y su depósito.", "Amounts go in steps of $5; a big job needs its starting price and its deposit.") });
-  return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: okDep, apply: (x: FCo) => citasOficioGuardar(c.d.id, { auto: x.auto, resp: x.resp, dep: cts(x.dep), cxh: x.cxh, pick: x.pick, exp: x.exp, kinds: x.kinds, bigOver: x.big ? cts(x.bigOver) : null, big: x.big ? cts(x.bigAmt) : null, min: cts(x.min) || null } satisfies CitasOficioIn), toast: E2("Guardado.", "Saved.") } };
+  // La misma regla que el servidor (lib/monto.ts): encendido sin su monto es 0, y se dice qué falta; apagado es null.
+  const montos = (x: FCo) => ({ dep: cts(x.dep), big: x.big ? cts(x.bigAmt) : null, bigOver: x.big ? cts(x.bigOver) : null, min: cts(x.min) || null }), D = depositoCita(montos(d)), falta = cts(d.dep) > 0 && d.big && !(cts(d.bigAmt) > 0 && cts(d.bigOver) > 0);
+  if ("mal" in D || falta) out.push({ type: "note", tone: "warn", t: "mal" in D ? E2(D.mal.es, D.mal.en) : E2("El trabajo grande necesita desde qué precio y su depósito, de 5 en 5 dólares.", "A big job needs its starting price and its deposit, in steps of $5.") });
+  return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: !("mal" in D) && !falta, apply: (x: FCo) => citasOficioGuardar(c.d.id, { auto: x.auto, resp: x.resp, cxh: x.cxh, pick: x.pick, exp: x.exp, kinds: x.kinds, ...montos(x) } satisfies CitasOficioIn), toast: E2("Guardado.", "Saved.") } };
 }
