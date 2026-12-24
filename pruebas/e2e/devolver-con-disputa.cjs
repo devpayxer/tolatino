@@ -73,8 +73,8 @@ const app = (f) => cargarApp(`apps/web/lib/${f}.ts`);
   console.log('Lo automático no se pierde: espera al banco');
   for (const fin of ['won', 'lost']) { const x = nace({ st: 'cancelled' }), d = await disputa(x);
     const r = await CO.devolverAlCancelar({ id: x.op, pay: 'captured', pid: x.pid, amount: 3000, refunded: 0 }, { actorId: null, motivo: 'La cita se canceló', idem: `cx-${x.op}` }).catch((e) => ({ e: e.message }));
-    ok(r.e === 'disputada' && sql(`select status from refund_dues where operation_id = ${x.op}`) === 'open', `cancelar lo deja como deuda (${r.e})`); await barre(x); ok(real(x) === 0, '… mientras sigue abierta no sale nada');
-    await cierra(d, fin); await barre(x); await barre(x); ok(real(x) === (fin === 'won' ? 3000 : 0) && sql(`select status from refund_dues where operation_id = ${x.op}`) === 'done', fin === 'won' ? '… ganada, vuelve sola y una vez' : '… perdida, se cierra: el banco ya lo devolvió'); }
+    ok(r.e === 'disputada' && sql(`select status from refund_dues where operation_id = ${x.op}`) === 'open', `cancelar lo deja como deuda (${r.e})`); await barre(x); ok(real(x) === 0, '… mientras sigue abierta no sale nada'); sql(`update refund_dues set next_at = now() + interval '6 hours' where operation_id = ${x.op}`);
+    await cierra(d, fin); ok(sql(`select next_at <= now() from refund_dues where operation_id = ${x.op}`) === 't', '… al cerrar el banco se mira en la vuelta siguiente, no a las 6 horas'); await barre(x); await barre(x); ok(real(x) === (fin === 'won' ? 3000 : 0) && sql(`select status from refund_dues where operation_id = ${x.op}`) === 'done', fin === 'won' ? '… ganada, vuelve sola y una vez' : '… perdida, se cierra: el banco ya lo devolvió'); }
   { const x = nace({ st: 'confirmed', det: { rubro: 'hogar' } }), d = await disputa(x); sql(`update operations set status = 'done', status_detail = 'done', done_at = now(), total_cents = 1000 where id = ${x.op}`);
     await SO.barrerSobras(); ok(real(x) === 0, 'la sobra del depósito espera'); await cierra(d, 'won'); await SO.barrerSobras(); ok(real(x) === 2000, '… y ganada vuelven los $20 que sobran'); }
 

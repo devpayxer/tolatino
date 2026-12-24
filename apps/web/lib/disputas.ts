@@ -161,6 +161,8 @@ export async function efectosCierreEn(c: PoolClient, x: { id: string; city: stri
   await c.query(`update disputes set closed_at = now(), updated_at = now() where id = $1::bigint and closed_at is null`, [x.id]);
   if (st === "lost") await c.query(`update payments set failure_code = 'dispute_lost', updated_at = now() where id = (select payment_id from disputes where id = $1::bigint) and failure_code is distinct from 'dispute_lost'`, [x.id]);
   if (st === "won") await c.query(`update payments set failure_code = 'dispute_won', updated_at = now() where id = (select payment_id from disputes where id = $1::bigint) and failure_code is distinct from 'dispute_won'`, [x.id]);
+  // S-98 · Lo que se le debía y esperaba al banco se mira en la vuelta siguiente, no a las horas: su cita no se queda diciendo que el depósito sigue cobrado.
+  await c.query(`update refund_dues set next_at = now() where status <> 'done' and next_at > now() and operation_id = (select operation_id from disputes where id = $1::bigint)`, [x.id]);
   const k = CERRADA[st];
   if (k) {
     const q = (await c.query<{ id: string }>(

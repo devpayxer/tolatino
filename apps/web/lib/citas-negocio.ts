@@ -334,7 +334,7 @@ export type SalidasNegocio = {
   pasar: { puede: boolean; no: Bi | null; personas: { id: string; nombre: string; corto: string; foto: string | null }[] };
   hora: { puede: boolean; no: Bi | null };
   propuesta: { de: "negocio" | "cliente"; ymd: string; m: number; hasta: Limite | null } | null; // la única abierta: hasta cuándo se contesta
-  cancelar: { puede: boolean; no: Bi | null; vuelve: number; retenido: number }; // centavos: lo cobrado que se devuelve y lo retenido que se suelta
+  cancelar: { puede: boolean; no: Bi | null; vuelve: number; retenido: number; banco: boolean }; // centavos: lo cobrado que se devuelve y lo retenido que se suelta; banco: hay una disputa abierta y no sale nada hasta que cierre
   camino: { puede: boolean; min: number } | null; // «Voy en camino»: solo a domicilio y sin empezar; desde cuántos minutos antes
   llegue: { puede: boolean; min: number } | null; // «Llegué»: solo a domicilio y sin llegar; la misma cuenta que lo acepta en citas-flujo. null: ya no se puede marcar
   nadie: { puede: boolean; no: Bi | null } | null; // «No había nadie»: solo a domicilio y ya en la casa; por qué todavía no
@@ -349,10 +349,11 @@ export async function salidasNegocio(negocio: string, numero: string, pagar: boo
     const q = quieta ? await aQuien(c, o) : { no: enCamino, L: [] }, h = proponible(o) ? (await agenda(c, o)).no : enCamino, nadie = dom && !quieta ? llegadaPuede(o, "nadie") : null, dinero = conDinero(o);
     const p = (await c.query<{ side: string; ymd: string; m: number; hasta: Limite | null }>(
       `select side, proposed->>'ymd' as ymd, (proposed->>'m')::int as m, ${LIMITE_SQL("respond_by", "$2")} as hasta from change_proposals where operation_id = $1::bigint and kind = 'time' and status = 'open' order by change_proposals.id desc limit 1`, [o.id, o.tz])).rows[0];
+    const banco = !!o.pid && !!(await c.query<{ d: boolean }>(`select cobro_en_disputa($1::bigint) as d`, [o.pid])).rows[0]?.d;
     return {
       pasar: { puede: !q.no, no: q.no, personas: q.L.map(({ id, nombre, corto, foto }) => ({ id, nombre, corto, foto })) }, hora: { puede: !h, no: h },
       propuesta: p ? { de: p.side === "business" ? "negocio" : "cliente", ymd: p.ymd, m: p.m, hasta: p.hasta } : null,
-      cancelar: { puede: !dinero || pagar, no: dinero && !pagar ? SIN_COBROS.msg : null, vuelve: dinero && o.pay !== "held" ? (o.amount ?? o.dep) - (o.refunded ?? 0) : 0, retenido: o.pay === "held" ? o.amount ?? o.dep : 0 },
+      cancelar: { puede: !dinero || pagar, no: dinero && !pagar ? SIN_COBROS.msg : null, vuelve: dinero && o.pay !== "held" ? (o.amount ?? o.dep) - (o.refunded ?? 0) : 0, retenido: o.pay === "held" ? o.amount ?? o.dep : 0, banco },
       camino: llega && quieta ? { puede: !llegadaPuede(o, "camino"), min: o.cam_min } : null,
       llegue: llega ? { puede: !llegadaPuede(o, "llegue"), min: LLEGUE_ANTES_MIN } : null,
       nadie: dom ? { puede: !quieta && !nadie, no: nadie } : null,

@@ -534,7 +534,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       await cerrarCambio(c, o.id);
       // POR-8 (23 dic) · Al cliente se le dice que marcaron que no llegó, qué pasó con su depósito y cómo reclamar.
       const queda = seQueda(o);
-      await ev(c, o.id, "noshow", "member", actorId, queda ? { es: `No llegó · el depósito de ${money(queda)} queda detenido mientras puede contestar`, en: `No-show · ${money(queda)} deposit on hold while they can reply` } : undefined);
+      await ev(c, o.id, "noshow", "member", actorId, queda ? { es: `No llegó · el depósito de ${money(queda)} está en revisión mientras puede contestar`, en: `No-show · ${money(queda)} deposit under review while they can reply` } : undefined);
       if (!pro) { // S-104 · puede contestar «Sí fui»; hasta entonces el depósito no es de nadie
         const hasta = await abrirEspera(c, o.id, o.detail);
         despues = async () => { await avisarCliente(numero, bellDom(o.det) ? "cita_nadie" : "cita_noshow", { dinero: dineroEspera(hasta, queda) }); }; // un aviso por cada vez que se marca: el paso solo pasa una vez
