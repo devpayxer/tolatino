@@ -1,0 +1,34 @@
+// BEL-8 · Lo que vende un negocio Free, en su página: los primeros que dice el control (Super Admin › Catálogo · free_items, lo mismo que promete el alta)
+// y «Ver todos» abre el resto ahí mismo. En Pro, 4 y la pestaña, como siempre. Un negocio por motor de lista: Servicios, Oficios, Salud y Mercado.
+const ENT = require('../lib/entorno.cjs');
+const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
+const B = ENT.B, OUT = ENT.S + '/cap/';
+const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -At -v ON_ERROR_STOP=1`, { input: q }).toString().trim();
+const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
+const N0 = sql(`select value from platform_config where key = 'free_items'`), CATS = ['NEG-BELL', 'NEG-HOGAR', 'NEG-SALUD', 'NEG-MERC'], antes = [];
+const volver = () => { for (const [id, plan] of antes) sql(`update business_stats_cache set plan = '${plan}' where business_id = '${id}'`); if (N0) sql(`update platform_config set value = '${N0}' where key = 'free_items'`); };
+(async () => {
+  const b = await chromium.launch();
+  const tel = await (await b.newContext({ ...devices['iPhone 13'], locale: 'es-US' })).newPage(), pc = await (await b.newContext({ viewport: { width: 1440, height: 900 }, locale: 'es-US' })).newPage();
+  const filas = async (p, desk) => { const z = p.locator(`[data-screen-label="${desk ? 'Resumen desktop' : 'Resumen'} · servicios"]:visible, [data-screen-label="${desk ? 'Resumen desktop' : 'Resumen'} · productos"]:visible`).first(); await z.waitFor({ timeout: 15000 }); return z.locator('> *').count(); };
+  const boton = (p) => p.getByRole('button', { name: /^Ver todos/ }).locator('visible=true');
+  sql(`update platform_config set value = '3' where key = 'free_items'`);
+  let vistos = 0;
+  for (const cat of CATS) {
+    const [id, plan] = sql(`select b.id || '|' || s.plan from businesses b join business_stats_cache s on s.business_id = b.id
+      where b.category_id = '${cat}' and b.status = 'active' and (select count(*) from items i where i.business_id = b.id and i.removed_at is null and i.status = 'live' and i.sell and i.price_cents > 0 and i.module in ('svc', 'shop')) >= 5
+      order by b.id limit 1`).split('|');
+    if (!id) throw new Error(`la semilla no trae un negocio de ${cat} con 5 o más a la venta`);
+    antes.push([id, plan]); sql(`update business_stats_cache set plan = 'free' where business_id = '${id}'`);
+    for (const [p, desk] of [[tel, false], [pc, true]]) {
+      await p.goto(`${B}/n/${id}`); const n = await filas(p, desk);
+      ok(n === 3, `${cat} ${desk ? 'computadora' : 'teléfono'} (${id}): enseña ${n}, los que dice el control`);
+      await boton(p).first().click(); await p.waitForTimeout(300); const t = await filas(p, desk);
+      ok(t >= 5 && (await boton(p).count()) === 0, `«Ver todos» abre los ${t} ahí mismo`);
+      if (cat === 'NEG-BELL') await p.screenshot({ path: `${OUT}free-ver-todos-${desk ? 'd' : 'm'}.png`, fullPage: true });
+    }
+    vistos++;
+  }
+  ok(vistos === CATS.length, 'los cuatro motores');
+  volver(); await b.close(); console.log('FREE VER TODOS OK');
+})().catch((e) => { console.error('FALLO', e.message.split('\n').slice(0, 5).join(' | ')); volver(); process.exit(1); });

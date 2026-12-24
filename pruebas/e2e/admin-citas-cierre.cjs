@@ -106,6 +106,10 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  鉁
     const US = cargarApp('apps/web/lib/admin-usuarios.ts', stubs());
     const p = await US.dinero360(cli, equipo);
     ok(p.cobrado === 2000 && p.devuelto === 1250, `360 de la persona 路 cobrado en bruto y lo devuelto aparte (${p.cobrado} 路 ${p.devuelto})`);
+    // 24 dic (Belleza) 路 La comisi贸n de la fila baja con lo devuelto, como el total de arriba.
+    const cm = await cita(); await pago(cm, 'partially_refunded');
+    await q(`update payments set amount_cents = 1000, refunded_cents = 600, fee_cents = 80, service_cents = 0 where operation_id = $1::bigint`, [cm.id]);
+    ok((await fila1(cm.num)).comision === 32, `devueltos $6 de $10: la comisi贸n de $0.80 baja a $0.32 (${(await fila1(cm.num)).comision})`);
     console.log('ADMIN CITAS Y CIERRE OK');
   } finally { await C.query('rollback').catch(() => undefined); await C.end(); }
 })().catch((e) => { console.error(e.message); process.exit(1); });
