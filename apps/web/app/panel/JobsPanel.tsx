@@ -134,7 +134,7 @@ function solicitud(c: Ctx): Sec {
   if (a.st === "cut") out.push({ type: "note", tone: "info", icon: "shield", t: E2("To’Latino cerró esta solicitud.", "To’Latino closed this application.") });
   // S-42 · Lo que ya no llega lo decide el servidor (lib/solicitante.ts): sin teléfono no hay fila ni «Llamar», y vencida no se contesta.
   if (!a.phone) out.push({ type: "note", tone: "info", icon: "shield", t: E2("Por privacidad, su teléfono y su nota ya no salen aquí.", "For privacy, their phone and note no longer show here.") });
-  const pick = !a.vencida && ui.jbIv === a.id, no = !a.vencida && ui.jbNo === a.id, tel = a.phone?.replace(/\D/g, "") ?? "";
+  const pick = !a.vencida && ui.jbIv === a.id, no = !a.vencida && ui.jbNo === a.id, tel = a.phone ? a.phone.replace(/\D/g, "") : "";
   if (pick) {
     const D = j.ivDias, sd = D.find((x) => x.d === ui.jbIvD) ?? D[0], sh = sd && sd.horas.includes(ui.jbIvH) ? (ui.jbIvH as number) : sd?.horas[0];
     if (!D.length) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("No abres en los próximos 10 días según tu horario. Revisa tu horario o llámale.", "You are not open in the next 10 days per your hours. Check your hours or call them."), cta: E2("Ir a Horario", "Go to Hours"), onCta: () => c.go("pag", "hor") });
