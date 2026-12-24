@@ -6,7 +6,6 @@
 import { iniciales } from "@/lib/iniciales";
 import { verAviso } from "@/lib/ver-aviso";
 import { conRed } from "@/lib/con-red";
-import { verAviso } from "@/lib/ver-aviso";
 import { vibrar } from "@/lib/nativo/haptica";
 import * as UI from "@tolatino/ui";
 import { TUTOR } from "@/lib/inscripciones-comun";
