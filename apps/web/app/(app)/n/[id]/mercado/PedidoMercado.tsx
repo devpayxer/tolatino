@@ -18,6 +18,7 @@ import { estadoFecha, fechaParaEnviar, TEXTO_MENOR, TEXTO_MOTIVO, textoAlcohol, 
 import { cargosDe } from "@/lib/margenes-calculo";
 import { refrescar } from "@/lib/nativo/senal";
 import { uuid } from "@/lib/uuid";
+import { guardarIntento, leerIntento, olvidarIntento } from "@/lib/intento-guardado";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 
@@ -83,13 +84,17 @@ export function PedidoMercado({ o, es, yo, pago }: { o: OpcionesMerc; es: boolea
     if (miss.length || ocupado || !hora) return;
     setOcupado(true); setError(null); setAlcErr(null); setErrEdad(null);
     const monto = local ? total : retener;
+    // Seguridad · S-65
+    const contenido = lineas.map((x) => x.l), previo = intento.current.total === null ? leerIntento("mercado", o.negocio.id, contenido) : null;
+    if (previo) { intento.current = { clave: previo.clave, total: previo.total }; sinRespuesta.current = previo.sin; }
     let anterior: string | undefined;
     if (intento.current.total !== null && intento.current.total !== monto) { anterior = intento.current.clave; intento.current = { clave: uuid(), total: monto }; }
     else intento.current.total = monto;
     const clave = intento.current.clave, anteriores = sinRespuesta.current.filter((x) => x !== clave).slice(-5);
     sinRespuesta.current = [...anteriores, clave];
+    guardarIntento("mercado", o.negocio.id, contenido, { clave, total: monto, sin: sinRespuesta.current });
     const r = await enviarMercado({ negocio: o.negocio.id, clave, ...(anterior ? { anterior } : {}), ...(anteriores.length ? { anteriores } : {}), visto: { envio, total, retener }, lineas: lineas.map((x) => x.l), modo, sub, nota, dia, hora, pago: local ? { tipo: "local" } : { tipo: "tarjeta", pm: tarjeta?.pm }, direccion: o.dir?.id ?? null, ...(conAlcohol && vigenteE !== true && fechaParaEnviar(fechaN) ? { edad: fechaParaEnviar(fechaN)! } : {}), regla: o.cargos.regla })
-      .then((x) => { sinRespuesta.current = []; return x; })
+      .then((x) => { sinRespuesta.current = []; if (x.ok || !("verificar" in x && x.verificar)) olvidarIntento("mercado", o.negocio.id); return x; })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo enviar. Revisa tu conexión.", en: "Could not send. Check your connection." } }));
     if (r.ok) { guardarCarritoMerc(null); router.push(`/mercado/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) { router.push(`/entrar?volver=${encodeURIComponent(`/n/${o.negocio.id}/mercado`)}`); return; }

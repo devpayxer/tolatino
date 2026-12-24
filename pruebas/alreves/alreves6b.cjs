@@ -1,5 +1,6 @@
 // Prueba al revés de los guardianes de 6b: se inyecta el defecto, el guardián debe fallar; se restaura.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
+const { archivoUltimaFn } = require('../lib/ultima-fn.cjs'); // 23 dic (1167) · el caso sigue a la última definición de la función
 const fs = require('fs'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const M7 = 'packages/db/migrations/0107_eventos_publico.sql', M46 = 'packages/db/migrations/0146_panel.sql', EP = 'apps/web/lib/evt-publico.ts', RS = 'apps/web/lib/rsvp.ts', PT = 'apps/web/lib/punto.ts',
@@ -24,8 +25,8 @@ const casos = [
   ['eventosConCursor', EV, "const misHref = bol > 0", "const saltar = (n: number) => `offset ${n}`; void saltar;\n  const misHref = bol > 0"],
   // rsvpConCupo (nuevo)
   // 9a · la última definición de cada función es la que vive (0112 redefine el cupo del día): ahí se rompe.
-  ['rsvpConCupo', M7, "  select * into d from event_dates where id = new.event_date_id for update;", "  select * into d from event_dates where id = new.event_date_id;"],
-  ['rsvpConCupo', M7, "  if e.rsvp_capacity > 0 and d.rsvp_n - antes + new.party > e.rsvp_capacity then raise exception 'evt_cupo_lleno: quedan % lugares', greatest(0, e.rsvp_capacity - d.rsvp_n + antes); end if;\n", ""],
+  ['rsvpConCupo', archivoUltimaFn('rsvps_antes'), "  select * into d from event_dates where id = new.event_date_id for update;", "  select * into d from event_dates where id = new.event_date_id;"],
+  ['rsvpConCupo', archivoUltimaFn('rsvps_antes'), "  if e.rsvp_capacity > 0 and d.rsvp_n - antes + new.party > e.rsvp_capacity then raise exception 'evt_cupo_lleno: quedan % lugares', greatest(0, e.rsvp_capacity - d.rsvp_n + antes); end if;\n", ""],
   ['rsvpConCupo', 'packages/db/migrations/0112_puerta.sql', "  if dh > 0 and cap > 0 and n > cap then raise exception 'evt_cupo_lleno: el cupo se llenó'; end if;\n", ""],
   ['rsvpConCupo', M7, "and coalesce(current_setting('tl.evt_derivado', true), '') <> 'si' then\n    raise exception", "and false then\n    raise exception"],
   ['rsvpConCupo', RS, "if (ya) { if (ya.party !== party) await c.query(`update rsvps set party = $2 where id = $1::bigint`, [ya.id, party]); }", "if (ya) { if (ya.party !== party) await c.query(`update rsvps set party = $2 where id = $1::bigint`, [ya.id, party]); await c.query(`update event_dates set rsvp_n = rsvp_n + $2 where id = $1::bigint`, [fechaId, party]); }"],

@@ -1,5 +1,6 @@
 // Prueba al revés de los guardianes de 6c: se inyecta el defecto, el guardián debe fallar; se restaura.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
+const { archivoUltimaFn } = require('../lib/ultima-fn.cjs'); // 23 dic (1167) · el caso sigue a la última definición de la función
 const fs = require('fs'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const M8 = 'packages/db/migrations/0108_boletos_venta.sql', BO = 'apps/web/lib/boletos.ts', QR = 'apps/web/lib/boletos-qr.ts', BA = 'apps/web/lib/barrido.ts',
@@ -51,7 +52,7 @@ const casos = [
   // libroBoletos
   ['libroBoletos', M8, "create trigger ticket_log_no_cambia before update or delete on ticket_log", "create trigger ticket_log_x before update on ticket_log"],
   // 6d redefine tickets_antes en 0109 (la última definición es la que vale).
-  ['libroBoletos', 'packages/db/migrations/0109_boletos_comprador.sql', "  if tg_op = 'DELETE' then raise exception 'un boleto no se borra: se anula o se devuelve (estados)'; end if;\n", ""],
+  ['libroBoletos', archivoUltimaFn('tickets_antes'), "  if tg_op = 'DELETE' then raise exception 'un boleto no se borra: se anula o se devuelve (estados)'; end if;\n", ""],
   ['libroBoletos', BAD, "export async function kpiBoletosAdmin(s: Staff) {", "export async function borrar(id: string) { await db().query(`delete from tickets where id = $1`, [id]); }\nexport async function kpiBoletosAdmin(s: Staff) {"],
   // dineroDelServidor (ampliado a boletos)
   ['dineroDelServidor', BO, "export type BoletosIn = { fecha: string; boletos: { id: string; q: number }[]; mesa: string | null; extras: string[]; codigo: string | null };", "export type BoletosIn = { fecha: string; boletos: { id: string; q: number; price_cents: number }[]; mesa: string | null; extras: string[]; codigo: string | null; total: number };"],

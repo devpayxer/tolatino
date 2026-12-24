@@ -10,8 +10,9 @@ comisiones e impuestos). Versión: 15 nov 2026. Audiencia: equipo. Tema: equipo.
 - **Suscripciones:** cada negocio de tus ciudades con su estado (en prueba, Pro, pasa a Free, cobro fallido, cortesía,
   Free), cuándo termina o se cobra y el dueño. Acciones con motivo: **Extender prueba** (1 a 60 días), **Cortesía** (Pro sin
   cobro N días), **Quitar cortesía** (pasa a Free; nada se borra), **Reintentar cobro**.
-- **Comisiones:** la vigente por tipo (pedidos 10 %, citas 8 %, boletos 5 % + $1, apartados 6 %, reservaciones $0) y las
-  programadas. **Programar cambio**: aplica en 30 días; lo ya vendido no cambia.
+- **Comisiones:** la vigente por tipo (pedidos y mercado 10 %; citas, planes del hogar, inscripciones, fiestas, viajes y envíos y eventos privados 8 %;
+  apartados y rentas 6 %; boletos y noche 5 % + $1; reservaciones $0) y las programadas. En una ciudad con Márgenes propios, la de pedidos y mercado es
+  la de Márgenes. **Programar cambio**: aplica en 30 días; lo ya vendido no cambia.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -89,7 +90,7 @@ or deleted — schedule a new one; past quotes and sales keep their percent.
 - **Subscriptions:** each business in your cities with its status (in trial, Pro, moving to Free, failed charge, courtesy, Free), when it ends
   or is charged, and the owner. Actions with a reason: **Extend trial** (1 to 60 days), **Courtesy** (Pro with no charge for N days),
   **Remove courtesy** (moves to Free; nothing is deleted), **Retry charge**.
-- **Fees:** the current one by type (orders 10 %, bookings 8 %, tickets 5 % + $1, holds 6 %, reservations $0) and the scheduled ones.
+- **Fees:** the current one by type (orders and market 10 %; bookings, home plans, enrollments, parties, trips and shipping and private events 8 %; holds and rentals 6 %; tickets and nightlife 5 % + $1; reservations $0) and the scheduled ones. In a city with its own Margins, the orders and market fee is the one in Margins.
   **Schedule change**: applies in 30 days; what was already sold does not change.
 
 ### What happens in each case

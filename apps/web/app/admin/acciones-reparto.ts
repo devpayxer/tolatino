@@ -16,26 +16,33 @@ import { ETAPA1_MSG, segundaEtapaAbierta } from "@/lib/reparto-etapa";
 import type { ResAdm } from "./acciones-colas";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { leerDinero } from "@/lib/dinero-comun";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const ID = /^[0-9]{1,18}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const listo = () => { revalidatePath("/admin/repartidores"); revalidatePath("/admin/transacciones"); revalidatePath("/admin/colas"); revalidatePath("/admin/confianza"); };
-/* «12.50» o «-3» a centavos (la pantalla pide dólares; la función exige un entero). */
 /* La nota de quien revisa (papeles y antecedentes): obligatoria, de 3 a 300 letras, ANTES de hacer nada (la función la vuelve a mirar y la audita en su misma transacción). */
 const notaValida = (m: unknown) => { const x = String(m ?? "").replace(/\s+/g, " ").trim(); return x.length >= 3 && x.length <= 300; };
-const centavos = (t: unknown) => { const x = String(t ?? "").replace(/[$,\s]/g, ""); return /^-?\d{1,4}(\.\d{1,2})?$/.test(x) ? Math.round(Number(x) * 100) : 0; };
+/* «12.50» o «-3» (dólares) a centavos; lo mal escrito se dice y no llega a la función (23 dic, ADM-10). El ajuste lleva signo; la devolución y el reclamo, no. */
+const monto$ = (t: unknown, signo = false) => leerDinero(t, { min: signo ? -9999.99 : 0, max: 9999.99, signo });
 
+/* Seguridad · S-65 */
+const vistoVale = (n: unknown): n is number => Number.isInteger(n); // un saldo puede ser negativo
+const SIN_VISTO: [string, string] = ["Actualiza la pantalla antes de seguir.", "Refresh the screen before continuing."];
 /* Devolver al cliente (todo o parte) un cobro de un tramo. El repartidor no pierde nada: To'Latino lo absorbe. */
-export async function repDevolver(cobro: string, monto: string, motivo: string, llave: string): Promise<ResAdm> {
+export async function repDevolver(cobro: string, monto: string, motivo: string, llave: string, visto: number): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no devuelve dinero.", "Your role does not refund money."));
   if (!ID.test(String(cobro ?? ""))) return no(E2("Ese cobro ya no está.", "That charge is no longer there."));
+  if (!vistoVale(visto)) return no(E2(...SIN_VISTO));
   // 5 dic (9w-12d; revisión de Opus a 9w-9b) · La ciudad del rol, «su persona» (lo pidió o lo lleva) y «su negocio» los mira devolverTramo por sí misma,
   // con el cobro bloqueado: cualquier otra entrada que la llame queda igual de cubierta.
-  const r = await devolverTramo(s, String(cobro), centavos(monto), String(motivo ?? ""), String(llave ?? ""));
-  if (!r.ok) return no(es ? r.msg.es : r.msg.en);
+  const n = monto$(monto);
+  if (!n.ok) return no(E2(n.msg.es, n.msg.en));
+  const r = await devolverTramo(s, String(cobro), n.v, String(motivo ?? ""), String(llave ?? ""), visto);
+  if (!r.ok) { listo(); return no(es ? r.msg.es : r.msg.en); }
   listo();
   // 9w-12r1 · Pasa lo que se devuelve sin segunda firma (0310): queda por aprobar, no sale todavía.
   if (r.porAprobar) return { ok: true, mensaje: E2("Queda por aprobar: pasa lo que se devuelve sin segunda firma y no sale hasta que otra persona del equipo la apruebe (Transacciones › Devoluciones por aprobar). Quedó en la auditoría.",
@@ -60,15 +67,18 @@ export async function repDevolucionDecidir(id: string, aprobar: boolean, nota: s
 }
 
 /* Un ajuste (+ o −) en el libro de un repartidor, con su nota. Nunca deja el saldo bajo cero. */
-export async function repAjuste(uid: string, monto: string, nota: string, llave: string): Promise<ResAdm> {
+export async function repAjuste(uid: string, monto: string, nota: string, llave: string, visto: number): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no mueve el saldo de un repartidor.", "Your role does not change a driver’s balance."));
   if (!(await segundaEtapaAbierta())) return no(es ? ETAPA1_MSG.es : ETAPA1_MSG.en); // 9dd-5 · el libro del independiente es de la segunda etapa (el fijo cobra del negocio, no del libro)
   if (!UUID.test(String(uid ?? ""))) return no(E2("No encontramos esa cuenta.", "We could not find that account."));
   if (await esSuPersona(db(), s.id, uid)) return no(E2("Esa cuenta es tuya, o se juntó con la tuya: lo decide otra persona del equipo.", "That account is yours, or was merged with yours: another team member decides it."));
-  const r = await asientoDelEquipo(s, { repartidor: String(uid), clase: "adjustment", centavos: centavos(monto), nota: String(nota ?? ""), llave: `adm-${String(llave ?? "")}` });
-  if (!r.ok) return no(es ? r.msg.es : r.msg.en);
+  if (!vistoVale(visto)) return no(E2(...SIN_VISTO));
+  const n = monto$(monto, true);
+  if (!n.ok) return no(E2(n.msg.es, n.msg.en));
+  const r = await asientoDelEquipo(s, { repartidor: String(uid), visto, clase: "adjustment", centavos: n.v, nota: String(nota ?? ""), llave: `adm-${String(llave ?? "")}` });
+  if (!r.ok) { listo(); return no(es ? r.msg.es : r.msg.en); }
   listo();
   // 9w-12j3 · La misma llave de un pedido que ya existía: lo que de verdad pasó con él (rechazado o vencido llegan como «no» con sus palabras).
   if (r.ya === "approved") return { ok: true, mensaje: E2("Ese ajuste ya se aprobó: está en el libro.", "That adjustment was already approved: it’s in the ledger.") };
@@ -92,15 +102,18 @@ export async function repAjusteDecidir(pedido: string, aprobar: boolean, nota: s
 }
 
 /* Un reclamo al repartidor: un monto de UN tramo, siempre negativo y nunca por debajo de cero. */
-export async function repReclamo(uid: string, tramo: string, monto: string, nota: string, llave: string): Promise<ResAdm> {
+export async function repReclamo(uid: string, tramo: string, monto: string, nota: string, llave: string, visto: number): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no mueve el saldo de un repartidor.", "Your role does not change a driver’s balance."));
   if (!UUID.test(String(uid ?? "")) || !ID.test(String(tramo ?? ""))) return no(E2("Elige el tramo del reclamo.", "Choose the leg the clawback is for."));
   if (await esSuPersona(db(), s.id, uid)) return no(E2("Esa cuenta es tuya, o se juntó con la tuya: lo decide otra persona del equipo.", "That account is yours, or was merged with yours: another team member decides it."));
-  const c = -Math.abs(centavos(monto));
-  const r = await asientoDelEquipo(s, { repartidor: String(uid), clase: "clawback", centavos: c, nota: String(nota ?? ""), llave: `adm-${String(llave ?? "")}`, tramo: String(tramo) });
-  if (!r.ok) return no(es ? r.msg.es : r.msg.en);
+  if (!vistoVale(visto)) return no(E2(...SIN_VISTO));
+  const n = monto$(monto);
+  if (!n.ok) return no(E2(n.msg.es, n.msg.en));
+  const c = -n.v;
+  const r = await asientoDelEquipo(s, { repartidor: String(uid), visto, clase: "clawback", centavos: c, nota: String(nota ?? ""), llave: `adm-${String(llave ?? "")}`, tramo: String(tramo) });
+  if (!r.ok) { listo(); return no(es ? r.msg.es : r.msg.en); }
   listo();
   return { ok: true, mensaje: E2("Reclamo anotado en el libro. Quedó en la auditoría.", "Clawback written to the ledger. It’s in the audit log.") };
 }

@@ -1,5 +1,6 @@
 import "server-only";
-import { qAcceso } from "./acceso-db";
+import type { PoolClient } from "pg";
+import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 
 /* 23 dic (TAR-1, dinero) · LA puerta de la tarjeta antes de cobrar, retener o guardarla para cobrar después: todos los sitios preguntan aquí, justo antes de
    llamar a la pasarela (guardián tarjetaVivaAlCobrar). La pantalla de pago pudo abrirse antes de que la persona quitara la tarjeta en otra pestaña (Mi
@@ -28,3 +29,14 @@ export async function tarjetaParaCobrar(userId: string, pm: string): Promise<{ o
 }
 /* ¿El «no» lo dijo esta puerta? Entonces el banco no la rechazó: la pantalla no dice «tu banco la rechazó» ni cambia la clave del envío. */
 export const noEstaGuardada = (codigo: string | undefined): boolean => codigo === "tarjeta_quitada" || codigo === "tarjeta_ajena";
+
+/* POR-2 · La misma pregunta DENTRO de la transacción que guarda la tarjeta para después (un plan, una renta, Pro, un patrocinio, un Mandao), con su fila tomada
+   (for share): quitarla (tarjeta-depende.ts › quitarLaTarjeta, for update) espera a que esa transacción termine y entonces ya ve lo que depende de ella; si la
+   quitaron primero, aquí es «no» y no se guarda. Es SIEMPRE el último candado, justo antes de escribir. Guardián tarjetaDepende. */
+export async function fijarTarjeta(c: PoolClient, userId: string, pm: string): Promise<{ ok: true } | TarjetaNo> {
+  if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId });
+  const m = (await c.query<{ st: string }>(`select status as st from payment_methods where user_id = $1::uuid and stripe_pm_id = $2 for share`, [userId, pm])).rows[0];
+  if (m) return m.st === "active" ? { ok: true } : { ok: false, codigo: "tarjeta_quitada", mensaje: TARJETA_QUITADA };
+  if (!RECIEN_ESCRITA_SIM.test(pm) && (await c.query(`select 1 from tarjeta_resumen($1)`, [pm])).rowCount) return { ok: false, codigo: "tarjeta_ajena", mensaje: TARJETA_QUITADA };
+  return { ok: true };
+}

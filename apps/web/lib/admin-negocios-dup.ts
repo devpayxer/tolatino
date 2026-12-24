@@ -53,7 +53,7 @@ export async function cuentasVistas(s: Staff): Promise<{ dup: number; rec: numbe
 }
 
 export type ReclamoFila = { caso: string; id: string; negocio: string; negocio_id: string; quien: string | null; at: string; tieneDueno: boolean };
-export type SinDueno = { id: string; name: string; cat: string; phone: boolean; inv: string | null; sk: string };
+export type SinDueno = { id: string; name: string; cat: string; cat_en: string; phone: boolean; inv: string | null; sk: string };
 export const SIN_DUENO_POR_PAGINA = 10;
 
 /* Reclamos por decidir (la cola Cambios sensibles, solo los reclamos) y los negocios activos SIN dueño con su última invitación. */
@@ -70,7 +70,7 @@ export async function vistaReclamos(s: Staff, cur: string | null) {
         where q.queue = 'cambio' and q.subject_kind = 'claim' and q.status = 'open' and (cardinality($1::text[]) = 0 or q.city_id = any($1::text[]))
         order by q.opened_at limit 50`, [s.cities]),
     db().query<SinDueno>(
-      `select b.id, b.name, c.name->>'es' as cat, b.phone is not null as phone,
+      `select b.id, b.name, c.name->>'es' as cat, coalesce(c.name->>'en', c.name->>'es') as cat_en, b.phone is not null as phone,
               (select max(e.at) from audit_entries e where e.action = 'negocio.invitar_reclamar' and e.target_id = b.id) as inv, ${llave} as sk
          from businesses b join categories c on c.id = b.category_id
         where b.status = 'active' and b.owner_user_id is null and (cardinality($1::text[]) = 0 or b.city_id = any($1::text[]))${w}
@@ -90,7 +90,7 @@ export async function cambiosPendientes(id: string) {
 
 /* Las 17 categorías (para «Cambiar categoría»). */
 export async function categorias() {
-  return (await db().query<{ id: string; l: string }>(`select id, name->>'es' as l from categories order by sort, id`)).rows;
+  return (await db().query<{ id: string; l: string; l_en: string }>(`select id, name->>'es' as l, coalesce(name->>'en', name->>'es') as l_en from categories order by sort, id`)).rows;
 }
 
 /* BX (12 dic) · Super Admin › Negocios › «Cancelaciones»: los negocios de las ciudades de la persona que cancelaron pedidos YA aceptados en 30 días,

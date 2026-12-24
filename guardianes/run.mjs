@@ -10649,7 +10649,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|nota-linea|tarjeta-viva|cobro\/[a-z]+)$/; // tarjeta-viva (TAR-1): su doble «sigue guardada» en ts-servidor.cjs · cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
+    const AUTO = /(^|\/)(barrido-uno|fecha-real|numero-escrito|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|nota-linea|tarjeta-viva|cobro\/[a-z]+)$/; // tarjeta-viva (TAR-1): su doble «sigue guardada» en ts-servidor.cjs · cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -26071,9 +26071,9 @@ const guardianes = {
     if (iT < 0 || iA < 0 || iT > iA || !/if \(ya\) return terminarCobroRenta\(/.test(dia) || !/detail->>'toque' = \$2`, \[x\.rid, clave\]/.test(dia))
       falla(G, RE, 0, "«Un día más»: antes de anotar otro cobro, el de ESA clave (si lo hay) se termina por su mismo cierre: el mismo toque nunca es otro día");
     if (!/actor: userId, toque: clave \}/.test(dia)) falla(G, RE, 0, "«Un día más»: la clave del toque va con la intención");
-    if (!/rentaCliente\(u\.id, String\(numero \?\? ""\), que, typeof pm === "string" \? pm : undefined, typeof clave === "string" \? clave : undefined\)/.test(sinComent(AC))) falla(G, AC, 0, "la acción pasa la clave del toque al servidor");
+    if (!/rentaCliente\(u\.id, String\(numero \?\? ""\), que, typeof pm === "string" \? pm : undefined, typeof clave === "string" \? clave : undefined, typeof fin === "string" \? fin : undefined\)/.test(sinComent(AC))) falla(G, AC, 0, "la acción pasa la clave del toque al servidor");
     const ui = sinComent(UI);
-    if (!/const clave = useRef\(uuid\(\)\);/.test(ui) || !/rentaAccion\(r\.numero, que, pm, que === "dia" \? clave\.current : undefined\)/.test(ui) || !/if \(que === "dia" && !red\) clave\.current = uuid\(\);/.test(ui))
+    if (!/const clave = useRef\(uuid\(\)\);/.test(ui) || !/rentaAccion\(r\.numero, que, pm, que === "dia" \? clave\.current : undefined, que === "dia" \? r\.due : undefined\)/.test(ui) || !/if \(que === "dia" && !red\) clave\.current = uuid\(\);/.test(ui))
       falla(G, UI, 0, "la pantalla manda la clave del toque y la cambia solo cuando el servidor contestó (si la red se corta, la misma)");
     // 29 nov (revisión de Fable de 0243) · Al confirmar con el banco «un día más», la pantalla solo vuelve a leer la renta: el día ya lo aplicó el cierre de la
     // verificación. Si volviera a llamar rentaAccion, con otra clave (otro toque, la pantalla recargada) cobraría otro día.
@@ -36323,7 +36323,7 @@ const guardianes = {
     const G = "devolverTramoPorSiMismo", D = "apps/web/lib/repartidor-dinero.ts";
     // (6 dic · 9w-12p2) Lo mira intencionDevolucionTramo (la misma para «Cancelar y devolver»), dentro de la transacción de devolverTramo.
     const dt = cuerpoFn(sinComent(D), "devolverTramo"), b = cuerpoFn(sinComent(D), "intencionDevolucionTramo");
-    if (!/d = await tx\(async \(c\) => \{\s*const x = await intencionDevolucionTramo\(c, s, cobro, centavos, m, `dev-\$\{llave\}`\);/.test(dt)) falla(G, D, 0, "devolverTramo: anota la devolución por intencionDevolucionTramo, en su transacción");
+    if (!/d = await tx\(async \(c\) => \{\s*const x = await intencionDevolucionTramo\(c, s, cobro, centavos, m, `dev-\$\{llave\}`, visto\);/.test(dt)) falla(G, D, 0, "devolverTramo: anota la devolución por intencionDevolucionTramo, en su transacción");
     if (!/if \(!s\.puede\("tx", "aprobar"\)\) return no\(/.test(b)) falla(G, D, 0, "intencionDevolucionTramo: pide «Transacciones › aprobar» ella misma");
     const iL = b.indexOf("where c.id = $1::bigint for update of c`"), iC = b.indexOf("if (!t || (s.cities.length && !s.cities.includes(t.ciudad))) return no("),
       iP = b.indexOf("if (await esSuPersona(c, s.id, t.pide, t.usuario, t.cobra)) return no("), iN = b.indexOf("if (await esSuNegocio(c, s.id, t.negocio)) return no("), iI = b.indexOf("insert into leg_charge_refunds");
@@ -37780,7 +37780,7 @@ const guardianes = {
     // «Devolver al cliente» contestaba «Lo cobrado cambió» sin cancelar; din9w12p2 D).
     { const iL = it.search(/await c\.query\(`select 1 from leg_charges where id = \$1::bigint for update`, \[cobro\]\);/), iR = it.search(/ as resto,/);
       if (iL < 0 || iR < 0 || iL > iR) falla(G, RD, 0, "intencionDevolucionTramo: el cobro se bloquea en su propia sentencia ANTES de sumar lo devuelto (si no, tras esperar el candado la suma es vieja)"); }
-    if (!/d = await tx\(async \(c\) => \{\s*const x = await intencionDevolucionTramo\(c, s, cobro, centavos, m, `dev-\$\{llave\}`\);/.test(cuerpoFn(rd, "devolverTramo"))) falla(G, RD, 0, "devolverTramo: «Devolver al cliente» por intencionDevolucionTramo, en su transacción");
+    if (!/d = await tx\(async \(c\) => \{\s*const x = await intencionDevolucionTramo\(c, s, cobro, centavos, m, `dev-\$\{llave\}`, visto\);/.test(cuerpoFn(rd, "devolverTramo"))) falla(G, RD, 0, "devolverTramo: «Devolver al cliente» por intencionDevolucionTramo, en su transacción");
     const vi = sinComent(VI), ce = cuerpoFn(vi, "cancelarEnvioEquipo");
     const iTx = ce.indexOf("r = await tx(async (c) => {"), iMov = ce.indexOf("tramo_mover("), iDev = ce.indexOf('RD.intencionDevolucionTramo(c, s, k.id, "resto", m, `dev-${devolver}-c${k.id}`)'), iAud = ce.indexOf('action: "reparto.cancelar"'), iFin = ce.indexOf("} catch (x) {");
     if (iTx < 0 || !(iTx < iMov && iMov < iDev && iDev < iAud && iAud < iFin)) falla(G, VI, 0, "cancelarEnvioEquipo: la devolución de lo cobrado («resto», con su llave por cobro) en la MISMA transacción que cancela, antes de su auditoría");

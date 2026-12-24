@@ -25,6 +25,8 @@ const uid = (tel) => sql(`select id from users where phone = '+1${tel}'`);
   // La encuesta con UN voto se hace aquí (com5a borra la suya al terminar): copia de una de la semilla, con el voto por su tabla (las reglas de la base lo cuentan).
   const VOTANTE = telefonoLibre('5705557');
   const VID = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test) values ('+1${VOTANTE}', now(), 'Vera', 'Vota', 'hzl', 'es', true) returning id`).split('\n')[0];
+  sql(`insert into community_profiles (user_id) values ('${VID}') on conflict do nothing`);
+  sql(`update community_profiles set rules_version = 1, rules_ok_at = now(), adult = true, adult_ok_at = now(), welcome_at = now() where user_id = '${VID}'`);
   const ENC = sql(`insert into com_posts (city_id, author_kind, author_user_id, geom, kind, body, status, poll_options, poll_counts, poll_ends_at) select city_id, author_kind, author_user_id, geom, 'encuesta', body, 'visible', poll_options, array_fill(0, array[cardinality(poll_options)]), now() + interval '1 day' from com_posts where kind = 'encuesta' and status = 'visible' and author_kind = 'user' order by id limit 1 returning id`).split('\n')[0];
   sql(`insert into com_poll_votes (post_id, user_id, opt) values (${ENC}, '${VID}', 0)`);
 

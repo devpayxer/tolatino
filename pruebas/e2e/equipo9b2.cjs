@@ -322,7 +322,7 @@ const SOP_LISTA = 'Los casos tuyos o de un negocio tuyo (tu cuenta o una que se 
       ok((await AEV.evtOcultar(EV.e, true, 'Prueba equipo9b2')).mensaje === EVT && (await AEV.evtCancelarAdmin(EV.e, 'Prueba equipo9b2')).mensaje === EVT && (await AEV.evtOrganizador(NH, 'verificar', 'Prueba equipo9b2')).mensaje === NEG_H,
         'Eventos no oculta, cancela ni verifica lo de su negocio');
       ok((await AK.alertaDecidir(REV, 'ninguno', 'Prueba equipo9b2')).mensaje === DIN, '«Elegir cuál vale» no decide el dinero de su negocio (la revisión de la pasarela de un pedido de NH)');
-      ok((await ATX.devolverTx(PH.num, '5', 'Prueba equipo9b2', crypto.randomUUID())).mensaje === DIN, 'Transacciones no devuelve desde un pedido de su negocio');
+      ok((await ATX.devolverTx(PH.num, '5', 'Prueba equipo9b2', crypto.randomUUID(), 0)).mensaje === DIN, 'Transacciones no devuelve desde un pedido de su negocio');
       // Colas: decidir, «Tomar», el lote, «Asignar a…», «Tomar siguiente».
       ok((await ACO.decidirSop(PH.sop, 'Revisamos tu pedido con el negocio', null, null)).mensaje === CASO && (await ACO.decidirRep(RNH.q, 'ocultar', 'Prueba equipo9b2')).mensaje === CASO,
         'Colas no decide un caso de su negocio (la ayuda de un pedido de NH; la reseña de un vecino a NH)');

@@ -16,6 +16,7 @@ import { COND_DIAS, COND_EDITABLE, COND_N_MAX, MIN_PUNTOS_MAX, reqDeCond, type C
 import { esSuNegocio, esSuPersona } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { enteroDe, leerEntero, primerMal } from "@/lib/dinero-comun";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
@@ -59,7 +60,8 @@ export async function gamRenombrar(nivel: number, nombreEs: string, nombreEn: st
 export async function gamCondicion(nivel: number, puntos: string, n: string, dias: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien(); if (!s) return no(E2("Tu rol no edita rangos.", "Your role does not edit ranks."));
-  const m = motivoOk(motivo), p = Number(String(puntos ?? "").replace(/[^\d]/g, "")), k = Number(String(n ?? "").replace(/[^\d]/g, "")), d = Number(String(dias ?? "").replace(/[^\d]/g, ""));
+  const m = motivoOk(motivo), p = enteroDe(puntos, 0), k = enteroDe(n, 0), d = enteroDe(dias, 0), mal = primerMal([puntos, leerEntero], [n, leerEntero], [dias, leerEntero]);
+  if (mal) return no(E2(mal.es, mal.en));
   if (!Number.isInteger(nivel) || nivel < 2 || nivel > 8) return no(E2("Lo que pide ese rango no se cambia aquí.", "What that rank requires is not changed here."));
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   if (!Number.isInteger(p) || p < 1 || p > MIN_PUNTOS_MAX) return no(E2(`Los puntos mínimos: de 1 a ${MIN_PUNTOS_MAX.toLocaleString("en-US")}.`, `The minimum points: from 1 to ${MIN_PUNTOS_MAX.toLocaleString("en-US")}.`));
@@ -90,7 +92,8 @@ export async function gamCondicion(nivel: number, puntos: string, n: string, dia
 export async function gamRegla(key: string, puntos: string, on: boolean, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien(); if (!s) return no(E2("Tu rol no edita puntos.", "Your role does not edit points."));
-  const m = motivoOk(motivo), v = Number(String(puntos ?? "").replace(/[^\d]/g, ""));
+  const m = motivoOk(motivo), v = enteroDe(puntos, 0), mal = primerMal([puntos, leerEntero]);
+  if (mal) return no(E2(mal.es, mal.en));
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   if (!Number.isInteger(v) || v < 0 || v > 100) return no(E2("Un valor de 0 a 100.", "A value from 0 to 100."));
   const r = await tx(async (c) => {
@@ -115,7 +118,7 @@ export async function gamTope(v: number, motivo: string): Promise<ResAdm> {
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   // 5i · Valor de Configuración: lo escribe cambiarConfig (límites del catálogo y auditoría antes → después).
   const r = await cambiarConfig(s.id, "pts_tope_dia", Number(v), m);
-  if (!r.ok) return no(r.msg);
+  if (!r.ok) return no(r.en ? E2(r.msg, r.en) : r.msg);
   listo();
   return { ok: true, mensaje: E2("Listo. El tope nuevo cuenta desde ahora.", "Done. The new cap counts from now on.") };
 }
@@ -149,10 +152,13 @@ export async function gamCerrarMes(ciudad: string, mes: string, motivo: string):
 }
 
 /* Usuarios 360° › Comunidad › Puntos · ajustar ± con motivo y tope por rol. La persona ve el ajuste y el motivo. */
+/* Seguridad · S-65 */
+const YA_AJUSTE = (E2: (a: string, b: string) => string) => E2("Ese ajuste ya quedó hecho hace un momento. Si de verdad es otro, escribe un motivo distinto.", "That adjustment was already made a moment ago. If it really is another one, write a different reason.");
 export async function usrAjustarPuntos(uid: string, signo: string | null, cantidad: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff(); if (!s || !s.puede("usr", "editar")) return no(E2("Tu rol no ajusta puntos.", "Your role does not adjust points."));
-  const m = motivoOk(motivo), n = Number(String(cantidad ?? "").replace(/[^\d]/g, "")), tope = topeAjuste(s.role);
+  const m = motivoOk(motivo), n = enteroDe(cantidad, 0), tope = topeAjuste(s.role), mal = primerMal([cantidad, leerEntero]);
+  if (mal) return no(E2(mal.es, mal.en));
   if (!UUID.test(String(uid))) return no(E2("Esa persona no existe.", "That person does not exist."));
   if (signo !== "c" && signo !== "d") return no(E2("Elige sumar o restar.", "Pick add or subtract."));
   if (!Number.isInteger(n) || n < 1) return no(E2("Escribe la cantidad.", "Write the amount."));
@@ -165,10 +171,12 @@ export async function usrAjustarPuntos(uid: string, signo: string | null, cantid
     const u = (await c.query<{ ciudad: string | null; antes: number }>(`select u.home_city_id as ciudad, coalesce(cp.points_total, 0) as antes from users u left join community_profiles cp on cp.user_id = u.id where u.id = $1`, [uid])).rows[0];
     if (!u) return E2("Esa persona no existe.", "That person does not exist.");
     if (!enSusCiudades(s, u.ciudad)) return E2("Esa persona no es de tus ciudades.", "That person is not in your cities.");
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('pts:' || $1::uuid::text, 0))`, [uid]);
+    if ((await c.query(`select 1 from points_entries e join users u on u.id = e.user_id where e.user_id = $1::uuid and e.delta = $2 and e.by_staff is not null and e.reason = left($3, 500) and e.created_at > now() - interval '10 minutes' limit 1`, [uid, d, m])).rowCount) return YA_AJUSTE(E2);
     await c.query(`select pts_ajustar($1::uuid, $2, $3::uuid, $4)`, [uid, d, s.id, m]);
     await auditar(c, { actor: s.id, action: "gam.puntos.ajustar", targetKind: "user", targetId: uid, city: u.ciudad, before: { puntos: u.antes }, after: { puntos: u.antes + d }, reason: m });
     return null;
-  }).catch((e: Error) => (/negativo/.test(String(e?.message)) ? E2("El ajuste deja los puntos en negativo.", "The adjustment leaves the points negative.") : /propios puntos/.test(String(e?.message)) ? PROPIOS : E2("No se pudo ajustar.", "It could not be adjusted.")));
+  }).catch((e: Error) => (/negativo/.test(String(e?.message)) ? E2("El ajuste deja los puntos en negativo.", "The adjustment leaves the points negative.") : /ciudad/.test(String(e?.message)) ? E2("La persona no tiene ciudad.", "The person has no city.") : /propios puntos/.test(String(e?.message)) ? PROPIOS : E2("No se pudo ajustar.", "It could not be adjusted.")));
   if (r) return no(r);
   await avisar(uid, "gam_ajuste", { delta: d > 0 ? `+${d}` : `−${-d}`, motivo: m.slice(0, 160) }, { href: "/comunidad/rango", ref: ["gam_ajuste", `${uid}:${Date.now()}`], sinSms: true });
   await recalcularRango(uid).catch(() => undefined);
@@ -206,7 +214,8 @@ export async function usrPisoRango(uid: string, nivel: string | null, motivo: st
 export async function gamMonedaRegla(key: string, valor: string, on: boolean, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien(); if (!s) return no(E2("Tu rol no edita monedas.", "Your role does not edit coins."));
-  const m = motivoOk(motivo), v = Number(String(valor ?? "").replace(/[^\d]/g, ""));
+  const m = motivoOk(motivo), v = enteroDe(valor, 0), mal = primerMal([valor, leerEntero]);
+  if (mal) return no(E2(mal.es, mal.en));
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   if (!Number.isInteger(v) || v < 0 || v > 1000) return no(E2("Un valor de 0 a 1,000.", "A value from 0 to 1,000."));
   const r = await tx(async (c) => {
@@ -228,7 +237,8 @@ const topeMonedas = (rol: string) => (rol === "admin" ? 1000 : 500);
 export async function usrAjustarMonedas(uid: string, signo: string | null, cantidad: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff(); if (!s || !s.puede("usr", "editar")) return no(E2("Tu rol no ajusta monedas.", "Your role does not adjust coins."));
-  const m = motivoOk(motivo), n = Number(String(cantidad ?? "").replace(/[^\d]/g, "")), tope = topeMonedas(s.role);
+  const m = motivoOk(motivo), n = enteroDe(cantidad, 0), tope = topeMonedas(s.role), mal = primerMal([cantidad, leerEntero]);
+  if (mal) return no(E2(mal.es, mal.en));
   if (!UUID.test(String(uid))) return no(E2("Esa persona no existe.", "That person does not exist."));
   if (signo !== "c" && signo !== "d") return no(E2("Elige sumar o restar.", "Pick add or subtract."));
   if (!Number.isInteger(n) || n < 1) return no(E2("Escribe la cantidad.", "Write the amount."));
@@ -241,6 +251,8 @@ export async function usrAjustarMonedas(uid: string, signo: string | null, canti
     const u = (await c.query<{ ciudad: string | null; antes: number }>(`select u.home_city_id as ciudad, coalesce(cp.coins, 0) as antes from users u left join community_profiles cp on cp.user_id = u.id where u.id = $1`, [uid])).rows[0];
     if (!u) return E2("Esa persona no existe.", "That person does not exist.");
     if (!enSusCiudades(s, u.ciudad)) return E2("Esa persona no es de tus ciudades.", "That person is not in your cities.");
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('mon:' || $1::uuid::text, 0))`, [uid]);
+    if ((await c.query(`select 1 from coin_entries where user_id = $1::uuid and delta = $2 and by_staff is not null and reason = left($3, 500) and created_at > now() - interval '10 minutes' limit 1`, [uid, d, m])).rowCount) return YA_AJUSTE(E2);
     await c.query(`select mon_ajustar($1::uuid, $2, $3::uuid, $4)`, [uid, d, s.id, m]);
     await auditar(c, { actor: s.id, action: "gam.monedas.ajustar", targetKind: "user", targetId: uid, city: u.ciudad, before: { monedas: u.antes }, after: { monedas: u.antes + d }, reason: m });
     return null;
@@ -259,7 +271,7 @@ async function cupon(c: { query: (q: string, v: unknown[]) => Promise<{ rows: Cu
     from coupons c join businesses b on b.id = c.business_id where c.id = $1::bigint for update of c`, [id])).rows[0] ?? null;
 }
 const EST: Record<string, string> = { pending: "por aprobar", live: "en la Comunidad", paused: "pausado", ended: "terminado" };
-const costoOk = (x: unknown) => { const v = Number(String(x ?? "").replace(/[^\d]/g, "")); return Number.isInteger(v) && v >= COSTO_MIN && v <= COSTO_MAX ? v : null; };
+const costoOk = (x: unknown) => { const v = enteroDe(x); return v >= COSTO_MIN && v <= COSTO_MAX ? v : null; };
 
 /* Aprobar con su costo: sale en la Comunidad y el negocio recibe el aviso con el costo. */
 export async function gamCuponAprobar(id: string, costo: string, motivo: string): Promise<ResAdm> {

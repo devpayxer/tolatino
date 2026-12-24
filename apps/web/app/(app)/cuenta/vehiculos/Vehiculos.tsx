@@ -12,6 +12,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
 import { FormVehiculo, HojaVeh, SZ, campoDelError, datosDe, formDe, formListo, formVacio, vehName, type FormVeh } from "../../n/[id]/Oficios";
 import { vehElegir, vehGuardar, vehMillaje, vehQuitar } from "./acciones";
+import { enteroDe, leerEntero, malEscrito, tecleo } from "@/lib/dinero-comun";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Button } = UI as unknown as Record<"Button", ComponentType<any>>;
@@ -40,13 +41,13 @@ export function Vehiculos({ es, yo, vehs, retiros }: { es: boolean; yo: Yo; vehs
     });
   };
   const guardarMi = () => {
-    if (hoja?.k !== "mi" || !mi || ocupado) return;
+    if (hoja?.k !== "mi" || !leerEntero(mi).ok || ocupado) return;
     start(async () => {
-      const r = await vehMillaje(hoja.v.id, Number(mi)).catch(() => null);
+      const r = await vehMillaje(hoja.v.id, enteroDe(mi)).catch(() => null);
       if (r?.ok) { cerrar(); ui.toast(E2("Millaje al día.", "Mileage updated.")); refrescar(router); } else setErr(E2("Revisa el millaje.", "Check the mileage."));
     });
   };
-  const usar = (v: Vehiculo) => start(async () => { const r = await vehElegir(v.id).catch(() => null); if (r?.ok) { ui.toast(E2("Ahora es tu vehículo principal.", "Now your main vehicle.")); refrescar(router); } });
+  const usar = (v: Vehiculo) => start(async () => { const r = await vehElegir(v.id).catch(() => null); if (r?.ok) { ui.toast(E2("Ahora es tu vehículo principal.", "Now your main vehicle.")); refrescar(router); } else ui.toast(r ? E2("No se pudo. Recarga la página.", "Could not do it. Reload the page.") : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); });
   const quitar = (v: Vehiculo) => ui.setHoja({ title: E2(`¿Quitar el ${vehName(v, true)}?`, `Remove the ${vehName(v, false)}?`),
     sub: E2("Deja de salir al reservar y se apagan sus recordatorios. Las citas que ya tuviste no cambian.", "It no longer shows when you book and its reminders turn off. Your past visits do not change."), yes: E2("Quitar", "Remove"), peligro: true,
     onYes: () => start(async () => { const r = await vehQuitar(v.id).catch(() => null); if (r?.ok) { ui.toast(E2("Vehículo quitado.", "Vehicle removed.")); refrescar(router); } else ui.toast(E2("No se pudo quitar. Recarga la página.", "Could not remove it. Reload the page.")); }) });
@@ -71,11 +72,11 @@ export function Vehiculos({ es, yo, vehs, retiros }: { es: boolean; yo: Yo; vehs
       <FormVehiculo es={es} f={f} setF={setF} vin errC={errC} />
     </HojaVeh>}
     {hoja?.k === "mi" && <HojaVeh etiqueta="Mis vehículos · millaje" titulo={E2("Millaje de hoy", "Today's mileage")} sub={vehName(hoja.v, es)} cerrar={cerrar} cerrarL={E2("Cerrar", "Close")}
-      pie={<div className="flex"><Button block disabled={!mi || ocupado} onClick={guardarMi}>{ocupado ? E2("Guardando…", "Saving…") : E2("Guardar millaje", "Save mileage")}</Button></div>}>
+      pie={<div className="flex"><Button block disabled={!leerEntero(mi).ok || ocupado} onClick={guardarMi}>{ocupado ? E2("Guardando…", "Saving…") : E2("Guardar millaje", "Save mileage")}</Button></div>}>
       {err && <div role="alert" className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
       <div><label htmlFor="veh-mi" className="font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60">{E2("MILLAS EN EL TABLERO", "MILES ON THE DASH")}</label>
-        <input id="veh-mi" autoFocus inputMode="numeric" value={mi} onChange={(e) => { setMi(e.target.value.replace(/\D/g, "").slice(0, 7)); setErr(""); }} placeholder={hoja.v.mileage != null ? String(hoja.v.mileage) : E2("Ej.: 84200", "E.g. 84200")}
-          className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" /></div>
+        <input id="veh-mi" autoFocus inputMode="numeric" value={mi} onChange={(e) => { setMi(tecleo(e.target.value)); setErr(""); }} placeholder={hoja.v.mileage != null ? String(hoja.v.mileage) : E2("Ej.: 84200", "E.g. 84200")}
+          className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />{malEscrito(E2, mi, leerEntero) ? <div role="alert" className="mt-1.5 text-[12px] font-semibold text-danger">{malEscrito(E2, mi, leerEntero)}</div> : null}</div>
       <div className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Con el millaje al día, tus recordatorios llegan a tiempo (lo que llegue primero: la fecha o las millas).", "With your mileage up to date, reminders arrive on time (whichever comes first: the date or the miles).")}</div>
     </HojaVeh>}
   </>);

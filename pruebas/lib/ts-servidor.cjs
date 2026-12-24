@@ -15,7 +15,7 @@ const DOBLE_LLAVES = { llaveYa: delEntorno, llave: async (n) => delEntorno(n), m
 const DOBLE_DRIVE = { reglaDriveDe: async () => null, congelarDrive: async () => { throw new Error('drive-dinero sin stub: pásala en stubs para pedir con DoorDash'); },
   // 0432 · cobros llama a estas dos al devolver tras un reverso de Drive: sin reverso no hay parte que anotar ni que mandar.
   anotarParteDevolucion: async () => { throw new Error('drive-dinero sin stub: pásala en stubs para devolver tras un recobro de DoorDash'); }, mandarPartesDevolucion: async () => undefined };
-const DOBLE_TARJETA = { tarjetaParaCobrar: async () => ({ ok: true }), noEstaGuardada: (c) => c === 'tarjeta_quitada' || c === 'tarjeta_ajena' };
+const DOBLE_TARJETA = { tarjetaParaCobrar: async () => ({ ok: true }), fijarTarjeta: async () => ({ ok: true }), TARJETA_QUITADA: { es: 'Esa tarjeta ya no está guardada: elige otra.', en: 'That card is no longer saved: choose another.' }, noEstaGuardada: (c) => c === 'tarjeta_quitada' || c === 'tarjeta_ajena' };
 const DOBLE_BORDE = { encolarBorde: async () => [], purgarBordeYa() {}, rutasDelBorde: () => [] };
 // 27 nov · La medida de las consultas que ejecuta la suite (pruebas/lib/consultas-medir.cjs) solo anotaba las del SERVIDOR: lib/db.ts anota si
 // TOLATINO_ENTORNO=pruebas y PRUEBAS_ANOTAR_SQL (lo lee al cargarse), y las pruebas de Node (din9t…, que cargan la db.ts real) no llevan
@@ -46,6 +46,8 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)origen-pruebas$/.test(m)) return cargar('apps/web/lib/origen-pruebas.ts');
     // 25 nov · LA regla del dinero que ve el cliente (lib/dinero-comun.ts: «$45», «$52.50») no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)dinero-comun$/.test(m)) return cargar('apps/web/lib/dinero-comun.ts');
+    // 23 dic (ADM-32) · LA comprobación de una fecha escrita a mano (lib/fecha-real.ts) no tiene importaciones: se carga la real, sin stub.
+    if (/(^|\/)fecha-real$/.test(m)) return cargar('apps/web/lib/fecha-real.ts');
     // 29 nov · Las llaves hacia la base sin perder el índice (lib/llave-sql.ts: uuidONulo, enteroONulo) no tienen importaciones: se carga la real.
     if (/(^|\/)llave-sql$/.test(m)) return cargar('apps/web/lib/llave-sql.ts');
     // 30 nov (0258) · «Su propia persona» (lib/su-persona.ts: solo llave-sql) y la fábrica de los textos ES/EN (lib/dos-idiomas.ts: sin importaciones):

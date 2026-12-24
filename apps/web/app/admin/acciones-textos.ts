@@ -14,6 +14,7 @@ import { idioma } from "@/lib/idioma";
 import { marcarRevisada, publicarLegal, retirarLegal } from "@/lib/legal";
 import type { ResAdm } from "./acciones-colas";
 import { cookieSegura } from "@/lib/cookie-segura";
+import { NO_EXISTE } from "@/lib/fecha-real";
 
 const bi = async (es: string, en: string) => ((await idioma()) === "en" ? en : es);
 const no = async (es: string, en: string): Promise<ResAdm> => ({ ok: false, mensaje: await bi(es, en) });
@@ -58,7 +59,7 @@ export async function legalRevisada(id: string, despacho: string, fecha: string,
   const s = await staff();
   if (!s || !s.puede("cms", "editar")) return no("Tu rol no marca la revisión de una página legal.", "Your role cannot mark a legal page as reviewed.");
   const r = await marcarRevisada(s, String(id ?? ""), String(despacho ?? ""), String(fecha ?? ""), String(motivo ?? ""));
-  return r.ok ? si("Marcada como revisada por el abogado. Quedó en el historial.", "Marked as reviewed by the lawyer. It is in the history.") : { ok: false, mensaje: r.msg };
+  return r.ok ? si("Marcada como revisada por el abogado. Quedó en el historial.", "Marked as reviewed by the lawyer. It is in the history.") : r.msg === NO_EXISTE.es ? no(NO_EXISTE.es, NO_EXISTE.en) : { ok: false, mensaje: r.msg };
 }
 export async function legalPublicar(id: string, motivo: string, forzar: boolean): Promise<ResAdm> {
   const s = await staff();

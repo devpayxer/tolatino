@@ -59,7 +59,7 @@ export type Bloque =
    «Ver traducción» de lib/traducir, como en la Comunidad). */
 export type MsgChat = { yo: boolean; t: string; time: string; suave?: boolean; ia?: boolean; foto?: string | null; fotoL?: string; fotoAlt?: string; tr?: ReactNode };
 export type Tarjeta = { label?: string; k?: string; t?: string; s?: string; rows?: { t: string; s?: string; v?: string; on?: Fn }[]; cta?: string; onCta?: Fn };
-export type Hoja = { title: string; sub?: string; yes: string; onYes: Fn; peligro?: boolean } | null;
+export type Hoja = { title: string; sub?: string; yes: string; onYes: Fn; peligro?: boolean; cuerpo?: Bloque[]; sinNo?: boolean } | null;
 
 const TONE = { info: ["rgba(75,55,245,.07)", "var(--tl-action-ink)"], ok: ["rgba(0,229,196,.12)", "var(--tl-open-text)"], warn: ["rgba(255,176,32,.14)", "var(--tl-pro-ink)"], danger: ["rgba(192,57,43,.08)", "var(--tl-danger)"] } as const;
 const NAV: ([string, string] | [string, string, string, string, string])[] = [
@@ -188,9 +188,10 @@ function HojaConfirmar({ h, M, es, cerrar }: { h: NonNullable<Hoja>; M: boolean;
           <div style={{ flex: 1, minWidth: 0 }}><div style={{ font: "800 20px/1.2 Sora,sans-serif", letterSpacing: "-.03em", textWrap: "pretty" }}>{h.title}</div>{h.sub && <div style={{ marginTop: 6, font: "500 13px/1.5 Manrope,sans-serif", color: "rgba(11,14,18,.62)", textWrap: "pretty" }}>{h.sub}</div>}</div>
           <span role="button" aria-label={es ? "Cerrar" : "Close"} onClick={cerrar} {...tec(cerrar)} style={{ width: 32, height: 32, borderRadius: 10, background: "var(--tl-paper)", display: "grid", placeItems: "center", cursor: "pointer", flex: "none" }}><Icon name="close" size={15} /></span>
         </div>
+        {h.cuerpo && <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 10 }}>{h.cuerpo.map((b, i) => <Pieza key={i} b={b} M={M} />)}</div>}
         <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 8 }}>
           <div style={{ display: "flex" }}><Button variant="primary" block onClick={() => { cerrar(); h.onYes(); }}>{h.yes}</Button></div>
-          <div style={{ display: "flex" }}><Button variant="secondary" block onClick={cerrar}>{es ? "Cancelar" : "Cancel"}</Button></div>
+          {!h.sinNo && <div style={{ display: "flex" }}><Button variant="secondary" block onClick={cerrar}>{es ? "Cancelar" : "Cancel"}</Button></div>}
         </div>
       </div>
     </div>

@@ -1,0 +1,52 @@
+// Prueba al revés de reintentoNoRepite (Seguridad · S-65): un defecto por regla; el guardián tiene que fallar con SU mensaje; se restaura y al final todo queda limpio. Solo textos.
+const ENT = require('../lib/entorno.cjs');
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const R = ENT.RAIZ, G = 'reintentoNoRepite', L = 'apps/web/lib/', A = 'apps/web/app/', N = A + '(app)/n/[id]/';
+// [archivo, texto (una vez), defecto, mensaje que tiene que salir]
+const casos = [
+  [L + 'layaway.ts', 'if (s?.seq !== cuota) { const p', 'if (!s) { const p', 'la cuota que se cobra no es la que'],
+  [L + 'layaway.ts', 'if (s?.seq !== cuota) return NO_CUOTA;', 'if (!s) return NO_CUOTA;', '«Pagó en la tienda» anota otra cuota'],
+  [A + '(app)/apartado/[num]/ApartadoEstado.tsx', 'pagarPlan(x.numero, tarjeta.pm, cuota)', 'pagarPlan(x.numero, tarjeta.pm, 1)', 'la pantalla no manda lo que estaba viendo'],
+  [L + 'cobros.ts', 'h.hecho !== x.visto.devuelto', 'false', 'la devolución no compara lo que veía la pantalla con el cobro'],
+  [L + 'cobros.ts', ', ...(x.visto && !partes ? { visto: x.visto } : {}), conservar', ', conservar', 'la devolución por partes no pasa'],
+  [A + 'admin/acciones-tx.ts', ', visto: { devuelto: visto } }', ' }', 'Transacciones devuelve sin lo que veía'],
+  [A + 'panel/acciones-pedidos.ts', ', visto: { devuelto: visto, kinds: ["full"] } }', ' }', 'el panel devuelve sin lo que veía'],
+  [L + 'repartidor-dinero.ts', 'if (visto !== undefined && visto !== Number(t.resto))', 'if (false)', 'la devolución de un tramo no compara'],
+  [L + 'repartidor-dinero.ts', "await c.query(`select pg_advisory_xact_lock(hashtext('asiento-equipo:' || $1::text))`, [x.repartidor]);", 'await c.query(`select 1`);', 'un ajuste o un reclamo se anota sin mirar'],
+  [A + 'admin/acciones-reparto.ts', 'String(llave ?? ""), visto);', 'String(llave ?? ""));', 'la acción de devolver un tramo no pasa'],
+  [A + 'admin/acciones-reparto.ts', 'visto, clase: "adjustment"', 'clase: "adjustment"', 'la acción del ajuste no pasa'],
+  [A + 'admin/acciones-reparto.ts', 'visto, clase: "clawback"', 'clase: "clawback"', 'la acción del reclamo no pasa'],
+  [N + 'pagar/Pagar.tsx', 'leerIntento("comida", biz, contenido)', 'null', 'comida no guarda su intento'],
+  [N + 'mercado/PedidoMercado.tsx', 'leerIntento("mercado", o.negocio.id, contenido)', 'null', 'mercado no guarda su intento'],
+  [N + 'apartar/Apartar.tsx', 'leerIntento("apartado", o.negocio.id, contenido)?.clave', 'null', 'apartar no guarda su intento'],
+  [L + 'intento-guardado.ts', 'x.contenido !== JSON.stringify(contenido)', 'false', 'el intento guardado no está atado'],
+  [L + 'rentas.ts', 'if (fin !== undefined && fin < x.due) return { ok: true, ya: true };', '', '«un día más» no mira la fecha'],
+  [A + '(app)/renta/[num]/acciones.ts', 'typeof fin === "string" ? fin : undefined', 'undefined', 'no exige la fecha que se veía'],
+  [L + 'reservas.ts', 'if (ya) return { ok: true, numero: ya.n, ya: true };', '', 'la misma mesa enviada otra vez'],
+  [L + 'viajes.ts', '[userId, f.clave]); // Seguridad', '[userId, userId]); // Seguridad', 'mira la clave sin esperar a otro envío'],
+  [L + 'uno-por-uno.ts', '[que, userId]', '[que, que]', 'el candado de lo que no lleva clave'],
+  [L + 'envios.ts', 't?.st === "accepted"', 't?.st === "nada"', 'aceptar otra vez el mismo precio'],
+  [L + 'reparto-admin-vivo.ts', '    if (!devolver) {', '    if (!devolver) return null; if (!s) {', 'cancelar un envío otra vez'],
+  [L + 'mandao-cliente.ts', '(x.opEstado === "cancelled" ? await yaCancelado(x.op, userId) : null) ?? ', '', 'cancelar un Mandao otra vez'],
+  [L + 'boletos-despues.ts', 'return { ya: true as const };', 'return;', 'transferir otra vez al mismo teléfono'],
+  [L + 'boletos-despues.ts', 'if (igual) return { ya: igual.num };', '', 'una cortesía igual nace'],
+  [L + 'suscripcion.ts', "kind = 'trial_extended' and note", "kind = 'otra' and note", 'una extensión igual de la prueba'],
+  [A + 'admin/acciones-gam.ts', 'select 1 from points_entries', 'select 1 from coin_entries', 'un ajuste de puntos igual'],
+  [A + 'admin/acciones-gam.ts', 'select 1 from coin_entries', 'select 1 from points_entries', 'un ajuste de monedas igual'],
+  [L + 'comunidad.ts', 'await unoPorUno(c, "publicar", userId);', '', 'una publicación igual nace'],
+  [L + 'comunidad-hilo.ts', 'await unoPorUno(c, "comentar", userId);', '', 'un comentario igual nace'],
+  [L + 'evt.ts', 'await unoPorUno(c, "evento", a.userId);', '', 'un evento nuevo igual nace'],
+];
+let bien = 0;
+for (const [f, a, b, msg] of casos) {
+  const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8'), n = orig.split(a).length - 1;
+  if (n !== 1) { console.log(`  ✗ el lugar a cambiar aparece ${n} veces en ${f}: ${a.slice(0, 60)}`); continue; }
+  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  let l = [];
+  try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); } catch (e) { l = String(e.stderr).split('\n').filter((x) => x.includes(`[${G}]`)); } finally { fs.writeFileSync(ruta, orig); }
+  const suya = l.some((x) => x.includes(msg)); if (suya) bien++;
+  console.log(`  ${suya ? '✓' : '✗'} ${msg}${suya ? '' : ` → ${l[0] ? 'otro mensaje: ' + l[0].trim().slice(0, 200) : 'el guardián no falló'}`}`);
+}
+const limpio = require('../lib/alreves-fin.cjs')(R);
+console.log(`${bien}/${casos.length} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+process.exit(bien === casos.length && limpio ? 0 : 1);

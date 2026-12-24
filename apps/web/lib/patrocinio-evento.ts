@@ -3,12 +3,12 @@ import type { PoolClient } from "pg";
 import { valores } from "./config";
 import { db, tx } from "./db";
 import { pasarela } from "./pagos/pasarela";
-import { CLAVE, DEVOLUCION, RENOV_ADMIN_SQL, RENOV_BANCO_COMPRA, RENOV_BANCO_SQL, RENOV_CAMINO_COMPRA, RENOV_PANEL_SQL, anotarPago, capturarCobro, cerrarRenovEnEspera, cobrar, devolucionEstado, devolverPatrocinio, devolverPendientes, devolverYDecir, errorDePuestos, esperaRenovacion, EVT_NO_APLICA, fechasPeriodo, money, noCabe, renovRechazada, YA_TIENE, renovEnCaminoSql, renovEnEsperaDice, renovSueltasEnEspera, soltarRetenido, tarjetaDe, terminarRenovacionSuelta, type Bi, type Cobro, type PatAdm, type Recibo, type RenovPanel, type ResPat } from "./patrocinio";
+import { CLAVE, DEVOLUCION, RENOV_ADMIN_SQL, RENOV_BANCO_COMPRA, RENOV_BANCO_SQL, RENOV_CAMINO_COMPRA, RENOV_PANEL_SQL, RENOV_PASADA, anotarPago, capturarCobro, cerrarRenovEnEspera, cobrar, devolucionEstado, devolverPatrocinio, devolverPendientes, devolverYDecir, errorDePuestos, esperaRenovacion, EVT_NO_APLICA, fechasPeriodo, money, noCabe, renovRechazada, YA_TIENE, renovEnCaminoSql, renovEnEsperaDice, renovSueltasEnEspera, soltarRetenido, tarjetaDe, terminarRenovacionSuelta, type Bi, type Cobro, type PatAdm, type Recibo, type RenovPanel, type ResPat } from "./patrocinio";
 import type { TarjetaEvt } from "./evt-publico";
 import { esSuNegocio } from "./su-persona";
 import { llave } from "./llaves-proveedores";
 import { puedeEmpezarNuevo, textoParte } from "./partes-vivas";
-import { tarjetaParaCobrar } from "./tarjeta-viva";
+import { fijarTarjeta, tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* C-003 · Patrocinados de la página de Eventos (canvas tolatino-master+, entrega/cambios.md C-003; migración 0174). Usa la misma caja que el
    patrocinio de un negocio (lib/patrocinio.ts: cobrar, el libro, la tarjeta, errorDePuestos, fechasPeriodo):
@@ -177,6 +177,9 @@ export async function comprarPatrocinioEvento(negocio: string, evento: string, q
       if (ren) return ren.banco ? no(RENOV_BANCO_COMPRA.es, RENOV_BANCO_COMPRA.en) : no(RENOV_CAMINO_COMPRA.es, RENOV_CAMINO_COMPRA.en);
       const vivos = (await c.query<{ n: number }>(`select patrocinio_evt_a_la_vez($1, $2::timestamptz, $3::timestamptz, null) as n`, [e.ciudad, f.a, f.b])).rows[0]!.n;
       if (vivos >= P.puestos) return { ok: false, sinPuestos: true, msg: { es: "Ya no quedan puestos en esas fechas. No se cobró nada.", en: "There are no slots left on those dates. Nothing was charged." } };
+      // POR-2 · La tarjeta queda tomada hasta guardar el patrocinio (el último candado).
+      const fj = await fijarTarjeta(c, quien, card.pm);
+      if (!fj.ok) return { ok: false, msg: fj.mensaje };
       const cobro: Cobro = { kind: "evento", negocio, ciudad: e.ciudad, payer: quien, pm: card.pm, centavos, idem, razon: renovarDe ? "renovacion" : "compra", meta: { business_id: negocio, event_id: evento, duration: x.dur }, enSesion: true };
       const p = await cobrar(cobro);
       // 3-D Secure: la hoja del banco (verificar) y la pantalla vuelve a mandar lo mismo con la misma clave; no se guardó nada.
@@ -483,6 +486,8 @@ async function vencerUnoEvt(id: string): Promise<VencidoE | null> {
     else if (f && !mandada && (await c.query<{ n: number }>(`select patrocinio_evt_a_la_vez($1, $2::timestamptz, $3::timestamptz, $4::bigint) as n`, [s.city_id, f.a, f.b, id])).rows[0]!.n >= P.puestos) motivo = { es: "no quedaba puesto", en: "there was no slot left" };
     const tarjeta = motivo ? null : mandada ? { pm: camino!.pm } : s.card_pm ? await tarjetaDe(s.payer_user_id, s.card_pm) : null;
     if (!motivo && !tarjeta) motivo = { es: "la tarjeta ya no está guardada", en: "the card is no longer saved" };
+    // 23 dic (dinero) · Un período que ya pasó entero no se cobra (lib/patrocinio.ts › vencerUno, RENOV_PASADA).
+    if (f && !mandada && Date.parse(f.b) <= Date.now()) motivo = RENOV_PASADA;
     if (motivo && camino && !mandada) await CF.soltarSinMandar(camino.id, motivo.en.replace(/\W+/g, "_").slice(0, 60));
     if (!motivo && f && tarjeta) {
       const centavos = s.duration === "week" ? P.week : P.month, idem = `pat-evento-renov-${id}`;

@@ -5,6 +5,7 @@ import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { detectarIdioma } from "./traductor";
 import { quedanEnHoy } from "./hoy";
 import { CONTROL_OK, NOVEDAD_CONTROL_OK } from "./visible-publico";
+import { centavosDe, enteroDe, pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
 
 /* Novedades (prototipo novVals / panel sub 'nov' / det 'nov:'; modelo «BusinessPost»). Solo Pro. En vivo, programada y
    terminada se derivan de las fechas; «oculta» = la ocultó To'Latino. La oferta se cobra de verdad: el menú y el pedido
@@ -257,7 +258,7 @@ export type NovIn = {
   /* 9n-21 · Cupón para seguidores: código (4 a 12 letras o números), descuento y compra mínima en dólares, cuántos usos en total. */
   cupon?: { code?: string; off?: number; min?: number; uses?: number } | null;
 };
-export async function guardarNovedad(negocio: string, p: NovIn, actorId: string, alGuardar?: AlGuardar<{ ok: true; id: string }>): Promise<{ ok: true; id: string } | { ok: false; msg: Bi }> {
+export async function guardarNovedad(negocio: string, p: NovIn, actorId: string, alGuardar?: AlGuardar<{ ok: true; id: string }>, confirmado?: unknown): Promise<{ ok: true; id: string } | { ok: false; msg: Bi; confirma?: CambioPrecio[] }> {
   const kind = TIPOS.includes(p.kind as Tipo) ? (p.kind as Tipo) : null;
   if (!kind) return { ok: false, msg: { es: "Elige qué publicas.", en: "Pick what you post." } };
   const title = String(p.title ?? "").trim().slice(0, 60), body = String(p.body ?? "").trim().slice(0, 280);
@@ -279,7 +280,7 @@ export async function guardarNovedad(negocio: string, p: NovIn, actorId: string,
   // hasta $200) y los usos (1 a 500); vence siempre (nunca «sin fecha»).
   let cupon: { code: string; off: number; min: number; uses: number } | null = null;
   if (kind === "cupon") {
-    const c0 = p.cupon ?? {}, code = String(c0.code ?? "").trim().toUpperCase(), off = Math.round(Number(c0.off) * 100), min = Math.round(Number(c0.min) * 100), uses = Math.floor(Number(c0.uses));
+    const c0 = p.cupon ?? {}, code = String(c0.code ?? "").trim().toUpperCase(), off = centavosDe(c0.off), min = centavosDe(c0.min), uses = enteroDe(c0.uses);
     if (!/^[A-Z0-9]{4,12}$/.test(code)) return { ok: false, msg: { es: "El código va de 4 a 12 letras o números, sin espacios.", en: "The code is 4 to 12 letters or numbers, no spaces." } };
     if (!(off >= 100 && off <= 5000)) return { ok: false, msg: { es: "El descuento va de $1 a $50.", en: "The discount is $1 to $50." } };
     if (!(min >= off + 100 && min <= 20000)) return { ok: false, msg: { es: "La compra mínima tiene que ser al menos $1 más que el descuento (hasta $200).", en: "The minimum purchase must be at least $1 more than the discount (up to $200)." } };
@@ -323,7 +324,7 @@ export async function guardarNovedad(negocio: string, p: NovIn, actorId: string,
     let was: number | null = null, now: number | null = null;
     if (kind === "oferta") {
       // El precio normal es siempre el del menú (nada de «antes» inventados); la oferta tiene que ser menor.
-      now = Math.round(Number(p.now) * 100); was = item!.cents;
+      now = centavosDe(p.now); was = item!.cents;
       if (!(now > 0) || !(was > 0)) return { ok: false as const, msg: { es: "Pon el precio normal y el de la oferta.", en: "Set the regular and the deal price." } };
       if (now >= was) return { ok: false as const, msg: { es: "El precio de la oferta tiene que ser menor que el normal.", en: "The deal price must be lower than the regular one." } };
     }
@@ -355,11 +356,14 @@ export async function guardarNovedad(negocio: string, p: NovIn, actorId: string,
       rep ? rep.dias : null, rep ? rep.m : null, rep ? rep.dur : null, hastaV, cupon?.code ?? null, cupon?.off ?? null, cupon?.min ?? null, cupon?.uses ?? null];
     // 9n-21 · Un cupón que ya se usó no cambia su código, su descuento ni su mínimo (lo que se cobró tiene que poder explicarse): se crea otro.
     if (p.id && /^\d{1,18}$/.test(String(p.id))) {
-      const ya = (await c.query<{ code: string | null; off: number | null; min: number | null; n: number }>(
-        `select bp.coupon_code as code, bp.coupon_off_cents as off, bp.coupon_min_cents as min, (select count(*)::int from follower_coupon_uses u where u.post_id = bp.id) as n
-           from business_posts bp where bp.id = $1::bigint and bp.business_id = $2`, [p.id, negocio])).rows[0];
+      const ya = (await c.query<{ code: string | null; off: number | null; min: number | null; now: number | null; n: number }>(
+        `select bp.coupon_code as code, bp.coupon_off_cents as off, bp.coupon_min_cents as min, bp.price_now_cents as now, (select count(*)::int from follower_coupon_uses u where u.post_id = bp.id) as n
+           from business_posts bp where bp.id = $1::bigint and bp.business_id = $2 for update of bp`, [p.id, negocio])).rows[0];
       if (ya && ya.n > 0 && (!cupon || ya.code !== cupon.code || ya.off !== cupon.off || ya.min !== cupon.min))
         return { ok: false as const, msg: { es: "Este cupón ya se usó: su código, descuento y mínimo no cambian. Termínalo y crea otro.", en: "This coupon was already used: its code, discount and minimum do not change. End it and create another." } };
+      const pide = pideConfirmar([...(cupon ? [{ campo: "off", nombre: { es: "Descuento", en: "Discount" }, antes: ya?.off, ahora: cupon.off }, { campo: "min", nombre: { es: "Compra mínima", en: "Minimum order" }, antes: ya?.min, ahora: cupon.min }] : []),
+        ...(now == null ? [] : [{ campo: "now", nombre: { es: "Precio de la oferta", en: "Deal price" }, antes: ya?.now, ahora: now }])], confirmado);
+      if (pide) return { ok: false as const, msg: pide.mensaje, confirma: pide.confirma };
     }
     let id: string;
     if (p.id) {

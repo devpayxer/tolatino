@@ -9,6 +9,7 @@ import { accesoPanel } from "@/lib/panel";
 import type { Res } from "./acciones";
 import type { ResNoEntregadoPanel } from "./acciones-pedidos";
 import type { DevCuenta, SoltadaVista } from "@/lib/devolucion-cancelar";
+import { leerDecimal, numeroDe, primerMal } from "@/lib/dinero-comun";
 
 const SIN: Res = { ok: false, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
 async function entrar(id: unknown) { if (!(await mismoOrigen())) return null; return typeof id === "string" ? accesoPanel(id, "ord") : null; }
@@ -41,7 +42,9 @@ export async function mercNoEntregado(id: string, numero: string, motivo: string
 }
 export async function mercPesar(id: string, numero: string, linea: string, lb: string, foto: string): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN;
-  return r2(await pesarLinea(a.negocio.id, String(numero ?? ""), String(linea ?? ""), Number(String(lb ?? "").replace(",", ".")), String(foto ?? ""), a.yo.id));
+  const mal = primerMal([lb, (t) => leerDecimal(t, { decimales: 3 })]);
+  if (mal) return { ok: false, mensaje: mal };
+  return r2(await pesarLinea(a.negocio.id, String(numero ?? ""), String(linea ?? ""), numeroDe(lb, (t) => leerDecimal(t, { decimales: 3 }), 0), String(foto ?? ""), a.yo.id));
 }
 export async function mercNoHay(id: string, numero: string, linea: string, sustituto: string | null): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN;

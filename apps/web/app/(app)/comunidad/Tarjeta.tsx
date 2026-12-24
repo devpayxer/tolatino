@@ -7,6 +7,7 @@ import * as UI from "@tolatino/ui";
 import { useState, type ComponentType } from "react";
 import { LINEA911 } from "@/lib/comunidad-filtro";
 import { hace, marcaAnfitrion, rango, type Pub } from "@/lib/comunidad-comun";
+import { motivoBi } from "@/lib/motivos-plantilla";
 import { useAhora } from "@/lib/ahora";
 import { Avatar, MONO } from "./Marco";
 import type { Tr } from "../Traducir";
@@ -52,7 +53,7 @@ export function Tarjeta({ p, es, full, tr, onOpen, onMenu, onVote, onPoll, onSav
       onSave={onSave} saveColor={p.guardada ? "var(--tl-action)" : undefined} saveFill={p.guardada ? "var(--tl-action)" : "none"} onShare={onShare}>
       {p.estado === "hidden" && (
         <div role="note" style={{ marginTop: 12, padding: "10px 12px", borderRadius: 12, background: "rgba(192,57,43,.06)", font: "600 12.5px/1.45 Manrope,sans-serif", color: "var(--tl-danger)" }}>
-          {E2("Ocultamos tu publicación; solo tú la ves.", "We hid your post; only you can see it.")}{p.motivo ? ` ${E2("Motivo", "Reason")}: ${p.motivo}` : ""}
+          {E2("Ocultamos tu publicación; solo tú la ves.", "We hid your post; only you can see it.")}{p.motivo ? ` ${E2("Motivo", "Reason")}: ${motivoBi(p.motivo)[es ? "es" : "en"]}` : ""}
           {p.mia && <a href={`/cuenta/moderacion?k=com_post&id=${p.id}`} style={{ marginLeft: 6, font: "800 12.5px Manrope,sans-serif", color: "var(--tl-action)", textDecoration: "none" }}>{E2("Apelar", "Appeal")}</a>}
         </div>
       )}

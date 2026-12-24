@@ -1,5 +1,6 @@
 import "server-only";
 import { db, tx } from "./db";
+import { pideConfirmar, type CambioPrecio } from "./dinero-comun";
 
 /* 9w-1 · Los términos del repartidor FIJO de un negocio (decisión AZ: al fijo le paga el negocio lo acordado; plan repartidor-envios-mandao.md §2.1;
    migración 0268, driver_terms). El negocio propone (turno, pago por entrega, cada cuánto); el repartidor los ve y acepta o rechaza; cambiar es proponer
@@ -41,8 +42,8 @@ export async function terminosDeRepartidor(negocio: string, driverId: string): P
 }
 
 /* El negocio propone términos a uno de SUS repartidores (invitado o activo). Una propuesta abierta a la vez: la nueva reemplaza a la anterior sin respuesta. */
-export async function proponerTerminos(negocio: string, actorId: string, driverId: string, d: { turno: string; pagoCents: number; periodo: Periodo }):
-  Promise<{ ok: true; id: string } | { ok: false; msg: Bi }> {
+export async function proponerTerminos(negocio: string, actorId: string, driverId: string, d: { turno: string; pagoCents: number; periodo: Periodo; confirmado?: CambioPrecio[] | null }):
+  Promise<{ ok: true; id: string } | { ok: false; msg: Bi; confirma?: CambioPrecio[] }> {
   const turno = String(d?.turno ?? "").replace(/\s+/g, " ").trim();
   if (turno.length < 2 || turno.length > 80) return no("Escribe el turno (de 2 a 80 letras).", "Write the shift (2 to 80 characters).");
   if (!Number.isInteger(d?.pagoCents) || d.pagoCents < 0 || d.pagoCents > 10000) return no("El pago por entrega va de $0 a $100.", "Pay per delivery goes from $0 to $100.");
@@ -51,6 +52,10 @@ export async function proponerTerminos(negocio: string, actorId: string, driverI
   return tx(async (c) => {
     const x = (await c.query<{ id: string }>(`select id::text from delivery_drivers where id = $1::bigint and business_id = $2 and kind = 'fixed' and status in ('invited', 'active') for update`, [driverId, negocio])).rows[0];
     if (!x) return no("Ese repartidor no es de tu negocio.", "That driver isn't on your team.");
+    // Frente a lo último que se propuso o acordó: diez veces o más se confirma (el panel manda `confirmado`, aunque sea null).
+    const era = d.confirmado === undefined ? null : (await c.query<{ p: number }>(`select pay_per_delivery_cents as p from driver_terms where driver_id = $1::bigint and rejected_at is null and ended_at is null order by id desc limit 1`, [x.id])).rows[0];
+    const pide = !era ? null : pideConfirmar([{ campo: "pago", nombre: { es: "Pago por entrega", en: "Pay per delivery" }, antes: era.p, ahora: d.pagoCents }], d.confirmado);
+    if (pide) return { ok: false as const, msg: pide.mensaje, confirma: pide.confirma };
     await c.query(`update driver_terms set ended_at = now(), ended_reason = 'reemplazada' where driver_id = $1::bigint and accepted_at is null and rejected_at is null and ended_at is null`, [x.id]);
     const id = (await c.query<{ id: string }>(
       `insert into driver_terms (driver_id, business_id, city_id, shift, pay_per_delivery_cents, pay_period, proposed_by) select d.id, d.business_id, d.city_id, $2, $3, $4, $5::uuid from delivery_drivers d where d.id = $1::bigint and d.kind = 'fixed' returning id::text`,

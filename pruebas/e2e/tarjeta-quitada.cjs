@@ -136,7 +136,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       const dir = (await v1(`insert into user_addresses (user_id, street, zip, city_id) values ($1, '100 W Broad St', '18201', 'hzl') returning id`, [yo])).id; await q(`insert into user_homes (user_id, address_id, tenure, is_default) values ($1, $2, 'dueno', true)`, [yo, dir]);
       const it = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status) values ($1, 'svc', '{"es":"Plan","en":"Plan"}', 14900, 'plan', '{"fr":"mes"}', true, 'live') returning id::text`, [b])).id;
       const fecha = (await PL.opcionesPlan(b, it)).dias[0].fechas[0], clave = id(), A = await tarjeta(yo), B = await tarjeta(yo), Z = await tarjeta(yo);
-      const empezar = (pm) => PL.empezarPlan(yo, { negocio: b, svc: it, fecha, pm, clave }, E);
+      const empezar = (pm) => PL.empezarPlan(yo, { negocio: b, svc: it, fecha, pm, clave, visto: { total: 14900 } }, E);
       await quitar(A); await seNiega('plan', A, () => empezar(A));
       const r = await intento(() => empezar(B)); ok(r.ok, 'plan: con otra tarjeta y la misma clave sí empieza', r);
       const plan = () => v1(`select s.id::text, s.status as st, s.charges_ok::int as ok, s.fail_count::int as fallos, s.payment_method as pm from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = $1`, [r.numero]);

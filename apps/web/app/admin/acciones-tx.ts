@@ -1,5 +1,6 @@
 "use server";
 /* ADM-TX · Exportar lo filtrado a CSV. Permiso tx:exportar, acotado a las ciudades de quien exporta; queda en la auditoría. */
+import { revalidatePath } from "next/cache";
 import { auditar, staff } from "@/lib/admin";
 import { filasExportTx, leerFiltrosTx } from "@/lib/admin-tx";
 import { csv } from "@/lib/csv";
@@ -27,7 +28,7 @@ export async function exportarTx(filtros: Record<string, string>): Promise<ResAd
 
 /* ADM-TX · Devolver dinero de un pedido pagado con tarjeta (total o parcial). Permiso tx:aprobar, en tus ciudades; el
    motivo lo ve el cliente y queda en la auditoría. La comisión de To'Latino baja en proporción. */
-export async function devolverTx(numero: string, monto: string, motivo: string, clave: string): Promise<ResAdm> {
+export async function devolverTx(numero: string, monto: string, motivo: string, clave: string, visto: number): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no devuelve dinero.", "Your role does not refund money.") };
@@ -52,15 +53,17 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
   // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · Ni devolver desde un pedido de su propio negocio (el dinero sale de su negocio:
   // lo suyo, desde su panel). Guardián equipoNoActuaSobreSuNegocio.
   if (await esSuNegocio(db(), s.id, o.negocio)) return { ok: false, mensaje: E2("Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money belongs to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.") };
-  const hay = (await qAcceso({ equipo: s.id }, `select 1 from payments where operation_id = $1::bigint and kind = any($2::text[]) and status in ('captured', 'partially_refunded')`, [o.id, KINDS[o.kind] ?? []])).rowCount;
+  const hay = (await qAcceso({ equipo: s.id }, `select 1 from payments where operation_id = $1::bigint and kind = any($2::text[]) and status in ('captured', 'partially_refunded', 'refunded')`, [o.id, KINDS[o.kind] ?? []])).rowCount;
   if (!hay) return { ok: false, mensaje: E2("Ese pedido no se pagó con tarjeta (o no es de tus ciudades).", "That order was not paid by card (or it is not in your cities).") };
+  // Seguridad · S-65
+  if (!Number.isInteger(visto) || visto < 0) return { ok: false, mensaje: E2("Actualiza la pantalla antes de devolver.", "Refresh the screen before refunding.") };
   // 20 nov · La auditoría entra con CADA parte devuelta, en la transacción que la anota (devolverOperacion → devolverPago, alGuardar): antes se
   // escribía aparte, después de todas las partes; si el proceso moría en ese hueco quedaba dinero devuelto sin auditoría. Guardián auditoriaDelAdminConElCambio.
   const tipo = String(numero).startsWith("EP-") ? "evento_privado" : o.kind === "plan" ? "plan" : o.kind === "rental" ? "renta" : ({ A: "apartado", C: "cita", F: "fiesta", V: "viaje", N: "noche", I: "inscripcion" } as Record<string, string>)[String(numero)[0]!] ?? "pedido";
   const ref = /^([A-Z]+)-/.test(String(numero)) ? String(numero) : `#${numero}`, usd = (n: number) => `$${(n / 100).toFixed(2)}`; /* dinero fijo: super admin */
-  const r = await devolverOperacion({ opId: o.id, centavos: cents, kinds: KINDS[o.kind]!, por: "admin", actorId: s.id, motivo: mo.m, idem: `adm-${clave}` },
+  const r = await devolverOperacion({ opId: o.id, centavos: cents, kinds: KINDS[o.kind]!, por: "admin", actorId: s.id, motivo: mo.m, idem: `adm-${clave}`, visto: { devuelto: visto } },
     (c, x) => auditar(c, { actor: s.id, action: "transacciones.devolver", targetKind: "operation", targetId: o.id, city: o.city, after: { [tipo]: ref, monto: usd(x.centavos), ...(x.centavos !== cents ? { de: usd(cents) } : {}), cobro: `${x.parte} · pago ${x.pago}` }, reason: mo.m }));
-  if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
+  if (!r.ok) { revalidatePath("/admin/transacciones"); return { ok: false, mensaje: E2(r.msg.es, r.msg.en) }; }
   return { ok: true, mensaje: E2(`Devueltos $${(cents / 100).toFixed(2)}. El cliente ya lo sabe.`, `Refunded $${(cents / 100).toFixed(2)}. The customer already knows.`) }; /* dinero fijo: super admin */
 }
 

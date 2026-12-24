@@ -4,6 +4,7 @@ import type { PoolClient } from "pg";
 import { avisarSolicitud, guardarVacante, moduloJobs, pasoVacante, responderSolicitud, verSolicitud, type PasoVac, type VacIn } from "@/lib/jobs";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
+import { type CambioPrecio } from "@/lib/dinero-comun";
 
 /* Jobs desde el panel (Lo que vendes › Jobs). Pide acceso a «Lo que vendes»; cada cambio queda en la auditoría. Las
    solicitudes traen datos personales (nombre y teléfono): solo las mueve quien tiene ese acceso. */
@@ -21,12 +22,12 @@ async function auditar(c: PoolClient, a: Acceso, action: string, after: unknown)
 const PASOS = new Set<PasoVac>(["pausar", "publicar", "cubrir", "quitar"]);
 const RESP = new Set(["contact", "interview", "not_selected"]);
 
-export async function vacGuardarP(id: string, p: VacIn): Promise<Res & { vid?: string }> {
+export async function vacGuardarP(id: string, p: VacIn, confirmado?: CambioPrecio[] | null): Promise<Res & { vid?: string }> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   const r = await guardarVacante(a.negocio.id, p && typeof p === "object" ? p : ({} as VacIn), a.yo.id,
-    (c, g) => auditar(c, a, p?.id ? "vacante.editar" : "vacante.publicar", { vacante: g.id, puesto: String(p?.t0 ?? "").slice(0, 50), publicada: p?.pub !== false }));
-  if (!r.ok) return { ok: false, mensaje: r.msg };
+    (c, g) => auditar(c, a, p?.id ? "vacante.editar" : "vacante.publicar", { vacante: g.id, puesto: String(p?.t0 ?? "").slice(0, 50), publicada: p?.pub !== false }), confirmado);
+  if (!r.ok) return { ok: false, mensaje: r.msg, confirma: r.confirma };
   return { ok: true, vid: r.id };
 }
 export async function vacPaso(id: string, vid: string, paso: PasoVac): Promise<Res> {

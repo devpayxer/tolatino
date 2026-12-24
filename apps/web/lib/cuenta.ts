@@ -4,6 +4,7 @@ import { isIP } from "node:net";
 import { cookies, headers } from "next/headers";
 import { leerRotulo } from "./app-nativa-comun";
 import { db, tx } from "./db";
+import { motivoBi, sinPunto } from "./motivos-plantilla";
 import { entornoActual, MODO_SMS, secretoAuth } from "./entorno";
 import { cookieSegura } from "@/lib/cookie-segura";
 
@@ -221,7 +222,8 @@ export async function abrirSesionEn(c: import("pg").PoolClient, ctx: { dev: stri
     const sx = (await c.query<{ id: string; reason: string }>(
       `select id::text, reason from sanctions where target_kind = 'user' and target_id = $1::text and lifted_at is null and kind in ('susp14', 'ban') order by starts_at desc limit 1`, [user.id])).rows[0];
     const m = sx?.reason;
-    const por = m ? { es: ` Motivo: ${m}.`, en: ` Reason: ${m}.` } : { es: "", en: "" };
+    const mb = m ? motivoBi(m) : null; // TAR-4 · la plantilla del equipo, en cada idioma
+    const por = mb ? { es: ` Motivo: ${sinPunto(mb.es)}.`, en: ` Reason: ${sinPunto(mb.en)}.` } : { es: "", en: "" };
     const det = user.status === "suspended" && user.until
       ? { es: `Tu cuenta está suspendida hasta el ${fechaCorta(user.until)}.${por.es}`, en: `Your account is suspended until ${fechaCorta(user.until, true)}.${por.en}` }
       : user.status === "deleted_pending" && user.delete_at
@@ -234,7 +236,9 @@ export async function abrirSesionEn(c: import("pg").PoolClient, ctx: { dev: stri
   if ((await c.query(`update users set delete_at = null, delete_reason = null where id = $1 and status = 'active' and delete_at > now() and coalesce(delete_reason, '') <> 'admin' returning 1`, [user.id])).rowCount)
     await c.query(`insert into account_changes (user_id, kind, "from", "to", by) values ($1, 'undelete', null, 'entró', 'user')`, [user.id]);
   // Un silencio o una suspensión que ya venció se levanta sola.
-  await c.query(`update users set status = 'active', status_until = null where id = $1 and status in ('muted', 'suspended') and status_until <= now()`, [user.id]);
+  // Si le queda otra sanción viva, la cuenta queda con esa.
+  if ((await c.query(`update users set status = 'active', status_until = null where id = $1 and status in ('muted', 'suspended') and status_until <= now()`, [user.id])).rowCount)
+    await (await import("./apelaciones")).ponerCuentaAlDia(c, user.id);
 
   const token = randomBytes(32).toString("base64url");
   // 8a · La sesión de una cáscara dice qué app, qué plataforma y qué versión (rótulo TLApp; solo informativo: Usuarios 360° › Sesiones,

@@ -102,12 +102,14 @@ export function ApartadoEstado({ x, es, pago = null, cierre = null, ayuda = null
   const fD = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(es ? "es-US" : "en-US", { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short" }) : "—");
   // 9k · 3-D Secure: la hoja del banco y, al confirmar, el mismo pago otra vez (la misma clave del plan y la cuota).
   const V = useVerificacion(es, pago?.modo, pago?.pk);
+  // Seguridad · S-65
   const pagar = async () => {
+    const cuota = P?.siguiente?.seq ?? 0;
     if (!tarjeta || ocupado) { setHojaT(true); return; }
     setOcupado(true); setError(null);
-    const r = await pagarPlan(x.numero, tarjeta.pm).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    const r = await pagarPlan(x.numero, tarjeta.pm, cuota).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
-    if (r.ok) { setFlash(r.listo ? E2("Terminaste de pagar: pasa a recogerlo", "Fully paid: come pick it up") : E2(`Listo: pagaste ${dinero(r.monto)}`, `Done: you paid ${dinero(r.monto)}`)); setTimeout(() => setFlash(null), 3200); refrescar(router); } else if (!V.pide(r, () => { void pagar(); })) setError(es ? r.msg.es : r.msg.en);
+    if (r.ok) { setFlash(r.ya ? E2(`Ese pago de ${dinero(r.monto)} ya estaba hecho: no se cobró otra vez`, `That ${dinero(r.monto)} payment was already made: you were not charged again`) : r.listo ? E2("Terminaste de pagar: pasa a recogerlo", "Fully paid: come pick it up") : E2(`Listo: pagaste ${dinero(r.monto)}`, `Done: you paid ${dinero(r.monto)}`)); setTimeout(() => setFlash(null), 3200); refrescar(router); } else if (!V.pide(r, () => { void pagar(); })) setError(es ? r.msg.es : r.msg.en);
   };
   if (P) {
     if (x.st === "pending") H.pending = ["clock", "bg-action/10", "var(--tl-action)", E2("PLAN ENVIADO", "PLAN SENT"), `${E2("Esperando a ", "Waiting for ")}${x.bname}`, E2(`Confirman que lo tienen. Se retuvo el abono de ${dinero(P.abono)}; se cobra al confirmar.`, `They confirm stock. The ${dinero(P.abono)} down payment is held; charged on confirmation.`)];
