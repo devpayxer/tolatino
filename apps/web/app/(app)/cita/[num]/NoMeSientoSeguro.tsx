@@ -7,6 +7,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { SeguridadCita } from "@/lib/seguridad-cita";
 import { Hoja } from "../../eventos/Despues";
 import { noMeSientoSeguro } from "./acciones-seguridad";
+import { verAviso } from "@/lib/ver-aviso";
 
 export function NoMeSientoSeguro({ numero, s, es }: { numero: string; s: SeguridadCita; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -34,7 +35,7 @@ export function NoMeSientoSeguro({ numero, s, es }: { numero: string; s: Segurid
           {caso
             ? <div role="status" className="mt-3 rounded-[14px] bg-open/[.14] px-3.5 py-3 text-[13px] font-semibold leading-[1.5] text-open-text">{E2(`To’Latino ya lo sabe. Tu caso es el ${caso} y lo sigues en Mi cuenta › Ayuda. No le avisamos a la otra persona.`, `To’Latino knows. Your case is ${caso}; follow it in My account › Help. We did not tell the other person.`)}</div>
             : <div className="mt-2.5 flex"><Button variant="secondary" size="lg" block disabled={ocupado} onClick={() => void avisar()}>{ocupado ? E2("Enviando…", "Sending…") : E2("Avisar a To’Latino", "Tell To’Latino")}</Button></div>}
-          {error && <div role="alert" className="mt-2 text-[12.5px] font-semibold text-danger">{error}</div>}
+          {error && <div role="alert" ref={verAviso} className="mt-2 text-[12.5px] font-semibold text-danger">{error}</div>}
           {!caso && <p className="mt-2.5 text-[12px] leading-[1.5] text-ink/60">{E2("No tienes que escribir nada. Una persona del equipo revisa tu caso primero que los demás. Es confidencial: no le avisamos a la otra persona.", "You don’t have to write anything. Someone on the team reviews your case ahead of others. It is confidential: we do not tell the other person.")}</p>}
         </Hoja>
       )}

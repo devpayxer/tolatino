@@ -10,8 +10,7 @@ import { SIN_AYUDA_SQL } from "./cita-razones";
 import { devolverOperacion } from "./cobros";
 import { escalarVencidas } from "./ayuda";
 import { tapar } from "./compa/tapar";
-import { esEstafa, pausarPorAyuda } from "./ayuda-estafa";
-import { lenguaDe } from "./motivo-seguridad";
+import { esEstafa, esReservada, pausarPorAyuda } from "./ayuda-estafa";
 import type { EntregaDe } from "./entrega-tarde";
 import { aceptarTarde, acordarRebaja, cobroEnMarcha, topeRebaja } from "./ayuda-acuerdo";
 import { soloLectura } from "./vista-equipo";
@@ -96,7 +95,7 @@ export const W2Q: Record<string, QuiereCita> = { reponer: "corr", devolver: "rev
 export type ResC = { ok: true; numero?: string; mensaje?: Bi } | { ok: false; msg: Bi; cerrar?: "enc_no_llevado" /* A-1 · la salida es cerrar el pedido con este motivo */ };
 const no = (es: string, en: string): ResC => ({ ok: false, msg: { es, en } });
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
-import { usd as money, centavosDeTexto } from "./dinero-comun";
+import { usd as money, centavosDeTexto, leerDinero, LIM_NUM } from "./dinero-comun";
 import { msgDuda, type Duda } from "./cobro-queda";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /* 4if · Una visita o prueba de manejo «pasó» para la ayuda cuando el negocio marcó Pasó (o No vino: la persona puede decir que no llegaron) o
@@ -212,8 +211,9 @@ export type AyudaCitaIn = { reason: string; wants?: string; body?: string; amoun
 export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCitaIn): Promise<ResC> {
   if (!NUM.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
   // 11 dic (QA6) · El monto que pide la persona, estricto (lib/dinero-comun): «-5», «0», «5.001» o texto no (antes «-5» se leía 5). Guardián dineroEntradaEstricta.
-  const cents = p?.amount == null || String(p.amount).trim() === "" ? null : centavosDeTexto(p.amount);
-  if (p?.amount != null && String(p.amount).trim() !== "" && !(cents !== null && cents <= 1000000)) return no("Escribe el monto en dólares.", "Write the amount in dollars.");
+  const monto = p?.amount == null || String(p.amount).trim() === "" ? null : leerDinero(p.amount, LIM_NUM.ayuda);
+  if (monto && !monto.ok) return no(monto.msg.es, monto.msg.en);
+  const cents = monto?.ok ? centavosDeTexto(p.amount) : null;
   const reason = String(p?.reason ?? "") as MotivoCita;
   // «Que me lo repongan / Cambiarlo» solo cabe si algo faltó, no estaba fresco, la talla o el cambio.
   const cat = (await db().query<{ cat: string }>(`select b.category_id as cat from operations o join businesses b on b.id = o.business_id where o.number = $1`, [numero])).rows[0]?.cat ?? "";
@@ -230,7 +230,7 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
     await ponerAcceso(c, { usuario: userId });
     const o = (await c.query<{ id: string; business_id: string; city_id: string; status: string; ok: boolean; dep: boolean; detalle: string | null }>(
       `select o.id::text, o.business_id, o.city_id, ${ESTADO_SQL} as status, ${RECIENTE_SQL} as ok, o.status_detail as detalle,
-              exists (select 1 from payments p where p.operation_id = o.id and (p.kind = 'deposit' or (p.kind = 'full' and o.kind in ('trip', 'tickets'))) and p.status <> 'failed') as dep
+              exists (select 1 from payments p where p.operation_id = o.id and (p.kind = 'deposit' or (p.kind = 'full' and (o.kind in ('trip', 'tickets') or o.mayoreo and o.cancel_reason = 'no_recogido'))) and p.status <> 'failed') as dep
          from operations o join businesses b on b.id = o.business_id where o.number = $1 and o.user_id = $2 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') for update of o`, [numero, userId])).rows[0];
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     // A-1 · Con la operación ya bloqueada: contra «No se pudo entregar» o «Entregado», la ayuda mira cómo quedó.
@@ -279,13 +279,13 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
   }).catch((e) => { if (e instanceof FotoPerdida) return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again."); throw e; });
   if (r.ok) {
     // 6d · Boletos: el pago es de To'Latino; el organizador lo ve en su panel (sin aviso: no tiene que hacer nada).
-    if (rubro !== "evt") await avisarAyudaCita(numero, revisa ? "biz_help_rev" : "biz_help_cita");
+    if (rubro !== "evt" && !esReservada(reason, rubro)) await avisarAyudaCita(numero, revisa ? "biz_help_rev" : "biz_help_cita");
     if (directo(reason, rubro)) {
       const { avisar, avisarNegocio } = await import("./avisos");
       await avisar(userId, "help_directo", { num: hnum }, { href: hrefAyuda(numero), ref: ["help", hnum] });
       const biz = (await db().query<{ biz: string }>(`select business_id as biz from operations where number = $1`, [numero])).rows[0]?.biz;
       if (esEstafa(reason, rubro) && biz) await (await import("./visitas-inm")).avisarRetiradas(biz).catch(() => undefined); // S-40 · si falla, lo manda el barrido
-      if (pausado != null && biz) await avisarNegocio(biz, "biz_help_pausa", { item: `«${pausado}»` }, { href: `/panel/${biz}/hoy`, ref: ["help", hnum] });
+      if (pausado != null && biz) await avisarNegocio(biz, "biz_help_pausa", { item: `«${pausado}»` }, { href: `/panel/${biz}/hoy`, ref: ["business", biz] });
     }
     // «No tenían licencia» (Niños) también abre la cola Licencias, como «ley» de Profesionales.
     if (reason === "ley" || reason === "lic") await marcarLicencia(numero).catch(() => undefined);
@@ -441,8 +441,9 @@ export async function ayudaCitaPanel(negocio: string, numero: string): Promise<A
     `select ${COLS}, h.operation_id::text as op, b.category_id as cat, ${ETAPA_SQL} as etapa from help_requests h join operations o on o.id = h.operation_id join businesses b on b.id = h.business_id
       where o.number = $1 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') and h.business_id = $2`, [numero, negocio])).rows[0];
   if (!r || (r.cat === "NEG-SALUD" && soloLectura())) return null; // en Doctores, el equipo la ve en su caso, no en el panel del consultorio
-  // S-46 · Posible estafa: lo que encontró el equipo lo lee la persona; el negocio, solo que se terminó de revisar.
-  if (r.closedBy === "admin" && esEstafa(r.reason, rubroDe(r.cat, numero))) r.resolution = (await lenguaDe()) === "en" ? "we finished reviewing it." : "terminamos de revisarlo.";
+  // HN · Un reporte de seguridad no le llega al negocio (ni motivo, ni palabras, ni fotos, ni quién): su ficha dice lo mismo en todas las visitas del anuncio (enRevisionDelEquipo).
+  const rub = rubroDe(r.cat, numero);
+  if (esReservada(r.reason, rub) || (r.antes && esReservada(r.antes.reason, rub))) return null;
   const p = SIN_DINERO.has(rubroDe(r.cat, numero)) ? null : await depositoDe(r.op, { negocio });
   const retenido = /^[AM]-/.test(numero) ? (await qAcceso<{ n: number }>({ negocio }, `select coalesce(sum(coalesce(held_cents, amount_cents)), 0)::int as n from payments where operation_id = $1::bigint and status = 'held'`, [r.op])).rows[0]?.n ?? 0 : 0;
   return { ...fila(r), devolvible: devolvible(p), tarjeta: tarjetaL(p), retenido, etapa: r.etapa, tope: r.etapa === "media" ? await txAcceso({ negocio }, (c) => topeRebaja(c, r.op)) : devolvible(p) };

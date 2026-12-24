@@ -20,6 +20,8 @@ import { compaDesmarcar, compaInterruptor, compaLevantar, compaMarcar, compaNoSu
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
+import { confirmaAlRepetir } from "@/lib/dinero-comun";
+import { conRedAdm } from "@/lib/con-red";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"AdminList" | "HBars", ComponentType<any>>;
@@ -147,9 +149,9 @@ export function ElCompaAdmin({ d, tab, uso, res, canal = null, buscar = null, an
     nota: "persona", hacer: (m, e, v) => compaPausarEn("business", v, e === "todo" ? "" : e ?? "", m) });
   const levantar = (id: string, nombre: string) => !cambiar ? sinPermiso() : setConf({ titulo: E2(`Levantar la pausa · ${nombre}`, `Lift the pause · ${nombre}`), cta: E2("Levantar", "Lift"), sub: E2("El Compa vuelve a contestar ahí.", "El Compa replies there again."),
     plantillas: [E2("Revisado: ya está bien.", "Reviewed: it’s fine now."), E2("Fin del mantenimiento.", "Maintenance done.")], nota: "interna", hacer: (m) => compaLevantar(id, m) });
-  const tope = () => !cambiar ? sinPermiso() : setConf({ titulo: E2("Cambiar el tope del mes", "Change the monthly cap"), cta: E2("Guardar el tope", "Save the cap"), valor: { k: E2("TOPE AL MES (EN DÓLARES)", "MONTHLY CAP (IN DOLLARS)"), dinero: true, ini: (g.tope / 100).toFixed(0), max: 9 },
+  const tope = () => !cambiar ? sinPermiso() : setConf({ titulo: E2("Cambiar el tope del mes", "Change the monthly cap"), cta: E2("Guardar el tope", "Save the cap"), valor: { k: E2("TOPE AL MES (EN DÓLARES)", "MONTHLY CAP (IN DOLLARS)"), dinero: true, ini: (g.tope / 100).toFixed(0), max: 14 },
     sub: E2(`Hoy: ${plata(g.tope)} al mes (gastado ${plata(g.gastado)}). Al tope, El Compa contesta con reglas fijas y ofrece «Con una persona». Entre $0 y $10,000. Queda en la auditoría.`, `Now: ${plata(g.tope)} a month (spent ${plata(g.gastado)}). At the cap, El Compa replies with fixed rules and offers “With a person”. Between $0 and $10,000. It stays in the audit log.`),
-    plantillas: [E2("Más vecinos usan El Compa.", "More neighbors use El Compa."), E2("Bajar el gasto este mes.", "Lower spending this month.")], nota: "interna", hacer: (m, _e, v) => compaTope(v, m) });
+    plantillas: [E2("Más vecinos usan El Compa.", "More neighbors use El Compa."), E2("Bajar el gasto este mes.", "Lower spending this month.")], nota: "interna", hacer: ((dos) => (m, _e, v) => dos((ok) => conRedAdm(() => compaTope(v ?? "", m, ok), E2("", "x") === "x")))(confirmaAlRepetir()) });
 
   const alTope = !!g.topeEn || g.pct >= 100, aviso = g.pct >= g.alertaPct;
   const porNivel = new Map(g.porNivel.map((x) => [x.uso, x]));

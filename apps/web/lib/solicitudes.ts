@@ -1,5 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
+import { CARA_NEG, LOGO_NEG } from "./foto-se-ve";
 import { cfgSql, valor, valores } from "./config";
 import { puedeEmpezarNuevo, sinParte, textoParte } from "./partes-vivas";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
@@ -200,7 +201,7 @@ export async function vencerSolicitudes(f: { userId?: string; negocio?: string }
 }
 
 /* La cara del negocio en una lista: su logo y, si no lo puso, su primera foto (la misma regla que Hoy y Comunidad). Sin ninguna, el cuadro gris. */
-const FOTO_NEG = `coalesce(b.logo_url, (select mf.url from media mf where mf.owner_kind = 'business' and mf.owner_id = b.id and mf.status = 'visible' order by mf.sort limit 1))`;
+const FOTO_NEG = CARA_NEG("b");
 
 /* ── El negocio responde (pre y presupuesto) ── */
 /* C-2a · pz: la respuesta de una pieza («ten», «con» o «no») con su precio exacto en centavos, condición, garantía en días y, con «con», los días. */
@@ -485,7 +486,7 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
   const abierta = ["sent", "answered", "expired", "nobody"].includes(s.st);
   const D = (await db().query<Destino & { bid: string; k: string; svc: Bi }>(
     `with lg as (${lugarGuardado("$2")})
-     select jsonb_build_object('id', b.id, 'nombre', b.name, 'telefono', b.phone, 'foto', ${FOTO_NEG},
+     select jsonb_build_object('id', b.id, 'nombre', b.name, 'telefono', b.phone, 'foto', ${LOGO_NEG("b")},
               'quien', (select display_name from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active' limit 1)) as negocio,
             t.item_id::text as item, t.status as st, t.reply, to_char(t.answered_at at time zone 'America/New_York', 'FMHH12:MI AM') as at, i.svc_kind as k, i.name as svc,
             t.status in ('sent', 'rng', 'see', 'ten', 'con', 'expired') and negocio_se_fue(b.id) as fue,

@@ -150,7 +150,7 @@ export function EnvioDetalle({ e, ciu = {} }: { e: Envio; ciu?: Ciu }) {
     plantillas: [E2("El repartidor y quien recibe confirman que se equivocó al escribirlo", "The driver and the recipient confirm it was a typing mistake"), E2("Quien recibe tenía el código y no lo encontraba", "The recipient had the code but could not find it")], nota: "interna", hacer: (m) => tramoCodigoAbrir(t.id, m) });
   const devolver = (c: TramoAdmin["cobros"][number]) => { const llave = uuid(), resto = c.porDevolver; setConf({ titulo: E2(`Devolver al cliente · ${CO[c.clase] ?? c.clase}`, `Refund the customer · ${CO[c.clase] ?? c.clase}`), cta: E2("Devolver", "Refund"), peligro: true,
     sub: E2(`Cobrado ${money(c.monto)}, devuelto ${money(c.devuelto)}. Al repartidor no se le quita nada: To’Latino lo absorbe. Un reclamo al repartidor es aparte (en su 360°). Si pasa lo que se devuelve sin segunda firma, espera a que otra persona del equipo la apruebe. Queda en la auditoría.`, `Charged ${money(c.monto)}, refunded ${money(c.devuelto)}. Nothing is taken from the driver: To’Latino absorbs it. A clawback from the driver is separate (in their 360°). If it is over what can be refunded without a second signature, it waits for another team member to approve it. It’s in the audit log.`),
-    valor: { k: E2("MONTO EN DÓLARES", "AMOUNT IN DOLLARS"), dinero: true, ini: (resto / 100).toFixed(2), max: 8 },
+    valor: { k: E2("MONTO EN DÓLARES", "AMOUNT IN DOLLARS"), dinero: true, ini: (resto / 100).toFixed(2), max: 14 },
     plantillas: [E2("El repartidor no llegó a la recogida", "The driver never reached the pickup"), E2("El envío llegó dañado", "The delivery arrived damaged"), E2("Cobro duplicado", "Duplicate charge")], nota: "interna", hacer: (m, _x, v) => repDevolver(c.id, v, m, llave) }); };
   const PR = PRUEBA(E2), RL = ROL_LINK(E2);
   const revocar = (l: Envio["links"][number]) => setConf({ titulo: E2(`Revocar el link · ${RL[l.rol] ?? l.rol}`, `Revoke the link · ${RL[l.rol] ?? l.rol}`), cta: E2("Revocar", "Revoke"), peligro: true,
@@ -413,7 +413,7 @@ export function PapelesPorRevisar({ filas, mas, rechazos, puedeRevisar, ciu = {}
     sub: E2(`${d.nombre}. Se le avisa. Tu nota queda en la auditoría.`, `${d.nombre}. They are notified. Your note stays in the audit log.`),
     plantillas: [E2("Se lee bien y está vigente", "Legible and current"), E2("Coincide con su cuenta", "Matches their account")], nota: "interna", hacer: (m) => papelRevisar(d.id, true, null, m) });
   const rechazar = (d: DocPorRevisar) => setConf({ titulo: E2(`Rechazar · ${D[d.tipo]}`, `Reject · ${D[d.tipo]}`), cta: E2("Rechazar", "Reject"), peligro: true,
-    sub: E2(`${d.nombre}. Elige el motivo: es lo que le decimos al repartidor. Tu nota queda en la auditoría.`, `${d.nombre}. Choose the reason: it is what we tell the driver. Your note stays in the audit log.`),
+    sub: E2(`${d.nombre}. Elige el motivo: es lo que le decimos al repartidor. Con «Protección de menores» él lee el motivo general y el caso pasa a un Admin. Tu nota queda en la auditoría.`, `${d.nombre}. Choose the reason: it is what we tell the driver. With “Child protection” they read the general reason and the case goes to an Admin. Your note stays in the audit log.`),
     elegir: { label: E2("MOTIVO PARA EL REPARTIDOR", "REASON FOR THE DRIVER"), items: rechazos.map((r) => ({ k: r.k, l: en ? r.en : r.es })) },
     plantillas: [E2("Revisado contra la foto", "Checked against the photo")], nota: "interna", hacer: (m, e) => papelRevisar(d.id, false, e, m) });
   const B: Bloque[] = [

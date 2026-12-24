@@ -5,6 +5,7 @@
    resumen al lado. Compuesto con el sistema de diseño.
    P-2 · Si lleva algo por encargo, «Cuándo» son los días y horas del encargo (lleno se ve lleno), solo con tarjeta y solo para recoger, y antes de enviar se ven
    el total con impuesto, cuándo se cobra, hasta cuándo contesta la tienda y hasta cuándo se cancela gratis (como el pago de Comida; todo lo decide el servidor). */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
@@ -296,7 +297,7 @@ export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opcione
   );
   const malo = corregir ?? (hayEnc ? sinDato?.item : null) ?? null;
   const errorBox = (error || malo) ? <div className="flex flex-col gap-2">
-    {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+    {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
     {malo && <div className="flex"><Button variant="secondary" size="md" onClick={() => arreglar(malo)}>{E2("Corregir", "Fix it")}</Button></div>}
   </div> : null;
   const T = [nombreT, hayEnc ? E2("Para cuándo", "For when") : conPlan ? E2("El acuerdo y el abono", "Agreement and down payment") : envio ? E2("A dónde y cómo pagas", "Where and how you pay") : E2("Cuándo pasas", "When you come"), E2("Revisa y envía", "Review and send")];

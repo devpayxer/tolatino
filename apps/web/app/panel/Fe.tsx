@@ -169,7 +169,7 @@ function videoFe(c: Ctx, h: HerrFe): Sec {
   return { blocks: [
     { type: "head", eye: E2("HORARIOS Y AYUDA", "SCHEDULE AND HELP"), t: E2("Transmisión en video", "Video livestream"), s: E2("Tu página pone un botón que abre tu video en su sitio.", "Your page shows a button that opens your video on its site."), onBack: c.closeDet },
     { type: "field", k: E2("ENLACE", "LINK"), val: z.url, max: 300, im: "url", ph: "youtube.com/@tuiglesia/live", help: E2("YouTube, Facebook, Instagram, TikTok, Twitch o Vimeo. Déjalo vacío para quitarlo.", "YouTube, Facebook, Instagram, TikTok, Twitch or Vimeo. Leave it empty to remove it."), onChange: (v) => F.set({ url: v.slice(0, 300) }) },
-    mal ? { type: "note", tone: "warn", icon: "info", t: E2("Ese enlace no sirve: tiene que ser tu video, no una página para dar dinero.", "That link does not work: it has to be your video, not a page for giving money.") } : null,
+    mal ? { type: "note", falta: true, tone: "warn", icon: "info", t: E2("Ese enlace no sirve: tiene que ser tu video, no una página para dar dinero.", "That link does not work: it has to be your video, not a page for giving money.") } : null,
   ], ed: { F, l: E2("Guardar", "Save"), valid: !mal, apply: (d) => feGuardar(c.d.id, { transmision: d.url }), toast: E2("Guardado · tu página ya lo dice.", "Saved · your page says so now."), onDone: () => c.closeDet() } };
 }
 /* «Hora de fin» (fe:fin): una línea por horario; cada toque se guarda. */

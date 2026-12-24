@@ -20,6 +20,7 @@ const pol = (n) => sql(`select deposit_cents || '|' || coalesce(deposit_big_cent
     const ver = (p, l) => l.filter({ visible: true }).first();
     const abre = async (p, n) => { await p.goto(B + `/panel/${n.id}/vendes/citas`); await ver(p, p.getByText(/DEPÓSITO AL PEDIR LA CITA/)).waitFor({ timeout: 20000 }); };
     const campo = (p, rotulo) => ver(p, p.getByLabel(rotulo, { exact: false }));
+    const sale = (p, t) => ver(p, p.getByText(t)).waitFor({ timeout: 5000 }).then(() => true, () => false); // el porqué de un monto espera a que se pare de teclear (_aviso/avisoPanel.tsx)
     const escribe = async (p, rotulo, v) => { const c = campo(p, rotulo); await c.waitFor({ timeout: 10000 }); await c.fill(v); };
     const grande = (p) => ver(p, p.getByRole('switch', { name: /Más depósito en trabajos grandes/ }));
     const boton = (p) => p.getByRole('button', { name: 'Guardar', exact: true }).filter({ visible: true }).last();
@@ -32,8 +33,8 @@ const pol = (n) => sql(`select deposit_cents || '|' || coalesce(deposit_big_cent
       await abre(p, n); await escribe(p, 'DEPÓSITO', '20'); await guarda(p);
       ok(pol(n) === '2000|nulo|nulo|nulo', `apagado: guarda, y lo que no puso queda vacío (${pol(n)})`);
       await abre(p, n); ok(await campo(p, 'DEPÓSITO').inputValue() === '20' && await grande(p).getAttribute('aria-checked') === 'false', 'al recargar sigue el depósito y el interruptor, apagado'); await foto(p, `${k}-apagado-${l}`);
-      await grande(p).click(); ok(await ver(p, p.getByText('El trabajo grande necesita desde qué precio y su depósito')).count() === 1, 'encendido sin sus montos dice qué falta');
-      await escribe(p, 'TRABAJO GRANDE · DESDE', '1000'); await escribe(p, 'DEPÓSITO DEL TRABAJO GRANDE', '1500'); ok(await ver(p, p.getByText(/hasta \$1,000/)).count() === 1, 'por encima del tope lo dice antes de guardar'); await foto(p, `${k}-tope-${l}`);
+      await grande(p).click(); ok(await sale(p, 'Falta desde qué precio es un trabajo grande'), 'encendido sin sus montos dice qué falta');
+      await escribe(p, 'TRABAJO GRANDE · DESDE', '1000'); await escribe(p, 'DEPÓSITO DEL TRABAJO GRANDE', '1500'); ok(await sale(p, /hasta \$1,000/), 'por encima del tope lo dice antes de guardar'); await foto(p, `${k}-tope-${l}`);
       await escribe(p, 'DEPÓSITO DEL TRABAJO GRANDE', '150'); await escribe(p, 'SOLO SI EL TRABAJO CUESTA DESDE', '50'); await guarda(p);
       ok(pol(n) === '2000|15000|100000|5000', `encendido: guarda los tres (${pol(n)})`);
       await abre(p, n); ok(await grande(p).getAttribute('aria-checked') === 'true' && await campo(p, 'DEPÓSITO DEL TRABAJO GRANDE').inputValue() === '150' && await campo(p, 'TRABAJO GRANDE · DESDE').inputValue() === '1000', 'al recargar está todo'); await foto(p, `${k}-encendido-${l}`);

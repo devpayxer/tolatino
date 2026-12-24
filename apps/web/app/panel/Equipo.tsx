@@ -6,7 +6,7 @@ import { primerNombre } from "@/lib/nombre";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { Persona } from "@/lib/panel";
 import { fmtHora, hoyPersona, semanaNegocio, type Semana } from "@/lib/panel-reglas";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import { equipoCancelar, equipoGuardar, equipoInvitar, equipoMostrar, equipoQuitar, equipoReenviar, equipoResponder } from "./acciones-equipo";
 import { licenciaAgregar, licenciaFecha, licenciaQuitar } from "./acciones";
 import { campoFecha, sinFechaTxt, fechaLic, tagToca, tocaTxt } from "./Licencias";
@@ -88,8 +88,8 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
     out.push({ type: "note", tone: "ink", icon: "chat", t: E2(`Le llega: «${dueño} te invitó al equipo de ${d.name} en To’Latino. Acepta y pon tu foto aquí: (enlace)». Vence en 7 días.`, `They get: “${dueño} invited you to the ${d.name} team on To’Latino. Accept and add your photo here: (link)”. Expires in 7 days.`) });
     const dup = ph.length === 10 && d.equipo.some((m) => m.st !== "gone" && m.phone.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "") === ph);
     const miss = [x.name.trim().length < 2 ? E2("nombre", "name") : null, ph.length !== 10 ? E2("teléfono de 10 números", "10-digit phone") : null, !bell && !x.r0.trim() ? E2("qué hace", "what they do") : null].filter(Boolean);
-    if (dup) out.push({ type: "note", tone: "warn", t: E2("Ese teléfono ya está en tu equipo.", "That phone is already on your team.") });
-    else if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: `${E2("Para enviar falta: ", "To send, add: ")}${miss.join(" · ")}.` });
+    if (dup) out.push({ type: "note", falta: true, tone: "warn", t: E2("Ese teléfono ya está en tu equipo.", "That phone is already on your team.") });
+    else if (miss.length && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: `${E2("Para enviar falta: ", "To send, add: ")}${miss.join(" · ")}.` });
     return { blocks: out, ed: { F, l: E2("Mandar invitación", "Send invite"), always: true, valid: !miss.length && !dup, apply: (z) => equipoInvitar(d.id, { kind: z.kind, name: z.name, phone: z.phone, role: z.r0 }), toast: smsToast(c, E2("Invitación enviada por SMS.", "Invite sent by SMS.")), onDone: c.closeDet } };
   }
 
@@ -135,7 +135,7 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
   if (propio) {
     out.push({ type: "group", k: E2("TU PERFIL · LO VE EL CLIENTE", "YOUR PROFILE · CLIENTS SEE IT") });
     out.push({ type: "photos", k: E2("TU FOTO", "YOUR PHOTO"), count: `${x.photoUrl ? 1 : 0}/1`, cols: 3, items: x.photoUrl ? [{ bg: `url("${x.photoUrl}")`, onClick: () => F.set({ photo: null, photoUrl: null }) }] : [],
-      onAdd: x.photoUrl ? undefined : () => c.pickFiles(false, async (fs) => { const r = await subirFoto(fs[0]!); if (r.ok && r.id && r.url) F.set({ photo: r.id, photoUrl: r.url }); else c.toast(r.mensaje ? (c.es ? r.mensaje.es : r.mensaje.en) : E2("Una foto no se pudo abrir.", "A photo could not be opened.")); }),
+      onAdd: x.photoUrl ? undefined : () => c.pickFiles(false, async (fs) => { const r = await subirFoto(fotoDe("member", fs[0]!)); if (r.ok && r.id && r.url) F.set({ photo: r.id, photoUrl: r.url }); else c.toast(r.mensaje ? (c.es ? r.mensaje.es : r.mensaje.en) : E2("Una foto no se pudo abrir.", "A photo could not be opened.")); }),
       addL: E2("Subir foto", "Upload photo") });
     if (x.photoUrl) out.push({ type: "note", tone: "info", icon: "image", t: E2("Toca la foto para cambiarla.", "Tap the photo to change it.") });
     out.push(txt(E2("TUS PALABRAS · SALEN EN «QUIÉN ESTÁ DETRÁS»", "YOUR WORDS · SHOWN IN “WHO IS BEHIND IT”"), x.bio[0], (v) => F.set({ bio: [v, x.bio[1]] }), E2("Cuenta cómo empezaste y qué haces mejor.", "Say how you started and what you do best."), 280, { area: true }));
@@ -183,7 +183,7 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
       : ([{ ...fotoP, imgW: "36px", t: m.name, s: `${c.es ? x.role[0] : x.role[1] || x.role[0]}${E2(" · desde ", " · since ")}${x.y}`, compact: true, chev: false }, { icon: "clock", t: tP.l, compact: true, chev: false }] as Fila[]).concat(spP.length ? [{ icon: "star", t: spP.join(" · "), compact: true, chev: false }] : []) });
   }
   const miss = [!x.role[0].trim() ? E2("rol", "role") : null, !rent && !x.same && !x.wk.some(Boolean) ? E2("al menos un día de trabajo", "at least one work day") : null].filter(Boolean);
-  if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${miss.join(" · ")}.` });
+  if (miss.length && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${miss.join(" · ")}.` });
   const ed: Editor = { F, l: E2("Guardar", "Save"), valid: !miss.length, apply: (z) => equipoGuardar(d.id, m.id, { role: z.role, y: z.y, sp: z.sp, same: z.same, wk: z.wk, ...(propio ? { photo: z.photo, bio: z.bio, langs: z.langs } : {}) }) };
   const tail: (Bloque | null)[] = [];
   if (!own) {

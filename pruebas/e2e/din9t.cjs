@@ -249,6 +249,7 @@ const atrasar = (id, min) => db.query(`update refunds set created_at = created_a
   const SU = cargar('apps/web/lib/suscripcion.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D, './pagos/pasarela': { pasarela: PS, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30, AVISO_SUBIDA_DIAS: 30 }, './avisos': avisos, './correo/recibos': { reciboPro: async () => undefined } });
   async function plan() {
     const b = (await q1(`insert into businesses (id, city_id, category_id, name) values ($1, 'hzl', 'NEG-FOOD', 'Plan 9t') returning id`, [`p9t-${crypto.randomBytes(4).toString('hex')}`])).id;
+    await db.query(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [b, X.u]); // paga quien puede pagar
     await db.query(`insert into subscriptions (business_id, status, cycle, payer_user_id, card_pm, failed_attempts, next_attempt_at, current_period_end) values ($1, 'past_due', 'month', $2, 'pm_fake_9t', 1, now() + interval '2 days', now() - interval '1 day')`, [b, X.u]);
     await db.query(`insert into business_stats_cache (business_id, plan) values ($1, 'pro')`, [b]);
     return b;
