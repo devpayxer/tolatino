@@ -815,6 +815,22 @@ Dónde: «Cancelar cita» en `/cita/{número}` de una visita de plan. Con la vis
 
 **Comprobación:** Visto dos veces con la que repone y una con la normal; otro modelo llegó a lo mismo leyendo el código. Se repite al arreglarse, con los dos casos.
 
+### HOG-6 · Saltar o pausar con la visita ya cobrada y después cancelar el plan: se pagó el mes y no queda visita · frena abrir
+
+Dónde: `/plan/{número}`, con el cobro del mes hecho y su visita todavía por venir. Pasos: «Saltar la próxima» o «Pausar un mes» (se hacen al tocar, sin confirmar) y después «Cancelar el plan». Se ve: $149 cobrados, nada devuelto, cero visitas y ningún aviso del dinero, aunque la hoja dice «si tienes una visita pagada, sigue en pie». Si no se cancela, no se pierde: el cobro siguiente se corre un mes. Causa: `planes.ts:996` quita la visita pagada y `:213-224` solo la reconoce si la visita y el cobro son del mismo mes. Se espera (KG): lo pagado no se pierde.
+
+**Comprobación:** Una vez con «Saltar» (teléfono, ES) y otra con «Pausar» (computadora, EN). El cobro se adelantó a mano; por el código, los dos días pueden separarse solos hasta seis. Otro modelo intentó refutarlo: cierto.
+
+### HOG-7 · Tras «Pausar un mes», el plan dice que vuelve el día de la visita que acaba de quitar · se nota
+
+Se ve: «Vuelve el lunes 28 dic» y esa visita en la lista, cuando ya está cancelada y el plan vuelve el 25 de enero. Sigue igual al recargar. Causa: en pausa, la lista de `planes.ts` (`f = siguienteVisita(hoy…)`) cuenta desde hoy y no desde la próxima visita guardada.
+
+**Comprobación:** Visto dos veces en computadora, EN.
+
+### Repetición de HOG-1 a HOG-4 sobre `5d3840844`: arreglados
+
+Copia local limpia, en español: negocio y cliente en teléfono, Colas en computadora. Cancelar una visita ya pagada (la normal y la que repone) ahora dice «Ya la pagaste» y no la quita. HOG-5 sigue abierto hasta que se pueda escoger otro día o usarla el mes siguiente.
+
 ## Pantallas del panel que guardan (24 dic, copia local de `8374bb4de`, teléfono ES)
 
 En siete negocios de Hogar, Autos, Belleza y Comida se cambió cada interruptor, opción y campo, se guardó, se recargó y se comparó. Aparte de CIT-1, que bloquea todos los cambios de Citas, salieron estos dos. No cubre: crear cosas nuevas (cupones, novedades, vacantes), categorías y grupos del menú, más de un artículo de cada tipo, la computadora ni el inglés.
