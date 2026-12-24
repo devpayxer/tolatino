@@ -1,7 +1,7 @@
 # Super Admin: Colas · Super Admin: Queues
 
 _Pantallas: ADM-COLAS (`/admin/colas`, `/admin/colas?ajustes=1`), Sistema › Configuración › Colas. Teléfono y escritorio. Para el equipo de
-To'Latino. Versión: 13 dic 2026. Audiencia: equipo. Tema: equipo._
+To'Latino. Versión: 23 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 - Todo lo que espera una decisión de una persona, la más vieja contra su plazo primero. Cada cola tiene su **plazo** (Configuración › Colas) y
@@ -27,6 +27,11 @@ To'Latino. Versión: 13 dic 2026. Audiencia: equipo. Tema: equipo._
 |---|---|
 | Resuelves una ayuda con un pedido, una cita o una visita | Se le avisa al cliente y **también al negocio** (campana y teléfono): qué se decidió, el monto si lo hubo y el enlace a ese pedido o cita. Al negocio no le llega el nombre del cliente ni la respuesta que le escribiste. Una sola vez por caso. Si la decisión fue «no atendieron la cita», el negocio recibe solo ese aviso. |
 | **Por firmar** (DoorDash): alguien firmó para liberar una entrega que DoorDash ya no tiene y falta la segunda firma | El caso dice quién firmó, a quién se pidió la segunda firma, el motivo y hasta cuándo vale (24 h). **Firmar y liberar** solo lo ve la persona nombrada, con su propia sesión; quien pidió la firma y las demás personas ven el caso sin botón. A las 24 h caduca solo. Ver «Super Admin › DoorDash de respaldo». |
+| **Negocios reportados**: los vecinos reportaron un negocio o una propiedad | Un solo caso por negocio o propiedad, con cuántas personas, los motivos y las notas (con los números de seguro social y de tarjeta tapados); nunca quién reportó. «Es una estafa» y «Discrimina» entran con prioridad ALTA. Decides **Se queda**, **Ocultar** (con motivo) o, si ya no se ve, **Ya no está**. Se cierran todos los reportes y cada persona recibe un aviso con el resultado, sin tu motivo. |
+| Ocultas un negocio o una propiedad desde su reporte | Además de decidir en Colas, tu rol necesita poder retirar negocios y que sea de tu ciudad; si no, el botón no sale. Es lo mismo que «Ocultar» en Negocios 360° y se vuelve a mostrar desde ahí. El dueño recibe **tu motivo**: no digas quién lo reportó. |
+| Un negocio junta muchos reportes | Sigue visible: nada se oculta solo. Lo decide una persona. |
+| El negocio ya estaba oculto o cerrado, o la propiedad ya se rentó, se vendió o se quitó | El caso lo dice y solo deja cerrarlo con «Ya no está». |
+| Alguien reporta algo que ya decidiste | Se abre un caso nuevo; «Casos anteriores» dice cuántos hubo. |
 | Tenías asignado un caso que es tuyo o de un negocio tuyo | El caso lo dice y trae «Soltar»: lo sueltas para que lo tome otra persona del equipo, aunque tu rol no reparta casos (solo lo tuyo asignado a ti). |
 | Un caso de un tipo que el sistema todavía no sabe de quién es | Nadie lo decide, lo toma ni lo asigna desde Colas: «Este tipo de caso todavía no dice de quién es: nadie lo decide desde aquí hasta que lo tenga. Avisa al equipo técnico.» Al asignarlo («Asignar a…» o «Tomar» varios), el mismo mensaje. |
 | La apelación de algo de un negocio tuyo (su evento, tu negocio como organizador, la sanción a tu negocio, su foto) | La decide otra persona del equipo: «Esta apelación es de un negocio tuyo (…): la decide otra persona del equipo.» |
@@ -37,6 +42,7 @@ To'Latino. Versión: 13 dic 2026. Audiencia: equipo. Tema: equipo._
 | Un lote con casos de Soporte | Esos se trabajan en Soporte: no entran al lote. |
 | Un caso tomado hace más del tiempo | Vuelve a «sin asignar» y queda en la auditoría. |
 | Quitas una cola a un rol | Esas personas dejan de verla la próxima vez que abren Colas. |
+| «Medios marcados»: quitas la única foto visible de un negocio | Se quita igual: la página y su tarjeta quedan sin fotos y el dueño recibe «Tu página quedó sin fotos» con el motivo, para que suba otra. Dos quitas a la vez mandan un solo aviso. |
 | Cambias un plazo | La lista, los vencidos y la Analítica lo usan desde ese momento. |
 | Un cambio sensible o un reclamo sobre tu persona (borrar o fusionar tu cuenta o una que To'Latino juntó con la tuya, fusionar otra hacia la tuya, transferir un negocio tuyo o hacia ti, tu reclamo o el de un negocio tuyo) | Sale sin botones y con el candado: «Este cambio es sobre tu persona…» o «Este reclamo es tuyo, o el negocio es tuyo…». Ni aplicarlo ni rechazarlo: lo decide otra persona del equipo. |
 | Una ayuda tuya en «Ayuda con pedidos y citas» o «Posible estafa» (la pidió tu cuenta o una que To'Latino juntó con la tuya, o el pedido es tuyo) | Sale sin botones y con el candado: «Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.» Ni resolverla, ni reponer, ni devolverte dinero, ni sancionar o pausar por ella. |
@@ -81,6 +87,11 @@ To'Latino. Versión: 13 dic 2026. Audiencia: equipo. Tema: equipo._
 |---|---|
 | You resolve a help request about an order, a booking or a visit | The customer is told and **so is the business** (bell and phone): what was decided, the amount if there was one and the link to that order or booking. The business does not get the customer's name or the reply you wrote. Only once per case. If the decision was «the booking was not attended», the business gets only that notice. |
 | **To sign** (DoorDash): someone signed to release a delivery DoorDash no longer has and the second signature is missing | The case says who signed, who was asked for the second signature, the reason and until when it is valid (24 h). **Sign and release** is shown only to the person named, from their own session; whoever asked for the signature and everyone else see the case without a button. After 24 h it expires on its own. See «Super Admin › DoorDash as backup». |
+| **Reported businesses**: neighbors reported a business or a property | One single case per business or property, with how many people, the reasons and the notes (with Social Security and card numbers masked); never who reported it. «It's a scam» and «It discriminates» come in with HIGH priority. You decide **It stays**, **Hide** (with a reason) or, if it no longer shows, **It's gone**. All its reports are closed and each person gets a notice with the result, without your reason. |
+| You hide a business or a property from its report | Besides deciding in Queues, your role must be able to take down businesses, and it must be in your city; otherwise the button does not show. It is the same as «Hide» in Business 360° and it is shown again from there. The owner gets **your reason**: don't say who reported it. |
+| A business gets many reports | It stays visible: nothing is hidden on its own. A person decides. |
+| The business was already hidden or closed, or the property was rented, sold or removed | The case says so and can only be closed with «It's gone». |
+| Someone reports something you already decided | A new case opens; «Past cases» says how many there were. |
 | A case that's yours or about a business of yours was assigned to you | The case says so and shows «Release»: you release it so another team member takes it, even if your role doesn't hand out cases (only yours, assigned to you). |
 | A kind of case the system doesn't know yet whose it is | No one decides, takes or assigns it from Queues: «This kind of case doesn't say yet whose it is: no one decides it from here until it does. Tell the tech team.» When assigning it («Assign to…» or «Take» several), the same message. |
 | An appeal about something of a business of yours (its event, your business as organizer, the sanction on your business, its photo) | Another team member decides it: «This appeal is about a business of yours (…): another team member decides it.» |
@@ -91,6 +102,7 @@ To'Latino. Versión: 13 dic 2026. Audiencia: equipo. Tema: equipo._
 | A batch with Support cases | Those are worked in Support: they stay out of the batch. |
 | A case taken longer than the time | It goes back to «unassigned» and is audited. |
 | You remove a queue from a role | Those people stop seeing it the next time they open Queues. |
+| "Flagged media": you remove the only visible photo of a business | It is removed: the page and its card have no photos and the owner gets "Your page has no photos" with the reason, to upload another. Two removals at once send a single notice. |
 | A sensitive change or a claim about your own person (deleting or merging your account or one To'Latino merged into yours, merging another into yours, transferring a business of yours or to you, your claim or one on a business of yours) | It shows no buttons and a lock: «This change is about you…» or «This claim is yours, or the business is yours…». You neither apply nor reject it: another team member decides. |
 | You change a deadline | The list, overdue cases and Analytics use it from then on. |
 | A help request of yours in «Order and booking help» or «Possible scam» (from your account or one To'Latino merged into yours, or the order is yours) | It shows no buttons and a lock: «This help request is yours (from your account or one merged with yours): another team member resolves it.» No resolving, replacing, refunding yourself, or sanctioning or pausing over it. |

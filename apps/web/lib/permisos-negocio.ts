@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { db } from "./db";
 import { estadoDeKind } from "./estados";
 import { PERMISO_ETIQ } from "./catalogo-sub-comun";
+import { PLAZO_SQL, SIN_FECHA_SQL } from "./licencias-comun";
 
 /* CA-7a, porción P (P5 · docs/diseno/plan/ca7a.md) · Qué permisos piden los servicios y las subcategorías de UN negocio, en SU estado, y cómo está cada uno. Lo lee «Tus
    licencias» (panel) y los sugeridos. Si sale o no un servicio lo sigue decidiendo la base (articulo_permitido y permiso_vigente, 0532 y 0533): aquí solo se cuenta el porqué.
@@ -10,13 +11,13 @@ import { PERMISO_ETIQ } from "./catalogo-sub-comun";
    Services (un renglón por requisito con su estado y lo que falta). */
 type Q = Pick<PoolClient, "query">;
 type Bi = { es: string; en: string };
-export type EstadoPermiso = "falta" | "revision" | "verificada" | "vencida" | "no" | "sin_regla";
+export type EstadoPermiso = "falta" | "revision" | "verificada" | "vencida" | "sin_fecha" /* 1235 · verificada, sin fecha y con su plazo pasado */ | "no" | "sin_regla";
 export type LicOpcion = { kind: string; t: Bi; label: string; estado: string | null /* de otro estado que el suyo */; local: boolean /* 0690 · la da una autoridad local: se pide quién la dio y vale solo en ese estado */ };
 export type PermisoNeg = {
   clase: string; t: Bi; estado: EstadoPermiso;
   para: Bi[]; ocultos: number;            // sus servicios que lo piden (nombres, hasta 6) y cuántos no salen hoy por esto
   podria: Bi[];                            // los sugeridos de sus subcategorías que lo piden y todavía no ofrece
-  lic: { id: string; numero: string | null; vence: string | null; motivo: string | null; label: string; t: Bi } | null;
+  lic: { id: string; numero: string | null; vence: string | null; motivo: string | null; label: string; t: Bi; plazo: string | null /* sin fecha, cuenta hasta ese día */; recomprobar: boolean /* 1236 · `vence` es cuándo se vuelve a comprobar */ } | null;
   opciones: LicOpcion[];                   // las licencias que lo cumplen en su estado (o la federal)
   guia: { quien: Bi; url: string } | null; // 0690 · quién lo da donde está el negocio, SOLO si el equipo ya lo confirmó
   fuera: { estado: string; t: Bi; opciones: LicOpcion[]; lic: { id: string; estado: EstadoPermiso } | null }[]; // otros estados con regla: para ir allá a domicilio
@@ -71,17 +72,18 @@ export async function permisosDe(negocio: string, c: Q = db()): Promise<Permisos
   const [R, L, vig] = [
     (await c.query<{ clase: string; scope: string; kind: string; t: Bi; label: string; local: boolean }>(
       `select r.license_class as clase, r.scope, r.kind, k.title as t, k.number_label as label, k.local_issuer as local from license_rules r join license_kinds k on k.key = r.kind where r.license_class = any ($1::text[]) and r.status = 'on' order by r.scope, k.sort, r.kind`, [clases])).rows,
-    (await c.query<{ id: string; kind: string; status: string; numero: string | null; vence: string | null; motivo: string | null; label: string; t: Bi; st: string; pasada: boolean }>(
-      `select l.id::text, l.kind, l.status, l.number as numero, l.expires_on::text as vence, l.biz_reason as motivo, k.number_label as label, coalesce(nullif(l.title, '{}'::jsonb), k.title) as t,
-              coalesce(l.state, ci.state) as st, coalesce(l.expires_on < fecha_en_ciudad(l.city_id, now()), false) as pasada
+    (await c.query<{ id: string; kind: string; status: string; numero: string | null; vence: string | null; motivo: string | null; label: string; t: Bi; st: string; pasada: boolean; sin_fecha: boolean; plazo: string | null; recomprobar: boolean }>(
+      `select l.id::text, l.kind, l.status, l.number as numero, l.expires_on::text as vence, l.recomprobar, l.biz_reason as motivo, k.number_label as label, coalesce(nullif(l.title, '{}'::jsonb), k.title) as t,
+              coalesce(l.state, ci.state) as st, coalesce(l.expires_on < fecha_en_ciudad(l.city_id, now()), false) as pasada, ${SIN_FECHA_SQL("l", "k")} as sin_fecha,
+              ${PLAZO_SQL("l", "k")} as plazo
          from licenses l join license_kinds k on k.key = l.kind join cities ci on ci.id = l.city_id where l.business_id = $1 and l.member_id is null and l.status <> 'withdrawn'`, [negocio])).rows,
     await clasesVigentes(negocio, clases, c),
   ];
   const { rows: CERR } = await c.query<{ clase: string }>(`select distinct license_class as clase from license_rules where license_class = any ($1::text[]) and scope = $2`, [clases, b.st]);
   const { rows: GUIA } = await c.query<{ clase: string; quien: Bi; url: string }>(GUIA_CONFIRMADA, [clases, negocio]);
   const suyo = new Set(CERR.map((x) => x.clase)); // con filas propias del estado (aunque apagadas), la federal no cuenta
-  const estadoLic = (x: (typeof L)[number]): EstadoPermiso => (x.status === "review" ? "revision" : x.status === "expired" || (x.status === "valid" && x.pasada) ? "vencida" : x.status === "valid" ? "verificada" : "no");
-  const orden: EstadoPermiso[] = ["verificada", "revision", "vencida", "no"];
+  const estadoLic = (x: (typeof L)[number]): EstadoPermiso => (x.status === "review" ? "revision" : x.status === "expired" || (x.status === "valid" && x.pasada) ? "vencida" : x.sin_fecha ? "sin_fecha" : x.status === "valid" ? "verificada" : "no");
+  const orden: EstadoPermiso[] = ["verificada", "revision", "sin_fecha", "vencida", "no"];
   const mejor = (kinds: readonly string[], st: string | null) => L.filter((x) => kinds.includes(x.kind) && (st === null || x.st === st)).sort((p, q) => orden.indexOf(estadoLic(p)) - orden.indexOf(estadoLic(q)))[0] ?? null;
   const permisos = clases.map((clase): PermisoNeg => {
     const scope = suyo.has(clase) ? b.st : "US", mias = R.filter((r) => r.clase === clase && r.scope === scope), lic = mejor(mias.map((r) => r.kind), scope === "US" && !mias.some((r) => r.local) ? null : b.st);
@@ -91,7 +93,7 @@ export async function permisosDe(negocio: string, c: Q = db()): Promise<Permisos
     return {
       clase, t: permisoNombre(clase), estado: !mias.length ? "sin_regla" : vig.has(clase) ? "verificada" : lic ? (estadoLic(lic) === "verificada" ? "revision" : estadoLic(lic)) : "falta",
       para: nombres(deEsta.map((x) => x.name)), ocultos: new Set(deEsta.filter((x) => !x.sale).map((x) => x.id)).size, podria: nombres(S.filter((x) => x.clase === clase && (x.tpl === null || !S.some((y) => y.tpl === null && y.clase === clase))).map((x) => x.name)),
-      lic: lic ? { id: lic.id, numero: lic.numero, vence: lic.vence, motivo: lic.motivo, label: lic.label, t: lic.t } : null, opciones: mias.map((r) => op(r, null)), guia: GUIA.filter((g) => g.clase === clase).map((g) => ({ quien: g.quien, url: g.url }))[0] ?? null,
+      lic: lic ? { id: lic.id, numero: lic.numero, vence: lic.vence, motivo: lic.motivo, label: lic.label, t: lic.t, plazo: lic.plazo, recomprobar: lic.recomprobar } : null, opciones: mias.map((r) => op(r, null)), guia: GUIA.filter((g) => g.clase === clase).map((g) => ({ quien: g.quien, url: g.url }))[0] ?? null,
       fuera: otros.map((estado) => { const rs = R.filter((r) => r.clase === clase && r.scope === estado), l = mejor(rs.map((r) => r.kind), estado); return { estado, t: rs[0]!.t, opciones: rs.map((r) => op(r, estado)), lic: l ? { id: l.id, estado: estadoLic(l) } : null }; }),
     };
   });

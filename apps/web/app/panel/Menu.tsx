@@ -201,7 +201,7 @@ function bulkB(c: Ctx, M: MenuPanel, vis: MItem[]): Bloque {
   const { E2, ui } = c, sel: string[] = ui.msel ?? [], n = sel.length, mb: string | null = ui.mBulk ?? null;
   const done = (t: string) => () => c.setUi({ msel: [], mBulk: null });
   const lote = (op: string, val: string | undefined, t: string) => c.run(() => platosLote(c.d.id, sel, op, val),
-    // Lo que quedó sin tocar por no tener precio lo dice el servidor (r.fuera, r.aviso): nunca «Listo en todos» si no fue así.
+    // Lo que quedó sin tocar por no tener precio, o por un aviso de derechos de autor, lo dice el servidor (r.fuera, r.aviso): nunca «Listo en todos» si no fue así.
     (r) => (r.fuera ? `${E2(`Listo en ${n - r.fuera}.`, `Done on ${n - r.fuera}.`)} ${E2(r.aviso.es, r.aviso.en)}` : t), done(t));
   const A = (k: string, l: string, icon: string, fn: () => void) => ({ l, icon, on: mb === k, off: !n, onClick: () => { if (n) fn(); } });
   const tog = (k: string) => () => c.setUi({ mBulk: mb === k ? null : k });
@@ -469,9 +469,10 @@ function platoDet(c: Ctx, iid: string): Sec {
   const askDel = !isNew && ui.mDel === iid;
   if (askDel) out.push({ type: "note", tone: "danger", icon: "trash", t: E2(`¿Quitar «${it0!.name.es}» del menú? Los pedidos ya hechos lo conservan. Si solo se acabó, mejor márcalo agotado.`, `Remove “${it0!.name.es}” from the menu? Past orders keep it. If it just ran out, mark it sold out instead.`) });
   const extra = isNew ? [] : askDel ? [{ l: E2("Sí, quitar", "Yes, remove"), v: "danger", icon: "trash", onClick: () => { c.setUi({ mDel: null }); c.run(() => platosLote(c.d.id, [iid], "del"), E2("Quitado del menú. Los pedidos ya hechos lo conservan.", "Removed from the menu. Past orders keep it."), back); } }, { l: E2("Cancelar", "Cancel"), v: "soft", onClick: () => c.setUi({ mDel: null }) }]
-    : [{ l: E2("Duplicar", "Duplicate"), onClick: () => c.run(() => platoDuplicar(c.d.id, iid), E2("Copia creada. Cámbiale el nombre y lo que haga falta.", "Copy created. Rename it and change what you need."), (r) => r.id && c.det(`item:${r.id}`)) }, { l: E2("Quitar", "Remove"), icon: "trash", onClick: () => c.setUi({ mDel: iid }) }];
+    : [{ l: E2("Duplicar", "Duplicate"), onClick: () => c.run(() => platoDuplicar(c.d.id, iid), (r) => `${E2("Copia creada. Cámbiale el nombre y lo que haga falta.", "Copy created. Rename it and change what you need.")}${r.aviso ? ` ${E2(r.aviso.es, r.aviso.en)}` : ""}`, (r) => r.id && c.det(`item:${r.id}`)) }, { l: E2("Quitar", "Remove"), icon: "trash", onClick: () => c.setUi({ mDel: iid }) }];
   return { blocks: out, tail: extra.length ? [{ type: "acts", items: extra }] : [],
-    ed: { F, l: isNew ? (shop ? E2("Agregar producto", "Add product") : E2("Agregar al menú", "Add to menu")) : E2("Guardar", "Save"), valid, always: isNew, apply: (x: FPlato) => platoGuardar(c.d.id, iid, { ...x, av: x.av }), onDone: back } };
+    ed: { F, l: isNew ? (shop ? E2("Agregar producto", "Add product") : E2("Agregar al menú", "Add to menu")) : E2("Guardar", "Save"), valid, always: isNew, apply: (x: FPlato) => platoGuardar(c.d.id, iid, { ...x, av: x.av }),
+      toast: (r) => (r.aviso ? `${E2("Guardado.", "Saved.")} ${E2(r.aviso.es, r.aviso.en)}` : E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now")), onDone: back } };
 }
 
 function catDet(c: Ctx, key: string): Sec {

@@ -15,6 +15,7 @@ certificado del Department of Human Services en el registro público. Ningún in
 ## Qué pasa en cada caso
 - **Vence o la retira el estado:** To'Latino la marca vencida y tu página dice que no hay una licencia verificada; el filtro se apaga solo.
 - **Una familia dice «No tenían licencia»:** tu licencia pasa a revisión.
+- **Le falta la fecha:** una verificada de antes sin fecha cuenta 30 días. Escríbela en Tu página › Tus licencias y el equipo la confirma.
 - **Sin licencia verificada** puedes publicar, pero tu página lo dice antes de que pidan cupo.
 
 ## FAQ
@@ -35,6 +36,7 @@ of Human Services certificate in the public registry. No switch turns it on: it 
 - **It expires or the state withdraws it:** To'Latino marks it expired, your page says there is no verified license and the filter turns
   off on its own.
 - **A family reports «They had no license»:** your license goes back to review.
+- **Its date is missing:** an older verified one without a date counts for 30 days. Enter it in Your page › Your licenses and the team confirms it.
 - **Without a verified license** you can still publish, but your page says so before anyone asks for a seat.
 
 ### FAQ

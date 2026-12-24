@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { avisarNegocio } from "./avisos";
 import { valores } from "./config";
 import { db, txAuditada, type AlGuardar } from "./db";
+import { noSeCopia } from "./derechos-retencion";
 import {
   EXTRA_KINDS, IMPORTA, LIM, cambiosQueImportan, esAlcohol, faltaEvt, fechasSerie, sumarDias,
   type Bi, type BorradorEvt, type Boleto, type Entrada, type EstadoEvt, type Extra, type FormatoEvt, type FormatoKey, type HorarioDia, type Linea, type Mesa, type Repite,
@@ -376,10 +377,14 @@ async function avisoEnvio(negocio: string, id: string, envio: Envio, horas: numb
 }
 
 /* «Repetir otro día» (evDup): una copia como borrador, 7 días después (o desde mañana si ya pasó). Sin ventas, sin revisión. */
-export async function repetirEvento(a: { userId: string; negocio: string }, id: string, alGuardar?: AlGuardar<{ id: string }>): Promise<Res<{ id: string }>> {
+export async function repetirEvento(a: { userId: string; negocio: string }, id: string, alGuardar?: AlGuardar<{ id: string }>): Promise<Res<{ id: string; aviso?: Bi }>> {
   if (!ID.test(id)) return no("Ese evento no existe.", "That event does not exist.");
   const e = await filaEvento(db(), id, a.negocio);
   if (!e) return no("Ese evento no existe.", "That event does not exist.");
+  // Lo que oculta un aviso de derechos no se copia; una foto suya retenida tampoco (y se dice cuántas).
+  const suyas = (await db().query<{ url: string }>(`select url from media where owner_kind = 'event' and owner_id = $1 and (status = 'visible' or (status = 'removed' and removed_reason = 'admin'))`, [id])).rows.map((f) => f.url);
+  const der = await noSeCopia(db(), { kind: "event", id, fotos: suyas });
+  if (der.cosa) return no(der.cosa.es, der.cosa.en);
   const x = await contexto(a.negocio, e.format);
   if (!x?.F) return no("Ese tipo de evento ya no está en tu categoría.", "That kind of event is no longer in your category.");
   const d = conPendiente(aBorrador(e, await lineasYFotos(db(), id)), e.pending);
@@ -392,8 +397,8 @@ export async function repetirEvento(a: { userId: string; negocio: string }, id: 
   // 30 nov (revisión de Fable de 8f52880, M4) · Las filas del original «for share» y solo las visibles: una que la capa 3 está ocultando se espera y ya no
   // se copia; si la copia llega primero, la capa 3 la ve en su vuelta siguiente (y la oculta con la original).
   await db().query(`insert into media (owner_kind, owner_id, url, w, h, status, sort, uploaded_by, bytes, var_widths, var_bytes, var_at)
-                    select 'event', $2, url, w, h, 'visible', sort, $3, bytes, var_widths, var_bytes, var_at from media where owner_kind = 'event' and owner_id = $1 and status = 'visible' for share`, [id, r.id, a.userId]).catch(() => undefined);
-  return { ok: true, id: r.id };
+                    select 'event', $2, url, w, h, 'visible', sort, $3, bytes, var_widths, var_bytes, var_at from media where owner_kind = 'event' and not (url = any ($4::text[])) and owner_id = $1 and status = 'visible' for share`, [id, r.id, a.userId, der.fotos]).catch(() => undefined);
+  return { ok: true, id: r.id, ...(der.faltan ? { aviso: der.faltan } : {}) };
 }
 
 /* ── Lo que ve el panel ── */

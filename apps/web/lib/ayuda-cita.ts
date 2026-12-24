@@ -9,6 +9,7 @@ import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { devolverOperacion } from "./cobros";
 import { dineroAlNegocio } from "./devolucion-cancelar";
 import { escalarVencidas } from "./ayuda";
+import { tapar } from "./compa/tapar";
 import { esEstafa, pausarPorAyuda } from "./ayuda-estafa";
 import type { EntregaDe } from "./entrega-tarde";
 import { acordarRebaja, topeRebaja } from "./ayuda-acuerdo";
@@ -210,7 +211,7 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
   const cat = (await db().query<{ cat: string }>(`select b.category_id as cat from operations o join businesses b on b.id = o.business_id where o.number = $1`, [numero])).rows[0]?.cat ?? "";
   const rubro = rubroDe(cat, numero);
   if (!MOTIVOS[rubro].includes(reason) && !(A_MEDIAS[rubro] ?? []).includes(reason) && !(reason === "win" && rubro === "auto") && reason !== "noatendio" && !(COMPRA(numero) && SIN_ENTREGAR.includes(reason))) return no("Elige qué pasó.", "Pick what happened.");
-  const body = String(p?.body ?? "").trim().slice(0, 500);
+  const body = tapar(String(p?.body ?? "").trim().slice(0, 500)).texto.slice(0, 500);
   if (body.length < 15) return no("Cuéntanos qué pasó (15 letras o más).", "Tell us what happened (15+ characters).");
   const q = (QUIERE[rubro].includes(String(p?.wants) as QuiereCita) ? String(p.wants) : QUIERE[rubro][0]) as QuiereCita;
   const fotos = Array.isArray(p?.fotos) ? [...new Set(p.fotos.map(String).filter((x) => UUID.test(x)))] : [];

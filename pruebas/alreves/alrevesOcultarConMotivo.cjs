@@ -16,6 +16,9 @@ const casos = [
   ['apps/web/app/admin/acciones-negocios.ts', 'if (quitar && !k) return no(FALTA_CAUSA(E2));', '', 'una persona se quita sin causa', 'e2e'],
   ['apps/web/app/admin/acciones-negocios.ts', 'if (estado === "hidden" && !k) return no(FALTA_CAUSA(E2));', 'if (false && !k) return no(FALTA_CAUSA(E2));', 'la condición de la causa no se cumple nunca'],
   ['apps/web/app/admin/acciones-negocios.ts', 'else null end, hidden_cause = $5, updated_at', 'else null end, updated_at', 'una persona se quita sin guardar la causa'],
+  ['apps/web/app/admin/acciones-colas.ts', 'q.subject_id, true, m, false, k)', 'q.subject_id, true, m)', 'un reporte oculta una propiedad sin pasar la causa'],
+  ['apps/web/app/admin/acciones-colas.ts', 'N.vacanteOcultar(b, t, true, razon, "otra")', 'N.vacanteOcultar(b, t, true, razon)', 'un aviso de derechos oculta sin pasar la causa'],
+  ['apps/web/app/admin/ColasReportes.tsx', 'elegir: elegirCausa(E2), ', '', 'la cola de reportes no lo pregunta'],
   ['apps/web/app/admin/acciones-negocios.ts', 'else null end, hidden_cause = $5, updated_at', 'else null end, hidden_cause = null, updated_at', 'la causa se guarda vacía'],
 ];
 const guardian = () => { const r = spawnSync('node', ['guardianes/run.mjs', '--solo', G], { cwd: R, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); return `${r.stdout || ''}${r.stderr || ''}`; };

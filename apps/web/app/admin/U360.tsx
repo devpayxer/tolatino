@@ -205,6 +205,8 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
           titulo: E2(`Cambiar la ciudad de ${corto}`, `Change ${corto}’s city`), sub: E2("Se salta la regla de 30 días. Si la ciudad aún no abre, queda en su lista de espera.", "It skips the 30-day rule. If the city isn’t open yet, they go on its waitlist."),
           elegir: { label: E2("CIUDAD NUEVA", "NEW CITY"), items: u.ciudades.filter((c) => c.id !== u.city_id).map((c) => ({ k: c.id, l: `${c.name}${c.status !== "on" ? E2(" · lista de espera", " · waitlist") : ""}` })) },
           nota: "interna", hacer: (m, e) => cambiarCiudadUsuario(u.id, e ?? "", m) }) }] }]} /> : null}
+        {/* S-55 · Quién del equipo abrió esta ficha (staff_reads): la misma pieza que «QUIÉN LA LEYÓ» de El Compa. */}
+        <PanelBloques bloques={[{ type: "rows", k: E2("QUIÉN ABRIÓ ESTA FICHA", "WHO OPENED THIS PROFILE"), items: u.lecturas.map((r, i) => ({ key: `lec${i}`, icon: "users", t: r.quien ?? E2("Alguien del equipo", "Someone on the team"), s: haceUsr(r.at, ahora, en), chev: false, compact: true })) }]} />
       </>);
   } else if (tab === "confianza") {
     const REP: Record<string, string> = { no_es: E2("No es de este negocio", "Not from this business"), inapropiado: E2("Contenido inapropiado", "Inappropriate content"), datos: E2("Muestra datos personales", "Shows personal data"), spam: E2("Es publicidad o spam", "Ad or spam"), otro: E2("Otro motivo", "Other reason") };

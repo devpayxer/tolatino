@@ -7,7 +7,8 @@ import { recalcularFiltrosSP } from "@/lib/salud-pro";
 import { LIC_LEGAL, NO_HAGO } from "@/lib/no-hago";
 import type { PoolClient } from "pg";
 import { mismoOrigen } from "@/lib/cuenta";
-import { quienLaDio, RENUEVA_DIAS } from "@/lib/licencias-comun";
+import { diaReal, FALTA_FECHA_SQL, quienLaDio, RENUEVA_DIAS } from "@/lib/licencias-comun";
+import { fechaIso } from "@/lib/admin-alcohol-comun";
 import { db, tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { aBase, diaValido, type DiaPanel } from "@/lib/panel-reglas";
@@ -299,6 +300,8 @@ export async function selloPedir(id: string): Promise<Res> {
   const a = await entrar(id, "set");
   if (!a) return SIN_ACCESO;
   const r = await tx(async (c) => {
+    // 23 dic (S-54) · El negocio se bloquea primero, como en «Revisar el sello» del 360: pedirlo a la vez desde los dos lados deja una sola solicitud.
+    await c.query(`select 1 from businesses where id = $1 for update`, [a.negocio.id]);
     const ult = (await c.query<{ id: string; status: string }>(`select id::text, status from verification_requests where business_id = $1 order by created_at desc limit 1 for update`, [a.negocio.id])).rows[0];
     if (ult && ["review", "ok"].includes(ult.status)) return ult.status === "ok" ? "ya" : "revision";
     const veces = (await c.query<{ n: number }>(`select count(*)::int as n from verification_requests where business_id = $1 and created_at > now() - interval '1 day'`, [a.negocio.id])).rows[0]!.n;
@@ -322,6 +325,8 @@ export async function selloCancelar(id: string): Promise<Res> {
   const a = await entrar(id, "set");
   if (!a) return SIN_ACCESO;
   await tx(async (c) => {
+    // Primero el caso y después la solicitud, en el mismo orden que decidirSello: así cancelar y decidir a la vez no se traban.
+    await c.query(`select 1 from queue_items where business_id = $1 and queue = 'sello' and status = 'open' order by id for update`, [a.negocio.id]);
     const v = (await c.query<{ id: string }>(`update verification_requests set status = 'canceled' where business_id = $1 and status in ('review', 'info') returning id::text`, [a.negocio.id])).rows;
     for (const x of v) await c.query(`update queue_items set status = 'decided', decision = 'canceled', reason = 'El dueño canceló la solicitud', decided_at = now() where queue = 'sello' and subject_id = $1 and status = 'open'`, [x.id]);
     await auditar(c, a, "panel.sello_cancelar", null, null);
@@ -386,7 +391,7 @@ export async function licenciaNumero(id: string, licId: string, numero: string, 
     if (l.local && !dio) return "quien";
     if (l.number === n && l.quien === dio) { await auditar(c, a, "panel.licencia_numero", null, { licencia: licId }); return null; }
     // Un número nuevo se vuelve a revisar: sale «en revisión» hasta que el equipo lo confirme en el registro.
-    await c.query(`update licenses set number = $2, issued_by = $3, expires_on = null, status = 'review', biz_reason = null, updated_at = now() where id = $1::bigint`, [licId, n, dio]);
+    await c.query(`update licenses set number = $2, issued_by = $3, expires_on = null, status = 'review', fecha_dicha = null, biz_reason = null, updated_at = now() where id = $1::bigint`, [licId, n, dio]); // su plazo lo borra la base
     await c.query(`select licencias_refrescar($1)`, [a.negocio.id]); await (await import("@/lib/ninos")).recalcularFiltrosNinos(c, a.negocio.id); // Niños: la tarjeta sigue a la licencia del DHS (4eb)
     await recalcularFiltrosSP(c, a.negocio.id); // «El médico habla español» sale de las licencias verificadas del equipo
     await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('lic', 'license', $1, $2, $3) on conflict do nothing`, [l.id, a.negocio.id, a.negocio.city_id]);
@@ -405,8 +410,8 @@ export async function licenciaRenovada(id: string, licId: string): Promise<Res> 
   if (!/^\d{1,18}$/.test(String(licId))) return no("Esa licencia no existe.", "That license doesn’t exist.");
   const r = await tx(async (c) => {
     const l = (await c.query<{ id: string; numero: string | null; vigente: boolean; pronto: boolean; est: string }>(
-      `select l.id::text, l.number as numero, l.status as est, l.status = 'valid' and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(l.city_id, now())) as vigente,
-              coalesce(l.expires_on <= fecha_en_ciudad(l.city_id, now()) + $3::int, false) as pronto
+      `select l.id::text, l.number as numero, l.status as est, l.status = 'valid' and licencia_vale(l.id) as vigente,
+              coalesce(l.expires_on <= fecha_en_ciudad(l.city_id, now()) + $3::int, ${FALTA_FECHA_SQL("l", "k")}) as pronto
          from licenses l join license_kinds k on k.key = l.kind and not k.alcohol where l.id = $1::bigint and l.business_id = $2 and l.status <> 'withdrawn' for update of l`, [licId, a.negocio.id, RENUEVA_DIAS])).rows[0];
     if (!l) return "no";
     if (!l.numero) return "numero";
@@ -423,6 +428,32 @@ export async function licenciaRenovada(id: string, licId: string): Promise<Res> 
   });
   if (r === "numero") return no("Primero escribe el número de tu licencia.", "First enter your license number.");
   if (r === "lejos") return no("Todavía le queda tiempo: avísanos cuando falten 60 días o menos.", "It still has time: let us know when 60 days or fewer are left.");
+  if (r) return no("Esa licencia no existe.", "That license doesn’t exist.");
+  return { ok: true };
+}
+/* 1235 · Hasta cuándo vale, como lo dice el documento del negocio (MM/DD/AAAA). Es su palabra: no cambia si la licencia cuenta. El equipo la ve en el caso y pone la que comprueba. */
+export async function licenciaFecha(id: string, licId: string, fecha: string): Promise<Res> {
+  const a = await entrar(id, "page");
+  if (!a) return SIN_ACCESO;
+  if (!/^\d{1,18}$/.test(String(licId))) return no("Esa licencia no existe.", "That license doesn’t exist.");
+  const f = typeof fecha === "string" ? fechaIso(fecha) : null;
+  if (!diaReal(f)) return no("Escribe la fecha como MM/DD/AAAA.", "Type the date as MM/DD/YYYY.");
+  const r = await tx(async (c) => {
+    const l = (await c.query<{ id: string; est: string; falta: boolean; dicha: string | null; pasada: boolean; lejos: boolean }>(
+      `select l.id::text, l.status as est, ${FALTA_FECHA_SQL("l", "k")} as falta, l.fecha_dicha::text as dicha, $3::date < fecha_en_ciudad(l.city_id, now()) as pasada, $3::date > fecha_en_ciudad(l.city_id, now()) + 3660 as lejos
+         from licenses l join license_kinds k on k.key = l.kind and not k.alcohol where l.id = $1::bigint and l.business_id = $2 and l.status <> 'withdrawn' for update of l`, [licId, a.negocio.id, f])).rows[0];
+    if (!l) return "no";
+    if (!l.falta || !["valid", "review"].includes(l.est)) return "tiene";
+    if (l.pasada) return "pasada";
+    if (l.lejos) return "lejos";
+    if (l.dicha !== f) await c.query(`update licenses set fecha_dicha = $2::date, updated_at = now() where id = $1::bigint`, [licId, f]);
+    await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('lic', 'license', $1, $2, $3) on conflict do nothing`, [l.id, a.negocio.id, a.negocio.city_id]);
+    if (l.dicha !== f) await auditar(c, a, "panel.licencia_fecha", { licencia: licId, fecha: l.dicha }, { licencia: licId, fecha: f });
+    return null;
+  });
+  if (r === "tiene") return no("Esa licencia no espera una fecha.", "That license isn’t waiting for a date.");
+  if (r === "pasada") return no("Esa fecha ya pasó: renueva la licencia y escribe la nueva.", "That date has passed: renew the license and enter the new one.");
+  if (r === "lejos") return no("Revisa el año: la fecha queda demasiado lejos.", "Check the year: the date is too far away.");
   if (r) return no("Esa licencia no existe.", "That license doesn’t exist.");
   return { ok: true };
 }

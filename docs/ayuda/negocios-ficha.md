@@ -1,6 +1,6 @@
 # La página de un negocio · A business page
 
-_Pantallas: APP-NEG-LISTING «ficha del negocio» (Pro y Free). Versión: 5 nov 2026. Audiencia: vecino. Tema: explorar._
+_Pantallas: APP-NEG-LISTING «ficha del negocio» (Pro y Free). Versión: 23 dic 2026. Audiencia: vecino. Tema: explorar._
 
 ## Qué hace
 Muestra todo lo que necesitas saber de un negocio antes de ir o llamar: fotos, a qué se dedica, si está abierto
@@ -25,6 +25,15 @@ Si una foto no es del negocio, es inapropiada, muestra datos personales o es spa
 motivo y envía. La foto sigue visible mientras una persona de To'Latino la revisa (48 h). Un negocio Free muestra
 hasta 6 fotos.
 
+## Reportar un negocio o una propiedad
+Al pie de la página de un negocio está **Reportar este negocio**; al pie de la hoja de una propiedad (Bienes Raíces), **Reportar esta propiedad**. Elige el
+motivo, escribe una nota si quieres y toca **Enviar reporte**.
+- **De un negocio:** no existe o cerró · datos falsos · se hace pasar por otro · es una estafa · es ofensivo · otra cosa.
+- **De una propiedad:** ya no está disponible · es una estafa · datos o precio falsos · discrimina · otra cosa.
+
+Lo revisa una persona de To'Latino y te llega un aviso con el resultado. El negocio no sabe quién lo reportó. Mientras tanto sigue visible: nada se oculta
+solo por juntar reportes.
+
 ## Qué pasa en cada caso
 | Caso | Qué ve la persona | Qué hacer |
 |---|---|---|
@@ -35,6 +44,12 @@ hasta 6 fotos.
 | El enlace del negocio no existe o el negocio no está activo | Página «no encontrada» | Buscarlo por su nombre. |
 | Reporta una foto sin haber entrado | Le lleva a **Entra** y vuelve a la misma foto | Entrar y enviar el reporte. |
 | Ya reportó esa foto | «Ya la reportaste · To'Latino la revisa en 48 h» | Esperar la revisión. |
+| Reporta el negocio o la propiedad sin haber entrado | Le lleva a **Entra** y vuelve a la página del negocio | Entrar y enviar el reporte. |
+| Ya reportó ese negocio o esa propiedad y sigue en revisión | «Ya lo habías reportado. To'Latino lo revisa.» | Esperar el aviso. |
+| Ya le llegó el resultado y ve algo nuevo | Puede reportarlo otra vez | Decir en la nota qué cambió. |
+| Reporta su propio negocio, donde trabaja, o el de su otra cuenta | «Es tu negocio, o trabajas ahí (…): lo tuyo no se reporta.» | Cambiarlo desde el panel. |
+| El negocio o la propiedad dejó de salir mientras escribía | «Eso ya no está en la página.» | — |
+| Manda muchos reportes en un día | Desde 10 en 24 horas se frena; una cuenta en su primer día, antes | Volver mañana. |
 | Tiene menos de 5 reseñas | «Nuevo · en To'Latino» o «3 reseñas» en vez de estrellas | Normal. |
 
 ## Preguntas frecuentes
@@ -42,12 +57,15 @@ hasta 6 fotos.
   salen en «Próximos cambios».
 - **¿Por qué no veo el menú o los servicios?** Cada negocio enseña lo que vende en su pestaña (Menú, Servicios, Tienda…). Si no sale,
   ese negocio no lo ha puesto todavía o es Free con lo esencial.
+- **¿El negocio sabe que lo reporté?** No. Ni quién lo reportó ni lo que escribiste.
+- **¿Por qué sigue visible si lo reporté?** Porque lo decide una persona después de revisarlo. Si corres peligro ahora, llama al 911.
 - **¿Qué significa «Relacionados»?** Que los dos negocios confirmaron que son sucursales o del mismo dueño.
 
 ## Para El Compa
 <!-- solo-equipo -->
 - Repite el estado tal como lo dice la página («Abierto hasta las 9 PM»); no adivines horarios.
 - Si alguien dice que un dato de un negocio está mal, sugiérele avisar a Soporte; el dueño lo corrige desde su panel.
+- Si dice que un negocio o una propiedad es falso, una estafa o discrimina: «Reportar este negocio» al pie de su página, o «Reportar esta propiedad» al pie de su hoja. No prometas que se va a ocultar.
 
 ## English
 
@@ -70,6 +88,15 @@ Tap any photo (or «See all N photos») to open the **gallery**: all of the busi
 swiping or with the ← → keys on a computer (Esc closes). If a photo is not of the business, is inappropriate, shows personal data or is spam, tap **Report
 photo**, pick the reason and send. The photo stays visible while a To'Latino person reviews it (48 h). A Free business shows up to 6 photos.
 
+### Report a business or a property
+At the bottom of a business page there is **Report this business**; at the bottom of a property's sheet (Real Estate), **Report this property**. Pick the reason,
+write a note if you want and tap **Send report**.
+- **A business:** doesn't exist or closed · false information · pretends to be another business · it's a scam · it's offensive · something else.
+- **A property:** no longer available · it's a scam · false details or price · it discriminates · something else.
+
+A To'Latino person reviews it and you get a notice with the result. The business does not know who reported it. Meanwhile it stays visible: nothing is hidden just
+for getting reports.
+
 ### What happens in each case
 | Case | What the person sees | What to do |
 |---|---|---|
@@ -80,15 +107,24 @@ photo**, pick the reason and send. The photo stays visible while a To'Latino per
 | The business link does not exist or the business is not active | «Not found» page | Search for it by name. |
 | They report a photo without having signed in | It takes them to **Sign in** and returns to the same photo | Sign in and send the report. |
 | They already reported that photo | «You already reported it · To'Latino reviews it within 48 h» | Wait for the review. |
+| They report the business or the property without having signed in | It takes them to **Sign in** and returns to the business page | Sign in and send the report. |
+| They already reported that business or property and it is under review | «You had already reported it. To'Latino reviews it.» | Wait for the notice. |
+| They already got the result and see something new | They can report it again | Say in the note what changed. |
+| They report their own business, where they work, or their other account's | «It's your business, or you work there (…): you can't report your own.» | Change it from the dashboard. |
+| The business or property stopped showing while they were writing | «That is no longer on the page.» | — |
+| They send many reports in one day | It stops at 10 in 24 hours; an account on its first day, sooner | Come back tomorrow. |
 | It has fewer than 5 reviews | «New · on To'Latino» or «3 reviews» instead of stars | Normal. |
 
 ### FAQ
 - **Are the hours real?** Yes: they are the ones the business set, with the city's time. Holiday changes show in «Upcoming changes».
 - **Why don't I see the menu or the services?** Each business shows what it sells in its tab (Menu, Services, Shop…). If it does not show, that business has not
   put it up yet or is Free with the essentials.
+- **Does the business know I reported it?** No. Neither who reported it nor what you wrote.
+- **Why is it still visible if I reported it?** Because a person decides after reviewing it. If you are in danger now, call 911.
 - **What does «Related» mean?** That both businesses confirmed they are branches or have the same owner.
 
 ### For El Compa
 <!-- solo-equipo -->
 - Repeat the status exactly as the page says («Open until 9 PM»); do not guess hours.
 - If someone says a detail of a business is wrong, suggest telling Support; the owner fixes it from their panel.
+- If they say a business or a property is fake, a scam or discriminates: «Report this business» at the bottom of its page, or «Report this property» at the bottom of its sheet. Do not promise it will be hidden.

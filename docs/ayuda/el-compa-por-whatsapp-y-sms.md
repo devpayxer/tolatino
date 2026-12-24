@@ -15,8 +15,15 @@ Audiencia: vecino. Tema: cuenta._
   solicitud** y **No, dejarla**. Sin tu toque en la app no cambia nada.
 - Si escribes desde un número sin cuenta, o con una cuenta que no lo encendió, recibes siempre la misma respuesta: cómo entrar a To'Latino y
   dónde encenderlo. Nunca datos de nadie.
-- Si un negocio Pro conectó su número de WhatsApp a To'Latino, cuando está **cerrado** El Compa puede contestar en su nombre con lo que dice
-  su página (horario, dirección, lo que ofrece y cómo pedir). No usa nada de tu cuenta y lo que no sabe se lo pasa al negocio.
+- Si un negocio Pro conectó su número de WhatsApp o SMS a To'Latino y encendió las respuestas automáticas, El Compa puede contestar en su nombre
+  cuando está fuera de su horario (o a cualquier hora, si el negocio lo eligió) con lo que dice su página (horario, dirección, lo que ofrece y cómo
+  pedir). No usa nada de tu cuenta y lo que no sabe se lo pasa al negocio. En Doctores y Medicina y en Profesionales
+  (abogados, impuestos, seguros, notaría…) no contesta: la primera vez que le escribes a uno de esos negocios recibes un aviso automático igual para
+  todos (que te contesta en su horario, el 911 y el 988), y otra vez si pasas 30 días sin escribirle. Nadie lee tu mensaje para mandarlo.
+
+- **Siempre sabes que es una IA**: el primer mensaje de una conversación empieza por «Soy El Compa, el asistente de IA de To'Latino» (o del
+  negocio) y los que siguen por «El Compa, IA:». Lo que te escribe una persona del equipo y las confirmaciones de STOP y START no llevan esa marca. Tampoco el
+  aviso automático de los negocios de Doctores y Profesionales: no lo escribe El Compa.
 
 ## Cómo se usa
 1. En la app: **Mi cuenta › Avisos › El Compa** → enciende **Hablar con El Compa por WhatsApp y SMS**.
@@ -33,9 +40,13 @@ Audiencia: vecino. Tema: cuenta._
   cada una. Contesta **solo con el número** («R-1042»), sin volver a escribir «cancela»: elige esa y sigue lo que pedías, con su enlace de un uso.
   Si el número no es de ninguna tuya, te lo dice y vuelve a preguntar. El número solo, sin que El Compa te haya preguntado antes, no prepara nada.
 - **El enlace ya se usó o venció (30 minutos):** lo dice y no hace nada. Pídeselo otra vez a El Compa.
-- **Dinero, tu cuenta o algo de seguridad:** pasa tu caso a una persona del equipo (te dice el número TK-…). Si es una emergencia, llama al 911.
-- **STOP:** deja de mandarte mensajes por ese número al instante (también los avisos por SMS de To'Latino) y queda anotado. Con **START**
-  vuelve. Mientras estás de baja no te contesta nada.
+- **Dinero o algo de seguridad:** pasa tu caso a una persona del equipo (te dice el número TK-…). Si es cambiar tu teléfono, tu ciudad o tu
+  privacidad, te manda un enlace de un uso para abrir Mi cuenta. Si es una emergencia, llama al 911.
+- **Escribes que quieres hacerte daño:** te contesta la línea **988** (llamar o escribir) y **911** si hay peligro ahora, aunque no tengas cuenta,
+  no lo hayas encendido, hayas llegado al límite del día o El Compa esté apagado. Cada vez que lo escribas; si son más de 10 en un día, una por hora. No se salta un **STOP** ni un canal apagado.
+  Al número de un negocio de Doctores y Medicina o de Profesionales es distinto: ahí El Compa no lee, y solo recibes el aviso automático con el 911 y el 988. Si estás en peligro, no esperes una respuesta: llama.
+- **STOP:** deja de mandarte mensajes al instante por el canal y el número al que lo enviaste (SMS o WhatsApp), y queda anotado. Si lo envías por
+  SMS al número de To'Latino, también paran los avisos por SMS de To'Latino. Con **START** vuelve. Mientras estás de baja no te contesta nada.
 - **Escribiste muchos mensajes en un día:** te avisa una vez que llegaste al límite y sigue en la app.
 - **De noche** (10 PM a 7 AM en tu ciudad): si te contesta en el momento, te llega; si la respuesta se atrasó, no te escribe de noche.
 - **WhatsApp:** solo te contesta dentro de las 24 horas después de tu último mensaje (la regla de WhatsApp).
@@ -47,8 +58,8 @@ Audiencia: vecino. Tema: cuenta._
 - **¿Qué pasa si cambio de número?** El Compa usa el teléfono de tu cuenta. Si lo cambias en Mi cuenta, contesta al nuevo.
 - **¿El enlace me deja entrar sin código?** No. Nunca entra a nadie: siempre te pide entrar como siempre.
 - **¿Cuesta algo?** No para ti. Tu compañía puede cobrarte los mensajes según tu plan.
-- **¿Qué se guarda?** Lo que hablas con El Compa, tapado (sin tarjetas, contraseñas ni códigos), como en la app. Del registro de mensajes, el
-  texto se borra a los 30 días. Mira «Privacidad de El Compa».
+- **¿Qué se guarda?** Lo que hablas con El Compa, como en la app: tapamos lo que reconocemos (tarjetas, contraseñas, códigos); no los escribas. Del
+  registro de mensajes, el texto se borra a los 30 días. Mira «Privacidad de El Compa».
 
 ## English
 
@@ -63,8 +74,15 @@ Audiencia: vecino. Tema: cuenta._
   up** with **Yes, cancel the request** and **No, keep it**. Without your tap in the app, nothing changes.
 - If you write from a number without an account, or with an account that did not turn it on, you always get the same reply: how to sign in to
   To'Latino and where to turn it on. Never anyone's data.
-- If a Pro business connected its WhatsApp number to To'Latino, when it is **closed** El Compa can reply on its behalf with what its page says
-  (hours, address, what it offers and how to order). It uses nothing from your account, and what it does not know it passes to the business.
+- If a Pro business connected its WhatsApp or SMS number to To'Latino and turned on automatic replies, El Compa can reply on its behalf outside its
+  hours (or at any time, if the business chose that) with what its page says (hours, address, what it offers and how to order). It uses nothing from
+  your account, and what it does not know it passes to the business. It does not reply for businesses in Doctors and Medicine or in
+  Professionals (lawyers, taxes, insurance, notary…): the first time you write to one of those businesses you get an automatic notice, the same for
+  everyone (that it replies during its hours, 911 and 988), and again if you go 30 days without writing to it. Nobody reads your message to send it.
+
+- **You always know it is an AI**: the first message of a conversation starts with «I'm El Compa, To'Latino's AI assistant» (or the business's)
+  and the following ones with «El Compa, AI:». What a person on the team writes to you and the STOP and START confirmations do not carry that mark.
+  Neither does the automatic notice from businesses in Doctors and Professionals: El Compa does not write it.
 
 ### How to use it
 1. In the app: **My account › Notifications › El Compa** → turn on **Talk to El Compa by WhatsApp and SMS**.
@@ -82,10 +100,14 @@ Audiencia: vecino. Tema: cuenta._
   its one-use link. If the number is not one of yours, it tells you and asks again. A number on its own, when El Compa has not asked you first,
   prepares nothing.
 - **The link was already used or expired (30 minutes):** it says so and does nothing. Ask El Compa for it again.
-- **Money, your account or something about safety:** it passes your case to a person on the team (it tells you the number TK-…). If it is an
-  emergency, call 911.
-- **STOP:** it stops sending you messages from that number right away (also To'Latino's SMS notices) and it is recorded. With **START** it comes
-  back. While you are opted out it does not reply to anything.
+- **Money or something about safety:** it passes your case to a person on the team (it tells you the number TK-…). If it is changing your phone,
+  your city or your privacy, it sends you a one-use link to open My account. If it is an emergency, call 911.
+- **You write that you want to hurt yourself:** it replies with the **988** line (call or text) and **911** if there is danger right now, even if you
+  have no account, did not turn it on, reached the day's limit or El Compa is off. Every time you write it; after more than 10 in a day, once an hour. It never overrides a **STOP** or a channel that is off.
+  At the number of a business in Doctors and Medicine or Professionals it is different: El Compa does not read there, and you only get the automatic notice with 911 and 988. If you are in danger, do not wait for a reply: call.
+- **STOP:** it immediately stops sending you messages on the channel and number you sent it to (SMS or WhatsApp), and it is recorded. If you send it
+  by SMS to To'Latino's number, To'Latino's SMS notices stop too. With **START** it comes back. While you are opted out it does not reply to
+  anything.
 - **You wrote many messages in one day:** it tells you once that you reached the limit and carries on in the app.
 - **At night** (10 PM to 7 AM in your city): if it replies right away, you get it; if the reply was delayed, it does not write to you at night.
 - **WhatsApp:** it only replies within 24 hours after your last message (WhatsApp's rule).
@@ -97,5 +119,5 @@ Audiencia: vecino. Tema: cuenta._
 - **What happens if I change my number?** El Compa uses the phone of your account. If you change it in My account, it replies to the new one.
 - **Does the link let me in without a code?** No. It never signs anyone in: it always asks you to sign in as usual.
 - **Does it cost anything?** Not to you. Your carrier may charge you for the messages depending on your plan.
-- **What is kept?** What you talk about with El Compa, masked (no cards, passwords or codes), as in the app. In the message log, the text is
-  erased after 30 days. See «El Compa privacy».
+- **What is kept?** What you talk about with El Compa, as in the app: we cover what we recognize (cards, passwords, codes); do not type them. In the
+  message log, the text is erased after 30 days. See «El Compa privacy».

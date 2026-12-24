@@ -40,7 +40,7 @@ export function compaBloques(c: Ctx): Sec {
     { type: "group", k: E2("PREGÚNTALE SOBRE TU PANEL", "ASK ABOUT YOUR DASHBOARD") },
   );
   const items: { t: string; mine?: boolean; soft?: boolean; m?: string }[] = (h?.msjs ?? []).map((m) => m.de === "user" ? { t: m.t, mine: true }
-    : { t: m.t, soft: true, m: `EL COMPA · ${m.motor === "reglas" ? E2("SIN IA", "NO AI") : "IA"}${m.etiqueta ? ` · ${m.etiqueta}${m.fuente ? ` · ${(c.es ? m.fuente.titulo.es : m.fuente.titulo.en).toUpperCase()}` : ""}` : ""}` });
+    : { t: m.t, soft: true, m: `EL COMPA · ${m.motor === "reglas" ? E2("ASISTENTE AUTOMÁTICO", "AUTOMATIC ASSISTANT") : "IA"}${m.etiqueta ? ` · ${m.etiqueta}${m.fuente ? ` · ${(c.es ? m.fuente.titulo.es : m.fuente.titulo.en).toUpperCase()}` : ""}` : ""}` });
   if (pend) items.push({ t: pend, mine: true }, { t: E2("El Compa está escribiendo…", "El Compa is typing…"), soft: true });
   if (items.length) out.push({ type: "thread", items });
   const ult = h?.msjs.length ? h.msjs[h.msjs.length - 1]! : null;
@@ -78,6 +78,13 @@ function autoBloques(c: Ctx): Bloque[] {
   const { E2, d, es } = c, a = c.cpaAuto;
   if (!a || !a.puede) return [];
   const out: Bloque[] = [{ type: "group", k: E2("RESPUESTAS AUTOMÁTICAS", "AUTO-REPLIES") }];
+  // Doctores, abogados y Profesionales: no hay nada que encender (el servidor tampoco deja). Una línea que dice por qué y lo de Mensajes de siempre.
+  if (a.caso) {
+    out.push({ type: "note", tone: "info", icon: "shield", t: a.caso === "salud" ? E2("En Doctores y Medicina, El Compa no lee ni contesta los mensajes de tus pacientes: contestas tú.", "In Doctors and Medicine, El Compa does not read or reply to your patients’ messages: you reply yourself.")
+      : a.caso === "abogados" ? E2("En abogados e inmigración, y mientras no elijas a qué te dedicas, El Compa no lee ni contesta los mensajes de tus clientes: contestas tú.", "In legal and immigration services, and until you choose what you do, El Compa does not read or reply to your clients’ messages: you reply yourself.")
+      : E2("En Profesionales, El Compa no contesta solo a tus clientes. Con Pro puedes pedirle un borrador dentro de cada conversación de Mensajes: lo revisas y lo mandas tú.", "In Professionals, El Compa does not reply to your clients on its own. With Pro you can ask it for a draft inside each conversation in Messages: you review it and send it yourself.") });
+    return out;
+  }
   if (!a.pro) {
     out.push({ type: "lock", t: E2("El Compa contesta a tus clientes cuando tú no puedes", "El Compa replies to your clients when you can’t"),
       s: d.cat === "NEG-FOOD" ? E2("Horario, dirección, menú y cómo pedir, con los datos de tu página. Siempre dice que es IA y lo que no sabe te lo pasa.", "Hours, address, menu and how to order, from your page. It always says it’s AI and passes on what it doesn’t know.")
@@ -116,8 +123,8 @@ function autoBloques(c: Ctx): Bloque[] {
     { type: "rows", k: E2("POR DÓNDE", "WHERE"), items: [{ key: "app", icon: "chat", t: E2("Chat de To’Latino", "To’Latino chat"), s: E2("En tu página y en Mensajes.", "On your page and in Messages."), tag: E2("ENCENDIDO", "ON"), tone: "signal", chev: false },
       ...(["whatsapp", "sms"] as const).map((k) => { const on = a.canales.includes(k), con = a.conectados[k], L = k === "whatsapp" ? "WhatsApp" : "SMS";
         return { key: k, icon: "phone", t: L, chev: false,
-          s: !con ? E2(`Sin tu número de ${L} conectado a To’Latino. Para conectarlo, escríbele a Soporte.`, `Your ${L} number is not connected to To’Latino. To connect it, write to Support.`)
-            : E2(`A tu número de ${L}. Lo que El Compa no contesta lo ves en tu ${k === "whatsapp" ? "WhatsApp" : "teléfono"}, como siempre.`, `To your ${L} number. What El Compa doesn’t answer you see on your ${k === "whatsapp" ? "WhatsApp" : "phone"}, as always.`),
+          s: !con ? E2(`Sin tu número de ${L} conectado a To’Latino. Todavía no conectamos números de negocios.`, `Your ${L} number is not connected to To’Latino. We don’t connect business numbers yet.`)
+            : E2(`A tu número de ${L}: ahí también contesta El Compa.`, `To your ${L} number: El Compa replies there too.`),
           ...(con ? { tgOn: on, onTg: () => c.run(() => compaAutoGuardar(d.id, { canales: on ? a.canales.filter((x) => x !== k) : [...a.canales, k] }), on ? E2(`${L} apagado.`, `${L} off.`) : E2(`${L} encendido.`, `${L} on.`)) }
             : { tag: E2("SIN NÚMERO", "NO NUMBER"), tone: "neutral" }) }; })] },
     { type: "note", tone: "ink", icon: "shield", t: E2("Siempre dice que es IA. Nunca confirma citas ni pedidos, no da descuentos ni cambia precios, no mueve dinero y no comparte tu teléfono. Si se lo piden, te lo pasa y sale en Mensajes.",
