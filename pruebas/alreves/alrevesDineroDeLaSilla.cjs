@@ -28,7 +28,7 @@ const casos = [
   [G, L + 'admin-dinero.ts', "interval '50 days' and not ${PAGO_DE_SILLA(\"p.operation_id\")}", "interval '50 days'"],
   [G, L + 'admin-dinero.ts', "case when ${EN_SILLA(\"o\", \"m\")} then coalesce(m.display_name, '—') end as silla", 'null as silla'],
   [G, L + 'datos/exportar.ts', ' and not ${PAGO_DE_SILLA("p.operation_id")}', ''],
-  [G, L + 'datos/exportar.ts', 'case when ${EN_SILLA("o", "m")} then 0 when', 'case when false then 0 when'],
+  [G, L + 'datos/exportar.ts', ' filter (where (${EN_SILLA("o", "m")}) is not true)', ''],
   [G, L + 'datos/exportar.ts', 'end as cobra_quien_renta_silla', 'end as otra'],
 ];
 let bien = 0, total = 0;

@@ -1,5 +1,6 @@
 -- 24 dic (Seguridad · S-118) · Con la cuenta del dueño suspendida, equipo_hoy (1353) no lo cuenta. Un aviso que solo es suyo (dinero, licencia, una cita que nadie más abre) no se pierde: se guarda
 --   y lo ve cuando su cuenta vuelve. Mientras tanto no lo abre ni le suena: eso lo dice aviso_vive, que no cambia. Es la función de la 1242 entera más esa fila. Guardián avisosDelEquipo. Idempotente.
+-- compatible: la misma firma y las mismas columnas; solo devuelve además al dueño suspendido, y el aviso se le guarda como cualquier otro. Vuelta atrás: la función de la 1242.
 begin;
 set local lock_timeout = '5s';
 create or replace function avisos_equipo(p_negocio text, p_tpl text, p_ref_kind text, p_ref_id text, p_asignada uuid default null)

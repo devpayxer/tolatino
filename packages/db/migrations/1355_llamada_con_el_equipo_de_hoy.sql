@@ -1,5 +1,6 @@
 -- 24 dic (Seguridad · S-118) · En la llamada de un envío, «el negocio» es quien abre Hoy o Entrega HOY: la función de la 0292 leía el equipo por su cuenta. Ahora pregunta a equipo_hoy_puede,
 --   como lib/llamada.ts. Lo demás, igual. Guardián equipoUnaSolaPuerta. Idempotente.
+-- compatible: la misma firma y la misma respuesta sí o no; quien abre Hoy o Entrega hoy sigue llamando. Vuelta atrás: la función de la 0292.
 begin;
 set local lock_timeout = '5s';
 create or replace function llamada_quien_es(p_leg bigint, p_de text, p_user uuid, p_hash text) returns boolean language sql stable as $$

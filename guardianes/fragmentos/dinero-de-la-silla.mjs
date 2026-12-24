@@ -30,7 +30,7 @@ export function dineroDeLaSilla({ readFileSync, existsSync, falla, sinComent }) 
   pide(ad, AD, "p.captured_at > now() - interval '50 days' and not ${PAGO_DE_SILLA(\"p.operation_id\")}", "Super Admin › Dinero: los pagos semanales al banco suman lo de las sillas");
   pide(ad, AD, "case when ${EN_SILLA(\"o\", \"m\")} then coalesce(m.display_name, '—') end as silla", "Super Admin › Dinero: la lista de cobros no dice cuál es de una silla");
   pide(ex, EX, "where p.business_id = $1 and not ${PAGO_DE_SILLA(\"p.operation_id\")}", "el archivo del negocio lleva entre sus cobros los de las sillas");
-  pide(ex, EX, "sum(case when ${EN_SILLA(\"o\", \"m\")} then 0", "el archivo del negocio suma en sus clientes lo que cobró una silla");
+  pide(ex, EX, "filter (where (${EN_SILLA(\"o\", \"m\")}) is not true))::int as total_cents", "el archivo del negocio suma en sus clientes lo que cobró una silla");
   pide(ex, EX, "end as cobra_quien_renta_silla", "el archivo del negocio no dice qué citas cobra quien renta una silla");
   // (3)
   const c = sinComent(CP), t = sinComent(CT);
