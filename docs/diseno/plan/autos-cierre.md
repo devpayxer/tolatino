@@ -79,8 +79,9 @@ Lista cerrada: los 14 puntos que frenan abrir (AUT-1, 2, 3, 33, 34, 42, 43, 48, 
 
 | Punto | Qué quedaba | Estado | Prueba | Subida |
 |---|---|---|---|---|
-| AUT-50 | Un servicio sin precio decía «Gratis» al ver cómo se paga, y la grúa ofrecía «Pedir oferta» | Hecho | visitas-lo-que-vio | A2 |
+| AUT-50 | Un servicio sin precio decía «Gratis» al ver cómo se paga, y la grúa ofrecía «Pedir oferta» | Hecho | visitas-lo-que-vio | A1 |
 | AUT-83 | «Vendido hoy» salía en $0 en Hoy fuera de Comida | Hecho | cita-pago-total (en pantalla) | A2 |
+| (dinero) | Guardar «Citas» en el panel podía cambiar en silencio en qué servicios se pide el depósito | Hecho | citas-deposito-guardar | A2 |
 | AUT-77 | «Esperas en el taller» debajo de la hora de un traslado | Hecho | se mira en pantalla | A2 |
 | AUT-74 | «CUÁNDO» daba dos horas de más en una urgencia | Hecho | urgencia-ui | A2 |
 | AUT-16 | Con una cotización, «Cambiar» dejaba elegir otro carro y la cita salía con el cotizado | Hecho | autos-segunda | A2 |
