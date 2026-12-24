@@ -290,7 +290,7 @@ Pasa si el cliente aprueba el estimado con una tarjeta y «Encontré algo más»
 - **AUT-69 ·** En el alta en inglés salen «23 ENE» y «EN TO'LATINO» (`app/(app)/publica/acciones.ts:152`, `:212`; `vista.ts:39`). En pantalla y código.
 - **AUT-70 ·** El dueño no recibe aviso cuando el equipo le verifica o le quita ASE, inspector o seguros. En pantalla (ASE) y código.
 - **AUT-73 ·** La ayuda dice que la respuesta a una reseña no se cambia, y el panel deja editarla 3 veces en 7 días, a propósito (`docs/ayuda/panel-resenas.md:14`, `:24`, `:34`, `:47`, `:57`, `:67`). Todas las categorías. En pantalla y código.
-- **AUT-80 ·** Al negocio que pierde un auxilio, «Ver la visita» le abre «Cita no encontrada» (`app/panel/Solicitudes.tsx:243`). En pantalla, dos veces, y código.
+- **AUT-80 ·** Al negocio que pierde un auxilio, «Ver la visita» le abre «Cita no encontrada» (`app/panel/Solicitudes.tsx:243`). Repetido de HGR-21. En pantalla, dos veces, y código.
 - **AUT-81 ·** «Ya no la necesito» cancela el auxilio de un toque, sin preguntar; al negocio no le avisa y su panel dice «Se cerró sin que nadie la tomara» (`lib/solicitudes.ts:298-303`, `app/panel/Solicitudes.tsx:242`). En pantalla, dos veces, y código.
 - **AUT-82 ·** Textos del servicio a domicilio: al terminar una grúa, «lo pagas en el negocio»; en un lavado, «El mecánico va a donde está» y «El taller te da el estimado» (`lib/pago-local.ts:57`, `app/_dir/LugarCarro.tsx:108`, `app/(app)/n/[id]/Oficios.tsx:155`). En pantalla una vez y código.
 
