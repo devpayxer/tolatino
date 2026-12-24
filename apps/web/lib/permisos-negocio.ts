@@ -66,7 +66,7 @@ export async function clasesVigentes(negocio: string, clases: readonly string[],
 export const SIN_PERMISOS: PermisosNeg = { st: "", permisos: [], sinPermiso: [], revision: [], pide: {} };
 export async function permisosDe(negocio: string, c: Q = db()): Promise<PermisosNeg> {
   const b = (await c.query<{ st: string; ciudad: string; cat: string; subs: string[]; on: boolean; casa: boolean }>(
-    `select estado_negocio(b.id) as st, ci.name as ciudad, b.category_id as cat, b.subcategory_ids as subs, k.catalog_on as on, b.id = any (cocinas_de_casa()) as casa from businesses b join categories k on k.id = b.category_id where b.id = $1`, [negocio])).rows[0];
+    `select estado_negocio(b.id) as st, ci.name as ciudad, b.category_id as cat, b.subcategory_ids as subs, k.catalog_on as on, b.id = any (cocinas_de_casa()) as casa from businesses b join categories k on k.id = b.category_id join cities ci on ci.id = b.city_id where b.id = $1`, [negocio])).rows[0];
   if (!b) return SIN_PERMISOS;
   const I = (await c.query<{ id: string; name: Bi; clase: string | null; sale: boolean }>(ITEMS_PIDEN, [negocio])).rows;
   // Lo que podría ofrecer: los sugeridos encendidos de sus subcategorías que piden permiso, y sus subcategorías enteras en permiso (solo con el catálogo encendido).
