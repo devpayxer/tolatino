@@ -1,7 +1,7 @@
 // MER-0b · El pedido del mercado, en el servidor, con los archivos REALES, el papel de la app en la base (RLS) y el simulador de la pasarela: el «OK por más» con plazo, «no lo cambies», el plazo con el
 // local abierto y el tope por persona, Gratis y sin envío, DoorDash en el carrito y al despachar, los pedidos que nadie cierra y la marca EBT.
 // Precondiciones propias; `reparto.drive` se enciende solo para su bloque y se devuelve como estaba. Vale en una base recién sembrada y dos veces seguidas.
-// Uso: node pruebas/e2e/mer0b-servidor.cjs [parte del título de un bloque]
+// Uso: node pruebas/e2e/mer0-envio-servidor.cjs [parte del título de un bloque]
 const ENT = require('../lib/entorno.cjs');
 const crypto = require('crypto');
 const { completarPasarela } = require('../lib/pasarela-mentira.cjs');
@@ -262,6 +262,6 @@ async function limpiar() {
     for (const [t, f] of BLOQUES) if (!solo || t.toLowerCase().includes(solo.toLowerCase())) { console.log(t); U = await persona('Cliente'); await f(); } // cada bloque con su persona: los topes por persona no se heredan
   } catch (e) { fallas++; console.error('✗', e); }
   finally { await esperar(50); await limpiar().catch((e) => { fallas++; console.error('✗ limpiar', e.message); }); await due.end(); await app.end(); }
-  console.log(`${fallas ? '✗' : '✓'} mer0b-servidor: ${checks - fallas}/${checks}`);
+  console.log(`${fallas ? '✗' : '✓'} mer0-envio-servidor: ${checks - fallas}/${checks}`);
   process.exit(fallas ? 1 : 0);
 })();

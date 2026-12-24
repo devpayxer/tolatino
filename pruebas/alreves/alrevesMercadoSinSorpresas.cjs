@@ -1,5 +1,5 @@
 // Prueba al revés de mercadoSinSorpresas (24 dic, MER-0b; guardianes/fragmentos/mercado-sin-sorpresas.mjs): un defecto por regla; el guardián tiene que fallar con SU mensaje; se
-// restaura y al final todo queda limpio. Solo textos (sin base). Lo que pasa de verdad en el servidor: pruebas/e2e/mer0b-servidor.cjs.
+// restaura y al final todo queda limpio. Solo textos (sin base). Lo que pasa de verdad en el servidor: pruebas/e2e/mer0-envio-servidor.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'mercadoSinSorpresas', M = 'apps/web/lib/mercado.ts', PM = 'apps/web/app/(app)/n/[id]/mercado/PedidoMercado.tsx';
