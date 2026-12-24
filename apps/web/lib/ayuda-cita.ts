@@ -158,16 +158,21 @@ export type CitaAyudaVista = { rubro: RubroAyuda; puede: boolean; hecho: boolean
   momento: Momento; motivos: MotivoCita[]; ampliar: boolean; espera: number;
   soloNoLlego?: boolean; noEntregado?: boolean }; // A-1 · solo en Mercados y Tiendas: por qué se ofrecen esos motivos
 export type Momento = "media" | "noatendio" | "dada" | "sindar" | "aun";
+/* Profesionales, desde que pasó la consulta: la consulta ya se dio aunque el caso siga abierto. Antes de contratar no hay plazo ni papeles que reclamar (PRO_ANTES). */
+const PRO_EN_CURSO = `(o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail in ('consulted', 'quote', 'hired') and b.category_id = 'NEG-PRO')`;
 /* El momento de la cita para pedir ayuda, y hasta cuándo se puede. Una sola cuenta para la vista y para pedirla. Con alias o y b (el negocio). */
-const ESTADO_SQL = `case when ${BOL_PAGADA} then 'done' when o.kind = 'tickets' then 'aun' when ${VIS_PASO} then 'done' when o.status_detail = 'noshow' then 'noshow' when o.status_detail = 'hired' and b.category_id = 'NEG-PRO' then 'done'
+const ESTADO_SQL = `case when ${BOL_PAGADA} then 'done' when o.kind = 'tickets' then 'aun' when ${VIS_PASO} then 'done' when o.status_detail = 'noshow' then 'noshow' when ${PRO_EN_CURSO} then 'done'
                              when o.kind = 'enrollment' and o.status = 'confirmed' and o.status_detail in ('started', 'cancel_req') then 'done' when ${CITA_A_MEDIAS} then 'media' when ${PUEDE_NO_ATENDIDA} then 'noatendio' else o.status end`;
-const RECIENTE_SQL = `case when o.kind = 'tickets' then ${BOL_RECIENTE} else coalesce(o.done_at, o.updated_at) > now() - interval '7 days' or (o.status_detail = 'hired' and b.category_id = 'NEG-PRO') or ${CITA_A_MEDIAS} or ${PUEDE_NO_ATENDIDA}
+const RECIENTE_SQL = `case when o.kind = 'tickets' then ${BOL_RECIENTE} else coalesce(o.done_at, o.updated_at) > now() - interval '7 days' or ${PRO_EN_CURSO} or ${CITA_A_MEDIAS} or ${PUEDE_NO_ATENDIDA}
               or (o.kind = 'enrollment' and o.status = 'confirmed' and o.status_detail in ('started', 'cancel_req')) end`;
 /* La cita ya terminó (dada, cancelada o cerrada sin marcar) y la solicitud es de antes: se puede ampliar una vez. La que se canceló por «No me atendieron» ya devolvió todo. */
-const AMPLIABLE_SQL = `(o.kind = 'appointment' and (h.widened_at is null and h.created_at < coalesce(o.done_at, o.cancelled_at)
+const AMPLIABLE_SQL = `(o.kind = 'appointment' and (h.widened_at is null and h.status = 'resolved' and o.status = 'confirmed' and o.status_detail = 'hired'
+    or h.widened_at is null and h.created_at < coalesce(o.done_at, o.cancelled_at)
     or h.widened_at is null and o.status = 'expired' and h.created_at < (select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'expired')) and coalesce(o.cancel_reason, '') <> 'no_atendio')
     or (o.kind = 'party' and o.status = 'done' and h.reason = 'nollego' and h.status = 'resolved' and h.widened_at is null and h.created_at < o.done_at)`; // la fiesta que sí se dio: el caso de ese día no gasta su ayuda
-const motivosDe = (r: RubroAyuda, m: Momento, detalle: string | null): MotivoCita[] => m === "noatendio" ? ["noatendio"] : m === "media" ? (detalle === "road" ? EN_CAMINO : A_MEDIAS[r] ?? []) : m === "dada" ? MOTIVOS[r] : m === "sindar" ? [...SIN_CITA] : [];
+/* Sin contrato no hay trámite que no hicieran ni fecha que se pasara. */
+const PRO_SIN_CONTRATO = new Set(["consulted", "quote", "nohire", "sintotal"]), PRO_ANTES: MotivoCita[] = ["cobro", "ley", "contesta", "trato", "otro"];
+const motivosDe = (r: RubroAyuda, m: Momento, detalle: string | null): MotivoCita[] => m === "noatendio" ? ["noatendio"] : m === "media" ? (detalle === "road" ? EN_CAMINO : A_MEDIAS[r] ?? []) : m === "dada" ? (r === "pro" && PRO_SIN_CONTRATO.has(detalle ?? "") ? PRO_ANTES : MOTIVOS[r]) : m === "sindar" ? [...SIN_CITA] : [];
 export async function ayudaDeCita(userId: string, numero: string): Promise<CitaAyudaVista | null> {
   if (!NUM.test(numero)) return null;
   await escalarVencidas();
@@ -236,7 +241,7 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
     const abierta = o.status === "media" || o.status === "noatendio";
     if (abierta && !motivosDe(rubro, o.status as Momento, o.detalle).includes(reason)) return no("Tu cita sigue abierta: elige uno de los motivos de este momento.", "Your booking is still open: pick one of the reasons for this moment.");
     const dada = o.status === "done", sinDar = ["cancelled", "expired", "declined", "noshow"].includes(o.status) && o.dep;
-    if (dada && !en && !MOTIVOS[rubro].includes(reason)) return no("Elige qué pasó.", "Pick what happened.");
+    if (dada && !en && !motivosDe(rubro, "dada", o.detalle).includes(reason)) return no("Elige qué pasó.", "Pick what happened.");
     if (!abierta && !dada && !sinDar && !sinEntregar) return no("La ayuda se pide cuando la cita ya pasó.", "Help can be asked once the booking is over.");
     if (!abierta && !dada && !sinEntregar && !SIN_CITA.has(reason)) return no("Esta cita no se dio: solo puedes preguntar por el depósito u otra cosa.", "This booking did not happen: you can only ask about the deposit or something else.");
     // 9t · el tope sale de Configuración (ayuda_tope_dia, 0182), leído en la misma consulta que cuenta.

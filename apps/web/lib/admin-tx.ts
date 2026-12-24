@@ -1,5 +1,6 @@
 import "server-only";
 import { OPERACION_DELICADA } from "./operacion-delicada";
+import { TOTAL_VIGENTE_SQL } from "./total-sql";
 import { NO_ENTREGA_SQL, type NoEntrega } from "./encargo-no-entregado-comun";
 import type { Staff } from "./admin";
 import { db } from "./db";
@@ -135,7 +136,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               case when o.discount_cents > 0 then jsonb_build_object('code', coalesce((select bp.coupon_code from business_posts bp where bp.id = o.coupon_post_id), (select d.code from ticket_holds h join discount_codes d on d.id = h.code_id where o.kind = 'tickets' and h.operation_id = o.id order by h.id limit 1)), 'c', o.discount_cents) end as cup,
               case when o.details->>'rubro' = 'salud' or ${OPERACION_DELICADA("o")} then null else o.details->'svc'->>'es' end as svc, coalesce(o.deposit_cents, 0) as dep,
               coalesce(o.details->>'gratis' = 'true', false) as gratis, o.details->>'rubro' as rub,
-              case when o.details->>'rubro' = 'pro' then (select t.total_cents from written_totals t where t.operation_id = o.id order by t.version desc limit 1) end as "proTot",
+              case when o.details->>'rubro' = 'pro' then ${TOTAL_VIGENTE_SQL} end as "proTot",
               case when o.details->>'rubro' = 'pro' then o.status_detail end as "proPaso",
               case when o.kind = 'market_order' then coalesce((o.details->>'est_cents')::int, o.total_cents) end as "mEst", case when o.kind = 'market_order' then py.held_cents end as "mRet",
               case when o.kind = 'hold' then (select string_agg(distinct l.variant_label, ', ') from operation_lines l where l.operation_id = o.id and l.variant_label is not null) end as tallas,

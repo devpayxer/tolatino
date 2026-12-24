@@ -1,4 +1,5 @@
 import "server-only";
+import { CONTRATO_SQL } from "./total-sql";
 import { cfgSql, valor } from "./config";
 import { COLAS, slaCase, type Cola } from "./colas";
 import { dbAnalisis } from "./db-analisis";
@@ -97,8 +98,8 @@ export async function saludPro(s: Alcance, dias: number) {
               round(avg(extract(epoch from o.answered_at - o.sent_at) / 60) filter (where o.answered_at is not null))::int as resp
          from operations_cifras o where o.kind = 'appointment' and o.rubro = 'salud' and o.sent_at > now() - make_interval(days => $2) and ${scope("o.city_id")}`, [s.cities, dias]),
     dbAnalisis().query<{ n: number; consultas: number; contrato: number; total: number; resp: number | null }>(
-      `select count(*)::int as n, count(*) filter (where o.status = 'done' or o.status_detail in ('consulted', 'quote', 'hired'))::int as consultas,
-              count(*) filter (where o.status_detail in ('hired', 'done'))::int as contrato,
+      `select count(*)::int as n, count(*) filter (where (o.status = 'done' or o.status_detail in ('consulted', 'quote', 'hired')) and coalesce(o.status_detail, '') <> 'noshow')::int as consultas,
+              count(*) filter (where ${CONTRATO_SQL})::int as contrato,
               count(*) filter (where exists (select 1 from written_totals t where t.operation_id = o.id))::int as total,
               round(avg(extract(epoch from o.answered_at - o.sent_at) / 60) filter (where o.answered_at is not null))::int as resp
          from operations_cifras o where o.kind = 'appointment' and o.rubro = 'pro' and o.sent_at > now() - make_interval(days => $2) and ${scope("o.city_id")}`, [s.cities, dias]),

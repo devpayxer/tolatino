@@ -1,6 +1,7 @@
 import "server-only";
 import { horarioHabitualFe, textoHorarioFe } from "./fe-horario";
-import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
+import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
+import { cfgSql } from "./config";
 import type { PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { tapar } from "./compa/tapar";
@@ -11,7 +12,7 @@ import { detectarIdioma, idiomaTexto } from "./traductor";
 /* Mensajes cliente ↔ negocio (bloque 2p; modelo ChatThread · Message; Mi cuenta USR-MENSAJES / USR-CHAT-NEG; Panel v2 sec
    «msg»). Reglas, todas en el servidor:
    - Una conversación por vecino y negocio. Escribe cualquier vecino con cuenta a un negocio activo con dueño; el negocio
-     contesta (no escribe en frío). El contexto es el pedido o la reservación más reciente, si viene de ahí.
+     contesta (no escribe en frío; Profesionales sí puede escribir primero sobre una consulta suya: ESCRIBE_SQL). El contexto es el pedido o la reservación más reciente, si viene de ahí.
    - Sin teléfonos en el texto (de nadie): el negocio comparte el suyo con un botón y queda como mensaje del sistema.
    - Límites: 20 mensajes cada 10 minutos por persona; 8 conversaciones nuevas al día. Un negocio puede bloquear.
    - Respuesta automática fuera de horario (si el negocio la enciende): una cada 12 horas por conversación.
@@ -275,7 +276,25 @@ export async function nuevosNegocio(negocio: string, threadId: string, desde: st
   return L;
 }
 
-/* El negocio contesta (quien tenga Mensajes en el panel). */
+/* PR-1 · Profesionales escribe primero, solo sobre una consulta suya viva (o recién cerrada): la persona sale de la consulta, nunca del panel, y va a la misma conversación de siempre, con
+   sus filtros y límites. No de una cancelada o rechazada, ni a quien el negocio bloqueó. Con alias o. */
+const ESCRIBE_SQL = `o.kind = 'appointment' and o.details->>'rubro' = 'pro' and persona_recibe(o.user_id) and negocio_recibe(o.business_id) and (o.status in ('pending', 'change_proposed', 'confirmed')
+    or o.status = 'done' and o.done_at > now() - interval '7 days'
+    or o.status = 'expired' and o.status_detail = 'sinmarcar' and o.updated_at > now() - make_interval(days => ${cfgSql("pro_sipaso_d")}))`;
+const CITA_HILO = /^C-\d{1,10}$/;
+export async function puedeEscribir(quien: Acceso, negocio: string, numero: string): Promise<boolean> {
+  if (soloLectura()) return false;
+  return !!(await qAcceso(quien, `select 1 from operations o where o.business_id = $1 and o.number = $2 and ${ESCRIBE_SQL}
+     and not exists (select 1 from chat_threads t where t.user_id = o.user_id and t.business_id = o.business_id and t.blocked_at is not null)`, [negocio, numero])).rowCount;
+}
+async function hiloDeConsulta(c: PoolClient, negocio: string, numero: string): Promise<string | null> {
+  return (await c.query<{ id: string }>(
+    `insert into chat_threads (user_id, business_id, city_id, operation_id, context)
+     select o.user_id, o.business_id, o.city_id, o.id, jsonb_build_object('es', 'Cita #' || o.number, 'en', 'Booking #' || o.number) from operations o where o.business_id = $1 and o.number = $2 and ${ESCRIBE_SQL}
+     on conflict (user_id, business_id) do update set operation_id = excluded.operation_id, context = excluded.context where chat_threads.blocked_at is null returning id::text`, [negocio, numero])).rows[0]?.id ?? null;
+}
+
+/* El negocio contesta (quien tenga Mensajes en el panel). `threadId`: la conversación, o el número de una consulta (C-…) para escribir primero. */
 export async function enviarNegocio(negocio: string, nombreNegocio: string, userId: string, threadId: string, texto: unknown, foto?: unknown): Promise<ResM> {
   if (conTelefono(tapar(String(texto ?? "")).texto)) return no("Sin teléfonos en el texto: usa «Compartir mi teléfono».", "No phone numbers in the text: use “Share my phone”.");
   const f = fotoId(foto);
@@ -287,7 +306,10 @@ export async function enviarNegocio(negocio: string, nombreNegocio: string, user
   const app = L.t ? (await qAcceso<{ lang: string | null }>({ negocio }, `select lang from users where id = $1`, [userId])).rows[0]?.lang : null;
   const lang = L.t ? idiomaTexto(await detectarIdioma(L.t), app) : null;
   const r = await txAcceso({ negocio }, async (c) => {
-    const t = (await c.query<{ id: string; user: string; unread: number; city: string | null }>(`select id::text, user_id::text as user, user_unread as unread, city_id as city from chat_threads where id = $1 and business_id = $2 for update`, [Number(threadId) || 0, negocio])).rows[0];
+    if (f && CITA_HILO.test(threadId)) return "foto" as const; // al escribir primero, solo texto: una foto rechazada dejaría la conversación abierta y vacía
+    const hilo = CITA_HILO.test(threadId) ? await hiloDeConsulta(c, negocio, threadId) : threadId;
+    if (!hilo) return "cita" as const;
+    const t = (await c.query<{ id: string; user: string; unread: number; city: string | null }>(`select id::text, user_id::text as user, user_unread as unread, city_id as city from chat_threads where id = $1 and business_id = $2 for update`, [Number(hilo) || 0, negocio])).rows[0];
     if (!t) return null;
     const fo = f ? await tomarFoto(c, f, userId) : null;
     if (f && !fo) return "foto" as const;
@@ -299,6 +321,7 @@ export async function enviarNegocio(negocio: string, nombreNegocio: string, user
     return { ...t, revision: fo?.status === "review" };
   });
   if (r === "foto") return FOTO_NO;
+  if (r === "cita") return no("Ya no puedes escribirle por esta consulta.", "You can no longer message them about this consultation.");
   if (!r) return no("No encontramos esa conversación.", "We could not find that conversation.");
   if (r.unread === 0) {
     const { avisar } = await import("./avisos");

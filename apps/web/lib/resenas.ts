@@ -1,4 +1,5 @@
 import "server-only";
+import { CONTRATO_SQL, TOTAL_VIGENTE_SQL } from "./total-sql";
 import { FRANJA_MIN } from "./encargos-comun";
 import type { Pool, PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
@@ -124,6 +125,7 @@ export async function opParaResena(c: PoolClient | ReturnType<typeof db>, negoci
       where o.business_id = $1 and o.user_id = $2 and o.kind in ('order', 'table', 'appointment', 'hold', 'market_order', 'party', 'trip', 'night', 'enrollment', 'visit')
         and (o.status = 'done' or (o.kind = 'enrollment' and o.status = 'confirmed' and o.status_detail = 'started' and o.details->>'k' in ('mes', 'semana') and o.confirmed_at < now() - interval '28 days'))
         and coalesce(o.status_detail, '') <> 'noshow'
+        and not (o.details->>'disputa' is not distinct from 'true' and not exists (select 1 from written_totals t where t.operation_id = o.id)) -- la oficina dijo que no llegó y el cliente que sí: sin acuerdo, no hay reseña verificada
         and (o.kind <> 'night' or o.status_detail = 'entro')
         -- 4ef: una membresía o la semana de la guardería se reseña a las 4 semanas de estar activa (§6 #13).
         and coalesce(o.done_at, now()) > now() - interval '${VERIFICADA_DIAS} days' and ($3::text is null or o.number = $3)
@@ -448,8 +450,8 @@ async function hechosCita(c: PoolClient | Pool, opId: string, rubro: Exclude<Rub
   }
   if (rubro === "salud" || rubro === "pro") {
     const o = (await c.query<{ det: Record<string, unknown>; tot: number | null; hired: boolean }>(
-      `select o.details as det, (select t.total_cents from written_totals t where t.operation_id = o.id and t.status in ('accepted', 'declined', 'expired') order by t.version desc limit 1) as tot,
-              o.status_detail in ('hired', 'done') as hired from operations o where o.id = $1::bigint`, [opId])).rows[0];
+      `select o.details as det, ${TOTAL_VIGENTE_SQL} as tot,
+              ${CONTRATO_SQL} as hired from operations o where o.id = $1::bigint`, [opId])).rows[0];
     if (!o) return {};
     const z = o.det as { seguro?: { acepta?: boolean; kind?: string } | null; precio?: Bi };
     const tiene = !!z.seguro && z.seguro.kind !== "none"; // pasado el plazo queda solo si lo aceptaron (S-36)

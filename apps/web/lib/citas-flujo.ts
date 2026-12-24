@@ -252,7 +252,7 @@ async function borrarNotas() {
   await qAcceso({ sistema: "barrido-citas" },
     `with z as (
        select p.operation_id from op_private p join operations o on o.id = p.operation_id
-        where (p.note_enc is not null or p.patient_enc is not null or p.patient_age is not null or p.purge_at is null or coalesce(p.reason, 'destinatario') <> 'destinatario')
+        where (p.note_enc is not null or p.patient_enc is not null or p.patient_age is not null or p.near_enc is not null or p.close_code is not null or p.purge_at is null or coalesce(p.reason, 'destinatario') <> 'destinatario')
           and coalesce(p.reason, '') not in ('nino', 'fe', 'casa', 'otro')
           and ((o.status in ('done', 'cancelled', 'expired', 'declined') and coalesce(o.done_at, o.cancelled_at, o.updated_at) < now() - make_interval(days => ${DIAS_PRIVADO}))
             or (o.kind = 'appointment' and o.status in ('pending', 'change_proposed', 'confirmed')
@@ -262,7 +262,7 @@ async function borrarNotas() {
        update operations o set details = (o.details - 'para' - 'seguro') || case when jsonb_typeof(o.details->'seguro') = 'object' and coalesce(o.details->'seguro'->>'kind', '') <> 'none'
                 then jsonb_build_object('seguro', jsonb_build_object('acepta', coalesce((o.details->'seguro'->>'acepta')::boolean, false))) else '{}'::jsonb end
          from z where o.id = z.operation_id and o.details->>'rubro' in ('salud', 'pro') and (o.details ? 'para' or o.details ? 'seguro'))
-     update op_private p set note_enc = null, patient_enc = null, patient_age = null, interp = false, reason = case when p.reason = 'destinatario' then p.reason end, purge_at = now()
+     update op_private p set note_enc = null, patient_enc = null, patient_age = null, near_enc = null, close_code = null, interp = false, reason = case when p.reason = 'destinatario' then p.reason end, purge_at = now()
        from z where p.operation_id = z.operation_id`);
 }
 
@@ -428,16 +428,20 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
     }
     // Un solo cierre: Auto y Hogar terminan con «entregado» o «recibí», nunca con los pasos de Belleza (el total y la liquidación van ahí).
     if (rubro === "auto" || rubro === "hogar") return no("Esta cita se cierra cuando la entregas, no así.", "This booking closes when you hand it over, not this way.");
-    if (paso === "llego") { if (o.detail) return ya; await c.query(`update operations set status_detail = 'live', updated_at = now() where id = $1::bigint`, [o.id]); await cerrarCambio(c, o.id); await ev(c, o.id, "arrived", "member", actorId); return { ok: true }; }
+    if (paso === "llego") { if (o.detail || o.det?.rubro === "pro") return ya; /* Profesionales marca «Pasó la consulta» (total-escrito › pasoPro) */ await c.query(`update operations set status_detail = 'live', updated_at = now() where id = $1::bigint`, [o.id]); await cerrarCambio(c, o.id); await ev(c, o.id, "arrived", "member", actorId); return { ok: true }; }
     if (paso === "nollego") {
       if (o.detail) return ya;
       if (o.mins_to > 0) return no("Todavía no es la hora de la cita.", "It is not time for the booking yet.");
       // Con su «No me atendieron» abierto, lo que pasó se contesta en la Ayuda: marcarlo «No llegó» le quitaría el depósito sin responderle.
       if ((await c.query(`select 1 from help_requests where operation_id = $1::bigint and reason = 'noatendio' and status <> 'resolved'`, [o.id])).rowCount) return no("El cliente dice que llegó y no lo atendieron. Contéstale en la Ayuda.", "The client says they came and were not seen. Answer them in Help.");
       // La tolerancia que se le dijo al cliente (citaVista › tol) y, si avisó que va tarde, los minutos que avisó.
-      const espera = o.tol + Math.max(0, Math.min(60, Number(o.det?.late) || 0)), desde = horaL((hm2m(o.hm) + espera) % 1440);
+      const pro = o.det?.rubro === "pro", dicho = o.tol + Math.max(0, Math.min(60, Number(o.det?.late) || 0)), espera = pro ? Math.max(dicho, await valor("pro_nollego_min")) : dicho, desde = horaL((hm2m(o.hm) + espera) % 1440);
       if (o.pasan < espera) return no(`Espera hasta las ${desde}: es el tiempo que se le dijo al cliente.`, `Wait until ${desde}: that is the time the customer was told.`);
       await c.query(`update operations set status = 'done', status_detail = 'noshow', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
+      if (pro) { // no gasta la cuota del plan gratis (vuelve si dice «Sí estuve»), y el cliente lo sabe en el momento
+        await c.query(`update operations set details = details || jsonb_strip_nulls(jsonb_build_object('qmes', free_quota_month)), free_quota_month = null where id = $1::bigint`, [o.id]);
+        despues = async () => { await avisarCliente(numero, "pro_nollego"); };
+      }
       await cerrarCambio(c, o.id);
       await ev(c, o.id, "noshow", "member", actorId, o.dep ? { es: `No llegó · el depósito de ${money(o.dep)} se queda`, en: `No-show · ${money(o.dep)} deposit kept` } : undefined);
       return { ok: true };

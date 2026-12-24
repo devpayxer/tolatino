@@ -8,7 +8,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import { esGratis } from "@/lib/total-servicio";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { HorasSalud } from "@/lib/citas-salud";
-import { precioPro, usd } from "@/lib/pro-comun";
+import { precioPro, soloSiGanas, usd } from "@/lib/pro-comun";
 import type { ProPublico } from "@/lib/pro-publico";
 import { horasDeTramite, pedirTramite } from "./acciones";
 import { uuid } from "@/lib/uuid";
@@ -38,7 +38,7 @@ export function Tramite({ pp, svcId, con0, notaDias, es, yo }: { pp: ProPublico;
   const remoto = modo === "video" || modo === "telefono";
   useEffect(() => { let vivo = true; setCargando(true); void horasDeTramite(pp.negocio.id, s.id, con, i, remoto).then((x) => { if (!vivo) return; setHoras(x); setCargando(false); if (x && i === 0 && !x.sl.some((h) => h.free) && x.sig) setI(x.sig.i); }); return () => { vivo = false; }; }, [pp.negocio.id, s.id, con, i, remoto]);
 
-  const P = precioPro(s, es), gente = pp.gente.filter((p) => !s.who.length || s.who.includes(p.id)), prof = con !== "any" ? gente.find((p) => p.id === con) ?? null : null;
+  const P = precioPro(s, es, pp.h.kind), gente = pp.gente.filter((p) => !s.who.length || s.who.includes(p.id)), prof = con !== "any" ? gente.find((p) => p.id === con) ?? null : null;
   const licL = prof?.lic ? nm(prof.lic) : pp.lic ? nm(pp.lic.titulo) : (() => { const g = gente.find((p) => p.lic)?.lic; return g ? nm(g) : null; })();
   const ymd = H?.dias[i]?.ymd ?? "", diaL = ymd ? `${DL(es)[new Date(`${ymd}T12:00:00Z`).getUTCDay()]} ${Number(ymd.slice(8))}` : "";
   const dias = (H?.dias ?? []).map((d) => ({ id: `d${d.i}`, dow: d.i === 0 ? E2("HOY", "TODAY") : DOW(es)[d.dow], num: d.num, off: d.off }));
@@ -110,7 +110,7 @@ export function Tramite({ pp, svcId, con0, notaDias, es, yo }: { pp: ProPublico;
     ...(licL ? [[E2("LICENCIA", "LICENSE"), licL] as [string, string]] : []), [E2("DÓNDE", "WHERE"), remoto ? E2("Por video o teléfono · lo acuerdas por Mensajes", "By video or phone · you agree on it in Messages") : pp.negocio.direccion ?? (pp.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : pp.negocio.nombre)]];
   const como: [string, string][] = [[E2("Hoy, al enviar", "Today, when you send"), s.gratis ? E2("Nada", "Nothing") : "$0"],
     ...(s.k === "cons" ? [[E2("La consulta, en la oficina", "The consultation, at the office"), s.cents ? usd(s.cents) : E2("Gratis", "Free")] as [string, string]] : []),
-    ...(s.k === "pct" ? [[E2("Solo si ganas", "Only if you win"), E2(`${s.cents / 100} %. Si no ganas, no pagas nada.`, `${s.cents / 100}%. If you do not win, you pay nothing.`)] as [string, string]] : []),
+    ...(soloSiGanas(s, pp.h.kind) ? [[E2("Solo si ganas", "Only if you win"), E2(`${s.cents / 100} %. Si no ganas, no pagas nada.`, `${s.cents / 100}%. If you do not win, you pay nothing.`)] as [string, string]] : []),
     ...(s.k === "fijo" ? [[E2(`Honorario a ${pp.negocio.nombre}`, `Fee to ${pp.negocio.nombre}`), s.gratis ? E2("Gratis", "Free") : usd(s.cents)] as [string, string], ...(s.gov ? [[E2("Gobierno, aparte, a la agencia", "Government, separately, to the agency"), usd(s.gov)] as [string, string]] : [])] : []),
     [E2("Antes de empezar", "Before starting"), E2("Te dan el total por escrito.", "You get the total in writing.")]];
   const resumen = (
@@ -130,7 +130,7 @@ export function Tramite({ pp, svcId, con0, notaDias, es, yo }: { pp: ProPublico;
   const bueno = (
     <div className={`flex flex-col gap-2.5 p-4 ${caja}`}>
       <div className={K}>{E2("BUENO SABER", "GOOD TO KNOW")}</div>
-      {[E2("Cancelar es gratis hasta 24 horas antes.", "Canceling is free up to 24 hours before."), E2("Antes de contratar, la oficina te da el total por escrito. Nada se cobra sin tu OK.", "Before hiring, the office gives you the total in writing. Nothing is charged without your OK."),
+      {[E2("Cancelar es gratis.", "Canceling is free."), E2("Antes de contratar, la oficina te da el total por escrito. Nada se cobra sin tu OK.", "Before hiring, the office gives you the total in writing. Nothing is charged without your OK."),
         remoto ? E2("Escríbele a la oficina en Mensajes para acordar el enlace o la llamada.", "Message the office to agree on the link or the call.") : E2("Trae tu identificación y los papeles de tu trámite.", "Bring your ID and the papers for your case."),
         legal ? E2("To’Latino no da consejo legal. Nadie te garantiza un resultado.", "To’Latino does not give legal advice. No one can guarantee a result.") : E2("Nada se cobra sin tu OK.", "Nothing is charged without your OK.")]
         .map((t) => <div key={t} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.5] text-ink/70"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open)" /></span>{t}</div>)}
