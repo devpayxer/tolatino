@@ -80,16 +80,19 @@ export async function loQueSigue(negocio: string, c: Q = db()): Promise<Sigue[]>
        from businesses b left join trade_settings t on t.business_id = b.id left join business_stats_cache s on s.business_id = b.id where b.id = $1`, [negocio])).rows[0];
   if (!b || b.cat !== "NEG-AUTO") return [];
   const perfiles = await perfilesDe(b.subs ?? [], c);
-  if (!perfiles.size) return [];
   const I = (await c.query<{ k: string; cents: number; dur: number | null; a: Attrs; sub: string | null; sell: boolean }>(
     `select coalesce(svc_kind, 'fijo') as k, price_cents as cents, duration_min as dur, svc_attrs as a, subcategory_id as sub, sell and status = 'live' as sell
        from items where business_id = $1 and module = 'svc' and removed_at is null and not is_extra`, [negocio])).rows;
   const vivo = (i: (typeof I)[number]) => i.sell && tienePrecio("NEG-AUTO", i.k, i.cents, i.dur, i.a);
   const fam = new Set([...perfiles.values()].map((p) => p.familia)), base = `/panel/${negocio}`, svc = `${base}/vendes/servicios`;
+  // 24 dic · Quien va donde está el carro necesita su punto en el mapa, sea cual sea su especialidad (o sin ninguna): sin él no se le reserva a domicilio.
+  const urg = fam.has("urgencia"), aDom = I.some((i) => i.a?.w === "dom"), punto: Sigue = { k: "punto", ok: b.punto, href: `${base}/pagina/dir`, ...(aDom && !urg ? { dom: "auto" as const } : {}) };
+  if (!perfiles.size) return aDom ? [punto] : [];
   const sinPrecio = I.filter((i) => i.sub && !tienePrecio("NEG-AUTO", i.k, i.cents, i.dur, i.a)).length;
   const out: Sigue[] = [{ k: "precio", ok: sinPrecio === 0 && I.some(vivo), n: sinPrecio, href: svc }];
-  if (fam.has("urgencia")) out.push({ k: "h24", ok: b.h24, href: `${base}/vendes/herramienta` }, { k: "pro", ok: b.pro, href: `${base}/cobros/plan` }, { k: "punto", ok: b.punto, href: `${base}/pagina` },
+  if (urg) out.push({ k: "h24", ok: b.h24, href: `${base}/vendes/herramienta` }, { k: "pro", ok: b.pro, href: `${base}/cobros/plan` }, punto,
     { k: "grua", ok: I.some((i) => i.k === "grua" && vivo(i)), href: svc });
+  else if (aDom) out.push(punto);
   const cot = new Set([...perfiles.values()].filter((p) => ["cotiza", "piezas", "flota"].includes(p.familia)).map((p) => p.sub));
   if (cot.size) out.push({ k: "cotiza", ok: I.some((i) => i.sub != null && cot.has(i.sub) && vivo(i)), href: svc });
   if (fam.has("llantas")) out.push({ k: "medida", ok: I.some((i) => i.a?.pm === true), href: svc });

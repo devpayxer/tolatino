@@ -1,6 +1,7 @@
 import "server-only";
 import { qAcceso } from "./acceso-db";
 import { db } from "./db";
+import { AVISO_CERRADO, TEXTO_CERRADO } from "./solicitud-cerrada";
 import { avisoDe } from "./delicado";
 import { MODO_SMS } from "./entorno";
 import { canales, destino, encolar, estadoPushSql } from "./push/cola";
@@ -16,7 +17,11 @@ import { enviarSms, hayEnvioSms } from "./sms";
    ningún teléfono con avisos para esa plantilla, o el push no llegó: queda «respaldo» y lo suelta smsRespaldo) o «nunca». Guardián smsSoloRespaldo. */
 /* AO · Un valor puede venir en los dos idiomas ({ es, en }): sale el de quien lo recibe (la marca «Anfitriona» · «Host» junto al nombre de una voz). */
 type Vars = Record<string, string | number | { es: string; en: string }>;
-const llenar = (t: string, v: Vars) => t.replace(/\{(\w+)\}/g, (_, k: string) => { const x = v[k]; return x == null ? `{${k}}` : typeof x === "object" ? x.es : String(x); });
+/* 23 dic (ADM-2) · «{motivo}. Puedes apelar.» con un motivo que ya termina en punto (o ? ! …) salía «..»: el punto de la plantilla solo va si el valor no cierra ya la frase. */
+const llenar = (t: string, v: Vars) => t.replace(/\{(\w+)\}(\.?)/g, (_, k: string, punto: string) => {
+  const x = v[k], s = x == null ? `{${k}}` : typeof x === "object" ? x.es : String(x);
+  return punto && /[.!?…]\s*$/.test(s) ? s.trimEnd() : s + punto;
+});
 const porIdioma = (v: Vars, es: boolean): Vars => Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === "object" && x ? (es ? x.es || x.en : x.en || x.es) : x]));
 
 /* 9l · El SMS de un aviso sale por EL ÚNICO CAMINO (lib/sms: sms_outbox con reintentos y estado de entrega; guardián smsConReintento). Aquí solo se
@@ -126,7 +131,7 @@ export async function avisar(userId: string, tpl: string, v: Vars, o: { deNegoci
 export async function smsRespaldo(nid: string): Promise<string | null> {
   try {
     const r = (await db().query<{ to: string | null; body: string; st: string; tpl: string; city: string | null; href: string | null; enlace: boolean }>(
-      `update notifications n set sms_status = case when tp.grp <> 'crit' and n.tpl not in ('biz_req', 'biz_tarde') and coalesce(u.notif_prefs->>'quiet', '') <> 'false'
+      `update notifications n set sms_status = case when ${AVISO_CERRADO("n")} then 'apagado' when tp.grp <> 'crit' and n.tpl not in ('biz_req', 'biz_tarde') and coalesce(u.notif_prefs->>'quiet', '') <> 'false'
                                                      and extract(hour from now() at time zone coalesce(c.timezone, 'America/New_York')) not between 7 and 21 then 'silencio'
                                                      when $2 then 'pruebas' else 'pendiente' end
          from notif_templates tp, users u left join cities c on c.id = u.home_city_id
@@ -226,14 +231,22 @@ export async function plantillaFalta(tpl: string): Promise<boolean> {
 /* 25 nov (revisión de efe56b9) · unaVez: la llave de un aviso que se REINTENTA (cobros › barrerCobradasTarde vuelve a pedir el del negocio si alguno no
    quedó): va a cada dueño con avisar(…, { unaVez }), que anota la marca <unaVez>:<dueño> con la fila; el reintento solo le llega a los que faltan.
    Guardián liberarMira. */
-export async function avisarNegocio(negocio: string, tpl: string, v: Vars, o: { href?: string; ref?: [string, string]; unaVez?: string } = {}): Promise<boolean> {
+/* 24 dic (KC) · tambien: otra persona del equipo a la que le toca (la silla rentada, cuyo depósito es suyo). Le llega aunque el dueño haya apagado el grupo, y una sola vez si además es dueña. */
+export async function avisarNegocio(negocio: string, tpl: string, v: Vars, o: { href?: string; ref?: [string, string]; unaVez?: string } & { tambien?: string } = {}): Promise<boolean> {
+  const { tambien } = o;
   // 9n · Panel › Más › Lo que te avisamos: el negocio apaga un grupo (pedidos, citas, reseñas…); lo que no tiene grupo (dinero, sanciones) siempre llega.
   const apagado = (await db().query(`select 1 from notif_templates t join business_notif_prefs p on p.pref = t.biz_pref and p.business_id = $1 where t.key = $2 and p.off`, [negocio, tpl]).catch(() => ({ rowCount: 0 }))).rowCount;
-  if (apagado) return true;
+  if (apagado) return tambien ? (await avisar(tambien, tpl, v, o)) !== false : true;
   const q = await db().query<{ id: string }>(`select user_id::text as id from business_members where business_id = $1 and status = 'active' and kind = 'owner'`, [negocio]).catch(() => null);
   if (!q) return false;
   const L = q.rows;
+  // 24 dic · Las urgencias suenan de noche: el mensaje de texto, solo a quien lo aceptó al encender 24/7 (trade_settings.h24_noche_at). La notificación sale igual. Ante la duda, sin mensaje.
+  const sinSms = tpl === "biz_em" || tpl.startsWith("biz_em_") ? await db().query<{ si: boolean }>(
+    `select (t.h24_noche_at is null and extract(hour from now() at time zone c.timezone) not between 7 and 21) as si from businesses b join cities c on c.id = b.city_id left join trade_settings t on t.business_id = b.id where b.id = $1`, [negocio])
+    .then((r) => r.rows[0]?.si === true, () => true) : false;
+  if (sinSms) o = Object.assign({}, o, { sinSms });
   let todos = true;
+  if (tambien && !L.some((u) => u.id === tambien)) L.push({ id: tambien });
   for (const u of L) if ((await avisar(u.id, tpl, v, o)) === false) todos = false;
   return todos;
 }
@@ -286,20 +299,27 @@ export async function avisarEntregado(opId: string) {
   if (!o || !(await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [`ord_entregado:${opId}`]).catch(() => ({ rowCount: 0 }))).rowCount) return;
   await avisar(o.uid, o.merc ? "merc_entregado" : "ord_entregado", { negocio: o.negocio, num: o.num }, { href: o.merc ? `/mercado/${o.num}` : `/pedido/${o.num}`, ref: ["order", o.num] });
 }
-export async function avisarMesa(numero: string, tpl: "rsv_ok" | "rsv_alt" | "rsv_no" | "rsv_chg_ok" | "rsv_chg_no" | "rsv_hoy" | "rsv_noshow" | "rsv_noshow_fix" | "rsv_biz_cx" | "rsv_prop", alt?: string, motivo?: { es: string; en: string }) {
+export async function avisarMesa(numero: string, tpl: "rsv_ok" | "rsv_alt" | "rsv_no" | "rsv_chg_ok" | "rsv_chg_no" | "rsv_hoy" | "rsv_noshow" | "rsv_noshow_fix" | "rsv_biz_cx" | "rsv_prop" | "rsv_otra" | "rsv_prop_ret", alt?: string, motivo?: { es: string; en: string }, mas: Vars = {}) {
   const o = (await db().query<{ uid: string; negocio: string; dia: string; dia_en: string; hora: string; sms: boolean; st: string; vieja: boolean }>(
     `select o.user_id::text as uid, o.status as st, o.scheduled_at < now() - interval '7 days' as vieja, b.name as negocio, to_char(o.scheduled_at at time zone c.timezone, 'FMDD/FMMM') as dia, to_char(o.scheduled_at at time zone c.timezone, 'FMMM/FMDD') as dia_en, to_char(o.scheduled_at at time zone c.timezone, 'FMHH12:MI AM') as hora,
             coalesce((o.details->>'sms')::boolean, true) as sms
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.number = $1 and o.kind = 'table'`, [numero]).catch(() => ({ rows: [] }))).rows[0];
   // C-11a · «Hoy tienes mesa» no sale si se canceló mientras corría el barrido; «No llegaste», tampoco por una mesa de hace más de 7 días que nadie había marcado.
   if (o && ((tpl === "rsv_hoy" && o.st !== "confirmed") || (tpl === "rsv_noshow" && o.vieja))) return;
-  let a = alt ?? "";
-  if (o && (tpl === "rsv_alt" || tpl === "rsv_prop") && !a) {
-    const p = (await db().query<{ at: string | null }>(`select p.proposed->>'at' as at from change_proposals p join operations o on o.id = p.operation_id where o.number = $1 and p.status = 'open' order by p.created_at desc limit 1`, [numero]).catch(() => ({ rows: [] }))).rows[0];
-    if (p?.at) { const [h, m] = p.at.split(":").map(Number); a = `${(h! % 12) || 12}:${String(m ?? 0).padStart(2, "0")} ${h! < 12 ? "AM" : "PM"}`; }
+  let a: string | { es: string; en: string } = alt ?? "", hasta: Vars = {};
+  // La hora que propone el restaurante. «Otra hora» rápida (rsv_alt): la hora, del mismo día. Las demás (rsv_prop, en una confirmada; rsv_otra, en una solicitud): el día y la hora, y hasta cuándo se contesta.
+  if (o && !a && (tpl === "rsv_alt" || tpl === "rsv_prop" || tpl === "rsv_otra")) {
+    const { laHora, limiteAviso } = await import("./plazo-txt");
+    const p = (await db().query<{ at: string; ymd: string } & { h: string; dias: number; hasta: string }>(
+      `select p.proposed->>'at' as at, coalesce(p.proposed->>'ymd', (o.scheduled_at at time zone c.timezone)::date::text) as ymd, to_char(z.fin, 'FMHH12:MI AM') as h, z.fin::date - (now() at time zone c.timezone)::date as dias, z.fin::date::text as hasta
+         from change_proposals p join operations o on o.id = p.operation_id join cities c on c.id = o.city_id
+         cross join lateral (select coalesce(p.respond_by, p.created_at + interval '15 minutes') at time zone c.timezone as fin) z where o.number = $1 and p.side = 'business' and p.status = 'open' order by p.created_at desc limit 1`, [numero]).catch(() => ({ rows: [] }))).rows[0];
+    if (!p?.at) return; // ya no hay nada que contestar (se retiró o se contestó entretanto)
+    const [h, m] = p.at.split(":").map(Number), l = `${(h! % 12) || 12}:${String(m ?? 0).padStart(2, "0")} ${h! < 12 ? "AM" : "PM"}`, D = Number(p.ymd.slice(8)), M = Number(p.ymd.slice(5, 7));
+    a = tpl === "rsv_alt" ? l : { es: `${D}/${M} a ${laHora(l)}`, en: `${M}/${D} at ${l}` }; hasta = { hasta: limiteAviso({ h: p.h, dias: p.dias, ymd: p.hasta }) };
   }
   // 9l · «Avísame por SMS cuando confirmen y el día de la reservación» (Detalles): sin esa marca, el aviso llega a la app y por push, sin SMS.
-  if (o) await avisar(o.uid, tpl, { negocio: o.negocio, dia: { es: o.dia, en: o.dia_en }, hora: o.hora, alt: a, ...(motivo ? { motivo } : {}) }, { href: `/reserva/${numero}`, ref: ["table", numero], sinSms: !o.sms });
+  if (o) await avisar(o.uid, tpl, { negocio: o.negocio, dia: { es: o.dia, en: o.dia_en }, hora: o.hora, alt: a, ...hasta, ...(motivo ? { motivo } : {}), ...mas }, { href: `/reserva/${numero}`, ref: ["table", numero], sinSms: !o.sms });
 }
 
 /* C-11a · El cliente dijo «Sí fuimos»: el restaurante recibe su aviso y abre la reservación para corregirla. */
@@ -327,7 +347,7 @@ const VISIBLE_AVISO = `(n.tpl not in ('com_comment', 'com_reply', 'com_mention',
 export async function misAvisos(userId: string, antes: string | null) {
   const cur = antes && /^\d{1,18}$/.test(antes) ? antes : null;
   const L = (await db().query<{ id: string; tpl: string; title: string; body: string; href: string | null; at: string; leido: boolean }>(
-    `select id::text, tpl, title, body, href, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, read_at is not null as leido
+    `select id::text, tpl, title, case when ${AVISO_CERRADO("n")} then (select ${TEXTO_CERRADO("n", "ux")} from users ux where ux.id = n.user_id) else body end as body, href, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, read_at is not null as leido
        from notifications n where n.user_id = $1 and not n.held_digest and n.merged_into is null and ($2::bigint is null or n.id < $2::bigint) and ${VISIBLE_AVISO} and ${SIN_BLOQUEO_GRUPO} and ${SIN_BLOQUEO_AVISO}
       order by n.id desc limit 31`, [userId, cur])).rows;
   return { filas: L.slice(0, 30), sig: L.length > 30 ? L[29]!.id : null };

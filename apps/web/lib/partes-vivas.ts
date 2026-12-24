@@ -69,7 +69,13 @@ export async function puedeEmpezarNuevo(x: Partes, q: Q | null = null): Promise<
    (plan_subscriptions.pause_reason) y `visita` es la que ya estaba pagada y todavía se da (se crea su cita; nada más). Un plan en pausa por el negocio sigue
    solo cuando el negocio vuelve (ya no se_fue): su próxima visita y su cobro empiezan de nuevo desde hoy (`sigue`), sin cobrar lo que estuvo parado. En pausa
    por la cuenta, espera a que la persona toque «Reanudar»: esa razón no cambia a «negocio» aunque el negocio también se vaya. Un cobro que ya salió hacia la pasarela se termina aparte (terminarCobroPlan), no aquí. */
-export type FrenoPlan = { parte: Parte; visita: string | null } | { sigue: true };
+export type FrenoPlan = { parte: Parte | "servicio"; visita: string | null } | { sigue: true };
+/* S-46 · ¿El plan espera a su servicio? Lo dice el artículo o su negocio, por la causa anotada al dejar de mostrarlo (items y businesses.hidden_cause); sin causa anotada, el
+   plan sigue como siempre. Se lee de la fila entera: vale igual antes de que la columna exista. */
+const CAUSA = (f: string) => `coalesce(to_jsonb(${f})->>'hidden_cause' = 'seguridad', false)`;
+export const ARTICULO_PARADO = (i: string) => `(${i}.status = 'hidden' and ${CAUSA(i)})`;
+export const NEGOCIO_PARADO = (b: string) => `(${b}.status in ('hidden', 'suspended', 'closed') and ${CAUSA(b)})`;
+export const PLAN_SIN_SERVICIO = (id: string) => `exists (select 1 from plan_subscriptions zs join items zi on zi.id = zs.item_id join businesses zb on zb.id = zs.business_id where zs.id = ${id} and (${ARTICULO_PARADO("zi")} or ${NEGOCIO_PARADO("zb")}))`;
 export async function frenarPlan(subId: string, q: Q | null = null): Promise<FrenoPlan | null> {
   const c = q ?? db();
   const s = (await c.query<{ biz: string; uid: string; st: string; razon: string | null; visita: string | null }>(
@@ -81,10 +87,31 @@ export async function frenarPlan(subId: string, q: Q | null = null): Promise<Fre
   // sigue solo si después cancela el borrado o vuelve el negocio: espera a que toque «Reanudar».
   const mia = await puedeCobrarNuevo({ persona: s.uid, negocio: null }, c), p = mia.ok ? await puedeCobrarNuevo({ negocio: s.biz, persona: s.uid }, c) : mia;
   if (mia.ok && s.st === "paused" && !s.razon) return null; // la pausa que pidió la persona, o la del banco: sigue siendo suya
-  if (p.ok) return s.st === "paused" && s.razon === "negocio" ? { sigue: true } : s.st === "paused" ? { parte: "persona", visita: null } : null;
+  if ((p.ok || p.parte === "negocio") && s.razon !== "cuenta" && (await esperaServicio(c, subId, !!q))) return { parte: "servicio", visita: null };
+  if (p.ok) return s.st === "paused" && (s.razon === "negocio" || s.razon === "servicio") ? { sigue: true } : s.st === "paused" ? { parte: "persona", visita: null } : null;
   await c.query(`update plan_subscriptions set status = 'paused', paused_until = null, account_wait_at = null, retry_on = null, pause_reason = $2, updated_at = now()
-                  where id = $1::bigint and (status = 'active' or (status = 'paused' and pause_reason is distinct from 'cuenta' and $2 = 'cuenta'))`, [subId, p.parte === "negocio" ? "negocio" : "cuenta"]);
+                  where id = $1::bigint and ((status = 'active' or (status = 'paused' and pause_reason is distinct from 'cuenta' and $2 = 'cuenta')) or (status = 'paused' and pause_reason = 'servicio'))`, [subId, p.parte === "negocio" ? "negocio" : "cuenta"]);
   return { parte: p.parte, visita: s.visita };
+}
+/* S-46 · La misma pausa cuando lo que falta es el servicio contratado: el plan queda en pausa con su razón y, en la misma sentencia, su renglón y los avisos que se deben
+   (planes › avisosPlan los manda después). Lo cobrado no cambia. Una vez: solo quien lo para escribe. Dentro de una transacción, el artículo y su negocio quedan tomados. */
+async function esperaServicio(c: Q, subId: string, enTx: boolean): Promise<boolean> {
+  const x = (await c.query<{ para: boolean; numero: string; plan: string; plan_en: string; biz: string; negocio: string; uid: string; cl: string | null }>(
+    `select ${ARTICULO_PARADO("i")} or ${NEGOCIO_PARADO("b")} as para, o.number as numero, o.details#>>'{svc,es}' as plan, coalesce(nullif(o.details#>>'{svc,en}', ''), o.details#>>'{svc,es}') as plan_en,
+            s.business_id as biz, b.name as negocio, s.user_id::text as uid, nullif(u.first_name, '') as cl
+       from plan_subscriptions s join items i on i.id = s.item_id join operations o on o.id = s.operation_id join businesses b on b.id = s.business_id join users u on u.id = s.user_id
+      where s.id = $1::bigint${enTx ? " for share of i, b" : ""}`, [subId])).rows[0];
+  if (!x?.para) return false;
+  const plan = { es: x.plan, en: x.plan_en }, desde = new Date().toISOString(), unaVez = `plan_servicio:${subId}:${desde}`;
+  const avisos = [{ a: "u", quien: x.uid, tpl: "plan_sin_servicio", v: { plan, negocio: x.negocio }, href: `/plan/${x.numero}`, ref: ["plan", x.numero], unaVez },
+    { a: "b", quien: x.biz, tpl: "biz_plan_sin_servicio", v: { cliente: x.cl ?? { es: "un cliente", en: "a customer" }, plan }, href: `/panel/${x.biz}/vendes`, ref: ["plan", x.numero], unaVez }];
+  await c.query(
+    `with p as (update plan_subscriptions set status = 'paused', paused_until = null, account_wait_at = null, retry_on = null, pause_reason = 'servicio', updated_at = now(),
+                       notice_owed = case when notice_owed is null then $2::jsonb else jsonb_set(notice_owed, '{avisos}', coalesce(notice_owed->'avisos', '[]'::jsonb) || ($2::jsonb->'avisos')) end
+                 where id = $1::bigint and (status = 'active' or (status = 'paused' and pause_reason = 'negocio')) returning operation_id)
+     insert into operation_events (operation_id, kind, actor, note) select operation_id, 'plan_on_hold', 'system', $3::jsonb from p`,
+    [subId, JSON.stringify({ desde, avisos }), JSON.stringify({ es: "El plan espera a su servicio: sin visitas ni cobros", en: "The plan is waiting for its service: no visits or charges" })]);
+  return true;
 }
 
 /* 23 dic (plan cta2) · Quién puede pagar por un negocio (Pro): su dueño, o alguien activo de su equipo con el permiso de cobros (la misma regla del panel, lib/panel.ts ›

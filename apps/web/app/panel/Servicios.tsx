@@ -5,8 +5,11 @@
    depósito, cancelar gratis hasta, el cliente elige con quién. Con sillas rentadas, cada silla decide lo suyo. */
 import { puedeGratis } from "@/lib/oficios-texto";
 import { ctaPro } from "./pro-cta";
+import { enGuardado } from "@/lib/dos-idiomas";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { sillaInvitarCobro } from "./acciones-servicios";
+import { editorOpciones } from "./opciones-editor";
+import { OPC } from "@/lib/opciones-svc";
 import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import type { Persona, Servicio, SvcPanel } from "@/lib/servicios";
 import { cambiosDePrecio, firmaCambios } from "@/lib/modelo-precios";
@@ -91,7 +94,7 @@ export function serviciosBloques(c: Ctx): Sec {
   if (X.rubro !== "noche") out.push({ type: "rows", k: E2("CÓMO TRABAJA TU NEGOCIO", "HOW YOUR BUSINESS WORKS"), items: [{ icon: "users", t: MODEL(c)[X.model][0], s: MODEL(c)[X.model][1], r: X.model === "chair" && X.rent ? E2(`${fp(X.rent)}/semana`, `${fp(X.rent)}/week`) : X.model === "comm" && X.comm != null ? `${X.comm} %` : undefined, chev: true, onClick: () => c.det("svm") }] });
   if (X.dijoSilla) out.push({ type: "note", tone: "info", icon: "info", t: E2("Dijiste que rentan su silla. Por ahora quedaste como «Empleados»: tú pones los precios y los depósitos llegan a tu cuenta. Todavía no se puede invitar a cada persona con su propia cuenta. Si pagas por porcentaje, elige «A comisión» arriba.",
     "You said they rent their chairs. For now you are set up as “Employees”: you set the prices and deposits go to your account. You can’t yet invite each person with their own account. If you pay a percentage, choose “On commission” above."),
-    cta: E2("Entendido", "Got it"), onCta: () => c.run(() => modeloGuardar(c.d.id, "emp", null, null), E2("Listo: sigues como «Empleados».", "Done: you stay as “Employees”.")) });
+    cta: E2("Entendido", "Got it"), onCta: () => c.guardaHorario(() => modeloGuardar(c.d.id, "emp", null, null), E2("Listo: sigues como «Empleados».", "Done: you stay as “Employees”.")) });
   const svc = X.servicios.filter((s) => !s.extra), ex = X.servicios.filter((s) => s.extra);
   out.push({ type: "tabs", items: [{ l: E2("Servicios", "Services"), n: String(svc.length), on: v === "svc", onClick: () => c.setUi({ svT: "svc" }) }, { l: E2("Extras", "Extras"), n: String(ex.length), on: v === "ext", onClick: () => c.setUi({ svT: "ext" }) },
     ...(W ? [{ l: W, n: String(X.gente.length), on: v === "ppl", onClick: () => c.setUi({ svT: "ppl" }) }] : [])] });
@@ -111,7 +114,7 @@ export function serviciosBloques(c: Ctx): Sec {
     out.push({ type: "rows", k: v === "ext" ? g.name.es : g.name.es.toUpperCase(), cols: c.desk && c.w >= 1100 && !c.ruta.det ? "repeat(2,minmax(0,1fr))" : undefined, items: G.map((s, j) => fila(c, X, s, j, G.length)) });
   }
   if (v === "svc") out.push(...sugeridosCatBloques(c, X.sug, "svc")); // CA-5 · categoría con el catálogo encendido
-  if (!c.d.pro) out.push({ type: "note", tone: "warn", t: c.d.citasSinTope ? E2(`Con Free se ven ${c.d.itemsFree} en la página. Tus citas en línea no tienen límite.`, `On Free, ${c.d.itemsFree} show on the page. Your online visits have no limit.`) : E2(`Con Free se ven ${c.d.itemsFree} en la página y hasta ${c.d.tope} pedidos o citas al mes.`, `On Free, ${c.d.itemsFree} show on the page and up to ${c.d.tope} online orders or bookings a month.`), ...ctaPro(c, "Pro") });
+  if (!c.d.pro) out.push({ type: "note", tone: "warn", t: c.d.citasSinTope ? E2(`Con Free tu página enseña ${c.d.itemsFree}; el resto sale con «Ver todos». Tus citas en línea no tienen límite.`, `On Free, your page shows ${c.d.itemsFree}; the rest open with “See all”. Your online visits have no limit.`) : E2(`Con Free tu página enseña ${c.d.itemsFree} (el resto sale con «Ver todos») y recibes hasta ${c.d.tope} pedidos o citas al mes.`, `On Free, your page shows ${c.d.itemsFree} (the rest open with “See all”) and you get up to ${c.d.tope} online orders or bookings a month.`), ...ctaPro(c, "Pro") });
   return { blocks: out, ed: null };
 }
 function fila(c: Ctx, X: SvcPanel, s: Servicio, j: number, n: number): Fila {
@@ -160,7 +163,7 @@ function filaFe(c: Ctx, s: Servicio, j: number, n: number): Fila {
 }
 
 /* ── Servicio: el editor (svcDet) ── */
-type FSvc = { /* 0536 · el dueño lo marcó «Gratis» */ gratis: boolean; k: string; esc: boolean; gov: string; cred: boolean; rem: boolean; hrs: string; mes: boolean; unit: string; no: string; noEn: string;
+type FSvc = { /* 0536 · el dueño lo marcó «Gratis» */ gratis: boolean; k: string; esc: boolean; gov: string; cred: boolean; rem: boolean; hrs: string; mes: boolean; unit: string; no: string;
   // Fiestas (4t): horas del paquete, invitados, montaje, lo que incluye (una por línea), unidad, invitados por unidad, mínimo.
   fh: number; fcap: string; fmont: boolean; finc: string; fdias: number[]; fu: string; fper: string; fmin: number;
   // Transporte (4w): salidas, de dónde sale, a dónde va, cuánto dura, asientos o personas, precio de niño, espera.
@@ -185,7 +188,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
     nuntil: s0?.a?.until ?? 660, npax: s0?.a?.pax ?? 6, ntables: s0?.a?.tables ?? 1, nhr: !!s0?.a?.hr, ndep: s0?.a?.dep ? String(s0.a.dep / 100) : "", ndows: s0?.a?.dows ?? [], nev: s0?.a?.event_id ?? "",
     tsal: s0?.a?.sal ?? [], tfrom: s0?.a?.from?.es ?? "", tto: s0?.a?.to?.es ?? "", tdmin: s0?.a?.dmin ?? 120, tpax: s0?.a?.pax ?? (s0?.k === "priv" ? 4 : 14), tchild: s0?.a?.child ? String(s0.a.child / 100) : "", twait: s0?.a?.wait ?? 0,
     fh: s0?.a?.h ?? 4, fcap: s0?.a?.cap ? String(s0.a.cap) : "", fmont: !!s0?.a?.mont, finc: (s0?.a?.inc ?? []).map((z) => z.es).join("\n"), fdias: s0?.a?.dias ?? [], fu: s0?.a?.u?.es ?? "", fper: s0?.a?.per ? String(s0.a.per) : "", fmin: s0?.a?.min ?? 1, esc: !!s0?.a?.esc, gov: s0?.a?.gov ? String(s0.a.gov / 100) : "", cred: !!s0?.a?.cred, rem: !!s0?.a?.rem, hrs: s0?.a?.hrs ?? "", mes: !!s0?.a?.mes,
-    unit: s0?.a?.unit ?? "caso", no: s0?.a?.no?.[0]?.es ?? "", noEn: s0?.a?.no?.[0]?.en ?? "" };
+    unit: s0?.a?.unit ?? "caso", no: s0?.a?.no?.[0]?.es ?? "" };
   if (rub === "fe") sp0.k = s0 ? FE_DE_ITEM(s0.k, s0.a?.fe) : "gratis";
   const base: FSvc = s0 ? { ...sp0, price: s0.k === "pct" ? String(s0.cents / 100) : textoDeCentavos(s0.cents), name: s0.name.es, en: s0.name.en, desc: s0.desc.es ?? "", descEn: s0.desc.en ?? "", sec: s0.sec ?? "", newSec: "", desde: s0.desde, dur: s0.dur, buf: s0.buf, foto: s0.foto, visible: !s0.oculto || (!s0.gratis && !!X.sug?.sinPrecio.includes(s0.id)), // sin precio nace oculto: al ponérselo sale (como en Auto y Hogar)
       hacen: Object.fromEntries(X.gente.map((p) => { const h = s0.hacen.find((z) => z.id === p.id); return [p.id, h ? (h.cents == null ? (X.model === "chair" && s0.cents > 0 ? String(s0.cents / 100) : "") : textoDeCentavos(h.cents)) : null]; })),
@@ -385,22 +388,11 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
       items: X.gente.map((p) => { const on = d.hacen[p.id] != null; return { l: `${first(p.nombre)}${p.kind === "owner" ? E2(" · tú", " · you") : ""}`, v: on ? "selected" : "filter", onClick: () => setF({ hacen: { ...d.hacen, [p.id]: on ? null : "" } }) }; }) });
   }
   if (!ex && rub !== "noche" && rub !== "edu" && rub !== "ninos" && rub !== "dep" && rub !== "fe") {
-    const G = d.opts, setG = (g: FSvc["opts"]) => setF({ opts: g }), upG = (gi: number, o: Partial<FSvc["opts"][number]>) => setG(G.map((x, j) => (j === gi ? { ...x, ...o } : x)));
-    const upO = (gi: number, oi: number, o: Partial<FSvc["opts"][number]["o"][number]>) => upG(gi, { o: G[gi]!.o.map((x, j) => (j === oi ? { ...x, ...o } : x)) }), sg = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "");
-    out.push({ type: "group", k: E2("OPCIONES · EL CLIENTE ELIGE UNA", "OPTIONS · THE CLIENT PICKS ONE"), link: G.length < 3 ? E2("Agregar grupo", "Add group") : undefined, onLink: () => setG([...G, { t: "", tEn: "", o: [{ n: "", nEn: "", p: 0, m: 0 }, { n: "", nEn: "", p: 0, m: 0 }] }]) });
-    if (!G.length) out.push({ type: "note", tone: "info", icon: "info", t: rub === "trans" ? E2("Para cuando el precio cambia: con o sin regreso, ida al aeropuerto o de vuelta, tamaño de la caja. El cliente elige una al reservar.", "For when the price changes: one way or round trip, to or from the airport, box size. The client picks one when booking.") : rub === "fiesta" ? E2("Para cuando el precio cambia: viernes o sábado, con o sin decoración, sabor del pastel. El cliente elige una al pedir la fecha.", "For when the price changes: Friday or Saturday, with or without décor, cake flavor. The client picks one when asking for the date.") : rub === "salud" ? E2("Para cuando el precio o el tiempo cambian: primera vez o seguimiento, un ojo o los dos. El paciente elige una al pedir la cita.", "For when price or time changes: first visit or follow-up, one eye or both. The patient picks one when booking.") : rub === "pro" ? E2("Para cuando el precio o el tiempo cambian: individual o en pareja, con o sin dependientes. El cliente elige una al pedir la cita.", "For when price or time changes: single or couple, with or without dependents. The client picks one when booking.") : E2("Para cuando el precio o el tiempo cambian: largo del pelo, tamaño, con o sin pelo incluido. El cliente elige una al pedir la cita.", "For when price or time changes: hair length, size, hair included or not. The client picks one when booking.") });
-    G.forEach((g, gi) => {
-      out.push({ type: "field", k: E2(`GRUPO ${gi + 1} · QUÉ ELIGE`, `GROUP ${gi + 1} · WHAT THEY PICK`), val: g.t, max: 30, ph: E2("Ej. Largo del pelo", "e.g. Hair length"), onChange: (v) => upG(gi, { t: v.slice(0, 30) }) });
-      g.o.forEach((o, oi) => {
-        out.push({ type: "field", k: E2(`OPCIÓN ${oi + 1}`, `OPTION ${oi + 1}`), val: o.n, max: 30, ph: oi === 0 ? E2("Ej. Corto", "e.g. Short") : E2("Ej. Largo", "e.g. Long"), onChange: (v) => upO(gi, oi, { n: v.slice(0, 30) }) },
-          ...(gratis ? [] : [{ type: "step", t: E2("Cambia el precio", "Price change"), s: o.p ? `${sg(o.p)}${fp(Math.abs(o.p) * 100)}` : E2("Igual", "Same"), v: o.p ? `${sg(o.p)}$${Math.abs(o.p)}` : "$0", onM: () => upO(gi, oi, { p: Math.max(-200, o.p - 5) }), onP: () => upO(gi, oi, { p: Math.min(500, o.p + 5) }) } as Bloque]),
-          { type: "step", t: E2("Cambia el tiempo", "Time change"), s: o.m ? `${sg(o.m)}${Math.abs(o.m)} min` : E2("Igual", "Same"), v: `${o.m > 0 ? "+" : ""}${o.m} min`, onM: () => upO(gi, oi, { m: Math.max(-120, o.m - 5) }), onP: () => upO(gi, oi, { m: Math.min(240, o.m + 5) }) });
-        if (g.o.length > 2) out.push({ type: "acts", items: [{ l: E2(`Quitar opción ${oi + 1}`, `Remove option ${oi + 1}`), v: "ghost", icon: "trash", onClick: () => upG(gi, { o: g.o.filter((_x, j) => j !== oi) }) }] });
-      });
-      out.push({ type: "acts", items: [...(g.o.length < 5 ? [{ l: E2("Agregar opción", "Add option"), v: "secondary", icon: "plus", onClick: () => upG(gi, { o: [...g.o, { n: "", nEn: "", p: 0, m: 0 }] }) }] : []), { l: E2("Quitar grupo", "Remove group"), v: "ghost", icon: "trash", onClick: () => setG(G.filter((_x, j) => j !== gi)) }] });
-    });
-    const vis = G.filter((g) => g.t.trim());
-    if (vis.length) out.push({ type: "note", tone: "info", icon: "info", t: E2("Así lo ve el cliente al reservar: ", "What clients see when booking: ") + vis.map((g) => `«${E2("Elige", "Choose")}: ${g.t}» — ${g.o.filter((o) => o.n.trim()).map((o) => `${o.n}${o.p ? ` ${sg(o.p)}$${Math.abs(o.p)}` : ""}${o.m ? ` ${sg(o.m)}${Math.abs(o.m)} min` : ""}`).join(" · ")}`).join(" / ") + "." });
+    const sg = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "");
+    out.push(...editorOpciones<number>(E2, { G: d.opts, setG: (g) => setF({ opts: g }), nuevo: 0,
+      vacio: rub === "trans" ? E2("Para cuando el precio cambia: con o sin regreso, ida al aeropuerto o de vuelta, tamaño de la caja. El cliente elige una al reservar.", "For when the price changes: one way or round trip, to or from the airport, box size. The client picks one when booking.") : rub === "fiesta" ? E2("Para cuando el precio cambia: viernes o sábado, con o sin decoración, sabor del pastel. El cliente elige una al pedir la fecha.", "For when the price changes: Friday or Saturday, with or without décor, cake flavor. The client picks one when asking for the date.") : rub === "salud" ? E2("Para cuando el precio o el tiempo cambian: primera vez o seguimiento, un ojo o los dos. El paciente elige una al pedir la cita.", "For when price or time changes: first visit or follow-up, one eye or both. The patient picks one when booking.") : rub === "pro" ? E2("Para cuando el precio o el tiempo cambian: individual o en pareja, con o sin dependientes. El cliente elige una al pedir la cita.", "For when price or time changes: single or couple, with or without dependents. The client picks one when booking.") : E2("Para cuando el precio o el tiempo cambian: largo del pelo, tamaño, con o sin pelo incluido. El cliente elige una al pedir la cita.", "For when price or time changes: hair length, size, hair included or not. The client picks one when booking."),
+      ej: { grupo: E2("Ej. Largo del pelo", "e.g. Hair length"), una: E2("Ej. Corto", "e.g. Short"), otra: E2("Ej. Largo", "e.g. Long") }, precioL: (p) => (p ? ` ${sg(p)}$${Math.abs(p)}` : ""),
+      precio: (o, pon) => (gratis ? [] : [{ type: "step", t: E2("Cambia el precio", "Price change"), s: o.p ? `${sg(o.p)}${fp(Math.abs(o.p) * 100)}` : E2("Igual", "Same"), v: o.p ? `${sg(o.p)}$${Math.abs(o.p)}` : "$0", onM: () => pon(Math.max(OPC.pMin, o.p - 5)), onP: () => pon(Math.min(OPC.pMax, o.p + 5)) }]) }));
   }
   if ((rub === "salud" || rub === "pro") && !ex) out.push({ type: "field", k: rub === "salud" ? E2("IMPORTANTE · OPCIONAL", "IMPORTANT · OPTIONAL") : E2("LO QUE NO INCLUYE · OPCIONAL", "WHAT IS NOT INCLUDED · OPTIONAL"), val: d.no, max: 90, area: true, rows: 2, count: `${d.no.length}/90`,
     ph: rub === "salud" ? E2("Ej.: Dolor de pecho, falta de aire o sangrado fuerte: llama al 911.", "E.g. Chest pain, shortness of breath or heavy bleeding: call 911.") : E2("Ej.: No incluye la representación en corte.", "E.g. Does not include court representation."), onChange: (v) => setF({ no: v.slice(0, 90) }) });
@@ -410,10 +402,14 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
   if (miss.length && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: E2(`Para guardar falta: ${miss.join(" · ")}.`, `To save, add: ${miss.join(" · ")}.`) });
   const askDel = !isNew && ui.svDel === id;
   if (askDel) out.push({ type: "note", tone: "danger", icon: "trash", t: E2(`¿Quitar «${s0!.name.es}»? Las citas ya pedidas lo conservan. Si solo no lo ofreces por ahora, mejor apaga «Se ve en tu página».`, `Remove “${s0!.name.es}”? Booked appointments keep it. If you just don’t offer it for now, turn off “Shows on your page”.`) });
-  const tail = isNew ? [] : askDel ? [{ l: E2("Sí, quitar", "Yes, remove"), v: "danger", icon: "trash", onClick: () => { c.setUi({ svDel: null }); c.run(() => servicioQuitar(c.d.id, id), E2("Quitado. Las citas ya pedidas lo conservan.", "Removed. Booked appointments keep it."), back); } }, { l: E2("Cancelar", "Cancel"), v: "ghost", onClick: () => c.setUi({ svDel: null }) }]
-    : [{ l: E2("Quitar", "Remove"), v: "ghost", icon: "trash", onClick: () => c.setUi({ svDel: id }) }, ...(s0 && !s0.oculto ? [{ l: E2("Ocultar de tu página", "Hide from your page"), v: "ghost", icon: "ban", onClick: () => c.run(() => servicioVisible(c.d.id, id, false), E2("Oculto: no sale en tu página.", "Hidden: not on your page.")) }] : [])];
+  const tail = isNew ? [] : askDel ? [{ l: E2("Sí, quitar", "Yes, remove"), v: "danger", icon: "trash", onClick: () => { c.setUi({ svDel: null }); c.guardaHorario(() => servicioQuitar(c.d.id, id), E2("Quitado. Las citas ya pedidas lo conservan.", "Removed. Booked appointments keep it."), back); } }, { l: E2("Cancelar", "Cancel"), v: "ghost", onClick: () => c.setUi({ svDel: null }) }]
+    : [{ l: E2("Quitar", "Remove"), v: "ghost", icon: "trash", onClick: () => c.setUi({ svDel: id }) }, ...(s0 && !s0.oculto ? [{ l: E2("Ocultar de tu página", "Hide from your page"), v: "ghost", icon: "ban", onClick: () => c.guardaHorario(() => servicioVisible(c.d.id, id, false), E2("Oculto: no sale en tu página.", "Hidden: not on your page.")) }] : [])];
   // Las formas que ya dicen «gratis» (lo gratis y el curso sin donativo de una iglesia, la visita al salón) se guardan marcadas: elegirlas es marcarlo.
   const formaG = !ex && ((rub === "fe" && (d.k === "gratis" || (d.k === "curso" && !(prV > 0)))) || (rub === "fiesta" && d.k === "visita")), libre = gratis || formaG;
+  // GUA-1 · El inglés de opciones, listas y datos cortos no se enseña aquí (lib/dos-idiomas enGuardado). Sin traducción propia, las listas van como antes: el español.
+  const a0 = s0?.a, gAntes = s0?.opts.map((g) => g.t), oAntes = s0?.opts.flatMap((g) => g.o.map((o) => o.n));
+  const uno = (v: string, antes?: { es: string; en: string }) => (v.trim() ? { es: v.trim(), en: enGuardado(v, [antes], v.trim()) } : undefined);
+  const lista = (v: string, max: number, antes?: { es: string; en: string }[]) => v.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, max).map((z) => ({ es: z, en: enGuardado(z, antes, z) }));
   const numeros = (x: FSvc) => [...(libre ? [] : chair && !ex ? Object.values(x.hacen).map((v) => [v, (t: unknown) => leerDinero(t, LIM_NUM.servicio)] as const) : [[x.price, leeP] as const]),
     ...(ex ? [] : rub === "fiesta" ? [[x.fcap, leerEntero] as const, [x.fper, leerEntero] as const] : rub === "edu" || rub === "ninos" || rub === "dep" ? [[x.ehrs, leerEntero] as const, [x.edep, leerDolares] as const]
       : rub === "noche" ? [[x.ndep, leerDolares] as const] : rub === "trans" ? [[x.tchild, leerDinero] as const] : rub === "salud" || rub === "pro" ? [[x.gov, leerDolares] as const] : [])];
@@ -422,19 +418,19 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
     name: x.name, en: x.en, desc: x.desc, descEn: x.descEn, sec: x.sec, newSec: x.newSec, price: libre ? 0 : chair && !ex ? minPositivo(Object.values(x.hacen).map((v) => enD(v) || 0)) : precioDe(x.price),
     desde: !libre && x.desde, dur: x.dur, buf: x.buf, foto: x.foto, visible: x.visible, extra: ex,
     hacen: Object.fromEntries(Object.entries(x.hacen).map(([k, v]) => [k, chair && !ex && !gratis ? (v ? enD(v) : -1) : v == null ? -1 : null])) as ServicioIn["hacen"],
-    opts: x.opts,
-    ...(rub === "fiesta" && !ex ? { k: x.k, a: { h: x.fh, dias: x.fdias, cap: enteroDe(x.fcap) || undefined, mont: x.fmont, min: x.fmin, per: enteroDe(x.fper) || undefined, u: x.fu.trim() ? { es: x.fu.trim(), en: x.fu.trim() } : undefined,
-      inc: x.finc.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6).map((z) => ({ es: z, en: z })) } }
-      : rub === "fe" && !ex ? { k: x.k, a: { sem: x.k === "curso" ? x.esem : undefined, dur: x.fdur.trim() ? { es: x.fdur.trim(), en: x.fdur.trim() } : undefined,
-        inc: x.finc.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 8).map((z) => ({ es: z, en: z })), no: x.eno.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6).map((z) => ({ es: z, en: z })) } }
+    opts: x.opts.map((g) => ({ ...g, tEn: enGuardado(g.t, gAntes), o: g.o.map((o) => ({ ...o, nEn: enGuardado(o.n, oAntes) })) })),
+    ...(rub === "fiesta" && !ex ? { k: x.k, a: { h: x.fh, dias: x.fdias, cap: enteroDe(x.fcap) || undefined, mont: x.fmont, min: x.fmin, per: enteroDe(x.fper) || undefined, u: uno(x.fu, a0?.u),
+      inc: lista(x.finc, 6, a0?.inc) } }
+      : rub === "fe" && !ex ? { k: x.k, a: { sem: x.k === "curso" ? x.esem : undefined, dur: uno(x.fdur, a0?.dur),
+        inc: lista(x.finc, 8, a0?.inc), no: lista(x.eno, 6, a0?.no) } }
       : (rub === "edu" || rub === "ninos" || rub === "dep") && !ex ? { k: x.k, a: { team: rub === "dep" ? x.eteam : undefined, sem: x.esem, horas: enteroDe(x.ehrs) || undefined, dep: centavosDe(x.edep, 0), plan_n: x.eplan, g1: x.eg1, lvl: x.elvl,
-        cert: x.ecert.trim() ? { es: x.ecert.trim(), en: x.ecert.trim() } : undefined, certBy: x.ecertBy.trim() ? { es: x.ecertBy.trim(), en: x.ecertBy.trim() } : undefined, oficial: x.eof,
-        inc: x.finc.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 8).map((z) => ({ es: z, en: z })), no: x.eno.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6).map((z) => ({ es: z, en: z })) } }
+        cert: uno(x.ecert, a0?.cert), certBy: uno(x.ecertBy, a0?.certBy), oficial: x.eof,
+        inc: lista(x.finc, 8, a0?.inc), no: lista(x.eno, 6, a0?.no) } }
       : rub === "noche" && !ex ? { k: x.k, a: { until: x.nuntil, pax: x.npax || undefined, tables: x.ntables, hr: x.nhr, dep: centavosDe(x.ndep, 0), dows: x.ndows, event_id: x.nev || undefined,
-        inc: x.finc.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6).map((z) => ({ es: z, en: z })) } }
+        inc: lista(x.finc, 6, a0?.inc) } }
       : rub === "trans" && !ex ? { k: x.k, a: { sal: x.tsal, pax: x.tpax, dmin: x.tdmin, wait: x.twait, child: centavosDe(x.tchild, 0) || undefined,
-        from: x.tfrom.trim() ? { es: x.tfrom.trim(), en: x.tfrom.trim() } : undefined, to: x.tto.trim() ? { es: x.tto.trim(), en: x.tto.trim() } : undefined,
-        inc: x.finc.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6).map((z) => ({ es: z, en: z })) } } : rub && !ex ? { k: x.k, a: { esc: x.esc, gov: centavosDe(x.gov, 0), cred: x.cred, rem: x.rem, hrs: x.hrs, mes: x.mes, unit: x.unit as "caso", ...(rub === "pro" && x.k === "cotiza" && x.fu.trim() ? { u: { es: x.fu.trim(), en: s0?.a?.u?.es === x.fu.trim() ? s0.a.u.en : x.fu.trim() } } : {}), no: x.no.trim() ? [{ es: x.no.trim(), en: x.noEn.trim() || x.no.trim() }] : [] } } : {}),
+        from: uno(x.tfrom, a0?.from), to: uno(x.tto, a0?.to),
+        inc: lista(x.finc, 6, a0?.inc) } } : rub && !ex ? { k: x.k, a: { esc: x.esc, gov: centavosDe(x.gov, 0), cred: x.cred, rem: x.rem, hrs: x.hrs, mes: x.mes, unit: x.unit as "caso", ...(rub === "pro" && x.k === "cotiza" && x.fu.trim() ? { u: uno(x.fu, a0?.u) } : {}), no: x.no.trim() ? [uno(x.no, a0?.no?.[0])!] : [] } } : {}),
   }, ok);
   return { blocks: out, tail: tail.length ? [{ type: "acts", items: tail }] : [], ed: { F, l: isNew ? E2("Agregar", "Add") : E2("Guardar", "Save"), valid: !miss.length, always: isNew, apply, onDone: back } };
 }
@@ -464,9 +460,9 @@ export function citasBloques(c: Ctx): Sec {
   const F = c.form<FCit>("cit", { auto: X.pol.auto, resp: X.pol.resp, dep: X.pol.dep, cxh: X.pol.cxh, pick: X.pol.pick, corte: X.pol.corte ?? 0, exp: X.pol.exp }), d = F.d;
   const out: (Bloque | null)[] = [{ type: "head", eye: E2("LO QUE VENDES", "WHAT YOU SELL"), t: E2("Citas", "Bookings"), s: sal ? E2("Cómo te piden cita en tu página: si confirmas tú y hasta qué hora entran.", "How patients book on your page: whether you confirm and how late they can book.") : E2("Cómo te piden cita en tu página: si confirmas tú, el depósito y hasta cuándo se cancela gratis.", "How clients book on your page: whether you confirm, the deposit and the free cancellation window."), onBack: () => c.go("mod") }];
   if (X.off.citas != null) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino pausó tus Citas: tu página no recibe solicitudes en línea y dice «llama o pasa por el local». Motivo: ${X.off.citas}`, `To’Latino paused your Bookings: your page takes no online requests and says “call or stop by”. Reason: ${X.off.citas}`) });
-  else if (!X.on) out.push({ type: "note", tone: "warn", icon: "calendar", t: E2("Citas está apagado: tu página no recibe solicitudes en línea.", "Bookings is off: your page takes no online requests."), cta: E2("Encender", "Turn on"), onCta: () => c.run(() => citasModulo(c.d.id, true), E2("Citas encendido.", "Bookings on.")) });
+  else if (!X.on) out.push({ type: "note", tone: "warn", icon: "calendar", t: E2("Citas está apagado: tu página no recibe solicitudes en línea.", "Bookings is off: your page takes no online requests."), cta: E2("Encender", "Turn on"), onCta: () => c.guardaHorario(() => citasModulo(c.d.id, true), E2("Citas encendido.", "Bookings on.")) });
   if (chair) out.push({ type: "rows", k: E2("CADA SILLA", "EACH CHAIR"), items: [{ icon: "users", t: E2("Sillas y agenda", "Chairs and schedule"), s: E2("Si confirma al instante, cuánto tarda en contestar y el depósito: lo decide cada silla.", "Instant approval, reply time and deposit: each chair decides."), chev: true, onClick: () => c.go("mod", "sillas") }] });
-  if (!chair) out.push({ type: "rows", items: [{ icon: "check", t: E2("Aprobar citas al instante", "Approve bookings instantly"), s: sal ? E2("Solo las de quien va sin seguro. Si trae un seguro que aceptas, la cita te espera para que lo revises.", "Only for uninsured patients. If they bring insurance you take, the visit waits for you to check it.") : E2("Apagado: tú confirmas cada una. Recomendado.", "Off: you confirm each one. Recommended."), tgOn: d.auto, onTg: () => F.set({ auto: !d.auto }) }] });
+  if (!chair) out.push({ type: "rows", items: [{ icon: "check", t: E2("Aprobar citas al instante", "Approve bookings instantly"), s: sal ? E2("Solo las de quien va sin seguro. Si trae un seguro que aceptas, la cita te espera para que lo revises.", "Only for uninsured patients. If they bring insurance you take, the visit waits for you to check it.") : d.auto ? E2("Encendido: se confirman solas.", "On: they are confirmed automatically.") : E2("Apagado: tú confirmas cada una. Recomendado.", "Off: you confirm each one. Recommended."), tgOn: d.auto, onTg: () => F.set({ auto: !d.auto }) }] });
   if (!chair && !d.auto) out.push({ type: "chips", k: E2("TARDAS EN CONTESTAR", "YOU REPLY IN"), help: E2(`EL CLIENTE LO VE EN TU PÁGINA · SI NO CONTESTAS A TIEMPO, LA SOLICITUD VENCE${sal ? "" : " Y SE DEVUELVE EL DEPÓSITO"}`, `CLIENTS SEE IT ON YOUR PAGE · IF YOU DON’T REPLY IN TIME, THE REQUEST EXPIRES${sal ? "" : " AND THE DEPOSIT IS REFUNDED"}`),
     items: ([[15, "15 min"], [30, "30 min"], [60, "1 h"], [180, "3 h"]] as [number, string][]).map(([n, l]) => ({ l, v: d.resp === n ? "selected" : "filter", onClick: () => F.set({ resp: n }) })) });
   if (chair || !d.auto) out.push(plazoChips(E2, d.exp, X.plazoMin, (n) => F.set({ exp: n })));
@@ -483,7 +479,7 @@ export function citasBloques(c: Ctx): Sec {
     const prev = d.auto && sal ? E2("Sin seguro, la hora libre es suya al momento; con seguro, confirmas tú.", "Uninsured, an open time is theirs right away; with insurance, you confirm.") : d.auto ? E2("Confirmas al instante: si ven la hora libre, es suya.", "You confirm instantly: if the time is open, it is theirs.") : E2("Es una solicitud que tú confirmas. Antes de enviarla ven hasta cuándo contestas.", "This is a request you confirm. Before sending it they see when you reply by.");
     out.push({ type: "note", tone: "info", icon: "info", t: `${E2("Así lo ve el cliente: ", "What clients see: ")}${prev}${sal ? E2(" Puede cancelar desde la app sin costo.", " They can cancel in the app at no cost.") : ""}${d.dep && !sal && c.d.cobro.activa ? E2(` Depósito ${fp(d.dep)}.`, ` ${fp(d.dep)} deposit.`) : ""}${sal ? "" : E2(` Cancela gratis hasta ${d.cxh >= 24 ? `${d.cxh / 24} ${d.cxh === 24 ? "día" : "días"}` : `${d.cxh} h`} antes.`, ` Free cancellation up to ${d.cxh >= 24 ? `${d.cxh / 24} day(s)` : `${d.cxh} h`} before.`)}` });
   }
-  if (X.on && X.off.citas == null) out.push({ type: "acts", items: [{ l: E2("Apagar Citas", "Turn off Bookings"), v: "ghost", icon: "ban", onClick: () => c.run(() => citasModulo(c.d.id, false), E2("Citas apagado: tu página no recibe solicitudes en línea.", "Bookings off: your page takes no online requests.")) }] });
+  if (X.on && X.off.citas == null) out.push({ type: "acts", items: [{ l: E2("Apagar Citas", "Turn off Bookings"), v: "ghost", icon: "ban", onClick: () => c.guardaHorario(() => citasModulo(c.d.id, false), E2("Citas apagado: tu página no recibe solicitudes en línea.", "Bookings off: your page takes no online requests.")) }] });
   return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: true, apply: (x: FCit) => citasGuardar(c.d.id, x), toast: E2("Guardado.", "Saved.") } };
 }
 
@@ -493,7 +489,7 @@ export function sillasBloques(c: Ctx): Sec {
   const { E2 } = c, X = S(c), G = X.gente;
   const out: (Bloque | null)[] = [{ type: "head", eye: E2("CITAS", "BOOKINGS"), t: E2("Sillas y agenda", "Chairs and schedule"), s: E2("Cada silla tiene su precio, su depósito y su forma de confirmar. Por ahora las ajustas tú aquí.", "Each chair has its own price, deposit and approval. For now, you set them here."), onBack: () => c.go("mod", "citas") },
     { type: "kpis", cols: c.desk ? "repeat(3,minmax(0,1fr))" : "repeat(3,minmax(0,1fr))", items: [{ k: E2("SILLAS", "CHAIRS"), v: String(G.length) }, { k: E2("AL INSTANTE", "INSTANT"), v: String(G.filter((p) => p.auto).length) }, { k: E2("CON DEPÓSITO", "WITH DEPOSIT"), v: String(G.filter((p) => (p.dep ?? 0) > 0).length) }] }];
-  const guardar = (p: Persona, o: Partial<{ auto: boolean; resp: number; dep: number; recibe: boolean }>) => c.run(() => sillaGuardar(c.d.id, p.id, { auto: p.auto, resp: p.resp ?? 30, dep: p.dep ?? 0, recibe: p.recibe, ...o }), E2("Guardado.", "Saved."));
+  const guardar = (p: Persona, o: Partial<{ auto: boolean; resp: number; dep: number; recibe: boolean }>) => c.guardaHorario(() => sillaGuardar(c.d.id, p.id, { auto: p.auto, resp: p.resp ?? 30, dep: p.dep ?? 0, recibe: p.recibe, ...o }), E2("Guardado.", "Saved."));
   for (const p of G) {
     out.push({ type: "group", k: `${E2("SILLA", "CHAIR")} ${p.silla != null ? `${p.silla} ` : ""}· ${p.nombre.toUpperCase()}${p.kind === "owner" ? E2(" · TÚ", " · YOU") : ""}` },
       { type: "rows", items: [{ icon: "check", t: E2("Aprobar citas al instante", "Approve bookings instantly"), s: p.auto ? E2("Si ven la hora libre, es suya.", "If the time is open, it is theirs.") : E2("Confirma cada una.", "Confirms each one."), tgOn: p.auto, onTg: () => guardar(p, { auto: !p.auto }) },

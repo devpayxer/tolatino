@@ -1,6 +1,7 @@
 "use client";
 /* Pedidos en el panel (Panel v2 · reqRow, Hoy, detBlocks de un pedido, Clientes y Lo que vendes › Pedidos en línea).
    Todo lo decide el servidor (lib/pedidos.ts); aquí solo se arma con los bloques del sistema. */
+import { direccionDe } from "@/app/_buscar/ir";
 import { nombreVisible } from "@/lib/textos-cuenta";
 import { alcoholPedido } from "./AlcoholPanel";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
@@ -22,7 +23,8 @@ import { grandeNota, minutosBloques } from "./Cocina";
 import { clientesTabs, escribirle, hoyMesas } from "./Reservas";
 import { filaHoyBloques } from "./FilaHoy";
 import { hoyCitas } from "./Citas";
-import { uuid } from "@/lib/uuid";
+import { conRed } from "@/lib/con-red";
+import { abrirLlave, type Llave } from "@/lib/llave-pantalla"; // Seguridad · S-65
 import { avisoAceptado, avisoSinPersonal, filaEncargos, fotosPersonal, textosPersonal } from "./Encargos";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { fechaEn } from "@/lib/zona";
@@ -149,7 +151,7 @@ export function hoyTablero(c: Ctx): (Bloque | null)[] {
   if (!H) return [];
   const cols2 = c.desk && c.w >= 1100 && !c.ruta.det ? "repeat(2,minmax(0,1fr))" : "minmax(0,1fr)";
   const q = (c.ui.hoyQ as string | undefined) ?? H.q;
-  const ir = (p: Partial<{ h: string | null; q: string; m: string | null; l: string | null; p: boolean; antes: string | null }>) => {
+  const ir = async (p: Partial<{ h: string | null; q: string; m: string | null; l: string | null; p: boolean; antes: string | null }>) => {
     const v = { h: H.h as string | null, q: H.q, m: H.modo, l: H.quien, p: H.prog, antes: null as string | null, ...p };
     const s = new URLSearchParams();
     if (c.ruta.det) s.set("det", c.ruta.det);
@@ -159,7 +161,7 @@ export function hoyTablero(c: Ctx): (Bloque | null)[] {
     if (v.l) s.set("l", v.l);
     if (v.p) s.set("p", "1");
     if (v.antes) s.set("antes", v.antes);
-    c.nav(`/panel/${c.d.id}/hoy${s.size ? `?${s}` : ""}`);
+    const h = await direccionDe(`/panel/${c.d.id}/hoy`, s, "q", (m) => c.toast(E2(m.es, m.en))); if (h) c.nav(h);
   };
   const activos = (H.modo ? 1 : 0) + (H.quien ? 1 : 0) + (H.prog ? 1 : 0);
   const abierto = c.desk || !!c.ui.hoyFil;
@@ -221,7 +223,7 @@ function ayudaBloques(c: Ctx, numero: string): (Bloque | null)[] {
       ...(a.wants === "reponer" && !a.encargo ? [{ l: E2("Reponer sin costo", "Replace at no cost"), v: "secondary" as const, icon: "bag", off: txt.trim().length < 5 || c.pending,
         onClick: () => c.run(() => ayudaReponer(d.id, numero, txt), (r: { nuevo?: string }) => E2(`Listo: pedido #${r?.nuevo ?? ""} de $0, ya aceptado. El cliente lo sabe.`, `Done: $0 order #${r?.nuevo ?? ""}, already accepted. The client knows.`), () => c.setUi({ ayT: "" })) }] : [])] });
   else out.push({ type: "note", tone: a.status === "resolved" ? "ok" : a.status === "escalated" ? "warn" : "info", icon: a.status === "answered" ? "chat" : "shield",
-    t: a.status === "answered" ? `${E2("Respondiste: ", "You replied: ")}“${a.reply ?? ""}”` : a.status === "escalated" ? E2("To’Latino está revisando el caso.", "To’Latino is reviewing the case.") : `${E2("To’Latino lo resolvió: ", "To’Latino resolved it: ")}${a.resolution ?? ""}` });
+    t: a.status === "answered" ? (a.reply ? `${E2("Respondiste: ", "You replied: ")}“${a.reply}”` : E2("Respondiste", "You replied")) : a.status === "escalated" ? E2("To’Latino está revisando el caso.", "To’Latino is reviewing the case.") : (a.resolution ? `${E2("To’Latino lo resolvió: ", "To’Latino resolved it: ")}${a.resolution}` : E2("To’Latino lo resolvió", "To’Latino resolved it")) });
   return out;
 }
 
@@ -411,20 +413,23 @@ export function pedidoDetalle(c: Ctx): Sec {
   }
   // Tarjeta: devolver dinero (solo el dueño). La comisión baja en proporción; el cliente recibe el aviso.
 
-  const pg = x.pago, puedeDev = !!pg && (pg.estado === "captured" || pg.estado === "partially_refunded") && (c.d.kind === "owner" || c.d.partes.includes("all"));
+  const pg = x.pago, pgMax = pg ? Math.max(0, pg.monto - pg.devuelto - pg.banco) : 0, enCobro = !!pg && (pg.estado === "captured" || pg.estado === "partially_refunded") && (c.d.kind === "owner" || c.d.partes.includes("all")), puedeDev = enCobro && !pg!.disputa && pgMax > 0;
+  // S-98 · Con una disputa del banco abierta no se ofrece devolver; lo que ya devolvió el banco se dice y no se cuenta otra vez.
+  if (enCobro && pg!.disputa) out.push({ type: "note", tone: "warn", icon: "warning", t: E2("El banco tiene una disputa de este cobro: no se devuelve nada hasta que la cierre.", "The bank has a dispute on this charge: nothing is refunded until it closes.") });
+  else if (enCobro && pg!.banco) out.push({ type: "note", tone: "info", icon: "info", t: E2(`El banco ya le devolvió ${money(pg!.banco)} de este cobro al cliente.`, `The bank already returned ${money(pg!.banco)} of this charge to the client.`) });
   if (pg && pg.devuelto) out.push({ type: "note", tone: "info", icon: "dollar", t: E2(`Devueltos ${money(pg.devuelto)} de ${money(pg.monto)} a la tarjeta del cliente.`, `${money(pg.devuelto)} of ${money(pg.monto)} refunded to the client's card.`) });
   const encVivo = !!enc && (x.st === "ok" || x.st === "ready" || x.st === "out"); // P-2 · devolver todo un encargo en pie es cancelarlo (acciones-pedidos › pedidoDevolver)
   if (puedeDev && encVivo && !c.ui.dev) out.push({ type: "note", tone: "info", icon: "info", t: x.st === "out" ? E2("«Devolver dinero» es para una parte. Si no se entregó, usa «No se pudo entregar».", "“Refund money” is for a partial amount. If it was not delivered, use “Could not deliver”.") : E2("«Devolver dinero» es para una parte. Para devolver todo, cancela el encargo.", "“Refund money” is for a partial amount. To refund everything, cancel the special order.") });
-  if (puedeDev && !c.ui.dev) out.push({ type: "acts", items: [{ l: E2("Devolver dinero", "Refund money"), v: "secondary", icon: "dollar", onClick: () => c.setUi({ dev: { n: encVivo ? "" : ((pg!.monto - pg!.devuelto) / 100).toFixed(2), m: "", k: uuid() } }) }] });
+  if (puedeDev && !c.ui.dev) out.push({ type: "acts", items: [{ l: E2("Devolver dinero", "Refund money"), v: "secondary", icon: "dollar", onClick: () => c.setUi({ dev: { n: encVivo ? "" : (pgMax / 100).toFixed(2), m: "", k: abrirLlave("devolucion_pedido", x.numero), visto: pg!.devuelto } }) }] });
   if (puedeDev && c.ui.dev) {
-    const dv = c.ui.dev as { n: string; m: string; k: string }, cents = centavosDe(dv.n, 0), max = pg!.monto - pg!.devuelto;
+    const dv = c.ui.dev as { n: string; m: string; k: Llave; visto: number }, cents = centavosDe(dv.n, 0), max = pgMax;
     out.push({ type: "group", k: E2("DEVOLVER DINERO", "REFUND MONEY") });
     out.push(cajaDinero(E2, { k: E2(`MONTO · HASTA ${money(max)}`, `AMOUNT · UP TO ${money(max)}`), val: dv.n, cero: false, max: max / 100, onChange: (v: string) => c.setUi({ dev: { ...dv, n: v } }) }));
     out.push({ type: "field", k: E2("MOTIVO · LO VE EL CLIENTE", "REASON · THE CLIENT SEES IT"), val: dv.m, area: true, rows: 2, max: 200, count: `${dv.m.length}/200`, onChange: (v: string) => c.setUi({ dev: { ...dv, m: v.slice(0, 200) } }) });
     out.push({ type: "note", tone: "ink", icon: "info", t: E2("Vuelve a su tarjeta en 3 a 5 días hábiles. Si ya te pagamos esta semana, se descuenta del próximo martes.", "It goes back to their card in 3 to 5 business days. If we already paid you this week, it comes off next Tuesday.") });
     out.push({ type: "acts", items: [
       { l: cents > 0 && cents <= max ? `${E2("Devolver", "Refund")} ${money(cents)}` : E2("Revisa el monto", "Check the amount"), v: "primary", icon: "check", off: c.pending || !(cents > 0 && cents <= max) || dv.m.trim().length < 3,
-        onClick: () => c.run(() => pedidoDevolver(c.d.id, x.numero, cents, dv.m, dv.k), E2("Devuelto. El cliente ya lo sabe.", "Refunded. The client already knows."), () => c.setUi({ dev: null })) },
+        onClick: () => c.run(() => dv.k.mandar((k) => conRed(() => pedidoDevolver(c.d.id, x.numero, cents, dv.m, k, dv.visto), { repetible: true }), (t) => ({ ok: false as const, mensaje: t })), E2("Devuelto. El cliente ya lo sabe.", "Refunded. The client already knows."), () => c.setUi({ dev: null })) },
       { l: E2("Cancelar", "Cancel"), v: "secondary", onClick: () => c.setUi({ dev: null }) }] });
   }
   // Panel v2 · detBlocks: pickup → Listo para recoger → Entregado; delivery → Salió en camino → Entregado.
@@ -519,13 +524,13 @@ export function clientesBloques(c: Ctx): (Bloque | null)[] {
     out.push({ type: "empty", icon: "users", t: E2("Aún no hay clientes", "No clients yet"), s: E2("Comparte tu página para recibir los primeros.", "Share your page to get the first ones."), cta: E2("Ver mi página", "See my page"), onCta: () => window.open(`/n/${c.d.id}`, "_blank", "noopener") });
     return out;
   }
-  const ir = (p: Record<string, string | null>) => {
+  const ir = async (p: Record<string, string | null>) => {
     const s = new URLSearchParams();
     const v = { f, q: q.trim(), ...p };
     if (v.f && v.f !== "all") s.set("f", v.f);
     if (v.q) s.set("q", v.q);
     if (p.antes) s.set("antes", p.antes);
-    c.nav(`/panel/${c.d.id}/clientes${s.size ? `?${s}` : ""}`);
+    const h = await direccionDe(`/panel/${c.d.id}/clientes`, s, "q", (m) => c.toast(E2(m.es, m.en))); if (h) c.nav(h);
   };
   out.push(clientesTabs(c, "ped") ?? { type: "tabs", items: [{ l: E2("Pedidos", "Orders"), n: L.pend ? String(L.pend) : undefined, on: true, onClick: () => ir({ antes: null }) }] });
   out.push({ type: "search", val: q, ph: E2("Buscar por nombre o número", "Search by name or number"),

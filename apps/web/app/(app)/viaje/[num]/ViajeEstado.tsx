@@ -16,7 +16,7 @@ import type { ViajeVista } from "@/lib/viajes";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../pago/MetodoPago";
 import { useVerificacion } from "../../pago/Verificacion";
 import { precioAccion, viajeAccion } from "./acciones";
-import { uuid } from "@/lib/uuid";
+import { useLlave } from "../../llave/useLlave"; // Seguridad · S-65
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cobradoVisto, notaAlSoltar, pideAlCancelar, pideSoltarSi, quedaVisto } from "@/lib/devolucion-cancelar";
@@ -35,11 +35,13 @@ export function ViajeEstado({ x, es, pago, enLugar = false, franja = null }: { f
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), linea = nm(LINEA_TRANS);
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [confirmar, setConfirmar] = useState(false);
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas.find((t) => t.def) ?? pago?.tarjetas[0] ?? null), [hoja, setHoja] = useState(false);
-  const clave = useRef(uuid());
+  const llave = useLlave("viaje_precio", x.numero, es, !!x.precio), clave = llave.clave; // Seguridad · S-65
   const V = useVerificacion(es, pago?.modo, pago?.pk);
   const precio = async (que: "aceptar" | "no") => {
     if (ocupado || !x.precio) return; setOcupado(true); setError(null);
+    if (que === "aceptar") { const sinLlave = await llave.lista(); if (sinLlave) { setError(llave.dice(sinLlave)); setOcupado(false); return; } }
     const r = await precioAccion(x.numero, que, x.precio.v, que === "aceptar" ? tarjeta?.pm ?? null : null, clave.current).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    if (que === "aceptar") await llave.contesto(r);
     setOcupado(false);
     if (r.ok) { setFlash(que === "aceptar" ? E2("Listo: tu mudanza quedó confirmada", "Done: your move is confirmed") : E2("Listo: no se cobró nada", "Done: nothing was charged")); setTimeout(() => setFlash(null), 3200); refrescar(router); }
     // 9n-4 · 3-D Secure: la hoja del banco y, al confirmar, el mismo «Aceptar» con la misma clave.
@@ -184,6 +186,7 @@ export function ViajeEstado({ x, es, pago, enLugar = false, franja = null }: { f
           </div>
         </div>)}
       {V.hoja}
+      {llave.hoja}
       {hoja && pago && P && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk}
           nota={`${E2("Para tu mudanza de ", "For your move of ")}${dinero(P.cents)}. ${E2("Se cobra al aceptar.", "Charged when you accept.")}`}

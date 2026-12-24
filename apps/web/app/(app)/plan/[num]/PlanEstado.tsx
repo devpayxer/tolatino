@@ -17,6 +17,7 @@ type N = "Icon" | "Button" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, OrderTracker } = UI as unknown as Record<N, ComponentType<any>>;
 import { usd as dinero } from "@/lib/dinero-comun";
+import { conRed } from "@/lib/con-red";
 const DL = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("domingo", "Sunday"), E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday")]; };
 const MO = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
 const ORD = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("1.er", "1st"), E2("2.º", "2nd"), E2("3.er", "3rd"), E2("4.º", "4th")]; };
@@ -24,17 +25,18 @@ const hL = (m: number) => { const h = Math.floor(m / 60) % 24; return `${h % 12 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 
-export function PlanEstado({ p, es, pago, franja }: { p: PlanVista; es: boolean; franja?: ReactNode; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
+export function PlanEstado({ p, es, pago, franja, bajo = false }: { p: PlanVista; es: boolean; bajo?: boolean; franja?: ReactNode; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
-  const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [confirmar, setConfirmar] = useState(false), [hoja, setHoja] = useState(false);
+  const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(bajo ? E2(`El precio bajó mientras lo elegías: tu plan quedó en ${dinero(p.precio)} al mes.`, `The price went down while you were choosing: your plan is ${dinero(p.precio)} a month.`) : null), [confirmar, setConfirmar] = useState(false), [hoja, setHoja] = useState(false);
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []);
   const fL = (f: string) => { const d = new Date(`${f}T12:00:00Z`); return es ? `${DL(es)[d.getUTCDay()]} ${d.getUTCDate()} ${MO(es)[d.getUTCMonth()]}` : `${DL(es)[d.getUTCDay()]}, ${MO(es)[d.getUTCMonth()]} ${d.getUTCDate()}`; };
-  const win = `${hL(p.win)}–${hL(p.win + 120)}`, nx = p.proximas[0]?.fecha ?? null;
+  const win = `${hL(p.win)}–${hL(p.win + 120)}`, nx = p.proximas[0]?.fecha ?? null, nxM = p.proximas[0]?.m ?? p.win, nxWin = `${hL(nxM)}–${hL(nxM + 120)}`; // la hora de ESA visita: pudo cambiarla
+  const enPie = p.vuelve ? p.proximas.find((v) => v.cita)?.fecha ?? null : null; // HOG-6 · en pausa solo queda en pie la que ya se pagó
   const hacer = async (que: "saltar" | "pausar" | "reanudar" | "cancelar" | "tarjeta", ok: string, pm?: string) => {
     if (ocupado) return; setOcupado(true); setError(null);
-    const r = await planAccion(p.numero, que, pm).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    const r = await conRed(() => planAccion(p.numero, que, pm));
     setOcupado(false); setConfirmar(false);
-    if (r.ok) { const din = "dinero" in r ? r.dinero : undefined; setFlash(din ? `${ok}. ${es ? din.es : din.en}` : ok); setTimeout(() => setFlash(null), din ? 9000 : 3200); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
+    if (r.ok) { const din = "dinero" in r ? r.dinero : undefined; const dicho = "dicho" in r ? r.dicho : undefined; setFlash(dicho ? (es ? dicho.es : dicho.en) : din ? `${ok}. ${es ? din.es : din.en}` : ok); setTimeout(() => setFlash(null), din || dicho ? 9000 : 3200); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
   };
   const banco = p.st === "paused" && !p.espera && p.fallos >= 3;
   // 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · El cobro del mes esperando que lo confirmes con tu banco: «Confirmar con mi banco»
@@ -43,22 +45,23 @@ export function PlanEstado({ p, es, pago, franja }: { p: PlanVista; es: boolean;
     active: p.banco ? ["card", "bg-action/10", "var(--tl-action)", E2("CONFIRMA CON TU BANCO", "CONFIRM WITH YOUR BANK"), E2("Tu banco pide confirmar el cobro de tu plan", "Your bank asks you to confirm your plan charge"),
       E2(`Para cobrar ${dinero(p.banco.monto)} de este mes, confírmalo con tu banco en las próximas ${Math.max(1, Math.round(p.banco.min / 60))} h; si no, no se cobra nada y te avisamos lo que sigue con tu plan.`, `To charge ${dinero(p.banco.monto)} for this month, confirm it with your bank within the next ${Math.max(1, Math.round(p.banco.min / 60))} h; otherwise nothing is charged and we let you know what happens next with your plan.`)]
       : ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("PLAN ACTIVO", "PLAN ACTIVE"), nx ? `${E2("Próxima visita: ", "Next visit: ")}${fL(nx)}` : "",
-      `${win} · ${E2(`${dinero(p.precio)} al mes, el mismo día.`, `${dinero(p.precio)} a month, same day.`)} ${p.cobros.length ? "" : E2("Hoy no se cobró nada.", "Nothing charged today.")}${!p.fallos ? "" : p.sinVerificar ? E2(` El último cobro no se confirmó con tu banco: lo intentamos otra vez el ${p.reintento ? fL(p.reintento) : ""}.`, ` The last charge was not confirmed with your bank: we retry on ${p.reintento ? fL(p.reintento) : ""}.`)
+      `${nxWin} · ${E2(`${dinero(p.precio)} al mes, el mismo día.`, `${dinero(p.precio)} a month, same day.`)} ${p.cobros.length ? "" : E2("Hoy no se cobró nada.", "Nothing charged today.")}${p.sinTarjeta ? E2(" Tu plan no tiene tarjeta: elige una para que siga.", " Your plan has no card: choose one so it continues.") : !p.fallos ? "" : p.sinVerificar ? E2(` El último cobro no se confirmó con tu banco: lo intentamos otra vez el ${p.reintento ? fL(p.reintento) : ""}.`, ` The last charge was not confirmed with your bank: we retry on ${p.reintento ? fL(p.reintento) : ""}.`)
         : E2(` Tu banco rechazó el último cobro: lo intentamos otra vez el ${p.reintento ? fL(p.reintento) : ""}.`, ` Your bank declined the last charge: we retry on ${p.reintento ? fL(p.reintento) : ""}.`)}`],
     // 29 nov (LAUNCH 9q, 0249) · En espera porque el negocio no tiene su cuenta de cobro: no es su banco ni su tarjeta, y no tiene que hacer nada.
     paused: p.espera ? ["clock", "bg-pro/20", "var(--tl-pro-ink)", E2("EN ESPERA", "ON HOLD"), E2("El negocio todavía no puede cobrar tu plan", "The business cannot charge your plan yet"),
       E2(`${p.negocio.nombre} no ha conectado su cuenta para recibir pagos en la app. No se cobró nada y no hay visitas mientras tanto. No tienes que hacer nada: el plan sigue solo cuando la conecte y te avisamos.`, `${p.negocio.nombre} has not connected its account to receive payments in the app. Nothing was charged and there are no visits meanwhile. You do not need to do anything: the plan continues by itself once they connect it and we will let you know.`)]
       : p.parado ? ["clock", "bg-pro/20", "var(--tl-pro-ink)", E2("EN PAUSA", "PAUSED"), nx ? `${E2("Visita ya pagada: ", "Visit already paid: ")}${fL(nx)}` : E2("Tu plan está en pausa", "Your plan is paused"), E2(p.parado.es, p.parado.en)]
-      : ["clock", "bg-pro/20", "var(--tl-pro-ink)", E2("EN PAUSA", "PAUSED"), banco ? (p.sinVerificar ? E2("El cobro no se confirmó con tu banco", "The charge was not confirmed with your bank") : E2("Tu banco rechazó el cobro", "Your bank declined the charge")) : nx ? `${E2("Vuelve el ", "Resumes ")}${fL(nx)}` : "",
-      banco ? E2("Cambia la tarjeta y el plan sigue. Mientras, no hay visitas ni cobros.", "Change the card and the plan continues. Meanwhile, no visits or charges.") : E2("Este mes no se cobra ni hay visita.", "No charge and no visit this month.")],
+      : ["clock", "bg-pro/20", "var(--tl-pro-ink)", E2("EN PAUSA", "PAUSED"), banco ? (p.sinTarjeta ? E2("Sin tarjeta: elige una", "No card: choose one") : p.sinVerificar ? E2("El cobro no se confirmó con tu banco", "The charge was not confirmed with your bank") : E2("Tu banco rechazó el cobro", "Your bank declined the charge")) : p.vuelve ?? nx ? `${E2("Vuelve el ", "Resumes ")}${fL((p.vuelve ?? nx)!)}` : "",
+      banco ? E2("Cambia la tarjeta y el plan sigue. Mientras, no hay visitas ni cobros.", "Change the card and the plan continues. Meanwhile, no visits or charges.") : enPie ? E2(`Tu visita del ${fL(enPie)} ya está pagada y sigue en pie. Después no hay visita ni cobro hasta que vuelva.`, `Your visit on ${fL(enPie)} is already paid for and still stands. After that, no visit or charge until it resumes.`) : E2("Este mes no se cobra ni hay visita.", "No charge and no visit this month.")],
     cancelled: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADO", "CANCELLED"), E2("Ya no tienes este plan", "You no longer have this plan"), `${E2("No se cobra el mes siguiente.", "Next month is not charged.")}${p.cobros.length ? E2(` Cobrado en total: ${dinero(p.cobros.reduce((n, c) => n + c.monto, 0))}.`, ` Total charged: ${dinero(p.cobros.reduce((n, c) => n + c.monto, 0))}.`) : ""}`],
   };
   const h = H[p.st];
   const steps = [{ label: E2("Empezaste", "Started"), time: p.empezo, state: "done" }, { label: E2("Primera visita", "First visit"), time: "", state: p.visitas > 0 ? "done" : "current" }, { label: E2("Cada mes", "Every month"), time: "", state: p.visitas > 1 ? "done" : p.visitas > 0 ? "current" : "next" }];
   const dia = p.meses ? E2(`${ORD(es)[p.nth - 1]} ${DL(es)[p.dow]} de ${p.meses.map((m) => MO(es)[m - 1]).join(" y ")}`, `${ORD(es)[p.nth - 1]} ${DL(es)[p.dow]} of ${p.meses.map((m) => MO(es)[m - 1]).join(" and ")}`) : E2(`El ${ORD(es)[p.nth - 1]} ${DL(es)[p.dow]} de cada mes`, `The ${ORD(es)[p.nth - 1]} ${DL(es)[p.dow]} of each month`);
   const acts: [string, string, () => void][] = p.st === "active" ? [["calendar", E2("Saltar la próxima", "Skip the next one"), () => void hacer("saltar", E2("Listo: esa visita no va y ese mes no se cobra", "Done: that visit is skipped and not charged"))],
-    ["clock", E2("Pausar un mes", "Pause one month"), () => void hacer("pausar", E2("Listo: plan en pausa un mes", "Done: plan paused one month"))], ["close", E2("Cancelar el plan", "Cancel the plan"), () => setConfirmar(true)]]
-    : p.st === "paused" ? [...(p.razon === "negocio" || banco || p.espera ? [] : [["check", E2("Reanudar", "Resume"), () => void hacer("reanudar", E2("Listo: plan activo otra vez", "Done: plan active again"))] as [string, string, () => void]]), ["close", E2("Cancelar el plan", "Cancel the plan"), () => setConfirmar(true)]]
+    // 23 dic · Con visitas en meses fijos no se ofrece (el servidor tampoco la acepta: planes.ts › planCliente).
+    ...(p.meses?.length ? [] : [["clock", E2("Pausar un mes", "Pause one month"), () => void hacer("pausar", E2("Listo: plan en pausa un mes", "Done: plan paused one month"))] as [string, string, () => void]]), ["close", E2("Cancelar el plan", "Cancel the plan"), () => setConfirmar(true)]]
+    : p.st === "paused" ? [...(p.razon === "negocio" || p.razon === "servicio" || banco || p.espera ? [] : [["check", E2("Reanudar", "Resume"), () => void hacer("reanudar", E2("Listo: plan activo otra vez", "Done: plan active again"))] as [string, string, () => void]]), ["close", E2("Cancelar el plan", "Cancel the plan"), () => setConfirmar(true)]]
       : [["calendar", E2("Empezar otra vez", "Start again"), () => router.push(`/n/${p.negocio.id}?tab=svc`)]];
   return (
     <div data-screen-label="APP-NEG-HOGAR-PLAN-ESTADO" className="min-h-[100dvh] bg-paper pb-10">
@@ -78,16 +81,16 @@ export function PlanEstado({ p, es, pago, franja }: { p: PlanVista; es: boolean;
         </div>
         {p.razon !== "negocio" && franja}
         {p.banco && p.st === "active" && <div className="grid"><Button block icon="card" onClick={() => router.push(`/pago/verificar?pi=${encodeURIComponent(p.banco!.pi)}`)}>{E2("Confirmar con mi banco", "Confirm with my bank")}</Button></div>}
-        {(banco || p.fallos > 0) && !p.razon && !p.banco && !p.espera && p.st !== "cancelled" && pago && <div className="grid"><Button block icon="card" onClick={() => setHoja(true)}>{E2("Cambiar la tarjeta", "Change the card")}</Button></div>}
+        {(((banco || p.fallos > 0) && !p.razon) || p.sinTarjeta) && !p.banco && !p.espera && p.st !== "cancelled" && pago && <div className="grid"><Button block icon="card" onClick={() => setHoja(true)}>{p.sinTarjeta ? E2("Elegir otra tarjeta", "Choose another card") : E2("Cambiar la tarjeta", "Change the card")}</Button></div>}
         <div className="grid"><OrderTracker steps={steps} /></div>
         {p.proximas.length > 0 && (
           <div className="rounded-[18px] border border-ink/[.07] bg-white p-4">
             <div className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("PRÓXIMAS VISITAS", "UPCOMING VISITS")}</div>
             <div className="mt-2.5 flex flex-col gap-2">{p.proximas.map((v, i) => (
-              <button key={v.fecha} type="button" disabled={!v.cita} onClick={() => v.cita && router.push(`/cita/${v.cita}`)} className="flex items-center gap-3 rounded-[14px] border border-ink/[.08] px-3 py-2.5 text-left">
+              <button key={v.cita ?? v.fecha} type="button" disabled={!v.cita} onClick={() => v.cita && router.push(`/cita/${v.cita}`)} className="flex items-center gap-3 rounded-[14px] border border-ink/[.08] px-3 py-2.5 text-left">
                 <span className="h-10 w-10 flex-none rounded-xl bg-photo-bg" style={fondo(p.negocio.foto, 40)} />
-                <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{`${cap(fL(v.fecha))} · ${win}`}</span>
-                  <span className="mt-0.5 block font-mono text-[9.5px] font-semibold text-ink/60">{`${i === 0 && p.st === "active" ? E2("PRÓXIMA · ", "NEXT · ") : ""}${dinero(p.precio)}${E2(" AL MES", " A MONTH")}`}</span></span>
+                <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{`${cap(fL(v.fecha))} · ${v.m === undefined ? win : `${hL(v.m)}–${hL(v.m + 120)}`}`}</span>
+                  <span className="mt-0.5 block font-mono text-[9.5px] font-semibold text-ink/60">{`${i === 0 && p.st === "active" ? E2("PRÓXIMA · ", "NEXT · ") : ""}${v.repone ? E2("REPONE OTRA · SIN COSTO", "MAKES UP ANOTHER · NO COST") : `${dinero(p.precio)}${E2(" AL MES", " A MONTH")}`}`}</span></span>
                 {v.cita && <Icon name="chevronRight" size={15} color="rgba(11,14,18,.35)" />}</button>))}</div>
           </div>
         )}
@@ -99,7 +102,8 @@ export function PlanEstado({ p, es, pago, franja }: { p: PlanVista; es: boolean;
             <div className="mt-2 flex flex-col gap-1.5">{p.inc.map((t) => <div key={t.es} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.45] text-ink/75"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open)" strokeWidth={2.2} /></span>{nm(t)}</div>)}</div></div>}
           <div className="mt-3.5"><div className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E2("CÓMO SE COBRA", "HOW YOU ARE CHARGED")}</div>
             <div className="mt-2 flex flex-col gap-1.5 text-[12.5px] font-medium leading-[1.45] text-ink/70">
-              <div>{E2(`${dinero(p.precio)} cada mes en tu ${p.tarjeta ?? "tarjeta"}${p.proxCobro && p.st !== "cancelled" && !p.espera && !p.razon ? `; el próximo, el ${fL(p.proxCobro)}` : ""}.`, `${dinero(p.precio)} monthly on your ${p.tarjeta ?? "card"}${p.proxCobro && p.st !== "cancelled" && !p.espera && !p.razon ? `; next on ${fL(p.proxCobro)}` : ""}.`)}</div>
+              <div>{p.sinTarjeta ? E2(`${dinero(p.precio)} cada mes. Sin tarjeta: elige una.`, `${dinero(p.precio)} monthly. No card: choose one.`) : E2(`${dinero(p.precio)} cada mes en tu ${p.tarjeta ?? "tarjeta"}${p.proxCobro && p.st !== "cancelled" && !p.espera && !p.razon ? `; el próximo, el ${fL(p.proxCobro)}` : ""}.`, `${dinero(p.precio)} monthly on your ${p.tarjeta ?? "card"}${p.proxCobro && p.st !== "cancelled" && !p.espera && !p.razon ? `; next on ${fL(p.proxCobro)}` : ""}.`)}</div>
+              <div>{E2("Si llegan y no hay nadie, esa visita se repone una vez al mes sin costo. La siguiente cuenta como hecha.", "If they arrive and nobody is home, that visit is made up once a month at no cost. The next one counts as done.")}</div>
               <div>{E2("Lo que pase de lo incluido se cotiza aparte y solo se hace con tu OK.", "Anything beyond what is included is quoted separately and only done with your OK.")}</div>
               {p.cobros.map((c) => <div key={c.seq} className="flex justify-between gap-3 font-mono text-[10.5px] font-semibold text-ink/60"><span>{E2(`COBRO ${c.seq}`, `CHARGE ${c.seq}`)}</span><span>{dinero(c.monto)}</span></div>)}
             </div></div>
@@ -120,7 +124,7 @@ export function PlanEstado({ p, es, pago, franja }: { p: PlanVista; es: boolean;
           <div role="dialog" aria-modal="true" aria-label={E2("¿Cancelar el plan?", "Cancel the plan?")} className="absolute inset-x-0 bottom-0 rounded-t-[26px] bg-white px-5 pb-7 pt-6 lg:inset-auto lg:left-1/2 lg:top-1/2 lg:w-[440px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[26px]">
             <div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{E2("¿Cancelar el plan?", "Cancel the plan?")}</div>
             <p className="m-0 mt-2 text-pretty text-[13px] leading-[1.55] text-ink/65">{p.razon ? E2("No se te cobra más. Si el negocio ya no da servicio y pagaste una visita que no recibiste, te la devolvemos a tu tarjeta.", "You are not charged anymore. If the business no longer gives service and you paid for a visit you did not get, we refund it to your card.")
-              : E2("No se cobra el mes siguiente y la próxima visita se quita. Lo ya cobrado no cambia.", "Next month is not charged and the next visit is removed. What was already charged does not change.")}</p>
+              : E2("No se cobra el mes siguiente y las visitas sin pagar se quitan. Lo ya cobrado no cambia: si tienes una visita pagada, sigue en pie.", "Next month is not charged and unpaid visits are removed. What was already charged does not change: a visit you already paid for still stands.")}</p>
             <div className="mt-5 flex flex-col gap-2">
               <div className="grid"><Button variant="danger" disabled={ocupado} onClick={() => void hacer("cancelar", E2("Listo: plan cancelado", "Done: plan cancelled"))}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>
               <div className="grid"><Button variant="secondary" onClick={() => setConfirmar(false)}>{E2("No, mantenerlo", "No, keep it")}</Button></div>

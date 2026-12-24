@@ -129,5 +129,5 @@ export const franjaRepTexto = (f: FranjaRep): Bi => { const t = franjaTexto(f.ho
 export const calleConDia = (calle: string, x: string | null): string | Bi => { const f = franjaRep(x); if (!f?.dia) return calle; const t = franjaRepTexto(f); return { es: `${calle} (${t.es})`, en: `${calle} (${t.en})` }; };
 /* Lo que ve el cliente en su pedido y el negocio en su panel. Las horas ya vienen en palabras y en el reloj del negocio. */
 export type TardeCliente = { era: Bi; nueva: Bi | null; hora: Bi | null; dd: boolean; visto: string | null; paso: boolean; veces: number; acepto: boolean; espera: boolean; puede: boolean; desde: Bi | null; sola: Bi | null };
-export type TardePanel = { era: Bi; dd: boolean; paso: boolean; nueva: Bi | null; acepto: boolean; espera: boolean; puede: boolean; desde: Bi | null; sola: Bi | null; propone: { min: number; hora: Bi }[] };
+export type TardePanel = { era: Bi; dd: boolean; paso: boolean; nueva: Bi | null; acepto: boolean; espera: boolean; puede: boolean; desde: Bi | null; sola: Bi | null; propone: { min: number; at: string /* la hora exacta que dice el botón: es la que se manda */; hora: Bi }[] };
 export type SinRecoger = { hasta: Bi | null; puede: boolean; mas: Bi | null; alcohol: boolean; devuelve: boolean /* mayoreo: si nadie lo recoge, vuelve todo */ };

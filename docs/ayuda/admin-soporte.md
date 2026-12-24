@@ -32,14 +32,16 @@ Audiencia: equipo. Tema: equipo._
 2. **A la persona:** elige una macro o escribe, y **Enviar** (le llega el aviso; el caso pasa a «Te respondieron»). **Nota interna:** para el
    equipo.
 3. **Resolver** con el mensaje para la persona; después ella dice si se resolvió (si dice que no en 7 días, vuelve a la cola).
-4. **Resolver y devolver:** el monto y el mensaje. Se devuelve a la tarjeta lo pagado por la operación del caso. Soporte devuelve hasta **$50
+4. **Resolver y devolver:** el monto y el mensaje. Se devuelve a la tarjeta lo pagado por la operación del caso; en una cita
+   cuenta todo lo cobrado en la app (depósito, visita, estimado y algo más), menos lo ya devuelto y lo que va en camino. Soporte devuelve hasta **$50
    por caso** (Configuración › Soporte, suma lo ya devuelto); más, **Pasar a Finanzas** o un Admin (hasta lo cobrado). La base revisa el tope
    de tu rol al decidir; tocar dos veces devuelve una sola vez. Un caso tuyo (o de una cuenta que To'Latino juntó con la tuya) no te lo devuelves:
    «Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.» (lo mismo en Transacciones ›
    Devolver). En un caso tuyo la pantalla no muestra «Resolver y devolver»: dice eso mismo con el candado; en Transacciones, tus operaciones salen sin
    «Devolver» y un aviso arriba lo explica.
 5. **Ligar a una operación** (1234, C-…, H-…) de esa persona o de su negocio; **Unir a otro caso** (mismo dueño); **Reabrir** un resuelto;
-   **Ocultar un mensaje** que trae datos que no se guardan.
+   **Ocultar un mensaje** que trae datos que no se guardan. Un caso resuelto enseña su resumen y la última respuesta del equipo; para volver a leer la
+   conversación y sus fotos, **Leer con motivo**: queda en la auditoría, vale 10 minutos y solo para ti. La lista dice el número y el tema de cada caso.
 6. **Un caso tuyo lo atiende otra persona del equipo.** Es tuyo si lo abrió tu cuenta (o una que To'Latino juntó con la tuya), si la operación
    ligada es tuya, o si es de un negocio tuyo: el del panel desde el que se abrió, el de la operación ligada o el de la ayuda ligada (eres su
    dueño o estás en su equipo con algo del panel en tus manos). En ese caso no lo tomas, no respondes, no dejas notas, no lo resuelves, no lo pasas
@@ -68,6 +70,7 @@ Audiencia: equipo. Tema: equipo._
 | «Soltar» un caso que no tienes tú | «Ese caso no lo tienes asignado tú.»: no cambia nada. |
 | **Tomar el siguiente caso** y los más urgentes son tuyos | Los salta y te da el siguiente que no es tuyo; si no hay otro, «No hay casos sin asignar.» |
 | Soporte devuelve más de su tope | «Tu rol devuelve hasta $50 por caso…»: no se llama a la pasarela. Pásalo a Finanzas o a un Admin. |
+| Una cita con varios cobros (depósito, estimado, algo más) | El monto se reparte entre ellos; el caso se cierra cuando salió la última parte. Si Stripe rechaza una, lo demás sale, el caso sigue abierto y te dice cuánto salió (y cuánto va en camino, si es el caso): actualiza y devuelve lo que falta. Al cerrar, la persona lee todo lo que volvió, también lo del primer intento. |
 | Se pide devolver más de lo cobrado | «Puedes devolver hasta $…»: no se mueve nada ni queda nada anotado. |
 | Una devolución en una orden de **boletos** | La hoja mira en el servidor si hay de verdad dos cobros de la misma compra y ofrece solo lo que toca, con quién lo paga y qué pasa con el boleto **antes de confirmar**. **Cobro repetido** (solo si hay dos): vuelve el repetido, el organizador conserva lo suyo y el boleto sigue valiendo. **Devolución normal** (un solo cobro): la paga el organizador y los boletos se anulan. **Cortesía**: eliges el monto, la paga To'Latino y el boleto sigue valiendo. La persona, el organizador y la auditoría leen la misma frase. |
 | Alguien cambió la orden mientras tenías la hoja abierta, o dos personas confirman a la vez | Sale **una sola devolución**. A la otra persona se le pide volver a abrir el caso: no se mueve nada más. |
@@ -116,6 +119,11 @@ el Repartidor; el caso queda resuelto con tu respuesta y en la auditoría. Si el
 devuelve a su tarjeta hasta lo cobrado (con el permiso de dinero). Una reposición por solicitud. Una ayuda tuya (la pidió tu cuenta o una
 que To'Latino juntó con la tuya, o el pedido es tuyo) sale sin botones: la resuelve otra persona del equipo.
 
+**La visita de un plan del hogar que no se dio** (la persona pidió que vuelvan) tiene **Resolver y poner otra visita**: queda puesta una semana
+después de la que no se dio, sin costo, y la persona recibe la fecha y puede cambiar la hora. Una sola por visita. Si el plan está en pausa o
+cancelado, o el negocio no recibe nada nuevo, te lo dice y no pone nada: resuélvelo con un mensaje; si toca devolver el mes, hazlo desde
+Transacciones con el número del plan. Queda en la auditoría.
+
 ## English
 
 ### What it does
@@ -141,14 +149,16 @@ que To'Latino juntó con la tuya, o el pedido es tuyo) sale sin botones: la resu
 2. **To the person:** pick a macro or write, and **Send** (they get the notice; the case moves to "They answered you"). **Internal note:** for the
    team.
 3. **Resolve** with the message for the person; afterwards they say whether it was solved (if they say no within 7 days, it goes back to the queue).
-4. **Resolve and refund:** the amount and the message. What was paid for the case's operation is refunded to the card. Support refunds up to **$50
+4. **Resolve and refund:** the amount and the message. What was paid for the case's operation is refunded to the card; for a booking
+   that means everything charged in the app (deposit, visit, estimate and extras), minus what was refunded and what is on its way. Support refunds up to **$50
    per case** (Configuration › Support, counting what was already refunded); more than that, **Escalate to Finance** or an Admin (up to what was
    charged). The database checks your role's cap when deciding; tapping twice refunds only once. You don't refund your own case (or one from an
    account To'Latino merged into yours): «That money goes to your account, or one merged with yours: another team member makes the refund.» (the same
    in Transactions › Refund). On a case of yours the screen does not show «Resolve and refund»: it says the same with a lock; in Transactions, your
    operations show no «Refund» and a notice at the top explains why.
 5. **Link to an operation** (1234, C-…, H-…) of that person or their business; **Merge into another case** (same owner); **Reopen** a resolved
-   one; **Hide a message** that carries data that is not kept.
+   one; **Hide a message** that carries data that is not kept. A resolved case shows its summary and the team's last reply; to read the conversation and its
+   photos again, **Read with a reason**: it is logged, lasts 10 minutes and only for you. The list shows each case's number and topic.
 6. **Another team member handles a case of yours.** It's yours if your account (or one To'Latino merged with yours) opened it, if the linked
    transaction is yours, or if it's about a business of yours: the one whose dashboard it was opened from, the linked transaction's or the linked
    help request's (you're its owner or on its team with part of the dashboard in your hands). Then you don't take it, reply, leave notes, resolve it,
@@ -178,6 +188,7 @@ que To'Latino juntó con la tuya, o el pedido es tuyo) sale sin botones: la resu
 | «Release» a case that isn't assigned to you | «That case isn’t assigned to you.»: nothing changes. |
 | **Take the next case** and the most urgent ones are yours | It skips them and gives you the next one that isn't yours; if there's none, "No unassigned cases." |
 | Support refunds more than its cap | "Your role refunds up to $50 per case…": the payment gateway is not called. Pass it to Finance or an Admin. |
+| A booking with several charges (deposit, estimate, extras) | The amount is split among them; the case closes when the last part goes out. If Stripe refuses one, the rest goes out, the case stays open and it tells you how much did (and how much is on its way, if any): refresh and refund what is left. When it closes, the person reads everything that went back, including the first attempt. |
 | A refund larger than what was charged is requested | "You can refund up to $…": nothing moves and nothing is recorded. |
 | The amount has a minus sign, is zero, has more than two decimals or has letters («-5», «0», «5.001», «5 dollars») | «Write the amount in dollars: more than zero and at most two decimals (for example 5 or 5.25).»: nothing moves and nothing is recorded. The same in Transactions › Refund, where the reason is also required (the customer sees it) and goes up to 300 characters: «Write the reason.» or «The reason can be up to 300 characters.». |
 | Resolve and refund: Stripe does not answer | The refund stays on its way and the case stays open. When it finishes (by itself, in a few minutes), the case closes by itself: the person sees your reply and «We refunded you», once. Do not repeat it. |
@@ -225,3 +236,8 @@ a new **$0** order with those dishes (or the whole order if it never arrived), a
 Repartidor; the case is resolved with your reply and recorded in the audit log. If the customer paid in the app, **Resolve and refund** refunds
 their card up to what was charged (with the money permission). One replacement per request. A help request of yours (from your account or one
 To'Latino merged into yours, or the order is yours) shows no buttons: another team member resolves it.
+
+**A home plan visit that did not happen** (the person asked them to come back) has **Resolve and set another visit**: it is set for one week after the
+one that did not happen, at no cost, and the person gets the date and can change the time. Only one per visit. If the plan is paused or cancelled, or
+the business is not taking anything new, it tells you and sets nothing: resolve it with a message; if the month should be refunded, do it from
+Transactions with the plan number. It stays in the audit log.

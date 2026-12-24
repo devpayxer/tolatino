@@ -58,7 +58,7 @@ async function montarMandao(X) {
     './direcciones': { puntoFinal },
     // H.antesDeTras(op): lo que pasa entre el precio del link y la retención (9w-12h2: el tope de «la pone la otra persona» que el precio pasó).
     './mandao-cliente': { __esModule: true, trasLaDireccion: async (op) => { if (H.antesDeTras) await H.antesDeTras(op); return M.trasLaDireccion(op); } } });
-  const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './db': X.B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set(['sin_respuesta']) },
+  const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': X.B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set(['sin_respuesta']) },
     './pagos/pasarela': { pasarela: PAS }, './pagos/verificacion': { pideVerificar: () => null },
     './cobros': { soltarSuelta: async (pi) => { PAGOS.push({ que: 'soltar', pi }); return { e: 'liberada' }; }, capturaSinRespuesta: () => false, HORAS_LLAVE_STRIPE: 24, llaveDe: (a) => a },
     './dinero-alertas': { alertarOtroMonto: async () => {} }, './avisos': { avisar: async () => true },

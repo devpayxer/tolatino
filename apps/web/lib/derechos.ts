@@ -341,7 +341,7 @@ export async function avisarDuenos(aviso: string, tpl: "oculto" | "visible" | "s
   const o = { href: `/cuenta/derechos/${n.numero}`, ref: ["dmca_notice", aviso] as [string, string] }, v = { numero: n.numero }; // ni el nombre ni la obra: los ve en su cuenta (miAviso)
   for (const x of D) {
     if (x.quien) await avisar(x.quien, `dmca_${tpl}`, v, { ...o, sinSms: true }).catch(() => undefined);
-    else if (x.negocio) await avisarNegocio(x.negocio, `biz_dmca_${tpl}`, { ...v, negocio: x.nombre ?? "" }, o).catch(() => undefined);
+    else if (x.negocio) await avisarNegocio(x.negocio, `biz_dmca_${tpl}`, { ...v, negocio: x.nombre || { es: "tu negocio", en: "your business" } }, o).catch(() => undefined);
   }
 }
 /* Al soltar: «se ve otra vez» solo de lo que de verdad volvió; de lo demás, que sigue oculto. */

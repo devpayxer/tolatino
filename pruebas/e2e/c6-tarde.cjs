@@ -44,7 +44,8 @@ const era = (n, min) => mueve(n, `update operations set ready_at = now() - make_
     ok(await ct.locator('[data-tarde=espera]').isVisible() && !(await boton(ct, /devuelvan todo/).count()), 'a los 16 min: va tarde, y todavía no hay botón de cancelar'); await foto(ct, '1-cliente-espera-tel', ct.locator('[data-tarde]'));
     await nt.goto(P); await vis(nt, 'VA TARDE').waitFor(); await foto(nt, '2-hoy-tel', vis(nt, 'VA TARDE')); ok(true, 'Hoy lo marca «VA TARDE»');
     await nt.goto(`${P}?det=ped:${n}`); await boton(nt, 'Proponer otra hora').click(); ok(await boton(nt, 'Elige una hora').isDisabled(), 'sin elegir no se envía');
-    await boton(nt, /^\d+:\d\d [AP]M$/).click(); await foto(nt, '3-propone-tel', boton(nt, /^Proponer las? /)); await boton(nt, /^Proponer las? /).click(); await vis(nt, /El cliente todavía no contesta/).waitFor(); ok(true, 'propuesta: el panel espera al cliente');
+    await boton(nt, /^\d+:\d\d [AP]M$/).click(); await foto(nt, '3-propone-tel', boton(nt, /^Proponer las? /)); const dijo = (await boton(nt, /^Proponer las? /).innerText()).match(/\d+:\d\d [AP]M/)[0]; await boton(nt, /^Proponer las? /).click(); await vis(nt, /El cliente todavía no contesta/).waitFor();
+    ok((await vis(nt, /El cliente todavía no contesta/).innerText()).includes(dijo), `la hora propuesta es la del botón (${dijo})`); ok(true, 'propuesta: el panel espera al cliente');
     await cc.goto(`${U}/pedido/${n}`); await vis(cc, 'The business suggests another time').waitFor(); await foto(cc, '4-cliente-decide-comp', cc.locator('[data-tarde=propone]')); await boton(cc, 'That works').click(); await cc.locator('[data-tarde=acepto]').waitFor(); ok(true, 'el cliente la acepta en computadora, en inglés');
     await nc.goto(`${P}?det=ped:${n}`); await vis(nc, /The client accepted the new time/).waitFor(); await foto(nc, '5-aceptada-comp', vis(nc, /The client accepted/)); ok(true, 'y el panel lo sabe');
 

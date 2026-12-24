@@ -13,8 +13,8 @@ export function AvisoSoloLectura({ es, negocio }: { es: boolean; negocio: string
   return (
     <InfoCard label={E2("VISTA DEL EQUIPO · SOLO LECTURA", "TEAM VIEW · READ ONLY")} labelColor="var(--tl-pro-ink)" padding="11px 14px">
       <div data-vista-equipo="panel" className="text-pretty text-[13px] leading-[1.45] text-ink">{E2(
-        `Ves el panel de ${negocio} como lo ve su dueño. Nada se guarda desde aquí y cada sección que abres queda en la auditoría. Lo privado y cifrado (salud, trámites, niños, la dirección de una casa) no se muestra.`,
-        `You see ${negocio}’s dashboard as its owner does. Nothing is saved from here, and every section you open is logged. Private, encrypted details (health, legal matters, children, a home address) are not shown.`)}</div>
+        `Ves el panel de ${negocio} como lo ve su dueño. Nada se guarda desde aquí y cada sección que abres queda en la auditoría. Lo que escriben las personas (mensajes, notas, ayudas) y lo privado (salud, trámites, niños, la dirección de una casa) no se muestran.`,
+        `You see ${negocio}’s dashboard as its owner does. Nothing is saved from here, and every section you open is logged. What people write (messages, notes, help requests) and private details (health, legal matters, children, a home address) are not shown.`)}</div>
     </InfoCard>
   );
 }

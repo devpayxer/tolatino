@@ -9,7 +9,8 @@
                     cerrar con segunda firma si es grande, reabrir), «Conciliar otra vez» y subir el CSV del portal.
    · driveBloques · Negocio 360 › Dinero: lo de Drive de ese negocio y «Pausar DoorDash».
    La pantalla NO calcula dinero ni decide permisos: lo que muestra viene del servidor (lib/drive-admin.ts) y cada acción vuelve a pedir su permiso. */
-import { uuid } from "@/lib/uuid";
+import { conRedAdm } from "@/lib/con-red";
+import { abrirLlave } from "@/lib/llave-pantalla";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -25,14 +26,13 @@ import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Co
 import { useE2 } from "./idioma-admin";
 import { usd } from "@/lib/dinero-comun";
 import { textoPrueba } from "./IntegracionesProveedores";
-import { fechaCasa, fechaConSigla } from "@/lib/zona";
+import { horaAdmin, SOLO_HORA, horaLugar } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 export const dineroDrive = usd;
-const DIA_HORA: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }, SOLO_HORA: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
-const cuando = (iso: string | null, en: boolean) => (iso ? fechaCasa(iso, !en, DIA_HORA).replace(/\./g, "") : "—");
-const cuandoLugar = (iso: string | null, en: boolean, tz: string) => (iso ? fechaConSigla(iso, !en, tz, DIA_HORA).replace(/\./g, "") : "—");
-const hora = (iso: string | null, en: boolean, tz: string) => (iso ? fechaConSigla(iso, !en, tz, SOLO_HORA) : "—");
+const cuando = (iso: string | null, en: boolean) => (iso ? horaAdmin(iso, en) : "—");
+const cuandoLugar = (iso: string | null, en: boolean, tz: string) => (iso ? horaLugar(iso, en, tz) : "—");
+const hora = (iso: string | null, en: boolean, tz: string) => (iso ? horaLugar(iso, en, tz, SOLO_HORA) : "—");
 
 /* Lo que dice cada estado de la entrega de DoorDash y de qué color va. */
 const ESTADO = (E2: EF): Record<string, [string, "action" | "signal" | "neutral" | "danger" | "warn"]> => ({
@@ -254,12 +254,12 @@ function construirDetalle({ x, en, E2, desk, setConf, onBack, ir, resolver: [abr
     elegir: { label: E2("LA OTRA FIRMA", "THE OTHER SIGNATURE"), items: x.firmantes.map((f) => ({ k: f.id, l: f.nombre })), ini: x.firma?.mia ? x.firma.quienId : undefined },
     plantillas: [E2("DoorDash confirmó por teléfono que no la tiene", "DoorDash confirmed by phone that it does not have it"), E2("El soporte de DoorDash confirmó que no existe", "DoorDash support confirmed it does not exist")],
     nota: "interna", hacer: (m, e) => driveLiberar(x.id, m, e ?? "") });
-  const devolver = (): Confirmar => { const llave = uuid(); return {
+  const devolver = (): Confirmar => { const llave = abrirLlave("devolucion_drive", x.numero); return {
     titulo: E2("Devolver por culpa de DoorDash", "Refund for DoorDash's fault"), cta: E2("Devolver", "Refund"), peligro: true,
     sub: E2("Para un pedido entregado que llegó mal, tarde o incompleto por culpa de DoorDash. Lo pone To’Latino: al negocio no le baja nada. El cliente ve el motivo.", "For a delivered order that arrived wrong, late or incomplete because of DoorDash. To’Latino covers it: the business loses nothing. The customer sees the reason."),
     valor: { k: E2("CUÁNTO SE DEVUELVE", "HOW MUCH TO REFUND"), dinero: true, ini: "", max: 12 },
     plantillas: [E2("El pedido llegó dañado", "The order arrived damaged"), E2("Faltó algo al llegar", "Something was missing on arrival"), E2("Llegó muy tarde", "It arrived very late")],
-    nota: "persona", hacer: (m, _e, v) => driveDevolver(x.id, v, m, llave) }; };
+    nota: "persona", hacer: (m, _e, v) => llave.mandar((clave) => conRedAdm(() => driveDevolver(x.id, v, m, clave), en, { repetible: true }), (t) => ({ ok: false as const, mensaje: E2(t.es, t.en) })) }; };
   const acreditar = (): Confirmar => ({
     titulo: E2("Anotar un crédito de DoorDash", "Record a DoorDash credit"), cta: E2("Anotar", "Record"),
     sub: E2("Lo que el soporte de DoorDash acreditó por esta entrega, con la referencia que dio. Cada referencia se anota una sola vez.", "What DoorDash support credited for this delivery, with the reference it gave. Each reference is recorded only once."),

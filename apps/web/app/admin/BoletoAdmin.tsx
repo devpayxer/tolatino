@@ -15,12 +15,14 @@ import { evtBoleto } from "./acciones-eventos";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
+import { horaAdmin } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 const ST = (E2: EF): Record<string, [string, string]> => ({ valid: [E2("VÁLIDO", "VALID"), "signal"], used: [E2("USADO", "USED"), "neutral"], refunded: [E2("DEVUELTO", "REFUNDED"), "neutral"], void: [E2("ANULADO", "VOIDED"), "danger"], replaced: [E2("TRANSFERIDO", "TRANSFERRED"), "neutral"] });
 const LOG = (E2: EF): Record<string, string> => ({ emitido: E2("Emitido al pagar", "Issued on payment"), reenviado: E2("Reenviado a su cuenta", "Resent to their account"), reemitido: E2("QR reemitido (el anterior ya no entra)", "QR reissued (the previous one no longer works)"), anulado: E2("Anulado", "Voided"), cobro_fallido: E2("El cobro no se completó: anulado", "The charge didn’t go through: voided"),
   // 6d
   transfer_enviado: E2("Enviado a otro teléfono (el QR anterior quedó anulado)", "Sent to another phone (the previous QR was voided)"), transfer_cancelado: E2("Transferencia deshecha (QR nuevo)", "Transfer undone (new QR)"), transfer_vencido: E2("Nadie lo recibió a tiempo: volvió con QR nuevo", "Nobody claimed it in time: it came back with a new QR"),
+  fusion: E2("Pasó a la otra cuenta de la persona al fusionarlas, con un QR nuevo", "Moved to the person’s other account when they were merged, with a new QR"),
   transferido: E2("Lo recibió otra persona (este boleto ya no entra)", "Someone else received it (this ticket no longer works)"), recibido: E2("Recibido de otra persona", "Received from someone else"), cancelado: E2("Cancelado por el comprador (devolución menos el cargo)", "Canceled by the buyer (refund minus the fee)"), devuelto: E2("Devuelto por el organizador (100 %)", "Refunded by the organizer (100%)"),
   cortesia: E2("Cortesía dada por el organizador", "Comp ticket given by the organizer"), cortesia_recibida: E2("Cortesía recibida en su cuenta", "Comp ticket received in their account"), nombre: E2("Cambió el nombre del boleto", "Ticket name changed") });
 const EV = (E2: EF): Record<string, string> => ({ tickets_sold: E2("Orden pagada · boletos emitidos", "Order paid · tickets issued"), payment_captured: E2("Cobrado en la tarjeta", "Charged to the card"), payment_failed: E2("El cobro no se completó", "The charge didn’t go through"), refunded: E2("Devolución", "Refund"),
@@ -31,7 +33,7 @@ const PLOG = (E2: EF): Record<string, string> => ({ emitido: E2("Emitido", "Issu
   baja: E2("Un teléfono dejó de seguirlo", "A phone stopped following it"), aviso: E2("Aviso de cambio enviado a Apple", "Change notice sent to Apple"), aviso_fallo: E2("El aviso a Apple no salió (se dejó de intentar)", "The notice to Apple didn’t go out (stopped retrying)"), google: E2("Google Wallet al día", "Google Wallet up to date"), google_fallo: E2("Google Wallet no respondió (se dejó de intentar)", "Google Wallet didn’t respond (stopped retrying)"), enviado: E2("El teléfono bajó el pase al día", "The phone downloaded the updated pass") });
 const PPOR = (E2: EF): Record<string, string> => ({ boleto: E2("el boleto ya no vale", "the ticket is no longer valid"), dueno: E2("cambió de dueño", "changed owner"), fecha: E2("la fecha se canceló", "the date was canceled"), evento: E2("el evento se canceló", "the event was canceled") });
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
-const cuando = (at: string, tz: string, en = false) => new Date(at).toLocaleString(en ? "en-US" : "es-US", { timeZone: tz, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const cuando = (at: string, tz: string, en = false) => horaAdmin(at, en, { timeZone: tz });
 
 export function BoletoAdmin({ b, puede, escaneos = [], pases = [] }: { b: BoletoAdm; puede: { editar: boolean; retirar: boolean }; escaneos?: Awaited<ReturnType<typeof escaneosBoleto>>; pases?: PaseAdm[] }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";

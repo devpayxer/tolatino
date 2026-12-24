@@ -12,6 +12,7 @@ import type { ResAdm } from "./acciones-colas";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { leerDinero, type CambioPrecio } from "@/lib/dinero-comun";
+import { fechaHoraReal, formaDeFecha, NO_EXISTE } from "@/lib/fecha-real";
 
 const listo = () => revalidatePath("/admin/repartidores/tarifas");
 const sinSesion = (E2: (a: string, b: string) => string): ResAdm => ({ ok: false, mensaje: E2("Tu sesión no sirve para esto.", "Your session can't do this.") });
@@ -29,7 +30,9 @@ export async function tarifaGuardar(ciudad: string, valores: ValoresTarifa, zona
   const c = String(ciudad ?? "");
   let desde: string | null = null;
   if (desdeLocal && String(desdeLocal).trim()) {
-    desde = await fechaDeLaCiudad(c, String(desdeLocal));
+    const x = String(desdeLocal).trim();
+    if (formaDeFecha(x) && x.length > 10 && !fechaHoraReal(x)) return { ok: false, mensaje: E2(NO_EXISTE.es, NO_EXISTE.en) };
+    desde = await fechaDeLaCiudad(c, x);
     if (!desde) return { ok: false, mensaje: E2("Escribe la fecha así: 2026-12-20 14:30 (hora de la ciudad).", "Write the date like this: 2026-12-20 14:30 (city time).") };
   }
   // Sin recortar en silencio: si llegan de más, se rechaza (la pantalla ya los limita).

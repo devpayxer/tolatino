@@ -31,7 +31,7 @@ const casos = [
   [L + 'boletos-devolucion-equipo.ts', ' || centavos > plan.monto', '', 'no pasa de lo que queda cobrado'],
   [L + 'boletos-devolucion-equipo.ts', 'if (!rep || rep.iguales) {', 'if (mios.length) {', 'es el repetido'],
   [L + 'boletos-devolucion-equipo.ts', 'num: o.num, que: d.que }', 'num: o.num, que: "" }', 'la misma frase'],
-  [A + 'admin/acciones-colas.ts', '    if (q.okind === "tickets") {', '    if (q.okind === "tickets" && elec) {', 'Colas: una orden de boletos'], // el fallo real (el dinero del organizador, sin mirar)
+  [A + 'admin/acciones-colas.ts', '    if (q.k === "tickets") {', '    if (q.k === "tickets" && elec) {', 'Colas: una orden de boletos'], // el fallo real (el dinero del organizador, sin mirar)
   [L + 'soporte-equipo.ts', '        if (deBoletos && !elec) return', '        if (deBoletos && cents < 0) return', 'Soporte: una orden de boletos'],
   [L + 'boletos-ventana.ts', 'coalesce(min(z.starts_at), d.starts_at)', 'coalesce(max(z.starts_at), d.starts_at)', 'el primero de SUS días'],
   [L + 'boletos-despues.ts', 'const CANCELAR_HASTA = `${INICIO_BOLETO} - ', 'const CANCELAR_HASTA = `d.starts_at - ', 'desde la fecha de la orden'], // el fallo real (S-61)

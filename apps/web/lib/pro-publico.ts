@@ -1,4 +1,5 @@
 import "server-only";
+import { alguienRecibe } from "./recibe-citas";
 import { db } from "./db";
 import { SERVICIO_VIVO } from "./visible-publico";
 import { herramientaSP } from "./salud-pro";
@@ -13,6 +14,8 @@ export type ProPublico = {
   negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
   secciones: { id: string; name: Bi }[]; servicios: SvcPro[]; gente: ProfPro[]; h: HerrPro;
   lic: { titulo: Bi; puede: Bi } | null; licRev: boolean; cant: Bi | null; langs: string[]; booking: boolean; auto: boolean; // auto: confirma al instante (no hay plazo que decir)
+  /* Nadie recibe citas (lib/recibe-citas.ts): no se ofrece reservar, se ofrece llamar. */
+  sinNadie: boolean;
 };
 
 export async function proPublico(negocio: string): Promise<ProPublico | null> {
@@ -41,13 +44,13 @@ export async function proPublico(negocio: string): Promise<ProPublico | null> {
     db().query(`select 1 from licenses where business_id = $1 and member_id is null and status = 'review' limit 1`, [negocio]),
   ]);
   if (!H || H.rubro !== "pro" || !I.rows.length) return null;
-  const usados = new Set(I.rows.map((s) => s.sec));
+  const usados = new Set(I.rows.map((s) => s.sec)), hay = await alguienRecibe(db(), negocio);
   const cant = Array.isArray(b.attrs?.cant) ? { es: String((b.attrs.cant as string[])[0] ?? ""), en: String((b.attrs.cant as string[])[1] ?? (b.attrs.cant as string[])[0] ?? "") } : null;
   return {
     negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto },
     secciones: S.rows.filter((s) => usados.has(s.id)), servicios: I.rows, gente: G.rows.filter((p) => p.lic || !H.legal), h: H,
     lic: L.rows[0] ?? null, licRev: !!V.rows.length, cant: cant && cant.es ? cant : null, langs: b.langs ?? ["es"],
     // 4l: la consulta se pide en línea (/n/{id}/tramite) cuando la oficina toma citas.
-    booking: (b.mods ?? []).includes("citas") && !(b.off ?? {}).citas, auto: b.auto,
+    booking: (b.mods ?? []).includes("citas") && !(b.off ?? {}).citas && hay, sinNadie: !hay, auto: b.auto,
   };
 }

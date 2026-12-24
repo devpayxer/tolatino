@@ -76,8 +76,10 @@ RP = cargar('apps/web/lib/repartidor.ts', { './repartidor-pase': require('../lib
   './drive-despacho': { driveVivo: async () => false, driveRecogido: async () => false }, './mercado': MER, './repartidor-admin': { incidenciaACola: async () => undefined }, './reparto-comun': RC, './ruta': { empezar: async () => null },
   './alcohol-entrega': aeNom });
 const rpNom = { __esModule: true, liquidarVueltaMercado: async (id) => { if (caer) { caer = false; throw new Error('el proceso cayó'); } return RP.liquidarVueltaMercado(id); } };
+const DSO = cargar('apps/web/lib/devolucion-sola.ts', { './db': DA, './acceso-db': AC, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './dinero-alertas': alertas, './avisos': avisos });
 AE = cargar('apps/web/lib/alcohol-entrega.ts', { './alcohol-id': ID, './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './reparto-comun': RC, './avisos': avisos, './cobros': cobros, './repartidor': rpNom,
-  './cupon-seguidores': cargar('apps/web/lib/cupon-seguidores.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC }), './dinero-alertas': alertas });
+  './cupon-seguidores': cargar('apps/web/lib/cupon-seguidores.ts', { './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC }), './dinero-alertas': alertas,
+  './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './devolucion-sola': DSO });
 const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './repartidor-pase': require('../lib/pase-real.cjs')(DA), './config': config, './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './reparto-comun': RC, './admin': { auditar: async () => undefined }, './ruta': { empezar: async () => null }, './ruta-servidor': {},
   './drive-despacho': { driveVivo: async () => false, driveRecogido: async () => false } });
 const PE = cargar('apps/web/lib/pedidos.ts', { './reparto-comun': RC, './devolucion-sola': {}, './ve-telefono': cargar('apps/web/lib/ve-telefono.ts', { './config': config }), './pedido-tarde-comun': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/pedido-tarde-comun.ts'), './alergia-pedido': { alergiaEspera: async () => null, errorAlergia: () => null }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': DA }), './encargos-comun': {}, './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './encargos-ciclo': { cobrarAntesDeEntregar: async () => undefined }, './cobros': cobros, './db': DA, './acceso-db': AC, '@/lib/acceso-db': AC, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './pedir': { hora: () => '' }, './avisos': avisos,
@@ -399,6 +401,13 @@ async function main() {
   ok(avisados.some((a) => a.t === 'alc_devuelto' && a.v.monto === '$12.72') && avisados.some((a) => a.t === 'biz_alc_devuelto'), 'el cliente recibe «No se pudo entregar el alcohol» con $12.72; el negocio, el suyo');
   await AE.volvioALaTienda(B, V.num, duena);
   ok((await pagos(V.op)).devuelto === 1272 && (await q1(`select count(*)::int as n from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint`, [V.op])).n === 1, 'tocar otra vez no devuelve dos veces (llave alc-vuelta)');
+  // 24 dic · Con el cobro en disputa: no sale nada, el aviso lo dice sin prometer, y ganada vuelve solo, una vez.
+  { const X = await comida(); await ID.revisarId(dario, 'repartidor', X.op, { vista: false, motivo: 'sin_id' }, CERCA); await RP.problemaRepartidor(dario, X.num, 'sin_id', '');
+    await q(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, reason, status, simulated) select 'dp_alc_' || p.id, p.id, p.operation_id, p.business_id, p.city_id, p.amount_cents, 'general', 'needs_response', true from payments p where p.operation_id = $1::bigint`, [X.op]);
+    avisados.length = 0; const x = await AE.volvioALaTienda(B, X.num, duena), del = avisados.filter((a) => /^alc_devuelto|^dev_sola/.test(a.t));
+    ok(x.ok && x.devuelto === 0 && (await pagos(X.op)).devuelto === 0 && del.length === 1 && del[0].t === 'alc_devuelto_banco' && /en disputa con tu banco/.test(del[0].v.dinero.es), `con una disputa abierta no sale nada y se dice una vez (${del.map((a) => a.t).join(', ')})`);
+    await q(`update disputes set status = 'won', closed_at = now() where operation_id = $1::bigint`, [X.op]); await DSO.saldar(`alc-vuelta-${X.op}`); await DSO.saldar(`alc-vuelta-${X.op}`);
+    ok((await pagos(X.op)).devuelto === ALC, `ganada, el six-pack vuelve solo y una vez (${(await pagos(X.op)).devuelto})`); }
   const NET = POLLO + 84 + ENV + SVC; // 2191
   const M = await mercado();
   await ID.revisarId(dario, 'repartidor', M.op, vista({ nacimiento: dia(-365 * 19) }), CERCA);

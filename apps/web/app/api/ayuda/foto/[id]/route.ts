@@ -4,10 +4,11 @@ import { colasVisibles } from "@/lib/admin-colas";
 import { yo } from "@/lib/cuenta";
 import { db, tx } from "@/lib/db";
 import { entregarPrivado } from "@/lib/entrega-privada";
+import { motivoVigente } from "@/lib/rastro-lectura";
 import { llavesAEntregar, RESERVADA_SQL } from "@/lib/fotos-privadas";
 import { accesoPanel } from "@/lib/panel";
 import { fotoRetenida } from "@/lib/retencion-legal";
-import { ayudaDeSalud, vidrioVigente } from "@/lib/sistema/vidrio";
+import { ayudaDeSalud, ayudaResuelta, vidrioVigente } from "@/lib/sistema/vidrio";
 
 /* Ver una foto privada de una ayuda (Salud y Pro). La ven: quien la subió; el negocio de esa solicitud (con permiso de
    citas), salvo en un reporte de seguridad; el equipo de To'Latino que trabaja Soporte en esa ciudad, y cada vez queda en la auditoría («vidrio roto»). 9j: si la ayuda es de Salud,
@@ -24,9 +25,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return no();
   if (await fotoRetenida(id)) return no(); // S-47 · lo retenido no se entrega a nadie por aquí, tampoco a quien la subió
   const m = (await db().query<{ url: string; var_widths: number[] | null; uploaded_by: string | null; owner_kind: string; owner_id: string; biz: string | null; city: string | null; hnum: string | null; reservada: boolean;
-    tk: string | null; tkuser: string | null; tkbiz: string | null; tkcity: string | null }>(
+    tk: string | null; tkcerrado: boolean | null; tkuser: string | null; tkbiz: string | null; tkcity: string | null }>(
     `select m.url, m.var_widths, m.uploaded_by::text, m.owner_kind, m.owner_id, h.business_id as biz, h.city_id as city, h.number as hnum, coalesce(${RESERVADA_SQL}, false) as reservada,
-            sc.number as tk, sc.user_id::text as tkuser, sc.business_id as tkbiz, sc.city_id as tkcity
+            sc.number as tk, sc.status in ('resolved', 'merged') as tkcerrado, sc.user_id::text as tkuser, sc.business_id as tkbiz, sc.city_id as tkcity
        from media m left join help_requests h on m.owner_kind = 'help' and h.id = entero_o_nulo(m.owner_id)
        left join support_cases sc on m.owner_kind = 'support' and sc.id = entero_o_nulo(m.owner_id)
       where m.id = $1 and m.private and m.status = 'visible' and m.purged_at is null and m.url like 'privado/a/%'`, [id])).rows[0];
@@ -39,7 +40,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     if (!ok && me && m.tkbiz) ok = (await db().query(`select 1 where equipo_hoy_puede($1, $2::uuid, array['all'])`, [m.tkbiz, me.id])).rowCount === 1;
     if (!ok) {
       const s = await staff();
-      if (s && s.puede("sop", "ver") && (!s.cities.length || (m.tkcity && s.cities.includes(m.tkcity)))) {
+      // S-73 · La de un caso ya resuelto, solo con el motivo vigente de esta persona (soporte.releer).
+      if (s && s.puede("sop", "ver") && (!s.cities.length || (m.tkcity && s.cities.includes(m.tkcity))) && (!m.tkcerrado || (await motivoVigente(s.id, m.tk)))) {
         ver = () => tx((c) => auditar(c, { actor: s.id, action: "soporte.foto.ver", targetKind: "support_case", targetId: m.tk, city: m.tkcity ?? undefined }));
         ok = true;
       }
@@ -50,7 +52,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const s = await staff();
     // 9j · «Vidrio roto»: la foto de una ayuda de Salud (consultorio) solo con un motivo escrito y vigente de esta persona (lib/sistema/vidrio.ts).
     const sinMotivo = !!s && m.owner_kind === "help" && (await ayudaDeSalud(m.owner_id)) && !(await vidrioVigente(s.id, m.owner_id));
-    if (s && !sinMotivo && colasVisibles(s).includes("sop") && (!s.cities.length || (m.city && s.cities.includes(m.city)))) {
+    // 23 dic (S-73) · Y la de una ayuda ya resuelta, de cualquier rubro, solo si esta persona la reabrió con motivo.
+    const cerrada = !!s && m.owner_kind === "help" && (await ayudaResuelta(m.owner_id)) && !(await vidrioVigente(s.id, m.owner_id));
+    if (s && !sinMotivo && !cerrada && colasVisibles(s).includes("sop") && (!s.cities.length || (m.city && s.cities.includes(m.city)))) {
       ver = () => tx((c) => auditar(c, { actor: s.id, action: "ayuda.foto.ver", targetKind: "help_request", targetId: m.hnum ?? m.owner_id, city: m.city ?? undefined }));
       ok = true;
     }

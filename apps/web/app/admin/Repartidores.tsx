@@ -2,6 +2,7 @@
 /* 9n · ADM-DLV · Super Admin › Repartidores (apps-delivery-checkin.md §1.5; sin pantalla propia en el diseño: compuesta con los bloques del
    sistema como Usuarios, anotado en REVISION). Pestañas Repartidores (buscar, filtros, «Ver más» por cursor) e Incidencias (las abiertas,
    o todas; resolver con motivo). Cada fila abre el 360°. */
+import { direccionDe } from "@/app/_buscar/ir";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -14,15 +15,15 @@ import { useE2 } from "./idioma-admin";
 import { numVisible } from "@/lib/reparto-comun";
 import { CobrosTarde } from "./CobrosTarde";
 import { fechaCasa, fechaConSigla } from "@/lib/zona";
+import { horaAdmin, horaLugar } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 
 export const KIND_INC = (E2: (a: string, b: string) => string): Record<string, string> => ({ accidente: E2("ACCIDENTE", "ACCIDENT"), codigo: E2("CÓDIGO", "CODE"), reclamo: E2("RECLAMO", "CLAIM"), otro: E2("INCIDENCIA", "INCIDENT"), ubicacion: E2("UBICACIÓN", "LOCATION") });
 const SANC = (E2: EF): Record<string, string> => ({ suspension: E2("SUSPENDIDO", "SUSPENDED"), baneo: E2("BANEADO", "BANNED") });
-const DIA_HORA: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" };
 /* cuandoDlv: un acto del equipo o de dinero (hora de la casa). cuandoLugar: lo que pasó en un pedido, entrega o solicitud. */
-export const cuandoDlv = (iso: string, en = false) => fechaCasa(iso, !en, DIA_HORA).replace(/\./g, "");
-export const cuandoLugar = (iso: string, en: boolean, tz: string) => fechaConSigla(iso, !en, tz, DIA_HORA).replace(/\./g, "");
+export const cuandoDlv = (iso: string, en = false) => horaAdmin(iso, en);
+export const cuandoLugar = (iso: string, en: boolean, tz: string) => horaLugar(iso, en, tz);
 
 export function Repartidores({ tab, f, lista, incid, todas, puede, tarifas = false, pagos = false }: {
   tab: "lista" | "incid" | "cobros"; f: FiltroDlv; lista: { filas: FilaDlv[]; mas: string | null; cab: { total: number; linea: number; sancion: number; incid: number } } | null;
@@ -31,7 +32,7 @@ export function Repartidores({ tab, f, lista, incid, todas, puede, tarifas = fal
   const router = useRouter(), path = usePathname(), sp = useSearchParams(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", sanc = SANC(E2);
   const [q, setQ] = useState(f.q), [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
   useEffect(() => setQ(f.q), [f.q]); // ADM-14 · la caja sigue a la búsqueda de la dirección (volver atrás)
-  const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("antes" in p)) u.delete("antes"); router.push(`${path}${u.size ? `?${u}` : ""}`); };
+  const ir = async (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); if ("q" in p) u.delete("b"); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } if (!("antes" in p)) u.delete("antes"); const h = await direccionDe(path, u, "q", (m) => setToast(E2(m.es, m.en))); if (h) router.push(h); };
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); refrescar(router); };
   if (conf) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>

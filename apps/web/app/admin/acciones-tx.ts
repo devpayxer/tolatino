@@ -1,7 +1,10 @@
 "use server";
 /* ADM-TX · Exportar lo filtrado a CSV. Permiso tx:exportar, acotado a las ciudades de quien exporta; queda en la auditoría. */
+import { BUSQUEDA_VENCIDA, filtrosConBusqueda } from "@/lib/busqueda";
+import { revalidatePath } from "next/cache";
 import { auditar, staff } from "@/lib/admin";
 import { filasExportTx, leerFiltrosTx } from "@/lib/admin-tx";
+import { COBROS_TX as KINDS } from "@/lib/devolver-equipo";
 import { csv } from "@/lib/csv";
 import { devolverOperacion } from "@/lib/cobros";
 import { db, tx } from "@/lib/db";
@@ -19,7 +22,9 @@ export async function exportarTx(filtros: Record<string, string>): Promise<ResAd
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("tx", "exportar")) return { ok: false, mensaje: E2("Tu rol no exporta datos.", "Your role cannot export data.") };
-  const f = leerFiltrosTx(filtros && typeof filtros === "object" ? filtros : {});
+  const con = filtrosConBusqueda(filtros && typeof filtros === "object" ? filtros : {}, s.id);
+  if (!con) return { ok: false, mensaje: E2(BUSQUEDA_VENCIDA.es, BUSQUEDA_VENCIDA.en) };
+  const f = leerFiltrosTx(con);
   const filas = await filasExportTx(s, f);
   await tx((c) => auditar(c, { actor: s.id, action: "transacciones.exportar", targetKind: "report", targetId: "tx", after: { reporte: "Transacciones", filas: filas.length, formato: "CSV" }, reason: "Exportar desde Transacciones" }));
   return { ok: true, mensaje: E2("Descargado. Quedó en la auditoría.", "Downloaded. It's in the audit log."), archivo: csv(["#", "Fecha", "Tipo", "Negocio", "Cliente", "Total", "Estado"], filas), nombre: `tolatino-transacciones-${hoyEn()}.csv` };
@@ -27,7 +32,7 @@ export async function exportarTx(filtros: Record<string, string>): Promise<ResAd
 
 /* ADM-TX · Devolver dinero de un pedido pagado con tarjeta (total o parcial). Permiso tx:aprobar, en tus ciudades; el
    motivo lo ve el cliente y queda en la auditoría. La comisión de To'Latino baja en proporción. */
-export async function devolverTx(numero: string, monto: string, motivo: string, clave: string): Promise<ResAdm> {
+export async function devolverTx(numero: string, monto: string, motivo: string, clave: string, visto: number): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no devuelve dinero.", "Your role does not refund money.") };
@@ -44,7 +49,6 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
   const o = (await db().query<{ id: string; kind: string; city: string | null; quien: string | null; negocio: string | null }>(
     `select o.id::text, o.kind, o.city_id as city, o.user_id::text as quien, o.business_id as negocio from operations o where o.number = $1 and o.kind in ('order', 'hold', 'trip', 'appointment', 'party', 'night', 'enrollment', 'private_event', 'plan', 'rental', 'table')
         and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[]))`, [String(numero), s.cities])).rows[0];
-  const KINDS: Record<string, string[]> = { order: ["full"], hold: ["full"], trip: ["full"], appointment: ["deposit", "estimate", "extra", "visit"], party: ["deposit"], night: ["deposit"], enrollment: ["deposit"], private_event: ["deposit"], plan: ["plan"], rental: ["rental"], table: ["full"] /* C-11a · la garantía de una mesa */ };
   if (!o) return { ok: false, mensaje: E2("Ese pedido no se pagó con tarjeta (o no es de tus ciudades).", "That order was not paid by card (or it is not in your cities).") };
   // 30 nov (0258 · LAUNCH 9b «Fusión 0258: lo que queda», revisión de Fable, I2) · Nadie del equipo se devuelve dinero a sí mismo: un pedido de su propia
   // persona (su cuenta, una fusionada o la cuenta en que terminó) lo devuelve otra persona del equipo (DECISIÓN TOMADA en REVISION). Guardián equipoNoActuaSobreSuPersona.
@@ -54,17 +58,19 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
   if (await esSuNegocio(db(), s.id, o.negocio)) return { ok: false, mensaje: E2("Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money belongs to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.") };
   // TIE-0 · El dinero de un plan de pagos (abono y cuotas) no se devuelve por monto: vuelve al cancelar el plan, con su cargo y lo que devuelve la tienda. Se dice, nunca a medias.
   if (o.kind === "hold" && (await db().query(`select 1 from layaway_plans where operation_id = $1::bigint`, [o.id])).rowCount) return { ok: false, mensaje: E2("Es un plan de pagos: su dinero vuelve al cancelar el plan, no por monto.", "This is a layaway: its money goes back when the plan is cancelled, not by amount.") };
-  const hay = (await qAcceso({ equipo: s.id }, `select 1 from payments where operation_id = $1::bigint and kind = any($2::text[]) and status in ('captured', 'partially_refunded')`, [o.id, KINDS[o.kind] ?? []])).rowCount;
+  const hay = (await qAcceso({ equipo: s.id }, `select 1 from payments where operation_id = $1::bigint and kind = any($2::text[]) and status in ('captured', 'partially_refunded', 'refunded')`, [o.id, KINDS[o.kind] ?? []])).rowCount;
   if (!hay) return { ok: false, mensaje: E2("Ese pedido no se pagó con tarjeta (o no es de tus ciudades).", "That order was not paid by card (or it is not in your cities).") };
-  // TIE-0 · Con una disputa del banco abierta o perdida, el banco ya mueve ese dinero: devolverlo además sería pagarlo dos veces. Se contesta en Disputas; ganada, se puede.
-  if ((await qAcceso({ equipo: s.id }, `select 1 from disputes d join payments p on p.id = d.payment_id where p.operation_id = $1::bigint and d.status <> 'won'`, [o.id])).rowCount) return { ok: false, mensaje: E2("El banco tiene una disputa de este cobro: no se devuelve desde aquí. Mírala en Colas › Disputas con el banco.", "The bank has a dispute on this charge: it is not refunded from here. See Queues › Bank disputes.") };
+  // TIE-0 · Con una disputa del banco abierta, el banco ya mueve ese dinero: se contesta en Disputas; ganada, se puede. S-98 · Perdida, la puerta (lib/cobros.ts) deja solo el resto, si lo hay.
+  if ((await qAcceso({ equipo: s.id }, `select 1 from payments p where p.operation_id = $1::bigint and cobro_en_disputa(p.id)`, [o.id])).rowCount) return { ok: false, mensaje: E2("El banco tiene una disputa de este cobro: no se devuelve desde aquí. Mírala en Colas › Disputas con el banco.", "The bank has a dispute on this charge: it is not refunded from here. See Queues › Bank disputes.") };
+  // Seguridad · S-65
+  if (!Number.isInteger(visto) || visto < 0) return { ok: false, mensaje: E2("Actualiza la pantalla antes de devolver.", "Refresh the screen before refunding.") };
   // 20 nov · La auditoría entra con CADA parte devuelta, en la transacción que la anota (devolverOperacion → devolverPago, alGuardar): antes se
   // escribía aparte, después de todas las partes; si el proceso moría en ese hueco quedaba dinero devuelto sin auditoría. Guardián auditoriaDelAdminConElCambio.
   const tipo = String(numero).startsWith("EP-") ? "evento_privado" : o.kind === "plan" ? "plan" : o.kind === "rental" ? "renta" : ({ A: "apartado", C: "cita", F: "fiesta", V: "viaje", N: "noche", I: "inscripcion", R: "reservacion" } as Record<string, string>)[String(numero)[0]!] ?? "pedido";
   const ref = /^([A-Z]+)-/.test(String(numero)) ? String(numero) : `#${numero}`, usd = (n: number) => `$${(n / 100).toFixed(2)}`; /* dinero fijo: super admin */
-  const r = await devolverOperacion({ opId: o.id, centavos: cents, kinds: KINDS[o.kind]!, por: "admin", actorId: s.id, motivo: mo.m, idem: `adm-${clave}` },
+  const r = await devolverOperacion({ opId: o.id, centavos: cents, kinds: KINDS[o.kind]!, por: "admin", actorId: s.id, motivo: mo.m, idem: `adm-${clave}`, visto: { devuelto: visto } },
     (c, x) => auditar(c, { actor: s.id, action: "transacciones.devolver", targetKind: "operation", targetId: o.id, city: o.city, after: { [tipo]: ref, monto: usd(x.centavos), ...(x.centavos !== cents ? { de: usd(cents) } : {}), cobro: `${x.parte} · pago ${x.pago}` }, reason: mo.m }));
-  if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
+  if (!r.ok) { revalidatePath("/admin/transacciones"); return { ok: false, mensaje: E2(r.msg.es, r.msg.en) }; }
   if (o.kind === "table") await (await import("@/lib/mesa-garantia")).garantiaDevuelta(o.id).catch((e) => console.error("[garantia]", o.id, e instanceof Error ? e.message : e)); // lo termina el barrido
   return { ok: true, mensaje: E2(`Devueltos $${(cents / 100).toFixed(2)}. El cliente ya lo sabe.`, `Refunded $${(cents / 100).toFixed(2)}. The customer already knows.`) }; /* dinero fijo: super admin */
 }

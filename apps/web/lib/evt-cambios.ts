@@ -219,7 +219,7 @@ export async function elegirCambio(userId: string, numero: string, eleccion: "ke
   const devolucion = await mandarDevolucion(hecho.rf);
   const { avisar, avisarNegocio } = await import("./avisos");
   await avisar(userId, "evt_devolucion_total", { evento: hecho.title, monto: dinero(hecho.total), dinero: dineroDevolucion(devolucion, hecho.total) }, { href: `/eventos/orden/${numero}`, ref: ["tickets", numero] });
-  for (const h of hecho.holders) await avisar(h, "bol_anulado", { codigo: "", evento: hecho.title, motivo: { es: "Quien lo pagó pidió la devolución por el cambio de fecha", en: "The person who paid asked for a refund because of the date change" } }, { href: "/cuenta/boletos", ref: ["tickets", numero] });
+  for (const h of hecho.holders) await avisar(h, "bol_anulado", { codigo: { es: "Tu boleto", en: "Your ticket" }, evento: hecho.title, motivo: { es: "Quien lo pagó pidió la devolución por el cambio de fecha", en: "The person who paid asked for a refund because of the date change" } }, { href: "/cuenta/boletos", ref: ["tickets", numero] });
   await avisarNegocio(hecho.biz, "evt_devolucion", { evento: hecho.title, cuantos: { es: "boletos", en: "tickets" }, num: numero }, { href: `/panel/${hecho.biz}/eventos`, ref: ["tickets", numero] });
   await (await import("./espera")).ofrecer(hecho.fid).catch(() => 0);
   return { ok: true, monto: hecho.total, devolucion };

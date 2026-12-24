@@ -100,7 +100,7 @@ async function contextoCaso(s: Staff, numero: string): Promise<ContextoCopiloto 
   if (pago) publico.push(`cobrado ${pago.cobrado} ya devuelto ${pago.ya_devuelto}`);
   const resumen = k.summary ? paraModelo(k.summary, 500) : null;
   if (resumen) delCaso.push(resumen);
-  const queda = k.pago ? k.pago.amount - k.pago.devuelto : 0;
+  const queda = k.pago && !k.pago.disputa ? k.pago.queda : 0;
   const puedeDevolver = k.puedeDevolver && !!pago && queda > 0;
   const dev = k.tope == null ? "hasta lo cobrado" : k.tope === 0 ? "no devuelve" : `hasta ${money(k.tope)} por caso${k.devueltoCaso ? ` (ya se devolvieron ${money(k.devueltoCaso)})` : ""}`;
   const macros = k.macros.filter((m) => m.on).sort((a, b) => Number(b.topic === k.tema) - Number(a.topic === k.tema)).slice(0, 12);
@@ -136,6 +136,8 @@ async function contextoAyuda(s: Staff, id: string): Promise<ContextoCopiloto | n
   if (!k || k.queue !== "sop" || k.status !== "open" || !("ayuda" in k) || !k.ayuda) return null;
   const h = k.ayuda;
   if (h.k === "enrollment" || h.rub === "salud" || h.rub === "pro") return null;
+  if (h.salud) return null; // S-73 · un consultorio, aunque la operación no lo diga
+  if (h.reason == null || h.total == null) return null; // S-73 · lo tapado de Salud no llega al modelo
   const u = (await db().query<{ lang: string | null }>(`select lang from users where id = $1::uuid`, [h.uid])).rows[0];
   if (await sensible(h.num, h.uid, null)) return null;
   const lang: Lang = u?.lang === "en" ? "en" : "es", nombre = paraModelo(String(h.quien ?? "").split(" ")[0] ?? "", 40);

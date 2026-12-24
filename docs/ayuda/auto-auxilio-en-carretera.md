@@ -29,6 +29,8 @@ Pides ayuda para tu carro en el lugar donde está y se la mandamos a los negocio
 |---|---|
 | Ningún Pro 24/7 llega a donde estás | Dice «Ningún negocio Pro 24/7 llega ahora a donde estás.», no deja pedirla y enseña a quién **llamar directo**: hasta 5 que atienden 24/7 y llegan ahí. A ellos no les mandamos nada. Si no hay y la ficha trae teléfono, ves **Llamar al negocio**. |
 | Nadie acepta a tiempo | Pasan los minutos que fija To'Latino y queda «Nadie disponible». No se cobró nada. Puedes mandarla otra vez o llamar a uno de la lista: los que no contestaron y otros que atienden 24/7. |
+| El precio de salida sube mientras pides | No se manda nada. Te enseñamos el precio de ahora y lo más que habías visto, y decides: **Mandarla con este precio** o **Ahora no**. Igual al **mandarla otra vez**. |
+| El negocio cambia su precio después de que la pediste | Si lo subió, pagas la salida que viste. Si lo bajó, pagas la de ahora. |
 | Dos negocios aceptan a la vez | Gana uno solo; al otro se le dice que ya la tomaron. |
 | Ya tienes una urgencia buscando | Se abre esa; no se manda otra. |
 | Llegas al tope del día | Dice «Llegaste a … urgencias de auto hoy. Si es grave, llama al 911 o a un negocio directo.» Los reenvíos también cuentan. Te enseña a quién **llamar directo**. |
@@ -74,6 +76,8 @@ You ask for help for your car where it is and we send it to the Pro 24/7 Auto bu
 |---|---|
 | No Pro 24/7 business reaches where you are | It says «No Pro 24/7 business can reach you right now.», does not let you send it and shows who to **call directly**: up to 5 on call 24/7 that reach you there. We send them nothing. If there are none and the page has a phone, you see **Call the business**. |
 | Nobody accepts in time | The minutes To'Latino sets pass and it becomes «Nobody available». Nothing was charged. You can send it again or call one on the list: the ones that did not answer and others on call 24/7. |
+| The call-out price goes up while you are asking | Nothing is sent. We show you the price now and the most you had seen, and you decide: **Send it at this price** or **Not now**. The same when you **send it again**. |
+| The business changes its price after you asked | If it went up, you pay the call-out you saw. If it went down, you pay the new one. |
 | Two businesses accept at the same time | Only one wins; the other is told it was already taken. |
 | You already have a request searching | That one opens; another is not sent. |
 | You reach the daily limit | It says «You reached … roadside requests today. If it is serious, call 911 or a business directly.» Resends count too. It shows who to **call directly**. |

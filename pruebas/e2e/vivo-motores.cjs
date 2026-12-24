@@ -113,7 +113,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       const b = await negocio('NEG-HOGAR', '{svc}');
       const it = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status) values ($1, 'svc', '{"es":"Plan vivo","en":"Live plan"}', 14900, 'plan', '{"fr":"mes"}', true, 'live') returning id::text`, [b])).id;
       const fecha = async () => (await PL.opcionesPlan(b, it))?.dias[0]?.fechas[0] ?? mas(9);
-      const f0x = await fecha(), crear = () => PL.empezarPlan(yo, { negocio: b, svc: it, fecha: f0x, pm: PM, clave: id() }, E);
+      const f0x = await fecha(), crear = () => PL.empezarPlan(yo, { negocio: b, svc: it, fecha: f0x, pm: PM, clave: id(), visto: { total: 14900 } }, E);
       const num = await motor('plan mensual', b, crear, null, null);
       const sub = () => v1(`select s.id::text, s.status as st, s.pause_reason as razon, s.charges_ok::int as ok, s.next_visit_on::text as visita, s.next_charge_on::text as cobro, s.payment_method as pm from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = $1`, [num]);
       const citas = async (st = 'confirmed') => (await q(`select (scheduled_at at time zone 'America/New_York')::date::text as d from operations where kind = 'appointment' and details->>'plan' = $1 and status = $2 order by scheduled_at`, [num, st])).rows.map((x) => x.d);
@@ -156,7 +156,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       const pagado = async (cobra = true) => {
         const b = await negocio('NEG-HOGAR', '{svc}');
         const it = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status) values ($1, 'svc', '{"es":"Plan vivo","en":"Live plan"}', 14900, 'plan', '{"fr":"mes"}', true, 'live') returning id::text`, [b])).id;
-        const r = await PL.empezarPlan(yo, { negocio: b, svc: it, fecha: (await PL.opcionesPlan(b, it)).dias[0].fechas[0], pm: PM, clave: id() }, E); if (!r.ok) throw new Error(r.msg.es);
+        const r = await PL.empezarPlan(yo, { negocio: b, svc: it, fecha: (await PL.opcionesPlan(b, it)).dias[0].fechas[0], pm: PM, clave: id(), visto: { total: 14900 } }, E); if (!r.ok) throw new Error(r.msg.es);
         const num = r.numero, sub = () => v1(`select s.id::text, s.operation_id::text as op, s.status as st, s.pause_reason as razon, s.charges_ok::int as ok, s.next_visit_on::text as visita, s.next_charge_on::text as cobro from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = $1`, [num]);
         await q(`update operations set scheduled_at = ($2::date + time '10:00') at time zone 'America/New_York' where kind = 'appointment' and details->>'plan' = $1`, [num, mas(5)]);
         await q(`update plan_subscriptions s set next_visit_on = $2::date, next_charge_on = $3::date, updated_at = now() from operations o where o.id = s.operation_id and o.number = $1`, [num, mas(5), hoy]);
@@ -222,7 +222,9 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     console.log('3 · Citas, visitas, consultas, fiestas, viajes, noche e inscripciones');
     const CI = L('citas'), CF = L('citas-flujo'), VI = L('visitas'), SA = L('citas-salud'), PR = L('citas-pro'), FI = L('fiestas-reservas'), VJ = L('viajes'), NO = L('noche-reservas'), IN = L('inscripciones');
     const con = (await v1(`select id::text from business_members where business_id = 'barberia-el-primo' and status = 'active' and kind = 'owner' and takes_bookings limit 1`)).id;
-    const cita = [(b) => (x) => CF.citaPaso(b, x, 'confirmar', DU), () => (x, visto = 0) => CF.citaCliente(yo, x, 'cancelar', undefined, 'user', visto)];
+    // Quien cancela ve antes cuánto le cuesta: si cuesta, la primera vez se lo dice y no cancela nada; aquí lo ve y decide.
+    const viendo = (f) => async (x) => { const r = await f(x, 0), k = /cuesta \$([\d,.]+)\. Todavía no se canceló nada/.exec(r?.msg?.es ?? ''); return !r.ok && k ? f(x, Math.round(Number(k[1].replace(/,/g, '')) * 100)) : r; };
+    const cita = [(b) => (x) => CF.citaPaso(b, x, 'confirmar', DU), () => viendo((x, v) => CF.citaCliente(yo, x, 'cancelar', undefined, 'user', v))];
     // La misma persona pide en todos los motores: los topes por persona, al máximo que deja Configuración (se deshace con lo demás; su prueba es tope-persona).
     await q(`insert into platform_config (key, value) select key, to_jsonb(max) from config_keys where key like 'tope\\_%' on conflict (key) do update set value = excluded.value`);
     const M = [
@@ -231,10 +233,10 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       ['hogar', 'hermanos-diaz-multiservicios', 'visita', (s) => intenta(DI, HORAS, (i, m) => VI.enviarVisita(yo, 'hermanos-diaz-multiservicios', { svc: s, opts: {}, adds: [], z: null, w: null, n: 1, i, m, acceso: 'casa', pm: PM, clave: id() }, E)), ...cita],
       ['salud', 'centro-medico-quisqueya', 'cons', (s) => intenta(DI, HORAS, (i, m) => SA.enviarCitaSalud(yo, 'centro-medico-quisqueya', { svc: s, con: 'any', i, m, seg: 'none', para: 'yo', clave: id() }, E)), ...cita],
       ['profesionales', 'bufete-almonte', 'cons', (s) => intenta(DI, HORAS, (i, m) => PR.enviarCitaPro(yo, 'bufete-almonte', { svc: s, con: 'any', i, m, modo: 'oficina', clave: id() }, E)), ...cita],
-      ['fiestas', 'salon-imperial', 'fijo', (s) => intenta(DI.map((z) => z + 20), [600, 720, 840, 1080], (i, m) => FI.pedirFecha(yo, 'salon-imperial', { svc: s, day: mas(i), m, e: 'quince', g: 40, visto: { total: 9999900, deposito: 9999900 }, pm: PM, clave: id() }, E, null)), (b) => (x) => FI.responderFecha(b, x, 'confirmar', DU), () => (x, visto = 0) => FI.fiestaCliente(yo, x, 'cancelar', visto)],
+      ['fiestas', 'salon-imperial', 'fijo', (s) => intenta(DI.map((z) => z + 20), [600, 720, 840, 1080], (i, m) => FI.pedirFecha(yo, 'salon-imperial', { svc: s, day: mas(i), m, e: 'quince', g: 40, visto: { total: 9999900, deposito: 9999900 }, pm: PM, clave: id() }, E, null)), (b) => (x) => FI.responderFecha(b, x, 'confirmar', DU), () => viendo((x, v) => FI.fiestaCliente(yo, x, 'cancelar', v))],
       ['transporte', 'van-express-nyc', 'priv', (s) => intenta(DI.slice(0, 5), HORAS, (i, m) => VJ.reservarViaje(yo, 'van-express-nyc', { svc: s, day: mas(i), m, adults: 2, kids: 0, bagsExtra: 0, pickup: dir, pm: PM, clave: id() }, E)), (b) => (x) => VJ.responderViaje(b, x, 'confirmar', DU), () => (x) => VJ.viajeCliente(yo, x, 'cancelar')],
       ['noche', 'la-terraza-night', 'mesa', (s) => intenta(DI.slice(0, 6), [540, 570, 600, 630], (i, m) => NO.reservarNoche(yo, 'la-terraza-night', { svc: s, noche: mas(i), llega: m, pax: 2, pm: PM, clave: id() }, E)), (b) => (x) => NO.responderMesa(b, x, 'confirmar', DU), () => (x) => NO.nocheCliente(yo, x, 'cancelar'), '{"pax": 6, "tables": 4}'],
-      ['educación', 'ingles-para-todos', 'curso', async (s) => IN.inscribirme(yo, 'ingles-para-todos', { svc: s, visto: await require('../lib/visto-insc.cjs')(v1, s), grupo: (await v1(`select id::text from class_groups where item_id = $1::bigint and status = 'open' limit 1`, [s]))?.id, para: 'yo', pm: PM, clave: id() }, E, null), (b) => (x) => IN.responderInsc(b, x, 'confirmar', DU), () => (x, cents = 0) => IN.inscCliente(yo, x, 'cancelar', { cents, baja: false })],
+      ['educación', 'ingles-para-todos', 'curso', async (s) => IN.inscribirme(yo, 'ingles-para-todos', { svc: s, visto: await require('../lib/visto-insc.cjs')(v1, s), grupo: (await v1(`select id::text from class_groups where item_id = $1::bigint and status = 'open' limit 1`, [s]))?.id, para: 'yo', pm: PM, clave: id() }, E, null), (b) => (x) => IN.responderInsc(b, x, 'confirmar', DU), () => viendo((x, v) => IN.inscCliente(yo, x, 'cancelar', { cents: v, baja: false }))],
     ];
     await q(`insert into booking_policies (business_id, deposit_cents) select x, 2000 from unnest($1::text[]) x on conflict (business_id) do update set deposit_cents = 2000, deposit_kinds = '{}', deposit_min_price_cents = null, deposit_big_cents = null, deposit_big_over_cents = null, auto_approve = false`, [['barberia-el-primo', 'taller-hermanos-pena', 'hermanos-diaz-multiservicios']]);
     await q(`update booking_policies set auto_approve = false where business_id = any($1::text[])`, [['centro-medico-quisqueya', 'bufete-almonte']]);
@@ -246,6 +248,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       const it = (await v1(`select id::text from items where business_id = $1 and module = 'svc' and removed_at is null and not is_extra order by coalesce(svc_kind = $2, false) desc, items.id limit 1`, [b, k])).id;
       await q(`update items set svc_kind = $2, svc_attrs = $3::jsonb, svc_opts = '[]', price_cents = 6000, is_free = false, price_from = false, deposit_cents = 3000, duration_min = 60, sell = true where id = $1`, [it, k, a ?? '{}']);
       if (m === 'belleza') { await q(`update staff_services set price_cents = null where item_id = $1`, [it]); await q(`insert into staff_services (member_id, item_id) values ($1, $2) on conflict do nothing`, [con, it]); }
+      await q(`update operations set sent_at = sent_at - interval '1 day' where user_id = $1 and sent_at > now() - interval '1 day'`, [yo]); // el tope de solicitudes por persona en 24 horas lo prueban otras
       const num = await motor(m, b, () => crear(it), acepta(b), cancela());
       if (!num) continue;
       // «Otra hora» sobre algo que nunca se aceptó, con la página sin publicar: un «no», no un error.

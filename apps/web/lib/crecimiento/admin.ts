@@ -3,6 +3,7 @@ import { auditar, type Staff } from "../admin";
 import { sinOferta } from "../admin-catalogo";
 import { db, tx } from "../db";
 import { bien, mal, type Modo, type Res } from "./comun";
+import { diaDeApertura, diaReal, NO_EXISTE } from "../fecha-real";
 
 /* 9h · Super Admin › Crecimiento (ADM-MKT; prototipo secMkt): las cifras de arriba, la Semilla (recomendaciones de vecinos, búsquedas sin oferta, semillas
    creadas) y la Lista de espera de la landing (por ciudad, código postal, negocios apartados por tipo y «Pide tu ciudad»). La lista NO muestra teléfonos ni
@@ -69,7 +70,7 @@ export async function listaEspera(s: Staff, ciudad: string | null, cursor: strin
 /* La fecha de apertura en la landing (prototipo Coming Soon v3: oculta por defecto). Una sola fecha: las cinco abren el mismo día (decisión A). */
 export async function fechaLanding(): Promise<{ visible: boolean; fecha: string | null }> {
   const v = (await db().query<{ v: { visible?: boolean; fecha?: string } | null }>(`select value as v from platform_config where key = 'landing_fecha'`).catch(() => ({ rows: [] }))).rows[0]?.v;
-  const fecha = typeof v?.fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.fecha) ? v.fecha : null;
+  const fecha = typeof v?.fecha === "string" && diaReal(v.fecha) ? v.fecha : null;
   return { visible: v?.visible === true && !!fecha, fecha };
 }
 export async function ponerFechaLanding(s: Staff, visible: boolean, fecha: string, motivo: string): Promise<Res> {
@@ -77,6 +78,11 @@ export async function ponerFechaLanding(s: Staff, visible: boolean, fecha: strin
   if (s.cities.length) return mal("La fecha es de las cinco ciudades: la cambia alguien con todas las ciudades.", "The date is for all five cities: someone with all cities changes it.");
   const f = String(fecha ?? "").trim(), m = String(motivo ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
   if (f && !/^\d{4}-\d{2}-\d{2}$/.test(f)) return mal("La fecha va como AAAA-MM-DD.", "The date goes as YYYY-MM-DD.");
+  if (f && !diaReal(f)) return mal(NO_EXISTE.es, NO_EXISTE.en);
+  // ADM-33 · Lo que se publica no puede haber pasado (ocultarla sí se puede, con la fecha que tenga).
+  // Una sola fecha para todas las ciudades: ya pasó cuando pasó en la última en llegar a la medianoche (la más al oeste).
+  const hoy = visible && f ? (await db().query<{ d: string }>(`select min((now() at time zone timezone)::date)::text as d from cities`)).rows[0]!.d : "";
+  if (visible && f && f < hoy) return mal("Esa fecha ya pasó: la landing solo anuncia un día que todavía no llega.", "That date has passed: the landing only announces a day still to come.");
   if (visible && !f) return mal("Para mostrarla, escribe la fecha.", "To show it, write the date.");
   if (m.length < 3) return mal("Escribe el motivo.", "Write the reason.");
   return tx(async (c) => {
@@ -85,6 +91,6 @@ export async function ponerFechaLanding(s: Staff, visible: boolean, fecha: strin
     await c.query(`insert into platform_config (key, value, note, updated_by) values ('landing_fecha', $1::jsonb, 'La fecha de apertura en la landing (9h)', $2)
                    on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`, [JSON.stringify(v), s.id]);
     await auditar(c, { actor: s.id, action: "mkt.landing.fecha", targetKind: "platform_config", targetId: "landing_fecha", before: antes, after: v, reason: m });
-    return bien(v.visible ? `La landing dice «Abre el ${f}».` : "La landing no dice fecha.", v.visible ? `The landing says “Opens on ${f}”.` : "The landing shows no date.");
+    return bien(v.visible ? `La landing dice «Abre el ${diaDeApertura(f, "es")}».` : "La landing no dice fecha.", v.visible ? `The landing says “Opens on ${diaDeApertura(f, "en")}”.` : "The landing shows no date.");
   });
 }

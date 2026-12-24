@@ -45,7 +45,7 @@ export function Pieza({ op, svcId, cands: cands0, es, yo, maxN, pide = null, pla
   const medida = medidaT ?? (vehU?.tire ?? ""), medidaOk = !!normalizarMedida(medida);
   const miss = [vehM === "req" && !vehU ? E2("Agrega tu vehículo", "Add your vehicle") : null, vehU && cp && !cp.ok ? cp.t : null, pideTam && zSel == null ? E2("Elige el tamaño de tu vehículo", "Choose your vehicle size") : null,
     !ll && [...pieza.trim()].length < PZ_PIEZA.min ? E2("Dinos qué pieza buscas", "Tell us which part you need") : null,
-    ll && !medidaOk ? E2("Escribe la medida de tus llantas", "Enter your tire size") : null, ll && !pref ? E2("Elige nuevas, usadas o me da igual", "Choose new, used or either") : null, !ll && vin && vin.length !== 17 ? E2("El VIN tiene 17 letras y números", "The VIN has 17 letters and numbers") : null,
+    ll && !medidaOk ? (medida.trim() ? E2("Escribe la medida como 225/65R17. Si es LT u otra, llama al negocio", "Write the size like 225/65R17. If it is LT or another type, call the business") : E2("Escribe la medida de tus llantas", "Enter your tire size")) : null, ll && !pref ? E2("Elige nuevas, usadas o me da igual", "Choose new, used or either") : null, !ll && vin && vin.length !== 17 ? E2("El VIN tiene 17 letras y números", "The VIN has 17 letters and numbers") : null,
     !sel.length ? E2("Elige al menos un negocio", "Pick at least one business") : null].filter(Boolean) as string[];
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
   const subir = async (file: File | undefined) => {

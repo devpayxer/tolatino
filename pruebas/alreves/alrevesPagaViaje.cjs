@@ -38,7 +38,7 @@ const casos = [
   [G, 'una migración le quita el trigger al reparto', M, '\ncommit;', '\ndrop trigger if exists operation_trip_splits_inmutable on operation_trip_splits;\ncommit;', true],
   [G, 'la regla sin tope en la base', M, 'cap_cents   integer not null default 0 check (cap_cents between 0 and 5000)', 'cap_cents   integer not null default 0 check (cap_cents >= 0)', true],
   // (2) Solo lib/reparto-paga.ts escribe; nadie más hace la cuenta.
-  [G, 'Cobros escribe el libro del negocio', C, 'export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {\n', 'export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {\n  await db().query(`insert into business_trip_ledger (operation_id) values (1)`);\n', true],
+  [G, 'Cobros escribe el libro del negocio', C, 'export async function cobrosPanel(negocio: string, mira: string | null = null): Promise<CobrosPanel> {\n', 'export async function cobrosPanel(negocio: string, mira: string | null = null): Promise<CobrosPanel> {\n  await db().query(`insert into business_trip_ledger (operation_id) values (1)`);\n', true],
   [G, 'la pantalla hace la cuenta de la base', T, '  const MP = MODO_PAGA(E2), vigente = paga?.vigente ?? null;\n', '  const MP = MODO_PAGA(E2), vigente = paga?.vigente ?? null; const _x = "select paga_viaje_negocio(1)";\n', true],
   [G, 'el libro con el monto que calcula la app', L, "'cover', 1, $2) on conflict do nothing", "'cover', $3, $2) on conflict do nothing", true],
   [G, 'el reparto del pedido con montos de la app', L, '`insert into operation_trip_splits (operation_id, quote_id) values ($1::bigint, $2::bigint)`', '`insert into operation_trip_splits (operation_id, quote_id, business_cents) values ($1::bigint, $2::bigint, 0)`', true],

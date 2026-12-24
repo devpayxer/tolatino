@@ -29,6 +29,7 @@ _Pantallas: **Panel › Cobros y plan › Cobros con tarjeta** y **Cobros y plan
 | Tu cuenta deja de estar activa | El depósito vuelve a esperar y se reserva sin él. Lo ya cobrado no cambia. |
 | Confirmas tarde y otro intento ya cobró | El enlace viejo ya no sirve: nunca se cobra dos veces. |
 | Tu banco rechaza la confirmación | No se cobra; el siguiente intento sale solo y te avisamos. |
+| Rentas sillas y una cita trae depósito | Ese dinero es de quien renta la silla: no suma en tu semana. En la lista ves su fila, con de quién es, y al tocarla se abre la cita. |
 | Otra persona abre tu enlace | No existe para ella: solo quien paga lo confirma. |
 | El negocio cambia de dueño | Cada dueño tiene su propia cuenta. La del anterior deja de recibir cobros nuevos; lo que se cobró en su tiempo, sus devoluciones y los boletos vendidos en su tiempo siguen con ella. El dueño nuevo conecta la suya en Cobros: hasta entonces el negocio sigue a la vista y no cobra con tarjeta. |
 | Te llega «Se abrió el cambio de banco» y no fuiste tú | Escríbele a Soporte enseguida: To'Latino puede pausar tus pagos al banco mientras se revisa. |
@@ -78,6 +79,7 @@ puesto espera y rige solo cuando tu cuenta esté lista.
 | Your account stops being active | The deposit waits again and people book without it. What was already charged does not change. |
 | You confirm late and another attempt already charged | The old link no longer works: you are never charged twice. |
 | Your bank rejects the confirmation | Nothing is charged; the next attempt goes out on its own and we notify you. |
+| You rent out chairs and a booking has a deposit | That money belongs to whoever rents the chair: it does not count in your week. The list shows its row and whose it is, and tapping it opens the booking. |
 | Someone else opens your link | It does not exist for them: only whoever pays confirms it. |
 | The business changes owners | Each owner has their own account. The previous owner's stops receiving new charges; what was charged in their time, its refunds and the tickets sold in their time stay with it. The new owner connects theirs in Payouts: until then the business stays visible and does not take cards. |
 | You get «The bank change was opened» and it was not you | Write to Support right away: To'Latino can pause your bank payouts while it is reviewed. |

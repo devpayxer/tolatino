@@ -7,7 +7,6 @@
    puestos (lib/patrocinio-evento.ts); aquí solo se elige y se muestra. Dentro de las apps de las tiendas solo se ve el estado, como Pro.
    0175 · 3-D Secure al pagar: la hoja del banco (c.ver) y lo mismo otra vez con la misma clave. EN PAUSA: el evento no se ve (oculto, en revisión o
    con Eventos apagado) y el patrocinio espera; al volver, se alarga lo que duró la pausa. «Cancelar reserva» y un evento cancelado devuelven. */
-import { conRed } from "@/lib/con-red";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { ConsultaE, DurE, FilaPatE, PatEvtPanel } from "@/lib/patrocinio-evento";
 import { TarjetaPatEvt } from "../(app)/eventos/PatrocinadosEventos";
@@ -15,7 +14,8 @@ import { pevAceptarPrecio, pevAvisame, pevComprar, pevPuestos, pevPuestosRenovar
 import { Hasta, Puestos, dia, diaDe, rango, renovBanco, renovNoTxt, renovSube, subioBloques } from "./Patrocinio";
 import type { Ctx } from "./Panel";
 import type { Res } from "./acciones";
-import { uuid } from "@/lib/uuid";
+import { conRed } from "@/lib/con-red";
+import { abrirLlave, type Llave } from "@/lib/llave-pantalla"; // Seguridad · S-65
 
 import { usd as $ } from "@/lib/dinero-comun";
 const $c = (c: number) => (c % 100 ? $(c) : `$${c / 100}`);
@@ -96,7 +96,7 @@ export function patEvtBloques(c: Ctx, eventoId: string, x: PatEvtPanel | null | 
       const otra = !(sig && vivo) && !hastaEv && !!Ev.dia && diaDe(v.hasta, tz) <= Ev.dia, kk: DurE = v.dur === "month" ? "month" : "week";
       out.push({ type: "acts", items: [
         ...(otra ? [{ l: kk === "week" ? E2(`Renovar otra semana · ${$c(P.week)}`, `Renew another week · ${$c(P.week)}`) : E2(`Renovar otro mes · ${$c(P.month)}`, `Renew another month · ${$c(P.month)}`), v: "primary",
-          onClick: () => { const de = diaDe(v.hasta, tz); setUi({ pePaso: 2, peDur: kk, peDesde: de, peRenDe: v.id, peClave: uuid(), peRen: false, peLib: null }); void pevPuestosRenovar(d.id, eventoId, v.id, kk).then((r) => setUi({ peLib: { k: `${kk}:${de}`, c: r } })); } }] : []),
+          onClick: () => { const de = diaDe(v.hasta, tz); setUi({ pePaso: 2, peDur: kk, peDesde: de, peRenDe: v.id, peClave: abrirLlave("patrocinio_evento", eventoId), peRen: false, peLib: null }); void pevPuestosRenovar(d.id, eventoId, v.id, kk).then((r) => setUi({ peLib: { k: `${kk}:${de}`, c: r } })); } }] : []),
         { l: ui.peRecibo ? E2("Ocultar recibo", "Hide receipt") : E2("Ver recibo", "See receipt"), v: "secondary", onClick: () => setUi({ peRecibo: !ui.peRecibo }) },
         { l: act ? E2("Terminar antes", "End early") : E2("Cancelar reserva", "Cancel booking"), v: "secondary", onClick: () => setUi({ peTerminar: v.id }) },
       ] });
@@ -142,12 +142,12 @@ export function patEvtBloques(c: Ctx, eventoId: string, x: PatEvtPanel | null | 
     if (consulta && !sinPuestos) out.push({ type: "kv", cols: 2, items: [{ k: E2("EMPIEZA", "STARTS"), v: E2(`Hoy · ${dia(consulta.desde, es)}`, `Today · ${dia(consulta.desde, es)}`) },
       { k: E2("TERMINA", "ENDS"), v: `${dia(consulta.hasta, es)}${dur === "until_event" ? E2(" · día del evento", " · event day") : ""}` }] });
     if (dur !== "until_event" && consulta && Ev.dia && consulta.hasta > Ev.dia) out.push({ type: "note", tone: "info", icon: "info", t: E2("Si el evento pasa antes, el patrocinio termina ese día.", "If the event happens sooner, the sponsorship ends that day.") });
-    if (!sinPuestos) out.push({ type: "acts", items: [{ l: E2(`Continuar · ${$c(precioDe(dur))}`, `Continue · ${$c(precioDe(dur))}`), v: "primary", off: !consulta, onClick: () => setUi({ pePaso: 2, peClave: uuid(), peRen: false, peRenDe: null }) }] });
+    if (!sinPuestos) out.push({ type: "acts", items: [{ l: E2(`Continuar · ${$c(precioDe(dur))}`, `Continue · ${$c(precioDe(dur))}`), v: "primary", off: !consulta, onClick: () => setUi({ pePaso: 2, peClave: abrirLlave("patrocinio_evento", eventoId), peRen: false, peRenDe: null }) }] });
     else {
       const q = x.libres[dur]!, libre = q.libre, puede = !!libre && libre <= q.max;
       out.push({ type: "acts", items: [
         ...(puede ? [{ l: E2(`Reservar desde el ${libre!.slice(8).replace(/^0/, "")}${dur !== "until_event" ? ` · ${$c(precioDe(dur))}` : ""}`, `Book from the ${libre!.slice(8).replace(/^0/, "")}${dur !== "until_event" ? ` · ${$c(precioDe(dur))}` : ""}`), v: "primary",
-          onClick: () => { setUi({ peDesde: libre, pePaso: 2, peClave: uuid(), peRen: false, peRenDe: null }); void pevPuestos(d.id, eventoId, dur, libre!).then((r) => setUi({ peLib: { k: `${dur}:${libre}`, c: r } })); } }] : []),
+          onClick: () => { setUi({ peDesde: libre, pePaso: 2, peClave: abrirLlave("patrocinio_evento", eventoId), peRen: false, peRenDe: null }); void pevPuestos(d.id, eventoId, dur, libre!).then((r) => setUi({ peLib: { k: `${dur}:${libre}`, c: r } })); } }] : []),
         ...(x.espera ? [] : [{ l: E2("Avísame si se libera un puesto", "Notify me if a slot opens"), v: "ghost", icon: "bell", off: c.pending, onClick: () => c.run(() => pevAvisame(d.id, eventoId), E2("Listo: te avisamos cuando se libere un puesto.", "Done: we will let you know when a slot opens.")) }]),
       ] });
     }
@@ -171,11 +171,11 @@ export function patEvtBloques(c: Ctx, eventoId: string, x: PatEvtPanel | null | 
   if (dur === "until_event") out.push({ type: "note", tone: "info", icon: "info", t: E2("«Hasta el evento» no se renueva: termina cuando termina tu evento.", "«Until the event» does not renew: it ends when your event ends.") });
   else out.push({ type: "rows", items: [{ t: cadaL(dur), s: ui.peRen ? E2(`${$c(precioDe(dur))} el ${q ? dia(q.hasta, es) : "—"}, si hay puesto`, `${$c(precioDe(dur))} on ${q ? dia(q.hasta, es) : "—"}, if there is a slot`) : E2("Apagada", "Off"), tgOn: !!ui.peRen, onTg: () => setUi({ peRen: !ui.peRen }) }] });
   // 3-D Secure: si el banco pide confirmar, la hoja del banco (c.ver) y, al confirmar, lo MISMO otra vez con la MISMA clave (un solo cobro).
-  const compra = { dur, desde: desdeSel, pm, renovar: dur !== "until_event" && !!ui.peRen, clave: ui.peClave, renovarDe: renDe, visto: { total } };
+  const compra = { dur, desde: desdeSel, pm, renovar: dur !== "until_event" && !!ui.peRen, renovarDe: renDe, visto: { total } };
   // El precio de otra fecha vive en peLib: si no se pudo (p. ej. subió), se vuelve a pedir, o el botón seguiría diciendo el de antes.
   const otraVez = () => { if (desdeSel !== "hoy") void (renDe ? pevPuestosRenovar(d.id, eventoId, renDe, dur === "month" ? "month" : "week") : pevPuestos(d.id, eventoId, dur, desdeSel)).then((r) => setUi({ peLib: { k: `${dur}:${desdeSel}`, c: r } })); };
   const pagar = (): void => void c.run(
-    async () => { const r = await pevComprar(d.id, eventoId, compra); if (!r.ok && c.ver(r, pagar)) return { ok: true, verificando: true } as Res; return r; },
+    async () => { const r = await ((ui.peClave as Llave | null) ?? abrirLlave("patrocinio_evento", eventoId)).mandar((clave) => conRed(() => pevComprar(d.id, eventoId, { ...compra, clave }), { repetible: true }), (t) => ({ ok: false as const, mensaje: t }), true); if (!r.ok && c.ver(r, pagar)) return { ok: true, verificando: true } as Res; return r; },
     (r: { estado?: string; verificando?: boolean; aviso?: { es: string; en: string } }) => r?.verificando ? undefined : r?.aviso ? (es ? r.aviso.es : r.aviso.en) : r?.estado === "reservado" ? E2("Listo. Tu puesto quedó reservado.", "Done. Your slot is booked.") : E2("Listo. Tu evento ya sale en Patrocinados.", "Done. Your event now shows in Sponsored."),
     (r: { verificando?: boolean }) => { if (!r?.verificando) setUi({ pePaso: 0, peDesde: "hoy", peLib: null, peRenDe: null, peClave: null }); }).then((bien) => { if (!bien) otraVez(); });
   out.push({ type: "acts", items: [{ l: E2(`Pagar ${$(total)}`, `Pay ${$(total)}`), v: "action", off: !pm || !q || c.pending || (q.libres === 0 && !renDe), onClick: pagar }] });

@@ -68,7 +68,7 @@ export function boletosDineroJusto({ existsSync, falla, sinComent, archivos, rea
   if (!/where r\.id = \$1::bigint and r\.status = 'done' limit 1/.test(q) || !/if \(equipo\) await [^\n]*avisarHecha\(id, h\.caso\);\s*else if \(!\(await sinDecir\(h\.op\)\)\) await [^\n]*"pay_refund"/.test(w) || !/if \(h\.caso && !equipo\)/.test(w)) falla(G, C, 0, "la devolución del equipo se avisa una vez y solo cuando el dinero salió");
   if (!/stripe_pm_id = \$2 and status = 'active'\)`, \[userId, pm\]/.test(w)) falla(G, C, 0, "solo una tarjeta viva queda predeterminada");
   const k = sinComent(K), ds = k.slice(k.indexOf("export async function decidirSop(")), s = sinComent(S), rd = s.slice(s.indexOf("export async function resolverYDevolver("));
-  const i1 = ds.search(/if \(q\.okind === "tickets"\) \{\s*if \(!elec\) return/), i2 = ds.indexOf("cobros.anotarDevolucionPago(");
+  const i1 = ds.search(/if \(q\.k === "tickets"\) \{\s*if \(!elec\) return/), i2 = ds.indexOf("cobros.anotarDevolucionPago(");
   if (i1 < 0 || i1 > i2 || !/que: b\.d\.que\.es/.test(ds)) falla(G, K, 0, "Colas: una orden de boletos se devuelve diciendo cuál devolución es, y la auditoría guarda la misma frase");
   const j1 = rd.indexOf("if (deBoletos && !elec) return"), j2 = rd.indexOf("equipoB.anotarEquipo("), j3 = rd.indexOf("cobros.anotarDevolucionPago(");
   if (j1 < 0 || j2 < j1 || j3 < j2 || !/que: b\.d\.que\.es/.test(rd)) falla(G, S, 0, "Soporte: una orden de boletos se devuelve diciendo cuál devolución es, y la auditoría guarda la misma frase");

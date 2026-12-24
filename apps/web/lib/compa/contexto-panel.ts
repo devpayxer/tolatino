@@ -1,4 +1,5 @@
 import "server-only";
+import { LE_QUEDA_VIVO } from "../lo-vivo";
 import { qAcceso } from "../acceso-db";
 import { db } from "../db";
 import type { Lang } from "./modelo";
@@ -44,9 +45,9 @@ export const puedeAbrir = (partes: string[], parte: string | null) => !parte || 
 
 export async function contextoPanel(userId: string, negocio: string, lang: Lang): Promise<ContextoPanel | null> {
   if (typeof negocio !== "string" || !NEG.test(negocio) || negocio.length > 80) return null;
-  const m = (await db().query<{ id: string; name: string; city: string; cat: string; categoria: string | null; kind: ContextoPanel["kind"]; access: string[]; mods: string[];
+  const m = (await db().query<{ id: string; name: string; city: string; cat: string; categoria: string | null; kind: ContextoPanel["kind"]; access: string[]; mods: string[]; vivo: boolean;
     evt: boolean; plan: string; trial_days: number | null; abierto: boolean | null; puestos: boolean }>(
-    `select b.id, b.name, b.city_id as city, b.category_id as cat, es_mercado_agricultores(b.id) and flag_en_ciudad('mercados.puestos', b.city_id) as puestos, coalesce(c.name->>$3, c.name->>'es') as categoria, m.kind, m.partes as access, b.modules_on as mods,
+    `select b.id, b.name, b.city_id as city, b.category_id as cat, es_mercado_agricultores(b.id) and flag_en_ciudad('mercados.puestos', b.city_id) as puestos, coalesce(c.name->>$3, c.name->>'es') as categoria, m.kind, m.partes as access, b.modules_on as mods, ${LE_QUEDA_VIVO("b")} as vivo,
             coalesce(c.allowed_modules ? 'eventos', false) as evt, coalesce(s.plan, 'free') as plan,
             (select greatest(0, ceil(extract(epoch from x.trial_ends_at - now()) / 86400))::int from subscriptions x where x.business_id = b.id and x.status = 'trial') as trial_days,
             negocio_abierto(b.id, (now() at time zone ci.timezone)::timestamp) as abierto
@@ -57,7 +58,7 @@ export async function contextoPanel(userId: string, negocio: string, lang: Lang)
   if (!m) return null;
   const es = lang === "es";
   const partes = m.access;
-  const sells = m.mods.some((x) => VENDE.includes(x));
+  const sells = m.mods.some((x) => VENDE.includes(x)) || m.vivo;
   const aplica = (s: SeccionPanel) => s.ruta.endsWith("puestos") ? m.puestos : s.needs === "always" || (s.needs === "sells" && sells) || (s.needs === "events" && m.evt)
     || (s.needs === "delivery" && m.cat === "NEG-FOOD" && m.mods.includes("pedidos")) || (s.needs === "home" && m.cat === "NEG-HOGAR") || (s.needs === "licenses" && CON_LICENCIAS.includes(m.cat));
   const guia = (await guiaPanel()).filter(aplica);

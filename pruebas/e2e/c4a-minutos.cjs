@@ -32,7 +32,7 @@ require('../lib/c4a-comun.cjs')('Minutos').then((T) => T.correr(async () => {
     const x = await T.pedido(F, U, { listo: 20 }); await mas(F, x, 15); let v = await ve(x); ok(JSON.stringify(v) === '[true,false,false,20,35]', 'antes de la hora: «Más minutos» y no «Proponer otra hora»; los 15 se suman una vez', v);
     await mueve(x, -5); v = await ve(x); ok(JSON.stringify(v) === '[true,false,false,-5,10]', 'pasó la primera hora y no la que ya pidió: sigue «Más minutos», no va tarde', v);
     await mueve(x, -20); v = await ve(x); ok(JSON.stringify(v) === '[false,true,true,-20,-5]' && (await LP.pedidoNegocio(F, x.num)).st === 'ok', 'pasada la hora con sus minutos: va tarde y solo «Proponer otra hora»', v);
-    const r = await TA.proponerHora(F, x.num, DU, 20); v = await ve(x); ok(r.ok && !v[0] && !v[1] && !v[2] && v[4] >= 19 && !(await mas(F, x, 5)).ok, 'con otra hora propuesta: ni minutos, ni otra propuesta, ni va tarde', [r, v]); }
+    const r = await TA.proponerHora(F, x.num, DU, 20, (await TA.tardeDelPanel(F, x.num))?.propone.find((o) => o.min === 20)?.at); v = await ve(x); ok(r.ok && !v[0] && !v[1] && !v[2] && v[4] >= 19 && !(await mas(F, x, 5)).ok, 'con otra hora propuesta: ni minutos, ni otra propuesta, ni va tarde', [r, v]); }
   console.log('Mercados');
   { const x = await T.pedido(M, U, { merc: true, envio: true, prog: 120, det2: { window_end: '12:00' } }), a = await op(x.id), r = await mas(M, x, 15), b = await op(x.id), A = await avisos(x.num, 'ord_mas_min');
     ok(min(a.prom, a.prog) === 60 && r.ok && b.extra === 15 && +b.prog === +a.prog && +b.prom === +a.prom && b.details.window_end !== '12:00', 'la franja se corre, y ni la hora pedida ni la primera promesa cambian', [r, b]);

@@ -35,6 +35,7 @@ Solo cuenta la licencia que To’Latino encuentra en el registro oficial. Lo que
 | Escribiste tú un servicio de **Profesionales**, sin especialidad | Si alguna de las especialidades de tu negocio pide permiso, ese servicio también lo pide. |
 | Un servicio dice **Especialidad en revisión** | Todavía no se ofrece aquí y ninguna licencia lo cambia. No sale en tu página. |
 | Ofreces servicios de **abogado** o de **inmigración** | Basta la licencia verificada del negocio o la de una persona activa de tu equipo. Si esa persona sale del equipo, deja de contar. |
+| Una de tus **especialidades** pide un permiso entera | Su nombre, y las etiquetas que solo salen de ella (como «Catering» o «A domicilio»), salen en tu página, en Buscar, en el mapa y en los filtros cuando tienes el permiso verificado y vigente. Mientras, tu negocio sale por tus otras especialidades, y en tu panel las ves todas. Si la tenías desde antes de que se pidiera, sigue como estaba (hasta su plazo, si lo hay). |
 
 **Avisos:** te avisamos 30, 7 y 1 día antes de que venza, y el día que vence. Si le falta la fecha, te avisamos al empezar el plazo, 7 días antes de que termine y al pasar. Con 60 días o menos ya puedes tocar **Ya la renové**: tus servicios no dejan de salir mientras la revisamos.
 
@@ -85,6 +86,7 @@ Only the license To’Latino finds in the official registry counts. What needs a
 | You wrote a **Professionals** service yourself, with no specialty | If any of your business’s specialties needs a permit, that service needs it too. |
 | A service says **Specialty under review** | It isn’t offered here yet and no license changes that. It doesn’t show on your page. |
 | You offer **lawyer** or **immigration** services | The business’s verified license is enough, or that of one active person on your team. If that person leaves the team, it stops counting. |
+| One of your **specialties** needs a permit as a whole | Its name, and the labels that come only from it (like “Catering” or “At your home”), show on your page, in Search, on the map and in filters once your permit is verified and current. Meanwhile, your business shows under your other specialties, and you see all of them in your panel. If you had it before the permit was required, it stays as it was (until its deadline, if there is one). |
 
 **Notices:** we let you know 30, 7 and 1 day before it expires, and the day it expires. If its date is missing, we let you know when the period starts, 7 days before it ends and when it ends. With 60 days or less you can already tap **I renewed it**: your services keep showing while we check it.
 

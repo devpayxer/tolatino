@@ -23,6 +23,7 @@ const casos = [
   [AC, 'cancelarTardeCliente(u.id, num)', 'cancelarTardeCliente(String(visto), num)', 'la de la sesión'],
   [AP, 'await (await import("@/lib/pedido-tarde")).cerrarNoRecogido(', 'void (await import("@/lib/pedido-cancelar")).cancelarTardeSolo("1"), await (await import("@/lib/pedido-tarde")).cerrarNoRecogido(', 'cancelarTardeSolo solo se usa en'],
   [T, '.find((x) => x.min === min)', '[0]', 'una de la lista del servidor'],
+  [T, 'if (h.at.getTime() !== vio?.getTime()) return no(', 'if (!h.at) return no(', 'la hora que decía el botón'],
   [T, 'and x.at > ${PROMETIDA_SQL} and', 'and', 'después de la prometida'],
   [T, 'o.user_id = $1::uuid and o.number = $2', '$1::text is not null and o.number = $2', 'contesta solo quien pidió'],
   [T, 'd.new_at is not null and d.accepted_at is null and ${pared("d.new_at")} = $3', 'd.new_at is not null and $3::text is not null', 'la hora que se vio'],

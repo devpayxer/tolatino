@@ -196,7 +196,7 @@ export async function avisarAnulados(d: DevAnotada): Promise<void> {
   try {
     (await import("./pases/pronto")).pasesPronto();
     const o = await orden(d.aviso.op), { avisar } = await import("./avisos");
-    if (o) for (const h of d.aviso.holders) await avisar(h, "bol_anulado", { codigo: "", evento: o.title, motivo: { es: "Se le devolvió a quien lo pagó", en: "It was refunded to the person who paid for it" } }, { href: "/cuenta/boletos", ref: ["tickets", o.num] });
+    if (o) for (const h of d.aviso.holders) await avisar(h, "bol_anulado", { codigo: { es: "Tu boleto", en: "Your ticket" }, evento: o.title, motivo: { es: "Se le devolvió a quien lo pagó", en: "It was refunded to the person who paid for it" } }, { href: "/cuenta/boletos", ref: ["tickets", o.num] });
     if (d.aviso.fecha) await (await import("./espera")).ofrecer(d.aviso.fecha);
   } catch (e) { console.error(`[boletos] aviso de la devolución ${d.rf}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
 }

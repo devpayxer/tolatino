@@ -9,7 +9,7 @@ import { misPlatosGuardados } from "./platos-guardados";
 import { vencer } from "./pedidos";
 import { vencerMesas } from "./reservas";
 import { EN_PAUSA } from "./visitas-inm";
-import { NOVEDAD_CONTROL_OK } from "./visible-publico";
+import { NOVEDAD_CONTROL_OK, SUBS_A_LA_VISTA } from "./visible-publico";
 import { ESTADO_SOL } from "./solicitante";
 
 /* Mi cuenta (diseño «To'Latino Mi cuenta»: homeV, ordersV, citasV): lo de la persona, del servidor. Fechas al navegador en
@@ -185,20 +185,20 @@ export type Resumen = Awaited<ReturnType<typeof resumen>>;
 export type { Bi };
 
 /* ── Guardados (USR-FAVORITOS, diseño favV): negocios que guardas o sigues, platos (9t: lib/platos-guardados.ts), vacantes y novedades guardadas ── */
-export async function misGuardados(userId: string) {
+export async function misGuardados(userId: string, lang: "es" | "en" = "es") {
   const [N, V, P, I, C] = await Promise.all([
     db().query<{ id: string; name: string; foto: string | null; subs: string | null; rating: number | null; reviews: number; verified: boolean; open: boolean | null; saved: boolean; sigue: boolean }>(
       `with ids as (select target_id as id, created_at from favorites where user_id = $1 and kind = 'business'
                     union select target_id, created_at from follows where follower_user_id = $1 and target_kind = 'business' and ended_at is null)
        select b.id, b.name, ${FOTO} as foto,
-              (select string_agg(sc.name->>'es', ' · ') from (select * from subcategorias_vivas where id = any(b.subcategory_ids) limit 1) sc) as subs,
+              (select string_agg(coalesce(nullif(sc.name->>$2, ''), sc.name->>'es'), ' · ') from (select * from subcategorias_vivas where id = any(${SUBS_A_LA_VISTA("b")}) limit 1) sc) as subs,
               s.rating_avg::float as rating, coalesce(s.review_count, 0) as reviews, coalesce(s.verified, false) as verified,
               negocio_abierto(b.id, now() at time zone c.timezone) as open,
               exists (select 1 from favorites f where f.user_id = $1 and f.kind = 'business' and f.target_id = b.id) as saved,
               exists (select 1 from follows f where f.follower_user_id = $1 and f.target_kind = 'business' and f.target_id = b.id and f.ended_at is null) as sigue
          from (select id, max(created_at) as at from ids group by id) x join businesses b on b.id = x.id and b.status = 'active'
          join cities c on c.id = b.city_id left join business_stats_cache s on s.business_id = b.id
-        order by x.at desc limit 100`, [userId]),
+        order by x.at desc limit 100`, [userId, lang]),
     db().query<{ id: string; biz: string; bname: string; title: Bi; kind: string; payFrom: number; payTo: number | null; tips: boolean; foto: string | null }>(
       `select j.id::text, j.business_id as biz, b.name as bname, j.title, j.kind, j.pay_from_cents as "payFrom", j.pay_to_cents as "payTo", j.tips, ${FOTO} as foto
          from job_saves s join job_postings j on j.id = s.job_id join businesses b on b.id = j.business_id
