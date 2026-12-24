@@ -161,6 +161,8 @@ export async function borrarSesion(s: string) {
   await ALM.quitar("paquetes", s).catch(() => undefined);
   for (const f of await ALM.porIndice<FilaCola>("cola", s).catch(() => [] as FilaCola[])) await ALM.quitar("cola", f.id).catch(() => undefined);
 }
+/* La puerta es de otra cuenta que usó este teléfono: fuera su lista (nadie más la ve ni escanea con ella); sus escaneos sin subir quedan cifrados para cuando vuelva. */
+export async function soloCola(s: string) { await ALM.quitar("paquetes", s); }
 /* Todo lo de la puerta, fuera (al salir de la cuenta decide olvidarTodo: lib/nativo/almacen.ts). */
 export async function borrarTodo() { await ALM.borrarTodo(); }
 

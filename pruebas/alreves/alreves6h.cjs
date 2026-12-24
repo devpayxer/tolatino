@@ -49,11 +49,14 @@ const casos = [
   ['sinConexionSinDatosAjenos', BS, 'estadoFg: string; titulo: string;', 'estadoFg: string; precio: number; titulo: string;'],
   ['sinConexionSinDatosAjenos', BS, '    if (!v) { await ALM.vaciar("b"); return; }\n', ''], // 9b-3 · desde 8a vacía con lib/nativo/almacen
   ['sinConexionSinDatosAjenos', CU, '  jar.delete({ name: COOKIE_BOLETOS, path: "/cuenta/boletos" });\n', ''],
-  ['sinConexionSinDatosAjenos', SA, 'await olvidarSinConexion(); await fetch("/api/cuenta/salir"', 'await fetch("/api/cuenta/salir"'],
+  ['sinConexionSinDatosAjenos', SA, '    await olvidarSinConexion();\n', ''],
+  ['sinConexionSinDatosAjenos', SA, 'try { await fetch("/api/cuenta/salir"', 'try { await olvidarSinConexion(); await fetch("/api/cuenta/salir"'],
+  ['sinConexionSinDatosAjenos', UL, '{ await L.soloCola(s); return "ajena"; }', 'return "ajena";'],
+  ['sinConexionSinDatosAjenos', 'apps/web/app/(puerta)/puerta/sin-conexion/local.ts', 'await ALM.quitar("paquetes", s); }', 'void s; }'],
   ['sinConexionSinDatosAjenos', SA, 'const q = seguro ? null : await loQueQueda();', 'const q = null as { escaneos: number; pasos: number } | null;'],
   ['sinConexionSinDatosAjenos', SA, 'for (const s of S) if ((await soltarSesion(s)) === "ajena") ajenas.add(s);', 'void soltarSesion;'],
   ['sinConexionSinDatosAjenos', AJ, '  const salir = useSalir(es, ui);', '  const salir = async () => { await fetch("/api/cuenta/salir", { method: "POST" }); };'],
-  ['sinConexionSinDatosAjenos', UL, 'if (!r.j.ok) { if (r.j.ajena) return "ajena"; if (r.j.cerrada) break; return false; }', 'if (!r.j.ok) break;'],
+  ['sinConexionSinDatosAjenos', UL, 'if (!r.j.ok) { if (r.j.ajena) { await L.soloCola(s); return "ajena"; } if (r.j.cerrada) break; return false; }', 'if (!r.j.ok) break;'],
   ['sinConexionSinDatosAjenos', 'apps/web/lib/nativo/almacen.ts', 'else { await P.vaciar("paquetes"); await P.vaciar("meta");', 'else { await P.vaciar("meta");'],
   ['sinConexionSinDatosAjenos', 'apps/web/app/repartidor/sin-conexion/local.ts', '!dueno || !x.de || x.de === dueno', 'true'],
   // escaneoIdempotente (ampliado)

@@ -195,7 +195,9 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
         const r = await repPaso(x.numero, x.paso as PasoRep, x.efectivo); if (!r.ok && r.sinSesion) { resto.push(x); setErr(es ? r.msg.es : r.msg.en); continue; } if (r.ok && r.ruta) iniciar(r.ruta);
       } catch { resto.push(x); }
     }
-    await guardarCola(resto); setCola(resto);
+    // Lo que se marcó mientras se enviaba esto no se pisa: sigue en la cola.
+    const k = (x: Cola[number]) => `${x.numero}:${x.paso}:${x.at}`, ya = new Set(c.map(k)), queda = [...resto, ...(await leerCola()).filter((x) => !ya.has(k(x)))];
+    await guardarCola(queda); setCola(queda);
     if (resto.length < c.length) refrescar(router);
   }, [router, iniciar, es]);
   // 8a · En la app: lo pendiente y las entregas del turno quedan en el teléfono para abrir sin señal (/repartidor/sin-conexion).

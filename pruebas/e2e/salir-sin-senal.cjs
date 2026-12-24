@@ -41,7 +41,7 @@ const CASOS = [['ajustes', '/cuenta/ajustes', 390, 'last'], ['ajustes', '/cuenta
       const poner = (d, t, f) => new Promise((ok, mal) => { const r = d.transaction(t, 'readwrite').objectStore(t).put(f); r.onsuccess = () => ok(); r.onerror = () => mal(r.error); });
       const k = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
       const d = await abrir('tl-puerta', 1, [['llaves', 's'], ['paquetes', 's'], ['cola', 'id', 's'], ['meta', 'k']]);
-      await poner(d, 'llaves', { s: '987654321', k });
+      await poner(d, 'llaves', { s: '987654321', k }); await poner(d, 'paquetes', { s: '987654321', vence: new Date(Date.now() + 864e5).toISOString(), emitido: new Date().toISOString(), n: 0, datos: null });
       for (const id of ['a1', 'a2']) { const iv = crypto.getRandomValues(new Uint8Array(12)); await poner(d, 'cola', { id, s: '987654321', at: Date.now(), datos: { iv, c: await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(JSON.stringify({ id, at: Date.now(), tipo: 'contar', dir: 'in', n: 1, entro: true, res: 'count' }))) } }); }
       d.close();
       if (pasos) { const r = await abrir('tl-repartidor', 1, [['cola', 'id'], ['turno', 'k']]); await poner(r, 'cola', { id: 'x', numero: 'TL-1', paso: 'entregado', at: Date.now() }); r.close(); }
@@ -63,6 +63,10 @@ const CASOS = [['ajustes', '/cuenta/ajustes', 390, 'last'], ['ajustes', '/cuenta
       await p.getByRole('button', { name: 'Cancelar' }).click();
       ok(await sesion() && await enCola(p) === 2, `${q}: «Cancelar» deja todo como estaba`);
       await p.unroute(ESC);
+      // Con wifi pero sin internet, o el servidor caído: aunque lo confirme, no sale y no se borra nada.
+      await p.route(ESC, (r) => r.abort()); await p.route(API, (r) => r.abort()); await cerrar(); await p.getByRole('button', { name: 'Cerrar sesión de todos modos' }).click();
+      ok(await ve(p.getByText(NO)) && await sesion() && await enCola(p) === 2 && await filas(p, 'tl-puerta', 'paquetes') === 1, `${q}: si el servidor no contesta, no sale y no borra nada`);
+      await p.unroute(API); await p.unroute(ESC);
       if (w === 390) {
         await p.route(ESC, (r) => { cuerpo = r.request().postDataJSON(); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, hechos: cuerpo.escaneos.map((x) => ({ id: x.id, estado: 'ok', resolucion: 'accepted' })) }) }); });
         await cerrar();
@@ -75,8 +79,9 @@ const CASOS = [['ajustes', '/cuenta/ajustes', 390, 'last'], ['ajustes', '/cuenta
         // Otra persona entra en ese teléfono: la puerta no es suya, así que ni los sube ni los borra, y al salir no le preguntan por ellos.
         await p.unroute(ESC); await entrarComo(p, telLibre(), { nombre: 'Otra', apellido: 'Persona' });
         await p.goto(B + '/cuenta/ajustes', { waitUntil: 'networkidle' });
+        await sembrar(p, false); // la lista de la otra persona sigue ahí (su sesión venció, no salió)
         await cerrar(); // contesta el servidor de verdad: «Esa puerta no es tuya»
-        ok(await p.waitForURL('**/entrar**', { timeout: 10000 }).then(() => true, () => false) && await enCola(p) === 2, `${q}: otra cuenta en el mismo teléfono sale sin tocarlos`);
+        ok(await p.waitForURL('**/entrar**', { timeout: 10000 }).then(() => true, () => false) && await enCola(p) === 2 && await filas(p, 'tl-puerta', 'paquetes') === 0, `${q}: otra cuenta en el mismo teléfono sale sin tocarlos, y la lista ajena se borra`);
       }
       await c.close();
     }
