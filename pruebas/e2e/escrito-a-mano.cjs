@@ -127,7 +127,9 @@ async function reglas() {
     // Otro igual, esta vez con su licencia: al verificarla en Colas › Licencias (la que declaró al publicar) sale solo.
     await nombra(otro, 'Marcado de linderos para cerca'); ok(await espera(() => sql(`select status from items where id = ${otro}`) === 'hidden'), 'otro que la pide, oculto');
     const L = sql(`select max(id) from licenses where business_id = '${id}'`); sql(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('lic', 'license', '${L}', '${id}', 'hzl') on conflict do nothing`);
-    await ad.goto(`${B}/admin/colas?cola=lic&caso=${sql(`select id from queue_items where queue = 'lic' and subject_id = '${L}' and status = 'open'`)}`); await clic(ad.getByRole('button', { name: 'Verificada', exact: true }));
+    await ad.goto(`${B}/admin/colas?cola=lic&caso=${sql(`select id from queue_items where queue = 'lic' and subject_id = '${L}' and status = 'open'`)}`); 
+    // 1235 · Sin fecha no hay «Verificada» a secas: se verifica con la del documento.
+    await clic(ad.getByRole('button', { name: 'Verificada con vencimiento' })); await ad.getByPlaceholder('MM/DD/AAAA').pressSequentially(sql(`select to_char(now() + interval '300 days', 'MMDDYYYY')`)); await clic(ad.getByRole('button', { name: 'Verificar', exact: true }).last());
     ok(await espera(() => sql(`select status from licenses where id = ${L}`) === 'valid'), 'el equipo verifica la licencia');
     ok(sql(`select status from items where id = ${otro}`) === 'live' && sql(`select count(*) from queue_items where queue = 'mano' and subject_id = '${otro}' and status = 'open'`) === '0', 'y lo que la esperaba sale solo, con su caso cerrado');
     ok(sql(`select status from items where id = ${it}`) === 'hidden', 'lo que decidió una persona sigue como lo dejó');
