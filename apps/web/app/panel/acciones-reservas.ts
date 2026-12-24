@@ -6,7 +6,7 @@ import { db, tx } from "@/lib/db";
 import { usd } from "@/lib/dinero-comun";
 import { montoDe } from "@/lib/monto";
 import { accesoPanel, puedeParte, type Acceso } from "@/lib/panel";
-import { MOTIVOS_CX_MESA, rsvCambio, rsvPaso, rsvProponer, type MotivoCxMesa, type PasoMesa } from "@/lib/reservas";
+import { MOTIVOS_CX_MESA, proponerMesa, rsvCambio, rsvPaso, type MotivoCxMesa, type PasoMesa } from "@/lib/reservas";
 import type { Res } from "./acciones";
 import { mirando, type ResHorario } from "./mirando";
 
@@ -38,14 +38,13 @@ export async function mesaCambio(id: string, numero: string, que: "aceptar" | "r
   await avisarMesa(String(numero), que === "aceptar" ? "rsv_chg_ok" : "rsv_chg_no");
   return { ok: true };
 }
-/* C-11a · Otra hora para una mesa ya confirmada: la mesa sigue en pie hasta que el cliente contesta. */
-export async function mesaProponer(id: string, numero: string, h: number): Promise<Res> {
+/* C-11a · Otro día u otra hora: en una mesa ya confirmada, que sigue en pie hasta que el cliente contesta, o en una solicitud. proponerMesa guarda y avisa al cliente. */
+export async function mesaProponer(id: string, numero: string, f: { ymd: string; m: number }): Promise<Res> {
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
-  const r = await rsvProponer(a.negocio.id, String(numero ?? ""), Number(h), a.yo.id, (c) => auditar(c, a, "reserva.proponer", { reservacion: numero }, { reservacion: numero, minutos: Number(h) }));
-  if (!r.ok) return { ok: false, mensaje: r.msg };
-  await avisarMesa(String(numero), "rsv_prop");
-  return { ok: true };
+  const ymd = String(f?.ymd ?? ""), m = Number(f?.m ?? NaN);
+  const r = await proponerMesa(a.negocio.id, String(numero ?? ""), { ymd, m }, a.yo.id, (c) => auditar(c, a, "reserva.proponer", { reservacion: numero }, { reservacion: numero, dia: ymd, minutos: m }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }
 export async function mesaPaso(id: string, numero: string, paso: PasoMesa, motivo?: string): Promise<Res> {
   const a = await entrar(id, "ord");

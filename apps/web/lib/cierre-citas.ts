@@ -11,7 +11,7 @@ import { candados, frenoPersona, fueraDeHorario, type Fuera } from "./fuera-de-h
 import { Fallos } from "./barrido-uno";
 import { LIMITE_SQL } from "./plazo-negocio";
 import { limiteAviso, type Limite } from "./plazo-txt";
-import { MOTIVOS_CX_MESA, primeraMesa, proponerMesa, retirarMesa, rsvCambio, rsvPaso } from "./reservas";
+import { MOTIVOS_CX_MESA, primeraMesa, proponerMesa, retirarMesa, rsvCambio, rsvPaso, type MesaDada } from "./reservas";
 import { cancelarVisita, horasVisNegocio, proponerVisita, responderVisita, retirarVisita } from "./visitas-inm";
 
 /* 24 dic (CIT-3; docs/diseno/plan/cierre-con-citas.md) · Qué hace el negocio con lo que le quedó dentro de un cierre. Aquí no se cancela, se devuelve ni se confirma nada: cada salida es la
@@ -206,12 +206,12 @@ async function proponer(negocio: string, x: Fuera, hora: Destino, yo: string, au
 }
 const SIN_HORA = no("Elige día y hora.", "Choose day and time.");
 
-/* «Proponer otra hora a todas» · Vista previa: la primera hora libre de cada una, de la suya en adelante, sin repetir hora entre ellas. No guarda ni manda nada. */
+/* «Proponer otra hora a todas» · Vista previa: la primera hora libre de cada una, de la suya en adelante, sin repetir hora entre ellas (las mesas, sin pasarse de las que hay). No guarda ni manda nada. */
 export type Propuesta = { numero: string; clave: string; quien: string; antes: { dia: Bi; hora: string }; hora: Destino | null; dia: Bi | null; l: string | null; con: string | null; no: Bi | null };
 const PROPONER_MAX = 60;
 export async function proponerTodas(negocio: string, claves: string[], pagar: boolean): Promise<Propuesta[]> {
   const K = new Set(claves), L = (await porResolver(negocio)).filter((x) => K.has(x.clave) && salidasDe(x, pagar).includes("mover")).slice(0, PROPONER_MAX);
-  const C = new Map((await primerasHoras(negocio, L.filter((x) => x.motor === "cita").map((x) => x.numero))).map((p) => [p.numero, p])), mesas = new Set<string>(), visitas = new Set<string>(), out: Propuesta[] = [];
+  const C = new Map((await primerasHoras(negocio, L.filter((x) => x.motor === "cita").map((x) => x.numero))).map((p) => [p.numero, p])), mesas: MesaDada[] = [], visitas = new Set<string>(), out: Propuesta[] = [];
   for (const x of L) {
     const base = { numero: x.numero, clave: x.clave, quien: x.quien, antes: { dia: diaFuera(x.ymd), hora: horaL(x.m) }, con: null as string | null };
     const nada = (z: Bi): Propuesta => ({ ...base, hora: null, dia: null, l: null, no: z });
@@ -223,7 +223,7 @@ export async function proponerTodas(negocio: string, claves: string[], pagar: bo
     }
     const p = x.motor === "cita" ? C.get(x.numero) : await primeraMesa(negocio, x.numero, mesas);
     if (!p || "no" in p) { out.push(nada(p?.no ?? YA.msg)); continue; }
-    if (x.motor === "mesa") mesas.add(`${p.ymd}:${p.m}`);
+    if ("dada" in p) mesas.push(p.dada);
     out.push({ ...base, con: (p as { con?: { nombre: string } | null }).con?.nombre ?? null, hora: { ymd: p.ymd, m: p.m }, dia: diaFuera(p.ymd), l: horaL(p.m), no: null });
   }
   return out;
