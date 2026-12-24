@@ -7,7 +7,7 @@ import type { PoolClient } from "pg";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
-import { catalogoSeguros, herramientaSP, recalcularFiltrosSP } from "@/lib/salud-pro";
+import { catalogoSeguros, feeSalud, herramientaSP, recalcularFiltrosSP } from "@/lib/salud-pro";
 import { LANGS_SALUD, type HerrSalud } from "@/lib/salud-pro-comun";
 import type { Res } from "./acciones";
 import { usd } from "@/lib/dinero-comun";
@@ -67,15 +67,11 @@ export async function saludGuardar(negocio: string, p: SaludIn): Promise<Res> {
          sliding = excluded.sliding, no_id = excluded.no_id, interp = excluded.interp, updated_by = excluded.updated_by, updated_at = now()`,
       [a.negocio.id, h.ins, h.sin, h.cash, h.langs, h.tele, h.nuevos, h.wait, espera, h.escala, h.sinid, h.interp, a.yo.id, h.st]); // un seguro que el equipo ocultó no se pierde al guardar: vuelve si se muestra otra vez
     // La página y la tarjeta de Buscar leen lo mismo: seguros, precio sin seguro y espera (derivados, no se editan aparte).
-    const pubs = ["medicaid", "medicare", "chip"].filter((k) => h.ins.includes(k)), NM: Record<string, string> = { medicaid: "Medicaid", medicare: "Medicare", chip: "CHIP" };
-    const lst = (L: string[], y: string) => (L.length > 1 ? `${L.slice(0, -1).join(", ")}${y}${L[L.length - 1]}` : L[0] ?? "");
-    const fee = { es: `${pubs.length ? lst(pubs.map((k) => NM[k]!), " y ") : h.ins.length ? "Seguros privados" : "Sin seguro"}${h.sin && h.cash ? ` · sin seguro ${usd(h.cash)}` : ""}`,
-      en: `${pubs.length ? lst(pubs.map((k) => NM[k]!), " & ") : h.ins.length ? "Private insurance" : "Uninsured"}${h.sin && h.cash ? ` · uninsured ${usd(h.cash)}` : ""}` };
     const tocaFee = p?.ins !== undefined || p?.sin !== undefined || p?.cash !== undefined;
     await c.query(
       `update businesses set category_attrs = jsonb_set(jsonb_set(jsonb_set(category_attrs, '{ins}', to_jsonb($2::text[])), '{cash}', coalesce(to_jsonb($3::int), 'null'::jsonb)), '{wait}', to_jsonb($4::int))
          || case when $5 then jsonb_build_object('tarjeta', coalesce(category_attrs->'tarjeta', '{}'::jsonb) || jsonb_build_object('fee', $6::jsonb)) else '{}'::jsonb end,
-         updated_at = now() where id = $1`, [a.negocio.id, h.ins, h.cash == null ? null : h.cash / 100, h.wait, tocaFee, JSON.stringify(fee)]);
+         updated_at = now() where id = $1`, [a.negocio.id, h.ins, h.cash == null ? null : h.cash / 100, h.wait, tocaFee, JSON.stringify(feeSalud(h))]);
     await auditar(c, a, "herramienta.salud", after);
     return null;
   });

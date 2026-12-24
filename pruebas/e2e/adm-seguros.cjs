@@ -28,7 +28,7 @@ const ADM = '5705550199', LECTURA = '5705550693', MOT = 'Prueba DO-2 [adm-seguro
   if (sql(`select count(*) from insurers where state = 'NJ'`) !== '0') throw new Error('la base ya trae seguros de New Jersey: esta prueba los crea y los quita');
   const antes = sql(`select array_to_string(insurers, ',') from health_settings where business_id = '${NEG}'`), planes0 = sql(`select plans::text from insurers where state = 'PA' and key = 'medicaid'`);
   const n0 = Number(sql(`select count(*) from audit_entries where reason = '${MOT}'`)), aud = () => Number(sql(`select count(*) from audit_entries where reason = '${MOT}'`)) - n0;
-  const b = await chromium.launch(), err = [];
+  const b = await chromium.launch(), err = []; let vuelve = () => {};
   const nueva = async (w, h) => { const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: w < 500 }); const p = await c.newPage(); p.on('pageerror', (e) => err.push(e.message)); return p; };
   try {
     const p = await nueva(1360, 900); await entrar(p, ADM);
@@ -60,6 +60,11 @@ const ADM = '5705550199', LECTURA = '5705550693', MOT = 'Prueba DO-2 [adm-seguro
     r = await accion(p, A.seguroVisible, ['PA', KEY, false, MOT]); ok(r?.ok === false && aud() === 2, 'ocultarlo dos veces no escribe otra vez');
     r = await accion(p, A.seguroVisible, ['PA', KEY, true, MOT]); ok(r?.ok === true && (await ficha()).includes(CIA), 'mostrarlo lo devuelve a su ficha');
 
+    const fee = () => sql(`select category_attrs->'tarjeta'->'fee'->>'es' from businesses where id = '${NEG}'`), fee0 = sql(`select (category_attrs->'tarjeta')::text || '~' || coalesce((category_attrs->'ins')::text, 'null') from businesses where id = '${NEG}'`); vuelve = () => { const [tj, ins] = fee0.split('~'); sql(`update businesses set category_attrs = category_attrs || jsonb_build_object('tarjeta', '${tj.replace(/'/g, "''")}'::jsonb, 'ins', '${ins}'::jsonb) where id = '${NEG}'`); };
+    sql(`update health_settings set insurers = array['${KEY}'] where business_id = '${NEG}'`); // solo este consultorio la tiene: no se toca la tarjeta de ningún otro
+    r = await accion(p, A.seguroVisible, ['PA', KEY, false, MOT]); const sinC = fee(); r = await accion(p, A.seguroVisible, ['PA', KEY, true, MOT]);
+    ok(/^Sin seguro/.test(sinC) && /^Seguros privados/.test(fee()), `la tarjeta de Buscar también lo quita y lo devuelve («${sinC}» → «${fee()}»)`);
+
     console.log('4 · Un estado nuevo y los planes');
     r = await accion(p, A.segurosPublicos, ['NJ', MOT]);
     ok(r?.ok === true && sql(`select string_agg(key, ',' order by key) from insurers where state = 'NJ'`) === 'chip,medicaid,medicare' && sql(`select plans::text from insurers where state = 'NJ' and key = 'medicaid'`) === '[]', 'New Jersey abre con los tres públicos y sin planes copiados de otro estado');
@@ -86,6 +91,7 @@ const ADM = '5705550199', LECTURA = '5705550693', MOT = 'Prueba DO-2 [adm-seguro
     ok(!err.length, `sin errores en el navegador${err.length ? ': ' + err[0] : ''}`);
     console.log('OK adm-seguros');
   } finally {
+    vuelve();
     sql(`update health_settings set insurers = string_to_array('${antes}', ',') where business_id = '${NEG}'`);
     sql(`delete from insurers where state = 'NJ' or name->>'es' = '${CIA}'`); // solo las filas que puso esta prueba (New Jersey estaba vacío al empezar)
     sql(`update insurers set plans = '${planes0.replace(/'/g, "''")}'::jsonb where state = 'PA' and key = 'medicaid'`);

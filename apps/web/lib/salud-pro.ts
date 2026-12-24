@@ -1,3 +1,4 @@
+import { usd } from "./dinero-comun";
 import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
@@ -64,6 +65,20 @@ export async function herramientaSP(negocio: string, rubro: "salud" | "pro", c?:
 const DER_S = ["walk", "cita", "online", "seguro", "medicaid", "medicare", "chip", "sinseguro", "escala", "sinid", "esp", "tele", "interp", "medesp"];
 // «lic» la pone y la quita la base al verificar o retirar una licencia (licencias_refrescar): aquí no se toca.
 const DER_P = ["walk", "cita", "online", "gratis", "fijo", "hora", "plan", "remoto", "urgente"];
+/* La línea de la tarjeta de Buscar: seguros y precio sin seguro, derivados de la herramienta (nadie la edita aparte). La escriben el panel al guardar y el equipo al ocultar o mostrar un seguro. */
+export function feeSalud(h: { ins: string[]; sin: boolean; cash: number | null }) {
+  const pubs = ["medicaid", "medicare", "chip"].filter((k) => h.ins.includes(k)), NM: Record<string, string> = { medicaid: "Medicaid", medicare: "Medicare", chip: "CHIP" };
+  const lst = (L: string[], y: string) => (L.length > 1 ? `${L.slice(0, -1).join(", ")}${y}${L[L.length - 1]}` : L[0] ?? "");
+  return { es: `${pubs.length ? lst(pubs.map((k) => NM[k]!), " y ") : h.ins.length ? "Seguros privados" : "Sin seguro"}${h.sin && h.cash ? ` · sin seguro ${usd(h.cash)}` : ""}`,
+    en: `${pubs.length ? lst(pubs.map((k) => NM[k]!), " & ") : h.ins.length ? "Private insurance" : "Uninsured"}${h.sin && h.cash ? ` · uninsured ${usd(h.cash)}` : ""}` };
+}
+export async function refrescarTarjetaSalud(c: PoolClient, negocio: string) {
+  const h = await herramientaSP(negocio, "salud", c);
+  if (h?.rubro !== "salud") return;
+  await c.query(`update businesses set category_attrs = jsonb_set(category_attrs, '{ins}', to_jsonb($2::text[]))
+    || jsonb_build_object('tarjeta', coalesce(category_attrs->'tarjeta', '{}'::jsonb) || jsonb_build_object('fee', $3::jsonb)), updated_at = now() where id = $1`, [negocio, h.ins, JSON.stringify(feeSalud(h))]);
+}
+
 export async function recalcularFiltrosSP(c: PoolClient, negocio: string) {
   const b = (await c.query<{ cat: string; fv: string[]; mods: string[] }>(`select category_id as cat, filter_values as fv, modules_on as mods from businesses where id = $1`, [negocio])).rows[0];
   if (!b || (b.cat !== "NEG-SALUD" && b.cat !== "NEG-PRO")) return;

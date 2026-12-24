@@ -49,7 +49,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, edadMin, es, yo }: {
   const clave = useRef(uuid());
   useEffect(() => { let vivo = true; setCargando(true); void horasDeConsulta(sa.negocio.id, s.id, con, i).then((x) => { if (!vivo) return; setHoras(x); setCargando(false); if (x && i === 0 && !x.sl.some((h) => h.free) && x.sig) setI(x.sig.i); }); return () => { vivo = false; }; }, [sa.negocio.id, s.id, con, i]);
 
-  const segRef: SeguroRef | null = segSel === "none" ? { kind: "none", insurer: null, plan: null } : (() => { const x = sa.segs.find((z) => z.id === segSel); return x ? { kind: x.kind, insurer: x.insurer, plan: x.plan, st: x.st } : null; })();
+  const segRef: SeguroRef | null = segSel === "none" ? { kind: "none", insurer: null, plan: null } : (() => { const x = sa.segs.find((z) => z.id === segSel); return x ? { kind: x.kind, insurer: x.insurer, plan: x.plan, st: x.st, nombre: x.nombre } : null; })();
   const cp = compat(conSeg ? sa.clinica : { ...sa.clinica, sin: true }, segRef, sa.cat, es, sinCostoCon(s, sa.clinica, segRef)), P = precioSalud(s, sa.clinica, segRef, es);
   // DO-1 · Si no aceptan ese seguro, hay que decirlo aquí: pagar el precio sin seguro (pagoSin), otro seguro u otro consultorio. El servidor pide lo mismo.
   const pideSin = !!cp && !cp.ok && !cp.sinSeguro && cp.puede && !s.gratis, sinP = sinSeguroDe(s), segOk = !!cp && cp.puede && (!pideSin || pagoSin);
@@ -61,7 +61,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, edadMin, es, yo }: {
   const slots = (H?.sl ?? []).map((h) => ({ t: horaL(h.m), taken: !h.free, m: h.m }));
   const hayLibres = slots.some((x) => !x.taken);
   const cuandoL = hSel != null ? `${cap(diaL)} · ${horaL(hSel)}` : E2("Elige día y hora", "Choose day and time");
-  const ok0 = segOk && !!para, ok1 = hSel != null, listo = ok0 && ok1;
+  const ok0 = segOk && !!para && edadOk, ok1 = hSel != null, listo = ok0 && ok1;
   const okPaso = paso === 0 ? ok0 : paso === 1 ? ok1 : listo;
   const falta = !segRef ? E2("Agrega tu seguro o elige «No tengo seguro»", "Add your insurance or choose “No insurance”") : cp && !cp.puede ? E2("Elige un seguro que acepten u otro lugar", "Choose an insurance they take or another place") : !segOk ? E2("Elige cómo quieres seguir", "Choose how to continue") : !para ? E2("Elige para quién es", "Choose who it is for") : !edadOk ? E2(`Es solo para mayores de ${edadMin}`, `Only for people ${edadMin} or older`) : hSel == null ? E2("Elige día y hora", "Choose day and time") : "";
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);

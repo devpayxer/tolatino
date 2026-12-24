@@ -9,7 +9,7 @@ import { tx } from "@/lib/db";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { ESTADOS, estadoNombre } from "@/lib/estados";
 import { idioma } from "@/lib/idioma";
-import { recalcularFiltrosSP } from "@/lib/salud-pro";
+import { recalcularFiltrosSP, refrescarTarjetaSalud } from "@/lib/salud-pro";
 import type { ResAdm } from "./acciones-colas";
 
 type EF = (es: string, en: string) => string;
@@ -35,7 +35,7 @@ async function hacer(st: unknown, motivo: unknown, fn: (c: PoolClient, s: Staff,
 // Los filtros «medicaid», «seguro»… de los consultorios de ese estado que lo tenían marcado.
 async function refrescarConsultorios(c: PoolClient, st: string, key: string): Promise<number> {
   const negs = (await c.query<{ id: string }>(`select h.business_id as id from health_settings h join businesses b on b.id = h.business_id join cities ci on ci.id = b.city_id where $1 = any(h.insurers) and ci.state = $2`, [key, st])).rows;
-  for (const b of negs) await recalcularFiltrosSP(c, b.id);
+  for (const b of negs) { await recalcularFiltrosSP(c, b.id); await refrescarTarjetaSalud(c, b.id); }
   return negs.length;
 }
 

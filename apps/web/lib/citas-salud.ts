@@ -112,7 +112,7 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     // Tu seguro: uno guardado en tu cuenta o «No tengo seguro». El servidor decide si lo aceptan.
     let seg: (SeguroRef & { last4: string | null }) | null = null;
     if (!conSeguro || f.seg === "none") seg = { kind: "none", insurer: null, plan: null, last4: null };
-    else if (UUID.test(String(f.seg))) seg = (await c.query<SeguroRef & { last4: string | null }>(`select kind, insurer, plan, state as st, member_last4 as last4 from user_insurances where id = $1::uuid and user_id = $2 and removed_at is null`, [f.seg, userId])).rows[0] ?? null;
+    else if (UUID.test(String(f.seg))) seg = (await c.query<SeguroRef & { last4: string | null }>(`select kind, insurer, plan, state as st, member_last4 as last4, (select i.name from insurers i where i.key = u.insurer and (i.state = u.state or u.state is null) order by i.state limit 1) as nombre from user_insurances u where id = $1::uuid and user_id = $2 and removed_at is null`, [f.seg, userId])).rows[0] ?? null;
     if (!seg) { await c.query("rollback"); return no("Agrega tu seguro o elige «No tengo seguro».", "Add your insurance or choose “No insurance”."); }
     const cat = (await c.query<CatSeguro>(`select key, kind, name, plans from insurers where state = $1`, [H.st])).rows;
     const cl: Clinica = { st: H.st, ins: H.ins, sin: H.sin, cash: H.cash, escala: H.escala };

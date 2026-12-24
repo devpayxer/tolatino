@@ -7,7 +7,7 @@ import { usd } from "./dinero-comun";
    - Si no aceptan el seguro se dice antes de pedir la cita; si además no atienden sin seguro, no se puede pedir (`puede`). El servidor lo repite al enviar.
    Guardián saludPrecioDeclarado. To'Latino no da consejo médico. */
 export type Bi = { es: string; en: string };
-export type SeguroRef = { kind: "medicaid" | "medicare" | "chip" | "priv" | "none"; insurer: string | null; plan: string | null; st?: string | null };
+export type SeguroRef = { kind: "medicaid" | "medicare" | "chip" | "priv" | "none"; insurer: string | null; plan: string | null; st?: string | null; nombre?: Bi | null }; // nombre: el de su propio estado, para cuando este consultorio no tiene ese seguro en su lista
 export type CatSeguro = { key: string; kind: "pub" | "priv"; name: Bi; plans: { key: string; name: Bi; hidden?: boolean }[] };
 export type Clinica = { st?: string | null; ins: string[]; sin: boolean; cash: number | null; escala: boolean };
 export type SvcSalud = { k: string; cents: number; esc: boolean; gratis?: boolean; ses?: number | null; seg?: string[]; mascota?: boolean };
@@ -17,7 +17,7 @@ const deOtroEstado = (st: string | null | undefined, x: SeguroRef) => (x.kind ==
 
 export function nombreSeguro(x: SeguroRef, cat: CatSeguro[], es: boolean, st?: string | null): string {
   if (x.kind === "none") return es ? "Sin seguro" : "No insurance";
-  const c = cat.find((z) => z.key === x.insurer), n = c ? (es ? c.name.es : c.name.en) : x.insurer ?? "";
+  const c = cat.find((z) => z.key === x.insurer), n = c ? (es ? c.name.es : c.name.en) : (x.nombre ? (es ? x.nombre.es : x.nombre.en) : x.insurer) ?? "";
   if (x.kind === "priv") return n;
   if (deOtroEstado(st, x)) return `${n.replace(/ \(.*\)$/, "")} (${x.st})`; // sus planes no están en este catálogo
   const p = c?.plans.find((z) => z.key === x.plan);

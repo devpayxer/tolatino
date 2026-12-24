@@ -101,7 +101,7 @@ const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
     r = await pedir(BOT, { seg: 'none', para: 'hijo', mayor: true }); ok(r?.ok === false && /mayores de 18/.test(r.msg.es), 'no se pide para un hijo, aunque la pantalla diga que sí tiene la edad');
     r = await pedir(BOT, { seg: 'none', para: 'yo' }); ok(r?.ok === false && /18 años o más/.test(r.msg.es), 'sin confirmar la edad no entra');
     r = await pedir(BOT, { seg: 'none', para: 'yo', mayor: true }); ok(r?.ok === true && !/mayor/.test(JSON.stringify(cita(r.numero).d)), 'confirmada, entra; la edad no se guarda'); limpiar();
-    await c.goto(`${B}/n/${S}/consulta?s=${BOT}`); await c.getByText('Para mí', { exact: true }).first().click(); await c.getByRole('checkbox', { name: /Tengo 18 años o más/ }).waitFor({ timeout: 20000 }); await c.screenshot({ path: OUT + 'do2-edad-m.png', fullPage: true });
+    await c.goto(`${B}/n/${S}/consulta?s=${BOT}`); await c.getByText('Para mí', { exact: true }).first().click(); await c.getByRole('checkbox', { name: /Tengo 18 años o más/ }).waitFor({ timeout: 20000 }); ok(await c.getByRole('button', { name: 'Continuar', exact: true }).first().isDisabled(), 'sin confirmar la edad no deja continuar'); await c.screenshot({ path: OUT + 'do2-edad-m.png', fullPage: true });
     await c.getByText('Para mi hijo o hija', { exact: true }).first().click(); ok(/solo para mayores de 18/.test(await texto(c)), 'la pantalla lo dice antes de enviar');
     sql(`update categories set catalog_on = ${prendida === 't'} where id = 'NEG-SALUD'`); ENC = null;
 
