@@ -61,4 +61,5 @@ Al juntar con Confianza (`claude/carril-confianza`): **Seguridad · S-58** en `l
 ## Al cerrar la sesión (24 dic)
 - Transporte sigue guardada: TR-3 a TR-11 sin empezar. La rama no está unida al 5b; al unirla chocan 33 archivos (dinero y citas incluidos): se hace con sus pruebas, no a la ligera.
 - La migración 0881 la usa el parche de Autos (`docs/diseno/plan/entregas/autos-1.patch`). La siguiente libre de este carril es la 0882.
+- Seguridad · S-117 y S-122: parches en `docs/diseno/plan/entregas/`. `s-117.patch` va sobre `claude/integracion`; `s-122-y-s-117-sobre-confianza.patch`, sobre `claude/carril-confianza` (S-122 solo existe ahí). Sin migraciones. Al juntar las dos ramas, vale la versión de Confianza.
 - El Paquete 6 trae la 0617 (Seguridad · S-98), que toca la devolución de un tramo: leer `4a5f0c752` antes de seguir con el dinero de los viajes.
