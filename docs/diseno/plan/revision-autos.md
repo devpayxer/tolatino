@@ -2,7 +2,7 @@
 
 _24 dic 2026, sobre `main` f0e929c0c, en una base local. Rutas desde `apps/web/`. Lo de seguridad, permisos, datos personales o dinero que se pueda aprovechar no está aquí: va aparte (Seguridad · S-100 a S-103 y otros sin número, ya repartidos por la coordinación)._
 
-**Informe en curso.** Hechos: citas de taller y a domicilio, presupuesto, cotizar, piezas y llantas en pantalla; dinero, plazos, alta y equipo en el código. En marcha: concesionario, Mis vehículos, grúa y auxilio, lavado y flotas. Falta: alta, panel y Super Admin en pantalla.
+**Informe en curso.** Hechos: citas de taller y a domicilio, presupuesto, cotizar, piezas y llantas en pantalla; dinero, plazos, alta y equipo en el código. Hechos también: concesionario y Mis vehículos en pantalla. En marcha: grúa y auxilio, lavado, flotas, alta, panel y Super Admin.
 
 «Comprobación» la hizo otro modelo intentando refutar el hallazgo. Cada una dice si se vio **en pantalla**, se reprodujo con las **funciones del servidor**, o solo se leyó en el **código**.
 
@@ -42,6 +42,21 @@ Dónde: ficha de un taller, un diagnóstico con esa forma de cobro, computadora,
 Dónde: ficha y reserva de cualquier negocio de Auto u Hogar con depósito puesto y sin cuenta de cobro; en la semilla, `splash-car-wash`. Pasos: reservar un servicio de $69. Se ve: depósito de $25 y «Al terminar $44». La cita se guarda con depósito $0, así que en el local debe $69. Es el lado del cliente; POR-6 es Belleza y el lado del dueño, y ahí el cliente ve bien «No pide». Código: `lib/oficios-publico.ts:80` y `:112` mandan el depósito sin mirar la cuenta; `lib/visitas.ts:248` sí la mira; `app/(app)/n/[id]/visita/Visita.tsx:101`, `:130`, `:304`.
 
 **Comprobación:** en pantalla una vez, en otro negocio; el caso de la semilla, con las funciones del servidor. Arreglo: sin cuenta, `oficiosPublico` manda depósito 0, como `lib/citas.ts:121`.
+
+### AUT-48 · Precalificación y oferta por tu carro: el negocio debe llamar al cliente y no tiene su teléfono · frena abrir
+Dónde: panel › Hoy › la solicitud, también confirmada. Se ve: «Llamas al teléfono de su cuenta», sin número ni botón; los avisos tampoco lo traen y el negocio no puede empezar un chat. El cliente lee «Te llaman a esa hora». Igual en Bienes Raíces (hipotecas, compradores en efectivo). Las citas sí lo enseñan al confirmar (`lib/citas-panel.ts:147`) y la ayuda dice que el negocio ya lo tiene. Código: `lib/visitas-inm.ts:730`, `app/panel/Visitas.tsx:97`.
+
+**Comprobación:** repetido dos veces en pantalla y con las funciones del servidor. Arreglo: el teléfono y «Llamar», solo con la solicitud confirmada.
+
+### AUT-49 · Si el precio cambia con la hoja abierta, se guarda el nuevo y dice «es lo que viste al pedir» · frena abrir
+Dónde: ficha de un carro › Prueba de manejo, último paso. Pasos: 1) el cliente ve $20,483; 2) el concesionario sube el precio; 3) el cliente envía. Se ve: guardado con $20,589, sin aviso. No se cobra nada, pero esa copia decide una Ayuda. Pasa al subir y al bajar, y en Bienes Raíces ($2,100 → $2,200). Código: `lib/visitas-inm.ts:171`, `:221`; `app/(app)/vis/[num]/VisEstado.tsx:128`.
+
+**Comprobación:** repetido dos veces en pantalla y con las funciones del servidor. Arreglo: mandar el total visto y avisar si cambió, como `lib/pedir.ts:613`.
+
+### AUT-50 · Un GAP de $495 dice «Gratis» · frena abrir (con corregir el texto deja de frenar)
+Dónde: concesionario › Servicios › GAP › Pedir precalificación. Se ve: «PRECIO TOTAL $495 · COSTO GRATIS» y «PRECIO GAP Gratis». También la garantía extendida de $1,295. Lo gratis es la llamada. Además «Grúa» ofrece «Pedir oferta». Código: `app/(app)/n/[id]/ver/Visita.tsx:79`, `:150`; `lib/visitas-inm.ts:111`.
+
+**Comprobación:** en pantalla una vez (GAP); lo demás, con las funciones del servidor.
 
 ## Se nota
 
@@ -155,6 +170,21 @@ El servidor la acepta. Pasa con todos los que no van por la calle. Código: `lib
 
 **Comprobación:** en pantalla hasta el último paso, dos carros; el envío, con las funciones del servidor. Decidido por la coordinación (24 dic): un carro que no puede circular legalmente (salvage sin reconstruir, sin placa posible, «no enciende») no ofrece prueba de manejo en ningún sitio; dice «Verlo en el lote», sin moverlo, y el servidor lo rechaza.
 
+### AUT-51 · «Otra hora»: el cliente lee «Esa hora ya no está libre», y sí lo está · se nota
+Es un texto fijo; al proponer otra hora, la original se libera. Igual en Bienes Raíces. Código: `app/(app)/vis/[num]/VisEstado.tsx:54`.
+
+**Comprobación:** repetido dos veces en pantalla y con las funciones del servidor.
+
+### AUT-52 · En Buscar › Carros, un salvage sale igual que uno limpio · se nota
+Solo se dice al abrirlo; un título reconstruido tampoco se marca. La lista mezcla además scooters, remolques y tráileres. Código: `lib/inventario-buscar.ts:36-46`.
+
+**Comprobación:** repetido dos veces en pantalla; confirmado en el código. La regla del propio código es que un salvage lo diga siempre (`lib/autos-comun.ts:71`).
+
+### AUT-53 · No se puede cambiar la hora de una prueba de manejo, precalificación u oferta · se nota
+Hay que cancelar y pedir otra vez. No es un fallo sino algo que falta, y no está anotado en ningún documento. Pide decisión. Código: `lib/visitas-cambio.ts`.
+
+**Comprobación:** en pantalla y en el código.
+
 ## Menor
 
 - **AUT-20 ·** Un «Sí» a «Algo más» no dice a qué línea responde (`app/(app)/cita/[num]/acciones.ts:31`). Con las funciones del servidor.
@@ -175,6 +205,12 @@ El servidor la acepta. Pasa con todos los que no van por la calle. Código: `lib
 - **AUT-41 ·** La ayuda de una cita marcada «No había nadie» no tiene el motivo «Sí estaba»; solo «No me devolvieron el depósito» u «Otra cosa» (`lib/ayuda-cita.ts:87`, `:170`). Igual en Hogar. En pantalla y código.
 - **AUT-46 ·** Un millaje de «85,000.5» se guarda como 850,005 (`app/(app)/n/[id]/Oficios.tsx:468`, `Vehiculos.tsx:77`, `Historial.tsx:95`). En pantalla y código.
 - **AUT-47 ·** Mis vehículos acepta el VIN de otro carro; el panel del concesionario sí compara el año (`lib/vehiculos.ts:42`). En pantalla y código.
+- **AUT-54 ·** La hoja de prueba no dice que el carro está «Apartado en persona» (`lib/visitas-inm.ts`). En pantalla y código.
+- **AUT-55 ·** El enlace de un carro oculto dice «Este negocio no está en To'Latino», y el negocio sigue abierto (`app/(app)/n/[id]/ver/page.tsx:19`). En pantalla y código.
+- **AUT-56 ·** Un carro oculto por el equipo conserva la etiqueta «EN EL LOTE» (`app/panel/Autos.tsx:67`). En pantalla y código.
+- **AUT-57 ·** En una llamada dice «2 horas antes de ir» (`app/(app)/n/[id]/ver/Visita.tsx:190`). En pantalla y código.
+- **AUT-58 ·** «Hasta 24 h para aceptar» no dice el otro límite: 1 h antes de la hora nueva (`app/panel/Visitas.tsx:122`). Código.
+- **AUT-59 ·** La oferta por tu carro no pide año, marca, millas ni estado. Ya previsto en `catalogo-venta-autos.md:824`; pesa más junto con AUT-48. En pantalla y código.
 
 ## Ya conocidos que también pasan en Autos
 CAT-10 («Atrás» en el paso 3 de la reserva pierde todo), CIT-2, CIT-4, CIT-6 y POR-10 (el taller no tiene «No llegó»; la decisión JS ya manda ponerlo).
