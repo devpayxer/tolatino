@@ -6,7 +6,7 @@ const R = ENT.RAIZ, G = 'moverHoraUnaPuerta', L = 'apps/web/lib/', S = L + 'cita
 const MANO = 'cambia la hora de una cita a mano', SOLA = 'los caminos que cambian la hora usan moverHora';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
-  [F, 'const libre = await sigueLibre(c, o, p.ymd, p.m);', "const libre = await sigueLibre(c, o, p.ymd, p.m); await c.query(`update operations set status = 'confirmed', scheduled_at = ($2::date + make_interval(mins => $3::int)) at time zone $4 where id = $1::bigint`, [o.id, p.ymd, p.m, o.tz]);", MANO], // la línea del fallo real
+  [F, 'const libre = await sigueLibre(c, o, p.ymd, p.m, con);', "const libre = await sigueLibre(c, o, p.ymd, p.m, con); await c.query(`update operations set status = 'confirmed', scheduled_at = ($2::date + make_interval(mins => $3::int)) at time zone $4 where id = $1::bigint`, [o.id, p.ymd, p.m, o.tz]);", MANO], // la línea del fallo real
   [L + 'reservas.ts', 'update operations set scheduled_at = ($2::date + make_interval(mins => $3::int)) at time zone $4, party_size = $5, details = details || $6::', "update operations set scheduled_at = (case when kind = 'appointment' then null end), party_size = $5, details = details || $6::", MANO],
   [S, "(${WIN_CON}) - 'rec24' - 'rec2' - 'late' - 'espera' - 'plazoAntes' - 'sm'", "details - 'rec24' - 'rec2' - 'late' - 'espera' - 'plazoAntes' - 'sm'", 'con la hora se mueve la franja'],
   [S, "(${WIN_CON}) - 'rec24' - 'rec2' - 'late' - 'espera' - 'plazoAntes' - 'sm'", '(${WIN_CON})', 'con la hora se mueve la franja'],

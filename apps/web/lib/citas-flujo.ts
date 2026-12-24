@@ -12,7 +12,7 @@ import { cobrarLiquidacion, conEstimado, planLiquidar } from "./estimados";
 import { montoEntrega } from "./pago-local";
 import { OPERACION_DELICADA, SIN_SERVICIO } from "./operacion-delicada";
 import { cerrarCita, corregirFinal, cobrarAntesDeCerrar, depositoPendiente, finalMalo, marcarPagoLocal, type Cierre } from "./cita-cierre";
-import { bellDom, aDom, abrirPropuesta, alCancelar, barrerSalidas, clienteDiceQueSi, deberDevolucion, horaDom, LLEGADA_SQL, llegadaPuede, moverHora, negocioDiceQueNo, PREGUNTA_MIN, SALIDA_SQL, svcDom, vaAlCliente, yaDijeron } from "./citas-salidas";
+import { aDom, bellDom, abrirPropuesta, alCancelar, barrerSalidas, clienteDiceQueSi, deberDevolucion, horaDom, LLEGADA_SQL, llegadaPuede, moverHora, negocioDiceQueNo, PREGUNTA_MIN, SALIDA_SQL, svcDom, vaAlCliente, yaDijeron } from "./citas-salidas";
 import type { Razon } from "./cita-razones";
 import { esComoPago } from "./pago-local";
 import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, DIAS, type Q, cierraA, haceServicio, YA_CIERRA } from "./citas";

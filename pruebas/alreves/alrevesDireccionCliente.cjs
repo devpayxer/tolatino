@@ -8,7 +8,8 @@ const LA = L + 'lugar-auto.ts', CP = L + 'citas-panel.ts', S = L + 'solicitudes.
 const G = 'direccionDelCliente';
 const casos = [
   [LA, 'const puede = !soloLectura(), id =', 'const puede = true, id =', 'la vista del equipo recibe la dirección'],
-  [LA, "($3::boolean and o.status = 'confirmed') as ok, b.geo as bgeo", "($3::boolean and o.status in ('confirmed', 'done')) as ok, b.geo as bgeo", 'la dirección sigue saliendo con la cita terminada'],
+  [LA, "v.status = 'active' and (v.kind = 'owner' or v.id = o.member_id)", "v.status = 'active'", 'cualquiera del equipo vuelve a ver la dirección de Belleza a domicilio'],
+  [LA, "($3::boolean and o.status = 'confirmed' and ${VA_O_DUENO}) as ok, b.geo as bgeo", "($3::boolean and o.status in ('confirmed', 'done') and ${VA_O_DUENO}) as ok, b.geo as bgeo", 'la dirección sigue saliendo con la cita terminada'],
   [LA, "and o.status in ('pending', 'change_proposed', 'confirmed')),\n", '),\n', 'una cita que ya no sigue dice su zona'],
   [LA, '($3::boolean and o.id is not null and o.status = \'confirmed\') as ok', '$3::boolean as ok', 'una solicitud sin cita confirmada'],
   [LA, 'and exists (select 1 from request_targets t where t.request_id = r.id and t.business_id = $2)', '', 'un negocio que no la recibió'],
@@ -18,7 +19,7 @@ const casos = [
   [LA, '${MILLAS_ZONA("x.g", "x.bgeo")} as millas', '(st_distance(x.g, x.bgeo) / 1609.344) as millas', 'las millas desde el punto'],
   [LA, 'case when x.ok then x.nota end as ref,', 'x.nota as ref,', 'la referencia de una cita de Belleza sin condición'],
   [LA, "and not (o.details ? 'rubro'))`;", ')`;', 'la regla de Belleza alcanza a otras citas'],
-  [CP, 'casaDom: d.dom === true && !d.rubro ? await direccionCita(db(), { negocio, opId: r.id }) : null,', 'casaDom: null,', 'Belleza a domicilio no pasa por la puerta'],
+  [CP, 'casaDom: d.dom === true && !d.rubro ? await direccionCita(db(), { negocio, opId: r.id, mira: actorId }) : null,', 'casaDom: null,', 'Belleza a domicilio no pasa por la puerta'],
   [CP, "coalesce(o.details->>'dom' = 'true', false) as dom,", "coalesce(o.details->>'dom' = 'true', false) as dom, o.address_text as calle,", 'el panel lee la dirección de la cita'],
   [CP, 'casa: d.casa ? await direccionCita(db(), { negocio, opId: r.id }) : null,', 'casa: (d.casa as never) ?? null,', 'el detalle de la cita trae la copia'],
   [CP, 'hogar: !!d.casa,', 'hogar: !!d.casa, entrada: (r.det as { accesoNota?: string }).accesoNota,', 'el detalle de la cita trae cómo entrar'],

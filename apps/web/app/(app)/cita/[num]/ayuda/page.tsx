@@ -20,9 +20,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!c || !a) notFound();
   // 24 dic (S-88) · «Sí estaba» ya dice qué pasó: va directo a la solicitud.
   if ((await searchParams).estaba) return <AyudaCita c={c} v={a} es={lang === "es"} estaba />;
+  // S-104 · «Sí fui» también.
+  if (a.momento === "sifui" && !a.a) return <AyudaCita c={c} v={a} es={lang === "es"} />;
   // 7d · El Compa primero: donde hoy se abre la «Ayuda con …», la hoja (2as) va antes, sobre la operación. Si no aplica (apagado, al tope, ya hay solicitud…) o falla: lo de siempre.
-  // S-104 · «Sí fui» ya es la respuesta: va directo a decirlo.
-  const hoja = a.momento === "sifui" && !a.a ? null : await hojaAyuda(u, num, (await searchParams).de, ["appointment"], () => <Operacion params={params} searchParams={Promise.resolve({})} />);
+  const hoja = await hojaAyuda(u, num, (await searchParams).de, ["appointment"], () => <Operacion params={params} searchParams={Promise.resolve({})} />);
   if (hoja) return hoja;
   return <AyudaCita c={c} v={a} es={lang === "es"} />;
 }

@@ -94,9 +94,9 @@ function trasNoLlego(c: Ctx, x: CitaPanel): Bloque[] {
 function corrigeFinal(c: Ctx, x: CitaPanel, n: string): Bloque[] {
   const { E2, es } = c;
   if (!x.corrige) return [];
-  const F = c.form(`fix:${x.numero}`, { on: false, v: String(x.total / 100) }), dep = x.pago === "captured" || x.pago === "partially_refunded" ? x.dep : 0, fin = Math.round(Number(F.d.v || NaN) * 100), mal = !(fin >= dep && fin <= 2_000_000) || fin === x.total;
+  const F = c.form(`fix:${x.numero}`, { on: false, v: String(x.total / 100) }), dep = x.pago === "captured" || x.pago === "partially_refunded" ? x.dep : 0, fin = centavosDe(F.d.v), mal = !(fin >= dep && fin <= 2_000_000) || fin === x.total;
   if (!F.d.on) return [{ type: "acts", items: [{ l: E2("Corregir el precio final", "Correct the final price"), v: "secondary", icon: "edit", off: c.pending, onClick: () => F.set({ on: true, v: String(x.total / 100) }) }] }];
-  return [{ type: "field", k: E2("PRECIO FINAL CORRECTO", "CORRECT FINAL PRICE"), val: F.d.v, pre: "$", im: "decimal", max: 8, help: E2(`Hoy dice ${money(x.total)}. Lo puedes corregir ${antesDe(x.corrige, true)}; le avisamos a ${n}.`, `It now says ${money(x.total)}. You can correct it ${antesDe(x.corrige, false)}; we let ${n} know.`), onChange: (v) => F.set({ v: v.replace(/[^\d.]/g, "").slice(0, 8) }) },
+  return [cajaDinero(E2, { k: E2("PRECIO FINAL CORRECTO", "CORRECT FINAL PRICE"), val: F.d.v, cero: true, help: E2(`Hoy dice ${money(x.total)}. Lo puedes corregir ${antesDe(x.corrige, true)}; le avisamos a ${n}.`, `It now says ${money(x.total)}. You can correct it ${antesDe(x.corrige, false)}; we let ${n} know.`), onChange: (v) => F.set({ v }) }),
     { type: "acts", items: [{ l: E2("Guardar y avisarle", "Save and let them know"), v: "primary", icon: "check", off: mal || c.pending, onClick: () => c.run(() => citaCorregirFinal(c.d.id, x.numero, fin, x.total), E2(`Corregido. ${n} ya ve ${money(fin)}.`, `Corrected. ${n} now sees ${money(fin)}.`), () => F.set({ on: false })) },
       { l: E2("Cancelar", "Cancel"), v: "secondary", icon: null, onClick: () => F.set({ on: false }) }] },
     { type: "note", tone: "info", t: E2("To'Latino no cobra ni devuelve nada con esto: la diferencia la arreglan ustedes en persona.", "To'Latino does not charge or refund anything with this: you settle the difference in person.") }];

@@ -36,7 +36,7 @@ export async function conRed<T>(f: () => Promise<T>, o: { repetible?: boolean; e
     unstable_rethrow(e);
     if (unstable_isUnrecognizedActionError(e)) return fallo(VERSION_NUEVA);
     if ((e as { digest?: unknown } | null)?.digest === SESION_TERMINO) return fallo(SIN_SESION);
-    if (typeof (e as { digest?: unknown } | null)?.digest === "string") throw e;
+    if (typeof (e as { digest?: unknown } | null)?.digest === "string") return fallo(DEL_SERVIDOR);
     return fallo(o.repetible ? REPETIBLE : A_MEDIAS);
   } finally { clearTimeout(t); }
 }

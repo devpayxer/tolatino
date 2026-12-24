@@ -30,7 +30,7 @@ export function moverHoraUnaPuerta({ existsSync, falla, sinComent, archivos }) {
   if (tardes.length !== 1 || tardes[0] !== F || !/tarde = o\.status === "confirmed" && o\.detail === "road" && aDom\(o\.det\), firme/.test(fl) || !/confirma: true, tarde, por: \{ evento: "alt_accepted"/.test(fl)) falla(G, F, 0, "una cita «en camino» cambia de hora solo con el sí del cliente a la que propuso el negocio");
   if (/_cents|pay_mode|payments/.test(mo)) falla(G, S, 0, "moverHora: solo mueve la hora, nunca toca el dinero");
   for (const [f, n] of [[F, 2], [C, 1], [V, 1]]) if (usos(sinComent(f)) < n) falla(G, f, 0, `los caminos que cambian la hora usan moverHora (aquí, ${n})`);
-  const a = fl.indexOf("if (!p.viva) return no("), b = fl.indexOf("const libre = await sigueLibre(c, o, p.ymd, p.m); if (libre) return"), d = fl.indexOf("confirma: true");
+  const a = fl.indexOf("if (!p.viva) return no("), b = fl.indexOf("const libre = await sigueLibre(c, o, p.ymd, p.m, con); if (libre) return"), d = fl.indexOf("confirma: true");
   if (a < 0 || b < a || d < b) falla(G, F, 0, "aceptar la hora del negocio mira, dentro del candado, el plazo, la persona y la hora");
   if (!/const S = alCancelar\(o\), nadie = S\.razon === "no_llego", lic = S\.razon === "lic_vencida";/.test(fl) || !/cancelar: alCancelar\(S\)/.test(sinComent(C))) falla(G, F, 0, "qué vuelve al cancelar sale de alCancelar, en la acción y en la pantalla");
   // 23 dic · Un cambio tardío lo acepta el negocio aunque confirme al instante: si no, mover la cita y cancelarla después devolvería el depósito que se perdía. En los dos motores.

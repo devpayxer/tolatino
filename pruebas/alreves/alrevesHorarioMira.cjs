@@ -24,7 +24,7 @@ const casos = [
   [G, F, "hashtext('mesa:' || $1)", "hashtext('mesas:' || $1)"],
   [G, 'apps/web/app/panel/mirando.ts', 'lista: ord ? L.lista : null', 'lista: L.lista'],
   [G, 'apps/web/lib/citas-flujo.ts', 'if (ok && (await cierraA(', 'if (false && (await cierraA('],
-  [G, 'apps/web/lib/citas-flujo.ts', 'if (await cierraA(c, o, p.ymd, p.m)) return', 'if (false) return'],
+  [G, 'apps/web/lib/citas-flujo.ts', 'if (await cierraA(c, { ...o, mid: con }, p.ymd, p.m)) return', 'if (false) return'],
   [G, 'apps/web/lib/reservas.ts', 'paso === "confirmar" && (await cierraMesa(', 'false && (await cierraMesa('],
   [G, 'apps/web/lib/visitas-inm.ts', 'paso === "confirmar" && (await cierraVis(', 'false && (await cierraVis('],
   [G, C, "update operations set details = details || jsonb_build_object('igual', $2::jsonb)", "update operations set status = 'confirmed', details = details || jsonb_build_object('igual', $2::jsonb)"], // confirma por su cuenta

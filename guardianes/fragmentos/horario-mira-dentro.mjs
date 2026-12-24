@@ -28,6 +28,7 @@ const APARTE = new Set([
   "apps/web/lib/cerrar-hoy.ts › ponerCierreDeHoy",          // la escritura de «Cerrar por hoy»: solo la llama acciones.ts › cerrarPorHoy, por la puerta (abajo)
   "apps/web/lib/fila-hoy.ts › ajustarFila",                 // la fila de hoy (queue_*): no es un horario
   "apps/web/lib/fila-hoy.ts › pausarFila",
+  "apps/web/lib/fila-hoy.ts › barrerFila",                  // los que esperan en la fila de hoy (walkin_queue): no es el negocio ni su horario
   "apps/web/app/panel/acciones-reservas.ts › mesaPaso",     // cancela una mesa por «Ese día cerramos» y cierra ese día en la misma transacción: las demás de ese día salen en Hoy para decidir
   "apps/web/app/panel/acciones-equipo.ts › equipoCancelar", // una invitación que nadie aceptó: no tiene citas
   "apps/web/app/panel/acciones-equipo.ts › equipoResponder", // quien pidió unirse y no entró: no tiene citas
@@ -77,7 +78,7 @@ export function horarioMiraDentro({ existsSync, falla, sinComent, archivos }) {
   if (!si(plano(sinComent(M)), "await guardarMirando(id, escribir)", 'accesoPanel(id, "ord")', "lista: ord ? L.lista : null", "if (!ord) await avisarPorDecidir(id, g.dentro,")) falla(G, M, 0, "quien no ve pedidos y citas recibiría la lista, o quien decide no recibiría el aviso");
   // (3)
   const cf = plano(sinComent("apps/web/lib/citas-flujo.ts")), rs = plano(sinComent("apps/web/lib/reservas.ts")), vi = plano(sinComent("apps/web/lib/visitas-inm.ts"));
-  if (!si(cf, "if (ok && (await cierraA(c, o, o.ymd, hm2m(o.hm)))) return", "if (await cierraA(c, o, p.ymd, p.m)) return")) falla(G, "apps/web/lib/citas-flujo.ts", 0, "una cita se acepta a una hora que ya cerró");
+  if (!si(cf, "if (ok && (await cierraA(c, o, o.ymd, hm2m(o.hm)))) return", "if (await cierraA(c, { ...o, mid: con }, p.ymd, p.m)) return")) falla(G, "apps/web/lib/citas-flujo.ts", 0, "una cita se acepta a una hora que ya cerró");
   if (!/paso === "confirmar" && \(await cierraMesa\(/.test(rs) || (rs.match(/await cierraMesa\(/g) ?? []).length < 3) falla(G, "apps/web/lib/reservas.ts", 0, "una mesa se acepta a una hora que ya cerró (confirmar, enviar y aceptar la otra hora)");
   if (!/paso === "confirmar" && \(await cierraVis\(/.test(vi) || (vi.match(/await cierraVis\(/g) ?? []).length < 2) falla(G, "apps/web/lib/visitas-inm.ts", 0, "una visita se acepta a una hora que ya cerró");
   // (4)
