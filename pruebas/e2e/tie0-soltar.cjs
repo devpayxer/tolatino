@@ -41,6 +41,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     const cuando = async () => { const d = [...(await APT.opcionesApartar(T, C)).dias].reverse().find((x) => x.horas.length); return { dia: d.f, hora: d.horas[0] }; };
     const cuenta = async (item, como, dir) => { await P.sesion(C); const v = await verCuenta({ negocio: T, lineas: [{ item, qty: 1, v: null }], como, dir }); return v.total; };
     const pedir = async (item, x) => { await P.sesion(C); const r = await mandarApartado({ negocio: T, lineas: [{ item, qty: 1, v: null }], ...(await cuando()), clave: crypto.randomUUID(), ...x }); if (!r.ok) throw new Error('no se pudo apartar: ' + JSON.stringify(r)); return r.numero; };
+    const cuota = async (num) => (await q1(`select min(z.seq)::int as s from layaway_payments z join layaway_plans y on y.id = z.plan_id join operations o on o.id = y.operation_id where o.number = $1 and z.seq >= 1 and z.status in ('due', 'late')`, [num]))?.s; // S-65 · la que se ve en la pantalla
     const panel = async (num, a) => { await P.sesion(duena); const r = await apartadoAccionPanel(T, num, a); if (!r.ok) throw new Error(`panel ${a.que}: ` + JSON.stringify(r)); return r; };
     const pago = (num) => q1(`select p.status as st, p.amount_cents as amt, p.refunded_cents as ref, (select count(*)::int from refunds r where r.payment_id = p.id and r.status = 'done') as devs, (select coalesce(sum(r.amount_cents), 0)::int from refunds r where r.payment_id = p.id and r.status = 'done') as salio
       from payments p join operations o on o.id = p.operation_id where o.number = $1 and p.kind = 'full' order by p.id desc limit 1`, [num]);
@@ -100,7 +101,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
 
     console.log('4 · Plan de pagos: vuelve todo, sin cargo');
     const conPlan = async () => { const n = await pedir(VAJILLA, { plan: { pm: PM, acepto: true } }); await panel(n, { que: 'tengo' }); return n; };
-    const g = await conPlan(); await P.sesion(C); r = await pagarPlan(g, PM); ok(r.ok, 'pagó una cuota en la app', r); await panel(g, { que: 'pagoTienda' });
+    const g = await conPlan(); await P.sesion(C); r = await pagarPlan(g, PM, await cuota(g)); ok(r.ok, 'pagó una cuota en la app', r); await panel(g, { que: 'pagoTienda', cuota: await cuota(g) });
     ok((await plan(g)).st === 'paid', 'y la última en la tienda: el plan está pagado entero');
     r = await soltar(g, 'no_aparece', { quien: cajera }); ok(!r.ok && (await plan(g)).st === 'paid', 'sin «Cobros», no', r);
     r = await soltar(g, 'no_aparece'); p = await plan(g); ok(r.ok && p.st === 'cancelled' && p.cargo === 0 && p.queda === 0 && p.dev === 5400, 'vuelven $54 a la tarjeta, sin cargo', [r, p]);
@@ -128,7 +129,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     s0 = await hay(CAMISA); const n3 = await pagado(); await panel(n3, { que: 'tengo' }); const [x3, y3] = await Promise.all([S.soltarApartadoNegocio({ negocio: T, userId: duena, cobros: true, numero: n3, motivo: 'cliente_pidio' }), cx.apartadoCliente(C, n3, { que: 'cancelar' })]);
     ok(x3.ok !== y3.ok && (await hay(CAMISA)) === s0 && (await pago(n3)).st === 'released', 'soltar contra «Cancelar» del cliente: uno solo, y la unidad vuelve una vez', [x3, y3]);
     const L = cargarApp('apps/web/lib/layaway.ts', { 'apps/web/lib/db.ts': P.D });
-    for (let i = 0; i < 4; i++) { const n = await conPlan(); const [x, y] = await Promise.all([luego(i * 12, () => S.soltarApartadoNegocio({ negocio: T, userId: duena, cobros: true, numero: n, motivo: 'cliente_pidio' })), L.pagarCuota(C, n, PM)]);
+    for (let i = 0; i < 4; i++) { const n = await conPlan(), q = await cuota(n); const [x, y] = await Promise.all([luego(i * 12, () => S.soltarApartadoNegocio({ negocio: T, userId: duena, cobros: true, numero: n, motivo: 'cliente_pidio' })), L.pagarCuota(C, n, PM, q)]);
       if (!x.ok) { ok(/cobrando un pago/.test(x.msg.es), 'mientras se cobra una cuota, espera', x); r = await soltar(n, 'cliente_pidio'); ok(r.ok, 'y cobrada la cuota, se suelta', r); }
       await APT.repararApartados(T); p = await plan(n); ok(p.st === 'cancelled' && p.queda === 0 && p.ret === 0 && p.dev === (y.ok ? 5400 : 1800), `soltar contra pagar la cuota (${y.ok ? 'la cuota entró' : 'la cuota no entró'}): no queda nada cobrado ni retenido`, [x, y, p]); }
 
@@ -145,7 +146,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     p = await plan(m2); ok(p.queda === 0 && p.dev === 1800, 'los barridos (el del plan y el de las deudas, a la vez) devuelven el abono una vez', p); ok((await deuda(m1)).st === 'done' && (await deuda(m2)).st === 'done', 'y las dos deudas quedan cerradas', [await deuda(m1), await deuda(m2)]);
 
     const mudo = cargarSoltar({ 'apps/web/lib/avisos.ts': { avisar: cae, avisarNegocio: cae } }), callado = async (n) => (await aviso(n, 'merc_cx_neg')).n, viejo = (n) => db.query(`update refund_dues d set created_at = now() - interval '5 minutes', next_at = now() from operations o where o.id = d.operation_id and o.number = $1`, [n]);
-    const mc = await pedir(CAMISA, {}); await panel(mc, { que: 'tengo' }); const mp = await conPlan(); await panel(mp, { que: 'pagoTienda' });
+    const mc = await pedir(CAMISA, {}); await panel(mc, { que: 'tengo' }); const mp = await conPlan(); await panel(mp, { que: 'pagoTienda', cuota: await cuota(mp) });
     for (const n of [mc, mp]) { r = await mudo.soltarApartadoNegocio({ negocio: T, userId: duena, cobros: true, numero: n, motivo: 'danado' }); ok(r.ok && (await callado(n)) === 0, 'soltado, pero el aviso no salió', r); await viejo(n); await Promise.all([S.barrerSoltados(n), S.barrerSoltados(n)]); await DS.barrerDeudas(n); }
     ok((await callado(mc)) === 1 && /No se le había cobrado|No se cobró/.test((await aviso(mc, 'merc_cx_neg')).b), `el barrido lo manda una vez, aunque no hubiera dinero: «${(await aviso(mc, 'merc_cx_neg')).b}»`);
     ok((await callado(mp)) === 1 && /que pagaste allí/.test((await aviso(mp, 'merc_cx_neg')).b) && (await aviso(mp, 'dev_sola')).n === 0, `y el del plan dice lo pagado en la tienda, sin otro aviso encima: «${(await aviso(mp, 'merc_cx_neg')).b}»`);
@@ -154,7 +155,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     // Una cuota que quedó retenida (el banco no dejó cobrarla): al soltar el plan se suelta, nunca se cobra; y la de un plan cancelado por otro camino, en el barrido.
     const noCobra = cargarApp('apps/web/lib/layaway.ts', { 'apps/web/lib/db.ts': P.D, 'apps/web/lib/pagos/pasarela.ts': { ...PAS, pasarela: { ...PAS.pasarela, cobrar: async () => ({ ok: false, codigo: 'card_declined' }) } }, 'apps/web/lib/cobros.ts': real });
     for (const barrido of [false, true]) {
-      const n = await conPlan(); r = await noCobra.pagarCuota(C, n, PM); p = await plan(n); ok(!r.ok && p.ret === 1, 'el banco no deja cobrar la cuota: queda retenida', [r, p]);
+      const n = await conPlan(); r = await noCobra.pagarCuota(C, n, PM, await cuota(n)); p = await plan(n); ok(!r.ok && p.ret === 1, 'el banco no deja cobrar la cuota: queda retenida', [r, p]);
       if (barrido) { r = await L.cancelarPlan({ numero: n, userId: C }, 'user', C); ok(r.ok && (await plan(n)).ret === 1, 'cancelado al momento, sigue retenida (puede estar pagándose)', r); }
       await db.query(`update payments p set held_at = now() - interval '11 minutes' from operations o where o.id = p.operation_id and o.number = $1 and p.status = 'held'`, [n]);
       if (barrido) await APT.repararApartados(T); else { r = await soltar(n, 'danado'); ok(r.ok, 'pasados unos minutos se puede soltar', r); }

@@ -301,7 +301,7 @@ async function borrarNotas() {
 /* DO-3 · Doctores: un «No llegó» se guarda sp_nollego_meses (Configuración, 6 como mucho); después la cita queda «sin marcar», como la que nadie marcó: sin done_at y con su
    updated_at de entonces, para que no vuelva a parecer reciente. La marca no está en ningún otro sitio: la línea de tiempo y la auditoría, que no se borran, dicen «Cerrada». Índice 1081. */
 async function olvidarNoLlego() {
-  await db().query(`update operations set status = 'expired', status_detail = 'sinmarcar', done_at = null
+  await db().query(`update operations set status = 'expired', status_detail = 'sinmarcar', done_at = null, details = details - 'nl'
     where id in (select o.id from operations o where o.kind = 'appointment' and o.details->>'rubro' = 'salud' and o.status = 'done' and o.status_detail = 'noshow'
                     and o.done_at < now() - make_interval(months => ${cfgSql("sp_nollego_meses")}) order by o.done_at limit 500 for update skip locked)`);
 }
@@ -422,7 +422,8 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
     }
     if (paso === "deshacer") {
       const d = await deshacerNoLlego(c, o.id); if (!d.ok) return d;
-      await ev(c, o.id, "noshow_undone", "member", actorId, { es: "Corrigió que no llegó: la cita sigue", en: "Corrected the no-show: the booking stands" });
+      if (o.det?.rubro === "salud") await ev(c, o.id, "reopened", "member", actorId, { es: "Se abrió otra vez", en: "Reopened" }); // como «Cerrada»: lo que no se borra no dice que faltó
+      else await ev(c, o.id, "noshow_undone", "member", actorId, { es: "Corrigió que no llegó: la cita sigue", en: "Corrected the no-show: the booking stands" });
       despues = async () => { await avisarCliente(numero, "cita_noshow_fix"); };
       return { ok: true };
     }

@@ -89,17 +89,21 @@ const pasos = (n) => sql(`select string_agg(e.kind, ',' order by e.id) from oper
     sql(`update operations set business_id = '${S}' where number = '${v3}'`); await ficha(); await visE(m.getByText(FALTAS));
     sql(`insert into help_requests (number, operation_id, user_id, business_id, city_id, reason, wants, body, status) select 'AY-NL${Date.now() % 1e6}', id, user_id, business_id, city_id, 'noatendio', 'avisar', 'Sí fui', 'resolved' from operations where number = '${v3}'`);
     await ficha(); await visE(m.getByText(/Booking es una solicitud/)); ok(true, 'la que la persona discutió («No me atendieron») tampoco');
+    sql(`update help_requests set reason = 'sifui', status = 'open' where operation_id = (select id from operations where number = '${v3}')`); await ficha(); await visE(m.getByText(/Booking es una solicitud/)); ok(true, 'ni la que dice que sí fue, mientras se resuelve');
 
     console.log('D · Solo mis pacientes');
     poner('call_after_noshow', false); poner('new_patients', false); sql(`update operations set details = details || '{"vc0":1}', status = 'cancelled' where user_id = '${PAC}' and business_id = '${S}' and kind = 'appointment' and status = 'done' and coalesce(status_detail, '') <> 'noshow'`);
     await ficha(); await visE(m.getByText(/Por ahora solo atiende a sus pacientes\. Si ya eres paciente, llama/)); r = await pedir(); ok(!r.creo && /solo atienden a quien ya fue antes/.test(r.t), 'quien solo faltó no es paciente: ni la ficha ni el servidor');
+    sql(`update operations set details = details || jsonb_build_object('nl', jsonb_build_object('hasta', now() - interval '1 day')) where number = '${v3}'; update help_requests set status = 'resolved', closed_by = 'system', resolved_at = now() where operation_id = (select id from operations where number = '${v3}')`);
+    await ficha(); await visE(m.getByText(/si ya eres paciente, pide tu cita aquí/)); ok(true, 'quedó que sí fue: es paciente de ahí'); sql(`update operations set details = details - 'nl' where number = '${v3}'`);
     const fue = cita({ detail: null }); await ficha(); await visE(m.getByText(/si ya eres paciente, pide tu cita aquí/)); await clic(m.getByText(NOM, { exact: true })); await visE(m.getByRole('button', { name: 'Elegir hora' })); r = await pedir(); ok(r.creo, 'quien ya fue pide su cita aquí');
     sql(`update operations set details = details || '{"vc":"nl"}' where user_id = '${PAC}' and business_id = '${S}' and status in ('pending', 'confirmed')`); poner('new_patients', true);
 
     const barrido = async (n) => { for (let i = 0; i < 45 && op(n, 'status') !== 'expired'; i++) { await m.goto(B + `/cita/${fue}`); await m.waitForTimeout(2000); } }; // el de la app: una vez por minuto
     console.log('E · A los 6 meses se borra');
     const vieja = cita({ hace: '6 months 2 days' }), casi = cita({ hace: '5 months 20 days' }), hecha = cita({ detail: null, hace: '8 months' });
-    await barrido(vieja); ok(op(vieja, `status || '|' || status_detail || '|' || (done_at is null) || '|' || (updated_at < now() - interval '1 minute')`) === 'expired|sinmarcar|true|true', 'la marca ya no está; la cita sigue');
+    sql(`update operations set details = details || jsonb_build_object('nl', jsonb_build_object('hasta', now() - interval '6 months')) where number = '${vieja}'`);
+    await barrido(vieja); ok(op(vieja, `details ? 'nl'`) === 'f', 'su espera se borra con ella'); ok(op(vieja, `status || '|' || status_detail || '|' || (done_at is null) || '|' || (updated_at < now() - interval '1 minute')`) === 'expired|sinmarcar|true|true', 'la marca ya no está; la cita sigue');
     ok(op(casi, 'status_detail') === 'noshow' && op(hecha, 'status') === 'done', 'lo que no llegó a su plazo, y lo demás, igual');
     await m.goto(B + `/cita/${vieja}`); await visE(m.getByText('Tu cita ya pasó')); ok(!/no marcó|No llegaste|sin marcar/i.test(await m.locator('body').innerText()), 'y la persona lee que ya pasó, nada más'); await foto(m, 'vieja-m');
 
@@ -108,13 +112,13 @@ const pasos = (n) => sql(`select string_agg(e.kind, ',' order by e.id) from oper
     const f = cita({ st: 'confirmed', detail: null, hace: '0 minutes', min: 9 });
     await m.goto(B + `/cita/${f}`); await clic(m.getByRole('button', { name: 'Voy tarde' })); const min = await visE(m.getByRole('button', { name: /10 min/ }));
     await con.goto(B + `/panel/${S}/hoy?det=cita:${f}`); const nl = await visE(det.getByRole('button', { name: 'No llegó', exact: true }));
-    await Promise.all([min.click(), nl.click()]); await new Promise((x) => setTimeout(x, 2500));
+    await nl.click(); const seguro = await visE(det.getByRole('button', { name: 'Sí, no llegó', exact: true })); await Promise.all([min.click(), seguro.click()]); await new Promise((x) => setTimeout(x, 2500));
     let fin = op(f, `coalesce(status_detail, '-') || '|' || coalesce(details->>'late', '-')`); if (fin === '-|-') { const env = m.getByRole('button', { name: /Avisar|Enviar/ }); if (await env.count()) { await (await visE(env)).click(); await new Promise((x) => setTimeout(x, 1500)); fin = op(f, `coalesce(status_detail, '-') || '|' || coalesce(details->>'late', '-')`); } }
     ok(fin === 'noshow|-' || fin === '-|10', `gana una sola (${fin})`);
-    const h = cita({ st: 'confirmed', detail: null, hace: '0 minutes', min: 9 }); await con.goto(B + `/panel/${S}/hoy?det=cita:${h}`); await clic(det.getByRole('button', { name: 'No llegó', exact: true })); await hasta(() => op(h, 'status_detail') === 'noshow', 'marcarlo');
+    const h = cita({ st: 'confirmed', detail: null, hace: '0 minutes', min: 9 }); await con.goto(B + `/panel/${S}/hoy?det=cita:${h}`); await clic(det.getByRole('button', { name: 'No llegó', exact: true })); await clic(det.getByRole('button', { name: 'Sí, no llegó', exact: true })); await hasta(() => op(h, 'status_detail') === 'noshow', 'marcarlo');
     ok(sql(`select string_agg(action || ' ' || after::text, ';') from audit_entries where target_id = '${S}' and after->>'cita' = '${h}'`) === `cita.cerrada {"cita": "${h}", "estado": "Cerrada"}`, 'la auditoría, que no se borra, dice «Cerrada» y no quién faltó'); ok(pasos(h) === 'sent,done' && !/llegó|no-show/i.test(sql(`select string_agg(coalesce(e.note::text, ''), ' ') from operation_events e join operations o on o.id = e.operation_id where o.number = '${h}'`)), 'la línea de tiempo tampoco');
     const g = cita({ st: 'confirmed', detail: null, hace: '0 minutes', min: 9 }); sql(`update operations set details = details || '{"late":10}' where number = '${g}'`);
-    await con.goto(B + `/panel/${S}/hoy?det=cita:${g}`); await clic(det.getByRole('button', { name: 'No llegó', exact: true })); await visE(con.getByText(/Espera hasta las/)); ok(op(g, 'status') === 'confirmed', 'avisó que llega tarde: el consultorio espera esos minutos');
+    await con.goto(B + `/panel/${S}/hoy?det=cita:${g}`); await clic(det.getByRole('button', { name: 'No llegó', exact: true })); await clic(det.getByRole('button', { name: 'Sí, no llegó', exact: true })); await visE(con.getByText(/Espera hasta las/)); ok(op(g, 'status') === 'confirmed', 'avisó que llega tarde: el consultorio espera esos minutos');
     ok(!err.length, 'sin errores en el navegador ' + err.join(' · '));
   } catch (e) { for (const [n, p] of [['m', m], ['con', con]]) await p.screenshot({ path: OUT + `docnl-FALLO-${n}.png` }).catch(() => 0); throw e; }
   finally { sql(`update operations set status = 'done', details = details - 'vc0' where details ? 'vc0'`); limpiar(true); await b.close(); }

@@ -41,6 +41,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     const cuando = async () => { const d = [...(await APT.opcionesApartar(T, C)).dias].reverse().find((x) => x.horas.length); return { dia: d.f, hora: d.horas[0] }; };
     const cuenta = async (item, como, dir) => { await P.sesion(C); const v = await verCuenta({ negocio: T, lineas: [{ item, qty: 1, v: null }], como, dir }); return v.total; };
     const pedir = async (item, x) => { await P.sesion(C); const r = await mandarApartado({ negocio: T, lineas: [{ item, qty: 1, v: null }], ...(await cuando()), clave: crypto.randomUUID(), ...x }); if (!r.ok) throw new Error('no se pudo apartar: ' + JSON.stringify(r)); return r.numero; };
+    const cuota = async (num) => (await q1(`select min(z.seq)::int as s from layaway_payments z join layaway_plans y on y.id = z.plan_id join operations o on o.id = y.operation_id where o.number = $1 and z.seq >= 1 and z.status in ('due', 'late')`, [num]))?.s; // S-65 · la que se ve en la pantalla
     const panel = async (num, a) => { await P.sesion(duena); const r = await apartadoAccionPanel(T, num, a); if (!r.ok) throw new Error(`panel ${a.que}: ` + JSON.stringify(r)); return r; };
     const pago = (num) => q1(`select p.status as st, p.amount_cents as amt, p.refunded_cents as ref, (select count(*)::int from refunds r where r.payment_id = p.id and r.status = 'done') as devs, (select coalesce(sum(r.amount_cents), 0)::int from refunds r where r.payment_id = p.id and r.status = 'done') as salio
       from payments p join operations o on o.id = p.operation_id where o.number = $1 and p.kind = 'full' order by p.id desc limit 1`, [num]);
@@ -64,7 +65,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
 
     await P.sesion(duena); await encargoGuardarItem(T, PLACA, { on: true, lead: 2, pack: 1, min: 1, campos: [] }); await encargoGuardarAjustes(T, { cupoDia: 50, diasMax: 30, efectivo: false });
     const encargo = async () => { const F = await fechasApartado(T, [{ item: PLACA, qty: 1 }]), d = F.dias.find((x) => x.horas.length), n = await pedir(PLACA, { encargo: { fecha: d.fecha, hora: d.horas[0] }, pago: { pm: PM }, visto: await cuenta(PLACA, 'encargo') }); await panel(n, { que: 'tengo' }); return n; };
-    const enc = await encargo(), tarde = await encargo(), plan = await pedir(VAJILLA, { plan: { pm: PM, acepto: true } }); await panel(plan, { que: 'tengo' }); await panel(plan, { que: 'pagoTienda' }); await panel(plan, { que: 'pagoTienda' });
+    const enc = await encargo(), tarde = await encargo(), plan = await pedir(VAJILLA, { plan: { pm: PM, acepto: true } }); await panel(plan, { que: 'tengo' }); await panel(plan, { que: 'pagoTienda', cuota: await cuota(plan) }); await panel(plan, { que: 'pagoTienda', cuota: await cuota(plan) });
     await correr(enc, 0); await correr(tarde, 0); await barrer(); await pasan(tarde, 31); await barrer();
     const tel = async (u) => (await q1(`select phone from users where id = $1::uuid`, [u])).phone.replace(/^\+1/, '');
     const dormir = (ms) => new Promise((z) => setTimeout(z, ms)), errs = [];

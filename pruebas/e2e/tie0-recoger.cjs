@@ -39,6 +39,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     const cuando = async () => { const d = [...(await APT.opcionesApartar(T, C)).dias].reverse().find((x) => x.horas.length); return { dia: d.f, hora: d.horas[0] }; };
     const cuenta = async (item, como, dir) => { await P.sesion(C); const v = await verCuenta({ negocio: T, lineas: [{ item, qty: 1, v: null }], como, dir }); return v.total; };
     const pedir = async (item, x) => { await P.sesion(C); const r = await mandarApartado({ negocio: T, lineas: [{ item, qty: 1, v: null }], ...(await cuando()), clave: crypto.randomUUID(), ...x }); if (!r.ok) throw new Error('no se pudo apartar: ' + JSON.stringify(r)); return r.numero; };
+    const cuota = async (num) => (await q1(`select min(z.seq)::int as s from layaway_payments z join layaway_plans y on y.id = z.plan_id join operations o on o.id = y.operation_id where o.number = $1 and z.seq >= 1 and z.status in ('due', 'late')`, [num]))?.s; // S-65 · la que se ve en la pantalla
     const panel = async (num, a) => { await P.sesion(duena); const r = await apartadoAccionPanel(T, num, a); if (!r.ok) throw new Error(`panel ${a.que}: ` + JSON.stringify(r)); return r; };
     const pago = (num) => q1(`select p.status as st, p.amount_cents as amt, p.refunded_cents as ref, (select count(*)::int from refunds r where r.payment_id = p.id and r.status = 'done') as devs, (select coalesce(sum(r.amount_cents), 0)::int from refunds r where r.payment_id = p.id and r.status = 'done') as salio
       from payments p join operations o on o.id = p.operation_id where o.number = $1 and p.kind = 'full' order by p.id desc limit 1`, [num]);
@@ -95,8 +96,8 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     await P.sesion(duena); r = await apartadoAccionPanel(T, e2, { que: 'cancelarEncargo', motivo: 'cierre', texto: '' }); ok(r.ok && (await dinero(e2)) === 0, 'la tienda lo cancela y vuelve todo', r); await barrer(); ok((await cola(e2)).nota === 'resuelta_sola', 'y la alerta se cierra sola');
 
     console.log('6 · El plan terminado de pagar');
-    const pl = await pedir(VAJILLA, { plan: { pm: PM, acepto: true } }); await panel(pl, { que: 'tengo' }); await panel(pl, { que: 'pagoTienda' }); await barrer(); ok(!(await op(pl)).g, 'un plan a medias no entra');
-    await panel(pl, { que: 'pagoTienda' }); await barrer(); ok((await op(pl)).g?.dias === 15 && !(await avisos(pl)).length, 'terminado: 15 días, sin repetirle el aviso de «pasa a recogerlo»');
+    const pl = await pedir(VAJILLA, { plan: { pm: PM, acepto: true } }); await panel(pl, { que: 'tengo' }); await panel(pl, { que: 'pagoTienda', cuota: await cuota(pl) }); await barrer(); ok(!(await op(pl)).g, 'un plan a medias no entra');
+    await panel(pl, { que: 'pagoTienda', cuota: await cuota(pl) }); await barrer(); ok((await op(pl)).g?.dias === 15 && !(await avisos(pl)).length, 'terminado: 15 días, sin repetirle el aviso de «pasa a recogerlo»');
     await pasan(pl, 3); await barrer(); L = await avisos(pl); ok(L.length === 1, `a los 3 días: «${L[0]}»`, L); await pasan(pl, 16); await barrer(); ok(!!(await cola(pl)) && (await dinero(pl)) === 1800, 'pasados sus días, al equipo, con su dinero intacto');
     await panel(pl, { que: 'recogio' }); await barrer(); ok((await op(pl)).st === 'done' && (await cola(pl)).nota === 'resuelta_sola' && (await SR.guardaDe({ usuario: C }, pl)) === null, 'si al fin lo recoge, todo se cierra');
 

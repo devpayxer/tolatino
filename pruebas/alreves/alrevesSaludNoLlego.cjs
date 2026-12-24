@@ -7,7 +7,12 @@ const R = ENT.RAIZ, G = 'saludNoLlego', FA = 'apps/web/lib/salud-faltas.ts', CI 
 const casos = [
   [FA, "and o.business_id = $2 and o.kind = 'appointment'", "and o.kind = 'appointment'", 'nunca en toda la app'],
   [FA, 'o.done_at > now() - make_interval(months => ${cfgSql("sp_nollego_meses")})', 'true', 'una falta vieja no cuenta'],
-  [FA, "h.reason = 'noatendio'", "h.reason = 'otra'", 'la persona discutió'],
+  [FA, "h.reason in ('noatendio', 'sifui')", "h.reason = 'noatendio'", 'la persona discutió'],
+  [FA, " or ${ACEPTADO_SQL}", '', 'no hace paciente'],
+  [FL, "done_at = null, details = details - 'nl'", 'done_at = null', 'la marca se quita con su espera'],
+  [FL, 'if (o.det?.rubro === "salud") await ev(c, o.id, "reopened"', 'if (false) await ev(c, o.id, "reopened"', 'deshacer un «No llegó» de Doctores no lo deja escrito en la línea'],
+  [AC, 'paso === "deshacer") return auditar', 'paso === "otra") return auditar', 'escrito en la auditoría'],
+  ['apps/web/lib/cita-no-llego.ts', " and o.details->>'rubro' is distinct from 'salud'", '', '«Sí fui» en Doctores'],
   [FA, 'select h.call_after_noshow from', 'select true from', 'encendió «Que llame»'],
   [FA, "bool_or(o.status = 'done' and coalesce(o.status_detail, '') <> 'noshow')", "bool_or(o.status = 'done')", 'no hace paciente'],
   [CI, 'if (hist.debeLlamar) {', 'if (false) {', 'dentro de su transacción'],

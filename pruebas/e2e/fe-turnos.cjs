@@ -213,10 +213,15 @@ const HOY = `hoy_en_ciudad('hzl')`;
     await d.goto(`${B}/admin/usuarios/${ana}?tab=privacidad`); await pulsa('Ver como (solo lectura)'); await d.locator('textarea').last().fill('Prueba de Ig-6'); await pulsa('Ver');
     await d.getByText(/^AVISOS · \d+$/).first().waitFor({ timeout: 20000 }); ok(!NADA.test(await d.innerText('body')), '«Ver como»: ni la parte de turnos ni sus avisos');
     await d.screenshot({ path: OUT + 'fe-turnos-vercomo-d.png', fullPage: true });
-    await d.goto(`${B}/admin/usuarios/${ana}?tab=privacidad`); await pulsa('Exportar sus datos'); await d.locator('textarea').last().fill('Prueba de Ig-6');
-    const baja = d.waitForEvent('download', { timeout: 60000 }); await pulsa('Descargar'); const zip = await (await baja).path();
+    await d.goto(`${B}/admin/usuarios/${ana}?tab=privacidad`); await pulsa('Exportar sus datos');
+    // S-73 · Hace falta su caso abierto, y el archivo le llega a la persona: el equipo no lo baja.
+    const TK = sql(`insert into support_cases (number, user_id, city_id, topic, status, sla_due_at, is_test) values ('TK-' || (90000000 + floor(random() * 9999999))::bigint, '${ana}', 'hzl', 'cuenta', 'new', now() + interval '1 day', true) returning number`).split('\n')[0];
+    await d.getByLabel(/CASO DE SOPORTE/).fill(TK); await d.locator('textarea').last().fill('Prueba de Ig-6'); await pulsa('Pedir su archivo'); await d.getByText(/Le avisamos a la persona cuando esté listo/).first().waitFor();
+    for (let i = 0; i < 8 && sql(`select status from data_exports where user_id = '${ana}'`) !== 'listo'; i++) execSync(`curl -s -X POST -H 'x-barrido-token: ${ENT.TOK}' ${B}/api/interno/barrido`);
+    await entrar(p, tel(ana)); await p.goto(`${B}/cuenta/ajustes/privacidad/datos`); await p.getByText('Tu archivo está listo').first().waitFor();
+    const baja = p.waitForEvent('download', { timeout: 60000 }); await p.getByText('Bajar', { exact: true }).last().click(); const zip = await (await baja).path();
     const dentro = execSync(`python3 -c "import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); [print(n, z.read(n).decode('utf-8','replace')) for n in z.namelist()]" "${zip}"`, { maxBuffer: 64 << 20 }).toString();
-    ok(dentro.includes('AVISO-NORMAL') && !NADA.test(dentro), 'el ZIP que arma el equipo: trae sus avisos normales y nada de turnos, ni en los nombres de los archivos');
+    ok(dentro.includes('AVISO-NORMAL') && !NADA.test(dentro), 'el ZIP que pide el equipo y recibe la persona: trae sus avisos normales y nada de turnos, ni en los nombres de los archivos');
     ok(err.length === 0, 'sin errores en el navegador' + (err.length ? ': ' + err.join(' | ') : ''));
   } finally {
     await P.cerrarSesiones().catch(() => undefined); await P.db.end().catch(() => undefined); await b.close();

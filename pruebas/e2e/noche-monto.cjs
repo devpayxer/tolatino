@@ -56,6 +56,7 @@ const accion = async (p, nombre, args) => {
     ok(await espera(async () => /HOY SE RETIENE \$80/.test(await texto(a))), 'la pantalla ya enseña el depósito nuevo'); await a.screenshot({ path: OUT + 'noche-monto-subio.png', fullPage: true });
     await enviar(a); const n1 = await laMia(a);
     ok(pago(n1) === 'held:8000:0' && !/quedó lo menor/.test(await texto(a)), 'visto lo nuevo, se envía con eso');
+    await enviar(b); await clic(b.getByRole('button', { name: 'Hacer otro', exact: true })); // S-65 · primero le dice que ya lo pidió; otro a propósito es otro envío
     await enviar(b); ok(await espera(async () => /El precio cambió/.test(await texto(b))) && cuantas() === 1, 'la otra pestaña seguía con lo de antes: también para');
     pon(IT, 20000, 5000); await enviar(b); const n2 = await laMia(b);
     ok(pago(n2) === 'held:5000:0' && await espera(async () => /El precio bajó antes de que enviaras: quedó lo menor/.test(await texto(b))), 'bajó: se retiene lo menor y se dice'); await b.screenshot({ path: OUT + 'noche-monto-bajo.png', fullPage: true });
