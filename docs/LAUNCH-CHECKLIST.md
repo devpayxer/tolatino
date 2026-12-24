@@ -2511,6 +2511,8 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
       enseñaba la franja, cuántas veces se reconectó y qué le contestaron.
 - [ ] **→ 9k** · Causa desconocida · c6-dieta-ui en iPad con WebKit (24 dic, 51569437108, dos veces): en la vista de computadora, «ALERGIAS Y DIETA» no llega a estar viva en 15 s. En la de
       teléfono de esa misma corrida pasa, y en Chromium a 1194 de ancho está viva enseguida. Dueño: Comida 2, con el CI.
+- [ ] **→ 9k** · Lo que se escribe antes de que la pantalla termine de conectar se pinta y se pierde (24 dic): en «Pedir a hasta 3» de Autos, con el JavaScript demorado 2,5 s, la nota escrita queda en
+      «0 / 500» y el botón sigue apagado. auto-fam-flota salió roja por eso (la prueba ya espera). Falta mirar la app: con señal lenta le pasa a una persona, y puede pasar en cualquier formulario.
 - [ ] **→ 9k** · Pruebas inestables vistas el 24 dic (corrida 51569437108), ya arregladas; se cierra con tres corridas seguidas en verde:
       `beta8f` («la respuesta no espera a simbolizar» comparaba dos relojes, 1 ms; y agitaba antes de que la app escuchara, de ahí el TimeoutError) y
       `barr9t9b` (los errores que otra prueba dejó sin avisar llenaban el lote de diez).
