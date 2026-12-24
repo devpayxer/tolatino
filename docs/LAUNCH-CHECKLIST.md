@@ -2612,3 +2612,8 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · Revisar cada cierto tiempo las copias aparte que no tengan su fila (24 dic).
 - [ ] **→ 9b** · Cuando S-97 esté en main: una sola lista de categorías con aviso neutro (hoy también la llevan resenas.ts, partes-cierre.ts y negocio-se-fue.ts) (24 dic).
 - [ ] **→ 9o** · Seguridad · S-84: probar el vaciado real de Cloudflare al quitar una foto y con un video pedido por partes (24 dic).
+- [ ] **→ 9b** · Venta de Autos · AUT-29: en la ficha del concesionario, decir que el texto de los retiros de NHTSA es oficial y viene en inglés (24 dic).
+- [ ] **→ 9b** · Venta de Autos · AUT-30: en el panel, una precalificación o una oferta por tu carro no es una «visita» ni lleva dirección; comprobar lo que falta (24 dic).
+- [ ] **→ 9b** · Venta de Autos · AUT-55: el enlace de un carro oculto dice que el negocio no está; que diga que ese carro ya no está a la vista (24 dic).
+- [ ] **→ 9b** · Venta de Autos · AUT-59: la oferta por tu carro pregunta año, marca, modelo, millas y estado (24 dic).
+- [ ] **→ 9b** · Autos: prueba propia para AUT-6, 7, 8, 14, 51, 63, 64, 74 y 76, que hoy solo se miraron en el código y en pantalla (24 dic).

@@ -7,6 +7,7 @@
    se muestra. Se actualiza solo mientras espera. */
 import { refrescar } from "@/lib/nativo/senal";
 import { usd } from "@/lib/dinero-comun";
+import { rangoCot } from "@/lib/oficios-texto";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
@@ -37,6 +38,7 @@ export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null);
   // Mientras espera, se mira solo (cada 15 s).
   useEffect(() => { if (s.st !== "sent" && s.st !== "answered") return; const t = setInterval(() => refrescar(router), 15000); return () => clearInterval(t); }, [s.st, router]);
+  const [seguro, setSeguro] = useState(false); // AUT-26 y AUT-81 · cancelar cierra las respuestas y no se deshace: se pregunta antes
   const hacer = async (que: "cancelar" | "reenviar") => {
     if (ocupado) return; setOcupado(true); setError(null);
     const r = await solicitudAccion(s.numero, que).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
@@ -78,12 +80,12 @@ export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
   const solto = s.destinos.filter((x) => x.solto).map((x) => x.negocio.nombre), nadie = solto.length ? (solto.length === 1 ? E2(`${solto[0]} no puede`, `${solto[0]} can’t do it`) : E2(`${solto.join(" y ")} no pueden`, `${solto.join(" and ")} can’t do it`)) : null;
   const hayAQuien = s.destinos.some((x) => x.st === "expired" && !x.fue);
   if (nadie && !pz) {
-    H.all![3] = E2("ELIGE OTRO", "PICK ANOTHER"); H.all![5] = E2(`${nadie}. Estos precios valen hasta el ${s.valida?.es ?? ""}: reserva con otro.`, `${nadie}. These prices are good until ${s.valida?.en ?? ""}: book with another.`);
+    H.all![3] = E2("ELIGE OTRO", "PICK ANOTHER"); H.all![5] = E2(`${nadie}. Reserva con otro mientras su precio vale.`, `${nadie}. Book with another while their price is good.`);
     H.exp = ["info", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("SIN OTRO PRECIO", "NO OTHER PRICE"), nadie, hayAQuien ? E2("Nadie más te dio un precio. Mándala otra vez a los demás.", "Nobody else gave you a price. Send it again to the others.") : E2("Nadie más te dio un precio. Pídela a otro negocio.", "Nobody else gave you a price. Ask another business.")];
     H.ven![5] = E2(`${nadie} y los demás precios valían hasta el ${s.valida?.es ?? ""}. Pídela otra vez y te contestan con el precio de hoy.`, `${nadie} and the other prices were good until ${s.valida?.en ?? ""}. Ask again and they reply with today’s prices.`);
   }
   const h = H[cerrada]!;
-  const steps = [{ label: E2(`Enviada a ${n}`, `Sent to ${n}`), time: s.enviada, state: "done" }, { label: `${E2("Respuestas", "Replies")} · ${s.destinos.filter((x) => x.at && !["sent", "expired"].includes(x.st)).length}/${n}`, time: got.at(-1)?.at ?? "", state: cerrada === "fue" ? "next" : ["all", "used", "ven"].includes(cerrada) ? "done" : "current" },
+  const steps = [{ label: E2(`Enviada a ${n}`, `Sent to ${n}`), time: s.enviada, state: "done" }, { label: `${E2("Respuestas", "Replies")} · ${s.destinos.filter((x) => x.at && x.st !== "sent").length}/${n}`, time: got.at(-1)?.at ?? "", state: cerrada === "fue" ? "next" : ["all", "used", "ven"].includes(cerrada) ? "done" : "current" },
     { label: pz ? E2("Apartas la pieza", "You hold the part") : E2("Reservas", "You book"), time: "", state: cerrada === "used" ? "done" : ["all", "part"].includes(cerrada) ? "current" : "next" }];
   const abierta = !["used", "cx", "exp", "fue", "ven"].includes(cerrada);
   const reservar = (x: Destino) => router.push(`/n/${x.negocio.id}?tab=svc&of=${x.st === "see" && x.diag ? x.diag.id : (x.item ?? "")}&pre=${s.numero}`);
@@ -109,10 +111,10 @@ export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
     ...(s.form.seguro != null ? [[E2("SEGURO", "INSURANCE"), s.form.seguro ? E2("Sí, va por seguro", "Yes, insurance is involved") : E2("No", "No")] as Fila] : []),
   ];
   const otro: [string, string, () => void] = ["search", E2("Buscar otro negocio", "Find another business"), () => router.push(`/c/${s.categoria}`)];
-  const acts: [string, string, () => void][] = cerrada === "fue" ? (s.st === "expired" ? [otro] : [otro, ["close", E2("Ya no la necesito", "No longer needed"), () => void hacer("cancelar")]]) : abierta ? [["close", pz ? E2("Ya no la necesito", "No longer needed") : E2("Ya no las necesito", "No longer needed"), () => void hacer("cancelar")]]
+  const acts: [string, string, () => void][] = cerrada === "fue" ? (s.st === "expired" ? [otro] : [otro, ["close", E2("Ya no la necesito", "No longer needed"), () => setSeguro(true)]]) : abierta ? [["close", pz ? E2("Ya no la necesito", "No longer needed") : E2("Ya no las necesito", "No longer needed"), () => setSeguro(true)]]
     : cerrada === "exp" && nadie && !hayAQuien ? [otro]
     : cerrada === "exp" ? [["image", E2("Mandarla otra vez", "Send again"), () => void hacer("reenviar")]]
-    : cerrada === "ven" ? [["image", E2("Pedirla otra vez", "Ask again"), () => void hacer("reenviar")], ["close", E2("Ya no la necesito", "No longer needed"), () => void hacer("cancelar")]]
+    : cerrada === "ven" ? [["image", E2("Pedirla otra vez", "Ask again"), () => void hacer("reenviar")], ["close", E2("Ya no la necesito", "No longer needed"), () => setSeguro(true)]]
       : cerrada === "used" && s.cita ? [[pz ? "bag" : "calendar", pz ? E2("Ver tu apartado", "See your hold") : E2("Ver tu cita", "See your booking"), () => router.push(pz ? `/apartado/${s.cita}` : `/cita/${s.cita}`)]] : [];
   const meta = (x: Destino) => x.millas != null ? (tr ? E2(`${x.millas} mi hasta donde recoge`, `${x.millas} mi to the pickup`) : `${x.millas} mi`) : E2("Misma ciudad", "Same city");
   const tarjeta = (x: Destino) => {
@@ -136,15 +138,16 @@ export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
         {p.hasta && <div className="text-[11.5px] font-semibold text-ink/60">{E2(`El precio vale hasta el ${p.hasta.es}.`, `The price is good until ${p.hasta.en}.`)}</div>}
         {p.apartar && <div className="grid"><Button block icon="bag" onClick={() => apartar(x)}>{E2("Apartar con este", "Hold with this one")}</Button></div>}
       </div>);
-    const rng = r.lo ? `${dinero(r.lo)}–${dinero(r.hi ?? r.lo)}` : "";
+    const rng = r.lo ? rangoCot(r.lo, r.hi ?? r.lo) : "";
     return (
       <div key={x.negocio.id} className={`${caja} flex flex-col gap-3 p-3.5 ${elegida ? "border-[1.5px] border-ink" : ""}`}>{quien}
         <div className="flex flex-wrap items-baseline justify-between gap-2"><span className="font-display text-[26px] font-extrabold leading-none tracking-[-0.04em]">{x.st === "see" ? E2("Hay que verlo", "Needs a look") : rng}</span>
           {r.dias && <span className="font-mono text-[10px] font-bold tracking-[0.1em] text-ink/60">{E2(`TARDA ${String(r.dias).toUpperCase()}`, `TAKES ${String(r.dias).toUpperCase()}`)}</span>}</div>
-        {x.st === "see" && rng && <div className="text-[12.5px] font-semibold text-ink/60">{E2(`Rango amplio: ${rng}. Se cierra con el diagnóstico en el taller.`, `Wide range: ${rng}. The diagnosis at the shop narrows it.`)}</div>}
+        {x.st === "see" && rng && <div className="text-[12.5px] font-semibold text-ink/60">{(r.hi ?? r.lo) === r.lo ? E2(`Calculan ${rng}. Se confirma con el diagnóstico en el taller.`, `They expect ${rng}. The diagnosis at the shop confirms it.`) : E2(`Rango amplio: ${rng}. Se cierra con el diagnóstico en el taller.`, `Wide range: ${rng}. The diagnosis at the shop narrows it.`)}</div>}
         {(r.inc ?? []).length > 0 && <div><div className={K}>{E2("QUÉ INCLUYE", "WHAT IS INCLUDED")}</div><div className="mt-2 flex flex-col gap-1.5">{r.inc!.map((t) => <div key={t} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.45] text-ink/75"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open)" strokeWidth={2.2} /></span>{t}</div>)}</div></div>}
         {(r.chg ?? []).length > 0 && <div><div className={K}>{E2("QUÉ PUEDE CAMBIARLO", "WHAT CAN CHANGE IT")}</div><div className="mt-2 flex flex-col gap-1.5">{r.chg!.map((t) => <div key={t} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.45] text-ink/65"><span className="grid flex-none pt-0.5"><Icon name="info" size={13} color="rgba(11,14,18,.6)" /></span>{t}</div>)}</div></div>}
         {r.nota && <p className="m-0 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{r.nota}</p>}
+        {abierta && x.vale && <div className="text-[11.5px] font-semibold text-ink/60">{E2(`El precio vale hasta el ${x.vale.es}.`, `The price is good until ${x.vale.en}.`)}</div>}
         {abierta && <div className="grid"><Button block onClick={() => reservar(x)}>{E2("Reservar con este", "Book with this one")}</Button></div>}
       </div>);
   };
@@ -177,7 +180,11 @@ export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
             {s.fotos.length > 0 && <div className="flex flex-wrap gap-2 border-t border-ink/[.06] py-[11px]">{s.fotos.map((u) => <span key={u} className="h-14 w-14 rounded-xl bg-photo-bg" style={fondo(u, 56)} />)}</div>}
           </div>
         </div>
-        {acts.length > 0 && <div className="grid grid-cols-1 gap-2">{acts.map(([icon, l, on]) => <div key={l} className="grid"><Button variant="secondary" size="md" icon={icon} disabled={ocupado} onClick={on}>{l}</Button></div>)}</div>}
+        {seguro && acts.length > 0 ? <div data-pieza="cancelar-solicitud" role="group" className="rounded-[18px] border border-ink/[.07] bg-white p-4">
+          <div className="font-display text-[16px] font-extrabold tracking-[-0.02em]">{E2("¿Cancelar esta solicitud?", "Cancel this request?")}</div>
+          <div className="mt-1 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2("Los negocios dejan de verla y lo que contestaron ya no se puede usar.", "Businesses stop seeing it and their replies can no longer be used.")}</div>
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2"><Button variant="primary" size="md" disabled={ocupado} onClick={() => setSeguro(false)}>{E2("No, dejarla abierta", "No, keep it open")}</Button><Button variant="secondary" size="md" icon="close" disabled={ocupado} onClick={() => { setSeguro(false); void hacer("cancelar"); }}>{E2("Sí, cancelarla", "Yes, cancel it")}</Button></div>
+        </div> : acts.length > 0 && <div className="grid grid-cols-1 gap-2">{acts.map(([icon, l, on]) => <div key={l} className="grid"><Button variant="secondary" size="md" icon={icon} disabled={ocupado} onClick={on}>{l}</Button></div>)}</div>}
         <div className="flex items-center gap-2.5 rounded-[14px] bg-signal/[.12] px-3.5 py-3"><Icon name="shield" size={16} color="var(--tl-open-text)" /><span className="text-pretty text-[12.5px] font-extrabold leading-[1.4] text-open-text">{pz ? E2("Apartar no cobra nada: la recoges en el negocio y pagas en caja.", "Holding charges nothing: you pick it up at the business and pay at the counter.") : fl ? E2("Son precios con lo que contaste de tu flota. El precio final se confirma por escrito antes de empezar y nada se hace sin tu OK.", "These prices are based on what you told them about your fleet. The final price is confirmed in writing before starting and nothing is done without your OK.") : E2("Son precios con tu descripción. El estimado final sale al ver el vehículo y nada se hace sin tu OK.", "These are prices from your description. The final estimate comes once they see the vehicle and nothing is done without your OK.")}</span></div>
       </div>
     </div>

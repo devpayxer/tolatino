@@ -18,16 +18,16 @@ export const ETAPA_SQL = `case when ${CITA_A_MEDIAS} then 'media' when ${CITA_SI
 export const VIAJE_MARCADO = `(coalesce(o.status_detail, '') in ('camino', 'recogida') or exists (select 1 from run_seats s where s.operation_id = o.id and s.status in ('boarded', 'noshow')))`;
 export const VIAJE_EN_MARCHA = `(o.kind = 'trip' and o.status = 'confirmed' and ${VIAJE_MARCADO})`;
 /* En el local del negocio (Hogar va siempre a la casa; Auto y Belleza, si se pidió a domicilio: ahí está «No llegó»), pasados los minutos de Configuración desde la hora, y hasta 7 días. */
-const VA_A_DOMICILIO = `(coalesce(o.details->>'rubro', '') = 'hogar' or coalesce(o.details->>'dom', '') = 'true')`;
+export const A_DOMICILIO = `(coalesce(o.details->>'rubro', '') = 'hogar' or coalesce(o.details->>'dom', '') = 'true')`;
 /* KC (24 dic) · Quien ya dijo que sí se hizo no dice además que no lo atendieron (tiene su Ayuda cuando quede hecha); y si el negocio dijo que no se hizo, ya lo revisa el equipo. */
 const SIN_DECIR = `(o.details #>> '{sm,si}' is null and o.details #>> '{sm,no}' is null)`;
-export const PUEDE_NO_ATENDIDA = `(${CITA_SIN_EMPEZAR} and not ${VA_A_DOMICILIO} and ${SIN_DECIR}
+export const PUEDE_NO_ATENDIDA = `(${CITA_SIN_EMPEZAR} and not ${A_DOMICILIO} and ${SIN_DECIR}
     and o.scheduled_at <= now() - make_interval(mins => ${cfgSql("cita_noatendio_min")}) and o.scheduled_at > now() - interval '7 days')`;
 
 /* La Ayuda con la cita abierta, dicha en Tu cita (citas › citaVista) con las mismas reglas de arriba. momento: 'media' o 'noatendio' = ya se puede pedir. desde: en el local y sin
    empezar, la hora en que se abre «No me atendieron». Con alias c = cities; va en el select de la cita, sin otra consulta. */
 export const PEDIR_AYUDA_SQL = `case when ${CITA_A_MEDIAS} then 'media' when ${PUEDE_NO_ATENDIDA} then 'noatendio' end as ay_momento,
-       case when ${CITA_SIN_EMPEZAR} and not ${VA_A_DOMICILIO} and ${SIN_DECIR} then to_char((o.scheduled_at + make_interval(mins => ${cfgSql("cita_noatendio_min")})) at time zone c.timezone, 'FMHH12:MI AM') end as ay_desde`;
+       case when ${CITA_SIN_EMPEZAR} and not ${A_DOMICILIO} and ${SIN_DECIR} then to_char((o.scheduled_at + make_interval(mins => ${cfgSql("cita_noatendio_min")})) at time zone c.timezone, 'FMHH12:MI AM') end as ay_desde`;
 export type PedirAyuda = { puede: boolean; momento: "media" | "noatendio" | null; desde: string | null };
 export const pedirAyuda = (r: { ay_momento: PedirAyuda["momento"]; ay_desde: string | null; ayuda: unknown }): PedirAyuda => ({ puede: !!r.ay_momento && !r.ayuda, momento: r.ay_momento, desde: r.ay_desde });
 

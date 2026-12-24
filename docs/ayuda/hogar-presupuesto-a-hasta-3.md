@@ -40,7 +40,7 @@ Para volver a una solicitud: **Mi cuenta › Mis cotizaciones** o el aviso.
 | Un negocio ya no recibe | «Uno de esos negocios ya no recibe presupuestos. Elige otro.» |
 | Respondieron todos | **YA RESPONDIERON TODOS**: compara y reserva la visita de uno. |
 | Reservas con uno y ese negocio dice que no puede (o cancela la cita) | Si dejaste depósito, vuelve a ti, y puedes elegir a otro de los que te respondieron, si su precio todavía vale: en la cita toca **Elegir otro presupuesto**. El que no pudo ya no sale como opción. Si no queda ningún precio que valga, toca **Ver tu presupuesto** y mándalo otra vez. |
-| Pasan siete días desde el primer precio | **VENCIÓ**: esos precios ya no valen. Toca **Pedirlo otra vez**. |
+| Pasan los siete días de un precio | Cada precio vale siete días desde que ese negocio contestó, y su fila dice hasta qué día. El que se pasa dice **VENCIÓ**; los demás siguen. Cuando ya no vale ninguno, la solicitud dice **VENCIÓ**. Toca **Pedirlo otra vez**. |
 | To'Latino apagó la función | «Por ahora no se puede pedir presupuesto a varios negocios.» Lo que ya pediste sigue su curso. |
 
 **Quién ve qué.** Los negocios que elegiste ven tu nombre con la inicial del apellido, lo que contaste, tus respuestas y tus fotos mientras su aviso está vivo.
@@ -91,7 +91,7 @@ To get back to a request: **My account › My quotes** or the alert.
 | A business no longer takes requests | The screen asks you to pick another. |
 | Everyone replied | Compare and book one visit. |
 | You book with one and that business can't do it (or cancels the appointment) | If you left a deposit, it goes back to you, and you can choose another of the ones that replied, if its price is still good: on the booking, tap **Choose another estimate**. The one that couldn't is no longer an option. If no price is still good, tap **See your estimate request** and send it again. |
-| Seven days pass from the first price | **EXPIRED**: those prices are no longer good. Tap **Ask again**. |
+| A price’s seven days pass | Each price is good for seven days from that business’s reply, and its row says until what day. One that runs out says **EXPIRED**; the others stay. When none is good anymore, the request says **EXPIRED**. Tap **Ask again**. |
 | To'Latino turned the feature off | «Asking several businesses for an estimate is not available right now.» What you already asked carries on. |
 
 **Who sees what.** The businesses you picked see your name with the initial of your last name, what you told them, your answers and your photos while their alert is alive.

@@ -10,6 +10,8 @@ import type { DevCuenta } from "@/lib/devolucion-cancelar";
 import { comoPagoL, esComoPago, type ComoPago } from "@/lib/pago-local";
 import { proximaPoner } from "@/lib/salud-proxima";
 import { sesionPoner } from "@/lib/salud-sesiones";
+import { llamarAlCliente, type Ausencia } from "@/lib/no-pude-entrar";
+import { pedirPararAlEquipo, retirarLoMandado } from "@/lib/estimado-silencio";
 import { alFreno, Freno } from "@/lib/cierre-citas";
 import { frenoPersona } from "@/lib/fuera-de-horario";
 import type { Res } from "./acciones";
@@ -34,7 +36,7 @@ async function auditar(c: PoolClient, a: Acceso, action: string, after: unknown)
     [a.yo.id, action, a.negocio.id, a.negocio.city_id, JSON.stringify(after ?? null)]);
 }
 
-export async function citaResponder(id: string, numero: string, paso: PasoCita, millas?: number | string | null, cierre?: Cierre | null): Promise<Res> {
+export async function citaResponder(id: string, numero: string, paso: PasoCita, millas?: number | string | null, cierre?: Cierre | null, ausencia?: Ausencia | null): Promise<Res> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   if (!PASOS.has(paso)) return no("Esa acción no existe.", "That action does not exist.");
@@ -54,9 +56,28 @@ export async function citaResponder(id: string, numero: string, paso: PasoCita, 
     if (a.negocio.category_id === "NEG-SALUD" && paso === "deshacer") return auditar(c, a, "cita.abierta", { cita: numero, estado: "Abierta otra vez" });
     await auditar(c, a, `cita.${paso === "noseguro" ? "por_decidir" : paso}`, // sin decir que es por su seguro
       { cita: numero, estado: PASO_L[paso], ...(q ? { ...(a.negocio.category_id === "NEG-SALUD" ? {} : { total_cents: q.total }), ...(q.como ? { pago: comoPagoL(true)[q.como] } : {}) } : {}) });
-  }, mi, ci).catch(alFreno);
+  }, mi, ci, paso === "nadie" && ausencia && typeof ausencia === "object" ? ausencia : null).catch(alFreno);
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
+}
+/* 24 dic · «Llamar» al cliente desde su cita: queda anotado y contesta el número. Retirar el estimado o «Algo más» sin contestar. Pedir que el equipo pare un trabajo ya aprobado. Todas piden «ord». */
+export async function citaLlamar(id: string, numero: string): Promise<{ ok: true; tel: string } | { ok: false; mensaje: { es: string; en: string } }> {
+  const a = await entrar(id);
+  if (!a) return { ok: false, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
+  const r = await llamarAlCliente(a.negocio.id, String(numero ?? ""), a.yo.id, (c) => auditar(c, a, "cita.llamar", { cita: numero }));
+  return r.ok ? r : { ok: false, mensaje: r.msg };
+}
+export async function citaRetirarEstimado(id: string, numero: string): Promise<Res> {
+  const a = await entrar(id);
+  if (!a) return SIN_ACCESO;
+  const r = await retirarLoMandado(a.negocio.id, String(numero ?? ""), a.yo.id, (c) => auditar(c, a, "cita.retirar_estimado", { cita: numero }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
+}
+export async function citaParar(id: string, numero: string, nota: string): Promise<Res> {
+  const a = await entrar(id);
+  if (!a) return SIN_ACCESO;
+  const r = await pedirPararAlEquipo(a.negocio.id, String(numero ?? ""), String(nota ?? ""), a.yo.id, (c) => auditar(c, a, "cita.parar", { cita: numero, motivo: String(nota ?? "").slice(0, 200) }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }
 /* 22 dic (D5) · Cómo le pagaron, con la cita ya cerrada. El mismo permiso que la cierra (ord). */
 export async function citaPagoMarcar(id: string, numero: string, como: ComoPago): Promise<Res> {

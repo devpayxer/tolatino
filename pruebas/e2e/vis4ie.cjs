@@ -267,6 +267,12 @@ async function inscFe(p, neg, svc, o = {}) {
     `el día especial (${DE}, 10 AM a 12 PM) ofrece solo sus horas: ${horasDE.join(' · ')}`);
   sql(`update special_hours set status = 'removed', removed_at = now() where business_id = '${RB}' and status = 'active' and label->>'es' = 'prueba 0164'`);
 
+  // 10c · AUT-50 · Un servicio de carros, en la pantalla de pedir: sin precio dice «Pregunta el precio» y nunca «Gratis», y la grúa no se pide como oferta; con precio, dice su precio (lo gratis es la llamada). Solo lee.
+  const svcAut = (neg, n) => sql(`select id from items where business_id = '${neg}' and module = 'svc' and name->>'es' = '${n}' and removed_at is null order by id limit 1`);
+  const revisa = async (neg, n) => { await d2.goto(`${B}/n/${neg}/ver?item=${svcAut(neg, n)}`); await d2.getByText('Antes de enviar').first().waitFor(); return (await d2.locator('body').innerText()).replace(/\s+/g, ' '); };
+  const tGrua = await revisa('cash-for-cars-pa', 'Grúa'); ok(/Pregunta el precio/.test(tGrua) && !/Gratis/.test(tGrua) && /Pedir cita/.test(tGrua) && !/Oferta en efectivo/i.test(tGrua), 'la grúa sin precio dice «Pregunta el precio», no «Gratis», y se pide como cita');
+  const tGap = await revisa('primer-carro-financiamiento', 'GAP'); ok(/\$495/.test(tGap) && !/GAP Gratis|PRECIO Gratis/.test(tGap), 'el GAP dice $495; lo gratis es la llamada');
+
   // 11 · Ningún pago en todo el flujo.
   ok(pagos() === pagos0 && pagos0 === '0', 'ningún pago ni retención en visitas ni en Iglesias');
   ok(err.length === 0, 'sin errores en el navegador' + (err.length ? ': ' + err.join(' | ') : ''));

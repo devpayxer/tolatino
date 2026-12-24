@@ -11,9 +11,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, type ComponentType, type MouseEvent } from "react";
 import type { Casa, OficioPub, OficiosPublico, Vehiculo } from "@/lib/oficios-publico";
 import type { AskServicio } from "@/lib/catalogo-sub";
-import { PRE_K, cobroMinimo, desdeDe, detalleL, minimoUnidad, precioL, normalizarMedida, puedeNoSaber, puedePre, siNoDe, unidadDe, visitaCero } from "@/lib/oficios-texto";
+import { PRE_K, cobroMinimo, desdeDe, detalleL, minimoUnidad, paraDeposito, precioCitaL, precioL, normalizarMedida, puedeNoSaber, puedePre, siNoDe, unidadDe, valeCita, visitaCero } from "@/lib/oficios-texto";
 import { conLoQueFalta, precioLista, precioOpcionL } from "@/lib/opciones-svc";
-import { admiteLlanta, admitePq, admitePz, conVisitaCot } from "@/lib/solicitudes-comun";
+import { admiteLlanta, admitePq, admitePz, conVisitaCot, cotEnPausa } from "@/lib/solicitudes-comun";
+import type { DeCot } from "@/lib/solicitudes";
 import { visitaDelPresupuesto } from "./visita/acciones";
 import { casaElegir, casaGuardar, vehiculoElegir, vehiculoGuardar } from "./acciones-oficio";
 import { abrirComoLlegar } from "@/lib/como-llegar";
@@ -108,7 +109,8 @@ export function modoDe(op: OficiosPublico, s: OficioPub, tienda: boolean, pre = 
   // C-2b · Un servicio por llanta con «precio según la medida» (a.pm) no se reserva: se pregunta el precio (la página de pieza). Con un pre-estimado o
   // presupuesto de ese servicio (?pre=) sí se reserva. Sin Preguntar precio disponible (cotizaciones o piezas apagadas), se llama.
   const pm = auto && admiteLlanta(a) && !pre && !a.walk && op.can, pmGo = pm && !op.cotOff && !op.solOff.pz;
-  const llamar = (s.k === "grua" && !desp) || (s.k === "emer" && !emer) || (s.k === "plan" && !plan) || !op.can || acc === "llamar" || (acc === "piezas" && !tiendaGo) || (pm && !pmGo)
+  // S-107 (AUT-84) · Con las cotizaciones en pausa, lo que «Se cotiza» se llama (con una cotización ya contestada sí se reserva): el servidor dice lo mismo.
+  const llamar = (cotEnPausa(s.k, op.cotOff, pre) && !a.walk) || (s.k === "grua" && !desp) || (s.k === "emer" && !emer) || (s.k === "plan" && !plan) || !op.can || acc === "llamar" || (acc === "piezas" && !tiendaGo) || (pm && !pmGo)
     // 22 dic · Lo que se reserva con día y hora necesita a alguien del equipo que reciba visitas (op.atiende): sin nadie, se llama (antes la reserva moría en un paso sin días).
     || (!op.atiende && !a.walk && !desp && !emer && !plan && !pm && !tiendaGo && !cotizarSolo);
   return { acc, tiendaGo, cotizarSolo, emer, desp, plan, llamar, pm, pmGo, nodom: false };
@@ -137,10 +139,10 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
   const [casas, setCasas] = useState<Casa[]>(op?.casas ?? []);
   const [sheet, setSheet] = useState<null | "veh" | "casa">(null);
   // 4e: «Reservar con este pre-estimado» abre la hoja del servicio (?of=servicio&pre=P-…) y el Booking lleva el pre-estimado.
-  const [pre, setPre] = useState<{ num: string; svc: string; visita?: number | null } | null>(null); // vale para ese servicio, no para los demás de la ficha
+  const [pre, setPre] = useState<{ num: string; svc: string; de?: DeCot | null } | null>(null); // vale para ese servicio, no para los demás de la ficha
   useEffect(() => {
     const q = new URLSearchParams(window.location.search), of = q.get("of"), p = q.get("pre");
-    if (p && of && /^[PQ]-\d{1,10}$/.test(p)) { setPre({ num: p, svc: of }); void visitaDelPresupuesto(op?.negocio.id ?? "", of, p).then((visita) => setPre((x) => (x?.num === p ? { ...x, visita } : x))).catch(() => undefined); }
+    if (p && of && /^[PQ]-\d{1,10}$/.test(p)) { setPre({ num: p, svc: of }); void visitaDelPresupuesto(op?.negocio.id ?? "", of, p).then((de) => setPre((x) => (x?.num === p ? { ...x, de } : x))).catch(() => undefined); }
     if (of && /^\d{1,18}$/.test(of) && op?.servicios.some((s) => s.id === of)) setHoja({ svc: of, opts: {}, adds: [], sz: null, wm: null });
   }, [op]);
   if (!op) return null;
@@ -162,7 +164,7 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
       ...seccionesDe(op.servicios.filter((s) => !grupos.some((g) => g.e.id === s.sub)))];
   }
   const notes: [string, string][] = [];
-  notes.push(auto ? ["shield", E2("Nada se hace ni se cobra sin tu OK. El taller te da el estimado antes de tocar el carro.", "Nothing is done or charged without your OK. The shop gives you the estimate before touching the car.")]
+  notes.push(auto ? ["shield", E2("Nada se hace ni se cobra sin tu OK. Si hace falta un estimado, te llega antes de tocar el carro.", "Nothing is done or charged without your OK. If an estimate is needed, you get it before they touch the car.")]
     : ["shield", E2("Precio completo antes de empezar. Si algo cambia, te pregunta primero.", "Full price before starting. If something changes, they ask you first.")]);
   for (const k of ESP_NOTA) if (op.esp[k] === true) notes.push(["check", espPublica(k, !es)]);
   for (const x of op.etq ?? []) notes.push(["check", nm(x)]); // ASE, inspector de PA, seguros: el rótulo vigente del Super Admin
@@ -259,7 +261,7 @@ export function OfHoja({ v }: { v: Of }) {
   if (!q) return null;
   const s0 = op.servicios.find((x) => x.id === q.svc);
   if (!s0) return null;
-  const s = conVisitaCot(s0, v.pre?.svc === s0.id ? v.pre.visita : null); // H-2 · con su presupuesto, la visita a lo que se comparó
+  const s = conVisitaCot(s0, v.pre?.svc === s0.id ? v.pre.de?.visita : null); // H-2 · con su presupuesto, la visita a lo que se comparó
   const up = (o: Partial<Hoja>) => v.setHoja({ ...q, ...o });
   const a = s.a ?? {};
   // El tamaño del carro (lavado): del vehículo si lo hay; si no, se elige.
@@ -287,10 +289,13 @@ export function OfHoja({ v }: { v: Of }) {
   if (libre) total = Math.max(total * minimoUnidad(s), cobroMinimo(s));
   q.adds.forEach((i) => { const x = extras[i]; if (x) { total += x.p; dur += x.m; } });
   const precioOk = !a.sz || szIdx != null;
-  const dep = depositoVer(op, s, total, auto ? null : v.casa), zipM = auto ? null : zipMalo(op, s, total, v.casa, es);
+  // S-107 · Con su cotización, lo que vale es lo cotizado y los extras (valeCita, la misma cuenta del Booking y del servidor).
+  const vale = valeCita(s, total, q.adds.reduce((m, i) => m + (extras[i]?.p ?? 0), 0), v.pre?.svc === s0.id ? v.pre.de?.cot : null, cambios), sDep = paraDeposito(s, vale);
+  total = vale.total;
+  const dep = depositoVer(op, sDep, total, auto ? null : v.casa), zipM = auto ? null : zipMalo(op, sDep, total, v.casa, es);
   // HGR-40 · Una visita a $0: «Gratis» solo si el negocio la marcó (s0: conVisitaCot da por gratis toda visita cotizada en $0); si no, sin cargo y con su depósito.
   const cero = visitaCero({ gratis: s0.gratis, dep, siNo: siNoDe(s, total) }, es);
-  const totalL = sinTotal ? E2("No disponible", "Not available") : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : precioOk ? `${((["desde", "pres"].includes(s.k) && s.visita == null) || libre || F.desde) && total > 0 ? E2("Desde ", "From ") : ""}${s.k === "plan" ? precioL({ ...s, cents: total }, es) : total ? dinero(total) : cero.corto}` : `${E2("Desde ", "From ")}${dinero(total)}`;
+  const totalL = sinTotal ? E2("No disponible", "Not available") : vale.cot ? precioCitaL(total, { desde: vale.abierto, hasta: vale.hasta }, es) : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : precioOk ? `${((["desde", "pres"].includes(s.k) && s.visita == null) || libre || F.desde) && total > 0 ? E2("Desde ", "From ") : ""}${s.k === "plan" ? precioL({ ...s, cents: total }, es) : total ? dinero(total) : cero.corto}` : `${E2("Desde ", "From ")}${dinero(total)}`;
   const pend = groups.find((g) => !g.done), bad = (!!cpU && !cpU.ok) || !!zipM, sinDato = auto ? vehM === "req" && !v.veh : !v.casa;
   // Lo que no tiene Booking en este bloque: la grúa y «solo sin cita» se llaman o se visitan; emergencia, presupuesto a
   // varios y planes llegan con sus bloques (4e y 4f): por ahora se llama al negocio.

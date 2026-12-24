@@ -155,8 +155,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["encargos", async () => (await import("./encargos-ciclo")).barrerEncargos()],
         // 21 dic (mandato D de Auto, cambio 14) · El vehículo de las citas de antes (operations.vehicle_id), por tandas y se apaga solo al terminar.
         ["vehiculosRelleno", async () => (await import("./vehiculos")).rellenarVehiculoCitas()],
-        // 21 dic (mandato D de Auto, cambios 16 y 24b) · «Te espera tu OK»: el estimado con 4 h sin respuesta, una vez por cita y solo entre las 7 y las 21 h locales.
-        ["estimadoEspera", async () => (await import("./estimados")).avisarEsperaEstimado()],
+        // 21 dic (mandato D de Auto, cambios 16 y 24b) · «Te espera tu OK»: y 24 dic: el de la hora límite y, si nadie contesta, el silencio cuenta como «no» (lib/estimado-silencio.ts). Solo de día.
+        ["estimadoEspera", async () => (await import("./estimado-silencio")).barrerEstimadosSinRespuesta(citas.AVISOS)],
         // 21 dic (mandato D de Auto, D-4) · Recordatorios del carro (una vez por ciclo, en la hora local) y retiros nuevos para el modelo y año (cambio 20).
         ["vehRecordatorios", async () => (await import("./recordatorios-veh")).barrerRecordatoriosVeh()],
         // 23 dic (Hogar H-7) · Recordatorios de la casa: una vez por ciclo, en la hora de la ciudad de la persona.

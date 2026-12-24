@@ -1,7 +1,7 @@
 # Pedir cita en un taller o un servicio del hogar · Booking for auto shops and home services
 
 _Pantallas: la ficha › **Servicios** (hoja del servicio, **Tu vehículo**, **Tu casa**) y el Booking (`/n/{negocio}/visita`: APP-NEG-AUTO-BOOKING y
-APP-NEG-HOGAR-BOOKING). Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
+APP-NEG-HOGAR-BOOKING). Versión: 24 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 - **Tu vehículo (Auto):** marca, modelo, año, millaje y tipo (carro, SUV o pickup, van, moto, camión o diésel). Se guarda
@@ -30,6 +30,8 @@ APP-NEG-HOGAR-BOOKING). Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
   medida da menos, pagas el mínimo y la cuenta lo dice. Si no la sabes, toca **No sé la medida**: reservas con el mínimo y el negocio mide y te manda el precio antes de seguir.
 - **¿Cuántas horas? (Hogar, por hora):** eliges las horas con **Uno menos** y **Uno más**, desde el mínimo del negocio hasta 10. Ves la cuenta y tu visita aparta ese tiempo.
 - En los dos es un estimado: lo final se aprueba en tu casa.
+- **Con una cotización:** el total es lo que te cotizaron, no el precio publicado. Un solo precio es el total; un rango se ve como rango. El depósito se calcula sobre eso y nunca lo pasa.
+- **«Desde» y «Se cotiza» (Auto):** no son un total. Tu cita dice «Desde» o el rango, y el taller te manda el precio para que lo apruebes antes de terminar.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -50,6 +52,7 @@ APP-NEG-HOGAR-BOOKING). Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
 | Reservas la visita sin cargo de una garantía | No cuenta para esos límites. |
 | Quieres más del tope de la cantidad | El selector se detiene en el tope (6 llantas, 6 sensores o 3 ejes). |
 | Tu medida pasa del tope (20,000 pie², 20 cuartos o 60 salidas) o el total pasa de $20,000 | No se reserva así: pide un presupuesto. |
+| El negocio tiene las cotizaciones en pausa y el servicio «Se cotiza» | No se reserva en línea: el botón es para llamar. Si ya tienes su respuesta y sigue vigente, sí reservas con ella. |
 | El negocio cambió el precio mientras reservabas | No se envía ni se retiene nada: «El precio cambió», y ves el nuevo. |
 | Tu depósito es mayor que lo que apruebas al final | Lo que sobre vuelve a tu tarjeta al cerrar la cita (ver `tu-cita.md`). |
 
@@ -95,6 +98,8 @@ La cantidad también sale en las Transacciones del Super Admin.
   comes to less, you pay the minimum and the math says so. If you do not know it, tap **I don't know**: you book with the minimum, and the business measures and sends you the price before going on.
 - **How many hours? (Home, by the hour):** you choose the hours with **One less** and **One more**, from the business's minimum up to 10. You see the math and your visit holds that time.
 - Both are an estimate: you approve the final price at home.
+- **With a quote:** the total is what you were quoted, not the posted price. A single price is the total; a range shows as a range. The deposit is worked out on that and never goes over it.
+- **«From» and «Quoted» (Auto):** they are not a total. Your booking says «From» or the range, and the shop sends you the price to approve before finishing.
 
 ### What happens in each case
 | Case | What happens |
@@ -115,6 +120,7 @@ La cantidad también sale en las Transacciones del Super Admin.
 | You book the free visit of a warranty | It does not count toward those limits. |
 | You want more than the quantity limit | The selector stops at the limit (6 tires, 6 sensors or 3 axles). |
 | Your size is over the limit (20,000 sq ft, 20 rooms or 60 vents) or the total is over $20,000 | It cannot be booked like this: ask for a quote. |
+| The business has quotes on pause and the service is «Quoted» | It cannot be booked online: the button is to call. If you already have their answer and it is still good, you can book with it. |
 | The business changed the price while you were booking | Nothing is sent or held: «The price changed», and you see the new one. |
 | Your deposit is more than what you approve in the end | What is left goes back to your card when the booking closes (see `tu-cita.md`). |
 

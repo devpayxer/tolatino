@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { QUEDA_PRECIO } from "./fotos-privadas";
 import { vencerEmergencias, vencerSolicitudes } from "./solicitudes";
 
 /* Mi cuenta › Mis cotizaciones: las solicitudes de la persona (pre-estimados P-, cotizaciones Q-, piezas Z- y urgencias E-, de Auto y de Hogar), lo más
@@ -19,7 +20,7 @@ export async function misSolicitudes(userId: string, cursor: string | null = nul
                  else coalesce(r.form->'svc', jsonb_build_object('es', '', 'en', '')) end as que,
             case when r.status = 'cancelled' then (case when r.form->'cierre'->>'por' = 'equipo' then 'equipo' else 'cancelada' end)
                  when r.status in ('used', 'taken') then 'elegida'
-                 when r.status in ('expired', 'nobody') or (r.status = 'sent' and r.respond_by <= now()) or (r.status = 'answered' and a.quedan and not (coalesce(r.valid_until > now(), false) or (r.respond_by > now() and exists (select 1 from request_targets x where x.request_id = r.id and x.status = 'sent')))) then 'vencida'
+                 when r.status in ('expired', 'nobody') or (r.status = 'sent' and r.respond_by <= now()) or (r.status = 'answered' and a.quedan and not (${QUEDA_PRECIO} or (r.respond_by > now() and exists (select 1 from request_targets x where x.request_id = r.id and x.status = 'sent')))) then 'vencida'
                  when r.status = 'answered' or a.resp > 0 then 'respuestas'
                  else 'esperando' end as estado,
             coalesce(a.n, 0) as enviados, coalesce(a.resp, 0) as respondieron, a.unico as negocio,

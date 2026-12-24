@@ -1,6 +1,7 @@
 import "server-only";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { FOTO_NEG } from "./foto-se-ve";
+import { QUEDA_PRECIO } from "./fotos-privadas";
 import { vencerCitas } from "./citas-flujo";
 import { db } from "./db";
 import { sinBloqueos } from "./comunidad";
@@ -175,7 +176,7 @@ export async function resumen(userId: string) {
               (select count(*)::int from job_applications where user_id = $1 and status in ('sent', 'seen', 'contact', 'interview')) as solicitudes,
               -- Mis cotizaciones con respuesta: el mismo estado «respuestas» de lib/mis-solicitudes.ts.
               (select count(*)::int from service_requests r where r.user_id = $1 and r.mode in ('pre', 'em', 'pq', 'pz', 'tr')
-                  and (r.status = 'answered' and (coalesce(r.valid_until > now(), false) or (r.respond_by > now() and exists (select 1 from request_targets x where x.request_id = r.id and x.status = 'sent')))
+                  and (r.status = 'answered' and (${QUEDA_PRECIO} or (r.respond_by > now() and exists (select 1 from request_targets x where x.request_id = r.id and x.status = 'sent')))
                     or r.status = 'sent' and r.respond_by > now() and exists (select 1 from request_targets x where x.request_id = r.id and (x.answered_at is not null or x.status = 'used')))) as cotizadas,
               (exists (select 1 from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id where o.user_id = $1 and ${OCULTO} and (o.kind in ('table', 'appointment', 'private_event') and ${UP_MESA} and o.scheduled_at < now() + interval '8 days'
                     or o.kind in ('order', 'market_order', 'hold') and o.status in ('pending', 'confirmed') and coalesce(o.stage, '') not in ('delivered', 'picked_up')))

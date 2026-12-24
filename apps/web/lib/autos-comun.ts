@@ -15,6 +15,8 @@ export type KindAutos = "lot" | "new" | "bhph" | "work" | "moto" | "rv" | "lux" 
 export const KINDS_AUTOS: KindAutos[] = ["lot", "new", "bhph", "work", "moto", "rv", "lux", "salv", "mayor", "broker", "cash", "placas", "fin", "taller", "envio"];
 /* kind(b) del prototipo: el tipo forzado gana; si no, el de sus subcategorías (CA-3: subcategories.business_type, lo lee el servidor); si no, lot. */
 export const kindAutosDe = (tipo: string | null | undefined, override?: string | null): KindAutos => tipoDe(KINDS_AUTOS, tipo, override, "lot");
+/* AUT-50 · En compra de carros, «Pedir oferta» es solo de lo que trata de vender el carro; una grúa o un trámite se piden como cita. */
+export const esOferta = (n: { es: string; en: string }) => /ofert|offer|compr|buy|vend|sell|efectivo|cash|tasaci|aval[uú]|apprais/i.test(`${n.es} ${n.en}`);
 /* Los que publican vehículos con su total en la puerta. La subasta y el mayorista quedan en directorio y contacto (§6 #20); compra en
    efectivo, placas, financiamiento, taller y envío van en Servicios (la gente pide cita o llama). */
 export const conInventario = (k: KindAutos) => ["lot", "new", "bhph", "work", "moto", "rv", "lux", "salv", "broker"].includes(k);

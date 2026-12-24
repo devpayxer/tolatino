@@ -1,11 +1,22 @@
 // Prueba al revés del guardián noLlegoSeContesta (S-104, 24 dic): se inyecta el defecto, el guardián debe fallar con SU mensaje; se restaura.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const L = 'apps/web/lib/', R = ENT.RAIZ, G = 'noLlegoSeContesta', F = L + 'citas-flujo.ts', E = L + 'ayuda-etapa.ts', A = L + 'ayuda-cita.ts', N = L + 'cita-no-llego.ts';
+const L = 'apps/web/lib/', R = ENT.RAIZ, G = 'noLlegoSeContesta', F = L + 'citas-flujo.ts', E = L + 'ayuda-etapa.ts', A = L + 'ayuda-cita.ts', N = L + 'cita-no-llego.ts', P = 'apps/web/app/panel/Citas.tsx';
 let bien = 0, total = 0;
 const casos = [
-  [F, 'const hasta = await abrirEspera(c, o.id, o.detail);', "const hasta = { es: '', en: '' };", 'no abre el tiempo'],
-  [F, '{ dinero: dineroEspera(hasta, queda) }', '{ dinero: QUEDA_BI(queda) }', 'da el depósito por perdido'],
+  [F, 'if (!pro) { // S-104 · puede contestar «Sí fui»; hasta entonces el depósito no es de nadie\n        const hasta = await abrirEspera(c, o.id, o.detail);', "if (!pro) {\n        const hasta = { es: '', en: '' };", '«No llegó» no abre el tiempo'],
+  [F, '\n      const hasta = await abrirEspera(c, o.id, o.detail);', "\n      const hasta = { es: '', en: '' };", '«No había nadie» no abre el tiempo'],
+  [F, 'if (P && rep) {', 'if (rep || E) {', '«No había nadie» no abre el tiempo'],
+  [F, '{ dinero: dineroEspera(hasta, queda, "casa") }', '{ dinero: QUEDA_BI(queda) }', 'de «No había nadie» da el depósito por perdido'],
+  [F, 'dineroEspera(hasta, queda, "ausente")', 'QUEDA_BI(queda)', 'de «No había nadie» da el depósito por perdido'],
+  [P, 'items: [{ l: E2("No había nadie", "Nobody home"), v: "secondary", icon: null, off: c.pending, onClick: () => abreNoLlego(c, x.numero) }] });\n      else if', 'items: [{ l: E2("No había nadie", "Nobody home"), v: "secondary", icon: null, off: c.pending, onClick: () => paso(c, who, "nadie") }] });\n      else if', 'al primer toque'],
+  [P, 'niega = Q.equipo && alEquipo ? null : alEquipo ? S1(E2("No se hizo", "It did not happen"), "nosehizo", "secondary") : {', 'niega = Q.equipo && alEquipo ? null : alEquipo ? S1(E2("No se hizo", "It did not happen"), "nosehizo", "secondary") : who.numero ? S1(E2("No llegó", "No-show"), "nollego", "secondary") : {', 'al primer toque'],
+  [P, 'if (c.ui.nlNum !== x.numero) return null;', 'if (c.ui.nlNum !== x.numero) { marcar(); return null; }', 'sin que la confirmen'],
+  [P, 'if (noHubo) return { blocks: [...out, ...noHubo,', 'if (noHubo) out.push(...noHubo); if (!x) return { blocks: [...out, ...noHubo,', 'se ven los otros pasos'],
+  [P, '{ motivo: d.m || null, nota: d.t, foto: d.foto })', 'null)', 'sin su formulario'],
+  [N, " - 'nl' - 'ausencia'", " - 'nl'", 'al deshacerlo queda'],
+  [N, " and not o.details ? 'ausencia' and ", ' and ', 'se cierra solo por el silencio'],
+  [F, '{ dinero: dineroEspera(hasta, queda, bellDom(o.det) ? "casa" : "local") }', '{ dinero: QUEDA_BI(queda) }', 'de «No llegó» da el depósito por perdido'],
   [E, "hs.status in ('open', 'escalated')", "hs.status = 'open'", 'deja de estar detenido'],
   [E, 'export const PUEDE_SIFUI = `coalesce(${FALTO} and ${SIFUI_HASTA} > now() and ', 'export const PUEDE_SIFUI = `coalesce(${FALTO} and ', 'fuera de su tiempo'],
   [N, 'and ${DESHACE_SQL}`', '`', 'se deshace'],
