@@ -63,6 +63,9 @@ const { arnes } = require('../lib/sq2-comun.cjs');
     igual([await avis(n, 'drv_cambio', cli), await avis(n, 'drv_pasado', r1), await avis(n, 'biz_pasar_ok', dueno)], [1, 1, 1], 'lo saben el cliente, el primero y el negocio');
     ok((await OF.mensajesDelPedido((await op(n)).id, { usuario: cli })).every((m) => m.de === 'Beto'), 'lo que escribió el primero sigue firmado por el primero');
     await como(r1); noMsg(await Rp.repPaso(n, 'entregado', 1000), 'el primero ya no lo puede cerrar');
+    // 0829 · Lo que dijo que cobró queda por decidir: hasta entonces el pedido espera; decidido que no, sigue con la persona nueva.
+    await como(dueno); const co = (await Pz.repCobros(B, { numero: n })).filas; ok(co.length === 1 && co[0].loLleva === 'Carla Dos' && (await op(n)).driver === d2, 'su cobro queda por decidir y el pedido sigue con la persona nueva');
+    ok((await Pz.repCobroDecidir(B, co[0].id, 'no_cobro', 'Lo cobra la persona nueva')).ok, 'el negocio dice que no cobró');
     await como(r2); ok((await Rp.repPaso(n, 'llegue')).ok && (await Rp.repPaso(n, 'entregado', 1000)).ok && (await op(n)).status === 'done', 'la persona nueva lo termina');
     await PASE.vencerPases(); igual(await avis(n, 'drv_pasar_no'), 0, 'y una que se hizo no avisa que no se hizo');
 
@@ -92,7 +95,7 @@ const { arnes } = require('../lib/sq2-comun.cjs');
     ok((await Pz.repAsignar(B, ocu, d2)).ok, 'asignarlo'); igual([(await op(ocu)).driver, (await h(ocu)).status, (await h(ocu)).de, await avis(ocu, 'drv_pasar', r2)], [null, 'open', null, 1], 'espera a que confirme que lo tiene');
     await como(r2); ok((await Rp.repPaseResponder((await h(ocu)).id, true)).ok && (await op(ocu)).driver === d2, 'confirma y es suyo'); await cierra(ocu);
 
-    const dado = await pedido(); await como(dueno); await Pz.repAsignar(B, dado, d1); await q1(`insert into delivery_codes (operation_id, recogida, cliente, recogido_at) select id, '1111', '2222', now() from operations where number = $1 on conflict (operation_id) do update set recogido_at = now() returning operation_id`, [dado]);
+    const dado = await pedido(); await como(dueno); await Pz.repAsignar(B, dado, d1); await q1(`insert into delivery_codes (operation_id, city_id, recogida, cliente, recogido_at) select id, city_id, '1111', '2222', now() from operations where number = $1 on conflict (operation_id) do update set recogido_at = now() returning operation_id`, [dado]);
     noOk(await Pz.repAsignar(B, dado, d2), 'el negocio ya se lo dio (sin «Recogí»): tampoco se asigna de un toque'); await Pz.repAsignar(B, dado, null);
     noMsg(await OF.ofrecer(B, dado, dueno, null), 'ni quitándoselo primero se ofrece a todos'); ok((await Pz.repAsignar(B, dado, d2)).ok && (await op(dado)).driver === null && (await h(dado)).status === 'open', 'ni se asigna sin que lo confirme'); await cierra(dado);
     igual(await n1(`select count(*)::int as n from notifications where ref_id = $1 and body like '%Broad%'`, [n]), 0, 'el lugar de encuentro no queda escrito en ningún aviso');
