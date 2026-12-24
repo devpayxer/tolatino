@@ -25,7 +25,7 @@ const casos = [
   [G, E, 'const llave = `ccx-${opId}`;', 'const llave = `ccx-${opId}-${Date.now()}`;'],
   [G, E, 'const d: DevCancelar = L[0] ??', 'const d: DevCancelar = { e: "liberada", monto: 0 } ??'],
   [G, E, "in ('ccx-' || o.id, 'pcx-' || o.id)", "in ('ccx-' || o.id)"],
-  [G, E, "\n        and not cobro_en_disputa(p.id) and cobro_queda(p.id) > 0", ''],
+  [G, E, "\n        and cobro_queda(p.id) > 0", ''],
   [G, B, '(await import("./encargos")).barrerEncargosSinDevolver()', '0'],
   // El cupo: contar sin candado (motor y base), un candado que se suelta antes, no mirar lleno ni la hora.
   [G, E, 'await c.query(`select encargo_candado($1, $2::date)`, [x.negocio, x.fecha]);', ''],
@@ -102,7 +102,7 @@ const casos = [
   [G, TE, 'if (!o.hora) return no(', 'if (false) return no('],
   // La tienda cancela el de otra o con otra llave; los barridos lo vencen, lo cobran o lo dejan con el dinero; sin código; entregar sin cobrar en la agenda.
   [G, E, 'o.number = $1 and o.business_id = $2 and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update of o', 'o.number = $1 and $2::text is not null and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update of o'],
-  [G, E, 'idem: `ccx-${id}`, motivo: { es: `El negocio', 'idem: `ncx-${id}`, motivo: { es: `El negocio'],
+  [G, E, 'idem: `ccx-${id}`, motivo: { es: `${x.equipo', 'idem: `ncx-${id}`, motivo: { es: `${x.equipo'],
   [G, TA, "o.stage is distinct from 'on_the_way' and not exists (select 1 from operation_encargos e where e.operation_id = o.id)", "o.stage is distinct from 'on_the_way'"],
   [G, TA, 'if (x.enc) { await (await import("./apartados-encargo")).soltarSinRespuesta(x.op); return; }', ''],
   [G, TA, "p.status = 'held' and not exists (select 1 from operation_encargos e where e.operation_id = o.id)", "p.status = 'held'"],
