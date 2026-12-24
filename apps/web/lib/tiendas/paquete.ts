@@ -48,7 +48,7 @@ async function contarAppsAsc(): Promise<number | null> {
 export async function loQueTeToca(): Promise<Paquete[]> {
   const [ll, marcas, https, nAsc, orig, pruebas] = await Promise.all([
     db().query<{ kind: string; meta: Record<string, string> }>(`select kind, meta from store_secrets where retired_at is null`),
-    db().query<{ step: string; state: string; at: string }>(`select distinct on (step) step, state, ${ISO("at")} as at from founder_steps order by step, at desc`),
+    db().query<{ step: string; state: string; at: string }>(`select distinct on (step) step, state, ${ISO("at")} as at from founder_steps order by step, founder_steps.at desc, founder_steps.id desc`),
     dominioHttps(),
     appsEnAsc().catch(() => null),
     origenes(),

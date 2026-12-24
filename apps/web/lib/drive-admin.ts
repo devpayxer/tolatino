@@ -66,7 +66,7 @@ export async function vistaDriveCiudad(s: Staff, ciudad: string): Promise<VistaD
               r.order_min_cents as d, r.order_max_cents as e, r.max_miles as f, r.team_wait_min as g, r.categories as cs, r.blocked_subcategories as bs
          from drive_city_rules r left join users u on u.id = r.created_by where r.city_id = $1 order by r.id desc limit 12`, [ciudad]),
     db().query<{ ok: boolean; resultado: string; at: string }>(
-      `select ok, result as resultado, ${ISO("at")} as at from store_secret_checks where kind = 'doordash_developer_id' order by at desc limit 1`).catch(() => ({ rows: [] as { ok: boolean; resultado: string; at: string }[] })),
+      `select ok, result as resultado, ${ISO("at")} as at from store_secret_checks where kind = 'doordash_developer_id' order by store_secret_checks.at desc, id desc limit 1`).catch(() => ({ rows: [] as { ok: boolean; resultado: string; at: string }[] })),
     db().query<{ ok: number; pendientes: number; fallidos: number }>(
       `select count(*) filter (where status = 'ok')::int as ok, count(*) filter (where status = 'pending')::int as pendientes, count(*) filter (where status = 'failed')::int as fallidos
          from drive_stores where city_id = $1`, [ciudad]),
