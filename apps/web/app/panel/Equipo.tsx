@@ -10,6 +10,7 @@ import { subirFoto } from "@/lib/subir-foto";
 import { equipoCancelar, equipoGuardar, equipoInvitar, equipoMostrar, equipoQuitar, equipoReenviar, equipoResponder } from "./acciones-equipo";
 import { licenciaAgregar, licenciaQuitar } from "./acciones";
 import type { Ctx, Editor, Sec } from "./Panel";
+import { siVendePro } from "./pro-cta";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 type Bi = [string, string];
@@ -58,7 +59,7 @@ export function equipoBloques(c: Ctx): (Bloque | null)[] {
         tone: m.hidden !== null ? "danger" : "neutral", dim: !m.show || frX, onClick: () => c.det(`stf:${m.id}`) };
     }).concat(ok.length === 1 && !inv.length ? [{ icon: "plus", t: E2("Invita a quien trabaja contigo", "Invite who works with you"), s: E2("Le mandamos un SMS. Cuando acepte, sale en tu página con su foto.", "We text them. Once they accept, they show on your page with their photo."), onClick: () => c.det("stf:new") }] : []) });
   if (inv.length) out.push({ type: "rows", k: E2(`INVITACIONES SIN ACEPTAR · ${inv.length}`, `INVITES NOT ACCEPTED · ${inv.length}`), items: inv.map((m): Fila => ({ ...pic(m), imgW: "44px", t: m.name, s: `${E2("Enviada ", "Sent ")}${cuando(c, m.invitedAt, c.ahora)} · SMS · ${m.phone}`, dim: true, onClick: () => c.det(`stf:${m.id}`) })) });
-  if (!d.pro && ok.length > 1) out.push({ type: "note", tone: "warn", t: E2("Con Free sale 1 persona en tu página: tú. Con Pro sale todo tu equipo, cada quien con su horario.", "On Free, 1 person shows on your page: you. On Pro, your whole team shows, each with a schedule.") });
+  if (!d.pro && ok.length > 1) out.push({ type: "note", tone: "warn", t: siVendePro(c, E2("Con Free sale 1 persona en tu página: tú. Con Pro sale todo tu equipo, cada quien con su horario.", "On Free, 1 person shows on your page: you. On Pro, your whole team shows, each with a schedule."), E2("Con Free sale 1 persona en tu página: tú.", "On Free, 1 person shows on your page: you.")) });
   return out;
 }
 
@@ -125,7 +126,7 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
   const dow = d.hoy.dow, t = ahoraDec(d.hoy.hm), tdy = hoyPersona(semanaDe(c, m), dow, t, c.es);
   if (m.hidden !== null) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`To’Latino quitó a ${fn} de tu página${m.hidden ? `: ${m.hidden}` : ""}. Sigue en tu equipo.`, `To’Latino removed ${fn} from your page${m.hidden ? `: ${m.hidden}` : ""}. They stay on your team.`) });
   out.push(H({ eye: (L(c, m.role) || (own ? E2("Dueño", "Owner") : "")).toUpperCase(), t: m.name, s: tdy.l }));
-  if (frX) out.push({ type: "note", tone: "warn", t: E2(`Con Free sale 1 persona en tu página: tú. ${fn} sale cuando tengas Pro.`, `On Free, 1 person shows on your page: you. ${fn} shows once you have Pro.`) });
+  if (frX) out.push({ type: "note", tone: "warn", t: siVendePro(c, E2(`Con Free sale 1 persona en tu página: tú. ${fn} sale cuando tengas Pro.`, `On Free, 1 person shows on your page: you. ${fn} shows once you have Pro.`), E2(`Con Free sale 1 persona en tu página: tú. ${fn} no sale.`, `On Free, 1 person shows on your page: you. ${fn} does not show.`)) });
   if (!own) out.push({ type: "rows", items: [{ icon: "store", t: E2("Sale en tu página", "Shows on your page"), s: m.show ? E2("En la pestaña Staff y en «Quién está detrás».", "In the Staff tab and “Who is behind it”.") : E2("Apagado: sigue en tu equipo, pero no sale.", "Off: still on your team, but hidden."), tgOn: m.show,
     onTg: () => c.run(() => equipoMostrar(d.id, m.id, !m.show), m.show ? E2(`${fn} ya no sale en tu página.`, `${fn} no longer shows on your page.`) : E2(`${fn} ya sale en tu página.`, `${fn} now shows on your page.`)) }] });
   if (propio) {

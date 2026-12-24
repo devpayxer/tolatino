@@ -33,7 +33,7 @@ export async function datosDinero(s: Staff, negocio: string) {
               sum(p.amount_cents - p.refunded_cents - p.fee_cents::bigint * (p.amount_cents - p.refunded_cents) / p.amount_cents)::int as neto, count(*)::int as n
          from payments p, c where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.captured_at > now() - interval '50 days'
         group by 1, 2 order by 1 desc limit 7`, [negocio]),
-    db().query<{ estado: string; ciclo: string; precio: number; fin: string | null; intentos: number; desde: string; usada: boolean }>(
+    db().query<{ estado: string; ciclo: string; precio: number | null; fin: string | null; intentos: number; desde: string; usada: boolean }>(
       `select status as estado, cycle as ciclo, price_cents as precio, failed_attempts as intentos, trial_started_at is not null as usada,
               to_char(coalesce(case status when 'trial' then trial_ends_at when 'courtesy' then courtesy_until when 'past_due' then next_attempt_at when 'ended' then ended_at else current_period_end end) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as fin,
               to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde

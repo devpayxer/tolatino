@@ -66,7 +66,7 @@ export function N360Dinero({ d, id, nombre, desk, setConf }: { d: Dinero; id: st
 
   const plan: Bloque[] = [{ type: "group", k: E2("PLAN Y FACTURAS", "PLAN AND INVOICES"), link: E2("Ver en Planes", "See in Plans"), onLink: () => router.push("/admin/planes?tab=subs") }];
   plan.push({ type: "kv", cols: desk ? 2 : 1, items: [
-    { k: "PLAN", v: !s ? "Free" : s.estado === "courtesy" ? E2(`Pro de cortesía · hasta el ${fecha(s.fin)}`, `Courtesy Pro · until ${fecha(s.fin)}`) : s.estado === "ended" ? "Free" : `Pro · ${money(s.precio * (s.ciclo === "year" ? 10 : 1))}${s.ciclo === "year" ? E2(" al año", " a year") : E2(" al mes", " a month")}` },
+    { k: "PLAN", v: !s ? "Free" : s.estado === "courtesy" ? E2(`Pro de cortesía · hasta el ${fecha(s.fin)}`, `Courtesy Pro · until ${fecha(s.fin)}`) : s.estado === "ended" ? "Free" : s.precio == null ? "Pro" : `Pro · ${money(s.precio)}${s.ciclo === "year" ? E2(" al año", " a year") : E2(" al mes", " a month")}` },
     { k: E2("ESTADO", "STATUS"), v: !s ? E2("Sin plan", "No plan") : s.estado === "past_due" ? E2(`Cobro fallido · intento ${s.intentos} de 3`, `Charge failed · attempt ${s.intentos} of 3`) : s.estado === "trial" ? E2(`En prueba · termina el ${fecha(s.fin)}`, `On trial · ends ${fecha(s.fin)}`) : SB[s.estado] ?? s.estado, fg: s?.estado === "past_due" ? "var(--tl-pro-ink)" : undefined },
     ...(s && ["active", "past_due"].includes(s.estado) ? [{ k: s.estado === "past_due" ? E2("PRÓXIMO INTENTO", "NEXT ATTEMPT") : E2("PRÓXIMO COBRO", "NEXT CHARGE"), v: fecha(s.fin) }] : []),
     ...(s ? [{ k: E2("CLIENTE DESDE", "CUSTOMER SINCE"), v: fecha(s.desde) }] : []),

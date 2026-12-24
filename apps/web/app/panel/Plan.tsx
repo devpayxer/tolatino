@@ -4,9 +4,9 @@
    cortesía y recibos. El servidor decide el plan; aquí solo se muestra y se piden los cambios. */
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { Plan } from "@/lib/suscripcion";
-import { dinero, PRECIO_PRO } from "@/lib/plan";
 import { planDeshacer, planFree } from "./acciones-cobros";
 import type { Ctx } from "./Panel";
+import { planNeutro } from "./pro-cta";
 
 export type PlanPanel = { plan: Plan; recibos: { at: string; monto: number }[]; modo: "stripe" | "simulador" | "apagado"; pk: string | null; tarjetas: { pm: string; marca: string; ultimos4: string; vence: string; def: boolean }[] };
 import { usd as money } from "@/lib/dinero-comun";
@@ -26,7 +26,7 @@ export function planBloques(c: Ctx, x: PlanPanel | undefined): Bloque[] {
   // 8i · Dentro de las apps de las tiendas (Apple 3.1.3(f), Pagos de Google): solo el estado del plan y los recibos; ni precio, ni botón, ni
   // enlace para comprar o cambiar Pro (guardián sinCompraDigitalEnApp). En la web, todo como siempre.
   if (!c.compraPro) return estadoPlan(c, x);
-  const p = x.plan, fin = fechaPlan(es, p.fin), mes = dinero(PRECIO_PRO), anual = money(Math.round(PRECIO_PRO * 100) * 10);
+  const p = x.plan, fin = fechaPlan(es, p.fin), mes = money(p.precios.month), anual = money(p.precios.year);
   const seguir = (ciclo: "month" | "year" = p.ciclo) => c.setUi({ planHoja: { ciclo } });
   const out: Bloque[] = [];
   if (x.modo === "simulador") out.push({ type: "note", tone: "info", icon: "info", t: E2("Sandbox: el cobro de Pro va contra el simulador de To’Latino. Ninguna tarjeta real se cobra.", "Sandbox: Pro charges run against To’Latino’s simulator. No real card is charged.") });
@@ -60,7 +60,9 @@ export function planBloques(c: Ctx, x: PlanPanel | undefined): Bloque[] {
         s: p.phase === "leaving" ? E2(`Pasa a Free el ${fin}. No se cobra más.`, `Switches to Free on ${fin}. No more charges.`) : E2(`Próximo cobro: ${fechaPlan(es, p.proximo)} a ${tarjL(p.tarjeta)}.`, `Next charge: ${fechaPlan(es, p.proximo)} to ${tarjL(p.tarjeta)}.`),
         tag: "PRO", tone: "action", chev: false,
         acts: p.phase === "leaving" ? [{ l: E2("Seguir con Pro", "Keep Pro"), v: "primary", off: c.pending, onClick: () => c.run(() => planDeshacer(d.id), E2("Listo: sigues con Pro.", "Done: you keep Pro.")) }]
-          : [{ l: E2("Cambiar tarjeta", "Change card"), v: "secondary", onClick: () => seguir() }, { l: E2("Pasar a Free", "Switch to Free"), v: "secondary", off: c.pending, onClick: () => c.run(() => planFree(d.id), E2(`Listo. Sigues con Pro hasta el ${fin}.`, `Done. You keep Pro until ${fin}.`)) }] }] });
+          : [{ l: E2("Cambiar tarjeta", "Change card"), v: "secondary", onClick: () => seguir() }, { l: E2("Pasar a Free", "Switch to Free"), v: "secondary", off: c.pending, onClick: () => c.run(() => planFree(d.id), p.phase === "past_due" ? E2("Listo. Tu página pasó a Free y no se cobra más.", "Done. Your page is now on Free and nothing more is charged.") : E2(`Listo. Sigues con Pro hasta el ${fin}.`, `Done. You keep Pro until ${fin}.`)) }] }] });
+      if (p.sube) { const dia = fechaPlan(es, p.sube.dia);
+        out.push({ type: "note", tone: "warn", icon: "info", t: E2(`Desde el cobro del ${dia}, tu plan cuesta ${money(p.sube.monto)}${per}. Hasta ese día pagas lo mismo. Si no quieres seguir, pasa a Free antes: no se cobra más y nada se borra.`, `Starting with the ${dia} charge, your plan costs ${money(p.sube.monto)}${per}. Until then you pay the same. If you do not want to continue, switch to Free before that: no more charges and nothing is deleted.`) }); }
       if (p.phase === "leaving") out.push({ type: "rows", k: E2(`EL ${fin.toUpperCase()} SE DUERME · QUEDA GUARDADO`, `ON ${fin.toUpperCase()} GOES TO SLEEP · STAYS SAVED`), items: [duerme] });
     }
   } else {
@@ -74,14 +76,25 @@ export function planBloques(c: Ctx, x: PlanPanel | undefined): Bloque[] {
   return out;
 }
 
-/* 8i · El plan dentro de las apps: qué plan tienes y hasta cuándo, sin comprar ni cambiar nada aquí. */
+/* 8i · El plan dentro de las apps: qué plan tienes, hasta cuándo y tus recibos, sin comprar nada aquí. KF (24 dic) · Cancelar sí se puede: «Pasar a Free»,
+   con su confirmación, porque volver atrás es de la web. En Free, el texto neutro y lo que incluye. */
 function estadoPlan(c: Ctx, x: PlanPanel): Bloque[] {
-  const { E2, es } = c, p = x.plan, fin = fechaPlan(es, p.fin);
+  const { E2, es, d } = c, p = x.plan, fin = fechaPlan(es, p.fin);
   const fila: Fila = p.st === "trial" ? { icon: "star", t: E2(`Pro · prueba · quedan ${p.quedan} ${p.quedan === 1 ? "día" : "días"}`, `Pro · trial · ${p.quedan} ${p.quedan === 1 ? "day" : "days"} left`), s: E2(`Termina el ${fin}.`, `Ends ${fin}.`), tag: "PRO", tone: "action", chev: false }
     : p.st === "courtesy" ? { icon: "star", t: E2("Pro de cortesía", "Courtesy Pro"), s: E2(`Hasta el ${fin}.`, `Until ${fin}.`), tag: "PRO", tone: "action", chev: false }
     : p.st === "pro" ? { icon: "star", t: "Pro", s: p.phase === "leaving" ? E2(`Pasa a Free el ${fin}.`, `Switches to Free on ${fin}.`) : p.proximo ? E2(`Renueva el ${fechaPlan(es, p.proximo)}.`, `Renews ${fechaPlan(es, p.proximo)}.`) : E2("Activo.", "Active."), tag: "PRO", tone: "action", chev: false }
     : { icon: "star", ibg: "var(--tl-paper)", ifg: "rgba(11,14,18,.6)", t: "Free", s: p.desde ? E2(`Desde el ${fechaPlan(es, p.desde)}.`, `Since ${fechaPlan(es, p.desde)}.`) : E2("Una sola página.", "A single page."), tag: "FREE", tone: "neutral", chev: false };
   const out: Bloque[] = [{ type: "rows", items: [fila] }];
+  if (p.st === "pro" && p.phase === "past_due") out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`No pudimos cobrar tu plan (intento ${p.intentos} de 3). Si el tercero no pasa, tu página queda en Free; nada se borra.`, `We could not charge your plan (try ${p.intentos} of 3). If the third one does not go through, your page moves to Free; nothing is deleted.`) });
+  if (p.sube) { const dia = fechaPlan(es, p.sube.dia); out.push({ type: "note", tone: "warn", icon: "info", t: E2(`El precio de tu plan cambia desde el cobro del ${dia}. El monto está en el aviso y en el correo que te mandamos. Si no quieres seguir, pasa a Free antes: no se cobra más y nada se borra.`, `Your plan price changes starting with the ${dia} charge. The amount is in the notification and the email we sent you. If you do not want to continue, switch to Free before that: no more charges and nothing is deleted.`) }); }
+  if (p.st === "free") out.push({ type: "note", tone: "info", icon: "info", t: planNeutro(c) }, { type: "rows", k: E2("LO QUE INCLUYE", "WHAT IT INCLUDES"), items: [
+    { icon: "store", t: E2("Tu página, con tu teléfono y tu horario", "Your page, with your phone and hours"), chev: false, compact: true },
+    { icon: "grid", t: E2(`${d.itemsFree} artículos o servicios a la vista`, `${d.itemsFree} items or services shown`), chev: false, compact: true },
+    { icon: "image", t: E2(`${d.fotosFree} fotos en la galería`, `${d.fotosFree} gallery photos`), chev: false, compact: true },
+    { icon: "calendar", t: E2(`Hasta ${d.tope} pedidos o citas en línea al mes`, `Up to ${d.tope} online orders or bookings a month`), chev: false, compact: true }] });
+  if ((p.st === "trial" && p.decision !== "no_continue") || (p.st === "pro" && p.phase !== "leaving")) out.push(c.ui.planSale
+    ? { type: "note", tone: "warn", icon: "info", t: p.phase === "past_due" ? E2("Tu página pasa a Free hoy: no se intenta cobrar más y nada se borra. ¿Seguro?", "Your page switches to Free today: no more charge attempts and nothing is deleted. Are you sure?") : E2(`Sigues con todo hasta el ${fin}. Ese día tu página pasa a Free, no se cobra más y nada se borra. ¿Seguro?`, `You keep everything until ${fin}. That day your page switches to Free, nothing more is charged and nothing is deleted. Are you sure?`), cta: E2("Sí, pasar a Free", "Yes, switch to Free"), onCta: () => c.run(() => planFree(d.id), p.phase === "past_due" ? E2("Listo. Tu página pasó a Free.", "Done. Your page is now on Free.") : E2(`Listo. El ${fin} pasas a Free.`, `Done. On ${fin} you switch to Free.`)) }
+    : { type: "acts", items: [{ l: E2("Pasar a Free", "Switch to Free"), v: "secondary", off: c.pending, onClick: () => c.setUi({ planSale: true }) }] });
   if (x.recibos.length) out.push({ type: "rows", k: E2("RECIBOS", "RECEIPTS"), items: x.recibos.map((r, i): Fila => ({ key: String(i), icon: "card", t: `Pro · ${money(r.monto)}`, s: fechaPlan(es, r.at), chev: false, compact: true })) });
   out.push({ type: "note", tone: "ink", icon: "shield", t: E2("Pasar a Free nunca borra nada: tu contenido Pro queda guardado.", "Switching to Free never deletes anything: your Pro content stays saved.") });
   return out;

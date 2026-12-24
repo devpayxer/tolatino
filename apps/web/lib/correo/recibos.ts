@@ -92,6 +92,22 @@ export async function reciboMesa(numero: string) {
   } catch { /* nunca rompe la reservación */ }
 }
 
+/* 24 dic · El cambio de precio de Pro por correo, además del aviso: lo mismo, por escrito, a quien lo paga. Va como «recibo de Pro» en la cola de correos. */
+export async function avisoSubePro(negocio: string, userId: string, antes: number, ahora: number, dia: string, ciclo: string) {
+  try {
+    const u = await destino(userId);
+    if (!u) return;
+    const es = u.lang !== "en", neg = (await db().query<{ name: string; tz: string }>(`select name, zona_negocio(id) as tz from businesses where id = $1`, [negocio])).rows[0], b = neg?.name ?? "";
+    const fin = fechaEn(dia, es, neg?.tz, { day: "numeric", month: "short", year: "numeric" }), por = ciclo === "year" ? (es ? " al año" : " a year") : es ? " al mes" : " a month";
+    const { html, text } = marco({ es, pre: es ? `Cambia el precio de tu plan · ${b}` : `Your plan price is changing · ${b}`, titulo: es ? "Cambia el precio de tu plan" : "Your plan price is changing",
+      intro: es ? `El Pro de ${b} cambia de precio desde el cobro del ${fin}. Hasta ese día pagas lo mismo.` : `${b} Pro changes price starting with the ${fin} charge. Until then you pay the same.`,
+      filas: [[es ? "Hoy" : "Today", usd(antes) + por], [es ? `Desde el ${fin}` : `From ${fin}`, usd(ahora) + por, true]],
+      nota: es ? "Si no quieres seguir, pasa a Free antes de ese día en Cobros y plan: no se cobra más y nada se borra." : "If you do not want to continue, switch to Free before that day in Payouts and plan: no more charges and nothing is deleted.",
+      cta: { l: es ? "Ver mi plan" : "See my plan", href: `${BASE_URL()}/panel/${negocio}/cobros/plan` } });
+    await encolar({ userId: u.id, city: u.city, to: u.email, tpl: "receipt_pro", subject: es ? `Cambia el precio de tu plan · ${b}` : `Your plan price is changing · ${b}`, html, text, ref: ["business", negocio], idem: `pro-sube-${negocio}-${userId}-${ahora}-${dia}` });
+  } catch { /* el aviso ya quedó en la app */ }
+}
+
 export async function reciboPro(negocio: string, userId: string, centavos: number, hasta: string, tarjeta: string, idem: string) {
   try {
     const u = await destino(userId);

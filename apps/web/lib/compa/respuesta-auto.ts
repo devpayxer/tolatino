@@ -99,7 +99,7 @@ export async function guardarAuto(userId: string, negocio: string, x: CambioAuto
   const [P, pausa] = await Promise.all([db().query<{ pro: boolean; ciudad: string }>(`select compa_negocio_pro(id) as pro, city_id as ciudad from businesses where id = $1`, [negocio]), pausaAuto(negocio)]);
   const b = P.rows[0];
   if (!b) return no("Ese negocio no existe.", "That business does not exist.");
-  if (!b.pro) return no("Las respuestas automáticas de El Compa son de Pro.", "El Compa auto-replies are a Pro feature.");
+  if (!b.pro) return no("Las respuestas automáticas de El Compa no están en tu plan.", "El Compa auto-replies are not in your plan.");
   if (x.enabled === true && pausa) return no("To’Latino apagó las respuestas automáticas de tu negocio. Si crees que es un error, escríbele a Soporte.", "To’Latino turned off auto-replies for your business. If you think it’s a mistake, write to Support.");
   let temas: Tema[] | null = null;
   if (x.temas) {
@@ -143,7 +143,7 @@ export async function guardarAuto(userId: string, negocio: string, x: CambioAuto
         [userId, negocio, b.ciudad, JSON.stringify(antes), JSON.stringify(despues)]);
     });
   } catch (e) {
-    if (/compa_solo_pro/.test(String((e as Error).message))) return no("Las respuestas automáticas de El Compa son de Pro.", "El Compa auto-replies are a Pro feature.");
+    if (/compa_solo_pro/.test(String((e as Error).message))) return no("Las respuestas automáticas de El Compa no están en tu plan.", "El Compa auto-replies are not in your plan.");
     throw e;
   }
   return { ok: true };

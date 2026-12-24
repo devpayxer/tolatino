@@ -202,7 +202,7 @@ export async function guardarVacante(negocio: string, p: VacIn, actorId: string,
   return txAuditada(alGuardar, async (c) => {
     const b = (await c.query<{ city_id: string; pro: boolean }>(`select b.city_id, coalesce(s.plan, 'free') = 'pro' as pro from businesses b left join business_stats_cache s on s.business_id = b.id where b.id = $1 for update of b`, [negocio])).rows[0];
     if (!b) return no("Ese negocio no existe.", "That business does not exist.");
-    if (!b.pro) return no("Jobs es de Pro.", "Jobs is a Pro feature.");
+    if (!b.pro) return no("Jobs no está en tu plan.", "Jobs is not in your plan.");
     const vals = [JSON.stringify({ es: t0, en: t1 }), kind, lo, hi, p.tips === true, days, start, end, openings, les, len, JSON.stringify({ es: d0, en: d1 || d0 }), JSON.stringify(req.map(([a, e]) => [a, e || a])), JSON.stringify(ben.map(([a, e]) => [a, e || a]))];
     let id: string;
     if (p.id) {

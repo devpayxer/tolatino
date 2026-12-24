@@ -298,7 +298,7 @@ export async function guardarNovedad(negocio: string, p: NovIn, actorId: string,
     const b = (await c.query<{ city_id: string; tz: string; pro: boolean }>(
       `select b.city_id, ci.timezone as tz, coalesce(s.plan, 'free') = 'pro' as pro from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache s on s.business_id = b.id where b.id = $1 for update of b`, [negocio])).rows[0];
     if (!b) return { ok: false as const, msg: { es: "Ese negocio no existe.", en: "That business does not exist." } };
-    if (!b.pro) return { ok: false as const, msg: { es: "Novedades es de Pro.", en: "Updates is a Pro feature." } };
+    if (!b.pro) return { ok: false as const, msg: { es: "Novedades no está en tu plan.", en: "Updates is not in your plan." } };
     let item: { id: string; cents: number } | null = null;
     if (link === "item") {
       // 9n · Un plato del menú (Comida) o un producto del catálogo (Mercado, Tienda); nunca un producto de 21+ (se compra en la tienda con ID; la base

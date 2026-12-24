@@ -16,6 +16,7 @@ import { subirFotoMensaje } from "@/lib/subir-foto";
 import { compaSugerir } from "./acciones-compa";
 import { mensajeAsignar, mensajeAuto, mensajeBloquear, mensajeReportarNeg, mensajeResponder, mensajeTelefono } from "./acciones-mensajes";
 import type { Ctx, Sec } from "./Panel";
+import { siVendePro } from "./pro-cta";
 
 export type MsjPanel = { lista?: { hilos: HiloNeg[]; mas: string | null; sinLeer: number; auto: boolean }; det?: ConvNeg | null; hoy?: HiloNeg[]; n: number;
   compa?: { pro: boolean; enabled: boolean; on: boolean; apagadoPor: boolean; cuando: { es: string; en: string } } | null; sugerir?: boolean };
@@ -49,7 +50,7 @@ export function mensajesBloques(c: Ctx): Sec {
       ...(c.msj?.compa ? [((k) => ({ icon: "help", t: E2("El Compa contesta por ti", "El Compa replies for you"),
         s: k.pro ? (k.on ? E2(`Encendido · ${k.cuando.es}`, `On · ${k.cuando.en}`) : k.apagadoPor ? E2("Lo apagó To’Latino. Escríbele a Soporte.", "Turned off by To’Latino. Write to Support.")
           : k.enabled ? E2("Encendido, pero El Compa no está contestando ahora: sale tu respuesta de siempre.", "On, but El Compa is not replying right now: your usual reply goes out.") : food ? E2("Apagado. Contesta horario, menú y cómo pedir con los datos de tu página.", "Off. Answers hours, menu and how to order from your page.") : E2("Apagado. Contesta horario, servicios y cómo reservar con los datos de tu página.", "Off. Answers hours, services and how to book from your page."))
-          : food ? E2("Con Pro: contesta horario, menú y cómo pedir cuando tú no puedes.", "With Pro: answers hours, menu and how to order when you can’t.") : E2("Con Pro: contesta horario, servicios y cómo reservar cuando tú no puedes.", "With Pro: answers hours, services and how to book when you can’t."),
+          : siVendePro(c, food ? E2("Con Pro: contesta horario, menú y cómo pedir cuando tú no puedes.", "With Pro: answers hours, menu and how to order when you can’t.") : E2("Con Pro: contesta horario, servicios y cómo reservar cuando tú no puedes.", "With Pro: answers hours, services and how to book when you can’t."), E2("No está en tu plan", "Not in your plan")),
         tag: k.pro ? (k.on ? E2("ENCENDIDO", "ON") : null) : "PRO", tone: k.on ? "signal" : "neutral", onClick: () => c.go("cpa") }))(c.msj.compa)] : []),
     ] },
   ];

@@ -18,6 +18,7 @@ import { vendesCitas } from "./Servicios";
 import { vendesOficios } from "./Oficios";
 import { filaActividad } from "./Actividad";
 import type { Ctx, Sec } from "./Panel";
+import { siVendePro } from "./pro-cta";
 import { filaHerramientaRetail } from "./Retail";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { CLASES_RESTRINGIDAS, CLASE_NOMBRE } from "@/lib/drive-clases";
@@ -63,7 +64,7 @@ export function vendesBloques(c: Ctx): (Bloque | null)[] {
   const tiene = nAll > 0, permitido = d.cat === "NEG-FOOD";
   // Jobs (Pro, cualquier categoría): vacantes con pago real por hora.
   const J = c.jobs?.lista, nV = J ? J.filas.filter((j) => j.st === "live").length : 0, nP = J ? J.filas.reduce((n, j) => n + j.pend, 0) : 0;
-  const jobs: Fila = { icon: "brief", t: "Jobs", s: !d.pro ? E2("Vacantes con pago real por hora · con Pro", "Openings with real hourly pay · with Pro") : nV ? E2(`${nV} ${nV === 1 ? "vacante abierta" : "vacantes abiertas"}${nP ? ` · ${nP} por responder` : ""}`, `${nV} ${nV === 1 ? "opening" : "openings"} live${nP ? ` · ${nP} to answer` : ""}`) : E2("Sin vacantes abiertas", "No openings live"),
+  const jobs: Fila = { icon: "brief", t: "Jobs", s: !d.pro ? siVendePro(c, E2("Vacantes con pago real por hora · con Pro", "Openings with real hourly pay · with Pro"), E2("No está en tu plan", "Not in your plan")) : nV ? E2(`${nV} ${nV === 1 ? "vacante abierta" : "vacantes abiertas"}${nP ? ` · ${nP} por responder` : ""}`, `${nV} ${nV === 1 ? "opening" : "openings"} live${nP ? ` · ${nP} to answer` : ""}`) : E2("Sin vacantes abiertas", "No openings live"),
     ...(J?.pausa ? { m: E2("PAUSADO POR TO’LATINO · NO SALE EN TU PÁGINA", "PAUSED BY TO’LATINO · NOT ON YOUR PAGE"), mFg: "var(--tl-danger)" } : {}),
     lock: !d.pro, tag: !d.pro ? "PRO" : nP ? E2("POR RESPONDER", "TO ANSWER") : nV && J?.on && !J.pausa ? E2("EN TU PÁGINA", "LIVE") : null, tone: !d.pro ? "pro" : nP ? "action" : "signal", chev: true, onClick: () => c.go("mod", "jobs") };
   // 6b · Eventos (donde el módulo aplica): encendido o apagado; se maneja en Eventos.

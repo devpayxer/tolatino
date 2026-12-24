@@ -10407,6 +10407,8 @@ const guardianes = {
      desde la app aunque alguien llame a la acción. Al revés: un onCta directo a Cobros y plan, estadoPlan con un botón, planSeguir sin la
      compuerta, otra puerta a seguirConPro → falla. */
   sinCompraDigitalEnApp() {
+    // Quien está en su prueba ve su estado, no una oferta.
+    const EN_PRUEBA = /avisosPrueba|En \$\{t\.day\} días con Pro|construyendo con Pro|Listo: sigues con Pro|"SOLO PRO"/;
     const G = "sinCompraDigitalEnApp", P = "apps/web/app/panel", R = "apps/web/lib/tiendas/reglas.ts";
     if (!existsSync(R) || !/export async function compraDigitalAqui\(\): Promise<boolean> \{\s+return !\(await deLaApp\(\)\);\s+\}/.test(sinComent(R))) falla(G, R, 0, "compraDigitalAqui: no en la app (el rótulo solo quita)");
     for (const f of codigo.filter((x) => x.startsWith(P + "/") && /\.tsx?$/.test(x))) {
@@ -10422,7 +10424,23 @@ const guardianes = {
     if (!/const fin = fechaCorta\(t\.end, d\.hoy\.tz, es\), plan = \(l: string\) => \(c\.compraPro \? \{ cta: l, onCta: \(\) => c\.go\("pay", "plan"\) \} : \{\}\);/.test(sinComent(PN))) falla(G, PN, 0, "los avisos de la prueba Pro sin botón dentro de la app");
     const pl = sinComent(PLN);
     if (!/if \(!c\.compraPro\) return estadoPlan\(c, x\);/.test(pl)) falla(G, PLN, 0, "dentro de la app, el plan es solo su estado (estadoPlan)");
-    if (/setUi|planHoja|seguir\(|planSeguir|planDeshacer|planFree|acts:|cta:|PRECIO_PRO|dinero\(/.test(cuerpoFn(pl, "estadoPlan"))) falla(G, PLN, 0, "estadoPlan no compra, no cambia ni dice el precio de Pro");
+    const ep = cuerpoFn(pl, "estadoPlan");
+    if (/planHoja|seguir\(|planSeguir|planDeshacer|PRECIO_PRO|dinero\(|precios|p\.cobro|sube\.monto/.test(ep)) falla(G, PLN, 0, "estadoPlan no compra ni dice el precio de Pro");
+    // KF (24 dic) · Lo único que se cambia en la app es cancelar («Pasar a Free»), y el dinero que sale es el de los recibos.
+    if ((ep.match(/\bcta:|\bacts?:|"acts"/g) ?? []).length !== 2 || !/planFree\(d\.id\)/.test(ep) || (ep.match(/money\(/g) ?? []).length !== 1 || !/money\(r\.monto\)/.test(ep)) falla(G, PLN, 0, "estadoPlan: en la app se puede cancelar y ver los recibos, y nada más");
+    // KF · Ninguna frase que ofrezca Pro sale dentro de la app: pasa por siVendePro o candadoPro (pro-cta.ts), o va dentro de un «c.compraPro ?» / «vende ?».
+    const PC = sinComent(`${P}/pro-cta.ts`), OFRECE = /["`][^"`]*(?:\bcon (?:el plan )?Pro\b|\b(?:es|son|parte) de Pro\b|\bVer Pro\b|\bsolo pro\b|cuando tengas Pro|\bPro (?:gratis|\d+ días)|\bPRO GRATIS|días de Pro|Pro · la gente)/i;
+    if (!/siVendePro = \(c: C, web: string, app\?: string\) => \(c\.compraPro \? web : app \?\? planNeutro\(c\)\)/.test(PC) || !/return c\.compraPro \? \{ type: "lock", t, s, \.\.\.ctaPro\(c, c\.E2\("Ver Pro", "See Pro"\)\) \} : \{ type: "lock", t: planNeutro\(c\), s: ""/.test(PC)) falla(G, `${P}/pro-cta.ts`, 0, "en la app, el candado y las frases de Pro son el texto neutro");
+    for (const f of codigo.filter((x) => (x.startsWith(P + "/") || x.startsWith("apps/web/app/(app)/publica/") || x.startsWith("apps/web/app/(app)/comunidad/hoy/")) && /\.tsx$/.test(x) && x !== PLN))
+      sinComent(f).split("\n").forEach((l, i, T) => { if (OFRECE.test(l) && !/siVendePro\(c, |candadoPro\(c, |c\.compraPro \?|\bvende\b/.test(`${T[i - 1] ?? ""}${l}`) && !EN_PRUEBA.test(l)) falla(G, f, i + 1, "una frase que ofrece Pro y también saldría en la app: siVendePro(c, web, app), candadoPro o v.vende"); });
+    // Lo que contesta el servidor sale igual en la web y en la app: dice «no está en tu plan», sin nombrar Pro como lo que falta.
+    for (const f of codigo.filter((x) => /^apps\/web\/(?:lib\/(?!admin|suscripcion|onb\/|correo\/)|app\/(?:panel\/acciones|api\/)).*\.ts$/.test(x))) sinComent(f).split("\n").forEach((l, i) => {
+      if (/["`][^"`]*(?:\b(?:es|son)(?: parte)? de Pro\b|necesitas (?:el plan )?Pro\b|\bpart of Pro\b|\ba Pro feature\b)/.test(l)) falla(G, f, i + 1, "el mensaje del servidor también sale en la app: «… no está en tu plan»"); });
+    const FH = sinComent("apps/web/app/(app)/publica/PasosFH.tsx");
+    if ((FH.match(/\bproRows\(/g) ?? []).length !== 2 || !/\{vende \? <div [^\n]*\n[^\n]*CON PRO, TU PÁGINA TIENE[^\n]*\n\s*\{proRows\(d, es\)/.test(FH)) falla(G, "apps/web/app/(app)/publica/PasosFH.tsx", 0, "lo que trae Pro se enseña en el alta solo si aquí se ofrece (vende)");
+    const PB = "apps/web/app/(app)/publica/page.tsx";
+    if (!/\[lang, u, vende\] = await Promise\.all\(\[idioma\(\), yo\(\), compraDigitalAqui\(\)\]\)/.test(sinComent(PB)) || !/vende = await compraDigitalAqui\(\);/.test(sinComent("apps/web/app/(app)/comunidad/hoy/page.tsx"))) falla(G, PB, 0, "el alta y «Hoy en el barrio» reciben del servidor si aquí se ofrece Pro");
+    for (const f of archivos) if (/^docs\/ayuda\/.*\.md$/.test(f) && /\$14[.,]99|\$149[.,]90/.test(readFileSync(f, "utf8"))) falla(G, f, 0, "la ayuda se lee también en la app: el precio de Pro se ve en Tu plan, no aquí");
     const ac = sinComent(AC);
     for (const fn of ["planSeguir", "planDeshacer"]) if (!/if \(!\(await \(await import\("@\/lib\/tiendas\/reglas"\)\)\.compraDigitalAqui\(\)\)\) return no\(/.test(cuerpoFn(ac, fn))) falla(G, AC, 0, `${fn}: el servidor no deja comprar Pro desde la app`);
     if (!/compraPro=\{await \(await import\("@\/lib\/tiendas\/reglas"\)\)\.compraDigitalAqui\(\)\}/.test(sinComent(PG))) falla(G, PG, 0, "el panel recibe compraPro del servidor");

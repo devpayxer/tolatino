@@ -3,6 +3,9 @@
    menú de 264 px, contenido y columna de detalle en escritorio) y un renderizador de bloques (@tolatino/ui · panel).
    Cada sección arma su lista de bloques con los datos que ya calculó el servidor; los cambios van por acciones del
    servidor (acciones.ts) y después se vuelve a leer. Aquí solo se muestra. */
+import { PRECIO_PRO } from "@/lib/plan";
+import { usd } from "@/lib/dinero-comun";
+import { ctaPro, siVendePro } from "./pro-cta";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import type { AlcPanel } from "@/lib/panel-alcohol";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
@@ -15,7 +18,6 @@ import { traducirBorradas } from "@/lib/textos-cuenta";
 import type { DatosPanel } from "@/lib/panel";
 import { aBase, fmtHora, type DiaPanel } from "@/lib/panel-reglas";
 import { QUIEN_BELLEZA } from "@/lib/quien-belleza";
-import { PRECIO_PRO, dinero } from "@/lib/plan";
 import { subirFoto } from "@/lib/subir-foto";
 import { estado } from "@/lib/tarjeta";
 import { sinRed, refrescar } from "@/lib/nativo/senal";
@@ -219,6 +221,8 @@ function PanelBase({ enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraP
   const avisoRef = useCallback((el: HTMLDivElement | null) => { if (!el || typeof ResizeObserver === "undefined") return; const ro = new ResizeObserver(() => setAvisoH(el.offsetHeight)); ro.observe(el); }, []);
   // 8c · «Avisos del panel en este teléfono» (Más › Tus apps).
   const tel = useEsteTelefono(es, toast);
+  // Lo que enseña la hoja de Pro es lo que se manda (planSeguir lo compara): con Pro al día o fallido, lo de su próximo cobro; si no, el precio del ciclo que elige.
+  const hojaCents = !plan ? 0 : plan.plan.st === "pro" ? plan.plan.cobro : plan.plan.precios[(ui.planHoja as { ciclo?: "month" | "year" } | null)?.ciclo ?? "month"], hojaPro = usd(hojaCents);
   const ctx: Ctx = { act, ahora, d, es, E2, desk, w, detCol, go, det, closeDet, ruta, toast, run, form, ui, setUi, pending, pickFiles, modoPruebas, compraPro, ver: VP.pide, menu, ped, enc, rsv, res, nov, cup, jobs, cob, reps, plan, pat, patRes, msj, svc, citas, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, nav, cpa, cpaAuto, tel };
 
   // Secciones → bloques. El editor activo (si hay) pone «Guardar» (acts en escritorio, barra fija en el teléfono).
@@ -430,9 +434,9 @@ function PanelBase({ enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraP
       ) : null}
       {ui.planHoja && plan && plan.modo !== "apagado" && compraPro ? (
         <MetodoPago es={es} tarjetas={plan.tarjetas} sel={plan.plan.tarjeta?.pm ?? null} declinada={null} modo={plan.modo} pk={plan.pk} guardarSiempre
-          nota={plan.plan.st === "trial" ? E2(`Plan Pro ${(ui.planHoja as { ciclo: string }).ciclo === "year" ? "anual" : "mensual"}. Hoy no se cobra nada.`, `${(ui.planHoja as { ciclo: string }).ciclo === "year" ? "Yearly" : "Monthly"} Pro plan. Nothing is charged today.`) : E2("Plan Pro. Se cobra hoy.", "Pro plan. Charged today.")}
+          nota={plan.plan.st === "trial" ? E2(`Plan Pro ${(ui.planHoja as { ciclo: string }).ciclo === "year" ? "anual" : "mensual"}: ${hojaPro}. Hoy no se cobra nada.`, `${(ui.planHoja as { ciclo: string }).ciclo === "year" ? "Yearly" : "Monthly"} Pro plan: ${hojaPro}. Nothing is charged today.`) : plan.plan.st === "pro" && plan.plan.phase !== "past_due" ? E2("Plan Pro. Hoy no se cobra nada: la tarjeta queda para el próximo cobro.", "Pro plan. Nothing is charged today: the card is for the next charge.") : E2(`Plan Pro: ${hojaPro}. Se cobra hoy.`, `Pro plan: ${hojaPro}. Charged today.`)}
           onClose={() => setUi({ planHoja: null })}
-          onUsar={(t) => { const ciclo = (ui.planHoja as { ciclo: "month" | "year" }).ciclo; setUi({ planHoja: null }); run(async () => { const r = await planSeguir(d.id, t.pm, ciclo); if (!r.ok && V.pide(r, () => { refrescar(router); })) return { ok: true, verificando: true } as Res; return r; }, (r) => (r?.verificando ? undefined : r?.cobrado ? E2("Listo: ya tienes Pro. Te mandamos el recibo.", "Done: you have Pro. We sent the receipt.") : E2("Listo: sigues con Pro. El primer cobro es el día 30.", "Done: you keep Pro. The first charge is on day 30."))); }} />
+          onUsar={(t) => { const ciclo = (ui.planHoja as { ciclo: "month" | "year" }).ciclo; setUi({ planHoja: null }); run(async () => { const r = await planSeguir(d.id, t.pm, ciclo, hojaCents); if (!r.ok && V.pide(r, () => { refrescar(router); })) return { ok: true, verificando: true } as Res; return r; }, (r) => (r?.verificando ? undefined : r?.cobrado ? E2("Listo: ya tienes Pro. Te mandamos el recibo.", "Done: you have Pro. We sent the receipt.") : E2("Listo: sigues con Pro. El primer cobro es el día 30.", "Done: you keep Pro. The first charge is on day 30."))); }} />
       ) : null}
     </div>
   );
@@ -468,7 +472,7 @@ function seccionesDe(c: Ctx): Sec {
     // C-002 · Patrocinio: tercera pestaña de Cobros y plan (también se entra desde Tu página).
     const E2 = c.E2, tabs: Bloque = { type: "tabs", items: [{ l: E2("Tu plan", "Your plan"), on: c.ruta.sub === "plan", onClick: () => c.go("pay", "plan") }, { l: E2("Cobros con tarjeta", "Card payouts"), on: !c.ruta.sub, onClick: () => c.go("pay") }, { l: E2("Patrocinio", "Sponsorship"), on: c.ruta.sub === "patrocinio", onClick: () => c.go("pay", "patrocinio") }] };
     if (c.ruta.sub === "patrocinio") { const pb = patBloques(c, c.pat); return { blocks: [pb[0]!, tabs, ...pb.slice(1)], ed: null }; }
-    if (c.ruta.sub === "plan") return { blocks: [{ type: "head", eye: E2("COBROS Y PLAN", "PAYOUTS AND PLAN"), t: E2("Tu plan", "Your plan"), s: E2("Pro: todo tu negocio en To’Latino. Free: una sola página. Nada se borra al cambiar.", "Pro: your whole business on To’Latino. Free: a single page. Nothing is deleted when you switch.") }, tabs, ...planBloques(c, c.plan), { type: "rows", items: [patFila(c, c.patRes ?? null)] }], ed: null };
+    if (c.ruta.sub === "plan") return { blocks: [{ type: "head", eye: E2("COBROS Y PLAN", "PAYOUTS AND PLAN"), t: E2("Tu plan", "Your plan"), s: siVendePro(c, E2("Pro: todo tu negocio en To’Latino. Free: una sola página. Nada se borra al cambiar.", "Pro: your whole business on To’Latino. Free: a single page. Nothing is deleted when you switch."), E2("Lo que tienes hoy y tus recibos.", "What you have today and your receipts.")) }, tabs, ...planBloques(c, c.plan), { type: "rows", items: [patFila(c, c.patRes ?? null)] }], ed: null };
     const cb = cobrosBloques(c, c.cob);
     return { blocks: [cb[0]!, tabs, ...cb.slice(1)], ed: null };
   }
@@ -565,7 +569,7 @@ function avisosPrueba(c: Ctx, donde: "pag" | "hoy"): Bloque[] {
         { k: E2("VISTAS", "VIEWS"), v: String(d.kpis.viewsTrial), s: E2("en Destacados y en tu página", "in Featured and on your page") },
         { k: E2("CONTACTOS", "CONTACTS"), v: String(d.kpis.contactsTrial), s: E2("llamadas, WhatsApp y mensajes", "calls, WhatsApp and messages") },
       ] },
-      c.compraPro ? { type: "note", tone: "info", icon: "star", t: E2(`Todo esto sigue por ${dinero(PRECIO_PRO)} al mes. Tu prueba termina el ${fin}.`, `All of this continues for ${dinero(PRECIO_PRO)} a month. Your trial ends ${fin}.`), ...plan(E2("Seguir con Pro", "Keep Pro")) }
+      c.compraPro ? { type: "note", tone: "info", icon: "star", t: E2(`Todo esto sigue por ${usd(Math.round(PRECIO_PRO * 100))} al mes. Tu prueba termina el ${fin}.`, `All of this continues for ${usd(Math.round(PRECIO_PRO * 100))} a month. Your trial ends ${fin}.`), ...plan(E2("Seguir con Pro", "Keep Pro")) }
         : { type: "note", tone: "info", icon: "star", t: E2(`Tu prueba Pro termina el ${fin}.`, `Your Pro trial ends ${fin}.`) },
     ];
   }
@@ -579,8 +583,8 @@ function resumen(c: Ctx, k: string) {
   if (k === "fotos") return `${d.fotos.length} ${E2("fotos", "photos")} · ${d.logo ? "logo" : E2("sin logo", "no logo")}`;
   if (k === "about") { const a = d.about?.es ?? ""; return a ? (a.length > 56 ? `${a.slice(0, 56)}…` : a) : E2("Sin escribir", "Not written"); }
   if (k === "ver") return selloL(c).t;
-  if (k === "nov") { const n = d.novedades; return !d.pro ? E2("Con Pro", "With Pro") : n.vivas ? E2(`${n.vivas} en vivo${n.prog ? ` · ${n.prog} programadas` : ""}`, `${n.vivas} live${n.prog ? ` · ${n.prog} scheduled` : ""}`) : n.prog ? E2(`${n.prog} programadas`, `${n.prog} scheduled`) : E2("Sin publicar", "Nothing posted"); }
-  if (k === "cup") { const n = d.cupones; return !d.pro ? (n.codigos ? E2(`${n.codigos} por validar`, `${n.codigos} to validate`) : E2("Con Pro", "With Pro")) : n.vivos || n.pend ? E2(`${n.vivos} en la Comunidad${n.pend ? ` · ${n.pend} por aprobar` : ""}`, `${n.vivos} live${n.pend ? ` · ${n.pend} pending` : ""}`) : E2("Sin cupones", "No coupons"); }
+  if (k === "nov") { const n = d.novedades; return !d.pro ? siVendePro(c, E2("Con Pro", "With Pro"), E2("No está en tu plan", "Not in your plan")) : n.vivas ? E2(`${n.vivas} en vivo${n.prog ? ` · ${n.prog} programadas` : ""}`, `${n.vivas} live${n.prog ? ` · ${n.prog} scheduled` : ""}`) : n.prog ? E2(`${n.prog} programadas`, `${n.prog} scheduled`) : E2("Sin publicar", "Nothing posted"); }
+  if (k === "cup") { const n = d.cupones; return !d.pro ? (n.codigos ? E2(`${n.codigos} por validar`, `${n.codigos} to validate`) : siVendePro(c, E2("Con Pro", "With Pro"), E2("No está en tu plan", "Not in your plan"))) : n.vivos || n.pend ? E2(`${n.vivos} en la Comunidad${n.pend ? ` · ${n.pend} por aprobar` : ""}`, `${n.vivos} live${n.pend ? ` · ${n.pend} pending` : ""}`) : E2("Sin cupones", "No coupons"); }
   if (k === "resenas") { const r = d.resenas; return r.n ? `★ ${r.avg?.toFixed(1)} · ${r.n}${d.pro && r.norep ? E2(` · ${r.norep} sin responder`, ` · ${r.norep} unanswered`) : ""}` : E2("Aún sin reseñas", "No reviews yet"); }
   if (k === "lic") return resumenLicencias(c);
   const ok = d.equipo.filter((p) => p.st === "ok").length, inv = d.equipo.filter((p) => p.st === "inv").length;
@@ -692,7 +696,7 @@ function fotos(c: Ctx): (Bloque | null)[] {
     : E2(`Tienes ${d.sinPublicar} fotos sin publicar. Están en revisión o no se pudieron publicar: ahí ves el motivo y puedes pedir que las revise una persona.`, `You have ${d.sinPublicar} photos that aren’t published. They are under review or could not be published: there you see why and can ask a person to review them.`),
     cta: E2("Verlas", "See them"), onCta: () => window.location.assign("/cuenta/moderacion") });
   if (d.adm.fotos.length) out.push({ type: "note", tone: "warn", icon: "image", t: E2(`To'Latino quitó ${d.adm.fotos.length === 1 ? "1 foto" : `${d.adm.fotos.length} fotos`} de tu página: ${[...new Set(d.adm.fotos.filter(Boolean))].join(" · ")}. Si crees que es un error, escríbenos.`, `To'Latino removed ${d.adm.fotos.length === 1 ? "1 photo" : `${d.adm.fotos.length} photos`} from your page: ${[...new Set(d.adm.fotos.filter(Boolean))].join(" · ")}. If you think it is a mistake, write to us.`), cta: E2("Escribir a Soporte", "Write to Support"), onCta: () => window.location.assign(`/soporte?negocio=${encodeURIComponent(d.id)}&nuevo=1&tema=cuenta`) });
-  if (!d.pro && g.length > d.fotosFree) out.push({ type: "note", tone: "warn", icon: "image", t: E2(`Con Free tu página muestra las primeras ${d.fotosFree} fotos de tu galería. Las otras ${g.length - d.fotosFree} quedan guardadas y salen con Pro.`, `On Free your page shows the first ${d.fotosFree} photos of your gallery. The other ${g.length - d.fotosFree} stay saved and show with Pro.`) });
+  if (!d.pro && g.length > d.fotosFree) out.push({ type: "note", tone: "warn", icon: "image", t: siVendePro(c, E2(`Con Free tu página muestra las primeras ${d.fotosFree} fotos de tu galería. Las otras ${g.length - d.fotosFree} quedan guardadas y salen con Pro.`, `On Free your page shows the first ${d.fotosFree} photos of your gallery. The other ${g.length - d.fotosFree} stay saved and show with Pro.`), E2(`Con Free tu página muestra las primeras ${d.fotosFree} fotos de tu galería. Las otras ${g.length - d.fotosFree} quedan guardadas.`, `On Free your page shows the first ${d.fotosFree} photos of your gallery. The other ${g.length - d.fotosFree} stay saved.`)) });
   out.push({ type: "rows", k: E2("PORTADA Y LOGO", "COVER AND LOGO"), cols: c.desk && c.w >= 1100 && !c.detCol ? "repeat(2,minmax(0,1fr))" : undefined, items: [
     { img: g[0] ? `url("${g[0].url}")` : undefined, imgIni: g[0] ? undefined : " ", imgW: "56px", t: E2("Portada", "Cover"), s: E2("Lo primero que ven. Es la primera foto de tu galería.", "The first thing people see. It is the first photo of your gallery."), acts: [{ l: E2("Elegir otra", "Choose another"), icon: "image", off: c.pending, onClick: () => subir(false, "cover") }] },
     { img: d.logo ? `url("${d.logo}")` : undefined, imgIni: d.logo ? undefined : d.name.slice(0, 1), imgW: "56px", t: "Logo", s: d.logo ? E2("Se ve junto al nombre.", "Shows next to the name.") : E2("Sin logo: se usa tu inicial.", "No logo: your initial is used."),
@@ -719,9 +723,10 @@ function fotos(c: Ctx): (Bloque | null)[] {
    sube a /api/negocio/video (el servidor lo recorta, lo deja en 720p y saca la portada) y queda en revisión; el aprobado de antes sigue. */
 function videoBloques(c: Ctx): (Bloque | null)[] {
   const { d, E2 } = c, v = d.video, cols2 = c.desk && c.w >= 1100 && !c.detCol ? "repeat(2,minmax(0,1fr))" : undefined;
+  if (!d.pro && !c.compraPro) return [];
   if (!d.pro) return [{ type: "rows", k: E2("VIDEO DE PRESENTACIÓN · PRO", "INTRO VIDEO · PRO"), cols: cols2, items: [
-    { icon: "image", t: E2("Tu video", "Your video"), s: E2("Un video corto que se mueve en tu tarjeta y arriba de tu página. Es de Pro.", "A short video that plays on your card and at the top of your page. It is Pro."),
-      acts: [{ l: "Pro", icon: "lock", onClick: () => c.setUi({ planHoja: true }) }] }] }];
+    { icon: "image", t: E2("Tu video", "Your video"), s: siVendePro(c, E2("Un video corto que se mueve en tu tarjeta y arriba de tu página. Es de Pro.", "A short video that plays on your card and at the top of your page. It is Pro.")),
+      acts: [{ l: "Pro", icon: "lock", onClick: ctaPro(c, "Pro").onCta! }] }] }];
   const pct: number | null = c.ui.vSub ?? null;
   const subir = () => c.pickFiles(false, (files) => {
     const f = files[0];
@@ -794,12 +799,12 @@ function horario(c: Ctx): { blocks: (Bloque | null)[]; ed: Editor } {
         aL: fmtHora(x.a), bL: fmtHora(x.b), aM: stp("a", -0.5, 5, x.b - 0.5), aP: stp("a", 0.5, 5, x.b - 0.5), bM: stp("b", -0.5, x.a + 0.5, x.two ? x.a2 : 26), bP: stp("b", 0.5, x.a + 0.5, x.two ? x.a2 : 26),
         ...(x.two ? { a2L: fmtHora(x.a2), b2L: fmtHora(x.b2), a2M: stp("a2", -0.5, x.b, x.b2 - 0.5), a2P: stp("a2", 0.5, x.b, x.b2 - 0.5), b2M: stp("b2", -0.5, x.a2 + 0.5, Math.min(26, x.a + 24)), b2P: stp("b2", 0.5, x.a2 + 0.5, Math.min(26, x.a + 24)) } : {}),
         twoL: x.two ? E2("Quitar el segundo horario", "Remove second window") : E2("Otro horario este día", "Another window this day"),
-        onTwo: () => { if (!d.pro) { c.toast(E2("Con Free: un horario por día. Los tramos son de Pro.", "On Free: one window per day. Windows are Pro.")); return; } setDay(i, x.two ? { two: false } : { two: true, a2: Math.min(25, x.b + 1), b2: Math.min(26, x.b + 4) }); },
+        onTwo: () => { if (!d.pro) { c.toast(siVendePro(c, E2("Con Free: un horario por día. Los tramos son de Pro.", "On Free: one window per day. Windows are Pro."), E2("Con Free: un horario por día.", "On Free: one window per day."))); return; } setDay(i, x.two ? { two: false } : { two: true, a2: Math.min(25, x.b + 1), b2: Math.min(26, x.b + 4) }); },
         onCopy: () => { F.set({ hours: F.d.hours.map((y) => (y.on ? { ...y, a: x.a, b: x.b, two: x.two, a2: x.a2, b2: x.b2 } : y)) }); c.toast(E2("Copiado a los días abiertos.", "Copied to open days.")); },
       };
     }),
   });
-  if (!d.pro) out.push({ type: "note", tone: "warn", icon: "star", t: E2("Con Free: un horario por día. Los tramos son de Pro.", "On Free: one window per day. Windows are Pro.") });
+  if (!d.pro) out.push({ type: "note", tone: "warn", icon: "star", t: siVendePro(c, E2("Con Free: un horario por día. Los tramos son de Pro.", "On Free: one window per day. Windows are Pro."), E2("Con Free: un horario por día.", "On Free: one window per day.")) });
   out.push(...especialesBloques(c));
   return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: true, apply: (x) => horarioGuardar(d.id, x.hours), onDone: () => c.setUi({ dayOpen: -1 }) } };
 }
@@ -949,7 +954,7 @@ function masBloques(c: Ctx): Bloque[] {
       ...(d.evtAplica && (d.kind === "owner" || d.partes.includes("all") || d.partes.includes("evt")) ? [{ icon: "ticket", t: E2("Eventos", "Events"), s: E2("Publica eventos: To’Latino los revisa antes de que salgan.", "Publish events: To’Latino reviews them before they go live."), onClick: () => c.go("evt") }] : []),
       ...(d.kind === "owner" || d.partes.includes("all") || d.partes.includes("pay") ? [{ icon: "card", t: E2("Cobros y plan", "Payouts and plan"), onClick: () => c.go("pay", d.cat === "NEG-FOOD" ? null : "plan") }] : []),
       // 7e · El Compa (DASH-COMPA, en Más como el prototipo): para todo miembro.
-      { icon: "help", t: "El Compa", s: E2("El asistente de IA: te explica tu panel y te lleva a la sección; con Pro, contesta a tus clientes cuando tú no puedes.", "The AI assistant: it explains your dashboard and takes you to the section; with Pro, it replies to your clients when you can’t."), onClick: () => c.go("cpa") },
+      { icon: "help", t: "El Compa", s: siVendePro(c, E2("El asistente de IA: te explica tu panel y te lleva a la sección; con Pro, contesta a tus clientes cuando tú no puedes.", "The AI assistant: it explains your dashboard and takes you to the section; with Pro, it replies to your clients when you can’t."), E2("El asistente de IA: te explica tu panel y te lleva a la sección.", "The AI assistant: it explains your dashboard and takes you to the section.")), onClick: () => c.go("cpa") },
     ] },
     // 8c · Tus apps (hueco #8 de la Fase 8): los avisos del panel en ESTE teléfono (un pedido, una cita o un mensaje nuevo, al momento) y las apps del equipo.
     { type: "rows", k: E2("TUS APPS", "YOUR APPS"), items: [

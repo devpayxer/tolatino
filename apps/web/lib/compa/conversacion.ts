@@ -884,7 +884,7 @@ export async function probarAuto(q: { userId: string }, x: { negocio: string; te
   if (crudo.length < 2) return { ok: false, msg: { es: "Escribe lo que preguntaría un cliente.", en: "Write what a client would ask." } };
   const b = (await db().query<{ nombre: string; ciudad: string; pro: boolean }>(`select name as nombre, city_id as ciudad, compa_negocio_pro(id) as pro from businesses where id = $1`, [String(x.negocio ?? "")])).rows[0];
   if (!b) return { ok: false, msg: NO_NEG };
-  if (!b.pro) return { ok: false, msg: { es: "Las respuestas automáticas de El Compa son de Pro.", en: "El Compa auto-replies are a Pro feature." } };
+  if (!b.pro) return { ok: false, msg: { es: "Las respuestas automáticas de El Compa no están en tu plan.", en: "El Compa auto-replies are not in your plan." } };
   const ciudad = b.ciudad, negocio = String(x.negocio);
   const d = await disponible({ uso: "auto_reply", canal: "app", ciudad, negocio });
   if (!d.ok || (await alTope())) return { ok: false, apagado: true, msg: { es: "El Compa no está contestando ahora. Mientras tanto, tus clientes reciben tu respuesta de siempre.", en: "El Compa is not replying right now. Meanwhile, your clients get your usual reply." } };
@@ -932,7 +932,7 @@ export async function borradorNegocio(q: { userId: string }, x: { negocio: strin
     `select b.name as nombre, b.city_id as ciudad, compa_negocio_pro(b.id) as pro, t.id::text as hilo, u.lang
        from businesses b left join chat_threads t on t.id = $2 and t.business_id = b.id left join users u on u.id = t.user_id where b.id = $1`, [negocio, Number(x.hilo) || 0])).rows[0];
   if (!b || !b.hilo) return { ok: false, msg: { es: "No encontramos esa conversación.", en: "We could not find that conversation." } };
-  if (!b.pro) return { ok: false, msg: { es: "Sugerir respuesta con El Compa es de Pro.", en: "Suggest a reply with El Compa is a Pro feature." } };
+  if (!b.pro) return { ok: false, msg: { es: "Sugerir respuesta con El Compa no está en tu plan.", en: "Suggest a reply with El Compa is not in your plan." } };
   const ciudad = b.ciudad, NO_DISP: Bi = { es: "El Compa no está disponible ahora. Escribe tu respuesta.", en: "El Compa is not available right now. Write your reply." };
   const d = await disponible({ uso: "owner", canal: "app", ciudad, negocio });
   if (!d.ok || (await alTope())) return { ok: false, msg: NO_DISP };

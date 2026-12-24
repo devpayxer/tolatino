@@ -304,9 +304,9 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
     await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '4242', '12/30')`, [X.u, pm]);
     const PS = completarPasarela({ ...P, intento: async () => null, liberar: async () => ({ ok: true }), cliente: async () => null,
       cobrarDirecto: async () => { await db.query(`insert into subscriptions (business_id, status, courtesy_until, courtesy_reason) values ($1, 'courtesy', now() + interval '30 days', 'prueba') on conflict (business_id) do update set status = 'courtesy', courtesy_until = now() + interval '30 days'`, [b]); return { ok: true, id: `pi_fake_pro_${b}` }; } }, D);
-    const SU = cargar('apps/web/lib/suscripcion.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D, './pagos/pasarela': { pasarela: PS, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30 }, './avisos': avisos, './correo/recibos': { reciboPro: async () => undefined }, './dinero-alertas': alertas });
+    const SU = cargar('apps/web/lib/suscripcion.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D, './pagos/pasarela': { pasarela: PS, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30, AVISO_SUBIDA_DIAS: 30 }, './avisos': avisos, './correo/recibos': { reciboPro: async () => undefined }, './dinero-alertas': alertas });
     avisados.length = 0;
-    const r = await SU.seguirConPro(b, X.u, pm, 'month');
+    const r = await SU.seguirConPro(b, X.u, pm, 'month', { total: 99999 });
     const s = await q1(`select status from subscriptions where business_id = $1`, [b]);
     const ev = await q1(`select note->>'no_aplicado' as na, idem_key as k from subscription_events where business_id = $1 and kind = 'charged'`, [b]);
     ok(s.status === 'courtesy' && ev?.na === 'courtesy', `«Volver a Pro» cobró mientras le daban cortesía: la cortesía se queda y el cobro queda en el historial sin aplicar (${s.status}, ${ev?.na}) (${r.ok})`);

@@ -2,7 +2,7 @@
 /* Reservaciones en el panel (Panel v2 · reqRow k='rsv', detBlocks de una reservación, Clientes y Lo que vendes ›
    Reservaciones: rvsum, evbuy, rvar, mesas por área, grupos, turnos, duración, días sin reservaciones, reglas y «Así lo ve
    el cliente»). La disponibilidad y los estados los decide el servidor (lib/reservas.ts). */
-import { ctaPro } from "./pro-cta";
+import { candadoPro, ctaPro, siVendePro } from "./pro-cta";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { FiltroMesa, FilaMesa, mesaDetalle, mesasPanel, rsvAjustes } from "@/lib/reservas";
 import { mesaCambio, mesaPaso, reservasAjustes, reservasBloqueo, reservasModulo } from "./acciones-reservas";
@@ -154,7 +154,7 @@ export function clientesMesas(c: Ctx): (Bloque | null)[] {
 export function rsvLine(c: Ctx): string {
   const { E2 } = c, a = c.rsv?.aj;
   if (!a) return "";
-  if (!a.pro) return E2("Pro · la gente reserva mesa desde tu página", "Pro · people book a table from your page");
+  if (!a.pro) return siVendePro(c, E2("Pro · la gente reserva mesa desde tu página", "Pro · people book a table from your page"));
   if (a.admOff) return E2("Pausadas por To’Latino", "Paused by To’Latino");
   if (!a.on) return E2("Apagadas · no salen en tu página", "Off · not on your page");
   const on = AREAS.filter(([k]) => a.s.areas[k]?.on && SZ.some((z) => (a.s.areas[k]!.t[z] ?? 0) > 0));
@@ -172,7 +172,7 @@ export function reservasModBloques(c: Ctx): Sec {
   const out: (Bloque | null)[] = [{ type: "head", eye: E2("LO QUE VENDES", "WHAT YOU SELL"), t: E2("Reservaciones", "Reservations"), s: E2("Mesas, turnos y reglas: la gente reserva desde tu página y tú confirmas.", "Tables, shifts and rules: people book from your page and you confirm."), onBack: () => c.go("mod") }];
   if (!a) return { blocks: out, ed: null };
   if (!a.pro) {
-    out.push({ type: "lock", t: E2("Reservaciones es de Pro", "Reservations is Pro"), s: E2("Con Pro, la gente reserva mesa desde tu página: eliges tus mesas, turnos y reglas, y confirmas cada una.", "With Pro, people book a table from your page: you set your tables, shifts and rules, and confirm each one."), ...ctaPro(c, E2("Ver Pro", "See Pro")) });
+    out.push(candadoPro(c, E2("Reservaciones es de Pro", "Reservations is Pro"), E2("Con Pro, la gente reserva mesa desde tu página: eliges tus mesas, turnos y reglas, y confirmas cada una.", "With Pro, people book a table from your page: you set your tables, shifts and rules, and confirm each one.")));
     return { blocks: out, ed: null };
   }
   const s0 = a.s, abiertos = new Set(a.abiertos);

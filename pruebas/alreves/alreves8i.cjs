@@ -33,7 +33,17 @@ const casos = [
   ['mapaDeDatos', GEN, 'poner(`${T}/PrivacyInfo.xcprivacy`, xcprivacy(a.key));', 'poner(`${T}/PrivacyInfo.xcprivacy`, xcprivacy("cliente"));'],
   ['mapaDeDatos', M, 'tracking        boolean not null default false check (tracking = false),', 'tracking        boolean not null default false,'],
   // sinCompraDigitalEnApp: un «Ver Pro» directo, ctaPro sin la compuerta, la hoja de compra sin compraPro, estadoPlan con un botón, planSeguir sin la compuerta, reglas que dan, el panel sin compraPro del servidor, otra puerta a seguirConPro
-  ['sinCompraDigitalEnApp', CO, '...ctaPro(c, E2("Ver Pro", "See Pro")) });', 'cta: E2("Ver Pro", "See Pro"), onCta: () => c.go("pay", "plan") });'],
+  ['sinCompraDigitalEnApp', CO, 'candadoPro(c, ', '((_c: unknown, t: string, s: string): Bloque => ({ type: "lock", t, s, cta: E2("Ver Pro", "See Pro"), onCta: () => c.go("pay", "plan") }))(c, '],
+  // KF (24 dic): una frase que ofrece Pro suelta en el panel y en el alta, el alta sin la respuesta del servidor, el estado con un precio, sin cancelar, y el candado que vende
+  ['sinCompraDigitalEnApp', PN, 'siVendePro(c, E2("Con Pro", "With Pro"), E2("No está en tu plan", "Not in your plan")) : n.vivas', 'E2("Con Pro", "With Pro") : n.vivas'],
+  ['sinCompraDigitalEnApp', 'apps/web/app/(app)/publica/Publica.tsx', 'goB.label = v.vende ? E2(`Publicar', 'goB.label = es || !es ? E2(`Publicar'],
+  ['sinCompraDigitalEnApp', 'apps/web/app/(app)/publica/PasosFH.tsx', '{vende ? <div style={{ display: "flex", flexDirection: "column", marginTop: 4 }}>', '{d ? <div style={{ display: "flex", flexDirection: "column", marginTop: 4 }}>'],
+  ['sinCompraDigitalEnApp', 'apps/web/app/(app)/publica/page.tsx', 'yo(), compraDigitalAqui()]);', 'yo(), Promise.resolve(true)]);'],
+  ['sinCompraDigitalEnApp', PLN, 'if (p.st === "free") out.push({ type: "note", tone: "info", icon: "info", t: planNeutro(c) }', 'if (p.st === "free") out.push({ type: "note", tone: "info", icon: "info", t: `Pro cuesta ${p.precios.month}` }'],
+  ['sinCompraDigitalEnApp', PLN, 'onCta: () => c.run(() => planFree(d.id), p.phase', 'onCta: () => c.run(async () => ({ ok: true }), p.phase'],
+  ['sinCompraDigitalEnApp', 'apps/web/lib/jobs.ts', '"Jobs no está en tu plan."', '"Jobs es de Pro."'],
+  ['sinCompraDigitalEnApp', PRO, '(c.compraPro ? web : app ?? planNeutro(c));', '(c ? web : app ?? planNeutro(c));'],
+  ['sinCompraDigitalEnApp', 'docs/ayuda/plan-pro.md', 'Mensual o anual (2 meses gratis)', 'Mensual **$14.99** o anual (2 meses gratis)'],
   ['sinCompraDigitalEnApp', PRO, 'return c.compraPro ? { cta: l, onCta: () => c.go("pay", "plan") } : {};', 'return { cta: l, onCta: () => c.go("pay", "plan") };'],
   ['sinCompraDigitalEnApp', PN, '{ui.planHoja && plan && plan.modo !== "apagado" && compraPro ? (', '{ui.planHoja && plan && plan.modo !== "apagado" ? ('],
   ['sinCompraDigitalEnApp', PN, 'plan = (l: string) => (c.compraPro ? { cta: l, onCta: () => c.go("pay", "plan") } : {});', 'plan = (l: string) => ({ cta: l, onCta: () => c.go("pay", "plan") });'],

@@ -94,7 +94,7 @@ const LQ = cargar('apps/web/lib/evt-liquidacion.ts', { './config': { cfgSql: () 
   './cobros': cobros, './dinero-alertas': alertas, './avisos': avisos, './consulta-pasarela': K });
 Object.assign(KS, K);
 Object.assign(DC, cargar('apps/web/lib/devolucion-consulta.ts', { './db': D, './cobros': cobros, './consulta-pasarela': K, './boletos-despues': BOS, './evt-liquidacion': LQ, './admin': { auditar: auditarStaff } }));
-const SU = cargar('apps/web/lib/suscripcion.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D, './pagos/pasarela': { pasarela: P, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30 }, './avisos': avisos,
+const SU = cargar('apps/web/lib/suscripcion.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D, './pagos/pasarela': { pasarela: P, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30, AVISO_SUBIDA_DIAS: 30 }, './avisos': avisos,
   './correo/recibos': { reciboPro: async () => undefined }, './dinero-alertas': alertas, './consulta-pasarela': K });
 const AY = cargar('apps/web/lib/ayuda-cita.ts', { './ayuda-acuerdo': REALES.acuerdo(D, cobros), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
   './ayuda': { escalarVencidas: async () => undefined }, './ayuda-estafa': { esEstafa: () => false, pausarPorAyuda: async () => undefined }, './avisos': avisos });
@@ -213,11 +213,11 @@ async function liquidacion(biz, net, o = {}) {
     // «Volver a Pro»: Stripe cobró pero la respuesta se perdió.
     const b = (await datos()).b, pm = await pmDe(X.u, b);
     P.para = `sub-${b}-`; P.plan = ['red-pero-hizo'];
-    const r = await SU.seguirConPro(b, X.u, pm, 'month', audPro(b));
+    const r = await SU.seguirConPro(b, X.u, pm, 'month', { total: 99999 }, audPro(b));
     let I = await intenciones(b);
     ok(!r.ok && /en camino/.test(r.msg.es) && I.length === 1 && I[0].status === 'pending' && (await sub(b)).status === 'ended', `sin respuesta de Stripe: la intención queda en camino y el plan no cambia («${r.ok ? '' : r.msg.es}»)`);
     ok(await nAudPro(b) === 1, 'la auditoría del dueño entró con la intención (en su transacción)');
-    const r2 = await SU.seguirConPro(b, X.u, pm, 'month', audPro(b));
+    const r2 = await SU.seguirConPro(b, X.u, pm, 'month', { total: 99999 }, audPro(b));
     I = await intenciones(b);
     ok(r2.ok && I.length === 1 && I[0].status === 'done' && (await sub(b)).status === 'active' && P.cobrosDe(b) === 1, `tocar otra vez termina ESA intención con su llave: un cobro, Pro activo (${(await sub(b)).status})`);
     ok(await nAudPro(b) === 1 && await nEv(b, 'charged') === 1 && await nEv(b, 'back_to_pro') === 1, 'sin otra auditoría, un «cobrado» y un «volvió a Pro»');
@@ -226,7 +226,7 @@ async function liquidacion(biz, net, o = {}) {
     // Lo mismo, pero lo termina el barrido (el dueño cerró la app).
     const b = (await datos()).b, pm = await pmDe(X.u, b);
     P.para = `sub-${b}-`; P.plan = ['red-pero-hizo'];
-    await SU.seguirConPro(b, X.u, pm, 'year', audPro(b));
+    await SU.seguirConPro(b, X.u, pm, 'year', { total: 99999 }, audPro(b));
     await atrasarCobro(b, 3);
     await SU.barrerCobrosPro(); await SU.barrerCobrosPro();
     const I = await intenciones(b), s = await sub(b);
