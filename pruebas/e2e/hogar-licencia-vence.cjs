@@ -13,8 +13,8 @@ let bien = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); bie
 (async () => {
   const C = new Client({ connectionString: ENT.DBURL }); await C.connect();
   const q = (t, p) => C.query(t, p), v1 = async (t, p) => (await q(t, p)).rows[0];
-  const DB = { db: () => ({ query: q }), tx: (f) => f(C) }, avisos = []; let caido = false;
-  const avisar = async (uid, tpl, v, o) => { if (caido) return false; if (!(await q(`insert into notif_once (key) values ($1) on conflict do nothing`, [o.unaVez])).rowCount) return true; avisos.push({ uid, tpl, v, o }); return true; };
+  const DB = { db: () => ({ query: q }), tx: (f) => f(C) }, avisos = []; let caido = false, repetidos = 0;
+  const avisar = async (uid, tpl, v, o) => { if (caido) return false; if (!(await q(`insert into notif_once (key) values ($1) on conflict do nothing`, [`${o.unaVez}:${uid}`])).rowCount) { repetidos++; return true; } avisos.push({ uid, tpl, v, o }); return true; };
   try {
     await q('begin');
     const M = cargarApp('apps/web/lib/cita-licencia.ts', { 'apps/web/lib/db.ts': DB, 'apps/web/lib/acceso-db.ts': require('../lib/acceso-doble.cjs')(DB), 'apps/web/lib/avisos.ts': { avisar } });
@@ -49,7 +49,7 @@ let bien = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); bie
     ok(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(x1.venc) && x1.status === 'confirmed' && x1.dep === 4000 && x1.total === 18500, 'la marca es la hora; la cita sigue confirmada y su dinero igual');
     a = await corre();
     ok(a.length === 3 && a.every((y) => y.tpl === 'cita_lic_vencida' && y.uid === A && /^\/cita\/C-/.test(y.o.href)) && a[0].v.svc.en === 'Drain cleaning' && a[0].v.dia.es !== a[0].v.dia.en, 'el aviso que no quedó sale en la siguiente vuelta, ES/EN, al cliente y con su cita');
-    ok(!(await corre()).length && (await de(c1)).venc === x1.venc, 'otra vuelta no avisa ni cambia la marca');
+    repetidos = 0; ok(!(await corre()).length && !repetidos && (await de(c1)).venc === x1.venc, 'otra vuelta no avisa ni cambia la marca');
     const T = (await q(`select title, body from notif_templates where key in ('cita_lic_vencida', 'cita_lic_renovada')`)).rows;
     ok(T.length === 2 && T.every((t) => [t.title, t.body].every((z) => ['es', 'en'].every((l) => (z[l].match(/\{(\w+)\}/g) ?? []).every((k) => ['{negocio}', '{svc}', '{dia}'].includes(k))))), 'las dos plantillas usan solo lo que el barrido les da');
 
@@ -66,6 +66,13 @@ let bien = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); bie
     ok(a.length === 2 && !(await de(c1)).renov && !!(await de(c1)).venc, 'si vuelve a vencer, se marca y se avisa otra vez');
     await q(`update licenses set status = 'withdrawn' where id = $1::bigint`, [lic]);
     ok(!(await corre()).length && !!(await de(c1)).venc, 'si el negocio la quita, la marca sigue: cancelar sin costo no se pierde');
+    // Dejó de valer sin que pasara su fecha: la retira el equipo, ya no aparece, o lleva días en revisión.
+    const limpias = () => q(`update operations set details = details - 'lic_vencida' - 'lic_renovada' where id = any($1::bigint[])`, [mias]);
+    for (const st of ['revoked', 'not_found', 'withdrawn']) { await equipo(200); await limpias(); await q(`update licenses set status = $2 where id = $1::bigint`, [lic, st]); await corre(); ok(!!(await de(c1)).venc, `una licencia comprobada que pasa a «${st}» también marca la cita`); }
+    await limpias(); await q(`update licenses set status = 'review', expires_on = null, updated_at = now() where id = $1::bigint`, [lic]);
+    await corre(); ok(!(await de(c1)).venc, 'recién mandada a revisión, todavía no');
+    await q(`update licenses set updated_at = now() - interval '4 days' where id = $1::bigint`, [lic]);
+    await corre(); ok(!!(await de(c1)).venc, 'a los 4 días en revisión, sí: mandar la renovación la víspera no deja al cliente sin saberlo');
     console.log(`HOGAR-LICENCIA-VENCE: TODO VERDE (${bien})`);
   } finally { await C.query('rollback'); await C.end(); }
 })().catch((e) => { console.error(e); process.exit(1); });

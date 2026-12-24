@@ -93,7 +93,7 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ‚ú
     let abiertos = 0; const vistos = new Map(), pedidos = [];
     const soporte = { abrirCaso: async (y, x, o) => { pedidos.push({ y, x, o }); if (vistos.has(x.clave)) return { ok: true, numero: vistos.get(x.clave) }; abiertos++; const num2 = `TK-99${1000 + abiertos}`;
       await q(`insert into support_cases (number, user_id, city_id, topic, priority, sla_due_at, client_key) values ($1, $2, 'hzl', $3, $4, now() + interval '1 hour', $5)`, [num2, y.userId, x.tema, o.prioridad, x.clave]); vistos.set(x.clave, num2); return { ok: true, numero: num2 }; } };
-    const Z = cargar('apps/web/lib/seguridad-cita.ts', { './db': DB, './soporte': soporte, './confianza-comun': comun });
+    const Z = cargar('apps/web/lib/seguridad-cita.ts', { 'next/server': { after: () => {} }, './db': DB, './soporte': soporte, './confianza-comun': comun });
     const mid = (await v1(`insert into business_members (business_id, user_id, display_name, kind, status) values ($1, $2, 'Prueba', 'staff', 'active') returning id`, [NEG, B])).id;
     const lejos = await cita({}, { mid }), viva = await cita({}, { mid, det: 'road', at: new Date() });
     ok(!(await Z.seguridadDe(A, lejos.number)).puede && !(await Z.reportarSeguridad(A, lejos.number)).ok && !abiertos, 'cinco d√≠as antes no sale ni se puede mandar');

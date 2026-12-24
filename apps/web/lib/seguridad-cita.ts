@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 /* 23 dic (Hogar H-3 · docs/diseno/plan/hogar-3.md, regla 9) · «No me siento seguro» durante una visita a casa. Lo usan las dos partes: quien pidió la visita y quien la atiende.
    Un toque, sin escribir nada: abre un caso de Soporte con prioridad alta y lo liga a la cita (safety_reports). La pantalla pone primero «Llamar al 911»: esto no lo reemplaza.
    · Se puede desde que va en camino hasta 24 h después de cerrarse o cancelarse; y alrededor de la hora de la cita aunque nadie haya marcado «en camino».
@@ -45,6 +46,7 @@ export async function reportarSeguridad(yo: string, numero: string): Promise<{ o
     `insert into safety_reports (operation_id, user_id, city_id, side, support_case_id) select $1::bigint, $2::uuid, $3, $4, s.id from support_cases s where s.number = $5 and s.user_id = $2::uuid on conflict (operation_id, user_id) do nothing`,
     [o.id, yo, o.ciudad, o.lado, r.numero]));
   // Suena ya en el teléfono de guardia. Si falla, el caso está abierto y el barrido llama en menos de un minuto: a quien pide ayuda nunca le sale un error por esto.
-  await import("./guardia").then((g) => g.llamarGuardia(r.numero!)).catch((e) => console.error(`[guardia] ${r.numero}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+  // Va aparte (after): quien pide ayuda ve su «enviado» sin esperar a que salgan los SMS.
+  after(() => import("./guardia").then((g) => g.llamarGuardia(r.numero!)).catch((e) => console.error(`[guardia] ${r.numero}: ${String((e as Error)?.message ?? e).slice(0, 200)}`)));
   return { ok: true, caso: r.numero };
 }

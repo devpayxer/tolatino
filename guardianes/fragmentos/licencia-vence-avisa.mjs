@@ -6,7 +6,7 @@
 // Al revés: pruebas/alreves/alrevesLicenciaVence.cjs. Prueba: pruebas/e2e/hogar-licencia-vence.cjs.
 const G = "licenciaVenceAvisa";
 export const NOMBRE = G;
-const L = "apps/web/lib/cita-licencia.ts", DM = "packages/db/migrations", M = `${DM}/0846_cita_licencia_vencida.sql`;
+const L = "apps/web/lib/cita-licencia.ts", DM = "packages/db/migrations", M = `${DM}/0849_licencia_que_dejo_de_valer.sql`;
 const u = (t) => t.replace(/--[^\n]*/g, "").replace(/\s+/g, " ");
 const ESCRIBE = /('lic_(vencida|renovada)'\s*,|-\s*'lic_(vencida|renovada)'|\{lic_(vencida|renovada)\}|\blic_(vencida|renovada)\s*:)/;
 
@@ -17,6 +17,7 @@ export function licenciaVenceAvisa({ readFileSync, readdirSync, existsSync, fall
   if (!s.includes("o.status = 'confirmed' and coalesce(o.status_detail, '') in ('', 'road') and o.details->>'rubro' = 'hogar'") || (s.match(/where o\.kind = 'appointment' and \$\{SIN_EMPEZAR\} and /g) ?? []).length !== 3 || (s.match(/o\.scheduled_at > now\(\)/g) ?? []).length !== 3) falla(G, L, 0, "se marca, se desmarca o se avisa una cita que no es del hogar, no está confirmada, ya empezó o ya pasó");
   if (!s.includes("licencia_para(o.business_id, ${ITEM}) = 'vencida' order by") || !s.includes("licencia_para(o.business_id, ${ITEM}) = 'vale' order by")) falla(G, L, 0, "la marca no sale de licencia_para: se pone sin que venciera o se quita sin que vuelva a valer");
   if (/set status\b|cancelar\w*\(|devolver\w*\(|capturar\w*\(|payments\b|_cents\b/.test(s)) falla(G, L, 0, "el barrido de licencias cancela o mueve dinero: solo marca y avisa");
-  if (!m.includes("case when permiso_vigente(p_business, n.clase) then 'vale'") || !m.includes("(l.status = 'expired' or (l.status = 'valid' and l.expires_on < fecha_en_ciudad(l.city_id, now())))) then 'vencida'")) falla(G, M, 0, "licencia_para da por vencida o por buena una licencia que no lo está");
-  for (const f of readdirSync(DM).filter((x) => /^\d{4}_.*\.sql$/.test(x) && x > "0847")) if (/function licencia_para\(/.test(u(readFileSync(`${DM}/${f}`, "utf8")))) falla(G, `${DM}/${f}`, 0, "otra migración cambia licencia_para: revisa este guardián con ella");
+  if (!s.includes("n.key = c.tpl || ':' || c.id || ':' || c.marca || ':' || c.user_id)")) falla(G, L, 0, "la llave de «ya se avisó» no es la que guarda avisar(): los avisos se vuelven a intentar cada minuto y las últimas citas se quedan sin el suyo");
+  if (!m.includes("case when permiso_vigente(p_business, n.clase) then 'vale'") || !m.includes("(l.status = 'expired' or (l.status = 'valid' and l.expires_on < fecha_en_ciudad(l.city_id, now())) or (l.verified_at is not null and (l.status in ('revoked', 'not_found', 'withdrawn') or (l.status = 'review' and l.updated_at < now() - interval '3 days'))))) then 'vencida'")) falla(G, M, 0, "licencia_para da por vencida o por buena una licencia que no lo está");
+  for (const f of readdirSync(DM).filter((x) => /^\d{4}_.*\.sql$/.test(x) && x > "0850")) if (/function licencia_para\(/.test(u(readFileSync(`${DM}/${f}`, "utf8")))) falla(G, `${DM}/${f}`, 0, "otra migración cambia licencia_para: revisa este guardián con ella");
 }

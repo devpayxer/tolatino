@@ -21,7 +21,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     horario(),
     guardiaDe(s),
   ]);
-  const correos = tab === "correo" ? await (await import("@/lib/correo/entrante")).correosEntrantes(s.cities) : [];
+  const correos = tab === "correo" ? await (await import("@/lib/correo/entrante")).correosEntrantes(s.cities, s.id) : [];
   const plazo = caso && caso.equipo ? await plazoDicho(caso.due, null) : null;
   // 7g · «Sugerir respuesta con El Compa» solo si quien mira puede responder, el caso sigue abierto y el copiloto está (nivel, canal, ciudad,
   // negocio, tope). Lectura barata y siempre con .catch: apagado, al tope o con un error, la ficha es la de siempre.

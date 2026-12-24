@@ -4,8 +4,10 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), { execSync } = require('child_process');
 const LOTE = require('../lib/guardian-lote.cjs');
 const R = ENT.RAIZ, SOLO_TEXTOS = !!process.env.ALREVES_SOLO_TEXTOS;
-const G = 'licenciaVenceAvisa', L = 'apps/web/lib/cita-licencia.ts', M = 'packages/db/migrations/0846_cita_licencia_vencida.sql';
+const G = 'licenciaVenceAvisa', L = 'apps/web/lib/cita-licencia.ts', M = 'packages/db/migrations/0849_licencia_que_dejo_de_valer.sql';
 const casos = [
+  [L, " || ':' || c.user_id)", ')'], // la llave no es la que guarda avisar(): vuelve cada minuto y tapa a las últimas
+  [M, " or (l.status = 'review' and l.updated_at < now() - interval '3 days')", ''], // una renovación eterna deja al cliente sin saberlo
   [L, "`o.status = 'confirmed'", "`o.status in ('confirmed', 'done')"], // una ya cerrada
   [L, "in ('', 'road')", "in ('', 'road', 'in', 'work')"], // con el trabajo empezado
   [L, " and o.details->>'rubro' = 'hogar'", ''], // otra categoría

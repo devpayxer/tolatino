@@ -60,6 +60,10 @@ let bien = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); bie
     ok(await corre() === '', 'tomado: silencio');
     await q(`update support_cases set assigned_staff_id = null, status = 'in_progress' where id = $1::bigint`, [b.id]);
     ok(await corre() === eq(S1, S2, S3), 'si lo suelta, vuelve a sonar');
+    await q(`update support_cases set escalated_to = 'finanzas' where id = $1::bigint`, [b.id]); await pasan(b.id, 6);
+    ok(await corre() === eq(S1, S2, S3), 'pasarlo a otra área sin que nadie lo tome no lo calla');
+    await q(`insert into safety_pages (support_case_id, city_id, round, staff_ids) select $1::bigint, 'hzl', g, array[$2::uuid] from generate_series((select max(round) + 1 from safety_pages where support_case_id = $1::bigint), 24) g`, [b.id, S1]); await pasan(b.id, 30);
+    const antes = await corre(); await pasan(b.id, 31); ok(antes === '' && await corre() === eq(S1, S2, S3), 'pasadas las 24 rondas sigue, una vez por hora');
     await q(`update support_cases set status = 'resolved', resolved_at = now(), resolved_by = 'staff' where id = $1::bigint`, [b.id]);
 
     const c = await caso(S1, null, S1);

@@ -46,6 +46,8 @@ const DISP = [['tel', { viewport: { width: 393, height: 852 }, deviceScaleFactor
       const lejos = cita('hogar', `now() + interval '5 days'`, 'null'), auto = cita('auto', `now() + interval '10 minutes'`, `'road'`), viva = cita('hogar', `now() + interval '10 minutes'`, `'road'`);
       for (const [num, q] of [[lejos, 'faltan 5 días'], [auto, 'no es de Hogar']]) { await p.goto(`${B}/cita/${num}`); await p.waitForTimeout(800); ok(await p.locator(SEG).count() === 0, `${d}: la cita que ${q} no enseña «No me siento seguro»`); }
       await p.goto(`${B}/cita/${viva}`); await visible(p, SEG).first().waitFor({ timeout: 15000 }); await foto(p, 'cita', `${SEG}:visible`);
+      const dirN = sql(`select coalesce(address, '') from businesses where id = '${NEG}'`), tc = await texto(p);
+      ok(dirN.length > 5 && !(await p.content()).toUpperCase().includes(dirN.toUpperCase()) && tc.includes('En tu casa') && await p.locator('[data-dir-negocio]').count() === 0, `${d}: en la visita a domicilio no sale la dirección del negocio, ni en los datos de la página`);
       await visible(p, SEG).first().click(); ok(await contiene(p, 'Llamar al 911') && await p.locator('a[href="tel:911"]').count() > 0, `${d}: primero, el 911`); await foto(p, 'cita-hoja');
       await p.getByRole('button', { name: 'Avisar a To’Latino' }).click();
       ok(await espera(() => sql(`select count(*) from safety_reports r join operations o on o.id = r.operation_id where o.number = '${viva}' and r.side = 'client'`) === '1'), `${d}: un toque abre el caso, sin escribir`); await foto(p, 'cita-avisado');
@@ -71,11 +73,18 @@ const DISP = [['tel', { viewport: { width: 393, height: 852 }, deviceScaleFactor
       ok(!errores.length, `${d}: sin errores en la página ${errores.join(' | ').slice(0, 200)}`);
       // ── Quien es del equipo y ES la otra parte no ve el aviso: ni en Soporte, ni por su número, ni en Colas ──
       const cola = sql(`select q.id from queue_items q join support_cases s on q.subject_id = s.id::text where q.queue = 'ticket' and s.number = '${caso}'`);
-      const ve = async (pg) => { const r = []; await pg.goto(`${B}/admin/soporte?q=${caso}`); await pg.waitForTimeout(900); r.push((await texto(pg)).includes('«No me siento seguro» en la visita')); for (const u of [`soporte?caso=${caso}`, `colas?caso=${cola}`]) { await pg.goto(`${B}/admin/${u}`); await pg.waitForTimeout(900); r.push((await pg.content()).includes('en la visita ' + viva) || (await texto(pg)).includes(caso)); } return r; };
-      ok((await ve(a)).join() === 'true,true,true', `${d}: el equipo sí ve el aviso en Soporte, por su número y en Colas`);
+      const ve = async (pg) => { const r = []; await pg.goto(`${B}/admin/soporte?q=${caso}`); await pg.waitForTimeout(900); r.push((await texto(pg)).includes('«No me siento seguro» en la visita')); for (const u of [`soporte?caso=${caso}`, `colas?caso=${cola}`]) { await pg.goto(`${B}/admin/${u}`); await pg.waitForTimeout(900); r.push((await pg.content()).includes('en la visita ' + viva) || (await texto(pg)).includes(caso)); } await pg.goto(`${B}/admin/notificaciones?tab=log`); await pg.waitForTimeout(900); r.push((await texto(pg)).includes(caso)); return r; };
+      ok((await ve(a)).join() === 'true,true,true,true', `${d}: el equipo sí ve el aviso en Soporte, por su número, en Colas y en el registro de avisos`);
+      const llamados = sql(`select cardinality(s.staff_ids) || ' ' || (select count(*) from notifications n where n.tpl = 'sop_seguridad' and n.ref_id = '${caso}') from safety_pages s join support_cases c on c.id = s.support_case_id where c.number = '${caso}' and s.round = 1`).split(' ').map(Number);
+      ok(llamados[0] >= 1 && llamados[0] === llamados[1], `${d}: al tocarlo sonó en el momento a quien puede atender (${llamados[1]})`);
+      // La guardia, en Soporte: entrar y salir.
+      await a.goto(`${B}/admin/soporte`); await visible(a, 'button:has-text("Ponerme de guardia")').first().click(); await visible(a, 'button:has-text("Salir de la guardia")').first().waitFor({ timeout: 15000 });
+      ok((await texto(a)).includes('De guardia para avisos de seguridad'), `${d}: se pone de guardia desde Soporte y la pantalla dice quién está`); await foto(a, 'guardia', 'button:has-text("Salir de la guardia"):visible');
+      await visible(a, 'button:has-text("Salir de la guardia")').first().click(); await visible(a, 'button:has-text("Ponerme de guardia")').first().waitFor({ timeout: 15000 });
+      ok((await texto(a)).includes('Nadie está de guardia'), `${d}: y sale; sin nadie, avisa que suena a todos`);
       const du = sql(`select id from users where phone = '+1${DUENO}'`), dm = sql(`select id from business_members where business_id = '${NEG}' and kind = 'owner'`);
       const parte = (quien) => sql(`update business_members set user_id = (select id from users where phone = '+1${quien}') where id = '${dm}'`);
-      try { parte('5705550199'); const v = await ve(a); ok(v.join() === 'false,false,false', `${d}: si esa persona del equipo es del negocio de la visita, no lo ve en ninguno de los tres (${v})`); }
+      try { parte('5705550199'); const v = await ve(a); ok(v.join() === 'false,false,false,false', `${d}: si esa persona del equipo es del negocio de la visita, no lo ve en ninguno de los cuatro (${v})`); }
       finally { sql(`update business_members set user_id = '${du}' where id = '${dm}'`); }
       for (const c of [c1, c2, c3, c4]) await c.close();
     }

@@ -6,6 +6,9 @@ const LOTE = require('../lib/guardian-lote.cjs');
 const R = ENT.RAIZ, SOLO_TEXTOS = !!process.env.ALREVES_SOLO_TEXTOS;
 const G = 'guardiaDeSeguridad', L = 'apps/web/lib/guardia.ts', SG = 'apps/web/lib/seguridad-cita.ts', M = 'packages/db/migrations/0848_guardia_de_seguridad.sql';
 const casos = [
+  ['apps/web/lib/admin-notif.ts', 'sc.number = n.ref_id and caso_reservado(sc.id, $3::uuid)', 'sc.number = n.ref_id and false'], // el registro de avisos se lo dice a la otra parte
+  ['apps/web/lib/soporte-equipo.ts', 'if (k.topic === "seguridad" || d.topic === "seguridad")', 'if (false)'], // unirlo lo calla
+  ['apps/web/lib/soporte-equipo.ts', 'if (k.topic === "seguridad" && k.operation_id)', 'if (false)'], // ligarlo a otra cosa le quita la reserva
   [SG, 'g.llamarGuardia(r.numero!)', 'g.RONDAS'], // no suena en el momento
   ['apps/web/lib/barrido.ts', '["guardia", async', '["guardiaX", async'], // el barrido no sigue
   [L, 'guardia_llama(c.id) as staff', "(select array_agg(m.user_id) from staff_members m) as staff"], // a cualquiera
@@ -14,6 +17,7 @@ const casos = [
   [M, "and p.action = 'editar' and p.allowed", "and p.action = 'ver' and p.allowed"], // a quien solo mira
   [M, "(cardinality(m.cities) = 0 or c.city_id = any (m.cities))", 'true'], // a otra ciudad
   [L, ' and c.assigned_staff_id is null', ''], // sigue sonando ya tomado
+  [L, ' and c.assigned_staff_id is null and', ' and c.assigned_staff_id is null and c.escalated_to is null and'], // pasarlo a otra área lo calla
   [L, '{ num: x.num, ciudad: x.ciudad }', '{ num: x.num, ciudad: x.ciudad, quien: x.uid }'], // lleva un dato de más
   [M, "('sop_seguridad', 'crit'", "('sop_seguridad', 'mod'"], // de noche no suena
   [M, 'revoke update, delete on safety_pages from tolatino_app;', ''], // las llamadas se cambian
