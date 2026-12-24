@@ -13,7 +13,7 @@ const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), m, [a, b]
 
 (async () => {
   const P = panelAcciones(), { q1, db } = P;
-  const stubs = { 'next/headers': { cookies: async () => ({ get: (k) => (P.jar[k] ? { value: P.jar[k] } : undefined), set() {}, delete() {} }), headers: async () => P.cabeceras },
+  const stubs = { 'next/headers': { cookies: async () => ({ get: (k) => (P.jar[k] ? { value: P.jar[k] } : undefined), set(k, v) { if (k === 'tl_dev') P.jar[k] = v; }, delete() {} }), headers: async () => P.cabeceras },
     'apps/web/lib/db.ts': P.D,
     'apps/web/lib/sms/codigo.ts': { smsCodigo: async () => ({ id: null, estado: 'enviado' }) } };
   const perfil = cargarApp('apps/web/lib/perfil.ts', stubs), rastro = cargarApp('apps/web/lib/admin-busqueda-rastro.ts', stubs), usuarios = cargarApp('apps/web/lib/admin-usuarios.ts', stubs);

@@ -16,7 +16,7 @@ const ERR: Record<string, [string, string]> = {
   demasiados: [TOPE_DENTRO.es, TOPE_DENTRO.en], sin_proveedor: ["No pudimos mandar el código ahora. Prueba más tarde.", "We could not send the code right now. Try later."],
   codigo_incorrecto: ["Ese código no es. Revísalo.", "That code is not right. Check it."], codigo_vencido: ["El código venció. Pide uno nuevo.", "The code expired. Ask for a new one."],
 };
-const deError = (e: unknown): ResP => { const k = e instanceof ErrorCuenta ? e.codigo : ""; const m = ERR[k] ?? ["No se pudo. Prueba de nuevo.", "Could not do it. Try again."]; return no(m[0], m[1]); };
+const deError = (e: unknown): ResP => { const k = e instanceof ErrorCuenta ? e.codigo : ""; if (e instanceof ErrorCuenta && k === "espera" && e.detalle) return no(e.detalle.es, e.detalle.en); const m = ERR[k] ?? ["No se pudo. Prueba de nuevo.", "Could not do it. Try again."]; return no(m[0], m[1]); };
 
 /* ── Perfil ── */
 export async function perfilDe(userId: string) {

@@ -1,7 +1,7 @@
 /* Seguridad · S-94 · Los códigos de 6 números que salen a un teléfono: el de entrar y todos los demás. Emitir y gastar pasan SOLO por aquí (otp_codes).
    Cada código es del aparato que lo pidió (su cookie tl_dev, que solo lee el servidor; aquí, su huella): solo vale desde ahí y solo desde ahí se le gastan intentos.
    Pedir otro anula el anterior del mismo aparato y fin en la misma transacción; usar uno anula todos los de ese teléfono y fin. Lo que pide
-   un aparato nunca toca el código vivo de otro (S-116): cada uno tiene el suyo, con su vencimiento y sus intentos, y los fallos se cuentan además por cuenta. Cada código sirve una vez y solo para el fin con que se pidió. Los candados son por
+   un aparato nunca toca el código vivo de otro (S-116): cada uno tiene el suyo, con su vencimiento y sus intentos, y los fallos se cuentan además por cuenta. Vivos a la vez, 3 por teléfono y fin; con las plazas llenas, el nuevo no sale. Cada código sirve una vez y solo para el fin con que se pidió. Los candados son por
    teléfono, por aparato y por red, siempre en ese orden: dos usos a la vez van en fila y ningún tope se pasa pidiendo o probando a la vez. Se guarda solo la huella del código y se compara en tiempo constante. Guardián codigoUnaSolaVez; prueba codigos-una-vez. */
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -13,20 +13,25 @@ import { secretoAuth } from "./entorno";
 export type FinCodigo = "login" | "phone_change" | "account_delete" | "llavero" | "data_export" | "biz_transfer" | "bank_change" | "claim_call";
 export type ResCodigo = "ok" | "codigo_incorrecto" | "codigo_vencido" | "demasiados";
 type Q = Pick<PoolClient, "query">;
-type Tope = { codigo: "espera" | "demasiados"; seg?: number; hoy?: boolean } | null;
+type Tope = { codigo: "espera" | "demasiados"; seg?: number; hoy?: boolean; vivo?: boolean } | null;
 /* De quién es la petición: el aparato (tl_dev; sin él no hay código que valga) y la IP que puso nginx.
-   `alLlegar`: qué hacer cuando un fallo llega al tope del día. `porHoy`: avisa que lo que frenó es ese tope. `porGarantia`: que el código sale por la vía garantizada. */
-export type Quien = { aparato: string | null; ip: string | null; alLlegar?: () => void; porHoy?: () => void; porGarantia?: () => void };
+   `alLlegar`: qué hacer cuando un fallo llega al tope del día. `porHoy`: avisa que lo que frenó es ese tope. `porGarantia`: que el código sale por la vía garantizada. `trato`: con qué topes se midió, los de un conocido o los de uno nuevo. */
+export type Quien = { aparato: string | null; ip: string | null; alLlegar?: () => void; porHoy?: () => void; porGarantia?: () => void; trato?: (conocido: boolean) => void };
 export const CODIGO_MIN = 10;
 export const REENVIO_SEG = 30;
 export const MAX_INTENTOS_CODIGO = 5;
+/* Vivos a la vez de un teléfono y un fin: 3, y de ellos 2 de aparatos conocidos y 1 de los nuevos. Las plazas van aparte: uno de fuera no le ocupa la suya a quien ya entró, y lo que se le contesta
+   no depende de si ese número tiene cuenta. Uno con sus intentos acabados ya no ocupa. */
+export const MAX_VIVOS = 3;
+export const MAX_VIVOS_CONOCIDOS = 2;
+export const MAX_VIVOS_NUEVOS = 1;
 /* Fallos en una hora: por aparato, por red y, muy arriba, por teléfono entre los aparatos nuevos. A uno que ya entró a esa cuenta solo lo frenan los suyos: los de otros nunca lo
    dejan fuera, y los suyos no les cuentan a los demás. Con los topes de pedir, los aparatos nuevos no llegan solos al del teléfono:
    8 códigos (5 y 3 de reclamo) por 5 intentos son 40. */
 export const MAX_INTENTOS_APARATO_HORA = 15;
 export const MAX_INTENTOS_RED_HORA = 30;
 export const MAX_INTENTOS_TELEFONO_HORA = 50;
-/* S-116 · Los de una cuenta, sumados entre todos sus aparatos conocidos: tener varios códigos vivos no da más oportunidades que los 10 de la hora (10 por 5). Uno solo no llega: lo frenan antes sus 15. */
+/* S-116 · Los de una cuenta, sumados entre todos sus aparatos conocidos: tener varios códigos vivos no da más oportunidades que los 10 códigos de la hora (10 por 5). Uno solo no llega: lo frenan antes sus 15. */
 export const MAX_INTENTOS_CUENTA_HORA = 50;
 /* Fallos en un día con un teléfono desde aparatos nuevos: al llegar, solo se frenan ellos; el que ya entró sigue igual. */
 export const MAX_FALLOS_DIA = 100;
@@ -35,11 +40,13 @@ export const MAX_ENVIOS_RED_TELEFONO = 3;
 
 /* Cuántos se pueden pedir en una hora (y en un día). `conocido`: un aparato que ya entró a esa cuenta tiene su cupo propio, que nadie de fuera gasta; `juntos`, entre todos los de esa cuenta. El del reclamo va al
    teléfono de un NEGOCIO, que no es de quien lo pide: su cuenta es aparte y más corta. */
-const TOPES = { normal: { tel: 5, dia: 1000, ip: 20 }, claim_call: { tel: 3, dia: 5, ip: 5 }, conocido: { tel: 5, juntos: 10, dia: 30 } } as const;
-/* El cupo de los conocidos es común: uno solo no gasta más de la mitad (en la hora, 5 de 10; en el día, 15 de 30) y, acabado el común o su mitad, cada uno conserva un código por hora,
-   3 al día como mucho. Los de esa vía no cuentan en el común. S-116 · Solo los 5 aparatos usados más recientemente, y 6 al día entre todos los de la cuenta. */
+const TOPES = { normal: { tel: 5, dia: 1000, ip: 20 }, claim_call: { tel: 3, dia: 5, ip: 5 }, conocido: { tel: 5, juntos: 8, dia: 24 } } as const;
+/* El cupo de los conocidos es común: uno solo no gasta más que su parte (5 de 8 en la hora; en el día, la mitad, 12 de 24) y, acabado el común o su mitad, cada uno conserva un código por hora,
+   3 al día como mucho. Los de esa vía tienen su sitio aparte: 2 por hora y 6 al día entre todos los de la cuenta, y solo los 5 aparatos usados más recientemente (S-116).
+   Con el común suman 10 por hora y 30 al día: ningún SMS ni intento más por existir esa vía. */
 export const MAX_GARANTIZADOS_DIA = 3;
 export const MAX_GARANTIZADOS_CUENTA_DIA = 6;
+export const MAX_GARANTIZADOS_CUENTA_HORA = 2;
 export const APARATOS_GARANTIZADOS = 5;
 
 export const huellaCodigo = (tel: string, codigo: string) => createHmac("sha256", secretoAuth()).update(`${tel}:${codigo}`).digest("hex");
@@ -74,23 +81,34 @@ export function redDe(ip: string | null): string | null {
   return (b === undefined ? A : [...A, ...Array<string>(Math.max(0, 8 - A.length - B.length)).fill("0"), ...B]).slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(":") + "::";
 }
 
+/* ¿Queda plaza para otro código vivo? El de este mismo aparato no cuenta: el nuevo lo reemplaza. Llena = el nuevo no sale; el de otro aparato no se toca. */
+async function sinPlaza(c: Q, tel: string, fin: FinCodigo, aparato: string, conocido: boolean): Promise<Tope> {
+  const x = (await c.query<{ todos: number; suyos: number; seg: number | null }>(
+    `select count(*)::int as todos, count(*) filter (where conocido = $4)::int as suyos, extract(epoch from coalesce(min(expires_at) filter (where conocido = $4), min(expires_at)) - clock_timestamp())::float as seg
+       from otp_codes where phone = $1 and purpose = $2 and aparato is distinct from $3 and used_at is null and expires_at > clock_timestamp() and attempts < $5`, [tel, fin, huellaAparato(aparato), conocido, MAX_INTENTOS_CODIGO])).rows[0]!;
+  return x.todos >= MAX_VIVOS || x.suyos >= (conocido ? MAX_VIVOS_CONOCIDOS : MAX_VIVOS_NUEVOS) ? { codigo: "espera", seg: Math.max(1, Math.ceil(x.seg ?? 1)), vivo: true } : null;
+}
+
 /* Los topes de pedir: null = puede. */
 export async function topeDePedir(c: Q, tel: string, fin: FinCodigo, q: Quien): Promise<Tope> {
   q = { ...q, ip: redDe(q.ip) };
   if (!q.aparato) return { codigo: "demasiados" };
-  if (await esConocido(c, tel, fin, q.aparato)) {
-    const x = (await c.query<{ ultimo: number | null; hora: number; juntos: number; dia: number; mia: number; gar: number; gart: number }>(
+  const conoce = await esConocido(c, tel, fin, q.aparato);
+  q.trato?.(conoce);
+  if (conoce) {
+    const x = (await c.query<{ ultimo: number | null; hora: number; juntos: number; dia: number; mia: number; gar: number; gart: number; garh: number }>(
       `select extract(epoch from clock_timestamp() - max(created_at) filter (where aparato = $2))::float as ultimo,
               count(*) filter (where aparato = $2 and created_at > now() - interval '1 hour')::int as hora,
               count(*) filter (where created_at > now() - interval '1 hour' and not garantizado)::int as juntos, count(*) filter (where not garantizado)::int as dia,
-              count(*) filter (where aparato = $2 and not garantizado)::int as mia, count(*) filter (where aparato = $2 and garantizado)::int as gar, count(*) filter (where garantizado)::int as gart
+              count(*) filter (where aparato = $2 and not garantizado)::int as mia, count(*) filter (where aparato = $2 and garantizado)::int as gar, count(*) filter (where garantizado)::int as gart,
+              count(*) filter (where garantizado and created_at > now() - interval '1 hour')::int as garh
          from otp_codes where phone = $1 and conocido and created_at > now() - interval '1 day'`, [tel, huellaAparato(q.aparato)])).rows[0];
     if (x?.ultimo != null && x.ultimo < REENVIO_SEG) return { codigo: "espera", seg: Math.ceil(REENVIO_SEG - x.ultimo) };
     const lleno = (x?.hora ?? 0) >= TOPES.conocido.tel || (x?.juntos ?? 0) >= TOPES.conocido.juntos || (x?.dia ?? 0) >= TOPES.conocido.dia || (x?.mia ?? 0) >= TOPES.conocido.dia / 2;
-    if (!lleno) return null;
-    if ((x?.hora ?? 0) > 0 || (x?.gar ?? 0) >= MAX_GARANTIZADOS_DIA || (x?.gart ?? 0) >= MAX_GARANTIZADOS_CUENTA_DIA) return { codigo: "demasiados" };
+    if (!lleno) return sinPlaza(c, tel, fin, q.aparato, true);
+    if ((x?.hora ?? 0) > 0 || (x?.gar ?? 0) >= MAX_GARANTIZADOS_DIA || (x?.gart ?? 0) >= MAX_GARANTIZADOS_CUENTA_DIA || (x?.garh ?? 0) >= MAX_GARANTIZADOS_CUENTA_HORA) return { codigo: "demasiados" };
     if (!(await entreLosRecientes(c, tel, q.aparato))) return { codigo: "demasiados" };
-    q.porGarantia?.(); return null;
+    q.porGarantia?.(); return sinPlaza(c, tel, fin, q.aparato, true);
   }
   const t = fin === "claim_call" ? TOPES.claim_call : TOPES.normal;
   const x = (await c.query<{ ultimo: number | null; hora: number; dia: number; ip: number; mia: number; fallos: number }>(
@@ -103,20 +121,20 @@ export async function topeDePedir(c: Q, tel: string, fin: FinCodigo, q: Quien): 
        from otp_codes where (phone = $1 or ip = $2::inet) and not conocido and created_at > now() - interval '1 day' and ($3::text <> 'claim_call' or purpose = 'claim_call')`, [tel, q.ip, fin])).rows[0];
   if ((x?.fallos ?? 0) >= MAX_FALLOS_DIA) return { codigo: "demasiados", hoy: true };
   if (x?.ultimo != null && x.ultimo < REENVIO_SEG) return { codigo: "espera", seg: Math.ceil(REENVIO_SEG - x.ultimo) };
-  return (x?.hora ?? 0) >= t.tel || (x?.dia ?? 0) >= t.dia || (x?.ip ?? 0) >= t.ip || (x?.mia ?? 0) >= MAX_ENVIOS_RED_TELEFONO ? { codigo: "demasiados" } : null;
+  return (x?.hora ?? 0) >= t.tel || (x?.dia ?? 0) >= t.dia || (x?.ip ?? 0) >= t.ip || (x?.mia ?? 0) >= MAX_ENVIOS_RED_TELEFONO ? { codigo: "demasiados" } : sinPlaza(c, tel, fin, q.aparato, false);
 }
 
 /* Guarda el código nuevo y anula el anterior de ese aparato, en la misma transacción. Los topes se vuelven a mirar con el candado: dos pedidos a la vez no los pasan. */
 export async function emitirCodigo(x: Quien & { tel: string; fin: FinCodigo; huella: string; canal: "sms" | "pruebas" | "revision" }): Promise<Tope> {
   x = { ...x, ip: redDe(x.ip) };
-  let garantizado = false; x.porGarantia = () => { garantizado = true; };
+  let garantizado = false, medido = false; x.porGarantia = () => { garantizado = true; }; x.trato = (k) => { medido = k; };
   return tx(async (c) => {
     await candado(c, "tel", x.tel);
     if (x.ip) await candado(c, "red", x.ip);
     const tope = await topeDePedir(c, x.tel, x.fin, x);
     if (tope || !x.aparato) return tope;
     const ap = huellaAparato(x.aparato), conocido = await esConocido(c, x.tel, x.fin, x.aparato);
-    if (garantizado && !conocido) return { codigo: "demasiados" }; // lo olvidaron justo ahora: la vía garantizada es solo de los conocidos
+    if (conocido !== medido || (garantizado && !conocido)) return { codigo: "espera", seg: 1 }; // lo olvidaron o entró justo ahora: los topes que pasó no son los suyos
     await c.query(`update otp_codes set used_at = now() where phone = $1 and purpose = $2 and aparato = $3 and used_at is null`, [x.tel, x.fin, ap]);
     await c.query(`insert into otp_codes (phone, purpose, code_hash, ip, channel, aparato, conocido, created_at, expires_at, garantizado) values ($1, $2, $3, $4::inet, $6, $7, $8, clock_timestamp(), clock_timestamp() + make_interval(mins => $9), $5)`,
       [x.tel, x.fin, x.huella, x.ip, garantizado, x.canal, ap, conocido, CODIGO_MIN]);

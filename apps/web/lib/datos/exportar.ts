@@ -325,6 +325,7 @@ export async function pedirCodigoArchivo(tel: string): Promise<ResExp> {
   try { const r = await pedirCodigo(tel, "data_export"); return { ok: true, codigoPrueba: r.codigoPrueba }; }
   catch (e) {
     const k = e instanceof ErrorCuenta ? e.codigo : "";
+    if (e instanceof ErrorCuenta && k === "espera" && e.detalle) return no(e.detalle.es, e.detalle.en);
     return k === "espera" ? no("Espera un momento para pedir otro código.", "Wait a moment to ask for another code.")
       : k === "demasiados" ? no(TOPE_DENTRO.es, TOPE_DENTRO.en)
       : no("No pudimos mandar el código ahora. Prueba más tarde.", "We could not send the code right now. Try later.");
