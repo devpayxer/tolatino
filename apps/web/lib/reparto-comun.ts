@@ -66,3 +66,5 @@ const suyoSql = (a: string) => `greatest(0, ${a}.total_cents - ${a}.tip_cents)`;
 export const efectivoNegocioSql = (a = "o") => `least(${a}.cash_collected_cents, ${suyoSql(a)})`;
 export const efectivoFaltaSql = (a = "o") => `(${suyoSql(a)} - ${efectivoNegocioSql(a)})`;
 export const propinaRealSql = (a = "o") => `case when ${a}.pay_mode = 'entrega' and ${a}.cash_collected_cents is not null then ${a}.cash_collected_cents - ${efectivoNegocioSql(a)} else ${a}.tip_cents end`;
+/* El pedido ya salió: lo marcó «Recogí» su repartidor, o el negocio confirmó que se lo dio. Sigue siendo así aunque después se le quite el repartidor: alguien lo tiene en la mano. */
+export const yaSalioSql = (a: string) => `(coalesce(${a}.stage, '') = 'on_the_way' or exists (select 1 from delivery_codes dc where dc.operation_id = ${a}.id and dc.recogido_at is not null))`;

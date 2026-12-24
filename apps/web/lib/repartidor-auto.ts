@@ -1,8 +1,7 @@
 import "server-only";
-import { yaSalioSql } from "./repartidor-pase";
 import { valor } from "./config";
 import { db } from "./db";
-import { detPanel, encargoEnSuDiaSql, KIND_REPARTO } from "./reparto-comun";
+import { detPanel, encargoEnSuDiaSql, KIND_REPARTO, yaSalioSql } from "./reparto-comun";
 import { ofrecer } from "./repartidor-ofertas";
 
 /* 9n-4 · Repartidor: la asignación automática y los pedidos programados con recordatorio (LAUNCH L1787; fase9 §6 #21; la oferta con cuenta

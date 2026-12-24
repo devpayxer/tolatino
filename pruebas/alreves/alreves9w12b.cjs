@@ -139,10 +139,10 @@ async function base() {
     console.log('\nA6. Un viaje a la vez en los dos sentidos (los pedidos de 0144 y los tramos)');
     const comun = cargar('apps/web/lib/reparto-comun.ts');
     const DB = { ...B, txAuditada: (_a, f) => B.tx(f) };
-    const D44 = cargar('apps/web/lib/repartidor-ofertas.ts', { './db': DB, './admin': { auditar: async () => {} }, './reparto-comun': comun, './ruta': { empezar: async () => null, puntosDeRepartidores: async () => new Map() },
+    const D44 = cargar('apps/web/lib/repartidor-ofertas.ts', { './repartidor-pase': require('../lib/pase-real.cjs')(DB), './db': DB, './admin': { auditar: async () => {} }, './reparto-comun': comun, './ruta': { empezar: async () => null, puntosDeRepartidores: async () => new Map() },
       './config': { valor: async (k) => Number((await v1(`select cfg_int($1) as v`, [k])).v) }, './ruta-servidor': { puntoValido: () => true, llegadas: async () => null }, './su-persona': {},
       './avisos': { avisar: async () => true, avisarNegocio: async () => true }, './repartidor-dinero': {}, './drive-despacho': { driveVivo: async () => false, driveRecogido: async () => false, respaldoDrive: async () => false } });
-    const R44 = cargar('apps/web/lib/repartidor.ts', { './db': DB, './cobros': {}, './reparto-comun': comun, './ruta': { empezar: async () => null },
+    const R44 = cargar('apps/web/lib/repartidor.ts', { './repartidor-pase': require('../lib/pase-real.cjs')(DB), './db': DB, './cobros': {}, './reparto-comun': comun, './ruta': { empezar: async () => null },
       './config': { cfgSql: (k) => `cfg_int('${k}')`, valor: async (k) => Number((await v1(`select cfg_int($1) as v`, [k])).v) }, './drive-despacho': { driveVivo: async () => false, driveRecogido: async () => false } });
     const num = String(900000000 + Math.floor(Math.random() * 99999999));
     const op = (await atrasar(`insert into operations (number, kind, city_id, business_id, user_id, pay_mode, client_key, status, mode, subtotal_cents, total_cents, is_test, details)
