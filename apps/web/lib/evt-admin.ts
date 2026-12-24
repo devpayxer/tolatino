@@ -6,6 +6,7 @@ import { esSuNegocio } from "./su-persona";
 import { idioma } from "./idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cuandoBi, SENAL_L_UI, type Bi } from "./evt-comun";
+import { enteroDe, leerEntero, primerMal } from "@/lib/dinero-comun";
 
 /* 6j · Super Admin › Eventos y boletos completo (fase6-eventos.md §4 6j; admin-dashboard ADM-EVT L174–186, L74, L291):
    - Cupos y venta de UNA fecha en la ficha del evento: cada tipo de boleto, mesa y el aforo del día con lo vendido, apartado y lo que queda;
@@ -89,9 +90,9 @@ export async function ajustarCupo(s: Staff, fechaId: string, kind: "tipo" | "mes
   const m = String(motivo ?? "").trim().slice(0, 500);
   if (m.length < 4) return no("Escribe el motivo: lo ve el organizador.");
   if (!["tipo", "mesa", "dia", "rsvp"].includes(kind) || (kind !== "dia" && kind !== "rsvp" && !ID.test(String(ref ?? "")))) return no("Ese cupo no existe.");
-  const n = Number(String(cantidadTxt ?? "").replace(/[,\s]/g, ""));
-  if (!Number.isInteger(n) || n < 0 || n > (kind === "rsvp" ? 20000 : 100000)) return no(`Escribe un número entero (de 0 a ${kind === "rsvp" ? "20,000" : "100,000"}).`);
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b), mal = primerMal([cantidadTxt, leerEntero]), n = enteroDe(cantidadTxt);
+  if (mal) return no(E2(mal.es, mal.en));
+  if (!(n >= 0) || n > (kind === "rsvp" ? 20000 : 100000)) return no(`Escribe un número entero (de 0 a ${kind === "rsvp" ? "20,000" : "100,000"}).`);
   try {
     const r = await tx(async (c): Promise<R & { aviso?: { biz: string; v: Record<string, string | Bi> } }> => {
       const f = await fechaAdm(c, s, fechaId);
@@ -239,7 +240,7 @@ export async function actividadEventos(userId: string) {
       `select e.title as evento, e.id::text as eid, d.local_date::text as dia, r.party, r.status as st, coalesce(r.arrived_n, 0) as llegaron
          from rsvps r join events e on e.id = r.event_id join event_dates d on d.id = r.event_date_id where r.user_id = $1::uuid order by r.id desc limit 12`, [userId]),
     db().query<{ devuelto: number; ordenes: number }>(
-      `select coalesce(sum(l.amount_cents), 0)::int as devuelto, count(distinct l.operation_id)::int as ordenes from ticket_refund_lines l join operations o on o.id = l.operation_id where o.user_id = $1::uuid`, [userId]),
+      `select coalesce(sum(l.amount_cents), 0)::int as devuelto, count(distinct l.operation_id)::int as ordenes from ticket_refund_lines l join operations o on o.id = l.operation_id where o.user_id = $1::uuid and l.refund_id is not null`, [userId]),
   ]);
   return { kpi: K.rows[0]!, boletos: T.rows, rsvp: V.rows, devuelto: X.rows[0]! };
 }

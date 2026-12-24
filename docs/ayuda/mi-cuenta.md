@@ -43,7 +43,7 @@ cuenta._
 - **Avisos:** qué te llega (pedidos, reservas, empleos, negocios que guardas, correo) y horas de silencio. Se guarda hoy y
   se aplica cuando salgan los avisos.
 - **Ajustes:** idioma (cambia la pantalla y el idioma de la cuenta), **Letra más grande** (toda la app un poco más grande, más fácil de
-  leer; se guarda en tu cuenta y vale en cualquier teléfono o computadora donde entres; se apaga igual), **Mi ciudad** (cada 30 días, solo a una ciudad
+  leer; no cambia el panel de tu negocio; se guarda en tu cuenta y vale en cualquier teléfono o computadora donde entres; se apaga igual), **Mi ciudad** (cada 30 días, solo a una ciudad
   abierta), avisos, **Privacidad** (quién ve tu teléfono, tus **llaves de acceso** —Face ID o tu huella, con su dispositivo y la última vez;
   «Agregar» y «Quitar», `entrar-con-face-id.md`—, tus sesiones abiertas, con «Cerrar» para las otras, y **El Compa**: qué ve la IA de
   la ayuda y quién lo lee, `privacidad-de-el-compa.md`), tu negocio
@@ -117,6 +117,8 @@ quedan cifras; si borras tu cuenta, a los 30 días se vacían tus conversaciones
 - **Cambiar tu número:** cuando cambias el teléfono de tu cuenta, al número **viejo** le llega un mensaje «Tu número de To'Latino cambió…» con los
   últimos 4 del nuevo, por si no fuiste tú.
 - **Borrar tu cuenta:** el día que se borra (a los 30 días) te llega un último mensaje «Tu cuenta se borró» a tu número.
+- **Si el número nuevo pidió STOP,** no le mandamos el código: responde START desde ese teléfono y pídelo otra vez. Si el que lo pidió es el **viejo**, el
+  aviso del cambio queda en tu campana.
 - **El código para entrar** llega por mensaje de texto; si tu teléfono lo reconoce, se llena solo. Si no llega, el sistema lo reintenta; si ya venció,
   pide otro.
 - **Correo › Resumen semanal del barrio** (apagado de fábrica): los lunes, los negocios nuevos y los eventos de los próximos 7 días en tu ciudad.
@@ -180,7 +182,7 @@ En el archivo de datos, los platos guardados van como `platos_guardados`.
 - **Notifications:** what reaches you (orders, bookings, jobs, businesses you save, email) and quiet hours. It is saved today and applies when
   notifications go out.
 - **Settings:** language (it changes the screen and the account's language), **Larger text** (the whole app a bit bigger, easier to read;
-  it is saved in your account and applies on any phone or computer where you sign in; turn it off the same way), **My city** (every 30 days, only to an open city),
+  it does not change your business panel; it is saved in your account and applies on any phone or computer where you sign in; turn it off the same way), **My city** (every 30 days, only to an open city),
   notifications, **Privacy** (who sees your phone, your **passkeys** — Face ID or your fingerprint, with their device and the last time;
   «Add» and «Remove», `entrar-con-face-id.md` —, your open sessions, with «Close» for the other ones, and **El Compa**: what the AI in help
   sees and who reads it, `privacidad-de-el-compa.md`), your business or list it, sign out and **Delete my account**.
@@ -253,6 +255,8 @@ Support cases are emptied (charges stay in Stripe).
 - **Changing your number:** when you change your account's phone, the **old** number receives a message «Your To'Latino number changed…» with
   the last 4 digits of the new one, in case it was not you.
 - **Deleting your account:** on the day it is deleted (after 30 days) you receive a last message «Your account was deleted» at your number.
+- **If the new number asked for STOP,** we don't send it the code: reply START from that phone and ask again. If it was the **old** one, the change
+  notice stays in your bell.
 - **The sign-in code** arrives by text message; if your phone recognizes it, it fills in by itself. If it does not arrive, the system tries
   again; if it has already expired, ask for another.
 - **Email › Weekly neighborhood digest** (off by default): on Mondays, the new businesses and the events of the next 7 days in your city.

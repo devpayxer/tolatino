@@ -9,13 +9,14 @@ import type { ComponentType } from "react";
 import { Entregas } from "@tolatino/ui";
 import { bi, diaCorto, hora } from "@/lib/evt-comun";
 import type { EvtPanel } from "@/lib/evt";
-import { RESULTADO, textoIncidencia } from "@/lib/puerta-comun";
+import { puertaNombre, RESULTADO, textoIncidencia } from "@/lib/puerta-comun";
 import type { ConteoHist, FilaHistorial, Porteros } from "@/lib/puerta-flujo";
 import type { MesaFila, PuertaPanelX, TabPuerta } from "@/lib/puerta-panel";
 import { uuid } from "@/lib/uuid";
 import { evtEntregaPoner, evtMesaEntregar, evtMesaLlegada, evtPuertaAvisoFreno, evtPuertaEscalar, evtPuertaExportar, evtPuertaHistorial, evtPuertaResponder, evtPuertaSubirAforo } from "./acciones-puerta-flujo";
 import { evtIncidenciaCerrar } from "./acciones-puerta";
 import type { Ctx } from "./Panel";
+import { enteroDe, leerEntero, malEscrito, tecleo, cajaCantidad } from "@/lib/dinero-comun";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"Pager", ComponentType<any>>;
@@ -55,9 +56,9 @@ function exportar(c: Ctx, e: EvtPanel, P: PuertaPanelX, tipo: "asistencia" | "ci
 function formAforo(c: Ctx, e: EvtPanel, aforoActual: number): Bloque[] {
   const { E2, ui } = c, f = ui.pAforo as { v: string; m: string } | undefined;
   if (!f) return [];
-  const n = Number(f.v), motivo = f.m.trim();
+  const n = enteroDe(f.v), motivo = f.m.trim();
   return [
-    { type: "field", k: E2("NUEVO AFORO DEL EVENTO", "NEW EVENT CAPACITY"), val: f.v, im: "numeric", ph: String(aforoActual || ""), max: 6, onChange: (x: string) => c.setUi({ pAforo: { ...f, v: x.replace(/\D/g, "").slice(0, 6) } }) },
+    cajaCantidad(E2, { k: E2("NUEVO AFORO DEL EVENTO", "NEW EVENT CAPACITY"), val: f.v, decimales: 0, ph: String(aforoActual || ""), onChange: (x: string) => c.setUi({ pAforo: { ...f, v: x } }) }),
     { type: "field", k: E2("¿POR QUÉ CAMBIAS EL AFORO?", "WHY ARE YOU CHANGING THE CAPACITY?"), val: f.m, max: 200, ph: E2("Ej. abrimos la terraza", "E.g. we opened the terrace"), onChange: (x: string) => c.setUi({ pAforo: { ...f, m: x.slice(0, 200) } }) },
     { type: "note", tone: "ink", icon: "lock", t: E2("Queda en el registro del negocio: quién, cuándo, el aforo de antes y el de ahora, y tu motivo. Lo ve To’Latino.", "It goes in the business log: who, when, the old and new capacity, and your reason. To’Latino can see it.") },
     { type: "acts", items: [{ l: E2("Guardar el aforo", "Save capacity"), v: "primary", icon: "check", off: c.pending || !(n >= 1 && n <= 100000) || motivo.length < 3,
@@ -113,7 +114,7 @@ export function entregasBloques(c: Ctx, e: EvtPanel, P: PuertaPanelX): Bloque[] 
 export function vivoAlerta(c: Ctx, e: EvtPanel, P: PuertaPanelX): Bloque[] {
   const { E2 } = c, m = P.flujo?.monitor;
   if (!m) return [];
-  const out: Bloque[] = [], casi = m.puertas.filter((p) => p.cap > 0 && p.adentro >= (p.cap * m.alertaPct) / 100).map((p) => E2(`La puerta ${p.puerta} va en ${p.adentro} de ${p.cap}.`, `The ${p.puerta} door is at ${p.adentro} of ${p.cap}.`)).join(" ");
+  const out: Bloque[] = [], casi = m.puertas.filter((p) => p.cap > 0 && p.adentro >= (p.cap * m.alertaPct) / 100).map((p) => E2(`La puerta ${puertaNombre(p.puerta, c.es)} va en ${p.adentro} de ${p.cap}.`, `The ${puertaNombre(p.puerta, c.es)} door is at ${p.adentro} of ${p.cap}.`)).join(" ");
   const sube = c.ui.pAforo ? undefined : E2("Subir el aforo", "Raise capacity"), onCta = () => c.setUi({ pAforo: { v: "", m: "" } });
   if (m.lleno) out.push({ type: "note", tone: "danger", icon: "warning", t: `${E2(`Llegaste al aforo de hoy (${m.aforo}).`, `You reached today’s capacity (${m.aforo}).`)} ${m.freno ? E2("La puerta no deja entrar hasta que salga alguien.", "The door will not let anyone in until someone leaves.") : E2("El freno está apagado: la puerta deja pasar.", "The stop is off: the door lets people in.")} ${casi}`.trim(), cta: sube, onCta });
   else if (m.alerta) out.push({ type: "note", tone: "warn", icon: "users", t: `${E2(`Adentro ${m.pct} % del aforo (${m.adentro} de ${m.aforo}).`, `${m.pct}% of capacity inside (${m.adentro} of ${m.aforo}).`)} ${casi}`.trim(), cta: sube, onCta });
@@ -145,7 +146,7 @@ export function vivoGraficos(c: Ctx, P: PuertaPanelX): Bloque[] {
   const out: Bloque[] = [...graficoHoras(c, m, E2("ENTRADAS POR HORA", "ENTRIES BY HOUR"))];
   if (m.puertas.length) out.push({ type: "rows", k: E2("POR PUERTA", "BY DOOR"), cols: c.desk ? "repeat(3,minmax(0,1fr))" : undefined, items: m.puertas.map((p): Fila => {
     const llena = p.cap > 0 && p.adentro >= p.cap, casi = !llena && p.cap > 0 && p.adentro >= (p.cap * m.alertaPct) / 100;
-    return { key: p.puerta, icon: "key", t: p.puerta, s: E2(`adentro ${p.adentro}${p.cap ? ` de ${p.cap}` : ""} · rechazados ${p.rechazados}${p.repetidos ? ` · repetidos ${p.repetidos}` : ""}`, `inside ${p.adentro}${p.cap ? ` of ${p.cap}` : ""} · rejected ${p.rechazados}${p.repetidos ? ` · repeated ${p.repetidos}` : ""}`), r: String(p.entraron),
+    return { key: p.puerta, icon: "key", t: puertaNombre(p.puerta, c.es), s: E2(`adentro ${p.adentro}${p.cap ? ` de ${p.cap}` : ""} · rechazados ${p.rechazados}${p.repetidos ? ` · repetidos ${p.repetidos}` : ""}`, `inside ${p.adentro}${p.cap ? ` of ${p.cap}` : ""} · rejected ${p.rechazados}${p.repetidos ? ` · repeated ${p.repetidos}` : ""}`), r: String(p.entraron),
       tag: llena ? E2("LLENA", "FULL") : casi ? E2("CASI LLENA", "ALMOST FULL") : undefined, tone: llena ? "danger" : "pro", compact: true, chev: false };
   }) });
   return out;
@@ -203,7 +204,7 @@ async function cargarHist(c: Ctx, e: EvtPanel, P: PuertaPanelX, h: Hist, p: { re
   c.setUi({ pHist: { res, puerta, portero, filas: p.juntar ? [...h.filas, ...r.filas] : r.filas, siguiente: r.siguiente, conteo: r.conteo, porteros: r.porteros, pila: p.pila, actual: p.antes, q, carga: false } });
 }
 const COMO = (c: Ctx, x: FilaHistorial) => {
-  const p = x.primeroPuerta ? `${x.primeroPuerta} ${x.primeroHora ?? ""}`.trim() : null;
+  const p = x.primeroPuerta ? `${puertaNombre(x.primeroPuerta, c.es)} ${x.primeroHora ?? ""}`.trim() : null;
   if (x.como === "manual") return x.motivo ? x.motivo : c.E2("A mano", "By hand");
   const base = x.como === "offline" ? c.E2("QR · sin conexión", "QR · offline") : x.k > 1 ? c.E2(`QR · grupo · ${x.k}`, `QR · group · ${x.k}`) : "QR";
   return base + (p && (x.res === "already_used" || x.resolucion === "duplicate") ? c.E2(` · entró por ${p}`, ` · in through ${p}`) : "");
@@ -227,7 +228,7 @@ export function historialBloques(c: Ctx, e: EvtPanel, P: PuertaPanelX): Bloque[]
   ];
   if (puertas.length || h.porteros.length) out.push({ type: "chips", k: E2("PUERTA Y PORTERO", "DOOR AND STAFF"), items: [
     { l: E2("Todas las puertas", "All doors"), v: !h.puerta && !h.portero ? "selected" : "filter", onClick: () => void cargarHist(c, e, P, h, { puerta: null, portero: null, antes: null, pila: [] }) },
-    ...puertas.map((p) => ({ l: p, v: h.puerta === p ? "selected" : "filter", onClick: () => void cargarHist(c, e, P, h, { puerta: h.puerta === p ? null : p, antes: null, pila: [] }) })),
+    ...puertas.map((p) => ({ l: puertaNombre(p, c.es), v: h.puerta === p ? "selected" : "filter", onClick: () => void cargarHist(c, e, P, h, { puerta: h.puerta === p ? null : p, antes: null, pila: [] }) })),
     ...h.porteros.map((p) => ({ l: p.nombre, v: h.portero === p.k ? "selected" : "filter", onClick: () => void cargarHist(c, e, P, h, { portero: h.portero === p.k ? null : p.k, antes: null, pila: [] }) }))] });
   const pagina = E2(`Página ${h.pila.length + 1}`, `Page ${h.pila.length + 1}`);
   const buscando = h.q.trim().length >= 2;
@@ -239,7 +240,7 @@ export function historialBloques(c: Ctx, e: EvtPanel, P: PuertaPanelX): Bloque[]
     out.push({ type: "rows", k: K ? E2(`${K.todos} ESCANEOS · DEL MÁS NUEVO`, `${K.todos} SCANS · NEWEST FIRST`) : E2("ESCANEOS · DEL MÁS NUEVO", "SCANS · NEWEST FIRST"), items: filas.map((x): Fila => {
       const tono = TONO(x), tone = tono;
       return { key: x.id, icon: tono === "danger" ? "warning" : tono === "neutral" ? "right" : "check", ibg: tono === "danger" ? "rgba(192,57,43,.1)" : tono === "signal" ? "rgba(0,229,196,.18)" : undefined, ifg: tono === "danger" ? "var(--tl-danger)" : tono === "signal" ? "var(--tl-open-text)" : undefined,
-        t: x.nombre, s: `${[x.tipo, x.c4 ? `····${x.c4}` : ""].filter(Boolean).join(" · ")} · ${E2("Puerta", "Door")} ${x.puerta} · ${x.portero} · ${COMO(c, x)}`, m: x.hora, tag: ETIQ(c, x), tone, compact: true, chev: false };
+        t: x.nombre, s: `${[x.tipo, x.c4 ? `····${x.c4}` : ""].filter(Boolean).join(" · ")} · ${E2("Puerta", "Door")} ${puertaNombre(x.puerta, c.es)} · ${x.portero} · ${COMO(c, x)}`, m: x.hora, tag: ETIQ(c, x), tone, compact: true, chev: false };
     }) });
     if (c.desk) out.push({ type: "pieza", el: <A.Pager label={`${pagina}${h.carga ? "…" : ""}`} hasPrev={h.pila.length > 0 && !h.carga} hasNext={!!h.siguiente && !h.carga}
       onPrev={() => { const p = h.pila.slice(0, -1), antes = h.pila.at(-1) ?? null; void cargarHist(c, e, P, h, { antes, pila: p }); }}
@@ -309,7 +310,7 @@ export function cierreBloques(c: Ctx, e: EvtPanel, P: PuertaPanelX): Bloque[] {
       { k: E2("RECHAZADOS", "REJECTED"), v: String(K.c.rechazados), s: K.c.repetidos ? E2(`${K.c.repetidos} ya habían entrado`, `${K.c.repetidos} were already in`) : undefined }] },
     ...graficoHoras(c, m, E2("ENTRADAS POR HORA", "ENTRIES BY HOUR")),
   ];
-  if (P.equipo.length) out.push({ type: "rows", k: E2("POR PUERTA Y PORTERO", "BY DOOR AND STAFF"), cols: c.desk ? "repeat(3,minmax(0,1fr))" : undefined, items: P.equipo.map((x): Fila => ({ key: x.sesion, icon: "key", t: `${x.puerta} · ${x.nombre}`,
+  if (P.equipo.length) out.push({ type: "rows", k: E2("POR PUERTA Y PORTERO", "BY DOOR AND STAFF"), cols: c.desk ? "repeat(3,minmax(0,1fr))" : undefined, items: P.equipo.map((x): Fila => ({ key: x.sesion, icon: "key", t: `${puertaNombre(x.puerta, es)} · ${x.nombre}`,
     s: [`${x.desde}${x.ultimo ? ` ${E2("a", "to")} ${x.ultimo}` : ""}`, x.rechazos ? E2(`${x.rechazos} rechazos`, `${x.rechazos} rejections`) : null, x.sinConexion ? E2(`${x.sinConexion} sin conexión`, `${x.sinConexion} offline`) : null, x.repetidos ? E2(`${x.repetidos} repetidos`, `${x.repetidos} repeated`) : null].filter(Boolean).join(" · "),
     r: String(x.entradas), compact: true, chev: false })) });
   const R: [string, string, string, string][] = [];

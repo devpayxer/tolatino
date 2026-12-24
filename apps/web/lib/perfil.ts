@@ -1,5 +1,6 @@
 import "server-only";
-import { consumirCodigo, guardarPerfil, normalizarTelefono, pedirCodigo, ErrorCuenta, type Yo } from "./cuenta";
+import { consumirCodigo, dispositivo, guardarPerfil, normalizarTelefono, pedirCodigo, ErrorCuenta, type Yo } from "./cuenta";
+import { TOPE_DENTRO } from "./codigos-textos";
 import { db, tx } from "./db";
 import type { PruebaLlave } from "./llaves/llaves";
 import { dentroDelTope } from "./topes";
@@ -12,7 +13,9 @@ const no = (es: string, en: string, campo?: string): ResP => ({ ok: false, msg: 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
 const ERR: Record<string, [string, string]> = {
   telefono_invalido: ["Escribe los 10 números.", "Enter all 10 digits."], espera: ["Espera un momento para pedir otro código.", "Wait a moment to ask for another code."],
-  demasiados: ["Demasiados intentos. Pide un código nuevo en un rato.", "Too many tries. Ask for a new code in a while."], sin_proveedor: ["No pudimos mandar el código ahora. Prueba más tarde.", "We could not send the code right now. Try later."],
+  demasiados: [TOPE_DENTRO.es, TOPE_DENTRO.en], sin_proveedor: ["No pudimos mandar el código ahora. Prueba más tarde.", "We could not send the code right now. Try later."],
+  de_baja: ["Ese número pidió no recibir mensajes de To'Latino. Desde ese teléfono, responde START al último mensaje nuestro y pide el código otra vez.", "That number asked not to get messages from To'Latino. From that phone, reply START to our last text and ask for the code again."],
+  baja_tope: ["Hoy ya probaste muchos números. Intenta mañana.", "You tried a lot of numbers today. Try tomorrow."],
   codigo_incorrecto: ["Ese código no es. Revísalo.", "That code is not right. Check it."], codigo_vencido: ["El código venció. Pide uno nuevo.", "The code expired. Ask for a new one."],
 };
 const deError = (e: unknown): ResP => { const k = e instanceof ErrorCuenta ? e.codigo : ""; const m = ERR[k] ?? ["No se pudo. Prueba de nuevo.", "Could not do it. Try again."]; return no(m[0], m[1]); };
@@ -79,12 +82,16 @@ export async function fotoPerfil(userId: string, mediaId: string | null): Promis
 }
 
 /* ── Cambiar el teléfono: un código al número nuevo ── */
+const NUMEROS_DIA = 10; // números distintos que una persona puede probar al día
 /* Seguridad · S-45 · Pedir el código responde igual tenga o no cuenta ese número: el mismo camino, el mismo código y los mismos topes. Si ya tiene cuenta lo
    dice cambiarTelefono, solo a quien escribió el código que llegó a ese número. Guardián respuestaIgualConOSinCuenta. */
 export async function codigoTelNuevo(u: Yo, entrada: string): Promise<ResP> {
   const tel = normalizarTelefono(String(entrada ?? ""));
   if (!tel) return no("Escribe los 10 números.", "Enter all 10 digits.", "ph");
   if (tel === u.phone) return no("Es el mismo número que ya tienes.", "That is the number you already have.", "ph");
+  // S-78 · A un número que pidió STOP no se le manda: se dice, con sesión y pocos números al día.
+  const b = await (await import("./sms/baja")).mirarBaja("baja_tel", u.id, tel, NUMEROS_DIA);
+  if (b !== "no") return { ...deError(new ErrorCuenta(b === "baja" ? "de_baja" : b === "tope" ? "baja_tope" : "sin_proveedor")), campo: "ph" } as ResP;
   try { const r = await pedirCodigo(tel, "phone_change"); return { ok: true, codigoPrueba: r.codigoPrueba }; } catch (e) { return deError(e); }
 }
 export async function cambiarTelefono(u: Yo, entrada: string, codigo: string): Promise<ResP> {
@@ -96,12 +103,17 @@ export async function cambiarTelefono(u: Yo, entrada: string, codigo: string): P
     const x = await c.query(`update users set phone = $2, phone_verified_at = now() where id = $1 and not exists (select 1 from users where phone = $2) returning 1`, [u.id, tel]);
     if (!x.rowCount) return "usado";
     await c.query(`insert into account_changes (user_id, kind, "from", "to", by) values ($1, 'phone', $2, $3, 'user')`, [u.id, u.phone, tel]);
+    // S-94 · Con el número nuevo, un aparato del que ya se había salido no conserva el trato de conocido.
+    await c.query(`update sessions set salio_solo = false where user_id = $1 and salio_solo and device is distinct from $2::uuid`, [u.id, await dispositivo(false)]);
     return "ok";
   }).catch((e) => { if ((e as { code?: string })?.code === "23505") return "usado" as const; throw e; }); // otra cuenta lo confirmó a la vez (la columna es única)
   if (r === "ok") {
     // 9l · «Cambiaste tu número» al número VIEJO (L322): si no fue la persona, se entera ahí (ya no tiene cuenta: va como SMS a un teléfono, en su idioma).
     const base = (process.env.TOLATINO_URL || "https://pruebas.tolatino.com").replace(/\/$/, "");
-    await (await import("./avisos")).avisarTelefono(u.phone, "cuenta_tel_cambio", { ultimos: tel.slice(-4), enlace: `${base}/soporte` }, { ref: ["user", u.id], en: u.lang === "en" });
+    const A = await import("./avisos"), datos = { ultimos: tel.slice(-4), enlace: `${base}/soporte` };
+    const sms = await A.avisarTelefono(u.phone, "cuenta_tel_cambio", datos, { ref: ["user", u.id], en: u.lang === "en" });
+    // S-78 · El número viejo pidió STOP: no le llega el SMS, así que la alerta queda en la campana de la cuenta.
+    if (sms === "baja") await A.avisar(u.id, "cuenta_tel_cambio", datos, { ref: ["user", u.id], href: "/soporte", sinSms: true });
     return { ok: true };
   }
   if (r === "usado") return no("Ese número ya tiene una cuenta en To'Latino. Si es tuyo, entra con él.", "That number already has a To'Latino account. If it is yours, sign in with it.", "ph");
@@ -117,9 +129,10 @@ export async function cambiarTelefono(u: Yo, entrada: string, codigo: string): P
    que el push de mercadeo sea algo que la persona eligió); apagarlo apaga los dos. Las campañas nunca llegan a quien no lo encendió (guardián campanaConPermiso). */
 // 18 dic (0483) · Comunidad por tipo: comentarios (comcm), respuestas y menciones (comrs), Me gusta y votos (comrx), «al teléfono» (compush); «com» = lo demás.
 // 21 dic (0503, mandato D de Auto) · veh = «Recordatorios de tu carro» (veh_recordatorio y veh_retiro; el progreso del taller no depende de esto: cambio 22).
+// 24 dic (COM-22) · res = «Respuesta a tus reseñas» (resena_resp): apagado, queda solo en la campana.
 // 23 dic (0841, Hogar H-7) · casa = «Recordatorios de tu casa» (casa_recordatorio).
-export const AVISOS = ["ord", "cit", "emp", "com", "comcm", "comrs", "comrx", "compush", "dig", "msg", "evt", "evtR", "evtG", "hoy", "of", "mailR", "mailW", "quiet", "cpa", "mkt", "casa", "veh"] as const;
-export const AVISOS_DEF: Record<(typeof AVISOS)[number], boolean> = { ord: true, cit: true, emp: true, com: true, comcm: true, comrs: true, comrx: true, compush: true, dig: false, msg: true, evt: true, evtR: true, evtG: true, hoy: true, of: false, mailR: true, mailW: false, quiet: true, veh: true, casa: true, cpa: false, mkt: false };
+export const AVISOS = ["ord", "cit", "emp", "com", "comcm", "comrs", "comrx", "compush", "dig", "msg", "evt", "evtR", "evtG", "hoy", "of", "mailR", "mailW", "quiet", "cpa", "mkt", "casa", "res", "veh"] as const;
+export const AVISOS_DEF: Record<(typeof AVISOS)[number], boolean> = { ord: true, cit: true, emp: true, com: true, comcm: true, comrs: true, comrx: true, compush: true, dig: false, msg: true, evt: true, evtR: true, evtG: true, hoy: true, of: false, mailR: true, mailW: false, quiet: true, res: true, veh: true, casa: true, cpa: false, mkt: false };
 export async function avisosDe(userId: string) {
   const p = (await db().query<{ p: Record<string, boolean> }>(`select notif_prefs as p from users where id = $1`, [userId])).rows[0]?.p ?? {};
   return Object.fromEntries(AVISOS.map((k) => [k, typeof p[k] === "boolean" ? p[k] : AVISOS_DEF[k]])) as Record<(typeof AVISOS)[number], boolean>;
@@ -168,7 +181,11 @@ export async function sesionesDe(userId: string, actual: string | null) {
 }
 export async function cerrarSesionOtra(userId: string, id: string, actual: string | null): Promise<ResP> {
   if (!/^[0-9a-f-]{36}$/.test(String(id))) return no("Esa sesión no existe.", "That session does not exist.");
-  const r = await db().query(`update sessions set signed_out_at = now() where id = $1::uuid and user_id = $2 and signed_out_at is null and token_hash <> $3`, [id, userId, actual ?? ""]);
+  // S-94 · Se cierra el aparato entero (todas sus sesiones de esta cuenta), y deja de ser conocido. Si es una sesión vieja de ESTE mismo aparato, solo ella, y sigue siendo conocido.
+  const r = await db().query(
+    `with a as (select (select device from sessions where id = $1::uuid and user_id = $2) as otro, (select device from sessions where token_hash = $3 and user_id = $2) as este)
+     update sessions s set signed_out_at = now(), salio_solo = coalesce(s.device = a.este, false) from a
+      where s.user_id = $2 and s.signed_out_at is null and s.token_hash <> $3 and (s.id = $1::uuid or (s.device = a.otro and s.device is distinct from a.este))`, [id, userId, actual ?? ""]);
   return r.rowCount ? { ok: true } : no("Esa sesión ya estaba cerrada.", "That session was already closed.");
 }
 

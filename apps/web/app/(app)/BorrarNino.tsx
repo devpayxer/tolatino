@@ -6,6 +6,7 @@ import { useState, type ComponentType, type ReactNode } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { refrescar } from "@/lib/nativo/senal";
 import { borrarNinoAccion } from "./borrar-nino";
+import { verAviso } from "@/lib/ver-aviso";
 
 const Button = UI.Button as ComponentType<{ variant?: string; block?: boolean; disabled?: boolean; onClick?: () => void; children?: ReactNode }>;
 export function BorrarNino({ numero, dias, es }: { numero: string; dias: number; es: boolean }) {
@@ -21,7 +22,7 @@ export function BorrarNino({ numero, dias, es }: { numero: string; dias: number;
   return (
     <div data-pieza="borrar-nino" className="flex flex-col gap-2.5 rounded-[18px] border border-ink/[.07] bg-white p-4">
       <div className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{E2(`Los datos de tu niño se borran solos a los ${dias} días de terminar. Si quieres, bórralos ya.`, `Your child’s data is deleted on its own ${dias} days after it ends. You can also delete it now.`)}</div>
-      {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold leading-[1.5] text-danger">{error}</div>}
+      {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold leading-[1.5] text-danger">{error}</div>}
       {pide ? (
         <div className="flex gap-2.5">
           <div className="grid min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={() => setPide(false)}>{E2("No, volver", "No, go back")}</Button></div>

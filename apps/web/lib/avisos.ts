@@ -23,7 +23,7 @@ const porIdioma = (v: Vars, es: boolean): Vars => Object.fromEntries(Object.entr
    arma el texto («To'Latino: …» y, si la plantilla lo pide, el enlace de seguimiento) y se anota el SMS en su aviso. En el sandbox el aviso sigue
    «en modo pruebas» (el simulador lleva el recorrido en sms_outbox). */
 const BASE_URL = () => (process.env.TOLATINO_URL || "https://pruebas.tolatino.com").replace(/\/$/, "");
-const DE_SMS: Record<string, string> = { entregado: "entregado", enviado: "enviado", reintento: "enviado", pendiente: "enviado", fallo: "fallo", vencido: "fallo", sin_proveedor: "sin_proveedor", sin_promo: "sin_promo" };
+const DE_SMS: Record<string, string> = { entregado: "entregado", enviado: "enviado", reintento: "enviado", pendiente: "enviado", fallo: "fallo", vencido: "fallo", sin_proveedor: "sin_proveedor", sin_promo: "sin_promo", baja: "baja" };
 async function salirSms(tabla: "notifications" | "phone_messages", id: string, tel: string, body: string, tpl: string, ciudad: string | null, pruebas: boolean, href?: string | null, fin?: { st?: string }): Promise<void> {
   const texto = `To'Latino: ${body}${href && /^\/[A-Za-z0-9/_?=&.%-]*$/.test(href) ? ` ${BASE_URL()}${href}` : ""}`;
   const r = await enviarSms({ tel, texto, tpl, origen: { kind: tabla === "notifications" ? "aviso" : "telefono", id }, ciudad });
@@ -32,6 +32,7 @@ async function salirSms(tabla: "notifications" | "phone_messages", id: string, t
   // 10 dic · Un SMS de promoción con el interruptor apagado no se encoló (lib/sms › enviarSms, el único punto que lo corta): el aviso dice «sin_promo»,
   // también en el sandbox (no es «en modo pruebas»: no salió).
   const sinPromo = r?.estado === "sin_promo";
+  if (r?.estado === "baja") pruebas = false;   // S-78 · el teléfono está de baja: el aviso dice «baja», también en el sandbox
   // Seguridad · S-02 · phone_messages tiene RLS: lo anota el sistema declarado (los avisos); el aviso de una cuenta (notifications), como siempre.
   const pm = tabla === "phone_messages", sms = r?.id ?? null, est = r ? DE_SMS[r.estado] ?? "fallo" : "fallo";
   const anotar = () => pruebas && !sinPromo
@@ -43,13 +44,13 @@ async function salirSms(tabla: "notifications" | "phone_messages", id: string, t
   await anotar().catch(() => anotar());
 }
 
-/* 7h · ¿Este teléfono pidió STOP al número de SMS de To'Latino? (compa_canal_consent; la última palabra manda). Ante la duda (la base falla), no se
-   manda: mejor un SMS de menos que uno a quien pidió que no. */
-async function enBajaSms(tel: string): Promise<boolean> {
+/* 7h · ¿Este teléfono pidió STOP? (0826 › sms_en_baja). Quien decide de verdad es lib/sms: si aquí no se puede leer, el aviso sigue su camino y enviarSms lo deja
+   en la cola sin mandarlo (S-78), en vez de darlo por perdido. */
+export async function enBajaSms(tel: string): Promise<boolean> {
   try {
     const { huella } = await import("./cifrado");
-    return !!(await db().query<{ v: boolean }>(`select compa_canal_en_baja($1, 'sms', null) as v`, [huella(tel)])).rows[0]?.v;
-  } catch { return true; }
+    return (await db().query<{ v: boolean }>(`select sms_en_baja($1) as v`, [huella(tel)])).rows[0]?.v === true;
+  } catch { return false; }
 }
 
 /* 25 nov (revisión de 621f214) · Dice si el aviso quedó: true si quedó en la campana; undefined si la persona eligió no recibirlo (apagado: no se manda y

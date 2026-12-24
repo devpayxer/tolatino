@@ -6,7 +6,7 @@ import { cifrar, descifrar, huella } from "./cifrado";
 import { cfgSql } from "./config";
 import { cuandoBi } from "./evt-comun";
 import { equipo, incidencias, resumenFecha, ultimos } from "./puerta";
-import type { Bi, Resumen } from "./puerta-comun";
+import { puertaClave, type Bi, type Resumen } from "./puerta-comun";
 
 /* 6g · Porteros del negocio y el lado del panel de la puerta (DASH-EVENTOS «PORTEROS · ESCANEAN EN LA PUERTA», «REGLAS DE PUERTA»,
    Monitor en vivo; doorDet del Panel v2). El patrón es el del Repartidor (2l): el negocio invita por nombre + teléfono → código de 7
@@ -187,7 +187,7 @@ export async function reglasPuerta(negocio: string, eventoId: string, r: ReglasC
   if (cierre !== null && !(cierre >= 0 && cierre <= 720)) return no("La hora de cerrar la puerta es hasta 12 h después de empezar.", "The door closing time is up to 12 h after the start.");
   const caps: Record<string, number> = { ...(antes.caps ?? {}) };
   if (r.cap) {
-    const p = String(r.cap.puerta ?? "").replace(/\s+/g, " ").trim().slice(0, 30), n = r.cap.n === null ? null : Math.floor(Number(r.cap.n));
+    const p = puertaClave(r.cap.puerta), n = r.cap.n === null ? null : Math.floor(Number(r.cap.n));
     if (n === null) delete caps[p];
     else {
       if (!p || !(n >= 1 && n <= 20000)) return no("El aforo de una puerta va de 1 a 20,000.", "A door’s capacity goes from 1 to 20,000.");

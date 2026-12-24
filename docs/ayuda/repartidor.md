@@ -80,7 +80,7 @@ después de avisar, entrégalo como siempre.
 
 ## Encargos con fecha
 Un encargo (pastel, charola) sale **el día que pidió el cliente**, cuando el negocio lo marca **Listo**, y llega dentro de su franja de una hora
-(la ves en **LLEGA**). Antes de ese día no aparece ni se ofrece. Si aún no se puede recoger (no está listo, no es su día o el cobro sigue
+(la ves en **LLEGA**). Si el cliente aceptó otra hora y ya no es para hoy, la oferta, el pedido y el aviso te dicen también **qué día**. Antes de ese día no aparece ni se ofrece. Si aún no se puede recoger (no está listo, no es su día o el cobro sigue
 pendiente), la app te dice por qué. Se entrega **en la mano**: escribe el código del cliente o toma la foto; no se deja en la puerta. Si nadie
 abre, avisa como siempre y vuelve al negocio. No ves lo que el cliente pidió personalizado.
 
@@ -201,7 +201,7 @@ dashboard. If someone answers afterwards, deliver it as usual.
 
 ### Special orders by date
 A special order (cake, tray) goes out **on the day the client picked**, once the business marks it **Ready**, and arrives within its one-hour window
-(shown under **ARRIVES**). Before that day it does not show and is not offered. If it cannot be picked up yet (not ready, not its day, or the charge
+(shown under **ARRIVES**). If the client accepted another time and it is no longer for today, the offer, the order and the alert also tell you **which day**. Before that day it does not show and is not offered. If it cannot be picked up yet (not ready, not its day, or the charge
 is still pending), the app tells you why. It is **handed over in person**: enter the client's code or take the photo; never leave it at the door. If
 nobody opens, report it as usual and return to the business. You do not see what the client personalized.
 

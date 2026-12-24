@@ -21,7 +21,7 @@ const espera = async (f, v) => { for (let i = 0; i < 40; i++) { if (f() === v) r
   await d.getByText('CÓMO ENTREGAS').waitFor(); ok(true, 'navegación: Entrega');
   const sw = (pg, t) => pg.getByText(t, { exact: true }).first().locator('xpath=ancestor::div[.//*[@role="switch"]][1]').getByRole('switch').first();
   await sw(d, 'Llevas el pedido a la casa').click();
-  await d.getByText('HASTA DÓNDE LLEVAS').waitFor(); await d.getByText('5 mi', { exact: true }).click(); await d.getByText('$4', { exact: true }).first().click();
+  await d.getByText('HASTA DÓNDE LLEVAS').waitFor(); await d.getByText('5 mi', { exact: true }).click(); await d.getByLabel(/LO QUE COBRAS POR LLEVARLO/).fill('4');
   await d.getByText('$40', { exact: true }).click(); await d.getByText('$15', { exact: true }).click();
   await shot(d, 'e1-entrega-d.png', true);
   await d.getByText('Guardar', { exact: true }).last().click(); await d.getByText('Guardado · el cliente ya lo ve así.').waitFor();

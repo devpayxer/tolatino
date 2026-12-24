@@ -5,7 +5,7 @@ import * as UI from "@tolatino/ui";
 import { fotoFondo } from "@tolatino/ui";
 import { useRef, useState, type ComponentType } from "react";
 import { TOPE_TEXTO_MAX, type CampoEncargo, type ReglaItem } from "@/lib/encargos-comun";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 type N = "Icon" | "Button";
@@ -62,7 +62,7 @@ export function Foto({ id, nombre, err, onId, es, sesion, volver, onSubiendo, bo
   const subir = async (f: File | undefined) => {
     if (!f) return;
     setSubiendo(true); onSubiendo(true); setFallo("");
-    const r = await subirFoto(f, "privado").catch(() => null);
+    const r = await subirFoto(fotoDe("request", f), "privado").catch(() => null);
     setSubiendo(false); onSubiendo(false);
     if (r?.ok && r.id) onId(r.id);
     else setFallo(r?.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto. Prueba de nuevo.", "Could not upload the photo. Try again."));

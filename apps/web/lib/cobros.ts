@@ -140,7 +140,12 @@ export async function registrarRetencion(c: Q, x: { opId: string; userId: string
   // update daría 0 filas sin avisar. Se nota en el log de errores (el cobro ya quedó anotado; solo la predeterminada no cambia).
   const quien = (await c.query<{ ok: boolean }>(`select coalesce(acceso_ve_todo() or acceso_usuario() = $1::uuid, false) as ok`, [x.userId])).rows[0];
   if (!quien?.ok) { console.error(`[cobro] operación ${x.opId}: la tarjeta de la persona no se marcó como predeterminada (la transacción declara a otra identidad)`); return; }
-  await c.query(`update payment_methods set is_default = (stripe_pm_id = $2) where user_id = $1 and status = 'active' and exists (select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2)`, [x.userId, x.pm]);
+  await dejarPredeterminada(c, x.userId, x.pm);
+}
+/* LA regla de la predeterminada (una sola copia): la tarjeta guardada que pagó queda como predeterminada y las demás dejan de serlo. La usan registrarRetencion y los
+   boletos (lib/boletos.ts, que anotan su cobro aparte). La transacción ya declara a la persona (o al sistema). Guardián boletosDineroJusto. */
+export async function dejarPredeterminada(c: Q, userId: string, pm: string) {
+  await c.query(`update payment_methods set is_default = (stripe_pm_id = $2) where user_id = $1 and status = 'active' and exists (select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active')`, [userId, pm]);
 }
 
 /* COM-24 · Una tarjeta guardada que el banco rechazó y nunca ha pagado nada no queda elegida para la próxima: sigue en la lista, y pasa a serlo la última que sí pagó (si hay). */
@@ -1100,8 +1105,11 @@ export async function cerrarDevolucionPago(id: string, stripeId: string | null, 
   }
   const tarjeta = h.brand && h.l4 ? `${({ visa: "Visa", mastercard: "Mastercard", mc: "Mastercard", amex: "Amex", discover: "Discover", disc: "Discover" } as Record<string, string>)[h.brand] ?? h.brand} ·· ${h.l4}` : { es: "tarjeta", en: "card" };
   const R = refDe(h.kind, h.num);
-  if (!(await sinDecir(h.op))) await (await import("./avisos")).avisar(h.uid, "pay_refund", { monto: money(h.amt), num: R.num, tarjeta }, { href: R.href, ref: R.ref }).catch(() => undefined);
-  if (h.caso) await (await import("./soporte")).avisarCaso(h.caso, "sop_resuelto").catch(() => undefined);
+  // 23 dic · La que hizo el equipo por unos boletos lleva un solo aviso, con quién la paga y qué pasó con el boleto (lib/boletos-devolucion-equipo).
+  const equipo = h.kind === "tickets" && await deEquipo(id);
+  if (equipo) await (await import("./boletos-devolucion-equipo")).avisarHecha(id, h.caso);
+  else if (!(await sinDecir(h.op))) await (await import("./avisos")).avisar(h.uid, "pay_refund", { monto: money(h.amt), num: R.num, tarjeta }, { href: R.href, ref: R.ref }).catch(() => undefined);
+  if (h.caso && !equipo) await (await import("./soporte")).avisarCaso(h.caso, "sop_resuelto").catch(() => undefined);
   // 0209 · La devolución de otra vez de unos boletos quedó hecha: la alerta de la fallida de antes se cierra sola, ya (el barrido también la cierra).
   // 9dd-6 (cuarta revisión, 0432) · La devolución que pagó To'Latino quedó hecha: ahora (y no antes) se le revierte al negocio su parte, con su llave
   // (lib/drive-dinero.ts, el único que escribe y manda lo del recobro). Si esto no llega a correr, su barrido la manda; un «no» de Stripe alerta al
@@ -1114,6 +1122,11 @@ export async function cerrarDevolucionPago(id: string, stripeId: string | null, 
   return { ok: true };
 }
 
+/* 23 dic · ¿La hizo el equipo diciendo quién la paga (operation_events 'team_refund')? Entonces su aviso es el de lib/boletos-devolucion-equipo. */
+/* 24 dic (Seguridad · S-02) · Se pregunta después del commit, fuera de la transacción: declara quién pregunta (el cobro tiene RLS y, sin declararlo, la app diría siempre que no). */
+export async function deEquipo(id: string): Promise<boolean> {
+  return !!(await qAcceso({ sistema: "cobros" }, `select 1 from refunds r join payments p on p.id = r.payment_id join operation_events v on v.operation_id = p.operation_id and v.kind = 'team_refund' and v.note->>'devolucion' = r.id::text where r.id = $1::bigint limit 1`, [id])).rowCount;
+}
 /* 9t2 · Lo que una devolución hecha cierra en su caso, por su llave, en la transacción que la marca 'done' (una sola vez, la cierre quien la cierre):
    - Soporte (`tk-<clave>`, resolverYDevolver): la fila de support_refunds pasa a hecha, el caso suma lo devuelto y queda resuelto con «Te devolvimos»
      (y la respuesta del equipo: la pone quien la pidió con alCerrar o, si la cerró el barrido, la que quedó guardada al ir en camino), y su auditoría.
@@ -1126,14 +1139,14 @@ export async function cerrarDevolucionPago(id: string, stripeId: string | null, 
 /* 22 dic (S4) · La segunda vuelta de una solicitud ampliada lleva sus propias llaves («ayb-v», «ayc-v»: con las de la primera, lo que se decide después contaría como ya devuelto), y la
    rebaja acordada a media cita y «No me atendieron», la suya («ayr-»). Cierran y fallan como las de siempre. */
 const AYUDA_2 = /^(?:ayb-v|ayc-v|ayr-)(\d{1,18})(?:-p\d{1,18}){1,2}$/; // dos: la que termina lo que se debe añade la suya (lib/devolucion-sola.ts)
-async function bloquearCaso(c: PoolClient, idem: string): Promise<void> {
+export async function bloquearCaso(c: PoolClient, idem: string): Promise<void> {
   const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(idem) ?? AYUDA_2.exec(idem);
   if (ay) { await c.query(`select 1 from help_requests where id = $1::bigint for update`, [ay[1]]); return; }
   const sq = /^sop-q(\d{1,18})$/.exec(idem);
   if (sq) { await c.query(`select 1 from help_requests h where h.id = (select q.subject_id::bigint from queue_items q where q.id = $1::bigint and q.subject_kind = 'help_request') for update`, [sq[1]]); return; }
   if (/^tk-[0-9a-f-]{36}$/.test(idem)) await c.query(`select 1 from support_cases c join support_refunds r on r.case_id = c.id where r.idem_key = $1 for update of c`, [idem]);
 }
-async function cerrarDelCaso(c: PoolClient, r: { idem: string; amt: number }, conRespuesta: boolean): Promise<string | null> {
+export async function cerrarDelCaso(c: PoolClient, r: { idem: string; amt: number }, conRespuesta: boolean): Promise<string | null> {
   const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(r.idem) ?? AYUDA_2.exec(r.idem);
   if (ay) { await c.query(`update help_requests set refunded_cents = refunded_cents + $2, updated_at = now() where id = $1::bigint`, [ay[1], r.amt]); return null; }
   // Soporte: lo cierra lib/soporte-equipo (la respuesta guardada, tapada, y el caso) en esta misma transacción.
@@ -1497,7 +1510,7 @@ export async function pagoDe(opId: string, quien: Acceso): Promise<PagoVista | n
 /* Panel › Cobros (DASH-COBROS): la cuenta de cobro, lo de esta semana (lunes a domingo) y los últimos cobros con tarjeta. */
 export type CobrosPanel = {
   modo: "stripe" | "simulador" | "apagado";
-  cuenta: { estado: "none" | "pending" | "enabled" | "restricted"; banco: string | null; pide: string[]; pausado: boolean; motivo: string | null; simulado: boolean };
+  cuenta: { estado: "none" | "pending" | "enabled" | "restricted"; banco: string | null; pide: string[]; pausado: boolean; motivo: string | null; simulado: boolean; anterior?: boolean; dueno?: boolean; protegida?: boolean };
   /* 0313 · arrastre: lo que quedó debiendo de semanas anteriores (lo cubierto de viajes pasó lo cobrado) y se descuenta este martes; pasa: lo que esta
      semana todavía no alcanza a pagar y se descuenta el martes siguiente. Nunca se pierde: neto = max(0, lo de la semana − arrastre). */
   /* BO · servicio: el cargo de servicio + pedido pequeño que pagaron los clientes con tarjeta (de To'Latino, no del negocio, no es comisión): va dentro de lo
@@ -1536,13 +1549,13 @@ export async function arrastreDeViajes(negocio: string): Promise<number> {
           sem as (select g as ini from p0, w, generate_series(p0.ini, w.ini - interval '1 week', interval '1 week') g where p0.ini is not null),
           pg as (select date_trunc('week', p.captured_at at time zone c.tz) as ini, sum(p.amount_cents)::bigint as cob, sum(kt.dev)::bigint as dev,
                         sum(p.fee_cents::bigint * (p.amount_cents - kt.dev) / p.amount_cents)::bigint as com
-                   from payments p cross join lateral (select p.refunded_cents - least(p.refunded_cents, coalesce(sum(k.amount_cents), 0))::int as dev from refunds k where k.payment_id = p.id and k.keep_transfer and k.status = 'done') kt, c, p0, w where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.transfer_group is null
+                   from payments p cross join lateral (select p.refunded_cents - least(p.refunded_cents, coalesce(sum(k.amount_cents), 0))::int as dev from refunds k where k.payment_id = p.id and k.keep_transfer and k.status = 'done') kt, c, p0, w where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.transfer_group is null and not cuenta_de_dueno_anterior($1, p.cuenta_cobro)
                     and p.captured_at at time zone c.tz >= p0.ini and p.captured_at at time zone c.tz < w.ini group by 1),
           lv as (select date_trunc('week', l.created_at at time zone c.tz) as ini, sum(case when l.kind = 'cover' then l.amount_cents else -l.amount_cents end)::bigint as via
-                   from business_trip_ledger l, c, w where l.business_id = $1 and l.created_at at time zone c.tz < w.ini group by 1),
+                   from business_trip_ledger l, c, w where l.business_id = $1 and (not (select negocio_tuvo_otro_dueno($1)) or not operacion_de_dueno_anterior($1, l.operation_id)) and l.created_at at time zone c.tz < w.ini group by 1),
           dd as (select date_trunc('week', r.created_at at time zone c.tz) as ini, sum(case r.kind when 'return' then -r.amount_cents else r.amount_cents end)::bigint as dd
                    from drive_recoveries r, c, w where r.business_id = $1 and (r.kind in ('reverse', 'return') or (r.kind = 'refund_share' and (exists (select 1 from drive_recovery_results z where z.recovery_id = r.id and z.outcome = 'done') or (exists (select 1 from refunds k where k.id = r.refund_id and k.status = 'done') and not exists (select 1 from drive_recovery_results z where z.recovery_id = r.id and z.code <> all ($2::text[]))))))
-                    and r.created_at at time zone c.tz < w.ini group by 1)
+                    and r.created_at at time zone c.tz < w.ini and not cuenta_de_dueno_anterior($1, operacion_cuenta_cobro(r.operation_id)) group by 1)
      select (coalesce(pg.cob, 0) - coalesce(pg.dev, 0) - coalesce(pg.com, 0) - coalesce(lv.via, 0) - coalesce(dd.dd, 0))::int as neto
        from sem left join pg on pg.ini = sem.ini left join lv on lv.ini = sem.ini left join dd on dd.ini = sem.ini order by sem.ini`, [negocio, [...SIN_RESPUESTA]])).rows;
   let arrastre = 0;
@@ -1560,13 +1573,15 @@ export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
        select count(*)::int as n, coalesce(sum(p.amount_cents), 0)::int as cobrado, coalesce(sum(p.fee_cents::bigint * (p.amount_cents - kt.dev) / p.amount_cents), 0)::int as comision,
               coalesce(sum(p.service_cents::bigint * (p.amount_cents - kt.dev) / p.amount_cents), 0)::int as servicio,
               coalesce(sum(kt.dev), 0)::int as devuelto, to_char((select ini from w) + interval '8 days', 'YYYY-MM-DD') as martes
-         from payments p cross join lateral (select p.refunded_cents - least(p.refunded_cents, coalesce(sum(k.amount_cents), 0))::int as dev from refunds k where k.payment_id = p.id and k.keep_transfer and k.status = 'done') kt, c, w where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.captured_at at time zone c.tz >= w.ini and p.transfer_group is null`, [negocio]),
+         from payments p cross join lateral (select p.refunded_cents - least(p.refunded_cents, coalesce(sum(k.amount_cents), 0))::int as dev from refunds k where k.payment_id = p.id and k.keep_transfer and k.status = 'done') kt, c, w where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.captured_at at time zone c.tz >= w.ini and p.transfer_group is null
+          -- 24 dic (1144) · Lo que cobró la cuenta de un dueño anterior esta semana le llega a él, no a este banco.
+          and not cuenta_de_dueno_anterior($1, p.cuenta_cobro)`, [negocio]),
     qAcceso<{ num: string; tipo: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; brand: string | null; l4: string | null; disputa: string | null }>({ negocio }, 
       `select o.number as num, o.kind as tipo, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien, p.amount_cents as monto, p.fee_cents - p.service_cents as comision, p.service_cents as servicio,
               p.refunded_cents as devuelto, p.status as estado, to_char(p.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, p.card_brand as brand, p.card_last4 as l4,
               (select d.status from disputes d where d.payment_id = p.id order by d.id desc limit 1) as disputa
          from payments p join operations o on o.id = p.operation_id join users u on u.id = p.user_id
-        where p.business_id = $1 and p.transfer_group is null order by p.id desc limit 30`, [negocio]), // 6e: los boletos (cobro de la plataforma) van en PAGOS DE EVENTOS
+        where p.business_id = $1 and p.transfer_group is null and not cuenta_de_dueno_anterior($1, p.cuenta_cobro) order by p.id desc limit 30`, [negocio]), // 6e: los boletos (cobro de la plataforma) van en PAGOS DE EVENTOS
     // BO · La comisión de pedidos que rige en SU ciudad (Márgenes; sin regla de la ciudad, la de fee_rules).
     db().query<{ r: number }>(`select margen_comision_hoy((select city_id from businesses where id = $1)) as r`, [negocio]),
     (await import("./reparto-paga")).viajesDeLaSemana(negocio),
@@ -1580,7 +1595,7 @@ export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
       `with c as (select timezone as tz from cities where id = (select city_id from businesses where id = $1)), w as (select date_trunc('week', now() at time zone c.tz) as ini from c)
        select coalesce(sum(case r.kind when 'return' then -r.amount_cents else r.amount_cents end), 0)::int as dd, coalesce(sum(r.amount_cents) filter (where r.kind = 'refund_share'), 0)::int as dev
          from drive_recoveries r, c, w where r.business_id = $1 and (r.kind in ('reverse', 'return') or (r.kind = 'refund_share' and (exists (select 1 from drive_recovery_results z where z.recovery_id = r.id and z.outcome = 'done') or (exists (select 1 from refunds k where k.id = r.refund_id and k.status = 'done') and not exists (select 1 from drive_recovery_results z where z.recovery_id = r.id and z.code <> all ($2::text[]))))))
-          and r.created_at at time zone c.tz >= w.ini`, [negocio, [...SIN_RESPUESTA]]),
+          and r.created_at at time zone c.tz >= w.ini and not cuenta_de_dueno_anterior($1, operacion_cuenta_cobro(r.operation_id))`, [negocio, [...SIN_RESPUESTA]]),
   ]);
   const x = a.rows[0], k = s.rows[0]!;
   const drive = dd.rows[0]?.dd ?? 0;
@@ -1588,7 +1603,7 @@ export async function cobrosPanel(negocio: string): Promise<CobrosPanel> {
   const queda = neto - arrastre;
   return {
     modo: x ? pasarela.modoDe(x.acct) : pasarela.modo(), // 9 dic (modo por cuenta) · el de SU cuenta; sin cuenta, el de lo nuevo
-    cuenta: x ? { estado: x.status as CobrosPanel["cuenta"]["estado"], banco: x.bank, pide: x.req ?? [], pausado: x.paused, motivo: x.why, simulado: x.sim } : { estado: "none", banco: null, pide: [], pausado: false, motivo: null, simulado: false },
+    cuenta: x ? { estado: x.status as CobrosPanel["cuenta"]["estado"], banco: x.bank, pide: x.req ?? [], pausado: x.paused, motivo: x.why, simulado: x.sim } : { estado: "none", banco: null, pide: [], pausado: false, motivo: null, simulado: false, anterior: await (await import("./cuenta-cobro-dueno")).huboCuentaAnterior(negocio) },
     semana: { n: k.n, cobrado: k.cobrado, comision: k.comision - k.servicio, servicio: k.servicio, devuelto: k.devuelto, driveDev: dd.rows[0]?.dev ?? 0, neto: Math.max(0, queda), martes: k.martes, arrastre, pasa: Math.max(0, -queda), drive },
     cobros: L.rows.map((r) => ({ num: r.num, tipo: r.tipo, quien: r.quien, monto: r.monto, comision: r.comision, servicio: r.servicio, devuelto: r.devuelto, estado: r.estado, at: r.at, tarjeta: r.brand && r.l4 ? `${r.brand.toUpperCase()} ·· ${r.l4}` : null, disputa: r.disputa })),
     tasa: f.rows[0]?.r ?? 1000,
@@ -1604,7 +1619,7 @@ export async function actualizarCuenta(negocio: string) {
   if (!e) return;
   await qAcceso({ negocio }, `update stripe_accounts set charges_enabled = $2, payouts_enabled = $3, requirements = $4::jsonb, bank_last4 = coalesce($5, bank_last4),
                            status = case when $2 and $3 and jsonb_array_length($4::jsonb) = 0 then 'enabled' when $2 or jsonb_array_length($4::jsonb) > 0 then 'restricted' else 'pending' end, updated_at = now()
-                     where business_id = $1`, [negocio, e.cargos, e.pagos, JSON.stringify(e.pide.slice(0, 20)), e.banco]);
+                     where business_id = $1 and stripe_account_id = $6`, [negocio, e.cargos, e.pagos, JSON.stringify(e.pide.slice(0, 20)), e.banco, acct.a]); // la que se leyó: si el negocio cambió de dueño entre medias, la nueva no hereda su estado
 }
 
 /* Las tarjetas guardadas de una persona (solo las del modo que corre: simuladas en el sandbox, reales con Stripe). 9 dic (modo por cuenta) · `modo`: el

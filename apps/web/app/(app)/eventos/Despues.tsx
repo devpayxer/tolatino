@@ -43,11 +43,11 @@ export function Hoja({ titulo, label, onClose, children, es, fondo = "bg-white" 
 }
 
 /* Transferir: uno o varios boletos de la orden (se elige cuál) a un teléfono. */
-export function HojaTransferir({ es, boletos, horas, hasta, tz, onClose, onDone }: {
-  es: boolean; boletos: { code: string; tipo: string }[]; horas: number; hasta: string; tz: string; onClose: () => void; onDone: (msg: string) => void;
+export function HojaTransferir({ es, boletos, horas, tz, onClose, onDone }: {
+  es: boolean; boletos: { code: string; tipo: string; hasta: string }[]; horas: number; tz: string; onClose: () => void; onDone: (msg: string) => void;
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const [code, setCode] = useState(boletos[0]?.code ?? ""), [tel, setTel] = useState(""), [error, setError] = useState(""), [ocupado, setOcupado] = useState(false);
+  const [code, setCode] = useState(boletos[0]?.code ?? ""), hasta = boletos.find((b) => b.code === code)?.hasta, [tel, setTel] = useState(""), [error, setError] = useState(""), [ocupado, setOcupado] = useState(false);
   const enviar = async () => {
     if (ocupado) return;
     if (tel.replace(/\D/g, "").length < 10) { setError(E2("Escribe el teléfono.", "Enter the phone number.")); return; }
@@ -59,7 +59,7 @@ export function HojaTransferir({ es, boletos, horas, hasta, tz, onClose, onDone 
   };
   return (
     <Hoja titulo={E2("Transferir boletos", "Transfer tickets")} label="Orden · transferir" onClose={onClose} es={es}>
-      <div className="mt-[7px] text-[12.5px] leading-[1.6] text-ink/60">{E2(`Le avisamos a ese teléfono con el enlace para recibir su boleto y su QR en To'Latino. Puedes transferir hasta ${horas} h antes del evento (${fechaHora(hasta, tz, es)}).`, `We notify that phone with the link to receive the ticket and its QR on To'Latino. You can transfer up to ${horas} h before the event (${fechaHora(hasta, tz, es)}).`)}</div>
+      <div className="mt-[7px] text-[12.5px] leading-[1.6] text-ink/60">{E2(`Le avisamos a ese teléfono con el enlace para recibir su boleto y su QR en To'Latino. Puedes transferir hasta ${horas} h antes del día del boleto${hasta ? ` (${fechaHora(hasta, tz, es)})` : ""}.`, `We notify that phone with the link to receive the ticket and its QR on To'Latino. You can transfer up to ${horas} h before the ticket's day${hasta ? ` (${fechaHora(hasta, tz, es)})` : ""}.`)}</div>
       {boletos.length > 1 && (
         <div className="mt-3"><div className={K}>{E2("¿CUÁL BOLETO?", "WHICH TICKET?")}</div>
           <div className="mt-2 flex flex-wrap gap-2">{boletos.map((b) => <Chip key={b.code} variant={b.code === code ? "selected" : "filter"} onClick={() => setCode(b.code)}>{`${b.tipo} · ${b.code}`}</Chip>)}</div></div>
@@ -83,6 +83,10 @@ export function HojaCancelar({ es, numero, tz, onClose, onDone }: { es: boolean;
   useEffect(() => { void bolPrevioCancelar(numero).then((x) => { setP(x); setSel(x ? x.boletos.map((b) => b.code) : []); }).catch(() => setP(null)); }, [numero]);
   const todos = p && p !== "cargando" && sel.length === p.boletos.length;
   const total = p && p !== "cargando" ? p.boletos.filter((b) => sel.includes(b.code)).reduce((s, b) => s + b.devuelve, 0) + (todos && p.extras ? p.extras.devuelve : 0) : 0;
+  // 23 dic (S-61) · Los que pasaron su plazo, con su fecha y si todavía se transfieren.
+  const tardeL = p && p !== "cargando" ? p.tarde.map((b) => (
+    <div key={b.code} data-tarde={b.code} className="rounded-[14px] bg-paper px-3.5 py-3"><span className="block text-[13.5px] font-bold">{`${b.tipo} · ${b.code}`}</span>
+      <span className="mt-0.5 block text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2(`Era hasta ${fechaHora(b.hasta, tz, es)}.`, `It was until ${fechaHora(b.hasta, tz, es)}.`)}{b.transferirHasta ? ` ${E2(`Todavía puedes transferirlo hasta ${fechaHora(b.transferirHasta, tz, es)}.`, `You can still transfer it until ${fechaHora(b.transferirHasta, tz, es)}.`)}` : ""}</span></div>)) : null;
   const cancelar = async () => {
     if (ocupado || !sel.length) return;
     setOcupado(true); setError("");
@@ -97,27 +101,29 @@ export function HojaCancelar({ es, numero, tz, onClose, onDone }: { es: boolean;
   return (
     <Hoja titulo={E2("Cancelar mis boletos", "Cancel my tickets")} label="Orden · cancelar" onClose={onClose} es={es}>
       {p === "cargando" ? <div className="mt-4 text-[13px] text-ink/60">{E2("Calculando lo que se devuelve…", "Working out the refund…")}</div>
-        : !p || !p.boletos.length ? <div className="mt-3 text-[13px] leading-[1.55] text-ink/65">{E2("No tienes boletos de esta orden para cancelar.", "You have no tickets in this order to cancel.")}</div>
+        : !p || (!p.boletos.length && !p.tarde.length) ? <div className="mt-3 text-[13px] leading-[1.55] text-ink/65">{E2("No tienes boletos de esta orden para cancelar.", "You have no tickets in this order to cancel.")}</div>
         : !p.abierto ? (
           <div data-estado="cerrado" className="mt-3 flex flex-col gap-3">
-            <div className="rounded-[14px] bg-pro/[.14] px-3.5 py-3 text-[13px] font-semibold leading-[1.5] text-pro-ink">{E2(`Ya no se puede cancelar con devolución: era hasta ${p.horas} h antes del evento (${fechaHora(p.hasta, tz, es)}).`, `You can no longer cancel with a refund: it was up to ${p.horas} h before the event (${fechaHora(p.hasta, tz, es)}).`)}</div>
-            <div className="text-[12.5px] leading-[1.55] text-ink/65">{E2(`Todavía puedes transferirlo a otra persona hasta el ${fechaHora(p.transferirHasta, tz, es)}.`, `You can still transfer it to someone until ${fechaHora(p.transferirHasta, tz, es)}.`)}</div>
+            <div className="rounded-[14px] bg-pro/[.14] px-3.5 py-3 text-[13px] font-semibold leading-[1.5] text-pro-ink">{E2(`Ya no se puede cancelar con devolución: era hasta ${p.horas} h antes del día de cada boleto.`, `You can no longer cancel with a refund: it was up to ${p.horas} h before each ticket's day.`)}</div>
+            {tardeL}
             <div className="flex"><Button variant="secondary" block onClick={onClose}>{E2("Entendido", "Got it")}</Button></div>
           </div>
         ) : (
           <>
-            <div className="mt-[7px] text-[12.5px] leading-[1.6] text-ink/60">{E2(`Puedes cancelar hasta ${p.horas} h antes del evento (${fechaHora(p.hasta, tz, es)}). Se devuelve lo que pagaste por cada boleto menos el cargo de servicio.`, `You can cancel up to ${p.horas} h before the event (${fechaHora(p.hasta, tz, es)}). You get back what you paid for each ticket minus the service fee.`)}</div>
+            <div className="mt-[7px] text-[12.5px] leading-[1.6] text-ink/60">{E2(`Puedes cancelar cada boleto hasta ${p.horas} h antes de su día. Se devuelve lo que pagaste por cada boleto menos el cargo de servicio.`, `You can cancel each ticket up to ${p.horas} h before its day. You get back what you paid for each ticket minus the service fee.`)}</div>
             <div role="group" aria-label={E2("Boletos a cancelar", "Tickets to cancel")} className="mt-3 flex flex-col gap-2">
               {p.boletos.map((b) => { const on = sel.includes(b.code); return (
                 <button key={b.code} type="button" role="checkbox" aria-checked={on} onClick={() => setSel((L) => (on ? L.filter((x) => x !== b.code) : [...L, b.code]))}
                   className={`flex items-center gap-3 rounded-[14px] px-3.5 py-3 text-left ${on ? "border-[1.5px] border-ink" : "border border-ink/10"}`}>
                   <span className={`grid size-5 flex-none place-items-center rounded-[6px] ${on ? "bg-ink" : "border-[1.5px] border-ink/25"}`}>{on && <Icon name="check" size={13} color="var(--tl-white)" />}</span>
                   <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{`${b.tipo} · ${b.code}`}</span>
-                    <span className="mt-0.5 block text-[11.5px] font-medium text-ink/60">{E2(`Pagaste ${dinero(b.precio)} · cargo ${dinero(b.cargo)}`, `You paid ${dinero(b.precio)} · fee ${dinero(b.cargo)}`)}</span></span>
+                    <span className="mt-0.5 block text-[11.5px] font-medium text-ink/60">{E2(`Pagaste ${dinero(b.precio)} · cargo ${dinero(b.cargo)}`, `You paid ${dinero(b.precio)} · fee ${dinero(b.cargo)}`)}</span>
+                    <span className="block text-[11.5px] font-medium text-ink/60">{E2(`Cancelas hasta ${fechaHora(b.hasta, tz, es)}`, `You can cancel until ${fechaHora(b.hasta, tz, es)}`)}</span></span>
                   <span className="flex-none font-display text-[14px] font-extrabold">{dinero(b.devuelve)}</span>
                 </button>); })}
               {p.extras && todos && <div className="flex items-center justify-between gap-3 rounded-[14px] bg-paper px-3.5 py-3 text-[12.5px] font-semibold text-ink/70"><span>{E2(`Extras · pagaste ${dinero(p.extras.monto)} · cargo ${dinero(p.extras.cargo)}`, `Extras · you paid ${dinero(p.extras.monto)} · fee ${dinero(p.extras.cargo)}`)}</span><span className="font-display text-[14px] font-extrabold text-ink">{dinero(p.extras.devuelve)}</span></div>}
             </div>
+            {p.tarde.length > 0 && <div className="mt-3 flex flex-col gap-2"><div className={K}>{E2("YA NO SE DEVUELVEN", "NO LONGER REFUNDABLE")}</div>{tardeL}</div>}
             <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-ink/[.08] pt-3"><span className={K}>{E2("TE DEVOLVEMOS", "WE REFUND")}</span><span className="font-display text-[22px] font-extrabold tracking-[-0.03em]">{dinero(total)}</span></div>
             <div className="mt-1 text-[11.5px] text-ink/60">{E2("A tu tarjeta en 3–5 días hábiles. Los boletos cancelados dejan de entrar.", "To your card in 3–5 business days. Cancelled tickets no longer get in.")}</div>
             {error && <div role="alert" className="mt-2 text-[12.5px] font-semibold text-danger">{error}</div>}
@@ -127,7 +133,7 @@ export function HojaCancelar({ es, numero, tz, onClose, onDone }: { es: boolean;
             </div>
           </>
         )}
-      {p && p !== "cargando" && !p.boletos.length && <div className="mt-3 flex"><Button variant="secondary" block onClick={() => { onClose(); refrescar(router); }}>{E2("Cerrar", "Close")}</Button></div>}
+      {p && p !== "cargando" && !p.boletos.length && !p.tarde.length && <div className="mt-3 flex"><Button variant="secondary" block onClick={() => { onClose(); refrescar(router); }}>{E2("Cerrar", "Close")}</Button></div>}
     </Hoja>
   );
 }
@@ -168,7 +174,7 @@ export function HojaNombre({ es, horas, boletos, onClose, onDone }: { es: boolea
       {boletos.length > 1 && <div className="mt-3 flex flex-wrap gap-2">{boletos.map((b) => <Chip key={b.code} variant={b.code === code ? "selected" : "filter"} onClick={() => { setCode(b.code); setN(b.nombre ?? ""); }}>{`${b.tipo} · ${b.code}`}</Chip>)}</div>}
       <input value={n} maxLength={40} onChange={(e) => setN(e.target.value.slice(0, 40))} placeholder={E2("A nombre de…", "Name…")} aria-label={E2("Nombre en el boleto", "Name on the ticket")}
         className="mt-3 w-full rounded-[14px] border-[1.5px] border-ink/[.14] bg-paper px-[15px] py-[13px] text-[15px] font-bold outline-none" />
-      <div className="mt-2 text-[11.5px] text-ink/60">{E2(`Gratis hasta ${horas} h antes del evento. El nombre no va en el QR.`, `Free up to ${horas} h before the event. The name is not in the QR.`)}</div>
+      <div className="mt-2 text-[11.5px] text-ink/60">{E2(`Gratis hasta ${horas} h antes del día del boleto. El nombre no va en el QR.`, `Free up to ${horas} h before the ticket's day. The name is not in the QR.`)}</div>
       {error && <div role="alert" className="mt-2 text-[12.5px] font-semibold text-danger">{error}</div>}
       <div className="mt-3 flex"><Button variant="primary" block disabled={ocupado} onClick={() => void guardar()}>{E2("Guardar", "Save")}</Button></div>
     </Hoja>

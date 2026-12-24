@@ -24,11 +24,18 @@ Una sola cuenta de To'Latino con tu número de teléfono de EE. UU. Sin contrase
 | Número con menos de 10 dígitos o que no es de EE. UU. | «Revisa el número: son 10 dígitos de EE. UU.» | Corregir el número. |
 | Pide otro código antes de 30 segundos | «Espera unos segundos para pedir otro código.» | Esperar y tocar Reenviar. |
 | Código equivocado | «Ese código no es. Revísalo e inténtalo otra vez.» | Revisar el texto recibido. |
-| 5 códigos equivocados, o más de 5 códigos pedidos en una hora | «Demasiados intentos. Prueba otra vez en una hora.» | Esperar una hora. Es para proteger tu cuenta. |
+| 5 códigos equivocados, o muchos códigos pedidos en una hora | «Demasiados intentos. Pide otro código. Si tampoco te deja, entra con tu llave de acceso o espera una hora. En Ayuda te decimos cómo seguir.» | Tocar Reenviar. Si sigue igual: tocar Cambiar y entrar con la llave de acceso (Face ID o huella), si la tiene guardada; entrar desde un teléfono o computadora donde ya haya entrado antes; o esperar una hora. |
+| Otra persona pide códigos o se equivoca con tu número | Donde ya entraste antes, nada: tienes tus propios códigos y tus propios intentos. En un teléfono o navegador nuevo puede que tengas que esperar para pedir el tuyo. | No compartir ningún código que no pediste. Entrar donde ya entraste antes, con la llave de acceso, o esperar una hora. |
+| Muchos códigos equivocados con tu número en un día, desde aparatos nuevos | «Hubo demasiados intentos con este número. Por hoy solo se puede entrar donde ya entraste antes o con tu llave de acceso. En Ayuda te decimos cómo seguir.» Y te llega el aviso «Alguien intenta entrar con tu número». | Entrar donde ya entraste antes o con la llave de acceso. En un aparato nuevo, probar otra vez cuando pasen 24 horas. |
+| Cerraste la sesión de otro aparato desde Privacidad | Ese aparato pasa a ser como uno nuevo. | Si vuelve a entrar con el código, queda otra vez como tuyo. |
+| Pidió el código en un aparato y lo escribe en otro | «El código venció. Pide uno nuevo.» | Pedir el código en el mismo navegador o aparato donde lo va a escribir. |
+| Pidió otro código y escribe el primero | «Ese código no es. Revísalo e inténtalo otra vez.» | Usar el último que llegó: al pedir otro desde el mismo aparato, el anterior deja de servir. Cada código sirve una sola vez. |
 | El código tiene más de 10 minutos | «El código venció. Pide uno nuevo.» | Tocar Reenviar. |
 | Cuenta suspendida (14 días) | «Tu cuenta está suspendida hasta el …. Motivo: *el motivo*.» | Esperar a la fecha (se levanta sola) o escribir a Soporte. |
 | Cuenta baneada, cerrada o fusionada | «Esta cuenta no puede entrar. Motivo: *el motivo*. Escríbele a Soporte.» | Pasar a una persona de Soporte. |
-| Cuenta borrándose (30 días de gracia) | «Esta cuenta se está borrando: se borra del todo el …. Si fue un error, escríbele a Soporte antes.» | Soporte puede pedir a un Admin que la restaure antes de la fecha. |
+| Tú pediste borrar tu cuenta y entras antes de los 30 días | Entras como siempre y el borrado se cancela. | Si todavía quieres borrarla, pídelo otra vez. |
+| El equipo está borrando la cuenta (30 días de gracia) | «Esta cuenta se está borrando: se borra del todo el …. Si fue un error, escríbele a Soporte antes.» | Soporte puede pedir a un Admin que la restaure antes de la fecha. |
+| Tu número pidió STOP | El código para entrar te llega igual, hasta 5 al día. Después: el mismo mensaje de demasiados intentos | Esperar al día siguiente. Para recibir los demás mensajes, responder START. |
 | Dispositivo bloqueado por el equipo | «Desde este dispositivo no se puede entrar. Escríbele a Soporte.» | Pasar a Soporte (puede ser un teléfono perdido o robado). |
 
 ## Preguntas frecuentes
@@ -67,11 +74,18 @@ straight in; if it is new, we ask for your name.
 | A number with fewer than 10 digits or that is not a US number | «Check the number: 10 US digits.» | Correct the number. |
 | Asks for another code before 30 seconds | «Wait a few seconds to ask for another code.» | Wait and tap Resend. |
 | Wrong code | «That code is not right. Check it and try again.» | Check the text you received. |
-| 5 wrong codes, or more than 5 codes asked in an hour | «Too many attempts. Try again in an hour.» | Wait an hour. It is to protect your account. |
+| 5 wrong codes, or many codes asked in an hour | «Too many tries. Ask for another code. If that fails too, sign in with your passkey or wait an hour. Help tells you what to do next.» | Tap Resend. If it stays the same: tap Change and sign in with your passkey (Face ID or fingerprint) if you saved one; sign in from a phone or computer you have signed in on before; or wait an hour. |
+| Someone else asks for codes or gets them wrong with your number | Where you signed in before, nothing: you have your own codes and your own tries. On a new phone or browser you may have to wait to ask for yours. | Do not share any code you did not ask for. Sign in where you signed in before, with your passkey, or wait an hour. |
+| Many wrong codes with your number in a day, from new devices | «There were too many tries with this number. For today, you can only sign in where you signed in before or with your passkey. Help tells you what to do next.» And you get the notice «Someone is trying to sign in with your number». | Sign in where you signed in before or with your passkey. On a new device, try again after 24 hours. |
+| You closed another device's session from Privacy | That device becomes like a new one. | If it signs in again with the code, it is yours again. |
+| Asked for the code on one device and types it on another | «The code expired. Ask for a new one.» | Ask for the code in the same browser or device where you will type it. |
+| Asked for another code and types the first one | «That code is not right. Check it and try again.» | Use the last one received: asking for another one from the same device turns off the earlier one. Each code works only once. |
 | The code is more than 10 minutes old | «The code expired. Ask for a new one.» | Tap Resend. |
 | Suspended account (14 days) | «Your account is suspended until *the date*. Reason: *the reason*.» | Wait for the date (it lifts on its own) or write to Support. |
 | Banned, closed or merged account | «This account cannot sign in. Reason: *the reason*. Write to Support.» | Pass to a Support person. |
-| Account being deleted (30 days of grace) | «This account is being deleted: it is fully deleted on *the date*. If it was a mistake, write to Support before then.» | Support can ask an Admin to restore it before the date. |
+| You asked to delete your account and you sign in within 30 days | You sign in as usual and the deletion is cancelled. | If you still want to delete it, ask again. |
+| The team is deleting the account (30 days of grace) | «This account is being deleted: it is fully erased on *the date*. If this is a mistake, contact Support before then.» | Support can ask an Admin to restore it before the date. |
+| Your number asked for STOP | The sign-in code still arrives, up to 5 a day. After that: the same too-many-tries message | Wait until the next day. To get the other messages, reply START. |
 | Device blocked by the team | «You cannot sign in from this device. Write to Support.» | Pass to Support (it may be a lost or stolen phone). |
 
 ### FAQ

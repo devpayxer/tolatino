@@ -41,6 +41,7 @@ recomiendas?» son de Comida (las demás categorías traen sus preguntas en su f
 | Negocio Free | Se ven y se escriben reseñas; el negocio no responde y la página es una sola (sin pestaña). |
 | Borras tu reseña | Sale de la página y de las estrellas (queda guardada como quitada por ti). Puedes escribir otra. |
 | To'Latino la oculta | Sale de la página y de las estrellas; en «Tu reseña» ves OCULTA y el motivo. |
+| El negocio te responde | Te llega un aviso en la campana, y al teléfono si lo tienes encendido. Uno por respuesta: si el negocio la corrige, no te avisamos otra vez. Abre **Tu reseña**. En Doctores el aviso no dice de qué consultorio es. Se apaga en Mi cuenta › Avisos › **Respuesta a tus reseñas** (queda solo en la campana). |
 | El negocio pide revisarla | Sigue publicada; ves «En revisión» y luego «Revisada» si cumple las reglas. |
 | Marcas «Útil» en la tuya | No se puede; en las de otros, se marca y se quita. |
 | Reportas una reseña de tu otra cuenta (la que To'Latino juntó con esta) | No se puede: «Esa reseña es de tu otra cuenta, la que To'Latino juntó con esta: no puedes reportarla.». Si quieres que se quite, escríbele a Soporte. Tu «Útil» en ella tampoco cuenta. |
@@ -123,6 +124,7 @@ adelante).
 | Free business | Reviews are seen and written; the business doesn't reply and the page is a single one (no tab). |
 | You delete your review | It leaves the page and the stars (it is kept as removed by you). You can write another. |
 | To'Latino hides it | It leaves the page and the stars; in «Your review» you see HIDDEN and the reason. |
+| The business replies to you | You get a notification in the bell, and on your phone if you have it on. One per reply: if the business edits it, we don't notify you again. It opens **Your review**. For Doctors the notification doesn't say which office it is. Turn it off in My account › Notifications › **Replies to your reviews** (it stays only in the bell). |
 | The business asks for it to be reviewed | It stays posted; you see «In review» and then «Reviewed» if it follows the rules. |
 | You mark «Helpful» on your own | It can't be done; on others' reviews, it is marked and unmarked. |
 | You report a review from your other account (the one To'Latino merged into this one) | It can't be done: «That review is from your other account, the one To'Latino merged into this one: you cannot report it.». If you want it removed, write to Support. Your «Helpful» on it doesn't count either. |

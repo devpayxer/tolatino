@@ -15,10 +15,10 @@ const BUSQUEDA_S = 120; // la búsqueda de Stripe tarda hasta ~1 min en ver lo n
 export const ESPERA_BANCO = { es: "Tu banco no contestó el intento anterior. Estamos viendo qué pasó: espera un par de minutos y vuelve a pagar. No se te cobra dos veces.",
   en: "Your bank did not answer the previous attempt. We are checking what happened: wait a couple of minutes and pay again. You will not be charged twice." };
 
-type Pago = { idem: string; pm: string; centavos: number; usuario?: { id: string }; fuera?: boolean; meta: Record<string, string> };
+type Pago = { idem: string; pm: string; centavos: number; destino?: string; usuario?: { id: string }; fuera?: boolean; meta: Record<string, string> };
 type Mirar = { intento(pi: string): Promise<{ estado: string } | null>; buscar(ref: string, pm: string): Promise<Consulta>; soltar(pi: string, x: { monto: number; persona: string }): Promise<boolean>; simulada(pm: string): boolean };
 export type Intento = { id: string | null; idem: string; meta: Record<string, string> };
-type Fila = { id: string; n: number; st: string; pi: string | null; meta: Record<string, string>; uid: string; monto: number };
+type Fila = { id: string; n: number; st: string; pi: string | null; meta: Record<string, string>; uid: string; monto: number; destino: string | null };
 
 /* El pago sin su tarjeta: los intentos con distintas tarjetas del mismo pago comparten grupo. Sin la tarjeta en la llave, este registro no aplica. */
 const grupoDe = (idem: string, pm: string) => { const cola = pm.slice(-24); return /^pm_[A-Za-z0-9_]{3,200}$/.test(pm) && idem.length <= 240 && idem.includes(cola) ? idem.replace(cola, "*") : null; };
@@ -49,10 +49,10 @@ export async function empezarIntento(x: Pago, llave: string, m: Mirar): Promise<
   // (4) Los intentos de este mismo pago que nadie contestó: con otra tarjeta, de otro monto o con la llave gastada, o de hace casi un día.
   const abiertos = (await db().query<Abierto>(
     `select id::text, pm, status as st, extract(epoch from now() - sent_at)::int as hace from card_attempts
-      where grp = $1 and user_id = $3::uuid and status in ('enviado', 'sin_respuesta', 'revisar') and (status = 'revisar' or base_idem <> $2 or amount_cents <> $4 or created_at < now() - make_interval(hours => ${HORAS_LLAVE})) order by card_attempts.id`,
-    [grp, x.idem, x.usuario!.id, x.centavos])).rows;
+      where grp = $1 and user_id = $3::uuid and status in ('enviado', 'sin_respuesta', 'revisar') and (status = 'revisar' or base_idem <> $2 or amount_cents <> $4 or destination is distinct from $5 or created_at < now() - make_interval(hours => ${HORAS_LLAVE})) order by card_attempts.id`,
+    [grp, x.idem, x.usuario!.id, x.centavos, x.destino ?? null])).rows;
   for (const o of abiertos) if (!(await resolver(o, x.usuario!.id, m))) return espera;
-  const ultima = async () => (await db().query<Fila>(`select id::text, n, status as st, payment_intent as pi, meta, user_id::text as uid, amount_cents as monto from card_attempts where base_idem = $1 order by n desc limit 1`, [x.idem])).rows[0];
+  const ultima = async () => (await db().query<Fila>(`select id::text, n, status as st, payment_intent as pi, meta, user_id::text as uid, amount_cents as monto, destination as destino from card_attempts where base_idem = $1 order by n desc limit 1`, [x.idem])).rows[0];
   let f = await ultima();
   if (f && f.uid !== x.usuario!.id) return espera; // la llave de otra persona nunca se usa
   // (3) Lo retenido que ya se soltó, o la verificación que el banco no aceptó, no sirven para otro pago.
@@ -60,12 +60,12 @@ export async function empezarIntento(x: Pago, llave: string, m: Mirar): Promise<
     const st = (await m.intento(f.pi))?.estado;
     if (!st) return espera; // sin saber cómo está, no se da por retenido
     if (st === "canceled" || (f.st === "accion" && (st === "requires_payment_method" || st === "failed"))) { await cerrar(f.id, st === "canceled" ? "soltado" : "no", f.pi); f = { ...f, st: "soltado" }; }
-    // Retenido por otro monto y sin compra que lo use: se suelta antes de retener el nuevo.
-    else if (f.monto !== x.centavos) { if (!(await m.soltar(f.pi, { monto: f.monto, persona: f.uid }))) return espera; await cerrar(f.id, "soltado", f.pi); f = { ...f, st: "soltado" }; }
+    // Retenido por otro monto (o para la cuenta del dueño anterior) y sin compra que lo use: se suelta antes de retener el nuevo.
+    else if (f.monto !== x.centavos || (f.destino && f.destino !== (x.destino ?? null))) { if (!(await m.soltar(f.pi, { monto: f.monto, persona: f.uid }))) return espera; await cerrar(f.id, "soltado", f.pi); f = { ...f, st: "soltado" }; }
   }
   if (!f || CERRADO.has(f.st)) {
-    await db().query(`insert into card_attempts (base_idem, grp, n, user_id, pm, amount_cents, meta) values ($1, $2, $3, $4::uuid, $5, $6, $7::jsonb) on conflict (base_idem, n) do nothing`,
-      [x.idem, grp, f ? f.n + 1 : 0, x.usuario!.id, x.pm, x.centavos, JSON.stringify(x.meta)]);
+    await db().query(`insert into card_attempts (base_idem, grp, n, user_id, pm, amount_cents, meta, destination) values ($1, $2, $3, $4::uuid, $5, $6, $7::jsonb, $8) on conflict (base_idem, n) do nothing`,
+      [x.idem, grp, f ? f.n + 1 : 0, x.usuario!.id, x.pm, x.centavos, JSON.stringify(x.meta), x.destino ?? null]);
     f = (await ultima())!;
   } else await db().query(`update card_attempts set status = 'enviado', sent_at = now() where id = $1::bigint and status = 'sin_respuesta'`, [f.id]);
   // Los datos son los de la primera vez (el número de la orden cambia en cada toque): con la misma llave y otros datos, Stripe no contesta lo que ya hizo.

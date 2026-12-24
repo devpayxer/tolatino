@@ -118,8 +118,9 @@ export function PedirEvp({ x, es, p0 }: { x: PaginaEvp; es: boolean; p0: number 
       <div className="lg:hidden">
         <StepHeader title={[E2("Tu evento", "Your event"), E2("Fecha y hora", "Date and time"), E2("Menú y presupuesto", "Menu and budget")][paso - 1]} step={paso} total={3} backLabel={E2("Volver", "Back")}
           onBack={() => (paso > 1 ? (setPaso(paso - 1), setError(null)) : router.push(`/n/${x.negocio.id}?tab=rsv`))} />
-        <div className="flex flex-col gap-[22px] px-5 pb-7 pt-4">{llenoB}{paso === 1 ? sec1 : paso === 2 ? sec2 : sec3}</div>
+        <div className="flex flex-col gap-[22px] px-5 pb-7 pt-4">{paso === 3 ? null : llenoB}{paso === 1 ? sec1 : paso === 2 ? sec2 : sec3}</div>
         <div className="sticky bottom-0 flex flex-col gap-2 border-t border-ink/[.08] bg-paper/[.96] px-5 pb-6 pt-3 backdrop-blur-[14px]">
+          {paso === 3 ? llenoB : null}
           {errorB}
           <div className="flex items-center gap-3.5">
             <div className="min-w-0 flex-1"><div className="font-mono text-[10px] font-bold tracking-[0.1em] text-ink/60">{`${E2("PASO ", "STEP ")}${paso}${E2(" DE 3", " OF 3")}`}</div>

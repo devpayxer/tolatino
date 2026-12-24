@@ -2,6 +2,7 @@
 /* APP-NEG-RENTAR (diseño neg-hogar-plan.js › rentForm, sobre la vista del pre-estimado): dónde la recoges (te la guardan
    48 horas), cuántos días (la semana paga 5), cuándo la recoges, la tarjeta con la que se cobra al recoger y cómo se cobra.
    Hoy no se cobra nada. Compuesto con el sistema de diseño. */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
@@ -112,7 +113,7 @@ export function Rentar({ o, es, yo, pago }: { o: OpcionesRenta; es: boolean; yo:
           <div className="mt-3 flex flex-col gap-2.5">{how.map((t, i) => <div key={i} className="flex items-start gap-2.5"><span className="grid h-[22px] w-[22px] flex-none place-items-center rounded-full bg-ink font-mono text-[10px] font-bold text-white">{i + 1}</span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{t}</span></div>)}</div>
           {!sinDep && <div className="mt-3.5 flex items-start gap-2 rounded-[12px] bg-paper px-3 py-2.5"><span className="grid flex-none pt-0.5"><Icon name="shield" size={14} color="var(--tl-open-text)" /></span><span className="text-pretty text-[12px] font-semibold leading-[1.45] text-ink/70">{E2("Lo retenido no es un cobro: el depósito vuelve a tu tarjeta al devolverla.", "A hold is not a charge: the deposit returns to your card when you bring it back.")}</span></div>}
         </div>
-        {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+        {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <div className="hidden lg:block">{barra}</div>
       </div>
       <div data-screen-label="Rentar · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px] lg:hidden">{barra}</div>

@@ -33,6 +33,11 @@ export function ningunaSalidaSoloAvisa({ falla, sinComent }) {
   if (!entre("for (const { id, num, enc, aj } of ids) {", "if (!enc) await seDebe(c, { opId: id", "return ids;")) mal(`${L}pedidos.ts`, "el pedido que venció no escribe su deuda en la misma transacción");
   if (!entre('if (paso === "rechazar") await devolver(c, o.id);', 'if (paso === "rechazar" && !o.enc) await seDebe(c, { opId: o.id', "return { ok: true, op: o.id, enc: !!o.enc }")) mal(`${L}pedidos.ts`, "el pedido que rechazó el negocio no escribe su deuda en la misma transacción");
   if (!entre("cancelled_by = 'user', cancel_reason = $2", "await seDebe(c, { opId: o.id", "return { ok: true, op: o.id }")) mal(`${L}pedidos.ts`, "el pedido que canceló el cliente no escribe su deuda en la misma transacción");
+  // MER-0b · El rechazo del mercado: la deuda en la transacción (tras el update a declined), y después del commit saldar, su aviso y dicho, en ese orden.
+  const M = `${L}mercado.ts`, me = sinComent(M), r0 = me.indexOf('{ es: "El mercado no puede hoy"'), r1 = me.indexOf("return { ok: true };", r0), re = r0 < 0 || r1 < 0 ? "" : me.slice(r0, r1);
+  const van = (...P) => { let k = -1; return P.every((x) => (k = re.indexOf(x, k + 1)) >= 0); };
+  if (!van("await seDebe(c, { opId: o.id, idem: llaveSalida(numero)", "despues = async")) mal(M, "«El mercado no puede» no escribe su deuda dentro de la transacción");
+  if (!van("despues = async", "await saldar(llaveSalida(numero))", 'avisar(numero, "merc_no"', "await dicho(llaveSalida(numero))")) mal(M, "«El mercado no puede» no dice y anota lo que pasó con el dinero");
   const d = sinComent(D);
   pide(D, d, "idem: `${d.idem}-p${p.id}`", "cada cobro lleva su propia llave");
   pide(D, d, "qAcceso<Pago>({ sistema: \"cobros\" }", "los cobros se leen declarando quién (sin eso salen cero filas y parecería que no se debe nada)");
@@ -41,6 +46,7 @@ export function ningunaSalidaSoloAvisa({ falla, sinComent }) {
   pide(D, d, "p.amt - p.dev - p.fuera - p.perd", "lo que falta descuenta lo ya devuelto, lo que va en camino, lo resuelto por fuera y lo que devolvió el banco");
   pide(D, d, 'const st = !deben.length && !viva ? "done"', "se cierra solo cuando no falta nada ni hay nada en camino");
   pide(D, d, "p.st === \"held\" || p.espera || p.duda), disp", "lo retenido o en camino deja la deuda abierta");
+  pide(D, d, 'if (!DE_SU_MOTOR.test(x.idem)) await decir(', "el barrido manda un segundo aviso de lo que ya avisa su propio motor");
   for (const x of ["disputas", "conciliacion"]) pide(`${L}${x}.ts`, sinComent(`${L}${x}.ts`), 'warning_closed: "won"', "una consulta que el banco cerró sin contracargo no es dinero devuelto");
   // En producción, un motor de la lista no cobra: la cuenta se quita al leer el negocio (la pantalla dice «se paga en el lugar») y la pasarela lo rechaza por la marca del cobro.
   const p = sinComent(P);

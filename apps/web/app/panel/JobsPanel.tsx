@@ -6,7 +6,7 @@ import { candadoPro, ctaPro, siVendePro } from "./pro-cta";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { AppPanel, VacPanel, VacPanelDet } from "@/lib/jobs";
 import { bi, DCORTO, diasL, EXP_L, haceL, horaL, horarioL, idiomasL, pagoLargo, PROHIBIDO, tipoL } from "@/lib/jobs-txt";
-import { usd } from "@/lib/dinero-comun";
+import { centavosDe, leerDinero, malEscrito, noSiMal, tecleo, usd, cajaDinero } from "@/lib/dinero-comun";
 import { vacGuardarP, vacModulo, vacPaso, vacResponder } from "./acciones-jobs";
 import { panelTraducir } from "./acciones-traducir";
 import type { Ctx, Sec } from "./Panel";
@@ -184,8 +184,8 @@ function editor(c: Ctx, v: string): Sec {
     { type: "chips", k: E2("TIPO", "TYPE"), items: ["ft", "pt", "fds"].map((k) => ({ l: tipoL(k, es), v: x.kind === k ? "selected" : "filter", onClick: () => F.set({ kind: k }) })) },
     { type: "step", t: E2("Cuántas personas buscas", "How many people you need"), v: String(x.left), onM: () => F.set({ left: Math.max(1, x.left - 1) }), onP: () => F.set({ left: Math.min(20, x.left + 1) }) });
   out.push({ type: "group", k: E2("PAGO · SE VE COMPLETO", "PAY · SHOWN IN FULL") },
-    { type: "field", k: E2("POR HORA · DESDE", "PER HOUR · FROM"), val: x.lo, pre: "$", im: "decimal", max: 6, ph: "15", onChange: (t) => F.set({ lo: t.replace(/[^\d.]/g, "").slice(0, 6) }) },
-    { type: "field", k: E2("HASTA · OPCIONAL", "UP TO · OPTIONAL"), val: x.hi, pre: "$", im: "decimal", max: 6, ph: "17", onChange: (t) => F.set({ hi: t.replace(/[^\d.]/g, "").slice(0, 6) }) },
+    cajaDinero(E2, { k: E2("POR HORA · DESDE", "PER HOUR · FROM"), val: x.lo, cero: false, max: 1000, ph: "15", onChange: (t) => F.set({ lo: t }) }),
+    cajaDinero(E2, { k: E2("HASTA · OPCIONAL", "UP TO · OPTIONAL"), val: x.hi, cero: false, max: 1000, ph: "17", onChange: (t) => F.set({ hi: t }) }),
     { type: "rows", items: [{ icon: "dollar", t: E2("Lleva propinas", "Includes tips"), s: E2("Sale «+ propinas» junto al pago.", "Shows “+ tips” next to the pay."), tgOn: x.tips, onTg: () => F.set({ tips: !x.tips }) }] });
   out.push({ type: "group", k: E2("DÍAS Y HORARIO", "DAYS AND HOURS") },
     { type: "chips", k: E2("DÍAS", "DAYS"), items: DL.map((l, i) => ({ l, v: x.dd.includes(i) ? "selected" : "filter", onClick: () => F.set({ dd: x.dd.includes(i) ? x.dd.filter((y) => y !== i) : [...x.dd, i].sort((a, b) => a - b) }) })) },
@@ -219,7 +219,7 @@ function editor(c: Ctx, v: string): Sec {
   out.push({ type: "group", k: E2("EN INGLÉS · OPCIONAL", "IN ENGLISH · OPTIONAL"), link: E2("Traducir con El Compa", "Translate with El Compa"), onLink: traducir },
     { type: "field", k: E2("PUESTO EN INGLÉS", "POSITION IN ENGLISH"), val: x.t1, max: 50, count: `${x.t1.length}/50`, ph: E2("Si lo dejas vacío, sale en español.", "Leave empty to show the Spanish one."), onChange: (t) => F.set({ t1: t.slice(0, 50) }) });
   if (x.d0.trim()) out.push({ type: "field", k: E2("DESCRIPCIÓN EN INGLÉS", "DESCRIPTION IN ENGLISH"), val: x.d1, area: true, rows: 3, max: 300, count: `${x.d1.length}/300`, onChange: (t) => F.set({ d1: t.slice(0, 300) }) });
-  const lo = Number(x.lo) || 0, hi = Number(x.hi) || 0, loC = Math.round(lo * 100), hiC = hi > lo ? Math.round(hi * 100) : null;
+  const loC = centavosDe(x.lo, 0) || 0, hiE = centavosDe(x.hi, 0), lo = loC / 100, hi = hiE / 100, hiC = hiE > loC ? hiE : null;
   out.push({ type: "rows", k: E2("ASÍ LO VE EL CLIENTE", "HOW CLIENTS SEE IT"), items: [
     { icon: "brief", t: (es ? x.t0.trim() : x.t1.trim() || x.t0.trim()) || E2("Puesto", "Position"), s: `${tipoL(x.kind, es)} · ${lo ? pagoLargo(loC, hiC, x.tips, es) : E2("Falta el pago", "Pay missing")}`, compact: true, chev: false },
     { icon: "clock", t: `${diasL(x.dd, es)} · ${horarioL(x.h0, x.h1)}`, compact: true, chev: false },
@@ -231,13 +231,13 @@ function editor(c: Ctx, v: string): Sec {
   if (borrador) out.push({ type: "rows", items: [{ icon: "bolt", t: E2("Publicar al guardar", "Post on save"), s: x.pub ? E2("Sale en la pestaña Jobs de tu página.", "Shows in the Jobs tab of your page.") : E2("Apagado: queda como borrador. Solo tú la ves.", "Off: saved as a draft. Only you see it."), tgOn: x.pub, onTg: () => F.set({ pub: !x.pub }) }] });
   const todo = [x.t0, x.d0, x.t1, x.d1, ...x.req.flat(), ...x.ben.flat()].join(" "), hit = todo.match(PROHIBIDO)?.[0];
   const miss = [x.t0.trim().length < 3 ? E2("puesto", "position") : null, lo < 7.25 ? E2(`pago por hora desde ${usd(725)} (el mínimo de Pensilvania)`, `hourly pay from ${usd(725)} (the Pennsylvania minimum)`) : null,
-    x.hi && hi < lo ? E2("«hasta» mayor que «desde»", "“up to” above “from”") : null, !x.dd.length ? E2("al menos un día", "at least one day") : null].filter(Boolean);
-  if (hit) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`Quita «${hit}»: To’Latino no deja pedir CV, papeles, estatus, SSN ni pago para aplicar.`, `Remove “${hit}”: To’Latino does not allow asking for a resume, papers, status, SSN or a fee to apply.`) });
-  else if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: `${E2("Para publicar falta: ", "To post, add: ")}${miss.join(" · ")}.` });
+    x.hi && !(hi >= lo) ? E2("«hasta» mayor que «desde»", "“up to” above “from”") : null, !x.dd.length ? E2("al menos un día", "at least one day") : null].filter(Boolean);
+  if (hit) out.push({ type: "note", falta: true, tone: "danger", icon: "ban", t: E2(`Quita «${hit}»: To’Latino no deja pedir CV, papeles, estatus, SSN ni pago para aplicar.`, `Remove “${hit}”: To’Latino does not allow asking for a resume, papers, status, SSN or a fee to apply.`) });
+  else if (miss.length && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: `${E2("Para publicar falta: ", "To post, add: ")}${miss.join(" · ")}.` });
   return { blocks: out, ed: {
     F, l: !edita || j0?.st === "draft" ? (x.pub ? E2("Publicar", "Post") : E2("Guardar borrador", "Save draft")) : E2("Guardar", "Save"), valid: !miss.length && !hit, always: !edita,
-    apply: (y: FV) => vacGuardarP(d.id, { id: edita ? j0!.id : null, de: edita ? null : j0?.id ?? null, t0: y.t0, t1: y.t1, kind: y.kind, lo: Number(y.lo), hi: y.hi ? Number(y.hi) : null, tips: y.tips, days: y.dd, start: y.h0, end: y.h1, openings: y.left,
-      les: y.les, len: y.len, d0: y.d0, d1: y.d1, req: y.req, ben: y.ben, pub: borrador ? y.pub : true }),
+    apply: (y: FV, ok) => noSiMal([y.lo, leerDinero], [y.hi, leerDinero]) ?? vacGuardarP(d.id, { id: edita ? j0!.id : null, de: edita ? null : j0?.id ?? null, t0: y.t0, t1: y.t1, kind: y.kind, lo: centavosDe(y.lo, 0) / 100, hi: y.hi.trim() ? centavosDe(y.hi) / 100 : null, tips: y.tips, days: y.dd, start: y.h0, end: y.h1, openings: y.left,
+      les: y.les, len: y.len, d0: y.d0, d1: y.d1, req: y.req, ben: y.ben, pub: borrador ? y.pub : true }, ok),
     toast: borrador && !x.pub ? E2("Guardada como borrador.", "Saved as a draft.") : edita && j0?.st !== "draft" ? E2("Guardado · ya se ve en la pestaña Jobs de tu página", "Saved · it shows in the Jobs tab of your page") : E2("Publicada en la pestaña Jobs de tu página.", "Posted in the Jobs tab of your page."),
     onDone: edita && j0 ? () => c.det(`vac:${j0.id}`) : () => c.go("mod", "jobs"),
   } };

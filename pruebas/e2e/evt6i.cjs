@@ -50,8 +50,12 @@ const op = (num) => sql(`select status || '|' || coalesce(status_detail, '') fro
   for (const u of Object.keys(PREFS)) sql(`update users set notif_prefs = coalesce(notif_prefs, '{}'::jsonb) || '{"quiet": false}'::jsonb where id = '${u}'`);
   sql(`update private_event_settings set is_on = true, min_party = 9, capacity = 40, lead_days = 3, deposit_pct = 25, areas = array['salon','terraza'], whole_cents = 25000 where business_id = '${SAB}'`);
   sql(`update private_event_settings set is_on = true where business_id = '${FOG}'`);
-  // Sin cuenta de cobro, un restaurante no recibe eventos privados (cuentaActiva): El Fogón necesita la suya para esta prueba.
-  sql(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, requirements, bank_last4, simulated) values ('${FOG}', 'acct_sim_${FOG}', 'enabled', true, true, '[]'::jsonb, '7788', true) on conflict (business_id) do nothing`);
+  // Sin una cuenta que pueda cobrar no se ofrece el evento privado (nadie podría aceptar la propuesta). El Fogón de la semilla no tiene: se comprueba y se le pone una del simulador.
+  const FOG_SIN = sql(`select count(*) from stripe_accounts where business_id = '${FOG}'`) === '0';
+  if (FOG_SIN) {
+    ok((await fetch(B + `/n/${FOG}/evento-privado?p=20`)).status === 404, 'El Fogón, sin cuenta para cobrar: no ofrece el evento privado');
+    sql(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ('${FOG}', 'acct_sim_${FOG}', 'enabled', true, true, true)`);
+  }
   // 9b-1 · Una tarjeta por persona y últimos 4 (antes una nueva en cada corrida: Marisol llegó a 11 y la lista de la app muestra 10).
   const tarjeta = (u, l4) => { sql(`update payment_methods set is_default = false where user_id = '${u}'`); sql(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, status, simulated) values ('${u}', 'pm_sim_visa_${l4}_${crypto.createHash('md5').update(u + l4).digest('hex').slice(0, 8)}', 'visa', '${l4}', '12/30', true, 'active', true) on conflict (stripe_pm_id) do update set is_default = true, status = 'active'`); };
   const tz = 'America/New_York', hoy = sql(`select (now() at time zone '${tz}')::date::text`), dia = (k) => sql(`select ('${hoy}'::date + ${k})::text`);
@@ -342,6 +346,7 @@ const op = (num) => sql(`select status || '|' || coalesce(status_detail, '') fro
   } finally {
     limpiar();
     for (const [u, v] of Object.entries(PREFS)) sql(`update users set notif_prefs = ${v ? `'${v.replace(/'/g, "''")}'::jsonb` : 'null'} where id = '${u}'`);
+    if (FOG_SIN) sql(`delete from stripe_accounts where business_id = '${FOG}' and stripe_account_id = 'acct_sim_${FOG}'`);
     if (AJ0) sql(`update private_event_settings set is_on = true, deposit_pct = 25 where business_id = '${SAB}'`);
     await b.close();
   }

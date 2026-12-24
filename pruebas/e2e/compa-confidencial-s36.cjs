@@ -78,7 +78,9 @@ const RUN = randomBytes(3).toString('hex'), TXT = 'Quiero saber el horario de mi
       for (const k of [...CONF, ...LIBRE]) ok((await v1(`select negocio_delicado($1) as x`, [N[k].id])).x === CONF.includes(k), `${k}: ${CONF.includes(k) ? 'confidencial' : 'no'}`);
       ok((await v1(`select negocio_delicado($1) as x`, [`no-existe-${RUN}`])).x === true, 'un negocio que no se encuentra cuenta como confidencial');
       ok((await cuantos(`subcategories where category_id in ('NEG-SALUD', 'NEG-FE') and delicada is distinct from true`)) === 0, 'todas las de Doctores e Iglesias, sí');
-      ok((await cuantos(`subcategories where delicada is null or compa_lee is null`)) === 0, 'todas las del catálogo tienen su valor');
+      ok((await cuantos(`subcategories where created_by is null and (delicada is null or compa_lee is null)`)) === 0, 'todas las del catálogo tienen su valor');
+      // La que crea el equipo nace sin valor hasta que alguien lo decide (0805) y, mientras, cuenta como confidencial.
+      ok((await cuantos(`subcategories where delicada is null and not subcategoria_delicada(id)`)) === 0, 'una sin valor cuenta como confidencial');
       for (const k of [...CONF, ...LIBRE]) ok((await v1(`select negocio_compa_lee($1) as x`, [N[k].id])).x === !CONF.includes(k), `${k}: El Compa ${CONF.includes(k) ? 'no puede' : 'puede'} leer`);
       ok((await v1(`select negocio_compa_lee($1) as x`, [`no-existe-${RUN}`])).x === false, 'un negocio que no se encuentra: El Compa no puede');
       const no = (await v1(`select array_agg(id order by id) as l from subcategories where category_id = 'NEG-PRO' and delicada is false`)).l;
