@@ -5,7 +5,7 @@ import { centroSQL, DENTRO, PUNTO_PUBLICO, radioSQL, type Punto } from "./punto"
 import { db } from "./db";
 import { foto, slugCat } from "./directorio";
 import type { Lang } from "./idioma";
-import { NOVEDAD_CONTROL_OK, SERVICIO_BELLEZA, SERVICIO_VIVO, SUBS_A_LA_VISTA, TIENE_SUB_A_LA_VISTA } from "./visible-publico";
+import { NOVEDAD_CONTROL_OK, SERVICIO_BELLEZA, SERVICIO_VIVO, SUBS_A_LA_VISTA, TIENE_SUB_A_LA_VISTA, CON_FILTRO, FILTROS_A_LA_VISTA } from "./visible-publico";
 import type { Cta, Familia } from "./catalogo-sub";
 import { SIN_DESDE } from "./oficios-texto";
 
@@ -137,7 +137,7 @@ export function condicionClave(f: string, add: (v: unknown) => string): string {
   const envio = ENVIO.find((k) => k === f), dieta = claveDieta(f); // C-6, pieza 2
   if (envio) return CON_ENVIO(envio);
   if (dieta) return CON_PLATO_DECLARADO(add(JSON.stringify(declarado([dieta]))));
-  return `b.filter_values @> array[${add(f)}]::text[]`;
+  return CON_FILTRO("b", "@>", `array[${add(f)}]`);
 }
 
 /* Condiciones SQL de un mosaico y de los filtros. Los valores siempre van como parámetros. */
@@ -147,7 +147,7 @@ export function condiciones(p: Pick<Pedido, "sub" | "filtros"> & PedidoGrupos, p
   const s = p.sub;
   if (s) {
     if (s.subs?.length) w.push(TIENE_SUB_A_LA_VISTA("b", add(s.subs)));
-    if (s.tag) w.push(`b.filter_values @> array[${add(s.tag)}]::text[]`);
+    if (s.tag) w.push(CON_FILTRO("b", "@>", `array[${add(s.tag)}]`));
     if (s.attr && s.value != null) w.push(`(jsonb_typeof(b.category_attrs->${add(s.attr)}) = 'array' and b.category_attrs->$${params.length} ? ${add(String(s.value))})`);
     if (s.cap_gte != null) w.push(`(b.category_attrs->>'cap' is null or (b.category_attrs->>'cap')::numeric >= ${add(s.cap_gte)})`);
     if (s.dia && /^\d{4}-\d{2}-\d{2}$/.test(s.dia)) {
@@ -169,7 +169,7 @@ export function condiciones(p: Pick<Pedido, "sub" | "filtros"> & PedidoGrupos, p
     else w.push(condicionClave(f, add));
   }
   for (const c of p.sqls ?? []) w.push(c(add));
-  if (orTags.length) w.push(`b.filter_values && ${add(orTags)}::text[]`);
+  if (orTags.length) w.push(CON_FILTRO("b", "&&", add(orTags)));
   for (const g of p.subGrupos ?? []) if (g.length) w.push(TIENE_SUB_A_LA_VISTA("b", add(g)));
   if (dietas.length) { const d = declarado(dietas); w.push(d ? CON_PLATO_DECLARADO(add(JSON.stringify(d))) : "false"); } // todas en el mismo plato
   if (precios.length) w.push(`b.price_level = any(${add([...new Set(precios)])}::smallint[])`);
@@ -187,7 +187,7 @@ export const COLUMNAS = `b.id, b.category_id as cat, b.name, s.plan = 'pro' as p
                    case when b.geo_publico is null then null else round((st_distance(b.geo_publico, c.center) / 1609.34)::numeric, 1)::float end as mi,
                    b.service_radius_mi as radius, b.works_from_home as "fromHome", b.phone,
                    ${PUNTO_PUBLICO("b")},
-                   ${SUBS_A_LA_VISTA("b")} as subs, b.filter_values as tags, b.category_attrs as attrs,
+                   ${SUBS_A_LA_VISTA("b")} as subs, ${FILTROS_A_LA_VISTA("b")} as tags, b.category_attrs as attrs,
                    negocio_abierto(b.id, t.t) as open,
                    coalesce(s.rating_avg, 0) * ln(s.review_count + 2) as score,
                    b.price_level as precio, (extract(year from t.t)::int - b.founded_year) as anos, ${LUGAR_SQL("b")} as lugar,
@@ -329,7 +329,7 @@ export async function cifras(p: Punto, cat: string, tag: string) {
   const r = await db().query<{ total: number; abiertos: number; con: number }>(
     `${CTE(p)}
      select count(*)::int as total, (count(*) filter (where negocio_abierto(b.id, t.t)))::int as abiertos,
-            (count(*) filter (where b.filter_values @> array[$3]::text[]))::int as con
+            (count(*) filter (where ${CON_FILTRO("b", "@>", "array[$3]")}))::int as con
        from businesses b, c, t where b.city_id = $1 and b.category_id = $2 and b.status = 'active' and ${DENTRO("c.default_radius")}`,
     [p.ciudad, cat, tag],
   );

@@ -172,7 +172,7 @@ export type HerrFe = {
   kind: KindFe; forzado: boolean; subs: string[]; subsVista: string[] /* S-106 · sus especialidades a la vista: las que lee la ficha */; horarios: HorarioFe[];
   bil: boolean; help: HelpFe[]; sinid: boolean; agotado: boolean; catequesis: boolean; hayCurso: boolean;
   resp: RespFe; fechas: FechaFe[]; ayudaHor: AyudaHorFe[]; ayudaViva: AyudaHorFe[]; sinCulto: string[]; ayudaDia: AyudaDiaFe | null; confirmado: string | null; transmision: string | null; cerradoHasta: string | null; ahora: number;
-  h24: boolean; plan: boolean; rep: RepFe; repatria: boolean; totales: { id: string; name: Bi; cents: number }[]; hoy: string;
+  h24: boolean; plan: boolean; rep: RepFe; repatria: boolean; /* lo que ve el público */ repatriaVista: boolean; totales: { id: string; name: Bi; cents: number }[]; hoy: string;
 };
 
 export function tituloFe(h: Pick<HerrFe, "kind">, es: boolean) {

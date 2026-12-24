@@ -3,7 +3,7 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'especialidadesALaVista', L = 'apps/web/lib/', VP = L + 'visible-publico.ts', M = 'packages/db/migrations/1207_especialidades_a_la_vista.sql', M0 = 'packages/db/migrations/0570_control_de_subcategoria.sql';
-const TAL = 'tal cual (', REGLA = 'ya no es la regla de los artículos';
+const TAL = 'tal cual (', ETQ = 'sin mirar sus especialidades', REGLA = 'ya no es la regla de los artículos';
 // [archivo, texto a cambiar (una vez) o null, por qué, qué defecto, mensaje que tiene que salir]
 const casos = [
   [L + 'alreves-lector.ts', null, 'import { db } from "./db";\nexport const x = (n: string) => db().query(`select b.subcategory_ids from businesses b where b.id = $1`, [n]);\n', 'un lector nuevo con la columna tal cual', TAL],
@@ -21,6 +21,14 @@ const casos = [
   [M, 'order by u.n\n', '\n', 'pierde el orden', REGLA],
   [M0, "and (p.control = 'abogado' or not permiso_vigente(p_business, p.license_need, now(), p_state))", 'and not permiso_vigente(p_business, p.license_need, now(), p_state)', 'cambia la regla de los artículos y no esta', 'articulo_permitido cambió'],
   [M, "ts_filter(b.search_doc, '{a,c,d}')", 'b.search_doc', 'el documento conserva las demás', 'documento_a_la_vista ya no'],
+  [L + 'alreves-lector.ts', null, 'import { db } from "./db";\nexport const x = (n: string) => db().query(`select b.filter_values from businesses b where b.id = $1`, [n]);\n', 'un lector nuevo con las etiquetas tal cual', ETQ],
+  [L + 'categoria.ts', '${FILTROS_A_LA_VISTA("b")} as tags', 'b.filter_values as tags', 'las etiquetas de la tarjeta', ETQ],
+  [L + 'categoria-vista.ts', '${CON_FILTRO("b", "@>", "array[\'domicilio\']")}', "b.filter_values @> array['domicilio']", 'el filtro «a domicilio» mira solo la columna', ETQ],
+  [L + 'ficha.ts', '${FILTROS_A_LA_VISTA("o")} as tags', 'o.filter_values as tags', 'las etiquetas de los relacionados', ETQ],
+  [L + 'fe-publico.ts', 'repatria: h.repatriaVista', 'repatria: h.repatria', 'la repatriación del panel en la ficha', 'usa repatriaVista'],
+  [L + 'autos.ts', 'h.subs.includes("Sin crédito")) F.add("sincredito")', 'h.subs.includes("Sin crédito")) F.add("otra")', 'una etiqueta nueva que da la especialidad', 'entra en DE_ESPECIALIDAD y en'],
+  [VP, 'then filtros_a_la_vista(${b}.id) else', 'then ${b}.filter_values else', 'las etiquetas no preguntan a la base', 'FILTROS_A_LA_VISTA ya no'],
+  [M, 'b.subcategory_ids := vista;', '', 'las etiquetas se calculan con todas', 'filtros_a_la_vista ya no'],
   [M, '  new.subcategory_since := old.subcategory_since;\n', '', 'la fecha se escribe a mano', 'lo pone la base'],
 ];
 const correr = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return []; } catch (e) { return String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${G}]`)); } };

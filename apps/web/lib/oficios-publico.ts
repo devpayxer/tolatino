@@ -2,7 +2,7 @@ import "server-only";
 import { etiquetasDeNegocio } from "./esp-etiquetas";
 import { db, tx } from "./db";
 import { cuentaActiva, depositoVisible } from "./cuenta-activa";
-import { PERSONA_RECIBE, SERVICIO_VIVO, SUBS_A_LA_VISTA } from "./visible-publico";
+import { PERSONA_RECIBE, SERVICIO_VIVO, SUBS_A_LA_VISTA, FILTROS_A_LA_VISTA } from "./visible-publico";
 import { enPausa } from "./modulo-pausa";
 import { ESP_GUARDA, MARCAS } from "./catalogo-auto-comun";
 import { agregar, elegir, mios, type Vehiculo, type VehiculoIn } from "./vehiculos";
@@ -61,7 +61,7 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
   /* CA-2b · Ficha de oficios = motor de Auto y Hogar: el filtro por categoría se queda (encender la experiencia en otra categoría no le abre este flujo). */
   const b = (await db().query<{ id: string; name: string; cat: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; attrs: Record<string, unknown>;
     fv: string[]; plan: string; hoy: string; mes: string; zone: number | null; ubic: boolean; subs: string[] | null; atiende: boolean }>(
-    `select b.id, b.name, b.category_id as cat, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, b.logo_url as foto, b.modules_on as mods, b.modules_off as off, b.category_attrs as attrs, b.filter_values as fv,
+    `select b.id, b.name, b.category_id as cat, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, b.logo_url as foto, b.modules_on as mods, b.modules_off as off, b.category_attrs as attrs, ${FILTROS_A_LA_VISTA("b")} as fv,
             coalesce(st.plan, 'free') as plan, (now() at time zone ci.timezone)::date::text as hoy, to_char(now() at time zone ci.timezone, 'YYYY-MM') as mes, b.service_radius_mi as zone,
             b.geo is not null as ubic, ${SUBS_A_LA_VISTA("b")} as subs,
             exists (select 1 from business_members m where m.business_id = b.id and ${PERSONA_RECIBE("m")}) as atiende

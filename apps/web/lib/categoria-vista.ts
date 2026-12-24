@@ -1,5 +1,5 @@
 import "server-only";
-import { SUBS_A_LA_VISTA, TIENE_SUB_A_LA_VISTA } from "./visible-publico";
+import { SUBS_A_LA_VISTA, TIENE_SUB_A_LA_VISTA, CON_FILTRO } from "./visible-publico";
 import { db } from "./db";
 import { CTE, DESDE, condicionClave, condiciones, type Cond, type Filtro, type Regla } from "./categoria";
 import type { Punto } from "./punto";
@@ -46,7 +46,7 @@ const sin = (c: Ctx, nombres: string[]) => [...new Set(nombres.flatMap((n) => c.
 /* Las que salen siempre aunque hoy no haya ninguna (no se ocultan por cero). */
 const GESTIONADAS = new Set(["open", "verified", "r45", "y10"]);
 
-const ZONA = `(b.filter_values @> array['domicilio']::text[] or b.service_radius_mi is not null)`;
+const ZONA = `(${CON_FILTRO("b", "@>", "array['domicilio']")} or b.service_radius_mi is not null)`;
 const CASA = `(b.works_from_home or b.operation = 'casa')`;
 
 /* ── Belleza (C-019): Qué buscas (11) · Tipo de lugar (5) ── */

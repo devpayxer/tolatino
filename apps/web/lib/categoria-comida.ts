@@ -1,5 +1,5 @@
 import "server-only";
-import { TIENE_SUB_A_LA_VISTA } from "./visible-publico";
+import { TIENE_SUB_A_LA_VISTA, CON_FILTRO } from "./visible-publico";
 import { db } from "./db";
 import { CTE, DESDE, LUGAR_SQL, LUGARES, OFERTA_VIVA, condiciones, filtroExtra, mosaicos, type Filtro, type Lugar, type Pagina, type PedidoGrupos, type Regla } from "./categoria";
 import type { Punto } from "./punto";
@@ -140,7 +140,7 @@ export async function contadoresComida(punto: Punto, cat: string, P: Pagina, e: 
     contar(punto, cat, P, e, "pais", porSubs(paises)),
     contar(punto, cat, P, e, "tipo", porSubs(platos)),
     contar(punto, cat, P, e, "lugar", lugarCols),
-    contar(punto, cat, P, e, "entrega", ENTREGA.map((k) => ({ sql: "b.filter_values @> array[$?]::text[]", param: k }))),
+    contar(punto, cat, P, e, "entrega", ENTREGA.map((k) => ({ sql: CON_FILTRO("b", "@>", "array[$?]"), param: k }))),
     contar(punto, cat, P, e, "ahora", [
       { sql: "negocio_abierto(b.id, t.t)" },
       { sql: `s.plan = 'pro' and exists (select 1 from business_posts p where ${OFERTA_VIVA("p", "b.id")})` },

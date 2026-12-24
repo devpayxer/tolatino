@@ -6,10 +6,13 @@
 --     especialidades-a-la-vista y el guardián especialidadesALaVista.
 --   · documento_a_la_vista(negocio): su documento de Buscar con esas especialidades. El guardado (businesses_search_doc) sigue igual y con su índice; una licencia que se verifica
 --     o que vence cuenta en la siguiente búsqueda, sin recalcular nada.
+--   · filtros_a_la_vista(negocio): sus etiquetas (filter_values) sin las que solo le da una especialidad que no está a la vista. Se decide al leer: una licencia vence sin que nadie
+--     escriba la fila. No repite la lista: filtros_derivados se calcula con todas y con las que están a la vista, y sale la diferencia; así, la que tiene por otra vía (su zona, su
+--     garantía) se queda. Las tres que derivan los motores (Autos, Iglesias y Bienes Raíces) van aquí con su otra vía. La llama FILTROS_A_LA_VISTA (lib/visible-publico.ts).
 --   · businesses.subcategory_since: desde cuándo tiene cada especialidad que se le puso DESPUÉS de crearse (la que no está aquí, desde que se creó el negocio). Es la fecha que se
 --     compara con la del control. La pone la base. Fusionar y separar no son del negocio: la especialidad nueva hereda la fecha de la que sustituye.
 --
--- compatible: una columna con valor de fábrica y tres funciones nuevas; no cambia ninguna que ya exista. La app anterior no las lee.
+-- compatible: una columna con valor de fábrica y cuatro funciones nuevas; no cambia ninguna que ya exista. La app anterior no las lee.
 -- Vuelta atrás: quitar el disparador businesses_subcategory_since. La columna y las funciones pueden quedarse.
 begin;
 set local lock_timeout = '5s';
@@ -59,6 +62,27 @@ begin
       || setweight(to_tsvector('simple', unaccent(coalesce((select string_agg((s.name->>'es') || ' ' || (s.name->>'en'), ' ') from subcategories s where s.id = any (v.subs) and s.status = 'on'), ''))), 'B')
       || setweight(to_tsvector('simple', unaccent(coalesce((select concat_ws(' ', c.name->>'es', c.name->>'en', c.short->>'es', c.short->>'en') from categories c where c.id = b.category_id), ''))), 'B')
       from businesses b cross join lateral (select subcategorias_a_la_vista(b.id) as subs) v where b.id = p_business);
+end $$;
+
+create or replace function filtros_a_la_vista(p_business text) returns text[] language plpgsql stable set search_path = public, pg_temp set plan_cache_mode = force_generic_plan as $$
+declare b businesses; todas text[]; vista text[]; ocultas text[]; quita text[];
+begin
+  select * into b from businesses where id = p_business;
+  vista := subcategorias_a_la_vista(p_business);
+  if b.subcategory_ids <@ vista then return b.filter_values; end if;
+  ocultas := array(select u from unnest(b.subcategory_ids) u where not (u = any (vista)));
+  todas := filtros_derivados(b);
+  b.subcategory_ids := vista;
+  quita := array(select x from unnest(todas) x except select x from unnest(filtros_derivados(b)) x);
+  -- Autos (lib/autos.ts): «sin crédito» también lo dice su herramienta o su tipo.
+  if ocultas && array['NEG-DEALER-05'] and not exists (select 1 from dealer_settings s where s.business_id = b.id and (s.no_credit or s.kind_override = 'bhph'))
+    and tipo_negocio(b.category_id, vista) is distinct from 'bhph' then quita := quita || 'sincredito'::text; end if;
+  -- Iglesias (lib/fe.ts): «repatriación» también sale de un servicio suyo que está a la venta.
+  if ocultas && array['NEG-FE-32'] and not exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and not i.is_extra and i.sell and i.status = 'live'
+      and i.name->>'es' ~* '^repatriaci' and articulo_permitido(b.id, i.template_id, i.subcategory_id, i.created_at)) then quita := quita || 'repatria'::text; end if;
+  -- Bienes Raíces (lib/inmuebles.ts): «primera casa» sale de cualquiera de las dos.
+  if ocultas && array['NEG-INMUEBLE-21', 'NEG-INMUEBLE-24'] and not (vista && array['NEG-INMUEBLE-21', 'NEG-INMUEBLE-24']) then quita := quita || 'primera'::text; end if;
+  return array(select x from unnest(b.filter_values) with ordinality u(x, n) where not (x = any (quita)) order by n);
 end $$;
 
 -- Columna y funciones nuevas: los privilegios mínimos de la app al día (guardián rolesMinimoPrivilegio).

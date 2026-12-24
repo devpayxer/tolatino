@@ -1,5 +1,5 @@
 import "server-only";
-import { SUBS_A_LA_VISTA, DOC_A_LA_VISTA } from "./visible-publico";
+import { SUBS_A_LA_VISTA, DOC_A_LA_VISTA, CON_FILTRO } from "./visible-publico";
 import { cacheConAviso } from "./cache-aviso";
 import { db } from "./db";
 import { CTE, COLUMNAS, DESDE, FOTOS, conFotos, POR_PAGINA, type ConFotosJ, type Resultado } from "./categoria";
@@ -115,7 +115,7 @@ const FILTRO: Record<string, string> = {
   dlv: `b.filter_values && array['delivery','envio']`,
   pk: `b.filter_values @> array['pickup']`,
   walk: `b.filter_values && array['walkin','walk']`,
-  casa: `(b.filter_values && array['domicilio'] or b.works_from_home)`,
+  casa: `(${CON_FILTRO("b", "&&", "array['domicilio']")} or b.works_from_home)`,
   h24: `b.filter_values && array['h24','24h']`,
   // «Habla español»: solo filtra en categorías donde algún negocio lo marca (en las demás, todos lo hablan).
   esp: `(b.filter_values && array['esp','medesp'] or not exists (select 1 from businesses x where x.category_id = b.category_id and x.filter_values && array['esp','medesp']))`,

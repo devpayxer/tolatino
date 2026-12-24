@@ -29,7 +29,7 @@ Solo cuenta la licencia que To’Latino encuentra en el registro oficial. Lo que
 | Cambias el número de una verificada | Vuelve a revisión, pierde su fecha y deja de contar hasta que se verifique. |
 | Vas a la casa de un cliente en **otro estado** | El permiso cuenta en tu estado y en el del cliente. Agrega la del otro estado en la misma pantalla; sin ella no te llegan visitas allá. |
 | Tenías citas confirmadas cuando venció | Siguen como estaban. Lo nuevo no se puede reservar. |
-| Una de tus **especialidades** pide un permiso entera | Su nombre sale en tu página, en Buscar, en el mapa y en los filtros cuando tienes el permiso verificado y vigente. Mientras, tu negocio sale por tus otras especialidades, y en tu panel las ves todas. Si la tenías desde antes de que se pidiera, sigue como estaba (hasta su plazo, si lo hay). |
+| Una de tus **especialidades** pide un permiso entera | Su nombre, y las etiquetas que solo salen de ella (como «Catering» o «A domicilio»), salen en tu página, en Buscar, en el mapa y en los filtros cuando tienes el permiso verificado y vigente. Mientras, tu negocio sale por tus otras especialidades, y en tu panel las ves todas. Si la tenías desde antes de que se pidiera, sigue como estaba (hasta su plazo, si lo hay). |
 
 **Avisos:** te avisamos 30, 7 y 1 día antes de que venza, y el día que vence. Con 60 días o menos ya puedes tocar **Ya la renové**: tus servicios no dejan de salir mientras la revisamos.
 
@@ -70,7 +70,7 @@ Only the license To’Latino finds in the official registry counts. What needs a
 | You change the number of a verified one | It goes back to review, loses its date and stops counting until it is verified. |
 | You go to a client’s home in **another state** | The permit counts in your state and in the client’s. Add the other state’s on the same screen; without it you don’t get visits there. |
 | You had confirmed appointments when it expired | They stay as they were. New ones can’t be booked. |
-| One of your **specialties** needs a permit as a whole | Its name shows on your page, in Search, on the map and in filters once your permit is verified and current. Meanwhile, your business shows under your other specialties, and you see all of them in your panel. If you had it before the permit was required, it stays as it was (until its deadline, if there is one). |
+| One of your **specialties** needs a permit as a whole | Its name, and the labels that come only from it (like “Catering” or “At your home”), show on your page, in Search, on the map and in filters once your permit is verified and current. Meanwhile, your business shows under your other specialties, and you see all of them in your panel. If you had it before the permit was required, it stays as it was (until its deadline, if there is one). |
 
 **Notices:** we let you know 30, 7 and 1 day before it expires, and the day it expires. With 60 days or less you can already tap **I renewed it**: your services keep showing while we check it.
 

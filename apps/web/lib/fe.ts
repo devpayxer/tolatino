@@ -1,5 +1,5 @@
 import "server-only";
-import { SUBS_A_LA_VISTA } from "./visible-publico";
+import { SUBS_A_LA_VISTA, CONTROL_OK } from "./visible-publico";
 import type { Pool, PoolClient } from "pg";
 import { TIPO_SQL } from "./tipo-negocio";
 import { db } from "./db";
@@ -34,8 +34,8 @@ export async function herramientaFe(negocio: string, c: Q = db()): Promise<HerrF
   if (!b) return null;
   // Una tras otra: herramientaFe también corre dentro de la transacción del panel (guardián transaccionEnFila).
   const H = await c.query<HorarioFe>(`select id::text, dow, start_min as min, end_min as fin, label, lang, kind from worship_times where business_id = $1 and removed_at is null order by dow, start_min, worship_times.id`, [negocio]);
-  const I = await c.query<{ id: string; name: Bi; k: string | null; cents: number; fe: string | null; vende: boolean }>(
-    `select id::text, name, svc_kind as k, price_cents as cents, svc_attrs->>'fe' as fe, sell and status = 'live' as vende from items
+  const I = await c.query<{ id: string; name: Bi; k: string | null; cents: number; fe: string | null; vende: boolean; ok: boolean }>(
+    `select id::text, name, svc_kind as k, price_cents as cents, svc_attrs->>'fe' as fe, sell and status = 'live' as vende, ${CONTROL_OK("items")} as ok from items
       where business_id = $1 and module = 'svc' and removed_at is null and not is_extra order by sort, items.id`, [negocio]);
   const fv = b.fv ?? [], kind = kindFeDe(b.tipo, b.ov), help = (b.help ?? AYUDA.map((a) => a[0]).filter((a) => fv.includes(a))) as HelpFe[];
   const E = conHorarios(kind) ? (await c.query<FechaFe>(
@@ -62,6 +62,7 @@ export async function herramientaFe(negocio: string, c: Q = db()): Promise<HerrF
     agotado: b.agot === b.hoy, catequesis: b.cat ?? true, hayCurso: I.rows.some((x) => x.k === "curso" && x.vende),
     h24: b.h24 ?? fv.includes("24h"), plan: (b.plan_n ?? 0) > 0, rep: b.rep ?? ((REP as readonly string[]).includes(b.rep0 ?? "") ? (b.rep0 as RepFe) : "5–7"),
     repatria: b.subs.includes("Repatriación de restos") || I.rows.some((x) => x.vende && /^repatriaci/i.test(x.name.es)),
+    repatriaVista: b.vista.includes("Repatriación de restos") || I.rows.some((x) => x.vende && x.ok && /^repatriaci/i.test(x.name.es)),
     totales: I.rows.filter((x) => x.fe === "tot").map((x) => ({ id: x.id, name: x.name, cents: x.cents })), hoy: b.hoy,
   };
 }
@@ -314,7 +315,7 @@ export async function recalcularFiltrosFe(c: Q, negocio: string) {
     DER = DER_FUN;
     if (h.h24) F.add("24h");
     if (h.repatria) F.add("repatria");
-    if (h.repatria) tj.eta = { es: `Repatriación a RD en ${h.rep} días`, en: `Repatriation to the DR in ${h.rep} days` };
+    if (h.repatriaVista) tj.eta = { es: `Repatriación a RD en ${h.rep} días`, en: `Repatriation to the DR in ${h.rep} days` };
     else if (h.h24) tj.eta = { es: "Atiende las 24 horas", en: "Open 24 hours" };
     tj.fee = { es: "Precio completo por escrito antes de firmar", en: "Full written price before signing" };
     extra.rep = h.rep;

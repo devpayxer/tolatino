@@ -5,6 +5,7 @@
 //   3. lo de antes del control sigue mientras dure su plazo; la especialidad que se agrega después, desde ese día; fusionar no cambia la fecha;
 //   4. un negocio con TODAS en control sale sin especialidad, con su línea bien escrita;
 //   5. la regla dice lo mismo que articulo_permitido, negocio a negocio; una lista de 2,000 no se nota; otra categoría (Comida).
+//   6. sus etiquetas (filter_values): sale la que tiene por otra vía, no la que solo le da una especialidad que no está a la vista: tarjeta, ficha, relacionados, filtro y conteos.
 // Guardián: especialidadesALaVista.
 // Uso: PRUEBAS_DB_CONT=… node pruebas/e2e/especialidades-a-la-vista.cjs (solo la base; no hace falta el servidor)
 const ENT = require('../lib/entorno.cjs');
@@ -110,6 +111,45 @@ const NEG = 'laser-piel-hazleton', LASER = 'NEG-BELL-22', TATU = 'NEG-BELL-35', 
     await q(`delete from subcategory_controls where subcategory_id = $1`, [FO]); await q(`update categories set catalog_on = true where id = 'NEG-FOOD'`); await q(`insert into subcategory_controls (subcategory_id, control, license_need) values ($1, 'permiso', 'permiso_arte_corporal')`, [FO]);
     await pon([FO], comida); await q(`update businesses set operation = 'local' where id = $1`, [comida]).catch(() => {}); await despues(comida);
     const lug = async () => (await v1(`select ${CAT.LUGAR_SQL('b')} as l from businesses b where b.id = $1`, [comida])).l; ok((await vista(comida)).length === 0 && (await lug()) !== 'truck' && (await lug()) !== 'restaurante', 'Comida: igual; el tipo de lugar que salía de ella no se dice, ni otro en su lugar', await lug());
+    console.log('6 · Sus etiquetas');
+    const guardadas = async (id) => (await v1(`select filter_values as f from businesses where id = $1`, [id])).f, filtros = async (id) => (await v1(`select ${T.FILTROS_A_LA_VISTA('b')} as f from businesses b where b.id = $1`, [id])).f;
+    const conF = async (id, k) => (await v1(`select ${T.CON_FILTRO('b', '@>', 'array[$2]')} as v from businesses b where b.id = $1`, [id, k])).v;
+    const busca = async (id, cat, fs) => { for (let p = 0; p < 20; p++) { const r = await CAT.resultados({ punto: P, cat, sub: null, filtros: fs, orden: 'near', pagina: p, porPagina: 12 }); const x = r.items.find((y) => y.id === id); if (x) return x; if (p + 1 >= r.paginas) return null; } return null; };
+    // Belleza: «a domicilio» por la especialidad o por su zona.
+    const BA = 'barberia-el-primo', cuantos = async (cat, k) => ({ lista: (await CAT.resultados({ punto: P, cat, sub: null, filtros: [k], orden: 'near', pagina: 0, porPagina: 12 })).total, col: (await CV.contar(P, cat, null, [], [CV.etiqueta(k)])).n[0], cifra: (await CAT.cifras(P, cat, k)).con });
+    await q(`update businesses set service_radius_mi = null where id = $1`, [BA]); await pon(['NEG-BELL-40', 'NEG-BELL-24'], BA); await despues(BA);
+    ok((await guardadas(BA)).includes('domicilio') && !(await filtros(BA)).includes('domicilio') && !(await conF(BA, 'domicilio')), 'Belleza: «a domicilio» no sale si solo la da esa especialidad; en la columna (el panel) sigue');
+    ok((await guardadas(BA)).filter((k) => k !== 'domicilio').join() === (await filtros(BA)).join(), 'las demás salen iguales y en su orden');
+    const b1 = await busca(BA, 'NEG-BELL', []), n1 = await cuantos('NEG-BELL', 'domicilio'); ok(b1 && !b1.tags.includes('domicilio') && !(await busca(BA, 'NEG-BELL', ['domicilio'])), 'ni en su tarjeta ni con el filtro');
+    const aDom = async () => { const E = await B3.entender('barberia el primo'); return (await B3.negocios({ ...E, intenciones: [{ k: 'casa' }] }, { punto: P, cat: 'NEG-BELL', limite: 50 })).items.some((x) => x.id === BA); };
+    ok(!(await aDom()), 'ni en Buscar con «a domicilio»');
+    await q(`update businesses set service_radius_mi = 10 where id = $1`, [BA]); const n2 = await cuantos('NEG-BELL', 'domicilio');
+    ok((await filtros(BA)).includes('domicilio') && (await aDom()) && !!(await busca(BA, 'NEG-BELL', ['domicilio'])), 'con su propia zona a domicilio, sí');
+    ok(n2.lista === n1.lista + 1 && n2.col === n1.col + 1 && n2.cifra === n1.cifra + 1 && n1.lista === n1.col, 'y la lista y sus conteos cambian a la vez', { n1, n2 });
+    await deshecho(async () => { await antes(BA); await q(`update businesses set subcategory_since = '{}', service_radius_mi = null where id = $1`, [BA]); await C.query(`alter table businesses disable trigger businesses_subcategory_since`); await q(`update businesses set subcategory_since = '{}' where id = $1`, [BA]); await C.query(`alter table businesses enable trigger businesses_subcategory_since`); await q(`update subcategory_controls set control_at = now(), control_grace_until = null where subcategory_id = 'NEG-BELL-40'`); ok((await filtros(BA)).includes('domicilio'), 'la de antes del control sigue, como su especialidad'); });
+    // Comida: «catering», y su licencia.
+    const FB = 'antojitos-la-guera'; await q(`delete from licenses where business_id = $1`, [FB]); await pon(['NEG-FOOD-05', 'NEG-FOOD-09'], FB); await despues(FB);
+    ok((await guardadas(FB)).includes('catering') && !(await filtros(FB)).includes('catering') && !(await busca(FB, 'NEG-FOOD', ['catering'])), 'Comida: «catering» no sale sin su licencia');
+    const OT = (await v1(`select id from businesses where category_id = 'NEG-FOOD' and status = 'active' and id <> $1 order by id limit 1`, [FB])).id; await q(`delete from business_links where a_id = any($1) and b_id = any($1)`, [[FB, OT]]);
+    await q(`insert into business_links (a_id, b_id, kind, status) values ($1, $2, (select kind from business_links limit 1), 'ok')`, [OT, FB]);
+    const chips = async () => /"chips":\[[^\]]*Catering/.test(JSON.stringify(await L('ficha').ficha(OT, 'es', P))); ok(JSON.stringify(await L('ficha').ficha(OT, 'es', P)).includes(`"${FB}"`) && !(await chips()), 'ni en la ficha de un negocio relacionado');
+    await q(`delete from license_rules where license_class = 'alimentos'`); await q(`insert into license_rules (license_class, scope, kind) values ('alimentos', 'PA', $1)`, [KIND]);
+    const lf = (await v1(`insert into licenses (business_id, kind, title, number, status, checked_at, city_id) select id, $2, '{"es":"Prueba","en":"Test"}', 'P-2', 'valid', now(), city_id from businesses where id = $1 returning id::text`, [FB, KIND])).id;
+    ok((await filtros(FB)).includes('catering') && (await chips()) && !!(await busca(FB, 'NEG-FOOD', ['catering'])), 'con su licencia vigente, sí, sin tocar la fila');
+    await q(`update licenses set checked_at = now() + interval '10 seconds', expires_on = fecha_en_ciudad(city_id, now()) - 1 where id = $1`, [lf]); ok(!(await filtros(FB)).includes('catering'), 'y vencida, tampoco, sin tocar la fila');
+    // Los motores: Autos, Iglesias y Bienes Raíces.
+    ok(Number((await v1(`select count(*)::int as n from subcategories where (id, name->>'es') in (('NEG-DEALER-05', 'Sin crédito'), ('NEG-FE-32', 'Repatriación de restos'), ('NEG-INMUEBLE-21', 'Programas para primer comprador'), ('NEG-INMUEBLE-24', 'Ayuda con el enganche'))`)).n) === 4, 'las especialidades de los motores son las que lee filtros_a_la_vista');
+    const control = async (id) => { await q(`update categories set catalog_on = true where id = (select category_id from subcategories where id = $1)`, [id]); await q(`delete from subcategory_controls where subcategory_id = $1`, [id]); await q(`insert into subcategory_controls (subcategory_id, control, reason) values ($1, 'abogado', '{"es":"Lo revisa un abogado","en":"A lawyer reviews it"}')`, [id]); };
+    for (const x of ['NEG-DEALER-05', 'NEG-FE-32', 'NEG-INMUEBLE-21']) await control(x);
+    const DE = 'primer-carro-financiamiento', FU = 'funeraria-la-paz', RE = 'realty-bilingue-hzl';
+    await pon(['NEG-DEALER-05', 'NEG-DEALER-07'], DE); await despues(DE); await q(`update dealer_settings set no_credit = false, kind_override = null where business_id = $1`, [DE]);
+    ok((await guardadas(DE)).includes('sincredito') && !(await filtros(DE)).includes('sincredito') && !(await L('autos-publico').autosPublica(DE)).noCredit, 'Autos: «sin crédito» no sale en sus etiquetas ni en su ficha');
+    await q(`update dealer_settings set no_credit = true where business_id = $1`, [DE]); ok((await filtros(DE)).includes('sincredito') && (await L('autos-publico').autosPublica(DE)).noCredit, 'si lo dice su herramienta, sí');
+    await despues(FU); await q(`update items set status = 'hidden' where business_id = $1 and name->>'es' ~* '^repatriaci'`, [FU]);
+    const hf = await L('fe').herramientaFe(FU); ok(!(await filtros(FU)).includes('repatria') && hf.repatria && !hf.repatriaVista && !(await L('fe-publico').fePublica(FU)).repatria, 'Iglesias: la repatriación no sale en sus etiquetas ni en su ficha; en su panel sí');
+    await L('fe').recalcularFiltrosFe({ query: (a, b) => C.query(a, b) }, FU); ok(!/repatria/i.test((await v1(`select category_attrs->'tarjeta' as t from businesses where id = $1`, [FU])).t?.eta?.es ?? ''), 'ni en la línea de su tarjeta');
+    await despues(RE); ok((await guardadas(RE)).includes('primera') && !(await filtros(RE)).includes('primera'), 'Bienes Raíces: «primera casa», igual');
+    const t6 = Date.now(), n6 = (await v1(`select count(*)::int as n from businesses b where b.city_id = $1 and b.category_id = 'NEG-BELL' and cardinality(${T.FILTROS_A_LA_VISTA('b')}) >= 0`, [P.ciudad])).n, ms6 = Date.now() - t6; ok(n6 >= 2000 && ms6 < 4000, `las etiquetas de ${n6} negocios, casi todos con control, en ${ms6} ms`);
     console.log('\n✓ especialidades-a-la-vista');
   } finally { await C.query('rollback').catch(() => {}); await C.end(); }
 })().catch((e) => { console.error(e); process.exit(1); });

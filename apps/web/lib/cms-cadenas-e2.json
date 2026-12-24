@@ -14702,6 +14702,7 @@
   {"id":"APP-PUBLICA-VISTA.e2-664e63b44763","es":"Cerrado","en":"Closed","max_len":40,"locked":false,"n":11,"donde":["app/(app)/cuenta/guardados/Guardados.tsx","app/(app)/pre/[num]/SolicitudAuto.tsx","app/(app)/publica/PasosDE.tsx","app/(app)/publica/logica.ts","app/(app)/publica/vista.ts","app/admin/Catalogo.tsx","app/admin/CatalogoAlcohol.tsx","app/admin/N360.tsx","app/admin/Negocios.tsx","app/panel/Panel.tsx"]},
   {"id":"APP-PUBLICA-VISTA.e2-6c73f16d34d5","es":"Quiénes somos","en":"About us","max_len":40,"locked":false,"n":2,"donde":["app/(app)/publica/vista.ts","app/admin/N360.tsx"]},
   {"id":"APP-PUBLICA-VISTA.e2-752fafa5ac8c","es":"Va a domicilio · hasta ","en":"Comes to you · up to ","max_len":40,"locked":false,"n":1,"donde":["app/(app)/publica/vista.ts"]},
+  {"id":"APP-PUBLICA-VISTA.e2-7706c6ad8d0e","es":"EN TO'LATINO","en":"ON TO'LATINO","max_len":40,"locked":false,"n":1,"donde":["app/(app)/publica/vista.ts"]},
   {"id":"APP-PUBLICA-VISTA.e2-77d8c3aaf39b","es":"SU EQUIPO","en":"THE TEAM","max_len":40,"locked":false,"n":1,"donde":["app/(app)/publica/vista.ts"]},
   {"id":"APP-PUBLICA-VISTA.e2-89c162d5f7aa","es":"Nuevo · en To'Latino","en":"New · on To'Latino","max_len":40,"locked":false,"n":1,"donde":["app/(app)/publica/vista.ts"]},
   {"id":"APP-PUBLICA-VISTA.e2-924c0913a425","es":"Pides hora en la app y te confirman.","en":"Request a time in the app and they confirm.","max_len":70,"locked":false,"n":1,"donde":["app/(app)/publica/vista.ts"]},
