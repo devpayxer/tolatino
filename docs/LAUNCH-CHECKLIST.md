@@ -2508,6 +2508,8 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9k** · INESTABLE, causa desconocida · a2-ui-panel en iPhone SE con WebKit (24 dic). Dueño: Arreglos, con el CI (aquí no hay WebKit). En 51476341837 falló «y vuelve a sonar»
       (con arreglo ya hecho); en 51569437108, dos veces, «Sin conexión en vivo… cada 15 segundos y no suena». En Chromium a ese ancho y en iPad pasa. Si vuelve a fallar, la prueba dice qué
       enseñaba la franja, cuántas veces se reconectó y qué le contestaron.
+- [ ] **→ 9k** · Lo que se escribe antes de que la pantalla termine de conectar se pinta y se pierde (24 dic): en «Pedir a hasta 3» de Autos, con el JavaScript demorado 2,5 s, la nota escrita queda en
+      «0 / 500» y el botón sigue apagado. auto-fam-flota salió roja por eso (la prueba ya espera). Falta mirar la app: con señal lenta le pasa a una persona, y puede pasar en cualquier formulario.
 - [ ] **→ 9k** · Pruebas inestables vistas el 24 dic (corrida 51569437108), ya arregladas; se cierra con tres corridas seguidas en verde:
       `beta8f` («la respuesta no espera a simbolizar» comparaba dos relojes, 1 ms; y agitaba antes de que la app escuchara, de ahí el TimeoutError) y
       `barr9t9b` (los errores que otra prueba dejó sin avisar llenaban el lote de diez).
