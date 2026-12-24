@@ -11,6 +11,7 @@
 // Precondiciones propias: una cuenta nueva con su tarjeta, Sabor Dominicano con su cuenta de cobro simulada, tarjeta y pago en el local (se deja como
 // estaba), «Flan de leche» con el precio de cada caso (se deja como estaba). Nada depende de otra prueba. Guardián cargoServicioDelServidor.
 const ENT = require('../lib/entorno.cjs');
+require('../lib/negocio-nuevo.cjs').sinTopeDePedidos('5705550122'); // lo que Marisol pidió en otras pruebas no cuenta en su tope de hoy (24 dic)
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
 const { cargar } = require('../lib/ts-servidor.cjs');

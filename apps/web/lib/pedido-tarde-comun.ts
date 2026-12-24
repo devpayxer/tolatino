@@ -29,10 +29,14 @@ export const MISMA_HORA_MANANA = 1440;
 const cfgSql = (k: ClaveConfig) => `cfg_int('${k}')`; // como config › cfgSql, que es solo del servidor
 const ES_ENCARGO = `exists (select 1 from operation_encargos te where te.operation_id = o.id)`;
 const min = (enc: ClaveConfig, normal: ClaveConfig) => `make_interval(mins => case when ${ES_ENCARGO} then ${cfgSql(enc)} else ${cfgSql(normal)} end)`;
-/* A qué hora se prometió: el encargo, la suya (con entrega, el final de su franja); lo demás, cuando debía estar listo (con entrega, cuando debía salir). */
-export const PROMETIDA_SQL = `coalesce((select o.scheduled_at + case when te.modo = 'delivery' then interval '${FRANJA_MIN} minutes' else interval '0' end from operation_encargos te where te.operation_id = o.id), o.ready_at)`;
-/* La que cuenta para el equipo y para cerrarlo solo: la prometida o la que propuso el negocio, la más tarde. */
-export const EFECTIVA_SQL = `greatest(${PROMETIDA_SQL}, (select td.new_at from operation_delays td where td.operation_id = o.id))`;
+const ENC_PROMETIDA = `(select o.scheduled_at + case when te.modo = 'delivery' then interval '${FRANJA_MIN} minutes' else interval '0' end from operation_encargos te where te.operation_id = o.id)`;
+/* A qué hora se prometió la PRIMERA vez: el encargo, la suya (con entrega, el final de su franja); lo demás, la que guardó la base al nacer el pedido (promised_at, 0704: estar listo o, con
+   entrega, llegar). Los minutos que el negocio pide de más no la mueven. Mayoreo y los de antes no la guardan: cuando debía estar listo (ready_at). */
+export const PROMETIDA_SQL = `coalesce(${ENC_PROMETIDA}, o.promised_at, o.ready_at)`;
+/* La última que se le dijo con «Más minutos» (C-4a): la primera más lo pedido, una vez. Sin promised_at, ready_at ya los lleva. Hasta aquí se piden minutos; desde aquí se propone otra hora. */
+export const VIGENTE_SQL = `coalesce(${ENC_PROMETIDA}, o.promised_at + make_interval(mins => o.extra_min), o.ready_at)`;
+/* La que cuenta para el equipo y para cerrarlo solo: la vigente o la que propuso el negocio, la más tarde. */
+export const EFECTIVA_SQL = `greatest(${VIGENTE_SQL}, (select td.new_at from operation_delays td where td.operation_id = o.id))`;
 /* Lo que lleva este reloj: el pedido (también con fecha) y el de mayoreo (s89-mayoreo.md). El mercado de cada semana, no: lo pesa y lo lleva con sus propios pasos. */
 export const DEL_RELOJ_SQL = `(o.kind = 'order' or o.kind = 'market_order' and o.mayoreo)`;
 /* Su número en palabras (#1051, M-1051) y sus páginas. */
@@ -69,15 +73,15 @@ export const SE_CANCELA_SOLO_SQL = `(${SIN_LISTO_SQL} and not ${ESPERA_DOORDASH_
 /* Por qué se cierra: lo que faltó. Con el viaje de DoorDash ya cancelado por esto mismo (un reintento), sigue siendo por DoorDash. */
 export const MOTIVO_TARDE_SQL = `(case when ${ESPERA_DOORDASH_SQL} or exists (select 1 from drive_closures tk where tk.operation_id = o.id and tk.order_cancelled and tk.closing = 'tolatino_cancel') then 'dd_tarde'
   when o.stage = 'ready' then 'sin_salir' else 'sin_listo' end)`;
-/* El negocio propone otra hora: desde la prometida (un encargo, desde tres horas antes), hasta dos veces, y otra solo cuando la anterior ya pasó.
+/* El negocio propone otra hora: desde la prometida con sus minutos de más (antes, «Más minutos»: un botón a la vez; un encargo, desde tres horas antes), hasta dos veces, y otra solo cuando la anterior ya pasó.
    Con DoorDash ya pedido no: su Dasher ya tiene su hora (como DoorDash y Uber Eats, que solo dejan mover la hora antes de que alguien vaya por él). */
-export const PROPONE_SQL = `(${SIN_LISTO_SQL} and not ${DRIVE_VIVO} and now() >= ${PROMETIDA_SQL} - case when ${ES_ENCARGO} then interval '3 hours' else interval '0' end
+export const PROPONE_SQL = `(${SIN_LISTO_SQL} and not ${DRIVE_VIVO} and now() >= ${VIGENTE_SQL} - case when ${ES_ENCARGO} then interval '3 hours' else interval '0' end
   and not exists (select 1 from operation_delays td where td.operation_id = o.id and (td.times >= ${OTRA_HORA_VECES} or td.new_at > now())))`;
 
 /* ── Listo y nadie lo recoge ── */
 export const SIN_RECOGER_SQL = `(${DEL_RELOJ_SQL} and o.status = 'confirmed' and o.stage = 'ready' and coalesce(o.mode, 'pickup') <> 'delivery')`;
 /* Desde cuándo espera: desde que está listo o desde su hora, lo que sea después. */
-export const ESPERA_DESDE_SQL = `greatest(coalesce((select max(tv.at) from operation_events tv where tv.operation_id = o.id and tv.kind = 'ready'), o.updated_at), ${PROMETIDA_SQL})`;
+export const ESPERA_DESDE_SQL = `greatest(coalesce((select max(tv.at) from operation_events tv where tv.operation_id = o.id and tv.kind = 'ready'), o.updated_at), ${VIGENTE_SQL})`;
 export const NADIE_DESDE_SQL = `(${ESPERA_DESDE_SQL} + make_interval(mins => ${cfgSql("sinrecoger_aviso_min")}))`;
 export const RECORDADO_SQL = `(select tn.at from notif_once tn where tn.key = 'ord_sin_recoger:' || o.id)`;
 /* Hasta cuándo se guarda: el cierre del local; un encargo, el del siguiente día que abre. Con alcohol, nunca pasa la noche. Sin horario puesto, el plazo de Configuración. Se anota
@@ -101,7 +105,7 @@ export const RECUERDA_SQL = `(case when ${RECORDADO_SQL} is null then 'primero' 
 /* El repartidor que lo tiene asignado y no llega por él: desde que debía salir (o desde que se marcó listo, si fue después) o desde que se le asignó. */
 const ASIGNADO_AT = `(select max(ta.at) from operation_events ta where ta.operation_id = o.id and ta.kind = 'driver_assigned')`;
 export const REP_NO_LLEGA_SQL = `(${SIN_LISTO_SQL} and o.mode = 'delivery' and o.driver_id is not null and not ${DRIVE_VIVO}
-  and now() >= greatest(${ASIGNADO_AT}, (select max(tv.at) from operation_events tv where tv.operation_id = o.id and tv.kind = 'ready'), ${PROMETIDA_SQL}) + make_interval(mins => ${cfgSql("repartidor_llega_min")}))`;
+  and now() >= greatest(${ASIGNADO_AT}, (select max(tv.at) from operation_events tv where tv.operation_id = o.id and tv.kind = 'ready'), coalesce(${ENC_PROMETIDA}, o.ready_at)) + make_interval(mins => ${cfgSql("repartidor_llega_min")}))`;
 /* Lo que su propia página y la del panel dicen de uno que se cerró por esto. */
 export type CierreTarde = { m: MotivoTarde | "no_recogido"; por: "user" | "system" | "business" | "admin"; dinero: Bi };
 /* «No estaba listo» en la ayuda: dice «Listo» y no lo está, va tarde y ya se puede cancelar, o se cerró diciendo que nadie lo recogió (7 días). */

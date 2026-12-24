@@ -6,7 +6,7 @@ import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { usd } from "./dinero-comun";
 import { DISPUTA_VIVA } from "./mercado";
 import { DEL_RELOJ_SQL, paginaDe, panelDe, verNumero, AVISO_CLIENTE_SQL, CLIENTE_CANCELA_SQL, EFECTIVA_SQL, esMotivoTarde, ESPERA_DESDE_SQL, ESPERA_DOORDASH_SQL, MISMA_HORA_MANANA, MOTIVO_TARDE_L, NADIE_DESDE_SQL, GUARDA_MAS_SQL, GUARDA_NUEVA_SQL, GUARDA_VECES, HASTA_SQL, RECUERDA_SQL, REP_NO_LLEGA_SQL, AYUDA_VIVA_SQL, NO_RECOGIDO_SQL, OTRA_HORA_MIN, OTRA_HORA_VECES,
-  PLAZO_CANCELA_SQL, PLAZO_SOLO_SQL, PLAZO_TARDE_EQUIPO_SQL, PROMETIDA_SQL, PROPONE_SQL, SE_CANCELA_SOLO_SQL, SE_CIERRA_SQL, SIN_LISTO_SQL, SIN_RECOGER_SQL, aLas, cuando, type CierreTarde, type SinRecoger, type TardeCliente, type TardePanel } from "./pedido-tarde-comun";
+  PLAZO_CANCELA_SQL, PLAZO_SOLO_SQL, PLAZO_TARDE_EQUIPO_SQL, PROMETIDA_SQL, VIGENTE_SQL, PROPONE_SQL, SE_CANCELA_SOLO_SQL, SE_CIERRA_SQL, SIN_LISTO_SQL, SIN_RECOGER_SQL, aLas, cuando, type CierreTarde, type SinRecoger, type TardeCliente, type TardePanel } from "./pedido-tarde-comun";
 
 /* S-89 (docs/diseno/plan/s89-pedido-que-no-queda-listo.md) · El pedido del día o el encargo aceptado que llega a su hora sin estar listo (o sin salir), y el listo que
    nadie recoge. Antes se quedaban para siempre: el cliente, pagado y sin salida. Comparado con DoorDash (el negocio ajusta el tiempo; lo que tarda demasiado se
@@ -60,7 +60,7 @@ export async function sinRecogerDelPanel(negocio: string, numero: string): Promi
   const x = (await db().query<{ hoy: string; hasta: string | null; mas: string | null; puede: boolean; alcohol: boolean; may: boolean }>(
     `select to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as hoy, ${pared(HASTA_SQL)} as hasta, coalesce(now() >= ${SE_CIERRA_SQL}, false) as puede, o.alcohol, o.mayoreo as may,
             case when not o.alcohol and (select d.hold_until is not null and d.hold_times < ${GUARDA_VECES} from operation_delays d where d.operation_id = o.id) then ${pared(GUARDA_MAS_SQL)} end as mas
-       from operations o join cities c on c.id = o.city_id where o.number = $1 and o.business_id = $2 and ${SIN_RECOGER_SQL} and now() >= ${PROMETIDA_SQL}`, [numero, negocio])).rows[0];
+       from operations o join cities c on c.id = o.city_id where o.number = $1 and o.business_id = $2 and ${SIN_RECOGER_SQL} and now() >= ${VIGENTE_SQL}`, [numero, negocio])).rows[0];
   return x ? { hasta: oNada(x.hasta, x.hoy), mas: oNada(x.mas, x.hoy), puede: x.puede, alcohol: x.alcohol, devuelve: x.may } : null;
 }
 
@@ -229,12 +229,6 @@ async function avisarNoRecogido(op: string): Promise<void> {
   await (await import("./avisos")).avisar(o.uid, "ord_no_recogido", { num: verNumero(o.num), negocio: o.biz, dinero: { es: ` ${d.es} Si no estaba listo, ábrelo y pide ayuda: tienes 7 días.`, en: ` ${d.en} If it was not ready, open it and ask for help: you have 7 days.` } }, { href: paginaDe(o.num), ref: ["order", o.num], unaVez: `ord_no_recogido:${op}` }).catch(() => undefined);
 }
 
-/* Un pedido que se paga en el local y nadie contestó: el de tarjeta ya se entera al soltarse la suya. */
-export async function avisarSinRespuesta(op: string): Promise<void> {
-  const o = (await db().query<{ uid: string; num: string; biz: string }>(`select o.user_id::text as uid, o.number as num, b.name as biz from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint and o.status = 'expired' and o.pay_mode is distinct from 'app'`, [op])).rows[0];
-  if (o) await (await import("./avisos")).avisar(o.uid, "ord_sin_respuesta", { num: o.num, negocio: o.biz }, { href: `/pedido/${o.num}`, ref: ["order", o.num], unaVez: `ord_sin_respuesta:${op}` }).catch(() => undefined);
-}
-
 /* ── El barrido (lib/barrido.ts, cada minuto; operations_pedidos_aceptados_idx, 0865) ── */
 const TANDA = 100;
 const REINTENTO_MIN = 15;
@@ -276,7 +270,7 @@ export async function barrerPedidosTarde(): Promise<void> {
               now() >= ${EFECTIVA_SQL} + ${PLAZO_TARDE_EQUIPO_SQL} and not ${abierta(`'listo:' || o.id`)} as "avisaEquipo",
               ${SE_CANCELA_SOLO_SQL} and (d.tried_at is null or d.tried_at < now() - interval '${REINTENTO_MIN} minutes') as cancela
          from operations o join cities c on c.id = o.city_id join businesses b on b.id = o.business_id left join operation_delays d on d.operation_id = o.id
-        where o.kind in ('order', 'market_order') and ${DEL_RELOJ_SQL} and o.status = 'confirmed' and ${SIN_LISTO_SQL} and now() >= ${EFECTIVA_SQL} and ${EFECTIVA_SQL} > now() - interval '30 days' and not (o.id = any($1::bigint[]))) x
+        where o.kind in ('order', 'market_order') and ${DEL_RELOJ_SQL} and o.status = 'confirmed' and ${SIN_LISTO_SQL} and now() >= ${PROMETIDA_SQL} and ${EFECTIVA_SQL} > now() - interval '30 days' and not (o.id = any($1::bigint[]))) x
       where x."avisaNegocio" or x."avisaCliente" or x."avisaEquipo" or x.cancela order by x.orden, x.id limit ${TANDA}`, [vistos])).rows, (x) => x.id, async (x) => {
     const ref: [string, string] = ["order", x.num], panel = panelDe(x.biz, x.num);
     // Primero lo que cierra: si se cancela, los demás avisos ya no aplican.

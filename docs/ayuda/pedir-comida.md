@@ -51,7 +51,9 @@ _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu
 | Mismo pedido enviado dos veces (doble toque, se cayó la red) | Queda uno solo. |
 | Tres pedidos esperando respuesta | No deja enviar otro hasta que contesten. |
 | Negocio Free | Una sola página: se ven 5 platos y se piden desde el Resumen, hasta 10 pedidos en línea al mes (lo fija To'Latino). Al llegar, la página muestra la lista y Llamar. |
-| El negocio no contesta en 10 minutos | El pedido queda **SIN RESPUESTA** y no se cobra nada. |
+| El negocio no contesta a tiempo | Tiene 10 minutos con el local abierto (uno programado puede tener más). El pedido queda **SIN RESPUESTA**, no se cobra nada y te llega un aviso, también si pagabas en efectivo. |
+| Pides con el local cerrado | Antes de enviar y en tu pedido ves cuándo abre y hasta qué hora contesta: «abre a las 10:00 AM; tiene hasta las 10:10 AM para contestar». |
+| «Puedes tener hasta 4 pedidos esperando respuesta» al enviar | Hay un tope de pedidos sin contestar, por venir y en 24 horas, con cada negocio y en total. Lo que ya tienes sigue igual y no se retiene nada. Si esperan respuesta, espera o cancela uno. Si ya los aceptaron, podrás pedir otro cuando los recibas (cuentan hasta su hora) o llama al negocio. |
 | El negocio rechaza | Tu pedido y el aviso dicen lo que pasó con tu tarjeta: no se cobró nada y se soltó la retención; si tu tarjeta no la soltó todavía, lo dicen y la seguimos soltando sola. |
 | Ya lo aceptaron o está listo | Ya no se cancela desde la app: la pantalla de cancelar lo dice y ofrece volver al pedido. |
 | To'Latino pausó el Menú o los Pedidos en línea | Sin pestaña Menú, o se ve el menú sin poder pedir. |
@@ -147,7 +149,9 @@ no la pantalla: si algo cambió mientras pagabas, te lo dice y el pedido no sale
 | Same order sent twice (double tap, the network dropped) | Only one remains. |
 | Three orders waiting for a reply | It does not let you send another until they reply. |
 | Free business | A single page: 5 dishes show and are ordered from the Summary, up to 10 online orders a month (set by To'Latino). When it is reached, the page shows the list and Call. |
-| The business does not reply in 10 minutes | The order is left **UNANSWERED** and nothing is charged. |
+| The business does not reply in time | It has 10 minutes with the store open (a scheduled order can have longer). The order is left **UNANSWERED**, nothing is charged and you get a notice, also if you were paying cash. |
+| You order while the store is closed | Before sending and in your order you see when it opens and until when it answers: “opens at 10:00 AM; it has until 10:10 AM to answer”. |
+| “You can have up to 4 orders waiting for a reply” when sending | There is a limit on orders unanswered, coming up and sent in 24 hours, with each business and in total. What you already have stays the same and nothing is held. If they are waiting for a reply, wait or cancel one. If they were already accepted, you can order again when you receive them (they count until their time) or call the business. |
 | The business rejects | Your order and the notification say what happened with your card: nothing was charged and the hold was released; if your card has not released it yet, they say so and we keep releasing it automatically. |
 | It was already accepted or is ready | It can no longer be canceled from the app: the cancel screen says so and offers to go back to the order. |
 | To'Latino paused the Menu or Online orders | No Menu tab, or you see the menu without being able to order. |

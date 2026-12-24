@@ -24,7 +24,7 @@ const casos = [
   ['purgaCompleta', E2E, "['dm_threads: el último texto, vacío',", "['dm_threads',"],
   // exportaSoloLoSuyo: las columnas de otra persona en el archivo, el teléfono del cliente en el del negocio, bajar el de otra persona, salen las huellas
   ['exportaSoloLoSuyo', X, '.filter((x) => x !== f.columna)', '.filter(() => false)'],
-  ['exportaSoloLoSuyo', X, 'o.customer_note as nota_del_cliente, ${cliente} as cliente', 'o.customer_note as nota_del_cliente, u.phone as telefono, ${cliente} as cliente'],
+  ['exportaSoloLoSuyo', X, 'end as nota_del_cliente, ${cliente} as cliente', 'end as nota_del_cliente, u.phone as telefono, ${cliente} as cliente'],
   ['exportaSoloLoSuyo', X, 'from data_exports where id = $1::uuid and user_id = $2::uuid`, [id, userId])', 'from data_exports where id = $1::uuid and $2::uuid is not null`, [id, userId])'],
   ['exportaSoloLoSuyo', MP, '(^|_)(hash|enc|token|', '(^|_)(enc|token|'],
   // enlaceUnUsoSinGet: el GET sirve el archivo, el update sin «listo y vigente», el POST sin mismo sitio, la base deja bajarlo otra vez

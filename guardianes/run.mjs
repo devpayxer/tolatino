@@ -8749,9 +8749,11 @@ const guardianes = {
     const libs = codigo.filter((x) => /^apps\/web\/lib\/.*\.ts$/.test(x) && x !== B && x !== "apps/web/lib/config.ts");
     // Las funciones de nivel superior de un archivo (nombre, cuerpo, exportada).
     const funciones = (t) => [...t.matchAll(/\n(export )?(?:async )?function (\w+)\(/g)].map((m, i, L) => ({ n: m[2], exp: !!m[1], b: t.slice(m.index, L[i + 1]?.index ?? t.length) }));
-    const corre = (t, quien) => { // ¿alguna función de este archivo que use `quien` la corre el barrido (directa o desde una exportada del mismo archivo)?
+    // Dos archivos pueden exportar el mismo nombre (barrerRetenciones, en datos/retener y en retencion-legal): si el barrido la trae con import(), vale solo la de ese archivo.
+    const llama = (n, x) => [...bar.matchAll(new RegExp(`(?:import\\("\\./([^"]+)"\\)\\))?\\.${n}\\(`, "g"))].some((m) => !m[1] || x.replace(/(?:\/index)?\.ts$/, "").endsWith(`lib/${m[1]}`));
+    const corre = (t, quien, x) => { // ¿alguna función de este archivo que use `quien` la corre el barrido (directa o desde una exportada del mismo archivo)?
       const F = funciones(t), usa = F.filter((f) => quien(f.b));
-      return usa.some((f) => bar.includes(`.${f.n}(`) || F.some((e) => e.exp && e.n !== f.n && new RegExp(`\\b${f.n}\\(`).test(e.b) && bar.includes(`.${e.n}(`)));
+      return usa.some((f) => llama(f.n, x) || F.some((e) => e.exp && e.n !== f.n && new RegExp(`\\b${f.n}\\(`).test(e.b) && llama(e.n, x)));
     };
     const fnSql = new Map(); // nombre de función SQL → su último cuerpo
     for (const x of readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql"))) for (const m of readFileSync(`packages/db/migrations/${x}`, "utf8").matchAll(/create or replace function (\w+)\(/g)) fnSql.set(m[1], ultimaFn(m[1]));
@@ -8760,9 +8762,9 @@ const guardianes = {
       for (const x of libs) {
         const t = sinComent(x);
         if (!t.includes(k) && ![...fnSql].some(([n, b]) => b.includes(`cfg_int('${k}')`) && t.includes(`${n}(`))) continue;
-        if (corre(t, (b) => new RegExp(`["'\`]${k}["'\`]`).test(b))) ok = true;
+        if (corre(t, (b) => new RegExp(`["'\`]${k}["'\`]`).test(b), x)) ok = true;
         // En la base: una función SQL que lee la clave (o que llama a otra que la lee), llamada desde una función del archivo que corre el barrido.
-        for (const [n, b] of fnSql) if (b.includes(`cfg_int('${k}')`) && corre(t, (cuerpo) => new RegExp(`select ${n}\\(`).test(cuerpo))) ok = true;
+        for (const [n, b] of fnSql) if (b.includes(`cfg_int('${k}')`) && corre(t, (cuerpo) => new RegExp(`select ${n}\\(`).test(cuerpo), x)) ok = true;
         if (ok) break;
       }
       if (!ok) falla(G, B, 0, `«${k}» promete borrar o vaciar, pero ninguna función que el barrido central corre la lee`);
@@ -10666,7 +10668,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|foto-nueva|nota-linea|retencion-legal|plazo-negocio|citas-tope|tope-persona|cita-recibo|cobro\/[a-z]+)$/; // cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
+    const AUTO = /(^|\/)(aceptar-solo|pedido-cancelar-comun|barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|foto-nueva|nota-linea|retencion-legal|plazo-negocio|citas-tope|tope-persona|cita-recibo|cobro\/[a-z]+)$/; // cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -18406,7 +18408,7 @@ const guardianes = {
     const G = "driveProgramadoASuHora", DS = "apps/web/lib/drive-despacho.ts", M = "apps/web/lib/mercado.ts", RA = "apps/web/lib/repartidor-auto.ts", E = "pruebas/e2e/dlv9dd10.cjs";
     for (const f of [DS, M, RA, E]) if (!existsSync(f)) return falla(G, f, 0, "falta");
     const d = sinComent(DS), m = sinComent(M), ra = sinComent(RA);
-    if (!/export const A_SU_HORA_MIN = 20;/.test(d) || !d.includes("const RECOGER = `(case when o.kind = 'market_order' and o.scheduled_at is not null then o.scheduled_at else o.ready_at end)`;")
+    if (!/export const A_SU_HORA_MIN = 20;/.test(d) || !d.includes("const RECOGER = `(case when o.kind = 'market_order' and o.scheduled_at is not null then o.scheduled_at + make_interval(mins => o.extra_min) else o.ready_at end)`;")
         || !d.includes("const A_SU_HORA = `(o.scheduled_at is null or ${RECOGER} <= now() + make_interval(mins => ${A_SU_HORA_MIN}))`;"))
       falla(G, DS, 0, "A_SU_HORA: programado = a A_SU_HORA_MIN (20) de RECOGER; la comida por ready_at, el mercado por scheduled_at (su franja)");
     if (!/return !!\(await c\.query\(`select 1 from operations o where o\.id = \$1::bigint and \$\{A_SU_HORA\}`, \[opId\]\)\)\.rowCount;/.test(cuerpoFn(d, "driveASuHora")))

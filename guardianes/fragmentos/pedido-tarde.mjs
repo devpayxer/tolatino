@@ -20,6 +20,11 @@ export function pedidoTarde({ existsSync, falla, sinComent }) {
   const de = (s, n) => { const i = s.search(new RegExp(`\\bfunction ${n}\\(`)); if (i < 0) return ""; const j = s.slice(i + 1).search(/\n(?:export )?(?:async )?(?:function|const|type) /); return j < 0 ? s.slice(i) : s.slice(i, i + 1 + j); };
   const val = (n) => new RegExp(`const ${n} = ([\\s\\S]*?);\\n(?:\\/\\*|export|const|\\n|$)`).exec(r)?.[1] ?? "";
 
+  // C-4a · La primera promesa no lleva los minutos de más; la vigente los suma una vez, y con ella se propone otra hora y se sabe si va tarde.
+  if (!val("PROMETIDA_SQL").startsWith("`coalesce(${ENC_PROMETIDA}, o.promised_at, o.ready_at)`")) no(R, "la hora prometida es la primera (promised_at), sin los minutos de más");
+  if (!val("VIGENTE_SQL").startsWith("`coalesce(${ENC_PROMETIDA}, o.promised_at + make_interval(mins => o.extra_min), o.ready_at)`") || !/^`greatest\(\$\{VIGENTE_SQL\}, \(select td\.new_at /.test(val("EFECTIVA_SQL")) || (r.match(/extra_min/g) ?? []).length !== 1) no(R, "los minutos de más se suman una sola vez, en la hora vigente");
+  if (!/now\(\) >= \$\{VIGENTE_SQL\} - case/.test(val("PROPONE_SQL"))) no(R, "se propone otra hora desde la vigente: antes, «Más minutos»");
+
   // (a) · Un reloj, releído con los candados.
   const solo = val("SE_CANCELA_SOLO_SQL"), cli = val("CLIENTE_CANCELA_SQL");
   if (!/^`\(\$\{SIN_LISTO_SQL\} and not \$\{ESPERA_DOORDASH_SQL\} and not \$\{DRIVE_SOPORTE\} and \(/.test(solo) || !/td\.warned_at <= now\(\) - \$\{PLAZO_CANCELA_SQL\}/.test(solo)) no(R, "se cancela solo únicamente lo que no está listo, no espera a DoorDash y avisó antes al negocio con tiempo");

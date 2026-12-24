@@ -18,6 +18,12 @@ export const PLAZO_CITA = (biz: string, hora: string) => `with z as materialized
 /* El cambio de hora que pide el cliente en una cita confirmada: el plazo del negocio, antes de la primera de las dos horas (la de ahora y la que pide). */
 export const PLAZO_CAMBIO = (biz: string, vieja: string, nueva: string) => `(select vence from plazo_cita(${biz}, least(${vieja}, ${nueva})))`;
 
+/* Un plazo en horas (un encargo con fecha): menos de 24, con el local abierto; 24 o más, de reloj y al menos plazo_min_abierto_h con el local abierto (regla 5).
+   Nunca después de `tope` ni de las 144 horas que aguanta lo retenido. */
+export const PLAZO_HORAS = (biz: string, h: string, tope: string) =>
+  `(select vence from plazo_negocio(${biz}, now(), (case when ${h}::int >= 24 then cfg_int('plazo_min_abierto_h') else ${h}::int end) * 60, least(${tope}, cita_tope_envio(now())), case when ${h}::int >= 24 then now() + make_interval(hours => ${h}::int) end))`;
+/* Un pedido de Comida: estos minutos con el local abierto. El tope lo arma lib/pedir.ts › topeResponder. */
+export const PEDIDO_MIN = 10;
 /* Un plazo por horas, de los que no son una cita (un pedido de mayoreo): los minutos abiertos que pide y, si son 24 h o más, el suelo de reloj. La misma regla de plazo_cita (0596). `h`: un
    parámetro o columna con las horas, nunca texto de afuera. */
 export const ABIERTO_MIN = (h: string) => `(case when ${h}::int >= 24 then cfg_int('plazo_min_abierto_h') else ${h}::int end) * 60`;
@@ -73,6 +79,14 @@ export async function plazoAntesDeEnviar(negocio: string, i: number | null, m: n
       cross join lateral plazo_cita(x.id, case when o.status = 'confirmed' then least(o.scheduled_at, h.at) else h.at end, case when o.status = 'pending' then o.sent_at else now() end) z`,
     [negocio, i, m, cambia?.numero ?? null, cambia?.userId ?? null])).rows[0]);
 }
+/* Comida: hasta cuándo contestarían un pedido enviado ahora. `tope`: los minutos del día (reloj del negocio) de los que no pasa. */
+export type PlazoPedido = { hasta: Limite; abierto: boolean; abre: Limite | null };
+export async function plazoPedidoAhora(negocio: string, ymd: string, tope: number, tz: string): Promise<PlazoPedido | null> {
+  const r = (await db().query<PlazoPedido>(
+    `select ${LIMITE_SQL("z.vence", "$4")} as hasta, coalesce(z.abre <= now(), false) as abierto, case when z.abre is not null then ${LIMITE_SQL("z.abre", "$4")} end as abre
+       from plazo_negocio($1, now(), ${PEDIDO_MIN}, ${EN("$2", "$3", "$4")}) z`, [negocio, ymd, tope, tz])).rows[0];
+  return r ? { ...r, abre: r.abierto ? null : r.abre } : null;
+}
 /* Ya enviada: la hora límite que se guardó, si el negocio está abierto ahora y cuánto le queda abierto hasta una hora antes de la cita (no hasta la hora límite: en la última media
    hora de su plazo, una cita de la semana que viene sigue diciendo hasta cuándo contestan). Solo la solicitud viva que espera al negocio (y suya: quien llama la lee por persona). */
 export async function plazoDeSolicitud(opId: string, c: Q = db()): Promise<PlazoCita | null> {
@@ -105,6 +119,6 @@ export async function venceDeAviso(numero: string, c: Q = db()): Promise<{ vence
     `select case when x.at is not null then ${LIMITE_SQL("x.at", "x.tz")} end as v
        from (select coalesce((select p.respond_by from change_proposals p where p.operation_id = o.id and p.side = 'customer' and p.status = 'open' order by p.id desc limit 1),
                              case when o.status = 'pending' then o.respond_by end) as at, coalesce(ci.timezone, 'America/New_York') as tz
-               from operations o left join cities ci on ci.id = o.city_id where o.number = $1 and o.kind = 'appointment') x`, [numero])).rows[0];
+               from operations o left join cities ci on ci.id = o.city_id where o.number = $1 and o.kind in ('appointment', 'order')) x`, [numero])).rows[0];
   return r?.v ? { vence: venceTxt(r.v) } : {};
 }

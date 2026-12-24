@@ -42,7 +42,7 @@ Con entrega y repartidor asignado que no pasa por él, `repartidor_llega_min` (1
 | 7 | «Nadie lo recogió»: lo cobrado se queda (EA-1). El alcohol no pasa la noche ni se da a otra persona: vuelve al estante y se devuelve su parte, con la llave de su vuelta. No con ayuda sin contestar, contestada hace menos de 24 horas o con el equipo, ni con una disputa, ni con el cobro a medias | `cerrarNoRecogido` |
 | 8 | El cliente puede decir «No estaba listo» desde su hora y hasta 7 días después de cerrarse | `NO_ESTABA_LISTO_SQL` |
 | 9 | Una alerta por pedido (`listo_stuck`), que se cierra sola | `barrerPedidosTarde` |
-| 10 | Un pedido que se paga en el local y nadie contestó también avisa al cliente | `avisarSinRespuesta` |
+| 10 | Un pedido que se paga en el local y nadie contestó también avisa al cliente | `avisos › avisarPedido` con `ord_exp` (C-4a, también con tarjeta) |
 
 | 11 | Con DoorDash pedido, un delivery del día también se marca listo: si el Dasher tarda, no le cuenta al negocio | `cambiarPaso` |
 | 12 | La otra hora es siempre después de la prometida | `horasQuePuede` |

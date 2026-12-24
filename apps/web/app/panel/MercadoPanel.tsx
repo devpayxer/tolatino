@@ -21,11 +21,12 @@ import { repAsignar, repOfertaCancelar, repOfrecer, repRecogido } from "./accion
 import { paseBloques } from "./PasePanel";
 import { rutaBloque, type RutaUi } from "./RutaPanel";
 import type { Ctx, Editor } from "./Panel";
+import { abrirRechazo, minutosBloques, rechazoAbierto, rechazoBloques } from "./Cocina";
 import { hoyMayoreo, mayoreoDetalle, type MayPanel } from "./Mayoreo";
 
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 type Bi = { es: string; en: string };
-export type MercPanel = { may?: MayPanel; pst?: number /* P-3 · apartados de puesto por contestar */; hoy?: FilaMerc[]; det?: MercadoVista | null; prods?: { id: string; name: Bi; cents: number; k: string }[]; aj?: AjustesPed };
+export type MercPanel = { vivos?: Array<import("@/lib/cerrar-hoy").VivoHoy>; /* C-4a */ may?: MayPanel; pst?: number /* P-3 · apartados de puesto por contestar */; hoy?: FilaMerc[]; det?: MercadoVista | null; prods?: { id: string; name: Bi; cents: number; k: string }[]; aj?: AjustesPed };
 import { usd as money } from "@/lib/dinero-comun";
 import { notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 
@@ -124,9 +125,12 @@ export function mercadoDetalle(c: Ctx): Sec {
     x.nota ? { type: "note", tone: "ink", icon: "bubble", t: `«${x.nota}»` } : null,
   ];
   out.push(avisoTarde(c, x.tarde));
-  if (x.st === "pending") out.push({ type: "acts", items: [
+  if (x.st === "declined" && x.rechazo) out.push({ type: "note", tone: "ink", icon: "close", t: `${E2("No lo aceptaste", "You declined it")}: ${nm(x.rechazo)}.` });
+  // C-4a · «No puedo» pide el motivo; aceptado y no listo, «Más minutos».
+  if (x.st === "pending") out.push(...rechazoBloques(c, { numero: x.numero, entrega: x.modo === "delivery", tarjeta: !x.local, hacer: (m) => c.run(() => mercPaso(c.d.id, x.numero, "rechazar", m), (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : x.local ? E2("Listo: el cliente ya lo sabe.", "Done: the client knows.") : E2("Listo: el cliente sabe y se liberó su retención.", "Done: the client knows and the hold was released."))) }));
+  if (x.st === "pending" && !rechazoAbierto(c, x.numero)) out.push({ type: "acts", items: [
     { l: E2("Aceptar", "Accept"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "aceptar"), E2("Aceptado. Ahora arma y pesa.", "Accepted. Now prepare and weigh.")) },
-    { l: E2("No puedo", "I can’t"), v: "secondary", icon: "close", off: c.pending, onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "rechazar"), (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : E2("Listo: el cliente sabe y se liberó su retención.", "Done: the client knows and the hold was released."))) }] });
+    { l: E2("No puedo", "I can’t"), v: "secondary", icon: "close", off: c.pending, onClick: () => abrirRechazo(c, `merc:${x.numero}`, x.numero) }] });
   // Líneas: pesar con foto, «no hay» (quitar o proponer).
   const L = x.lineas.filter((l) => l.st !== "removed");
   out.push({ type: "group", k: E2("SUS PRODUCTOS", "THEIR PRODUCTS") });
@@ -171,6 +175,7 @@ export function mercadoDetalle(c: Ctx): Sec {
   const conRep = x.modo === "delivery" && !!x.reparto?.conRepartidores;
   if (x.st === "confirmed" && D === "pesado" && (x.local || (t.mas === 0 && !x.noMas))) out.push({ type: "acts", items: [{ l: x.modo === "delivery" ? (conRep ? E2("Está listo · para el repartidor", "Ready · for the driver") : E2("Va en camino", "On the way")) : E2("Está listo", "It’s ready"), v: "primary", icon: x.modo === "delivery" ? "truck" : "bag", off: c.pending,
     onClick: () => c.run(() => mercPaso(c.d.id, x.numero, "listo"), conRep ? E2("Listo: ya se puede ofrecer a tus repartidores.", "Done: it can now be offered to your drivers.") : E2("Listo: el cliente lo sabe.", "Done: the client knows.")) }] });
+  out.push(...minutosBloques(c, x.numero, x.masMin));
   out.push(...repartoMerc(c, x));
   // 9al-7 · Con alcohol: las revisiones de identificación y, para recoger, «Revisar identificación» antes de «Lo recogió» (AlcoholPanel.tsx; la base lo exige).
   const alc = c.alc?.pedido && c.alc.pedido.numero === x.numero ? c.alc.pedido : null;

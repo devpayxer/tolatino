@@ -4,6 +4,9 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'pedidoTarde';
 const L = 'apps/web/lib/', K = L + 'pedido-tarde-comun.ts', Y = L + 'mayoreo-tarde.ts', T = L + 'pedido-tarde.ts', C = L + 'pedido-cancelar.ts', AP = 'apps/web/app/panel/acciones-pedidos.ts', AC = 'apps/web/app/(app)/pedido/[num]/acciones.ts', M = 'packages/db/migrations/0864_pedido_que_no_queda_listo.sql';
 const casos = [
+  [K, 'coalesce(${ENC_PROMETIDA}, o.promised_at, o.ready_at)', 'coalesce(${ENC_PROMETIDA}, o.ready_at)', 'la hora prometida es la primera'],
+  [K, 'EFECTIVA_SQL = `greatest(${VIGENTE_SQL}, ', 'EFECTIVA_SQL = `greatest(${VIGENTE_SQL} + make_interval(mins => o.extra_min), ', 'se suman una sola vez'],
+  [K, 'and now() >= ${VIGENTE_SQL} - case', 'and now() >= ${PROMETIDA_SQL} - case', 'se propone otra hora desde la vigente'],
   [K, '\n  and exists (select 1 from operation_delays td where td.operation_id = o.id and td.warned_at <= now() - ${PLAZO_CANCELA_SQL}))`', ')`', 'avisó antes al negocio'],
   [K, 'and not ${ESPERA_DOORDASH_SQL} and not ${DRIVE_SOPORTE} and (now()', 'and (now()', 'no espera a DoorDash'],
   [K, 'when td.accepted_at is not null then now() >= greatest(td.new_at, ${PROMETIDA_SQL}) + ${AVISO_CLIENTE_SQL}', 'when td.accepted_at is not null then true', 'si aceptó otra hora'],

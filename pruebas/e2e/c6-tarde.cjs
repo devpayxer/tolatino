@@ -18,7 +18,7 @@ const persona = async (n) => { const tel = await require('../lib/telefono-libre.
 const est = (n) => q1(`select o.id::text, o.status, o.cancel_reason as motivo, (select p.amount_cents - p.refunded_cents from payments p where p.operation_id = o.id order by p.id desc limit 1) as queda from operations o where o.number = $1`, [n]);
 const hasta = async (n, f, m) => { let x; for (let k = 0; k < 60; k++) { x = await est(n); if (f(x)) return x; await new Promise((r) => setTimeout(r, 200)); } throw new Error(`${m} · ${JSON.stringify(x)}`); };
 const mueve = async (n, sql, v) => { const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await c.query(sql, [n, ...v]); await c.query('commit'); } finally { c.release(); } };
-const era = (n, min) => mueve(n, `update operations set ready_at = now() - make_interval(mins => $2::int) where number = $1`, [min]);
+const era = (n, min) => mueve(n, `update operations set ready_at = now() - make_interval(mins => $2::int), promised_at = now() - make_interval(mins => $2::int) where number = $1`, [min]);
 (async () => {
   let br; const err = [];
   try {
