@@ -81,6 +81,32 @@ const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; consol
     await pon('meche', ['ord']); const z1 = await cita(m.meche); await q1(`update operations set scheduled_at = now() + interval '5 hours' where number = $1 returning id`, [z1]);
     await q1(`update business_members set status = 'removed', removed_reason = 'claim', removed_at = now() where id = $1::uuid returning id`, [m.meche]);
     ok((await de(z1)).mid === null, 'por un reclamo, también se suelta', await de(z1)); await R.barrerRelevos(z1); await R.barrerRelevos(z1); ok((await leLlego(z1, 'cita_por_asignar')) === 1, 'y al cliente se le dice, una vez');
+    // 10b · Revisión del 24 dic: por asignar no se marca «Llegó» ni «No llegó»; si nadie la tomó y su hora pasó, se cancela y se devuelve
+    // `real`: el cobro existe en la pasarela simulada; sin él, la devolución la rechaza (como un cobro que el banco ya no deja devolver)
+    const pago = async (num, real = true) => { const pi = 'pi_sim_eq_' + num.replace(/\W/g, '');
+      if (real) await q1(`insert into sim_intents (id, amount_cents, destination, status, captured_cents, card) values ($1, 1000, $2, 'succeeded', 1000, 'pm_sim_visa_4242') returning id`, [pi, 'acct_sim_' + N]);
+      return q1(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, captured_at, simulated) select id, user_id, business_id, city_id, 'deposit', 'card', $2, 1000, 1000, 0, 'captured', 'visa', '4242', now(), now(), true from operations where number = $1 returning id::text`, [num, pi]); };
+    const hace2 = (num, h) => q1(`update operations set scheduled_at = now() - make_interval(hours => $2) where number = $1 returning id`, [num, h]);
+    await pon('meche', ['ord']); const w1 = await cita(m.meche); await pago(w1); await como('duena');
+    r = await E.equipoSoltar(N, m.meche, { que: 'soltar' }); await hace2(w1, 1);
+    r = await C.citaResponder(N, w1, 'nollego'); ok(!r.ok && (await de(w1)).st === 'confirmed', 'sin nadie, no se marca «No llegó» (se quedaría el depósito)', r);
+    r = await C.citaResponder(N, w1, 'llego'); ok(!r.ok, 'ni «Llegó»', r);
+    r = await C.citaAsignar(N, w1, m.meche); ok(r.ok, 'aunque la hora pasó, se dice quién la atendió', r); r = await C.citaResponder(N, w1, 'llego'); ok(r.ok, 'y entonces sí se marca', r);
+    const w2 = await cita(m.meche); await E.equipoTiene(N, m.meche); await hace2(w2, 1);
+    r = await E.equipoQuitar(N, m.meche, { que: 'soltar' }); ok(!r.ok && (await act('meche')) === 'active', 'una de una hora que ya pasó se marca primero', r);
+    const w3 = await cita(m.meche); await pago(w3); await hace2(w3, 200); await hace2(w2, 200);
+    await q1(`update business_members set status = 'removed', removed_reason = 'claim', removed_at = now() where id = $1::uuid returning id`, [m.meche]);
+    await R.barrerRelevos(w3); x = await de(w3); const pg = await q1(`select p.status, p.refunded_cents as d from payments p join operations o on o.id = p.operation_id where o.number = $1`, [w3]);
+    ok(x.st === 'cancelled' && pg.d === 1000, 'por asignar y su hora pasó hace mucho: se cancela y se devuelve completa', [x, pg]);
+    // 10c · Una devolución que no sale: queda anotada, la persona no se quita, y al volver el dinero sí
+    await pon('ana', ['ord']); await como('duena'); const f1 = await cita(m.ana); await pago(f1, false);
+    r = await E.equipoQuitar(N, m.ana, { que: 'cancelar' }); ok(!r.ok && (await act('ana')) === 'active', 'cancelarlas con una devolución que la pasarela rechaza: no se quita y se dice', r);
+    await R.barrerRelevos(); r = await E.equipoQuitar(N, m.ana); ok(!r.ok && /devolución/.test(r.mensaje.es) && (await act('ana')) === 'active', 'con una devolución sin salir, la persona no se quita (tampoco al segundo intento)', r);
+    await q1(`update payments set status = 'refunded', refunded_cents = amount_cents where operation_id = (select id from operations where number = $1) returning id`, [f1]);
+    r = await E.equipoQuitar(N, m.ana); ok(r.ok && (await act('ana')) === 'removed', 'al volver el dinero, sí', r);
+    // 10d · El archivo de sus datos no trae los avisos del negocio que ya no puede ver
+    await q1(`insert into notifications (user_id, tpl, title, body, ref_kind, ref_id, member_id) select $1::uuid, 'biz_cita', '{"es":"x","en":"x"}', '{"es":"Rosa pidió","en":"Rosa"}', 'business', $2, $3::uuid returning id`, [u.ana, N, m.ana]).catch((e) => ok(false, 'sembrar el aviso', String(e.message)));
+    const Q = (await P.accion('lib/datos/exportar').datosDeCuenta(u.ana)).find((z) => z.tabla === 'notifications'), fila = await db.query(Q.sql, Q.args); ok(!fila.rows.some((z) => z.member_id === m.ana), 'su archivo de datos no trae avisos de un negocio donde ya no está');
     // 11 · Quitar a alguien no vende dos veces: la cita por asignar guarda su lugar en «Cualquiera», y elegir a una persona sigue igual
     const V = (await P.negocio('NEG-BELL', u.duena, 'Salón Lugar')).id;
     await db.query(`insert into business_hours (business_id, weekday, open, ranges, module) select $1, d, true, '[["00:00","24:00"]]'::jsonb, '' from generate_series(0, 6) d on conflict do nothing`, [V]);

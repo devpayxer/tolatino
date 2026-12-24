@@ -7,7 +7,7 @@ import { accesoPanel, type Acceso } from "@/lib/panel";
 import { dichas } from "@/lib/equipo-partes";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { candadoEquipo, partesPedidas, ponerPartes, puedeInvitar, puedeTocar, yaEsDelEquipo, type Veredicto } from "@/lib/equipo-permisos";
-import { esSalida, queTiene, resolverLoSuyo, soltarLoSuyo, type Hecho, type QueTiene, type Salida } from "@/lib/equipo-salida";
+import { esSalida, queTiene, resolverLoSuyo, sinDevolver, soltarLoSuyo, type Hecho, type QueTiene, type Salida } from "@/lib/equipo-salida";
 import { semanaValida } from "@/lib/panel-reglas";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
 
@@ -196,7 +196,7 @@ export async function equipoSoltar(id: string, mid: string, x: ElegirSalida): Pr
   return r;
 }
 /* E-4 · Salir por su cuenta: cualquiera del equipo menos quien es dueño. Todo queda por asignar (1245) y el negocio lo sabe. */
-export async function equipoSalir(id: string): Promise<ResEq> {
+export async function equipoSalir(id: string): Promise<ResEq & { reparte?: boolean }> {
   const a = (await mismoOrigen()) && typeof id === "string" ? await accesoPanel(id, "") : null;
   if (!a) return SIN_ACCESO;
   if (a.kind === "owner") return no("Quien es dueño no puede salirse. Escríbenos por Ayuda y Soporte para pasar el negocio a otra persona.", "The owner cannot leave. Write to us in Help and Support to hand the business to someone else.");
@@ -214,7 +214,8 @@ export async function equipoSalir(id: string): Promise<ResEq> {
   });
   if (!S) return no("Ya no estás en este equipo.", "You are no longer on this team.");
   await (await import("@/lib/avisos")).avisarNegocio(a.negocio.id, "biz_equipo_salio", { persona: S.nombre, citas: String(S.citas) }, { href: `/panel/${a.negocio.id}/hoy`, ref: ["business", a.negocio.id] }).catch(() => undefined);
-  return { ok: true };
+  const rep = await db().query(`select 1 from delivery_drivers where business_id = $1 and user_id = $2::uuid and status = 'active' limit 1`, [a.negocio.id, a.yo.id]);
+  return { ok: true, reparte: !!rep.rowCount };
 }
 /* Sale del equipo: su fila queda «removed» (nada se borra), con su licencia retirada; lo que llevaba lo suelta la base. */
 async function retirar(c: PoolClient, a: Acceso, mid: string, motivo: "owner" | "left") {
@@ -232,6 +233,8 @@ export async function equipoQuitar(id: string, mid: string, x?: ElegirSalida): P
   if (!m || m.status !== "active" || m.kind === "owner") return no("Esa persona ya no está en tu equipo.", "That person is no longer on your team.");
   const t = await queTiene(a.negocio.id, m.id);
   let hecho: Hecho = { pasadas: 0, sueltas: 0, canceladas: 0 };
+  const debe = await sinDevolver(a.negocio.id, m.id);
+  if (debe) return no(`La devolución de la cita ${debe} todavía no sale: el equipo de To'Latino ya la está viendo. Mientras tanto, quítale lo que puede hacer en tu panel.`, `The refund for booking ${debe} has not gone through yet: the To'Latino team is already on it. Meanwhile, take away what they can do in your dashboard.`);
   if (t && t.citas + t.empezadas > 0) { const q = await resolver(a, id, m.id, x ?? ({} as ElegirSalida)); if (!q.ok) return q; hecho = q.hecho; }
   const r = await cambio(async (c) => {
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [a.negocio.id]); // antes que su fila: el mismo orden que reservar y pasar una cita

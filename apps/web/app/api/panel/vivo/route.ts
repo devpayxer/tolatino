@@ -28,9 +28,11 @@ export async function GET(req: Request) {
   if (!(await accesoPanel(negocio))) return NO(403);
   if (!(await dentroDelTope("panel_vivo", u.id, 60, 600))) return NO(429, { "retry-after": "20" });
   /* Qué partes puede ver AHORA esta persona: null = ya no entra. */
+  let todas = "";
   const puede = async (): Promise<ParteViva[] | null> => {
     const a = await accesoPanel(negocio);
     if (!a || a.yo.id !== u.id) return null;
+    todas = [...a.partes].sort().join(); // todas sus partes, no solo las que cuentan en vivo: perder Cobros o Mensajes también vuelve a pedir la pantalla
     return (Object.keys(PERMISO_PARTE) as ParteViva[]).filter((p) => puedeParte(a.partes, PERMISO_PARTE[p]));
   };
   const desde = Date.now(), enc = new TextEncoder(), cambiaron = new Set<ParteViva>();
@@ -51,8 +53,8 @@ export async function GET(req: Request) {
           const ve = await puede();
           if (!ve) { mandar("cerrada", {}); fin(); return; }
           // Le cambiaron el permiso con el panel abierto: se manda «listo» otra vez, y la pantalla olvida la cuenta y el sonido de lo que ya no puede ver.
-          if (antes !== null && antes !== ve.join()) que = "listo";
-          antes = ve.join();
+          if (antes !== null && antes !== `${ve.join()}|${todas}`) que = "listo";
+          antes = `${ve.join()}|${todas}`;
           if (que === "revisar") { escribir(": ping\n\n"); return; }
           const partes = que === "listo" ? ve : ve.filter((p) => cambiaron.has(p));
           cambiaron.clear();

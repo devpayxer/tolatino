@@ -6,14 +6,15 @@
 //   (4) sin decir quién la atiende no se confirma, no se acepta otra hora, no se «pasa» ni se propone hora;
 //   (5) el aviso al cliente y la devolución salen de cita_relevos, en el barrido, y se reclaman antes de mandar;
 //   (6) quien es dueño no puede salirse;
+//   (4b) ni se marca, ni se manda estimado o total, ni se cierra sola como «sin marcar»; (3b) una devolución se da por hecha mirando el dinero; (8) su archivo de datos, sin avisos de ese negocio;
 //   (7) el panel abierto de quien se fue se cierra en el momento.
 // Al revés: pruebas/alreves/alrevesNadaDeQuienSeFue.cjs. Lo que pasa de verdad: pruebas/e2e/equipo-quitar.cjs.
 const G = "nadaDeQuienSeFue";
 export const NOMBRE = G;
-const MIG = "packages/db/migrations/", L = "apps/web/lib/", S = `${L}equipo-salida.ts`, R = `${L}citas-relevo.ts`, N = `${L}citas-negocio.ts`, F = `${L}citas-flujo.ts`, B = `${L}barrido.ts`, A = "apps/web/app/panel/acciones-equipo.ts", V = `${L}panel-vivo.ts`, W = "apps/web/app/panel/EnVivo.tsx";
+const MIG = "packages/db/migrations/", L = "apps/web/lib/", S = `${L}equipo-salida.ts`, R = `${L}citas-relevo.ts`, N = `${L}citas-negocio.ts`, F = `${L}citas-flujo.ts`, B = `${L}barrido.ts`, A = "apps/web/app/panel/acciones-equipo.ts", V = `${L}panel-vivo.ts`, E = `${L}estimados.ts`, T = `${L}total-escrito.ts`, CS = `${L}citas-salidas.ts`, X = `${L}datos/exportar.ts`, W = "apps/web/app/panel/EnVivo.tsx";
 const u = (t) => t.replace(/\s+/g, " ");
 export function nadaDeQuienSeFue({ existsSync, falla, sinComent, archivos, readFileSync }) {
-  for (const f of [S, R, N, F, B, A]) if (!existsSync(f)) return falla(G, f, 0, "no existe");
+  for (const f of [S, R, N, F, B, A, E, T, CS, X]) if (!existsSync(f)) return falla(G, f, 0, "no existe");
   const pide = (t, f, lista) => { for (const [x, m] of lista) if (!(typeof x === "string" ? t.includes(x) : x.test(t))) falla(G, f, 0, m); };
   const fn = (t, ini) => { const k = t.indexOf(ini); if (k < 0) return ""; const z = t.slice(k + ini.length).search(/ (?:export |async function )/); return t.slice(k, z < 0 ? undefined : k + ini.length + z); };
   // (1)
@@ -49,6 +50,16 @@ export function nadaDeQuienSeFue({ existsSync, falla, sinComent, archivos, readF
   const f = u(sinComent(F)), n = u(sinComent(N)), rl = u(sinComent(R));
   pide(f, F, [["if (ok && (await porAsignar(c, o))) return SIN_QUIEN;", "no se confirma sin decir quién la atiende"], [/await porAsignar\(c, o\)\) return SIN_QUIEN; if \(o\.detail\)/, "no se acepta otra hora sin decir quién la atiende"]]);
   for (const k of ["pasarCita", "proponerHora"]) if (!fn(n, `export async function ${k}(`).includes("if (await porAsignar(c, o)) return ASIGNA;")) falla(G, N, 0, `${k}: la que está por asignar se asigna (citas-relevo)`);
+  // (4b) y ningún paso: ni marcarla (un «No llegó» se queda el depósito), ni el estimado, ni el total por escrito; ni se cierra sola como «sin marcar»
+  pide(f, F, [[/if \(o\.status !== "confirmed"\) return ya; if \(await porAsignar\(c, o\)\) return SIN_QUIEN;/, "ningún paso de la cita (Llegó, No llegó, en camino…) sin decir quién la atiende"]]);
+  for (const [k, w] of [["mandarEstimado", E], ["pedirExtra", E], ["ajustarFinal", E], ["pasoPro", T], ["mandarTotal", T]]) if (!fn(u(sinComent(w)), `export async function ${k}(`).includes("if (await sinNadie(c, o.id)) return SIN_QUIEN;")) falla(G, w, 0, `${k}: sin nadie que la atienda no se sigue`);
+  if (!/const SIN_MARCAR = `[^`]*and not \$\{POR_ASIGNAR\}/.test(u(sinComent(CS)))) falla(G, CS, 0, "una cita por asignar no se cierra sola como «sin marcar» (se quedaría el depósito)");
+  // (3b) la devolución que no salió no se olvida: se mira el dinero, no lo que dijo la cancelación, y la persona no se quita mientras tanto
+  pide(fn(rl, "export async function cerrarDevueltas("), R, [["and not exists (select 1 from payments p where p.operation_id = o.id", "una devolución se da por hecha mirando el dinero"]]);
+  if ((rl.match(/set devuelta_at = now\(\)/g) ?? []).length !== 1) falla(G, R, 0, "devuelta_at lo pone solo cerrarDevueltas");
+  pide(q, A, [[/const debe = await sinDevolver\(a\.negocio\.id, m\.id\); if \(debe\) return no\(/, "equipoQuitar: con una devolución sin salir, la persona no se quita"]]);
+  // (8) el archivo de sus datos no trae los avisos de un negocio que ya no puede ver
+  if (!/notifications: " and \(member_id is null or aviso_vive\(member_id, tpl\)\)"/.test(u(sinComent(X)))) falla(G, X, 0, "el archivo de sus datos, sin los avisos de un negocio donde ya no está");
   // (5)
   pide(fn(rl, "export async function relevar("), R, [["await aQuien(c, o, true)", "relevar mira quién puede tomarla (servicio, licencia, hora libre)"], ["insert into cita_relevos", "relevar lo anota"]]);
   pide(fn(rl, "export async function barrerRelevos("), R, [[/update cita_relevos set avisado_at = now\(\) where operation_id = \$1::bigint and avisado_at is null[\s\S]*await AVISOS\.cliente\(/, "el aviso se reclama antes de mandarlo"], ["await cancelarCitaNegocio(x.negocio, x.numero,", "lo cobrado por la silla de quien se fue se cancela y se devuelve"]]);

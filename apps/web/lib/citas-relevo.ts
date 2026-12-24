@@ -1,5 +1,8 @@
 import "server-only";
-import { ponerAcceso } from "./acceso-db";
+import { ponerAcceso, qAcceso } from "./acceso-db";
+import { POR_ASIGNAR } from "./cita-por-asignar";
+import { soltarRetencion } from "./cobros";
+import { cfgSql } from "./config";
 import { aQuien, cancelarCitaNegocio } from "./citas-negocio";
 import { AVISOS, citaDelNegocio, citaPaso } from "./citas-flujo";
 import { cambiarPersona } from "./citas-salidas";
@@ -24,6 +27,8 @@ export async function relevar(x: { negocio: string; numero: string; a: string; a
     const o = await citaDelNegocio(c, x.negocio, x.numero, true);
     if (!o || !["pending", "change_proposed", "confirmed"].includes(o.status) || o.detail === "done" || o.detail === "noshow" || o.mid === a) return YA;
     if (x.causa === "asignada" && o.mid) return no("Esa cita ya tiene quien la atienda.", "Someone already has that booking.");
+    if (!o.mid && (await c.query(`select 1 from cita_relevos where operation_id = $1::bigint and devolver and devuelta_at is null`, [o.id])).rowCount)
+      return no("El depósito de esta cita está en la cuenta de quien se fue: se cancela y se devuelve completo.", "This booking’s deposit is in the account of whoever left: it is cancelled and refunded in full.");
     // La hora que se había propuesto era de quien se va: se cierra y la cita sigue a su hora.
     await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and kind = 'time' and status = 'open'`, [o.id]);
     const q = await aQuien(c, o, true), p = q.L.find((z) => z.id === a);
@@ -47,21 +52,33 @@ export async function paraAsignar(negocio: string, numero: string): Promise<{ no
   });
 }
 
-/* Cada minuto. (1) Lo que cobró la silla de quien se fue: se cancela y se devuelve. (2) El aviso al cliente: uno por cita, con lo que quedó. Si está por asignar y hay tiempo, espera una hora
-   (lo normal es que el negocio ponga a alguien enseguida); si la cita es en menos de un día, sale ya. */
+/* Lo anotado «por devolver» se da por hecho solo mirando el dinero: cuando ya no queda nada cobrado sin devolver ni retenido en esa cita, o su devolución va en camino. Nunca porque la
+   cancelación dijo que sí. Lo que la pasarela rechaza lo tiene el equipo de dinero (alerta), y aquí sigue abierto hasta que vuelva. */
+export async function cerrarDevueltas(): Promise<number> {
+  return (await qAcceso({ sistema: "cobros" }, `update cita_relevos z set devuelta_at = now(), avisado_at = coalesce(z.avisado_at, now()) from operations o
+      where z.devolver and z.devuelta_at is null and o.id = z.operation_id and o.status not in ('pending', 'change_proposed', 'confirmed')
+        and not exists (select 1 from payments p where p.operation_id = o.id and p.kind <> 'plan' and p.status in ('held', 'captured', 'partially_refunded') and p.amount_cents > coalesce(p.refunded_cents, 0)
+                          and not exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'pending'))`)).rowCount ?? 0;
+}
+/* Cada minuto. (1) Se cancelan y se devuelven: las que cobró la silla de quien se fue, y las que siguen por asignar cuando ya pasó su hora y el tiempo de marcarlas (nadie la atendió).
+   (2) El aviso al cliente: uno por cita, con lo que quedó. Si está por asignar y hay tiempo, espera una hora (lo normal es que el negocio ponga a alguien enseguida); si la cita es en menos
+   de un día, sale ya. */
 export async function barrerRelevos(numero: string | null = null): Promise<number> {
   let n = 0;
   const D = (await db().query<{ op: string; negocio: string; numero: string; status: string }>(
-    `select r.id::text as op, r.business_id as negocio, o.number as numero, o.status from cita_relevos r join operations o on o.id = r.operation_id
-      where r.devolver and r.devuelta_at is null and r.created_at > now() - interval '30 days' and ($1::text is null or o.number = $1) order by r.created_at, r.id limit 50`, [numero])).rows;
+    `select o.id::text as op, o.business_id as negocio, o.number as numero, o.status from operations o
+      where o.id in (select z.operation_id from cita_relevos z where (z.devolver and z.devuelta_at is null) or z.created_at > now() - interval '120 days') and ${POR_ASIGNAR}
+        and o.status in ('pending', 'change_proposed', 'confirmed') and ($1::text is null or o.number = $1)
+        and (exists (select 1 from cita_relevos z where z.operation_id = o.id and z.devolver and z.devuelta_at is null)
+          or (o.status = 'confirmed' and o.scheduled_at + make_interval(mins => coalesce(o.duration_min, 30)) < now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")})))
+      order by o.scheduled_at, o.id limit 50`, [numero])).rows;
   for (const x of D) try {
-    if (["pending", "change_proposed", "confirmed"].includes(x.status)) {
-      const r = x.status === "confirmed" ? await cancelarCitaNegocio(x.negocio, x.numero, "Quien te iba a atender ya no está disponible.", null, true) : await citaPaso(x.negocio, x.numero, "nopuedo", "");
-      if (!r.ok) continue;
-    }
-    await db().query(`update cita_relevos set devuelta_at = now(), avisado_at = coalesce(avisado_at, now()) where id = $1::bigint`, [x.op]);
+    const r = x.status === "confirmed" ? await cancelarCitaNegocio(x.negocio, x.numero, "Quien te iba a atender ya no está disponible.", null, true) : await citaPaso(x.negocio, x.numero, "nopuedo", "", undefined, null, undefined, true);
+    if (!r.ok) { console.error(`[relevos] ${x.numero}: ${r.msg.es}`); continue; }
+    await soltarRetencion(x.op, { es: "Quien la atendía se fue", en: "Whoever had it left" }); // lo aprobado y retenido de un trabajo que no se terminó
     n++;
   } catch (e) { console.error(`[relevos] ${x.numero}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
+  await cerrarDevueltas();
   const L = (await db().query<{ op: string; numero: string; con: string | null; status: string; hasta: string }>(
     `select o.id::text as op, o.number as numero, m.display_name as con, o.status, r.hasta::text from operations o
        join lateral (select max(z.id) as hasta, min(z.created_at) as desde, bool_or(z.devolver and z.devuelta_at is null) as falta from cita_relevos z where z.operation_id = o.id and z.avisado_at is null) r on r.hasta is not null
@@ -72,7 +89,11 @@ export async function barrerRelevos(numero: string | null = null): Promise<numbe
     // Reclamar primero: dos barridos a la vez no lo mandan dos veces.
     if (!(await db().query(`update cita_relevos set avisado_at = now() where operation_id = $1::bigint and avisado_at is null and id <= $2::bigint`, [x.op, x.hasta])).rowCount) continue;
     if (!["pending", "change_proposed", "confirmed"].includes(x.status)) continue; // ya terminó o se canceló: eso tiene su propio aviso
-    await AVISOS.cliente(x.numero, x.con ? "cita_pasada" : "cita_por_asignar", x.con ? { con: x.con.split(" ")[0]! } : {}, { unaVez: `relevo:${x.op}:${x.hasta}` });
+    try { await AVISOS.cliente(x.numero, x.con ? "cita_pasada" : "cita_por_asignar", x.con ? { con: x.con.split(" ")[0]! } : {}, { unaVez: `relevo:${x.op}:${x.hasta}` }); } catch (e) {
+      // No salió: se suelta lo reclamado y va en la vuelta siguiente (unaVez no deja que salga dos veces).
+      await db().query(`update cita_relevos set avisado_at = null where operation_id = $1::bigint and id <= $2::bigint and avisado_at > now() - interval '10 minutes'`, [x.op, x.hasta]).catch(() => undefined);
+      console.error(`[relevos] aviso ${x.numero}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); continue;
+    }
     n++;
   }
   return n;

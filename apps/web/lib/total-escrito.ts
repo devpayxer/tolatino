@@ -1,4 +1,5 @@
 import "server-only";
+import { SIN_QUIEN, sinNadie } from "./cita-por-asignar";
 import { cfgSql } from "./config";
 import type { PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
@@ -43,6 +44,7 @@ export async function pasoPro(negocio: string, numero: string, paso: "consulta" 
   const r = await txAuditada(alGuardar, async (c): Promise<Res> => {
     const o = await leerPro(c, "o.business_id = $1 and o.number = $2", [negocio, numero]);
     if (!o) return no("Esa consulta no existe.", "That consultation does not exist.");
+    if (await sinNadie(c, o.id)) return SIN_QUIEN;
     if (paso === "consulta") {
       if (o.status !== "confirmed" || o.detail) return no("Esta consulta ya cambió. Actualiza la pantalla.", "This consultation already changed. Refresh the screen.");
       await c.query(`update operations set status_detail = 'consulted', updated_at = now() where id = $1::bigint`, [o.id]);
@@ -80,6 +82,7 @@ export async function mandarTotal(negocio: string, numero: string, f: TotalIn, a
   const r = await txAuditada(alGuardar, async (c): Promise<Res> => {
     const o = await leerPro(c, "o.business_id = $1 and o.number = $2", [negocio, numero]);
     if (!o) return no("Esa consulta no existe.", "That consultation does not exist.");
+    if (await sinNadie(c, o.id)) return SIN_QUIEN;
     if (o.status !== "confirmed" || !["consulted", "quote"].includes(o.detail ?? "")) return no("El total se manda después de la consulta.", "The total is sent after the consultation.");
     // Crédito: la consulta se descuenta si el servicio lo dice (y nunca más que el honorario).
     const credit = o.det?.cred && o.det?.k === "cons" ? Math.min(fee, Math.max(0, Math.round(Number(o.det?.honorario ?? 0)))) : 0;

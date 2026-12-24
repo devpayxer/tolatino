@@ -22,14 +22,15 @@ _Pantallas: Panel › Tu página › Equipo › la persona; Hoy › una cita por
 | Caso | Qué pasa |
 |---|---|
 | No tiene citas | Confirmas y sale. No hay nada que elegir. |
-| Tiene un trabajo empezado | No se puede dejar por asignar: ciérralo en Hoy o pásaselo a otra persona. |
+| Tiene una cita empezada, o de una hora que ya pasó y sin marcar | No se deja por asignar ni se cancela desde aquí: márcala en Hoy o pásasela a otra persona. |
 | Hay depósitos y eliges cancelar | Hace falta Cobros y plan. Quien no lo tiene se lo pide al dueño. |
-| Una devolución no sale | La cita queda cancelada y la persona sigue en tu equipo. Te decimos cuál fue. |
+| Una devolución no sale | La cita queda cancelada y la persona sigue en tu equipo hasta que ese dinero vuelva. Te decimos cuál fue y el equipo de To'Latino ya la está viendo. Mientras tanto, puedes quitarle lo que hace en tu panel. |
 | Renta una silla y cobró el depósito en su cuenta | Esa cita se cancela y se devuelve completa: ese dinero no está en la cuenta del negocio. |
-| Una cita por asignar | No se confirma ni cambia de hora hasta que le pongas a alguien. Su lugar sigue guardado: quien pide con «Cualquiera» no se lo queda. |
+| Una cita por asignar | No se confirma, no cambia de hora ni se marca («Llegó», «No llegó») hasta que le pongas a alguien, aunque su hora ya haya pasado. Su lugar sigue guardado: quien pide con «Cualquiera» no se lo queda. |
+| Nadie la tomó y pasó el tiempo de marcarla | Se cancela sola y al cliente se le devuelve lo que pagó. |
 | Pasa una hora sin asignar, o la cita es en menos de un día | El cliente recibe un aviso: su cita sigue en pie y le diremos quién lo atiende. |
 | La persona se sale sola | Sus citas quedan por asignar y te avisamos cuántas son. |
-| También reparte para ti | Eso se quita aparte, en Entrega › Tus repartidores. |
+| También reparte para ti | Eso se quita aparte, en Entrega › Tus repartidores. Si se salió sola, se le avisa de que sigue repartiendo. |
 | Eres dueño y quieres salirte | No se puede desde el panel. Escríbenos por Ayuda y Soporte. |
 
 ## Preguntas frecuentes
@@ -61,14 +62,15 @@ _Pantallas: Panel › Tu página › Equipo › la persona; Hoy › una cita por
 | Case | What happens |
 |---|---|
 | They have no bookings | You confirm and they are out. There is nothing to choose. |
-| They have a job in progress | It cannot be left to assign: close it in Today or hand it to someone else. |
+| They have a booking in progress, or already past and not marked | It cannot be left to assign or cancelled from here: mark it in Today or hand it to someone else. |
 | There are deposits and you choose to cancel | You need Payouts and plan. Whoever does not have it asks the owner. |
-| A refund does not go through | The booking is cancelled and the person stays on your team. We tell you which one it was. |
+| A refund does not go through | The booking is cancelled and the person stays on your team until that money is back. We tell you which one it was and the To'Latino team is already on it. Meanwhile, you can take away what they do in your dashboard. |
 | They rent a chair and took the deposit in their account | That booking is cancelled and refunded in full: the money is not in the business’s account. |
-| A booking to assign | It cannot be confirmed or moved until you pick someone. Its place stays held: whoever books with «Anyone» does not take it. |
+| A booking to assign | It cannot be confirmed, moved or marked («Arrived», «No-show») until you pick someone, even if its time has passed. Its place stays held: whoever books with «Anyone» does not take it. |
+| Nobody took it and the time to mark it went by | It cancels itself and the client gets back what they paid. |
 | An hour goes by unassigned, or the booking is less than a day away | The client gets a notice: the booking still stands and we will tell them who sees them. |
 | The person leaves on their own | Their bookings are left to assign and we tell you how many. |
-| They also deliver for you | Remove that separately, in Delivery › Your drivers. |
+| They also deliver for you | Remove that separately, in Delivery › Your drivers. If they left on their own, they are told they still deliver. |
 | You are the owner and want to leave | You cannot do it from the dashboard. Write to us in Help and Support. |
 
 ### FAQ

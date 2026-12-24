@@ -56,7 +56,7 @@ const diaCorto = (ymd: string): Bi => { const d = Number(ymd.slice(8)), m = Numb
 export async function aQuien(c: Q, o: Op, relevo = false): Promise<{ no: Bi | null; L: Persona[] }> {
   const nadie = (es: string, en: string) => ({ no: { es, en }, L: [] });
   const empezada = relevo && !!o.detail && o.detail !== "seg";
-  if (o.fin >= 0 && !empezada) return nadie("Esta cita ya pasó.", "This booking is already over.");
+  if (o.fin >= 0 && !relevo) return nadie("Esta cita ya pasó.", "This booking is already over.");
   const abierta = await propuestaAbierta(c, o.id);
   if (abierta) return { no: HAY_CAMBIO[abierta], L: [] };
   const x = await contexto(c, o.biz, CATS, { loAceptado: true });
@@ -79,7 +79,7 @@ export async function aQuien(c: Q, o: Op, relevo = false): Promise<{ no: Bi | nu
     L = L.filter((p) => lic.has(p.id));
     if (!L.length) return nadie("Nadie más en tu equipo tiene su licencia verificada para esta cita.", "Nobody else on your team has a verified license for this booking.");
   }
-  if (empezada) return { no: null, L };
+  if (empezada || o.fin >= 0) return { no: null, L }; // `fin` ≥ 0 solo con relevo: la hora ya pasó y se dice quién la atendió
   const occ = await ocupadas(c, i >= DIAS ? { ...x, hoy: o.ymd } : x, o.id);
   L = L.filter((p) => trabaja(x, p, i, m, o.dur) && !occ.some((z) => z.m === p.id && z.ymd === o.ymd && m < z.e && z.s < m + o.dur + o.buf));
   return L.length ? { no: null, L } : nadie("Nadie más está libre a esa hora. Propón otra hora o cancélala.", "Nobody else is free at that time. Propose another time or cancel it.");
@@ -217,7 +217,9 @@ export async function cancelarCitaNegocio(negocio: string, numero: string, motiv
     await ponerAcceso(c, { negocio });
     const o = await citaDelNegocio(c, negocio, numero, true);
     if (!o) return NO_ES;
-    if (!cancelable(o)) return YA;
+    // E-4 · Lo cancela el sistema porque quien la llevaba se fue: también si ya había empezado (nadie la va a terminar).
+    const deQuienSeFue = actorId === null && o.status === "confirmed" && (await porAsignar(c, o));
+    if (!cancelable(o) && !deQuienSeFue) return YA;
     if (conDinero(o) && pagar !== true) return SIN_COBROS;
     await c.query(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now(), cancel_reason = 'negocio', details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ perdio: false, motivoNeg: mot })]);
     await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);

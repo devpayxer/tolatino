@@ -269,6 +269,8 @@ function PanelBase({ enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraP
   // Eventos en el Catálogo del Super Admin); el interruptor del negocio y la pausa de To'Latino deciden si sus eventos salen.
   const evts = d.evtAplica && (d.kind === "owner" || d.partes.includes("all") || d.partes.includes("evt"));
   const mnav = [...(pagina ? [{ k: "pag", l: E2("Tu página", "Your page"), icon: "store" }] : []), ...(hoyP ? [{ k: "hoy", l: E2("Hoy", "Today"), icon: "home" }, { k: "cli", l: E2("Clientes", "Clients"), icon: "users" }] : []), ...(msgs ? [{ k: "msg", l: E2("Mensajes", "Messages"), icon: "chat" }] : []), ...(vende && !d.sells ? [{ k: "mod", l: E2("Lo que vendes", "What you sell"), icon: "grid" }] : []), ...(evts && !(d.sells && vende) ? [{ k: "evt", l: E2("Eventos", "Events"), icon: "ticket" }] : []),
+    // E-5 · Quien lleva pocas partes tiene en la barra también Entrega y Cobros: su trabajo del día no queda escondido en Más (quien es dueño, como siempre).
+    ...(d.kind !== "owner" && !pagina && !hoyP ? [...(vende && d.sells ? [{ k: "mod", l: E2("Lo que vendes", "What you sell"), icon: "grid" }] : []), ...(entrega ? [{ k: "dlv", l: E2("Entrega", "Delivery"), icon: "truck" }] : []), ...(cobra ? [{ k: "pay", l: E2("Cobros", "Payouts"), icon: "card" }] : [])] : []),
     // 7e · Más (El Compa, Ayuda, Ayuda y Soporte) para todo miembro del panel, también sin «Lo que vendes».
     { k: "mas", l: E2("Más", "More"), icon: "grid" }];
   const mtabs = new Set(mnav.map((n) => n.k));
@@ -389,7 +391,7 @@ function PanelBase({ enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraP
           <span style={{ flex: 1, minWidth: 0, textAlign: "right", font: `600 9.5px ${MONO}`, letterSpacing: ".08em", color: "var(--tl-pro-ink)" }}>{ed.F.dirty ? E2("CAMBIOS SIN GUARDAR", "UNSAVED CHANGES") : ""}</span>
           <Button size="lg" icon="check" disabled={!(ed.F.dirty || ed.always) || !ed.valid || pending} onClick={() => commit(ed)}>{ed.l}</Button>
         </div>
-      ) : !desk && mnav.length > 1 ? (
+      ) : !desk ? (
         <div style={{ position: "sticky", bottom: 0, zIndex: 40, background: "rgba(247,246,243,.96)", backdropFilter: "blur(14px)", borderTop: "1px solid rgba(11,14,18,.08)", padding: "8px 8px 14px", display: "grid", gridTemplateColumns: `repeat(${mnav.length},minmax(0,1fr))` }}>
           {mnav.map((n) => { const on = n.k === sec || (n.k === "mas" && ["mod", "dlv", "env", "pay", "evt", "cpa"].includes(sec) && !mtabs.has(sec)); return (
             <div key={n.k} role="link" onClick={() => go(n.k as Ruta["sec"])} {...tec(() => go(n.k as Ruta["sec"]))} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, padding: "6px 0", cursor: "pointer", color: on ? "var(--tl-ink)" : "rgba(11,14,18,.6)" }}>
@@ -597,7 +599,7 @@ function resumen(c: Ctx, k: string) {
 /* Tu página (DASH-PAGINA, inicio del panel). */
 function pagina(c: Ctx): (Bloque | null)[] {
   const { d, E2, es } = c, f = d.fuerza, out: (Bloque | null)[] = [...avisosAdmin(c, "pag")];
-  if (d.st.closedToday) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("Cerraste por hoy: tu página dice «Cerrado hoy» y no recibes pedidos ni citas. Mañana abres normal.", "You closed for today: your page says “Closed today” and you get no orders or bookings. Tomorrow you open as usual."), cta: E2("Abrir", "Open"), onCta: () => c.run(() => cerrarPorHoy(d.id, false), E2("Abierto otra vez.", "Open again.")) });
+  if (d.st.closedToday) out.push({ type: "note", tone: "warn", icon: "clock", t: cerradoHoy(c), cta: E2("Abrir", "Open"), onCta: () => c.run(() => cerrarPorHoy(d.id, false), E2("Abierto otra vez.", "Open again.")) });
   out.push({
     type: "hero", t: d.name, ini: d.ph ? "" : d.name.slice(0, 1), ph: d.ph ? `url("${d.ph}")` : "", st: d.st.text.toUpperCase(),
     stFg: d.st.open ? "var(--tl-signal)" : "var(--tl-pro)", stDot: d.st.open ? "var(--tl-signal)" : "var(--tl-pro)", plan: d.pro ? "PRO" : "FREE", planV: d.pro ? "pro" : "filter",
@@ -632,14 +634,18 @@ function pagina(c: Ctx): (Bloque | null)[] {
   return out;
 }
 
+/* E-5 · Quién cerró por hoy: tú, o la persona de tu equipo que lo tocó. */
+const cerradoHoy = ({ E2, d }: Ctx) => d.st.cerro
+  ? E2(`${d.st.cerro} cerró por hoy: tu página dice «Cerrado hoy» y no recibes pedidos ni citas. Mañana abres normal.`, `${d.st.cerro} closed for today: your page says “Closed today” and you get no orders or bookings. Tomorrow you open as usual.`)
+  : E2("Cerraste por hoy: tu página dice «Cerrado hoy» y no recibes pedidos ni citas. Mañana abres normal.", "You closed for today: your page says “Closed today” and you get no orders or bookings. Tomorrow you open as usual.");
 /* Hoy (DASH-HOY): pedidos de Comida (2c). Citas, mensajes y reseñas llegan con sus bloques. */
 function hoy(c: Ctx): (Bloque | null)[] {
   const { d, E2, es } = c, out: (Bloque | null)[] = [...avisosAdmin(c, "hoy"), ...d.anuncios.map((a): Bloque => ({ type: "note", tone: "info", icon: "bell", t: a.text }))];
-  if (d.st.closedToday) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("Cerraste por hoy: tu página dice «Cerrado hoy» y no recibes pedidos ni citas. Mañana abres normal.", "You closed for today: your page says “Closed today” and you get no orders or bookings. Tomorrow you open as usual."), cta: E2("Abrir", "Open"), onCta: () => c.run(() => cerrarPorHoy(d.id, false), E2("Abierto otra vez.", "Open again.")) });
+  if (d.st.closedToday) out.push({ type: "note", tone: "warn", icon: "clock", t: cerradoHoy(c), cta: E2("Abrir", "Open"), onCta: () => c.run(() => cerrarPorHoy(d.id, false), E2("Abierto otra vez.", "Open again.")) });
   const [y, m, dd] = d.hoy.fecha.split("-").map(Number), hora = fmtHora(Number(d.hoy.hm.slice(0, 2)) + Number(d.hoy.hm.slice(3)) / 60);
   const fecha = es ? `${DIA_L(es)[d.hoy.dow]!} ${dd} ${MES(es)[m! - 1]!.toUpperCase()}` : `${DIA_L(es)[d.hoy.dow]!} ${MES(es)[m! - 1]!.toUpperCase()} ${dd}`;
   void y;
-  out.push({ type: "head", eye: `${E2("HOY", "TODAY")} · ${fecha} · ${hora}`, t: `${d.hoy.saludo}, ${d.owner ?? d.name}` });
+  out.push({ type: "head", eye: `${E2("HOY", "TODAY")} · ${fecha} · ${hora}`, t: `${d.hoy.saludo}, ${d.yo ?? d.owner ?? d.name}` }); // E-5 · saluda a quien abre, no siempre a quien es dueño
   // 9h · Acceso anticipado (§3.1): la ciudad todavía no abre; el negocio arma su página y sabe cuándo se verá.
   if (!d.ciudadAbierta) out.push({ type: "note", tone: "info", icon: "calendar", t: E2(`Tu página se ve el día que abra ${d.ciudad}. Mientras, ármala: lo que vendes, tu horario y tus fotos.`, `Your page shows the day ${d.ciudad} opens. Meanwhile, build it: what you sell, your hours and your photos.`) });
   out.push(...avisosPrueba(c, "hoy"));
@@ -990,7 +996,7 @@ function masBloques(c: Ctx): Bloque[] {
       // 8i · Mi cuenta en las cuatro apps (Apple 5.1.1(v), Google Play): idioma, teléfono, privacidad y Borrar mi cuenta (guardián borrarCuentaEnCadaApp).
       { icon: "shield", t: E2("Mi cuenta y ajustes", "My account and settings"), s: E2("Tu teléfono, idioma, privacidad y borrar tu cuenta.", "Your phone, language, privacy and deleting your account."), onClick: () => c.nav("/cuenta/ajustes") },
       ...(d.kind !== "owner" && !d.soloVer ? [{ icon: "right", t: E2("Salir de este equipo", "Leave this team"), s: c.ui.salgo ? E2("¿Seguro? Toca otra vez para salir. Tus citas quedan por asignar y el negocio se entera.", "Sure? Tap again to leave. Your bookings go back to be assigned and the business is told.") : E2("Dejas de abrir este panel. Tu cuenta sigue igual.", "You stop opening this dashboard. Your account stays the same."),
-        onClick: () => { if (!c.ui.salgo) c.setUi({ salgo: true }); else if (!c.pending) void c.run(() => equipoSalir(d.id), E2("Saliste del equipo.", "You left the team."), () => window.location.assign("/cuenta")); } }] : []),
+        onClick: () => { if (!c.ui.salgo) c.setUi({ salgo: true }); else if (!c.pending) void c.run(() => equipoSalir(d.id), (r: { reparte?: boolean }) => (r.reparte ? E2("Saliste del equipo. Sigues repartiendo para este negocio: eso se deja aparte, en la app Repartidor.", "You left the team. You still deliver for this business: leave that separately, in the Driver app.") : E2("Saliste del equipo.", "You left the team.")), () => setTimeout(() => window.location.assign("/cuenta"), 2500)); } }] : []),
       { icon: "help", t: E2("Ayuda", "Help"), s: E2("Cómo funciona cada parte de tu panel, en español y en inglés.", "How each part of your dashboard works, in Spanish and English."), onClick: () => window.location.assign("/ayuda?t=panel") },
       // 7b · Ayuda y Soporte (DASH-MAS L1298, hueco #8): los casos del negocio con To'Latino.
       // 8f · Reportar un problema (algo no funciona en la app; hueco #5): el caso es del negocio, con la pantalla y lo que pasó.

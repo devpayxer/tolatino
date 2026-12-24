@@ -258,6 +258,10 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
   const anuncios = (await db().query<{ id: string; text: Bi }>(
     `select a.id::text, a.text from announcements a where a.city_id = $1 and a.audience = 'negocios' and a.retired_at is null and a.from_at <= now() and a.to_at > now() order by a.from_at desc, a.id desc limit 2`, [b.city])).rows
     .map((x) => ({ id: x.id, text: x.text[lang] ?? x.text.es }));
+  // E-5 · Si «Cerrar por hoy» lo tocó otra persona del equipo, se dice quién (audit_entries_target_idx; solo cuando está cerrado).
+  const cerro = b.closed_today ? (await db().query<{ n: string | null }>(
+    `select case when a.actor_id::text <> $2 then u.first_name end as n from audit_entries a left join users u on u.id::text = a.actor_id::text
+      where a.target_kind = 'business' and a.target_id = $1 and a.action = 'panel.cerrar_hoy' order by a.at desc limit 1`, [id, acc.yo.id])).rows[0]?.n ?? null : null;
   return {
     anuncios, especiales: esp, feriados: fer, avisosOff: avOff, fueraTurno: avP.some((x) => x.pref === "turno" && !x.off),
     resenas: rs, novedades: nv, cupones: cu,
@@ -269,7 +273,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     trial: pag && tr && tr.on ? tr : null, trialUsed: b.sub_used, onb, sells, mods: b.mods, evtAplica: b.evt_aplica,
     // 9n · Cotizaciones y Staff en pausa de To’Latino (el motivo que ve el dueño; null = no están en pausa; el motivo siempre se escribe).
     pausas: { cot: b.pausa_cot, staff: b.pausa_staff }, op: b.op, itemsW, items,
-    st: { open: st.open, text: st.text, closedToday: b.closed_today },
+    st: { open: st.open, text: st.text, closedToday: b.closed_today, cerro }, yo: acc.soloVer ? null : acc.yo.first_name,
     // Lo que hizo To'Latino (triángulo): el dueño siempre ve qué pasó y por qué.
     adm: { status: b.status, reason: b.status_reason, tempUntil: b.temp_until, tempReason: b.temp_reason, nombre: !!b.admin_edits?.name, about: !!b.admin_edits?.about, fotos: quitadas.map((x) => x.note ?? ""), reclamo: acc.kind === "owner" && b.reclamo_aviso ? b.reclamo_aviso : null },
     ver: pag ? { phone: telefonoBonito(b.phone), phoneOk: !!b.phone && b.phone === b.owner_phone, email: b.email_ok ? b.email : null, sello: b.verified ? "ok" : (b.sello as string | null) ?? "none", selloNote: b.sello_note }

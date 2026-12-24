@@ -29,6 +29,7 @@ async function ponerDueno(c: PoolClient, bid: string, uid: string, razon: "trans
 /* Fusionar: `dup` se une a `queda`. Reseñas (las que no chocan con una de la misma persona en el que queda), seguidores y guardados pasan al que
    queda; el duplicado queda «merged» (sale de todo y su ficha redirige). Si el que queda no tiene dueño y el duplicado sí, el dueño pasa con él. */
 export async function aplicarFusion(c: PoolClient, x: { queda: string; dup: string; aprobo: string; motivo: string }): Promise<Aplicado> {
+  for (const id of [x.queda, x.dup].sort()) await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [id]); // E-4 · quien sale suelta sus citas: el mismo candado que reservar y confirmar, y antes que las filas
   const L = (await c.query<{ id: string; name: string; status: string; owner: string | null; city_id: string }>(
     `select id, name, status, owner_user_id::text as owner, city_id from businesses where id = any($1::text[]) order by id for update`, [[x.queda, x.dup]])).rows;
   const q = L.find((b) => b.id === x.queda), d = L.find((b) => b.id === x.dup);
@@ -82,6 +83,7 @@ export async function aplicarCategoria(c: PoolClient, x: { id: string; a: string
 /* Transferir el dueño: el nuevo entra al panel como dueño (todo el acceso) y el anterior sale; los dos reciben su aviso. La cuenta de cobro
    (Stripe) es del NEGOCIO: no cambia; si el nuevo dueño cobra a otro nombre, la reconecta en su panel › Cobros. */
 export async function aplicarTransferencia(c: PoolClient, x: { id: string; a: string }): Promise<Aplicado> {
+  await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [x.id]); // E-4 · quien sale suelta sus citas: el mismo candado que reservar y confirmar, y antes que las filas
   const b = (await c.query<{ name: string; status: string; owner: string | null }>(`select name, status, owner_user_id::text as owner from businesses where id = $1 for update`, [x.id])).rows[0];
   if (!b || !VIVO.includes(b.status)) return { ok: false, msg: "El negocio ya no está activo." };
   if (b.owner === x.a) return { ok: false, msg: "Esa persona ya es la dueña." };

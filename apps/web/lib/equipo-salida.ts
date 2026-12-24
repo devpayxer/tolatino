@@ -3,6 +3,7 @@ import { qAcceso, ponerAcceso } from "./acceso-db";
 import { db, tx } from "./db";
 import type { DevCuenta } from "./devolucion-cancelar";
 import { uuidONulo } from "./llave-sql";
+import { cerrarDevueltas } from "./citas-relevo";
 
 /* Equipo E-4 (docs/diseno/plan/carril-equipo.md) · Lo que tiene a su nombre alguien del equipo, y qué hacer con eso ANTES de que se vaya (o deje de atender). Tres salidas: pasarlo a
    otra persona, dejarlo por asignar, o cancelarlo con aviso y devolución. Fresha obliga a mover las citas antes de archivar a alguien, y Square avisa cuántas tiene: aquí se ven las dos cosas
@@ -17,11 +18,11 @@ export const esSalida = (x: unknown): x is Salida => x === "pasar" || x === "sol
 export type Hecho = { pasadas: number; sueltas: number; canceladas: number };
 
 type Viva = { id: string; numero: string; status: string; empezada: boolean; dinero: boolean; silla: boolean };
-/* Sus citas vivas. `dinero`: hay algo retenido o cobrado sin devolver; `silla`: ese dinero está en la cuenta de la silla que renta. */
+/* Sus citas vivas. `empezada`: en marcha, o su hora ya pasó y nadie dijo cómo terminó. `dinero`: hay algo retenido o cobrado sin devolver; `silla`: ese dinero está en la cuenta de la silla que renta. */
 async function vivas(negocio: string, mid: string): Promise<Viva[]> { // `payments` está protegida por fila: sin decir qué negocio pide, el dinero no se ve
   return (await qAcceso<Viva>({ negocio },
-    `select v.id::text, v.number as numero, v.status, v.detalle not in ('', 'seg') as empezada, coalesce(p.hay, false) as dinero, coalesce(p.hay, false) and m.kind = 'renter' and b.svc_model = 'chair' as silla
-       from citas_vivas_de($1::uuid) v join business_members m on m.id = $1::uuid and m.business_id = $2 join businesses b on b.id = m.business_id
+    `select v.id::text, v.number as numero, v.status, (v.detalle not in ('', 'seg') or (o.status = 'confirmed' and v.scheduled_at + make_interval(mins => coalesce(o.duration_min, 30)) < now())) as empezada, coalesce(p.hay, false) as dinero, coalesce(p.hay, false) and m.kind = 'renter' and b.svc_model = 'chair' as silla
+       from citas_vivas_de($1::uuid) v join operations o on o.id = v.id join business_members m on m.id = $1::uuid and m.business_id = $2 join businesses b on b.id = m.business_id
        left join lateral (select true as hay from payments x where x.operation_id = v.id and x.kind <> 'plan' and x.status in ('held', 'captured', 'partially_refunded') limit 1) p on true
       order by v.scheduled_at, v.id`, [mid, negocio])).rows;
 }
@@ -47,7 +48,16 @@ export async function queTiene(negocio: string, miembro: string): Promise<QueTie
 
 const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } as Bi });
 const MOTIVO: Bi = { es: "Quien te iba a atender ya no está disponible.", en: "The person who was going to see you is no longer available." };
-const fallo = (d: DevCuenta) => d.fallidas + d.retenidas > 0;
+const fallo = (d: DevCuenta) => d.fallidas > 0; // una retención que no se soltó no es dinero cobrado: la sigue soltando su barrido
+/* La devolución que no salió queda anotada a nombre de esa persona: mientras el dinero no vuelva (el equipo de dinero ya tiene la alerta), no se la quita. */
+const anotarSinDevolver = (negocio: string, op: string, mid: string) => db().query(
+  `insert into cita_relevos (operation_id, business_id, city_id, de_member, causa, devolver, avisado_at) select o.id, o.business_id, o.city_id, $3::uuid, 'quitada', true, now() from operations o
+    where o.id = $1::bigint and o.business_id = $2 and not exists (select 1 from cita_relevos z where z.operation_id = o.id and z.devolver and z.devuelta_at is null)`, [op, negocio, mid]);
+/* Las devoluciones que siguen sin salir de alguien (número de la primera). */
+export async function sinDevolver(negocio: string, mid: string): Promise<string | null> {
+  await cerrarDevueltas();
+  return (await db().query<{ n: string }>(`select o.number as n from cita_relevos z join operations o on o.id = z.operation_id where z.business_id = $1 and z.de_member = $2::uuid and z.devolver and z.devuelta_at is null order by z.id limit 1`, [negocio, mid])).rows[0]?.n ?? null;
+}
 
 /* Hace lo elegido con cada cita viva, ANTES de que la persona salga. Una cita, una transacción (con su candado). Si algo que tenía que devolverse no salió, se detiene: la persona no se
    quita todavía y se dice cuál. Lo cobrado en la cuenta de una silla rentada se cancela con devolución siempre: nadie más puede atender lo que esa silla ya cobró. */
@@ -56,16 +66,17 @@ export async function resolverLoSuyo(x: { negocio: string; miembro: string; que:
   if (!L.length) return { ok: true, hecho };
   if (!x.ord) return no("Tiene citas por venir, y tú no llevas Hoy y pedidos. Pídeselo a quien es dueño.", "They have upcoming bookings, and you do not have Today and orders. Ask the owner.");
   const cancela = L.filter((v) => x.que === "cancelar" || v.silla);
-  if (cancela.some((v) => v.empezada)) return no("Tiene un trabajo empezado con dinero de por medio. Ciérralo primero en Hoy.", "They have a job in progress with money involved. Close it first in Today.");
-  if (x.que === "soltar" && L.some((v) => v.empezada)) return no("Tiene un trabajo empezado. Ciérralo en Hoy, o pásaselo a otra persona.", "They have a job in progress. Close it in Today, or hand it to someone else.");
+  if (cancela.some((v) => v.empezada)) return no("Tiene una cita empezada o de una hora que ya pasó. Márcala primero en Hoy: esa no se cancela desde aquí.", "They have a booking in progress or already past. Mark it first in Today: that one cannot be cancelled from here.");
+  if (x.que === "soltar" && L.some((v) => v.empezada)) return no("Tiene una cita empezada o de una hora que ya pasó. Márcala en Hoy, o pásasela a otra persona.", "They have a booking in progress or already past. Mark it in Today, or hand it to someone else.");
   if (cancela.some((v) => v.dinero) && !x.pay) return no("Hay depósitos por devolver, y tú no llevas Cobros. Pídeselo a quien es dueño.", "There are deposits to refund, and you do not have Payouts. Ask the owner.");
   if (x.que === "pasar" && !uuidONulo(x.a)) return no("Elige a quién se las pasas.", "Choose who takes them.");
   const { cancelarCitaNegocio } = await import("./citas-negocio"), { citaPaso } = await import("./citas-flujo"), { relevar } = await import("./citas-relevo");
   for (const v of L) {
     if (cancela.includes(v)) {
-      const r = v.status === "confirmed" ? await cancelarCitaNegocio(x.negocio, v.numero, MOTIVO.es, x.actor, x.pay) : await citaPaso(x.negocio, v.numero, "nopuedo", x.actor);
+      const r = v.status === "confirmed" ? await cancelarCitaNegocio(x.negocio, v.numero, MOTIVO.es, x.actor, x.pay) : await citaPaso(x.negocio, v.numero, "nopuedo", x.actor, undefined, null, undefined, true);
       if (!r.ok) return no(`La cita ${v.numero} no se pudo cancelar: ${r.msg.es}`, `Booking ${v.numero} could not be cancelled: ${r.msg.en}`);
       hecho.canceladas++;
+      if ("devolucion" in r && r.devolucion && fallo(r.devolucion)) await anotarSinDevolver(x.negocio, v.id, x.miembro);
       if ("devolucion" in r && r.devolucion && fallo(r.devolucion)) return no(`La cita ${v.numero} quedó cancelada, pero su devolución todavía no sale. La persona sigue en tu equipo: vuelve a intentarlo cuando esté devuelta.`, `Booking ${v.numero} is cancelled, but its refund has not gone through yet. The person is still on your team: try again once it is refunded.`);
     } else if (x.que === "pasar") {
       const r = await relevar({ negocio: x.negocio, numero: v.numero, a: x.a!, actor: x.actor, causa: "pasada" });

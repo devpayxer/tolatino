@@ -1,4 +1,5 @@
 import "server-only";
+import { POR_ASIGNAR } from "./cita-por-asignar";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { diasEspeciales } from "./dias-especiales";
 import { ESTA_EN_LA_CITA, SERVICIO_BELLEZA } from "./visible-publico";
@@ -212,8 +213,6 @@ export function calcular(s: ServicioPub, extras: ServicioPub[], e: Eleccion, per
 }
 
 /* ── Disponibilidad ── */
-/* E-4 · Una cita por asignar (la llevaba alguien que ya no está). */
-export const POR_ASIGNAR = `(o.member_id is null and exists (select 1 from cita_relevos z where z.operation_id = o.id))`;
 type Ocupa = { m: string; ymd: string; s: number; e: number; pueden?: string[] }; // m "" = por asignar; `pueden`: quién hace ese servicio
 /* `guarda` (E-4): cuando se busca hora con «Cualquiera», también las que están por asignar: cada una guarda un lugar en su hora (huecos), para no vender dos veces a quien la tomará. */
 export async function ocupadas(c: Q, x: Ctx, sinOp?: string | null, guarda = false): Promise<Ocupa[]> {

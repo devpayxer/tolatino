@@ -83,6 +83,9 @@ drop trigger business_members_suelta_ya on business_members;
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, title, body) values
   ('cita_por_asignar', 'tx', 'cit', true, 'sin_push', true, false, 'cliente', '{"es": "Va a cambiar quién te atiende", "en": "Someone else will see you"}', '{"es": "{negocio}: tu cita del {dia} a las {hora} sigue en pie. Te decimos quién te atiende en cuanto lo asignen.", "en": "{negocio}: your booking on {dia} at {hora} still stands. We will tell you who sees you once they assign it."}')
   on conflict (key) do nothing;
+insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, title, body) values
+  ('sal_cita_por_asignar', 'tx', 'cit', true, 'sin_push', true, true, 'cliente', '{"es": "Tu cita tiene un cambio", "en": "Your appointment has a change"}', '{"es": "Tu cita del {dia} a las {hora} sigue en pie, pero va a cambiar quién te atiende. Detalles en la app.", "en": "Your {dia} appointment at {hora} still stands, but someone else will see you. Details in the app."}')
+  on conflict (key) do nothing;
 insert into notif_templates (key, grp, sms, sms_mode, push, push_private, app, biz_pref, biz_parte, title, body) values
   ('biz_equipo_salio', 'biz', false, 'nunca', true, false, 'negocio', 'equipo', 'team', '{"es": "{persona} salió de tu equipo", "en": "{persona} left your team"}', '{"es": "Citas por asignar: {citas}. Ábrelas en Hoy y ponles a alguien.", "en": "Bookings to assign: {citas}. Open them in Today and pick someone."}')
   on conflict (key) do nothing;

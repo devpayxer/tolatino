@@ -1,6 +1,7 @@
 import "server-only";
 import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { cerrarCita, cobrarAntesDeCerrar, depositoPendiente } from "./cita-cierre";
+import { POR_ASIGNAR } from "./cita-por-asignar";
 import type { Q } from "./citas";
 import { devolverAlCancelar, soltarRetencion } from "./cobros";
 import { cfgSql } from "./config";
@@ -170,6 +171,7 @@ const RECLAMO_ABIERTO = `exists (select 1 from help_requests h where h.operation
           and (h.status in ('open', 'escalated') or (h.status = 'answered' and h.reply_at > now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")}))))`;
 const SIN_MARCAR = `o.kind = 'appointment' and o.status = 'confirmed' and (coalesce(o.status_detail, '') in ('', 'road') or (o.status_detail = 'live' and coalesce(o.details->>'rubro', '') in ('', 'salud')))
         and o.scheduled_at < now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")}) and ${FIN_SQL} < now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")})
+        and not ${POR_ASIGNAR} -- E-4 · sin nadie que la atendiera no «quedó sin marcar»: se cancela y se devuelve (citas-relevo)
         and not ${RECLAMO_ABIERTO} and not exists (select 1 from payments p where p.operation_id = o.id and ((p.kind in ('estimate', 'extra') and p.status = 'held')
           or exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'pending')))`;
 async function cerrarSinMarcar(a: Avisos, numero: string | null) {
