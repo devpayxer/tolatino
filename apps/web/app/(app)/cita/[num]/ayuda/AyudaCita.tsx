@@ -348,8 +348,7 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
         className="mt-3.5 box-border w-full resize-none rounded-[13px] border border-ink/[.12] bg-white px-3.5 py-3 text-[13.5px] font-medium leading-[1.5] text-ink outline-none" />
       <div className="mt-1 text-right font-mono text-[9.5px] font-semibold text-ink/60">{nota.length} / 500</div>
       {r === "ley" && <div className="mt-2 rounded-[13px] bg-paper px-3.5 py-3 text-pretty text-[12px] font-semibold leading-[1.5] text-ink/70">{E2("Si te ofrecieron un trámite de inmigración sin ser abogado ni representante acreditado, también puedes reportarlo a la Fiscalía de Pennsylvania.", "If someone offered you an immigration case without being a lawyer or accredited representative, you can also report it to the Pennsylvania Attorney General.")}</div>}
-      {conMonto && <div className="mt-2"><div className={K}>{media ? E2("¿CUÁNTO PIDES DE REBAJA? · OPCIONAL", "HOW MUCH OFF DO YOU ASK? · OPTIONAL") : sp ? E2("¿CUÁNTO TE COBRARON DE MÁS? · OPCIONAL", "HOW MUCH WERE YOU OVERCHARGED? · OPTIONAL") : E2("¿CUÁNTO? · OPCIONAL", "HOW MUCH? · OPTIONAL")}</div>
-        <div className="mt-2"><CampoDinero {...cajaDinero(E2, { k: E2("MONTO", "AMOUNT"), val: amt, onChange: setAmt, ph: "40", cero: false, max: LIM_NUM.ayuda.max })} /></div></div>}
+      {conMonto && <div className="mt-2"><CampoDinero {...cajaDinero(E2, { k: media ? E2("¿CUÁNTO PIDES DE REBAJA? · OPCIONAL", "HOW MUCH OFF DO YOU ASK? · OPTIONAL") : sp ? E2("¿CUÁNTO TE COBRARON DE MÁS? · OPCIONAL", "HOW MUCH WERE YOU OVERCHARGED? · OPTIONAL") : E2("¿CUÁNTO? · OPCIONAL", "HOW MUCH? · OPTIONAL"), val: amt, onChange: setAmt, ph: "40", cero: false, max: LIM_NUM.ayuda.max })} /></div>}
     </div>);
   const quieres = (
     <div data-screen-label="Ayuda con la cita · qué quieres" className={caja}>
