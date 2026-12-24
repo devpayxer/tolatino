@@ -42,3 +42,5 @@ Ni-1 terminada y entregada a Integración (`c389c571e`; migraciones 1201–1206)
 5. Seguir con Ni-2 a Ni-7 y De-1 a De-7 (sin empezar). Las dos categorías siguen apagadas hasta su cierre.
 
 **Para no olvidar:** migraciones libres de este carril, 1207–1219. El motor de inscripciones es de Cursos: lo cambiado ahí se le avisó.
+
+`lib/frenar.ts` (Planes, `claude/carril-planes` @ `32b12c70d`, paquete 6) es la única entrada para frenar un negocio; las inscripciones ya pasan por ahí. Si Ni-2+ o De-1+ cobran algo fuera de `operations` o de las inscripciones, se suma en `frenar-negocio.ts` y en `sinTerminar`, con el candado del negocio primero (guardián frenarPorSeguridad).
