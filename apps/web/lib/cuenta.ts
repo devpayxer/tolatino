@@ -136,7 +136,7 @@ export async function verificarCodigo(entrada: string, codigo: string): Promise<
     if (rev) { const r = await rev.cuentaDeTelefono(c, tel); if (r) await rev.anotar(c, r.id, "entro", null, ip); }
     return abrirSesionEn(c, { dev: dev as string, ip, ua: h.get("user-agent"), via: "codigo" }, async () => (await c.query<EntradaCuenta>(
       `insert into users (phone, phone_verified_at, last_seen_at) values ($1, now(), now())
-       on conflict (phone) do update set phone_verified_at = coalesce(users.phone_verified_at, now()), last_seen_at = now()
+       on conflict (phone) do update set phone_verified_at = case when users.status = 'deleted' then null else coalesce(users.phone_verified_at, now()) end, last_seen_at = now()
        returning id, first_name, cuenta_estado(status, status_until) as status, status_until as until, delete_at, (xmax = 0) as nuevo`,
       [tel],
     )).rows[0]!);

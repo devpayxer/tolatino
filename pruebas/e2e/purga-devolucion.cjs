@@ -26,7 +26,7 @@ const entra = async (u, via = 'codigo') => { const c = await db.connect(); try {
   try {
     const biz = (await q1(`select id from businesses where city_id = 'hzl' and status = 'active' and owner_user_id is not null order by id limit 1`)).id;
     console.log('1 · Una devolución fallida');
-    const A = await persona('Ada'), k = await cobro(A.id, biz), r1 = await devolucion(k.p, 'failed');
+    const A = await persona('Ada'), k = await cobro(A.id, biz); await devolucion(k.p, 'failed');
     await db.query(`insert into favorites (user_id, kind, target_id) values ($1, 'business', $2)`, [A.id, biz]);
     await vencer(A.id); let r = await PU.purgarCuenta(A.id), f = await fila(A.id);
     ok(!r.ok && f.phone === A.phone && !f.fin, 'el teléfono espera y la purga queda sin terminar');
@@ -37,12 +37,16 @@ const entra = async (u, via = 'codigo') => { const c = await db.connect(); try {
     const toca = async (u) => (await PU.purgarVencidas(500).catch(() => []), (await q1(`select count(*)::int as n from purge_runs where user_id = $1`, [u])).n);
     const antes = await toca(A.id); await db.query(`update purge_runs set finished_at = finished_at - interval '2 hours' where user_id = $1`, [A.id]).catch(() => undefined);
     ok((await toca(A.id)) === antes, 'mientras espera no se repite a cada vuelta');
-    await crudo(`update refunds set manual_at = now() where id = $1::bigint`, [r1]);
-    ok(!(await debe(A.id)), 'resuelta a mano, ya no se le debe');
+    await devolucion(k.p, 'done'); // el negocio la hizo otra vez: una fila nueva, sin decir de cuál viene
+    ok(!(await debe(A.id)), 'hecha en otro intento, ya no se le debe');
     r = await PU.purgarCuenta(A.id); f = await fila(A.id);
     ok(r.ok && f.phone === null && f.fin && (await PU.purgaDe(A.id)).devolucion === false, 'la siguiente vuelta saca el teléfono y la completa');
 
     console.log('2 · Qué cuenta y qué no');
+    const A2 = await persona('Alma'), ka = await cobro(A2.id, biz), ra = await devolucion(ka.p, 'failed');
+    ok(await debe(A2.id), 'fallida sin alerta y reciente, sí'); await crudo(`update refunds set created_at = now() - interval '91 days' where id = $1::bigint`, [ra]); ok(!(await debe(A2.id)), 'fallida sin alerta de hace 91 días, no: nunca es para siempre');
+    const as = (await crudo(`insert into money_alerts (kind, subject_id, amount_cents, detail) values ('refund_stuck', $1, 1000, '{"es":"Prueba","en":"Test"}'::jsonb) returning id::text`, [ra])).id; ok(await debe(A2.id), 'la que avisó al equipo cuenta aunque sea vieja');
+    await crudo(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'resuelta', (select user_id from staff_members where status = 'active' order by user_id limit 1), 'Hablado')`, [as]); ok(!(await debe(A2.id)), 'y al cerrarla, no');
     const B = await persona('Bea'), kb = await cobro(B.id, biz);
     ok(!(await debe(B.id)), 'un cobro sin devolución, no');
     const d1 = await devolucion(kb.p, 'pending'); ok(await debe(B.id), 'en camino, sí');
@@ -51,7 +55,7 @@ const entra = async (u, via = 'codigo') => { const c = await db.connect(); try {
     await crudo(`update refunds set status = 'failed' where id = $1::bigint`, [d2]); ok(await debe(B.id), 'si la segunda también falla, sí');
     const al = (await crudo(`insert into money_alerts (kind, subject_id, amount_cents, detail) values ('refund_failed', $1, 1000, '{"es":"Prueba","en":"Test"}'::jsonb) returning id::text`, [d2])).id;
     ok(await debe(B.id), 'con su alerta abierta, sí');
-    await crudo(`insert into money_alert_notes (alert_id, action, note) values ($1::bigint, 'resuelta', 'Se le pagó aparte')`, [al]); ok(!(await debe(B.id)), 'con su alerta cerrada por el equipo, no');
+    await crudo(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'resuelta', (select user_id from staff_members where status = 'active' order by user_id limit 1), 'Se le pagó aparte')`, [al]); ok(!(await debe(B.id)), 'con su alerta cerrada por el equipo, no');
     await crudo(`insert into refund_dues (operation_id, idem_key, reason, initiated_by) values ($1::bigint, $2, '{"es":"x","en":"x"}', 'policy')`, [kb.op, `s115-${hex()}`]); ok(await debe(B.id), 'lo que se le debe y todavía no salió, sí');
     await crudo(`update refund_dues set status = 'done', done_at = now() where operation_id = $1::bigint`, [kb.op]); ok(!(await debe(B.id)), 'hecho, no');
 
@@ -70,7 +74,7 @@ const entra = async (u, via = 'codigo') => { const c = await db.connect(); try {
     console.log('5 · Suspendida o baneada con el borrado vencido');
     for (const st of ['suspended', 'banned']) {
       const X = await persona('Susp'); await crudo(`update users set status = $2, status_until = case when $2 = 'suspended' then now() + interval '9 days' end where id = $1`, [X.id, st]);
-      await crudo(`insert into sanctions (target_kind, target_id, kind, reason, starts_at) values ('user', $1, $2, 'Prueba', now())`, [X.id, st === 'banned' ? 'ban' : 'susp14']);
+      await crudo(`insert into sanctions (target_kind, target_id, kind, reason, starts_at, by_staff) values ('user', $1, $2, 'Prueba', now(), (select user_id from staff_members where status = 'active' order by user_id limit 1))`, [X.id, st === 'banned' ? 'ban' : 'susp14']);
       ok(!!(await entra(X.id)).sancion, `${st}: sin borrado, puede ver lo suyo`);
       await vencer(X.id); const e = await entra(X.id);
       ok(e.error === 'cuenta_bloqueada' && !e.sancion && e.detalle.es === 'Esta cuenta se borró.', `${st}: vencida, no se le ofrece una pantalla que ya no abre`);

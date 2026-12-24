@@ -13,7 +13,9 @@ const casos = [
   [M, 'join refund_dues d on', 'join operation_events d on', 'no mira «refund_dues»'],
   [M, 'join leg_charge_refunds r on', 'join leg_charges r on', 'no mira «leg_charge_refunds»'],
   [M, "(r.status = 'pending' or (r.status = 'failed' and not exists (select 1 from refunds g", "(r.status = 'pending' or (r.status = 'done' and not exists (select 1 from refunds g", 'fallida sin resolver cuenta'],
-  [P, ' or cuenta_con_devolucion(u.id)', '', 'una vez al día'],
+  [M, " and p_desde > now() - interval '90 days'", '', 'nunca guarda el teléfono para siempre'],
+  ['apps/web/lib/avisos.ts', "case when u.status <> 'deleted' then u.phone end as phone", 'u.phone', 'no le salen SMS'],
+  [P, ' and cuenta_con_devolucion(u.id))', ')', 'una vez al día'],
   [C, 'detalle: debe\n', 'detalle: false\n', 'se dice por qué'],
   [C, 'if (vencida) {', 'if (vencida && !["suspended", "banned"].includes(user.status)) {', 'sin ofrecer la cuenta suspendida'],
 ];
