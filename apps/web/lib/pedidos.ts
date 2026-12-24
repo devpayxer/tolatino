@@ -286,10 +286,10 @@ async function dineroNoEntrega(opId: string): Promise<{ dinero: "hecha" | "en_ca
 export async function pedidoNegocio(negocio: string, numero: string, soloVer = false): Promise<DetallePed | null> { // soloVer: To'Latino mirando el panel, sin la dirección ni el teléfono del cliente
   if (!/^\d{1,12}$/.test(numero)) return null;
   await vencer({ negocio, numero });
-  const VE = soloVer ? "false" : VE_AL_CLIENTE("o"), NOTA = soloVer ? "false" : VE_LA_NOTA("o"); // lib/lugar-pedido.ts
+  const VE = soloVer ? "false" : VE_AL_CLIENTE("o"); // lib/lugar-pedido.ts
   const r = await db().query<FilaDb & { id: string; ve: boolean; ve_nota: boolean; customer_note: string | null; subtotal_cents: number; tax_cents: number; delivery_cents: number; tip_cents: number; discount_cents: number; service_fee_cents: number; small_order_fee_cents: number; cupon: string | null;
     details: { to?: EntregaPed["to"]; drop?: EntregaPed["drop"]; ext?: string | null; tracking?: string | null; eta?: { d1: number; d2: number }; cxNeg?: { m: string; t: string | null } }; phone: string | null; rid: string | null; rnombre: string | null; equipo: boolean }>(
-    `select ${COLS}, o.id::text, case when ${NOTA} then o.customer_note end as customer_note, ${NOTA} as ve_nota, o.subtotal_cents, o.tax_cents, o.delivery_cents, o.tip_cents, o.discount_cents, o.service_fee_cents, o.small_order_fee_cents, (select bp.coupon_code from business_posts bp where bp.id = o.coupon_post_id) as cupon,
+    `select ${COLS}, o.id::text, case when ${soloVer ? "false" : VE_LA_NOTA("o")} then o.customer_note end as customer_note, ${soloVer ? "false" : VE_LA_NOTA("o")} as ve_nota, o.subtotal_cents, o.tax_cents, o.delivery_cents, o.tip_cents, o.discount_cents, o.service_fee_cents, o.small_order_fee_cents, (select bp.coupon_code from business_posts bp where bp.id = o.coupon_post_id) as cupon,
             ${DETALLES_PARA_NEGOCIO("o", VE)} as details, case when ${VE} then u.phone end as phone, ${VE} as ve,
             o.driver_id::text as rid, (select display_name from delivery_drivers where id = o.driver_id) as rnombre,
             coalesce((select who from delivery_settings where business_id = o.business_id), 'team') = 'team' as equipo

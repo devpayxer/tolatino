@@ -1,4 +1,5 @@
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
+require('../lib/negocio-nuevo.cjs').sinTopeDePedidos('5705550122'); // lo que Marisol pidió en otras pruebas no cuenta en su tope de hoy (24 dic)
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process'); const crypto = require('crypto');
 const { detalle } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
 const OUT = ENT.S + '/cap/', B = ENT.B, BIZ = 'sabor-dominicano', P = '/panel/' + BIZ;

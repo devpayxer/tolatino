@@ -30,12 +30,12 @@ export function direccionDelPedido({ existsSync, falla, sinComent, archivos }) {
   ]) if (!l.includes(t)) falla(G, L, 0, `VE_LA_NOTA: ${m}`);
   // (3)
   const p = sinComent(P), i = p.indexOf("export async function pedidoNegocio("), cuerpo = i < 0 ? "" : p.slice(i, p.indexOf("\nexport ", i + 10));
-  if (!/const VE = soloVer \? "false" : VE_AL_CLIENTE\("o"\), NOTA = soloVer \? "false" : VE_LA_NOTA\("o"\);/.test(cuerpo)) falla(G, P, 0, "pedidoNegocio pregunta VE_AL_CLIENTE, y la vista del equipo nunca ve la dirección");
+  if (!/const VE = soloVer \? "false" : VE_AL_CLIENTE\("o"\);/.test(cuerpo)) falla(G, P, 0, "pedidoNegocio pregunta VE_AL_CLIENTE, y la vista del equipo nunca ve la dirección");
   if (!cuerpo.includes('${DETALLES_PARA_NEGOCIO("o", VE)} as details') || /\bo\.details\s*(->|::|,|\s+(as|from)\b)/.test(cuerpo)) falla(G, P, 0, "pedidoNegocio lee details solo por DETALLES_PARA_NEGOCIO");
   if (!cuerpo.includes("case when ${VE} then u.phone end as phone") || (cuerpo.match(/\b\w+\.phone\b(?!\s*:)/g) ?? []).filter((x) => x !== "o.phone").length !== 1) falla(G, P, 0, "pedidoNegocio trae el teléfono del cliente solo cuando toca");
-  if (!cuerpo.includes("case when ${NOTA} then o.customer_note end as customer_note") || !cuerpo.includes("case when $2::boolean then instructions end as instructions") || (cuerpo.match(/o\.customer_note/g) ?? []).length !== 2) falla(G, P, 0, "pedidoNegocio trae la nota del pedido y la de cada plato solo con VE_LA_NOTA");
+  if (!cuerpo.includes('case when ${soloVer ? "false" : VE_LA_NOTA("o")} then o.customer_note end as customer_note, ${soloVer ? "false" : VE_LA_NOTA("o")} as ve_nota,') || !cuerpo.includes("case when $2::boolean then instructions end as instructions") || (cuerpo.match(/o\.customer_note/g) ?? []).length !== 2) falla(G, P, 0, "pedidoNegocio trae la nota del pedido y la de cada plato solo con VE_LA_NOTA");
   const EP = "apps/web/lib/encargos-panel.ts", ep = sinComent(EP), RS = "apps/web/lib/reservas.ts";
-  if (!ep.includes('NOTA = soloLectura() ? "false" : VE_LA_NOTA("o")') || !ep.includes("case when ${NOTA} then o.customer_note end as nota") || !ep.includes("case when operation_id = any($2::bigint[]) then instructions end as nota")) falla(G, EP, 0, "la agenda de encargos trae la nota y la de cada producto solo con VE_LA_NOTA");
+  if (!ep.includes('case when ${soloLectura() ? "false" : VE_LA_NOTA("o")} then o.customer_note end as nota, ${soloLectura() ? "false" : VE_LA_NOTA("o")} as "veNota",') || !ep.includes("case when operation_id = any($2::bigint[]) then instructions end as nota")) falla(G, EP, 0, "la agenda de encargos trae la nota y la de cada producto solo con VE_LA_NOTA");
   if (!sinComent(RS).includes('case when ${soloLectura() ? "false" : VE_LA_NOTA_FECHA("o")} then o.customer_note end as nota')) falla(G, RS, 0, "la nota de una mesa sale al restaurante solo con VE_LA_NOTA_FECHA");
   if (!/pedidoNegocio\(d\.id, ruta\.det\.slice\(4\), !!acc\.soloVer\)/.test(sinComent(V))) falla(G, V, 0, "el panel le dice a pedidoNegocio que es la vista de solo lectura del equipo");
   // (4)

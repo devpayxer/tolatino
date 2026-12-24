@@ -15,8 +15,6 @@ const casos = [
   [P, "await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);", '', 'después del candado del negocio'],
   [L + 'pedir.ts', 'await topePersona(c, userId, { id: p.negocio, name: nombreNeg }, "order")', 'null', 'la lista declara 0'],
   [L + 'pedir.ts', 'if (topeP) { await c.query("rollback"); return no(topeP.es, topeP.en); }', 'void topeP;', 'el pedido no se guarda y se explica'],
-  [L + 'mayoreo.ts', 'if (topeP) return alto(topeP.es, topeP.en);', 'void topeP;', 'el pedido no se guarda y se explica'],
-  [L + 'mayoreo.ts', "await c.query(`select pg_advisory_xact_lock(hashtext('pedido:' || $1))`, [p.negocio]);", '', 'el tope de un pedido va después del candado'],
   [L + 'mercado.ts', 'insert into operations (', 'insert into operations (number) values (1); insert into operations (', 'la lista declara 1'],
   [L + 'cambio-cita.ts', 'export const cambioTarde', "export const otra = (c) => c.query(`insert into operations (number) values (1)`);\nexport const cambioTarde", 'la lista declara 0'],
   [L + 'mercado.ts', 'insert into operations (', "${await topePersona(c, userId, negocio, 'market_order')} insert into operations (", 'ya pasa por el tope'],

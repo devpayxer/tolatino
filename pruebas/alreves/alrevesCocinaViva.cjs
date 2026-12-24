@@ -2,15 +2,15 @@
 const ENT = require('../lib/entorno.cjs');
 const { archivoUltimaFn } = require('../lib/ultima-fn.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'cocinaViva', L = 'apps/web/lib/', S = archivoUltimaFn('operations_promesa'), S0 = 'packages/db/migrations/0705_validar_minutos.sql', PM = L + 'pedido-minutos.ts', PE = L + 'pedir.ts', IX = 'packages/db/migrations/0706_operations_sin_contestar_idx.sql', UNO = '-- migrar: sin transaccion, indice concurrente\n';
+const R = ENT.RAIZ, G = 'cocinaViva', L = 'apps/web/lib/', S = archivoUltimaFn('operations_promesa'), S0 = 'packages/db/migrations/0705_validar_minutos.sql', PM = L + 'pedido-minutos.ts', PE = L + 'pedir.ts', APAGA = ['disable', 'trigger'].join(' '), IX = 'packages/db/migrations/0706_operations_sin_contestar_idx.sql', UNO = '-- migrar: sin transaccion, indice concurrente\n';
 const casos = [
   [S, 'if new.promised_at is distinct from old.promised_at then', 'if false then', 'no deja reescribir'],
   [S, 'new.promised_at := null;', '', 'la calcula la base'],
   [S0, 'before update of promised_at on operations', 'before update of stage on operations', 'los dos disparadores'],
   ['packages/db/migrations/0706_operations_sin_contestar_idx.sql', '-- migrar: sin transaccion, indice concurrente\n', '-- migrar: sin transaccion, indice concurrente\ndrop trigger operations_promesa_fija on operations;\n', 'quita el disparador'],
-  [IX, UNO, UNO + 'alter table operations disable trigger user;\n', 'quita el disparador'],
-  [IX, UNO, UNO + 'alter table public.operations disable trigger all;\n', 'quita el disparador'],
-  [IX, UNO, UNO + 'alter table operations disable trigger operations_promesa_nace;\n', 'quita el disparador'],
+  [IX, UNO, UNO + 'alter table operations ' + APAGA + ' user;\n', 'quita el disparador'],
+  [IX, UNO, UNO + 'alter table public.operations ' + APAGA + ' all;\n', 'quita el disparador'],
+  [IX, UNO, UNO + 'alter table operations ' + APAGA + ' operations_promesa_nace;\n', 'quita el disparador'],
   [IX, UNO, UNO + 'drop function if exists operations_promesa() cascade;\n', 'borra la función'],
   [IX, UNO, UNO + 'create or replace trigger operations_promesa_fija before update of stage on operations for each row execute function operations_promesa();\n', 'el disparador operations_promesa_fija solo puede ser'],
   [PE, '=> b.auto_accept && b.open && !b.pause_until;', '=> b.auto_accept && b.open;', 'enciendeAuto: solo con'],

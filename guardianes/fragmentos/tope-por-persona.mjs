@@ -32,8 +32,8 @@ export function topePorPersona({ existsSync, falla, sinComent, archivos, ultimaF
     if (!t.slice(i).startsWith(`await topeSolicitudes(c, userId, ${args}`)) falla(G, f, 0, "el tope recibe el negocio y si la cita lleva depósito");
     if (!/^[^\n]*\n\s*if \(tope\) \{ await c\.query\("rollback"\); return \{ ok: false, msg: tope \}; \}/.test(t.slice(i))) falla(G, f, 0, "si el tope dice que no, la cita no se guarda y se explica");
   }
-  // Comida y al por mayor: después del candado del negocio, antes de retener y de guardar, y si dice que no, no sigue.
-  for (const [k, kind, sale] of [["pedir.ts", "order", 'if (topeP) { await c.query("rollback"); return no(topeP.es, topeP.en); }'], ["mayoreo.ts", "market_order", "if (topeP) return alto(topeP.es, topeP.en);"]]) {
+  // Comida: después del candado del negocio, antes de retener y de guardar, y si dice que no, no sigue.
+  for (const [k, kind, sale] of [["pedir.ts", "order", 'if (topeP) { await c.query("rollback"); return no(topeP.es, topeP.en); }']]) {
     const f = L + k, t = existsSync(f) ? sinComent(f) : "", i = t.indexOf(`await topePersona(c, userId, { id: p.negocio, name: nombreNeg }, "${kind}")`), can = t.indexOf("pg_advisory_xact_lock(hashtext('pedido:' || $1))"), ret = t.indexOf("await retenerPedido(");
     if (i < 0 || can < 0 || can > i || ret < i || t.search(INSERTA) < i) falla(G, f, 0, "el tope de un pedido va después del candado del negocio y antes de retener la tarjeta y de guardar");
     else if (!t.slice(i, i + 260).includes(sale)) falla(G, f, 0, "si el tope dice que no, el pedido no se guarda y se explica");

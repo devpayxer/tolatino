@@ -19,8 +19,6 @@ import { elegirOpciones, GRUPOS_MERC_SQL, gruposMerc, opcionesDeLinea, sinOpcion
 import { AGOTADO_SQL, QUEDAN_SQL } from "./menu";
 import { notaLinea } from "./nota-linea";
 import { DETALLES_PARA_NEGOCIO, VE_AL_CLIENTE, VE_LA_CASA } from "./lugar-pedido";
-import { PLAZO_HORAS } from "./plazo-negocio";
-import { topePersona } from "./tope-persona";
 import { textoParteFuera } from "./partes-vivas";
 import { base, dirEntrega, topeFree } from "./pedir";
 
@@ -217,10 +215,6 @@ export async function crearPedidoMayoreo(userId: string, p: MayoreoIn, entorno: 
     await c.query(`select pg_advisory_xact_lock(hashtext('pedido:' || $1))`, [p.negocio]);
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, p.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
-    const nombreNeg = (await c.query<{ name: string }>(`select name from businesses where id = $1`, [p.negocio])).rows[0]?.name;
-    if (nombreNeg == null) return alto("Ese mayorista no existe.", "That wholesaler does not exist.");
-    const topeP = await topePersona(c, userId, { id: p.negocio, name: nombreNeg }, "market_order");
-    if (topeP) return alto(topeP.es, topeP.en);
     if ((await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'market_order' and mayoreo and status = 'pending'`, [userId])).rows[0]!.n >= 3) alto("Tienes 3 pedidos esperando respuesta. Espera a que te contesten.", "You have 3 orders waiting for a reply. Wait for an answer.");
     const r = await reglasMayoreo(c, p.negocio), b = await base(c, p.negocio);
     if (!vende(r) || !tomaPedidos(b)) return alto("Este negocio no toma pedidos al por mayor en To’Latino ahora.", "This business is not taking wholesale orders on To’Latino now.");
@@ -293,7 +287,7 @@ export async function crearPedidoMayoreo(userId: string, p: MayoreoIn, entorno: 
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, mayoreo, mayoreo_bp, city_id, business_id, user_id, status, stage, mode, scheduled_at, ready_at, customer_note, subtotal_cents, tax_cents, total_cents, pay_mode, respond_by, free_quota_month,
                                client_key, is_test, details, delivery_cents, service_fee_cents, small_order_fee_cents, margin_rule_id)
-       select $1, 'market_order', true, $2, $3, $4, $5, 'pending', 'sent', $6, z.para, z.para, $7, $8, $9, $10, $11, ${PLAZO_HORAS("$4", "$12", "z.para - interval '2 hours'")}, $13, $14, $15, $16::jsonb, $17, $18, $19, $20::bigint
+       select $1, 'market_order', true, $2, $3, $4, $5, 'pending', 'sent', $6, z.para, z.para, $7, $8, $9, $10, $11, least(now() + make_interval(hours => $12::int), z.para - interval '2 hours'), $13, $14, $15, $16::jsonb, $17, $18, $19, $20::bigint
          from (select ($21::date + $22::time) at time zone $23 as para) z returning id::text`,
       [num, r.bp, b.city, b.id, userId, modo, nota.nota, sub, tax, est, conTarjeta ? "app" : "local", r.responderH, b.plan === "pro" ? null : b.mes, p.clave, entorno !== "produccion",
         JSON.stringify({ mayoreo: true, est_cents: est, ...(modo === "delivery" ? { to } : { address: b.address }), ...(forma ? { pago_local: forma } : {}) }), envio, K.servicio, K.pequeno, conTarjeta ? RC.regla : null, fecha, hora, r.tz])).rows[0]!;

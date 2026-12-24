@@ -18,7 +18,7 @@ export const PLAZO_CITA = (biz: string, hora: string) => `with z as materialized
 /* El cambio de hora que pide el cliente en una cita confirmada: el plazo del negocio, antes de la primera de las dos horas (la de ahora y la que pide). */
 export const PLAZO_CAMBIO = (biz: string, vieja: string, nueva: string) => `(select vence from plazo_cita(${biz}, least(${vieja}, ${nueva})))`;
 
-/* Un plazo en horas (un encargo con fecha, un pedido al por mayor): menos de 24, con el local abierto; 24 o más, de reloj y al menos plazo_min_abierto_h con el local abierto (regla 5).
+/* Un plazo en horas (un encargo con fecha): menos de 24, con el local abierto; 24 o más, de reloj y al menos plazo_min_abierto_h con el local abierto (regla 5).
    Nunca después de `tope` ni de las 144 horas que aguanta lo retenido. */
 export const PLAZO_HORAS = (biz: string, h: string, tope: string) =>
   `(select vence from plazo_negocio(${biz}, now(), (case when ${h}::int >= 24 then cfg_int('plazo_min_abierto_h') else ${h}::int end) * 60, least(${tope}, cita_tope_envio(now())), case when ${h}::int >= 24 then now() + make_interval(hours => ${h}::int) end))`;

@@ -662,7 +662,7 @@ export async function mesasPanel(negocio: string, lang: Lang, f?: { estado?: Fil
     const per: Bi = { es: `${x.party} ${x.party === 1 ? "persona" : "personas"}`, en: `${x.party} ${x.party === 1 ? "guest" : "guests"}` };
     const ar = AREAS[x.area] ?? AREAS.salon!;
     return { numero: x.number, who: [x.first_name, x.last_name ? `${x.last_name[0]}.` : ""].filter(Boolean).join(" ") || "—", p: x.party, ymd: x.ymd, h, dia, area: x.area, st, tarde: x.late,
-      hace: x.sent_mins, occ: x.occ, needs: x.needs, nota: x.nota, chg: x.chg, // la nota, mientras toca (lib/lugar-pedido.ts); en la vista del equipo no sale
+      hace: x.sent_mins, occ: x.occ, needs: x.needs, nota: soloLectura() ? null : x.nota, chg: x.chg, // la nota, mientras toca (lib/lugar-pedido.ts); en la vista del equipo no sale
       s: { es: `${cuando.es} · ${hora(h)} · ${per.es} · ${ar.es}${x.late ? ` · llega ${x.late} min tarde` : ""}`, en: `${cuando.en} · ${hora(h)} · ${per.en} · ${ar.en}${x.late ? ` · ${x.late} min late` : ""}` } };
   });
   // Cuentas por filtro (con la misma búsqueda), para los chips de Clientes.

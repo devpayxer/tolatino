@@ -162,6 +162,12 @@ function sinTopeDeAyuda(tel) {
 function sinTopeDeCitas(tel) {
   sql(`update operations set sent_at = sent_at - interval '1 day' where kind = 'appointment' and user_id = (select id from users where phone = '+1${tel}') and sent_at > now() - interval '1 day'`);
 }
+/* 24 dic (C-4a, K1b) · Lo mismo con los pedidos de Comida: Marisol pide en Sabor Dominicano en una veintena de pruebas y los aceptados que nadie cierra cuentan «por delante» (8). Lo enviado hoy se
+   corre un día y a lo aceptado sin hora se le pone la de cuando se envió, ya pasada; nada cambia de estado. El tope en sí lo prueba c4a-plazo. */
+function sinTopeDePedidos(tel) {
+  sql(`update operations set scheduled_at = case when status = 'confirmed' then coalesce(scheduled_at, sent_at) else scheduled_at end, sent_at = case when sent_at > now() - interval '1 day' then sent_at - interval '1 day' else sent_at end
+        where kind = 'order' and user_id = (select id from users where phone = '+1${tel}') and (sent_at > now() - interval '1 day' or status = 'confirmed' and scheduled_at is null)`);
+}
 /* El estado del SMS que la app le pone AHORA a un aviso de esa plantilla en modo pruebas, con la regla del servidor (lib/avisos.ts): lo
    crítico (y biz_req) siempre sale («pruebas»); lo demás, entre las 10 PM y las 7 AM de Hazleton, espera («silencio»). Antes las pruebas
    esperaban «pruebas» siempre y fallaban de noche. `quien` (una expresión SQL con el id: '${U}' o (select …)): si esa persona apagó las
@@ -229,4 +235,4 @@ function abiertoTodoElDia(biz) {
   sql(`update business_hours set open = true, ranges = '[["00:00","00:00"]]'::jsonb where business_id = '${biz}' and module = ''`);
   return () => { for (const [d, o, r] of JSON.parse(antes)) sql(`update business_hours set open = ${o}, ranges = '${JSON.stringify(r)}'::jsonb where business_id = '${biz}' and module = '' and weekday = ${d}`); };
 }
-module.exports = { abiertoTodoElDia, lejosDeMedianoche, lejosDelCambioDeNoche, publicarBarberia, negocioSinDueno, entrarComo, telLibre, tarjeta, sinTopeDeAyuda, sinTopeDeCitas, sinTopesComunidad, smsEsperado, equipo, direccion, medios, servirMedio, delAlmacen, PUERTO_MEDIOS, sql };
+module.exports = { abiertoTodoElDia, lejosDeMedianoche, lejosDelCambioDeNoche, publicarBarberia, negocioSinDueno, entrarComo, telLibre, tarjeta, sinTopeDeAyuda, sinTopeDeCitas, sinTopeDePedidos, sinTopesComunidad, smsEsperado, equipo, direccion, medios, servirMedio, delAlmacen, PUERTO_MEDIOS, sql };

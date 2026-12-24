@@ -26,7 +26,7 @@ require('../lib/c4a-comun.cjs')('Minutos').then((T) => T.correr(async () => {
     try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await c.query(`insert into drive_deliveries (city_id, business_id, operation_id, attempt, external_delivery_id, status) values ('hzl', $1, $2::bigint, 1, $3, 'created')`, [F, x.id, `tl-c4a-${x.num}`]); await c.query('commit'); } finally { c.release(); }
     const foto = () => q1(`select to_jsonb(d) as d, (select count(*)::int from audit_entries where action like 'drive%') as n from drive_deliveries d where operation_id = $1::bigint`, [x.id]);
     const v = await T.L('pedido-minutos').masMinDe(F, x.id), a = await foto(), r = await mas(F, x, 10), b = await foto();
-    ok(v?.drive === true && r.ok && JSON.stringify(a) === JSON.stringify(b) && (await avisos(x.num, 'ord_mas_min')).length === 1, 'con el viaje de DoorDash ya pedido: avisa a la clienta y el viaje queda igual', [v, r]); }
+    ok(v?.drive === 'pedido' && r.ok && JSON.stringify(a) === JSON.stringify(b) && (await avisos(x.num, 'ord_mas_min')).length === 1, 'con el viaje de DoorDash ya pedido: avisa a la clienta y el viaje queda igual', [v, r]); }
   console.log('Mercados');
   { const x = await T.pedido(M, U, { merc: true, envio: true, prog: 120, det2: { window_end: '12:00' } }), a = await op(x.id), r = await mas(M, x, 15), b = await op(x.id), A = await avisos(x.num, 'ord_mas_min');
     ok(min(a.prom, a.prog) === 60 && r.ok && b.extra === 15 && +b.prog === +a.prog && +b.prom === +a.prom && b.details.window_end !== '12:00', 'la franja se corre, y ni la hora pedida ni la primera promesa cambian', [r, b]);

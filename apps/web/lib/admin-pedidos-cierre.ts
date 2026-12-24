@@ -30,7 +30,8 @@ export async function sinContestar(s: Staff, despues: string | null = null): Pro
   const cur = /^(\d{1,17})\.(\d{1,18})$/.exec(despues ?? "");
   const VIVO = `from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
       where o.status = 'pending' and o.kind in ('order', 'market_order') and not o.mayoreo and o.respond_by > now()
-        and (cardinality($1::text[]) = 0 or o.city_id = any($1::text[])) and not exists (select 1 from operation_encargos e where e.operation_id = o.id)`, DE = `${VIVO} and ${DESDE} <= now() - make_interval(mins => ${cfgSql("pedido_sin_contestar_min")})`;
+        and (cardinality($1::text[]) = 0 or o.city_id = any($1::text[])) and not exists (select 1 from operation_encargos e where e.operation_id = o.id)`;
+  const DE = `${VIVO} and ${DESDE} <= now() - make_interval(mins => ${cfgSql("pedido_sin_contestar_min")})`;
   const [L, C, A] = await Promise.all([
     db().query<SinContestar & { k: string }>(
       `select o.number as num, o.kind = 'market_order' as merc, b.id as biz, b.name as bname, b.phone as tel, c.name as ciudad, to_char(${DESDE} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,

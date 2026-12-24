@@ -9,6 +9,7 @@ require('../lib/c4a-comun.cjs')('Plazo').then((T) => T.correr(async () => {
   const { ok, q, q1 } = T, PEDIR = T.L('pedir'), LP = T.L('pedidos'), ENC = T.L('encargos'), TXT = T.L('plazo-txt'), J = JSON.stringify;
   const h = Number((await q1(`select extract(hour from now() at time zone 'UTC')::int as h`)).h), dif = 12 - h, ZONA = `Etc/GMT${dif > 0 ? '-' : '+'}${Math.abs(dif)}`;
   await q(`insert into cities select (jsonb_populate_record(null::cities, to_jsonb(c) || jsonb_build_object('id', 'zpz', 'name', 'Zona Plazo', 'timezone', $1::text, 'status', 'off'))).* from cities c where c.id = 'hzl' on conflict (id) do update set timezone = excluded.timezone`, [ZONA]);
+  try {
   const DU = await T.persona('Duena');
   const local = async (horas, o = {}) => {
     const F = await T.negocio('NEG-FOOD', DU, { ciudad: 'zpz', ...o });
@@ -40,7 +41,7 @@ require('../lib/c4a-comun.cjs')('Plazo').then((T) => T.correr(async () => {
   console.log('2, 3 y 4 · A punto de cerrar, las 24 horas y sin horario');
   { const X = await local([['08:00', await hm(4)]]), { r, f } = await pide(X); ok(r.ok && f.ya && f.min >= 19 && f.min <= 22 && f.dias === 0, 'cierra en unos minutos: no pasa de la hora en que estaría listo', [r, f]); }
   const D = await local([['00:00', '00:00']]);
-  { const { r, f } = await pide(D); ok(r.ok && f.ya && f.min === 10, '24 horas: 10 minutos', [r, f]); const a = await PEDIR.plazoAntesDePedir(D.F, 'asap', 'pickup', 0); ok(a.abierto && a.abre === null && /^X tiene hasta las \d+:\d\d (AM|PM) para contestar\.$/.test(TXT.plazoPedidoFrase(a, 'X', true)), 'abierto: solo dice hasta cuándo', a); }
+  { const { r, f } = await pide(D); ok(r.ok && f.ya && f.min === 10, '24 horas: 10 minutos', [r, f]); const a = await PEDIR.plazoAntesDePedir(D.F, 'asap', 'pickup', 0); ok(a.abierto && a.abre === null && /^X tiene hasta las? \d+:\d\d (AM|PM) para contestar\.$/.test(TXT.plazoPedidoFrase(a, 'X', true)), 'abierto: solo dice hasta cuándo', a); }
   { const { r, f } = await pide(D, { cuando: '16:00' }); ok(r.ok && f.min === 10, 'programado con el local abierto: 10 minutos', [r, f]); }
   { const X = await local(null), a = await PEDIR.plazoAntesDePedir(X.F, 'asap', 'pickup', 0), m = await q1(`select round(extract(epoch from z.vence - now()) / 60)::int as m, con_horario as c from plazo_negocio($1, now(), 10) z`, [X.F]), { r } = await pide(X);
     ok(a && !m.c && m.m === 10 && !r.ok, 'sin horario: la cuenta va por reloj, y no toma pedidos', [a, m, r]); }
@@ -83,4 +84,5 @@ require('../lib/c4a-comun.cjs')('Plazo').then((T) => T.correr(async () => {
     const X = await local([['00:00', '00:00']]); for (let i = 0; i < 103; i++) await T.pedido(X.F, U); const V = await T.L('cerrar-hoy').vivosDeHoy(X.F); ok(V.length === 100 && V[0].de === 103, 'con 103 vivos enseña 100 y dice 103', [V.length, V[0]?.de]); }
   { const PM = T.L('pedido-minutos'), src = require('fs').readFileSync(require('path').join(require('../lib/entorno.cjs').RAIZ, 'apps/web/lib/pedido-minutos.ts'), 'utf8'), caso = /\(select (case when d\.status in \([^)]*\) then 'pidiendo' else 'pedido' end) from drive_deliveries d/.exec(src)?.[1];
     const R = caso ? await q(`select d.status, ${caso} as v from unnest(array['requesting', 'quote', 'created', 'confirmed', 'enroute_to_pickup']) as d(status)`) : []; ok(typeof PM.masMinDe === 'function' && J(R.map((x) => x.v)) === J(['pidiendo', 'pidiendo', 'pedido', 'pedido', 'pedido']), '«ya está pedido» solo si DoorDash lo aceptó', R); }
+  } finally { await q(`update cities set timezone = 'America/New_York' where id = 'zpz'`); } // su ciudad, como nació (y c4a-comun cierra sus negocios)
 }));

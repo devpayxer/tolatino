@@ -25,7 +25,6 @@ const POR_RELOJ = {
   "visitas-inm.ts › responderVisita": [2, CLIENTE],
   "visitas-inm.ts › seguirVisitas": [1, CLIENTE],               // tras una pausa del equipo, la otra hora que propuso el negocio; lo que contesta el negocio va por plazo_negocio
   "mercado.ts › noHay": [1, CLIENTE],                           // el sustituto de un producto
-  "mayoreo.ts › proponerMenos": [1, CLIENTE],                   // menos cajas de las pedidas
   "apartados.ts › apartarPieza": [1, "apartado para recoger: la primera hora que se ofrece es una después de abrir"],
   "ayuda.ts › reponerEn": [1, "la reposición nace confirmada: su plazo es nulo"],
   // Por arreglar: cada una sale de aquí cuando pasa a plazo_negocio.
@@ -73,7 +72,7 @@ export function plazoDelNegocioCuentaAbierto({ existsSync, falla, sinComent, arc
   const p = sinComent(P), u = (t) => t.replace(/\s+/g, " ");
   if (!/PLAZO_CITA = [^\n]*\n?[^\n]*from plazo_cita\(/.test(p) || !/PLAZO_CAMBIO = [^\n]*from plazo_cita\(/.test(p) || !/from plazo_negocio\(\$1, now\(\), cfg_int\('vis_responder_h'\) \* 60, \$2::timestamptz - interval '1 hour'\)/.test(p)
     || !/const plazo = async \([^)]*\) => plazoVisita\(c, negocio, ini\);/.test(u(sinComent(`${L}visitas-inm.ts`)))) falla(G, P, 0, "PLAZO_CITA, PLAZO_CAMBIO y plazoVisita piden el plazo a la cuenta de la base");
-  // Un encargo y un pedido al por mayor: PLAZO_HORAS. Lo que recibe un encargo sale de encargos.ts › plazos, y sus fechas posibles usan la misma cuenta.
+  // Un encargo: PLAZO_HORAS. Lo que recibe un encargo sale de encargos.ts › plazos, y sus fechas posibles usan la misma cuenta.
   const E = `${L}encargos.ts`, e = existsSync(E) ? sinComent(E) : "", de = (n) => { const i = e.indexOf(`function ${n}(`); return i < 0 ? "" : e.slice(i, e.indexOf("\n}", i)); };
   if (!/PLAZO_HORAS = [^\n]*\n?[^\n]*from plazo_negocio\([^\n]*least\(\$\{tope\}, cita_tope_envio\(now\(\)\)\)/.test(p)) falla(G, P, 0, "PLAZO_HORAS pide el plazo a la cuenta de la base y no pasa de lo que aguanta lo retenido");
   if (!/\$\{PLAZO_HORAS\([^\n]*"p\.prep"\)\} as resp/.test(de("plazos")) || !/\$\{PLAZO_HORAS\(/.test(de("dias"))) falla(G, E, 0, "un encargo: hasta cuándo contesta el negocio y las fechas que se ofrecen salen de PLAZO_HORAS");

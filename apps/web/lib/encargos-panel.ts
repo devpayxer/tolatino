@@ -29,12 +29,12 @@ export async function agendaEncargos(negocio: string, fecha: string | null = nul
   const n = await negocioEncargo(db(), negocio);
   if (!n) return { on: false, hoy: "", dias: [], pendientes: 0, mas: false };
   const f = fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? fecha : null, TOPE = 200;
-  const { qAcceso } = await import("./acceso-db"), NOTA = soloLectura() ? "false" : VE_LA_NOTA("o"); // la nota y las de cada producto: lib/lugar-pedido.ts
+  const { qAcceso } = await import("./acceso-db"); // la nota y las de cada producto: lib/lugar-pedido.ts
   const R = (await qAcceso<{ id: string; apt: boolean; numero: string; quien: string; status: string; stage: string | null; fecha: string; hora: string; responde: string | null; empieza: string; total: number; pay: string; pst: string | null; listo: boolean; dia: boolean; nota: string | null; veNota: boolean; dlv: boolean; zip: string | null; mi: number | null; sale: string; rep: string | null; tarde: boolean }>({ negocio },
     `select o.id::text, o.kind = 'hold' as apt, o.number as numero, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '') as quien, o.status, o.stage, e.fecha::text as fecha,
             to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hora, to_char(o.respond_by at time zone c.timezone, 'YYYY-MM-DD HH24:MI') as responde, to_char(e.prep_from at time zone c.timezone, 'YYYY-MM-DD HH24:MI') as empieza,
             o.total_cents as total, o.pay_mode as pay, (select p.status from payments p where p.operation_id = o.id and p.kind = 'full' order by p.id desc limit 1) as pst,
-            now() >= e.prep_from as listo, (now() at time zone c.timezone)::date >= e.fecha as dia, case when ${NOTA} then o.customer_note end as nota, ${NOTA} as "veNota",
+            now() >= e.prep_from as listo, (now() at time zone c.timezone)::date >= e.fecha as dia, case when ${soloLectura() ? "false" : VE_LA_NOTA("o")} then o.customer_note end as nota, ${soloLectura() ? "false" : VE_LA_NOTA("o")} as "veNota",
             e.modo = 'delivery' as dlv, o.details->'to'->>'zip' as zip, (o.details->'to'->>'mi')::float as mi, to_char(o.ready_at at time zone c.timezone, 'HH24:MI') as sale,
             (select d.display_name from delivery_drivers d where d.id = o.driver_id and d.business_id = o.business_id) as rep, o.scheduled_at + interval '${FRANJA_MIN} minutes' <= now() as tarde
        from operation_encargos e join operations o on o.id = e.operation_id join users u on u.id = o.user_id join cities c on c.id = o.city_id
