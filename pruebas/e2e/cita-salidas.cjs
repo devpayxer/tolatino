@@ -173,7 +173,7 @@ async function publicar(br) {
     // ESPERA-FIJA: los recordatorios corren a lo sumo una vez por minuto por proceso.
     const h3 = cita(h, 'hogar', 180); // BEL-1 · de aquí a 3 h: «hoy» o «mañana» es el día de su ciudad
     const barre = () => fetch(B + '/api/interno/barrido', { method: 'POST', headers: { 'x-barrido-token': ENT.TOK } }).then((x) => x.status);
-    let sale = false; for (let i = 0; i < 16 && !sale; i++) { await barre(); sale = op(m1, `details ? 'rec24'`) === 't'; if (!sale) await c.waitForTimeout(4500); }
+    let sale = false; for (let i = 0; i < 16 && !sale; i++) { await barre(); sale = [m1, h3].every((n) => op(n, `details ? 'rec24'`) === 't'); if (!sale) await c.waitForTimeout(4500); }
     ok(sale && avisos(m1, 'cita_rec') === 1, 'el recordatorio sale otra vez, para la hora nueva');
     const dice = (num) => sql(`select n.body like '%es ' || case when (o.scheduled_at at time zone '${TZ}')::date = (now() at time zone '${TZ}')::date then 'hoy' else 'mañana' end || ' a las%' from notifications n join operations o on o.number = n.ref_id where n.tpl = 'cita_rec' and o.number = '${num}'`);
     ok(dice(h3) === 't' && dice(m1) === 't', 'dice «hoy» si es hoy y «mañana» si es mañana, en el día de su ciudad');

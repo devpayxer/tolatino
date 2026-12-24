@@ -19,7 +19,7 @@ import { cambioTarde, noCambia, type NoCambia } from "./cambio-cita";
 import type { Limite } from "./plazo-txt";
 import { EN, LIMITE_SQL, noCabeMover, PLAZO_CAMBIO, PLAZO_CITA, plazoDeSolicitud, type PlazoCita } from "./plazo-negocio";
 import { topeSolicitudes } from "./citas-tope";
-import { alCancelar, horaDom, CIERRE_SQL, FALTO_SQL, moverHora, noLlegoVista, PEDIR_AYUDA_SQL, PREGUNTA_SQL, preguntaVista, REVISA_EQUIPO, type FilaPregunta, pedirAyuda, propuestaAbierta, SALIDA_SQL, SIFUI_HASTA, type Falto, svcDom, vaAlCliente, YA_HAY_PROPUESTA, type Cierre, type PedirAyuda, type Salida } from "./citas-salidas";
+import { alCancelar, horaDom, CIERRE_SQL, FALTO_SQL, moverHora, noLlegoVista, PEDIR_AYUDA_SQL, PREGUNTA_SQL, preguntaVista, REVISA_EQUIPO, type FilaPregunta, pedirAyuda, propuestaAbierta, SALIDA_SQL, type Falto, svcDom, vaAlCliente, YA_HAY_PROPUESTA, type Cierre, type PedirAyuda, type Salida } from "./citas-salidas";
 import { frenoPorReclamo } from "./ayuda-etapa";
 import type { Pregunta } from "./silencio-texto";
 import { pasarela } from "./pagos/pasarela";
@@ -730,7 +730,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
             coalesce(case when b.svc_model = 'chair' then m.chair_auto end, bp.auto_approve, false) as auto,
             coalesce(case when b.svc_model = 'chair' then m.chair_response_min end, bp.response_min, 30) as resp, coalesce(bp.expires_h, 2) as exp, o.cancelled_by as cx, coalesce(bp.cancel_free_h, 2) as cxh, coalesce(bp.tolerance_min, 15) as tol,
             array(select x.url from media x where x.owner_kind = 'appointment' and x.owner_id = o.id::text and x.status = 'visible' order by x.sort) as fotos,
-            (select jsonb_build_object('n', h.number, 'st', h.status) from help_requests h where h.operation_id = o.id) as ayuda, coalesce(o.status_detail = 'noshow', false) as noshow, ${FALTO_SQL(LIMITE_SQL(SIFUI_HASTA, "c.timezone"))} as falto, o.status_detail as paso, o.id::text as oid,
+            (select jsonb_build_object('n', h.number, 'st', h.status) from help_requests h where h.operation_id = o.id) as ayuda, coalesce(o.status_detail = 'noshow', false) as noshow, ${FALTO_SQL} as falto, o.status_detail as paso, o.id::text as oid,
             to_char(o.ready_at at time zone c.timezone, 'FMHH12:MI AM') as eta_h, (o.ready_at at time zone c.timezone)::date::text as eta_ymd, to_char(o.ready_at at time zone c.timezone, 'FMDD/FMMM') as eta_es, to_char(o.ready_at at time zone c.timezone, 'FMMM/FMDD') as eta_en,
             (select jsonb_build_object('m', t.warranty_months, 'mi', t.warranty_miles) from trade_settings t where t.business_id = o.business_id) as warr,
             to_char(o.respond_by at time zone c.timezone, 'FMHH12:MI AM') as seg_hasta, o.customer_answers as answers, o.customer_plate as placa, o.customer_vin as vin,

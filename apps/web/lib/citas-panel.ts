@@ -1,5 +1,5 @@
 import "server-only";
-import { FALTO_SQL, SIFUI_HASTA, type Falto, REVISA_EQUIPO, LIMITE_SQL, PREGUNTA_SQL, preguntaVista, type FilaPregunta } from "./citas-salidas";
+import { FALTO_SQL, type Falto, REVISA_EQUIPO, LIMITE_SQL, PREGUNTA_SQL, preguntaVista, type FilaPregunta } from "./citas-salidas";
 import type { Pregunta } from "./silencio-texto";
 import type { Limite } from "./plazo-txt";
 import { estadoEstimado, type EstadoEstimado } from "./estimados";
@@ -124,7 +124,7 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
             coalesce(case when b.svc_model = 'chair' then m.chair_auto end, bp.auto_approve, false) as auto,
             array(select x.url from media x where x.owner_kind = 'appointment' and x.owner_id = o.id::text and x.status = 'visible' order by x.sort) as fotos,
             case when o.respond_by is not null then ${LIMITE_SQL("o.respond_by", "c.timezone")} end as responde,
-            ${FALTO_SQL(LIMITE_SQL(SIFUI_HASTA, "c.timezone"))} as falto, case when ${CORRIGE_SQL} then ${LIMITE_SQL(CORRIGE_HASTA, "c.timezone")} end as corrige,
+            ${FALTO_SQL} as falto, case when ${CORRIGE_SQL} then ${LIMITE_SQL(CORRIGE_HASTA, "c.timezone")} end as corrige,
             o.local_paid as lp, to_char(o.local_paid_at at time zone c.timezone, 'FMHH12:MI AM · FMDD/FMMM') as lp_at, to_char(o.local_paid_at at time zone c.timezone, 'FMHH12:MI AM · FMMM/FMDD') as lp_at_en, cita_en_persona(o.id) as lp_falta,
             (o.ready_at at time zone c.timezone)::date::text as eta_ymd, (extract(hour from o.ready_at at time zone c.timezone) * 60 + extract(minute from o.ready_at at time zone c.timezone))::int as eta_m,
             to_char(o.ready_at at time zone c.timezone, 'FMDD/FMMM FMHH12:MI AM') as eta_txt,

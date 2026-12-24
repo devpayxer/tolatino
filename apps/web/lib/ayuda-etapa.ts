@@ -39,8 +39,8 @@ export const DETENIDO_SQL = `coalesce(${FALTO} and ((${SIFUI_HASTA} > now() and 
 /* El negocio todavía puede deshacerlo. */
 export const DESHACE_SQL = `coalesce(${FALTO} and o.done_at > now() - make_interval(mins => ${cfgSql("cita_nollego_deshacer_min")}) and not ${RECLAMO("")}, false)`;
 export type Falto = { hasta: Limite; puede: boolean; detenido: boolean; deshace: boolean };
-/* Lo mismo para la persona y para el panel. `limite` = LIMITE_SQL(SIFUI_HASTA, zona), de quien lo usa. */
-export const FALTO_SQL = (limite: string) => `case when ${FALTO} then jsonb_build_object('hasta', ${limite}, 'puede', ${PUEDE_SIFUI}, 'detenido', ${DETENIDO_SQL}, 'deshace', ${DESHACE_SQL}) end`;
+/* Lo mismo para la persona y para el panel. `limite` = LIMITE_SQL(SIFUI_HASTA, zona): lib/citas-salidas › FALTO_SQL. */
+export const FALTO_CON = (limite: string) => `case when ${FALTO} then jsonb_build_object('hasta', ${limite}, 'puede', ${PUEDE_SIFUI}, 'detenido', ${DETENIDO_SQL}, 'deshace', ${DESHACE_SQL}) end`;
 
 /* 24 dic (S-85) · Con su «No me atendieron» sin contestar, el negocio no mueve la cita: ni la empieza, ni la cierra, ni le cambia la hora. Primero contesta; si calla, se cumple lo que se le
    dijo al cliente. Una sola pregunta para todos los pasos y categorías, con la cita ya bloqueada (el reclamo bloquea la misma fila al entrar). En revisión del equipo también frena: con la cita empezada ya no podría cancelarla y devolver (cancelarNoAtendida pide que no haya empezado).

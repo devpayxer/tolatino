@@ -17,8 +17,11 @@ export { LIMITE_SQL }; // vive con el plazo (lib/plazo-negocio.ts)
 import { PROMETIDA_SQL } from "./urgencia-ronda";
 import type { Pregunta } from "./silencio-texto";
 import { PEDIR_AYUDA_SQL } from "./ayuda-etapa";
-export { FALTO_SQL, pedirAyuda, SIFUI_HASTA, type Falto, type PedirAyuda } from "./ayuda-etapa"; // la Ayuda con la cita abierta: citaVista la lee junto con lo demás de este archivo
+import { FALTO_CON, SIFUI_HASTA } from "./ayuda-etapa";
+export { pedirAyuda, type Falto, type PedirAyuda } from "./ayuda-etapa"; // la Ayuda con la cita abierta: citaVista la lee junto con lo demás de este archivo
 export { PEDIR_AYUDA_SQL };
+/* S-104 · Lo que se ve después de «No llegó», en Tu cita y en el panel. Con alias o = operations y c = cities. */
+export const FALTO_SQL = FALTO_CON(LIMITE_SQL(SIFUI_HASTA, "c.timezone"));
 
 /* 22 dic (Citas · salidas; reglas 7, 11, 13 y 14 de docs/diseno/plan/citas-dinero-salidas.md) · Las salidas de una cita confirmada que no son «se dio»:
    - moverHora: la ÚNICA que cambia el día y la hora de una cita. Con la hora se mueve su franja y se olvidan los recordatorios, el «voy tarde» y el aviso de espera de la hora de
