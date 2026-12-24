@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { ANUNCIO_EN, ANUNCIO_ES, lenguaDe, motivoNegocioSql } from "./motivo-seguridad";
 import { VENTAS_SQL, populares, type Ventas30 } from "./menu-ventas";
 
 /* Menú del negocio (Panel v2 · Lo que vendes · Menú; modelo de datos §4). Lo que se calcula al leer, sin tareas
@@ -37,6 +38,7 @@ export const AGOTADO_SQL = (i: string, tz: string) => `(${i}.sold_out and (${i}.
 export const QUEDAN_SQL = (i: string, tz: string) => `(case when ${i}.stock_mode = 'day' and (${i}.stock_day is null or ${i}.stock_day < (now() at time zone ${tz} - interval '6 hours')::date) then ${i}.stock_par else ${i}.stock_left end)`;
 
 export async function menuPanel(negocio: string, mod: "menu" | "shop" = "menu"): Promise<MenuPanel> {
+  const lang = await lenguaDe();
   const tz = `(select c.timezone from cities c join businesses b on b.city_id = c.id where b.id = $1)`;
   const [s, i, g, c, b, vt] = await Promise.all([
     db().query<MSec>(`select id::text, name, visible, avail, av, sort from item_sections where business_id = $1 and module = $2 and removed_at is null order by sort, item_sections.id`, [negocio, mod]),
@@ -44,7 +46,7 @@ export async function menuPanel(negocio: string, mod: "menu" | "shop" = "menu"):
       `select i.id::text, i.section_id::text as sec, i.name, i.descr as "desc", i.price_cents as cents, i.tax_pct::float as tax, i.photos, i.sell, i.channels as ch,
               ${AGOTADO_SQL("i", tz)} as agotado, i.sold_out_until as "agoU", i.stock_mode as stk, ${QUEDAN_SQL("i", tz)} as quedan, i.stock_par as par,
               i.max_qty as "maxQ", i.tags, i.dietary, i.extra_min as extra, i.featured as feat, i.avail, i.av, array(select x::text from unnest(i.group_ids) x) as grp,
-              i.status = 'hidden' as hidden, i.hidden_reason as "hiddenReason", i.sort, i.restricted as rest, i.unit, i.lb_step::float as "lbStep", i.age_min as edad, i.in_store_only as tienda, i.tax_class as clase, tasa_articulo_o_nula(i.id, (select b.city_id from businesses b where b.id = i.business_id)) is null as "sinTasa",
+              i.status = 'hidden' as hidden, ${motivoNegocioSql("i.hidden_reason", "i.hidden_cause", lang === "en" ? ANUNCIO_EN : ANUNCIO_ES)} as "hiddenReason", i.sort, i.restricted as rest, i.unit, i.lb_step::float as "lbStep", i.age_min as edad, i.in_store_only as tienda, i.tax_class as clase, tasa_articulo_o_nula(i.id, (select b.city_id from businesses b where b.id = i.business_id)) is null as "sinTasa",
               (select jsonb_build_object('edad', t.age_min, 'tienda', t.in_store_only, 'ebt', t.ebt, 'restr', t.restricted, 'clase', t.tax_class, 'marcas', to_jsonb(t.marks),
                  'opts', coalesce((select jsonb_agg(jsonb_build_object('g', g.n - 1, 't', g.o->'t', 'ob', coalesce((g.o->>'ob')::boolean, false), 'o', (select jsonb_agg(x->'n') from jsonb_array_elements(g.o->'o') x)) order by g.n)
                                      from jsonb_array_elements(t.opts) with ordinality g(o, n) where coalesce((g.o->>'talla')::boolean, false) = false), '[]'::jsonb))

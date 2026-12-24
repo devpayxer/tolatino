@@ -213,8 +213,8 @@ async function alcoholAlEstante(c: PoolClient, op: string, app: boolean): Promis
   await c.query(`update operation_lines l set returned_at = now() where l.operation_id = $1::bigint and l.returned_at is null and l.status = 'ok' and l.alcohol_class is not null`, [op]);
   await (await import("./pedidos")).devolver(c, op, true);
   if (!app) return { monto: 0, ids: [] };
-  const z = (await c.query<{ saldo: number; ya: number }>(`select coalesce(sum(x.amount_cents - x.ya), 0)::int as saldo, coalesce(sum(x.ya), 0)::int as ya from (select p.amount_cents, p.refunded_cents + coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0) as ya
-      from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') and p.status in ('captured', 'partially_refunded')) x`, [op])).rows[0]!;
+  const z = (await c.query<{ saldo: number; ya: number }>(`select coalesce(sum(cobro_queda(p.id)), 0)::int as saldo, coalesce(sum(cobro_devuelto(p.id)), 0)::int as ya
+      from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') and p.status in ('captured', 'partially_refunded')`, [op])).rows[0]!;
   // Lo que el negocio ya le devolvió (por la cerveza o por otra cosa) cuenta: el alcohol no se devuelve dos veces.
   const monto = Math.min(await (await import("./alcohol-entrega")).alcoholDevuelto(op, c) - z.ya, z.saldo);
   if (monto <= 0) return { monto: 0, ids: [] };
@@ -224,8 +224,8 @@ async function alcoholAlEstante(c: PoolClient, op: string, app: boolean): Promis
 }
 /* Qué fue del dinero de uno que nadie recogió: de los cobros y sus devoluciones (las que van en camino también), sin mover nada. */
 export async function dineroNoRecogido(op: string): Promise<{ cliente: Bi; negocio: Bi }> {
-  const p = (await qAcceso<{ st: string; dev: number; queda: number }>({ sistema: "pedido-tarde" }, `select x.st, x.dev, x.monto - x.dev as queda from (select p.status as st, p.amount_cents as monto,
-      p.refunded_cents + coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)::int as dev from payments p where p.operation_id = $1::bigint and p.kind = 'full' order by p.id desc limit 1) x`, [op])).rows[0];
+  const p = (await qAcceso<{ st: string; dev: number; queda: number }>({ sistema: "pedido-tarde" }, `select p.status as st, cobro_devuelto(p.id) as dev, cobro_queda(p.id) as queda
+      from payments p where p.operation_id = $1::bigint and p.kind = 'full' order by p.id desc limit 1`, [op])).rows[0];
   if (!p || p.st === "released" || p.st === "failed") return { cliente: { es: "No se te cobró nada.", en: "You were not charged." }, negocio: { es: "No se cobró nada: se pagaba en el local.", en: "Nothing was charged: it was to be paid at the store." } };
   if (p.queda <= 0) return { cliente: { es: "Se te devolvió todo.", en: "Everything was refunded." }, negocio: { es: "Se devolvió todo.", en: "Everything was refunded." } };
   if (p.dev > 0) return { cliente: { es: `Te devolvemos ${usd(p.dev)}. Los otros ${usd(p.queda)} no: el pedido se preparó.`, en: `We refund ${usd(p.dev)}. The other ${usd(p.queda)} is not refunded: the order was prepared.` },

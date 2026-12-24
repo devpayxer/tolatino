@@ -5,7 +5,7 @@
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import type { PedidoVista } from "@/lib/pedir";
 import { cancelarPedido } from "../acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -22,6 +22,7 @@ export function Cancelar({ p, es }: { p: PedidoVista; es: boolean }) {
   const [motivo, setMotivo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  useEffect(() => { window.scrollTo(0, 0); }, []); // la pregunta se ve al abrir
   // P-2 · Un encargo se cancela gratis hasta su hora límite, también ya aceptado: lo dice el servidor.
   const E = p.encargo;
   const libre = E ? E.cancela.puede && ["pending", "confirmed"].includes(p.status) && !p.sinRespuesta : p.status === "pending" && !p.sinRespuesta;
@@ -81,12 +82,13 @@ export function Cancelar({ p, es }: { p: PedidoVista; es: boolean }) {
             <div className={caja}>
               <div className="flex flex-col gap-[9px] text-[12.5px] font-medium text-ink/60">
                 <div className="flex justify-between gap-3"><span className="min-w-0">Subtotal</span><span className="flex-none font-mono text-ink">{p.sub}</span></div>
-                {E?.entrega && p.envio && <div className="flex justify-between gap-3"><span className="min-w-0">{E2("Envío", "Delivery")}</span><span className="flex-none font-mono text-ink">{p.envio}</span></div>}
-                {E?.entrega && p.propina && <div className="flex justify-between gap-3"><span className="min-w-0">{E2("Propina", "Tip")}</span><span className="flex-none font-mono text-ink">{p.propina}</span></div>}
+                {p.envio && <div className="flex justify-between gap-3"><span className="min-w-0">{E2("Envío", "Delivery")}</span><span className="flex-none font-mono text-ink">{p.envio}</span></div>}
+                {p.propina && <div className="flex justify-between gap-3"><span className="min-w-0">{E2("Propina", "Tip")}</span><span className="flex-none font-mono text-ink">{p.propina}</span></div>}
                 <div className="flex justify-between gap-3"><span className="min-w-0">{p.taxL}</span><span className="flex-none font-mono text-ink">{p.tax}</span></div>
-                {/* P-2 · Lo que se devuelve incluye los cargos: van en la cuenta para que sume. */}
-                {E && p.servicio && <div className="flex justify-between gap-3"><span className="min-w-0">{p.servicioL}</span><span className="flex-none font-mono text-ink">{p.servicio}</span></div>}
-                {E && p.pequeno && <div className="flex justify-between gap-3"><span className="min-w-0">{p.pequenoL}</span><span className="flex-none font-mono text-ink">{p.pequeno}</span></div>}
+                {/* COM-21 · Todo lo que lleva el total va en la cuenta, para que sume. */}
+                {p.cupon && <div className="flex justify-between gap-3" data-cupon-linea><span className="min-w-0">{E2(`Cupón ${p.cupon.code}`, `Coupon ${p.cupon.code}`)}</span><span className="flex-none font-mono text-open-text">−{p.cupon.monto}</span></div>}
+                {p.servicio && <div className="flex justify-between gap-3"><span className="min-w-0">{p.servicioL}</span><span className="flex-none font-mono text-ink">{p.servicio}</span></div>}
+                {p.pequeno && <div className="flex justify-between gap-3"><span className="min-w-0">{p.pequenoL}</span><span className="flex-none font-mono text-ink">{p.pequeno}</span></div>}
               </div>
               <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-line pt-3">
                 <span className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E && g && ["captured", "partially_refunded"].includes(g.estado) ? E2("TE DEVOLVEMOS", "WE REFUND") : g?.estado === "held" ? E2("SE LIBERA", "RELEASED") : E2("NO PAGAS NADA", "YOU PAY NOTHING")}</span>

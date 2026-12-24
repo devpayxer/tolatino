@@ -32,6 +32,7 @@ import { NoBarra, NoHoja, NoResumen, NoRiel, NoTab, useNoche } from "./Noche";
 import { InBarra, InHoja, InResumen, InRiel, InTab, useInsc } from "./Insc";
 import type { InscPublica } from "@/lib/inscripciones-publico";
 import { FeBarra, FeContacto, FeHoja, FeResumen, FeRiel, FeTab, useFe } from "./Fe";
+import { ReportarContenido } from "./ReportarContenido";
 import { InmBarra, InmHoja, InmResumen, InmRiel, InmTab, useInm } from "./Inmueble";
 import { DlBarra, DlHoja, DlResumen, DlRiel, DlTab, useDealer } from "./Dealer";
 import type { FePublica } from "@/lib/fe-publico";
@@ -704,6 +705,7 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
                 </div>
               ) : null}
               {preguntas && <div className="px-5 pt-[26px] lg:px-0 lg:pt-0">{preguntas}</div>}
+              <div className="px-5 pt-5 lg:px-0 lg:pt-0"><ReportarContenido kind="business" id={f.id} es={es} conSesion={sesion} volver={`/n/${f.id}`} /></div>
             </div>
             <aside className="hidden lg:flex lg:flex-col lg:gap-3.5 min-[1100px]:sticky min-[1100px]:top-[96px]">
               <FilaTarjeta fila={fila} negocio={f.id} es={es} />
@@ -763,7 +765,7 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
       {fv && <FeHoja v={fv} />}
       {fv && <FeContacto v={fv} />}
       {iv && tab !== "svc" && tab !== "shop" && <InmBarra v={iv} />}
-      {iv && <InmHoja v={iv} />}
+      {iv && <InmHoja v={iv} sesion={sesion} />}
       {dv && tab !== "svc" && tab !== "shop" && <DlBarra v={dv} />}
       {dv && <DlHoja v={dv} />}
       {fi && tab !== "svc" && tab !== "shop" && <FiBarra v={fi} onCta={irSvc} />}

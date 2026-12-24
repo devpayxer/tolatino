@@ -542,6 +542,9 @@ const FOTO = {
   ],
   "booking/StaffPicker.js": [
     ["background: p.image ? 'center/cover url(' + p.image + ')' :", "background: p.image ? 'center/cover ' + __ds_scope.__fondo(p.image, 66) :"],
+    // 24 dic · Sin foto, sus iniciales (los colores del círculo de la cuenta, SiteHeader › Avatar), no un cuadro vacío.
+    [": 'var(--tl-desk)',\n        border: on ? '2.5px solid var(--tl-ink)' : 'none',\n        boxSizing: 'border-box'\n      }\n    }), ",
+      ": p.initials ? 'rgba(75,55,245,.12)' : 'var(--tl-desk)',\n        border: on ? '2.5px solid var(--tl-ink)' : 'none',\n        boxSizing: 'border-box',\n        display: 'grid',\n        placeItems: 'center',\n        color: 'var(--tl-action)',\n        font: '800 18px ' + mono\n      }\n    }, p.image ? null : p.initials), "],
   ],
   "account/NeighborCard.js": [
     ["background: photo ? `url(${photo}) center/cover` :", "background: photo ? __ds_scope.__fondo(photo, 66) + ' center/cover' :"],

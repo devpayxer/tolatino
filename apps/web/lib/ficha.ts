@@ -7,7 +7,7 @@ import type { Lang } from "./idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { estado, hora12, restoDelEstado } from "./tarjeta";
 import { confianzaDe, garantiaHoy } from "./confianza";
-import { licenciasDe, tarjetaLey } from "./licencias";
+import { licenciasDe, tarjetaLey, tarjetaPorVerificar } from "./licencias";
 import { videosVivos, type VideoVivo } from "./video-negocio";
 import { historiasDeNegocios } from "./hoy";
 import type { Historia } from "./hoy-comun";
@@ -155,7 +155,7 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
   if (di && cols.length < 3) cols.push({ k: L("EN EL LOCAL", "DINE-IN"), v: L("Para comer aquí", "Eat in") });
   const hogar = b.cat === "NEG-HOGAR"; // el trabajo es en la casa de quien lo pide: no hay «local» donde pagar
   if (cols.length && cols.length < 3) cols.push({ k: L("PAGO", "PAYMENT"), v: hogar ? L("Al negocio, en persona", "To the business, in person") : L("En el local", "In store") });
-  const modos = [dl ? "delivery" : null, pk ? "pickup" : null, di ? L("para comer aquí", "dine-in") : null].filter(Boolean) as string[];
+  const modos = [dl ? "delivery" : null, pk ? L("recoger", "pickup") : null, di ? L("para comer aquí", "dine-in") : null].filter(Boolean) as string[];
   const ms = modos.length > 1 ? `${modos.slice(0, -1).join(", ")}${L(" o ", " or ")}${modos[modos.length - 1]}` : modos[0] ?? "";
   const tituloHoy = b.cerrado_temp ? L("Cerrado temporalmente", "Temporarily closed") : b.cerrado_hoy ? L("Cerrado hoy", "Closed today") : b.open
     ? (prox.cierra ? L(`Abierto hasta las ${hora12(prox.cierra)}`, `Open until ${hora12(prox.cierra)}`) : L("Abierto las 24 horas", "Open 24 hours"))
@@ -214,8 +214,9 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
 
 /* 23 dic · Lo que el dueño declaró y el equipo todavía no revisó se dice así («por verificar»), y sin el icono de verificada. */
 function leyDe(lic: Parameters<typeof tarjetaLey>[0], cant: string | null, lang: Lang) {
-  const val = lic.filter((l) => l.status === "valid"), rv = lic.filter((l) => l.status === "review"), rev = !val.length && rv.length > 0;
-  const x = tarjetaLey(val.length ? val : rv, cant, lang); // solo lo verificado, o lo que espera revisión; una vencida, no encontrada o revocada no dice qué puede hacer
+  // Solo la que vale hoy, o la que nadie ha revisado todavía; una vencida, no encontrada, revocada o que dejó de contar por falta de fecha no dice qué puede hacer.
+  const val = lic.filter((l) => l.vale), rv = lic.filter((l) => l.status === "review" && !l.checked), rev = !val.length && rv.length > 0;
+  const x = rev ? tarjetaPorVerificar(rv, cant, lang) : tarjetaLey(val, cant, lang);
   return x && { ...x, rev, texto: rev ? `${lang === "es" ? "Por verificar: To’Latino todavía no la ha revisado." : "To be verified: To’Latino has not reviewed it yet."} ${x.texto}`.trim() : x.texto };
 }
 

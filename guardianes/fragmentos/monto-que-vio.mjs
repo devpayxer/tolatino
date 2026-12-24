@@ -26,8 +26,8 @@ const PIEZA = new Set([
   // Repiten o completan un monto que la persona ya aceptó y quedó escrito (una retención que se renueva, el mes de un plan, el día de una renta, un tramo, los boletos apartados).
   "mesa-garantia.ts:empezarCobro" /* C-11a · la garantía: el monto que leyó y aceptó al reservar (tarjetaParaGarantia lo compara) */, "renovar-retencion.ts:renovarRetencion", "boletos.ts:pagarBoletos", "planes.ts:unPlan", "planes.ts:cobrarPeriodo", "rentas.ts:terminarCobroRenta", "rentas.ts:rentaCliente", "rentas.ts:rentaNegocio",
   "mandao-barrido.ts:retenerVuelta", "mandao-cliente.ts:cobrarSemana", "mandao-cliente.ts:terminarCancelacion",
-  // El monto lo escribe la persona (la propina de después) o es una constante del código (Pro).
-  "mandao-cliente.ts:calificarMandao", "suscripcion.ts:cobrarPeriodo", "suscripcion.ts:terminarCobro", "suscripcion.ts:procesar", "suscripcion.ts:seguirConPro",
+  // El monto lo escribe la persona (la propina de después) o es el que ya aceptó (Pro: porCobrar, guardián proPrecioAceptado).
+  "mandao-cliente.ts:calificarMandao", "suscripcion.ts:cobrarPeriodo", "suscripcion.ts:terminarCobro", "suscripcion.ts:procesar",
 ]);
 const SIN_PASAR = 13;
 // S-62 · Las que cancelan y pueden quedarse con algo de la persona: comparan con cargoVisto y se paran ANTES de escribir o soltar nada. Cada motor entra aquí al engancharse, y no sale.

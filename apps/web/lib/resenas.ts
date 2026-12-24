@@ -1,4 +1,5 @@
 import "server-only";
+import { tapar } from "./compa/tapar";
 import { CONTRATO_SQL, TOTAL_VIGENTE_SQL } from "./total-sql";
 import { FRANJA_MIN } from "./encargos-comun";
 import type { Pool, PoolClient } from "pg";
@@ -683,7 +684,7 @@ export const MOTIVOS = ["fake", "off", "pii", "spam", "coi", "otro"] as const;
 export async function reportarResena(userId: string, id: string, motivo: string, nota: string): Promise<Res> {
   if (!/^\d{1,18}$/.test(id)) return no("Esa reseña no existe.", "That review does not exist.");
   if (!(MOTIVOS as readonly string[]).includes(motivo)) return no("Elige qué pasa con esta reseña.", "Pick what is wrong with it.");
-  const n = String(nota ?? "").trim().slice(0, 300) || null;
+  const n = tapar(String(nota ?? "").trim()).texto.slice(0, 300) || null;
   return tx(async (c) => {
     // 29 nov (0254) · «suya»: la reseña es de su otra cuenta (la que To'Latino juntó con esta, en cadena: cuenta_que_queda de las dos es la misma).
     const r = (await c.query<{ user_id: string; business_id: string; city_id: string; suya: boolean }>(
@@ -797,7 +798,7 @@ export async function responderResena(negocio: string, id: string, texto: string
   if (t.length > 300) return no("Máximo 300 letras.", "300 characters max.");
   if (!/^\d{1,18}$/.test(id)) return no("Esa reseña no existe.", "That review does not exist.");
   const pro = (await db().query<{ pro: boolean }>(`select coalesce(plan, 'free') = 'pro' as pro from business_stats_cache where business_id = $1`, [negocio])).rows[0]?.pro;
-  if (!pro) return no("Responder reseñas es de Pro.", "Replying to reviews is a Pro feature.");
+  if (!pro) return no("Responder reseñas no está en tu plan.", "Replying to reviews is not in your plan.");
   const det = await detectarIdioma(t); // 5h: si no se sabe, el idioma de la app de quien responde
   return txAuditada(alGuardar, async (c): Promise<Res> => {
     const r = await c.query<{ id: string }>(

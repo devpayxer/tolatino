@@ -90,6 +90,9 @@ export async function invitarRepartidor(negocio: string, actorId: string, nombre
 export async function quitarRepartidor(negocio: string, id: string, motivo: string, alGuardar?: AlGuardar): Promise<ResR> {
   if (!/^\d{1,18}$/.test(id)) return no("Ese repartidor no existe.", "That driver does not exist.");
   return txAuditada(alGuardar, async (c) => {
+    // El candado de la persona (despacho:<uid>) primero, como «Asignar» y como quien confirma un pase: si no, sacarla justo cuando confirma traba a los dos.
+    const uid = (await c.query<{ uid: string | null }>(`select user_id::text as uid from delivery_drivers where id = $1::bigint and business_id = $2`, [id, negocio])).rows[0]?.uid;
+    if (uid) await c.query(`select pg_advisory_xact_lock(hashtextextended('despacho:' || $1::uuid::text, 0))`, [uid]);
     const d = (await c.query<{ id: string }>(`update delivery_drivers set status = 'removed', removed_at = now(), removed_reason = $3, online = false, invite_code = null where id = $1::bigint and business_id = $2 and status <> 'removed' returning id::text`, [id, negocio, String(motivo ?? "").slice(0, 200) || null])).rows[0];
     if (!d) return no("Ese repartidor ya no está.", "That driver is no longer there.");
     // Lo que tenía asignado y no entregó vuelve a «sin repartidor» para que el negocio lo asigne a otro.

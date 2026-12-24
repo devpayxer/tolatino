@@ -121,7 +121,7 @@ export async function ajustarFila(negocio: string, x: { on: boolean; min: number
   if (!(MIN_POR_GRUPO as readonly number[]).includes(x.min) || !Number.isInteger(x.max) || x.max < 1 || x.max > 20) return no("Revisa los minutos y el tamaño del grupo.", "Check the minutes and the group size.");
   return tx(async (c) => {
     const l = (await c.query<Local>(LOCAL, [negocio])).rows[0];
-    if (!l || (x.on && !l.pro)) return no("La fila de hoy es de Pro.", "Today's list is Pro.");
+    if (!l || (x.on && !l.pro)) return no("La fila de hoy no está en tu plan.", "Today's list is not in your plan.");
     await c.query(`insert into reservation_settings (business_id, queue_on, queue_group_min, queue_party_max) values ($1, $2, $3, $4)
       on conflict (business_id) do update set queue_paused = reservation_settings.queue_paused and reservation_settings.queue_on and $2, queue_on = $2, queue_group_min = $3, queue_party_max = $4, updated_at = now()`, [negocio, x.on, x.min, x.max]);
     await alGuardar?.(c);

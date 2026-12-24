@@ -2,7 +2,7 @@
 /* Reservaciones en el panel (Panel v2 · reqRow k='rsv', detBlocks de una reservación, Clientes y Lo que vendes ›
    Reservaciones: rvsum, evbuy, rvar, mesas por área, grupos, turnos, duración, días sin reservaciones, reglas y «Así lo ve
    el cliente»). La disponibilidad y los estados los decide el servidor (lib/reservas.ts). */
-import { ctaPro } from "./pro-cta";
+import { candadoPro, ctaPro, siVendePro } from "./pro-cta";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { FiltroMesa, FilaMesa, MotivoCxMesa, mesaDetalle, mesasPanel, rsvAjustes } from "@/lib/reservas";
 import { mesaCambio, mesaPaso, mesaPerdonar, mesaProponer, reservasAjustes, reservasBloqueo, reservasModulo } from "./acciones-reservas";
@@ -14,6 +14,7 @@ import type { Ctx, Editor } from "./Panel";
 import { usd } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { antesDe, hastaEl } from "@/lib/plazo-txt";
+import { verBloque } from "./ver-bloque";
 
 export type RsvPanel = {
   vivas?: FilaMesa[]; lista?: Awaited<ReturnType<typeof mesasPanel>>; f?: FiltroMesa; q?: string; pendPed?: number; pendRsv?: number;
@@ -236,7 +237,7 @@ export function clientesMesas(c: Ctx): (Bloque | null)[] {
 export function rsvLine(c: Ctx): string {
   const { E2 } = c, a = c.rsv?.aj;
   if (!a) return "";
-  if (!a.pro) return E2("Pro · la gente reserva mesa desde tu página", "Pro · people book a table from your page");
+  if (!a.pro) return siVendePro(c, E2("Pro · la gente reserva mesa desde tu página", "Pro · people book a table from your page"));
   if (a.admOff) return E2("Pausadas por To’Latino", "Paused by To’Latino");
   if (!a.on) return E2("Apagadas · no salen en tu página", "Off · not on your page");
   const on = AREAS.filter(([k]) => a.s.areas[k]?.on && SZ.some((z) => (a.s.areas[k]!.t[z] ?? 0) > 0));
@@ -254,7 +255,7 @@ export function reservasModBloques(c: Ctx): Sec {
   const out: (Bloque | null)[] = [{ type: "head", eye: E2("LO QUE VENDES", "WHAT YOU SELL"), t: E2("Reservaciones", "Reservations"), s: E2("Mesas, turnos y reglas: la gente reserva desde tu página y tú confirmas.", "Tables, shifts and rules: people book from your page and you confirm."), onBack: () => c.go("mod") }];
   if (!a) return { blocks: out, ed: null };
   if (!a.pro) {
-    out.push({ type: "lock", t: E2("Reservaciones es de Pro", "Reservations is Pro"), s: E2("Con Pro, la gente reserva mesa desde tu página: eliges tus mesas, turnos y reglas, y confirmas cada una.", "With Pro, people book a table from your page: you set your tables, shifts and rules, and confirm each one."), ...ctaPro(c, E2("Ver Pro", "See Pro")) });
+    out.push(candadoPro(c, E2("Reservaciones es de Pro", "Reservations is Pro"), E2("Con Pro, la gente reserva mesa desde tu página: eliges tus mesas, turnos y reglas, y confirmas cada una.", "With Pro, people book a table from your page: you set your tables, shifts and rules, and confirm each one.")));
     return { blocks: out, ed: null };
   }
   const s0 = a.s, abiertos = new Set(a.abiertos);
@@ -295,7 +296,7 @@ export function reservasModBloques(c: Ctx): Sec {
     ],
     tools: [
       { icon: "search", l: E2("Ver página", "View page"), onClick: () => window.open(`/n/${d.id}?tab=rsv`, "_blank", "noopener") },
-      { icon: "ban", l: E2("Cerrar un día", "Close a day"), onClick: () => { c.setUi({ rsvBk: c.ui.rsvBk ?? { d: 1, sv: "all", ar: "all" } }); setTimeout(() => document.querySelector('[data-rsv-blk="1"]')?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); } },
+      { icon: "ban", l: E2("Cerrar un día", "Close a day"), onClick: () => { c.setUi({ rsvBk: c.ui.rsvBk ?? { d: 1, sv: "all", ar: "all" } }); verBloque("rsv-blk"); } },
       { icon: "home", l: E2("Ver en Hoy", "See in Today"), onClick: () => c.go("hoy") },
     ] });
 
@@ -378,7 +379,7 @@ export function reservasModBloques(c: Ctx): Sec {
   const bk = c.ui.rsvBk as { d: number; sv: string; ar: string } | null | undefined;
   const svL = (x: string) => (x === "all" ? E2("Todo el día", "All day") : x === "almuerzo" ? E2("Almuerzo", "Lunch") : E2("Cena", "Dinner"));
   const arL = (x: string) => (x === "all" ? E2("todas las áreas", "all areas") : areaL(c, x));
-  out.push({ type: "group", k: E2("DÍAS SIN RESERVACIONES", "DAYS WITHOUT BOOKINGS"), link: bk ? E2("Cancelar", "Cancel") : E2("Agregar", "Add"), onLink: () => c.setUi({ rsvBk: bk ? null : { d: 1, sv: "all", ar: "all" } }) });
+  out.push({ type: "group", ancla: "rsv-blk", k: E2("DÍAS SIN RESERVACIONES", "DAYS WITHOUT BOOKINGS"), link: bk ? E2("Cancelar", "Cancel") : E2("Agregar", "Add"), onLink: () => c.setUi({ rsvBk: bk ? null : { d: 1, sv: "all", ar: "all" } }) });
   if (a.blk.length) out.push({ type: "rows", items: a.blk.map((b) => ({ key: b.id, icon: "ban", ibg: "rgba(192,57,43,.08)", ifg: "var(--tl-danger)", compact: true, chev: false, t: diaL(c, b.day, b.dia), s: `${svL(b.period)} · ${arL(b.area)}`,
     acts: [{ l: E2("Quitar", "Remove"), v: "soft", icon: "trash", off: c.pending, onClick: () => c.run(() => reservasBloqueo(d.id, { quitar: b.id }), E2("Se abrió otra vez para reservar.", "Open for booking again.")) }] })) });
   else if (!bk) out.push({ type: "note", tone: "info", icon: "calendar", t: E2("Para un evento privado, un feriado o mal tiempo en la terraza: cierra un día, un turno o un área.", "For a private event, a holiday or bad weather on the patio: close a day, a shift or an area.") });

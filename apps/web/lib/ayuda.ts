@@ -12,6 +12,7 @@ import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { FOTO_AYUDA_SQL } from "./ayuda-cita";
 import { FOTO_AYUDA_NEGOCIO } from "./fotos-privadas";
 import { soloLectura } from "./vista-equipo";
+import { tapar } from "./compa/tapar";
 
 /* Ayuda con el pedido (diseño Mi cuenta · hoja help; Super Admin secSop). La persona abre una solicitud sobre un pedido
    terminado (hasta 7 días); el negocio responde en las horas de Configuración (ayuda_negocio_h); si no responde, o si la persona pide que To'Latino la revise,
@@ -84,7 +85,7 @@ export async function pedirAyuda(userId: string, numero: string, p: AyudaIn): Pr
   if (!/^\d{1,12}$/.test(numero)) return no("Ese pedido no existe.", "That order does not exist.");
   const reason = String(p?.reason ?? "");
   if (!(MOTIVOS as string[]).includes(reason)) return no("Elige qué pasó.", "Choose what happened.");
-  const txt = String(p?.body ?? "").trim().slice(0, 300) || null;
+  const txt = tapar(String(p?.body ?? "").trim().slice(0, 300)).texto.slice(0, 300) || null;
   const wants = ["reponer", "devolver", "avisar"].includes(String(p?.wants)) ? String(p.wants) : "avisar";
   if (reason === "otro" && !txt) return no("Cuéntale al negocio qué pasó.", "Tell the business what happened.");
   const foto = p?.foto ? String(p.foto).toLowerCase() : null, sinFoto = () => no("Sube la foto otra vez.", "Upload the photo again.");

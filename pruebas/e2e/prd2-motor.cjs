@@ -27,7 +27,7 @@ const P = completarPasarela({
   async liberar(pi) { this.liberadas.push(pi); return this.yaCobrada.has(pi) ? { ok: false, codigo: 'ya_cobrado', cobrado: this.yaCobrada.get(pi) } : { ok: true }; },
   async devolver(pi, n, llave) { if (this.decir) return this.decir; const ya = this.devueltas.find((x) => x.llave === llave); if (!ya) this.devueltas.push({ pi, n, llave }); return { ok: true, id: `re_prd2_${llave}` }; },
 });
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': {}, './devolucion-consulta': {} });
 const NOTA = cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') });
 const COMUN = cargar('apps/web/lib/encargos-comun.ts', { './nota-linea': NOTA });

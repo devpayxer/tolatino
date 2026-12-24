@@ -8,7 +8,7 @@ import { permisoNombre } from "./permisos-negocio";
 type Bi = { es: string; en: string };
 export type ReglaPermiso = { scope: string; kind: string; t: Bi; registro: string; on: boolean; cuando: string; quien: string | null };
 export type ClasePermiso = { clase: string; t: Bi; licor: boolean; sugeridos: number; encendidos: number; subs: number; casas: number /* negocios de Comida que declaran que cocinan en su casa (0859) */; espera: number /* en permiso con su categoría apagada: empezarán al encenderla */; negocios: number; reglas: ReglaPermiso[] };
-export type PermisosAdmin = { clases: ClasePermiso[]; estados: { st: string; ciudades: number }[] /* donde hay ciudades abiertas en la base */; kinds: { key: string; t: Bi; registro: string }[]; encender: boolean };
+export type PermisosAdmin = { clases: ClasePermiso[]; estados: { st: string; ciudades: number }[] /* donde hay ciudades abiertas en la base */; kinds: { key: string; t: Bi; registro: string; noVence: boolean; local: boolean; sinFecha: number /* cuentan hoy sin fecha */ }[]; encender: boolean };
 
 export async function permisosAdmin(encender: boolean): Promise<PermisosAdmin> {
   const [R, U, H, E, K] = await Promise.all([
@@ -23,7 +23,8 @@ export async function permisosAdmin(encender: boolean): Promise<PermisosAdmin> {
          from x group by x.clase`),
     db().query<{ n: number }>(`select cardinality(cocinas_de_casa())::int as n`),
     db().query<{ st: string; ciudades: number }>(`select state as st, count(*)::int as ciudades from cities group by state order by count(*) desc, state`),
-    db().query<{ key: string; t: Bi; registro: string }>(`select key, title as t, registry_site as registro from license_kinds where not alcohol order by title->>'es', key`),
+    db().query<PermisosAdmin["kinds"][number]>(`select k.key, k.title as t, k.registry_site as registro, k.no_vence as "noVence", k.local_issuer as local,
+        (select count(*)::int from licenses l where l.kind = k.key and l.status = 'valid' and licencia_vale(l.id) and l.expires_on is null) as "sinFecha" from license_kinds k where not k.alcohol order by k.title->>'es', k.key`),
   ]);
   const usos = new Map(U.rows.map((x) => [x.clase, x]));
   const claves = [...new Set([...Object.keys(PERMISO_ETIQ), ...U.rows.map((x) => x.clase), ...R.rows.map((x) => x.clase)])];
