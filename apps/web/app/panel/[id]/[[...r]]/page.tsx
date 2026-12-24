@@ -333,6 +333,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     emDet: oficio && /^sol:E-/.test(ruta.det ?? "") ? (await emergenciasPanel(d.id, ruta.det!.slice(4)))[0] ?? null : undefined,
     lista: conCitas && ruta.sec === "cli" ? await citasLista(d.id, fC, q, typeof sp.antes === "string" ? sp.antes : null) : undefined, f: fC, q,
     det: conCitas && ruta.det?.startsWith("cita:") ? await citaPanel(d.id, ruta.det.slice(5)) : undefined,
+    seg: conCitas && d.cat === "NEG-HOGAR" && ruta.det?.startsWith("cita:") && !acc.soloVer ? await (await import("@/lib/seguridad-cita")).seguridadDe(acc.yo.id, ruta.det.slice(5)) : undefined, // H-3 · solo quien va o el dueño
     salidas: conCitas && ruta.det?.startsWith("cita:") ? await salidasNegocio(d.id, ruta.det.slice(5), !!(await accesoPanel(id, "pay"))) : undefined,
     ayuda: conCitas && ruta.det?.startsWith("cita:") ? await ayudaCitaPanel(d.id, ruta.det.slice(5)) : compra && /^(merc|apt):/.test(ruta.det ?? "") ? await ayudaCitaPanel(d.id, ruta.det!.replace(/^(merc|apt):/, "")) : /^(fiesta|viaje|noche|insc|vis|evp):/.test(ruta.det ?? "") && ruta.det !== "evp:aj" ? await ayudaCitaPanel(d.id, ruta.det!.replace(/^(fiesta|viaje|noche|insc|vis|evp):/, "")) : undefined,
     ayudas: (conCitas || compra || food) && ruta.sec === "hoy" ? await ayudasCitasNegocio(d.id) : undefined,

@@ -31,7 +31,7 @@ const MO = (es: unknown): string[] => { const E2 = (a: string, b: string) => dos
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 
-export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { franja?: ReactNode; c: CitaVista; yo: string; es: boolean; cambio?: boolean; pago?: PagoEst }) {
+export function Estado({ c, yo, es, cambio, pago = null, franja = null, seguridad = null }: { franja?: ReactNode; seguridad?: ReactNode; c: CitaVista; yo: string; es: boolean; cambio?: boolean; pago?: PagoEst }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
@@ -395,6 +395,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
           {c.negocio.telefono && <div className="grid min-w-0 flex-1"><Button variant="secondary" size="md" icon="phone" onClick={llamar}>{E2("Llamar", "Call")}</Button></div>}
           <div className="grid min-w-0 flex-1"><Button variant="secondary" size="md" icon="bubble" onClick={() => router.push(`/cuenta/mensajes/${c.negocio.id}?op=${encodeURIComponent(c.numero)}`)}>{E2("Mensaje", "Message")}</Button></div>
         </div>
+        {seguridad}
         {ok && !c.ayuda && c.pedirAyuda.puede && !(prof && c.paso === "hired") && <div className="grid"><Button variant="secondary" size="md" icon="help" onClick={() => router.push(`/cita/${c.numero}/ayuda`)}>{ayudaT}</Button></div>}
         {ok && !c.ayuda && !c.pedirAyuda.puede && c.pedirAyuda.desde && <div className="text-pretty px-1 text-center text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2(`Si no te atienden, podrás decirlo desde las ${c.pedirAyuda.desde}.`, `If you are not seen, you can say so from ${c.pedirAyuda.desde}.`)}</div>}
         {puedeCx && <div className="py-1 text-center"><button type="button" onClick={() => setHoja("cx")} className="text-[12.5px] font-bold text-danger">{E2("Cancelar cita", "Cancel booking")}</button></div>}

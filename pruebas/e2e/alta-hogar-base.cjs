@@ -100,9 +100,19 @@ const negocios = (tel) => sql(`select count(*) from businesses b join users u on
     await q.getByPlaceholder('312 N Wyoming St').fill('418 N Wyoming St'); await q.locator(E1).getByPlaceholder('18201').fill('18201'); await q.waitForTimeout(600); await seguir(q); await q.waitForTimeout(900);
     await q.locator('input[type=file]').nth(1).setInputFiles([FP + 'portada.jpg', FP + 'galeria.png']);
     await q.waitForFunction(() => document.querySelectorAll('[aria-label="Quitar foto"]').length === 2, null, { timeout: 20000 }); await q.waitForTimeout(1500);
-    await q.locator('text=/^Publicar · /').last().click(); await q.getByText('PUBLICADA').first().waitFor({ timeout: 25000 });
+    // Lo que marcó en C1 (seguro y 12 meses de garantía) queda declarado, nunca verificado; un «cx» puesto a mano no cuenta: el servidor lo deriva de las respuestas.
+    const dL = JSON.parse(sql(`select answers::text from onboarding_drafts o join users u on u.id = o.user_id where u.phone = '+1${tel2}'`));
+    const rL = await accion(q, PUB, [{ ...dL, own: { ...(dL.own || {}), has: ['seguro'], gar: 12 }, cx: { seguro: 1, garantia: 120 } }]);
+    ok(rL && rL.ok, `publicado con seguro y garantía (${rL && rL.ok ? rL.negocio.id : JSON.stringify(rL)})`);
     const id2 = sql(`select b.id from businesses b join users u on u.id = b.owner_user_id where u.phone = '+1${tel2}'`); creados.push(id2);
     ok(sql(`select (address = '418 N Wyoming St' and not works_from_home and operation = 'ambos' and geo is not null)::text from businesses where id = '${id2}'`) === 'true', 'con local: dirección pública y sin «desde casa»');
+    ok(sql(`select string_agg(class || ':' || status || ':' || coalesce(expires_on::text, '-'), ',') from business_declarations where business_id = '${id2}'`) === 'seguro_responsabilidad:on:-', 'su seguro queda declarado, sin fecha');
+    ok(sql(`select string_agg(months || ':' || array_to_string(covers, '+') || ':' || coalesce(subcategory_id, 'general'), ',') from work_warranties where business_id = '${id2}' and status = 'on'`) === '12:mano_obra:general', 'su garantía: 12 meses de mano de obra, general');
+    ok(sql(`select count(*) from licenses where business_id = '${id2}'`) === '0', 'y ninguna licencia: declarar no verifica');
+    await q.goto(B + `/n/${id2}`); await q.locator('[data-screen-label="Resumen · confianza"]').first().waitFor({ timeout: 15000 });
+    const tj = (await q.locator('[data-screen-label="Resumen · confianza"]').first().innerText()).replace(/\s+/g, ' ');
+    ok(/Garantía del trabajo: 1 año/.test(tj) && /Declarado por el negocio/.test(tj) && !/Verificad/.test(tj), `la ficha lo dice como declarado (${tj})`);
+    ok(sql(`select count(*) from business_declarations where business_id = '${id}'`) === '0', 'quien no marcó nada no declara nada');
     console.log(`\nalta-hogar-base ✓ (${n})`);
   } catch (e) { console.error(e); process.exitCode = 1; } finally {
     try { for (const id of creados.filter(Boolean)) sql(`update businesses set status = 'hidden' where id = '${id}'`);

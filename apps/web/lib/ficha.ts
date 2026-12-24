@@ -6,6 +6,7 @@ import { foto } from "./directorio";
 import type { Lang } from "./idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { estado, hora12, restoDelEstado } from "./tarjeta";
+import { confianzaDe, garantiaHoy } from "./confianza";
 import { licenciasDe, tarjetaLey } from "./licencias";
 import { videosVivos, type VideoVivo } from "./video-negocio";
 import { historiasDeNegocios } from "./hoy";
@@ -77,7 +78,7 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
   const b = r.rows[0];
   if (!b) return null;
 
-  const [fotos, horas, subs, faqs, enlaces, gente, amen, lic, vids, hist] = await Promise.all([
+  const [fotos, horas, subs, faqs, enlaces, gente, amen, lic, vids, hist, confH] = await Promise.all([
     db().query<{ url: string }>(`select url from media where owner_kind = 'business' and owner_id = $1 and status = 'visible' order by sort limit ${b.plan === "pro" ? cfgSql("pro_fotos") : cfgSql("free_fotos")}`, [id]),
     db().query<Dia>(`select weekday, open, ranges from business_hours where business_id = $1 and module = '' order by weekday`, [id]),
     db().query<{ n: string }>(`select name->>$2 as n from subcategorias_vivas where id = any($1::text[]) order by array_position($1::text[], id)`, [b.subs, lang]),
@@ -97,6 +98,8 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
     // C-001 · Pro: el video aprobado (portada) y la historia de Hoy (el anillo del logo en la ficha de siempre).
     b.plan === "pro" ? videosVivos([id]) : Promise.resolve(new Map()),
     b.plan === "pro" ? historiasDeNegocios([id]) : Promise.resolve(new Map()),
+    // H-3 · Hogar: lo que declara, lo verificado y la garantía general. Sale también en Free: es lo que se mira antes de dejar entrar a alguien en casa.
+    b.cat === "NEG-HOGAR" ? Promise.all([confianzaDe([id]), garantiaHoy(id, null)]) : Promise.resolve(null),
   ]);
   const pro = b.plan === "pro", n = b.reviews, dias = horas.rows, ahora = { dow: b.dow, hm: b.hm };
   const urls = fotos.rows.map((x) => x.url);
@@ -201,6 +204,7 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
     equipo: pro ? gente.rows.map((x, i) => ({ id: `m${i}`, name: x.name, role: x.role?.[lang] || x.role?.es || (x.kind === "owner" ? L("Dueño", "Owner") : ""), foto: x.photo, owner: x.kind === "owner" })) : [],
     amen: pro ? amen.rows.map((a) => ({ icon: a.icon ?? "check", l: a.l })) : [],
     amenK: enCasa ? L("CÓMO TRABAJA", "HOW THEY WORK") : L("EN EL LOCAL", "AT THE PLACE"),
+    conf: confH ? { l: confH[0].get(id) ?? [], garantia: confH[1] } : null,
     ley: pro && b.cat === "NEG-PRO" ? tarjetaLey(lic, Array.isArray(b.attrs.cant) ? (b.attrs.cant as string[])[es ? 0 : 1] ?? null : null, lang) : null,
   };
 }

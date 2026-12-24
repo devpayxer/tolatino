@@ -25,7 +25,7 @@ export async function declaracionQuitar(negocio: string, id: string, quitar: boo
     // Devolverla no la declara por el negocio: queda libre para que él la vuelva a poner.
     await c.query(quitar ? `update business_declarations set status = 'removed', removed_by = $2::uuid, removed_reason = $3, updated_at = now() where id = $1::bigint`
       : `update business_declarations set status = 'withdrawn', removed_by = null, removed_reason = null, updated_at = now() where id = $1::bigint and $2::uuid is not null and $3::text is not null`, [id, s.id, m]);
-    await auditar(c, { actor: s.id, action: quitar ? "negocio.declaracion_quitar" : "negocio.declaracion_devolver", targetKind: "business", targetId: negocio, city: d.ciudad, reason: m, before: { clase: d.clase, estado: d.status }, after: { estado: quitar ? "removed" : "withdrawn" } });
+    await auditar(c, { actor: s.id, action: quitar ? "negocio.declaracion_quitar" : "negocio.declaracion_devolver", targetKind: "business", targetId: negocio, city: d.ciudad, reason: m, before: { declaracion: quitar ? "declarada" : "retirada" }, after: { declaracion: quitar ? "retirada" : "libre para declarar", ref: { clase: d.clase, id } } });
     return null;
   });
   if (r) return no(r);

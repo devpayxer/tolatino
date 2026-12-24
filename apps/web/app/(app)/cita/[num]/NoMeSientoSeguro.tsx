@@ -25,7 +25,7 @@ export function NoMeSientoSeguro({ numero, s, es }: { numero: string; s: Segurid
         <span className="grid size-[42px] flex-none place-items-center rounded-xl bg-danger/[.08]"><Icon name="shield" size={20} color="var(--tl-danger)" /></span>
         <span className="min-w-0 flex-1"><span className="block text-[14px] font-bold leading-[1.3]">{E2("No me siento seguro", "I don’t feel safe")}</span>
           <span className="mt-0.5 block text-[12px] font-medium leading-[1.45] text-ink/60">{E2("Ayuda durante la visita. La otra persona no se entera.", "Help during the visit. The other person is not told.")}</span></span>
-        <Icon name="chevron-right" size={16} color="var(--tl-ink)" />
+        <Icon name="chevronRight" size={16} color="var(--tl-ink)" />
       </button>
       {abierta && (
         <Hoja titulo={E2("No me siento seguro", "I don’t feel safe")} label="Cita · seguridad" onClose={() => setAbierta(false)} es={es}>
