@@ -6,8 +6,8 @@ const LOTE = require('../lib/guardian-lote.cjs');
 const R = ENT.RAIZ, SOLO_TEXTOS = !!process.env.ALREVES_SOLO_TEXTOS;
 const G = 'guardiaDeSeguridad', L = 'apps/web/lib/guardia.ts', SG = 'apps/web/lib/seguridad-cita.ts', M = 'packages/db/migrations/0848_guardia_de_seguridad.sql';
 const casos = [
-  ['apps/web/lib/admin-notif.ts', 'sc.number = n.ref_id and caso_reservado(sc.id, $3::uuid)', 'sc.number = n.ref_id and false'], // el registro de avisos se lo dice a la otra parte
-  ['apps/web/lib/soporte-equipo.ts', 'if (k.topic === "seguridad" || d.topic === "seguridad")', 'if (false)'], // unirlo lo calla
+  ['apps/web/lib/admin-notif.ts', 'n.ref_id = sc.number and caso_reservado(sc.id, $3::uuid)', 'n.ref_id = sc.number and false'], // el registro de avisos se lo dice a la otra parte
+  ['apps/web/lib/soporte-equipo.ts', 'if ([k, d].some((x) => x.topic === "seguridad" && x.operation_id))', 'if (false)'], // unirlo lo calla
   ['apps/web/lib/soporte-equipo.ts', 'if (k.topic === "seguridad" && k.operation_id)', 'if (false)'], // ligarlo a otra cosa le quita la reserva
   [SG, 'g.llamarGuardia(r.numero!)', 'g.RONDAS'], // no suena en el momento
   ['apps/web/lib/barrido.ts', '["guardia", async', '["guardiaX", async'], // el barrido no sigue

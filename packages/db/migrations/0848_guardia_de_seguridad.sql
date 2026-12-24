@@ -54,6 +54,7 @@ create or replace function guardia_llama(p_caso bigint) returns uuid[] language 
        and not exists (select 1 from safety_pages s where s.support_case_id = p_caso and g.user_id = any (s.staff_ids)) order by g.started_at, g.user_id limit 1)
   select coalesce((select array[x.user_id] from sigue x), (select array_agg(y.user_id order by y.user_id) from puede y))
 $$;
+alter function guardia_llama(bigint) security definer set search_path = public, pg_temp;
 
 insert into config_keys (key, min, max, def, unit, section, label, help, editable, bloqueo, edit_in, sort) values
   ('seguridad_guardia_min', 2, 30, 5, '{"es":"minutos","en":"minutes"}', 'soporte', '{"es":"Guardia de seguridad · cuánto espera antes de llamar a la siguiente persona","en":"Safety duty · how long before calling the next person"}',

@@ -15,7 +15,6 @@ const S = { sistema: "barrido" } as const;
 export const RONDAS = 24;
 const SIN_TOMAR = `c.topic = 'seguridad' and soporte_toca_equipo(c.status) and c.assigned_staff_id is null and c.created_at > now() - interval '24 hours'
    and exists (select 1 from operations o where o.id = c.operation_id and o.kind = 'appointment' and o.details->>'rubro' = 'hogar')`;
-const ULTIMA = `(select max(s.created_at) from safety_pages s where s.support_case_id = c.id)`;
 
 /* Las rondas que tocan ahora. numero = solo ese caso (el toque de la persona). */
 export async function llamarGuardia(numero: string | null = null): Promise<number> {
@@ -23,7 +22,7 @@ export async function llamarGuardia(numero: string | null = null): Promise<numbe
   const C = (await qAcceso<{ num: string; hay: boolean }>(S,
     `with t as (select c.id, c.number, c.city_id, guardia_llama(c.id) as staff, coalesce((select max(s.round) from safety_pages s where s.support_case_id = c.id), 0) + 1 as ronda
                   from support_cases c where ${SIN_TOMAR} and ($1::text is null or c.number = $1)
-                   and coalesce(${ULTIMA} <= now() - case when (select count(*) from safety_pages s where s.support_case_id = c.id) < ${RONDAS} then make_interval(mins => ${cfgSql("seguridad_guardia_min")}) else interval '1 hour' end, true)),
+                   and coalesce((select max(s.created_at) from safety_pages s where s.support_case_id = c.id) <= now() - case when (select count(*) from safety_pages s where s.support_case_id = c.id) < ${RONDAS} then make_interval(mins => ${cfgSql("seguridad_guardia_min")}) else interval '1 hour' end, true)),
           p as (insert into safety_pages (support_case_id, city_id, round, staff_ids) select t.id, t.city_id, t.ronda, t.staff from t where t.staff is not null and t.ronda <= 100
                 on conflict (support_case_id, round) do nothing returning 1)
      select t.number as num, t.staff is not null as hay from t, (select count(*) from p) n`, [numero])).rows;
@@ -47,11 +46,11 @@ export async function llamarGuardia(numero: string | null = null): Promise<numbe
 export type Guardia = { yo: boolean; quienes: string[] };
 /* Quién está de guardia en lo que ve esta persona del equipo. */
 export async function guardiaDe(s: Staff): Promise<Guardia> {
-  const L = (await qAcceso<{ id: string; n: string }>({ equipo: s.id },
-    `select m.user_id::text as id, u.first_name as n from staff_duty d join staff_members m on m.user_id = d.user_id and m.status = 'active' join users u on u.id = m.user_id
+  const L = (await qAcceso<{ yo: boolean; n: string }>({ equipo: s.id },
+    `select m.user_id = $2::uuid as yo, u.first_name as n from staff_duty d join staff_members m on m.user_id = d.user_id and m.status = 'active' join users u on u.id = m.user_id
       where d.ended_at is null and exists (select 1 from role_permissions p where p.role = m.role and p.section = 'sop' and p.action = 'editar' and p.allowed)
-        and (cardinality(m.cities) = 0 or cardinality($1::text[]) = 0 or m.cities && $1::text[]) order by d.started_at, d.id`, [s.cities])).rows;
-  return { yo: L.some((x) => x.id === s.id), quienes: L.map((x) => x.n) };
+        and (cardinality(m.cities) = 0 or cardinality($1::text[]) = 0 or m.cities && $1::text[]) order by d.started_at, d.id`, [s.cities, s.id])).rows;
+  return { yo: L.some((x) => x.yo), quienes: L.map((x) => x.n) };
 }
 /* Entrar o salir de la guardia: cada quien la suya. Dos toques = un cambio. */
 export async function ponerGuardia(s: Staff, on: boolean): Promise<boolean> {

@@ -531,9 +531,9 @@ export async function unir(s: Staff, numero: string, destino: string, motivo: st
     if (typeof kb === "string") return no(kb);
     const k = ka.number === numero ? ka : kb, d = ka.number === numero ? kb : ka;
     if (k.status === "merged" || d.status === "merged") return no("Uno de los dos ya está unido a otro.");
-    // H-3 · Un aviso de seguridad no se une ni recibe a otro: es su tema y su visita lo que lo hace sonar y lo que lo esconde de la otra parte.
-    if (k.topic === "seguridad" || d.topic === "seguridad") return no("Un aviso de seguridad se atiende aparte: no se une a otro caso.");
     if (k.user_id !== d.user_id || k.business_id !== d.business_id) return no("Solo se unen casos de la misma persona (y del mismo negocio).");
+    // H-3 · Un aviso de seguridad no se une ni recibe a otro: es su tema y su visita lo que lo hace sonar y lo que lo esconde de la otra parte.
+    if ([k, d].some((x) => x.topic === "seguridad" && x.operation_id)) return no("Un aviso de seguridad se atiende aparte: no se une a otro caso.");
     await c.query(`update support_cases set status = 'merged', merged_into_id = $2 where id = $1`, [k.id, d.id]);
     await c.query(`insert into support_messages (case_id, city_id, sender, sys_key, vars) values ($1, $2, 'system', 'unido', $3)`, [k.id, k.city_id, JSON.stringify({ num: d.number })]);
     await c.query(`insert into support_messages (case_id, city_id, sender, sys_key, vars) values ($1, $2, 'system', 'unido_desde', $3)`, [d.id, d.city_id, JSON.stringify({ num: k.number })]);

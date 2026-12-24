@@ -27,7 +27,7 @@ export function reporteSeguridadPrivado({ readFileSync, readdirSync, existsSync,
   const SE = "apps/web/lib/soporte-equipo.ts", CO = "apps/web/lib/admin-colas.ts", M5 = `${DM}/0844_caso_reservado.sql`;
   if (!existsSync(M5) || !/es_su_negocio\(staff, array\[o\.business_id\]/.test(u(readFileSync(M5, "utf8"))) || !u(readFileSync(M5, "utf8")).includes("m.id = o.member_id")) falla(G, M5, 0, "caso_reservado no mira el negocio de la visita o quien va a la casa");
   const se = u(sinComent(SE)), co = u(sinComent(CO));
-  if ((se.match(/and not caso_reservado\(c\.id, \$\d::uuid\)/g) ?? []).length !== 3) falla(G, SE, 0, "la lista, la ficha y los casos de una persona en Soporte enseñan un aviso de seguridad a quien es la otra parte");
+  if ((se.match(/and not caso_reservado\(c\.id, \$\d::uuid\)/g) ?? []).length !== 4) falla(G, SE, 0, "la lista, la ficha, las cifras y los casos de una persona en Soporte enseñan un aviso de seguridad a quien es la otra parte");
   if (!co.includes("(q.queue <> 'ticket' or not caso_reservado(entero_o_nulo(q.subject_id), ${p}::uuid))") || (co.match(/and \$\{NO_RESERVADO\("\$\d"\)\}/g) ?? []).length !== 5) falla(G, CO, 0, "Colas enseña un aviso de seguridad a quien es la otra parte");
   const i = p.indexOf('href="tel:911"'), j = p.indexOf("avisar()");
   if (i < 0 || j < 0 || i > j) falla(G, PT, 0, "el 911 no va antes que avisar a To'Latino");

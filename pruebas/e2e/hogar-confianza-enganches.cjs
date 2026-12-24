@@ -78,9 +78,9 @@ const DISP = [['tel', { viewport: { width: 393, height: 852 }, deviceScaleFactor
       const llamados = sql(`select cardinality(s.staff_ids) || ' ' || (select count(*) from notifications n where n.tpl = 'sop_seguridad' and n.ref_id = '${caso}') from safety_pages s join support_cases c on c.id = s.support_case_id where c.number = '${caso}' and s.round = 1`).split(' ').map(Number);
       ok(llamados[0] >= 1 && llamados[0] === llamados[1], `${d}: al tocarlo sonó en el momento a quien puede atender (${llamados[1]})`);
       // La guardia, en Soporte: entrar y salir.
-      await a.goto(`${B}/admin/soporte`); await visible(a, 'button:has-text("Ponerme de guardia")').first().click(); await visible(a, 'button:has-text("Salir de la guardia")').first().waitFor({ timeout: 15000 });
-      ok((await texto(a)).includes('De guardia para avisos de seguridad'), `${d}: se pone de guardia desde Soporte y la pantalla dice quién está`); await foto(a, 'guardia', 'button:has-text("Salir de la guardia"):visible');
-      await visible(a, 'button:has-text("Salir de la guardia")').first().click(); await visible(a, 'button:has-text("Ponerme de guardia")').first().waitFor({ timeout: 15000 });
+      await a.goto(`${B}/admin/soporte`); await visible(a, '[role=button]:has-text("Ponerme de guardia")').first().click(); await visible(a, '[role=button]:has-text("Salir de la guardia")').first().waitFor({ timeout: 15000 });
+      ok((await texto(a)).includes('De guardia para avisos de seguridad'), `${d}: se pone de guardia desde Soporte y la pantalla dice quién está`); await foto(a, 'guardia', '[role=button]:has-text("Salir de la guardia"):visible');
+      await visible(a, '[role=button]:has-text("Salir de la guardia")').first().click(); await visible(a, '[role=button]:has-text("Ponerme de guardia")').first().waitFor({ timeout: 15000 });
       ok((await texto(a)).includes('Nadie está de guardia'), `${d}: y sale; sin nadie, avisa que suena a todos`);
       const du = sql(`select id from users where phone = '+1${DUENO}'`), dm = sql(`select id from business_members where business_id = '${NEG}' and kind = 'owner'`);
       const parte = (quien) => sql(`update business_members set user_id = (select id from users where phone = '+1${quien}') where id = '${dm}'`);

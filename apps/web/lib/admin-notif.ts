@@ -44,7 +44,7 @@ export async function datosNotif(s: Staff, tab: "tpl" | "log" | "rules" | "mail"
       `select n.id::text, n.tpl, n.title, n.body, u.id::text as uid, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as quien,
               to_char(n.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, n.sms_status as sms, n.read_at is not null as leido, n.push_status as push, n.opened_via = 'push' as abierto
          from notifications n join users u on u.id = n.user_id where ${CIUD} and ($2::bigint is null or n.id < $2::bigint)
-          and not (n.ref_kind = 'support' and exists (select 1 from support_cases sc where sc.number = n.ref_id and caso_reservado(sc.id, $3::uuid))) order by n.id desc limit 41`, [s.cities, cur, s.id]) : Promise.resolve({ rows: [] as Envio[] }),
+          and not (n.ref_kind = 'support' and exists (select 1 from support_cases sc where n.ref_id = sc.number and caso_reservado(sc.id, $3::uuid))) order by n.id desc limit 41`, [s.cities, cur, s.id]) : Promise.resolve({ rows: [] as Envio[] }),
     tab === "mail" ? db().query<Correo>(
       `select e.id::text, e.tpl, e.subject, e.to_email::text as to, u.id::text as uid, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as quien,
               to_char(e.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, e.status, e.error
