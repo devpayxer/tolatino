@@ -6,8 +6,8 @@ con efectivo al entregar. Versión: 25 nov 2026. Audiencia: negocio. Tema: panel
 
 ## Qué hace
 - **Hoy:** cuatro cifras (esperan tu respuesta — en negro cuando hay alguno —, hoy en tu agenda, vendido hoy, vistas
-  hoy), el aviso del plan Free (cuántos pedidos van del mes), **Esperan tu respuesta** con **Aceptar** y **Rechazar** en
-  cada pedido y **Hoy en tu agenda** con los aceptados, los listos y los que van en camino.
+  hoy), el aviso del plan Free (cuántos pedidos van del mes), **Esperan tu respuesta** con lo que pidió cada persona, un aviso si dejó una nota (se lee al abrirlo; puede decir
+  una alergia) y **Aceptar** y **Rechazar** en cada pedido, y **Hoy en tu agenda** con los aceptados, los listos y los que van en camino.
 - **Detalle de un delivery:** **Entrega** con la dirección, el código postal y la distancia, **Cómo llegar** y **Llamar**
   al cliente; cómo lo quiere (en la mano o en la puerta, timbre, nota); el total con envío y propina; y lo que sigue:
   Aceptar → **Salió en camino** → **Entregado** (cobrado en efectivo). Con una app externa, el campo **Enlace de
@@ -25,6 +25,8 @@ con efectivo al entregar. Versión: 25 nov 2026. Audiencia: negocio. Tema: panel
 | Caso | Qué pasa |
 |---|---|
 | Aceptas | El cliente ve «En la cocina» y a qué hora está listo. |
+| Tocas **Rechazar** | Se abre el pedido y pide confirmar con **Sí, rechazar**: no se puede deshacer. **No, volver** lo deja como estaba. |
+| Tocas **Aceptar** dos veces seguidas | Se acepta solo ese pedido: el segundo toque no pasa al que sube en la lista. |
 | Rechazas | El cliente ve que no pudiste aceptarlo y lo que pasó con su tarjeta: no se cobró nada y se soltó la retención; si la tarjeta no la soltó todavía, lo dice (se sigue soltando sola y el equipo de To'Latino tiene el aviso), y tú lo ves igual al rechazar. El aviso que le llega dice lo mismo. El inventario vuelve. |
 | No respondes en 10 minutos | El pedido queda **SIN RESPUESTA**: sale de «Esperan», el cliente lo ve y el inventario vuelve. Ya no se puede aceptar. |
 | El cliente cancela antes de que aceptes | Sale como CANCELADO («Lo canceló el cliente»); el inventario vuelve. Después de aceptar ya no puede cancelar desde la app: te llama. |
@@ -55,7 +57,8 @@ por SMS y en el teléfono llegan con las notificaciones.
 
 ### What it does
 - **Today:** four figures (awaiting your answer — in black when there are any —, today on your agenda, sold today, views today), the Free plan
-  notice (how many orders so far this month), **Awaiting you** with **Accept** and **Reject** on each order and **Today on your agenda** with
+  notice (how many orders so far this month), **Awaiting you** with what each person ordered, a mark if they left a note (read it by opening the order; it may mention an allergy) and
+  **Accept** and **Decline** on each order, and **Today on your agenda** with
   the accepted ones, the ready ones and those on the way.
 - **A delivery's detail:** **Delivery** with the address, the ZIP code and the distance, **Directions** and **Call** the customer; how they
   want it (in hand or at the door, doorbell, note); the total with delivery fee and tip; and what comes next: Accept → **Out for delivery** →
@@ -73,6 +76,8 @@ por SMS y en el teléfono llegan con las notificaciones.
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| You tap **Decline** | The order opens and asks you to confirm with **Yes, decline**: it cannot be undone. **No, go back** leaves it as it was. |
+| You tap **Accept** twice in a row | Only that order is accepted: the second tap does not go to the one that moves up the list. |
 | You accept | The customer sees «In the kitchen» and what time it is ready. |
 | You reject | The customer sees you could not accept it and what happened with their card: nothing was charged and the hold was released; if the card has not released it yet, it says so (it keeps being released automatically and the To'Latino team has the alert), and you see the same when you reject. The notification they get says the same. The inventory comes back. |
 | You do not respond in 10 minutes | The order is left **NO ANSWER**: it leaves «Awaiting», the customer sees it and the inventory comes back. It can no longer be accepted. |
