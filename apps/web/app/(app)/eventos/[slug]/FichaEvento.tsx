@@ -121,6 +121,8 @@ export function FichaEvento({ f, es }: { f: FichaEvt; es: boolean; conSesion: bo
     : `${E2(`Tu RSVP le dice a ${f.org.name} cuántos van. `, `Your RSVP tells ${f.org.name} how many are coming. `)}${polGratis}`;
   const conParty = (f.entry === "rsvp" && f.partyMax > 1 && !f.pasado) || (lista && !mw);
   const party = Array.from({ length: Math.min(10, lista ? f.espera!.max : f.partyMax) }, (_, i) => i + 1);
+  // 23 dic (EVT-27) · Un número que ya no cabe se ve apagado (lo que queda, más los lugares que ya tiene su RSVP). El servidor decide igual.
+  const cabe = (n: number) => lista || f.quedan == null || n <= f.quedan + (rv?.party ?? 0);
   const elegir = (n: number) => { setPk(n); if (rv && n !== rv.party && f.rsvpAbierto && !pausado) rsvp(n); };
   const antes = [...(f.cambio.aviso ? [f.cambio.aviso] : []), ...(f.comidaLocal ? [E2("La entrada es libre; lo que comas se paga en el local.", "Entry is free; what you eat is paid at the venue.")] : []), ...f.antes,
     ...(f.edad >= 18 ? [E2(`Es ${f.edad}+: si en la puerta no muestras ID, no entras.`, `It is ${f.edad}+: if you do not show ID at the door, you do not get in.`)] : [])];
@@ -142,7 +144,7 @@ export function FichaEvento({ f, es }: { f: FichaEvt; es: boolean; conSesion: bo
     : pausado ? { p: E2("Gratis", "Free"), s: E2("EN PAUSA", "PAUSED"), cta: E2("RSVP en pausa", "RSVP paused"), on: () => toast(E2("El organizador pausó el RSVP por ahora.", "The organizer paused RSVP for now.")), activo: false }
     : !f.rsvpAbierto ? { p: E2("Gratis", "Free"), s: E2("EL RSVP YA CERRÓ", "RSVP CLOSED"), cta: E2("RSVP cerrado", "RSVP closed"), on: () => toast(E2("El RSVP de esta fecha ya cerró.", "RSVP for this date is closed.")), activo: false }
     : f.lleno ? { p: E2("Cupo lleno", "Full"), s: E2("SIN LUGARES", "NO SPOTS LEFT"), cta: E2("Cupo lleno", "Full"), on: () => toast(E2("Ya no quedan lugares. Si alguien quita su RSVP, se libera uno.", "No spots left. If someone removes their RSVP, one opens up.")), activo: false }
-    : { p: E2("Gratis", "Free"), s: f.quedan != null ? E2(`QUEDAN ${f.quedan} LUGARES`, `${f.quedan} SPOTS LEFT`) : E2("RSVP OPCIONAL", "OPTIONAL RSVP"), cta: `${E2("Voy", "I’m going")}${conParty && pk > 1 ? ` · ${pk}` : ""}`, on: () => rsvp(pk), activo: true };
+    : { p: E2("Gratis", "Free"), s: f.quedan != null ? E2(f.quedan === 1 ? "QUEDA 1 LUGAR" : `QUEDAN ${f.quedan} LUGARES`, f.quedan === 1 ? "1 SPOT LEFT" : `${f.quedan} SPOTS LEFT`) : E2("RSVP OPCIONAL", "OPTIONAL RSVP"), cta: `${E2("Voy", "I’m going")}${conParty && pk > 1 ? ` · ${pk}` : ""}`, on: () => rsvp(pk), activo: true };
   const barBg = barra.activo ? th.cta : w[".12"], barFg = barra.activo ? "var(--tl-white)" : th.fg;
 
   // ── Piezas ──
@@ -251,7 +253,7 @@ export function FichaEvento({ f, es }: { f: FichaEvt; es: boolean; conSesion: bo
     <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${w[".07"]}` }}>
       <div className="flex flex-wrap justify-between gap-2.5"><K>{E2("¿CUÁNTOS VAN?", "HOW MANY ARE GOING?")}</K><span className="text-[11px]" style={{ color: w[".5"] }}>{lista ? E2(`Hasta ${party.length} por grupo en la lista de espera.`, `Up to ${party.length} per group on the waitlist.`) : rv ? E2("Puedes cambiarlo hasta el día del evento.", "You can change it until the day of the event.") : E2(`Hasta ${f.partyMax} por RSVP.`, `Up to ${f.partyMax} per RSVP.`)}</span></div>
       <div className="mt-[9px] flex flex-wrap gap-[7px]" role="group" aria-label={E2("Personas", "People")}>
-        {party.map((n) => { const on = n === pk; return <button key={n} type="button" aria-pressed={on} disabled={pend} onClick={() => elegir(n)} className="grid h-[38px] min-w-10 place-items-center rounded-[11px] px-2.5 text-[13px] font-extrabold" style={{ border: `1.5px solid ${on ? th.fg : w[".14"]}`, background: on ? th.fg : "transparent", color: on ? th.bg : th.fg }}>{n}</button>; })}
+        {party.map((n) => { const on = n === pk; return <button key={n} type="button" aria-pressed={on} disabled={pend || !cabe(n)} onClick={() => elegir(n)} className="grid disabled:opacity-40 h-[38px] min-w-10 place-items-center rounded-[11px] px-2.5 text-[13px] font-extrabold" style={{ border: `1.5px solid ${on ? th.fg : w[".14"]}`, background: on ? th.fg : "transparent", color: on ? th.bg : th.fg }}>{n}</button>; })}
       </div>
     </div>
   ) : null;

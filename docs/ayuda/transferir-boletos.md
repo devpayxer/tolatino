@@ -15,7 +15,7 @@ Tema: eventos._
 - **Solo lo recibe la cuenta con ese teléfono.** Si el enlace llega a otra persona, ve «Este boleto se mandó a otro teléfono» y no puede
   recibirlo. Quien lo manda tampoco.
 - **Cambiar un nombre** del boleto es gratis, hasta el mismo plazo. El nombre no va en el QR.
-- Plazos (Super Admin › Configuración › Eventos): **transferir y cambiar el nombre hasta 2 h antes** del evento (`bol_transferir_h`);
+- Plazos (Super Admin › Configuración › Eventos): **transferir y cambiar el nombre hasta 2 h antes** del día del boleto (`bol_transferir_h`; en varios días, el primer día de **ese** boleto);
   **hasta 10 transferencias al día** por persona (`bol_transferencias_dia_max`).
 
 ## Qué pasa en cada caso
@@ -49,7 +49,7 @@ Tema: eventos._
 - **Only the account with that phone can receive it.** If the link reaches someone else, they see «This ticket was sent to another phone» and
   cannot receive it. The sender cannot either.
 - **Changing a name** on the ticket is free, up to the same deadline. The name is not in the QR.
-- Deadlines (Super Admin › Settings › Events): **transfer and change the name up to 2 hours before** the event (`bol_transferir_h`); **up to
+- Deadlines (Super Admin › Settings › Events): **transfer and change the name up to 2 hours before** the ticket's day (`bol_transferir_h`; in an event of several days, the first day of **that** ticket); **up to
   10 transfers per day** per person (`bol_transferencias_dia_max`).
 
 ### What happens in each case

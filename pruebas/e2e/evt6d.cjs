@@ -235,7 +235,7 @@ const repetir = async (ctx, cap, body) => (await (await ctx.request.post(cap.url
     ok(!/hasta 2 h antes/.test(await repetir(c1, capTransfer, capTransfer.body.replace(T1[0], T1[1]).replace(C2.slice(6), C3.slice(6)))), 'a 2 h 3 min del inicio todavía se transfiere');
     sql(`update ticket_transfers set status = 'cancelled', ended_at = now() where ticket_id = (select id from tickets where code = '${T1[1]}') and status = 'pending'`);
     mover(F, '1 hour 59 minutes');
-    ok(/Se transfiere hasta 2 h antes del evento/.test(await repetir(c1, capTransfer, capTransfer.body.replace(T1[0], T1[1]).replace(C2.slice(6), C3.slice(6)))), 'a 1 h 59 min: «Se transfiere hasta 2 h antes del evento. Ya pasó.»');
+    ok(/Se transfiere hasta 2 h antes del día de tu boleto/.test(await repetir(c1, capTransfer, capTransfer.body.replace(T1[0], T1[1]).replace(C2.slice(6), C3.slice(6)))), 'a 1 h 59 min: «Se transfiere hasta 2 h antes del día de tu boleto. Ya pasó.»');
     await p1.goto(B + `/cuenta/boletos/${T1[1]}`); ok(await contiene(p1, 'Ya no se transfiere ni cambia de nombre') && !(await vis(btn(p1, 'Transferir este boleto'))), 'la pantalla ya no ofrece transferir');
 
     // ── 6 · Cancelar con devolución: ventana de 24 h (fecha movida) ──
@@ -244,7 +244,7 @@ const repetir = async (ctx, cap, body) => (await (await ctx.request.post(cap.url
     ok(await contiene(p1, 'No veo mis boletos') && await contiene(p1, 'Un problema con el pago') && await contiene(p1, 'Ya solo se puede transferir'), 'hoja «¿Qué pasó?» (HelpReasonList): a 23 h dice «Ya solo se puede transferir»');
     await p1.screenshot({ path: OUT + 'e6d-ayuda-hoja-m.png', fullPage: true });
     await clic(p1.getByText('Cancelar mis boletos', { exact: true }));
-    ok(await contiene(p1, 'Ya no se puede cancelar con devolución: era hasta 24 h antes del evento'), 'a 23 h: «Ya no se puede cancelar con devolución» (solo transferir)');
+    ok(await contiene(p1, 'Ya no se puede cancelar con devolución: era hasta 24 h antes del día de cada boleto'), 'a 23 h: «Ya no se puede cancelar con devolución» (solo transferir)');
     await p1.screenshot({ path: OUT + 'e6d-cancelar-cerrado-m.png', fullPage: true });
     await clic(btn(p1, 'Entendido'));
     mover(F, '24 hours 5 minutes');
@@ -446,7 +446,9 @@ const repetir = async (ctx, cap, body) => (await (await ctx.request.post(cap.url
       await pa.screenshot({ path: OUT + 'e6d-admin-sop-d.png', fullPage: true });
       const antes = Number(pago(O1).split('|')[2]);
       await clic(pa.getByText('Resolver y devolver', { exact: true }));
-      await (await vis(pa.getByLabel('MONTO EN DÓLARES', { exact: true }))).fill('1.00');
+      // 23 dic · De una orden de boletos se dice qué devolución es y quién la paga (pruebas/e2e/evt-equipo-dinero.cjs, 5); aquí, la cortesía.
+      await clic(pa.getByText("Cortesía de To'Latino", { exact: true })); ok(await contiene(pa, "La paga To'Latino"), 'la hoja dice quién la paga antes de confirmar');
+      await (await vis(pa.getByLabel("CUÁNTO PAGA TO'LATINO (DÓLARES)", { exact: true }))).fill('1.00');
       await (await vis(pa.locator('textarea').last())).fill('Revisamos tu cobro y te devolvemos $1 por la molestia.');
       await clic(pa.getByRole('button', { name: 'Resolver y devolver' }));
       ok(await espera(() => Number(pago(O1).split('|')[2]) === antes + 100), 'To’Latino resolvió y devolvió $1 (cobro de la plataforma, sin revertir transferencia)');

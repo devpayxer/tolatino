@@ -7,7 +7,7 @@ orden. Teléfono y escritorio. Versión: 11 dic 2026. Audiencia: vecino. Tema: e
 - **Cancelar mis boletos**: eliges cuáles (uno, varios o todos) y la hoja dice **cuánto te devolvemos** por cada uno: **lo que pagaste menos el
   cargo de servicio** (el 5 % + $1 de ese boleto; en una mesa, el de la mesa). Si cancelas **todo** lo de la orden, también vuelven los extras
   (menos su 5 %). **Cancelar y devolver $X** lo hace al momento.
-- **Hasta 24 h antes** del evento (`bol_cancelar_h`, Configuración › Eventos). Después **ya solo se transfiere** (hasta 2 h antes).
+- **Hasta 24 h antes** del día de tu boleto (`bol_cancelar_h`, Configuración › Eventos). En un evento de varios días cuenta el día de **cada** boleto; un pase, desde su primer día. Después **ya solo se transfiere** (hasta 2 h antes).
 - El dinero vuelve **a tu tarjeta en 3–5 días hábiles**. Los boletos cancelados **dejan de entrar** y su lugar vuelve a la venta (o a la
   lista de espera, en orden).
 - **El precio que ves es el que pagas: cargos incluidos.** Si **el organizador cancela** el evento, te devolvemos **todo**.
@@ -17,6 +17,7 @@ orden. Teléfono y escritorio. Versión: 11 dic 2026. Audiencia: vecino. Tema: e
 | Caso | Qué pasa |
 |---|---|
 | Cancelas a tiempo | Te devolvemos el precio menos el cargo de servicio. Te llega «Cancelaste tus boletos». |
+| Una orden con boletos de días distintos | La hoja ofrece los que están a tiempo, con su fecha, y lista aparte los que ya no se devuelven. Solo vuelve el dinero de los que están a tiempo. |
 | Faltan menos de 24 h | La hoja dice que ya no se puede cancelar con devolución y hasta cuándo puedes transferir. |
 | Un boleto ya se usó | No se devuelve. |
 | Un boleto que te transfirieron | No se cancela con devolución (el dinero es de quien pagó). Puedes transferirlo. |
@@ -40,7 +41,7 @@ orden. Teléfono y escritorio. Versión: 11 dic 2026. Audiencia: vecino. Tema: e
 - **Cancel my tickets**: you pick which ones (one, several or all) and the sheet shows **how much we refund** for each: **what you paid minus the
   service fee** (the 5 % + $1 of that ticket; for a table, the table's). If you cancel **everything** in the order, the extras are refunded too
   (minus their 5 %). **Cancel and refund $X** does it right away.
-- **Up to 24 hours before** the event (`bol_cancelar_h`, Configuration › Events). After that **you can only transfer** (up to 2 hours before).
+- **Up to 24 hours before** your ticket's day (`bol_cancelar_h`, Configuration › Events). In an event of several days it counts from **each** ticket's day; a pass, from its first day. After that **you can only transfer** (up to 2 hours before).
 - The money goes back **to your card in 3–5 business days**. Cancelled tickets **stop working** and their spot goes back on sale (or to the
   waitlist, in order).
 - **The price you see is the price you pay: fees included.** If **the organizer cancels** the event, we refund you **everything**.
@@ -50,6 +51,7 @@ orden. Teléfono y escritorio. Versión: 11 dic 2026. Audiencia: vecino. Tema: e
 | Case | What happens |
 |---|---|
 | You cancel in time | We refund the price minus the service fee. You get "You cancelled your tickets." |
+| An order with tickets for different days | The sheet offers the ones still on time, each with its date, and lists the ones no longer refundable. Only the money for the ones on time goes back. |
 | Less than 24 hours left | The sheet says you can no longer cancel with a refund and until when you can transfer. |
 | A ticket was already used | It is not refunded. |
 | A ticket that was transferred to you | It cannot be cancelled with a refund (the money belongs to whoever paid). You can transfer it. |

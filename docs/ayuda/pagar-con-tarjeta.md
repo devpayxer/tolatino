@@ -38,6 +38,7 @@ Audiencia: vecino. Tema: pedidos._
 | Tu banco no confirma («No fui yo») | No hay pedido ni cobro: prueba con otra tarjeta. |
 | Se envía dos veces el mismo pedido (doble toque) | Una sola retención: cada intento tiene su clave. |
 | Cambias de tarjeta después de un rechazo | Es un intento nuevo con la otra tarjeta. |
+| Pagas boletos con otra tarjeta guardada | Esa queda como tu predeterminada. |
 | El negocio no tiene cuenta de cobro o la apagó | No sale «Tarjeta»: solo pago en el local. |
 | Stripe pide un dato más al negocio | Cobros dice «Stripe necesita un dato más» con «Completar en Stripe». |
 | To'Latino retiene los pagos al negocio | Cobros lo dice con el motivo; no se pierde nada. |
@@ -92,6 +93,7 @@ devoluciones siguen llegando a esa tarjeta. La que paga el Pro de tu negocio se 
 | The bank asks for extra verification (3D Secure) | The **«Your bank asks you to confirm»** sheet opens: tap **Confirm with my bank** and confirm in your bank's window (right here; To'Latino doesn't see what you type). Afterward the order goes through on its own, with the same hold: you are never charged twice. If you close without confirming, there is no order and what was held is released by itself. It applies to **everything you pay by card in the app**: orders, the market (also the OK for more), store holds and shipments, the layaway plan, tickets, the deposit for a booking or a visit (shop and home), the party date, the Noche table, the trip, an enrollment fee, the private event, the move and the estimate (and «something else») from the shop or the home service. A **tool rental** is charged when you pick it up, without you in the app: if your bank asks you to confirm the deposit, you get the notice with the link to this same sheet (see Tool rental). |
 | The bank asks to confirm when renewing something you don't see in the app (Pro, tool rental at pickup) | Pro: you get the notice with the link to the sheet. The rental: the deposit and the rent are charged at pickup, without you in the app; if your bank asks to confirm either one, you get the notice with the link to the sheet (the deposit stays held while you confirm the rent). If you do not confirm it, nothing is charged and we ask you to change the card. |
 | Your bank doesn't confirm («It wasn't me») | There is no order and no charge: try another card. |
+| You pay for tickets with another saved card | That one becomes your default. |
 | The same order is sent twice (double tap) | Only one hold: each attempt has its own key. |
 | You change cards after a decline | It is a new attempt with the other card. |
 | The business has no payout account or turned it off | «Card» doesn't show: only in-store payment. |
