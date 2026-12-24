@@ -90,8 +90,8 @@ export async function cerrarIntento(i: Intento, r: Retencion): Promise<Retencion
   try {
     if (r.ok) await db().query(`update card_attempts set status = $2, payment_intent = $3 where id = $1::bigint and status not in ('no', 'soltado')`, [i.id, r.estado, r.pi]);
     else if (r.definitivo || NADA_SALIO.has(r.codigo)) await cerrar(i.id, "no", null);
-    // La misma llave con otros datos: esa llave ya hizo algo y no sirve más; el siguiente toque pregunta primero qué fue.
-    else await db().query(`update card_attempts set status = $2 where id = $1::bigint and status = 'enviado'`, [i.id, r.otraLlave ? "revisar" : "sin_respuesta"]);
+    // La misma llave con otros datos (también si ya había retenido: otro destino u otra comisión): esa llave ya hizo algo y no sirve más; el siguiente toque pregunta primero qué fue y lo suelta.
+    else await db().query(`update card_attempts set status = $2 where id = $1::bigint and (status = 'enviado' or ($3::boolean and status in ('retenido', 'accion')))`, [i.id, r.otraLlave ? "revisar" : "sin_respuesta", !!r.otraLlave]);
   } catch { /* queda «enviado» */ }
   return r;
 }

@@ -24,6 +24,7 @@ export function garantiaDeMesa({ existsSync, falla, sinComent }) {
 
   // (b)
   if (!/a\.visto !== p\.monto \|\| a\.cxH !== p\.cxH\) return falta\(/.test(toma) || !/where user_id = \$1::uuid and stripe_pm_id = \$2 and status = 'active'/.test(toma)) no(L, "se acepta el monto y el plazo que se leyeron, con una tarjeta activa de esa persona");
+  if (!/stripe_pm_id = \$2 and status = 'active' for share`/.test(toma)) no(L, "la tarjeta de la garantía se guarda sin tomarla: quitarla a la vez deja una garantía sin tarjeta");
   const iT = envia.indexOf("await tarjetaParaGarantia(c, userId, pide, f.garantia)"), iN = envia.indexOf("if (tarjeta && !tarjeta.ok) return tarjeta;"), iI = envia.indexOf("insert into operations ("), iG = envia.indexOf("await guardarGarantia(c, ");
   if (iT < 0 || iN < iT || iI < iN || iG < iI) no(R, "la garantía se acepta antes de guardar la mesa y se escribe en la misma transacción");
   if (/pasarela|cobrarFuera|retener/.test(toma + guarda)) no(L, "al reservar no se cobra ni se retiene nada");

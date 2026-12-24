@@ -172,7 +172,7 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
     db().query<{ t: number | null }>(`select soporte_tope_devolver($1) as t`, [s.role]),
     db().query<{ h: number }>(`select cfg_int('soporte_sla_h') as h`),
   ]);
-  const registro = c.origin === "reporte_app" ? await registroDelCaso(c.id) : null;
+  const registro = !tapado && c.origin === "reporte_app" ? await registroDelCaso(c.id) : null;
   const p = P.rows[0];
   const devueltoCaso = R.rows.filter((x) => x.status !== "failed").reduce((a, x) => a + x.monto, 0);
   // null = sin tope del rol (hasta lo cobrado); 0 = su rol no devuelve. Nunca se confunden.
@@ -184,7 +184,7 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
   // acción): la pantalla no ofrece tomar, responder, resolver, pasar, ligar, unir, ocultar ni reabrir, y lo dice; si lo tenía asignado, «Soltar».
   const [suyoP, suyoN] = await Promise.all([esSuPersona(db(), s.id, ...c.cuentas), esSuNegocio(db(), s.id, ...c.negocios)]);
   // C-6 · La petición de alergia del pedido ligado (dato de salud): solo con el permiso y la ciudad que comprueba peticionDe, y nunca en un caso suyo.
-  const alergia = c.opnum && c.opk === "order" && !suyoP && !suyoN ? await (await import("./alergia-pedido")).peticionDePedido(c.opnum, { equipo: s.id, cities: s.cities }) : null;
+  const alergia = !tapado && c.opnum && c.opk === "order" && !suyoP && !suyoN ? await (await import("./alergia-pedido")).peticionDePedido(c.opnum, { equipo: s.id, cities: s.cities }) : null;
   return {
     alergia, id: c.id, num: c.num, tema: c.tema, status: c.status, priority: c.priority, origin: c.origin, escalado: c.escalado, at: c.at, due: c.due, equipo: c.equipo, vencido: c.vencido, ciudad: c.ciudad,
     asignado: c.aid ? { id: c.aid, nombre: c.anom ?? "Equipo" } : null, mio: c.mio, primeraRespuesta: c.primeraRespuesta, resuelto: c.resuelto, csat: c.csat,

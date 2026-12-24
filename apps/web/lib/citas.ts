@@ -436,7 +436,7 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
     if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
     // Depósito: se retiene antes de guardar la cita (si el banco la rechaza, no hay cita).
-    // La llave lleva el monto: si el depósito cambió después de verificar la tarjeta (3-D Secure), no se toma la retención de antes por otro monto; esa la suelta el barrido.
+    // Si el depósito cambió después de verificar la tarjeta (3-D Secure), la pasarela suelta lo de antes y retiene el monto nuevo con otra llave (soltarPrevioDeOtroMonto, empezarIntento).
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (dep > 0) {
       const pm = typeof f.pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(f.pm) ? f.pm : null;

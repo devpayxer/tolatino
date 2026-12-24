@@ -6,6 +6,7 @@ const L = 'apps/web/lib/mesa-garantia.ts', RS = 'apps/web/lib/reservas.ts', Q = 
 const casos = [
   [Q, "'mesa_garantia', false, true,", "'mesa_garantia', true, true,", 'nace apagada'],
   [L, 'if (!g.on || !(await garantiaEncendida(c, negocio))) return null;', 'if (!g.on) return null;', 'una sola función dice'],
+  [L, "status = 'active' for share`", "status = 'active'`", 'se guarda sin tomarla'],
   [L, 'GARANTIA_TOPE = 2500;', 'GARANTIA_TOPE = 10000;', 'el tope es de $25'],
   [L, 'if (!a || a.visto !== p.monto || a.cxH !== p.cxH) return falta(', 'if (!a || a.visto !== p.monto) return falta(', 'el monto y el plazo que se leyeron'],
   [L, "where user_id = $1::uuid and stripe_pm_id = $2 and status = 'active'`, [userId, a.pm]", "where $1::uuid is not null and stripe_pm_id = $2 and status = 'active'`, [userId, a.pm]", 'una tarjeta activa de esa persona'],

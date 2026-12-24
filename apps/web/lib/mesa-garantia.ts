@@ -52,7 +52,8 @@ export async function tarjetaParaGarantia(c: PoolClient, userId: string, p: Pide
   if (!a || a.visto !== p.monto || a.cxH !== p.cxH) return falta(`Para esta mesa el restaurante pide tu tarjeta en garantía: ${money(p.monto)}. Léelo y vuelve a enviar.`, `For this table the restaurant asks for your card as a guarantee: ${money(p.monto)}. Read it and send again.`);
   if (typeof a.pm !== "string" || !/^pm_[A-Za-z0-9_]{3,200}$/.test(a.pm)) return falta("Elige la tarjeta que dejas en garantía.", "Choose the card you leave as a guarantee.");
   if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId });
-  const t = (await c.query(`select 1 from payment_methods where user_id = $1::uuid and stripe_pm_id = $2 and status = 'active'`, [userId, a.pm])).rowCount;
+  // Con su fila tomada, como tarjeta-viva › fijarTarjeta: quitarla a la vez en otra pestaña espera, y entonces ya ve esta garantía.
+  const t = (await c.query(`select 1 from payment_methods where user_id = $1::uuid and stripe_pm_id = $2 and status = 'active' for share`, [userId, a.pm])).rowCount;
   if (!t) return falta("Esa tarjeta ya no está guardada. Elige otra.", "That card is no longer saved. Choose another.");
   return { ok: true, pm: a.pm };
 }

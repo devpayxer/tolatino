@@ -49,6 +49,9 @@ const casos = [
   [L + 'admin-colas.ts', "case when not (${AYUDA_SALUD} and ${AYUDA_TAPADA}) or h.reason = 'noatendio' then h.reason end as reason", 'h.reason', 'una ayuda de Salud tapada'],
   [L + 'admin-colas.ts', "where not ${AYUDA_SALUD} and q.queue in", 'where q.queue in', 'la lista de colas'],
   [L + 'auditoria-texto.ts', 'reason: null };', 'reason: x.reason };', 'lo que escribió alguien de fuera del equipo'],
+  [L + 'reportar.ts', 'c.business_id is not null as negocio', '(select left(m.body, 90) from support_messages m where m.case_id = c.id limit 1) as texto, c.business_id is not null as negocio', 'los reportes de las apps'],
+  [L + 'reportar.ts', ' and not caso_reservado(c.id, $2::uuid)', '', 'los reportes de las apps'],
+  [L + 'soporte-equipo.ts', 'const alergia = !tapado && c.opnum', 'const alergia = c.opnum', 'el registro de la app o la alergia'],
   ['apps/web/app/admin/sistema/Auditoria.tsx', '.map((x0) => sinLoEscrito(x0.actor_kind, x0))', '', 'pasan por sinLoEscrito'],
 ];
 let bien = 0;

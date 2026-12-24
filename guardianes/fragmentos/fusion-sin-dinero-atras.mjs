@@ -28,6 +28,7 @@ export function fusionSinDineroAtras({ existsSync, falla, readdirSync, readFileS
     if (y[2].length < 20 || y[3].length < 20) falla(G, D, 0, `DINERO.${k}: falta decir qué hacer, en español y en inglés`);
     for (const t of T) if (!new RegExp(`(?:from|join) ${t} \\w`).test(x)) falla(G, D, 0, `DINERO.${k}: ya no mira ${t}`);
   }
+  if (!(L.get("mesa") ?? "").includes("g.status in ('active', 'due', 'disputed', 'charging', 'owed_back')")) falla(G, D, 0, "DINERO.mesa: una garantía viva o sin resolver no frena la fusión");
   // (2)
   const i = f.indexOf("export async function fusionar("), cuerpo = i < 0 ? "" : f.slice(i), cuentas = cuerpo.indexOf("for update of u"), mira = cuerpo.indexOf("const falta = await dineroAtras(c, o.desde)"),
     para = cuerpo.search(/if \(falta\.length\) return \{ ok: false/), mueve = cuerpo.indexOf("insert into user_blocks");
