@@ -24,6 +24,8 @@ const casos = [
   [AC, 'if (!h.ok) return h.mensaje;', '', 'caminos distintos'],
   [AC, 'q.business_id, accion !== "ocultar")', 'q.business_id, true)', 'decidir no va en orden'],
   [archivoUltimaFn('caso_partes'), "    when 'property' then", "    when 'propiedad' then", 'de quién es una propiedad reportada'],
+  [`${L}/admin-colas.ts`, 'q.business_id && !suyoN && !suyoP ? await datosRepNeg(', 'q.business_id ? await datosRepNeg(', 'quien es del negocio reportado lee'],
+  [AC, "r.status = 'open' and r.reporter_user_id = any ((select sus_cuentas(cuenta_que_queda($3::uuid)))::uuid[])", "r.status = 'open' and r.id = 0 and $3 <> ''", 'decidir su propio reporte'],
   [M, "'suplanta', ", '', 'no lo acepta la base'],
 ];
 let bien = 0;

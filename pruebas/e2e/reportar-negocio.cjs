@@ -84,6 +84,8 @@ const equipo = (id, puede = () => true, cities = []) => ({ id, role: 'admin', ro
   const como = (s, f) => QUIEN.run(s, f), Q = c1[0].id;
   await q(`insert into business_members (business_id, user_id, kind, display_name, status, panel_access) values ($1, $2, 'staff', 'Beto', 'active', '{page}')`, [N, B]);
   ok(/negocio tuyo/.test(msg(await como(equipo(B), () => AC.decidirRepNeg(Q, 'mantener', 'Todo bien')))) && /tuyo/.test(msg(await como(equipo(B), () => AC.tomarCaso(Q)))), 'quien es de ese negocio ni lo decide ni lo toma');
+  ok((await CO.caso(equipo(B), Q)).repNeg === null && /negocio tuyo/.test((await CO.listaCasos(equipo(B), { cola: 'repNeg' })).casos.find((x) => x.id === Q).sub), 'ni lee los motivos, las notas o cuántas personas: ni en el caso ni en la lista');
+  ok(/También|también/.test(msg(await como(equipo(V[0]), () => AC.decidirRepNeg(Q, 'ocultar', 'Lo reporté yo')))), 'quien lo reportó tampoco lo decide');
   const QP = (await casos('property', P))[0].id;
   await q(`insert into business_members (business_id, user_id, kind, display_name, status, panel_access) values ($1, $2, 'staff', 'Beto', 'active', '{page}')`, [IN, B]);
   ok(/negocio tuyo/.test(msg(await como(equipo(B), () => AC.decidirRepNeg(QP, 'ocultar', 'No'))) ), 'tampoco el de una propiedad de su negocio');

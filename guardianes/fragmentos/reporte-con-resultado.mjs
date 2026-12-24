@@ -33,9 +33,10 @@ export function reporteConResultado({ readFileSync, existsSync, falla, sinComent
   for (const [f, t] of [[CF, p], [AC, d]]) if (!t.includes("cuenta_que_queda(y.reporter_user_id)") || !t.includes("from y where not y.by_system")) falla(G, f, 0, "el resultado va una vez por cuenta que queda y nunca por un reporte del sistema");
   const h = d.indexOf("await hechosDeConversacion("), c = d.indexOf("update content_reports");
   if (h < 0 || h > c || !d.includes("huboMedidas(y, r.hechos, r.vecinos)")) falla(G, AC, 0, "«tomamos medidas» se dice sin mirar, antes de cerrar, si de verdad las hubo");
+  if (!p.includes('accion === "sancionar" || !y.medida') || !p.includes('u.estado === "banned"') || !d.includes('accion === "resuelto" || huboAlgo(y, r.hechos, r.vecinos)')) falla(G, CF, 0, "a quien reportó se le puede decir que no hubo una falta cuando sí hubo una medida");
   if (/avisarMuchos|rep_rev_/.test(trozo(AC, "chatOcultarMensaje"))) falla(G, AC, 0, "ocultar un mensaje no avisa a quien reportó: se avisa al cerrar el caso");
   const rr = u(sinComent(RR));
-  if (!rr.includes("h.en >= r.desde && (vecinos ? h.quien !== r.quien : h.negocio !== r.negocio)") || !rr.includes("s.ref_kind is null and s.starts_at >= q.opened_at")) falla(G, RR, 0, "una medida cuenta solo si es de este caso, después del reporte y sobre la otra parte");
+  if (!rr.includes("h.en >= r.desde && (vecinos ? h.quien !== r.quien : h.negocio !== r.negocio)") || !rr.includes("(s.by_staff = $2::uuid and s.ref_kind is null and s.starts_at >= q.opened_at) as mia") || !rr.includes("h.mia !== false && h.en")) falla(G, RR, 0, "una medida cuenta solo si es de este caso, después del reporte y sobre la otra parte");
   // (3)
   const L = [...readFileSync(M, "utf8").matchAll(/\('(rep_rev_\w+)'[\s\S]*?'(\{"es":"Lo[^\n]*\})'\)/g)];
   if (L.length !== 3) falla(G, M, 0, `esperaba 3 textos rep_rev_; vi ${L.length}`);

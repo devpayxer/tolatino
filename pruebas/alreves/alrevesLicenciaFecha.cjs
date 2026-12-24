@@ -11,6 +11,7 @@ const casos = [
   [M, 'new.sin_fecha_hasta := null;', '', 'ya no borra el plazo'],
   [M, ' and l.sin_fecha_hasta is null and b.status', ' and b.status', 'el plazo se reinicia'],
   [M, 'if not new.no_vence then perform licencias_dar_plazo(new.key); end if;', '', 'ya no da el plazo'],
+  [M, 'if licencias_dar_plazo() > 0 then', 'if false then', 'se queda sin su plazo'],
   [M, 'create trigger licenses_vencimiento_fecha before insert or update on licenses', 'create trigger licenses_vencimiento_fecha before update of number on licenses', 'falta un disparador'],
   [M, 'al.license_id is not null or k.no_vence or l.sin_fecha_hasta >= fecha_en_ciudad(l.city_id, p_at))', 'true)', 'sin fecha para siempre'],
   [M, 'al.expires_on is not null or k.no_vence))', 'al.expires_on is not null or k.no_vence or l.sin_fecha_hasta is not null))', 'acepta una que no tiene fecha'],

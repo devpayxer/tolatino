@@ -9,12 +9,12 @@
 // Al revés: pruebas/alreves/alrevesReporteNegocio.cjs. Prueba: pruebas/e2e/reportar-negocio.cjs.
 const G = "reporteDeNegocio";
 export const NOMBRE = G;
-const W = "apps/web", RC = `${W}/lib/reportar-negocio.ts`, CO = `${W}/lib/reportar-negocio-comun.ts`, AR = `${W}/lib/admin-rep-neg.ts`, AC = `${W}/app/admin/acciones-colas.ts`,
+const W = "apps/web", RC = `${W}/lib/reportar-negocio.ts`, CO = `${W}/lib/reportar-negocio-comun.ts`, AR = `${W}/lib/admin-rep-neg.ts`, AC = `${W}/app/admin/acciones-colas.ts`, CL = `${W}/lib/admin-colas.ts`,
   DM = "packages/db/migrations", M = `${DM}/1223_reportar_negocio_y_propiedad.sql`;
 const u = (t) => t.replace(/\s+/g, " ");
 
 export function reporteDeNegocio({ readFileSync, readdirSync, existsSync, falla, sinComent, codigo }) {
-  for (const f of [RC, CO, AR, AC, M]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de los reportes de negocios");
+  for (const f of [RC, CO, AR, AC, CL, M]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de los reportes de negocios");
   const trozo = (f, fn) => { const t = u(sinComent(f)), i = t.indexOf(`export async function ${fn}(`), j = i < 0 ? -1 : t.indexOf(" export ", i + 10); return i < 0 ? "" : t.slice(i, j < 0 ? undefined : j); };
   const orden = (f, t, xs, msg) => { let k = -1; for (const x of xs) { const n = t.indexOf(x, k + 1); if (n < 0) return falla(G, f, 0, msg); k = n; } };
   // (1)
@@ -38,6 +38,8 @@ export function reporteDeNegocio({ readFileSync, readdirSync, existsSync, falla,
   const ar = u(sinComent(AR));
   if (/first_name|last_name|\bphone\b|join users/.test(ar) || (ar.match(/reporter_user_id/g) ?? []).length !== 1 || !ar.includes("count(distinct cuenta_que_queda(cr.reporter_user_id))")) falla(G, AR, 0, "el caso enseña quién reportó");
   if (!d.includes('"biz_rep_oculto", { nombre: r.nombre, motivo: mm }')) falla(G, AC, 0, "al dueño le llega algo más que el nombre y el motivo de quien decide");
+  if (!u(sinComent(CL)).includes('q.status === "open" && q.business_id && !suyoN && !suyoP ? await datosRepNeg(') || !u(sinComent(CL)).includes("es_su_negocio($5::uuid, array[q.business_id])) as nrs") || !sinComent(CL).includes("sub: x.nrs ?")) falla(G, CL, 0, "quien es del negocio reportado lee los motivos o las notas de quien lo reportó");
+  if (!d.includes("r.reporter_user_id = any ((select sus_cuentas(cuenta_que_queda($3::uuid)))")) falla(G, AC, 0, "quien reportó puede decidir su propio reporte");
   // (4)
   if ((d.match(/cambiarEstado\(/g) ?? []).length !== 1 || (d.match(/propiedadOcultar\(/g) ?? []).length !== 1 || !d.includes("if (!h.ok) return h.mensaje;") || /update (businesses|items)\b/.test(d)) falla(G, AC, 0, "la ficha 360 y los reportes ocultan por caminos distintos");
   // (5)

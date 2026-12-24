@@ -72,6 +72,10 @@ const PAN = { ...ST, 'apps/web/lib/panel.ts': { accesoPanel: async () => ({ nego
   ok((await L(v)).plazo === dia(-1) && !(await L(v)).vale && await casos(v) === 1, 'repetirla no reinicia el plazo ni abre otro caso');
   for (const [s, que] of [[`sin_fecha_hasta = current_date + 60`, 'alargarlo'], [`sin_fecha_hasta = null`, 'borrarlo'], [`checked_at = now()`, 'volver a comprobarla sin fecha'], [`verified_at = now()`, 'marcarla verificada otra vez']]) ok(await falla(() => q(`update licenses set ${s} where id = $1::bigint`, [v]), /la base|hasta cuándo/), `la app no puede ${que}`);
   const sp = vieja(await negocio('sp', 'NEG-PRO'), 'cpa'); ok(await falla(() => q('select licencias_dar_plazo()'), /lo pone solo la base/) && (await L(sp)).plazo === null, 'ni dar plazos por su cuenta');
+  dueno(`update licenses set sin_fecha_hasta = fecha_en_ciudad('hzl', now()) where id = ${sp}`);
+  await q(`update businesses set status = 'active' where id = $1`, [Z]); await q(`update business_members set status = 'active' where id::text = $1`, [ido]);
+  ok((await L(vz)).plazo === dia(30) && (await L(vz)).vale && await casos(vz) === 1 && (await L(vi)).plazo === dia(30), 'el negocio que reabre y la persona que vuelve al equipo empiezan ahí su plazo, con su caso');
+  await q(`update businesses set status = 'closed' where id = $1`, [Z]); await q(`update business_members set status = 'removed' where id::text = $1`, [ido]);
   ok((await LI.licenciasPanel(B)).find((l) => l.id === v).status === 'sin_fecha' && (await LI.licenciasTodas(B)).find((l) => l.id === v).plazo === dia(-1), 'pasado el plazo, el panel y la ficha 360 dicen «Falta la fecha»');
   const pub = (await LI.licenciasDe(B)).find((l) => l.id === v); ok(pub.status === 'review' && !('dicha' in pub) && !('plazo' in pub), 'la página pública no dice «verificada» ni enseña el plazo', pub);
 

@@ -7,9 +7,9 @@
 --   · licencia_vale pide fecha, tipo que no vence o plazo. licencia_con_fecha: vale y además tiene fecha o su tipo no vence; la pregunta lo que se abre nuevo.
 --   · permiso_vigente (0690): la fecha la decide licencia_vale. Sus condiciones de estado, regla y licor no cambian.
 --
--- compatible: tres columnas (nulas o con valor de fábrica), una función y dos disparadores nuevos. Mientras cambia la versión, la app anterior que verifique sin fecha recibe un
+-- compatible: tres columnas (nulas o con valor de fábrica), funciones y cuatro disparadores nuevos. Mientras cambia la versión, la app anterior que verifique sin fecha recibe un
 --   error y no guarda nada.
--- Vuelta atrás: drop trigger licenses_vencimiento_fecha on licenses; licencia_vale con el cuerpo de la 1234 y permiso_vigente con el de la 0690. Las columnas se quedan.
+-- Vuelta atrás: drop trigger licenses_vencimiento_fecha on licenses; drop trigger licencias_plazo_al_volver on businesses y on business_members; licencia_vale con el cuerpo de la 1234 y permiso_vigente con el de la 0690. Las columnas se quedan.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '2min';
@@ -105,6 +105,21 @@ end $$;
 revoke all on function license_kinds_no_vence() from public;
 drop trigger if exists license_kinds_no_vence on license_kinds;
 create trigger license_kinds_no_vence after update of no_vence on license_kinds for each row when (old.no_vence is distinct from new.no_vence) execute function license_kinds_no_vence();
+
+-- Un negocio que reabre o una persona que vuelve al equipo: su verificada de antes, sin fecha, empieza ahí el mismo plazo (si nunca lo tuvo). Corre como el dueño: el plazo lo pone la base.
+create or replace function licencias_plazo_al_volver() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+declare neg text := case when tg_table_name = 'businesses' then to_jsonb(new)->>'id' else to_jsonb(new)->>'business_id' end;
+begin
+  if exists (select 1 from licenses l where l.business_id = neg and l.status = 'valid' and l.expires_on is null and l.sin_fecha_hasta is null) then
+    if licencias_dar_plazo() > 0 then perform licencias_refrescar(neg); end if;
+  end if;
+  return null;
+end $$;
+revoke all on function licencias_plazo_al_volver() from public;
+drop trigger if exists licencias_plazo_al_volver on businesses;
+create trigger licencias_plazo_al_volver after update of status on businesses for each row when (old.status in ('closed', 'merged') and new.status not in ('closed', 'merged')) execute function licencias_plazo_al_volver();
+drop trigger if exists licencias_plazo_al_volver on business_members;
+create trigger licencias_plazo_al_volver after update of status on business_members for each row when (old.status <> 'active' and new.status = 'active') execute function licencias_plazo_al_volver();
 
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, biz_pref, app, title, body) values
   ('biz_licencia_fecha', 'biz', null, false, 'nunca', true, false, null, 'negocio', '{"es":"Falta la fecha de tu licencia","en":"Your license needs its date"}',

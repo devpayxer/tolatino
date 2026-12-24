@@ -108,7 +108,7 @@ export async function decidirRepUsr(id: string, accion: "sin_accion" | "sanciona
   const sk = accion === "sancionar" ? sancionValida(sancion, s, E2) : null;
   if (accion === "sancionar" && (!sk || !ORDEN_SANCIONES.includes(sk as Sancion))) return no(typeof sk === "string" ? sk : E2("Elige la sanción.", "Pick the sanction."));
   // 30 nov (0258) · los mensajes de su propia persona, en su idioma
-  let rep: string[] = [];
+  let rep: { quien: string; medida: boolean }[] = [];
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id, "repUsr");
     if (typeof q === "string") return q;
@@ -125,10 +125,11 @@ export async function decidirRepUsr(id: string, accion: "sin_accion" | "sanciona
       sid = await aplicarSancion(c, { userId: q.subject_id, ciudad: u.ciudad, kind: sk as Sancion, motivo: m, staffId: s.id, ref: ["user", q.subject_id], E2 });
     }
     // 23 dic (COM-10) · Quienes reportaron, para avisarles el resultado: una vez por cuenta que queda, sin los reportes del sistema ni la propia persona.
-    rep = (await c.query<{ quien: string }>(
-      `with y as (update content_reports set status = $2, decided_by = $3, decided_at = now() where target_kind = 'user' and target_id = $1 and status = 'open' returning reporter_user_id, by_system)
-       select distinct cuenta_que_queda(y.reporter_user_id)::text as quien from y where not y.by_system and cuenta_que_queda(y.reporter_user_id) is distinct from cuenta_que_queda(uuid_o_nulo($1))`,
-      [q.subject_id, accion === "sancionar" ? "actioned" : "dismissed", s.id])).rows.map((y) => y.quien);
+    rep = (await c.query<{ quien: string; medida: boolean }>(
+      `with y as (update content_reports set status = $2, decided_by = $3, decided_at = now() where target_kind = 'user' and target_id = $1 and status = 'open' returning reporter_user_id, by_system, created_at)
+       select cuenta_que_queda(y.reporter_user_id)::text as quien, exists (select 1 from sanctions z where z.target_kind = 'user' and z.target_id = $1 and z.lifted_at is null and z.starts_at >= min(y.created_at)) as medida
+         from y where not y.by_system and cuenta_que_queda(y.reporter_user_id) is distinct from cuenta_que_queda(uuid_o_nulo($1)) group by 1`,
+      [q.subject_id, accion === "sancionar" ? "actioned" : "dismissed", s.id])).rows.map((y) => ({ quien: y.quien, medida: y.medida || u.estado === "banned" }));
     await cerrar(c, q, s, accion, m);
     await auditar(c, { actor: s.id, action: accion === "sancionar" ? "usuario.sancionar" : "usuario.reporte.sin_accion", targetKind: "user", targetId: q.subject_id, city: u.ciudad,
       before: { reportes: "abiertos" }, after: accion === "sancionar" ? { sancion: SANCIONES[sk as Sancion].es, por: "reportes de la Comunidad" } : { decision: "sin acción" }, reason: m });
@@ -137,7 +138,9 @@ export async function decidirRepUsr(id: string, accion: "sin_accion" | "sanciona
   if (typeof r === "string") return no(r);
   if (r.sid) await avisarSancion(r.uid, r.sid, sk as Sancion, m);
   // Solo que lo revisamos y si hubo medidas: nunca a quién, qué sanción ni el motivo del equipo. Guardián reporteConResultado.
-  await avisarMuchos(rep, accion === "sancionar" ? "rep_rev_ok" : "rep_rev_no", { es: {}, en: {} }).catch(() => undefined);
+  // «Sin acción» porque ya la sancionaron por otro lado: ni «tomamos medidas» ni «no hay una falta»; solo que se cerró.
+  await avisarMuchos(rep.filter((y) => accion === "sancionar" || !y.medida).map((y) => y.quien), accion === "sancionar" ? "rep_rev_ok" : "rep_rev_no", { es: {}, en: {} }).catch(() => undefined);
+  await avisarMuchos(rep.filter((y) => accion !== "sancionar" && y.medida).map((y) => y.quien), "rep_rev_fin", { es: {}, en: {} }).catch(() => undefined);
   listo();
   return { ok: true, mensaje: accion === "sancionar" ? E2("Sanción aplicada. La persona ve el motivo y puede apelar.", "Penalty applied. The person sees the reason and can appeal.") : E2("Sin acción. Quedó en la auditoría.", "No action. It's in the audit log.") };
 }

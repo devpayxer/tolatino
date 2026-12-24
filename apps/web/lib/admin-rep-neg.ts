@@ -6,14 +6,14 @@ import type { CosaRep } from "./reportar-negocio-comun";
    motivos y las notas (que ya entraron tapadas). `vivo`: todavía sale en To'Latino; si no, el caso solo se cierra con «Ya no está». */
 type Bi = { es: string; en: string };
 export type EstadoRep = "visible" | "oculto" | "suspendido" | "cerrado" | "quitado" | "rentada" | "vendida";
-export type CosaReportada = { biz: string; ciudad: string; negocio: string; nombre: Bi; vivo: boolean; estado: EstadoRep; razon: string | null; precio: number | null; renta: boolean; zip: string | null };
+export type CosaReportada = { biz: string; ciudad: string; negocio: string; nombre: Bi; vivo: boolean; estado: EstadoRep; razon: string | null; precio: number | null; renta: boolean; zip: string | null; tz: string };
 /* Lo reportado, como está ahora. Con `bloquear`, el negocio (y la propiedad) quedan bloqueados en la transacción de quien decide. */
 export async function cosaReportada(c: Pool | PoolClient, kind: CosaRep, id: string, negocio: string, bloquear = false): Promise<CosaReportada | null> {
-  const b = (await c.query<{ id: string; city_id: string; name: string; status: string; razon: string | null }>(
-    `select id, city_id, name, status, status_reason as razon from businesses where id = $1${bloquear ? " for update" : ""}`, [negocio])).rows[0];
+  const b = (await c.query<{ id: string; city_id: string; name: string; status: string; razon: string | null; tz: string }>(
+    `select id, city_id, name, status, status_reason as razon, zona_ciudad(city_id) as tz from businesses where id = $1${bloquear ? " for update" : ""}`, [negocio])).rows[0];
   if (!b) return null;
   const est: EstadoRep = b.status === "active" ? "visible" : b.status === "hidden" ? "oculto" : b.status === "suspended" ? "suspendido" : b.status === "closed" ? "cerrado" : "quitado";
-  const base = { biz: b.id, ciudad: b.city_id, negocio: b.name };
+  const base = { biz: b.id, ciudad: b.city_id, negocio: b.name, tz: b.tz };
   if (kind === "business") return { ...base, nombre: { es: b.name, en: b.name }, vivo: est === "visible", estado: est, razon: b.razon, precio: null, renta: false, zip: null };
   if (!/^\d{1,18}$/.test(id)) return null;
   const p = (await c.query<{ name: Bi; st: string; pl: string; quitada: boolean; razon: string | null; rent: number | null; price: number | null; zip: string | null }>(

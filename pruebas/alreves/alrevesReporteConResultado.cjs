@@ -6,14 +6,16 @@ const R = ENT.RAIZ, G = 'reporteConResultado', AD = 'apps/web/app/admin';
 const CF = `${AD}/acciones-confianza.ts`, AC = `${AD}/acciones-colas.ts`, CT = `${AD}/acciones-contenido.ts`, RR = 'apps/web/lib/reporte-resultado.ts', M = 'packages/db/migrations/1224_resultado_del_reporte.sql';
 // [archivo, texto, defecto, mensaje que tiene que salir]
 const casos = [
-  [CF, '  await avisarMuchos(rep, accion === "sancionar" ? "rep_rev_ok" : "rep_rev_no", { es: {}, en: {} }).catch(() => undefined);\n', '', 'decidirRepUsr cierra reportes sin avisar'],
-  [AC, '  await avisarMuchos(con, "rep_rev_ok", { es: {}, en: {} }).catch(() => undefined);\n  await avisarMuchos(sin, accion === "resuelto" ? "rep_rev_fin" : "rep_rev_no", { es: {}, en: {} }).catch(() => undefined);\n', '', 'decidirChat cierra reportes sin avisar'],
+  [CF, '  await avisarMuchos(rep.filter((y) => accion === "sancionar" || !y.medida).map((y) => y.quien), accion === "sancionar" ? "rep_rev_ok" : "rep_rev_no", { es: {}, en: {} }).catch(() => undefined);\n  await avisarMuchos(rep.filter((y) => accion !== "sancionar" && y.medida).map((y) => y.quien), "rep_rev_fin", { es: {}, en: {} }).catch(() => undefined);\n', '', 'decidirRepUsr cierra reportes sin avisar'],
+  [AC, '  await avisarMuchos(con, "rep_rev_ok", { es: {}, en: {} }).catch(() => undefined);\n  await avisarMuchos(fin, "rep_rev_fin", { es: {}, en: {} }).catch(() => undefined);\n  await avisarMuchos(sin.map((y) => y.quien).filter((y) => !fin.includes(y)), "rep_rev_no", { es: {}, en: {} }).catch(() => undefined);\n', '', 'decidirChat cierra reportes sin avisar'],
   [CT, " returning reporter_user_id::text as quien`,\n      [kind, id, s.id]", "`,\n      [kind, id, s.id]", 'cierra reportes sin avisar'],
   [CF, 'from y where not y.by_system', 'from y where true', 'nunca por un reporte del sistema'],
   [AC, 'huboMedidas(y, r.hechos, r.vecinos)', 'accion === "resuelto"', 'si de verdad las hubo'],
   [RR, 'h.en >= r.desde && ', '', 'sobre la otra parte'],
   [RR, 's.ref_kind is null and ', '', 'sobre la otra parte'],
   [AC, '  if (r.autor && r.de === "vecino") {', '  await avisarMuchos([], "rep_rev_ok", { es: {}, en: {} });\n  if (r.autor && r.de === "vecino") {', 'se avisa al cerrar el caso'],
+  [CF, 'accion === "sancionar" || !y.medida', 'true', 'cuando sí hubo una medida'],
+  [AC, 'accion === "resuelto" || huboAlgo(y, r.hechos, r.vecinos)', 'accion === "resuelto"', 'cuando sí hubo una medida'],
   [M, 'Lo revisamos y tomamos medidas.', 'Lo revisamos y suspendimos a {nombre}.', 'dice de más'],
   [CF, '"rep_rev_no", { es: {}, en: {} })', '"rep_rev_no", { es: { motivo: m }, en: { motivo: m } })', 'sin variables ni enlace'],
 ];

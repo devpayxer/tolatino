@@ -966,7 +966,7 @@ export async function decidirChat(id: string, accion: "mantener" | "resuelto", m
   // 30 nov (0260) · los mensajes de lo suyo, en su idioma
   const m = motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
-  const { hechosDeConversacion, huboMedidas } = await import("@/lib/reporte-resultado");
+  const { hechosDeConversacion, huboAlgo, huboMedidas } = await import("@/lib/reporte-resultado");
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
@@ -986,9 +986,10 @@ export async function decidirChat(id: string, accion: "mantener" | "resuelto", m
   });
   if (typeof r === "string") return no(r);
   // El resultado a quien reportó, sin enlace: «tomamos medidas» solo si las hubo; si no, lo que se decidió. Nunca qué medida ni el motivo. Guardián reporteConResultado.
-  const { avisarMuchos } = await import("@/lib/avisos"), con = r.rep.filter((y) => huboMedidas(y, r.hechos, r.vecinos)).map((y) => y.quien), sin = r.rep.map((y) => y.quien).filter((y) => !con.includes(y));
+  const { avisarMuchos } = await import("@/lib/avisos"), con = r.rep.filter((y) => huboMedidas(y, r.hechos, r.vecinos)).map((y) => y.quien), sin = r.rep.filter((y) => !con.includes(y.quien)), fin = sin.filter((y) => accion === "resuelto" || huboAlgo(y, r.hechos, r.vecinos)).map((y) => y.quien);
   await avisarMuchos(con, "rep_rev_ok", { es: {}, en: {} }).catch(() => undefined);
-  await avisarMuchos(sin, accion === "resuelto" ? "rep_rev_fin" : "rep_rev_no", { es: {}, en: {} }).catch(() => undefined);
+  await avisarMuchos(fin, "rep_rev_fin", { es: {}, en: {} }).catch(() => undefined);
+  await avisarMuchos(sin.map((y) => y.quien).filter((y) => !fin.includes(y)), "rep_rev_no", { es: {}, en: {} }).catch(() => undefined);
   listo();
   return { ok: true, mensaje: accion === "resuelto" ? E2("Caso cerrado. La conversación ya no se puede leer desde aquí.", "Case closed. The conversation can no longer be read from here.") : E2("Todo bien. Caso cerrado.", "All good. Case closed.") };
 }
@@ -1243,6 +1244,8 @@ export async function decidirRepNeg(id: string, accion: "mantener" | "ocultar" |
     if (q.queue !== "repNeg" || !q.business_id || (q.subject_kind !== "business" && q.subject_kind !== "property")) return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
     const k = await partesDelCaso(c, s.id, q.id);
     if (await esSuPersona(c, s.id, ...k.cuentas)) return MIO(E2);
+    if ((await c.query(`select 1 from content_reports r where r.target_kind = $1 and r.target_id = $2 and r.status = 'open' and r.reporter_user_id = any ((select sus_cuentas(cuenta_que_queda($3::uuid)))::uuid[]) limit 1`, [q.subject_kind, q.subject_id, s.id])).rowCount)
+      return E2("Tú también lo reportaste: lo decide otra persona del equipo.", "You reported it too: another team member decides it.");
     const x = await cosaReportada(c, q.subject_kind, q.subject_id, q.business_id, accion !== "ocultar");
     if (x && s.cities.length && !s.cities.includes(x.ciudad)) return E2("Ese negocio ya no es de tus ciudades.", "That business is no longer in your cities.");
     if (accion === "ya_no" && x?.vivo) return E2("Todavía se ve en To’Latino: decide si se queda o se oculta.", "It still shows on To’Latino: decide whether it stays or gets hidden.");

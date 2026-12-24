@@ -24,7 +24,7 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/admin.ts': { staff: async
   const T = telefonosLibres('570555', 12);
   const persona = async (n) => { const id = (await q1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test, created_at) values ($1, now(), $2, $3, 'hzl', 'es', true, now() - interval '30 days') returning id::text`, [`+1${T.shift()}`, n, `Zurita${RUN}`])).id;
     await q(`insert into community_profiles (user_id) values ($1) on conflict do nothing`, [id]); return id; };
-  const E = await persona('Equipo'), X = await persona('Ximena'), A = await persona('Ada'), B = await persona('Beto'), C = await persona('Cora'), Z = await persona('Zoe'), DU = await persona('Duena');
+  const E = await persona('Equipo'), X = await persona('Ximena'), A = await persona('Ada'), B = await persona('Beto'), C = await persona('Cora'), Z = await persona('Zoe'), DU = await persona('Duena'), E2 = await persona('Equipo');
   S.staff = { id: E, role: 'admin', roleName: 'Admin', first_name: 'Equipo', cities: [], ciudadesRol: [], ciudadVista: null, colas: ['repUsr', 'chat', 'rep'], puede: () => true };
   const MO = cargarApp('apps/web/lib/moderacion.ts', STUBS), MV = cargarApp('apps/web/lib/mensajes-vecinos.ts', STUBS), ME = cargarApp('apps/web/lib/mensajes.ts', STUBS);
   const CF = cargarApp('apps/web/app/admin/acciones-confianza.ts', STUBS), AC = cargarApp('apps/web/app/admin/acciones-colas.ts', STUBS), US = cargarApp('apps/web/app/admin/acciones-usuarios.ts', STUBS);
@@ -51,6 +51,10 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/admin.ts': { staff: async
   await q(`update users set merged_into = null where id = $1`, [C]);
   await q(`update sanctions set lifted_at = now() where target_id = $1`, [X]);
 
+  for (const u of [A, B]) await MO.reportar(u, 'user', X, 'acoso', '', null);
+  ok((await US.sancionar(X, 'adv', MOT)).ok && (await CF.decidirRepUsr(await caso('user', X), 'sin_accion', MOT)).ok && await tpls(A) === 'rep_rev_fin' && await tpls(B) === 'rep_rev_fin', 'ya la habían sancionado y este caso se cierra sin acción: «cerramos el caso», nunca «no encontramos una falta»');
+  await q(`update sanctions set lifted_at = now() where target_id = $1`, [X]);
+
   console.log('2 · Una conversación entre vecinos');
   const [a, b] = [A, X].sort(), H = (await q1(`insert into dm_threads (a_user_id, b_user_id, city_id, started_by, last_at, last_text, last_from) values ($1, $2, 'hzl', $3, now(), 'hola', $3) returning id::text`, [a, b, X])).id;
   const dm = async (de, t) => (await q1(`insert into dm_messages (thread_id, sender_user_id, city_id, body) values ($1::bigint, $2, 'hzl', $3) returning id::text`, [H, de, t])).id;
@@ -73,6 +77,9 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/admin.ts': { staff: async
   ok((await US.sancionar(X, 'adv', MOT)).ok && (await AC.decidirChat(k, 'resuelto', MOT)).ok && await tpls(A) === 'rep_rev_ok', 'con una sanción desde Usuarios con el caso abierto: «tomamos medidas»');
   const sx = await nuevos(X);
   ok(sx.length === 1 && !/report|Ada/i.test(sx[0].title + sx[0].body), 'y la persona sancionada no se entera del reporte');
+  await rep(A, X); k = await caso('dm_thread', H); S.staff = { ...S.staff, id: E2 };
+  ok((await US.sancionar(X, 'adv', MOT)).ok, 'la sanciona otra persona del equipo'); S.staff = { ...S.staff, id: E };
+  ok((await AC.decidirChat(k, 'mantener', MOT)).ok && await tpls(A) === 'rep_rev_fin', 'y quien cierra pone «Todo bien»: a quien reportó no se le dice que no hubo una falta'); await nuevos(X);
   await rep(A, X);
   ok(await AC.decidirChat(await caso('dm_thread', H), 'resuelto', MOT).then((r) => r.ok) && await tpls(A) === 'rep_rev_fin', 'una sanción de antes del caso no cuenta en el siguiente');
 

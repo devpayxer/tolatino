@@ -130,7 +130,7 @@ async function avisarPlazos(B: import("./barrido-uno").Fallos, listo: () => void
     `with c as (
        select l.id, l.business_id, l.member_id, k.alcohol, b.category_id as cat, b.name, coalesce(nullif(l.title, '{}'::jsonb), k.title) as titulo, l.sin_fecha_hasta as plazo, l.sin_fecha_hasta - fecha_en_ciudad(l.city_id, now()) as quedan
          from licenses l join license_kinds k on k.key = l.kind join businesses b on b.id = l.business_id and b.status = 'active'
-        where l.status = 'valid' and l.expires_on is null and l.sin_fecha_hasta > (now() at time zone 'America/New_York')::date - 9 and ${FALTA_FECHA_SQL("l", "k")}
+        where l.status = 'valid' and l.expires_on is null and l.sin_fecha_hasta > fecha_en_ciudad(l.city_id, now()) - 9 and ${FALTA_FECHA_SQL("l", "k")}
      ), e as (select c.*, case when quedan < 0 then '_paso' when quedan <= 7 then '_7' else '' end as marca from c where quedan >= -7)
      select e.id::text as lic, e.business_id as negocio, m.user_id::text as dueno, e.name as nombre, e.titulo, e.plazo::text, e.marca, e.member_id::text as persona, e.alcohol, e.cat
        from e join business_members m on m.business_id = e.business_id and m.status = 'active' and m.kind = 'owner' and m.user_id is not null
