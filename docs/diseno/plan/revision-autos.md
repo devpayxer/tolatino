@@ -5,7 +5,7 @@ _24 dic 2026, sobre `main` f0e929c0c, en una base local. Rutas desde `apps/web/`
 **Informe cerrado.** Se recorrieron citas de taller, inspección, servicio rápido y a domicilio; estimados y «algo más»; cotizar, pre-estimado, piezas y llantas; auxilio, traslado, lavado y flotas; concesionario y Mis vehículos; alta, panel, reseñas, ayuda, avisos y Super Admin. En la copia quedaron unas 50 citas, 14 solicitudes al concesionario y 26 de cotización, pieza, traslado o auxilio, en teléfono y computadora, español e inglés.
 
 **El cierre, en cuatro listas:**
-- **Frena abrir (13):** AUT-1, 2, 3, 33, 34, 42, 43, 48, 49, 50, 60, 61 y 62. Aparte, lo de Seguridad y dinero que lleva la coordinación.
+- **Frena abrir (14):** AUT-1, 2, 3, 33, 34, 42, 43, 48, 49, 50, 60, 61, 62 y 88. Aparte, lo de Seguridad y dinero que lleva la coordinación.
 - **Se nota (39, uno ya arreglado: AUT-10):** AUT-4 a 19, 35 a 38, 44, 45, 51 a 53, 63, 64, 71, 72, 74 a 79 y 83 a 86.
 - **Menor (35):** AUT-20 a 32, 39 a 41, 46, 47, 54 a 59, 65 a 70, 73, 80 a 82 y 87.
 - **No se probó:** ver «Qué no se probó», al final.
@@ -85,6 +85,11 @@ Pasos: 1) cita confirmada; 2) Lo que vendes › Citas › apagar. Se ve: sin avi
 El mensaje es falso: falta el punto del taller. Nadie se lo dice al dueño, salvo en la familia de urgencias; la salida está en Tu página › Dirección y mapa. En la copia local ningún alta saca punto porque no tiene calles cargadas; con ellas pasaría solo cuando la dirección no se encuentra, y no se sabe con qué frecuencia. `LAUNCH-CHECKLIST.md:34` dice «cuenta como dentro»: es cierto en otras categorías y falso aquí. Código: `lib/lugar-auto.ts:91-103`, `lib/onb/alta-auto.ts:91`, `app/(app)/publica/acciones.ts:250-260`.
 
 **Comprobación:** repetido dos veces en pantalla (ES y EN); la regla, con las funciones del servidor. Arreglo: pedir el punto en «Lo que sigue» a todo el que va a domicilio y, sin él, no ofrecer domicilio.
+
+### AUT-88 · El equipo no puede devolver una cita cobrada sin depósito: falta el botón «Devolver» · frena abrir (misma clase que HGR-42)
+Dónde: Super Admin › Transacciones › buscar la cita. Se ve: «sin depósito · pagó en total $1,325.00», y solo «Ver negocio» y «Ver cliente». Con depósito sí sale «Devolver». La cola de ayuda solo existe si el cliente la pidió, toma solo el último cobro y se cierra tras una devolución: con $25 + $293 cobrados, rechaza $318 y dice «Hasta $293 (el depósito)». Con estimado y «algo más» sin depósito, el equipo no puede terminar la devolución. El negocio sí puede devolver todo. Textos: «Hasta $25» en Transacciones, y la fila sigue «COBRADO» tras devolver $100. Código: `app/admin/Transacciones.tsx:242-244`, `lib/admin-tx.ts:122` y `:182`, `lib/admin-colas.ts:440`, `app/admin/acciones-colas.ts:836`, `lib/soporte-equipo.ts:406`.
+
+**Comprobación:** el botón que falta, en pantalla en dos citas; la cola, dos veces en pantalla y con las funciones del servidor; Soporte, solo código, igual que el caso del depósito ya devuelto entero, donde tampoco sale el botón. Lo construye el carril de HGR-42.
 
 ## Se nota
 
@@ -334,3 +339,6 @@ CAT-10 («Atrás» en el paso 3 de la reserva pierde todo), CIT-2, CIT-4, CIT-6 
 - Cerrar una pieza con motivo desde Super Admin; dos devoluciones a la vez.
 - Sin señal, fuera de cotizar; traslado y flotas en inglés de principio a fin.
 - No existen, así que no se probaron: precio por milla y cambiar el destino de una grúa.
+
+## Cómo se comprobó auxilio, traslado, lavado y flotas
+El ayudante que iba a refutar ese bloque quedó parado y no entregó nada. AUT-74 a 82 se comprobaron de otra forma: un modelo distinto del que los vio leyó el código, sin repetirlos con las funciones del servidor. AUT-75, 76, 78, 79 y 80 se vieron además en otra vuelta de pantalla; AUT-77 y 82, en una sola.
