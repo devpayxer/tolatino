@@ -251,8 +251,8 @@ export async function vencerCitas(f: { negocio?: string; userId?: string; numero
    no confirmada). Lo hace el barrido de citas; el guardián privacidadSalud vigila que nadie más la toque. */
 async function borrarNotas() {
   await qAcceso({ sistema: "barrido-citas" },
-    `update op_private p set note_enc = null, near_enc = null, close_code = null, purge_at = now() from operations o
-      where o.id = p.operation_id and (p.note_enc is not null or p.near_enc is not null or p.close_code is not null) and o.status in ('done', 'cancelled', 'expired', 'declined')
+    `update op_private p set note_enc = null, answers_enc = null, near_enc = null, close_code = null, purge_at = now() from operations o
+      where o.id = p.operation_id and (p.note_enc is not null or p.answers_enc is not null or p.near_enc is not null or p.close_code is not null) and o.status in ('done', 'cancelled', 'expired', 'declined')
         and (p.reason is null or p.reason not in ('nino', 'fe', 'casa')) -- sin situación marcada (null) también se borra; 9n-5 · esas tres tienen su plazo (ninos_purga_dias, vis_purga_dias) y su barrido; aquí, solo lo de Salud, Pro y el destinatario
         and coalesce(o.done_at, o.cancelled_at, o.updated_at) < now() - make_interval(days => ${cfgSql("sp_notas_purga_dias")})`);
 }

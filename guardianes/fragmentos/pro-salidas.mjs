@@ -42,7 +42,7 @@ export function proSalidas({ existsSync, falla, sinComent }) {
   if (/jsonb_build_object\('cierre'[^)]*(?:close|motivo|fecha)/.test(T) || !/export type Cierre = \{ por: [^;]+; copia\?: boolean \};/.test(T)) mal(F, "la cita no guarda el motivo ni la fecha del cierre");
   if (!lee(`${L}resenas.ts`).includes("and not (o.details->>'disputa' is not distinct from 'true' and not exists (select 1 from written_totals t where t.operation_id = o.id))")) mal(`${L}resenas.ts`, "un «No llegó» que el cliente niega no da reseña verificada si la oficina no mandó un total");
   if (!VP.includes('"usuario" in quien && p.m === "notomar" ? null : p.m')) mal(F, "«No puedo tomarlo» no se le enseña al cliente");
-  if (!lee(FL).includes("set note_enc = null, near_enc = null, close_code = null")) mal(FL, "el motivo y la fecha del cierre se borran con la nota");
+  if (!lee(FL).includes("set note_enc = null, answers_enc = null, near_enc = null, close_code = null")) mal(FL, "el motivo y la fecha del cierre se borran con la nota");
   if (!lee(FL).includes("and (p.reason is null or p.reason not in ('nino', 'fe', 'casa'))")) mal(FL, "lo privado se borra en su plazo aunque el cliente no haya marcado su situación");
   if (!PS.includes("!Object.hasOwn(MOT_OFICINA, String(x.m))") || !CC.includes("!Object.hasOwn(MOT_CLIENTE, m)")) mal(F, "los motivos son solo los de la lista");
 

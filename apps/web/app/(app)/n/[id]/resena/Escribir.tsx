@@ -182,13 +182,13 @@ export function Escribir({ d, es, nombre, estrellas }: { d: ParaEscribir; es: bo
   ];
   const dinero = usd;
   // «Tu visita · dato de la visita» (Hogar) / «Tu cita · dato de la cita» (Auto): no se edita.
-  const Hs = d.hechos, svcV = d.cita?.svc ? [{ k: E2("SERVICIO", "SERVICE"), v: es ? d.cita.svc : d.cita.svcEn || d.cita.svc, fg: "var(--tl-ink)" }] : [];
+  const Hs = d.hechos, sinGob = Hs.sinGob ? E2(" más la tarifa del gobierno", " plus the government fee") : "", svcV = d.cita?.svc ? [{ k: E2("SERVICIO", "SERVICE"), v: es ? d.cita.svc : d.cita.svcEn || d.cita.svc, fg: "var(--tl-ink)" }] : [];
   const conV = d.cita?.quien ? [{ k: E2("CON", "WITH"), v: d.cita.quien, fg: "var(--tl-ink)" }] : [];
   const tmC = rub === "salud" && conCita ? [...svcV,
     { k: E2("SEGURO", "INSURANCE"), v: Hs.seg ? (Hs.segOk ? E2("Aceptado", "Accepted") : E2("No lo aceptaron", "Not accepted")) : E2("Sin seguro", "Uninsured"), fg: Hs.seg && !Hs.segOk ? "var(--tl-danger)" : Hs.seg ? "var(--tl-open-text)" : "var(--tl-ink)" },
     ...(Hs.pago ? [{ k: E2("PAGASTE", "YOU PAID"), v: es ? Hs.pago.es : Hs.pago.en, fg: "var(--tl-ink)" }] : []), ...conV,
   ] : rub === "pro" && conCita ? [...svcV,
-    Hs.una ? { k: E2("PRECIO AL RESERVAR", "PRICE WHEN BOOKING"), v: Hs.tot ? dinero(Hs.tot) : E2("Gratis", "Free"), fg: "var(--tl-ink)" } : Hs.tot != null && Hs.hired ? { k: E2("TOTAL POR ESCRITO", "WRITTEN TOTAL"), v: `${dinero(Hs.tot)} · ${E2("lo que dijo", "as stated")}`, fg: "var(--tl-open-text)" } : { k: E2("TOTAL POR ESCRITO", "WRITTEN TOTAL"), v: E2("No contrataste", "You did not hire"), fg: "var(--tl-ink)" }, ...conV,
+    Hs.una ? { k: E2("PRECIO AL RESERVAR", "PRICE WHEN BOOKING"), v: (Hs.tot ? dinero(Hs.tot) : E2("Gratis", "Free")) + sinGob, fg: "var(--tl-ink)" } : Hs.tot != null && Hs.hired ? { k: E2("TOTAL POR ESCRITO", "WRITTEN TOTAL"), v: `${dinero(Hs.tot)}${sinGob} · ${E2("lo que dijo", "as stated")}`, fg: "var(--tl-open-text)" } : { k: E2("TOTAL POR ESCRITO", "WRITTEN TOTAL"), v: E2("No contrataste", "You did not hire"), fg: "var(--tl-ink)" }, ...conV,
   ] : rub && conCita && d.hechos.ok != null ? [
     ...(d.cita?.svc ? [{ k: E2("SERVICIO", "SERVICE"), v: es ? d.cita.svc : d.cita.svcEn || d.cita.svc, fg: "var(--tl-ink)" }] : []),
     ...(rub === "auto" && d.cita?.veh ? [{ k: E2("VEHÍCULO", "VEHICLE"), v: d.cita.veh, fg: "var(--tl-ink)" }] : []),

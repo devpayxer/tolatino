@@ -36,7 +36,7 @@ function sembrar(U, tag) {
   const C = 'C-' + uno(`select nextval('operations_appt_seq')`);
   const CI = uno(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, buffer_min, details, subtotal_cents, total_cents, deposit_cents, pay_mode, client_key, is_test, confirmed_at, answered_at)
     values ('${C}', 'appointment', 'hzl', '${H}', '${U}', 'confirmed', now() + interval '3 days', 60, 0, '{"svc": {"es": "Cambiar la llave del fregadero", "en": "Replace the kitchen faucet"}, "k": "fijo"}'::jsonb, 15000, 15000, 0, 'local', gen_random_uuid(), true, now(), now()) returning id`);
-  sql(`insert into op_private (operation_id, reason, note_enc) values (${CI}, 'nino', gen_random_bytes(40))`);
+  sql(`insert into op_private (operation_id, reason, note_enc, answers_enc) values (${CI}, 'nino', gen_random_bytes(40), gen_random_bytes(40))`);
   sql(`insert into private_event_asks (operation_id, kind, party_size, note, user_id) values (${CI}, 'change', 20, '${T.ask}', '${U}')`);
   sql(`insert into operation_events (operation_id, kind, actor, actor_id, note) values (${CI}, 'change_asked', 'user', '${U}', '${JSON.stringify({ es: `Pidió un cambio: ${T.ask}`, en: `Asked for a change: ${T.ask}` })}'::jsonb)`);
   // Un evento de otro tipo (lo escribe el negocio y se queda) y una contraoferta suya (se queda con el texto fijo).
@@ -60,7 +60,7 @@ function sembrar(U, tag) {
 }
 // Lo que se mira de una cuenta: cada texto suyo y lo demás de cada fila.
 const estado = (s) => ({
-  nota: sql(`select (note_enc is null)::text || '|' || reason || '|' || (purge_at is not null)::text from op_private where operation_id = ${s.CI}`),
+  nota: sql(`select (note_enc is null and answers_enc is null)::text || '|' || reason || '|' || (purge_at is not null)::text from op_private where operation_id = ${s.CI}`),
   ins: sql(`select coalesce(instructions, 'null') || '|' || qty || '|' || line_total_cents from operation_lines where operation_id = ${s.PI}`),
   ev: sql(`select note::text from operation_events where operation_id = ${s.CI} and kind = 'change_asked'`),
   ask: sql(`select note || '|' || party_size || '|' || kind from private_event_asks where operation_id = ${s.CI}`),

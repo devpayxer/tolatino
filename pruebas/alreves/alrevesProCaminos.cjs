@@ -31,6 +31,13 @@ const casos = [
   ['apps/web/lib/pro-camino.ts', " or exists (select 1 from service_templates tg where tg.id = ${i}.template_id and 'gobierno' = any(tg.marks))", '', 'o si su sugerido trae la marca'],
   [C, '...(A.gx ? { gx: true } : {}), ', '', 'la cita guarda que la tarifa'],
   ['apps/web/app/(app)/n/[id]/Pro.tsx', '{s.gx && <Nota ic="law"', '{false && <Nota ic="law"', 'se dice que la tarifa del gobierno va aparte'],
+  ['apps/web/lib/citas-pro.ts', 'if (R.v?.some((z) => CASO_R.test(z.a)))', 'if (false)', 'pasan los filtros de la nota', 'proRespuestas'],
+  ['apps/web/lib/citas-pro.ts', 'R.v ? cifrar(JSON.stringify(R.v)) : null', 'R.v ? Buffer.from(JSON.stringify(R.v)) : null', 'se guardan cifradas', 'proRespuestas'],
+  ['apps/web/lib/citas-panel.ts', 'resp: priv ? respuestasPro', 'resp: true ? respuestasPro', 'la vista del equipo no abre', 'proRespuestas'],
+  ['apps/web/lib/citas-flujo.ts', 'answers_enc = null, ', '', 'se borran con la nota', 'proRespuestas'],
+  ['packages/db/mapa-de-datos.json', '"answers_enc": "null", ', '', 'al borrar la cuenta', 'proRespuestas'],
+  ['apps/web/lib/admin-tx.ts', 'import "server-only";', 'import "server-only"; // answers_enc', 'no se leen desde aquí', 'proRespuestas'],
+  ['apps/web/lib/total-escrito.ts', 'const aparte = !gov && llevaGob(o.det);', 'const aparte = false;', 'el aviso y la reseña', 'proRespuestas'],
 ];
 let bien = 0;
 for (const [f, a, b, msg, g = G] of casos) {
