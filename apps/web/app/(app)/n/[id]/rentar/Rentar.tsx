@@ -45,7 +45,7 @@ export function Rentar({ o, es, yo, pago }: { o: OpcionesRenta; es: boolean; yo:
     if (!yo) return entrar();
     if (miss.length || ocupado || !pick || !tarjeta || !o.tarjeta) return;
     setOcupado(true); setError(null);
-    const r = await apartarLaRenta({ negocio: o.negocio.id, item: a.id, dias, recoger: pick, pm: tarjeta.pm, clave: clave.current, visto: { total: cost, deposito: a.dep } }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    const r = await apartarLaRenta({ negocio: o.negocio.id, item: a.id, dias, recoger: pick, pm: tarjeta.pm, clave: clave.current, visto: { total: cost, deposito: a.dep, ...(a.veh ? { mpd: a.veh.mpd, mi: a.veh.mi } : {}) } }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
     if (r.ok) router.push(`/renta/${r.numero}`); else { setError(es ? r.msg.es : r.msg.en); if ("tarjeta" in r && r.tarjeta) setDeclinada(tarjeta.pm); if ("cambio" in r && r.cambio) { releer(() => refrescar(router)); verAviso(); } }
   };

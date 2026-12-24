@@ -35,7 +35,7 @@ export function rentaDetalle(c: Ctx): Sec {
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const fL = (f: string) => { const d = new Date(`${f}T12:00:00Z`); return es ? `${DIA(es)[d.getUTCDay()]} ${d.getUTCDate()} ${MES(es)[d.getUTCMonth()]}` : `${DIA(es)[d.getUTCDay()]} ${MES(es)[d.getUTCMonth()]} ${d.getUTCDate()}`; };
   const stL = { held: E2("APARTADA", "ON HOLD"), out: E2("LA TIENE", "OUT"), back: E2("DEVUELTA", "RETURNED"), cancelled: E2("CANCELADA", "CANCELLED"), expired: E2("VENCIDA", "EXPIRED") }[x.st];
-  const depV = !x.dep ? E2("Sin depósito", "No deposit") : `${money(x.dep)}${x.depSt === "retenido" ? E2(" · retenido", " · held") : x.depSt === "liberado" ? E2(" · liberado", " · released") : x.depSt === "descontado" || x.depSt === "parcial" ? `${E2(" · se descontaron ", " · deducted ")}${money(x.depCobrado)}` : x.depSt === "no_retenido" ? E2(" · ya no retenido", " · no longer held") : E2(" · al recoger", " · at pickup")}`;
+  const depV = !x.dep ? E2("Sin depósito", "No deposit") : `${money(x.dep)}${x.depSt === "retenido" ? E2(" · retenido", " · held") : x.depSt === "soltando" ? E2(" · se está soltando", " · being released") : x.depSt === "liberado" ? E2(" · liberado", " · released") : x.depSt === "descontado" || x.depSt === "parcial" ? `${E2(" · se descontaron ", " · deducted ")}${money(x.depCobrado)}` : x.depSt === "no_retenido" ? E2(" · ya no retenido", " · no longer held") : E2(" · al recoger", " · at pickup")}`;
   const out: (Bloque | null)[] = [
     { type: "head", eye: `${E2("RENTA", "RENTAL")} · ${stL}`, t: nm(x.n), s: `#${x.numero} · ${x.cliente}`, onBack: c.closeDet },
     x.foto ? { type: "photos", cols: 3, items: [{ key: x.foto, bg: `url("${x.foto}")` }] } : null,
@@ -59,6 +59,9 @@ export function rentaDetalle(c: Ctx): Sec {
       : E2(`El banco de ${nombre} pide que confirme el cobro de la renta de ${money(x.rent)}. Le mandamos el aviso con el enlace; le quedan ${x.banco.min} min. Cuando lo confirme, la renta queda cobrada y te avisamos. No la entregues todavía.`, `${nombre}'s bank asks them to confirm the ${money(x.rent)} rent charge. We sent them the notice with the link; they have ${x.banco.min} min left. Once they confirm, the rent is charged and we let you know. Do not hand it over yet.`) });
     else if (x.banco) out.push({ type: "note", tone: "warn", icon: "clock", t: E2(`El banco de ${nombre} pide que confirme el depósito de ${money(x.dep)}. Le mandamos el aviso con el enlace; le quedan ${x.banco.min} min. Cuando lo confirme, se cobra la renta sola y te avisamos. No la entregues todavía.`, `${nombre}'s bank asks them to confirm the ${money(x.dep)} deposit. We sent them the notice with the link; they have ${x.banco.min} min left. Once they confirm, the rent is charged by itself and we let you know. Do not hand it over yet.`) });
     else if (x.cardFailed) out.push({ type: "note", tone: "warn", icon: "card", t: E2(`La tarjeta de ${nombre} no pasó al recoger. Ya le pedimos cambiarla; te avisamos cuando lo haga. No la entregues hasta que pase.`, `${nombre}'s card did not go through at pickup. We asked them to change it and will let you know. Do not hand it over until it goes through.`) });
+    // S-70 · Lo cobrado por la entrega que se deshizo todavía no vuelve: no se cobra otra vez hasta que vuelva (el servidor decide).
+    const falta = !!x.vuelta && x.vuelta.st !== "hecha";
+    if (falta) out.push({ type: "note", tone: "warn", icon: "card", t: `${nm(x.vuelta!.t)} ${E2("Hasta entonces no se cobra otra vez.", "Until then nothing is charged again.")}` });
     // S-70 · Antes de su día no se entrega: dice desde cuándo y ofrece proponerlo; con el sí de la persona, «La recogió» se enciende.
     const temprano = x.antes && x.adelanto?.st !== "accepted" && !x.banco;
     if (temprano) out.push({ type: "note", tone: x.adelanto ? "warn" : "info", icon: "clock", t: x.adelanto?.st === "open"
@@ -76,7 +79,7 @@ export function rentaDetalle(c: Ctx): Sec {
     }
     out.push({ type: "acts", items: [
       ...(temprano ? (x.adelanto ? [] : [{ l: E2("Proponer entregarla hoy", "Propose handing it over today"), v: "primary" as const, icon: "clock", off: c.pending, onClick: () => acc({ que: "proponer" }, E2(`Listo: ${nombre} ya lo ve en su app.`, `Done: ${nombre} can see it in their app.`)) }]) : [
-      { l: E2("La recogió", "Picked up"), v: "primary" as const, icon: "check", off: c.pending || faltaV || !!x.banco, onClick: () => acc({ que: "recogio", lic, odo: x.mpd ? Number(odoS) : undefined }, E2(`Listo: ${nombre} la tiene. Renta cobrada.`, `Done: ${nombre} has it. Rent charged.`), () => c.setUi({ rnL: false, rnO: "" })) }]),
+      { l: E2("La recogió", "Picked up"), v: "primary" as const, icon: "check", off: c.pending || faltaV || falta || !!x.banco, onClick: () => acc({ que: "recogio", lic, odo: x.mpd ? Number(odoS) : undefined }, E2(`Listo: ${nombre} la tiene. Renta cobrada.`, `Done: ${nombre} has it. Rent charged.`), () => c.setUi({ rnL: false, rnO: "" })) }]),
       { l: E2("Cancelar el apartado", "Cancel the hold"), v: "secondary", icon: "close", off: c.pending, onClick: () => acc({ que: "cancelar" }, E2("Apartado cancelado: volvió a la tienda.", "Hold cancelled: back on the shelf.")) }] });
   } else if (x.st === "out") {
     const ui = c.ui, dano = !!ui.rnD, max = Math.max(0, x.dep - Math.min(x.tardeHoy * x.p, x.dep));
@@ -84,8 +87,11 @@ export function rentaDetalle(c: Ctx): Sec {
     const lateC = Math.min(x.tardeHoy * x.p, x.dep);
     // S-70 · Se marcó entregada antes de su día: hasta que llegue, se puede deshacer (todo vuelve y sigue apartada).
     if (x.puedeDeshacer && !dano) {
-      out.push({ type: "note", tone: "warn", icon: "clock", t: E2(`Se marcó entregada antes de su día (${fL(x.pick)}). Si fue un error, deshazlo: ${nombre} recibe toda la renta${x.dep ? ", se suelta el depósito" : ""} y sigue apartada para ese día.`, `It was marked as handed over before its day (${fL(x.pick)}). If it was a mistake, undo it: ${nombre} gets the full rent back${x.dep ? ", the deposit is released" : ""} and it stays on hold for that day.`) });
-      out.push({ type: "acts", items: ui.rnU ? [
+      // Deshacer devuelve dinero: lo hace quien tiene «Cobros y plan»; los demás leen a quién pedírselo.
+      const cobra = c.d.kind === "owner" || c.d.partes.includes("all") || c.d.partes.includes("pay");
+      if (!cobra) out.push({ type: "note", tone: "warn", icon: "clock", t: E2(`Se marcó entregada antes de su día (${fL(x.pick)}). Si fue un error, pídele al dueño o a alguien con «Cobros y plan» que la deshaga: devuelve dinero a ${nombre}.`, `It was marked as handed over before its day (${fL(x.pick)}). If it was a mistake, ask the owner or someone with “Payouts and plan” to undo it: it refunds money to ${nombre}.`) });
+      else out.push({ type: "note", tone: "warn", icon: "clock", t: E2(`Se marcó entregada antes de su día (${fL(x.pick)}). Si fue un error, deshazlo: ${nombre} recibe toda la renta${x.dep ? ", se suelta el depósito" : ""} y sigue apartada para ese día.`, `It was marked as handed over before its day (${fL(x.pick)}). If it was a mistake, undo it: ${nombre} gets the full rent back${x.dep ? ", the deposit is released" : ""} and it stays on hold for that day.`) });
+      if (cobra) out.push({ type: "acts", items: ui.rnU ? [
         { l: E2("Sí, deshacer y devolver todo", "Yes, undo and refund everything"), v: "danger", icon: "check", off: c.pending, onClick: () => acc({ que: "deshacer" }, E2(`Listo: se le devuelve todo a ${nombre} y sigue apartada.`, `Done: ${nombre} gets everything back and it stays on hold.`), () => c.setUi({ rnU: false })) },
         { l: E2("Volver", "Back"), v: "secondary", icon: "close", off: c.pending, onClick: () => c.setUi({ rnU: false }) }] : [{ l: E2("Deshacer la entrega", "Undo the handover"), v: "secondary", icon: "close", off: c.pending, onClick: () => c.setUi({ rnU: true }) }] });
     }
@@ -128,6 +134,6 @@ export function rentaDetalle(c: Ctx): Sec {
     else if (x.lateD) out.push({ type: "note", tone: "info", icon: "clock", t: x.dep ? E2(`Llegó ${x.lateD} ${x.lateD === 1 ? "día" : "días"} tarde: ${money(x.lateC)} del depósito.`, `${x.lateD} ${x.lateD === 1 ? "day" : "days"} late: ${money(x.lateC)} from the deposit.`)
       : x.lateC > 0 ? E2(`Llegó ${x.lateD} ${x.lateD === 1 ? "día" : "días"} tarde: se cobraron ${money(x.lateC)} en su tarjeta.`, `${x.lateD} ${x.lateD === 1 ? "day" : "days"} late: ${money(x.lateC)} charged to their card.`)
         : E2(`Llegó ${x.lateD} ${x.lateD === 1 ? "día" : "días"} tarde: no se cobró nada por la app.`, `${x.lateD} ${x.lateD === 1 ? "day" : "days"} late: nothing was charged in the app.`) });
-  } else out.push({ type: "note", tone: "info", icon: "info", t: x.st === "expired" ? E2("Pasaron las 48 horas sin que la recogiera: volvió a la tienda. No se cobró nada.", "48 hours passed without pickup: back on the shelf. Nothing was charged.") : E2("Se canceló el apartado. No se cobró nada.", "The hold was cancelled. Nothing was charged.") });
+  } else out.push({ type: "note", tone: "info", icon: "info", t: `${x.st === "expired" ? E2("Pasaron las 48 horas sin que la recogiera: volvió a la tienda.", "48 hours passed without pickup: back on the shelf.") : E2("Se canceló el apartado.", "The hold was cancelled.")} ${x.vuelta ? nm(x.vuelta.t) : E2("No se cobró nada.", "Nothing was charged.")}` });
   return { blocks: out, ed: null };
 }

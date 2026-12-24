@@ -37,6 +37,7 @@ const casos = [
   [L + 'layaway.ts', 'cual === s.seq ? visto!.monto : undefined', 'visto?.monto', 'pagarCuota: dejó de mirar'],
   [L + 'layaway.ts', 'const vio = cargoVisto(f.visto, cargo);', 'const vio = { vale: true };', 'cancelarPlan: cancela sin comparar'],
   [L + 'rentas.ts', 'if (!vio.vale) return { ok: false, msg: vio.msg, cambio: true };', '', 'sin pasar por montoVisto y el tope es'],
+  [L + 'rentas.ts', 'if (!km.vale) return { ok: false, msg: km.msg, cambio: true };', '', 'las millas que la persona vio'],
   [L + 'renovar-retencion.ts', 'function renovarRetencion(', 'function otraRenovacion(', 'cambió de nombre o se fue'],
 ];
 const correr = (dice) => {

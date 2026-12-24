@@ -28,27 +28,27 @@ const ZONA = 's70z';
     const duena = await P.persona('Dueña'), otraDuena = await P.persona('Otra'), equipo = (await q1(`select id::text from users where phone = '+15705550199'`)).id;
     const negocio = async (cat, quien = duena) => {
       const id = (await P.negocio(cat, quien, 'Rentas S70')).id;
-      await db.query(`update businesses set modules_on = '{svc,renta}' where id = $1`, [id]);
+      await db.query(`update businesses set modules_on = '{svc,renta,cot}' where id = $1`, [id]);
       await db.query(`insert into business_hours (business_id, module, weekday, open, ranges) select $1, '', d, true, '[["00:00","24:00"]]'::jsonb from generate_series(0, 6) d on conflict do nothing`, [id]);
       await db.query(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ($1, $2, 'enabled', true, true, true)`, [id, `acct_sim_${id}`]);
       return id;
     };
     const H = await negocio('NEG-HOGAR'), V = await negocio('NEG-TRANS'), AJENO = await negocio('NEG-HOGAR', otraDuena);
-    const art = async (biz, es, en, attrs = null) => (await q1(`insert into items (business_id, module, name, descr, price_cents, deposit_cents, stock_mode, stock_left, sell, status, svc_attrs) values ($1, 'renta', $2::jsonb, '{"es":"","en":""}', 2500, 5000, 'qty', 99, true, 'live', coalesce($3::jsonb, '{}')) returning id::text`, [biz, JSON.stringify({ es, en }), attrs && JSON.stringify(attrs)])).id;
-    const TALADRO = await art(H, 'Taladro S70', 'Drill S70'), VAN = await art(V, 'Van S70', 'Van S70', { mpd: 100, mi: 30 });
+    const art = async (biz, es, en, attrs = null, dep = 5000) => (await q1(`insert into items (business_id, module, name, descr, price_cents, deposit_cents, stock_mode, stock_left, sell, status, svc_attrs) values ($1, 'renta', $2::jsonb, '{"es":"","en":""}', 2500, $4, 'qty', 99, true, 'live', coalesce($3::jsonb, '{}')) returning id::text`, [biz, JSON.stringify({ es, en }), attrs && JSON.stringify(attrs), dep])).id;
+    const TALADRO = await art(H, 'Taladro S70', 'Drill S70'), VAN = await art(V, 'Van S70', 'Van S70', { mpd: 100, mi: 30 }), ESCALERA = await art(H, 'Escalera S70', 'Ladder S70', null, 0);
     const cliente = async (n) => { const id = await P.persona(n), pm = `pm_sim_visa_4242_${hex(4)}`; await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, simulated, status) values ($1, $2, 'visa', '4242', '12/30', true, true, 'active')`, [id, pm]); return { id, pm }; };
     // Una renta apartada de verdad, llevada a «empieza en n días» (hoy = 0) moviendo sus fechas.
     const dia = (num, n) => db.query(`with r as (select r.id, r.operation_id as op, ((now() at time zone ci.timezone)::date + $2::int) as d, ci.timezone as tz from rentals r join operations o on o.id = r.operation_id join cities ci on ci.id = o.city_id where o.number = $1),
       u as (update rentals t set pick_on = r.d, due_on = r.d + t.days, expires_at = (r.d + 2)::timestamp at time zone r.tz from r where t.id = r.id) update operations o set scheduled_at = r.d::timestamp at time zone r.tz from r where o.id = r.op`, [num, n]);
     const nueva = async (nombre, n = 3, biz = H, item = TALADRO) => {
       const p = await cliente(nombre), o = await REN.opcionesRenta(biz, item); await P.sesion(p.id);
-      const r = await apartarLaRenta({ negocio: biz, item, dias: 2, recoger: o.dias.at(-1).f, pm: p.pm, clave: uid(), visto: { total: 5000, deposito: 5000 } });
+      const r = await apartarLaRenta({ negocio: biz, item, dias: 2, recoger: o.dias.at(-1).f, pm: p.pm, clave: uid(), visto: { total: 5000, deposito: o.art.dep, ...(o.art.veh ?? {}) } });
       if (!r.ok) throw new Error('no se apartó: ' + JSON.stringify(r)); await dia(r.numero, n); return { ...p, num: r.numero };
     };
     const como = async (id, f) => { await P.sesion(id); return f(); };
     const panel = (x, a, quien = duena, biz = H) => como(quien, () => rentaAccionPanel(biz, x.num, a));
     const suyo = (x, que, clave, quien = x.id) => como(quien, () => rentaAccion(x.num, que, undefined, clave));
-    const est = (x) => q1(`select r.status as st, r.pick_on::text as pick, r.due_on::text as due, r.rent_cents as renta, r.days as dias, o.stage, coalesce((o.details->>'deshechas')::int, 0) as des,
+    const est = (x) => q1(`select r.status as st, r.pick_on::text as pick, r.due_on::text as due, r.rent_cents as renta, r.days as dias, o.stage, o.pay_status as pago, coalesce((o.details->>'deshechas')::int, 0) as des,
         (select count(*)::int from payments p where p.operation_id = o.id and p.kind = 'rental') as cobros, (select coalesce(sum(p.amount_cents - p.refunded_cents), 0)::int from payments p where p.operation_id = o.id and p.kind = 'rental') as queda,
         (select count(*)::int from payments p where p.operation_id = o.id and p.kind = 'security' and p.status = 'held') as ret, (select count(*)::int from payments p where p.operation_id = o.id and p.kind = 'security') as deps,
         (select coalesce(sum(f.amount_cents), 0)::int from refunds f join payments p on p.id = f.payment_id where p.operation_id = o.id and f.status = 'done') as vuelto,
@@ -109,18 +109,63 @@ const ZONA = 's70z';
     { const q = await panel(x, { que: 'recogio' }); e = await est(x); ok(r.ok && !q.ok && e.queda === 0 && e.cobros === 1, 'un sí dado por error se deshace, y ese sí ya no vale para la siguiente entrega', [r, q, e]); }
     x = await entregada('Juana'); r = await suyo(x, 'dia', uid()); e = await est(x); { const q = await panel(x, { que: 'deshacer' }), f = await est(x); ok(r.ok && e.queda > 5000 && q.ok && f.queda === 0 && f.vuelto === e.queda && f.ret === 0, 'con «un día más» también vuelve entero', [r, e, q, f]); }
     r = await panel(x, { que: 'deshacer' }, otraDuena); ok(!r.ok, 'otra persona no deshace', r);
+    x = await entregada('Quique'); { const soloOrd = await P.persona('Solo'), conPay = await P.persona('Cobra'); await P.equipoCon(H, soloOrd, ['ord']); await P.equipoCon(H, conPay, ['ord', 'pay']);
+      const a = await panel(x, { que: 'deshacer' }, soloOrd), e1 = await est(x), b = await panel(x, { que: 'deshacer' }, conPay); e = await est(x);
+      ok(dice(a, /Cobros y plan/) && e1.st === 'out' && e1.queda === 5000 && b.ok && e.st === 'held' && e.queda === 0, 'devolver pide «Cobros y plan»: quien solo atiende pedidos no deshace', [a, e1, b, e]); }
+    { const yo = await cliente('Suya'); await P.equipoCon(H, yo.id, ['ord', 'pay']); x = await entregada('Rita'); await db.query(`update rentals set user_id = $2 where operation_id = (select id from operations where number = $1)`, [x.num, yo.id]); await db.query(`update operations set user_id = $2 where number = $1`, [x.num, yo.id]);
+      r = await panel(x, { que: 'deshacer' }, yo.id); ok(dice(r, /tu cuenta/) && (await est(x)).st === 'out', 'nadie del negocio se devuelve a sí mismo', r); }
     x = await entregada('Karen'); r = await como(x.id, () => deshacerRentaTx(x.num, 'Se marcó antes de su día.')); ok(!r.ok && (await est(x)).st === 'out', 'quien no es del equipo no entra por Transacciones', r);
     r = await como(equipo, () => deshacerRentaTx(x.num, '')); ok(!r.ok && (await est(x)).st === 'out', 'el equipo, sin motivo, no', r);
     r = await como(equipo, () => deshacerRentaTx(x.num, 'Se marcó antes de su día.')); e = await est(x);
     ok(r.ok && e.st === 'held' && e.queda === 0 && e.ret === 0 && !!(await q1(`select 1 as x from audit_entries where action = 'renta.deshacer_entrega' and after->>'renta' = $1`, [x.num])), 'el equipo la deshace, con su auditoría', [r, e]);
     x = await nueva('Lara', 0); await panel(x, { que: 'recogio' }); await db.query(`update rentals set pick_on = pick_on + 3 where operation_id = (select id from operations where number = $1)`, [x.num]);
     { const [a, b] = await Promise.all([REN.rentaNegocio(H, x.num, { que: 'deshacer' }, duena), REN.rentaNegocio(H, x.num, { que: 'devolvio' }, duena)]); e = await est(x); ok((a.ok !== b.ok) && (e.st === 'held' ? e.queda === 0 : e.queda === 5000), 'deshacer y «La devolvió» a la vez: gana una', [a, b, e]); }
+    x = await entregada('Leo'); { let b; const a = await REN.rentaNegocio(H, x.num, { que: 'deshacer' }, duena, async () => { b = REN.rentaNegocio(H, x.num, { que: 'devolvio' }, duena); await dormir(600); }); b = await b; ok(a.ok && dice(b, /se deshizo en este momento/), '«La devolvió» que pierde contra deshacer dice que se deshizo, no que ya volvió', [a, b]); }
+
+    console.log('5b · Lo devuelto que todavía no vuelve');
+    const COB = cargarApp('apps/web/lib/cobros.ts', { 'apps/web/lib/db.ts': P.D }), { devolverTx } = P.accion('app/admin/acciones-tx');
+    const sinContestar = async (f) => { process.env.TOLATINO_SIM_DEVOLVER = 'caida'; try { return await f(); } finally { delete process.env.TOLATINO_SIM_DEVOLVER; } };
+    const enTexto = async (y) => (await q1(`select title::text || body::text as t from notifications where user_id = $1 and tpl = 'renta_devuelta' order by id desc limit 1`, [y.id])).t;
+    for (const [dep, item] of [[5000, TALADRO], [0, ESCALERA]]) { const que = dep ? 'con depósito' : 'sin depósito';
+      x = await nueva('Sara', 0, H, item); await panel(x, { que: 'recogio' }); await dia(x.num, 3);
+      r = await sinContestar(() => panel(x, { que: 'deshacer' })); e = await est(x); const v = (await REN.rentaVista(x.id, x.num)).vuelta?.st, t1 = await enTexto(x);
+      ok(r.ok && /en camino/.test(r.aviso?.es) && e.st === 'held' && e.vuelto === 0 && v === 'camino' && /va en camino/.test(t1), `${que} · la devolución sin respuesta: lo dice en camino`, [r, e, v, t1]);
+      await dia(x.num, 0); r = await panel(x, { que: 'recogio' }); e = await est(x); ok(!r.ok && e.cobros === 1 && e.st === 'held', `${que} · con la devolución en camino no se cobra otra vez`, [r, e]);
+      await COB.ejecutarDevolucionPago((await q1(`select f.id::text from refunds f join payments p on p.id = f.payment_id join operations o on o.id = p.operation_id where o.number = $1 and f.status = 'pending'`, [x.num])).id);
+      r = await panel(x, { que: 'recogio' }); e = await est(x); ok(r.ok && e.cobros === 2 && e.queda === 5000 && e.ret === (dep ? 1 : 0), `${que} · cuando de verdad volvió, se entrega y se cobra una vez`, [r, e]);
+      x = await nueva('Tere', 0, H, item); await panel(x, { que: 'recogio' }); await dia(x.num, 3); const sim = (n) => db.query(`update sim_intents set refunded_cents = $2 where metadata->>'rental' = $1 and status = 'succeeded'`, [x.num, n]);
+      await sim(5000); r = await panel(x, { que: 'deshacer' }); await sim(0); e = await est(x); const w = (await REN.rentaVista(x.id, x.num)).vuelta?.st, t2 = await enTexto(x);
+      ok(r.ok && /lo revisa To'Latino/.test(r.aviso?.es) && !/se termina solo/.test(r.aviso?.es) && w === 'revisa' && /To'Latino/.test(t2) && !/Se te devuelven/.test(t2) && e.pago === 'captured', `${que} · la devolución rechazada: lo revisa To'Latino, y no dice que se termina sola`, [r, w, t2, e]);
+      await dia(x.num, 0); r = await panel(x, { que: 'recogio' }); ok(!r.ok && (await est(x)).cobros === 1, `${que} · rechazada tampoco se cobra otra vez`, r);
+      r = await como(equipo, () => devolverTx(x.num, '50.00', 'La devolución de la entrega deshecha.', uid())); const f = await est(x), q = await panel(x, { que: 'recogio' }); e = await est(x);
+      ok(r.ok && f.queda === 0 && f.pago === 'refunded' && q.ok && e.cobros === 2 && e.queda === 5000, `${que} · el equipo la devuelve y entonces sí se entrega`, [r, f, q, e]); }
+    x = await entregada('Uma'); await sinContestar(() => panel(x, { que: 'deshacer' })); { const a = (await REN.rentaVista(x.id, x.num)).vuelta?.t.es; r = await suyo(x, 'cancelar'); const v = await REN.rentaVista(x.id, x.num);
+      ok(r.ok && /en camino/.test(a) && v.st === 'cancelled' && /en camino/.test(v.vuelta?.t.es), 'cancelada después de deshacer: no dice que no se cobró nada', [r, a, v.vuelta]); }
+    x = await entregada('Vera'); await panel(x, { que: 'deshacer' }); await panel(x, { que: 'cancelar' }); { const t = await enTexto(x); ok(!/No se cobró nada/.test(t) && /ya se devolvió/.test(t) && (await est(x)).pago === 'refunded', 'el negocio la cancela: el aviso dice que lo cobrado ya se devolvió', t); }
+    x = await entregada('Wanda'); await panel(x, { que: 'deshacer' }); await db.query(`update payments set status = 'held', released_at = null where kind = 'security' and operation_id = (select id from operations where number = $1)`, [x.num]);
+    { const n = (await REN.rentasNegocio(H)).length, v = (await P.q1(`select 1 as uno`)).uno && await est(x); await db.query(`update payments set status = 'held', released_at = null where kind = 'security' and operation_id = (select id from operations where number = $1)`, [x.num]); await REN.barrerRentas({ numero: x.num }); ok(n > 0 && (await est(x)).ret === 0 && (await est(x)).pago === 'refunded', 'un depósito que no se soltó, el barrido lo suelta y el estado del pago queda bien', [v, await est(x)]); }
+
+    x = await entregada('Yago'); await panel(x, { que: 'deshacer' }); await dia(x.num, -3); await REN.barrerRentas({ numero: x.num }); { const t = await enTexto(x); ok((await est(x)).st === 'expired' && /48 horas/.test(t) && /ya se devolvió/.test(t), 'vencida después de deshacer: tampoco dice que no se cobró nada', t); }
+    x = await entregada('Zulma'); await db.query(`update sim_intents set refunded_cents = 5000 where metadata->>'rental' = $1 and status = 'succeeded'`, [x.num]); r = await como(equipo, () => deshacerRentaTx(x.num, 'Se marcó antes de su día.')); ok(r.ok && /lo revisa To'Latino/.test(r.mensaje?.es ?? r.mensaje) && !/se termina solo/.test(JSON.stringify(r)), 'Transacciones también dice que la devolución no salió', r);
+
+    console.log('5c · A la vez');
+    // Mientras el negocio deshace la entrega (ya leyó la renta y no ha terminado), la persona toca «Un día más».
+    x = await entregada('Xime'); { let a; const b = REN.rentaNegocio(H, x.num, { que: 'deshacer' }, duena, async () => { a = REN.rentaCliente(x.id, x.num, 'dia', undefined, uid()); await Promise.race([a, dormir(1500)]); });
+      const R = [await b, await a]; e = await est(x); ok(R[0].ok && !R[1].ok && e.st === 'held' && e.queda === 0 && e.cobros === 1 && e.dias === 2, '«Un día más» a la vez que deshacer: no se cobra un día de una renta deshecha', [R, e]); }
+    { let bien = true; const det = [], cont = { held: 0, out: 0 }; for (let i = 0; i < 6; i++) { x = await entregada('Yola'); const y = x, A = [() => REN.rentaCliente(y.id, y.num, 'dia', undefined, uid()), () => REN.rentaNegocio(H, y.num, { que: 'deshacer' }, duena)]; if (i % 2) A.reverse();
+        const R = await Promise.all(A.map((f) => f())); e = await est(x); cont[e.st]++; if (e.st === 'held' ? e.queda !== 0 : e.queda !== 7500) { bien = false; det.push([R, e]); } } ok(bien, `seis carreras más (${cont.held} deshechas, ${cont.out} con su día)`, det); }
+    { let bien = true; const det = [], cont = { expired: 0, out: 0 }; for (let i = 0; i < 6; i++) { x = await nueva('Zoe', 0); await dia(x.num, -3); const y = x, A = [() => REN.barrerRentas({ numero: y.num }), () => REN.rentaNegocio(H, y.num, { que: 'recogio' }, duena)]; if (i % 2) A.reverse();
+        const R = await Promise.all(A.map((f) => f())); e = await est(x); cont[e.st]++; if (!((e.st === 'expired' && e.cobros === 0 && e.ret === 0) || (e.st === 'out' && e.cobros === 1 && e.ret === 1))) { bien = false; det.push([R, e]); } } ok(bien, `vencer y «La recogió» a la vez: o vence sin cobrar o se entrega y se cobra (${cont.expired} vencidas, ${cont.out} entregadas)`, det); }
 
     console.log('6 · Vehículos');
     x = await nueva('Mina', 2, V, VAN); r = await panel(x, { que: 'recogio', lic: true, odo: 1000 }, duena, V); ok(dice(r, /temprano/) && intacta(await est(x)), 'con licencia y millas, tampoco antes de su día', r);
     await dia(x.num, 0); r = await panel(x, { que: 'recogio', lic: true, odo: 1000 }, duena, V); e = await est(x); await dia(x.num, 2); const dv = await panel(x, { que: 'deshacer' }, duena, V), f0 = await est(x), li = await q1(`select license_checked_at as l, odometer_out as o from rentals where operation_id = (select id from operations where number = $1)`, [x.num]);
     ok(r.ok && e.st === 'out' && dv.ok && f0.queda === 0 && li.l === null && li.o === null, 'en su día sí; al deshacer se borran la licencia vista y las millas', [r, dv, f0, li]);
 
+    // Las millas que la persona vio, como el precio: si ahora son peores no se aparta; si son mejores, sí.
+    { const p = await cliente('Millas'), o = await REN.opcionesRenta(V, VAN), pide = (veh) => como(p.id, () => apartarLaRenta({ negocio: V, item: VAN, dias: 2, recoger: o.dias.at(-1).f, pm: p.pm, clave: uid(), visto: { total: 5000, deposito: 5000, ...veh } }));
+      const a = await pide({ mpd: 150, mi: 30 }), b = await pide({ mpd: 100, mi: 20 }), c = await pide({}), n = (await q1(`select count(*)::int as n from rentals where user_id = $1`, [p.id])).n, d = await pide({ mpd: 80, mi: 50 });
+      ok([a, b].every((z) => dice(z, /millas cambiaron.*100 millas/) && z.cambio) && !c.ok && c.cambio && n === 0 && d.ok, 'con menos millas o la de más más cara que las que vio (o sin mandarlas) no se aparta y las enseña; si mejoraron, sí', [a, b, c, n, d]); }
     // Las millas y lo que cuesta la de más: las que aceptó al apartar, aunque el negocio las cambie después.
     { const millas = (a) => db.query(`update items set svc_attrs = svc_attrs || $2::jsonb where id = $1::bigint`, [VAN, JSON.stringify(a)]), ve = async (y) => { const v = await REN.rentaVista(y.id, y.num); return [v.mpd, v.mi]; };
       x = await nueva('Olga', 0, V, VAN); await millas({ mpd: 10, mi: 900 }); const a = await ve(x); await panel(x, { que: 'recogio', lic: true, odo: 1000 }, duena, V); const b = await ve(x);
@@ -166,8 +211,14 @@ const ZONA = 's70z';
         await g.reload(); ok(await foto(g, 'panel-acepto', g.getByText(/aceptó que se la entregues antes/)), `${tam} · panel: ya la puede entregar`); await toca(g, 'La recogió');
         ok(await foto(g, 'panel-deshacer', g.getByRole('button', { name: 'Deshacer la entrega' })) && (await est(x)).queda === 5000, `${tam} · panel: entregada y cobrada, y se puede deshacer`);
         const m = await abrir(equipo, `/admin/transacciones?q=${x.num}`); ok(await foto(m, 'admin', m.getByRole('button', { name: 'Deshacer la entrega' })), `${tam} · Transacciones: el equipo también puede`); await m.context().close();
+        { const o = await P.persona('Ayuda'); await P.equipoCon(H, o, ['ord']); const s = await abrir(o, `/panel/${H}/hoy?det=renta:${x.num}`);
+          ok(await foto(s, 'panel-sin-permiso', s.getByText(/pídele al dueño/)) && !(await visible(s.getByRole('button', { name: 'Deshacer la entrega' }), 1)), `${tam} · panel: quien solo atiende pedidos ve a quién pedírselo, sin el botón`); await s.context().close(); }
         await toca(g, 'Deshacer la entrega'); await toca(g, 'Sí, deshacer y devolver todo'); ok(await foto(g, 'panel-deshecha', g.getByRole('button', { name: 'Proponer entregarla hoy' })), `${tam} · panel: queda apartada otra vez`);
         e = await est(x); await k.reload(); ok(await foto(k, 'cliente-deshecha', k.getByText(/Se deshizo la entrega/)) && e.queda === 0 && e.ret === 0, `${tam} · cliente: lee que se deshizo y que su dinero vuelve`, e);
+        await panel(x, { que: 'cancelar' }); await k.reload(); ok(await foto(k, 'cliente-cancelada', k.getByText(/ya se devolvió/)) && !(await visible(k.getByText('No se cobró nada.'), 1)), `${tam} · cliente: cancelada después de deshacer, dice que lo cobrado ya se devolvió`);
+        x = await entregada('Pilar'); await db.query(`update sim_intents set refunded_cents = 5000 where metadata->>'rental' = $1 and status = 'succeeded'`, [x.num]); await panel(x, { que: 'deshacer' }); await dia(x.num, 0);
+        await g.goto(`${B}/panel/${H}/hoy?det=renta:${x.num}`); { const v = await foto(g, 'panel-no-volvio', g.getByText(/lo revisa To'Latino/)), b = await visible(g.getByRole('button', { name: 'La recogió' })); ok(v && !!b && await b.isDisabled(), `${tam} · panel: la devolución no salió, lo dice y «La recogió» espera`); }
+        const w = await abrir(x.id, `/renta/${x.num}`); ok(await foto(w, 'cliente-no-volvio', w.getByText(/lo revisa To'Latino/)), `${tam} · cliente: lee que lo revisa To'Latino`); await w.context().close();
         await g.context().close(); await k.context().close();
       }
       ok(!errores.length, 'sin errores en el navegador', errores);

@@ -24,7 +24,9 @@ alfombras). En la pestaña **Tienda** ves el precio por día, el depósito y cu�
   **Cancelar el apartado**. **La recogió** aparece desde el día de recoger. Antes, el detalle dice qué día es y ofrece **Proponer entregarla
   hoy**: si la persona dice que sí en su app, la entregas y se cobra; si dice que no o no contesta, la entregas en su día.
 - **Deshacer la entrega:** si se marcó antes de su día por error, hasta que llegue ese día el detalle lo ofrece. Se devuelve toda la renta, se
-  suelta el depósito y sigue apartada para su día. El equipo de To'Latino también puede, desde Transacciones.
+  suelta el depósito y sigue apartada para su día. Como devuelve dinero, lo hace el dueño o quien tiene «Cobros y plan»; los demás ven a quién
+  pedírselo, y nadie deshace una renta suya. El equipo de To'Latino también puede, desde Transacciones. Mientras ese dinero no haya vuelto a su
+  tarjeta, **La recogió** no cobra otra vez; si Stripe no hace la devolución, la pantalla dice que lo revisa To'Latino.
 - Tu herramienta › **Lo que rentas**: cada artículo abre su editor: fotos (hasta 4; la primera sale en tu Tienda), nombre,
   qué incluye, **precio por día** (dólares enteros; la semana cuesta 5 días), **depósito** (de 5 en 5) y **cuántas tienes**.
   En Transporte, también las millas incluidas por día y la milla de más. **Sale en tu Tienda** lo enciende o lo apaga
@@ -62,8 +64,8 @@ alfombras). En la pestaña **Tienda** ves el precio por día, el depósito y cu�
 | Pediste borrar tu cuenta y tienes una renta | La que ya te aceptaron sigue igual hasta devolverla. |
 | El negocio toca «La recogió» antes del día de recoger | No se cobra ni se retiene nada, y la pantalla dice desde cuándo se puede. Solo se adelanta si tú lo aceptas en la app. Vale también para vehículos. |
 | Dijiste que sí y después cambió la fecha | Ese sí ya no vale: era para ese día. El negocio lo propone otra vez. |
-| Se marcó entregada antes de su día y no era así | El negocio (o To'Latino) lo deshace antes de que llegue el día: vuelve todo lo cobrado, se suelta el depósito y sigue apartada. Te avisamos. |
-| (Vehículos) El negocio cambia las millas incluidas o lo que cuesta la milla de más | Tu renta sigue con las que viste al apartar. Lo nuevo vale para la siguiente. |
+| Se marcó entregada antes de su día y no era así | El negocio (o To'Latino) lo deshace antes de que llegue el día: vuelve todo lo cobrado, se suelta el depósito y sigue apartada. Te avisamos. No se te cobra otra vez hasta que ese dinero haya vuelto. |
+| (Vehículos) El negocio cambia las millas incluidas o lo que cuesta la milla de más | Tu renta sigue con las que viste al apartar. Lo nuevo vale para la siguiente. Si cambian mientras estás apartando y te convienen menos, te las enseñamos antes de confirmar. |
 
 ## FAQ
 - **¿Me cobran algo al apartar?** No. Se cobra al recogerla.
@@ -102,7 +104,9 @@ price per day, the deposit and how many are left.
   **Picked up** appears from the pickup day. Before it, the detail says which day it is and offers **Propose handing it over today**: if the
   person says yes in their app, you hand it over and it is charged; if they say no or do not answer, you hand it over on its day.
 - **Undo the handover:** if it was marked before its day by mistake, the detail offers it until that day comes. The full rent is refunded, the
-  deposit is released and it stays reserved for its day. The To'Latino team can do it too, from Transactions.
+  deposit is released and it stays reserved for its day. Since it refunds money, it is done by the owner or someone with “Payouts and plan”;
+  everyone else sees who to ask, and nobody undoes their own rental. The To'Latino team can do it too, from Transactions. Until that money is
+  back on their card, **Picked up** does not charge again; if Stripe does not make the refund, the screen says To'Latino reviews it.
 - Your tool › **What you rent**: each item opens its editor: photos (up to 4; the first shows in your Store), name, what it includes,
   **price per day** (whole dollars; the week costs 5 days), **deposit** (in steps of 5) and **how many you have**. In Transportation, also the
   miles included per day and the extra mile. **Shows in your Store** turns it on or off (off = it cannot be reserved; what is already reserved
@@ -139,8 +143,8 @@ price per day, the deposit and how many are left.
 | You asked to delete your account and have a rental | The one already accepted stays the same until you return it. |
 | The business taps «Picked up» before the pickup day | Nothing is charged or held, and the screen says from when it can be done. It only moves up if you accept in the app. The same goes for vehicles. |
 | You said yes and then the date changed | That yes no longer counts: it was for that day. The business proposes it again. |
-| It was marked as handed over before its day and it was not | The business (or To'Latino) undoes it before the day comes: everything charged goes back, the deposit is released and it stays reserved. We notify you. |
-| (Vehicles) The business changes the included miles or the price of the extra mile | Your rental keeps the ones you saw when you reserved. The new ones apply to the next one. |
+| It was marked as handed over before its day and it was not | The business (or To'Latino) undoes it before the day comes: everything charged goes back, the deposit is released and it stays reserved. We notify you. You are not charged again until that money is back. |
+| (Vehicles) The business changes the included miles or the price of the extra mile | Your rental keeps the ones you saw when you reserved. The new ones apply to the next one. If they change for the worse while you are reserving, we show them to you before you confirm. |
 
 ### FAQ
 - **Do you charge me anything when I reserve?** No. It is charged when you pick it up.
