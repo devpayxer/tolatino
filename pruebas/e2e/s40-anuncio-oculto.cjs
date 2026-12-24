@@ -92,8 +92,12 @@ const DIR = '742 Calle Prueba';
     await new Promise((s) => setTimeout(s, 1200));
     await conTx(async (c) => { await equipo(c5, 'live')(c); return V.seguirVisitas(c, B, c5); });
     ok(new Date((await q1(`select respond_by as r from operations where id = $1::bigint`, [T.op])).r) - new Date(antes) >= 1000, 'el plazo para contestar se corre lo que duró la pausa');
+    await conTx(async (c) => { await equipo(c5, 'hidden')(c); return V.pausarVisitas(c, B, c5); });
+    ok(await conTx((c) => V.retirarAnuncio(c, B, c5, 'equipo')) === 1 && (await est(T)).st === 'cancelled', 'ocultar del todo cancela la que esperaba');
+    await V.avisarRetiradas(B); await V.avisarPausas(B);
+    ok(a(n0, 'vis_sigue').length === 0, 'y nadie recibe «sigue en pie»');
     // Con horario de 9 AM a 6 PM: la pausaron ayer a las 5:30 PM y vencía hoy a las 9:30 AM. Le quedaban 60 minutos con el local abierto, y eso es lo que tiene al volver, a la hora que sea.
-    const c6 = await casa('Casa S-40 F'), F = await visita(c6, 'pending'), ZH = "(select coalesce(c.timezone, 'America/New_York') from businesses b join cities c on c.id = b.city_id where b.id = $1)", DIA = `((now() at time zone ${ZH})::date`;
+    const c6 = await casa('Casa S-40 F'), F = await visita(c6, 'pending'), ZH = "(select coalesce(c.timezone, 'America/New_York') from businesses b join cities c on c.id = b.city_id where b.id = $1)", DIA = `(now() at time zone ${ZH})::date`;
     await db.query(`delete from business_hours where business_id = $1 and module = ''`, [B]);
     await db.query(`insert into business_hours (business_id, module, weekday, open, ranges) select $1, '', d, true, '[["09:00","18:00"]]'::jsonb from generate_series(0, 6) d`, [B]);
     await db.query(`update operations set respond_by = (${DIA} + time '09:30') at time zone ${ZH}, scheduled_at = now() + interval '5 days' where id = $2::bigint`, [B, F.op]);
@@ -101,10 +105,6 @@ const DIR = '742 Calle Prueba';
     await conTx(async (c) => { await equipo(c6, 'live')(c); return V.seguirVisitas(c, B, c6); });
     const q6 = await q1(`select (select abiertos_min from plazo_negocio($1, now(), 1, o.respond_by, null, true)) as quedan, (o.respond_by at time zone ${ZH})::time between '09:00' and '18:00' as dentro from operations o where o.id = $2::bigint`, [B, F.op]);
     ok(q6.dentro && q6.quedan >= 59 && q6.quedan <= 61, `al negocio le quedan los mismos minutos con el local abierto que al pausar (${q6.quedan})`);
-    await conTx(async (c) => { await equipo(c5, 'hidden')(c); return V.pausarVisitas(c, B, c5); });
-    ok(await conTx((c) => V.retirarAnuncio(c, B, c5, 'equipo')) === 1 && (await est(T)).st === 'cancelled', 'ocultar del todo cancela la que esperaba');
-    await V.avisarRetiradas(B); await V.avisarPausas(B);
-    ok(a(n0, 'vis_sigue').length === 0, 'y nadie recibe «sigue en pie»');
 
     console.log('«Posible estafa»: cancela las demás y deja la de la ayuda');
     const c3 = await casa('Casa S-40 C'), R = await visita(c3, 'confirmed', { horas: 0.1 }), S = await visita(c3, 'confirmed');
