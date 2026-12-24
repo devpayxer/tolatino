@@ -56,7 +56,7 @@ export async function nochePublica(negocio: string): Promise<NochePublica | null
   // La noche especial sale solo con su evento en vivo (6b).
   const servicios = I.rows.filter((s) => (s.k !== "lista" || h.lista) && (s.k !== "evento" || !!s.ev)).map((s) => (s.k === "lista" && h.listaHasta != null ? { ...s, until: h.listaHasta } : s));
   const usados = new Set(servicios.map((x) => x.sec));
-  const lic = (await db().query(`select 1 from licenses where business_id = $1 and kind = 'pa_plcb' and status = 'valid' and member_id is null limit 1`, [negocio])).rowCount! > 0;
+  const lic = (await db().query(`select 1 from licenses l where l.business_id = $1 and l.kind = 'pa_plcb' and l.status = 'valid' and l.member_id is null and licencia_vale(l.id) limit 1`, [negocio])).rowCount! > 0;
   // Hoy (la fecha de la noche, corte 6 AM): ¿abrió, abre más tarde o no abre?
   const H = (await db().query<{ open: boolean; ranges: [string, string][] }>(
     `select open, ranges from business_hours where business_id = $1 and coalesce(module, '') = '' and weekday = $2`, [negocio, h.noches[0]?.dow ?? b.dow])).rows[0];

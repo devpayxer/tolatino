@@ -74,7 +74,14 @@ export async function barrerLicencias() {
        from licenses l join businesses b on b.id = l.business_id
       where l.status = 'valid' and l.next_review is not null and l.next_review <= (now() at time zone 'America/New_York')::date + ${cfgSql("lic_aviso_dias")} and b.status = 'active'
      on conflict do nothing`);
-  return { abiertas: r.rowCount ?? 0 };
+  // Seguridad · S-36 · La que venció deja de contar en el sello y en el filtro «con licencia» (derivados). Que no se reserve no depende de aquí: licencia_vale (0807) mira la fecha cada vez.
+  const v = await db().query(
+    `select licencias_refrescar(x.negocio) from (
+       select distinct l.business_id as negocio from licenses l join business_stats_cache s on s.business_id = l.business_id
+        where l.status = 'valid' and l.expires_on <= (now() at time zone 'America/New_York')::date and l.kind = any(s.lic_valid) and not licencia_vale(l.id)
+          and not exists (select 1 from licenses o where o.business_id = l.business_id and o.kind = l.kind and o.status = 'valid' and licencia_vale(o.id))
+        order by 1 limit 200) x`);
+  return { abiertas: r.rowCount ?? 0, vencidas: v.rowCount ?? 0 };
 }
 
 /* CA-7a (P5) · La licencia con fecha (licenses.expires_on) avisa a cada dueña como la de licor: a 30, 7 y 1 día y al vencer, contando en su ciudad. Sin tabla de eventos: la

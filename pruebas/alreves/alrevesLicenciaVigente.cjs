@@ -1,0 +1,52 @@
+// Prueba al revés de licenciaVigente (23 dic · Seguridad · S-36): se mete cada defecto, el guardián debe fallar en ese archivo; se restaura.
+const ENT = require('../lib/entorno.cjs');
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const R = ENT.RAIZ, L = 'apps/web/lib/', DM = 'packages/db/migrations/', G = 'licenciaVigente';
+const M7 = DM + '0807_licencia_vigente.sql', M21 = DM + '0821_servicios_de_abogado.sql', VAL = " and l.status = 'valid' and licencia_vale(l.id)";
+// [archivo, texto a cambiar o null (se crea), por qué, qué defecto]
+const casos = [
+  // La clase: un lector que da por buena una licencia solo por su sello.
+  [L + 'pro-publico.ts', "l.member_id = m.id" + VAL, "l.member_id = m.id and l.status = 'valid'", 'la ficha de Profesionales'],
+  [L + 'viajes.ts', ' and licencia_vale(l.id) limit 1', ' limit 1', 'el transporte'],
+  [L + 'citas-negocio.ts', ' and licencia_vale(l.id, ($2::date', ' and (true or licencia_valez(l.id, ($2::date', 'quién atiende una cita'],
+  [L + 'ninos.ts', "l.status = 'valid' and licencia_vale(l.id) and", "l.status = 'valid' and", 'la guardería'],
+  [L + 'admin-analitica.ts', "l.status = 'valid' and licencia_vale(l.id))::int as vigentes,", "l.status = 'valid')::int as vigentes,", 'las cifras'],
+  [L + 'trans-publico.ts', "(l.status = 'review' or (l.status = 'valid' and licencia_vale(l.id)))", "l.status in ('valid', 'review')", 'escrito con una lista'],
+  ['apps/web/app/panel/acciones.ts', "l.status = 'valid' and licencia_vale(l.id) as vigente", "l.status = 'valid' as vigente", 'la renovación en el panel'],
+  [L + 'fe-publico.ts', "l.status = 'valid'", "l.status = 'valid' and licencia_vale(l.id)", 'una excepción que ya no hace falta'],
+  [L + 'alreves-lic.ts', null, 'import { db } from "./db";\nexport const x = (n: string) => db().query(`select 1 from licenses where business_id = $1 and status = \'valid\'`, [n]);\n', 'un lector nuevo sin alias'],
+  [L + 'alreves-lic.ts', null, 'import { db } from "./db";\nexport const x = (n: string) => db().query(`select 1 from tickets t join licenses zl on true where zl.business_id = $1 and zl.status <> \'valid\' and t.status = \'valid\'`, [n]);\n', 'un lector nuevo con otro alias y al revés'],
+  [L + 'alreves-lic.ts', null, 'import { db } from "./db";\nexport const x = (n: string) => db().query(`update license_rules set persona_basta = true where license_class = $1`, [n]);\n', 'la app deja que baste la de una persona'],
+  [DM + '9999_alreves_lic.sql', null, "begin;\ncreate or replace function x() returns boolean language sql stable as $$ select exists (select 1 from licenses l where l.status = 'valid') $$;\ncommit;\n", 'una función nueva de la base'],
+  [DM + '9999_alreves_lic.sql', null, "begin;\nupdate license_rules set persona_basta = true where license_class = 'ea';\ncommit;\n", 'otra clase con la licencia de una persona'],
+  // La cuenta.
+  [DM + '9999_alreves_lic.sql', null, "begin;\ncreate or replace function licencia_vale(p_licencia bigint, p_at timestamptz default now()) returns boolean language sql stable as $$ select exists (select 1 from licenses l left join alcohol_licenses al on al.license_id = l.id where l.id = p_licencia and l.status = 'valid' and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(l.city_id, p_at)) and (al.license_id is null or (al.verified_at is not null and al.expires_on >= fecha_en_ciudad(al.city_id, p_at))) or false) $$;\ncommit;\n", 'dos cuentas distintas de lo mismo', 'los dos cuerpos y su firma son iguales'],
+  [M7, 'l.expires_on >= fecha_en_ciudad(l.city_id, p_at)', 'l.expires_on > fecha_en_ciudad(l.city_id, p_at)', 'el día del vencimiento no vale'],
+  [M7, 'l.expires_on >= fecha_en_ciudad(l.city_id, p_at)', 'l.expires_on >= current_date', 'el día no es el de la ciudad'],
+  [M7, 'and (k.alcohol or l.expires_on is not null or not k.local_issuer)', '', 'el permiso local sin fecha'],
+  [M7, 'and (not k.alcohol or l.id = alcohol_licencia_vigente(p_business, p_at))', '', 'el licor sin su ficha'],
+  [M7, "if to_regprocedure('licencia_vale(bigint, timestamptz)') is null then", 'if true then', 'pisa la cuenta de la otra migración'],
+  [M7, "where l.id = p_licencia and l.status = 'valid'", 'where l.id = p_licencia', 'la que nadie verificó'],
+  [M7, "l.status = 'valid' and licencia_vale(l.id)), '{}')", "l.status = 'valid'), '{}')", 'el sello cuenta la vencida'],
+  [M7, "and licencia_vale(l.id) and (b.category_id = 'NEG-PRO'", "and (b.category_id = 'NEG-PRO'", 'el filtro cuenta la vencida'],
+  [L + 'licencias.ts', 'select licencias_refrescar(x.negocio) from (', 'select x.negocio from (', 'el barrido no pone al día el sello'],
+  // La de una persona del equipo.
+  [M21, ' and r.persona_basta)', ')', 'basta la de una persona en cualquier clase'],
+  [M21, "m.business_id = p_business and m.status = 'active'", 'm.business_id = p_business', 'cuenta quien salió del equipo'],
+  [M21, 'boolean not null default false', 'boolean not null default true', 'todas las clases nacen así'],
+  [M21, "('abogado', 'PA', 'abogado')) v(", "('abogado', 'PA', 'abogado'), ('ea', 'US', 'abogado')) v(", 'una clase más'],
+  [M21, "('abogado', 'PA', 'abogado')", "('abogado', 'US', 'abogado')", 'la de abogado vale en todo el país'],
+];
+let bien = 0;
+// El fallo tiene que ser en el archivo tocado: un rojo de otro archivo no cuenta como cazado.
+const correr = (f) => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return ''; } catch (e) { return String(e.stderr).split('\n').find((x) => x.trim().startsWith(`[${G}] ${f}`)) ?? ''; } };
+for (const [f, a, b, que] of casos) {
+  const ruta = path.join(R, f), orig = a === null ? null : fs.readFileSync(ruta, 'utf8');
+  if (a === null ? fs.existsSync(ruta) : !orig.includes(a)) { console.log(`  ✗ no encontré el texto en ${f}: ${String(a).slice(0, 70)}`); continue; }
+  fs.writeFileSync(ruta, a === null ? b : orig.replace(a, () => b));
+  let r; try { r = correr(f); } finally { if (a === null) fs.unlinkSync(ruta); else fs.writeFileSync(ruta, orig); }
+  console.log(`  ${r ? '✓' : '✗'} ${G} al revés (${path.basename(f)}: ${que})${r ? ' → ' + r.trim().slice(0, 120) : ''}`); if (r) bien++;
+}
+const limpio = require('../lib/alreves-fin.cjs')(R, { mostrar: true });
+console.log(`\n${bien}/${casos.length} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+process.exit(bien === casos.length && limpio ? 0 : 1);

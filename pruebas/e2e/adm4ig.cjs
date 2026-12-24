@@ -136,7 +136,7 @@ const enFila = (p, titulo, boton) => p.getByText(titulo, { exact: true }).first(
   const nI = vis30('inm'), nD = vis30('dealer'), nAll = nI + nD;
   const aT = Number(sql(`select count(*) from operations where kind = 'visit' and sent_at > now() - interval '30 days' and confirmed_at is not null`));
   const ns = Number(sql(`select count(*) from operations where kind = 'visit' and sent_at > now() - interval '30 days' and status = 'done' and status_detail = 'noshow'`));
-  const vig = Number(sql(`select count(*) from licenses l join license_kinds k on k.key = l.kind join businesses bz on bz.id = l.business_id where k.category_id in ('NEG-FE','NEG-INMUEBLE','NEG-DEALER') and bz.status = 'active' and l.status = 'valid' and (l.next_review is null or l.next_review >= current_date)`));
+  const vig = Number(sql(`select count(*) from licenses l join license_kinds k on k.key = l.kind join businesses bz on bz.id = l.business_id where k.category_id in ('NEG-FE','NEG-INMUEBLE','NEG-DEALER') and bz.status = 'active' and l.status = 'valid' and licencia_vale(l.id)`));
   const [mn, mok, pn, pok] = sql(`select count(*) filter (where r.answers ? 'mudarOk'), count(*) filter (where (r.answers->>'mudarOk')::int = 1), count(*) filter (where r.answers ? 'puertaOk'), count(*) filter (where (r.answers->>'puertaOk')::int = 1) from reviews r join operations o on o.id = r.operation_id where o.kind = 'visit' and r.status <> 'removed' and r.created_at > now() - interval '30 days'`).split('|').map(Number);
   const pc = (a, b2) => (b2 ? `${Math.round((a / b2) * 100)} %` : '—');
   await ad.goto(B + '/admin/analitica?tab=ia'); await ad.getByText('SOLICITUDES DE VISITA').first().waitFor();
