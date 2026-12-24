@@ -13,6 +13,8 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
   pantalla de «Sin acceso».
 - **La barra solo enseña sus partes**: en el teléfono, la barra de abajo; en la computadora, el menú de la izquierda. Más, El Compa, Ayuda y
   Mi cuenta los tiene todo el equipo.
+- **Si tienes o ayudas en varios negocios**, el panel abre el último que usaste, también desde otro teléfono o computadora. La primera vez abre el tuyo antes que donde eres del equipo. Para cambiar, toca el nombre del negocio arriba.
+- **El equipo de To’Latino ve la lista de quién entra a tu panel**, con qué partes y cuándo entró por última vez, para ayudarte si alguien no debería estar.
 - **Las cifras del negocio son de Tu página**: las vistas de 7 días, los contactos, la fuerza del perfil, las reseñas, tu correo y tus licencias
   solo le llegan a quien tiene Tu página. Los teléfonos del equipo, las invitaciones y quién pide unirse, solo a quien tiene Equipo.
 
@@ -66,6 +68,8 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
   not to a «No access» screen.
 - **The bar only shows their parts**: on the phone, the bottom bar; on the computer, the left menu. More, El Compa, Help and My account are for
   the whole team.
+- **If you own or help at several businesses**, the dashboard opens the last one you used, also from another phone or computer. The first time it opens yours before one where you are on the team. To switch, tap the business name at the top.
+- **The To’Latino team sees the list of who can open your dashboard**, with which parts and when they last came in, to help you if someone should not be there.
 - **Business numbers belong to Your page**: 7-day views, contacts, profile strength, reviews, your email and your licenses
   only reach whoever has Your page. Team phones, invites and join requests only reach whoever has Team.
 
