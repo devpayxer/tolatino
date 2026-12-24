@@ -6,7 +6,7 @@ const R = ENT.RAIZ, G = 'ocultarConMotivo';
 const casos = [
   ['apps/web/app/admin/acciones-negocios.ts', 'status_by = $4, hidden_cause = $5,', 'status_by = $4,', 'un negocio se oculta sin guardar la causa'],
   ['apps/web/lib/evt-revision.ts', ', hidden_cause = $4 where', ' where', 'un evento se oculta sin guardar la causa'],
-  ['apps/web/app/admin/acciones-colas.ts', 'if (accion === "ocultar" && !k) return no(FALTA_CAUSA(E2));', '', 'la cola oculta sin causa'],
+  ['apps/web/app/admin/acciones-colas.ts', 'if (accion === "ocultar" && !k) return no(FALTA_CAUSA(E2));\n  const k0 = k;', 'const k0 = k;', 'la cola oculta sin causa'],
   ['apps/web/app/admin/acciones-eventos.ts', 'if (ocultar && !k) return no(FALTA_CAUSA(E2));', '', 'un evento se oculta sin causa'],
   ['apps/web/app/admin/Colas.tsx', 'elegir: elegirCausa(E2), nota: "persona", hacer: (m, x) => decidirNuevo', 'nota: "persona", hacer: (m, x) => decidirNuevo', 'la cola no lo pregunta'],
   ['apps/web/app/admin/Contenido.tsx', 'x.k === "vac" ? elegirCausa(E2) : undefined', 'false ? elegirCausa(E2) : undefined', 'Contenido no lo pregunta'],
