@@ -63,6 +63,15 @@ export function registroSinDatos({ readFileSync, existsSync, archivos, falla }) 
       if (!/^\s*access_log off;$/m.test(m[1]) || !/^\s*error_log \S+ emerg;$/m.test(m[1]) || (m[1].match(/access_log/g) ?? []).length !== 1) falla(G, f, t.slice(0, m.index).split("\n").length, "un nginx provisional registra peticiones: access_log off y error_log en «emerg»");
     }
   }
+  // Y los que levanta un compose: cada servicio con la imagen de nginx escribe su server así.
+  let servicios = 0;
+  for (const f of archivos.filter((x) => /^infra\/.*\.yml$/.test(x) && existsSync(x)))
+    for (const b of readFileSync(f, "utf8").replace(/^\s*#.*$/gm, "").split(/\n(?=  [a-z][\w-]*:\s*\n)/)) {
+      if (!/\n\s+image: nginx[:@]/.test(b)) continue;
+      servicios++;
+      if (!/\bserver \{ listen [^{}]*?access_log off; error_log \S+ emerg; /.test(b) || (b.match(/access_log/g) ?? []).length !== 1) falla(G, f, 0, `el nginx de «${b.trim().split(":")[0]}» registra peticiones: access_log off y error_log en «emerg»`);
+    }
+  if (servicios < 3) falla(G, "infra/produccion/compose-base.yml", 0, "no reconozco los nginx de los compose");
   if (guiones < 2) falla(G, "infra/produccion/nginx-sitio.sh", 0, "no reconozco los nginx provisionales de infra/");
   // (3) La prueba.
   if (!/bash pruebas\/infra\/registro-nginx\.test\.sh \|\| mal=1/.test(readFileSync(K, "utf8"))) falla(G, K, 0, "la prueba del registro no corre con las de infraestructura");
