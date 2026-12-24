@@ -99,7 +99,7 @@ const CASOS = [
       ok(mias.length === ts.length, `${cat}: se sugieren las ${ts.length} (${mias.length})`);
       const creadas = await AC.altaCatalogo(cx, { cat, negocio: b.id, ciudad: b.city, actor: b.yo, op: b.op ?? 'local', tpls: mias.map((t) => t.id), cust: [] });
       const F = (await q(`select t.key, i.svc_kind as k, i.svc_attrs as a, i.price_cents as c, i.sell, i.is_free as gratis, i.deposit_cents as dep, (${VP.SERVICIO_VIVO('i')}) as vivo from items i join service_templates t on t.id = i.template_id where i.business_id = $1 and t.key like 'zz\\_%'`, [b.id])).rows;
-      const malas = ts.filter(([key, k, , , a]) => { const f = F.find((x) => x.key === `zz_${key}`); return !f || f.k !== k || !isDeepStrictEqual(f.a, a) || f.c !== 0 || f.sell || f.gratis || Number(f.dep) !== 0 || f.vivo; });
+      const malas = ts.filter(([key, k, , , a]) => { const f = F.find((x) => x.key === `zz_${key}`); return !f || f.k !== k || !isDeepStrictEqual(f.a, cat === 'NEG-TRANS' ? (({ sal: _, ...z }) => z)(a) : a) /* TR-2 · la hora de salida la marca el dueño: de una plantilla no pasa */ || f.c !== 0 || f.sell || f.gratis || Number(f.dep) !== 0 || f.vivo; });
       ok(creadas === ts.length && F.length === ts.length && !malas.length, `${cat}: el alta crea ${creadas} filas con sus datos, a $0, sin vender, sin «Gratis» y sin salir${malas.length ? ` (mal: ${malas.map((x) => x[0])}; ${JSON.stringify(F)})` : ''}`);
       const r = await AC.agregarSugerido(cx, b.id, 'svc', mias[0].id);
       ok(r.ok && r.nuevo === false, `${cat}: «Agregar» desde el panel la reconoce`);

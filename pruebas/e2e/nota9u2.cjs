@@ -289,6 +289,9 @@ const ADM = '5705550199';
     await clic(padm.getByText('Otra cosa: fotos, datos, repetido', { exact: true })); await hoja(padm, T['items.hidden_reason (oculto)'], 'Confirmar');
     ok(await espera(() => sql(`select status || '|' || coalesce(hidden_reason, '') || '|' || (hidden_by is not null) from items where business_id = '${NEG.id}' and name->>'es' = 'Plato oculto'`) === `hidden|${T['items.hidden_reason (oculto)']}|true`),
       'por la hoja del equipo (por fila): Negocio 360 › Ocultar el plato guarda el motivo y quién del equipo');
+    // 1000 · La otra razón por la que seguiría fuera (hidden_prev) es trabajo interno: se pone una y no sale ni como columna ni su texto.
+    T['items.hidden_prev'] = tag('IHQ');
+    sql(`update items set hidden_prev = jsonb_build_object('reason', '${T['items.hidden_prev']}') where business_id = '${NEG.id}' and name->>'es' = 'Plato oculto'`);
     const E2 = sql(`insert into data_exports (user_id, business_id, is_test) values ('${UA}', '${NEG.id}', true) returning id`).split('\n')[0];
     barrido();
     ok(sql(`select status from data_exports where id = '${E2}'`) === 'listo', `el archivo del negocio, listo (${sql(`select coalesce(error, status) from data_exports where id = '${E2}'`)})`);
@@ -296,6 +299,7 @@ const ADM = '5705550199';
     const z2 = leerZip(Buffer.from(d2.b)), todo2 = Object.values(z2).map((x) => x.toString('utf8')).join('\n');
     ok(todo2.includes(T['items.hidden_reason (oculto)']), 'catálogo: el motivo del plato oculto sale (el Panel se lo pinta)');
     ok(!todo2.includes(T['items.hidden_reason (visible)']), 'catálogo: el de un plato que ya no está oculto no sale (la pantalla no lo pinta)');
+    ok(!todo2.includes(T['items.hidden_prev']), 'catálogo: la otra razón guardada debajo (hidden_prev) no sale');
     ok(!/__sale__/.test(todo2) && !/__sale__/.test(todo), 'ninguna bandera interna en los archivos');
     const cat = JSON.parse(z2['catalogo.json']?.toString('utf8') ?? '[]');
     for (const c of COL_INTERNAS.filter((x) => x.startsWith('items.')).map((x) => x.split('.')[1])) {

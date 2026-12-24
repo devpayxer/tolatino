@@ -114,6 +114,11 @@ export function alcoholSoloConLicencia({ readFileSync, readdirSync, existsSync, 
   if (!/join business_members m on m\.business_id = e\.business_id and m\.status = 'active' and m\.kind = 'owner' and m\.user_id is not null/.test(cuerpoF)
       || !/where not exists \(select 1 from notif_once n where n\.key = 'lic:' \|\| e\.id \|\| ':' \|\| e\.expires_on \|\| ':' \|\| e\.marca \|\| ':' \|\| m\.user_id\)/.test(cuerpoF))
     falla(G, LI, 0, "(licencia) barrerLicenciasFecha avisa por dueña (activa, con cuenta) lo que no tiene su marca de entregado, por igualdad sobre la clave de notif_once");
+  // La de al lado (1235, el plazo de la que no tiene fecha) se mira también, sola.
+  const desdeP = li.indexOf("async function avisarPlazos("), cuerpoP = desdeP < 0 ? "" : li.slice(desdeP, li.indexOf("\n}\n", desdeP));
+  if (!/join business_members m on m\.business_id = e\.business_id and m\.status = 'active' and m\.kind = 'owner' and m\.user_id is not null/.test(cuerpoP)
+      || !/where not exists \(select 1 from notif_once n where n\.key = 'lic_fecha:' \|\| e\.id \|\| ':' \|\| e\.plazo \|\| ':' \|\| e\.marca \|\| ':' \|\| m\.user_id\)/.test(cuerpoP))
+    falla(G, LI, 0, "(licencia) avisarPlazos avisa por dueña (activa, con cuenta) lo que no tiene su marca de entregado, por igualdad sobre la clave de notif_once");
   if (!/select id, business_id, city_id, 'aviso', 'sistema', expires_on,/.test(li) || !/select l\.id, l\.business_id, l\.city_id, 'vencida', 'sistema', al\.expires_on,/.test(li)) falla(G, LI, 0, "(licencia) barrerLicenciasAlcohol deja los avisos de vencimiento y el evento «vencida»");
 }
 

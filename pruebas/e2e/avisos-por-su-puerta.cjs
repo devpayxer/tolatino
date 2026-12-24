@@ -182,7 +182,7 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
       const RE = cargarApp('apps/web/app/api/cuenta/_respuesta.ts', { 'apps/web/lib/cuenta.ts': CU, 'next/server': { NextResponse: { json: (j, o) => ({ j, st: o.status }) } } }, O), dice = async (tel) => { try { await CU.pedirCodigo(tel); return null; } catch (e) { return JSON.stringify(RE.respuestaError(e)); } };
       const h0 = t4(); for (let i = 0; i < 5; i++) { await CU.pedirCodigo(h0); await cli.query(`update otp_codes set created_at = created_at - interval '1 minute' where phone = $1`, [h0]); }
       const porHora = await dice(h0), porDia = await dice(a); ipx = '198.51.100.9'; const porDia2 = await dice(a); ipx = null;
-      ok(!!porHora && /"st":429/.test(porHora) && /más tarde/.test(porHora) && porHora === porDia2 && (porDia === null || porDia === porHora), `el tope al día contesta igual que el de la hora (${porDia2})`);
+      ok(!!porHora && /"st":429/.test(porHora) && /espera una hora/.test(porHora) && porHora === porDia2 && (porDia === null || porDia === porHora), `el tope al día contesta igual que el de la hora (${porDia2})`);
 }
     const de0 = t4(), v0 = []; for (let i = 0; i < 6; i++) v0.push(await codigo(() => CU.pedirCodigo(de0), de0)); ok(v0.every((x) => x === 'ok'), 'a los demás no les cambia nada');
     const yo = await persona(), U = { id: yo.id, phone: yo.tel, lang: 'es' }, de2 = t4(); await K.procesar(await llega(de2, 'STOP', hace(2)));

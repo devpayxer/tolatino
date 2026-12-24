@@ -51,7 +51,7 @@ async function reglas() {
     await una(p, [['Fianza estatal', 'claro:abogado'], ['Préstamo para tu negocio', 'duda:abogado'], ['Consulta', ''], ['Asesoría por hora', '']]);
     const f = await neg('NEG-FOOD', []); await una(f, [['Sancocho', ''], ['Fianza estatal', 'duda:abogado'], ['Préstamo para tu negocio', ''], ['Destape de fregadero', '']]);
     // Ningún nombre que el catálogo tiene en normal se retiene ni se marca, en ninguna categoría.
-    await c.query('savepoint s1'); await c.query(`update businesses set subcategory_ids = '{}' where id = any($1)`, [[fi, li, be, h]]); // con su especialidad, un nombre controlado ahí sí cuenta
+    await c.query('savepoint s1'); await c.query(`update businesses set subcategory_ids = '{}' where id = any($1)`, [[fi, li, be, h, await neg('NEG-SALUD', [])]]); // con su especialidad, un nombre controlado ahí sí cuenta
     const mal = (await c.query(`with neg as (select distinct on (category_id) id, category_id from businesses where status = 'active' order by category_id, id)
       select count(*)::int as n, count(r.grado)::int as mal, min(t.name->>'es') filter (where r.grado is not null) as ej from service_templates t join subcategories s on s.id = t.subcategory_id join neg n on n.category_id = s.category_id
         left join lateral escrito_a_mano(n.id, t.name->>'es', t.name->>'en') r on true where t.control = 'normal' and not 'licencia' = any(t.marks)`)).rows[0];

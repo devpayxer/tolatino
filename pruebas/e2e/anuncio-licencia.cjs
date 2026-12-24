@@ -48,7 +48,7 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/idioma.ts': { idioma: asy
   ok(await sale() === NO && await est() === 'revision', 'en revisión: tampoco', await est());
   const decide = (st, vence = null) => q(`update licenses set status = $2, expires_on = case when $2 = 'valid' then coalesce($3::date, expires_on) else expires_on end, checked_at = clock_timestamp(), verified_at = case when $2 = 'valid' then now() else verified_at end where id = $1::bigint`, [lic, st, vence]);
   const vence = (n) => decide('valid', dia(n)), fila = () => q1(`select status, gracia_hasta::text g from licenses where id = $1::bigint`, [lic]);
-  await vence(0); ok(await sale() === SI && await est() === 'ok' && await sello() === 1 && /12 carros/.test(await tarjeta()), 'verificada y en su último día: sale en todas, con su sello y su tarjeta', [await sale(), await est(), await tarjeta()]);
+  await vence(0); ok(await sale() === SI && await est() === 'ok' && await sello() === 1 && /^1 carro en el lote/.test(await tarjeta()), 'verificada y en su último día: sale en todas, con su sello y su tarjeta', [await sale(), await est(), await tarjeta()]);
   const compa = async () => JSON.stringify(await X.contextoNegocio(N, 'es', ['menu'], null)).includes('Zorzal'); ok(await compa(), 'y El Compa lo ofrece');
   await vence(-1); ok(await sale() === NO && await est() === 'vencida' && await sello() === 0 && !(await tarjeta()), 'al día siguiente: en pausa en todas, sin sello', [await sale(), await est(), await tarjeta()]);
   { const f = await AP.autosPublica(N), h = AP.hoyAutos({ ...f, pro: true }, true, ''); ok(f.pausa && !AP.vende(f) && !/prueba de manejo/i.test(JSON.stringify(h)), 'la ficha no ofrece la prueba de manejo', h); }
