@@ -27,5 +27,11 @@ export function porterosDelDuenoNuevo({ falla, sinComent, ultimaFn, readFileSync
   pide(PE, pe, /set owner_change_at = null from businesses b where f\.id = \$1::bigint and f\.business_id = \$2 and b\.id = f\.business_id and f\.status = 'active' and f\.owner_change_at is not null/, "«Darle lo mismo» abre a un portero de otro negocio, o a uno que ya se quitó");
   pide(PE, pe, /if \(f\.cambio\) return no\(/, "un portero cerrado se suma a otro evento sin que el dueño nuevo decida");
   pide(A, a, /if \(r\.ok\) await auditar\(c, a, "puerta\.devolver"/, "devolverle la puerta a un portero no queda en la auditoría");
+  // (4) quitar a un portero es un permiso, no una función de Pro: con candado también se ven y se quitan, y la acción no mira el plan
+  const EV = "apps/web/app/panel/EventosPanel.tsx", ep = "apps/web/app/panel/EventosPuerta.tsx", PG = "apps/web/app/panel/[id]/[[...r]]/page.tsx";
+  pide(EV, lee(EV), /if \(!d\.pro\) \{ out\.push\(candadoPro\(c, .*?\.\.\.porterosSinPro\(c, X\.porteros\)\); return/, "sin Pro, el dueño no puede quitar a los porteros que quedan");
+  pide(PG, lee(PG), /porteros: d\.pro \? \[\] : await \(await import\("@\/lib\/puerta-equipo"\)\)\.porterosDe\(d\.id\)/, "sin Pro, el panel no lee los porteros que quedan");
+  pide(ep, lee(ep), /export function porterosSinPro\(.*?pQuitar: \{ id: p\.id, m: "" \}.*?\.\.\.quitarForm\(c\)\]/, "sin Pro, la lista no deja quitar");
+  if (/plan|\bpro\b/i.test(a.slice(a.indexOf("function evtPorteroQuitar("), a.indexOf("function evtPorteroDevolver(")))) falla(G, A, 0, "quitar a un portero pide un plan");
   pide(D, d, /unaVez: `puerta_dueno:/, "al portero no se le dice, o se le dice más de una vez");
 }

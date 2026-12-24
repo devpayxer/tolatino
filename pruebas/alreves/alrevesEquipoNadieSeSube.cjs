@@ -38,6 +38,7 @@ const casos = [
   [M, 'insert into audit_entries', 'insert into otra_tabla', 'lo que abría cada quien'],
   [M, 'after update of owner_user_id on businesses', 'after update of name on businesses', 'el disparador del cambio de dueño'],
   ['apps/web/lib/negocio-cambios.ts', 'await candadoEquipo(c, x.id); // S-71', '// S-71', 'transferir y unir toman el candado'],
+  ['apps/web/lib/traspaso.ts', 'import "server-only";\n', 'import "server-only";\nexport const otro = (c: { query: (s: string) => unknown }) => c.query(`update businesses set owner_user_id = null`);\n', 'por otro camino'],
   ['apps/web/app/admin/acciones-colas.ts', '.candadoEquipo(c, q.business_id!);', '.ponerNada(c, q.business_id!);', 'aprobar un reclamo toma el candado'],
   [R, '? await profesionalEspera(c, a.negocio.id, partes) : null;', '? null : null;', 'reservado, al dar partes'],
   [A, 'await sinEspera(c, a, hoy.partes);\n    if (hoy.envios', 'if (hoy.envios', 'en equipoReenviar'],

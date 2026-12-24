@@ -87,6 +87,20 @@ const vis = async (l) => { const k = await l.count(); for (let i = 0; i < k; i++
     ok((await q1(`select (puerta_sesion_cola($1::bigint, $2)).id::text as id`, [s1.sesion, u.toda])).id === s1.sesion, 'y lo que escaneó sin señal sí sube');
     const s4 = await abre(pronto.f[0], 'toda', toda); r = await PT.evtPorteroQuitar(N, toda, 'No lo conozco');
     ok(s4.ok && r.ok && (await ses(s4.sesion)).ended_by === 'removed' && !(await puede(pronto.f[0], 'toda', toda)), 'el dueño nuevo lo quita y su puerta se cierra en el momento', [s4, r]);
+
+    // En Free, Eventos sale con candado, pero al portero que queda se le quita igual, desde la pantalla
+    await P.db.query(`update business_stats_cache set plan = 'free' where business_id = $1`, [N]);
+    for (const [k, vp] of [['telefono', { viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true }], ['escritorio', { viewport: { width: 1440, height: 900 } }]]) {
+      const cx = await br.newContext({ ...vp, deviceScaleFactor: CAP ? 2 : 1 }); await cx.addCookies([{ name: 'tl_s', value: await P.sesion(u.beto), url: B }]); const p = await cx.newPage();
+      await p.goto(`${B}/panel/${N}/eventos`); await p.getByText('PUEDES QUITARLOS SIEMPRE', { exact: false }).first().waitFor({ timeout: 20000 });
+      ok((await vis(p.getByText('lejos', { exact: true }))) && !(await vis(p.getByRole('button', { name: 'Crear', exact: true }))), `en Free ve a su portero y Eventos sigue con candado (${k})`);
+      if (CAP) { await p.waitForTimeout(500); await p.screenshot({ path: path.join(CAP, `porteros-free-${k}.png`), fullPage: true }); }
+      if (k === 'escritorio') continue;
+      await (await vis(p.getByRole('button', { name: 'Quitar', exact: true }))).click(); await (await vis(p.getByRole('textbox'))).fill('Ya no trabaja aquí');
+      await (await vis(p.getByRole('button', { name: 'Quitar portero' }))).click(); await p.getByText('Quitado: su puerta se cerró al momento.', { exact: false }).first().waitFor({ timeout: 20000 });
+      ok((await q1(`select status from door_staff where id = $1::bigint`, [soloLejos])).status === 'removed' && !(await puede(lejos.f[0], 'lejos', soloLejos)), 'y lo quita sin tener Pro');
+      await crudo((k2) => k2.query(`update door_staff set status = 'active', removed_at = null, removed_by = null, removed_reason = null where id = $1::bigint`, [soloLejos])); // de vuelta, para mirarlo en computadora
+    }
   } finally {
     await br?.close().catch(() => undefined);
     if (N) { await q1(`update businesses set status = 'closed' where id = $1 returning id`, [N]).catch(() => undefined); await crudo((k) => k.query(`update events set status = 'cancelled' where business_id = $1`, [N])).catch(() => undefined); }

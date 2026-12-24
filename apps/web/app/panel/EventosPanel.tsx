@@ -23,8 +23,9 @@ import type { CambiosPanel } from "@/lib/evt-cambios";
 import type { LiqPanel } from "@/lib/evt-liquidacion";
 import { diaSemana, diaSemanaTxt } from "@/lib/plazo-txt";
 import { cambiosBloques } from "./EventosCambios";
-import { puertaFicha } from "./EventosPuerta";
+import { porterosSinPro, puertaFicha } from "./EventosPuerta";
 import type { PuertaPanelX } from "@/lib/puerta-panel";
+import type { PorteroPanel } from "@/lib/puerta-equipo";
 import { chipsFechas, crearPorDia, duracionBloques, fechaVista, horarioBloques, modoDe, seriesBloques, valePara } from "./EventosSeries";
 import { evtAvisarLista, evtBoletosOrden, evtCodigoCambiar, evtCodigoCrear, evtCortesia, evtDevolver, evtEnviar, evtGuardar, evtModulo, evtPasadosMas, evtQuitarCortesia, evtReenviar, evtRepetir, evtTraducir } from "./acciones-eventos";
 import type { Ctx, Editor, Form, Sec } from "./Panel";
@@ -49,6 +50,8 @@ export type EvtData = {
   fver: string | null; chart: { dias: string[]; n: number[] } | null;
   /* 6g · La puerta: porteros, reglas, la sesión del modo puerta de esta persona y el Monitor de la fecha. */
   puerta: PuertaPanelX | null;
+  /* Sin Pro: los porteros que quedan, para poder quitarlos (con Pro se ven en cada evento). */
+  porteros: PorteroPanel[];
   /* C-003 · Patrocinar el evento abierto (evt:pat:{id}; solo con Cobros), si ya tiene un patrocinio vivo y si quien mira maneja los cobros. */
   pat?: PatEvtPanel | null; patVivo?: boolean; cobra?: boolean;
 };
@@ -69,7 +72,7 @@ export function evtBloques(c: Ctx): Sec {
   out.push({ type: "head", t: E2("Eventos", "Events"), s: E2("Lo que publicas aquí sale en el módulo Eventos y en la pestaña Eventos de tu página, después de que To’Latino lo revise.", "What you publish here shows in the Events module and on your page’s Events tab, after To’Latino reviews it."),
     act: d.pro && !X.org.bloqueado ? { l: E2("Crear", "Create"), icon: "plus", onClick: () => c.det("evt:new") } : undefined });
   if (!d.pro) {
-    out.push(candadoPro(c, E2("Publica eventos con boletos o gratis", "Publish ticketed or free events"), E2("Eventos es parte de Pro: publicar no cuesta, y la prueba de 30 días no pide tarjeta.", "Events is part of Pro: publishing is free, and the 30-day trial needs no card.")));
+    out.push(candadoPro(c, E2("Publica eventos con boletos o gratis", "Publish ticketed or free events"), E2("Eventos es parte de Pro: publicar no cuesta, y la prueba de 30 días no pide tarjeta.", "Events is part of Pro: publishing is free, and the 30-day trial needs no card.")), ...porterosSinPro(c, X.porteros));
     return { blocks: out, ed: null };
   }
   // 6b · El interruptor del módulo: apagado, ninguno de tus eventos sale (no cambian de estado); la pausa de To'Latino manda.

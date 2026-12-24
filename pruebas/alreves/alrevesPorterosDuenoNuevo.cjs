@@ -25,6 +25,10 @@ const casos = [
   [PE, 'where f.id = $1::bigint and f.business_id = $2 and b.id = f.business_id', 'where f.id = $1::bigint and b.id = f.business_id', 'abre a un portero de otro negocio'],
   [PE, 'if (f.cambio) return no(', 'if (!f) return no(', 'se suma a otro evento'],
   [A, 'if (r.ok) await auditar(c, a, "puerta.devolver"', 'if (!r) await auditar(c, a, "puerta.devolver"', 'no queda en la auditoría'],
+  ['apps/web/app/panel/EventosPanel.tsx', ', ...porterosSinPro(c, X.porteros));', ');', 'sin Pro, el dueño no puede quitar'],
+  ['apps/web/app/panel/[id]/[[...r]]/page.tsx', 'porteros: d.pro ? [] : await', 'porteros: d.pro || true ? [] : await', 'sin Pro, el panel no lee'],
+  ['apps/web/app/panel/EventosPuerta.tsx', '}] })) }, ...quitarForm(c)];', '}] })) }];', 'sin Pro, la lista no deja quitar'],
+  [A, 'const r = await quitarPortero(', 'if (!a.negocio.pro) return falta;\n    const r = await quitarPortero(', 'pide un plan'],
   [D, 'unaVez: `puerta_dueno:', 'ref2: `puerta_dueno:', 'más de una vez'],
 ];
 const correr = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: RZ, stdio: 'pipe' }); return ''; } catch (e) { return String(e.stdout) + String(e.stderr); } };
