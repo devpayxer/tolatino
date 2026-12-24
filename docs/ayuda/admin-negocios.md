@@ -192,6 +192,8 @@ dice su total final y, si el negocio lo marcó, cómo le pagaron en persona («s
 Si un cliente marcó que **el negocio no llegó** a una cita, sale arriba cuántas veces en 90 días, y en la línea de esa cita. En los negocios con
 citas, la tasa de cancelaciones cuenta también las citas aceptadas que canceló el negocio.
 
+- **Lo reservado en Operación:** sale con su tipo, su estado y su fecha, sin la persona, el número ni el monto. Se mira en Transacciones, abriéndolo con motivo.
+
 ## Cancelaciones del negocio (12 dic, BX)
 Cuando un negocio cancela un pedido que **ya había aceptado** (desde su panel, con un motivo de la lista), el cliente recibe todo su dinero de
 vuelta y la cancelación cuenta en la **tasa de cancelaciones** del negocio: de sus pedidos aceptados en 30 días, cuántos canceló él. La tasa la
@@ -458,6 +460,8 @@ Bookings, Tables, Tickets, Holds), 8 at a time; tapping one opens Transactions w
 (like Money).
 If a customer marked that **the business did not come** to a booking, the count for 90 days shows at the top and on that booking's line. For
 businesses with bookings, the cancellation rate also counts accepted bookings the business cancelled.
+
+- **Private items in Operations:** they show their type, status and date, without the person, the number or the amount. See them in Transactions, opening them with a reason.
 
 ### Business cancellations (Dec 12, BX)
 When a business cancels an order it **had already accepted** (from its dashboard, with a reason from the list), the client gets all their money
