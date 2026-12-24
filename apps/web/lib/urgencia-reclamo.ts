@@ -2,7 +2,7 @@ import "server-only";
 import { esSuNegocio } from "./su-persona";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
-import { avisar } from "./avisos";
+import { avisarNegocio } from "./avisos";
 import { cfgSql, valor } from "./config";
 import { db, tx } from "./db";
 import { notaLinea } from "./nota-linea";
@@ -102,8 +102,7 @@ export async function quitarPausa(s: Staff, negocio: string, motivo: string): Pr
     return { ok: true };
   });
   if (r.ok) {
-    const L = (await db().query<{ id: string }>(`select user_id::text as id from business_members where business_id = $1 and status = 'active' and kind = 'owner'`, [negocio])).rows;
-    for (const u of L) await avisar(u.id, "biz_em_libre", {}, { href: `/panel/${negocio}/hoy` });
+    await avisarNegocio(negocio, "biz_em_libre", {}, { href: `/panel/${negocio}/hoy` });
   }
   return r;
 }

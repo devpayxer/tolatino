@@ -214,7 +214,7 @@ export async function enviarCliente(userId: string, negocio: string, texto: unkn
   if (!r.ok) return r;
   if ("avisar" in r && r.avisar) {
     await qAcceso({ usuario: userId }, `update chat_threads set biz_notified_at = now() where id = $1`, [r.id]);
-    await avisarEquipo(b.id, { cliente: yo?.nombre ?? { es: "Un cliente", en: "A customer" }, texto: corto(L.t || FOTO_TXT).slice(0, 80) }, r.id!).catch(() => undefined);
+    await (await import("./avisos")).avisarHilo(b.id, "biz_msg", { cliente: yo?.nombre ?? { es: "Un cliente", en: "A customer" }, texto: corto(L.t || FOTO_TXT).slice(0, 80) }, r.id!).catch(() => undefined);
   }
   return { ok: true, id: r.id, compa: compa === "ahora" || crisis, tapado: L.tapado, revision: "revision" in r && !!r.revision };   // 9n-7 · «espera» no corre el turno ya: lo hace el barrido al vencer
 }
@@ -228,13 +228,6 @@ export async function ponerRespuestaFija(c: PoolClient, threadId: string, nombre
   const txt = `${textoFijo(nombre, lang)}${textoHorarioFe(H, lang)}`;
   await c.query(`insert into chat_messages (thread_id, sender, body) values ($1, 'auto', $2)`, [threadId, txt]);
   await c.query(`update chat_threads set last_at = now(), last_from = 'auto', last_text = $2 where id = $1`, [threadId, corto(txt)]);
-}
-/* Avisa al dueño y a quien del equipo lleva Mensajes. */
-async function avisarEquipo(negocio: string, v: Record<string, string | { es: string; en: string }>, threadId: string) {
-  const { avisar } = await import("./avisos");
-  const L = (await db().query<{ id: string }>(
-    `select distinct user_id::text as id from equipo_hoy where business_id = $1 and partes && array['all', 'msg']::text[]`, [negocio])).rows;
-  for (const u of L) await avisar(u.id, "biz_msg", v, { deNegocio: negocio, href: `/panel/${negocio}/mensajes?det=msg:${threadId}`, ref: ["chat", threadId] });
 }
 
 /* ── Negocio ──
@@ -443,7 +436,7 @@ export async function avisarFotoAprobada(media: string, staffId: string): Promis
        from chat_messages m join chat_threads t on t.id = m.thread_id join businesses b on b.id = t.business_id join users u on u.id = t.user_id
       where m.media_id = $1::uuid`, [media])).rows[0];
   if (!x || x.bloqueado) return;
-  if (x.de === "user") await avisarEquipo(x.biz, { cliente: x.cliente ?? { es: "Un cliente", en: "A customer" }, texto: FOTO_TXT }, x.tid);
+  if (x.de === "user") await (await import("./avisos")).avisarHilo(x.biz, "biz_msg", { cliente: x.cliente ?? { es: "Un cliente", en: "A customer" }, texto: FOTO_TXT }, x.tid);
   else if (x.de === "business") {
     const { avisar } = await import("./avisos");
     await avisar(x.user, "msg_user", { negocio: x.negocio, texto: FOTO_TXT }, { deNegocio: x.biz, href: `/cuenta/mensajes/${x.biz}`, ref: ["chat", x.tid] });

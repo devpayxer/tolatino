@@ -8,6 +8,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { noVuelve } from "./derechos-retencion";
+import { visitasDelAnuncio } from "./visitas-inm";
 import { avisoMano, MARCA_MANO, textoMano, type ControlMano, type TextoMano } from "./escrito-comun";
 
 type Bi = { es: string; en: string };
@@ -39,11 +40,14 @@ export async function revisarEscritos(c: PoolClient, negocio: string, ids: reado
     if (f.status === "hidden" && !suyo) continue; // la ocultó el equipo, con su motivo
     if (f.abierta && !(grado && igual)) await cerrarRevision(c, f.id, "cambiada", "El dueño lo cambió, o ya tiene lo que pedía");
     if (grado === "claro") {
-      if (!suyo) await (await import("./visitas-inm")).retirarAnuncio(c, negocio, f.id, "equipo"); // S-40 · un servicio también puede tener visitas pedidas
       if (!suyo || !igual) await c.query(`update items set status = 'hidden', hidden_reason = $3, hidden_by = null, hidden_cause = null, updated_at = now() where id = $1::bigint and business_id = $2`, [f.id, negocio, MARCA_MANO + texto]);
+      if (!suyo) await visitasDelAnuncio(c, negocio, f.id, true, true); // S-40 · mientras se decide, sus visitas esperan
       out.ocultos.push({ id: f.id, nombre: f.nombre, control: texto });
-    } else if (suyo && !(await noVuelve(c, "item", f.id, (a) => a))) await c.query( // con un aviso de derechos de autor encima, queda oculto por él
+    } else if (suyo && !(await noVuelve(c, "item", f.id, (a) => a))) {
+      await c.query( // con un aviso de derechos de autor encima, queda oculto por él
       `update items set status = 'live', hidden_reason = null, hidden_by = null, hidden_cause = null, updated_at = now() where id = $1::bigint and business_id = $2`, [f.id, negocio]);
+      await visitasDelAnuncio(c, negocio, f.id, false, false);
+    }
     if (grado && !igual) {
       await c.query(`insert into item_text_reviews (item_id, business_id, city_id, frase, template_id, control, grado) values ($1::bigint, $2, $3, $4, $5::bigint, $6, $7)`, [f.id, negocio, f.city, f.frase, f.tpl, f.control, grado]);
       await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) values ('mano', 'listing', $1, $2, $3, $4) on conflict do nothing`, [f.id, negocio, f.city, grado === "claro" ? "alta" : "normal"]);
@@ -77,8 +81,8 @@ export async function decidirEscrito(c: PoolClient, x: { negocio: string; item: 
   await cerrarRevision(c, x.item, x.ok ? "ok" : "no");
   const aviso = x.ok && suyo ? await noVuelve(c, "item", x.item, (a) => a) : null; // lo retiene un aviso de derechos de autor: queda oculto solo por él
   if (x.ok && suyo && !aviso) await c.query(`update items set status = 'live', hidden_reason = null, hidden_by = null, hidden_cause = null, updated_at = now() where id = $1::bigint and business_id = $2`, [x.item, x.negocio]);
-  if (!x.ok && i.status === "live") await (await import("./visitas-inm")).retirarAnuncio(c, x.negocio, x.item, "equipo"); // S-40
   if (!x.ok && (suyo || i.status === "live")) await c.query(`update items set status = 'hidden', hidden_reason = $3, hidden_by = $4, hidden_cause = 'otra', updated_at = now() where id = $1::bigint and business_id = $2`, [x.item, x.negocio, x.motivo, x.staff]);
+  if (x.ok ? suyo : suyo || i.status === "live") await visitasDelAnuncio(c, x.negocio, x.item, !x.ok, false); // S-40 · aprobado, siguen; que no, se cancelan con aviso
   return { nombre: i.nombre, estabaOculto: suyo };
 }
 

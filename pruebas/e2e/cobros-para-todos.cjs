@@ -80,7 +80,7 @@ const CASOS = {
     // La cuenta se activa con esa pantalla abierta: no se cobra a escondidas, se le dice y aparece dónde poner la tarjeta.
     await conectar(C, p, id); const antes = sql(`select count(*) from operations where business_id = '${id}'`);
     await cli.locator('[data-screen-label="Booking · barra"]').getByRole('button', { name: /Enviar solicitud|Confirmar/ }).click();
-    await cli.getByText(/ahora pide un pago con tarjeta/).first().waitFor({ timeout: 15000 }); await cli.locator('[data-screen-label="Booking · método de pago"]').first().waitFor({ timeout: 15000 });
+    await cli.getByText(/ahora pide un pago con tarjeta|el depósito ahora es \$10\b/).first().waitFor({ timeout: 15000 }); await cli.locator('[data-screen-label="Booking · método de pago"]').first().waitFor({ timeout: 15000 });
     C.ok(sql(`select count(*) from operations where business_id = '${id}'`) === antes, 'activada a mitad de la reserva: lo dice, pide la tarjeta y no crea nada'); await C.foto(cli, '6-ahora-pide');
     C.ok(sql(`select 'deposit' = any(filter_values) from businesses where id = '${id}'`) === 't', 'el filtro «pide depósito» ya lo saca, solo');
     // Otra escritura del dueño, ya con la cuenta: el filtro se queda (lo recalcula la base con la sesión de la app, que no lee cuentas ajenas).
@@ -112,7 +112,7 @@ const CASOS = {
     const t = await llenar(); C.ok(!/\$50\b/.test(t) && !(await cli.locator('[data-screen-label="Inscripción · método de pago"]').count()), 'sin cuenta, inscribirse no enseña los $50 ni pide tarjeta'); await C.foto(cli, '4-sin-cuenta');
     await conectar(C, p, id);
     const t2 = await llenar(); C.ok(/\$50\b/.test(t2), 'con la cuenta, la inscripción de $50 rige sola'); await tarjeta(cli, 'Inscripción · método de pago'); await C.foto(cli, '7-inscripcion');
-    await clic(cli.getByRole('button', { name: 'Enviar solicitud' })); await cli.waitForURL(/\/insc\/I-\d+/, { timeout: 15000 });
+    await clic(cli.getByRole('button', { name: 'Enviar solicitud' })); await cli.waitForURL(/\/insc\/I-\d+/, { timeout: 15000 }).catch(async (e) => { throw new Error('no se envió; la página dice: ' + (await cli.locator('body').innerText()).slice(-900)); });
     await enElLibro(C, p, id, cli.url().match(/I-\d+/)[0], 5000, 400, 'Inscripción');
     C.ok(!C.err.length, 'sin errores en la pantalla' + (C.err.length ? ': ' + C.err[0] : ''));
   },

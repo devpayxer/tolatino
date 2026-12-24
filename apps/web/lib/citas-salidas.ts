@@ -1,6 +1,7 @@
 import "server-only";
 import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { cerrarCita, cobrarAntesDeCerrar, depositoPendiente } from "./cita-cierre";
+import { POR_ASIGNAR } from "./cita-por-asignar";
 import type { Q } from "./citas";
 import { noCambia } from "./cambio-cita";
 import { CANCELADA, llaveCita, MOTIVO, vuelveTodo, type Razon } from "./cita-razones";
@@ -164,8 +165,11 @@ async function conQuienSePropuso(c: Q, x: Mover): Promise<boolean> {
 
 /* false: la cita ya cambió, ya empezó o ya era de esa persona. La hora, la franja y los recordatorios siguen igual. El cliente no la eligió: puede cancelar gratis hasta que empiece (details.pasada,
    alCancelar), salvo que venga con una hora que él mismo aceptó o que se le propone (`conHora`). */
-export async function cambiarPersona(c: Q, x: { id: string; a: string; por: Mover["por"]; conHora?: boolean }): Promise<boolean> {
-  const r = await c.query(`update operations set member_id = $2::uuid, details = case when $3::boolean then details - 'pasada' else details || '{"pasada": true}' end, updated_at = now()
+export async function cambiarPersona(c: Q, x: { id: string; a: string; relevo?: true; por: Mover["por"]; conHora?: boolean }): Promise<boolean> {
+  // E-4 · `relevo`: quien la llevaba se va (citas-relevo); vale para toda cita viva, también empezada. La que esperaba respuesta a otra hora vuelve a pendiente, a su hora.
+  const r = x.relevo ? await c.query(`update operations set member_id = $2::uuid, details = details || '{"pasada": true}', status = case when status = 'change_proposed' then 'pending' else status end, respond_by = case when status = 'change_proposed' then greatest(respond_by, (select vence from plazo_cita(business_id, scheduled_at, sent_at))) else respond_by end, updated_at = now()
+      where id = $1::bigint and kind = 'appointment' and status in ('pending', 'change_proposed', 'confirmed') and coalesce(status_detail, '') not in ('done', 'noshow') and member_id is distinct from $2::uuid`, [x.id, x.a])
+    : await c.query(`update operations set member_id = $2::uuid, details = case when $3::boolean then details - 'pasada' else details || '{"pasada": true}' end, updated_at = now()
       where id = $1::bigint and kind = 'appointment' and status in ('pending', 'change_proposed', 'confirmed') and coalesce(status_detail, '') = '' and member_id is distinct from $2::uuid`, [x.id, x.a, x.conHora === true]);
   if (!r.rowCount) return false;
   await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, $3, $4, $5::jsonb)`, [x.id, x.por.evento, x.por.actor, x.por.id, x.por.nota ? JSON.stringify(x.por.nota) : null]);
@@ -294,8 +298,9 @@ export const PREGUNTA_MIN = 30;
 /* Lo que se le dice a una cita al preguntar, y se cumple: hasta cuándo (nunca antes del mediodía siguiente, para que el segundo aviso salga de día) y si el depósito vuelve. */
 const SM_HASTA = `greatest(${FIN_SQL} + make_interval(hours => ${cfgSql("cita_sinmarcar_h")}), ((now() at time zone c.timezone)::date + 1 + time '12:00') at time zone c.timezone)`;
 export const SM_NUEVO = `jsonb_build_object('hasta', ${SM_HASTA}, 'v', ${cfgSql("visita_sinmarcar_vuelve")})`;
-/* Ni se pregunta ni se cierra sola: el negocio propuso otra hora y el cliente todavía puede contestar; o es la visita pagada de un plan de un negocio que se fue (lib/planes.ts › barrerVisitasSinDar). */
-export const SIN_OTRO_DUENO = `not (coalesce(o.details->>'plan', '') <> '' and negocio_se_fue(o.business_id)) and not ${ESPERA_RESPUESTA}`;
+/* Ni se pregunta ni se cierra sola: el negocio propuso otra hora y el cliente todavía puede contestar; o es la visita pagada de un plan de un negocio que se fue (lib/planes.ts › barrerVisitasSinDar); o está por asignar: sin nadie que la atendiera
+   no «quedó sin marcar» (E-4: citas-relevo la cancela y la devuelve). */
+export const SIN_OTRO_DUENO = `not (coalesce(o.details->>'plan', '') <> '' and negocio_se_fue(o.business_id)) and not ${ESPERA_RESPUESTA} and not ${POR_ASIGNAR}`;
 /* La pregunta, para Tu cita y para el panel (con o = operations y c = cities, dentro del select de la cita). Va con «${REVISA_EQUIPO} as sm_dec», que lee cobros: en una consulta que declara quién pide. */
 export const PREGUNTA_SQL = `(o.status = 'confirmed' and coalesce(o.status_detail, '') in ('', 'road') and ${SIN_OTRO_DUENO} and ${FIN_SQL} <= now() - interval '${PREGUNTA_MIN} minutes' and not ${RECLAMO_ABIERTO} and not ${RECLAMO_CONTESTADO}) as sm_ab,
        ${LIMITE_SQL(`coalesce((o.details #>> '{sm,hasta}')::timestamptz, ${SM_HASTA})`, "c.timezone")} as sm_hasta, coalesce((o.details #>> '{sm,v}')::int, ${cfgSql("visita_sinmarcar_vuelve")}) as sm_v, o.details #>> '{sm,si}' is not null as sm_si, o.details #>> '{sm,no}' is not null as sm_no,

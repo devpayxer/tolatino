@@ -103,11 +103,17 @@ async function avisarDeCita(d: { biz: string; op: string }, [siempre, neutro]: T
   return (await A.avisar(x.uid, tpl, vars, { ...(href ? { href } : {}), ref, unaVez })) !== false;
 }
 const CITA_ABRE: TplCita = ["biz_cita_disputa", "biz_sal_disputa"], CITA_FIN: TplCita = ["biz_cita_disputa_fin", "biz_sal_disputa_fin"];
+/* S-72 (1247) · Boletos que vendió un dueño anterior: la disputa es de su dinero y se le dice a esa persona, no a quien lleva el negocio hoy. null: es del dueño de hoy (o no son boletos). */
+async function deAntes(op: string): Promise<{ uid: string | null; n: string } | null> {
+  return (await qAcceso<{ uid: string | null; n: string }>({ sistema: "disputas" }, `select v.uid::text, b.name as n from operations o join businesses b on b.id = o.business_id cross join lateral evt_venta_dueno(o.id) v where o.id = $1::bigint and not v.hoy`, [op])).rows[0] ?? null;
+}
 export async function avisarDisputa(r: { id: string; biz: string | null; op: string | null }, monto: number): Promise<boolean | undefined> {
   if (!r.biz || !r.op) return undefined;
   const cita = await avisarDeCita({ biz: r.biz, op: r.op }, CITA_ABRE, { monto: money(monto) }, `disputa-${r.id}`).catch(() => false);
   if (cita !== null) return cita;
   const num = (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [r.op])).rows[0]?.n ?? "";
+  const antes = await deAntes(r.op);
+  if (antes) return antes.uid ? (await import("./avisos")).avisar(antes.uid, "biz_dispute_antes", { num, monto: money(monto), negocio: antes.n }, { href: "/soporte", unaVez: `disputa-${r.id}` }).catch(() => false) : undefined;
   return (await import("./avisos")).avisarNegocio(r.biz, "biz_dispute", { num, monto: money(monto) }, { href: `/panel/${r.biz}/cobros`, unaVez: `disputa-${r.id}` }).catch(() => false);
 }
 
@@ -182,6 +188,8 @@ export async function avisarCierreDisputa(d: { id: string; biz: string | null; o
   const cita = await avisarDeCita({ biz: d.biz, op: d.op }, CITA_FIN, { resultado }, `disputa-fin-${d.id}`).catch(() => false);
   if (cita !== null) return cita;
   const num = (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [d.op])).rows[0]?.n ?? "";
+  const antes = await deAntes(d.op);
+  if (antes) return antes.uid ? (await import("./avisos")).avisar(antes.uid, "biz_dispute_end_antes", { num, resultado, negocio: antes.n }, { href: "/soporte", unaVez: `disputa-fin-${d.id}` }).catch(() => false) : undefined;
   return (await import("./avisos")).avisarNegocio(d.biz, "biz_dispute_end", { num, resultado }, { href: `/panel/${d.biz}/cobros`, unaVez: `disputa-fin-${d.id}` }).catch(() => false);
 }
 

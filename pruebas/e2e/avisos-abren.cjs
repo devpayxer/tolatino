@@ -36,7 +36,7 @@ const plano = (s, i) => { let o = ''; const q = s[i]; for (i++; i < s.length && 
 
     console.log('1 · El panel');
     // Los puestos son de un mercado de agricultores: esas dos pantallas se abren en el suyo (en otro negocio no existen).
-    for (const [r, donde] of [...panel].sort()) { const de = /(^|\/)puestos$/.test(r) ? MERC : BIZ, x = await abre(`/panel/${de}${r}`), bien = !x.no && x.st === 200 && x.url === `/panel/${de}${r}`; ok(bien, `/panel/{negocio}${r}${bien ? '' : ` → ${x.st} ${x.url} (${donde.join(', ')})`}`); }
+    for (const [r, donde] of [...panel].sort()) { const de = /(^|\/)puestos$/.test(r) ? MERC : BIZ, x = await abre(`/panel/${de}${r}`), va = r === '/citas' ? '/hoy' : r, bien = !x.no && x.st === 200 && x.url === `/panel/${de}${va}`; /* «Mis citas» es de quien solo lleva las suyas (mis-citas.cjs la abre con esa persona); a la dueña la lleva a Hoy, con todas */ ok(bien, `/panel/{negocio}${r}${bien ? '' : ` → ${x.st} ${x.url} (${donde.join(', ')})`}`); }
 
     console.log('2 · Lo demás');
     const rutas = archivos(path.join(APP, 'app'), /^(page|route)\.tsx?$/).map((f) => '/' + path.relative(path.join(APP, 'app'), path.dirname(f)).split(path.sep).filter((x) => !/^\(.*\)$/.test(x)).join('/'));

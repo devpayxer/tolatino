@@ -33,6 +33,7 @@ const APARTE = new Set([
   "apps/web/app/panel/acciones-equipo.ts › equipoCancelar", // una invitación que nadie aceptó: no tiene citas
   "apps/web/app/panel/acciones-equipo.ts › equipoResponder", // quien pidió unirse y no entró: no tiene citas
   "apps/web/lib/equipo-invitacion.ts › aceptarEquipo",      // quien entra al equipo: no tiene citas todavía
+  "apps/web/app/panel/acciones-equipo.ts › retirar",        // solo la escritura: cada uno que la llama va por la puerta (abajo)
   "apps/web/lib/equipo-salida.ts › *",                      // la segunda mitad de quitar a alguien: solo sin ninguna cita por delante (abajo)
   "apps/web/lib/negocio-cambios.ts › ponerDueno",           // cambia el dueño: nadie se frena, sus citas salen en Hoy porque se calculan siempre (regla 5)
   "apps/web/lib/negocio-cambios.ts › aplicarFusion",        // el duplicado con algo vivo no se fusiona
@@ -91,6 +92,9 @@ export function horarioMiraDentro({ existsSync, falla, sinComent, archivos }) {
   const cu = re.slice(re.indexOf("async function cumplir("), re.indexOf("async function hacerla("));
   enOrden(cu, R, "cumplir una decisión", "set tries = tries + 1, next_at = now() +", "done_at is null and what is not null and next_at <= now()", "z.clave === f.clave", "salidasDe(x, f.pagar).includes(f.que)", "await hacerla(");
   if (!si(plano(sinComent(A)), 'accesoPanel(id, "ord")') || /export async function \w+\([^)]*\)[^{]*\{(?! const a = await entrar\(id\); if \(!a\) return)/.test(plano(sinComent(A)).replace(/Promise<[^{]*?(?:\{[^}]*\}[^{]*?)*> \{/g, "{"))) falla(G, A, 0, "una acción de decidir no entra con «Hoy y pedidos»");
+  const EQ = "apps/web/app/panel/acciones-equipo.ts", eqs = existsSync(EQ) ? sinComent(EQ) : "", llaman = [...eqs.matchAll(/(async function )?\bretirar\(/g)].filter((m) => !m[1]);
+  if (llaman.length < 2) falla(G, EQ, 0, "no encuentro quién saca a alguien del equipo (retirar)");
+  for (const m of llaman) { const antes = eqs.slice(0, m.index), fn = antes.slice(antes.lastIndexOf("async function ")); if (!PUERTAS.some((p) => fn.includes(p))) falla(G, EQ, antes.split("\n").length, "sacar a alguien del equipo sin mirar lo que deja dentro: mirando(a, …) o mirandoEn(c, …)"); }
   const ES = "apps/web/lib/equipo-salida.ts", sal = existsSync(ES) ? plano(sinComent(ES)) : "";
   if (!/leaving is not null and m\.status = 'active' and not \$\{LE_QUEDA\}`, \[m\.id\]/.test(sal)) falla(G, ES, 0, "la baja del equipo se da con citas por delante");
 }

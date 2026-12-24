@@ -1,4 +1,5 @@
 import "server-only";
+import { SIN_QUIEN, sinNadie } from "./cita-por-asignar";
 import { cuentaDeOperacion } from "./cuenta-cobro-dueno";
 import type { PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
@@ -300,6 +301,7 @@ export async function mandarEstimado(negocio: string, numero: string, actorId: s
     const o = await abrirEstimado(c, negocio, numero, null);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     if ("msg" in o) return o;
+    if (await sinNadie(c, o.id)) return SIN_QUIEN;
     if (o.status !== "confirmed" || !["in", "est"].includes(o.detail ?? "")) return YA;
     const freno = await frenoPorReclamo(c, o.id, "estimado"); if (freno) return { ok: false, msg: freno }; // S-85
     if (!conEstimado(o.det?.rubro, o.det?.k ?? o.k)) return no("Este servicio tiene precio cerrado: lo que encuentres va como «Algo más».", "This service has a set price: anything you find goes as “Something else”.");
@@ -387,6 +389,7 @@ export async function pedirExtra(negocio: string, numero: string, actorId: strin
     if ("msg" in o) return o;
     const pn = await puedeCobrarNuevo({ negocio }, c); // Decisión DE · preguntar por algo más es empezar algo nuevo
     if (!pn.ok) return { ok: false, msg: textoParte(pn.parte, "negocio") };
+    if (await sinNadie(c, o.id)) return SIN_QUIEN;
     if (o.status !== "confirmed" || o.detail !== "work") return no("«Algo más» se pide mientras trabajas.", "“Something else” is asked while working.");
     const freno = await frenoPorReclamo(c, o.id, "extra"); if (freno) return { ok: false, msg: freno }; // S-85
     if ((await c.query(`select 1 from estimate_lines where operation_id = $1::bigint and is_extra and decision is null`, [o.id])).rowCount) return no("Ya hay una pregunta esperando al cliente.", "A question is already waiting for the client.");
@@ -461,6 +464,7 @@ export async function ajustarFinal(negocio: string, numero: string, actorId: str
     const o = await abrirEstimado(c, negocio, numero, null);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     if ("msg" in o) return o;
+    if (await sinNadie(c, o.id)) return SIN_QUIEN;
     if (o.status !== "confirmed" || !["work", "ready"].includes(o.detail ?? "")) return YA;
     const L = (await c.query<{ id: string; tot: number; fin: number | null }>(
       `select id::text, line_total_cents as tot, final_cents as fin from estimate_lines where operation_id = $1::bigint and decision = 'ok' and id = any($2::bigint[]) order by estimate_lines.id for update`, [o.id, [...pide.keys()]])).rows;

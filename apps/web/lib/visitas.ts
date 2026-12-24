@@ -109,7 +109,7 @@ async function preparar(c: Q, negocio: string, q: PedidoVisita, conPre: boolean)
   if (s.a?.pm && !conPre) return PM;
   const rubro = s.cat === "NEG-AUTO" ? "auto" as const : "hogar" as const;
   const G = (await gente(c, x)).filter((p) => p.recibe);
-  return { x, s, rubro, G, occ: await ocupadas(c, x) };
+  return { x, s, rubro, G, occ: await ocupadas(c, x, null, true) };
 }
 /* Hogar: franjas de 2 h que empiezan en hora par (8–10, 10–12…), como el diseño (nextWin). */
 export const franjas = (L: Hueco[]) => L.filter((h) => h.m % 120 === 0);

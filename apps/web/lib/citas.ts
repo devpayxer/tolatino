@@ -2,6 +2,7 @@ import "server-only";
 import { alguienRecibe } from "./recibe-citas";
 import { cerrarLlave, llaveCambiada, llaveHecha } from "./llave-servidor"; // Seguridad · S-65
 import { cadaSilla } from "./modelo-precios";
+import { POR_ASIGNAR } from "./cita-por-asignar";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { FOTO_ITEM, FOTO_PERSONA, LOGO_NEG } from "./foto-se-ve";
 import { diasEspeciales } from "./dias-especiales";
@@ -234,12 +235,13 @@ export function calcular(s: ServicioPub, extras: ServicioPub[], e: Eleccion, per
 }
 
 /* ── Disponibilidad ── */
-type Ocupa = { m: string; ymd: string; s: number; e: number };
-export async function ocupadas(c: Q, x: Ctx, sinOp?: string | null): Promise<Ocupa[]> {
+type Ocupa = { m: string; ymd: string; s: number; e: number; pueden?: string[] }; // m "" = por asignar; `pueden`: quién hace ese servicio
+/* `guarda` (E-4): cuando se busca hora con «Cualquiera», también las que están por asignar: cada una guarda un lugar en su hora (huecos), para no vender dos veces a quien la tomará. */
+export async function ocupadas(c: Q, x: Ctx, sinOp?: string | null, guarda = false): Promise<Ocupa[]> {
   // Lo que ocupa la agenda: pendientes y confirmadas en su hora; con «otra hora» del negocio, la hora propuesta (la pedida
   // quedó libre); con un cambio pedido por el cliente, su hora actual y la que pide.
-  const r = await c.query<{ m: string; ymd: string; hm: string; d: number; b: number }>(
-    `select coalesce(t.mem, o.member_id::text) as m, (t.at at time zone $2)::date::text as ymd, to_char(t.at at time zone $2, 'HH24:MI') as hm, coalesce(o.duration_min, 30) as d, o.buffer_min as b
+  const r = await c.query<{ m: string; ymd: string; hm: string; d: number; b: number; pueden: string[] | null }>(
+    `select coalesce(t.mem, o.member_id::text, '') as m, case when o.member_id is null and t.mem is null then (select array_agg(s.member_id::text) from staff_services s where s.item_id = case when o.details->>'svcId' ~ '^[0-9]{1,18}$' then (o.details->>'svcId')::bigint end) end as pueden, (t.at at time zone $2)::date::text as ymd, to_char(t.at at time zone $2, 'HH24:MI') as hm, coalesce(o.duration_min, 30) as d, o.buffer_min as b
        from operations o
        cross join lateral (
          select o.scheduled_at as at, null::text as mem where o.status in ('pending', 'confirmed')
@@ -247,11 +249,11 @@ export async function ocupadas(c: Q, x: Ctx, sinOp?: string | null): Promise<Ocu
          select ((p.proposed->>'ymd')::date + make_interval(mins => (p.proposed->>'m')::int)) at time zone $2, p.proposed->>'member' from change_proposals p
           where p.operation_id = o.id and p.status = 'open' and p.proposed ? 'm' and (p.respond_by is null or p.respond_by > now()) -- vencida, la hora queda libre ya, sin esperar al barrido
        ) t
-      where o.business_id = $1 and o.kind = 'appointment' and o.member_id is not null and o.status in ('pending', 'change_proposed', 'confirmed')
+      where o.business_id = $1 and o.kind = 'appointment' and (o.member_id is not null or ($5::boolean and ${POR_ASIGNAR})) and o.status in ('pending', 'change_proposed', 'confirmed')
         and coalesce(o.status_detail, '') not in ('done', 'noshow')
         and t.at >= ($3::date at time zone $2) and t.at < (($3::date + ${DIAS + 1}) at time zone $2) and ($4::bigint is null or o.id <> $4::bigint)`,
-    [x.id, x.tz, x.hoy, sinOp ?? null]);
-  return r.rows.map((o) => { const s = hm2m(o.hm); return { m: o.m, ymd: o.ymd, s, e: s + o.d + o.b }; });
+    [x.id, x.tz, x.hoy, sinOp ?? null, guarda]);
+  return r.rows.map((o) => { const s = hm2m(o.hm); return { m: o.m, ymd: o.ymd, s, e: s + o.d + o.b, ...(o.pueden ? { pueden: o.pueden } : {}) }; });
 }
 /* Si esa persona trabaja a esa hora: el tramo entero cabe en su horario de ese día (el suyo o el del negocio, con días cerrados y temporadas). */
 /* 24 dic (CIT-3, regla 10) · ¿Esa hora ya no cabe en el horario de quien atiende? Para volver a mirarlo al ACEPTAR una hora que se pidió o se propuso antes: el negocio pudo cerrar ese día entre
@@ -301,6 +303,12 @@ export function huecos(x: Ctx, cand: Persona[], i: number, dur: number, buf: num
       }
     }
   }
+  // Las que están por asignar: si a esa hora los libres no alcanzan para ellas y para esta, la hora no se ofrece.
+  const sin = occ.filter((o) => !o.m && o.ymd === ymd && (!o.pueden || cand.some((p) => o.pueden!.includes(p.id))));
+  if (sin.length) for (const h of porM.values()) {
+    const guardan = h.free ? sin.filter((o) => h.m < o.e && o.s < h.m + dur + buf).length : 0;
+    if (guardan && cand.filter((p) => trabaja(x, p, i, h.m, dur) && !occ.some((o) => o.m === p.id && o.ymd === ymd && h.m < o.e && o.s < h.m + dur + buf)).length <= guardan) { h.free = false; h.who = undefined; }
+  }
   return [...porM.values()].sort((a, b) => a.m - b.m);
 }
 
@@ -347,7 +355,7 @@ export async function preparar(c: Q, negocio: string, q: Pedido, sinOp?: string 
   const calc: ReturnType<typeof calcular> = v ? { cents: v.total, dur: v.dur, base: v.total, ol: [], al: [] } : calcular(s, extras, q, elegido?.id ?? null, !!sinOp);
   // El tiempo entre citas: el del servicio (no se le muestra al cliente).
   const buf = v ? v.buf : (await c.query<{ b: number }>(`select buffer_min as b from items where id = $1::bigint`, [s.id])).rows[0]?.b ?? 0;
-  const occ = await ocupadas(c, x, sinOp);
+  const occ = await ocupadas(c, x, sinOp, !elegido);
   /* Las horas de un día. Al cambiar una cita con «Cualquiera», a la hora en que quien la tiene está libre, sigue siendo suya. */
   const horas = (i: number): Hueco[] => {
     const L = calc ? huecos(x, cand, i, calc.dur, buf, occ) : [], yo = v && !elegido ? cand.find((p) => p.id === v.mid) : null;

@@ -34,8 +34,8 @@ export async function datosDinero(s: Staff, negocio: string) {
               to_char((date_trunc('week', p.captured_at at time zone c.tz) + interval '8 days') at time zone c.tz at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as martes,
               sum(p.amount_cents - p.refunded_cents - p.fee_cents::bigint * (p.amount_cents - p.refunded_cents) / p.amount_cents)::int as neto, count(*)::int as n
          from payments p, c where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.captured_at > now() - interval '50 days'
-          -- 24 dic (1144) · Solo lo que le llega al dueño de hoy: ni lo cobrado con la cuenta de uno anterior ni los boletos de sus fechas.
-          and not cuenta_de_dueno_anterior($1, p.cuenta_cobro) and evt_liq_de_hoy((select (o.details ->> 'event_date_id')::bigint from operations o where o.id = p.operation_id and p.transfer_group is not null))
+          -- 24 dic (1144) · Solo lo que le llega al dueño de hoy: ni lo cobrado con la cuenta de uno anterior ni los boletos que vendió (1247).
+          and not cuenta_de_dueno_anterior($1, p.cuenta_cobro) and evt_tramo_de_hoy($1, (select evt_tramo($1, o.sent_at) from operations o where o.id = p.operation_id and p.transfer_group is not null))
         group by 1, 2 order by 1 desc limit 7`, [negocio]),
     db().query<{ estado: string; ciclo: string; precio: number | null; fin: string | null; intentos: number; desde: string; usada: boolean }>(
       `select status as estado, cycle as ciclo, price_cents as precio, failed_attempts as intentos, trial_started_at is not null as usada,

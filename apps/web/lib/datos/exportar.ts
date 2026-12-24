@@ -128,7 +128,7 @@ async function ordenDe(tabla: string, c?: PoolClient): Promise<string> {
    son suyas: el reporte que abre To'Latino solo (content_reports.by_system: el «coi» de una fusión de cuentas va a nombre de quien la aplicó, porque
    reporter_user_id no puede quedar vacía). No salen en su archivo. Cada una solo estrecha la consulta (« and …» sobre columnas de la misma fila: el
    índice por la columna de la persona sigue sirviendo). Guardián reporteDelSistema. */
-export const NO_ES_SUYA: Record<string, string> = { content_reports: " and not by_system" };
+export const NO_ES_SUYA: Record<string, string> = { content_reports: " and not by_system", notifications: " and aviso_vive(member_id, tpl)" }; // E-3 · lo que le llegó por trabajar en un negocio, solo mientras lo puede ver
 
 /* El archivo de una persona, por el mapa: las consultas (nombre → SQL). Solo sus filas; sin las columnas de otra persona.
    29 nov (0244; LAUNCH 9b «Lo que se queda en la fusionada es contenido público vivo en una cuenta que ya no entra») · Y lo de sus cuentas fusionadas
@@ -169,6 +169,8 @@ export async function datosDeCuenta(cuenta: string, c?: PoolClient): Promise<Con
 export function datosDeNegocio(negocio: string): Consulta[] {
   const L = (nombre: string, sql: string, tabla?: string, fuera: string[] = []): Consulta => ({ nombre, sql, args: [negocio], fuera: new Set(fuera), tabla });
   const cliente = `nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')), '')`;
+  // S-72 (1247) · Los boletos que vendió un dueño anterior salen (hay que recibir a esa gente) sin sus montos: ese dinero no es del de hoy.
+  const SUYO = `(not (select negocio_tuvo_otro_dueno($1)) or case when o.kind = 'tickets' then evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)) else not coalesce(operacion_de_dueno_anterior(o.business_id, o.id), false) end)`, siX = (que: string, col: string) => `case when ${SUYO} then ${que} end as ${col}`, si = (col: string) => siX(`o.${col}`, col);
   return [
     L("negocio", `select id, name, category_id, subcategory_ids, city_id, status, operation, address, phone, whatsapp, email, instagram, facebook, languages, about, founded_year,
                          amenities, payment_modes, modules_on, created_at from businesses where id = $1`),
@@ -177,15 +179,15 @@ export function datosDeNegocio(negocio: string): Consulta[] {
     // hidden_by: quién del equipo lo ocultó (una cuenta del equipo) no sale; el Panel tampoco lo dice.
     L("catalogo", `select i.*${banderasDeNotas("items")} from items i where i.business_id = $1 order by i.id`, "items", ["hidden_by"]),
     L("operaciones", `select o.number as numero, o.kind as tipo, o.status as estado, o.mode as modo, o.sent_at as pedido, o.scheduled_at as para, o.done_at as terminado,
-                             o.cancelled_at as cancelado, case when o.mayoreo then (select x.sub from mayoreo_cuenta(o.id) x) else o.subtotal_cents end as subtotal_cents, case when o.mayoreo then (select x.envio from mayoreo_cuenta(o.id) x) else o.delivery_cents end as delivery_cents, o.tip_cents, case when o.mayoreo then (select x.tax from mayoreo_cuenta(o.id) x) else o.tax_cents end as tax_cents,
-                             o.discount_cents, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total_cents, o.pay_mode as pago,
+                             o.cancelled_at as cancelado, ${siX("case when o.mayoreo then (select x.sub from mayoreo_cuenta(o.id) x) else o.subtotal_cents end", "subtotal_cents")}, ${siX("case when o.mayoreo then (select x.envio from mayoreo_cuenta(o.id) x) else o.delivery_cents end", "delivery_cents")}, ${si("tip_cents")}, ${siX("case when o.mayoreo then (select x.tax from mayoreo_cuenta(o.id) x) else o.tax_cents end", "tax_cents")},
+                             ${si("discount_cents")}, ${siX("case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end", "total_cents")}, o.pay_mode as pago,
                              case when not ${OPERACION_DELICADA("o")} and ${VE_LA_NOTA("o")} then o.customer_note end as nota_del_cliente, ${cliente} as cliente
                         from operations o join users u on u.id = o.user_id where o.business_id = $1 order by o.kind, o.sent_at desc, o.id`),
     // 1147 · Lo cobrado con un dueño anterior es suyo: no va en el archivo del dueño de hoy.
     L("cobros", `select p.kind as tipo, p.method as forma, p.amount_cents, p.fee_cents, p.refunded_cents, p.status as estado, p.created_at as fecha, p.captured_at as cobrado,
                         o.number as operacion from payments p left join operations o on o.id = p.operation_id where p.business_id = $1
                         and (not (select negocio_tuvo_otro_dueno($1)) or not coalesce(case when p.cuenta_cobro is not null then cuenta_de_dueno_anterior($1, p.cuenta_cobro) else operacion_de_dueno_anterior($1, p.operation_id) end, false)) order by p.created_at desc, p.id`),
-    L("clientes", `select ${cliente} as cliente, o.kind as tipo, count(*)::int as operaciones, max(o.sent_at) as ultima, sum(case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end)::int as total_cents
+    L("clientes", `select ${cliente} as cliente, o.kind as tipo, count(*)::int as operaciones, max(o.sent_at) as ultima, sum(case when ${SUYO} then case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end)::int as total_cents
                      from operations o join users u on u.id = o.user_id where o.business_id = $1 group by u.id, u.first_name, u.last_name, o.kind order by max(o.sent_at) desc, u.id, o.kind`),
     L("resenas", `select r.stars as estrellas, case when r.status = 'visible' then r.body end as texto, r.reply as respuesta, r.created_at as fecha, r.status as estado, ${cliente} as cliente
                     from reviews r join users u on u.id = r.user_id where r.business_id = $1 order by r.created_at desc, r.id`),
