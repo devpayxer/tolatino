@@ -33,7 +33,7 @@ export function CasoPro({ c, es, aviso, error, llamar }: { c: CitaVista; es: boo
     if (ocupado) return; setOcupado(true); error(null);
     const r = await f().catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
-    if (r.ok) { setCierra(false); setXOk([]); aviso(listo); refrescar(router); } else error(nm(r.msg));
+    if (r.ok) { setCierra(false); setXOk([]); aviso(listo); refrescar(router); } else { error(nm(r.msg)); refrescar(router); }
   };
   const abierta = c.st === "ok", contratado = c.paso === "hired", t = p.total, cambio = t?.cambio ?? null, quien = c.negocio.nombre;
   const legal = p.legal && <div className="rounded-[12px] bg-paper px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-ink/70">{E2("Nadie te garantiza un resultado. Este total es lo que cobran por el trabajo, no una promesa de resultado.", "No one can guarantee a result. This total is what they charge for the work, not a promise of a result.")}</div>;

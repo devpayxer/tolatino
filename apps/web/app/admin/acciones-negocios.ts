@@ -403,7 +403,7 @@ export async function vacanteOcultar(id: string, job: string, ocultar: boolean, 
     const j = (await c.query<{ title: string; hidden: boolean }>(`select title->>'es' as title, hidden_at is not null as hidden from job_postings where id = $1::bigint and business_id = $2 and status <> 'removed' for update`, [job, b.id])).rows[0];
     if (!j) return E2("Esa vacante ya no está.", "That job opening is no longer there.");
     if (j.hidden === ocultar) return ocultar ? E2("Ya está oculta.", "It is already hidden.") : E2("Ya se ve.", "It is already visible.");
-    await c.query(`update job_postings set hidden_at = $3, hidden_reason = $4, hidden_by = $5, hidden_cause = $6, updated_at = now() where id = $1::bigint and business_id = $2`,
+    await c.query(`update job_postings set hidden_at = $3, hidden_reason = $4, hidden_by = $5, hidden_cause = $6, updated_at = case when status = 'filled' then updated_at else now() end where id = $1::bigint and business_id = $2`,
       [job, b.id, ocultar ? new Date() : null, ocultar ? m : null, ocultar ? s.id : null, k]);
     // 9m · Los reportes abiertos de la vacante (L309) quedan resueltos al ocultarla.
     if (ocultar) await c.query(`update content_reports set status = 'actioned', decided_by = $2, decided_at = now() where target_kind = 'job' and target_id = $1 and status = 'open'`, [String(job), s.id]);

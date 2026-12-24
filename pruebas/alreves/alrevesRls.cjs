@@ -103,7 +103,7 @@ const casos = [
   [M4, 'alter table stripe_accounts force row level security;\n', ''],
   [M69, 'using ((select acceso_ve_todo()) or coalesce(business_id = (select acceso_negocio()), false)) with check', 'using ((select acceso_ve_todo()) or business_id = (select acceso_negocio())) with check'],
   [M69, 'with check ((select acceso_ve_todo()) or coalesce(business_id = (select acceso_negocio()), false));', 'with check (true);'],
-  [M4, 'alter function event_settlements_antes() security definer set search_path = public, pg_temp;\n', ''],
+  ['packages/db/migrations/0994_evento_frenado_por_seguridad.sql', 'alter function event_settlements_antes() security definer set search_path = public, pg_temp;\n', ''],
   // 0474 · la última definición de negocio_cuenta_cobro (la que mira el guardián) es la de 0474.
   [M74, 'select a.stripe_account_id, a.charges_enabled, false from stripe_accounts a', 'select a.stripe_account_id, a.charges_enabled, a.payouts_paused from stripe_accounts a'],
   [M74, 'revoke execute on function negocio_cuenta_cobro(text) from public;\n', ''],

@@ -236,8 +236,9 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
             count(*) filter (where p.status = 'live' and p.hidden_at is null and p.publish_at > now())::int as prog
        from business_posts p where p.business_id = $1`, [id])).rows[0]!;
   // Cupones por monedas (5g): cuántos en la Comunidad y por aprobar, para «Tu página › Cupones por monedas».
-  const cu = !pag && !ord ? { vivos: 0, pend: 0 } : (await db().query<{ vivos: number; pend: number }>(
-    `select count(*) filter (where status = 'live')::int as vivos, count(*) filter (where status = 'pending')::int as pend from coupons where business_id = $1`, [id])).rows[0]!;
+  const cu = !pag && !ord ? { vivos: 0, pend: 0, codigos: 0, hasta: null } : { ...(await db().query<{ vivos: number; pend: number }>(
+    `select count(*) filter (where status = 'live')::int as vivos, count(*) filter (where status = 'pending')::int as pend from coupons where business_id = $1`, [id])).rows[0]!,
+    ...(await (await import("./cupones")).codigosVivos(id)) }; // los códigos por validar, también en Free
   // 9n · Días especiales (feriados que cierra, vacaciones, días propios con otro horario) y «Abro por temporada»; el catálogo de feriados del año.
   const esp = !pag ? [] : (await db().query<EspecialPanel>(
     `select s.id::text, s.kind, s.date_from::text as desde, s.date_to::text as hasta, s.closed as cerrado, s.ranges, s.label, s.holiday_key as feriado

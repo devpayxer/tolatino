@@ -61,7 +61,7 @@ export async function barrerSigue(): Promise<number> {
     if (!o) continue;
     n++;
     const d = await sigueHasta(new Date().toISOString()), hasta: Bi = { es: fechaCorta(d, true), en: fechaCorta(d, false) };
-    await avisa(() => avisarCliente(o.num, "insc_sigue", { hasta }));
+    await avisa(() => avisarCliente(o.num, "insc_sigue_q", { hasta }));
     await avisa(() => avisarNeg(o.num, "biz_insc_sigue", { num: o.num, hasta }));
   }
   return n;
@@ -78,7 +78,7 @@ export async function sigueViniendo(quien: { usuario: string } | { negocio: stri
     await ponerAcceso(c, acceso);
     const r = await c.query(`update operations set details = details - 'sigue_q' || jsonb_build_object('sigue_at', now()), updated_at = now() where id = $1::bigint and (user_id = $2::uuid or business_id = $3) and ${VIVA} and details->>'sigue_q' is not null`, [x.id, us, neg]);
     if (!r.rowCount) return no;
-    await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'insc_sigue', $2, $3::uuid)`, [x.id, u ? "user" : "member", u ? quien.usuario : quien.actor]);
+    await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'insc_sigue_si', $2, $3::uuid)`, [x.id, u ? "user" : "member", u ? quien.usuario : quien.actor]);
     return { ok: true as const };
   });
 }

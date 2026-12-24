@@ -304,7 +304,7 @@
     "event_cancellations": { "equipo": ["by_user"] },
     "event_changes": { "equipo": ["by_user"] },
     "event_notices": { "equipo": ["by_user"] },
-    "event_organizers": { "equipo": ["blocked_by", "payout_cleared_by", "verified_by"] },
+    "event_organizers": { "equipo": ["blocked_by", "pay_frozen_by", "payout_cleared_by", "verified_by"] },
     "event_review_log": { "equipo": ["by_user"] },
     "event_settlements": { "equipo": ["held_by", "released_by"] },
     "event_settlement_reversals": { "equipo": ["manual_by"] },

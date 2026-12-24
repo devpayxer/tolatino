@@ -1218,6 +1218,8 @@ export async function decidirEstafa(id: string, accion: "sancion" | "sin_accion"
   const { db } = await import("@/lib/db");
   const o = (await db().query<{ num: string }>(`select o.number as num from help_requests h join operations o on o.id = h.operation_id where h.number = $1`, [hnum])).rows[0];
   if (o) await (await import("@/lib/ayuda-cita")).avisarAyudaCita(o.num, "help_done");
+  // S-46 · Iglesias: el aviso de lo que se canceló; si se corta aquí, lo termina el barrido.
+  if (biz && accion === "sancion") await (await import("@/lib/inscripciones")).terminarInscSeguridad(biz).catch((e) => console.error("[colas] insc seguridad", String((e as Error)?.message ?? e).slice(0, 200)));
   if (biz) {
     const { avisarNegocio } = await import("@/lib/avisos");
     if (accion === "sancion") await avisarNegocio(biz, "biz_help_sancion", { num: hnum!, motivo: m.endsWith(".") ? m : `${m}.`, item: item ? `«${item}»` : "" }, { ref: ["help", hnum!] });
