@@ -20,7 +20,7 @@ const casos = [
   [M, 'and (k.control_grace_until is null or now() < k.control_grace_until) as plazo', 'as plazo', 'el plazo no termina', REGLA],
   [M, 'order by u.n\n', '\n', 'pierde el orden', REGLA],
   [M0, "and (p.control = 'abogado' or not permiso_vigente(p_business, p.license_need, now(), p_state))", 'and not permiso_vigente(p_business, p.license_need, now(), p_state)', 'cambia la regla de los artículos y no esta', 'articulo_permitido cambió'],
-  [M, "ts_filter(b.search_doc, '{a,c,d}')", 'b.search_doc', 'el documento conserva las demás', 'documento_a_la_vista ya no'],
+  ['packages/db/migrations/1360_documento_a_la_vista_igual.sql', "ts_filter(b.search_doc, '{a,c,d}')", 'b.search_doc', 'el documento conserva las demás', 'documento_a_la_vista ya no'],
   [L + 'alreves-lector.ts', null, 'import { db } from "./db";\nexport const x = (n: string) => db().query(`select b.filter_values from businesses b where b.id = $1`, [n]);\n', 'un lector nuevo con las etiquetas tal cual', ETQ],
   [L + 'categoria.ts', '${FILTROS_A_LA_VISTA("b")} as tags', 'b.filter_values as tags', 'las etiquetas de la tarjeta', ETQ],
   [L + 'categoria-vista.ts', '${CON_FILTRO("b", "@>", "array[\'domicilio\']")}', "b.filter_values @> array['domicilio']", 'el filtro «a domicilio» mira solo la columna', ETQ],
