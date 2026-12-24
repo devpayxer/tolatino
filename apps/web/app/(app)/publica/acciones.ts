@@ -2,6 +2,7 @@
 import { TOPE_SUBS } from "@/lib/especialidades-comun";
 import { claveAmenidad } from "@/lib/amenidades";
 import { SIN_ABOGADO } from "@/lib/catalogo-sub";
+import type { PoolClient } from "pg";
 import { db, tx } from "@/lib/db";
 import { puntoFinal, sugerir } from "@/lib/direcciones";
 import { dispositivo, mismoOrigen, yo } from "@/lib/cuenta";
@@ -113,6 +114,22 @@ export async function anfitriones(q: string, cat: string | null) {
         and ($2 = '' or lower(unaccent(b.name)) like '%' || $2 || '%')
       order by (b.category_id = $3) desc, b.name limit $4`, [loc.ciudad, t, cat, t ? 6 : 4]);
   return r.rows.map((x) => ({ id: x.id, name: x.name, addr: (x.address ?? "").replace(/, Hazleton.*$/i, ""), foto: x.foto }));
+}
+
+/* El punto de la dirección del alta: uno solo para publicar y para avisar en E1. Null = no se ubica. */
+async function puntoDelAlta(c: { query: PoolClient["query"] }, centro: { lat: number; lng: number; state: string }, x: { addr: string; zip?: unknown; pin?: unknown }): Promise<{ lat: number; lng: number } | null> {
+  const zip = /^\d{5}$/.test(String(x.zip ?? "")) ? String(x.zip) : null;
+  const pin = Array.isArray(x.pin) && x.pin.length === 2 ? { lat: Number(x.pin[0]), lng: Number(x.pin[1]) } : null;
+  if (zip) { const u = await puntoFinal(c, x.addr, zip, pin); return !u.error && u.lat != null && u.lng != null ? { lat: u.lat, lng: u.lng } : null; }
+  const s = (await sugerir(x.addr, { lat: centro.lat, lng: centro.lng, estado: centro.state }, 1))[0];
+  return s && s.calidad !== "calle" && s.estado === centro.state ? { lat: s.lat, lng: s.lng } : null;
+}
+/* E1 · ¿La dirección que escribió se ubica? (con la misma regla de publicar). Sin sesión o corta, no se avisa nada. */
+// solo lectura
+export async function direccionSeUbica(addr: string, zip: string | null, pin: [number, number] | null): Promise<boolean> {
+  const a = String(addr ?? "").replace(/\s+/g, " ").trim().slice(0, 120), me = a.length >= 4 ? await yo() : null;
+  if (!me) return true;
+  return !!(await puntoDelAlta(db(), (await ubicacion(me)).c, { addr: a, zip, pin }));
 }
 
 /* ── Publicar ── El servidor vuelve a pasar TODAS las reglas del diseño (las mismas de la pantalla, lib/onb + logica) y
@@ -237,11 +254,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
     // 9m · El punto del negocio (L49 (1), decisión AC): la dirección elegida con su código postal (la casa, el tramo o la calle) y el pin que ajustó;
     // sin código postal, la primera sugerencia con número de su estado cerca del centro de su ciudad. Sin punto, no sale como pin (como antes).
     if ((op !== "casa" || autoCasa) && op !== "truck" && d.addr.trim().length >= 4) {
-      const zip = /^\d{5}$/.test(String(dIn.zip ?? "")) ? String(dIn.zip) : null;
-      const pin = Array.isArray(dIn.pin) && dIn.pin.length === 2 ? { lat: Number(dIn.pin[0]), lng: Number(dIn.pin[1]) } : null;
-      let pt: { lat: number; lng: number } | null = null;
-      if (zip) { const u = await puntoFinal(c, d.addr, zip, pin); if (!u.error && u.lat != null && u.lng != null) pt = { lat: u.lat, lng: u.lng }; }
-      else { const s = (await sugerir(d.addr, { lat: loc.c.lat, lng: loc.c.lng, estado: loc.c.state }, 1))[0]; if (s && s.calidad !== "calle" && s.estado === loc.c.state) pt = { lat: s.lat, lng: s.lng }; }
+      const pt = await puntoDelAlta(c, loc.c, { addr: d.addr, zip: dIn.zip, pin: dIn.pin });
       if (pt) await c.query(`update businesses set geo = st_setsrid(st_point($2::float8, $3::float8), 4326)::geography where id = $1`, [slug, pt.lng, pt.lat]);
     }
     await c.query(`insert into business_stats_cache (business_id, plan, photo_count) values ($1, 'pro', $2)`, [slug, fotos.length]);
@@ -303,7 +316,7 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
     // 1146 (IX) · Lo que escribió él («Agregar otro»), contra el catálogo: la misma función que el panel. Lo que lo dice tal cual queda oculto y se le avisa.
     if (d.cust.length) escritos = (await revisarEscritos(c, slug, (await c.query<{ id: string }>(`select id::text from items where business_id = $1 and template_id is null and name->>'es' = any($2::text[])`, [slug, d.cust.map((x) => x.n)])).rows.map((x) => x.id))).ocultos;
     // Lo que contestó en el paso 2, en la herramienta de su categoría (lib/onb/alta-respuestas.ts): su página y su panel lo dicen desde el primer minuto.
-    if (d.cat) await aplicarRespuestas(c, { cat: d.cat, negocio: slug, ciudad: loc.ciudad, actor: me.id, resp: d.own });
+    if (d.cat) await aplicarRespuestas(c, { cat: d.cat, negocio: slug, ciudad: loc.ciudad, actor: me.id, op: op ?? null, resp: d.own });
     if (op === "rento" && d.join)
       await c.query(`insert into business_members (business_id, user_id, kind, display_name, status, phone) select $1, $2, 'renter', $3, 'requested', $4 where exists (select 1 from businesses where id = $1 and status = 'active')`, [d.join, me.id, d.name, tel]);
     await c.query(

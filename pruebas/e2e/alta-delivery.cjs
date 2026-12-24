@@ -1,5 +1,6 @@
 // 24 dic (alta, IX) · «Delivery propio» en el alta termina en un pedido de verdad.
 //   1 · Dice que hace delivery, cuánto cuesta y que le pagan en efectivo al entregar → un cliente pide a su casa, con ese costo → el dueño lo ve en Hoy.
+//   3 · Un camión que marca delivery: E1 le dice que queda apagado, y así nace. Una dirección que no se ubica: E1 lo dice antes de publicar, y publicar no se detiene.
 //   2 · Dice que hace delivery y que no le pagan en efectivo → su página no lo ofrece hasta que cobre con tarjeta.
 // Uso: node pruebas/e2e/alta-delivery.cjs   Capturas solo con PRUEBAS_CAPTURAS=<carpeta>.
 const ENT = require('../lib/entorno.cjs'), fs = require('fs'), path = require('path');
@@ -10,7 +11,7 @@ let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; c
 const foto = async (p, x) => { if (CAP) await p.screenshot({ path: path.join(CAP, x + '.png'), fullPage: true }); };
 const TEL = { viewport: { width: 393, height: 852 }, deviceScaleFactor: CAP ? 2 : 1, isMobile: true, hasTouch: true };
 
-async function alta(br, efectivo, nombre) {
+async function alta(br, efectivo, nombre, enE1 = null) {
   const ctx = await br.newContext(TEL); await N.medios(ctx); const p = await ctx.newPage(), tel = N.telLibre();
   await hastaD1(p, B, tel, 'Comida y Bebidas', ['Comida casera'], `${nombre} ${tel.slice(-4)}`, [async () => {
     await p.locator('[data-q="how"]').getByText('Delivery propio', { exact: true }).click();
@@ -29,6 +30,7 @@ async function alta(br, efectivo, nombre) {
   await p.locator('button, span, div').filter({ hasText: /^Seguir( · .*)?$/ }).last().click();
   await p.locator('[data-screen-label^="ONB-NEG-E1"]').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(300);
   const dir = p.getByPlaceholder('312 N Wyoming St'); if (await dir.count()) await dir.fill('412 N Wyoming St'); await p.waitForTimeout(400);
+  if (enE1) await enE1(p);
   await p.getByText('Seguir', { exact: true }).last().click(); await p.waitForTimeout(900);
   await p.locator('input[type=file]').nth(1).setInputFiles([FP + 'portada.jpg', FP + 'galeria.png']);
   await p.waitForFunction(() => document.querySelectorAll('[aria-label="Quitar foto"]').length === 2, null, { timeout: 20000 }); await p.waitForTimeout(800);
@@ -64,6 +66,21 @@ async function alta(br, efectivo, nombre) {
     ok(sql(`select delivery, pay_cash_delivery, pay_card from delivery_settings where business_id = '${z.id}'`) === 't|f|f', 'queda sin forma de cobrar la entrega');
     await c.goto(B + '/n/' + z.id + '?tab=menu'); await c.waitForTimeout(1200); await foto(c, 'cliente-sin-pago');
     ok(!(await c.locator('[data-screen-label="Ficha · barra del pedido"]').count()) && !(await c.getByText(/^Agregar/).filter({ visible: true }).count()), 'su página no deja pedir');
+    console.log('3 · Sin punto en el mapa');
+    const nota = (p, k) => p.locator(`[data-nota="${k}"]`), escritorio = async (p, x) => { if (!CAP) return; await p.setViewportSize({ width: 1360, height: 900 }); await p.waitForTimeout(400); await foto(p, x); await p.setViewportSize(TEL.viewport); };
+    const m = await alta(br, true, 'Delivery Lejos', async (p) => {
+      const dir = p.getByPlaceholder('312 N Wyoming St');
+      await p.waitForTimeout(1200); ok(!(await nota(p, 'sin-punto').count()), 'con una dirección que se ubica no dice nada');
+      await dir.fill('9999 Calle Que No Existe'); await nota(p, 'sin-punto').waitFor({ timeout: 8000 });
+      ok(/ni recibes pedidos a domicilio hasta corregirla/.test(await nota(p, 'sin-punto').innerText()), 'una que no se ubica lo dice en E1, y qué pasa con sus entregas'); await foto(p, 'sin-punto'); await escritorio(p, 'sin-punto-escritorio');
+    });
+    ok(sql(`select geo is null from businesses where id = '${m.id}'`) === 't', 'publica igual, sin punto en el mapa');
+    const t = await alta(br, true, 'Delivery Camión', async (p) => {
+      ok(!(await nota(p, 'truck-entrega').count()), 'con local no se habla del camión');
+      await p.getByText('Camión o carrito', { exact: true }).click(); await nota(p, 'truck-entrega').waitFor(); ok(!(await nota(p, 'sin-punto').count()), 'el camión lee que su delivery queda apagado y por qué');
+      await p.getByPlaceholder('Ej.: Wyoming St y E Broad St').fill('Wyoming St y E Broad St'); await foto(p, 'camion'); await escritorio(p, 'camion-escritorio');
+    });
+    ok(sql(`select delivery from delivery_settings where business_id = '${t.id}'`) === 'f', 'y nace con la entrega apagada');
     console.log(`\n${n} comprobaciones en verde`);
   } finally { sql(`delete from geo_streets where county = 'alta-delivery'; delete from geo_names where source = 'alta-delivery'`); await br.close(); }
 })().then(() => process.exit(0)).catch((e) => { console.error('✗ ' + (e.stack || e.message).slice(0, 700)); process.exit(1); });
