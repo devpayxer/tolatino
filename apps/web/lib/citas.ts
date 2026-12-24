@@ -13,6 +13,7 @@ import { valor } from "./config";
 import { lugarMio, type Lugar } from "./lugar-auto";
 import { cambioTarde, noCambia, type NoCambia } from "./cambio-cita";
 import type { Limite } from "./plazo-txt";
+import { frenoPorReclamo } from "./ayuda-etapa";
 import { aDom, alCancelar, LIMITE_SQL, moverHora, noLlegoVista, PEDIR_AYUDA_SQL, pedirAyuda, propuestaAbierta, SALIDA_SQL, YA_HAY_PROPUESTA, type PedirAyuda, type Salida } from "./citas-salidas";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
@@ -360,6 +361,7 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
       `select id::text, number, status, member_id::text as mid, details->>'svcId' as svc, scheduled_at::text as start, floor(extract(epoch from scheduled_at - now()) / 60)::int as mins, status_detail as detail from operations
         where number = $1 and user_id = $2 and kind = 'appointment' and business_id = $3 for update`, [f.cambiar, userId, negocio])).rows[0] ?? null : null;
     if (f.cambiar && (!cam || !["pending", "confirmed"].includes(cam.status) || cam.detail || cam.svc !== f.svc)) { await c.query("rollback"); return no("Esa cita ya no se puede cambiar desde aquí.", "That booking can no longer be changed here."); }
+    const freno = cam ? await frenoPorReclamo(c, cam.id, "cliente") : null; if (freno) { await c.query("rollback"); return no(freno.es, freno.en); } // S-85
     const P = await preparar(c, negocio, { svc: f.svc, opts, adds, con: cam ? cam.mid : f.con, i }, cam?.id ?? null);
     if (!P) { await c.query("rollback"); return no("Ese servicio ya no está disponible.", "That service is no longer available."); }
     const cambio = precioCambio(f.vistoGratis, P.s);

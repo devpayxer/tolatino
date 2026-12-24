@@ -19,6 +19,15 @@ const casos = [
   [D, '!deben.length && !viva ? "done"', '!deben.length ? "done"', 'no falta nada'],
   [L + 'disputas.ts', 'warning_closed: "won"', 'warning_closed: "lost"', 'sin contracargo'],
   [L + 'barrido.ts', '.barrerDeudas()', '.dicho("")', 'a medias'],
+  [P, 'ENTORNO === "produccion" && PENDIENTE', 'false && PENDIENTE', 'cobraría un motor'],
+  [P, '{ ...x, cuenta: null } : x', 'x : x', 'prometería un depósito'],
+  [P, 'meta[k] != null && espera(archivo)', 'meta[k] === "" && espera(archivo)', 'no reconoce el cobro'],
+  [P, 'trip: "viajes"', 'viaje: "viajes"', 'sin la marca'],
+  [L + 'fiestas-reservas.ts', 'meta: { party: numero', 'meta: { fiesta: numero', 'sin la marca'],
+  [L + 'viajes.ts', 'sinCobro("viajes", await contexto(c, negocio, ["NEG-TRANS"]))', 'await contexto(c, negocio, ["NEG-TRANS"])', 'sin pasar por sinCobro'],
+  [L + 'noche-reservas.ts', 'return sinCobro("noche-reservas", ', 'return (', 'sin pasar por sinCobro'],
+  [L + 'pagos/pasarela.ts', 'if (metaSinCobro(x.meta)) return', 'if (false) return', 'retiene para un motor'],
+  [L + 'disputas.ts', 'if (st !== "warning_closed") {', 'if (false) {', 'sin que el banco haya dicho'],
   [L + 'cobros.ts', 'if (c.debe && !c.tarde) return', 'if (false) return', 'devolver a mano'],
 ];
 for (const [f, a, b, dice] of casos) {

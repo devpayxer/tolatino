@@ -38454,7 +38454,7 @@ const guardianes = {
       function cargar(entorno, clave, A) {
         const q = async (sql, v) => { A.sql.push(String(sql)); return { rows: [], rowCount: 0 }; };
         const st = { ErrorStripe, stripe: async (...a) => { A.stripe.push(JSON.stringify(a)); throw new ErrorStripe("red", null); }, stripeArchivo: async (...a) => { A.stripe.push(JSON.stringify(a.map((x) => ({ ...x, cuerpo: null })))); throw new ErrorStripe("red", null); } };
-        const stubs = { "../db": { db: () => ({ query: q }), tx: async (fn) => fn({ query: q }) }, "../entorno": { ENTORNO: entorno }, "../llaves-proveedores": { llaveYa: () => (clave ? "sk_test_guardian" : null), llave: async () => (clave ? "sk_test_guardian" : null) },
+        const stubs = { "../db": { db: () => ({ query: q }), tx: async (fn) => fn({ query: q }) }, "../entorno": { ENTORNO: entorno }, "../encendido-pendiente": { metaSinCobro: () => false }, "../llaves-proveedores": { llaveYa: () => (clave ? "sk_test_guardian" : null), llave: async () => (clave ? "sk_test_guardian" : null) },
           "./stripe": st, "../tiendas/revision": { pagoBloqueado: async () => null } };
         const mod = { exports: {} };
         delete process.env.TOLATINO_PAGOS_SIMULADOR;
@@ -38487,6 +38487,7 @@ const guardianes = {
         cuentaPanel: [false, (P, x) => P.cuentaPanel(x.acct)],
         disputaResponder: [false, (P, x) => P.disputaResponder(x.dp, { texto: "t", producto: "p", cliente: "c", fecha: "2026-12-09" })],
         disputaAceptar: [false, (P, x) => P.disputaAceptar(x.dp)],
+        disputaEstado: [false, (P, x) => P.disputaEstado(x.dp)],
         cuentaPagos: [false, (P, x) => P.cuentaPagos(x.acct, true)],
         cuentaLeer: [false, (P, x) => P.cuentaLeer(x.acct)],
         cuentaRepartidorLeer: [false, (P, x) => P.cuentaRepartidorLeer(x.acctDrv)],

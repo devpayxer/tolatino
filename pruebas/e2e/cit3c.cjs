@@ -114,6 +114,10 @@ async function reservar(m, svc, persona, nDia, conTarjeta) {
   sql(`update operations set scheduled_at = now() - interval '20 minutes' where number = '${N.numero}'`);
   await d.goto(B + `/panel/${BIZ}/hoy?det=cita:${N.numero}`); await det.getByText(/se queda contigo/).waitFor(); await det.getByRole('button', { name: 'No llegó' }).click(); await hasta(() => op(N.numero, "status || '|' || status_detail") === 'done|noshow', 'no llegó (en la base)');
   ok(op(N.numero, "status || '|' || status_detail") === 'done|noshow' && pago(N.numero) === 'captured|1000|0', 'no llegó: el depósito se queda');
+  // 24 dic · El cliente no lee «Cita terminada» ni «se descontó del total».
+  await m.goto(B + `/cita/${N.numero}`); await m.getByText('Marcaron que no llegaste').first().waitFor(); const tn = await m.locator('body').innerText();
+  await m.screenshot({ path: OUT + 'c3c-nollego-m.png', fullPage: true });
+  ok(/El depósito de \$10 se lo queda el negocio/.test(tn) && !/Cita terminada|se descontó del total/.test(tn), 'el cliente lee que marcaron que no llegó y que el depósito se queda, no «Cita terminada»');
   // 8. Voy tarde (confirmada, dentro de 2 h)
   const L = await reservar(m, 'Corte clásico', ANDY, 0, false);
   await d.goto(B + `/panel/${BIZ}/hoy?det=cita:${L.numero}`); await det.getByRole('button', { name: 'Confirmar' }).click(); await d.getByText(/ya ve su cita confirmada/).first().waitFor();

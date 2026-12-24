@@ -178,6 +178,13 @@ const CUENTO = 'Dejaron el carro abierto y se fueron, llevo dos horas aquí.', u
     for (const [n, neg, pasos] of [[cita(BAR, '', null, 4000, { dep: 1000, paso: null }), Z, ['llego', 'nollego', 'terminada']], [cita(A.id, 'auto', fijo, 10000, { k: 'fijo', dep: 1000, paso: null }), A, ['recibido', 'empezar', 'listo', 'entregado']]]) {
       bien(await pide(n, 'noatendio'), 'pedir'); for (const p of pasos) malo(await paso(neg, n, p), /Contéstale en la Ayuda/, `con el reclamo abierto, «${p}» no entra`);
       malo(await accion(neg.p, idDe('citaPasar', 'acciones-citas'), [neg.id, n, crypto.randomUUID()]), /Contéstale en la Ayuda/, 'ni se le pasa a otra persona');
+      { // 24 dic · Ni se propone, ni se acepta, ni se cambia la hora: con el reclamo abierto no se mueve nada, por ningún lado.
+        const lib = (f) => cargarApp(`apps/web/lib/${f}.ts`), dice = (r, re, m) => ok(r && r.ok === false && re.test(JSON.stringify(r.msg)), `${m} (${r?.msg?.es ?? JSON.stringify(r)})`), de = /Dijiste que no te atendieron/;
+        dice(await lib('citas-negocio').proponerHora(neg.id, n, { i: 3, m: 660 }, neg.uid ?? CLI), /Contéstale en la Ayuda/, 'el negocio no propone otra hora');
+        dice(await lib('visitas-cambio').cambiarVisita(CLI, neg.id, n, { i: 3, m: 660 }), /ya no se puede cambiar|no te atendieron/, 'el cliente no cambia la hora');
+        sql(`insert into change_proposals (operation_id, kind, proposed, side, status, respond_by) values (${deOp(n)}, 'time', jsonb_build_object('ymd', to_char(now() + interval '3 days', 'YYYY-MM-DD'), 'm', 660), 'business', 'open', now() + interval '2 hours')`);
+        dice(await lib('citas-flujo').citaCliente(CLI, n, 'aceptar'), de, 'ni acepta la que le habían propuesto antes'); sql(`update change_proposals set status = 'declined', answered_at = now() where operation_id = ${deOp(n)}`);
+      }
       ok(estado(n) === 'confirmed|-|-' && ay(n, 'status') === 'open' && salio(n) === '0|0', 'la cita y el reclamo siguen igual'); vence(n); await barrer(); await barrido('ayudas', 'citasNoAtendidas');
       ok(estado(n) === 'cancelled|-|no_atendio' && salio(n) === '1|1000', 'el negocio calló: se cancela y vuelve todo, como se le dijo');
     }

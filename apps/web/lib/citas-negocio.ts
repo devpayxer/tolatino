@@ -160,6 +160,7 @@ export async function proponerHora(negocio: string, numero: string, f: { i: numb
     const o = await citaDelNegocio(c, negocio, numero, true);
     if (!o) return NO_ES;
     if (!sinEmpezar(o)) return YA;
+    const freno = await frenoPorReclamo(c, o.id, "cambio"); if (freno) return { ok: false, msg: freno }; // S-85
     if (await yaVarias(c, o.id, "change_proposed")) return no(`Ya propusiste ${VECES} horas para esta cita. Llama al cliente o cancélala.`, `You already proposed ${VECES} times for this booking. Call the client or cancel it.`);
     const A = await agenda(c, o);
     if (A.no) return { ok: false, msg: A.no };

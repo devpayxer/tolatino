@@ -7,6 +7,7 @@ import { alConfirmar, type Cierre } from "./puerta-insc-comun";
 import { edadNoCabe } from "./ninos-edad";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
+import { sinCobro } from "./encendido-pendiente";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, sinDevoluciones, soltadaO, vistaSoltada, type DevCancelar, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { TIPO_SQL } from "./tipo-negocio";
@@ -64,7 +65,7 @@ async function contexto(c: Q, negocio: string): Promise<(Ctx & { rubro: RubroIns
   const kn = rubro === "ninos" ? kindNinosDe(x.tipo, x.ov) : null;
   // 4ie · Iglesias: consejería, capellanía, oración y recuperación son NEUTRAS (avisos sin el lugar ni el servicio; nota cifrada).
   const kf = rubro === "fe" ? kindFeDe(x.tipo, x.ovFe) : null;
-  return { ...x, rubro, kn, neutro: kn === "terapia" || kn === "familia" || kf === "consejo" || kf === "oracion", reply: rubro === "fe" ? x.feReply : x.reply };
+  return { ...sinCobro("inscripciones", x), rubro, kn, neutro: kn === "terapia" || kn === "familia" || kf === "consejo" || kf === "oracion", reply: rubro === "fe" ? x.feReply : x.reply };
 }
 type Svc = { id: string; k: KindInsc; name: Bi; cents: number; gratis: boolean; mat: number; plan: number; g1: boolean; lvl: boolean; team: boolean; sem: number | null; horas: number | null;
   cert: Bi | null; certBy: Bi | null; oficial: boolean; no: Bi[]; inc: Bi[]; foto: string | null; fe: string | null; dur: boolean };

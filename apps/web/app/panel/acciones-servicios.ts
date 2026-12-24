@@ -28,6 +28,10 @@ const ID = /^\d{1,18}$/, UUID = /^[0-9a-f-]{36}$/;
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
 const ent = (v: unknown, min: number, max: number, def: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def; };
 
+/* 24 dic · Un precio fuera del tope se rechaza y se dice el tope; antes se guardaba recortado sin decirlo. Lo que no es un número lo resuelve `ent`, como siempre. */
+const fuera = (v: unknown, min: number, max: number) => { const n = Math.round(Number(v) * 100); return v != null && Number.isFinite(n) && (n < min || n > max); };
+const PRECIO_MAX = 1_000_000, OP_MIN = -20_000, OP_MAX = 50_000, RENTA_MAX = 500_000;
+
 async function hacer(id: string, fn: (c: PoolClient, a: Acceso) => Promise<Res | null>): Promise<Res & { id?: string }> {
   if (!(await mismoOrigen())) return SIN_ACCESO;
   const a = typeof id === "string" ? await accesoPanel(id, "cat") : null;
@@ -59,7 +63,9 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
   const r = await hacer(negocio, async (c, a) => {
     const name = txt(p?.name, 50), en = txt(p?.en, 50), desc = txt(p?.desc, 120), descEn = txt(p?.descEn, 120), extra = !!p?.extra;
     if (name.length < 2) return no("Escribe el nombre del servicio.", "Type the service name.");
-    const cents = ent(Number(p?.price) * 100, 0, 1_000_000, -1);
+    if (fuera(p?.price, 0, PRECIO_MAX) || Object.values(p?.hacen ?? {}).some((v) => v !== -1 && fuera(v, 0, PRECIO_MAX))) return no(`El precio va de $0 a ${usd(PRECIO_MAX)}. Corrígelo y guarda otra vez.`, `The price goes from $0 to ${usd(PRECIO_MAX)}. Fix it and save again.`);
+    if ((Array.isArray(p?.opts) ? p.opts : []).some((g) => (Array.isArray(g?.o) ? g.o : []).some((o) => fuera(o?.p, OP_MIN, OP_MAX)))) return no(`Una opción puede bajar el precio hasta ${usd(-OP_MIN)} o subirlo hasta ${usd(OP_MAX)}. Corrígela y guarda otra vez.`, `An option can lower the price by up to ${usd(-OP_MIN)} or raise it by up to ${usd(OP_MAX)}. Fix it and save again.`);
+    const cents = ent(Number(p?.price) * 100, 0, PRECIO_MAX, -1);
     // Doctores y Profesionales: la forma de cobrar decide si el precio puede ser $0 (gratis con tu seguro, consulta gratis…).
     const cat = (await c.query<{ cat: string }>(`select category_id as cat from businesses where id = $1`, [a.negocio.id])).rows[0]?.cat ?? "", rub = extra ? null : rubroSvc(cat);
     // Los servicios de Auto y Hogar tienen su propio motor y sus propias reglas (oficioGuardar): por este camino no se escriben.
@@ -115,7 +121,7 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     // Opciones: hasta 3 grupos de 2 a 5 opciones; cada una cambia el precio (−$200 a +$500) y el tiempo (−120 a +240 min).
     const opts = extra ? [] : (Array.isArray(p?.opts) ? p.opts : []).slice(0, 3).map((g) => ({
       t: { es: txt(g?.t, 30), en: txt(g?.tEn, 30) },
-      o: (Array.isArray(g?.o) ? g.o : []).slice(0, 5).map((o) => ({ n: { es: txt(o?.n, 30), en: txt(o?.nEn, 30) }, p: ent(Number(o?.p) * 100, -20000, 50000, 0), m: ent(o?.m, -120, 240, 0) })).filter((o) => o.n.es),
+      o: (Array.isArray(g?.o) ? g.o : []).slice(0, 5).map((o) => ({ n: { es: txt(o?.n, 30), en: txt(o?.nEn, 30) }, p: ent(Number(o?.p) * 100, OP_MIN, OP_MAX, 0), m: ent(o?.m, -120, 240, 0) })).filter((o) => o.n.es),
     })).filter((g) => g.t.es && g.o.length >= 2);
     // S-1 · Lo del catálogo tampoco queda en $0 con las opciones que restan, y ningún servicio baja de $0 (la reserva lo rechaza igual: lib/citas.ts calcular).
     const menor = opts.reduce((n, g) => n + Math.min(...g.o.map((o) => o.p)), 0), suyos = Object.values(p?.hacen ?? {}).filter((v) => v != null && Number(v) >= 0).map((v) => Math.round(Number(v) * 100));
@@ -123,7 +129,7 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     if (precios.length && Math.min(...precios) + menor < (delCat ? 1 : 0)) return no("Con esas opciones el precio queda en $0. Baja menos el precio.", "With those options the price drops to $0. Lower it by less.");
     // La peor combinación (el precio más barato, también el de cada silla, con la opción más barata de cada grupo) nunca queda en $0 o menos.
     if (!extra && k !== "pct") {
-      const sillas = Object.values(p?.hacen ?? {}).filter((v) => v !== -1).map((v) => (v == null ? cents2 : ent(Number(v) * 100, 0, 1_000_000, 0)));
+      const sillas = Object.values(p?.hacen ?? {}).filter((v) => v !== -1).map((v) => (v == null ? cents2 : ent(Number(v) * 100, 0, PRECIO_MAX, 0)));
       const mal = peorCombinacion(sillas.length ? sillas : [cents2], opts);
       if (mal) return no(mal.es, mal.en);
     }
@@ -159,7 +165,7 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     await c.query(`delete from staff_services where item_id = $1 and not (member_id = any($2::uuid[]))`, [id, suyos2.map(([k]) => k)]); // tabla de relación (no historial): quien ya no lo hace, sale
     // El precio de cada silla solo se escribe con sillas rentadas; con empleados se queda guardado tal cual (por si vuelve). «Gratis» lo quita.
     for (const [k, v] of suyos2) await c.query(`insert into staff_services (member_id, item_id, price_cents) values ($1, $2, $3) on conflict (member_id, item_id) do update set price_cents = case when $4::boolean then excluded.price_cents else staff_services.price_cents end`,
-      [k, id, !sillas2 || v == null ? null : ent(Number(v) * 100, 0, 1_000_000, 0), gratis || (sillas2 && v != null)]);
+      [k, id, !sillas2 || v == null ? null : ent(Number(v) * 100, 0, PRECIO_MAX, 0), gratis || (sillas2 && v != null)]);
     await auditar(c, a, itemId === "new" ? "servicio.crear" : "servicio.editar", null, { servicio: name, precio: usd(cents2), ...(gratis ? { gratis: true } : {}), dura: `${dur} min` });
     return null;
   });
@@ -214,12 +220,13 @@ const PRECIOS_SILLA = `from staff_services s join items i on i.id = s.item_id jo
 export async function modeloGuardar(negocio: string, model: string, renta: number | null, comision: number | null, visto?: string): Promise<Res> {
   return hacer(negocio, async (c, a) => {
     if (!["emp", "comm", "chair"].includes(model)) return no("Elige cómo trabajas.", "Pick how you work.");
+    if (model === "chair" && fuera(renta, 0, RENTA_MAX)) return no(`La renta de la silla va de $0 a ${usd(RENTA_MAX)}. Corrígela y guarda otra vez.`, `Chair rent goes from $0 to ${usd(RENTA_MAX)}. Fix it and save again.`);
     const antes = (await c.query<{ m: string }>(`select svc_model as m from businesses where id = $1 for update`, [a.negocio.id])).rows[0]?.m;
     const cambian = cambiosDePrecio(a.negocio.category_id === "NEG-BELL" ? (await c.query<PrecioSilla>(`select s.item_id::text as item, s.member_id::text as member, s.price_cents as cents, i.price_cents as base ${PRECIOS_SILLA}`, [a.negocio.id])).rows : [], antes, model);
     if (cambian.length && firmaCambios(cambian) !== String(visto ?? "")) return no("Con este cambio cambian precios. Revisa la lista y vuelve a guardar.", "This change also changes prices. Check the list and save again.");
     await c.query(`update businesses set svc_model = $2, svc_rent_cents = $3, svc_comm_pct = $4, updated_at = now(),
                     category_attrs = case when category_attrs #> '{onb,own,team}' is null then category_attrs else jsonb_set(category_attrs, '{onb,own,team}', to_jsonb($2::text)) end where id = $1`, // lo que elige aquí reemplaza lo que dijo en el alta
-      [a.negocio.id, model, model === "chair" && renta != null ? ent(Number(renta) * 100, 0, 500000, 0) : null, model === "comm" && comision != null ? ent(comision, 0, 100, 60) : null]);
+      [a.negocio.id, model, model === "chair" && renta != null ? ent(Number(renta) * 100, 0, RENTA_MAX, 0) : null, model === "comm" && comision != null ? ent(comision, 0, 100, 60) : null]);
     // Con sillas rentadas cada uno tiene su número de silla.
     if (model === "chair") await c.query(`update business_members m set chair_seat = x.n from (select id, row_number() over (order by (kind = 'owner') desc, sort, id) as n from business_members where business_id = $1 and status = 'active') x
                                           where m.id = x.id and m.chair_seat is null`, [a.negocio.id]);

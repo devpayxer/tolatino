@@ -605,6 +605,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
         despues = async () => { const L = await saldar(llaveSalida(numero)); soltada = vistaSoltada(L[0]); await avisarSuDinero(llaveSalida(numero), L); await avisarNeg(numero, "biz_cita_alt_fin", { dinero: L.length ? dineroNegocio(L) : "" }); await dicho(llaveSalida(numero)); await horaLibre(numero); };
         return { ok: true };
       }
+      const freno = await frenoPorReclamo(c, o.id, "cliente"); if (freno) return { ok: false, msg: freno }; // S-85
       if (!p.viva) return no("Pasó el tiempo para aceptar esa hora.", "The time to accept that slot has passed.");
       const libre = await sigueLibre(c, o, p.ymd, p.m);
       if (libre) return { ok: false, msg: libre };

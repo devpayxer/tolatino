@@ -39,7 +39,7 @@ const stripeFalso = async (metodo, ruta, cuerpo) => {
   throw new ErrorStripe('red');
 };
 const llaves = { llaveYa: () => 'clave-de-prueba-de-mentira', llave: async () => 'clave-de-prueba-de-mentira' };
-const pasarelaEn = (entorno) => cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: entorno }, '../llaves-proveedores': llaves,
+const pasarelaEn = (entorno) => cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': D, '../entorno': { ENTORNO: entorno }, '../llaves-proveedores': llaves,
   './stripe': { ErrorStripe, stripe: stripeFalso, stripeArchivo: async () => { stripes.push(['archivo']); throw new ErrorStripe('red'); } },
   '../tiendas/revision': { pagoBloqueado: async () => null } });
 const avisadosNeg = [];
@@ -303,7 +303,7 @@ const fila = async (pi) => q1(`select status, captured_cents::int as cap, refund
         ok(stripes.length === s0 && Number((await q1(`select count(*)::int as n from sim_intents`)).n) === n0 && !(await q1(`select payment_intent from ticket_holds where id = $1::uuid`, [ap.apartado])).payment_intent,
           `ni Stripe ni el simulador: el apartado sigue sin autorización (${JSON.stringify(stripes.slice(s0).map((x) => x.slice(0, 2)))})`);
         // Sin clave (el sandbox de antes): la tarjeta real dice el rechazo de siempre, no el de la mezcla.
-        const SN = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas' }, '../llaves-proveedores': { llaveYa: () => null, llave: async () => null },
+        const SN = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': D, '../entorno': { ENTORNO: 'pruebas' }, '../llaves-proveedores': { llaveYa: () => null, llave: async () => null },
           './stripe': { ErrorStripe, stripe: stripeFalso, stripeArchivo: async () => { throw new ErrorStripe('red'); } }, '../tiendas/revision': { pagoBloqueado: async () => null } });
         const BN = cargar('apps/web/lib/boletos.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './evt-comun': evtComun, './dinero-alertas': alertas, './pagos/verificacion': { pideVerificar: () => null }, './espera': { hayFila: async () => false, ofrecer: async () => 0 }, './boletos-qr': {}, './codigos-evt': { validarCodigo: async () => null, normalizarCodigo: (x) => x }, './cobros': cobrosCon(SN),
           './config': { valores: valoresDe, valor: async (k) => (await valoresDe(k))[k] }, './cuenta': { dispositivo: async () => null }, './db': D, './entorno': { ENTORNO: 'pruebas' }, './pagos/pasarela': SN });
@@ -328,7 +328,7 @@ const fila = async (pi) => q1(`select status, captured_cents::int as cap, refund
         const suelta = (...a) => enFila(() => conSp(() => CX.query(...a)));
         const B = { db: () => ({ query: suelta }), tx: (f) => enFila(() => conSp(() => f(CX))) };
         const D = B, q1 = async (t, v = []) => (await suelta(t, v)).rows[0];
-        const SB = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': B, '../entorno': { ENTORNO: 'pruebas' }, '../llaves-proveedores': llaves,
+        const SB = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': B, '../entorno': { ENTORNO: 'pruebas' }, '../llaves-proveedores': llaves,
           './stripe': { ErrorStripe, stripe: stripeFalso, stripeArchivo: async () => { stripes.push(['archivo']); throw new ErrorStripe('red'); } },
           '../tiendas/revision': { pagoBloqueado: async () => null } });
         const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': B, './avisos': avisos });

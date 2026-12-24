@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, type Ctx, type Hueco, type Persona, type Q } from "./citas";
 import { vencerCitas } from "./citas-flujo";
+import { frenoPorReclamo } from "./ayuda-etapa";
 import { moverHora, propuestaAbierta, YA_HAY_PROPUESTA } from "./citas-salidas";
 import { armarDias, DIAS_V, franjas, puedeVisita, type HorasVisita } from "./visitas";
 import { cambioTarde, noCambia, noCambiaTxt, type NoCambia } from "./cambio-cita";
@@ -72,6 +73,7 @@ export async function cambiarVisita(userId: string, negocio: string, numero: str
     if (K) return await mal({ ok: false, msg: noCambiaTxt(K, (await c.query<{ name: string }>(`select name from businesses where id = $1`, [negocio])).rows[0]!.name) });
     const A = await agenda(c, o);
     if (!A.ok) return await mal({ ok: false, msg: A.msg });
+    const freno = await frenoPorReclamo(c, o.id, "cliente"); if (freno) return await mal({ ok: false, msg: freno }); // S-85
     const abierta = await propuestaAbierta(c, o.id); // una sola, de cualquiera de los dos lados
     if (abierta) return await mal({ ok: false, msg: YA_HAY_PROPUESTA[abierta] });
     const ymd = fecha(A.x.hoy, i), dom = aDom(o);

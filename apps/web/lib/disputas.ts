@@ -157,6 +157,43 @@ export async function avisarCierreDisputa(d: { id: string; biz: string | null; o
   return (await import("./avisos")).avisarNegocio(d.biz, "biz_dispute_end", { num, resultado: st === "won" ? { es: "el banco nos dio la razón, el dinero se queda", en: "the bank sided with us, the money stays" } : { es: "el banco le dio la razón al cliente", en: "the bank sided with the customer" } }, { href: `/panel/${d.biz}/cobros`, unaVez: `disputa-fin-${d.id}` }).catch(() => false);
 }
 
+/* 24 dic · Hasta hoy, una consulta que el banco cerraba sin contracargo quedaba como «perdida» y se le dijo al negocio que ganó el cliente. A cada perdida se le pregunta su estado real una
+   vez: si era una consulta, pasa a ganada (0611 solo lo deja en ese caso), la devolución fallida que se dio por pagada por el banco vuelve a quedar sin resolver y el negocio recibe la corrección. */
+export async function revisarConsultas(n = 20): Promise<{ miradas: number; corregidas: number }> {
+  const L = (await qAcceso<{ id: string; sid: string }>({ sistema: "disputas" }, `select id::text, stripe_dispute_id as sid from disputes where status = 'lost' and checked_at is null order by disputes.updated_at, disputes.id limit $1`, [n])).rows;
+  let miradas = 0, corregidas = 0;
+  for (const d of L) {
+    const st = await pasarela.disputaEstado(d.sid);
+    if (st === null) { await txAcceso({ sistema: "disputas" }, (c) => c.query(`update disputes set updated_at = now() where id = $1::bigint`, [d.id])); continue; } // no contestó: al final de la fila
+    miradas++;
+    const r = await txAcceso({ sistema: "disputas" }, async (c) => {
+      await candadoDeDisputa(c, d.sid);
+      const x = (await c.query<{ id: string; biz: string | null; op: string | null; city: string | null; pid: string | null }>(`select id::text, business_id as biz, operation_id::text as op, city_id as city, payment_id::text as pid from disputes where id = $1::bigint and status = 'lost' and checked_at is null for update`, [d.id])).rows[0];
+      if (!x) return null;
+      if (st !== "warning_closed") { await c.query(`update disputes set checked_at = now() where id = $1::bigint`, [x.id]); return null; }
+      await c.query(`update disputes set status = 'won', inquiry_closed_at = now(), checked_at = now(), updated_at = now() where id = $1::bigint`, [x.id]);
+      const dv = (await c.query<{ id: string }>(`update refunds set chargeback_at = null, chargeback_dispute_id = null where chargeback_dispute_id = $1::bigint returning id::text`, [x.id])).rows;
+      // Otra disputa perdida de verdad en el mismo cobro sigue mandando en él, y cubre lo suyo.
+      if (x.pid && !(await c.query(`select 1 from disputes where payment_id = $1::bigint and status in ('lost', 'accepted') limit 1`, [x.pid])).rowCount) await c.query(`update payments set failure_code = 'dispute_won', updated_at = now() where id = $1::bigint and failure_code = 'dispute_lost'`, [x.pid]);
+      else if (x.pid) await c.query(`select refunds_al_banco($1::bigint)`, [x.pid]);
+      await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('system', null, 'disputa.consulta_corregida', 'dispute', $1, $2, $3::jsonb, $4::jsonb)`,
+        [x.id, x.city, JSON.stringify({ disputa: "lost" }), JSON.stringify({ disputa: "won", banco: st, devoluciones_sin_resolver: dv.map((z) => z.id) })]);
+      return x;
+    });
+    if (!r) continue;
+    corregidas++;
+    await avisarCorreccion(r);
+  }
+  // El aviso que se cortó después de guardar: con su llave sale una sola vez.
+  for (const r of (await qAcceso<{ id: string; biz: string | null; op: string | null }>({ sistema: "disputas" }, `select id::text, business_id as biz, operation_id::text as op from disputes where inquiry_closed_at > now() - interval '2 days' order by disputes.id limit 50`)).rows) await avisarCorreccion(r);
+  return { miradas, corregidas };
+}
+async function avisarCorreccion(d: { id: string; biz: string | null; op: string | null }) {
+  if (!d.biz || !d.op) return;
+  const num = (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [d.op])).rows[0]?.n ?? "";
+  await (await import("./avisos")).avisarNegocio(d.biz, "biz_dispute_end", { num, resultado: { es: "corrección, el banco solo hizo una consulta y la cerró sin quitarte dinero. Antes te dijimos que ganó el cliente y no fue así", en: "correction, the bank only made an inquiry and closed it without taking money. We told you before that the customer won, and that was wrong" } }, { href: `/panel/${d.biz}/cobros`, unaVez: `disputa-consulta-${d.id}` }).catch(() => false);
+}
+
 /* La evidencia que ya tenemos del pedido (diseño «EVIDENCIA QUE TENEMOS»). */
 export type Evidencia = { comprado?: string; /* P-2 · el día de la compra, si no es el del servicio (un encargo) */ lineas: string[]; resumen: string; producto: string; cliente: string; fecha: string; envio: string | null };
 /* Seguridad · S-02 (revisión de 0470, B1) · Quién lee los mensajes del chat de la evidencia: la persona del equipo que mira o responde la disputa
