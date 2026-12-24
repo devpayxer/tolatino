@@ -9,6 +9,7 @@
    el mensaje (o sola). En el hilo: la foto, «Foto en revisión» (la del cliente mientras To'Latino la revisa; la tuya la ves con «EN REVISIÓN»)
    o «Foto quitada por To’Latino». «Ver traducción» ES↔EN bajo los mensajes del cliente que no están en tu idioma (lo mismo de la Comunidad,
    con el estado en `ui.tr`: traductor propio, caché y tope; el original se queda). */
+import { fechaEn } from "@/lib/zona";
 import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { ConvNeg, HiloNeg } from "@/lib/mensajes";
 import { LineaTr, traducirCon, type EstTr } from "../(app)/Traducir";
@@ -75,7 +76,7 @@ export function mensajeDetalle(c: Ctx): Sec {
   if (!x) return { blocks: [{ type: "head", t: E2("Conversación no encontrada", "Conversation not found"), onBack: c.closeDet }, { type: "empty", icon: "chat", t: E2("Esa conversación no está", "That conversation is not here"), s: E2("Vuelve a Mensajes.", "Go back to Messages.") }], ed: null };
   // 23 dic (S-73) · La vista del equipo: con quién, cuántos y la fecha. El texto no llega aquí (lib/mensajes.ts › conversacionNegocio).
   if (x.tapada) {
-    const dia = (iso: string | null) => (iso ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short", year: "numeric" }).format(new Date(iso)) : "—");
+    const dia = (iso: string | null) => (iso ? fechaEn(iso, es, d.hoy.tz, { day: "numeric", month: "short", year: "numeric" }) : "—");
     return { blocks: [
       { type: "head", eye: `${E2("CONVERSACIÓN · ", "CONVERSATION · ")}${ctxL(c, x)}`.toUpperCase(), t: x.quien, onBack: c.closeDet },
       { type: "kv", cols: 3, items: [{ k: E2("MENSAJES", "MESSAGES"), v: String(x.tapada.n) }, { k: E2("PRIMERO", "FIRST"), v: dia(x.tapada.desde) }, { k: E2("ÚLTIMO", "LAST"), v: dia(x.tapada.hasta) }] },
