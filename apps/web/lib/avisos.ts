@@ -3,7 +3,7 @@ import { qAcceso } from "./acceso-db";
 import { db } from "./db";
 import { MODO_SMS } from "./entorno";
 import { canales, destino, encolar, estadoPushSql } from "./push/cola";
-import { enviarSms } from "./sms";
+import { enviarSms, hayEnvioSms } from "./sms";
 
 /* Avisos (Super Admin secNotif): cada evento deja un aviso en la bandeja de la persona (siempre) y, si la plantilla va por
    SMS, decide si sale: lo crítico siempre; lo demás respeta sus preferencias (users.notif_prefs) y las horas de silencio
@@ -63,10 +63,10 @@ async function enBajaSms(tel: string): Promise<boolean> {
 export async function avisar(userId: string, tpl: string, v: Vars, o: { href?: string; ref?: [string, string]; sinSms?: boolean; actor?: string | null; unaVez?: string; sinPush?: boolean; grupo?: { key: string; actores: string[] } } = {}): Promise<boolean | undefined> {
   try {
     const r = (await db().query<{ grp: string; pref: string | null; sms: boolean; sms_mode: string; push: boolean; enlace: boolean; title: { es: string; en: string }; body: { es: string; en: string }; lang: string; phone: string; prefs: Record<string, boolean>; city: string | null; tz: string; silencio: boolean; pn: number }>(
-      `select tp.grp, tp.pref, tp.sms, tp.sms_mode, tp.push, tp.sms_enlace as enlace, tp.title, tp.body, u.lang, u.phone, u.notif_prefs as prefs, u.home_city_id as city, coalesce(c.timezone, 'America/New_York') as tz,
+      `select tp.grp, tp.pref, tp.sms, tp.sms_mode, tp.push, tp.sms_enlace as enlace, tp.title, case when $4 then coalesce(tp.body_plazo, tp.body) else tp.body end as body, u.lang, u.phone, u.notif_prefs as prefs, u.home_city_id as city, coalesce(c.timezone, 'America/New_York') as tz,
               extract(hour from now() at time zone coalesce(c.timezone, 'America/New_York')) not between 7 and 21 as silencio,
               (select count(*)::int from push_tokens t where ${destino("u.id", "tp.app", "$3::text[]")}) as pn
-         from notif_templates tp, users u left join cities c on c.id = u.home_city_id where tp.key = $1 and u.id = $2`, [tpl, userId, await canales()])).rows[0];
+         from notif_templates tp, users u left join cities c on c.id = u.home_city_id where tp.key = $1 and u.id = $2`, [tpl, userId, await canales(), v.vence != null])).rows[0];
     if (!r) return false;
     // 6j · El título también lleva las variables («Tus boletos para {evento}» salía con la llave escrita): guardián avisoTituloLleno.
     v = porIdioma(v, r.lang !== "en"); // AO · los valores en dos idiomas, en el de quien lo recibe
@@ -133,6 +133,17 @@ export async function smsRespaldo(nid: string): Promise<string | null> {
     await salirSms("notifications", nid, r.to, r.body, r.tpl, r.city, r.st === "pruebas", r.enlace ? r.href : null);
     return (await db().query<{ s: string }>(`select sms_status as s from notifications where id = $1::bigint`, [nid])).rows[0]?.s ?? null;
   } catch { return null; }
+}
+
+/* Seguridad · S-45 · ¿Se espera que un SMS que no es crítico le llegue ahora a este teléfono? Solo mira si hay envío de SMS (el proveedor con sus llaves), el número (si
+   pidió STOP) y la hora de la ciudad de quien lo manda: responde igual tenga o no cuenta ese número. Es lo que se le puede decir a quien invita; lo que pasó con el SMS queda en su aviso. Ante la duda, no. */
+export async function smsLlegaAhora(tel: string, ciudad: string | null): Promise<boolean> {
+  try {
+    if (!hayEnvioSms()) return false;
+    const [baja, h] = await Promise.all([enBajaSms(tel), db().query<{ noche: boolean }>(
+      `select extract(hour from now() at time zone coalesce((select timezone from cities where id = $1), 'America/New_York')) not between 7 and 21 as noche`, [ciudad])]);
+    return !baja && h.rows[0]?.noche === false;
+  } catch { return false; }
 }
 
 /* 6d · Un aviso a un TELÉFONO (el boleto que te mandan o una cortesía): si el número ya tiene cuenta, es un aviso normal (bandeja + SMS

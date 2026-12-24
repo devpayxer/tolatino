@@ -2,11 +2,12 @@ import "server-only";
 import { GOV_APARTE_SQL } from "../pro-camino";
 import { db } from "../db";
 import { AGOTADO_SQL } from "../menu";
+import { leerDietary, loDicho, type Dietary } from "../dieta";
 import type { Lang } from "./modelo";
 import { tapar } from "./tapar";
 import { usd } from "../dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { CON_PRECIO_CATALOGO, CONTROL_OK, PLAN_OFRECIDO } from "../visible-publico";
+import { CON_PRECIO_CATALOGO, CONTROL_OK, MAYORES_OK, PLAN_OFRECIDO } from "../visible-publico";
 
 /* 7f · Lo que El Compa sabe de un NEGOCIO para contestar a sus clientes (fase7-compa.md §3 «Qué datos ve · Respuesta automática»; prototipo
    datos/compa.js data()). Recibe SOLO el id del negocio y lee lo que su PÁGINA PÚBLICA ya muestra, de los temas que el dueño encendió:
@@ -19,6 +20,11 @@ import { CON_PRECIO_CATALOGO, CONTROL_OK, PLAN_OFRECIDO } from "../visible-publi
    que la página no muestre. Todo lo que sale de aquí va al modelo como DATOS (bloque marcado) y pasa por tapar(). `texto` = todo junto, para que
    el verificador acepte solo los montos, horas y plazos que están en la página (nunca los que escribió el cliente). */
 type Bi = { es: string; en: string };
+/* C-6, regla 6 · Lo que El Compa puede decir de alergias. */
+const ALERGIAS = {
+  es: "Solo vale lo que dice «lleva» o «no_lleva» de cada plato. Si un alérgeno no sale ahí, el negocio NO lo ha dicho: dilo así y pide que le pregunten al negocio antes de pedir. Nunca digas que algo no lo lleva porque no sale, ni lo deduzcas del nombre. Una opción o un extra que la persona elija puede cambiarlo: díselo.",
+  en: "Only what each dish says under “lleva” (contains) or “no_lleva” (does not contain) counts. If an allergen is not there, the business has NOT said it: say so and tell them to ask the business before ordering. Never say a dish is free of it because it is not listed, and never infer it from the name. An option or add-on they pick can change this: tell them.",
+};
 export type Tema = "hours" | "menu" | "how_to_order" | "faq";
 export const TEMAS: Tema[] = ["hours", "menu", "how_to_order", "faq"];
 export const TEMA_L: Record<Tema, Bi> = {
@@ -64,11 +70,12 @@ export async function contextoNegocio(negocio: string, lang: Lang, temas: Tema[]
     T.has("hours") ? db().query<{ desde: string; hasta: string; closed: boolean; ranges: Rango[]; label: Bi | null }>(
       `select to_char(h.date_from, 'YYYY-MM-DD') as desde, to_char(h.date_to, 'YYYY-MM-DD') as hasta, h.closed, h.ranges, h.label from special_hours h
         where h.business_id = $1 and h.status = 'active' and h.kind <> 'season' and h.date_to >= (now() at time zone $2)::date and h.date_from <= (now() at time zone $2)::date + 7 order by h.date_from limit 5`, [negocio, b.tz]) : null,
-    T.has("menu") ? db().query<{ n: Bi; cents: number | null; desde: boolean; ago: boolean; gratis: boolean; gob: boolean }>(
-      `select i.name as n, i.price_cents as cents, coalesce(i.price_from, false) as desde, i.is_free as gratis, (b.category_id = 'NEG-PRO' and (coalesce(i.svc_attrs->>'gov', '0') <> '0' or ${GOV_APARTE_SQL("i")})) as gob, ${AGOTADO_SQL("i", "c.timezone")} as ago
+    T.has("menu") ? db().query<{ n: Bi; cents: number | null; desde: boolean; ago: boolean; gratis: boolean; gob: boolean; menu: boolean; d: Dietary; tags: string[] }>(
+      `select i.name as n, i.module = 'menu' as menu, i.dietary as d, i.tags, i.price_cents as cents, coalesce(i.price_from, false) as desde, i.is_free as gratis, (b.category_id = 'NEG-PRO' and (coalesce(i.svc_attrs->>'gov', '0') <> '0' or ${GOV_APARTE_SQL("i")})) as gob, ${AGOTADO_SQL("i", "c.timezone")} as ago
          from items i join businesses b on b.id = i.business_id join cities c on c.id = b.city_id left join item_sections s on s.id = i.section_id
         where i.business_id = $1 and i.removed_at is null and i.status <> 'hidden' and i.module in ('menu', 'shop', 'svc') and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")} and ${PLAN_OFRECIDO("i")}
           and (s.id is null or (s.visible and s.removed_at is null)) and (i.module <> 'svc' or i.sell) and not coalesce(i.is_extra, false)
+          and not exists (select 1 from property_listings pl where pl.item_id = i.id and not (${MAYORES_OK("pl")} and pl.status in ('available', 'pending')))
         order by i.module, i.sort, i.id limit 30`, [negocio]) : null,
     T.has("faq") ? db().query<{ q: string; a: string }>(`select coalesce(question->>$2, question->>'es') as q, coalesce(answer->>$2, answer->>'es') as a from faqs where business_id = $1 order by sort, id limit 12`, [negocio, lang]) : null,
   ]);
@@ -91,7 +98,9 @@ export async function contextoNegocio(negocio: string, lang: Lang, temas: Tema[]
     }
   }
   const direccion = T.has("hours") ? (b.casa ? (b.radio ? (es ? `Va a domicilio hasta ${b.radio} millas de ${b.ciudad}.` : `Comes to you up to ${b.radio} miles from ${b.ciudad}.`) : null) : b.dir?.replace(/, ([A-Z][a-z]+) PA$/, ", $1, PA") ?? null) : null;
-  const items = (I?.rows ?? []).map((x) => ({ nombre: limpio(x.n?.[lang] || x.n?.es, 60), precio: (x.gratis ? (es ? "Gratis" : "Free") : x.cents ? `${x.desde ? (es ? "desde " : "from ") : ""}${usd(x.cents)}` : "") + (x.gob && (x.gratis || x.cents) ? (es ? " más la tarifa del gobierno" : " plus the government fee") : ""), agotado: !!x.ago })).filter((x) => x.nombre);
+  // C-6 (c6-menu-y-alergias.md, regla 6) · Solo lo que el negocio declaró: lo que lleva, lo que no y lo que es. Lo no dicho no viaja, y la nota dice qué significa.
+  const dicho = (d: Dietary, tags: string[]) => { const D = loDicho(d, tags), l = (L: { es: string; en: string }[]) => L.map((y) => y[lang].toLowerCase()); return { ...(D.lleva.length ? { lleva: l(D.lleva) } : {}), ...(D.no.length ? { no_lleva: l(D.no) } : {}), ...(D.es.length ? { es: l(D.es) } : {}) }; };
+  const items = (I?.rows ?? []).map((x) => ({ nombre: limpio(x.n?.[lang] || x.n?.es, 60), precio: (x.gratis ? (es ? "Gratis" : "Free") : x.cents ? `${x.desde ? (es ? "desde " : "from ") : ""}${usd(x.cents)}` : "") + (x.gob && (x.gratis || x.cents) ? (es ? " más la tarifa del gobierno" : " plus the government fee") : ""), agotado: !!x.ago, menu: x.menu, dicho: dicho(leerDietary(x.d), x.tags) })).filter((x) => x.nombre);
   const comoPedir = T.has("how_to_order") ? (b.mods ?? []).filter((m) => PEDIR[m]).map((m) => PEDIR[m]![lang]) : [];
   const preguntas = (F?.rows ?? []).map((x) => ({ q: limpio(x.q, 200), a: limpio(x.a, 400) })).filter((x) => x.q && x.a);
   const notaT = limpio(nota?.[lang] || nota?.es, 400);
@@ -102,7 +111,7 @@ export async function contextoNegocio(negocio: string, lang: Lang, temas: Tema[]
     temas: [...T].map((t) => TEMA_L[t][lang]),
     ...(T.has("hours") ? { horario, ...(proxima ? { abre_otra_vez: proxima } : {}), ...(b.cerrado_hoy ? { cerrado_hoy: true } : {}), ...(b.temp ? { cerrado_hasta: b.temp } : {}),
       ...(cambios.length ? { cambios_de_horario: cambios } : {}), ...(direccion ? { direccion } : {}) } : {}),
-    ...(T.has("menu") ? { lo_que_ofrece: items.map((x) => ({ nombre: x.nombre, precio: x.precio, ...(x.agotado ? { agotado_hoy: true } : {}) })) } : {}),
+    ...(T.has("menu") ? { lo_que_ofrece: items.map((x) => ({ nombre: x.nombre, precio: x.precio, ...(x.agotado ? { agotado_hoy: true } : {}), ...(x.menu ? x.dicho : {}) })), ...(items.some((x) => x.menu) ? { alergias: ALERGIAS[lang] } : {}) } : {}),
     ...(T.has("how_to_order") ? { como_pedir: [...comoPedir, es ? "Todo se pide desde la página del negocio en To'Latino." : "Everything is requested from the business page on To'Latino."] } : {}),
     ...(T.has("faq") && preguntas.length ? { preguntas_frecuentes: preguntas.map((x) => ({ pregunta: x.q, respuesta: x.a })) } : {}),
     ...(notaT ? { nota_del_dueno: notaT } : {}),

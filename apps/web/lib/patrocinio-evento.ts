@@ -8,6 +8,7 @@ import type { TarjetaEvt } from "./evt-publico";
 import { esSuNegocio } from "./su-persona";
 import { llave } from "./llaves-proveedores";
 import { puedeEmpezarNuevo, textoParte } from "./partes-vivas";
+import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* C-003 · Patrocinados de la página de Eventos (canvas tolatino-master+, entrega/cambios.md C-003; migración 0174). Usa la misma caja que el
    patrocinio de un negocio (lib/patrocinio.ts: cobrar, el libro, la tarjeta, errorDePuestos, fechasPeriodo):
@@ -133,6 +134,8 @@ export async function comprarPatrocinioEvento(negocio: string, evento: string, q
   if (x.dur !== "week" && x.dur !== "month" && x.dur !== "until_event") return no("Elige 1 semana, 1 mes o hasta el evento.", "Choose 1 week, 1 month or until the event.");
   if (!CLAVE.test(String(x.clave ?? ""))) return no("Vuelve a intentarlo.", "Try again.");
   if (x.desde !== "hoy" && !FECHA.test(String(x.desde ?? ""))) return no("Elige cuándo empieza.", "Choose when it starts.");
+  const tv = await tarjetaParaCobrar(quien, String(x.pm ?? ""));
+  if (!tv.ok) return { ok: false, msg: tv.mensaje };
   const card = await tarjetaDe(quien, String(x.pm ?? ""));
   if (!card) return no("Elige una tarjeta guardada.", "Choose a saved card.");
   const e = await eventoPat(null, evento, negocio);
@@ -551,7 +554,7 @@ export async function patrociniosEventosAdmin(ciudades: string[], ciudad: string
   // Cursor por id (sin offset): lo nuevo primero. Una consulta para la página con lo pagado y las cifras (sin N+1).
   const r = await db().query<PatAdm>(
     `select s.id::text, 'evento' as kind, s.business_id as negocio, e.business_id as "negEvento", b.name as nombre, coalesce(nullif(e.title->>$3, ''), e.title->>'es') as evento,
-            ${lang === "en" ? "'Events · '" : "'Eventos · '"} || ci.name as donde, s.city_id as ciudad, s.status as estado,
+            ${lang === "en" ? "'Events · '" : "'Eventos · '"} || ci.name as donde, s.city_id as ciudad, ci.timezone as tz, s.status as estado,
             to_char(s.starts_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde, to_char(s.ends_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as hasta,
             s.price_cents as precio, coalesce(pg.n, 0)::int as pagado, coalesce(pg.dev, 0)::int as devuelto, s.auto_renew as renovar, s.end_kind as "finKind", s.end_reason as "finMotivo",
             coalesce(st.views, 0)::int as vistas, coalesce(st.entries, 0)::int as entraron, coalesce(st.orders, 0)::int as pedidos,

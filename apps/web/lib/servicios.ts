@@ -1,4 +1,5 @@
 import "server-only";
+import { valor } from "./config";
 import { db } from "./db";
 import { KINDS_INSC_RUB, PLANES } from "./inscripciones-comun";
 import { herramientaSP } from "./salud-pro";
@@ -268,7 +269,7 @@ export type SvcPanel = {
   rubro: RubroSvc | null;
   model: "emp" | "comm" | "chair"; rent: number | null; comm: number | null;
   dijoSilla?: boolean; // B-0 · en el alta dijo «Rentan su silla» y quedó como Empleados: el panel se lo dice hasta que elija
-  secciones: { id: string; name: Bi; sort: number }[]; servicios: Servicio[]; gente: Persona[]; pol: Politica;
+  secciones: { id: string; name: Bi; sort: number }[]; servicios: Servicio[]; gente: Persona[]; pol: Politica; plazoMin: number; // 23 dic · en un plazo de 24 h o más, las horas que siempre tiene con el local abierto (Configuración)
   on: boolean; off: { svc: string | null; citas: string | null };
   sinQuien?: string[] | null; // PR-2a · Profesionales: los servicios de la página que nadie puede tomar (quienToma); null = con las citas apagadas no aplica
   sp: HerrSP | null; // Tu herramienta de Doctores y Profesionales (4h-2)
@@ -307,7 +308,7 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
       `select auto_approve as auto, response_min as resp, deposit_cents as dep, cancel_free_h as cxh, tolerance_min as tol, staff_pick as pick, expires_h as exp, close_cut_min as corte from booking_policies where business_id = $1`, [negocio]),
   ]);
   const x = b.rows[0]!, off = x.off ?? {}, rub = rubroSP(x.cat);
-  const toman = x.cat === "NEG-PRO" ? await (await import("./citas-salud")).tomanSP(negocio, "NEG-PRO") : null;
+  const toman = x.cat === "NEG-PRO" ? await (await import("./pro-toman")).tomanPro(negocio) : null;
   const hacen = (id: string) => H.rows.filter((h) => h.item === id).map((h) => h.member);
   return {
     sinQuien: toman ? I.rows.filter((s) => !s.extra && !s.oculto && s.adm == null && s.k !== "walk" && !toman(hacen(s.id)).length).map((s) => s.id) : null,
@@ -321,7 +322,7 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
     // Venta de Autos (4ic): los vehículos viven en vehicle_listings (no salen en Servicios) y «Inventario del lote».
     autos: x.cat === "NEG-DEALER" ? await (await import("./autos")).herramientaAutos(negocio) : null, model: x.model, rent: x.rent, comm: x.comm, dijoSilla: x.silla, secciones: S.rows,
     servicios: I.rows.map((s) => ({ ...s, hacen: H.rows.filter((h) => h.item === s.id).map((h) => ({ id: h.member, cents: h.cents })) })),
-    gente: G.rows, pol: P.rows[0] ?? POL_DEF, on: (x.mods ?? []).includes("citas"),
+    gente: G.rows, pol: P.rows[0] ?? POL_DEF, plazoMin: await valor("plazo_min_abierto_h"), on: (x.mods ?? []).includes("citas"),
     // 6b · Noche especial: los eventos del negocio a los que puede llevar (la página pública sale solo si están en vivo).
     eventos: x.cat === "NEG-NOCHE" ? (await db().query<{ id: string; t: Bi; dia: string; vivo: boolean }>(
       `select e.id::text, e.title as t, e.start_date::text as dia, exists (select 1 from event_dates d where d.event_id = e.id and d.listable) as vivo

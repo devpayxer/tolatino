@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "./db";
-import { tomanSP } from "./citas-salud";
+import { tomanPro } from "./pro-toman";
 import { GOV_APARTE_SQL, UNA_VEZ_SQL } from "./pro-camino";
 import { SERVICIO_VIVO } from "./visible-publico";
 import { herramientaSP } from "./salud-pro";
@@ -14,13 +14,13 @@ export type ProfPro = { id: string; nombre: string; foto: string | null; langs: 
 export type ProPublico = {
   negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
   secciones: { id: string; name: Bi }[]; servicios: SvcPro[]; gente: ProfPro[]; h: HerrPro;
-  lic: { titulo: Bi; puede: Bi } | null; cant: Bi | null; langs: string[]; booking: boolean; licRev: boolean;
+  lic: { titulo: Bi; puede: Bi } | null; cant: Bi | null; langs: string[]; booking: boolean; licRev: boolean; auto: boolean; // auto: confirma al instante (no hay plazo que decir)
 };
 
 export async function proPublico(negocio: string): Promise<ProPublico | null> {
-  const b = (await db().query<{ id: string; name: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; cat: string; attrs: Record<string, unknown>; langs: string[] }>(
+  const b = (await db().query<{ id: string; name: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, unknown> | null; cat: string; attrs: Record<string, unknown>; langs: string[]; auto: boolean }>(
     `select b.id, b.name, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
-            b.modules_on as mods, b.modules_off as off, b.category_id as cat, b.category_attrs as attrs, b.languages as langs
+            b.modules_on as mods, b.modules_off as off, b.category_id as cat, b.category_attrs as attrs, b.languages as langs, coalesce((select p.auto_approve from booking_policies p where p.business_id = b.id), false) as auto
        from businesses b where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   if (!b || b.cat !== "NEG-PRO" || (b.off ?? {}).svc) return null;
   const [S, I, G, L, H, R, toman] = await Promise.all([
@@ -41,7 +41,7 @@ export async function proPublico(negocio: string): Promise<ProPublico | null> {
         where l.business_id = $1 and (l.member_id is null or m.status = 'active') and l.status = 'valid' order by l.member_id is not null, l.sort limit 1`, [negocio]),
     herramientaSP(negocio, "pro"),
     db().query(`select 1 from licenses l left join business_members m on m.id = l.member_id where l.business_id = $1 and l.status = 'review' and (l.member_id is null or m.status = 'active') limit 1`, [negocio]),
-    tomanSP(negocio, "NEG-PRO"),
+    tomanPro(negocio),
   ]);
   if (!H || H.rubro !== "pro" || !I.rows.length) return null;
   // PR-2a · Se ofrece pedir solo lo que alguien puede tomar, con la regla del motor (quienToma); lo demás dice «Llama».
@@ -53,6 +53,6 @@ export async function proPublico(negocio: string): Promise<ProPublico | null> {
     secciones: S.rows.filter((s) => usados.has(s.id)), servicios, gente: G.rows.filter((p) => (p.lic || !H.legal) && (!hay.size || hay.has(p.id))), h: H,
     lic: L.rows[0] ?? null, cant: cant && cant.es ? cant : null, langs: b.langs ?? ["es"],
     // 4l: la consulta se pide en línea (/n/{id}/tramite) cuando la oficina toma citas y alguien puede tomar algo.
-    booking: hay.size > 0, licRev: (R.rowCount ?? 0) > 0,
+    booking: hay.size > 0, licRev: (R.rowCount ?? 0) > 0, auto: b.auto,
   };
 }

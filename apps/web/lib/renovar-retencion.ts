@@ -4,6 +4,7 @@ import { db, tx } from "./db";
 import { HORAS_LLAVE_STRIPE as HORAS_LLAVE, soltarSuelta, type ContextoSuelta, type Suelta } from "./cobros";
 import { pasarela } from "./pagos/pasarela";
 import { SIN_RESPUESTA } from "./cobro-fuera";
+import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* 9t6 (21 nov, 0204) · Renovar una retención (el depósito de una renta: lib/rentas.ts › barrerRentas; lo retenido de un estimado o de «algo más»:
    lib/estimados.ts › renovarRetenciones). La tarjeta suelta una autorización a los 7 días (HORAS_VIVE); a las HORAS_RENOVAR se vuelve a retener fuera de
@@ -83,6 +84,8 @@ export async function renovarRetencion(x: Renovar): Promise<Quedo> {
   // 29 nov · La tarjeta es la que anotar leyó bajo el candado de los cobros de la renta (f.pm), no la que el flujo leyó antes.
   const pm = f.pm;
   if (!f.enviada && (!x.destino || !pm)) return cerrarSin(x, f.id, "sin_tarjeta", false);
+  // 23 dic (TAR-1) · Y la que su dueña ya quitó tampoco se manda: es no tener tarjeta.
+  if (!f.enviada && !(await tarjetaParaCobrar(x.uid, pm!)).ok) return cerrarSin(x, f.id, "sin_tarjeta", false);
   // (2) Se manda (o se reintenta con la MISMA llave) solo si nunca se mandó, o si Stripe todavía la recuerda Y la vieja sigue viva.
   if (!f.enviada || (f.llave && f.viva)) {
     const m = (await db().query<{ gref: string | null }>(`update hold_renewals set gateway_ref = case when sent_at is null then 'hold_renewals:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()) where id = $1::bigint and status = 'pending' returning gateway_ref as gref`, [f.id])).rows[0];

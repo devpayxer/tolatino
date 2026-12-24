@@ -19,7 +19,7 @@ export const LANGS_SALUD: [string, string][] = [["es", "Español"], ["en", "Engl
 
 export type Aseguradora = { key: string; kind: "pub" | "priv"; name: Bi };
 export type HerrSalud = {
-  rubro: "salud"; ins: string[]; sin: boolean; cash: number; langs: string[]; tele: boolean; nuevos: boolean; walk: boolean; wait: number; escala: boolean; sinid: boolean; interp: boolean; cat: Aseguradora[];
+  rubro: "salud"; ins: string[]; sin: boolean; cash: number | null; langs: string[]; tele: boolean; nuevos: boolean; walk: boolean; wait: number; escala: boolean; sinid: boolean; interp: boolean; cat: Aseguradora[];
 };
 export type GovLinea = { id: string; name: Bi; cents: number; gov: number; /* la lleva y falta decir cuánto */ gx: boolean };
 export type HerrPro = { rubro: "pro"; kind: ProKind; legal: boolean; days: number; warr: number; est: boolean; cos: number; cmp: boolean; plan: boolean; urgente: boolean; dijo: DichoPro[]; gov: GovLinea[] };
@@ -36,7 +36,7 @@ export type HerrSP = HerrSalud | HerrPro;
 export function resumenSP(h: HerrSP, es: boolean, lic?: { ok: number; rev: number }): string {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (h.rubro === "salud") {
-    return `${h.ins.length}${E2(" seguros", " insurers")}${h.sin ? E2(` · sin seguro ${usd(h.cash)}`, ` · uninsured ${usd(h.cash)}`) : ""}${h.walk ? E2(` · espera ~${h.wait} min`, ` · wait ~${h.wait} min`) : ""}`
+    return `${h.ins.length}${E2(" seguros", " insurers")}${h.sin ? h.cash ? E2(` · sin seguro ${usd(h.cash)}`, ` · uninsured ${usd(h.cash)}`) : E2(" · falta el precio sin seguro", " · uninsured price missing") : ""}${h.walk ? E2(` · espera ~${h.wait} min`, ` · wait ~${h.wait} min`) : ""}`
       + `${h.escala ? E2(" · según ingresos", " · income-based") : ""}${h.sinid ? E2(" · sin papeles", " · no papers") : ""}${h.nuevos ? "" : E2(" · sin pacientes nuevos", " · no new patients")} · ${h.langs.map((l) => l.toUpperCase()).join(" · ")}`;
   }
   const ok = lic?.ok ?? 0, rv = lic?.rev ?? 0;

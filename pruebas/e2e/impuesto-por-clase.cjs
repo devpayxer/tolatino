@@ -32,7 +32,7 @@ const cuenta = async (C) => {
   ok(D.redondearImpuesto(D.impuestoExacto(333, 8.875) + D.impuestoExacto(333, 8.875)) === 59 && D.impuestoDeLinea(333, 8.875) * 2 === 60, 'sumar y redondear una vez (59) no es redondear cada línea (60): lo decide quien llama');
   ok([null, undefined, '', ' ', NaN, -1, 100.5, 8.8755, 'x'].every((p) => D.impuestoDeLinea(1000, p) === null && D.impuestoExacto(1000, p) === null), 'sin tasa, o con una que no vale, da null: nunca 0');
   ok(D.impuestoDeLinea(1000, 0) === 0, 'una tasa 0 de verdad da 0');
-  ok(D.milesimasDeTexto('8.875') === 8875 && D.milesimasDeTexto('0') === 0 && D.milesimasDeTexto('6.25') === 6250 && ['-5', '5 %', '8.8755', '1e1', '8,5', '', '.5', null, 5].every((t) => D.milesimasDeTexto(t) === null), 'lo que escribe el equipo se lee estricto');
+  ok(D.milesimasDeTexto('8.875') === 8875 && D.milesimasDeTexto('0') === 0 && D.milesimasDeTexto('6.25') === 6250 && D.milesimasDeTexto('8,5') === 8500 && ['-5', '5 %', '8.8755', '1e1', '8,875', '', '.5', null, 5].every((t) => D.milesimasDeTexto(t) === null), 'lo que escribe el equipo se lee estricto');
 };
 
 const base = async (C) => {

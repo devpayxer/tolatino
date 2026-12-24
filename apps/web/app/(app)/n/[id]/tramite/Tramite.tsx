@@ -11,6 +11,7 @@ import type { HorasSalud } from "@/lib/citas-salud";
 import { licenciaDice, precioPro, soloSiGanas, usd } from "@/lib/pro-comun";
 import type { ProPublico } from "@/lib/pro-publico";
 import { horasDeTramite, pedirTramite } from "./acciones";
+import { PlazoAntes } from "../../../pago/PlazoAntes";
 import { uuid } from "@/lib/uuid";
 import { diasTxt } from "@/lib/plazo-txt";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -144,12 +145,14 @@ export function Tramite({ pp, svcId, con0, notaDias, es, yo }: { pp: ProPublico;
     </div>
   );
   const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  // Si confirma al instante no hay plazo que decir (como en Booking y Visita).
+  const antes = pp.auto ? null : <PlazoAntes negocio={pp.negocio.id} i={i} m={hSel} quien={pp.negocio.nombre} es={es} />;
   const enviarL = E2("Enviar solicitud", "Send request");
   return (
     <div className="min-h-[100dvh] bg-paper">
       <div data-screen-label="APP-NEG-PRO-BOOKING · móvil" className="pb-[150px] lg:hidden">
         <div className="sticky top-[57px] z-20 grid"><StepHeader title={T[paso]} step={paso + 1} total={3} backLabel={E2("Volver", "Back")} onBack={paso > 0 ? () => { setPaso(paso - 1); window.scrollTo({ top: 0 }); } : volver} /></div>
-        <div className="flex flex-col gap-3 px-4 pt-4">{paso === 0 && bloque0}{paso === 1 && bloque1}{paso === 2 && <>{resumen}{pago}{bueno}</>}{errorBox}</div>
+        <div className="flex flex-col gap-3 px-4 pt-4">{paso === 0 && bloque0}{paso === 1 && bloque1}{paso === 2 && <>{resumen}{antes}{pago}{bueno}</>}{errorBox}</div>
         <div data-screen-label="Booking · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px]">
           <div className="flex items-center gap-3.5">
             <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{E2("HOY PAGAS", "TODAY YOU PAY")}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{s.gratis ? E2("Gratis", "Free") : "$0"}</div></div>
@@ -168,7 +171,7 @@ export function Tramite({ pp, svcId, con0, notaDias, es, yo }: { pp: ProPublico;
             <div><div className="mb-3 font-display text-[20px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Antes de enviar", "Before you send")}</div>{bueno}</div>
           </div>
           <aside className="sticky top-[96px] flex flex-col gap-3">
-            {resumen}{pago}
+            {resumen}{antes}{pago}
             <div className="flex flex-col gap-3 rounded-[22px] border border-ink/10 bg-white px-5 py-[18px] shadow-[var(--shadow-float)]">
               {!listo && <div className="text-center text-[12px] font-bold text-pro-ink">{falta}</div>}
               <div className="flex items-center gap-3.5">

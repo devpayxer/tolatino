@@ -238,16 +238,17 @@ export async function invitarBeta(s: Staff, ciudadId: string, telefono: string, 
   if (!s.puede("ciud", "aprobar") || !suya(s, ciudadId)) return mal("Tu rol no invita a la beta de esta ciudad.", "Your role cannot invite to this city's beta.");
   if (!tel) return mal("Revisa el teléfono: 10 dígitos de EE. UU.", "Check the phone: 10 US digits.");
   if (m.length < 3) return mal("Escribe el motivo.", "Write the reason.");
+  let sinCuenta = false; // S-45 · no hay cuenta con ese teléfono: queda en la auditoría
   return tx(async (c) => {
     const ci = await ciudad(c, ciudadId);
     if (!ci || ci.status !== "beta") return mal("Se invita a una ciudad en beta.", "You invite to a city in beta.");
     const u = (await c.query<{ id: string; n: string | null }>(`select id::text, first_name as n from users where phone = $1 and status <> 'deleted'`, [tel])).rows[0];
-    if (!u) return mal("Esa persona todavía no tiene cuenta: que entre una vez con su teléfono y la invitas.", "That person has no account yet: they sign in once with their phone and you invite them.");
+    if (!u) { sinCuenta = true; return mal("Esa persona todavía no tiene cuenta: que entre una vez con su teléfono y la invitas.", "That person has no account yet: they sign in once with their phone and you invite them."); }
     const r = await c.query(`insert into city_beta_invites (city_id, user_id, invited_by, reason, is_test) select $1, $2::uuid, $3, $4, u.is_test from users u where u.id = $2::uuid on conflict do nothing`, [ciudadId, u.id, s.id, m]);
     if (!r.rowCount) return mal("Esa persona ya está invitada.", "That person is already invited.");
     await auditar(c, { actor: s.id, action: "ciud.beta.invitar", targetKind: "user", targetId: u.id, city: ciudadId, after: { ciudad: ci.name, telefono: mascara(tel) }, reason: m });
     return bien(`Invitada a la beta de ${ci.name}: la ve abierta desde ya.`, `Invited to the ${ci.name} beta: they see it open from now on.`);
-  });
+  }).finally(async () => { if (sinCuenta) await (await import("../admin-busqueda-rastro")).rastroSinResultado(s, { tel }, "ciudades.beta", { ciudad: ciudadId }); });
 }
 
 export async function quitarInvitacion(s: Staff, invitacion: string, motivo: string): Promise<Res> {

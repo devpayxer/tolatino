@@ -13,7 +13,7 @@ import { useVerificacion } from "../../pago/Verificacion";
 import { citaAccion, estimadoDecidir, extraDecidir } from "./acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
-import { reciboLocal } from "@/lib/pago-local";
+import { ReciboCita } from "./ReciboCita";
 
 type N = "Icon" | "Button";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -77,7 +77,9 @@ export function EstimadoCliente({ c, es, pago, aviso }: { c: CitaVista; es: bool
   const pm = conTarjeta ? tarjeta?.pm ?? null : null, faltaTarjeta = conTarjeta && !tarjeta;
   const garantia = c.garantia ? (() => { const [m, mi] = c.garantia.split("|").map(Number); return `${m} ${E2("meses", "months")}${mi ? ` / ${mi!.toLocaleString("en-US")} ${E2("millas", "miles")}` : ""}`; })() : null;
   // 22 dic (D5) · Al cerrar se cobra solo lo que está retenido (d.cierre.tarjeta); lo demás se le paga al negocio en persona y el botón no dice «pagar».
-  const seCobra = d.cierre.tarjeta, enLocal = d.cierre.local, lp = c.st === "done" && c.enPersona && c.enPersona.falta > 0 ? { ...reciboLocal(es, c.enPersona.como, who), n: c.enPersona.falta } : null;
+  const seCobra = d.cierre.tarjeta, enLocal = d.cierre.local;
+  // Cuánto bajó lo final de lo aprobado (la rebaja acordada tiene su línea).
+  const masBarato = d.aprobado + d.base - d.credito - d.final - d.rebaja;
 
   return (
     <>
@@ -160,24 +162,27 @@ export function EstimadoCliente({ c, es, pago, aviso }: { c: CitaVista; es: bool
             {[...(base ? [[auto ? E2("Diagnóstico o servicio", "Diagnosis or service") : E2("Visita o servicio", "Visit or service"), dinero(base)]] : []),
               ...[...(est?.lineas ?? []), ...e.extras].filter((l) => l.dec === "ok").map((l) => [nm(l.t), dinero(l.final ?? l.tot)]),
               ...(d.credito ? [[auto ? E2("Se descuenta el diagnóstico", "Diagnosis credited") : E2("La visita se descuenta", "Visit credited"), `−${dinero(d.credito)}`]] : []),
-              ...(d.dep || d.vuelve ? [[E2("Depósito pagado al reservar", "Deposit paid at booking"), `−${dinero(d.dep + d.volvio)}`]] : []),
-              ...(d.vuelve ? [[d.volvio >= d.vuelve ? E2("Volvió a tu tarjeta", "Back on your card") : E2("Vuelve a tu tarjeta", "Goes back to your card"), dinero(d.vuelve)]] : [])].map(([k, v], i) => (
+              ...(d.rebaja ? [[E2("Rebaja acordada", "Agreed discount"), `−${dinero(d.rebaja)}`]] : []),
+              // Cerrada, el depósito y lo que volvió los dice el pie, con la cuenta hecha.
+              ...(!d.recibo && (d.dep || d.vuelve) ? [[E2("Depósito pagado al reservar", "Deposit paid at booking"), `−${dinero(d.dep + d.volvio)}`]] : []),
+              ...(!d.recibo && d.vuelve ? [[d.volvio >= d.vuelve ? E2("Volvió a tu tarjeta", "Back on your card") : E2("Vuelve a tu tarjeta", "Goes back to your card"), dinero(d.vuelve)]] : [])].map(([k, v], i) => (
               <div key={`${k}${i}`} className="flex gap-2.5"><span className="min-w-0 flex-1 text-[12.5px] font-semibold leading-[1.45] text-ink/65">{k}</span><span className="text-[13px] font-bold">{v}</span></div>))}
           </div>
-          <div className="mt-3 flex items-baseline gap-2.5 border-t border-ink/[.08] pt-3">
-            <span className="flex-1 font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{c.st === "done" ? (d.cobrado || !lp ? E2("COBRADO", "CHARGED") : lp.k.toUpperCase()) : d.retenido ? E2("RETENIDO AHORA", "HELD NOW") : E2("POR AHORA", "SO FAR")}</span>
-            <span className="font-display text-[20px] font-extrabold leading-none">{dinero(c.st === "done" ? (d.cobrado || lp?.n || 0) : d.retenido)}</span>
-          </div>
-          <div className="mt-2 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{c.st === "done"
-            ? `${d.cobrado ? E2("Se cobró a tu tarjeta en la app.", "Charged to your card in the app.") : lp ? lp.s : E2("No quedó nada por pagar.", "Nothing left to pay.")}${d.cobrado && lp ? ` ${lp.k}: ${dinero(lp.n)}. ${lp.s}` : ""}${d.liberado ? E2(` Se liberaron ${dinero(d.liberado)}.`, ` ${dinero(d.liberado)} released.`) : ""}${d.aprobado + (d.base - d.credito) > d.final ? E2(` Lo final salió ${dinero(d.aprobado + d.base - d.credito - d.final)} más barato de lo aprobado.`, ` The final came in ${dinero(d.aprobado + d.base - d.credito - d.final)} under what you approved.`) : ""}`
-            : d.retenido ? `${E2("Retenido en tu ", "Held on your ")}${d.pagos.find((p) => p.st === "held")?.tarjeta ?? E2("tarjeta", "card")}${E2(". Se cobra al final solo lo que aprobaste.", ". Only what you approved is charged at the end.")}${d.local ? E2(` Pagas ${dinero(d.local)} en el local.`, ` You pay ${dinero(d.local)} in person.`) : ""}`
+          {d.recibo ? <ReciboCita es={es} r={d.recibo} como={c.enPersona?.como ?? null} negocio={who}
+            mas={`${d.liberado ? E2(` Se liberaron ${dinero(d.liberado)}.`, ` ${dinero(d.liberado)} released.`) : ""}${masBarato > 0 ? E2(` Lo final salió ${dinero(masBarato)} más barato de lo aprobado.`, ` The final came in ${dinero(masBarato)} under what you approved.`) : ""}`} /> : <>
+            <div className="mt-3 flex items-baseline gap-2.5 border-t border-ink/[.08] pt-3">
+              <span className="flex-1 font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{d.retenido ? E2("RETENIDO AHORA", "HELD NOW") : E2("POR AHORA", "SO FAR")}</span>
+              <span className="font-display text-[20px] font-extrabold leading-none">{dinero(d.retenido)}</span>
+            </div>
+            <div className="mt-2 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{d.retenido ? `${E2("Retenido en tu ", "Held on your ")}${d.pagos.find((p) => p.st === "held")?.tarjeta ?? E2("tarjeta", "card")}${E2(". Se cobra al final solo lo que aprobaste.", ". Only what you approved is charged at the end.")}${d.local ? E2(` Pagas ${dinero(d.local)} en el local.`, ` You pay ${dinero(d.local)} in person.`) : ""}`
               : d.local ? E2(`Pagas ${dinero(d.local)} en ${who} al terminar. No se ha cobrado nada en la app.`, `You pay ${dinero(d.local)} at ${who} when done. Nothing has been charged in the app.`) : E2("No se ha cobrado ni retenido nada.", "Nothing has been charged or held.")}</div>
+          </>}
         </div>
       )}
       {V.hoja}
       {hoja && pago && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk} nota={E2("Se retiene solo lo que apruebas. Al final se cobra lo final y se libera el resto.", "Only what you approve is held. At the end the final amount is charged and the rest released.")}
-          onClose={() => setHoja(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (declinada && t.pm !== declinada) setError(null); }} />
+          onClose={() => setHoja(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); }} />
       )}
     </>
   );

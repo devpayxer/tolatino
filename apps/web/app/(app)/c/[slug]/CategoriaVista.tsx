@@ -273,7 +273,7 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
   return (
     <Armazon clave={slug} movil={movil} es={es} buscar={{ ph: L(`Buscar en ${P.title.es}`, `Search ${P.title.en}`), slug, label: P.title[lang] }} titulo={P.title[lang]} cifras={cifrasTxt} volverHref="/negocios"
       txt={{ filters: t.filters, seeN: t.seeN.replace("{n}", String(n)), resultados: `${n} ${n === 1 ? t.result : t.results}`, mapa: L("Mapa", "Map"), limpiar: t.clear, volver: t.allCatsTitle, prev: t.prev, next: t.next, paginas: L("Páginas", "Pages"),
-        pagina: L(`Página ${res.pagina + 1} de ${res.paginas}`, `Page ${res.pagina + 1} of ${res.paginas}`), irA: (p) => L(`Ir a la página ${p}`, `Go to page ${p}`), quitar: L("Quitar", "Remove"), ordenar: L("Ordenar", "Sort"), sinResultados: L("Sin resultados", "No results") }}
+        pagina: L(`Página ${res.pagina + 1} de ${res.paginas}`, `Page ${res.pagina + 1} of ${res.paginas}`), irA: (p) => L(`Ir a la página ${p}`, `Go to page ${p}`), quitar: L("Quitar", "Remove"), ordenar: L("Ordenar", "Sort"), sinResultados: L("Sin resultados", "No results"), proPrimero: t.proFirst }}
       banda={banda || tuFechaChip ? <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>{banda}{tuFechaChip}</div> : undefined}
       pestanas={tabsUi} pestanasAria={L("Cómo explorar", "How to explore")} iconos={items} iconosAria={pestana ? pestana.titulo : ""} anchoItem={anchoItem}
       spons={patrocinados.length > 0 ? <Patrocinados items={patrocinados} titulo={t.spon} es={es} bajo /> : null}

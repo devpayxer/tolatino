@@ -19,9 +19,9 @@ const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) ret
   const a = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage();
   a.on('pageerror', (e) => err.push(e.message)); a.on('console', (x) => { if (x.type() === 'error' && !/Failed to load|404|pexels|ERR_/.test(x.text())) err.push('console ' + x.text()); });
   await entrar(a, '5705550199');
-  await a.goto(B + '/admin/transacciones?tab=sal'); await verV(a.getByText(/Cita de salud · seguro (aceptado|no aceptado)|Cita de salud · sin seguro/));
+  await a.goto(B + '/admin/transacciones?tab=sal'); await verV(a.getByText(/Cita de salud · nada se cobra en la app/).first());
   ok(!(await vis(a.getByText(/Consulta de medicina general/))), 'Doctores: la fila no dice el servicio');
-  ok(!!(await vis(a.getByText(/Cita de salud · seguro aceptado · nada se cobra en la app/).first())), 'Doctores: «seguro aceptado · nada se cobra en la app»');
+  ok(!(await vis(a.getByText(/seguro (no )?aceptado|Cita de salud · sin seguro/).first())), 'Doctores: la fila tampoco dice nada del seguro de la persona (S-77)');
   await a.screenshot({ path: OUT + 'o1-tx-doctores-d.png' });
   await a.goto(B + '/admin/transacciones?tab=pro'); await verV(a.getByText(/total por escrito \$[\d,]+/).first());
   ok(!!(await vis(a.getByText(/total por escrito \$800(\.00)? · trámite terminado/).first())), 'Profesionales: total por escrito $800 (con el extra de $60 que aceptó: la cifra que ven ella y la oficina) · trámite terminado');

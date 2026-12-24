@@ -6,7 +6,7 @@
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type ComponentType, type MouseEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type ComponentType, type MouseEvent } from "react";
 import type { Seguro } from "@/lib/mis-seguros";
 import { compat, nombreSeguro, precioSalud, type SeguroRef } from "@/lib/salud-compat";
 import type { SaludPublico, SvcPub } from "@/lib/salud-publico";
@@ -51,25 +51,26 @@ export function useSalud(sp: SaludPublico | null, es: boolean, alElegir?: (id: s
     { title: E2("OTROS", "OTHER"), items: sp.servicios.filter((s) => !sp.secciones.some((sc) => sc.id === s.sec)).map(item) }].filter((x) => x.items.length);
   const notes: [string, string][] = [["emergency", E2("Si es una emergencia, llama al 911. Dolor de pecho, falta de aire, sangrado fuerte o señales de derrame: no esperes una cita.", "If it is an emergency, call 911. Chest pain, trouble breathing, heavy bleeding or stroke signs: do not wait for an appointment.")]];
   if (tg("medesp")) notes.push(["language", E2("El médico habla español. Cada profesional dice sus idiomas en Staff.", "The doctor speaks Spanish. Each provider lists their languages in Staff.")]);
-  else if (sp.h.interp) notes.push(["language", E2("Intérprete gratis por teléfono en cada consulta.", "Free phone interpreter at every visit.")]);
+  else if (sp.h.interp) notes.push(["language", E2("El consultorio ofrece intérprete sin costo. Pídelo al hacer tu cita.", "The clinic offers a free interpreter. Ask for one when you book.")]);
   else if (sp.h.langs.includes("es")) notes.push(["language", E2("Personal bilingüe en recepción.", "Bilingual front desk.")]);
   if (sp.h.escala) notes.push(["dollar", E2("Si no tienes seguro, pagas según tus ingresos.", "If uninsured, you pay based on income.") + (sp.h.sinid ? E2(" No piden papeles ni seguro social.", " No papers or SSN required.") : "")]);
   notes.push(["calendar", soloSinCita ? E2("No toma citas: llegas y te atienden por orden. La espera se actualiza aquí.", "No appointments: walk in and you are seen in order. The wait updates here.")
     : !sp.h.nuevos ? E2("Por ahora solo atiende a sus pacientes: si ya eres paciente, pide tu cita aquí.", "For now it only sees its own patients: if you already are one, request your visit here.")
       : E2("Booking es una solicitud: el consultorio revisa tu seguro y confirma la hora.", "Booking is a request: the clinic checks your insurance and confirms the time.")]);
   const insL = sp.h.ins.map((k) => { const c = sp.cat.find((z) => z.key === k); return c ? nm(c.name).replace(/ \(.*\)$/, "") : k; });
+  const sinL = !sp.h.sin ? E2("No atienden", "Not seen") : sp.h.cash ? usd(sp.h.cash) : E2("Pregunta el precio", "Ask the price");
   const riel = [soloSinCita || sp.espera ? { k: E2("SIN CITA AHORA", "WALK-IN NOW"), v: sp.espera ? E2(`Espera ~${sp.espera.min} min`, `~${sp.espera.min} min wait`) : E2("Llega y te atienden", "Walk in") } : { k: E2("SEGUROS", "INSURANCE"), v: `${sp.h.ins.length}` },
     { k: E2("SEGUROS", "INSURANCE"), v: insL.slice(0, 2).join(" · ") || "—" },
-    tg("medesp") ? { k: E2("IDIOMA", "LANGUAGE"), v: E2("El médico habla español", "Doctor speaks Spanish") } : { k: E2("SIN SEGURO", "UNINSURED"), v: sp.h.sin ? usd(sp.h.cash) : "—" }];
-  if (!(soloSinCita || sp.espera)) riel[0] = { k: E2("SIN SEGURO", "UNINSURED"), v: sp.h.sin ? usd(sp.h.cash) : "—" };
+    tg("medesp") ? { k: E2("IDIOMA", "LANGUAGE"), v: E2("El médico habla español", "Doctor speaks Spanish") } : { k: E2("SIN SEGURO", "UNINSURED"), v: sinL }];
+  if (!(soloSinCita || sp.espera)) riel[0] = { k: E2("SIN SEGURO", "UNINSURED"), v: sinL };
   // Cada dato una sola vez: si «SIN SEGURO» pasó al primer lugar, no se repite al final.
   for (let j = riel.length - 1; j > 0; j--) if (riel.findIndex((x) => x.k === riel[j]!.k) < j) riel.splice(j, 1);
-  const desde = seg && cp?.ok && !cp.sinSeguro ? E2("Con tu seguro", "With your insurance") : sp.h.sin ? `${E2("Sin seguro ", "Uninsured ")}${usd(sp.h.cash)}` : E2("Servicios", "Services");
+  const desde = seg && cp?.ok && !cp.sinSeguro ? E2("Con tu seguro", "With your insurance") : sp.h.sin && sp.h.cash ? `${E2("Sin seguro ", "Uninsured ")}${usd(sp.h.cash)}` : E2("Servicios", "Services");
   const llamar = () => { if (sp.negocio.telefono) location.href = `tel:${sp.negocio.telefono}`; };
   const llegar = () => abrirComoLlegar({ dir: sp.negocio.direccion ?? sp.negocio.nombre });
   return {
     sp, es, E2, nm, secs, notes, seg, segs, cp, riel, desde, soloSinCita, insL, tg, hoja, abrir: (id: string, e?: MouseEvent) => { stop(e); setHoja(id); }, cerrar: () => setHoja(null),
-    segHoja, setSegHoja, setTmp, elegir: (id: string) => { setSel(id); alElegir?.(id); }, top: sp.servicios.slice(0, 4).map(item), llamar, llegar, router,
+    segHoja, setSegHoja, setTmp, elegir: (id: string) => { setSel(id); alElegir?.(id); }, cita: !!alElegir, sel, top: sp.servicios.slice(0, 4).map(item), llamar, llegar, router,
   };
 }
 export type Sa = NonNullable<ReturnType<typeof useSalud>>;
@@ -84,7 +85,7 @@ function TuSeguro({ v }: { v: Sa }) {
         <span className="block font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{s ? E2("TU SEGURO", "YOUR INSURANCE") : E2("¿ACEPTAN TU SEGURO?", "DO THEY TAKE YOUR INSURANCE?")}</span>
         <span className="mt-1 block text-[14.5px] font-bold leading-[1.3]">{s ? nombreSeguro(s, v.sp.cat, v.es) : E2("Agrega tu seguro", "Add your insurance")}</span>
         {s?.last4 ? <span className="mt-[3px] block font-mono text-[9.5px] font-semibold tracking-[0.04em] text-ink/60">••• {s.last4}</span>
-          : !s ? <span className="mt-[3px] block text-[12px] font-medium leading-[1.45] text-ink/60">{E2("Te decimos si lo aceptan y cuánto pagas en cada servicio.", "We tell you if they take it and what you pay for each service.")}</span> : null}
+          : !s ? <span className="mt-[3px] block text-[12px] font-medium leading-[1.45] text-ink/60">{E2("Te decimos si lo aceptan y el precio sin seguro.", "We tell you if they take it and the uninsured price.")}</span> : null}
         {v.cp && <span className="mt-1.5 flex items-center gap-[5px] text-[11.5px] font-bold" style={{ color: v.cp.ok ? "var(--tl-open-text)" : "var(--tl-pro-ink)" }}><Icon name={v.cp.ok ? "check" : "warning"} size={13} color="currentColor" />{v.cp.t}</span>}
       </span>
       <span className="flex-none text-[12.5px] font-bold text-action">{s ? E2("Cambiar", "Change") : E2("Agregar", "Add")}</span>
@@ -149,8 +150,9 @@ export function SaHoja({ v }: { v: Sa }) {
     const q = new URLSearchParams({ s: s.id }); if (con !== "any") q.set("c", con); if (v.seg && v.seg.cuenta) q.set("seg", v.seg.id);
     v.router.push(`/n/${sp.negocio.id}/consulta?${q.toString()}`);
   };
-  const pagoT = P.cubierta ? E2("Con tu seguro no pagas esta consulta. Lleva tu tarjeta del seguro.", "With your insurance you do not pay for this visit. Bring your insurance card.")
-    : P.l === E2("Copago", "Copay") ? E2("Pagas tu copago en la consulta. Nada se cobra antes.", "You pay your copay at the visit. Nothing is charged before.")
+  const pagoT = P.declarado ? E2("El consultorio dice que normalmente no tiene costo con tu seguro. Confírmalo con ellos antes de ir.", "The clinic says it usually has no cost with your insurance. Confirm with them before you go.")
+    : P.copago ? E2("Pregunta tu copago al consultorio o a tu seguro. Pagas en la consulta; nada se cobra antes.", "Ask the clinic or your insurer about your copay. You pay at the visit; nothing is charged before.")
+    : !sp.clinica.sin && v.cp && !v.cp.puede ? E2("Este consultorio solo atiende con un seguro que acepte.", "This clinic only sees patients with an insurance it takes.")
       : E2("Pagas en la consulta. Nada se cobra antes.", "You pay at the visit. Nothing is charged before.");
   return (
     <div data-screen-label="Servicio · Salud" className="fixed inset-0 z-[60]">
@@ -187,7 +189,7 @@ export function SaHoja({ v }: { v: Sa }) {
           </div>
         </div>
         <div className="flex flex-none items-center gap-3.5 border-t border-ink/[.08] bg-white px-4 pb-[22px] pt-3 lg:pb-4">
-          <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{v.seg && !v.cp?.sinSeguro && v.cp?.ok ? E2("CON TU SEGURO", "WITH YOUR INSURANCE") : E2("SIN SEGURO", "UNINSURED")}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{P.l}</div></div>
+          <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{v.seg && !v.cp?.sinSeguro && v.cp?.ok ? E2("CON TU SEGURO", "WITH YOUR INSURANCE") : !sp.clinica.sin ? E2("PRECIO", "PRICE") : E2("SIN SEGURO", "UNINSURED")}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{P.l}</div></div>
           <div className="flex min-w-0 flex-1"><Button block icon={walk ? "pin" : llamar ? "phone" : "calendar"} onClick={go}>{cta}</Button></div>
         </div>
       </div>
@@ -201,6 +203,7 @@ export function SaSeguro({ v }: { v: Sa }) {
   const [modo, setModo] = useState<"list" | "form">(v.segs.length ? "list" : "form");
   const [f, setF] = useState({ kind: "", plan: "", num: "", para: "yo" });
   const [err, setErr] = useState(""), [busy, start] = useTransition();
+  const viva = useRef(true); useEffect(() => { viva.current = true; return () => { viva.current = false; }; }, []);
   if (!v.segHoja) return null;
   const pubs = sp.cat.filter((c) => c.kind === "pub"), privs = sp.cat.filter((c) => c.kind === "priv");
   const planes = f.kind === "priv" ? privs.map((p) => ({ key: p.key, l: es ? p.name.es : p.name.en })) : (pubs.find((p) => p.key === f.kind)?.plans ?? []).map((p) => ({ key: p.key, l: es ? p.name.es : p.name.en }));
@@ -213,13 +216,16 @@ export function SaSeguro({ v }: { v: Sa }) {
       v.setTmp({ id: "tmp", kind: f.kind as SeguroRef["kind"], insurer: f.kind === "priv" ? f.plan : f.kind === "none" ? null : f.kind, plan: f.kind === "priv" || f.kind === "none" ? null : f.plan || null, last4: f.num ? f.num.slice(-4).toUpperCase() : null, para: f.para, cuenta: false });
       v.elegir("tmp"); cerrar(); return;
     }
+    if (v.cita && f.kind === "none") { v.elegir("none"); cerrar(); return; } // en el Booking, «No tengo seguro» ya es una opción: no se guarda otra
     start(async () => {
       const r = await seguroGuardar({ kind: f.kind, plan: f.plan || null, num: f.num || null, para: f.para }).catch(() => null);
       if (!r || !r.ok) { setErr(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo guardar.", "Could not save.")); return; }
-      await seguroUsar(r.id).catch(() => null); v.elegir(r.id); cerrar(); refrescar(v.router);
+      if (!viva.current) { refrescar(v.router); return; } // cerró la hoja mientras guardaba: queda en su cuenta, pero lo elegido después no se pisa
+      if (!v.cita) await seguroUsar(r.id).catch(() => null); // lo que se elige para UNA cita no cambia el principal de la cuenta
+      v.elegir(r.id); cerrar(); refrescar(v.router);
     });
   };
-  const usar = (x: Seg) => { v.elegir(x.id); if (x.cuenta) start(async () => { await seguroUsar(x.id).catch(() => null); refrescar(v.router); }); };
+  const usar = (x: Seg) => { v.elegir(x.id); if (x.cuenta && !v.cita) start(async () => { await seguroUsar(x.id).catch(() => null); refrescar(v.router); }); };
   const lista = modo === "list" && v.segs.length > 0;
   const para = (p: string) => { const x = PARA.find((z) => z[0] === p); return x ? (es ? x[1] : x[2]) : ""; };
   return (
@@ -227,14 +233,14 @@ export function SaSeguro({ v }: { v: Sa }) {
       <div onClick={cerrar} className="absolute inset-0 bg-ink/50" />
       <div role="dialog" aria-modal="true" aria-label={E2("Tu seguro", "Your insurance")} className="absolute inset-x-0 bottom-0 top-[60px] flex flex-col overflow-hidden rounded-t-[26px] bg-white lg:inset-auto lg:left-1/2 lg:top-1/2 lg:max-h-[86vh] lg:w-[560px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[26px]">
         <div className="flex items-start gap-3 border-b border-ink/[.07] px-5 pb-3.5 pt-5">
-          <div className="min-w-0 flex-1"><div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{E2("Tu seguro", "Your insurance")}</div><div className="mt-1 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2("Te decimos en cada consultorio si lo aceptan y cuánto pagas.", "We tell you at every clinic whether they take it and what you pay.")}</div></div>
+          <div className="min-w-0 flex-1"><div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{E2("Tu seguro", "Your insurance")}</div><div className="mt-1 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2("Te decimos en cada consultorio si lo aceptan. Tu copago lo sabe tu seguro.", "We tell you at every clinic whether they take it. Your insurer knows your copay.")}</div></div>
           <button type="button" aria-label={E2("Cerrar", "Close")} onClick={cerrar} className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
         </div>
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
           {err && <div role="alert" className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
           {lista ? (<>
             <div role="radiogroup" aria-label={E2("Tus seguros", "Your insurance")} className="flex flex-col gap-2">
-              {v.segs.map((x) => { const on = v.seg?.id === x.id; return (
+              {v.segs.map((x) => { const on = (v.cita ? v.sel === x.id || (v.sel === "none" && x.kind === "none") : v.seg?.id === x.id); return (
                 <button key={x.id} type="button" role="radio" aria-checked={on} onClick={() => usar(x)} className={`flex items-center gap-3 rounded-[14px] px-3.5 py-3 text-left ${on ? "border-[1.5px] border-ink" : "border border-ink/10"}`}>
                   <span className={`box-border h-5 w-5 flex-none rounded-full ${on ? "border-[6px] border-ink" : "border-[1.5px] border-ink/25"}`} />
                   <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{nombreSeguro(x, sp.cat, es)}</span><span className="mt-0.5 block font-mono text-[9.5px] font-semibold tracking-[0.04em] text-ink/60">{[x.last4 ? `••• ${x.last4}` : "", para(x.para)].filter(Boolean).join(" · ").toUpperCase()}</span></span>
@@ -252,7 +258,7 @@ export function SaSeguro({ v }: { v: Sa }) {
             <div><div className={K}>{E2("¿PARA QUIÉN ES?", "WHO IS IT FOR?")}</div><div className="mt-2 flex flex-wrap gap-2">{PARA.map(([k, a, b]) => <Chip key={k} variant={f.para === k ? "selected" : "filter"} onClick={() => setF({ ...f, para: k })}>{es ? a : b}</Chip>)}</div></div>
             {!sp.sesion && <div className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Sin cuenta, lo usamos solo en esta visita. Entra para guardarlo.", "Without an account, we use it only on this visit. Sign in to save it.")}</div>}
           </>)}
-          <div className="flex items-start gap-[11px] rounded-2xl bg-action/[.07] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="lock" size={16} color="var(--tl-action)" /></span><span className="flex-1 text-pretty text-[12px] font-medium leading-[1.5] text-ink/70">{E2("To’Latino no ve tu historial médico. Tu seguro solo se usa para decirte si lo aceptan y cuánto pagas.", "To’Latino never sees your medical records. Your insurance is only used to tell you if it is accepted and what you pay.")}</span></div>
+          <div className="flex items-start gap-[11px] rounded-2xl bg-action/[.07] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="lock" size={16} color="var(--tl-action)" /></span><span className="flex-1 text-pretty text-[12px] font-medium leading-[1.5] text-ink/70">{E2("To’Latino no ve tu historial médico. Tu seguro solo se usa para decirte si lo aceptan.", "To’Latino never sees your medical records. Your insurance is only used to tell you if it is accepted.")}</span></div>
         </div>
         <div className="flex flex-none border-t border-ink/[.08] px-4 pb-[22px] pt-3 lg:pb-4">{lista ? <Button block onClick={cerrar}>{E2("Listo", "Done")}</Button> : <Button block disabled={!can || busy} onClick={guardar}>{busy ? E2("Guardando…", "Saving…") : E2("Guardar seguro", "Save insurance")}</Button>}</div>
       </div>
@@ -285,14 +291,14 @@ export function SaResumen({ v, desk, onAll }: { v: Sa; desk: boolean; onAll?: ()
 /* Hechos (SEGUROS · SIN SEGURO · IDIOMAS · PAGO) y «Cómo funciona» en 4 pasos (listingAdd facts / how). */
 function SaDatos({ v }: { v: Sa }) {
   const { E2, sp, es } = v;
-  const idiomas = v.tg("medesp") ? E2("El médico habla español · English", "Doctor speaks Spanish · English") : sp.h.interp ? E2("Inglés · intérprete gratis", "English · free interpreter") : sp.h.langs.map((l) => (LANG(es)[l] ?? l)).join(" · ");
+  const idiomas = v.tg("medesp") ? E2("El médico habla español · English", "Doctor speaks Spanish · English") : sp.h.interp ? E2("Inglés · con intérprete sin costo", "English · with a free interpreter") : sp.h.langs.map((l) => (LANG(es)[l] ?? l)).join(" · ");
   const facts: [string, string, string][] = [
     ["insurance", E2("SEGUROS", "INSURANCE"), v.insL.join(" · ") || E2("Pregunta en recepción", "Ask the front desk")],
-    ["dollar", E2("SIN SEGURO", "UNINSURED"), `${sp.h.sin ? E2(`Consulta ${usd(sp.h.cash)}`, `Visit ${usd(sp.h.cash)}`) : "—"}${sp.h.escala ? E2(" · según tus ingresos", " · income-based") : ""}`],
+    ["dollar", E2("SIN SEGURO", "UNINSURED"), `${sp.h.sin ? sp.h.cash ? E2(`Consulta ${usd(sp.h.cash)}`, `Visit ${usd(sp.h.cash)}`) : E2("Pregunta el precio", "Ask the price") : E2("No atienden sin seguro", "No uninsured visits")}${sp.h.escala ? E2(" · según tus ingresos", " · income-based") : ""}`],
     ["language", E2("IDIOMAS", "LANGUAGES"), idiomas],
     ["card", E2("PAGO", "PAYMENT"), E2("Copago o precio en la consulta", "Copay or price at the visit")],
   ];
-  const pasos = [E2("Agrega tu seguro: te decimos si lo aceptan y cuánto pagas.", "Add your insurance: we tell you if they take it and what you pay."), E2("Si no lo aceptan o no tienes, ves el precio sin seguro antes de pedir la cita.", "If they do not take it or you have none, you see the uninsured price before booking."),
+  const pasos = [E2("Agrega tu seguro: te decimos si lo aceptan.", "Add your insurance: we tell you if they take it."), E2("Si no lo aceptan o no tienes, te lo decimos antes de pedir la cita.", "If they do not take it or you have none, we tell you before booking."),
     E2("La cita es una solicitud: el consultorio revisa tu seguro y confirma.", "The visit is a request: the clinic checks your insurance and confirms."), E2("Pagas el copago o el precio en la consulta. Nada se cobra antes.", "You pay the copay or price at the visit. Nothing is charged before.")];
   return (
     <div className="mt-6 flex flex-col gap-4">

@@ -8,14 +8,15 @@
 export const NOMBRE = "proSePuede";
 export function proSePuede({ existsSync, falla, sinComent }) {
   const lee = (f) => (existsSync(f) ? sinComent(f).replace(/\s+/g, " ") : "");
-  const S = "apps/web/lib/citas-salud.ts", U = "apps/web/lib/pro-publico.ts", C = "apps/web/lib/pro-comun.ts", V = "apps/web/lib/servicios.ts", N = "apps/web/app/(app)/n/[id]/";
+  const S = "apps/web/lib/citas-salud.ts", M = "apps/web/lib/pro-toman.ts", U = "apps/web/lib/pro-publico.ts", C = "apps/web/lib/pro-comun.ts", V = "apps/web/lib/servicios.ts", N = "apps/web/app/(app)/n/[id]/";
   const F = `${N}Pro.tsx`, T = `${N}tramite/Tramite.tsx`, G = `${N}tramite/page.tsx`, K = "apps/web/app/(app)/cita/[num]/CasoPro.tsx", mal = (f, m) => falla(NOMBRE, f, 0, m);
   const s = lee(S), q = s.slice(s.indexOf("function quienToma"), s.indexOf("function tomanSP"));
   if (!q.includes("G.filter((p) => p.recibe && (!lic.size || lic.has(p.id)))") || !q.includes('return W.length || cat === "NEG-PRO" ? W : T;')) mal(S, "toma un servicio quien recibe citas, con su licencia si el equipo la tiene, y en Profesionales nadie más que los marcados");
   if (!s.includes("const G = quienToma(await gente(c, x), lic, s.who, cat);") || !s.includes("quienToma(G, lic, who, cat).map(")) mal(S, "el motor y la ficha usan la misma regla de quién atiende (quienToma)");
   if (!s.includes('if (!x || !x.mods.includes("citas") || x.off.citas || x.off.svc) return null;')) mal(S, "con las citas apagadas o pausadas no se ofrece pedir");
-  if (!/cfg_int\('free_ops_cap'\)[^;]*; if \(r\?\.lleno\) return null;/.test(s.slice(s.indexOf("function tomanSP")))) mal(S, "con el tope del mes lleno no se ofrece pedir");
+  if (!/cfg_int\('free_ops_cap'\)[^;]*; if \(r\?\.lleno\) return null;/.test(lee(M))) mal(M, "con el tope del mes lleno no se ofrece pedir");
   const u = lee(U);
+  if (!u.includes("tomanPro(negocio)") || !lee(V).includes(".tomanPro(negocio)")) mal(U, "la ficha y el panel leen quién toma con el tope del mes (tomanPro)");
   if (!u.includes("toman(s.who)") || !u.includes("booking: hay.size > 0")) mal(U, "la página ofrece pedir solo lo que alguien puede tomar");
   if (!lee(G).includes("if (!s || !s.toma.length) redirect(")) mal(G, "sin quien lo tome, la página de pedir vuelve a la ficha");
   if (!lee(F).includes("const llamar = !walk && !s.toma.length;")) mal(F, "sin quien lo tome, la hoja del servicio dice que se llame");

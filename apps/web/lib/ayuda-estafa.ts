@@ -82,10 +82,10 @@ export async function sancionarPorAyuda(c: PoolClient, helpId: string, staffId: 
        from help_requests h where h.id = $1::bigint for update`, [helpId])).rows[0];
   if (!h) return null;
   const razon = `Retirado por To'Latino (${h.number}): ${motivo}`.slice(0, 300);
-  if (h.kind === "item" && h.ref) await c.query(`update items set hidden_reason = $3, hidden_by = $4, updated_at = now() where id = $1::bigint and business_id = $2 and status = 'hidden' and hidden_reason like $5`, [h.ref, h.business_id, razon, staffId, `${MARCA_PAUSA}%`]);
+  if (h.kind === "item" && h.ref) await c.query(`update items set hidden_reason = $3, hidden_by = $4, hidden_cause = 'seguridad', updated_at = now() where id = $1::bigint and business_id = $2 and status = 'hidden' and hidden_reason like $5`, [h.ref, h.business_id, razon, staffId, `${MARCA_PAUSA}%`]);
   if (h.kind === "svc") await c.query(`update businesses set modules_off = jsonb_set(modules_off, '{svc}', jsonb_build_object('reason', $2::text, 'at', now(), 'by', $3::text)), updated_at = now() where id = $1 and modules_off->'svc'->>'reason' like $4`, [h.business_id, razon, staffId, `${MARCA_PAUSA}%`]);
   await c.query(`insert into sanctions (target_kind, target_id, city_id, kind, reason, by_staff) values ('business', $1, $2, 'adv', $3, $4)`, [h.business_id, h.city_id, razon.slice(0, 500), staffId]);
   await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, 'ayuda.estafa.sancionar', 'business', $2, $3, $4::jsonb, $5::jsonb, $6)`,
-    [staffId, h.business_id, h.city_id, JSON.stringify({ solicitud: h.number, estado: "en revisión" }), JSON.stringify({ sancion: "Advertencia", [h.kind === "svc" ? "pedir_fecha" : "anuncio"]: h.nombre ?? "—", estado: h.kind ? "retirado" : "sin anuncio" }), motivo]);
+    [staffId, h.business_id, h.city_id, JSON.stringify({ solicitud: h.number, estado: "en revisión" }), JSON.stringify({ sancion: "Advertencia", [h.kind === "svc" ? "pedir_fecha" : "anuncio"]: h.nombre ?? "—", estado: h.kind ? "retirado" : "sin anuncio", ...(h.kind === "item" ? { causa: "seguridad" } : {}) }), motivo]);
   return h.nombre ?? "";
 }

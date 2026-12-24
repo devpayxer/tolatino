@@ -5,6 +5,7 @@
    La pantalla NO calcula dinero: el simulador manda lo que se edita a tarifaSimular, que llama a cotizacion_calcular (la cuenta de la base con la que
    cotiza de verdad cotizar_tramo; guardián simuladorEsLaCotizacion). Los pasos solo mueven un valor dentro de los límites que el servidor vuelve a exigir.
    Compuesta con PanelBloques, ConfirmarMotivo y las piezas QtyStepper y Tag del sistema (packages/ui); lo que falta del diseño va a LAUNCH → 9w-10. */
+import { conRedAdm } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import * as UI from "@tolatino/ui";
@@ -104,7 +105,7 @@ export function Tarifas({ ciudades, vista, limites, paga }: { ciudades: CiudadTa
     if (!R) return;
     const n = ++seq.current;
     const t = setTimeout(async () => {
-      const r = await tarifaSimular(vista.ciudad.id, R, { millas: mi, subtotalCents: sub, pico: ex.peak, zona: ex.zone, zonaExtraCents: zona, lluvia: ex.rain, base: vista.ultima });
+      const r = await conRedAdm(() => tarifaSimular(vista.ciudad.id, R, { millas: mi, subtotalCents: sub, pico: ex.peak, zona: ex.zone, zonaExtraCents: zona, lluvia: ex.rain, base: vista.ultima }), E2("", "x") === "x");
       if (n !== seq.current) return;
       if (r.ok) { setSim({ nueva: r.nueva, actual: r.actual }); setSimErr(null); } else setSimErr(r.mensaje);
     }, 120);
