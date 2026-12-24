@@ -191,8 +191,10 @@ export async function cancelarAceptadoNegocio(x: { negocio: string; numero: stri
    pedido suyo ni de su negocio, y el motivo. interno: el que escribió en DoorDash › «Cancelar» (queda en la auditoría; el cliente lee «Otro motivo»). */
 export async function cancelarAceptadoEquipo(s: Staff, x: { numero: string; motivo: unknown; texto?: unknown; interno?: string }): Promise<ResCxNeg> {
   // P-3 · Uno al por mayor, por su motor (lib/mayoreo-equipo.ts, con esta misma puerta).
-  const MQ = await import("./mayoreo-equipo");
-  if (await MQ.esPedidoMayoreo(String(x.numero ?? ""))) return MQ.cancelarMayoreoEquipo(s, { numero: String(x.numero), motivo: x.motivo, texto: x.texto });
+  if ((await db().query(`select 1 from operations where number = $1 and mayoreo`, [String(x.numero ?? "")])).rowCount) {
+    const MQ = await import("./mayoreo-equipo");
+    return MQ.cancelarMayoreoEquipo(s, { numero: String(x.numero), motivo: x.motivo, texto: x.texto });
+  }
   const p = await puedeEquipo(s, String(x.numero ?? ""));
   if (!p.ok) return p;
   const interno = String(x.interno ?? "").trim(), mo = interno.length >= 3 ? { ok: true as const, m: "otro", t: null } : leerMotivoCxEq(x.motivo, x.texto);

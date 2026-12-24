@@ -317,7 +317,8 @@ export async function cancelarEncargoNegocio(x: { negocio: string; numero: strin
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'cancelled', $3, $2::uuid, $4::jsonb)`, [id, x.actorId, por, x.equipo ? JSON.stringify(x.equipo.nota) : null]);
     await cajasVuelven(c, id);
     const pg = await porDevolver(c, id);
-    if (pg && pg.falta > 0) await anotarDevolucionPago(c, { paymentId: pg.pid, centavos: pg.falta, ...(x.equipo ? { por: "admin" as const, motivo: `El equipo de To'Latino canceló el encargo: ${x.motivo}`.slice(0, 200), idem: `ccx-${id}` } : { por: "business" as const, motivo: `El negocio canceló el encargo: ${x.motivo}`.slice(0, 200), idem: `ccx-${id}` }), actorId: x.actorId, nadieMira: true });
+    if (pg && pg.falta > 0) await anotarDevolucionPago(c, { paymentId: pg.pid, centavos: pg.falta, ...(!x.equipo ? { por: "business" as const, motivo: `El negocio canceló el encargo: ${x.motivo}`.slice(0, 200), idem: `ccx-${id}` }
+      : { por: "admin" as const, motivo: `El equipo de To'Latino canceló el encargo: ${x.motivo}`.slice(0, 200), idem: `ccx-${id}` }), actorId: x.actorId, nadieMira: true });
     await x.alGuardar?.(c);
     return { ok: true, opId: id };
   });

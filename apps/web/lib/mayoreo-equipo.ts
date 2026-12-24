@@ -15,7 +15,6 @@ import { esSuNegocio, esSuPersona } from "./su-persona";
    ccx-<op>): vuelve todo, una vez, lo cancele quien lo cancele. No cuenta en la tasa de cancelaciones del negocio. Guardián mayoreoPrecioDeLaBase. */
 type Bi = { es: string; en: string };
 const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
-export const esPedidoMayoreo = async (numero: string) => /^(?:M-)?\d{1,12}$/.test(numero) && !!(await db().query(`select 1 from operations where number = $1 and mayoreo`, [numero])).rowCount;
 export async function cancelarMayoreoEquipo(s: Staff, x: { numero: string; motivo: unknown; texto?: unknown }): Promise<ResCxNeg> {
   if (!s.puede("tx", "aprobar")) return no("Tu rol no cancela pedidos aceptados (es el permiso de dinero).", "Your role does not cancel accepted orders (it's the money permission).");
   const o = (await db().query<{ id: string; status: string; stage: string | null; ciudad: string; uid: string; bid: string; negocio: string }>(
