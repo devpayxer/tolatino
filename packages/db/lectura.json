@@ -49,7 +49,7 @@
   "operation_events": { "por": "consulta", "lee": "entera", "motivo": "la lee admin-analitica.hogarAuto, admin-analitica.inscripcionesAnalitica, admin-analitica.saludPro" },
   "operation_lines": { "por": "consulta", "lee": "entera", "motivo": "la lee admin-analitica.mercadosTiendas" },
   "operations": { "por": "consulta", "lee": ["business_id", "cancelled_at", "cancelled_by", "city_id", "confirmed_at", "done_at", "id", "kind", "scheduled_at", "sent_at", "status", "status_detail", "updated_at", "user_id"], "motivo": "la lee admin-analitica.confianza, admin-analitica.embudos, admin-analitica.feInmAutos, admin-analitica.fiestasTransporte y 6 más" },
-  "operations_cifras": { "por": "consulta", "lee": "entera", "motivo": "la vista de una operación en cifras (0808): su estado, sus horas, su total y las claves de estadística de details; la leen las consultas de admin-analitica que miran una clave" },
+  "operations_cifras": { "por": "consulta", "lee": "entera", "motivo": "la vista de una operación en cifras (0808 y 1300): su estado, sus horas, su total y las claves de estadística de details; la leen las consultas de admin-analitica que miran una clave" },
   "platform_config": { "por": "cfg_int", "lee": "entera", "motivo": "la lee cfg_int() (corre como quien la llama), desde reporte-diario.armarReporte" },
   "property_listings": { "por": "consulta", "lee": "entera", "motivo": "la lee admin-analitica.feInmAutos" },
   "push_tokens": { "por": "consulta", "lee": ["app", "platform", "revoked_at", "user_id"], "motivo": "la lee admin-analitica.appsAnalitica" },

@@ -4,6 +4,7 @@ const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos 
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'intentoConTarjeta', L = 'apps/web/lib/', I = L + 'pagos/intento-tarjeta.ts', P = L + 'pagos/pasarela.ts', N = 'apps/web/app/(app)/n/[id]/';
 const casos = [
+  [G, 'scripts/contrato-stripe/correr.sh', ' "$RAIZ/apps/web/lib/pagos/intento-tarjeta.ts"', ''],
   [G, I, 'new Set(["no", "soltado"])', 'new Set(["no", "soltado", "sin_respuesta"])'],
   [G, I, 'idem: f.n ? `${llave}-r${f.n}` : llave', 'idem: llave'],
   [G, I, 'on conflict (base_idem, n) do nothing', ''],
