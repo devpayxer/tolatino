@@ -2,7 +2,7 @@
 # 9o · Anotar en la base lo que pasó en un despliegue (deploy_releases e incident_log, 0145) y la huella de las llaves del servidor (server_keys). Lo cargan
 # los deploy.sh con «source». Nunca detiene un despliegue: si la base no contesta, se dice en el registro y se sigue. Los valores pasan como variables de
 # psql (:'x'), nunca pegados en el SQL; los que vienen de afuera se revisan antes (hex, digest, nombres de la lista).
-# Uso: PSQL=(… psql … -v ON_ERROR_STOP=1 -qAt) definido por quien lo carga.
+# Uso: PSQL=(… psql … -v ON_ERROR_STOP=1 -v VERBOSITY=terse -qAt) definido por quien lo carga.
 
 hex_o_nada() { [[ "${1:-}" =~ ^[0-9a-f]{7,40}$ ]] && echo "$1" || echo ""; }
 digest_o_nada() { [[ "${1:-}" =~ ^sha256:[0-9a-f]{64}$ ]] && echo "$1" || echo ""; }

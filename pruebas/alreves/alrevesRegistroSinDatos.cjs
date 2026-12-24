@@ -42,6 +42,12 @@ const casos = [
   ['infra/pruebas/docker-compose.yml', ' %u@%d %e "', ' %u@%d "', 'sin el código del error'],
   ['infra/pruebas/contenido.sql', '', 'alter database tolatino set log_statement = \'all\';\n', 'una base que lo cambia'],
   [K, 'bash pruebas/infra/registro-postgres.test.sh || mal=1', 'true', 'la prueba de Postgres no corre'],
+  // Lo que dice psql.
+  ['packages/db/migrar.sh', '-v ON_ERROR_STOP=1 -v VERBOSITY=terse', '-v ON_ERROR_STOP=1', 'migrar.sh con el detalle'],
+  ['infra/pruebas/deploy.sh', '-v ON_ERROR_STOP=1 -v VERBOSITY=terse', '-v ON_ERROR_STOP=1', 'el despliegue con el detalle'],
+  ['packages/db/migrar.sh', 'sin_detalle < "$todo" > "$err"', 'cat "$todo" > "$err"', 'el error completo sin filtrar'],
+  ['packages/db/migrar.sh', '/^(DETAIL|HINT|', '/^(HINT|', 'el filtro deja pasar la fila'],
+  ['pruebas/infra/migrar.test.sh', 'ok "clave repetida: sin la fila"', 'echo "', 'la prueba de migrar.sh sin el caso'],
   // La lista de la app y la de nginx, la misma.
   [S, '|cuenta/+boletos|', '|cuenta/+boletos|zz|', 'nginx con una ruta que la app no tiene'],
   [K, 'bash pruebas/infra/registro-nginx.test.sh || mal=1', 'true', 'la prueba no corre'],

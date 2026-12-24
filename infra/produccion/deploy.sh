@@ -85,7 +85,7 @@ disco_liberar
 
 # psql contra la base: en la base, por el socket del contenedor; en las demás, por la red privada.
 DB_CONT=tolatino-base-db-1
-psql_local() { docker exec -i "$DB_CONT" psql -U tolatino -d tolatino -v ON_ERROR_STOP=1 -qAt "$@"; }
+psql_local() { docker exec -i "$DB_CONT" psql -U tolatino -d tolatino -v ON_ERROR_STOP=1 -v VERBOSITY=terse -qAt "$@"; }
 envval() { grep -m1 "^$1=" "$ENV_FILE" | cut -d= -f2- | sed -e "s/^'//" -e "s/'$//"; }
 
 # Los temporizadores de systemd (respaldos, sobres, restauración, mantenimiento): una unidad por tarea, idempotente.
@@ -193,7 +193,7 @@ paso_app() {
   # La base, por la red privada (la usan el registro de abajo, las migraciones y el azul/verde).
   export PGPASSWORD; PGPASSWORD=$(envval POSTGRES_PASSWORD)
   export DB_HOST="$RED_BASE"
-  PSQL=(bash "$REPO/infra/comun/psql-remoto.sh" exec -T db psql -h x -U tolatino -d tolatino -v ON_ERROR_STOP=1 -qAt)
+  PSQL=(bash "$REPO/infra/comun/psql-remoto.sh" exec -T db psql -h x -U tolatino -d tolatino -v ON_ERROR_STOP=1 -v VERBOSITY=terse -qAt)
 
   # nginx: el sitio con su dominio, la IP real desde Cloudflare, el certificado de origen y la página de mantenimiento (nginx-sitio.sh). Si no queda, el
   # despliegue PARA aquí, antes de los fijos, de migrar y de cambiar de color: sigue sirviendo la versión anterior con la última configuración buena. Se
@@ -303,7 +303,7 @@ PY
   temporizador restauracion-prueba "Sun *-*-* 05:20:00" "bash $REPO/infra/comun/respaldos/restaurar-prueba.sh"
   temporizador respaldo-sobre "*-*-* 04:50:00" "bash $REPO/infra/comun/respaldos/respaldar.sh sobre"
   export PGPASSWORD; PGPASSWORD=$(envval POSTGRES_PASSWORD); export DB_HOST="$RED_BASE"
-  PSQL=(bash "$REPO/infra/comun/psql-remoto.sh" exec -T db psql -h x -U tolatino -d tolatino -v ON_ERROR_STOP=1 -qAt)
+  PSQL=(bash "$REPO/infra/comun/psql-remoto.sh" exec -T db psql -h x -U tolatino -d tolatino -v ON_ERROR_STOP=1 -v VERBOSITY=terse -qAt)
   anotar_llave "$TOLATINO_ENTORNO" age_servidor replica "${FP_AGE:-}"
   diag "réplica después"
 }

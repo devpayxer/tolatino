@@ -4,7 +4,8 @@
 //       Las rutas con código son las de apps/web/lib/errores/rutas-con-codigo.ts, la lista única: la misma en los dos nginx y en los errores de la app;
 //       También los nginx provisionales que escriben los guiones de infra/: sin registro de acceso;
 //   (3) la prueba con un nginx de verdad está y corre con las demás de infraestructura;
-//   (4) 24 dic · Postgres: cada sitio donde arranca la base lleva la misma lista (POSTGRES), sin la fila, la consulta ni sus parámetros, y nada la cambia.
+//   (4) 24 dic · Postgres: cada sitio donde arranca la base lleva la misma lista (POSTGRES), sin la fila, la consulta ni sus parámetros, y nada la cambia;
+//   (5) 24 dic · lo que psql dice en un despliegue (va a su registro y a /estado/): en «terse», y migrar.sh, que pide el código, sin el detalle.
 // Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesRegistroSinDatos.cjs. Prueba: pruebas/infra/registro-nginx.test.sh.
 const G = "registroSinDatos";
 export const NOMBRE = G;
@@ -84,4 +85,18 @@ export function registroSinDatos({ readFileSync, existsSync, archivos, falla }) 
   if (!/bash pruebas\/infra\/registro-postgres\.test\.sh \|\| mal=1/.test(readFileSync(K, "utf8"))) falla(G, K, 0, "la prueba del registro de Postgres no corre con las de infraestructura");
   const tp = existsSync(TP) ? readFileSync(TP, "utf8") : "";
   if (!BASES.every((x) => tp.includes(x)) || !tp.includes('ok "la marca no está en el registro" "$(grep -c "$M" "$T/registro")" 0') || !tp.includes("arrancar log_min_duration_statement=100 && errores") || !tp.includes("quien se conecta recibe lo de siempre")) falla(G, TP, 0, "la prueba del registro de Postgres mira los cinco sitios, lo que recibe la app y su control");
+  // (5) psql en los despliegues.
+  const MG = "packages/db/migrar.sh", TM = "pruebas/infra/migrar.test.sh";
+  for (const f of archivos.filter((x) => /^(infra|packages\/db)\/.*\.sh$/.test(x) && existsSync(x)))
+    readFileSync(f, "utf8").split("\n").forEach((l, i) => {
+      if (/^\s*#/.test(l)) return;
+      if ((l.match(/ON_ERROR_STOP=1/g) ?? []).length !== (l.match(/ON_ERROR_STOP=1 -v VERBOSITY=terse/g) ?? []).length) falla(G, f, i + 1, "psql sin «-v VERBOSITY=terse»: un error dejaría la fila en el registro del despliegue");
+      if (/VERBOSITY[= ]'?(?:verbose|default)/.test(l) && !(f === MG && l.includes('-f - 2>"$todo" || rc=$?'))) falla(G, f, i + 1, "psql con el error completo: solo migrar.sh, que lo pasa por sin_detalle");
+    });
+  const mg = readFileSync(MG, "utf8");
+  if (!mg.includes(`awk '/^psql:<stdin>:[0-9]+: / || /^(SCHEMA|TABLE|COLUMN|DATATYPE|CONSTRAINT) NAME:  / { fuera = 0 }
+       /^(DETAIL|HINT|QUERY|CONTEXT|LOCATION):  / || /^LINE [0-9]+: / { fuera = 1 }
+       !fuera'`) || !mg.includes('|| rc=$?\n      sin_detalle < "$todo" > "$err" || true; : > "$todo"\n') || (mg.match(/"\$todo"/g) ?? []).length !== 5) falla(G, MG, 0, "migrar.sh pasa el error por sin_detalle antes de enseñarlo o de sacar su motivo");
+  const tm = readFileSync(TM, "utf8");
+  for (const x of ['ok "clave repetida: sin la fila" "$(sin)" "3:0:0"', "con un salto de línea en la fila", "una consulta armada dentro de un do", "una semilla que falla, igual", "y el refresco del final"]) if (!tm.includes(x)) falla(G, TM, 0, `la prueba de migrar.sh perdió «${x}»`);
 }

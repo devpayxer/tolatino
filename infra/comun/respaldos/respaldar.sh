@@ -24,8 +24,8 @@ set +a
 . "$REPO/infra/comun/registro.sh"
 TIPO="${1:?tipo: base-completo | base-diferencial | wal | fotos | sobre}"
 DB_CONT=tolatino-base-db-1
-if [ "$TOLATINO_ROL" = base ]; then PSQL=(docker exec -i "$DB_CONT" psql -U tolatino -d tolatino -v ON_ERROR_STOP=1 -qAt)
-else PGPASSWORD=${POSTGRES_PASSWORD:-}; export PGPASSWORD; PSQL=(bash "$REPO/infra/comun/psql-remoto.sh" exec -T db psql -h x -U tolatino -d tolatino -v ON_ERROR_STOP=1 -qAt); fi
+if [ "$TOLATINO_ROL" = base ]; then PSQL=(docker exec -i "$DB_CONT" psql -U tolatino -d tolatino -v ON_ERROR_STOP=1 -v VERBOSITY=terse -qAt)
+else PGPASSWORD=${POSTGRES_PASSWORD:-}; export PGPASSWORD; PSQL=(bash "$REPO/infra/comun/psql-remoto.sh" exec -T db psql -h x -U tolatino -d tolatino -v ON_ERROR_STOP=1 -v VERBOSITY=terse -qAt); fi
 DESTINO="${RESPALDO_S3_BUCKET:-?}/${TOLATINO_ENTORNO}"
 # En el ensayo el almacén es un Garage con certificado propio (máquina «almacen»): sin verificar TLS SOLO ahí.
 TLS_EXTRA=""; [ "${RESPALDO_S3_VERIFICAR_TLS:-y}" = n ] && [ "$TOLATINO_ENTORNO" = ensayo ] && TLS_EXTRA="-e RCLONE_NO_CHECK_CERTIFICATE=true"

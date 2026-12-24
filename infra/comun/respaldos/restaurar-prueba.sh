@@ -21,7 +21,7 @@ set +a
 # shellcheck source=../lib.sh
 . "$REPO/infra/comun/lib.sh"
 PGPASSWORD=${POSTGRES_PASSWORD:-}; export PGPASSWORD
-PSQL=(bash "$REPO/infra/comun/psql-remoto.sh" exec -T db psql -h x -U tolatino -d tolatino -v ON_ERROR_STOP=1 -qAt)
+PSQL=(bash "$REPO/infra/comun/psql-remoto.sh" exec -T db psql -h x -U tolatino -d tolatino -v ON_ERROR_STOP=1 -v VERBOSITY=terse -qAt)
 # Seguridad · S-47 · --conservado: baja de legal/ del respaldo la copia que toca hoy (una al día, por turno), la abre con la llave de los datos y la compara con
 # su huella. Corre en la máquina de la app (respaldar.sh sobre, cada día): la réplica no tiene esa llave. No deja ningún archivo.
 if [ "${1:-}" = --conservado ]; then
@@ -90,7 +90,7 @@ if ! TL_CONT="$C" bash "$REPO/packages/db/migrar.sh" --verificar bash "$CONF.psq
   rm -f "$CONF.psql"; anotar fallo "" "migrar.sh --verificar: $(tail -c 200 /tmp/tl-verificar.log | tr '\n' ' ')"; exit 1
 fi
 rm -f "$CONF.psql"
-checks=$(docker exec -i "$C" psql -U tolatino -d tolatino -v ON_ERROR_STOP=1 -qAt < "$REPO/infra/comun/respaldos/consultas-control.sql" 2>/tmp/tl-control.log)
+checks=$(docker exec -i "$C" psql -U tolatino -d tolatino -v ON_ERROR_STOP=1 -v VERBOSITY=terse -qAt < "$REPO/infra/comun/respaldos/consultas-control.sql" 2>/tmp/tl-control.log)
 if [ -z "$checks" ] || ! printf '%s' "$checks" | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d["migraciones"] > 0 and d["ciudades"] > 0 else 1)' 2>/dev/null; then
   anotar fallo "" "las consultas de control no cuadran: $(tail -c 200 /tmp/tl-control.log | tr '\n' ' ')"; exit 1
 fi

@@ -29,7 +29,15 @@ if [ "${1:-}" = "--semilla-pruebas" ]; then SOLO_SEMILLA=1; shift; fi
 if [ "${1:-}" = "--verificar" ]; then VERIFICAR=1; shift; fi
 COMPOSE=("$@")  # p. ej.: docker compose --env-file … -f …
 DIR="$(cd "$(dirname "$0")" && pwd)/migrations"
-psql() { "${COMPOSE[@]}" exec -T db psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -U tolatino -d tolatino -qAt "$@"; }
+psql() { "${COMPOSE[@]}" exec -T db psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -v VERBOSITY=terse -U tolatino -d tolatino -qAt "$@"; }
+# 24 dic · Seguridad · S-75 · Lo que sale de aquí va al registro del despliegue y a /estado/: el error con su código, su restricción, su archivo y su
+# línea, sin el detalle de la fila ni la consulta. aplicar() pide el error completo (es el único modo de psql que dice el código) y sin_detalle deja
+# solo eso; lo demás va en «terse». Prueba: pruebas/infra/migrar.test.sh; guardián registroSinDatos.
+sin_detalle() {
+  awk '/^psql:<stdin>:[0-9]+: / || /^(SCHEMA|TABLE|COLUMN|DATATYPE|CONSTRAINT) NAME:  / { fuera = 0 }
+       /^(DETAIL|HINT|QUERY|CONTEXT|LOCATION):  / || /^LINE [0-9]+: / { fuera = 1 }
+       !fuera'
+}
 # Derivados de búsqueda (vocabulario de «¿Quisiste decir…?»): se refrescan después de cualquier semilla.
 # E5 (BM, 0390) · En la MISMA ida y vuelta, los permisos del rol de la app: tolatino_privilegios() le quita el delete en las tablas de solo inserción
 # (lo deriva de sus disparadores) y truncate/references/trigger en todas, también en las que acaba de crear una migración (guardián rolesMinimoPrivilegio).
@@ -63,7 +71,7 @@ quitar_a_medias() {
   return 0
 }
 aplicar() {
-  local f="$1" tabla="$2" n="$3" h="$4" modo="$5" sql intento=1 rc motivo err ix="" crea=0
+  local f="$1" tabla="$2" n="$3" h="$4" modo="$5" sql intento=1 rc motivo err todo ix="" crea=0
   if [ "$modo" = nueva ]; then sql="insert into $tabla (name, sha256) values (:'tl_m_nombre', :'tl_m_huella');"
   else sql="insert into $tabla (name, sha256) values (:'tl_m_nombre', :'tl_m_huella') on conflict (name) do update set sha256 = excluded.sha256, applied_at = now();"; fi
   if sin_transaccion "$f"; then
@@ -74,14 +82,15 @@ aplicar() {
     case "$orden" in create\ *) crea=1 ;; esac
     if quitar_a_medias "$ix"; then echo "[migrar] $n: el índice $ix había quedado a medias (no válido) de un intento anterior: se quitó y se vuelve a construir" >&2; fi
   fi
-  err=$(mktemp)
+  err=$(mktemp); todo=$(mktemp)
   while :; do
     rc=0
     # Si el índice a medias de un intento anterior no se pudo quitar (la app tiene la tabla), «if not exists» lo daría por hecho: cuenta como ocupada.
     if [ -n "$ix" ] && a_medias "$ix"; then
       echo "ERROR:  canceling statement due to lock timeout (el índice $ix a medias no se pudo quitar todavía)" > "$err"; rc=3
     else
-      { cat "$f"; printf '\n;\n%s\n' "$sql"; } | psql -v tl_m_nombre="$n" -v tl_m_huella="$h" 2>"$err" || rc=$?
+      { cat "$f"; printf '\n;\n%s\n' "$sql"; } | psql -v tl_m_nombre="$n" -v tl_m_huella="$h" -v VERBOSITY=verbose -f - 2>"$todo" || rc=$?
+      sin_detalle < "$todo" > "$err" || true; : > "$todo"
     fi
     cat "$err" >&2
     [ "$rc" = 0 ] && break
@@ -99,10 +108,10 @@ aplicar() {
     if [ -n "$ix" ] && a_medias "$ix"; then motivo="$motivo (queda el índice $ix a medias, que no se usa: la vuelta siguiente lo quita)"; fi
     echo "[migrar] ✗ $n: $motivo. Se detiene aquí: la app sigue con lo de antes." >&2
     if [ -n "${MIGRAR_MOTIVO:-}" ]; then echo "$n: $motivo" > "$MIGRAR_MOTIVO" || true; fi
-    rm -f "$err"
+    rm -f "$err" "$todo"
     exit "$rc"
   done
-  rm -f "$err"
+  rm -f "$err" "$todo"
   # El índice concurrente quedó como dice (creado y válido, o quitado); si no, se borra su anotación y se detiene (la vuelta siguiente lo rehace).
   if [ -n "$ix" ] && [ "$(psql -v tl_i="$ix" <<< "select count(*) from pg_index x join pg_class c on c.oid = x.indexrelid where c.relname = :'tl_i' and x.indisvalid and x.indisready;")" != "$crea" ]; then
     quitar_a_medias "$ix" || true
