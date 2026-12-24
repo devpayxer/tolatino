@@ -2,74 +2,76 @@
 
 Lista cerrada: los 14 puntos que frenan abrir (AUT-1, 2, 3, 33, 34, 42, 43, 48, 49, 50, 60, 61, 62 y 88), los 39 que se notan (AUT-4 a 19, 35 a 38, 44, 45, 51 a 53, 63, 64, 71, 72, 74 a 79 y 83 a 86) y AUT-90. Son 54 puntos: **53 hechos y falta 1 (AUT-19)**. Revisado contra el código en 2ab4f91b5. «Hecho» quiere decir que el código ya no tiene el fallo; no se corrió ninguna prueba para esta tabla. Subida: servida = en main (598ddd5fa); citas + Belleza = c59521840, sin servir; A1 = 2ab4f91b5, sin servir; A2 = la siguiente.
 
+**Recorrido en pantalla, 24 dic, en una copia limpia de 3f1b7aabc** (cliente, negocio y Super Admin; español e inglés; cobros simulados, comprobados en la base): 48 vistos bien, 4 con fallo (AUT-50, 74, 77 y 83) y 2 que faltan (AUT-19 y 53). AUT-50 se arregló después en A1 (681ee972d) y lo vio Auto; los otros tres van en A2 y se repasan entonces. También se vio lo que el informe dejó en «No se probó»: revisión antes de comprar, inspección y emisiones con cobro y cancelación; «Hay que verlo» y «Preguntar algo»; negocio solo a domicilio recién dado de alta y su «No puedo»; pieza cerrada desde Super Admin; flotas y traslado en inglés; sin señal; fotos de un carro; tope del cargo por documentos; dos devoluciones a la vez. Sigue sin probarse: Stripe de verdad, la disputa del banco y «No llegó» en la revisión antes de comprar y la inspección. La columna dice el número, el aparato y el idioma con que se vio cada punto.
+
 ## Frenan abrir (14 de 14)
 
 | Punto | Qué era | Estado | Commit | Prueba | Subida | Visto en pantalla |
 |---|---|---|---|---|---|---|
-| AUT-1 | «12,50» en el estimado se cobraba como $1,250 | Hecho | b6f205bad | numero-ambiguo (el lector común) y guardián montoVacio | servida | no |
-| AUT-2 | El depósito perdía el punto: «25.00» eran $250 | Hecho | b6f205bad | citas-deposito-guardar, numero-ambiguo, guardián montoVacio | servida | no |
-| AUT-3 | Estimado que llega con la cita abierta: rechazaba todo | Hecho | 144ecd7b0 | tu-dinero-cita | citas + Belleza | sí, 24 dic, antes de servirse |
-| AUT-33 | Con depósito cobrado decía que nada se había cobrado | Hecho | 144ecd7b0 | tu-dinero-cita | citas + Belleza | sí, 24 dic, antes de servirse |
-| AUT-34 | Tras «No había nadie» pedía pago y reseña | Hecho | 144ecd7b0 | tu-dinero-cita | citas + Belleza | sí, 24 dic, antes de servirse |
-| AUT-42 | Diagnóstico «gratis con el arreglo»: nunca se cobraba | Hecho | 130ea0ad1 | visita-minimo (caso 10) | citas + Belleza | no |
-| AUT-43 | Prometía retener depósito sin cuenta de cobro | Hecho | 02c726edb | cobros-para-todos y su guardián | servida | no |
-| AUT-48 | El negocio debía llamar y no tenía teléfono | Hecho | 591eaad78 | visitas-lo-que-vio y su guardián | A1 | no |
-| AUT-49 | Se guardaba un precio distinto del que vio | Hecho | 591eaad78 | visitas-lo-que-vio y su guardián | A1 | no |
-| AUT-50 | Un GAP de $495 decía «Gratis» | Hecho | 591eaad78 | visitas-lo-que-vio | A1 | no |
-| AUT-60 | Avisos del panel que abrían «No encontramos esta página» | Hecho | 691fdea23 | avisos-abren | servida | no |
-| AUT-61 | Apagar Citas dejaba la cita viva sin entrada | Hecho | 10721c541 | cierre-con-citas-ui, nada-suelto | citas + Belleza | no |
-| AUT-62 | Taller sin punto en el mapa: todo «fuera de zona» | Hecho | 1e5a7772f | domicilio-sin-punto | citas + Belleza | no |
-| AUT-88 | El equipo no podía devolver una cita sin depósito | Hecho | 972216460 | tx-devolver-queda, guardián devolverDiceLoQueQueda | citas + Belleza | no |
+| AUT-1 | «12,50» en el estimado se cobraba como $1,250 | Hecho | b6f205bad | numero-ambiguo (el lector común) y guardián montoVacio | servida | sí · C-4831, teléfono ES |
+| AUT-2 | El depósito perdía el punto: «25.00» eran $250 | Hecho | b6f205bad | citas-deposito-guardar, numero-ambiguo, guardián montoVacio | servida | sí · panel, teléfono ES |
+| AUT-3 | Estimado que llega con la cita abierta: rechazaba todo | Hecho | 144ecd7b0 | tu-dinero-cita | citas + Belleza | sí · C-4831 y C-4833, teléfono ES y computadora EN |
+| AUT-33 | Con depósito cobrado decía que nada se había cobrado | Hecho | 144ecd7b0 | tu-dinero-cita | citas + Belleza | sí · C-4835, computadora EN |
+| AUT-34 | Tras «No había nadie» pedía pago y reseña | Hecho | 144ecd7b0 | tu-dinero-cita | citas + Belleza | sí · C-4838 y C-4839, teléfono ES y computadora EN |
+| AUT-42 | Diagnóstico «gratis con el arreglo»: nunca se cobraba | Hecho | 130ea0ad1 | visita-minimo (caso 10) | citas + Belleza | sí · C-4831 (rechaza, $95) y C-4833 (aprueba, $0), teléfono ES y computadora EN |
+| AUT-43 | Prometía retener depósito sin cuenta de cobro | Hecho | 02c726edb | cobros-para-todos y su guardián | servida | sí · C-4840, teléfono ES |
+| AUT-48 | El negocio debía llamar y no tenía teléfono | Hecho | 591eaad78 | visitas-lo-que-vio y su guardián | A1 | sí · D-8101 y D-8102, teléfono ES y computadora EN |
+| AUT-49 | Se guardaba un precio distinto del que vio | Hecho | 591eaad78 | visitas-lo-que-vio y su guardián | A1 | sí · D-8103, teléfono ES |
+| AUT-50 | Un GAP de $495 decía «Gratis» | Hecho | 591eaad78 | visitas-lo-que-vio | A1 | **a medias** · D-8101 bien; un servicio sin precio aún decía «Gratis», teléfono ES y computadora EN. Arreglado en A1, visto por Auto |
+| AUT-60 | Avisos del panel que abrían «No encontramos esta página» | Hecho | 691fdea23 | avisos-abren | servida | sí · teléfono ES; reseña y equipo con avisos reales, el resto con el aviso puesto a mano |
+| AUT-61 | Apagar Citas dejaba la cita viva sin entrada | Hecho | 10721c541 | cierre-con-citas-ui, nada-suelto | citas + Belleza | sí · C-4832, teléfono ES |
+| AUT-62 | Taller sin punto en el mapa: todo «fuera de zona» | Hecho | 1e5a7772f | domicilio-sin-punto | citas + Belleza | sí · C-4834, teléfono ES y computadora EN |
+| AUT-88 | El equipo no podía devolver una cita sin depósito | Hecho | 972216460 | tx-devolver-queda, guardián devolverDiceLoQueQueda | citas + Belleza | sí · C-4835, computadora ES |
 
 ## Se notan (38 de 39)
 
 | Punto | Qué era | Estado | Commit | Prueba | Subida | Visto en pantalla |
 |---|---|---|---|---|---|---|
-| AUT-4 | Carro nuevo decía «inspección: Sí» solo, aun salvage | Hecho | 6b4b1b588 | sqlsq2-autos | A1 | no |
-| AUT-5 | Cambiar la garantía cambiaba la de todos los carros | Hecho | a6a6de57f | autos4ic | A1 | no |
-| AUT-6 | «Vendido» cancelaba pruebas de manejo sin preguntar | Hecho | a6a6de57f | sin prueba propia | A1 | no |
-| AUT-7 | Sin señal decía «Ya estaba al día» | Hecho | 3d32d1f6c | sin prueba propia | citas + Belleza | no |
-| AUT-8 | La ayuda prometía reiniciar el recordatorio al anotar | Hecho | 066d8c91a | sin prueba propia | citas + Belleza | no |
-| AUT-9 | Los carros escritos en el alta no llegaban | Hecho (el alta ya no los pide: van en el panel) | 1a1253f14 | alta-respuestas (dealer) | servida | no |
-| AUT-10 | Depósito sobre el tope decía «Guardado» y quedaba $0 | Hecho | 7a0d1b811 | citas-deposito-guardar | servida | no |
-| AUT-11 | «Estimado aprobado» antes de que el cliente aprobara | Hecho | 144ecd7b0 | tu-dinero-cita | citas + Belleza | no |
-| AUT-12 | No se podía agregar un carro anterior a 2000 | Hecho | 066d8c91a | veh-mios-ui | citas + Belleza | no |
-| AUT-13 | Apartado caído: «Ya apartaste» y ofertas cerradas | Hecho | 9df37e5e3 | autos-segunda (la reapertura) | A1 | no |
-| AUT-14 | Con una respuesta el titular no decía precio | Hecho | 066d8c91a | sin prueba propia | citas + Belleza | no |
-| AUT-15 | «No puedo» del taller gastaba la cotización | Hecho | 9df37e5e3 | autos-segunda | A1 | no |
-| AUT-16 | La cotización de un carro servía para otro | Hecho | 9df37e5e3 | autos-segunda | A1 | no |
-| AUT-17 | Cotización vencida sin respuestas no avisaba | Hecho | 9df37e5e3 | sin prueba propia en Auto (hogar-hasta-3 lo cubre en Hogar) | A1 | no |
-| AUT-18 | Urgencia de medianoche terminaba antes de lo prometido | Hecho | 4c0d1d997 | urgencia-otra | citas + Belleza | no |
-| AUT-19 | El taller no puede marcar que no trajo el carro | **FALTA** (solo existe «No se hizo», que revisa el equipo) | | sin prueba propia | A2 | no |
-| AUT-35 | Estimado sin contestar: la cita decía TOTAL $0 | Hecho | 144ecd7b0 | tu-dinero-cita | citas + Belleza | no |
-| AUT-36 | Seguridad · S-107 | Hecho | 2fe7e7df0 | cotizado-vale y su guardián | A1 | no |
-| AUT-37 | «No había nadie» se quedaba el depósito de un toque | Hecho | 78421d871 | no-pude-entrar-ui, guardián noLlegoSeContesta | A1 | no |
-| AUT-38 | Diagnóstico: «pagas en el taller» y va a tarjeta | Hecho | b79b836fb | tu-dinero-cita, visita-minimo | citas + Belleza | no |
-| AUT-44 | La medida de las gomas se adivinaba y guardaba | Hecho | 066d8c91a | veh-mios-ui, veh-mios | citas + Belleza | no |
-| AUT-45 | Carro que no circula ofrecía prueba de manejo | Hecho | 591eaad78 | visitas-lo-que-vio y su guardián | A1 | no |
-| AUT-51 | «Otra hora»: decía que la hora no estaba libre | Hecho | 591eaad78 | sin prueba propia del texto | A1 | no |
-| AUT-52 | Un salvage salía igual que uno limpio al buscar | Hecho | 591eaad78 | visitas-lo-que-vio | A1 | no |
-| AUT-53 | No se cambia la hora de una prueba de manejo | Hecho | 21ad4edba | visita-cambiar-hora, guardián y «al revés» de visitas | A2 | sí, 24 dic, antes de servirse |
-| AUT-63 | La vista previa del alta decía «desde d 2026» | Hecho | 7180cfff1 | sin prueba propia | servida | no |
-| AUT-64 | En la vista previa un servicio sin precio salía «$0» | Hecho | 1a1253f14 | sin prueba propia | servida | no |
-| AUT-71 | «Cancelada» llevaba la hora de la confirmación | Hecho | 144ecd7b0 | tu-dinero-cita | citas + Belleza | no |
-| AUT-72 | «Listo aprox.» solo ofrecía hoy y tres días | Hecho | 9df37e5e3 | taller-progreso (solo el tope del servidor) | A1 | no |
-| AUT-74 | La franja de auxilio salía sin minutos | Hecho | 144ecd7b0 | sin prueba propia | citas + Belleza | no |
-| AUT-75 | Un remolque llegaba como cambio de goma | Hecho | 9df37e5e3 | autos-segunda | A1 | no |
-| AUT-76 | Los extras parecían cobrarse dos veces | Hecho | 9df37e5e3 | sin prueba propia | A1 | no |
-| AUT-77 | Traslado con textos de taller y sin destino | Hecho | 9df37e5e3 | traslado-ui (destino; sin prueba de origen igual a destino) | A1 | no |
-| AUT-78 | La cita no se refrescaba antes de recibir el carro | Hecho | 144ecd7b0 | tu-dinero-cita | citas + Belleza | no |
-| AUT-79 | Nombraba una sola tarjeta con dos retenciones | Hecho | 144ecd7b0 | tu-dinero-cita | citas + Belleza | no |
-| AUT-83 | «Vendido hoy $0» con citas cobradas | Hecho | 3e124ee25 | c6-vendido-base | citas + Belleza | no |
-| AUT-84 | Seguridad · S-107 | Hecho | 2fe7e7df0 | cotizado-vale y su guardián | A1 | no |
-| AUT-85 | Cierre temporal con citas no avisaba | Hecho | 10721c541 | fuera-de-horario, cierre-con-citas-ui | citas + Belleza | no |
-| AUT-86 | Alta a domicilio: el botón pedía marcar un día | Hecho | 3015aa225 | alta-hogar-base (en Hogar; mismo botón) | servida | no |
+| AUT-4 | Carro nuevo decía «inspección: Sí» solo, aun salvage | Hecho | 6b4b1b588 | sqlsq2-autos | A1 | sí · carro 1023, teléfono ES |
+| AUT-5 | Cambiar la garantía cambiaba la de todos los carros | Hecho | a6a6de57f | autos4ic | A1 | sí · teléfono ES |
+| AUT-6 | «Vendido» cancelaba pruebas de manejo sin preguntar | Hecho | a6a6de57f | sin prueba propia | A1 | sí · D-8103, teléfono ES |
+| AUT-7 | Sin señal decía «Ya estaba al día» | Hecho | 3d32d1f6c | sin prueba propia | citas + Belleza | sí · teléfono ES |
+| AUT-8 | La ayuda prometía reiniciar el recordatorio al anotar | Hecho | 066d8c91a | sin prueba propia | citas + Belleza | sí · teléfono ES |
+| AUT-9 | Los carros escritos en el alta no llegaban | Hecho (el alta ya no los pide: van en el panel) | 1a1253f14 | alta-respuestas (dealer) | servida | sí · computadora EN |
+| AUT-10 | Depósito sobre el tope decía «Guardado» y quedaba $0 | Hecho | 7a0d1b811 | citas-deposito-guardar | servida | sí · panel, teléfono ES |
+| AUT-11 | «Estimado aprobado» antes de que el cliente aprobara | Hecho | 144ecd7b0 | tu-dinero-cita | citas + Belleza | sí · C-4831 y C-4833, teléfono ES y computadora EN |
+| AUT-12 | No se podía agregar un carro anterior a 2000 | Hecho | 066d8c91a | veh-mios-ui | citas + Belleza | sí · teléfono ES |
+| AUT-13 | Apartado caído: «Ya apartaste» y ofertas cerradas | Hecho | 9df37e5e3 | autos-segunda (la reapertura) | A1 | sí · Z-2114, teléfono ES |
+| AUT-14 | Con una respuesta el titular no decía precio | Hecho | 066d8c91a | sin prueba propia | citas + Belleza | sí · Q-2112, computadora EN |
+| AUT-15 | «No puedo» del taller gastaba la cotización | Hecho | 9df37e5e3 | autos-segunda | A1 | sí · Q-2115, teléfono ES y computadora EN |
+| AUT-16 | La cotización de un carro servía para otro | Hecho | 9df37e5e3 | autos-segunda | A1 | sí · Q-2115 y C-4841, computadora EN. Resto: «Cambiar» deja elegir otro carro y se guarda el cotizado |
+| AUT-17 | Cotización vencida sin respuestas no avisaba | Hecho | 9df37e5e3 | sin prueba propia en Auto (hogar-hasta-3 lo cubre en Hogar) | A1 | sí · Q-2107, Z-2108 y Q-2109, teléfono ES |
+| AUT-18 | Urgencia de medianoche terminaba antes de lo prometido | Hecho | 4c0d1d997 | urgencia-otra | citas + Belleza | sí · E-2121 y C-4856, teléfono ES: promete 12:14 AM. Resto: la franja del panel acaba 11:59 PM |
+| AUT-19 | El taller no puede marcar que no trajo el carro | **FALTA** (solo existe «No se hizo», que revisa el equipo) | | sin prueba propia | A2 | falta, confirmado · C-4842, teléfono ES |
+| AUT-35 | Estimado sin contestar: la cita decía TOTAL $0 | Hecho | 144ecd7b0 | tu-dinero-cita | citas + Belleza | sí · C-4831 y C-4833, teléfono ES y computadora EN |
+| AUT-36 | Seguridad · S-107 | Hecho | 2fe7e7df0 | cotizado-vale y su guardián | A1 | sí · C-4835 y C-4852, teléfono ES y computadora EN |
+| AUT-37 | «No había nadie» se quedaba el depósito de un toque | Hecho | 78421d871 | no-pude-entrar-ui, guardián noLlegoSeContesta | A1 | sí · C-4838 y C-4839, teléfono ES |
+| AUT-38 | Diagnóstico: «pagas en el taller» y va a tarjeta | Hecho | b79b836fb | tu-dinero-cita, visita-minimo | citas + Belleza | sí · C-4831 y C-4833, teléfono ES y computadora EN |
+| AUT-44 | La medida de las gomas se adivinaba y guardaba | Hecho | 066d8c91a | veh-mios-ui, veh-mios | citas + Belleza | sí · teléfono ES |
+| AUT-45 | Carro que no circula ofrecía prueba de manejo | Hecho | 591eaad78 | visitas-lo-que-vio y su guardián | A1 | sí · carros 1023 y 975, computadora EN |
+| AUT-51 | «Otra hora»: decía que la hora no estaba libre | Hecho | 591eaad78 | sin prueba propia del texto | A1 | sí · D-8103, teléfono ES |
+| AUT-52 | Un salvage salía igual que uno limpio al buscar | Hecho | 591eaad78 | visitas-lo-que-vio | A1 | sí · computadora EN |
+| AUT-53 | No se cambia la hora de una prueba de manejo | Hecho | 21ad4edba | visita-cambiar-hora, guardián y «al revés» de visitas | A2 | antes: faltaba, D-8103, teléfono ES; en A2 sí, antes de servirse |
+| AUT-63 | La vista previa del alta decía «desde d 2026» | Hecho | 7180cfff1 | sin prueba propia | servida | sí · teléfono ES y computadora EN |
+| AUT-64 | En la vista previa un servicio sin precio salía «$0» | Hecho | 1a1253f14 | sin prueba propia | servida | sí · teléfono ES |
+| AUT-71 | «Cancelada» llevaba la hora de la confirmación | Hecho | 144ecd7b0 | tu-dinero-cita | citas + Belleza | sí · C-4840 y C-4842, teléfono ES y computadora EN |
+| AUT-72 | «Listo aprox.» solo ofrecía hoy y tres días | Hecho | 9df37e5e3 | taller-progreso (solo el tope del servidor) | A1 | sí · C-4832, teléfono ES |
+| AUT-74 | La franja de auxilio salía sin minutos | Hecho | 144ecd7b0 | sin prueba propia | citas + Belleza | **a medias** · E-2110 y C-4837, teléfono ES: «CUÁNDO» aún decía dos horas. Va en A2 |
+| AUT-75 | Un remolque llegaba como cambio de goma | Hecho | 9df37e5e3 | autos-segunda | A1 | sí · E-2111, computadora EN |
+| AUT-76 | Los extras parecían cobrarse dos veces | Hecho | 9df37e5e3 | sin prueba propia | A1 | sí · C-4840, teléfono ES |
+| AUT-77 | Traslado con textos de taller y sin destino | Hecho | 9df37e5e3 | traslado-ui (destino; sin prueba de origen igual a destino) | A1 | **a medias** · Q-2106 y C-4836, computadora EN: bajo la hora aún decía «Esperas en el taller». Va en A2 |
+| AUT-78 | La cita no se refrescaba antes de recibir el carro | Hecho | 144ecd7b0 | tu-dinero-cita | citas + Belleza | sí · C-4835, computadora EN |
+| AUT-79 | Nombraba una sola tarjeta con dos retenciones | Hecho | 144ecd7b0 | tu-dinero-cita | citas + Belleza | sí · C-4835, computadora EN |
+| AUT-83 | «Vendido hoy $0» con citas cobradas | Hecho | 3e124ee25 | c6-vendido-base | citas + Belleza | **no** · C-4831, teléfono ES: seguía en $0 tras cobrar $95. Va en A2 |
+| AUT-84 | Seguridad · S-107 | Hecho | 2fe7e7df0 | cotizado-vale y su guardián | A1 | sí · quisqueya, teléfono ES |
+| AUT-85 | Cierre temporal con citas no avisaba | Hecho | 10721c541 | fuera-de-horario, cierre-con-citas-ui | citas + Belleza | sí · C-4836, teléfono ES y computadora EN |
+| AUT-86 | Alta a domicilio: el botón pedía marcar un día | Hecho | 3015aa225 | alta-hogar-base (en Hogar; mismo botón) | servida | sí · teléfono ES |
 
 ## AUT-90
 
 | Punto | Qué era | Estado | Commit | Prueba | Subida | Visto en pantalla |
 |---|---|---|---|---|---|---|
-| AUT-90 | «No había nadie» pregunta antes y deja «Me equivoqué» | Hecho | 4fbe71ea6 | no-pude-entrar-ui, cita-si-fui, guardián noLlegoSeContesta | A1 | no |
+| AUT-90 | «No había nadie» pregunta antes y deja «Me equivoqué» | Hecho | 4fbe71ea6 | no-pude-entrar-ui, cita-si-fui, guardián noLlegoSeContesta | A1 | sí · C-4838 y C-4839, teléfono ES y computadora EN |
 
 **Menores hechos:** AUT-20 a 28 (27 con Venta de Autos), 29 (menos la ficha del concesionario), 31, 32, 39 a 41, 46, 47, 54, 56 a 58, 65 a 70, 73, 80 (quedó cubierto por HGR-21, en citas + Belleza), 81, 82 y 87. De esta línea solo se comprobaron en el código 23, 27 y 80; el resto viene de la lista anterior.
 
@@ -85,3 +87,4 @@ Lista cerrada: los 14 puntos que frenan abrir (AUT-1, 2, 3, 33, 34, 42, 43, 48, 
 | AUT-77 | «Esperas en el taller» debajo de la hora de un traslado | Hecho | se mira en pantalla | A2 |
 | AUT-74 | «CUÁNDO» daba dos horas de más en una urgencia | Hecho | urgencia-ui | A2 |
 | AUT-16 | Con una cotización, «Cambiar» dejaba elegir otro carro y la cita salía con el cotizado | Hecho | autos-segunda | A2 |
+| AUT-18 | Cerca de medianoche, «CUÁNDO» y la franja decían 11:59 PM aunque se prometió para después de las 12 | Hecho | urgencia-otra (a las 11 PM) | A2 |

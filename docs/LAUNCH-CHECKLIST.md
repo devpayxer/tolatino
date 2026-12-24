@@ -2619,3 +2619,12 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · Venta de Autos · AUT-55: el enlace de un carro oculto dice que el negocio no está; que diga que ese carro ya no está a la vista (24 dic).
 - [ ] **→ 9b** · Venta de Autos · AUT-59: la oferta por tu carro pregunta año, marca, modelo, millas y estado (24 dic).
 - [ ] **→ 9b** · Autos: prueba propia para AUT-6, 7, 8, 14, 51, 63, 64, 74 y 76, que hoy solo se miraron en el código y en pantalla (24 dic).
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · Super Admin › Transacciones: tras devolver toda una cita, la fila sigue diciendo la comisión entera (C-4835, «$56.23»). Es solo el texto: la comisión se devuelve en proporción (`lib/admin-tx.ts:27`).
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · Panel › «Tiene razón», después de que el equipo devolvió todo, dice «No pagó nada en la app» cuando sí pagó.
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · Panel › «No puedo» rechaza una cita pendiente con un solo toque, sin preguntar.
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · «Preguntar algo» desde un pre-estimado abre «Consulta general», sin decir de qué solicitud es.
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · Mis vehículos sin señal: «Actualizar millaje» dice «Revisa el millaje» y «Quitar» dice «Recarga la página», en vez de «Revisa tu conexión». No se guarda nada en falso (`cuenta/vehiculos/[id]/Historial.tsx:53-54`).
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · El aviso de que el equipo quitó un acceso dice «El motivo está en Equipo», y ahí no sale ni el motivo ni que está sin acceso.
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · Una precalificación u oferta ya pasada ofrece la ayuda de la prueba de manejo («¿El precio en la puerta fue más…?»).
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · Un taller a domicilio cuya dirección no encuentra el mapa no puede poner el punto a mano en Dirección y mapa: tiene que ponerlo el equipo.
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · Al cerrar por días con citas dentro, si el dueño no decide qué hacer con ellas, al cliente no se le avisa solo (resto de AUT-85).
