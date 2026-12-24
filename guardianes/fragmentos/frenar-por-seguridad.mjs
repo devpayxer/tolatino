@@ -47,4 +47,11 @@ export function frenarPorSeguridad({ existsSync, falla, sinComent, codigo, ultim
   for (const [f, t] of [[LQ, una(LQ).split("async function sigueCongelado(")[1]?.split("const VIEJA_LLAVE")[0] ?? ""], [FR, fn(FR, "congelarPagosEvt")]]) if (!/pg_advisory_xact_lock\(hashtext\('evt-liq:' \|\| \$1\)\)/.test(t)) falla(G, f, 0, "congelar y pagar toman el candado de las liquidaciones del negocio");
   pide(fn(LQ, "soltarLiquidacion"), [[/if \(x\.hk === "seguridad"\) return `congelados:\$\{x\.biz\}`;.*evt_liq_congelado\(\$1\)/, "soltarLiquidacion: con los pagos congelados no se suelta una liquidación suelta"]], LQ);
   if (!/e\.hidden_cause is distinct from 'seguridad'/.test(una("apps/web/lib/evt-avisos.ts"))) falla(G, "apps/web/lib/evt-avisos.ts", 0, "un evento oculto por seguridad no manda recordatorios");
+
+  // Iglesias e inscripciones: un reporte frena los recordatorios; confirmado, lo pendiente se cancela en la transacción de quien decide y su aviso lo termina el barrido.
+  const IN = "apps/web/lib/inscripciones.ts", ES = "apps/web/lib/ayuda-estafa.ts", ti = una(IN);
+  if (!/and not \$\{EN_REVISION\} and not exists \(select 1 from operation_events e where e\.operation_id = o\.id and e\.kind = 'insc_remind'\)/.test(ti)) falla(G, IN, 0, "con la iglesia en revisión no sale «Es mañana»");
+  if (!/if \(!w\.length\) n \+= \(await esperarRevision\(\)\) \+ \(await terminarInscSeguridad\(\)\);/.test(ti)) falla(G, IN, 0, "el barrido avisa a quien espera y termina lo cancelado por seguridad");
+  if (!/details \|\| jsonb_build_object\('segAt', now\(\)\)[^`]*not \(details \? 'segAt'\)`, \[x\.num\]\); if \(!u\.rowCount\) continue; await avisarCliente\(x\.num, "insc_seg_cx"/.test(ti) || !/idem: `isg-\$\{x\.num\}`/.test(ti)) falla(G, IN, 0, "lo cancelado por seguridad se devuelve con una sola llave y se avisa una vez");
+  if (!/\)\)\.rowCount\) \{ canceladas = await \(await import\("\.\/inscripciones"\)\)\.cortarInscSeguridad\(c, h\.business_id, staffId\); \}/.test(una(ES))) falla(G, ES, 0, "sancionar cancela lo pendiente en la misma transacción");
 }

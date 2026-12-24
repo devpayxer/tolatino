@@ -4,6 +4,7 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
 const R = ENT.RAIZ, G = 'frenarPorSeguridad';
 const ER = 'apps/web/lib/evt-revision.ts', CX = 'apps/web/lib/evt-cambios.ts', FR = 'apps/web/lib/frenar.ts', LQ = 'apps/web/lib/evt-liquidacion.ts', AC = 'apps/web/app/admin/acciones-eventos.ts';
+const IN = 'apps/web/lib/inscripciones.ts';
 const MG = 'packages/db/migrations/0994_evento_frenado_por_seguridad.sql';
 const casos = [
   [ER, 'const seguridad = ocultar && causa === "seguridad";', 'const seguridad = ocultar;', '«otra cosa» también cancela'],
@@ -22,6 +23,10 @@ const casos = [
   [LQ, 'const m = await tx(async (c) => (await sigueCongelado(c, id)) ? undefined :', 'const m = await tx(async (c) => false ? undefined :', 'transfiere una congelada en ese segundo'],
   [LQ, 'if (!(await sigueCongelado(c, id))) return false;', 'if (true) return false;', 'una en camino nunca mandada no vuelve a retenida'],
   [FR, "await c.query(`select pg_advisory_xact_lock(hashtext('evt-liq:' || $1))`, [x.negocio]);", '', 'congelar no espera al pago que está saliendo'],
+  [IN, "::date + 1 and not ${EN_REVISION} and not exists", '::date + 1 and not exists', 'con la iglesia en revisión sale «Es mañana»'],
+  [IN, ' + (await terminarInscSeguridad())', '', 'el barrido no termina lo cancelado'],
+  [IN, 'if (!u.rowCount) continue;\n    await avisarCliente(x.num, "insc_seg_cx"', 'await avisarCliente(x.num, "insc_seg_cx"', 'dos avisos si llegan dos pasadas'],
+  ['apps/web/lib/ayuda-estafa.ts', 'cortarInscSeguridad(c, h.business_id, staffId)', 'personasInscSeguridad(c, h.business_id)', 'sancionar no cancela lo pendiente'],
   ['apps/web/lib/evt-avisos.ts', "and e.hidden_cause is distinct from 'seguridad'`", '`', 'siguen los recordatorios de un evento oculto por seguridad'],
 ];
 const guardian = () => { const r = spawnSync('node', ['guardianes/run.mjs', '--solo', G], { cwd: R, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); return `${r.stdout || ''}${r.stderr || ''}`; };
