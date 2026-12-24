@@ -8,7 +8,7 @@ RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
 T="$(mktemp -d)"
 trap 'rm -rf -- "$T"' EXIT
 mkdir -p "$T/src/pagos" "$T/node_modules/server-only"
-cp "$RAIZ/apps/web/lib/pagos/stripe.ts" "$RAIZ/apps/web/lib/pagos/pasarela.ts" "$T/src/pagos/"
+cp "$RAIZ/apps/web/lib/pagos/stripe.ts" "$RAIZ/apps/web/lib/pagos/pasarela.ts" "$RAIZ/apps/web/lib/pagos/intento-tarjeta.ts" "$T/src/pagos/"
 # 23 nov · LA regla de las direcciones de simulador, real: STRIPE_API_BASE solo vale con TOLATINO_ENTORNO=pruebas y local (stripe-mock en 127.0.0.1).
 cp "$RAIZ/apps/web/lib/origen-pruebas.ts" "$T/src/"
 echo 'module.exports = {};' > "$T/node_modules/server-only/index.js"
