@@ -7,15 +7,15 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon } = UI as unknown as Record<"Icon", ComponentType<any>>;
-export function QueTraer({ trae, tele, quien, es }: { trae: string[]; tele: boolean; /* quién lo pide: el nombre del negocio, nunca la app */ quien: string; es: boolean }) {
+export function QueTraer({ trae, tele, quien, mascota, es }: { trae: string[]; tele: boolean; /* quién lo pide: el nombre del negocio, nunca la app */ quien: string; mascota?: boolean; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const partes = [{ k: tele ? E2("TEN A MANO", "HAVE READY") : E2("QUÉ TRAER", "WHAT TO BRING"), L: traeTxt(trae, es, false), como: false }, { k: E2("CÓMO PREPARARTE", "HOW TO GET READY"), L: traeTxt(trae, es, true), como: true }].filter((p) => p.L.length);
+  const partes = [{ k: tele ? E2("TEN A MANO", "HAVE READY") : E2("QUÉ TRAER", "WHAT TO BRING"), L: traeTxt(trae, es, false) }, { k: E2("CÓMO PREPARARTE", "HOW TO GET READY"), L: traeTxt(trae, es, true), como: true }].filter((p) => p.L.length);
   if (!partes.length) return null;
   return (
     <div data-pieza="que-traer" className="flex flex-col gap-4 rounded-[18px] border border-ink/[.07] bg-white p-4">
       {partes.map((p) => <div key={p.k}><div className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{p.k}</div>
-        <div className="mt-2.5 flex flex-col gap-2">{p.L.map((t) => <div key={t} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.5] text-ink/70"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open)" /></span>{t}</div>)}</div>
-        {p.como && <div className="mt-2.5 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2(`Lo pide ${quien}, no To’Latino. Si tomas medicinas, pregunta a tu doctor antes de dejarlas.`, `${quien} asks for this, not To’Latino. If you take medicine, ask your doctor before stopping it.`)}</div>}</div>)}
+        <div className="mt-2.5 flex flex-col gap-2">{p.L.map((t) => <div key={t} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.5] text-ink/70"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open)" /></span>{t}</div>)}</div></div>)}
+      <div className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2(`Lo pide ${quien}, no To’Latino.`, `${quien} asks for this, not To’Latino.`)}{partes.some((p) => p.como) ? (mascota ? E2(" Si tu mascota toma medicinas, pregunta a su veterinario antes de dejarlas.", " If your pet takes medicine, ask its vet before stopping it.") : E2(" Si tomas medicinas, pregunta a tu doctor antes de dejarlas.", " If you take medicine, ask your doctor before stopping it.")) : ""}</div>
     </div>
   );
 }
