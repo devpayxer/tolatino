@@ -36,6 +36,8 @@ const casos = [
   [G, 'apps/web/app/api/medios/route.ts', 'await guardarVariantes(id, img.data, img.info.width);', 'await guardarVariantes(id, Buffer.from(await new Response(req.body).arrayBuffer()), img.info.width);'],
   [G, 'apps/web/lib/zz-prueba.ts', null, 'import { guardarVariantes } from "./fotos-variantes";\nexport const subirSinAbrir = (id: string, b: Buffer) => guardarVariantes(id, b);\n'],
   [G, 'apps/web/lib/zz-prueba.ts', null, 'import { segundaOpinion } from "./fotos-segunda-opinion";\nexport const mirar = (b: Buffer) => segundaOpinion({ mediaId: null, llave: "n/x.jpg", privada: false, dueno: "user", sinC2: false }, b, { esperaMs: 1 });\n'],
+  // C-6 · La foto de la carta: a la revisión le llega lo que abrió la pieza, no otra cosa.
+  [G, 'apps/web/app/api/panel/carta/route.ts', 'await revisarImagen(img,', 'await revisarImagen(Buffer.from(f.ruta),'],
   // La prueba de punta a punta pierde un caso.
   [G, 'pruebas/e2e/sub-formatos.cjs', "['svg con script', SVG, ", "['svg', SVG, "],
   [G, 'pruebas/e2e/sub-formatos.cjs', "['gif', GIF, ", "['imagen', GIF, "],

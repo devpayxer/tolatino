@@ -28,13 +28,13 @@ export type Borrador = {
 export const D0 = (): Borrador => ({ v: 2, last: "B1", reach: 0, started: false, t0: 0, name: "", cat: null, subs: [], own: {}, sel: {}, cust: [], via: "list", op: null, addr: "", ref: "", zone: 10, join: null, joinName: "", days: null, tpl: null, cita: false, cover: null, gallery: [], promo: "", promoOk: false });
 export const DAYS = [["Lun", "Mon", "Lunes", "Monday"], ["Mar", "Tue", "Martes", "Tuesday"], ["Mié", "Wed", "Miércoles", "Wednesday"], ["Jue", "Thu", "Jueves", "Thursday"], ["Vie", "Fri", "Viernes", "Friday"], ["Sáb", "Sat", "Sábado", "Saturday"], ["Dom", "Sun", "Domingo", "Sunday"]] as const;
 export const TILES = [["NEG-FOOD", "Comida", "Food", "restaurant"], ["NEG-BELL", "Belleza", "Beauty", "scissors"], ["NEG-AUTO", "Auto", "Auto", "car"], ["NEG-HOGAR", "Hogar", "Home", "wrench"], ["NEG-MERC", "Mercados", "Markets", "cart"], ["NEG-TIENDA", "Tiendas", "Shops", "bag"], ["NEG-FIESTA", "Fiestas", "Parties", "party"]] as const;
-export const ZERO: Record<string, [string, string]> = { cover: ["Gratis", "Free"], fee: ["Gratis", "Free"], min: ["Sin mínimo", "None"], dep: ["Sin depósito", "None"], day: ["No vendes", "None"], mesas: ["No", "No"] };
+export const ZERO: Record<string, [string, string]> = { cover: ["Gratis", "Free"], fee: ["Gratis", "Free"], min: ["Sin mínimo", "None"], cash: ["Sin precio", "Not set"], dep: ["Sin depósito", "None"], day: ["No vendes", "None"], mesas: ["No", "No"] };
 export const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 export const dig = (v: unknown) => String(v ?? "").replace(/\D/g, "");
 export const fmtPh = (v: string) => { const d = dig(v).slice(0, 10); return d.length < 4 ? d : d.length < 7 ? `(${d.slice(0, 3)}) ${d.slice(3)}` : `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`; };
 
-/* Hoy (lunes = 0) y la hora con fracción en la zona de la ciudad. */
-export function ahora(tz = "America/New_York") {
+/* Hoy (lunes = 0) y la hora con fracción en la zona de la ciudad donde publica (la manda page.tsx). */
+export function ahora(tz: string) {
   const p = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", hour: "numeric", minute: "numeric", hour12: false }).formatToParts(new Date());
   const g = (t: string) => p.find((x) => x.type === t)?.value ?? "0";
   const wd = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(g("weekday"));
@@ -87,7 +87,7 @@ export function zoneOf(d: Borrador) { const f = F(d); if (f && f.zoneFrom) { con
 export const daysOf = (d: Borrador): Dia[] => d.days || (d.cat ? horasDe(d.cat, d.own) : [0, 1, 2, 3, 4, 5, 6].map((i) => ({ on: i < 5, a: 9, b: 18, two: false, a2: 17, b2: 21 })));
 export function fmt(h: number) { const H = ((h % 24) + 24) % 24, hh = Math.floor(H), m = Math.round((H - hh) * 60); return `${hh % 12 || 12}${m ? ":" + String(m).padStart(2, "0") : ""} ${hh < 12 ? "AM" : "PM"}`; }
 
-export function status(d: Borrador, es: boolean, days = daysOf(d), t = ahora()) {
+export function status(d: Borrador, es: boolean, days: Dia[], t: ReturnType<typeof ahora>) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), TODAY = t.hoy, NOW = t.hora;
   if (!days.some((x) => x.on)) return { k: "none", l: E2("Horario", "Hours"), n: E2("POR DEFINIR", "NOT SET"), s: E2("Horario por definir", "Hours not set"), c: "rgba(11,14,18,.6)", dot: "rgba(11,14,18,.25)" };
   if (d.cita) return { k: "cita", l: E2("Por cita", "By appt."), n: E2("SOLO CITA", "APPOINTMENT ONLY"), s: E2("Solo con cita", "By appointment only"), c: "var(--tl-ink)", dot: "var(--tl-action)" };

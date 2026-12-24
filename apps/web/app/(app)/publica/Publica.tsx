@@ -3,6 +3,7 @@
    lo propio de tu categoría, lo que vendes, dónde y cuándo, tu foto y tu página) y «publicada». Teléfono: barra arriba y
    botón fijo abajo. Escritorio: pasos a la izquierda, tu página en vivo a la derecha. El borrador se guarda solo, en el
    servidor (para seguir desde otro teléfono) y en este equipo. */
+import { conRed, esFallo } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -18,6 +19,7 @@ import type { AutoAlta } from "@/lib/onb/alta-auto-comun";
 
 import { tec } from "@/lib/tec";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { enviarJson } from "@/lib/enviar-json";
 type N = "Icon" | "Button" | "Tag" | "OnbTopBar" | "OnbPhases" | "OnbProgress" | "OnbActionBar" | "BusinessPreview";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Tag, OnbTopBar, OnbPhases, OnbProgress, OnbActionBar, BusinessPreview } = UI as unknown as Record<N, ComponentType<any>>;
@@ -25,15 +27,12 @@ const KEY = "tl-onb-neg-v2";
 const KF = "@keyframes oFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@keyframes pvFade{from{opacity:0}to{opacity:1}}.ohs{scrollbar-width:none}.ohs::-webkit-scrollbar{display:none}";
 
 export type VistaPublica = {
-  lang: "es" | "en"; ciudad: string; ciudadId: string; subs: SubsVivas;
+  lang: "es" | "en"; ciudad: string; tz: string; ciudadId: string; subs: SubsVivas;
   catsOff: string[]; catalogo: CatalogoPublica; // 9n · Catálogo: categorías apagadas en la ciudad; plantillas, ejemplos y límites del plan
   usuario: { nombre: string; primero: string } | null;
   inicial: { paso: string; d: Partial<Borrador> } | null; publicado: Publicado | null; prueba: boolean;
 };
-async function enviar(url: string, cuerpo: unknown) {
-  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo) });
-  return (await r.json()) as { ok: boolean; mensaje?: { es: string; en: string }; codigoPrueba?: string; nombre?: string | null } & Record<string, unknown>;
-}
+const enviar = (url: string, cuerpo: unknown) => enviarJson<{ mensaje?: { es: string; en: string }; codigoPrueba?: string; nombre?: string | null } & Record<string, unknown>>(url, cuerpo);
 function useAncho() {
   const [w, setW] = useState(0);
   useEffect(() => { const f = () => setW(window.innerWidth); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
@@ -87,7 +86,7 @@ export function Publica({ v }: { v: VistaPublica }) {
   // ¿Ya existe ese nombre en la ciudad? (lo decide el servidor)
   // «Reclámalo gratis» (fila SIN RECLAMAR de una categoría): la semilla viaja en el borrador hasta publicar.
   useEffect(() => { const s0 = sp.get("semilla"); if (s0 && /^\d{1,18}$/.test(s0)) setD((x) => (x.semilla === s0 ? x : { ...x, semilla: s0 })); }, [sp]);
-  useEffect(() => { const n = (d.name || "").trim(); if (n.length < 3) { setDup(null); return; } let vivo = true; const t = setTimeout(() => negocioIgual(n).then((r) => { if (vivo) setDup(r); }), 350); return () => { vivo = false; clearTimeout(t); }; }, [d.name]);
+  useEffect(() => { const n = (d.name || "").trim(); if (n.length < 3) { setDup(null); return; } let vivo = true; const t = setTimeout(() => negocioIgual(n).then((r) => { if (vivo) setDup(r); }).catch(() => undefined), 350); return () => { vivo = false; clearTimeout(t); }; }, [d.name]);
 
   // ── En qué paso estamos (mismas reglas del prototipo) ──
   const pedido = (sp.get("paso") ?? "A1").toUpperCase();
@@ -131,18 +130,19 @@ export function Publica({ v }: { v: VistaPublica }) {
     const last = elegido?.started && SEQ.includes(elegido.last as never) ? (elegido.last as Paso) : "B1";
     go(last);
   }, [go, router, setUi]);
+  const falloEnvio = (r: { mensaje?: { es: string; en: string }; sinRed?: boolean }) => r.mensaje ? r.mensaje[v.lang] : r.sinRed ? E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.") : E2("Algo falló.", "Something failed.");
   const pedirCodigo = async (reenvio = false) => {
     setUi({ busy: true, err: null });
     const r = await enviar("/api/cuenta/codigo", { telefono: dig(ui.ph) });
     setUi({ busy: false });
-    if (!r.ok) return setUi({ err: r.mensaje ? r.mensaje[v.lang] : E2("Algo falló.", "Something failed.") });
+    if (!r.ok) return setUi({ err: falloEnvio(r) });
     setUi({ codeSent: true, cd: "", prueba: (r.codigoPrueba as string) ?? null, sendN: reenvio ? ui.sendN + 1 : ui.sendN });
   };
   const verificar = async () => {
     setUi({ busy: true, err: null });
     const r = await enviar("/api/cuenta/verificar", { telefono: dig(ui.ph), codigo: dig(ui.cd) });
     setUi({ busy: false });
-    if (!r.ok) return setUi({ err: r.mensaje ? r.mensaje[v.lang] : E2("Algo falló.", "Something failed.") });
+    if (!r.ok) return setUi({ err: falloEnvio(r) });
     if (r.nombre) { const n = String(r.nombre), p = n.split(" ")[0] ?? n; setUi({ back: true, bkName: p }); setTimeout(() => void tras({ nombre: n, primero: p }), 1500); return; }
     setUi({ needName: true });
   };
@@ -151,7 +151,7 @@ export function Publica({ v }: { v: VistaPublica }) {
     setUi({ busy: true, err: null });
     const r = await enviar("/api/cuenta/perfil", { nombre: fn, apellido: ln, apodo: "" });
     setUi({ busy: false });
-    if (!r.ok) return setUi({ err: r.mensaje ? r.mensaje[v.lang] : E2("Algo falló.", "Something failed.") });
+    if (!r.ok) return setUi({ err: falloEnvio(r) });
     void tras({ nombre: `${fn} ${ln[0]}.`, primero: fn });
   };
   // 9n-7 · «Publicar otro negocio»: el servidor guarda el publicado y deja el borrador en blanco; aquí se empieza en B1.
@@ -179,7 +179,7 @@ export function Publica({ v }: { v: VistaPublica }) {
     (d.reach || 0) >= 3 ? (op === "casa" ? zoneOf(d) + (es ? " MILLAS" : " MILES") : String(d.addr || "").toUpperCase()) : "",
     E2(`PRO ${len} DÍAS GRATIS`, `PRO FREE FOR ${len} DAYS`),
   ];
-  const pv = useMemo(() => vista(d, es, { ciudad: v.ciudad, usuario, foto }), [d, es, v.ciudad, usuario]);
+  const pv = useMemo(() => vista(d, es, { ciudad: v.ciudad, tz: v.tz, usuario, foto }), [d, es, v.ciudad, v.tz, usuario]);
 
   const H = { show: true, tag: "", eye: desk ? (flow ? `${E2("PASO ", "STEP ")}${idx + 1}${E2(" DE 5", " OF 5")}` : E2("PUBLICA TU NEGOCIO", "LIST YOUR BUSINESS")) : "", t: "", s: "" };
   const goB = { label: E2("Seguir", "Continue"), disabled: false, onClick: siguiente };
@@ -216,7 +216,7 @@ export function Publica({ v }: { v: VistaPublica }) {
 
   // F1 (tu foto y tu página) y H1 (publicada): textos del diseño; publicar lo hace el servidor.
   const [publicando, setPublicando] = useState(false), [promoMal, setPromoMal] = useState(false);
-  const fechas = fechasPrueba(len, es);
+  const fechas = fechasPrueba(len, es, v.tz);
   const verPromo = () => Array.from(document.querySelectorAll<HTMLElement>("[data-acepta-publica]")).find((e) => e.offsetParent)?.scrollIntoView({ block: "center", behavior: "smooth" });
   if (st === "F1") {
     H.t = E2("Una foto y listo", "One photo and done"); H.s = E2("Es la portada de tu página: tu local, tu fachada o tu trabajo. Tómala ahora.", "It’s your page cover: your place, your storefront or your work. Take it now.");
@@ -237,9 +237,10 @@ export function Publica({ v }: { v: VistaPublica }) {
         verPromo(); return;
       }
       setPublicando(true);
-      const r = await publicar(d);
+      const r = await conRed(() => publicar(d));
       setPublicando(false);
       // El código escrito no vale (lo dice el servidor): el campo queda abierto, en rojo, con lo escrito; nada se publicó.
+      if (esFallo(r)) { toast(r.msg[v.lang]); return; }
       if (!r.ok) { if (r.campo === "promo") { up({ promoOk: false, promoDias: 0 }); setPromoMal(true); toast(r.mensaje[v.lang]); verPromo(); return; } toast(r.mensaje[v.lang]); if (r.paso) go(r.paso as Paso); return; }
       try { localStorage.removeItem(KEY); } catch { /* */ }
       setPublicado(r.negocio); router.push(`${ruta}?paso=H1`);
@@ -334,7 +335,7 @@ export function Publica({ v }: { v: VistaPublica }) {
               ) : null}
               {usuario && !ui.back ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                  <div style={{ display: "grid" }}><BusinessPreview pv={pv} mode="mini" view="pro" lang={v.lang} onOpen={() => publicado ? router.push(`/n/${publicado.id}`) : go((SEQ as readonly string[]).includes(d.last) ? (d.last as Paso) : "B1")} /></div>
+                  <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)" }}><BusinessPreview pv={pv} mode="mini" view="pro" lang={v.lang} onOpen={() => publicado ? router.push(`/n/${publicado.id}`) : go((SEQ as readonly string[]).includes(d.last) ? (d.last as Paso) : "B1")} /></div>
                   {!publicado ? (
                     <div style={{ display: "flex", flexDirection: "column", padding: "4px 14px", borderRadius: 16, border: "1px solid rgba(11,14,18,.1)" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 11, padding: "10px 0" }}>
@@ -357,7 +358,7 @@ export function Publica({ v }: { v: VistaPublica }) {
           {st === "C1" ? <PasoC1 d={d} up={up} es={es} /> : null}
           {st === "C1" && d.cat === "NEG-AUTO" ? <PreguntasAuto d={d} up={up} es={es} auto={auto} /> : null}
           {st === "D1" ? (conCat ? <PasoD1Auto d={d} up={up} es={es} auto={auto} /> : <PasoD1 d={d} up={up} es={es} />) : null}
-          {st === "E1" ? <PasoE1 d={d} up={up} es={es} ciudad={v.ciudad} irA={go} /> : null}
+          {st === "E1" ? <PasoE1 d={d} up={up} es={es} ciudad={v.ciudad} tz={v.tz} irA={go} /> : null}
           {cuerpoF1}{cuerpoH1}
           {desk && !(a1 && ui.back) ? <div style={{ marginTop: 24 }}><OnbActionBar {...barra} /></div> : null}
         </main>

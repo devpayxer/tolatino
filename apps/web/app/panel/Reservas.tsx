@@ -105,9 +105,11 @@ export function rsvDetalle(c: Ctx): Sec {
     out.push({ type: "acts", pt: "4px", items: accionesPend(c, who) });
     out.push({ type: "note", tone: "info", t: E2(`Sin depósito. «Otra hora» le propone la hora libre más cercana. Si no respondes antes de las ${x.responde ?? "—"}, se cierra sola.`, `No deposit. “Other time” suggests the nearest free time. If you do not reply by ${x.responde ?? "—"}, it closes on its own.`) });
   }
+  const yaPuede = x.minutosFaltan < -x.hold; // minutosFaltan redondea hacia abajo: con «<» el botón nunca se enciende antes que el servidor
   if (x.st === "ok" && x.dia <= 0) out.push({ type: "acts", items: [
     { l: E2("Llegaron · en su mesa", "Arrived · seated"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, who, "llegaron") },
-    { l: E2("No llegaron", "No-show"), v: "secondary", icon: null, off: c.pending, onClick: () => paso(c, who, "nollegaron") }] });
+    { l: E2("No llegaron", "No-show"), v: "secondary", icon: null, off: c.pending || !yaPuede, onClick: () => paso(c, who, "nollegaron") }] });
+  if (x.st === "ok" && x.dia <= 0 && !yaPuede) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`«No llegaron» se puede marcar desde las ${hora(x.h + x.hold)} (le guardas la mesa ${x.hold} min).`, `“No-show” can be marked from ${hora(x.h + x.hold)} (you hold the table ${x.hold} min).`) });
   if (x.st === "in") out.push({ type: "acts", items: [{ l: E2("Se fueron · mesa libre", "Left · table free"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, who, "sefueron") }] });
   return { blocks: out, ed: null };
 }

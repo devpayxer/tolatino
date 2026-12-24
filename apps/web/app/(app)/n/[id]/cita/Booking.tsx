@@ -3,6 +3,7 @@
    paso a la vez con la barra «Booking · barra»; en escritorio, todo en una página con la columna de pago. Las horas las
    decide el servidor (horasDeCita) y al enviar vuelve a revisar todo (pedirCita). Compuesto con el sistema de diseño
    (StepHeader, DateStrip, TimeSlots, StaffPicker, Chip, PaymentSummary, DepositOutcomes, Button, Icon). */
+import { conRed } from "@/lib/con-red";
 import { vibrar } from "@/lib/nativo/haptica";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -16,6 +17,7 @@ import { ResumenPago, SalidasDeposito } from "../../../pago/ResumenPago";
 import { useVerificacion } from "../../../pago/Verificacion";
 import { avisameEstado, avisameHora, horasDeCita, pedirCita, proximasHoras } from "../acciones-cita";
 import { PreguntasServicio } from "../Oficios";
+import { PlazoAntes } from "../../../pago/PlazoAntes";
 import type { AskServicio } from "@/lib/catalogo-sub";
 import type { EjemploNota } from "@/lib/nota-ejemplo";
 import { aprC, aprL, diaS, dinero as dineroB, durL, horaL, precio } from "../Servicios";
@@ -135,7 +137,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   const whoCard = {
     name: silla && quien ? quien.nombre : cp.negocio.nombre,
     line: (silla && quien ? `${w.silla} ${quien.silla ?? ""} · ${cp.negocio.nombre}` : cp.negocio.direccion ?? (cp.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : "")).toUpperCase(),
-    apr: aprL({ auto, resp }, es), aprC: aprC({ auto }),
+    apr: aprL({ auto, resp }, es, cp.abierto), aprC: aprC({ auto }),
   };
 
   // ── Detalles ──
@@ -189,14 +191,14 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   } : dep > 0 && !cambiar ? {
     screenLabel: "Booking · tu depósito", title: `${E2("Tu depósito de ", "Your deposit of ")}${dinero(dep)}`.toUpperCase(),
     rows: [...(auto ? [] : [[E2(`${who1} no puede a esa hora`, `${who1} cannot make that time`), E2("Te propone otra", "Proposes another"), "var(--tl-action)"],
-      [E2("No te sirve la otra hora, o no tiene otra", "The new time does not work, or there is none"), devuelve, GR], [E2(`No contesta en ${cp.pol.exp} h`, `No reply in ${cp.pol.exp} h`), devuelve, GR]]),
+      [E2("No te sirve la otra hora, o no tiene otra", "The new time does not work, or there is none"), devuelve, GR], [E2("No contesta a tiempo", "No reply in time"), devuelve, GR]]),
       [E2(`Cancelas hasta ${cp.pol.cxh} h antes`, `You cancel up to ${cp.pol.cxh} h before`), devuelve, GR], [E2("Cancelas después o no llegas", "You cancel later or do not show"), `${E2("Se queda con ", "Kept by ")}${who1}`, "var(--tl-danger)"]]
       .map(([label, value, color], k) => ({ label, value, color, top: k ? "1px solid rgba(11,14,18,.07)" : "none" })),
     foot: !yo || !tarjeta ? E2("Los reembolsos vuelven a la tarjeta con que pagas, en 3 a 5 días hábiles.", "Refunds go back to the card you pay with, in 3 to 5 business days.") : E2(`Los reembolsos vuelven a tu ${tarjetaL(tarjeta)} en 3 a 5 días hábiles.`, `Refunds go back to your ${tarjetaL(tarjeta)} in 3 to 5 business days.`),
   } : null;
   const pol = [dep ? null : ["clock", E2(`Cancelar: gratis hasta ${cp.pol.cxh} h antes. Después: avísale por aquí.`, `Free cancellation up to ${cp.pol.cxh} h before. After that, let them know here.`)],
     ["users", E2(`Tolerancia: ${cp.pol.tol} min. Más tarde, ${silla && quien ? quien.corto : "el negocio"} puede darte otra hora.`, `Grace period: ${cp.pol.tol} min. Later than that, you may get another time.`)],
-    auto ? ["check", E2(`${who1} confirma al instante.`, `${who1} confirms instantly.`)] : ["bell", E2(`${who1} tiene ${cp.pol.exp} h para contestar y dice que contesta en ${resp >= 60 ? `${Math.round(resp / 60)} h` : `${resp} min`}.`, `${who1} has ${cp.pol.exp} h to reply and says they reply in ${resp >= 60 ? `${Math.round(resp / 60)} h` : `${resp} min`}.`)]]
+    auto ? ["check", E2(`${who1} confirma al instante.`, `${who1} confirms instantly.`)] : ["bell", E2(`Es una solicitud: queda confirmada cuando ${who1} la acepta.`, `This is a request: it is confirmed once ${who1} accepts it.`)]]
     .filter(Boolean) as [string, string][];
   const listo = (P.ok || !!cambiar) && hSel != null && whoOk && (!necesitaTarjeta || !!tarjeta);
   const falta = hSel == null ? E2("Elige día y hora", "Choose day and time") : !nombreOk ? (para === "kid" && nombre.trim().length > 1 ? E2("Elige la edad", "Choose the age") : E2("Falta el nombre", "Name missing")) : edadMin && !mayor ? E2(`Confirma los ${edadMin} años`, `Confirm age ${edadMin}+`) : !fotoOk ? E2("Agrega una foto de referencia", "Add a reference photo") : necesitaTarjeta && !tarjeta ? E2("Elige la tarjeta para el depósito", "Choose the card for the deposit") : "";
@@ -228,6 +230,8 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   const sinGuardadas = tarjetas.length === 0, tarjetaL2 = sinGuardadas ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card");
   const okPaso = paso === 0 ? (P.ok || !!cambiar) && hSel != null : paso === 1 ? whoOk : listo;
   const sigue = () => { if (!okPaso) return; if (paso === 2) return void enviar(); setPaso(paso + 1); window.scrollTo({ top: 0 }); };
+  // Reglas 6 y 7 · Hasta cuándo contesta el negocio, antes del botón. Si confirma al instante no hay plazo.
+  const antes = auto ? null : <PlazoAntes negocio={cp.negocio.id} i={i} m={hSel} cambiar={cambiar?.numero} vigente={cambiar?.st === "ok"} quien={who1} resp={resp} es={es} />;
   const T = [E2("Día y hora", "Day and time"), E2("Detalles", "Details"), E2("Revisa y envía", "Review and send")];
 
   // ── Bloques (los comparten teléfono y escritorio) ──
@@ -263,7 +267,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
         <div className="flex flex-col gap-2.5 rounded-[15px] bg-paper px-[15px] py-3.5">
           <div className="text-[13.5px] font-bold leading-[1.4]">{E2(`No quedan horas el ${diaLargo(cp.hoy, i, es)}`, `No times left on ${diaLargo(cp.hoy, i, es)}`)}</div>
           {H?.sig && <button type="button" onClick={() => { setI(H.sig!.i); setH(null); }} className="inline-flex min-h-11 items-center text-left text-[12.5px] font-bold text-action">{E2(`Ver el ${diaS(cp.hoy, H.sig.i, es).toLowerCase()} · desde las ${horaL(H.sig.m)}`, `See ${diaS(cp.hoy, H.sig.i, es)} · from ${horaL(H.sig.m)}`)}</button>}
-          <button type="button" onClick={async () => { if (!yo) return entrar(); const r = await avisameHora(cp.negocio.id, con, i, !alerta); if (r.ok) setAlerta(r.on); }} className="flex items-center gap-[9px] text-left">
+          <button type="button" onClick={async () => { if (!yo) return entrar(); const r = await conRed(() => avisameHora(cp.negocio.id, con, i, !alerta)); if (r.ok) { setAlerta(r.on); setError(null); } else if (r.msg) setError(es ? r.msg.es : r.msg.en); }} className="flex items-center gap-[9px] text-left">
             <Icon name="bell" size={15} color={alerta ? "var(--tl-action)" : "rgba(11,14,18,.6)"} />
             <span className={`text-[12.5px] font-semibold ${alerta ? "text-action" : "text-ink/75"}`}>{alerta ? E2("Te avisamos en Avisos si se libera una hora", "We will notify you in Alerts if a time opens up") : E2("Avísame si se libera una hora", "Tell me if a time opens up")}</span>
           </button>
@@ -381,7 +385,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
             </div>
           )}{tarjetaSvc}{bloqueHora}</>}
           {paso === 1 && bloqueDet}
-          {paso === 2 && <>{resumen}{rechazo}<ResumenPago {...pay} />{salidas && <SalidasDeposito {...salidas} />}{politicas}</>}
+          {paso === 2 && <>{resumen}{antes}{rechazo}<ResumenPago {...pay} />{salidas && <SalidasDeposito {...salidas} />}{politicas}</>}
           {errorBox}
         </div>
         <div data-screen-label="Booking · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px]">
@@ -411,7 +415,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
             <div><div className="mb-3 font-display text-[20px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Antes de enviar", "Before you send")}</div><div className="flex flex-col gap-3">{salidas && <SalidasDeposito {...salidas} />}{politicas}</div></div>
           </div>
           <aside className="sticky top-[96px] flex flex-col gap-3">
-            {resumen}{rechazo}<ResumenPago {...pay} />
+            {resumen}{antes}{rechazo}<ResumenPago {...pay} />
             <div className="flex flex-col gap-3 rounded-[22px] border border-ink/10 bg-white px-5 py-[18px] shadow-[var(--shadow-float)]">
               {!listo && !soloTarjeta && <div className="text-center text-[12px] font-bold text-pro-ink">{falta}</div>}
               <div className="flex items-center gap-3.5">
@@ -430,7 +434,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk}
           nota={`${E2("Para tu depósito de ", "For your ")}${dinero(dep)}${E2(". ", " deposit. ")}${auto ? E2("Se cobra al confirmar.", "Charged on confirmation.") : E2("Se retiene al enviar y se cobra cuando el negocio confirma.", "Held when you send and charged when the business confirms.")}`}
           onClose={() => setHoja(false)}
-          onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (declinada && t.pm !== declinada) setError(null); }} />
+          onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); }} />
       )}
     </div>
   );

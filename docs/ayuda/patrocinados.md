@@ -3,7 +3,7 @@
 _Pantallas: la página de cada categoría (`/c/{categoría}`, la fila **Patrocinados** debajo de las pestañas); Panel › Cobros y plan ›
 **Patrocinio** (`/panel/{negocio}/cobros/patrocinio`; también desde Tu página); Super Admin › Crecimiento › **Patrocinios** y Sistema ›
 Configuración › Crecimiento. Eventos: la página de Eventos (`/eventos`, arriba de todo) y Panel › Eventos › el evento › **Patrocinar**
-(`/panel/{negocio}/eventos?det=evt:pat:{evento}`). Teléfono y escritorio. Free y Pro. Versión: 29 nov 2026. Audiencia: negocio. Tema:
+(`/panel/{negocio}/eventos?det=evt:pat:{evento}`). Teléfono y escritorio. Free y Pro. Versión: 23 dic 2026. Audiencia: negocio. Tema:
 panel._
 
 ## Qué hace
@@ -25,7 +25,7 @@ panel._
      **renovar otra semana / otro mes**, encender o apagar **Renovar solo** y **Terminar antes**.
 - **Sin puestos:** si los 6 están ocupados, ves cuándo se libera uno. Puedes **reservar desde ese día** (pagas hoy y empieza ese día) o
   tocar **Avísame si se libera antes** y te mandamos un aviso cuando haya un puesto.
-- El precio lo pone To'Latino (Configuración); lo que ya pagaste no cambia si el precio cambia después.
+- El precio lo pone To'Latino; lo que ya pagaste no cambia si el precio cambia después.
 - **Devolver lo que no se usó:** si cancelas una **reserva** que todavía no empieza, te devolvemos **todo**. Si To'Latino termina tu
   patrocinio (o se cancela tu evento), te devolvemos los **días enteros que no se usaron**, en proporción a los días que compraste (el día
   que ya empezó cuenta como usado; si empiezas «hoy», hoy es uno de los días que compraste aunque lo compres a última hora). La devolución va a la misma tarjeta, sale en tus **recibos** («Devolución») y te llega el aviso «Te

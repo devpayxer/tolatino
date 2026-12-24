@@ -3,6 +3,7 @@
    resultados y voz. El servidor entiende y busca; esta pantalla pinta y guarda tus búsquedas recientes en tu teléfono.
    5e: «Lo que dicen los vecinos» y la pestaña Vecinos solo con cuenta (el servidor no los lee sin sesión), con la línea fija; y
    «Pregúntale al barrio» abre Publicar con lo que buscaste escrito. */
+import { conRed } from "@/lib/con-red";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
@@ -115,7 +116,7 @@ export function Buscar({ v }: { v: VistaBuscar }) {
     router.push(`${u.pathname}?${u.searchParams}`);
   };
   const pedirAlerta = async () => {
-    const r = await avisameBusqueda(v.q, v.cat?.slug ?? null);
+    const r = await conRed(() => avisameBusqueda(v.q, v.cat?.slug ?? null));
     if (r.ok) setAlerta(true);
     else if ("entrar" in r && r.entrar) router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
   };
@@ -323,9 +324,9 @@ export function Buscar({ v }: { v: VistaBuscar }) {
               <div className="flex flex-col gap-3 border-b border-ink/[.07] bg-white px-5 pb-3.5 pt-3 lg:rounded-[20px] lg:border lg:border-line lg:p-5">
                 <div className="hidden flex-col gap-1 lg:flex">
                   <span className="font-mono text-[10px] font-bold tracking-[0.12em] text-ink/60">{R.eb}</span>
-                  <span className="font-display text-[28px] font-extrabold leading-[1.1] tracking-[-0.035em]">{R.titulo}</span>
+                  <span className="font-display text-[28px] font-extrabold leading-[1.1] tracking-[-0.035em] [overflow-wrap:anywhere]">{R.titulo}</span>
                 </div>
-                {R.mostrarEntendido && <UnderstoodBar label={t.und} words={R.palabras} filters={R.intenciones.map((i) => ({ label: i.label, onRemove: () => router.push(i.quitar) }))} />}
+                {R.mostrarEntendido && <UnderstoodBar label={t.und} words={R.palabras.map((w) => (w.length > 24 ? `${w.slice(0, 23)}…` : w))} filters={R.intenciones.map((i) => ({ label: i.label, onRemove: () => router.push(i.quitar) }))} />}
                 {R.total > 0 && (
                   <div className="hs -mx-5 flex gap-1.5 overflow-x-auto px-5 lg:mx-0 lg:flex-wrap lg:px-0">
                     <div className="relative flex-none">
@@ -384,9 +385,9 @@ export function Buscar({ v }: { v: VistaBuscar }) {
             ) : R.nada ? (
               <div data-screen-label="APP-BUSCAR · sin resultados" className="flex flex-col items-center gap-3.5 px-6 pb-12 pt-9 text-center lg:items-start lg:px-0 lg:text-left">
                 <span className="grid size-16 place-items-center rounded-[22px] border border-line bg-white lg:hidden"><Icon name="search" size={26} color="rgba(11,14,18,.6)" /></span>
-                <span className="text-balance font-display text-[22px] font-extrabold leading-[1.2] tracking-[-0.035em]">{R.nadaT}</span>
+                <span className="max-w-full text-balance font-display text-[22px] font-extrabold leading-[1.2] tracking-[-0.035em] [overflow-wrap:anywhere]">{R.nadaT}</span>
                 <span className="max-w-[320px] text-pretty text-[13.5px] font-medium leading-[1.6] text-ink/60 lg:max-w-[520px]">{f(t.noneB, { c: v.ciudad })}</span>
-                {R.dym && <button type="button" onClick={() => buscar(R.dym!)} className="inline-flex min-h-11 items-center text-[14px] font-bold text-action">{f(t.dym, { x: R.dym })}</button>}
+                {R.dym && <button type="button" onClick={() => buscar(R.dym!)} className="inline-flex min-h-11 max-w-full items-center text-[14px] font-bold text-action [overflow-wrap:anywhere]">{f(t.dym, { x: R.dym })}</button>}
                 <div className="mt-1.5 flex w-full flex-col gap-2 lg:w-auto lg:flex-row">
                   <div className="flex"><Button block icon="bell" variant={alerta ? "secondary" : "primary"} onClick={alerta ? undefined : pedirAlerta}>{alerta ? t.alertaOn : t.alerta}</Button></div>
                   <div className="flex"><Button block variant="secondary" icon="store" onClick={() => router.push(`/recomendar?${new URLSearchParams(v.q ? { q: v.q } : {})}`)}>{t.rec}</Button></div>

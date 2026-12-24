@@ -45,6 +45,9 @@ const L = cargar('apps/web/lib/dieta.ts');
     ok(B.length === casos.length && mal.length === 0, `la app y la base dicen lo mismo en ${casos.length} combinaciones`, mal.slice(0, 3));
     ok(await rechaza(() => nuevo({ dietary: { vegano: 'si', huevo: 'si' } })), 'vegano con huevo no se guarda');
     ok(await rechaza(() => nuevo({ dietary: { mani: 'quizas' } })), 'solo «si» o «no»');
+    // «Pescado o mariscos» sin separar es que lleva uno: no puede decir vegano ni vegetariano hasta aclararlo. La base y la app, igual.
+    const mar = async (d) => { const z = await nuevo({ tags: ['mar'] }); return [await rechaza(() => cambia(z.id, 'dietary', d)), !!L.marSinDecir(d, ['mar'])]; };
+    igual([await mar({ vegano: 'si' }), await mar({ vegetariano: 'si' }), await mar({ vegano: 'si', pescado: 'no' }), await mar({ vegano: 'si', pescado: 'no', mariscos: 'no' }), await mar({ halal: 'si' })], [[true, true], [true, true], [true, true], [false, false], [false, false]], 'vegano con «pescado o mariscos» sin aclarar no se guarda');
     ok(await rechaza(() => nuevo({ dietary: { cacahuate: 'no' } })), 'solo las catorce claves');
     ok(L.contradiceTexto({ trigo: 'si', gluten: 'no' }).es.includes('Sin gluten'), 'y a la persona se le dice qué choca');
     igual(L.leerDietary({ mani: 'no', leche: null, huevo: true, x: 'si' }), { mani: 'no' }, 'lo que llega mal queda sin decir');

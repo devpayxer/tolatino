@@ -39,7 +39,7 @@ function merc(c: Ctx, S: HerrMerc, head: Bloque): (Bloque | null)[] {
       { icon: "truck", t: E2("Envío a casa", "Home delivery"), tgOn: S.env, onTg: () => { if (S.env && !S.pk) { c.toast(E2("Deja al menos una forma.", "Keep at least one.")); return; } save({ env: !S.env }); } }] },
     S.env ? pasoSrv({ t: E2("Costo del envío", "Delivery fee"), s: E2("Lo que paga el cliente por llevárselo a su casa.", "What the customer pays to have it brought home."),
       n: S.fee, fmt: (n) => n ? usd(n) : E2("Gratis", "Free"), sig: (n, d) => d < 0 ? Math.max(0, n - 50) : Math.min(5000, n + 50), save: (n) => save({ fee: n }) }) : null,
-    S.env ? pasoSrv({ t: E2("Pedido mínimo para envío", "Delivery minimum"), s: E2("Para pickup no hay mínimo.", "No minimum for pickup."),
+    S.env ? pasoSrv({ t: E2("Pedido mínimo para envío", "Delivery minimum"), s: E2("Para recoger no hay mínimo.", "No minimum for pickup."),
       n: S.min, fmt: (n) => n ? usd(n) : E2("Sin mínimo", "No minimum"), sig: (n, d) => d < 0 ? Math.max(0, n - 500) : Math.min(50000, n + 500), save: (n) => save({ min: n }) }) : null,
     // Hueco #3: cuántos pedidos caben por franja (pickup 30 min, envío 1 h).
     pasoSrv({ t: E2("Pedidos por franja", "Orders per time slot"), s: E2("Cuántos pedidos preparas a la vez. Una franja llena no se ofrece.", "How many orders you prepare at once. A full slot is not offered."),

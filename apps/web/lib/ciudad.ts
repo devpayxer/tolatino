@@ -133,7 +133,7 @@ export async function miCiudad(userId: string | null, cs: Ciudad[]) {
   if (!userId) return { n: `${def.name}, ${def.state}`, cambia: null as string | null };
   const r = (await db().query<{ n: string | null; cambia: string | null }>(
     `select c.name || ', ' || c.state as n,
-            case when u.home_city_changed_at + interval '30 days' > now() then to_char(u.home_city_changed_at + interval '30 days', 'YYYY-MM-DD') end as cambia
+            case when u.home_city_changed_at + interval '30 days' > now() then to_char((u.home_city_changed_at + interval '30 days') at time zone coalesce(c.timezone, 'America/New_York'), 'YYYY-MM-DD') end as cambia
        from users u left join cities c on c.id = u.home_city_id where u.id = $1`, [userId])).rows[0];
   return { n: r?.n ?? `${def.name}, ${def.state}`, cambia: r?.cambia ?? null };
 }

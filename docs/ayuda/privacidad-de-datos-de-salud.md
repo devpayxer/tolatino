@@ -21,8 +21,10 @@ de caso, A-number, documentos ni estatus migratorio.
 - **Profesionales:** el aviso puede decir el nombre de la oficina, nunca el trámite.
 
 ## Qué nunca pasa
-- Tu nota, tu motivo y tu seguro no salen en búsquedas, analítica, exportaciones ni en El Compa.
+- Tu nota y tu motivo no salen en búsquedas, analítica, exportaciones ni en El Compa. Tu seguro tampoco sale en búsquedas, en El Compa ni en el archivo que exporta un negocio. Sí viene en tu archivo de «Descargar mis datos» y en el que arma el equipo de To'Latino cuando atiende un pedido de tus datos.
 - Nadie del equipo de To'Latino ve tu nota o tus fotos sin abrir un caso de Ayuda, y eso queda registrado.
+- Si el equipo entra a mirar el panel de un consultorio, de tu cita ve que hay una **cita**, su número, tu nombre y la hora: ni el servicio, ni tu seguro, ni para quién es, ni lo que escribiste en la Ayuda.
+- Los avisos de tu cita no dicen el servicio ni nada de tu seguro. «Al calendario» guarda «Cita», la hora, la dirección y el número de la cita: ni el servicio ni el nombre del consultorio.
 
 ## English
 
@@ -44,5 +46,7 @@ A-numbers, documents or immigration status.
 - **Professionals:** the notice may state the office's name, never the case.
 
 ### What never happens
-- Your note, your reason and your insurance don't appear in searches, analytics, exports or in El Compa.
+- Your note and your reason don't appear in searches, analytics, exports or in El Compa. Your insurance doesn't appear in searches, in El Compa or in the file a business exports either. It does come in your «Download my data» file and in the one the To'Latino team prepares when it handles a request for your data.
 - Nobody on the To'Latino team sees your note or your photos without opening a Help case, and that is logged.
+- If the team opens a clinic's dashboard to look, all it sees of your visit is that there is a **visit**, its number, your name and the time: not the service, your insurance, who it is for or what you wrote in Help.
+- Notices about your visit don't say the service or anything about your insurance. “Add to calendar” saves “Appointment”, the time, the address and the booking number: not the service or the clinic's name.

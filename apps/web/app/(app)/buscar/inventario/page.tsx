@@ -1,13 +1,13 @@
-import type { Metadata } from "next";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { buscarCarros, buscarCasas } from "@/lib/inventario-buscar";
 import { ubicacion } from "@/lib/ubicacion";
 import { PantallaPronto } from "../../PantallaPronto";
 import { Inventario } from "./Inventario";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Buscar casa o carro · To'Latino" };
+export const generateMetadata = titulo("Buscar casa o carro · To'Latino", "Find a home or a car · To'Latino");
 
 type SP = { t?: string; modo?: string; rec?: string; max?: string; desde?: string; millas?: string; marca?: string; c?: string };
 const num = (x: unknown, min: number, max: number) => { const n = Number(x); return x != null && x !== "" && Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : null; };

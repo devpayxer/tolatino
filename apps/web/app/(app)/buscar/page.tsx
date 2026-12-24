@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { filtroDieta } from "@/lib/dieta";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -19,12 +18,13 @@ import { buscarEventos } from "@/lib/evt-publico";
 import { contexto, evento } from "@/lib/eventos";
 import { after } from "next/server";
 import { PieWeb } from "../_legal/PieWeb";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Buscar · To'Latino" };
-const FILTRABLES = new Set(["open", "near", "ver", "dlv", "pk", "walk", "casa", "h24", "esp", "medicaid", "medicare", "chip", "sinseg", "sinssn", "free"]);
+export const generateMetadata = titulo("Buscar · To'Latino", "Search · To'Latino");
+const FILTRABLES = new Set(["open", "near", "ver", "dlv", "pk", "walk", "casa", "h24", "esp", "medicaid", "medicare", "chip", "ebt", "sinseg", "sinssn", "free"]);
 // Filtros rápidos según la categoría dominante (prototipo QK).
-const RAPIDOS: Record<string, string[]> = { "NEG-FOOD": ["dlv", "pk"], "NEG-BELL": ["walk", "casa"], "NEG-SALUD": ["medicaid", "medicare", "sinseg", "esp"], "NEG-HOGAR": ["h24", "casa"], "NEG-AUTO": ["walk", "h24"], "NEG-NOCHE": ["free"], "NEG-PRO": ["esp"], "NEG-INMUEBLE": ["sinssn"], "NEG-MERC": ["dlv", "pk"] };
+const RAPIDOS: Record<string, string[]> = { "NEG-FOOD": ["dlv", "pk"], "NEG-BELL": ["walk", "casa"], "NEG-SALUD": ["medicaid", "medicare", "sinseg", "esp"], "NEG-HOGAR": ["h24", "casa"], "NEG-AUTO": ["walk", "h24"], "NEG-NOCHE": ["free"], "NEG-PRO": ["esp"], "NEG-INMUEBLE": ["sinssn"], "NEG-MERC": ["ebt", "dlv", "pk"] };
 
 type SP = { q?: string; cat?: string; f?: string; orden?: string; p?: string; tab?: string; vc?: string; ef?: string; ic?: string; io?: string; id?: string };
 
@@ -112,7 +112,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   const dom = catSel?.id ?? dominante(r.items, C.subs, C.vacias, C.cats, vaciaPrimero);
   // 9t · Un plato o servicio también es un resultado: «mofongo» no está en el nombre de ningún negocio, pero sí en su menú.
   const nPlatos = cuentaPlatos(PL);
-  const nada = r.total === 0 && nPlatos === 0;
+  // 23 dic (BUS-1) · Y una vacante, un evento o lo que dijo un vecino: en «Todo», con algo de eso encontrado, nunca «No encontramos» encima de ello.
+  const nada = r.total === 0 && nPlatos === 0 && !(tab === "all" && (VAC.total || EV?.total || V?.total));
   const dym = nada && E0.grupos.some((g) => g.corregida) ? E0.palabras.map((w) => E0.grupos.find((g) => g.w === w)?.corregida ?? w).join(" ") : null;
   if (q && pagina === 0 && tab === "all") {
     await registrar(CIUDAD, u?.id ?? null, q, E, dom, r.total + nPlatos);

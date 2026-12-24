@@ -8,6 +8,7 @@ import { entregarPrivado } from "@/lib/entrega-privada";
 import { llavesAEntregar } from "@/lib/fotos-privadas";
 import { accesoPanel } from "@/lib/panel";
 import { dmFotoConReporte } from "@/lib/admin-dm";
+import { fotoRetenida } from "@/lib/retencion-legal";
 import { fotoDmVecino } from "@/lib/mensajes-vecinos";
 
 /* 9t · Ver la foto de un mensaje (privada, «privado/m/»). La ven:
@@ -34,6 +35,7 @@ const HILO_FOTO = `select cm.id::text as msg, cm.hidden_at is not null as oculto
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return no();
+  if (await fotoRetenida(id)) return no(); // S-47 · lo retenido no se entrega a nadie por aquí, tampoco a quien la subió
   const f = (await db().query<{ url: string; var_widths: number[] | null; subio: string | null; status: string }>(
     `select x.url, x.var_widths, x.uploaded_by::text as subio, x.status from media x
       where x.id = $1::uuid and x.owner_kind = 'chat' and x.private and x.purged_at is null and x.status in ('visible', 'review') and x.url like 'privado/m/%'`, [id])).rows[0];

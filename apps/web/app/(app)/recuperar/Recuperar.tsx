@@ -2,6 +2,7 @@
 /* ONB-NEG-RECUPERAR (To'Latino Recuperar negocio.dc.html, plantilla L24-129): ¿es tuyo? → qué eres → cómo lo
    comprobamos (código por SMS al teléfono del negocio — decisión R1 — o un documento) → estado del reclamo. Nunca se
    piden documentos de identidad. Una persona de To'Latino aprueba. */
+import { conRed, esFallo } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
@@ -14,6 +15,7 @@ import { enviarReclamo, pedirCodigo } from "./acciones";
 import { tec } from "@/lib/tec";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
+import { fechaEn } from "@/lib/zona";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, IconButton, BusinessRow, Chip, Button, Tag, OrderTracker } = UI as unknown as Record<"Icon" | "IconButton" | "BusinessRow" | "Chip" | "Button" | "Tag" | "OrderTracker", ComponentType<any>>;
 const MONO = "'JetBrains Mono',monospace";
@@ -23,8 +25,8 @@ const DOCS = <T,>(E2: (a: string, b: string) => T): [string, T][] => [["licencia
 const DOC_L: Record<string, [string, string]> = { licencia: ["Licencia del negocio", "Business license"], servicio: ["Factura de luz o agua", "Utility bill"], ein: ["Carta del IRS con el EIN", "IRS letter with the EIN"], otro: ["Otro documento", "Other document"] };
 const ROL_L: Record<string, [string, string]> = { dueno: ["Dueño", "Owner"], socio: ["Socio", "Partner"], encargado: ["Encargado", "Manager"] };
 
-export function Recuperar({ r, cands, ciudad, lang, conSesion, origen, id }: {
-  r: R | null; cands: { id: string; name: string; address: string | null; cover: string | null }[]; ciudad: string; lang: "es" | "en"; conSesion: boolean; origen: string; id: string;
+export function Recuperar({ tz, r, cands, ciudad, lang, conSesion, origen, id }: {
+  tz: string; r: R | null; cands: { id: string; name: string; address: string | null; cover: string | null }[]; ciudad: string; lang: "es" | "en"; conSesion: boolean; origen: string; id: string;
 }) {
   const es = lang === "es", E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const desk = useAnchoComun() >= 1024; // 9c · sin salto al cargar
@@ -56,12 +58,12 @@ export function Recuperar({ r, cands, ciudad, lang, conSesion, origen, id }: {
     if (paso === "form" && f.metodo === "documento" && !doc) { setErr(E2("Sube una foto del documento.", "Upload a photo of the document.")); return; }
     start(async () => {
       if (paso === "form" && f.metodo === "codigo") {
-        const x = await pedirCodigo(r.id);
+        const x = await conRed(() => pedirCodigo(r.id));
         if (!x.ok) { setErr(M(x.mensaje)); return; }
         setPrueba(x.codigoPrueba ?? null); setPaso("codigo"); window.scrollTo({ top: 0 }); return;
       }
-      const x = await enviarReclamo(r.id, { rol: f.rol, metodo: paso === "codigo" ? "codigo" : "documento", codigo, doc: doc?.id, docKind: f.docKind, nota: f.nota, origen });
-      if (!x.ok) { if (x.entrar) router.push(`/entrar?volver=/recuperar/${id}`); setErr(M(x.mensaje)); return; }
+      const x = await conRed(() => enviarReclamo(r.id, { rol: f.rol, metodo: paso === "codigo" ? "codigo" : "documento", codigo, doc: doc?.id, docKind: f.docKind, nota: f.nota, origen }));
+      if (!x.ok) { if (!esFallo(x) && x.entrar) router.push(`/entrar?volver=/recuperar/${id}`); setErr(M(x.mensaje)); return; }
       try { sessionStorage.removeItem(KEY); } catch { /* */ }
       setPaso("estado"); refrescar(router);
     });
@@ -129,14 +131,14 @@ export function Recuperar({ r, cands, ciudad, lang, conSesion, origen, id }: {
         <input value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, "").slice(0, 6))} data-letra-propia inputMode="numeric" maxLength={6} placeholder="000000" aria-label={E2("Código", "Code")} style={{ height: 56, boxSizing: "border-box", width: "100%", padding: "0 16px", borderRadius: 14, border: "1.5px solid rgba(11,14,18,.14)", font: `800 24px ${MONO}`, letterSpacing: ".4em", textAlign: "center", color: "var(--tl-ink)", outline: "none", background: "var(--tl-white)" }} />
         {prueba ? <div data-modo-pruebas style={{ display: "flex", alignItems: "center", gap: 8 }}><Tag tone="danger">{E2("MODO PRUEBAS", "TEST MODE")}</Tag><span style={{ font: "600 13px Manrope,sans-serif" }}>{E2("Tu código es ", "Your code is ")}<b>{prueba}</b></span></div> : null}
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-          <span role="button" onClick={() => start(async () => { setErr(null); const x = await pedirCodigo(r!.id); if (!x.ok) setErr(M(x.mensaje)); else setPrueba(x.codigoPrueba ?? null); })} {...tec(() => start(async () => { setErr(null); const x = await pedirCodigo(r!.id); if (!x.ok) setErr(M(x.mensaje)); else setPrueba(x.codigoPrueba ?? null); }))} style={{ font: "700 13px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer" }}>{E2("Mandarlo otra vez", "Send it again")}</span>
+          <span role="button" onClick={() => start(async () => { setErr(null); const x = await conRed(() => pedirCodigo(r!.id)); if (!x.ok) setErr(M(x.mensaje)); else setPrueba(x.codigoPrueba ?? null); })} {...tec(() => start(async () => { setErr(null); const x = await conRed(() => pedirCodigo(r!.id)); if (!x.ok) setErr(M(x.mensaje)); else setPrueba(x.codigoPrueba ?? null); }))} style={{ font: "700 13px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer" }}>{E2("Mandarlo otra vez", "Send it again")}</span>
           <span role="button" onClick={() => { setPaso("form"); up({ metodo: "documento" }); setCodigo(""); }} {...tec(() => { setPaso("form"); up({ metodo: "documento" }); setCodigo(""); })} style={{ font: "700 13px Manrope,sans-serif", color: "rgba(11,14,18,.6)", cursor: "pointer" }}>{E2("Ya no tengo ese teléfono", "I no longer have that phone")}</span>
         </div>
       </div>);
   } else if (rc) {
     const st = rc.status, porCodigo = rc.method === "call_code";
     const steps = [
-      { label: E2("Lo pediste", "You asked"), time: new Date(rc.created_at).toLocaleTimeString(es ? "es-US" : "en-US", { hour: "numeric", minute: "2-digit" }), state: "done" },
+      { label: E2("Lo pediste", "You asked"), time: fechaEn(rc.created_at, es, tz, { hour: "numeric", minute: "2-digit" }), state: "done" },
       { label: porCodigo ? E2("Código correcto", "Code correct") : E2("Documento recibido", "Document received"), time: porCodigo ? E2("POR MENSAJE", "BY TEXT") : E2(...(DOC_L[rc.doc_kind ?? "otro"] ?? DOC_L.otro!)).toUpperCase(), state: "done" },
       { label: E2("Lo revisa To'Latino", "To'Latino reviews it"), time: st === "pending" ? E2(`EN ${horas} H`, `WITHIN ${horas} H`) : "", state: st === "pending" ? "current" : "done" },
       { label: st === "rejected" ? E2("No aprobado", "Not approved") : E2("Ya es tuyo", "It is yours"), time: "", state: st === "pending" ? "next" : "current" },

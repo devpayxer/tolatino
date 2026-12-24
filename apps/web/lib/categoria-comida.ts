@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "./db";
-import { CTE, DESDE, LUGAR_SQL, LUGARES, OFERTA_VIVA, condiciones, type Lugar, type Pagina, type PedidoGrupos, type Regla } from "./categoria";
+import { CTE, DESDE, LUGAR_SQL, LUGARES, OFERTA_VIVA, condiciones, filtroExtra, mosaicos, type Filtro, type Lugar, type Pagina, type PedidoGrupos, type Regla } from "./categoria";
 import type { Punto } from "./punto";
 import { FILTROS_DIETA } from "./dieta";
 import { CON_ENVIO, CON_PLATO_DECLARADO, ENVIO, PREFIJO_DIETA, claveDieta, declarado } from "./dieta-sql";
@@ -78,6 +78,32 @@ export function pedidoGrupos(P: Pagina, e: Pick<EstadoComida, "filtros" | "pais"
     tagsOr: e.filtros.filter((k) => (ENTREGA as readonly string[]).includes(k)),
   };
 }
+
+/* Lo que pide la URL, validado contra lo que la categoría ofrece de verdad (filter_options activos + filtroExtra + mosaicos + «Qué se te antoja»). La lista
+   (Comida.tsx) y el mapa (mapa/page.tsx) leen con ESTA función: así el mapa conserva lo mismo que la lista y nada de la URL llega crudo a la consulta. */
+export const paisesDe = (P: Pagina) => (P.rows.find((r) => r.key === "pais")?.items ?? []).filter((x) => x.match?.subs?.length);
+export const platosDe = (P: Pagina) => (P.chapters.find((g) => g.key === "platos")?.items ?? []).filter((x) => x.match?.subs?.length);
+export const lista = (x: unknown) => (typeof x === "string" ? x.split(",").map((k) => k.trim()).filter(Boolean).slice(0, 40) : []);
+export function leerUrlComida(P: Pagina, fs: Filtro[], sp: { sub?: string; f?: string; pais?: string; tipo?: string }) {
+  const reglas = mosaicos(P);
+  for (const a of ANTOJOS) { const r = reglaAntojo(P, a.id); if (r) reglas.set(claveAntojo(a.id), r); }
+  const sub = typeof sp.sub === "string" && reglas.has(sp.sub) ? sp.sub : null;
+  const validos = new Set(fs.map((x) => x.key));
+  /* Lo que el Super Admin apagó (filter_options) no se ofrece ni se acepta en la URL: Delivery, Pickup, Comer allí, Catering, De noche, Abierto, Verificados y 4.5. */
+  const GESTIONADOS = new Set<string>([...ENTREGA, "noche", "open", "verified", "r45"]), activo = (k: string) => !GESTIONADOS.has(k) || validos.has(k);
+  let f = [...new Set(lista(sp.f))].filter((k) => activo(k) && (validos.has(k) || filtroExtra(k)));
+  const unaDe = (g: string) => { const v = f.filter((k) => grupoDe(k) === g); if (v.length > 1) f = f.filter((k) => grupoDe(k) !== g || k === v[v.length - 1]); };
+  unaDe("dist");
+  unaDe("envio");
+  if (f.includes("r40") && f.includes("r45")) f = f.filter((k) => k !== "r40");
+  const paises = paisesDe(P), platos = platosDe(P);
+  const pais = [...new Set(lista(sp.pais))].filter((k) => paises.some((x) => x.key === k));
+  const tipo = [...new Set(lista(sp.tipo))].filter((k) => platos.some((x) => x.key === k));
+  return { reglas, sub, regla: sub ? reglas.get(sub)! : null, f, pais, tipo, activo };
+}
+/* Lo marcado, de vuelta a la URL (la lista, el mapa y «volver a la lista» escriben igual). */
+export const urlComida = (e: { sub: string | null; f: string[]; pais: string[]; tipo: string[] }): Record<string, string> =>
+  ({ ...(e.sub ? { sub: e.sub } : {}), ...(e.f.length ? { f: e.f.join(",") } : {}), ...(e.pais.length ? { pais: e.pais.join(",") } : {}), ...(e.tipo.length ? { tipo: e.tipo.join(",") } : {}) });
 
 type Col = { sql: string; param?: unknown };
 /* Cuenta, en UNA consulta, cuántos negocios de la categoría cumplen cada columna, con las condiciones de `e` (menos las del grupo que se cuenta). */
