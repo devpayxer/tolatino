@@ -37,7 +37,7 @@ import { compartirRuta, dejarDeCompartir, estadoRuta, type EstadoRuta, type Toke
 import { mantenerEncendida } from "@/lib/nativo/pantalla";
 import { vibrar } from "@/lib/nativo/haptica";
 import { horaCorta } from "@/lib/mapa-ruta";
-import { numVisible, repartirEfectivo, topeEfectivo } from "@/lib/reparto-comun";
+import { numVisible, repartirEfectivo, topeEfectivo, topeTotal } from "@/lib/reparto-comun";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { uuid } from "@/lib/uuid";
@@ -618,7 +618,7 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
       B.push({ type: "note", tone: "danger", icon: "warning", t: E2("No cobres: otra persona ya marcó el cobro y el negocio lo está aclarando. Si hay que entregarlo, habla con el negocio.", "Do not collect: someone else already marked it as paid and the business is sorting it out. If it has to be delivered, talk to the business.") });
       if (yaCobre?.n !== x.numero) B.push({ type: "acts", items: [{ l: E2("Ya me pagaron a mí", "They already paid me"), v: "secondary", icon: "dollar", onClick: () => setYaCobre({ n: x.numero, v: "" }) }] });
       else {
-        const lim = { min: 0, max: x.total / 100 }, cents = centavosDe(yaCobre.v), l = leerDinero(yaCobre.v, lim), vale = Number.isSafeInteger(cents) && l.ok;
+        const lim = topeTotal(x.total), cents = centavosDe(yaCobre.v), l = leerDinero(yaCobre.v, lim), vale = Number.isSafeInteger(cents) && l.ok;
         B.push(cajaDinero(E2, { k: E2(`SE DEBÍA COBRAR ${money(x.total)} · ¿CUÁNTO TE QUEDASTE, YA DADO EL CAMBIO?`, `${money(x.total)} WAS DUE · HOW MUCH DID YOU KEEP, AFTER GIVING CHANGE?`), val: yaCobre.v, onChange: (v: string) => setYaCobre({ n: x.numero, v }), cero: true, ...lim }));
         B.push({ type: "acts", items: [{ l: vale ? E2(`Cobré ${money(cents)}`, `I collected ${money(cents)}`) : E2(`Escribe hasta ${money(x.total)}`, `Type up to ${money(x.total)}`), v: "primary", icon: "check", off: pend || !vale, onClick: () => paso(x.numero, "entregado", E2("Entregado. Gracias.", "Delivered. Thanks."), cents) },
           { l: E2("Volver", "Back"), v: "secondary", onClick: () => setYaCobre(null) }] });

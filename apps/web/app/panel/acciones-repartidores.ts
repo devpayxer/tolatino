@@ -112,7 +112,7 @@ export async function repCobroDecidir(id: string, cobro: string, decision: "cobr
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
   if (!conCobros(a)) return no("Decidir un cobro mueve dinero: lo hace el dueño o quien tiene «Cobros».", "Deciding a cash payment moves money: the owner or someone with “Payouts” does it.");
-  const r = await (await import("@/lib/cobro-tardio")).resolverCobro({ negocio: a.negocio.id, userId: a.yo.id, cobros: true }, String(cobro ?? ""), decision, { motivo: String(motivo ?? ""), monto: typeof monto === "number" ? monto : null });
+  const r = await (await import("@/lib/cobro-tardio")).resolverCobro({ negocio: a.negocio.id, userId: a.yo.id, cobros: !!(await accesoPanel(id, "pay")) }, String(cobro ?? ""), decision, { motivo: String(motivo ?? ""), monto: typeof monto === "number" ? monto : null });
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true, ...(r.devolver ? { devolver: r.devolver } : {}) } as Res & { devolver?: number };
 }

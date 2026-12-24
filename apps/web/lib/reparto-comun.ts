@@ -55,6 +55,8 @@ export const repartirEfectivo = (recibido: number, total: number, propina: numbe
 };
 /* Lo que se puede escribir como recibido, en dólares (los topes del campo). */
 export const topeEfectivo = (total: number) => ({ min: 0, max: (total + PROPINA_EFECTIVO_MAX) / 100 });
+/* Lo que se debía cobrar y ni un centavo más, en dólares, como lo pide la caja. */
+export const topeTotal = (total: number) => ({ min: 0, max: total / 100 });
 /* Lo que dice que le dieron: un entero de centavos, desde cero y no muy por encima del pedido. null = vale. */
 export const efectivoMal = (efectivo: unknown, total: number, usd: (c: number) => string): { es: string; en: string } | null => {
   const n = efectivo == null ? NaN : Number(efectivo);
