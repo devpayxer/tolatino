@@ -21,6 +21,11 @@ export const PROPIOS = {
   [`${L}ninos.ts`]: [1, "el orden en que se elige cuál enseñar, después de la vigente"],
   [`${L}ayuda-cita.ts`]: [1, "cuáles vuelven a la cola para que el equipo las mire otra vez, venza cuando venza"],
 };
+// Los cuerpos de licencia_vale que se han revisado: el de la 0807 y la 1234, y el de la 1235 (sin fecha, solo dentro de su plazo). La última definición tiene que ser uno de ellos;
+// quien la cambie añade aquí el suyo, a la vista.
+const BASE = "select exists ( select 1 from licenses l left join alcohol_licenses al on al.license_id = l.id where l.id = p_licencia and l.status = 'valid' and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(l.city_id, p_at)) and (al.license_id is null or (al.verified_at is not null and al.expires_on >= fecha_en_ciudad(al.city_id, p_at))))";
+const CUENTAS = [BASE, BASE.replace("licenses l left join alcohol", "licenses l left join license_kinds k on k.key = l.kind left join alcohol")
+  .replace(" and (al.license_id is null", " and (l.expires_on is not null or al.license_id is not null or k.no_vence or l.sin_fecha_hasta >= fecha_en_ciudad(l.city_id, p_at)) and (al.license_id is null")];
 const EN_SQL = { [M7]: [2, "la propia cuenta, y el índice de las que vencen"] };
 
 /* Cuántas veces mira status 'valid' de licenses y cuántas llama a la cuenta, en un texto con SQL. `sueltos` = los alias de licenses de su archivo (para un trozo sin su from). */
@@ -74,10 +79,12 @@ export function licenciaVigente({ readFileSync, readdirSync, existsSync, archivo
     [pp, "and (k.alcohol or l.expires_on is not null or not k.local_issuer)", "permiso_de_persona: sin fecha vale, salvo la que da una autoridad local"], [pp, "and (not k.alcohol or l.id = alcohol_licencia_vigente(p_business, p_at))", "permiso_de_persona: el licor pide su ficha vigente"],
     [pp, "and licencia_vale(l.id, p_at)", "permiso_de_persona: la licencia vale en ese momento"]])
     if (!t.includes(x)) falla(G, M7, 0, m);
-  // Todas las definiciones de licencia_vale (la de la 0807, que corre antes en una base limpia, y la de la 1234) son la misma, letra por letra: si una cambia, cambian las dos.
-  const defs = readdirSync(DM).filter((y) => /^\d{4}_.*\.sql$/.test(y)).sort().flatMap((y) => [...una(readFileSync(`${DM}/${y}`, "utf8").replace(/--[^\n]*/g, "")).matchAll(/create (?:or replace )?function (?:public\.)?licencia_vale\s*\((.*?)\$\$(.*?)\$\$/gi)].map((m) => [y, `${m[1]}|${m[2]}`.replace(/\s+/g, " ").trim()]));
+  // La que manda es la última (Confianza): arriba se mira esa. La 0807 la crea solo si no existe, así que en cualquier orden queda la misma; las demás tienen que reemplazarla, no
+  // crear otra al lado, y por eso su firma es la misma letra por letra.
+  const defs = readdirSync(DM).filter((y) => /^\d{4}_.*\.sql$/.test(y)).sort().flatMap((y) => [...una(readFileSync(`${DM}/${y}`, "utf8").replace(/--[^\n]*/g, "")).matchAll(/create (?:or replace )?function (?:public\.)?licencia_vale\s*\((.*?)\$\$(.*?)\$\$/gi)].map((m) => [y, m[1].replace(/\s+/g, " ").trim()]));
   if (defs[0]?.[0] !== M7.slice(DM.length + 1)) falla(G, M7, 0, "crea licencia_vale si no existe: permiso_de_persona la necesita en una base limpia");
-  for (const [y, d] of defs.slice(1)) if (d !== defs[0][1]) falla(G, `${DM}/${y}`, 0, "licencia_vale no dice lo mismo que la de la 0807: los dos cuerpos y su firma son iguales, o el permiso depende del orden");
+  for (const [y, d] of defs.slice(1)) if (d !== defs[0][1]) falla(G, `${DM}/${y}`, 0, "licencia_vale con otra firma que la de la 0807: quedarían dos funciones, y cada consulta llamaría a una");
+  if (!CUENTAS.includes(lv.trim())) falla(G, `${DM}/${defs.at(-1)?.[0]}`, 0, "licencia_vale cambió: su cuerpo no es ninguno de los revisados (CUENTAS); añádelo con la revisión del cambio");
   for (const n of ["licencia_vale", "estado_negocio"]) if (!una(readFileSync(M7, "utf8")).includes(`if to_regprocedure('${n}(${n === "licencia_vale" ? "bigint, timestamptz" : "text"})') is null then`)) falla(G, M7, 0, `${n} se crea solo si no existe: la suya es de otra migración`);
   // (3)
   const CLASES = "values ('inmigracion', 'US', 'abogado'), ('inmigracion', 'US', 'acreditado'), ('abogado', 'PA', 'abogado')) v(clase, ambito, tipo)";
@@ -85,7 +92,7 @@ export function licenciaVigente({ readFileSync, readdirSync, existsSync, archivo
   if (!una(readFileSync(M21, "utf8")).includes("add column if not exists persona_basta boolean not null default false;")) falla(G, M21, 0, "persona_basta nace falsa: las demás clases piden la licencia del negocio");
   const pv = una(ultimaFn("permiso_vigente")).trim();
   if (pv !== "select permiso_de_persona(p_business, p_class, null::uuid, p_at, p_state) or (exists (select 1 from license_rules r where r.license_class = p_class and r.status = 'on' and r.persona_basta) and exists (select 1 from business_members m where m.business_id = p_business and m.status = 'active' and exists (select 1 from licenses l where l.business_id = p_business and l.member_id = m.id and l.status = 'valid' and licencia_vale(l.id, p_at)) and permiso_de_persona(p_business, p_class, m.id, p_at, p_state)))")
-    falla(G, M21, 0, "permiso_vigente: la del negocio o, solo donde persona_basta, la de una persona activa de su equipo");
+    falla(G, `${DM}/${readdirSync(DM).filter((y) => /^\d{4}_.*\.sql$/.test(y) && /create (?:or replace )?function permiso_vigente\s*\(/i.test(readFileSync(`${DM}/${y}`, "utf8"))).sort().at(-1)}`, 0, "permiso_vigente: la del negocio o, solo donde persona_basta, la de una persona activa de su equipo");
   // (4)
   const lr = una(ultimaFn("licencias_refrescar"));
   if (!lr.includes("where l.business_id = bid and l.status = 'valid' and licencia_vale(l.id)), '{}')") || !lr.includes("and l.status = 'valid' and licencia_vale(l.id) and (b.category_id = 'NEG-PRO' or l.kind = 'pa_dhs_childcare'))")) falla(G, M7, 0, "el sello y el filtro «con licencia» cuentan solo las vigentes");
