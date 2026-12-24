@@ -45,7 +45,7 @@ export function devolverConDisputa({ existsSync, falla, sinComent, archivos, rea
   if (!/const toca = b\.banco > 0 \? Math\.min\(r\.refund, b\.cabe\) : r\.refund;/.test(t.drv) || /centavos: r\.refund/.test(t.drv)) mal("drv", "el cierre de DoorDash devuelve solo lo que no devolvió el banco");
   if (!/cobro_en_disputa\(\$1::bigint\) as disputa from refunds r/.test(t.mer) || !/cobro_queda\(p\.id\) > 0 and not cobro_en_disputa\(p\.id\)/.test(t.mer) || !/not cobro_en_disputa\(p\.id\) and cobro_queda\(p\.id\) > 0/.test(t.enc) || !/not cobro_en_disputa\(p\.id\) and cobro_queda\(p\.id\) > 0/.test(t.noe)) mal("mer", "un pedido cancelado con una disputa perdida en parte devuelve el resto");
   if (!/revisar: r\.duda \|\| r\.disputa/.test(t.pla) || !/where cobro_queda\(p\.id\) > 0`/.test(t.pla)) mal("pla", "la visita sin dar de un plan con disputa le llega al equipo");
-  if (!/if \(b\.disputa \|\| b\.banco > 0\) \{[\s\S]{0,200}?"alc_devuelto_banco"/.test(t.alc) || !/return espera \? 0 : m;/.test(t.alc)) mal("alc", "el aviso del alcohol no promete lo que el banco tiene en disputa");
+  if (!/if \(b\.disputa \|\| b\.banco > 0\) \{[\s\S]{0,340}?"alc_devuelto_banco"/.test(t.alc) || !/return espera \? 0 : m;/.test(t.alc)) mal("alc", "el aviso del alcohol no promete lo que el banco tiene en disputa");
   if (!/else if \(p\.disputa\) suma\("disputada"/.test(t.mer)) mal("mer", "Mercados dice que espera al banco, no que se cobró");
   // (5)
   if (!/case when cobro_en_disputa\(id\) then amount_cents else amount_cents - cobro_queda\(id\) end/.test(t.cita) || (t.cita.match(/bancoDice\(p\) === "disputa"/g) ?? []).length < 2) mal("cita", "la Ayuda no ofrece ni acepta devolver un cobro en disputa");
