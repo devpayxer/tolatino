@@ -227,6 +227,36 @@ Una pieza que tarda más no se puede anunciar hasta que falten tres días. Códi
 
 **Comprobación:** repetido dos veces en pantalla; confirmado en el código.
 
+### AUT-74 · Auxilio aceptado: al cliente se le dice una franja sin minutos, «5 AM–6 AM», cuando el negocio tiene 5:53–6:23 · se nota
+Además «CUÁNDO» dice 5:53–7:53. En la segunda cita, hasta las 6:56 y se le dijo «5–6 AM». Código: `app/(app)/cita/[num]/Estado.tsx:110` (quita los minutos) y `:115`.
+
+**Comprobación:** en pantalla, dos citas; confirmado en el código por otro modelo. Arreglo: usar la hora de llegada de la cita, con minutos.
+
+### AUT-75 · El remolque puede llegar como «Cambio de goma en carretera», con el precio de la goma · se nota
+Pasos: 1) un negocio con «Remolque» $95 y «Cambio de goma» $65, sin marcar para qué tipo de auxilio es cada uno; 2) el cliente pide un remolque. Se ve: el negocio recibe su ítem de $65 y el cliente ve «salida $65–$95». Código: `lib/solicitudes.ts:1160-1166` (sin marca, toma el más barato).
+
+**Comprobación:** repetido en pantalla en dos solicitudes; confirmado en el código por otro modelo. El negocio de la semilla está así, y el panel deja no marcarlo. Arreglo: pedir el tipo al publicar, y sin tipo no ofrecerlo para remolque.
+
+### AUT-76 · Reservar con extras: la línea del servicio ya trae los extras y luego salen otra vez, como si se cobraran doble · se nota
+«Lavado a mano $95 · Pelo $25 · Motor $25 · Total $95», con base de $45. El total es correcto. Código: `app/(app)/n/[id]/visita/Visita.tsx:113` y `:306`.
+
+**Comprobación:** en pantalla en cuatro negocios, ES y EN, por tres ayudantes; confirmado en el código. Arreglo: en la primera línea, el precio sin extras.
+
+### AUT-77 · El traslado enseña textos de taller, no dice a dónde se entrega y acepta el mismo origen y destino · se nota
+Reserva: «Esperas en el taller», «Antes de tocar el carro» y «Guárdame las piezas viejas». La cita del cliente solo dice «DÓNDE», con el origen (también en la grúa); el panel sí dice «ENTREGAR». Se puede pedir con los dos lugares iguales («0 mi»), y un precio exacto sale «$200–$200». Código: `app/(app)/n/[id]/visita/Visita.tsx:290-296` y `:329`, `app/(app)/cita/[num]/Estado.tsx:188`.
+
+**Comprobación:** en pantalla una vez; los textos y el destino que falta, confirmados en el código por otro modelo.
+
+### AUT-78 · Con la cita abierta antes de que el taller reciba el carro, la pantalla no se refresca · se nota
+80 segundos después de mandar el estimado seguía «Cita confirmada · Cambiar hora · Cancelar». Cancelar desde ahí no cancela. Código: `app/(app)/cita/[num]/Estado.tsx:60` (solo mira si espera respuesta o si el carro ya está en el taller).
+
+**Comprobación:** en pantalla, dos citas; confirmado en el código por otro modelo. Arreglo: mirar también en «confirmada» el día de la cita.
+
+### AUT-79 · «Retenido en tu visa ·· 3184: $371», cuando $159 están retenidos en otra tarjeta · se nota
+Pasa si el cliente aprueba el estimado con una tarjeta y «Encontré algo más» con otra. Lo retenido es correcto; el texto nombra solo la primera. Código: `app/(app)/cita/[num]/EstimadoCliente.tsx:177`.
+
+**Comprobación:** en pantalla, dos citas; confirmado en el código por otro modelo. Arreglo: una línea por tarjeta.
+
 ## Menor
 
 - **AUT-20 ·** Un «Sí» a «Algo más» no dice a qué línea responde (`app/(app)/cita/[num]/acciones.ts:31`). Con las funciones del servidor.
@@ -260,6 +290,9 @@ Una pieza que tarda más no se puede anunciar hasta que falten tres días. Códi
 - **AUT-69 ·** En el alta en inglés salen «23 ENE» y «EN TO'LATINO» (`app/(app)/publica/acciones.ts:152`, `:212`; `vista.ts:39`). En pantalla y código.
 - **AUT-70 ·** El dueño no recibe aviso cuando el equipo le verifica o le quita ASE, inspector o seguros. En pantalla (ASE) y código.
 - **AUT-73 ·** La ayuda dice que la respuesta a una reseña no se cambia, y el panel deja editarla 3 veces en 7 días, a propósito (`docs/ayuda/panel-resenas.md:14`, `:24`, `:34`, `:47`, `:57`, `:67`). Todas las categorías. En pantalla y código.
+- **AUT-80 ·** Al negocio que pierde un auxilio, «Ver la visita» le abre «Cita no encontrada» (`app/panel/Solicitudes.tsx:243`). En pantalla, dos veces, y código.
+- **AUT-81 ·** «Ya no la necesito» cancela el auxilio de un toque, sin preguntar; al negocio no le avisa y su panel dice «Se cerró sin que nadie la tomara» (`lib/solicitudes.ts:298-303`, `app/panel/Solicitudes.tsx:242`). En pantalla, dos veces, y código.
+- **AUT-82 ·** Textos del servicio a domicilio: al terminar una grúa, «lo pagas en el negocio»; en un lavado, «El mecánico va a donde está» y «El taller te da el estimado» (`lib/pago-local.ts:57`, `app/_dir/LugarCarro.tsx:108`, `app/(app)/n/[id]/Oficios.tsx:155`). En pantalla una vez y código.
 
 ## Ya conocidos que también pasan en Autos
 CAT-10 («Atrás» en el paso 3 de la reserva pierde todo), CIT-2, CIT-4, CIT-6 y POR-10 (el taller no tiene «No llegó»; la decisión JS ya manda ponerlo).
