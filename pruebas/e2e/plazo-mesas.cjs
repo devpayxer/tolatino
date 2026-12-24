@@ -40,6 +40,7 @@ let B = null;
     const i = await pide(4, '19:00'), oi = await de(i.numero);
     ok(oi.st === 'confirmed' && oi.af === null, 'la que se confirma al instante no espera a nadie');
     await db.query(`update reservation_settings set auto_confirm = false where business_id = $1`, [B]);
+    await db.query(`update reservation_settings set periods = periods || '{"almuerzo":{"on":true,"f":660,"t":900}}'::jsonb where business_id = $1`, [B]); // CIT-3: sin servicio a esa hora, no se pide
     const k = await pide(1, '11:00'), vk = await R.rsvDe(u, k.numero);
     ok(vk.plazo?.poco === true && /^Puede que X no alcance a confirmarte antes de tu mesa/.test(T.plazoMesaFrase(vk.plazo, 'X', true)), 'mesa para la hora en que abre: no dice «a partir de las 11:00, antes de las 11:00»');
     // De noche con el local abierto también corre el reloj (regla 3b: las mesas no callan de 10 PM a 7 AM).

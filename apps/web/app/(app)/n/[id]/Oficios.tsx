@@ -11,7 +11,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, type ComponentType, type MouseEvent } from "react";
 import type { Casa, OficioPub, OficiosPublico, Vehiculo } from "@/lib/oficios-publico";
 import type { AskServicio } from "@/lib/catalogo-sub";
-import { PRE_K, cobroMinimo, desdeDe, detalleL, minimoUnidad, precioL, normalizarMedida, puedeNoSaber, puedePre, unidadDe } from "@/lib/oficios-texto";
+import { PRE_K, cobroMinimo, desdeDe, detalleL, minimoUnidad, precioL, normalizarMedida, puedeNoSaber, puedePre, siNoDe, unidadDe, visitaCero } from "@/lib/oficios-texto";
 import { conLoQueFalta, precioLista, precioOpcionL } from "@/lib/opciones-svc";
 import { admiteLlanta, admitePq, admitePz, conVisitaCot } from "@/lib/solicitudes-comun";
 import { visitaDelPresupuesto } from "./visita/acciones";
@@ -148,7 +148,9 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
   const veh = vehs.find((v) => v.def) ?? vehs[0] ?? null, casa = casas.find((c) => c.def) ?? casas[0] ?? null;
   const cp = auto ? compatVeh(op, veh, es) : compatCasa(op, casa, es);
   const abrir = (svc: string, e?: MouseEvent) => { stop(e); setHoja({ svc, opts: {}, adds: [], sz: null, wm: null }); };
-  const item = (s: OficioPub) => ({ id: s.id, name: nm(s.name), foto: s.foto, meta: sinDomicilio(op, s) ? E2("TODAVÍA NO ATIENDE A DOMICILIO", "NO HOME SERVICE YET") : detalleL(op.rubro, s, es).toUpperCase(), price: precioLista(s, es), k: s.k, walk: !!s.a?.walk, lbl: auto || s.k === "emer" ? etiquetaBase(op, s, es, !!tienda, true, pre?.svc === s.id) : null, emer: modoDe(op, s, !!tienda, pre?.svc === s.id).emer, desp: modoDe(op, s, !!tienda, pre?.svc === s.id).desp, llama: (!op.atiende || (sinDomicilio(op, s) && !!op.negocio.telefono)) && modoDe(op, s, !!tienda, pre?.svc === s.id).llamar, pm: modoDe(op, s, !!tienda, pre?.svc === s.id).pm });
+  // HGR-40 · A $0 con depósito, la fila también lo dice: la segunda mitad de la misma frase (visitaCero), con el depósito que se cobra (depositoVer).
+  const depCero = (s: OficioPub) => { const siNo = siNoDe(s, s.cents), dep = s.cents || s.k === "cotiza" || s.a?.sz ? 0 : depositoVer(op, s, 0, auto ? null : casa), z = visitaCero({ gratis: s.gratis, dep, siNo }, es); return z.largo === z.corto ? "" : z.largo.slice(z.corto.length + 3); };
+  const item = (s: OficioPub) => ({ id: s.id, name: nm(s.name), foto: s.foto, meta: sinDomicilio(op, s) ? E2("TODAVÍA NO ATIENDE A DOMICILIO", "NO HOME SERVICE YET") : [detalleL(op.rubro, s, es), depCero(s)].filter(Boolean).join(" · ").toUpperCase(), price: precioLista(s, es), k: s.k, walk: !!s.a?.walk, lbl: auto || s.k === "emer" ? etiquetaBase(op, s, es, !!tienda, true, pre?.svc === s.id) : null, emer: modoDe(op, s, !!tienda, pre?.svc === s.id).emer, desp: modoDe(op, s, !!tienda, pre?.svc === s.id).desp, llama: (!op.atiende || (sinDomicilio(op, s) && !!op.negocio.telefono)) && modoDe(op, s, !!tienda, pre?.svc === s.id).llamar, pm: modoDe(op, s, !!tienda, pre?.svc === s.id).pm });
   const seccionesDe = (L: OficioPub[]) => [...op.secciones.map((sc) => ({ title: nm(sc.name).toUpperCase(), items: L.filter((s) => s.sec === sc.id).map(item) })),
     { title: E2("OTROS", "OTHER"), items: L.filter((s) => !op.secciones.some((sc) => sc.id === s.sec)).map(item) }].filter((x) => x.items.length);
   // Con servicios en 2 o más especialidades, primero por especialidad (en el orden del negocio) y dentro las secciones de siempre; sin especialidad, al final. Con 0 o 1, la lista de hoy.
@@ -285,8 +287,10 @@ export function OfHoja({ v }: { v: Of }) {
   if (libre) total = Math.max(total * minimoUnidad(s), cobroMinimo(s));
   q.adds.forEach((i) => { const x = extras[i]; if (x) { total += x.p; dur += x.m; } });
   const precioOk = !a.sz || szIdx != null;
-  const totalL = sinTotal ? E2("No disponible", "Not available") : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : precioOk ? `${((["desde", "pres"].includes(s.k) && s.visita == null) || libre || F.desde) && total > 0 ? E2("Desde ", "From ") : ""}${s.gratis && !total ? E2("Gratis", "Free") : s.k === "plan" ? precioL({ ...s, cents: total }, es) : total ? dinero(total) : E2("Gratis", "Free")}` : `${E2("Desde ", "From ")}${dinero(total)}`;
   const dep = depositoVer(op, s, total, auto ? null : v.casa), zipM = auto ? null : zipMalo(op, s, total, v.casa, es);
+  // HGR-40 · Una visita a $0: «Gratis» solo si el negocio la marcó (s0: conVisitaCot da por gratis toda visita cotizada en $0); si no, sin cargo y con su depósito.
+  const cero = visitaCero({ gratis: s0.gratis, dep, siNo: siNoDe(s, total) }, es);
+  const totalL = sinTotal ? E2("No disponible", "Not available") : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : precioOk ? `${((["desde", "pres"].includes(s.k) && s.visita == null) || libre || F.desde) && total > 0 ? E2("Desde ", "From ") : ""}${s.k === "plan" ? precioL({ ...s, cents: total }, es) : total ? dinero(total) : cero.corto}` : `${E2("Desde ", "From ")}${dinero(total)}`;
   const pend = groups.find((g) => !g.done), bad = (!!cpU && !cpU.ok) || !!zipM, sinDato = auto ? vehM === "req" && !v.veh : !v.casa;
   // Lo que no tiene Booking en este bloque: la grúa y «solo sin cita» se llaman o se visitan; emergencia, presupuesto a
   // varios y planes llegan con sus bloques (4e y 4f): por ahora se llama al negocio.
@@ -316,7 +320,7 @@ export function OfHoja({ v }: { v: Of }) {
     router.push(`/n/${op.negocio.id}/visita?${p.toString()}`);
   };
   const lbl = { req: E2("OBLIGATORIO", "REQUIRED"), ready: E2("LISTO", "DONE") };
-  const depT = dep ? E2(`Depósito de ${dinero(dep)}: se retiene al enviar, se cobra cuando confirman y se descuenta del total. Si ${op.negocio.nombre} no confirma, se libera completo.`, `${dinero(dep)} deposit: held when you send, charged once confirmed and taken off the total. If ${op.negocio.nombre} does not confirm, it is fully released.`) : "";
+  const depT = dep && !total && !siNoDe(s, total) && cero.largo !== cero.corto ? `${cero.largo}. ${E2(`Se retiene al enviar y se cobra cuando confirman. Si ${op.negocio.nombre} no confirma, se libera completo.`, `Held when you send and charged once confirmed. If ${op.negocio.nombre} does not confirm, it is fully released.`)}` : dep ? E2(`Depósito de ${dinero(dep)}: se retiene al enviar, se cobra cuando confirman y se descuenta del total. Si ${op.negocio.nombre} no confirma, se libera completo.`, `${dinero(dep)} deposit: held when you send, charged once confirmed and taken off the total. If ${op.negocio.nombre} does not confirm, it is fully released.`) : "";
   const cuerpo = (
     <>
       <div className="relative h-[200px] flex-none bg-photo-bg" style={fondo(s.foto ?? op.negocio.foto, 540)}>

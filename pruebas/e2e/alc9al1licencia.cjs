@@ -42,7 +42,7 @@ const LIC = cargar('apps/web/lib/alcohol-licencia.ts', { './db': D, './alcohol-c
 const REG = cargar('apps/web/lib/alcohol-reglas.ts', { './db': D, './alcohol-comun': comun, './acceso-db': ACC });
 // El aviso REAL (lib/avisos.ts; sin push ni SMS): escribe la campana y la marca notif_once que dice «entregado». Por encima, el registro de lo que se
 // pidió y un interruptor para que el aviso de los negocios de esta corrida falle (el reintento).
-const avisosReal = cargar('apps/web/lib/avisos.ts', { './silencio': cargar('apps/web/lib/silencio.ts'), './delicado': cargar('apps/web/lib/delicado.ts', { './db': D }), './db': D, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => null },
+const avisosReal = cargar('apps/web/lib/avisos.ts', { './silencio': cargar('apps/web/lib/silencio.ts'), './solicitud-cerrada': cargar('apps/web/lib/solicitud-cerrada.ts', { './fotos-privadas': { DESTINO_VIVO: 'true' } }), './delicado': cargar('apps/web/lib/delicado.ts', { './db': D }), './db': D, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => null },
   './push/cola': { canales: async () => [], destino: (u, app, can) => `t.user_id = ${u} and t.app = ${app} and t.provider = any(${can})`, encolar: async () => 0, estadoPushSql: (_u, _tp, _tz, can) => `(case when ${can} is null then 'no' else 'no' end)` },
   './cifrado': { huella: (t) => crypto.createHash('sha256').update(String(t)).digest('hex'), cifrar: (t) => t }, './devolucion-cancelar': {} });
 const avisados = [];

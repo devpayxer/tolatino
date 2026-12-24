@@ -66,7 +66,8 @@
    "tarjeta-fila",
    "urgencia-otra",
    "ver-como-tapado",
-   "vi-auto-ask"
+   "vi-auto-ask",
+   "visita-sin-cargo"
   ],
   [
    "fi1a-equipo",
@@ -130,7 +131,8 @@
    "s46-vacante-boton",
    "sqlsq2-insc",
    "urgencia-ui",
-   "zona-al-elegir"
+   "zona-al-elegir",
+   "importe-tope"
   ],
   [
    "fi1a-politica",
@@ -208,7 +210,8 @@
    "veh-mios",
    "video-oculto",
    "visita-cambiar",
-   "vivo-cierre"
+   "vivo-cierre",
+   "cita-cuenta"
   ],
   [
    "c2a-cotizar",
@@ -275,7 +278,8 @@
    "tarifa-citas",
    "una-retencion-por-pago",
    "urgencia-llego",
-   "veh-mios-ui"
+   "veh-mios-ui",
+   "solicitud-cerrada-ui"
   ],
   [
    "fi1a-cancelar",
@@ -411,7 +415,8 @@
    "tapar-formas",
    "tarAK",
    "vivo-regla",
-   "zona-una-regla"
+   "zona-una-regla",
+   "urgencia-precio"
   ],
   [
    "fi1a-visto",
@@ -546,7 +551,8 @@
    "sello-lecturas",
    "veh-recordatorios",
    "vi-auto-dom-ui",
-   "visita-minimo"
+   "visita-minimo",
+   "solicitud-cerrada"
   ],
   [
    "admin1i",
@@ -693,7 +699,8 @@
    "urgencia-carreras",
    "veh-recordatorios-ui",
    "video-retenido",
-   "vivo-motores"
+   "vivo-motores",
+   "urgencia-precio-ui"
   ],
   [
    "cuenta2h",
@@ -1630,6 +1637,13 @@
   "votos-y-foto": 60,
   "ya-es-hora": 60,
   "zona-al-elegir": 60,
-  "zona-una-regla": 60
+  "zona-una-regla": 60,
+  "cita-cuenta": 60,
+  "urgencia-precio-ui": 40,
+  "solicitud-cerrada-ui": 32,
+  "visita-sin-cargo": 24,
+  "importe-tope": 11,
+  "solicitud-cerrada": 9,
+  "urgencia-precio": 4
  }
 }

@@ -5,6 +5,7 @@
 import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
+import { visitaCero } from "@/lib/oficios-texto";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { OficiosPublico } from "@/lib/oficios-publico";
 import type { CandPq } from "@/lib/solicitudes";
@@ -120,7 +121,7 @@ export function Presupuestos({ op, svcId, cands, es, yo, plazoH, maxN, pide, apa
             <span className={`grid h-[22px] w-[22px] flex-none place-items-center rounded-[7px] ${on ? "bg-ink" : "border-[1.5px] border-ink/25"}`}>{on && <Icon name="check" size={14} color="var(--tl-white)" strokeWidth={2.6} />}</span>
             <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-bold">{c.nombre}</span>
               <span className="mt-0.5 block text-[12px] font-medium text-ink/60">{!c.ok ? (c.motivo === "sin_punto" ? E2("No pudimos ubicar tu casa", "We could not locate your home") : c.motivo === "duenos" ? E2("Solo trabaja con dueños de casa", "Only works with homeowners") : E2("No llega hasta tu casa", "Does not reach your home")) : full ? E2(`Ya elegiste ${tope}`, `You already picked ${tope}`)
-                : `${c.visita ? `${E2("Visita ", "Visit ")}${dinero(c.visita)}` : E2("Visita gratis", "Free visit")}${c.millas != null ? ` · ${c.millas} mi` : ""}${c.dias ? E2(` · ${c.dias[0]}–${c.dias[1]} días`, ` · ${c.dias[0]}–${c.dias[1]} days`) : ""}`}</span></span>
+                : `${c.visita ? `${E2("Visita ", "Visit ")}${dinero(c.visita)}` : visitaCero({}, es).corto}${c.millas != null ? ` · ${c.millas} mi` : ""}${c.dias ? E2(` · ${c.dias[0]}–${c.dias[1]} días`, ` · ${c.dias[0]}–${c.dias[1]} days`) : ""}`}</span></span>
           </button>); })}
       </div>
       <div className={`p-4 ${caja}`}>

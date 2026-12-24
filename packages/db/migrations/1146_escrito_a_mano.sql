@@ -58,10 +58,11 @@ select t.subcategory_id, t.key from service_templates t
 on conflict do nothing;
 
 -- El control de una plantilla PARA este negocio: con el permiso vigente que pide, o con una licencia vigente si solo lleva la marca, es normal.
+-- No son licencias: los seguros, la exención 501(c)(3) y el registro de contratista de PA (0833: «es un registro, no una licencia»).
 create or replace function control_para(p_business text, p_template bigint) returns text language sql stable set search_path = public, pg_temp as $$
   select case when t.control = 'abogado' then 'abogado'
               when t.control = 'permiso' then case when permiso_vigente(p_business, t.license_need) then 'normal' else 'permiso' end
-              when 'licencia' = any(t.marks) then case when exists (select 1 from licenses l join license_kinds k on k.key = l.kind where l.business_id = p_business and l.status = 'valid' and l.member_id is null and not k.alcohol and k.key not like 'seguro%' and k.key <> 'irs_501c3'
+              when 'licencia' = any(t.marks) then case when exists (select 1 from licenses l join license_kinds k on k.key = l.kind where l.business_id = p_business and l.status = 'valid' and l.member_id is null and not k.alcohol and k.key not like 'seguro%' and k.key not in ('irs_501c3', 'pa_hic')
                                                                        and licencia_vale(l.id)) then 'normal' else 'licencia' end
               else 'normal' end
     from service_templates t where t.id = p_template $$;
@@ -74,7 +75,7 @@ create or replace function control_camino(p_business text, p_template bigint) re
                                                                        or (t.subcategory_id = any(b.subcategory_ids) and (select g.catalog_on from categories g where g.id = b.category_id)) then 'subir'
                                                                      else 'nada' end from license_rules r join license_kinds k on k.key = r.kind
                                                          where r.license_class = t.license_need and r.status = 'on' and r.scope in ('US', c.state) having count(*) > 0), 'nada')
-              when exists (select 1 from license_kind_categories x join license_kinds k on k.key = x.kind where x.category_id = b.category_id and not k.alcohol and k.key not like 'seguro%' and k.key <> 'irs_501c3') then 'subir'
+              when exists (select 1 from license_kind_categories x join license_kinds k on k.key = x.kind where x.category_id = b.category_id and not k.alcohol and k.key not like 'seguro%' and k.key not in ('irs_501c3', 'pa_hic')) then 'subir'
               else 'nada' end
     from service_templates t, businesses b join cities c on c.id = b.city_id where t.id = p_template and b.id = p_business $$;
 

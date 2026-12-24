@@ -72,6 +72,8 @@ const op = (n, c = "status") => sql(`select ${c} from operations where number='$
   // Cerrar un día y quitarlo
   await d.getByText('DÍAS SIN RESERVACIONES').scrollIntoViewIfNeeded(); await d.locator('[data-rsv-blk], div').getByText('Agregar', { exact: true }).last().click();
   await d.getByText(/^Cerrar mañana/).click(); await d.getByText('Cerrado para reservar. Tu página ya no lo ofrece.').waitFor();
+  // CIT-3: ese día ya tenía una mesa; la hoja obliga a decidir y ella la atiende igual.
+  await d.getByText('Reservas en días que cierras').waitFor(); await d.getByRole('button', { name: 'La atiendo igual' }).first().click(); await d.getByText('Ya no queda ninguna por resolver.').waitFor(); await d.getByRole('button', { name: 'Cerrar', exact: true }).last().click(); await d.getByText('Ya no queda ninguna por resolver.').waitFor({ state: 'hidden' });
   ok(+sql(`select count(*) from reservation_blocks where business_id='${BIZ}' and removed_at is null`) === 1, 'cerrar mañana → día sin reservaciones');
   const horas = await (await b.newContext()).newPage(); await horas.goto(B + `/n/${BIZ}?tab=rsv&p=2&d=1`);
   await horas.getByText(/cierra ese día|No hay mesas/).last().waitFor(); ok(true, 'la página ya no ofrece mañana'); await horas.close();

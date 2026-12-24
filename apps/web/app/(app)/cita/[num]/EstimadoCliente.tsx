@@ -10,7 +10,8 @@ import { useState, type ComponentType } from "react";
 import type { CitaVista } from "@/lib/citas";
 import type { LineaEst } from "@/lib/estimados";
 import { descuentoVisita, totalCita } from "@/lib/cuenta-cita";
-import { gratisSiL } from "@/lib/oficios-texto";
+import { gratisSiL, visitaCero } from "@/lib/oficios-texto";
+import { cuentaTxt, type CuentaCita } from "@/lib/cita-cuenta";
 import { MetodoPago, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../pago/MetodoPago";
 import { useVerificacion } from "../../pago/Verificacion";
 import { citaAccion, estimadoDecidir, extraDecidir } from "./acciones";
@@ -24,7 +25,7 @@ const { Icon, Button } = UI as unknown as Record<N, ComponentType<any>>;
 import { usd as dinero } from "@/lib/dinero-comun";
 export type PagoEst = { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null;
 
-export function EstimadoCliente({ c, es, pago, aviso }: { c: CitaVista; es: boolean; pago: PagoEst; aviso: (t: string) => void }) {
+export function EstimadoCliente({ c, cuenta: q, es, pago, aviso }: { c: CitaVista; cuenta: CuentaCita | null; es: boolean; pago: PagoEst; aviso: (t: string) => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const e = c.est!, est = e.estimado, d = e.dinero, auto = c.rubro === "auto", recoge = auto && !c.dom /* H-1b · solo en el taller se recoge; en casa y a domicilio, no */, paso = c.paso ?? "", who = c.negocio.nombre;
@@ -165,6 +166,7 @@ export function EstimadoCliente({ c, es, pago, aviso }: { c: CitaVista; es: bool
                 {est.credit > 0 && <div data-screen-label="Cita · mínimo la visita" className="mt-1.5 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{!est.minimo ? gratisSiL(auto, est.credit, E2) : auto
                   ? E2(`Lo mínimo es el diagnóstico de ${dinero(est.credit)}. Si lo que apruebas cuesta menos, pagas ${dinero(est.credit)} con el arreglo incluido; si cuesta más, el diagnóstico se descuenta entero.`, `The minimum is the ${dinero(est.credit)} diagnosis. If what you approve costs less, you pay ${dinero(est.credit)} with the repair included; if it costs more, the diagnosis is fully credited.`)
                   : E2(`Lo mínimo es la visita de ${dinero(est.credit)}. Si lo que apruebas cuesta menos, pagas ${dinero(est.credit)} con el arreglo incluido; si cuesta más, la visita se descuenta entera.`, `The minimum is the ${dinero(est.credit)} visit. If what you approve costs less, you pay ${dinero(est.credit)} with the work included; if it costs more, the visit is fully credited.`)}</div>}
+                {!base && !est.credit && d.dep > 0 && <div data-screen-label="Cita · sin cargo de visita" className="mt-1.5 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{`${visitaCero({ dep: d.dep }, es).largo}.`}</div>}
                 {tarjetaFila}
                 {seguro && !selL.length ? (
                   <div data-pieza="no-hacer-nada" className="mt-3 flex flex-col gap-2.5 rounded-[15px] border-[1.5px] border-ink p-3.5">
@@ -226,6 +228,7 @@ export function EstimadoCliente({ c, es, pago, aviso }: { c: CitaVista; es: bool
               : abierto && conTarjeta ? `${depL ? `${depL}${E2(": se descuenta de lo que apruebes.", ": it comes off what you approve.")}` : E2("Todavía no se ha retenido nada.", "Nothing has been held yet.")} ${E2("Al aprobar se retiene en tu tarjeta solo lo que falte.", "When you approve, only what is left is held on your card.")}`
               : enLocal ? (recoge ? E2(`Pagas ${dinero(enLocal)} en ${who} al terminar.`, `You pay ${dinero(enLocal)} at ${who} when done.`) : E2(`Pagas ${dinero(enLocal)} al negocio, en persona, al terminar.`, `You pay ${dinero(enLocal)} to the business, in person, when done.`)) + (d.dep || d.mostrador ? "" : E2(" No se ha cobrado nada en la app.", " Nothing has been charged in the app.")) : d.mostrador ? E2("Lo de en persona ya está pagado. En la app no se cobra otra vez.", "The in-person part is already paid. The app does not charge it again.") : depL ? `${depL}${d.dep ? (d.vuelve ? E2(" y lo cubre todo. Lo que sobra vuelve a tu tarjeta al cerrar.", " and covers everything. What is left over goes back to your card at closing.") : abierto ? E2(": se descuenta de lo que apruebes.", ": it comes off what you approve.") : E2(" y lo cubre todo.", " and covers everything.")) : "."}` : E2("No se ha cobrado ni retenido nada.", "Nothing has been charged or held.")}</div>
           </>}
+          {cuentaTxt(es, q) && <div data-screen-label="Cita · la cuenta" className="mt-2 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{cuentaTxt(es, q)}</div>}
         </div>
       )}
       {V.hoja}

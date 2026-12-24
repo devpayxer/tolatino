@@ -40,7 +40,7 @@ const casos = [
   [D, 'efectos «returned» no cierra (ni el mercado ni el dinero)', DS, '    // El cierre del pedido del mercado y su cobro van DENTRO de cerrarSiFalta (antes de cerrarDrive): un solo camino, también para el barrido.\n    await cerrarSiFalta(entrega);\n', '', true],
   [D, 'cerrarSiFalta no cierra el mercado devuelto (si el proceso cae, queda «en camino» y se suelta sin cobrar)', DS, '    if (d.status === "returned") await M.devueltoPorDoorDash(d.op).catch(() => undefined);\n    else if', '    if', true],
   [D, 'cerrarSiFalta no cierra el mercado entregado', DS, '    else if (await M.entregadoPorDoorDash(d.op).catch(() => false)) await (await import("./avisos")).avisarEntregado(d.op).catch(() => undefined);\n', '', true],
-  [D, 'el cierre del mercado después de la salida temprana (con el cierre del dinero hecho o en soporte no se cobra)', DS, '  if (!d || d.cerrada || !d.aceptada || d.soporte) return;\n  // Cancelada DESPU', '  // Cancelada DESPU', true],
+  [D, 'el cierre del mercado después de la salida temprana (con el cierre del dinero hecho o en soporte no se cobra)', DS, '  if (!d || d.cerrada || !d.aceptada || d.soporte) return;\n  // Cancelada DESPUÉS', '  // Cancelada DESPUÉS', true],
   [D, 'el devuelto se marca «Entregado»', ME, "set status = 'done', status_detail = 'devuelto', done_at = now()", "set status = 'done', status_detail = 'devuelto', stage = 'delivered', done_at = now()", true],
   [D, 'el devuelto no cobra lo real', ME, '  await liquidarMercado(opId).catch(() => undefined);\n  return cerro;', '  return cerro;', true],
   [D, 'el devuelto no avisa al cliente', ME, 'await avisar(n, "merc_devuelto", {});', '', true],

@@ -145,7 +145,7 @@ export async function noEntregado(x: { negocio: string; numero: string; userId: 
                      details = details || jsonb_build_object('cxNeg', jsonb_build_object('m', $2::text, 't', null)), updated_at = now() where id = $1::bigint`, [o0.id, m]);
     // S-82 · «No pudimos llevarlo» en Comida y Tiendas: todo vuelve, y queda escrito aquí mismo (lib/devolucion-sola.ts lo devuelve después del commit).
     const sola = normal && !merc && m === "enc_no_llevado";
-    if (sola) await deber(c, { opId: o0.id, idem: llaveSegun(o0.id, o0.kind), motivo: l, por: "business", actorId: x.userId });
+    if (sola) await deber(c, { opId: o0.id, idem: llaveSegun(o0.id, o0.kind, o0.enc), motivo: l, por: "business", actorId: x.userId });
     // Lo demás: lo cobrado se devuelve; lo retenido se suelta después del commit. Mercados reparte lo suyo entre sus dos cobros (mercado › porDevolverCancelado).
     const deLoCobrado = Math.min(monto, Math.max(0, p.cobrado - p.devuelto));
     const D = sola ? [] : merc ? await porDevolverCancelado(c, o0.id) : deLoCobrado > 0 && p.pid ? [{ paymentId: p.pid, centavos: deLoCobrado, idem: llaveSegun(o0.id, o0.kind, o0.enc) }] : [];

@@ -236,6 +236,7 @@ async function erroresDeLaBase() {
     sql(`update subcategories set status = 'on' where id = '${SUBP}' and status <> 'on'`); // 4b (SUBP se eligió encendida)
     sql(`update subcategories set business_type = '${T0}', business_type_rank = ${R0} where id = '${S2}'`);
     for (const x of PERM0.split(',')) { const [a, v] = x.split('='); sql(`update role_permissions set allowed = ${v} where role = 'ciudad' and section = 'cat' and action = '${a}'`); }
+    sql(`delete from catalogo_frases where template_id in (select t.id from service_templates t where t.subcategory_id = '${SUBM}' and t.name->>'es' = '${PROD}' and not exists (select 1 from items i where i.template_id = t.id))`); // 1146
     sql(`delete from service_templates where subcategory_id = '${SUBM}' and name->>'es' = '${PROD}' and not exists (select 1 from items i where i.template_id = service_templates.id)`);
     sql(`delete from subcategory_profiles where subcategory_id = '${SUBP}' and family = '${KEY}'`);
     // Las tres sentencias en un solo «-c» de psql van en una sola transacción implícita: si una falla, ninguna queda.

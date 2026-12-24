@@ -35,7 +35,9 @@ const conectar = async (p, id) => { await p.goto(`${B}/panel/${id}/cobros`); awa
     const telB = N.telLibre(), pb = await pagina(br, true); await N.entrarComo(pb, telB, { nombre: 'Beto', apellido: 'Segundo' });
     const uB = (await q1(`select id::text as u from users where phone = $1`, [`+1${telB}`])).u;
     const CB = cargarApp('apps/web/lib/negocio-cambios.ts', { 'apps/web/lib/db.ts': D });
-    const transferir = async (a) => { const c = await db.connect(); try { await c.query('begin'); const r = await CB.aplicarTransferencia(c, { id, a }); await c.query('commit'); return r; } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } };
+    // Un negocio que cobra por la app no cambia de dueño (el freno, cobraPorLaApp): se comprueba, y el cambio se hace con el paso de adentro para probar lo que la base hace con su cuenta.
+    let frenados = 0;
+    const transferir = async (a) => { const c = await db.connect(); try { await c.query('begin'); let r = await CB.aplicarTransferencia(c, { id, a }); if (!r.ok && /ya cobra por la app/.test(r.msg)) { frenados++; await CB.tomarTraspasos(c, [id]); await CB.ponerDueno(c, id, a, 'transfer', null); r = { ok: true }; } await c.query('commit'); return r; } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } };
 
     console.log('1 · La base');
     let num = Number(String(Date.now()).slice(-7));
@@ -54,7 +56,7 @@ const conectar = async (p, id) => { await p.goto(`${B}/panel/${id}/cobros`); awa
     });
     const vieja = await fecha(-10, 4000), futura = await fecha(9, 3000);
     const r = await transferir(uB);
-    ok(r.ok, 'el equipo cambia el dueño');
+    ok(r.ok && frenados === 1, 'con su cuenta de cobro puesta, el freno no deja cambiar el dueño; el paso de adentro sí');
     const past = await q1(`select stripe_account_id as a, owner_user_id::text as u, payouts_enabled as pe from stripe_accounts_past where business_id = $1 and restored_at is null`, [id]);
     ok((await viva(id)) === null && past?.a === a1 && past.u === uA && past.pe, 'la cuenta del dueño anterior queda guardada con su nombre y el negocio se queda sin cuenta');
     ok((await q(`select 1 from negocio_cuenta_cobro($1)`, [id])).length === 0 && (await q1(`select status from businesses where id = $1`, [id])).status === 'active', 'sigue a la vista y nadie puede cobrar con tarjeta');

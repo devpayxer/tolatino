@@ -54,6 +54,8 @@ Negocios › Lo que vende. Versión: 24 dic 2026. Audiencia: negocio. Tema: pane
 | El cliente aprueba menos que su depósito, o nada | Al cerrar, lo que sobra vuelve a su tarjeta. Para cobrar la ida, pon un cargo de visita (en Auto, ponle precio al diagnóstico). |
 | Reservó con «No sé la medida» | No puedes marcar «Terminé» hasta que mandes el precio y lo conteste. |
 | Le pones precio a un servicio marcado **Gratis** | Manda el precio y la marca se apaga. |
+| Creas un servicio a $0, o le quitas el precio, sin marcar **Gratis** | No se guarda: «Ponle precio o toca «Gratis».» Vale para lo que tiene precio cerrado; la visita para medir y el presupuesto sí se guardan a $0. |
+| Una visita o un presupuesto a $0 sin marcar **Gratis**, y pides depósito | Tu página dice «Sin cargo de visita · depósito de $50, vuelve si no apruebas nada». El depósito se cobra igual y vuelve entero si el cliente no aprueba ningún trabajo. |
 | Un servicio **Gratis** con algo que cobra | No deja guardar: «Un servicio gratis no lleva opciones, extras, depósito ni precios por persona. Quítalos o ponle precio.» |
 | Una opción que resta todo el precio, o bajas el precio hasta que la opción lo deja en $0 | No deja guardar y nombra la opción: sube el precio o baja lo que resta. |
 | Una opción sin decir si su precio queda igual, suma o resta | No deja guardar: «Para guardar falta: el precio de cada opción de…». |
@@ -126,6 +128,8 @@ Negocios › Lo que vende. Versión: 24 dic 2026. Audiencia: negocio. Tema: pane
 | Home: your state, or the client's home state, does not have its rule in To'Latino yet | The appointment is booked with no deposit. |
 | Home: you ask for a deposit and the ZIP code of the client's home belongs to no state | Nothing is booked or held: when they pick that home they get “Check the ZIP code of your address.” |
 | You set a price on a service marked **Free** | The price wins and the mark turns off. |
+| You create a service at $0, or remove its price, without marking it **Free** | It is not saved: “Set a price or tap “Free”.” This is for fixed-price services; the measuring visit and the estimate can be saved at $0. |
+| A visit or an estimate at $0 not marked **Free**, and you ask for a deposit | Your page says “No visit charge · $50 deposit, refunded if you approve nothing”. The deposit is still charged and is fully refunded if the customer approves no work. |
 | A **Free** service with something that charges | It doesn’t let you save: “A free service can’t have priced options, extras, a deposit or per-person prices. Remove them or set a price.” |
 | An option that takes off the whole price, or you lower the price until the option leaves it at $0 | It doesn’t let you save and names the option: raise the price or lower what it takes off. |
 | An option without saying if its price stays the same, goes up or goes down | It doesn’t let you save: “To save, add: the price of each option in…”. |

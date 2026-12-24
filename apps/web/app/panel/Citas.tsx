@@ -32,7 +32,8 @@ import { uuid } from "@/lib/uuid";
 import { antesDe, diasTxt, hastaEl, horasTxt } from "@/lib/plazo-txt";
 import { fechaEn } from "@/lib/zona";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { cantidadTexto } from "@/lib/oficios-texto";
+import { cantidadTexto, visitaCero } from "@/lib/oficios-texto";
+import { cuentaTxt, faltaCon } from "@/lib/cita-cuenta";
 import { siNadieContesta } from "@/lib/silencio-texto";
 import { COMO_PAGO, comoPagoL, type ComoPago } from "@/lib/pago-local";
 
@@ -85,8 +86,8 @@ function trasNoLlego(c: Ctx, x: CitaPanel): Bloque[] {
   const { E2, es } = c, f = x.falto, n = x.who.split(" ")[0]!, de = deOtra(x);
   if (!f) return [];
   const queda = x.pago === "captured" || x.pago === "partially_refunded" ? Math.max(0, x.dep - x.devuelto) : 0, out: Bloque[] = [];
-  if (f.puede) out.push({ type: "note", tone: "info", icon: "clock", t: `${E2(`${n} puede decir que sí fue ${antesDe(f.hasta, true)}.`, `${n} can say they came ${antesDe(f.hasta, false)}.`)}${queda ? (de ? E2(` Hasta entonces el depósito de ${money(queda)} está en revisión; si no dice nada, se queda con ${de}.`, ` Until then the ${money(queda)} deposit is under review; if they say nothing, it stays with ${de}.`) : E2(` Hasta entonces el depósito de ${money(queda)} está en revisión: si tiene razón, sale de tu cuenta. Si no dice nada, es tuyo.`, ` Until then the ${money(queda)} deposit is under review: if they are right, it comes out of your account. If they say nothing, it is yours.`)) : ""}` });
-  else if (f.detenido && queda) out.push({ type: "note", tone: "warn", icon: "clock", t: E2(`${n} dice que sí fue: el depósito de ${money(queda)} sigue en revisión. Si tiene razón, sale de la cuenta que lo cobró.`, `${n} says they came: the ${money(queda)} deposit is still under review. If they are right, it comes out of the account that took it.`) });
+  if (f.puede) out.push({ type: "note", tone: "info", icon: "clock", t: `${E2(`${n} puede decir que sí fue ${antesDe(f.hasta, true)}.`, `${n} can say they came ${antesDe(f.hasta, false)}.`)}${queda ? (de ? E2(` Hasta entonces el depósito de ${money(queda)} está en revisión; si no dice nada, se queda con ${de}.`, ` Until then the ${money(queda)} deposit is under review; if they say nothing, it stays with ${de}.`) : E2(` Hasta entonces el depósito de ${money(queda)} está en revisión: si tiene razón, ese dinero sale de tu cuenta. Si no dice nada, es tuyo.`, ` Until then the ${money(queda)} deposit is under review: if they are right, that money comes out of your account. If they say nothing, it is yours.`)) : ""}` });
+  else if (f.detenido && queda) out.push({ type: "note", tone: "warn", icon: "clock", t: E2(`${n} dice que sí fue: el depósito de ${money(queda)} sigue en revisión. Si tiene razón, ese dinero sale de la cuenta que lo cobró.`, `${n} says they came: the ${money(queda)} deposit is still under review. If they are right, that money comes out of the account that took it.`) });
   else if (queda) out.push({ type: "note", tone: "info", t: de ? E2(`El depósito de ${money(queda)} se quedó con ${de}, que renta la silla.`, `The ${money(queda)} deposit stayed with ${de}, who rents the chair.`) : E2(`El depósito de ${money(queda)} se quedó contigo.`, `The ${money(queda)} deposit stayed with you.`) });
   if (f.deshace) out.push({ type: "acts", items: [{ l: E2("Me equivoqué: sí llegó", "My mistake: they came"), v: "secondary", icon: null, off: c.pending, onClick: () => paso(c, { numero: x.numero, who: x.who }, "deshacer") }] });
   return out;
@@ -115,6 +116,7 @@ function pagoCerrada(c: Ctx, x: CitaPanel, n: string): Bloque[] {
   // Lo que anotó antes de cerrar (S-108): queda dicho aunque no falte nada.
   if (ya?.mostrador && ya.mostradorComo && (!p?.como || p.como === "unpaid")) out.push({ type: "kv", items: [{ k: E2("COBRADO EN PERSONA", "COLLECTED IN PERSON"), v: money(ya.mostrador) }, { k: E2("CÓMO TE PAGÓ", "HOW THEY PAID"), v: comoPagoL(es)[ya.mostradorComo] }] });
   if (!p || p.falta <= 0) return out;
+  if (cuentaTxt(es, x.cuenta)) out.push({ type: "note", tone: "info", icon: "card", t: cuentaTxt(es, x.cuenta) }); // HGR-14 · la misma cuenta que lee el cliente
   if (p.como) out.push({ type: "kv", items: [{ k: p.como === "unpaid" ? E2("POR COBRAR EN PERSONA", "TO COLLECT IN PERSON") : E2("COBRADO EN PERSONA", "COLLECTED IN PERSON"), v: money(p.falta) }, { k: E2("CÓMO TE PAGÓ", "HOW THEY PAID"), v: `${comoPagoL(es)[p.como]}${p.cuando ? ` · ${es ? p.cuando : p.cuandoEn}` : ""}` }] });
   if (p.como && p.como !== "unpaid") return out;
   const F = formPago(c, x.numero), k = F.d.como;
@@ -162,8 +164,8 @@ export function hoyCitas(c: Ctx): { pend: Fila[]; agenda: Fila[] } {
 
 /* El total: con estimado, extras o rebaja, el de la cuenta del servidor (lo final y, si bajó, lo aprobado); si no, lo reservado. Sin precio todavía, se dice. */
 function totalL(c: Ctx, x: CitaPanel): string {
-  const { E2 } = c, d = x.est?.dinero, est = x.est?.estimado, def = E2("Por definir", "To be set");
-  if (x.st === "done" || ["nos", "no", "exp", "sm", "cx"].includes(x.st)) return x.gratis && !x.total ? E2("Gratis", "Free") : `${x.desde ? E2("Desde ", "From ") : ""}${money(x.total)}`;
+  const { E2 } = c, d = x.est?.dinero, est = x.est?.estimado, def = E2("Por definir", "To be set"), cero = x.cuenta?.visita ? visitaCero(x.cuenta.visita, c.es) : null;
+  if (x.st === "done" || ["nos", "no", "exp", "sm", "cx"].includes(x.st)) return x.gratis && !x.total ? E2("Gratis", "Free") : cero ? cero.corto : `${x.desde ? E2("Desde ", "From ") : ""}${money(x.total)}`;
   if (d && (est || x.est!.extras.length || d.rebaja)) return !d.final && est?.st === "sent" ? def : d.final < d.apTotal ? `${money(d.final)} · ${E2("aprobado", "approved")} ${money(d.apTotal)}` : money(d.final);
   const siNo = x.est && !est && !x.est.extras.length ? x.est.siNo : 0; // 24 dic · «gratis si lo arreglan»: el diagnóstico va en $0 y su «si no» se suma
   if (siNo) { const t = money(x.total + (x.rubro === "auto" ? siNo : 0)); return E2(`Gratis con el arreglo · si no, ${t}`, `Free with the repair · otherwise ${t}`); }
@@ -333,12 +335,13 @@ export function citaDetalle(c: Ctx): Sec {
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), who = { numero: x.numero, who: x.who }, n = x.who.split(" ")[0];
   // La cita que nació de una urgencia dice una sola ventana: la de llegada (of.win), la misma de «FRANJA»; las demás, su duración.
   const cuando = `${diaL(c, x.ymd, x.dia)} · ${hora(x.m)} – ${hora(x.of?.emer && x.of.win != null ? x.of.win : x.m + x.dur)}`, tg = TG(E2)[x.st];
+  const cero = x.cuenta?.visita ? visitaCero(x.cuenta.visita, es) : null;
   const out: (Bloque | null)[] = [
     { type: "head", eye: `${E2("CITA", "BOOKING")} · ${x.who.toUpperCase()}`, t: `${E2("Cita", "Booking")} #${x.numero}`, s: `${nm(x.svc)}${x.cant.u ? ` · ${cantidadTexto(x.cant, es)}` : ""} · ${cuando}${tg ? ` · ${tg[0]}` : x.st === "pend" ? E2(" · POR CONFIRMAR", " · TO CONFIRM") : ""}`, onBack: c.closeDet },
     { type: "kv", items: [
       { k: E2("CLIENTE", "CLIENT"), v: x.para === "me" || !x.nombre ? x.who : `${x.nombre}${x.edad ? ` · ${x.edad}${E2(" años", " yrs")}` : ""} (${E2("la pidió", "booked by")} ${x.who})` },
       { k: E2("CUÁNDO", "WHEN"), v: cuando }, ...(x.con ? [{ k: E2("CON", "WITH"), v: x.con }] : []),
-      ...(x.salud && !x.total && !x.gratis ? [] : [{ k: E2("TOTAL", "TOTAL"), v: totalL(c, x) }]), // DO-1 · en Salud sin número, «En la consulta» lo dice
+      ...(x.salud && !x.total && !x.gratis ? [] : [{ k: E2("TOTAL", "TOTAL"), v: totalL(c, x) }]), ...(cero && !cero.gratis && !x.est?.estimado && !x.est?.extras.length && !x.est?.siNo ? [{ k: E2("LA VISITA · ASÍ LO LEE EL CLIENTE", "THE VISIT · WHAT THE CLIENT READS"), v: cero.largo }] : []), // HGR-40 · DO-1 · en Salud sin número, «En la consulta» lo dice
       ...(x.dep ? [{ k: E2("DEPÓSITO", "DEPOSIT"), v: `${money(x.dep)} · ${x.pago === "captured" ? E2("cobrado", "charged") : x.pago === "held" ? E2("retenido hasta que confirmes", "held until you confirm") : x.pago === "refunded" ? E2("devuelto", "refunded") : x.pago === "partially_refunded" ? `${money(x.devuelto)} ${E2("devueltos", "refunded")}` : x.pago === "released" ? E2("liberado", "released") : "—"}` }] : []),
       ...(x.tel ? [{ k: E2("TELÉFONO", "PHONE"), v: x.tel }] : x.telYa ? [{ k: E2("TELÉFONO", "PHONE"), v: E2("Ya no se ve: escríbele por Mensajes", "No longer shown: write through Messages") }] : []),
     ] },
@@ -432,6 +435,8 @@ export function citaDetalle(c: Ctx): Sec {
     if (x.sal && !x.sal.ninguno && x.sal.acepta) out.push({ type: "acts", items: [{ l: E2("No aceptamos su seguro", "We do not take their insurance"), v: "secondary", icon: "insurance", off: c.pending, onClick: () => paso(c, { ...who, segH: x.sal!.segH }, "noseguro") }] });
     out.push({ type: "note", tone: "info", t: E2(`Hasta que respondas, el cliente ve «Solicitud enviada». Nunca se confirma sola. «Otra hora» le propone tu siguiente hora libre.${x.responde ? ` Si no respondes ${antesDe(x.responde, true)}, vence${x.dep && x.pago === "held" ? " y pedimos que se suelte la retención del depósito de su tarjeta" : ""}.` : ""}`, `Until you reply, the client sees “Request sent”. It never confirms itself. “Other time” suggests your next open time.${x.responde ? ` If you don't reply ${antesDe(x.responde, false)}, it expires${x.dep && x.pago === "held" ? " and we ask for the deposit hold to come off their card" : ""}.` : ""}`) });
   }
+  // HGR-14 · Lo que se cobra en persona sale de la cuenta del servidor, la misma que lee el cliente; si algo volvió, se explica igual (porQue).
+  const porQue = cuentaTxt(es, x.cuenta), abierta = ["ok", "road", "in", "est", "work", "xtra", "ready"].includes(x.st), pagado = x.dep > 0 && !porQue && (x.cuenta?.deposito ?? 0) > 0;
   // Auto y Hogar (4c): recibido · en camino / llegué · empezar · listo · entregado · no había nadie.
   if (x.rubro) {
     const b = (l: string, p: Paso, v = "primary", icon: string | null = "check") => ({ l, v, icon, off: c.pending, onClick: () => paso(c, who, p) });
@@ -469,10 +474,11 @@ export function citaDetalle(c: Ctx): Sec {
     }
     if (!armando && !xt) out.push(...pagoMostrador(c, x));
     if (x.st === "done") out.push(...pagoCerrada(c, x, n ?? x.who));
+    else if (abierta && porQue) out.push({ type: "note", tone: "info", icon: "card", t: porQue });
     if (x.st === "nos") out.push(...trasNoLlego(c, x));
     if (!x.est?.estimado && !x.est?.extras.length && ["ok", "road", "in", "work", "ready"].includes(x.st)) out.push({ type: "note", tone: "info", t: auto && !dom
-      ? E2(`Nada se hace ni se cobra sin su OK. Cobras el resto en el taller${x.dep ? ` (el depósito de ${money(x.dep)} ya está pagado)` : ""}.`, `Nothing is done or charged without their OK. Collect the rest at the shop${x.dep ? ` (the ${money(x.dep)} deposit is already paid)` : ""}.`)
-      : E2(`Precio completo antes de empezar; si algo cambia, le preguntas primero. Cobras el resto al terminar${x.dep ? ` (el depósito de ${money(x.dep)} ya está pagado)` : ""}.`, `Full price before starting; if something changes, ask first. Collect the rest when done${x.dep ? ` (the ${money(x.dep)} deposit is already paid)` : ""}.`) });
+      ? E2(`Nada se hace ni se cobra sin su OK. Cobras el resto en el taller${pagado ? ` (el depósito de ${money(x.dep)} ya está pagado)` : ""}.`, `Nothing is done or charged without their OK. Collect the rest at the shop${pagado ? ` (the ${money(x.dep)} deposit is already paid)` : ""}.`)
+      : E2(`Precio completo antes de empezar; si algo cambia, le preguntas primero. Cobras el resto al terminar${pagado ? ` (el depósito de ${money(x.dep)} ya está pagado)` : ""}.`, `Full price before starting; if something changes, ask first. Collect the rest when done${pagado ? ` (the ${money(x.dep)} deposit is already paid)` : ""}.`) });
     // 21 dic (Auto D-3, cambio 24c) · «Listo aprox.»: solo con el carro en el taller (in, est, work, xtra); avisa al cliente cuando cambia.
     if (auto && ["in", "est", "work", "xtra"].includes(x.st) && !armando && !xt) {
       const hoyYmd = new Date(Date.parse(`${x.ymd}T12:00:00Z`) - x.dia * 864e5).toISOString().slice(0, 10);
@@ -506,18 +512,21 @@ export function citaDetalle(c: Ctx): Sec {
   if (x.st === "in") {
     // 22 dic (D4 y D5) · Reservó con «desde»: al cerrar pones el precio final. Lo que falta del depósito te lo paga a ti; aquí dices cómo.
     const FF = c.form(`fin:${x.numero}`, { v: String(x.total / 100) }), dep = x.pago === "captured" || x.pago === "partially_refunded" ? x.dep : 0, pide = x.desde && !x.sal;
-    const fin = pide ? centavosDe(FF.d.v) : x.total, mal = pide && !(fin >= dep && fin <= 2_000_000), como = formPago(c, x.numero).d.como, falta = mal ? 0 : fin - dep;
+    const fin = pide ? centavosDe(FF.d.v) : x.total, mal = pide && !(fin >= dep && fin <= 2_000_000), como = formPago(c, x.numero).d.como, falta = mal ? 0 : faltaCon(x.cuenta, fin);
     if (pide) out.push(cajaDinero(E2, { k: E2("PRECIO FINAL", "FINAL PRICE"), val: FF.d.v, cero: true, help: E2(`Reservó desde ${money(x.total)}. Este es el total que verá.`, `Booked from ${money(x.total)}. This is the total they will see.`), onChange: (v) => FF.set({ v: v }) }));
-    if (pide && !mal && fin !== x.total) puesto = { falta, dep };
+    if (pide && !mal && fin !== x.total) puesto = { falta, dep: x.cuenta?.deposito ?? dep };
     if (falta > 0 && !x.sal) out.push(preguntaPago(c, x.numero, falta));
     out.push({ type: "acts", items: [{ l: E2("Terminada · cobrar", "Done · charge"), v: "primary", icon: "check", off: c.pending || mal, onClick: () => paso(c, who, "terminada", { pago: falta > 0 && como ? como : null, final: pide ? fin : null }) }] });
   }
+  // Si algo del depósito ya volvió, se dice cuánto queda en la app (HGR-14).
+  const depPuesto = (d: number) => (d && porQue ? E2(` (del depósito quedan ${money(d)} en la app)`, ` (${money(d)} of the deposit remains in the app)`) : depPagado(c, x, d));
   if (x.st === "done") out.push(...corrigeFinal(c, x, n ?? x.who), ...pagoCerrada(c, x, n ?? x.who));
   if (x.st === "nos") out.push(...trasNoLlego(c, x));
+  if (porQue && abierta && !puesto) out.push({ type: "note", tone: "info", icon: "card", t: porQue });
   if (puesto) out.push({ type: "note", tone: "info", t: puesto.falta <= 0 ? E2("El depósito cubre el precio final: no hay nada más que cobrar.", "The deposit covers the final price: there is nothing else to collect.")
-    : deOtra(x) ? E2(`En el local se pagan ${money(puesto.falta)}${depPagado(c, x, puesto.dep)}.`, `${money(puesto.falta)} is paid at the shop${depPagado(c, x, puesto.dep)}.`)
-    : E2(`Cobras en el local ${money(puesto.falta)}${depPagado(c, x, puesto.dep)}.`, `Collect ${money(puesto.falta)} at the shop${depPagado(c, x, puesto.dep)}.`) });
-  else if (x.st === "in" || x.st === "ok") out.push({ type: "note", tone: "info", t: x.gratis && !x.total ? E2("Es gratis: no hay nada que cobrar.", "It is free: there is nothing to collect.") : x.salud && !x.total ? E2("Cobras en tu local el copago o el precio que le digas. La app no cobra nada.", "Collect the copay or the price you give them at your office. The app charges nothing.") : E2(`${deOtra(x) ? "En el local se pagan" : "Cobras en el local"} ${x.desde ? "desde " : ""}${money(x.total - x.dep)}${depPagado(c, x, x.dep)}.${x.desde ? " El cliente reservó con precio «desde»: dile el precio final antes de empezar." : ""}`, `${deOtra(x) ? "To be paid at the shop:" : "Collect"} ${x.desde ? "from " : ""}${money(x.total - x.dep)}${deOtra(x) ? "" : " at the shop"}${depPagado(c, x, x.dep)}.${x.desde ? " The client booked a “from” price: tell them the final price before you start." : ""}`) });
+    : deOtra(x) ? E2(`En el local se pagan ${money(puesto.falta)}${depPuesto(puesto.dep)}.`, `${money(puesto.falta)} is paid at the shop${depPuesto(puesto.dep)}.`)
+    : E2(`Cobras en el local ${money(puesto.falta)}${depPuesto(puesto.dep)}.`, `Collect ${money(puesto.falta)} at the shop${depPuesto(puesto.dep)}.`) });
+  else if (x.st === "in" || x.st === "ok") out.push({ type: "note", tone: "info", t: x.gratis && !x.total ? E2("Es gratis: no hay nada que cobrar.", "It is free: there is nothing to collect.") : x.salud && !x.total ? E2("Cobras en tu local el copago o el precio que le digas. La app no cobra nada.", "Collect the copay or the price you give them at your office. The app charges nothing.") : E2(`${deOtra(x) ? "En el local se pagan" : "Cobras en el local"} ${x.desde ? "desde " : ""}${money(x.cuenta?.persona ?? x.total)}${pagado ? depPagado(c, x, x.dep) : ""}.${x.desde ? " El cliente reservó con precio «desde»: dile el precio final antes de empezar." : ""}`, `${deOtra(x) ? "To be paid at the shop:" : "Collect"} ${x.desde ? "from " : ""}${money(x.cuenta?.persona ?? x.total)}${deOtra(x) ? "" : " at the shop"}${pagado ? depPagado(c, x, x.dep) : ""}.${x.desde ? " The client booked a “from” price: tell them the final price before you start." : ""}`) });
   out.push(...salidasCita(c, x), ...ayudaCita(c, x.numero, n ?? x.who));
   out.push({ type: "acts", items: [{ l: E2("Escribirle", "Message"), icon: "chat", v: "secondary", onClick: () => c.nav(`/panel/${c.d.id}/mensajes`) }] });
   return { blocks: out, ed: null };

@@ -125,11 +125,13 @@ export type PermisoFoto =
    cierre del equipo (app/admin/acciones-cotizaciones.ts) y las fotos de la solicitud (aquí). Con alias t = request_targets y r = service_requests.
    Vivo es: el aviso sin responder dentro de su plazo (respond_by); la respuesta de una cotización o un pre-estimado («rng», «hay que verlo») mientras
    su precio vale (valid_until); la de una pieza («ten», «con») mientras vale su precio (reply.hasta); y el elegido (su cita, su apartado o la
-   urgencia que tomó). Con esa misma condición salen lo de la persona, su placa y su VIN, y sus fotos. */
+   urgencia que tomó) mientras ese trabajo no se rechazó, canceló ni venció sin respuesta (S-103): lo leen también las urgencias y los avisos guardados
+   (lib/solicitud-cerrada.ts). Con esa misma condición salen lo de la persona, su placa y su VIN, y sus fotos. */
 export const DESTINO_VIVO = `((t.status = 'sent' and r.status in ('sent', 'answered') and r.respond_by > now())
   or (t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now())
   or (t.status in ('ten', 'con') and r.status = 'answered' and (t.reply->>'hasta')::timestamptz > now())
-  or t.status in ('used', 'taken'))`;
+  or (t.status in ('used', 'taken') and not exists (select 1 from operations ov where ov.id = r.operation_id
+       and (ov.status in ('declined', 'cancelled') or (ov.status = 'expired' and ov.status_detail is distinct from 'sinmarcar')))))`;
 /* Las fotos de un reporte de seguridad no las ve el negocio: la misma regla de lib/ayuda-estafa.ts › esReservada, en la base. Con alias h = help_requests. */
 export const RESERVADA_SQL = `(h.reason in ('ver', 'mudar', 'inseguro', 'cuidado') or (h.reason = 'cobro' and exists (select 1 from businesses bz join operations oz on oz.id = h.operation_id where bz.id = h.business_id and bz.category_id = 'NEG-FE' and oz.kind in ('visit', 'enrollment'))))`;
 /* P-2b · La foto de «llegó mal» en la ayuda de un encargo de comida: el negocio la ve mientras la ayuda sigue y hasta 30 días después de resolverse (o de su

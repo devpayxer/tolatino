@@ -464,7 +464,7 @@ export async function apartarPieza(userId: string, f: ApartarPiezaIn, entorno: s
   if (r.ok && aviso) {
     const a = aviso as { cliente: string | Bi; cerrados: string[] }, av = await import("./avisos"), d = s2d(f.dia);
     await av.avisarNegocio(f.negocio, "biz_apartado", { cliente: a.cliente, que: { es: `apartó una pieza de la solicitud ${f.numero} para el ${DIA[d.getUTCDay()]} ${d.getUTCDate()} a las ${horaL(f.hora)} · confirma que la tienes`, en: `put a part from request ${f.numero} on hold for ${DIA_EN[d.getUTCDay()]} ${d.getUTCDate()} at ${horaL(f.hora)} · confirm you have it` } }, { href: `/panel/${f.negocio}/hoy?det=apt:${r.numero}`, ref: ["apartado", r.numero] });
-    for (const b of a.cerrados) await av.avisarNegocio(b, "pz_cerrado", { cliente: a.cliente, num: f.numero }, { ref: ["request", f.numero] });
+    for (const b of a.cerrados) await av.avisarNegocio(b, "pz_cerrado", { cliente: { es: "El cliente", en: "The customer" }, num: f.numero }, { ref: ["request", f.numero] });
   }
   return r;
 }
