@@ -9,6 +9,7 @@
                     cerrar con segunda firma si es grande, reabrir), «Conciliar otra vez» y subir el CSV del portal.
    · driveBloques · Negocio 360 › Dinero: lo de Drive de ese negocio y «Pausar DoorDash».
    La pantalla NO calcula dinero ni decide permisos: lo que muestra viene del servidor (lib/drive-admin.ts) y cada acción vuelve a pedir su permiso. */
+import { uuid } from "@/lib/uuid";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -250,7 +251,7 @@ function construirDetalle({ x, en, E2, desk, setConf, onBack, ir, resolver: [abr
     elegir: { label: E2("LA OTRA FIRMA", "THE OTHER SIGNATURE"), items: x.firmantes.map((f) => ({ k: f.id, l: f.nombre })), ini: x.firma?.mia ? x.firma.quienId : undefined },
     plantillas: [E2("DoorDash confirmó por teléfono que no la tiene", "DoorDash confirmed by phone that it does not have it"), E2("El soporte de DoorDash confirmó que no existe", "DoorDash support confirmed it does not exist")],
     nota: "interna", hacer: (m, e) => driveLiberar(x.id, m, e ?? "") });
-  const devolver = (): Confirmar => { const llave = crypto.randomUUID(); return {
+  const devolver = (): Confirmar => { const llave = uuid(); return {
     titulo: E2("Devolver por culpa de DoorDash", "Refund for DoorDash's fault"), cta: E2("Devolver", "Refund"), peligro: true,
     sub: E2("Para un pedido entregado que llegó mal, tarde o incompleto por culpa de DoorDash. Lo pone To’Latino: al negocio no le baja nada. El cliente ve el motivo.", "For a delivered order that arrived wrong, late or incomplete because of DoorDash. To’Latino covers it: the business loses nothing. The customer sees the reason."),
     valor: { k: E2("CUÁNTO SE DEVUELVE", "HOW MUCH TO REFUND"), ini: "", max: 12, im: "decimal", ph: "5.25" },
