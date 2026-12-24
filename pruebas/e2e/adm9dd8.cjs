@@ -362,7 +362,7 @@ async function parteA() {
     const cr = await ST.creditoDoorDashStaff(S, { entrega: E3.id, centavos: 100, ref: `dd8-${RUN}`, motivo: 'DoorDash acreditó por soporte' });
     ok(cr.ok, 'un crédito de DoorDash por la puerta del equipo (la que ya existe)');
     const CR = await ADM.libroDrive(S, { ciudad: CIU, tab: 'creditos', despues: null });
-    ok(CR.libro.length >= 1 && CR.libro.every((x) => x.kind === 'credit' && x.centavos > 0) && CR.libro.some((x) => /dd8-/.test(x.nota ?? '')), 'créditos: solo los de DoorDash, a favor, con su referencia');
+    ok(CR.libro.length >= 1 && CR.libro.every((x) => x.kind === 'credit' && x.centavos > 0) && CR.libro.some((x) => /dd8-/i.test(x.nota ?? '')), 'créditos: solo los de DoorDash, a favor, con su referencia');
     const RE = await ADM.libroDrive(S, { ciudad: CIU, tab: 'recobros', despues: null });
     const rec = RE.recobros.filter((x) => x.negocio === `Fonda Dd8 ${RUN}`);
     ok(rec.length >= 1 && rec.every((x) => ['hecho', 'fallo', 'espera'].includes(x.estado)) && rec.some((x) => x.kind === 'reverse'), `recobros: el reverso al negocio con su estado (${rec.map((x) => `${x.kind}:${x.estado}`).join(' ')})`);

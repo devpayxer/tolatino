@@ -43,9 +43,9 @@ import { terminosDeRepartidor } from "@/lib/repartidor-terminos";
 import { envioDelNegocio } from "@/lib/reparto-envios";
 import type { EnvPanel } from "../../Envios";
 import type { JobsData } from "../../JobsPanel";
-import { Panel, type Ruta } from "../../Panel";
+import { Panel, type Ruta, type TraspPanel } from "../../Panel";
 import type { MsjPanel } from "../../MensajesPanel";
-import { conversacionNegocio, hilosNegocio } from "@/lib/mensajes";
+import { conversacionNegocio, hilosNegocio, puedeEscribirle } from "@/lib/mensajes";
 import { serviciosPanel } from "@/lib/servicios";
 import { herramientaRetail, rubroRetail } from "@/lib/retail";
 import { faltaAceptar } from "@/lib/legal";
@@ -71,7 +71,10 @@ const DET_PARTE: Record<string, string> = {
   msg: "msg", rep: "dlv", env: "dlv", envsr: "dlv", evt: "evt", door: "evt",
 };
 
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string; r?: string[] }>; searchParams: Promise<{ puesto?: string; det?: string; f?: string; q?: string; antes?: string; t?: string; vuelta?: string; equipo?: string; h?: string; m?: string; l?: string; p?: string }> }) {
+/* AUT-60 · Direcciones que llevaban avisos ya mandados y que el panel nunca tuvo: siguen abriendo lo suyo. */
+const VIEJAS: Readonly<Record<string, string>> = { resenas: "pagina/resenas", equipo: "pagina/equipo", menu: "vendes/menu", dlv: "entrega" };
+
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string; r?: string[] }>; searchParams: Promise<{ puesto?: string; det?: string; op?: string; f?: string; q?: string; antes?: string; t?: string; vuelta?: string; equipo?: string; h?: string; m?: string; l?: string; p?: string }> }) {
   const [{ id, r = [] }, sp, lang, u] = await Promise.all([params, searchParams, idioma(), yo()]);
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent(`/panel/${id}${r.length ? `/${r.join("/")}` : ""}`)}`);
   let ruta: Ruta;
@@ -94,6 +97,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   else if (r.length === 2 && r[0] === "cobros" && r[1] === "plan") ruta = { sec: "pay", sub: "plan", det: null };
   else if (r.length === 2 && r[0] === "cobros" && r[1] === "patrocinio") ruta = { sec: "pay", sub: "patrocinio", det: null };   // C-002
   else if (r.length === 2 && r[0] === "vendes" && (r[1] === "menu" || r[1] === "pedidos" || r[1] === "reservaciones" || r[1] === "jobs" || r[1] === "servicios" || r[1] === "citas" || r[1] === "sillas" || r[1] === "herramienta" || r[1] === "productos" || r[1] === "inscripciones" || r[1] === "propiedades" || r[1] === "inventario" || r[1] === "visitas" || r[1] === "encargos" || r[1] === "actividad")) ruta = { sec: "mod", sub: r[1], det: null };
+  else if (r.length === 1 && Object.hasOwn(VIEJAS, r[0]!)) redirect(`/panel/${encodeURIComponent(id)}/${VIEJAS[r[0]!]}${sp.equipo === "1" ? "?equipo=1" : ""}`);
   else notFound();
   if (typeof sp.det === "string" && DET.test(sp.det)) ruta.det = sp.det;
   const dueno = await accesoPanel(id, ruta.sec === "hoy" || ruta.sec === "cli" ? "ord" : ruta.sec === "msg" ? "msg" : ruta.sec === "mod" ? "cat" : ruta.sec === "dlv" || ruta.sec === "env" ? "dlv" : ruta.sec === "pay" ? "pay" : ruta.sec === "evt" ? "evt" : ruta.sec === "mas" || ruta.sec === "cpa" ? undefined : "page");
@@ -168,12 +172,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const ped: PedPanel | undefined = food ? {
     // PERM · Lo que trae pedidosHoy (nombres, montos) es de «Hoy y pedidos»: Lo que vendes › Pedidos (que pide «cat») solo lo recibe con «ord».
     hoy: ord && (ruta.sec === "hoy" || (ruta.sec === "mod" && ruta.sub === "pedidos")) ? await pedidosHoy(d.id, ruta.sec === "hoy" ? { h: sp.h, q, modo: sp.m, quien: sp.l, prog: sp.p === "1", antes: typeof sp.antes === "string" ? sp.antes : null } : {}) : undefined,
+    vivos: ord && ruta.sec === "hoy" && d.st.closedToday ? await (await import("@/lib/cerrar-hoy")).vivosDeHoy(d.id) : undefined, // C-4a
     lista: ord && ruta.sec === "cli" && sp.t !== "rsv" ? await pedidosLista(d.id, f, q, typeof sp.antes === "string" ? sp.antes : null) : undefined, f, q,
     det: ruta.det?.startsWith("ped:") ? await pedidoNegocio(d.id, ruta.det.slice(4), !!acc.soloVer) : undefined,
     aj: ruta.sec === "mod" || ruta.sec === "dlv" ? await ajustesPedidos(d.id) : undefined,
     drv: ruta.sec === "dlv" ? await (await import("@/lib/drive-panel")).driveAjustes(d.id) : undefined, // 9dd-6 · DoorDash de respaldo (null con «reparto.drive» apagado)
     ayuda: ruta.det?.startsWith("ped:") && ord ? await ayudaPanel(d.id, ruta.det.slice(4)) : undefined,
     ayudas: ruta.sec === "hoy" && ord ? await ayudasNegocio(d.id) : undefined,
+    alergia: ruta.det?.startsWith("ped:") && ord && !acc.soloVer ? await (await import("@/lib/alergia-pedido")).peticionDePedido(ruta.det.slice(4), { negocio: d.id, persona: acc.yo.id }) : undefined,
+    pausa: ruta.sec === "hoy" ? (await db().query<{ p: string }>(`select pause_until as p from menu_settings where business_id = $1 and pause_until > now()`, [d.id])).rows[0]?.p ?? null : undefined, puedePausa: puedeParte(acc.partes, "cat") && !acc.soloVer,
     cx: ruta.sec === "hoy" && ord ? await avisoCancelaciones(d.id) : undefined, // BZ · el aviso de la tasa de cancelaciones (solo con «Hoy y pedidos»)
   } : undefined;
   // Reservaciones (Comida): las vivas para Hoy y el módulo, la lista de Clientes (?t=rsv), el detalle y los ajustes.
@@ -191,6 +198,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     vivas: ord && (ruta.sec === "hoy" || (ruta.sec === "mod" && ruta.sub === "reservaciones")) ? (await mesasPanel(d.id, lang)).filas : undefined,
     lista: tRsv && ord ? await mesasPanel(d.id, lang, { estado: f as FiltroMesa, q, antes: typeof sp.antes === "string" ? sp.antes : null }) : undefined, f: f as FiltroMesa, q,
     pendPed: ruta.sec === "cli" && tRsv ? await pedidosPendientes(d.id) : undefined, pendRsv: ruta.sec === "cli" ? await mesasPendientes(d.id) : undefined,
+    esperan: ord && (tRsv || ruta.sec === "hoy" || (ruta.sec === "mod" && ruta.sub === "reservaciones")) ? await (await import("@/lib/mesa-espera")).esperanMesa(d.id) : undefined,
+    fila: (ord && ruta.sec === "hoy") || (ruta.sec === "mod" && ruta.sub === "reservaciones") ? await (await import("@/lib/fila-hoy")).filaPanel(d.id, ord && !acc.soloVer) : undefined,
     det: ruta.det?.startsWith("rsv:") ? await mesaDetalle(d.id, ruta.det.slice(4)) : undefined,
     aj: ruta.sec === "mod" ? (await rsvAjustes(d.id)) ?? undefined : undefined,
   } : undefined;
@@ -236,7 +245,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (ruta.sec === "pay" && sp.vuelta && !acc.soloVer) await actualizarCuenta(d.id).catch(() => undefined);
   // 6e · Cobros también muestra los pagos de eventos por fecha (la liquidación del martes).
   const cob0 = ruta.sec === "pay" && !ruta.sub ? await cobrosPanel(d.id) : null;
-  const cob = cob0 ? { ...cob0, tasas: await (await import("@/lib/cobro-panel")).tasasDelPanel(d.cat, d.mods, cob0.tasa), eventos: await (await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, null), drive: await (await import("@/lib/drive-panel")).driveDeLaSemana(d.id) } : undefined; // 9dd-6 · la línea de DoorDash de la semana
+  const cob = cob0 ? { ...cob0, cuenta: { ...cob0.cuenta, dueno: await (await import("@/lib/banco-cobro")).esElDueno(acc), protegida: await (await import("@/lib/banco-cobro")).cuentaProtegida(d.id) }, tasas: await (await import("@/lib/cobro-panel")).tasasDelPanel(d.cat, d.mods, cob0.tasa), eventos: await (await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, null), drive: await (await import("@/lib/drive-panel")).driveDeLaSemana(d.id) } : undefined; // 9dd-6 · la línea de DoorDash de la semana
+  // CTA-2 · El traspaso del negocio: el pedido en curso (Hoy y Tu página, solo su dueño) y, en Cobros y plan, los envíos al banco en pausa por el cambio de dueño.
+  // Esa pausa es de la cuenta del negocio: a quien alquila una silla no le toca y no se le dice. Al navegador no van los motivos de una pausa: solo si hay otra además de esta.
+  const traspDe = acc.kind === "owner" && !acc.soloVer && (ruta.sec === "hoy" || ruta.sec === "pay" || (ruta.sec === "pag" && !ruta.sub)) ? await (await import("@/lib/traspaso")).estadoTraspaso(acc.yo.id, d.id).catch(() => null) : null;
+  const tv = traspDe?.ok && traspDe.t?.puedeCancelar ? traspDe.t : null, pausas = ruta.sec === "pay" && acc.kind !== "renter" ? await (await import("@/lib/pagos-banco")).pausasDe(d.id).catch(() => []) : [];
+  const trasp: TraspPanel = { t: tv ? { estado: tv.estado === "accepted" ? "accepted" : "offered", quien: tv.quien } : null,
+    pausa: pausas.some((x) => x.causa === "traspaso") ? { suya: !!(traspDe?.ok && traspDe.confirmarCuenta), banco: traspDe?.ok ? traspDe.confirmarCuenta?.banco ?? null : null, otra: pausas.some((x) => x.causa !== "traspaso") } : null };
   // Tu plan (Cobros y plan): el estado del plan, los recibos y las tarjetas guardadas del dueño.
   // C-002 · Patrocinio (Cobros y plan › Patrocinio): lo vivo, lo reservado, los recibos, los puestos de hoy y la vista previa; y su fila en Tu página.
   const pat = ruta.sec === "pay" && ruta.sub === "patrocinio" ? (await (await import("@/lib/patrocinio")).patPanel(d.id, acc.yo.id, lang)) ?? undefined : undefined;
@@ -255,7 +270,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const repTerm = ruta.det?.startsWith("rep:") && repsBase ? await terminosDeRepartidor(d.id, ruta.det.slice(4)) : null;
   // PERM · Sin «Entrega» (quien despacha desde el detalle de un pedido con «Hoy y pedidos») los repartidores llegan solo con lo que el despacho usa
   // (id, nombre, en línea, estado y cuántos lleva ahora): sin teléfono, código de invitación, vencimiento, entregas ni efectivo del día.
-  const repsVis = repsBase && !puedeParte(acc.partes, "dlv") ? repsBase.map((r) => ({ id: r.id, nombre: r.nombre, tel: "", vehiculo: null, estado: r.estado, enLinea: r.enLinea, codigo: null, vence: null, hoy: { entregas: 0, efectivo: 0, activos: r.hoy.activos } })) : repsBase;
+  const repsVis = repsBase && !puedeParte(acc.partes, "dlv") ? repsBase.map((r) => ({ id: r.id, nombre: r.nombre, tel: "", vehiculo: null, estado: r.estado, enLinea: r.enLinea, codigo: null, vence: null, hoy: { entregas: 0, efectivo: 0, propinas: 0, falta: 0, activos: r.hoy.activos } })) : repsBase;
   const reps = repsVis && repTerm ? repsVis.map((r) => (r.id === ruta.det!.slice(4) ? { ...r, terminos: repTerm } : r)) : repsVis;
   // Mensajes (2p): la lista, la conversación (marca leído) y «Mensajes sin responder» en Hoy. Piden acceso a Mensajes.
   const vMsg = acc.partes.includes("all") || acc.partes.includes("msg");
@@ -265,7 +280,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (ruta.det?.startsWith("msg:") && !vMsg) ruta.det = null;
   const msj: MsjPanel = {
     lista: ruta.sec === "msg" && vMsg ? await hilosNegocio(d.id, "todas", typeof sp.antes === "string" ? sp.antes : null) : undefined,
-    det: ruta.det?.startsWith("msg:") ? await conversacionNegocio(d.id, ruta.det.slice(4), acc.yo.id) : undefined,
+    det: ruta.det?.startsWith("msg:") ? await conversacionNegocio(d.id, ruta.det.slice(4), acc.yo.id, typeof sp.op === "string" ? sp.op.slice(0, 20) : null) : undefined,
+    op: typeof sp.op === "string" ? sp.op.slice(0, 20) : null, escribe: vMsg && /^(rsv|ped):/.test(ruta.det ?? "") ? await puedeEscribirle(d.id, ruta.det!.slice(4)) : false, // C-11a · «Escribirle» desde una mesa o un pedido
     hoy: ruta.sec === "hoy" && vMsg ? (await hilosNegocio(d.id, "sin")).hilos.slice(0, 5) : undefined,
     n: vMsg ? (await qAcceso<{ n: number }>({ negocio: d.id }, `select count(*)::int as n from chat_threads where business_id = $1 and biz_unread > 0`, [d.id])).rows[0]?.n ?? 0 : 0,
     compa: ruta.sec === "msg" && RA ? await RA.estadoAutoMensajes(d.id).catch(() => null) : null,
@@ -296,11 +312,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const reglas = mayHerr ? await W.reglasMayoreo(db(), d.id) : null;
     const detMay = ruta.det?.startsWith("merc:") && mercOk ? await W.vistaMayoreo(ruta.det.slice(5), { negocio: d.id, equipo: !!acc.soloVer }) : null;
     const tz = d.hoy.tz;
-    const may = { tz, hoy: ruta.sec === "hoy" && mercOk ? await W.mayoreoPanel(d.id, !!acc.soloVer) : undefined, det: detMay, ...(reglas?.esMayorista ? { aj: reglas, prods: await W.productosMayoreo(d.id) } : {}) };
+    // S-89 · Uno aceptado que pasó su hora, el armado que nadie recoge y cómo quedó el que se cerró por eso.
+    const T = detMay && ["aceptado", "armando", "listo", "cancelado"].includes(detMay.estado) ? await import("@/lib/pedido-tarde") : null, vivoMay = detMay?.estado !== "cancelado";
+    const tardeMay = T && detMay ? { otraHora: vivoMay ? await T.tardeDelPanel(d.id, detMay.numero) : null, sinRecoger: detMay.estado === "listo" ? await T.sinRecogerDelPanel(d.id, detMay.numero) : null, cierreTarde: vivoMay ? null : (await T.cierreTarde({ negocio: d.id }, detMay.numero))?.negocio ?? null } : null;
+    const may = { tz, tarde: tardeMay, hoy: ruta.sec === "hoy" && mercOk ? await W.mayoreoPanel(d.id, !!acc.soloVer) : undefined, det: detMay, ...(reglas?.esMayorista ? { aj: reglas, prods: await W.productosMayoreo(d.id) } : {}) };
     if (ruta.sec === "hoy" && mercOk) await (await import("@/lib/cobros")).repararPagos(d.id).catch(() => undefined);
     return {
       may,
       pst: ruta.sec === "hoy" && mercOk && !acc.soloVer ? await (await import("@/lib/puestos")).puestosPorContestar(d.id) : undefined,
+      vivos: ruta.sec === "hoy" && mercOk && d.st.closedToday ? await (await import("@/lib/cerrar-hoy")).vivosDeHoy(d.id) : undefined, // C-4a
       hoy: ruta.sec === "hoy" && mercOk ? await M.mercadoHoy(d.id) : undefined,
       det: ruta.det?.startsWith("merc:") && mercOk ? await M.vistaMercado(ruta.det.slice(5), { negocio: d.id, equipo: !!acc.soloVer }) : undefined,
       prods: ruta.det?.startsWith("merc:") && mercOk ? (await M.opcionesMercado(d.id, null))?.prods.filter((p) => p.puede).map((p) => ({ id: p.id, name: p.name, cents: p.cents, k: p.k })) : undefined,
@@ -492,5 +512,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const alcSec = (await import("@/lib/admin-alcohol-comun")).vendeAlcohol(d.cat) && ((ruta.sec === "dlv" && puedeParte(acc.partes, "dlv")) || ((ruta.det?.startsWith("item:") || menu?.sug?.alc.length) && puedeParte(acc.partes, "cat"))
     || ((ruta.det?.startsWith("ped:") || ruta.det?.startsWith("merc:")) && puedeParte(acc.partes, "ord")) || (ruta.sec === "pay" && !ruta.sub && cobraPanel));
   const alc = alcSec ? await (await import("@/lib/panel-alcohol")).alcoholPanel(d.id, { cobros: ruta.sec === "pay", pedido: ruta.det?.startsWith("ped:") || ruta.det?.startsWith("merc:") ? { numero: ruta.det.slice(ruta.det.indexOf(":") + 1), usuario: acc.yo.id } : null, entrega: ruta.sec === "dlv" }) : null;
-  return <>{faltan.length ? <HojaTerminos es={lang === "es"} faltan={faltan} /> : null}<Panel pst={pst} act={act} alc={alc} cpa={cpa} cpaAuto={cpaAuto} d={d} lang={lang} ruta={ruta} modoPruebas={ENTORNO !== "produccion"} compraPro={await (await import("@/lib/tiendas/reglas")).compraDigitalAqui()} menu={menu} ped={ped} enc={enc} rsv={rsv} res={res} nov={nov} cup={cup} jobs={jobs} cob={cob} reps={reps} plan={plan} pat={pat} patRes={patRes} msj={msj} svc={svcVis} citas={citas} ofi={ofi} ret={ret} mped={mped} fies={fies} via={via} noc={noc} ins={ins} vis={vis} evt={evt} evp={evp} arts={arts} env={env} enVivo={await panelEnVivo().catch(() => true)} /></>;
+  return <>{faltan.length ? <HojaTerminos es={lang === "es"} faltan={faltan} /> : null}<Panel trasp={trasp} pst={pst} act={act} alc={alc} cpa={cpa} cpaAuto={cpaAuto} d={d} lang={lang} ruta={ruta} modoPruebas={ENTORNO !== "produccion"} compraPro={await (await import("@/lib/tiendas/reglas")).compraDigitalAqui()} menu={menu} ped={ped} enc={enc} rsv={rsv} res={res} nov={nov} cup={cup} jobs={jobs} cob={cob} reps={reps} plan={plan} pat={pat} patRes={patRes} msj={msj} svc={svcVis} citas={citas} ofi={ofi} ret={ret} mped={mped} fies={fies} via={via} noc={noc} ins={ins} vis={vis} evt={evt} evp={evp} arts={arts} env={env} enVivo={await panelEnVivo().catch(() => true)} /></>;
 }

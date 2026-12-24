@@ -134,7 +134,7 @@ async function hastaDonde(p, casa) {
       for (const [id, nombre, plan] of [[DOM, `Casa Dominicana ${RUN}`, 'pro'], [MEX, `Casa Mexicana ${RUN}`, 'gratis']]) {
         await p.goto(B + '/n/' + id); await p.locator(`text=${nombre} >> visible=true`).first().waitFor(); await dormir(800);
         t = await texto(p);
-        ok(t.includes('Delivery o recoger: pide llamando. Pagas en el local.'), `${n} ${plan}: cómo se pide`, t.slice(0, 900));
+        ok(t.includes('Delivery o recoger: pide llamando. Pagas al recibir o en el local.'), `${n} ${plan}: cómo se pide`, t.slice(0, 900));
         ok((await p.getByRole('button', { name: /^(Pedir|Ordenar)\b/ }).count()) === 0 && !/ENVÍO \$3|Delivery o pickup/i.test(t), `${n} ${plan}: sin botón de pedir ni costo de envío`);
         await foto(p, `c-ficha-${plan}-${n}`);
         if (id !== DOM) continue;

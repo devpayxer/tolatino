@@ -14,7 +14,7 @@ The figures and laws we mention are the team's understanding. They are not verif
 
 ### 9. Deliveries with DoorDash
 
-To'Latino pays DoorDash for each delivery and charges it inside the order, split between the customer and the business. The tip reaches the DoorDash driver in full.
+To'Latino pays DoorDash for each delivery and its tip. What the customer pays for delivery and tip is part of the order charge and goes to the business's Stripe account. When the delivery is closed, To'Latino takes back from it DoorDash's cost and the tip; if there is not enough, the business owes the rest. So if the delivery costs more than the customer paid, the business covers the difference. In some cases, such as a cancellation on our side, To'Latino bears the cost. The tip reaches the DoorDash driver in full.
 
 **Question:** Is our income the whole delivery or only the difference? Is the tip that passes through us income? What document do we ask DoorDash for? Does the part of the delivery covered by the business change the business's or To'Latino's 1099 forms?
 
@@ -24,11 +24,11 @@ To'Latino pays DoorDash for each delivery and charges it inside the order, split
 
 ### 10. Rentals, parties, trips, classes, printing and medical equipment
 
-Besides food and stores, the app charges for private events, rentals, trips and classes. Printing and medical equipment are planned.
+Besides food and stores, the app charges for private events, parties, rentals, trips, classes, appointment deposits, table deposits at nightlife venues and monthly home-service plans. Printing and medical equipment are planned.
 
 **Question:** Which ones are taxable and on what part: the room, the decoration, the service, the deposit? Is there a special tax on vehicle rentals?
 
-**Today:** Private events at a restaurant apply 6% to everything. Classes, trips, rentals and parties carry no tax.
+**Today:** Private events at a restaurant apply 6% to everything. Classes, trips, rentals, parties, appointment and table deposits and monthly plans carry no tax.
 
 **Depending on the answer:** We build the rule for each type. Whatever still has no rule will not be charged in the app at opening.
 
@@ -62,15 +62,15 @@ A licensed business would sell beer, wine or cocktails through the app, with the
 
 **Depending on the answer:** We load the rates together with the lawyer's answer.
 
-### 14. The estimated total of a car
+### 14. The total of a car
 
-A car's page shows an estimated total. The sale takes place at the dealer.
+A car's page shows the "out the door" total (price, tax, plates and dealer's fee) and says: "Before you sign; nothing is added later." The sale takes place at the dealer.
 
 **Question:** Are the dealer's fee and the plates taxable? Does a trade-in lower the tax?
 
-**Today:** The total adds the price, 6% on the price, the plates and the dealer's fee. Those two carry no tax.
+**Today:** The total adds the price, 6% on the price, the plates and the dealer's fee. Those two carry no tax. The state's 2026 notice says the dealer's fee is non-taxable.
 
-**Depending on the answer:** We correct the formula or remove the estimate.
+**Depending on the answer:** We correct the formula or remove that total.
 
 ### 15. Monthly reports
 
@@ -78,7 +78,7 @@ The admin panel shows commissions, held tickets and refunds, and compares charge
 
 **Question:** Which reports do you need, in what detail and format?
 
-**Today:** They can be viewed on screen, and there are CSV files for transactions, income (commissions and Pro) and ticket settlements. The transactions one has number, date, type, business, customer, total and status; it has no tax, commission or refunds.
+**Today:** They can be viewed on screen, and there are CSV files for transactions, income and ticket settlements. The income one has weekly commissions and Pro plan charges for the last 8 weeks, and commissions by category for the last 90 days. Those commissions are net of refunds and include, without separating them, the service fee and the small order fee. It does not include ads. The transactions one has number, date, type, business, customer, total and status; it has no tax, commission or refunds.
 
 **Depending on the answer:** We prepare the export you ask for.
 
@@ -90,7 +90,7 @@ In a second stage, To'Latino would pay independent couriers per delivery and mil
 
 **Question:** Which form applies, with what 2026 thresholds, and is the tip included? Is anything withheld if the tax number is missing? Is only the fee our income, and is delivery taxable? What does a business report for a driver it pays itself? And the Pennsylvania state filing?
 
-**Today:** Built and off. Stripe asks for the tax number; without it there is no payment.
+**Today:** Built and off. Stripe asks for the tax number and stops payouts if it cannot verify it by its deadline or amount; some payment could go out before that.
 
 **Depending on the answer:** We turn on the forms before enabling it.
 
@@ -106,7 +106,7 @@ A promoter, appointed by our team, receives $10 when a business that signed up w
 
 ### 18. Chair rental and commissions in salons
 
-The app stores the chair rent or percentage, but does not calculate what each stylist owes or earns. The owner pays outside the app.
+The app stores the weekly chair rent or the percentage, but does not calculate what each stylist owes or earns. The rent the stylist pays the owner and the commission the owner pays the stylist are paid outside the app.
 
 **Question:** If To'Latino ever charged the rent or split commissions, what records and forms would be needed?
 

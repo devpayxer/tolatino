@@ -2,6 +2,7 @@
 /* APP-NEG-JOB-ESTADO (prototipo «APP-NEG-JOB-ESTADO · móvil / · desktop»): en qué va la solicitud (enviada, vista,
    respuesta), la propuesta de entrevista para confirmar o llamar, lo que mandaste, retirar y, si no se dio, vacantes
    parecidas. Se actualiza sola mientras sigue abierta. */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -61,7 +62,7 @@ export function Solicitud({ a, es, enviada }: { a: MiSolicitud; es: boolean; env
   const cuerpo = (desk: boolean) => (
     <>
       {flash && <div role="status" className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{flash}</span></div>}
-      {error && <div role="alert" className="rounded-[14px] bg-[rgba(192,57,43,.07)] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+      {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-[rgba(192,57,43,.07)] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
       <div className={`rounded-[22px] border border-ink/[.08] bg-white ${desk ? "p-[26px]" : "p-5"}`}>
         <div className="flex items-start gap-3.5">
           <span className="grid size-[46px] flex-none place-items-center rounded-[15px]" style={{ background: h[1] }}><Icon name={h[0]} size={22} color={h[2]} /></span>

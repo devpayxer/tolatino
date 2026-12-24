@@ -4,9 +4,9 @@
    Comparado (regla 4): Toast (el combo con su precio, partes con nombre y lo que suma cada elección) y DoorDash (de cuántos a cuántos, y cuántas veces cada una). */
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { ComboPanel, PiezaCombo } from "@/lib/combos";
-import { ELIGE_MAX, HUECOS_MAX, PARTES_MAX, POR_QUE_NO, centavosDe, desdeCombo, estadoCombo, seLlena, type HuecoIn } from "@/lib/combo-grupos";
+import { ELIGE_MAX, EXTRA_MAX, HUECOS_MAX, PARTES_MAX, POR_QUE_NO, centavosDe, desdeCombo, estadoCombo, seLlena, type HuecoIn } from "@/lib/combo-grupos";
 import type { Grupos } from "@/lib/linea-menu";
-import { usd } from "@/lib/dinero-comun";
+import { cajaDinero, usd } from "@/lib/dinero-comun";
 import { comboGuardar, comboQuitar } from "./acciones-combo";
 import type { Ctx, Sec } from "./Panel";
 
@@ -65,7 +65,7 @@ export function comboDet(c: Ctx, x: ComboPanel | null, grps: Grupos = {}, volver
         s: p.max > 1 ? E2(`Hasta ${p.max} veces`, `Up to ${p.max} times`) : undefined, ...(mal ? { m: (z?.mal ? motivo(c, z.mal) : motivo(c, "quitado")).toUpperCase(), mFg: "var(--tl-danger)" } : centavosDe(p.extra) === null ? { tag: E2("PON CUÁNTO SUMA", "SET WHAT IT ADDS"), tone: "action" } : {}), ...(ab ? { bd: "1.5px solid var(--tl-ink)" } : {}) };
       out.push({ type: "rows", items: [fila] });
       if (!ab) continue;
-      out.push({ type: "field", k: E2("CUÁNTO SUMA AL PRECIO", "ADDS TO THE PRICE"), val: p.extra, pre: "+$", im: "decimal", ph: "0", help: E2("Si no cuesta más, escribe 0.", "If it costs nothing extra, type 0."), onChange: (v) => ponP(p.id, { extra: v.replace(/[^0-9.]/g, "").slice(0, 7) }) });
+      out.push(cajaDinero(E2, { k: E2("CUÁNTO SUMA AL PRECIO", "ADDS TO THE PRICE"), val: p.extra, max: EXTRA_MAX / 100, cero: true, ph: "0", help: E2("Si no cuesta más, escribe 0.", "If it costs nothing extra, type 0."), onChange: (v) => ponP(p.id, { extra: v }) }));
       if (z?.abre) out.push({ type: "note", tone: "info", icon: "info", t: E2("Tiene sus propias opciones: se elige una sola vez y el cliente también las escoge.", "It has its own options: it is picked once and the client chooses them too.") });
       else if (h.max > 1) out.push({ type: "step", t: E2("Cuántas veces se puede elegir", "How many times it can be picked"), v: String(p.max), onM: () => ponP(p.id, { max: Math.max(1, p.max - 1) }), onP: () => ponP(p.id, { max: Math.min(h.max, p.max + 1) }) });
       out.push({ type: "acts", items: [{ l: E2("Listo", "Done"), v: "soft", icon: "check", onClick: () => c.setUi({ cbP: null }) }, { l: E2("Quitar del combo", "Remove from combo"), icon: "trash", onClick: () => { pon(i, { p: h.p.filter((y) => y.id !== p.id) }); c.setUi({ cbP: null }); } }] });
@@ -86,9 +86,9 @@ export function comboDet(c: Ctx, x: ComboPanel | null, grps: Grupos = {}, volver
   });
 
   out.push({ type: "note", tone: "info", icon: "info", t: E2("Cada parte descuenta su propio inventario. Si se agota, no se puede elegir; si no queda ninguna de una parte obligatoria, el combo sale agotado.", "Each part takes from its own stock. If it runs out, it cannot be picked; if a required part has none left, the combo shows as sold out.") });
-  if (malas.length) out.push({ type: "note", tone: "danger", t: E2("Hay platos que ya no pueden ir en este combo. Quítalos para guardar.", "Some items can no longer go in this combo. Remove them to save.") });
+  if (malas.length) out.push({ type: "note", falta: true, tone: "danger", t: E2("Hay platos que ya no pueden ir en este combo. Quítalos para guardar.", "Some items can no longer go in this combo. Remove them to save.") });
   const falta = [H.some((h) => h.es.trim().length < 2) ? E2("el nombre de cada parte", "the name of each part") : null, H.some((h) => !h.p.length) ? E2("al menos un plato en cada parte", "at least one item in each part") : null,
     H.some((h) => h.p.some((p) => centavosDe(p.extra) === null)) ? E2("cuánto suma cada plato", "how much each item adds") : null, H.some((h) => h.p.length && !llena(h)) ? E2("platos bastantes para elegir", "enough items to pick from") : null].filter(Boolean);
-  if (falta.length && F.dirty) out.push({ type: "note", tone: "warn", t: E2(`Para guardar falta: ${falta.join(" · ")}.`, `To save, add: ${falta.join(" · ")}.`) });
+  if (falta.length && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: E2(`Para guardar falta: ${falta.join(" · ")}.`, `To save, add: ${falta.join(" · ")}.`) });
   return { blocks: out, tail: quitar, ed: { F, l: x.combo ? E2("Guardar", "Save") : E2("Crear combo", "Create combo"), valid: !falta.length && !malas.length, always: !x.combo, apply: (d: { h: HuecoIn[] }) => comboGuardar(c.d.id, x.item, d.h), onDone: () => { c.setUi({ cbSel: null, cbP: null, cbQ: "", cbNo: false }); volver(); } } };
 }

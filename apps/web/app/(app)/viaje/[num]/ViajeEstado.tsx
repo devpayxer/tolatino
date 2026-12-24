@@ -5,6 +5,7 @@
    Cancelar (con la regla de 24 h) · Aceptar esta salida / No me sirve.
    4y-2: la caja (CONFIRMADO → CAJA RECOGIDA → CAJA EN CAMINO con rastreo → ENTREGADA; el destinatario solo aquí y en el panel) y la
    mudanza (PENDIENTE «Te mandan el precio cerrado con tus fotos» → PRECIO CERRADO «Aceptar $X» con tu tarjeta / «No, gracias»). */
+import { verAviso } from "@/lib/ver-aviso";
 import { cancelaViaje } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
@@ -128,7 +129,7 @@ export function ViajeEstado({ x, es, pago, enLugar = false, franja = null }: { f
       <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-4 pt-4">
         {franja}
         {flash && <div role="status" className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{flash}</span></div>}
-        {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+        {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <div data-screen-label="Viaje · estado" className="rounded-[20px] border border-ink/[.07] bg-white px-[18px] pb-5 pt-6 text-center">
           <div className={`mx-auto grid h-[60px] w-[60px] place-items-center rounded-[20px] ${h[1]}`}><Icon name={h[0]} size={26} color={h[2]} strokeWidth={2.2} /></div>
           <div className="mt-[13px] font-mono text-[9.5px] font-bold tracking-[0.14em]" style={{ color: h[2] }}>{h[3]}</div>

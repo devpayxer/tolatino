@@ -1,6 +1,6 @@
 import { usd } from "@/lib/dinero-comun";
 import type { ResAdm } from "./acciones-colas";
-import { pagosPausar } from "./acciones-dinero";
+import { pagosPausar, pausaTraspasoQuitar } from "./acciones-dinero";
 import { evtPagosCongelados } from "./acciones-eventos";
 import { previoFrenar } from "./acciones-negocios";
 import type { Confirmar } from "./Colas";
@@ -22,7 +22,7 @@ export const previoNegocio = (id: string, E2: EF, miembro: string | null = null)
 /* Soltar lo congelado o reanudar una pausa, con su segundo paso si quedan devoluciones a clientes sin terminar: el servidor dice cuántas y cuánto, y solo a un Admin le ofrece decidirlo igual, en otra hoja y con su motivo escrito. */
 const dosPasos = (E2: EF, nombre: string, setConf: (c: Confirmar) => void, llamar: (m: string, igual: string | null) => Promise<ResAdm>) => {
   const paso = async (m: string, igual: string | null) => {
-    const r = await llamar(m, igual), d = r.ok ? null : r.confirma;
+    const r = await llamar(m, igual), d = r.ok ? null : r.segunda;
     if (d) setConf({ titulo: E2(`${nombre}: ${d.n === 1 ? "queda 1 devolución" : `quedan ${d.n} devoluciones`} por ${usd(d.centavos)}`, `${nombre}: ${d.n === 1 ? "1 refund" : `${d.n} refunds`} for ${usd(d.centavos)} not finished`),
       sub: E2(`${d.fallidas ? `${d.fallidas} no ${d.fallidas === 1 ? "salió" : "salieron"}. ` : ""}Si sueltas ahora, el negocio cobra antes de que sus clientes reciban lo suyo, y To’Latino puede tener que ponerlo. Lo normal es resolverlas primero en Planes › Ingresos › Alertas.`,
         `${d.fallidas ? `${d.fallidas} failed. ` : ""}If you release now, the business gets paid before its customers get their money back, and To’Latino may have to cover it. Normally you resolve them first in Plans › Revenue › Alerts.`),
@@ -33,6 +33,8 @@ const dosPasos = (E2: EF, nombre: string, setConf: (c: Confirmar) => void, llama
 };
 export const soltarPagos = (E2: EF, id: string, nombre: string, que: "negocio" | "equipo", setConf: (c: Confirmar) => void) => dosPasos(E2, nombre, setConf, (m, igual) => evtPagosCongelados(id, true, m, que, igual));
 export const reanudarPagos = (E2: EF, id: string, nombre: string, setConf: (c: Confirmar) => void) => dosPasos(E2, nombre, setConf, (m, igual) => pagosPausar(id, false, m, igual));
+/* La pausa por cambio de dueño: lo mismo. */
+export const quitarPausaTraspaso = (E2: EF, id: string, nombre: string, setConf: (c: Confirmar) => void) => dosPasos(E2, nombre, setConf, (m, igual) => pausaTraspasoQuitar(id, m, igual));
 
 /* «Soltar» lo congelado, en su caso de Colas y en 360° › Dinero: los pagos del negocio (y sus eventos) por un lado y los de personas de su equipo por otro; cada decisión con su motivo. */
 export const soltarCongelados = (E2: EF, id: string, nombre: string, todo: boolean, gente: string, setConf: (c: Confirmar) => void) => {

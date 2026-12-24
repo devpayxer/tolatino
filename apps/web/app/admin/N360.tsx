@@ -9,6 +9,7 @@ import { SoporteDe360, type CasoSop } from "./SoporteDe360";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
+import { MOTIVOS_VIDEO } from "@/lib/video-motivos";
 import { useState, useTransition, type ComponentType, type ReactNode } from "react";
 import type { Dinero } from "@/lib/admin-dinero";
 import type { CompaNegocio } from "@/lib/compa/admin-compa";
@@ -20,8 +21,10 @@ import { KIND_ETIQ } from "@/lib/catalogo-sub-comun";
 import { KINDS_LOCAL, nocheCorta } from "@/lib/noche-comun";
 import { PuntoAdmin } from "./PuntoAdmin";
 import { LIC_SIN_VENC, NOTA_USDOT, tocaComprobar } from "@/lib/licencias-comun";
-import { cambiarEstado, especialidadVerificar, precioCorregir, quienCorregir, tipoForzado, cierreTemporal, editarCampo, especialidadesCambiar, foto, licencia, moduloPausar, nota, novedadOcultar, vacanteOcultar, platoOcultar, propiedadOcultar, mayoresRevisar, carroOcultar, reabrir, resenaOcultar, restaurar, selloQuitar, selloRevisar, staffPagina, mensajeAlDueno, invitarReclamar, pedirCategoria, pedirTransferencia, accesoPanelEquipo } from "./acciones-negocios";
+import { cambiarEstado, especialidadVerificar, precioCorregir, quienCorregir, tipoForzado, cierreTemporal, editarCampo, especialidadesCambiar, cocinaCambiar, foto, licencia, moduloPausar, nota, novedadOcultar, videoOcultar, videoRetener, vacanteOcultar, platoOcultar, propiedadOcultar, mayoresRevisar, carroOcultar, reabrir, resenaOcultar, restaurar, selloQuitar, selloRevisar, staffPagina, mensajeAlDueno, invitarReclamar, pedirCategoria, pedirTransferencia, accesoPanelEquipo } from "./acciones-negocios";
 import { conRedAdm } from "@/lib/con-red";
+import { fechaCasa } from "@/lib/zona";
+import { retenerVideoConf } from "./ColasComunidad";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { N360Dinero } from "./N360Dinero";
@@ -40,6 +43,7 @@ import { destacadoFijar } from "./acciones-crecimiento";
 import { accionesOrg, estadoEvt } from "./ColasEventos";
 import { diaCorto, hora, type Bi } from "@/lib/evt-comun";
 import { useAhora } from "@/lib/ahora";
+import type { Traspaso360 } from "@/lib/traspaso";
 import { useE2 } from "./idioma-admin";
 import { N360Confianza } from "./N360Confianza";
 
@@ -77,6 +81,9 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "negocio.invitar_reclamar": E2("invitó por SMS a reclamar", "invited by SMS to claim"), "mkt.destacado.fijar": E2("destacó a", "featured"),
   "mkt.destacado.quitar": E2("sacó de la rotación a", "removed from rotation"), "resena.ocultar": E2("ocultó una reseña de", "hid a review of"),
   "resena.mostrar": E2("volvió a mostrar una reseña de", "showed again a review of"),
+  "negocio.video.ver": E2("vio el video de", "watched the video of"),
+  "negocio.video.ocultar": E2("ocultó el video de", "hid the video of"),
+  "negocio.video.restaurar": E2("restauró el video de", "restored the video of"),
   "novedad.ocultar": E2("ocultó una novedad de", "hid an update from"),
   "novedad.mostrar": E2("volvió a mostrar una novedad de", "showed again an update from"),
   "vacante.ocultar": E2("ocultó una vacante de", "hid a job from"),
@@ -100,7 +107,7 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "negocio.sello.quitar": E2("quitó el sello a", "removed the badge from"),
   "negocio.sello.aprobar": E2("aprobó el sello de", "approved the badge for"),
   "negocio.sello.pedir_dato": E2("pidió un dato a", "asked for information from"),
-  "negocio.sello.rechazar": E2("no aprobó el sello de", "didn’t approve the badge for"), "negocio.editar": E2("editó", "edited"), "negocio.especialidades": E2("cambió las especialidades de", "changed the specialties of"),
+  "negocio.sello.rechazar": E2("no aprobó el sello de", "didn’t approve the badge for"), "negocio.editar": E2("editó", "edited"), "negocio.cocina": E2("cambió dónde cocina", "changed where they cook for"), "negocio.especialidades": E2("cambió las especialidades de", "changed the specialties of"),
   "negocio.punto": E2("corrigió el punto en el mapa de", "corrected the map pin of"),
   "negocio.foto.quitar": E2("quitó una foto de", "removed a photo from"), "negocio.foto.restaurar": E2("restauró una foto de", "restored a photo of"),
   "negocio.staff.quitar": E2("quitó de la página a alguien de", "removed from the page someone at"),
@@ -133,6 +140,15 @@ const KIND_L = (E2: EF): Record<string, string> => ({
 const usdN = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
 const feL = (i: { k: string | null; cents: number; a: Record<string, unknown> }, E2: EF = (es) => es) => i.a?.fe === "tot" ? E2(`Precio total por escrito ${usdN(i.cents)}`, `Total price in writing ${usdN(i.cents)}`)
   : `${i.k === "curso" ? E2(`Curso · ${Number(i.a?.sem ?? 0)} semanas · `, `Course · ${Number(i.a?.sem ?? 0)} weeks · `) : ""}${i.cents ? E2(`Donativo sugerido ${usdN(i.cents)}`, `Suggested donation ${usdN(i.cents)}`) : E2("Gratis", "Free")}`;
+/* CTA-2 · Un traspaso en Equipo: de quién a quién, cuándo se pidió, se aceptó y terminó, y quién decidió. Sin teléfonos (el servidor no los manda). */
+const filaTraspaso = (t: Traspaso360, E2: EF, en: boolean) => {
+  const f = (iso: string) => fechaCasa(iso, !en, { day: "numeric", month: "short", year: "numeric" });
+  const EST: Record<Traspaso360["estado"], [string, string]> = { offered: [E2("ESPERA QUE LO ACEPTEN", "WAITING FOR AN ANSWER"), "action"], accepted: [E2("EN REVISIÓN", "UNDER REVIEW"), "action"], applied: [E2("APLICADO", "APPLIED"), "signal"], rejected: [E2("RECHAZADO", "REJECTED"), "danger"], declined: [E2("NO LO ACEPTARON", "DECLINED"), "neutral"], canceled: [E2("CANCELADO", "CANCELED"), "neutral"], expired: [E2("VENCIDO", "EXPIRED"), "neutral"] };
+  const POR: Record<string, string> = { cambio_de_dueno: E2("Se cerró porque cambió el dueño por otra vía", "Closed because the owner changed another way"), fusion: E2("Se cerró al unir el negocio con otro", "Closed when the business was merged into another"), cuenta_fusionada: E2("Se cerró al unir una de las dos cuentas con otra", "Closed when one of the two accounts was merged"), cuenta_borrada: E2("Se cerró porque una de las dos cuentas se borró", "Closed because one of the two accounts was deleted") };
+  const d = t.decidio, quien = !d ? null : d.quien === "equipo" ? E2(`Lo decidió ${d.nombre ?? "el equipo"}`, `Decided by ${d.nombre ?? "the team"}`) : d.quien === "dueno" ? E2("Lo canceló el dueño", "Canceled by the owner") : d.quien === "recibe" ? E2("Lo rechazó quien lo recibía", "Declined by the person receiving it") : POR[t.razon ?? ""] ?? null;
+  return { key: t.id, icon: "users", title: `${t.de} → ${t.a ?? E2("sin aceptar", "not accepted")}`, tag: EST[t.estado][0], tone: EST[t.estado][1],
+    sub: [E2(`Pedido ${f(t.pedido)}`, `Asked ${f(t.pedido)}`), t.acepto ? E2(`aceptado ${f(t.acepto)}`, `accepted ${f(t.acepto)}`) : null, t.termino ? E2(`terminó ${f(t.termino)}`, `ended ${f(t.termino)}`) : null, quien].filter(Boolean).join(" · ") };
+};
 /* Las categorías con «Lo que vende» en el 360: la pestaña y su contenido salen de la MISMA lista (guardián pestanaVende). */
 const VENDE_SVC = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO", "NEG-FIESTA", "NEG-TRANS", "NEG-NOCHE", "NEG-EDU", "NEG-NINOS", "NEG-DEPORTE", "NEG-FE", "NEG-INMUEBLE", "NEG-DEALER"];
 const VENDE_RET = ["NEG-MERC", "NEG-TIENDA"];
@@ -141,15 +157,15 @@ const COT_CATS = ["NEG-AUTO", "NEG-HOGAR", "NEG-TRANS", "NEG-FIESTA"];
 const VENDE = ["NEG-FOOD", ...VENDE_SVC, ...VENDE_RET];
 /* KINDS_LOCAL (Noche) en los dos idiomas (el texto en español es el mismo de lib/noche-comun.ts). */
 const KL = (E2: EF): Record<string, string> => ({ club: E2("Discoteca", "Nightclub"), salsa: E2("Salsa y bachata", "Salsa and bachata"), urbano: E2("Urbano", "Urban"), banda: E2("Banda y cantina", "Banda and cantina"), bar: E2("Bar", "Bar"), sport: E2("Bar deportivo", "Sports bar"), karaoke: E2("Karaoke", "Karaoke"), billar: E2("Billar", "Pool hall"), cerve: E2("Cervecería", "Brewery"), lounge: E2("Lounge", "Lounge"), show: E2("Espectáculos", "Shows"), dj: E2("DJ (por fecha)", "DJ (by date)"), promo: E2("Promotor (por fecha)", "Promoter (by date)"), salon: E2("Salón (por fecha)", "Venue (by date)") });
-export function N360({ puestos = null, auto = null, n, tab, din, oper, operK = "all", evts = null, sop, cpa, cambios = [], cats = [], dups = null, alc, alcPuede = { pausar: false, revocar: false } }: { n: Negocio360; tab: string; din?: Dinero | null; oper?: Oper360 | null; operK?: string; evts?: Evts360 | null; sop?: CasoSop[]; cpa?: CompaNegocio | null;
-  puestos?: PuestoAdmin[] | null; alc?: AlcNegocio | null; alcPuede?: PuedeAlc; auto?: AutoFicha360 | null;
+export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din, oper, operK = "all", evts = null, sop, cpa, cambios = [], cats = [], dups = null, alc, alcPuede = { pausar: false, revocar: false } }: { n: Negocio360; tab: string; din?: Dinero | null; oper?: Oper360 | null; operK?: string; evts?: Evts360 | null; sop?: CasoSop[]; cpa?: CompaNegocio | null;
+  traspasos?: Traspaso360[]; puestos?: PuestoAdmin[] | null; alc?: AlcNegocio | null; alcPuede?: PuedeAlc; auto?: AutoFicha360 | null;
   cambios?: { id: string; type: string; caso: string | null }[]; cats?: { id: string; l: string }[]; dups?: ParDup[] | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
   const bi = (x: { es: string; en?: string } | null | undefined) => (x ? (en ? x.en || x.es : x.es) : "");
   const klT = KL(E2), kl = (k: string, l: string) => klT[k] ?? l;
   const [toast, setToast] = useToast();
-  const [conf, setConf] = useState<Confirmar | null>(null);
+  const [conf, setConf] = useState<Confirmar | null>(null), [verVid, setVerVid] = useState<string | null>(null);
   const [espSel, setEspSel] = useState<string[] | null>(null), [espQ, setEspQ] = useState("");
   const [pend] = useTransition();
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); setEspSel(null); refrescar(router); };
@@ -252,6 +268,13 @@ export function N360({ puestos = null, auto = null, n, tab, din, oper, operK = "
                   plantillas: [E2("Vimos su certificado vigente", "We saw their valid certificate"), E2("Está en el registro oficial", "It is in the official registry"), E2("Lo confirmó la aseguradora", "The insurer confirmed it")], nota: "interna", hacer: (m) => especialidadVerificar(n.id, x.clave, true, m) }) }] }))]} /> : null}
         <A.AdminList label={E2("LO QUE VE EL CLIENTE", "WHAT THE CUSTOMER SEES")} rows={[campo("name", E2("Nombre", "Name"), n.name), campo("about", E2("Quiénes somos", "About us"), n.about?.es ?? "", true), { icon: "grid", title: E2("Categoría y especialidades", "Category and specialties"), sub: `${n.cat}${n.esp.actuales.length ? ` · ${n.esp.actuales.map((id) => { const o = n.esp.opciones.find((x) => x.id === id); return o ? (en ? o.en : o.es) : id; }).join(" · ")}` : ""}`,
             actions: P.editar && n.status !== "merged" ? [{ label: E2("Cambiar especialidades", "Change specialties"), variant: "secondary", onClick: () => { setEspSel(n.esp.actuales); setEspQ(""); } }] : undefined }, campo("phone", E2("Teléfono", "Phone"), n.phone), campo("address", E2("Dirección", "Address"), n.address ?? ""),
+          // 24 dic · Dónde cocina: de aquí salen el permiso de comida casera y que su dirección no se vea.
+          ...(n.cat_id === "NEG-FOOD" ? [{ icon: "store", title: E2("Dónde cocina", "Where they cook"), sub: n.from_home ? E2("En su casa: necesita el permiso de comida casera y su dirección no sale", "At home: needs the homemade food permit and the address is not shown") : E2("En un local", "In a commercial space"),
+            tag: n.admin_edits?.cocina ? E2("EDITADO POR TO’LATINO", "EDITED BY TO’LATINO") : undefined, tone: "action" as const,
+            actions: P.editar ? [{ label: E2("Corregir", "Correct"), variant: "secondary" as const, onClick: () => setConf({ titulo: E2("¿Dónde cocina?", "Where do they cook?"),
+              sub: E2("Compruébalo antes. En su casa: se le pide el permiso de comida casera para todo y su dirección no se ve. En un local: ese permiso deja de pedirse por esto y su dirección se ve en su página.", "Check it first. At home: the homemade food permit is required for everything and the address is hidden. In a commercial space: that permit is no longer required for this reason and the address shows on their page."),
+              cta: E2("Guardar", "Save"), elegir: { label: E2("COCINA", "COOKS"), items: [{ k: "casa", l: E2("En su casa", "At home") }, { k: "local", l: E2("En un local", "In a commercial space") }], ini: n.from_home ? "casa" : "local" },
+              plantillas: [E2("Se mudó a un local y lo comprobamos", "They moved to a commercial space and we checked it"), E2("Cocina en su casa y no lo había dicho", "They cook at home and had not said so")], nota: "interna", hacer: (m, e) => cocinaCambiar(n.id, e ?? "", m) }) }] : undefined }] : []),
           // C-018 · Nivel de precio: lo elige el negocio en su panel; aquí se ve y se corrige con motivo (el dueño ve «To’Latino ajustó tu nivel de precio»).
           { icon: "edit", title: E2("Nivel de precio", "Price level"), sub: `${n.precio ? "$".repeat(n.precio) : E2("Sin indicar", "Not set")}${n.fundado ? E2(` · abrió en ${n.fundado}`, ` · opened in ${n.fundado}`) : ""}`,
             tag: n.admin_edits?.price_level ? E2("EDITADO POR TO’LATINO", "EDITED BY TO’LATINO") : undefined, tone: "action",
@@ -274,7 +297,7 @@ export function N360({ puestos = null, auto = null, n, tab, din, oper, operK = "
   } else if (tab === "vende" && n.cat_id === "NEG-FOOD") {
     const MOD: ["menu" | "pedidos" | "delivery" | "rsv", string, string][] = [["menu", E2("Menú", "Menu"), E2("La pestaña Menú de su página", "The Menu tab on their page")], ["pedidos", E2("Pedidos en línea", "Online orders"), E2(`Que se pueda pedir desde su menú · ${n.pedidosMes} este mes${n.plan === "pro" ? "" : ` (${n.pedidosFree} de ${n.pedidosCap} con Free)`}`, `Ordering from their menu · ${n.pedidosMes} this month${n.plan === "pro" ? "" : ` (${n.pedidosFree} of ${n.pedidosCap} on Free)`}`)],
       ["delivery", "Delivery", E2("Que le lleven el pedido a la casa (si se pausa, la página solo ofrece recoger)", "Orders delivered to the customer’s home (the page offers pickup only if paused)")],
-      ["rsv", E2("Reservaciones", "Reservations"), n.plan !== "pro" ? E2("Es de Pro: este negocio no la ofrece", "Pro only: this business doesn’t offer it") : E2(`${n.rsvOn ? "La pestaña Reservaciones de su página" : "Apagada por el dueño"} · ${n.rsvMes} este mes${n.rsvPend ? ` · ${n.rsvPend} esperan respuesta` : ""}`, `${n.rsvOn ? "The Reservations tab on their page" : "Turned off by the owner"} · ${n.rsvMes} this month${n.rsvPend ? ` · ${n.rsvPend} awaiting reply` : ""}`)]];
+      ["rsv", E2("Reservaciones", "Reservations"), n.plan !== "pro" ? E2("Es de Pro: este negocio no la ofrece", "Pro only: this business doesn’t offer it") : E2(`${n.rsvOn ? "La pestaña Reservaciones de su página" : "Apagada por el dueño"} · ${n.rsvMes} este mes${n.rsvPend ? ` · ${n.rsvPend} esperan respuesta` : ""}${n.filaOn ? ` · Fila de hoy: ${n.filaViva} ahora, ${n.filaHoy} en el día (${n.filaSent} con mesa, ${n.filaSal} se fueron)` : ""}`, `${n.rsvOn ? "The Reservations tab on their page" : "Turned off by the owner"} · ${n.rsvMes} this month${n.rsvPend ? ` · ${n.rsvPend} awaiting reply` : ""}${n.filaOn ? ` · Today’s list: ${n.filaViva} now, ${n.filaHoy} today (${n.filaSent} seated, ${n.filaSal} left)` : ""}`)]];
     const PL = [E2("Platos que no corresponden a su categoría", "Dishes that don’t fit their category"), E2("Precios o fotos engañosos", "Misleading prices or photos"), E2("Lo pidió el dueño", "The owner asked for it"), E2("Reportes de clientes", "Customer reports")];
     const ocultos = n.menu.filter((i) => i.hidden).length;
     cuerpo = (
@@ -282,7 +305,7 @@ export function N360({ puestos = null, auto = null, n, tab, din, oper, operK = "
         <A.AdminList label={E2("MÓDULOS", "MODULES")} rows={MOD.map(([k, t, sub]) => { const off = n.modsOff[k] as { reason?: string } | undefined; return {
           icon: k === "menu" ? "restaurant" : k === "rsv" ? "calendar" : k === "delivery" ? "truck" : "bag", title: t, sub: off ? E2(`Pausado por To’Latino: ${off.reason ?? ""}`, `Paused by To’Latino: ${off.reason ?? ""}`) : sub, tag: off ? E2("PAUSADO", "PAUSED") : E2("ACTIVO", "ACTIVE"), tone: off ? "danger" : "signal",
           actions: P.retirar ? [off ? { label: E2("Reanudar", "Resume"), variant: "secondary", onClick: () => setConf({ titulo: E2(`¿Por qué se reanuda ${t}?`, `Why is ${t} resuming?`), nota: "interna", hacer: (m) => moduloPausar(n.id, k, false, m) }) }
-            : { label: E2("Pausar", "Pause"), variant: "danger", onClick: () => setConf({ titulo: E2(`Pausar ${t}`, `Pause ${t}`), sub: k === "menu" ? E2("La pestaña Menú deja de salir en su página. El dueño ve el motivo en su panel.", "The Menu tab stops showing on their page. The owner sees the reason in their dashboard.") : k === "delivery" ? E2("Su página solo ofrece recoger; los pedidos en curso siguen. El dueño ve el motivo en su panel.", "Their page offers pickup only; orders in progress continue. The owner sees the reason in their dashboard.") : k === "rsv" ? E2("La pestaña Reservaciones deja de salir en su página; las reservaciones hechas siguen. El dueño ve el motivo en su panel.", "The Reservations tab stops showing on their page; existing reservations continue. The owner sees the reason in their dashboard.") : E2("Su menú se ve, pero no se puede pedir. El dueño ve el motivo en su panel.", "Their menu shows, but no one can order. The owner sees the reason in their dashboard."), peligro: true, plantillas: PL, nota: "persona", hacer: (m) => moduloPausar(n.id, k, true, m) }) }] : undefined }; })} />
+            : { label: E2("Pausar", "Pause"), variant: "danger", onClick: () => setConf({ titulo: E2(`Pausar ${t}`, `Pause ${t}`), sub: k === "menu" ? E2("La pestaña Menú deja de salir en su página. El dueño ve el motivo en su panel.", "The Menu tab stops showing on their page. The owner sees the reason in their dashboard.") : k === "delivery" ? E2("Su página solo ofrece recoger; los pedidos en curso siguen. El dueño ve el motivo en su panel.", "Their page offers pickup only; orders in progress continue. The owner sees the reason in their dashboard.") : k === "rsv" ? E2("La pestaña Reservaciones y la fila de hoy dejan de salir en su página; las reservaciones hechas y los que ya están en la fila siguen. El dueño ve el motivo en su panel.", "The Reservations tab and today’s list stop showing on their page; existing reservations and people already on the list continue. The owner sees the reason in their dashboard.") : E2("Su menú se ve, pero no se puede pedir. El dueño ve el motivo en su panel.", "Their menu shows, but no one can order. The owner sees the reason in their dashboard."), peligro: true, plantillas: PL, nota: "persona", hacer: (m) => moduloPausar(n.id, k, true, m) }) }] : undefined }; })} />
         {n.menu.length ? <A.AdminList label={E2(`MENÚ · ${n.menu.length} PLATOS${ocultos ? ` · ${ocultos} OCULTOS` : ""}`, `MENU · ${n.menu.length} DISHES${ocultos ? ` · ${ocultos} HIDDEN` : ""}`)} rows={n.menu.map((i) => ({
           icon: "restaurant", title: i.name, sub: `${i.sec ?? E2("Sin categoría", "No category")} · $${(i.cents / 100).toFixed(2)}${i.hidden ? E2(` · Oculto: ${i.reason ?? ""}`, ` · Hidden: ${i.reason ?? ""}`) : ""}`, tag: i.hidden ? E2("OCULTO", "HIDDEN") : undefined, tone: "danger",
           actions: P.retirar ? [i.hidden ? { label: E2("Volver a mostrar", "Show again"), variant: "secondary", onClick: () => setConf({ titulo: E2(`¿Por qué vuelve «${i.name}»?`, `Why is “${i.name}” coming back?`), nota: "interna", hacer: (m) => platoOcultar(n.id, i.id, false, m) }) }
@@ -400,6 +423,7 @@ export function N360({ puestos = null, auto = null, n, tab, din, oper, operK = "
               E2(`cancelar gratis hasta ${t.cxh} h antes`, `free cancellation up to ${t.cxh} h before`), E2(`${t.tol} min de tolerancia`, `${t.tol} min grace`)].join(" · ") },
             ...(silla ? n.equipo.filter((m) => m.status === "active").map((m) => ({ icon: "scissors", title: `${m.seat != null ? E2(`Silla ${m.seat} · `, `Chair ${m.seat} · `) : ""}${m.name}`,
               sub: [m.cauto ? E2("confirma al instante", "instant approval") : E2("confirma a mano", "approves by hand"), dep(m.cdep ?? t.dep)].join(" · ") })) : [])]} />; })() : null}
+        {traspasos.length ? <A.AdminList label={E2(`TRASPASOS · ${traspasos.length}`, `HANDOVERS · ${traspasos.length}`)} rows={traspasos.map((t) => filaTraspaso(t, E2, en))} /> : null}
         {/* 9n · Staff: la pausa del módulo (la misma que el Catálogo pone por ciudad). Pausado, su página no presenta al equipo; reservar sigue igual. */}
         <A.AdminList label={E2("MÓDULO", "MODULE")} rows={[(() => { const off = n.modsOff.staff as { reason?: string } | undefined; return {
           icon: "users", title: "Staff", sub: off ? E2(`Pausado por To’Latino: ${off.reason ?? ""}`, `Paused by To’Latino: ${off.reason ?? ""}`) : E2("La pestaña y el riel del equipo en su página (reservar con quién sigue igual)", "The team tab and rail on their page (choosing who to book with stays the same)"), tag: off ? E2("PAUSADO", "PAUSED") : E2("ACTIVO", "ACTIVE"), tone: off ? "danger" : "signal",
@@ -433,6 +457,23 @@ export function N360({ puestos = null, auto = null, n, tab, din, oper, operK = "
           ],
         }))} />
         {!n.resenas.length ? <A.AdminNote tone="info" icon="star">{E2("Sin reseñas.", "No reviews.")}</A.AdminNote> : null}
+        {/* Seguridad · S-47 · El video de presentación: verlo, ocultarlo con motivo y restaurarlo (el oculto se ve solo desde aquí). */}
+        {verVid ? (
+          <div data-video-360 style={{ position: "relative", height: 300, borderRadius: 18, overflow: "hidden", background: "var(--tl-ink)" }}>
+            <video src={`/api/medios/video/${verVid}/mp4`} poster={`/api/medios/video/${verVid}/jpg`} controls playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
+          </div>) : null}
+        {n.videos.length ? <A.AdminList label={E2(`VIDEO DE PRESENTACIÓN · ${n.videos.length}`, `INTRO VIDEO · ${n.videos.length}`)} rows={n.videos.map((v) => ({
+          icon: "image", title: `${v.dia} · ${Math.round(v.segundos)} s`,
+          sub: v.status === "oculto" ? E2(`Oculto: ${v.motivo ?? ""}`, `Hidden: ${v.motivo ?? ""}`) : v.status === "aprobado" ? (v.se ? (v.puesto ? E2("Sale en su tarjeta y en su página.", "Shows on their card and page.") : E2("Aprobado: sale en su página en cuanto esté listo.", "Approved: it shows on their page as soon as it is ready.")) : E2("Aprobado, pero no sale: el negocio no está activo o no es Pro.", "Approved, but not showing: the business is not active or not Pro."))
+            : v.status === "revision" ? E2("En revisión en Colas › Medios.", "In review in Queues › Media.") : v.status === "rechazado" ? E2(`No aprobado: ${v.motivo ?? ""}`, `Not approved: ${v.motivo ?? ""}`) : v.status === "reemplazado" ? E2("Lo reemplazó otro video.", "Replaced by another video.") : E2("Lo quitó el dueño.", "Removed by the owner."),
+          tag: v.status === "oculto" ? E2("OCULTO", "HIDDEN") : v.status === "aprobado" ? (v.se && v.puesto ? E2("EN SU PÁGINA", "ON THEIR PAGE") : E2("APROBADO", "APPROVED")) : v.status === "revision" ? E2("EN REVISIÓN", "IN REVIEW") : undefined, tone: v.status === "oculto" ? "danger" : v.status === "aprobado" ? "signal" : "neutral",
+          actions: ["aprobado", "oculto", "revision"].includes(v.status) ? [
+            { label: verVid === v.id ? E2("Cerrar el video", "Close the video") : E2("Ver el video", "Watch the video"), variant: "secondary", onClick: () => setVerVid(verVid === v.id ? null : v.id) },
+            ...(P.retirar && v.status === "aprobado" ? [{ label: E2("Ocultar el video", "Hide the video"), variant: "danger", onClick: () => setConf({ titulo: E2("¿Por qué se oculta el video?", "Why is the video being hidden?"), sub: E2("Sale de su tarjeta y de su página. El dueño ve el motivo en su panel.", "It leaves their card and page. The owner sees the reason in their dashboard."), peligro: true, plantillas: MOTIVOS_VIDEO.map((x) => E2(x.es, x.en)), nota: "persona", hacer: (m) => videoOcultar(n.id, v.id, true, m) }) }] : []),
+            ...(P.retirar && v.status === "oculto" && !v.otro ? [{ label: E2("Restaurar el video", "Restore the video"), variant: "secondary", onClick: () => setConf({ titulo: E2("¿Por qué vuelve el video?", "Why is the video coming back?"), plantillas: [E2("No rompe las reglas del barrio", "It doesn’t break the neighborhood rules"), E2("El reporte no trae evidencia", "The report has no evidence")], nota: "interna", hacer: (m) => videoOcultar(n.id, v.id, false, m) }) }] : []),
+            ...(P.retirar ? [{ label: E2("Retener por protección de menores", "Hold for child protection"), variant: "danger", onClick: () => setConf(retenerVideoConf((m) => conRedAdm(() => videoRetener(n.id, v.id, m), E2("", "x") === "x"), E2)) }] : []),
+          ] : P.retirar ? [{ label: E2("Retener por protección de menores", "Hold for child protection"), variant: "danger", onClick: () => setConf(retenerVideoConf((m) => conRedAdm(() => videoRetener(n.id, v.id, m), E2("", "x") === "x"), E2)) }] : undefined,
+        }))} /> : <A.AdminNote tone="info" icon="image">{E2("Sin video de presentación.", "No intro video.")}</A.AdminNote>}
         <A.AdminList label={E2(`NOVEDADES · ${n.novedades.length}`, `UPDATES · ${n.novedades.length}`)} rows={n.novedades.map((p) => ({
           icon: "news", title: p.title, sub: `${p.body ? `${p.body.slice(0, 90)} · ` : ""}${p.kind.toUpperCase()} · +${p.up} −${p.dn} · ${E2(`hace ${p.h < 24 ? `${Math.max(0, p.h)} h` : `${Math.floor(p.h / 24)} d`}`, `${p.h < 24 ? `${Math.max(0, p.h)} h` : `${Math.floor(p.h / 24)} d`} ago`)}${p.st === "adm" && p.hidden_reason ? E2(` · Oculta: ${p.hidden_reason}`, ` · Hidden: ${p.hidden_reason}`) : ""}`,
           tag: p.st === "adm" ? E2("OCULTA", "HIDDEN") : p.st === "quitada" ? E2("QUITADA POR EL DUEÑO", "REMOVED BY THE OWNER") : p.st === "detenida" ? E2("DETENIDA POR EL DUEÑO", "STOPPED BY THE OWNER") : p.st === "programada" ? E2("PROGRAMADA", "SCHEDULED") : p.st === "terminada" ? E2("TERMINADA", "ENDED") : undefined, tone: p.st === "adm" ? "danger" : "neutral",

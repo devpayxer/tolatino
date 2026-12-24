@@ -6,6 +6,7 @@
    deseada, si enciende y si rueda; la lista es de transportistas que cubren el origen, con las millas desde él; la dirección no va en la nota.
    Con «flota» (30): como YourMechanic Fleet y Fleetio, cuántos vehículos, de qué tipos y cada cuánto; la lista es de quien atiende TODOS los tipos. */
 import { conRed, esFallo } from "@/lib/con-red";
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
@@ -13,7 +14,7 @@ import type { OficiosPublico } from "@/lib/oficios-publico";
 import type { AskServicio } from "@/lib/catalogo-sub";
 import type { CandPq } from "@/lib/solicitudes";
 import { horasTxt } from "@/lib/plazo-txt";
-import { subirFoto } from "@/lib/subir-foto";
+import { fotoDe, subirFoto } from "@/lib/subir-foto";
 import { HojaVehiculo, PreguntasServicio, SZ, compatVeh, useOficio, vehMeta, vehName } from "../Oficios";
 import { negociosFlota, negociosPorTamano, pedirFlota, pedirPresupuestos, pedirTraslado, transportistasPara } from "./acciones";
 import { LugarCarro, claveLugar, type ZonaLugar } from "../../../../_dir/LugarCarro";
@@ -23,6 +24,7 @@ import { FLOTA_CADA, FLOTA_CADA_ETIQ, FLOTA_N, FLOTA_TIPOS, FLOTA_TIPO_ETIQ, TR_
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
+import { leerEntero, numeroDe, tecleo } from "@/lib/dinero-comun";
 
 type N = "Icon" | "Button" | "Chip";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -46,7 +48,7 @@ export function PresupuestosAuto({ op, svcId, cands: cands0, es, yo, plazoH, max
   const [sel, setSel] = useState<string[]>(cands0.filter((c) => c.id === op.negocio.id && c.ok).map((c) => c.id));
   // Sin vehículo guardado: al elegir el tamaño, la lista se vuelve a pedir con él y sale de la selección quien no lo atiende.
   // La lista se vuelve a pedir al cambiar el origen (traslado) o los tipos (flota); la última respuesta manda y sale de la selección quien ya no sirve.
-  const seqL = useRef(0), kOrigen = claveLugar(origen), kTipos = fTipos.join(","), nFlota = Number(fN);
+  const seqL = useRef(0), kOrigen = claveLugar(origen), kTipos = fTipos.join(","), nFlota = numeroDe(fN, (t) => leerEntero(t, { max: 999 }), 0) || 0;
   useEffect(() => {
     if (!tr && !fl) return;
     const vacio = tr ? !origen : !fTipos.length;
@@ -75,7 +77,7 @@ export function PresupuestosAuto({ op, svcId, cands: cands0, es, yo, plazoH, max
   const subir = async (file: File | undefined) => {
     if (!file || fotos.length >= 6) return;
     if (!yo) return entrar();
-    setSubiendo(true); const r = await subirFoto(file, "privado"); setSubiendo(false);
+    setSubiendo(true); const r = await subirFoto(fotoDe("request", file), "privado"); setSubiendo(false);
     if (r.ok && r.id && r.url) setFotos((L) => [...L, { id: r.id!, url: r.url! }]); else setError(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
   };
   const enviar = async () => {
@@ -139,7 +141,7 @@ export function PresupuestosAuto({ op, svcId, cands: cands0, es, yo, plazoH, max
       {fl && <div className={`flex flex-col gap-4 p-4 ${caja}`}>
         <div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("Tu flota", "Your fleet")}</div>
         <label className="block"><span className={K}>{E2("CUÁNTOS VEHÍCULOS · 1 A 200", "HOW MANY VEHICLES · 1 TO 200")}</span>
-          <input inputMode="numeric" aria-label={E2("Cuántos vehículos", "How many vehicles")} value={fN} onChange={(e) => setFN(e.target.value.replace(/\D/g, "").slice(0, 3))} placeholder="12"
+          <input inputMode="numeric" aria-label={E2("Cuántos vehículos", "How many vehicles")} value={fN} onChange={(e) => setFN(tecleo(e.target.value).slice(0, 6))} placeholder="12"
             className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] bg-white px-3.5 font-mono text-[13.5px] font-bold outline-none" /></label>
         <div role="group" aria-label={E2("Tipos de vehículo", "Vehicle types")}><div className={K}>{E2("TIPOS", "TYPES")}</div>
           <div className="mt-2 flex flex-wrap gap-2">{FLOTA_TIPOS.map((t) => <Chip key={t} variant={fTipos.includes(t) ? "selected" : "filter"} onClick={() => setFTipos((L) => (L.includes(t) ? L.filter((x) => x !== t) : [...L, t]))}>{nm(FLOTA_TIPO_ETIQ[t])}</Chip>)}</div></div>
@@ -190,7 +192,7 @@ export function PresupuestosAuto({ op, svcId, cands: cands0, es, yo, plazoH, max
         <div className="mt-3 flex flex-col gap-2.5">{como.map((t, i) => <div key={i} className="flex items-start gap-2.5"><span className="grid h-[22px] w-[22px] flex-none place-items-center rounded-full bg-ink font-mono text-[10px] font-bold text-white">{i + 1}</span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{t}</span></div>)}</div>
         <div className="mt-3 text-pretty text-[11.5px] font-semibold leading-[1.5] text-ink/60">{fl ? E2("Son precios para comparar; el precio final de la flota se confirma por escrito antes de empezar. Nada se hace ni se cobra sin tu OK.", "These are prices to compare; the final fleet price is confirmed in writing before starting. Nothing is done or charged without your OK.") : E2("Son precios para comparar; el estimado final sale al ver el vehículo. Nada se hace ni se cobra sin tu OK.", "These are prices to compare; the final estimate comes once they see the vehicle. Nothing is done or charged without your OK.")}</div>
       </div>
-      {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+      {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
     </div>
   );
   const barra = (

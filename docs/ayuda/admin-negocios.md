@@ -1,7 +1,7 @@
 # Super Admin: Negocios y Colas · Super Admin: Businesses and Queues
 
 _Pantallas: ADM-COLAS (`/admin/colas`) y ADM-NEG (`/admin/negocios`, `/admin/negocios/{id}`), teléfono y escritorio. Para el equipo de To'Latino (y El
-Compa como copiloto del equipo). Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
+Compa como copiloto del equipo). Versión: 24 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 - **Colas:** todo lo que espera la decisión de una persona del equipo, la más vieja contra su plazo primero:
@@ -42,6 +42,7 @@ Compa como copiloto del equipo). Versión: 30 nov 2026. Audiencia: equipo. Tema:
 | Mantener / Ocultar / Ocultar y sancionar (advertencia, silencio 7 días, bloquear publicación 30 días, suspender 14 días) | Reportes de contenido (reseñas, 24 h) | colas · aprobar | Mantener: la reseña se queda; si el negocio pidió revisarla, el cliente ve «Revisada». Ocultar: sale de la página y de las ★; el autor ve OCULTA y el motivo en «Tu reseña» |
 | Ocultar / Restaurar una reseña | 360 › Contenido | neg · retirar | Igual que Ocultar en Reportes de contenido; Restaurar la devuelve a la página y a las ★ |
 | Ocultar / Mostrar una novedad · Pausar / Reanudar Novedades | 360 › Contenido | neg · retirar | La novedad sale de su página; panel: «OCULTA POR TO’LATINO» con el motivo. En pausa: sin pestaña y sin precios de oferta; el dueño ve el motivo |
+| Ver / Ocultar / Restaurar el video de presentación | 360 › Contenido | ver: neg · ver; lo demás: neg · retirar | **Ver el video** lo abre ahí mismo, también en revisión u oculto (queda en la auditoría). **Ocultar** pide motivo: sale de su tarjeta, de su página y su enlace deja de abrir; el dueño ve el motivo en su panel y en un aviso, y puede subir otro. **Restaurar** lo devuelve (si el negocio está activo y es Pro) y le avisa; si ya hay otro aprobado, primero se oculta ese. Nadie decide sobre su propio video ni el de su negocio |
 | Ocultar / Mostrar una vacante · Pausar / Reanudar Jobs | 360 › Contenido | neg · retirar | La vacante sale de su página y nadie nuevo aplica (las solicitudes se quedan; por seguridad, las abiertas se cierran, cada persona recibe su aviso y el negocio deja de ver sus datos); panel: «OCULTA POR TO’LATINO» con el motivo. En pausa: sin pestaña Jobs; el dueño ve el motivo |
 
 **Al ocultar** un negocio, un artículo (plato, producto, servicio, propiedad o carro), a alguien del equipo, una vacante o un evento se elige además por qué: **Seguridad o
@@ -95,7 +96,8 @@ modelos. Una foto oculta o rechazada nunca vuelve a verse por otra de sus copias
 público y cada vez que se abre queda en la auditoría. Más en `recuperar-negocio.md` y `licencia.md`.
 
 ### Lo que vende · Reservaciones
-En el 360° › **Lo que vende** de un restaurante sale **Reservaciones** con cuántas van este mes y cuántas esperan respuesta.
+En el 360° › **Lo que vende** de un restaurante sale **Reservaciones** con cuántas van este mes y cuántas esperan respuesta. Si tiene
+la **fila de hoy** encendida, también cuántos grupos hay ahora y cuántos se anotaron en el día (nunca quiénes). **Pausar** Reservaciones pausa las dos.
 **Pausar** (con motivo, permiso de retirar) quita la pestaña de su página; las reservaciones hechas siguen y el dueño ve el
 motivo en su panel. **Reanudar** la devuelve. Los pedidos del mes ya no cuentan las reservaciones.
 
@@ -124,7 +126,7 @@ Arriba de Negocios hay tres vistas: **Lista**, **Posibles duplicados** y **Recla
   - **Fusionar**: eliges cuál queda. Entra a Colas › Cambios sensibles y lo aplica **otra persona** del equipo. Al aplicarlo, las reseñas, los seguidores y los guardados del otro pasan al que queda; el otro sale de todo y **su página lleva al que queda**. Sus pedidos y cobros se quedan con él (su liquidación es de su cuenta de cobro).
   - **No es duplicado**: con motivo; el par ya no vuelve a «por revisar» (no se puede cambiar después).
 - **Reclamos**: los reclamos por decidir (abren su caso en Colas) y la lista **Sin reclamar** (negocios activos sin dueño) con **Invitar a reclamar** (un SMS al teléfono de su página, una vez cada 30 días; después dice «invitación enviada»).
-- En el 360° (Resumen): **Cambiar categoría** (eliges la nueva) y **Transferir dueño** (el teléfono de una cuenta de To’Latino activa y verificada). Los dos entran a Cambios sensibles y el 360° dice que esperan. En Confianza salen los posibles duplicados de ese negocio con las mismas acciones.
+- En el 360° (Resumen): **Cambiar categoría** (eliges la nueva) y **Transferir dueño** (el teléfono de una cuenta de To’Latino activa y verificada; si el negocio ya cobra por la app, por ahora no se puede). Los dos entran a Cambios sensibles y el 360° dice que esperan. En Confianza salen los posibles duplicados de ese negocio con las mismas acciones.
 
 | Caso | Qué pasa |
 |---|---|
@@ -165,6 +167,11 @@ cuenta por Soporte sin pedirle capturas.
   Super Admin. Nombres y teléfonos de clientes salen como en Transacciones.
 - **Auditoría:** cada sección que abres queda en la auditoría con la sección y la hora (la misma sección, una vez cada 10 minutos), y el historial del
   360° dice «abrió en solo lectura el panel de…».
+
+## Dónde cocina (negocios de Comida)
+En el **Negocio 360°**, **Dónde cocina** dice «En su casa» o «En un local». En su casa: se le pide el permiso de comida casera para todo lo que vende
+y su dirección no se ve en su página. **Corregir** lo cambia, con motivo, y queda en la auditoría. Compruébalo antes: al pasarlo a «En un local» su
+dirección se hace pública. El negocio no puede pasarse de casa a local por su cuenta: lo pide a Soporte. Nadie lo cambia en su propio negocio.
 
 ## Operación (360°)
 La pestaña **Operación** del Negocio 360° dice cómo trabaja el negocio con lo que le piden: en 90 días, cuántas operaciones tuvo, cuánto
@@ -231,6 +238,11 @@ Si un cliente cancela un plan del hogar y su visita pagada ya pasó sin que nadi
 A los 90 días de pedido el borrado (se cambia en Configuración › Retención, de 30 a 180) los datos salen aunque quede algo sin terminar, y los Admins reciben
 «Cuenta borrada con algo en curso» con cuántas operaciones quedaban.
 
+## El video de presentación
+Un video es público solo mientras se ve en la página del negocio. Los motivos «desnudez», «violencia» y «contenido que no se permite» le llegan al dueño como «no cumple las
+reglas de To'Latino»; el motivo exacto queda para el equipo. En Sistema › Salud, «Videos» dice cuántos archivos no tienen explicación (nunca se borran solos) y cuántos esperan salir o
+ponerse (se reintentan solos). ¿Lo aprobé y todavía no sale? Puede tardar un minuto; mientras, sigue lo que había.
+
 ## English
 
 ### What it does
@@ -271,6 +283,7 @@ A los 90 días de pedido el borrado (se cambia en Configuración › Retención,
 | Keep / Hide / Hide and sanction (warning, 7-day mute, 30-day posting block, 14-day suspension) | Content reports (reviews, 24 h) | queues · approve | Keep: the review stays; if the business asked for a review of it, the customer sees «Reviewed». Hide: it leaves the page and the ★; the author sees HIDDEN and the reason in «Your review» |
 | Hide / Restore a review | 360 › Content | biz · remove | Same as Hide in Content reports; Restore puts it back on the page and in the ★ |
 | Hide / Show an update · Pause / Resume Updates | 360 › Content | biz · remove | The update leaves its page; dashboard: «HIDDEN BY TO’LATINO» with the reason. When paused: no tab and no deal prices; the owner sees the reason |
+| Watch / Hide / Restore the intro video | 360 › Content | watch: biz · view; the rest: biz · remove | **Watch the video** opens it right there, also in review or hidden (it goes to the audit log). **Hide** asks for a reason: it leaves their card, their page, and its link stops opening; the owner sees the reason in their dashboard and in a notice, and can upload another one. **Restore** brings it back (if the business is active and Pro) and tells them; if another one is already approved, hide that one first. Nobody decides on their own video or on their own business’s |
 | Hide / Show an opening · Pause / Resume Jobs | 360 › Content | biz · remove | The opening leaves its page and no new person applies (applications stay; if it is for safety, open ones are closed, each person is notified and the business no longer sees their details); dashboard: «HIDDEN BY TO’LATINO» with the reason. When paused: no Jobs tab; the owner sees the reason |
 
 **When you hide** a business, an item (dish, product, service, property or car), someone on its team, a job or an event, you also pick why: **Safety or possible scam** or
@@ -324,7 +337,8 @@ operation (orders, bookings, reservations…) can go out by SMS if they have the
 opened it goes to the audit log. More in `recuperar-negocio.md` and `licencia.md`.
 
 #### What it sells · Reservations
-In the 360° › **What it sells** of a restaurant, **Reservations** shows how many there are this month and how many are waiting for a reply.
+In the 360° › **What it sells** of a restaurant, **Reservations** shows how many there are this month and how many are waiting for a reply. If it
+has **today's list** on, it also shows how many groups are on it now and how many joined today (never who). **Pausing** Reservations pauses both.
 **Pause** (with a reason, remove permission) takes the tab off its page; reservations already made continue and the owner sees the reason in
 their dashboard. **Resume** brings it back. The month's orders no longer count reservations.
 
@@ -396,6 +410,12 @@ what the owner reports through Support without asking for screenshots.
 - **Audit trail:** every section you open is logged with the section and time (the same section, once every 10 minutes), and the 360° history says
   "opened read-only the dashboard of…".
 
+### Where they cook (Food businesses)
+In the **Business 360°**, **Where they cook** says "At home" or "In a commercial space". At home: the homemade food permit is required for
+everything it sells and its address is not shown on its page. **Correct** changes it, with a reason, and it is recorded in the audit log. Check it
+first: switching to "In a commercial space" makes the address public. The business cannot switch from home to commercial on its own: it asks Support.
+Nobody changes it on their own business.
+
 ### Operations (360°)
 The **Operations** tab of the Business 360° shows how the business handles what people ask for: in 90 days, how many operations it had, how much
 of what is requested it accepts, in how many minutes it replies (average) and how many were cancelled or did not happen; in 30 days, its views,
@@ -461,3 +481,8 @@ If a customer cancels a home plan and its paid visit already passed with nobody 
 #### Deleted account with something in progress
 90 days after the deletion request (editable in Settings › Retention, 30 to 180) the data goes even if something is unfinished, and the Admins get "Deleted
 account with something in progress" with how many operations were left.
+
+### The intro video
+A video is public only while it shows on the business page. In Business 360° › Content you can **Watch**, **Hide** (with a reason the owner sees) and **Restore** it; if another
+one is already approved, hide that one first. The reasons «nudity», «violence» and «content that isn't allowed» reach the owner as «breaks To'Latino's rules»; the exact reason stays with
+the team. In System › Health, «Videos» shows how many files have no explanation (never deleted on their own) and how many are waiting (retried on their own).

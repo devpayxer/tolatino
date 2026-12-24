@@ -1,5 +1,6 @@
 "use server";
 import { hoyEn } from "@/lib/fecha-local";
+import { ponerCierreDeHoy } from "@/lib/cerrar-hoy";
 import { claveAmenidad } from "@/lib/amenidades";
 import { nivelValido } from "@/lib/precio-nivel";
 import { quienValido } from "@/lib/quien-belleza";
@@ -12,12 +13,14 @@ import { fechaIso } from "@/lib/admin-alcohol-comun";
 import { db, tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { aBase, diaValido, type DiaPanel } from "@/lib/panel-reglas";
+import { type CambioPrecio } from "@/lib/dinero-comun";
 
 /* Lo que el dueño cambia desde el panel (Tu página · Hoy · Fotos · Horario · Quiénes somos). Cada acción: mismo
    sitio, miembro activo con acceso a esa parte (decide el servidor), datos revisados, y una línea en la auditoría
    (solo inserción). La pantalla solo muestra. */
 type Bi = { es: string; en: string };
-export type Res = { ok: true } | { ok: false; mensaje: Bi };
+/* confirma: un precio ya guardado cambia diez veces o más; la pantalla enseña el antes y el después, y se guarda solo con esa misma lista (lib/dinero-comun pideConfirmar). */
+export type Res = { ok: true; aviso?: Bi } | { ok: false; mensaje: Bi; confirma?: CambioPrecio[] }; // aviso: se guardó, y esto es lo que hay que decir en vez de «ya se ve» (1146)
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -41,9 +44,7 @@ export async function cerrarPorHoy(id: string, cerrar: boolean): Promise<Res> {
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
   await tx(async (c) => {
-    await c.query(
-      `update businesses b set closed_on = case when $2 then (now() at time zone c.timezone)::date else null end, updated_at = now()
-         from cities c where c.id = b.city_id and b.id = $1`, [a.negocio.id, !!cerrar]);
+    await ponerCierreDeHoy(c, a.negocio.id, !!cerrar); // C-4a · con el candado de pedir: ninguno entra a medio cerrar
     await auditar(c, a, cerrar ? "panel.cerrar_hoy" : "panel.abrir_hoy", null, null);
   });
   return { ok: true };
@@ -58,9 +59,10 @@ export async function videoQuitar(id: string): Promise<Res> {
     const L = (await c.query<{ id: string }>(`update business_videos set status = 'quitado', ended_at = now() where business_id = $1 and status in ('aprobado', 'revision') returning id::text`, [a.negocio.id])).rows;
     for (const v of L) await c.query(`update queue_items set status = 'decided', decision = 'quitado', reason = 'El negocio quitó su video.', decided_at = now() where queue = 'medios' and subject_kind = 'business_video' and subject_id = $1 and status = 'open'`, [v.id]);
     if (L.length) await auditar(c, a, "negocio.video.quitar", { videos: L.length }, null);
-    return L.length;
+    return L.map((x) => x.id);
   });
-  if (!n) return no("No tienes un video puesto.", "You don’t have a video up.");
+  if (!n.length) return no("No tienes un video puesto.", "You don’t have a video up.");
+  await (await import("@/lib/video-archivo")).conciliarYa(...n); // S-47 · sale de su dirección pública
   return { ok: true };
 }
 

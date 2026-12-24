@@ -16,7 +16,7 @@ import { topeFreeDe } from "./pedir";
 import { citasSinTope } from "./plan";
 import { estado } from "./tarjeta";
 import { licenciasPanel, licenciasEquipo } from "./licencias";
-import { videoPanel } from "@/lib/video-negocio";
+import { tieneVideoAprobado, videoPanel } from "@/lib/video-negocio";
 import { SERVICIOS_CONTADOS } from "@/lib/visible-publico";
 
 /* Panel del negocio: quién entra. El servidor decide en cada lectura y cada cambio: la persona tiene que ser miembro
@@ -54,7 +54,7 @@ export async function primeraSeccion(acc: Acceso): Promise<string> {
   const b = (await db().query<{ vende: boolean; evt: boolean; dlv: boolean }>(
     `select b.modules_on && $2::text[] as vende, coalesce(c.allowed_modules ? 'eventos', false) as evt,
             (b.category_id in ('NEG-FOOD', 'NEG-MERC') and 'pedidos' = any(b.modules_on)) as dlv
-       from businesses b left join categories c on c.id = b.category_id where b.id = $1`, [acc.negocio.id, VENDE])).rows[0];
+       from (select z.id, z.category_id, z.modules_on || case when exists (select 1 from reservation_settings q join business_stats_cache st on st.business_id = q.business_id and st.plan = 'pro' where q.business_id = z.id and q.queue_on) then '{rsv}'::text[] else '{}' end as modules_on from businesses z) b /* C-11a: la fila de hoy también se lleva en Hoy */ left join categories c on c.id = b.category_id where b.id = $1`, [acc.negocio.id, VENDE])).rows[0];
   if (puedeParte(p, "ord") && b?.vende) return "/hoy";
   if (puedeParte(p, "msg")) return "/mensajes";
   if (puedeParte(p, "cat")) return "/vendes";
@@ -159,7 +159,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
   const nada = Promise.resolve({ rows: [] as never[] });
   // Qué frena a El Compa en sus Mensajes (solo se pregunta; si falla, el panel no lo ofrece).
   const caso = import("./compa/respuesta-auto").then((m) => m.casoDelNegocio(id)).catch(() => "reservado" as const);
-  const [fotos, horas, miembros, cifras, faqs, amen, negocios, lic, licCat, permisos] = await Promise.all([
+  const [fotos, horas, miembros, cifras, faqs, amen, negocios, lic, licCat, permisos, fila] = await Promise.all([
     db().query<{ id: string; url: string }>(`select id, url from media where owner_kind = 'business' and owner_id = $1 and status = 'visible' order by sort, created_at`, [id]),
     db().query<{ weekday: number; open: boolean; ranges: [string, string][] }>(`select weekday, open, ranges from business_hours where business_id = $1 and module = '' order by weekday`, [id]),
     !pag ? nada : db().query<{
@@ -183,6 +183,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     pag ? licenciasPanel(id) : Promise.resolve([]),
     !pag ? nada : db().query<{ key: string; title: Bi }>(`select k.key, k.title from license_kinds k join license_kind_categories kc on kc.kind = k.key where kc.category_id = $1 and not k.alcohol order by k.sort`, [b.cat]),
     pag || cat ? permisosDe(id) : Promise.resolve(SIN_PERMISOS), // CA-7a · los permisos que piden sus servicios y cuáles no salen por eso (lib/permisos-negocio.ts); con «Lo que vendes» solo viajan los que no salen
+    db().query<{ fila: boolean | null }>(`select case when $2::boolean then (select q.queue_on from reservation_settings q where q.business_id = $1) end as fila`, [id, ord]), // C-11a: la fila de hoy se lleva en Hoy
   ]), compaCaso = await caso;
   // CA-7a · «Tus licencias» es de toda categoría que tenga alguna que pedir: las de su catálogo (las de un estado, solo en ese estado), las que piden sus servicios, las de su
   // equipo (Salud y Profesionales) y la de licor (Comida y Mercados: se gestiona en Entrega › Alcohol).
@@ -263,7 +264,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     // 9n-23 · Vista del equipo (solo lectura): el aviso arriba, «Guardar» apagado y la dirección leída aquí (la pantalla de Dirección y mapa la pide
     // con una acción que exige ser miembro del negocio).
     soloVer: !!acc.soloVer, dirEquipo: acc.soloVer ? await (await import("./direccion-negocio")).direccionNegocio(id) : null,
-    trial: pag && tr && tr.on ? tr : null, trialUsed: b.sub_used, onb, sells, mods: b.mods, evtAplica: b.evt_aplica, compaCaso,   // Seguridad · S-36 · El Compa no contesta sus Mensajes: el panel no lo ofrece
+    trial: pag && tr && tr.on ? tr : null, trialUsed: b.sub_used, onb, sells: sells || (pro && !!fila.rows[0]?.fila), mods: b.mods, evtAplica: b.evt_aplica, compaCaso,   // Seguridad · S-36 · El Compa no contesta sus Mensajes: el panel no lo ofrece
     // IV (POR-7) · Si puede cobrar algo en la app, qué cobra, si su cuenta ya cobra y si quien mira maneja Cobros. De aquí salen la pestaña «Cobros con tarjeta»,
     // «Lo que falta» de Hoy y «esperando tu cuenta de cobro» donde se pone un depósito. Solo un sí o no: ni la cuenta ni el banco viajan.
     cobro: await cobroDelPanel(id, b.cat, b.mods, pro, pay && !acc.soloVer),
@@ -278,7 +279,9 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     kpis: { views7: k.v7, contacts7: k.c7, viewsToday: k.vhoy, viewsTrial: k.vprueba, contactsTrial: k.cprueba },
     fuerza: f, duerme: pag || pay ? seDuerme({ galeria: fotos.rows.length, equipo: nEquipo, items, itemsW, itemsFree: lim.free_items, fotosFree: lim.free_fotos }, es) : "",
     itemsFree: lim.free_items, fotosFree: lim.free_fotos,
-    video: pag ? await videoPanel(b.id) : { aprobado: null, revision: null, rechazado: null }, // C-001 · Video de presentación (Pro)
+    video: pag ? await videoPanel(b.id) : { aprobado: null, revision: null, rechazado: null, oculto: null }, // C-001 · Video de presentación (Pro)
+    // S-47 · ¿Tiene un video aprobado? Tu plan lo dice antes de pasar a Free.
+    videoAprobado: pag || pay ? await tieneVideoAprobado(b.id) : false,
     fotos: fotos.rows, horas: dias, about: pag ? b.about : null, amen: pag ? b.amen : [],
     // C-018 · Nivel de precio (lo elige el negocio; la sugerencia sale de su menú o servicios) y el año en que abrió («10 años o más» en su categoría).
     precio: pag ? b.precio : null, precioSug: pag ? sugerirPrecio(b.precio_prom, moduloPrecio(b.cat)) : null, fundado: pag ? b.fundado : null,

@@ -7,7 +7,7 @@ import { readdirSync } from "node:fs";
 export const NOMBRE = "ningunaSalidaSoloAvisa";
 const L = "apps/web/lib/", P = `${L}encendido-pendiente.ts`, D = `${L}devolucion-sola.ts`, F = `${L}citas-flujo.ts`, A = "apps/web/app/admin/acciones-catalogo.ts";
 // Cuántas quedaban el 24 dic. Bajar: aquí y en la lista. Subir: no.
-const TOPE = { pedidos: 3, mercado: 7, apartados: 6, layaway: 1, encargos: 1, "encargo-no-entregado": 1, "noche-reservas": 4, "fiestas-reservas": 5, inscripciones: 3, viajes: 3, "citas-salidas": 1 };
+const TOPE = { mercado: 7, apartados: 6, layaway: 1, encargos: 1, "encargo-no-entregado": 1, "noche-reservas": 4, "fiestas-reservas": 5, inscripciones: 3, viajes: 3, "citas-salidas": 1 };
 export function ningunaSalidaSoloAvisa({ falla, sinComent }) {
   const mal = (f, m) => falla(NOMBRE, f, 0, m), pide = (f, t, x, m) => { if (!t.includes(x)) mal(f, m); };
   const lista = new Map([...sinComent(P).matchAll(/\{ archivo: "([\w-]+)", dueno: "[^"]+", categorias: \[("NEG-[A-Z]+"(?:, "NEG-[A-Z]+")*)\], salidas: (\d+) \}/g)].map((m) => [m[1], Number(m[3])]));
@@ -28,6 +28,11 @@ export function ningunaSalidaSoloAvisa({ falla, sinComent }) {
     if (x < 0 || fin < 0 || fin - x > 700 || !f.slice(x, fin).includes('${SE_DEBE_SQL("$4")}')) mal(F, `${m} no escribe su deuda en la misma sentencia`);
   }
   for (const [ancla, m] of [['status = $2, answered_at = now(), confirmed_at', "el rechazo del negocio"], ["cancel_reason = 'alt_no'", "«no me sirve»"]]) { const x = f.indexOf(ancla), q = f.indexOf("await seDebe(c, {", x), z = f.indexOf("despues = ", x); if (x < 0 || q < 0 || q > z) mal(F, `${m} no escribe su deuda dentro de la transacción`); }
+  // Pedidos de Comida: la que venció, el rechazo del negocio y la que cancela el cliente.
+  const pe = sinComent(`${L}pedidos.ts`), entre = (a, x, b) => { const i = pe.indexOf(a), k = pe.indexOf(x, i), j = pe.indexOf(b, i); return i >= 0 && k > i && j > k; };
+  if (!entre("for (const { id, num, enc, aj } of ids) {", "if (!enc) await seDebe(c, { opId: id", "return ids;")) mal(`${L}pedidos.ts`, "el pedido que venció no escribe su deuda en la misma transacción");
+  if (!entre('if (paso === "rechazar") await devolver(c, o.id);', 'if (paso === "rechazar" && !o.enc) await seDebe(c, { opId: o.id', "return { ok: true, op: o.id, enc: !!o.enc }")) mal(`${L}pedidos.ts`, "el pedido que rechazó el negocio no escribe su deuda en la misma transacción");
+  if (!entre("cancelled_by = 'user', cancel_reason = $2", "await seDebe(c, { opId: o.id", "return { ok: true, op: o.id }")) mal(`${L}pedidos.ts`, "el pedido que canceló el cliente no escribe su deuda en la misma transacción");
   const d = sinComent(D);
   pide(D, d, "idem: `${d.idem}-p${p.id}`", "cada cobro lleva su propia llave");
   pide(D, d, "qAcceso<Pago>({ sistema: \"cobros\" }", "los cobros se leen declarando quién (sin eso salen cero filas y parecería que no se debe nada)");

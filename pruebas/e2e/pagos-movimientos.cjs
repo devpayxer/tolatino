@@ -104,7 +104,7 @@ const PREFIJO = { order: '', market_order: 'M-', hold: 'A-', appointment: 'C-', 
     const filas = async (texto) => (await p.getByRole('link').filter({ hasText: texto }).allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
     const f1 = await filas(MD[0]), f2 = await filas(MD[1]), f3 = await filas(MD[2]);
     ok(f1.length === 1 && f1[0].includes('Cobrado · Mandao') && f1[0].includes('−$20.01'), `cobrado: ${f1}`);
-    ok(f2.length === 1 && f2[0].includes('Retenido · aún no se cobra · Mandao') && f2[0].includes('$20.02'), `retenido: ${f2}`);
+    ok(f2.length === 1 && f2[0].includes('Retenido · aún no se cobra · Mandao') && f2[0].includes('$20.02') && !/[−-]\s*\$20\.02/.test(f2[0]), `retenido: ${f2}`);
     ok(f3.length === 2 && f3.some((t) => t.includes('Devuelto · Mandao') && t.includes('+$20.03')) && f3.some((t) => t.includes('Cobrado · Mandao')), `devuelto (su cobro y su devolución): ${f3}`);
     ok(!(await p.locator('body').innerText()).includes(AJENO), 'el Mandao de otra persona no sale');
     const fp = await filas(num.order);

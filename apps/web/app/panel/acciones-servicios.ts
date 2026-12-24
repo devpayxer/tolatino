@@ -17,22 +17,19 @@ import { tx } from "@/lib/db";
 import { fotosDeCatalogoOk, fotosPorAviso } from "@/lib/fotos-catalogo";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
-import { usd } from "@/lib/dinero-comun";
+import { usd, centavosDe, leerDinero, LIM_NUM, numeroDe, parejas, pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
 import { rubroDe, tienePrecio, type Attrs } from "@/lib/oficios";
 import { puedeGratis } from "@/lib/oficios-texto";
 import { GRATIS_NO_COBRA, gratisCobra, peorCombinacion, sinCobros } from "@/lib/total-servicio";
 import { PLAN_OFRECIDO } from "@/lib/visible-publico";
 import { plazoCitaH } from "@/lib/plazos-cita";
+import { revisarEscritos } from "@/lib/escrito-a-mano";
 
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
 const ID = /^\d{1,18}$/, UUID = /^[0-9a-f-]{36}$/;
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
 const ent = (v: unknown, min: number, max: number, def: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def; };
-
-/* 24 dic · Un precio fuera del tope se rechaza y se dice el tope; antes se guardaba recortado sin decirlo. Lo que no es un número lo resuelve `ent`, como siempre. */
-const fuera = (v: unknown, min: number, max: number) => { const n = Math.round(Number(v) * 100); return v != null && Number.isFinite(n) && (n < min || n > max); };
-const PRECIO_MAX = 1_000_000, OP_MIN = -20_000, OP_MAX = 50_000, RENTA_MAX = 500_000;
 
 async function hacer(id: string, fn: (c: PoolClient, a: Acceso) => Promise<Res | null>): Promise<Res & { id?: string }> {
   if (!(await mismoOrigen())) return SIN_ACCESO;
@@ -61,23 +58,25 @@ export type ServicioIn = {
   /* Belleza · Cómo trabajaba el negocio cuando se abrió el editor: si ya cambió, los precios que trae son de la otra forma y no se guardan. */
   model?: string; opts: { t: string; tEn: string; o: { n: string; nEn: string; p: number; m: number }[] }[];
 };
-export async function servicioGuardar(negocio: string, itemId: string, p: ServicioIn): Promise<Res & { id?: string }> {
-  let nuevoId: string | undefined;
+export async function servicioGuardar(negocio: string, itemId: string, p: ServicioIn, confirmado?: CambioPrecio[] | null): Promise<Res & { id?: string }> {
+  let nuevoId: string | undefined, aviso: { es: string; en: string } | undefined;
   const r = await hacer(negocio, async (c, a) => {
     const name = txt(p?.name, 50), en = txt(p?.en, 50), desc = txt(p?.desc, 120), descEn = txt(p?.descEn, 120), extra = !!p?.extra;
     if (name.length < 2) return no("Escribe el nombre del servicio.", "Type the service name.");
-    if (fuera(p?.price, 0, PRECIO_MAX) || Object.values(p?.hacen ?? {}).some((v) => v !== -1 && fuera(v, 0, PRECIO_MAX))) return no(`El precio va de $0 a ${usd(PRECIO_MAX)}. Corrígelo y guarda otra vez.`, `The price goes from $0 to ${usd(PRECIO_MAX)}. Fix it and save again.`);
-    if ((Array.isArray(p?.opts) ? p.opts : []).some((g) => (Array.isArray(g?.o) ? g.o : []).some((o) => fuera(o?.p, OP_MIN, OP_MAX)))) return no(`Una opción puede bajar el precio hasta ${usd(-OP_MIN)} o subirlo hasta ${usd(OP_MAX)}. Corrígela y guarda otra vez.`, `An option can lower the price by up to ${usd(-OP_MIN)} or raise it by up to ${usd(OP_MAX)}. Fix it and save again.`);
-    const cents = ent(Number(p?.price) * 100, 0, PRECIO_MAX, -1);
     // Doctores y Profesionales: la forma de cobrar decide si el precio puede ser $0 (gratis con tu seguro, consulta gratis…).
     const cat = (await c.query<{ cat: string }>(`select category_id as cat from businesses where id = $1`, [a.negocio.id])).rows[0]?.cat ?? "", rub = extra ? null : rubroSvc(cat);
     // Los servicios de Auto y Hogar tienen su propio motor y sus propias reglas (oficioGuardar): por este camino no se escriben.
     const modelo = cat === "NEG-BELL" ? (await c.query<{ m: string }>(`select svc_model as m from businesses where id = $1 for no key update`, [a.negocio.id])).rows[0]?.m : null;
     if (modelo && p?.model !== undefined && p.model !== modelo) return no("Cambió cómo trabaja tu negocio. Recarga para ver los precios de ahora.", "How your business works changed. Reload to see the current prices.");
     if (rubroDe(cat)) return no("Este servicio se edita en Servicios de tu taller o de tu oficio.", "Edit this service in your shop or trade Services.");
+    // El precio, con el lector de la pantalla: lo mal escrito o de más se dice, nunca se recorta. Sin precio (null) = -1, como siempre.
+    const lp = p?.price == null ? null : leerDinero(p.price, rub === "fe" ? LIM_NUM.servicioFe : LIM_NUM.servicio);
+    if (lp && !lp.ok) return no(lp.msg.es, lp.msg.en);
+    const cents = lp?.ok ? lp.v : -1, sillasP = new Map<string, number>();
+    for (const [m, v] of Object.entries(p?.hacen ?? {})) if (v != null && v !== -1) { const l = leerDinero(v, LIM_NUM.servicio); if (!l.ok) return no(l.msg.es, l.msg.en); sillasP.set(m, l.v); }
     let k: string | null = null, attrs: AttrsSP | null = null, cents2 = cents;
     // CZ (0536) · «Gratis» es lo que el dueño marca, nunca un $0: solo en las formas que lo admiten y sin nada que cobre. Un precio mayor que $0 lo apaga.
-    const antesG = itemId !== "new" && ID.test(itemId) ? (await c.query<{ g: boolean }>(`select is_free as g from items where id = $2 and business_id = $1 and module = 'svc' for update`, [a.negocio.id, itemId])).rows[0]?.g === true : false;
+    const era = itemId !== "new" && ID.test(itemId) ? (await c.query<{ g: boolean; cents: number; k: string | null; a: AttrsSP | null; o: { t: { es: string }; o: { n: { es: string }; p: number }[] }[] | null }>(`select is_free as g, price_cents as cents, svc_kind as k, svc_attrs as a, svc_opts as o from items where id = $2 and business_id = $1 and module = 'svc' for update`, [a.negocio.id, itemId])).rows[0] : undefined, antesG = era?.g === true;
     const kG = rub === "fe" ? (p?.k === "curso" ? "curso" : p?.k === "gratis" ? "clase" : "don") : rub ? String(p?.k ?? "") : "", puedeG = !extra && puedeGratis(rub ?? "gen", kG);
     if (p?.gratis === true && !puedeG) return no("Esa forma de cobrar no puede ser gratis.", "That way to charge can’t be free.");
     const gratis = (p?.gratis === undefined ? antesG : p.gratis === true) && puedeG && cents === 0;
@@ -89,7 +88,7 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
       // Un servicio gratis se revisa como los demás (salidas, asientos, semanas…) con un precio de paso de $1 que nunca se guarda: queda en $0. El depósito,
       // la matrícula y los pagos van en 0 (no ausentes): mesas y cursos exigen que vengan.
       const cV = gratis ? 100 : cents, aV = gratis ? { ...sinCobros(p?.a), dep: 0, plan_n: 0 } : p?.a;
-      const v = rub === "fe" ? limpiarFe(p?.k, Math.round(Number(p?.price) * 100), p?.a, fun) : rub === "fiesta" ? limpiarFiesta(p?.k, cV, aV) : rub === "trans" ? limpiarTrans(p?.k, cV, aV) : rub === "noche" ? limpiarNoche(p?.k, cV, aV) : rub === "edu" || rub === "ninos" || rub === "dep" ? limpiarInsc(p?.k, cV, aV, rub) : limpiarSP(rub, p?.k, rub === "pro" && p?.k === "pct" ? Math.round(Number(p?.price) * 100) : cV, aV);
+      const v = rub === "fe" ? limpiarFe(p?.k, centavosDe(p?.price), p?.a, fun) : rub === "fiesta" ? limpiarFiesta(p?.k, cV, aV) : rub === "trans" ? limpiarTrans(p?.k, cV, aV) : rub === "noche" ? limpiarNoche(p?.k, cV, aV) : rub === "edu" || rub === "ninos" || rub === "dep" ? limpiarInsc(p?.k, cV, aV, rub) : limpiarSP(rub, p?.k, rub === "pro" && p?.k === "pct" ? centavosDe(p?.price) : cV, aV);
       if (!v.ok) return no(v.es, v.en);
       k = v.k; attrs = v.a; cents2 = gratis ? 0 : v.cents;
       // 6b · Noche especial: el evento tiene que ser de este negocio.
@@ -124,19 +123,31 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     if (der) return no(der.es, der.en);
     if (!(await fotosDeCatalogoOk(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos: foto ? [foto] : [] }))) return no("Vuelve a subir la foto.", "Upload the photo again.");
     // Opciones: hasta 3 grupos de 2 a 5 opciones; cada una cambia el precio (−$200 a +$500) y el tiempo (−120 a +240 min).
+    const precioOp = (v: unknown) => numeroDe(v, (t) => leerDinero(t, { signo: true, min: -200, max: 500 }), 0);
+    // Fuera del tope se dice siempre, también en un grupo que después no se guarda por tener una sola opción.
+    if (!extra && (Array.isArray(p?.opts) ? p.opts : []).some((g) => (Array.isArray(g?.o) ? g.o : []).some((o) => !Number.isFinite(precioOp(o?.p))))) return no("Una opción cambia el precio de −$200 a +$500.", "An option changes the price from −$200 to +$500.");
     const opts = extra ? [] : (Array.isArray(p?.opts) ? p.opts : []).slice(0, 3).map((g) => ({
       t: { es: txt(g?.t, 30), en: txt(g?.tEn, 30) },
-      o: (Array.isArray(g?.o) ? g.o : []).slice(0, 5).map((o) => ({ n: { es: txt(o?.n, 30), en: txt(o?.nEn, 30) }, p: ent(Number(o?.p) * 100, OP_MIN, OP_MAX, 0), m: ent(o?.m, -120, 240, 0) })).filter((o) => o.n.es),
+      o: (Array.isArray(g?.o) ? g.o : []).slice(0, 5).map((o) => ({ n: { es: txt(o?.n, 30), en: txt(o?.nEn, 30) }, p: precioOp(o?.p), m: ent(o?.m, -120, 240, 0) })).filter((o) => o.n.es),
     })).filter((g) => g.t.es && g.o.length >= 2);
     // S-1 · Lo del catálogo tampoco queda en $0 con las opciones que restan, y ningún servicio baja de $0 (la reserva lo rechaza igual: lib/citas.ts calcular).
-    const menor = opts.reduce((n, g) => n + Math.min(...g.o.map((o) => o.p)), 0), suyos = Object.values(p?.hacen ?? {}).filter((v) => v != null && Number(v) >= 0).map((v) => Math.round(Number(v) * 100));
+    const menor = opts.reduce((n, g) => n + Math.min(...g.o.map((o) => o.p)), 0), suyos = Object.values(p?.hacen ?? {}).map((v) => centavosDe(v)).filter((v) => v >= 0);
     const precios = delCat ? [cents2, ...suyos].filter((v) => v > 0) : cents2 > 0 || !suyos.length ? [cents2, ...suyos] : suyos;
     if (precios.length && Math.min(...precios) + menor < (delCat ? 1 : 0)) return no("Con esas opciones el precio queda en $0. Baja menos el precio.", "With those options the price drops to $0. Lower it by less.");
     // La peor combinación (el precio más barato, también el de cada silla, con la opción más barata de cada grupo) nunca queda en $0 o menos.
     if (!extra && k !== "pct") {
-      const sillas = Object.values(p?.hacen ?? {}).filter((v) => v !== -1).map((v) => (v == null ? cents2 : ent(Number(v) * 100, 0, PRECIO_MAX, 0)));
+      const sillas = Object.values(p?.hacen ?? {}).filter((v) => v !== -1).map((v) => (v == null ? cents2 : centavosDe(v)));
       const mal = peorCombinacion(sillas.length ? sillas : [cents2], opts);
       if (mal) return no(mal.es, mal.en);
+    }
+    // Un precio ya guardado (el del servicio, el de una silla o lo que va aparte) que cambia diez veces o más se confirma. El porcentaje no es dinero, y «Gratis» lo dijo el dueño con su interruptor.
+    if (era) {
+      const de = new Map((await c.query<{ m: string; p: number | null }>(`select member_id::text as m, price_cents as p from staff_services where item_id = $1`, [itemId])).rows.map((x) => [x.m, x.p]));
+      const aP = (q: "dep" | "gov" | "child", es: string, en: string) => { const x = (attrs as Record<string, unknown> | null)?.[q], y = (era.a as Record<string, unknown> | null)?.[q]; return typeof x === "number" ? [{ campo: q, nombre: { es, en }, antes: typeof y === "number" ? y : null, ahora: x }] : []; };
+      const pide = pideConfirmar([...(k === "pct" || era.k === "pct" || (gratis && cents2 === 0) ? [] : [{ campo: "precio", antes: era.cents, ahora: cents2 }]), ...[...sillasP].map(([m, v]) => ({ campo: `silla:${m}`, antes: de.get(m), ahora: v })),
+        ...aP("dep", "Depósito", "Deposit"), ...aP("gov", "Tarifa del gobierno", "Government fee"), ...aP("child", "Precio de niño", "Child price"),
+        ...opts.flatMap((g, i) => { const v = parejas(g.o, (era.o ?? []).find((z) => z.t.es === g.t.es)?.o ?? era.o?.[i]?.o ?? [], (o) => o.n.es); return g.o.map((o, j) => ({ campo: `opcion:${i}:${j}`, nombre: { es: o.n.es, en: o.n.en || o.n.es }, antes: v[j]?.p, ahora: o.p })); })], confirmado);
+      if (pide) return pide;
     }
     // La categoría: una que ya existe, una nueva o «Extras».
     let sec: string | null = ID.test(String(p?.sec ?? "")) ? String(p.sec) : null;
@@ -170,11 +181,12 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     await c.query(`delete from staff_services where item_id = $1 and not (member_id = any($2::uuid[]))`, [id, suyos2.map(([k]) => k)]); // tabla de relación (no historial): quien ya no lo hace, sale
     // El precio de cada silla solo se escribe con sillas rentadas; con empleados se queda guardado tal cual (por si vuelve). «Gratis» lo quita.
     for (const [k, v] of suyos2) await c.query(`insert into staff_services (member_id, item_id, price_cents) values ($1, $2, $3) on conflict (member_id, item_id) do update set price_cents = case when $4::boolean then excluded.price_cents else staff_services.price_cents end`,
-      [k, id, !sillas2 || v == null ? null : ent(Number(v) * 100, 0, PRECIO_MAX, 0), gratis || (sillas2 && v != null)]);
+      [k, id, !sillas2 || v == null ? null : sillasP.get(k) ?? 0, gratis || (sillas2 && v != null)]);
+    aviso = (await revisarEscritos(c, a.negocio.id, [id])).aviso; // 1146 · lo escrito a mano, contra el catálogo
     await auditar(c, a, itemId === "new" ? "servicio.crear" : "servicio.editar", null, { servicio: name, precio: usd(cents2), ...(gratis ? { gratis: true } : {}), dura: `${dur} min` });
     return null;
   });
-  return { ...r, id: nuevoId };
+  return { ...r, id: nuevoId, ...(r.ok && aviso ? { aviso } : {}) };
 }
 export async function servicioVisible(negocio: string, itemId: string, visible: boolean): Promise<Res> {
   return hacer(negocio, async (c, a) => {
@@ -224,16 +236,18 @@ export async function servicioMover(negocio: string, itemId: string, dir: number
 const PRECIOS_SILLA = `from staff_services s join items i on i.id = s.item_id join business_members m on m.id = s.member_id and m.business_id = i.business_id and m.status = 'active' where i.business_id = $1 and i.module = 'svc' and i.removed_at is null`;
 /* `visto`: los cambios de precio que el panel enseñó (firmaCambios). Si al pasar de un modelo a otro cambia algún precio y no es lo que se vio, no se cambia nada. Lo ya reservado conserva el
    precio que el cliente aceptó (operations.total_cents). */
-export async function modeloGuardar(negocio: string, model: string, renta: number | null, comision: number | null, visto?: string): Promise<Res> {
+export async function modeloGuardar(negocio: string, model: string, renta: number | null, comision: number | null, confirmado?: CambioPrecio[] | null, visto?: string): Promise<Res> {
   return hacer(negocio, async (c, a) => {
     if (!["emp", "comm", "chair"].includes(model)) return no("Elige cómo trabajas.", "Pick how you work.");
-    if (model === "chair" && fuera(renta, 0, RENTA_MAX)) return no(`La renta de la silla va de $0 a ${usd(RENTA_MAX)}. Corrígela y guarda otra vez.`, `Chair rent goes from $0 to ${usd(RENTA_MAX)}. Fix it and save again.`);
+    const lr = model === "chair" && renta != null ? leerDinero(renta, { max: 5000 }) : null;
+    if (lr && !lr.ok) return no(lr.msg.es, lr.msg.en);
+    if (lr) { const pide = pideConfirmar([{ campo: "renta", antes: (await c.query<{ r: number | null }>(`select svc_rent_cents as r from businesses where id = $1 for update`, [a.negocio.id])).rows[0]?.r, ahora: lr.v }], confirmado); if (pide) return pide; }
     const antes = (await c.query<{ m: string }>(`select svc_model as m from businesses where id = $1 for update`, [a.negocio.id])).rows[0]?.m;
     const cambian = cambiosDePrecio(a.negocio.category_id === "NEG-BELL" ? (await c.query<PrecioSilla>(`select s.item_id::text as item, s.member_id::text as member, s.price_cents as cents, i.price_cents as base ${PRECIOS_SILLA}`, [a.negocio.id])).rows : [], antes, model);
     if (cambian.length && firmaCambios(cambian) !== String(visto ?? "")) return no("Con este cambio cambian precios. Revisa la lista y vuelve a guardar.", "This change also changes prices. Check the list and save again.");
     await c.query(`update businesses set svc_model = $2, svc_rent_cents = $3, svc_comm_pct = $4, updated_at = now(),
                     category_attrs = case when category_attrs #> '{onb,own,team}' is null then category_attrs else jsonb_set(category_attrs, '{onb,own,team}', to_jsonb($2::text)) end where id = $1`, // lo que elige aquí reemplaza lo que dijo en el alta
-      [a.negocio.id, model, model === "chair" && renta != null ? ent(Number(renta) * 100, 0, RENTA_MAX, 0) : null, model === "comm" && comision != null ? ent(comision, 0, 100, 60) : null]);
+      [a.negocio.id, model, lr ? lr.v : null, model === "comm" && comision != null ? ent(comision, 0, 100, 60) : null]);
     // Con sillas rentadas cada uno tiene su número de silla.
     if (model === "chair") await c.query(`update business_members m set chair_seat = x.n from (select id, row_number() over (order by (kind = 'owner') desc, sort, id) as n from business_members where business_id = $1 and status = 'active') x
                                           where m.id = x.id and m.chair_seat is null`, [a.negocio.id]);

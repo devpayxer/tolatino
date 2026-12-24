@@ -4,6 +4,7 @@
    Los pasos 3–5 los hace quien va a Mi cuenta o a la Comunidad; quien venía de un pedido o una cita termina en el 2 («solo el
    nombre» del prototipo) y los hace cuando entre a la Comunidad. El paso 5 pide aceptar las reglas y declarar «Tengo 18 años o
    más» (nunca una fecha de nacimiento); quien declara ser menor no entra a la Comunidad. Las 100 monedas de bienvenida las acredita el libro de monedas (5g) en el paso 5. */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
@@ -506,7 +507,7 @@ export function Entrar({ inicial, destino = "/cuenta", lang0 = "es", bv, llaves 
         )}
 
         {error && (
-          <p role="alert" data-error className="mt-4 rounded-sm bg-danger-tint px-3 py-2.5 text-[13px] font-semibold text-danger">
+          <p role="alert" ref={verAviso} data-error className="mt-4 rounded-sm bg-danger-tint px-3 py-2.5 text-[13px] font-semibold text-danger">
             {error}
           </p>
         )}

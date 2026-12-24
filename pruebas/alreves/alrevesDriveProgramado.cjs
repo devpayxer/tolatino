@@ -26,7 +26,7 @@ const casos = [
   // 2 · El programado, a su hora (los tres caminos: barrido, respaldoDrive, y por él la oferta sola y «Está listo»).
   [P, 'el barrido manda lo programado sin esperar su hora', DS, '        and ${A_SU_HORA}\n', '', true],
   [P, 'el barrido vuelve a mirar ready_at para el mercado (el pesado temprano se va horas antes)', DS, '        and ${A_SU_HORA}\n', "        and (o.scheduled_at is null or o.ready_at <= now() + interval '20 minutes')\n", true],
-  [P, 'RECOGER usa ready_at también para el mercado (su ready_at es el de «Está listo»)', DS, "(case when o.kind = 'market_order' and o.scheduled_at is not null then o.scheduled_at else o.ready_at end)", 'o.ready_at', true],
+  [P, 'RECOGER usa ready_at también para el mercado (su ready_at es el de «Está listo»)', DS, "(case when o.kind = 'market_order' and o.scheduled_at is not null then o.scheduled_at + make_interval(mins => o.extra_min) else o.ready_at end)", 'o.ready_at', true],
   [P, 'A_SU_HORA a 60 minutos', DS, 'export const A_SU_HORA_MIN = 20;', 'export const A_SU_HORA_MIN = 60;', true],
   [P, 'driveASuHora no mira la hora (siempre sí)', DS, 'where o.id = $1::bigint and ${A_SU_HORA}`, [opId])).rowCount;', 'where o.id = $1::bigint`, [opId])).rowCount;', true],
   [P, 'respaldoDrive manda sin mirar la hora (la oferta sola a 30 min y «Está listo» lo mandan ya)', DS, '  if (!(await driveASuHora(db(), op.id))) return true;\n', '', true],

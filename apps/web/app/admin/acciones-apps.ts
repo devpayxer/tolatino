@@ -20,7 +20,7 @@ export async function appBuild(app: string, plat: string, tipo: string, valor: s
   const s = await staff();
   if (!s || s.role !== "admin" || !s.puede("apps", "editar")) return { ok: false, mensaje: E2("Solo un Admin cambia las versiones de las apps.", "Only an Admin changes the app versions.") };
   const r = await cambiarBuild(s, String(app ?? ""), String(plat ?? ""), String(tipo ?? ""), String(valor ?? ""), motivoOk(motivo));
-  if (!r.ok) return { ok: false, mensaje: r.msg };
+  if (!r.ok) return { ok: false, mensaje: r.en ? E2(r.msg, r.en) : r.msg };
   revalidatePath("/admin/sistema/apps");
   return { ok: true, mensaje: r.msg };
 }
@@ -89,7 +89,7 @@ export async function pushConfig(clave: string, valor: string, motivo: string): 
   const m = motivoOk(motivo);
   if (m.length < 3) return { ok: false, mensaje: E2("Escribe el motivo.", "Write the reason.") };
   const r = await cambiarConfig(s.id, String(clave), String(valor ?? ""), m, { desde: "/admin/sistema/integraciones" });
-  if (!r.ok) return { ok: false, mensaje: r.msg };
+  if (!r.ok) return { ok: false, mensaje: r.en ? E2(r.msg, r.en) : r.msg };
   revalidatePath("/admin/sistema/integraciones");
   return { ok: true, mensaje: E2(`Guardado: ${r.antes} → ${r.v}.`, `Saved: ${r.antes} → ${r.v}.`) };
 }
