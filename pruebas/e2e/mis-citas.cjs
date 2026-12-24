@@ -64,6 +64,9 @@ const crudo = async (f) => { const k = await db.connect(); try { return await f(
     r = await marca('jefa', S, deLuis, 'llego'); ok(!r.ok, 'por esta puerta entra solo quien tiene «Mis citas»', r);
     r = await marca('luis', H, casa, 'camino'); ok(r.ok && (await est(casa)).d === 'road', 'a domicilio: «Voy en camino»', r);
     await crudo((k) => k.query(`update operations set scheduled_at = now() - interval '10 minutes' where number = $1`, [casa]));
+    r = await marca('luis', H, casa, 'nadie'); ok(!r.ok && /Llegué/.test(r.mensaje.es) && (await est(casa)).d === 'road', '«No había nadie» sin haber llegado, no', r);
+    r = await marca('luis', H, casa, 'llegue'); ok(r.ok && (await est(casa)).d === 'in', '«Llegué»', r);
+    await crudo((k) => k.query(`update operations set scheduled_at = now() - interval '40 minutes', details = jsonb_set(details, '{t_in}', to_jsonb(now() - interval '40 minutes')) where number = $1`, [casa])); await crudo((k) => k.query(`update operation_events set at = now() - interval '40 minutes' where kind = 'arrived' and operation_id = (select id from operations where number = $1)`, [casa]));
     r = await marca('luis', H, casa, 'nadie'); const an = await q1(`select title from notifications where user_id = $1 and tpl = 'biz_cita_nadie' and ref_id = $2`, [u.duena, casa]);
     ok(r.ok && (await est(casa)).d === 'noshow' && /Luis Paz/.test(JSON.stringify(an ?? '')), '«No había nadie» cierra la cita y la dueña sabe quién lo marcó', [r, an]);
     fc = await Q.miCita(H, u.luis, casa); ok(fc && !fc.dir && !fc.entrada && !fc.tel, 'y la dirección se apaga', fc);

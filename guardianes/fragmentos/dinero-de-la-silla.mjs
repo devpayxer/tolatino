@@ -37,6 +37,7 @@ export function dineroDeLaSilla({ readFileSync, existsSync, falla, sinComent }) 
   pide(a, DI, '${OPERACION_DELICADA("o")} as neutro, ${EN_SILLA("o", "m")} as silla', "el aviso de una disputa pregunta de quién es el dinero y si es delicado, con las reglas de la casa");
   pide(a, DI, "const tpl = x.neutro ? neutro : siempre", "en lo delicado, el aviso neutro");
   pide(a, DI, "if (!x.silla) return A.avisarNegocio(d.biz, tpl, vars, { href: cita, ref, unaVez });\n  if (!x.uid) return undefined;", "al dueño solo si el dinero es del negocio");
+  pide(a, DI, "m.id = coalesce(o.member_id, (select z.de_member from cita_relevos z where z.operation_id = o.id", "si quien rentaba la silla ya no está, la disputa le llega igual: el dinero es suyo");
   pide(a, DI, "A.avisar(x.uid, tpl, vars,", "el de una silla, a quien la renta"); pide(a, DI, "cita = `/panel/${d.biz}/hoy?det=cita:${x.num}`", "el enlace abre esa cita"); pide(a, DI, "equipo_hoy_puede(o.business_id, m.user_id, '{ord}')", "su enlace al panel, solo si lo abre");
   for (const [n, x] of [["avisarDisputa", "CITA_ABRE"], ["avisarCierreDisputa", "CITA_FIN"], ["avisarCorreccion", "CITA_FIN"]]) { const b = de(DI, n), i = b.indexOf("avisarDeCita("), j = b.indexOf("avisarNegocio("); if (i < 0 || i > j || !b.includes(`${x}, {`) || !/!== null\) return/.test(b)) falla(G, DI, 0, `${n}: una cita va primero por avisarDeCita`); }
   const m = readFileSync(M, "utf8");

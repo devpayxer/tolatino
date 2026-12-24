@@ -94,7 +94,7 @@ async function avisarDeCita(d: { biz: string; op: string }, [siempre, neutro]: T
   const x = (await db().query<{ num: string; neutro: boolean; silla: boolean; mid: string | null; uid: string | null; activa: boolean; panel: boolean }>(
     `select o.number as num, ${OPERACION_DELICADA("o")} as neutro, ${EN_SILLA("o", "m")} as silla, m.id::text as mid, m.user_id::text as uid, coalesce(m.status = 'active', false) as activa,
             coalesce(equipo_hoy_puede(o.business_id, m.user_id, '{ord}'), false) as panel
-       from operations o left join business_members m on m.id = o.member_id where o.id = $1::bigint and o.kind = 'appointment'`, [d.op])).rows[0];
+       from operations o left join business_members m on m.id = coalesce(o.member_id, (select z.de_member from cita_relevos z where z.operation_id = o.id order by z.id desc limit 1)) where o.id = $1::bigint and o.kind = 'appointment'`, [d.op])).rows[0];
   if (!x) return null;
   const tpl = x.neutro ? neutro : siempre, vars = { num: x.num, ...v }, cita = `/panel/${d.biz}/hoy?det=cita:${x.num}`, ref: [string, string] = ["appointment", x.num], A = await import("./avisos");
   if (!x.silla) return A.avisarNegocio(d.biz, tpl, vars, { href: cita, ref, unaVez });

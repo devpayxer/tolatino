@@ -18,6 +18,7 @@ const casos = [
   [G, P + 'Citas.tsx', '    ...notaSilla(c, x),\n', ''],
   [G, P + 'Citas.tsx', 't: deOtra(x) ? E2(`Si no llega,', 't: false ? E2(`Si no llega,'],
   [G, L + 'disputas.ts', 'if (!x.silla) return A.avisarNegocio(', 'if (x) return A.avisarNegocio('],
+  [G, L + 'disputas.ts', 'm.id = coalesce(o.member_id, (select z.de_member from cita_relevos z where z.operation_id = o.id order by z.id desc limit 1))', 'm.id = o.member_id'],
   [G, L + 'disputas.ts', 'const tpl = x.neutro ? neutro : siempre', 'const tpl = siempre'],
   [G, L + 'disputas.ts', 'hoy?det=cita:${x.num}`', 'hoy?det=ped:${x.num}`'],
   [G, L + 'disputas.ts', 'CITA_FIN, { resultado }, `disputa-fin-', 'CITA_ABRE, { resultado }, `disputa-fin-'],

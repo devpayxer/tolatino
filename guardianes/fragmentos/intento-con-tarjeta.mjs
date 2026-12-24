@@ -15,7 +15,7 @@ export function intentoConTarjeta({ falla, sinComent, codigo, readFileSync }) {
   pide(I, i, /else if \(r\.definitivo \|\| NADA_SALIO\.has\(r\.codigo\)\) await cerrar\(i\.id, "no", null\);/, "un intento se cierra sin un «no» definitivo");
   pide(I, i, /for \(const o of abiertos\) if \(!\(await resolver\(o, x\.usuario!\.id, m\)\)\) return espera;.*insert into card_attempts/, "se abre otro intento sin preguntar qué pasó con el que nadie contestó");
   pide(I, i, /if \(!q\.ok\) return false;/, "si la pasarela no contesta la pregunta, se da por no cobrado");
-  pide(I, i, /if \(!\(await m\.soltar\(h\.id, \{ monto: h\.centavos, persona \}\)\)\) return false;/, "lo retenido por el intento anterior no se suelta antes del siguiente");
+  pide(I, i, /compras = await conCompra\(vivos\.map\(\(h\) => h\.id\)\); for \(const h of vivos\) if \(!compras\.includes\(h\.id\) && !\(await m\.soltar\(h\.id, \{ monto: h\.centavos, persona \}\)\)\) return false;.{0,40}if \(compras\.length\) return /, "lo retenido por el intento anterior no se suelta antes del siguiente (también cuando otra retención del mismo intento ya respalda una compra)");
   pide(I, i, /const HORAS_LLAVE = 23;/, "una llave que Stripe ya olvidó se vuelve a mandar sin preguntar");
   pide(I, i, /meta: \{ \.\.\.f\.meta, tl_intencion: `card_attempts:\$\{f\.id\}` \}/, "el reintento no manda los mismos datos, o va sin el dato con que se le pregunta a Stripe");
   pide(P, p, /\(e\.tipo === "card_error" \|\| e\.tipo === "invalid_request_error"\) && !\[401, 403, 409, 429\]\.includes\(e\.estado\) \? \{ definitivo: true \}/, "un corte, una llave de acceso mala o una llave en uso cuenta como un «no» del banco");

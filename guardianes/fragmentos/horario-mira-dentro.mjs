@@ -47,6 +47,9 @@ const APARTE = new Set([
 const PUERTAS = ["await mirando(a, ", "await mirandoEn(c, "];
 const trozo = (s, desde) => { const i = s.indexOf(desde); if (i < 0) return ""; const j = s.indexOf("\nexport ", i + 10); return s.slice(i, j < 0 ? undefined : j); };
 
+// La última transacción que se abrió antes de escribir es la de la puerta: con dos en la misma función, la otra no tapa a la que no mira.
+const suelta = (t) => Math.max(...PUERTAS.map((p) => t.lastIndexOf(p))) < t.lastIndexOf("await tx(");
+
 export function horarioMiraDentro({ existsSync, falla, sinComent, archivos }) {
   for (const f of [F, R, M, A]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo del cierre con reservas dentro");
   const plano = (s) => s.replace(/\s+/g, " "), si = (t, ...p) => p.every((x) => t.includes(x));
@@ -92,9 +95,9 @@ export function horarioMiraDentro({ existsSync, falla, sinComent, archivos }) {
   const cu = re.slice(re.indexOf("async function cumplir("), re.indexOf("async function hacerla("));
   enOrden(cu, R, "cumplir una decisión", "set tries = tries + 1, next_at = now() +", "done_at is null and what is not null and next_at <= now()", "z.clave === f.clave", "salidasDe(x, f.pagar).includes(f.que)", "await hacerla(");
   if (!si(plano(sinComent(A)), 'accesoPanel(id, "ord")') || /export async function \w+\([^)]*\)[^{]*\{(?! const a = await entrar\(id\); if \(!a\) return)/.test(plano(sinComent(A)).replace(/Promise<[^{]*?(?:\{[^}]*\}[^{]*?)*> \{/g, "{"))) falla(G, A, 0, "una acción de decidir no entra con «Hoy y pedidos»");
-  const EQ = "apps/web/app/panel/acciones-equipo.ts", eqs = existsSync(EQ) ? sinComent(EQ) : "", llaman = [...eqs.matchAll(/(async function )?\bretirar\(/g)].filter((m) => !m[1]);
-  if (llaman.length < 2) falla(G, EQ, 0, "no encuentro quién saca a alguien del equipo (retirar)");
-  for (const m of llaman) { const antes = eqs.slice(0, m.index), fn = antes.slice(antes.lastIndexOf("async function ")); if (!PUERTAS.some((p) => fn.includes(p))) falla(G, EQ, antes.split("\n").length, "sacar a alguien del equipo sin mirar lo que deja dentro: mirando(a, …) o mirandoEn(c, …)"); }
+  const EQ = "apps/web/app/panel/acciones-equipo.ts", eqs = existsSync(EQ) ? sinComent(EQ) : "", llaman = [...eqs.matchAll(/(async function )?\b(?:retirar|empezarSalida)\(/g)].filter((m) => !m[1]);
+  if (llaman.length < 3) falla(G, EQ, 0, "no encuentro quién saca a alguien del equipo (retirar)");
+  for (const m of llaman) { const antes = eqs.slice(0, m.index), fn = antes.slice(antes.lastIndexOf("async function ")); if (!PUERTAS.some((p) => fn.includes(p)) || suelta(fn)) falla(G, EQ, antes.split("\n").length, "sacar a alguien del equipo sin mirar lo que deja dentro: mirando(a, …) o mirandoEn(c, …)"); }
   const ES = "apps/web/lib/equipo-salida.ts", sal = existsSync(ES) ? plano(sinComent(ES)) : "";
   if (!/leaving is not null and m\.status = 'active' and not \$\{LE_QUEDA\}`, \[m\.id\]/.test(sal)) falla(G, ES, 0, "la baja del equipo se da con citas por delante");
   if (!sal.includes("set takes_bookings = false, panel_access = '{}', leaving =")) falla(G, ES, 0, "quien está saliendo del equipo sigue recibiendo citas o con su acceso");

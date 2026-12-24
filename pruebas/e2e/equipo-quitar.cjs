@@ -38,7 +38,7 @@ const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; consol
     r = await E.equipoMostrar(N, m.luz, true); ok(!r.ok, 'ni vuelve a salir en la página', r);
     const TS = P.accion('lib/equipo-salida').terminarSalidas; await q1(`update operations set status = 'cancelled' where number = $1 returning id`, [l1]); await TS(N);
     ok((await luz()).st === 'active', 'con un trabajo empezado todavía no sale: no quedaría nadie a quien preguntarle');
-    await q1(`update operations set status_detail = 'done', status = 'completed' where number = $1 returning id`, [l2]); await TS(N); z = await luz(); ok(z.st === 'removed' && !z.sale, 'cerrada la última, sale del equipo', z);
+    await q1(`update operations set status_detail = 'done', status = 'done' where number = $1 returning id`, [l2]); await TS(N); z = await luz(); ok(z.st === 'removed' && !z.sale, 'cerrada la última, sale del equipo', z);
     // 1c · Si quien está saliendo pasa a ser dueño, ya no sale, y la baja a medias no se la lleva
     const V2 = (await P.negocio('NEG-BELL', u.duena, 'Salón Cambia')).id, e2 = await P.equipoCon(V2, u.estela, ['ord'], 'Estela');
     const e2c = `C-${crypto.randomInt(1e8, 1e9)}`; await q1(`insert into operations (number, kind, city_id, business_id, user_id, member_id, status, pay_mode, details, scheduled_at, duration_min, client_key) values ($1, 'appointment', 'hzl', $2, $3, $4::uuid, 'confirmed', 'app', '{"svc":{"es":"Corte","en":"Cut"}}'::jsonb, now() + interval '3 days', 30, gen_random_uuid()) returning id`, [e2c, V2, u.c1, e2]);

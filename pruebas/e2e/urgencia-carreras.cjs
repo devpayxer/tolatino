@@ -31,7 +31,7 @@ const chocar = async (llave, ...f) => { const soltar = await sostener(llave), P 
       { const e = await X.pedir(rubro), c = await X.tomada(R.a, e); X.prometida(c, 20);
         const [p, q] = await chocar(`cita:${R.a}`, () => X.cita(c, 'nollego'), () => X.cita(c, 'nollego')); await X.barrido();
         ok(p.ok && q.ok && ronda(e) === 2 && X.st(e) === 'sent', 'los dos toques salen bien y la solicitud sale una vez');
-        ok(X.avisos('biz_em_cx', c) === dueños(R.a) && +sql(`select coalesce(max(n), 0) from (select count(*) as n from notifications where tpl = 'biz_em' and ref_id = '${e}' and user_id in (select user_id from business_members where business_id = '${R.b}' and kind = 'owner') group by user_id) z`) === 2 - (X.viva(e).includes(R.b) ? 0 : 1), '«No vayas» una vez; al segundo, un aviso por salida'); X.limpiar(); }
+        ok(X.avisos('biz_em_cx', c) === dueños(R.a) && +sql(`select coalesce(max(n), 0) from (select count(*) as n from notifications where tpl = 'biz_em' and ref_id = '${e}' and href like '/panel/${R.b}/%' and user_id in (select user_id from business_members where business_id = '${R.b}' and kind = 'owner') group by user_id) z`) === 2 - (X.viva(e).includes(R.b) ? 0 : 1), '«No vayas» una vez; al segundo, un aviso por salida'); X.limpiar(); }
 
       console.log(`${rubro} · 4 · la app se corta después de guardar: el barrido termina`);
       { const e = await X.pedir(rubro), c = await X.tomada(R.a, e);

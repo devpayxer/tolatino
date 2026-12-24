@@ -41,8 +41,8 @@ export async function misCitas(negocio: string, persona: string): Promise<{ viva
 function pasosDe(st: MiFila["st"], rubro: string | null, dom: boolean): PasoCita[] {
   if (rubro !== "auto" && rubro !== "hogar") return st === "ok" ? ["llego"] : [];
   if (st === "ok") return dom ? ["camino", "llegue"] : [];
-  if (st === "road") return ["llegue", "nadie"];
-  return st === "in" ? ["empezar", "listo"] : st === "work" ? ["listo"] : [];
+  if (st === "road") return ["llegue"];
+  return st === "in" ? (dom ? ["empezar", "listo", "nadie"] : ["empezar", "listo"]) : st === "work" ? ["listo"] : [];
 }
 
 export async function miCita(negocio: string, persona: string, numero: string): Promise<MiCita | null> {
