@@ -8,6 +8,14 @@ type S = { k: string; cents: number; dur: number | null; a: Attrs };
 const money = usd;
 /* La mano de obra por hora de fábrica de Auto y Hogar: el default de trade_settings.labor_rate_cents (0048). Para cobrar, lib/tarifa.ts. */
 export const TARIFA_FABRICA = 9500;
+/* GUA-1 · Dónde se puede hacer un servicio de Auto según su especialidad (subcategory_profiles.ask.ubic): «req» solo a domicilio, «no» nunca a domicilio,
+   «opt» o sin perfil lo que elija el negocio. Una sola regla para el panel (lo que ofrece) y el servidor (lib/oficios.ts wPorPerfil, lo que guarda).
+   La grúa («se llama») no pasa por aquí. dondeQueda: lo que queda si lo elegido no se puede (el primero permitido). */
+export type Donde = "espera" | "deja" | "ambos" | "dom";
+export type Ubic = "req" | "opt" | "no" | null | undefined;
+const DONDE: readonly Donde[] = ["espera", "deja", "ambos", "dom"];
+export const dondePermitido = (ubic: Ubic): readonly Donde[] => (ubic === "req" ? ["dom"] : ubic === "no" ? DONDE.filter((w) => w !== "dom") : DONDE);
+export const dondeQueda = (ubic: Ubic, w: string): Donde => { const p = dondePermitido(ubic); return p.find((x) => x === w) ?? p[0]!; };
 /* 22 dic (D2 de docs/diseno/plan/citas-dinero-salidas.md) · Regla fija, sin interruptor: el diagnóstico (Auto) y la visita (Hogar) con precio se descuentan SIEMPRE si el
    cliente aprueba un trabajo del estimado, diga lo que diga svc_attrs.cred (un servicio viejo puede no traerlo). La usan el cobro (lib/estimados.ts) y todo texto que lo dice. */
 export const seDescuenta = (k: string): boolean => k === "diag" || k === "visita";

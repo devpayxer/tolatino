@@ -11,7 +11,7 @@ import { rotulosEsp } from "./esp-etiquetas";
 import { AUTO } from "./cobro/auto";
 import { HOGAR } from "./cobro/hogar";
 import { CONTROL_OK, PLAN_MENSUAL, PLAN_OFRECIDO } from "./visible-publico";
-import { TARIFA_FABRICA } from "./oficios-texto";
+import { TARIFA_FABRICA, dondePermitido, type Ubic } from "./oficios-texto";
 import { usd } from "./dinero-comun";
 
 /* Servicios de Auto y Hogar (Fase 4 · 4a). Diseño: dash2-asv.js (Servicios de Auto, una sola lista para panel, ficha,
@@ -44,6 +44,8 @@ export type Oficio = {
   fuera?: boolean;
   /* CZ (0531) · El negocio lo marcó «Gratis»: a $0 sí sale y se reserva. */
   gratis?: boolean;
+  /* GUA-1 · ask.ubic del perfil de SU subcategoría, el mismo que oficioGuardar aplica: el editor no ofrece dónde hacerlo que no se vaya a guardar. */
+  ubic?: Ubic;
 };
 export type Herramienta = { rate: number; warrM: number | null; warrMi: number | null; cut: number | null; zone: number | null; h24: boolean; noche?: boolean; eta: number; bays: number | null };
 export type PolOficio = { auto: boolean; resp: number; dep: number; cxh: number; pick: boolean; exp: number; kinds: string[]; bigOver: number | null; big: number | null; min: number | null };
@@ -86,7 +88,8 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
       `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur,
               i.svc_attrs as a, i.svc_opts as opts, i.photos[1] as foto, not i.sell as oculto, case when i.status = 'hidden' then coalesce(${motivoNegocioSql("i.hidden_reason", "i.hidden_cause", lang === "en" ? ANUNCIO_EN : ANUNCIO_ES)}, '') end as adm, i.sort, i.subcategory_id as sub, i.template_id::text as tpl,
               (i.subcategory_id is not null or i.template_id is not null) as con, i.is_free as gratis,
-              (select t.marks from service_templates t where t.id = i.template_id and t.subcategory_id = i.subcategory_id) as marcas, not coalesce(${PLAN_OFRECIDO("i")}, false) as "fuera"
+              (select t.marks from service_templates t where t.id = i.template_id and t.subcategory_id = i.subcategory_id) as marcas, not coalesce(${PLAN_OFRECIDO("i")}, false) as "fuera",
+              (select sp.ask->>'ubic' from subcategory_profiles sp where sp.subcategory_id = i.subcategory_id) as ubic
          from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and not i.is_extra order by i.sort, i.id`, [negocio]),
     db().query<Herramienta>(`select labor_rate_cents as rate, warranty_months as "warrM", warranty_miles as "warrMi", same_day_cutoff_h as cut, h24, h24_noche_at is not null as noche, emergency_eta_min as eta, bays from trade_settings where business_id = $1`, [negocio]),
     db().query<PolOficio>(
@@ -136,11 +139,12 @@ export const FR_PLAN = ["mes", "temp", "semana", "quincena", "nevada"] as const;
 export type OficioIn = { k: string; cents: number; dur: number | null; a: Attrs };
 /* Auto C1 · Dónde se hace un servicio de Auto lo manda el perfil de su subcategoría (ask.ubic): «req» = siempre a domicilio (el servidor guarda
    w = 'dom' sin opción), «no» = nunca a domicilio, «opt» o sin perfil = lo elige el negocio. La grúa (w = 'call') no cambia. Se aplica al crear el
-   servicio o al cambiar dónde se hace: lo ya guardado no se rompe. */
-export function wPorPerfil(ubic: "req" | "opt" | "no" | undefined, a: Attrs): { ok: true } | { ok: false; es: string; en: string } {
-  if (a.w === "call" || !ubic || ubic === "opt") return { ok: true };
-  if (ubic === "req") { a.w = "dom"; return { ok: true }; }
-  if (a.w === "dom") return { ok: false, es: "Esta especialidad no se hace a domicilio.", en: "This specialty is not done at the customer's location." };
+   servicio o al cambiar dónde se hace: lo ya guardado no se rompe. «Solo sin cita» (el cliente llega y espera turno) no va con «a domicilio». */
+export function wPorPerfil(ubic: Ubic, a: Attrs): { ok: true } | { ok: false; es: string; en: string } {
+  if (a.w === "call") return { ok: true };
+  const p = dondePermitido(ubic); // la misma regla que ofrece el panel (lib/oficios-texto.ts)
+  if (p.length === 1) { a.w = p[0]; if (a.w === "dom") delete a.walk; return { ok: true }; }
+  if (a.w && !p.includes(a.w)) return { ok: false, es: "Esta especialidad no se hace a domicilio.", en: "This specialty is not done at the customer's location." };
   return { ok: true };
 }
 export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; dur?: unknown; a?: unknown }): { ok: true; v: OficioIn } | { ok: false; es: string; en: string } {
@@ -171,7 +175,7 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
   }
   if (rubro === "auto") {
     if (k === "grua") { a.w = "call"; dur = null; }
-    else { const w = String(s.w ?? "espera"); a.w = (["espera", "deja", "ambos", "dom"].includes(w) ? w : "espera") as Attrs["w"]; if (s.walk) a.walk = true; }
+    else { const w = String(s.w ?? "espera"); a.w = (["espera", "deja", "ambos", "dom"].includes(w) ? w : "espera") as Attrs["w"]; if (s.walk && a.w !== "dom") a.walk = true; }
     if (k === "cotiza") {
       tope(5_000_000, "El rango", "The range", ...rg);
       const lo = ent(Array.isArray(s.rng) ? s.rng[0] : null, 0, 5_000_000), hi = ent(Array.isArray(s.rng) ? s.rng[1] : null, 0, 5_000_000);
@@ -204,7 +208,9 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
     if (k === "pres") {
       tope(10_000_000, "El rango", "The range", ...rg);
       const lo = ent(Array.isArray(s.rng) ? s.rng[0] : null, 0, 10_000_000), hi = ent(Array.isArray(s.rng) ? s.rng[1] : null, 0, 10_000_000);
+      // El rango es opcional, pero a medias o al revés no se descarta en silencio: se dice.
       if (lo && hi && hi >= lo) a.rng = [lo, hi];
+      else if (lo || hi) return { ok: false, es: "Pon el rango: desde y hasta.", en: "Set the range: from and to." };
       if (s.cred) a.cred = true;
     }
     if (k === "emer") { if (!cents) return { ok: false, es: "Ponle precio a la salida.", en: "Set the call-out price." }; tope(100_000, "El recargo", "The surcharge", s.sur); const sur = ent(s.sur, 0, 100000); if (sur) a.sur = sur; }
