@@ -34,7 +34,7 @@ export function anuncioOcultoCortaVisitas({ existsSync, falla, sinComent, codigo
   pide("barrerVisitas", 'await retirarUna(c, o.id, grupoVivo(o), "equipo");', "en espera y sin tiempo, se cancela con aviso");
   for (const n of ["candadoAnuncio", "cerrarAnuncio"]) if (!/await candadoNegocio\(c, negocio\); await c\.query\(`select 1 from items [^`]* for (?:share|update)`/.test(F.get(n) ?? "")) falla(G, V, 0, `${n}: los candados van en un orden, negocio y después artículo (el del equipo): al revés, dos a la vez se cortan`);
   for (const [f, n] of [["apps/web/lib/inmuebles.ts", "cambiarEstadoPropiedad"], ["apps/web/lib/autos.ts", "cambiarEstadoCarro"], ["apps/web/lib/vivienda-cola.ts", "revisarMayores"], ["apps/web/lib/ayuda-estafa.ts", "pausarPorAyuda"]]) {
-    const x = new Map(funciones(f)).get(n) ?? "", i = x.indexOf("cerrarAnuncio(c,"), j = x.search(/for update of|update items|update (?:property|vehicle)_listings|\.revisarArticulo\(/);
+    const x = new Map(funciones(f)).get(n) ?? "", i = x.indexOf("cerrarAnuncio(c,"), j = x.search(/for update of|update items|update (?:property|vehicle)_listings/);
     if (i < 0 || j < i) falla(G, f, 0, `${n}: primero cerrarAnuncio(c, negocio, item), y después lo demás`);
   }
   const antes = (n, a, b, msg) => { const x = F.get(n) ?? "", i = x.indexOf(a), j = x.indexOf(b); if (i < 0 || j < 0 || i > j) falla(G, V, 0, `${n}: ${msg}`); };

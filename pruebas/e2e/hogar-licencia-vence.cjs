@@ -69,9 +69,6 @@ let bien = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); bie
     // Dejó de valer sin que pasara su fecha: la retira el equipo, ya no aparece, o lleva días en revisión.
     const limpias = () => q(`update operations set details = details - 'lic_vencida' - 'lic_renovada' where id = any($1::bigint[])`, [mias]);
     for (const st of ['revoked', 'not_found', 'withdrawn']) { await equipo(200); await limpias(); await q(`update licenses set status = $2 where id = $1::bigint`, [lic, st]); await corre(); ok(!!(await de(c1)).venc, `una licencia comprobada que pasa a «${st}» también marca la cita`); }
-    // Junta (1260) · Verificada sin fecha: en su plazo la cita sigue como estaba; pasado el plazo dejó de valer y se marca.
-    for (const [dias, marca] of [[3, false], [-1, true]]) { await equipo(200); await limpias(); await q(`update licenses set expires_on = null, sin_fecha_hasta = fecha_en_ciudad(city_id, now()) + $2::int, checked_at = clock_timestamp() where id = $1::bigint`, [lic, dias]);
-      const f = await v1(`select expires_on is null and sin_fecha_hasta = fecha_en_ciudad(city_id, now()) + $2::int as x from licenses where id = $1::bigint`, [lic, dias]); await corre(); ok(f.x && !!(await de(c1)).venc === marca, `sin fecha y ${marca ? 'pasado su plazo: marca la cita' : 'en su plazo: no la marca'}`); }
     await limpias(); await q(`update licenses set status = 'review', expires_on = null, updated_at = now() where id = $1::bigint`, [lic]);
     await corre(); ok(!(await de(c1)).venc, 'recién mandada a revisión, todavía no');
     await q(`update licenses set updated_at = now() - interval '4 days' where id = $1::bigint`, [lic]);

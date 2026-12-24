@@ -26,6 +26,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const cfgTxt = await valores("insc_grupos_n", "insc_grupos_dias", "fiesta_cancelan_n", "fiesta_cancelan_dias", "fiesta_cancela_cerca_dias");
   // 9w-9b · Cuántos papeles de repartidores esperan (la pestaña «Repartidores · papeles»; sin permiso de Repartidores, sin pestaña).
   const papeles = await papelesPorRevisarN(s);
-  const garantias = await (await import("@/lib/mesa-garantia")).garantiasPorDecidirN(s); // C-11a · mesas con garantía que el cliente no acepta
-  return <Colas papeles={papeles} garantias={garantias} cfgTxt={cfgTxt} esAdmin={s.role === "admin"} ajustes={aj} puedeRepartir={s.puede("colas", "editar")} casos={l.casos} hay={l.hay} pag={l.pag} porPagina={l.porPagina} conteo={l.conteo} vencidos={l.vencidos} total={l.total} visibles={vis} caso={c} puedeAprobar={s.puede("colas", "aprobar")} apelarDias={apelarDias} slas={slas} ayudaH={ayudaH} />;
+  return <Colas papeles={papeles} cfgTxt={cfgTxt} esAdmin={s.role === "admin"} ajustes={aj} puedeRepartir={s.puede("colas", "editar")} casos={l.casos} hay={l.hay} pag={l.pag} porPagina={l.porPagina} conteo={l.conteo} vencidos={l.vencidos} total={l.total} visibles={vis} caso={c} puedeAprobar={s.puede("colas", "aprobar")} apelarDias={apelarDias} slas={slas} ayudaH={ayudaH} />;
 }

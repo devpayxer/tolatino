@@ -1,40 +1,33 @@
 import "server-only";
-import { vendeAlcohol } from "./admin-alcohol-comun";
 import { cfgSql } from "./config";
-import { db, tx } from "./db";
+import { db } from "./db";
 import type { Lang } from "./idioma";
-import { FALTA_FECHA_SQL, PLAZO_SQL, RECOMPROBAR_TOPE_SQL, SIN_FECHA_SQL, tocaComprobar, VISTO_LIC_SQL } from "./licencias-comun";
+import { VISTO_LIC_SQL } from "./licencias-comun";
 
 /* Licencia (APP-NEG-LICENCIA): lo que la licencia le permite al negocio, quién la emitió y cómo verificarla en el
    registro oficial. El texto, el emisor y el enlace al registro salen del catálogo (license_kinds), nunca del dueño.
    Se muestra con su estado real (en revisión, verificada, vencida, no aparece); las retiradas no salen. */
 type Bi = { es: string; en: string };
 export type LicFila = {
-  id: string; kind: string; status: "review" | "valid" | "expired" | "not_found" | "revoked" | "withdrawn" | "sin_fecha" /* 1235 · verificada, sin fecha y con su plazo pasado: no cuenta */; title: Bi; can: Bi; cannot: Bi | null;
+  id: string; kind: string; status: "review" | "valid" | "expired" | "not_found" | "revoked" | "withdrawn"; title: Bi; can: Bi; cannot: Bi | null;
   issuer: Bi; site: string; url: string; label: string; number: string | null; checked: string | null; next: string | null; sort: number;
   vence: string | null; motivo: string | null; estado: string | null; // CA-7a · hasta cuándo vale, por qué no se pudo verificar (LIC_MOTIVO) y el estado que la dio (nulo = el de su ciudad)
   local: boolean; quien?: string | null; // 0690 · la da una autoridad local (sin registro único) y quién la dio, como lo escribió el negocio: solo para su panel y el equipo, nunca en la página pública
-  falta?: boolean; plazo?: string | null; dicha?: string | null; noVence?: boolean; alcohol?: boolean; // 1235 · le falta la fecha, hasta qué día cuenta así, y la que dice el negocio: solo su panel y el equipo
-  recomprobar?: boolean; tope?: string; // 1236 · `vence` es el día en que se vuelve a comprobar (el documento no trae vencimiento); tope: lo más lejos que el equipo la puede poner hoy. Solo su panel y el equipo
-  vale: boolean; // licencia_vale: cuenta hoy. Lo que afirma algo por ella (tarjetaLey) pregunta esto, no el estado
   visto?: string; // lo que miró quien verifica (VISTO_LIC_SQL): solo su panel y el equipo
   caso?: string | null; // su caso abierto en Colas › Licencias: solo el equipo (licenciasTodas)
   member: string | null; who: string | null; // licencia de una persona del equipo (4h-3: Doctores y Profesionales)
 };
 // CA-7a · Una verificada con su fecha pasada se enseña vencida ya, sin esperar a que nadie la cambie (la misma cuenta de permiso_vigente, 0532).
-const COLS = `l.id::text, k.local_issuer as local, l.kind, case when l.status = 'valid' and l.expires_on < fecha_en_ciudad(l.city_id, now()) then 'expired' when ${SIN_FECHA_SQL("l", "k")} then 'sin_fecha' else l.status end as status, l.expires_on::text as vence, l.recomprobar, l.biz_reason as motivo, l.state as estado, coalesce(nullif(l.title, '{}'::jsonb), k.title) as title, k.can, k.cannot, k.issuer, k.registry_site as site,
+const COLS = `l.id::text, k.local_issuer as local, l.kind, case when l.status = 'valid' and l.expires_on < fecha_en_ciudad(l.city_id, now()) then 'expired' else l.status end as status, l.expires_on::text as vence, l.biz_reason as motivo, l.state as estado, coalesce(nullif(l.title, '{}'::jsonb), k.title) as title, k.can, k.cannot, k.issuer, k.registry_site as site,
                       k.registry_url as url, k.number_label as label, l.number, l.checked_at as checked, l.next_review as next, l.sort,
-                      l.member_id::text as member, m.display_name as who, ${FALTA_FECHA_SQL("l", "k")} as falta, ${PLAZO_SQL("l", "k")} as plazo, l.fecha_dicha::text as dicha, k.no_vence as "noVence", k.alcohol, licencia_vale(l.id) as vale`;
+                      l.member_id::text as member, m.display_name as who`;
 const DESDE = `from licenses l join license_kinds k on k.key = l.kind left join business_members m on m.id = l.member_id`;
 const FILAS = `select ${COLS} ${DESDE}`;
 const FILAS_CASA = `select l.issued_by as quien, ${VISTO_LIC_SQL("l")} as visto, ${COLS} ${DESDE}`; // solo el panel del negocio y el equipo
-const FILAS_EQUIPO = `select (select q.id::text from queue_items q where q.queue = 'lic' and q.subject_kind = 'license' and q.subject_id = l.id::text and q.status = 'open') as caso, l.issued_by as quien, ${RECOMPROBAR_TOPE_SQL("l")}::text as tope, ${VISTO_LIC_SQL("l")} as visto, ${COLS} ${DESDE}`;
+const FILAS_EQUIPO = `select (select q.id::text from queue_items q where q.queue = 'lic' and q.subject_kind = 'license' and q.subject_id = l.id::text and q.status = 'open') as caso, l.issued_by as quien, ${VISTO_LIC_SQL("l")} as visto, ${COLS} ${DESDE}`;
 
-/* La página pública: sin lo que es del panel y del equipo (la fecha que dice el negocio y su plazo). La que dejó de contar por falta de fecha, o porque toca volver a comprobarla,
-   se enseña en revisión: no venció. */
-const publica = ({ falta: _f, plazo: _p, dicha: _d, noVence: _n, alcohol: _a, recomprobar, ...x }: LicFila): LicFila => (x.status === "sin_fecha" || tocaComprobar({ ...x, recomprobar }) ? { ...x, status: "review" } : x);
 export async function licenciasDe(businessId: string): Promise<LicFila[]> {
-  return (await db().query<LicFila>(`${FILAS} where l.business_id = $1 and l.member_id is null and l.status <> 'withdrawn' order by l.sort, l.created_at`, [businessId])).rows.map(publica);
+  return (await db().query<LicFila>(`${FILAS} where l.business_id = $1 and l.member_id is null and l.status <> 'withdrawn' order by l.sort, l.created_at`, [businessId])).rows;
 }
 /* Las licencias de cada persona del equipo (solo las que siguen en el equipo). */
 export async function licenciasEquipo(businessId: string): Promise<LicFila[]> {
@@ -61,15 +54,9 @@ export async function licenciaPagina(id: string, lang: Lang) {
   return { id: b.id, nombre: b.name, cant: b.cant ? b.cant[es ? 0 : 1] : null, licencias: lic };
 }
 
-/* Tarjeta «¿PUEDE HACERLO POR LEY?» de la ficha (Pro): la primera licencia que vale con su título y lo que pueden todas las que valen;
-   sin ninguna que valga pero con «lo que no hace», la tarjeta «LO QUE NO HACE» sin enlace. */
-export function tarjetaLey(todas: LicFila[], cant: string | null, lang: Lang) {
-  const lic = todas.filter((x) => x.vale);
-  return dibujaLey(lic, cant, lang);
-}
-/* La misma tarjeta con lo que declaró el negocio y el equipo no ha revisado: quien la pinta dice «Por verificar» (lib/ficha.ts leyDe). */
-export const tarjetaPorVerificar = (lic: LicFila[], cant: string | null, lang: Lang) => dibujaLey(lic.filter((x) => x.status === "review"), cant, lang);
-function dibujaLey(lic: LicFila[], cant: string | null, lang: Lang) {
+/* Tarjeta «¿PUEDE HACERLO POR LEY?» de la ficha (Pro): la primera licencia con su título y lo que pueden todas;
+   sin licencias pero con «lo que no hace», la tarjeta «LO QUE NO HACE» sin enlace. */
+export function tarjetaLey(lic: LicFila[], cant: string | null, lang: Lang) {
   const L = (x: Bi | null) => (x ? x[lang] || x.es : "");
   if (lic.length) return { titulo: L(lic[0]!.title), texto: lic.map((x) => L(x.can)).join(" "), cant, enlace: true };
   return cant ? { titulo: cant, texto: "", cant: null, enlace: false } : null;
@@ -81,39 +68,26 @@ function dibujaLey(lic: LicFila[], cant: string | null, lang: Lang) {
    9n-7 (15 nov) · Empezó con Iglesias, Bienes Raíces y Autos (4ig); ahora cubre TODAS las categorías con licencia (Salud, Profesionales,
    Niños, Educación, Transporte, Fiestas, Noche…): sin lista de categorías, ninguna se queda sin volver a revisión (guardián licenciasVuelvenTodas). */
 export async function barrerLicencias() {
-  // S-58 · Al pasar la fecha, las marcas «con licencia» de la tarjeta y del filtro se rehacen solas (la ficha no las usa: pregunta a licencia_vale en cada consulta).
-  const V = (await db().query<{ b: string }>(
-    `select distinct l.business_id as b from licenses l join business_stats_cache s on s.business_id = l.business_id
-      where l.status = 'valid' and l.kind = any (s.lic_valid) and not licencia_vale(l.id)
-        and not exists (select 1 from licenses o where o.business_id = l.business_id and o.kind = l.kind and o.status = 'valid' and licencia_vale(o.id)) limit 500`)).rows;
-  const F = new (await import("./barrido-uno")).Fallos("licenciasMarcas");
-  if (V.length) {
-    const { recalcularFiltrosNinos } = await import("./ninos"), { recalcularFiltrosTrans } = await import("./transporte"), { recalcularFiltrosSP } = await import("./salud-pro");
-    await F.cada(V, (x) => `negocio ${x.b}`, async (x) => {
-      await tx(async (c) => { await c.query(`select licencias_refrescar($1)`, [x.b]); await recalcularFiltrosNinos(c, x.b); await recalcularFiltrosTrans(c, x.b); await recalcularFiltrosSP(c, x.b); });
-    });
-  }
   const r = await db().query(
     `insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority)
-     select 'lic', 'license', l.id::text, l.business_id, l.city_id, case when l.next_review < (now() at time zone 'America/New_York')::date or (l.expires_on is null and l.sin_fecha_hasta < fecha_en_ciudad(l.city_id, now())) then 'alta' else 'normal' end
-       from licenses l join businesses b on b.id = l.business_id join license_kinds k on k.key = l.kind
-      where l.status = 'valid' and b.status = 'active' and (l.next_review <= (now() at time zone 'America/New_York')::date + ${cfgSql("lic_aviso_dias")} or (l.sin_fecha_hasta is not null and ${FALTA_FECHA_SQL("l", "k")}))
+     select 'lic', 'license', l.id::text, l.business_id, l.city_id, case when l.next_review < (now() at time zone 'America/New_York')::date then 'alta' else 'normal' end
+       from licenses l join businesses b on b.id = l.business_id
+      where l.status = 'valid' and l.next_review is not null and l.next_review <= (now() at time zone 'America/New_York')::date + ${cfgSql("lic_aviso_dias")} and b.status = 'active'
      on conflict do nothing`);
-  F.fin(); // al final: una marca que no se pudo rehacer no deja de abrir los casos
-  return { abiertas: r.rowCount ?? 0, vencidas: V.length };
+  return { abiertas: r.rowCount ?? 0 };
 }
 
 /* CA-7a (P5) · La licencia con fecha (licenses.expires_on) avisa a cada dueña como la de licor: a 30, 7 y 1 día y al vencer, contando en su ciudad. Sin tabla de eventos: la
    marca de entregado de avisar() (notif_once «lic:<licencia>:<vence>:<umbral>:<cuenta>») es la que hace que cada aviso salga una vez y que lo que no quedó se reintente. Que sus
    servicios dejen de salir NO depende de aquí (permiso_vigente compara la fecha en cada consulta). El licor no entra: tiene el suyo (barrerLicenciasAlcohol). */
 export async function barrerLicenciasFecha(): Promise<{ avisados: number }> {
-  const L = (await db().query<{ lic: string; negocio: string; dueno: string; nombre: string; titulo: Bi; vence: string; otra: boolean; marca: string }>(
+  const L = (await db().query<{ lic: string; negocio: string; dueno: string; nombre: string; titulo: Bi; vence: string; marca: string }>(
     `with c as (
-       select l.id, l.business_id, b.name, coalesce(nullif(l.title, '{}'::jsonb), k.title) as titulo, l.expires_on, l.recomprobar, l.expires_on - fecha_en_ciudad(l.city_id, now()) as quedan
+       select l.id, l.business_id, b.name, coalesce(nullif(l.title, '{}'::jsonb), k.title) as titulo, l.expires_on, l.expires_on - fecha_en_ciudad(l.city_id, now()) as quedan
          from licenses l join license_kinds k on k.key = l.kind and not k.alcohol join businesses b on b.id = l.business_id and b.status = 'active'
         where l.status = 'valid' and l.expires_on between (now() at time zone 'America/New_York')::date - 8 and (now() at time zone 'America/New_York')::date + 31
      ), e as (select c.*, case when quedan < 0 then 'vencida' when quedan <= 1 then '1' when quedan <= 7 then '7' else '30' end as marca from c where quedan between -7 and 30)
-     select e.id::text as lic, e.business_id as negocio, m.user_id::text as dueno, e.name as nombre, e.titulo, e.expires_on::text as vence, e.recomprobar as otra, e.marca
+     select e.id::text as lic, e.business_id as negocio, m.user_id::text as dueno, e.name as nombre, e.titulo, e.expires_on::text as vence, e.marca
        from e join business_members m on m.business_id = e.business_id and m.status = 'active' and m.kind = 'owner' and m.user_id is not null
       where not exists (select 1 from notif_once n where n.key = 'lic:' || e.id || ':' || e.expires_on || ':' || e.marca || ':' || m.user_id)
       order by e.id, m.user_id limit 300`)).rows;
@@ -121,35 +95,12 @@ export async function barrerLicenciasFecha(): Promise<{ avisados: number }> {
   const B = new (await import("./barrido-uno")).Fallos("licenciasFecha");
   let avisados = 0;
   await B.cada(L, (a) => `licencia ${a.lic} a ${a.dueno}`, async (a) => {
-    const quedo = await avisar(a.dueno, `biz_licencia_${a.otra ? "comprobar_" : ""}${a.marca}`, { negocio: a.nombre, licencia: a.titulo, fecha: fechaLarga(a.vence) }, { unaVez: `lic:${a.lic}:${a.vence}:${a.marca}`, ref: ["license", a.lic], href: `/panel/${a.negocio}/pagina/lic` });
+    const quedo = await avisar(a.dueno, `biz_licencia_${a.marca}`, { negocio: a.nombre, licencia: a.titulo, fecha: fechaLarga(a.vence) }, { unaVez: `lic:${a.lic}:${a.vence}:${a.marca}`, ref: ["license", a.lic], href: `/panel/${a.negocio}/pagina/lic` });
     if (quedo === false) throw new Error("el aviso no quedó (se reintenta en la siguiente corrida)");
     avisados++;
   });
-  await avisarPlazos(B, () => { avisados++; });
   B.fin();
   return { avisados };
-}
-
-/* 1235 · La verificada sin fecha: al empezar su plazo, a 7 días y al pasar (biz_licencia_fecha, _7 y _paso), una vez cada uno y por dueña (la misma marca de entregado, con el plazo
-   en la clave). Dice dónde se escribe: Tus licencias, la hoja de la persona o, si es de licor, Entrega › Alcohol. Que deje de contar NO depende de aquí: licencia_vale. */
-async function avisarPlazos(B: import("./barrido-uno").Fallos, listo: () => void) {
-  const L = (await db().query<{ lic: string; negocio: string; dueno: string; nombre: string; titulo: Bi; plazo: string; marca: "" | "_7" | "_paso"; persona: string | null; alcohol: boolean; cat: string }>(
-    `with c as (
-       select l.id, l.business_id, l.member_id, k.alcohol, b.category_id as cat, b.name, coalesce(nullif(l.title, '{}'::jsonb), k.title) as titulo, l.sin_fecha_hasta as plazo, l.sin_fecha_hasta - fecha_en_ciudad(l.city_id, now()) as quedan
-         from licenses l join license_kinds k on k.key = l.kind join businesses b on b.id = l.business_id and b.status = 'active'
-        where l.status = 'valid' and l.expires_on is null and l.sin_fecha_hasta > fecha_en_ciudad(l.city_id, now()) - 9 and ${FALTA_FECHA_SQL("l", "k")}
-     ), e as (select c.*, case when quedan < 0 then '_paso' when quedan <= 7 then '_7' else '' end as marca from c where quedan >= -7)
-     select e.id::text as lic, e.business_id as negocio, m.user_id::text as dueno, e.name as nombre, e.titulo, e.plazo::text, e.marca, e.member_id::text as persona, e.alcohol, e.cat
-       from e join business_members m on m.business_id = e.business_id and m.status = 'active' and m.kind = 'owner' and m.user_id is not null
-      where not exists (select 1 from notif_once n where n.key = 'lic_fecha:' || e.id || ':' || e.plazo || ':' || e.marca || ':' || m.user_id)
-      order by e.id, m.user_id limit 300`)).rows;
-  const { avisar } = await import("./avisos");
-  await B.cada(L, (a) => `plazo de la licencia ${a.lic} a ${a.dueno}`, async (a) => {
-    const [donde, ruta] = a.alcohol && vendeAlcohol(a.cat) ? [{ es: "Entrega › Alcohol", en: "Delivery › Alcohol" }, "entrega"] : a.persona ? [{ es: "su hoja de Tu equipo", en: "their page in Your team" }, "pagina/equipo"] : [{ es: "Tu página › Tus licencias", en: "Your page › Your licenses" }, "pagina/lic"];
-    const quedo = await avisar(a.dueno, `biz_licencia_fecha${a.marca}`, { negocio: a.nombre, licencia: a.titulo, fecha: fechaLarga(a.plazo), donde }, { unaVez: `lic_fecha:${a.lic}:${a.plazo}:${a.marca}`, ref: ["license", a.lic], href: `/panel/${a.negocio}/${ruta}` });
-    if (quedo === false) throw new Error("el aviso no quedó (se reintenta en la siguiente corrida)");
-    listo();
-  });
 }
 
 /* 9al-1 (BQ; plan alcohol.md §4.1 punto 3) · La licencia de LICOR: el barrido solo hace lo VISIBLE. Que deje de vender al pasar su fecha no depende de

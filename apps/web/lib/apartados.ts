@@ -571,11 +571,6 @@ async function devolverStock(c: PoolClient, op: string) {
   await c.query(`update items i set stock_left = i.stock_left + l.qty, updated_at = now() from operation_lines l where l.operation_id = $1::bigint and l.item_id = i.id and l.status = 'ok' and l.variant_id is null and i.stock_mode = 'qty'`, [op]);
   await c.query(`update item_variants v set stock_left = least(9999, v.stock_left + l.qty), updated_at = now() from operation_lines l where l.operation_id = $1::bigint and l.variant_id = v.id and l.status = 'ok'`, [op]);
 }
-/* Un apartado que nadie aceptó y se cierra solo (lib/partes-cierre.ts), dentro de su transacción: lo apartado vuelve al estante y su plan de pagos por empezar se cierra. Un encargo no tomó existencias. */
-export async function soltarSinAceptar(c: PoolClient, op: string): Promise<void> {
-  if (!(await c.query(`select 1 from operation_encargos where operation_id = $1::bigint`, [op])).rowCount) await devolverStock(c, op);
-  await (await import("./layaway")).cerrarPlanPendiente(c, op, "cancelled");
-}
 const cerrarPropuestas = (c: PoolClient, op: string, st: "declined" | "expired") => c.query(`update change_proposals set status = $2, answered_at = now() where operation_id = $1::bigint and status = 'open'`, [op, st]);
 /* P-1 · El impuesto se recalcula solo en lo que lo llevaba al enviarlo (details.imp: pagado en línea y envío), con la tasa que
    guardó cada línea (nunca la de hoy); lo de antes y lo de la caja, sin él. */

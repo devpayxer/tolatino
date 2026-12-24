@@ -16,7 +16,7 @@ const casos = [
   ['direccionSinTerceros', MA, 'contarToque(b.id, "directions", "mapa"); abrirComoLlegar(', 'contarToque(b.id, "directions", "mapa"); window.open(`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`); abrirComoLlegar('],
   ['direccionSinTerceros', CL, 'if (/iPhone|iPad|iPod/.test(ua)) return `maps://?daddr=', 'if (/iPhone|iPad|iPod/.test(ua)) return `https://maps.apple.com/?daddr='],
   ['direccionSinTerceros', D, '  return tx(async (c) => {\n    await c.query(`set local statement_timeout = ${TOPE_MS}`);\n    const r = await c.query<Sugerencia>(', '  void fetch("https://api.geoapify.com/v1/geocode/autocomplete");\n  return tx(async (c) => {\n    await c.query(`set local statement_timeout = ${TOPE_MS}`);\n    const r = await c.query<Sugerencia>('],
-  ['direccionSinTerceros', DC, 'fetch("/api/direcciones", {', 'fetch("https://photon.komoot.io/api/", {'],
+  ['direccionSinTerceros', DC, 'const r = await fetch(`/api/direcciones?${p}`', 'const r = await fetch(`https://photon.komoot.io/api/?${p}`'],
   ['direccionSinTerceros', MP, 'const tiles = teselas(centro, Z, W, H, 1)', 'const tiles = [] as ReturnType<typeof teselas>; void teselas; const _t = (centro, Z, W, H, 1)'],
   ['direccionSinTerceros', GEN, 'BASE="${DIRECCIONES_ESPEJO:-https://www2.census.gov/geo/tiger}"', 'BASE="${DIRECCIONES_ESPEJO:-https://nominatim.openstreetmap.org}"'],
   // autocompletarRapido: sin el índice por prefijo, sin el límite del CTE, sin recortar las sugerencias, sin tope de tiempo, sin la espera de la pantalla,

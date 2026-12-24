@@ -3,14 +3,13 @@
    ¿Para quién es? + ¿Para qué es la cita? (opcional, solo lo ve el consultorio) → 2 Día y hora (con quién: solo con licencia
    verificada) → 3 Revisa y envía (911, resumen, precio con o sin seguro, cómo se paga: hoy $0, intérprete, avisos). En el
    teléfono un paso a la vez; en escritorio todo en una página con la columna. El servidor decide horas, seguro y precio. */
-import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { refrescar } from "@/lib/nativo/senal";
 import { esGratis } from "@/lib/total-servicio";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { HorasSalud } from "@/lib/citas-salud";
-import { aceptan, compat, nombreSeguro, precioSalud, queLlevar, sinSeguroDe, type SeguroRef } from "@/lib/salud-compat";
+import { compat, nombreSeguro, precioSalud, queLlevar, sinSeguroDe, type SeguroRef } from "@/lib/salud-compat";
 import type { SaludPublico } from "@/lib/salud-publico";
 import { SaSeguro, useSalud } from "../Salud";
 import { horasDeConsulta, pedirConsulta } from "./acciones";
@@ -69,7 +68,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
     if (!listo || ocupado || hSel == null || !segSel) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await pedirConsulta(sa.negocio.id, { svc: s.id, vistoGratis: esGratis(s), visto: { total: segRef && aceptan(sa.clinica, segRef) ? 0 : sinP ?? 0 }, con, i, m: hSel, seg: segSel, para, why, nota, interp, sms, pagoSin: pideSin && pagoSin, clave: clave.current })
+    const r = await pedirConsulta(sa.negocio.id, { svc: s.id, vistoGratis: esGratis(s), con, i, m: hSel, seg: segSel, para, why, nota, interp, sms, pagoSin: pideSin && pagoSin, clave: clave.current })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { router.push(`/cita/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
@@ -183,7 +182,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
     </div>
   );
   const emer = <div className="flex items-start gap-[11px] rounded-2xl bg-danger/[.07] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="emergency" size={17} color="var(--tl-danger)" /></span><span className="flex-1 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/75">{E2("Si es una emergencia, llama al 911. No esperes una cita.", "If it is an emergency, call 911. Do not wait for an appointment.")}</span></div>;
-  const errorBox = error ? <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   // Si confirma al instante no hay plazo que decir (como en Booking y Visita). Con un seguro que revisar espera al consultorio aunque confirme solo (pedirConsulta).
   const antes = sa.auto && !(cp?.ok && !cp.sinSeguro) ? null : <PlazoAntes negocio={sa.negocio.id} i={i} m={hSel} quien={sa.negocio.nombre} es={es} />;
   const enviarL = E2("Enviar solicitud", "Send request");

@@ -41,11 +41,13 @@ Cada cambio queda en la auditoría.
 **El techo de Free** (los 10 pedidos, citas o solicitudes en línea al mes) es el de hoy: To'Latino lo fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
 
 ## Preguntas frecuentes
+**¿Escribo los centavos con punto o con coma?** Como quieras: «12.50» y «12,50» son $12.50, y debajo sale «Se lee $12.50». Si escribes «1.250», te pregunta si es 1.25 o 1,250.
+
+**¿Por qué me pide confirmar un precio?** Porque cambia diez veces o más (de $12.75 a $127.50, por ejemplo): te enseña el antes y el después. Toca **Sí, guardar** o **Corregir**.
+
 **¿Qué pongo en «Alergias y dieta»?** De cada alérgeno dices si el plato lo lleva o no lo lleva. Lo que no toques sale en tu página como «el negocio no lo ha dicho»: nunca lo ponemos como «no lleva» por ti. Marca «no lleva» solo si estás seguro, también de lo que se cocina al lado.
 
 **¿Y si el alérgeno viene en una opción?** Ábrela en **Opciones** y dilo ahí, en «Alergias y dieta de esta opción». Cuando el cliente la elige, su hoja le avisa.
-
-**¿Puedo no atender peticiones de alergia?** Sí. Cuando veas **Peticiones de alergia** en Horarios, elige **No las atiendo**: al pagar, el cliente lee que no las atiendes y que te llame. Si no tocas nada, las atiendes.
 
 **¿Por qué no me deja guardar?** Porque algo se contradice, por ejemplo un plato vegano que lleva lácteos. El aviso dice qué corregir.
 
@@ -99,11 +101,13 @@ Every change is recorded in the audit.
 shows the one in force at that moment.
 
 ### FAQ
+**Do I type cents with a point or a comma?** Either way: “12.50” and “12,50” are $12.50, and “Reads as $12.50” shows below. If you type “1.250”, it asks whether it is 1.25 or 1,250.
+
+**Why does it ask me to confirm a price?** Because it changes ten times or more (from $12.75 to $127.50, for example): it shows the before and after. Tap **Yes, save** or **Fix it**.
+
 **What do I put in “Allergies and diet”?** For each allergen you say whether the item contains it or is free of it. What you leave untouched shows on your page as “the business hasn't said”: we never mark it as free of it for you. Mark “free of” only if you are sure, including what is cooked next to it.
 
 **What if the allergen comes in an option?** Open it in **Options** and say it there, under “Allergies and diet of this option”. When the customer picks it, their sheet warns them.
-
-**Can I choose not to take allergy requests?** Yes. When you see **Allergy requests** in Hours, choose **I don’t take them**: at checkout the client reads that you don’t take them and to call you. If you change nothing, you take them.
 
 **Why can't I save?** Because something contradicts itself, for example a vegan item that contains dairy. The notice says what to fix.
 

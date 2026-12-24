@@ -5,7 +5,6 @@
    8f · Y lo demás de TLReporte: la captura de la pantalla (solo en la app; queda en el teléfono hasta «Enviar»), agitar para reportar (solo en las
    builds de prueba: lo enciende el servidor con beta_agitar) y los cierres de la vez anterior (MetricKit en iOS, ApplicationExitInfo y el
    manejador de excepciones en Android), que lib/nativo/errores.ts manda a /api/errores. En la web no hay captura, ni agitar, ni cierres. */
-import { rutaTapada } from "../errores/rutas-con-codigo";
 import { plugin } from "./puente";
 
 type Escucha = { remove(): Promise<void> };
@@ -19,7 +18,7 @@ type ConEscucha = { addListener(e: "agitado", f: () => void): Promise<Escucha> }
 const ANILLO = 200, memoria: string[] = [];
 
 /* La familia de una ruta: los números, códigos y tokens se tapan. */
-export const familia = (ruta: string) => rutaTapada(ruta, (s) => /\d/.test(s)).slice(0, 80);
+export const familia = (ruta: string) => ruta.split("?")[0]!.replace(/\/[^/]*\d[^/]*/g, "/:n").slice(0, 80);
 const linea = (t: string) => `${new Date().toISOString().slice(11, 19)} ${t.replace(/[\u0000-\u001F\u007F]/g, " ").slice(0, 160)}`;
 
 export async function anotar(texto: string): Promise<void> {

@@ -9,7 +9,7 @@ begin
         from businesses x join cities ci on ci.id = x.city_id cross join lateral (select ((now() at time zone ci.timezone) - interval '6 hours')::date as hoy) h
         cross join lateral (select h.hoy - (case when ((extract(dow from h.hoy)::int - 6 + 7) % 7) = 0 then 7 else ((extract(dow from h.hoy)::int - 6 + 7) % 7) end) as d) n where x.id = b), '{m:bachata,m:salsa,m:tipico,m:mixto}'::text[],
           '{"es":"Bachata y merengue · DJ Kelvin","en":"Bachata and merengue · DJ Kelvin"}'::jsonb, '{"es":"Sin gorra ni chancletas","en":"No caps or flip-flops"}'::jsonb from businesses where id = b;
-  insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review, checked_at, expires_on) select b, 'pa_plcb', '{"es":"Licencia de licor (PLCB)","en":"Liquor license (PLCB)"}'::jsonb, null, 'R-10000', 'valid', city_id, 'semilla', 1, now(), now() + interval '1 year', now(), (now() + interval '1 year')::date from businesses where id = b and not exists (select 1 from licenses where business_id = b and kind = 'pa_plcb');
+  insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review) select b, 'pa_plcb', '{"es":"Licencia de licor (PLCB)","en":"Liquor license (PLCB)"}'::jsonb, null, 'R-10000', 'valid', city_id, 'semilla', 1, now(), now() + interval '1 year' from businesses where id = b and not exists (select 1 from licenses where business_id = b and kind = 'pa_plcb');
 end $$;
 do $$
 declare b text := 'mambo-lounge';
@@ -20,7 +20,7 @@ begin
         from businesses x join cities ci on ci.id = x.city_id cross join lateral (select ((now() at time zone ci.timezone) - interval '6 hours')::date as hoy) h
         cross join lateral (select h.hoy - 1 as d) n where x.id = b), '{m:mixto,m:salsa}'::text[],
           '{"es":"Salsa de fondo · hookah","en":"Background salsa · hookah"}'::jsonb, null from businesses where id = b;
-  insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review, checked_at, expires_on) select b, 'pa_plcb', '{"es":"Licencia de licor (PLCB)","en":"Liquor license (PLCB)"}'::jsonb, null, 'R-10731', 'valid', city_id, 'semilla', 1, now(), now() + interval '1 year', now(), (now() + interval '1 year')::date from businesses where id = b and not exists (select 1 from licenses where business_id = b and kind = 'pa_plcb');
+  insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review) select b, 'pa_plcb', '{"es":"Licencia de licor (PLCB)","en":"Liquor license (PLCB)"}'::jsonb, null, 'R-10731', 'valid', city_id, 'semilla', 1, now(), now() + interval '1 year' from businesses where id = b and not exists (select 1 from licenses where business_id = b and kind = 'pa_plcb');
 end $$;
 do $$
 declare b text := 'el-rincon-sports';
@@ -31,7 +31,7 @@ begin
         from businesses x join cities ci on ci.id = x.city_id cross join lateral (select ((now() at time zone ci.timezone) - interval '6 hours')::date as hoy) h
         cross join lateral (select h.hoy - 1 as d) n where x.id = b), '{m:mixto}'::text[],
           '{"es":"Fútbol y béisbol en 12 pantallas","en":"Soccer and baseball on 12 screens"}'::jsonb, null from businesses where id = b;
-  insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review, checked_at, expires_on) select b, 'pa_plcb', '{"es":"Licencia de licor (PLCB)","en":"Liquor license (PLCB)"}'::jsonb, null, 'R-12924', 'valid', city_id, 'semilla', 1, now(), now() + interval '1 year', now(), (now() + interval '1 year')::date from businesses where id = b and not exists (select 1 from licenses where business_id = b and kind = 'pa_plcb');
+  insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review) select b, 'pa_plcb', '{"es":"Licencia de licor (PLCB)","en":"Liquor license (PLCB)"}'::jsonb, null, 'R-12924', 'valid', city_id, 'semilla', 1, now(), now() + interval '1 year' from businesses where id = b and not exists (select 1 from licenses where business_id = b and kind = 'pa_plcb');
 end $$;
 do $$
 declare b text := 'club-caliente';
@@ -42,7 +42,7 @@ begin
         from businesses x join cities ci on ci.id = x.city_id cross join lateral (select ((now() at time zone ci.timezone) - interval '6 hours')::date as hoy) h
         cross join lateral (select h.hoy - (case when ((extract(dow from h.hoy)::int - 6 + 7) % 7) = 0 then 7 else ((extract(dow from h.hoy)::int - 6 + 7) % 7) end) as d) n where x.id = b), '{m:reggaeton,m:mixto}'::text[],
           '{"es":"Reguetón y dembow · DJ Flow","en":"Reggaeton and dembow · DJ Flow"}'::jsonb, '{"es":"Sin ropa deportiva","en":"No athletic wear"}'::jsonb from businesses where id = b;
-  insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review, checked_at, expires_on) select b, 'pa_plcb', '{"es":"Licencia de licor (PLCB)","en":"Liquor license (PLCB)"}'::jsonb, null, 'R-11462', 'valid', city_id, 'semilla', 1, now(), now() + interval '1 year', now(), (now() + interval '1 year')::date from businesses where id = b and not exists (select 1 from licenses where business_id = b and kind = 'pa_plcb');
+  insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review) select b, 'pa_plcb', '{"es":"Licencia de licor (PLCB)","en":"Liquor license (PLCB)"}'::jsonb, null, 'R-11462', 'valid', city_id, 'semilla', 1, now(), now() + interval '1 year' from businesses where id = b and not exists (select 1 from licenses where business_id = b and kind = 'pa_plcb');
 end $$;
 do $$
 declare b text := 'karaoke-estrella';
@@ -53,7 +53,7 @@ begin
         from businesses x join cities ci on ci.id = x.city_id cross join lateral (select ((now() at time zone ci.timezone) - interval '6 hours')::date as hoy) h
         cross join lateral (select h.hoy - 1 as d) n where x.id = b), '{m:mixto}'::text[],
           '{"es":"Karaoke en español · 30.000 canciones","en":"Spanish karaoke · 30,000 songs"}'::jsonb, null from businesses where id = b;
-  insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review, checked_at, expires_on) select b, 'pa_plcb', '{"es":"Licencia de licor (PLCB)","en":"Liquor license (PLCB)"}'::jsonb, null, 'R-13655', 'valid', city_id, 'semilla', 1, now(), now() + interval '1 year', now(), (now() + interval '1 year')::date from businesses where id = b and not exists (select 1 from licenses where business_id = b and kind = 'pa_plcb');
+  insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review) select b, 'pa_plcb', '{"es":"Licencia de licor (PLCB)","en":"Liquor license (PLCB)"}'::jsonb, null, 'R-13655', 'valid', city_id, 'semilla', 1, now(), now() + interval '1 year' from businesses where id = b and not exists (select 1 from licenses where business_id = b and kind = 'pa_plcb');
 end $$;
 do $$
 declare b text := 'cantina-don-beto';
@@ -74,7 +74,7 @@ begin
         from businesses x join cities ci on ci.id = x.city_id cross join lateral (select ((now() at time zone ci.timezone) - interval '6 hours')::date as hoy) h
         cross join lateral (select h.hoy - (case when ((extract(dow from h.hoy)::int - 6 + 7) % 7) = 0 then 7 else ((extract(dow from h.hoy)::int - 6 + 7) % 7) end) as d) n where x.id = b), '{m:salsa}'::text[],
           '{"es":"Salsa en vivo con Orquesta La Sabrosura · clase 8 PM","en":"Live salsa with Orquesta La Sabrosura · 8 PM class"}'::jsonb, null from businesses where id = b;
-  insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review, checked_at, expires_on) select b, 'pa_plcb', '{"es":"Licencia de licor (PLCB)","en":"Liquor license (PLCB)"}'::jsonb, null, 'R-12193', 'valid', city_id, 'semilla', 1, now(), now() + interval '1 year', now(), (now() + interval '1 year')::date from businesses where id = b and not exists (select 1 from licenses where business_id = b and kind = 'pa_plcb');
+  insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review) select b, 'pa_plcb', '{"es":"Licencia de licor (PLCB)","en":"Liquor license (PLCB)"}'::jsonb, null, 'R-12193', 'valid', city_id, 'semilla', 1, now(), now() + interval '1 year' from businesses where id = b and not exists (select 1 from licenses where business_id = b and kind = 'pa_plcb');
 end $$;
 do $$
 declare b text := 'billar-los-amigos';
@@ -115,7 +115,7 @@ begin
         from businesses x join cities ci on ci.id = x.city_id cross join lateral (select ((now() at time zone ci.timezone) - interval '6 hours')::date as hoy) h
         cross join lateral (select h.hoy - 1 as d) n where x.id = b), '{m:mixto}'::text[],
           '{"es":"DJ de lounge desde las 9 PM","en":"Lounge DJ from 9 PM"}'::jsonb, '{"es":"Casual elegante","en":"Smart casual"}'::jsonb from businesses where id = b;
-  insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review, checked_at, expires_on) select b, 'pa_plcb', '{"es":"Licencia de licor (PLCB)","en":"Liquor license (PLCB)"}'::jsonb, null, 'R-14386', 'valid', city_id, 'semilla', 1, now(), now() + interval '1 year', now(), (now() + interval '1 year')::date from businesses where id = b and not exists (select 1 from licenses where business_id = b and kind = 'pa_plcb');
+  insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review) select b, 'pa_plcb', '{"es":"Licencia de licor (PLCB)","en":"Liquor license (PLCB)"}'::jsonb, null, 'R-14386', 'valid', city_id, 'semilla', 1, now(), now() + interval '1 year' from businesses where id = b and not exists (select 1 from licenses where business_id = b and kind = 'pa_plcb');
 end $$;
 do $$
 declare b text := 'bar-el-cibao';

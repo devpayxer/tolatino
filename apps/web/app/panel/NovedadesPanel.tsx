@@ -1,7 +1,7 @@
 "use client";
 /* Novedades en el panel (Panel v2 · sub 'nov', det 'nov:{id}', editor 'nov:new' / 'nov:edit:{id}'). Las publicaciones y
    sus cifras llegan del servidor; el estado (en vivo, programada, terminada, oculta) se deriva de sus fechas. */
-import { candadoPro, ctaPro, siVendePro } from "./pro-cta";
+import { ctaPro } from "./pro-cta";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { ItemNov, NovPanel, NovPanelDet, Tipo } from "@/lib/novedades";
 import { subirFoto } from "@/lib/subir-foto";
@@ -10,7 +10,7 @@ import type { Ctx, Editor } from "./Panel";
 
 export type NovData = { lista?: NovPanel; det?: NovPanelDet | null; items?: ItemNov[]; eventos?: { id: string; t: { es: string; en: string }; dia: string; vivo: boolean }[]; vacantes?: { id: string; t: { es: string; en: string } }[] };
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
-import { usd as money } from "@/lib/dinero-comun";
+import { centavosDe, enteroDe, leerDinero, leerEntero, malEscrito, noSiMal, tecleo, usd as money, cajaDinero, cajaCantidad } from "@/lib/dinero-comun";
 const NOVT = (c: Ctx): [Tipo, string, string][] => [
   ["oferta", c.E2("Oferta", "Deal"), "dollar"], ["hoy", c.E2("Hoy hay", "Today"), "hot"], ["aviso", c.E2("Aviso de horario", "Hours notice"), "clock"],
   ["encuesta", c.E2("Encuesta", "Poll"), "help"], ["novedad", c.E2("Novedad", "News"), "news"], ["cupon", c.E2("Cupón para seguidores", "Follower coupon"), "dollar"],
@@ -40,7 +40,7 @@ function cuando(c: Ctx, n: { st: string; publish: string; ends: string | null; t
 export function novBloques(c: Ctx): Sec {
   const { E2, d } = c, N = c.nov?.lista, out: (Bloque | null)[] = [];
   if (!d.pro) {
-    out.push(candadoPro(c, E2("Publica ofertas y avisos", "Post deals and notices"), E2("Salen en tu página: ofertas que se piden desde la novedad, «Hoy hay», avisos de horario y encuestas.", "They show on your page: deals ordered from the update, “Today”, hours notices and polls.")));
+    out.push({ type: "lock", t: E2("Publica ofertas y avisos", "Post deals and notices"), s: E2("Salen en tu página: ofertas que se piden desde la novedad, «Hoy hay», avisos de horario y encuestas.", "They show on your page: deals ordered from the update, “Today”, hours notices and polls."), ...ctaPro(c, E2("Ver Pro", "See Pro")) });
     return { blocks: out, ed: null };
   }
   if (!N) return { blocks: out, ed: null };
@@ -211,17 +211,17 @@ function editor(c: Ctx, id: string): Sec {
         : E2("Este evento aún no está publicado: la novedad sale cuando lo esté.", "This event is not live yet: the update shows once it is.") });
     }
   }
-  const bf = it ? it.cents : 0, nw = Math.round(Number(x.now) * 100);
+  const bf = it ? it.cents : 0, nw = centavosDe(x.now, 0);
   // 9n-21 · Cupón para seguidores (diseño Novedades: código visible solo si sigues; demo SABOR3 −$3 desde $15). Lo revisa el servidor al guardar y al pedir.
-  const cOff = Math.round(Number(x.cOff) * 100), cMin = Math.round(Number(x.cMin) * 100), cUses = Math.floor(Number(x.cUses));
+  const cOff = centavosDe(x.cOff, 0), cMin = centavosDe(x.cMin, 0), cUses = enteroDe(x.cUses, 0);
   const cupOk = /^[A-Z0-9]{4,12}$/.test(x.cCode) && cOff >= 100 && cOff <= 5000 && cMin >= cOff + 100 && cMin <= 20000 && cUses >= 1 && cUses <= 500 && x.ends !== "no";
   if (ty === "cupon") {
     const usados = edita ? ed?.coupon_usados ?? 0 : 0;
     out.push({ type: "group", k: E2("EL CUPÓN", "THE COUPON") },
       { type: "field", k: E2("CÓDIGO", "CODE"), val: x.cCode, ph: "SABOR3", max: 12, lock: usados > 0, help: E2("De 4 a 12 letras o números. Solo lo ven quienes te siguen.", "4 to 12 letters or numbers. Only your followers see it."), onChange: (v) => F.set({ cCode: v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12) }) },
-      { type: "field", k: E2("DESCUENTO", "DISCOUNT"), val: x.cOff, pre: "$", im: "decimal", max: 5, lock: usados > 0, help: E2("De $1 a $50. Lo pones tú: sale de lo que cobras.", "$1 to $50. You give it: it comes out of what you charge."), onChange: (v) => F.set({ cOff: v.replace(/[^\d.]/g, "").slice(0, 5) }) },
-      { type: "field", k: E2("COMPRA MÍNIMA", "MINIMUM ORDER"), val: x.cMin, pre: "$", im: "decimal", max: 6, lock: usados > 0, help: E2("Al menos $1 más que el descuento.", "At least $1 more than the discount."), onChange: (v) => F.set({ cMin: v.replace(/[^\d.]/g, "").slice(0, 6) }) },
-      { type: "field", k: E2("CUÁNTOS USOS EN TOTAL", "HOW MANY USES IN TOTAL"), val: x.cUses, im: "numeric", max: 3, help: E2("Cada persona lo usa una vez. Si un pedido no sigue, el uso vuelve.", "Each person uses it once. If an order does not go through, the use comes back."), onChange: (v) => F.set({ cUses: v.replace(/\D/g, "").slice(0, 3) }) },
+      cajaDinero(E2, { k: E2("DESCUENTO", "DISCOUNT"), val: x.cOff, cero: false, lock: usados > 0, help: E2("De $1 a $50. Lo pones tú: sale de lo que cobras.", "$1 to $50. You give it: it comes out of what you charge."), onChange: (v) => F.set({ cOff: v }) }),
+      cajaDinero(E2, { k: E2("COMPRA MÍNIMA", "MINIMUM ORDER"), val: x.cMin, cero: false, lock: usados > 0, help: E2("Al menos $1 más que el descuento.", "At least $1 more than the discount."), onChange: (v) => F.set({ cMin: v }) }),
+      cajaCantidad(E2, { k: E2("CUÁNTOS USOS EN TOTAL", "HOW MANY USES IN TOTAL"), val: x.cUses, decimales: 0, cero: false, help: E2("Cada persona lo usa una vez. Si un pedido no sigue, el uso vuelve.", "Each person uses it once. If an order does not go through, the use comes back."), onChange: (v) => F.set({ cUses: v }) }),
       { type: "note", tone: usados > 0 ? "warn" : "info", icon: "dollar", t: usados > 0
         ? E2(`Ya se usó ${usados} ${usados === 1 ? "vez" : "veces"}: el código, el descuento y el mínimo no cambian. Para otro, termínalo y crea uno nuevo.`, `Already used ${usados} ${usados === 1 ? "time" : "times"}: the code, discount and minimum do not change. For another, end it and create a new one.`)
         : E2("Vale en pedidos en línea de tu negocio, una vez por persona, mientras la novedad esté en vivo. Siempre vence.", "It works on your online orders, once per person, while the update is live. It always expires.") });
@@ -230,9 +230,9 @@ function editor(c: Ctx, id: string): Sec {
   if (ty === "oferta") {
     out.push({ type: "group", k: E2("EL PRECIO", "THE PRICE") },
       // El precio normal es el de tu menú (no se escribe): así el «antes» siempre es verdad.
-      { type: "field", k: `${E2("PRECIO NORMAL", "REGULAR PRICE")}${it?.peso ? E2(" · POR LIBRA", " · PER POUND") : ""}`, val: it ? (it.cents / 100).toFixed(2) : "", pre: "$", lock: true,
-        help: it?.shop ? E2("Es el de tu catálogo. Para cambiarlo, edita el producto.", "It is your catalog price. To change it, edit the product.") : E2("Es el de tu menú. Para cambiarlo, edita el plato.", "It is your menu price. To change it, edit the dish."), onChange: () => undefined },
-      { type: "field", k: `${E2("PRECIO DE LA OFERTA", "DEAL PRICE")}${it?.peso ? E2(" · POR LIBRA", " · PER POUND") : ""}`, val: x.now, pre: "$", im: "decimal", max: 6, onChange: (v) => F.set({ now: v.replace(/[^\d.]/g, "").slice(0, 6) }) });
+      cajaDinero(E2, { k: `${E2("PRECIO NORMAL", "REGULAR PRICE")}${it?.peso ? E2(" · POR LIBRA", " · PER POUND") : ""}`, val: it ? (it.cents / 100).toFixed(2) : "", cero: true, lock: true,
+        help: it?.shop ? E2("Es el de tu catálogo. Para cambiarlo, edita el producto.", "It is your catalog price. To change it, edit the product.") : E2("Es el de tu menú. Para cambiarlo, edita el plato.", "It is your menu price. To change it, edit the dish."), onChange: () => undefined }),
+      cajaDinero(E2, { k: `${E2("PRECIO DE LA OFERTA", "DEAL PRICE")}${it?.peso ? E2(" · POR LIBRA", " · PER POUND") : ""}`, val: x.now, cero: false, onChange: (v) => F.set({ now: v }) }));
     if (it?.peso) out.push({ type: "note", tone: "info", icon: "scale", t: E2("Va por libra: el pedido se cobra lo que pese, a este precio por libra, mientras la oferta esté en vivo.", "Sold by the pound: the order is charged what it weighs, at this price per pound, while the deal is live.") });
     if (nw > 0 && bf > 0) out.push(nw < bf ? { type: "note", tone: "ok", icon: "dollar", t: E2(`Ahorran ${money(bf - nw)}${lbIt} · ${Math.round((1 - nw / bf) * 100)} % menos.`, `They save ${money(bf - nw)}${lbIt} · ${Math.round((1 - nw / bf) * 100)}% off.`) }
       : { type: "note", tone: "danger", t: E2("El precio de la oferta tiene que ser menor que el normal.", "The deal price must be lower than the regular one.") });
@@ -277,9 +277,9 @@ function editor(c: Ctx, id: string): Sec {
   const valid = x.title.trim().length >= 3 && (ty !== "cupon" || cupOk) && (ty !== "oferta" || (!!it && nw > 0 && nw < bf)) && (ty !== "encuesta" || poll.length >= 2) && (ty !== "aviso" || !!x.day.trim()) && (lk !== "item" || ty === "aviso" || ty === "encuesta" || !!x.item) && (lk !== "job" || !!x.job) && (lk !== "web" || /^https:\/\//.test(x.url)) && (lk !== "event" || !!x.evento);
   return { blocks: out, ed: {
     F, l: x.when === "once" || x.when === "rep" ? E2("Programar", "Schedule") : edita ? E2("Guardar", "Save") : E2("Publicar", "Post"), valid: valid && (x.when !== "rep" || x.rDias.length > 0), always: true,
-    apply: (v: FN) => novGuardar(d.id, { id: edita ? ed!.id : null, de: edita ? null : ed?.id ?? null, kind: v.kind, title: v.title, body: v.body, cupon: v.kind === "cupon" ? { code: v.cCode, off: Number(v.cOff), min: Number(v.cMin), uses: Number(v.cUses) } : null, link: v.kind === "oferta" ? "item" : v.kind === "aviso" || v.kind === "encuesta" || v.kind === "cupon" ? "none" : v.link, item: v.item,
-      url: v.url, was: v.was ? Number(v.was) : null, now: v.now ? Number(v.now) : null, aviso: v.kind === "aviso" ? { day: v.day, hrs: v.hrs, hrsT: v.hrsT } : null,
-      poll: [v.o1, v.o2, v.o3, v.o4].map((o) => o.trim()).filter(Boolean), audience: v.audience, ends: v.ends, prog: v.when === "once" ? { d: v.sD, m: v.sM } : null, rep: v.when === "rep" ? { dias: v.rDias, m: v.sM, dur: v.rDur, hasta: v.rHasta } : null, fotos: v.fotos.map((f) => f.id), evento: v.evento, job: v.job, avisar: v.when === "now" && v.avisar }),
+    apply: (v: FN, ok) => (v.kind === "cupon" ? noSiMal([v.cOff, leerDinero], [v.cMin, leerDinero], [v.cUses, leerEntero]) : v.kind === "oferta" ? noSiMal([v.now, leerDinero]) : null) ?? novGuardar(d.id, { id: edita ? ed!.id : null, kind: v.kind, title: v.title, body: v.body, cupon: v.kind === "cupon" ? { code: v.cCode, off: centavosDe(v.cOff) / 100, min: centavosDe(v.cMin) / 100, uses: enteroDe(v.cUses) } : null, link: v.kind === "oferta" ? "item" : v.kind === "aviso" || v.kind === "encuesta" || v.kind === "cupon" ? "none" : v.link, item: v.item,
+      url: v.url, was: v.was ? centavosDe(v.was) / 100 : null, now: v.now ? centavosDe(v.now) / 100 : null, aviso: v.kind === "aviso" ? { day: v.day, hrs: v.hrs, hrsT: v.hrsT } : null,
+      poll: [v.o1, v.o2, v.o3, v.o4].map((o) => o.trim()).filter(Boolean), audience: v.audience, ends: v.ends, prog: v.when === "once" ? { d: v.sD, m: v.sM } : null, rep: v.when === "rep" ? { dias: v.rDias, m: v.sM, dur: v.rDur, hasta: v.rHasta } : null, fotos: v.fotos.map((f) => f.id), evento: v.evento, job: v.job, avisar: v.when === "now" && v.avisar }, ok),
     toast: x.when === "rep" ? E2("Programada: se repite los días que elegiste.", "Scheduled: it repeats on the days you picked.") : x.when === "once" ? E2("Programada.", "Scheduled.") : E2("Publicada. Ya sale en tu página.", "Posted. It is on your page now."),
     onDone: () => c.go("pag", "nov"),
   } };

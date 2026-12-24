@@ -254,10 +254,10 @@ const neg = (m, motivo = 'agotado', texto = '') => ACC.mercCancelarNegocio(m.b, 
       { const m = await nuevo(); await llama(m, R1, 3); const d = await db.connect(); try { await d.query('begin'); await d.query(`insert into platform_config (key, value) values ('nadie_llamada_min_seg', '40') on conflict (key) do update set value = excluded.value`);
           ok((await d.query(`select llamada_sono(k) as s from masked_calls k where id = $1::bigint`, [m.llamada])).rows[0].s === 'corta' && (await fila2(m)).sono === 'si', 'los segundos salen de Configuración'); } finally { await d.query('rollback'); d.release(); } } }
 
-    { const m = await probado(F), v = await NE.vistaNoEntrega(m.op, F), r = await cierra(m, NADIE, 0), e = await est(m), A = await cliente(m), rep = (await avisos(m)).filter((a) => a.tpl === 'drv_devuelve');
+    { const m = await probado(F), v = await NE.vistaNoEntrega(m.op, F), r = await cierra(m, NADIE, 0), e = await est(m), A = await cliente(m), rep = (await avisos(m)).filter((a) => a.tpl === 'drv_cx');
       ok(v?.ofreceNadie && v.nadie === 0 && v.negocio === 3000 && v.pruebas.faltan.length === 0, 'Comida: lo que verá el negocio antes de confirmar', v);
       ok(r.ok && e.st === 'cancelled' && e.por === 'business' && e.motivo === NADIE && (await devs(m)).length === 0 && (await tarjeta(m)).paga === 3000, 'Comida, nadie abrió: no vuelve nada y nunca queda «terminado»', [r, e]);
-      ok(A.length === 1 && A[0].u === U && /No hay devolución/.test(A[0].es) && !/\{/.test(A[0].es + A[0].t) && rep.length === 1 && rep[0].u === R1 && /devuélvelo a/.test(rep[0].es), 'el cliente lo lee, y el repartidor sabe que devuelve la comida', [A, rep]);
+      ok(A.length === 1 && A[0].u === U && /No hay devolución/.test(A[0].es) && !/\{/.test(A[0].es + A[0].t) && rep.length === 1 && rep[0].u === R1, 'el cliente lo lee y el repartidor también', [A, rep]);
       const n = await q1(`select note from operation_events where operation_id = $1::bigint and kind = 'not_delivered'`, [m.op]), au = await q1(`select after from audit_entries where action = 'pedido.no_entregado' and target_id = $1`, [m.op]);
       ok(n?.note.foto && /Lo dice Duena/.test(n.note.es) && au?.after.pruebas.llamadas === 2 && au.after.devuelve === 0, 'el evento y la auditoría dicen quién y con qué pruebas', [n, au]);
       const r2 = await cierra(m, NADIE, 0); await NE.barrerNoEntregados(); ok(r2.ok && (await avisos(m)).length === 3 && (await devs(m)).length === 0, 'otro toque y el barrido no repiten nada', [r2, await avisos(m)]); }

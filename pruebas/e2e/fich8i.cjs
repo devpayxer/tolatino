@@ -95,7 +95,7 @@ const env = ENT.env; // los secretos de la corrida (pruebas/servir/servir.sh)
       ok(/FREE/.test(t) && /Pasar a Free nunca borra nada/.test(t) && !/Volver a Pro/.test(t), `Negocios ${plat} ${w} · Tu plan es solo su estado (FREE)`);
       if (w === 390 || plat === 'ios') await p.screenshot({ path: `${OUT}f8i-plan-app-${plat}-${w}.png` });
       await p.goto(`${B}/panel/revision-tolatino/pagina/nov`); await p.waitForLoadState('networkidle');
-      ok(/Tu plan: Gratis\. Aquí ves lo que incluye\./.test(await texto(p)) && await boton(p, /Ver Pro/).count() === 0, `Negocios ${plat} ${w} · la parte que su plan no trae dice el texto neutro, sin botón para comprar`);
+      ok(/Publica ofertas y avisos/.test(await texto(p)) && /PRO/.test(await texto(p)) && await boton(p, /Ver Pro/).count() === 0, `Negocios ${plat} ${w} · el aviso PRO se ve, sin botón para comprarlo`);
       if (plat === 'ios' && w === 390) await p.screenshot({ path: `${OUT}f8i-pro-sin-boton-390.png` });
       await p.context().close();
     }

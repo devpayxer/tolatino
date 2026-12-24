@@ -23,46 +23,9 @@ export const flagUso = (u: Uso) => `compa.use.${u}`;
 export const flagCanal = (c: Canal) => `compa.channel.${c === "web" ? "app" : c}`;
 export const candadoProduccion = () => ENTORNO === "produccion" && process.env.TOLATINO_COMPA !== "encendido";
 
-/* 23 y 24 dic · Los mensajes entre un negocio y su cliente donde El Compa NO entra, en un solo lugar. No es un interruptor: nadie lo enciende, ni el
-   negocio ni el equipo, y vale aunque el negocio tuviera las respuestas encendidas (no se toca su fila). Guardián compaFueraDeSalud.
-   - SIN_COMPA_EN_MENSAJES: Doctores y Medicina (la categoría) y los abogados y la ayuda con documentos de inmigración (subcategorías: basta con que
-     CUALQUIERA de las del negocio esté; y uno de Profesionales que todavía no dice a qué se dedica cuenta como ellos). Ni contesta solo ni redacta un borrador: ese texto no va al proveedor de IA.
-   - «reservado»: los demás negocios donde la base dice que El Compa no puede leer (negocio_compa_lee, 0805: Iglesias y cualquiera con una subcategoría delicada). Igual que los
-     anteriores: ni contesta, ni borrador, ni prueba, ni se guarda nada para él. Es también la respuesta cuando no se sabe (la base falla o el negocio no aparece).
-   - COMPA_SOLO_BORRADOR: el resto de Profesionales. No contesta solo por ningún canal; sí propone un borrador que manda una persona.
-   El asistente del panel (que no lee esos mensajes) sigue en todos. */
-export const SIN_COMPA_EN_MENSAJES = ["NEG-SALUD", "NEG-PRO-01", "NEG-PRO-02", "NEG-PRO-04", "NEG-PRO-05", "NEG-PRO-06", "NEG-PRO-07", "NEG-PRO-08", "NEG-PRO-09", "NEG-PRO-10", "NEG-PRO-11", "NEG-PRO-12", "NEG-PRO-13"];
-export const COMPA_SOLO_BORRADOR = ["NEG-PRO"];
-export type CasoMensajes = "salud" | "abogados" | "reservado" | "profesionales";
-/* El caso de un negocio, en SQL: `b` es el alias de businesses; `sin` y `solo`, los parámetros con las dos listas de arriba. */
-export const casoSql = (b: string, sin: string, solo: string) =>
-  `case when ${b}.category_id = any (${sin}::text[]) then 'salud' when ${b}.subcategory_ids && ${sin}::text[] or (${b}.category_id = any (${solo}::text[]) and cardinality(${b}.subcategory_ids) = 0) then 'abogados' when negocio_compa_lee(${b}.id) is not true then 'reservado' when ${b}.category_id = any (${solo}::text[]) then 'profesionales' end`;
-/* Lo escrito antes de que el negocio cambiara a qué se dedica no se le manda al modelo: pudo escribirse con la protección de arriba (1225). `m` es el alias de los mensajes y `neg`, el parámetro con el negocio. */
-export const DESDE_COMPA_SQL = (m: string, neg: string) => `${m}.created_at >= coalesce((select b.compa_mensajes_desde from businesses b where b.id = ${neg}), '-infinity')`;
-/* ¿Qué frena a El Compa en los mensajes de este negocio? null = nada. `borrador`: lo que se pide es un borrador que manda una persona. */
-export async function frenoMensajes(negocio: string, borrador = false): Promise<CasoMensajes | null> {
-  // Ante la duda (la base falla o el negocio no aparece), El Compa no entra.
-  let caso: CasoMensajes | null = "reservado";
-  try {
-    const r = (await db().query<{ caso: CasoMensajes | null }>(`select ${casoSql("b", "$2", "$3")} as caso from businesses b where b.id = $1`, [String(negocio ?? ""), SIN_COMPA_EN_MENSAJES, COMPA_SOLO_BORRADOR])).rows[0];
-    if (r) caso = r.caso;
-  } catch { /* se queda en «reservado» */ }
-  return borrador && caso === "profesionales" ? null : caso;
-}
-/* Lo que se le dice al negocio cuando pide algo que ahí no se hace (encender, probar o un borrador). */
-export const TXT_FRENO: Record<CasoMensajes, { es: string; en: string }> = {
-  salud: { es: "En Doctores y Medicina, El Compa no entra en los mensajes con tus pacientes: contestas tú.", en: "In Doctors and Medicine, El Compa stays out of the messages with your patients: you reply yourself." },
-  abogados: { es: "En abogados e inmigración, y mientras no elijas a qué te dedicas, El Compa no entra en los mensajes con tus clientes: contestas tú.", en: "In legal and immigration services, and until you choose what you do, El Compa stays out of the messages with your clients: you reply yourself." },
-  reservado: { es: "En tu tipo de negocio El Compa no lee ni contesta mensajes: lo que te escriben es confidencial. Contestas tú o tu equipo, y tu respuesta fuera de horario sigue igual.", en: "For your type of business, El Compa does not read or answer messages: what people write to you is confidential. You or your team reply, and your closed-hours reply stays the same." },
-  profesionales: { es: "En Profesionales, El Compa no contesta solo a tus clientes. En Mensajes puedes pedirle un borrador: lo revisas y lo mandas tú.", en: "In Professionals, El Compa does not reply to your clients on its own. In Messages you can ask it for a draft: you review it and send it yourself." },
-};
-
-export type Disponible = { ok: true } | { ok: false; por: "produccion" | "nivel" | "canal" | "ciudad" | "negocio" | CasoMensajes };
-/* `mensajes`: lo que se pide lee los mensajes del negocio con su cliente (el borrador de «Sugerir respuesta»); auto_reply siempre los lee. */
-export async function disponible(x: { uso: Uso; canal: Canal; ciudad: string | null; negocio?: string | null; mensajes?: boolean }): Promise<Disponible> {
+export type Disponible = { ok: true } | { ok: false; por: "produccion" | "nivel" | "canal" | "ciudad" | "negocio" };
+export async function disponible(x: { uso: Uso; canal: Canal; ciudad: string | null; negocio?: string | null }): Promise<Disponible> {
   if (candadoProduccion()) return { ok: false, por: "produccion" };
-  const freno = (x.uso === "auto_reply" || x.mensajes) && x.negocio ? await frenoMensajes(x.negocio, x.uso !== "auto_reply") : null;
-  if (freno) return { ok: false, por: freno };
   const r = (await db().query<{ nivel: boolean | null; canal: boolean | null; ciudad: boolean; negocio: boolean }>(
     `select (select enabled from feature_flags where key = $1) as nivel, (select enabled from feature_flags where key = $2) as canal,
             exists (select 1 from compa_pauses where scope = 'city' and city_id = $3 and lifted_at is null and (use is null or use = $5)) as ciudad,

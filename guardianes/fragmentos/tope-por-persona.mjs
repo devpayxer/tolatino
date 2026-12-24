@@ -7,8 +7,8 @@ const G = "topePorPersona";
 export const NOMBRE = G;
 const L = "apps/web/lib/", T = `${L}citas-tope.ts`, P = `${L}tope-persona.ts`, M = "packages/db/migrations/0720_tope_persona.sql";
 const CITAS = { "citas.ts": "P.x, dep > 0)", "visitas.ts": "x, dep > 0)", "citas-salud.ts": "x)", "citas-pro.ts": "x)" };
-const TODAVIA_SIN_CONECTAR = { "apartados-encargo.ts": 1, "apartados.ts": 4, "ayuda.ts": 1, "boletos-despues.ts": 1, "boletos.ts": 1, "fiestas-reservas.ts": 1, "inscripciones.ts": 1, "mercado.ts": 1,
-  "noche-reservas.ts": 1, "planes.ts": 2, "rentas.ts": 1, "reparto-envios.ts": 1, "solicitudes.ts": 1, "viajes.ts": 1, "visitas-inm.ts": 1 };
+const TODAVIA_SIN_CONECTAR = { "apartados-encargo.ts": 1, "apartados.ts": 4, "ayuda.ts": 1, "boletos-despues.ts": 1, "boletos.ts": 1, "evento-privado.ts": 1, "fiestas-reservas.ts": 1, "inscripciones.ts": 1, "mercado.ts": 1,
+  "noche-reservas.ts": 1, "pedir.ts": 1, "planes.ts": 2, "rentas.ts": 1, "reparto-envios.ts": 1, "reservas.ts": 1, "solicitudes.ts": 1, "viajes.ts": 1, "visitas-inm.ts": 1 };
 /* Cuántas operaciones guarda un archivo sin llamar antes al tope dentro de la misma función. */
 const sinTope = (t) => [...t.matchAll(INSERTA)].filter((m) => { const a = t.slice(0, m.index), f = [...a.matchAll(/^(?:export )?(?:async )?function |^(?:export )?const \w+ = (?:async )?\(/gm)].pop(); return !LLAMA.test(a.slice(f?.index ?? 0)); }).length;
 const u = (t) => t.replace(/\s+/g, " ");
@@ -32,18 +32,10 @@ export function topePorPersona({ existsSync, falla, sinComent, archivos, ultimaF
     if (!t.slice(i).startsWith(`await topeSolicitudes(c, userId, ${args}`)) falla(G, f, 0, "el tope recibe el negocio y si la cita lleva depósito");
     if (!/^[^\n]*\n\s*if \(tope\) \{ await c\.query\("rollback"\); return \{ ok: false, msg: tope \}; \}/.test(t.slice(i))) falla(G, f, 0, "si el tope dice que no, la cita no se guarda y se explica");
   }
-  // Comida: después del candado del negocio, antes de retener y de guardar, y si dice que no, no sigue.
-  for (const [k, kind, sale] of [["pedir.ts", "order", 'if (topeP) { await c.query("rollback"); return no(topeP.es, topeP.en); }']]) {
-    const f = L + k, t = existsSync(f) ? sinComent(f) : "", i = t.indexOf(`await topePersona(c, userId, { id: p.negocio, name: nombreNeg }, "${kind}")`), can = t.indexOf("pg_advisory_xact_lock(hashtext('pedido:' || $1))"), ret = t.indexOf("await retenerPedido(");
-    if (i < 0 || can < 0 || can > i || ret < i || t.search(INSERTA) < i) falla(G, f, 0, "el tope de un pedido va después del candado del negocio y antes de retener la tarjeta y de guardar");
-    else if (!t.slice(i, i + 260).includes(sale)) falla(G, f, 0, "si el tope dice que no, el pedido no se guarda y se explica");
-  }
   if (!/topePersona\(c, userId, negocio, "appointment", \{ conDeposito \}\)/.test(sinComent(T)) || !/select tope_persona\(\$1::uuid, \$2, \$3, \$4\) as r/.test(sinComent(P))) falla(G, T, 0, "topeSolicitudes usa la función común (topePersona → tope_persona)");
   const b = u(ultimaFn("tope_persona").replace(/--[^\n]*/g, "")), lee = b.indexOf("from operations"), can = b.indexOf("perform pg_advisory_xact_lock(hashtext('persona:' || p_user::text))");
   if (can < 0 || lee < can) falla(G, M, 0, "tope_persona toma el candado de la persona antes de contar");
   if (!/\(y\.espera or y\.status = 'confirmed'\) and y\.futura and y\.deposit_cents = 0 as viva/.test(b)) falla(G, M, 0, "tope_persona cuenta también lo confirmado que todavía no pasa");
-  if (!b.includes("case when p_kind = 'order' and o.status = 'confirmed' then coalesce(coalesce(o.scheduled_at, o.ready_at) > now(), false) else coalesce(o.scheduled_at > now(), true) end as futura")) falla(G, M, 0, "tope_persona: un pedido aceptado cuenta por delante solo hasta su hora (la programada o la de estar listo)");
-  if (!/if \(kind === "order"\) \{\s+M\.vivas_negocio = \{ es: `[^`]*Podrás pedir otro cuando recibas/.test(sinComent(P)) || /M\.vivas_(?:negocio|total) = [^\n]*(?:[Cc]ancela|cancel one)/.test(sinComent(P))) falla(G, P, 0, "a quien ya tiene pedidos aceptados no se le manda cancelarlos");
   if (!/o\.sent_at > now\(\) - interval '24 hours' as dia/.test(b) || !/and \(o\.sent_at > now\(\) - interval '24 hours' or o\.status in \('pending', 'change_proposed', 'confirmed'\)\)/.test(b)) falla(G, M, 0, "tope_persona cuenta lo enviado en 24 horas en cualquier estado");
   if (!/when 'pending' then coalesce\(o\.respond_by > now\(\), true\)/.test(b)) falla(G, M, 0, "tope_persona no cuenta como en espera lo que ya venció");
   if (!/not \(o\.details \?\| array\['plan', 'emer', 'warr'\]\)/.test(b)) falla(G, M, 0, "tope_persona no cuenta las visitas de un plan, las urgencias ni la garantía");

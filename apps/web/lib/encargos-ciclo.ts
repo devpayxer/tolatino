@@ -46,12 +46,7 @@ export async function avisarEncargoNuevo(numero: string): Promise<void> {
 export async function avisarPasoEncargo(numero: string, tpl: "ord_ok" | "ord_no" | "ord_ready" | "ord_way"): Promise<boolean> {
   const d = await porNumero(numero);
   if (!d) return false;
-  if (tpl === "ord_no") {
-    // dueno-7 · Primero por qué no pudo (si lo dijo) y después lo del dinero, como en un pedido del día (avisos › avisarPedido).
-    const cx = (await db().query<{ cx: { m: string; t: string | null } | null }>(`select details->'cxNeg' as cx from operations where id = $1::bigint and kind = 'order'`, [d.id])).rows[0]?.cx, dv = dineroAlCancelar(await devolverEncargo(d.id, null));
-    const m = cx ? (await import("./pedido-cancelar-comun")).motivoCxNegTexto(cx.m, cx.t) : null;
-    await alCliente(d, "enc_no", { dinero: m ? { es: `Motivo: ${m.es}. ${dv.es}`, en: `Reason: ${m.en}. ${dv.en}` } : dv });
-  }
+  if (tpl === "ord_no") await alCliente(d, "enc_no", { dinero: dineroAlCancelar(await devolverEncargo(d.id, null)) });
   // P-2b · Con entrega, «Listo» es del negocio (puede marcarse días antes): quien encargó se entera cuando sale.
   if (tpl === "ord_ready" && !d.entrega) await alCliente(d, "enc_listo");
   if (tpl === "ord_way") await alCliente(d, "enc_camino");
@@ -194,16 +189,11 @@ async function avisarSinSalir(): Promise<void> {
         and coalesce(o.stage, '') not in ('on_the_way', 'delivered') and o.scheduled_at + make_interval(mins => $1::int) <= now()
         and not exists (select 1 from notif_once n where n.key = 'enc_tarde:' || o.id) order by o.scheduled_at, o.id limit 200`, [FRANJA_MIN])).rows;
   const B = new (await import("./barrido-uno")).Fallos("encargos.sinSalir");
-  await B.cada(L, (x) => `op ${x.id}`, async (x) => { await avisarEncargoSinSalir(x.id); });
+  await B.cada(L, (x) => `op ${x.id}`, async (x) => {
+    const d = await porId(x.id);
+    if (d && (await alNegocio(d, "biz_enc_tarde")) !== false) await una(`enc_tarde:${x.id}`);
+  });
   B.fin();
-}
-/* S-89 · El mismo aviso, una vez: lo pide también el reloj de lo que va tarde (pedido-tarde), que corre antes o después. false = no salió, se reintenta. */
-export async function avisarEncargoSinSalir(id: string): Promise<boolean> {
-  if ((await db().query(`select 1 from notif_once where key = $1`, [`enc_tarde:${id}`])).rowCount) return true;
-  const d = await porId(id);
-  if (!d || (await alNegocio(d, "biz_enc_tarde")) === false) return false;
-  await una(`enc_tarde:${id}`);
-  return true;
 }
 /* P-2b (la revisión) · Salió y nadie lo cerró: 2 horas después de su franja, el negocio lo sabe una vez; a las 24, una alerta al equipo, que se cierra sola
    cuando el encargo termina (entregado o no). Solo avisa: quien sabe qué pasó es el negocio. */

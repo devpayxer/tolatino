@@ -65,7 +65,7 @@ const barrido = () => execSync(`curl -s -X POST -H 'x-barrido-token: ${ENT.TOK}'
     ok(est(D) === 'confirmed||' && avisos(D) === 'insc_fen_espera', 'en espera no se da por terminada aunque pase su día');
     ok(Number(sql(`select count(*) from operations where number = '${D}' and status = 'confirmed'`)) === 1, 'sigue contando como pendiente');
     sql(`update businesses set modules_off = modules_off - 'svc' where id = '${NEG}'`); barrido(); barrido();
-    ok(await espera(() => est(D) === 'cancelled|cierre_equipo|system' && avisos(D) === 'insc_fen_espera,insc_fen_paso'), 'al volver el lugar: su fecha pasó, se canceló y puede pedir otra');
+    ok(await espera(() => est(D) === 'cancelled|seguridad_oculto|system' && avisos(D) === 'insc_fen_espera,insc_fen_paso'), 'al volver el lugar: su fecha pasó, se canceló y puede pedir otra');
     sql(`update help_requests set unpaused_at = coalesce(unpaused_at, now()) where id = ${H}`);
 
     // ── 3 · Se confirma: se cancela lo pendiente ──
@@ -74,7 +74,7 @@ const barrido = () => execSync(`curl -s -X POST -H 'x-barrido-token: ${ENT.TOK}'
     ok(await contiene(pa, 'Se cancela lo pendiente de 4 personas y se les avisa, sin decir por qué. No se puede deshacer.'), 'antes de confirmar se lee a cuántas personas se les cancela');
     await pa.waitForTimeout(500); await pa.screenshot({ path: OUT + 's46i-confirmar-d.png', fullPage: true });
     await clic(btn(pa, 'La ayuda de la iglesia es gratis.')); await clic(pa.getByRole('button', { name: 'Sancionar', exact: true }).last());
-    ok(await espera(() => [M, P, C, W].every((x) => est(x) === 'cancelled|cierre_equipo|admin')), 'lo confirmado y lo que esperaba respuesta se cancela');
+    ok(await espera(() => [M, P, C, W].every((x) => est(x) === 'cancelled|seguridad_oculto|admin')), 'lo confirmado y lo que esperaba respuesta se cancela');
     ok(await espera(() => avisos(P) === 'insc_fen_seg_cx' && avisos(C) === 'insc_fen_seg_cx' && avisos(M).endsWith('insc_fen_seg_cx')), 'a cada persona, su aviso'); barrido();
     ok(avisos(P) === 'insc_fen_seg_cx' && sql(`select count(*) from operations where number in ('${M}', '${P}', '${C}') and details ? 'segAt'`) === '3', 'el barrido no lo repite');
     const tx = [P, C].map((x) => sql(`select title || ' ' || body from notifications where ref_kind = 'enrollment' and ref_id = '${x}' order by id desc limit 1`));

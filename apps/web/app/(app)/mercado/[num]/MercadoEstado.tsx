@@ -186,8 +186,6 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
             {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
             {flash && <div role="status" className="rounded-[14px] bg-signal/[.16] px-3.5 py-3 text-[12.5px] font-bold text-open-text">{flash}</div>}
             {head}
-            {v.rechazo && <div data-rechazo className="rounded-[14px] bg-pro/[.16] px-3.5 py-3 text-pretty text-[12.5px] font-bold leading-[1.45] text-ink">{E2("Motivo: ", "Reason: ")}{nm(v.rechazo)}.</div>}
-            {v.extra > 0 && v.st === "confirmed" && <div data-mas-min className="rounded-[14px] bg-pro/[.16] px-3.5 py-3 text-pretty text-[12.5px] font-bold leading-[1.45] text-ink">{E2(`El negocio pidió ${v.extra} minutos más. Ahora: ${cuando}${v.win ? `, llega antes de las ${v.win}` : ""}.`, `The business asked for ${v.extra} more minutes. Now: ${cuando}${v.win ? `, arrives before ${v.win}` : ""}.`)}</div>}
             {aviso}
             {alc && <AvisoEstadoAlcohol a={alc} es={es} />}
             {/* 9n · El repartidor en el mapa, desde «Recogí» hasta que entrega (el servidor decide si se ve). */}

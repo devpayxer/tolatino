@@ -2,15 +2,15 @@
 // final todo queda limpio. Solo textos (sin base). Lo que pasa de verdad en el servidor: pruebas/e2e/deposito-sobra.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'loQueSobraVuelve', L = 'apps/web/lib/', D = L + 'deposito-sobra.ts', E = L + 'estimados.ts', S = L + 'citas-salidas.ts', M = 'packages/db/migrations/0587_deposito_que_sobra.sql', Q = 'packages/db/migrations/0612_lo_que_queda.sql';
+const R = ENT.RAIZ, G = 'loQueSobraVuelve', L = 'apps/web/lib/', D = L + 'deposito-sobra.ts', E = L + 'estimados.ts', S = L + 'citas-salidas.ts', M = 'packages/db/migrations/0587_deposito_que_sobra.sql';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
   [M, "case when coalesce(o.details->>'rubro', '') in ('auto', 'hogar') then 0 else cita_deposito(o.id) end)::integer", 'cita_deposito(o.id))::integer', 'el total no sube hasta el depósito'], // el fallo real
   [E, 'piso = oficio ? 0 : Number(', 'piso = Number(', 'el mismo piso que cita_total_final'],
-  [Q, "case when h.agreed_state = 'agreed' then h.agreed_cents", "case when h.agreed_state = 'agreed' then 0", 'no cuenta la parte de la rebaja'],
-  [Q, 'coalesce(sum(cobro_queda(p.id)), 0) - p_total', 'coalesce(sum(p.amount_cents), 0) - p_total', 'ni lo que ya va de vuelta'],
+  [M, 'greatest(0, greatest(0, v_vuelve) - v_rebaja)', 'greatest(0, v_vuelve)', 'no cuenta la parte de la rebaja'],
+  [M, "r.payment_id = p.id and r.status = 'pending'", "r.payment_id = p.id and r.status = 'done'", 'ni lo que ya va de vuelta'],
   [M, "and old.status is distinct from 'done' and coalesce", 'and coalesce', 'se anota una vez, al cerrar'],
-  [L + 'ayuda-acuerdo.ts', 'greatest(0, coalesce((select sum(cobro_queda(p.id))', 'greatest(0, coalesce((select sum(p.amount_cents)', 'la rebaja descuenta lo que ya va en camino'],
+  [L + 'ayuda-acuerdo.ts', "('deposit', 'estimate', 'extra') and r.status = 'pending'), 0)))::integer", "('deposit', 'estimate', 'extra') and r.status = 'nunca'), 0)))::integer", 'la rebaja descuenta lo que ya va en camino'],
   [D, 'o.surplus_cents - ${PERDIDO} as sobra', 'o.surplus_cents as sobra', 'espera a la devolución en camino y a la disputa'],
   [E, '+ v.due - v.perdido)', '+ v.due)', 'no prometen nada'],
   [L + 'cita-cierre.ts', "set status = 'done', status_detail = 'done', done_at", "set surplus_cents = 0, status = 'done', status_detail = 'done', done_at", 'la escribe solo la base'],

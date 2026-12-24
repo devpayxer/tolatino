@@ -9,7 +9,7 @@ const { cargar } = require('./ts-servidor.cjs');
 /* P: el objeto de mentira de la prueba. D: lib/db.ts ya cargado (la misma conexión). Devuelve un Proxy: lo de P manda; lo demás, el simulador real. */
 function completarPasarela(P, D) {
   const real = cargar('apps/web/lib/pagos/pasarela.ts', {
-    '../db': D, '../entorno': { ENTORNO: 'pruebas' }, '../encendido-pendiente': { metaSinCobro: () => false },
+    '../db': D, '../entorno': { ENTORNO: 'pruebas' },
     './stripe': { ErrorStripe: class extends Error {}, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
     '../tiendas/revision': { pagoBloqueado: async () => null },
   }).pasarela;
@@ -29,7 +29,7 @@ function completarPasarela(P, D) {
 function modosDelSandbox() {
   const no = () => { throw new Error('pasarela-mentira: las reglas del modo no tocan la base ni Stripe'); };
   const real = cargar('apps/web/lib/pagos/pasarela.ts', {
-    '../db': { db: no, tx: no }, '../entorno': { ENTORNO: 'pruebas' }, '../encendido-pendiente': { metaSinCobro: () => false }, '../llaves-proveedores': { llaveYa: () => null, llave: async () => null },
+    '../db': { db: no, tx: no }, '../entorno': { ENTORNO: 'pruebas' }, '../llaves-proveedores': { llaveYa: () => null, llave: async () => null },
     './stripe': { ErrorStripe: class extends Error {}, stripe: no, stripeArchivo: no }, '../tiendas/revision': { pagoBloqueado: async () => null },
   }).pasarela;
   return { modoDe: real.modoDe, haySimulador: real.haySimulador, cuentaUsable: real.cuentaUsable, lados: real.lados, mismoLado: real.mismoLado, mezcla: real.mezcla };

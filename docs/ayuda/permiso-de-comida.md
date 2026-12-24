@@ -14,7 +14,6 @@ Algunas especialidades de Comida solo salen en tu página cuando To'Latino compr
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| Al registrarte dijiste **Cocino en mi casa** | El permiso de comida casera se pide para **todo** lo que vendes, sea cual sea tu especialidad. Si tu especialidad pide otro permiso, necesitas los dos. |
 | Lo mandaste y está **en revisión** | Lo que lo pide todavía no sale ni se vende. Lo demás de tu negocio sigue igual. |
 | Queda **verificado** | Lo que lo pide sale en tu página en ese momento. |
 | Ya vendías esos platos antes de que se pidiera el permiso | Siguen saliendo y vendiéndose igual. Solo lo nuevo lo pide. |
@@ -50,7 +49,6 @@ Some Food specialties only show on your page once To'Latino has checked your per
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| When you signed up you said **I cook at home** | The homemade food permit is required for **everything** you sell, whatever your specialty. If your specialty needs another permit, you need both. |
 | You sent it and it is **in review** | What needs it doesn't show or sell yet. The rest of your business stays the same. |
 | It gets **verified** | What needs it shows on your page right then. |
 | You already sold those dishes before the permit was required | They keep showing and selling as before. Only new ones need it. |

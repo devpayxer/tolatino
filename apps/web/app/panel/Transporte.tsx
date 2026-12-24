@@ -34,7 +34,6 @@ export function herramientaTransBloques(c: Ctx): Sec {
       key: s.run, icon: "clock", t: `${hL(s.m)} · ${nm(s.svc)}`,
       s: s.cancelada ? (hoyL ? E2("No sale hoy", "Not running today") : E2("No sale mañana", "Not running tomorrow")) : E2(`Quedan ${s.quedan} de ${s.total} · ${s.reservados} en la app · ${s.fuera} en la oficina`, `${s.quedan} of ${s.total} left · ${s.reservados} in the app · ${s.fuera} at the office`),
       tgOn: !s.cancelada, onTg: () => c.run(() => transSalida(c.d.id, s.run, s.cancelada), s.cancelada ? E2("Sale.", "Running.") : E2("No sale: tu página ya lo dice.", "Not running: your page says so.")) })) });
-    if (h.esperan) out.push({ type: "note", tone: "warn", icon: "law", t: h.esperan === 1 ? E2("1 salida nueva no se abre todavía: hace falta tu licencia verificada con su fecha.", "1 new departure isn’t open yet: your license must be verified with its date.") : E2(`${h.esperan} salidas nuevas no se abren todavía: hace falta tu licencia verificada con su fecha.`, `${h.esperan} new departures aren’t open yet: your license must be verified with its date.`), ...(c.d.lic ? { cta: E2("Tus licencias", "Your licenses"), onCta: () => c.go("pag", "lic") } : {}) });
     const vivas = h.salidas.filter((s) => !s.cancelada);
     if (vivas.length) {
       out.push({ type: "group", k: E2("VENDIDOS EN LA OFICINA · SE DESCUENTAN DE LO QUE QUEDA", "SOLD AT THE OFFICE · TAKEN OFF WHAT IS LEFT") });

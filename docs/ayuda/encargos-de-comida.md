@@ -22,7 +22,7 @@ referencia. Se recoge en el negocio o, si ese negocio lleva con su propio equipo
 |---|---|
 | Con tarjeta | El total se **retiene** al enviar y se cobra cuando el negocio acepta. |
 | En efectivo al recoger | Solo si ese negocio lo acepta para encargos. |
-| El negocio no contesta a tiempo (24 horas, o un poco más si está cerrado; antes de enviar ves la hora) | El encargo vence y la retención se suelta: no se cobra nada. |
+| El negocio no contesta a tiempo (24 horas como mucho) | El encargo vence y la retención se suelta: no se cobra nada. |
 | El negocio no puede | Se libera lo retenido. |
 | La tarjeta no se deja cobrar al aceptar | El encargo no queda en pie y no se cobra. Hazlo otra vez con otra tarjeta. |
 | El cobro queda pendiente | El encargo sigue aceptado; te avisamos cuando el cobro pase. |
@@ -35,7 +35,7 @@ referencia. Se recoge en el negocio o, si ese negocio lleva con su propio equipo
 | No estás de acuerdo con que «nadie lo recibió» | Abre tu pedido › **Ayuda con el pedido** (hasta 7 días). El negocio contesta y, si no, lo revisa To'Latino. |
 | Tu dirección queda fuera de la zona o no está en el mapa | No se puede encargar con entrega: se dice por qué. Elige recoger o cambia la dirección. |
 | Quieres cambiar la dirección | Mientras sea gratis cancelar, cancela y encarga otra vez. |
-| Llegó la hora y no está listo o no ha salido | Le avisamos al negocio y, a los 30 minutos, a ti: puedes seguir esperando, aceptar otra hora o cancelar y recuperar todo. Está en «Tu pedido va tarde o nadie lo recogió». |
+| La franja pasó y no ha salido | Tu pedido lo dice. Escribe o llama al negocio y, si no llega, abre **Ayuda con el pedido › No me llegó** (hasta 7 días). |
 | Llegó mal | En Ayuda pides que te devuelvan el dinero o lo acuerdas con el negocio. Si llegó dañado, equivocado o incompleto, puedes agregar una foto. Un encargo no se repone para hoy. |
 | «Volver a pedir» | Hay que escribir el texto y subir la foto otra vez: no se copian. |
 
@@ -69,7 +69,7 @@ dozen or by the pack and have a minimum. The business may ask for a text (for ex
 |---|---|
 | Card | The total is **held** when you send it and charged when the business accepts. |
 | Cash at pickup | Only if that business accepts it for special orders. |
-| No answer in time (24 hours, or a bit longer if it is closed; you see the time before sending) | The order expires and the hold is released: nothing is charged. |
+| No answer in time (24 hours at most) | The order expires and the hold is released: nothing is charged. |
 | The business cannot take it | The hold is released. |
 | The card cannot be charged on acceptance | The order does not go through and nothing is charged. Place it again with another card. |
 | The charge is pending | The order stays accepted; we tell you when the charge goes through. |
@@ -82,7 +82,7 @@ dozen or by the pack and have a minimum. The business may ask for a text (for ex
 | You disagree that “nobody received it” | Open your order › **Order help** (up to 7 days). The business replies and, if not, To'Latino reviews it. |
 | Your address is outside the zone or not on the map | Delivery cannot be ordered and you are told why. Choose pickup or change the address. |
 | You want to change the address | While cancelling is free, cancel and order again. |
-| The time came and it is not ready or has not left | We notify the business and, after 30 minutes, you: you can keep waiting, accept another time, or cancel and get everything back. It is in “Your order is late or was not picked up”. |
+| The window passed and it has not left | Your order says so. Message or call the business and, if it does not arrive, open **Help with this order › It never arrived** (up to 7 days). |
 | It arrived wrong | In Help you ask for your money back or settle it with the business. If it arrived damaged, wrong or incomplete, you can add a photo. A special order is not replaced for today. |
 | «Order again» | You must type the text and upload the photo again: they are not copied. |
 

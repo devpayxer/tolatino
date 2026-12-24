@@ -1,6 +1,5 @@
 import "server-only";
 import type { PoolClient } from "pg";
-import { AVISO_PANEL, noSeCopia } from "./derechos-retencion";
 
 /* F3 · Las fotos de un artículo del catálogo PÚBLICO que se guardan como TEXTO en items.photos (Oficios, Servicios, Autos, Bienes Raíces y Renta de
    artículos; el Menú lo valida igual en app/panel/acciones-menu.ts). Antes bastaba una expresión regular (cualquier dirección «/…» o «https://…»):
@@ -12,18 +11,10 @@ import { AVISO_PANEL, noSeCopia } from "./derechos-retencion";
    primaria, sin recorrer media) y se compara la dirección entera. Guardián fotosPrivadasConPermiso (fotosCatalogo). */
 type Q = Pick<PoolClient, "query">;
 const DE_URL = /^\/medios\/n\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jpg$/;
-async function fotosNuevas(c: Q, x: { negocio: string; itemId: string | null; fotos: string[] }): Promise<string[]> {
+export async function fotosDeCatalogoOk(c: Q, x: { negocio: string; userId: string; itemId: string | null; fotos: string[] }): Promise<boolean> {
   const antes = x.itemId && /^\d{1,18}$/.test(x.itemId)
     ? (await c.query<{ photos: string[] | null }>(`select photos from items where id = $1::bigint and business_id = $2`, [x.itemId, x.negocio])).rows[0]?.photos ?? [] : [];
-  return [...new Set(x.fotos.filter((u) => !antes.includes(u)))];
-}
-/* 24 dic · De las fotos NUEVAS del artículo, ¿alguna es la de algo que oculta un aviso de derechos? Se dice por qué, antes de «vuelve a subir la foto». */
-export async function fotosPorAviso(c: Q, x: { negocio: string; userId: string; itemId: string | null; fotos: string[] }): Promise<{ es: string; en: string } | null> {
-  const nuevas = x.fotos.length ? await fotosNuevas(c, x) : [];
-  return nuevas.length && (await noSeCopia(c, { fotos: nuevas })).fotos.length ? AVISO_PANEL : null;
-}
-export async function fotosDeCatalogoOk(c: Q, x: { negocio: string; userId: string; itemId: string | null; fotos: string[] }): Promise<boolean> {
-  const nuevas = await fotosNuevas(c, x);
+  const nuevas = [...new Set(x.fotos.filter((u) => !antes.includes(u)))];
   if (!nuevas.length) return true;
   const ids = nuevas.map((u) => DE_URL.exec(u)?.[1] ?? null);
   if (ids.some((i) => !i)) return false;

@@ -36,7 +36,7 @@ const adminDe = (B) => cargar('apps/web/lib/repartidor-admin.ts', { './db': B, '
 
     parte('1. Un «no» después de escribir deshace lo escrito');
     {
-      const RS = cargar('apps/web/lib/reservas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './punto': cargar('apps/web/lib/punto.ts'), './mesa-garantia': {}, './db': B, './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './directorio': { foto: (u) => u }, './vista-equipo': { soloLectura: () => false } });
+      const RS = cargar('apps/web/lib/reservas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './punto': cargar('apps/web/lib/punto.ts'), './db': B, './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './directorio': { foto: (u) => u }, './vista-equipo': { soloLectura: () => false } });
       const u = await X.usuario('Mesa');
       // Una retención buena (la primera hora que cabe para 2, mañana o pasado).
       let bien = null;

@@ -58,9 +58,7 @@ const pone = (num, q) => sql(`update operations set ${q} where number = '${num}'
     viejas(Leo); bien(await pide('dos', Leo, 7, 11), 'al día siguiente'); ok(true, 'pasadas las 24 horas, puede otra vez');
 
     console.log('5 · El cupo del mes de un negocio Free');
-    // S-43 (0862): lo que se cancela sin que el negocio lo aceptara no gasta su mes; lo aceptado sí, aunque después se cancele.
-    { const c = await pedida('pro', Noe, 7, 9); bien(await que(Noe, c, 'cancelar'), 'cancelar'); ok(sql(`select free_quota_month is null from operations where number = '${c}'`) === 't', 'cancelada sin aceptar: no gasta el mes del negocio'); }
-    for (let k = 0; k < 5; k++) { const c = await pedida('pro', Noe, 7, 9); pone(c, `status = 'confirmed', confirmed_at = now()`); bien(await que(Noe, c, 'cancelar'), 'cancelar'); }
+    for (let k = 0; k < 5; k++) { const c = await pedida('pro', Noe, 7, 9); bien(await que(Noe, c, 'cancelar'), 'cancelar'); }
     niega(await pide('pro', Noe, 7, 9), /^Ya usaste tus solicitudes en línea de este mes con Negocio tpro CN\. .*llama al negocio\.$/, /^You have used your online requests with Negocio tpro CN for this month\. .*call the business\.$/, 'la mitad del cupo, y no más'); bien(await pide('pro', Eva, 7, 9), 'la siguiente persona'); ok(true, 'y a la siguiente persona le queda');
 
     console.log('6 · Dos envíos a la vez');

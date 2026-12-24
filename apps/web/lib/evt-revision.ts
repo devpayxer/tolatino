@@ -1,6 +1,5 @@
 import "server-only";
 import { FALTA_CAUSA, type CausaOculto } from "./causa-oculto";
-import { calla, noVuelve, soloPorAviso } from "./derechos-retencion";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
 import { RUTA_AVISO } from "./apelaciones";
@@ -9,7 +8,6 @@ import { cfgSql, valor } from "./config";
 import { db, tx } from "./db";
 import { esSuNegocio, susNegocios } from "./su-persona";
 import { idioma } from "./idioma";
-import { MOTIVO } from "./motivo-seguridad";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { aBorrador, aplicarPendiente, filaEvento, registrar } from "./evt";
 import { EVT_NO, cambiosQueImportan, type Bi, type BorradorEvt, type EstadoEvt, type FormatoKey } from "./evt-comun";
@@ -33,14 +31,13 @@ const panel = (negocio: string, id: string) => `/panel/${negocio}/eventos?det=ev
 
 /* Avisos de lo que To'Latino oculta o bloquea: siempre con el motivo y la ruta para apelar (guardián ocultarAvisaYApela). */
 export async function avisarEvtOculto(negocio: string, id: string, evento: string, motivo: string) {
-  if (await calla("event", id, motivo)) return; // 24 dic · ya sale el del aviso de derechos de autor
   await avisarNegocio(negocio, "evt_oculto", { evento, motivo: motivo.slice(0, 160) }, { href: RUTA_AVISO("event", id), ref: ["event", id] }).catch(() => undefined);
 }
-/* S-46 · Oculto por seguridad: una frase fija (nunca lo que escribió el equipo) y la misma apelación, y además qué pasa con los boletos y con sus pagos. */
-export async function avisarEvtFrenado(negocio: string, id: string, evento: string, cancelado: boolean) {
+/* S-46 · Oculto por seguridad: el mismo motivo y la misma apelación, y además qué pasa con los boletos y con sus pagos. */
+export async function avisarEvtFrenado(negocio: string, id: string, evento: string, motivo: string, cancelado: boolean) {
   const boletos: Bi = cancelado ? { es: "Se canceló y a cada persona se le devuelve lo que pagó.", en: "It was cancelled and everyone gets back what they paid." }
     : { es: "Lo que ya empezó o ya pasó lo revisa nuestro equipo.", en: "What already started or already happened is reviewed by our team." };
-  await avisarNegocio(negocio, "evt_oculto_seguridad", { evento, motivo: MOTIVO.evento, boletos }, { href: RUTA_AVISO("event", id), ref: ["event", id] }).catch(() => undefined);
+  await avisarNegocio(negocio, "evt_oculto_seguridad", { evento, motivo: motivo.slice(0, 160), boletos }, { href: RUTA_AVISO("event", id), ref: ["event", id] }).catch(() => undefined);
 }
 export async function avisarOrgBloqueado(negocio: string, nombre: string, motivo: string) {
   await avisarNegocio(negocio, "evt_bloqueado", { negocio: nombre, motivo: motivo.slice(0, 160) }, { href: RUTA_AVISO("evt_org", negocio), ref: ["business", negocio] }).catch(() => undefined);
@@ -105,11 +102,7 @@ export async function ocultarEvento(s: Staff, id: string, ocultar: boolean, moti
     if (await esSuNegocio(c, s.id, e.business_id)) return { err: E2("Este evento es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This event is from a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
     // Uno ya oculto por otra cosa puede pasar a seguridad; al revés no: se vuelve a mostrar.
     const antes = (await c.query<{ k: string | null }>(`select hidden_cause as k from events where id = $1::bigint`, [id])).rows[0]?.k ?? null;
-    // Lo que solo oculta un aviso de derechos de autor sí se puede ocultar a mano (derechos-retencion.ts); y no vuelve a verse mientras el aviso lo retenga.
-    const igual = ocultar === !!e.hidden_at && !(seguridad && antes !== "seguridad");
-    if (igual && !(ocultar && (await soloPorAviso(c, "event", id)))) return { err: ocultar ? "Ya está oculto." : "Ya se ve." };
-    const dr = ocultar ? null : await noVuelve(c, "event", id, E2);
-    if (dr) return { err: dr };
+    if (ocultar ? !!e.hidden_at && (!seguridad || antes === "seguridad") : !e.hidden_at) return { err: ocultar ? "Ya está oculto." : "Ya se ve." };
     if (ocultar) await c.query(`update events set hidden_at = now(), hidden_by = $2, hidden_reason = $3, hidden_cause = $4 where id = $1::bigint`, [id, s.id, m, causa]);
     else await c.query(`update events set hidden_at = null, hidden_by = null, hidden_reason = null where id = $1::bigint`, [id]);
     await auditar(c as PoolClient, { actor: s.id, action: ocultar ? "evt.ocultar" : "evt.mostrar", targetKind: "event", targetId: id, city: e.city_id,
@@ -138,7 +131,7 @@ export async function ocultarEvento(s: Staff, id: string, ocultar: boolean, moti
   if (seguridad) {
     // Lo que ya tenía su liquidación queda retenido a la vista desde ahora; la base ya no lo deja pagar aunque esto se corte (lo sigue el barrido).
     await (await import("./evt-liquidacion")).retenerCongeladas(r.neg).catch((e) => console.error("[evt-revision] retener", String((e as Error)?.message ?? e).slice(0, 200)));
-    await avisarEvtFrenado(r.neg, id, r.t!, !!r.cx);
+    await avisarEvtFrenado(r.neg, id, r.t!, m, !!r.cx);
   } else if (ocultar) await avisarEvtOculto(r.neg, id, r.t!, m);
   else await avisarNegocio(r.neg, r.cx ? "evt_visible_cancelado" : "evt_visible", { evento: r.t! }, { href: panel(r.neg, id), ref: ["event", id] }).catch(() => undefined);
   return { err: null };

@@ -7,8 +7,8 @@ escritorio (tus casos a la izquierda, el caso a la derecha). Versión: 14 nov 20
 ## Qué hace
 - Es tu conversación con **una persona del equipo de To'Latino** sobre lo que no es de un solo negocio: tu cuenta, un pago o un cobro, la app,
   un negocio o una reseña, o una idea para To'Latino. El equipo atiende **lunes a viernes, de 9 AM a 6 PM** (hora de tu ciudad).
-- Si tu problema es con **un pedido, una cita o un boleto**, primero ábrelo y toca **Ayuda**. En un pedido o una cita te responde el negocio y, si
-  no, To'Latino lo revisa. Lo de un boleto lo revisa To'Latino directamente. Esas ayudas salen aquí arriba en **To'Latino está revisando**.
+- Si tu problema es con **un pedido, una cita o un boleto**, primero ábrelo y toca **Ayuda**: el negocio te responde y, si no, To'Latino lo
+  revisa. Esas ayudas salen aquí arriba en **To'Latino está revisando**.
 - Cada caso tiene un número (**TK-…**) y un estado: **Recibido** · **Lo están viendo** · **Te respondieron** · **Resuelto**.
 
 ## Cómo se usa
@@ -24,7 +24,7 @@ escritorio (tus casos a la izquierda, el caso a la derecha). Versión: 14 nov 20
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| Escribes un número de tarjeta, tu seguro social, tu número de inmigración, un código o una contraseña | Tapamos lo que reconocemos antes de guardarlo («[tapado]»); no los escribas. Nunca te pedimos esos datos. |
+| Escribes un número de tarjeta, un código o una contraseña | Se tapa antes de guardarse («[tapado]»). Nunca te pedimos esos datos. |
 | Escribes fuera del horario del equipo | Te dice cuándo te escriben (por ejemplo, el lunes desde las 9 AM). |
 | Abres muchos casos el mismo día | Después de 5 te pedimos escribir en uno de los que ya tienes. Si es de seguridad (alguien entró a tu cuenta), nunca se frena y va primero. |
 | El equipo te devuelve dinero | Ves «Te devolvimos $… a tu tarjeta» en el caso y te llega el aviso de la devolución. Tu banco lo muestra en 3 a 5 días hábiles. |
@@ -47,16 +47,15 @@ escritorio (tus casos a la izquierda, el caso a la derecha). Versión: 14 nov 20
 - **Cuando el equipo te responde**, además de la campana te llega un correo (si tu correo está confirmado y tienes «Recibos» encendido; si escribiste por
   correo, siempre, con la respuesta). Si tu caso empezó por **WhatsApp** con El Compa y escribiste en las últimas 24 horas, la respuesta también te llega
   por WhatsApp.
-- **Nunca nos mandes** números de tarjeta ni de seguro social: tapamos lo que reconocemos en un correo antes de guardarlo; no los escribas.
+- **Nunca nos mandes** números de tarjeta ni de seguro social: si los escribes en un correo, los tapamos antes de guardarlo.
 
 ## English
 
 ### What it does
 - It is your conversation with **a person on the To'Latino team** about what is not about a single business: your account, a payment or a
   charge, the app, a business or a review, or an idea for To'Latino. The team works **Monday to Friday, 9 AM to 6 PM** (your city's time).
-- If your problem is with **an order, an appointment or a ticket**, open it first and tap **Help**. For an order or an appointment the business
-  replies and, if not, To'Latino reviews it. A ticket problem goes straight to To'Latino. Those help requests show up here at the top in **To'Latino
-  is reviewing**.
+- If your problem is with **an order, an appointment or a ticket**, open it first and tap **Help**: the business replies and, if not, To'Latino
+  reviews it. Those help requests show up here at the top in **To'Latino is reviewing**.
 - Each case has a number (**TK-…**) and a status: **Received** · **In review** · **They replied** · **Resolved**.
 
 ### How to use it
@@ -72,7 +71,7 @@ escritorio (tus casos a la izquierda, el caso a la derecha). Versión: 14 nov 20
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| You type a card number, your social security number, your immigration number, a code or a password | We cover what we recognize before saving it («[tapado]»); do not type them. We never ask you for that data. |
+| You type a card number, a code or a password | It is covered before being saved («[tapado]»). We never ask you for that data. |
 | You write outside the team's hours | It tells you when they will write to you (for example, Monday from 9 AM). |
 | You open many cases on the same day | After 5 we ask you to write in one of those you already have. If it is about safety (someone got into your account), it is never held back and goes first. |
 | The team refunds you money | You see «We refunded $… to your card» in the case and you get the refund notice. Your bank shows it in 3 to 5 business days. |
@@ -95,4 +94,4 @@ escritorio (tus casos a la izquierda, el caso a la derecha). Versión: 14 nov 20
 - **When the team replies to you**, besides the bell you get an email (if your email is confirmed and you have «Receipts» on; if you wrote by
   email, always, with the reply). If your case started on **WhatsApp** with El Compa and you wrote in the last 24 hours, the reply also reaches
   you by WhatsApp.
-- **Never send us** card or Social Security numbers: we cover what we recognize in an email before saving it; do not type them.
+- **Never send us** card or Social Security numbers: if you write them in an email, we cover them before saving it.

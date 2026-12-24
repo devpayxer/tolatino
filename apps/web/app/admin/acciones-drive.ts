@@ -7,8 +7,7 @@ import { staff } from "@/lib/admin";
 import { cambiarCocinasCasa, entregaDeSuNegocio, pausarDriveNegocio, pedidoDeSuNegocio, reanudarDriveNegocio } from "@/lib/drive-admin";
 import { liberarSoporteDrive } from "@/lib/drive-liberar";
 import { nuevosLimitesDrive, type LimitesDrive } from "@/lib/drive-dinero";
-import { cancelarEntregaDriveStaff, cerrarDriveStaff, creditoDoorDashStaff, devolverCulpaDoorDashStaff, mandarDriveStaff, previaCulpaStaff, recobrosDeStaff, type PagaCulpa } from "@/lib/drive-staff";
-import { centavosDeTexto, MONTO_MAL } from "@/lib/dinero-comun";
+import { cancelarEntregaDriveStaff, mandarDriveStaff, recobrosDeStaff } from "@/lib/drive-staff";
 import { anularCargaDrive, conciliarDriveOtraVez, notaDriveDif, subirReporteDrive, type AccionCarga, type AccionDif } from "@/lib/drive-conciliacion";
 import { antesDeCancelarEquipo, avisarCierreSinCancelar, cancelarAceptadoEquipo } from "@/lib/pedido-cancelar";
 import { textoPanelCancelar } from "@/lib/devolucion-cancelar";
@@ -136,63 +135,6 @@ export async function driveLiberar(entrega: string, motivo: string, segundaId: s
     ? E2("Tu firma quedó anotada. Falta la firma de la otra persona: abre esta entrega con su sesión y te nombra a ti. Vale 24 horas.", "Your signature is recorded. The other person's signature is missing: they open this delivery with their session and name you. It is valid for 24 hours.")
     : r.estado === "ya" ? E2("Esa entrega ya estaba liberada.", "That delivery was already released.")
     : E2("Listo: la entrega salió de soporte y el pedido vuelve al panel del negocio. Quedó en la auditoría con las dos firmas.", "Done: the delivery left support and the order goes back to the business dashboard. It is in the audit log with both signatures.") };
-}
-
-/* 23 dic (docs/diseno/plan/doordash-culpas.md) · DoorDash recogió un pedido y no lo entregó: el equipo dice qué pasó. Primero la previa (quién paga cada respuesta, con la cuenta del
-   servidor) y después la decisión, que compara lo que se vio. La puerta (lib/drive-staff.ts) pide el permiso, la ciudad, que no sea suyo y que no haya disputa. */
-const montos = (x: unknown): PagaCulpa | null => {
-  const v = x as PagaCulpa | null, n = (y: unknown): y is number => Number.isSafeInteger(y) && (y as number) >= 0;
-  return v && typeof v === "object" && n(v.cliente) && n(v.negocio) && n(v.tolatino) ? { cliente: v.cliente, negocio: v.negocio, tolatino: v.tolatino } : null;
-};
-export async function driveCulpaPrevia(entrega: string): Promise<{ ok: true; perdido: PagaCulpa; culpa_cliente: PagaCulpa } | { ok: false; mensaje: string }> {
-  const { es, E2 } = await lang();
-  const s = await staff();
-  if (!s) return { ok: false, mensaje: E2("Tu sesión terminó. Entra otra vez.", "Your session ended. Sign in again.") };
-  const ent = num(entrega);
-  if (!ent) return { ok: false, mensaje: E2("Esa entrega no existe.", "That delivery does not exist.") };
-  const r = await previaCulpaStaff(s, { entrega: ent });
-  return r.ok ? r : { ok: false, mensaje: es ? r.msg.es : r.msg.en };
-}
-export async function driveResolver(entrega: string, cierre: string, visto: PagaCulpa | null, motivo: string): Promise<ResAdm & { montos?: PagaCulpa }> {
-  const { es, E2 } = await lang();
-  const s = await staff();
-  if (!s) return { ok: false, mensaje: E2("Tu sesión terminó. Entra otra vez.", "Your session ended. Sign in again.") };
-  const ent = num(entrega);
-  if (!ent) return { ok: false, mensaje: E2("Esa entrega no existe.", "That delivery does not exist.") };
-  if (cierre !== "perdido" && cierre !== "culpa_cliente") return { ok: false, mensaje: E2("Elige qué pasó con el pedido.", "Choose what happened to the order.") };
-  const r = await cerrarDriveStaff(s, { entrega: ent, cierre, visto: montos(visto), motivo: String(motivo ?? "") });
-  listo();
-  if (!r.ok) return { ok: false, mensaje: es ? r.msg.es : r.msg.en, montos: r.montos };
-  if (r.pendiente) return { ok: true, mensaje: E2("Tu decisión quedó guardada. El dinero se está terminando de mover y se completa solo.", "Your decision is saved. The money is still being moved and completes on its own.") };
-  return { ok: true, mensaje: cierre === "perdido" ? E2("Listo: al cliente se le devuelve todo. Quedó en la auditoría.", "Done: the customer gets everything back. It's in the audit log.")
-    : E2("Listo: el pedido se cerró sin devolución. Quedó en la auditoría.", "Done: the order was closed with no refund. It's in the audit log.") };
-}
-/* Devolverle al cliente de un pedido entregado, por culpa de DoorDash: lo pone To'Latino. `llave`: una por hoja abierta; con el monto dentro, dos toques devuelven una vez. */
-export async function driveDevolver(entrega: string, monto: string, motivo: string, llave: string): Promise<ResAdm> {
-  const { es, E2 } = await lang();
-  const s = await staff();
-  if (!s) return { ok: false, mensaje: E2("Tu sesión terminó. Entra otra vez.", "Your session ended. Sign in again.") };
-  const ent = num(entrega), n = centavosDeTexto(monto);
-  if (!ent || typeof llave !== "string" || !/^[0-9a-f-]{36}$/.test(llave)) return { ok: false, mensaje: E2("Esa entrega no existe.", "That delivery does not exist.") };
-  if (n === null) return { ok: false, mensaje: es ? MONTO_MAL.es : MONTO_MAL.en };
-  const r = await devolverCulpaDoorDashStaff(s, { entrega: ent, centavos: n, motivo: String(motivo ?? ""), idem: `${llave}-${n}` });
-  listo();
-  return r.ok ? { ok: true, mensaje: E2("Devuelto al cliente. Lo pone To’Latino: al negocio no le baja nada.", "Refunded to the customer. To’Latino covers it: the business loses nothing.") } : { ok: false, mensaje: es ? r.msg.es : r.msg.en };
-}
-/* El crédito que dio el soporte de DoorDash, con su referencia (vale una vez). */
-export async function driveCredito(entrega: string, monto: string, ref: string, motivo: string): Promise<ResAdm> {
-  const { es, E2 } = await lang();
-  const s = await staff();
-  if (!s) return { ok: false, mensaje: E2("Tu sesión terminó. Entra otra vez.", "Your session ended. Sign in again.") };
-  const ent = num(entrega), n = centavosDeTexto(monto), f = String(ref ?? "").trim();
-  if (!ent) return { ok: false, mensaje: E2("Esa entrega no existe.", "That delivery does not exist.") };
-  if (n === null) return { ok: false, mensaje: es ? MONTO_MAL.es : MONTO_MAL.en };
-  if (!/^[A-Za-z0-9-]{3,80}$/.test(f)) return { ok: false, mensaje: E2("Escribe la referencia que dio DoorDash: letras, números y guiones, sin espacios.", "Write the reference DoorDash gave: letters, numbers and dashes, no spaces.") };
-  const r = await creditoDoorDashStaff(s, { entrega: ent, centavos: n, ref: f, motivo: String(motivo ?? "") });
-  listo();
-  if (!r.ok) return { ok: false, mensaje: es ? r.msg.es : r.msg.en };
-  return { ok: true, mensaje: r.ya ? E2("Ese crédito ya estaba anotado: no se sumó otra vez.", "That credit was already recorded: it was not added again.")
-    : r.alNegocio > 0 ? E2("Crédito anotado. Al negocio se le devuelve su parte de la entrega.", "Credit recorded. The business gets its share of the delivery back.") : E2("Crédito anotado en el libro.", "Credit recorded in the ledger.") };
 }
 
 /* 9dd-9 · Conciliación con DoorDash: explicar, cerrar (o pedir el cierre de una grande: la cierra otra persona) y reabrir una diferencia; conciliar otra vez un

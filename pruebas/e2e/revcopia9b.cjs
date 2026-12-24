@@ -85,7 +85,7 @@ const proceso = () => {
   const D = cargar('apps/web/lib/db.ts');
   const V = cargar('apps/web/lib/fotos-variantes.ts', { './db': D, './medios': W });
   const FP = cargar('apps/web/lib/fotos-privadas.ts', { './db': D, './medios': W, './fotos-variantes': V });
-  const FC = hayCopia ? cargar(COPIA, { './derechos-retencion': cargar('apps/web/lib/derechos-retencion.ts', {}), './db': D, './medios': W, './fotos-privadas': FP, './fotos-variantes': V }) : null;
+  const FC = hayCopia ? cargar(COPIA, { './db': D, './medios': W, './fotos-privadas': FP, './fotos-variantes': V }) : null;
   const FR = cargar('apps/web/lib/fotos-revision.ts', {
     './avisos': { avisar: async () => true }, './db': D, './fotos-privadas': FP, './fotos-variantes': V, './fotos-decision': FD, './medios': W,
     './fotos-segunda-opinion': { segundaOpinion: async () => SEGUNDA }, './moderacion': { reglasMod: async () => REGLAS },

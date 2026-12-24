@@ -6,6 +6,7 @@
    el precio que pones es el que paga el vecino (cargos incluidos, la comisión sale de lo tuyo); la venta es en la app (nunca en la puerta); Eventos es Pro.
    El borrador vive en este teléfono hasta enviarlo. */
 import * as UI from "@tolatino/ui";
+import { CampoCantidad, CampoDinero } from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType, type CSSProperties } from "react";
 import { subirFoto } from "@/lib/subir-foto";
@@ -14,7 +15,7 @@ import { publicarEvento } from "./acciones";
 import { hoyEn } from "@/lib/fecha-local";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
-import { usd } from "@/lib/dinero-comun";
+import { usd, cajaCantidad, cajaDinero, centavosDe, leerDinero, leerEntero, LIM_NUM, numeroDe } from "@/lib/dinero-comun";
 import { fechaEn } from "@/lib/zona";
 
 type N = "Icon" | "Button" | "Chip" | "OrderTracker" | "EventCard";
@@ -73,8 +74,8 @@ export function Publicar({ v }: { v: VistaPub }) {
     if (f.donde === "other" && (f.lugar.trim().length < 2 || f.dir.trim().length < 4)) m.push(E2("Escribe el lugar y la dirección", "Enter the place and address"));
     if (f.donde === "other" && !/^\d{5}$/.test(f.cp)) m.push(E2("Escribe el código postal del lugar", "Enter the venue ZIP code"));
     if (!f.entrada) m.push(E2("Elige cómo se entra", "Pick how people get in"));
-    if (f.entrada === "tickets" && !(Number(f.precio) >= 1)) m.push(E2("Pon el precio de la entrada", "Set the ticket price"));
-    if ((f.entrada === "rsvp" || f.entrada === "tickets") && !(Number(f.cupo) > 0)) m.push(E2("Pon cuántos caben", "Set the capacity"));
+    if (f.entrada === "tickets" && !leerDinero(f.precio, LIM_NUM.boletoVenta).ok) m.push(E2("Pon el precio de la entrada", "Set the ticket price"));
+    if ((f.entrada === "rsvp" || f.entrada === "tickets") && !leerEntero(f.cupo, { min: 1, max: LIM_NUM.boletos.max }).ok) m.push(E2("Pon cuántos caben", "Set the capacity"));
     if (f.h1 <= f.h0) m.push(E2("La hora de terminar va después de la de empezar", "End time must be after start time"));
     if (f.esp.some((x) => x.es.trim() && x.es.trim().length < 2)) m.push(E2("Cada especial lleva al menos 2 letras", "Each special needs at least 2 characters"));
     return m;
@@ -86,14 +87,14 @@ export function Publicar({ v }: { v: VistaPub }) {
     if (faltan().length) { setTried(true); return; }
     setEnviando(true); setError(null);
     const r = await publicarEvento({ org: f.org!, fmt: f.fmt!, name: f.name, desc: f.desc, foto: f.foto, dia, h0: f.h0, h1: f.h1, puertas: f.puertas, donde: f.donde, lugar: f.lugar, dir: f.dir, cp: f.cp,
-      entrada: f.entrada!, precio: Math.round(Number(f.precio) * 100), cupo: Number(f.cupo) || 0, edad: f.edad,
+      entrada: f.entrada!, precio: f.precio, cupo: f.cupo, edad: f.edad,
       esp: f.esp.filter((x) => x.es.trim()).map((x) => ({ t: { es: x.es, en: "" }, hasta: x.hasta })) }).catch(() => ({ ok: false as const, error: "otro" as const, msg: undefined }));
     setEnviando(false);
     if (r.ok) {
       setSent({ id: r.id, org: r.org, f, at: fechaEn(Date.now(), es, O?.tz, { hour: "numeric", minute: "2-digit" }), publicado: r.envio === "publicado" });
       setF({ ...F0, org: f.org }); setTried(false); try { localStorage.removeItem(DK); } catch { /* sin almacenamiento */ } window.scrollTo(0, 0);
     } else if (r.error === "entrar") router.push(`/entrar?volver=${encodeURIComponent(ruta)}`);
-    else if (r.error === "pro") setError(E2("Eventos no está en el plan de este negocio.", "Events is not in this business’s plan."));
+    else if (r.error === "pro") setError(E2("Eventos es parte de Pro. Empieza la prueba de 30 días (sin tarjeta) en tu panel › Cobros y plan.", "Events is part of Pro. Start the 30-day trial (no card) in your dashboard › Payouts and plan."));
     else setError(r.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo enviar. Prueba otra vez.", "Couldn’t send. Try again."));
   };
   const subir = async (file: File | undefined) => {
@@ -102,7 +103,7 @@ export function Publicar({ v }: { v: VistaPub }) {
     if (r?.ok && r.id && r.url) up({ foto: { id: r.id, url: r.url } }); else if (r?.estado !== "revision") setError(r?.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto.", "Could not upload the photo."));
   };
   const atras = () => router.push("/eventos");
-  const precioC = Math.round(Number(f.precio) * 100) || 0, money = usd;
+  const precioC = numeroDe(f.precio, (t) => leerDinero(t, LIM_NUM.boletoVenta), 0) || 0, money = usd;
   const entL = f.entrada === "free" ? E2("Entrada libre", "Free entry") : f.entrada === "rsvp" ? E2("Gratis con RSVP", "Free with RSVP") : f.entrada === "tickets" ? `${precioC ? money(precioC) : "$—"}${E2(" · boletos en la app", " · tickets in the app")}` : "—";
   const whenL = `${diaCorto(dia, es)} · ${hora(f.h0)} – ${hora(f.h1)}`, whereL = f.donde === "other" ? (f.lugar.trim() || E2("Otro lugar", "Another venue")) : O ? O.name : E2("Tu negocio", "Your business");
   const pol = f.entrada === "tickets" ? E2("Si cancelas el evento o cambias la fecha, devolvemos todo a quien compró, sin que tengas que hacer nada. Si el comprador cancela: se devuelve el boleto menos el cargo de servicio.", "If you cancel or move the event, everyone who bought gets everything back automatically. If a buyer cancels: the ticket is refunded minus the service fee.")
@@ -190,10 +191,8 @@ export function Publicar({ v }: { v: VistaPub }) {
               <Opcion on={f.entrada === "tickets"} t={E2("Boletos en la app", "Tickets in the app")} s={E2("Pagan con tarjeta en la app y entran con QR. En la puerta no se vende.", "They pay by card in the app and get in with a QR. No sales at the door.")} onClick={() => up({ entrada: "tickets" })} />
               {f.entrada === "rsvp" || f.entrada === "tickets" ? (
                 <div style={{ display: "grid", gridTemplateColumns: f.entrada === "rsvp" ? "minmax(0,1fr)" : "repeat(2,minmax(0,1fr))", gap: 8 }}>
-                  {f.entrada === "tickets" ? <label style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}><span style={{ font: `700 9.5px ${MONO}`, letterSpacing: ".12em", color: "rgba(11,14,18,.6)" }}>{E2("PRECIO", "PRICE")}</span>
-                    <input value={f.precio} onChange={(e) => up({ precio: e.target.value.replace(/[^\d.]/g, "").slice(0, 6) })} inputMode="decimal" placeholder="15" style={num} /></label> : null}
-                  <label style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}><span style={{ font: `700 9.5px ${MONO}`, letterSpacing: ".12em", color: "rgba(11,14,18,.6)" }}>{E2("CUÁNTOS CABEN", "CAPACITY")}</span>
-                    <input value={f.cupo} onChange={(e) => up({ cupo: e.target.value.replace(/\D/g, "").slice(0, 4) })} inputMode="numeric" placeholder="80" style={num} /></label>
+                  {f.entrada === "tickets" ? <CampoDinero {...cajaDinero(E2, { k: E2("PRECIO", "PRICE"), val: f.precio, onChange: (v) => up({ precio: v }), ph: "15", cero: false, ...LIM_NUM.boletoVenta })} /> : null}
+                  <CampoCantidad {...cajaCantidad(E2, { k: E2("CUÁNTOS CABEN", "CAPACITY"), val: f.cupo, onChange: (v) => up({ cupo: v }), ph: "80", decimales: 0, cero: false, max: LIM_NUM.boletos.max })} />
                 </div>) : null}
               {f.entrada === "tickets" ? <span style={{ font: "500 12.5px/1.5 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{E2(`El vecino paga ${precioC ? money(precioC) : "$—"}: el precio que ve es el que paga, cargos incluidos. La comisión de To'Latino sale de lo tuyo.`, `Neighbors pay ${precioC ? money(precioC) : "$—"}: the price they see is what they pay, fees included. To'Latino's fee comes out of your side.`)}</span> : null}
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}><span style={{ font: "700 13px Manrope,sans-serif" }}>{E2("Edad", "Age")}</span>
@@ -231,7 +230,7 @@ export function Publicar({ v }: { v: VistaPub }) {
               </div>
               <div style={{ padding: "6px 16px", borderRadius: 18, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.07)" }}>
                 {([[E2("EVENTO", "EVENT"), sent.f.name], [E2("CUÁNDO", "WHEN"), `${diaCorto(sumarDias(hoy, sent.f.dia), es)} · ${hora(sent.f.h0)} – ${hora(sent.f.h1)}`], [E2("DÓNDE", "WHERE"), sent.f.donde === "other" ? `${sent.f.lugar} · ${sent.f.dir}` : O?.name ?? ""],
-                  [E2("ENTRADA", "ENTRY"), sent.f.entrada === "free" ? E2("Entrada libre", "Free entry") : sent.f.entrada === "rsvp" ? E2(`Gratis con RSVP · ${sent.f.cupo}`, `Free with RSVP · ${sent.f.cupo}`) : `$${sent.f.precio} · ${sent.f.cupo}${E2(" boletos", " tickets")}`]] as [string, string][]).map(([k, val]) => (
+                  [E2("ENTRADA", "ENTRY"), sent.f.entrada === "free" ? E2("Entrada libre", "Free entry") : sent.f.entrada === "rsvp" ? E2(`Gratis con RSVP · ${sent.f.cupo}`, `Free with RSVP · ${sent.f.cupo}`) : `${usd(centavosDe(sent.f.precio))} · ${sent.f.cupo}${E2(" boletos", " tickets")}`]] as [string, string][]).map(([k, val]) => (
                   <div key={k} style={{ display: "flex", justifyContent: "space-between", gap: 14, padding: "11px 0", borderBottom: "1px solid rgba(11,14,18,.06)" }}><span style={{ font: `700 10px ${MONO}`, letterSpacing: ".1em", color: "rgba(11,14,18,.6)", paddingTop: 2 }}>{k}</span><span style={{ font: "600 13.5px/1.4 Manrope,sans-serif", textAlign: "right", minWidth: 0 }}>{val}</span></div>))}
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8, paddingBottom: 24 }}>

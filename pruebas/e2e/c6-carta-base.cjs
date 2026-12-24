@@ -27,7 +27,7 @@ const AC = cargar('apps/web/lib/acceso-db.ts', { './db': DA });
 const ALM = new Map(); let borrarFalla = false;
 const medios = { mediosListos: () => true, guardarObjeto: async (k, b, tipo) => { ALM.set(k, { b, tipo }); }, leerObjeto: async (k) => { const o = ALM.get(k); if (!o) throw new Error('404'); return o.b; },
   borrarObjeto: async (k) => { if (borrarFalla) throw new Error('almacén caído'); ALM.delete(k); } };
-const MO = cargar('apps/web/lib/compa/modelo.ts', { '../entorno': { ENTORNO: 'pruebas' }, './modelo-claude': { hayClave: () => false }, './modelo-simulador': {}, './tapar': cargar('apps/web/lib/compa/tapar.ts') });
+const MO = cargar('apps/web/lib/compa/modelo.ts', { '../entorno': { ENTORNO: 'pruebas' }, './modelo-claude': { hayClave: () => false }, './modelo-simulador': {} });
 const SIM = cargar('apps/web/lib/compa/modelo-simulador.ts', { './modelo': MO, './modelo-reglas': {}, '../entorno': { ENTORNO: 'pruebas' } });
 const contado = { motor: 'simulador', responder: (e) => { K.llamadas++; return SIM.simulador.responder(e); } };
 const LEC = cargar('apps/web/lib/compa/carta-lectura.ts', { '../db': dbDoble, './modelo': { ...MO, ErrorModelo: MO.ErrorModelo, motorActivo: () => K.motor, modelo: async (m) => (m === 'reglas' ? null : contado) }, './tope': { modeloDe: async () => 'simulador' } });
@@ -134,9 +134,11 @@ async function main() {
   for (const x of [null, 'x', {}, { secciones: 'x' }, { secciones: [] }, { secciones: [{ platos: [{ nombre: 'A' }] }] }, { secciones: Array.from({ length: 41 }, () => ({})) }]) { const z = await ACC.cartaAplicar(N.a.id, uno, x); if (z.ok || !z.mensaje?.en) ok(false, 'cuerpo mal formado: se rechaza', x); }
   r = await ACC.cartaAplicar(N.a.id, uno, manda()); ok(!r.ok && /Chivo/.test(r.mensaje.es), 'un precio vacío no entra: lo escribe el dueño', r);
   const B = manda(); B.secciones[0].platos[2].precio = '18.5';
-  for (const p of ['0', '-1', '1e3', '8,50', '1000.01', 'gratis', 8]) { const b = JSON.parse(JSON.stringify(B)); b.secciones[0].platos[2].precio = p; if ((await ACC.cartaAplicar(N.a.id, uno, b)).ok) ok(false, `precio «${p}»: se rechaza`); }
+  for (const p of ['0', '-1', '1e3', '1.250', '1000.01', 'gratis', 8]) { const b = JSON.parse(JSON.stringify(B)); b.secciones[0].platos[2].precio = p; if ((await ACC.cartaAplicar(N.a.id, uno, b)).ok) ok(false, `precio «${p}»: se rechaza`); }
   r = await ACC.cartaAplicar(N.a.id, uno, B); ok(!r.ok && /Con leche|chinola/.test(r.mensaje.es), 'ni una opción sin su precio', r);
   B.secciones[1].platos[0].opciones[1].precio = '0.75';
+  // Con todo lo demás completo, lo único malo es ese precio: el tope es de $1,000 (24 dic: llegó a ser cien veces más).
+  for (const p of ['1000.01', '50000', '0', '1.250']) { const b = JSON.parse(JSON.stringify(B)); b.secciones[0].platos[2].precio = p; const z = await ACC.cartaAplicar(N.a.id, uno, b); ok(!z.ok && /Escribe el precio/.test(z.mensaje.es), `con todo completo, «${p}» no entra`, z); }
   Object.assign(B.secciones[0].platos[0], { dietary: { gluten: 'no' }, tags: ['sg'], sell: true, photos: ['https://malo.test/x.png'], status: 'hidden' });
   ok((await platos(N.a)).length === 1, 'hasta aquí el menú no cambió');
   K.catalogo = true; r = await ACC.cartaAplicar(N.a.id, uno, B); ok(!r.ok && /impuesto/.test(r.mensaje.es), 'con el catálogo encendido pide qué es para el impuesto', r);

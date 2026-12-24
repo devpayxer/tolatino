@@ -7,7 +7,6 @@
 // la llave privada de la página, la entrega al service worker (CDP ServiceWorker.deliverPushMessage con lo descifrado), showNotification y el
 // toque (notificationclick) que abre la pantalla. Las cáscaras: el puente nativo simulado (como app8a) con el plugin PushNotifications.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
-require('../lib/negocio-nuevo.cjs').sinTopeDePedidos('5705550122'); // lo que Marisol pidió en otras pruebas no cuenta en su tope de hoy (24 dic)
 const { configLista } = require('../lib/config-lista.cjs'); // 22 nov · la Configuración llegó al servidor (mira que la escucha viva), en vez de dormir 16 s
 const { chromium } = require('playwright'); const { execSync } = require('child_process'); const crypto = require('crypto');
 const S = ENT.S, OUT = S + '/cap/', B = ENT.B, REPO = ENT.RAIZ;

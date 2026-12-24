@@ -50,7 +50,7 @@ export function pagoDichoComoFue({ existsSync, falla, sinComent }) {
       no(f, "vuelve «El precio que ves es el que pagas en la caja»: en la caja la tienda suma el impuesto");
 
   // (e) · «Ordenar» solo donde se puede pedir.
-  if (!/recibenPedidos\(items\.filter\(/.test(sinComent(TS)) || !/botonPrincipal\(b\.cat, b\.pro, b\.tags, lang, piden\.has\(b\.id\), b\.phone \? b\.perfilSub\?\.cta : undefined\)/.test(sinComent(TS))) no(TS, "la tarjeta «Ordenar» pasa por recibenPedidos");
+  if (!/recibenPedidos\(items\.filter\(/.test(sinComent(TS)) || !/botonPrincipal\(b\.cat, b\.pro, b\.tags, lang, piden\.has\(b\.id\)\)/.test(sinComent(TS))) no(TS, "la tarjeta «Ordenar» pasa por recibenPedidos");
   const ta = sinComent(TA);
   if (!/pide \? ordenar : \{ label: E2\("Ver productos"/.test(ta) || !/return pide \? ordenar : \{ label: E2\("Ver menú"/.test(ta)) no(TA, "sin recibir pedidos, la tarjeta no dice «Ordenar»");
 }

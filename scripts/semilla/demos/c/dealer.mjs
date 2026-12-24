@@ -276,8 +276,8 @@ export const CONFIG = {
   }),
   extras: (B, plan, h) => ({
     sql: [
-      `insert into licenses (business_id, city_id, kind, title, can, cannot, issuer, registry_url, status, source, sort, checked_at, next_review, expires_on)
-select b.id, b.city_id, k.key, k.title, k.can, coalesce(k.cannot, '[]'::jsonb), k.issuer->>'es', k.registry_url, 'valid', 'semilla', o.n, now(), (now() + interval '3 months')::date, (now() + interval '1 year')::date
+      `insert into licenses (business_id, city_id, kind, title, can, cannot, issuer, registry_url, status, source, sort, checked_at, next_review)
+select b.id, b.city_id, k.key, k.title, k.can, coalesce(k.cannot, '[]'::jsonb), k.issuer->>'es', k.registry_url, 'valid', 'semilla', o.n, now(), (now() + interval '3 months')::date
   from businesses b cross join lateral unnest(${TA(plan.licencias)}) with ordinality o(k, n) join license_kinds k on k.key = o.k
  where b.id = ${q(B.id)} and not exists (select 1 from licenses l where l.business_id = b.id and l.kind = k.key);`,
     ], cuenta: { vehiculos: plan.veh.length, vendidos: plan.veh.filter((v) => v.vendido).length },

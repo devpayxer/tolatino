@@ -37,15 +37,11 @@ function StaffPicker({
         width: 66,
         height: 66,
         borderRadius: 18,
-        background: p.image ? 'center/cover ' + __ds_scope.__fondo(p.image, 66) : p.initials ? 'rgba(75,55,245,.12)' : 'var(--tl-desk)',
+        background: p.image ? 'center/cover ' + __ds_scope.__fondo(p.image, 66) : 'var(--tl-desk)',
         border: on ? '2.5px solid var(--tl-ink)' : 'none',
-        boxSizing: 'border-box',
-        display: 'grid',
-        placeItems: 'center',
-        color: 'var(--tl-action)',
-        font: '800 18px ' + mono
+        boxSizing: 'border-box'
       }
-    }, p.image ? null : p.initials), /*#__PURE__*/React.createElement("div", {
+    }), /*#__PURE__*/React.createElement("div", {
       style: {
         marginTop: 7,
         font: '700 11.5px Manrope,sans-serif',

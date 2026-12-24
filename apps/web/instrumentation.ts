@@ -6,8 +6,6 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NEXT_PHASE !== "phase-production-build") {
     try { (await import("./lib/entorno")).exigirEntorno(); } catch (e) { console.error(String((e as Error)?.message ?? e)); process.exit(1); }
   }
-  // Seguridad · S-75 · Lo que el proceso anota en su salida, con el motivo y sin los valores (lib/errores/salida.ts), desde antes de la primera consulta.
-  if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NEXT_PHASE !== "phase-production-build") (await import("./lib/errores/salida")).ponerSalida();
   // Seguridad · S-03 · En producción, sin la llave que firma quién pide (DB_ACCESO_LLAVE; lib/acceso-db.ts) la app no arranca.
   if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NEXT_PHASE !== "phase-production-build") {
     try {

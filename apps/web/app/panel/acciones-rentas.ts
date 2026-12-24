@@ -1,11 +1,11 @@
 "use server";
-import { avisoPanel } from "@/lib/derechos-retencion";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
-import { fotosDeCatalogoOk, fotosPorAviso } from "@/lib/fotos-catalogo";
+import { fotosDeCatalogoOk } from "@/lib/fotos-catalogo";
 import { accesoPanel } from "@/lib/panel";
 import { rentaNegocio, type QueNegocio } from "@/lib/rentas";
 import type { Res } from "./acciones";
+import { pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
 
 /* Rentas de herramienta (4f-2) desde el panel: la recogió (se cobra la renta y se retiene el depósito), la devolvió (se
    libera; los días tarde salen del depósito), la devolvió con un daño (foto y monto; el cliente decide) o cancelar el
@@ -34,7 +34,7 @@ const lim = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u
 const FOTO_A = /^(https?:\/\/|\/)[^\s"']{1,500}$/;
 const entero = (v: unknown, a: number, b: number) => (typeof v === "number" && Number.isInteger(v) && v >= a && v <= b ? v : null);
 
-export async function articuloRentaGuardar(negocio: string, itemId: string, x: ArtIn): Promise<Res & { id?: string }> {
+export async function articuloRentaGuardar(negocio: string, itemId: string, x: ArtIn, confirmado?: CambioPrecio[] | null): Promise<Res & { id?: string }> {
   if (!(await mismoOrigen())) return SIN;
   const a = typeof negocio === "string" ? await accesoPanel(negocio, "cat") : null;
   if (!a || typeof itemId !== "string" || !(itemId === "new" || /^\d{1,18}$/.test(itemId))) return SIN;
@@ -50,8 +50,6 @@ export async function articuloRentaGuardar(negocio: string, itemId: string, x: A
     const b = (await c.query<{ veh: boolean; renta: boolean }>(`select category_id = 'NEG-TRANS' as veh, 'renta' = any(modules_on) as renta from businesses where id = $1`, [a.negocio.id])).rows[0];
     if (!b?.renta) return noA("Tu página no tiene «Renta» encendida.", "Your page does not have “Rentals” on.");
     // F3 · Una foto nueva: de media, visible, no privada (lib/fotos-catalogo.ts; el mismo criterio que los demás destinos públicos).
-    const der = await fotosPorAviso(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos });
-    if (der) return noA(der.es, der.en);
     if (!(await fotosDeCatalogoOk(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos }))) return noA("Vuelve a subir la foto.", "Upload the photo again.");
     const mpd = b.veh ? entero(x?.mpd, 0, 2000) : null, mi = b.veh ? entero(x?.mi, 0, 500) : null;
     if (b.veh && (mpd == null || mi == null)) return noA("Pon las millas incluidas por día y el precio de la milla de más (0 si no cobras).", "Set the miles included per day and the price per extra mile (0 if you don’t charge).");
@@ -68,9 +66,11 @@ export async function articuloRentaGuardar(negocio: string, itemId: string, x: A
         [a.yo.id, a.negocio.id, a.negocio.city_id, JSON.stringify({ articulo: n, por_dia: p, deposito: dep, unidades: u, ref: { item: nuevo } })]);
       return { ok: true as const };
     }
-    const it = (await c.query<{ n: string; p: number; dep: number; libres: number }>(
-      `select name->>'es' as n, price_cents as p, deposit_cents as dep, stock_left as libres from items where id = $1::bigint and business_id = $2 and module = 'renta' and removed_at is null for update`, [itemId, a.negocio.id])).rows[0];
+    const it = (await c.query<{ n: string; p: number; dep: number; libres: number; mi: number | null }>(
+      `select name->>'es' as n, price_cents as p, deposit_cents as dep, stock_left as libres, (svc_attrs->>'mi')::int as mi from items where id = $1::bigint and business_id = $2 and module = 'renta' and removed_at is null for update`, [itemId, a.negocio.id])).rows[0];
     if (!it) return noA("Ese artículo ya no está.", "That item is gone.");
+    const pide = pideConfirmar([{ campo: "p", nombre: { es: "Por día", en: "Per day" }, antes: it.p, ahora: p }, { campo: "dep", nombre: { es: "Depósito", en: "Deposit" }, antes: it.dep, ahora: dep }, ...(mi == null ? [] : [{ campo: "mi", nombre: { es: "La milla de más", en: "Each extra mile" }, antes: it.mi, ahora: mi }])], confirmado);
+    if (pide) return pide;
     const vivas = Number((await c.query<{ n: string }>(`select count(*) as n from rentals where item_id = $1::bigint and status in ('held', 'out')`, [itemId])).rows[0]!.n);
     if (u < vivas) return noA(`La gente tiene ${vivas} apartadas o fuera: no bajes de ${vivas} unidades.`, `People have ${vivas} on hold or out: don’t go below ${vivas} units.`);
     await c.query(`update items set name = $3::jsonb, descr = $4::jsonb, price_cents = $5, deposit_cents = $6, stock_mode = 'qty', stock_left = $7, photos = $8, svc_attrs = coalesce(svc_attrs, '{}'::jsonb) || $9::jsonb, updated_at = now()
@@ -104,8 +104,6 @@ export async function articuloRentaVisible(negocio: string, itemId: string, visi
   const a = typeof negocio === "string" ? await accesoPanel(negocio, "cat") : null;
   if (!a || typeof itemId !== "string" || !/^\d{1,18}$/.test(itemId)) return SIN;
   return tx(async (c) => {
-    const der = visible && (await c.query(`select 1 from items where id = $1::bigint and business_id = $2`, [itemId, a.negocio.id])).rowCount ? await avisoPanel(c, "item", itemId) : null;
-    if (der) return noA(der.es, der.en);
     const r = (await c.query<{ n: string }>(`update items set sell = $3, updated_at = now() where id = $1::bigint and business_id = $2 and module = 'renta' and removed_at is null returning name->>'es' as n`, [itemId, a.negocio.id, !!visible])).rows[0];
     if (!r) return noA("Ese artículo ya no está.", "That item is gone.");
     await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, $2, 'business', $3, $4, null, $5::jsonb)`,

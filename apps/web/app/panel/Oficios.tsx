@@ -16,15 +16,14 @@ import { filasRenta } from "./RentaArticulo";
 import { faltaPermiso, pidePermiso } from "./Licencias";
 import type { Ctx, Sec } from "./Panel";
 import { enEspera, esperaCobro } from "./cobro-espera";
-import { siVendePro } from "./pro-cta";
 
-import { usd as money } from "@/lib/dinero-comun";
+import { centavosDe, leerDinero, leerDolares, malEscrito, noSiMal, tecleo, usd as money, cajaDinero, type CambioPrecio } from "@/lib/dinero-comun";
 import { depositoCita } from "@/lib/monto";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { ETIQUETAS_EDITABLES, FILTRO_ETIQUETA } from "@/lib/esp-etiquetas-comun";
 const dol = (c: number | null | undefined) => (c ? String(c / 100) : "");
-const cts = (v: string) => Math.round((parseFloat(String(v).replace(/[^0-9.]/g, "")) || 0) * 100);
-const num = (v: string) => v.replace(/[^0-9.]/g, "").slice(0, 8);
+/* Vacío = 0; mal escrito = NaN (la caja dice por qué y no se guarda). */
+const cts = (v: string) => centavosDe(v, 0);
 const O = (c: Ctx): OfiPanel => c.ofi!;
 /* Lo que se guarda en sym: las claves que no son «u:» (p. ej. «s:») se conservan tal cual y las «u:» son solo las marcadas. */
 const symDe = (viejo: string[] | undefined, urg: string[]): string[] | undefined => { const r = [...(viejo ?? []).filter((z) => !z.startsWith("u:")), ...urg]; return r.length ? r : undefined; };
@@ -41,7 +40,7 @@ export function formas(c: Ctx, r: Rubro): [string, string, string][] {
     ["goma", E2("Por goma", "Per tire"), E2("Montaje, balanceo o ponchadura.", "Mounting, balancing or flats.")],
     ["insp", E2("Inspección del estado", "State inspection"), E2("Seguridad o emisiones, con calcomanía.", "Safety or emissions, with sticker.")],
     ["lav", E2("Por tamaño de carro", "By car size"), E2("Lavado o detallado: carro, SUV o van.", "Wash or detail: car, SUV or van.")],
-    ["grua", E2("Se llama · grúa", "Call · towing"), siVendePro(c, E2("El cliente te llama. Con Pro y 24 horas, también te pide auxilio desde la app.", "The client calls you. With Pro and 24-hour service, they can also request roadside help in the app."), E2("El cliente te llama.", "The client calls you."))],
+    ["grua", E2("Se llama · grúa", "Call · towing"), E2("El cliente te llama. Con Pro y 24 horas, también te pide auxilio desde la app.", "The client calls you. With Pro and 24-hour service, they can also request roadside help in the app.")],
   ] : [
     ["visita", E2("Visita y diagnóstico", "Visit and diagnosis"), E2("Lo que cobras por ir y ver qué pasa.", "What you charge to come and see what is wrong.")],
     ["fijo", E2("Precio cerrado", "Fixed price"), E2("Lo que ve el cliente es lo que paga.", "What the client sees is what they pay.")],
@@ -167,7 +166,7 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
   if (gal.length && !d.foto) { out.push({ type: "acts", items: [{ l: ui.ofGal ? E2("Cerrar tu galería", "Close your gallery") : E2("Elegir de tu galería", "Pick from your gallery"), icon: "image", onClick: () => c.setUi({ ofGal: !ui.ofGal }) }] });
     if (ui.ofGal) out.push({ type: "photos", cols: 4, items: gal.slice(0, 12).map((ph) => ({ key: ph, bg: `url("${ph}")`, onClick: () => { setF({ foto: ph }); c.setUi({ ofGal: false }); } })) }); }
   const fld = (k: string, val: string, set: (v: string) => void, max: number, ph?: string, area?: boolean): Bloque => ({ type: "field", k, val, area, rows: 2, max, ph, count: `${val.length}/${max}`, onChange: (v) => set(v.slice(0, max)) });
-  const usd = (k: string, val: string, set: (v: string) => void, help?: string, ph?: string): Bloque => ({ type: "field", k, val, pre: "$", im: "decimal", help, ph: ph ?? "0", onChange: (v) => set(num(v)) });
+  const usd = (k: string, val: string, set: (v: string) => void, help?: string, ph?: string): Bloque => cajaDinero(E2, { k, val, cero: true, help, ph: ph ?? "0", onChange: set });
   out.push({ type: "group", k: E2("NOMBRE Y DESCRIPCIÓN", "NAME AND DESCRIPTION") }, fld(E2("NOMBRE", "NAME"), d.name, (v) => setF({ name: v }), 50, auto ? E2("Ej. Cambio de aceite", "e.g. Oil change") : E2("Ej. Cambiar grifo", "e.g. Replace faucet")),
     fld(E2("QUÉ SE HACE · OPCIONAL", "WHAT IS DONE · OPTIONAL"), d.desc, (v) => setF({ desc: v }), 140, auto ? E2("Ej. Hasta 5 cuartos, filtro nuevo y revisión de 20 puntos", "e.g. Up to 5 quarts, new filter and 20-point check") : E2("Ej. Cocina o baño. Llevamos el grifo o pones el tuyo.", "e.g. Kitchen or bathroom. We bring one or use yours."), true));
   const nueva = !X.secciones.some((s) => s.id === d.sec);
@@ -260,7 +259,8 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
   if (miss.length && (F.dirty || isNew)) out.push({ type: "note", tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${miss.join(" · ")}.` });
   const tail = s0 ? [ui.ofDel === s0.id ? { l: E2(`Sí, quitar «${s0.name.es}»`, `Yes, remove “${s0.name.es}”`), v: "danger", icon: "trash", onClick: () => c.run(() => servicioQuitar(c.d.id, s0.id), E2("Quitado. Las citas ya hechas lo conservan.", "Removed. Bookings already made keep it."), () => { c.setUi({ ofDel: null }); back(); }) }
     : { l: E2("Quitar servicio", "Remove service"), v: "secondary", icon: "trash", onClick: () => c.setUi({ ofDel: s0.id }) }, ...(ui.ofDel === s0.id ? [{ l: "No", v: "secondary", onClick: () => c.setUi({ ofDel: null }) }] : [])] : [];
-  const apply = (x: FOf) => oficioGuardar(c.d.id, s0 ? s0.id : "new", { name: x.name, en: x.en, desc: x.desc, descEn: x.descEn, sec: x.sec, newSec: x.newSec, k: x.k, cents, dur: pv.dur, a: attrs(), foto: x.foto, visible: x.visible, subcategory_id: x.sub || null, template_id: x.tpl || null, gratis } satisfies OficioForm);
+  const plata = (x: FOf) => [...(x.k === "cotiza" || x.k === "pres" ? x.rng : []), ...(x.k === "lav" ? x.sz : x.k === "cotiza" || gratis ? [] : [x.price]), ...(x.k === "diag" && !gratis && !cts(x.price) ? [x.alt] : []), ...(x.k === "area" ? [x.min] : []), ...(x.k === "emer" ? [x.sur] : []), ...x.x.filter((z) => z.n.trim()).map((z) => z.p)].map((t) => [t, leerDinero] as const);
+  const apply = (x: FOf, ok?: CambioPrecio[] | null) => noSiMal(...plata(x)) ?? oficioGuardar(c.d.id, s0 ? s0.id : "new", { name: x.name, en: x.en, desc: x.desc, descEn: x.descEn, sec: x.sec, newSec: x.newSec, k: x.k, cents, dur: pv.dur, a: attrs(), foto: x.foto, visible: x.visible, subcategory_id: x.sub || null, template_id: x.tpl || null, gratis } satisfies OficioForm, ok);
   return { blocks: out, tail: tail.length ? [{ type: "acts", items: tail }] : [], ed: { F, l: isNew ? E2("Agregar", "Add") : E2("Guardar", "Save"), valid: !miss.length, always: isNew, apply, onDone: back, toast: s0?.fuera && d.fr === (a0.fr ?? "mes") ? E2("Guardado.", "Saved.") : E2("Guardado · el cliente ya lo ve así.", "Saved · clients see it like this now.") } };
 }
 
@@ -285,7 +285,7 @@ export function herramientaBloques(c: Ctx): Sec {
       ...espBloques(c, save));
   } else {
     out.push({ type: "chips", k: E2("HASTA DÓNDE VAS", "HOW FAR YOU GO"), items: [10, 15, 20, 30].map((z) => ({ l: `${z} mi`, v: S.zone === z ? "selected" : "filter", onClick: () => save({ zone: z }) })) },
-      { type: "rows", items: [{ icon: "emergency", t: E2("Emergencias 24 h", "24 h emergencies"), s: c.d.pro ? E2("Con el plan Pro, las emergencias de tu zona te llegan a Hoy y tomas la que quieras. Con el plan Free no te llegan: sales con tu teléfono en «Llama directo» cuando la emergencia no se resuelve por la app.", "With the Pro plan, emergencies in your area reach you in Today and you take the ones you want. With the Free plan they do not reach you: you show with your phone under “Call directly” when the emergency is not solved in the app.") : siVendePro(c, E2("Con el plan Pro, las emergencias de tu zona te llegan a Hoy y tomas la que quieras. Con el plan Free no te llegan: sales con tu teléfono en «Llama directo» cuando la emergencia no se resuelve por la app.", "With the Pro plan, emergencies in your area reach you in Today and you take the ones you want. With the Free plan they do not reach you: you show with your phone under “Call directly” when the emergency is not solved in the app."), E2("Cuando la emergencia no se resuelve por la app, sales con tu teléfono en «Llama directo».", "When the emergency is not solved in the app, you show with your phone under “Call directly”.")), tgOn: S.h24, onTg: () => save({ h24: !S.h24 }) }] },
+      { type: "rows", items: [{ icon: "emergency", t: E2("Emergencias 24 h", "24 h emergencies"), s: E2("Con el plan Pro, las emergencias de tu zona te llegan a Hoy y tomas la que quieras. Con el plan Free no te llegan: sales con tu teléfono en «Llama directo» cuando la emergencia no se resuelve por la app.", "With the Pro plan, emergencies in your area reach you in Today and you take the ones you want. With the Free plan they do not reach you: you show with your phone under “Call directly” when the emergency is not solved in the app."), tgOn: S.h24, onTg: () => save({ h24: !S.h24 }) }] },
       // dash2-cat.js blocksB: un interruptor por plan y por artículo que renta (apagado = no sale en tu página; lo ya empezado sigue).
       planesL.length ? { type: "rows", k: planesL.every(delMes) ? E2("PLANES · COBRO CADA MES", "PLANS · BILLED MONTHLY") : E2("PLANES", "PLANS"), cols: cols2, items: planesL.map((p): Fila => ({ icon: "calendar", t: c.es ? p.name.es : p.name.en || p.name.es, s: delMes(p) ? E2(`${money(p.cents)} al mes · primer cobro el día de la primera visita`, `${money(p.cents)} a month · first charge on the first visit`)
         : p.fuera ? E2("No es de una vez al mes: todavía no sale en tu página ni se contrata en la app.", "Not once a month: it does not show on your page or get signed up in the app yet.") : E2(`${money(p.cents)} por temporada · en tu página sale con «Llamar»`, `${money(p.cents)} per season · your page shows it with “Call”`), tgOn: !p.oculto && !p.fuera,
@@ -312,7 +312,7 @@ function espBloques(c: Ctx, save: (p: Parameters<typeof herramientaGuardar>[1]) 
   if (pide.has("zona")) out.push({ type: "chips", k: E2("ZONA QUE CUBRES · HASTA DÓNDE VAS", "AREA YOU COVER · HOW FAR YOU GO"), items: [10, 15, 20, 30].map((z) => ({ l: `${z} mi`, v: S.zone === z ? "selected" : "filter", onClick: () => save({ zone: z }) })) });
   const sw = ["espera_sala", "transporte_cortesia", "vende_piezas", "instala", "pago_plazos"].filter((k) => pide.has(k)),
     filas = [...sw.map((k): Fila => ({ icon: "check", t: L(k), s: A(k), tgOn: e[k] === true, onTg: () => guardar({ [k]: e[k] !== true }) })),
-      ...(pide.has("h24") ? [{ icon: "emergency", t: L("h24"), s: c.d.pro ? E2("Sale en tu página como atención las 24 horas. Con el plan Pro recibes urgencias en carretera; con el plan Free sales con tu teléfono en «Llama directo» cuando nadie las toma.", "Shows on your page as 24-hour service. With the Pro plan you receive roadside emergencies; with the Free plan you show with your phone under “Call directly” when nobody takes them.") : siVendePro(c, E2("Sale en tu página como atención las 24 horas. Con el plan Pro recibes urgencias en carretera; con el plan Free sales con tu teléfono en «Llama directo» cuando nadie las toma.", "Shows on your page as 24-hour service. With the Pro plan you receive roadside emergencies; with the Free plan you show with your phone under “Call directly” when nobody takes them."), E2("Sale en tu página como atención las 24 horas. En una urgencia que nadie toma, sales con tu teléfono en «Llama directo».", "Shows on your page as 24-hour service. In an emergency nobody takes, you show with your phone under “Call directly”.")), tgOn: S.h24, onTg: () => save({ h24: !S.h24 }) } as Fila] : [])];
+      ...(pide.has("h24") ? [{ icon: "emergency", t: L("h24"), s: E2("Sale en tu página como atención las 24 horas. Con el plan Pro recibes urgencias en carretera; con el plan Free sales con tu teléfono en «Llama directo» cuando nadie las toma.", "Shows on your page as 24-hour service. With the Pro plan you receive roadside emergencies; with the Free plan you show with your phone under “Call directly” when nobody takes them."), tgOn: S.h24, onTg: () => save({ h24: !S.h24 }) } as Fila] : [])];
   if (filas.length) out.push({ type: "rows", cols: c.desk ? "repeat(2,minmax(0,1fr))" : undefined, items: filas });
   if (pide.has("tipos_veh")) out.push({ type: "chips", k: L("tipos_veh").toUpperCase(), items: TIPOS_VEH_IDS.map((v) => { const on = lista("tipos_veh").includes(v);
     return { l: es ? TIPOS_VEH[v]!.es : TIPOS_VEH[v]!.en, v: on ? "selected" : "filter", onClick: () => tocar("tipos_veh", v, !on) }; }) });
@@ -342,7 +342,7 @@ export function citasOficioBloques(c: Ctx): Sec {
     items: ([[15, "15 min"], [30, "30 min"], [60, "1 h"], [180, "3 h"]] as [number, string][]).map(([n, l]) => ({ l, v: d.resp === n ? "selected" : "filter", onClick: () => F.set({ resp: n }) })) });
   if (!d.auto) out.push(plazoChips(E2, d.exp, X.plazoMin, (n) => F.set({ exp: n })));
   out.push({ type: "group", k: E2("DEPÓSITO AL PEDIR LA CITA", "DEPOSIT WHEN BOOKING") },
-    { type: "field", k: E2("DEPÓSITO", "DEPOSIT"), val: d.dep, pre: "$", im: "numeric", ph: "0", help: E2("De 5 en 5. Se retiene al enviar y se cobra cuando confirmas; se descuenta del total. Si no confirmas, se libera. En 0, sin depósito.", "In steps of 5. Held when sent and charged when you confirm; taken off the total. Released if you don’t confirm. At 0, no deposit."), onChange: (v) => F.set({ dep: v.replace(/\D/g, "").slice(0, 3) }) });
+    cajaDinero(E2, { k: E2("DEPÓSITO", "DEPOSIT"), val: d.dep, cero: true, enteros: true, ph: "0", help: E2("De 5 en 5. Se retiene al enviar y se cobra cuando confirmas; se descuenta del total. Si no confirmas, se libera. En 0, sin depósito.", "In steps of 5. Held when sent and charged when you confirm; taken off the total. Released if you don’t confirm. At 0, no deposit."), onChange: (v) => F.set({ dep: v }) }));
   if (cts(d.dep)) {
     out.push(...esperaCobro(c, cts(d.dep)));
     // 23 dic (DS) · El depósito no paga la ida: si no se aprueba nada, vuelve completo.
@@ -351,9 +351,9 @@ export function citasOficioBloques(c: Ctx): Sec {
     const KS = formas(c, X.rubro).filter(([k]) => (X.rubro === "auto" ? ["fijo", "diag", "lav", "goma", "insp"] : ["visita", "fijo", "hora", "area", "pres"]).includes(k));
     out.push({ type: "chips", k: E2("SOLO EN · VACÍO = EN TODOS", "ONLY ON · EMPTY = ALL"), items: KS.map(([k, l]) => ({ l, v: d.kinds.includes(k) ? "selected" : "filter", onClick: () => F.set({ kinds: d.kinds.includes(k) ? d.kinds.filter((x) => x !== k) : [...d.kinds, k] }) })) },
       { type: "rows", items: [{ icon: "dollar", t: E2("Más depósito en trabajos grandes", "Bigger deposit on big jobs"), s: d.big ? E2("Desde el precio que pongas, el depósito es otro.", "From the price you set, the deposit is different.") : E2("Apagado.", "Off."), tgOn: d.big, onTg: () => F.set({ big: !d.big }) }] });
-    if (d.big) out.push({ type: "field", k: E2("TRABAJO GRANDE · DESDE", "BIG JOB · FROM"), val: d.bigOver, pre: "$", im: "numeric", ph: "1000", onChange: (v) => F.set({ bigOver: v.replace(/\D/g, "").slice(0, 6) }) },
-      { type: "field", k: E2("DEPÓSITO DEL TRABAJO GRANDE", "BIG JOB DEPOSIT"), val: d.bigAmt, pre: "$", im: "numeric", ph: "150", onChange: (v) => F.set({ bigAmt: v.replace(/\D/g, "").slice(0, 5) }) });
-    out.push({ type: "field", k: E2("SOLO SI EL TRABAJO CUESTA DESDE · OPCIONAL", "ONLY IF THE JOB COSTS FROM · OPTIONAL"), val: d.min, pre: "$", im: "numeric", ph: "0", onChange: (v) => F.set({ min: v.replace(/\D/g, "").slice(0, 6) }) });
+    if (d.big) out.push(cajaDinero(E2, { k: E2("TRABAJO GRANDE · DESDE", "BIG JOB · FROM"), val: d.bigOver, cero: false, enteros: true, ph: "1000", onChange: (v) => F.set({ bigOver: v }) }),
+      cajaDinero(E2, { k: E2("DEPÓSITO DEL TRABAJO GRANDE", "BIG JOB DEPOSIT"), val: d.bigAmt, cero: false, enteros: true, ph: "150", onChange: (v) => F.set({ bigAmt: v }) }));
+    out.push(cajaDinero(E2, { k: E2("SOLO SI EL TRABAJO CUESTA DESDE · OPCIONAL", "ONLY IF THE JOB COSTS FROM · OPTIONAL"), val: d.min, cero: true, enteros: true, ph: "0", onChange: (v) => F.set({ min: v }) }));
   }
   out.push({ type: "chips", k: E2("CANCELAR GRATIS HASTA", "FREE CANCELLATION UP TO"), help: E2("SI CANCELAN MÁS TARDE O NO ESTÁN, EL DEPÓSITO SE QUEDA CONTIGO", "IF THEY CANCEL LATER OR ARE NOT THERE, YOU KEEP THE DEPOSIT"),
     items: ([[2, E2("2 h antes", "2 h before")], [4, E2("4 h antes", "4 h before")], [12, E2("12 h antes", "12 h before")], [24, E2("24 h antes", "24 h before")], [72, E2("3 días antes", "3 days before")]] as [number, string][]).map(([n, l]) => ({ l, v: d.cxh === n ? "selected" : "filter", onClick: () => F.set({ cxh: n }) })) });
@@ -361,5 +361,5 @@ export function citasOficioBloques(c: Ctx): Sec {
   // La misma regla que el servidor (lib/monto.ts): encendido sin su monto es 0, y se dice qué falta; apagado es null.
   const montos = (x: FCo) => ({ dep: cts(x.dep), big: x.big ? cts(x.bigAmt) : null, bigOver: x.big ? cts(x.bigOver) : null, min: cts(x.min) || null }), D = depositoCita(montos(d)), falta = cts(d.dep) > 0 && d.big && !(cts(d.bigAmt) > 0 && cts(d.bigOver) > 0);
   if ("mal" in D || falta) out.push({ type: "note", tone: "warn", t: "mal" in D ? E2(D.mal.es, D.mal.en) : E2("El trabajo grande necesita desde qué precio y su depósito, de 5 en 5 dólares.", "A big job needs its starting price and its deposit, in steps of $5.") });
-  return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: !("mal" in D) && !falta, apply: (x: FCo) => citasOficioGuardar(c.d.id, { auto: x.auto, resp: x.resp, cxh: x.cxh, pick: x.pick, exp: x.exp, kinds: x.kinds, ...montos(x) } satisfies CitasOficioIn), toast: E2("Guardado.", "Saved.") } };
+  return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: !("mal" in D) && !falta, apply: (x: FCo, ok) => noSiMal([x.dep, leerDolares], [x.min, leerDolares], [x.big ? x.bigOver : "", leerDolares], [x.big ? x.bigAmt : "", leerDolares]) ?? citasOficioGuardar(c.d.id, { auto: x.auto, resp: x.resp, cxh: x.cxh, pick: x.pick, exp: x.exp, kinds: x.kinds, ...montos(x) } satisfies CitasOficioIn, ok), toast: E2("Guardado.", "Saved.") } };
 }

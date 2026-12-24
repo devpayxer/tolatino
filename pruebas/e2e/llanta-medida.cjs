@@ -57,7 +57,7 @@ const UUID = () => require('crypto').randomUUID();
   const SC = cargar('apps/web/lib/solicitudes-comun.ts');
   const comunSub = cargar('apps/web/lib/catalogo-auto-comun.ts');
   const CS = cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': comunSub });
-  const CIT = cargar('apps/web/lib/citas.ts', { './ayuda-etapa': { frenoPorReclamo: async () => null }, './modelo-precios': cargar('apps/web/lib/modelo-precios.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './citas-salidas': require('../lib/dobles-salidas.cjs')(), './cambio-cita': cargar('apps/web/lib/cambio-cita.ts'), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './catalogo-sub': CS,
+  const CIT = cargar('apps/web/lib/citas.ts', { './modelo-precios': cargar('apps/web/lib/modelo-precios.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './citas-salidas': require('../lib/dobles-salidas.cjs')(), './cambio-cita': cargar('apps/web/lib/cambio-cita.ts'), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './catalogo-sub': CS,
     './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'),
     './estimados': { estadoEstimado: async () => null }, './db': B, './acceso-db': { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C) },
     './config': CFG, './lugar-auto': LUGAR, './pagos/pasarela': PAS, './pagos/verificacion': VER, './cobros': COB, './oficios-texto': OT,
@@ -78,7 +78,7 @@ const UUID = () => require('crypto').randomUUID();
     './lugar-auto': LUGAR, './punto': { ZONA_GRADOS: 0.005 }, './avisos': AV,
   });
   const LAY = { planDe: async () => null, barrerPlanes: async () => {}, cerrarPlanPendiente: async () => {}, reglaPlan: async () => null, repararPlanes: async () => {} };
-  const AP = cargar('apps/web/lib/apartados.ts', { './menu': cargar('apps/web/lib/menu.ts', { './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './db': B, './menu-ventas': {} }), './como-se-pago': cargar('apps/web/lib/como-se-pago.ts', { './dinero-comun': cargar('apps/web/lib/dinero-comun.ts') }), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './vista-equipo': { soloLectura: () => false },
+  const AP = cargar('apps/web/lib/apartados.ts', { './menu': cargar('apps/web/lib/menu.ts', { './db': B, './menu-ventas': {} }), './como-se-pago': cargar('apps/web/lib/como-se-pago.ts', { './dinero-comun': cargar('apps/web/lib/dinero-comun.ts') }), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './vista-equipo': { soloLectura: () => false },
     './config': CFG, './db': B, './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'),
     './acceso-db': { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => tx(f) }, './menu-ventas': { populares: () => [], ventasSqlDe: () => 'select 1' },
     './punto': cargar('apps/web/lib/punto.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './avisos': AV, './layaway': LAY,

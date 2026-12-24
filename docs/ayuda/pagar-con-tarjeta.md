@@ -15,7 +15,7 @@ Audiencia: vecino. Tema: pedidos._
   está listo («Usar esta tarjeta»). Arriba, una frase dice para qué es la tarjeta (por ejemplo, el depósito que se retiene hoy).
 - Al enviar, **se retiene el total** en la tarjeta (en el mercado, el estimado más un 10 % de lo que va por peso). **Se cobra
   cuando el negocio acepta** (en el mercado, se cobra lo real cuando apruebas el peso o al entregar o recoger, y se libera el
-  resto); si no lo acepta a tiempo (en comida, 10 minutos con el local abierto; en el mercado, 10 minutos; un encargo para otro día tiene su propio plazo), lo rechaza o
+  resto); si no lo acepta en 10 minutos (un encargo para otro día tiene su propio plazo, de 24 horas como mucho), lo rechaza o
   el cliente lo cancela antes, **se libera completo**. En comida, si el negocio acepta pedidos al instante, se cobra al enviar.
   El pedido muestra RETENIDO, PAGADO, LIBERADO o DEVUELTO.
 - **El negocio** conecta su cuenta de cobro en **Cobros › Conectar con Stripe** (tus datos, datos fiscales, tu banco,
@@ -84,8 +84,8 @@ devoluciones siguen llegando a esa tarjeta. La que paga el Pro de tu negocio se 
   says what the card is for (for example, the deposit that is held today).
 - When you send, **the total is held** on the card (at a market, the estimate plus 10% of what is sold by weight). **It is
   charged when the business accepts** (at a market, the real amount is charged when you approve the weight or on delivery or
-  pickup, and the rest is released); if the business doesn't accept it in time (for food, 10 minutes with the store open; at a market, 10 minutes; a special order for
-  another day has its own deadline), declines it, or the customer cancels before, **it is released in full**. For food, if the
+  pickup, and the rest is released); if the business doesn't accept it within 10 minutes (a special order for another day has
+  its own deadline, 24 hours at most), declines it, or the customer cancels before, **it is released in full**. For food, if the
   business accepts orders instantly, it is charged on send. The order shows HELD, PAID, RELEASED or REFUNDED.
 - **The business** connects its payout account in **Payouts › Connect with Stripe** (your details, tax information, your bank, verification: all
   on Stripe's page). With the account ready, turn on **Card in the app** in Orders. In Payouts you see the week's numbers (charged, fee,

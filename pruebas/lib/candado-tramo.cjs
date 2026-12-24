@@ -18,7 +18,7 @@ function candadoCon(B, rd, anotar = null) {
       return { query: (...a) => d.query(...a), connect: async () => ({ query: (...a) => d.query(...a), release() {} }) };
     },
   };
-  const of = () => (O ??= cargar('apps/web/lib/repartidor-ofertas.ts', { './repartidor-pase': require('./pase-real.cjs')(base), './db': base, './admin': { auditar: async () => {} }, './reparto-comun': {}, './ruta': {}, './config': {},
+  const of = () => (O ??= cargar('apps/web/lib/repartidor-ofertas.ts', { './db': base, './admin': { auditar: async () => {} }, './reparto-comun': {}, './ruta': {}, './config': {},
     './ruta-servidor': {}, './repartidor-dinero': rd() }));
   return {
     get SOLTAR_ESPERA_MS() { return of().SOLTAR_ESPERA_MS; },

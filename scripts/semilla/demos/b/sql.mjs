@@ -107,8 +107,8 @@ select md5(t.mid)::uuid, t.id, (select u.id from users u where u.phone = t.owner
     ["seat", "int"], ["auto", "boolean"], ["resp", "int"], ["dep", "int"], ["takes", "boolean"], ["sort", "int"], ["owner", "text"]])}
 on conflict (id) do nothing;`);
   const li = B.flatMap((b) => (b.lic ?? []).map((l, i) => ({ id: b.id, city: b.city, kind: l.kind, mid: l.m == null ? null : `demo-b:m:${b.id}:${l.m}`, i, mo: 3 + ((i + b.id.length) % 9) })));
-  if (li.length) add(`insert into licenses (business_id, city_id, kind, member_id, title, can, cannot, issuer, registry_url, status, source, sort, checked_at, next_review, expires_on)
-select t.id, t.city, k.key, case when t.mid is null then null else md5(t.mid)::uuid end, k.title, k.can, coalesce(k.cannot, '[]'::jsonb), k.issuer->>'es', k.registry_url, 'valid', 'semilla', t.i, now() - interval '40 days', (now() + make_interval(months => t.mo))::date, (now() + interval '1 year')::date
+  if (li.length) add(`insert into licenses (business_id, city_id, kind, member_id, title, can, cannot, issuer, registry_url, status, source, sort, checked_at, next_review)
+select t.id, t.city, k.key, case when t.mid is null then null else md5(t.mid)::uuid end, k.title, k.can, coalesce(k.cannot, '[]'::jsonb), k.issuer->>'es', k.registry_url, 'valid', 'semilla', t.i, now() - interval '40 days', (now() + make_interval(months => t.mo))::date
   from ${rs(li, [["id", "text"], ["city", "text"], ["kind", "text"], ["mid", "text"], ["i", "int"], ["mo", "int"]])}
   join license_kinds k on k.key = t.kind
 on conflict do nothing;

@@ -2,7 +2,6 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { valor } from "./config";
 import { db, tx } from "./db";
-import { qAcceso } from "./acceso-db";
 import { fechaCorta, hora, motorMesa, vencerMesas } from "./reservas";
 
 /* 9t · «Avísame si se libera» de una mesa (LAUNCH «Avísame si se libera (lista de espera) y Otros restaurantes con mesa»; prototipo rsvStVals
@@ -109,19 +108,6 @@ export async function misEsperas(userId: string): Promise<MesaEsperada[]> {
         and (w.status = 'waiting' or (w.status = 'offered' and exists (select 1 from reservation_holds h where h.id = w.hold_id and h.expires_at > now())))
       order by w.starts_at limit 20`, [userId]);
   return r.rows.map((x) => ({ id: x.id, negocio: x.negocio, dia: fechaCorta(x.ymd), hora: hora(x.h), p: x.p, at: x.at, ofrecida: x.ofrecida }));
-}
-
-/* C-11a (S12) · Lo que ve el restaurante: cuántos esperan mesa, juntos por día, hora y personas. Sin nombres: no los necesita para decidir si abre más mesas (el
-   aviso a cada quien lo manda la fila sola). Como el «Notify» de Resy y las alertas de OpenTable, que le dicen al local cuánta gente quiere esa hora. */
-export type EsperanMesa = { ymd: string; dia: number; h: number; p: number; esperan: number; guardadas: number };
-export async function esperanMesa(negocio: string): Promise<EsperanMesa[]> {
-  return (await qAcceso<EsperanMesa>({ negocio },
-    `select w.day::text as ymd, (w.day - (now() at time zone c.timezone)::date)::int as dia, w.at_min::int as h, w.party_size::int as p,
-            count(*) filter (where w.status = 'waiting')::int as esperan, count(*) filter (where w.status = 'offered')::int as guardadas
-       from reservation_waitlist w join cities c on c.id = w.city_id
-      where w.business_id = $1 and w.starts_at > now()
-        and (w.status = 'waiting' or (w.status = 'offered' and exists (select 1 from reservation_holds h where h.id = w.hold_id and h.expires_at > now())))
-      group by 1, 2, 3, 4 order by 1, 3, 4 limit 40`, [negocio])).rows;
 }
 
 /* ── El barrido (cada minuto, lib/barrido.ts) ── */

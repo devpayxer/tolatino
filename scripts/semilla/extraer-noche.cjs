@@ -44,7 +44,7 @@ for (const b of w.TLNoche.B) {
     `  insert into noche_settings (business_id, city_id, cover_cents, after_min, after_cents, min_age, list_on, list_until_min, line_min, line_at, music, music_note, dress)
    select b, city_id, ${cover}, ${after ? after[0] : "null"}, ${after ? after[1] : "null"}, ${edad}, ${lista != null}, ${lista ?? "null"}, ${fila ?? "null"}, ${lineAt}, ${q(`{${(mus.length ? mus : ["m:mixto"]).join(",")}}`)}::text[],
           ${nt && nt.mus ? J(bi(nt.mus[0], nt.mus[1])) : "null"}, ${nt && nt.dress ? J(bi(nt.dress[0], nt.dress[1])) : "null"} from businesses where id = b;`);
-  if (LIC.includes(b.id)) out.push(`  insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review, checked_at, expires_on) select b, 'pa_plcb', ${J(bi("Licencia de licor (PLCB)", "Liquor license (PLCB)"))}, null, ${q("R-" + (10000 + LIC.indexOf(b.id) * 731))}, 'valid', city_id, 'semilla', 1, now(), now() + interval '1 year', now(), (now() + interval '1 year')::date from businesses where id = b and not exists (select 1 from licenses where business_id = b and kind = 'pa_plcb');`);
+  if (LIC.includes(b.id)) out.push(`  insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review) select b, 'pa_plcb', ${J(bi("Licencia de licor (PLCB)", "Liquor license (PLCB)"))}, null, ${q("R-" + (10000 + LIC.indexOf(b.id) * 731))}, 'valid', city_id, 'semilla', 1, now(), now() + interval '1 year' from businesses where id = b and not exists (select 1 from licenses where business_id = b and kind = 'pa_plcb');`);
   out.push("end $$;");
 }
 // Los servicios (Esta noche, Mesas, Para tu fecha…). Por fecha también (DJ, promotor, salón).

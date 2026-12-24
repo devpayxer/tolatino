@@ -139,9 +139,8 @@ const VISTAS = [{ k: 'telefono', w: 390, h: 844, mobile: true }, { k: 'escritori
       const p = await ctx.newPage(); const errores = [];
       p.on('pageerror', (e) => errores.push('pageerror: ' + e.message));
       p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR|tiles?\.|favicon|stripe/i.test(m.text())) errores.push(m.text()); });
-      await p.route('**/api/direcciones', (r) => {
-        const b = r.request().postDataJSON() ?? {}; if ('inversa' in b) return r.fallback();
-        const q = String(b.q ?? '').toLowerCase(), x = q.includes('lejos') ? lejos : cerca;
+      await p.route(/\/api\/direcciones\?(?!.*inversa)/, (r) => {
+        const q = decodeURIComponent(r.request().url()).toLowerCase(), x = q.includes('lejos') ? lejos : cerca;
         r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, ms: 1, items: [{ linea: x.calle, sub: 'Hazleton, PA 18201', calle: x.calle, numero: x.num, zip: '18201', lugar: 'Hazleton', estado: 'PA', lat: x.lat, lng: x.lng, calidad: 'punto' }] }) });
       });
       const foto = async (nombre) => {

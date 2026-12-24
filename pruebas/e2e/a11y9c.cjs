@@ -10,7 +10,6 @@
 // las pantallas clave mide ≥ 44 × 44 salvo lo de PERMITIDOS (cada regla con su razón), ninguna caja le quita el toque a otro control (lo que
 // hizo revertir el primer intento), nada se sale de su caja y la página no se mueve de lado. En el escritorio (con el ratón) solo se informa.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
-require('../lib/negocio-nuevo.cjs').sinTopeDePedidos('5705550122'); // lo que Marisol pidió en otras pruebas no cuenta en su tope de hoy (24 dic)
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process'); const crypto = require('crypto');
 const { telefonoLibre } = require('../lib/telefono-libre.cjs'); // un teléfono sin cuenta para publicar
 const { medios } = require('../lib/negocio-nuevo.cjs'); // el puerto de Garage de ESTA corrida (fotos del asistente)

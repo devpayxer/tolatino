@@ -10,7 +10,6 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  âœ
 const MARISOL = "(select id from users where phone='+15705550122')";
 const op = (n, c = "status") => sql(`select ${c} from operations where number='${n}'`);
 (async () => {
-  require('../lib/negocio-nuevo.cjs').sinTopeDe('table', '5705550122'); // el tope por persona cuenta lo que otras pruebas pidieron hoy con Marisol
   sql(`update business_hours set ranges='[["11:00","22:00"]]'::jsonb, open=true where business_id='${BIZ}' and module=''`);
   sql(`update operations set status='cancelled' where kind='table' and status in ('pending','confirmed','change_proposed')`);
   sql(`update reservation_settings set areas = jsonb_set(jsonb_set(areas, '{barra,on}', 'false'), '{barra,t,2}', '4'), auto_confirm=false where business_id='${BIZ}'`);

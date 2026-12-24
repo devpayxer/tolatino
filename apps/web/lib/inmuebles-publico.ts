@@ -65,7 +65,7 @@ export async function inmPublica(negocio: string): Promise<InmPublica | null> {
           and coalesce(i.svc_kind, '') not in ('renta', 'venta', 'auto') order by i.sort, i.id`, [negocio]),
     db().query<SelloPub>(
       `select l.kind, k.title as titulo, l.number as numero, k.number_label as etiqueta from licenses l join license_kinds k on k.key = l.kind
-        where l.business_id = $1 and l.status = 'valid' and licencia_vale(l.id) and k.category_id = 'NEG-INMUEBLE' order by k.sort, l.id`, [negocio]),
+        where l.business_id = $1 and l.status = 'valid' and k.category_id = 'NEG-INMUEBLE' order by k.sort, l.id`, [negocio]),
   ]);
   // Un cuarto nunca muestra la dirección, aunque el dato diga otra cosa (la base ya lo exige).
   const props = P.rows.map((p) => ({ ...p, fees: p.fees ?? [], fotos: p.fotos ?? [], utilities: p.utilities ?? [], soloZona: p.soloZona || soloZona(p.kind) }));

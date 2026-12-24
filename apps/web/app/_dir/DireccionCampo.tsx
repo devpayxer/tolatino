@@ -16,10 +16,6 @@ const MONO = "'JetBrains Mono',monospace";
 export type Sug = { linea: string; sub: string; calle: string; numero: string | null; zip: string; lugar: string | null; estado: string; lat: number; lng: number; calidad: "punto" | "numero" | "calle" };
 export type ValorDir = { calle: string; zip: string; lugar: string | null; estado: string | null; origen: LL | null; pin: LL | null; calidad: Sug["calidad"] | "puerta" | null };
 
-/* Seguridad · S-75 · Lo que se pregunta va en el cuerpo (guardián direccionEnElCuerpo). */
-const preguntar = (cuerpo: { q: string; centro?: LL } | { inversa: LL }, signal?: AbortSignal) =>
-  fetch("/api/direcciones", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo), signal, cache: "no-store" });
-
 export function DireccionCampo({ es, v, onV, err, errZip, centro, conMapa = true, desk = false, etiqueta, ph, entre, marco, sinZip = false }: {
   es: boolean; v: ValorDir; onV: (v: ValorDir) => void; err?: string; errZip?: string; centro?: LL | null; conMapa?: boolean; desk?: boolean; etiqueta?: string; ph?: string;
   entre?: ReactNode; marco?: string; sinZip?: boolean;
@@ -37,8 +33,9 @@ export function DireccionCampo({ es, v, onV, err, errZip, centro, conMapa = true
     if (q.replace(/[^a-z0-9]/gi, "").length < 3) { setItems([]); return; }
     t.current = window.setTimeout(async () => {
       ctl.current?.abort(); const c = new AbortController(); ctl.current = c; ultima.current = q; setBuscando(true);
+      const p = new URLSearchParams({ q }); if (centro) { p.set("lat", String(centro[0])); p.set("lng", String(centro[1])); }
       try {
-        const r = await preguntar({ q, ...(centro ? { centro } : {}) }, c.signal);
+        const r = await fetch(`/api/direcciones?${p}`, { signal: c.signal, cache: "no-store" });
         const j = (await r.json()) as { items?: Sug[] };
         if (ultima.current === q) { setItems(j.items ?? []); setAct(-1); setAbierta(true); }
       } catch { /* cancelada o sin red: se queda lo que había */ } finally { if (ultima.current === q) setBuscando(false); }
@@ -53,7 +50,7 @@ export function DireccionCampo({ es, v, onV, err, errZip, centro, conMapa = true
     setGps("buscando");
     navigator.geolocation.getCurrentPosition(async (pos) => {
       try {
-        const r = await preguntar({ inversa: [pos.coords.latitude, pos.coords.longitude] });
+        const r = await fetch(`/api/direcciones?inversa=1&lat=${pos.coords.latitude}&lng=${pos.coords.longitude}`, { cache: "no-store" });
         const j = (await r.json()) as { item?: { calle: string; zip: string | null; lugar: string | null; estado: string | null; lat: number; lng: number; calidad: Sug["calidad"] } | null };
         if (!j.item || !j.item.zip) { setGps("nada"); return; }
         setGps(""); setAbierta(false);

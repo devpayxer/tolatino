@@ -1,5 +1,4 @@
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
-require('../lib/negocio-nuevo.cjs').sinTopeDePedidos('5705550122'); // lo que Marisol pidió en otras pruebas no cuenta en su tope de hoy (24 dic)
 const { hidratado } = require('../lib/hidratado.cjs');
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
 const OUT = ENT.S + '/cap/', B = ENT.B, BIZ = 'sabor-dominicano', P = '/panel/' + BIZ;
@@ -79,7 +78,7 @@ const st = (n) => sql(`select status||'|'||coalesce(stage,'-') from operations w
   // 3 · El negocio rechaza
   const n3 = await pedir([FLAN]);
   await d.goto(B + P + '/hoy'); const f3 = d.locator('div', { has: d.getByText(`Pedido #${n3} · Recoger`, { exact: true }) }).filter({ has: d.getByText('Rechazar', { exact: true }) }).last();
-  await f3.getByText('Rechazar', { exact: true }).click(); await d.getByText('Cierre imprevisto', { exact: true }).click(); await d.getByText('Sí, rechazar', { exact: true }).click(); await d.getByText('Marisol ya ve que no se pudo.').waitFor();
+  await f3.getByText('Rechazar', { exact: true }).click(); await d.getByText('Marisol ya ve que no se pudo.').waitFor();
   ok(st(n3) === 'declined|sent', 'rechazado'); ok(flan0() === antes, 'inventario devuelto al rechazar');
   await m.goto(B + '/pedido/' + n3); await m.getByText('No pudieron tomar tu pedido').waitFor(); ok(true, 'cliente: «No pudieron tomar tu pedido»');
 

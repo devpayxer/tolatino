@@ -106,20 +106,6 @@ const DIR = '742 Calle Prueba';
     const q6 = await q1(`select (select abiertos_min from plazo_negocio($1, now(), 1, o.respond_by, null, true)) as quedan, (o.respond_by at time zone ${ZH})::time between '09:00' and '18:00' as dentro from operations o where o.id = $2::bigint`, [B, F.op]);
     ok(q6.dentro && q6.quedan >= 59 && q6.quedan <= 61, `al negocio le quedan los mismos minutos con el local abierto que al pausar (${q6.quedan})`);
 
-    // 24 dic · Un aviso de derechos de autor llega con el anuncio en pausa y después no procede: vuelve a verse y la que esperaba sigue, con el tiempo de la pausa devuelto.
-    const DV = A.modulo('apps/web/lib/derechos-vuelta.ts', { './visitas-inm': V, './inmuebles': { horasVisita: async () => undefined, recalcularFiltrosInm: async () => undefined }, './autos': { recalcularFiltrosAutos: async () => undefined }, './derechos-retencion': A.modulo('apps/web/lib/derechos-retencion.ts') });
-    const c7 = await casa('Casa S-40 G'), V7 = await visita(c7, 'change_proposed', { vence: 3 });
-    const av = await q1(`insert into dmca_notices (city_id, source, lang, work) values ('hzl', 'formulario', 'es', 'Prueba S-40') returning id::text, number as n`);
-    await conTx(async (c) => { await equipo(c7, 'hidden')(c); return V.pausarVisitas(c, B, c7); });
-    await db.query(`insert into dmca_items (notice_id, city_id, kind, target_id, path, owner_side, business_id, held) values ($1::bigint, 'hzl', 'item', $2, '/n/s40', 'negocio', $3, true)`, [av.id, c7, B]);
-    await db.query(`update items set hidden_reason = 'Aviso de derechos de autor ' || $2 where id = $1::bigint`, [c7, av.n]);
-    const r7 = (await q1(`select respond_by as r from operations where id = $1::bigint`, [V7.op])).r;
-    await db.query(`update dmca_notices set status = 'rejected', reason = 'Prueba', decided_at = now(), decided_by = (select user_id from staff_members order by 1 limit 1), closed_at = now() where id = $1::bigint`, [av.id]);
-    await new Promise((s) => setTimeout(s, 1200));
-    await conTx((c) => DV.soltarNoAceptado(c, av.id));
-    ok((await q1(`select status as s from items where id = $1::bigint`, [c7])).s === 'live' && new Date((await q1(`select respond_by as r from operations where id = $1::bigint`, [V7.op])).r) - new Date(r7) >= 1000, 'al soltarlo el aviso de derechos, el anuncio vuelve y la visita recupera el tiempo de la pausa');
-    ok(await n1(`select count(*)::int as n from operation_events where operation_id = $1::bigint and kind = 'vis_sigue'`, [V7.op]) === 1, 'y queda anotado que sigue, para avisar a los dos');
-
     console.log('«Posible estafa»: cancela las demás y deja la de la ayuda');
     const c3 = await casa('Casa S-40 C'), R = await visita(c3, 'confirmed', { horas: 0.1 }), S = await visita(c3, 'confirmed');
     const h = await q1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, body, status) values ($1, $2::bigint, $3, 'hzl', $4, 'ver', 'avisar', 'Me cobraron por ver la casa', 'open') returning id::text, number, business_id, city_id, user_id::text`, [A.num('A'), R.op, B, R.u]);

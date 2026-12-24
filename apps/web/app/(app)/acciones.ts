@@ -1,5 +1,4 @@
 "use server";
-import { tapar } from "@/lib/compa/tapar";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { mismoOrigen, yo } from "@/lib/cuenta";
@@ -67,7 +66,7 @@ export async function reportarFoto(mediaId: string, motivo: string, nota: string
   if (typeof mediaId !== "string" || !UUID.test(mediaId) || !MOTIVOS.has(motivo)) return { ok: false };
   const u = await yo();
   if (!u) return { ok: false, entrar: true };
-  const n = typeof nota === "string" ? tapar(nota.replace(/\s+/g, " ").trim()).texto.slice(0, 200) : "";
+  const n = typeof nota === "string" ? nota.replace(/\s+/g, " ").trim().slice(0, 200) : "";
   const rep = await db().query(
     // El reporte y, si es el primero abierto de esa foto, su caso en la cola «Medios marcados» (uno por foto).
     `with ins as (

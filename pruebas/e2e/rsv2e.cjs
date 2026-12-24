@@ -12,7 +12,6 @@ const vis = async (l) => { const n = await l.count(); for (let i = 0; i < n; i++
 const op = (n, c = "status") => sql(`select ${c} from operations where number='${n}'`);
 
 (async () => {
-  require('../lib/negocio-nuevo.cjs').sinTopeDe('table', '5705550122'); // el tope por persona cuenta lo que otras pruebas pidieron hoy con Marisol
   sql(`update business_hours set ranges='[["11:00","22:00"]]'::jsonb, open=true where business_id='${BIZ}' and module=''`);
   sql(`update operations set status='cancelled' where kind='table' and user_id=${MARISOL} and status in ('pending','confirmed','change_proposed')`);
   sql(`delete from reservation_holds`); sql(`update reservation_settings set auto_confirm=false where business_id='${BIZ}'`);

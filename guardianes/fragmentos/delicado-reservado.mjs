@@ -1,7 +1,7 @@
 // Seguridad · S-36 · Guardián delicadoReservado: la lista de qué es delicado y dónde puede leer El Compa está solo en la base (0805), y lo que cambia por ella, en un solo sitio (lib/delicado.ts).
 //   (1) la base: las dos columnas nacen sin valor y eso cuenta como lo más reservado (delicada; El Compa no lee), por subcategoría y por negocio; ningún código lee las columnas sueltas;
-//   (2) El Compa en Mensajes: un solo freno, frenoMensajes (lib/compa/interruptores.ts), con su caso «reservado». Cada puerta (respuesta automática, el turno, borrador, WhatsApp y SMS,
-//       «Pruébalo», encenderlo, el botón, el panel) pregunta antes de leer, de guardar o de llamar al modelo, y ante la duda es que no;
+//   (2) El Compa en Mensajes: cada puerta (respuesta automática, borrador, WhatsApp y SMS, «Pruébalo», encenderlo, el botón, el panel) pregunta a compaSinMensajes antes de guardar o de
+//       llamar al modelo, y ante la duda es que no;
 //   (3) los avisos de esta clase: quien los manda dice de qué negocio son (deNegocio), y avisar() y avisarMuchos() eligen con eso su plantilla antes de leerla;
 //   (4) un aviso que lleve {negocio} o {cliente} junto a un texto libre ({texto}, {titulo}, {que}) y salga de estos archivos entra en AVISOS_DELICADOS;
 //   (5) las plantillas: las de Doctores e Iglesias, sin ninguna variable y privadas; las demás, sin el texto; ninguna migración posterior se lo devuelve;
@@ -9,13 +9,13 @@
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesDelicadoReservado.cjs. Lo que pasa de verdad: pruebas/e2e/compa-confidencial-s36.cjs.
 const G = "delicadoReservado";
 export const NOMBRE = G;
-const D = "apps/web/lib/delicado.ts", A = "apps/web/lib/avisos.ts", K = "apps/web/lib/compa/conversacion.ts", I = "apps/web/lib/compa/interruptores.ts", CA = "apps/web/lib/compa/canales.ts", R = "apps/web/lib/compa/respuesta-auto.ts", PN = "apps/web/app/panel/CompaPanel.tsx",
+const D = "apps/web/lib/delicado.ts", A = "apps/web/lib/avisos.ts", K = "apps/web/lib/compa/conversacion.ts", R = "apps/web/lib/compa/respuesta-auto.ts", PN = "apps/web/app/panel/CompaPanel.tsx",
   ME = "apps/web/app/panel/MensajesPanel.tsx", PA = "apps/web/app/panel/Panel.tsx", MS = "apps/web/lib/mensajes.ts", FH = "apps/web/lib/fe-horario.ts", M = "packages/db/migrations/0805_subcategorias_delicadas.sql", T = "pruebas/e2e/compa-confidencial-s36.cjs";
 // Archivos que mandan avisos con lo que alguien escribió, publicó o buscó en un negocio.
 const MANDAN = [MS, "apps/web/lib/novedades.ts", "apps/web/lib/hoy.ts", "apps/web/lib/canales/barrido.ts", K];
 
 export function delicadoReservado({ existsSync, readFileSync, falla, sinComent, ultimaFn, codigo, archivos }) {
-  for (const f of [D, A, K, I, CA, R, FH, PN, ME, PA, M, T, ...MANDAN]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de lo delicado");
+  for (const f of [D, A, K, R, FH, PN, ME, PA, M, T, ...MANDAN]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de lo delicado");
   const fn = (t, n) => { const i = t.search(new RegExp(`(?:export )?(?:async )?function ${n}\\b`)); return i < 0 ? "" : t.slice(i, t.indexOf("\n}", i)); };
   const d = sinComent(D), a = sinComent(A), k = sinComent(K), r = sinComent(R), m = readFileSync(M, "utf8"), base = (n) => String(ultimaFn(n) ?? "");
   // (1)
@@ -30,29 +30,21 @@ export function delicadoReservado({ existsSync, readFileSync, falla, sinComent, 
   for (const f of codigo) if (/^(apps|services|packages)\//.test(f) && /\.(ts|tsx|mjs|js)$/.test(f) && existsSync(f) && /delicada|compa_lee/.test(readFileSync(f, "utf8")) && /\b(?:s|sc|sub|subcategories)\.(?:delicada|compa_lee)\b/.test(sinComent(f)))
     falla(G, f, 0, "se lee por las funciones de la 0805, no la columna suelta");
   // (2)
-  const fi = sinComent(I), fm = fn(fi, "frenoMensajes");
-  if (!fi.includes("when negocio_compa_lee(${b}.id) is not true then 'reservado' when")) falla(G, I, 0, "casoSql pregunta a la base si El Compa puede leer (caso «reservado»)");
-  if (!/let caso: CasoMensajes \| null = "reservado";\s*try \{/.test(fm) || !/if \(r\) caso = r\.caso;\s*\} catch \{\s*\}/.test(fm)) falla(G, I, 0, "frenoMensajes: ante la duda, El Compa no entra");
-  if (!/return borrador && caso === "profesionales" \? null : caso;/.test(fm)) falla(G, I, 0, "donde es reservado no hay ni borrador");
-  for (const f of codigo) if (/^apps\/web\/.*\.tsx?$/.test(f) && f !== I && existsSync(f) && /negocio_compa_lee|compaSinMensajes/.test(readFileSync(f, "utf8")) && /negocio_compa_lee|compaSinMensajes/.test(sinComent(f))) falla(G, f, 0, "otro freno de El Compa en los mensajes: hay uno solo, frenoMensajes (o casoSql en una lista)");
+  if (!/select negocio_compa_lee\(\$1\) as v`, \[negocio\]\)\)\.rows\[0\]\?\.v !== true; \} catch \{ return true; \}/.test(fn(d, "compaSinMensajes"))) falla(G, D, 0, "compaSinMensajes pregunta a la base y, ante la duda, El Compa no entra");
   const antes = (cuerpo, puerta, ...despues) => { const i = cuerpo.search(puerta); return i >= 0 && despues.every((x) => { const j = cuerpo.search(x); return j < 0 || i < j; }); };
-  const SALE = String.raw`;\s*if \(freno\) return \{ ok: false, msg: TXT_FRENO\[freno\] \};`;
   for (const [n, puerta, ...tras] of [
-    ["debeContestarAuto", /if \(await frenoMensajes\(negocio\)\) return false;/, /disponible\(/],
-    ["unaRespuestaAuto", /if \(await frenoMensajes\(t\.negocio\)\) return comoAntes\(t, "ya_no"\);/, /await (?!frenoMensajes)/],
-    ["respuestaAuto", /const freno = await frenoMensajes\(x\.negocio\.id, x\.borrador\);\s*if \(freno\) return \{ off: true, porque: freno \};/, /await (?!frenoMensajes)/],
-    ["respuestaAutoCanal", /if \(await frenoMensajes\(x\.negocio\.id\)\) return null;/, /await (?!frenoMensajes)/],
-    ["probarAuto", new RegExp(String.raw`const freno = await frenoMensajes\(String\(x\.negocio\)\)` + SALE), /insert into/, /esCrisisCompa\(/, /respuestaAuto\(/],
-    ["borradorNegocio", new RegExp(String.raw`const freno = await frenoMensajes\(negocio, true\)` + SALE), /from chat_messages/, /insert into/, /respuestaAuto\(/],
+    ["debeContestarAuto", /if \(await compaSinMensajes\(negocio\)\) return false;/, /disponible\(/],
+    ["respuestaAuto", /if \(await compaSinMensajes\(x\.negocio\.id\)\) return \{ off: true,/, /await (?!compaSinMensajes)/],
+    ["respuestaAutoCanal", /if \(await compaSinMensajes\(x\.negocio\.id\)\) return null;/, /await (?!compaSinMensajes)/],
+    ["probarAuto", /if \(await compaSinMensajes\(String\(x\.negocio\)\)\) return \{ ok: false, msg: SIN_COMPA \};/, /insert into/, /respuestaAuto\(/],
+    ["borradorNegocio", /if \(await compaSinMensajes\(negocio\)\) return \{ ok: false, msg: SIN_COMPA \};/, /from chat_messages/, /insert into/, /respuestaAuto\(/],
   ]) if (!antes(fn(k, n), puerta, ...tras)) falla(G, K, 0, `${n}: donde El Compa no puede leer, se detiene antes de leer, guardar o contestar`);
-  if (!antes(sinComent(CA), /if \(negocio && \(await frenoMensajes\(negocio\)\)\) return \{ result: await avisoFijo\(e, n, tel\) \};/, /esCrisisCompa\(texto\)/)) falla(G, CA, 0, "WhatsApp y SMS: el aviso fijo sale antes de mirar lo que se escribió");
-  if (!new RegExp(String.raw`const freno = x\.enabled === true \? await frenoMensajes\(negocio\) : null` + SALE).test(fn(r, "guardarAuto"))) falla(G, R, 0, "guardarAuto: donde El Compa no puede leer no se enciende, y dice por qué");
-  if (!/disponible\(\{ uso: "owner", canal: "app", ciudad: r\.ciudad, negocio, mensajes: true \}\)/.test(fn(r, "sugerirDisponible")) || !/return d\.ok && !tope;/.test(fn(r, "sugerirDisponible"))) falla(G, R, 0, "sugerirDisponible: donde El Compa no puede leer el botón no se ofrece");
-  if (!/const caso = await frenoMensajes\(negocio\),/.test(fn(r, "ajustesAuto")) || !/on: !caso && enabled/.test(fn(r, "ajustesAuto")) || !/return \{ [^}]*\bcaso, [^}]*on: !caso && /.test(fn(r, "estadoAutoMensajes"))) falla(G, R, 0, "el panel recibe que está apagado y por qué");
-  if (!r.includes('coalesce(s.enabled, false) and (${casoSql("b", "$3", "$4")}) is null as enabled')) falla(G, R, 0, "el Super Admin no lo ve encendido donde no puede leer");
-  const pn = sinComent(PN), iR = pn.indexOf("if (a.caso) {"), iP = pn.indexOf("if (!a.pro) {"), me = sinComent(ME);
-  const TXT = "En tu tipo de negocio El Compa no lee ni contesta mensajes: lo que te escriben es confidencial. Contestas tú o tu equipo, y tu respuesta fuera de horario sigue igual.";
-  if (iR < 0 || iP < iR || !pn.slice(iR, iP).includes(`a.caso === "reservado" ? E2("${TXT}"`) || !fi.includes(`reservado: { es: "${TXT}"`) || !/d\.compaCaso \? E2\(/.test(pn) || !/caso === "reservado" \? \[\{ [^\n]*El Compa no contesta aquí/.test(me) || !/d\.compaCaso \? E2\(/.test(sinComent(PA))) falla(G, PN, 0, "el panel dice por qué está apagado y no lo ofrece en Pro");
+  if (!/if \(x\.enabled === true && \(await compaSinMensajes\(negocio\)\)\) return no\(SIN_COMPA\.es, SIN_COMPA\.en\);/.test(fn(r, "guardarAuto"))) falla(G, R, 0, "guardarAuto: donde El Compa no puede leer no se enciende, y dice por qué");
+  if (!/if \(!r\?\.pro \|\| \(await compaSinMensajes\(negocio\)\)\) return false;/.test(fn(r, "sugerirDisponible"))) falla(G, R, 0, "sugerirDisponible: donde El Compa no puede leer el botón no se ofrece");
+  if (!/reservado: delicado \? SIN_COMPA : null,/.test(r) || !/on: !delicado && enabled/.test(r) || !/return \{ reservado, [^}]*on: !reservado && /.test(r)) falla(G, R, 0, "el panel recibe que está apagado y por qué");
+  if (!/coalesce\(s\.enabled, false\) and negocio_compa_lee\(b\.id\) as enabled/.test(r)) falla(G, R, 0, "el Super Admin no lo ve encendido donde no puede leer");
+  const pn = sinComent(PN), iR = pn.indexOf("if (a.reservado) {"), iP = pn.indexOf("if (!a.pro) {"), me = sinComent(ME);
+  if (iR < 0 || iP < iR || !/d\.compaReservado \? E2\(/.test(pn) || !/k\.reservado \? E2\(/.test(me) || !/tag: k\.reservado \? null/.test(me) || !/d\.compaReservado \? E2\(/.test(sinComent(PA))) falla(G, PN, 0, "el panel dice por qué está apagado y no lo ofrece en Pro");
   // (3)
   const mapa = [...(/AVISOS_DELICADOS[^=]*= \{([\s\S]*?)\n\};/.exec(d)?.[1] ?? "").matchAll(/^\s*([a-z_]+): \["([a-z_]+)", "([a-z_]+)"\]/gm)].map((x) => x.slice(1));
   for (const x of ["msg_user", "biz_msg", "compa_te_paso", "nov_seguidores", "nov_oferta_seguidores", "hoy_guardado", "busqueda_hay", "rec_publico"]) if (!mapa.some((y) => y[0] === x)) falla(G, D, 0, `${x} tiene su versión reservada (AVISOS_DELICADOS)`);

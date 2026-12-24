@@ -107,7 +107,6 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  âœ
   const bdd = await pasarela.buscarRecobroDrive('drive-rev-1', { pi }); ok(bdd.ok === true && ('hallado' in bdd || 'varios' in bdd), 'drive: reversals de la transferencia del cargo (metadata tl_drive)');
   const bdg = await pasarela.buscarRecobroDrive('drive-dd-ret-1', { grupo: 'drive-op-1', cuenta: acct }); ok(bdg.ok === true && ('hallado' in bdg || 'varios' in bdg), 'drive: transfers por transfer_group (metadata tl_drive)');
   ok(await pasarela.disputaResponder('dp_123', { texto: 'Delivered as ordered.', producto: '1 x Mofongo', cliente: 'Marisol P', fecha: '2026-11-06', envio: '420 N Wyoming St, 18201' }), 'disputa: responder con evidencia (disputes, submit)');
-  ok(typeof (await pasarela.disputaEstado('dp_123')) === 'string', 'disputa: leer su estado (disputes)');
   ok(await pasarela.disputaAceptar('dp_123'), 'disputa: aceptar (disputes/close)');
   const dp = await (await fetch(process.env.STRIPE_API_BASE + '/v1/disputes/dp_123', { headers: { authorization: 'Bearer sk_test_123' } })).json();
   const nuestros = Object.keys(evidenciaStripe({ texto: 'x', producto: 'x', cliente: 'x', fecha: 'x', envio: 'x' })), deStripe = Object.keys(dp.evidence || {});

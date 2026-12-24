@@ -56,7 +56,7 @@ export type Pub = {
   fotos: string[]; revision: number;
   // AO 5b · La fuente de una nota de una voz de la casa (Yadira, Rafelito): el medio, el enlace https y su dominio (lo que se pinta).
   fuente: { url: string; medio: string; dominio: string } | null;
-  encuesta: { opts: { l: string; n: number; pc: number }[]; mio: number | null; total: number; cierra: string; cerrada: boolean; ver: boolean; aparato: boolean /* ya se votó desde este aparato con otra cuenta: ve los %, no vota */ } | null;
+  encuesta: { opts: { l: string; n: number; pc: number }[]; mio: number | null; total: number; cierra: string; cerrada: boolean; ver: boolean } | null;
   up: number; dn: number; score: number; miVoto: number; guardada: boolean; comentarios: number;
 };
 /* El dominio de un enlace de fuente (sin «www.»): lo que se pinta junto al medio. */

@@ -13,12 +13,9 @@ import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import type { OtroConMesa, RsvVista } from "@/lib/reservas";
 import type { EsperaVista } from "@/lib/mesa-espera";
 import { diaL } from "../../n/[id]/Reservar";
-import { esperaAccion, reservaAccion, reservaContestar } from "./acciones";
+import { esperaAccion, reservaAccion } from "./acciones";
 import { abrirComoLlegar } from "@/lib/como-llegar";
-import { usd as dinero } from "@/lib/dinero-comun";
-import { antesDe, hastaEl } from "@/lib/plazo-txt";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { plazoMesaFrase } from "@/lib/plazo-txt";
 import { fotoFondo } from "@tolatino/ui";
 
 type N = "Icon" | "Button" | "Chip" | "Tag";
@@ -42,7 +39,7 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
   const [flash, setFlash] = useState("");
   const [error, setError] = useState("");
   const [cx, setCx] = useState(false);
-  const [why, setWhy] = useState(""), [nota, setNota] = useState(""); // nota: lo que dice si no está de acuerdo con el cargo
+  const [why, setWhy] = useState("");
   const [late, setLate] = useState(10);
   const [ocupado, setOcupado] = useState(false);
   const vivo = r.st === "pend" || r.st === "alt" || r.st === "ok" || r.st === "in";
@@ -55,29 +52,17 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
   const dL = diaL(r.ymd, r.dia, es, true);
   const whenIn = r.dia === 0 ? E2("hoy", "today") : r.dia === 1 ? E2("mañana", "tomorrow") : E2(`el ${dL.toLowerCase()}`, `on ${dL}`);
   const tab = (q = "") => router.push(`/n/${r.negocio.id}?tab=rsv${q}`);
-  const ok = r.st === "ok", pend = r.st === "pend", alt = r.st === "alt", lost = r.st === "no" || r.st === "exp" || !!r.cxNeg, cxd = r.st === "cx" && !r.cxNeg; // C-11a · cancelada por el restaurante: mismas salidas que «no pudo»
-  // C-11a · La tarjeta en garantía: qué pasa con ella, en una frase. Sin garantía, lo de siempre («No hay ningún cargo.»).
-  const g = r.gar, X = g ? dinero(g.monto) : "";
-  const sinCargo = E2("No hay ningún cargo.", "There is no charge.");
-  const garTxt = !g ? sinCargo
-    : g.st === "due" ? E2(`Hay un cargo pendiente de ${X} a tu ${g.tarjeta}. ${g.cobraDesde ? `No se cobra ${antesDe(g.cobraDesde, true)}: si no estás de acuerdo, dilo aquí.` : ""}`, `There is a pending ${X} charge to your ${g.tarjeta}. ${g.cobraDesde ? `It is not charged ${antesDe(g.cobraDesde, false)}: if you disagree, say so here.` : ""}`)
-    : g.st === "disputed" ? E2(`Dijiste que no estás de acuerdo. El cargo de ${X} está detenido mientras lo mira To’Latino.`, `You said you disagree. The ${X} charge is on hold while To’Latino reviews it.`)
-    : g.st === "charging" ? E2(`Se está cobrando la garantía de ${X} a tu ${g.tarjeta}.`, `The ${X} guarantee is being charged to your ${g.tarjeta}.`)
-    : g.st === "charged" ? E2(`Se cobró la garantía de ${X} a tu ${g.tarjeta}.${g.devuelto ? ` Te devolvimos ${dinero(g.devuelto)}.` : ""}`, `The ${X} guarantee was charged to your ${g.tarjeta}.${g.devuelto ? ` We refunded ${dinero(g.devuelto)}.` : ""}`)
-    : g.st === "owed_back" ? E2(`La garantía de ${X} va de vuelta completa a tu ${g.tarjeta}.`, `The ${X} guarantee is on its way back in full to your ${g.tarjeta}.`)
-    : g.st === "refunded" ? E2(`La garantía de ${X} se devolvió completa a tu ${g.tarjeta}.`, `The ${X} guarantee was refunded in full to your ${g.tarjeta}.`)
-    : g.st === "failed" ? E2("La garantía no se pudo cobrar.", "The guarantee could not be charged.") : sinCargo;
+  const ok = r.st === "ok", pend = r.st === "pend", alt = r.st === "alt", lost = r.st === "no" || r.st === "exp", cxd = r.st === "cx";
   const H: Record<RsvVista["st"], [string, string, string, string, string, string, string, string, string]> = {
-    pend: ["clock", "bg-ink/5", "var(--tl-ink)", E2("ESPERANDO RESPUESTA", "WAITING FOR REPLY"), E2("Solicitud enviada", "Request sent"), r.plazo ? `${plazoMesaFrase(r.plazo, n, es)} ${E2("Te guardamos la mesa mientras tanto.", "We hold the table meanwhile.")}` : E2(`${n} responde en unos ${r.reply} min. Te guardamos la mesa mientras tanto.`, `${n} replies in about ${r.reply} min. We hold the table meanwhile.`), E2("PENDIENTE", "PENDING"), "bg-pro/[.16]", "text-pro-ink"],
+    pend: ["clock", "bg-ink/5", "var(--tl-ink)", E2("ESPERANDO RESPUESTA", "WAITING FOR REPLY"), E2("Solicitud enviada", "Request sent"), E2(`${n} responde en unos ${r.reply} min. Te guardamos la mesa mientras tanto.`, `${n} replies in about ${r.reply} min. We hold the table meanwhile.`), E2("PENDIENTE", "PENDING"), "bg-pro/[.16]", "text-pro-ink"],
     ok: ["check", "bg-signal/[.16]", "var(--tl-open-text)", E2("CONFIRMADA", "CONFIRMED"), E2("Tu mesa está confirmada", "Your table is confirmed"), E2(`${n} te espera ${whenIn} ${aT}. Te guardan la mesa hasta ${aLas(holdM).slice(2)}.`, `${n} expects you ${whenIn} at ${T}. Table held until ${hora(holdM)}.`), E2("CONFIRMADA", "CONFIRMED"), "bg-signal/[.16]", "text-open-text"],
     alt: ["warning", "bg-pro/[.16]", "var(--tl-pro-ink)", E2("TE PROPONEN UN CAMBIO", "THEY PROPOSE A CHANGE"), E2("Te proponen otra hora", "They suggest another time"), E2(`${aT.charAt(0).toUpperCase()}${aT.slice(1)} no tienen mesa para ${r.p}.`, `At ${T} they have no table for ${r.p}.`), E2("ELIGE UNA OPCIÓN", "CHOOSE AN OPTION"), "bg-pro/[.16]", "text-pro-ink"],
     no: ["close", "bg-ink/5", "var(--tl-ink)", E2("NO PUDO", "COULD NOT"), E2(`${n} no tiene mesa a esa hora`, `${n} has no table at that time`), E2(`No tienen mesa ${aT}.${otras.length || otros.length ? " Estas opciones sí tienen mesa." : ""}`, `They have no table at ${T}.${otras.length || otros.length ? " These options have tables." : ""}`), E2("NO PUDO", "COULD NOT"), "bg-ink/[.06]", "text-ink/60"],
     exp: ["clock", "bg-ink/5", "var(--tl-ink)", E2("SIN RESPUESTA", "NO RESPONSE"), E2("No respondieron a tiempo", "They didn't reply in time"), E2(`${n} no respondió a tiempo, así que cerramos tu solicitud.${otras.length || otros.length ? " Estas opciones sí tienen mesa." : ""}`, `${n} didn't reply in time, so we closed your request.${otras.length || otros.length ? " These options have tables." : ""}`), E2("CERRADA", "CLOSED"), "bg-ink/[.06]", "text-ink/60"],
     in: ["check", "bg-signal/[.16]", "var(--tl-open-text)", E2("EN TU MESA", "AT YOUR TABLE"), E2("Ya estás en tu mesa", "You are at your table"), E2(`${n} marcó que llegaste. ¡Buen provecho!`, `${n} marked you as arrived. Enjoy!`), E2("EN CURSO", "IN PROGRESS"), "bg-action/10", "text-action"],
     done: ["check", "bg-ink/5", "var(--tl-ink)", E2("TERMINADA", "DONE"), E2("Gracias por venir", "Thanks for coming"), E2(`${n} marcó tu mesa como libre. Tu reservación terminó.`, `${n} marked your table as free. Your reservation is done.`), E2("TERMINADA", "DONE"), "bg-ink/[.06]", "text-ink/60"],
-    nos: ["ban", "bg-danger/[.08]", "var(--tl-danger)", E2("NO LLEGASTE", "NO-SHOW"), E2("Marcaron que no llegaste", "Marked as a no-show"), E2(`${n} te guardó la mesa ${r.hold} min y la liberó. ${garTxt}${r.siFuimos === "dicho" ? ` Ya le dijimos que sí fuiste: si no lo corrige, escríbele.` : r.siFuimos ? " Si sí fuiste, díselo aquí." : ""}`, `${n} held your table ${r.hold} min and freed it. ${garTxt}${r.siFuimos === "dicho" ? " We told them you did come: if they do not correct it, message them." : r.siFuimos ? " If you did come, tell them here." : ""}`), E2("NO LLEGASTE", "NO-SHOW"), "bg-danger/[.08]", "text-danger"],
-    cx: ["ban", "bg-ink/5", "var(--tl-ink)", E2("CANCELADA", "CANCELLED"), r.cxNeg ? E2(`${n} canceló tu mesa`, `${n} cancelled your table`) : r.cxPorAlt ? E2("No tomaste la hora propuesta", "You didn't take the suggested time") : E2("Cancelaste tu reservación", "You cancelled your reservation"),
-      r.cxNeg ? E2(`${r.cxNeg.es} No hay ningún cargo.${otras.length || otros.length ? " Estas opciones sí tienen mesa." : ""}`, `${r.cxNeg.en} There is no charge.${otras.length || otros.length ? " These options have tables." : ""}`) : E2(`${n} ya lo sabe. ${garTxt}`, `${n} already knows. ${garTxt}`), E2("CANCELADA", "CANCELLED"), "bg-ink/[.06]", "text-ink/60"],
+    nos: ["ban", "bg-danger/[.08]", "var(--tl-danger)", E2("NO LLEGASTE", "NO-SHOW"), E2("Marcaron que no llegaste", "Marked as a no-show"), E2(`${n} te guardó la mesa ${r.hold} min y la liberó. No hay ningún cargo. Si fue un error, llama al negocio.`, `${n} held your table ${r.hold} min and freed it. There is no charge. If this is a mistake, call the business.`), E2("NO LLEGASTE", "NO-SHOW"), "bg-danger/[.08]", "text-danger"],
+    cx: ["ban", "bg-ink/5", "var(--tl-ink)", E2("CANCELADA", "CANCELLED"), r.cxPorAlt ? E2("No tomaste la hora propuesta", "You didn't take the suggested time") : E2("Cancelaste tu reservación", "You cancelled your reservation"), E2(`${n} ya lo sabe. No hay ningún cargo.`, `${n} already knows. There is no charge.`), E2("CANCELADA", "CANCELLED"), "bg-ink/[.06]", "text-ink/60"],
   };
   const [ic, icBg, icFg, eyebrow, title, sub, chip, chipBg, chipFg] = H[r.st];
   type Paso = { l: string; tm: string; k: "d" | "c" | "" };
@@ -88,16 +73,16 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
       ...(r.st === "done" ? [{ l: E2("Terminada", "Done"), tm: hora(r.h + r.dur), k: "c" as const }] : [])] : [];
   const rows = [[E2("A NOMBRE DE", "NAME"), r.otro || r.quien], [E2("PERSONAS", "GUESTS"), P(r.p)], [E2("ÁREA", "AREA"), areaL(r.area)], r.occ ? [E2("OCASIÓN", "OCCASION"), L(OCC[r.occ])] : null,
     r.needs.length ? [E2("NECESITAN", "NEEDS"), r.needs.map((k) => L(NEED[k])).join(" · ")] : null, r.nota ? [E2("NOTA", "NOTE"), `“${r.nota}”`] : null].filter(Boolean) as [string, string][];
-  const pol = ([["clock", E2(`Te guardan la mesa ${r.hold} minutos después de la hora.`, `Table held ${r.hold} minutes past the time.`)], ...(g?.st === "active" ? [] : [["calendar", E2(`Cambiar o cancelar: gratis hasta ${r.cxH} ${r.cxH === 1 ? "hora" : "horas"} antes.`, `Change or cancel for free up to ${r.cxH} ${r.cxH === 1 ? "hour" : "hours"} before.`)]]), ["dollar", g?.st === "active" ? E2(`Tu ${g.tarjeta} está en garantía. Cancelas gratis ${hastaEl(g.gratisHasta, true)}. Si no llegas o cancelas después, ${n} puede cobrarte ${X}; antes tienes 48 horas para contestar.`, `Your ${g.tarjeta} is kept as a guarantee. Cancel for free ${hastaEl(g.gratisHasta, false)}. If you do not show up or cancel later, ${n} can charge you ${X}; you have 48 hours to reply first.`) : E2("Sin depósito ni cargo.", "No deposit or charge.")]] as const).filter((x) => !(ok && x[0] === "clock"));
+  const pol = ([["clock", E2(`Te guardan la mesa ${r.hold} minutos después de la hora.`, `Table held ${r.hold} minutes past the time.`)], ["calendar", E2(`Cambiar o cancelar: gratis hasta ${r.cxH} ${r.cxH === 1 ? "hora" : "horas"} antes.`, `Change or cancel for free up to ${r.cxH} ${r.cxH === 1 ? "hour" : "hours"} before.`)], ["dollar", E2("Sin depósito ni cargo.", "No deposit or charge.")]] as const).filter((x) => !(ok && x[0] === "clock"));
   const cxFree = pend || r.minutosFaltan >= r.cxH * 60;
   const lateOn = ok && r.dia === 0 && r.minutosFaltan <= 120;
 
-  const hacer = async (que: "cancelar" | "aceptar" | "nogracias" | "tarde" | "chgvisto" | "sifuimos" | "noestoy", extra: string | number | undefined, msg: string, luego?: () => void) => {
+  const hacer = async (que: "cancelar" | "aceptar" | "nogracias" | "tarde" | "chgvisto", extra: string | number | undefined, msg: string, luego?: () => void) => {
     if (ocupado) return;
     setOcupado(true); setError("");
-    const x = await reservaAccion(r.numero, que, extra, que === "cancelar" ? r.cargoSiCancela ?? undefined : undefined, que === "noestoy" ? nota.trim() : undefined).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    const x = await reservaAccion(r.numero, que, extra).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
-    if (!x.ok) { setError(es ? x.msg.es : x.msg.en); setCx(false); refrescar(router); return; } // se vuelve a leer: el cargo de cancelar pudo cambiar mientras miraba
+    if (!x.ok) { setError(es ? x.msg.es : x.msg.en); return; }
     setFlash(msg); setCx(false);
     if (luego) luego(); else refrescar(router);
   };
@@ -167,26 +152,6 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
             <Icon name="chevronRight" size={16} color="rgba(11,14,18,.35)" />
           </button>
         ))}
-      </div>
-    </div>
-  );
-  // C-11a · El restaurante propone otra hora para tu mesa ya confirmada: sigue en pie hasta que contestes (mismas piezas que la hora propuesta).
-  const contestar = async (si: boolean, msg: string) => {
-    if (ocupado || !r.prop) return;
-    setOcupado(true); setError("");
-    const x = await reservaContestar(r.numero, si, r.prop.at).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
-    setOcupado(false);
-    if (!x.ok) setError(es ? x.msg.es : x.msg.en); else setFlash(msg);
-    refrescar(router);
-  };
-  const otraHora = ok && r.prop && (
-    <div data-screen-label="Reserva · otra hora para tu mesa" className="rounded-[18px] border-[1.5px] border-ink bg-white p-4">
-      <div className={K}>{E2("TE PROPONEN OTRA HORA", "THEY SUGGEST ANOTHER TIME")}</div>
-      <div className="mt-[9px] font-display text-[20px] font-extrabold leading-[1.15] tracking-[-0.03em]">{hora(r.prop.h)} · {areaL(r.prop.area)}</div>
-      <div className="mt-[5px] text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2(`Tu mesa ${aT} sigue en pie. Si no contestas antes de ${r.prop.hasta.startsWith("1:") ? "la" : "las"} ${r.prop.hasta}, se queda como está.`, `Your ${T} table stands. If you don't reply by ${r.prop.hasta}, it stays as it is.`)}</div>
-      <div className="mt-3 flex flex-col gap-2">
-        <div className="flex"><Button variant="primary" icon="check" block disabled={ocupado} onClick={() => contestar(true, es ? `Listo: tu mesa es ${aLas(r.prop!.h)}.` : `Done: your table is at ${hora(r.prop!.h)}.`)}>{es ? `Aceptar ${aLas(r.prop.h)}` : `Accept ${hora(r.prop.h)}`}</Button></div>
-        <div className="flex"><Button variant="secondary" block disabled={ocupado} onClick={() => contestar(false, E2(`Tu mesa sigue ${aT}.`, `Your table stays at ${T}.`))}>{es ? `Me quedo ${aT}` : `Keep ${T}`}</Button></div>
       </div>
     </div>
   );
@@ -300,21 +265,10 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
       <div className="mt-[11px] flex flex-col gap-2.5">{pol.map(([i, l]) => <div key={i} className="flex items-start gap-2.5"><span className="grid flex-none pt-px"><Icon name={i} size={15} color="rgba(11,14,18,.6)" /></span><span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{l}</span></div>)}</div>
     </div>
   );
-  // C-11a · «No estoy de acuerdo» con el cargo pendiente: frena el cobro y lo mira To'Latino.
-  const garantiaR = g?.st === "due" && (
-    <div data-screen-label="Reserva · cargo pendiente" className={caja}>
-      <div className={K}>{E2("CARGO PENDIENTE", "PENDING CHARGE")}</div>
-      <div className="mt-2 font-display text-[22px] font-extrabold leading-none tracking-[-0.03em]">{X}</div>
-      <div className="mt-2 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{g.causa === "late" ? E2(`Cancelaste después de la hora para hacerlo gratis (${hastaEl(g.gratisHasta, true)}).`, `You cancelled after the free cancellation time (${hastaEl(g.gratisHasta, false)}).`) : E2(`${n} marcó que no llegaste.`, `${n} marked you as a no-show.`)}{" "}{E2("Si no estás de acuerdo, cuéntalo: el cobro se detiene y lo mira To’Latino.", "If you disagree, tell us: the charge is put on hold and To’Latino reviews it.")}</div>
-      <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 200))} rows={2} aria-label={E2("Qué pasó", "What happened")} placeholder={E2("Qué pasó (opcional)", "What happened (optional)")} className="mt-2.5 w-full resize-none rounded-[13px] border border-ink/[.12] bg-white px-[13px] py-[11px] text-[13px] font-medium leading-[1.5] text-ink outline-none" />
-      <div className="mt-2.5 flex"><Button variant="secondary" icon="warning" block disabled={ocupado} onClick={() => hacer("noestoy", undefined, E2("Detuvimos el cobro. Lo mira To’Latino y te avisa.", "We put the charge on hold. To’Latino reviews it and lets you know."))}>{E2("No estoy de acuerdo", "I disagree")}</Button></div>
-    </div>
-  );
   const botones = (
     <>
       {acts.length > 0 && <div className="grid grid-cols-2 gap-2">{acts.map(([i, l, on]) => <button key={i} type="button" onClick={on!} className="flex items-center gap-2.5 rounded-[15px] border-[1.5px] border-ink/[.14] bg-white px-3.5 py-[13px] text-left"><Icon name={i} size={17} /><span className="text-[13px] font-bold leading-[1.25]">{l}</span></button>)}</div>}
-      {r.siFuimos === "puede" && <div className="flex"><Button variant="primary" icon="check" block disabled={ocupado} onClick={() => hacer("sifuimos", undefined, E2(`Le dijimos a ${n} que sí fuiste.`, `We told ${n} you did come.`))}>{E2("Sí fuimos", "We did come")}</Button></div>}
-      {(cxd || lost || r.st === "done" || r.st === "nos") && <div className="flex"><Button variant={r.siFuimos === "puede" ? "secondary" : "primary"} icon="calendar" block onClick={() => tab(`&p=${r.p}`)}>{E2("Reservar otra vez", "Book again")}</Button></div>}
+      {(cxd || lost || r.st === "done" || r.st === "nos") && <div className="flex"><Button variant="primary" icon="calendar" block onClick={() => tab(`&p=${r.p}`)}>{E2("Reservar otra vez", "Book again")}</Button></div>}
       {!cxd && !ok && llamar && <div className="flex"><Button variant="secondary" icon="phone" block onClick={llamar}>{`${E2("Llamar a ", "Call ")}${n}`}</Button></div>}
       {!cxd && <div className="flex"><Button variant="secondary" icon="chat" block onClick={() => router.push(`/cuenta/mensajes/${r.negocio.id}?op=${encodeURIComponent(r.numero)}`)}>{E2("Escribir al negocio", "Message the business")}</Button></div>}
       {cancelaReserva(r) && (
@@ -329,14 +283,13 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
     <>
       <div className="font-display text-[18px] font-extrabold leading-[1.2] tracking-[-0.025em]">{pend ? E2("¿Cancelar tu solicitud?", "Cancel your request?") : E2("¿Cancelar tu reservación?", "Cancel your reservation?")}</div>
       <div className="mt-1.5 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/65">
-        {r.cargoSiCancela !== null ? E2(`Ya pasó la hora para cancelar gratis. ${n} puede cobrarte ${dinero(r.cargoSiCancela)} a tu ${g?.tarjeta ?? "tarjeta"}. Antes tienes 48 horas para decir si no estás de acuerdo.`, `The free cancellation time has passed. ${n} can charge you ${dinero(r.cargoSiCancela)} to your ${g?.tarjeta ?? "card"}. You have 48 hours first to say if you disagree.`)
-          : cxFree ? E2(`Cancelas gratis. ${n} libera la mesa para otra persona.`, `You cancel for free. ${n} frees the table for someone else.`)
+        {cxFree ? E2(`Cancelas gratis. ${n} libera la mesa para otra persona.`, `You cancel for free. ${n} frees the table for someone else.`)
           : E2(`Faltan menos de ${r.cxH} ${r.cxH === 1 ? "hora" : "horas"}: ${n} lo verá como cancelación tardía. No hay cargo.`, `Less than ${r.cxH} ${r.cxH === 1 ? "hour" : "hours"} left: ${n} will see it as a late cancellation. No charge.`)}
       </div>
       <div className="mt-3.5 font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{E2("¿POR QUÉ? · OPCIONAL", "WHY? · OPTIONAL")}</div>
       <div className="mt-[9px] flex flex-wrap gap-[7px]">{WHY.map(([k, a, b]) => <Chip key={k} variant={why === k ? "selected" : "filter"} onClick={() => setWhy(why === k ? "" : k)}>{es ? a : b}</Chip>)}</div>
       <div className="mt-3.5 flex flex-col gap-2">
-        <div className="flex"><Button variant="primary" block disabled={ocupado} onClick={() => hacer("cancelar", why || undefined, pend ? E2("Cancelaste tu solicitud.", "You cancelled your request.") : E2("Cancelaste tu reservación.", "You cancelled your reservation."))}>{r.cargoSiCancela !== null ? E2(`Sí, cancelar con cargo de ${dinero(r.cargoSiCancela)}`, `Yes, cancel with a ${dinero(r.cargoSiCancela)} charge`) : E2("Sí, cancelar", "Yes, cancel")}</Button></div>
+        <div className="flex"><Button variant="primary" block disabled={ocupado} onClick={() => hacer("cancelar", why || undefined, pend ? E2("Cancelaste tu solicitud.", "You cancelled your request.") : E2("Cancelaste tu reservación.", "You cancelled your reservation."))}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>
         <div className="flex"><Button variant="secondary" block onClick={() => setCx(false)}>{E2("No, mantenerla", "No, keep it")}</Button></div>
       </div>
     </>
@@ -350,13 +303,13 @@ export function Estado({ r, otras, espera = { st: "no" }, otros = [], telefono, 
           <button type="button" aria-label={E2("Cerrar", "Close")} onClick={() => tab()} className="grid size-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
           <div className="min-w-0 flex-1"><div className="font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{n}</div><div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{num}</div></div>
         </div>
-        <div className="flex flex-col gap-3 px-4 pt-4">{franja}{oferta}{aviso}{principal(false)}{garantiaR}{propuesta}{otraHora}{cambio}{horasOtra}{otrosR}{esperaR}{linea}{tarde}{detalles}{recuerda}{botones}</div>
+        <div className="flex flex-col gap-3 px-4 pt-4">{franja}{oferta}{aviso}{principal(false)}{propuesta}{cambio}{horasOtra}{otrosR}{esperaR}{linea}{tarde}{detalles}{recuerda}{botones}</div>
       </div>
       <div data-screen-label="APP-NEG-RESERVA-ESTADO · desktop" className="mx-auto hidden max-w-[1380px] lg:block">
         <button type="button" onClick={() => tab()} className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-bold text-action"><Icon name="chevronLeft" size={16} strokeWidth={2} />{`${E2("Volver a ", "Back to ")}${n}`}</button>
         <div className="mt-3 font-mono text-[11px] font-semibold tracking-[0.06em] text-ink/60">{num}</div>
         <div className="mt-4 grid items-start gap-x-12 gap-y-8 min-[1100px]:grid-cols-[minmax(0,1fr)_372px]">
-          <div className="flex min-w-0 flex-col gap-3.5">{franja}{oferta}{aviso}{principal(true)}{garantiaR}{propuesta}{otraHora}{cambio}{horasOtra}{otrosR}{esperaR}{linea}{tarde}</div>
+          <div className="flex min-w-0 flex-col gap-3.5">{franja}{oferta}{aviso}{principal(true)}{propuesta}{cambio}{horasOtra}{otrosR}{esperaR}{linea}{tarde}</div>
           <div className="flex flex-col gap-3.5 min-[1100px]:sticky min-[1100px]:top-[96px]">{detalles}{recuerda}{botones}</div>
         </div>
       </div>

@@ -20,14 +20,13 @@ export function loQueSobraVuelve({ existsSync, falla, sinComent, archivos, readF
   if (!/\+ l\.fin, case when coalesce\(o\.details->>'rubro', ''\) in \('auto', 'hogar'\) then 0 else cita_deposito\(o\.id\) end\)::integer/.test(qt)) falla(G, ft, 0, "cita_total_final: en Auto y Hogar el total no sube hasta el depósito; en lo demás, sí");
   if (!/oficio = \["auto", "hogar"\]\.includes\(o\.det\?\.rubro \?\? ""\), piso = oficio \? 0 : Number\(/.test(t[E])) falla(G, E, 0, "dineroDe pone el mismo piso que cita_total_final");
   // (2)
-  const [fs, qs] = ultima(/create or replace function operations_sobra\(\)/), [, qc] = ultima(/create or replace function cita_sobra\(/); // la cuenta, desde la 0612, en cita_sobra
-  if (!/new\.surplus_cents := cita_sobra\(new\.id, new\.total_cents\);/.test(qs) || !/greatest\(0, greatest\(0, coalesce\(sum\(cobro_queda\(p\.id\)\), 0\) - p_total\) - \(select coalesce\(sum\(case when h\.agreed_state = 'agreed' then h\.agreed_cents else greatest\(0, coalesce\(h\.agreed_due_cents, 0\) - coalesce/.test(qc)) falla(G, fs, 0, "la sobra no cuenta la parte de la rebaja acordada ni lo que ya va de vuelta");
-  const [ftr, qtr] = ultima(/create trigger operations_sobra /);
-  if (!/before update of status on operations for each row when \(new\.kind = 'appointment' and new\.status = 'done' and new\.status_detail = 'done' and old\.status is distinct from 'done' and coalesce\(new\.details->>'rubro', ''\) in \('auto', 'hogar'\)\)/.test(qtr)) falla(G, ftr, 0, "la sobra se anota una vez, al cerrar una cita de Auto o de Hogar que se dio");
+  const [fs, qs] = ultima(/create or replace function operations_sobra\(\)/);
+  if (!/new\.surplus_cents := greatest\(0, greatest\(0, v_vuelve\) - v_rebaja\);/.test(qs) || !/r\.payment_id = p\.id and r\.status = 'pending'/.test(qs) || !/h\.agreed_state = 'agreed'/.test(qs)) falla(G, fs, 0, "la sobra no cuenta la parte de la rebaja acordada ni lo que ya va de vuelta");
+  if (!/before update of status on operations for each row when \(new\.kind = 'appointment' and new\.status = 'done' and new\.status_detail = 'done' and old\.status is distinct from 'done' and coalesce\(new\.details->>'rubro', ''\) in \('auto', 'hogar'\)\)/.test(qs)) falla(G, fs, 0, "la sobra se anota una vez, al cerrar una cita de Auto o de Hogar que se dio");
   for (const f of archivos.filter((x) => /^(apps\/web|packages|services)\/.*\.(tsx?|mjs|js)$/.test(x) && existsSync(x)))
     if (/\bset\b[^`]*\bsurplus_cents\s*=/.test(sinComent(f))) falla(G, f, 0, "la sobra la escribe solo la base, al cerrar");
   // (2b) lo que vuelve por la rebaja tampoco cuenta lo que ya va en camino, y ninguna pantalla dice «volvió» sin leer lo que salió
-  if (!/agreed_due_cents = least\(h\.agreed_cents, greatest\(0, coalesce\(\(select sum\(cobro_queda\(p\.id\)\) from payments p[^`]*?\), 0\) - o\.total_cents\)\)::integer/.test(sinComent(A))) falla(G, A, 0, "la rebaja descuenta lo que ya va en camino");
+  if (!/agreed_due_cents = least\([\s\S]*?- coalesce\(\(select sum\(r\.amount_cents\)[^`]*?r\.status = 'pending'\), 0\)\)\)::integer/.test(sinComent(A))) falla(G, A, 0, "la rebaja descuenta lo que ya va en camino");
   if (!/r\.status = 'done'\s+and \(r\.idem_key like 'dsb-'/.test(t[E]) || !/\+ v\.due - v\.perdido\)/.test(t[E]) || !/\["pending", "change_proposed", "confirmed"\]\.includes\(o\.status\)/.test(t[E])) falla(G, E, 0, "lo que «volvió» sale de las devoluciones hechas; una cancelada o una disputa perdida no prometen nada");
   // (3)
   const dv = fn(D, "devolverSobra"), fal = t[D].slice(t[D].indexOf("const FALTA"), t[D].indexOf("export async function devolverSobra"));

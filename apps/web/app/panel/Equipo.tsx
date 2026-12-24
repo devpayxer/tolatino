@@ -8,12 +8,8 @@ import type { Persona } from "@/lib/panel";
 import { fmtHora, hoyPersona, semanaNegocio, type Semana } from "@/lib/panel-reglas";
 import { subirFoto } from "@/lib/subir-foto";
 import { equipoCancelar, equipoGuardar, equipoInvitar, equipoMostrar, equipoQuitar, equipoReenviar, equipoResponder } from "./acciones-equipo";
-import { licenciaAgregar, licenciaFecha, licenciaQuitar } from "./acciones";
-import { campoFecha, sinFechaTxt, fechaLic, tagToca, tocaTxt } from "./Licencias";
-import { tocaComprobar } from "@/lib/licencias-comun";
-import { fechaDeIso } from "@/lib/admin-alcohol-comun";
+import { licenciaAgregar, licenciaQuitar } from "./acciones";
 import type { Ctx, Editor, Sec } from "./Panel";
-import { siVendePro } from "./pro-cta";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 type Bi = [string, string];
@@ -62,7 +58,7 @@ export function equipoBloques(c: Ctx): (Bloque | null)[] {
         tone: m.hidden !== null ? "danger" : "neutral", dim: !m.show || frX, onClick: () => c.det(`stf:${m.id}`) };
     }).concat(ok.length === 1 && !inv.length ? [{ icon: "plus", t: E2("Invita a quien trabaja contigo", "Invite who works with you"), s: E2("Le mandamos un SMS. Cuando acepte, sale en tu página con su foto.", "We text them. Once they accept, they show on your page with their photo."), onClick: () => c.det("stf:new") }] : []) });
   if (inv.length) out.push({ type: "rows", k: E2(`INVITACIONES SIN ACEPTAR · ${inv.length}`, `INVITES NOT ACCEPTED · ${inv.length}`), items: inv.map((m): Fila => ({ ...pic(m), imgW: "44px", t: m.name, s: `${E2("Enviada ", "Sent ")}${cuando(c, m.invitedAt, c.ahora)} · SMS · ${m.phone}`, dim: true, onClick: () => c.det(`stf:${m.id}`) })) });
-  if (!d.pro && ok.length > 1) out.push({ type: "note", tone: "warn", t: siVendePro(c, E2("Con Free sale 1 persona en tu página: tú. Con Pro sale todo tu equipo, cada quien con su horario.", "On Free, 1 person shows on your page: you. On Pro, your whole team shows, each with a schedule."), E2("Con Free sale 1 persona en tu página: tú.", "On Free, 1 person shows on your page: you.")) });
+  if (!d.pro && ok.length > 1) out.push({ type: "note", tone: "warn", t: E2("Con Free sale 1 persona en tu página: tú. Con Pro sale todo tu equipo, cada quien con su horario.", "On Free, 1 person shows on your page: you. On Pro, your whole team shows, each with a schedule.") });
   return out;
 }
 
@@ -129,7 +125,7 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
   const dow = d.hoy.dow, t = ahoraDec(d.hoy.hm), tdy = hoyPersona(semanaDe(c, m), dow, t, c.es);
   if (m.hidden !== null) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`To’Latino quitó a ${fn} de tu página${m.hidden ? `: ${m.hidden}` : ""}. Sigue en tu equipo.`, `To’Latino removed ${fn} from your page${m.hidden ? `: ${m.hidden}` : ""}. They stay on your team.`) });
   out.push(H({ eye: (L(c, m.role) || (own ? E2("Dueño", "Owner") : "")).toUpperCase(), t: m.name, s: tdy.l }));
-  if (frX) out.push({ type: "note", tone: "warn", t: siVendePro(c, E2(`Con Free sale 1 persona en tu página: tú. ${fn} sale cuando tengas Pro.`, `On Free, 1 person shows on your page: you. ${fn} shows once you have Pro.`), E2(`Con Free sale 1 persona en tu página: tú. ${fn} no sale.`, `On Free, 1 person shows on your page: you. ${fn} does not show.`)) });
+  if (frX) out.push({ type: "note", tone: "warn", t: E2(`Con Free sale 1 persona en tu página: tú. ${fn} sale cuando tengas Pro.`, `On Free, 1 person shows on your page: you. ${fn} shows once you have Pro.`) });
   if (!own) out.push({ type: "rows", items: [{ icon: "store", t: E2("Sale en tu página", "Shows on your page"), s: m.show ? E2("En la pestaña Staff y en «Quién está detrás».", "In the Staff tab and “Who is behind it”.") : E2("Apagado: sigue en tu equipo, pero no sale.", "Off: still on your team, but hidden."), tgOn: m.show,
     onTg: () => c.run(() => equipoMostrar(d.id, m.id, !m.show), m.show ? E2(`${fn} ya no sale en tu página.`, `${fn} no longer shows on your page.`) : E2(`${fn} ya sale en tu página.`, `${fn} now shows on your page.`)) }] });
   if (propio) {
@@ -203,22 +199,13 @@ function licenciaPersona(c: Ctx, m: Persona): Bloque[] {
   const { d, E2 } = c, L0 = d.licEq;
   if (!L0 || m.st !== "ok") return [];
   const mias = L0.filas.filter((x) => x.member === m.id), fn = first(m.name);
-  const F = c.form<{ k: string; n: string; f: Record<string, string> }>(`licp:${m.id}`, { k: "", n: "", f: Object.fromEntries(mias.map((x) => [x.id, fechaDeIso(x.dicha ?? null)])) });
+  const F = c.form<{ k: string; n: string }>(`licp:${m.id}`, { k: "", n: "" });
   const out: Bloque[] = [{ type: "group", k: E2("SU LICENCIA", "THEIR LICENSE") }];
-  const ST = (st: string, x: (typeof mias)[number]) => st === "valid" && x.falta ? { s: sinFechaTxt(c, x.plazo, true), tag: E2("FALTA LA FECHA", "DATE MISSING"), tone: "action", ibg: "rgba(255,176,32,.14)", ifg: "var(--tl-pro-ink)" }
-    : st === "sin_fecha" ? { s: sinFechaTxt(c, x.plazo, false), tag: E2("FALTA LA FECHA", "DATE MISSING"), tone: "danger", ibg: "rgba(192,57,43,.08)", ifg: "var(--tl-danger)" }
-    : tocaComprobar(x) ? { s: tocaTxt(c, x.vence), tag: tagToca(c), tone: "danger", ibg: "rgba(192,57,43,.08)", ifg: "var(--tl-danger)" }
-    : st === "valid" ? { s: `${E2("Verificada por To’Latino · sale en tu página", "Verified by To’Latino · shows on your page")}${x.recomprobar && x.vence ? ` · ${fechaLic(c, x.vence, true)}` : ""}`, tag: E2("VERIFICADA", "VERIFIED"), tone: "signal", ibg: "rgba(0,229,196,.14)", ifg: "var(--tl-open-text)" }
+  const ST = (st: string) => st === "valid" ? { s: E2("Verificada por To’Latino · sale en tu página", "Verified by To’Latino · shows on your page"), tag: E2("VERIFICADA", "VERIFIED"), tone: "signal", ibg: "rgba(0,229,196,.14)", ifg: "var(--tl-open-text)" }
     : st === "review" ? { s: E2("En revisión · To’Latino la verifica en 72 h", "In review · To’Latino verifies it within 72 h"), tag: E2("EN REVISIÓN", "IN REVIEW"), tone: "action", ibg: "rgba(255,176,32,.14)", ifg: "var(--tl-pro-ink)" }
       : { s: E2("No se pudo verificar · revisa el número", "Could not be verified · check the number"), tag: E2("NO VERIFICADA", "NOT VERIFIED"), tone: "danger", ibg: "rgba(192,57,43,.08)", ifg: "var(--tl-danger)" };
-  if (mias.length) out.push({ type: "rows", items: mias.map((x): Fila => { const st = ST(x.status, x); return { key: x.id, icon: "law", ibg: st.ibg, ifg: st.ifg, t: c.es ? x.title.es : x.title.en || x.title.es, s: `${st.s} · ${x.label} ${x.number ?? "—"}`, tag: st.tag, tone: st.tone,
+  if (mias.length) out.push({ type: "rows", items: mias.map((x): Fila => { const st = ST(x.status); return { key: x.id, icon: "law", ibg: st.ibg, ifg: st.ifg, t: c.es ? x.title.es : x.title.en || x.title.es, s: `${st.s} · ${x.label} ${x.number ?? "—"}`, tag: st.tag, tone: st.tone,
     acts: [{ l: E2("Quitar", "Remove"), v: "secondary", off: c.pending, onClick: () => c.run(() => licenciaQuitar(d.id, x.id), E2("Licencia quitada.", "License removed.")) }] }; }) });
-  // 1235 · Le falta la fecha: se escribe aquí y la confirma el equipo.
-  for (const x of c.d.soloVer ? [] : mias.filter((y) => y.falta && ["valid", "sin_fecha", "review"].includes(y.status))) {
-    const v = F.d.f?.[x.id] ?? "";
-    out.push(campoFecha(c, `${E2("VENCE", "EXPIRES")} · ${(c.es ? x.title.es : x.title.en || x.title.es).toUpperCase()}`, v, (n) => F.set({ f: { ...F.d.f, [x.id]: n } })),
-      { type: "acts", items: [{ l: E2("Mandar la fecha", "Send the date"), v: "secondary", icon: "calendar", off: c.pending || v.length !== 10 || v === fechaDeIso(x.dicha ?? null), onClick: () => c.run(() => licenciaFecha(d.id, x.id, v), E2("Enviada. El equipo la confirma.", "Sent. The team confirms it.")) }] });
-  }
   if (!mias.some((x) => x.status === "valid")) out.push({ type: "note", tone: "info", icon: "law", t: E2(`${fn} sale en tu equipo, pero no para elegir en «¿Con quién?» hasta que su licencia esté verificada.`, `${fn} shows on your team, but cannot be picked in “With whom?” until their license is verified.`) });
   const libres = L0.catalogo.filter((k) => !mias.some((x) => x.kind === k.key));
   if (!libres.length) return out;

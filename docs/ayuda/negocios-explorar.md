@@ -11,7 +11,7 @@ Cada **categoría** tiene una portada baja con un **solo buscador** que busca de
 sobre la portada; en la computadora es el buscador de arriba, que dice «Buscar en …»), el radio en la portada (toca
 «5 MI» para cambiarlo), **una fila de pestañas** para elegir rápido (p. ej. «Por país» y «Qué se te antoja» en Comida;
 «¿Qué necesitas?», «Tu seguro» y «Para quién» en Doctores): se ve una a la vez. Donde la categoría ya tiene la experiencia por familias
-(p. ej. Fiestas o Iglesias) queda una sola fila, **Qué necesitas**, y el **Tipo de negocio** se elige en los filtros. En Comida, **Qué necesitas** (restaurante, para llevar, pan y pasteles, cocina casera, catering, camión) sale primero y **se suma** a «Qué se te antoja», «Por país» y «Tipo de lugar». Debajo, **Patrocinados** (si algún
+(p. ej. Fiestas o Iglesias) queda una sola fila, **Qué necesitas**, y el **Tipo de negocio** se elige en los filtros. Debajo, **Patrocinados** (si algún
 negocio patrocina esa categoría), los filtros y la lista de negocios: primero los Pro (la tarjeta **Vitrina**: galería de hasta 3 fotos con «Abierto · hasta 9 PM» o «Cerrado · abre 10 AM» encima, el corazón
 para guardar sobre la foto, «+N FOTOS» si el negocio tiene más de 3, el nombre con su sello, una línea con las estrellas, el tipo de negocio
 y la distancia, sus características, el botón de lo que hace esa categoría y el botón de llamar) y después los Free (fila con foto, el
@@ -65,7 +65,7 @@ every day so all of them show) and the **New in the neighborhood** ones (those t
 Each **category** has a low cover with **one search box** that searches inside that category (on the phone it sits on the cover; on a computer it is the
 search at the top, which says «Search …»), the radius on the cover (tap «5 MI» to change it), and **one row of tabs** to pick quickly (e.g. «By country» and
 «What are you craving» in Food; «What do you need?», «Your insurance» and «For whom» in Doctors): one shows at a time. Where the category already has the experience by families
-(e.g. Party or Churches) there is a single row, **What do you need**, and **Type of business** is picked in the filters. In Food, **What do you need** (restaurants, takeout, bread and cakes, home cooking, catering, trucks) comes first and is **added** to «What are you craving», «By country» and «Type of place». Below, **Sponsored** (if any business
+(e.g. Party or Churches) there is a single row, **What do you need**, and **Type of business** is picked in the filters. Below, **Sponsored** (if any business
 sponsors that category), the filters and the list of businesses: Pro first (the **Vitrina** card: a gallery of up to 3 photos with «Open · until 9 PM» or «Closed · opens 10 AM» on top, the heart to save
 on the photo, «+N PHOTOS» if the business has more than 3, the name with its badge, a line with the stars, the kind of business and the distance,
 its features, the button for what that category does and the call button) and then Free (row with a photo, the name, the detail, the rating and a Call button).

@@ -55,8 +55,6 @@ export async function quitarTarjeta(pm: string): Promise<{ ok: true } | { ok: fa
   if (!t) return no("Esa tarjeta no existe.", "That card does not exist.");
   const pro = (await db().query<{ n: string }>(`select b.name as n from subscriptions s join businesses b on b.id = s.business_id where s.card_pm = $1 and s.status in ('trial', 'active', 'canceling', 'past_due') limit 1`, [pm])).rows[0];
   if (pro) return no(`Esta tarjeta paga Pro de ${pro.n}. Cambia primero la tarjeta del plan en el panel.`, `This card pays ${pro.n} Pro. Change the plan's card in the dashboard first.`);
-  const mesa = await (await import("@/lib/mesa-garantia")).tarjetaEnGarantia(u.id, pm); // C-11a · guarda una mesa: no se quita mientras tanto
-  if (mesa) return no(`Esta tarjeta está en garantía por tu mesa en ${mesa}. La puedes quitar cuando pase la reservación.`, `This card is a guarantee for your table at ${mesa}. You can remove it after the reservation.`);
   if (!t.sim && pasarela.modoDe(pm) === "stripe") { try { await stripe("POST", `/v1/payment_methods/${pm}/detach`, {}); } catch { /* ya desligada: se quita igual de la lista */ } }
   await qAcceso({ usuario: u.id }, `update payment_methods set status = 'removed', is_default = false where id = $1::bigint and status = 'active'`, [t.id]);
   await qAcceso({ usuario: u.id }, `update payment_methods set is_default = true where id = (select id from payment_methods where user_id = $1 and status = 'active' order by id desc limit 1)

@@ -1,5 +1,4 @@
 import "server-only";
-import { retenidoPor } from "./derechos-retencion";
 import { createHash } from "node:crypto";
 import type { PoolClient } from "pg";
 import { tx } from "./db";
@@ -168,7 +167,6 @@ export async function devolverQuitada(c: Q, x: { id: string; negocio: string | n
     `select id::text, url from media where id = $1::uuid and status = 'removed' and removed_reason = 'admin' and purged_at is null
         and ($2::text is null or (owner_kind = 'business' and owner_id = $2::text)) for update`, [x.id, x.negocio])).rows[0];
   if (!f) return "no_esta";
-  if (await retenidoPor(c, "media", f.id)) return "no_esta"; // 24 dic · lo que retiene un aviso de derechos de autor no vuelve
   const v = await prepararVuelta(c, f);
   if (v === "oculta" || v === "rechazada" || v === "en_revision" || v === "sin_maestra") return v;
   await c.query(`update media set status = 'visible', removed_reason = null, removed_note = null, removed_by = null, removed_at = null where id = $1::uuid and status = 'removed' and removed_reason = 'admin'`, [f.id]);

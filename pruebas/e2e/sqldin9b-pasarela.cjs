@@ -29,7 +29,7 @@ const db = D.db();
 const q1 = async (s, v = []) => (await db.query(s, v)).rows[0];
 class ErrorStripe extends Error { constructor(tipo, codigo) { super(codigo ?? tipo); this.tipo = tipo; this.codigo = codigo; } }
 const stripes = [];
-const PS = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': D, '../entorno': { ENTORNO: 'pruebas' },
+const PS = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas' },
   './stripe': { ErrorStripe, stripe: async (...a) => { stripes.push(a); throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
   '../tiendas/revision': { pagoBloqueado: async () => null } });
 const avisados = [];

@@ -1,7 +1,7 @@
 # Comprar al por mayor: por caja, saco o bulto · Buying wholesale: by the case, sack or bundle
 
 _Pantallas: la ficha del mayorista (`/n/{negocio}`, «Al por mayor»), Tu pedido al por mayor (`/n/{negocio}/mercado?may=1`), el estado del pedido
-(`/mercado/{número}`) y la factura (`/mercado/{número}/factura`). Teléfono y escritorio. Versión: 24 dic 2026. Audiencia: vecino. Tema: pedidos._
+(`/mercado/{número}`) y la factura (`/mercado/{número}/factura`). Teléfono y escritorio. Versión: 22 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué es
 Un mayorista vende por **caja** (o saco, bulto, cubeta, paleta). Cada producto dice cuántas unidades trae, cuánto cuesta la caja y cuánto sale cada unidad.
@@ -25,8 +25,6 @@ Con más cajas puede bajar el precio («desde 5 cajas, $17»). Puede haber un m�
 | Ya tienes varios pedidos esperando respuesta (4 en el mismo negocio o 6 en total, de fábrica) | No deja enviar otro: espera a que te contesten, cancela uno o llama al negocio. |
 | **El negocio tiene menos** | Ves cuántas cajas hay y el nuevo total. **Lo quiero así** o **No, gracias**. Sin respuesta, vence y no se cobra. Cada caja conserva el precio que viste, y el cargo de servicio puede bajar si lo que recibes es menos (nunca sube). Ejemplo: 6 cajas de $17 ($102) llevan $4.99 de cargo; si aceptas 2 ($34), el cargo queda en $2.72. |
 | Cancelas | Gratis mientras no contesten; ya aceptado, hasta 24 h antes de tu hora o hasta que empiece a armarse. |
-| **Pasa tu hora y no está armado** | Te avisamos a los 30 minutos y, desde ahí, tocas **Cancelar y que me devuelvan todo**. Si el mayorista propone otra hora, la aceptas con **Me sirve** o cancelas. Si nadie hace nada, a las 24 horas se cancela solo y vuelve todo. Tu pedido dice la hora exacta. Ya en camino no se cancela por tarde. |
-| **Está armado y no pasaste por él** | Te lo recordamos y te decimos hasta cuándo te lo guardan. Cumplida esa hora se cancela y **se te devuelve todo**: las cajas vuelven a venderse. Si dejas varios sin recoger en pocos meses, los mayoristas lo ven antes de aceptarte otro pedido y pueden decir que no. |
 | Faltó una caja después de aceptar | Se te devuelve esa caja con su impuesto; la factura lo dice. El cargo de servicio queda como se cobró. |
 | Quieres borrar los datos de tu negocio | En **Los datos de tu negocio**, toca **Quitar mis datos** y confirma. Los pedidos que ya hiciste conservan los suyos para su factura. |
 | Impuesto | Se cobra a todos y la factura lo separa. No hay compra exenta para reventa. |
@@ -62,7 +60,4 @@ your saved details, open **Your business details** and tap **Remove my details**
 - The wholesaler's time to answer counts the hours the store is open: an order sent at night starts counting when it opens. With several orders waiting for an answer
   (4 with one business or 6 in total by default) you cannot send another until they reply or you cancel one.
 - Cancel free while unanswered; once accepted, up to 24 h before your time or until packing starts.
-- **Your time passes and it is not packed**: we tell you at 30 minutes and from then on you can tap **Cancel and refund everything**. If the wholesaler offers another time, accept it or
-  cancel. If nobody does anything, it cancels by itself at 24 hours and everything is refunded. Once on its way it cannot be cancelled for being late.
-- **It is packed and you did not pick it up**: we remind you and tell you until when it is held. After that it is cancelled and **everything is refunded**. If you leave several uncollected within a few months, wholesalers see it before accepting another order from you and may decline.
 - A case missing after acceptance is refunded with its tax; the service fee stays as charged. Tax is charged to everyone.

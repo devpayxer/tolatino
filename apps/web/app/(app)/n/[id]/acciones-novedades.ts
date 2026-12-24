@@ -15,7 +15,7 @@ async function quien() {
   return u ? { u } : { e: { ok: false as const, entrar: true as const, msg: ENTRA } };
 }
 export async function novVoto(id: string, v: number): Promise<R> { const q = await quien(); return q.e ?? votarPost(q.u.id, String(id ?? ""), Number(v)); }
-export async function novEncuesta(id: string, opt: number): Promise<R> { const q = await quien(); return q.e ?? votarEncuesta(q.u.id, String(id ?? ""), Number(opt), await dispositivo(true)); }
+export async function novEncuesta(id: string, opt: number): Promise<R> { const q = await quien(); return q.e ?? votarEncuesta(q.u.id, String(id ?? ""), Number(opt)); }
 export async function novGuardar(id: string): Promise<R> { const q = await quien(); return q.e ?? guardarPost(q.u.id, String(id ?? "")); }
 export async function novLikeComentario(id: string): Promise<R> { const q = await quien(); return q.e ?? likeComentario(q.u.id, String(id ?? "")); }
 export async function novComentar(id: string, texto: string): Promise<R> {

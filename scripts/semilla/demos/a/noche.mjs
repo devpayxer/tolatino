@@ -84,8 +84,8 @@ export function generarNoche() {
       let sql = `  insert into noche_settings (business_id, city_id, cover_cents, after_min, after_cents, min_age, list_on, list_until_min, list_cap, line_min, line_at, music, music_note, dress)
   values (b, ${q(city)}, ${cover}, ${after ? after.min : "null"}, ${after ? after.cents : "null"}, ${edad}, ${!!lista}, ${lista ? lista.until : "null"}, ${lista ? r.pick([150, 200, 300]) : "null"}, ${fila}, (((now() at time zone 'America/New_York')::date - 1) + time '12:00' + make_interval(mins => ${filaMin})) at time zone 'America/New_York',
           ${arr(musica)}, ${j(bi(MUS_NOTA[si][0], MUS_NOTA[si][1]))}, ${dress ? j(dress) : "null"}) on conflict (business_id) do nothing;
-  insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review, checked_at, expires_on)
-  values (b, 'pa_plcb', ${j(bi("Licencia de licor (PLCB)", "Liquor license (PLCB)"))}, null, ${q(`R-${10000 + (n * 137) % 9000}`)}, 'valid', ${q(city)}, 'semilla', 1, now(), now() + interval '1 year', now(), (now() + interval '1 year')::date) on conflict do nothing;
+  insert into licenses (business_id, kind, title, issuer, number, status, city_id, source, sort, verified_at, next_review)
+  values (b, 'pa_plcb', ${j(bi("Licencia de licor (PLCB)", "Liquor license (PLCB)"))}, null, ${q(`R-${10000 + (n * 137) % 9000}`)}, 'valid', ${q(city)}, 'semilla', 1, now(), now() + interval '1 year') on conflict do nothing;
   insert into item_sections (business_id, module, name, sort) values (b, 'svc', ${j(bi("Esta noche", "Tonight"))}, 0) returning id into s;
 `;
       const flat = [];
