@@ -1127,6 +1127,8 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 | AUT-60 | Avisos que abren una página que no existe | Arreglos cortos | 691fdea23 | Paquete 6 | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
 | AUT-61 | Apagar Citas con una cita viva quita Hoy | Servicios, pieza «citas sueltas» | — | — | No |
 | AUT-62 | Taller a domicilio sin punto en el mapa | Auto y Hogar | — | — | No |
+| HOG-5 | Cancelar a tiempo la visita ya cobrada de un plan | Hogar 2 | — | — | No: va en su segunda entrega |
+| HOG-6 | Saltar o pausar y cancelar el plan hacía perder la visita pagada | Hogar 2 | dff9c7878 | Con Hogar 2 | Sí, en copia local; falta servirse |
 | AUT-88 y HGR-42 | El equipo no puede devolver una cita cobrada sin depósito (cuenta en Autos y en Hogar) | Iglesias y Noche | — | — | No |
 
 **Belleza, revisada sobre `595a70022`** (`claude/carril-servicios`), no sobre `f0e929c0c`. No se probó: la cola de licencias de Belleza, encender la categoría desde el Super Admin, el alta de una silla rentada desde cero, el tope de 10 citas de Free en pantalla, el archivo del calendario, aparatos reales y cambiar de idioma a mitad de una reserva.
@@ -1306,3 +1308,15 @@ Va en la subida siguiente al Paquete 6. **Arreglados:**
 
 - **BEL-4, arreglado** (teléfono ES y computadora EN). Quien solo va a domicilio pide la dirección y sin ella no se envía. Una fuera de su zona sale apagada, con «Fuera de la zona». Sin su radio, la página dice «Escríbele» y Hoy le recuerda ponerlo. El negocio ve «Zona aproximada · 1 mi» antes de confirmar, la dirección completa después, y deja de verla si se cancela (C-4831). Quien tiene local y también va a domicilio deja elegir; ese caso se vio hasta «Continuar», sin enviar.
 - **BEL-5, a medias:** está la parte del servidor y faltan las pantallas. Con una cita viva (C-4832) ya no quita a la persona, pero vuelve a la lista sin decir nada. AUT-61 y AUT-85 van en la misma pieza y no se miraron.
+
+## Repetido sobre Hogar 2 `dff9c7878` (24 dic, copia local limpia)
+
+**Arreglados** (teléfono ES y computadora EN, salvo lo que se dice):
+
+- **HOG-6:** con el mes cobrado, «Saltar la próxima» y «Pausar un mes» dejan en pie la visita pagada y quitan la siguiente. En pausa, la pantalla y el aviso lo dicen. Al cancelar el plan, la visita pagada sigue confirmada (planes 6100 y 6101).
+- **S-88:** arreglado.
+- **HGR-4:** a los 20 días de terminado el trabajo, la Ayuda dice «Under warranty until December 4, 2027», deja pedir que vuelvan sin cargo y se envía (H-5006). El negocio lee «Caso por garantía». Sin garantía sigue el plazo de 7 días. La pantalla se vio en computadora EN; el teléfono, con su prueba `garantia-se-reclama`, que pasa entera.
+- **HGR-5:** al revisar el trabajo dice «Warranty · 12 months», la que puso el negocio en «Confianza y garantía» (C-4855, computadora EN).
+- **GUA-2:** al borrar solo «Suele salir desde», «Hasta» se queda y no deja guardar hasta completar los dos o vaciarlos. El aviso lo dice dos veces en la misma frase: un detalle (solo en teléfono ES).
+
+**Faltan, en su segunda entrega:** HOG-5, HOG-7, S-111 y HGR-6, 16 a 19, 31 y 32. En esta copia, HGR-6 sigue: «No se cobró nada» en una visita de plan ya cobrada (C-4831).
