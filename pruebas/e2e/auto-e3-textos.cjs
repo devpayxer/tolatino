@@ -10,6 +10,7 @@
 const path = require('path');
 const ENT = require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
+const { telefonoLibre } = require('../lib/telefono-libre.cjs');
 const { chromium } = require('playwright');
 const { execSync } = require('child_process');
 const B = ENT.B, CAP = process.env.PRUEBAS_CAP_E3 || '', T = 'taller-hermanos-pena', DUENO = '5705550211', ADM = '5705550199';
@@ -35,6 +36,8 @@ const accion = async (p, id, args) => {
 };
 
 (async () => {
+  // Si una corrida anterior se cortó antes de limpiar, su servicio no puede quedar a la venta: la ficha enseñaría ese y no el de ahora (CI 51355077000).
+  sql(`update items set sell = false, removed_at = now() where business_id = '${T}' and name->>'es' ~ '^E3T[0-9]+ llantas nuevas$' and removed_at is null`);
   const uid = sql(`select user_id from business_members where business_id = '${T}' and kind = 'owner' limit 1`);
   const otro = sql(`select id from businesses where category_id = 'NEG-AUTO' and city_id = 'hzl' and id <> '${T}' and status = 'active' order by id limit 1`);
   const antes = sql(`select jsonb_build_object('mo', modules_on, 'st', status)::text from businesses where id = '${T}'`);
@@ -49,11 +52,11 @@ const accion = async (p, id, args) => {
   const item = sql(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, svc_attrs, svc_opts, descr, subcategory_id, sell, status) values ('${T}', 'svc', '{"es":"${marca} llantas nuevas","en":"${marca} new tires"}', 2500, 'goma', 45, '{"pm":true}', '[]', '{"es":"","en":""}', 'NEG-AUTO-13', true, 'live') returning id`).split('\n')[0];
   const nums = [];
   const pz = (num, targets, n = 4) => { nums.push(num);
-    sql(`with r as (insert into service_requests (number, mode, user_id, city_id, category_id, rubro, form, respond_by, status) values ('${num}', 'pz', '${uid}', 'hzl', 'NEG-AUTO', 'auto', '{"pieza":"Llanta 225/65R17","medida":"225/65R17","n":${n},"pref":"cualquiera","llanta":{"medida":"225/65R17","n":${n},"pref":"cualquiera"},"svc":{"es":"${marca}","en":"${marca}"}}', now() + interval '1 day', 'answered') returning id) insert into request_targets (request_id, business_id, status, notified_at, answered_at, reply) select r.id, x.b, x.s, now() - interval '5 minutes', case when x.s = 'sent' then null else now() - interval '2 minutes' end, case when x.s = 'ten' then ('{"precio":12000,"cond":"nueva","gar":30,"hasta":"' || (now() + interval '1 day')::text || '"}')::jsonb end from r, (values ${targets}) x(b, s)`); };
+    sql(`with r as (insert into service_requests (number, mode, user_id, city_id, category_id, rubro, form, respond_by, status) values ('${num}', 'pz', '${uid}', 'hzl', 'NEG-AUTO', 'auto', '{"pieza":"Llanta 225/65R17","medida":"225/65R17","n":${n},"pref":"cualquiera","llanta":{"medida":"225/65R17","n":${n},"pref":"cualquiera"},"svc":{"es":"${marca}","en":"${marca}"}}', now() + interval '1 day', 'answered') returning id) insert into request_targets (request_id, business_id, status, notified_at, answered_at, reply) select r.id, x.b, x.s, now() - interval '5 minutes', case when x.s = 'sent' then null else now() end /* lo más nuevo: si no, lo que otra prueba respondió en este taller lo manda a la página siguiente de Respondidas */, case when x.s = 'ten' then ('{"precio":12000,"cond":"nueva","gar":30,"hasta":"' || (now() + interval '1 day')::text || '"}')::jsonb end from r, (values ${targets}) x(b, s)`); };
   pz('Z-9' + String(Date.now()).slice(-6) + '1', `('${T}', 'sent')`);               // Hoy: 4 × Llanta
   pz('Z-9' + String(Date.now()).slice(-6) + '2', `('${T}', 'no')`);                 // Respondidas: no
   const numP = 'Z-9' + String(Date.now()).slice(-6) + '3'; pz(numP, `('${otro}', 'ten')`);  // la respuesta del cliente
-  const cli = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('+1570555' || lpad((floor(random()*9000)+1000)::int::text, 4, '0'), now(), 'Eva', 'Texto', 'hzl', true) returning id`).split('\n')[0];
+  const cli = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('+1${telefonoLibre('570555')}', now(), 'Eva', 'Texto', 'hzl', true) returning id`).split('\n')[0];
   const numC = 'C-8' + String(Math.floor(Math.random() * 90000) + 10000);
   const ITEM = sql(`select id from items where business_id = '${T}' and module = 'svc' and name->>'es' = 'Cambio de aceite' and removed_at is null order by id limit 1`);
   sql(`insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, details, subtotal_cents, total_cents, deposit_cents, pay_mode, client_key, sent_at, answered_at)

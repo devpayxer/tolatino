@@ -130,7 +130,8 @@ export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opcione
   const sigue = () => { if (paso < 2) { setPaso(paso + 1); window.scrollTo({ top: 0 }); } else void enviar(); };
   const arreglar = (item: string) => { const c = (carro ?? []).filter((l) => l.item !== item); setCarro(c); guardarCarrito(o.negocio.id, c); router.push(`/n/${o.negocio.id}?tab=shop&producto=${item}`); };
   const nombreT = hayEnc ? E2("Tu encargo", "Your special order") : E2("Tu apartado", "Your hold");
-  const LINE = conCobro ? E2("Ves el total antes de pagar, sin cargo extra.", "You see the total before paying, no extra fee.") : E2("El precio que ves es el que pagas en la caja.", "The price you see is the price you pay at the register.");
+  // En plan el abono va con tarjeta y sin impuesto en la app: no se dice que se paga en la caja.
+  const LINE = conCobro || conPlan ? E2("Ves el total antes de pagar, sin cargo extra.", "You see the total before paying, no extra fee.") : E2("Pagas en la caja. La tienda suma el impuesto si el artículo lo lleva.", "Pay at the register. The store adds tax if the item is taxable.");
   const tarjetaAp = (
     <div className={`flex items-center gap-3 p-4 ${caja}`}>
       <span className="grid h-[42px] w-[42px] flex-none place-items-center rounded-[13px] bg-ink"><Icon name="bag" size={20} color="var(--tl-white)" /></span>
@@ -286,7 +287,7 @@ export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opcione
       : conPlan && cu ? [{ label: E2("Hoy se retiene el abono", "Down payment held today"), sub: E2("Se cobra cuando la tienda confirma que lo tiene.", "Charged when the store confirms it has it."), value: dinero(cu.abono), dot: "var(--tl-ink)", color: "var(--tl-ink)" }, { label: E2(`En ${o.plan!.n} pagos`, `In ${o.plan!.n} payments`), sub: E2("En la app o en la tienda; nada se cobra solo.", "In the app or at the store; nothing is charged automatically."), value: dinero(sub - cu.abono), dot: "rgba(11,14,18,.18)", color: "var(--tl-ink)" }]
       : envio ? [{ label: E2("Hoy se retiene", "Held today"), sub: E2("No se cobra todavía.", "Not charged yet."), value: totL, dot: "var(--tl-ink)", color: "var(--tl-ink)" }, { label: E2("Al enviarlo", "When it ships"), sub: E2("Se cobra lo que de verdad te envían.", "You pay for what actually ships."), value: totL, dot: "rgba(11,14,18,.18)", color: "var(--tl-ink)" }]
       : ahora ? [{ label: E2("Hoy se retiene", "Held today"), sub: E2("No se cobra todavía.", "Not charged yet."), value: totL, dot: "var(--tl-ink)", color: "var(--tl-ink)" }, { label: E2("Al recogerlo", "At pickup"), sub: E2("Se cobra cuando la tienda te lo entrega.", "Charged when the store hands it over."), value: totL, dot: "rgba(11,14,18,.18)", color: "var(--tl-ink)" }]
-      : [{ label: E2("Hoy", "Today"), sub: E2("Apartar no cobra nada.", "Holding costs nothing."), value: dinero(0), dot: "var(--tl-ink)", color: "var(--tl-ink)" }, { label: E2("En la caja", "At the register"), sub: E2("Lo mismo que ves aquí.", "The same as you see here."), value: dinero(tot), dot: "rgba(11,14,18,.18)", color: "var(--tl-ink)" }], card: null };
+      : [{ label: E2("Hoy", "Today"), sub: E2("Apartar no cobra nada.", "Holding costs nothing."), value: dinero(0), dot: "var(--tl-ink)", color: "var(--tl-ink)" }, { label: E2("En la caja", "At the register"), sub: E2("La tienda suma el impuesto si el artículo lo lleva.", "The store adds tax if the item is taxable."), value: dinero(tot), dot: "rgba(11,14,18,.18)", color: "var(--tl-ink)" }], card: null };
   const bueno = (
     <div className={`p-4 ${caja}`}>
       <div className={K}>{E2("BUENO SABER", "GOOD TO KNOW")}</div>

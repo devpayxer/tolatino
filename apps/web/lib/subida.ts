@@ -36,7 +36,7 @@ export async function leerFormulario(req: Request, tope: number): Promise<Leido>
   return fd ? { ok: true, fd } : { ok: false, grande: false };
 }
 
-/* 9t · Medios en flujo · Recibir UN archivo grande (el video del negocio, hasta 120 MB) directo al DISCO, sin tenerlo nunca entero en memoria.
+/* 9t · Medios en flujo · Recibir UN archivo grande (el video del negocio, hasta 95 MB) directo al DISCO, sin tenerlo nunca entero en memoria.
    leerFormulario (arriba) junta el formulario en memoria: bien para una foto de 12 MB que sharp igual necesita entera, nunca para un video (la
    medida, scripts/carga/memoria-medios.mjs: ~610 MB de memoria por cada video de 120 MB). Aquí el formulario multipart se lee por partes y la
    parte `campo` se escribe en `ruta` a medida que llega; en memoria solo queda el trozo que está pasando (y una cola de bytes para encontrar el

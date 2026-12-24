@@ -229,7 +229,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   const okPaso = paso === 0 ? (P.ok || !!cambiar) && hSel != null : paso === 1 ? whoOk : listo;
   const sigue = () => { if (!okPaso) return; if (paso === 2) return void enviar(); setPaso(paso + 1); window.scrollTo({ top: 0 }); };
   // Reglas 6 y 7 · Hasta cuándo contesta el negocio, antes del botón. Si confirma al instante no hay plazo.
-  const antes = auto ? null : <PlazoAntes negocio={cp.negocio.id} i={i} m={hSel} cambiar={cambiar?.numero} quien={who1} resp={resp} es={es} />;
+  const antes = auto ? null : <PlazoAntes negocio={cp.negocio.id} i={i} m={hSel} cambiar={cambiar?.numero} vigente={cambiar?.st === "ok"} quien={who1} resp={resp} es={es} />;
   const T = [E2("Día y hora", "Day and time"), E2("Detalles", "Details"), E2("Revisa y envía", "Review and send")];
 
   // ── Bloques (los comparten teléfono y escritorio) ──
@@ -265,7 +265,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
         <div className="flex flex-col gap-2.5 rounded-[15px] bg-paper px-[15px] py-3.5">
           <div className="text-[13.5px] font-bold leading-[1.4]">{E2(`No quedan horas el ${diaLargo(cp.hoy, i, es)}`, `No times left on ${diaLargo(cp.hoy, i, es)}`)}</div>
           {H?.sig && <button type="button" onClick={() => { setI(H.sig!.i); setH(null); }} className="inline-flex min-h-11 items-center text-left text-[12.5px] font-bold text-action">{E2(`Ver el ${diaS(cp.hoy, H.sig.i, es).toLowerCase()} · desde las ${horaL(H.sig.m)}`, `See ${diaS(cp.hoy, H.sig.i, es)} · from ${horaL(H.sig.m)}`)}</button>}
-          <button type="button" onClick={async () => { if (!yo) return entrar(); const r = await avisameHora(cp.negocio.id, con, i, !alerta); if (r.ok) setAlerta(r.on); }} className="flex items-center gap-[9px] text-left">
+          <button type="button" onClick={async () => { if (!yo) return entrar(); const r = await avisameHora(cp.negocio.id, con, i, !alerta); if (r.ok) { setAlerta(r.on); setError(null); } else if (r.msg) setError(es ? r.msg.es : r.msg.en); }} className="flex items-center gap-[9px] text-left">
             <Icon name="bell" size={15} color={alerta ? "var(--tl-action)" : "rgba(11,14,18,.6)"} />
             <span className={`text-[12.5px] font-semibold ${alerta ? "text-action" : "text-ink/75"}`}>{alerta ? E2("Te avisamos en Avisos si se libera una hora", "We will notify you in Alerts if a time opens up") : E2("Avísame si se libera una hora", "Tell me if a time opens up")}</span>
           </button>

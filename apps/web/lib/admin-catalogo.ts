@@ -43,6 +43,15 @@ export type SubPide = { sub: string; es: string; en: string; control: Exclude<Co
 export const PIDEN = `select s.id as sub, s.name->>'es' as es, coalesce(s.name->>'en', s.name->>'es') as en, p.control, p.reason as motivo, p.license_need as permiso, p.control_at as desde,
        array(select distinct r.scope from license_rules r where r.license_class = p.license_need and r.status = 'on' order by 1) as estados
   from subcategory_controls p join subcategories s on s.id = p.subcategory_id where s.category_id = $1 and s.status = 'on' order by p.control = 'abogado', s.sort, s.id`;
+/* Permisos de comida (regla 7) · Las clases de permiso que esta categoría pide y no tienen ninguna regla encendida, en ningún estado: cuántas especialidades enteras y cuántos sugeridos
+   encendidos se quedan sin salida al encenderla (un sugerido cuenta por su propio permiso o por el de su especialidad), y cuántos siguen apagados hasta que la clase tenga regla. Lo dice la hoja de encender y lo guarda la auditoría. */
+export type ClaseSinRegla = { clase: string; subs: number; sugeridos: number; apagados: number };
+export const SIN_REGLA = `with s as (select id from subcategories where category_id = $1 and status = 'on'),
+  p as (select k.license_need as clase, k.subcategory_id as sub, null::bigint as tpl, null::bigint as off from subcategory_controls k join s on s.id = k.subcategory_id where k.control = 'permiso'
+        union select t.license_need, null, case when t.status = 'on' then t.id end, case when t.status <> 'on' then t.id end from service_templates t join s on s.id = t.subcategory_id where t.control = 'permiso'
+        union select k.license_need, null, t.id, null from subcategory_controls k join s on s.id = k.subcategory_id join service_templates t on t.subcategory_id = k.subcategory_id and t.status = 'on' and t.control <> 'abogado' where k.control = 'permiso')
+  select p.clase, count(p.sub)::int as subs, count(p.tpl)::int as sugeridos, count(p.off)::int as apagados from p
+   where not exists (select 1 from license_rules r where r.license_class = p.clase and r.status = 'on') group by p.clase order by p.clase`;
 /* CA-7a · Un sugerido apagado por su control, con su subcategoría y su motivo. */
 export type ApagadoAdmin = { id: string; sub: string; subEs: string; subEn: string; name: Bi; control: Control; motivo: Bi | null; permiso: string | null };
 export type DiaPlantilla = { on: boolean; a: number; b: number };
@@ -58,7 +67,7 @@ export async function categoriaAdmin(id: string) {
   if (!c) return null;
   /* 17 dic (decisión del fundador) · La portada y los mosaicos de fotos ya no salen en la página de la categoría (C-018 → C-021): el Catálogo no los
      ofrece. Lo subido sigue guardado (categories.page_admin y sus fotos, nada se borra). */
-  const [subs, negocios, rapidos, hist, ciudades, otras, familias, tipos, apagados, piden] = await Promise.all([
+  const [subs, negocios, rapidos, hist, ciudades, otras, familias, tipos, apagados, piden, sinRegla] = await Promise.all([
     // 9n · Las fusionadas salen con el nombre de la que las recibió (Separar las devuelve).
     db().query<{ id: string; es: string; en: string; status: string; n: number; equipo: boolean; reason: string | null; into_id: string | null; into_es: string | null; plantillas: number; apagadas: number; familia: string | null; perfil: boolean; tipo: string | null }>(
       `select s.id, s.name->>'es' as es, s.name->>'en' as en, s.status, s.business_type as tipo, s.created_by is not null as equipo, s.status_reason as reason,
@@ -101,12 +110,13 @@ export async function categoriaAdmin(id: string) {
          from service_templates t join subcategories s on s.id = t.subcategory_id where s.category_id = $1 and t.control <> 'normal' order by s.sort, s.id, t.sort, t.id limit 200`, [id]),
     // CA-7a (P3) · Las subcategorías enteras con control (piden permiso o las revisa un abogado), encendida o no la categoría, y en cuántos estados hay con qué comprobar el permiso (license_rules).
     db().query<SubPide>(PIDEN, [id]),
+    db().query<ClaseSinRegla>(SIN_REGLA, [id]),
   ]);
   // CA-4 · Lo que pide encender la experiencia: al menos una familia encendida y un perfil que la use (la acción lo vuelve a comprobar con la categoría bloqueada).
   const perfiles = familias.rows.filter((f) => f.on).reduce((n, f) => n + f.perfiles, 0);
   return { ...c, slug: slugCat(c.corto), subs: subs.rows, negocios: negocios.rows, rapidos: rapidos.rows.map((x) => x.label), historial: hist,
     ciudades: ciudades.rows.map((x) => ({ ...x, on: !c.off.includes(x.id) })), otras: otras.rows,
-    familias: familias.rows.map((f) => ({ ...f, name: { es: f.name.es, en: f.name.en || f.name.es } })), tipos: tipos.rows, perfiles, apagados: apagados.rows, piden: piden.rows };
+    familias: familias.rows.map((f) => ({ ...f, name: { es: f.name.es, en: f.name.en || f.name.es } })), tipos: tipos.rows, perfiles, apagados: apagados.rows, piden: piden.rows, sinRegla: sinRegla.rows };
 }
 
 /* Historial de lo que el equipo cambió en el catálogo (auditoría, solo inserción). `clave` acota a una categoría. */

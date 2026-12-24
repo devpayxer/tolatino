@@ -8,7 +8,8 @@ import type { PoolClient } from "pg";
 import { auditar, staff, type Staff } from "@/lib/admin";
 import { db, tx } from "@/lib/db";
 import { mismoOrigen } from "@/lib/cuenta";
-import { FORZADOS, LIMITES_PLAN, MODULOS_POR_CIUDAD, PIDEN, type DiaPlantilla, type SubPide } from "@/lib/admin-catalogo";
+import { FORZADOS, LIMITES_PLAN, MODULOS_POR_CIUDAD, PIDEN, SIN_REGLA, type ClaseSinRegla, type DiaPlantilla, type SubPide } from "@/lib/admin-catalogo";
+import { PERMISO_ETIQ } from "@/lib/catalogo-sub-comun";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
 import type { ResAdm } from "./acciones-colas";
 import { idioma } from "@/lib/idioma";
@@ -546,10 +547,12 @@ export async function catExperiencia(cat: string, encender: boolean, motivo: str
       `select (select count(*)::int from businesses b where b.category_id = $1 and b.status = 'active') as negocios,
               (select count(distinct i.business_id)::int from items i join subcategories s on s.id = i.subcategory_id where s.category_id = $1 and i.removed_at is null) as servicios`, [cat])).rows[0]!;
     const piden = encender ? (await c.query<SubPide>(PIDEN, [cat])).rows : [];
+    const sinRegla = encender ? (await c.query<ClaseSinRegla>(SIN_REGLA, [cat])).rows : [];
     await c.query(`update categories set catalog_on = $2 where id = $1`, [cat, encender]);
     await auditar(c, { actor: s.id, action: encender ? "catalogo.cat.experiencia_encender" : "catalogo.cat.experiencia_apagar", targetKind: "category", targetId: cat,
       before: { categoria: k.es, experiencia: k.on ? "encendida" : "apagada" },
-      after: { experiencia: encender ? "encendida" : "apagada", familias: fams.length, perfiles, negocios: negN(n.negocios), con_servicios_del_catalogo: negN(n.servicios), ...(piden.length ? { subcategorias_con_permiso: piden.length, sin_regla_en_ningun_estado: piden.filter((x) => !x.estados.length).length } : {}) }, reason: m });
+      after: { experiencia: encender ? "encendida" : "apagada", familias: fams.length, perfiles, negocios: negN(n.negocios), con_servicios_del_catalogo: negN(n.servicios), ...(piden.length ? { subcategorias_con_permiso: piden.length, sin_regla_en_ningun_estado: piden.filter((x) => x.control === "permiso" && !x.estados.length).length } : {}),
+        ...(sinRegla.length ? { permisos_sin_regla: sinRegla.map((x) => `${PERMISO_ETIQ[x.clase]?.es ?? x.clase} (${[x.subs ? `${x.subs} ${x.subs === 1 ? "especialidad" : "especialidades"}` : "", x.sugeridos ? `${x.sugeridos} ${x.sugeridos === 1 ? "sugerido" : "sugeridos"}` : "", x.apagados ? `${x.apagados} ${x.apagados === 1 ? "sugerido apagado" : "sugeridos apagados"}` : ""].filter(Boolean).join(", ")})`).join("; ") } : {}) }, reason: m });
     return null;
   }, encender ? E2("Encendida. La página y el panel usan la experiencia de cada subcategoría.", "On. The page and the panel use each subcategory’s experience.")
     : E2("Apagada. Nada se borró: la página vuelve a lo de antes.", "Off. Nothing was deleted: the page goes back to how it was."), "encender");
