@@ -280,6 +280,7 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
     console.log('5 · A la vez');
     {
       const b = await negocio(DU); let mal = [], gana = { acepta: 0, cancela: 0 };
+      await S.query(`insert into business_hours (business_id, weekday, open, ranges, module) select $1, d, true, '[["00:00","23:59"]]'::jsonb, '' from generate_series(0, 6) d on conflict do nothing`, [b]); // CIT-3: sin abrir a esa hora no se acepta
       for (let i = 0; i < 12; i++) {
         await estado(b, 'active'); const o = await op(b, cli, 'appointment', { pago: 'held' }); await estado(b, 'suspended');
         const par = [() => PCB.cerrarUna(o.id), () => CF.citaPaso(b, o.numero, 'confirmar', DU).catch((e) => ({ ok: false, e: e.message }))]; 
