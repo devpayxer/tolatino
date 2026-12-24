@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { cuentaActiva, depositoVisible } from "./cuenta-activa";
+import { enLugar } from "./encendido-pendiente";
 import { TIPO_SQL } from "./tipo-negocio";
 import { tipoDe } from "./tipo-negocio-comun";
 import { herramientaDeporte } from "./deporte";
@@ -57,7 +58,7 @@ export async function inscPublica(negocio: string): Promise<InscPublica | null> 
        from class_groups g where g.item_id = any($1::bigint[]) and g.status = 'open' and (g.ends_on is null or g.ends_on >= $2::date) order by g.starts_on, g.start_min nulls first, g.id`, [I.map((x) => x.id), b.hoy])).rows : [];
   const puerta = I.length ? await datosPuerta(negocio, db()) : null;
   const activa = b.plan === "pro" && await cuentaActiva(negocio); // IV (POR-6) · sin cuenta de cobro no se retiene matrícula ni depósito: la página no los anuncia (el precio ya los incluye)
-  const cursos: CursoPub[] = I.map((x) => ({ ...x, mat: depositoVisible(x.mat, activa), cerrado: puerta ? cierreInsc(puerta, x.k, G.some((g) => g.item === x.id)) : null, grupos: G.filter((g) => g.item === x.id).map(({ item: _i, ...g }) => g) }));
+  const cursos: CursoPub[] = I.map((x) => ({ ...x, mat: enLugar("inscripciones") ? 0 : depositoVisible(x.mat, activa), cerrado: puerta ? cierreInsc(puerta, x.k, G.some((g) => g.item === x.id)) : null, grupos: G.filter((g) => g.item === x.id).map(({ item: _i, ...g }) => g) }));
   const usados = new Set(cursos.map((x) => x.sec));
   let tipo = "", porque: Bi | null = null, ninos: InscPublica["ninos"] = null, dep: InscPublica["dep"] = null;
   if (rubro === "edu") tipo = tipoDe(KINDS_EDU, b.tipo, b.ov, "curso");

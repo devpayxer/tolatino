@@ -5,6 +5,7 @@ import { telBonito } from "./tel-bonito";
 import type { Pool, PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { PROHIBIDO } from "./jobs-txt";
+import { VACANTE_EN, VACANTE_ES, lenguaDe, motivoNegocioSql } from "./motivo-seguridad";
 import { usd } from "./dinero-comun";
 import { CORTADA_SQL, ESTADO_SOL, paraNegocio, PLAZO_SQL, SOLICITANTE_SQL, SOLICITUD_DIAS, VENCIDA_SQL } from "./solicitante";
 import { noSeCopia } from "./derechos-retencion";
@@ -139,9 +140,10 @@ export async function guardarVacanteCliente(userId: string, jobId: string): Prom
 /* ── Panel (Lo que vendes › Jobs) ─────────────────────────────────────────────────────────────────────────────── */
 export type FilaVac = Vacante & { st: "draft" | "live" | "paused" | "filled" | "adm"; hidden: string | null; apps: number; nuevas: number; pend: number };
 export async function vacantesPanel(negocio: string) {
+  const lang = await lenguaDe();
   const [L, m] = await Promise.all([
     db().query<FilaVac>(
-      `select ${VAC_SQL}, case when j.hidden_at is not null then 'adm' else j.status end as st, j.hidden_reason as hidden,
+      `select ${VAC_SQL}, case when j.hidden_at is not null then 'adm' else j.status end as st, ${motivoNegocioSql("j.hidden_reason", "j.hidden_cause", lang === "en" ? VACANTE_EN : VACANTE_ES)} as hidden,
               (select count(*)::int from job_applications a where a.job_id = j.id) as apps,
               (select count(*)::int from job_applications a where a.job_id = j.id and a.status = 'sent') as nuevas,
               (select count(*)::int from job_applications a where a.job_id = j.id and a.status in ('sent', 'seen')) as pend
@@ -158,8 +160,9 @@ const APP_SQL = `a.id::text, a.number, ${SOLICITANTE_SQL}, a.experience as exp, 
   to_char(a.interview_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as iv, a.interview_confirmed as "ivOk", to_char(a.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at`;
 export async function vacantePanel(negocio: string, id: string) {
   if (!/^\d{1,18}$/.test(id)) return null;
+  const lang = await lenguaDe();
   const j = (await db().query<FilaVac & { tz: string }>(
-    `select ${VAC_SQL}, case when j.hidden_at is not null then 'adm' else j.status end as st, j.hidden_reason as hidden, 0 as apps, 0 as nuevas, 0 as pend, ci.timezone as tz
+    `select ${VAC_SQL}, case when j.hidden_at is not null then 'adm' else j.status end as st, ${motivoNegocioSql("j.hidden_reason", "j.hidden_cause", lang === "en" ? VACANTE_EN : VACANTE_ES)} as hidden, 0 as apps, 0 as nuevas, 0 as pend, ci.timezone as tz
        from job_postings j join cities ci on ci.id = j.city_id where j.business_id = $1 and j.id = $2::bigint and j.status <> 'removed'`, [negocio, id])).rows[0];
   if (!j) return null;
   const [apps, ivDias] = await Promise.all([
@@ -211,7 +214,7 @@ export async function guardarVacante(negocio: string, p: VacIn, actorId: string,
   return txAuditada(alGuardar, async (c) => {
     const b = (await c.query<{ city_id: string; pro: boolean }>(`select b.city_id, coalesce(s.plan, 'free') = 'pro' as pro from businesses b left join business_stats_cache s on s.business_id = b.id where b.id = $1 for update of b`, [negocio])).rows[0];
     if (!b) return no("Ese negocio no existe.", "That business does not exist.");
-    if (!b.pro) return no("Jobs es de Pro.", "Jobs is a Pro feature.");
+    if (!b.pro) return no("Jobs no está en tu plan.", "Jobs is not in your plan.");
     // Lo que oculta un aviso de derechos no se copia (lib/derechos-retencion.ts noSeCopia).
     const der = await noSeCopia(c, { kind: "job", id: !p.id && p.de ? String(p.de) : null });
     if (der.cosa) return no(der.cosa.es, der.cosa.en);

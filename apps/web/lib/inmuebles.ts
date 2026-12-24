@@ -1,6 +1,7 @@
 import "server-only";
 import type { Pool, PoolClient } from "pg";
 import { TIPO_SQL } from "./tipo-negocio";
+import { ANUNCIO_EN, ANUNCIO_ES, lenguaDe, motivoNegocioSql } from "./motivo-seguridad";
 import { db } from "./db";
 import { fotosDeCatalogoOk, fotosPorAviso } from "./fotos-catalogo";
 import type { Bi } from "./inscripciones-comun";
@@ -78,12 +79,13 @@ export async function herramientaInm(negocio: string, c: Q = db()): Promise<Herr
                   (date_trunc('month', ${HOY_SQL}) + interval '2 months')::date::text] as fechas
        from businesses b join cities ci on ci.id = b.city_id left join inm_settings s on s.business_id = b.id where b.id = $1 and b.category_id = 'NEG-INMUEBLE'`, [negocio])).rows[0];
   if (!b) return null;
+  const lang = await lenguaDe();
   const P = await c.query<FilaP>(
     `select i.id::text, pl.updated_at::text as rev, pl.kind, i.svc_kind as deal, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.photos as fotos, pl.beds, pl.baths::float as baths, pl.sqft,
             pl.rent_cents as rent, pl.price_cents as price, pl.deposit_cents as dep, pl.app_fee_cents as "appFee", pl.fees, pl.move_in_cents as "moveIn", pl.est_payment_cents as cuota,
             pl.est_down_pct::float as "downPct", pl.available_on::text as disponible, pl.furnished, pl.pets, pl.s8, pl.ssn_required as "ssnReq", pl.utilities, pl.parking, pl.laundry,
             pl.papers, pl.lease, pl.senior_62 as senior, pl.senior_status as "seniorSt", pl.addr_line as addr, pl.zip, pl.geom is not null as ubicada, pl.addr_public as "addrPublic",
-            pl.status, case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm, i.svc_attrs->'visit_pattern' as vp, coalesce((i.svc_attrs->>'cupo')::int, 1) as cupo,
+            pl.status, case when i.status = 'hidden' then coalesce(${motivoNegocioSql("i.hidden_reason", "i.hidden_cause", lang === "en" ? ANUNCIO_EN : ANUNCIO_ES)}, '') end as adm, i.svc_attrs->'visit_pattern' as vp, coalesce((i.svc_attrs->>'cupo')::int, 1) as cupo,
             (select count(*)::int from class_groups g join cities ci on ci.id = g.city_id where g.item_id = i.id and g.purpose = 'visita' and g.status in ('open', 'started') and g.starts_on >= ${HOY_SQL}) as horas
        from property_listings pl join items i on i.id = pl.item_id where pl.business_id = $1 and i.removed_at is null order by i.sort, i.id`, [negocio]);
   const fv = b.fv ?? [], onb = (b.ca?.onb ?? {}) as { tool?: Record<string, unknown>; own?: { acc?: string[] } }, acc = onb.own?.acc ?? [];

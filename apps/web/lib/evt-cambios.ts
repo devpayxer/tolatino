@@ -519,7 +519,7 @@ export async function cambiosPanel(negocio: string, eventoId: string): Promise<C
               (extract(epoch from d.ends_at - d.starts_at) / 60)::int + (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h1,
               d.status as st, d.starts_at <= now() as empezo,
               (select count(distinct t.holder_user_id)::int from tickets t where t.event_date_id = d.id and t.status in ('valid', 'used')) + (select count(*)::int from rsvps r where r.event_date_id = d.id and r.status = 'going') as personas,
-              coalesce((select sum(p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0))
+              coalesce((select sum(cobro_queda(p.id))
                           from operations o join payments p on p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded')
                          where o.kind = 'tickets' and o.status = 'confirmed' and (o.details->>'event_date_id')::bigint = d.id), 0)::int as monto,
               (select count(*)::int from operations o where o.kind = 'tickets' and o.pay_mode = 'app' and o.status = 'confirmed' and (o.details->>'event_date_id')::bigint = d.id

@@ -197,7 +197,11 @@ export async function borrarCuenta(u: Yo, codigo: string | PruebaLlave, por: str
     await c.query(`insert into account_changes (user_id, kind, "from", "to", by) values ($1, 'delete', null, $2, 'user')`, [u.id, POR.has(por) ? por : null]);
     return "ok";
   });
-  if (r === "ok") return { ok: true };
+  if (r === "ok") {
+    // Decisión DE · Lo que nadie le aceptó se cancela y sus planes dejan de cobrar. Con el borrado ya pedido: lo que falte lo termina el barrido.
+    await (await import("./partes-cierre")).cerrarLoNoAceptado({ persona: u.id }).catch((e) => console.error("[borrar cuenta] lo no aceptado: lo retoma el barrido", e));
+    return { ok: true };
+  }
   const m = ERR[r];
   if (m) return no(m[0], m[1], "code");
   const x = (await import("./llaves/llaves")).mensajeConfirmar(r); return no(x.es, x.en, "code");

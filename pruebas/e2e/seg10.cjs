@@ -5,6 +5,7 @@
 // «ubicacion» abierta y en la cola del Super Admin; el lote no se guarda distinto (las posiciones buenas siguen entrando). Al entregar, la pantalla dice
 // que la prueba es obligatoria en esta entrega y «Entregado» espera la prueba; la base tampoco cierra sin ella. Con el código del cliente, se entrega.
 const ENT = require('../lib/entorno.cjs');
+require('../lib/negocio-nuevo.cjs').sinTopeDePedidos('5705550122'); // lo que Marisol pidió en otras pruebas no cuenta en su tope de hoy (24 dic)
 const { chromium } = require('playwright'); const { execSync } = require('child_process');
 const S = ENT.S, OUT = S + '/cap/', B = ENT.B;
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`, { stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();

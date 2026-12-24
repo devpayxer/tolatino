@@ -29,7 +29,7 @@ Revisado el 23 dic por otro modelo contra el código; lo que encontró ya está 
 4. La decisión se guarda primero, en una transacción con la entrega y el pedido bloqueados: el pedido pasa a `done` con `status_detail` `dd_perdido` o `dd_cliente`, sin tocar su etapa (no es «Entregado»), con su auditoría. No es «cancelado»: así los barridos que devuelven cancelados no le quitan el dinero al negocio.
 5. El cobro y el cierre obedecen esa decisión. Dos personas con respuestas distintas: gana una y a la otra se le dice cómo quedó.
 6. Un barrido termina lo que quede a medias: decidido sin cierre, o cierre con devolución que no se llegó a pedir. No depende de un botón.
-7. Una entrega ya recogida nunca se vuelve a pedir a DoorDash ni la cierra sola el sistema como cancelada. Mientras está en soporte, el negocio no la marca entregada ni le pone repartidor.
+7. Una entrega ya recogida nunca se vuelve a pedir a DoorDash ni la cierra sola el sistema como cancelada. Mientras está en soporte, el negocio no la marca entregada ni le pone repartidor. «Recogida» cuenta desde cualquier paso desde «recogió», desde el aviso de DoorDash o desde la hora que da al leerla (0861).
 8. Un encargo con fecha también se puede resolver (la base hoy pide prueba de entrega para terminarlo).
 
 **El dinero**

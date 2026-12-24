@@ -26,8 +26,7 @@ const SEL_DEVC = `select r.id::text, r.status as st, r.manual_at is not null as 
                     exists (select 1 from ticket_refund_lines l where l.refund_id = r.id) as boletos, r.gateway_ref as gref, r.sent_at is not null as enviada,
                     coalesce(r.key_from, r.created_at) <= now() - make_interval(hours => $2::int) as vieja, r.attempts as n, r.last_error as err, p.business_id as biz, p.city_id as city,
                     (p.status in ('captured', 'partially_refunded') and not exists (select 1 from disputes d where d.payment_id = p.id and d.status <> 'won')
-                     and greatest(p.refunded_cents, coalesce((select sum(x.amount_cents) from refunds x where x.payment_id = p.id and x.status = 'done'), 0))
-                         + coalesce((select sum(x.amount_cents) from refunds x where x.payment_id = p.id and x.status = 'pending' and x.id <> r.id), 0) + r.amount_cents <= p.amount_cents) as igual
+                     and cobro_devuelto(p.id) + case when r.status = 'pending' then 0 else r.amount_cents end <= p.amount_cents) as igual
                from refunds r join payments p on p.id = r.payment_id where r.id = $1::bigint`;
 const leerDevolucion = async (id: string) => (await qAcceso<Dv>({ sistema: "devolucion-consulta" }, SEL_DEVC, [id, HORAS_LLAVE])).rows[0];
 

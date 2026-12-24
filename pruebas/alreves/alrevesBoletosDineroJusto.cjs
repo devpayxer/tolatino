@@ -16,7 +16,10 @@ const casos = [
   [LIQ, "d.id = fid and d.status = 'cancelled') as cx", "d.id = fid and d.status <> 'live') as cx", 'la FECHA cancelada, no el evento'],
   [L + 'boletos-devolucion-equipo.ts', 'p.st === "confirmed" && !p.disp && !p.duda && p.resto > 0', 'p.st === "confirmed" && p.resto > 0', 'no puede estar en disputa'],
   [L + 'boletos-devolucion-equipo.ts', '  if (mios.length > 1 && mios.some((p) => p.disp)) return { planes: [], aviso: NADA_DISPUTA };\n', '', 'no puede estar en disputa'],
-  [L + 'boletos-devolucion-equipo.ts', 'p.amount_cents - ${DEVUELTO_COBRO})', 'p.amount_cents - p.refunded_cents)', 'la misma cuenta'],
+  [L + 'boletos-devolucion-equipo.ts', '${QUEDA_EQUIPO} as resto', '(p.amount_cents - p.refunded_cents)::int as resto', 'la misma cuenta'],
+  [L + 'boletos-despues.ts', 'x.por === "admin" ? EN_CAMINO : DEVUELTO_EN_DUDA', 'EN_CAMINO', 'que Stripe pudo hacer ya'],
+  [L + 'boletos-ventana.ts', '`(cobro_en_duda(p.id) is not null)`', '`false`', 'que Stripe pudo hacer ya'],
+  [L + 'boletos-ventana.ts', '`cobro_tope_equipo(p.id)`', '`p.amount_cents`', 'que Stripe pudo hacer ya'],
   [L + 'boletos-despues.ts', '    if (o.pid) await c.query(\n      `insert into ticket_refund_lines', '    if (o.pid) void (\n      `insert into refund_lines', 'su línea en $0'],
   [L + 'boletos-devolucion-equipo.ts', "where r.id = $1::bigint and r.status = 'done' limit 1", 'where r.id = $1::bigint limit 1', 'solo cuando el dinero salió'],
   [L + 'cobros.ts', '  if (h.caso && !equipo) await', '  if (h.caso) await', 'se avisa una vez'],
@@ -34,13 +37,13 @@ const casos = [
   [L + 'boletos-despues.ts', 'const CANCELAR_HASTA = `${INICIO_BOLETO} - ', 'const CANCELAR_HASTA = `d.starts_at - ', 'desde la fecha de la orden'], // el fallo real (S-61)
   [L + 'boletos-despues.ts', '      if (tarde) throw no(', '      if (tarde && !sel.length) throw no(', 'el plazo de CADA boleto elegido'],
   [L + 'boletos-despues.ts', '$9, ${TRANSFERIR_HASTA} from tickets t', '$9, d.starts_at from tickets t', 'transferir mira el plazo del boleto'],
-  [L + 'boletos-ventana.ts', ' and r.sent_at is not null and r.manual_at is null', ' and r.manual_at is null', 'que Stripe pudo hacer ya'],
+  [L + 'boletos-ventana.ts', "`(cobro_en_duda(p.id) is not distinct from 'camino')`", '`false`', 'que Stripe pudo hacer ya'], // qué es estar en duda lo cuida unaSolaCuentaDeLoDevuelto (0612)
   [L + 'boletos-despues.ts', '  if (cobro?.duda && !cobro.disp', '  if (false && cobro?.duda && !cobro.disp', 'que Stripe pudo hacer ya'], // el fallo real: se contaba dos veces y a la persona le volvía de menos
   [L + 'boletos-devolucion-equipo.ts', '  if (L.some((p) => p.op === opId && p.duda && !p.disp)) return { planes: [], aviso: EN_DUDA };\n', '', 'que Stripe pudo hacer ya'],
   [L + 'cobros.ts', 'return !!(await qAcceso({ sistema: "cobros" }, `select 1 from refunds r join payments p', 'return !!(await db().query(`select 1 from refunds r join payments p', 'declarando quién'], // el fallo real: con el rol de la app siempre decía que no
   [L + 'boletos-devolucion-equipo.ts', 'const vale = (p: Cobro) => p.st === "confirmed" && p.validos > 0;', 'const vale = (p: Cobro) => p.resto > 0;', 'sigue valiendo'],
   [L + 'boletos-devolucion-equipo.ts', '${vale(p) ? " y el boleto sigue valiendo" : ""}', ' y el boleto sigue valiendo', 'sigue valiendo'],
-  [A + 'admin/Colas.tsx', '        warning={c.elegir?.items.find((x) => x.k === elegido)?.dice}\n', '', 'antes de confirmar'],
+  [A + 'admin/Colas.tsx', ', c.elegir?.items.find((x) => x.k === elegido)?.dice].filter', '].filter', 'antes de confirmar'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

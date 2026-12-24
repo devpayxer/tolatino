@@ -504,7 +504,7 @@ export async function grupoQuitar(negocio: string, grpId: string): Promise<Res> 
 }
 
 /* ── Horarios: pausa, tiempo extra, último pedido, aviso de pocos ── */
-export async function menuAjustes(negocio: string, p: { pause?: string | null; busy?: number; last?: number; low?: number }): Promise<Res> {
+export async function menuAjustes(negocio: string, p: { pause?: string | null; busy?: number; last?: number; low?: number; alergias?: boolean }): Promise<Res> {
   return hacer(negocio, async (c, a) => {
     const b = a.negocio.id;
     await c.query(`insert into menu_settings (business_id) values ($1) on conflict do nothing`, [b]);
@@ -520,6 +520,7 @@ export async function menuAjustes(negocio: string, p: { pause?: string | null; b
     if (p && "busy" in p) { if (![0, 10, 20, 30].includes(Number(p.busy))) return no("Elige el tiempo extra.", "Pick the extra time."); await c.query(`update menu_settings set busy_min = $2, updated_at = now() where business_id = $1`, [b, Number(p.busy)]); }
     if (p && "last" in p) { if (![0, 15, 30, 45].includes(Number(p.last))) return no("Elige el último pedido.", "Pick the last order time."); await c.query(`update menu_settings set last_min = $2, updated_at = now() where business_id = $1`, [b, Number(p.last)]); }
     if (p && "low" in p) { if (![0, 2, 3, 5].includes(Number(p.low))) return no("Elige cuándo avisarte.", "Pick when to alert you."); await c.query(`update menu_settings set low_alert = $2, updated_at = now() where business_id = $1`, [b, Number(p.low)]); }
+    if (p && "alergias" in p) { if (typeof p.alergias !== "boolean") return no("Elige si las atiendes.", "Pick whether you take them."); await (await import("@/lib/alergia-pedido")).ponerAtiendeAlergias(c, b, p.alergias); }
     await auditar(c, a, "menu.ajustes", null, p ?? null);
     return null;
   });

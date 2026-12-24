@@ -11,6 +11,8 @@ const COLUMNAS = ["id", "kind", "city_id", "business_id", "status", "status_deta
 const CLAVES = { "->>'rubro'": "rubro", "->>'k'": "k", "->>'item_id'": "item_id", "->>'svcid'": "svc_id", "->>'est_cents'": "est_cents", "->>'como'": "como", "->>'cobromitad'": "cobro_mitad" };
 // Del seguro sale una sola cosa: si lo aceptan (nulo si la persona paga por su cuenta). Nunca de qué clase es, ni la aseguradora, ni el número.
 const SEGURO = "case when coalesce(o.details->'seguro'->>'kind', '') <> 'none' then o.details->'seguro'->>'acepta' end as seguro_acepta";
+// De mayoreo o no: solo si la clave está, nunca lo que dice.
+const MAYOREO = "(o.details ? 'mayoreo') as mayoreo";
 const PERSONA = /^(details|email|phone|first_name|last_name|nick|photo_url|customer_\w+|address_\w+|tow_dest|dest_geom|vehicle_id|door_code|client_key)$/;
 
 export function cifrasDeOperaciones({ existsSync, readFileSync, archivos, falla }) {
@@ -27,7 +29,7 @@ export function cifrasDeOperaciones({ existsSync, readFileSync, archivos, falla 
   const cuerpo = /^ as select (.+) from operations o ?$/.exec(v[1]);
   if (!cuerpo) falla(G, v[0], 0, "operations_cifras: «as select … from operations o», sin otra tabla, condición ni opción");
   else {
-    const salen = cuerpo[1].split(/,(?![^(]*\))/).map((x) => x.trim()), deben = [...COLUMNAS.map((c) => `o.${c}`), ...Object.entries(CLAVES).map(([k, n]) => `o.details${k} as ${n}`), SEGURO];
+    const salen = cuerpo[1].split(/,(?![^(]*\))/).map((x) => x.trim()), deben = [...COLUMNAS.map((c) => `o.${c}`), ...Object.entries(CLAVES).map(([k, n]) => `o.details${k} as ${n}`), SEGURO, MAYOREO];
     for (const x of salen) if (!deben.includes(x)) falla(G, v[0], 0, `operations_cifras saca «${x}», que no está en la lista cerrada de cifras`);
     for (const x of deben) if (!salen.includes(x)) falla(G, v[0], 0, `operations_cifras ya no saca «${x}» y Analítica lo lee`);
   }
