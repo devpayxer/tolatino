@@ -4,7 +4,7 @@ const fs = require('fs'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const M = 'packages/db/migrations/0116_ayuda_base.sql', L = 'apps/web/lib/compa/ayuda-indice.ts', X = 'scripts/ayuda/indexar.mjs', D = 'infra/pruebas/deploy.sh',
   CI = '.github/workflows/ci.yml', PG = 'apps/web/app/(app)/ayuda/page.tsx', AR = 'apps/web/app/(app)/ayuda/[slug]/page.tsx', CA = 'apps/web/app/(app)/ayuda/CentroAyuda.tsx',
-  P1 = 'docs/ayuda/ayuda-con-el-pedido.md', P2 = 'docs/ayuda/cuenta-entrar.md', P3 = 'docs/ayuda/admin-equipo.md', P4 = 'docs/ayuda/panel-pedidos.md', EQ = 'apps/web/app/panel/EquipoPartes.tsx';
+  P1 = 'docs/ayuda/ayuda-con-el-pedido.md', P2 = 'docs/ayuda/cuenta-entrar.md', P3 = 'docs/ayuda/admin-equipo.md', P4 = 'docs/ayuda/panel-pedidos.md', EQ = 'apps/web/app/panel/Equipo.tsx';
 const casos = [
   // ayudaConForma
   ['ayudaConForma', P1, '\n## English\n', '\n## In English\n'],
