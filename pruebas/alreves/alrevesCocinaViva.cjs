@@ -30,7 +30,7 @@ const casos = [
   [PM, 'if (!o.aTiempo) return no(', 'if (false) return no(', 'el candado en su sentencia'],
   [PM, 'and ${NO_ENCARGO} and ${A_TIEMPO}`', 'and ${NO_ENCARGO}`', 'no ofrece más minutos'],
   [PM, 'if (r.ok) await avisarMinutos(', 'await avisarMinutos(', 'un aviso por cambio'],
-  [L + 'pedidos.ts', 'if (mo && !mo.ok) return mo;', '', 'Comida: sin un motivo'],
+  ['apps/web/app/panel/acciones-pedidos.ts', 'if (mo && !mo.ok) return { ok: false, mensaje: mo.msg };', '', 'el motivo al rechazar es de la lista'],
   [L + 'mercado.ts', 'if (!mo.ok) return mo;', '', 'Mercados: sin un motivo'],
   [L + 'cerrar-hoy.ts', "await c.query(`select pg_advisory_xact_lock(hashtext('pedido:' || $1))`, [negocio]);", '', 'toma el candado'],
   ['apps/web/app/panel/acciones.ts', 'await ponerCierreDeHoy(c, a.negocio.id, !!cerrar);', '', 'usa ponerCierreDeHoy'],
