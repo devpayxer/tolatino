@@ -90,6 +90,13 @@ async function anotarse(p, zip, tel, negocio = null) {
     await pt.goto(B + '/acceso'); await pt.locator('[data-pantalla="APP-LANDING-PRE"]').waitFor();
     ok(await pt.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'teléfono 390: sin desbordarse a lo ancho');
     await shot(pt, 'landing-es-390');
+    ok(/Pedidos, citas y cobros en la app/.test(await texto(pt)) && /\$\d/.test((await texto(pt)).replace(/\$0\b/g, '')), 'en la web: el plan Pro con su precio');
+    { // KF · Dentro de la app: ni la tarjeta de Pro ni su precio, tampoco en lo que manda el servidor.
+      const { devices } = require('playwright'), T = devices['iPhone 13'], ap = await b.newContext({ ...T, userAgent: T.userAgent + ' TLApp/cliente/ios/1.0.0 (101)' }), pa = await ap.newPage(); abiertas.push(ap);
+      const ra = await pa.goto(B + '/acceso'), html = await ra.text(); await pa.locator('[data-pantalla="APP-LANDING-PRE"]').waitFor(); const ta = await texto(pa);
+      ok(/Para negocios/.test(ta) && /Fundadores/.test(ta) && !/Pedidos, citas y cobros en la app/.test(ta) && !/\$[1-9]/.test(ta), 'en la app: sin la tarjeta de Pro y sin precios', ta.match(/.*(?:Pro\b|\$).*/g));
+      ok(!/\{precio\}|\$14|Pedidos, citas y cobros en la app/.test(html), 'y el precio no viaja en la página'); await shot(pa, 'landing-app-390');
+    }
     await pt.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await pt.waitForTimeout(600);
     ok(await pt.locator('[data-barra-avisame]').count() === 1, 'teléfono: la barra fija «Avísame» sale cuando el formulario no se ve');
     await pt.locator('[data-barra-avisame]').getByText('Avísame', { exact: true }).click(); await pt.waitForTimeout(900);

@@ -10440,6 +10440,8 @@ const guardianes = {
     if ((FH.match(/\bproRows\(/g) ?? []).length !== 2 || !/\{vende \? <div [^\n]*\n[^\n]*CON PRO, TU PÁGINA TIENE[^\n]*\n\s*\{proRows\(d, es\)/.test(FH)) falla(G, "apps/web/app/(app)/publica/PasosFH.tsx", 0, "lo que trae Pro se enseña en el alta solo si aquí se ofrece (vende)");
     const PB = "apps/web/app/(app)/publica/page.tsx";
     if (!/\[lang, u, vende\] = await Promise\.all\(\[idioma\(\), yo\(\), compraDigitalAqui\(\)\]\)/.test(sinComent(PB)) || !/vende = await compraDigitalAqui\(\);/.test(sinComent("apps/web/app/(app)/comunidad/hoy/page.tsx"))) falla(G, PB, 0, "el alta y «Hoy en el barrio» reciben del servidor si aquí se ofrece Pro");
+    const LD = "apps/web/app/acceso/datos.ts", dl = sinComent(LD);
+    if (!/const vende = await compraDigitalAqui\(\);/.test(dl) || !/precio: vende \? usd\(/.test(dl) || !/t: vende \? t : \{ \.\.\.t, proT: "", proS: "" \}/.test(dl) || !/\.filter\(\(\[k\]\) => k !== "proT" \|\| d\.precio !== null\)/.test(sinComent("apps/web/app/acceso/Landing.tsx"))) falla(G, LD, 0, "/acceso dentro de la app: ni el precio ni la tarjeta de Pro");
     for (const f of archivos) if (/^docs\/ayuda\/.*\.md$/.test(f) && /\$14[.,]99|\$149[.,]90/.test(readFileSync(f, "utf8"))) falla(G, f, 0, "la ayuda se lee también en la app: el precio de Pro se ve en Tu plan, no aquí");
     const ac = sinComent(AC);
     for (const fn of ["planSeguir", "planDeshacer"]) if (!/if \(!\(await \(await import\("@\/lib\/tiendas\/reglas"\)\)\.compraDigitalAqui\(\)\)\) return no\(/.test(cuerpoFn(ac, fn))) falla(G, AC, 0, `${fn}: el servidor no deja comprar Pro desde la app`);

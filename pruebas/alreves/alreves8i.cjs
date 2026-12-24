@@ -33,6 +33,7 @@ const casos = [
   ['mapaDeDatos', GEN, 'poner(`${T}/PrivacyInfo.xcprivacy`, xcprivacy(a.key));', 'poner(`${T}/PrivacyInfo.xcprivacy`, xcprivacy("cliente"));'],
   ['mapaDeDatos', M, 'tracking        boolean not null default false check (tracking = false),', 'tracking        boolean not null default false,'],
   // sinCompraDigitalEnApp: un «Ver Pro» directo, ctaPro sin la compuerta, la hoja de compra sin compraPro, estadoPlan con un botón, planSeguir sin la compuerta, reglas que dan, el panel sin compraPro del servidor, otra puerta a seguirConPro
+  ['sinCompraDigitalEnApp', 'apps/web/app/acceso/datos.ts', 'precio: vende ? usd(Math.round(PRECIO_PRO * 100)) : null', 'precio: usd(Math.round(PRECIO_PRO * 100))'],
   ['sinCompraDigitalEnApp', CO, 'candadoPro(c, ', '((_c: unknown, t: string, s: string): Bloque => ({ type: "lock", t, s, cta: E2("Ver Pro", "See Pro"), onCta: () => c.go("pay", "plan") }))(c, '],
   // KF (24 dic): una frase que ofrece Pro suelta en el panel y en el alta, el alta sin la respuesta del servidor, el estado con un precio, sin cancelar, y el candado que vende
   ['sinCompraDigitalEnApp', PN, 'siVendePro(c, E2("Con Pro", "With Pro"), E2("No está en tu plan", "Not in your plan")) : n.vivas', 'E2("Con Pro", "With Pro") : n.vivas'],
