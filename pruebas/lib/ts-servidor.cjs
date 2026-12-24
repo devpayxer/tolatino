@@ -93,9 +93,11 @@ function cargar(rel, stubs = {}) {
       if (x) return cargar(`apps/web/lib/cobro/${x[1]}.ts`); }
     // Seguridad · S-47 · Lo retenido se conserva aparte (lib/retencion-legal.ts): se carga la real, con la base y el almacén que la prueba pasó en stubs (o el
     // almacén real). Un doble diría que nada está retenido.
-    if (/(^|\/)cifrado$/.test(m) && rel === 'apps/web/lib/retencion-legal.ts') return cargar('apps/web/lib/cifrado.ts');
+    if (/(^|\/)cifrado$/.test(m) && (rel === 'apps/web/lib/retencion-legal.ts' || rel === 'apps/web/lib/datos/purgar.ts')) return cargar('apps/web/lib/cifrado.ts');
     if (/(^|\/)retencion-legal$/.test(m)) { const de = (n) => stubs[`./${n}`] ?? stubs[`../${n}`] ?? stubs[`@/lib/${n}`];
       return cargar('apps/web/lib/retencion-legal.ts', { './db': de('db'), './medios': de('medios') ?? cargar('apps/web/lib/medios.ts'), ...(de('fotos-privadas') ? { './fotos-privadas': de('fotos-privadas') } : {}), ...(de('acceso-db') ? { './acceso-db': de('acceso-db') } : {}) }); }
+    // 24 dic (CTA-2) · La purga cierra los traspasos del negocio con lib/negocio-cambios.ts: el real, con sus importaciones de verdad y la base de la prueba.
+    if (/(^|\/)negocio-cambios$/.test(m) && rel === 'apps/web/lib/datos/purgar.ts') return cargarApp('apps/web/lib/negocio-cambios.ts', { 'apps/web/lib/db.ts': stubs['../db'] });
     // Lo mismo con la puerta de las subidas (lib/retencion-subida.ts): la real, con la base y el almacén de la prueba. Lo que solo hace falta si la foto está retenida
     // (fotos-revision) avisa si se llama sin pasarlo: nunca contesta en falso.
     if (/(^|\/)retencion-subida$/.test(m)) { const de = (n) => stubs[`./${n}`] ?? stubs[`../${n}`] ?? stubs[`@/lib/${n}`];
