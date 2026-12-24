@@ -94,7 +94,7 @@ export function Publicar({ v }: { v: VistaPub }) {
       setSent({ id: r.id, org: r.org, f, at: fechaEn(Date.now(), es, O?.tz, { hour: "numeric", minute: "2-digit" }), publicado: r.envio === "publicado" });
       setF({ ...F0, org: f.org }); setTried(false); try { localStorage.removeItem(DK); } catch { /* sin almacenamiento */ } window.scrollTo(0, 0);
     } else if (r.error === "entrar") router.push(`/entrar?volver=${encodeURIComponent(ruta)}`);
-    else if (r.error === "pro") setError(E2("Eventos es parte de Pro. Empieza la prueba de 30 días (sin tarjeta) en tu panel › Cobros y plan.", "Events is part of Pro. Start the 30-day trial (no card) in your dashboard › Payouts and plan."));
+    else if (r.error === "pro") setError(E2("Eventos no está en el plan de este negocio.", "Events is not in this business’s plan."));
     else setError(r.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo enviar. Prueba otra vez.", "Couldn’t send. Try again."));
   };
   const subir = async (file: File | undefined) => {

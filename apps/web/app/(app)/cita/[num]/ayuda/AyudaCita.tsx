@@ -213,6 +213,10 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
     // 22 dic (S4) · Con la cita abierta los textos de siempre mentirían (hablan de devolver ahora): se cambian los que tocan.
     if (noAt && a.reason === "noatendio") H.sent![5] = v.depPagado > 0 ? E2(`Tiene ${a.plazoH} h para contestar (hasta el ${fecha(a.vence)}). Si no contesta, la cita se cancela y se te devuelve lo que pagaste.`, `They have ${a.plazoH} h to reply (until ${fecha(a.vence)}). If they do not, the booking is cancelled and what you paid is refunded.`)
       : E2(`Tiene ${a.plazoH} h para contestar (hasta el ${fecha(a.vence)}). Si no contesta, la cita se cancela.`, `They have ${a.plazoH} h to reply (until ${fecha(a.vence)}). If they do not, the booking is cancelled.`);
+    if (noAt && a.reason === "noatendio") {
+      H.no![4] = `${quien}${E2(" dice que sí te atendió", " says they did see you")}`;
+      H.no![5] = E2(`Si no fue así, pide que To’Latino lo revise antes del ${fecha(a.cierra)}: después la cita se cierra.`, `If that is not right, ask To’Latino to review it before ${fecha(a.cierra)}: after that the booking closes.`);
+    }
     if (media) {
       H.sent![5] = E2(`Responde hasta el ${fecha(a.vence)}. Si no, To’Latino la revisa en 48 h. Lo que acuerden se aplica al cerrar la cita.`, `Replies by ${fecha(a.vence)}. Otherwise, To’Latino reviews it within 48 h. Whatever you agree applies when the booking closes.`);
       H.alt![4] = `${E2("Rebajarte ", "Take off ")}${dinero(a.offer ?? 0)}`;

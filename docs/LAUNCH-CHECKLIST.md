@@ -2408,6 +2408,7 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · **BLOQUEA ABRIR** · **Seguridad · S-40** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic).
 - [ ] **→ 9b** · **BLOQUEA ABRIR** · **Seguridad · S-41** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic).
 - [ ] **→ 9b** · **BLOQUEA ABRIR** · **Seguridad · S-36** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic). Condición de apertura: ninguna categoría se enciende en producción mientras esté abierta (23 dic).
+- [ ] **→ 9b** · **BLOQUEA ABRIR** · La puerta de la fase 9 (`TOLATINO_FASE=9`: ninguna línea pendiente en esta lista) está en el plan (`fase9-apertura.md`) y todavía no la enciende ningún flujo: conectarla al CI de `produccion` y al servidor de producción, que falle cerrado, con guardián y «al revés». Va sola, en su turno del CI (23 dic).
 - [x] **→ después de abrir (DA-29)** · **El Compa en las iglesias de culto (23 dic):** al abrir queda apagado en todas las iglesias; encenderlo en las de culto se decide después.
 - [ ] **→ 9b** · El flujo «Estado del sandbox» sale verde aunque el despliegue deje avisos: que salga rojo si hay avisos (cambio del CI, va solo, con `deploy.sh`: el aviso publica solo que lo hay y el código del error, nunca el texto; el registro es público). Lo vio la sesión organizadora el 22 dic: el contenido de muestra llevaba tres días sin cargar y nadie lo notó.
 - [ ] **→ 9b** · Auto y Hogar: «Diagnóstico gratis · si no, $X» (`svc_attrs.alt`) y «visita gratis con el arreglo»: comprobar que la app cobre ese precio si el cliente no aprueba nada; si no, quitar la promesa (mandato H-1a).
@@ -2505,7 +2506,22 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9k** · Pruebas que dependen de la hora (24 dic): visita-cambiar falló a las 23:56 de Pensilvania y pasó después de medianoche (mirar primero si es la app al cruzar el día); compa7e compara dos fotos de Hoy y «AHORA» puede pasar a «HACE…» entre una y otra.
 - [ ] **→ 9k** · Rojas una vez y verdes al repetir en base limpia, sin causa (24 dic): din9paga y prov9v.
 - [ ] **→ 9k** · Pruebas de Fiestas (24 dic): fiestas-sin-cambios sale roja (26/27) si alta-respuestas corrió antes en la misma base: compara también el negocio que esa prueba dejó publicado, y su servicio, creado con el catálogo encendido, pide ubicación al encenderlo. En base recién sembrada da 27/27. Que la foto mire solo negocios de la semilla.
-- [ ] **→ 9k** · a2-ui-panel en iPhone SE con WebKit (24 dic): sin confirmar. Lo confirma la próxima corrida con los anchos extremos.
+- [ ] **→ 9k** · Reseñas: cuando S-97 esté en main, una sola lista de categorías con aviso neutro (hoy también la llevan resenas.ts, partes-cierre.ts y negocio-se-fue.ts).
+- [ ] **→ 9k** · Videos retenidos: validar en otra migración `media_owner_kind_check` y `media_video_quitado` (1129); decidir cuánto se guardan los archivos de una subida de video que no terminó; probar a la vez retener un video y borrar la cuenta; revisar cada cierto tiempo las copias aparte que no tengan su fila.
+- [ ] **→ 9k** · Videos: medir videos_por_conciliar con 50 000 videos. Con un iPhone real, comprobar que el video privado del panel se puede adelantar.
+- [ ] **→ fase 9** · Probar el vaciado real de Cloudflare con un video pedido por partes.
+- [ ] **→ 9k** · Camión de comida: pone su lugar en Panel › Dirección y mapa, que pide calle, número y código postal. DoorDash deja al camión cambiar de lugar cada día o compartir su GPS; aquí falta.
+- [ ] **→ 9k** · Mercados: una disputa perdida no sale en «devuelto» de Transacciones; si la conciliación corre con una retención de más a medio soltar, sale como diferencia; mientras el mercado corrige, la línea del cliente enseña el peso nuevo con el precio estimado; la Ayuda del equipo suma los cobros del mercado sin prueba propia.
+- [ ] **→ 9k** · INESTABLE, causa desconocida · a2-ui-panel en iPhone SE con WebKit (24 dic). Dueño: Arreglos, con el CI (aquí no hay WebKit). En 51476341837 falló «y vuelve a sonar»
+      (con arreglo ya hecho); en 51569437108, dos veces, «Sin conexión en vivo… cada 15 segundos y no suena». En Chromium a ese ancho y en iPad pasa. Si vuelve a fallar, la prueba dice qué
+      enseñaba la franja, cuántas veces se reconectó y qué le contestaron.
+- [ ] **→ 9k** · Causa desconocida · c6-dieta-ui en iPad con WebKit (24 dic, 51569437108, dos veces): en la vista de computadora, «ALERGIAS Y DIETA» no llega a estar viva en 15 s. En la de
+      teléfono de esa misma corrida pasa, y en Chromium a 1194 de ancho está viva enseguida. Dueño: Comida 2, con el CI.
+- [ ] **→ 9k** · Lo que se escribe antes de que la pantalla termine de conectar se pinta y se pierde (24 dic): en «Pedir a hasta 3» de Autos, con el JavaScript demorado 2,5 s, la nota escrita queda en
+      «0 / 500» y el botón sigue apagado. auto-fam-flota salió roja por eso (la prueba ya espera). Falta mirar la app: con señal lenta le pasa a una persona, y puede pasar en cualquier formulario.
+- [ ] **→ 9k** · Pruebas inestables vistas el 24 dic (corrida 51569437108), ya arregladas; se cierra con tres corridas seguidas en verde:
+      `beta8f` («la respuesta no espera a simbolizar» comparaba dos relojes, 1 ms; y agitaba antes de que la app escuchara, de ahí el TimeoutError) y
+      `barr9t9b` (los errores que otra prueba dejó sin avisar llenaban el lote de diez).
 - [ ] **→ 9b** · **BLOQUEA ENCENDER Iglesias y Noche** (23 dic): el Super Admin ve el programa por noche, las fechas especiales y el enlace de transmisión, pero no puede ocultar uno suelto; falta esa acción (cierres Ig-8 y No-9).
 - [ ] **→ 9b** · **Mi casa (H-7)** (23 dic): no guarda fotos ni recibos.
 - [ ] **→ 9b** · **Mi casa y Mis vehículos** (23 dic): el texto de un recordatorio escrito por la persona se ve en el registro de Notificaciones del Super Admin.
@@ -2548,3 +2564,6 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · **Reservar cita en una pantalla baja** (24 dic): a 1440 × 900 la columna del pago es más alta que la ventana y su botón queda por debajo (y 1009 al cargar) hasta bajar casi toda la página. El aviso sí se ve. Falta decidir el arreglo de la columna (botón siempre a la vista), en teléfono no pasa.
 - [ ] **→ 9b** · **«Guardar» apagado sin decir por qué** (24 dic): hay editores del panel que no traen ninguna nota de lo que falta (cupones, encargo de un producto, novedades en varios casos, categoría del menú sin nombre o sin días, textos cortos de Iglesias). La barra de «Guardar» ya enseña las notas marcadas `falta`; falta escribir la de esos.
 - [ ] **→ 9b** · **Acciones que fallan sin decir nada** (24 dic): sin recorrer como clase. Vistas de paso: elegir el vehículo principal (`cuenta/vehiculos/Vehiculos.tsx` y `Oficios.tsx`), usar o quitar un seguro (`cuenta/seguros/Seguros.tsx`) y borrar una dirección (`cuenta/direcciones/[id]/Editor.tsx`).
+- [x] **→ 9o** · Puerta de apertura (24 dic) — construida: la máquina de producción cuenta las casillas abiertas de este documento en el commit exacto y no despliega con una abierta, sin excepciones. Guardián `puertaDeApertura`.
+- [ ] **→ 9o** · **BLOQUEA ABRIR** · Seguridad · S-49: lo que queda (documento privado).
+- [ ] **→ 9o** · Al encender producción, poner `TOLATINO_OK_IDENTIDADES` en los secretos del entorno (quién puede dar el OK). Sin ese dato la máquina no despliega (24 dic).

@@ -154,7 +154,8 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
   interruptores **Auto · cotizar a hasta 3 talleres** (`sol_pq_auto`) y **Auto · preguntar por una pieza** (`sol_pz`): 1 = encendido, 0 =
   apagado al momento; lo ya pedido sigue su curso.
 - **Dinero › Plan Free · pedidos o citas en línea al mes** (`free_ops_cap`, 10; 0–1000): el techo de un negocio Free (pedidos, citas,
-  reservas y solicitudes en línea, por mes de su ciudad). Al llegar, su página muestra Llamar. El panel (Plan, Menú, Servicios) y el Super
+  reservas y solicitudes en línea, por mes de su ciudad). Cuenta lo que el negocio aceptó o
+  está por contestar: lo que rechazó, venció o se canceló antes de aceptarse no. Al llegar, su página muestra Llamar. El panel (Plan, Menú, Servicios) y el Super
   Admin (Planes, Catálogo) dicen el valor.
 - **Licencias:** el aviso de revisión (`lic_aviso_dias`, 14 días) también lo dice Analítica («POR VENCER EN 14 DÍAS»).
 
@@ -316,7 +317,8 @@ notices show the value from here.
   switches **Auto · quote from up to 3 shops** (`sol_pq_auto`) and **Auto · ask for a part** (`sol_pz`): 1 = on, 0 = off right away; requests
   already sent carry on.
 - **Money › Free plan · online orders or appointments per month** (`free_ops_cap`, 10; 0–1000): the ceiling for a Free business (online
-  orders, appointments, reservations and requests, per month of its city). When it is reached, its page shows Call. The dashboard (Plan, Menu,
+  orders, appointments, reservations and requests, per month of its city). It counts what the business accepted or
+  still has to answer: what was declined, expired or cancelled before being accepted does not count. When it is reached, its page shows Call. The dashboard (Plan, Menu,
   Services) and the Super Admin (Plans, Catalog) state the value.
 - **Licenses:** the review notice (`lic_aviso_dias`, 14 days) is also stated by Analytics («EXPIRING IN 14 DAYS»).
 

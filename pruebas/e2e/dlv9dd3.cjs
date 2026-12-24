@@ -50,13 +50,13 @@ const pista = async (f) => { try { await f(); return null; } catch (e) { return 
 const enTx = async (f) => { const c = await db.connect(); try { await c.query('begin'); const r = await f(c); await c.query('commit'); return r; } catch (e) { await c.query('rollback').catch(() => {}); throw e; } finally { c.release(); } };
 
 class ErrorStripe extends Error {}
-const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
+const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
   '../tiendas/revision': { pagoBloqueado: async () => null } }).pasarela;
 const avisados = [], muchos = [];
 const avisos = { avisar: async (u, t) => { avisados.push(t); return true; }, avisarMuchos: async (ids, t, v, o) => { muchos.push({ ids, t, v, o }); }, avisarNegocio: async (_b, t, v) => { avisados.push(`${t}:${v?.num ?? ''}`); return true; },
   avisarPedido: async (_n, t) => { avisados.push(t); }, avisarEntregado: async () => { avisados.push('entregado'); } };
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': {} });
 const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': D, './cobros': cobros, './dinero-alertas': alertas, './pagos/pasarela': { pasarela: P }, './admin': { auditar: async () => undefined } });
 const K = cargar('apps/web/lib/drive-dinero-calculo.ts');
@@ -79,7 +79,7 @@ const DPr = { ...DP,
   cotizarDrive: async (p) => { const c = carrera; if (c?.cotizando) { carrera = null; await c.cotizando(p.idEntrega); } return DP.cotizarDrive(p); },
   aceptarDrive: async (id, o) => { const c = carrera; if (!c?.antes) return DP.aceptarDrive(id, o); carrera = null; await c.antes(id); const r = await DP.aceptarDrive(id, o); if (c.despues) await c.despues(id); return r; } };
 const DDr = cargar('apps/web/lib/drive-despacho.ts', { ...depsDD, './drive-proveedor': DPr });
-const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './config': { valor: async () => 30 }, './db': D, './reparto-comun': RC, './admin': { auditar: async () => undefined }, './ruta': {}, './ruta-servidor': {},
+const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './repartidor-pase': require('../lib/pase-real.cjs')(D), './config': { valor: async () => 30 }, './db': D, './reparto-comun': RC, './admin': { auditar: async () => undefined }, './ruta': {}, './ruta-servidor': {},
   './drive-despacho': DD });
 const AUTO = cargar('apps/web/lib/repartidor-auto.ts', { './config': { valor: async (k) => (k === 'rep_auto_intentos' ? 2 : 30) }, './db': D, './reparto-comun': RC, './repartidor-ofertas': OF, './avisos': avisos,
   './drive-despacho': DD });
@@ -274,6 +274,25 @@ async function main() {
     ok((await q1(`select count(*)::int as n from drive_recoveries where operation_id = $1::bigint and kind = 'reverse'`, [P2.op])).n === 1, 'el recobro al negocio por el ÚNICO camino (un reverso)');
     const falso = await aviso({ ...base, event_name: 'DASHER_DROPPED_OFF', created_at: '2026-12-11T18:46:00.000Z', delivery_status: 'perdida' });
     ok(falso.status === 200 && (await vivas(P2.op))[0].status === 'delivered', 'un estado inventado dentro del aviso no se usa (manda la lectura de la API)');
+
+    console.log('5b · DoorDash la cancela DESPUÉS de recogerla (doordash-culpas, regla 7): ni otra entrega ni un cierre solo');
+    for (const cae of [false, true]) {
+      const que = cae ? 'el proceso cae antes de pasarla a soporte' : 'todo normal';
+      const Bq = await negocio(cae ? 'q2' : 'q1'); await regla(Bq.id, adm, { modo: 'always' });
+      const Pq = await pedido(Bq, u);
+      ok((await DD.mandarDrive(Pq.op, 'siempre')).ok, `${que}: DoorDash lo toma`);
+      const dq = (await vivas(Pq.op))[0];
+      SIM.avanzarDd(dq.ext, 'picked_up'); await DD.sincronizarDrive(dq.id, 'api');
+      if (cae) await q(`update drive_deliveries set status = 'cancelled', cancelled_by = 'doordash', cancel_reason = 'prueba' where id = $1::bigint`, [dq.id]);
+      else { SIM.avanzarDd(dq.ext, 'cancelled', { motivo: 'dasher_cancelled' }); await DD.sincronizarDrive(dq.id, 'api'); }
+      await DD.barridoDrive(); await DD.barridoDrive();
+      const Vq = await vivas(Pq.op), kq = (await q(`select closing from drive_closures where delivery_id = $1::bigint`, [dq.id])).length;
+      ok(Vq.length === 1 && Vq[0].status === 'cancelled', `${que}: el barrido no la pide otra vez (${Vq.length} entrega)`);
+      ok(kq === 0 && Vq[0].soporte, `${que}: sin cierre y en soporte: la resuelve el equipo (${kq} cierres, soporte ${Vq[0].soporte})`);
+      const m = await DD.mandarDrive(Pq.op, 'a_mano', adm);
+      ok(!m.ok && m.motivo === 'ya_recogida' && /ya recogió/.test(m.msg?.es ?? '') && /already picked up/.test(m.msg?.en ?? '') && (await vivas(Pq.op)).length === 1, `${que}: tampoco a mano, y dice por qué (${m.motivo})`);
+      ok(!nadie(Pq.num), `${que}: no vuelve al panel del negocio como pedido sin repartidor`);
+    }
 
     console.log('6 · Cancelar: antes del Dasher se cancela y se cierra; después, soporte');
     const d3 = (await vivas(P3.op))[0];

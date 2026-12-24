@@ -10,7 +10,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import { esGratis } from "@/lib/total-servicio";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { HorasSalud } from "@/lib/citas-salud";
-import { compat, nombreSeguro, precioSalud, queLlevar, sinSeguroDe, type SeguroRef } from "@/lib/salud-compat";
+import { aceptan, compat, nombreSeguro, precioSalud, queLlevar, sinSeguroDe, type SeguroRef } from "@/lib/salud-compat";
 import type { SaludPublico } from "@/lib/salud-publico";
 import { SaSeguro, useSalud } from "../Salud";
 import { horasDeConsulta, pedirConsulta } from "./acciones";
@@ -69,7 +69,7 @@ export function Consulta({ sa, svcId, con0, seg0, notaDias, es, yo }: { sa: Salu
     if (!listo || ocupado || hSel == null || !segSel) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await pedirConsulta(sa.negocio.id, { svc: s.id, vistoGratis: esGratis(s), con, i, m: hSel, seg: segSel, para, why, nota, interp, sms, pagoSin: pideSin && pagoSin, clave: clave.current })
+    const r = await pedirConsulta(sa.negocio.id, { svc: s.id, vistoGratis: esGratis(s), visto: { total: segRef && aceptan(sa.clinica, segRef) ? 0 : sinP ?? 0 }, con, i, m: hSel, seg: segSel, para, why, nota, interp, sms, pagoSin: pideSin && pagoSin, clave: clave.current })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { router.push(`/cita/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();

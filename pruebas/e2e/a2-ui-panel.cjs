@@ -197,9 +197,14 @@ const mirar = (p, ve) => p.evaluate((v) => { Object.defineProperty(document, 'vi
     console.log('H · Cortada con la franja puesta, se dice');
     const tq = await contexto(false, TEL.DUE);
     const sq = await pantalla(tq, `/panel/${N}/hoy`, 'se-corta'); ok(await espera(() => enFranja(sq, /espera/), 8000), 'con la franja puesta');
-    await tq.route('**/api/panel/vivo**', (r) => r.fulfill({ status: 500, body: '' }));
+    // 24 dic · En iPhone SE (WebKit) salió roja sin decir por qué: si falla, dice qué enseña la franja, cuántas veces se volvió a conectar y qué le contestaron.
+    const antesH = sq.__vivo, dicho = []; let cortadas = 0;
+    sq.on('response', (r) => { if (r.url().includes('/api/panel/vivo')) dicho.push(r.status()); });
+    sq.on('requestfailed', (r) => { if (r.url().includes('/api/panel/vivo')) dicho.push(r.failure()?.errorText ?? 'falló'); });
+    await tq.route('**/api/panel/vivo**', (r) => { cortadas++; return r.fulfill({ status: 500, body: '' }); });
     await mirar(sq, true); await sq.evaluate(() => window.dispatchEvent(new Event('online')));
-    ok(await espera(() => enFranja(sq, /Sin conexión en vivo/), 8000), '«Sin conexión en vivo… cada 15 segundos y no suena»');
+    { const dice = await espera(() => enFranja(sq, /Sin conexión en vivo/), 8000);
+      ok(dice, '«Sin conexión en vivo… cada 15 segundos y no suena»', dice ? undefined : { franja: await franja(sq).allInnerTexts(), pedidas: sq.__vivo - antesH, cortadas, dicho, url: sq.url() }); }
     await sq.close();
 
     console.log('I · 404 y navegador que bloquea');

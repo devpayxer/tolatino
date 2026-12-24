@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { ANUNCIO_EN, ANUNCIO_ES, lenguaDe, motivoNegocioSql } from "./motivo-seguridad";
 import { VENTAS_SQL, populares, type Ventas30 } from "./menu-ventas";
 
 /* Menú del negocio (Panel v2 · Lo que vendes · Menú; modelo de datos §4). Lo que se calcula al leer, sin tareas
@@ -22,7 +23,7 @@ export type MItem = {
 export type MTpl = { edad: number; tienda: boolean; ebt: boolean; restr: string | null; clase: string | null; marcas: string[] /* lo que suele llevar o ser: se sugiere en el editor, y no sale en la ficha hasta que el dueño lo marca */; opts: { g: number; t: Bi; ob: boolean; o: Bi[] }[] };
 export type MSec = { id: string; name: Bi; visible: boolean; avail: string; av: Av | null; sort: number };
 export type MGrp = { id: string; name: Bi; required: boolean; max: number; options: { es: string; en: string; cents: number; on: boolean; dietary?: import("./dieta").Dietary; max?: number; sub?: string }[] }; // C-6 (0852) · lo que lleva, cuántas veces, qué grupo abre
-export type MCfg = { last: number; pause: string | null; pauseKind: string | null; busy: number; low: number; prep: number /* minutos de preparación (Pedidos en línea) */ };
+export type MCfg = { last: number; pause: string | null; pauseKind: string | null; busy: number; low: number; alergias: boolean | null /* C-6 · ¿atiende peticiones de alergia? null = apagado en la ciudad */; prep: number /* minutos de preparación (Pedidos en línea) */ };
 /* 9n-2 · `v30`: pedidos, unidades y dinero de cada plato en los últimos 30 días; `pop`: los que hoy salen en Populares (fijados + más pedidos). */
 export type MenuPanel = { completo: boolean /* C-6 · interruptor menu_completo: opciones en dos pasos y con cantidad, combos, medias libras */; mod: "menu" | "shop"; sections: MSec[]; items: MItem[]; groups: MGrp[]; cfg: MCfg; cat: boolean /* la categoría tiene el catálogo encendido */;
   tasas: Record<string, number | null> /* porción C · la tasa de cada clase de impuesto en la ciudad del negocio, en % (null = sin tasa todavía) */; tasaCiudad: number /* la de lo que no tiene clase */; off: { menu: string | null; pedidos: string | null }; v30: Ventas30; pop: string[];
@@ -37,6 +38,7 @@ export const AGOTADO_SQL = (i: string, tz: string) => `(${i}.sold_out and (${i}.
 export const QUEDAN_SQL = (i: string, tz: string) => `(case when ${i}.stock_mode = 'day' and (${i}.stock_day is null or ${i}.stock_day < (now() at time zone ${tz} - interval '6 hours')::date) then ${i}.stock_par else ${i}.stock_left end)`;
 
 export async function menuPanel(negocio: string, mod: "menu" | "shop" = "menu"): Promise<MenuPanel> {
+  const lang = await lenguaDe();
   const tz = `(select c.timezone from cities c join businesses b on b.city_id = c.id where b.id = $1)`;
   const [s, i, g, c, b, vt] = await Promise.all([
     db().query<MSec>(`select id::text, name, visible, avail, av, sort from item_sections where business_id = $1 and module = $2 and removed_at is null order by sort, item_sections.id`, [negocio, mod]),
@@ -44,7 +46,7 @@ export async function menuPanel(negocio: string, mod: "menu" | "shop" = "menu"):
       `select i.id::text, i.section_id::text as sec, i.name, i.descr as "desc", i.price_cents as cents, i.tax_pct::float as tax, i.photos, i.sell, i.channels as ch,
               ${AGOTADO_SQL("i", tz)} as agotado, i.sold_out_until as "agoU", i.stock_mode as stk, ${QUEDAN_SQL("i", tz)} as quedan, i.stock_par as par,
               i.max_qty as "maxQ", i.tags, i.dietary, i.extra_min as extra, i.featured as feat, i.avail, i.av, array(select x::text from unnest(i.group_ids) x) as grp,
-              i.status = 'hidden' as hidden, i.hidden_reason as "hiddenReason", i.sort, i.restricted as rest, i.unit, i.lb_step::float as "lbStep", i.age_min as edad, i.in_store_only as tienda, i.tax_class as clase, tasa_articulo_o_nula(i.id, (select b.city_id from businesses b where b.id = i.business_id)) is null as "sinTasa",
+              i.status = 'hidden' as hidden, ${motivoNegocioSql("i.hidden_reason", "i.hidden_cause", lang === "en" ? ANUNCIO_EN : ANUNCIO_ES)} as "hiddenReason", i.sort, i.restricted as rest, i.unit, i.lb_step::float as "lbStep", i.age_min as edad, i.in_store_only as tienda, i.tax_class as clase, tasa_articulo_o_nula(i.id, (select b.city_id from businesses b where b.id = i.business_id)) is null as "sinTasa",
               (select jsonb_build_object('edad', t.age_min, 'tienda', t.in_store_only, 'ebt', t.ebt, 'restr', t.restricted, 'clase', t.tax_class, 'marcas', to_jsonb(t.marks),
                  'opts', coalesce((select jsonb_agg(jsonb_build_object('g', g.n - 1, 't', g.o->'t', 'ob', coalesce((g.o->>'ob')::boolean, false), 'o', (select jsonb_agg(x->'n') from jsonb_array_elements(g.o->'o') x)) order by g.n)
                                      from jsonb_array_elements(t.opts) with ordinality g(o, n) where coalesce((g.o->>'talla')::boolean, false) = false), '[]'::jsonb))
@@ -60,14 +62,14 @@ export async function menuPanel(negocio: string, mod: "menu" | "shop" = "menu"):
   ]);
   const v30: Ventas30 = {};
   for (const r of vt.rows) v30[r.id] = { pedidos: r.pedidos, uds: r.uds, cents: r.cents };
-  const cf = c.rows[0];
+  const cf = c.rows[0], al = mod === "menu" ? await (await import("./alergia-pedido")).alergiasDe(negocio) : null;
   const off = b.rows[0]?.off ?? {}, lugar = await (await import("./admin-impuestos")).tasasDelLugar(b.rows[0]!.ciudad);
   return {
     sug: await (await import("./onb/alta-catalogo")).sugeridosPanel(negocio, mod),
     mod, sections: s.rows,
     items: i.rows.map(({ agotado, quedan, ...x }) => ({ ...x, desc: x.desc?.es ? x.desc : { es: "", en: "" }, ago: agotado || (x.stk !== "none" && quedan <= 0), left: Math.max(0, quedan) })),
     groups: g.rows.map(({ max_pick, ...x }) => ({ ...x, max: max_pick })),
-    cfg: { last: cf?.last_min ?? 15, pause: cf?.pause_until ?? null, pauseKind: cf?.pause_kind ?? null, busy: cf?.busy_min ?? 0, low: cf?.low_alert ?? 3, prep: b.rows[0]?.prep ?? 20 },
+    cfg: { last: cf?.last_min ?? 15, pause: cf?.pause_until ?? null, pauseKind: cf?.pause_kind ?? null, busy: cf?.busy_min ?? 0, low: cf?.low_alert ?? 3, alergias: al?.on ? al.atiende : null, prep: b.rows[0]?.prep ?? 20 },
     completo: b.rows[0]?.completo === true, cat: b.rows[0]?.cat === true, tasas: lugar.clases, tasaCiudad: lugar.ciudad, off: { menu: off.menu?.reason ?? null, pedidos: off.pedidos?.reason ?? null },
     v30, pop: populares(v30, i.rows.filter((x) => x.feat && !x.hidden).map((x) => x.id)),
   };

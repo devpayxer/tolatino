@@ -90,13 +90,13 @@ export async function cobrosTarjeta(id: string, on: boolean): Promise<Res> {
 }
 
 /* Plan Pro (Cobros y plan): seguir con Pro (o volver), pasar a Free y deshacer. Solo el dueño; paga con su tarjeta guardada. */
-export async function planSeguir(id: string, pm: string, ciclo: "month" | "year"): Promise<Res & { cobrado?: boolean }> {
+export async function planSeguir(id: string, pm: string, ciclo: "month" | "year", visto: number): Promise<Res & { cobrado?: boolean }> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   // 8i · Pro no se compra dentro de las apps de las tiendas (lo decide el servidor; guardián sinCompraDigitalEnApp).
   if (!(await (await import("@/lib/tiendas/reglas")).compraDigitalAqui())) return no("Esto no está disponible en la app.", "This is not available in the app.");
   const { seguirConPro } = await import("@/lib/suscripcion");
-  const r = await seguirConPro(a.negocio.id, a.yo.id, String(pm ?? ""), ciclo === "year" ? "year" : "month",
+  const r = await seguirConPro(a.negocio.id, a.yo.id, String(pm ?? ""), ciclo === "year" ? "year" : "month", { total: visto },
     (c, cobrado) => auditar(c, a, "plan.seguir_pro", { ciclo: ciclo === "year" ? "anual" : "mensual", cobrado }));
   // 9n-4 · Si el banco pide confirmar, la pantalla abre la hoja (verificar) y no se cobra otra vez al confirmar.
   if (!r.ok) return { ok: false, mensaje: r.msg, ...("verificar" in r && r.verificar ? { verificar: r.verificar } : {}) };

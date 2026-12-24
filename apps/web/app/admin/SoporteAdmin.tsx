@@ -27,6 +27,7 @@ import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Co
 import { uuid } from "@/lib/uuid";
 import { useAhora } from "@/lib/ahora";
 import { useE2 } from "./idioma-admin";
+import { alergiaEquipo } from "../panel/AlergiaPanel";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"QueueCard" | "AdminNote" | "AdminList" | "AuditLog" | "Button", ComponentType<any>>;
@@ -229,7 +230,7 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
     })).filter((x) => x.t);
     const fotos = k.msjs.filter((m) => m.foto && !m.oculto);
     const pago = k.pago, queda = pago ? pago.amount - pago.devuelto : 0, topeQueda = k.tope == null ? null : Math.max(0, k.tope - k.devueltoCaso);
-    const out: ReactNode[] = [<PanelBloques key="h" bloques={B} />, ...notas, <PanelBloques key="kv" bloques={[kv, { type: "group", k: E2("CONTEXTO", "CONTEXT") }]} />, <A.AdminList key="ctx" rows={ctx} />];
+    const out: ReactNode[] = [<PanelBloques key="h" bloques={B} />, ...notas, <PanelBloques key="kv" bloques={[kv, { type: "group", k: E2("CONTEXTO", "CONTEXT") }]} />, <A.AdminList key="ctx" rows={ctx} />, ...(k.alergia ? [<PanelBloques key="alergia" bloques={alergiaEquipo(!en, k.alergia)} />] : [])];
     if (pago) out.push(<PanelBloques key="pago" bloques={[{ type: "group", k: E2("LO PAGADO EN LA APP", "PAID IN THE APP") }, { type: "kv", cols: 2, items: [
       { k: E2("COBRADO", "CHARGED"), v: money(pago.amount) }, { k: E2("YA DEVUELTO", "ALREADY REFUNDED"), v: money(pago.devuelto) }, { k: E2("TARJETA", "CARD"), v: pago.tarjeta ?? "—" },
       { k: E2("TU TOPE EN ESTE CASO", "YOUR CAP ON THIS CASE"), v: k.tope == null ? E2(`Hasta lo cobrado (${money(queda)})`, `Up to the amount charged (${money(queda)})`) : k.tope === 0 ? E2("Tu rol no devuelve", "Your role doesn’t refund") : E2(`${money(topeQueda ?? 0)} de ${money(k.tope)}`, `${money(topeQueda ?? 0)} of ${money(k.tope)}`) }] }]} />);
@@ -289,6 +290,8 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
     out.push(<PanelBloques key="hg" bloques={[{ type: "group", k: E2("HISTORIAL", "HISTORY") }]} />);
     out.push(k.historial.length ? <A.AuditLog key="hist" rows={k.historial.map((x) => ({ who: x.quien ?? E2("Equipo", "Team"), initials: (x.quien ?? "E").slice(0, 1), action: verbo[x.action] ?? x.action.replace("soporte.", ""), before: x.before ? JSON.stringify(x.before).replace(/[{}"]/g, "").replace(/:/g, ": ").replace(/,/g, " · ") : undefined, after: x.after ? JSON.stringify(x.after).replace(/[{}"]/g, "").replace(/:/g, ": ").replace(/,/g, " · ") : undefined, why: x.reason ?? undefined, when: hc(x.at) }))} />
       : <A.AdminNote key="hist" tone="info" icon="folder">{E2("Nadie del equipo ha hecho cambios aquí todavía.", "Nobody on the team has made changes here yet.")}</A.AdminNote>);
+    // S-55 · Quién del equipo abrió este caso (staff_reads).
+    out.push(<PanelBloques key="lec" bloques={[{ type: "rows", k: E2("QUIÉN ABRIÓ ESTE CASO", "WHO OPENED THIS CASE"), items: k.lecturas.map((r, i) => ({ key: `lec${i}`, icon: "users", t: r.quien ?? E2("Alguien del equipo", "Someone on the team"), s: fe(r.at), chev: false, compact: true })) }]} />);
     return <div style={{ display: "flex", flexDirection: "column", gap: 12 }} data-screen-label="Soporte · caso" data-tk-abierto={k.num}>{out}</div>;
   }
 
