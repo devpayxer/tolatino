@@ -2639,3 +2639,17 @@ Informe: `docs/diseno/plan/revision-hallazgos.md` (claude/carril-revision).
 - [ ] **→ 9b** · GUA-3 · Corregir el título de una novedad «sin fecha» le pone vencimiento a 24 horas y la vuelve a publicar · se nota.
 - [ ] **→ 9b** · GUA-4 · Un cupón cuyo único uso se devolvió deja editar y al guardar dice que ya se usó · menor.
 - [ ] **→ 9b** · GUA-5 · En inglés, la vista previa de un plato nuevo dice «Agregar» · menor.
+
+### Dinero de citas (Hogar y Auto)
+
+Los dio el dueño al entregar `d2041b088`; ninguno frena y esta revisión no los ha visto en pantalla.
+
+- [ ] **→ 9b** · Transacciones: al repetir «Devolver» puede decir «Devueltos $X» con una parte todavía en camino · menor.
+- [ ] **→ 9b** · Transacciones: con algo pendiente en el depósito de seguridad, que esa pantalla no devuelve, sale el botón y contesta «lo devuelto cambió» · menor.
+- [ ] **→ 9b** · Soporte: al repetir un intento con una parte rechazada y otra en camino, dice «el caso se cierra solo» y no se cierra; «X de Y» cuenta solo lo reenviado · se nota.
+- [ ] **→ 9b** · Soporte: fuera de citas, el motivo de «no cabe» sale solo en español · menor.
+- [ ] **→ 9b** · Volver a la versión anterior de la app con devoluciones por partes en camino: sin probar. Se prueba antes de producción.
+- [ ] **→ 9b** · `planes.ts`, `visitaSinMarcar`: toma la cita antes que el cobro, al revés que los demás. Si choca se repite solo; según su prueba no se pierde ni se duplica dinero · menor.
+- [ ] **→ 9b** · Las fotos de la solicitud no se ven en la disputa ni en la ayuda de una cita que no se hizo · se nota.
+- [ ] **→ 9b** · El presupuesto no se reabre si el cliente cancela, si rechaza otra hora, si la cita vence sin respuesta, ni si se cerró antes de la migración 0772 · se nota.
+- [ ] **→ 9b** · En «hasta 3» se lee «Sin cargo de visita» aunque el negocio la marcó Gratis; «Llama directo» enseña el precio de hoy · menor.
