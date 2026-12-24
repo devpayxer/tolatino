@@ -778,7 +778,7 @@ export async function visitaSinMarcar(id: string): Promise<"nada" | "espera" | "
 }
 const datosVisita = async (id: string) => (await db().query<{ numero: string; biz: string; uid: string; negocio: string; dia: string; plan: string; plan_en: string; horas: number; pid: string | null; reciente: boolean; desde: string | null }>(
   `select v.number as numero, v.business_id as biz, v.user_id::text as uid, b.name as negocio, (v.scheduled_at at time zone ci.timezone)::date::text as dia, v.details#>>'{svc,es}' as plan, coalesce(nullif(v.details#>>'{svc,en}', ''), v.details#>>'{svc,es}') as plan_en,
-          cfg_int('plan_sinhecha_h') as horas, v.details->>'devCobro' as pid, (v.details->>'sinMarcar')::timestamptz > now() - interval '1 hour' as reciente, extract(epoch from (v.details->>'sinMarcar')::timestamptz)::bigint::text as desde
+          cfg_int('plan_sinhecha_h') as horas, v.details->>'devCobro' as pid, (v.details->>'sinMarcar')::timestamptz > now() - interval '1 hour' as reciente, (extract(epoch from (v.details->>'sinMarcar')::timestamptz) * 1000)::bigint::text as desde
      from operations v join businesses b on b.id = v.business_id join cities ci on ci.id = v.city_id where v.id = $1::bigint`, [id])).rows[0]!;
 /* Al negocio, una vez por plazo, con el enlace a la visita para marcarla. La primera hora se repite con su llave, por si el proceso se cortó. */
 async function avisarSinMarcar(id: string): Promise<void> {
