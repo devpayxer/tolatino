@@ -58,7 +58,7 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     const P = persona('Paz'), rp = resena(SALUD, P.id); await responder(SALUD, rp); a = await espera(() => (avisos(P.id).length ? avisos(P.id) : null)); console.log('   ', a);
     ok(a?.length === 1 && limpio(a[0], SALUD), 'Doctores: el neutro');
     ok(sql(`select push_private from notif_templates where key = 'sal_resena_resp'`) === 't', 'y al teléfono va como privado');
-    const op = (u, det) => sql(`insert into operations (number, kind, business_id, user_id, city_id, status, pay_mode, client_key, details) values ('ZR' || floor(random() * 1e8)::bigint, 'table', '${COMIDA}', '${u}', 'hzl', 'done', 'none', gen_random_uuid(), '${det}'::jsonb) returning id`);
+    const op = (u, det) => sql(`insert into operations (number, kind, business_id, user_id, city_id, status, pay_mode, client_key, details, scheduled_at, party_size) values ('ZR' || floor(random() * 1e8)::bigint, 'table', '${COMIDA}', '${u}', 'hzl', 'done', 'none', gen_random_uuid(), '${det}'::jsonb, now() - interval '1 day', 2) returning id`);
     const soloResena = (u) => avisos(u).filter((x) => /resena/.test(x));
     for (const [nom, det, neutro, que] of [['Olga', '{"neutro": true}', true, 'la de algo delicado en otro negocio: el neutro'], ['Nora', '{}', false, 'la de una reservación normal: el de siempre']]) {
       const u = persona(nom), r = resena(COMIDA, u.id, op(u.id, det)); await responder(COMIDA, r); a = await espera(() => (soloResena(u.id).length ? soloResena(u.id) : null));

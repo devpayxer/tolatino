@@ -41,6 +41,7 @@ Audiencia: vecino. Tema: pedidos._
 | El banco pide confirmar al renovar algo que no ves en la app (Pro, la renta de herramientas al recogerla) | Pro: te llega el aviso con el enlace a la hoja. La renta: el depósito y la renta se cobran al recogerla, sin ti en la app; si tu banco pide confirmar alguno de los dos, te llega el aviso con el enlace a la hoja (el depósito sigue retenido mientras confirmas la renta). Si no lo confirmas, no se cobra nada y te pedimos cambiar la tarjeta. |
 | Tu banco no confirma (o cierras sin confirmar) | No hay pedido ni cobro: prueba con otra tarjeta. |
 | Se envía dos veces el mismo pedido (doble toque) | Una sola retención: cada intento tiene su clave. |
+| El banco rechaza una tarjeta que acabas de guardar | Sigue en tu lista, pero no queda elegida para la próxima vez hasta que pague algo. La puedes quitar en Mi cuenta. |
 | Cambias de tarjeta después de un rechazo | Es un intento nuevo con la otra tarjeta, sin salir de la pantalla. |
 | Vuelves a probar con la misma tarjeta (ya tiene fondos, o la activaste) | También es un intento nuevo: se le vuelve a preguntar a tu banco. |
 | Tu banco no contestó y pagas con otra tarjeta | Primero se averigua qué pasó con la primera: si quedó retenida, se libera antes de usar la otra. Si todavía no se sabe, la pantalla lo dice y te pide esperar un par de minutos. No se te cobra dos veces. |
@@ -114,6 +115,7 @@ devoluciones siguen llegando a esa tarjeta. La que paga el Pro de tu negocio se 
 | The same order is sent twice (double tap) | Only one hold: each attempt has its own key. |
 | You removed the card on another screen while the payment screen was open | “That card is no longer saved: choose another.” Nothing is charged or held, and what you had on hold stays the same. |
 | A plan, a rental or something that repeats has a card you removed | It isn’t charged: it goes the same way as a declined card and we ask you to add another. |
+| The bank declines a card you just saved | It stays on your list, but it is not selected next time until it pays for something. You can remove it in My account. |
 | You switch cards after a decline | It is a new attempt with the other card, without leaving the screen. |
 | You try the same card again (it has funds now, or you activated it) | It is also a new attempt: your bank is asked again. |
 | Your bank did not answer and you pay with another card | We first find out what happened with the first one: if it was held, it is released before using the other. If it is not known yet, the screen says so and asks you to wait a couple of minutes. You are not charged twice. |

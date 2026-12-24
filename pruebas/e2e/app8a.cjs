@@ -129,7 +129,7 @@ const PUENTE = `if (window === window.top) {
     await pa.getByRole('textbox').first().fill(String(v));
     await pa.getByRole('textbox').last().fill(motivo);
     await boton(pa, 'Guardar').last().click();
-    await pa.getByText(/: build (mínimo|de aviso) |tiene que ser mayor|Ya tiene ese valor|Entre \d/).first().waitFor({ timeout: 8000 }).catch(() => undefined);
+    await pa.getByText(/: build (mínimo|de aviso) |tiene que ser mayor|Ya tiene ese valor|Entre \d|sin signo/).first().waitFor({ timeout: 8000 }).catch(() => undefined);
     return texto(pa);
   };
   T = await cambiar("To'Latino Puerta", 'iPhone', 'min', 10);
@@ -138,7 +138,9 @@ const PUENTE = `if (window === window.top) {
   T = await cambiar("To'Latino Puerta", 'iPhone', 'aviso', 8);
   ok(/tiene que ser mayor que el mínimo/.test(T) && sql(`select cfg_int('app_aviso_build_checkin_ios')`) === '0', 'el build de aviso por debajo del mínimo se rechaza (y no cambia nada)');
   T = await cambiar("To'Latino Puerta", 'iPhone', 'min', -5);
-  ok(/Entre/.test(T) && sql(`select cfg_int('app_min_build_checkin_ios')`) === '10', 'fuera de los límites se rechaza');
+  ok(/sin signo/.test(T) && sql(`select cfg_int('app_min_build_checkin_ios')`) === '10', 'un número con signo se rechaza y lo dice');
+  T = await cambiar("To'Latino Puerta", 'iPhone', 'min', 99999999);
+  ok(/Entre \d|demasiado grande/.test(T) && sql(`select cfg_int('app_min_build_checkin_ios')`) === '10', 'fuera de los límites se rechaza');
   // Como toda la Configuración: el valor nuevo vale en cada proceso a más tardar en 15 s (caché por proceso).
   await configLista();
   const pv = await pagina('puerta-5', 390, IOS + rot('checkin', 'ios', 5));

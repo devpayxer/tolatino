@@ -28,6 +28,7 @@ function formPuesto(c: Ctx, id: string | null, base: FormPuesto, listo: (r: { id
     { type: "field", k: E2("NÚMERO O LUGAR · OPCIONAL", "NUMBER OR SPOT · OPTIONAL"), val: F.lugar, onChange: (v) => poner({ lugar: v }), ph: E2("Puesto 4", "Stall 4"), max: 30 },
     { type: "chips", k: E2("DÍAS", "DAYS"), help: E2("Ninguno marcado = todos.", "None = all."),
       items: DIAS.map(([d, a, b]) => ({ l: es ? a : b, v: F.dias.includes(d) ? "selected" : "filter", onClick: () => poner({ dias: F.dias.includes(d) ? F.dias.filter((x) => x !== d) : [...F.dias, d] }) })) },
+    ...(F.nombre.trim().length < 2 ? [{ type: "note", tone: "warn", t: E2("Falta: el nombre del puesto.", "Still needed: the stall name.") } as Bloque] : []),
     { type: "acts", items: [{ l: id ? E2("Guardar datos", "Save details") : E2("Agregar puesto", "Add stall"), v: "primary", icon: "check", off: c.pending || F.nombre.trim().length < 2, onClick: () => c.run(() => puestosGuardar(c.d.id, id, F), id ? E2("Guardado.", "Saved.") : E2("Puesto agregado.", "Stall added."), (r) => { c.setUi({ [k]: undefined, nuevoPst: false }); listo(r); }) },
       ...(id ? [] : [{ l: E2("Mejor no", "Never mind"), v: "secondary", icon: "close", onClick: () => c.setUi({ nuevoPst: false, [k]: undefined }) }])] },
   ];
@@ -77,6 +78,7 @@ function detalle(c: Ctx, x: PstPanel, m: MiPuesto, p: PuestoPanel): Bloque[] {
   B.push({ type: "head", eye: E2("PUESTOS DEL MERCADO", "MARKET STALLS"), onBack: volver, t: m.nombre, s: estadoPuesto(c, p) });
   if (x.cat) {
     const i = p.invitacion, V = (c.ui[`invPst${p.id}`] as { n: string; t: string } | undefined) ?? { n: "", t: "" }, poner = (y: Partial<typeof V>) => c.setUi({ [`invPst${p.id}`]: { ...V, ...y } });
+    const sinTel = V.t.replace(/\D/g, "").length < 10;
     B.push({ type: "group", k: E2("QUIÉN LO LLEVA", "WHO RUNS IT"), first: true });
     if (p.vendedor) B.push({ type: "rows", items: [{ icon: "users", t: p.vendedor.nombre, s: E2("Maneja sus productos y sus apartados desde Mi puesto.", "Manages their items and reservations from My stall."), acts: [{ l: E2("Quitar vendedor", "Remove vendor"), v: "secondary", off: c.pending,
       onClick: () => { if (window.confirm(E2("¿Quitar a este vendedor? Deja de ver el puesto al momento y lo llevas tú.", "Remove this vendor? They lose access right away and you run it."))) c.run(() => puestosQuitarVendedor(c.d.id, p.id), E2("Quitado.", "Removed.")); } }] }] });
@@ -87,7 +89,8 @@ function detalle(c: Ctx, x: PstPanel, m: MiPuesto, p: PuestoPanel): Bloque[] {
       }
       B.push({ type: "field", k: E2("NOMBRE DEL VENDEDOR", "VENDOR NAME"), val: V.n, onChange: (v) => poner({ n: v }), ph: "Tomás", max: 40 },
         { type: "field", k: E2("SU TELÉFONO", "THEIR PHONE"), val: V.t, onChange: (v) => poner({ t: v }), ph: "570 555 0134", im: "tel", max: 20 },
-        { type: "acts", items: [{ l: i ? E2("Invitar de nuevo", "Invite again") : E2("Invitar", "Invite"), v: "primary", icon: "plus", off: c.pending || V.n.trim().length < 2 || V.t.replace(/\D/g, "").length < 10, onClick: () => c.run(() => puestosInvitar(c.d.id, p.id, V.n, V.t), E2("Listo: dile el código.", "Done: tell them the code."), () => c.setUi({ [`invPst${p.id}`]: undefined })) }] });
+        ...((() => { const L = [V.n.trim().length < 2 && E2("su nombre", "their name"), sinTel && E2("su teléfono con 10 números", "their 10-digit phone")].filter(Boolean); return L.length ? [{ type: "note", tone: "warn", t: `${E2("Falta: ", "Still needed: ")}${L.join(" · ")}.` } as Bloque] : []; })()),
+        { type: "acts", items: [{ l: i ? E2("Invitar de nuevo", "Invite again") : E2("Invitar", "Invite"), v: "primary", icon: "plus", off: c.pending || V.n.trim().length < 2 || sinTel, onClick: () => c.run(() => puestosInvitar(c.d.id, p.id, V.n, V.t), E2("Listo: dile el código.", "Done: tell them the code."), () => c.setUi({ [`invPst${p.id}`]: undefined })) }] });
     }
     B.push({ type: "group", k: E2("DATOS DEL PUESTO", "STALL DETAILS") }, ...formPuesto(c, p.id, { nombre: p.nombre, lugar: p.lugar ?? "", dias: p.dias }, () => undefined));
   }

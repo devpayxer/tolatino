@@ -16,11 +16,13 @@ import { notaCobros } from "./cobros-permiso";
 import { evpCancelarNeg, evpGuardar, evpNoPuedo, evpProponer } from "./acciones-evento-privado";
 import { ayudaCita } from "./Citas";
 import type { Ctx, Sec } from "./Panel";
+import { centavosDe, leerDinero, malEscrito, noSiMal, tecleo, cajaDinero } from "@/lib/dinero-comun";
 import { enEspera } from "./cobro-espera";
 import { fechaEn } from "@/lib/zona";
 
 export type EvpData = { hoy?: FilaEvp[]; det?: EvpPanelV | null; aj?: AjustesEvp & { min: number; tarjeta: boolean } };
-const cents = (s: string) => Math.round((Number(String(s).replace(/[^\d.]/g, "")) || 0) * 100);
+/* Vacío = 0; mal escrito = NaN (la caja dice por qué y no se manda). */
+const cents = (s: string) => centavosDe(s, 0);
 const usd = (c: number | null | undefined) => (c == null ? "" : String(c / 100));
 const restan = (ms: number | null) => { if (!ms) return null; const h = (ms - Date.now()) / 36e5; return h > 0 ? Math.max(1, Math.round(h)) : 0; };
 
@@ -72,7 +74,7 @@ export function evpAjustes(c: Ctx): Sec {
   out.push({ type: "group", k: E2("DÓNDE LOS SIENTAS", "WHERE YOU SEAT THEM") },
     { type: "chips", k: E2("ÁREAS", "AREAS"), items: ["salon", "terraza", "barra"].map((k) => ({ l: es ? AREAS_EVP[k]!.es : AREAS_EVP[k]!.en, v: v.areas.includes(k) ? "selected" : "filter", onClick: () => F.set({ areas: v.areas.includes(k) ? v.areas.filter((z) => z !== k) : [...v.areas, k] }) })) },
     { type: "rows", items: [{ icon: "home", t: E2("Todo el local", "The whole place"), s: v.whole ? E2("Cierras el local para el grupo, con su cargo.", "You close the place for the group, with its charge.") : E2("No se ofrece.", "Not offered."), tgOn: v.whole, onTg: () => F.set({ whole: !v.whole }), chev: false }] });
-  if (v.whole) out.push({ type: "field", k: E2("CARGO POR TODO EL LOCAL · DÓLARES", "WHOLE PLACE CHARGE · DOLLARS"), val: v.wholeUsd, pre: "$", im: "decimal", ph: "0", help: E2("0 = sin cargo", "0 = no charge"), onChange: (x) => F.set({ wholeUsd: x.replace(/[^\d.]/g, "").slice(0, 8) }) });
+  if (v.whole) out.push(cajaDinero(E2, { k: E2("CARGO POR TODO EL LOCAL · DÓLARES", "WHOLE PLACE CHARGE · DOLLARS"), val: v.wholeUsd, cero: true, ph: "0", help: E2("0 = sin cargo", "0 = no charge"), onChange: (x) => F.set({ wholeUsd: x }) }));
   // Menús
   out.push({ type: "group", k: E2("MENÚS · PRECIO POR PERSONA", "MENUS · PRICE PER PERSON"), link: v.menus.length < 8 ? E2("Agregar", "Add") : undefined,
     onLink: () => { F.set({ menus: [...v.menus, { k: Math.random().toString(36).slice(2, 10), es: "", en: "", des: "", desEn: "", cents: null, usd: "" }] }); c.setUi({ evpMi: v.menus.length }); } });
@@ -83,7 +85,7 @@ export function evpAjustes(c: Ctx): Sec {
     out.push({ type: "field", k: E2("NOMBRE", "NAME"), val: z.es, max: 60, ph: E2("Ej.: Buffet criollo", "E.g.: Creole buffet"), onChange: (x) => set({ es: x.slice(0, 60) }) },
       { type: "field", k: E2("NOMBRE EN INGLÉS · OPCIONAL", "NAME IN ENGLISH · OPTIONAL"), val: z.en, max: 60, onChange: (x) => set({ en: x.slice(0, 60) }) },
       { type: "field", k: E2("QUÉ TRAE", "WHAT IT INCLUDES"), val: z.des ?? "", max: 120, area: true, rows: 2, onChange: (x) => set({ des: x.slice(0, 120) }) },
-      { type: "field", k: E2("PRECIO POR PERSONA · VACÍO = QUE ME PROPONGAN", "PRICE PER PERSON · EMPTY = LET THEM SUGGEST"), val: z.usd, pre: "$", im: "decimal", onChange: (x) => set({ usd: x.replace(/[^\d.]/g, "").slice(0, 7) }) });
+      cajaDinero(E2, { k: E2("PRECIO POR PERSONA · VACÍO = QUE ME PROPONGAN", "PRICE PER PERSON · EMPTY = LET THEM SUGGEST"), val: z.usd, cero: true, onChange: (x) => set({ usd: x }) }));
   }
   // Extras
   out.push({ type: "group", k: E2("EXTRAS", "EXTRAS"), link: v.extras.length < 10 ? E2("Agregar", "Add") : undefined,
@@ -94,7 +96,7 @@ export function evpAjustes(c: Ctx): Sec {
     const z = v.extras[xi]!, set = (p: Partial<FormA["extras"][number]>) => F.set({ extras: v.extras.map((y, j) => (j === xi ? { ...y, ...p } : y)) });
     out.push({ type: "field", k: E2("NOMBRE", "NAME"), val: z.es, max: 60, ph: E2("Ej.: Decoración", "E.g.: Decorations"), onChange: (x) => set({ es: x.slice(0, 60) }) },
       { type: "field", k: E2("NOMBRE EN INGLÉS · OPCIONAL", "NAME IN ENGLISH · OPTIONAL"), val: z.en, max: 60, onChange: (x) => set({ en: x.slice(0, 60) }) },
-      { type: "field", k: E2("PRECIO · VACÍO = LO COTIZAS · 0 = SIN CARGO", "PRICE · EMPTY = YOU QUOTE IT · 0 = NO CHARGE"), val: z.usd, pre: "$", im: "decimal", onChange: (x) => set({ usd: x.replace(/[^\d.]/g, "").slice(0, 7) }) });
+      cajaDinero(E2, { k: E2("PRECIO · VACÍO = LO COTIZAS · 0 = SIN CARGO", "PRICE · EMPTY = YOU QUOTE IT · 0 = NO CHARGE"), val: z.usd, cero: true, onChange: (x) => set({ usd: x }) }));
   }
   out.push({ type: "rows", k: E2("ASÍ LO VE EL CLIENTE", "HOW THE CLIENT SEES IT"), items: ([
     ["users", E2(`Grupos de ${v.minParty} a ${v.capacity} personas.`, `Groups of ${v.minParty} to ${v.capacity} guests.`)],
@@ -103,10 +105,10 @@ export function evpAjustes(c: Ctx): Sec {
     ["bubble", E2(`${d.name} suele responder en ${v.replyH} h.`, `${d.name} usually replies within ${v.replyH} h.`)],
   ] as [string, string][]).map(([icon, t]) => ({ icon, t, compact: true, chev: false })) });
   const malo = !v.areas.length ? E2("al menos un área", "at least one area") : !v.menus.length || v.menus.some((z) => z.es.trim().length < 2) ? E2("el nombre de cada menú", "each menu's name") : v.extras.some((z) => z.es.trim().length < 2) ? E2("el nombre de cada extra", "each extra's name") : "";
-  if (malo && F.dirty) out.push({ type: "note", tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${malo}.` });
+  if (malo && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${malo}.` });
   return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: !malo, toast: E2("Guardado · el cliente ya lo ve así.", "Saved · clients see it like this now."), onDone: () => c.setUi({ evpMi: null, evpXi: null }),
-    apply: (x: FormA) => evpGuardar(d.id, { on: x.on, minParty: x.minParty, capacity: x.capacity, leadDays: x.leadDays, depositPct: x.depositPct, areas: x.areas, wholeCents: x.whole ? cents(x.wholeUsd) : null, replyH: x.replyH,
-      menus: x.menus.map((z) => ({ k: z.k, es: z.es, en: z.en, des: z.des, desEn: z.desEn, cents: z.usd === "" ? null : cents(z.usd) })), extras: x.extras.map((z) => ({ k: z.k, es: z.es, en: z.en, cents: z.usd === "" ? null : cents(z.usd) })) }) } };
+    apply: (x: FormA, ok) => noSiMal([x.whole ? x.wholeUsd : "", leerDinero], ...x.menus.map((z) => [z.usd, leerDinero] as const), ...x.extras.map((z) => [z.usd, leerDinero] as const)) ?? evpGuardar(d.id, { on: x.on, minParty: x.minParty, capacity: x.capacity, leadDays: x.leadDays, depositPct: x.depositPct, areas: x.areas, wholeCents: x.whole ? cents(x.wholeUsd) : null, replyH: x.replyH,
+      menus: x.menus.map((z) => ({ k: z.k, es: z.es, en: z.en, des: z.des, desEn: z.desEn, cents: z.usd === "" ? null : cents(z.usd) })), extras: x.extras.map((z) => ({ k: z.k, es: z.es, en: z.en, cents: z.usd === "" ? null : cents(z.usd) })) }, ok) } };
 }
 
 /* ── El detalle (det evp:EP-…) ── */
@@ -205,17 +207,17 @@ export function evpDetalle(c: Ctx): Sec {
     out.push({ type: "chips", k: E2("DURA", "LASTS"), items: DURACIONES.map((n) => ({ l: `${n} h`, v: B.horas === n ? "selected" : "filter", onClick: () => set({ horas: n }) })) });
     B.lines.forEach((l, i) => {
       out.push({ type: "field", k: `${E2("LÍNEA", "LINE")} ${i + 1}${l.k === "menu" ? E2(" · MENÚ × PERSONAS", " · MENU × GUESTS") : ""}`, val: l.l, max: 80, onChange: (v) => setL(i, { l: v.slice(0, 80) }) });
-      out.push({ type: "field", k: `${l.k === "menu" ? E2("PRECIO POR PERSONA", "PRICE PER PERSON") : E2("PRECIO", "PRICE")} · ${E2("DÓLARES", "DOLLARS")}${l.q > 1 ? ` · × ${l.q}` : ""}`, val: l.usd, pre: "$", im: "decimal", ph: "0", onChange: (v) => setL(i, { usd: v.replace(/[^\d.]/g, "").slice(0, 8) }) });
+      out.push(cajaDinero(E2, { k: `${l.k === "menu" ? E2("PRECIO POR PERSONA", "PRICE PER PERSON") : E2("PRECIO", "PRICE")} · ${E2("DÓLARES", "DOLLARS")}${l.q > 1 ? ` · × ${l.q}` : ""}`, val: l.usd, cero: true, ph: "0", onChange: (v) => setL(i, { usd: v }) }));
       if (l.k !== "menu") out.push({ type: "acts", items: [{ l: E2("Quitar línea", "Remove line"), v: "ghost", icon: "trash", onClick: () => set({ lines: B.lines.filter((_, j) => j !== i) }) }] });
     });
     out.push({ type: "acts", items: [{ l: E2("Agregar línea", "Add line"), v: "secondary", icon: "plus", off: B.lines.length >= 20, onClick: () => set({ lines: [...B.lines, { k: "otro", l: "", q: 1, usd: "" }] }) }] });
     out.push({ type: "field", area: true, rows: 3, max: 300, k: E2("QUÉ INCLUYE · EL CLIENTE LO VE", "WHAT IT INCLUDES · THE CLIENT SEES IT"), val: B.incluye, count: `${B.incluye.length}/300`, ph: E2("Ej.: comida, refrescos, el salón por 3 horas, servicio de meseros.", "E.g.: food, soft drinks, the room for 3 hours, wait staff."), onChange: (v) => set({ incluye: v.slice(0, 300) }) });
     if (B.tipo !== "change") out.push({ type: "field", area: true, rows: 2, max: 300, k: B.tipo === "alt" ? E2("POR QUÉ OTRA FECHA · EL CLIENTE LO VE", "WHY ANOTHER DATE · THE CLIENT SEES IT") : E2("NOTA · OPCIONAL", "NOTE · OPTIONAL"), val: B.nota, onChange: (v) => set({ nota: v.slice(0, 300) }) });
-    const L = B.lines.map((l) => ({ q: l.q, unit: cents(l.usd) })), pv = vistaPrevia(L, x.taxBp, B.tipo === "change" ? 0 : x.aj.depositPct);
+    const L = B.lines.map((l) => ({ q: l.q, unit: cents(l.usd) || 0 })), pv = vistaPrevia(L, x.taxBp, B.tipo === "change" ? 0 : x.aj.depositPct);
     const depV = B.tipo === "change" ? (x.acuerdo?.dep ?? 0) : pv.dep;
     out.push({ type: "kv", items: [{ k: E2("SUBTOTAL", "SUBTOTAL"), v: dinero(pv.sub) }, { k: `${E2("IMPUESTO", "TAX")} ${(x.taxBp / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })} %`, v: dinero(pv.tax) }, { k: "TOTAL", v: dinero(pv.tot) },
       { k: B.tipo === "change" ? E2("DEPÓSITO YA PAGADO", "DEPOSIT ALREADY PAID") : `${E2("DEPÓSITO AL ACEPTAR", "DEPOSIT ON ACCEPT")} · ${x.aj.depositPct} %`, v: dinero(depV) }, { k: E2("TE PAGA EN EL LOCAL", "PAYS YOU THERE"), v: dinero(Math.max(0, pv.tot - depV)) }] });
-    const falta = B.lines.some((l) => l.l.trim().length < 2) ? E2("el nombre de cada línea", "each line's name") : B.lines.some((l) => l.usd === "") ? E2("el precio de cada línea", "each line's price") : B.incluye.trim().length < 4 ? E2("qué incluye", "what it includes")
+    const falta = B.lines.some((l) => l.l.trim().length < 2) ? E2("el nombre de cada línea", "each line's name") : B.lines.some((l) => !(centavosDe(l.usd) >= 0)) ? E2("el precio de cada línea", "each line's price") : B.incluye.trim().length < 4 ? E2("qué incluye", "what it includes")
       : B.tipo !== "quote" && (!/^\d{4}-\d{2}-\d{2}$/.test(B.fecha) || B.m == null) ? E2("la fecha y la hora", "the date and time") : B.tipo === "change" && pv.tot < depV ? E2("un total que no sea menor que el depósito pagado", "a total not lower than the paid deposit") : "";
     out.push({ type: "note", tone: falta ? "warn" : "info", t: falta ? `${E2("Falta: ", "Missing: ")}${falta}.` : B.tipo === "change" ? E2(`Al mandarlo, el cliente decide en ${x.cfg.propuestaH} h. No se le cobra nada más: el depósito ya pagado se descuenta.`, `When sent, the client decides within ${x.cfg.propuestaH} h. Nothing more is charged: the paid deposit is taken off.`)
       : E2(`To’Latino calcula el impuesto, el total y el depósito al mandarla. Vale ${x.cfg.propuestaH} h; cancelar gratis hasta ${x.cfg.cancelarH} h antes. Nada se cobra hasta que acepte.`, `To’Latino calculates the tax, total and deposit when sent. Valid ${x.cfg.propuestaH} h; free cancellation up to ${x.cfg.cancelarH} h before. Nothing is charged until they accept.`) });

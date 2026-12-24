@@ -13,6 +13,10 @@ Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 - **Productos · Seguridad · S-48 (Mercados).** Se cobra solo lo que la persona vio; corregir un pedido mandado pide un nuevo OK. Si se cancela antes de retener de más, ya no se retiene nada. Soltar lo de más se reintenta y avisa al equipo al tercer fallo.
 - **Productos · Seguridad · S-86 (rentas).** Los días tarde se piden, con al menos 24 h para contestar y tope; el depósito se cobra una sola vez, con todo resuelto.
 - **Comida 2.** El cupo por persona de un negocio Free rige también en Comida.
+- **24 dic · ADM-10 y COM-19 · La coma en los precios.** «12,50» se publicaba a $1,250. Ahora «12,50» y «12.50» son 12.50; «1,250», «1,250.00» y «1.250,00» son 1250; «1.250», «12,5,0» y los decimales de más no se guardan y dicen cómo escribirlo. Mientras se escribe, debajo sale «Se lee $12.50». Un precio que cambia diez veces o más se confirma. Comparado con Shopify y Square. La revisión de otro modelo cazó un tope cien veces más alto en la carta por foto: arreglado, con regla en el guardián. Opus escribió; Fable revisó.
+- **Arreglos · Seguridad · S-47 · Los papeles.** Los papeles de repartidor y las constancias RAMP entran en la misma protección que fotos y videos. Un documento no aprobado ya no se abre desde la cuenta del repartidor: ve el motivo y sube otro.
+- **Planes · Seguridad · S-96.** Hecho.
+- **Comida · Tu pedido cancelado o vencido (S-82, la parte de comida).** Quien cancela su pedido o lo ve vencer recibe un solo aviso con lo que pasó con su dinero.
 - **Arreglos · Seguridad · S-47 y S-84.** Un video está en su dirección pública mientras se ve en la página. El equipo lo ve, lo oculta y lo restaura con motivo y registro. Sin Pro deja de verse y vuelve solo con Pro; el dueño lo lee antes de cambiar de plan. Un video retenido se conserva igual que una foto; al levantarlo vuelve a revisión, nunca directo a la página.
 - **Arreglos · COM-22.** Quien escribe una reseña recibe un aviso cuando el negocio le responde, uno por respuesta, con su interruptor en Mi cuenta › Avisos. En Doctores y en lo delicado, neutro.
 - **Arreglos · AUT-60.** Los avisos de reseña nueva, equipo, quedan pocos y alcohol abren su pantalla del panel; antes daban «No encontramos esta página». Los ya mandados también abren bien.
@@ -24,6 +28,8 @@ Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 - **Alta · VIII · Seguridad · S-72 · La cuenta de cobro es de cada dueño.** Mirar: Cobros > Cambiar banco (con código); Negocio 360° > Dinero > Cuentas anteriores. La historia de operaciones y clientes se queda con el negocio. No se sirve sin la parte de eventos (1247, carril Equipo). El freno de cambio de dueño con cuenta de cobro sigue puesto.
 - **Alta · IX · Escrito a mano.** Mirar: Colas > Escrito a mano; el editor de un artículo en revisión. Los platos leídos de una foto de la carta pasan por la misma revisión.
 - **Alta · din9paga** cuenta los ajustes de DoorDash de la semana.
+- **Comida 2 · C-11a.** Mirar: un pedido listo dice desde qué hora lo está y hasta cuándo se guarda; al mover la hora aceptada se mueve la de llegada; «Cerrar por hoy» y «Quitar» preguntan si hay gente en la fila.
+- **Fiestas · Seguridad · S-46, S-48, S-59 y S-62.** Mirar: un paquete se vende solo en los días que marca el negocio; al pedir y al cancelar rige lo que la persona vio. La calle, la nota y los motivos de una fiesta se borran a los 30 días de su fecha; con una ayuda, un caso o una disputa abierta, esperan.
 - **Unión de Alta y Arreglos.** 1332: la liquidación de una fecha mira de qué dueño era y si los pagos del organizador están congelados.
 
 ## 24 dic · Paquete 5b, lo que hizo cada carril (en el sandbox; decidido por Claude y reversible salvo que se diga)
