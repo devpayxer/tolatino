@@ -96,8 +96,8 @@ const plazoDice = async (p, momento, re, n) => { const l = visible(p, `[data-pla
       ok(/Si no respondes antes (de las?|de mañana|del) /.test(limpio(await p.locator('body').innerText())), `panel ${l}: la hora límite con su día`); await foto(p, `panel-cita-${l}`, p.getByText(/Si no respondes antes de/).filter({ visible: true }).first());
       await p.goto(B + `/panel/${bell.id}/vendes/citas`); const h = p.getByText('PLAZO PARA CONTESTAR UNA CITA').filter({ visible: true }).first(); await h.waitFor({ timeout: 20000 }); await foto(p, `panel-plazo-${l}`, h);
     }
-    // El panel en inglés escribe la fecha del historial como allá: 12/23, no 23/12.
-    const [mm, dd] = sql(`select to_char(sent_at at time zone '${TZ}', 'FMMM') || ' ' || to_char(sent_at at time zone '${TZ}', 'FMDD') from operations where number = '${c3}'`).split(' ');
+    // El panel en inglés escribe la fecha del historial como allá: 12/23, no 23/12. La fecha es la del paso guardado (la de `sent_at` se retrasó 12 h arriba y, antes del mediodía, cae en el día anterior).
+    const [mm, dd] = sql(`select to_char(e.at at time zone '${TZ}', 'FMMM') || ' ' || to_char(e.at at time zone '${TZ}', 'FMDD') from operation_events e join operations o on o.id = e.operation_id where o.number = '${c3}' and e.kind = 'sent'`).split(' ');
     const en = await pc(Dora); await enIngles(en.context()); await en.goto(B + `/panel/${bell.id}/hoy?det=cita:${c3}`); await en.getByText(/Booking #|Cita #/).filter({ visible: true }).first().waitFor({ timeout: 20000 });
     const fechas = limpio(await en.locator('body').innerText()); ok(Number(dd) > 12 ? fechas.includes(`· ${mm}/${dd}`) && !fechas.includes(`· ${dd}/${mm}`) : fechas.includes(`· ${mm}/${dd}`), `panel en inglés: el historial dice ${mm}/${dd}`); await en.context().close();
     await Dora.p.getByRole('button', { name: '4 h', exact: true }).filter({ visible: true }).first().click(); await Dora.p.getByRole('button', { name: /^Guardar/ }).filter({ visible: true }).first().click();
