@@ -1403,7 +1403,7 @@ export async function planVista(userId: string, numero: string): Promise<PlanVis
     const V = (await db().query<{ fecha: string; cita: string; m: number; repone: boolean; viva: boolean }>(
       `select (scheduled_at at time zone $2)::date::text as fecha, number as cita, (extract(hour from scheduled_at at time zone $2) * 60 + extract(minute from scheduled_at at time zone $2))::int as m, details ? 'repone' as repone, status = 'confirmed' and scheduled_at > now() as viva
          from operations where kind = 'appointment' and details->>'plan' = $1 and (scheduled_at at time zone $2)::date >= (now() at time zone $2)::date
-          and (status in ('confirmed', 'done') or status = 'cancelled' and cancel_reason in ('negocio', 'no_llego', 'lic_vencida')) order by scheduled_at limit 24`, [numero, p.tz])).rows;
+          and (status in ('confirmed', 'done') or status = 'cancelled' and cancel_reason in ${REPONEN_SQL}) order by scheduled_at limit 24`, [numero, p.tz])).rows;
     for (const v of V) if (v.viva) proximas.push({ fecha: v.fecha, cita: v.cita, m: v.m, repone: v.repone });
     let f = p.st === "paused" && !p.pausaMes ? null : p.next; // HOG-7 · en pausa de un mes vuelve en su próxima visita, no en la que se acaba de quitar
     if (!f && p.st === "paused") f = siguienteVisita(addD(hoyEn(), 0), p.dow, p.nth, p.meses);

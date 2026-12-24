@@ -11,10 +11,11 @@ const L = "apps/web/lib/cita-licencia.ts", DM = "packages/db/migrations", M = `$
 const u = (t) => t.replace(/--[^\n]*/g, "").replace(/\s+/g, " ");
 const ESCRIBE = /('lic_(vencida|renovada)'\s*,|-\s*'lic_(vencida|renovada)'|\{lic_(vencida|renovada)\}|\blic_(vencida|renovada)\s*:|[{,]\s*["']lic_(vencida|renovada)["']\s*:)/;
 const ROTULO = 'lic_vencida: ["El cliente canceló: venció la licencia del negocio", '; // el nombre del motivo en Super Admin (admin-tx › MOTIVO_CITA): no es la marca
+const TABLA = ['"lic_vencida": { vuelve: true, llave: "cx-", repone: true, garantia: true, cuenta: "negocio", sinAyuda: true },', 'lic_vencida: { es: "La licencia del negocio venció", en: "The business license expired" },']; // la razón en la lista de razones (cita-razones, sin sql): tampoco
 
 export function licenciaVenceAvisa({ readFileSync, readdirSync, existsSync, falla, sinComent, codigo }) {
   for (const f of [L, M]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de la licencia que vence con citas");
-  for (const f of codigo.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x) && x !== L && !x.startsWith("apps/web/lib/datos/"))) if (ESCRIBE.test(sinComent(f).replace(ROTULO, ""))) falla(G, f, 0, "la marca de licencia vencida de una cita se escribe solo en lib/cita-licencia.ts");
+  for (const f of codigo.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x) && x !== L && !x.startsWith("apps/web/lib/datos/"))) if (ESCRIBE.test((f === "apps/web/lib/cita-razones.ts" ? TABLA : [ROTULO]).reduce((t, z) => t.replace(z, ""), sinComent(f)))) falla(G, f, 0, "la marca de licencia vencida de una cita se escribe solo en lib/cita-licencia.ts");
   const s = u(sinComent(L)), m = u(readFileSync(M, "utf8"));
   if (!s.includes("o.status = 'confirmed' and coalesce(o.status_detail, '') in ('', 'road') and o.details->>'rubro' = 'hogar'") || (s.match(/where o\.kind = 'appointment' and \$\{SIN_EMPEZAR\} and /g) ?? []).length !== 3 || (s.match(/o\.scheduled_at > now\(\)/g) ?? []).length !== 3) falla(G, L, 0, "se marca, se desmarca o se avisa una cita que no es del hogar, no está confirmada, ya empezó o ya pasó");
   if (!s.includes("licencia_para(o.business_id, ${ITEM}) = 'vencida' order by") || !s.includes("licencia_para(o.business_id, ${ITEM}) = 'vale' order by")) falla(G, L, 0, "la marca no sale de licencia_para: se pone sin que venciera o se quita sin que vuelva a valer");
