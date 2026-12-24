@@ -110,6 +110,8 @@ export type Cobrado = { ok: true; pi: string; marca: string | null; l4: string |
    cuando la renovación esperaba que quien la paga la confirmara con su banco y no se confirmó: lo que pasó, y que no se cobró nada. */
 export const RENOV_VENCIDA: Bi = { es: "no se confirmó con tu banco a tiempo y no se cobró nada", en: "it was not confirmed with your bank in time and nothing was charged" };
 export const RENOV_BANCO_NO: Bi = { es: "tu banco no confirmó el cobro y no se cobró nada", en: "your bank did not confirm the charge and nothing was charged" };
+/* 23 dic (dinero) · El período que tocaba renovar ya pasó entero (el barrido estuvo parado): no se cobra (lib/planes.ts, lo parado no se cobra). */
+export const RENOV_PASADA: Bi = { es: "las fechas que tocaba renovar ya pasaron y no se cobró nada", en: "the dates to renew had already passed and nothing was charged" };
 export const RENOV_APAGADA: Bi = { es: "apagaste la renovación antes de confirmarla con tu banco y no se cobró nada", en: "you turned off the renewal before confirming it with your bank and nothing was charged" };
 /* 29 nov (revisión de Fable de 61f4aba) · Cuando lo que se renovaba dejó de estar publicado mientras esperaba al banco (el patrocinio de un evento no se puede
    aplicar a un evento que no se ve: la base no lo deja). */
@@ -1000,6 +1002,8 @@ async function vencerUno(id: string): Promise<Vencido | null> {
     if (otro?.n) motivo = YA_TIENE;
     else if (!mandada && vivos >= P.puestos) motivo = { es: "no quedaba puesto", en: "there was no slot left" };
     else if (!tarjeta) motivo = { es: "la tarjeta ya no está guardada", en: "the card is no longer saved" };
+    // 23 dic (dinero) · Un período que ya pasó entero no se cobra: termina con su motivo. Una renovación ya mandada sigue por su camino.
+    if (!mandada && Date.parse(f.b) <= Date.now()) motivo = RENOV_PASADA;
     if (motivo && camino && !mandada) await CF.soltarSinMandar(camino.id, motivo.en.replace(/\W+/g, "_").slice(0, 60));
     if (!motivo) {
       const centavos = s.duration === "week" ? P.week : P.month, idem = `pat-negocio-renov-${id}`;

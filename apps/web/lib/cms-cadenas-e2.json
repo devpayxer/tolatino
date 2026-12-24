@@ -5495,6 +5495,7 @@
   {"id":"ADM-PLANES.e2-3a369f8c4864","es":"Stripe lo corrigió; el libro ya cuadra.","en":"Stripe fixed it; the ledger balances now.","max_len":70,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-3af1ab4df937","es":"CONCILIACIÓN DIARIA · STRIPE CONTRA NUESTRO LIBRO","en":"DAILY RECONCILIATION · STRIPE VS. OUR LEDGER","max_len":80,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-3c4869ec841b","es":"Sin diferencias","en":"No differences","max_len":40,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
+  {"id":"ADM-PLANES.e2-3cc87e3431ba","es":"Mes con servicio que no se cobró","en":"Month with service that was not charged","max_len":60,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-3e0d72534ee4","es":"La devolución se hizo fuera de Stripe","en":"The refund was made outside Stripe","max_len":60,"locked":false,"n":2,"donde":["app/admin/Planes.tsx","app/admin/Reparto9w.tsx"]},
   {"id":"ADM-PLANES.e2-3e2ab9e2dac0","es":"Pro sin cobro por N días; después vuelve a Free y su contenido Pro se guarda.","en":"Pro at no charge for N days; then it goes back to Free and its Pro content is kept.","max_len":130,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-3f458e601ac7","es":"Comisiones","en":"Fees","max_len":40,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},

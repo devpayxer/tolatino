@@ -271,9 +271,22 @@ async function periodoQueCorre(k: PoolClient, s: Fila, desde: number): Promise<n
   for (let i = 0; i < 240; i++) {
     const fin = Date.parse(await finDelPeriodo(k, s.business_id, desde, s.cycle));
     if (!(fin > desde) || fin > Date.now()) break;
+    await perdonadoPro(k, s, desde);
     desde = fin;
   }
   return desde;
+}
+/* 23 dic (dinero) · Un período de Pro que se perdona con Pro encendido y el negocio publicado: una alerta por período al equipo de dinero (served_unbilled). El que
+   ya tiene su cobro (hecho, en camino o esperando al banco) no cuenta. */
+async function perdonadoPro(k: PoolClient, s: Fila, desde: number): Promise<void> {
+  const ini = new Date(desde).toISOString(), x = (await k.query<{ n: string; ciudad: string | null }>(
+    `select b.name as n, b.city_id as ciudad from businesses b join business_stats_cache st on st.business_id = b.id where b.id = $1 and b.status = 'active' and st.plan = 'pro'
+        and not exists (select 1 from subscription_charges z where z.business_id = b.id and z.period_start = $2::timestamptz and z.status in ('pending', 'action', 'done'))`, [s.business_id, ini])).rows[0];
+  if (!x) return;
+  const monto = precio(s.cycle), dia = ini.slice(0, 10);
+  await (await import("./dinero-alertas")).alertar("served_unbilled", `pro:${s.business_id}:${ini}`, { monto, negocio: s.business_id, ciudad: x.ciudad, detalle: {
+    es: `${x.n} siguió con Pro en el período que empezó el ${dia} y ese período (${money(monto)}) no se cobró: los cobros estuvieron parados y lo parado no se cobra solo. Decide si se arregla con el negocio.`,
+    en: `${x.n} kept Pro during the period that started on ${dia} and that period (${money(monto)}) was not charged: charges were stopped, and stopped time is not charged automatically. Decide whether to settle it with the business.` } });
 }
 /* El período cobrado (paso 3): la intención 'done' (una vez: quien llegue segundo, otra pestaña o el barrido, no aplica ni avisa nada), Pro activo
    hasta la fecha y el evento, en UNA transacción; después el aviso y el recibo.

@@ -44,6 +44,7 @@ panel._
 | Ya tienes uno en esas fechas | No deja comprar otro que se cruce. Usa **Renovar** para seguir después del que tienes. |
 | Renovar solo encendido | Al terminar, se cobra el mismo plazo con tu tarjeta y sigue sin cortes. Te llega «Tu patrocinio se renovó». |
 | Renovar solo y la tarjeta no pasa (o ya no hay puesto) | Termina y te avisamos por qué: «Tu patrocinio no se renovó». Puedes comprar otro. |
+| Renovar solo y las fechas que tocaban ya pasaron enteras (To'Latino estuvo parado) | No se cobra lo que no saliste: termina y te avisamos («las fechas que tocaba renovar ya pasaron y no se cobró nada»). Igual con el de un evento. |
 | Renovar solo encendido y ya compraste el siguiente («Renovar otra semana / otro mes») | No se cobra dos veces: sigue el que compraste y la renovación sola no cobra nada. Si tienes otro patrocinio en esas fechas, tampoco: «no se renovó: ya tenías otro patrocinio en esas fechas y no se cobró nada». |
 | Terminar antes (uno activo) | Dejas de salir al momento. **Lo pagado no se devuelve** (lo dice la pantalla antes de confirmar). |
 | Cancelar una reserva (no empezó) | No llega a empezar y **pedimos la devolución de todo** a tu tarjeta (así lo dice antes de confirmar). Cuando sale, te llega «Te devolvimos lo que no se usó». |
@@ -184,6 +185,7 @@ panel._
 | You already have one on those dates | It does not let you buy another that overlaps. Use **Renew** to continue after the one you have. |
 | Auto-renew on | When it ends, the same length is charged to your card and it continues without a gap. You get «Your sponsorship renewed». |
 | Auto-renew and the card fails (or there is no slot) | It ends and we tell you why: «Your sponsorship did not renew». You can buy another. |
+| Auto-renew and the dates it was due for have fully passed (To'Latino was stopped) | You are not charged for time you did not show: it ends and we tell you («the dates to renew had already passed and nothing was charged»). Same for an event's. |
 | Auto-renew on and you already bought the next one («Renew another week / month») | You are not charged twice: the one you bought continues and the auto-renewal charges nothing. If you have another sponsorship on those dates, neither: «did not renew: you already had another sponsorship on those dates and nothing was charged». |
 | End early (an active one) | You stop showing right away. **What you paid is not refunded** (the screen says so before you confirm). |
 | Cancel a booking (not started) | It never starts and **we request a refund of all of it** to your card (that is what it says before you confirm). When it goes out, you get «We refunded what was not used». |

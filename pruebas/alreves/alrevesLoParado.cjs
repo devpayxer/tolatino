@@ -2,7 +2,7 @@
 // todo queda limpio. Solo textos (sin base). Lo que pasa de verdad con el dinero: pruebas/e2e/plan-pausa-sin-atrasos.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'loParadoNoSeCobra', P = 'apps/web/lib/planes.ts', S = 'apps/web/lib/suscripcion.ts';
+const R = ENT.RAIZ, G = 'loParadoNoSeCobra', P = 'apps/web/lib/planes.ts', S = 'apps/web/lib/suscripcion.ts', PA = 'apps/web/lib/patrocinio.ts', PE = 'apps/web/lib/patrocinio-evento.ts';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
   [P, 'while (f < hoy) f = mesSiguiente(f, dia); return f;', 'return f;', 'la primera fecha de cobro que no quede en el pasado'],
@@ -13,13 +13,20 @@ const casos = [
   [P, 'if (v.dada || (fin > hoy && !v.quitada)) return;', 'if (fin > hoy) return;', 'solo se cobra el mes que corre o el que tuvo su visita'],
   [P, '  await sinAtrasos(x.id, hoy);\n', '', 'después lo atrasado y al final el cobro'],
   [P, 'primerCobro(mesSiguiente(d.next, d.day), d.day, await hoyDe(c, p.city))', 'mesSiguiente(d.next, d.day)', 'terminarCobroPlan: el cierre deja la siguiente fecha en el pasado'],
-  [P, 'primerCobro(mesSiguiente(d.next, d.day), d.day, hoy)', 'mesSiguiente(d.next, d.day)', 'periodoYaPagado: el cierre deja la siguiente fecha en el pasado'],
+  [P, '[a.ref, primerCobro(mesSiguiente(d.next, d.day), d.day, hoy), d.next]', '[a.ref, mesSiguiente(d.next, d.day), d.next]', 'periodoYaPagado: el cierre deja la siguiente fecha en el pasado'],
   [P, 'if (r.ok && (que === "tarjeta" || que === "reanudar")) await', 'if (r.ok && que === "reanudar") await', 'después de arreglar la tarjeta corre el barrido'],
   [P, 'if (que === "pausar" && s.meses?.length) return', 'if (que === "pausar" && !s.next) return', 'no se acepta en un plan de meses fijos'],
   [P, 'const vuelve = charge && charge < next ? charge : next;', 'const vuelve = next;', 'la pausa termina antes del cobro'],
   ['apps/web/app/(app)/plan/[num]/PlanEstado.tsx', '...(p.meses?.length ? [] : ', '...(false ? [] : ', 'la pantalla no ofrece'],
   [S, 'if (!(fin > desde) || fin > Date.now()) break;', 'break;', 'el período que se cobra es el que corre hoy'],
   [S, 'await periodoQueCorre(k, s, Date.parse(s.current_period_end!))', 'Date.parse(s.current_period_end!)', 'los tres cobros de Pro salen del período que corre'],
+  [PA, 'if (!mandada && Date.parse(f.b) <= Date.now()) motivo = RENOV_PASADA;', '', 'vencerUno: un período de patrocinio que ya pasó entero no se cobra'],
+  [PE, 'if (f && !mandada && Date.parse(f.b) <= Date.now()) motivo = RENOV_PASADA;', 'if (f && Date.parse(f.b) <= Date.now()) motivo = RENOV_PASADA;', 'vencerUnoEvt: un período de patrocinio que ya pasó entero no se cobra'],
+  [P, 'perd = await perdonadas(c, subId, cobro);', '', 'sinAtrasos: un mes perdonado con su visita dada avisa'],
+  [P, 'perd = await perdonadas(c, a.ref, sigue, mesSiguiente(d.next, d.day));', '', 'terminarCobroPlan: un mes perdonado con su visita dada avisa'],
+  [P, '.dada) continue;', '.quitada) continue;', 'perdonadas: solo con su visita dada'],
+  [S, 'await perdonadoPro(k, s, desde);', '', 'el que se perdona se avisa'],
+  [S, "z.status in ('pending', 'action', 'done')", "z.status in ('done')", 'perdonadoPro: solo con Pro encendido'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

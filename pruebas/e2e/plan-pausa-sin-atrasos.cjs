@@ -3,7 +3,7 @@
 //   1 la pausa que terminó: 9 vueltas, ningún cobro atrasado, el próximo en su día del mes, y el aviso a la persona y al negocio una vez
 //   2 vuelve el mismo día de su cobro: uno, no más · 3 «Pausar un mes» no se acepta con meses fijos; en uno de cada mes sí, y al volver se cobra su mes una vez
 //   4 el barrido parado: el mes que tuvo su visita se cobra una vez y los demás no; sin visita, ninguno · 5 la tarjeta que falló y se arregló: tarde no cobra lo parado; a tiempo, su mes
-//   6 un cobro ya mandado sin respuesta se termina con su llave, una vez · 7 Pro: varios meses vencidos, un cobro
+//   6 un cobro ya mandado sin respuesta se termina con su llave, una vez · 7 Pro: varios meses vencidos, un cobro; un mes perdonado con servicio dado, una alerta al equipo de dinero
 // Precondiciones: solo la base sembrada (pruebas/servir/base.sh) y DATABASE_URL; sin servidor web ni build. Todo en UNA transacción que se deshace: corre dos veces seguidas.
 // Uso: node pruebas/e2e/plan-pausa-sin-atrasos.cjs
 //   Para verla en rojo con el código de antes: PLANES_REF=<commit> node pruebas/e2e/plan-pausa-sin-atrasos.cjs (carga apps/web de ese commit con git show).
@@ -74,6 +74,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
           [`C-9${String(Date.now()).slice(-6)}${++n}`, b, yo, st, fecha, JSON.stringify({ k: 'plan', plan: num, rubro: 'hogar', svc: { es: 'Plan', en: 'Plan' } }), por]) };
     };
     const FIJOS = [4, 10];
+    const perdon = async (s) => (await q(`select subject_id as s, amount_cents::int as monto, detail->>'es' as es, detail->>'en' as en from money_alerts where kind = 'served_unbilled' and subject_id like $1`, [s])).rows;
 
     console.log('1 · La pausa que terminó, en un plan de meses fijos');
     { avisados.length = 0;
@@ -105,6 +106,12 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       ok((await con.pagos()) === 1 && s.cobro === prox, 'el mes que tuvo su visita se cobra una vez; los demás, no', { pagos: await con.pagos(), s });
       const sin = await plan({ next_visit_on: mas(9), next_charge_on: P0 }); await sin.vueltas(6); s = await sin.sub();
       ok((await sin.pagos()) === 0 && s.st === 'active' && s.cobro === prox, 'sin ninguna visita, no se cobra nada', { pagos: await sin.pagos(), s });
+      ok((await perdon(`plan:${s.id}:%`)).length === 0, 'y nadie avisa: no hubo servicio');
+      // El mes siguiente también tuvo su visita: se perdona, y el equipo de dinero recibe una alerta por ese mes (ni por el cobrado ni por los que no tuvieron visita).
+      const dos = await plan({ next_visit_on: mas(9), next_charge_on: P0 }), P1 = enMes(-3, DIA); await dos.visita(mas(2, P0)); await dos.visita(mas(2, P1)); await dos.vueltas(6); s = await dos.sub(); let al = await perdon(`plan:${s.id}:%`);
+      ok((await dos.pagos()) === 1 && al.length === 1 && al[0].s === `plan:${s.id}:${P1}` && al[0].monto > 0 && /no se cobró/.test(al[0].es) && /was not charged/.test(al[0].en), 'un mes perdonado con su visita dada: una alerta al equipo de dinero, con su monto, en los dos idiomas', { al, pagos: await dos.pagos() });
+      const nada = await plan({ next_visit_on: mas(9), next_charge_on: P0 }); await nada.visita(mas(2, P1)); await nada.vueltas(6); al = await perdon(`plan:${(await nada.sub()).id}:%`);
+      ok((await nada.pagos()) === 0 && al.length === 1, 'también si el primer mes no tuvo visita y otro sí', { al, pagos: await nada.pagos() });
       const corto = await plan({ next_visit_on: mas(9), next_charge_on: mas(-3), charge_day: Math.min(28, Number(mas(-3).slice(8))) }); await corto.vueltas(3);
       ok((await corto.pagos()) === 1, 'parado tres días: el mes que corre se cobra, una vez', { pagos: await corto.pagos(), s: await corto.sub() });
     }
@@ -128,6 +135,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       for (let i = 0; i < 6; i++) await SU.procesar(b);
       const c = (await v1(`select count(*)::int as n from subscription_charges where business_id = $1 and status = 'done'`, [b])).n, s = await v1(`select status as st, current_period_end > now() as vivo, current_period_end < now() + interval '32 days' as justo from subscriptions where business_id = $1`, [b]);
       ok(c === 1 && s.st === 'active' && s.vivo && s.justo, 'un solo cobro: el del mes que corre', { c, s });
+      const al = await perdon(`pro:${b}:%`); ok(al.length >= 3 && al.length <= 4 && new Set(al.map((x) => x.s)).size === al.length && al.every((x) => x.monto > 0 && /Pro/.test(x.es) && /Pro/.test(x.en)), 'y una alerta por cada mes que siguió con Pro y no se cobró', al);
     }
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
   finally { await cola; await C.query('rollback').catch(() => undefined); await C.end(); }
