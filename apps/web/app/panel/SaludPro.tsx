@@ -5,7 +5,7 @@
    profesional son las de Tu página › Licencias (el mismo bloque, las mismas acciones). */
 import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
-import { aceptaTexto, LANGS_SALUD, resumenSP, type HerrPro, type HerrSalud } from "@/lib/salud-pro-comun";
+import { aceptaTexto, dichoPro, LANGS_SALUD, resumenSP, type HerrPro, type HerrSalud } from "@/lib/salud-pro-comun";
 import { govGuardar, proGuardar, saludGuardar, type ProIn, type SaludIn } from "./acciones-salud-pro";
 import type { Ctx, Sec } from "./Panel";
 
@@ -60,14 +60,17 @@ function pro(c: Ctx, S: HerrPro, head: Bloque, licencias: (c: Ctx) => Sec): Sec 
   const { E2 } = c;
   const save = (p: ProIn) => c.run(() => proGuardar(c.d.id, p), E2("Guardado · tu página ya lo dice.", "Saved · your page says so now."));
   const dl = (n: number) => (n <= 1 ? E2("El mismo día", "Same day") : E2(`${n} días`, `${n} days`));
+  // PR-2a · Lo que no dijo no sale en su página: −1 = «Sin decir». El primer toque dice el valor de partida; por debajo del mínimo vuelve a no decir nada.
+  const x = dichoPro(S), NADA = -1, v0 = (n: number | null) => n ?? NADA, dice = (f: (n: number) => string) => (n: number) => (n === NADA ? E2("Sin decir", "Not stated") : f(n)), nul = (n: number) => (n === NADA ? null : n);
+  const callado = E2("Sin decir: no sale en tu página.", "Not stated: it does not show on your page.");
   const out: (Bloque | null)[] = [head];
   if (!S.legal) {
-    if (S.kind === "seg") out.push(pasoSrv({ t: E2("Compañías con las que trabajas", "Insurers you work with"), s: E2(`Sale en tu página: «Comparamos ${S.cos} compañías».`, `Shows on your page: “We compare ${S.cos} insurers”.`), n: S.cos, fmt: String, sig: (n, d) => d < 0 ? Math.max(1, n - 1) : Math.min(30, n + 1), save: (n) => save({ cos: n }) }),
-      { type: "rows", items: [{ icon: "check", t: E2("Comparas precios por el cliente", "You compare prices for the client"), s: E2("Tu página dice que das el precio de cada compañía.", "Your page says you give each insurer’s price."), tgOn: S.cmp, onTg: () => save({ cmp: !S.cmp }) }] });
+    if (S.kind === "seg") out.push(pasoSrv({ t: E2("Compañías con las que trabajas", "Insurers you work with"), s: x.cos == null ? callado : E2("Sale en tu página.", "Shows on your page."), n: v0(x.cos), fmt: dice(String), sig: (n, d) => n === NADA ? (d < 0 ? NADA : S.cos) : d < 0 ? (n <= 1 ? NADA : n - 1) : Math.min(30, n + 1), save: (n) => save({ cos: nul(n) }) }),
+      { type: "rows", items: [{ icon: "check", t: E2("Comparas precios por el cliente", "You compare prices for the client"), s: E2("Tu página dice que das el precio de cada compañía.", "Your page says you give each insurer’s price."), tgOn: x.cmp, onTg: () => save({ cmp: !x.cmp }) }] });
     else {
-      out.push(pasoSrv({ t: S.kind === "repair" || S.kind === "print" ? E2("Listo en", "Ready in") : E2("Entregas en", "You deliver in"), s: E2("Lo ve el cliente en la tarjeta de Hoy y en las preguntas.", "Clients see it on the Today card and in the FAQ."), n: S.days, fmt: dl, sig: (n, d) => d < 0 ? Math.max(1, n - 1) : Math.min(90, n + 1), save: (n) => save({ days: n }) }));
-      if (S.kind === "repair" || S.kind === "digital") out.push(pasoSrv({ t: E2("Garantía", "Warranty"), s: E2("En la pieza y el trabajo. 0 = sin garantía.", "On parts and labor. 0 = no warranty."), n: S.warr, fmt: (n) => E2(`${n} días`, `${n} days`), sig: (n, d) => d < 0 ? Math.max(0, n - 15) : Math.min(365, n + 15), save: (n) => save({ warr: n }) }));
-      out.push({ type: "rows", items: [{ icon: "dollar", t: E2("Presupuesto antes de empezar", "Estimate before starting"), s: E2("Nada se cobra sin el OK del cliente.", "Nothing is charged without the client’s OK."), tgOn: S.est, onTg: () => save({ est: !S.est }) }] });
+      out.push(pasoSrv({ t: S.kind === "repair" || S.kind === "print" ? E2("Listo en", "Ready in") : E2("Entregas en", "You deliver in"), s: x.days == null ? callado : E2("Lo ve el cliente en tu página.", "Clients see it on your page."), n: v0(x.days), fmt: dice(dl), sig: (n, d) => n === NADA ? (d < 0 ? NADA : S.days) : d < 0 ? (n <= 1 ? NADA : n - 1) : Math.min(90, n + 1), save: (n) => save({ days: nul(n) }) }));
+      if (S.kind === "repair" || S.kind === "digital") out.push(pasoSrv({ t: E2("Garantía", "Warranty"), s: x.warr == null ? callado : E2("En la pieza y el trabajo. 0 = sin garantía.", "On parts and labor. 0 = no warranty."), n: v0(x.warr), fmt: dice((n) => E2(`${n} días`, `${n} days`)), sig: (n, d) => n === NADA ? (d < 0 ? NADA : S.warr) : d < 0 ? (n <= 0 ? NADA : n - 15) : Math.min(360, n + 15), save: (n) => save({ warr: nul(n) }) }));
+      out.push({ type: "rows", items: [{ icon: "dollar", t: E2("Presupuesto antes de empezar", "Estimate before starting"), s: E2("Nada se cobra sin el OK del cliente.", "Nothing is charged without the client’s OK."), tgOn: x.est, onTg: () => save({ est: !x.est }) }] });
     }
   }
   // Las licencias (las de Tu página › Licencias): un profesional sin licencias y sin oficio legal no las ve aquí.
@@ -75,8 +78,8 @@ function pro(c: Ctx, S: HerrPro, head: Bloque, licencias: (c: Ctx) => Sec): Sec 
   const L: Sec = c.d.lic ? licencias(c) : { blocks: [], ed: null }, conLic = (c.d.lic?.filas.length ?? 0) > 0;
   if (S.legal || conLic) out.push(...L.blocks.filter((b) => !(b && b.type === "note")));
   out.push({ type: "rows", k: E2("CÓMO ATIENDES", "HOW YOU WORK"), items: [
-    { icon: "calendar", t: E2("Plan de pagos", "Payment plan"), s: E2("Sale el filtro «Plan de pagos» en Buscar. Lo acuerdas por escrito con cada cliente.", "Shows under “Payment plan” in Search. You agree on it in writing with each client."), tgOn: S.plan, onTg: () => save({ plan: !S.plan }) },
-    { icon: "clock", t: E2("Casos urgentes", "Urgent cases"), s: E2("Sale el filtro «Urgente» en Buscar: alguien te contesta el mismo día.", "Shows under “Urgent” in Search: someone answers the same day."), tgOn: S.urgente, onTg: () => save({ urgente: !S.urgente }) }] });
+    { icon: "calendar", t: E2("Plan de pagos", "Payment plan"), s: E2("Sale el filtro «Plan de pagos» en Buscar. Lo acuerdas por escrito con cada cliente.", "Shows under “Payment plan” in Search. You agree on it in writing with each client."), tgOn: x.plan, onTg: () => save({ plan: !x.plan }) },
+    { icon: "clock", t: E2("Casos urgentes", "Urgent cases"), s: E2("Sale el filtro «Urgente» en Buscar: alguien te contesta el mismo día.", "Shows under “Urgent” in Search: someone answers the same day."), tgOn: x.urgente, onTg: () => save({ urgente: !x.urgente }) }] });
   if (!S.legal) {
     if (!conLic) out.push({ type: "note", tone: "ink", icon: "check", t: E2("Tu página dice el precio total y lo que no haces. Nada se cobra sin el OK del cliente.", "Your page shows the total price and what you do not do. Nothing is charged without the client’s OK.") });
     return { blocks: out, ed: conLic ? L.ed : null };

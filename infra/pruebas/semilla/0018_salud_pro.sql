@@ -684,13 +684,13 @@ insert into health_settings (business_id, insurers, uninsured, cash_cents, langs
    where b.is_demo and b.category_id = 'NEG-SALUD'
   on conflict (business_id) do update set insurers = excluded.insurers, uninsured = excluded.uninsured, cash_cents = excluded.cash_cents, tele = excluded.tele, sliding = excluded.sliding,
      no_id = excluded.no_id, interp = excluded.interp, walk_wait_min = excluded.walk_wait_min where health_settings.updated_by is null;
-insert into pro_settings (business_id, days, warranty_days, estimate_first, insurers_n, compares, payment_plan, urgent)
+insert into pro_settings (business_id, days, warranty_days, estimate_first, insurers_n, compares, payment_plan, urgent, said)
   select b.id, case when k.n between 46 and 48 then 1 when k.n between 39 and 41 then 2 when k.n = 38 or k.n between 42 and 45 then 14 when k.n between 56 and 59 then 21
                     when k.n in (25, 26, 49, 50, 54, 55) then 7 else 2 end,
          case when k.n between 46 and 48 then 90 when k.n = 38 or k.n between 42 and 45 then 30 else 0 end, true,
-         case when k.n between 27 and 30 then 6 end, k.n between 27 and 30, 'plan' = any(b.filter_values), 'urgente' = any(b.filter_values)
+         case when k.n between 27 and 30 then 6 end, k.n between 27 and 30, 'plan' = any(b.filter_values), 'urgente' = any(b.filter_values), array['days', 'warr', 'est', 'cmp', 'plan', 'urgente'] || case when k.n between 27 and 30 then array['cos'] else '{}'::text[] end
     from businesses b, lateral (select coalesce(substring(b.subcategory_ids[1] from '^NEG-PRO-(\d{2})$')::int, 4) as n) k
    where b.is_demo and b.category_id = 'NEG-PRO'
   on conflict (business_id) do update set days = excluded.days, warranty_days = excluded.warranty_days, estimate_first = excluded.estimate_first, insurers_n = excluded.insurers_n,
-     compares = excluded.compares, payment_plan = excluded.payment_plan, urgent = excluded.urgent where pro_settings.updated_by is null;
+     compares = excluded.compares, payment_plan = excluded.payment_plan, urgent = excluded.urgent, said = excluded.said where pro_settings.updated_by is null;
 commit;

@@ -1,6 +1,6 @@
 # Servicios de consultorios y de profesionales · Clinic and professional services
 
-_Pantallas: Panel › Lo que vendes › Servicios (el mismo editor de todos los servicios) para Doctores y Profesionales. Versión: 6 nov 2026. Audiencia:
+_Pantallas: Panel › Lo que vendes › Servicios (el mismo editor de todos los servicios) para Doctores y Profesionales. Versión: 24 dic 2026. Audiencia:
 negocio. Tema: panel._
 
 ## Qué hace
@@ -14,6 +14,9 @@ Cada servicio dice **cómo lo cobras**, y la ficha lo muestra tal cual:
   un abogado que cobra de lo que ganes dice «solo si ganas») ·
   Sin cita · **Se cotiza** (el total por escrito en la consulta). Cualquiera puede ser **también por video o teléfono**, y
   puedes decir **lo que no incluye**.
+- **Lo que no dices no sale (Profesionales).** En **Tu herramienta**, los días de entrega, la garantía, el presupuesto antes, las compañías, el plan
+  de pagos y los casos urgentes empiezan en **«Sin decir: no sale en tu página»**. Salen cuando los tocas, aunque dejes el valor de partida.
+  Bajando del mínimo vuelven a «Sin decir».
 - Como en todos los servicios: nombre (ES/EN), descripción, categoría, duración, quién lo hace, foto, opciones y si se ve.
 
 ## Qué pasa en cada caso
@@ -40,6 +43,9 @@ Each service says **how you charge for it**, and the page shows it as is:
   states the **total**, e.g. $350 + $465 = $815; or "per month") · **Hourly** (with estimated hours, "8–15") · **Percentage** (1 to 50 %, and of what: the check, the bond, per load, or
   what is won; only a lawyer paid from what you win shows "only if you win") · Walk-in · **Quoted** (the total in writing at the consultation).
   Any of them can be **also by video or phone**, and you can state **what it does not include**.
+- **What you do not state does not show (Professionals).** In **Your tool**, delivery days, warranty, estimate first, insurers, payment plan and
+  urgent cases start as **"Not stated: it does not show on your page"**. They show once you touch them, even if you keep the starting value. Going
+  below the minimum takes them back to "Not stated".
 - As with all services: name (ES/EN), description, category, duration, who does it, photo, options and whether it shows.
 
 ### What happens in each case

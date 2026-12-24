@@ -10,7 +10,7 @@ _Pantallas: la página de un negocio de Profesionales › Servicios y Resumen. V
   como «Desde $25 por página»: es el más bajo, no el total.
 - **Abogados, inmigración, notarios, impuestos y finanzas:** «Nadie te garantiza un resultado», la licencia verificada y lo que
   no puede hacer. En «¿Con quién?» cada persona sale con su licencia.
-- **Los demás** (reparación, imprenta, seguros, digital…): cuándo está listo, la garantía y «Nada se cobra sin tu OK».
+- **Los demás** (reparación, imprenta, seguros, digital…): cuándo está listo y la garantía, si el negocio lo dijo, y «Nada se cobra sin tu OK».
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -53,7 +53,7 @@ próximos 14 días, o no recibes citas en línea, no sale.
   lowest price, not the total.
 - **Lawyers, immigration, notaries, taxes and finance:** «Nobody can guarantee a result», the verified license and what they cannot do. In
   «With whom?» each person shows their license.
-- **Other professionals** (repairs, printing, insurance, digital…): when it is ready, the warranty and «Nothing is charged without your OK».
+- **Other professionals** (repairs, printing, insurance, digital…): when it is ready and the warranty, if the business stated them, and «Nothing is charged without your OK».
 
 ### What happens in each case
 - **The button says «Call» instead of «Booking»:** that office does not take online bookings, or no one can take that service right now. You

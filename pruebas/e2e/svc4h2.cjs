@@ -68,7 +68,7 @@ const tg = (p, t) => clic(p.getByRole('switch', { name: t, exact: true }));
   ok(!!(await vis(d.getByText('Nadie te garantiza un resultado. En EE. UU. un notario no es abogado: tu página lo dice.'))), 'nota: nadie garantiza · notario no es abogado');
   await d.screenshot({ path: OUT + 'h6-pro-legal-d.png', fullPage: true });
   // ── Profesional no legal (TecnoFix) ──
-  sql(`update pro_settings set days = 1, warranty_days = 90, estimate_first = true, updated_by = null where business_id = '${T}'`);
+  sql(`update pro_settings set days = 1, warranty_days = 90, estimate_first = true, updated_by = null, said = array['days', 'warr', 'est'] where business_id = '${T}'`); // PR-2a · dicho: sale
   await entrar(d, '5705550277');
   await d.goto(B + `/panel/${T}/vendes`); await d.getByText('Listo el mismo día · garantía 90 días · presupuesto antes').first().waitFor(); ok(true, 'fila: «Listo el mismo día · garantía 90 días · presupuesto antes»');
   await d.goto(B + `/panel/${T}/vendes/herramienta`); await d.getByText('Listo en', { exact: true }).first().waitFor();

@@ -6,6 +6,7 @@
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType, type MouseEvent } from "react";
+import { dichoPro } from "@/lib/salud-pro-comun";
 import { licenciaDice, lineaPro, precioPro, soloSiGanas, usd } from "@/lib/pro-comun";
 import type { ProPublico, SvcPro } from "@/lib/pro-publico";
 import { abrirComoLlegar } from "@/lib/como-llegar";
@@ -24,7 +25,7 @@ export function usePro(pp: ProPublico | null, es: boolean) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [hoja, setHoja] = useState<string | null>(null);
   if (!pp) return null;
-  const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), h = pp.h, legal = h.legal;
+  const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), h = pp.h, legal = h.legal, dicho = dichoPro(h);
   const meta = (s: SvcPro) => ({ cons: E2("CONSULTA", "CONSULTATION"), fijo: E2("PRECIO FIJO", "FLAT PRICE"), hora: E2("POR HORA", "HOURLY"), pct: "", walk: E2("SIN CITA", "WALK-IN"), cotiza: E2("SE COTIZA", "QUOTED") }[s.k] ?? "");
   const medio = (s: SvcPro) => [s.k !== "walk" && s.k !== "pct" ? `${s.dur} MIN` : "", s.rem ? E2("VIDEO O TELÉFONO", "VIDEO OR PHONE") : ""];
   const item = (s: SvcPro) => { const P = precioPro(s, es, h.kind); return { id: s.id, name: nm(s.name), foto: s.foto, meta: lineaPro(meta(s), medio(s), P.s, s.k === "pct"), price: P.l, walk: s.k === "walk", pide: s.toma.length > 0 }; };
@@ -37,24 +38,22 @@ export function usePro(pp: ProPublico | null, es: boolean) {
     if (pp.cant) notes.push(["ban", `${E2("No puede: ", "Cannot: ")}${nm(pp.cant)}`]);
     notes.push(["dollar", E2("El precio dice el total: el honorario y lo que se paga al gobierno, por separado.", "The price shows the total: the fee and what goes to the government, separately.")]);
   } else {
-    notes.push(["check", h.kind === "seg" ? E2(`Comparan ${h.cos} compañías. El precio final lo pone la compañía, no el agente.`, `They compare ${h.cos} insurers. The final price is set by the insurer, not the agent.`)
-      : h.kind === "repair" ? E2("Lo revisan y te dicen el precio antes de arreglar. Nada se cobra sin tu OK.", "They check it and tell you the price before fixing it. Nothing is charged without your OK.")
-        : h.kind === "print" ? E2("Te mandan la prueba: nada se imprime sin tu OK.", "They send you a proof: nothing is printed without your OK.")
-          : h.est ? E2("Presupuesto antes de empezar. Nada se cobra sin tu OK.", "Estimate before starting. Nothing is charged without your OK.") : E2("Nada se cobra sin tu OK.", "Nothing is charged without your OK.")]);
+    notes.push(["check", h.kind === "seg" ? `${dicho.cos == null ? "" : dicho.cmp ? E2(`Comparan ${dicho.cos} compañías. `, `They compare ${dicho.cos} insurers. `) : E2(`Trabajan con ${dicho.cos} compañías. `, `They work with ${dicho.cos} insurers. `)}${E2("El precio final lo pone la compañía, no el agente.", "The final price is set by the insurer, not the agent.")}`
+      : dicho.est ? E2("Presupuesto antes de empezar. Nada se cobra sin tu OK.", "Estimate before starting. Nothing is charged without your OK.") : E2("Nada se cobra sin tu OK.", "Nothing is charged without your OK.")]);
     if (pp.cant) notes.push(["ban", `${E2("No hace: ", "Does not: ")}${nm(pp.cant)}`]);
   }
   if (pp.booking) notes.push(["calendar", E2("Booking es una solicitud: la oficina confirma la hora. No se cobra nada al pedirla.", "Booking is a request: the office confirms the time. Nothing is charged when you request it.")]);
   const cons = pp.servicios.find((s) => s.k === "cons"), soloSinCita = pp.servicios.every((s) => s.k === "walk");
   const dl = (n: number) => (n <= 1 ? E2("El mismo día", "Same day") : E2(`${n} días`, `${n} days`));
-  const riel = legal
-    ? [{ k: E2("LICENCIA", "LICENSE"), v: licenciaDice(pp).titulo ? E2("Verificada", "Verified") : pp.licRev ? E2("En revisión", "Under review") : "—" }, { k: E2("CONSULTA", "CONSULTATION"), v: cons ? (cons.cents ? usd(cons.cents) : E2("Gratis", "Free")) : "—" }, { k: E2("PLAN DE PAGOS", "PAYMENT PLAN"), v: h.plan ? E2("Sí", "Yes") : E2("No", "No") }]
-    : h.kind === "seg" ? [{ k: E2("COMPAÑÍAS", "INSURERS"), v: String(h.cos) }, { k: E2("COMPARA", "COMPARES"), v: h.cmp ? E2("Sí", "Yes") : E2("No", "No") }, { k: E2("COTIZACIÓN", "QUOTE"), v: cons && !cons.cents ? E2("Gratis", "Free") : "—" }]
-      : [{ k: h.kind === "repair" || h.kind === "print" ? E2("LISTO EN", "READY IN") : E2("ENTREGA", "DELIVERY"), v: dl(h.days) }, { k: E2("GARANTÍA", "WARRANTY"), v: h.warr ? E2(`${h.warr} días`, `${h.warr} days`) : "—" }, { k: E2("PRESUPUESTO", "ESTIMATE"), v: h.est ? E2("Antes", "First") : "—" }];
+  const riel = (legal
+    ? [{ k: E2("LICENCIA", "LICENSE"), v: licenciaDice(pp).titulo ? E2("Verificada", "Verified") : pp.licRev ? E2("En revisión", "Under review") : "—" }, { k: E2("CONSULTA", "CONSULTATION"), v: cons ? (cons.cents ? usd(cons.cents) : E2("Gratis", "Free")) : "—" }, { k: E2("PLAN DE PAGOS", "PAYMENT PLAN"), v: dicho.plan ? E2("Sí", "Yes") : "—" }]
+    : h.kind === "seg" ? [{ k: E2("COMPAÑÍAS", "INSURERS"), v: dicho.cos == null ? "—" : String(dicho.cos) }, { k: E2("COMPARA", "COMPARES"), v: dicho.cmp ? E2("Sí", "Yes") : "—" }, { k: E2("COTIZACIÓN", "QUOTE"), v: cons && !cons.cents ? E2("Gratis", "Free") : "—" }]
+      : [{ k: h.kind === "repair" || h.kind === "print" ? E2("LISTO EN", "READY IN") : E2("ENTREGA", "DELIVERY"), v: dicho.days == null ? "—" : dl(dicho.days) }, { k: E2("GARANTÍA", "WARRANTY"), v: dicho.warr ? E2(`${dicho.warr} días`, `${dicho.warr} days`) : "—" }, { k: E2("PRESUPUESTO", "ESTIMATE"), v: dicho.est ? E2("Antes", "First") : "—" }]).filter((z) => z.v !== "—"); // lo que no dijo no se enseña
   const precios = pp.servicios.filter((s) => s.k !== "pct" && s.cents > 0).map((s) => s.cents + s.gov);
   const desde = cons && !cons.cents ? E2("Consulta gratis", "Free consultation") : precios.length ? `${E2("Desde ", "From ")}${usd(Math.min(...precios))}` : E2("Servicios", "Services");
   const llamar = () => { if (pp.negocio.telefono) location.href = `tel:${pp.negocio.telefono}`; };
   const llegar = () => abrirComoLlegar({ dir: pp.negocio.direccion ?? pp.negocio.nombre });
-  return { pp, es, E2, nm, secs, notes, riel, desde, legal, soloSinCita, hoja, abrir: (id: string, e?: MouseEvent) => { stop(e); setHoja(id); }, cerrar: () => setHoja(null), top: pp.servicios.slice(0, 4).map(item), llamar, llegar };
+  return { pp, dicho, es, E2, nm, secs, notes, riel, desde, legal, soloSinCita, hoja, abrir: (id: string, e?: MouseEvent) => { stop(e); setHoja(id); }, cerrar: () => setHoja(null), top: pp.servicios.slice(0, 4).map(item), llamar, llegar };
 }
 export type Pr = NonNullable<ReturnType<typeof usePro>>;
 
@@ -163,15 +162,16 @@ export function PrResumen({ v, desk, onAll }: { v: Pr; desk: boolean; onAll?: ()
     ["law", E2("LICENCIA", "LICENSE"), nm(licenciaDice(pp).dice)],
     ...(pp.cant ? [["ban", E2("NO PUEDE", "CANNOT"), nm(pp.cant)] as [string, string, string]] : []),
     ["language", E2("IDIOMAS", "LANGUAGES"), pp.langs.map((l) => (LANG(es)[l] ?? l)).join(" · ")],
-    ["card", E2("PAGO", "PAYMENT"), `${E2("En la oficina", "At the office")}${pp.h.plan ? E2(" · plan de pagos", " · payment plan") : ""}`],
+    ["card", E2("PAGO", "PAYMENT"), `${E2("En la oficina", "At the office")}${v.dicho.plan ? E2(" · plan de pagos", " · payment plan") : ""}`],
   ] : [
-    ["clock", E2("LISTO EN", "READY IN"), pp.h.days <= 1 ? E2("El mismo día", "Same day") : E2(`${pp.h.days} días`, `${pp.h.days} days`)],
-    ["dollar", E2("PRESUPUESTO", "ESTIMATE"), pp.h.est ? E2("Antes de empezar · nada se cobra sin tu OK", "Before starting · nothing charged without your OK") : E2("Nada se cobra sin tu OK", "Nothing charged without your OK")],
+    ...(v.dicho.days == null ? [] : [["clock", E2("LISTO EN", "READY IN"), v.dicho.days <= 1 ? E2("El mismo día", "Same day") : E2(`${v.dicho.days} días`, `${v.dicho.days} days`)] as [string, string, string]]),
+    ...(pp.h.kind === "seg" ? [] : [["dollar", E2("PRESUPUESTO", "ESTIMATE"), v.dicho.est ? E2("Antes de empezar · nada se cobra sin tu OK", "Before starting · nothing charged without your OK") : E2("Nada se cobra sin tu OK", "Nothing charged without your OK")] as [string, string, string]]),
     ["language", E2("IDIOMAS", "LANGUAGES"), pp.langs.map((l) => (LANG(es)[l] ?? l)).join(" · ")],
   ];
   const pasos = v.legal ? [pp.booking ? E2("Pide una consulta: te dicen qué opciones tienes y cuánto cuesta cada una.", "Book a consultation: they tell you your options and what each costs.") : E2("Llama para tu consulta: te dicen qué opciones tienes y cuánto cuesta cada una.", "Call for a consultation: they tell you your options and what each costs."), E2("Te dan el total por escrito: el honorario y lo del gobierno, por separado.", "You get the total in writing: the fee and the government fee, separately."),
     E2("Tú decides si lo contratas. Nadie te garantiza un resultado.", "You decide whether to hire. No one can guarantee a result."), E2("Pagas en la oficina; lo del gobierno lo pagas tú a la agencia.", "You pay at the office; the government fee goes from you to the agency.")]
-    : [pp.booking ? E2("Pide una cita o pasa por el local.", "Book or stop by.") : E2("Llama o pasa por el local.", "Call or stop by."), E2("Te dicen el precio antes de empezar.", "They tell you the price before starting."), E2("Nada se cobra sin tu OK.", "Nothing is charged without your OK."), E2("Pagas al recoger o al terminar.", "You pay at pickup or when done.")];
+    : [pp.booking ? E2("Pide una cita o pasa por el local.", "Book or stop by.") : E2("Llama o pasa por el local.", "Call or stop by."), ...(pp.h.kind === "seg" ? [E2("Te dicen lo que cubre cada póliza y lo que cuesta.", "They tell you what each policy covers and what it costs."), E2("Tú decides si la tomas.", "You decide whether to take it."), E2("El precio final lo pone la compañía, no el agente.", "The final price is set by the insurer, not the agent.")]
+      : [E2("Te dicen el precio antes de empezar.", "They tell you the price before starting."), E2("Nada se cobra sin tu OK.", "Nothing is charged without your OK."), pp.h.kind === "repair" || pp.h.kind === "print" ? E2("Pagas al recoger.", "You pay at pickup.") : E2("Pagas directo al negocio.", "You pay the business directly.")])];
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
@@ -203,7 +203,7 @@ export function PrRiel({ v, onCta }: { v: Pr; onCta: () => void }) {
   return (
     <div data-screen-label="Ficha · Booking · columna" className="flex flex-col gap-4 rounded-[22px] border border-ink/10 bg-white p-[22px] shadow-[0_24px_48px_-34px_rgba(11,14,18,.45)]">
       <div className="font-display text-[28px] font-extrabold leading-none tracking-[-0.04em]">{v.desde}</div>
-      <div className="grid grid-cols-3 gap-2">
+      <div className={["hidden", "grid gap-2", "grid grid-cols-2 gap-2"][v.riel.length] ?? "grid grid-cols-3 gap-2"}>
         {v.riel.map((m) => <div key={m.k} className="min-w-0 rounded-[14px] bg-paper px-2.5 py-[11px]"><div className="font-mono text-[8.5px] font-bold tracking-[0.1em] text-ink/60">{m.k}</div><div className="mt-1.5 text-[13px] font-bold leading-[1.3]">{m.v}</div></div>)}
       </div>
       <div className="text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/60">{v.legal ? E2("Nadie te garantiza un resultado. El precio dice el total.", "No one can guarantee a result. The price shows the total.") : E2("Nada se cobra sin tu OK.", "Nothing is charged without your OK.")}</div>
@@ -218,7 +218,7 @@ export function PrBarra({ v, onCta }: { v: Pr; onCta: () => void }) {
     <div data-screen-label="Ficha · barra de citas" className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-line bg-paper/95 px-5 pb-[22px] pt-[13px] backdrop-blur-[14px] lg:hidden">
       <div className="min-w-0 flex-1">
         <div className="font-display text-[18px] font-extrabold leading-none tracking-[-0.02em]">{v.desde}</div>
-        <div className="mt-1.5 truncate font-mono text-[9.5px] font-semibold tracking-[0.08em] text-ink/60">{`${v.riel[0]!.k} · ${v.riel[0]!.v}`.toUpperCase()}</div>
+        <div className="mt-1.5 truncate font-mono text-[9.5px] font-semibold tracking-[0.08em] text-ink/60">{v.riel[0] ? `${v.riel[0].k} · ${v.riel[0].v}`.toUpperCase() : ""}</div>
       </div>
       {v.soloSinCita ? <Button icon="pin" onClick={v.llegar}>{E2("Cómo llegar", "Directions")}</Button> : v.pp.booking ? <Button icon="calendar" onClick={onCta}>Booking</Button> : v.pp.negocio.telefono ? <Button icon="phone" onClick={v.llamar}>{E2("Llamar", "Call")}</Button> : <Button onClick={onCta}>{E2("Ver servicios", "See services")}</Button>}
     </div>

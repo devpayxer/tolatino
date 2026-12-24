@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
 import { TIPO_SQL } from "./tipo-negocio";
-import { PRO_DEF, PRO_LEGAL, proKind, type Aseguradora, type Bi, type HerrPro, type HerrSalud, type HerrSP } from "./salud-pro-comun";
+import { dichoPro, PRO_DEF, PRO_LEGAL, proKind, type Aseguradora, type Bi, type HerrPro, type HerrSalud, type HerrSP, type DichoPro } from "./salud-pro-comun";
 
 /* Tu herramienta de Doctores (health_settings) y de Profesionales (pro_settings) · 4h-2 (fase4-salud-pro.md §6).
    Si el negocio todavía no la guardó, se lee de su página (category_attrs: ins, cash, wait) y de sus filtros. Los
@@ -30,15 +30,17 @@ export async function herramientaSP(negocio: string, rubro: "salud" | "pro", c?:
       nuevos: true, walk, wait: Math.max(0, Math.min(180, Number(b.attrs?.wait ?? 20) || 20)), escala: fv.has("escala"), sinid: fv.has("sinid"), interp: fv.has("interp"), cat };
   }
   const kind = proKind(b.tipo), legal = PRO_LEGAL.includes(kind), D = PRO_DEF[kind] ?? { days: 2, warr: 0, est: true };
-  const p = (await q.query<{ days: number; warr: number; est: boolean; cos: number | null; cmp: boolean; plan: boolean; urgente: boolean }>(
-    `select days, warranty_days as warr, estimate_first as est, insurers_n as cos, compares as cmp, payment_plan as plan, urgent as urgente from pro_settings where business_id = $1`, [negocio])).rows[0];
+  const p = (await q.query<{ days: number; warr: number; est: boolean; cos: number | null; cmp: boolean; plan: boolean; urgente: boolean; dijo: DichoPro[] }>(
+    `select days, warranty_days as warr, estimate_first as est, insurers_n as cos, compares as cmp, payment_plan as plan, urgent as urgente, said as dijo from pro_settings where business_id = $1`, [negocio])).rows[0];
   const gov = legal ? (await q.query<{ id: string; name: Bi; cents: number; gov: number }>(
     `select id::text, name, price_cents as cents, coalesce((svc_attrs->>'gov')::int, 0) as gov from items
       where business_id = $1 and module = 'svc' and removed_at is null and svc_kind = 'fijo' and (coalesce((svc_attrs->>'gov')::int, 0) > 0 or price_cents > 10000) order by sort, items.id`, [negocio])).rows : [];
+  // PR-2a · Lo que no dijo parte del valor de su oficio, no del que la fila trae por defecto (al guardar un campo, la fila nace con los demás en 0).
+  const S = new Set<string>(p?.dijo ?? []);
   return {
     rubro, kind, legal, gov,
-    days: p?.days ?? D.days, warr: p?.warr ?? D.warr, est: p?.est ?? D.est, cos: p?.cos ?? 6, cmp: p ? p.cmp : kind === "seg",
-    plan: p ? p.plan : fv.has("plan"), urgente: p ? p.urgente : fv.has("urgente"),
+    days: p && S.has("days") ? p.days : D.days, warr: p && S.has("warr") ? p.warr : D.warr, est: p && S.has("est") ? p.est : D.est, cos: (S.has("cos") ? p?.cos : null) ?? 6, cmp: p?.cmp ?? false,
+    plan: p?.plan ?? false, urgente: p?.urgente ?? false, dijo: p?.dijo ?? [], // lo de fábrica es solo el punto de partida del panel
   } satisfies HerrPro;
 }
 
@@ -73,8 +75,9 @@ export async function recalcularFiltrosSP(c: PoolClient, negocio: string) {
     if (S.some((s) => s.k === "fijo")) F.add("fijo");
     if (S.some((s) => s.k === "hora")) F.add("hora");
     if (S.some((s) => s.a?.rem === true)) F.add("remoto");
-    if (h.plan) F.add("plan");
-    if (h.urgente) F.add("urgente");
+    const x = dichoPro(h);
+    if (x.plan) F.add("plan");
+    if (x.urgente) F.add("urgente");
   }
   const der = salud ? DER_S : DER_P, fv = [...(b.fv ?? []).filter((x) => !der.includes(x)), ...F];
   await c.query(`update businesses set filter_values = $2, updated_at = now() where id = $1`, [negocio, fv]);
