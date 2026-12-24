@@ -205,7 +205,7 @@ async function soltarIntento(pi: string, x: { monto: number; persona: string }, 
   return (verif ? await C.soltarVerificacion(pi, k) : await C.soltarSuelta(pi, k)).e === "liberada";
 }
 /* La verificación del banco por otro monto (cambió lo que reserva con la misma clave) no paga este: se suelta y es otro intento. Falso: no se pudo soltar todavía. */
-async function soltarOtroMonto(base: string, centavos: number, persona: string): Promise<boolean> {
+async function soltarPrevioDeOtroMonto(base: string, centavos: number, persona: string): Promise<boolean> {
   const a = await accionPrevia(base);
   if (!a || a.monto === centavos || (a.status !== "pendiente" && a.status !== "verificada")) return true;
   return soltarIntento(a.pi, { monto: a.monto, persona }, true);
@@ -240,7 +240,7 @@ export const pasarela = {
     const r = await (async (): Promise<Retencion> => {
     // 9k · 3-D Secure: si este mismo cobro ya pidió verificar, se sigue donde quedó (pendiente → la hoja otra vez; verificada → retenido, sin cobrar
     // otra vez); si venció o falló, es un intento nuevo con otra llave.
-    if (x.usuario && !x.fuera && !(await soltarOtroMonto(x.idem, x.centavos, x.usuario.id))) return { ok: false, codigo: "sin_respuesta", mensaje: ESPERA_BANCO };
+    if (x.usuario && !x.fuera && !(await soltarPrevioDeOtroMonto(x.idem, x.centavos, x.usuario.id))) return { ok: false, codigo: "sin_respuesta", mensaje: ESPERA_BANCO };
     const v = await this.verificacionPrevia(x.idem, !!x.usuario);
     if (v && "r" in v) return v.r;
     const I = await empezarIntento(x, v?.idem ?? x.idem, mirarIntento);
@@ -307,7 +307,7 @@ export const pasarela = {
      (tl_guardar, tl_fuera) para que las pruebas lo vean. */
   async retenerPlataforma(x: { centavos: number; pm: string; cliente?: string | null; idem: string; grupo: string; meta: Record<string, string>; usuario?: Quien; guardar?: boolean; fuera?: boolean }): Promise<Retencion> {
     { const rv = await pagoRevision(); if (rv) return { ok: false, codigo: "revision", mensaje: rv }; }
-    if (x.usuario && !x.fuera && !(await soltarOtroMonto(x.idem, x.centavos, x.usuario.id))) return { ok: false, codigo: "sin_respuesta", mensaje: ESPERA_BANCO };
+    if (x.usuario && !x.fuera && !(await soltarPrevioDeOtroMonto(x.idem, x.centavos, x.usuario.id))) return { ok: false, codigo: "sin_respuesta", mensaje: ESPERA_BANCO };
     const v = await this.verificacionPrevia(x.idem, !!x.usuario);
     if (v && "r" in v) return v.r;
     const I = await empezarIntento(x, v?.idem ?? x.idem, mirarIntento);

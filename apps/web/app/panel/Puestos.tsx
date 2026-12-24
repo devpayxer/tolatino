@@ -1,6 +1,7 @@
 "use client";
 /* P-3 · El panel del mercado de agricultores (/panel/{id}/puestos): puestos, invitar y quitar vendedor, «Hoy no abrimos» y los ajustes del mercado.
    Lista y detalle (?puesto=). Lo que hace cada puesto (productos, apartados, ficha) es lo mismo de Mi puesto (app/_puestos/bloques.ts). */
+import { conRed } from "@/lib/con-red";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { MiPuesto, PanelPuestos, PuestoPanel } from "@/lib/puestos";
 import { diaConHora, diaLargo } from "@/lib/puestos-comun";
@@ -92,8 +93,8 @@ function detalle(c: Ctx, x: PstPanel, m: MiPuesto, p: PuestoPanel): Bloque[] {
   }
   B.push({ type: "group", k: E2("LO DEL PUESTO", "AT THE STALL"), first: !x.cat });
   const a: PuestoApi = { E2, es, desk: c.desk, pending: c.pending, cat: x.cat, ord: x.ord, ui: c.ui, setUi: c.setUi, toast: c.toast, run: (f, ok, after) => c.run(f, ok, after), pick: (cb) => c.pickFiles(false, cb),
-    ficha: (y) => puestosFicha(c.d.id, p.id, y), producto: (id, y) => puestosProducto(c.d.id, p.id, id, y), hay: (id, h) => puestosHay(c.d.id, p.id, id, h), quitar: (id) => puestosQuitarProducto(c.d.id, p.id, id), renovar: () => puestosRenovar(c.d.id, p.id),
-    paso: (n, paso, mot) => puestosPaso(c.d.id, p.id, n, paso, mot), noVa: (f) => puestosNoVa(c.d.id, p.id, f), siVa: (f) => puestosSiVa(c.d.id, p.id, f) };
+    ficha: (y) => conRed(() => puestosFicha(c.d.id, p.id, y)), producto: (id, y) => conRed(() => puestosProducto(c.d.id, p.id, id, y)), hay: (id, h) => conRed(() => puestosHay(c.d.id, p.id, id, h)), quitar: (id) => conRed(() => puestosQuitarProducto(c.d.id, p.id, id)), renovar: () => conRed(() => puestosRenovar(c.d.id, p.id)),
+    paso: (n, paso, mot) => conRed(() => puestosPaso(c.d.id, p.id, n, paso, mot)), noVa: (f) => conRed(() => puestosNoVa(c.d.id, p.id, f)), siVa: (f) => conRed(() => puestosSiVa(c.d.id, p.id, f)) };
   B.push(...puestoBloques(m, a));
   if (x.cat) B.push({ type: "acts", pt: "18px", items: [{ l: E2("Quitar puesto", "Remove stall"), v: "secondary", icon: "close", off: c.pending, onClick: () => { if (window.confirm(E2("¿Quitar el puesto? Sale de tu página y lo apartado se cancela con aviso.", "Remove the stall? It leaves your page and reservations are canceled with a notice."))) c.run(() => puestosQuitar(c.d.id, p.id), E2("Puesto quitado.", "Stall removed."), volver); } }] });
   return B;

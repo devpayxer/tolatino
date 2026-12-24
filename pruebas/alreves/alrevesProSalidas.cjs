@@ -32,10 +32,11 @@ const casos = [
   [V, 'x.fecha ? cifrar(x.fecha) : null', 'x.fecha ?? null', 'la fecha cifrada'],
   [T, '; copia?: boolean };', '; copia?: boolean; motivo?: string };', 'la cita no guarda el motivo'],
   [T, '"usuario" in quien && p.m === "notomar" ? null : p.m', 'p.m', 'no se le enseña al cliente'],
+  [V, 'near_enc = excluded.near_enc, purge_at = null', 'near_enc = excluded.near_enc', 'otra vez por purgar'],
   [FL, 'near_enc = null, close_code = null', 'near_enc = null', 'se borran con la nota'],
   [M, 'o.details->>\'rubro\' = \'pro\' and persona_recibe(o.user_id) and', 'persona_recibe(o.user_id) and', 'la oficina escribe primero'],
   [M, 'where chat_threads.blocked_at is null', '', 'la oficina escribe primero'],
-  [FL, "and (p.reason is null or p.reason not in", "and (p.reason not in", 'aunque el cliente no haya marcado'],
+  [FL, "and coalesce(p.reason, '') not in ('nino', 'fe', 'casa', 'otro')", "and p.reason not in ('nino', 'fe', 'casa', 'otro')", 'aunque el cliente no haya marcado'],
   [T, '!Object.hasOwn(MOT_OFICINA, String(x.m))', '!(x.m in MOT_OFICINA)', 'los motivos son solo los de la lista'],
   [L + 'resenas.ts', "and not (o.details->>'disputa'", "and not (o.details->>'nada'", 'no da reseña verificada'],
 ];

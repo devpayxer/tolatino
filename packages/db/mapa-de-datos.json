@@ -19,6 +19,9 @@
     "envios": { "es": "Registro cifrado de los mensajes de texto que se mandaron (reglas de los SMS): el teléfono y el texto se vacían a los 90 días (retener_sms_dias).", "en": "Encrypted record of the text messages that were sent (SMS rules): the phone and the text are cleared after 90 days (retener_sms_dias)." }
   },
   "sinPersona": {
+    "fiesta_dia": { "es": "Las horas del día de una fiesta (llegada, retraso, llamadas) y lo que contestó el negocio: sin nombre, teléfono ni quién.", "en": "The times on a party's day (arrival, delay, calls) and what the business replied: no name, phone or who." },
+    "operation_line_mayoreo": { "es": "Cómo venía cada producto de un pedido al por mayor: empaque, cantidades y precio de lista, sin quién.", "en": "How each product of a wholesale order came: packaging, quantities and list price, without who." },
+    "operation_warranties": { "es": "La garantía que daba el negocio cuando se hizo el trabajo: meses y qué cubre, sin quién.", "en": "The warranty the business gave when the job was done: months and what it covers, without who." },
     "com_host_news": { "es": "Las noticias públicas que lee un anfitrión de la Comunidad: título, resumen y enlace de su fuente; sin ninguna persona.", "en": "Public news a Community host reads: title, summary and link from its source; no person." },
     "com_thread_recs": { "es": "Cuántos votos y recomendaciones tiene un negocio en un hilo: un derivado que se rehace, sin quién.", "en": "How many votes and recommendations a business has in a thread: a derived count that is rebuilt, without who." },
     "delivery_codes": { "es": "Los códigos de recogida y entrega de un pedido y sus intentos: números al azar que solo sirven para ese pedido.", "en": "An order's pickup and delivery codes and their attempts: random numbers that only work for that order." },

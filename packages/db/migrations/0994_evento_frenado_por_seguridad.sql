@@ -171,6 +171,8 @@ AS $$
     from y
 $$;
 
+-- Quién es del equipo hoy lo dice la 1240 (equipo_hoy_puede): en una base nueva se crea después de esta, así que el cuerpo se comprueba al usarla.
+set local check_function_bodies = off;
 create or replace function puerta_puede(fid bigint, uid uuid, staff bigint)
  RETURNS boolean
  LANGUAGE sql
@@ -182,8 +184,7 @@ AS $$
        and now() between d.doors_at - make_interval(hours => cfg_int('puerta_ventana_h')) and d.ends_at + make_interval(hours => cfg_int('puerta_ventana_h'))
        and case when staff is not null then exists (select 1 from door_staff f where f.id = staff and f.user_id = uid and f.status = 'active' and f.business_id = e.business_id
                                                      and (f.scope = 'all' or e.id = any(f.event_ids)))
-                else exists (select 1 from business_members m where m.business_id = e.business_id and m.user_id = uid and m.status = 'active'
-                                                               and (m.kind = 'owner' or m.panel_access && array['all', 'evt']::text[])) end)
+                else equipo_hoy_puede(e.business_id, uid, array['evt']::text[]) end)
 $$;
 
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, sms_enlace, biz_pref, title, body) values

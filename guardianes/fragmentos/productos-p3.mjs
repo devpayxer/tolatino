@@ -130,7 +130,7 @@ export function mayoreoPrecioDeLaBase({ readFileSync, existsSync, falla, sinCome
   // El local y el panel.
   pide(M, fn(m, "vistaMayoreo"), "estado: o.pago !== \"app\" ? \"en_local\"", "lo que se paga en el local no sale como cobrado");
   const ap = sinComent(AP);
-  for (const n of ["mayoreoFalto", "mayoreoCancelar"]) pide(AP, fn(ap, n), "if (!conDinero(a)) return SIN_DINERO;", `${n} devuelve dinero: dueño o pagos`);
+  for (const n of ["mayoreoFalto", "mayoreoCancelar"]) pide(AP, fn(ap, n), 'if (!conDinero(a, "pay")) return SIN_DINERO;', `${n} devuelve dinero: dueño o pagos`);
   pide(AP, ap, "(await mismoOrigen()) && typeof id === \"string\" ? accesoPanel(id, parte) : null", "el panel: mismo sitio y miembro con esa parte");
   // DF · El cargo de servicio baja con lo que de verdad se recibe y nunca sube: una sola cuenta, la de la base, para el mercado de siempre y el de mayoreo.
   const mer = sinComent(ME), co = sinComent(CO), tx = sinComent(L + "admin-tx.ts");

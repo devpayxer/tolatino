@@ -142,7 +142,7 @@
     'NEG-SALUD': {
       top: ['Medicina general', 'Dentista', 'Pediatría', 'Clínica sin cita y urgencias', 'Terapia física', 'Quiropráctico', 'Psicología y consejería', 'Farmacia'],
       own: { k: ['TUS SEGUROS', 'YOUR INSURANCE'], t: ['¿Qué seguros aceptas?', 'Which insurance do you take?'], s: ['Es lo primero que preguntan los pacientes. Sale como filtro.', 'It’s the first thing patients ask. It shows as a filter.'], qs: [
-        { k: 'ins', type: 'chips', t: ['MARCA LOS QUE ACEPTAS', 'PICK THE ONES YOU TAKE'], def: ['medicaid', 'medicare'], opts: [C('medicaid', 'Medicaid'), C('medicare', 'Medicare'), C('chip', 'CHIP (niños)', 'CHIP (kids)'), C('highmark', 'Highmark'), C('geisinger', 'Geisinger'), C('upmc', 'UPMC'), C('aetna', 'Aetna'), C('cigna', 'Cigna'), C('uhc', 'UnitedHealthcare')] },
+        { k: 'ins', type: 'chips', t: ['MARCA LOS QUE ACEPTAS', 'PICK THE ONES YOU TAKE'], def: [], opts: [C('medicaid', 'Medicaid'), C('medicare', 'Medicare'), C('chip', 'CHIP (niños)', 'CHIP (kids)'), C('highmark', 'Highmark'), C('geisinger', 'Geisinger'), C('upmc', 'UPMC'), C('aetna', 'Aetna'), C('cigna', 'Cigna'), C('uhc', 'UnitedHealthcare')] },
         { k: 'cash', type: 'money', t: ['Consulta sin seguro', 'Self-pay visit'], s: ['El precio completo de una consulta. Si no lo pones, tu página dice «Pregunta el precio».', 'The full price of a visit. If you leave it blank, your page says “Ask the price”.'], min: 0, max: 400, step: 5, desde: 20, def: 0 },
         { k: 'tele', type: 'yn', t: ['Telemedicina', 'Telehealth'], s: ['Consultas por video.', 'Video visits.'], def: false },
         { k: 'kids', type: 'yn', t: ['Atiendes niños', 'You see children'], def: false }] },

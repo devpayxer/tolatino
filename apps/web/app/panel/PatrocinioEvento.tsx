@@ -7,6 +7,7 @@
    puestos (lib/patrocinio-evento.ts); aquí solo se elige y se muestra. Dentro de las apps de las tiendas solo se ve el estado, como Pro.
    0175 · 3-D Secure al pagar: la hoja del banco (c.ver) y lo mismo otra vez con la misma clave. EN PAUSA: el evento no se ve (oculto, en revisión o
    con Eventos apagado) y el patrocinio espera; al volver, se alarga lo que duró la pausa. «Cancelar reserva» y un evento cancelado devuelven. */
+import { conRed } from "@/lib/con-red";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { ConsultaE, DurE, FilaPatE, PatEvtPanel } from "@/lib/patrocinio-evento";
 import { TarjetaPatEvt } from "../(app)/eventos/PatrocinadosEventos";
@@ -73,7 +74,7 @@ export function patEvtBloques(c: Ctx, eventoId: string, x: PatEvtPanel | null | 
     out.push({ type: "pieza", el: <Hasta t={act ? E2(`Hasta el ${hasta}`, `Until ${hasta}`) : E2(`Empieza el ${desde}`, `Starts ${desde}`)} m={`${act ? E2(`DÍA ${v.dia} DE ${v.dias}`, `DAY ${v.dia} OF ${v.dias}`) : E2(`${v.dias} DÍAS · HASTA EL ${hasta.toUpperCase()}`, `${v.dias} DAYS · UNTIL ${hasta.toUpperCase()}`)}${hastaEv ? E2(" · HASTA EL EVENTO", " · UNTIL THE EVENT") : ""}`} pct={act ? (v.dia / v.dias) * 100 : 0} /> });
     out.push(kpis(v));
     const hoyR = v.dur === "month" ? P.month : P.week, sube = !hastaEv && !(sig && vivo) && !!Ev.dia && diaDe(v.hasta, tz) <= Ev.dia && renovSube(v, hoyR); // si el evento es antes, no se renueva: nada que aceptar
-    if (sube) out.push(...subioBloques(c, v, hoyR, hasta, () => pevAceptarPrecio(d.id, eventoId, v.id, { total: hoyR })));
+    if (sube) out.push(...subioBloques(c, v, hoyR, hasta, () => conRed(() => pevAceptarPrecio(d.id, eventoId, v.id, { total: hoyR }))));
     out.push({ type: "rows", items: [
       { icon: "card", t: E2("Pagaste", "You paid"), s: `${$(v.precio)}${v.tarjeta ? ` · ${v.tarjeta}` : ""}`, chev: false, compact: true },
       hastaEv ? { icon: "clock", t: E2("Renovación", "Renewal"), s: E2("No se renueva: termina con el evento.", "It does not renew: it ends with the event."), chev: false, compact: true }

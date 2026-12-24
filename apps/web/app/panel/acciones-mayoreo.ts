@@ -16,7 +16,7 @@ const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t h
 const SIN_DINERO = no("Esto devuelve dinero al cliente: lo hace el dueño o quien lleva los pagos.", "This refunds the client: the owner or whoever handles payments does it.");
 const NO_ESTA = no("Ese producto no existe.", "That item doesn’t exist.");
 const entrar = async (id: unknown, parte: "cat" | "ord"): Promise<Acceso | null> => ((await mismoOrigen()) && typeof id === "string" ? accesoPanel(id, parte) : null);
-const conDinero = (a: Acceso) => a.kind === "owner" || a.partes.includes("all") || a.partes.includes("pay");
+const conDinero = (a: Acceso, parte: "pay") => a.kind === "owner" || a.partes.includes("all") || a.partes.includes(parte);
 const auditar = (c: PoolClient, a: Acceso, action: string, before: unknown, after: unknown) =>
   c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, $2, 'business', $3, $4, $5::jsonb, $6::jsonb)`,
     [a.yo.id, action, a.negocio.id, a.negocio.city_id, JSON.stringify(before ?? null), JSON.stringify(after ?? null)]);
@@ -101,12 +101,12 @@ export async function mayoreoMenos(negocio: string, numero: string, hay: { linea
 export async function mayoreoFalto(negocio: string, numero: string, linea: string, cajas: number, aparte = 0): Promise<Res> {
   const a = await entrar(negocio, "ord");
   if (!a) return SIN_ACCESO;
-  if (!conDinero(a)) return SIN_DINERO;
+  if (!conDinero(a, "pay")) return SIN_DINERO;
   return r2(await faltoMayoreo(a.negocio.id, String(numero ?? ""), String(linea ?? ""), cajas, a.yo.id, (c) => auditar(c, a, "mayoreo.falto", null, { numero, linea, cajas, aparte }), Number(aparte)));
 }
 export async function mayoreoCancelar(negocio: string, numero: string, motivo: string): Promise<Res> {
   const a = await entrar(negocio, "ord");
   if (!a) return SIN_ACCESO;
-  if (!conDinero(a)) return SIN_DINERO;
+  if (!conDinero(a, "pay")) return SIN_DINERO;
   return r2(await cancelarMayoreoNegocio(a.negocio.id, String(numero ?? ""), String(motivo ?? ""), a.yo.id, (c) => auditar(c, a, "mayoreo.cancelar", null, { numero, motivo })));
 }

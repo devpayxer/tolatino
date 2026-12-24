@@ -2,6 +2,7 @@
 /* P-3 (plan docs/diseno/plan/productos-p3.md) · Al por mayor en el panel: la lista por día en Hoy, el detalle con sus pasos, «Tengo menos», «Faltó algo» y cancelar;
    en Tu herramienta, los ajustes y «Vender por caja». Con los bloques del panel. Lo que devuelve dinero lo ve solo el dueño o quien lleva los pagos, y la vista del
    equipo no tiene acciones; el servidor lo vuelve a exigir (acciones-mayoreo.ts). */
+import { conRed } from "@/lib/con-red";
 import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { FilaMayoreo, MayoreoVista, ProductoPanel, ReglasMayoreo } from "@/lib/mayoreo";
@@ -139,7 +140,7 @@ export function mayoreoHerramienta(c: Ctx): (Bloque | null)[] {
       out.push(cajaCantidad(E2, { k: `${E2("PRECIO", "PRICE")} ${i + 1} · ${E2("DESDE CUÁNTAS CAJAS", "FROM HOW MANY CASES")}`, val: x.n, decimales: 0, ph: "5", onChange: (v) => pon({ n: v }), ...DESDE_CAJAS }),
         cajaDinero(E2, { k: `${E2("PRECIO", "PRICE")} ${i + 1} · ${E2("CADA CAJA, EN DÓLARES", "EACH CASE, IN DOLLARS")}`, val: x.c, cero: false, ph: textoDeCentavos(p.cents), onChange: (v) => pon({ c: v }), ...PRECIO_CAJA }));
     });
-    const enviar = (on: boolean) => c.run(() => conf.con((confirmado) => mayoreoGuardarProducto(c.d.id, p.id, { on, empaque: e.empaque, trae: e.trae, unidad: { es: e.es, en: e.en }, sueltas: e.sueltas, min: e.min, escalones: e.esc.filter((x) => x.n.trim() || x.c.trim()), confirmado })),
+    const enviar = (on: boolean) => c.run(() => conf.con((confirmado) => conRed(() => mayoreoGuardarProducto(c.d.id, p.id, { on, empaque: e.empaque, trae: e.trae, unidad: { es: e.es, en: e.en }, sueltas: e.sueltas, min: e.min, escalones: e.esc.filter((x) => x.n.trim() || x.c.trim()), confirmado }))),
       on ? E2("Guardado · tu página ya lo dice.", "Saved · your page says so now.") : E2("Ya no se vende por caja.", "No longer sold by the case."), () => c.setUi({ mayProd: undefined }));
     out.push(...conf.bloques((f) => c.run(f, E2("Guardado · tu página ya lo dice.", "Saved · your page says so now."), () => c.setUi({ mayProd: undefined }))));
     out.push({ type: "acts", items: [{ l: E2("Guardar", "Save"), v: "primary", icon: "check", off: ver || c.pending, onClick: () => enviar(true) },

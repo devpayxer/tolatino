@@ -50,7 +50,7 @@ const casos = [
   [G, S, 'not mayoreo_puede_salir(new.id)', 'false'],
   [G, S, 'before insert on drive_deliveries for each row execute function mayoreo_sin_reparto()', 'before insert on drive_deliveries for each row when (false) execute function mayoreo_sin_reparto()'],
   [G, M, 'where operation_id = $1::bigint and not $2::boolean', 'where operation_id = $1::bigint and $2::boolean is not null'],
-  [G, AP, 'if (!conDinero(a)) return SIN_DINERO;', ''],
+  [G, AP, 'if (!conDinero(a, "pay")) return SIN_DINERO;', ''],
   // Lo que se debe ahora, lo que ve el equipo, los topes y las cuentas congeladas.
   [G, M, 'cliente: equipo ? null : o.cliente', 'cliente: o.cliente'],
   [G, M, 'dir: !equipo && to?.street', 'dir: to?.street'],

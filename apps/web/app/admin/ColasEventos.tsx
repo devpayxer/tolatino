@@ -3,6 +3,7 @@
    lo que hace falta para decidir un evento nuevo o un cambio que importa (lo publicado y lo que cambia), y las decisiones Aprobar ·
    Pedir cambios · No aprobar (con los motivos de evtNo; el negocio recibe el motivo; no aprobar se puede apelar), Ocultar del módulo /
    Volver a mostrar con motivo. Lo usan Colas (la cola «evt») y la ficha del evento (/admin/eventos/[id]). El servidor decide. */
+import { conRed } from "@/lib/con-red";
 import { elegirCausa } from "@/lib/causa-oculto";
 import { fechaCasa } from "@/lib/zona";
 import type { PanelBloqueT as Bloque } from "@tolatino/ui";
@@ -79,8 +80,8 @@ export function bloquesEvt(e: EvtAdm, x: Ctx): Bloque[] {
 /* S-46 · Lo que el equipo lee antes de confirmar «Seguridad o posible estafa»: a cuántas personas se les devuelve y cuánto dinero. */
 const previoSeguridad = (id: string, E2: EF) => async (causa: string | null) => {
   if (causa !== "seguridad") return null;
-  const p = await evtPrevioOcultar(id);
-  if (!p) throw new Error("previo");
+  const p = await conRed(() => evtPrevioOcultar(id));
+  if (!p || "sinRed" in p) throw new Error("previo");
   const usd = `$${(p.centavos / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   return [p.personas ? E2(`Se cancela y se devuelve ${usd} a ${p.personas} ${p.personas === 1 ? "persona" : "personas"}. No se puede deshacer.`, `It is cancelled and ${usd} is refunded to ${p.personas} ${p.personas === 1 ? "person" : "people"}. This can’t be undone.`) : E2("Nadie tiene un boleto pagado por devolver. Si el evento no ha empezado, se cancela y no se puede deshacer.", "No one has a paid ticket to refund. If the event has not started, it is cancelled and this can’t be undone."),
     p.empezadas ? E2(`${p.empezadas} ${p.empezadas === 1 ? "orden es" : "órdenes son"} de fechas que ya empezaron o ya pasaron: no se devuelven solas, quedan en Colas.`, `${p.empezadas} ${p.empezadas === 1 ? "order is" : "orders are"} for dates that already started or happened: they are not refunded automatically and stay in Queues.`) : "",

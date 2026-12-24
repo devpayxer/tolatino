@@ -23,7 +23,7 @@ export function intentoConTarjeta({ falla, sinComent, codigo }) {
   pide(P, p, /qAcceso\(\{ sistema: "cobros" \}, `select 1 from payments where stripe_payment_intent = \$1::text union all select 1 from sponsorship_payments where pi = \$1::text limit 1`, \[pi\]\)\)\.rowCount\) return false/, "se puede soltar lo que respalda una compra guardada");
   pide(P, p, /=> soltarIntento\(pi, x\), simulada/, "el intento suelta sin mirar si hay una compra guardada");
   pide(P, p, /a\.monto === centavos \|\| .{0,90}return true; return soltarIntento\(a\.pi, \{ monto: a\.monto, persona \}, true\);/, "una verificación del banco por un monto sirve para otro");
-  if ((p.match(/if \(x\.usuario && !x\.fuera && !\(await soltarOtroMonto\(x\.idem, x\.centavos, x\.usuario\.id\)\)\) return/g) ?? []).length + (p.match(/if \(x\.usuario && !\(await soltarOtroMonto/g) ?? []).length !== 2) falla(G, P, 0, "retener y retenerPlataforma no miran si la verificación era por otro monto");
+  if ((p.match(/if \(x\.usuario && !x\.fuera && !\(await soltarPrevioDeOtroMonto\(x\.idem, x\.centavos, x\.usuario\.id\)\)\) return/g) ?? []).length + (p.match(/if \(x\.usuario && !\(await soltarPrevioDeOtroMonto/g) ?? []).length !== 2) falla(G, P, 0, "retener y retenerPlataforma no miran si la verificación era por otro monto");
   pide(I, i, /if \(!st\) return espera;/, "una retención que no se pudo mirar se da por buena");
   pide(I, i, /if \(f && f\.uid !== x\.usuario!\.id\) return espera;/, "se usa el intento de otra persona");
   for (const fn of ["retener", "retenerPlataforma"]) {

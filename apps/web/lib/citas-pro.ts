@@ -116,7 +116,7 @@ export async function avisarCitaPro(numero: string, cliente: string) {
 /* PR-1 · Lo privado de un cierre: el motivo de la lista y la fecha cercana que dijo la oficina (cifrada). Vive con la nota (op_private, con su RLS) y se borra con ella; nunca va a
    operations, a los avisos ni al Super Admin. Quien guarda ya declaró su acceso; quien lee es el cliente o la oficina de ESA consulta, y la vista del equipo no lo abre. */
 export async function guardarCierre(c: PoolClient, opId: string, x: { m: string; fecha?: string | null }): Promise<void> {
-  await c.query(`insert into op_private (operation_id, close_code, near_enc) values ($1::bigint, $2, $3) on conflict (operation_id) do update set close_code = excluded.close_code, near_enc = excluded.near_enc`,
+  await c.query(`insert into op_private (operation_id, close_code, near_enc) values ($1::bigint, $2, $3) on conflict (operation_id) do update set close_code = excluded.close_code, near_enc = excluded.near_enc, purge_at = null`,
     [opId, x.m, x.fecha ? cifrar(x.fecha) : null]);
 }
 export async function cierrePrivado(quien: { negocio: string } | { usuario: string }, opId: string): Promise<{ m: string | null; fecha: string | null }> {

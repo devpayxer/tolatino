@@ -26,7 +26,7 @@ const PORQUE = {
   "acciones-drive#driveCancelar": "más estricta: solo el dueño o quien tiene todo el panel (se comprueba abajo)",
   "acciones-fiesta#fiestaResponder": RETENIDO, "acciones-insc#inscResponder": RETENIDO, "acciones-noche#nocheResponder": RETENIDO, "acciones-viajes#viajeResponder": RETENIDO,
   "acciones-fiesta#fiestaNoEstaba": "decir que el cliente no estaba abre un caso que decide el equipo de To'Latino; quien toca no devuelve nada ni elige el monto",
-  "acciones-mercado#mercPaso": PASOS, "acciones-pedidos#pedidoPaso": PASOS,
+  "acciones-mercado#mercPaso": PASOS, "acciones-mayoreo#mayoreoPaso": PASOS, "acciones-pedidos#pedidoPaso": PASOS,
 };
 // [archivo, función que cancela, archivo de la acción, función que llama]
 const ACC = W + "app/panel/", PAGAR = '!!(await accesoPanel(id, "pay"))';
@@ -94,7 +94,7 @@ export function cancelarPideCobros({ existsSync, falla, sinComent, archivos }) {
   if (!d.includes('(o.status === "confirmed" && o.pay === "held") || ((o.pay === "captured" || o.pay === "partially_refunded") && (o.amount == null || o.amount > (o.refunded ?? 0)))')
     || !d.includes("(pagar !== true && (Array.isArray(o) ? o : [o]).some(hayQueDevolver) ? { ok: false, msg: FALTA_COBROS } : null)")) falla(G, DC, 0, "la regla de cuándo hace falta «Cobros» cambió");
   // (5)
-  const e = cuerpo(sinComent(W + "lib/evento-privado.ts"), "leerEvp"), k = e.indexOf("if (lock) await c.query(`select 1 from operations o"), l = e.indexOf("${SEL}");
+  const e = cuerpo(sinComent(W + "lib/evento-privado.ts"), "leerEvp"), k = e.search(/if \(lock && !\(await c\.query\(`select 1 from operations o where o\.kind = 'private_event' and o\.number = \$2 and \$1::text in \(o\.user_id::text, o\.business_id\) for update of o`, args\)\)\.rowCount\) return null;/), l = e.indexOf("${SEL}");
   if (k < 0 || l < k || /\$\{lock \?/.test(e)) falla(G, W + "lib/evento-privado.ts", 0, "leerEvp: el candado va antes y aparte de la lectura del cobro");
   // (4)
   const t = sinComent(I), m1 = cuerpo(t, "marcarInsc"), m2 = cuerpo(t, "marcarGrupo"), corte = m1.indexOf("if (o.det.starts_on && !empezo(o)) return TODAVIA("), pasa = m1.indexOf('if (que === "empezo")');

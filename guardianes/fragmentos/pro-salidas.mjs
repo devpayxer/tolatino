@@ -43,7 +43,9 @@ export function proSalidas({ existsSync, falla, sinComent }) {
   if (!lee(`${L}resenas.ts`).includes("and not (o.details->>'disputa' is not distinct from 'true' and not exists (select 1 from written_totals t where t.operation_id = o.id))")) mal(`${L}resenas.ts`, "un «No llegó» que el cliente niega no da reseña verificada si la oficina no mandó un total");
   if (!VP.includes('"usuario" in quien && p.m === "notomar" ? null : p.m')) mal(F, "«No puedo tomarlo» no se le enseña al cliente");
   if (!lee(FL).includes("set note_enc = null, near_enc = null, close_code = null")) mal(FL, "el motivo y la fecha del cierre se borran con la nota");
-  if (!lee(FL).includes("and (p.reason is null or p.reason not in ('nino', 'fe', 'casa'))")) mal(FL, "lo privado se borra en su plazo aunque el cliente no haya marcado su situación");
+  // Un cierre guardado después de una purga vuelve a contar (purge_at = null): el barrido busca lo que no se ha purgado.
+  if (!/near_enc = excluded\.near_enc, purge_at = null`/.test(lee("apps/web/lib/citas-pro.ts"))) mal("apps/web/lib/citas-pro.ts", "guardar un cierre lo deja otra vez por purgar");
+  if (!/or p\.purge_at is null or coalesce\(p\.reason, 'destinatario'\) <> 'destinatario'\)\s+and coalesce\(p\.reason, ''\) not in \('nino', 'fe', 'casa', 'otro'\)/.test(lee(FL))) mal(FL, "lo privado se borra en su plazo aunque el cliente no haya marcado su situación");
   if (!PS.includes("!Object.hasOwn(MOT_OFICINA, String(x.m))") || !CC.includes("!Object.hasOwn(MOT_CLIENTE, m)")) mal(F, "los motivos son solo los de la lista");
 
   const ES = lee(M), HC = de(ES, "hiloDeConsulta");

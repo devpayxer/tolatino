@@ -19,7 +19,7 @@ const casos = [
   [G, P, 'union all select 1 from sponsorship_payments where pi = $1::text limit 1', 'limit 1'],
   [G, P, '=> soltarIntento(pi, x), simulada', '=> (await pasarela.liberar(pi)).ok, simulada'],
   [G, P, 'if (!a || a.monto === centavos ||', 'if (!a || a.monto > 0 ||'],
-  [G, P, 'if (x.usuario && !x.fuera && !(await soltarOtroMonto(x.idem, x.centavos, x.usuario.id)))', 'if (false)'],
+  [G, P, 'if (x.usuario && !x.fuera && !(await soltarPrevioDeOtroMonto(x.idem, x.centavos, x.usuario.id)))', 'if (false)'],
   [G, I, 'if (!st) return espera;', ''],
   [G, I, 'if (f && f.uid !== x.usuario!.id) return espera;', ''],
   [G, L + 'viajes.ts', 'usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: {', 'meta: {'],
