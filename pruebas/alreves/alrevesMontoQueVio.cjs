@@ -31,6 +31,12 @@ const casos = [
   [L + 'apartados-encargo.ts', 'if (f.visto !== cta.total) return no(', 'if (false) return no(', 'encargar: dejó de comparar'],
   [L + 'mandao-cliente.ts', 'if (total !== p.totalVistoCents) return recotizar();', '', 'pedirMandao: dejó de comparar'],
   [L + 'mandao-cliente.ts', 'if (cargo !== cargoVistoCents) return cambio(cargo);', '', 'cancelarMandao: dejó de comparar'],
+  [L + 'apartados.ts', 'if (!vio.vale) return { ok: false, msg: vio.msg, cambio: true };', '', 'sin pasar por montoVisto y el tope es'],
+  [L + 'apartados.ts', 'vp?.regla?.[k] !== regla[k]', 'false', 'apartar: dejó de comparar la regla'],
+  [L + 'layaway.ts', 'rowCount) return YA_PAGADA;', 'rowCount) console.log(YA_PAGADA);', 'pagarCuota: dejó de mirar'],
+  [L + 'layaway.ts', 'cual === s.seq ? visto!.monto : undefined', 'visto?.monto', 'pagarCuota: dejó de mirar'],
+  [L + 'layaway.ts', 'const vio = cargoVisto(f.visto, cargo);', 'const vio = { vale: true };', 'cancelarPlan: cancela sin comparar'],
+  [L + 'rentas.ts', 'if (!vio.vale) return { ok: false, msg: vio.msg, cambio: true };', '', 'sin pasar por montoVisto y el tope es'],
   [L + 'renovar-retencion.ts', 'function renovarRetencion(', 'function otraRenovacion(', 'cambió de nombre o se fue'],
 ];
 const correr = (dice) => {

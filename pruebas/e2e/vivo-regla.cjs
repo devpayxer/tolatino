@@ -143,16 +143,16 @@ const TIPOS = ['order', 'market_order', 'hold', 'appointment', 'quote', 'party',
       const cargo = (await LAY.planDe(o.id, { usuario: CL })).siCancela.cargo; await LAY.barrerPlanes({ numero: o.number });
       const p1 = await q1(`select status as s, due_at < now() as vencida from layaway_payments where plan_id = $1::bigint and seq = 1`, [l]);
       ok(sigue ? cargo === 200 && p1.s === 'late' && p1.vencida : cargo === 0 && p1.s === 'due' && !p1.vencida, `${st}: ${sigue ? 'cancelar cuesta lo suyo y el calendario corre' : 'cancelar no cuesta y el calendario espera'} (${cargo}, ${p1.s})`);
-      const cu1 = await LAY.pagarCuota(CL, o.number, pmC), pagos = (await q1(`select count(*)::int as n from payments where operation_id = $1::bigint and status = 'captured'`, [o.id])).n;
+      const cu1 = await LAY.pagarCuota(CL, o.number, pmC, { seq: 1, monto: 4000 }), pagos = (await q1(`select count(*)::int as n from payments where operation_id = $1::bigint and status = 'captured'`, [o.id])).n;
       ok(sigue ? cu1.ok && pagos === 1 : !cu1.ok && pagos === 0, `${st}: la cuota ${sigue ? 'se cobra' : 'no se cobra'} ${cu1.ok ? '' : cu1.msg.es.slice(0, 50)}`);
     }
     await estado(B, 'suspended');
-    const cu = await LAY.pagarCuota(CL, plan.number, 'pm_card_visa');
+    const cu = await LAY.pagarCuota(CL, plan.number, 'pm_card_visa', { seq: 1, monto: 4000 });
     ok(cu.ok === false && /no está recibiendo nada nuevo/.test(cu.msg.es) && !(await q1(`select 1 as x from payments where operation_id = $1::bigint`, [plan.id])), `la cuota no se cobra: «${cu.msg?.es?.slice(0, 60)}»`);
     await LAY.barrerPlanes({ numero: plan.number }); await LAY.barrerPlanes({ numero: plan.number });
     const c2 = await q1(`select string_agg(status, ',' order by seq) as st, min(due_at) filter (where seq = 1) > now() + interval '2 days' as lejos, (max(due_at) filter (where seq = 2) - max(due_at) filter (where seq = 1)) between interval '14 days' and interval '15 days' as orden from layaway_payments where plan_id = $1::bigint`, [lp]);
     ok(c2.st === 'waived,due,due' && c2.lejos && c2.orden, 'sin atraso: el calendario se corre entero');
-    const cx = await LAY.cancelarPlan({ numero: plan.number, userId: CL }, 'user', CL);
+    const cx = await LAY.cancelarPlan({ numero: plan.number, userId: CL, visto: 200 }, 'user', CL);
     ok(cx.ok && cx.tienda === 2000 && (await q1(`select fee_kept_cents as k from layaway_plans where id = $1::bigint`, [lp])).k === 0, 'cancelar no cuesta: vuelve todo lo abonado');
     const pcn = await PV.puedeCobrarNuevo({ negocio: B, persona: CL }); ok(!pcn.ok && pcn.parte === 'negocio', 'un estimado o una línea más: puedeCobrarNuevo dice que no por el negocio');
     // Pro
@@ -243,10 +243,10 @@ const TIPOS = ['order', 'market_order', 'hold', 'appointment', 'quote', 'party',
       const pago = (await q1(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, fee_cents, status, captured_at, simulated) values ($1::bigint, $2, $3, 'hzl', 'deposit', 'card', $4, 2000, 0, 'captured', now(), true) returning id::text`, [o.id, u, B2, `pi_sim_vivo_${RUN}_${no}`])).id;
       await db.query(`insert into layaway_payments (plan_id, seq, due_at, amount_cents, status, paid_at, paid_where, payment_id) values ($1::bigint, 0, now(), 2000, 'paid', now(), 'app', $2::bigint), ($1::bigint, 1, now() + interval '10 days', 4000, 'due', null, null, null), ($1::bigint, 2, now() + interval '24 days', 4000, 'due', null, null, null)`, [l, pago]); return { ...o, pago }; };
     await db.query(`update users set delete_at = null where id = $1`, [CL]); const A1 = await aPlazos(CL); await borrar(CL);
-    const cq = await LAY.pagarCuota(CL, A1.number, pmC); ok(cq.ok && cq.monto === 4000, `con la cuenta en borrado, su cuota se paga (${cq.ok ? 'cobrada' : cq.msg.es})`);
+    const cq = await LAY.pagarCuota(CL, A1.number, pmC, { seq: 1, monto: 4000 }); ok(cq.ok && cq.monto === 4000, `con la cuenta en borrado, su cuota se paga (${cq.ok ? 'cobrada' : cq.msg.es})`);
     // Y si la tienda se va con el abono en disputa: el aviso dice lo que de verdad volvió.
     await db.query(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, simulated) values ($1, $2::bigint, $3::bigint, $4, 'hzl', 2000, true)`, [`dp_sim_${RUN}_b`, A1.pago, A1.id, B2]);
-    await estado(B2, 'suspended'); avisados.length = 0; const cd = await LAY.cancelarPlan({ numero: A1.number, userId: CL }, 'user', CL); await estado(B2, 'active');
+    await estado(B2, 'suspended'); avisados.length = 0; const cd = await LAY.cancelarPlan({ numero: A1.number, userId: CL, visto: 0 }, 'user', CL); await estado(B2, 'active');
     const ad = avisados.find((x) => x.tpl === 'lay_cancelado')?.v.devuelto; ok(cd.ok && cd.devuelto === 4000 && /Te devuelven \$40/.test(ad?.es) && !/\$60/.test(ad.es) && /\$20/.test(ad.es) && /banco/.test(ad.es) && /\$40/.test(ad.en), `el aviso dice lo devuelto y lo que decide el banco: «${ad?.es}»`);
     await db.query(`update users set delete_at = null where id = $1`, [CL]); ok(!(await error(op({ kind: 'order', b: B2, u: CL }))) && (await PV.frenarPlan(H1.sub)).parte === 'persona', 'si cancela el borrado, vuelve a pedir; el plan espera «Reanudar»');
     await db.query(`update users set status = 'deleted_pending', delete_at = now() + interval '30 days' where id = $1`, [OTRA]); ok((await error(op({ kind: 'order', b: B2, u: OTRA })))?.message === 'parte_fuera:persona', 'igual si el borrado lo pidió el equipo');

@@ -81,12 +81,12 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
     r = await devolver(f, '1'); ok(!r.ok && (await pago(f)).salio === p.amt, 'y nada más', r);
 
     console.log('5 · Plan de pagos y sin cobro');
-    const g = await pedir(VAJILLA, { plan: { pm: PM, acepto: true } }); await panel(g, { que: 'tengo' });
+    const g = await pedir(VAJILLA, { plan: { pm: PM, acepto: true, visto: { abono: 1800, cuota: 3600, regla: { pct: 20, n: 2, cada: 14, cargo: 10 } } }, visto: 9000 }); await panel(g, { que: 'tengo' });
     const dep = () => q1(`select sum(p.amount_cents)::int as amt, sum(p.refunded_cents)::int as ref, count(*)::int as n from payments p join operations o on o.id = p.operation_id where o.number = $1 and p.status = 'captured'`, [g]);
     r = await devolver(g, '5'); let dp = await dep(); ok(!r.ok && /plan de pagos/.test(r.mensaje) && dp.amt === 1800 && dp.ref === 0, `con su abono cobrado: «${r.mensaje}»`, [r, dp]);
     await panel(g, { que: 'pagoTienda' }); r = await devolver(g, '5'); ok(!r.ok && /plan de pagos/.test(r.mensaje) && (await dep()).ref === 0, 'con una cuota más, igual', r);
     await P.sesion(C); ok((await apartadoAccion(a, 'cancelar')).ok && (await pago(a)).st === 'released', 'el retenido del principio, al cancelarlo, se suelta entero');
-    const h = await pedir(CAMISA, {}); r = await devolver(h, '5'); ok(!r.ok && /no se pagó con tarjeta/.test(r.mensaje), 'uno que se paga en la caja no tiene nada que devolver', r);
+    const h = await pedir(CAMISA, { visto: 2000 }); r = await devolver(h, '5'); ok(!r.ok && /no se pagó con tarjeta/.test(r.mensaje), 'uno que se paga en la caja no tiene nada que devolver', r);
 
     await P.sesion(C); await apartadoAccion(h, 'cancelar'); // solo caben 3 abiertos por tienda
     console.log('6 · Con una disputa del banco');

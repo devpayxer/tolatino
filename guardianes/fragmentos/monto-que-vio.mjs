@@ -28,9 +28,10 @@ const PIEZA = new Set([
   // El monto lo escribe la persona (la propina de después) o es una constante del código (Pro).
   "mandao-cliente.ts:calificarMandao", "suscripcion.ts:cobrarPeriodo", "suscripcion.ts:terminarCobro", "suscripcion.ts:procesar", "suscripcion.ts:seguirConPro",
 ]);
-const SIN_PASAR = 18;
+const SIN_PASAR = 15;
 // S-62 · Las que cancelan y pueden quedarse con algo de la persona: comparan con cargoVisto y se paran ANTES de escribir o soltar nada. Cada motor entra aquí al engancharse, y no sale.
 const CANCELA = new Set([
+  "layaway.ts:cancelarPlan",
 ]);
 
 export function montoQueVio({ falla, sinComent, archivos }) {
@@ -59,6 +60,10 @@ export function montoQueVio({ falla, sinComent, archivos }) {
   for (const x of [...Object.keys(OTRA), ...PIEZA, ...CANCELA]) if (!vistas.has(x)) falla(G, L + x.split(":")[0], 0, `${x}: está en la lista del guardián y no la encuentro: cambió de nombre o se fue`);
   if (vistas.size < 30) falla(G, L + "cobros.ts", 0, `solo encontré ${vistas.size} funciones que retienen o fijan un monto: el guardián no está mirando donde debe`);
   if (!/if \(total !== p\.totalVistoCents\) return recotizar\(\)/.test(sinComent(L + "mandao-cliente.ts"))) falla(G, L + "mandao-cliente.ts", 0, "pedirMandao: dejó de comparar lo que la persona vio antes de retener");
+  // Lo que no es un monto y también decide cuánto se paga: la regla del plan que se aceptó y cuál es la cuota.
+  if (!/if \(regla && \(\["pct", "n", "cada", "cargo"\] as const\)\.some\(\(k\) => vp\?\.regla\?\.\[k\] !== regla\[k\]\)\) return \{ cambio: true/.test(sinComent(L + "apartados.ts"))) falla(G, L + "apartados.ts", 0, "apartar: dejó de comparar la regla del plan que la persona aceptó");
+  const lay = sinComent(L + "layaway.ts");
+  if (!/and status in \('paid', 'waived'\)`, \[x\.plan, cual\]\)\)\.rowCount\) return YA_PAGADA;/.test(lay) || !lay.includes("montoVisto({ total: cual === s.seq ? visto!.monto : undefined }")) falla(G, L + "layaway.ts", 0, "pagarCuota: dejó de mirar que la cuota sea la que la persona vio y que no esté pagada");
   const c = sinComent(M);
   if (!/if \(!Number\.isSafeInteger\(antes\) \|\| \(antes as number\) < hoy\) para = true;/.test(c)) falla(G, M, 0, "sin el monto visto, o con uno menor que el vigente, no se cobra");
   if (/^\s*import\b/m.test(c)) falla(G, M, 0, "la cuenta común no importa nada: también la usan las pantallas");

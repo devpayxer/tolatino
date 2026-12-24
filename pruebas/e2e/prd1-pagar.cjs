@@ -90,8 +90,8 @@ const hex = (n) => crypto.randomBytes(n).toString('hex');
     v = await ver(MIX, 'tienda'); ok(v.ok && v.imp === 0 && v.total === 5333, 'en la caja, como siempre: sin línea de impuesto', v);
     v = await ver(MIX, 'pagado'); ok(v.ok && v.sub === 5333 && v.imp === imp && v.envio === 0 && v.total === 5333 + imp, 'mixto: solo el gravado lleva impuesto', v);
     r = await pedir(MIX, { pago: { pm: C.pm }, visto: v.total - 1 });
-    ok(!r.ok && /Cambió el total/.test(r.msg.es), 'un total visto que no es el de ahora: no se retiene', r);
-    r = await pedir(MIX, { pago: { pm: C.pm } }); ok(!r.ok && /Cambió el total/.test(r.msg.es), 'sin total visto: no se retiene', r);
+    ok(!r.ok && /El precio cambió/.test(r.msg.es), 'un total visto menor que el de ahora: no se retiene', r);
+    r = await pedir(MIX, { pago: { pm: C.pm } }); ok(!r.ok && /Revisa el precio antes de confirmar/.test(r.msg.es), 'sin total visto: no se retiene', r);
     ok(Number((await q1(`select count(*)::int as n from payments where business_id = $1`, [T])).n) === 0, 'nada retenido hasta aquí');
     // Tres toques a la vez con la misma clave: un solo apartado, y su retención sigue viva (se puede cobrar).
     {
@@ -266,14 +266,14 @@ const hex = (n) => crypto.randomBytes(n).toString('hex');
     ok(v2.imp === Math.round(3333 * 0.08) && v2.total === 5333 + v2.imp + 699, 'a otra de nuestras ciudades: la tasa del destino', v2);
     ok(v3.imp === imp, 'fuera de nuestras ciudades, en su estado: la del negocio', v3);
     const v4 = await ve(OTRO); ok(v4.imp === 0 && v4.total === 5333 + 699, 'a otro estado: sin impuesto (no hay regla cargada)', v4);
-    r = await pedir(MIX, { envio: { pm: C.pm, dir: RDG }, visto: v1.total }); ok(!r.ok && /Cambió el total/.test(r.msg.es), 'cambió la dirección sin ver el total nuevo: no se retiene', r);
+    r = await pedir(MIX, { envio: { pm: C.pm, dir: RDG }, visto: v1.total }); ok(!r.ok && /El precio cambió/.test(r.msg.es), 'cambió la dirección sin ver el total nuevo: no se retiene', r);
     r = await pedir(MIX, { envio: { pm: C.pm, dir: RDG } }); ok(!r.ok, 'una pantalla de antes (sin total visto) no retiene un impuesto que no enseñó', r);
     r = await pedir(MIX, { envio: { pm: C.pm, dir: RDG }, visto: v2.total }); o = r.ok ? await op(r.numero) : null;
     ok(r.ok && o.imp === v2.imp && o.tot === v2.total && (await pago(r.numero)).ret === v2.total, 'con el total visto: retenido lo mismo', r);
     const tl = await q1(`select l.tax_pct::float as t from operation_lines l join operations o on o.id = l.operation_id where o.number = $1 and l.item_id = $2::bigint`, [r.numero, CARTERA]); ok(tl.t === 8, 'la línea guarda la tasa aplicada', tl);
     ok((await q1(`select tasa_articulo($1::bigint, 'no-existe')`, [CARTERA]).then(() => 'sin error', (e) => e.code)) === 'P0001', 'sin ciudad o sin tasa: la base da error, no un valor supuesto');
     // Un apartado que se paga en la caja, como siempre.
-    r = await pedir(MIX); o = r.ok ? await op(r.numero) : null; ok(r.ok && o.pay === 'local' && o.tot === 5333 && o.imp === 0 && !(await pago(r.numero)), 'pagar en la caja: igual que antes', r);
+    r = await pedir(MIX, { visto: 5333 }); o = r.ok ? await op(r.numero) : null; ok(r.ok && o.pay === 'local' && o.tot === 5333 && o.imp === 0 && !(await pago(r.numero)), 'pagar en la caja: igual que antes', r);
     await panel(r.numero, { que: 'tengo' }); ok(!(await codigo(r.numero)) && (await panel(r.numero, { que: 'recogio' })).ok, '… sin código');
     await cerrar();
   } catch (e) { fallas++; console.log('  ✗ excepción:', (e && e.stack) || e); }

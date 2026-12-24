@@ -18,7 +18,8 @@ const NOMBRE: Record<(typeof CLAVES)[number], Bi> = {
   cuota: { es: "cada pago es", en: "each payment is" },
 };
 
-export function montoVisto(visto: unknown, vigente: Montos): Visto {
+/* nombres: cómo se llama cada monto cuando no es «lo que se paga ahora» (el depósito de una renta se retiene al recoger). */
+export function montoVisto(visto: unknown, vigente: Montos, nombres: Partial<typeof NOMBRE> = {}): Visto {
   const v = (visto && typeof visto === "object" ? visto : {}) as Record<string, unknown>;
   let para = false, bajo = false, falta = false;
   if (vigente.total === undefined) throw new Error("montoVisto: falta el total vigente");
@@ -30,13 +31,13 @@ export function montoVisto(visto: unknown, vigente: Montos): Visto {
     else if ((antes as number) > hoy) bajo = true;
     if (!Number.isSafeInteger(antes)) falta = true;
   }
-  return para ? { vale: false, msg: textoNuevo(vigente, falta), vigente } : { vale: true, bajo };
+  return para ? { vale: false, msg: textoNuevo(vigente, falta, { ...NOMBRE, ...nombres }), vigente } : { vale: true, bajo };
 }
 
 /* Sin lo visto no se sabe si cambió: no se dice que cambió. */
-function textoNuevo(m: Montos, falta: boolean): Bi {
+function textoNuevo(m: Montos, falta: boolean, N: typeof NOMBRE): Bi {
   const L = CLAVES.filter((k) => m[k] !== undefined);
-  const une = (i: "es" | "en") => L.map((k) => `${NOMBRE[k][i]} ${dinero(m[k]!)}`).join(", ");
+  const une = (i: "es" | "en") => L.map((k) => `${N[k][i]} ${dinero(m[k]!)}`).join(", ");
   return {
     es: `${falta ? "Revisa el precio antes de confirmar" : "El precio cambió"}: ahora ${une("es")}. Mira que esté bien y confirma otra vez.${falta ? " Si vuelve a salir, actualiza la pantalla." : ""} No se cobró nada ahora.`,
     en: `${falta ? "Check the price before you confirm" : "The price changed"}: now ${une("en")}. Make sure it is right and confirm again.${falta ? " If this shows up again, refresh the screen." : ""} Nothing was charged just now.`,

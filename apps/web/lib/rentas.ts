@@ -1,5 +1,6 @@
 import { VE_LA_CASA } from "./lugar-pedido";
 import "server-only";
+import { montoVisto } from "./monto-visto";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
@@ -30,7 +31,7 @@ type Bi = { es: string; en: string };
 /* 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · verificar: el banco pidió autenticar «un día más» y la hoja se abre en la app (la
    pantalla, al confirmar, solo vuelve a leer la renta: NUNCA vuelve a mandar la acción, que con otra clave sería otro día); banco: el cobro de los días tarde espera que el cliente lo confirme con su banco (el aviso
    con el enlace ya salió). */
-type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; tarjeta?: boolean; enCamino?: boolean; verificar?: import("./pagos/pasarela").Verificar; banco?: true };
+type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; tarjeta?: boolean; cambio?: true; enCamino?: boolean; verificar?: import("./pagos/pasarela").Verificar; banco?: true };
 const no = (es: string, en: string, x: { tarjeta?: boolean } = {}): { ok: false; msg: Bi; tarjeta?: boolean } => ({ ok: false, msg: { es, en }, ...x });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, YMD = /^\d{4}-\d{2}-\d{2}$/, NUM = /^T-\d{1,10}$/, ID = /^\d{1,18}$/;
 export const DIAS_RENTA = [1, 2, 3, 7] as const;
@@ -101,7 +102,8 @@ export async function opcionesRenta(negocio: string, itemId: string): Promise<Op
 }
 
 /* ── Apartar ── */
-export type RentaIn = { negocio: string; item: string; dias: number; recoger: string; pm: string; clave: string };
+/* visto (S-48): la renta de esos días y el depósito que la pantalla enseñó, en centavos; se cobran al recoger y quedan fijados aquí. */
+export type RentaIn = { negocio: string; item: string; dias: number; recoger: string; pm: string; clave: string; visto?: { total: number; deposito: number } };
 export async function apartarRenta(userId: string, f: RentaIn, entorno: string): Promise<Res<{ numero: string }>> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.item)) || !YMD.test(String(f?.recoger)) || typeof f.negocio !== "string") return no("Revisa tu renta y vuelve a intentarlo.", "Check your rental and try again.");
   const dias = Number(f.dias);
@@ -113,13 +115,16 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
   if (!o.dias.some((d) => d.f === f.recoger)) return no("Elige uno de los días para recoger.", "Pick one of the pickup days.");
   let aviso: { art: Bi; nombre: string; cliente: string | Bi } | null = null;
   const r = await tx(async (c): Promise<Res<{ numero: string }>> => {
+    // De uno en uno por persona, ANTES de mirar la clave (como apartados.ts): dos toques a la vez son la misma renta.
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('rentar:' || $1::text, 0))`, [userId]);
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
     // Seguridad · S-02 (0466) · tarjeta_viva pregunta por la persona: la transacción la declara si aún no declara a nadie (nunca cambia otra declaración).
     if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId });
     const own = (await c.query<{ v: boolean }>(`select tarjeta_viva($1::uuid, $2) as v`, [userId, f.pm])).rows[0]?.v;
     if (!own && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
-    // La unidad se toma con el artículo bloqueado: dos personas a la vez por la última → una se la lleva.
+    // La unidad se toma con el artículo bloqueado: dos personas a la vez por la última → una se la lleva. El candado en su propia sentencia; después se lee.
+    await c.query(`select 1 from items i where i.id = $1::bigint and i.business_id = $2 and ${CONTROL_OK("i")} for update`, [f.item, f.negocio]);
     const it = (await c.query<{ n: Bi; p: number; dep: number; left: number; mode: string; city: string; tz: string; bname: string }>(
       `select i.name as n, i.price_cents as p, i.deposit_cents as dep, i.stock_left as left, i.stock_mode as mode, b.city_id as city, ci.timezone as tz, b.name as bname
          from items i join businesses b on b.id = i.business_id join cities ci on ci.id = b.city_id
@@ -127,11 +132,15 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
     if (!it) return no("Ese artículo ya no se renta.", "That item is no longer for rent.");
     if (it.mode === "qty" && it.left < 1) return no("Ya no quedan para rentar. Mira otro día o llama al negocio.", "None left to rent. Try another day or call the business.");
     if ((await c.query(`select 1 from rentals where user_id = $1 and item_id = $2::bigint and status in ('held', 'out')`, [userId, f.item])).rowCount) return no("Ya tienes esta herramienta apartada o rentada.", "You already have this tool on hold or rented.");
+    // Seguridad · S-48 · Lo que vio, antes de tomar la unidad o de guardar nada.
+    const rent = costoRenta(it.p, dias);
+    const vio = montoVisto(f.visto, { total: rent, deposito: it.dep }, { total: { es: "la renta es", en: "the rental is" }, deposito: { es: "el depósito es", en: "the deposit is" } });
+    if (!vio.vale) return { ok: false, msg: vio.msg, cambio: true };
     if (it.mode === "qty") await c.query(`update items set stock_left = stock_left - 1, updated_at = now() where id = $1::bigint`, [f.item]);
     const cliente = (await c.query<{ n: string }>(`select nullif(first_name, '') as n from users where id = $1`, [userId])).rows[0]?.n || { es: "Un cliente", en: "A customer" };
     const numero = `T-${(await c.query<{ n: string }>(`select nextval('rental_seq')::text as n`)).rows[0]!.n}`;
-    const rent = costoRenta(it.p, dias), due = addD(f.recoger, dias);
-    const det = { art: it.n, itemId: f.item, dias, recoger: f.recoger, devolver: due };
+    const due = addD(f.recoger, dias);
+    const det = { ...(vio.bajo ? { bajo: true } : {}), art: it.n, itemId: f.item, dias, recoger: f.recoger, devolver: due };
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, details, subtotal_cents, total_cents, deposit_cents, pay_mode, confirmed_at, answered_at, client_key, is_test)
        values ($1, 'rental', $2, $3, $4, 'confirmed', ($5::date)::timestamp at time zone $6, $7::jsonb, $8, $8, $9, 'app', now(), now(), $10::uuid, $11) returning id::text`,
@@ -154,6 +163,7 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
 
 /* ── Lectura ── */
 type Fila = { rid: string; op: string; numero: string; biz: string; uid: string; city: string; st: "held" | "out" | "back" | "cancelled" | "expired"; n: Bi; p: number; dep: number; dias: number; week: boolean; rent: number;
+  bajo: boolean; // S-48 · al apartarla costaba menos de lo que la persona vio
   pick: string; due: string; exp: string; pm: string; cardFailed: boolean; lateD: number; lateC: number; dmgC: number | null; dmgNota: string | null; dmgFoto: string | null; dmgSt: string | null; dmgAt: string | null;
   outAt: string | null; backAt: string | null; at: string; cxBy: string | null; foto: string | null; itemId: string; bname: string; dir: string; alConfirmar: boolean; tel: string | null; close: string | null; cliente: string | null; tz: string;
   // 4y-4: vehículo (Transporte): millas incluidas por día, precio de la milla de más, licencia revisada y odómetro.
@@ -164,7 +174,7 @@ type Fila = { rid: string; op: string; numero: string; biz: string; uid: string;
   banco: { pi: string; min: number; que: "deposito" | "renta" | "dia" | "tarde" } | null };
 const SEL = `select r.id::text as rid, r.operation_id::text as op, o.number as numero, r.business_id as biz, r.user_id::text as uid, r.city_id as city, r.status as st, r.item_name as n, r.price_cents as p, r.deposit_cents as dep,
     r.days as dias, r.week, r.rent_cents as rent, r.pick_on::text as pick, r.due_on::text as due, r.expires_at as exp, r.payment_method as pm, r.card_failed as "cardFailed", r.late_days as "lateD", r.late_cents as "lateC",
-    r.damage_cents as "dmgC", r.damage_note as "dmgNota", m.url as "dmgFoto", r.damage_status as "dmgSt", r.damage_asked_at as "dmgAt", r.out_at as "outAt", r.back_at as "backAt", r.created_at as at, r.cancelled_by as "cxBy",
+    coalesce((o.details->>'bajo')::boolean, false) as bajo, r.damage_cents as "dmgC", r.damage_note as "dmgNota", m.url as "dmgFoto", r.damage_status as "dmgSt", r.damage_asked_at as "dmgAt", r.out_at as "outAt", r.back_at as "backAt", r.created_at as at, r.cancelled_by as "cxBy",
     i.photos[1] as foto, r.item_id::text as "itemId", b.name as bname, coalesce(case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end, '') as dir, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as tel, ci.timezone as tz,
     (select h.ranges->-1->>1 from business_hours h where h.business_id = r.business_id and h.module = '' and h.weekday = extract(dow from r.due_on)::int and h.open) as close,
     nullif(u.first_name, '') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as cliente,

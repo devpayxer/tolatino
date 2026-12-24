@@ -173,7 +173,7 @@ const CATS = ['NEG-FOOD', 'NEG-MERC', 'NEG-TIENDA'], SUB = { F: 'NEG-FOOD-09', M
     const lin = async () => q(`select l.id::text, l.item_id::text as item, l.unit from operation_lines l join operations o on o.id = l.operation_id where o.number = $1 order by l.id`, [m2.numero]);
     const nh = await MER.noHay(M, m2.numero, (await lin())[0].id, I.tabaco.id, DU), nProps = async () => (await MER.vistaMercado(m2.numero, { userId: CL })).props.length;
     ok(!nh.ok && await nProps() === 0, `como sustituto, tampoco: «${nh.msg?.es}»`, nh);
-    const oa = await APT.opcionesApartar(TI, CL), dia = oa?.dias.find((d, i) => i > 0 && d.horas.length), aparta = (item) => APT.apartar(CL, { negocio: TI, lineas: [{ item, qty: 1 }], dia: dia?.f, hora: dia?.horas[0], clave: crypto.randomUUID() }, 'pruebas');
+    const oa = await APT.opcionesApartar(TI, CL), dia = oa?.dias.find((d, i) => i > 0 && d.horas.length), aparta = (item) => APT.apartar(CL, { negocio: TI, lineas: [{ item, qty: 1 }], dia: dia?.f, hora: dia?.horas[0], clave: crypto.randomUUID(), visto: oa?.arts.find((x) => x.id === String(item))?.precio }, 'pruebas');
     const a1 = await aparta(tabT), a2 = await aparta(gorra);
     ok(!a1.ok && a2.ok, `apartarlo en una tienda: «${a1.msg?.es}» (una gorra, sí)`, { a1, a2 });
 

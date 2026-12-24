@@ -32,7 +32,7 @@ const APT = cargarApp('apps/web/lib/apartados.ts', S), VIT = cargarApp('apps/web
     const volver = (id) => db.query(`update items set sold_out = false, sold_out_at = null, stock_left = greatest(stock_left, stock_par), stock_day = null where id = $1::bigint`, [id]);
     const lista = async () => APT.tiendaVenta(B, U), de = async (id) => (await lista()).find((x) => x.id === id);
     const O = await APT.opcionesApartar(B, U), DIA = O.dias.find((d) => d.k !== 'hoy' && d.horas.length);
-    const aparta = (lineas) => APT.apartar(U, { negocio: B, lineas, dia: DIA.f, hora: DIA.horas[0], clave: crypto.randomUUID() }, 'pruebas');
+    const aparta = async (lineas) => { const L = await APT.tiendaVenta(B, U); return APT.apartar(U, { negocio: B, lineas, visto: lineas.reduce((s, l) => s + (L.find((x) => x.id === l.item)?.precio ?? 0) * l.qty, 0), dia: DIA.f, hora: DIA.horas[0], clave: crypto.randomUUID() }, 'pruebas'); };
     const cuantos = async () => (await q1(`select count(*)::int as n from operations where business_id = $1`, [B])).n;
     const quedan = async (id) => (await q1(`select stock_left as n from items where id = $1::bigint`, [id])).n;
     ok((await D.db().query(`select current_user as u`)).rows[0].u === 'tolatino_app', 'corre con el rol de la app');
