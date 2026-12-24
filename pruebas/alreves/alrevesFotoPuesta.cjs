@@ -12,6 +12,7 @@ const casos = [
   [F, ' and not foto_de_un_puesto(m.id)', '', 'sin poner'],
   [PE, "if (!(await tomarFotoNueva(c, x.foto, x.actor))) return no(", 'if (!x.foto) return no(', 'pasa por tomarFotoNueva'],
   [ME, 'await pesarUna(c, {', 'await pesarOtra(c, {', 'pesa por pesarUna'],
+  [ME, 'linea, lb, foto, actor: actorId });', 'linea, lb, foto, actor: o.uid });', 'pesa por pesarUna'],
   [PE, 'l.id = $1::bigint and l.weigh_photo_id = $2::uuid', '$1::bigint > 0 and l.weigh_photo_id = $2::uuid', 'la que ya tiene esa misma línea'],
   [RE, 'if (dano && !(await tomarFotoNueva(c, dano.foto, actorId))) return "foto" as const;', '', 'dentro de la transacción'],
   [L + 'encargos.ts', "uploaded_by = $3::uuid and owner_kind = 'user' and private", 'uploaded_by = $3::uuid and private', 'sin partir de una que nadie ha puesto'],

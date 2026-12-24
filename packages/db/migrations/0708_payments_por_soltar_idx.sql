@@ -8,4 +8,4 @@
 -- Nada se borra.
 set lock_timeout = '5s';
 set statement_timeout = '5min';
-create index concurrently if not exists payments_por_soltar_idx on payments (business_id, id) where status = 'released' and failure_code = 'soltar';
+create index concurrently if not exists payments_por_soltar_idx on payments (business_id, updated_at) where status = 'released' and failure_code = 'soltar';

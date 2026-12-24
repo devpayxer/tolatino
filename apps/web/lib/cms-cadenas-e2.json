@@ -13620,6 +13620,7 @@
   {"id":"APP-MERCADO-ESTADO.e2-c87b3e7afbbc","es":"Revísalo. Se cobra cuando digas que está bien.","en":"Check it. It is charged when you say it is OK.","max_len":70,"locked":false,"n":1,"donde":["app/(app)/mercado/[num]/MercadoEstado.tsx"]},
   {"id":"APP-MERCADO-ESTADO.e2-c9e33760028b","es":"Total real: ","en":"Real total: ","max_len":40,"locked":false,"n":1,"donde":["app/(app)/mercado/[num]/MercadoEstado.tsx"]},
   {"id":"APP-MERCADO-ESTADO.e2-cf5afb69fcdb","es":"El mercado está corrigiendo tu pedido","en":"The market is correcting your order","max_len":60,"locked":false,"n":1,"donde":["app/(app)/mercado/[num]/MercadoEstado.tsx"]},
+  {"id":"APP-MERCADO-ESTADO.e2-cfd6f52948ab","es":"Se está soltando","en":"Being released","max_len":40,"locked":false,"n":1,"donde":["app/(app)/mercado/[num]/MercadoEstado.tsx"]},
   {"id":"APP-MERCADO-ESTADO.e2-d073f400cca2","es":"Volver al mercado","en":"Back to the market","max_len":40,"locked":false,"n":1,"donde":["app/(app)/mercado/[num]/MercadoEstado.tsx"]},
   {"id":"APP-MERCADO-ESTADO.e2-d232f539f6e1","es":"SIN RESPUESTA","en":"NO ANSWER","max_len":40,"locked":false,"n":1,"donde":["app/(app)/mercado/[num]/MercadoEstado.tsx"]},
   {"id":"APP-MERCADO-ESTADO.e2-db580ddc3547","es":"No había · no se cobra","en":"Out · not charged","max_len":40,"locked":false,"n":1,"donde":["app/(app)/mercado/[num]/MercadoEstado.tsx"]},

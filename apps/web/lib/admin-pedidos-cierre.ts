@@ -33,7 +33,7 @@ export async function cierreDeTx(s: Staff, numero: string): Promise<CierreTx | n
   const a = (await db().query<{ x: { pruebas?: { llego: string | null; llamadas: number; foto: string | null }; repartidor?: { rep: string } | null } }>(
     `select after as x from audit_entries where action = 'pedido.no_entregado' and target_kind = 'operation' and target_id = $1 order by id desc limit 1`, [o.id])).rows[0]?.x;
   const cobros = (await qAcceso<{ st: string; monto: number; devuelto: number }>({ equipo: s.id },
-    `select p.status as st, case when p.status in ('held', 'released') then coalesce(p.held_cents, p.amount_cents) else p.amount_cents end as monto, p.refunded_cents as devuelto
+    `select case when p.status = 'released' and p.failure_code is not distinct from 'soltar' then 'held' else p.status end as st, case when p.status in ('held', 'released') then coalesce(p.held_cents, p.amount_cents) else p.amount_cents end as monto, p.refunded_cents as devuelto
        from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') order by p.id`, [o.id])).rows;
   const cx = o.por === "admin" ? o.det?.cxEq : o.det?.cxNeg;
   return { num: o.num, k: o.k, bname: o.bname, por: o.por, quien: ev?.quien ?? null, cuando: o.cuando, motivo: motivoCxNegTexto(cx?.m ?? o.m, cx?.t ?? null), relato: ev?.nota ?? null, cobros, efectivo: !o.pago,

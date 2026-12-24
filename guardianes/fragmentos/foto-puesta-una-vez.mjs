@@ -22,7 +22,7 @@ export function fotoPuestaUnaVez({ existsSync, falla, sinComent, archivos, ultim
     if (!t.includes(x)) falla(G, F, 0, `tomarFotoNueva: la foto es de quien la manda, sin poner, visible y de las últimas 24 horas (${x})`);
   // (2)
   const p = fn(sinComent(PE), "pesarUna"), pl = fn(sinComent(ME), "pesarLinea");
-  if (!pl.includes("await pesarUna(c, {") || /weigh_photo_id|update media/.test(pl)) falla(G, ME, 0, "pesarLinea pesa por pesarUna (lib/pesar.ts), nunca aparte");
+  if (!pl.includes("const p = await pesarUna(c, { op: o.id, linea, lb, foto, actor: actorId });") || /weigh_photo_id|update media/.test(pl)) falla(G, ME, 0, "pesarLinea pesa por pesarUna (lib/pesar.ts), nunca aparte");
   if (!/where l\.id = \$1::bigint and l\.weigh_photo_id = \$2::uuid and m\.owner_kind = 'line' and m\.owner_id = l\.id::text and m\.uploaded_by = \$3::uuid/.test(p)) falla(G, PE, 0, "pesarUna: sin foto nueva solo vale la que ya tiene esa misma línea");
   if (!orden(p, "if (!suya) {", "if (!(await tomarFotoNueva(c, x.foto, x.actor))) return no(", "update media set owner_kind = 'line'", "update operation_lines set weight_final")) falla(G, PE, 0, "pesarUna: una foto nueva pasa por tomarFotoNueva antes de guardar el peso");
   // (3)

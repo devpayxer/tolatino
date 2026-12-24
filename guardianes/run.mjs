@@ -1208,7 +1208,7 @@ const guardianes = {
     if (A && !/Math\.min\(p\.tot, p\.held\)/.test(A)) falla("capturaMercado", "apps/web/lib/apartados.ts", 1, "cobrarApartado cobra lo que se envía y nunca más de lo retenido (Math.min(p.tot, p.held))");
     A.split("\n").forEach((l, i) => { if (/cobrarOperacion\(/.test(l)) falla("capturaMercado", "apps/web/lib/apartados.ts", i + 1, "un envío de la tienda no usa cobrarOperacion (captura todo): usa cobrarApartado"); });
     // 9n-4: con el OK por más hay dos retenciones: lo real, nunca más de lo retenido entre las dos, y de cada una nunca más de lo suyo.
-    if (!(/const sobre = Math\.min\(t\.real, t\.retenido \+ t\.cobrado, tope \?\? t\.real\);\s*let resto = Math\.max\(0, sobre - t\.cobrado\);/.test(m) && /const monto = Math\.min\(resto, p\.held\);/.test(m))) falla("capturaMercado", M, 1, "liquidarMercado cobra lo real y nunca más de lo retenido ni de lo aprobado (sobre)");
+    if (!(/const sobre = Math\.min\(t\.real, t\.retenido \+ t\.cobrado, tope \?\? t\.real\);\s*let resto = Math\.max\(0, sobre - t\.cobrado\);/.test(m) && /const monto = p\.cobra \? Math\.min\(resto, p\.held\) : 0;/.test(m))) falla("capturaMercado", M, 1, "liquidarMercado cobra lo real y nunca más de lo retenido ni de lo aprobado (sobre)");
     m.split("\n").forEach((l, i) => { if (/cobrarOperacion\(/.test(l)) falla("capturaMercado", M, i + 1, "un pedido del mercado no usa cobrarOperacion (captura todo): usa liquidarMercado"); });
     for (const x of m.matchAll(/export type (\w+In) = \{([^}]*)\}/g)) if (/\b(cents|price|precio|total|tax|impuesto|subtotal)\w*\??:/i.test(x[2])) falla("capturaMercado", M, 0, `«${x[1]}» trae un precio o total desde el teléfono; lo calcula el servidor`);
     const mig = readdirSync("packages/db/migrations").find((f) => f.startsWith("0065_"));
@@ -16055,7 +16055,7 @@ const guardianes = {
     if (!existsSync(M)) return falla(G, M, 0, "falta lib/mercado.ts");
     const m = sinComent(M);
     if (!/if \(pide && paso !== "mas"\) return no\(/.test(m)) falla(G, M, 0, "el peso que pasa lo retenido no se manda sin pedir el OK por más");
-    if (!/if \(t\.mas > 0\) return no\(/.test(cuerpoFn(m, "pasoMercado"))) falla(G, M, 0, "sin el OK por lo que pasa de lo retenido, el pedido no se marca listo");
+    if (!/if \(t\.mas > 0\) return falta\(t\.mas\);/.test(cuerpoFn(m, "pasoMercado"))) falla(G, M, 0, "sin el OK por lo que pasa de lo retenido, el pedido no se marca listo");
     const ap = cuerpoFn(m, "aprobarPeso"), mi = cuerpoFn(m, "mirarYAprobar"), rm = cuerpoFn(m, "retenerMas");
     if (!/if \(t\.mas > 0\) \{ suelta = await marcarSoltadas\(c, o\.id\); return \{ q: "falta", id: o\.id, mas: t\.mas \}; \}/.test(mi) || !/if \(m\.q === "falta"\) \{\s*const mas = m\.mas, r = await retenerMas\(userId, m\.id, numero, mas\);\s*if \(!r\.ok\) return r;\s*m = await mirarYAprobar\(userId, numero, visto, mas\);/.test(ap)) falla(G, M, 0, "«Está bien, cobrar» con el peso por encima retiene lo que falta (lo calcula la base) antes de cobrar");
     if (!/usuario: \{ id: userId,/.test(rm) || !/return bancoPide\(ret(?:, r0)?\);/.test(rm) || !/kind: "extra"/.test(rm) || !/p\.kind = 'full' and p\.user_id = \$2::uuid/.test(rm)) falla(G, M, 0, "el OK por más se retiene en la tarjeta del primer cobro, a nombre de quien paga (3-D Secure por la hoja), como cobro 'extra'");
@@ -30379,7 +30379,7 @@ const guardianes = {
     if (!ss) return falla(G, CO, 0, "no encuentro soltarSuelta (soltar una retención que no es de una operación con su regla)");
     if (!/const r = await pasarela\.liberar\(pi\)\.catch\(\(e\): Liberacion => \{ console\.error\(/.test(ss)) falla(G, CO, 0, "soltarSuelta deja que la pasarela tire (o se traga el error sin registro): tiene que volver «no se soltó» y seguir");
     if (/status = 'released'/.test(ss)) falla(G, CO, 0, "soltarSuelta marca 'released': lo marca quien llama, solo con «liberada»");
-    if (!/const cobrado = r\.cobrado;/.test(ss) || !/if \(cobrado !== undefined && x\.pago\) \{[\s\S]*?update payments set status = 'captured', amount_cents = \$2,[\s\S]*?where id = \$1::bigint and status = 'held'/.test(ss))
+    if (!/const cobrado = r\.cobrado;/.test(ss) || !/if \(cobrado !== undefined && x\.pago\) \{[\s\S]*?update payments set status = 'captured', amount_cents = \$2,[\s\S]*?where id = \$1::bigint and \(status = 'held' or failure_code = 'soltar'\)/.test(ss))
       falla(G, CO, 0, "soltarSuelta no anota 'captured' con lo que Stripe capturó (r.cobrado) cuando la encuentra cobrada y hay fila de pago");
     if (!/const sujeto = `suelta:\$\{pi\}`/.test(ss) || !/alertar\("hold_stuck", sujeto, \{/.test(ss) || !/if \(cobrado === undefined && !ultimo\) return \{ e: "retenida", alertada: false \};/.test(ss))
       falla(G, CO, 0, "soltarSuelta no alerta hold_stuck suelta:<pi> cuando la encuentra cobrada (siempre) o cuando no se soltó en su última vuelta");

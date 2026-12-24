@@ -197,7 +197,7 @@ async function limpiar() {
     console.log('5 · El barrido');
     // Cobrado y cancelado, con el proceso muerto antes de devolver.
     const muerto = async (o = {}) => { const m = await pedido(o); await MER.liquidarMercado(m.op); await cancela(m.op, null, o.fin ?? null); return m; };
-    { const m = await muerto({ full: 2000, extra: 1500 }); await Promise.all([MER.repararMercado(B), MER.repararMercado(B)]);
+    { const m = await muerto({ full: 2000, extra: 1500, det: { approved_at: new Date().toISOString() } }); await Promise.all([MER.repararMercado(B), MER.repararMercado(B)]);
       const D1 = await devs(m.op), L = await pagos(m.op);
       ok(await nada(m) && D1.length === 2 && D1.every((x) => x.st === 'done') && L.every((p) => p.ref === p.amt && D1.some((x) => x.k === `mcx-${m.op}-p${p.id}`)), 'dos barridos a la vez: cada cobro vuelve entero, una sola vez', [D1, await libro(m.op)]);
       const f = await foto(m.op), n = llamadas.devolver.length; await MER.repararMercado(B); ok(await foto(m.op) === f && llamadas.devolver.length === n, 'repetir no mueve nada ni llama a la pasarela'); }

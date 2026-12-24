@@ -276,7 +276,7 @@ const casos = [
   // okPorMas: se manda el peso que pasa lo retenido sin pedir el OK
   ['okPorMas', ME, 'if (pide && paso !== "mas") return no(', 'if (false && pide && paso !== "mas") return no('],
   // … se marca listo sin el OK por lo que pasa
-  ['okPorMas', ME, 'if (t.mas > 0) return no(', 'if (t.mas > 1e9) return no('],
+  ['okPorMas', ME, 'if (t.mas > 0) return falta(', 'if (t.mas > 1e9) return falta('],
   // … «Está bien, cobrar» cobra sin retener lo que falta
   ['okPorMas', ME, 'r = await retenerMas(userId, m.id, numero, mas);', 'r = { ok: true as const };'],
   // … el OK por más suelta el cobro en vez de abrir la hoja
@@ -288,7 +288,7 @@ const casos = [
   // … la base deja cobrar de un cobro más de lo retenido
   ['okPorMas', MIG, 'check (held_cents is null or amount_cents <= held_cents) not valid', 'check (true) not valid'],
   // capturaMercado (ampliado): de una retención se cobra más de lo suyo
-  ['capturaMercado', ME, 'const monto = Math.min(resto, p.held);', 'const monto = resto;'],
+  ['capturaMercado', ME, 'const monto = p.cobra ? Math.min(resto, p.held) : 0;', 'const monto = p.cobra ? resto : 0;'],
   // sustitutoPorLibra: el sustituto por libra otra vez prohibido
   ['sustitutoPorLibra', ME, '      // 9n-4 · Por libra:', '      if (s.k === "peso") return no("Por ahora el sustituto tiene que ser por unidad (con precio del estante).", "x");\n      // 9n-4 · Por libra:'],
   // … aceptado entra por unidad (sin pesarse)

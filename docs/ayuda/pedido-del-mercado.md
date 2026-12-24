@@ -101,7 +101,7 @@ estado y el mapa; **«Entregado» es suyo** (con la prueba) y ahí se cobra lo r
   Si falta algo de eso, solo puede cerrarlo como «No pudimos llevarlo», con todo de vuelta.
 - **¿Y si no estoy de acuerdo?** Pide ayuda desde el pedido, hasta 7 días después de que se cerró.
 - **¿Puedo pedir que me lo repongan si no llegó?** Mientras no conste como entregado, no: pide que no te lo cobren o que te lo devuelvan.
-- **¿Me cobran algo si lo cancelan?** No. Si tu tarjeta tarda en soltar lo retenido, tu pedido lo dice.
+- **¿Me cobran algo si lo cancelan?** No. Si tu tarjeta tarda en soltar lo retenido, tu pedido lo dice. «Se está soltando» es lo que ya no se va a cobrar y tu banco todavía no suelta: lo seguimos soltando solos y pasa a «Liberado» cuando sale.
 
 **Para el mercado:** los pasos están en «Cancelar un pedido ya aceptado» y en «Panel: Entrega» › «No se pudo entregar».
 
@@ -207,6 +207,6 @@ when you hand over the order (or tap **Already handed over**). Once the driver h
   that is missing, it can only be closed as "We could not deliver it", with everything back.
 - **What if I disagree?** Ask for help from the order, up to 7 days after it was closed.
 - **Can I ask for a replacement if it did not arrive?** Not until it is marked as delivered: ask not to be charged or to get your money back.
-- **Am I charged anything if it is cancelled?** No. If your card takes a while to release the hold, your order says so.
+- **Am I charged anything if it is cancelled?** No. If your card takes a while to release the hold, your order says so. “Being released” is money that will no longer be charged and that your bank has not let go yet: we keep releasing it automatically, and it changes to “Released” once it is out.
 
 **For the market:** the steps are in "Cancel an accepted order" and in "Dashboard: Delivery" › "Could not deliver".

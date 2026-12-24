@@ -73,7 +73,7 @@ let NUM = Number(String(Date.now()).slice(-7));
 async function pedidoPesado(B, U, lineas, full, extra) {
   const num = `M-9${String(++NUM).padStart(8, '0')}`, piF = `pi_fake_s9bm_${RUN}_${num}_f`, piX = `pi_fake_s9bm_${RUN}_${num}_x`, real = lineas.reduce((a, x) => a + x, 0);
   const op = (await q1(`with o as (insert into operations (number, kind, city_id, business_id, user_id, status, mode, scheduled_at, details, subtotal_cents, total_cents, pay_mode, client_key, is_test, pay_status)
-      values ($1, 'market_order', 'hzl', $2, $3, 'done', 'pickup', now(), jsonb_build_object('est_cents', $4::int), $4, $4, 'app', gen_random_uuid(), true, 'held') returning id),
+      values ($1, 'market_order', 'hzl', $2, $3, 'done', 'pickup', now(), jsonb_build_object('est_cents', $4::int) || case when $9::int > 0 then jsonb_build_object('approved_at', now()) else '{}'::jsonb end, $4, $4, 'app', gen_random_uuid(), true, 'held') returning id),
     l as (insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) select o.id, '{"es":"Artículo sql9b","en":"Item sql9b"}'::jsonb, 1, x, x, 0, '[]'::jsonb from o, unnest($5::int[]) x),
     p as (insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at)
           select o.id, $3::uuid, $2, 'hzl', 'full', 'card', $6, $7::int, $7::int, 0, 'held', 'visa', '4242', now() from o
@@ -158,7 +158,7 @@ const avisosDe = (tpl, num, desde = 0) => avisados.slice(desde).filter((a) => a[
       const svc = Number(V.servicio), peq = Number(V.pequeno), num = `M-9${String(++NUM).padStart(8, '0')}`, piF = `pi_fake_s9bm_${RUN}_${num}_f`, piX = `pi_fake_s9bm_${RUN}_${num}_x`;
       const op = (await q1(`with o as (insert into operations (number, kind, city_id, business_id, user_id, status, mode, scheduled_at, details, subtotal_cents, total_cents, pay_mode, client_key, is_test, pay_status,
                                        service_fee_cents, small_order_fee_cents, margin_rule_id)
-          values ($1, 'market_order', 'hzl', $2, $3, 'done', 'pickup', now(), jsonb_build_object('est_cents', 2119 + $6::int + $7::int), 2119, 2119 + $6::int + $7::int, 'app', gen_random_uuid(), true, 'held', $6, $7, $8::bigint) returning id),
+          values ($1, 'market_order', 'hzl', $2, $3, 'done', 'pickup', now(), jsonb_build_object('est_cents', 2119 + $6::int + $7::int, 'approved_at', now()), 2119, 2119 + $6::int + $7::int, 'app', gen_random_uuid(), true, 'held', $6, $7, $8::bigint) returning id),
         l as (insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) select o.id, '{"es":"Artículo sql9b","en":"Item sql9b"}'::jsonb, 1, 2119, 2119, 0, '[]'::jsonb from o),
         p as (insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, service_cents, status, card_brand, card_last4, held_at)
               select o.id, $3::uuid, $2, 'hzl', 'full', 'card', $4, 1500, 1500, 0, $6::int + $7::int, 'held', 'visa', '4242', now() from o

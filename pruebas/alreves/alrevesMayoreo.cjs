@@ -102,6 +102,8 @@ const casos = [
   [G, L + 'mercado.ts', 'igual = !cerrado || r.anotado === r.svc + r.peq', 'igual = true'],
   [G, L + 'mercado.ts', 'envio = r.sub > 0 || cerrado ? r.envio : 0', 'envio = r.envio'],
   [G, L + 'mercado.ts', '      if (!q.quedan) {', '      if (false) {'],
+  [G, L + 'mercado.ts', 'soltada = vistaSoltada(await cierra());', ''],
+  [G, L + 'mercado.ts', 'return async () => { const s = await soltarMercado(opId, { es: "El mercado no tenía', 'return async () => { const s = await soltarNada(opId, { es: "El mercado no tenía'],
   [G, L + 'mercado.ts', '(paso === "mandar" || paso === "mas" || paso === "listo") && (o.detail', '(paso === "mandar" || paso === "mas") && (o.detail'],
   [G, L + 'mercado.ts', 't.servicio + t.pequeno - ya.svc)', 't.servicio + t.pequeno)'],
   [G, M, 'cargos_de_lo_recibido(o.margin_rule_id, o.service_fee_cents, o.small_order_fee_cents, $2::int) k', '(select o.service_fee_cents as servicio, o.small_order_fee_cents as pequeno where $2::int > 0) k'],

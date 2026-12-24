@@ -62,7 +62,8 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
   // 9v (sexta tanda) · Un pedido que no se dio (no aceptaron, sin respuesta, cancelado) dice lo que de verdad pasó con la tarjeta (de la base: t.retenido,
   // t.liberado, t.cobrado, t.devuelto): soltado, todavía retenido o cobrado y devuelto; nunca «No se cobró nada» ni «Liberamos» fijos.
   const noSeDio = v.local ? E2("No se cobró nada.", "Nothing was charged.")
-    : t.retenido > 0 ? E2(`No se cobró nada, pero la retención de ${money(t.retenido)} todavía no se soltó de tu tarjeta: la seguimos soltando sola.`, `Nothing was charged, but the ${money(t.retenido)} hold has not come off your card yet: we keep releasing it automatically.`)
+    : t.retenido > 0 ? E2(`No se cobró nada, pero la retención de ${money(t.retenido + t.soltando)} todavía no se soltó de tu tarjeta: la seguimos soltando sola.`, `Nothing was charged, but the ${money(t.retenido + t.soltando)} hold has not come off your card yet: we keep releasing it automatically.`)
+      : t.soltando > 0 && !t.cobrado ? E2(`No se cobró nada. Se están soltando ${money(t.soltando)} de tu tarjeta.`, `Nothing was charged. ${money(t.soltando)} is being released from your card.`)
       : t.cobrado > 0 ? (t.devuelto ? E2(`Se cobraron ${money(t.cobrado)}; te devolvimos ${money(t.devuelto)} a tu tarjeta.`, `${money(t.cobrado)} was charged; we refunded ${money(t.devuelto)} to your card.`) : E2(`Se cobraron ${money(t.cobrado)}.`, `${money(t.cobrado)} was charged.`))
         : t.liberado > 0 ? E2(`Liberamos los ${money(t.liberado)}. No se cobró nada.`, `We released the ${money(t.liberado)}. Nothing was charged.`) : E2("No se cobró nada.", "Nothing was charged.");
   const noEnt = alcoholSinEntregar(alc) && alc && v.st !== "declined" && v.st !== "expired" && v.st !== "cancelled"; // 9al-8 · el alcohol vuelve o volvió a la tienda: nunca «Entregado»
@@ -153,7 +154,7 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
     // BO · El cargo de servicio y el de pedido pequeño (de To’Latino, no del mercado; sobre lo que recibe: bajan, nunca suben, DF).
     ...(t.servicio ? [[E2("Incluye cargo de servicio (de To’Latino)", "Includes service fee (To’Latino’s)"), money(t.servicio)] as [string, string]] : []),
     ...(t.pequeno ? [[E2("Incluye pedido pequeño (de To’Latino)", "Includes small order fee (To’Latino’s)"), money(t.pequeno)] as [string, string]] : []),
-    ...(!v.local ? [[E2("Retenido", "Held"), money(t.ret)] as [string, string]] : []), ...(t.cobrado ? [[E2("Cobrado", "Charged"), money(t.cobrado)] as [string, string]] : []), ...(t.liberado ? [[E2("Liberado · 3–5 días hábiles", "Released · 3–5 business days"), money(t.liberado)] as [string, string]] : [])];
+    ...(!v.local ? [[E2("Retenido", "Held"), money(t.ret)] as [string, string]] : []), ...(t.cobrado ? [[E2("Cobrado", "Charged"), money(t.cobrado)] as [string, string]] : []), ...(t.liberado ? [[E2("Liberado · 3–5 días hábiles", "Released · 3–5 business days"), money(t.liberado)] as [string, string]] : []), ...(t.soltando ? [[E2("Se está soltando", "Being released"), money(t.soltando)] as [string, string]] : [])];
   const dinero = vivo && (
     <div data-screen-label="Pedido del mercado · dinero" className={caja}>
       <div className={K}>{v.local ? E2("PAGAS EN EL MERCADO", "YOU PAY AT THE MARKET") : `${E2("TARJETA", "CARD")}${t.tarjeta ? ` · ${t.tarjeta}` : ""}`}</div>

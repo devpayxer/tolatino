@@ -511,15 +511,15 @@ export async function soltarSuelta(pi: string, x: ContextoSuelta): Promise<Suelt
     if (cobrado !== undefined && x.pago) {
       anotada = await tx(async (c) => {
         if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "cobros" }); // Seguridad · S-02 (0471)
-        const u = await c.query<{ op: string | null }>(`update payments set status = 'captured', amount_cents = $2, fee_cents = least(fee_cents, $2), captured_at = coalesce(captured_at, now()), failure_code = null, updated_at = now()
-                                                          where id = $1::bigint and status = 'held' returning operation_id::text as op`, [x.pago, cobrado]);
+        const u = await c.query<{ op: string | null }>(`update payments set status = 'captured', amount_cents = $2, fee_cents = least(fee_cents, $2), captured_at = coalesce(captured_at, now()), released_at = null, failure_code = null, updated_at = now()
+                                                          where id = $1::bigint and (status = 'held' or failure_code = 'soltar') returning operation_id::text as op`, [x.pago, cobrado]);
         if (!u.rowCount) return false;
         const op = u.rows[0]?.op;
         if (op) await evento(c, op, "payment_captured", { es: `No se pudo soltar la retención: Stripe ya había cobrado ${money(cobrado)} en la tarjeta`, en: `The hold could not be released: Stripe had already charged ${money(cobrado)} to the card` });
         return true;
       });
     } else if (cobrado === undefined && x.pago) {
-      const u = await qAcceso<{ op: string | null }>({ sistema: "cobros" }, `update payments set failure_code = left($2, 120), updated_at = now() where id = $1::bigint and status = 'held' returning operation_id::text as op`, [x.pago, `liberar:${r.codigo}`]);
+      const u = await qAcceso<{ op: string | null }>({ sistema: "cobros" }, `update payments set failure_code = case when status = 'held' then left($2, 120) else failure_code end, updated_at = now() where id = $1::bigint and (status = 'held' or failure_code = 'soltar') returning operation_id::text as op`, [x.pago, `liberar:${r.codigo}`]);
       // La vuelta de un barrido que la sigue soltando se cuenta en su operación (como reglaCompletarIntentos): la alerta, al tope.
       const op = u.rows[0]?.op;
       if (luego === "sigue" && x.ultimo === undefined) {

@@ -93,8 +93,8 @@ const usd = (n) => `$${(n / 100).toFixed(2)}`;
     ok(tl.real === 2000 && tl.servicio === 0 && tl.pequeno === 0 && tl.mas === 0, 'pagando en el local no hay cargo');
 
     console.log('Dos retenciones y el OK por más peso');
-    x = await pedido([[6000], [4000]], { ret: 3000, extra: 3500 }); await falta(x.L[1]); await cuadra(x, 6000, 480, 0, 'dos retenciones ($100 → $60)');
-    x = await pedido([[6000], [4000]], { ret: 3000, extra: 3500 }); await falta(x.L[1]); P.noCobra.add(`${x.pi}_x`); await MER.liquidarMercado(x.op); const medio = await libro(x);
+    x = await pedido([[6000], [4000]], { ret: 3000, extra: 3500 }); await falta(x.L[1]); await q(`update operations set details = details || jsonb_build_object('approved_at', now()) where id = $1::bigint`, [x.op]); await cuadra(x, 6000, 480, 0, 'dos retenciones ($100 → $60)');
+    x = await pedido([[6000], [4000]], { ret: 3000, extra: 3500 }); await falta(x.L[1]); await q(`update operations set details = details || jsonb_build_object('approved_at', now()) where id = $1::bigint`, [x.op]); P.noCobra.add(`${x.pi}_x`); await MER.liquidarMercado(x.op); const medio = await libro(x);
     ok(medio.monto === 3000 && medio.held === 1, 'la segunda no contesta: queda cobrada la primera');
     const g0 = P.cobros.length; await MER.liquidarMercado(x.op); const l2 = await libro(x), t2 = await totales(x);
     ok(P.cobros.length === g0 + 1 && l2.monto === 6480 && l2.serv === 480 && l2.fee === com(6000) + 480 && l2.sano && t2.servicio === 480 && t2.real === 6480, `el reintento cobra lo que falta, con la comisión y el cargo una sola vez (${usd(l2.fee)})`);

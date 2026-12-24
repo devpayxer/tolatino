@@ -2,6 +2,7 @@
 // la app en la base (tolatino_app, con RLS) y el simulador real de la pasarela (sim_intents): cada regla y cada carrera se mira hasta lo que quedó cobrado y retenido en la tarjeta.
 //   1 · «Está bien, cobrar» manda lo que la persona ve · 2 · el orden al aprobar y sus carreras · 3 · la retención de más (3-D Secure, dos repesos) · 4 · el tope de lo aprobado
 //   5 · corregir un pedido ya mandado · 6 · al enviarlo · 7 · no quedó nada · 8 · Mi cuenta · 9 · Transacciones · 10 · alérgenos · 11 · pesarUna
+//   12 · lo que la pasarela no soltó · 13 · la verificación que ya no va · 14 · el proceso cortado · 15 · el terminado no se toca · 16 · dos de más: devolución, disputa y conciliación
 // Precondiciones propias (su mercado, sus personas, sus pedidos); al final borra lo suyo. Vale en una base recién sembrada y dos veces seguidas.
 // Uso: node pruebas/e2e/mer0-dinero.cjs [parte del título de un bloque]
 const ENT = require('../lib/entorno.cjs');
@@ -30,6 +31,7 @@ const COB = cargarApp('apps/web/lib/cobros.ts', S); S['apps/web/lib/cobros.ts'] 
 const VER = cargarApp('apps/web/lib/pagos/verificacion.ts', S); S['apps/web/lib/pagos/verificacion.ts'] = VER;
 const MER = cargarApp('apps/web/lib/mercado.ts', S); S['apps/web/lib/mercado.ts'] = MER;
 
+const ACC = cargarApp('apps/web/lib/acceso-db.ts', S);
 const RUN = crypto.randomBytes(4).toString('hex'), B = `mer0-${RUN}`, ops = [], personas = [];
 let U, DUENA, NUM = Number(String(Date.now()).slice(-7)), CARNE, ARROZ, JABON;
 const persona = async (n) => { const id = (await q1(`insert into users (phone, first_name, last_name) values ($1, $2, 'Mer0') returning id::text`, [await require('../lib/telefono-libre.cjs').telNuevo(q1), n])).id; personas.push(id); return id; };
@@ -217,6 +219,72 @@ const BLOQUES = [
     r = await con({ foto: f, lb: 2.4, tope: 1.25 }); ok(r.ok && r.cambio, 'pesa con su foto', r); r = await con({ foto: f, lb: 2.4 }); ok(r.ok && !r.cambio, 'el mismo peso: no cambió');
     r = await con({ foto: f, lb: 0 }); ok(!r.ok, 'sin peso no'); r = await con({ foto: crypto.randomUUID() }); ok(!r.ok, 'con una foto que no es suya, no', r); r = await con({ foto: f, lb: 6.01 }); ok(!r.ok, 'sin tope, el triple');
   }],
+  ['12 · Lo que la pasarela no soltó', async () => {
+    const TX = cargarApp('apps/web/lib/admin-tx.ts', S), MOV = cargarApp('apps/web/lib/movimientos.ts', S), staff = await persona('Equipo2'); await q(`insert into staff_members (user_id, role, status) values ($1::uuid, 'admin', 'active')`, [staff]);
+    const din = async (m) => (await TX.listaTx({ id: staff, role: 'admin', cities: [] }, { q: m.num, st: [], tab: 'all', pag: 1, dias: null, neg: '', k: '' })).filas.find((x) => x.num === m.num).mDin;
+    const mov = async (m) => (await MOV.misMovimientos(U, null, 200)).items.filter((x) => x.numero === m.num).map((x) => x.tipo).sort().join();
+    const extra = (m) => q1(`select status as st, failure_code as fc, amount_cents::int as amt, stripe_payment_intent as pi from payments where operation_id = $1::bigint and kind = 'extra' order by id desc limit 1`, [m.op]);
+    const alerta = async (pi) => Number((await q1(`select count(*)::int as n from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = $1 and coalesce((select x.action from money_alert_notes x where x.alert_id = a.id order by x.at desc, x.id desc limit 1), '') <> 'resuelta_sola'`, [`suelta:${pi}`])).n);
+    const lib0 = SIM.liberar, corta = (m) => () => q(`update operations set status_detail = 'preparando', details = details - 'ok_mas' - 'weighed_at' where id = $1::bigint`, [m.op]);
+    let m = await mandado({ mas: true }, 3); g.alRetener = corta(m); P.liberar = async () => ({ ok: false, codigo: 'red' }); await aprueba(m, 3000, 800);
+    let x = await extra(m), n1 = await alerta(x.pi), t = (await vista(m)).t, d = await din(m), mv = await mov(m);
+    ok(x.st === 'released' && x.fc === 'soltar' && n1 === 0, 'al primer fallo se cuenta y no alerta', [x, n1]);
+    ok(t.soltando === 800 && t.liberado === 0 && d.sol === 800 && d.lib === 0 && d.ret === d.cob + d.lib + d.sigue + d.sol && mv === 'retenido,retenido', 'mientras no salga, ni la vista, ni Transacciones, ni Pagos dicen «liberado»', [t.soltando, t.liberado, d, mv]);
+    await MER.repararMercado(B); const n2 = await alerta(x.pi); await MER.repararMercado(B); const n3 = await alerta(x.pi); ok(n2 === 0 && n3 === 1, 'alerta al tercer intento, no antes', [n2, n3]);
+    delete P.liberar; await MER.repararMercado(B); t = (await vista(m)).t; d = await din(m); ok(t.soltando === 0 && t.liberado === 800 && d.lib === 800 && !d.sol && await alerta(x.pi) === 0 && (await tarjeta(m)).viva === 2200, 'cuando sale, se dice liberado y la alerta se cierra sola', [t, d]);
+    m = await mandado({ mas: true }, 3); g.alRetener = corta(m); P.liberar = async (pi) => { await q(`update sim_intents set status = 'succeeded', captured_cents = amount_cents where id = $1`, [pi]); return { ok: false, codigo: 'cobrada', cobrado: 800 }; }; await aprueba(m, 3000, 800); delete P.liberar;
+    x = await extra(m); d = await din(m); ok(x.st === 'captured' && x.amt === 800 && x.fc === null && d.cob === 800 && !d.lib && !d.sol && await alerta(x.pi) === 1, 'si la pasarela dice «cobrada», el libro dice cobrada y el equipo lo sabe', [x, d]);
+    await pesa(m, 2.5); await paso(m, 'mandar'); const r = await aprueba(m, 2500); ok(r.ok && (await tarjeta(m)).paga === 2500, 'y lo ya cobrado cuenta: en total, $25', [r, await tarjeta(m)]);
+    // Cancelado con una por soltar: el pedido no dice «soltado» hasta que salga.
+    m = await mandado({ mas: true }, 3); g.alRetener = corta(m); P.liberar = async (pi) => (pi.includes('merc-mas') ? { ok: false, codigo: 'red' } : lib0(pi)); await aprueba(m, 3000, 800); await q(`update operations set status = 'cancelled' where id = $1::bigint`, [m.op]);
+    const s = await MER.soltarMercado(m.op), p1 = (await q1(`select pay_status as p from operations where id = $1::bigint`, [m.op])).p; delete P.liberar; await MER.repararMercado(B); const p2 = (await q1(`select pay_status as p from operations where id = $1::bigint`, [m.op])).p;
+    ok(s.e === 'retenida' && s.retenido === 800 && s.liberado === 2200 && p1 === 'held' && p2 === 'released' && (await tarjeta(m)).viva === 0, 'al cerrar el pedido tampoco se dice soltada la que no salió', [s, p1, p2]);
+    // 6 · La cola: lo que lleva más sin intentarse va primero, aunque sea lo más nuevo.
+    const V = []; for (let i = 0; i < 22; i++) { const k = await pedido(), pi = `pi_sim_merc-mas-${k.op}-cola`; await q(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, refunded_cents, card, capture_method) values ($1, 100, 0, $2, 'requires_capture', 0, 0, 'pm_sim_visa_4242', 'manual')`, [pi, `acct_sim_${B}`]);
+      await q(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, failure_code, held_at, released_at, simulated, payment_method, updated_at) values ($1::bigint, $2::uuid, $3, 'hzl', 'extra', 'card', $4, 100, 100, 0, 'released', 'soltar', now(), now(), true, 'pm_sim_visa_4242', now() - $5::int * interval '1 minute')`, [k.op, U, B, pi, i]); V.push(pi); }
+    P.liberar = async () => ({ ok: false, codigo: 'red' }); await MER.repararMercado(B); const toc = (await q(`select stripe_payment_intent as pi from payments where stripe_payment_intent = any($1::text[]) and updated_at > now() - interval '20 seconds' and operation_id <> $2::bigint`, [V, (await q1(`select operation_id::text as o from payments where stripe_payment_intent = $1`, [V[0]])).o])).map((z) => z.pi);
+    ok(toc.length === 20 && V.slice(2).every((pi) => toc.includes(pi)), 'con más de 20 atascadas, primero las que llevan más sin intentarse', toc.length);
+    P.liberar = async (pi) => (V.slice(2).includes(pi) ? { ok: false, codigo: 'red' } : lib0(pi)); await MER.repararMercado(B); delete P.liberar;
+    ok((await q(`select 1 from payments where stripe_payment_intent = any($1::text[]) and failure_code is null`, [V.slice(0, 2)])).length === 2, 'y en la siguiente vuelta les toca a las demás'); await MER.repararMercado(B); await MER.repararMercado(B);
+  }],
+  ['13 · La verificación que ya no va', async () => {
+    const nueva = async () => { const m = await mandado({ mas: true, l4: '3184' }, 3), a = await aprueba(m, 3000, 800); if (!a.verificar) throw new Error(JSON.stringify(a)); await VER.simularBanco(U, a.verificar.pi, true); return { m, pi: a.verificar.pi }; };
+    const como = (pi) => q1(`select a.status as st, i.status as s from payment_actions a join sim_intents i on i.id = a.pi where a.pi = $1`, [pi]), suelta = (e) => e.st === 'soltada' && e.s === 'canceled';
+    let { m, pi } = await nueva(); await q(`update operation_lines set weight_final = 3.5 where id = $1::bigint`, [m.L[0]]); let r = await aprueba(m, 3000, 800), e = await como(pi); ok(!r.ok && r.cambio && suelta(e), 'el segundo toque contesta «cambió»: la confirmación del banco se suelta', [r, e]);
+    ({ m, pi } = await nueva()); await pesa(m, 2); e = await como(pi); ok(suelta(e) && (await tarjeta(m)).viva === 2200, 'el mercado corrige: también', e);
+    ({ m, pi } = await nueva()); await MER.noMasMercado(U, m.num); e = await como(pi); ok(suelta(e), '«No, que corten»: también', e);
+    ({ m, pi } = await nueva()); r = await aprueba(m, 2999, 800); e = await como(pi); ok(!r.ok && e.st === 'verificada' && e.s === 'requires_capture', 'una pantalla vieja no suelta la del monto que todavía se pide', [r, e]); r = await aprueba(m, 3000, 800); ok(r.ok && (await tarjeta(m)).paga === 3000, 'y con ella se cobra', r);
+  }],
+  ['14 · El proceso cortado', async () => {
+    // El proceso muere entre retener lo de más y la segunda mirada: lo retenido queda en el libro y nadie lo aprobó.
+    const cortado = async () => { const m = await mandado({ mas: true }, 3); let corte = false; g.alRetener = () => { corte = true; }; await MER.aprobarPeso(U, m.num, { deposito: 800, get total() { if (corte) throw new Error('corte'); return 3000; } }).then(() => { throw new Error('no se cortó'); }, (e) => { if (e.message !== 'corte') throw e; });
+      const L = await libro(m); if (L[1]?.st !== 'held' || (await est(m)).det.approved_at) throw new Error(JSON.stringify(L)); return m; };
+    let m = await cortado(), r = await MER.noMasMercado(U, m.num), t = await tarjeta(m); ok(r.ok && t.viva === 2200 && (await libro(m))[1].st === 'released', 'corte y después «No, que corten»: lo de más vuelve', [r, t]);
+    r = await paso(m, 'listo'); ok(!r.ok, 'y no sale', r); await pesa(m, 2.2); await paso(m, 'mandar'); await paso(m, 'listo'); await paso(m, 'entregado'); t = await tarjeta(m); ok(t.paga === 2200 && t.viva === 0, 'cortado, se cobra solo de lo primero', t);
+    m = await cortado(); r = await paso(m, 'listo'); ok(!r.ok && /Falta el OK/.test(r.msg.es), 'corte: sin su OK no sale', r); await MER.repararMercado(B); ok((await libro(m))[1].st === 'held', 'con el OK pedido en pie, el barrido no la toca'); r = await aprueba(m, 3000, 800); t = await tarjeta(m); ok(r.ok && t.paga === 3000 && t.viva === 0, 'si vuelve a tocar, se aprueba con lo ya retenido', [r, t]);
+    m = await cortado(); await q(`update operations set details = details || '{"ok_mas_no": "x"}' where id = $1::bigint`, [m.op]); await MER.repararMercado(B); t = await tarjeta(m); ok(t.viva === 2200 && (await libro(m))[1].st === 'released', 'sin un OK en pie, el barrido la suelta', t);
+    m = await cortado(); await paso(m, 'mas'); const e = await est(m); t = await tarjeta(m); ok(t.viva === 2200 && e.det.ok_mas === 800, 'el mercado manda otra vez: se suelta y se vuelve a pedir', [t, e.det.ok_mas]);
+    m = await cortado(); await q(`update operations set status = 'done', status_detail = 'done' where id = $1::bigint`, [m.op]); await MER.liquidarMercado(m.op); t = await tarjeta(m); ok(t.paga === 2200 && t.viva === 0, 'terminado sin su OK, nunca se cobra de lo de más', t);
+    m = await mandado({ mas: true }, 3); let nm; g.alRetener = async () => { nm = MER.noMasMercado(U, m.num); await esperar(60); }; r = await aprueba(m, 3000, 800); const n = await nm; await MER.repararMercado(B); t = await tarjeta(m); const f = await est(m);
+    ok(r.ok !== n.ok && (r.ok ? t.paga === 3000 && !f.det.ok_mas_no : t.paga === 0 && t.viva === 2200 && !f.det.approved_at), '«que corten» mientras se retiene: gana uno solo', [r, n, t]);
+  }],
+  ['15 · El terminado no se toca', async () => {
+    // Con el pedido cerrado a mitad, soltar es de quien lo cerró (soltarMercado) o de quien lo cobra (liquidarMercado): la marca de «por soltar» no entra.
+    const m = await mandado({ mas: true }, 3); g.alRetener = () => q(`update operations set status = 'done', status_detail = 'done' where id = $1::bigint`, [m.op]); const r = await aprueba(m, 3000, 800), L = await libro(m), t = await tarjeta(m);
+    ok(!r.ok && L[1].st === 'held' && t.viva === 3000, 'el pedido se terminó mientras se retenía: la marca no lo toca', [r, L]); await MER.repararMercado(B); const y = await tarjeta(m); ok(y.viva === 0 && y.paga === 2200, 'y lo cierra el cobro: solo de lo primero', y);
+  }],
+  ['16 · Dos de más: devolución, disputa y conciliación', async () => {
+    // Una de más soltada y otra cobrada, con la primera cobrada: tres filas en el libro.
+    let m = await mandado({ mas: true }, 3); g.alRetener = () => q(`update operations set status_detail = 'preparando', details = details - 'ok_mas' - 'weighed_at' where id = $1::bigint`, [m.op]); await aprueba(m, 3000, 800); await pesa(m, 3); await paso(m, 'mas'); await aprueba(m, 3000, 800);
+    const L = await libro(m), X = L[2]; ok(L.map((p) => `${p.k}:${p.st}:${p.amt}`).join() === 'full:captured:2200,extra:released:800,extra:captured:800', 'el libro: una soltada y dos cobradas', L);
+    const dev = await D.tx(async (c) => { await ACC.ponerAcceso(c, { sistema: 'cobros' }); return COB.anotarDevolucionOperacion(c, { opId: m.op, centavos: 2500, kinds: ['full', 'extra'], por: 'admin', actorId: null, motivo: 'prueba', idem: `mer0-${RUN}-dev` }); });
+    for (const id of dev.ids ?? []) await COB.ejecutarDevolucionPago(id); let t = await tarjeta(m); const dos = await libro(m); ok(dev.ok && dev.ids.length === 2 && t.paga === 500, 'el equipo devuelve $25: se reparte entre las dos cobradas y nunca toca la soltada', [dev, t, dos]);
+    const DIS = cargarApp('apps/web/lib/disputas.ts', S), sid = `dp_sim_mer0_${RUN}`; await DIS.registrarDisputa({ stripeId: sid, pi: X.pi, amount: 800, reason: 'general', status: 'needs_response', dueBy: null, simulated: true }); const d = await q1(`select payment_id::text as p, operation_id::text as o from disputes where stripe_dispute_id = $1`, [sid]);
+    ok(d?.p === X.id && d.o === m.op, 'la disputa queda en su cobro, no en el otro', d);
+    const { comparar } = cargarApp('apps/web/lib/conciliacion.ts', S), F = await q(`select p.stripe_payment_intent as pi, p.status, p.amount_cents::int as amount, p.held_cents::int as held, p.refunded_cents::int as refunded, p.business_id as biz, p.city_id as city, '' as at, p.id::text, i.status as s, i.amount_cents::int as im, i.captured_cents::int as ic, i.refunded_cents::int as ir from payments p join sim_intents i on i.id = p.stripe_payment_intent where p.operation_id = $1::bigint`, [m.op]);
+    const cmp = comparar({ intents: F.map((f) => ({ id: f.pi, estado: f.s, monto: f.im, capturado: f.ic, devuelto: f.ir, creado: null })), refunds: [], transfers: [], reversals: [], payouts: [], disputes: [] }, { P: F, PA: [], PRO: [], R: [], S: [], V: [], O: [], D: [] }, () => true, new Set(F.map((f) => f.pi)));
+    ok(cmp.length === 0, 'la conciliación cuadra las tres', cmp);
+  }],
 ];
 
 async function limpiar() {
@@ -227,7 +295,7 @@ async function limpiar() {
     await c.query(`delete from money_alert_notes where alert_id in (select id from money_alerts where business_id = $1)`, [B]); await c.query(`delete from money_alerts where business_id = $1`, [B]);
     await c.query(`delete from sim_intents where id like $1 or id in (select stripe_payment_intent from payments where operation_id = any($2::bigint[])) or id in (select pi from payment_actions where business_id = $3)`, [`pi_sim_mer0_${RUN}_%`, O, B]);
     for (const x of O) await c.query(`delete from sim_intents where id like 'pi_sim_merc-mas-' || $1 || '-%'`, [x]);
-    await c.query(`delete from payment_actions where business_id = $1`, [B]); await c.query(`delete from refunds where payment_id in ${pid}`, [O]);
+    await c.query(`delete from disputes where business_id = $1`, [B]); await c.query(`delete from payment_actions where business_id = $1`, [B]); await c.query(`delete from refunds where payment_id in ${pid}`, [O]);
     await c.query(`delete from media where uploaded_by = any($1::uuid[])`, [personas]);
     for (const t of ['change_proposals', 'payments', 'order_business_cancellations', 'delivery_codes', 'operation_events', 'operation_lines']) await c.query(`delete from ${t} where operation_id = any($1::bigint[])`, [O]);
     await c.query(`delete from operations where id = any($1::bigint[])`, [O]);
