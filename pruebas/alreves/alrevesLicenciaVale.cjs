@@ -2,14 +2,16 @@
 // limpio. Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/licencia-vale.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'licenciaValeUnaSola', LIB = 'apps/web/lib', M = 'packages/db/migrations/1234_licencia_vale.sql', M5 = 'packages/db/migrations/1235_licencia_con_fecha.sql'; // licencia_vale vive ahora en la 1235
+const R = ENT.RAIZ, G = 'licenciaValeUnaSola', LIB = 'apps/web/lib', M = 'packages/db/migrations/1234_licencia_vale.sql', M5 = 'packages/db/migrations/1235_licencia_con_fecha.sql', M7 = 'packages/db/migrations/1237_licencia_una_sola_verdad.sql'; // licencia_vale vive ahora en la 1235
 // [guardián, archivo, texto, defecto, mensaje que tiene que salir, varias]
 const casos = [
   [G, `${LIB}/viajes.ts`, " and licencia_vale(id)", "", 'sin mirar si valen'],
   [G, `${LIB}/ninos.ts`, "licencia_vale(id)", "true", 'sin mirar si valen', true],
   [G, `${LIB}/admin-analitica.ts`, "not licencia_vale(l.id)", "l.next_review < now()::date", 'usa next_review para decidir', true],
-  [G, M5, "(l.expires_on is null or l.expires_on >= fecha_en_ciudad(l.city_id, p_at))", "true", 'ya no pide verificada y con su fecha'],
-  [G, M5, "al.verified_at is not null and ", "", 'ya no pide verificada y con su fecha'],
+  [G, M7, "       and (k.alcohol is not true or al.license_id is not null)\n", "", 'el sello saldría donde no se puede vender'],
+  [G, M7, "       and (k.local_issuer is not true or k.alcohol or l.expires_on is not null)", "       and true", 'el sello saldría donde no se puede vender'],
+  [G, M7, "(l.expires_on is null or l.expires_on >= fecha_en_ciudad(l.city_id, p_at))", "true", 'ya no pide verificada y con su fecha'],
+  [G, M7, "al.verified_at is not null and ", "", 'ya no pide verificada y con su fecha'],
   [G, M, " and l.status = 'valid' and licencia_vale(l.id)", " and l.status = 'valid'", 'no salen de licencia_vale', true],
   [G, `${LIB}/licencias.ts`, 'todas.filter((x) => x.vale)', 'todas', 'cuenta licencias que no valen'],
   [G, `${LIB}/licencias.ts`, 'licencia_vale(l.id) as vale`', "(l.status = 'valid') as vale`", 'cuenta licencias que no valen'],

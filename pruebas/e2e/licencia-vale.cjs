@@ -58,12 +58,14 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/admin.ts': { staff: async
 
   console.log('2 · la de licor');
   const N = await negocio('noche', 'NEG-NOCHE'), l = vieja(N, 'pa_plcb', 10);
-  ok(await vale(l), 'verificada antes de tener ficha: por la regla general');
+  ok(!await vale(l), 'sin su ficha no vale: no puede vender, así que tampoco da el sello');
   await q(`insert into alcohol_licenses (license_id, business_id, city_id, type_key, expires_on) select $1::bigint, $2, 'hzl', key, $3::date from alcohol_license_types order by key limit 1`, [l, N, dia(3)]);
   ok(!await vale(l), 'con su ficha sin verificar: no vale');
   const E = (await q1(`select user_id::text u from staff_members where status = 'active' and (cardinality(cities) = 0 or 'hzl' = any(cities)) order by user_id limit 1`)).u;
   await cargarApp('apps/web/lib/acceso-db.ts', STUBS).txAcceso({ equipo: E }, (c) => c.query(`update alcohol_licenses set verified_at = now(), verified_by = $2::uuid, verified_how = 'registro_plcb' where license_id = $1::bigint`, [l, E]));
   ok(await vale(l) && await vale(l, `${dia(3)}T17:00:00Z`) && !await vale(l, `${dia(4)}T17:00:00Z`), 'verificada: vale hasta la fecha de su ficha');
+
+  { const LK = (await q1(`select key from license_kinds where local_issuer and not alcohol order by key limit 1`)).key, o = vieja(N, LK, 10); ok(!await vale(o), `la de una autoridad local sin fecha (${LK}): ni con plazo`); await fecha(o, dia(3)); ok(await vale(o), 'con su fecha, sí'); }
 
   console.log('3 · Niños');
   const K = await negocio('ninos', 'NEG-NINOS'), NI = cargarApp('apps/web/lib/ninos.ts', STUBS);
