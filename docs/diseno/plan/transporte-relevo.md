@@ -1,0 +1,52 @@
+# Transporte · Relevo del carril (24 dic)
+
+Rama `claude/carril-transporte`. Migraciones 0870–0899 y letras HA–HE. Transporte sigue **apagada**. Orden vigente: JV (después del reinicio siguen Autos, Comida, Hogar y Belleza, más seguridad y dinero).
+
+## Hecho
+- **TR-0** `778c4ebb` · **TR-1** hasta `2074c062` · **TR-2** de `ef8615915` a `37d3c8b34`, con las migraciones 0876 a 0879.
+- **Seguridad · S-46, S-48 y S-62** `b78563843`. **Seguridad · S-56** `deba2f880` y `aefcd02b8` (migración 0880), revisado por otro modelo en dos miradas y corregido.
+- **Encender o apagar juntos los sugeridos que piden un permiso** (Super Admin › Catálogo › Permisos por estado): `bc64b304e`.
+
+## Falta antes de encender Viajes
+1. **«No llegó» no avisa al pasajero**, y después recibe el aviso de llegada: `pasoSalida` (`lib/viajes.ts`) toma también los asientos `noshow`. Se le avisa en el momento, con «Sí viajé», y no recibe el otro.
+2. **Seguridad · S-70** (función común de Servicios, `claude/carril-servicios` 248f40dbe).
+3. **Seguridad · S-46**, lo que queda: espera `lib/frenar.ts` e `items.hidden_cause` (0992, de Planes).
+4. **Horario del negocio:** la caja y la mudanza ofrecen recogida de 5 AM a 10 PM aunque el negocio cierre (S12). Va en TR-3.
+5. **Al cierre:** encender la categoría y después, por grupo, los 153 sugeridos que piden permiso. Los 9 de abogado siguen apagados.
+6. **La lista de aeropuertos es de la zona de Pensilvania:** otra ciudad necesita la suya.
+
+## Falta del plan
+TR-3 a TR-11. **TR-3 está planeada y no empezada** (`transporte-tr3-rutas-salidas.md`, migraciones 0881 a 0884). Borrador de su primera función, sin aplicar ni probar:
+
+```sql
+-- 23 dic · Transporte TR-3 (reglas 1 y 2 de docs/diseno/plan/transporte-tr3-rutas-salidas.md) · ¿Esta ruta sale ese día? Una sola respuesta para la ficha, la búsqueda, el panel y la reserva
+-- (apps/web/lib/transporte.ts, viajes.ts y viajes-buscar.ts): los días que marcó el negocio en la ruta (svc_attrs.dias, 0 = domingo); si no marcó, los días en que abre; y nunca un feriado,
+-- unas vacaciones ni un cierre temporal. Antes salía todos los días. Lo ya vendido en un día que después se cierra no se borra: esta función solo dice si se vende.
+-- compatible: una función nueva; la app anterior no la llama, y un servicio sin `dias` sigue valiendo.
+-- Vuelta atrás: nada que deshacer.
+begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '1min';
+
+create or replace function salida_ese_dia(p_item bigint, p_dia date) returns boolean language sql stable as $$
+  select coalesce((
+    select case when jsonb_typeof(i.svc_attrs->'dias') = 'array' and jsonb_array_length(i.svc_attrs->'dias') > 0
+                then i.svc_attrs->'dias' @> to_jsonb(extract(dow from p_dia)::int)
+                else coalesce((select h.open from business_hours h where h.business_id = i.business_id and h.module = '' and h.weekday = extract(dow from p_dia)::int), true) end
+           and not negocio_dia_cerrado(i.business_id, p_dia)
+           and not exists (select 1 from businesses b where b.id = i.business_id and b.closed_on = p_dia)
+      from items i where i.id = p_item), false)
+$$;
+
+select tolatino_privilegios();
+
+commit;
+```
+
+Funciones comunes por usar cuando estén en `main`: `topePersona` (0720), `licencia_vale` (1234), `negocio_llega`, `VE_LA_NOTA` y los 30 días de fotos, y `CampoDinero`/`CampoCantidad`.
+Al juntar: `cancelarSalida` lo cambió Cursos (`9b94c6d2d`); quedarse con los dos cambios.
+
+## No está probado
+- La batería completa, los 9 dispositivos y una base recién sembrada: aquí corrieron las pruebas de lo tocado, todos los guardianes y los «al revés» de Transporte y de permisos.
+- Todo junto con `main`: esta rama no lo ha juntado.
+- **Dos guardianes en rojo, solo por el reparto** (`dirigidaEnPartes`, 11 suites; `repartoAsignado`, 9 pruebas): `pruebas/reparto*.json` los regenera Integración.
