@@ -102,7 +102,7 @@ export type CitaPanel = FilaCita & {
     /* La cita nació de una urgencia (se paga al negocio al terminar: sin estimado ni «algo más» en Auto). */
     emer: boolean } | null;
   // Doctores (4j · §3): lo ve solo el consultorio de esta cita, con acceso a «Hoy y pedidos». La nota se descifra aquí y se borra a los sp_notas_purga_dias (Configuración).
-  prof: { modo: string; sit: string | null; nota: string | null; /* PR-2b · lo que contestó a las preguntas del trámite (cifrado; la vista del equipo no lo abre) */ resp: import("./catalogo-sub").Respuesta[]; precio: Bi; paso: string | null; honorario: number; gov: number; gx: boolean; hrs: string | null; det: { cred?: boolean; k?: string; honorario?: number }; totalDias: number; escribir: boolean } & import("./total-escrito").VistaPro | null; // Profesionales (4l): situación (clave), nota cifrada, cómo
+  prof: { modo: string; sit: string | null; nota: string | null; /* PR-2b · lo que contestó a las preguntas del trámite (cifrado; la vista del equipo no lo abre) */ resp: Array<import("./catalogo-sub").Respuesta>; precio: Bi; paso: string | null; honorario: number; gov: number; gx: boolean; hrs: string | null; det: { cred?: boolean; k?: string; honorario?: number }; totalDias: number; escribir: boolean } & import("./total-escrito").VistaPro | null; // Profesionales (4l): situación (clave), nota cifrada, cómo
   sal: { seguro: Bi; acepta: boolean; ninguno: boolean; last4: string | null; para: string; motivo: string | null; nota: string | null; interp: boolean; tele: boolean; precio: Bi; segH: number } | null;
 };
 export async function citaPanel(negocio: string, numero: string): Promise<CitaPanel | null> {
