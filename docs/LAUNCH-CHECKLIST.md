@@ -2575,8 +2575,8 @@ Informe: `docs/diseno/plan/revision-hallazgos.md` (claude/carril-revision).
 
 Informe: `docs/diseno/plan/revision-hallazgos.md` (claude/carril-revision).
 
-- [ ] **→ 9b** · COM-25 · Al pagar se ofrece «Efectivo» aunque el negocio lo tenga apagado, y al enviar se rechaza · se nota.
-- [ ] **→ 9b** · COM-26 · La hora que el negocio propone en un pedido tarde puede llegarle al cliente cinco minutos más tarde · se nota.
+- [ ] **→ 9b** · COM-25 · Al pagar se ofrece «Efectivo» aunque el negocio lo tenga apagado, y al enviar se rechaza · se nota. Hecho en 22081b8f5 (Comida 2); va en la subida siguiente al Paquete 6. Se cierra al verlo servido.
+- [ ] **→ 9b** · COM-26 · La hora que el negocio propone en un pedido tarde puede llegarle al cliente cinco minutos más tarde · se nota. Hecho en 22081b8f5 (Comida 2); va en la subida siguiente al Paquete 6. Se cierra al verlo servido.
 - [ ] **→ 9b** · Un pedido en efectivo que va tarde le dice al cliente «te devolvemos todo», y todavía no ha pagado nada · menor.
 - [ ] **→ 9b** · «Cerrar por hoy»: la lista de pedidos enseña la hora vieja de un pedido que ya se movió · menor.
 - [ ] **→ 9b** · Un pedido en efectivo rechazado o vencido pierde su aviso si el servidor se cae justo antes de mandarlo (el pedido sí queda cerrado). (Lo entregó Comida 2 en e6cab614f; no visto en pantalla.)
