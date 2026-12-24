@@ -16,5 +16,5 @@ export const ES_UNA_SQL = (o: string) => `coalesce(${o}.details->>'camino' = 'un
 export const esUna = (det: Record<string, unknown> | null | undefined) => det?.camino === "una_vez";
 /* PR-2a G · La tarifa del gobierno, siempre a la vista. `i` es el alias de items: el servicio la lleva y la oficina no puso cuánto es (lo dijo ella: svc_attrs.gx; o su sugerido
    trae la marca «gobierno» del catálogo). Con la cantidad puesta (svc_attrs.gov) sale la cantidad. */
-export const GOV_APARTE_SQL = (i: string) => `(coalesce(${i}.svc_kind, '') in ('fijo', 'cotiza', 'hora') and coalesce((${i}.svc_attrs->>'gov')::int, 0) = 0
+export const GOV_APARTE_SQL = (i: string) => `(coalesce((${i}.svc_attrs->>'gov')::int, 0) = 0
     and (coalesce(${i}.svc_attrs->>'gx', '') = 'true' or exists (select 1 from service_templates tg where tg.id = ${i}.template_id and 'gobierno' = any(tg.marks))))`;

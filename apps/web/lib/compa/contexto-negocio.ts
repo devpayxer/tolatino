@@ -1,5 +1,5 @@
-import { GOV_APARTE_SQL } from "../pro-camino";
 import "server-only";
+import { GOV_APARTE_SQL } from "../pro-camino";
 import { db } from "../db";
 import { AGOTADO_SQL } from "../menu";
 import type { Lang } from "./modelo";
