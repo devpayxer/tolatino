@@ -44,6 +44,11 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 | Le pones precio a un servicio marcado **Gratis** | Manda el precio y la marca se apaga. |
 | Un servicio **Gratis** con algo que cobra | No deja guardar: «Un servicio gratis no lleva opciones, extras, depósito ni precios por persona. Quítalos o ponle precio.» |
 | Una opción que resta todo el precio, o bajas el precio hasta que la opción lo deja en $0 | No deja guardar y nombra la opción: sube el precio o baja lo que resta. |
+| Una opción sin decir si su precio queda igual, suma o resta | No deja guardar: «Para guardar falta: el precio de cada opción de…». |
+| Le cambias el precio a una opción diez veces o más | Te enseña el precio de antes y el nuevo, y pide confirmarlo. |
+| Cambias, reordenas o quitas opciones mientras alguien está reservando | No se reserva: le sale «Lo que elegiste en este servicio cambió. Revísalo y vuelve a enviar.» |
+| Cambias las opciones de un servicio que ya tiene citas | Esas citas conservan lo que se eligió y su precio. |
+| Un servicio de tu especialidad todavía sin precio | No sale en tu página. El panel dice «Pon tu precio». |
 | Apagas un servicio | No sale ni se reserva; queda guardado. |
 | Quitas un servicio | Ya no sale; las citas que ya lo pidieron lo conservan. |
 | To'Latino oculta un servicio o pausa Servicios | El panel lo dice con el motivo. |
@@ -53,7 +58,8 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 ## Preguntas frecuentes
 **¿Cómo pongo un presupuesto gratis?** En Servicios, abre el presupuesto o la visita, enciende **Gratis** y guarda. Vale para los de tus especialidades y para los que agregaste tú.
 **¿Cambiar mi tarifa cambia los estimados que ya mandé?** No: cada estimado guarda la tarifa del día en que se mandó.
-**¿Puedo cambiar las opciones que el cliente elige (tipo de aceite, eje)?** Por ahora, escríbenos y lo hacemos.
+**¿Puedo cambiar las opciones que el cliente elige (tamaño, material, tipo de aceite)?** Sí. En Servicios, abre el servicio y busca **Opciones**: hasta 3 grupos, de 2 a 5 opciones cada uno. En cada opción di si el precio queda igual, suma o resta, y si cambia el tiempo. En Hogar, tu especialidad trae opciones sugeridas: toca **Agregar** y ponles precio; hasta entonces no salen. En Auto se cambian en los servicios que ya las tienen.
+**¿El precio de una opción se cobra una vez o por cada pie?** Si cobras por medida o por hora, se multiplica por la cantidad: con $3 el pie² y una opción de +$1, 200 pie² cuestan $800. El editor lo dice y te enseña un ejemplo. Lo que se cobra una sola vez va en **Extras**.
 **¿Ya me pueden reservar en línea?** Sí: con plan Pro y tus horas puestas, tu página abre el Booking de Auto y Hogar
 (ver `booking-taller-hogar.md`).
 
@@ -97,6 +103,11 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 | You set a price on a service marked **Free** | The price wins and the mark turns off. |
 | A **Free** service with something that charges | It doesn’t let you save: “A free service can’t have priced options, extras, a deposit or per-person prices. Remove them or set a price.” |
 | An option that takes off the whole price, or you lower the price until the option leaves it at $0 | It doesn’t let you save and names the option: raise the price or lower what it takes off. |
+| An option without saying if its price stays the same, goes up or goes down | It doesn’t let you save: “To save, add: the price of each option in…”. |
+| You change an option’s price ten times or more | It shows you the old and the new price and asks you to confirm. |
+| You change, reorder or remove options while someone is booking | It is not booked: they get “What you chose for this service changed. Check it and send again.” |
+| You change the options of a service that already has appointments | Those appointments keep what was chosen and its price. |
+| A service from your specialty still without a price | It does not show on your page. The dashboard says “Set your price”. |
 | You turn a service off | It doesn't show or get booked; it stays saved. |
 | You remove a service | It no longer shows; appointments that already requested it keep it. |
 | To'Latino hides a service or pauses Services | The dashboard says so with the reason. |
@@ -106,6 +117,7 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 ### FAQ
 **How do I offer a free estimate?** In Services, open the estimate or visit, turn on **Free** and save. It works for the ones in your specialties and for the ones you added yourself.
 **Does changing my rate change the estimates I already sent?** No: each estimate keeps the rate of the day it was sent.
-**Can I change the options the customer chooses (type of oil, axle)?** For now, write to us and we'll do it.
+**Can I change the options the customer chooses (size, material, type of oil)?** Yes. In Services, open the service and find **Options**: up to 3 groups, 2 to 5 options each. For each option say whether the price stays the same, goes up or goes down, and whether the time changes. In Home, your specialty comes with suggested options: tap **Add** and price them; until then they do not show. In Auto you can change them on services that already have them.
+**Is an option's price charged once or for every foot?** If you charge by size or by the hour, it is multiplied by the quantity: at $3 per sq ft with a +$1 option, 200 sq ft cost $800. The editor says so and shows you an example. What you charge only once goes in **Extras**.
 **Can people already book me online?** Yes: with the Pro plan and your hours set, your page opens Booking for Auto and Home (see
 `booking-taller-hogar.md`).

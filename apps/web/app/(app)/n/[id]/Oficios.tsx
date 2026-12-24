@@ -10,6 +10,7 @@ import { useEffect, useId, useState, type ComponentType, type MouseEvent } from 
 import type { Casa, OficioPub, OficiosPublico, Vehiculo } from "@/lib/oficios-publico";
 import type { AskServicio } from "@/lib/catalogo-sub";
 import { PRE_K, cobroMinimo, desdeDe, detalleL, minimoUnidad, precioL, puedeNoSaber, puedePre, unidadDe } from "@/lib/oficios-texto";
+import { precioLista, precioOpcionL } from "@/lib/opciones-svc";
 import { admiteLlanta, admitePq, admitePz } from "@/lib/solicitudes-comun";
 import { casaElegir, casaGuardar, vehiculoElegir, vehiculoGuardar } from "./acciones-oficio";
 import { abrirComoLlegar } from "@/lib/como-llegar";
@@ -140,7 +141,7 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
   const veh = vehs.find((v) => v.def) ?? vehs[0] ?? null, casa = casas.find((c) => c.def) ?? casas[0] ?? null;
   const cp = auto ? compatVeh(op, veh, es) : compatCasa(op, casa, es);
   const abrir = (svc: string, e?: MouseEvent) => { stop(e); setHoja({ svc, opts: {}, adds: [], sz: null, wm: null }); };
-  const item = (s: OficioPub) => ({ id: s.id, name: nm(s.name), foto: s.foto, meta: detalleL(op.rubro, s, es).toUpperCase(), price: precioL(s, es), k: s.k, walk: !!s.a?.walk, lbl: auto || s.k === "emer" ? etiquetaBase(op, s, es, !!tienda, true, pre?.svc === s.id) : null, emer: modoDe(op, s, !!tienda, pre?.svc === s.id).emer, desp: modoDe(op, s, !!tienda, pre?.svc === s.id).desp, llama: !op.atiende && modoDe(op, s, !!tienda, pre?.svc === s.id).llamar, pm: modoDe(op, s, !!tienda, pre?.svc === s.id).pm });
+  const item = (s: OficioPub) => ({ id: s.id, name: nm(s.name), foto: s.foto, meta: detalleL(op.rubro, s, es).toUpperCase(), price: precioLista(op.rubro, s, es), k: s.k, walk: !!s.a?.walk, lbl: auto || s.k === "emer" ? etiquetaBase(op, s, es, !!tienda, true, pre?.svc === s.id) : null, emer: modoDe(op, s, !!tienda, pre?.svc === s.id).emer, desp: modoDe(op, s, !!tienda, pre?.svc === s.id).desp, llama: !op.atiende && modoDe(op, s, !!tienda, pre?.svc === s.id).llamar, pm: modoDe(op, s, !!tienda, pre?.svc === s.id).pm });
   const seccionesDe = (L: OficioPub[]) => [...op.secciones.map((sc) => ({ title: nm(sc.name).toUpperCase(), items: L.filter((s) => s.sec === sc.id).map(item) })),
     { title: E2("OTROS", "OTHER"), items: L.filter((s) => !op.secciones.some((sc) => sc.id === s.sec)).map(item) }].filter((x) => x.items.length);
   // Con servicios en 2 o más especialidades, primero por especialidad (en el orden del negocio) y dentro las secciones de siempre; sin especialidad, al final. Con 0 o 1, la lista de hoy.
@@ -259,7 +260,7 @@ export function OfHoja({ v }: { v: Of }) {
   if (a.sz && !vehU) groups.push({ title: E2("Tamaño de tu carro", "Your car size"), meta: E2("ELIGE 1 · CAMBIA EL PRECIO", "CHOOSE 1 · CHANGES THE PRICE"), done: q.sz != null,
     opts: (["c", "s", "v"] as const).map((k, i) => ({ label: SZ(es)[k]!, price: dinero(a.sz![i]!), selected: q.sz === i })), onToggle: (i) => up({ sz: i }) });
   s.opts.forEach((g, gi) => { const sel = q.opts[String(gi)]; groups.push({ title: v.nm(g.t), meta: E2("ELIGE 1", "CHOOSE 1"), done: sel != null,
-    opts: g.o.map((o, k) => ({ label: `${v.nm(o.n)}${o.m ? ` · +${o.m} min` : ""}`, price: o.p ? `${o.p > 0 ? "+" : "−"}${dinero(Math.abs(o.p))}` : "", selected: sel === k })), onToggle: (k) => up({ opts: { ...q.opts, [String(gi)]: k } }) }); });
+    opts: g.o.map((o, k) => ({ label: `${v.nm(o.n)}${o.m ? ` · ${o.m > 0 ? "+" : "−"}${Math.abs(o.m)} min` : ""}`, price: precioOpcionL(s, o.p, es), selected: sel === k })), onToggle: (k) => up({ opts: { ...q.opts, [String(gi)]: k } }) }); });
   if (auto && a.w === "ambos") groups.push({ title: E2("¿Esperas o lo dejas?", "Wait or drop off?"), meta: (a.days ? E2(`TE LO DEVUELVEN EN ${a.days[0]}–${a.days[1]} DÍAS`, `BACK IN ${a.days[0]}–${a.days[1]} DAYS`) : op.tool.cut ? E2(`HOY, SI LO DEJAS ANTES DE LAS ${op.tool.cut % 12 || 12} ${op.tool.cut < 12 ? "AM" : "PM"}`, `TODAY, IF DROPPED OFF BY ${op.tool.cut % 12 || 12} ${op.tool.cut < 12 ? "AM" : "PM"}`) : E2("CUÁNDO TE LO DEVUELVEN", "WHEN YOU GET IT BACK")),
     done: q.wm != null, opts: [...((s.dur ?? 0) <= 120 ? [{ k: "espera", label: E2("Espero en el taller", "I wait at the shop") }] : []), { k: "deja", label: E2("Lo dejo y me avisan", "I drop it off and they text me") }].map((o) => ({ label: o.label, price: "", selected: q.wm === o.k })),
     onToggle: (i) => up({ wm: ((s.dur ?? 0) <= 120 ? ["espera", "deja"] : ["deja"])[i] ?? null }) });

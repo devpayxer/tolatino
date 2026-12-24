@@ -41,7 +41,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (s.a?.pm && !sp.pre && !sp.warr) redirect(`/n/${id}?tab=svc&of=${s.id}`);
   const opts: Record<string, number> = {};
   for (const par of String(sp.o ?? "").split(",")) { const m = /^([0-2])-([0-5])$/.exec(par); if (m && s.opts[Number(m[1])]?.o[Number(m[2])]) opts[m[1]!] = Number(m[2]); }
-  if (s.opts.some((_, gi) => opts[String(gi)] == null)) redirect(`/n/${id}?tab=svc${sp.pre && /^[PQ]-\d{1,10}$/.test(sp.pre) ? `&of=${s.id}&pre=${sp.pre}` : ""}`);
+  // Sin elegir (o si las opciones cambiaron desde la cita anterior) vuelve a la hoja del servicio para elegir. La visita de garantía no elige nada: es el mismo trabajo, a $0.
+  if (!sp.warr && s.opts.some((_, gi) => opts[String(gi)] == null)) redirect(`/n/${id}?tab=svc&of=${s.id}${sp.pre && /^[PQ]-\d{1,10}$/.test(sp.pre) ? `&pre=${sp.pre}` : ""}`);
   const adds = [...new Set(String(sp.a ?? "").split(",").filter((x) => /^[0-5]$/.test(x)).map(Number))].filter((i) => !!s.a?.x?.[i]);
   const w = sp.w === "espera" || sp.w === "deja" ? sp.w : null, z = /^[0-2]$/.test(sp.z ?? "") ? Number(sp.z) : null;
   const uS = unidadDe(s), mismaU = sp.u === undefined ? !porMedida(uS) : sp.u === uS; // H-2 · si el negocio cambió la unidad, el número de antes no vale (500 pie² no son 500 yardas)

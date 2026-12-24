@@ -19,6 +19,7 @@ import { usd } from "@/lib/dinero-comun";
 import { rubroDe, tienePrecio, type Attrs } from "@/lib/oficios";
 import { puedeGratis } from "@/lib/oficios-texto";
 import { GRATIS_NO_COBRA, gratisCobra, peorCombinacion, sinCobros } from "@/lib/total-servicio";
+import { opcionesDeBelleza } from "@/lib/opciones-svc";
 import { PLAN_OFRECIDO } from "@/lib/visible-publico";
 import { plazoCitaH } from "@/lib/plazos-cita";
 
@@ -108,11 +109,8 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     const foto = typeof p?.foto === "string" && /^(https?:\/\/|\/)[^\s"']{1,500}$/.test(p.foto) ? p.foto : null;
     // F3 · Una foto nueva: de media, visible, no privada (lib/fotos-catalogo.ts; el mismo criterio que los demás destinos públicos).
     if (!(await fotosDeCatalogoOk(c, { negocio: a.negocio.id, userId: a.yo.id, itemId: itemId === "new" ? null : itemId, fotos: foto ? [foto] : [] }))) return no("Vuelve a subir la foto.", "Upload the photo again.");
-    // Opciones: hasta 3 grupos de 2 a 5 opciones; cada una cambia el precio (−$200 a +$500) y el tiempo (−120 a +240 min).
-    const opts = extra ? [] : (Array.isArray(p?.opts) ? p.opts : []).slice(0, 3).map((g) => ({
-      t: { es: txt(g?.t, 30), en: txt(g?.tEn, 30) },
-      o: (Array.isArray(g?.o) ? g.o : []).slice(0, 5).map((o) => ({ n: { es: txt(o?.n, 30), en: txt(o?.nEn, 30) }, p: ent(Number(o?.p) * 100, -20000, 50000, 0), m: ent(o?.m, -120, 240, 0) })).filter((o) => o.n.es),
-    })).filter((g) => g.t.es && g.o.length >= 2);
+    // Opciones: hasta 3 grupos de 2 a 5 (lib/opciones-svc.ts, lo común con Auto y Hogar).
+    const opts = extra ? [] : opcionesDeBelleza(p?.opts);
     // S-1 · Lo del catálogo tampoco queda en $0 con las opciones que restan, y ningún servicio baja de $0 (la reserva lo rechaza igual: lib/citas.ts calcular).
     const menor = opts.reduce((n, g) => n + Math.min(...g.o.map((o) => o.p)), 0), suyos = Object.values(p?.hacen ?? {}).filter((v) => v != null && Number(v) >= 0).map((v) => Math.round(Number(v) * 100));
     const precios = delCat ? [cents2, ...suyos].filter((v) => v > 0) : cents2 > 0 || !suyos.length ? [cents2, ...suyos] : suyos;

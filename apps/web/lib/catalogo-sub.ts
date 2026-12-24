@@ -4,6 +4,7 @@ import { db } from "./db";
 import { malAttrs, type AttrsPlantilla } from "./attrs-plantilla";
 import type { Attrs, Bi } from "./oficios";
 import type { Modulo, ReglasCat } from "./catalogo-kinds";
+import type { GrupoOpc } from "./opciones-svc";
 import { vehiculoTexto as _vehiculoTexto } from "./catalogo-auto-comun";
 import { PLANTILLA_MENSUAL } from "./visible-publico";
 /* Para el servidor (solicitudes y citas), que ya lee este archivo: el texto de un vehículo con el nombre de su marca. */
@@ -28,6 +29,8 @@ export type Perfil = { sub: string; familia: Familia; cta: Cta; kinds: string[];
 export type Plantilla = {
   id: string; sub: string; key: string; sort: number; name: Bi; desc: Bi; k: string; dur: number | null; a: AttrsPlantilla; preguntas: Bi[]; coordina: boolean; on: boolean;
   mod: Modulo; unit: string | null; sk: string | null;
+  /* H-2 (pieza 4) · Sus opciones (sin precio: el editor las ofrece, nunca se publican solas) y la sección donde va. */
+  opts?: GrupoOpc[]; sec?: Bi | null;
 };
 /* Una familia de una categoría (catalog_families, 0519): clave, nombre {es, en}, orden y si está encendida. */
 export type FamiliaCat = { key: string; name: Bi; sort: number; on: boolean };
@@ -76,9 +79,9 @@ export async function familiasDe(cat: string, soloEncendidas = true, c: Q = db()
 export async function plantillasDe(subIds: readonly string[], soloEncendidas = true, c: Q = db()): Promise<Plantilla[]> {
   const ids = subs(subIds);
   if (!ids.length) return [];
-  const r = await c.query<{ id: string; sub: string; key: string; sort: number; name: Bi; desc: Bi; k: string; dur: number | null; a: AttrsPlantilla; preguntas: Bi[]; coordina: boolean; status: string; mod: Modulo; unit: string | null; sk: string | null }>(
+  const r = await c.query<{ id: string; sub: string; key: string; sort: number; name: Bi; desc: Bi; k: string; dur: number | null; a: AttrsPlantilla; preguntas: Bi[]; coordina: boolean; status: string; mod: Modulo; unit: string | null; sk: string | null; opts: GrupoOpc[]; sec: Bi | null }>(
     `select id::text, subcategory_id as sub, key, sort, name, descr as desc, coalesce(svc_kind, '') as k, duration_min as dur, attrs as a, questions as preguntas, coordina, status,
-            module as mod, unit, shop_kind as sk
+            module as mod, unit, shop_kind as sk, opts, section as sec
        from service_templates where subcategory_id = any($1::text[]) and ($2::boolean is false or (status = 'on' and ${PLANTILLA_MENSUAL("service_templates")}))
       order by subcategory_id, sort, service_templates.id`, [ids, soloEncendidas]);
   return r.rows.map(({ status, ...t }) => ({ ...t, on: status === "on" }));

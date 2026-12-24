@@ -97,7 +97,8 @@ const UUID = () => require('crypto').randomUUID();
     // Cada cita va en su día: la de 10 horas llena el suyo.
     let i = 1;
     const pedir = (id, n, extra = {}) => ({ svc: id, opts: id === pisoId ? { 0: 0 } : {}, adds: [], z: null, w: null, n, ...extra });
-    const enviar = async (id, n, visto, extra = {}) => { const clave = UUID(); const r = await V.enviarVisita(ana, NEG, { ...pedir(id, n, extra), visto, i, m: 480, clave, pm: 'pm_prueba_123' }, 'pruebas'); if (r.ok) i++; return { r, clave }; };
+    // H-2 (pieza 4) · La pantalla manda también los nombres de lo elegido (visto.o): sin ellos, en Hogar no se reserva (prueba hogar-opciones).
+    const enviar = async (id, n, visto, extra = {}) => { const clave = UUID(); const r = await V.enviarVisita(ana, NEG, { ...pedir(id, n, extra), visto: visto && id === pisoId ? { ...visto, o: ['Material|Material|Básico|Basic'] } : visto, i, m: 480, clave, pm: 'pm_prueba_123' }, 'pruebas'); if (r.ok) i++; return { r, clave }; };
     const cita = async (numero) => v1(`select o.id::text, o.total_cents as total, o.deposit_cents as dep, o.details as det, o.duration_min as dur from operations o where o.number = $1`, [numero]);
     const lineas = async (op) => (await q(`select qty, unit_price_cents as unit, line_total_cents as tot from operation_lines where operation_id = $1::bigint order by id`, [op])).rows;
     const horas = (id, n, extra) => V.horasVisita(NEG, pedir(id, n, extra), i, null);

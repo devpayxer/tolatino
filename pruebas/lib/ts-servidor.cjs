@@ -97,6 +97,8 @@ function cargar(rel, stubs = {}) {
     // 23 dic (Hogar H-2) · El registro de solicitudes por rubro (lib/solicitudes-comun.ts, sin importaciones) y la regla de la zona (lib/zona-llega.ts: fragmentos de SQL): los reales.
     if (/(^|\/)solicitudes-comun$/.test(m)) return cargar('apps/web/lib/solicitudes-comun.ts');
     if (/(^|\/)zona-llega$/.test(m)) return cargar('apps/web/lib/zona-llega.ts', { './db': stubs['./db'] ?? stubs['../db'] ?? {} });
+    // 23 dic (Hogar H-2) · Las opciones de un servicio (lib/opciones-svc.ts): reglas y textos, sin base; las reales, con los textos de oficios reales.
+    if (/(^|\/)opciones-svc$/.test(m)) return cargar('apps/web/lib/opciones-svc.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') });
     // 23 dic (Hogar H-1b) · La cuenta de «Pagaste en total» (lib/cita-recibo.ts): un texto de SQL, la real.
     if (/(^|\/)cita-recibo$/.test(m)) return cargar('apps/web/lib/cita-recibo.ts');
     if (m.startsWith('.')) throw new Error(`${rel} importa ${m}: pásalo en stubs`);

@@ -1,7 +1,7 @@
 import "server-only";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { diasEspeciales } from "./dias-especiales";
-import { ESTA_EN_LA_CITA, SERVICIO_BELLEZA } from "./visible-publico";
+import { CONTROL_OK, ESTA_EN_LA_CITA, SERVICIO_BELLEZA } from "./visible-publico";
 import { askServicio, edadMinima, respuestasDe } from "./catalogo-sub";
 import { ESTADO_NEGOCIO, textoParteFuera, type LoAceptado } from "./partes-vivas";
 import { estadoEstimado, type EstadoEstimado } from "./estimados";
@@ -578,6 +578,14 @@ const cotizadoDe = (d: { pre?: { lo: number; hi: number } | null; k?: string; ad
   const x = (d.adds ?? []).reduce((n, a) => n + (Number(a.cents) || 0), 0);
   return { lo: d.pre.lo + x, hi: d.pre.hi + x };
 };
+/* Lo elegido, para «Reservar otra vez» y «Cambiar». Viaja por posición: en Auto y Hogar, si el negocio cambió las opciones y en ese lugar hay otra (o ninguna), no se manda y la persona elige
+   de nuevo en la hoja del servicio (H-2, pieza 4). */
+async function eleccionVigente(det: Record<string, unknown>): Promise<string> {
+  const d = det as { sel?: Record<string, number>; svcId?: string; rubro?: string; opts?: { g: Bi; o: Bi }[] }, L = Object.entries(d.sel ?? {}), t = L.map(([g, k]) => `${g}-${k}`).join(",");
+  if (!L.length || !d.rubro || !/^\d{1,18}$/.test(String(d.svcId))) return t;
+  const G = (await db().query<{ o: OpcionPub[] | null }>(`select i.svc_opts as o from items i where i.id = $1::bigint and ${CONTROL_OK("i")}`, [d.svcId])).rows[0]?.o ?? [];
+  return L.length === G.length && L.every(([g, k], i) => { const x = G[Number(g)], y = d.opts?.[i]; return !!x && !!y && x.t.es === y.g.es && x.o[k]?.n.es === y.o.es; }) ? t : "";
+}
 export async function citaVista(userId: string, numero: string): Promise<CitaVista | null> {
   if (!/^C-\d{1,10}$/.test(numero)) return null;
   const r = (await qAcceso<{
@@ -629,7 +637,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     total: r.total, gratis: (d as { gratis?: boolean }).gratis === true, desde: d.desde === true, precioPuesto: d.desde === false && !(r.det as { rubro?: string }).rubro, dep: r.dep, para: d.para ?? "me", nombre: d.nombre ?? null, edad: d.edad ?? null, nota: r.nota, fotos: r.fotos ?? [], auto: r.auto, resp: r.resp, exp: r.exp,
     enviada: hm2m(r.enviada), contestada: r.contestada ? hm2m(r.contestada) : null, tarjeta: r.brand && r.l4 ? `${BR[r.brand] ?? r.brand} ·· ${r.l4}` : null, pago: r.pago, cxPor: r.cx,
     cobro: r.cobro ?? r.dep, devuelto: r.devuelto ?? 0, devolucion: r.pago ? await devolucionesDe(r.oid) : { camino: 0, fallida: 0 },
-    svcId: d.svcId ?? null, optIdx: Object.entries(d.sel ?? {}).map(([g, k]) => `${g}-${k}`).join(","), addIds: (d.adds ?? []).map((a) => a.id).filter((x): x is string => !!x), mid: r.mid,
+    svcId: d.svcId ?? null, optIdx: await eleccionVigente(r.det), addIds: (d.adds ?? []).map((a) => a.id).filter((x): x is string => !!x), mid: r.mid,
     late: d.late ?? null, perdio: !!d.perdio, cxRazon: r.razon, mins: r.mins, resena: r.resena, cxh: r.cxh, tol: r.tol,
     alt: r.alt ? { ymd: r.alt.ymd, i: idx(r.alt.ymd), m: r.alt.m, hasta: r.alt_hasta } : null, chg: r.chg ? { ymd: r.chg.ymd, i: idx(r.chg.ymd), m: r.chg.m, hasta: r.chg_hasta } : null, plazo: r.status === "pending" && r.paso !== "seg" ? await plazoDeSolicitud(r.oid) : null,
     ayuda: r.ayuda, noshow: r.noshow, pedirAyuda: pedirAyuda(r), motivoNeg: r.razon === "negocio" ? (r.det as { motivoNeg?: string }).motivoNeg ?? null : null,

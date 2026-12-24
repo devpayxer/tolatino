@@ -226,3 +226,10 @@ y `hold_reason` (por qué entra apagado con control normal; con él, la base no 
 - Prueba: `plantilla-producto`. Guardianes: `marcasDelCatalogo` (6) y `catalogoPorSubcategoria`.
 
 **Noche** no suma formas sin el fundador (F5): `alcoholNoSeVende` y `alcoholFinal` fijan las seis de `lib/cobro/noche.ts`.
+
+## 9. Opciones con precio y secciones (23 dic, Hogar H-2, pieza 4)
+- **Reglas:** `lib/opciones-svc.ts`. `opcionesDeBelleza` recorta y salta (como siempre); `opcionesDeOficio` (Auto y Hogar) rechaza: hasta 3 grupos, 2 a 5 opciones, precio como texto por `leerDinero` (−$2,000 a +$10,000). `svc_opts` lo escriben solo `servicioGuardar` y `oficioGuardar`; `opts` ausente en la petición = se conservan.
+- **Editor común:** `app/panel/opciones-editor.ts`; lo usan `Servicios.tsx` (pasos de $5) y `Oficios.tsx` («Igual», «Suma», «Resta» y la caja de dinero). Las de la plantilla salen aparte, sin precio, desde `plantillasDe` (`opts`, `sec`).
+- **Lo que vio el cliente:** `visto.o` (`nombresElegidos`) en `n/[id]/visita/Visita.tsx`; `enviarVisita` lo compara antes de retener. «Reservar otra vez»: `eleccionVigente` en `lib/citas.ts`.
+- **Secciones:** en Hogar, `insertarFilas` (`lib/onb/alta-catalogo.ts`) crea una por `service_templates.section`; en las demás, una por subcategoría.
+- Guardián `opcionesConPrecio`; pruebas `hogar-opciones` y `hogar-opciones-ui`.

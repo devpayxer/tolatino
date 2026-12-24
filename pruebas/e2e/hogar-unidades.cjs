@@ -72,6 +72,8 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449; // un punto lejos de la semilla; un
     await q(`insert into business_stats_cache (business_id, plan) values ($1, 'pro') on conflict (business_id) do update set plan = 'pro'`, [b]);
     for (let d = 0; d < 7; d++) await q(`insert into business_hours (business_id, module, weekday, open, ranges) values ($1, '', $2, true, '[["06:00","22:00"]]') on conflict (business_id, module, weekday) do update set open = true, ranges = excluded.ranges`, [b, d]);
     await q(`insert into booking_policies (business_id, auto_approve, deposit_cents, deposit_big_over_cents, deposit_big_cents, deposit_kinds, deposit_min_price_cents) values ($1, true, 5000, null, null, '{}', null) on conflict (business_id) do update set auto_approve = true, deposit_cents = 5000`, [b]);
+    // Aquí se manda más de lo que una persona puede en un día a un mismo negocio (lib/tope-persona.ts, prueba tope-persona): se sube dentro de la transacción.
+    await q(`update config_keys set def = max where key like 'tope_persona_%'`);
     const servicio = async (nom, cents, a, { sub = null, tpl = null, sell = true } = {}) => (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, svc_attrs, sell, status, subcategory_id, template_id) values ($1, 'svc', $2::jsonb, $3, 'area', 60, $4::jsonb, $5, 'live', $6, $7::bigint) returning id::text`, [b, J({ es: nom, en: nom }), cents, J(a), sell, sub, tpl])).id;
     const pedir = (id, x) => ({ svc: id, opts: {}, adds: [], z: null, w: null, n: x });
     const cuesta = async (id, x) => (await V.horasVisita(b, pedir(id, x), 1, null))?.cents ?? null;

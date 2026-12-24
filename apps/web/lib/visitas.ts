@@ -11,6 +11,7 @@ import { bancoPide } from "./pagos/verificacion";
 import { askServicio, pidePlacaVin, respuestasDe, vehiculoTexto } from "./catalogo-sub";
 import { lugarDe, type EntradaLugar, type Lugar } from "./lugar-auto";
 import { depositoDe, faltaZip, precioCambio, REVISA_ZIP, totalSinRecorte } from "./total-servicio";
+import { OPCIONES_CAMBIO, mismosNombres, nombresElegidos } from "./opciones-svc";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import { usd } from "./dinero-comun";
 import { EN, PLAZO_CITA } from "./plazo-negocio";
@@ -78,7 +79,8 @@ const MUY_GRANDE = ["Para un trabajo de ese tamaño, pide un presupuesto.", "For
 /* Con garantía, pre-estimado o presupuesto la cantidad por medida o por hora no la pone la persona: sale de la visita. */
 const sinCantidad = (s: OficioPub, q: PedidoVisita, ya: boolean): PedidoVisita => (ya && puedeNoSaber(unidadDe(s)) ? { ...q, n: null } : q);
 /* La garantía es por una unidad: también en un servicio por hora con mínimo (va a $0 y no espera un estimado). */
-const deGarantia = (s: OficioPub): OficioPub => (unidadDe(s) === "hora" ? { ...s, a: { ...s.a, mh: 1 } } : s);
+// Y no elige opciones: si el negocio las puso o las cambió después de la cita, no las pide (H-2).
+const deGarantia = (s0: OficioPub, q: PedidoVisita): OficioPub => { const s = (s0.opts ?? []).every((g, gi) => !!g.o[q.opts[String(gi)] ?? -1]) ? s0 : { ...s0, opts: [] }; return unidadDe(s) === "hora" ? { ...s, a: { ...s.a, mh: 1 } } : s; };
 const SIN_TOTAL = ["Con esas opciones este servicio no tiene un precio válido. Elige otra o pregúntale al negocio.", "With those options this service has no valid price. Pick another one or ask the business."] as const;
 
 /* Auto C1 · A domicilio: Hogar siempre, y Auto cuando el SERVICIO se hace donde está el carro (svc_attrs.w = 'dom'). Una sola regla para la franja
@@ -139,7 +141,7 @@ export async function horasVisita(negocio: string, q0: PedidoVisita, i0: number,
 }
 
 /* ── Enviar ── */
-export type VisitaIn = PedidoVisita & { vistoGratis?: boolean; visto?: { total: number; dep: number; u?: string | null } | null; // H-1a · lo que la pantalla enseñó
+export type VisitaIn = PedidoVisita & { vistoGratis?: boolean; visto?: { total: number; dep: number; u?: string | null; o?: string[] } | null; // H-1a · lo que la pantalla enseñó (o · H-2: los nombres de lo elegido)
   i: number; m: number; nota?: string; sms?: boolean; pm?: string | null; clave: string; fotos?: string[];
   luces?: string[]; area?: string | null; acceso?: "casa" | "llave" | null; accesoNota?: string; landlord?: boolean; piezas?: boolean;
   pre?: string | null; // 4e: reservar con un pre-estimado o un presupuesto (P-/Q-)
@@ -230,7 +232,7 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     }
     // La copia de placa y VIN va en la cita solo si el perfil del servicio los pide y el vehículo los tiene (el negocio no lee el vehículo en vivo).
     const pv = veh && pidePlacaVin(A) ? { plate: veh.plate, vin: veh.vin } : { plate: null, vin: null };
-    const qc = sinCantidad(s, q, !!warr || !!f.pre), calc = calcularVisita(warr ? deGarantia(s) : s, qc, veh?.size ?? null);
+    const qc = sinCantidad(s, q, !!warr || !!f.pre), calc = calcularVisita(warr ? deGarantia(s, q) : s, qc, veh?.size ?? null);
     if (!calc && sinTotal(s, qc, veh?.size ?? null)) { const m2 = puedeNoSaber(unidadDe(s)) ? MUY_GRANDE : SIN_TOTAL; await c.query("rollback"); return no(m2[0], m2[1]); }
     if (!calc) { await c.query("rollback"); return no(valeN(s, qc) ? "Elige las opciones del servicio." : "Revisa la cantidad.", valeN(s, qc) ? "Choose the service options." : "Check the quantity."); }
     // La visita sin cargo de una garantía es por el mismo trabajo: una sola unidad.
@@ -254,6 +256,9 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
       await c.query("rollback");
       return no(`El precio cambió: ahora es ${usd(monto)}${dep ? `, con ${usd(dep)} de depósito` : ""}. Revísalo y vuelve a enviar.`, `The price changed: it is now ${usd(monto)}${dep ? `, with a ${usd(dep)} deposit` : ""}. Check it and send again.`, { precio: true });
     }
+    // H-2 (pieza 4) · Y lo mismo que eligió, por su nombre: opciones y extras viajan por posición, y otra en ese lugar con el mismo precio no se reserva sin verla. En Hogar, una
+    // pantalla que no manda los nombres de sus opciones es vieja.
+    if (!warr && (visto?.o !== undefined ? !mismosNombres(visto.o, nombresElegidos(calc.ol, calc.al)) : rubro === "hogar" && calc.ol.length > 0)) { await c.query("rollback"); return no(OPCIONES_CAMBIO.es, OPCIONES_CAMBIO.en, { precio: true }); }
     const auto = pol.auto, ymd = fecha(x.hoy, i);
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
     // Lo que puede rechazar la cita va ANTES de retener la tarjeta (B3): respuestas, fotos obligatorias y el pre-estimado. Si una foto desaparece entre
