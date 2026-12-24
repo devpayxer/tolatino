@@ -36,7 +36,7 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 | Lavado sin el precio de algún tamaño | No deja guardar. |
 | Dejas apagado **Más depósito en trabajos grandes** o vacío el «solo si el trabajo cuesta desde» | Se guarda igual: el depósito es el mismo para todos los trabajos. |
 | El depósito pasa de $500, o el de un trabajo grande de $1,000 | No deja guardar y dice hasta cuánto. El que tenías sigue. |
-| Un precio que pasa del tope (por ejemplo, $20,000 en precio fijo) | No deja guardar: «Ese precio llega hasta $20,000.» Para trabajos más caros, usa el presupuesto con su rango. |
+| Un precio que pasa del tope (por ejemplo, $20,000 en precio fijo) | No deja guardar: «El precio llega hasta $20,000.» Si es un extra, dice cuál: «El extra «Cerámica» llega hasta $2,000.» Para trabajos más caros, usa el presupuesto con su rango. |
 | Diagnóstico gratis sin decir cuánto cuesta si no lo arreglan | No deja guardar. |
 | Hogar: dejas una visita o un presupuesto de tu especialidad sin precio y sin marcar **Gratis** | No deja guardarlo a la vista: «Para guardar falta: el precio, o marca «Gratis»». Oculto sí se guarda. |
 | Hogar: tu depósito es más alto que lo que permite tu estado o el de la casa del cliente | Se retiene solo hasta el máximo; algunos estados ponen un máximo en trabajos grandes (por ejemplo, un tercio del total). El cliente ve ese mismo monto antes de reservar. |
@@ -92,7 +92,7 @@ Negocios › Lo que vende. Versión: 22 dic 2026. Audiencia: negocio. Tema: pane
 | Wash without the price for one of the sizes | It doesn't let you save. |
 | You leave **Bigger deposit on big jobs** off or “only if the job costs from” empty | It saves all the same: the deposit is the same for every job. |
 | The deposit goes over $500, or the big job deposit over $1,000 | It doesn't let you save and says the limit. The one you had stays. |
-| A price over the limit (for example, $20,000 on a fixed price) | It doesn't let you save: “That price goes up to $20,000.” For bigger jobs, use the estimate with its range. |
+| A price over the limit (for example, $20,000 on a fixed price) | It doesn't let you save: “The price goes up to $20,000.” If it is an extra, it says which one: “The extra “Ceramic” goes up to $2,000.” For bigger jobs, use the estimate with its range. |
 | Free diagnosis without saying how much it costs if they don't fix it | It doesn't let you save. |
 | The client approves less than their deposit, or nothing | At closing, what is left goes back to their card. To charge for the trip, set a visit fee (in Auto, set a price on the diagnosis). |
 | They booked with «I don't know» for the size | You cannot mark it «Done» until you send the price and they answer. |
