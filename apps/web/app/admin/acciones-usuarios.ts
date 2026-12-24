@@ -275,10 +275,10 @@ export async function pedirFusion(id: string, telefono: string, motivo: string):
   let otra: string | null = null;
   return hacer(id, ["editar"], motivo, async (c, s, u, m, E2) => {
     if (!bien) return E2("Escribe los 10 números del teléfono de la otra cuenta.", "Write the 10 digits of the other account’s phone number.");
-    const h = (await c.query<{ id: string; status: string }>(`select id::text, status from users where phone = $1`, [tel])).rows[0];
+    const h = (await c.query<{ id: string; status: string; phone: string | null }>(`select id::text, status, phone from users where id = $1::uuid`, [otra])).rows[0];
     if (!h) { falta.s = s; falta.tel = tel; falta.ciudad = u.city_id; return E2("No hay una cuenta con ese teléfono.", "There is no account with that phone number."); }
     // El teléfono cambió de cuenta mientras se bloqueaban las dos: no se toma otra fuera de orden.
-    if (h.id !== otra) { otra = null; return E2("Ese teléfono acaba de cambiar de cuenta: inténtalo otra vez.", "That phone number just changed accounts: try again."); }
+    if (h.phone !== tel) { otra = null; return E2("Ese teléfono acaba de cambiar de cuenta: inténtalo otra vez.", "That phone number just changed accounts: try again."); }
     if (h.id === u.id) return E2("Ese es el teléfono de esta misma cuenta.", "That is this same account’s phone number.");
     // 30 nov (0258) · La otra punta tampoco es su propia persona (juntar una cuenta con la suya): lo pide otra persona del equipo.
     if (await esSuPersona(c, s.id, h.id)) return E2("Ese teléfono es de tu cuenta, o de una que se juntó con la tuya: lo pide otra persona del equipo.", "That phone belongs to your account, or one merged with yours: another team member requests it.");

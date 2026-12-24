@@ -192,7 +192,7 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
       const AK = cargarApp('apps/web/app/admin/acciones-conciliacion.ts', STUBS), RN = cargarApp('apps/web/lib/rentas.ts', STUBS);
       const ACR = cargarApp('apps/web/app/admin/acciones-crecimiento.ts', STUBS);
       SESION.staff = equipo(H); SESION.lang = 'es';
-      const cuantas = async () => (await q1(`select (select count(*)::int from sanctions where by_staff = $1) as s, (select count(*)::int from audit_entries where actor_id = $1::text) as a,
+      const cuantas = async () => (await q1(`select (select count(*)::int from sanctions where by_staff = $1) as s, (select count(*)::int from audit_entries where actor_id = $1::text and action <> 'usuario.fusion.negada') as a,
         (select count(*)::int from points_entries where by_staff = $1) as p, (select count(*)::int from coin_entries where by_staff = $1) as m, (select count(*)::int from admin_notes where by_staff = $1) as n,
         (select count(*)::int from sensitive_changes where requested_by = $1 or decided_by = $1) as c, (select count(*)::int from admin_messages where by_staff = $1) as x,
         (select count(*)::int from claims where decided_by = $1) as r, (select count(*)::int from driver_sanctions where by_user = $1 or lifted_by = $1) as d,
@@ -211,6 +211,7 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
         ok(r.every((x) => !x.ok && x.mensaje === SUYA), `Usuarios 360° no hace nada sobre ${quien} (sancionar, levantar, nota, sesiones, borrado, caso de red): «${SUYA}»`);
       }
       ok((await AU.pedirFusion(V, await telDe(H), 'Prueba equipo9b')).mensaje === 'Ese teléfono es de tu cuenta, o de una que se juntó con la tuya: lo pide otra persona del equipo.', 'Usuarios 360° no junta otra cuenta con la suya (pedir la fusión hacia Hilda)');
+      ok((await q1(`select count(*)::int as n from audit_entries where actor_id = $1::text and action = 'usuario.fusion.negada' and target_id = $2::text`, [H, V])).n === 1, 'y la negativa, sola, queda en la auditoría (S-113)');
       ok((await AG.usrAjustarPuntos(G, 'c', '10', 'Prueba equipo9b')).mensaje === 'Nadie ajusta sus propios puntos (ni los de una cuenta que se juntó con la suya).', 'no ajusta los puntos de su fusionada');
       ok((await AG.usrAjustarPuntos(H, 'c', '10', 'Prueba equipo9b')).mensaje === 'Nadie ajusta sus propios puntos (ni los de una cuenta que se juntó con la suya).', 'no ajusta sus propios puntos (la cuenta misma)');
       ok((await AG.usrAjustarMonedas(G, 'c', '10', 'Prueba equipo9b')).mensaje === 'Nadie ajusta sus propias monedas (ni las de una cuenta que se juntó con la suya).', 'no ajusta las monedas de su fusionada');

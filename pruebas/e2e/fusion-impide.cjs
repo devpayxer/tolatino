@@ -1,6 +1,6 @@
 // 24 dic (Productos, S-113) · Qué impide unir dos cuentas, contra la base de pruebas, con los archivos REALES (al-unir, fusionar, sanciones) y el rol de la app: la RLS cuenta.
 // 1 cada cosa que impide, en la cuenta que se va y en la que queda; 2 lo que no impide; 3 las dos cuentas bloqueadas: lo que nace a la vez no se cuela; 4 una cuenta unida no
-// recibe nada nuevo; 5 la beta de una ciudad pasa; 6 lo que lee cada rol; 7 un código de promotor y una invitación de una cuenta unida. 1, 2 y 5 van en una transacción que se deshace. Uso: node pruebas/e2e/fusion-impide.cjs · Guardián alUnirCuentas.
+// recibe nada nuevo; 5 la beta de una ciudad pasa; 6 lo que lee cada rol; 7 un código de promotor, una invitación, un reclamo y una solicitud de una cuenta unida; 8 dos pedidos cruzados a la vez. 1, 2 y 5 van en una transacción que se deshace. Uso: node pruebas/e2e/fusion-impide.cjs · Guardián alUnirCuentas.
 const ENT = require('../lib/entorno.cjs');
 const { cargarApp, cargar } = require('../lib/ts-servidor.cjs');
 const { telNuevo } = require('../lib/telefono-libre.cjs');
@@ -9,6 +9,7 @@ if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/ba
 
 let fallas = 0, checks = 0;
 const ok = (c, m, x) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}${x === undefined ? '' : ` · ${JSON.stringify(x)}`}`); } };
+process.on('beforeExit', () => { console.error(`✗ fusion-impide no terminó: se quedó esperando algo después de ${checks} comprobaciones`); process.exit(1); }); // terminar siempre pasa por process.exit
 const RUN = crypto.randomBytes(4).toString('hex'), DUENO = ENT.DBURL;
 process.env.DATABASE_URL = `${DUENO}${DUENO.includes('?') ? '&' : '?'}options=${encodeURIComponent('-c role=tolatino_app')}`;
 const D = cargar('apps/web/lib/db.ts'), app = D.db(), db = new app.constructor({ connectionString: DUENO, max: 6 });
@@ -179,6 +180,45 @@ const espera = async (texto) => { for (let i = 0; i < 100; i++) { if ((await q1(
     const INVI = (await fila(`insert into business_members (business_id, kind, display_name, status, phone, invite_code, invited_at, invite_expires_at, role) values ($1, 'staff', 'Prueba', 'invited', $2, $3, now(), now() + interval '1 day', '{"es":"Prueba","en":"Test"}') returning id::text`, [B, telInv, INV])).id;
     try { const r = await EI.aceptarEquipo(A2, telInv, INV, {}).catch((e) => ({ revienta: e.message })); ok(r.ok === false && /ya no está en uso/.test(r.mensaje.es) && /no longer in use/.test(r.mensaje.en) && (await q1(`select status from business_members where id::text = $1`, [INVI])).status === 'invited', 'aceptar una invitación con una cuenta unida: un texto claro, ES/EN, y la invitación sigue', r); }
     finally { await fila(`delete from business_members where id::text = $1`, [INVI]); }
+
+    // Las acciones REALES del Super Admin y del panel, con la sesión, el idioma y los avisos de mentira; la base y sus disparadores, los de verdad.
+    const SESION = { staff: { id: APRUEBA, role: 'admin', roleName: 'Admin', cities: [], ciudadesRol: [], ciudadVista: null, colas: ['cambio'], puede: () => true }, lang: 'es' };
+    const auditar = (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7)`, [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, a.after === undefined ? null : JSON.stringify(a.after), a.reason ?? null]);
+    const DOBLES = { ...S, 'apps/web/lib/admin.ts': { staff: async () => SESION.staff, auditar, requerir: async () => SESION.staff }, 'apps/web/lib/idioma.ts': { idioma: async () => SESION.lang }, 'apps/web/lib/avisos.ts': new Proxy({}, { get: (_, k) => (k === 'then' ? undefined : async () => undefined) }),
+      'apps/web/lib/cuenta.ts': { dispositivo: async () => null, normalizarTelefono: (x) => x, mismoOrigen: async () => true }, 'next/cache': { revalidatePath: () => undefined, revalidateTag: () => undefined } };
+    const enLosDos = async (f) => { const L = []; for (const l of ['es', 'en']) { SESION.lang = l; L.push(await f()); } SESION.lang = 'es'; return L; };
+    const dichoEn = (x, l) => (typeof x.mensaje === 'string' ? x.mensaje : x.mensaje?.[l]) ?? JSON.stringify(x);
+
+    const ACO = cargarApp('apps/web/app/admin/acciones-colas.ts', DOBLES), NEG7 = `s113-${RUN}`;
+    await fila(`insert into businesses (id, name, city_id, category_id, status) select $1, 'Prueba ' || $1, 'hzl', category_id, 'active' from businesses where id = $2`, [NEG7, B]);
+    try {
+      const CL = (await fila(`insert into claims (business_id, user_id, role, method, doc_kind, doc_media, city_id, status) values ($1, $2, 'dueno', 'document', 'otro', gen_random_uuid(), 'hzl', 'pending') returning id::text`, [NEG7, A2])).id;
+      const CASO = (await fila(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('cambio', 'claim', $1, $2, 'hzl') returning id::text`, [CL, NEG7])).id;
+      const rc = await enLosDos(() => ACO.decidirReclamo(CASO, true, `Prueba ${RUN}`).catch((e) => ({ revienta: e.message })));
+      const queda = await q1(`select (select status from claims where id::text = $1) as cl, (select status from queue_items where id::text = $2) as q, (select owner_user_id from businesses where id = $3) as dueno`, [CL, CASO, NEG7]);
+      ok(rc[0].ok === false && /se unió con otra: hazlo en la que quedó/.test(dichoEn(rc[0], 'es')) && /merged into another/.test(dichoEn(rc[1], 'en')) && queda.cl === 'pending' && queda.q === 'open' && !queda.dueno, 'aprobar el reclamo de una cuenta unida: un texto claro, ES/EN, y nada cambia', [rc, queda]);
+      await fila(`update queue_items set status = 'decided' where id::text = $1`, [CASO]);
+      const DUE = await persona('Dueña'), AE = cargarApp('apps/web/app/panel/acciones-equipo.ts', { ...DOBLES, 'apps/web/lib/panel.ts': { accesoPanel: async () => ({ yo: { id: DUE }, negocio: { id: NEG7, city_id: 'hzl' } }) } });
+      const SI = (await fila(`insert into business_members (business_id, user_id, kind, display_name, status) values ($1, $2, 'renter', 'Prueba', 'requested') returning id::text`, [NEG7, A2])).id;
+      const re = await AE.equipoResponder(NEG7, SI, true).catch((e) => ({ revienta: e.message })), si = async () => (await q1(`select status from business_members where id::text = $1`, [SI])).status;
+      ok(re.ok === false && /ya no está en uso/.test(dichoEn(re, 'es')) && /no longer in use/.test(dichoEn(re, 'en')) && (await si()) === 'requested', 'el dueño acepta la solicitud de una cuenta unida: un texto claro, ES/EN, y la solicitud sigue', re);
+      ok((await AE.equipoResponder(NEG7, SI, false)).ok && (await si()) === 'removed', 'y sí puede quitarla');
+    } finally { await fila(`delete from business_members where business_id = $1`, [NEG7]); await fila(`delete from claims where business_id = $1`, [NEG7]); await fila(`update businesses set status = 'closed' where id = $1`, [NEG7]).catch(() => undefined); }
+
+    console.log('8 · Dos pedidos cruzados a la vez');
+    const AUS = cargarApp('apps/web/app/admin/acciones-usuarios.ts', DOBLES), [X, Y] = [await persona('Cruce'), await persona('Cruce')].sort();
+    const telDe = async (u) => (await q1(`select phone from users where id = $1::uuid`, [u])).phone.replace(/^\+1/, ''), [tX, tY] = [await telDe(X), await telDe(Y)];
+    // Con la primera fila (por id) tomada por otro, los dos pedidos esperan en ella y ninguno tiene ya la otra: al soltarla pasan de uno en uno.
+    const k8 = await db.connect(); let P8, enFila, libre;
+    try {
+      await k8.query('begin'); await k8.query(`select 1 from users where id = $1::uuid for update`, [X]);
+      P8 = [AUS.pedirFusion(X, tY, `Prueba ${RUN}`), AUS.pedirFusion(Y, tX, `Prueba ${RUN}`)].map((p) => p.catch((e) => ({ revienta: e.message })));
+      for (let i = 0; i < 100 && !enFila; i++) { enFila = (await q1(`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and query ilike '%select id from users where id = any%order by id for update%'`)).n === 2; if (!enFila) await new Promise((s) => setTimeout(s, 50)); }
+      const m = await db.connect(); try { await m.query('begin'); libre = !!(await m.query(`select 1 from users where id = $1::uuid for update skip locked`, [Y])).rowCount; } finally { await m.query('rollback'); m.release(); }
+    } finally { await k8.query('rollback'); k8.release(); }
+    const r8 = await Promise.all(P8);
+    ok(enFila && libre && r8.every((x) => x.ok === true), 'los dos esperan en la misma cuenta, sin tener ya la otra, y contestan sin trabarse', [enFila, libre, r8]);
+    await fila(`update queue_items set status = 'decided' where queue = 'cambio' and status = 'open' and subject_id in (select id::text from sensitive_changes where target_id = any ($1))`, [[X, Y]]);
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
   finally { await db.end().catch(() => undefined); await Promise.race([app.end(), new Promise((s) => setTimeout(s, 1000))]).catch(() => undefined); }
   console.log(`\n${fallas ? '✗' : '✓'} fusion-impide: ${checks - fallas}/${checks}`);

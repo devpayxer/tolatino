@@ -24,15 +24,16 @@ const PUERTA = 'La cuenta que se va trabaja en la puerta de un negocio.', REPART
   try {
     const pt = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })).newPage(); await entrarComo(pt, BETO);
     const pe = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); await entrarComo(pe, BETO);
-    sql(`insert into sensitive_changes (type, target_kind, target_id, city_id, payload, requested_by, reason) values ('mergeUser', 'user', '${U}', 'hzl', jsonb_build_object('into', '${H}'), '${ADMID}', 'Prueba ${RUN}')`);
-    sql(`insert into queue_items (queue, subject_kind, subject_id, city_id, priority) select 'cambio', 'sensitive_change', id::text, 'hzl', 'normal' from sensitive_changes where target_id = '${U}'`);
     sql(`insert into door_staff (business_id, city_id, display_name, phone_enc, phone_hash, phone_last4, invite_code, invite_expires_at) values ('${NEG}', 'hzl', 'Prueba', '\\x00', md5('${RUN}') || md5('${RUN}b'), '0000', 'ABCDEF', now() + interval '1 day')`);
     sql(`update door_staff set status = 'active', user_id = '${U}', accepted_at = now(), invite_code = null where phone_hash = md5('${RUN}') || md5('${RUN}b')`);
     sql(`insert into driver_sanctions (user_id, city_id, kind, until, reason, by_user) values ('${H}', 'hzl', 'suspension', now() + interval '7 days', 'Prueba', '${ADMID}')`);
 
     console.log('0 · Al pedirla ya lo dice, y la negativa queda en la auditoría');
     await pe.goto(B + `/admin/usuarios/${U}?tab=privacidad`); await t(pe, 'Fusionar con otra cuenta').click(); await pe.locator('input[aria-label^="TELÉFONO DE LA OTRA CUENTA"]').fill(Q); await pe.locator('textarea').last().fill(`Prueba ${RUN}`); await t(pe, 'Enviar a la cola').click();
-    ok(await contiene(pe, 'Ya hay un pedido de fusión en la cola.') && await espera(async () => sql(`select count(*) from audit_entries where action = 'usuario.fusion.negada' and target_id = '${U}' and after->>'hacia' = '${H}'`) === '1'), 'con un pedido en la cola no entra otro, y queda quién lo pidió');
+    ok(await contiene(pe, 'No se pueden unir todavía.') && (await texto(pe)).includes(PUERTA) && (await texto(pe)).includes(REPARTO) && sql(`select count(*) from sensitive_changes where target_id = '${U}'`) === '0', 'dice las dos cosas y no llega a la cola');
+    ok(await espera(async () => sql(`select count(*) from audit_entries where action = 'usuario.fusion.negada' and target_id = '${U}' and after->>'hacia' = '${H}' and actor_id = '${BID}'`) === '1'), 'y queda quién lo pidió y hacia cuál');
+    sql(`insert into sensitive_changes (type, target_kind, target_id, city_id, payload, requested_by, reason) values ('mergeUser', 'user', '${U}', 'hzl', jsonb_build_object('into', '${H}'), '${ADMID}', 'Prueba ${RUN}')`);
+    sql(`insert into queue_items (queue, subject_kind, subject_id, city_id, priority) select 'cambio', 'sensitive_change', id::text, 'hzl', 'normal' from sensitive_changes where target_id = '${U}'`);
 
     console.log('1 · La hoja dice en cuál cuenta, qué hay y qué hacer');
     await pt.goto(B + '/admin/colas?cola=cambio'); await pt.locator(`text=/Fusionar cuentas · ${NOM}/`).first().click(); await pt.waitForURL(/caso=/); const URLC = pt.url();

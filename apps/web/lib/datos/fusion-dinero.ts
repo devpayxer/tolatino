@@ -73,7 +73,7 @@ const ATRAS = `select u.id::text, array_remove(array[
 /* Con el detalle de lo que el rol ve; de lo demás, una vez, que hay algo. */
 const textos = (K: string[], s: Staff): Bi[] => {
   const L = DINERO.filter((f) => K.includes(f.k)), ve = L.filter((f) => s.puede(f.ve, "ver")).map((f) => f.t);
-  return ve.length === L.length ? ve : [...ve, { es: "Algo por resolver: lo ve quien tiene acceso a Transacciones o a Repartidores.", en: "Something to resolve: someone with access to Transactions or Couriers can see it." }];
+  return ve.length === L.length ? ve : [...ve, { es: "Algo por resolver: lo ve quien tiene acceso a Transacciones o a Repartidores.", en: "Something to resolve: someone with access to Transactions or Drivers can see it." }];
 };
 
 /* Lo que falta por resolver de UNA cuenta, en el orden de la lista. */

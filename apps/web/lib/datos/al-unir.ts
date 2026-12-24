@@ -24,7 +24,7 @@ export const IMPIDE: Record<string, Impide> = {
     hacer: { es: "Resuélvela en Usuarios 360° o espera a que venza.", en: "Resolve it in Users 360° or wait for it to expire." } },
   sancionReparto: { en: "las dos", ve: "dlv",
     que: { es: "está suspendida o baneada como repartidora", en: "is suspended or banned as a courier" },
-    hacer: { es: "Resuélvelo en Repartidores o espera a que venza.", en: "Resolve it in Couriers or wait for it to expire." } },
+    hacer: { es: "Resuélvelo en Repartidores o espera a que venza.", en: "Resolve it in Drivers or wait for it to expire." } },
   sancionOtra: { en: "las dos", ve: "conf",
     que: { es: "tiene un dispositivo bloqueado o el alcohol en pausa por el equipo", en: "has a blocked device or alcohol paused by the team" },
     hacer: { es: "Resuélvelo en Usuarios 360° › Confianza antes de unirlas.", en: "Resolve it in Users 360° › Trust before merging." } },
@@ -36,14 +36,14 @@ export const IMPIDE: Record<string, Impide> = {
     hacer: { es: "Las cuentas de la casa no se unen.", en: "House accounts are not merged." } },
   papeles: { en: "las dos", ve: "dlv",
     que: { es: "tiene un perfil de repartidor con papeles", en: "has a courier profile with documents" },
-    hacer: { es: "Mientras sus papeles estén guardados, las dos cuentas siguen separadas. Revísalo en Repartidores.", en: "While their documents are on file, the two accounts stay separate. Review it in Couriers." } },
+    hacer: { es: "Mientras sus papeles estén guardados, las dos cuentas siguen separadas. Revísalo en Repartidores.", en: "While their documents are on file, the two accounts stay separate. Review it in Drivers." } },
   cobro: { en: "las dos", ve: "tx",
     que: { es: "tiene una cuenta de cobro de repartidor", en: "has a courier payout account" },
     hacer: { es: "Mientras la tenga, las dos cuentas siguen separadas.", en: "While it has one, the two accounts stay separate." } },
   // Lo de la que se va lo mira DINERO (fusion-dinero.ts): saldo, pago, ajuste y entrega.
   saldo: { en: "la que queda", ve: "tx",
     que: { es: "tiene saldo de repartidor, un pago en camino o un ajuste sin decidir", en: "has a courier balance, a payout on its way or an undecided adjustment" },
-    hacer: { es: "Espera a que se le pague y decide el ajuste en Repartidores.", en: "Wait until it is paid and decide the adjustment in Couriers." } },
+    hacer: { es: "Espera a que se le pague y decide el ajuste en Repartidores.", en: "Wait until it is paid and decide the adjustment in Drivers." } },
   entrega: { en: "la que queda", ve: "dlv",
     que: { es: "está haciendo una entrega", en: "is making a delivery" },
     hacer: { es: "Espera a que la termine.", en: "Wait until they finish it." } },
@@ -122,8 +122,8 @@ const APARTE: Record<string, { ve: string; que: Bi; hacer: Bi }> = {
   pidioBorrar: { ve: "usr", que: { es: "tiene pedido su borrado (sus 30 días)", en: "has asked to be deleted (its 30 days)" }, hacer: { es: "La persona lo cancela entrando con esa cuenta, o deja que se borre.", en: "The person cancels it by signing in with that account, or let it be deleted." } },
   mandao: { ve: "tx", que: { es: "tiene un Mandao en camino o programado", en: "has a Mandao on its way or scheduled" }, hacer: { es: "Espera a que termine, o que la persona lo cancele.", en: "Wait until it finishes, or the person cancels it." } },
 };
-const SECCION: Record<string, Bi> = { usr: { es: "Usuarios", en: "Users" }, dlv: { es: "Repartidores", en: "Couriers" }, conf: { es: "Confianza y seguridad", en: "Trust and safety" }, tx: { es: "Transacciones", en: "Transactions" },
-  evt: { es: "Eventos y boletos", en: "Events and tickets" }, neg: { es: "Negocios", en: "Businesses" }, apps: { es: "Apps", en: "Apps" }, mkt: { es: "Crecimiento", en: "Growth" } };
+const SECCION: Record<string, Bi> = { usr: { es: "Usuarios", en: "Users" }, dlv: { es: "Repartidores", en: "Drivers" }, conf: { es: "Confianza y seguridad", en: "Trust & safety" }, tx: { es: "Transacciones", en: "Transactions" },
+  evt: { es: "Eventos y boletos", en: "Events & tickets" }, neg: { es: "Negocios", en: "Businesses" }, apps: { es: "Apps", en: "Apps" }, mkt: { es: "Crecimiento", en: "Growth" } };
 export type Dicho = { que: Bi; hacer: Bi };
 /* Lo que lee el equipo: qué hay, en cuál cuenta y qué hacer; si su rol no ve esa sección, solo en cuál cuenta. De una cuenta de otra ciudad (ajena), una línea sin qué ni de qué sección. */
 export function decirMotivos(m: Motivo[], ve: (seccion: string) => boolean, ajena: Record<Lado, boolean> = { desde: false, hacia: false }): Dicho[] {
