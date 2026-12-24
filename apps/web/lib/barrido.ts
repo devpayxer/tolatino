@@ -126,6 +126,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["estimadoEspera", async () => (await import("./estimados")).avisarEsperaEstimado()],
         // 21 dic (mandato D de Auto, D-4) · Recordatorios del carro (una vez por ciclo, en la hora local) y retiros nuevos para el modelo y año (cambio 20).
         ["vehRecordatorios", async () => (await import("./recordatorios-veh")).barrerRecordatoriosVeh()],
+        // 23 dic (Hogar H-7) · Recordatorios de la casa: una vez por ciclo, en la hora de la ciudad de la persona.
+        ["casaRecordatorios", async () => (await import("./recordatorios-casa")).barrerRecordatoriosCasa()],
         ["vehRetiros", async () => (await import("./recordatorios-veh")).barrerRetirosVeh()],
         // 25 nov (revisión de 621f214) · La cancelación tarde cobrada que quedó sin su regla (el proceso se cortó) y el aviso de lo aplicado que no quedó.
         ["cobradasTarde", () => cobros.barrerCobradasTarde()],

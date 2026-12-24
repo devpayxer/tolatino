@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { MomentoAvisos } from "@/app/_cascara/HojaPermiso";
@@ -10,9 +9,10 @@ import { misTarjetas, modoDeOperacion } from "@/lib/cobros";
 import { llave } from "@/lib/llaves-proveedores";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaCita } from "@/lib/puede-cancelar";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Tu cita · To'Latino" };
+export const generateMetadata = titulo("Tu cita · To'Latino", "Your appointment · To'Latino");
 
 /* APP-NEG-CITA (prototipo citaVals): la cita de la persona. Solo la ve quien la pidió. */
 export default async function Page({ params, searchParams }: { params: Promise<{ num: string }>; searchParams: Promise<{ cambio?: string }> }) {
