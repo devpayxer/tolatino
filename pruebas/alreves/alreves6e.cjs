@@ -22,7 +22,7 @@ const casos = [
   ['devolucionTotalAlCancelar', C, "usados: true });\n      // El costo", "usados: false });\n      // El costo"],
   ['devolucionTotalAlCancelar', C, "and not exists (select 1 from payments p where p.operation_id = o.id and p.status = 'held')", ""],
   ['devolucionTotalAlCancelar', D, "  const k = await calcular(c, o.id, o.fee, sel, \"business\");\n  // Nunca", "  const k = await calcular(c, o.id, o.fee, sel, \"buyer\");\n  // Nunca"],
-  ['devolucionTotalAlCancelar', D, "  k.total = Math.min(k.total, resto);\n", ""],
+  ['devolucionTotalAlCancelar', D, "  topar(k, resto);\n  k.total = Math.min(k.total, resto);\n", "  topar(k, resto);\n"],
   ['devolucionTotalAlCancelar', D, "d.status in ('needs_response', 'under_review', 'lost', 'accepted')) as disp", "false) as disp"],
   ['devolucionTotalAlCancelar', BA, '["evtCancelaciones", () => cxs.barrerCancelaciones()], ', ""],
   ['devolucionTotalAlCancelar', M, "create unique index if not exists event_cancellations_una_idx", "create index if not exists event_cancellations_una_idx"],
