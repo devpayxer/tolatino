@@ -112,7 +112,7 @@ const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
     if (CLI) { sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where user_id = '${CLI}' and status in ('pending', 'confirmed')`); sql(`update user_insurances set removed_at = now() where user_id = '${CLI}'`); }
     if (metidos.length) sql(`update items set removed_at = now() where id in (${metidos.join(',')})`);
     if (ENC !== null) sql(`update categories set catalog_on = ${ENC === 't'} where id = 'NEG-SALUD'`);
-    if (NJ) sql(`update insurers set hidden = true where state = 'NJ'`);
+    if (NJ) sql(`delete from user_insurances where user_id = '${CLI}' and state = 'NJ'; delete from insurers where state = 'NJ'`); // las puso esta prueba
     const h = antes.h; pon(`insurers = ${lista(h.insurers)}, uninsured = ${h.uninsured}, cash_cents = ${h.cash_cents ?? 'null'}, new_patients = ${h.new_patients}`); sql(`update businesses set subcategory_ids = ${lista(antes.subs)} where id = '${S}'`);
     await br.close();
   }

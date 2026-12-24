@@ -94,7 +94,7 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
   } },
   "city_waitlist.user_id": { columnas: { notice_launch_id: NADIE } },
   "user_homes.user_id": { columnas: { address_id: SUYO } },
-  "user_insurances.user_id": { columnas: { insurer: NADIE } },
+  "user_insurances.user_id": { columnas: { insurer: NADIE, state: NADIE } },
   // 21 dic (mandato D, 0503) · El millaje, «Lo hice yo» y los recordatorios del carro van con su vehículo y su cita (de la misma persona). La línea del
   // estimado que hizo nacer un recordatorio es del taller (el título va copiado): no relaciona a nadie con la cuenta que queda.
   "vehicle_odometer.user_id": { columnas: { vehicle_id: SUYO, operation_id: SUYO } },
