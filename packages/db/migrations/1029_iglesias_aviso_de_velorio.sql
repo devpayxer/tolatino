@@ -26,7 +26,7 @@ create or replace function velorio_vetada(t text) returns boolean language sql i
        'suicidio', 'asesinado', 'asesinada', 'asesinato', 'homicidio', 'sobredosis', 'infarto', 'enfermedad', 'baleado', 'baleada', 'balacera', 'tiroteo',
        'died', 'killed', 'murdered', 'suicide', 'overdose', 'accident', 'disease', 'shooting', 'zelle', 'cashapp', 'venmo', 'paypal', 'gofundme', 'gofund',
        'donacion', 'donaciones', 'donativo', 'donativos', 'colecta', 'dinero', 'donate', 'donation', 'donations', 'fundraiser', 'money', 'apartamento',
-       'apartment', 'apt', 'domicilio', 'vivienda']
+       'apartment', 'apt', 'domicilio', 'vivienda', 'death', 'dead', 'murder', 'victim', 'victima', 'attack', 'shot', 'stabbed']
 $$;
 -- Letras, espacio, punto, apóstrofo y guion; hasta «palabras» palabras; nada vetado, ni un hospital (que en una dirección puede ser el nombre de la calle).
 create or replace function velorio_nombre_ok(t text, palabras integer) returns boolean language sql immutable as $$
@@ -39,10 +39,10 @@ $$;
 create or replace function velorio_direccion_ok(t text) returns boolean language sql immutable as $$
   select t is not null and char_length(t) between 6 and 80 and cardinality(string_to_array(t, ' ')) <= 14
      and t ~ '^[0-9]{1,6}([A-Za-z]|-[0-9]{1,6})? [A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ .,''-]+$'
-     and t !~ '[0-9]{7,}' and t !~ '[0-9]{3}[ .-][0-9]{3}[ .-]?[0-9]{4}' and not public.velorio_vetada(t)
+     and t !~ '[0-9]{7,}' and t !~ '[0-9]{3}[ .-][0-9]{3}[ .-]?[0-9]{4}' and t !~ '\m[0-9]{3}[ .-][0-9]{4}\M' and not public.velorio_vetada(t)
      and not (regexp_split_to_array(lower(translate(t, 'ÁÉÍÓÚÜÑÀÈÌÒÙÂÊÎÔÛÄËÏÖÃÕÇáéíóúüñàèìòùâêîôûäëïöãõç', 'aeiouunaeiouaeiouaeioaocaeiouunaeiouaeiouaeioaoc')), '[^a-z]+') && array[
        'unit', 'unidad', 'piso', 'floor', 'casa', 'www', 'http', 'https', 'com', 'vive', 'viven', 'vivia', 'donde', 'familia', 'residencia', 'lives',
-       'lived', 'where', 'my'])
+       'lived', 'where', 'my', 'apto', 'depto', 'departamento'])
 $$;
 
 -- ── Las tablas ──
