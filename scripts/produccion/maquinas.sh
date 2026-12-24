@@ -8,7 +8,8 @@
 #   maquinas.sh ips ENTORNO                las IP públicas de cada rol (para el guion; nunca van al repo)
 # Variables: PROVEEDOR (vultr | hetzner; si falta, el de infra/<entorno>/entorno.conf) · VULTR_API_KEY o HCLOUD_TOKEN · UBICACION, ZONA, TIPO_APP,
 #            TIPO_BASE, TIPO_REPLICA, TIPO_ALMACEN (si faltan, los del proveedor: Vultr ewr con vhp-4c-8gb-amd / vhp-2c-4gb-amd; Hetzner ash con cpx31 /
-#            cpx21, o fsn1 con cx33 / cx23 en el ensayo) · DISCO_BASE_GB (producción 100, el ensayo 10) · RAMA (la del entorno).
+#            cpx21, o fsn1 con cx33 / cx23 en el ensayo) · DISCO_BASE_GB (producción 100, el ensayo 10) · RAMA (la del entorno)
+#            · OK_IDENTIDADES (producción, obligatoria: los correos que pueden dar el OK, separados por espacio; va a rol.conf).
 # Una llamada a la API que FALLA nunca se lee como «no existe»: cada lectura se comprueba aparte (si no, se crearía un disco vacío para la base, una
 # máquina repetida, o la perdida quedaría sin borrar). inherit_errexit: set -e también dentro de $( ).
 set -euo pipefail
@@ -16,6 +17,8 @@ shopt -s inherit_errexit
 DIR=$(cd "$(dirname "$0")" && pwd)
 acc="${1:?crear | reconstruir | ips}"; E="${2:?entorno}"
 case "$E" in ensayo|produccion) ;; *) echo "entorno: ensayo | produccion (el sandbox se reconstruye con su propio cloud-init: infra/pruebas/cloud-init.yml)" >&2; exit 2 ;; esac
+# Seguridad · S-49 · Una máquina de producción nace sabiendo quién puede dar el OK; sin eso no desplegaría nada: mejor no crearla.
+if [ "$E" = produccion ] && [ "$acc" != ips ] && [ -z "${OK_IDENTIDADES:-}" ]; then echo "✗ falta OK_IDENTIDADES (los correos que pueden dar el OK de producción)" >&2; exit 2; fi
 # shellcheck source=proveedor.sh
 . "$DIR/proveedor.sh"
 proveedor_elegir "$E"

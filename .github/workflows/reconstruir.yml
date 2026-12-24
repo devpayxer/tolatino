@@ -35,6 +35,7 @@ jobs:
           RESPALDO_S3_KEY_ID: ${{ secrets.RESPALDO_S3_KEY_ID }}
           RESPALDO_S3_SECRET: ${{ secrets.RESPALDO_S3_SECRET }}
           RESPALDO_S3_ENDPOINT_PUBLICO: ${{ vars.RESPALDO_S3_ENDPOINT }}
+          OK_IDENTIDADES: ${{ secrets.TOLATINO_OK_IDENTIDADES }}
           TIPO_APP: ${{ vars.TIPO_APP }}
           TIPO_BASE: ${{ vars.TIPO_BASE }}
           TIPO_REPLICA: ${{ vars.TIPO_REPLICA }}

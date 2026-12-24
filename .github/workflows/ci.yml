@@ -149,7 +149,10 @@ jobs:
           f || { echo "::warning::no bajó origin/pruebas: segundo intento" >&2; sleep 5; f; } \
             || echo "::warning::sin origin/pruebas (red o rama inexistente): migracionServidaIntacta solo avisará en esta corrida" >&2
       # Los guardianes llevan dentro los textos de las pruebas al revés (alrevesConSuTexto: node pruebas/alreves/textos.cjs).
+      # 23 dic · La puerta de apertura: en una corrida para «produccion» (la rama, o un pull request hacia ella) van con TOLATINO_FASE=9 y una sola casilla
+      # abierta en LAUNCH es roja; en las demás va vacía (como sin ella). Este trabajo no se salta en ninguna corrida. Guardián puertaDeApertura.
       - run: pnpm guardianes
+        env: { TOLATINO_FASE: "${{ (github.ref == 'refs/heads/produccion' || github.base_ref == 'produccion') && '9' || '' }}" }
 
   contratos:
     name: verificación · contratos (Stripe · WhatsApp y SMS · push · tiendas · OIDC · Wallet · SES)

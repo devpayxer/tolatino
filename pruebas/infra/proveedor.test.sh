@@ -24,6 +24,7 @@ bien=0; total=0
 ok() { total=$((total + 1)); if eval "$2"; then bien=$((bien + 1)); echo "  ✓ $1"; else echo "  ✗ $1"; fi; }
 unset VULTR_API_KEY HCLOUD_TOKEN PROVEEDOR VULTR_SECO HCLOUD_SECO VULTR_SECO_RESPUESTAS UBICACION ZONA TIPO_APP TIPO_BASE TIPO_REPLICA TIPO_ALMACEN DISCO_BASE_GB
 M="$RAIZ/scripts/produccion/maquinas.sh"
+export OK_IDENTIDADES="uno@ejemplo.invalid dos@ejemplo.invalid"   # Seguridad · S-49
 # py ARCHIVO_REGISTRO CÓDIGO → corre el código con «r» = las llamadas [(método, ruta, cuerpo)]; sale 0 si «res» es verdadero.
 py() { python3 - "$1" "$2" <<'PY'
 import base64, json, re, sys
@@ -167,6 +168,12 @@ ok "Vultr: si no puede leer las máquinas del ensayo, el borrado sale con error 
   . "$RAIZ/scripts/produccion/proveedor.sh"; proveedor_elegir ensayo && entorno_borrar ensayo ) >/dev/null 2>&1; rcb7=$?
 ok "Vultr: si no puede leer los discos del ensayo, sale con error (lo que queda se paga) aunque borre lo demás" '[ "$rcb7" != 0 ] && ! grep -q "^DELETE /blocks" "$T/b7.txt"'
 
+echo "Seguridad · S-49:"
+nace() { ( . "$RAIZ/scripts/produccion/proveedor.sh"; cloud_init app produccion produccion 0 vultr 0 ) 2>/dev/null | grep -c "$1"; }
+ok "la máquina nace con la lista en rol.conf" '[ "$(nace "^      TOLATINO_OK_IDENTIDADES=\"uno@ejemplo.invalid dos@ejemplo.invalid\"$")" = 1 ]'
+ok "una lista con otras letras (rol.conf lo carga bash) va vacía" '[ "$(OK_IDENTIDADES="a@b\"; x" nace "^      TOLATINO_OK_IDENTIDADES=\"\"$")" = 1 ]'
+sinlista=$(OK_IDENTIDADES="" PROVEEDOR_SECO=1 bash "$M" crear produccion 2>&1); rcl=$?
+ok "sin la lista no se crea ninguna máquina de producción" '[ "$rcl" = 2 ] && [[ "$sinlista" == "✗ falta OK_IDENTIDADES"* ]]'
 echo "una lectura que falla no es «no existe» (maquinas.sh):"
 fx() { python3 -c 'import json,sys; print(json.dumps({sys.argv[i]: (json.loads(sys.argv[i+1]) if sys.argv[i+1] != "__falla__" else "__falla__") for i in range(1, len(sys.argv), 2)}))' "$@"; }
 mq() { # mq REGISTRO FIXTURE ARGS…

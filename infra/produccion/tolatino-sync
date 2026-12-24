@@ -5,6 +5,10 @@
 #   · En produccion, el commit nuevo lleva una etiqueta anotada «ok-produccion/<fecha>-<commit>» cuyo mensaje es el OK del fundador (la frase y su fecha).
 #     Sin ella no se despliega. El mensaje va a deploy_releases.founder_ok_ref.
 #   · El commit nuevo ya pasó por «pruebas» (es ancestro de origin/pruebas).
+#   · 23 dic · La puerta de apertura (fase 9): ni una casilla abierta en docs/LAUNCH-CHECKLIST.md de ESE commit. La cuenta la propia máquina sobre el
+#     árbol del commit (puerta_apertura), sin red, sin node (aquí no hay) y sin ninguna variable que la apague. Sin el archivo o sin poder contar, no se
+#     despliega. Sin excepciones. Guardián puertaDeApertura.
+#   · 23 dic · Lo comprobado es lo desplegado: el commit se resuelve UNA vez por vuelta (REMOTE) y todo (OK, casillas, pruebas, reset) va sobre ese sha.
 # deploy.sh lo instala en /usr/local/bin. El temporizador de cloud-init lo corre cada 60 s.
 # 26 nov · Lo mismo que el sandbox aprendió en su incidente (docs/incidentes/sandbox-no-se-actualiza.md: el reinicio automático de las 04:30 cortó un
 # fetch superficial a medias, dejó .git/shallow.lock y desde entonces cada fetch fallaba y la vuelta salía sin reescribir /estado/). Guardián
@@ -39,6 +43,9 @@ estado() { echo "$1" > "$STATE/last-result"; }
 # Lo que se ve en /estado/ nunca lleva un secreto (ni del registro de deploy.sh ni de lo que dijo git).
 tapar() { sed -E 's/(password|PASSWORD|secret|SECRET|token|TOKEN)=[^ ]*/\1=***/g; s/&/\&amp;/g; s/</\&lt;/g' "$@"; }
 
+# Un motivo nunca llena la página: 400 letras como mucho.
+recorte() { local t; t=$(tr '\n' ' '); printf '%s' "${t:0:400}"; }
+
 # Página de estado de la máquina (/estado/). Se escribe en CADA vuelta, también cuando no se puede bajar la rama.
 escribir_estado() {
   local RES
@@ -48,7 +55,7 @@ escribir_estado() {
     # 26 nov · Si no se puede bajar la rama, lo primero que se ve: desde cuándo, cuántas vueltas y el motivo (lo que dijo git).
     [ -s "$STATE/bajar-fallos" ] && echo "<p style='background:#fde8e8;padding:12px;border-radius:8px'><b>No se puede bajar la rama $BR</b> desde $(cat "$STATE/bajar-desde" 2>/dev/null || echo -) · vueltas fallidas seguidas: $(cat "$STATE/bajar-fallos") (cada $RECLONAR_TRAS se vuelve a clonar). Lo que se sirve puede no ser lo último de $BR. <b>Motivo:</b> $(tapar "$STATE/bajar-motivo" 2>/dev/null)</p>"
     echo "<p><b>Último despliegue:</b> $RES · <b>commit:</b> $(cat "$STATE/last-deploy" 2>/dev/null || echo -) · <b>hora:</b> $(date '+%Y-%m-%d %H:%M %Z')</p>"
-    [ -s "$STATE/last-motivo" ] && echo "<p><b>Motivo:</b> $(tapar "$STATE/last-motivo")</p>"
+    [ -s "$STATE/last-motivo" ] && echo "<p><b>Motivo:</b> $(recorte < "$STATE/last-motivo" | tapar)</p>"
     echo "<p><a href='/estado/llave.txt'>Llave pública del sobre sellado</a> · <a href='/estado/sobres.txt'>Sobres</a> · <a href='/estado/diag.txt'>Diagnóstico</a></p>"
     echo "<h3>Últimas líneas</h3><pre style='white-space:pre-wrap;background:#f4f4f4;padding:12px;border-radius:8px'>"
     tail -n 25 "$LOG" | tapar; echo "</pre></body>"; } > /var/www/estado/index.html.nuevo && mv -f /var/www/estado/index.html.nuevo /var/www/estado/index.html
@@ -133,6 +140,35 @@ reclonar() {
   rm -rf "$nuevo"; echo "$(date -Is) volver a clonar: no se pudo cambiar el .git (sigue el de antes)" >>"$LOG"; return 1
 }
 
+# puerta_apertura COMMIT: 0 = ni una casilla abierta en la LAUNCH-CHECKLIST de ese commit · 1 = hay abiertas · 2 = no se pudo comprobar. Escribe el
+# motivo. Casilla abierta: la misma regla que scripts/ci/casillas.mjs (una línea con unos corchetes sin nada visible dentro, salvo entre comillas
+# invertidas); la tabla de casos de las dos es pruebas/infra/casillas.json. Una lista sin ninguna casilla cerrada no es «cero abiertas».
+puerta_apertura() {
+  local lista abiertas hechas
+  lista=$(git show "$1:docs/LAUNCH-CHECKLIST.md" 2>/dev/null) || { echo "puerta de apertura: el commit no tiene docs/LAUNCH-CHECKLIST.md"; return 2; }
+  lista=$(printf '%s\n' "$lista" | LC_ALL=C sed 's/`[^`]*`/~/g') || { echo "puerta de apertura: no se pudo leer docs/LAUNCH-CHECKLIST.md"; return 2; }
+  abiertas=$(printf '%s\n' "$lista" | LC_ALL=C grep -acE '\[[^!-~]*\]')
+  hechas=$(printf '%s\n' "$lista" | LC_ALL=C grep -acE '^- \[[xX]\]')
+  case "$abiertas:$hechas" in :*|*:|*[!0-9:]*|0:0) echo "puerta de apertura: no se pudieron contar las casillas de docs/LAUNCH-CHECKLIST.md"; return 2 ;; esac
+  [ "$abiertas" = 0 ] && return 0
+  echo "puerta de apertura: $abiertas casilla(s) abierta(s) en docs/LAUNCH-CHECKLIST.md"; return 1
+}
+
+# Seguridad · S-49 · ok_del_fundador COMMIT: la etiqueta ok-produccion/* que vale como OK de ESE commit: anotada, puesta directamente sobre él, con su
+# propio nombre y de una identidad de TOLATINO_OK_IDENTIDADES (/etc/tolatino/rol.conf, lo pone el cloud-init; nunca sale del repo). Nada si no hay.
+ok_del_fundador() {
+  local t cab correo i
+  for t in $(git tag --points-at "$1" --list 'ok-produccion/*'); do
+    [ "$(git cat-file -t "refs/tags/$t" 2>/dev/null)" = tag ] || continue
+    cab=$(git cat-file tag "refs/tags/$t" 2>/dev/null | sed '/^$/q')
+    [ "$(printf '%s\n' "$cab" | head -3)" = "$(printf 'object %s\ntype commit\ntag %s' "$1" "$t")" ] || continue
+    correo=$(printf '%s\n' "$cab" | sed -nE '4s/^tagger [^<>]*<([^<> ]+)> [0-9]+ [+-][0-9]{4}$/\1/p')
+    [ -n "$correo" ] || continue
+    for i in ${TOLATINO_OK_IDENTIDADES:-}; do [ "$i" = "$correo" ] && { printf '%s' "$t"; return 0; }; done
+  done
+  return 1
+}
+
 if [ ! -d "$DIR/.git" ]; then
   rm -rf "$DIR"
   if ! ERR=$(timeout -k 10 "$CLON_TOPE" git clone -q --depth 200 --branch "$BR" "$REPO" "$DIR" 2>&1); then
@@ -157,14 +193,17 @@ elif no_se_pudo_bajar "$ERR" && reclonar; then
 else
   escribir_estado; exit 0
 fi
-REMOTE=$(git rev-parse "origin/$BR")
+# 23 dic · El commit de esta vuelta, resuelto una sola vez. De aquí en adelante nada vuelve a mirar la rama (un empujón a mitad de vuelta es de la siguiente).
+REMOTE=$(git rev-parse "origin/$BR^{commit}")
 # 26 nov · «Solo avanza» y «¿hay algo nuevo?» se miden contra lo último que se desplegó (last-deploy), no contra el HEAD: tras un clon (el inicial o el
 # de rescate) el HEAD puede ser ya la punta de la rama; compararse con él aceptaría una historia reescrita, y volver a desplegar lo mismo serviría otra
 # vez una versión que volvió atrás sola.
 DESPLEGADO=$(desplegado_en "$DIR")
-if [ -z "$DESPLEGADO" ] && [ -s "$STATE/last-deploy" ] && [ -f .git/shallow ]; then
-  # Fuera de los 90 días bajados (un clon nuevo tras mucho tiempo sin desplegar): se baja la historia entera una vez antes de decidir.
-  timeout -k 10 "$CLON_TOPE" "${GIT[@]}" fetch -q --unshallow origin "+refs/heads/$BR:refs/remotes/origin/$BR" "+refs/heads/pruebas:refs/remotes/origin/pruebas" >>"$LOG" 2>&1
+if [ -s "$STATE/last-deploy" ] && [ -f .git/shallow ] && { [ -z "$DESPLEGADO" ] || ! git merge-base --is-ancestor "$DESPLEGADO" "$REMOTE" 2>/dev/null; }; then
+  # Fuera de los 90 días bajados (mucho tiempo sin desplegar): lo desplegado no está, o está sin la historia que lo une a la rama. Se baja la historia
+  # entera una vez antes de decidir; si de verdad la reescribieron, se rechaza abajo igual.
+  # Solo trae historia: --refmap= y sin destino, así no mueve origin/*.
+  timeout -k 10 "$CLON_TOPE" "${GIT[@]}" fetch -q --unshallow --refmap= origin "refs/heads/$BR" refs/heads/pruebas >>"$LOG" 2>&1
   DESPLEGADO=$(desplegado_en "$DIR")
 fi
 REINTENTAR=0
@@ -177,18 +216,24 @@ if [ "$REINTENTAR" = 1 ] || [ ! -f "$STATE/last-deploy" ] || [ "$DESPLEGADO" != 
   fi
   if [ -z "$RECHAZO" ] && [ "$BR" = produccion ]; then
     git merge-base --is-ancestor "$REMOTE" origin/pruebas 2>/dev/null || RECHAZO="el commit no pasó por pruebas"
-    OK_TAG=$(git tag --points-at "$REMOTE" --list 'ok-produccion/*' | head -1)
+    [ -n "${TOLATINO_OK_IDENTIDADES:-}" ] || RECHAZO="${RECHAZO:-esta máquina no sabe quién puede dar el OK (TOLATINO_OK_IDENTIDADES en rol.conf)}"
+    OK_TAG=$(ok_del_fundador "$REMOTE")
     [ -n "$OK_TAG" ] || RECHAZO="${RECHAZO:-sin la etiqueta ok-produccion/* (el OK del fundador)}"
-    TOLATINO_OK_REF=$(git tag -l --format='%(contents:subject) %(contents:body)' "$OK_TAG" 2>/dev/null | tr '\n' ' ' | cut -c1-480)
+    TOLATINO_OK_REF=""; [ -z "$OK_TAG" ] || TOLATINO_OK_REF=$(git tag -l --format='%(contents:subject) %(contents:body)' "$OK_TAG" 2>/dev/null | tr '\n' ' ' | cut -c1-480)
     [ "${#TOLATINO_OK_REF}" -ge 10 ] || RECHAZO="${RECHAZO:-la etiqueta ok-produccion no dice el OK}"
     export TOLATINO_OK_REF
+    # 23 dic · La puerta de apertura, en cada commit nuevo. Volver atrás sola (deploy.sh, azul/verde) no pasa por aquí: no la frena una casilla.
+    PUERTA=$(puerta_apertura "$REMOTE"); case $? in
+      0) ;;
+      *) RECHAZO="${RECHAZO:-${PUERTA:-puerta de apertura: no corrió}}" ;;
+    esac
   fi
   if [ -n "$RECHAZO" ]; then
     se_pudo_bajar
     echo "$(date -Is) RECHAZADO $(git rev-parse --short "$REMOTE"): $RECHAZO" >>"$LOG"; estado RECHAZADO
     echo "RECHAZADO $(git rev-parse --short "$REMOTE"): $RECHAZO (sigue lo de antes)" > "$STATE/last-motivo"
   else
-    if ! ERR=$(git reset -q --hard "origin/$BR" 2>&1); then
+    if ! ERR=$(git reset -q --hard "$REMOTE" 2>&1); then
       # Un índice o un árbol que git no puede escribir cuenta como no poder bajar la rama (a las RECLONAR_TRAS seguidas, se vuelve a clonar).
       if no_se_pudo_bajar "git reset --hard falló: $ERR"; then reclonar || true; fi; escribir_estado; exit 0
     fi
@@ -225,7 +270,7 @@ if [ "$REINTENTAR" = 1 ] || [ ! -f "$STATE/last-deploy" ] || [ "$DESPLEGADO" != 
         *) echo "$(date -Is) deploy.sh FALLÓ" >>"$LOG"; estado FALLO ;;
       esac
     fi
-    git rev-parse --short HEAD > "$STATE/last-deploy"; git rev-parse HEAD > "$STATE/last-deploy-sha"
+    git rev-parse --short "$REMOTE" > "$STATE/last-deploy"; echo "$REMOTE" > "$STATE/last-deploy-sha"
   fi
 else
   se_pudo_bajar

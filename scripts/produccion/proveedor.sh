@@ -33,8 +33,12 @@ proveedor_elegir() {
 
 # La plantilla de cloud-init llena para un rol (user_data). El proveedor y el disco de la base van a /etc/tolatino/rol.conf: deploy.sh los usa para la
 # red privada (infra/produccion/red-privada.sh) y para no arrancar la base sin su disco (infra/produccion/disco-base.sh).
+# Seguridad · S-49 · OK_IDENTIDADES (del entorno de quien crea la máquina, nunca del repo): los correos que pueden dar el OK, separados por espacio. rol.conf
+# lo carga bash: con cualquier otra letra va vacío, y una máquina de producción sin lista no despliega nada.
 cloud_init() { # cloud_init ROL ENTORNO RAMA RECONSTRUIR PROVEEDOR DISCO_GB
-  sed -e "s|__ROL__|$1|g" -e "s|__ENTORNO__|$2|g" -e "s|__RAMA__|$3|g" -e "s|__RECONSTRUIR__|$4|g" -e "s|__PROVEEDOR__|$5|g" -e "s|__DISCO_GB__|${6:-0}|g" \
+  local ids="${OK_IDENTIDADES:-}"
+  case "$ids" in *[!A-Za-z0-9.@_+\ -]*) echo "✗ OK_IDENTIDADES: solo correos separados por espacio; va vacío" >&2; ids="" ;; esac
+  sed -e "s|__ROL__|$1|g" -e "s|__ENTORNO__|$2|g" -e "s|__RAMA__|$3|g" -e "s|__RECONSTRUIR__|$4|g" -e "s|__PROVEEDOR__|$5|g" -e "s|__DISCO_GB__|${6:-0}|g" -e "s|__OK_IDENTIDADES__|$ids|g" \
     "$PROVEEDOR_DIR/../../infra/produccion/cloud-init.yml"
 }
 
