@@ -110,7 +110,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, acepta = false }: { al
   // 9k · 3-D Secure: si el banco pide confirmar, la hoja lo completa y el pedido se vuelve a enviar con la misma clave.
   const V = useVerificacion(es, pago?.modo, pago?.pk);
   // P-2 · Cómo se puede pagar un encargo lo dice el servidor: tarjeta (si el negocio cobra con ella) y efectivo solo si lo acepta para encargos.
-  const conPm = !!pago && (!hayEnc || !fe?.ok || fe.tarjeta), conEf = !hayEnc || (!!fe?.ok && fe.efectivo);
+  const conPm = !!pago && (!hayEnc || !fe?.ok || fe.tarjeta), conEf = hayEnc ? !!fe?.ok && fe.efectivo : !pago || m.efectivo === "siempre" || m.efectivo === (modo === "delivery" ? "entrega" : "recoger"); // COM-25 · el efectivo que el negocio tiene apagado en esta forma de entrega no se ofrece
   const conTarjeta = conPm && (payK === "card" || !conEf);
   // 9dd-10 · La clave del intento va con el monto que se mandó: el reintento de la hoja del banco (V.pide) manda la MISMA clave y el mismo monto; si el
   // total cambió (el servidor dijo que el precio cambió y la persona ve el nuevo), sale una clave NUEVA y se manda la anterior para que el servidor suelte
@@ -576,7 +576,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, acepta = false }: { al
             <div className={caja}>
               <div className={K}>{E2("PAGO", "PAYMENT")}</div>
               <div role="tablist" onKeyDown={flechas} className="mt-[11px] flex gap-1.5 rounded-[14px] bg-ink/5 p-1">
-                {(hayEnc && !conEf ? (pago ? [["card", "card", E2("Tarjeta", "Card")]] as const : []) : hayEnc && !conPm ? [["cash", "dollar", E2("Pagas en el local", "Pay at the store")]] as const : pago && conAlcohol ? [["card", "card", E2("Tarjeta", "Card")]] as const // 9al-8 · el alcohol solo se paga con tarjeta: no se ofrece efectivo
+                {(!conEf ? (pago ? [["card", "card", E2("Tarjeta", "Card")]] as const : []) : hayEnc && !conPm ? [["cash", "dollar", E2("Pagas en el local", "Pay at the store")]] as const : pago && conAlcohol ? [["card", "card", E2("Tarjeta", "Card")]] as const // 9al-8 · el alcohol solo se paga con tarjeta: no se ofrece efectivo
                   : pago ? [["card", "card", E2("Tarjeta", "Card")], ["cash", "dollar", dl ? E2("Efectivo al recibir", "Cash on delivery") : E2("Pagas en el local", "Pay at the store")]] as const
                   : [["cash", "dollar", dl ? E2("Efectivo al recibir", "Cash on delivery") : E2("Pagas en el local", "Pay at the store")]] as const).map(([k, ic, l]) => (
                   <button key={k} type="button" role="tab" aria-selected={(conTarjeta ? "card" : "cash") === k} onClick={() => { setPayK(k); setError(null); }} data-pago={k}

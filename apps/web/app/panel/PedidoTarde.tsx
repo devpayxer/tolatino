@@ -23,7 +23,7 @@ export function tardeBloques(c: Ctx, x: Pick<DetallePed, "numero" | "otraHora" |
       if (h == null) out.push({ type: "acts", pt: "4px", items: [{ l: E2("Proponer otra hora", "Suggest another time"), v: "secondary", icon: "clock", off: c.pending, onClick: () => c.setUi({ [kH]: 0 }) }] });
       else out.push({ type: "chips", k: E2("¿PARA CUÁNDO ESTARÍA? · LO DECIDE EL CLIENTE", "WHEN WOULD IT BE READY? · THE CLIENT DECIDES"), items: t.propone.map((o) => ({ l: L(o.hora).replace(/^las? /, ""), v: o.min === h ? "selected" : "filter", onClick: () => c.setUi({ [kH]: o.min }) })) },
         { type: "acts", items: [{ l: sel ? E2(`Proponer ${L(sel.hora)}`, `Suggest ${L(sel.hora)}`) : E2("Elige una hora", "Choose a time"), v: "primary", icon: "check", off: c.pending || !sel,
-          onClick: () => c.run(() => pedidoOtraHora(c.d.id, x.numero, sel!.min), E2("Listo: el cliente ya la ve y decide. Te avisamos.", "Done: the client can see it and decides. We will let you know."), () => c.setUi({ [kH]: null })) },
+          onClick: () => c.run(() => pedidoOtraHora(c.d.id, x.numero, sel!.min, sel!.at), E2("Listo: el cliente ya la ve y decide. Te avisamos.", "Done: the client can see it and decides. We will let you know."), () => c.setUi({ [kH]: null })) },
           { l: E2("Volver", "Go back"), v: "ghost", off: c.pending, onClick: () => c.setUi({ [kH]: null }) }] });
     }
   }

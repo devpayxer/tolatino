@@ -92,10 +92,10 @@ export async function pedidoCancelar(id: string, numero: string, motivo: string,
 }
 
 /* S-89 · Un pedido que va tarde: proponer otra hora (la elige de las que da el servidor; no mueve dinero). El cliente puede decir que no y cancelar. */
-export async function pedidoOtraHora(id: string, numero: string, min: number): Promise<Res> {
+export async function pedidoOtraHora(id: string, numero: string, min: number, visto: string): Promise<Res> {
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
-  const num = String(numero ?? ""), r = await (await import("@/lib/pedido-tarde")).proponerHora(a.negocio.id, num, a.yo.id, min, (c) => auditar(c, a, "pedido.otra_hora", { pedido: `#${num}` }, { pedido: `#${num}`, minutos: Number(min) }));
+  const num = String(numero ?? ""), r = await (await import("@/lib/pedido-tarde")).proponerHora(a.negocio.id, num, a.yo.id, min, visto, (c) => auditar(c, a, "pedido.otra_hora", { pedido: `#${num}` }, { pedido: `#${num}`, minutos: Number(min) }));
   return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }
 /* S-89 · Listo y sin recoger: guardarlo un día más. */

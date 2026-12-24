@@ -26,7 +26,7 @@ To'Latino puede cambiar estos tiempos; tu pedido siempre te dice la hora exacta.
 
 ## Si eres el negocio
 - El pedido dice **VA TARDE** en Hoy. Márcalo **Listo** en cuanto esté (o que salga, si es con entrega).
-- **Proponer otra hora** te da horas ya calculadas: tocas una y el cliente decide. Puedes proponer dos veces como mucho. En un encargo también puedes ofrecer el día siguiente a la misma hora.
+- **Proponer otra hora** te da horas ya calculadas: tocas una y el cliente recibe exactamente la hora que dice el botón, y decide. Si tardas y esa hora ya no se puede, te pedimos elegir otra. Puedes proponer dos veces como mucho. En un encargo también puedes ofrecer el día siguiente a la misma hora.
 - Lo que se cancela por no estar listo **cuenta en tu tasa de cancelaciones** y no lo cobras.
 
 ## Está listo y nadie lo recoge
@@ -81,7 +81,7 @@ To'Latino can change these times; your order always shows the exact time. Before
 
 ### If you are the business
 - The order says **RUNNING LATE** in Today. Mark it **Ready** as soon as it is (or send it out, if it is a delivery).
-- **Suggest another time** gives you times already worked out: tap one and the client decides. You can suggest twice at most. For a special order you can also offer the next day at the same time.
+- **Suggest another time** gives you times already worked out: tap one and the client gets exactly the time shown on the button, and decides. If you take a while and that time is no longer possible, we ask you to choose another. You can suggest twice at most. For a special order you can also offer the next day at the same time.
 - An order cancelled for not being ready **counts in your cancellation rate** and you are not paid for it.
 
 ### It is ready and nobody picks it up
