@@ -111,7 +111,16 @@ const reset = () => {
   await m.goto(`${B}/n/${INM}?tab=svc`); await m.waitForLoadState('networkidle');
   ok(!(await m.content()).includes(PNAME), 'la ficha pública ya no ofrece la propiedad');
   ok(sql(`select count(*) from notifications n where n.ref_id = '${HN1}' and n.tpl = 'biz_help_pausa'`) !== '0' && sql(`select count(*) from notifications n where n.ref_id = '${HN1}' and n.tpl = 'help_directo'`) !== '0', 'avisos: al negocio la pausa, a la persona que lo revisa To\'Latino');
-  await yes.goto(`${B}/panel/${INM}/hoy?det=vis:${V1}`); ok(await ve(yes.getByText(/Fue directo a To’Latino \(posible estafa\)/)), 'el panel de la agencia: fue directo a To\'Latino');
+  await yes.goto(`${B}/panel/${INM}/hoy?det=vis:${V1}`); ok(await ve(yes.getByText(/To’Latino revisa esta visita\. En la app no se cobró nada/)), 'el panel de la agencia: la frase neutra y qué pasa con el dinero');
+  // HN · Ni el motivo, ni las palabras, ni la foto, ni que fue esta persona; otra visita del mismo anuncio dice lo mismo.
+  const txt = await yes.content(); ok(!/posible estafa|possible scam|Me cobraron por ver|me pidió \$50/i.test(txt) && !txt.includes(HN1), 'la agencia no lee el motivo, las palabras ni la solicitud');
+  ok(sql(`select count(*) from notifications where tpl in ('biz_vis_help', 'biz_help_rev') and (ref_id = '${HN1}' or body::text like '%${V1}%')`) === '0', 'ningún aviso a la agencia dice quién pidió ayuda');
+  const FT = sql(`select m.id from media m join help_requests h on m.owner_kind = 'help' and m.owner_id = h.id::text where h.number = '${HN1}' limit 1`);
+  const est = async (p) => [(await p.request.get(`${B}/api/ayuda/foto/${FT}`)).status(), (await p.request.get(`${B}/api/medios/privada/${FT}`)).status()]; const eY = await est(yes), eC = await est(y);
+  ok(eY.every((s) => s === 404) && eC.includes(200), `la foto la abre quien la mandó, no la agencia (${eY} · ${eC})`);
+  const V9 = sql(`insert into operations (number, kind, business_id, user_id, city_id, status, scheduled_at, sent_at, done_at, details) select 'D-' || (900000000 + floor(random() * 90000000))::int, 'visit', o.business_id, ${U2}, o.city_id, 'done', now() - interval '3 days', now() - interval '4 days', now() - interval '3 days', o.details from operations o where o.number = '${V1}' returning number`).split('\n')[0];
+  await yes.goto(`${B}/panel/${INM}/hoy?det=vis:${V9}`); ok(await ve(yes.getByText(/To’Latino revisa esta visita\. En la app no se cobró nada/)), 'otra visita de la misma propiedad dice lo mismo');
+  await yes.setViewportSize({ width: 390, height: 844 }); await yes.goto(`${B}/panel/${INM}/hoy?det=vis:${V1}`); await yes.getByText(/To’Latino revisa esta visita/).first().waitFor(); await yes.screenshot({ path: OUT + 'h4if-panel-visita-m.png' }); await yes.setViewportSize({ width: 1440, height: 900 });
   await yes.screenshot({ path: OUT + 'h4if-panel-visita-d.png', fullPage: true });
 
   // Super Admin › Colas › Posible estafa → «Sin acción · se ve otra vez»

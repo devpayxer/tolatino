@@ -97,7 +97,7 @@ Object.assign(DC, cargar('apps/web/lib/devolucion-consulta.ts', { './db': D, './
 const SU = cargar('apps/web/lib/suscripcion.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D, './pagos/pasarela': { pasarela: P, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30, AVISO_SUBIDA_DIAS: 30 }, './avisos': avisos,
   './correo/recibos': { reciboPro: async () => undefined }, './dinero-alertas': alertas, './consulta-pasarela': K });
 const AY = cargar('apps/web/lib/ayuda-cita.ts', { './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './ayuda-acuerdo': REALES.acuerdo(D, cobros), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
-  './ayuda': { escalarVencidas: async () => undefined }, './ayuda-estafa': { esEstafa: () => false, pausarPorAyuda: async () => undefined }, './avisos': avisos });
+  './ayuda': { escalarVencidas: async () => undefined }, './ayuda-estafa': { esEstafa: () => false, esReservada: () => false, pausarPorAyuda: async () => undefined }, './avisos': avisos });
 
 const db = D.db();
 const q1 = async (s, v = []) => (await db.query(s, v)).rows[0];

@@ -18,7 +18,7 @@ import { CIERRE } from "./partes-cierre";
    · Al cliente nunca se le dice por qué. Guardián frenarPorSeguridad; pruebas/e2e/s46-negocio.cjs. */
 type Q = Pick<PoolClient, "query">;
 const RAZON = "cierre_equipo";
-const MOTIVO_NEUTRO = "Los pagos están en pausa mientras To'Latino revisa la cuenta. Escribe a Soporte si tienes dudas.";
+export const MOTIVO_NEUTRO = "Los pagos están en pausa mientras To'Latino revisa la cuenta. Escribe a Soporte si tienes dudas.";
 const EN_TIEMPO = `(o.status in ('pending', 'change_proposed') or o.scheduled_at > now())`;
 const DISPUTA = `('needs_response', 'under_review', 'lost', 'accepted')`;
 

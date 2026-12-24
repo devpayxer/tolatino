@@ -85,7 +85,7 @@ const casos = [
   [FR, 'if (debe.n && !(s.role === "admin" && igual === debe.clave)) {', 'if (debe.n && s.role !== "admin") {', 'sin la segunda confirmación'],
   [FR, 'if (debe.n && !(s.role === "admin" && igual === debe.clave)) {', 'if (debe.n && igual !== debe.clave) {', 'lo confirma quien no es Admin'],
   [FR, 'MOTIVO_IGUAL = 10', 'MOTIVO_IGUAL = 0', 'sin motivo escrito'],
-  [FR, 'con_devoluciones_sin_terminar: debe.n, ', '', 'no queda en el registro'],
+  [FR, 'con_devoluciones_sin_terminar: d.n, ', '', 'no queda en el registro'],
   [FN, "(r.status = 'pending' or (r.status = 'failed'", "(false or (r.status = 'failed'", 'una en camino no cuenta'],
   [FN, "where (p.business_id = $1 or exists", "where false and (p.business_id = $1 or exists", 'no cuenta ninguna'],
   [FN, 'and p.amount_cents > coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and (r.status in', 'and 0 > coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and (r.status in', 'lo que falta por anotar no cuenta'],
@@ -96,7 +96,17 @@ const casos = [
   ['apps/web/lib/menu.ts', '${motivoNegocioSql("i.hidden_reason", "i.hidden_cause", lang === "en" ? ANUNCIO_EN : ANUNCIO_ES)} as "hiddenReason"', 'i.hidden_reason as "hiddenReason"', 'un plato enseña el motivo'],
   ['apps/web/lib/panel.ts', 'motivoParaNegocio("pagina", b.status_reason, b.causa, lang)', 'b.status_reason', 'la página enseña el motivo'],
   ['apps/web/lib/evt-revision.ts', 'motivo: MOTIVO.evento', 'motivo: evento', 'el aviso del evento deja la frase'],
-  ['apps/web/lib/ayuda-cita.ts', 'if (r.closedBy === "admin" && esEstafa(', 'if (false && esEstafa(', 'el negocio lee lo que encontró el equipo'],
+  [FR, 'const p = await quitarPausa(c, s, negocio, N ? "seguridad" : null, m, igual, E2);', 'const p = { err: null, quitadas: 1, debe: { n: 0, centavos: 0, fallidas: 0, clave: "" } };', 'soltar lo congelado sin el control'],
+  ['apps/web/app/admin/acciones-dinero.ts', 'const q = F ? await F.quitarPausa(c, s, id, "equipo", m, igualA, E2) : null;', "if (F) await c.query(`update payout_holds set released_at = now() where business_id = $1 and cause = 'equipo'`, [id]);\n      const q = null as any;", 'reanudar a mano por fuera de la función'],
+  ['apps/web/app/admin/acciones-dinero.ts', '...(F && q ? F.loQueFaltaba(q.debe) : {})', '', 'reanudar no deja sus cifras'],
+  ['apps/web/app/admin/acciones-negocios.ts', 'faltan = await (await import("@/lib/frenar")).pausaAlRestaurar(c, s, b.id, E2);', '', 'restaurar no mira las devoluciones'],
+  ['apps/web/app/admin/N360Dinero.tsx', 'hacer: reanudarPagos(E2, id, nombre, setConf)', 'hacer: (m) => pagosPausar(id, false, m)', 'la hoja de reanudar sin segundo paso'],
+  ['apps/web/lib/ayuda-cita.ts', 'if (esReservada(r.reason, rub)) return null;', '', 'el reporte llega al panel'],
+  ['apps/web/lib/ayuda-cita.ts', 'rubro !== "evt" && !esReservada(reason, rubro)', 'rubro !== "evt"', 'el aviso dice quién lo hizo'],
+  ['apps/web/app/api/ayuda/foto/[id]/route.ts', 'm.biz && !m.reservada', 'm.biz', 'la foto se abre por su dirección'],
+  ['apps/web/lib/fotos-privadas.ts', "in ('ver', 'mudar', 'inseguro', 'cuidado')", "in ('ver', 'mudar')", 'las dos listas dejan de ser la misma'],
+  ['apps/web/lib/ayuda-estafa.ts', "and x.details->>'item_id' = o.details->>'item_id'", 'and x.id = o.id', 'solo lo dice la visita de quien pidió ayuda'],
+  ['apps/web/app/panel/Citas.tsx', 'To’Latino revisa esta visita. En la app', 'To’Latino revisa esta visita (posible estafa). En la app', 'la ficha dice el motivo'],
 ];
 const guardian = () => { const r = spawnSync('node', ['guardianes/run.mjs', '--solo', G], { cwd: R, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); return `${r.stdout || ''}${r.stderr || ''}`; };
 let bien = 0;

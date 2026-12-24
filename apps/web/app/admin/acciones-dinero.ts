@@ -12,7 +12,7 @@ import { esSuNegocio } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
-export async function pagosPausar(negocio: string, pausar: boolean, motivo: string): Promise<ResAdm> {
+export async function pagosPausar(negocio: string, pausar: boolean, motivo: string, igualA: string | null = null): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no pausa pagos.", "Your role does not pause payouts.") };
@@ -36,16 +36,22 @@ export async function pagosPausar(negocio: string, pausar: boolean, motivo: stri
   // las cuentas, y la auditoría, en una transacción. Desde aquí lo nuestro ya respeta la pausa (las liquidaciones de eventos y el simulador miran payouts_paused).
   let hecho = false;
   if (a.mia !== !!pausar) {
-    hecho = await tx(async (c) => {
+    const r = await tx(async (c): Promise<{ hecho: boolean; err?: string; confirma?: import("@/lib/frenar").Confirma }> => {
+      // Seguridad · S-96 · Reanudar pasa por el mismo control que soltar lo congelado, con el negocio bloqueado (lib/frenar.ts › quitarPausa).
+      const F = pausar ? null : await import("@/lib/frenar");
+      if (F) await c.query(`select 1 from businesses where id = $1 for update`, [id]);
+      const q = F ? await F.quitarPausa(c, s, id, "equipo", m, igualA, E2) : null;
+      if (q && q.err !== null) return { hecho: false, err: q.err, confirma: q.confirma };
       await ponerAcceso(c, { equipo: s.id });
-      const r = pausar
-        ? await c.query(`insert into payout_holds (business_id, cause, reason, held_by) values ($1, 'equipo', $2, $3::uuid) on conflict (business_id, cause) where released_at is null do nothing`, [id, m, s.id])
-        : await c.query(`update payout_holds set released_at = greatest(now(), held_at), released_by = $2::uuid where business_id = $1 and cause = 'equipo' and released_at is null`, [id, s.id]);
-      if (!r.rowCount) return false;
+      const n = q ? q.quitadas
+        : (await c.query(`insert into payout_holds (business_id, cause, reason, held_by) values ($1, 'equipo', $2, $3::uuid) on conflict (business_id, cause) where released_at is null do nothing`, [id, m, s.id])).rowCount;
+      if (!n) return { hecho: false };
       await auditar(c, { actor: s.id, action: pausar ? "negocio.pagos.pausar" : "negocio.pagos.reanudar", targetKind: "business", targetId: id, city: a.city,
-        before: { pagos: pausar && !a.otra ? "activos" : "en pausa" }, after: { pagos: pausar || a.otra ? "en pausa" : "activos" }, reason: m });
-      return true;
+        before: { pagos: pausar && !a.otra ? "activos" : "en pausa" }, after: { pagos: pausar || a.otra ? "en pausa" : "activos", ...(F && q ? F.loQueFaltaba(q.debe) : {}) }, reason: m });
+      return { hecho: true };
     });
+    if (r.err) return { ok: false, mensaje: r.err, confirma: r.confirma };
+    hecho = r.hecho;
     if (!hecho) return { ok: true, mensaje: E2("Ya estaba así.", "It was already like that.") };
   }
   // (2) Stripe, con lo que dice la base. Si no contesta (o el proceso muere aquí), el barrido se lo vuelve a pedir hasta que quede igual.

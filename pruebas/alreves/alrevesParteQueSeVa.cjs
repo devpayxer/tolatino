@@ -115,7 +115,7 @@ const casos = [
   [G, M70, 'create unique index if not exists payout_holds_abierta_uq', 'create index if not exists payout_holds_abierta_uq'],
   [G, M70, 'create trigger businesses_pausa_pagos after update of status on businesses', 'create trigger businesses_pausa_pagos after update of name on businesses'],
   [G, L + 'pagos-banco.ts', 'pasarela.cuentaPagos(x.acct, x.paused)', 'pasarela.cuentaPagos(x.acct, false)'],
-  [G, 'apps/web/app/admin/acciones-dinero.ts', "and cause = 'equipo' and released_at is null`", 'and released_at is null`'],
+  [G, 'apps/web/app/admin/acciones-dinero.ts', 'F.quitarPausa(c, s, id, "equipo", m, igualA, E2)', 'F.quitarPausa(c, s, id, null, m, igualA, E2)'],
   // Quién la pone y quién la quita: suspender y restaurar sin decir quién, sin mandarla a Stripe, la silla, la cuenta que nace, la app anterior, la causa fija; la prueba con el dueño de la base.
   [G, 'apps/web/app/admin/acciones-negocios.ts', "    await ponerAcceso(c, { equipo: s.id }); // el estado mueve", '    // el estado mueve'],
   [G, 'apps/web/app/admin/acciones-negocios.ts', "    await ponerAcceso(c, { equipo: s.id }); // como cambiarEstado", ''],
