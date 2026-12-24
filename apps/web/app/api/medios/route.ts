@@ -10,6 +10,7 @@ import { guardarVariantes } from "@/lib/fotos-variantes";
 import { encolarBorde, purgarBordeYa } from "@/lib/borde";
 import { borrarObjeto, guardarObjeto, mediosListos, urlPublica } from "@/lib/medios";
 import { abrirImagenSubida } from "@/lib/formato-imagen";
+import { canonica } from "@/lib/huella-foto";
 import { conFotoSubida } from "@/lib/subida";
 import { esFotoRetenida } from "@/lib/retencion-legal";
 import { rechazoPorHuella } from "@/lib/retencion-subida";
@@ -66,9 +67,7 @@ export async function POST(req: NextRequest) {
     const ab = await abrirImagenSubida(f.ruta);
     if (!ab.ok) return err(415, ab.mensaje.es, ab.mensaje.en);
     try {
-      img = await ab.img
-        .rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
-        .jpeg({ quality: 82, mozjpeg: true }).toBuffer({ resolveWithObject: true });
+      img = await canonica(ab.img).toBuffer({ resolveWithObject: true });
     } catch {
       return err(415, "Eso no parece una foto. Prueba con otra.", "That doesn’t look like a photo. Try another one.");
     }

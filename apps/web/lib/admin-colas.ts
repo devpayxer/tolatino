@@ -195,7 +195,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
       : x.queue === "evtpago" && x.subject_kind === "business" ? { title: `Pagos congelados · ${b}`, sub: "Se frenó por seguridad: el negocio, un evento suyo o alguien de su equipo · los suelta el equipo con un motivo" }
       : x.queue === "evtpago" ? { title: `Pago de evento retenido · ${b}`, sub: "Primer evento grande de un organizador nuevo · revisa antes de pagar" }
       : x.queue === "evt" ? { title: `Evento · ${(x.evt ?? "|").split("|").slice(1).join("|")}`, sub: `${b}${(x.evt ?? "").startsWith("cambio") ? " · cambio que importa · sigue en vivo la versión anterior" : " · nuevo · nada se publica antes"}` }
-      : x.subject_kind === "retencion_legal" ? { title: "Protección de menores", sub: "Foto o video retenido · lo decide un Admin" }
+      : x.subject_kind === "retencion_legal" ? { title: "Protección de menores", sub: "Foto, video o papel · lo decide un Admin" }
       : x.queue === "medios" && x.mkind === "com_post" ? { title: "Foto de la Comunidad", sub: x.cflag ? x.cflag.split("|").slice(1).join("|") : "Espera revisión" }
       // 9t · La foto de un mensaje (cliente ↔ negocio) que el modelo marcó o no pudo revisar: la otra parte no la ve hasta decidir.
       : x.queue === "medios" && x.mkind === "chat" ? { title: `Foto de Mensajes${b ? ` · ${b}` : ""}`, sub: x.cflag ? x.cflag.split("|").slice(1).join("|") : "Espera revisión" }

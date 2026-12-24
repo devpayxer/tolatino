@@ -1,8 +1,8 @@
 -- 1331 · 24 dic · Lo que dos entregas redefinieron cada una por su lado, con las dos partes:
 --   · payout_holds_aplicar, cuenta_nace_con_pausa y business_members_congela: la causa 'seguridad' y la silla congelada (0998) con la causa 'traspaso' (1124), que es de la cuenta
 --     del negocio y no pausa las sillas.
---   · caso_partes: la 1228 (propiedad reportada y derechos de autor) con los negocios de un video retenido (1129).
--- compatible: mismas firmas y mismas respuestas. Vuelta atrás: los cuerpos de la 1124 y la 1228. Repetible.
+--   · caso_partes: la 1228 (propiedad reportada y derechos de autor) con los negocios de un video retenido (1129) y las personas de un papel retenido (1130).
+-- compatible: mismas firmas y mismas respuestas. Vuelta atrás: los cuerpos de la 1124, la 1130 y la 1228. Repetible.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '1min';
@@ -153,6 +153,9 @@ begin
       select array_agg(distinct o.quien_subio) as subieron into x from retencion_legal r
         join retencion_legal o on o.id = r.id or (o.sha256 = r.sha256 and o.estado <> 'levantada') where r.id = uuid_o_nulo(q.subject_id);
       cuentas := cuentas || x.subieron; negocios := negocios || retencion_negocios(uuid_o_nulo(q.subject_id)); -- (1129) y de qué negocios: quien es de uno no lo abre ni lo toma
+      -- (1130) Un papel o una constancia: también la persona de quien es, y el negocio que la subió.
+      select * into y from retencion_papel_partes(uuid_o_nulo(q.subject_id));
+      cuentas := cuentas || y.cuentas; negocios := negocios || y.negocios;
     when 'listing' then null; -- la propiedad de un negocio (vivienda justa): su negocio es el del caso (q.business_id, arriba)
     else desconocido := true; -- falla cerrado: lo que no conoce no se da a nadie (guardián: una rama por cada subject_kind que se inserta)
   end case;

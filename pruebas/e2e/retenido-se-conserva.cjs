@@ -279,7 +279,9 @@ const staffDe = (id, role) => ({ id, role, roleName: role, cities: [], ciudadesR
     conPuertas(pool2); pool2.connect = async (...a) => { if (a.length) return con2(...a); const c = await con2(); if (!hechos.has(c)) { hechos.add(c); conPuertas(c); } return c; };
     const STUBS2 = { ...STUBS, 'apps/web/lib/ubicacion.ts': { ubicacion: async () => ({ c: { id: 'hzl' } }) }, 'apps/web/lib/db.ts': D2, 'apps/web/lib/panel.ts': { accesoPanel: async () => ({ yo: SESION.yo, negocio: NEGP, soloVer: false }) },
       'apps/web/lib/video-negocio.ts': { videoListo: () => true, turnoVideo: async () => async () => {}, carpetaSubida: async () => require('fs').mkdtempSync(path.join(require('os').tmpdir(), 'ret-')), borrarCarpetaSubida: async () => {},
-        procesarVideo: async () => (video.portada ? { ok: true, portada: video.portada, mp4: { ruta: '/no', sha256: '' } } : { ok: false, error: 'no_es_video' }) } };
+        procesarVideo: async () => (video.portada ? { ok: true, portada: video.portada, mp4: mp4De(video.portada) } : { ok: false, error: 'no_es_video' }) } };
+    // El mp4 que saldría de ese archivo: uno de verdad en el disco, con su huella (la ruta lo conserva aparte si está retenido).
+    const DM = require('fs').mkdtempSync(path.join(require('os').tmpdir(), 'ret-mp4-')), mp4De = (b) => { const m = Buffer.concat([Buffer.from('mp4 neutro '), b]), ruta = path.join(DM, `${sha(m)}.mp4`); require('fs').writeFileSync(ruta, m); return { ruta, sha256: sha(m) }; };
     const mandar = async (r, campo, qs, extra, datos, portada = null) => {
       video.portada = portada; SESION.yo = { id: P1, home_city_id: 'hzl', city_id: 'hzl' }; const f = new FormData(); for (const [k, v] of Object.entries(extra)) f.append(k, v); f.append(campo, new Blob([datos], { type: 'image/png' }), 'a.png');
       const x = await cargarApp(`apps/web/app/api/${r}/route.ts`, STUBS2).POST(new NextRequest(`http://local/api/${r}${qs}`, { method: 'POST', body: f })); return JSON.stringify([x.status, [...x.headers], await x.text()]);

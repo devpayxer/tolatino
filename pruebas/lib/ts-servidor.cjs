@@ -140,6 +140,12 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)(plazo-negocio|citas-tope|tope-persona)$/.test(m)) return cargar(`apps/web/lib/${m.split('/').pop()}.ts`, { './db': stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? {}, './config': stubs['./config'] ?? { cfgSql: (k) => `cfg_int('${k}')` } });
     // 23 dic (Hogar H-1b) · La cuenta de «Pagaste en total» (lib/cita-recibo.ts): un texto de SQL, la real.
     if (/(^|\/)cita-recibo$/.test(m)) return cargar('apps/web/lib/cita-recibo.ts');
+    // Los papeles y constancias (lib/retencion-papel.ts): la real, con sus importaciones de verdad y la base, el almacén y el equipo de la prueba. Sin base en los
+    // stubs (quien solo usa pdfActivo) también se carga: nada la llama.
+    if (/(^|\/)retencion-papel$/.test(m)) { const s = {}; for (const [k, v] of Object.entries(stubs)) if (/^(?:\.{1,2}|@\/lib)\/(?:db|medios|admin|acceso-db|avisos)$/.test(k)) s[`apps/web/lib/${k.split('/').pop()}.ts`] = v;
+      s['apps/web/lib/db.ts'] ??= { db: () => { throw new Error('retencion-papel usó la base: pásala en stubs'); }, tx: async () => { throw new Error('retencion-papel usó la base: pásala en stubs'); } };
+      s['apps/web/lib/acceso-db.ts'] ??= require('./acceso-doble.cjs')(s['apps/web/lib/db.ts']); s['apps/web/lib/admin.ts'] ??= {};
+      return cargarApp('apps/web/lib/retencion-papel.ts', s); }
     if (m.startsWith('.')) throw new Error(`${rel} importa ${m}: pásalo en stubs`);
     return require(require.resolve(m, { paths: [WEB] }));
   };
