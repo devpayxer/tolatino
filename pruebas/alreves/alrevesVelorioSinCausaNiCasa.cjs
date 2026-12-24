@@ -11,7 +11,7 @@ const casos = [
   ["packages/db/migrations/1029_iglesias_aviso_de_velorio.sql", "translate(coalesce(t, ''), '’‘ʼ´`', '''''''''''')", "coalesce(t, '')", "el apóstrofo del teléfono"],
   ["apps/web/lib/velorio-comun.ts", "(com|org|net|me|co|", "(com|net|me|co|", "«Rosa ayuda.org» no va en un aviso"],
   ["apps/web/lib/velorio-comun.ts", "replace(/[’‘ʼ´`]/g, \"'\").", "", "«O’Neill» es un nombre y se rechaza"],
-  ["apps/web/lib/velorio-comun.ts", "\"my\"];", "\"my\", \"suite\"];", "es un lugar público y se rechaza"],
+  ["apps/web/lib/velorio-comun.ts", "\"my\", ", "\"my\", \"suite\", ", "es un lugar público y se rechaza"],
   ["apps/web/lib/velorio-comun.ts", " || palabrasDe(t).some((w) => PALABRAS_NO.includes(w));", ";", "no va en un aviso y se acepta"],
   ["apps/web/lib/velorio-comun.ts", "normalize(\"NFD\")", "normalize(\"NFC\")", "«Rosa CÁNCER» no va en un aviso"],
   ["apps/web/lib/velorio-comun.ts", " && !palabrasDe(x).some((w) => LUGAR_NO.includes(w));", ";", "no es la dirección de un lugar público"],
