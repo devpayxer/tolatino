@@ -81,7 +81,7 @@ const copiar = (src, es, en, precio) => {
   return id;
 };
 const pa = (pi) => q1(`select a.status, a.amount_cents::int as amt, (select s.status from sim_intents s where s.id = a.pi) as sim from payment_actions a where a.pi = $1`, [pi]);
-const ultimaPA = (u) => q1(`select pi, status, amount_cents::int as amt, base_idem from payment_actions where user_id = $1::uuid and kind = 'en_sesion' order by created_at desc, pi desc limit 1`, [u]);
+const ultimaPA = (u) => q1(`select pi, status, amount_cents::int as amt, base_idem, idem from payment_actions where user_id = $1::uuid and kind = 'en_sesion' order by created_at desc, pi desc limit 1`, [u]);
 const pedidosDe = async (u) => Number((await q1(`select count(*)::int as n from operations where user_id = $1::uuid`, [u])).n);
 
 (async () => {
@@ -135,7 +135,7 @@ const pedidosDe = async (u) => Number((await q1(`select count(*)::int as n from 
     const PA2 = await ultimaPA(U);
     const v1b = await pa(PA1.pi);
     ok(PA2.pi !== PA1.pi && PA2.amt === PA1.amt + 125 + (PA2.amt - PA1.amt - 125) && PA2.amt > PA1.amt, `el segundo toque es OTRO intento (otra clave) por el monto nuevo (${money(PA1.amt)} → ${money(PA2.amt)})`);
-    ok(PA2.base_idem !== PA1.base_idem, 'con otra clave (la llave del banco es otra)');
+    ok(PA1.idem && PA2.idem && PA2.idem !== PA1.idem, 'con otra clave en el banco (la de la pantalla puede ser la misma: la da el servidor, S-65)');
     ok(v1b.status === 'soltada' && v1b.sim === 'canceled', `la verificación del intento anterior se soltó ANTES de retener la nueva (${v1b.status}, intención ${v1b.sim})`);
     await clic(hoja.getByRole('button', { name: 'Confirmar con mi banco' }));
     await m.waitForURL(/\/pedido\/\d+$/, { timeout: 20000 });

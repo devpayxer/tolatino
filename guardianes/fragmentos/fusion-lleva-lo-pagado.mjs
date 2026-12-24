@@ -45,7 +45,7 @@ const SE_QUEDA = {
       "data_exports.user_id", "data_exports.requested_by", "purge_runs.user_id", "account_merges.from_user_id", "account_merges.to_user_id"] },
   negocio: { t: { es: "Es de un negocio: quien es dueña o de su equipo no se fusiona hasta transferirlo.", en: "It belongs to a business: an owner or team member is not merged until it is transferred." },
     cols: ["claims.user_id", "claims.had_owner_id", "business_members.user_id", "businesses.owner_user_id", "subscriptions.payer_user_id", "subscription_charges.payer_user_id", "offsession_charges.payer_user_id", "business_videos.uploaded_by",
-      "sponsorships.payer_user_id", "sponsorships.ended_by", "sponsorship_payments.payer_user_id", "sponsorship_entries.user_id", "event_sponsorships.payer_user_id", "event_sponsorships.ended_by", "business_notif_prefs.updated_by", "special_hours.created_by",
+      "sponsorships.payer_user_id", "sponsorships.ended_by", "sponsorship_payments.payer_user_id", "sponsorship_entries.user_id", "event_sponsorships.payer_user_id", "event_sponsorships.ended_by", "business_notif_prefs.updated_by", "special_hours.created_by", "work_warranties.updated_by",
       "driver_terms.proposed_by", "business_drive_rules.created_by", "drive_deliveries.created_by", "drive_deliveries.cap_override_by", "order_business_cancellations.actor_id", "delivery_offers.created_by",
       "ticket_scans.user_id", "door_staff.user_id", "door_sessions.user_id", "door_sessions.member_user_id", "door_packages.user_id", "door_syncs.user_id"] },
   repartidor: { t: { es: "Repartir pide papeles y una cuenta de cobro a nombre de esa cuenta: no se pasan solos.", en: "Delivering requires papers and a payout account under that account: they do not move on their own." },

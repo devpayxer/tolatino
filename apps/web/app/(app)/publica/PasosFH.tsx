@@ -177,7 +177,7 @@ export function PasoH1({ p, d, es, pv, toast }: { p: Publicado; d: Borrador; es:
   };
   return (
     <div data-screen-label="ONB-NEG-H1 · publicada" style={{ display: "flex", flexDirection: "column", gap: 14, animation: "oFade .2s ease-out" }}>
-      <div style={{ display: "grid" }}><BusinessPreview pv={pv} mode="mini" view="pro" lang={es ? "es" : "en"} onOpen={ver} /></div>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)" }}><BusinessPreview pv={pv} mode="mini" view="pro" lang={es ? "es" : "en"} onOpen={ver} /></div>
       <div style={{ display: "flex", gap: 8 }}>
         <div style={{ flex: 1, minWidth: 0, display: "flex" }}><Button variant="secondary" size="md" icon="store" block onClick={ver}>{E2("Ver como cliente", "View as client")}</Button></div>
         <div style={{ flex: 1, minWidth: 0, display: "flex" }}><Button variant="secondary" size="md" icon="share" block onClick={() => void compartir()}>{E2("Compartir", "Share")}</Button></div>

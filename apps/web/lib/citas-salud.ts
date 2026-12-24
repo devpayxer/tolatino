@@ -9,6 +9,8 @@ import { ponerAcceso } from "./acceso-db";
 import { aceptan, nombreSeguro, precioSalud, type CatSeguro, type Clinica, type SeguroRef } from "./salud-compat";
 import { herramientaSP } from "./salud-pro";
 import { precioCambio } from "./total-servicio";
+import { EN, PLAZO_CITA } from "./plazo-negocio";
+import { topeSolicitudes } from "./citas-tope";
 
 /* El Booking de Doctores (Fase 4 · 4j · neg-salud-flow.js APP-NEG-SALUD-BOOKING: 1 Tu seguro + para quién + motivo → 2 Día y
    hora → 3 Revisa y envía). Usa el motor de citas (agenda de cada persona, candado por negocio). Lo propio:
@@ -115,8 +117,8 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     const dur = Math.max(15, s.dur);
     const h = huecos(x, P.cand, i, dur, 0, P.occ).filter(filtroHoy(x, i, s.k === "tele")).find((z) => z.m === m);
     if (!h?.free || !h.who) { await c.query("rollback"); return no("Esa hora ya no está libre. Elige otra.", "That time is no longer open. Pick another.", { hora: true }); }
-    const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'appointment' and status = 'pending'`, [userId])).rows[0]?.n ?? 0;
-    if (pend >= 3) { await c.query("rollback"); return no("Tienes 3 solicitudes esperando respuesta. Espera a que te contesten.", "You have 3 requests waiting for a reply. Wait for an answer."); }
+    const tope = await topeSolicitudes(c, userId, x);
+    if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }
     // Lo que paga sin seguro (la vista que se copia; nada se cobra en la app). Con el seguro aceptado, $0 o copago.
     const sinSeg = s.k === "free" ? (H.sin ? H.cash : 0) : s.cents;
     const total = acc ? 0 : sinSeg, auto = x.pol.auto, ymd = fecha(x.hoy, i);
@@ -127,12 +129,13 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
       precio: { es: `${P0.l}${P0.s ? ` · ${P0.s}` : ""}`, en: `${P1.l}${P1.s ? ` · ${P1.s}` : ""}` }, sinSeg,
     };
     const op = (await c.query<{ id: string }>(
-      `insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, customer_note, details,
-                               subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, confirmed_at, answered_at, free_quota_month, client_key, is_test)
+      `${PLAZO_CITA("$3", EN("$7", "$8", "$9"))}
+       insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, customer_note, details,
+                               subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, answer_from, answer_h, confirmed_at, answered_at, free_quota_month, client_key, is_test)
        values ($1, 'appointment', $2, $3, $4, $5, $6, ($7::date + make_interval(mins => $8::int)) at time zone $9, $10, 0, null, $11::jsonb,
-               $12, $12, 0, 'local', case when $6 = 'pending' then least(now() + make_interval(hours => $13::int), ($7::date + make_interval(mins => $8::int)) at time zone $9) end,
-               case when $6 = 'confirmed' then now() end, case when $6 = 'confirmed' then now() end, $14, $15, $16) returning id::text`,
-      [numero, x.city, x.id, userId, h.who, auto ? "confirmed" : "pending", ymd, m, x.tz, dur, JSON.stringify(det), total, x.pol.exp, x.plan === "pro" ? null : x.mes, f.clave, entorno !== "produccion"])).rows[0]!.id;
+               $12, $12, 0, 'local', case when $6 = 'pending' then (select vence from z) end, case when $6 = 'pending' then (select abre from z) end, case when $6 = 'pending' then (select horas from z) end,
+               case when $6 = 'confirmed' then now() end, case when $6 = 'confirmed' then now() end, $13, $14, $15) returning id::text`,
+      [numero, x.city, x.id, userId, h.who, auto ? "confirmed" : "pending", ymd, m, x.tz, dur, JSON.stringify(det), total, x.plan === "pro" ? null : x.mes, f.clave, entorno !== "produccion"])).rows[0]!.id;
     await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2, $3::jsonb, 1, $4, $4, 0, '[]'::jsonb)`, [op, s.id, JSON.stringify(s.name), total]);
     // Lo privado: motivo (clave) y nota cifrada. Nunca en operations. E5 (BM) · op_private tiene RLS: la escribe quien pide la cita (declarada arriba).
     await c.query(`insert into op_private (operation_id, reason, note_enc, interp) values ($1::bigint, $2, $3, $4)`, [op, why, nota ? cifrar(nota) : null, f.interp === true]);
@@ -158,6 +161,6 @@ export async function avisarCitaSalud(numero: string) {
        from operations o join cities c on c.id = o.city_id left join booking_policies p on p.business_id = o.business_id where o.number = $1 and o.kind = 'appointment'`, [numero]).catch(() => ({ rows: [] }))).rows[0];
   if (!o) return;
   const { avisar, avisarNegocio } = await import("./avisos");
-  await avisarNegocio(o.biz, "biz_sal_cita", { dia: { es: o.dia, en: o.dia_en }, hora: o.hora, min: o.resp }, { href: `/panel/${o.biz}/hoy?det=cita:${numero}`, ref: ["appointment", numero] });
+  await avisarNegocio(o.biz, "biz_sal_cita", { dia: { es: o.dia, en: o.dia_en }, hora: o.hora, min: o.resp, ...(await (await import("./plazo-negocio")).venceDeAviso(numero)) }, { href: `/panel/${o.biz}/hoy?det=cita:${numero}`, ref: ["appointment", numero] });
   if (o.st === "confirmed") await avisar(o.uid, "sal_cita_ok", { dia: { es: o.dia, en: o.dia_en }, hora: o.hora }, { href: `/cita/${numero}`, ref: ["appointment", numero] });
 }

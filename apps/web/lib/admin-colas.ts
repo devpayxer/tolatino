@@ -9,6 +9,7 @@ import type { Staff } from "./admin";
 import { INCIDENTE_SQL, UMBRAL_NOCHE } from "./noche-vigilar";
 import { AYUDA_DE, COLAS, MOTIVO_RESENA, ORDEN_COLAS, espera, slaCase, uneTicket, type ClaveCola, type Cola } from "./colas";
 import { cfgSql, valor, valores } from "./config";
+import { AYUDA_HORAS } from "./plazo-negocio";
 import { APELABLE, MOTIVO_REP, REGLA_L, type Apelable } from "./moderacion-comun";
 import { db } from "./db";
 import { MOTIVO, evidenciaDe } from "./disputas";
@@ -446,8 +447,8 @@ export async function caso(s: Staff, id: string) {
     const h = (await txAcceso({ equipo: s.id }, (c) => c.query<{ tapada: boolean; resolucion: string | null; number: string; reason: string; items: { n: string; q: number }[]; wants: string; body: string | null; status: string; reply: string | null; escalated_by: string | null; creada: string; num: string; total: number; quien: string; uid: string; cliente: string;
       k: "order" | "appointment" | "market_order" | "hold" | "party" | "trip" | "night" | "enrollment" | "visit" | "tickets"; amount: number | null; decision: string | null; offer: number | null; fotos: string[]; pago: number; retCamino: number; hid: string; salud: boolean; vidrio: boolean; svc: string | null; rub: string | null; encargo: boolean;
       // 22 dic (S4) · Ampliada (cuándo y cómo estaba), la rebaja acordada, en qué momento está la cita y, en marcha, cuánto se le puede rebajar.
-      ampliada: string | null; antes: (Omit<AyudaAntes, "wants"> & { wants: string }) | null; acuerdo: AyudaCita["acuerdo"]; etapa: Etapa; tope: number | null }>(
-      `select ${AYUDA_TAPADA} as tapada, h.resolution as resolucion, h.number, h.reason, h.items, h.wants, case when not ${AYUDA_TAPADA} then h.body end as body, h.status, case when not ${AYUDA_TAPADA} then h.reply end as reply, h.escalated_by, h.created_at as creada, o.number as num, o.total_cents as total,
+      plazoH: number; ampliada: string | null; antes: (Omit<AyudaAntes, "wants"> & { wants: string }) | null; acuerdo: AyudaCita["acuerdo"]; etapa: Etapa; tope: number | null }>(
+      `select ${AYUDA_TAPADA} as tapada, h.resolution as resolucion, h.number, h.reason, h.items, h.wants, case when not ${AYUDA_TAPADA} then h.body end as body, h.status, case when not ${AYUDA_TAPADA} then h.reply end as reply, h.escalated_by, h.created_at as creada, ${AYUDA_HORAS("h.")} as "plazoH", o.number as num, o.total_cents as total,
               ${nombreOTel("u")} as quien, u.id::text as uid, o.user_id::text as cliente,
               o.kind as k, h.amount_cents as amount, h.decision, h.offer_cents as offer, case when o.details->>'rubro' = 'salud' or exists (select 1 from businesses b where b.id = h.business_id and b.category_id = 'NEG-SALUD') then null else coalesce(o.details->'svc'->>'es', o.details#>>'{item,es}', o.details#>>'{title,es}') end as svc, coalesce(o.details->>'rubro', case o.kind when 'party' then 'fiesta' when 'trip' then 'trans' when 'night' then 'noche' when 'enrollment' then o.details->>'rubro' when 'market_order' then 'merc' when 'hold' then 'tienda' when 'tickets' then 'evt' end) as rub,
               case when ${AYUDA_TAPADA} then '{}'::text[] else ${FOTOS_AHORA_SQL} end as fotos, h.widened_at as ampliada, case when not ${AYUDA_TAPADA} then ${ANTES_SQL} end as antes, ${ACUERDO_SQL} as acuerdo, ${ETAPA_SQL} as etapa, case when o.kind = 'appointment' then (select t.total from cita_total_final(o.id) t) end as tope,

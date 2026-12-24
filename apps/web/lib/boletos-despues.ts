@@ -627,7 +627,7 @@ export async function darCortesia(negocio: string, actorId: string, eventoId: st
       await c.query(`select 1 from event_dates where id = $1::bigint for update`, [d.fid]);
       // Seguridad · S-65
       const igual = (await c.query<{ num: string }>(
-        `select o.number as num from operations o join tickets t on t.operation_id = o.id where o.business_id = $1 and o.user_id = $2::uuid and o.kind = 'tickets' and o.created_at > now() - interval '10 minutes'
+        `select o.number as num from operations o join tickets t on t.operation_id = o.id where o.business_id = $1 and o.user_id = $2::uuid and o.kind = 'tickets' and o.sent_at > now() - interval '10 minutes'
             and t.event_date_id = $3::bigint and t.kind = 'comp' and t.status in ('valid', 'used') and t.comp_name = $4 and ($5::bigint is null or t.ticket_type_id = $5::bigint)
             and (select x.to_phone_hash from ticket_transfers x where x.operation_id = o.id and x.kind = 'comp' order by x.id limit 1) is not distinct from $6::text
           group by o.id, o.number having count(*) = $7::int order by o.id desc limit 1`, [negocio, actorId, d.fid, nombre, tipo, tel ? huella(tel) : null, q])).rows[0];

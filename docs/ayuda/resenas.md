@@ -65,7 +65,7 @@ adelante).
   ¿quedó arreglado a la primera?, ¿pidieron tu OK antes de algo extra?, ¿te enseñaron la pieza vieja?, ¿te devolvieron el
   carro limpio?, trato. Sin visita por To'Latino (visitante) también se pregunta la franja / si estuvo listo y el precio.
 - **Con 1 o 2 estrellas:** la reseña no devuelve dinero ni pide que vuelvan; para eso está **Ayuda con la visita / con la
-  cita** (el negocio responde en 24 h).
+  cita** (el negocio responde en 24 h (o más si estaba cerrado)).
 - En la ficha, cada reseña muestra esos datos como marcas (verde = bien, rojo = mal).
 
 ## Reseñas de doctores y profesionales
@@ -82,7 +82,7 @@ adelante).
 - **Datos privados:** si el texto trae diagnósticos, medicinas, dosis («500 mg»), un A-number o un número de caso de USCIS,
   la reseña **no se publica** hasta que los quites («Quita datos de salud o de tu caso»). Lo decide el servidor.
 - **Con 1 o 2 estrellas:** la reseña no devuelve dinero ni corrige un cobro ni cambia tu trámite; para eso está **Ayuda con
-  la cita / con el trámite** (el negocio responde en 24 h).
+  la cita / con el trámite** (el negocio responde en 24 h (o más si estaba cerrado)).
 - En la ficha: «Lo que importa en Salud» / «Lo que importa en un trámite» (6 barras, % que contestó que sí en el último año).
 
 ## English
@@ -147,7 +147,7 @@ and can't be edited.
   treatment. Auto — was it fixed right the first time?, did they ask for your OK before anything extra?, did they show you the old part?, did they
   return the car clean?, treatment. Without a visit through To'Latino (visitor) it also asks about the window / whether it was ready and the price.
 - **With 1 or 2 stars:** the review doesn't refund money or ask them to come back; that is what **Help with the visit / with the appointment** is
-  for (the business replies within 24 h).
+  for (the business replies within 24 h (or longer if it was closed)).
 - On the page, each review shows that data as marks (green = good, red = bad).
 
 ### Doctor and professional reviews
@@ -164,5 +164,5 @@ and can't be edited.
 - **Private data:** if the text carries diagnoses, medicines, doses («500 mg»), an A-number or a USCIS case number, the review is **not posted**
   until you remove them («Remove health or case details»). The server decides.
 - **With 1 or 2 stars:** the review doesn't refund money, correct a charge or change your case; that is what **Help with the appointment / with
-  the case** is for (the business replies within 24 h).
+  the case** is for (the business replies within 24 h (or longer if it was closed)).
 - On the page: «What matters in Health» / «What matters in a case» (6 bars, % who answered yes in the last year).

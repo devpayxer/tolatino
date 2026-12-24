@@ -44,6 +44,9 @@ const casos = [
   ['apps/web/lib/ayuda-cita.ts', 'if (soloLectura()) Object.assign(r, { body: null,', 'if (soloLectura()) Object.assign(r, { zz: null,', 'la ayuda con una cita sale sin'],
   ['apps/web/lib/pedidos.ts', 'nota: soloVer ? null : l.instructions', 'nota: l.instructions', 'la nota de cada plato'],
   ['apps/web/lib/citas-panel.ts', 'case when not $3::boolean then o.customer_note end as nota', 'o.customer_note as nota', 'la nota de una cita'],
+  ['apps/web/lib/noche-reservas.ts', '({ ...z, nota: soloLectura() ? null : z.nota,', '({ ...z,'],
+  ['apps/web/lib/reservas.ts', 'nota: soloLectura() ? null : x.nota,', 'nota: x.nota,'],
+  ['apps/web/lib/reservas.ts', 'return { ...v, nota: soloLectura() ? null : v.nota,', 'return { ...v,'],
   // (5) la pantalla y el 360°
   [PN, 'off: soloVer || !(e.F.dirty', 'off: !(e.F.dirty'],
   [PN, '<AvisoSoloLectura es={es} negocio={d.name} />', 'null'],

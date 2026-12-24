@@ -38,7 +38,20 @@ function textoNuevo(m: Montos, falta: boolean): Bi {
   const L = CLAVES.filter((k) => m[k] !== undefined);
   const une = (i: "es" | "en") => L.map((k) => `${NOMBRE[k][i]} ${dinero(m[k]!)}`).join(", ");
   return {
-    es: `${falta ? "Revisa el precio antes de confirmar" : "El precio cambió"}: ahora ${une("es")}. Mira que esté bien y confirma otra vez. No se cobró nada ahora.`,
-    en: `${falta ? "Check the price before you confirm" : "The price changed"}: now ${une("en")}. Make sure it is right and confirm again. Nothing was charged just now.`,
+    es: `${falta ? "Revisa el precio antes de confirmar" : "El precio cambió"}: ahora ${une("es")}. Mira que esté bien y confirma otra vez.${falta ? " Si vuelve a salir, actualiza la pantalla." : ""} No se cobró nada ahora.`,
+    en: `${falta ? "Check the price before you confirm" : "The price changed"}: now ${une("en")}. Make sure it is right and confirm again.${falta ? " If this shows up again, refresh the screen." : ""} Nothing was charged just now.`,
   };
+}
+
+/* Seguridad · S-62 (23 dic) · Lo que cuesta cancelar. La pantalla manda SIEMPRE lo que dijo que se pierde, en centavos (0 = «gratis»); el motor lo compara con lo que
+   sale al calcularlo con la fila bloqueada, dentro de la transacción y ANTES de cambiar el estado. Si ahora cuesta más, o no llegó, no se cancela nada: se enseña el
+   costo de ahora y la persona decide otra vez. El cargo es lo que la persona PIERDE de verdad: lo que queda pagado (lo ya devuelto no cuenta) o lo retenido que se le cobraría. Si cuesta menos, se cancela con lo menor. Un segundo toque de algo que ya se canceló contesta eso, no esto. */
+export type CargoVisto = { vale: true; bajo: boolean } | { vale: false; msg: Bi; cargo: number };
+export function cargoVisto(visto: unknown, cargo: number): CargoVisto {
+  if (!Number.isSafeInteger(cargo) || cargo < 0) throw new Error("cargoVisto: lo que cuesta cancelar no es un monto");
+  if (Number.isSafeInteger(visto) && (visto as number) >= cargo) return { vale: true, bajo: (visto as number) > cargo };
+  const falta = !Number.isSafeInteger(visto), es = falta ? " Si vuelve a salir, actualiza la pantalla." : "", en = falta ? " If this shows up again, refresh the screen." : "";
+  return { vale: false, cargo, msg: cargo
+    ? { es: `Cancelar ahora cuesta ${dinero(cargo)}. Todavía no se canceló nada: revisa y decide.${es}`, en: `Canceling now costs ${dinero(cargo)}. Nothing has been canceled yet: check it and decide.${en}` }
+    : { es: `Cancelar es gratis. Todavía no se canceló nada: confirma otra vez.${es}`, en: `Canceling is free. Nothing has been canceled yet: confirm again.${en}` } };
 }

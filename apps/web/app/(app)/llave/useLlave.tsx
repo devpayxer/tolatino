@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { llaveDe, type Llave } from "@/lib/llave-pantalla";
 import type { ClaseLlave, Hecho } from "@/lib/llave-servidor";
-import { fechaEn } from "@/lib/zona";
+import { horaAdmin } from "@/lib/hora-admin";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Button } = UI as unknown as Record<"Button", ComponentType<any>>;
@@ -32,15 +32,15 @@ export function useLlave(clase: ClaseLlave, sobre: string, es: boolean, activa: 
     alSeguir?.(!!ver);
     if (ver) router.push(ver);
   };
-  const cuando = hecho ? fechaEn(hecho.cuando, es, l.tz.current, { weekday: "long", hour: "numeric", minute: "2-digit" }) : "";
-  const hoja = hecho ? (
+  const cuando = hecho ? horaAdmin(hecho.cuando, !es, { weekday: "long", day: undefined, month: undefined, timeZone: l.tz.current ?? undefined }) : "";
+  const hoja = hecho && activa ? ( // sin nada que mandar (ya confirmado, ya aceptado), la pantalla misma lo dice
     <Hoja titulo={E2("Ya lo pediste", "You already placed it")} label="Ya lo pediste" onClose={() => setHecho(null)} es={es}>
       <p className="mt-3 text-pretty text-[13.5px] font-medium leading-[1.5] text-ink/70">
         {hecho.numero ? E2(`Tu último envío sí quedó hecho: ${hecho.numero}, ${cuando}. No tienes que mandarlo otra vez.`, `Your last one did go through: ${hecho.numero}, ${cuando}. You don’t need to send it again.`)
           : E2(`Tu último envío sí quedó hecho: ${cuando}. No tienes que mandarlo otra vez.`, `Your last one did go through: ${cuando}. You don’t need to send it again.`)}
       </p>
       {error && <div role="alert" className="mt-3 rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
-      <div className="mt-4 flex flex-col gap-2">
+      <div className="mt-4 grid gap-2">
         {hecho.ver && <Button block disabled={ocupado} onClick={() => void seguir(hecho.ver)}>{E2("Ver lo que pediste", "See what you placed")}</Button>}
         <Button block variant="secondary" disabled={ocupado} onClick={() => void seguir(null)}>{E2("Hacer otro", "Make another")}</Button>
       </div>
