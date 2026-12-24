@@ -21,14 +21,13 @@ export default async function Page({ params }: { params: Promise<{ num: string }
   if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/reserva/${num}`)}`);
   const r = await rsvDe(u.id, num);
   if (!r) notFound();
-  const lost = (r.st === "no" || r.st === "exp" || !!r.cxNeg) && r.dia >= 0; // C-11a: si la canceló el restaurante, también salen otras mesas
+  const lost = (r.st === "no" || r.st === "exp") && r.dia >= 0;
   let otras: number[] = [], espera: EsperaVista = { st: "no" }, otros: OtroConMesa[] = [];
   if (lost) {
     const loc = await ubicacion(u);
     [otras, espera, otros] = await Promise.all([
       // «No pudo»: esa hora la negó el restaurante (no se vuelve a ofrecer). «Sin respuesta»: nadie dijo que no; si esa hora tiene mesa, sale.
-      // C-11a · Si la canceló porque ese día no abren, no se ofrece otra hora de ese día.
-      r.cxCierre ? Promise.resolve([] as number[]) : rsvHoras(r.negocio.id, r.dia, r.p, "").then((x) => x.grupos.flatMap((g) => g.sl).filter((s) => s.free && (r.st === "exp" || s.h !== r.h)).slice(0, 6).map((s) => s.h)),
+      rsvHoras(r.negocio.id, r.dia, r.p, "").then((x) => x.grupos.flatMap((g) => g.sl).filter((s) => s.free && (r.st === "exp" || s.h !== r.h)).slice(0, 6).map((s) => s.h)),
       esperaDeMesa(u.id, num),
       otrosConMesa(r.negocio.id, r.ymd, r.h, r.p, { lat: loc.lat, lng: loc.lng, ciudad: loc.ciudad }, lang),
     ]);

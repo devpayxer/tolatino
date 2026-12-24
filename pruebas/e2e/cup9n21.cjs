@@ -5,7 +5,6 @@
 // vecino que no sigue no lo puede usar aunque sepa el código; si el pedido se cancela, el uso vuelve. Teléfono 390 (vecino) y escritorio 1360 (panel).
 // Precondiciones propias: el cupón y los pedidos son de esta corrida; el negocio abierto todo el día mientras corre (vuelve a su horario al terminar).
 const ENT = require('../lib/entorno.cjs');
-require('../lib/negocio-nuevo.cjs').sinTopeDePedidos('5705550122'); // lo que Marisol pidió en otras pruebas no cuenta en su tope de hoy (24 dic)
 const { sinMas } = require('../lib/usd.cjs'); // «$15» sin «.00» ni más dígitos detrás
 const { chromium } = require('playwright'); const { execSync } = require('child_process');
 const { entrarComo, abiertoTodoElDia } = require('../lib/negocio-nuevo.cjs');

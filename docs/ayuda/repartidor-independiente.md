@@ -24,7 +24,7 @@ cobra de To'Latino. Esta ayuda cuenta de dónde sale cada cosa; el detalle está
 
 ## Cómo se usa
 1. Entra a To'Latino Repartidor con tu cuenta. Si ya eres del equipo de un negocio, tu cuenta es la misma.
-2. Reúne los tres papeles y conecta tu cuenta de pagos (Perfil › Cobros). Los papeles se suben en Perfil › Documentos (mira «Tus documentos y tus antecedentes»).
+2. Reúne los tres papeles y conecta tu cuenta de pagos (Perfil › Cobros). Los papeles se mandan por soporte (mira «Tus documentos y tus antecedentes»).
 3. Autoriza la verificación de antecedentes cuando te la pidan.
 4. Cuando todo está en regla tu estado pasa a **Activo** y te avisamos. En Inicio, elige **To'Latino** en **Recibir pedidos de** y toca **Conectarme**.
 5. Acepta una oferta, recoge, entrega y mira **Ganaste $…** al terminar. Tu saldo está en **Ganancias**.
@@ -90,7 +90,7 @@ To'Latino and are paid by To'Latino. This help says where each thing comes from;
 
 ### How to use it
 1. Sign in to To'Latino Driver with your account. If you are already on a business's team, it is the same account.
-2. Gather the three papers and connect your payout account (Profile › Payouts). Papers are uploaded in Profile › Documents (see "Your documents and your background check").
+2. Gather the three papers and connect your payout account (Profile › Payouts). Papers are sent through support (see "Your documents and your background check").
 3. Authorize the background check when asked.
 4. When everything is in order your status becomes **Active** and we let you know. On Home, choose **To'Latino** under **Receive orders from** and tap **Connect**.
 5. Accept an offer, pick up, deliver and see **You earned $…** at the end. Your balance is in **Earnings**.

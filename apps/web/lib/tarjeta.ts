@@ -64,7 +64,7 @@ const CITA = new Set(["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO
 export type Accion = "ficha" | "llamar" | "llegar";
 
 /* `pide`: este negocio recibe pedidos en la app, ahora o a otra hora (lib/pide-en-app.ts). Sin eso no se le dice «Ordenar» (A-2 · regla 13). */
-export function botonPrincipal(cat: string, pro: boolean, tags: string[], lang: Lang, pide: boolean, perfil?: string /* subcategory_profiles.cta de su principal, si tiene teléfono */): { label: string; icon: string; accion: Accion } {
+export function botonPrincipal(cat: string, pro: boolean, tags: string[], lang: Lang, pide: boolean): { label: string; icon: string; accion: Accion } {
   const es = lang === "es", L = (a: string, b: string) => (es ? a : b);
   const llamar = { label: L("Llamar", "Call"), icon: "phone", accion: "llamar" as const };
   const llegar = { label: L("Cómo llegar", "Directions"), icon: "pin", accion: "llegar" as const };
@@ -83,8 +83,6 @@ export function botonPrincipal(cat: string, pro: boolean, tags: string[], lang: 
   if (cat === "NEG-MERC") return !(tags.includes("pickup") || tags.includes("envio")) ? llegar : pide ? ordenar : { label: E2("Ver productos", "See products"), icon: "bag", accion: "ficha" };
   if (["NEG-SALUD", "NEG-PRO", "NEG-FIESTA"].includes(cat) && !tags.includes("cita")) return llegar;
   if (CITA.has(cat)) return { label: "Booking", icon: "calendar", accion: "ficha" };
-  // C-2 · Lo que se arregla hablando (catering, food truck, carrito) y no toma pedidos aquí: se llama. Nunca «Cotizar»: ese flujo no existe en Comida.
-  if (cat === "NEG-FOOD" && !pide && (perfil === "llamar" || perfil === "cotizar")) return llamar;
   return pide ? ordenar : { label: E2("Ver menú", "View menu"), icon: "restaurant", accion: "ficha" };
 }
 

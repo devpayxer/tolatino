@@ -22,7 +22,7 @@ type N = "Icon" | "Button" | "Chip" | "SectionHeader";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, SectionHeader } = UI as unknown as Record<N, ComponentType<any>>;
 
-function Cuerpo({ es, ciudad, cat, d, nuevos, ancho, tx, vende }: { vende: boolean; es: boolean; ciudad: string; cat: string; d: PaginaHoy; nuevos: Tarjeta[]; ancho: number; tx: TextosTarjeta }) {
+function Cuerpo({ es, ciudad, cat, d, nuevos, ancho, tx }: { es: boolean; ciudad: string; cat: string; d: PaginaHoy; nuevos: Tarjeta[]; ancho: number; tx: TextosTarjeta }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), D = ancho >= 1024;
   const [h, setH] = useState(d.historias), [mas, setMas] = useState(d.mas), [cargando, setCargando] = useState(false);
@@ -69,7 +69,7 @@ function Cuerpo({ es, ciudad, cat, d, nuevos, ancho, tx, vende }: { vende: boole
       <div role="link" onClick={() => router.push("/publica")} {...tec(() => router.push("/publica"))} data-screen-label="Hoy en el barrio · para negocios" style={{ borderRadius: 18, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.08)", padding: "14px 16px", display: "flex", gap: 12, alignItems: "center", cursor: "pointer", maxWidth: 720 }}>
         <span style={{ width: 40, height: 40, borderRadius: 12, background: "rgba(0,168,143,.14)", display: "grid", placeItems: "center", flex: "none" }}><Icon name="store" size={18} color="var(--tl-open-text)" /></span>
         <div style={{ flex: 1, minWidth: 0 }}><div style={{ font: "700 13.5px/1.35 Manrope,sans-serif" }}>{E2("¿Tienes negocio? Publica tus Novedades y salen aquí 24 horas.", "Have a business? Post your Updates and they show here for 24 hours.")}</div>
-          <div style={{ marginTop: 3, font: "500 12px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{vende ? E2("Con el plan Pro: ofertas, «Hoy hay», avisos y encuestas.", "With the Pro plan: deals, “Today”, notices and polls.") : E2("Ofertas, «Hoy hay», avisos y encuestas.", "Deals, “Today”, notices and polls.")}</div></div>
+          <div style={{ marginTop: 3, font: "500 12px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{E2("Con el plan Pro: ofertas, «Hoy hay», avisos y encuestas.", "With the Pro plan: deals, “Today”, notices and polls.")}</div></div>
         <Icon name="chevronRight" size={16} color="rgba(11,14,18,.6)" />
       </div>
     </div>
@@ -77,18 +77,18 @@ function Cuerpo({ es, ciudad, cat, d, nuevos, ancho, tx, vende }: { vende: boole
 }
 
 /* Dentro de la Comunidad (con cuenta y bienvenida hecha): el marco del módulo, la pestaña activa y el riel con tu rango y las reglas. */
-export function HoyVecino({ es, yo, ciudad, cat, d, nuevos, tx, vende }: { vende: boolean; es: boolean; yo: YoCom; ciudad: string; cat: string; d: PaginaHoy; nuevos: Tarjeta[]; tx: TextosTarjeta }) {
+export function HoyVecino({ es, yo, ciudad, cat, d, nuevos, tx }: { es: boolean; yo: YoCom; ciudad: string; cat: string; d: PaginaHoy; nuevos: Tarjeta[]; tx: TextosTarjeta }) {
   const ui = useComUi(yo), w = useAncho();
   return (
     <Marco es={es} yo={yo} ui={ui} code="APP-COM-HOY" titulo={es ? "Hoy en el barrio" : "Today nearby"} sub={es ? "LO QUE TRAEN HOY LOS NEGOCIOS · SE BORRA A LAS 24 H" : "WHAT BUSINESSES HAVE TODAY · GONE IN 24 H"}>
-      <Cuerpo vende={vende} es={es} ciudad={ciudad} cat={cat} d={d} nuevos={nuevos} ancho={w} tx={tx} />
+      <Cuerpo es={es} ciudad={ciudad} cat={cat} d={d} nuevos={nuevos} ancho={w} tx={tx} />
       <div style={{ height: w >= 1024 ? 0 : 110 }} />
     </Marco>
   );
 }
 
 /* Sin cuenta (o sin la bienvenida): lo mismo, con el encabezado del módulo y la invitación a la conversación (nada de vecinos). */
-export function HoyPublico({ es, ciudad, estado, cat, d, nuevos, conSesion, tx, vende }: { vende: boolean; es: boolean; ciudad: string; estado: string; cat: string; d: PaginaHoy; nuevos: Tarjeta[]; conSesion: boolean; tx: TextosTarjeta }) {
+export function HoyPublico({ es, ciudad, estado, cat, d, nuevos, conSesion, tx }: { es: boolean; ciudad: string; estado: string; cat: string; d: PaginaHoy; nuevos: Tarjeta[]; conSesion: boolean; tx: TextosTarjeta }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), w = useAncho(), D = w >= 1024;
   const entrar = () => router.push(conSesion ? "/comunidad" : `/entrar?volver=${encodeURIComponent("/comunidad")}`);
@@ -117,7 +117,7 @@ export function HoyPublico({ es, ciudad, estado, cat, d, nuevos, conSesion, tx, 
               <div style={{ marginTop: 8, font: `600 10.5px ${MONO}`, letterSpacing: ".08em", color: "rgba(11,14,18,.6)" }}>{E2(`LO QUE TRAEN HOY LOS NEGOCIOS DE ${ciudad.toUpperCase()} · SE BORRA A LAS 24 H`, `WHAT ${ciudad.toUpperCase()} BUSINESSES HAVE TODAY · GONE IN 24 H`)}</div>
             </div>
           )}
-          <Cuerpo vende={vende} es={es} ciudad={ciudad} cat={cat} d={d} nuevos={nuevos} ancho={w} tx={tx} />
+          <Cuerpo es={es} ciudad={ciudad} cat={cat} d={d} nuevos={nuevos} ancho={w} tx={tx} />
         </div>
         <div style={{ padding: D ? 0 : "0 16px", position: D ? "sticky" : undefined, top: D ? 90 : undefined }}>{invita}</div>
       </div>

@@ -30,8 +30,6 @@ To'Latino no dice por qué el negocio dejó de recibir.
 | Ya recogiste la renta | Sigue igual hasta que la devuelvas. |
 | El negocio vuelve | La franja se quita sola. Si vuelve antes de que salga el aviso, no te llega. |
 | Llevas un boleto que compró otra persona | Ves la franja en tu boleto. |
-| Tu página dice «Estamos revisando tu pago» | To'Latino lo está mirando y te contesta antes de la hora que dice ahí. Si te lo devolvemos o se queda como está, te llega un aviso. |
-| Te llega «Este anuncio ya no está disponible» | Es una propiedad, un carro u otra cosa que pediste ver. No envíes dinero por fuera de To'Latino. Si pagaste algo en la app solo por ese anuncio y no lo recibiste, vuelve completo. |
 
 ## Preguntas frecuentes
 **¿Me van a cancelar la cita?** No. Lo que ya te aceptó sigue igual. Si prefieres no esperar, cancélala desde su página, con las reglas de cancelación de siempre.
@@ -67,8 +65,6 @@ To'Latino does not say why the business stopped.
 | You already picked up the rental | It stays the same until you return it. |
 | The business comes back | The strip goes away by itself. If it comes back before the notice goes out, you do not get it. |
 | You carry a ticket someone else bought | You see the strip on your ticket. |
-| Your page says “We are reviewing your payment” | To'Latino is looking at it and answers you before the time shown there. Whether we refund it or it stays as it is, you get a notice. |
-| You get “This listing is no longer available” | It is a property, a car or something else you asked to see. Do not send money outside To'Latino. If you paid for something in the app only for that listing and did not receive it, it goes back in full. |
 
 ### FAQ
 **Will my appointment be cancelled?** No. What it already accepted stays the same. If you would rather not wait, cancel it from its page, under the usual cancellation rules.

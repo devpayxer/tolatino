@@ -63,10 +63,7 @@ const casos = [
   ['platoAbreSuHoja', FPG, 'tabInicial={sp.tab} platoInicial={platoInicial} productoInicial={productoInicial} rsvInicial={rsvInicial}', 'tabInicial={sp.tab} productoInicial={productoInicial} rsvInicial={rsvInicial}'],
   ['platoAbreSuHoja', FI, '      if (platoHecho.current) return;\n      platoHecho.current = true;\n', ''],
   ['platoAbreSuHoja', FN, 'mn.abrir(platoInicial, window.innerWidth >= 1024);', 'void 0;'],
-  ['platoAbreSuHoja', MC, 'const it = m.items[id]; if (!it) return false;', 'const it = m.items[id]; if (!it || offOf(it)) return false;'],
-  ['platoAbreSuHoja', MC, 'if (!it || ms.length || subiendo || noSePide(it)) return;', 'if (!it || ms.length || subiendo) return;'],
-  ['platoAbreSuHoja', MC, 'disabled: ms.length > 0 || subiendo || !!noSePide(it),', 'disabled: ms.length > 0 || subiendo,'],
-  ['platoAbreSuHoja', MC, 'const it = m.items[id]; if (!it || offOf(it) || !puede(it)) return;', 'const it = m.items[id]; if (!it) return;'],
+  ['platoAbreSuHoja', MC, 'if (!it || offOf(it) || !puede(it)) return false;', 'if (!it) return false;'],
   ['platoAbreSuHoja', MC, 'const puede = (it: PItem) => canOrd || (est.encargos.on && !!it.encargo);', 'const puede = (it: PItem) => !!it;'],
   // vozDelDesplegable
   ['vozDelDesplegable', VZ, '    if (!ok) { setVoz("aviso"); return; }\n', ''],

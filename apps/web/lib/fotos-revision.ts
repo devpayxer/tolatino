@@ -152,7 +152,7 @@ export async function confianza(userId: string, R: ReglasFotos): Promise<boolean
         where bm.user_id = $1 and bm.kind in ('owner', 'staff') and b.status = 'active'
           and (exists (select 1 from business_stats_cache s where s.business_id = b.id and s.verified)
                or exists (select 1 from claims cl where cl.business_id = b.id and cl.status = 'approved')
-               or exists (select 1 from licenses l where l.business_id = b.id and l.status = 'valid' and licencia_vale(l.id)))
+               or exists (select 1 from licenses l where l.business_id = b.id and l.status = 'valid'))
           and (select count(*) from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible') >= $2
           and not exists (select 1 from media m where m.owner_kind = 'business' and m.owner_id = b.id
                             and ((m.status = 'removed' and m.removed_at > now() - make_interval(days => $3)) or (m.status = 'review' and m.rev_capa = 'c3'))))
@@ -269,11 +269,8 @@ async function aVisible(c: Q, f: Fila, v: Omit<Veredicto, "mediaId" | "sha" | "u
   const filas = (await c.query<{ id: string; owner_kind: string; owner_id: string }>(
     `update media set status = 'visible', rev_at = now(), rev_capa = $3, rev_motivo = null, rev_nota = null, rev_llave = null, rev_siguiente = null,
             removed_reason = null, removed_note = null, removed_by = null, removed_at = null, var_widths = null, var_bytes = null, var_at = null
-      where purged_at is null and rev_llave = $2 and (id = $1::uuid or (url = $4 and status = 'review' and rev_capa = 'c3')) and derechos_retenido('media', id::text) is null returning id::text, owner_kind, owner_id`,
+      where purged_at is null and rev_llave = $2 and (id = $1::uuid or (url = $4 and status = 'review' and rev_capa = 'c3')) returning id::text, owner_kind, owner_id`,
     [f.id, f.rev_llave, v.capa, f.url])).rows;
-  // Aprobada mientras la retiene un aviso de derechos: queda oculta solo por el aviso y vuelve cuando se suelte.
-  await c.query(`update media set status = 'removed', removed_reason = 'admin', removed_note = 'Aviso de derechos de autor ' || derechos_retenido('media', id::text), removed_at = coalesce(removed_at, now()), rev_at = now(), rev_capa = $3, rev_motivo = null, rev_nota = null, rev_llave = null, rev_siguiente = null
-      where purged_at is null and rev_llave = $2 and (id = $1::uuid or (url = $4 and status = 'review' and rev_capa = 'c3')) and derechos_retenido('media', id::text) is not null`, [f.id, f.rev_llave, v.capa, f.url]);
   await recontar(c, [...new Set(filas.filter((x) => x.owner_kind === "business").map((x) => x.owner_id))]);
   await anotarVeredicto(c, { ...v, mediaId: f.id, sha: f.sha256, uploader: f.uploaded_by });
   // Los reportes que la ocultaron (de cualquiera de las filas de ese archivo) quedan como «se mantiene» y su caso de «Medios marcados» se cierra con

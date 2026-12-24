@@ -274,7 +274,7 @@ export const ESTADOS_DRIVE = ["quote", "created", "confirmed", "enroute_to_picku
 export type EstadoDrive = (typeof ESTADOS_DRIVE)[number];
 export type EntregaDrive = {
   idEntrega: string; estado: EstadoDrive; cargoCentavos: number | null; impuestoCentavos: number | null; propinaCentavos: number | null; moneda: string | null;
-  seguimiento: string | null; referenciaSoporte: string | null; dasher: string | null; recogidaEstimada: string | null; entregaEstimada: string | null; recogidaReal: string | null;
+  seguimiento: string | null; referenciaSoporte: string | null; dasher: string | null; recogidaEstimada: string | null; entregaEstimada: string | null;
   motivoCancelacion: string | null; fotoEntrega: string | null;
 };
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
@@ -297,7 +297,7 @@ export function leerEntrega(j: unknown): EntregaDrive | null {
     seguimiento: enlace(o.tracking_url), referenciaSoporte: typeof o.support_reference === "string" && /^[A-Za-z0-9-]{1,60}$/.test(o.support_reference) ? o.support_reference : null,
     // «John D.»: nombre de pila e inicial (lo que DoorDash da). Nunca su teléfono.
     dasher: typeof o.dasher_name === "string" && /^[\p{L}][\p{L}' .-]{0,39}$/u.test(o.dasher_name) ? o.dasher_name : null,
-    recogidaEstimada: iso(o.pickup_time_estimated), entregaEstimada: iso(o.dropoff_time_estimated), recogidaReal: iso(o.pickup_time_actual),
+    recogidaEstimada: iso(o.pickup_time_estimated), entregaEstimada: iso(o.dropoff_time_estimated),
     motivoCancelacion: typeof o.cancellation_reason === "string" && CODIGO.test(o.cancellation_reason) ? o.cancellation_reason : null,
     fotoEntrega: enlace(o.dropoff_verification_image_url),
   };

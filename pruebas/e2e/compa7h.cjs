@@ -140,13 +140,13 @@ const HOY = sql(`select extract(dow from now() at time zone 'America/New_York'):
   console.log('3 · Sin cuenta o sin encender: la MISMA respuesta fija, sin datos de ninguna cuenta');
   const s1 = await sms(NADIE, '¿cuándo es mi cita?');
   ok(s1.res === 'fija' && s1.out.length === 1 && s1.out[0].k === 'fija' && s1.out[0].s === 'simulado', 'número sin cuenta → la respuesta fija (en el sandbox, «simulado»: no sale nada)');
-  ok(/^Soy El Compa, el asistente de IA de To'Latino\. Para ayudarte con tus pedidos y citas, entra en To'Latino: http\S+\/entrar\?volver=%2Fcuenta%2Favisos /.test(s1.out[0].b), `la fija: «${s1.out[0].b.slice(0, 90)}…»`);
+  ok(/^Para ayudarte con tus pedidos y citas, entra en To'Latino: http\S+\/entrar\?volver=%2Fcuenta%2Favisos /.test(s1.out[0].b), `la fija: «${s1.out[0].b.slice(0, 90)}…»`);
   const nc0 = sql(`select count(*) from compa_conversations where user_id = '${MU}' and surface = 'channel'`);
   const s2 = await sms(MARI, '¿cuándo es mi cita?');
   ok(s2.res === 'fija' && s2.out[0].b === s1.out[0].b, 'Marisol (cuenta, sin encender el canal) recibe EXACTAMENTE la misma fija: no se sabe si el número tiene cuenta');
   ok(!/Marisol|Sabor|R-\d|C-\d/.test(s2.out[0].b) && sql(`select user_id is null from compa_inbound where id = ${s2.id}`) === 't', 'sin nombre, sin negocios, sin operaciones; la entrada no queda ligada a su cuenta');
   ok(sql(`select count(*) from compa_conversations where user_id = '${MU}' and surface = 'channel'`) === nc0, 'y no se abrió ninguna conversación de El Compa');
-  const sEn = await sms(NADIE, 'When is my appointment?'); ok(/^El Compa, AI: To help you with your orders and bookings, sign in to To'Latino/.test(sEn.out[0].b), 'en inglés, la fija en inglés');
+  const sEn = await sms(NADIE, 'When is my appointment?'); ok(/^To help you with your orders and bookings, sign in to To'Latino/.test(sEn.out[0].b), 'en inglés, la fija en inglés');
 
   console.log('4 · Mi cuenta › Avisos: Marisol enciende «Hablar con El Compa por WhatsApp y SMS» (queda anotado)');
   const pm = await como(MARI);
@@ -169,7 +169,7 @@ const HOY = sql(`select extract(dow from now() at time zone 'America/New_York'):
   ok(sql(`select m.text from compa_messages m join compa_inbound i on i.conversation_id = m.conversation_id where i.id = ${s3.id} and m.sender = 'user' order by m.id desc limit 1`) === '¿cómo reservo una mesa?', 'su mensaje quedó en la conversación (tapado, como en la app)');
   const s3b = await sms(MARI, 'mi tarjeta es 4242 4242 4242 4242');
   ok(sql(`select body from compa_inbound where id = ${s3b.id}`).includes('[tapado]') && !sql(`select body from compa_inbound where id = ${s3b.id}`).includes('4242'), 'una tarjeta escrita por SMS queda «[tapado]» en la entrada');
-  ok(/^El Compa, IA: No compartas eso aquí\. Nunca te lo pedimos\./.test(s3b.out[0]?.b ?? ''), 'y la respuesta empieza con «No compartas eso aquí. Nunca te lo pedimos.»');
+  ok(/^No compartas eso aquí\. Nunca te lo pedimos\./.test(s3b.out[0]?.b ?? ''), 'y la respuesta empieza con «No compartas eso aquí. Nunca te lo pedimos.»');
 
   console.log('6 · El mismo mensaje dos veces (el proveedor reintenta) → una entrada, una respuesta');
   const dup = smsCuerpo(MARI, '¿cómo reservo una mesa para dos?');
@@ -301,7 +301,7 @@ const HOY = sql(`select extract(dow from now() at time zone 'America/New_York'):
   const wx = await wa(MARI, 'R-9999');
   ok(wx.res !== 'enlace' && wx.out.every((x) => x.k !== 'enlace') && /No encontré esa operación/.test(wx.out[0]?.b ?? '') && /¿Cuál quieres cancelar\?/.test(wx.out[0]?.b ?? ''), 'un número que no es suyo: no hay enlace, dice que no lo encontró y vuelve a preguntar cuál');
   const wn1 = await wa(MARI, numOtra);
-  ok(wn1.res === 'enlace' && wn1.out[0].k === 'enlace' && /^El Compa, IA: Te preparé la cancelación/.test(wn1.out[0].b), `WhatsApp: «${numOtra}» solo, sin «cancela» → prepara la cancelación y manda el enlace`);
+  ok(wn1.res === 'enlace' && wn1.out[0].k === 'enlace' && /^Te preparé la cancelación/.test(wn1.out[0].b), `WhatsApp: «${numOtra}» solo, sin «cancela» → prepara la cancelación y manda el enlace`);
   ok(sql(`select a.operation_id from compa_actions a join compa_links l on l.action_id = a.id order by l.created_at desc limit 1`) === opOtra && sql(`select a.type from compa_actions a join compa_links l on l.action_id = a.id order by l.created_at desc limit 1`) === 'cancel_request',
     'el enlace es de ESA reservación (la que dijo con el número) y de la acción que se pedía');
   ok(sql(`select count(*) from operations where id in (${opD}, ${opW}) and status = 'pending'`) === '2', 'el número solo no cancela nada: la reservación sigue pendiente hasta confirmar con el enlace');

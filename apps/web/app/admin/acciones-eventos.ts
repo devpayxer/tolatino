@@ -48,23 +48,14 @@ export async function evtPrevioOcultar(id: string): Promise<{ personas: number; 
   return (await import("@/lib/frenar")).previoEvento(s, String(id));
 }
 /* S-46 · Los pagos de eventos congelados de un organizador (Colas › Pagos de eventos retenidos): soltarlos o dejarlos así, con motivo (tx:aprobar). */
-export async function evtPagosCongelados(negocio: string, soltar: boolean, motivo: string, que: "negocio" | "equipo" = "negocio", igual: string | null = null): Promise<ResAdm> {
+export async function evtPagosCongelados(negocio: string, soltar: boolean, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await requerir("tx", "aprobar");
   const F = await import("@/lib/frenar");
-  const r: Awaited<ReturnType<typeof F.soltarPagosEvt>> = soltar ? await F.soltarPagosEvt(s, String(negocio), motivoOk(motivo), que === "equipo" ? "equipo" : "negocio", typeof igual === "string" ? igual : null) : await F.mantenerPagosEvt(s, String(negocio), motivoOk(motivo));
-  if (r.err) return r.confirma ? { ok: false, mensaje: r.err, confirma: r.confirma } : no(r.err);
+  const r = soltar ? await F.soltarPagosEvt(s, String(negocio), motivoOk(motivo)) : await F.mantenerPagosEvt(s, String(negocio), motivoOk(motivo));
+  if (r.err) return no(r.err);
   revalidatePath("/admin/eventos/liquidaciones"); revalidatePath("/admin/colas");
-  return { ok: true, mensaje: soltar ? E2("Sueltos: cada pago sale en su día.", "Released: each payout goes out on its day.") : E2("Siguen congelados. Se sueltan desde la ficha 360° del negocio › Dinero.", "Still frozen. Release them from the business 360° › Money.") };
-}
-/* S-46 · Un pago en revisión de ese caso que se queda como está, con motivo (tx:aprobar). Devolverlo se hace en Transacciones. */
-export async function pagoRevisionDejar(negocio: string, numero: string, motivo: string): Promise<ResAdm> {
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const s = await requerir("tx", "aprobar");
-  const r = await (await import("@/lib/pago-en-revision")).dejarPago(s, String(negocio), String(numero), motivoOk(motivo));
-  if (r.err) return no(E2(r.err.es, r.err.en));
-  revalidatePath("/admin/colas");
-  return { ok: true, mensaje: E2("Se queda como está. La persona ya recibió la respuesta.", "It stays as it is. The customer has the answer.") };
+  return { ok: true, mensaje: soltar ? E2("Sueltos: cada fecha se paga en su día.", "Released: each date is paid on its day.") : E2("Siguen congelados. Se sueltan desde Eventos › Liquidaciones.", "Still frozen. Release them from Events › Payouts.") };
 }
 
 export async function evtOrganizador(negocio: string, paso: "verificar" | "quitar_verificado" | "bloquear" | "desbloquear", motivo: string): Promise<ResAdm> {

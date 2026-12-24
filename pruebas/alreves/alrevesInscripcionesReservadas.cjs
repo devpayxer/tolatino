@@ -3,9 +3,6 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, L = 'apps/web/lib/', G = 'inscripcionesReservadas', I = L + 'inscripciones.ts', N = L + 'ninos.ts', NP = L + 'ninos-privado.ts', A = L + 'admin-tx.ts', X = L + 'datos/exportar.ts', M1 = 'packages/db/migrations/0815_inscripciones_reservadas.sql', M2 = 'packages/db/migrations/0816_avisos_inscripciones_reservadas.sql';
 const casos = [
-  [N, "l.status = 'valid' and licencia_vale(l.id)", 'licencia_vale(l.id)', 'la licencia del cuidado sin mirar su estado'],
-  [N, 'licencia_vale(l.id) and ', '', 'la licencia del cuidado sin la cuenta común'],
-  [N, 'estado: L.vigente ? "valid" :', 'estado: L.status === "valid" ? "valid" :', 'la herramienta enseña vigente una licencia con su fecha pasada'],
   [N, 'coalesce(l.expires_on, l.next_review) >= hoy_en_ciudad(b.city_id)', 'true', 'la fecha de la licencia no se mira'],
   [I, 'await noRecibeNinos(c, x.id, x.kn)', 'null', 'inscribirse sin mirar la regla'],
   [I, 'await negocioNoRecibeNinos(c, negocio)', 'null', 'confirmar sin mirar la regla'],
@@ -27,7 +24,7 @@ const casos = [
   [I, 'guardian_v: TUTOR.v, ', '', 'el tutor sin versión'],
   [L + 'operacion-delicada.ts', 'or negocio_delicado(${o}.business_id)', '', 'sin la lista de la base'],
   [A, "case when not ${OPERACION_DELICADA(\"o\")} then o.details->'group'->>'es' end", "o.details->'group'->>'es'", 'Transacciones dice el grupo'],
-  [X, 'case when not ${OPERACION_DELICADA("o")} and ${VE_LA_NOTA("o")} then o.customer_note end', 'case when ${VE_LA_NOTA("o")} then o.customer_note end', 'el archivo del negocio con la nota'],
+  [X, 'case when not ${OPERACION_DELICADA("o")} then o.customer_note end', 'o.customer_note', 'el archivo del negocio con la nota'],
   [X, 'chat_threads: "conversacion_reservada(chat_threads.business_id)",', '', 'el equipo lee la última línea de la conversación'],
   [X, 'user_insurances: "true",', '', 'el equipo lee el seguro'],
   [M1, 'where h.id = p_hilo), true)', 'where h.id = p_hilo), false)', 'un hilo que no se ve sale entero'],

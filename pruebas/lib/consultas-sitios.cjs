@@ -15,7 +15,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 // Lee un literal que empieza en t[i] (ya pasada su comilla q). Cada `${expr}` se le pide al resolvedor: devuelve la lista de textos que puede
 // valer (una constante, la llamada a una función que arma un trozo con argumentos fijos, un ternario de textos…) o null si no se puede saber.
 // El literal vale entonces el producto de todas las listas (`alts`, hasta MAX_ALTS). `exprs` junta las `${…}` que no se pudieron resolver.
-const MAX_ALTS = 256, TOPE = 24; // TOPE: hasta dónde se siguen los trozos dentro de trozos (era 8; el reloj de los pedidos tarde llega a 14)
+const MAX_ALTS = 256;
 function leer(t, i, q, resolver, prof = 0) {
   let alts = [''], armada = false, conPiezas = false, mucho = false; const exprs = [];
   for (; i < t.length; i++) {
@@ -23,7 +23,7 @@ function leer(t, i, q, resolver, prof = 0) {
     if (ch === '\\') { const sig = t[i + 1]; const c = sig === 'n' ? '\n' : sig === 't' ? '\t' : sig; alts = alts.map((a) => a + c); i++; continue; }
     if (q === '`' && ch === '$' && t[i + 1] === '{') {
       let k = i + 2, hondo = 1; for (; k < t.length && hondo; k++) { if (t[k] === '{') hondo++; else if (t[k] === '}') hondo--; }
-      const expr = t.slice(i + 2, k - 1).trim(), v = prof < TOPE ? resolver(expr, prof + 1) : null;
+      const expr = t.slice(i + 2, k - 1).trim(), v = prof < 14 ? resolver(expr, prof + 1) : null;
       if (v == null) { armada = true; exprs.push(expr); }
       else {
         conPiezas = true;
@@ -109,7 +109,7 @@ function sitios(raiz) {
       // Un número fijo en una lista (`const A = 1, B = 30_000;`).
       const n = t && new RegExp(',\\s*' + esc(nombre) + '\\s*(?::\\s*number\\s*)?=\\s*(-?\\d[\\d_]*(?:\\.\\d+)?)\\s*[,;]').exec(t);
       if (n) v = [n[1].replace(/_/g, '')];
-      else { const o = origenDe(f, nombre); if (o && prof < TOPE) v = constante(o.f, o.nombre, prof + 1); }
+      else { const o = origenDe(f, nombre); if (o && prof < 14) v = constante(o.f, o.nombre, prof + 1); }
     }
     memoC.set(k, v); return v;
   };
@@ -163,7 +163,7 @@ function sitios(raiz) {
   // (una lista de textos, o `{ def }` si el parámetro es una función).
   function ev(f, expr, env, prof) {
     expr = expr.trim().replace(/\s+as\s+(const|string|number)$/, '');
-    if (!expr || prof > TOPE + 4) return null;
+    if (!expr || prof > 18) return null;
     if (expr[0] === '(' && cierra(expr, 0) === expr.length - 1) return ev(f, expr.slice(1, -1), env, prof + 1);
     const q0 = expr[0];
     if (q0 === '`' || q0 === '"' || q0 === "'") {

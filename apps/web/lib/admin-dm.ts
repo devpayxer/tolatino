@@ -57,14 +57,6 @@ export async function ocultarDm(c: PoolClient, threadId: string, mensaje: string
       returning m.id::text, m.sender_user_id::text as autor`, [threadId, String(mensaje ?? "0").replace(/\D/g, "") || "0", motivo, staffId])).rows[0] ?? null;
 }
 
-/* 23 dic (COM-10) · Quién escribió los mensajes que el equipo ocultó en esta conversación, y cuándo (nunca el texto): lib/reporte-resultado.ts dice con esto si
-   hubo medidas. Antes de cerrar los reportes, con quien pide ya declarado. */
-export async function ocultosDm(c: PoolClient, threadId: string) {
-  return (await c.query<{ quien: string | null; negocio: boolean; en: number }>(
-    `select cuenta_que_queda(m.sender_user_id)::text as quien, false as negocio, extract(epoch from m.hidden_at)::float8 as en from dm_messages m
-      where m.thread_id = $1::bigint and m.hidden_at is not null and m.hidden_by is not null and ${CON_REPORTE("m.thread_id")}`, [threadId])).rows;
-}
-
 /* 5d · Apelación de un mensaje oculto: el equipo ve SOLO ese mensaje y solo mientras la apelación está abierta (CON_APELACION, la
    otra llave de dmSoloConReporte); levantarla lo vuelve a mostrar. Nunca el resto de la conversación. */
 const CON_APELACION = (m: string) => `exists (select 1 from appeals ap where ap.target_kind = 'dm_message' and ap.target_id = ${m}::text and ap.status = 'open')`;

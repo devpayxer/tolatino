@@ -76,7 +76,7 @@ base de datos: no hay manera de saltárselo.
 | Borrar | Sale del muro al instante; **Deshacer** durante 10 segundos la devuelve a su lugar. Después ya no está para nadie (nada se borra de la base: queda como borrada). |
 | Votar lo tuyo | «Lo tuyo lo votan los demás.» |
 | Votar dos veces | El mismo toque quita tu voto; el otro lo cambia. Un voto por persona. |
-| Encuesta | Un voto por persona y por aparato, no se cambia; los % se ven después de votar; al cerrar ya no se vota, todos ven el resultado y llega un aviso a quien la publicó y a quienes votaron. |
+| Encuesta | Un voto, no se cambia; los % se ven después de votar; al cerrar ya no se vota, todos ven el resultado y llega un aviso a quien la publicó y a quienes votaron. |
 | Bloqueaste o te bloquearon | No ven nada el uno del otro (bloqueo mutuo e invisible). |
 | To'Latino oculta tu publicación | Sale del muro para todos; tú la sigues viendo con el motivo y recibes un aviso (sin SMS). Si se restaura, vuelve y te avisamos. |
 | Ubicación | Tu publicación lleva el **centro de tu barrio** (o de la ciudad si no tienes barrio), nunca tu GPS ni tu dirección. La distancia se mide contra ese centro. |

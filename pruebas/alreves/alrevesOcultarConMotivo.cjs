@@ -6,19 +6,16 @@ const R = ENT.RAIZ, G = 'ocultarConMotivo';
 const casos = [
   ['apps/web/app/admin/acciones-negocios.ts', 'status_by = $4, hidden_cause = $5,', 'status_by = $4,', 'un negocio se oculta sin guardar la causa'],
   ['apps/web/lib/evt-revision.ts', ', hidden_cause = $4 where', ' where', 'un evento se oculta sin guardar la causa'],
-  ['apps/web/app/admin/acciones-colas.ts', 'if (accion === "ocultar" && !k) return no(FALTA_CAUSA(E2));\n  const k0 = k;', 'const k0 = k;', 'la cola oculta sin causa'],
+  ['apps/web/app/admin/acciones-colas.ts', 'if (accion === "ocultar" && !k) return no(FALTA_CAUSA(E2));', '', 'la cola oculta sin causa'],
   ['apps/web/app/admin/acciones-eventos.ts', 'if (ocultar && !k) return no(FALTA_CAUSA(E2));', '', 'un evento se oculta sin causa'],
-  ['apps/web/app/admin/Colas.tsx', 'elegir: elegirCausa(E2), previo: previoNegocio(n.id, E2), nota: "persona", hacer: (m, x) => decidirNuevo', 'nota: "persona", hacer: (m, x) => decidirNuevo', 'la cola no lo pregunta'],
+  ['apps/web/app/admin/Colas.tsx', 'elegir: elegirCausa(E2), nota: "persona", hacer: (m, x) => decidirNuevo', 'nota: "persona", hacer: (m, x) => decidirNuevo', 'la cola no lo pregunta'],
   ['apps/web/app/admin/Contenido.tsx', 'x.k === "vac" ? elegirCausa(E2) : undefined', 'false ? elegirCausa(E2) : undefined', 'Contenido no lo pregunta'],
   ['apps/web/lib/ayuda-estafa.ts', "hidden_cause = 'seguridad', ", '', 'una estafa confirmada queda sin causa'],
   ['apps/web/lib/causa-oculto.ts', 'items: [', 'ini: "otra", items: [', 'la causa viene marcada', 'e2e'],
   ['apps/web/lib/causa-oculto.ts', 'x === "seguridad" || x === "otra" ? x : null', 'x as CausaOculto', 'cualquier valor vale', 'e2e-sola'],
   ['apps/web/app/admin/acciones-negocios.ts', 'if (quitar && !k) return no(FALTA_CAUSA(E2));', '', 'una persona se quita sin causa', 'e2e'],
-  ['apps/web/app/admin/acciones-negocios.ts', '  if (!k) return no(FALTA_CAUSA(E2));', '  if (false && !k) return no(FALTA_CAUSA(E2));', 'la condición de la causa no se cumple nunca'],
+  ['apps/web/app/admin/acciones-negocios.ts', 'if (estado === "hidden" && !k) return no(FALTA_CAUSA(E2));', 'if (false && !k) return no(FALTA_CAUSA(E2));', 'la condición de la causa no se cumple nunca'],
   ['apps/web/app/admin/acciones-negocios.ts', 'else null end, hidden_cause = $5, updated_at', 'else null end, updated_at', 'una persona se quita sin guardar la causa'],
-  ['apps/web/app/admin/acciones-colas.ts', 'q.subject_id, true, m, false, k0)', 'q.subject_id, true, m)', 'un reporte oculta una propiedad sin pasar la causa'],
-  ['apps/web/app/admin/acciones-colas.ts', 'N.vacanteOcultar(b, t, true, razon, "otra")', 'N.vacanteOcultar(b, t, true, razon)', 'un aviso de derechos oculta sin pasar la causa'],
-  ['apps/web/app/admin/ColasReportes.tsx', 'elegir: elegirCausa(E2), ', '', 'la cola de reportes no lo pregunta'],
   ['apps/web/app/admin/acciones-negocios.ts', 'else null end, hidden_cause = $5, updated_at', 'else null end, hidden_cause = null, updated_at', 'la causa se guarda vacía'],
 ];
 const guardian = () => { const r = spawnSync('node', ['guardianes/run.mjs', '--solo', G], { cwd: R, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); return `${r.stdout || ''}${r.stderr || ''}`; };

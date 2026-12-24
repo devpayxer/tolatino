@@ -128,7 +128,7 @@ export function NovTab({ v, logo, sesion, es, onItem, onHoras }: { v: NovedadesF
           {P.opts.map((o, j) => {
             const pc = tot ? Math.round((100 * o.n) / tot) : 0, on = P.mine === j;
             return (
-              <button key={j} type="button" disabled={voto || P.aparato} onClick={() => hacer(() => novEncuesta(p.id, j))} className="relative box-border flex min-h-[46px] items-center gap-2.5 overflow-hidden rounded-xl bg-paper px-3.5 py-3 text-left">
+              <button key={j} type="button" disabled={voto} onClick={() => hacer(() => novEncuesta(p.id, j))} className="relative box-border flex min-h-[46px] items-center gap-2.5 overflow-hidden rounded-xl bg-paper px-3.5 py-3 text-left">
                 <span className="absolute inset-y-0 left-0 transition-[width] duration-[400ms]" style={{ width: voto ? `${pc}%` : "0%", background: on ? "rgba(75,55,245,.14)" : "rgba(11,14,18,.05)" }} />
                 <span className={`relative min-w-0 flex-1 text-[13.5px] leading-[1.3] ${on ? "font-extrabold" : "font-bold"}`}>{o.l}</span>
                 {voto && <span className="relative font-display text-[13px] font-bold tracking-[-0.02em]">{pc}%</span>}
@@ -136,9 +136,8 @@ export function NovTab({ v, logo, sesion, es, onItem, onHoras }: { v: NovedadesF
             );
           })}
           <div className="mt-1 text-[12.5px] font-medium leading-[1.4] text-ink/60">
-            {sc1(`${tot} ${E2("VOTOS", "VOTES")}${P.closesH != null ? E2(` · CIERRA EN ${P.closesH} H`, ` · CLOSES IN ${P.closesH} H`) : ""}${P.mine != null ? E2(" · YA VOTASTE", " · YOU VOTED") : ""}`)}
+            {sc1(`${tot} ${E2("VOTOS", "VOTES")}${P.closesH != null ? E2(` · CIERRA EN ${P.closesH} H`, ` · CLOSES IN ${P.closesH} H`) : ""}${voto ? E2(" · YA VOTASTE", " · YOU VOTED") : ""}`)}
           </div>
-          {P.aparato ? <div className="text-[12.5px] font-medium leading-[1.4] text-ink/60">{E2("Ya se votó desde este teléfono. En una encuesta cuenta un voto por aparato.", "Someone already voted from this phone. A poll counts one vote per device.")}</div> : null}
         </div>
       );
     }

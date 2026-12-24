@@ -29,18 +29,6 @@ export function AvisoSeFue({ negocio, aceptado, cancela, ayuda = true, es }: { n
   );
 }
 
-/* S-46 · Lo suyo ya había empezado cuando el equipo frenó el negocio: su pago está en revisión, con la hora en que se le contesta (lib/pago-en-revision.ts). */
-export function AvisoPagoEnRevision({ antes, es }: { antes: string; es: boolean }) {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  return (
-    <div data-pago-en-revision role="note">
-      <InfoCard label={E2("SOBRE TU PAGO", "ABOUT YOUR PAYMENT")}>
-        <div className={TXT}>{E2(`Estamos revisando tu pago. Te contestamos antes de ${antes}.`, `We are reviewing your payment. We will answer you before ${antes}.`)}</div>
-      </InfoCard>
-    </div>
-  );
-}
-
 export function PaginaSeFue({ x, es }: { x: NegocioIdo; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
   return (

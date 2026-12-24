@@ -5,7 +5,6 @@ import { tx } from "@/lib/db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { asignarRepartidor, invitarRepartidor, quitarRepartidor } from "@/lib/repartidor";
 import { usd } from "@/lib/dinero-comun";
-import type { PasePanel } from "@/lib/repartidor-pase-comun";
 import type { Res } from "./acciones";
 
 /* Tus repartidores y el despacho (Panel › Entrega y el detalle del pedido). Invitar y quitar piden «Entrega» (dlv);
@@ -96,32 +95,8 @@ export async function repAsignar(id: string, numero: string, rid: string | null)
   if (!a) return SIN_ACCESO;
   const r = await asignarRepartidor(a.negocio.id, String(numero ?? ""), rid === null ? null : String(rid), a.yo.id, (c) => auditar(c, a, rid ? "pedido.asignar_repartidor" : "pedido.quitar_repartidor", { pedido: `#${numero}` }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
-  if (r.avisos?.length) await (await import("@/lib/repartidor-pase")).avisarPase(r.avisos).catch(() => undefined);
   if (r.aviso) await (await import("@/lib/avisos")).avisar(r.aviso.uid, "drv_assigned", r.aviso.vars, { href: `/repartidor?p=${numero}`, ref: ["order", String(numero)] });
   return { ok: true };
-}
-/* repartidor2-6 · «Pasar a otro repartidor»: un pedido que ya salió. Cambia de manos cuando la otra persona confirma en su app que lo tiene. */
-export async function repPasar(id: string, numero: string, rid: string, razon: string, donde: string): Promise<Res> {
-  const a = await entrar(id, "ord", "dlv");
-  if (!a) return SIN_ACCESO;
-  const P = await import("@/lib/repartidor-pase");
-  const r = await P.pedirPase(a.negocio.id, String(numero ?? ""), String(rid ?? ""), String(razon ?? ""), String(donde ?? ""), a.yo.id, (c) => auditar(c, a, "pedido.pasar_repartidor", { pedido: `#${numero}`, razon: String(razon) }));
-  if (!r.ok) return { ok: false, mensaje: r.msg };
-  await P.avisarPase(r.avisos).catch(() => undefined);
-  return { ok: true };
-}
-export async function repPasarCancelar(id: string, numero: string): Promise<Res> {
-  const a = await entrar(id, "ord", "dlv");
-  if (!a) return SIN_ACCESO;
-  const P = await import("@/lib/repartidor-pase");
-  const r = await P.cancelarPase(a.negocio.id, String(numero ?? ""), (c) => auditar(c, a, "pedido.pasar_cancelar", { pedido: `#${numero}` }));
-  if (!r.ok) return { ok: false, mensaje: r.msg };
-  await P.avisarPase(r.avisos).catch(() => undefined);
-  return { ok: true };
-}
-export async function repPasarVer(id: string, numero: string): Promise<PasePanel | null> {
-  const a = await entrar(id, "ord", "dlv");
-  return a ? (await import("@/lib/repartidor-pase")).paseDelPanel(a.negocio.id, String(numero ?? "")) : null;
 }
 
 /* W2 (LAUNCH «Proponer términos al repartidor fijo desde el panel») · El negocio propone el turno, el pago por entrega ($0 a $100) y cada cuánto a UNO de sus

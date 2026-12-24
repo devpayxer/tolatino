@@ -85,10 +85,6 @@ export async function esperanRespuesta(negocio: string, partes: ParteViva[], hac
          from operations o join h on true left join operation_encargos e on e.operation_id = o.id
         where o.business_id = $1 and o.sent_at > now() - make_interval(secs => $3::float8) and o.status not in ('pending', 'cancelled', 'declined', 'expired')
           and exists (select 1 from operation_events v where v.operation_id = o.id and v.kind = 'accepted' and v.actor = 'system')
-       union all -- S-89 · un pedido aceptado que pasó su hora sin estar listo (suena una vez, cuando se le avisa)
-       select case when e.operation_id is not null then 'encargos' else 'pedidos' end, true, false
-         from operation_delays d join operations o on o.id = d.operation_id left join operation_encargos e on e.operation_id = o.id
-        where d.business_id = $1 and d.warned_at > now() - make_interval(secs => $3::float8) and o.status = 'confirmed'
        union all -- el cliente pidió cambiar una mesa o una cita ya confirmada
        select 'mesas', false, coalesce(not h.abierto and (o.scheduled_at at time zone h.tz)::date > h.hoy, false) from operations o join h on true where o.business_id = $1 and o.kind = 'table' and o.status = 'confirmed' and o.scheduled_at > now() - interval '1 day'
           and exists (select 1 from change_proposals p where p.operation_id = o.id and p.side = 'customer' and p.status = 'open' and (p.respond_by is null or p.respond_by > now()))

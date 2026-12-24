@@ -33,9 +33,9 @@ const casos = [
   ['soporteDevolverConTope', E, 'const a = await cobros.anotarDevolucionPago(c, { paymentId: fx.pid, centavos: fx.amount,', 'const a = await cobros.anotarDevolucionPago(c, { paymentId: fx.pid, centavos: cents,'],
   ['soporteDevolverConTope', E, 'const puedeDevolverRol = (s: Staff) =>', 'const TOPE_SOP = 5000; void TOPE_SOP;\nconst puedeDevolverRol = (s: Staff) =>'],
   // compaTapaSecretos
-  ['compaTapaSecretos', T, 't = t.replace(/(?:\\d[ -]?){12,18}\\d/g, (m, i: number) => (DOS_FONOS.test(t.slice(i, i + 60)) || (/(?:^|[^\\d+])\\+$/.test(antes(t, i, 2)) && cifras(m).length <= 15) || ANIOS(m.trim().split(/[ -]+/)) ? m : luhn(m.replace(/\\D/g, "")) ? TAPADO : m));', ''],
+  ['compaTapaSecretos', T, 't = t.replace(/(?:\\d[ -]?){12,18}\\d/g, (m) => (luhn(m.replace(/\\D/g, "")) ? TAPADO : m));', ''],
   ['compaTapaSecretos', T, '  [/(^|[^\\d])(\\d{3}[- ]\\d{2}[- ]\\d{4})(?!\\d)/g, (_m, a: string) => `${a}${TAPADO}`],', ''],
-  ['compaTapaSecretos', T, '[/\\b(contrase[ñn]a|password|passcode|clave(?=', '[/\\b(contrase[ñn]a|passcode|clave(?='],
+  ['compaTapaSecretos', T, '[/\\b(contrase[ñn]a|password|passcode|clave)(\\s*(?:es|is|:|=)\\s*|\\s+)(\\S{3,})/gi', '[/\\b(contrase[ñn]a|passcode|clave)(\\s*(?:es|is|:|=)\\s*|\\s+)(\\S{3,})/gi'],
   // 9b-3 · support_messages_antes la redefine 0124 (la última manda).
   ['compaTapaSecretos', 'packages/db/migrations/0124_compa_admin_config.sql', "  if texto_con_secretos(new.body) then raise exception 'support_sin_secretos", "  if false then raise exception 'support_sin_secretos"],
   ['compaTapaSecretos', L, "values ($1, $2, 'user', $3, $4, $5::uuid)`, [k.id, k.city_id, q.userId, t.texto || null, f]);", "values ($1, $2, 'user', $3, $4, $5::uuid)`, [k.id, k.city_id, q.userId, crudo || null, f]);"],

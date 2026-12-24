@@ -54,7 +54,6 @@ const accion = (re) => [...acciones].reverse().find((x) => re.test(x.body));
 const repetir = async (ctx, cap, body) => (await (await ctx.request.post(cap.url, { headers: { 'next-action': cap.a, 'content-type': 'text/plain;charset=UTF-8', origin: B, accept: 'text/x-component' }, data: body ?? cap.body })).text());
 
 (async () => {
-  require('../lib/negocio-nuevo.cjs').sinTopeDe('private_event', '5705550122', '5705550299', '5705550444'); // el tope por persona cuenta lo que otras pruebas pidieron hoy
   require('../lib/negocio-nuevo.cjs').sinTopeDeAyuda('5705550122'); // 9b-1 · el tope de 5 ayudas al día de Marisol (ver lib)
   const ADMID = uid(ADM), U1 = uid(C1), U2 = uid(C2), U3 = uid(C3), UY = uid(YESENIA);
   const PREFS = Object.fromEntries([U1, U2, U3, UY].map((u) => [u, sql(`select notif_prefs::text from users where id = '${u}'`)]));

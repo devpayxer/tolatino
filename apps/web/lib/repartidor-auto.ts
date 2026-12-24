@@ -1,7 +1,7 @@
 import "server-only";
 import { valor } from "./config";
 import { db } from "./db";
-import { detPanel, encargoEnSuDiaSql, KIND_REPARTO, yaSalioSql } from "./reparto-comun";
+import { detPanel, encargoEnSuDiaSql, KIND_REPARTO } from "./reparto-comun";
 import { ofrecer } from "./repartidor-ofertas";
 
 /* 9n-4 · Repartidor: la asignación automática y los pedidos programados con recordatorio (LAUNCH L1787; fase9 §6 #21; la oferta con cuenta
@@ -27,7 +27,7 @@ export async function asignarSolos(solo: { negocio: string; numero: string } | n
        from cities ci, businesses b
       where ci.id = o.city_id and b.id = o.business_id and o.kind = 'order' and coalesce(o.mode, 'pickup') = 'delivery' and o.status = 'confirmed' and o.scheduled_at is not null
         and coalesce(o.stage, '') <> 'delivered' and not (o.details ? 'rec_prog') and o.ready_at <= now() + make_interval(mins => $1::int) and o.ready_at > now() - interval '30 minutes'
-      returning o.number as numero, o.business_id as biz, to_char((o.scheduled_at + make_interval(mins => o.extra_min)) at time zone ci.timezone, 'FMHH12:MI AM') as hora,
+      returning o.number as numero, o.business_id as biz, to_char(o.scheduled_at at time zone ci.timezone, 'FMHH12:MI AM') as hora,
                 (select d.user_id::text from delivery_drivers d where d.id = o.driver_id and d.status = 'active') as drv, b.name as negocio`, [antes])).rows;
   // 27 nov (9t9, los barridos que no son de dinero, 2ª tanda) · Cada pedido por su cuenta (lib/barrido-uno.ts). El recordatorio ya quedó anotado arriba
   // (una vez), así que un aviso que no sale es alguien que no se entera: antes se perdía en silencio; ahora la tarea sale fallida diciendo cuál y los de
@@ -43,12 +43,12 @@ export async function asignarSolos(solo: { negocio: string; numero: string } | n
     `select o.number as numero, o.business_id as biz, (select count(*)::int from delivery_offers f where f.operation_id = o.id and f.created_by is null) as n
        from operations o join delivery_settings d on d.business_id = o.business_id
       where d.auto_offer and coalesce(d.who, 'team') <> 'external' and o.kind in ${KIND_REPARTO} and coalesce(o.mode, 'pickup') = 'delivery' and o.status = 'confirmed'
-        and o.driver_id is null and coalesce(o.stage, '') <> 'delivered' and not ${yaSalioSql("o")} and not (o.details ? 'rep_nadie') and ${encargoEnSuDiaSql("o")}
-        and not exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and (not drive_estado_final(dd.status) or dd.picked_up_at is not null))
+        and o.driver_id is null and coalesce(o.stage, '') <> 'delivered' and not (o.details ? 'rep_nadie') and ${encargoEnSuDiaSql("o")}
+        and not exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and not drive_estado_final(dd.status))
         and not (coalesce((drive_regla_negocio(o.business_id)).drive_mode, 'off') = 'always' and flag_en_ciudad('reparto.drive', o.city_id)
                  and exists (select 1 from operation_drive_splits s where s.operation_id = o.id))
         and (o.kind = 'order' and (o.scheduled_at is null or o.ready_at <= now() + make_interval(mins => $1::int))
-             or o.kind = 'market_order' and o.status_detail = 'listo' and o.scheduled_at + make_interval(mins => o.extra_min) <= now() + make_interval(mins => $1::int))
+             or o.kind = 'market_order' and o.status_detail = 'listo' and o.scheduled_at <= now() + make_interval(mins => $1::int))
         and not exists (select 1 from delivery_offers f where f.operation_id = o.id and f.status = 'open' and f.expires_at > now())
         and ($2::text is null or (o.business_id = $2 and o.number = $3))
       order by o.ready_at, o.id limit 50`, [antes, solo?.negocio ?? null, solo?.numero ?? null])).rows;

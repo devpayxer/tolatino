@@ -1,5 +1,4 @@
 import "server-only";
-import { DE_SU_APARATO_SQL } from "./voto-aparato";
 import type { PoolClient } from "pg";
 import { db, tx } from "./db";
 import { centroSQL, type Punto } from "./punto";
@@ -101,27 +100,27 @@ export type Fila = {
 
 /* Votos, guardados y voto de encuesta de quien mira, para una página entera (una consulta). */
 async function propios(ids: string[], viewer: string) {
-  if (!ids.length) return new Map<string, { v: number; s: boolean; o: number | null; a: boolean }>();
-  const r = await db().query<{ id: string; v: number | null; s: boolean; o: number | null; a: boolean }>(
-    `select x.id::text, v.v, s.post_id is not null as s, pv.opt as o, pv.opt is null and exists (select 1 from com_poll_votes va where va.post_id = x.id and ${DE_SU_APARATO_SQL("va.user_id", "$2::uuid", "null::uuid")}) as a
+  if (!ids.length) return new Map<string, { v: number; s: boolean; o: number | null }>();
+  const r = await db().query<{ id: string; v: number | null; s: boolean; o: number | null }>(
+    `select x.id::text, v.v, s.post_id is not null as s, pv.opt as o
        from unnest($1::bigint[]) as x(id)
        left join com_votes v on v.target_kind = 'post' and v.target_id = x.id and v.user_id = $2
        left join com_saves s on s.post_id = x.id and s.user_id = $2
        left join com_poll_votes pv on pv.post_id = x.id and pv.user_id = $2`, [ids, viewer]);
-  return new Map(r.rows.map((x) => [x.id, { v: x.v ?? 0, s: x.s, o: x.o, a: x.a }]));
+  return new Map(r.rows.map((x) => [x.id, { v: x.v ?? 0, s: x.s, o: x.o }]));
 }
 
 /* La encuesta como la ve quien mira (prototipo: show = voted || closed): los votos y los % (los calcula el servidor) solo después
-   de votar o al cerrar; antes no salen del servidor. Si ya se votó desde su aparato con otra cuenta tampoco: con pocos votos dirían qué votó esa persona. */
-export function encuesta(opts: string[], conteo: number[], mio: number | null, cierra: string, cerrada: boolean, aparato = false): NonNullable<Pub["encuesta"]> {
+   de votar o al cerrar; antes no salen del servidor. */
+export function encuesta(opts: string[], conteo: number[], mio: number | null, cierra: string, cerrada: boolean): NonNullable<Pub["encuesta"]> {
   const ver = mio != null || cerrada, n = opts.map((_, i) => (ver ? conteo[i] ?? 0 : 0)), pc = porcentajes(n);
-  return { opts: opts.map((l, i) => ({ l, n: n[i]!, pc: pc[i]! })), mio, total: ver ? n.reduce((a, x) => a + x, 0) : 0, cierra, cerrada, ver, aparato };
+  return { opts: opts.map((l, i) => ({ l, n: n[i]!, pc: pc[i]! })), mio, total: ver ? n.reduce((a, x) => a + x, 0) : 0, cierra, cerrada, ver };
 }
 
 export async function armar(filas: Fila[], viewer: string): Promise<Pub[]> {
   const [mio, A] = await Promise.all([propios(filas.map((f) => f.id), viewer), autores(filas.map((f) => f.autor).filter((x): x is string => !!x))]);
   return filas.map((f) => {
-    const p = mio.get(f.id) ?? { v: 0, s: false, o: null, a: false }, oficial = f.author_kind === "official";
+    const p = mio.get(f.id) ?? { v: 0, s: false, o: null }, oficial = f.author_kind === "official";
     const a: Autor = oficial ? { id: null, nombre: f.oficial?.es ?? "To'Latino", ini: "TL", foto: SELLO_OFICIAL, rango: 0, oficial: true } : (({ ciudad: _c, ...x }) => (void _c, x))(A(f.autor!));
     const lugar: Bi = oficial ? { es: f.ciudad_nombre, en: f.ciudad_nombre } : f.invitado ? { es: `Invitado · de ${f.invitado}`, en: `Visitor · from ${f.invitado}` } : f.zona ?? { es: f.ciudad_nombre, en: f.ciudad_nombre };
     const mia = !!f.autor && f.autor === viewer;
@@ -133,7 +132,7 @@ export async function armar(filas: Fila[], viewer: string): Promise<Pub[]> {
       negocio: f.biz_id ? { id: f.biz_id, nombre: f.biz_name!, meta: { es: meta("es"), en: meta("en") }, foto: f.biz_foto, verificado: f.biz_ver, para: f.para ?? [] } : null,
       fotos: f.fotos ?? [], revision: mia ? f.revision ?? 0 : 0,
       fuente: f.fuente_url && f.fuente_medio ? { url: f.fuente_url, medio: f.fuente_medio, dominio: dominioDe(f.fuente_url) } : null,
-      encuesta: f.opts ? encuesta(f.opts, f.conteo, p.o, f.cierra!, f.cerrada, p.a) : null,
+      encuesta: f.opts ? encuesta(f.opts, f.conteo, p.o, f.cierra!, f.cerrada) : null,
       up: f.up, dn: f.dn, score: f.score, miVoto: p.v, guardada: p.s, comentarios: f.cms,
     };
   });

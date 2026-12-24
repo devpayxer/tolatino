@@ -41,11 +41,11 @@ const barrer = async () => { await app('apps/web/lib/ninos-privado.ts').purgarNi
   const G = copia('guarderia-mis-angelitos'), g1 = servicio(G, 'Tiempo completo', 'semana');
   const banda = uno(`insert into care_openings (business_id, city_id, band_min, band_max, label, openings, sort) values ('${G}', 'hzl', 4, 5, ${J({ es: '4 y 5 años', en: 'Ages 4 and 5' })}, 9, 0) returning id`);
   const hijo = { para: 'hijo', tutor: true, nino: NINO, banda };
-  sql(`insert into licenses (business_id, kind, title, status, expires_on, checked_at, city_id) values ('${G}', 'pa_dhs_childcare', '{}'::jsonb, 'valid', '${hoy(0)}', now(), 'hzl')`);
+  sql(`insert into licenses (business_id, kind, title, status, next_review, city_id) values ('${G}', 'pa_dhs_childcare', '{}'::jsonb, 'valid', '${hoy(0)}', 'hzl')`);
   const a = await pide(I, G, g1, hijo); ok(a.ok, `con la licencia vigente (vence hoy) recibe (${a.ok ? a.numero : a.msg.es})`);
   await I.anotarmeEspera(U, G, g1, null, banda);
-  sql(`update licenses set next_review = null, expires_on = null, sin_fecha_hasta = '${hoy(0)}' where business_id = '${G}'`); ok((await P.inscPublica(G)).booking === true, 'verificada y sin ninguna fecha: recibe hasta su plazo');
-  const casos = [["sin_fecha_hasta = '" + hoy(-1) + "'", 'sin ninguna fecha y pasado su plazo'], ["sin_fecha_hasta = '" + hoy(10) + "', next_review = '" + hoy(-1) + "'", 'sin vencimiento escrito y la fecha de revisión ya pasó'], ["expires_on = '" + hoy(-1) + "', checked_at = now()", 'la fecha ya pasó'], ["expires_on = null, next_review = '" + hoy(90) + "', status = 'expired'", 'vencida'], ["status = 'review'", 'en trámite'], ["status = 'withdrawn'", 'sin licencia']];
+  sql(`update licenses set next_review = null, expires_on = null where business_id = '${G}'`); ok((await P.inscPublica(G)).booking === true, 'verificada y sin ninguna fecha: recibe, como siempre');
+  const casos = [["next_review = '" + hoy(-1) + "'", 'la fecha ya pasó'], ["next_review = '" + hoy(90) + "', status = 'expired'", 'vencida'], ["status = 'review'", 'en trámite'], ["status = 'withdrawn'", 'sin licencia']];
   for (const [set, que] of casos) {
     sql(`update licenses set ${set} where business_id = '${G}'`);
     const r = await pide(I, G, g1, hijo, D), e = await I.anotarmeEspera(D, G, g1, null, banda), f = await P.inscPublica(G), h = await N.herramientaNinos(G);
@@ -56,7 +56,7 @@ const barrer = async () => { await app('apps/web/lib/ninos-privado.ts').purgarNi
   ok(!of.ok && /licencia/.test(of.msg.es), 'sin licencia no se ofrece un cupo de la lista');
   ok(a.ok && op(a.numero).status === 'pending' && priv(a.numero) === 'nino|true', 'lo que ya estaba pedido sigue');
   if (a.ok) {
-    const nr = (r) => !r.ok && /licencia/.test(r.msg.es), licencia = (st) => sql(`update licenses set status = '${st}', expires_on = ${st === 'valid' ? `'${hoy(30)}'` : 'null'}, checked_at = now() where business_id = '${G}'`);
+    const nr = (r) => !r.ok && /licencia/.test(r.msg.es), licencia = (st) => sql(`update licenses set status = '${st}', next_review = '${hoy(st === 'valid' ? 30 : -1)}' where business_id = '${G}'`);
     licencia('expired');
     ok(nr(await I.responderInsc(G, a.numero, 'confirmar', D)) && op(a.numero).status === 'pending', 'pendiente y la licencia venció: confirmar no pasa, con el porqué, y sigue pendiente');
     sql(`update operations set status = 'change_proposed', respond_by = now() + interval '1 day' where number = '${a.numero}'`);

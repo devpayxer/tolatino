@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
   const a = await accesoPanel(negocio, "page");
   if (!a) return err(403, "No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
   const plan = (await db().query<{ plan: string }>(`select plan from business_stats_cache where business_id = $1`, [a.negocio.id])).rows[0]?.plan ?? "free";
-  if (plan !== "pro") return err(403, "El video de presentación no está en tu plan.", "The intro video is not in your plan.");
+  if (plan !== "pro") return err(403, "El video de presentación es de Pro.", "The intro video is a Pro feature.");
   if (!mediosListos() || !videoListo()) return err(503, "Subir videos no está disponible en este momento. Prueba en un rato.", "Video upload isn’t available right now. Try again later.");
   if (Number(req.headers.get("content-length") ?? 0) > MAX + 64 * 1024) return err(413, "El video pesa demasiado (máximo 95 MB).", "The video is too large (95 MB max).");
   // Tope: 10 videos por negocio al día (el servicio de video es caro de correr).

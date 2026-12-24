@@ -13,7 +13,6 @@ import {
 } from "@/lib/inmuebles-comun";
 import type { InmPublica, PropPub, SvcInmPub } from "@/lib/inmuebles-publico";
 import { Barra, Caja, Datos, Hoja, Icon, Lista, Nota, Renglon, Resumen, Riel, Top, stop, type Cta, type Item, type Td, type TopT } from "./Kit4i";
-import { ReportarContenido } from "./ReportarContenido";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 type Acc = { llamar: () => void; escribir: () => void; llegar: () => void; irTab: () => void; pedir: (href: string) => void };
@@ -111,7 +110,7 @@ export function InmTab({ v, desk }: { v: InmV; desk: boolean }) {
 
 /* La hoja de una propiedad (L132–133): fotos, «Para mudarte: renta + depósito = total», lo que incluye, lo que piden, la zona, la línea
    contra estafas y el pie de vivienda justa. La de un servicio: su texto y lo que va aparte. */
-export function InmHoja({ v, sesion }: { v: InmV; sesion: boolean }) {
+export function InmHoja({ v }: { v: InmV }) {
   const { ip, E2, nm, es } = v;
   if (!v.hoja) return null;
   const p = ip.props.find((x) => x.id === v.hoja), s = p ? null : ip.servicios.find((x) => x.id === v.hoja);
@@ -169,7 +168,6 @@ export function InmHoja({ v, sesion }: { v: InmV; sesion: boolean }) {
       <Nota ic="shield" t={bi(NO_PAGUES, es)} />
       <Nota ic="key" t={E2("Ver es gratis y no te compromete. Pides el día y la hora aquí; te confirman.", "Viewing is free and commits you to nothing. Request the day and time here; they confirm.")} />
       {pie(es)}
-      <ReportarContenido kind="property" id={x.id} es={es} conSesion={sesion} volver={`/n/${ip.negocio.id}`} />
     </Hoja>
   );
 }

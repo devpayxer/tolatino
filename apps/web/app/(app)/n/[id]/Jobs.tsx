@@ -15,7 +15,7 @@ const { Icon, Chip, Tag } = UI as unknown as Record<N, ComponentType<any>>;
 
 export const TAG_APP = (es: boolean, ivOk = false): Record<string, [string, string]> => ({
   sent: [es ? "ENVIADA" : "SENT", "neutral"], seen: [es ? "VISTA" : "SEEN", "action"], contact: [es ? "TE VAN A LLAMAR" : "THEY WILL CALL", "signal"],
-  interview: [ivOk ? (es ? "ENTREVISTA CONFIRMADA" : "INTERVIEW CONFIRMED") : es ? "ENTREVISTA" : "INTERVIEW", "signal"], not_selected: [es ? "NO SELECCIONADO" : "NOT SELECTED", "danger"], withdrawn: [es ? "RETIRADA" : "WITHDRAWN", "neutral"], cut: [es ? "CERRADA" : "CLOSED", "neutral"],
+  interview: [ivOk ? (es ? "ENTREVISTA CONFIRMADA" : "INTERVIEW CONFIRMED") : es ? "ENTREVISTA" : "INTERVIEW", "signal"], not_selected: [es ? "NO SELECCIONADO" : "NOT SELECTED", "danger"], withdrawn: [es ? "RETIRADA" : "WITHDRAWN", "neutral"],
 });
 
 export function JobsTab({ jobs, negocio, sesion, es }: { jobs: VacanteFicha[]; negocio: string; sesion: boolean; es: boolean }) {

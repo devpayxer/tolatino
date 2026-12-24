@@ -4,7 +4,7 @@
    los cupones del negocio con su estado (Por aprobar · En la Comunidad · Pausado · Terminado), cuántos van este mes de su cupo, cuántos se
    usaron y cuántos códigos siguen vivos; pausar, reanudar, terminar y editar (cupo y días; la oferta solo mientras está por aprobar). El
    costo en monedas lo fija To'Latino. Pro, como Novedades. Todo del servidor. */
-import { candadoPro, ctaPro, siVendePro } from "./pro-cta";
+import { ctaPro } from "./pro-cta";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { CuponNegocio, CuponesPanel } from "@/lib/monedas-comun";
 import { diaCorto } from "@/lib/evt-comun";
@@ -60,7 +60,7 @@ export function cupBloques(c: Ctx): Sec {
         ? E2(`Queda 1 cupón canjeado por validar; vence el ${dia}. Tus cupones ya no salen en la Comunidad mientras estés en Free.`, `1 redeemed coupon is still to be validated; it expires ${dia}. Your coupons no longer show in the Community while you are on Free.`)
         : E2(`Quedan ${n} cupones canjeados por validar; el último vence el ${dia}. Tus cupones ya no salen en la Comunidad mientras estés en Free.`, `${n} redeemed coupons are still to be validated; the last one expires ${dia}. Your coupons no longer show in the Community while you are on Free.`) });
     }
-    out.push(candadoPro(c, E2("Ofrece cupones por monedas", "Offer coupons for coins"), E2("Los vecinos de la Comunidad los canjean con las monedas que ganan y te muestran su código en el local.", "Community neighbors redeem them with the coins they earn and show you their code in store.")));
+    out.push({ type: "lock", t: E2("Ofrece cupones por monedas", "Offer coupons for coins"), s: E2("Los vecinos de la Comunidad los canjean con las monedas que ganan y te muestran su código en el local.", "Community neighbors redeem them with the coins they earn and show you their code in store."), ...ctaPro(c, E2("Ver Pro", "See Pro")) });
     return { blocks: out, ed: null };
   }
   out.push(...cupValidarBloques(c));

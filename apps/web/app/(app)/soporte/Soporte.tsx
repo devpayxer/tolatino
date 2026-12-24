@@ -319,7 +319,7 @@ function Caso({ es, desk, caso, negocio, toHome, ago, toNew, hor }: {
               <div className="flex max-w-[82%] flex-col gap-2 px-[13px] py-2.5 text-[14px] font-medium leading-[1.45] [text-wrap:pretty]"
                 style={{ borderRadius: yo ? "16px 16px 4px 16px" : "16px 16px 16px 4px", background: yo ? "var(--tl-ink)" : "var(--tl-white)", color: yo ? "var(--tl-white)" : "var(--tl-ink)", border: yo ? "none" : "1px solid rgba(11,14,18,.08)" }}>
                 {m.foto ? <a href={m.foto} target="_blank" rel="noopener noreferrer" className="block h-[140px] w-[180px] max-w-full rounded-[10px] bg-photo-bg bg-cover bg-center" style={{ backgroundImage: fotoFondo(m.foto, 180) }} aria-label={E2("Foto", "Photo")} /> : null}
-                {m.oculto ? <span className="italic opacity-70">{E2("Mensaje oculto por el equipo.", "Message hidden by the team.")}</span> : m.borrado ? <span className="italic opacity-70">{E2("Se borró: traía un dato que no se guarda.", "Deleted: it had information we don’t keep.")}</span> : m.body ? <span className="whitespace-pre-wrap">{m.body}</span> : null}
+                {m.oculto ? <span className="italic opacity-70">{E2("Mensaje oculto por el equipo.", "Message hidden by the team.")}</span> : m.body ? <span className="whitespace-pre-wrap">{m.body}</span> : null}
               </div>
               <span className="text-ink/60" style={{ font: `600 8.5px ${MONO}`, letterSpacing: ".06em" }}>{ago(m.at)}</span>
             </div>

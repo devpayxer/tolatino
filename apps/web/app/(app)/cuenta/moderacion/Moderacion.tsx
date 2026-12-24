@@ -10,14 +10,13 @@ import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { AvisoMod, MisAvisos } from "@/lib/apelaciones";
-import { COSA_D, type CosaD } from "@/lib/derechos-comun";
 import { APELABLE, MAX_APELACION, MIN_APELACION } from "@/lib/moderacion-comun";
 import { pedirRevisionFoto } from "../../acciones";
 import { apelarAccion } from "./acciones";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
-export function Moderacion({ es, yo, uno, buscado, lista, derechos = [] }: { es: boolean; yo: Yo; uno: AvisoMod | null; buscado: boolean; lista: MisAvisos | null; derechos?: { numero: string; cosa: CosaD; n: number; negocio: string | null; at: string }[] }) {
+export function Moderacion({ es, yo, uno, buscado, lista }: { es: boolean; yo: Yo; uno: AvisoMod | null; buscado: boolean; lista: MisAvisos | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi();
   const [txt, setTxt] = useState(""), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
@@ -57,7 +56,7 @@ export function Moderacion({ es, yo, uno, buscado, lista, derechos = [] }: { es:
         a.k !== "sanction" && a.texto ? { k: a.k === "media" ? E2("PUBLICACIÓN", "POST") : E2(`TU ${k.es.toUpperCase()}`, `YOUR ${k.en.toUpperCase()}`), v: a.texto } : null,
         { k: E2("CUÁNDO", "WHEN"), v: dia(a.at) },
         a.hasta ? { k: E2("TERMINA", "ENDS"), v: dia(a.hasta) } : null,
-        !ap && !a.derechos ? { k: E2("PUEDES APELAR HASTA", "YOU CAN APPEAL UNTIL"), v: dia(a.vence) } : null,
+        !ap ? { k: E2("PUEDES APELAR HASTA", "YOU CAN APPEAL UNTIL"), v: dia(a.vence) } : null,
         a.href ? { k: E2("DÓNDE", "WHERE"), v: E2("Ver dónde estaba", "See where it was"), l: E2("Abrir", "Open"), on: () => router.push(a.href!) } : null,
       ] as ({ k: string; v: string; l?: string; on?: () => void } | null)[]).filter((x): x is { k: string; v: string; l?: string; on?: () => void } => !!x) },
     ];
@@ -72,8 +71,6 @@ export function Moderacion({ es, yo, uno, buscado, lista, derechos = [] }: { es:
           ? { type: "note", tone: "ok", ic: "check", t: fr ? E2("Tenías razón: tu foto se publicó.", "You were right: your photo was published.") : E2("Tenías razón: lo devolvimos.", "You were right: we restored it."), s: ap.decision ?? "" }
           : { type: "note", tone: "warn", ic: "shield", t: E2("Se mantiene la decisión. Esta revisión es final.", "The decision stands. This review is final."), s: ap.decision ?? "" });
       B.push({ type: "kv", rows: [{ k: E2("LO QUE ESCRIBISTE", "WHAT YOU WROTE"), v: ap.texto }, { k: E2("ENVIADA", "SENT"), v: dia(ap.at) }, ...(ap.decidida ? [{ k: E2("DECIDIDA", "DECIDED"), v: dia(ap.decidida) }] : [])] });
-    } else if (a.derechos) { // 24 dic · Lo oculta un aviso de derechos de autor: no se apela, se contesta desde ese aviso.
-      B.push({ type: "note", tone: "info", ic: "shield", t: E2(`Lo oculta el aviso de derechos de autor ${a.derechos}`, `Copyright notice ${a.derechos} keeps it hidden`), s: E2("No se apela: si es un error, contesta el aviso.", "It can’t be appealed: if it is a mistake, answer the notice."), a: E2("Contestar", "Answer"), onA: () => router.push(`/cuenta/derechos/${a.derechos}`) });
     } else if (a.puedeApelar) {
       B.push(fr ? { type: "sec", t: E2("Pedir revisión", "Ask for a review"), s: E2("Cuéntanos qué se ve en la foto y por qué está bien. Una persona del equipo la mira y te respondemos en 72 h. Se pide una sola vez.", "Tell us what the photo shows and why it is fine. A person on the team looks at it and we answer within 72 h. You can ask once.") }
         : { type: "sec", t: E2("Apelar", "Appeal"), s: E2("Cuéntanos por qué crees que es un error. Otra persona del equipo, no quien lo decidió, lo revisa en 72 h. Se apela una sola vez.", "Tell us why you think it is a mistake. Another person on the team, not the one who decided, reviews it within 72 h. You can appeal once.") });
@@ -86,12 +83,8 @@ export function Moderacion({ es, yo, uno, buscado, lista, derechos = [] }: { es:
 
   const L = lista ?? { items: [], decididas: [] };
   const B: (Bloque | null | false)[] = [];
-  if (!L.items.length && !L.decididas.length && !derechos.length) B.push({ type: "empty", ic: "shield", t: E2("Nada por aquí", "Nothing here"), s: E2("Si To'Latino oculta algo tuyo o te sanciona, lo ves aquí con el motivo y puedes apelar.", "If To'Latino hides something of yours or sanctions you, you see it here with the reason and can appeal.") });
+  if (!L.items.length && !L.decididas.length) B.push({ type: "empty", ic: "shield", t: E2("Nada por aquí", "Nothing here"), s: E2("Si To'Latino oculta algo tuyo o te sanciona, lo ves aquí con el motivo y puedes apelar.", "If To'Latino hides something of yours or sanctions you, you see it here with the reason and can appeal.") });
   const fotos = L.items.filter((a) => a.fotoRev), otros = L.items.filter((a) => !a.fotoRev);
-  if (derechos.length) {
-    B.push({ type: "sec", t: E2("Avisos de derechos de autor", "Copyright notices"), s: E2("Alguien dice que usa una obra suya. Toca uno para verlo y contestar.", "Someone says it uses a work of theirs. Tap one to see it and answer.") });
-    B.push({ type: "rows", rows: derechos.map((d) => ({ key: d.numero, ic: "shield", t: `${bi(COSA_D[d.cosa])}${d.n > 1 ? E2(` y ${d.n - 1} más`, ` and ${d.n - 1} more`) : ""}${d.negocio ? ` · ${d.negocio}` : ""}`, s: `${d.numero} · ${dia(d.at)}`, chev: true, on: () => router.push(`/cuenta/derechos/${d.numero}`) })) });
-  }
   if (fotos.length) {
     B.push({ type: "sec", t: E2("Tus fotos sin publicar", "Your unpublished photos"), s: E2("Toca una para ver por qué y pedir que la revise una persona.", "Tap one to see why and ask a person to review it.") });
     B.push({ type: "rows", rows: fotos.map((a) => ({ key: `${a.k}${a.id}`, ph: a.foto, phIc: true, t: que(a), s: a.fotoRev?.motivo ? bi(a.fotoRev.motivo).toUpperCase() : dia(a.at).toUpperCase(),

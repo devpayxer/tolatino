@@ -17,7 +17,7 @@ export async function llamarAlRepartidor(numero: string): Promise<{ ok: true; nu
 
 /* 9w-con (parte 3) · El chat del cliente con su repartidor (pantallas 46-47). Con la sesión de quien pidió; el servidor decide todo (lib/chat-cliente.ts): que el pedido sea suyo,
    la entrega activa, el interruptor reparto.chat_cliente de la ciudad y el tope. Nunca sale el teléfono de nadie. */
-export async function chatHilo(numero: string): Promise<{ ok: true; activo: boolean; nombre: string; msgs: { t: Bi; mio: boolean; at: string; de?: string | null }[]; restan: number } | { ok: false; msg: Bi }> {
+export async function chatHilo(numero: string): Promise<{ ok: true; activo: boolean; nombre: string; msgs: { t: Bi; mio: boolean; at: string }[]; restan: number } | { ok: false; msg: Bi }> {
   if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
   if (!(await segundaEtapaAbierta())) return { ok: false, msg: ETAPA1_MSG }; // 9dd-5 · la llamada oculta y el chat del cliente son de la segunda etapa
   const u = await yo();

@@ -1,7 +1,7 @@
 "use client";
 /* Novedades en el panel (Panel v2 · sub 'nov', det 'nov:{id}', editor 'nov:new' / 'nov:edit:{id}'). Las publicaciones y
    sus cifras llegan del servidor; el estado (en vivo, programada, terminada, oculta) se deriva de sus fechas. */
-import { candadoPro, ctaPro, siVendePro } from "./pro-cta";
+import { ctaPro } from "./pro-cta";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { ItemNov, NovPanel, NovPanelDet, Tipo } from "@/lib/novedades";
 import { subirFoto } from "@/lib/subir-foto";
@@ -40,7 +40,7 @@ function cuando(c: Ctx, n: { st: string; publish: string; ends: string | null; t
 export function novBloques(c: Ctx): Sec {
   const { E2, d } = c, N = c.nov?.lista, out: (Bloque | null)[] = [];
   if (!d.pro) {
-    out.push(candadoPro(c, E2("Publica ofertas y avisos", "Post deals and notices"), E2("Salen en tu página: ofertas que se piden desde la novedad, «Hoy hay», avisos de horario y encuestas.", "They show on your page: deals ordered from the update, “Today”, hours notices and polls.")));
+    out.push({ type: "lock", t: E2("Publica ofertas y avisos", "Post deals and notices"), s: E2("Salen en tu página: ofertas que se piden desde la novedad, «Hoy hay», avisos de horario y encuestas.", "They show on your page: deals ordered from the update, “Today”, hours notices and polls."), ...ctaPro(c, E2("Ver Pro", "See Pro")) });
     return { blocks: out, ed: null };
   }
   if (!N) return { blocks: out, ed: null };
@@ -277,7 +277,7 @@ function editor(c: Ctx, id: string): Sec {
   const valid = x.title.trim().length >= 3 && (ty !== "cupon" || cupOk) && (ty !== "oferta" || (!!it && nw > 0 && nw < bf)) && (ty !== "encuesta" || poll.length >= 2) && (ty !== "aviso" || !!x.day.trim()) && (lk !== "item" || ty === "aviso" || ty === "encuesta" || !!x.item) && (lk !== "job" || !!x.job) && (lk !== "web" || /^https:\/\//.test(x.url)) && (lk !== "event" || !!x.evento);
   return { blocks: out, ed: {
     F, l: x.when === "once" || x.when === "rep" ? E2("Programar", "Schedule") : edita ? E2("Guardar", "Save") : E2("Publicar", "Post"), valid: valid && (x.when !== "rep" || x.rDias.length > 0), always: true,
-    apply: (v: FN) => novGuardar(d.id, { id: edita ? ed!.id : null, de: edita ? null : ed?.id ?? null, kind: v.kind, title: v.title, body: v.body, cupon: v.kind === "cupon" ? { code: v.cCode, off: Number(v.cOff), min: Number(v.cMin), uses: Number(v.cUses) } : null, link: v.kind === "oferta" ? "item" : v.kind === "aviso" || v.kind === "encuesta" || v.kind === "cupon" ? "none" : v.link, item: v.item,
+    apply: (v: FN) => novGuardar(d.id, { id: edita ? ed!.id : null, kind: v.kind, title: v.title, body: v.body, cupon: v.kind === "cupon" ? { code: v.cCode, off: Number(v.cOff), min: Number(v.cMin), uses: Number(v.cUses) } : null, link: v.kind === "oferta" ? "item" : v.kind === "aviso" || v.kind === "encuesta" || v.kind === "cupon" ? "none" : v.link, item: v.item,
       url: v.url, was: v.was ? Number(v.was) : null, now: v.now ? Number(v.now) : null, aviso: v.kind === "aviso" ? { day: v.day, hrs: v.hrs, hrsT: v.hrsT } : null,
       poll: [v.o1, v.o2, v.o3, v.o4].map((o) => o.trim()).filter(Boolean), audience: v.audience, ends: v.ends, prog: v.when === "once" ? { d: v.sD, m: v.sM } : null, rep: v.when === "rep" ? { dias: v.rDias, m: v.sM, dur: v.rDur, hasta: v.rHasta } : null, fotos: v.fotos.map((f) => f.id), evento: v.evento, job: v.job, avisar: v.when === "now" && v.avisar }),
     toast: x.when === "rep" ? E2("Programada: se repite los días que elegiste.", "Scheduled: it repeats on the days you picked.") : x.when === "once" ? E2("Programada.", "Scheduled.") : E2("Publicada. Ya sale en tu página.", "Posted. It is on your page now."),

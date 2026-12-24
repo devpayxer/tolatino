@@ -181,7 +181,7 @@ export async function guardarCupon(negocio: string, p: CuponIn, userId: string, 
     const b = (await c.query<{ city_id: string; pro: boolean; status: string }>(
       `select b.city_id, coalesce(s.plan, 'free') = 'pro' as pro, b.status from businesses b left join business_stats_cache s on s.business_id = b.id where b.id = $1 for update of b`, [negocio])).rows[0];
     if (!b || b.status !== "active") return no("Tu negocio no está activo.", "Your business is not active.");
-    if (!b.pro) return no("Cupones por monedas no está en tu plan.", "Coupons for coins is not in your plan.");
+    if (!b.pro) return no("Cupones por monedas es de Pro.", "Coupons for coins is a Pro feature.");
     if (!id) {
       const n = (await c.query<{ n: number }>(`select count(*)::int as n from coupons where business_id = $1 and status in ('pending', 'live', 'paused')`, [negocio])).rows[0]!.n;
       if (n >= 5) return no("Tienes 5 cupones activos o por aprobar: termina uno para crear otro.", "You have 5 active or pending coupons: end one to create another.");
@@ -216,7 +216,7 @@ export async function pasoCupon(negocio: string, id: string, paso: PasoCupon, al
     } else if (paso === "reanudar") {
       if (x.status !== "paused") return no("Ese cupón no está pausado.", "That coupon is not paused.");
       if (x.pb === "admin") return no("Lo pausó To’Latino: escríbenos desde Más › Ayuda y Soporte para reanudarlo.", "To’Latino paused it: write to us from More › Help and Support to resume it.");
-      if (!x.pro) return no("Cupones por monedas no está en tu plan.", "Coupons for coins is not in your plan.");
+      if (!x.pro) return no("Cupones por monedas es de Pro.", "Coupons for coins is a Pro feature.");
       await c.query(`update coupons set status = 'live', paused_by = null, paused_reason = null, paused_at = null where id = $1::bigint`, [id]);
     } else if (paso === "terminar") {
       await c.query(`update coupons set status = 'ended', ended_by = 'business', ended_at = now() where id = $1::bigint`, [id]);

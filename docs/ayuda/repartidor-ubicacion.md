@@ -5,14 +5,12 @@ _Pantallas: To'Latino Repartidor (`/repartidor`, el detalle de cada entrega con 
 repartidores del propio negocio. Hecha para el teléfono. Versión: 23 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
-- **El recorrido, solo durante una entrega.** En el pedido de un negocio, tu ubicación se comparte desde que tocas **Voy por el pedido** (o
-  **Recogí, voy en camino**, si no tocaste el primero) hasta que tocas **Entregado**. Si no tienes perfil de repartidor independiente (no
-  empezaste esa alta), antes y después no se manda nada. Si lo tienes, mira el punto siguiente.
-- **Si tienes perfil de repartidor independiente** (se crea al guardar tu vehículo en el alta), mientras estás **en línea** (esperando, en un
-  viaje, y también si te conectaste solo para tu negocio) la app manda tu último punto cada 30 segundos. Se guarda uno solo, sin historial, para
-  el despacho y los pasos del viaje; no lo ven el negocio ni el cliente. Si te desconectas, deja de mandarse y ese punto se borra. Si la app se cierra sin desconectarte y pasa un rato sin señal (30 minutos; lo ajusta To'Latino) sin un viaje, te desconectamos y se borra igual. A quien reparte solo en el equipo de un
-  negocio y nunca empezó el alta de independiente le sigue valiendo lo de arriba. Si empezaste esa alta, aunque te conectes solo para tu negocio,
-  se manda tu último punto como se dice aquí.
+- **Solo durante una entrega.** Tu ubicación se comparte desde que tocas **Voy por el pedido** (o **Recogí, voy en camino**, si no tocaste el
+  primero) hasta que tocas **Entregado**. Antes y después, nada: ni cuando estás «en línea» esperando, ni entre entregas.
+- **Si repartes como independiente**, mientras estás **en línea** y sin un viaje se manda también tu último punto (uno solo, sin historial) para que
+  el despacho te ofrezca viajes cercanos; lo ve solo el servidor, no el negocio ni el cliente. Si te desconectas, deja de mandarse y ese último punto se
+  borra. Si la app se cierra sin desconectarte y pasa un rato sin señal (30 minutos; lo ajusta To'Latino) sin un viaje, te desconectamos y se borra igual. A quien reparte en el
+  equipo de un negocio le sigue valiendo lo de arriba.
 - **Quién la ve:** el **negocio** de ese pedido desde que empiezas (para saber cuándo llegas a recoger) y el **cliente** de ese pedido desde
   **Recogí** (solo dónde vas ahora, no por dónde pasaste). Nadie más. El equipo de To'Latino solo puede ver el recorrido de una entrega con un
   motivo escrito (por ejemplo, un reclamo), y queda anotado.
@@ -41,53 +39,48 @@ repartidores del propio negocio. Hecha para el teléfono. Versión: 23 dic 2026.
 | Se va la señal | Las posiciones esperan en el teléfono y suben al volver. El cliente ve «Última posición hace N min». |
 | La app se cierra o se reinicia el teléfono | Al abrir la app con la entrega en curso, vuelve a compartir sola. |
 | El negocio cancela el pedido o se lo pasa a otro repartidor | Deja de compartirse al momento (el servidor se lo dice al teléfono). |
-| Tocaste **Entregado** sin señal | Se guarda el paso; al volver la señal se marca entregado y deja de compartirse. Si la entrega pide un código o una foto, necesitas señal: muévete a donde la haya y vuelve a tocar. |
+| Tocaste **Entregado** sin señal | Se guarda el paso; al volver la señal se marca entregado y deja de compartirse. |
 | Apagas la ubicación del teléfono | No se comparte; el cliente ve la última posición con su hora. |
 
 ## Preguntas frecuentes
-- **¿Me siguen cuando no estoy entregando?** Si no tienes perfil de repartidor independiente, no: sin una entrega empezada la app no pide ni manda tu ubicación. Si lo tienes y
-  estás en línea, la app pide tu ubicación y manda tu último punto cada 30 segundos (solo se guarda el último, para el despacho). Al desconectarte
-  se borra.
+- **¿Me siguen cuando no estoy entregando?** No. Sin una entrega empezada, la app no pide ni manda tu ubicación.
 - **¿El cliente ve mi recorrido?** No: solo el punto donde vas ahora, y solo desde Recogí hasta Entregado.
-- **¿Gasta mucha batería?** Durante la entrega de un negocio manda tu posición cada 10 segundos o cuando te mueves (lo ajusta To'Latino). Si tienes perfil de
-  repartidor independiente, además manda tu último punto cada 30 segundos mientras estás en línea.
+- **¿Gasta mucha batería?** Manda tu posición cada 10 segundos o cuando te mueves (lo ajusta To'Latino) y solo durante la entrega.
 - **¿Por qué en Android hay un aviso fijo?** Es lo que pide Android para seguir con la pantalla apagada, y te recuerda que estás compartiendo.
 
 ## English
 
 ### What it does
-- **The route, only during a delivery.** On a business's order, your location is shared from when you tap **Heading to pick up** (or
-  **Picked up, on my way**, if you did not tap the first) until you tap **Delivered**. If you have no independent driver profile (you never
-  started that sign-up), nothing is sent before or after. If you have one, see the next point.
-- **If you have an independent driver profile** (it is created when you save your vehicle in the sign-up), while you are **online** (waiting,
-  on a trip, and also if you went online only for your business) the app sends your last point every 30 seconds. Only one is kept, no history,
-  for dispatch and the trip steps; the business and the customer do not see it. If you go offline it stops and that point is erased. If the app
+- **Only during a delivery.** Your location is shared from when you tap **I'm going for the order** (or **Picked up, on my way**, if you did
+  not tap the first) until you tap **Delivered**. Before and after, nothing: not when you are «online» waiting, nor between deliveries.
+- **If you deliver as an independent**, while you are **online** with no trip your last point is also sent (just one, no history) so dispatch can offer
+  you nearby trips; only the server sees it, not the business or the customer. If you go offline it stops and that last point is erased. If the app
   closes without going offline and a while passes without signal (30 minutes; To'Latino sets it) with no trip, we take you offline and it is erased
-  too. If you only deliver on a business's team and never started the
-  independent sign-up, the above still holds. If you started that sign-up, even when you go online only for your business, your last point is
-  sent as described here.
+  too. For drivers on a business's team the above
+  still holds.
 - **Who sees it:** the **business** of that order from when you start (to know when you arrive to pick up) and the **customer** of that order
   from **Picked up** (only where you are going now, not where you have been). Nobody else. The To'Latino team can only see a delivery's route
   with a written reason (for example, a claim), and it is logged.
 - **With the To'Latino Driver app** it continues with **the screen off**: on Android you see the fixed notice **«Sharing your location with
   … and the customer · Delivery #…»**; on iPhone, the blue indicator at the top. The app asks for the **«While using the app»**
   permission: never «Always».
-- **At the top of the app** the green banner **Sharing your location · Delivery #… · last sent 3:42 PM** appears. While there is a delivery, the
+- **At the top of the app** the green banner **Sharing your location · Delivery #… · last 3:42 PM** appears. While there is a delivery, the
   screen stays on.
-- **Without a signal** the positions are saved on the phone and uploaded together when it comes back; the banner says **No signal · it sends when it's back**.
+- **Without a signal** the positions are saved on the phone and uploaded together when it comes back; the banner says **No signal · sent when
+  back**.
 - **In the browser** (without the app) it is shared only with the page open and the screen on; with the screen off the browser does not allow
   it. That is why the app is better.
 - **It is kept for 14 days** (to settle a delivery claim) and then deleted; only the distance and the time of the delivery remain.
-- **Everything else that says where you were expires the same way.** In a shipment or an errand, each step (**I'm here**, **Picked up**,
+- **Everything else that says where you were expires the same way.** In a shipment or an errand, each step (**I arrived**, **Picked up**,
   **Delivered**) saves your point at that moment, and each offer you get saves how long you would take to get there. After the same 14 days
   (To'Latino adjusts it), the point and that time are emptied; the step, its time and what happened with the offer stay (they help settle a
   claim), without saying where you were.
 
 ### How to use it
-1. When the business assigns you an order, open it and tap **Heading to pick up**. The first time the phone asks about your location: the
+1. When the business assigns you an order, open it and tap **I'm going for the order**. The first time the phone asks about your location: the
    app tells you beforehand what it is for; tap **Continue** and choose **Allow while using the app**.
 2. When you have the order: **Picked up, on my way**. From here the customer sees your dot on the map.
-3. **I'm here** and **Delivered** (if it is cash, **Collected $… · Delivered**). At that moment it stops being shared.
+3. **I arrived** and **Delivered** (if it is cash, **Collected $… · Delivered**). At that moment it stops being shared.
 
 ### What happens in each case
 | Case | What happens |
@@ -96,14 +89,11 @@ repartidores del propio negocio. Hecha para el teléfono. Versión: 23 dic 2026.
 | The signal goes away | The positions wait on the phone and upload when it comes back. The customer sees «Last position N min ago». |
 | The app closes or the phone restarts | When you open the app with the delivery in progress, it starts sharing again by itself. |
 | The business cancels the order or hands it to another driver | It stops being shared right away (the server tells the phone). |
-| You tapped **Delivered** without a signal | The step is saved; when the signal comes back it is marked delivered and sharing stops. If the delivery asks for a code or a photo, you need signal: move to where there is some and tap again. |
+| You tapped **Delivered** without a signal | The step is saved; when the signal comes back it is marked delivered and sharing stops. |
 | You turn off the phone's location | It is not shared; the customer sees the last position with its time. |
 
 ### FAQ
-- **Do they follow me when I am not delivering?** If you have no independent driver profile, no: without a delivery started the app neither asks for nor sends your location. If you have
-  one and are online, the app asks for your location and sends your last point every 30 seconds (only the last one is kept, for dispatch). When you
-  go offline it is erased.
+- **Do they follow me when I am not delivering?** No. Without a delivery started, the app neither asks for nor sends your location.
 - **Does the customer see my route?** No: only the dot where you are now, and only from Picked up to Delivered.
-- **Does it use a lot of battery?** During a business delivery it sends your position every 10 seconds or when you move (To'Latino adjusts it). If you have an independent
-  driver profile, it also sends your last point every 30 seconds while you are online.
+- **Does it use a lot of battery?** It sends your position every 10 seconds or when you move (To'Latino adjusts it) and only during the delivery.
 - **Why is there a fixed notice on Android?** It is what Android requires to keep going with the screen off, and it reminds you that you are sharing.

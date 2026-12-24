@@ -21,7 +21,7 @@ const espera = async (f, ms = 8000) => { const t = Date.now(); while (Date.now()
   sql(`update insc_settings set week_cents = 23500, ccis = true, night = false, age_min = 2, age_max = 5, derived_on = null where business_id = '${NEG}'`);
   sql(`update care_openings set openings = case sort when 0 then 1 when 1 then 2 else 0 end where business_id = '${NEG}' and removed_at is null`);
   sql(`update care_openings set removed_at = now() where business_id = '${NEG}' and sort >= 3 and removed_at is null`);
-  sql(`update licenses set status = 'valid', checked_at = clock_timestamp(), expires_on = current_date + 300 where business_id = '${NEG}' and kind = 'pa_dhs_childcare'`); sql(`select licencias_refrescar('${NEG}')`);
+  sql(`update licenses set status = 'valid' where business_id = '${NEG}' and kind = 'pa_dhs_childcare'`); sql(`select licencias_refrescar('${NEG}')`);
   sql(`update insc_settings set derived_on = null where rubro = 'ninos'`);
   barrer();
   ok(sql(`select coalesce(last_error, 'ok') from system_jobs where name = 'barrido.ninos' and last_run_at > now() - interval '1 minute'`) === 'ok', 'la tarea «ninos» corre en el barrido central');
@@ -81,7 +81,6 @@ const espera = async (f, ms = 8000) => { const t = Date.now(); while (Date.now()
   await ad.reload(); await ad.waitForLoadState('networkidle');
   await clic(ad.getByRole('button', { name: 'Verificar', exact: true }));
   await clic(ad.getByText('Coincide con el registro oficial', { exact: true }));
-  await (await visEspera(ad.getByPlaceholder('MM/DD/AAAA'))).pressSequentially(sql(`select to_char(now() + interval '300 days', 'MMDDYYYY')`)); // 23 dic · verificar pide la fecha de vencimiento
   await clic(ad.getByRole('button', { name: /^(Confirmar|Verificar)/ }).last());
   ok(await espera(() => /(^|[{,])lic([,}]|$)/.test(fv()) && tj().eta?.es === 'Quedan 3 cupos · 2 a 5 años'), 'verificada otra vez → vuelve «con licencia» y los cupos');
 

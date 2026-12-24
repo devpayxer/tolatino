@@ -51,7 +51,7 @@ const noSale = async (p, antes, re, m) => { const d = await dice(p, re); ok(d &&
     sql(`select 'update insc_settings set league_until = ' || coalesce(quote_literal(league_until), 'null') || ' where business_id = ''${LIGA}'';' from insc_settings where business_id = '${LIGA}'`)];
   const limpia = () => sql(`update operations set status = 'cancelled', cancelled_by = 'system' where kind = 'enrollment' and business_id in ('${NIN}', '${LIGA}') and status in ('pending', 'change_proposed', 'confirmed');
     update waitlist_entries set status = 'left' where business_id in ('${NIN}', '${LIGA}') and status in ('waiting', 'offered'); update class_groups set seats_booked = 0 where business_id in ('${NIN}', '${LIGA}')`);
-  limpia(); lic('valid'); fechaLic('current_date + 60');
+  limpia(); lic('valid'); fechaLic('null');
   sql(`update care_openings set openings = 3 where business_id = '${NIN}' and removed_at is null; update class_groups set starts_on = current_date + 9 where business_id in ('${NIN}', '${LIGA}') and starts_on < current_date + 9;
     update insc_settings set league_until = current_date + 5 where business_id = '${LIGA}'; update users set first_name = coalesce(nullif(first_name, ''), 'Prueba') where phone in ('+1${CLI}', '+15705550388')`);
   require('../lib/negocio-nuevo.cjs').tarjeta(CLI);
@@ -64,7 +64,7 @@ const noSale = async (p, antes, re, m) => { const d = await dice(p, re); ok(d &&
     await llenar(cli, NIN, SEM, { nino: { edad: 2 } }); let antes = cuantas(); lic('expired'); await enviar(cli);
     await noSale(cli, antes, LIC, 'guardería sin licencia vigente · enviar'); await cli.screenshot({ path: OUT + 'np-licencia-m.png', fullPage: true });
     // 1b · Verificada, pero con su fecha ya pasada: tampoco (nadie tiene que cambiarle el estado).
-    lic('valid'); await llenar(cli, NIN, SEM, { nino: { edad: 2 } }); antes = cuantas(); fechaLic('current_date - 2'); await enviar(cli); await noSale(cli, antes, LIC, 'licencia con la fecha pasada · enviar'); fechaLic('current_date + 60'); lic('expired');
+    lic('valid'); await llenar(cli, NIN, SEM, { nino: { edad: 2 } }); antes = cuantas(); fechaLic('current_date - 2'); await enviar(cli); await noSale(cli, antes, LIC, 'licencia con la fecha pasada · enviar'); fechaLic('null'); lic('expired');
     // 1c · En computadora el porqué queda a la vista (salía debajo del borde).
     { lic('valid'); const pc = await ctx(CLI, 1280); await pc.goto(`${B}/n/${NIN}/inscribirme?svc=${SEM}`); await (await vis(pc.getByLabel('Nombre de pila'))).fill('Mateo'); await (await vis(pc.getByLabel('Edad', { exact: true }))).selectOption('2'); await clic(pc.getByRole('checkbox', { name: /Soy su mamá/ }));
       const e = pc.locator('[data-insc-error]:visible'); lic('expired'); await enviar(pc); await e.first().waitFor(); const cabe = () => e.first().evaluate((x) => { const r = x.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });

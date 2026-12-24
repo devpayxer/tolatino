@@ -55,7 +55,7 @@ taller sigue con **Recibí el carro** y **Lo entregué**, sin cambios.
 |---|---|
 | Dos negocios aceptan a la vez | Gana uno; el otro ve «Ya la tomó otro negocio» y le llega el aviso. |
 | Pasaron los minutos | «Pasaron los … minutos: la emergencia se cerró.» |
-| Tu plan no es Pro o el 24/7 está apagado | «Para tomar urgencias, tu plan tiene que incluirlas y el 24/7 estar encendido.» |
+| Tu plan no es Pro o el 24/7 está apagado | «Para tomar urgencias necesitas el plan Pro con 24/7 encendido.» |
 | El cliente reserva un servicio a domicilio fuera de tu zona | No lo puede enviar: «Queda fuera de la zona de *tu negocio*». |
 
 **Los plazos y topes** (cuántos minutos hay para aceptar, cuántas urgencias pide una persona por día y a cuántos negocios llega cada una) los fija
@@ -120,7 +120,7 @@ The shop appointment keeps **Car received** and **Handed back**, unchanged.
 |---|---|
 | Two businesses accept at the same time | One wins; the other sees «Another business took it» and gets the notice. |
 | The minutes passed | «The … minutes passed: the emergency closed.» |
-| Your plan is not Pro or 24/7 is off | «To take emergencies, your plan has to include them and 24/7 has to be on.» |
+| Your plan is not Pro or 24/7 is off | «To take emergencies you need the Pro plan with 24/7 on.» |
 | A customer books an at-location service outside your area | They cannot send it: «It is outside *your business's* service area». |
 
 **The time limits and caps** (how many minutes to accept, how many emergencies one person can request per day and how many businesses get each one) are

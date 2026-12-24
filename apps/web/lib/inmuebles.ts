@@ -1,9 +1,8 @@
 import "server-only";
 import type { Pool, PoolClient } from "pg";
 import { TIPO_SQL } from "./tipo-negocio";
-import { ANUNCIO_EN, ANUNCIO_ES, lenguaDe, motivoNegocioSql } from "./motivo-seguridad";
 import { db } from "./db";
-import { fotosDeCatalogoOk, fotosPorAviso } from "./fotos-catalogo";
+import { fotosDeCatalogoOk } from "./fotos-catalogo";
 import type { Bi } from "./inscripciones-comun";
 import {
   DIAS_PRECAL, ENGANCHE_MIN, ENGANCHES, KINDS_PROP, PROP, TOPE_PROP_FREE, UTIL, alMes, conCuota, kindInmDe, sinPropiedades, soloZona, usd, visible,
@@ -72,20 +71,19 @@ export async function herramientaInm(negocio: string, c: Q = db()): Promise<Herr
             b.filter_values as fv, b.category_attrs as ca, s.business_id is not null as hay, s.kind_override as ov, s.itin, s.s8, s.pets, s.min_down_pct::float as down, s.prequal_days as pre,
             s.soft_pull as soft, s.buyer_no_commission as com, s.free_from::text as libre, s.util, s.furnished as mueb, ${HOY_SQL}::text as hoy,
             coalesce((select plan = 'pro' from business_stats_cache x where x.business_id = b.id), false) as pro,
-            (select l.number from licenses l where l.business_id = b.id and l.kind = 'nmls_inm' and l.status = 'valid' and licencia_vale(l.id) order by l.verified_at desc nulls last limit 1) as nmls,
+            (select l.number from licenses l where l.business_id = b.id and l.kind = 'nmls_inm' and l.status = 'valid' order by l.verified_at desc nulls last limit 1) as nmls,
             (select count(*)::int from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra
                and coalesce(i.svc_kind, '') not in ('renta', 'venta') and i.price_cents = 0) as gratis,
             array[${HOY_SQL}::text, (date_trunc('month', ${HOY_SQL}) + interval '1 month')::date::text, (date_trunc('month', ${HOY_SQL}) + interval '1 month 14 days')::date::text,
                   (date_trunc('month', ${HOY_SQL}) + interval '2 months')::date::text] as fechas
        from businesses b join cities ci on ci.id = b.city_id left join inm_settings s on s.business_id = b.id where b.id = $1 and b.category_id = 'NEG-INMUEBLE'`, [negocio])).rows[0];
   if (!b) return null;
-  const lang = await lenguaDe();
   const P = await c.query<FilaP>(
     `select i.id::text, pl.updated_at::text as rev, pl.kind, i.svc_kind as deal, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.photos as fotos, pl.beds, pl.baths::float as baths, pl.sqft,
             pl.rent_cents as rent, pl.price_cents as price, pl.deposit_cents as dep, pl.app_fee_cents as "appFee", pl.fees, pl.move_in_cents as "moveIn", pl.est_payment_cents as cuota,
             pl.est_down_pct::float as "downPct", pl.available_on::text as disponible, pl.furnished, pl.pets, pl.s8, pl.ssn_required as "ssnReq", pl.utilities, pl.parking, pl.laundry,
             pl.papers, pl.lease, pl.senior_62 as senior, pl.senior_status as "seniorSt", pl.addr_line as addr, pl.zip, pl.geom is not null as ubicada, pl.addr_public as "addrPublic",
-            pl.status, case when i.status = 'hidden' then coalesce(${motivoNegocioSql("i.hidden_reason", "i.hidden_cause", lang === "en" ? ANUNCIO_EN : ANUNCIO_ES)}, '') end as adm, i.svc_attrs->'visit_pattern' as vp, coalesce((i.svc_attrs->>'cupo')::int, 1) as cupo,
+            pl.status, case when i.status = 'hidden' then coalesce(i.hidden_reason, '') end as adm, i.svc_attrs->'visit_pattern' as vp, coalesce((i.svc_attrs->>'cupo')::int, 1) as cupo,
             (select count(*)::int from class_groups g join cities ci on ci.id = g.city_id where g.item_id = i.id and g.purpose = 'visita' and g.status in ('open', 'started') and g.starts_on >= ${HOY_SQL}) as horas
        from property_listings pl join items i on i.id = pl.item_id where pl.business_id = $1 and i.removed_at is null order by i.sort, i.id`, [negocio]);
   const fv = b.fv ?? [], onb = (b.ca?.onb ?? {}) as { tool?: Record<string, unknown>; own?: { acc?: string[] } }, acc = onb.own?.acc ?? [];
@@ -144,8 +142,6 @@ export async function guardarPropiedad(c: PoolClient, negocio: string, itemId: s
   if (name.es.length < 3) return err("Escribe el nombre, por ejemplo «2 recámaras · Alter St».", "Type the name, e.g. “2 bedrooms · Alter St”.");
   const fotos = (Array.isArray(p.fotos) ? p.fotos : []).filter((u) => typeof u === "string" && FOTO.test(u)).slice(0, 8);
   // F3 · Una foto nueva: de media, visible, no privada (lib/fotos-catalogo.ts; el mismo criterio que los demás destinos públicos).
-  const der = await fotosPorAviso(c, { negocio, userId: actor, itemId: nueva ? null : itemId, fotos });
-  if (der) return err(der.es, der.en);
   if (!(await fotosDeCatalogoOk(c, { negocio, userId: actor, itemId: nueva ? null : itemId, fotos }))) return err("Vuelve a subir la foto.", "Upload the photo again.");
   const beds = p.beds == null ? null : entero(p.beds), baths = p.baths == null ? null : Number(p.baths), sqft = p.sqft == null || p.sqft === 0 ? null : entero(p.sqft);
   if (beds != null && !(beds >= 0 && beds <= 12)) return err("Las recámaras van de 0 a 12.", "Bedrooms go from 0 to 12.");
@@ -266,7 +262,6 @@ export async function cambiarEstadoPropiedad(c: PoolClient, negocio: string, ite
   if (x.status === st) return { ok: true };
   if (st === "rented" && x.deal !== "renta") return err("«Rentada» es de las propiedades en renta.", "“Rented” is for rentals.");
   if (st === "sold" && x.deal !== "venta") return err("«Vendida» es de las propiedades en venta.", "“Sold” is for properties for sale.");
-  if (visible(st)) { const der = await (await import("./derechos-retencion")).avisoPanel(c, "item", itemId); if (der) return err(der.es, der.en); }
   if (visible(st) && !visible(x.status)) {
     const t = await topeFree(c, negocio, itemId); if (t) return t;
     if (x.deal === "renta" && VIVIENDA(x.kind) && !(x.vp ?? []).some((v) => v.on !== false)) return err("Deja al menos una hora de visita.", "Keep at least one viewing time.");

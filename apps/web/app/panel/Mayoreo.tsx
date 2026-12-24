@@ -5,8 +5,6 @@
 import { conRed } from "@/lib/con-red";
 import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
-import { tardeBloques } from "./PedidoTarde";
-import type { CierreTarde, SinRecoger, TardePanel } from "@/lib/pedido-tarde-comun";
 import type { FilaMayoreo, MayoreoVista, ProductoPanel, ReglasMayoreo } from "@/lib/mayoreo";
 import { DESDE_CAJAS, PRECIO_CAJA, TRAE_CAJA, EMPAQUES, ESCALONES_MAX, empaqueTexto, MOTIVOS_CANCELAR } from "@/lib/mayoreo-comun";
 import { cajasTexto, escalonesTexto, porUnaTexto, vieneTexto } from "@/lib/mayoreo-texto";
@@ -17,7 +15,7 @@ import { cajaCantidad, cajaDinero, confirmaPrecio, textoDeCentavos, usd as money
 import { mayoreoCancelar, mayoreoFalto, mayoreoGuardarAjustes, mayoreoGuardarProducto, mayoreoMenos, mayoreoPaso } from "./acciones-mayoreo";
 import type { Ctx, Sec } from "./Panel";
 
-export type MayPanel = { tz: string; hoy?: FilaMayoreo[]; det?: MayoreoVista | null; tarde?: { otraHora: TardePanel | null; sinRecoger: SinRecoger | null; cierreTarde: CierreTarde | null } | null /* S-89 · pasó su hora, o nadie lo recoge */; aj?: ReglasMayoreo | null; prods?: ProductoPanel[] };
+export type MayPanel = { tz: string; hoy?: FilaMayoreo[]; det?: MayoreoVista | null; aj?: ReglasMayoreo | null; prods?: ProductoPanel[] };
 
 const estadoL = (c: Ctx, e: string, modo: string) => { const { E2 } = c; return ({ espera: E2("POR CONTESTAR", "TO ANSWER"), menos: E2("ESPERA AL CLIENTE", "AWAITING CLIENT"), aceptado: E2("ACEPTADO", "ACCEPTED"), armando: E2("ARMANDO", "PACKING"), listo: E2("ARMADO", "PACKED"), camino: E2("EN CAMINO", "ON THE WAY"),
   entregado: modo === "delivery" ? E2("ENTREGADO", "DELIVERED") : E2("RECOGIDO", "PICKED UP"), cancelado: E2("CANCELADO", "CANCELLED"), rechazado: E2("NO PUDISTE", "DECLINED"), vencido: E2("VENCIÓ", "EXPIRED") } as Record<string, string>)[e] ?? e; };
@@ -33,7 +31,7 @@ export function hoyMayoreo(c: Ctx): Bloque[] {
     ...dias.map((f): Bloque => ({ type: "rows", k: (es ? diaTexto(f).es : diaTexto(f).en).toUpperCase(), items: L.filter((x) => x.fecha === f).map((x): Fila => ({ key: x.numero, icon: x.modo === "delivery" ? "truck" : "bag",
       t: `${x.quien || E2("Cliente", "Customer")} · ${x.cajas} ${x.cajas === 1 ? E2("caja", "case") : E2("cajas", "cases")} · ${money(x.total)}`,
       s: `${x.numero} · ${x.modo === "delivery" ? E2("Entrega", "Delivery") : E2("Recoger", "Pickup")} · ${es ? diaTexto(x.fecha).es : diaTexto(x.fecha).en}, ${horaL(x.modo, x.hora)}${x.local ? E2(" · paga en el local", " · pays at the store") : x.sinCobrar ? E2(" · cobro pendiente", " · charge pending") : ""}`,
-      tag: x.tarde ? E2("VA TARDE", "LATE") : estadoL(c, x.estado, x.modo), tone: x.tarde ? "danger" : x.estado === "espera" ? "action" : x.estado === "armando" ? "ink" : "signal", chev: true, onClick: () => c.det(`merc:${x.numero}`) })) }))];
+      tag: estadoL(c, x.estado, x.modo), tone: x.estado === "espera" ? "action" : x.estado === "armando" ? "ink" : "signal", chev: true, onClick: () => c.det(`merc:${x.numero}`) })) }))];
 }
 
 export function mayoreoDetalle(c: Ctx, v: MayoreoVista): Sec {
@@ -41,15 +39,13 @@ export function mayoreoDetalle(c: Ctx, v: MayoreoVista): Sec {
   const ver = !!c.d.soloVer, dinero = c.d.kind === "owner" || c.d.partes.includes("all") || c.d.partes.includes("pay");
   const del = v.modo === "delivery", st = v.estado, local = v.pago.forma === "local", k = v.comprador;
   const cuando = `${nm(diaTexto(v.fecha))}, ${horaL(v.modo, v.hora)}`;
-  const paso = (p: Parameters<typeof mayoreoPaso>[2], l: string, ok: string, icon: string, v2: "primary" | "secondary" = "primary") => ({ l, v: v2, icon, off: c.pending, onClick: () => c.run(() => mayoreoPaso(c.d.id, v.numero, p, !!v.sinRecoger /* el aviso de arriba */), ok) });
+  const paso = (p: Parameters<typeof mayoreoPaso>[2], l: string, ok: string, icon: string, v2: "primary" | "secondary" = "primary") => ({ l, v: v2, icon, off: c.pending, onClick: () => c.run(() => mayoreoPaso(c.d.id, v.numero, p), ok) });
   const out: (Bloque | null)[] = [
     { type: "head", eye: `${E2("PEDIDO AL POR MAYOR", "WHOLESALE ORDER")} · ${estadoL(c, st, v.modo)}`, t: v.numero, s: `${del ? E2("Entrega", "Delivery") : E2("Recoger", "Pickup")} · ${cuando}`, onBack: c.closeDet },
     { type: "kv", items: [{ k: "TOTAL", v: money(v.total) }, { k: E2("PAGA", "PAYS"), v: local ? E2("En el local", "At the store") : E2("Con tarjeta", "By card") }, { k: E2("COBRO", "CHARGE"), v: local ? (v.pago.local === "tarjeta" ? E2("Tarjeta, al recoger", "Card, at pickup") : E2("Efectivo, al recoger", "Cash, at pickup")) : v.pago.estado === "cobrado" ? money(v.pago.cobrado - v.pago.devuelto) : v.pago.estado === "retenido" ? E2("Retenido", "Held") : E2("Sin cobro", "Not charged") },
       { k: E2("PARA", "FOR"), v: cuando }] },
     st === "espera" && v.responde ? { type: "note", tone: "warn", icon: "clock", t: E2(`Contesta antes del ${momento(es, v.responde, c.mped?.may?.tz)}. Si no, vence y no se cobra.`, `Answer before ${momento(es, v.responde, c.mped?.may?.tz)}. Otherwise it expires and nothing is charged.`) } : null,
-    st === "espera" && v.sinRecoger ? { type: "note", tone: "warn", icon: "warning", t: E2(`Este cliente dejó sin recoger ${v.sinRecoger.veces} pedidos al por mayor en ${v.sinRecoger.dias} días. Si lo aceptas y tampoco lo recoge, se le devuelve todo. Tú decides.`, `This customer left ${v.sinRecoger.veces} wholesale orders uncollected in ${v.sinRecoger.dias} days. If you accept and they don’t collect it either, everything is refunded. It’s your call.`) } : null,
     st === "menos" ? { type: "note", tone: "info", icon: "clock", t: E2(`Le dijiste que tienes menos. Nuevo total ${money(v.totalMenos ?? 0)}: espera su respuesta.`, `You said you have fewer. New total ${money(v.totalMenos ?? 0)}: awaiting their answer.`) } : null,
-    ...(c.mped?.may?.tarde ? tardeBloques(c, { numero: v.numero, pago: v.pago.cobrado > 0, ...c.mped.may.tarde }).filter((b) => !ver || (b?.type !== "acts" && b?.type !== "chips")) : []),
     !ver && k ? { type: "rows", k: E2("QUIÉN COMPRA · DATOS DADOS POR EL COMPRADOR", "BUYER · DETAILS GIVEN BY THE BUYER"), items: [{ icon: "store", t: k.nombre || v.cliente || "", s: [k.giro, k.calle ? `${k.calle}, ${k.ciudad}, ${k.estado} ${k.zip}` : "", k.telefono, k.ordenCompra ? `${E2("Orden", "Order")} ${k.ordenCompra}` : ""].filter(Boolean).join(" · "), compact: true, chev: false }] } : null,
     !ver && del && v.dir ? { type: "rows", k: E2("A DÓNDE VA", "DELIVER TO"), items: [{ icon: "pin", t: v.cliente ?? "", s: [v.dir.street, v.dir.apt, v.dir.zip].filter(Boolean).join(" · "), compact: true, chev: false }] } : null,
     v.nota ? { type: "note", tone: "ink", icon: "bubble", t: `«${v.nota}»` } : null,
@@ -63,9 +59,9 @@ export function mayoreoDetalle(c: Ctx, v: MayoreoVista): Sec {
       for (const l of v.lineas) out.push({ type: "step", t: nm(l.nombre), s: E2(`Pidieron ${l.pedidas}`, `They ordered ${l.pedidas}`), v: String(q(l.id, l.pedidas)),
         onM: () => c.setUi({ mayMenos: { ...menos, [l.id]: Math.max(0, q(l.id, l.pedidas) - 1) } }), onP: () => c.setUi({ mayMenos: { ...menos, [l.id]: Math.min(l.pedidas, q(l.id, l.pedidas) + 1) } }) });
       out.push({ type: "note", tone: "info", t: E2("El cliente ve el nuevo total y decide. Cada caja conserva el precio que vio. Solo se puede una vez.", "The customer sees the new total and decides. Each case keeps the price they saw. Only once.") },
-        { type: "acts", items: [{ l: E2("Mandar al cliente", "Send to the customer"), v: "primary", icon: "check", off: c.pending || v.lineas.every((l) => q(l.id, l.pedidas) === l.pedidas), onClick: () => c.run(() => mayoreoMenos(c.d.id, v.numero, v.lineas.map((l) => ({ linea: l.id, q: q(l.id, l.pedidas) })), !!v.sinRecoger), E2("Mandado: espera su respuesta.", "Sent: awaiting their answer."), () => c.setUi({ mayMenos: undefined })) },
+        { type: "acts", items: [{ l: E2("Mandar al cliente", "Send to the customer"), v: "primary", icon: "check", off: c.pending || v.lineas.every((l) => q(l.id, l.pedidas) === l.pedidas), onClick: () => c.run(() => mayoreoMenos(c.d.id, v.numero, v.lineas.map((l) => ({ linea: l.id, q: q(l.id, l.pedidas) }))), E2("Mandado: espera su respuesta.", "Sent: awaiting their answer."), () => c.setUi({ mayMenos: undefined })) },
           { l: E2("Volver", "Back"), v: "secondary", icon: null, off: false, onClick: () => c.setUi({ mayMenos: undefined }) }] });
-    } else out.push({ type: "acts", items: [paso("aceptar", v.sinRecoger ? E2("Lo sé, aceptar", "I know, accept") : E2("Aceptar", "Accept"), local ? E2("Aceptado.", "Accepted.") : E2("Aceptado. Se cobra la tarjeta.", "Accepted. The card is charged."), "check"),
+    } else out.push({ type: "acts", items: [paso("aceptar", E2("Aceptar", "Accept"), local ? E2("Aceptado.", "Accepted.") : E2("Aceptado. Se cobra la tarjeta.", "Accepted. The card is charged."), "check"),
       { l: E2("Tengo menos", "I have fewer"), v: "secondary", icon: "edit", off: c.pending, onClick: () => c.setUi({ mayMenos: {} }) },
       { ...paso("rechazar", E2("No puedo", "I can’t"), E2("Listo: el cliente sabe y no se cobra.", "Done: the customer knows and is not charged."), "close", "secondary") }] });
   }
@@ -109,16 +105,13 @@ export function mayoreoHerramienta(c: Ctx): (Bloque | null)[] {
   const M = c.mped?.may, aj = M?.aj;
   if (!aj) return [];
   const { E2, es, ui } = c, nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), ver = !!c.d.soloVer;
-  const guardar = (p: Partial<{ on: boolean; minimo: number; soloNegocios: boolean; app: boolean; efectivo: boolean; tarjetaLocal: boolean; leido: boolean }>) => c.run(() => mayoreoGuardarAjustes(c.d.id, { on: aj.on, minimo: aj.minimo, soloNegocios: aj.soloNegocios, app: aj.app, efectivo: aj.efectivo, tarjetaLocal: aj.tarjetaLocal, ...p }), E2("Guardado.", "Saved."));
+  const guardar = (p: Partial<{ on: boolean; minimo: number; soloNegocios: boolean; app: boolean; efectivo: boolean; tarjetaLocal: boolean }>) => c.run(() => mayoreoGuardarAjustes(c.d.id, { on: aj.on, minimo: aj.minimo, soloNegocios: aj.soloNegocios, app: aj.app, efectivo: aj.efectivo, tarjetaLocal: aj.tarjetaLocal, ...p }), E2("Guardado.", "Saved."));
   const fila = (icon: string, t: string, s: string | undefined, on: boolean, onTg: () => void): Fila => ({ icon, t, s, tgOn: on, onTg: () => (ver ? undefined : onTg()), compact: true });
   const out: (Bloque | null)[] = [
     { type: "group", k: E2("AL POR MAYOR", "WHOLESALE") },
     !aj.disponible ? { type: "note", tone: "info", t: E2("El mayoreo todavía no está disponible en tu ciudad.", "Wholesale is not available in your city yet.") } : null,
-    { type: "rows", items: [fila("store", E2("Vendo al por mayor", "I sell wholesale"), E2("Tu página ofrece «Ordenar» con tus cajas.", "Your page offers “Order” with your cases."), aj.on || !!ui.mayLee, () => (aj.on ? guardar({ on: false }) : c.setUi({ mayLee: ui.mayLee ? undefined : true }))),
+    { type: "rows", items: [fila("store", E2("Vendo al por mayor", "I sell wholesale"), E2("Tu página ofrece «Ordenar» con tus cajas.", "Your page offers “Order” with your cases."), aj.on, () => guardar({ on: !aj.on })),
       fila("users", E2("Solo a negocios", "Businesses only"), E2("Piden los datos de su negocio antes de enviar.", "They fill in their business details before sending."), aj.soloNegocios, () => guardar({ soloNegocios: !aj.soloNegocios }))] },
-    // Lo que nadie recoge: se lee antes de encender (el servidor lo exige) y se queda a la vista.
-    aj.disponible && (aj.on || ui.mayLee) ? { type: "note", tone: aj.on ? "info" : "warn", icon: "bag", t: E2("Si nadie recoge un pedido, se le devuelve todo al cliente y las cajas vuelven a tu inventario. Si un cliente lo hace varias veces, te lo decimos antes de que aceptes otro pedido suyo.", "If nobody picks up an order, the customer gets everything back and the cases return to your stock. If a customer does it several times, we tell you before you accept another order from them.") } : null,
-    aj.disponible && !aj.on && ui.mayLee && !ver ? { type: "acts", items: [{ l: E2("Entendido, encender", "Got it, turn on"), v: "primary", icon: "check", off: c.pending, onClick: () => { void guardar({ on: true, leido: true }); c.setUi({ mayLee: undefined }); } }, { l: E2("Ahora no", "Not now"), v: "secondary", icon: null, off: c.pending, onClick: () => c.setUi({ mayLee: undefined }) }] } : null,
     // La confirmación del equipo y la comisión que rige hoy para este negocio: las dos salen del servidor.
     aj.confirmacion ? { type: "note", tone: aj.confirmacion === "confirmado" ? "info" : "warn", icon: aj.confirmacion === "confirmado" ? "check" : "clock", t: aj.confirmacion === "confirmado"
       ? E2(`Mayorista confirmado. La comisión de tus pedidos al por mayor pagados en To’Latino es del ${pc(aj.bp)}.`, `Confirmed wholesaler. The fee on your wholesale orders paid on To’Latino is ${pc(aj.bp)}.`)

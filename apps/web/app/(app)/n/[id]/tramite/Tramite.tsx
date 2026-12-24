@@ -2,7 +2,6 @@
 /* APP-NEG-PRO-BOOKING · móvil y desktop (neg-pro-flow.js): 1 Tu trámite (¿puede hacerlo por ley?, cómo quieres la consulta,
    tu situación, nota) → 2 Día y hora (con quién: con su licencia) → 3 Revisa y envía (hoy $0; cómo se paga según la forma de
    cobrar; nadie te garantiza un resultado). Nada se cobra en la app. El servidor decide horas y precio. */
-import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { refrescar } from "@/lib/nativo/senal";
@@ -54,7 +53,7 @@ export function Tramite({ pp, svcId, con0, notaDias, es, yo }: { pp: ProPublico;
     if (!listo || ocupado || hSel == null) return;
     if (!yo) return entrar();
     setOcupado(true); setError(null);
-    const r = await pedirTramite(pp.negocio.id, { svc: s.id, vistoGratis: esGratis(s), visto: { total: s.cents }, con, i, m: hSel, modo, sit, nota, sms, clave: clave.current })
+    const r = await pedirTramite(pp.negocio.id, { svc: s.id, vistoGratis: esGratis(s), con, i, m: hSel, modo, sit, nota, sms, clave: clave.current })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { router.push(`/cita/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
@@ -142,7 +141,7 @@ export function Tramite({ pp, svcId, con0, notaDias, es, yo }: { pp: ProPublico;
       </div>
     </div>
   );
-  const errorBox = error ? <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   // Si confirma al instante no hay plazo que decir (como en Booking y Visita).
   const antes = pp.auto ? null : <PlazoAntes negocio={pp.negocio.id} i={i} m={hSel} quien={pp.negocio.nombre} es={es} />;
   const enviarL = E2("Enviar solicitud", "Send request");

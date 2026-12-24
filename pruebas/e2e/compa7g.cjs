@@ -64,11 +64,10 @@ const UUIDRE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/;
     const num = sql(`with c as (insert into support_cases (number, user_id, city_id, topic, operation_id, origin, sla_due_at, device, app_version, is_test)
         values ('TK-' || nextval('support_case_seq'), '${MU}', 'hzl', 'pago', ${OPID}, 'form', now() + interval '8 hours', 'iPhone · Safari', 'web', true) returning id, number)
       select id || '|' || number from c`).split('|');
-    // Desde la 1237 la base no guarda una contraseña: estos dos entran como los de ANTES de la regla, para seguir probando que al modelo le llegan tapados.
-    sql(`set session_replication_role = replica; insert into support_messages (case_id, city_id, sender, user_id, body, at) values (${num[0]}, 'hzl', 'user', '${MU}', '${cuerpo.replace(/'/g, "''")}', now() - interval '20 minutes')`);
+    sql(`insert into support_messages (case_id, city_id, sender, user_id, body, at) values (${num[0]}, 'hzl', 'user', '${MU}', '${cuerpo.replace(/'/g, "''")}', now() - interval '20 minutes')`);
     if (conNota) sql(`insert into support_messages (case_id, city_id, sender, staff_id, body, internal, at) values (${num[0]}, 'hzl', 'staff', '${DU}', '${NOTA}', true, now() - interval '10 minutes')`);
     sql(`insert into support_messages (case_id, city_id, sender, staff_id, body, at) values (${num[0]}, 'hzl', 'staff', '${DU}', 'Hola Marisol, ya lo estoy viendo.', now() - interval '5 minutes')`);
-    sql(`set session_replication_role = replica; insert into support_messages (case_id, city_id, sender, user_id, body, at) values (${num[0]}, 'hzl', 'user', '${MU}', '${cuerpo.replace(/'/g, "''")} Gracias.', now() - interval '2 minutes')`);
+    sql(`insert into support_messages (case_id, city_id, sender, user_id, body, at) values (${num[0]}, 'hzl', 'user', '${MU}', '${cuerpo.replace(/'/g, "''")} Gracias.', now() - interval '2 minutes')`);
     sql(`update support_cases set status = 'in_progress' where id = ${num[0]}`);
     return { id: num[0], num: num[1] };
   };

@@ -18,7 +18,7 @@ const casos = [
   // la ciudad que está viendo sale de lo que manda el cliente
   [A, 'const dondeEsta = async (u: { id: string }) => (await ubicacion(u)).c.id;', 'const dondeEsta = async (u: { id: string; ciudad?: string }) => u.ciudad ?? null;'],
   // una acción no pasa la ciudad
-  [A, 'votarEncuesta(q.u.id, texto(id, 20), Number(opt), await dispositivo(true), await dondeEsta(q.u))', 'votarEncuesta(q.u.id, texto(id, 20), Number(opt), await dispositivo(true), null)'],
+  [A, 'votarEncuesta(q.u.id, texto(id, 20), Number(opt), await dondeEsta(q.u))', 'votarEncuesta(q.u.id, texto(id, 20), Number(opt), null)'],
   // la pantalla: participa en todas las ciudades
   ['apps/web/app/(app)/comunidad/sesion.ts', 'participa: [...new Set([p.ciudad, loc.c.id]', 'participa: [...new Set([...cs.map((c) => c.id), p.ciudad, loc.c.id]'],
   // la pantalla: la caja de comentar en escritorio para otra ciudad

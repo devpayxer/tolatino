@@ -27,7 +27,7 @@ const AC = cargar('apps/web/lib/acceso-db.ts', { './db': DA });
 const ALM = new Map(); let borrarFalla = false;
 const medios = { mediosListos: () => true, guardarObjeto: async (k, b, tipo) => { ALM.set(k, { b, tipo }); }, leerObjeto: async (k) => { const o = ALM.get(k); if (!o) throw new Error('404'); return o.b; },
   borrarObjeto: async (k) => { if (borrarFalla) throw new Error('almacén caído'); ALM.delete(k); } };
-const MO = cargar('apps/web/lib/compa/modelo.ts', { '../entorno': { ENTORNO: 'pruebas' }, './modelo-claude': { hayClave: () => false }, './modelo-simulador': {}, './tapar': cargar('apps/web/lib/compa/tapar.ts') });
+const MO = cargar('apps/web/lib/compa/modelo.ts', { '../entorno': { ENTORNO: 'pruebas' }, './modelo-claude': { hayClave: () => false }, './modelo-simulador': {} });
 const SIM = cargar('apps/web/lib/compa/modelo-simulador.ts', { './modelo': MO, './modelo-reglas': {}, '../entorno': { ENTORNO: 'pruebas' } });
 const contado = { motor: 'simulador', responder: (e) => { K.llamadas++; return SIM.simulador.responder(e); } };
 const LEC = cargar('apps/web/lib/compa/carta-lectura.ts', { '../db': dbDoble, './modelo': { ...MO, ErrorModelo: MO.ErrorModelo, motorActivo: () => K.motor, modelo: async (m) => (m === 'reglas' ? null : contado) }, './tope': { modeloDe: async () => 'simulador' } });

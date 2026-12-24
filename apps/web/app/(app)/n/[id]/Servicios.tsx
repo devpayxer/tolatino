@@ -4,7 +4,6 @@
    servicios», «Ficha · Booking · columna» y la barra. Compuesto con el sistema de diseño (Button, Tag, Icon,
    OptionGroup, AddOnRow, StaffPicker, DepositNote, ReservationCard). El precio que se ve aquí es una vista: el servidor
    lo vuelve a calcular al enviar. */
-import { iniciales } from "@/lib/iniciales";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ComponentType, type MouseEvent } from "react";
@@ -264,7 +263,7 @@ export function SvcHoja({ v }: { v: Svc }) {
     return { p, on: q.con === p.id, price: s.gratis && !pp.cents ? E2("Gratis", "Free") : dinero(pp.cents), dep: p.dep && !(s.gratis && !pp.cents) ? `${E2("DEPÓSITO ", "DEPOSIT ")}${dinero(p.dep)}` : E2("SIN DEPÓSITO", "NO DEPOSIT"),
       seat: p.silla ? `${v.w.silla} ${p.silla}`.toUpperCase() : "", meta: nx ? `${E2("PRÓX ", "NEXT ")}${v.nxL(nx)}`.toUpperCase() : "" };
   }) : [];
-  const people = !v.silla && cp.pol.pick && cand.length > 1 ? cand.map((p) => { const nx = v.prx(p.id); return { id: p.id, name: p.corto, image: p.foto ?? undefined, initials: iniciales(p.nombre), next: nx ? (nx.i === 0 ? horaL(nx.m) : diaS(cp.hoy, nx.i, es)).toUpperCase() : "", soon: nx?.i === 0 }; }) : [];
+  const people = !v.silla && cp.pol.pick && cand.length > 1 ? cand.map((p) => { const nx = v.prx(p.id); return { id: p.id, name: p.corto, image: p.foto ?? undefined, next: nx ? (nx.i === 0 ? horaL(nx.m) : diaS(cp.hoy, nx.i, es)).toUpperCase() : "", soon: nx?.i === 0 }; }) : [];
   const pend = groups.find((g) => !g.done), needWho = v.silla && !q.con;
   const quien = own ? cp.gente.find((p) => p.id === own) ?? null : !v.silla ? cand[0] ?? null : null;
   const dep = s.gratis && !P.cents ? 0 : quien?.dep ?? 0;

@@ -588,7 +588,7 @@ const casos = [
   ['sinFlotaExterna', 'control: Uber Eats del negocio', OF, ANCLA, extra('uber_eats'), false],
   // 9dd-3 · DoorDash Drive es el respaldo del repartidor del negocio: el despacho llega a él SOLO por (await import("./drive-despacho")).driveVivo/respaldoDrive.
   ['sinFlotaExterna', 'el despacho importa Drive arriba', OF, ANCLA, `${ANCLA}\nimport { mandarDrive } from "./drive-despacho";\nexport const sembrado = mandarDrive;`, true],
-  ['sinFlotaExterna', 'el despacho manda a Drive por su cuenta', OF, '(await import("./drive-despacho")).driveVivo(c, o.id, true)', '(await import("./drive-despacho")).mandarDrive(o.id, "a_mano")', true],
+  ['sinFlotaExterna', 'el despacho manda a Drive por su cuenta', OF, '(await import("./drive-despacho")).driveVivo(c, o.id)', '(await import("./drive-despacho")).mandarDrive(o.id, "a_mano")', true],
   ['sinFlotaExterna', 'el despacho escribe una entrega de Drive', OF, ANCLA, extra("update drive_deliveries set status = 'cancelled'"), true],
   ['sinFlotaExterna', 'una función del despacho nombra Drive', MIG, "  select flag_en_ciudad('reparto.independientes', l.city_id)\n", "  select flag_en_ciudad('reparto.independientes', l.city_id) and not exists (select 1 from drive_deliveries)\n", true],
   ['sinFlotaExterna', 'Envíos nombra Drive', LE, 'import ', 'export const sembradoDrive = "drive_deliveries";\nimport ', true],

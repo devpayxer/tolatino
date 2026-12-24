@@ -97,12 +97,6 @@ async function enLaBase() {
     const guarda = (i, o = {}) => AS.servicioGuardar(NEG, i, { name: 'Fade', en: 'Fade', desc: '', descEn: '', sec, newSec: '', price: 25, desde: false, dur: 40, buf: 0, foto: null, visible: true, extra: false, hacen: {}, opts: [], ...o });
     r = await guarda(it('fade').id, { price: 0 }); ok(!r.ok, `el panel no guarda a $0 (${r.mensaje?.es ?? r.msg?.es})`);
     r = await guarda(it('fade').id, { hacen: { [yo]: 0 } }); ok(!r.ok, `ni con el precio de una persona a $0 (${r.mensaje?.es ?? r.msg?.es})`);
-    // 24 dic · Un precio sobre el tope se rechaza y dice el tope; no se guarda recortado.
-    const comoEsta = async () => JSON.stringify([await v1(`select price_cents, name, svc_kind, (select jsonb_agg(to_jsonb(s) order by s.member_id) from staff_services s where s.item_id = items.id) as g from items where id = $1`, [it('fade').id]), await v1(`select svc_model, svc_rent_cents from businesses where id = $1`, [NEG])]), tal = await comoEsta();
-    for (const [o, re, que] of [[{ price: 10000.01 }, /\$10,000/, 'el precio'], [{ price: -1 }, /\$10,000/, 'un precio negativo'], [{ hacen: { [yo]: 25000 } }, /\$10,000/, 'el de una persona'], [{ opts: [{ t: 'Largo', tEn: 'Length', o: [{ n: 'XL', nEn: 'XL', p: 501, m: 0 }] }] }, /\$500/, 'el de una opción']]) {
-      r = await guarda(it('fade').id, o); ok(!r.ok && re.test(r.mensaje?.es ?? ''), `${que} fuera del tope se rechaza (${r.mensaje?.es})`); }
-    r = await AS.modeloGuardar(NEG, 'chair', 5000.5, null, ''); ok(!r.ok && /\$5,000/.test(r.mensaje?.es ?? ''), `y la renta de la silla (${r.mensaje?.es})`); ok(await comoEsta() === tal, 'y nada de eso cambió lo guardado');
-    r = await guarda(it('fade').id, { price: 10000 }); ok(r.ok && (await v1(`select price_cents as c from items where id = $1`, [it('fade').id])).c === 1000000, 'el tope exacto sí entra');
     const forma = async (i) => (await v1(`select svc_kind as k, price_from as d, is_extra as x, price_cents as c, template_id is not null as t from items where id = $1`, [i]));
     r = await guarda(it('fade').id); let f = await forma(it('fade').id); ok(r.ok && f.k === 'fijo' && f.c === 2500 && f.t, 'con su precio queda «fijo» y sigue ligado a su sugerido');
     r = await guarda(it('tinte_de_raiz').id, { name: 'Tinte de raíz', price: 60, desde: true, dur: 90 }); f = await forma(it('tinte_de_raiz').id); ok(r.ok && f.k === 'desde' && f.d, '«Desde · varía» queda «desde»');

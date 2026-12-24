@@ -47,8 +47,7 @@ export function solicitanteReservado({ readFileSync, existsSync, archivos, falla
   // (2) La regla.
   pide(S, [
     ["export const SOLICITUD_DIAS = 30; export const PLAZO_SQL = \"interval '30 days'\";", "el plazo, en un solo sitio (SOLICITUD_DIAS, 30)"],
-    ["when a.status = 'withdrawn' or a.cut_at is not null or a.created_at < j.published_at then '-infinity'::timestamptz", "retirada, cerrada por el equipo o de una ronda anterior: cerrada desde ya"],
-    ["(a.cut_at is null and a.status in ('contact', 'interview') and count(*)", "la que cerró el equipo no cuenta como contratada (S-46)"],
+    ["when a.status = 'withdrawn' or a.created_at < j.published_at then '-infinity'::timestamptz", "retirada o de una ronda anterior: cerrada desde ya"],
     ["when a.status = 'not_selected' then coalesce(a.answered_at, '-infinity') when j.status in ('filled', 'removed') then j.updated_at end", "la fecha del cierre; si falta, lo más reservado"],
     ["export const VENCIDA_SQL = `coalesce(${CIERRE} <= now() - ${PLAZO_SQL}, false)`;", "vencida: cerrada hace más del plazo"],
     ["<= j.openings) as contratada", "contratada: solo si no son más que los puestos"],
@@ -64,23 +63,6 @@ export function solicitanteReservado({ readFileSync, existsSync, archivos, falla
     ["updated_at = case when status = 'filled' and $2 then updated_at else now() end where id = $1::bigint`, [id, paso === \"quitar\"]", "quitar una vacante ya cubierta no mueve su fecha"],
     ["(status = 'filled' and updated_at <= now() - ${PLAZO_SQL}) then now() else published_at end", "republicar una cubierta hace más del plazo empieza otra ronda"],
   ]);
-  // S-46 · Cerrada por el equipo: se corta lo abierto, nadie la contesta, no la reabre nadie y la persona no lee que la retiró ella.
-  pide(J, [
-    ["a.cut_at is null and a.status <> 'withdrawn' order by a.id for update) update job_applications a set cut_at = now()", "cortarSolicitudes marca todas las que el negocio podía ver"],
-    ["status = case when v.abierta then 'withdrawn' else a.status end", "cortarSolicitudes cierra las abiertas"],
-    ["a.status in ('sent', 'seen', 'contact', 'interview') as abierta", "abiertas son las cuatro que esperan algo"],
-    ["`select ${ESTADO_SOL} as status, ci.timezone as tz", "contestar distingue la que cerró el equipo"],
-    ['if (a.status === "cut") return no(', "una solicitud que cerró el equipo no se contesta"],
-    ["await c.query(`select 1 from businesses where id = $1 for share`, [negocio]); const j = (await c.query", "quien aplica espera a que termine de frenarse el negocio"],
-    ["where a.job_id = $1::bigint and a.user_id = $2 and not ${CORTADA_SQL} order by", "en la vacante que vuelve, la cerrada por el equipo no sale como retirada"],
-    ["`select a.number, ${ESTADO_SOL} as status,", "la persona lee que ya no está disponible, no que la retiró"],
-  ]);
-  pide(`${L}mi-cuenta.ts`, [["j.title, ${ESTADO_SOL} as st,", "la lista de Empleos dice cerrada, no retirada"]]);
-  for (const f of archivos.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x) && existsSync(x))) {
-    const t = readFileSync(f, "utf8"); if (!t.includes("cut_at")) continue;
-    if (/cut_at = (?!now\(\))/.test(t) || (f !== J && /cut_at = /.test(t))) falla(G, f, 0, "cut_at lo escribe solo cortarSolicitudes y no se vacía");
-  }
-  pide("apps/web/app/admin/acciones-negocios.ts", [["updated_at = case when status = 'filled' then updated_at else now() end where id = $1::bigint and business_id = $2`, [job, b.id,", "ocultar o mostrar una vacante cubierta no mueve su fecha"]]);
   if (/days'/.test(j.replace(/interval '(?:1|14) days?'/g, "")) && /interval '30 days'/.test(j)) falla(G, J, 0, "el plazo se escribe solo en lib/solicitante.ts");
   pide(P, [["...(a.phone ? [{ k: E2(\"TELÉFONO\", \"PHONE\")", "sin teléfono no hay fila vacía"], ["else if (a.st !== \"withdrawn\" && !a.vencida)", "vencida no ofrece contestar"]]);
   // (4) El carro a cambio.

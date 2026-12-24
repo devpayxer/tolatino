@@ -61,7 +61,7 @@ const casos = [
   // un día cerrado sale
   [O, RS, "if (i < 0 || !d.abierto || p > maxGrupo(x.s)) continue;", "if (i < 0) continue;"],
   // en cualquier estado de la reservación
-  [O, PG, 'const lost = (r.st === "no" || r.st === "exp" || !!r.cxNeg) && r.dia >= 0;', 'const lost = true;'],
+  [O, PG, 'const lost = (r.st === "no" || r.st === "exp") && r.dia >= 0;', 'const lost = true;'],
   // ── Mi ciudad: Casa / Trabajo ──
   // el punto de la dirección lo trae la cookie (cualquier id cae en el primer punto)
   [D, UB, 'const d = p.z?.startsWith("dir:") ? dirs?.find((x) => `dir:${x.id}` === p.z) : undefined;', 'const d = p.z?.startsWith("dir:") ? dirs?.[0] : undefined;'],

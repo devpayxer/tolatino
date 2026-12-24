@@ -22,7 +22,7 @@ import { tarjetaParaCobrar } from "./tarjeta-viva";
    que contestó (lib/consulta-pasarela.ts › veredicto): salió → se cierra hecha por este mismo cierre (marcarHecho + lo del flujo, una vez); el banco dijo
    que no → rechazada (el flujo hace lo de un «no»); no está en Stripe (y se mandó con el dato y pasó el margen) → rechazada «nunca llegó» (nada salió:
    el siguiente cobro del objeto puede salir; el flujo no lo cuenta como rechazo); en curso, varios o sin respuesta → sigue en camino con su alerta. */
-export type TipoCobro = "plan" | "renta" | "patrocinio_negocio" | "patrocinio_evento" | "mesa"; // mesa: la garantía de una reservación (C-11a, lib/mesa-garantia.ts)
+export type TipoCobro = "plan" | "renta" | "patrocinio_negocio" | "patrocinio_evento";
 type Bi = { es: string; en: string };
 export type Intencion = {
   id: string; kind: TipoCobro; ref: string; para: string; op: string | null; negocio: string; ciudad: string | null; payer: string; monto: number; fee: number;
@@ -44,7 +44,6 @@ import { qAcceso } from "@/lib/acceso-db";
 const QUE: Record<TipoCobro, Bi> = {
   plan: { es: "el plan", en: "the plan" }, renta: { es: "la renta", en: "the rental" },
   patrocinio_negocio: { es: "la renovación del patrocinio", en: "the sponsorship renewal" }, patrocinio_evento: { es: "la renovación del patrocinio del evento", en: "the event sponsorship renewal" },
-  mesa: { es: "la garantía de una mesa", en: "a table guarantee" },
 };
 
 export type Anotar = {
@@ -602,7 +601,7 @@ export async function barrerCobrosFuera(): Promise<number> {
   const uno = async (x: { id: string; kind: TipoCobro }) => {
     const a = await intencion(x.id);
     if (!a || a.st !== "pending") return;
-    if (await terminarIntencion(a, true)) n++;
+    if (await termina(a, true)) n++;
   };
   // 29 nov (LAUNCH 9q, revisión de 0243 (1)) · Primero lo de verdad (Stripe no contestó, el proceso se cortó, la verificación con quien paga delante o ya
   // vencida): las que esperan a quien no está con su verificación viva (ESPERA_LARGA_SQL) no entran aquí, ni ocupan las tandas de las demás.
@@ -691,10 +690,9 @@ export async function barrerCobrosFuera(): Promise<number> {
 }
 /* Pasos 2 y 3 de una intención, por el flujo que la anotó (también con lo que contestó la consulta). true = quedó hecha. 9t9 · El barrido (lanzar) deja que
    el error llegue a su ayudante (la tarea sale fallida); la consulta lo anota y sigue, como siempre. */
-async function terminarIntencion(a: Intencion, lanzar = false): Promise<boolean> {
+async function termina(a: Intencion, lanzar = false): Promise<boolean> {
   const f = async (): Promise<boolean> => a.kind === "plan" ? (await import("./planes")).terminarCobroPlan(a)
     : a.kind === "renta" ? (await (await import("./rentas")).terminarCobroRenta(a, true)).ok
-    : a.kind === "mesa" ? (await import("./mesa-garantia")).terminarCobroMesa(a)
     : (await import("./patrocinio")).terminarRenovacionSuelta(a);
   if (lanzar) return f();
   return f().catch((e) => { console.error("[cobro-fuera]", a.kind, a.id, e instanceof Error ? e.message : e); return false; });
@@ -714,7 +712,7 @@ export async function resolverCobroFuera(id: string, o: import("./consulta-pasar
     if (a.kind === "patrocinio_negocio") await (await import("./patrocinio")).renovacionConsultada(a.ref).catch(() => undefined);
     if (a.kind === "patrocinio_evento") await (await import("./patrocinio-evento")).renovacionConsultadaEvt(a.ref).catch(() => undefined);
     const b = await intencion(id);
-    if (b?.st === "pending") await terminarIntencion(b);
+    if (b?.st === "pending") await termina(b);
   }
   const b = await intencion(id);
   const quedo: Quedo = b?.st === "done" ? "hecha" : b?.st === "failed" ? (b.err === "nunca_llego" ? "no_llego" : b.err === "devuelto" ? "devuelto" : "fallida") : "sigue";

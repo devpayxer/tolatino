@@ -73,7 +73,7 @@ const srv = http.createServer((req, res) => {
   const D = cargar('apps/web/lib/db.ts');
   const LL = { llave: async () => 'sk_test_e1q', llaveYa: () => 'sk_test_e1q', olvidarLlaves() {}, origenes: async () => [] };
   const S = cargar('apps/web/lib/pagos/stripe.ts', { '../llaves-proveedores': LL });
-  const PA = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': D, '../entorno': { ENTORNO: 'pruebas' }, '../llaves-proveedores': LL, './stripe': S, '../tiendas/revision': { pagoBloqueado: async () => null } });
+  const PA = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas' }, '../llaves-proveedores': LL, './stripe': S, '../tiendas/revision': { pagoBloqueado: async () => null } });
   const P = PA.pasarela;
   const avisados = [];
   const AL = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': { avisarMuchos: async (...a) => { avisados.push(a); return true; }, avisar: async () => true } });

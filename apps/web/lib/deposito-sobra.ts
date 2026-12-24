@@ -22,7 +22,7 @@ export const PERDIDO = `coalesce((select sum(d.amount_cents) from disputes d joi
 export async function devolverSobra(opId: string): Promise<void> {
   const o = (await txAcceso({ sistema: "deposito-sobra" }, (c) => c.query<{ sobra: number; libre: number; ya: number }>(
     `select o.surplus_cents - ${PERDIDO} as sobra,
-            coalesce((select sum(cobro_queda(p.id)) from payments p where p.operation_id = o.id and p.kind = any($2::text[]) and p.status in ('captured', 'partially_refunded')), 0)::int as libre,
+            coalesce((select sum(p.amount_cents - p.refunded_cents) from payments p where p.operation_id = o.id and p.kind = any($2::text[]) and p.status in ('captured', 'partially_refunded')), 0)::int as libre,
             coalesce((select sum(r.amount_cents) from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id and r.idem_key = 'dsb-' || o.id::text || '-p' || p.id::text), 0)::int as ya
        from operations o where o.id = $1::bigint and ${FALTA}`, [opId, COBRADOS]))).rows[0];
   const n = o ? Math.min(o.sobra, o.ya + Math.max(0, o.libre)) : 0;
@@ -36,9 +36,6 @@ export async function devolverSobra(opId: string): Promise<void> {
 
 /* Cada minuto. 180 días: una disputa que se gana tarde todavía suelta lo que esperaba. */
 export async function barrerSobras(): Promise<number> {
-  // S-95 · Las que se cerraron sin saber con certeza cuánto quedaba: la base fija su sobra en cuanto se sabe, con la misma cuenta (cita_sobra_fijar, 0612).
-  const E = (await txAcceso({ sistema: "deposito-sobra" }, (c) => c.query<{ op: string }>(`select o.id::text as op from operations o where o.kind = 'appointment' and o.details ? 'sobraEspera' and o.done_at > now() - interval '180 days' order by o.done_at, o.id limit 100`))).rows;
-  await (await import("./barrido-uno")).cadaUno("sobraEspera", E, (x) => `op ${x.op}`, (x) => txAcceso({ sistema: "deposito-sobra" }, (c) => c.query(`select cita_sobra_fijar($1::bigint)`, [x.op])));
   const L = (await txAcceso({ sistema: "deposito-sobra" }, (c) => c.query<{ op: string }>(
     `select o.id::text as op from operations o where o.done_at > now() - interval '180 days' and ${FALTA}
         and exists (select 1 from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded') and p.amount_cents > p.refunded_cents) order by o.done_at, o.id limit 100`))).rows;

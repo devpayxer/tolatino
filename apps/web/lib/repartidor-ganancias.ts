@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "./db";
-import { KIND_REPARTO, propinaRealSql, propinaSinEntregar } from "./reparto-comun";
+import { KIND_REPARTO, propinaSinEntregar } from "./reparto-comun";
 import { miSaldo, movimientos, type Movimiento, type Saldo } from "./repartidor-dinero";
 import { terminosDeInvitacion, type Periodo, type Terminos } from "./repartidor-terminos";
 import { qAcceso } from "./acceso-db";
@@ -60,7 +60,7 @@ export async function misGananciasLibro(userId: string): Promise<Ganancias> {
         order by p.failed_at desc, p.id desc limit 1`, [userId]),
     // El repartidor FIJO: solo cuenta (le paga su negocio, fuera de la app). Pedidos del negocio entregados en los últimos 9 días, por negocio y día.
     db().query<{ id: string; dia: string; entregas: number; propinas: number; acordado: number; sin: number }>(
-      `select d.business_id as id, to_char((o.done_at at time zone c.timezone), 'YYYY-MM-DD') as dia, count(*)::int as entregas, coalesce(sum(${propinaRealSql()}), 0)::int as propinas,
+      `select d.business_id as id, to_char((o.done_at at time zone c.timezone), 'YYYY-MM-DD') as dia, count(*)::int as entregas, coalesce(sum(o.tip_cents), 0)::int as propinas,
               coalesce(sum(k.pay_per_delivery_cents), 0)::int as acordado, (count(*) filter (where k.pay_per_delivery_cents is null))::int as sin
          from operations o join delivery_drivers d on d.id = o.driver_id join cities c on c.id = o.city_id
          left join lateral (select x.pay_per_delivery_cents from driver_terms x where x.driver_id = d.id and x.accepted_at is not null and x.accepted_at <= o.done_at

@@ -88,7 +88,7 @@ Audiencia: equipo. Tema: equipo._
 - **Sistema › Configuración › Retención** junta todo lo que dice cuánto se guarda algo, cada valor con sus límites, su valor de fábrica y la
   auditoría al cambiarlo: el archivo (uno cada 7 días; el enlace vale 24 horas), las filas por pasada de la purga, los intentos tras los que una foto que no sale del almacén avisa al equipo (10), los escaneos de la puerta (13
   meses con detalle, luego solo cifras), la foto del documento de un reclamo (90 días después de decidido), las sesiones viejas (400 días), las
-  búsquedas (90 días), los códigos de entrada (7 días; nunca más de 30), quién del equipo abrió una ficha o un caso (24 meses), y las que ya corrían en su sección (El Compa, errores, la ruta del
+  búsquedas (90 días), los códigos de entrada (7 días; nunca más de 30), y las que ya corrían en su sección (El Compa, errores, la ruta del
   repartidor, la analítica, notas privadas…).
 - **La purga de las cuentas fusionadas** va con la de la cuenta que quedó, en la misma pasada. Si la versión anterior de la app (durante un despliegue
   o después de una vuelta atrás) purgó una cuenta sin sus fusionadas, la base las señala en ese mismo momento y el barrido de la purga las purga solo
@@ -303,7 +303,7 @@ Audiencia: equipo. Tema: equipo._
 - **System › Settings › Retention** gathers everything that says how long something is kept, each value with its limits, its factory value and the
   audit log on change: the file (one every 7 days; the link is valid for 24 hours), rows per purge pass, the attempts after which a photo that won’t leave storage alerts the team (10), door scans (13 months with detail, then
   numbers only), the photo of a claim document (90 days after the decision), old sessions (400 days), searches (90 days), sign-in codes (7 days;
-  never more than 30), who on the team opened a profile or a case (24 months), and the ones that already ran in their own section (El Compa, errors, the driver's route, analytics, private notes…).
+  never more than 30), and the ones that already ran in their own section (El Compa, errors, the driver's route, analytics, private notes…).
 - **The purge of merged accounts** goes with the purge of the account that stayed, in the same pass. If the previous version of the app (during a
   deployment or after a rollback) purged an account without its merged ones, the database flags them at that very moment and the purge sweep purges
   them on its own in the next minute, like the normal purge (each with its run, shown in its Privacy). Nothing to do.

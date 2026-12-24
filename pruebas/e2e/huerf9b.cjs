@@ -98,7 +98,7 @@ const H = 3600_000;
       const V = cargar('apps/web/lib/fotos-variantes.ts', { './db': base, './medios': medios });
       const FP = cargar('apps/web/lib/fotos-privadas.ts', { './db': base, './medios': medios, './fotos-variantes': V });
       // 30 nov · La copia de revisión sale por sacarCopiaRevision (bajo su candado), con la misma base y el mismo almacén.
-      const FC = cargar('apps/web/lib/fotos-revision-copia.ts', { './derechos-retencion': { retenidoPor: async () => null, noVuelve: async () => null }, './db': base, './medios': medios, './fotos-privadas': FP, './fotos-variantes': V });
+      const FC = cargar('apps/web/lib/fotos-revision-copia.ts', { './db': base, './medios': medios, './fotos-privadas': FP, './fotos-variantes': V });
       return cargar('apps/web/lib/almacen-huerfanas.ts', { './config': config, './db': base, './fotos-privadas': FP, './medios': medios, './avisos': avisosF, './fotos-revision-copia': FC });
     };
     const AH = mod(falso);

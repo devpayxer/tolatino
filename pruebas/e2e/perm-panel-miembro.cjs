@@ -81,8 +81,8 @@ const sinAcceso = async (p, ruta) => { await p.goto(B + ruta); await p.waitForLo
     // El efectivo del día del repartidor activo: el pedido se le asigna como cobrado hoy (se devuelve en finally).
     sql(`update operations set driver_id = ${REP_ACT}, cash_collected_cents = ${EFECTIVO}, cash_collected_at = now() where id = ${PED_ID}`);
     // El efectivo del día de ese repartidor, como lo suma el panel (otras pruebas de hoy pueden haberle dejado más): al menos el de esta prueba.
-    const EF_DIA = Number(sql(`select coalesce(sum(least(o.cash_collected_cents, greatest(0, o.total_cents - o.tip_cents))), 0) from operations o join cities c on c.id = o.city_id where o.driver_id = ${REP_ACT} and o.kind in ('order', 'market_order') and (o.cash_collected_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date`));
-    if (EF_DIA < 1) throw new Error(`el efectivo sembrado no cuenta hoy (${EF_DIA})`);
+    const EF_DIA = Number(sql(`select coalesce(sum(o.cash_collected_cents), 0) from operations o join cities c on c.id = o.city_id where o.driver_id = ${REP_ACT} and o.kind in ('order', 'market_order') and (o.cash_collected_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date`));
+    if (EF_DIA < EFECTIVO) throw new Error(`el efectivo sembrado no cuenta hoy (${EF_DIA})`);
     const unicas = sql(`select coalesce((select enabled from feature_flags where key = 'panel.vistas_unicas'), false)`) === 't';
     const v7 = Number(sql(`select coalesce(sum(${unicas ? 'unicos' : 'n'}), 0) from business_views_daily where business_id = '${BIZ}' and day > (now() at time zone 'America/New_York')::date - 7`));
     const V7 = v7.toLocaleString('en-US');
