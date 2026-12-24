@@ -129,6 +129,17 @@ const CASOS = {
     await x.q(`select set_config('tolatino.acceso', $1, true), set_config('tolatino.acceso_firma', $2, true)`, [antes.a ?? '', antes.f ?? '']);
     return [{ donde: `operation_id = ${o}` }];
   },
+  // Mercado de agricultores (0558) · Lo apartado en un puesto se mueve con la persona, también en un puesto que lleva la cuenta que queda.
+  'puesto_apartados.user_id': async (x) => {
+    const m = `f9b-merc-${RUN}`;
+    await x.q(`insert into businesses (id, city_id, category_id, subcategory_ids, name, status) values ($1, 'hzl', 'NEG-MERC', array['NEG-MERC-18'], $2, 'active')`, [m, `Mercado ${RUN}`]);
+    const ap = async (vendedor) => {
+      const p = (await x.q1(`insert into mercado_puestos (business_id, city_id, nombre, vendedor_id, vendedor_at) values ($1, 'hzl', 'Finca Uno', $2, case when $2::uuid is null then null else now() end) returning id`, [m, vendedor])).id;
+      return (await x.q1(`insert into puesto_apartados (puesto_id, business_id, city_id, user_id, clave, nombre, puesto_nombre, fecha, abre_at, cierra_at, corte_at, responde_antes, total_cents)
+        values ($1, $2, 'hzl', $3, gen_random_uuid(), 'Prueba', 'Finca Uno', current_date + 2, now() + interval '48 hours', now() + interval '53 hours', now() + interval '36 hours', now() + interval '12 hours', 500) returning id`, [p, m, x.D])).id;
+    };
+    return [{ donde: `id = ${await ap(null)}` }, { donde: `id = ${await ap(x.H)}`, que: 'en un puesto que lleva la cuenta que queda' }];
+  },
   'payments.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into payments (operation_id, user_id, business_id, amount_cents) values ($1, $2, $3, 1200) returning id`, [x.op, x.D, x.biz])).id}` }],
   'rentals.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into rentals (operation_id, business_id, user_id, city_id, item_id, item_name, price_cents, deposit_cents, days, rent_cents, pick_on, due_on, expires_at, payment_method)
       values ($1, $2, $3, 'hzl', $4, '{"es":"Carro","en":"Car"}', 5000, 0, 2, 10000, current_date + 1, current_date + 3, now() + interval '1 day', 'pm_prueba_f9b') returning id`, [x.op, x.biz, x.D, x.item])).id}` }],

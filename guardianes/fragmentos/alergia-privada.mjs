@@ -24,7 +24,9 @@ export function alergiaPrivada({ existsSync, falla, sinComent }) {
     const t = readFileSync(f, "utf8");
     if (!/alergia|operation_allergies/i.test(t)) continue;
     const s = sinComent(f);
-    if (f !== L && TABLA.test(s)) no(f, "operation_allergies solo se lee y escribe en lib/alergia-pedido.ts: es un dato de salud");
+    // La fusión de cuentas solo dice, en su lista, que la petición se mueve con su pedido: esa línea exacta, una vez; ninguna consulta.
+    const t2 = f === `${W}/lib/datos/fusionar.ts` ? s.replace('"operation_allergies.user_id": { columnas: { operation_id: SUYO, answered_by: EQUIPO } },', "") : s;
+    if (f !== L && TABLA.test(t2)) no(f, "operation_allergies solo se lee y escribe en lib/alergia-pedido.ts: es un dato de salud");
     if (f !== RT && /\balergias_retener\b/.test(s)) no(f, "alergias_retener la llama solo la retención (lib/datos/retener.ts)");
     if (f !== L && f !== RT && LEJOS.test(f) && PIEZA.test(s)) no(f, "la petición de alergia no llega al repartidor, DoorDash, avisos, correos, reseñas, El Compa ni registros");
   }
