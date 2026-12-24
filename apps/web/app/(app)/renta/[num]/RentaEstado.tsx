@@ -26,7 +26,7 @@ import { fotoFondo } from "@tolatino/ui";
 type N = "Icon" | "Button" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, OrderTracker } = UI as unknown as Record<N, ComponentType<any>>;
-import { usd as dinero } from "@/lib/dinero-comun";
+import { tecleo, usd as dinero } from "@/lib/dinero-comun";
 const DL = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("domingo", "Sunday"), E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday")]; };
 const MO = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
 const hL = (h: string) => { const [a, b] = h.split(":").map(Number); const H = (a ?? 0) % 24; return `${H % 12 || 12}${b ? `:${String(b).padStart(2, "0")}` : ""} ${H < 12 ? "AM" : "PM"}`; };
@@ -238,7 +238,7 @@ export function RentaEstado({ r, es, pago, franja = null }: { franja?: ReactNode
             <div className="mt-4 font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{r.vehiculo ? E2("FOTO DEL TABLERO, CON LAS MILLAS", "PHOTO OF THE DASHBOARD, WITH THE MILES") : E2("FOTO DE DÓNDE LA DEJASTE", "PHOTO OF WHERE YOU LEFT IT")}</div>
             <Foto id={foto} nombre={E2("Foto de la devolución", "Return photo")} err={false} onId={setFoto} es={es} sesion volver={`/renta/${r.numero}`} onSubiendo={setSubiendo} boton={E2("Tomar o subir foto", "Take or upload photo")} />
             {r.vehiculo && <label className="mt-3 block"><span className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E2("MILLAS QUE MARCA (SI QUIERES)", "MILES IT SHOWS (OPTIONAL)")}</span>
-              <input inputMode="numeric" value={millas} onChange={(e) => setMillas(e.target.value.replace(/\D/g, "").slice(0, 7))} placeholder={r.odoOut != null ? String(r.odoOut) : ""} className="mt-1.5 h-12 w-full rounded-[14px] border border-ink/[.14] bg-white px-3.5 text-[16px] font-semibold outline-none focus:border-action" /></label>}
+              <input inputMode="numeric" value={millas} onChange={(e) => setMillas(tecleo(e.target.value))} placeholder={r.odoOut != null ? String(r.odoOut) : ""} className="mt-1.5 h-12 w-full rounded-[14px] border border-ink/[.14] bg-white px-3.5 text-[16px] font-semibold outline-none focus:border-action" /></label>}
             <div className="mt-5 flex flex-col gap-2">
               <div className="grid"><Button disabled={ocupado || subiendo || !foto} onClick={() => void devolver()}>{E2("Sí, ya la devolví", "Yes, I returned it")}</Button></div>
               <div className="grid"><Button variant="secondary" onClick={() => setVolvi(false)}>{E2("Todavía no", "Not yet")}</Button></div>

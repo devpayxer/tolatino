@@ -35,7 +35,7 @@ const casos = [
   [G, L + 'envios.ts', '-${clave}-${p.slice(-24)}`', '-${clave}`'],
   [G, L + 'envios.ts', '`precio-${numero}-${clave}', '`precio-${numero}-v${t.v}-${clave}'],
   [G, L + 'evento-privado.ts', '`evp-${numero}-', '`evp-${q.id}-'],
-  [G, L + 'mercado.ts', '`merc-mas-${opId}-', '`merc-mas-${opId}-${mas}-'],
+  [G, L + 'mercado.ts', 'idem: `merc-mas-${opId}-${linea}-', 'idem: `merc-mas-${opId}-${mas}-'],
   [G, L + 'estimados.ts', '-${linea}-${pm', '-${seq}-${pm'],
   [G, L + 'patrocinio.ts', 'idem: `${x.idem}-${x.pm.slice(-24)}`', 'idem: x.idem'],
   [G, L + 'patrocinio-evento.ts', 'from sponsorship_payments where idem_key = $1`, [idem]', 'from sponsorship_payments where idem_key = $1`, [idem + card.pm]'],

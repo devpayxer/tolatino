@@ -1,5 +1,6 @@
 "use server";
 import { mismoOrigen, yo } from "@/lib/cuenta";
+import { leerEntero } from "@/lib/dinero-comun";
 import { rentaCliente, rentaVolvi, type QueCliente } from "@/lib/rentas";
 
 /* La persona sobre su renta: ya no la necesita, un día más, cambiar la tarjeta, decidir sobre un daño o sobre los días tarde, decir que ya la devolvió (S-86), o contestar si se la
@@ -24,7 +25,7 @@ export async function rentaDevuelta(numero: string, foto: string, millas: string
   if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
   const u = await yo();
   if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
-  const m = String(millas ?? "").trim();
-  const r = await rentaVolvi(u.id, String(numero ?? ""), { foto: String(foto ?? ""), millas: m === "" ? null : /^\d{1,7}$/.test(m) ? Number(m) : NaN });
+  const m = String(millas ?? "").trim(), leidas = leerEntero(m, { min: 0, max: 9_999_999 });
+  const r = await rentaVolvi(u.id, String(numero ?? ""), { foto: String(foto ?? ""), millas: m === "" ? null : leidas.ok ? leidas.v : NaN });
   return r.ok ? { ok: true } : { ok: false, msg: r.msg };
 }

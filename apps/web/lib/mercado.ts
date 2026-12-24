@@ -611,13 +611,15 @@ async function cerrarSinNada(c: PoolClient, opId: string, numero: string, actor:
   await seDebe(c, { opId, idem, motivo: { es: "El mercado no tenía nada de lo pedido", en: "The market had none of the items ordered" }, por: actor === "member" ? "business" : "policy", actorId });
   await ev(c, opId, "declined", actor, actorId, { es: "No había nada de lo que pidió: el pedido se cerró sin cobro", en: "Nothing they ordered was available: the order was closed with no charge" });
   return async () => {
-    const sin = await soltarMarcadas(extra), D = await saldar(idem);
-    for (const m of sin) { const i = D.map((x) => x.e === "liberada" && x.monto === m).lastIndexOf(true); if (i >= 0) D[i] = { e: "retenida", monto: m }; } // nunca «se soltó» de la que sigue en la tarjeta
-    await avisar(numero, "merc_no", { dinero: conMotivo(motivoCxNegTexto("agotado", null), dineroSinNada(D)) }); await dicho(idem); return D;
+    const sin = await soltarMarcadas(extra), L = await saldar(idem);
+    for (const m of sin) { const i = L.map((x) => x.e === "liberada" && x.monto === m).lastIndexOf(true); if (i >= 0) L[i] = { e: "retenida", monto: m }; } // nunca «se soltó» de la que sigue en la tarjeta
+    const por = motivoCxNegTexto("agotado", null), nada = todoSuelto(L);
+    await avisar(numero, "merc_no", { dinero: conMotivo(por, nada ? NO_SE_COBRO : conEspacio(dineroCliente(L))) }); await dicho(idem); return L;
   };
 }
 /* Lo que pasó con TODOS sus cobros, para el cliente. Sin cobros (paga en el mercado) o con todo soltado: «No se cobró nada». */
-const dineroSinNada = (D: DevCancelar[]): Bi => (D.some((x) => x.e !== "liberada") ? conEspacio(dineroCliente(D)) : { es: " No se cobró nada.", en: " Nothing was charged." });
+const todoSuelto = (D: DevCancelar[]) => !D.some((x) => x.e !== "liberada"), NO_SE_COBRO: Bi = { es: " No se cobró nada.", en: " Nothing was charged." };
+const dineroSinNada = (D: DevCancelar[]): Bi => (todoSuelto(D) ? NO_SE_COBRO : conEspacio(dineroCliente(D)));
 const QUEDAN_LINEAS_SQL = `select (select count(*)::int from operation_lines l where l.operation_id = $1::bigint and l.status = 'ok') as quedan,
         (select count(*)::int from change_proposals cp where cp.operation_id = $1::bigint and cp.kind = 'items' and cp.status = 'open') as espera`;
 /* El último cambio se rechazó o venció: si no queda nada, se cierra solo. Con el pedido bloqueado. */
@@ -1096,14 +1098,15 @@ async function retenerMas(userId: string, opId: string, numero: string, mas: num
     const fee = Math.min(await comisionDeRegla(c, "merc", mas, p.regla), mas);
     // La tarjeta es la del pedido (aquí no se elige): si ya no está guardada, no se retiene más.
     if (!(await tarjetaParaCobrar(userId, p.pm)).ok) { await c.query("rollback"); return no("La tarjeta de este pedido ya no está guardada. No se cobró nada: pídele al mercado que corte menos.", "This order's card is no longer saved. Nothing was charged: ask the market to cut less."); }
-    const idem = `merc-mas-${opId}-${seq}-${mas}-${p.pm.slice(-24)}`;
+    // La llave dice de qué retención es (su número), nunca el monto: ese lo compara la pasarela. Con `pago`, lo que quedó sin respuesta o verificándose de otra se averigua y se suelta antes.
+    const linea = String(seq), idem = `merc-mas-${opId}-${linea}-${p.pm.slice(-24)}`;
     // Lo que el banco confirmó (o tiene pendiente) por otro monto de este pedido ya no se usa: se suelta antes de retener el de ahora.
     await soltarVerifs((await c.query<Verif>(VERIF_SQL, [userId, `merc-mas-${opId}-`, idem])).rows, userId, numero);
     const cliente = await pasarela.cliente(userId, p.pm).catch(() => null);
     // 9al-3/9al-5 (plan alcohol §5.2) · El extra por peso HEREDA el vendedor del primer cobro del pedido (con alcohol, a nombre del negocio; sin alcohol, null
     // y lo de siempre, byte a byte). La pasarela lo exige igual al destino y registrarRetencion anota lo que contestó; la base lo comprueba (0441).
     const aNombreDe = await vendedorDeOperacion(c, opId);
-    const ret = await pasarela.retener({ centavos: mas, comision: fee, destino: cuenta, pm: p.pm, cliente, idem: `merc-mas-${opId}-${seq}-${mas}-${p.pm.slice(-24)}`, /* la misma de arriba */ usuario: { id: userId, negocio: p.biz, ciudad: p.city }, meta: { order: numero, business_id: p.biz, kind: "extra" },
+    const ret = await pasarela.retener({ centavos: mas, comision: fee, destino: cuenta, pm: p.pm, cliente, pago: `merc-mas-${opId}-`, idem: `merc-mas-${opId}-${linea}-${p.pm.slice(-24)}`, /* la misma de arriba */ usuario: { id: userId, negocio: p.biz, ciudad: p.city }, meta: { order: numero, business_id: p.biz, kind: "extra" },
       ...(aNombreDe ? { aNombreDe } : {}) });
     if (!ret.ok) { await c.query("rollback"); return { ...no(`${ret.mensaje.es} No se cobró nada: pídele al mercado que corte menos.`, `${ret.mensaje.en} Nothing was charged: ask the market to cut less.`), tarjeta: true }; }
     retenido = { pi: ret.pi, que: { es: `Pedido del mercado ${numero} (se retuvo lo de más con su OK y no se guardó)`, en: `Market order ${numero} (the extra was held with their OK and not saved)` }, monto: mas, persona: userId, negocio: p.biz, ciudad: p.city };

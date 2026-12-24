@@ -628,6 +628,7 @@ export async function apartadoCliente(userId: string, numero: string, a: QueClie
   if (a?.que === "cancelar") {
     const idem = llaveSalida(numero);
     const ok = await tx(async (c): Promise<boolean | "active" | "paid" | { ok: false; msg: Bi; cambio: true }> => {
+      if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "cobros" });
       await tomarCobros(c, x.op);
       const pl = await (await import("./layaway")).planTomado(c, x.op); // la tienda pudo confirmarlo hace un instante: entonces manda la regla del plan
       if (pl === "paid") return "paid";

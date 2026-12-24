@@ -1,7 +1,6 @@
 "use client";
 /* Pedidos en el panel (Panel v2 · reqRow, Hoy, detBlocks de un pedido, Clientes y Lo que vendes › Pedidos en línea).
    Todo lo decide el servidor (lib/pedidos.ts); aquí solo se arma con los bloques del sistema. */
-import { ctaPro } from "./pro-cta";
 import { direccionDe } from "@/app/_buscar/ir";
 import { nombreVisible } from "@/lib/textos-cuenta";
 import { alcoholPedido } from "./AlcoholPanel";
@@ -18,7 +17,7 @@ import type { DriveVista } from "@/lib/drive-panel";
 import { ayudaReponer, ayudaResponder, encargoNoEntregado, pedidoCancelar, pedidoNoEntregado, pedidoDevolver, pedidoAjuste, pedidoPaso, pedidoPedirResena, pedidoSeguimiento, pedidosAjustes, pedidosModulo, pedidosTarjeta } from "./acciones-pedidos";
 import { nombreUnidad } from "@/lib/unidad-venta";
 import type { Ctx, Editor } from "./Panel";
-import { siVendePro } from "./pro-cta";
+import { ctaPro, siVendePro } from "./pro-cta";
 import { grandeNota, minutosBloques } from "./Cocina";
 import { clientesTabs, escribirle, hoyMesas } from "./Reservas";
 import { filaHoyBloques } from "./FilaHoy";
@@ -556,7 +555,7 @@ function pedidosMercBloques(c: Ctx): Sec {
   const stOn = a.stripe === "enabled" || a.stripe === "restricted", card = stOn && a.card;
   if (a.admOff) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino pausó tus Pedidos en línea: tu página se ve, pero nadie puede pedir en la app. Motivo: ${a.admOff}`, `To’Latino paused your Online orders: your page shows but nobody can order in the app. Reason: ${a.admOff}`) });
   else if (!a.on) out.push({ type: "note", tone: "info", icon: "bag", t: E2("Pedidos en línea está apagado: tu página se ve, pero nadie puede pedir en la app.", "Online orders is off: your page shows but nobody can order in the app."), cta: E2("Encender", "Turn on"), onCta: () => c.run(() => pedidosModulo(d.id, true), E2("Pedidos en línea encendido.", "Online orders on.")) });
-  if (cupo) out.push({ type: "note", tone: cupo.usados >= cupo.cap ? "warn" : "info", icon: "bag", t: cupo.usados >= cupo.cap ? E2(`Este mes ya aceptaste ${cupo.usados} pedidos, el tope de tu plan Gratis. Vuelven a entrar el mes que viene, o con Pro.`, `You already accepted ${cupo.usados} orders this month, the limit of your Free plan. They come in again next month, or with Pro.`) : E2(`Plan Gratis: ${cupo.usados} de ${cupo.cap} pedidos aceptados este mes.`, `Free plan: ${cupo.usados} of ${cupo.cap} accepted orders this month.`), ...ctaPro(c, E2("Ver Pro", "See Pro")) });
+  if (cupo) out.push({ type: "note", tone: cupo.usados >= cupo.cap ? "warn" : "info", icon: "bag", t: cupo.usados >= cupo.cap ? siVendePro(c, E2(`Este mes ya aceptaste ${cupo.usados} pedidos, el tope de tu plan Gratis. Vuelven a entrar el mes que viene, o con Pro.`, `You already accepted ${cupo.usados} orders this month, the limit of your Free plan. They come in again next month, or with Pro.`), E2(`Este mes ya aceptaste ${cupo.usados} pedidos, el tope de tu plan Gratis. Vuelven a entrar el mes que viene.`, `You already accepted ${cupo.usados} orders this month, the limit of your Free plan. They come in again next month.`)) : E2(`Plan Gratis: ${cupo.usados} de ${cupo.cap} pedidos aceptados este mes.`, `Free plan: ${cupo.usados} of ${cupo.cap} accepted orders this month.`), ...ctaPro(c, E2("Ver Pro", "See Pro")) });
   out.push({ type: "group", k: E2("CÓMO LO RECIBEN", "HOW THEY GET IT") }, { type: "rows", items: [
     { icon: "store", t: E2("Recoger", "Pickup"), s: a.pickup ? E2("Encendido: eligen una franja de 30 minutos.", "On: they pick a 30-minute slot.") : E2("Apagado", "Off"), tag: a.pickup ? E2("ENCENDIDO", "ON") : null, tone: "signal", chev: true, onClick: () => c.go("mod", "herramienta") },
     { icon: "truck", t: E2("Envío", "Delivery"), s: !a.delivery ? E2("Apagado", "Off") : a.dlvAdm ? E2("Pausado por To’Latino", "Paused by To’Latino") : falta ? E2("Encendido, pero todavía no sale en tu página.", "On, but not showing on your page yet.") : E2(`Hasta ${a.zone} mi · ${a.fee ? mny(a.fee) : "gratis"}`, `Up to ${a.zone} mi · ${a.fee ? mny(a.fee) : "free"}`), tag: a.delivery && !a.dlvAdm && !falta ? E2("ENCENDIDO", "ON") : null, tone: "signal", chev: true, onClick: () => c.go("mod", "herramienta") }] });
