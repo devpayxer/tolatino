@@ -4,6 +4,7 @@
    «Pausar a todos», las ocho voces (encender, apagar, editar el estilo), los tipos de publicación, la pregunta del día, el control por ciudad con la
    actividad real que ve y sus cupos de hoy, el gasto del mes contra su tope y el registro por pieza (voz, fuente, motor, modelo, costo y a qué dio
    lugar o por qué se descartó). Los números (espera, tramos, tope) viven en Sistema › Configuración › Comunidad. El servidor decide todo. */
+import { fechaCasa, fechaConSigla } from "@/lib/zona";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -125,7 +126,7 @@ export function AnfitrionesAdmin({ d, edita, arriba }: { d: AnfAdm & { noticias:
 
   // 5b · Fuentes: encender o apagar, retirar (no vuelve) y «Probar» (una lectura, con el resultado a la vista).
   const N = d.noticias;
-  const fecha = (iso: string) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+  const fecha = (iso: string) => fechaCasa(iso, !en, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const fuenteTg = (f: FuentesAdm["fuentes"][number]) => setConf({
     titulo: f.status === "on" ? E2(`Apagar «${f.nombre}»`, `Turn off «${f.nombre}»`) : E2(`Encender «${f.nombre}»`, `Turn on «${f.nombre}»`),
     sub: f.status === "on" ? E2("Deja de leerse. Lo ya publicado se queda, con su enlace.", "It stops being read. What was posted stays, with its link.") : E2(`La lee el barrido y ${f.vozNombre} publica sus notas, con el enlace, dentro del cupo de cada ciudad. Antes de encender se revisa otra vez la dirección.`, `The sweep reads it and ${f.vozNombre} posts its news, with the link, within each city's quota. The address is checked again before turning on.`),
@@ -231,7 +232,7 @@ export function AnfitrionesAdmin({ d, edita, arriba }: { d: AnfAdm & { noticias:
     ...(d.registro.length ? [{ type: "rows" as const, items: d.registro.map((x) => ({ key: x.id, icon: x.outcome === "publicada" ? "check" : "ban",
       t: `${x.voz ?? "—"} · ${x.kind === "respuesta" ? E2("Respuesta", "Reply") : L(TIPO_ANF_L[x.kind as TipoAnf] ?? { es: x.kind, en: x.kind })} · ${x.ciudad}`,
       s: `${x.outcome === "publicada" ? E2("Publicada", "Posted") : `${E2("Descartada", "Discarded")}: ${motivo[x.reason ?? "error"] ?? x.reason}`}${x.detail ? ` (${x.detail})` : ""} · ${x.motor}${x.modelo ? ` · ${x.modelo}` : ""} · ${E2("costo", "cost")} ${dolares(x.costo)} · ${x.ref}`,
-      m: new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(x.at)),
+      m: fechaConSigla(x.at, !en, x.tz, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }),
       ...(x.post ? { chev: true, onClick: () => router.push(`/admin/contenido/hilo/${x.post}`) } : {}) })) }]
       : [{ type: "empty" as const, icon: "users", t: E2("Todavía nada", "Nothing yet"), s: E2("Cuando una voz publique o descarte algo, sale aquí con su costo.", "When a voice posts or discards something, it shows here with its cost.") }]),
   ];

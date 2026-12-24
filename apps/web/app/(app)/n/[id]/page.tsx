@@ -6,7 +6,7 @@ import { yo } from "@/lib/cuenta";
 import { valor } from "@/lib/config";
 import { guardados } from "@/lib/categoria";
 import { contexto, evento } from "@/lib/eventos";
-import { ficha, fusionadoEn, registrarVista, hoyConTarjeta } from "@/lib/ficha";
+import { ficha, fusionadoEn, registrarVista, hoyConTarjeta, hoySinPedidos } from "@/lib/ficha";
 import { menuPublico } from "@/lib/pedir";
 import { tarjetaDe } from "@/lib/cobros";
 import { conUnidades } from "@/lib/unidades-menu";
@@ -16,6 +16,7 @@ import { oficiosPublico } from "@/lib/oficios-publico";
 import { saludPublico } from "@/lib/salud-publico";
 import { proPublico } from "@/lib/pro-publico";
 import { tiendaPublica } from "@/lib/rentas";
+import { vitrinaTienda } from "@/lib/tienda-vitrina";
 import { horasApartado, pagoRecogerDe, tiendaMia, tiendaPopulares, tiendaVenta } from "@/lib/apartados";
 import { reglaPlan } from "@/lib/layaway";
 import { mercPublico } from "@/lib/merc-publico";
@@ -111,7 +112,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     f.cat === "NEG-BELL" ? citasPublica(f.id, u?.id ?? null) : Promise.resolve(null),
     f.cat === "NEG-AUTO" || f.cat === "NEG-HOGAR" ? oficiosPublico(f.id, u?.id ?? null) : Promise.resolve(null),
     // Tiendas (4q): lo mismo que la Tienda de Auto y Hogar, con tallas y las horas que guarda la tienda (24/48/72).
-    f.cat === "NEG-AUTO" || f.cat === "NEG-HOGAR" || f.cat === "NEG-TIENDA" || f.cat === "NEG-TRANS" ? Promise.all([tiendaPublica(f.id), tiendaVenta(f.id, u?.id ?? null), tiendaMia(u?.id ?? null, f.id), horasApartado(f.id), f.cat === "NEG-TIENDA" ? reglaPlan(f.id) : null, platosGuardadosDe(u?.id ?? null, f.id)]).then(async ([L, V, mia, horas, plan, g]) => ({ L, V, mia: { ...mia, pagoLinea: f.cat === "NEG-TIENDA" && await pagoRecogerDe(f.id), encargos: f.cat === "NEG-TIENDA" && V.some((x) => x.encargo) && await (await import("@/lib/apartados-encargo")).tomaEncargos(f.id) }, horas, plan, g, pop: f.cat === "NEG-TIENDA" ? await tiendaPopulares(f.id, V) : [] })) : Promise.resolve(null),
+    f.cat === "NEG-AUTO" || f.cat === "NEG-HOGAR" || f.cat === "NEG-TIENDA" || f.cat === "NEG-TRANS" ? Promise.all([tiendaPublica(f.id), tiendaVenta(f.id, u?.id ?? null), tiendaMia(u?.id ?? null, f.id), horasApartado(f.id), f.cat === "NEG-TIENDA" ? reglaPlan(f.id) : null, platosGuardadosDe(u?.id ?? null, f.id)]).then(async ([L, V, mia, horas, plan, g]) => ({ L, V, local: f.cat === "NEG-TIENDA" ? await vitrinaTienda(f.id, !!plan) : null, mia: { ...mia, pagoLinea: f.cat === "NEG-TIENDA" && await pagoRecogerDe(f.id), encargos: f.cat === "NEG-TIENDA" && V.some((x) => x.encargo) && await (await import("@/lib/apartados-encargo")).tomaEncargos(f.id) }, horas, plan, g, pop: f.cat === "NEG-TIENDA" ? await tiendaPopulares(f.id, V) : [] })) : Promise.resolve(null),
     // Doctores (4i): servicios con el precio según tu seguro, quién atiende y «Tu seguro».
     f.cat === "NEG-SALUD" ? saludPublico(f.id, u?.id ?? null) : Promise.resolve(null),
     // Profesionales (4k): el total (honorario + gobierno), la licencia y lo que no puede.
@@ -136,6 +137,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     : merc && merc.ord && merc.tarjeta ? { otra: merc.h.pk && merc.h.cash ? (merc.h.env ? "recoger" as const : "siempre" as const) : null }
     : tienda?.mia.pagoLinea ? { otra: "local" as const } : null;
   if (conTarjeta) f.hoy = hoyConTarjeta(f.hoy, conTarjeta.otra, lang);
+  // C-1 · Comida pide por su menú (o por encargo), Mercados por sus productos y Tiendas aparta lo que tiene en catálogo; sin eso, delivery o recoger es llamando.
+  const conCupo = f.pro || (menu?.estado.freeLeft ?? 0) > 0; // Free con el tope del mes gastado: tampoco se pide en la app
+  const sePideEnLaApp = !!(menu && !menu.vacio && conCupo && (menu.pide || menu.estado.encargos.on)) || !!merc?.ord || (f.cat === "NEG-TIENDA" && !!tienda && tienda.L.length + tienda.V.length > 0);
+  if (!sePideEnLaApp) f.hoy = hoySinPedidos(f.hoy, !!f.telefono, lang);
   // 4id · La tarjeta de Hoy, la FAQ, el rótulo de las reseñas y la variante sin local de las tres (neg-fe-kind / neg-inm-kind /
   // neg-dealer-kind post). El servidor decide: columnas con datos reales; la FAQ de Tu página gana a la automática.
   if (fe || inm || dl) {

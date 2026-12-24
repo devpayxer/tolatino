@@ -2,11 +2,12 @@
 /* ADM-CAT · Catálogo (Super Admin.dc.html secCat, catDetail, filtDetail): Categorías, Sinónimos, Búsquedas sin oferta,
    Familias de filtros y Módulos y Free/Pro. El detalle de una categoría y sus filtros abre a pantalla completa. Toda
    edición pide permiso en el servidor y queda en la auditoría. */
+import { conRedAdm } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState, useTransition, type ComponentType, type ReactNode } from "react";
+import { useEffect, useState, useTransition, type ComponentType, type ReactNode } from "react";
 import { catExperiencia, famAgregar, famEstado, famMover, famNombre, subTipo, tipoEstado, tipoMover, tipoNombre } from "./acciones-catalogo";
 import type { ApagadoAdmin, ClaseSinRegla, FamiliaAdmin, SubPide, TipoAdmin } from "@/lib/admin-catalogo";
 import { catCiudad, catEjemplo, catHorario, filtroActivo, filtrosTodos, fraseActiva, fraseAgregar, limiteCambiar, modCiudad, seguroVisible, sinActivo, sinAgregar, subAgregar, subEstado, subFusionar, subMover, subNombre, subSeparar, topeCargoDealer, etiquetaGuardar } from "./acciones-catalogo";
@@ -90,6 +91,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
   const [ed, setEd] = useState<Edicion>(null); // A2 · el borrador de la ficha de una subcategoría: sobrevive a la hoja del motivo
   const [pend, start] = useTransition();
   const [q, setQ] = useState(d.sin?.q ?? "");
+  useEffect(() => setQ(d.sin?.q ?? ""), [d.sin?.q]); // ADM-14 · la caja sigue a la búsqueda de la dirección (volver atrás)
   // 9n · La plantilla de horario que se está editando (null = la guardada) y el día abierto.
   const [hor, setHor] = useState<DiaP[] | null>(null), [diaAb, setDiaAb] = useState(-1);
   const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(sp.toString()); for (const [k, v] of Object.entries(p)) { if (v) u.set(k, v); else u.delete(k); } router.push(`${path}${u.size ? `?${u}` : ""}`, { scroll: false }); };
@@ -111,7 +113,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
     acts: admin ? [{ l: E2("Cambiar", "Change"), icon: "edit", onClick: () => setConf({ titulo: en ? l.label.en : l.label.es, sub: E2(`Entre ${l.min} y ${l.max}. De fábrica: ${l.def}. Aplica al momento en todas las ciudades.`, `Between ${l.min} and ${l.max}. Default: ${l.def}. Applies right away in every city.`), cta: E2("Guardar", "Save"),
       valor: { k: E2("VALOR NUEVO", "NEW VALUE"), ini: String(l.v), max: 4 }, nota: "interna", hacer: (m, _e, v) => limiteCambiar(l.key, v, m) }) }] : undefined,
   });
-  const run = (f: () => Promise<ResAdm>) => start(async () => { const r = await f(); if (r.ok) hecho(r); else setToast(r.mensaje); });
+  const run = (f: () => Promise<ResAdm>) => start(async () => { const r = await conRedAdm(f, E2("", "x") === "x"); if (r.ok) hecho(r); else setToast(r.mensaje); });
   const historial = (h: Hist): ReactNode => h.length
     ? <A.AuditLog rows={h.slice(0, 8).map((x) => ({ who: x.quien ?? E2("Equipo", "Team"), initials: (x.quien ?? "E").slice(0, 1), action: verbo[x.action] ?? x.action, before: val(x.before), after: val(x.after), why: x.reason ?? undefined, when: hace(x.at, ahora, E2) }))} />
     : <A.AdminNote tone="info" icon="folder">{E2("Nadie del equipo ha hecho cambios aquí todavía.", "No one on the team has made changes here yet.")}</A.AdminNote>;
@@ -436,7 +438,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
         <PanelBloques bloques={[{ type: "note", tone: "warn", icon: "law", t: `${E2("Tope del estado: se verifica cada año con la junta de vehículos del estado.", "State cap: verify it every year with the state vehicle board.")} ${v.nota ?? ""}` },
           { type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [{ k: E2("TOPE", "CAP"), v: usdC(v.tope) }, { k: "DEALERS", v: String(v.dealers), s: E2(`${v.enTope} en el tope`, `${v.enTope} at the cap`) }, { k: E2("CARROS A LA VISTA", "CARS LISTED"), v: String(v.carros) }] },
           { type: "note", tone: "ink", icon: "dollar", t: E2("Ningún cargo del dealer pasa del tope: al bajarlo, los cargos que pasan bajan al tope y el total en la puerta de cada carro se recalcula por lotes.", "No dealer fee goes over the cap: when it’s lowered, fees above it drop to the cap and each car’s out-the-door total is recalculated in batches.") },
-          ...(v.admin ? [{ type: "acts", pt: "0", items: [{ l: E2("Cambiar el tope", "Change the cap"), v: "action", icon: "edit", off: pend, onClick: () => setConf({ titulo: E2("Tope del cargo del dealer", "Dealer fee cap"), sub: E2("Escribe el tope nuevo en dólares y el motivo (el registro del estado, el año).", "Write the new cap in dollars and the reason (the state record, the year)."), cta: E2("Guardar", "Save"), valor: { k: E2("TOPE EN DÓLARES", "CAP IN DOLLARS"), ini: String(Math.round(v.tope / 100)), max: 5 }, plantillas: [E2("Ajuste anual de PA verificado", "Verified annual PA adjustment")], nota: "interna", hacer: (m, _e, val) => topeCargoDealer(val, m) }) }] } as Bloque] : [{ type: "note", tone: "info", t: E2("Solo un Admin cambia el tope.", "Only an Admin changes the cap.") } as Bloque]),
+          ...(v.admin ? [{ type: "acts", pt: "0", items: [{ l: E2("Cambiar el tope", "Change the cap"), v: "action", icon: "edit", off: pend, onClick: () => setConf({ titulo: E2("Tope del cargo del dealer", "Dealer fee cap"), sub: E2("Escribe el tope nuevo en dólares y el motivo (el registro del estado, el año).", "Write the new cap in dollars and the reason (the state record, the year)."), cta: E2("Guardar", "Save"), valor: { k: E2("TOPE EN DÓLARES", "CAP IN DOLLARS"), dinero: true, ini: String(Math.round(v.tope / 100)), max: 5 }, plantillas: [E2("Ajuste anual de PA verificado", "Verified annual PA adjustment")], nota: "interna", hacer: (m, _e, val) => topeCargoDealer(val, m) }) }] } as Bloque] : [{ type: "note", tone: "info", t: E2("Solo un Admin cambia el tope.", "Only an Admin changes the cap.") } as Bloque]),
           { type: "group", k: E2("HISTORIAL RECIENTE", "RECENT HISTORY") }]} />
         {historial(v.historial)}
       </>);

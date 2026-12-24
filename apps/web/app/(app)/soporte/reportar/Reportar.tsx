@@ -7,6 +7,7 @@
    - NADA sale del teléfono hasta tocar «Enviar» (guardián reporteConConsentimiento): la captura se sube como foto PRIVADA, el registro se lee y
      se manda, y el servidor abre el caso TK- (tema técnico). Al terminar: «Recibimos tu reporte · TK-…».
    Todo lo decide el servidor; aquí solo se muestra. */
+import { conRed } from "@/lib/con-red";
 import { IconButton, PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -53,7 +54,7 @@ export function Reportar({ es, conSesion, negocio, agitado, horario }: { es: boo
         foto = s.id;
       }
       const reg = await registro().catch(() => [] as string[]);
-      const r = await reportar({ texto: txt, foto, registro: reg, captura: cap?.origen ?? null, clave }, negocio?.id ?? null);
+      const r = await conRed(() => reportar({ texto: txt, foto, registro: reg, captura: cap?.origen ?? null, clave }, negocio?.id ?? null));
       if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); return; }
       setHecho(r.numero ?? "");
     });

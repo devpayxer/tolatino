@@ -4,6 +4,7 @@
    estado (RECIBIDO · LO ESTÁN VIENDO · TE RESPONDIERON · RESUELTO), la operación ligada, el hilo (las notas internas del equipo nunca llegan
    aquí: las filtra el servidor), «Ya se resolvió», el composer con foto privada y, resuelto, «¿Se resolvió?» Sí / No (hueco #4) y «Abrir
    otro caso» enlazado. Todo lo decide el servidor; aquí solo se muestra. */
+import { conRed } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
@@ -30,7 +31,8 @@ function useAncho() {
 const corta = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
 const nuevaClave = () => (uuid());
 
-export function Soporte({ es, conSesion, negocio, temas, casos, ops, revs, horario, caso, casoPedido, pre, compa = false }: {
+export function Soporte({ es, conSesion, negocio, temas, casos, ops, revs, horario, caso, casoPedido, pre, compa = false, tz }: {
+  tz: string;
   es: boolean; conSesion: boolean; negocio: { id: string; name: string } | null; temas: Tema[]; casos: CasoFila[]; ops: OpSop[];
   revs: { hnum: string; num: string; t: Bi; href: string }[]; horario: { dias: number; desde: number; hasta: number };
   caso: CasoVecino | null; casoPedido: string | null; pre: { tema: Tema | null; op: string | null; otro: string | null } | null; compa?: boolean;
@@ -57,7 +59,7 @@ export function Soporte({ es, conSesion, negocio, temas, casos, ops, revs, horar
   const ago = (iso: string) => {
     const m = Math.floor(Math.max(0, ahora - new Date(iso).getTime()) / 60000);
     return m < 1 ? E2("AHORA", "NOW") : m < 60 ? E2(`HACE ${m} MIN`, `${m} MIN AGO`) : m < 1440 ? E2(`HACE ${Math.floor(m / 60)} H`, `${Math.floor(m / 60)} H AGO`)
-      : new Date(iso).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "short", timeZone: "America/New_York" }).replace(/\./g, "").toUpperCase();
+      : new Date(iso).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "short", timeZone: tz }).replace(/\./g, "").toUpperCase();
   };
   const corto = (t: Tema) => L(TEMAS[t].corto).toUpperCase();
   const eye = negocio ? `${negocio.name.toUpperCase()} · ${E2("TU NEGOCIO", "YOUR BUSINESS")}` : E2("TO'LATINO · EN ESPAÑOL", "TO'LATINO · IN SPANISH");
@@ -188,7 +190,7 @@ function Nuevo({ es, desk, conSesion, negocio, temas, ops, pre, toHome, onCreado
       router.push(`/entrar?volver=${encodeURIComponent(volver)}`); return;
     }
     start(async () => {
-      const r = await casoAbrir({ tema, operacion: op || null, texto: msg, foto: foto?.id ?? null, enlazado: pre.otro, clave }, negocio?.id ?? null);
+      const r = await conRed(() => casoAbrir({ tema, operacion: op || null, texto: msg, foto: foto?.id ?? null, enlazado: pre.otro, clave }, negocio?.id ?? null));
       if (!r.ok) { setErr(L(r.msg)); return; }
       onCreado(r.numero!);
     });
@@ -263,7 +265,7 @@ function Caso({ es, desk, caso, negocio, toHome, ago, toNew, hor }: {
   const enviar = () => {
     if (!puede || pend) return;
     start(async () => {
-      const r = await casoEscribir(caso.num, txt, foto?.id ?? null, negocio?.id ?? null);
+      const r = await conRed(() => casoEscribir(caso.num, txt, foto?.id ?? null, negocio?.id ?? null));
       if (!r.ok) { setErr(L(r.msg)); return; }
       setTxt(""); setFoto(null); setErr(""); if (r.mensaje) setAviso(L(r.mensaje)); refrescar(router);
     });
@@ -284,7 +286,7 @@ function Caso({ es, desk, caso, negocio, toHome, ago, toNew, hor }: {
     }
   };
   const calificar = (si: boolean) => start(async () => {
-    const r = await casoCalificar(caso.num, si, negocio?.id ?? null);
+    const r = await conRed(() => casoCalificar(caso.num, si, negocio?.id ?? null));
     if (!r.ok) { setErr(L(r.msg)); return; }
     setAviso(si ? E2("Gracias por decirnos.", "Thanks for telling us.") : r.reabierto ? E2("Lo reabrimos: el equipo lo vuelve a ver.", "We reopened it: the team will look again.") : E2("Gracias. Si necesitas algo más con esto, abre otro caso.", "Thanks. If you need anything else about it, open another case."));
     refrescar(router);
@@ -300,7 +302,7 @@ function Caso({ es, desk, caso, negocio, toHome, ago, toNew, hor }: {
       <div className="flex flex-wrap items-center gap-2.5 rounded-[15px] border border-ink/[.08] bg-white px-3.5 py-3">
         <C.Tag tone={e.tone}>{L(e.l)}</C.Tag>
         <span className="min-w-[180px] flex-1 text-[12.5px] font-semibold leading-[1.45] text-ink/65 [text-wrap:pretty]">{help}</span>
-        {abierto && caso.propio ? <span role="button" tabIndex={0} data-accion="resuelto" onClick={() => start(async () => { const r = await casoResuelto(caso.num, negocio?.id ?? null); if (!r.ok) setErr(L(r.msg)); else refrescar(router); })}
+        {abierto && caso.propio ? <span role="button" tabIndex={0} data-accion="resuelto" onClick={() => start(async () => { const r = await conRed(() => casoResuelto(caso.num, negocio?.id ?? null)); if (!r.ok) setErr(L(r.msg)); else refrescar(router); })}
           className="inline-flex min-h-11 items-center flex-none cursor-pointer text-[12.5px] font-bold text-action">{E2("Ya se resolvió", "It is resolved")}</span> : null}
         {caso.estado === "unido" && caso.unidoA ? <span role="link" tabIndex={0} onClick={() => router.push(`?${negocio ? `negocio=${negocio.id}&` : ""}caso=${caso.unidoA}`)} className="inline-flex min-h-11 items-center flex-none cursor-pointer text-[12.5px] font-bold text-action">{E2("Ir al caso", "Go to the case")}</span> : null}
       </div>

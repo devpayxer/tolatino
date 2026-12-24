@@ -10,18 +10,18 @@ export function ocultarConMotivo({ existsSync, falla, sinComent, codigo }) {
   const A = "apps/web/app/admin/";
 
   // (1)
-  const SIN = new Map([["apps/web/lib/ayuda-estafa.ts", "la pausa automática de un reporte: todavía no lo ha mirado nadie; al confirmarla el equipo, la causa se escribe"]]);
+  const SIN = new Map([["apps/web/lib/ayuda-estafa.ts", ["hidden_by = null", "la pausa automática de un reporte: todavía no lo ha mirado nadie; al confirmarla el equipo, la causa se escribe"]]]);
   let ordenes = 0;
   for (const f of codigo) {
     if (!/^apps\/web\/(lib|app)\/.*\.tsx?$/.test(f)) continue;
-    for (const m of una(f).matchAll(/`update (businesses|events|items|business_members|job_postings) set ([^`]*)`([^;]{0,220})/g)) {
+    for (const m of una(f).matchAll(/`update (businesses|events|items|business_members|job_postings)(?: (?!set )\w+)? set ([^`]*)`([^;]{0,220})/g)) {
       const [, tabla, sql, args] = m, set = sql.split(/ where /)[0];
       const oculta = tabla === "events" || tabla === "job_postings" ? /hidden_at = (?:now\(\)|\$)/.test(set)
         : tabla === "business_members" ? /hidden_by_admin = (?!null)/.test(set)
         : /status = 'hidden'/.test(set) || (/status = \$\d/.test(set) && (tabla === "businesses" ? /status_by = /.test(set) : /"hidden"/.test(args)));
       if (!oculta) continue;
       ordenes++;
-      if (!/hidden_cause = /.test(set) && !SIN.has(f)) falla(G, f, 0, `oculta (${tabla}) sin escribir hidden_cause: ${set.slice(0, 80)}…`);
+      if (!/hidden_cause = (?:\$\d|'seguridad'|'otra')/.test(set) && !(SIN.has(f) && set.includes(SIN.get(f)[0]))) falla(G, f, 0, `oculta (${tabla}) sin escribir hidden_cause: ${set.slice(0, 80)}…`);
     }
   }
   if (ordenes < 9) falla(G, `${A}acciones-negocios.ts`, 0, `solo se hallaron ${ordenes} órdenes que ocultan (se esperaban 9 o más): el guardián dejó de verlas`);
@@ -32,7 +32,7 @@ export function ocultarConMotivo({ existsSync, falla, sinComent, codigo }) {
     ["acciones-negocios.ts", "propiedadOcultar"], ["acciones-negocios.ts", "carroOcultar"], ["acciones-colas.ts", "decidirNuevo"], ["acciones-eventos.ts", "evtOcultar"]];
   for (const [f, fn] of ACC) {
     const cuerpo = una(A + f).split(`export async function ${fn}(`)[1]?.split("export async function ")[0] ?? "";
-    if (!/causa: string \| null = null/.test(cuerpo) || !/\? causaOculto\(causa\) : null; if \(.{1,60} && !k\) return no\(FALTA_CAUSA\(E2\)\);/.test(cuerpo)) falla(G, A + f, 0, `${fn}: sin la causa no se oculta`);
+    if (!/causa: string \| null = null/.test(cuerpo) || !/\? causaOculto\(causa\) : null; if \((?:quitar|ocultar|estado === "hidden"|accion === "ocultar"|oculto|\(ocultar && !soloPausar\)) && !k\) return no\(FALTA_CAUSA\(E2\)\);/.test(cuerpo)) falla(G, A + f, 0, `${fn}: sin la causa no se oculta`);
   }
   const LLAMA = /(?:cambiarEstado\([^()]*"hidden"|decidirNuevo\([^()]*"ocultar"|(?:platoOcultar|vacanteOcultar|evtOcultar|staffPagina)\([^()]*, true|(?:propiedadOcultar|carroOcultar)\([^()]*, true, m)[^()]*\)/g;
   let llamadas = 0;

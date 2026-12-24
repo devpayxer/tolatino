@@ -12,6 +12,14 @@ export const POR_FECHA: KindNoche[] = ["dj", "promo", "salon"];
 export const MUSICA = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["m:bachata", E2("Bachata", "Bachata")], ["m:salsa", E2("Salsa", "Salsa")], ["m:tipico", E2("Típico", "Típico")], ["m:reggaeton", E2("Reguetón", "Reggaeton")], ["m:banda", E2("Banda y norteño", "Banda and norteño")], ["m:envivo", E2("En vivo", "Live")], ["m:mixto", E2("Mixto", "Mixed")]]; };
 export const FILAS: [number, string, string][] = [[0, "Sin fila", "No line"], [10, "10 min", "10 min"], [20, "20 min", "20 min"], [35, "30 min o más", "30+ min"]];
 export const LISTA_HORAS = [540, 600, 660, 720, 780];
+// «Después de cierta hora»: de 9 PM a 2 AM, cada 30 minutos (el check de la 1101).
+export const AFTER_HORAS = Array.from({ length: 11 }, (_, i) => 540 + i * 30);
+
+/* La semana (1101 · night_program): quién toca cada noche. Un programa de una fecha gana al fijo de ese día. `evento` es el del local; `href`
+   solo si ese evento está en vivo y tiene una fecha esa noche. */
+export type ProgramaNoche = { id: string; fijo: boolean; artista: Bi; nota: Bi | null; evento: string | null; href: string | null; boletos: boolean };
+export type NocheSemana = { fecha: string; dow: number; cover: number; prog: ProgramaNoche | null; eventos: { id: string; titulo: Bi }[] };
+export type ProgramaIn = { fecha: string; fijo: boolean; es: string; en?: string; notaEs?: string; notaEn?: string; evento?: string | null };
 
 export type NocheDia = { fecha: string; dow: number; abre: boolean; cover: number; distinto: boolean };
 /* Lo de una noche: el cover que se paga en la puerta, si sube después de cierta hora, la edad, la lista y a qué hora cierra. */
@@ -26,6 +34,8 @@ export type HerrNoche = {
   hoy: string; abreHoy: boolean;
   // Las 7 noches desde hoy (hoy incluida) y la próxima que abre (hoy si abre).
   noches: NocheDia[]; prox: EstaNoche | null;
+  // Las horas de HOY (las propias de un día especial o las de la semana; vacío = no abre) y, solo en el panel, el programa de las noches que abre.
+  rangosHoy: [string, string][]; semana?: NocheSemana[];
 };
 
 const DIA = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("domingo", "Sunday"), E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday")]; };

@@ -27,7 +27,7 @@ const restaurar = () => { try {
   await entrar(p, '5705550166');
   await p.goto(B + `/panel/${BIZ}/vendes`); await p.getByText('Sillas y agenda').first().waitFor(); ok(!!(await vis(p.getByText('Servicios', { exact: true }).first())), 'Lo que vendes: Servicios, Citas y Sillas');
   await p.goto(B + `/panel/${BIZ}/vendes/servicios`); await p.getByText('CORTES').first().waitFor(); ok(!!(await vis(p.getByText('Fade', { exact: true }).first())), 'lista por categoría');
-  ok(!!(await vis(p.getByText(/PRECIO SEGÚN EL BARBERO/).first())), 'sillas rentadas: precio según el barbero');
+  ok(!!(await vis(p.getByText(/PRECIO SEGÚN LA PERSONA/).first())), 'sillas rentadas: precio según la persona');
   await p.screenshot({ path: OUT + 'a1-servicios-d.png', fullPage: true });
   // Editar Fade: dura 45, Kelvin $26, opción Largo del pelo
   await clic(p.getByText('Fade', { exact: true })); const d = p.locator(DET); await d.getByText('TIEMPO ENTRE CITAS').waitFor();

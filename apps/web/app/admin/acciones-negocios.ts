@@ -4,6 +4,7 @@
    el resultado y el motivo en su panel; la página, lo que corresponde (triángulo panel ↔ página ↔ admin). */
 import { FALTA_CAUSA, causaOculto } from "@/lib/causa-oculto";
 import { revalidatePath } from "next/cache";
+import { recalcularFiltrosFe } from "@/lib/fe";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
 import type { PoolClient } from "pg";
 import { auditar, staff, type Staff } from "@/lib/admin";
@@ -56,6 +57,9 @@ async function hacer(id: string, accion: "editar" | "retirar", motivo: unknown, 
     // bloqueado, antes de la acción. Guardián equipoNoActuaSobreSuNegocio.
     if (await esSuNegocio(c, e.s.id, b.id)) return E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): desde aquí no cambias nada de él. Lo hace otra persona del equipo; lo tuyo, en tu panel.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): you can’t change anything on it from here. Another team member does it; your own, in your dashboard.");
     return fn(c, e.s, b, e.m);
+  }).catch(async (x) => {
+    if (await (await import("@/lib/retencion-subida")).quedoRetenida(x, null)) return E2("Esa foto no se puede publicar: quedó rechazada.", "That photo can’t be published: it was rejected.");
+    throw x;
   });
   if (r) return no(r);
   listo(id);
@@ -156,6 +160,7 @@ export async function cierreTemporal(id: string, dias: number, motivo: string): 
     if (b.status !== "active") return E2("Solo se cierra temporalmente un negocio activo.", "Only an active business is closed temporarily.");
     await c.query(`update businesses set temp_closed_until = now() + make_interval(days => $2), temp_closed_reason = $3, temp_closed_by = $4, updated_at = now() where id = $1`, [b.id, Number(dias), m, s.id]);
     await auditar(c, { actor: s.id, action: "negocio.cierre_temporal", targetKind: "business", targetId: b.id, city: b.city_id, before: { estado: "abierto" }, after: { estado: `cerrado temporal ${dias} d` }, reason: m });
+    await recalcularFiltrosFe(c, b.id); // solo actúa en Iglesias: su tarjeta dice la ayuda y el servicio de hoy
     return null;
   }, E2("Cerrado temporalmente. El dueño ve el motivo en su panel.", "Temporarily closed. The owner sees the reason in their panel."));
 }
@@ -165,6 +170,7 @@ export async function reabrir(id: string, motivo: string): Promise<ResAdm> {
     if (!b.temp_closed_until || new Date(b.temp_closed_until).getTime() <= Date.now()) return E2("No está cerrado temporalmente.", "It is not temporarily closed.");
     await c.query(`update businesses set temp_closed_until = null, temp_closed_reason = null, temp_closed_by = null, updated_at = now() where id = $1`, [b.id]);
     await auditar(c, { actor: s.id, action: "negocio.reabrir", targetKind: "business", targetId: b.id, city: b.city_id, before: { estado: "cerrado temporal" }, after: { estado: "abierto" }, reason: m });
+    await recalcularFiltrosFe(c, b.id);
     return null;
   }, E2("Reabierto.", "Reopened."));
 }
@@ -281,8 +287,8 @@ export async function staffPagina(id: string, memberId: string, quitar: boolean,
   return hacer(id, "retirar", motivo, async (c, s, b, m) => {
     const r = await c.query(
       `update business_members set hidden_by_admin = case when $3 then now() else null end, hidden_reason = case when $3 then $4 else null end, hidden_cause = $5, updated_at = now()
-        where id = $2::uuid and business_id = $1 and status = 'active' and kind <> 'owner'`, [b.id, memberId, quitar, m, k]);
-    if (!r.rowCount) return E2("Esa persona no está en el equipo.", "That person is not on the team.");
+        where id = $2::uuid and business_id = $1 and status = 'active' and kind <> 'owner' and (hidden_by_admin is null) = $3`, [b.id, memberId, quitar, m, k]);
+    if (!r.rowCount) return E2("Esa persona ya no está en el equipo, o ya quedó como pides. Actualiza la pantalla.", "That person is no longer on the team, or is already how you want it. Refresh the screen.");
     await auditar(c, { actor: s.id, action: quitar ? "negocio.staff.quitar" : "negocio.staff.mostrar", targetKind: "business", targetId: b.id, city: b.city_id, before: { persona: memberId, sale: quitar }, after: { persona: memberId, sale: !quitar, ...(k ? { causa: k } : {}) }, reason: m });
     return null;
   }, quitar ? E2("Quitada de la página. El dueño ve el motivo en su panel.", "Removed from the page. The owner sees the reason in their panel.") : E2("Se ve otra vez en la ficha.", "It shows again on the listing."));
@@ -748,11 +754,12 @@ export async function pedirTransferencia(id: string, telefono: string, motivo: s
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const tel = normalizarTelefono(typeof telefono === "string" ? telefono : "");
   if (!tel) return no(E2("Escribe el teléfono de EE. UU. del nuevo dueño.", "Write the new owner’s US phone number."));
+  const falta: { s: Staff | null; ciudad: string | null } = { s: null, ciudad: null }; // S-45 · no hay cuenta activa con ese teléfono: queda en la auditoría
   return hacer(id, "editar", motivo, async (c, s, b, m) => {
     if (!VIVO_NEG.includes(b.status)) return E2("El negocio ya no está activo.", "The business is no longer active.");
     const u = (await c.query<{ id: string; nombre: string | null; ok: boolean; status: string }>(
       `select id::text, nullif(trim(coalesce(first_name, '') || ' ' || coalesce(last_name, '')), '') as nombre, phone_verified_at is not null as ok, status from users where phone = $1`, [tel])).rows[0];
-    if (!u || u.status !== "active") return E2("Ese teléfono no tiene una cuenta activa en To’Latino. Pídele que entre a la app primero.", "That phone has no active To’Latino account. Ask them to sign in to the app first.");
+    if (!u || u.status !== "active") { falta.s = s; falta.ciudad = b.city_id; return E2("Ese teléfono no tiene una cuenta activa en To’Latino. Pídele que entre a la app primero.", "That phone has no active To’Latino account. Ask them to sign in to the app first."); }
     if (!u.ok) return E2("Esa cuenta no tiene el teléfono verificado.", "That account does not have a verified phone.");
     const dueno = (await c.query<{ owner: string | null }>(`select owner_user_id::text as owner from businesses where id = $1`, [b.id])).rows[0]?.owner ?? null;
     // 30 nov (0258 · revisión de Fable, I1) · Ni hacia su propia persona ni un negocio suyo (el nuevo dueño o el de hoy es su cuenta, una fusionada o la
@@ -763,7 +770,7 @@ export async function pedirTransferencia(id: string, telefono: string, motivo: s
     const cs = await encolarCambio(c, { tipo: "transferOwner", negocio: b.id, ciudad: b.city_id, payload: { to: u.id }, motivo: m, quien: s.id });
     await auditar(c, { actor: s.id, action: "negocio.transferir.pedir", targetKind: "business", targetId: b.id, city: b.city_id, after: { nuevo_dueno: u.nombre ?? `…${tel.slice(-4)}`, pedido: cs, ref: { usuario: u.id } }, reason: m });
     return null;
-  }, E2("En la cola de Cambios sensibles: lo aplica otra persona del equipo.", "In the Sensitive changes queue: another team member applies it."));
+  }, E2("En la cola de Cambios sensibles: lo aplica otra persona del equipo.", "In the Sensitive changes queue: another team member applies it.")).finally(async () => { if (falta.s) await (await import("@/lib/admin-busqueda-rastro")).rastroSinResultado(falta.s, { tel }, "negocios.transferir", { ciudad: falta.ciudad }); });
 }
 
 /* 9n-13 · Equipo › «Quitar acceso» / «Devolver acceso» al panel (prototipo teamOff): alguien del equipo deja de entrar al panel del negocio (accesoPanel

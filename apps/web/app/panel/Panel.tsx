@@ -1,4 +1,5 @@
 "use client";
+import { esFallo, conRed } from "@/lib/con-red";
 /* Panel del negocio v2 (To'Latino Panel negocio v2.dc.html): un marco (barra del negocio y pestañas en el teléfono;
    menú de 264 px, contenido y columna de detalle en escritorio) y un renderizador de bloques (@tolatino/ui · panel).
    Cada sección arma su lista de bloques con los datos que ya calculó el servidor; los cambios van por acciones del
@@ -194,7 +195,9 @@ function PanelBase({ enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraP
     start(async () => {
       let bien = false;
       try {
-        const r = await f().catch(() => ({ ok: false as const, mensaje: { es: "No se pudo guardar. Revisa tu conexión.", en: "Couldn’t save. Check your connection." } }));
+        const r = await conRed(f);
+        // Un fallo de red no refresca: con la señal a medias, el refresco recargaría la página entera y se perdería lo escrito.
+        if (esFallo(r)) { toast(r.msg[lang]); return; }
         // Si no se pudo (p. ej. «ya la tomó otro negocio», «esta cita ya cambió»), la pantalla se pone al día igual:
         // lo escrito no se pierde (vive en el cliente) y lo que cambió en el servidor se ve.
         // 9n-23 · En la vista del equipo todo cambio lo rechaza el servidor (las acciones piden ser del negocio): se dice así, con su mensaje.
@@ -514,7 +517,7 @@ function detalle(c: Ctx): Sec | null {
   if (id === "envsr") return sinRepartidorPantalla(c);
   if (id.startsWith("rep:")) return repartidorDetalle(c, id.slice(4));
   if (id.startsWith("stf:")) return equipoDetalle(c, id.slice(4));
-  if (/^(item|mcat|mgrp):/.test(id)) return menuDetalle(c, id);
+  if (id === "carta" || /^(item|combo|mcat|mgrp):/.test(id)) return menuDetalle(c, id);
   if (id.startsWith("ped:")) return pedidoDetalle(c);
   if (id.startsWith("enc:")) return productoEncargo(c, id.slice(4)); // P-2
   if (id.startsWith("rsv:")) return rsvDetalle(c);
@@ -726,6 +729,8 @@ function videoBloques(c: Ctx): (Bloque | null)[] {
   const subir = () => c.pickFiles(false, (files) => {
     const f = files[0];
     if (!f) return;
+    // Cloudflare gratis corta en 100 MB: el tope (el mismo de app/api/negocio/video) se mira ANTES de subir; lo que ya había no se toca.
+    if (f.size > 95 * 1024 * 1024) { c.toast(E2("El video pesa demasiado (máximo 95 MB).", "The video is too large (95 MB max).")); return; }
     c.setUi({ vSub: 0 });
     c.run(() => new Promise((ok) => {
       const x = new XMLHttpRequest(), fd = new FormData();

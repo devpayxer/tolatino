@@ -40,14 +40,18 @@ const VISTAS = [{ k: 'telefono', viewport: { width: 393, height: 852 }, deviceSc
     const panel = (n, num) => `/panel/${n.id}/hoy?det=cita:${num}`;
 
     console.log('1 · «No llegó»');
-    const antes = cita(hogar.id, Ana, 'hogar', 30, { dep: 2000 }), x1 = cita(hogar.id, Ana, 'hogar', -200, { dep: 2000 });
+    // «Desde las …» sale el día de la cita: de noche, la de dentro de 30 min caería mañana.
+    await require('../lib/negocio-nuevo.cjs').lejosDeMedianoche(240);
+    const faltan = Math.floor(Number(require('../lib/negocio-nuevo.cjs').sql(`select extract(epoch from date_trunc('day', now() at time zone 'America/New_York') + interval '1 day' - (now() at time zone 'America/New_York')) / 60`)));
+    const antes = cita(hogar.id, Ana, 'hogar', Math.min(30, faltan - 2), { dep: 2000 }), x1 = cita(hogar.id, Ana, 'hogar', -200, { dep: 2000 });
     const tel = await tab(Ana, VISTAS[0], 'es'), telD = await tab(Dora, VISTAS[0], 'es');
     await ir(tel, `/cita/${antes}`); await hay(tel, /Si nadie llega, podrás marcarlo desde las/, 'antes de su hora dice desde cuándo'); await foto(tel, 'cliente-no-llego-desde-telefono-es', tel.getByText(/Si nadie llega/));
     await cuatro(Ana, `/cita/${x1}`, 'cliente-no-llego', async (p, es, m) => {
       await boton(p, es ? /^No llegó$/ : /^Nobody came$/).click(); await hay(p, es ? /La visita se cancela sin costo para ti\. Pedimos la devolución de \$20/ : /cancelled at no cost to you\. We request a refund of \$20/, `${m}: antes de confirmar dice qué pasa con el dinero`);
       ok((await p.getByRole('button', { name: es ? /^Cancelar cita$/ : /^Cancel booking$/ }).count()) === 0, `${m}: «Cancelar cita» no sale junto a «No llegó»`);
     });
-    await ir(tel, `/cita/${x1}`); await boton(tel, /^No llegó$/).click(); await boton(tel, /^Sí, no llegó$/).click(); await hay(tel, /Nadie llegó/, 'queda «Nadie llegó»');
+    // El título exacto: «Ya pasó tu franja. ¿Nadie llegó?» y la hoja «¿Nadie llegó?» ya estaban ANTES de confirmar, y la base se leía con la acción a medias (nocturna 51373266238).
+    await ir(tel, `/cita/${x1}`); await boton(tel, /^No llegó$/).click(); await boton(tel, /^Sí, no llegó$/).click(); await hay(tel, /^Nadie llegó$/, 'queda «Nadie llegó»');
     ok(est(x1) === 'cancelled||no_llego' && pago(x1) === 'refunded|2000', `cancelada y devuelto (${est(x1)} ${pago(x1)})`); await foto(tel, 'cliente-no-llego-hecho-telefono-es');
 
     console.log('2 · Cancelar con el negocio en camino');

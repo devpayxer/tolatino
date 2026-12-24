@@ -1,5 +1,5 @@
 /* S-46 (decisión IS) · Con qué motivo oculta algo el equipo: 'seguridad' (seguridad o posible estafa) u 'otra' (fotos, datos incompletos, repetido…). Lo elige siempre una
-   persona; no viene nada marcado y el servidor no oculta sin él. Se guarda en hidden_cause (0992), que la base vacía al volver a mostrarse. Puro: lo usan las pantallas
+   persona; no viene nada marcado y el servidor no oculta sin él. Se guarda en hidden_cause (0992), que la base vacía al volver a mostrarse. Nulo = de antes, o solo en pausa. Puro: lo usan las pantallas
    y las acciones. Guardián ocultarConMotivo. */
 export type CausaOculto = "seguridad" | "otra";
 export const causaOculto = (x: unknown): CausaOculto | null => (x === "seguridad" || x === "otra" ? x : null);

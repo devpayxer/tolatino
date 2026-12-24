@@ -151,6 +151,8 @@ contactos (toques en su ficha: Llamar, WhatsApp, Cómo llegar…), pedidos o cit
 tocan en su ficha y, si es Free, cuántos pedidos o citas en línea le quedan este mes. Abajo, sus operaciones de 90 días por tipo (Pedidos,
 Citas, Mesas, Boletos, Apartados), de 8 en 8; tocar una abre Transacciones con su número. Una cita terminada
 dice su total final y, si el negocio lo marcó, cómo le pagaron en persona («según el negocio»): es un dato suyo, no un cobro de To'Latino. Solo la ve quien ve Transacciones (como Dinero).
+Si un cliente marcó que **el negocio no llegó** a una cita, sale arriba cuántas veces en 90 días, y en la línea de esa cita. En los negocios con
+citas, la tasa de cancelaciones cuenta también las citas aceptadas que canceló el negocio.
 
 ## Cancelaciones del negocio (12 dic, BX)
 Cuando un negocio cancela un pedido que **ya había aceptado** (desde su panel, con un motivo de la lista), el cliente recibe todo su dinero de
@@ -358,6 +360,8 @@ page and, if it is Free, how many online orders or bookings it has left this mon
 Bookings, Tables, Tickets, Holds), 8 at a time; tapping one opens Transactions with its number. A finished booking
   shows its final total and, if the business marked it, how it was paid in person (“according to the business”): that is their note, not a To'Latino charge. Only people who can see Transactions see it
 (like Money).
+If a customer marked that **the business did not come** to a booking, the count for 90 days shows at the top and on that booking's line. For
+businesses with bookings, the cancellation rate also counts accepted bookings the business cancelled.
 
 ### Business cancellations (Dec 12, BX)
 When a business cancels an order it **had already accepted** (from its dashboard, with a reason from the list), the client gets all their money

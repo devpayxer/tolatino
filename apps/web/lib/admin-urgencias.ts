@@ -13,7 +13,7 @@ import { db } from "./db";
    del rol (vacío = todas), por qAcceso({ equipo }); «suyo» marca la que pidió su persona o va a un negocio suyo (guardián lugarDelCarro). */
 type Bi = { es: string; en: string };
 export type UrgAdminFila = {
-  id: string; numero: string; tipo: Bi; sub: string | null; ciudad: string; st: "busca" | "tomada" | "nadie" | "cerrada"; at: string; min: number;
+  id: string; numero: string; tipo: Bi; sub: string | null; ciudad: string; tz: string; st: "busca" | "tomada" | "nadie" | "cerrada"; at: string; min: number;
   negocios: string[]; tomo: string | null; suyo: boolean;
 };
 export const URG_ADMIN_POR_PAGINA = 30;
@@ -26,7 +26,7 @@ export async function urgenciasAdmin(s: Staff, f: { ciudad?: string | null; curs
   const m = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z)\|(\d{1,18})$/.exec(String(f.cursor ?? ""));
   // Revisión E (regla 12) · La sostiene el índice parcial service_requests_cola_em_idx (0517): mismo filtro (mode 'em', rubro 'auto') y mismo orden del cursor.
   const L = (await qAcceso<UrgAdminFila & { iso: string }>({ equipo: s.id },
-    `select r.id::text, r.number as numero, r.form->'svc' as tipo, r.subcategory_id as sub, r.city_id as ciudad,
+    `select r.id::text, r.number as numero, r.form->'svc' as tipo, r.subcategory_id as sub, r.city_id as ciudad, zona_ciudad(r.city_id) as tz,
             case when r.accepted_business_id is not null then 'tomada' when r.status = 'cancelled' then 'cerrada' when r.respond_by < now() then 'nadie' else 'busca' end as st,
             to_char(r.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as iso, to_char(r.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
             greatest(0, floor(extract(epoch from coalesce(r.accepted_at, least(now(), r.respond_by)) - r.created_at) / 60))::int as min,

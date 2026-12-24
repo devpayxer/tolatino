@@ -11,13 +11,15 @@
           "El Compa: lo que escribe la persona, ya tapado (tarjetas, seguro social, número A, códigos, contraseñas, cuentas de banco), con su nombre de pila, idioma, ciudad y operaciones recientes. Lo demás que escriba no se tapa.",
           "Respuestas automáticas de un negocio que las encendió: el mensaje del cliente (tapado) y la página del negocio.",
           "Borradores de Soporte: el caso, tapado y sin teléfonos ni correos.",
-          "Fotos que se van a ver en público: una versión reducida (hasta 640 px, JPEG, sin metadatos), solo si la primera revisión duda o no pudo mirarla; sin quién la subió, negocio ni ciudad. No se difuminan caras ni textos."
+          "Fotos que se van a ver en público: una versión reducida (hasta 640 px, JPEG, sin metadatos), solo si la primera revisión duda o no pudo mirarla; sin quién la subió, negocio ni ciudad. No se difuminan caras ni textos.",
+          "Fotos de la carta de un negocio que usa «Leer tu menú de una foto» (carta_foto, apagado): reducidas (hasta 1568 px, JPEG, sin metadatos), ya revisadas por el modelo propio; sin qué negocio es ni quién las subió. Lo impreso en la carta se ve."
         ],
         "en": [
           "El Compa: what the person writes, already masked (cards, social security, A-number, codes, passwords, bank accounts), with their first name, language, city and recent transactions. Anything else they write is not masked.",
           "A business's auto-replies, if it turned them on: the customer's message (masked) and the business page.",
           "Support drafts: the case, masked and without phone numbers or emails.",
-          "Photos that will be shown in public: a downsized version (up to 640 px, JPEG, no metadata), only if the first review doubts it or could not look at it; without who uploaded it, business or city. Faces and text are not blurred."
+          "Photos that will be shown in public: a downsized version (up to 640 px, JPEG, no metadata), only if the first review doubts it or could not look at it; without who uploaded it, business or city. Faces and text are not blurred.",
+          "Photos of the menu of a business that uses «Read your menu from a photo» (carta_foto, off): downsized (up to 1568 px, JPEG, no metadata), already checked by our own model; without which business it is or who uploaded them. What is printed on the menu is visible."
         ]
       },
       "no_recibe": {
@@ -25,8 +27,8 @@
         "en": ["Private photos (Messages, help, delivery, claims, appointments, requests, trips).", "Phone numbers or emails from Support."]
       },
       "retencion": "pendiente",
-      "privacidad": { "es": ["Anthropic", "reducida", "640", "no se difuminan", "retención cero"], "en": ["Anthropic", "downsized", "640", "not blurred", "zero retention"] },
-      "ia": { "es": ["Anthropic", "reducida", "640", "no se difuminan", "retención cero"], "en": ["Anthropic", "downsized", "640", "not blurred", "zero retention"] },
+      "privacidad": { "es": ["Anthropic", "versión reducida", "640", "reducidas \\(hasta 1568", "no se difuminan", "retención cero"], "en": ["Anthropic", "downsized version", "640", "downsized \\(up to 1568", "not blurred", "zero retention"] },
+      "ia": { "es": ["Anthropic", "versión reducida", "640", "reducidas \\(hasta 1568", "no se difuminan", "retención cero"], "en": ["Anthropic", "downsized version", "640", "downsized \\(up to 1568", "not blurred", "zero retention"] },
       "temas": [
         { "datos": "fotos", "patron": "\\bfotos?\\b|\\bphotos?\\b|\\bim[aá]genes\\b|\\bimages?\\b", "salvo": "Anthropic|segunda opini[oó]n|second opinion|primera revisi[oó]n|first (photo )?review|privad[ao]s?|private" }
       ]
@@ -110,7 +112,7 @@
       "hosts": ["cloudflare.com"],
       "senales": ["cloudflare\\.com"],
       "recibe": { "es": ["En producción, todo lo que la persona envía y recibe del sitio pasa por Cloudflare (DNS, CDN, protección). Todavía no encendido."], "en": ["In production, everything the person sends to and receives from the site passes through Cloudflare (DNS, CDN, protection). Not turned on yet."] },
-      "privacidad": { "es": ["Cloudflare"], "en": ["Cloudflare"] }
+      "privacidad": { "es": ["Cloudflare:", "Cloudflare R2:"], "en": ["Cloudflare:", "Cloudflare R2:"] }
     },
     {
       "id": "doordash",

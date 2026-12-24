@@ -12,12 +12,15 @@ import { alcCasoCerrar, alcPropuestaCancelar, licAlcConfirmar, licAlcProponer, l
 import { CASO_ALC, MOTIVO_CUENTA, MOTIVO_RECHAZO_LIC, MOTIVO_REVOCAR_LIC, RESULTADO_ID_CORTO, fechaDeIso, fechaIso, fechaTecleada } from "@/lib/admin-alcohol-comun";
 import { ESTADO_LICENCIA_ALCOHOL, EVENTO_LICENCIA_ALCOHOL } from "@/lib/alcohol-comun";
 import type { Confirmar } from "./Colas";
+import { fechaCasa, fechaConSigla } from "@/lib/zona";
 
 type EF = (es: string, en: string) => string;
 const ES: EF = (es) => es;
 type Acc = { l: string; v?: string; icon?: string; off?: boolean; onClick: () => void };
 type Ctx = { setConf: (c: Confirmar) => void; run: (f: () => Promise<ResAdm>, after?: (r: ResAdm) => void) => void; fuera: () => void; usuario: (id: string) => void; negocio: (id: string) => void; E2?: EF };
-const cuando = (d: string, en: boolean) => new Date(d).toLocaleString(en ? "en-US" : "es-US", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+const DIA_HORA: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" };
+const cuando = (d: string, en: boolean) => fechaCasa(d, !en, DIA_HORA);
+const cuandoLugar = (d: string, en: boolean, tz: string) => fechaConSigla(d, !en, tz, DIA_HORA);
 const dia = (iso: string, en: boolean) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 type LicAlc = NonNullable<Extract<Caso, { alcLic?: unknown }>["alcLic"]>;
 type AlcCaso = NonNullable<Extract<Caso, { alc?: unknown }>["alc"]>;
@@ -46,7 +49,7 @@ function licencia(a: LicAlc, caso: string, puede: boolean, registro: string | nu
       { k: E2("PERMISOS QUE DICE", "PERMITS CLAIMED"), v: permisos }, { k: renov ? E2("VENCE · RENOVACIÓN", "EXPIRES · RENEWAL") : E2("VENCE", "EXPIRES"), v: dia(renov ? renov.vence : l.vence, en) },
       { k: E2("ESTADO HOY", "STATUS TODAY"), v: E2(ESTADO_LICENCIA_ALCOHOL[l.estado].es, ESTADO_LICENCIA_ALCOHOL[l.estado].en) }, { k: E2("LA ENVIÓ", "SENT BY"), v: a.subio ?? "—" }] },
     { type: "timeline", k: E2("VERIFICACIÓN", "VERIFICATION"), items: [
-      { t: E2("El negocio la envió", "The business sent it"), s: ((h) => (h ? cuando(h.at, en) : undefined))(a.historial.find((h) => h.kind === "enviada")) },
+      { t: E2("El negocio la envió", "The business sent it"), s: ((h) => (h ? cuandoLugar(h.at, en, a.tz) : undefined))(a.historial.find((h) => h.kind === "enviada")) },
       p ? { t: E2(`${p.quien} la comparó con el registro del PLCB`, `${p.quien} matched it against the PLCB registry`), s: `${E2("Paso 1 de 2", "Step 1 of 2")} · ${cuando(p.at, en)}${p.motivo ? ` · ${p.motivo}` : ""}` }
         : { t: E2("Comparar el LID, el nombre y el vencimiento con el registro del PLCB", "Match the LID, name and expiration against the PLCB registry"), s: E2("Paso 1 de 2 · lo hace una persona", "Step 1 of 2 · done by one person"), now: true },
       { t: E2("Otra persona lo confirma", "Another person confirms"), s: E2("Paso 2 de 2 · otra persona del equipo", "Step 2 of 2 · a different team member"), now: !!p, future: !p }] },
@@ -54,7 +57,7 @@ function licencia(a: LicAlc, caso: string, puede: boolean, registro: string | nu
   if (p) bloques.push({ type: "kv", cols: 2, items: [{ k: E2("TIPO SEGÚN EL REGISTRO", "TYPE PER REGISTRY"), v: tipoL(String(p.payload.tipo)) }, { k: E2("VENCE SEGÚN EL REGISTRO", "EXPIRES PER REGISTRY"), v: dia(String(p.payload.vence), en) },
     { k: E2("PERMISOS SEGÚN EL REGISTRO", "PERMITS PER REGISTRY"), v: [E2("Cerveza", "Beer"), ...(p.payload.vino ? [E2("Vino", "Wine")] : []), ...(p.payload.rtd ? [E2("Cocteles listos", "Ready-to-drink")] : []), ...(p.payload.domingo ? [E2("Domingo", "Sunday")] : []), ...(p.payload.transportista ? [E2("Transportista", "Transporter")] : [])].join(" · ") },
     { k: E2("EL PASO 1 VALE HASTA", "STEP 1 VALID UNTIL"), v: cuando(p.vence, en) }] });
-  if (a.historial.length) bloques.push({ type: "timeline", k: E2("HISTORIAL", "HISTORY"), items: a.historial.slice(0, 6).map((h) => ({ t: E2(EVENTO_LICENCIA_ALCOHOL[h.kind].es, EVENTO_LICENCIA_ALCOHOL[h.kind].en), s: `${cuando(h.at, en)}${h.motivo ? ` · ${h.motivo}` : ""}` })) });
+  if (a.historial.length) bloques.push({ type: "timeline", k: E2("HISTORIAL", "HISTORY"), items: a.historial.slice(0, 6).map((h) => ({ t: E2(EVENTO_LICENCIA_ALCOHOL[h.kind].es, EVENTO_LICENCIA_ALCOHOL[h.kind].en), s: `${cuandoLugar(h.at, en, a.tz)}${h.motivo ? ` · ${h.motivo}` : ""}` })) });
   bloques.push({ type: "note", tone: "ink", icon: "lock", t: E2("La licencia vale solo si una persona la compara con el registro y otra la confirma. Cada decisión queda en la auditoría.", "A license counts only if one person matches it against the registry and another confirms it. Every decision is audited.") });
   if (!puede) bloques.push({ type: "note", tone: "warn", icon: "lock", t: E2("Tu rol solo puede ver esta licencia, o es de un negocio tuyo.", "Your role can only view this license, or it belongs to a business of yours.") });
   const acts: Acc[] = [];
@@ -103,9 +106,9 @@ function caso(a: AlcCaso | null, id: string, puedeQuitar: boolean, x: Ctx, E2: E
   if (!a) return { bloques: [{ type: "empty", icon: "drink", t: E2("Esta cuenta ya no está o no es de tus ciudades", "This account is gone or not in your cities"), s: E2("Ciérralo sin acción con el motivo.", "Close it with no action, with the reason.") } as Bloque], acts: [cerrar], extra: null };
   const bloques: Bloque[] = [
     { type: "note", tone: a.motivos.some((m) => m.kind === "id_menor" || m.kind === "menor_reintenta") ? "danger" : "warn", icon: "shield", t: E2("Lo marcó el sistema solo. Revisa los motivos y decide: cerrarlo sin acción o quitar el alcohol a la cuenta. Nunca se guarda la fecha de nacimiento ni la identificación.", "Flagged by the system on its own. Review the reasons and decide: close it with no action or remove alcohol from the account. The date of birth and the ID are never stored.") },
-    { type: "rows", k: E2("POR QUÉ", "WHY"), items: a.motivos.map((m, i) => ({ key: `m${i}`, icon: "warning", t: E2(CASO_ALC[m.kind]?.es ?? m.kind, CASO_ALC[m.kind]?.en ?? m.kind), s: `${cuando(m.at, en)}${m.negocio ? ` · ${m.negocio}` : ""}${m.numero ? ` · #${m.numero}` : ""}`, compact: true, chev: false })) },
+    { type: "rows", k: E2("POR QUÉ", "WHY"), items: a.motivos.map((m, i) => ({ key: `m${i}`, icon: "warning", t: E2(CASO_ALC[m.kind]?.es ?? m.kind, CASO_ALC[m.kind]?.en ?? m.kind), s: `${cuandoLugar(m.at, en, m.tz)}${m.negocio ? ` · ${m.negocio}` : ""}${m.numero ? ` · #${m.numero}` : ""}`, compact: true, chev: false })) },
     { type: "kv", cols: 2, items: [{ k: E2("PERSONA", "PERSON"), v: a.nombre }, { k: E2("PUEDE PEDIR ALCOHOL", "CAN ORDER ALCOHOL"), v: a.bloqueo ? E2("No · se lo quitó el equipo", "No · removed by the team") : E2("Sí", "Yes"), fg: a.bloqueo ? "var(--tl-danger)" : undefined },
-      { k: E2("DECLARACIONES DE EDAD", "AGE STATEMENTS"), v: a.declaraciones.length ? a.declaraciones.slice(0, 4).map((d) => `${d.resultado === "ok" ? "21+" : E2("menor", "under 21")} ${cuando(d.at, en)}`).join(" · ") : "—" },
+      { k: E2("DECLARACIONES DE EDAD", "AGE STATEMENTS"), v: a.declaraciones.length ? a.declaraciones.slice(0, 4).map((d) => `${d.resultado === "ok" ? "21+" : E2("menor", "under 21")} ${cuandoLugar(d.at, en, a.tz)}`).join(" · ") : "—" },
       { k: E2("REVISIONES DE IDENTIFICACIÓN", "ID CHECKS"), v: a.revisiones.length ? a.revisiones.slice(0, 4).map((r) => E2(RESULTADO_ID_CORTO[r.resultado]?.es ?? r.resultado, RESULTADO_ID_CORTO[r.resultado]?.en ?? r.resultado)).join(" · ") : "—" }] },
   ];
   const acts: Acc[] = [

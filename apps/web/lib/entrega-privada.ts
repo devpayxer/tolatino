@@ -18,12 +18,14 @@ import { abrirObjeto } from "./medios";
    `cabeceras`: las de cada ruta, escritas en la ruta (sus guardianes las leen ahí); van también en el 304. Una caché que no empiece con
    «private» no sale nunca (se lanza: un error de código, no una foto privada en una caché compartida). */
 export const CACHE_PRIVADA = "private, no-store";
-type Llave = { clave: string; tipo: string };
+/* `abrir` (S-47): un objeto guardado cifrado; se lee entero (una foto), se abre y se comprueba antes de contestar. null = no es la misma: como si no estuviera. */
+type Llave = { clave: string; tipo: string; abrir?: (b: Buffer) => Buffer | null };
 export async function entregarPrivado(req: Request, llaves: Llave[], cabeceras: Record<string, string>, siFalta?: () => Response, alEntregar?: () => Promise<unknown>): Promise<Response> {
   if (!/^private,/.test(cabeceras["cache-control"] ?? "") || /\b(public|s-maxage)\b/.test(cabeceras["cache-control"] ?? "")) throw new Error("entregarPrivado: la caché de un objeto privado es «private»");
   const inm = req.headers.get("if-none-match");
   const base: Record<string, string> = { "x-content-type-options": "nosniff", ...cabeceras };
   for (const l of llaves) {
+    if (l.abrir) { const r = await entregarAbierto(l.clave, l.tipo, l.abrir, base, alEntregar); if (r) return r; continue; }
     const a = await abrirObjeto(l.clave, inm);
     if (!a) continue;
     if (alEntregar) { try { await alEntregar(); } catch (e) { if (a.estado === 200) void a.cuerpo.cancel().catch(() => undefined); throw e; } }
@@ -35,4 +37,13 @@ export async function entregarPrivado(req: Request, llaves: Llave[], cabeceras: 
   }
   if (siFalta) return siFalta();
   throw new Error("almacenamiento 404: el objeto no está");
+}
+/* S-47 · El guardado cifrado: entero (una foto, < 2 MB), abierto y comprobado antes de contestar; sin ETag ni 304. null = no está o no es la misma. */
+async function entregarAbierto(clave: string, tipo: string, abrir: (b: Buffer) => Buffer | null, base: Record<string, string>, alEntregar?: () => Promise<unknown>): Promise<Response | null> {
+  const a = await abrirObjeto(clave);
+  if (!a) return null;
+  const claro = a.estado === 200 ? abrir(Buffer.from(await new Response(a.cuerpo).arrayBuffer())) : null;
+  if (!claro) return null;
+  if (alEntregar) await alEntregar();
+  return new Response(new Uint8Array(claro), { status: 200, headers: { ...base, "content-type": tipo } });
 }

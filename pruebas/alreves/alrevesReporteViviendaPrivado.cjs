@@ -3,6 +3,7 @@
 const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'reporteViviendaPrivado', V = 'apps/web/lib/vivienda-reporte.ts', D = 'apps/web/app/(app)/soporte/discriminacion', I = 'apps/web/app/(app)/n/[id]/Inmueble.tsx';
+const PARTES = require('../lib/ultima-fn.cjs').archivoUltimaFn('caso_partes');
 const casos = [
   [V, 'abrirCaso({ userId, negocio: null }', 'abrirCaso({ userId, negocio: l.negocio }'],
   [V, '  await abrirCasoFrenada(c, v.negocio, v.ciudad);', '  await abrirCasoFrenada(c, v.negocio, v.ciudad); await avisarNegocio(v.negocio);'],
@@ -15,6 +16,8 @@ const casos = [
   ['apps/web/app/panel/acciones.ts', '\nexport async function ', '\nconst malo = () => import("@/lib/vivienda-reporte");\nexport async function '],
   ['packages/db/migrations/1046_vivienda_justa_revision.sql', "h.business_id = p_business and c.user_id = p_user and c.status not in ('resolved', 'merged')", 'h.business_id = p_business and c.user_id = p_user and false'],
   ['packages/db/migrations/1046_vivienda_justa_revision.sql', 'not exists (select 1 from housing_reports h join support_cases k', 'not exists (select 1 from support_cases h join support_cases k'],
+  [PARTES, ' || vivienda_reportado(entero_o_nulo(q.subject_id))', ''],
+  [PARTES, "when 'retencion_legal' then", "when 'retencion_legalx' then"],
   ['apps/web/lib/soporte-equipo.ts', ' and ${SIN_REPORTE_SUYO("$2")}', ''],
   ['apps/web/lib/soporte-equipo.ts', '`not vivienda_oculta_a(c.id, ${p}::uuid)`', '`(true or ${p}::uuid is null)`'],
   ['apps/web/lib/admin-colas.ts', "not (q.queue = 'ticket' and vivienda_oculta_a(", "not (false and vivienda_oculta_a("],

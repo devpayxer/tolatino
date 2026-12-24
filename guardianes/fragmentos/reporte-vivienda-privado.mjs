@@ -33,6 +33,10 @@ export function reporteViviendaPrivado({ falla, sinComent }) {
   const dir = "packages/db/migrations", sql = readdirSync(dir).filter((x) => x.endsWith(".sql")).sort().map((x) => readFileSync(`${dir}/${x}`, "utf8").replace(/--[^\n]*/g, "")).join("\n");
   const k = sql.lastIndexOf("create or replace function vivienda_retenida("), fn = k < 0 ? "" : sql.slice(k, sql.indexOf("$$;", k));
   if (!/c\.status not in \('resolved', 'merged'\)/.test(fn)) falla(G, dir, 0, "vivienda_retenida: con un reporte abierto no se borra nada de esa operación");
+  // caso_partes la definen dos migraciones de dos carriles (1046 y 1123): la última trae las dos ramas, o quien es del negocio reportado podría decidir su caso.
+  const kp = sql.lastIndexOf("create or replace function caso_partes("), cp = kp < 0 ? "" : sql.slice(kp, sql.indexOf("$$;", kp));
+  if (!/\|\| vivienda_reportado\(entero_o_nulo\(q\.subject_id\)\)/.test(cp)) falla(G, dir, 0, "caso_partes (la última que corre) suma el negocio del que habla un reporte de vivienda");
+  if (!cp.includes("when 'retencion_legal' then")) falla(G, dir, 0, "caso_partes (la última que corre) dice de quién es lo retenido (1123)");
   const SE = "apps/web/lib/soporte-equipo.ts", se = sinComent(SE), cu = (n) => { const i = se.search(new RegExp(`async function ${n}\\(`)); return i < 0 ? "" : se.slice(i, se.indexOf("\n}", i)); };
   if (!se.includes("const SIN_REPORTE_SUYO = (p: string) => `not vivienda_oculta_a(c.id, ${p}::uuid)`;")) falla(G, SE, 0, "SIN_REPORTE_SUYO: el reporte contra un negocio suyo no existe para esa persona");
   for (const n of ["listaSoporte", "tomarSiguienteSop", "casoEquipo", "casosDe", "abrir", "partesSop"]) if (!/ and \$\{SIN_REPORTE_SUYO\("\$\d"\)\}/.test(cu(n))) falla(G, SE, 0, `${n}: no enseña un reporte de vivienda contra un negocio de quien mira`);

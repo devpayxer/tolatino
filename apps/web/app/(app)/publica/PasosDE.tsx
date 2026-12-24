@@ -88,12 +88,12 @@ export function PasoD1({ d, up, es }: { d: Borrador; up: Up; es: boolean }) {
   );
 }
 
-export function PasoE1({ d, up, es, ciudad, irA }: { d: Borrador; up: Up; es: boolean; ciudad: string; irA: (p: "C1") => void }) {
+export function PasoE1({ d, up, es, ciudad, tz, irA }: { d: Borrador; up: Up; es: boolean; ciudad: string; tz: string; irA: (p: "C1") => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), f = F(d), o = own(d), op = opOf(d), zone = zoneOf(d), c = d.cat ? X.CFG[d.cat] : null;
   const [hostQ, setHostQ] = useState(""), [hosts, setHosts] = useState<{ id: string; name: string; addr: string; foto: string | null }[]>([]);
   const [abierto, setAbierto] = useState(-1);
   const rento = op === "rento";
-  useEffect(() => { if (!rento || d.join || d.joinName) return; let vivo = true; const t = setTimeout(() => anfitriones(hostQ, d.cat).then((h) => { if (vivo) setHosts(h); }), 180); return () => { vivo = false; clearTimeout(t); }; }, [rento, hostQ, d.cat, d.join, d.joinName]);
+  useEffect(() => { if (!rento || d.join || d.joinName) return; let vivo = true; const t = setTimeout(() => anfitriones(hostQ, d.cat).then((h) => { if (vivo) setHosts(h); }).catch(() => undefined), 180); return () => { vivo = false; clearTimeout(t); }; }, [rento, hostQ, d.cat, d.join, d.joinName]);
   if (!f) return null;
   const opF = Fl.opFrom(d.cat, d.own), OPS = (f.ops || null) as { v: string; icon: string; t: string[]; s: string[] }[] | null;
   let hasOps = !!OPS && !opF && !(d.cat === "NEG-BELL" && rento);
@@ -106,7 +106,7 @@ export function PasoE1({ d, up, es, ciudad, irA }: { d: Borrador; up: Up; es: bo
   // E-1 (cambio 1) · El taller que va a domicilio pone su punto base (su casa): se guarda solo como punto y en su página sale la zona, nunca la casa.
   const autoCasa = d.cat === "NEG-AUTO" && op === "casa";
   const hasAddr = (op !== "casa" || autoCasa) && !(rento && d.join), aq = (d.addr || "").trim();
-  const days = daysOf(d), t = ahora(), stt = status(d, es, days, t);
+  const days = daysOf(d), t = ahora(tz), stt = status(d, es, days, t);
   const D0: Dia[] = horasDe(d.cat ?? "", d.own), base = D0.find((x) => x.on) || { a: 9, b: 18 }; // 9n · la plantilla del Catálogo
   const TPL: [string, string, (i: number) => boolean][] = [["lv", E2("Lun a vie", "Mon–Fri"), (i) => i < 5], ["ls", E2("Lun a sáb", "Mon–Sat"), (i) => i < 6], ["todos", E2("Todos los días", "Every day"), () => true], ["fds", E2("Fines de semana", "Weekends"), (i) => i >= 5], ["cita", E2("Por cita", "By appointment"), (i) => i < 6]];
   const setDay = (i: number, p: Partial<Dia>) => up((z) => { const D = daysOf(z).map((x) => ({ ...x })); Object.assign(D[i]!, p); return { days: D, tpl: null }; });
@@ -172,13 +172,13 @@ export function PasoE1({ d, up, es, ciudad, irA }: { d: Borrador; up: Up; es: bo
             </>) : (
               // 9m · La dirección como DoorDash (decisión AC): sugerencias reales, «Usar mi ubicación» y el pin ajustable; el servidor la ubica al publicar.
               <DireccionCampo es={es} ph="312 N Wyoming St"
-                etiqueta={autoCasa ? E2("TU PUNTO BASE · NO SE PUBLICA", "YOUR HOME BASE · NOT PUBLISHED") : op === "home" ? E2("TU DIRECCIÓN · SOLO SALE LA CALLE", "YOUR ADDRESS · ONLY THE STREET SHOWS") : rento ? E2("DIRECCIÓN DE ESE NEGOCIO", "THAT BUSINESS’S ADDRESS") : E2("TU DIRECCIÓN", "YOUR ADDRESS")}
+                etiqueta={autoCasa ? E2("TU PUNTO BASE · NO SE PUBLICA", "YOUR HOME BASE · NOT PUBLISHED") : op === "home" ? E2("TU DIRECCIÓN · NO SALE EN TU PÁGINA", "YOUR ADDRESS · NOT SHOWN ON YOUR PAGE") : rento ? E2("DIRECCIÓN DE ESE NEGOCIO", "THAT BUSINESS’S ADDRESS") : E2("TU DIRECCIÓN", "YOUR ADDRESS")}
                 v={{ calle: d.addr || "", zip: d.zip ?? "", lugar: d.dirLugar ?? null, estado: d.dirEstado ?? null, origen: d.dirOrigen ?? null, pin: d.pin ?? null, calidad: null }}
                 onV={(x) => up({ addr: x.calle.slice(0, 120), zip: x.zip, dirOrigen: x.origen, pin: x.pin, dirLugar: x.lugar, dirEstado: x.estado })} />
             )}
             {op === "local" || op === "ambos" ? <input value={d.ref || ""} onChange={(e) => up({ ref: e.target.value.slice(0, 50) })} placeholder={E2("Referencia (opcional): frente al parque, 2.º piso…", "Landmark (optional): across from the park, 2nd floor…")} aria-label={E2("Referencia", "Landmark")} style={{ height: 46, boxSizing: "border-box", borderRadius: 13, border: "1.5px solid rgba(11,14,18,.1)", background: "var(--tl-white)", padding: "0 14px", outline: "none", font: "500 14px Manrope,sans-serif", color: "var(--tl-ink)", width: "100%" }} /> : null}
             {autoCasa ? <div data-punto-base style={{ display: "flex", gap: 9, alignItems: "flex-start", font: "500 12.5px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.62)" }}><Icon name="lock" size={15} color="rgba(11,14,18,.6)" /><span>{E2("Desde aquí medimos hasta dónde vas y quién está más cerca de un carro varado. En tu página sale solo la zona, nunca tu casa.", "We measure how far you go and who is closest to a stranded car from here. Your page shows only the area, never your home.")}</span></div> : null}
-            {op === "home" ? <div style={{ display: "flex", gap: 9, alignItems: "flex-start", font: "500 12.5px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.62)" }}><Icon name="lock" size={15} color="rgba(11,14,18,.6)" /><span>{E2("Tu dirección exacta solo la ve quien confirmas. En tu página sale la calle.", "Only people you confirm see your exact address. Your page shows the street.")}</span></div> : null}
+            {op === "home" ? <div style={{ display: "flex", gap: 9, alignItems: "flex-start", font: "500 12.5px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.62)" }}><Icon name="lock" size={15} color="rgba(11,14,18,.6)" /><span>{E2("En tu página no sale tu calle; en el mapa, una zona aproximada.", "Your page does not show your street; the map shows an approximate area.")}</span></div> : null}
           </div>
         ) : null}
         {cocinaCasa(d) ? (
