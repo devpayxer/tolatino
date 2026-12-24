@@ -5,7 +5,7 @@
 // Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesRegistroSinDatos.cjs. Prueba: pruebas/infra/registro-nginx.test.sh.
 const G = "registroSinDatos";
 export const NOMBRE = G;
-const ENLACES = "envio|e|eventos/+recibir|eventos/+orden|cuenta/+boletos|admin/+eventos/+boleto|compa/+e|beta/+apk|api/+pases/+apple|api/+pases/+v1/+devices";
+const ENLACES = "envio|e|eventos/+recibir|eventos/+orden|cuenta/+boletos|admin/+eventos/+boleto|compa/+e|beta/+apk|sala|api/+sala|api/+pases/+apple|api/+pases/+v1/+devices";
 const RARA = String.raw`(?:%(?:2[5def]|[3-7][0-9a-f])|\x5c|/\.\.?(?:[/?#]|$))`;
 const MAPAS = [
   `map $request_uri $tolatino_ruta { "~*^[^?#]*${RARA}" "/-"; "~*^/+teselas/" "/teselas/-"; "~*^(?<tl_enlace>/+(?:${ENLACES})/+)[^/?#]" "$tl_enlace-"; "~^(?<tl_ruta>[^?#]*)" $tl_ruta; }`,
