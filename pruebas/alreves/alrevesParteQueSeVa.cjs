@@ -79,9 +79,10 @@ const casos = [
   [G, L + 'rsvp.ts', 'await puedeEmpezarNuevo({ negocio: neg, persona: userId }, c)', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
   [G, L + 'reparto-envios.ts', '}), quien.negocio ? "negocio" : "cliente");', '}));'],
   // Cancelar el plan del Hogar: con el negocio vivo, una visita ya hecha, otra llave, después de las citas; el aviso de las cuotas con lo que tocaba.
-  [G, L + 'planes.ts', 's.next_visit_on < s.next_charge_on and ($2::boolean or negocio_se_fue(s.business_id)))', 's.next_visit_on < s.next_charge_on)'],
+  [G, L + 'planes.ts', 'and ($2::boolean or negocio_se_fue(s.business_id)))', ')'],
   [G, L + 'planes.ts', 'return r && (r.que === "sin_dar" || r.que === "duda") ?', 'return r ?'],
   [G, L + 'planes.ts', 'const idem = llaveVisita({ sub: s.id, pid: sd.pid });', 'const idem = `visita-${Date.now()}`;'],
+  [G, L + 'planes.ts', "(w.details ? 'repone' or (w.scheduled_at at time zone ci.timezone)::date < s.next_charge_on)", "w.details ? 'repone'"],
   [G, L + 'planes.ts', 'const sd = await visitaSinDar(c, s.id);', 'const sd = null as Awaited<ReturnType<typeof visitaSinDar>>;'],
   [G, LA, 'es: `Te devuelven ${money(dev.devuelto)}', 'es: `Te devuelven ${money(dev.objetivo)}'],
   // Un barrido que pregunta por cada plan.

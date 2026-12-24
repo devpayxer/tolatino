@@ -15,7 +15,7 @@ export const RAZON: Record<Razon, QueRazon> = {
   no_llego:    { vuelve: true, llave: "cx-", repone: true, garantia: true, cuenta: "negocio" },
   negocio:     { vuelve: true, llave: "cbx-", repone: true, garantia: true, cuenta: null },
   no_atendio:  { vuelve: true, llave: "ayr-", repone: false, garantia: true, cuenta: "negocio", sinAyuda: true },
-  "lic_vencida": { vuelve: true, llave: "cx-", repone: true, garantia: true, cuenta: "negocio", sinAyuda: true, prevista: true },
+  "lic_vencida": { vuelve: true, llave: "cx-", repone: true, garantia: true, cuenta: "negocio", sinAyuda: true },
   nadie_vino:  { vuelve: true, llave: "cx-", repone: true, garantia: true, cuenta: "negocio", sinAyuda: true, prevista: true },
   silencio:    { vuelve: true, llave: "cx-", repone: true, garantia: true, cuenta: "negocio", sinAyuda: true, prevista: true },
 };
@@ -31,4 +31,5 @@ export const CANCELADA = { es: "Cancelación de la cita", en: "Booking cancelled
 export const MOTIVO: Partial<Record<Razon, { es: string; en: string }>> = {
   a_tiempo: { es: "Cancelación a tiempo", en: "Cancelled in time" }, no_llego: { es: "El negocio no llegó", en: "The business did not come" },
   negocio: { es: "El negocio canceló la cita", en: "The business cancelled the booking" }, no_atendio: { es: "No atendieron la cita", en: "The client was not seen" },
+  lic_vencida: { es: "La licencia del negocio venció", en: "The business license expired" },
 };

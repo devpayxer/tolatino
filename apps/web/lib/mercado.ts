@@ -1173,6 +1173,6 @@ async function avisar(numero: string, tpl: string, extra: Record<string, string 
   const o = (await db().query<{ uid: string; biz: string; negocio: string; cliente: string | null }>(
     `select o.user_id::text as uid, b.id as biz, b.name as negocio, u.first_name as cliente from operations o join businesses b on b.id = o.business_id join users u on u.id = o.user_id where o.number = $1`, [numero])).rows[0];
   if (!o) return;
-  if (tpl.startsWith("biz_")) await avisarNegocio(o.biz, tpl, { cliente: o.cliente ?? "", num: numero, ...extra }, { href: `/panel/${o.biz}/hoy?det=merc:${numero}`, ref: ["order", numero] });
+  if (tpl.startsWith("biz_")) await avisarNegocio(o.biz, tpl, { cliente: o.cliente ?? { es: "Un cliente", en: "A customer" }, num: numero, ...extra }, { href: `/panel/${o.biz}/hoy?det=merc:${numero}`, ref: ["order", numero] });
   else await a(o.uid, tpl, { negocio: o.negocio, num: numero, ...extra }, { href: `/mercado/${numero}`, ref: ["order", numero] });
 }

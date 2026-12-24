@@ -24,7 +24,7 @@ panel y el cliente lo ve al momento en Tu cita, con aviso en Avisos.
 | Caso | Qué pasa |
 |---|---|
 | El negocio toca un paso fuera de orden (por ejemplo, «Listo» sin haber recibido el carro) | El servidor no lo deja; la cita se queda en su paso. |
-| No había nadie en la casa | La visita se cierra como «No había nadie». Si hubo depósito, se queda con el negocio (es la regla que el cliente aceptó al pedir); si no, no se cobra nada. Se marca durante la franja y un rato después; desde la hora en que el cliente puede decir «No llegó», ya no: escríbele a Soporte. |
+| No había nadie en la casa | La visita se cierra como «No había nadie». Si hubo depósito, se queda con el negocio (es la regla que el cliente aceptó al pedir); si no, no se cobra nada. Se marca durante la franja y un rato después; desde la hora en que el cliente puede decir «No llegó», ya no: escríbele a Soporte. Si la visita es de un plan del hogar, la primera del mes se repone sin costo y la siguiente cuenta como hecha (ver `planes-del-hogar.md`). |
 | El cliente quiere cancelar cuando ya empezó | Ya no puede cancelar desde la app; usa **Ayuda con la cita**. |
 | Algo no quedó bien | El cliente toca **Ayuda con la cita** desde Tu cita; el negocio responde y To'Latino revisa si hace falta. |
 | El negocio olvida cerrar la cita | Queda abierta en su panel hasta que la cierre, o hasta que el cliente toque «Ya lo recogí» / «Todo bien». |
@@ -65,7 +65,7 @@ in Your appointment, with a notice in Notices.
 | Case | What happens |
 |---|---|
 | The business taps a step out of order (for example, «Ready» without having received the car) | The server does not allow it; the appointment stays at its step. |
-| Nobody was home | The visit closes as «Nobody home». If there was a deposit, it stays with the business (it is the rule the client accepted when asking); if not, nothing is charged. |
+| Nobody was home | The visit closes as «Nobody home». If there was a deposit, it stays with the business (it is the rule the client accepted when asking); if not, nothing is charged. If the visit is part of a home plan, the first one in the month is made up at no cost and the next one counts as done (see `planes-del-hogar.md`). |
 | The client wants to cancel when it has already started | They can no longer cancel from the app; they use **Appointment help**. |
 | Something did not turn out right | The client taps **Appointment help** from Your appointment; the business replies and To'Latino reviews if needed. |
 | The business forgets to close the appointment | It stays open in its panel until it closes it, or until the client taps «I picked it up» / «All good». |

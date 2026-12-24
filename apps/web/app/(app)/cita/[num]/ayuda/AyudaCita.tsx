@@ -11,6 +11,8 @@ import type { CitaAyudaVista, MotivoCita, QuiereCita } from "@/lib/ayuda-cita";
 import type { CitaVista } from "@/lib/citas";
 import { subirFoto, subirFotoPrivada } from "@/lib/subir-foto";
 import { ayudaCitaPedir, ayudaCitaResponder } from "./acciones";
+import { CajaGarantia } from "./Garantia";
+import type { VistaConGarantia } from "@/lib/garantia-reclamo";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { motivoAyuda } from "@/lib/ayuda-motivos";
@@ -36,7 +38,8 @@ const RSN_ABIERTA = (E2: (es: string, en: string) => string): Partial<Record<Mot
 export type CabezaAyuda = Pick<CitaVista, "numero" | "con" | "model" | "svc" | "dep" | "pro" | "total"> & Partial<Pick<CitaVista, "st" | "paso" | "ymd" | "m" | "dom" | "rubro" | "cierre">> & { desde?: boolean } & { negocio: Pick<CitaVista["negocio"], "nombre" | "telefono" | "foto">;
   // 4if · Visitas y pruebas (D-…): la copia del total que la persona vio al pedir y qué pidió (visita · prueba · cita…).
   copia?: { k: { es: string; en: string }; cents: number } | null; que?: string };
-export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es: boolean }) {
+export function AyudaCita({ c, v, es, estaba = false }: { c: CabezaAyuda; v: VistaConGarantia; es: boolean; estaba?: boolean }) {
+  const solo = !!v.trabajo?.solo; // HGR-4 · solo cabe reclamar la garantía: «quedó mal», sin pedir dinero
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   // Auto (CFG.ahelp) y Hogar (neg-hogar-rev.js): sus motivos, lo que se pide y sus textos; Belleza sigue igual (bhelp).
@@ -119,10 +122,12 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
     rub !== "belleza" ? !v.devolvible ? ["rev", "Que me devuelvan", "Refund me", "Lo pagado en persona te lo devuelve el negocio", "The business refunds what you paid in person"] : ["rev", "Devolución a mi tarjeta", "Refund to my card", "Lo cobrado de más · 3–5 días hábiles", "The overcharge · 3–5 business days"] : ["rev", "Que me devuelvan", "Refund me", "Lo cobrado de más o el depósito", "The overcharge or the deposit"], ["avis", "Solo quiero avisar", "I just want to let them know", `Lo lee ${quien} y To’Latino`, `Read by ${quien} and To’Latino`]];
   // 22 dic (S4) · Con la cita abierta (en marcha, o «No me atendieron») el servidor dice qué motivos caben y nada vuelve a la tarjeta ahora.
   const media = v.momento === "media", noAt = v.momento === "noatendio", abierta = media || noAt;
-  const sinDar = !v.hecho && !abierta, sols = SOL.filter((s) => !sinDar || s[0] !== "corr").map((s): [QuiereCita, string, string, string, string] => media && s[0] === "rev" ? ["rev", "Que me rebajen el precio", "Lower the price", "Se aplica al cerrar la cita · hoy no vuelve dinero", "Applied when the booking closes · no money back today"] : s);
-  const rsn: [MotivoCita, string, string, boolean][] = abierta ? v.motivos.map((k) => RSN.find((x) => x[0] === k) ?? [k, RSN_ABIERTA(E2)[k] ?? motivoAyuda(E2, k, rub), RSN_ABIERTA(E2)[k] ?? motivoAyuda(E2, k, rub), false]) : RSN.filter((r) => v.soloNoLlego !== undefined ? v.motivos.includes(r[0]) /* A-1 · Mercados y Tiendas: los que dice el servidor */ : !sinDar || r[0] === "dep" || r[0] === "otro");
+  const sinDar = !v.hecho && !abierta, sols = SOL.filter((s) => (v.plan ? s[0] === "avis" || (s[0] === "corr" && !v.plan.repuesta) : !sinDar || s[0] !== "corr")).filter((s) => !solo || s[0] !== "rev").map((s): [QuiereCita, string, string, string, string] => media && s[0] === "rev" ? ["rev", "Que me rebajen el precio", "Lower the price", "Se aplica al cerrar la cita · hoy no vuelve dinero", "Applied when the booking closes · no money back today"] : s);
+  const rsn: [MotivoCita, string, string, boolean][] = abierta ? v.motivos.map((k) => RSN.find((x) => x[0] === k) ?? [k, RSN_ABIERTA(E2)[k] ?? motivoAyuda(E2, k, rub), RSN_ABIERTA(E2)[k] ?? motivoAyuda(E2, k, rub), false]) : RSN.filter((r) => v.soloNoLlego !== undefined ? v.motivos.includes(r[0]) /* A-1 · Mercados y Tiendas: los que dice el servidor */ : v.plan ? r[0] === "otro" : !sinDar || r[0] === "dep" || r[0] === "otro");
+  if (solo) rsn.splice(0, rsn.length, ...RSN.filter((x) => v.motivos.includes(x[0])));
+  if (v.plan?.nadie) rsn.unshift(["nollego", E2("Sí estaba en casa", "I was home"), E2("Sí estaba en casa", "I was home"), false]);
   const [amp, setAmp] = useState(false);
-  const [r, setR] = useState<MotivoCita | null>(noAt ? "noatendio" : null), [nota, setNota] = useState(""), [sol, setSol] = useState<QuiereCita>(sp || sd || rub === "evt" || rub === "fiesta" || rub === "evp" || rub === "noche" || rub === "edu" || rub === "ninos" || rub === "dep" ? "rev" : sinDar ? "rev" : "corr"), [amt, setAmt] = useState("");
+  const [r, setR] = useState<MotivoCita | null>(solo ? v.motivos[0]! : noAt ? "noatendio" : v.plan ? (estaba && v.plan.nadie ? "nollego" : "otro") : null), [nota, setNota] = useState(estaba && v.plan?.nadie ? E2("Sí estaba en casa y nadie tocó ni llamó.", "I was home and nobody knocked or called.") : ""), [sol, setSol] = useState<QuiereCita>(sp || sd || rub === "evt" || rub === "fiesta" || rub === "evp" || rub === "noche" || rub === "edu" || rub === "ninos" || rub === "dep" ? "rev" : v.plan ? (v.plan.repuesta ? "avis" : "corr") : sinDar ? "rev" : "corr"), [amt, setAmt] = useState("");
   const [fotos, setFotos] = useState<{ id: string; url: string }[]>([]), [subiendo, setSubiendo] = useState(false), [error, setError] = useState(""), [ocupado, setOcupado] = useState(false), [flash, setFlash] = useState("");
   const fileRef = useRef<HTMLInputElement>(null), clave = useRef(uuid());
   const volver = () => router.push(c.numero.startsWith("B-") ? `/eventos/orden/${c.numero}` : c.numero.startsWith("M-") ? `/mercado/${c.numero}` : c.numero.startsWith("A-") ? `/apartado/${c.numero}` : c.numero.startsWith("F-") ? `/fiesta/${c.numero}` : c.numero.startsWith("EP-") ? `/privado/${c.numero}` : c.numero.startsWith("V-") ? `/viaje/${c.numero}` : c.numero.startsWith("N-") ? `/noche/${c.numero}` : c.numero.startsWith("I-") ? `/insc/${c.numero}` : c.numero.startsWith("D-") ? `/vis/${c.numero}` : `/cita/${c.numero}`);
@@ -143,6 +148,7 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
     : rub === "tienda" ? E2("Miramos el precio que la tienda publicó y tu recibo. Lo cobrado en la app vuelve a tu tarjeta; lo pagado en la caja te lo devuelve la tienda.", "We check the price the store posted and your receipt. What was charged in the app goes back to your card; what you paid at the register the store returns.")
     : rub === "salud" ? E2("Nada se cobra en To’Latino: lo que se devuelve, lo devuelve el consultorio. La solicitud no borra tu reseña.", "Nothing is charged on To’Latino: any refund comes from the office. The request does not remove your review.")
     : rub === "pro" ? E2("Nada se cobra en To’Latino: lo que se devuelve, lo devuelve la oficina. Nadie te garantiza un resultado; sí lo acordado por escrito.", "Nothing is charged on To’Latino: any refund comes from the office. No one guarantees a result; what was agreed in writing, yes.")
+    : rub === "hogar" && solo ? E2("Pide que vuelvan sin cargo o solo avisa. La solicitud no borra tu reseña.", "Ask them to come back at no charge or just let them know. The request does not remove your review.")
     : rub === "hogar" ? E2("Solo se devuelve lo que se cobró de más o lo que el negocio acepte. La solicitud no borra tu reseña.", "Only what was overcharged or what the business agrees to is refunded. The request does not remove your review.")
     : rub === "auto" ? E2("Nada se hace ni se cobra sin tu OK.", "Nothing is done or charged without your OK.") : c.st === "cx" ? "" : E2("Lo que pagas es el precio publicado.", "You pay the posted price.");
   const svcT = es ? c.svc.es : c.svc.en || c.svc.es;
@@ -172,7 +178,7 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
       <div className="mx-auto lg:max-w-[1080px]">
         {cabeza(sub)}
         <div className="flex flex-col gap-3 px-4 pt-4 lg:mt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-12 lg:px-0 lg:pt-0">
-          <div className="flex min-w-0 flex-col gap-3">{avisos}{izq}</div>
+          <div className="flex min-w-0 flex-col gap-3">{avisos}<CajaGarantia v={v} es={es} />{izq}</div>
           <div className="flex flex-col gap-3.5 lg:sticky lg:top-6">{der}</div>
         </div>
       </div>
@@ -182,7 +188,7 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
 
   // ── Estado de la solicitud (APP-NEG-CITA-AYUDA-ESTADO) ──
   const fecha = (iso: string | null) => (iso ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/a\.\s?m\./i, "AM").replace(/p\.\s?m\./i, "PM") : "");
-  const etiqueta = (k: MotivoCita) => { const x = RSN.find((y) => y[0] === k), y = RSN_ABIERTA(E2)[k]; return x ? (es ? x[1] : x[2]) : y ?? motivoAyuda(E2, k, rub); };
+  const etiqueta = (k: MotivoCita) => { if (k === "nollego" && rub === "hogar") return E2("Sí estaba en casa", "I was home"); const x = RSN.find((y) => y[0] === k), y = RSN_ABIERTA(E2)[k]; return x ? (es ? x[1] : x[2]) : y ?? motivoAyuda(E2, k, rub); };
   if (v.a && !(amp && v.ampliar)) {
     const a = v.a, sol1 = SOL.find((s) => s[0] === a.wants), ac = a.acuerdo, rebaja = !!ac || media;
     const st = a.status === "open" ? "sent" : a.status === "escalated" ? "rev" : a.status === "resolved" ? "done" : a.decision ?? "ok";
@@ -246,7 +252,7 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
     const g = v.garantia;
     if (g && !g.usada) acts.unshift(["calendar", E2("Reservar la visita sin cargo", "Book the free visit"), () => router.push(`/n/${g.negocio}/visita?s=${encodeURIComponent(g.svc)}${g.o ? `&o=${encodeURIComponent(g.o)}` : ""}${g.w ? `&w=${encodeURIComponent(g.w)}` : ""}&warr=${encodeURIComponent(g.num)}`)]);
     if (g?.usada) acts.unshift(["calendar", `${E2("Ver tu visita sin cargo · ", "See your free visit · ")}${g.usada}`, () => router.push(`/cita/${g.usada}`)]);
-    if (v.ampliar) acts.push(["edit", E2("Ampliar mi solicitud", "Add to my request"), () => { setError(""); setFlash(""); setOcupado(false); setR(null); setNota(""); setFotos([]); setAmt(""); setAmp(true); }]);
+    if (v.ampliar) acts.push(["edit", v.trabajo?.otraVez ? E2("Reclamar la garantía", "Claim the warranty") : E2("Ampliar mi solicitud", "Add to my request"), () => { setError(""); setFlash(""); setOcupado(false); setR(solo ? v.motivos[0]! : null); setNota(""); setFotos([]); setAmt(""); setAmp(true); }]);
     const respondio = st !== "sent" && !!a.reply;
     const steps = [{ label: a.ampliada ? E2("Ampliada", "Added to") : E2("Enviada", "Sent"), time: hora(a.ampliada ?? a.at), state: "done" }, { label: a.directa ? E2("Revisión de To’Latino", "To’Latino review") : `${E2("Respuesta de ", "Reply from ")}${quien}`, time: hora(a.replyAt), state: a.directa ? (st === "done" ? "done" : "current") : st !== "sent" ? "done" : "current" },
       { label: E2("Terminada", "Finished"), time: hora(a.resolvedAt), state: st === "done" ? "done" : st !== "sent" ? "current" : "next" }];
@@ -321,7 +327,7 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
     if (x?.ok) { if (amp) { setAmp(false); setOcupado(false); } refrescar(router); return; }
     setOcupado(false); setError(x && !x.ok ? (es ? x.msg.es : x.msg.en) : E2("No se pudo enviar. Revisa tu conexión.", "Could not send. Check your connection."));
   };
-  const cta = amp ? E2("Enviar ampliación", "Send addition") : E2("Enviar solicitud", "Send request"), free = rub === "evt" ? E2("LO REVISA TO’LATINO", "TO’LATINO REVIEWS IT") : E2(`RESPONDE EN ${v.plazoH} H`, `REPLIES WITHIN ${v.plazoH} H`);
+  const cta = amp && !v.trabajo?.otraVez ? E2("Enviar ampliación", "Send addition") : E2("Enviar solicitud", "Send request"), free = rub === "evt" ? E2("LO REVISA TO’LATINO", "TO’LATINO REVIEWS IT") : E2(`RESPONDE EN ${v.plazoH} H`, `REPLIES WITHIN ${v.plazoH} H`);
   const tuCita = (
     <div data-screen-label="Ayuda con la cita · tu cita" className={caja}>
       <div className={T17}>{rub === "evt" ? E2("Tu orden de boletos", "Your ticket order") : rub === "fe" ? E2("Tu fecha", "Your date") : rub === "inm" || rub === "dealer" ? (prueba ? E2("Tu prueba de manejo", "Your test drive") : E2("Tu visita", "Your visit")) : ins ? E2("Tu inscripción", "Your enrollment") : rub === "noche" ? E2("Tu noche", "Your night") : rub === "evp" ? E2("Tu evento privado", "Your private event") : rub === "fiesta" ? E2("Tu fiesta", "Your party") : rub === "trans" ? E2("Tu viaje", "Your trip") : rub === "merc" ? E2("Tu pedido", "Your order") : rub === "tienda" ? E2("Tu compra", "Your purchase") : E2("Tu cita", "Your appointment")}</div>
@@ -329,7 +335,7 @@ export function AyudaCita({ c, v, es }: { c: CabezaAyuda; v: CitaAyudaVista; es:
         <span className="grid h-[42px] w-[42px] flex-none place-items-center rounded-[13px] bg-ink"><Icon name="verified" size={20} color="var(--tl-white)" /></span>
         <span className="min-w-0 flex-1"><span className="block font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{rub === "evt" ? E2("TU ORDEN", "YOUR ORDER") : rub === "fe" ? E2("TU LUGAR", "YOUR SPOT") : rub === "inm" || rub === "dealer" ? (prueba ? E2("TU PRUEBA DE MANEJO", "YOUR TEST DRIVE") : E2("TU VISITA", "YOUR VISIT")) : ins ? E2("TU INSCRIPCIÓN", "YOUR ENROLLMENT") : rub === "noche" ? E2("TU NOCHE", "YOUR NIGHT") : rub === "evp" ? E2("TU EVENTO", "YOUR EVENT") : rub === "fiesta" ? E2("TU FIESTA", "YOUR PARTY") : rub === "trans" ? E2("TU VIAJE", "YOUR TRIP") : rub === "merc" ? E2("TU PEDIDO", "YOUR ORDER") : rub === "tienda" ? E2("TU APARTADO", "YOUR HOLD") : E2("TU CITA", "YOUR APPOINTMENT")}</span><span className="mt-1 block text-[14.5px] font-bold leading-[1.3]">{svcT}</span>
           <span className="mt-[3px] block font-mono text-[9.5px] font-semibold tracking-[0.04em] text-ink/60">{(c.con ? c.con.nombre : c.negocio.nombre).toUpperCase()}</span>
-          <span className="mt-1.5 flex items-center gap-[5px] text-[11.5px] font-bold text-open-text"><Icon name="check" size={13} color="var(--tl-open-text)" />{sd ? `${E2("Nada se cobró en la app", "Nothing was charged in the app")}${c.copia ? ` · ${es ? c.copia.k.es : c.copia.k.en}: ${dinero(c.copia.cents)}` : ""}` : rub === "evt" ? `${E2("Pagado en la app: ", "Paid in the app: ")}${dinero(c.dep)}` : compra || rub === "fiesta" || rub === "evp" || rub === "trans" || rub === "noche" || ins ? `${E2("Total: ", "Total: ")}${dinero(c.total)}${c.dep ? E2(` · en la app ${dinero(c.dep)}`, ` · in the app ${dinero(c.dep)}`) : sinCobro ? E2(" · con tarjeta, sin cobrar", " · by card, not charged") : E2(" · pagado en el local", " · paid in store")}` : sp ? (rub === "pro" && c.pro?.total ? `${E2("Total por escrito: ", "Written total: ")}${dinero(c.pro.total.total)}` : E2("Nada se cobró en la app", "Nothing was charged in the app")) : sinDar ? `${E2("Depósito: ", "Deposit: ")}${dinero(c.dep)}` : `${E2("Total: ", "Total: ")}${dinero(c.total)}`}</span></span>
+          <span className="mt-1.5 flex items-center gap-[5px] text-[11.5px] font-bold text-open-text"><Icon name="check" size={13} color="var(--tl-open-text)" />{sd ? `${E2("Nada se cobró en la app", "Nothing was charged in the app")}${c.copia ? ` · ${es ? c.copia.k.es : c.copia.k.en}: ${dinero(c.copia.cents)}` : ""}` : rub === "evt" ? `${E2("Pagado en la app: ", "Paid in the app: ")}${dinero(c.dep)}` : compra || rub === "fiesta" || rub === "evp" || rub === "trans" || rub === "noche" || ins ? `${E2("Total: ", "Total: ")}${dinero(c.total)}${c.dep ? E2(` · en la app ${dinero(c.dep)}`, ` · in the app ${dinero(c.dep)}`) : sinCobro ? E2(" · con tarjeta, sin cobrar", " · by card, not charged") : E2(" · pagado en el local", " · paid in store")}` : sp ? (rub === "pro" && c.pro?.total ? `${E2("Total por escrito: ", "Written total: ")}${dinero(c.pro.total.total)}` : E2("Nada se cobró en la app", "Nothing was charged in the app")) : v.plan ? E2("Incluida en tu plan", "Included in your plan") : sinDar ? `${E2("Depósito: ", "Deposit: ")}${dinero(c.dep)}` : `${E2("Total: ", "Total: ")}${dinero(c.total)}`}</span></span>
         <span className="flex-none text-[12.5px] font-bold text-action">{E2("Ver", "See")}</span>
       </button>
     </div>);

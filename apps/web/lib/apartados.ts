@@ -750,7 +750,7 @@ export async function apartadoNegocio(negocio: string, numero: string, a: QueNeg
       return { ok: true };
     });
     if (!ok.ok) return ok;
-    await av.avisar(x.uid, "apt_talla", { negocio: x.bname, articulo: ln.n, talla: ln.talla ?? "", otra }, href);
+    await av.avisar(x.uid, "apt_talla", { negocio: x.bname, articulo: ln.n, talla: ln.talla ?? { es: "pedida", en: "as ordered" }, otra }, href);
     return { ok: true };
   }
   if (a?.que === "enviado") {

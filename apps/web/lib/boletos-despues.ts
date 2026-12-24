@@ -599,7 +599,7 @@ export async function devolverDesdePanel(negocio: string, actorId: string, numer
   const devolucion = await mandarDevolucion(hecho.rf);
   const { avisar } = await import("./avisos");
   await avisar(hecho.uid, "bol_devuelto", { negocio: hecho.org, monto: dinero(hecho.total), evento: hecho.title, cuantos: cuantosL(hecho.n, false, 1), dinero: dineroDevolucion(devolucion, hecho.total) }, { href: `/eventos/orden/${numero}`, ref: ["tickets", numero] });
-  for (const h of hecho.holders) await avisar(h, "bol_anulado", { codigo: "", evento: hecho.title, motivo: { es: "El organizador devolvió este boleto a quien lo pagó", en: "The organizer refunded this ticket to the person who paid for it" } }, { href: "/cuenta/boletos", ref: ["tickets", numero] });
+  for (const h of hecho.holders) await avisar(h, "bol_anulado", { codigo: { es: "Tu boleto", en: "Your ticket" }, evento: hecho.title, motivo: { es: "El organizador devolvió este boleto a quien lo pagó", en: "The organizer refunded this ticket to the person who paid for it" } }, { href: "/cuenta/boletos", ref: ["tickets", numero] });
   await (await import("./espera")).ofrecer(hecho.fid).catch(() => 0);
   return { ok: true, monto: hecho.total, devolucion };
 }

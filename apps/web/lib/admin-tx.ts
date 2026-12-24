@@ -86,7 +86,7 @@ export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin sali
 /* 23 dic (admin-avisos-5) · Por qué se canceló una cita o una visita. En Salud y Profesionales el motivo escrito del negocio no sale (su línea de
    tiempo tampoco lo guarda). */
 const MOTIVO_CITA: Record<string, [string, string]> = {
-  no_llego: ["El negocio no llegó (lo marcó el cliente)", "The business did not come (marked by the customer)"], no_atendio: ["No atendieron a la persona", "The customer was not seen"],
+  no_llego: ["El negocio no llegó (lo marcó el cliente)", "The business did not come (marked by the customer)"], lic_vencida: ["El cliente canceló: venció la licencia del negocio", "The customer cancelled: the business license expired"], no_atendio: ["No atendieron a la persona", "The customer was not seen"],
   retirado: ["El negocio retiró lo ofrecido", "The business withdrew the listing"], a_tiempo: ["El cliente canceló a tiempo", "The customer cancelled in time"],
   tarde: ["El cliente canceló tarde", "The customer cancelled late"], cliente: ["El cliente la canceló", "The customer cancelled it"], solicitud: ["El cliente retiró la solicitud", "The customer withdrew the request"],
   alt_no: ["El cliente no aceptó la otra hora", "The customer declined the new time"], alt_vencida: ["Venció la otra hora", "The new time expired"], seg_vencida: ["Venció sin respuesta sobre el seguro", "Expired with no answer about insurance"],
