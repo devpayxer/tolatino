@@ -22,6 +22,7 @@ import { QUIEN_BELLEZA } from "@/lib/quien-belleza";
 import { subirFoto } from "@/lib/subir-foto";
 import { estado } from "@/lib/tarjeta";
 import { sinRed, refrescar } from "@/lib/nativo/senal";
+import { vivosBloques } from "./Cocina";
 import { aboutGuardar, avisoNegocio, cerrarPorHoy, especialAgregar, especialQuitar, feriadoMarcar, fotoQuitar, fotosAgregar, fotosOrden, horarioGuardar, logoPoner, selloCancelar, selloPedir, videoQuitar, type Res } from "./acciones";
 import { licencias, notaSinPermiso, resumenLicencias } from "./Licencias";
 import { confianza, resumenConfianza } from "./Confianza";
@@ -84,6 +85,7 @@ import { hoyJobs, jobsBloques, jobsDetalle, type JobsData } from "./JobsPanel";
 import type { MenuPanel } from "@/lib/menu";
 import { evtBloques, evtDetalle, type EvtData } from "./EventosPanel";
 import { PuertaCamaraPanel, PuertaVivo, puertaDetalle } from "./EventosPuerta";
+import { PasePanel } from "./PasePanel";
 import { RutaVivoPanel } from "./RutaPanel";
 import { EscanearCupon } from "./EscanearCupon";
 import { EnVivo } from "./EnVivo";
@@ -166,6 +168,9 @@ function PanelBase({ pst, enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, co
   // 9dd-6 · «Lo lleva DoorDash» en vivo: mientras el viaje sigue, el detalle del pedido se vuelve a leer cada 15 s (y solo con la pantalla a la vista).
   const driveVivo = !!ped?.det?.drive?.vivo;
   useEffect(() => { if (!driveVivo) return; const t = setInterval(() => { if (document.visibilityState === "visible") refrescar(router); }, 15_000); return () => clearInterval(t); }, [driveVivo, router]);
+  // C-11a · Con gente en la fila de hoy, Hoy se vuelve a leer cada 15 s: alguien se anota, contesta «Voy» o se va.
+  const filaViva = !!rsv?.fila && (rsv.fila.filas.length > 0 || (rsv.fila.on && rsv.fila.abierto)) && ruta.sec === "hoy";
+  useEffect(() => { if (!filaViva) return; const t = setInterval(() => { if (document.visibilityState === "visible") refrescar(router); }, 15_000); return () => clearInterval(t); }, [filaViva, router]);
   // 9n-4 · «Volver a Pro» con 3-D Secure: la hoja del banco se abre aquí, en Tu plan (como en el checkout).
   const V = useVerificacion(es, plan?.modo === "apagado" ? null : plan?.modo, plan?.pk);
   // C-002 / C-003 · La misma hoja del banco al comprar un patrocinio (Cobros y plan › Patrocinio, o Eventos › el evento › Patrocinar).
@@ -173,7 +178,7 @@ function PanelBase({ pst, enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, co
   const VP = useVerificacion(es, patPago && patPago.modo !== "apagado" ? patPago.modo : null, patPago?.pk);
   const w = useAncho(), desk = w >= 1024;
   const [forms, setForms] = useState<Record<string, any>>({});
-  const [ui, setUiS] = useState<Record<string, any>>({ dayOpen: -1, gSel: -1, sheet: null, allTasks: false });
+  const [ui, setUiS] = useState<Record<string, any>>({ dayOpen: -1, gSel: -1, sheet: null, allTasks: false, ...(sp.get("v") === "hrs" ? { mv: "hrs" } : {}) }); // ?v=hrs: Menú abre en Horarios
   // 9b-1 · También con una función (sobre lo ÚLTIMO que hay, no sobre lo que había al dibujar): dos cambios seguidos a la misma lista (escribir
   // el precio y tocar «Mano de obra +») no se pisan.
   const setUi = useCallback((p: Record<string, any> | ((z: Record<string, any>) => Record<string, any>)) => setUiS((z) => ({ ...z, ...(typeof p === "function" ? p(z) : p) })), []);
@@ -421,6 +426,9 @@ function PanelBase({ pst, enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, co
       {!soloVer && ruta.det?.startsWith("ped:") && /^\d{1,12}$/.test(ruta.det.slice(4)) ? <RutaVivoPanel negocio={d.id} numero={ruta.det.slice(4)} setUi={setUi} /> : null}
       {/* 9n · El envío del mercado con el repartidor: el mismo mapa en vivo. */}
       {!soloVer && ruta.det?.startsWith("merc:") && /^M-\d{1,10}$/.test(ruta.det.slice(5)) && mped?.det?.reparto?.rep ? <RutaVivoPanel negocio={d.id} numero={ruta.det.slice(5)} setUi={setUi} /> : null}
+      {/* repartidor2-6 · «Pasar a otro repartidor»: la petición abierta del envío que ya salió. */}
+      {!soloVer && ruta.det?.startsWith("merc:") && /^M-\d{1,10}$/.test(ruta.det.slice(5)) && mped?.det?.reparto?.rep && mped.det.detalle === "camino" ? <PasePanel negocio={d.id} numero={ruta.det.slice(5)} setUi={setUi} /> : null}
+      {!soloVer && ruta.det?.startsWith("ped:") && ped?.det?.numero === ruta.det.slice(4) && ped.det.repartidor && ped.det.st === "out" ? <PasePanel negocio={d.id} numero={ruta.det.slice(4)} setUi={setUi} /> : null}
       {/* 9m · Mensajes en vivo: la lista y la conversación abierta se ponen al día cuando llega un mensaje (SSE propio, sin preguntar cada N s). */}
       {!soloVer && (ruta.sec === "msg" || ruta.det?.startsWith("msg:")) ? <RefrescoVivo negocio={d.id} k="chat" /> : null}
       {ui.cupScan ? <EscanearCupon negocio={d.id} es={es} onCerrar={() => setUi({ cupScan: false })} onValidado={() => refrescar(router)} /> : null}
@@ -644,6 +652,7 @@ function pagina(c: Ctx): (Bloque | null)[] {
 function hoy(c: Ctx): (Bloque | null)[] {
   const { d, E2, es } = c, out: (Bloque | null)[] = [...avisosAdmin(c, "hoy"), ...d.anuncios.map((a): Bloque => ({ type: "note", tone: "info", icon: "bell", t: a.text }))];
   if (d.st.closedToday) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("Cerraste por hoy: tu página dice «Cerrado hoy» y no recibes pedidos ni citas. Mañana abres normal.", "You closed for today: your page says “Closed today” and you get no orders or bookings. Tomorrow you open as usual."), cta: E2("Abrir", "Open"), onCta: () => c.run(() => cerrarPorHoy(d.id, false), E2("Abierto otra vez.", "Open again.")) });
+  out.push(...vivosBloques(c)); // C-4a · cerró por hoy: los pedidos de hoy que siguen vivos
   const [y, m, dd] = d.hoy.fecha.split("-").map(Number), hora = fmtHora(Number(d.hoy.hm.slice(0, 2)) + Number(d.hoy.hm.slice(3)) / 60);
   const fecha = es ? `${DIA_L(es)[d.hoy.dow]!} ${dd} ${MES(es)[m! - 1]!.toUpperCase()}` : `${DIA_L(es)[d.hoy.dow]!} ${MES(es)[m! - 1]!.toUpperCase()} ${dd}`;
   void y;

@@ -95,7 +95,8 @@ modelos. Una foto oculta o rechazada nunca vuelve a verse por otra de sus copias
 público y cada vez que se abre queda en la auditoría. Más en `recuperar-negocio.md` y `licencia.md`.
 
 ### Lo que vende · Reservaciones
-En el 360° › **Lo que vende** de un restaurante sale **Reservaciones** con cuántas van este mes y cuántas esperan respuesta.
+En el 360° › **Lo que vende** de un restaurante sale **Reservaciones** con cuántas van este mes y cuántas esperan respuesta. Si tiene
+la **fila de hoy** encendida, también cuántos grupos hay ahora y cuántos se anotaron en el día (nunca quiénes). **Pausar** Reservaciones pausa las dos.
 **Pausar** (con motivo, permiso de retirar) quita la pestaña de su página; las reservaciones hechas siguen y el dueño ve el
 motivo en su panel. **Reanudar** la devuelve. Los pedidos del mes ya no cuentan las reservaciones.
 
@@ -165,6 +166,11 @@ cuenta por Soporte sin pedirle capturas.
   Super Admin. Nombres y teléfonos de clientes salen como en Transacciones.
 - **Auditoría:** cada sección que abres queda en la auditoría con la sección y la hora (la misma sección, una vez cada 10 minutos), y el historial del
   360° dice «abrió en solo lectura el panel de…».
+
+## Dónde cocina (negocios de Comida)
+En el **Negocio 360°**, **Dónde cocina** dice «En su casa» o «En un local». En su casa: se le pide el permiso de comida casera para todo lo que vende
+y su dirección no se ve en su página. **Corregir** lo cambia, con motivo, y queda en la auditoría. Compruébalo antes: al pasarlo a «En un local» su
+dirección se hace pública. El negocio no puede pasarse de casa a local por su cuenta: lo pide a Soporte. Nadie lo cambia en su propio negocio.
 
 ## Operación (360°)
 La pestaña **Operación** del Negocio 360° dice cómo trabaja el negocio con lo que le piden: en 90 días, cuántas operaciones tuvo, cuánto
@@ -324,7 +330,8 @@ operation (orders, bookings, reservations…) can go out by SMS if they have the
 opened it goes to the audit log. More in `recuperar-negocio.md` and `licencia.md`.
 
 #### What it sells · Reservations
-In the 360° › **What it sells** of a restaurant, **Reservations** shows how many there are this month and how many are waiting for a reply.
+In the 360° › **What it sells** of a restaurant, **Reservations** shows how many there are this month and how many are waiting for a reply. If it
+has **today's list** on, it also shows how many groups are on it now and how many joined today (never who). **Pausing** Reservations pauses both.
 **Pause** (with a reason, remove permission) takes the tab off its page; reservations already made continue and the owner sees the reason in
 their dashboard. **Resume** brings it back. The month's orders no longer count reservations.
 
@@ -395,6 +402,12 @@ what the owner reports through Support without asking for screenshots.
   names and phones show as they do in Transactions.
 - **Audit trail:** every section you open is logged with the section and time (the same section, once every 10 minutes), and the 360° history says
   "opened read-only the dashboard of…".
+
+### Where they cook (Food businesses)
+In the **Business 360°**, **Where they cook** says "At home" or "In a commercial space". At home: the homemade food permit is required for
+everything it sells and its address is not shown on its page. **Correct** changes it, with a reason, and it is recorded in the audit log. Check it
+first: switching to "In a commercial space" makes the address public. The business cannot switch from home to commercial on its own: it asks Support.
+Nobody changes it on their own business.
 
 ### Operations (360°)
 The **Operations** tab of the Business 360° shows how the business handles what people ask for: in 90 days, how many operations it had, how much

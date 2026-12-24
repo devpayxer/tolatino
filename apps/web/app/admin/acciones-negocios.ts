@@ -280,6 +280,26 @@ export async function editarCampo(id: string, campo: keyof typeof CAMPOS, valor:
   }, E2("Guardado. El dueño lo ve en su panel.", "Saved. The owner sees it in their panel."));
 }
 
+/* 24 dic (docs/diseno/plan/comida-en-casa.md) · Dónde cocina un negocio de Comida. El dueño lo declara al registrarse y no lo cambia solo: de ahí salen el permiso de comida casera
+   (0859) y que su dirección no se vea. Lo corrige el equipo, con motivo, cuando se muda o lo dijo mal. */
+export async function cocinaCambiar(id: string, donde: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (donde !== "casa" && donde !== "local") return no(E2("Elige dónde cocina.", "Choose where they cook."));
+  const r = await hacer(id, "editar", motivo, async (c, s, b, m) => {
+    const r = await c.query(`update businesses set works_from_home = $2::boolean, admin_edits = admin_edits || jsonb_build_object('cocina', jsonb_build_object('at', now(), 'by', $3::text)), updated_at = now()
+                              where id = $1 and category_id = 'NEG-FOOD' and works_from_home is distinct from $2::boolean`, [b.id, donde === "casa", s.id]);
+    if (!r.rowCount) return E2("No cambió nada: ya estaba así o no es un negocio de Comida.", "Nothing changed: it was already set that way or it is not a Food business.");
+    await auditar(c, { actor: s.id, action: "negocio.cocina", targetKind: "business", targetId: b.id, city: b.city_id, before: { cocina: donde === "casa" ? "local" : "casa" }, after: { cocina: donde }, reason: m });
+    return null;
+  }, E2("Guardado. Su permiso y su dirección ya siguen lo nuevo.", "Saved. Their permit and address now follow the change."));
+  // Cambia si su dirección se ve: el dueño lo sabe en el momento.
+  if (r.ok) await avisarNegocio(id, "biz_msg_equipo", donde === "local"
+    ? { texto: "Anotamos que cocinas en un local: tu dirección ya se ve en tu página. Si no es así, escríbenos.", texto_en: "We noted that you cook in a commercial space: your address now shows on your page. If that is not right, write to us." }
+    : { texto: "Anotamos que cocinas en tu casa: tu dirección ya no se ve en tu página y hace falta tu permiso de comida casera.", texto_en: "We noted that you cook at home: your address no longer shows on your page and your homemade food permit is required." },
+    { href: `/panel/${id}`, ref: ["business", id] });
+  return r;
+}
+
 /* A6 · Cambiar las especialidades (subcategorías) de un negocio: la lista ordenada (la primera es la principal y da el rótulo). La regla vive en
    lib/especialidades.ts (de su categoría, encendidas, sin repetir, de 1 al tope). Los servicios ligados a una que se quita NO se tocan. El buscador
    se actualiza solo (el trigger del documento de búsqueda corre en este mismo update). */

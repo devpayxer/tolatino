@@ -106,7 +106,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     // ── 2 · eventoPrivado ──
     {
       const EP = cargar('apps/web/lib/evento-privado.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': base }), './db': base, './citas': {}, './cobros': {}, './devolucion-cancelar': {}, './config': { cfgSql: cfg, valores: async () => ({}) },
-        './evento-privado-comun': { NUM_EP: /^EP-\d{1,10}$/ }, './pagos/pasarela': {}, './pagos/verificacion': {}, './avisos': AVISOS, './mensajes': {} });
+        './vista-equipo': { soloLectura: () => false }, './evento-privado-comun': { NUM_EP: /^EP-\d{1,10}$/ }, './pagos/pasarela': {}, './pagos/verificacion': {}, './avisos': AVISOS, './mensajes': {} });
       const molde = await q1(`select id from operations where kind = 'private_event' order by id limit 1`);
       if (!molde) throw new Error('la base no tiene un evento privado (falta la semilla de pruebas)');
       const pend = async () => replica(async () => q1(`insert into operations (number, kind, city_id, business_id, user_id, pay_mode, client_key, status, respond_by, scheduled_at, duration_min, party_size, details)
@@ -549,7 +549,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 28 · ofertas: dos ofertas de reparto que vencieron; el aviso al negocio de la primera lanza → el de la segunda sale ──
     {
-      const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './config': {}, './db': base, './reparto-comun': { detPanel: (x) => x, KIND_REPARTO: "('order')", encargoEnSuDiaSql: () => 'true', listoParaRepartoSql: () => 'true', NUM_REPARTO: /x/ },
+      const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './repartidor-pase': require('../lib/pase-real.cjs')(base), './config': {}, './db': base, './reparto-comun': { detPanel: (x) => x, KIND_REPARTO: "('order')", encargoEnSuDiaSql: () => 'true', listoParaRepartoSql: () => 'true', NUM_REPARTO: /x/ },
         './ruta': {}, './avisos': AVISOS, './admin': {}, './ruta-servidor': {} }); // las de 9w-4 (despacho): vencerOfertas no las usa (su-persona la carga real el cargador)
       const [o1, o2] = await opsLibres(2);
       for (const o of [o1, o2]) await replica(() => c.query(`insert into delivery_offers (operation_id, business_id, city_id, expires_at, status) values ($1::bigint, $2, $3, now() - interval '1 minute', 'open')`, [o.id, o.biz, o.city]));
@@ -650,7 +650,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 35 · repartoSolo: dos pedidos para la oferta sola que ya pasaron el tope de ofertas; «nadie» del primero lanza → el segundo sigue ──
     {
-      const RS = cargar('apps/web/lib/repartidor-auto.ts', { './config': { valor: async () => 0 }, './db': base, './reparto-comun': { detPanel: (x) => x, KIND_REPARTO: "('order')", encargoEnSuDiaSql: () => 'true' }, './repartidor-ofertas': {}, './avisos': AVISOS, './drive-despacho': { respaldoDrive: async () => false } });
+      const RS = cargar('apps/web/lib/repartidor-auto.ts', { './config': { valor: async () => 0 }, './db': base, './reparto-comun': { detPanel: (x) => x, KIND_REPARTO: "('order')", encargoEnSuDiaSql: () => 'true', yaSalioSql: () => 'false' }, './repartidor-ofertas': {}, './avisos': AVISOS, './drive-despacho': { respaldoDrive: async () => false } });
       const NADIE = /update operations set details = details \|\| jsonb_build_object\('rep_nadie', now\(\)\)/;
       sinVeneno(); falso = (t) => (/from operations o join delivery_settings d on d\.business_id = o\.business_id/.test(t) ? { rows: [{ numero: 'P9T9B-1', biz: 'b9t9b-x', n: 5 }, { numero: 'P9T9B-2', biz: 'b9t9b-x', n: 5 }], rowCount: 2 }
         : /^\s*update operations o set details = o\.details \|\| jsonb_build_object\('rec_prog', now\(\)\)/.test(t) ? { rows: [], rowCount: 0 } : null);

@@ -62,8 +62,13 @@ export function controlEnTodoLector({ readFileSync, readdirSync, existsSync, fal
   // (1)
   const vp = sinComent(VP), def = (n) => (vp.match(new RegExp(`export const ${n} = [^\\n]*(?:\\n[^\\n]*)?`)) ?? [""])[0];
   if (!/or articulo_permitido\(\$\{i\}\.business_id, \$\{i\}\.template_id, \$\{i\}\.subcategory_id, \$\{i\}\.created_at\)\)`;/.test(def("CONTROL_OK"))
-    || !def("CONTROL_OK").includes("<> all ((select plantillas_con_control())::bigint[])") || !def("CONTROL_OK").includes("<> all ((select subcategorias_en_permiso())::text[])") || !def("CONTROL_OK").includes("or ${i}.business_id <> all ((select negocios_en_permiso())::text[]) end)"))
-    falla(G, VP, 0, "CONTROL_OK ya no manda a articulo_permitido todo lo que tiene control (con sus tres listas leídas una vez por consulta)");
+    || !def("CONTROL_OK").includes("<> all ((select plantillas_con_control())::bigint[])") || !def("CONTROL_OK").includes("<> all ((select subcategorias_en_permiso())::text[])") || !def("CONTROL_OK").includes("or ${i}.business_id <> all ((select negocios_en_permiso())::text[]) end and ${i}.business_id <> all ((select cocinas_de_casa())::text[]))"))
+    falla(G, VP, 0, "CONTROL_OK ya no manda a articulo_permitido todo lo que tiene control (con sus cuatro listas leídas una vez por consulta)");
+  // 24 dic (docs/diseno/plan/comida-en-casa.md) · Quien declara que cocina en su casa necesita el permiso de comida casera para todo, además del de su especialidad; lo decide la base.
+  const cc = u(ultimaFn("cocinas_de_casa")), ck = u(ultimaFn("cocina_de_casa_control")), ca = u(ultimaFn("articulo_permitido"));
+  if (!cc.includes("where b.category_id = 'NEG-FOOD' and b.works_from_home)") || !ck.includes("min(coalesce(p.control_grace_until, 'infinity'))") || !ck.includes("where p.license_need = 'licencia_alimentos_casa' and s.category_id = 'NEG-FOOD'") || !ck.includes("select min(p.control_at)")
+    || !/and not exists \(select 1 from businesses b cross join lateral cocina_de_casa_control\(\) k where b\.id = p_business and b\.category_id = 'NEG-FOOD' and b\.works_from_home and not \(p_state is null and coalesce\(p_created < k\.desde, false\) and now\(\) < k\.plazo\) and not permiso_vigente\(p_business, 'licencia_alimentos_casa', now\(\), p_state\)\);/.test(ca))
+    falla(G, `${DM}/0859_cocinas_de_casa.sql`, 0, "quien declara que cocina en su casa vende sin el permiso de comida casera");
   const np = u(ultimaFn("negocios_en_permiso"));
   if (!np.includes("s text[] := subcategorias_en_permiso()") || !np.includes("where b.subcategory_ids && s and (b.category_id = 'NEG-PRO' or b.subcategory_ids <@ s))")) falla(G, LV, 0, "negocios_en_permiso ya no es la lista de negocios con TODAS sus subcategorías en permiso (en Profesionales, con ALGUNA)");
   const n1 = u(ultimaFn("negocio_en_permiso"));

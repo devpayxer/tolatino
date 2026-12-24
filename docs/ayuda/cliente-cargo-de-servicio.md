@@ -30,7 +30,7 @@ _Pantallas: Finalizar pedido (`/n/{negocio}/pagar`), el pedido del mercado (`/n/
 - **En el mercado recibes menos de lo que pediste** (faltó un producto o pesó menos): el cargo se vuelve a calcular sobre lo que de verdad recibes y **baja**. **Nunca sube**: si pesó más, pagas el cargo que viste al pedir. Lo mismo al por mayor, si aceptas menos cajas.
   - Ejemplo: pediste **$50.00** y viste un cargo de **$4.00**. Recibes **$30.00**: el cargo queda en **$2.40**. Recibes **$10.00**: queda en **$0.99**, el mínimo. Si no hay nada de lo que pediste, no se cobra nada, tampoco el cargo.
   - El de **pedido pequeño** no aparece si no lo tenías, aunque lo que recibas sea menos de $12.
-- **Propina:** es aparte y es para quien te lo entrega; con el equipo del negocio, la recibe el negocio y se la paga. El cargo de servicio no es propina.
+- **Propina:** es aparte y es para quien te lo entrega; con el equipo del negocio, en efectivo se la queda en el momento y con tarjeta la recibe el negocio y se la paga. El cargo de servicio no es propina.
 
 ## Preguntas frecuentes
 - **¿El negocio recibe el cargo de servicio?** No. Es de To'Latino.
@@ -67,7 +67,7 @@ _Pantallas: Finalizar pedido (`/n/{negocio}/pagar`), el pedido del mercado (`/n/
 - **You get less than you ordered from a market** (an item was out or weighed less): the fee is calculated again on what you actually get and **goes down**. It **never goes up**: if it weighed more, you pay the fee you saw when you ordered. The same applies to wholesale orders if you accept fewer cases.
   - Example: you ordered **$50.00** and saw a **$4.00** fee. You get **$30.00**: the fee is **$2.40**. You get **$10.00**: it is **$0.99**, the minimum. If the market has nothing you ordered, nothing is charged, the fee included.
   - The **small order fee** is not added if you didn't have it, even if what you get is under $12.
-- **Tip:** it is separate and it is for your driver; with the business's own team, the business receives it and pays it to them. The service fee is not a tip.
+- **Tip:** it is separate and it is for your driver; with the business's own team, in cash they keep it on the spot and by card the business receives it and pays it to them. The service fee is not a tip.
 
 ### Frequently asked questions
 - **Does the business get the service fee?** No. It is To'Latino's.
