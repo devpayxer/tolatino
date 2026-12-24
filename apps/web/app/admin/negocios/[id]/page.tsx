@@ -31,7 +31,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const cpa = cpa0 && n.suyo ? { ...cpa0, puedeApagar: false } : cpa0; // 30 nov (0260) · ni apagar El Compa en su propio negocio (compaAutoNegocio lo exige)
   // 9n-8 · Los cambios sensibles que esperan (para no pedirlos dos veces), las categorías (Cambiar categoría) y, en Confianza, sus posibles duplicados.
   const D = await import("@/lib/admin-negocios-dup");
-  const [cambios, cats, dups] = await Promise.all([D.cambiosPendientes(n.id), D.categorias(), tab === "confianza" ? D.paresDup(s, { negocio: n.id }).then((r) => r.filas) : null]);
+  const [cambios, cats, dups] = await Promise.all([D.cambiosPendientes(s, n.id), D.categorias(), tab === "confianza" ? D.paresDup(s, { negocio: n.id }).then((r) => r.filas) : null]);
   // 9al-7 · Alcohol: la licencia de licor, la pausa y los artículos (solo en las categorías que pueden vender alcohol); se lee solo en esa pestaña.
   // Las mismas categorías que el panel (lib/admin-alcohol-comun.ts › vendeAlcohol: Comida y Mercados; Noche fuera, F5).
   const alc = !vendeAlcohol(n.cat_id) ? undefined : tab === "alc" ? await (await import("@/lib/admin-alcohol")).alcoholDeNegocio(s, n.id, { art: typeof sp.art === "string" ? sp.art : null }) : null;
@@ -39,5 +39,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const alcPuede = { pausar: s.puede("neg", "editar"), revocar: s.puede("colas", "aprobar") && colasVisibles(s).includes("lic") };
   // E-3 · Auto: «24 horas» y la zona en la ficha 360 (admin-negocio-auto.ts).
   const auto = n.cat_id === "NEG-AUTO" ? await (await import("@/lib/admin-negocio-auto")).autoFicha360(n.id) : null;
-  return <N360 auto={auto} n={n} tab={tab} din={din} oper={oper} operK={operK} evts={evts} sop={sop} cpa={cpa} cambios={cambios} cats={cats} dups={dups} alc={alc} alcPuede={alcPuede} />;
+  // P-3 · Puestos de un mercado de agricultores (para ocultar con motivo); solo en la pestaña Vende.
+  const puestos = n.cat_id === "NEG-MERC" && tab === "vende" ? await (await import("@/lib/puestos")).puestosAdmin(s.id, n.id) : null;
+  // CTA-2 · Equipo: los traspasos del negocio (se leen solo en esa pestaña).
+  const traspasos = tab === "equipo" ? await (await import("@/lib/traspaso")).traspasosDelNegocio(s, n.id) : [];
+  return <N360 traspasos={traspasos} puestos={puestos && puestos.length ? puestos : null} auto={auto} n={n} tab={tab} din={din} oper={oper} operK={operK} evts={evts} sop={sop} cpa={cpa} cambios={cambios} cats={cats} dups={dups} alc={alc} alcPuede={alcPuede} />;
 }

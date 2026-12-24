@@ -35,9 +35,9 @@ const parte = (m) => console.log(`\n${m}`);
   let yo = null;
   const AUTO = cargar('apps/web/lib/catalogo-auto-comun.ts'), COMUN = cargar('apps/web/lib/catalogo-sub-comun.ts', { './marcas/indice': cargarApp('apps/web/lib/marcas/indice.ts') });
   const CS = cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': AUTO });
-  const OF = cargar('apps/web/lib/oficios.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './db': B, './config': CFG, './catalogo-sub': CS, './catalogo-auto-comun': AUTO, './solicitudes': {}, './esp-etiquetas': {} });
+  const OF = cargar('apps/web/lib/oficios.ts', { './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './db': B, './config': CFG, './catalogo-sub': CS, './catalogo-auto-comun': AUTO, './solicitudes': {}, './esp-etiquetas': {} });
   const INS = cargar('apps/web/lib/inscripciones-comun.ts');
-  const SV = cargar('apps/web/lib/servicios.ts', { './db': B, './config': CFG, './inscripciones-comun': INS, './salud-pro': {} });
+  const SV = cargar('apps/web/lib/servicios.ts', { './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './modelo-precios': cargar('apps/web/lib/modelo-precios.ts'), './db': B, './config': CFG, './inscripciones-comun': INS, './salud-pro': {} });
   const KS = cargar('apps/web/lib/catalogo-kinds.ts', { './oficios': OF, './servicios': SV, './inscripciones-comun': INS, './catalogo-auto-comun': AUTO, './modulos-editor': cargar('apps/web/lib/modulos-editor.ts') });
   const AS = cargar('apps/web/app/admin/acciones-catalogo-sub.ts', {
     'next/cache': { revalidatePath() {} }, '@/lib/db': B, '@/lib/catalogo-kinds': KS, '@/lib/catalogo-sub': CS, '@/lib/catalogo-sub-comun': COMUN, '@/lib/catalogo-auto-comun': AUTO,

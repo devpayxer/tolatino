@@ -38,15 +38,15 @@ const pista = async (f) => { try { await f(); return null; } catch (e) { return 
 const enTx = async (f) => { const c = await db.connect(); try { await c.query('begin'); const r = await f(c); await c.query('commit'); return r; } catch (e) { await c.query('rollback').catch(() => {}); throw e; } finally { c.release(); } };
 
 class ErrorStripe extends Error {}
-const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
+const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
   '../tiendas/revision': { pagoBloqueado: async () => null } }).pasarela;
 const avisos = { avisar: async () => true, avisarMuchos: async () => undefined, avisarNegocio: async () => true };
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
 const SE = {}; // lib/soporte-equipo (se llena abajo: cobros lo importa al cerrar una devolución de Soporte)
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': SE, './soporte': { avisarCaso: async () => undefined }, './drive-dinero': { anotarParteDevolucion: (...a) => DR.anotarParteDevolucion(...a), mandarPartesDevolucion: (...a) => DR.mandarPartesDevolucion(...a) }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': { preguntarViejas: async () => 0 } });
 // 9dd-6 (revisión, A) · Cobros del panel (cobrosPanel) con la base y el simulador reales; sin viajes de repartidores propios ni cobros a medias que reparar.
-const COBP = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const COBP = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './drive-dinero': { anotarParteDevolucion: (...a) => DR.anotarParteDevolucion(...a), mandarPartesDevolucion: (...a) => DR.mandarPartesDevolucion(...a) }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': {},
   './reparto-paga': { viajesDeLaSemana: async () => ({ n: 0, cubierto: 0, devuelto: 0, neto: 0 }) },
   './mercado': { repararMercado: async () => {} }, './apartados': { repararApartados: async () => {} }, './estimados': { repararEstimados: async () => {} } });
@@ -345,6 +345,23 @@ async function main() {
       const x = await DR.cerrarDrive({ entrega: d, cierre: 'cancela_negocio', cobroDoorDash: 0, cancelaPedido: true, actorId: null, motivo: 'El negocio canceló' });
       ok(x.ok, 'cierre hecho');
     }, ({ T }) => ({ negocio: 0, doordash: 0, tolatino: 0, cliente: T, libro: `fee:-${C} tip:-300 credit:1275`, recobro: '' }));
+    // 24 dic · Con una disputa del banco: perdida en parte, el cierre devuelve solo el resto (una vez); abierta, no sale nada y el equipo de dinero lo sabe.
+    await caso('2b', 'el negocio cancela y el banco ya devolvió $10', async (P0) => {
+      const d = await entrega(P0.op); await aceptar(d, C); await mover(d, 'cancelled');
+      await q(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, reason, status, simulated) select 'dp_dd2b_${RUN}', p.id, p.operation_id, p.business_id, p.city_id, 1000, 'general', 'lost', true from payments p where p.operation_id = $1::bigint and p.kind = 'full'`, [P0.op]);
+      const x = await DR.cerrarDrive({ entrega: d, cierre: 'cancela_negocio', cobroDoorDash: 0, cancelaPedido: true, actorId: null, motivo: 'El negocio canceló' });
+      ok(x.ok, 'cierre hecho' + (x.ok ? '' : ' · ' + x.msg.es));
+      const n = (await q1(`select coalesce(sum(r.amount_cents), 0)::int as n from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint and r.status = 'done'`, [P0.op])).n;
+      ok(n === P0.total - 1000, `vuelve el resto y nada más (${n} de ${P0.total})`);
+    // Los $10 del banco siguen repartidos aquí como se cobraron (su parte cada uno): lo que el banco quita lo cobra el cierre de la disputa, no este.
+    }, ({ T, tr }) => ({ negocio: tr - Math.floor((tr * (T - 1000)) / T), doordash: 0, tolatino: 1000 - (tr - Math.floor((tr * (T - 1000)) / T)), cliente: T - 1000, libro: `fee:-${C} tip:-300 credit:1275`, recobro: '' }));
+    await caso('2c', 'el negocio cancela con la disputa abierta', async (P0) => {
+      const d = await entrega(P0.op); await aceptar(d, C); await mover(d, 'cancelled');
+      await q(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, reason, status, simulated) select 'dp_dd2c_${RUN}', p.id, p.operation_id, p.business_id, p.city_id, p.amount_cents, 'general', 'needs_response', true from payments p where p.operation_id = $1::bigint and p.kind = 'full'`, [P0.op]);
+      const x = await DR.cerrarDrive({ entrega: d, cierre: 'cancela_negocio', cobroDoorDash: 0, cancelaPedido: true, actorId: null, motivo: 'El negocio canceló' });
+      ok(!x.ok && /El banco tiene una disputa/.test(x.msg.es), 'lo dice: ' + (x.msg && x.msg.es));
+      ok((await q1(`select count(*)::int as n from money_alerts where kind = 'refund_stuck' and subject_id = $1`, [`disputa:drive-dev-${d}`])).n === 1, 'y el equipo de dinero tiene su alerta');
+    }, ({ fee, tr }) => ({ negocio: tr, doordash: 0, tolatino: fee, cliente: 0, libro: `fee:-${C} tip:-300 credit:1275`, recobro: '' }));
     // 3 · El negocio cancela con Dasher: DoorDash se queda la tarifa; el negocio la paga (no le queda transferencia: deuda).
     await caso(3, 'el negocio cancela con Dasher', async (P0) => {
       const d = await entrega(P0.op); await aceptar(d, C); await mover(d, 'confirmed', 'cancelled');
@@ -766,12 +783,12 @@ async function main() {
           [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, a.before === undefined ? null : JSON.stringify(a.before), a.after === undefined ? null : JSON.stringify(a.after), a.reason ?? null]);
         await q(`insert into staff_members (user_id, role, status) values ($1, 'admin', 'active') on conflict (user_id) do update set role = 'admin', status = 'active'`, [adm]);
         const St = { id: adm, role: 'admin', cities: [], first_name: 'Equipo', puede: () => true };
-        Object.assign(SE, cargar('apps/web/lib/soporte-equipo.ts', { './reportar': {}, './admin': { auditar }, './compa/tapar': { tapar: (t) => ({ texto: String(t) }) }, './db': D, './panel': { telefonoBonito: (x) => x },
+        Object.assign(SE, cargar('apps/web/lib/soporte-equipo.ts', { './reportar': {}, './admin': { auditar }, './compa/tapar': { tapar: (t) => ({ texto: String(t) }) }, './lecturas-equipo': { anotarLectura: async () => undefined, lecturasDe: async () => [] }, './db': D, './panel': { telefonoBonito: (x) => x },
           './soporte': { NUM_TK: /^TK-\d{4,12}$/, avisarCaso: async () => undefined, horario: () => null, prometido: () => null }, './soporte-comun': { TEMAS: {} }, './cobros': cobros }));
-        const AC = cargar('apps/web/app/admin/acciones-colas.ts', { '@/lib/causa-oculto': cargar('apps/web/lib/causa-oculto.ts', {}), '@/lib/ayuda-acuerdo': REALES.acuerdo(D, cobros), '@/lib/ayuda-etapa': REALES.etapa(), '@/lib/citas-no-atendida': REALES.noAtendida(D, cobros), '@/lib/admin-alcohol-comun': cargar('apps/web/lib/admin-alcohol-comun.ts', {}), '@/lib/licencias-comun': cargar('apps/web/lib/licencias-comun.ts', {}), 'next/cache': { revalidatePath: () => undefined }, '@/lib/salud-pro': { recalcularFiltrosSP: async () => undefined }, '@/lib/admin': { auditar, staff: async () => St },
+        const AC = cargar('apps/web/app/admin/acciones-colas.ts', { '@/lib/cierre-citas': { avisarPorDecidir: async () => 0 }, '@/lib/fuera-de-horario': { mirandoEn: async (_c, _n, f) => ({ r: await f(), dentro: [] }) }, '@/lib/cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), '@/lib/fiestas-dia': REALES.fiestaDia(), '@/lib/causa-oculto': cargar('apps/web/lib/causa-oculto.ts', {}), '@/lib/nombre-equipo': cargar('apps/web/lib/nombre-equipo.ts'), '@/lib/ayuda-acuerdo': REALES.acuerdo(D, cobros), '@/lib/ayuda-etapa': REALES.etapa(), '@/lib/citas-no-atendida': REALES.noAtendida(D, cobros), '@/lib/admin-alcohol-comun': cargar('apps/web/lib/admin-alcohol-comun.ts', {}), '@/lib/licencias-comun': cargar('apps/web/lib/licencias-comun.ts', {}), 'next/cache': { revalidatePath: () => undefined }, '@/lib/salud-pro': { recalcularFiltrosSP: async () => undefined }, '@/lib/admin': { auditar, staff: async () => St },
           '@/lib/admin-colas': { colasVisibles: () => ['sop'], casoSoloAdmin: () => false }, '@/lib/db': D, '@/lib/avisos': avisos, '@/lib/cobros': cobros, '@/lib/ayuda': { avisarAyuda: async () => undefined }, '@/lib/ayuda-cita': { avisarAyudaCita: async () => undefined } });
-        const AYC = cargar('apps/web/lib/ayuda-cita.ts', { './vista-equipo': { soloLectura: () => false }, './ayuda-acuerdo': REALES.acuerdo(D, cobros), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
-          './ayuda': { escalarVencidas: async () => undefined }, './ayuda-estafa': { esEstafa: () => false, pausarPorAyuda: async () => undefined }, './avisos': avisos,
+        const AYC = cargar('apps/web/lib/ayuda-cita.ts', { './garantia-reclamo': REALES.garantia(D), './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './vista-equipo': { soloLectura: () => false }, './ayuda-acuerdo': REALES.acuerdo(D, cobros), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
+          './ayuda': { escalarVencidas: async () => undefined }, './ayuda-estafa': { esEstafa: () => false, esReservada: () => false, pausarPorAyuda: async () => undefined }, './avisos': avisos,
           './entrega-tarde': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/entrega-tarde.ts', { 'apps/web/lib/db.ts': D }) });
         const cola = async (suf) => {
           const W = await viaje(suf);

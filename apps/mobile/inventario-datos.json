@@ -89,13 +89,13 @@
     {
       "key": "fotos",
       "label": { "es": "Fotos que tú subes", "en": "Photos you upload" },
-      "uso": { "es": "Tu foto de perfil, las fotos de tus reseñas y publicaciones, las de tu negocio y la captura de un caso de Soporte y, para el repartidor, la foto que prueba una entrega (privada: la ven la persona que recibe, el negocio o quien pidió, y el equipo con permiso). La app usa el selector del sistema: nunca ve toda tu galería.", "en": "Your profile photo, photos in your reviews and posts, your business photos, the screenshot in a Support case and, for the driver, the photo that proves a delivery (private: seen by the person receiving, the business or whoever asked, and the team with permission). The app uses the system picker: it never sees your whole gallery." },
+      "uso": { "es": "Tu foto de perfil, las fotos de tus reseñas y publicaciones, las de tu negocio y la captura de un caso de Soporte, la foto del lugar con la que un negocio contesta una urgencia (privada: la ven el negocio y el equipo con permiso) y, para el repartidor, la foto que prueba una entrega (privada: la ven la persona que recibe, el negocio o quien pidió, y el equipo con permiso). La app usa el selector del sistema: nunca ve toda tu galería.", "en": "Your profile photo, photos in your reviews and posts, your business photos, the screenshot in a Support case, the photo of the place a business uploads to answer about an emergency (private: the business and authorized staff see it) and, for the driver, the photo that proves a delivery (private: seen by the person receiving, the business or whoever asked, and the team with permission). The app uses the system picker: it never sees your whole gallery." },
       "apple": { "categoria": "User Content", "tipo": "NSPrivacyCollectedDataTypePhotosorVideos" },
       "google": { "categoria": "Photos and videos", "tipo": "PSL_PHOTOS" },
       "propositos": ["funcionamiento"],
       "ligado": true, "opcional": true,
       "apps": ["cliente", "negocio", "delivery"],
-      "tablas": ["media.url", "users.photo_url", "users.photo_removed_reason", "business_members.photo_url", "support_messages.photo_media_id", "shipments.photo_media_id", "delivery_leg_proofs.media_id", "delivery_proofs.media_id"],
+      "tablas": ["media.url", "users.photo_url", "users.photo_removed_reason", "business_members.photo_url", "support_messages.photo_media_id", "shipments.photo_media_id", "delivery_leg_proofs.media_id", "delivery_proofs.media_id", "request_targets.reply_photo"],
       "guarda": { "es": "Mientras las tengas publicadas; al quitarlas o borrar la cuenta, se borran.", "en": "While they are published; when you remove them or delete your account, they are deleted." }
     },
     {
@@ -269,6 +269,7 @@
   ],
   "$noPersonales": "Columnas que el guardián privacidadCoherente encuentra por su nombre (teléfono, correo, geom, fotos, mensajes…) y que NO son datos personales de la persona que usa la app, con su porqué. Cada una nueva se clasifica aquí o en una categoría de arriba.",
   "noPersonales": {
+    "insc_settings.license_pending": "Niños: el negocio dijo que su licencia del estado está en trámite (1140). Un sí o no del negocio, sin número ni documento, no la licencia ni la identificación de una persona.",
     "subcategory_controls.license_need": "La clase de permiso que pide una subcategoría entera (0570, C-0a): una clave de una lista, no la licencia ni la identificación de una persona.",
     "subcategory_profiles.license_need": "La misma clase en su sitio de antes (0533, CA-7a): desde la 0570 no se lee ni se escribe.",
     "license_guides.license_class": "La clase de permiso de la guía del equipo (0690): qué autoridad lo da en cada estado y ciudad. Una clave de una lista, no la licencia de nadie.",

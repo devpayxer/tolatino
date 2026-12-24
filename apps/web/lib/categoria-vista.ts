@@ -1,4 +1,5 @@
 import "server-only";
+import { SUBS_A_LA_VISTA, TIENE_SUB_A_LA_VISTA, CON_FILTRO } from "./visible-publico";
 import { db } from "./db";
 import { CTE, DESDE, condicionClave, condiciones, type Cond, type Filtro, type Regla } from "./categoria";
 import type { Punto } from "./punto";
@@ -38,14 +39,14 @@ export type Ctx = { lang: "es" | "en"; L: (a: string, b: string) => string; fs: 
 
 /* ── Piezas de condición ── */
 export const etiqueta = (k: string): Cond => (add) => condicionClave(k, add);
-export const deSubs = (ids: string[]): Cond => (add) => (ids.length ? `b.subcategory_ids && ${add(ids)}::text[]` : "false");
+export const deSubs = (ids: string[]): Cond => (add) => (ids.length ? TIENE_SUB_A_LA_VISTA("b", add(ids)) : "false");
 const o = (id: string, label: string, pred: Cond, extra: Partial<Opc> = {}): Opc => ({ id, label, pred, ...extra });
 const tag = (k: string, label: string, extra: Partial<Opc> = {}): Opc => o(k, label, etiqueta(k), extra);
 const sin = (c: Ctx, nombres: string[]) => [...new Set(nombres.flatMap((n) => c.subs.get(n) ?? []))];
 /* Las que salen siempre aunque hoy no haya ninguna (no se ocultan por cero). */
 const GESTIONADAS = new Set(["open", "verified", "r45", "y10"]);
 
-const ZONA = `(b.filter_values @> array['domicilio']::text[] or b.service_radius_mi is not null)`;
+const ZONA = `(${CON_FILTRO("b", "@>", "array['domicilio']")} or b.service_radius_mi is not null)`;
 const CASA = `(b.works_from_home or b.operation = 'casa')`;
 
 /* ── Belleza (C-019): Qué buscas (11) · Tipo de lugar (5) ── */
@@ -83,8 +84,8 @@ const BELLEZA: Cfg = {
   pestanas: (c) => [{ id: "serv", titulo: c.L("Qué buscas", "What are you looking for"), grupo: "serv" }, { id: "lugar", titulo: c.L("Tipo de lugar", "Type of place"), grupo: "lugar" }],
   grupos: (c) => {
     const lugares: [string, string, string, Cond][] = [
-      ["barb", "Barbería", "Barbershop", (add) => `(b.subcategory_ids && ${add(sin(c, ["Barbería"]))}::text[] and not ${ZONA})`],
-      ["salon", "Salón de belleza", "Beauty salon", (add) => `(b.subcategory_ids && ${add(sin(c, ["Salón de belleza", "Tinte y mechas", "Keratina y alisados", "Uñas, manicura y pedicura"]))}::text[] and not ${CASA})`],
+      ["barb", "Barbería", "Barbershop", (add) => `(${TIENE_SUB_A_LA_VISTA("b", add(sin(c, ["Barbería"])))} and not ${ZONA})`],
+      ["salon", "Salón de belleza", "Beauty salon", (add) => `(${TIENE_SUB_A_LA_VISTA("b", add(sin(c, ["Salón de belleza", "Tinte y mechas", "Keratina y alisados", "Uñas, manicura y pedicura"])))} and not ${CASA})`],
       ["spa", "Spa y estética", "Spa and aesthetics", deSubs(sin(c, SPA))],
       ["dom", "A domicilio", "At your home", () => ZONA],
       ["casa", "En su casa", "At their home", () => CASA],
@@ -122,16 +123,17 @@ const HOG_NEED: [string, string, string, string[]][] = [
 const HOGAR: Cfg = {
   cat: "NEG-HOGAR", boton: { es: "Cotizar", en: "Get a quote" }, emergencia: true, tipoTitulo: { es: "Servicio", en: "Service" },
   pestanas: (c) => [{ id: "need", titulo: c.L("Qué necesitas", "What do you need"), grupo: "need" }],
-  // H-1b (P3) · Sin «Fines de semana», «Financiamiento», «Con seguro» ni «Garantía del trabajo» hasta H-3: en Hogar ningún dato del negocio los pone todavía.
+  // H-1b (P3) · Sin «Fines de semana» ni «Financiamiento»: en Hogar ningún dato del negocio los pone. H-3 · Los tres de Confianza los pone la base (0832): «verificado» lo revisó
+  // To'Latino; el seguro lo declara el negocio, y el filtro lo dice.
   grupos: (c) => [
     lista("cuando", c.L("Cuándo llega", "When they arrive"), "or", [["sameday", c.L("Llega hoy", "Arrives today")], ["h24", c.L("Emergencia 24/7", "24/7 emergency")]], c),
     lista("cobra", c.L("Cómo cobra", "How they charge"), "or", [["presfree", c.L("Presupuesto gratis", "Free estimate")], ["hora", c.L("Por hora", "By the hour")], ["trabajo", c.L("Por trabajo", "By the job")], ["online", c.L("Tarjeta en la app", "Card in the app")]], c),
-    lista("confianza", c.L("Confianza", "Trust"), "and", [["lic", c.L("Con licencia", "Licensed")], ["y10", c.L("10 años o más", "10+ years")]], c),
+    lista("confianza", c.L("Confianza", "Trust"), "and", [["garantia", c.L("Garantía del trabajo", "Work warranty")], ["seguro", c.L("Seguro declarado", "Declared insurance")], ["lic", c.L("Licencia o registro verificado", "Verified license or registration")], ["y10", c.L("10 años o más", "10+ years")]], c),
     lista("tamano", c.L("Tamaño del trabajo", "Job size"), "or", [["tp", c.L("Pequeño", "Small")], ["tm", c.L("Mediano", "Medium")], ["tg", c.L("Grande", "Large")]], c),
     ahora(c, []), calif(c), tipo(c, HOGAR),
     { id: "need", param: "need", titulo: c.L("Qué necesitas", "What do you need"), mult: "or", columna: false, opciones: HOG_NEED.map(([k, es, en, nombres]) => o(k, c.L(es, en), deSubs(sin(c, nombres)), { icono: `hc-${k}` })) },
   ],
-  atajos: (c) => [{ grupo: "cuando", opcion: "sameday", label: c.L("Llega hoy", "Arrives today") }, { grupo: "cobra", opcion: "presfree", label: c.L("Presupuesto gratis", "Free estimate") }, { grupo: "confianza", opcion: "lic", label: c.L("Con licencia", "Licensed") }, { grupo: "ahora", opcion: "open", label: c.L("Abierto ahora", "Open now") }],
+  atajos: (c) => [{ grupo: "cuando", opcion: "sameday", label: c.L("Llega hoy", "Arrives today") }, { grupo: "cobra", opcion: "presfree", label: c.L("Presupuesto gratis", "Free estimate") }, { grupo: "confianza", opcion: "garantia", label: c.L("Garantía del trabajo", "Work warranty") }, { grupo: "ahora", opcion: "open", label: c.L("Abierto ahora", "Open now") }],
 };
 
 /* ── Las 14 (C-021): los grupos son los filter_options activos de cada una; la fila de iconos, sus 8 subcategorías principales (TOP) ── */
@@ -284,6 +286,6 @@ export async function contarSubs(punto: Punto, cat: string, sub: Regla | null, c
   const params: unknown[] = [punto.ciudad, cat];
   const extra = condiciones({ sub, filtros: [], sqls: conds }, params);
   // nosemgrep: tolatino-sql-con-texto-interpolado — condiciones() solo pone $n; CTE validado
-  const r = await db().query<{ sid: string; n: number }>(`${CTE(punto)} select s as sid, count(*)::int as n from (select b.subcategory_ids as ids ${DESDE} and b.category_id = $2${extra}) x, unnest(x.ids) s group by s`, params);
+  const r = await db().query<{ sid: string; n: number }>(`${CTE(punto)} select s as sid, count(*)::int as n from (select ${SUBS_A_LA_VISTA("b")} as ids ${DESDE} and b.category_id = $2${extra}) x, unnest(x.ids) s group by s`, params);
   return new Map(r.rows.map((x) => [x.sid, Number(x.n)]));
 }

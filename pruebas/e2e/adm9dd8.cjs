@@ -35,13 +35,13 @@ const auditar = async (c, a) => c.query(`insert into audit_entries (actor_kind, 
   [a.actor, a.action, a.targetKind ?? null, a.targetId ?? null, a.city ?? null, JSON.stringify(a.before ?? null), JSON.stringify(a.after ?? null), a.reason ?? null]);
 
 class ErrorStripe extends Error {}
-const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
+const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
   '../tiendas/revision': { pagoBloqueado: async () => null } }).pasarela;
 const avisados = [];
 const avisos = { avisar: async (u, t) => { avisados.push(t); return true; }, avisarMuchos: async () => undefined, avisarNegocio: async (_b, t) => { avisados.push(t); return true; },
   avisarPedido: async (_n, t) => { avisados.push(t); }, avisarEntregado: async () => { avisados.push('entregado'); } };
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': {} });
 const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './admin': { auditar } });
 const K = cargar('apps/web/lib/drive-dinero-calculo.ts');
@@ -136,7 +136,8 @@ async function parteA() {
 
     console.log('\n2 · La lectura de la ciudad: límites, historial, conexión, cocinas de casa y pausados');
     const CD = await ADM.ciudadesDrive(S);
-    ok(CD.length === 5 && CD.find((c) => c.id === CIU).drive === true && CD.find((c) => c.id === OTRA).drive === false, 'las cinco ciudades, con «DoorDash encendido» solo en Hazleton');
+    ok(T5.every((x) => CD.filter((c) => c.id === x).length === 1) && CD.find((c) => c.id === CIU).drive === true && CD.every((c) => c.id === CIU || c.drive === false), // otra prueba puede dejar su ciudad de prueba (merc-cargo)
+      'las cinco ciudades, con «DoorDash encendido» solo en Hazleton');
     ok((await ADM.ciudadesDrive(SOLO_HZL)).map((c) => c.id).join() === CIU, 'quien solo ve Hazleton, solo ve Hazleton');
     // Los pausados de la CIUDAD los comparten todas las pruebas de esta base (la tabla es solo de inserción): se mira solo lo de los negocios de ESTA prueba.
     const MIOS = new Set(), mios = (v) => v.pausados.filter((x) => MIOS.has(x.negocio));
@@ -362,7 +363,7 @@ async function parteA() {
     const cr = await ST.creditoDoorDashStaff(S, { entrega: E3.id, centavos: 100, ref: `dd8-${RUN}`, motivo: 'DoorDash acreditó por soporte' });
     ok(cr.ok, 'un crédito de DoorDash por la puerta del equipo (la que ya existe)');
     const CR = await ADM.libroDrive(S, { ciudad: CIU, tab: 'creditos', despues: null });
-    ok(CR.libro.length >= 1 && CR.libro.every((x) => x.kind === 'credit' && x.centavos > 0) && CR.libro.some((x) => /dd8-/.test(x.nota ?? '')), 'créditos: solo los de DoorDash, a favor, con su referencia');
+    ok(CR.libro.length >= 1 && CR.libro.every((x) => x.kind === 'credit' && x.centavos > 0) && CR.libro.some((x) => /dd8-/i.test(x.nota ?? '')), 'créditos: solo los de DoorDash, a favor, con su referencia');
     const RE = await ADM.libroDrive(S, { ciudad: CIU, tab: 'recobros', despues: null });
     const rec = RE.recobros.filter((x) => x.negocio === `Fonda Dd8 ${RUN}`);
     ok(rec.length >= 1 && rec.every((x) => ['hecho', 'fallo', 'espera'].includes(x.estado)) && rec.some((x) => x.kind === 'reverse'), `recobros: el reverso al negocio con su estado (${rec.map((x) => `${x.kind}:${x.estado}`).join(' ')})`);

@@ -12,7 +12,7 @@ const casos = [
   ['fotoMensajePrivada', UP, '  const me = await yo();\n  if (!me) return err(401, "Entra para mandar la foto.", "Sign in to send the photo.");', '  const me = (await yo())!;'],
   ['fotoMensajePrivada', UP, 'tope: MAX_FOTO_MSJ, textos', 'tope: Infinity, textos'],
   ['fotoMensajePrivada', UP, '  if (n >= FOTOS_MSJ_HORA) return err(', '  if (n >= 100000) return err('],
-  ['fotoMensajePrivada', UP, '.jpeg({ quality: 82, mozjpeg: true })', '.withMetadata().jpeg({ quality: 82, mozjpeg: true })'],
+  ['fotoMensajePrivada', UP, 'canonica(ab.img).toBuffer(', 'canonica(ab.img).withMetadata().toBuffer('],
   ['fotoMensajePrivada', UP, 'clave = `privado/m/${id}.jpg`', 'clave = `m/${id}.jpg`'],
   ['fotoMensajePrivada', UP, 'const estado = rv.estado === "ok" ? "visible" : "review";', 'const estado = rv.estado === "marcada" ? "review" : "visible";'],
   ['fotoMensajePrivada', UP, 'await revisarImagen(img, R.img.p.umbral ?? 0.6)', 'await Promise.resolve({ estado: "ok" as const, desnudez: null, ms: null })'],

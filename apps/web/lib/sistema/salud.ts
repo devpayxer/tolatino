@@ -5,6 +5,7 @@ import { estadoEscucha, type EstadoEscucha } from "../cambios-config";
 import { db, tx } from "../db";
 import { ENTORNO } from "../entorno";
 import { estadoSubidas, type EstadoSubidas } from "../subida";
+import { fechaHoraReal, formaDeFecha, NO_EXISTE } from "../fecha-real";
 
 /* 9j · Super Admin › Sistema › Salud (prototipo secSys «health»; ADM-SYS «errores, latencia, colas de trabajos, estado de servicios; mantenimiento
    programado»; fase9-apertura.md §3.5). En el sandbox lee el sandbox: lo que mide el barrido cada 5 minutos (health_checks: la base, el barrido, la
@@ -81,6 +82,7 @@ export type DatosSalud = {
     firmas?: { sinConnect: boolean; iguales: boolean; cruzados: number; endpoints: { tipo: string; ok: boolean; resultado: string }[] } }[];
   // 29 nov (0250) · El barrido de huérfanas del almacén de fotos (lib/almacen-huerfanas.ts): cuántos sacó, cuántos quedan sin explicar, la última vuelta.
   huerfanas: import("../almacen-huerfanas").HuerfanasAdmin;
+  videos: import("../video-archivo").VideosAdmin; // S-47
   // s1 (0311) · La purga del borde de Cloudflare (lib/borde.ts): cuántas direcciones de fotos borradas esperan que el borde las suelte, cuántas se agotaron.
   borde: import("../borde").BordeAdmin;
 };
@@ -160,6 +162,7 @@ export async function saludAdmin(): Promise<DatosSalud> {
     servicios: s.rows, llaves: ll.rows, mantenimiento: m.rows, despliegues: dep, entorno: ENTORNO, maquinas: maq, vitales: vit, escucha: estadoEscucha(), proveedores,
     subidas: await estadoSubidas(),
     huerfanas: hu,
+    videos: await import("../video-archivo").then((x) => x.videosAdmin()),
     borde: bo,
   };
 }
@@ -185,6 +188,7 @@ export async function programarMantenimiento(s: Staff, x: { desde: string; hasta
   const m = limpio(motivo, 300), es = limpio(x.es, 200), en = limpio(x.en, 200);
   if (m.length < 3) return mal("Escribe el motivo.", "Write the reason.");
   if (es.length < 3 || en.length < 3) return mal("El aviso va en español y en inglés.", "The notice goes in Spanish and in English.");
+  if ([x.desde, x.hasta].some((t) => { const v = String(t ?? "").trim(); return formaDeFecha(v) && v.length > 10 && !fechaHoraReal(v); })) return mal(NO_EXISTE.es, NO_EXISTE.en);
   const d = enNuevaYork(String(x.desde ?? "")), h = enNuevaYork(String(x.hasta ?? ""));
   if (!d || !h) return mal("Las horas van como AAAA-MM-DD HH:MM (hora de Hazleton).", "Times go as YYYY-MM-DD HH:MM (Hazleton time).");
   if (d.getTime() < Date.now() + 60 * 60 * 1000) return mal("Se programa con al menos una hora de anticipación.", "Schedule it at least one hour ahead.");
@@ -214,7 +218,7 @@ export async function cancelarMantenimiento(s: Staff, id: string, motivo: string
 
 /* ── Llaves que vencen (barrido): una llave viva del llavero que vence en 30 días o venció → un aviso a cada Admin, una vez por llave, versión y
    etapa (30 días, 7 días, vencida). El certificado del pase ya tenía el suyo (lib/pases/certificado.ts); este cubre todas las demás. ── */
-const NOMBRES: Record<string, string> = { asc_api_key: "Llave de la API de App Store Connect", apns_key: "Llave de APNs", fcm_service_account: "Cuenta de servicio de Firebase",
+const NOMBRES: Record<string, string> = { asc_api_key: "Llave de la API de App Store Connect", apns_key: "Llave de APNs", fcm_service_account: "Cuenta de servicio de Firebase", firebase_android: "Configuración de Android de Firebase",
   play_service_account: "Cuenta de servicio de Play", android_upload_keystore: "Llave de subida de Android", ios_dist_cert: "Certificado de distribución de iOS",
   google_wallet_sa: "Cuenta de Google Wallet", github_token: "Token de GitHub" };
 const SERVIDOR: Record<string, string> = { respaldo_llave: "Llave de los respaldos", cloudflare_origen: "Certificado de origen de Cloudflare", proveedor_token: "Token del proveedor de servidores",

@@ -9,7 +9,7 @@
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const { telLibre, medios, sql, tarjeta } = require('../lib/negocio-nuevo.cjs');
-const { hastaD1 } = require('../lib/alta-hasta-d1.cjs');
+const { hastaD1, direccionE1 } = require('../lib/alta-hasta-d1.cjs');
 const { cargarApp } = require('../lib/ts-servidor.cjs');
 const B = ENT.B, FP = ENT.rec('fotos') + '/', OUT = (process.env.CAP_DIR || ENT.S + '/cap') + '/'; fs.mkdirSync(OUT, { recursive: true });
 const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
@@ -35,7 +35,7 @@ async function publicar(br, cat, sub, nombre) {
   const ctx = await br.newContext(TEL); await medios(ctx); const p = await ctx.newPage(), tel = telLibre();
   await hastaD1(p, B, tel, cat, [sub], `${nombre} ${tel.slice(-4)}`);
   await p.locator('button, span, div').filter({ hasText: /^Seguir( · .*)?$/ }).last().click(); await p.locator('[data-screen-label^="ONB-NEG-E1"]').first().waitFor({ timeout: 20000 });
-  const dir = p.getByPlaceholder('312 N Wyoming St'); if (await dir.count()) await dir.fill('412 N Wyoming St');
+  await direccionE1(p);
   await p.waitForTimeout(500); await p.getByText('Seguir', { exact: true }).last().click(); await p.waitForTimeout(900);
   await p.locator('input[type=file]').nth(1).setInputFiles([FP + 'portada.jpg', FP + 'galeria.png']);
   await p.waitForFunction(() => document.querySelectorAll('[aria-label="Quitar foto"]').length === 2, null, { timeout: 20000 }); await p.waitForTimeout(1200);
@@ -129,7 +129,7 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
     const h2 = cita(H.id, 'hogar', vis, 8900, { k: 'visita', paso: 'road' }), a5 = cita(A.id, 'auto', dia, 8900, { k: 'diag' });
     for (const [n, num] of [[H, h2], [A, a5]]) for (const p of ['llego', 'nollego', 'terminada']) { const s = op(num, `status || status_detail`), r = await paso(n, num, p); if (r?.ok !== false || !/se cierra cuando la entregas/.test(r.mensaje?.es) || op(num, `status || status_detail`) !== s) throw new Error(`${p}: ${JSON.stringify(r)}`); }
     ok(true, '«llegó», «no llegó» y «terminada» de Belleza se rechazan en Auto y Hogar, y nada cambia');
-    sql(`update operations set scheduled_at = now() - interval '90 minutes' where number = '${h2}'`); let r = await paso(H, h2, 'nadie'); bien(r, 'nadie');
+    sql(`update operations set scheduled_at = now() - interval '90 minutes' where number = '${h2}'`); bien(await paso(H, h2, 'llegue'), 'llegué'); sql(`set session_replication_role = replica; update operation_events set at = at - interval '15 minutes' where kind = 'arrived' and operation_id = (select id from operations where number = '${h2}')`); let r = await paso(H, h2, 'nadie'); bien(r, 'nadie');
     ok(op(h2, 'status_detail') === 'noshow' && plata(h2) === '8900|0|8900' && (await accion(H.p, PAGO, [H.id, h2, 'cash']))?.ok === false, '«No había nadie» no guarda total ni cómo se pagó');
 
     console.log('4 · Con tarjeta');

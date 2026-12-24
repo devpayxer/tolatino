@@ -3,6 +3,7 @@
    doorDet L3091 «modo puerta»; apps-delivery-checkin.md §2.5 Monitor en vivo). En vez del «Código de un uso · sin cuenta» del prototipo,
    el portero entra con SU cuenta + el código de invitación (§6 #11), como el Repartidor. El modo puerta del panel abre la sesión de esta
    persona como miembro del negocio y escanea con la misma pieza de To'Latino Puerta (Escanear), con los mismos resultados. Sin montos (D1). */
+import { avisoPanel } from "@/app/_aviso/avisoPanel";
 import { refrescar } from "@/lib/nativo/senal";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -17,6 +18,7 @@ import { Escanear, mandar } from "../(puerta)/puerta/Escanear";
 import { evtIncidenciaCerrar, evtPorteroAsignar, evtPorteroDesasignar, evtPorteroInvitar, evtPorteroQuitar, evtPorteroReenviar, evtPuertaAbrir, evtPuertaCerrarSesion, evtPuertaReglas, evtPuertaRevocar } from "./acciones-puerta";
 import type { Ctx, Sec } from "./Panel";
 import { uuid } from "@/lib/uuid";
+import { enteroDe, leerEntero, malEscrito, tecleo, cajaCantidad } from "@/lib/dinero-comun";
 
 type Bi = { es: string; en: string };
 const CIERRE: [number | null, string, string][] = [[null, "Sin hora", "No time"], [60, "1 h después de empezar", "1 h after start"], [120, "2 h después", "2 h after"], [180, "3 h después", "3 h after"]];
@@ -85,8 +87,8 @@ export function puertaReglasBloques(c: Ctx, e: EvtPanel): Bloque[] {
     : [{ key: "n", icon: "key", t: E2("Sin aforo por puerta", "No capacity by door"), s: E2("Cada puerta deja entrar sin tope propio.", "Each door lets people in with no cap of its own."), compact: true, chev: false }] });
   if (caps.length < 6) {
     out.push({ type: "field", k: E2("NOMBRE DE LA PUERTA", "DOOR NAME"), val: capN.n, ph: E2("Principal", "Main"), max: 30, onChange: (x: string) => c.setUi({ pCap: { ...capN, n: x.slice(0, 30) } }) });
-    out.push({ type: "field", k: E2("AFORO DE ESA PUERTA", "THAT DOOR’S CAPACITY"), val: capN.v, im: "numeric", onChange: (x: string) => c.setUi({ pCap: { ...capN, v: x.replace(/\D/g, "").slice(0, 5) } }) });
-    out.push({ type: "acts", items: [{ l: E2("Poner aforo", "Set capacity"), v: "secondary", icon: "plus", off: c.pending || !capN.n.trim() || !Number(capN.v), onClick: () => { guardar({ cap: { puerta: capN.n.trim(), n: Number(capN.v) } }); c.setUi({ pCap: { n: "", v: "" } }); } }] });
+    out.push(cajaCantidad(E2, { k: E2("AFORO DE ESA PUERTA", "THAT DOOR’S CAPACITY"), val: capN.v, decimales: 0, onChange: (x: string) => c.setUi({ pCap: { ...capN, v: x } }) }));
+    out.push({ type: "acts", items: [{ l: E2("Poner aforo", "Set capacity"), v: "secondary", icon: "plus", off: c.pending || !capN.n.trim() || !(enteroDe(capN.v) >= 1), onClick: () => { guardar({ cap: { puerta: capN.n.trim(), n: enteroDe(capN.v) } }); c.setUi({ pCap: { n: "", v: "" } }); } }] });
   }
   out.push(...entregasBloques(c, e, P));
   return out;
@@ -123,7 +125,7 @@ export function puertaDetalle(c: Ctx): Sec {
     : { type: "note", tone: "info", icon: "key", t: E2("Ninguna puerta abierta todavía.", "No door open yet.") });
   out.push(...vivoIncidencias(c, P), ...vivoMesas(c, e, P));
   // 9a · Como en la maqueta: escanear y buscar van al final, junto a «Ver el historial» (el monitor sube; los últimos escaneos viven en el historial).
-  if (ui.pRes) { const z = ui.pRes as { t: string; tone: "ok" | "danger" }; esc.push({ type: "note", tone: z.tone, icon: z.tone === "ok" ? "check" : "warning", t: z.t }); }
+  if (ui.pRes) { const z = ui.pRes as { t: string; tone: "ok" | "danger" }; esc.push(z.tone === "ok" ? { type: "note", tone: "ok", icon: "check", t: z.t } : avisoPanel(z.t)); }
   if (P.miSesion) {
     esc.push({ type: "acts", items: [{ l: tix ? E2("Escanear boleto", "Scan ticket") : v.entrada === "free" ? E2("Contar en la puerta", "Count at the door") : E2("Escanear o marcar llegada", "Scan or mark arrival"), v: "primary", icon: "grid", onClick: () => c.setUi({ puertaCam: P.miSesion }) },
       { l: E2("Abrir en To’Latino Puerta", "Open in To’Latino Door"), v: "secondary", icon: "key", onClick: () => c.nav(`/puerta/s/${P.miSesion}`) }] });

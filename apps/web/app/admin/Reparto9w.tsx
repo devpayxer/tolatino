@@ -3,6 +3,7 @@
    recoger, las llamadas y los cobros con «Devolver»), Pagos y Costos de los repartidores, Papeles por revisar (Colas) y Antecedentes (Confianza). Todo
    compuesto con los bloques del sistema (PanelBloques, ConfirmarMotivo), como Repartidores y Tarifas: ninguna pieza nueva (lo que faltó, en el informe).
    El servidor decide: la pantalla solo enseña lo que él devuelve y cada acción pide su motivo; ningún teléfono, dirección ni archivo se muestra. */
+import { direccionDe } from "@/app/_buscar/ir";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -20,7 +21,8 @@ import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { cuandoDlv, cuandoLugar } from "./Repartidores";
 import { useE2 } from "./idioma-admin";
-import { uuid } from "@/lib/uuid";
+import { conRedAdm } from "@/lib/con-red";
+import { abrirLlave } from "@/lib/llave-pantalla"; // Seguridad · S-65
 import { usd } from "@/lib/dinero-comun";
 import { numVisible } from "@/lib/reparto-comun";
 
@@ -105,7 +107,7 @@ export function EnviosLista({ filas, mas, q, antes, ciu = {}, f: fl = { estado: 
   const [txt, setTxt] = useState(q), [neg, setNeg] = useState(fl.negocio);
   useEffect(() => setTxt(q), [q]); // ADM-14 · la caja sigue a la búsqueda de la dirección (volver atrás)
   // 9w-12q2 · Los filtros viajan por la URL (estado, servicio, ciudad, negocio) junto con la búsqueda por número; cambiar uno vuelve al principio (sin cursor).
-  const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(); const v = { q: q || null, antes, estado: fl.estado || null, servicio: fl.servicio || null, ciudad: fl.ciudad || null, negocio: fl.negocio || null, repartidor: fl.repartidor || null, ...p }; for (const [k, x] of Object.entries(v)) if (x) u.set(k, x); router.push(u.size ? `/admin/transacciones/envios?${u}` : "/admin/transacciones/envios"); };
+  const ir = async (p: Record<string, string | null>) => { const u = new URLSearchParams(); const v = { q: q || null, antes, estado: fl.estado || null, servicio: fl.servicio || null, ciudad: fl.ciudad || null, negocio: fl.negocio || null, repartidor: fl.repartidor || null, ...p }; for (const [k, x] of Object.entries(v)) if (x) u.set(k, x); const h = await direccionDe("/admin/transacciones/envios", u); if (h) router.push(h); };
   const en = E2("", "x") === "x";
   const B: Bloque[] = [
     { type: "head", eye: E2("TRANSACCIONES", "TRANSACTIONS"), t: E2("Envíos y Mandao", "Deliveries and Errands"), s: E2("Cada envío con sus tramos: la búsqueda del repartidor, las llamadas, los cobros y lo que se puede corregir.", "Every delivery with its legs: the driver search, the calls, the charges and what can be fixed."), onBack: () => router.push("/admin/transacciones"), h1: desk ? 26 : 22 },
@@ -148,10 +150,10 @@ export function EnvioDetalle({ e, ciu = {} }: { e: Envio; ciu?: Ciu }) {
   const abrirCodigo = (t: TramoAdmin) => setConf({ titulo: E2(`Abrir el código · tramo ${t.seq}`, `Open the code · leg ${t.seq}`), cta: E2("Abrir el código", "Open the code"),
     sub: E2("El repartidor se equivocó cinco veces y el código quedó bloqueado. Esto reinicia sus intentos (el código no cambia y el historial se queda) y se le avisa que puede escribirlo otra vez. Solo se abre una vez por tramo. El motivo queda en la auditoría.", "The driver got it wrong five times and the code locked. This resets the attempts (the code does not change and the history stays) and the driver is told they can enter it again. It only opens once per leg. The reason stays in the audit log."),
     plantillas: [E2("El repartidor y quien recibe confirman que se equivocó al escribirlo", "The driver and the recipient confirm it was a typing mistake"), E2("Quien recibe tenía el código y no lo encontraba", "The recipient had the code but could not find it")], nota: "interna", hacer: (m) => tramoCodigoAbrir(t.id, m) });
-  const devolver = (c: TramoAdmin["cobros"][number]) => { const llave = uuid(), resto = c.porDevolver; setConf({ titulo: E2(`Devolver al cliente · ${CO[c.clase] ?? c.clase}`, `Refund the customer · ${CO[c.clase] ?? c.clase}`), cta: E2("Devolver", "Refund"), peligro: true,
+  const devolver = (c: TramoAdmin["cobros"][number]) => { const suya = abrirLlave("devolucion_tramo", c.id), resto = c.porDevolver; setConf({ titulo: E2(`Devolver al cliente · ${CO[c.clase] ?? c.clase}`, `Refund the customer · ${CO[c.clase] ?? c.clase}`), cta: E2("Devolver", "Refund"), peligro: true,
     sub: E2(`Cobrado ${money(c.monto)}, devuelto ${money(c.devuelto)}. Al repartidor no se le quita nada: To’Latino lo absorbe. Un reclamo al repartidor es aparte (en su 360°). Si pasa lo que se devuelve sin segunda firma, espera a que otra persona del equipo la apruebe. Queda en la auditoría.`, `Charged ${money(c.monto)}, refunded ${money(c.devuelto)}. Nothing is taken from the driver: To’Latino absorbs it. A clawback from the driver is separate (in their 360°). If it is over what can be refunded without a second signature, it waits for another team member to approve it. It’s in the audit log.`),
-    valor: { k: E2("MONTO EN DÓLARES", "AMOUNT IN DOLLARS"), dinero: true, ini: (resto / 100).toFixed(2), max: 8 },
-    plantillas: [E2("El repartidor no llegó a la recogida", "The driver never reached the pickup"), E2("El envío llegó dañado", "The delivery arrived damaged"), E2("Cobro duplicado", "Duplicate charge")], nota: "interna", hacer: (m, _x, v) => repDevolver(c.id, v, m, llave) }); };
+    valor: { k: E2("MONTO EN DÓLARES", "AMOUNT IN DOLLARS"), dinero: true, ini: (resto / 100).toFixed(2), max: 14 },
+    plantillas: [E2("El repartidor no llegó a la recogida", "The driver never reached the pickup"), E2("El envío llegó dañado", "The delivery arrived damaged"), E2("Cobro duplicado", "Duplicate charge")], nota: "interna", hacer: (m, _x, v) => suya.mandar((llave) => conRedAdm(() => repDevolver(c.id, v, m, llave, resto), E2("", "x") === "x", { repetible: true }), (t) => ({ ok: false as const, mensaje: E2(t.es, t.en) })) }); };
   const PR = PRUEBA(E2), RL = ROL_LINK(E2);
   const revocar = (l: Envio["links"][number]) => setConf({ titulo: E2(`Revocar el link · ${RL[l.rol] ?? l.rol}`, `Revoke the link · ${RL[l.rol] ?? l.rol}`), cta: E2("Revocar", "Revoke"), peligro: true,
     sub: E2("El link deja de abrir en el acto; la persona verá «Este link ya no abre». El envío sigue su camino y se le puede mandar otro link desde quien lo pidió. El motivo queda en la auditoría.", "The link stops opening right away; the person will see “This link no longer opens”. The delivery carries on and the requester can send another link. The reason stays in the audit log."),
@@ -160,14 +162,14 @@ export function EnvioDetalle({ e, ciu = {} }: { e: Envio; ciu?: Ciu }) {
   // 9w-12p2 · «Cancelar con devolución» (plan §6.5): si los tramos que se cancelan ya tienen algo cobrado, la misma hoja ofrece devolverlo (encendido de entrada;
   // se puede apagar). Lo que se ofrece es lo que falta por devolver según el servidor (porDevolver); al guardar, el servidor vuelve a decidir cada monto.
   const aDevolver = e.tramos.filter((t) => !["delivered", "returned", "cancelled"].includes(t.estado)).flatMap((t) => t.cobros).reduce((n, c) => n + (c.porDevolver ?? 0), 0);
-  const cancelar = () => { const llave = uuid(); setConf({ titulo: E2(`Cancelar ${titulo}`, `Cancel ${titulo}`), cta: E2("Cancelar el envío", "Cancel the delivery"), peligro: true,
+  const cancelar = () => { const suya = aDevolver > 0 ? abrirLlave("cancelar_envio", e.numero) : null; setConf({ titulo: E2(`Cancelar ${titulo}`, `Cancel ${titulo}`), cta: E2("Cancelar el envío", "Cancel the delivery"), peligro: true,
     sub: aDevolver > 0
       ? E2(`Cancela todos los tramos que siguen en pie (sin repartidor en camino) y suelta lo retenido. Ya se cobraron ${money(aDevolver)} de esos tramos: con «Cancelar y devolver» se le devuelven al cliente en la misma acción (al repartidor no se le quita nada); si pasa lo que se devuelve sin segunda firma, espera a que otra persona del equipo la apruebe. Si es un Mandao, avisamos a quien lo pidió. El motivo queda en la auditoría.`,
           `Cancels every leg still in progress (with no driver on the way) and releases what was held. ${money(aDevolver)} was already charged on those legs: with “Cancel and refund” it is refunded to the customer in the same action (nothing is taken from the driver); if it is over what can be refunded without a second signature, it waits for another team member to approve it. If it is an errand, we let the requester know. The reason stays in the audit log.`)
       : E2("Cancela todos los tramos que siguen en pie (sin repartidor en camino) y suelta lo retenido. No se le cobra nada a nadie. Si es un Mandao, avisamos a quien lo pidió. El motivo queda en la auditoría.", "Cancels every leg still in progress (with no driver on the way) and releases what was held. Nobody is charged. If it is an errand, we let the requester know. The reason stays in the audit log."),
     ...(aDevolver > 0 ? { elegir: { label: E2(`LO YA COBRADO · ${money(aDevolver)}`, `ALREADY CHARGED · ${money(aDevolver)}`), items: [{ k: "devolver", l: E2(`Cancelar y devolver ${money(aDevolver)}`, `Cancel and refund ${money(aDevolver)}`) }, { k: "no", l: E2("Cancelar sin devolver", "Cancel without refunding") }], ini: "devolver" } } : {}),
     plantillas: [E2("Quien lo pidió nos pidió cancelarlo", "The requester asked us to cancel it"), E2("No hay repartidor y no se va a conseguir", "There is no driver and none will be found"), E2("El negocio nos pidió cancelarlo", "The business asked us to cancel it")], nota: "interna",
-    hacer: (m, x) => envioCancelar(e.numero, m, aDevolver > 0 && x === "devolver" ? llave : "") }); };
+    hacer: (m, x) => (suya && x === "devolver" ? suya.mandar((llave) => conRedAdm(() => envioCancelar(e.numero, m, llave), E2("", "x") === "x", { repetible: true }), (t) => ({ ok: false as const, mensaje: E2(t.es, t.en) })) : envioCancelar(e.numero, m, "")) }); };
   const rebuscar = (t: TramoAdmin) => setConf({ titulo: E2(`Volver a buscar · tramo ${t.seq}`, `Search again · leg ${t.seq}`), cta: E2("Volver a buscar", "Search again"), peligro: false,
     sub: E2("Nadie tomó este tramo. Abre la búsqueda otra vez con la primera ronda de repartidores. El motivo queda en el tramo y en la auditoría.", "Nobody took this leg. It reopens the search with the first round of drivers. The reason stays on the leg and in the audit log."),
     plantillas: [E2("El negocio pidió que se intente otra vez", "The business asked to try again"), E2("Ahora hay más repartidores en línea", "More drivers are online now"), E2("Quien lo pidió cambió la hora", "The requester changed the time")], nota: "interna", hacer: (m) => tramoRebuscar(t.id, m) });
@@ -413,7 +415,7 @@ export function PapelesPorRevisar({ filas, mas, rechazos, puedeRevisar, ciu = {}
     sub: E2(`${d.nombre}. Se le avisa. Tu nota queda en la auditoría.`, `${d.nombre}. They are notified. Your note stays in the audit log.`),
     plantillas: [E2("Se lee bien y está vigente", "Legible and current"), E2("Coincide con su cuenta", "Matches their account")], nota: "interna", hacer: (m) => papelRevisar(d.id, true, null, m) });
   const rechazar = (d: DocPorRevisar) => setConf({ titulo: E2(`Rechazar · ${D[d.tipo]}`, `Reject · ${D[d.tipo]}`), cta: E2("Rechazar", "Reject"), peligro: true,
-    sub: E2(`${d.nombre}. Elige el motivo: es lo que le decimos al repartidor. Tu nota queda en la auditoría.`, `${d.nombre}. Choose the reason: it is what we tell the driver. Your note stays in the audit log.`),
+    sub: E2(`${d.nombre}. Elige el motivo: es lo que le decimos al repartidor. Con «Protección de menores» él lee el motivo general y el caso pasa a un Admin. Tu nota queda en la auditoría.`, `${d.nombre}. Choose the reason: it is what we tell the driver. With “Child protection” they read the general reason and the case goes to an Admin. Your note stays in the audit log.`),
     elegir: { label: E2("MOTIVO PARA EL REPARTIDOR", "REASON FOR THE DRIVER"), items: rechazos.map((r) => ({ k: r.k, l: en ? r.en : r.es })) },
     plantillas: [E2("Revisado contra la foto", "Checked against the photo")], nota: "interna", hacer: (m, e) => papelRevisar(d.id, false, e, m) });
   const B: Bloque[] = [

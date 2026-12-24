@@ -50,12 +50,15 @@ teléfono está en «Más»; en el escritorio, en el menú. Versión: 23 dic 202
 | To'Latino no lo aprueba | NO APROBADO con el motivo. Puedes **apelar** una vez (lo revisa otra persona del equipo) o «Repetir otro día» y corregirlo. |
 | Cambias el día, la hora, las puertas, el lugar, la edad, la entrada, los boletos, las mesas o los extras (precio o cupo) de un evento publicado | Si no eres verificado, el cambio va a revisión y **sigue en vivo la versión anterior** hasta que se decida («CAMBIO EN REVISIÓN»). Lo demás (texto, fotos, programa, antes de ir) se aplica al guardar. |
 | To'Latino lo oculta | OCULTO POR TO'LATINO con el motivo: no sale en Eventos ni en tu página. Puedes apelar. |
+| To'Latino lo oculta por seguridad | Además se cancela lo que no ha empezado y a cada persona se le devuelve todo lo que pagó. Tus pagos de eventos quedan retenidos hasta que el equipo termine la revisión; te avisamos cuando sigan. Puedes apelar. Si se acepta, el evento deja de estar oculto, pero lo cancelado no vuelve: publicas una fecha nueva. |
 | Cambias los especiales de un evento publicado | Se aplican al guardar, sin revisión (como «Antes de ir»). To'Latino los ve en la ficha del evento y puede ocultar el evento si algo no cumple. |
 | Un especial tiene lenguaje que ofende, una estafa, el estatus migratorio de alguien o datos personales | No se guarda nada: «Un especial no se guardó…». Reescríbelo; si crees que fue un error, escríbele a Soporte. |
 | Un especial tiene una sola letra o más de 80 | El editor lo avisa y no deja guardar; el servidor también lo rechaza (no lo recorta). Uno vacío no sale. |
 | To'Latino bloquea tus eventos | No puedes enviar ni publicar; el panel lo dice con el motivo y puedes apelar. |
 | Un extra es alcohol, botellas o hookah | No se guarda: la app no vende alcohol. La mesa con consumo mínimo sí (el consumo se paga en el local). |
-| Escribes un precio por encima del tope (boleto $500, mesa $3,000, extra $1,000) | El campo se queda en el tope y «Así lo ve el cliente» dice lo mismo que se guarda: ya no se corta en silencio al guardar. |
+| Escribes un precio por encima del tope (boleto $500, mesa $3,000, extra $1,000) | El campo deja lo que escribiste y te dice el tope; no se guarda hasta que lo corrijas. Nunca se cambia por ti. |
+| Escribes el precio con coma o con punto («15,50», «15.50») | Son $15.50, y debajo sale «Se lee $15.50». Si escribes «1.250», te pregunta si es 1.25 o 1,250. |
+| Un precio guardado cambia diez veces o más (de $15 a $150) | Te enseña el antes y el después: **Sí, guardar** o **Corregir**. |
 | El día ya pasó o está muy lejos | «Ese día ya pasó» / «Se publica con hasta N días de anticipación». |
 | Tu negocio está en Free | Se ve el candado; Eventos es parte de Pro. |
 | To'Latino destacó tu evento | La ficha dice DESTACADO POR TO'LATINO con hasta cuándo. No cambia nada más (ni el precio ni la venta). |
@@ -117,12 +120,15 @@ teléfono está en «Más»; en el escritorio, en el menú. Versión: 23 dic 202
 | To'Latino doesn't approve it | NOT APPROVED with the reason. You can **appeal** once (another team member reviews it) or «Repeat another day» and fix it. |
 | You change the day, time, doors, place, age, entry, tickets, tables or extras (price or quantity) of a live event | If you are not verified, the change goes to review and **the previous version stays live** until it is decided («CHANGE UNDER REVIEW»). The rest (text, photos, program, before you go) applies on save. |
 | To'Latino hides it | HIDDEN BY TO'LATINO with the reason: it doesn't show in Events or on your page. You can appeal. |
+| To'Latino hides it for safety | Whatever hasn't started is also canceled and everyone gets back everything they paid. Your event payouts are held until the team finishes the review; we tell you when they resume. You can appeal. If it's accepted, the event is no longer hidden, but what was canceled doesn't come back: publish a new date. |
 | You change the specials of a live event | They apply on save, without review (like «Before you go»). To'Latino sees them on the event page and can hide the event if something breaks the rules. |
 | A special has offensive language, a scam, someone's immigration status or personal data | Nothing is saved: «A special was not saved…». Rewrite it; if you think it was a mistake, write to Support. |
 | A special has a single character or more than 80 | The editor says so and does not let you save; the server rejects it too (it does not cut it). An empty one does not show. |
 | To'Latino blocks your events | You can't send or publish; the dashboard says so with the reason and you can appeal. |
 | An extra is alcohol, bottles or hookah | It isn't saved: the app doesn't sell alcohol. A table with a minimum spend is fine (the spend is paid at the venue). |
-| You type a price above the cap (ticket $500, table $3,000, extra $1,000) | The field stays at the cap and «How the customer sees it» shows what is saved: it is no longer cut silently on save. |
+| You type a price above the cap (ticket $500, table $3,000, extra $1,000) | The field keeps what you typed and tells you the cap; it is not saved until you fix it. It is never changed for you. |
+| You type the price with a comma or a point (“15,50”, “15.50”) | It is $15.50, and “Reads as $15.50” shows below. If you type “1.250”, it asks whether it is 1.25 or 1,250. |
+| A saved price changes ten times or more (from $15 to $150) | It shows the before and after: **Yes, save** or **Fix it**. |
 | The day has already passed or is too far away | «That day has already passed» / «It is published up to N days ahead». |
 | Your business is on Free | The lock shows; Events is part of Pro. |
 | To'Latino featured your event | The page says FEATURED BY TO'LATINO with until when. Nothing else changes (not the price or the sales). |

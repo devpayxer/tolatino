@@ -59,6 +59,8 @@ const LLAMAR = {
      palabras de otra cosa, y ni se atan ni se cuentan.
    « x2»: cuántas veces aparece en el archivo (una si no se dice). Una copia más, o una menos, es un fallo. */
 const LEGITIMAS = [
+  ["no son formas de un servicio: son las dos clases de cobro fuera de sesión (offsession_charges.kind) que frenan una fusión de cuentas", {
+    "apps/web/lib/datos/fusion-dinero.ts": ["sql:plan renta"] }],
   ["rótulos propios de la pantalla (lo que el dueño o el cliente lee de cada forma, con su explicación): al sumar una forma se suma aquí", {
     "apps/web/app/panel/Oficios.tsx": ["#formas=auto+hogar x2"], "apps/web/app/panel/Servicios.tsx": ["#KF=fiesta", "#KT=trans", "#KN=noche", "#KE=edu+ninos+deporte x3", "#KL=salud+pro x2"], "apps/web/lib/inscripciones-comun.ts": ["#FORMA=edu+ninos+deporte"],
     "apps/web/app/(app)/n/[id]/Pro.tsx": ["#meta=pro"], "apps/web/app/(app)/n/[id]/Salud.tsx": ["#meta=salud"], "apps/web/app/admin/Transacciones.tsx": ["obj:asiento priv caja cotiza=trans"],
@@ -68,16 +70,16 @@ const LEGITIMAS = [
   ["las formas que se reservan en Viajes: calcularViaje cobra como vehículo completo una que no conoce, así que una nueva no se reserva hasta escribir ahí su cuenta", {
     "apps/web/lib/viajes.ts": ["sql:asiento priv caja cotiza=trans"] }],
   ["cómo se comportan algunas formas de Inscripciones y de Transporte (cuáles terminan solas, cuáles siguen cada mes, cuáles son un viaje): un subconjunto", {
-    "apps/web/lib/inscripciones.ts": ["sql:curso clase hora"], "apps/web/lib/resenas.ts": ["sql:mes semana"], "apps/web/lib/transporte.ts": ["arr:asiento priv cotiza"] }],
+    "apps/web/lib/inscripciones.ts": ["sql:curso clase hora"], "apps/web/lib/ninos-privado.ts": ["sql:mes semana"], "apps/web/lib/resenas.ts": ["sql:mes semana"], "apps/web/lib/transporte.ts": ["arr:asiento priv cotiza"] }],
   ["qué formas puede marcar «Gratis» el negocio (decisión CZ, items.is_free): motor por motor, y la base repite la lista en gratis_admite (0536); que otra entre se decide aquí, no al sumarla", {
     "apps/web/lib/oficios-texto.ts": ["#GRATIS_K x11"] }],
   ["cómo se comporta Auto y Hogar con algunas formas (sin cita, «desde», depósito, estimado previo, unidad, gancho): un subconjunto, no la lista", {
-    "apps/web/app/(app)/n/[id]/Oficios.tsx": ["arr:desde pres"],
+    "apps/web/app/(app)/n/[id]/Oficios.tsx": ["arr:desde pres"], "apps/web/lib/opciones-svc.ts": ["arr:emer plan grua"],
     "apps/web/app/(app)/n/[id]/visita/Visita.tsx": ["arr:desde cotiza pres diag visita hora area", "arr:desde pres", "arr:diag desde cotiza", "arr:visita hora area pres", "arr:lav insp"],
     "apps/web/app/(app)/n/[id]/visita/page.tsx": ["arr:grua emer plan"], "apps/web/lib/visitas.ts": ["arr:grua emer plan"], "apps/web/lib/total-servicio.ts": ["arr:desde cotiza pres"],
     "apps/web/app/panel/Oficios.tsx": ["arr:fijo desde goma x4", "arr:desde hora area emer plan", "arr:fijo insp goma grua", "arr:fijo diag lav goma insp", "arr:visita fijo hora area pres"],
     "apps/web/app/panel/acciones-oficios.ts": ["arr:fijo insp goma grua", "arr:desde cotiza pres", "arr:fijo diag lav goma insp", "arr:visita fijo hora area pres"],
-    "apps/web/lib/estimados.ts": ["#EST_K x2"], "apps/web/lib/oficios-texto.ts": ["#PRE_K x2", "#SIN_DESDE", "arr:fijo desde goma"],
+    "apps/web/lib/estimados.ts": ["#EST_K x2"], "apps/web/lib/solicitudes-comun.ts": ["#SOL x2"], "apps/web/lib/oficios-texto.ts": ["#SIN_DESDE", "arr:fijo desde goma"],
     "apps/web/lib/oficios.ts": ["arr:fijo desde goma", "arr:fijo desde", "arr:fijo area"], "apps/web/lib/solicitudes.ts": ["sql:diag visita x2"] }],
   ["qué formas se guardan como «desde» o pueden ir sin precio al crear la fila: un subconjunto", {
     "apps/web/lib/onb/alta-catalogo.ts": ["sql:desde cotiza x1"], "apps/web/app/panel/Servicios.tsx": ["arr:free cotiza walk"] }],

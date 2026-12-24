@@ -87,13 +87,13 @@ const P = completarPasarela({
 }, D);
 const K = {}, DC = {}, RV = {}, PA = {}, PE = {}, CF = {}, BO = {}, SE = {};
 const alertas = {};
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': SE, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': K, './devolucion-consulta': DC });
 Object.assign(alertas, cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: auditarStaff }, './consulta-pasarela': K, './devolucion-consulta': DC,
   './revision-pasarela': RV, './patrocinio': PA, './evt-liquidacion': {}, './cobro-fuera': CF, './suscripcion': {}, './renovar-retencion': {}, './cobros': cobros }));
 Object.assign(K, cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas }));
 const evtComun = { bi: (x) => x?.es ?? '', diaCorto: () => '', dinero: (c) => `$${(c / 100).toFixed(2)}`, hora: () => '', cuandoBi: () => ({ es: '', en: '' }) };
-Object.assign(BO, cargar('apps/web/lib/boletos-despues.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': { cfgSql: () => '0', valores: async () => ({}) }, './cuenta': { normalizarTelefono: (x) => x }, './db': D, './evt-comun': evtComun,
+Object.assign(BO, cargar('apps/web/lib/boletos-despues.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': { cfgSql: () => '0', valores: async () => ({}) }, './cuenta': { normalizarTelefono: (x) => x }, './db': D, './evt-comun': evtComun,
   './pagos/pasarela': { pasarela: P }, './pases/pronto': { pasesPronto: () => undefined }, './cobros': cobros, './devolucion-consulta': DC, './consulta-pasarela': K, './dinero-alertas': alertas }));
 Object.assign(DC, cargar('apps/web/lib/devolucion-consulta.ts', { './db': D, './cobros': cobros, './consulta-pasarela': K, './boletos-despues': BO, './evt-liquidacion': {}, './revision-pasarela': RV,
   './admin': { auditar: auditarStaff }, './patrocinio': PA }));
@@ -102,7 +102,7 @@ Object.assign(CF, cargar('apps/web/lib/cobro-fuera.ts', { './db': D, './avisos':
 Object.assign(RV, cargar('apps/web/lib/revision-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './cobro-fuera': CF, './dinero-alertas': alertas, './admin': { auditar: auditarStaff },
   './consulta-pasarela': K, './suscripcion': {}, './evt-liquidacion': {}, './renovar-retencion': {}, './devolucion-consulta': DC, './patrocinio': PA }));
 const valoresPat = async () => ({ patrocinio_semana_cents: 1500, patrocinio_mes_cents: 4500, patrocinio_puestos: 6, patrocinio_dias_adelante: 30, patrocinio_evt_semana_cents: 2000, patrocinio_evt_mes_cents: 6000, patrocinio_evt_puestos: 6 });
-Object.assign(PA, cargar('apps/web/lib/patrocinio.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': { valores: valoresPat }, './db': D, './cobros': cobros, './cobro-fuera': CF, './pagos/pasarela': { pasarela: P }, './categoria': {},
+Object.assign(PA, cargar('apps/web/lib/patrocinio.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts', {}), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': { valores: valoresPat }, './db': D, './cobros': cobros, './cobro-fuera': CF, './pagos/pasarela': { pasarela: P }, './categoria': {},
   './dinero-alertas': alertas, './avisos': avisos, './consulta-pasarela': K, './patrocinio-evento': PE }));
 
 // La liquidación del organizador (parte 6: «Devolver otra vez» con el martes ya pagado), real; evt_ajuste_dias = 7.
@@ -652,10 +652,12 @@ async function tel() {
     const fC = await filaAlerta('refund_failed', FC.rf);
     ok(fC?.sinResolver === false && fC?.porFuera == null && fC?.otraVez == null, 'la alerta ya no ofrece ni «Devolver otra vez» ni «Devuelta por fuera»');
     const pf = await alertas.devueltaPorFuera(S, await idAlerta('refund_failed', FC.rf), 'Se le mandó un cheque.');
-    const crudaB = await falla(() => D.tx((c) => cobros.anotarDevolucionPago(c, { paymentId: OC.p, centavos: 2000, por: 'admin', actorId: staffU, motivo: 'otra vez', idem: `bol-otra-b-${FC.rf}`, otraVezDe: FC.rf })));
+    let otraB; const crudaB = await falla(async () => { otraB = await D.tx((c) => cobros.anotarDevolucionPago(c, { paymentId: OC.p, centavos: 2000, por: 'admin', actorId: staffU, motivo: 'otra vez', idem: `bol-otra-b-${FC.rf}`, otraVezDe: FC.rf })); });
+    // S-98: se niega con su respuesta, antes de llegar a la base; no queda nada anotado.
+    const anotadas = (await db.query(`select count(*)::int as n from refunds where idem_key = $1`, [`bol-otra-b-${FC.rf}`])).rows[0].n;
     const cambiaB = await falla(() => db.query(`update refunds set chargeback_dispute_id = null where id = $1::bigint`, [FC.rf]));
-    ok(!pf.ok && /el banco ya le devolvió|ya no se puede marcar/i.test(pf.msg) && crudaB !== '' && /por_banco: lo del banco no cambia/.test(cambiaB),
-      `después, ni «por fuera», ni otra vez, ni se cambia (${pf.msg} | ${crudaB.slice(0, 50)})`);
+    ok(!pf.ok && /el banco ya le devolvió|ya no se puede marcar/i.test(pf.msg) && (crudaB !== '' || (otraB?.ok === false && /banco ya (le )?devolvió/i.test(otraB.msg.es))) && anotadas === 0 && /por_banco: lo del banco no cambia/.test(cambiaB),
+      `después, ni «por fuera», ni otra vez, ni se cambia (${pf.msg} | ${crudaB.slice(0, 50) || otraB?.msg?.es})`);
     await alertas.cerrarAlertasResueltas();
     ok(await ultNota(await idAlerta('refund_failed', FC.rf)) === 'resuelta_sola' && /banco/.test((await q1(`select note from money_alert_notes where alert_id = $1::bigint order by id desc limit 1`, [await idAlerta('refund_failed', FC.rf)])).note),
       'la alerta se cierra sola, diciendo que lo devolvió el banco');

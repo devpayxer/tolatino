@@ -11,7 +11,7 @@ Cada **categoría** tiene una portada baja con un **solo buscador** que busca de
 sobre la portada; en la computadora es el buscador de arriba, que dice «Buscar en …»), el radio en la portada (toca
 «5 MI» para cambiarlo), **una fila de pestañas** para elegir rápido (p. ej. «Por país» y «Qué se te antoja» en Comida;
 «¿Qué necesitas?», «Tu seguro» y «Para quién» en Doctores): se ve una a la vez. Donde la categoría ya tiene la experiencia por familias
-(p. ej. Fiestas o Iglesias) queda una sola fila, **Qué necesitas**, y el **Tipo de negocio** se elige en los filtros. Debajo, **Patrocinados** (si algún
+(p. ej. Fiestas o Iglesias) queda una sola fila, **Qué necesitas**, y el **Tipo de negocio** se elige en los filtros. En Comida, **Qué necesitas** (restaurante, para llevar, pan y pasteles, cocina casera, catering, camión) sale primero y **se suma** a «Qué se te antoja», «Por país» y «Tipo de lugar». Debajo, **Patrocinados** (si algún
 negocio patrocina esa categoría), los filtros y la lista de negocios: primero los Pro (la tarjeta **Vitrina**: galería de hasta 3 fotos con «Abierto · hasta 9 PM» o «Cerrado · abre 10 AM» encima, el corazón
 para guardar sobre la foto, «+N FOTOS» si el negocio tiene más de 3, el nombre con su sello, una línea con las estrellas, el tipo de negocio
 y la distancia, sus características, el botón de lo que hace esa categoría y el botón de llamar) y después los Free (fila con foto, el
@@ -27,7 +27,7 @@ negocios a 5 millas o menos del centro de la ciudad (o del radio que elijas).
 4. **Ordenar**: Relevancia, Más cerca, Mejor calificados o Más reseñas.
 5. En cada tarjeta: tócala para ver el negocio; el botón hace lo de esa categoría (Ordenar, Booking, Inscribirme,
    Cómo llegar…); el teléfono de al lado llama. Para guardarlo en **Guardados**, toca el corazón sobre la foto (si no has entrado, te lleva a
-   Entra y vuelves). **+N FOTOS** abre todas las fotos del negocio. El video aprobado, si tiene, se mueve sin sonido en la foto grande.
+   Entra y, al volver, ya queda guardado). **+N FOTOS** abre todas las fotos del negocio. El video aprobado, si tiene, se mueve sin sonido en la foto grande.
 6. Al final de la lista: **Anterior / Siguiente** (10 negocios por página).
 
 ## Qué pasa en cada caso
@@ -35,7 +35,7 @@ negocios a 5 millas o menos del centro de la ciudad (o del radio que elijas).
 |---|---|---|
 | Ningún negocio con esos filtros | «Ningún negocio con esos filtros» y botones Avísame, Recomienda un negocio, Limpiar | Tocar **Limpiar** o quitar un filtro. |
 | La categoría aún no tiene de eso en la ciudad | «Aún no hay … en Hazleton» | **Avísame cuando haya**: le avisamos cuando llegue uno. |
-| Toca el corazón o «Avísame» sin haber entrado | Le lleva a **Entra** y luego vuelve a la misma lista | Entrar con su teléfono. |
+| Toca el corazón o «Avísame» sin haber entrado | Le lleva a **Entra** y luego vuelve a la misma lista; lo del corazón ya queda guardado | Entrar con su teléfono. |
 | El negocio tiene menos de 5 reseñas | «3 reseñas» o «Nuevo · en To'Latino» en vez de estrellas | Normal: las estrellas salen desde 5 reseñas. |
 | «Cerrado · abre vie 8 AM» | El negocio está cerrado ahora; dice cuándo abre | Volver a esa hora o llamar. |
 | «Cómo llegar» | Abre el mapa del teléfono con la ruta | — |
@@ -65,7 +65,7 @@ every day so all of them show) and the **New in the neighborhood** ones (those t
 Each **category** has a low cover with **one search box** that searches inside that category (on the phone it sits on the cover; on a computer it is the
 search at the top, which says «Search …»), the radius on the cover (tap «5 MI» to change it), and **one row of tabs** to pick quickly (e.g. «By country» and
 «What are you craving» in Food; «What do you need?», «Your insurance» and «For whom» in Doctors): one shows at a time. Where the category already has the experience by families
-(e.g. Party or Churches) there is a single row, **What do you need**, and **Type of business** is picked in the filters. Below, **Sponsored** (if any business
+(e.g. Party or Churches) there is a single row, **What do you need**, and **Type of business** is picked in the filters. In Food, **What do you need** (restaurants, takeout, bread and cakes, home cooking, catering, trucks) comes first and is **added** to «What are you craving», «By country» and «Type of place». Below, **Sponsored** (if any business
 sponsors that category), the filters and the list of businesses: Pro first (the **Vitrina** card: a gallery of up to 3 photos with «Open · until 9 PM» or «Closed · opens 10 AM» on top, the heart to save
 on the photo, «+N PHOTOS» if the business has more than 3, the name with its badge, a line with the stars, the kind of business and the distance,
 its features, the button for what that category does and the call button) and then Free (row with a photo, the name, the detail, the rating and a Call button).
@@ -78,7 +78,7 @@ for today, tonight's cover…); if it posted something in the last 24 h, tapping
 3. Use the quick filters (e.g. **Open now**, **Delivery**) or tap **Filters** to see all of them and the sort order.
 4. **Sort**: Relevance, Closest, Top rated or Most reviews.
 5. On each card: tap it to see the business; the button does what that category does (Order, Booking, Sign up, Directions…); the phone next to it calls. To save it to **Saved**,
-   tap the heart on the photo (if you have not signed in, it takes you to Sign in and you come back). **+N PHOTOS** opens all the business's photos. The approved video, if it has one,
+   tap the heart on the photo (if you have not signed in, it takes you to Sign in and, when you come back, it is already saved). **+N PHOTOS** opens all the business's photos. The approved video, if it has one,
    plays muted in the large photo.
 6. At the end of the list: **Previous / Next** (10 businesses per page).
 
@@ -87,7 +87,7 @@ for today, tonight's cover…); if it posted something in the last 24 h, tapping
 |---|---|---|
 | No business with those filters | «No businesses with those filters» and the buttons Notify me, Recommend a business, Clear | Tap **Clear** or remove a filter. |
 | The category does not have that yet in the city | «There are no … in Hazleton yet» | **Notify me when there is one**: we tell you when one arrives. |
-| They tap the heart or «Notify me» without having signed in | It takes them to **Sign in** and then returns to the same list | Sign in with their phone. |
+| They tap the heart or «Notify me» without having signed in | It takes them to **Sign in** and then returns to the same list; what they tapped with the heart is already saved | Sign in with their phone. |
 | The business has fewer than 5 reviews | «3 reviews» or «New · on To'Latino» instead of stars | Normal: stars show from 5 reviews. |
 | «Closed · opens Fri 8 AM» | The business is closed now; it says when it opens | Come back at that time or call. |
 | «Directions» | Opens the phone's map with the route | — |

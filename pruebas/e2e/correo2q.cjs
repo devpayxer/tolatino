@@ -54,12 +54,13 @@ const restaurar = () => { try { sql(`update users set email = nullif('${prev.ema
   ok(sql(`select count(*) from email_outbox where idem_key = 'rcpt-ord-${op}'`) === '0', 'con Recibos apagado no se manda');
   // Super Admin › Correos
   const a = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); globalThis.__p.push(a); a.on('pageerror', e => err.push(e.message));
-  await entrar(a, '5705550199'); await a.goto(B + '/admin/notificaciones?tab=mail'); await a.getByText('Mesa confirmada · Sabor Dominicano').first().waitFor();
+  await entrar(a, '5705550199'); await a.goto(B + '/admin/notificaciones?tab=mail'); await a.getByText('Mesa confirmada', { exact: true }).first().waitFor();
   ok(!(await vis(a.getByText(EMAIL).first())), 'el correo sale enmascarado en la lista'); ok(!!(await vis(a.getByText('m***@example.com').first())), 'máscara m***@example.com');
   await a.screenshot({ path: OUT + 'q3-admin-correos-d.png', fullPage: true });
-  await clic(a.getByText(/Confirma tu correo en To’Latino/).first()); await a.getByText('NOTIFICACIONES · CORREO').first().waitFor();
-  const src = await a.locator('iframe').getAttribute('srcdoc'); ok(src.includes('/cuenta/correo?t=…') && !/correo\?t=[A-Za-z0-9_-]{20}/.test(src), 'el enlace de confirmar sale tapado para el equipo');
-  await a.goto(B + '/admin/notificaciones?tab=mail'); await clic(a.getByText('Mesa confirmada · Sabor Dominicano').first()); await a.waitForTimeout(800);
+  ok(!(await vis(a.getByText('Mesa confirmada · Sabor Dominicano').first())), 'la lista dice el tipo de correo, no su asunto (S-73)');
+  await clic(a.getByText('Confirma tu correo', { exact: true }).first()); await a.getByText('NOTIFICACIONES · CORREO').first().waitFor();
+  ok(await a.locator('iframe').count() === 0 && !/correo\?t=/.test(await a.content()), 'lo que dice el correo no se le enseña al equipo, tampoco el enlace de confirmar (S-73)');
+  await a.goto(B + '/admin/notificaciones?tab=mail'); await clic(a.getByText('Mesa confirmada', { exact: true }).first()); await a.waitForTimeout(800);
   await a.screenshot({ path: OUT + 'q4-correo-d.png', fullPage: true });
   ok(err.length === 0, 'sin errores: ' + err.join(' | ')); restaurar(); await b.close(); console.log('OK');
 })().catch(async e => { console.error(e); try { for (const p of globalThis.__p || []) { await p.screenshot({ path: OUT + 'fail-' + Math.random().toString(36).slice(2, 6) + '.png' }); console.log('url', p.url()); } } catch {} restaurar(); process.exit(1); });

@@ -3,14 +3,18 @@
    (TLAutoBook / TLHogarBook: Servicios, hoja del servicio con Tu vehículo o Tu casa y su compatibilidad, opciones, ¿esperas o
    lo dejas?, extras, depósito; hojas «Tu vehículo» (vhs) y «Tu casa» (hcs)). La misma pestaña y la misma hoja que Belleza
    (Ficha · servicios / Servicio · opciones), compuestas con el sistema de diseño. El servidor recalcula todo al enviar. */
+import { marcasDichas } from "@/lib/marcas-cliente";
+import { verAviso } from "@/lib/ver-aviso";
 import { depositoDe, faltaZip, REVISA_ZIP, totalSinRecorte } from "@/lib/total-servicio";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, type ComponentType, type MouseEvent } from "react";
 import type { Casa, OficioPub, OficiosPublico, Vehiculo } from "@/lib/oficios-publico";
 import type { AskServicio } from "@/lib/catalogo-sub";
-import { PRE_K, cobroMinimo, desdeDe, detalleL, minimoUnidad, precioL, puedeNoSaber, puedePre, unidadDe } from "@/lib/oficios-texto";
-import { admiteLlanta, admitePq, admitePz } from "@/lib/solicitudes-comun";
+import { PRE_K, cobroMinimo, desdeDe, detalleL, minimoUnidad, precioL, normalizarMedida, puedeNoSaber, puedePre, unidadDe } from "@/lib/oficios-texto";
+import { conLoQueFalta, precioLista, precioOpcionL } from "@/lib/opciones-svc";
+import { admiteLlanta, admitePq, admitePz, conVisitaCot } from "@/lib/solicitudes-comun";
+import { visitaDelPresupuesto } from "./visita/acciones";
 import { casaElegir, casaGuardar, vehiculoElegir, vehiculoGuardar } from "./acciones-oficio";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -21,7 +25,7 @@ import { fotoFondo } from "@tolatino/ui";
 type N = "Icon" | "Button" | "Chip" | "OptionGroup" | "AddOnRow" | "DepositNote" | "ReservationCard";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, OptionGroup, AddOnRow, DepositNote } = UI as unknown as Record<N, ComponentType<any>>;
-import { usd as dinero } from "@/lib/dinero-comun";
+import { usd as dinero, enteroDe, leerEntero, malEscrito, tecleo } from "@/lib/dinero-comun";
 const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 const stop = (e?: MouseEvent) => e?.stopPropagation();
 const K = "font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60";
@@ -121,7 +125,7 @@ export function etiquetaBase(op: OficiosPublico, s: OficioPub, es: boolean, tien
 }
 /* Datos de la especialidad que se cuentan como nota (marcas y tipos de vehículo ya alimentan «Trabaja con tu vehículo»). */
 const ESP_NOTA = ["espera_sala", "transporte_cortesia", "pago_plazos", "vende_piezas", "instala"];
-export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolean, tienda?: () => void, gomas = false) {
+export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolean, tienda?: () => void, gomas = false, tope = 4) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [hoja, setHoja] = useState<Hoja | null>(null);
@@ -129,10 +133,10 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
   const [casas, setCasas] = useState<Casa[]>(op?.casas ?? []);
   const [sheet, setSheet] = useState<null | "veh" | "casa">(null);
   // 4e: «Reservar con este pre-estimado» abre la hoja del servicio (?of=servicio&pre=P-…) y el Booking lleva el pre-estimado.
-  const [pre, setPre] = useState<{ num: string; svc: string } | null>(null); // vale para ese servicio, no para los demás de la ficha
+  const [pre, setPre] = useState<{ num: string; svc: string; visita?: number | null } | null>(null); // vale para ese servicio, no para los demás de la ficha
   useEffect(() => {
     const q = new URLSearchParams(window.location.search), of = q.get("of"), p = q.get("pre");
-    if (p && of && /^[PQ]-\d{1,10}$/.test(p)) setPre({ num: p, svc: of });
+    if (p && of && /^[PQ]-\d{1,10}$/.test(p)) { setPre({ num: p, svc: of }); void visitaDelPresupuesto(op?.negocio.id ?? "", of, p).then((visita) => setPre((x) => (x?.num === p ? { ...x, visita } : x))).catch(() => undefined); }
     if (of && /^\d{1,18}$/.test(of) && op?.servicios.some((s) => s.id === of)) setHoja({ svc: of, opts: {}, adds: [], sz: null, wm: null });
   }, [op]);
   if (!op) return null;
@@ -140,7 +144,7 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
   const veh = vehs.find((v) => v.def) ?? vehs[0] ?? null, casa = casas.find((c) => c.def) ?? casas[0] ?? null;
   const cp = auto ? compatVeh(op, veh, es) : compatCasa(op, casa, es);
   const abrir = (svc: string, e?: MouseEvent) => { stop(e); setHoja({ svc, opts: {}, adds: [], sz: null, wm: null }); };
-  const item = (s: OficioPub) => ({ id: s.id, name: nm(s.name), foto: s.foto, meta: detalleL(op.rubro, s, es).toUpperCase(), price: precioL(s, es), k: s.k, walk: !!s.a?.walk, lbl: auto || s.k === "emer" ? etiquetaBase(op, s, es, !!tienda, true, pre?.svc === s.id) : null, emer: modoDe(op, s, !!tienda, pre?.svc === s.id).emer, desp: modoDe(op, s, !!tienda, pre?.svc === s.id).desp, llama: !op.atiende && modoDe(op, s, !!tienda, pre?.svc === s.id).llamar, pm: modoDe(op, s, !!tienda, pre?.svc === s.id).pm });
+  const item = (s: OficioPub) => ({ id: s.id, name: nm(s.name), foto: s.foto, meta: detalleL(op.rubro, s, es).toUpperCase(), price: precioLista(s, es), k: s.k, walk: !!s.a?.walk, lbl: auto || s.k === "emer" ? etiquetaBase(op, s, es, !!tienda, true, pre?.svc === s.id) : null, emer: modoDe(op, s, !!tienda, pre?.svc === s.id).emer, desp: modoDe(op, s, !!tienda, pre?.svc === s.id).desp, llama: !op.atiende && modoDe(op, s, !!tienda, pre?.svc === s.id).llamar, pm: modoDe(op, s, !!tienda, pre?.svc === s.id).pm });
   const seccionesDe = (L: OficioPub[]) => [...op.secciones.map((sc) => ({ title: nm(sc.name).toUpperCase(), items: L.filter((s) => s.sec === sc.id).map(item) })),
     { title: E2("OTROS", "OTHER"), items: L.filter((s) => !op.secciones.some((sc) => sc.id === s.sec)).map(item) }].filter((x) => x.items.length);
   // Con servicios en 2 o más especialidades, primero por especialidad (en el orden del negocio) y dentro las secciones de siempre; sin especialidad, al final. Con 0 o 1, la lista de hoy.
@@ -174,7 +178,7 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
   const nota = !reserva ? notes.find((n) => n[0] === "clock")?.[1] ?? "" : op.pol.auto ? E2("Confirma al instante: si ves la hora libre, es tuya.", "Confirms instantly: if the time is open, it is yours.")
     : E2("Es una solicitud: el negocio la confirma. Antes de enviar ves hasta cuándo contesta.", "This is a request: the business confirms it. Before sending you see when they reply by.");
   return {
-    op, es, E2, auto, nm, reserva, secs, notes, top: op.servicios.slice(0, 4).map(item), desde, riel, nota, abrir, hoja, setHoja, cerrar: () => setHoja(null),
+    op, es, E2, auto, nm, reserva, secs, notes, top: op.servicios.slice(0, tope).map(item), total: op.servicios.length, desde, riel, nota, abrir, hoja, setHoja, cerrar: () => setHoja(null),
     veh, casa, vehs, casas, setVehs, setCasas, cp, sheet, setSheet: (x: null | "veh" | "casa") => { if (x && !sesion) { router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`); return; } setSheet(x); },
     llamar: () => { if (op.negocio.telefono) location.href = `tel:${op.negocio.telefono}`; }, pre, tienda, gomas: gomas && !!tienda, accion: (s: OficioPub) => accionDe(op, s, !!tienda),
   };
@@ -247,8 +251,9 @@ export function OfHoja({ v }: { v: Of }) {
   const router = useRouter();
   const { op, E2, es, hoja: q, auto } = v;
   if (!q) return null;
-  const s = op.servicios.find((x) => x.id === q.svc);
-  if (!s) return null;
+  const s0 = op.servicios.find((x) => x.id === q.svc);
+  if (!s0) return null;
+  const s = conVisitaCot(s0, v.pre?.svc === s0.id ? v.pre.visita : null); // H-2 · con su presupuesto, la visita a lo que se comparó
   const up = (o: Partial<Hoja>) => v.setHoja({ ...q, ...o });
   const a = s.a ?? {};
   // El tamaño del carro (lavado): del vehículo si lo hay; si no, se elige.
@@ -259,15 +264,15 @@ export function OfHoja({ v }: { v: Of }) {
   if (a.sz && !vehU) groups.push({ title: E2("Tamaño de tu carro", "Your car size"), meta: E2("ELIGE 1 · CAMBIA EL PRECIO", "CHOOSE 1 · CHANGES THE PRICE"), done: q.sz != null,
     opts: (["c", "s", "v"] as const).map((k, i) => ({ label: SZ(es)[k]!, price: dinero(a.sz![i]!), selected: q.sz === i })), onToggle: (i) => up({ sz: i }) });
   s.opts.forEach((g, gi) => { const sel = q.opts[String(gi)]; groups.push({ title: v.nm(g.t), meta: E2("ELIGE 1", "CHOOSE 1"), done: sel != null,
-    opts: g.o.map((o, k) => ({ label: `${v.nm(o.n)}${o.m ? ` · +${o.m} min` : ""}`, price: o.p ? `${o.p > 0 ? "+" : "−"}${dinero(Math.abs(o.p))}` : "", selected: sel === k })), onToggle: (k) => up({ opts: { ...q.opts, [String(gi)]: k } }) }); });
+    opts: g.o.map((o, k) => ({ label: `${v.nm(o.n)}${o.m ? ` · ${o.m > 0 ? "+" : "−"}${Math.abs(o.m)} min` : ""}`, price: precioOpcionL(s, o.p, es), selected: sel === k })), onToggle: (k) => up({ opts: { ...q.opts, [String(gi)]: k } }) }); });
   if (auto && a.w === "ambos") groups.push({ title: E2("¿Esperas o lo dejas?", "Wait or drop off?"), meta: (a.days ? E2(`TE LO DEVUELVEN EN ${a.days[0]}–${a.days[1]} DÍAS`, `BACK IN ${a.days[0]}–${a.days[1]} DAYS`) : op.tool.cut ? E2(`HOY, SI LO DEJAS ANTES DE LAS ${op.tool.cut % 12 || 12} ${op.tool.cut < 12 ? "AM" : "PM"}`, `TODAY, IF DROPPED OFF BY ${op.tool.cut % 12 || 12} ${op.tool.cut < 12 ? "AM" : "PM"}`) : E2("CUÁNDO TE LO DEVUELVEN", "WHEN YOU GET IT BACK")),
     done: q.wm != null, opts: [...((s.dur ?? 0) <= 120 ? [{ k: "espera", label: E2("Espero en el taller", "I wait at the shop") }] : []), { k: "deja", label: E2("Lo dejo y me avisan", "I drop it off and they text me") }].map((o) => ({ label: o.label, price: "", selected: q.wm === o.k })),
     onToggle: (i) => up({ wm: ((s.dur ?? 0) <= 120 ? ["espera", "deja"] : ["deja"])[i] ?? null }) });
   const extras = a.x ?? [];
-  const base = a.sz && szIdx != null ? a.sz[szIdx]! : s.cents;
+  const base = a.sz ? a.sz[szIdx ?? 0]! : s.cents, F = conLoQueFalta(s.opts, q.opts); // lo que falta por elegir cuenta con lo más barato, como en la lista
   let dur = s.dur ?? 0;
   const cambios: number[] = [];
-  s.opts.forEach((g, gi) => { const o = g.o[q.opts[String(gi)] ?? -1]; if (o) { cambios.push(o.p); dur += o.m; } });
+  s.opts.forEach((g, gi) => { const o = g.o[F.opts[String(gi)] ?? -1]; if (o) { cambios.push(o.p); if (q.opts[String(gi)] != null) dur += o.m; } });
   // La misma regla que el servidor (lib/total-servicio.ts): un total que las opciones dejan en $0 o menos no vale; nunca se dice «Gratis».
   const conOp = totalSinRecorte(base, cambios), sinTotal = conOp === null;
   let total = conOp ?? 0;
@@ -276,13 +281,13 @@ export function OfHoja({ v }: { v: Of }) {
   if (libre) total = Math.max(total * minimoUnidad(s), cobroMinimo(s));
   q.adds.forEach((i) => { const x = extras[i]; if (x) { total += x.p; dur += x.m; } });
   const precioOk = !a.sz || szIdx != null;
-  const totalL = sinTotal ? E2("No disponible", "Not available") : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : precioOk ? `${(["desde", "pres"].includes(s.k) || libre) && total > 0 ? E2("Desde ", "From ") : ""}${s.gratis && !total ? E2("Gratis", "Free") : s.k === "plan" ? precioL({ ...s, cents: total }, es) : total ? dinero(total) : E2("Gratis", "Free")}` : `${E2("Desde ", "From ")}${dinero(a.sz![0]!)}`;
+  const totalL = sinTotal ? E2("No disponible", "Not available") : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : precioOk ? `${((["desde", "pres"].includes(s.k) && s.visita == null) || libre || F.desde) && total > 0 ? E2("Desde ", "From ") : ""}${s.gratis && !total ? E2("Gratis", "Free") : s.k === "plan" ? precioL({ ...s, cents: total }, es) : total ? dinero(total) : E2("Gratis", "Free")}` : `${E2("Desde ", "From ")}${dinero(total)}`;
   const dep = depositoVer(op, s, total, auto ? null : v.casa), zipM = auto ? null : zipMalo(op, s, total, v.casa, es);
   const pend = groups.find((g) => !g.done), bad = (!!cpU && !cpU.ok) || !!zipM, sinDato = auto ? vehM === "req" && !v.veh : !v.casa;
   // Lo que no tiene Booking en este bloque: la grúa y «solo sin cita» se llaman o se visitan; emergencia, presupuesto a
   // varios y planes llegan con sus bloques (4e y 4f): por ahora se llama al negocio.
   // 4e: la emergencia se pide a los Pro 24/7 que llegan a tu casa (/emergencia); la grúa y los planes, todavía llamando.
-  const conPre = v.pre?.svc === s.id;
+  const conPre = v.pre?.svc === s.id, marcas = marcasDichas(s.marcas, es);
   const { acc, tiendaGo, cotizarSolo, emer, desp, plan, llamar, pm, pmGo } = modoDe(op, s, !!v.tienda, conPre);
   const cta = etiquetaBase(op, s, es, !!v.tienda, false, conPre) ?? (sinDato ? (auto ? E2("Agrega tu vehículo", "Add your vehicle") : E2("Agrega tu casa", "Add your home"))
     : bad ? E2("No se puede con este", "Not possible with this one") : pend ? `${E2("Elige: ", "Choose: ")}${pend.title.toLowerCase()}` : sinTotal ? E2("Elige otra opción", "Choose another option") : acc === "reservar" ? ctaEtiqueta("reservar", !es) : auto ? E2("Elegir día y hora", "Choose day and time") : E2("Elegir franja", "Choose a time window"));
@@ -317,6 +322,8 @@ export function OfHoja({ v }: { v: Of }) {
         <div className="font-display text-[22px] font-extrabold leading-[1.15] tracking-[-0.035em]">{v.nm(s.name)}</div>
         <div className="mt-[9px] flex flex-wrap items-center gap-2.5"><span className="font-display text-[17px] font-extrabold leading-none tracking-[-0.02em]">{pm ? E2("Pregunta el precio", "Ask for the price") : totalL}</span>{pm ? <span data-por-llanta className="font-mono text-[10px] font-semibold tracking-[0.06em] text-ink/60">{E2("POR LLANTA", "PER TIRE")}</span> : null}<span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-ink/60">{detalleL(op.rubro, { ...s, dur: dur || s.dur }, es).toUpperCase()}</span></div>
         {v.nm(s.desc) && <p className="mt-2.5 text-pretty text-[13px] leading-[1.6] text-ink/65">{v.nm(s.desc)}</p>}
+        {marcas.length > 0 && <div data-pieza="marcas" className="mt-3"><div className={K}>{E2("SOBRE ESTE TRABAJO", "ABOUT THIS JOB")}</div>
+          <div className="mt-2 flex flex-wrap gap-1.5">{marcas.map((m) => <span key={m} className="rounded-[9px] bg-ink/[.05] px-2.5 py-1.5 text-[11.5px] font-semibold leading-[1.35] text-ink/70">{m}</span>)}</div></div>}
         {(a.inc?.length || a.no?.length) ? (
           <div className="mt-3 flex flex-col gap-1.5">
             {(a.inc ?? []).map((z) => <div key={z.es} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.45] text-ink/75"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open)" strokeWidth={2.2} /></span>{v.nm(z)}</div>)}
@@ -341,7 +348,7 @@ export function OfHoja({ v }: { v: Of }) {
             <div className="mt-[11px] flex flex-col gap-2">{extras.map((x, i) => <div key={i} className="grid"><AddOnRow label={`${v.nm(x.n)}${x.m ? ` · +${x.m} min` : ""}`} price={`+${dinero(x.p)}`} checked={q.adds.includes(i)} onToggle={() => up({ adds: q.adds.includes(i) ? q.adds.filter((z) => z !== i) : [...q.adds, i] })} /></div>)}</div>
           </div>
         )}
-        {!conPre && admitePq(op.rubro, s.k, { cta: s.cta }) && op.can && !op.cotOff && (!auto || !op.solOff.pq) && (
+        {!conPre && admitePq(op.rubro, s.k, { cta: s.cta }) && op.can && !op.cotOff && !op.solOff.pq && (
           <div data-screen-label="Servicio · presupuesto a hasta 3" className="mt-[18px] rounded-2xl border-[1.5px] border-dashed border-action/35 bg-action/[.04] p-3.5">
             <div className="flex items-start gap-[11px]">
               <span className="grid h-9 w-9 flex-none place-items-center rounded-[11px] bg-action/[.12]"><Icon name="image" size={18} color="var(--tl-action)" /></span>
@@ -425,7 +432,11 @@ const Chips = ({ k, items, help }: { k: string; items: { l: string; on: boolean;
 );
 
 /* B3 · Lo que el perfil del servicio le pide al cliente en la reserva y en el pre-estimado, aparte del vehículo y las fotos: «¿va por seguro?» (sin prometer
-   cobertura) y las preguntas propias del servicio (hasta 3, texto corto, opcionales). Lo comparten Booking y Pre-estimado; el servidor vuelve a validar todo. */
+   cobertura) y las preguntas propias del servicio (hasta 3, texto corto, opcionales). Lo comparten Booking y Pre-estimado; el servidor vuelve a validar todo.
+   H-2 · Y el aviso fijo del servicio (plantilla): solo se lee. Booking de Belleza lo pinta él, así que no lo pasa aquí. */
+export function AvisoServicio({ es, aviso }: { es: boolean; aviso: { es: string; en: string } }) {
+  return <div data-pieza="aviso-servicio" className="flex items-start gap-2.5 rounded-[14px] bg-ink/[.04] px-3.5 py-3 text-pretty text-[12.5px] font-medium leading-[1.45] text-ink/60"><Icon name="info" size={16} color="rgba(11,14,18,.6)" />{es ? aviso.es : aviso.en}</div>;
+}
 export function PreguntasServicio({ es, pide, resp, setResp, seguro, setSeguro }: { es: boolean; pide: AskServicio; resp: string[]; setResp: (r: string[]) => void; seguro: boolean | null; setSeguro: (x: boolean | null) => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), uid = useId();
   return (
@@ -440,6 +451,7 @@ export function PreguntasServicio({ es, pide, resp, setResp, seguro, setSeguro }
           <input id={`${uid}q${i}`} value={resp[i] ?? ""} maxLength={200} onChange={(e) => setResp(pide.preguntas.slice(0, 3).map((_, j) => (j === i ? e.target.value.slice(0, 200) : resp[j] ?? "")))} 
             className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 text-[13.5px] font-semibold outline-none" /></div>
       ))}
+      {pide.aviso && <AvisoServicio es={es} aviso={pide.aviso} />}
     </>
   );
 }
@@ -450,28 +462,49 @@ export type FormVeh = { mk: string; model: string; other: string; y: number | nu
 export const formVacio = (): FormVeh => ({ mk: "", model: "", other: "", y: null, mi: "", sz: "", tire: "", mkOpen: false, placa: "", vin: "" });
 export const formDe = (v: Vehiculo): FormVeh => ({ mk: v.make, model: MODELOS[v.make] ? v.model : "", other: MODELOS[v.make] ? "" : v.model, y: v.year, mi: v.mileage != null ? String(v.mileage) : "", sz: v.size, tire: v.tire ?? "", mkOpen: false, placa: v.placa ?? "", vin: v.vin ?? "" });
 export const modeloDe = (f: FormVeh) => (MODELOS[f.mk] ? f.model : f.other.trim());
-export const formListo = (f: FormVeh) => !!(f.mk && f.y && f.sz && modeloDe(f).length >= 1);
-export const datosDe = (f: FormVeh, vin: boolean) => ({ year: f.y!, make: f.mk, model: modeloDe(f), mileage: f.mi ? Number(f.mi) : null, size: f.sz, tire: f.tire || null, ...(vin ? { placa: f.placa || null, vin: f.vin || null } : {}) });
-export function FormVehiculo({ es, f, setF, vin, errC }: { es: boolean; f: FormVeh; setF: (f: FormVeh) => void; vin: boolean; errC: { placa?: string; vin?: string } }) {
+/* El millaje («85,000» vale; «85,000.5» se dice, nunca se vuelve 850,005) y la medida de las gomas: opcionales, pero si se escriben tienen que leerse. */
+const MILLAS = (t: unknown) => leerEntero(t, { min: 0, max: 2_000_000 });
+export const millasDe = (t: string): number | null => (t.trim() ? enteroDe(t) : null);
+export const millasMal = (t: string, es: boolean) => malEscrito((a, b) => dosIdiomas(es, a, b), t, MILLAS);
+export const formListo = (f: FormVeh) => !!(f.mk && f.y && f.sz && modeloDe(f).length >= 1) && !millasMal(f.mi, true) && normalizarMedida(f.tire) !== false;
+/* Lo que dice el pie de la hoja mientras «Guardar vehículo» está apagado (la ficha y Mis vehículos). */
+export const faltaVeh = (es: boolean, f: FormVeh) => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b), L = [!f.mk && E2("la marca", "the make"), modeloDe(f).length < 1 && E2("el modelo", "the model"), !f.y && E2("el año", "the year"), !f.sz && E2("el tipo", "the type")].filter(Boolean); return L.length ? `${E2("Falta: ", "Still needed: ")}${L.join(" · ")}` : millasMal(f.mi, es) || (normalizarMedida(f.tire) === false ? E2("Revisa la medida de las gomas.", "Check the tire size.") : ""); };
+/* Igual para la casa: dirección, tipo y si es dueño. */
+export const faltaDeCasa = (es: boolean, address: string | undefined, kind: string | undefined, tenure: string | undefined) => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b), L = [!address && E2("la dirección", "the address"), !kind && E2("el tipo", "the type"), !tenure && E2("si eres dueño", "whether you own it")].filter(Boolean); return L.length ? `${E2("Falta: ", "Still needed: ")}${L.join(" · ")}` : ""; };
+export const datosDe = (f: FormVeh, vin: boolean) => ({ year: f.y!, make: f.mk, model: modeloDe(f), mileage: millasDe(f.mi), size: f.sz, tire: normalizarMedida(f.tire) || null, ...(vin ? { placa: f.placa || null, vin: f.vin || null } : {}) });
+/* El error de la placa o del VIN, debajo de su campo; se quita al corregirlo. */
+export type ErrVeh = { placa?: string; vin?: string };
+export function FormVehiculo({ es, f, setF, vin, errC, setErrC }: { es: boolean; f: FormVeh; setF: (f: FormVeh) => void; vin: boolean; errC: ErrVeh; setErrC: (e: ErrVeh) => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const M = MODELOS[f.mk];
-  const anios = Array.from({ length: 27 }, (_, i) => new Date().getFullYear() - i);
-  if (f.y && !anios.includes(f.y)) anios.push(f.y);
+  // Desde el modelo del año que viene hasta el 2000, a un toque; los de antes (el servidor acepta desde 1950), en la lista de «Más antiguo».
+  const hoyA = new Date().getFullYear(), anios = Array.from({ length: hoyA - 1998 }, (_, i) => hoyA + 1 - i), viejos = Array.from({ length: 50 }, (_, i) => 1999 - i);
+  const [antes, setAntes] = useState(false), viejo = f.y != null && f.y < 2000;
+  // La medida de fábrica más común del modelo es una sugerencia: se enseña y se elige; nunca se guarda sola como si la hubiera dado la persona.
+  const sugerida = M?.find((m) => m[0] === f.model)?.[2] ?? null, miMal = millasMal(f.mi, es), gomaMal = normalizarMedida(f.tire) === false, [escribe, setEscribe] = useState(false), gomaDice = gomaMal && !escribe;
   return (<>
     <Chips k={E2("MARCA", "MAKE")} items={[...TOPV.map((k) => ({ l: mkName(k, es), on: f.mk === k, onClick: () => setF({ ...f, mk: k, model: "", other: "", tire: "", mkOpen: false }) })),
       { l: f.mk && !TOPV.includes(f.mk) ? `${mkName(f.mk, es)} ▾` : E2("Otra marca ▾", "Other make ▾"), on: !!f.mk && !TOPV.includes(f.mk), onClick: () => setF({ ...f, mkOpen: !f.mkOpen }) }]} />
     {f.mkOpen && <select aria-label={E2("Marca", "Make")} value={f.mk} onChange={(e) => setF({ ...f, mk: e.target.value, model: "", other: "", tire: "", mkOpen: false })} className="h-11 rounded-[13px] border border-ink/[.12] bg-white px-3 text-[13.5px] font-semibold">
       <option value="">{E2("Elige la marca", "Pick the make")}</option>{MARCAS.filter((m) => !TOPV.includes(m[0])).map(([k, l]) => <option key={k} value={k}>{k === "otra" ? E2("Otra marca", "Other make") : l}</option>)}</select>}
-    {M ? <Chips k={E2("MODELO", "MODEL")} items={[...M.map(([n, sz, tire]) => ({ l: n, on: f.model === n, onClick: () => setF({ ...f, model: n, sz, tire }) })), ...(f.model && !M.some((m) => m[0] === f.model) ? [{ l: f.model, on: true, onClick: () => setF({ ...f, model: f.model }) }] : [])]} />
+    {M ? <Chips k={E2("MODELO", "MODEL")} items={[...M.map(([n, sz]) => ({ l: n, on: f.model === n, onClick: () => setF({ ...f, model: n, sz, tire: f.model === n ? f.tire : "" }) })), ...(f.model && !M.some((m) => m[0] === f.model) ? [{ l: f.model, on: true, onClick: () => setF({ ...f, model: f.model }) }] : [])]} />
       : f.mk ? <div><div className={K}>{f.mk === "otra" ? E2("MARCA Y MODELO", "MAKE AND MODEL") : E2("MODELO", "MODEL")}</div><input aria-label={E2("Modelo", "Model")} value={f.other} onChange={(e) => setF({ ...f, other: e.target.value.slice(0, 40) })} placeholder={f.mk === "otra" ? E2("Ej.: Suzuki Grand Vitara", "E.g. Suzuki Grand Vitara") : E2("Escríbelo", "Type it")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 text-[13.5px] font-semibold outline-none" /></div> : null}
-    <Chips k={E2("AÑO", "YEAR")} items={anios.map((y) => ({ l: String(y), on: f.y === y, onClick: () => setF({ ...f, y }) }))} />
-    <div><div className={K}>{E2("MILLAJE · OPCIONAL", "MILEAGE · OPTIONAL")}</div><input aria-label={E2("Millaje", "Mileage")} inputMode="numeric" value={f.mi} onChange={(e) => setF({ ...f, mi: e.target.value.replace(/\D/g, "").slice(0, 7) })} placeholder={E2("Ej.: 84200", "E.g. 84200")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" /></div>
+    <Chips k={E2("AÑO", "YEAR")} items={[...anios.map((y) => ({ l: String(y), on: f.y === y, onClick: () => { setAntes(false); setF({ ...f, y }); } })),
+      { l: viejo ? `${f.y} ▾` : E2("Más antiguo ▾", "Older ▾"), on: viejo, onClick: () => setAntes(!antes) }]} />
+    {antes && <select aria-label={E2("Año, antes de 2000", "Year, before 2000")} value={viejo ? String(f.y) : ""} onChange={(e) => { setAntes(false); setF({ ...f, y: e.target.value ? Number(e.target.value) : f.y }); }} className="h-11 rounded-[13px] border border-ink/[.12] bg-white px-3 text-[13.5px] font-semibold">
+      <option value="">{E2("Elige el año", "Pick the year")}</option>{viejos.map((y) => <option key={y} value={y}>{y}</option>)}</select>}
+    <div><div className={K}>{E2("MILLAJE · OPCIONAL", "MILEAGE · OPTIONAL")}</div><input aria-label={E2("Millaje", "Mileage")} inputMode="numeric" value={f.mi} aria-invalid={!!miMal} aria-describedby={miMal ? "veh-mil-e" : undefined} onChange={(e) => setF({ ...f, mi: tecleo(e.target.value).slice(0, 12) })} placeholder={E2("Ej.: 84200", "E.g. 84200")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />
+      {miMal && <div id="veh-mil-e" role="alert" className="mt-1.5 text-[12px] font-semibold text-danger">{miMal}</div>}</div>
     <Chips k={E2("TIPO", "TYPE")} items={(["c", "s", "v", "m", "d", "r", "t"] as const).map((k) => ({ l: SZ(es)[k]!, on: f.sz === k, onClick: () => setF({ ...f, sz: k }) }))} />
+    <div><label htmlFor="veh-goma" className={K}>{E2("MEDIDA DE LAS GOMAS · OPCIONAL", "TIRE SIZE · OPTIONAL")}</label><input id="veh-goma" value={f.tire} aria-invalid={gomaDice} aria-describedby="veh-goma-a" onFocus={() => setEscribe(true)} onBlur={() => setEscribe(false)} onChange={(e) => setF({ ...f, tire: e.target.value.toUpperCase().slice(0, 20) })} placeholder={E2("Ej.: 225/65R17", "E.g. 225/65R17")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />
+      {sugerida && !f.tire && <div className="mt-2 flex"><Chip variant="filter" onClick={() => setF({ ...f, tire: sugerida })}>{E2(`Usar ${sugerida}`, `Use ${sugerida}`)}</Chip></div>}
+      <div id="veh-goma-a" className={`mt-1.5 text-pretty text-[12px] font-medium leading-[1.5] ${gomaDice ? "font-semibold text-danger" : "text-ink/60"}`}>{gomaDice ? E2("Escríbela como sale en el costado de la goma: 225/65R17. Si es de otra forma, déjala vacía y díselo al negocio.", "Write it as it reads on the tire sidewall: 225/65R17. If it is in another format, leave it blank and tell the business.")
+        : sugerida && !f.tire ? E2(`${sugerida} es común en este modelo, pero cambia con el año y la versión: mírala en el costado de la goma.`, `${sugerida} is common on this model, but it varies by year and trim: check the tire sidewall.`) : E2("Está en el costado de la goma.", "It is on the tire sidewall.")}</div></div>
     {vin && <>
-      <div><label htmlFor="veh-placa" className={K}>{E2("PLACA · OPCIONAL", "PLATE · OPTIONAL")}</label><input id="veh-placa" value={f.placa} aria-invalid={!!errC.placa} aria-describedby={errC.placa ? "veh-placa-e" : undefined} onChange={(e) => setF({ ...f, placa: e.target.value.toUpperCase().replace(/[^A-Z0-9 -]/g, "").slice(0, 12) })} placeholder={E2("Ej.: ABC1234", "E.g. ABC1234")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />
-        {errC.placa && <div id="veh-placa-e" role="alert" className="mt-1.5 text-[12px] font-semibold text-danger">{errC.placa}</div>}</div>
-      <div><label htmlFor="veh-vin" className={K}>{E2("VIN (17 CARACTERES) · OPCIONAL", "VIN (17 CHARACTERS) · OPTIONAL")}</label><input id="veh-vin" value={f.vin} aria-invalid={!!errC.vin} aria-describedby={errC.vin ? "veh-vin-e" : undefined} onChange={(e) => setF({ ...f, vin: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 17) })} placeholder="1HGCM82633A004352" className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />
-        {errC.vin && <div id="veh-vin-e" role="alert" className="mt-1.5 text-[12px] font-semibold text-danger">{errC.vin}</div>}
+      <div><label htmlFor="veh-placa" className={K}>{E2("PLACA · OPCIONAL", "PLATE · OPTIONAL")}</label><input id="veh-placa" value={f.placa} aria-invalid={!!errC.placa} aria-describedby={errC.placa ? "veh-placa-e" : undefined} onChange={(e) => { setErrC({ ...errC, placa: undefined }); setF({ ...f, placa: e.target.value.toUpperCase().replace(/[^A-Z0-9 -]/g, "").slice(0, 12) }); }} placeholder={E2("Ej.: ABC1234", "E.g. ABC1234")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />
+        {errC.placa && <div id="veh-placa-e" role="alert" ref={verAviso} className="mt-1.5 text-[12px] font-semibold text-danger">{errC.placa}</div>}</div>
+      <div><label htmlFor="veh-vin" className={K}>{E2("VIN (17 CARACTERES) · OPCIONAL", "VIN (17 CHARACTERS) · OPTIONAL")}</label><input id="veh-vin" value={f.vin} aria-invalid={!!errC.vin} aria-describedby={errC.vin ? "veh-vin-e" : undefined} onChange={(e) => { setErrC({ ...errC, vin: undefined }); setF({ ...f, vin: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 17) }); }} placeholder="1HGCM82633A004352" className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />
+        {errC.vin && <div id="veh-vin-e" role="alert" ref={verAviso} className="mt-1.5 text-[12px] font-semibold text-danger">{errC.vin}</div>}
         <div className="mt-1.5 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Con la placa o el VIN, el taller da con la pieza exacta.", "With the plate or VIN, the shop finds the exact part.")}</div></div>
     </>}
   </>);
@@ -483,7 +516,7 @@ export function HojaVehiculo({ v, vin = false }: { v: Of; vin?: boolean }) {
   const { E2, es } = v;
   const [modo, setModo] = useState<"list" | "form">(v.vehs.length ? "list" : "form");
   const [f, setF] = useState<FormVeh>(formVacio());
-  const [err, setErr] = useState(""), [errC, setErrC] = useState<{ placa?: string; vin?: string }>({}), [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(""), [errC, setErrC] = useState<ErrVeh>({}), [busy, setBusy] = useState(false);
   if (v.sheet !== "veh") return null;
   const can = formListo(f);
   const guardar = async () => { if (!can || busy) return; setBusy(true); setErr(""); setErrC({});
@@ -491,20 +524,20 @@ export function HojaVehiculo({ v, vin = false }: { v: Of; vin?: boolean }) {
     if (r?.ok) { v.setVehs(r.lista); v.setSheet(null); } else if (r && !r.ok) {
       const m = es ? r.msg.es : r.msg.en;
       const campo = campoDelError(r.msg.es, vin);
-      if (campo) { setErrC({ [campo]: m }); setTimeout(() => document.getElementById(`veh-${campo}-e`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 60); } else setErr(m);
+      if (campo) setErrC({ [campo]: m }); else setErr(m);
     } else setErr(E2("No se pudo guardar.", "Could not save.")); };
-  const elegir = async (id: string) => { const r = await vehiculoElegir(id).catch(() => null); if (r?.ok) v.setVehs(r.lista); };
+  const elegir = async (id: string) => { setErr(""); const r = await vehiculoElegir(id).catch(() => null); if (r?.ok) v.setVehs(r.lista); else setErr(r ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); };
   const lista = modo === "list" && v.vehs.length > 0;
   return (
     <Marco v={v} titulo={E2("Tu vehículo", "Your vehicle")} sub={E2("Los talleres lo usan para el precio, el estimado y la garantía.", "Shops use it for the price, the estimate and the warranty.")}
-      pie={<div className="flex">{lista ? <Button block onClick={() => v.setSheet(null)}>{E2("Listo", "Done")}</Button> : <Button block disabled={!can || busy} onClick={() => void guardar()}>{busy ? E2("Guardando…", "Saving…") : E2("Guardar vehículo", "Save vehicle")}</Button>}</div>}>
-      {err && <div role="alert" className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
+      pie={<>{!lista && !can && <div data-te-falta="" className="mb-2 text-center text-[12px] font-bold text-pro-ink">{faltaVeh(es, f)}</div>}<div className="flex">{lista ? <Button block onClick={() => v.setSheet(null)}>{E2("Listo", "Done")}</Button> : <Button block disabled={!can || busy} onClick={() => void guardar()}>{busy ? E2("Guardando…", "Saving…") : E2("Guardar vehículo", "Save vehicle")}</Button>}</div></>}>
+      {err && <div role="alert" ref={verAviso} className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
       {lista ? (<>
         <div role="radiogroup" aria-label={E2("Tus vehículos", "Your vehicles")} className="flex flex-col gap-2">{v.vehs.map((x) => <Radio key={x.id} on={v.veh?.id === x.id} t={vehName(x, es)} s={vehMeta(x, es)} tag={E2("EN TU CUENTA", "IN YOUR ACCOUNT")} onClick={() => void elegir(x.id)} />)}</div>
         <div className="flex"><Button variant="secondary" icon="plus" onClick={() => setModo("form")}>{E2("Agregar otro vehículo", "Add another vehicle")}</Button></div>
       </>) : (<>
         {v.vehs.length > 0 && <button type="button" onClick={() => setModo("list")} className="inline-flex min-h-11 items-center gap-1.5 self-start text-[12.5px] font-bold text-action"><Icon name="chevronLeft" size={14} />{E2("Tus vehículos", "Your vehicles")}</button>}
-        <FormVehiculo es={es} f={f} setF={setF} vin={vin} errC={errC} />
+        <FormVehiculo es={es} f={f} setF={setF} vin={vin} errC={errC} setErrC={setErrC} />
         <div className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Se guarda en tu cuenta. El precio, el estimado y la garantía van con tu vehículo.", "Saved to your account. The price, estimate and warranty go with your vehicle.")}</div>
       </>)}
     </Marco>
@@ -520,15 +553,15 @@ export function HojaCasa({ v }: { v: Of }) {
   const ch = (key: string, L: [string, string][]) => L.map(([k, l]) => ({ l, on: f[key] === k, onClick: () => setF({ ...f, [key]: f[key] === k ? "" : k }) }));
   const can = !!(f.address && f.kind && f.tenure);
   const guardar = async () => { if (!can || busy) return; setBusy(true); setErr("");
-    const r = await casaGuardar(v.op.negocio.id, { address: f.address!, kind: f.kind!, tenure: f.tenure!, beds: f.beds ? Number(f.beds.replace("+", "")) : null, baths: f.baths ? Number(f.baths.replace("+", "")) : null, sqft: f.sqft ? Number(f.sqft) : null,
+    const r = await casaGuardar(v.op.negocio.id, { address: f.address!, kind: f.kind!, tenure: f.tenure!, beds: f.beds ? Number(f.beds.replace("+", "")) : null, baths: f.baths ? Number(f.baths.replace("+", "")) : null, sqft: f.sqft?.trim() ? enteroDe(f.sqft) : null,
       year: f.year || null, pets: f.pets || null, heat: f.heat || null, heatAge: f.heatAge || null, wh: f.wh || null, whAge: f.whAge || null, access: f.access || null }).catch(() => null); setBusy(false);
     if (r?.ok) { v.setCasas(r.lista); v.setSheet(null); } else setErr(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo guardar.", "Could not save.")); };
-  const elegir = async (id: string) => { const r = await casaElegir(v.op.negocio.id, id).catch(() => null); if (r?.ok) v.setCasas(r.lista); };
+  const elegir = async (id: string) => { setErr(""); const r = await casaElegir(v.op.negocio.id, id).catch(() => null); if (r?.ok) v.setCasas(r.lista); else setErr(r ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); };
   const lista = modo === "list" && v.casas.length > 0, volver = encodeURIComponent(typeof location !== "undefined" ? location.pathname + location.search : "/");
   return (
     <Marco v={v} titulo={E2("Tu casa", "Your home")} sub={E2("Con esto te decimos quién llega hasta ahí y el negocio llega preparado.", "With this we tell you who reaches you and the business comes prepared.")}
-      pie={<div className="flex">{lista ? <Button block onClick={() => v.setSheet(null)}>{E2("Listo", "Done")}</Button> : <Button block disabled={!can || busy} onClick={() => void guardar()}>{busy ? E2("Guardando…", "Saving…") : E2("Guardar casa", "Save home")}</Button>}</div>}>
-      {err && <div role="alert" className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
+      pie={<>{!lista && !can && <div data-te-falta="" className="mb-2 text-center text-[12px] font-bold text-pro-ink">{faltaDeCasa(es, f.address, f.kind, f.tenure)}</div>}<div className="flex">{lista ? <Button block onClick={() => v.setSheet(null)}>{E2("Listo", "Done")}</Button> : <Button block disabled={!can || busy} onClick={() => void guardar()}>{busy ? E2("Guardando…", "Saving…") : E2("Guardar casa", "Save home")}</Button>}</div></>}>
+      {err && <div role="alert" ref={verAviso} className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
       {lista ? (<>
         <div role="radiogroup" aria-label={E2("Tus casas", "Your homes")} className="flex flex-col gap-2">{v.casas.map((x) => <Radio key={x.id} on={v.casa?.id === x.id} t={x.dir} s={casaMeta(x, es)} tag={E2("EN TU CUENTA", "IN YOUR ACCOUNT")} onClick={() => void elegir(x.id)} />)}</div>
         <div className="flex"><Button variant="secondary" icon="plus" onClick={() => setModo("form")}>{E2("Agregar otra casa", "Add another home")}</Button></div>
@@ -541,7 +574,7 @@ export function HojaCasa({ v }: { v: Of }) {
         <Chips k={E2("¿ERES DUEÑO?", "DO YOU OWN IT?")} items={ch("tenure", OWN(es))} help={f.tenure === "inq" ? E2("Para arreglos necesitas el permiso de tu landlord. Te lo pedimos en el Booking; algunos negocios solo trabajan con dueños.", "For repairs you need your landlord’s permission. We ask for it when you book; some businesses only work with owners.") : undefined} />
         <Chips k={E2("CUARTOS", "BEDROOMS")} items={["1", "2", "3", "4", "5+"].map((x) => ({ l: x, on: f.beds === x, onClick: () => setF({ ...f, beds: f.beds === x ? "" : x }) }))} />
         <Chips k={E2("BAÑOS", "BATHROOMS")} items={["1", "1.5", "2", "3+"].map((x) => ({ l: x, on: f.baths === x, onClick: () => setF({ ...f, baths: f.baths === x ? "" : x }) }))} />
-        <div><div className={K}>{E2("PIES² · OPCIONAL", "SQ FT · OPTIONAL")}</div><input aria-label={E2("Pies cuadrados", "Square feet")} inputMode="numeric" value={f.sqft ?? ""} onChange={(e) => setF({ ...f, sqft: e.target.value.replace(/\D/g, "").slice(0, 5) })} placeholder={E2("Ej.: 1400", "E.g. 1400")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" /></div>
+        <div><div className={K}>{E2("PIES² · OPCIONAL", "SQ FT · OPTIONAL")}</div><input aria-label={E2("Pies cuadrados", "Square feet")} inputMode="numeric" value={f.sqft ?? ""} onChange={(e) => setF({ ...f, sqft: tecleo(e.target.value) })} placeholder={E2("Ej.: 1400", "E.g. 1400")} className="mt-2 box-border h-11 w-full rounded-[13px] border border-ink/[.12] px-3.5 font-mono text-[13.5px] font-bold outline-none" />{malEscrito(E2, f.sqft, leerEntero) ? <div role="alert" className="mt-1.5 text-[12px] font-semibold text-danger">{malEscrito(E2, f.sqft, leerEntero)}</div> : null}</div>
         <Chips k={E2("AÑO DE LA CASA", "YEAR BUILT")} items={ch("year", YR(es))} help={f.year === "pre50" || f.year === "50" ? E2("Casas de antes de 1978 pueden tener pintura con plomo: el negocio lo tiene en cuenta al lijar o romper paredes.", "Homes built before 1978 may have lead paint: the business accounts for it when sanding or opening walls.") : undefined} />
         <Chips k={E2("MASCOTAS", "PETS")} items={ch("pets", PETS(es))} />
         <Chips k={E2("CALEFACCIÓN", "HEATING")} items={ch("heat", HEAT(es))} />

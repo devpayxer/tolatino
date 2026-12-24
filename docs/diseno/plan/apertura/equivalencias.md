@@ -59,6 +59,7 @@ Para nosotros: cuando llegue una respuesta, aquí se ve qué pregunta vieja y qu
 | 46 | Mandados entre personas (Mandao) | A-57, A-58, A-62, A-63, A-71 |
 | 47 | Titulares de noticias | A-51 |
 | 48 | Grabar la pantalla para mejorar la web | A-07 |
+| 49 | Un carro que se queda en el taller y nadie recoge | nueva (24 dic); para una entrega futura, no va en la segunda |
 
 ## Contador
 
@@ -77,7 +78,7 @@ Para nosotros: cuando llegue una respuesta, aquí se ve qué pregunta vieja y qu
 | 11 | Apartar y pagar en partes | tiendas |
 | 12 | Ventas a otros estados | tiendas, todo-el-pais (decisión DG) |
 | 13 | Alcohol | alcohol 14 |
-| 14 | El total estimado de un carro | C-06 |
+| 14 | El total de un carro | C-06 |
 | 15 | Reportes de cada mes | C-12 |
 | 16 | Repartidores independientes y mandados | C-13, C-14, C-15, C-16 |
 | 17 | Premio al promotor que trae un negocio | C-11 |

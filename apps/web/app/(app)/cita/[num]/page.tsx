@@ -9,6 +9,11 @@ import { misTarjetas, modoDeOperacion } from "@/lib/cobros";
 import { llave } from "@/lib/llaves-proveedores";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaCita } from "@/lib/puede-cancelar";
+import { urgenciaVista } from "@/lib/urgencia-otra";
+import { txAcceso } from "@/lib/acceso-db";
+import { visitaYaPagada } from "@/lib/planes";
+import { seguridadDe } from "@/lib/seguridad-cita";
+import { NoMeSientoSeguro } from "./NoMeSientoSeguro";
 import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +29,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // 4d: si el negocio cobra con tarjeta, el cliente elige con cuál se retiene lo que aprueba.
   const modo = await modoDeOperacion(num); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = c.est?.dinero.tarjeta && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : null;
+  const urg = c.rubro ? await urgenciaVista(u.id, num) : null; // null si no nació de una urgencia
+  // H-3 · «No me siento seguro»: solo las visitas de Hogar, y solo mientras dura (lo decide el servidor).
+  const seg = c.rubro === "hogar" ? await seguridadDe(u.id, num) : null;
+  // KG · La visita de un plan que ya se pagó: «Cancelar» lo dice y ofrece escribir o pedir ayuda.
+  const pagada = c.plan && cancelaCita(c) && c.cancelar.razon !== "lic_vencida" ? await txAcceso({ usuario: u.id }, (q) => visitaYaPagada(q, num)) : false;
   // 8c · El momento útil para ofrecer los avisos en este teléfono (una vez; nunca al abrir la app por primera vez).
-  return <><Estado franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaCita(c)} es={lang === "es"} />} c={c} yo={[u.first_name, u.last_name].filter(Boolean).join(" ")} es={lang === "es"} cambio={sp.cambio === "1"} pago={pago} /><MomentoAvisos es={lang === "es"} /></>;
+  return <><Estado pagada={pagada} seguridad={seg ? <NoMeSientoSeguro numero={num} s={seg} es={lang === "es"} /> : null} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaCita(c) && !pagada} es={lang === "es"} />} c={c} yo={[u.first_name, u.last_name].filter(Boolean).join(" ")} es={lang === "es"} cambio={sp.cambio === "1"} pago={pago} urg={urg} /><MomentoAvisos es={lang === "es"} /></>;
 }

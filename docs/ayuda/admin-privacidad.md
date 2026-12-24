@@ -9,30 +9,39 @@ Audiencia: equipo. Tema: equipo._
   se vacía (la fila queda sin lo que escribió), qué se seudonimiza («Cuenta borrada», porque la ley o el dinero piden guardarlo) y qué se guarda y
   por qué (auditoría, seguridad, dinero). Lo mismo dicen Privacidad y las tiendas.
 - **Usuarios 360° › Privacidad** trae, de una persona:
-  - **Sus archivos (Descargar mis datos)**: cada pedido, si lo pidió ella o alguien del equipo, cuánto pesó y si lo bajó. Nunca el contenido.
-    **«Exportar sus datos»** (rol con «exportar») baja el MISMO archivo que la persona pide en Mi cuenta, para un pedido que llegó por Soporte; el
-    motivo queda en la auditoría. Se arma en el momento y el navegador lo guarda solo; el enlace sirve **una vez**, **10 minutos**, y solo para
-    quien lo armó (con su permiso revisado otra vez al bajarlo). Cada exportación queda en esta lista como «Lo pidió <nombre> (equipo)» y el
-    archivo sale del almacén al bajarse o al vencer. La persona no la ve en Mi cuenta ni le cuenta para pedir el suyo.
+  - **Sus archivos (Descargar mis datos)**: los 10 pedidos más recientes, si lo pidió ella o alguien del equipo, cuánto pesó y si lo bajó. Nunca el contenido.
+    **«Exportar sus datos»** (rol con «exportar») pide el archivo **para la persona**, con el número de su caso de Soporte (TK-…) abierto, suyo y sobre
+    su cuenta, y un motivo que queda en la auditoría. Es el mismo que ella pide en Mi cuenta: cuando está listo le llega el aviso y **lo baja solo
+    ella**, en Mi cuenta › Privacidad. El equipo no lo baja ni lo ve. El equipo puede pedir uno cada 7 días por persona (Configuración); ese pedido no le
+    gasta a ella el suyo.
   - **Borrado a los 30 días**: si hay un borrado programado, la fecha y quién lo pidió; cuando ya corrió, **la purga**: cuándo, si quedó completa,
     cuántas filas, cuántas tablas se revisaron, cuántos negocios quedaron sin dueño, cuántas fotos salieron del almacenamiento y **cada tabla** con
     sus filas borradas, vaciadas o seudonimizadas.
   - **Lo que se vacía aunque no lleve su nombre**: la purga también vacía lo que la persona escribió en filas de su pedido, su cita o su
-    publicación: las instrucciones de cada producto de un pedido, la nota privada de una cita (aunque la cita siga abierta), la versión anterior de
+    publicación: las instrucciones de cada producto de un pedido, la nota privada de una cita, la versión anterior de
     una publicación o un comentario que editó, lo que le escribió al repartidor, la nota de un pedido de cambio de un evento privado («Cuenta
-    borrada»), la nota de una recomendación y las llaves de los avisos de su teléfono (el aviso queda apagado). **Se queda**, porque es del negocio o
+    borrada»), la nota de una recomendación y las llaves de los avisos de su teléfono (el aviso queda apagado). Si el pedido o la cita sigue en curso (aceptado y sin terminar, o todavía dentro de su plazo para contestar), todo lo de esa operación (la fila misma, las instrucciones, la nota privada y lo escrito al repartidor) espera a que termine, con un plazo por tipo (por ejemplo, una cita que nadie cierra, hasta 30 días después de su fecha); a los 90 días de empezar el borrado (Configuración > Retención) sale igual y se avisa a los Admins. **Se queda**, porque es del negocio o
     del dinero: la fila de cada pedido, línea y evento con sus montos, cantidades y estados; lo que el negocio y el repartidor escribieron; y los
     demás eventos del pedido (por ejemplo, el precio que mandó el negocio).
-  - **Ver como (solo lectura)**: lo mismo que trae su archivo, las primeras filas de cada parte, sin poder cambiar nada. Pide motivo y queda en la
-    auditoría **antes** de ver.
+  - **Ver como (solo lectura)**: de cada parte, **cuántos hay, con quién y la fecha**, según lo que tu rol puede ver; de lo demás, solo cuántos hay.
+    Nunca sale lo que la persona escribió (mensajes, notas, motivos, direcciones) ni sus seguros. Ciudad ve solo gente de su ciudad. Una conversación se
+    lee solo desde su caso abierto (Colas o Soporte), y esa lectura queda en la auditoría. Pide motivo y queda en la auditoría **antes** de ver.
   - **Términos que aceptó**, con versión y fecha.
   - **Avisos que recibe**: los que apagó y si respeta las horas de silencio.
   - **Fusionar cuentas**: ver abajo.
 - **Fusionar cuentas** (una persona con dos cuentas, por ejemplo porque cambió de número): con **«Fusionar con otra cuenta»** escribes el teléfono
   de la cuenta que se queda y el motivo; el pedido entra a **Colas › Cambios sensibles** y lo aplica **otra persona del equipo** (quien lo pidió ve
   «Lo pediste tú»; la base tampoco deja que una sola persona lo pida y lo apruebe). Al aplicarlo, sus pedidos, cobros, direcciones, guardados,
-  reseñas, publicaciones y comentarios de la Comunidad y su lugar en la lista de acceso anticipado pasan a la otra cuenta; lo que no se mueve (puntos, monedas, boletos, mensajes, sesiones) queda en la fusionada con su
+  reseñas, publicaciones y comentarios de la Comunidad y su lugar en la lista de acceso anticipado pasan a la otra cuenta. También pasa **lo que sigue vivo**: los boletos de eventos que no han pasado (con un **QR nuevo**: el anterior ya no entra; el nombre escrito en el boleto no cambia, y su pase de Wallet se actualiza), los que envió y nadie ha
+  recibido, la compra a medias, su RSVP, su lugar en las listas de espera y los cupones canjeados sin usar. Si las dos cuentas tenían RSVP o lista de espera para lo mismo, queda un solo lugar. Si las dos tenían boletos del mismo evento, quedan todos; el tope por persona no frena la fusión, pero después no deja comprar más. A la persona le llega el aviso «Juntamos tus dos cuentas». Lo que no se mueve
+  (la tarjeta guardada, que se vuelve a guardar; puntos y monedas; boletos usados, devueltos o de eventos que ya pasaron; mensajes; sesiones) queda en la fusionada con su
   porqué; la fusionada ya no entra y su teléfono queda libre. Queda anotado quién lo pidió y quién lo aprobó.
+  **Quien la aprueba ve las dos cuentas** (cuál se va y cuál queda) con su teléfono, ciudad, fecha de alta y el enlace a su ficha (sin permiso para ver usuarios, o si es de otra ciudad, el teléfono sale tapado y sin enlace), y dos
+  listas con números: «Se mueve a la cuenta que queda» y «Se queda en la cuenta que se va». **Con un Mandao en camino o programado no se fusiona**: se espera a que termine o la persona lo cancela.
+  **El dinero tampoco se queda en la cuenta que se va.** Si tiene algo de esto, la hoja lo dice en «Falta resolver antes de fusionar» y no se puede aplicar: saldo de repartidor sin pagar, un pago de repartidor en camino, una entrega que está haciendo,
+  un ajuste de saldo sin decidir, un premio por recomendar un negocio que se le debe, un Mandao de cada semana sin terminar, dinero retenido en su tarjeta, el cobro de una renta o de un plan en camino, la garantía de una mesa sin cerrar (la reservación no ha pasado, o está por cobrar, en disputa o por devolver), una devolución sin terminar o un reclamo abierto (una ayuda sin contestar con un
+  pedido, un daño de una renta, una entrega o una disputa del banco). El saldo de repartidor se paga solo el lunes, o antes si la persona toca «Cobrar ahora». Quien no puede ver usuarios solo lee que falta algo. Con todo resuelto, se fusiona. **Las que se fusionaron antes** y dejaron algo atrás salen en Colas, en «Ya fusionadas con algo por resolver» (en Todas y en
+  Cambios sensibles): cuál, a cuál pasó, cuándo y qué falta. Tócala para abrir su ficha; al resolverlo, deja de salir. Las ve quien puede ver usuarios, y solo las de sus ciudades.
   Lo que la cuenta que se va tenía **con la cuenta que queda** no pasa: se queda en la fusionada, tal cual (no se borra ni cambia de estado),
   porque pasarlo dejaría algo que la app no permite. Es: seguirla (o seguir a alguien con quien la que queda tiene un bloqueo, lo haya puesto
   cualquiera de las dos), reseñar o recomendar un negocio
@@ -88,16 +97,16 @@ Audiencia: equipo. Tema: equipo._
 - **Sistema › Configuración › Retención** junta todo lo que dice cuánto se guarda algo, cada valor con sus límites, su valor de fábrica y la
   auditoría al cambiarlo: el archivo (uno cada 7 días; el enlace vale 24 horas), las filas por pasada de la purga, los intentos tras los que una foto que no sale del almacén avisa al equipo (10), los escaneos de la puerta (13
   meses con detalle, luego solo cifras), la foto del documento de un reclamo (90 días después de decidido), las sesiones viejas (400 días), las
-  búsquedas (90 días), los códigos de entrada (7 días; nunca más de 30), y las que ya corrían en su sección (El Compa, errores, la ruta del
+  búsquedas (90 días), los códigos de entrada (7 días; nunca más de 30), la calle, la nota, el motivo escrito y la dirección de internet de una fiesta (30 días después de su fecha; con una ayuda, un caso o una disputa abierta, espera), quién del equipo abrió una ficha o un caso (24 meses), y las que ya corrían en su sección (El Compa, errores, la ruta del
   repartidor, la analítica, notas privadas…).
 - **La purga de las cuentas fusionadas** va con la de la cuenta que quedó, en la misma pasada. Si la versión anterior de la app (durante un despliegue
   o después de una vuelta atrás) purgó una cuenta sin sus fusionadas, la base las señala en ese mismo momento y el barrido de la purga las purga solo
   en el minuto siguiente, igual que la purga normal (cada una con su corrida, que se ve en su Privacidad). No hay nada que hacer.
-- **Las fotos de una cuenta que se purga** salen del almacén **después** de que la purga queda guardada: la purga comprueba, con la cuenta bloqueada,
+- **Las fotos de una cuenta que se purga** salen del almacén **después** de que la purga queda guardada (la foto que la persona puso en un encargo que sigue en curso espera a que termine, o a los 90 días de empezar el borrado, Configuración > Retención): la purga comprueba, con la cuenta bloqueada,
   que sigue vencida y solo entonces anota sus fotos (y las de sus cuentas fusionadas). Si alguien la restaura en el último momento, no se pierde
   ninguna. Con cada foto pública que sale (la original y todos sus tamaños) se le pide también a Cloudflare que deje de guardarla: si no, la
   seguiría dando a quien tenga la dirección hasta un año (Sistema › Salud › Borde de Cloudflare dice cuántas esperan).
-  ninguna. Una foto que el almacén no deja borrar queda anotada y el barrido la reintenta sola; Privacidad dice cuántas esperan salir. Si a medio
+  Una foto que el almacén no deja borrar queda anotada y el barrido la reintenta sola; Privacidad dice cuántas esperan salir. Si a medio
   intento ya salió la foto original y faltan sus tamaños, el reintento los saca todos (la purga anota el ancho de la foto antes de borrarla); si el
   almacén no contesta al leerla, ese intento no borra nada. Cuando las fotos de una purga pasan de los intentos de Configuración › Retención (10 de
   fábrica), se avisa a los Admins **una vez por purga, no por foto** («Alerta: 800 fotos sin salir del almacén», con el enlace a su Privacidad y solo
@@ -117,7 +126,7 @@ Audiencia: equipo. Tema: equipo._
   Sistema › Configuración › Retención.
 
 ## Cómo se usa
-- Un pedido de datos por Soporte: Usuarios 360° de la persona › Privacidad › **Exportar sus datos**, motivo, «Descargar».
+- Un pedido de datos por Soporte: Usuarios 360° de la persona › Privacidad › **Exportar sus datos**, el número de su caso y el motivo. El archivo le llega a ella.
 - Un pedido de borrado por Soporte: Usuarios 360° › Resumen › **Borrar datos** → Cambios sensibles → lo aplica otra persona; 30 días de gracia
   (un Admin puede **Restaurar**); después la purga corre sola y su resultado sale en Privacidad.
 - Dos cuentas de la misma persona: en la cuenta que se va, Privacidad › **Fusionar con otra cuenta**; otra persona lo aplica en Cambios sensibles.
@@ -126,9 +135,9 @@ Audiencia: equipo. Tema: equipo._
 | Caso | Qué pasa |
 |---|---|
 | La persona pidió borrar y entra antes de los 30 días | Se cancela. Si lo pidió To'Latino, no se cancela al entrar. |
-| Pasaron los 30 días | El barrido la purga en el minuto siguiente, por el mapa; Privacidad muestra cada tabla. |
+| Pasaron los 30 días | El barrido la purga en el minuto siguiente, por el mapa; Privacidad muestra cada tabla. Si tiene un pedido, una cita, una renta, un plan o boletos en curso, los datos de esa operación esperan a que termine: la purga dice «Faltan N filas» y se repite una vez al día; a los 90 días de empezar el borrado (Configuración > Retención) salen igual y se avisa a los Admins. |
 | La purga dice «Faltan N filas» | Algo no se pudo vaciar todavía (por ejemplo una conversación de El Compa abierta: se cierra a las 24 h y se vacía en la pasada siguiente). Se reintenta sola. |
-| La cuenta pidió Envíos o Mandaos | En sus Mandaos (envíos personales), los datos de la otra persona de uno ya terminado (nombre, teléfono y dirección) quedan «Cuenta borrada» y vacíos, con los puntos del viaje; uno en curso espera: sale en «Faltan N filas» como shipment_parties.operation_id hasta que termine o se cancele. Un Envío de negocio es del negocio: si la cuenta es de un empleado que lo creó, los datos de su otra persona no cambian y no dejan nada pendiente. |
+| La cuenta pidió Envíos o Mandaos | En sus Mandaos (envíos personales), los datos de la otra persona de uno ya terminado (nombre, teléfono y dirección) quedan «Cuenta borrada» y vacíos, con los puntos del viaje; uno en curso espera: sale en «Faltan N filas» como shipment_parties.operation_id hasta que termine o se cancele, y como mucho hasta 90 días después de empezar el borrado (Configuración > Retención), cuando sale igual. Un Envío de negocio es del negocio: si la cuenta es de un empleado que lo creó, los datos de su otra persona no cambian y no dejan nada pendiente. |
 | Quien pidió la fusión intenta aplicarla | No puede: «Lo pediste tú: lo aplica otra persona del equipo.» |
 | Fusionar una cuenta del equipo | No se puede: primero se le quita el rol en Sistema › Equipo. |
 | Fusionar una cuenta que comentó en la Comunidad o se anotó en la lista de acceso anticipado | Sus comentarios pasan a la otra cuenta, en la misma publicación y el mismo hilo. Su lugar en la lista también, con su número de Fundador y la insignia; si la otra cuenta ya estaba en la lista, se queda con el suyo y el de la fusionada no se mueve. |
@@ -154,6 +163,7 @@ Audiencia: equipo. Tema: equipo._
 | La fusión dice «N filas se quedaron en la fusionada» | Son las de arriba (lo que era con la cuenta que quedó) y lo que la cuenta que quedó ya tenía igual (el mismo guardado, el mismo seguimiento). Nada se borró; siguen en la fusionada tal cual. |
 | La cuenta que se va bloqueó a alguien, o alguien la bloqueó | El bloqueo pasa también a la cuenta que queda, en el mismo sentido; el de la fusionada sigue. Se quitan los seguimientos entre la que queda y esa persona y se cierra su conversación, como al bloquear. Un bloqueo entre las dos cuentas no pasa. |
 | La cuenta que se va es dueña de un negocio o está en su equipo activo | No se fusiona: «La cuenta que se va es dueña o del equipo de “…”: transfiere el negocio (o quítale el acceso en Equipo) antes de fusionar.» |
+| La cuenta que se va tiene dinero o un reclamo sin resolver | No se fusiona: «Antes de fusionar falta resolver esto en la cuenta que se va: …», con cada cosa y qué hacer. Se resuelve y se vuelve a aplicar el mismo pedido. |
 | Una de las dos cuentas tiene una sanción activa | No se fusiona: «La cuenta que se va (o que queda) tiene una sanción activa: resuélvela (o espera a que venza) antes de fusionar.» Una advertencia no cuenta; una sanción que ya venció, tampoco. |
 | Una de las dos se está borrando (por el equipo) | No se fusiona: «La cuenta que se va (o que queda) se está borrando (30 días de gracia, por el equipo): restáurala en Usuarios 360° antes de fusionar, o deja que se borre.» |
 | Una de las dos pidió borrar su cuenta (sus 30 días) | No se fusiona: «La cuenta que se va (o que queda) tiene pedido su borrado (sus 30 días): la persona lo cancela entrando con esa cuenta antes de fusionar, o deja que se borre.» |
@@ -179,7 +189,7 @@ Audiencia: equipo. Tema: equipo._
 | Sancionar una cuenta fusionada (o que se fusiona en ese momento) | No se aplica: «Esa cuenta se fusionó con la de …: sanciona la que quedó (Usuarios 360°). No se guardó nada.» Si la decisión también ocultaba algo, tampoco se ocultó: decide otra vez sin sanción. Una sanción que llega mientras la fusión se aplica espera a que termine y ve la cuenta ya fusionada; una fusión que llega después de una sanción ve la sanción y no fusiona. |
 | El historial de sanciones de una cuenta con fusionadas | Muestra también las de sus cuentas fusionadas, con «de una cuenta fusionada en esta». La escalera sigue a la persona: fusionar no la reinicia. «Levantar» levanta solo las de esta cuenta. |
 | Alguien quiere el archivo de otra persona | No existe para él: cada archivo lo baja solo quien lo pidió. |
-| «Exportar sus datos» y la descarga no empezó | Vuelve a tocar «Exportar sus datos»: arma uno nuevo. El anterior vence solo a los 10 minutos y sale del almacén. |
+| «Exportar sus datos» no se deja pedir | La pantalla dice por qué: el caso no es de esa persona, no es sobre su cuenta o ya está cerrado; ella ya tiene un archivo pedido; o el equipo pidió uno hace menos de 7 días (dice desde qué fecha se puede). |
 | Otra persona del equipo (o alguien sin el permiso «exportar», o de otra ciudad) usa el enlace | No existe para ella: el enlace es solo de quien lo armó, con su permiso y su ciudad revisados al bajarlo. |
 | La persona ya pidió su archivo en Mi cuenta | No choca: el del equipo es aparte y el suyo sigue igual. |
 | Un negocio cuyo único dueño se borró | Queda sin dueño («sin reclamar»), su Pro termina y se puede reclamar. |
@@ -218,31 +228,39 @@ Audiencia: equipo. Tema: equipo._
   30 days, what is emptied (the row stays without what they wrote), what is pseudonymized ("Cuenta borrada", because the law or money requires
   keeping it) and what is kept and why (audit, safety, money). Privacy and the app stores say the same.
 - **Users 360° › Privacy** shows, for a person:
-  - **Their files (Download my data)**: each request, whether they or a team member requested it, its size and whether it was downloaded. Never
-    the content. **"Export their data"** (a role with "export") downloads the SAME file the person requests in My account, for a request that came
-    through Support; the reason goes into the audit log. It is built on the spot and the browser saves it on its own; the link works **once**, for
-    **10 minutes**, and only for whoever built it (their permission is checked again when downloading). Each export stays in this list as
-    "Requested by <name> (team)" and the file leaves storage once downloaded or expired. The person does not see it in My account and it does not
-    count against requesting their own.
+  - **Their files (Download my data)**: the 10 most recent requests, whether they or a team member requested it, its size and whether it was downloaded. Never
+    the content. **"Export their data"** (a role with "export") requests the file **for the person**, with the number of their open Support case
+    (TK-…), which must be theirs and about their account, and a reason that goes into the audit log. It is the same file they request in My account:
+    when it is ready they get the notice and **only they download it**, in My account › Privacy. The team neither downloads nor sees it. The team can
+    request one every 7 days per person (Settings); that request does not use up the person's own.
   - **Deletion after 30 days**: if a deletion is scheduled, the date and who requested it; once it ran, **the purge**: when, whether it was complete,
     how many rows, how many tables were checked, how many businesses were left without an owner, how many photos left storage and **each table**
     with its deleted, emptied or pseudonymized rows.
   - **What is emptied even without their name on it**: the purge also empties what the person wrote in rows of their order, appointment or post:
-    the instructions on each item of an order, the private note of an appointment (even if the appointment is still open), the previous version of a
+    the instructions on each item of an order, the private note of an appointment, the previous version of a
     post or comment they edited, what they wrote to the driver, the note of a change request for a private event ("Cuenta borrada"), the note of a
-    recommendation and the keys of their phone notifications (the notification is turned off). **It stays**, because it belongs to the business or
+    recommendation and the keys of their phone notifications (the notification is turned off). If the order or appointment is still in progress (accepted and not finished, or still within its time to be answered), everything on that operation (the row itself, the instructions, the private note and what was written to the driver) waits until it ends, with a limit for each type (for example, an appointment nobody closes waits until 30 days after its date); 90 days after the deletion started (Settings > Retention) it goes anyway and the Admins are told. **It stays**, because it belongs to the business or
     to the money: the row of each order, line and event with its amounts, quantities and statuses; what the business and the driver wrote; and the
     other events of the order (for example, the price the business sent).
-  - **View as (read-only)**: the same as their file, the first rows of each part, without being able to change anything. It asks for a reason that
-    goes into the audit log **before** viewing.
+  - **View as (read-only)**: for each part, **how many there are, with whom and the date**, depending on what your role can see; for the rest, only how
+    many. What the person wrote (messages, notes, reasons, addresses) and their insurance never show. City managers only see people in their city. A
+    conversation is only read from its open case (Queues or Support), and that read is logged. It asks for a reason that goes into the audit log **before** viewing.
   - **Terms they accepted**, with version and date.
   - **Notifications they get**: the ones they turned off and whether quiet hours apply.
   - **Merge accounts**: see below.
 - **Merge accounts** (one person with two accounts, for example after changing numbers): with **"Merge with another account"** you enter the phone of
   the account that stays and the reason; the request goes to **Queues › Sensitive changes** and **another team member** applies it (the requester
   sees "You requested it"; the database does not let one person request and approve it either). When applied, their orders, payments, addresses,
-  saved items, reviews, Community posts and comments and their early access spot move to the other account; what does not move (points, coins, tickets, messages, sessions) stays on the merged one
+  saved items, reviews, Community posts and comments and their early access spot move to the other account. **What is still active** moves too: tickets for upcoming events (with a **new QR**: the old one no longer works; the name written on the ticket does not change, and its Wallet pass is updated), tickets sent and not yet
+  received, a purchase in progress, RSVPs, waitlist spots and redeemed coupons not used yet. If both accounts had an RSVP or a waitlist spot for the same thing, only one spot stays. If both had tickets for the same event, all of them stay; the per-person limit does not stop the merge, but afterwards it does not allow buying more. The person gets the notice "We merged your two accounts". What does not move
+  (the saved card, which they save again; points and coins; tickets used, refunded or for past events; messages; sessions) stays on the merged one
   with its reason; the merged account can no longer sign in and its phone is freed. Who requested and who approved are recorded.
+  **Whoever approves it sees both accounts** (which one goes away and which one stays) with their phone, city, join date and a link to their page (without permission to view users, or if it is from another city, the phone is masked and there is no link), and two
+  lists with numbers: "Moves to the account that stays" and "Stays in the account that goes away". **With a Mandao on its way or scheduled it is not merged**: wait until it finishes, or the person cancels it.
+  **Money does not stay behind either.** If the account that goes away has any of these, the sheet says so under "To resolve before merging" and it can't be applied: an unpaid driver balance, a driver payout on its way, a delivery they are making, an
+  undecided balance adjustment, a reward owed for referring a business, an active weekly Mandao, money on hold on their card, a rental or plan charge on its way, an open table guarantee (the reservation has not passed, or it is to be charged, disputed or owed back), an unfinished refund, or an open claim (unanswered help with an order, a rental damage, a delivery or a bank
+  dispute). The driver balance is paid automatically on Monday, or sooner if the person taps “Cash out now”. Whoever can't view users only reads that something is missing. Once everything is resolved, it merges. **Accounts merged earlier** that left something behind show up in Queues, under "Already merged with something to resolve" (in All and in Sensitive changes): which one,
+  where it went, when, and what is missing. Tap it to open its page; once resolved, it goes away. Whoever can view users sees them, and only for their cities.
   What the account that goes away had **with the account that stays** does not move: it stays on the merged account as it is (it is not deleted
   and does not change state), because moving it would leave something the app does not allow. That is: following it (or following someone the
   remaining account has a block with, whoever set it), reviewing or recommending one of its businesses (that it owns or is on the team of), the post whose best answer the
@@ -303,11 +321,11 @@ Audiencia: equipo. Tema: equipo._
 - **System › Settings › Retention** gathers everything that says how long something is kept, each value with its limits, its factory value and the
   audit log on change: the file (one every 7 days; the link is valid for 24 hours), rows per purge pass, the attempts after which a photo that won’t leave storage alerts the team (10), door scans (13 months with detail, then
   numbers only), the photo of a claim document (90 days after the decision), old sessions (400 days), searches (90 days), sign-in codes (7 days;
-  never more than 30), and the ones that already ran in their own section (El Compa, errors, the driver's route, analytics, private notes…).
+  never more than 30), a party’s street, note, written reason and internet address (30 days after its date; with an open help request, case or dispute, it waits), who on the team opened a profile or a case (24 months), and the ones that already ran in their own section (El Compa, errors, the driver's route, analytics, private notes…).
 - **The purge of merged accounts** goes with the purge of the account that stayed, in the same pass. If the previous version of the app (during a
   deployment or after a rollback) purged an account without its merged ones, the database flags them at that very moment and the purge sweep purges
   them on its own in the next minute, like the normal purge (each with its run, shown in its Privacy). Nothing to do.
-- **The photos of an account being purged** leave storage **after** the purge is saved: the purge checks, with the account locked, that it is still
+- **The photos of an account being purged** leave storage **after** the purge is saved (a photo the person added to a made-to-order item still in progress waits until it ends, or until 90 days after the deletion started, Settings > Retention): the purge checks, with the account locked, that it is still
   due and only then records its photos (and those of its merged accounts). If someone restores it at the last moment, none is lost.
   With each public photo that leaves (the original and all its sizes) Cloudflare is also asked to stop keeping it: otherwise it would keep serving
   it to anyone with the address for up to a year (System › Health › Cloudflare edge says how many are waiting). A photo that
@@ -331,7 +349,7 @@ Audiencia: equipo. Tema: equipo._
   System › Settings › Retention.
 
 ### How to use it
-- A data request through Support: the person's Users 360° › Privacy › **Export their data**, reason, "Download".
+- A data request through Support: the person's Users 360° › Privacy › **Export their data**, their case number and the reason. The file goes to them.
 - A deletion request through Support: Users 360° › Summary › **Delete data** → Sensitive changes → another person applies it; 30 days of grace (an
   Admin can **Restore**); after that the purge runs on its own and its result shows in Privacy.
 - Two accounts of the same person: on the account that goes away, Privacy › **Merge with another account**; another person applies it in Sensitive changes.
@@ -340,9 +358,9 @@ Audiencia: equipo. Tema: equipo._
 | Case | What happens |
 |---|---|
 | The person asked to delete and signs in before 30 days | It is cancelled. If To'Latino requested it, signing in does not cancel it. |
-| 30 days passed | The sweep purges it the next minute, by the map; Privacy shows each table. |
+| 30 days passed | The sweep purges it the next minute, by the map; Privacy shows each table. If it has an order, appointment, rental, plan or tickets in progress, that operation's data waits until it ends: the purge says "N rows left" and runs again once a day; 90 days after the deletion started (Settings > Retention) it goes anyway and the Admins are told. |
 | The purge says "N rows missing" | Something could not be emptied yet (for example an open El Compa conversation: it closes after 24 h and is emptied on the next pass). It retries on its own. |
-| The account requested Deliveries or Mandaos | On its Mandaos (personal deliveries), the other person's details on one that already ended (name, phone and address) become "Cuenta borrada" (Deleted account) and empty, along with the trip's points; one still in progress waits: it shows in "N rows missing" as shipment_parties.operation_id until it ends or is cancelled. A business Delivery belongs to the business: if the account is an employee's who created it, its other person's details do not change and leave nothing pending. |
+| The account requested Deliveries or Mandaos | On its Mandaos (personal deliveries), the other person's details on one that already ended (name, phone and address) become "Cuenta borrada" (Deleted account) and empty, along with the trip's points; one still in progress waits: it shows in "N rows left" as shipment_parties.operation_id until it ends or is cancelled, and at most until 90 days after the deletion started (Settings > Retention), when it goes anyway. A business Delivery belongs to the business: if the account is an employee's who created it, its other person's details do not change and leave nothing pending. |
 | The requester tries to apply the merge | They cannot: "You requested it: another team member applies it." |
 | Merging a team account | Not allowed: first remove their role in System › Team. |
 | Merging an account that commented in the Community or joined the early access list | Their comments move to the other account, on the same post and in the same thread. Their spot on the list moves too, with its Founder number and badge; if the other account was already on the list, it keeps its own and the merged one's does not move. |
@@ -368,6 +386,7 @@ Audiencia: equipo. Tema: equipo._
 | The merge says "N rows stayed on the merged account" | They are the ones above (what was with the account that remained) and what the remaining account already had the same (the same saved item, the same follow). Nothing was deleted; they stay on the merged account as they are. |
 | The account that goes away blocked someone, or someone blocked it | The block also moves to the remaining account, in the same direction; the merged account's stays. Follows between the remaining account and that person are removed and their conversation is closed, as when blocking. A block between the two accounts does not move. |
 | The account that goes away owns a business or is on its active team | It is not merged: «La cuenta que se va es dueña o del equipo de “…”: transfiere el negocio (o quítale el acceso en Equipo) antes de fusionar.» (the account that goes away owns or is on the team of "…": transfer the business, or remove its access in Team, before merging). |
+| The account that goes away has unresolved money or an open claim | It is not merged: «Antes de fusionar falta resolver esto en la cuenta que se va: …» (this must be resolved first in the account that goes away), listing each item and what to do. Resolve it and apply the same request again. |
 | One of the two accounts has an active sanction | It is not merged: «La cuenta que se va (o que queda) tiene una sanción activa: resuélvela (o espera a que venza) antes de fusionar.» (the account that goes away, or stays, has an active sanction: resolve it, or wait for it to expire, before merging). A warning does not count; an expired sanction does not either. |
 | One of the two is being deleted (by the team) | It is not merged: «La cuenta que se va (o que queda) se está borrando (30 días de gracia, por el equipo): restáurala en Usuarios 360° antes de fusionar, o deja que se borre.» (being deleted by the team: restore it in Users 360° before merging, or let it be deleted). |
 | One of the two asked to delete its account (its 30 days) | It is not merged: «La cuenta que se va (o que queda) tiene pedido su borrado (sus 30 días): la persona lo cancela entrando con esa cuenta antes de fusionar, o deja que se borre.» (deletion requested: the person cancels it by signing in with that account before merging, or let it be deleted). |
@@ -393,7 +412,7 @@ Audiencia: equipo. Tema: equipo._
 | Sanctioning a merged account (or one being merged at that moment) | It is not applied: «Esa cuenta se fusionó con la de …: sanciona la que quedó (Usuarios 360°). No se guardó nada.» If the decision also hid something, it was not hidden either: decide again without a sanction. A sanction that arrives while the merge is being applied waits for it to finish and sees the account already merged; a merge that arrives after a sanction sees the sanction and does not merge. |
 | The sanction history of an account with merged accounts | It also shows those of its merged accounts, with "from an account merged into this one". The ladder follows the person: merging does not reset it. "Lift" only lifts this account's. |
 | Someone wants another person's file | It does not exist for them: each file is downloaded only by whoever requested it. |
-| "Export their data" and the download did not start | Tap "Export their data" again: it builds a new one. The previous one expires on its own after 10 minutes and leaves storage. |
+| "Export their data" cannot be requested | The screen says why: the case is not that person's, is not about their account or is already closed; they already have a file requested; or the team requested one less than 7 days ago (it says from which date it can be requested). |
 | Another team member (or someone without the "export" permission, or from another city) uses the link | It does not exist for them: the link belongs to whoever built it, with their permission and city checked when downloading. |
 | The person already requested their file in My account | No conflict: the team's export is separate and theirs stays the same. |
 | A business whose only owner was deleted | It is left without an owner ("unclaimed"), its Pro ends and it can be claimed. |

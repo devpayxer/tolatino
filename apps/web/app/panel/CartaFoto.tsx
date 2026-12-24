@@ -6,9 +6,11 @@ import * as UI from "@tolatino/ui";
 import { useCallback, useEffect, useRef, useState, useTransition, type ComponentProps } from "react";
 import type { PlatoCarta, VistaCarta } from "@/lib/carta-foto";
 import { CLASE_IMPUESTO_NOMBRE, CLASES_IMPUESTO } from "@/lib/clases-impuesto";
+import { cajaDinero, leerDinero, LIM_NUM, usd } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { subirFotoCarta } from "@/lib/subir-foto";
 import { cartaAplicar, cartaDescartar, cartaEmpezar, cartaVer } from "./acciones-carta";
+import { avisoPanel } from "../_aviso/avisoPanel";
 
 const { PanelBloques } = UI;
 type Bloque = ComponentProps<typeof PanelBloques>["bloques"][number];
@@ -18,7 +20,9 @@ type Plato = { k: string; nombre: string; desc: string; precio: string; tamanos:
 type Seccion = { nombre: string; platos: Plato[] };
 const MAX = 6;
 const escrito = (c: number | null) => (c === null ? "" : (c / 100).toFixed(2));
-const vale = (t: string, cero = false) => /^\$?\s*\d{1,5}(\.\d{1,2})?$/.test(t.trim()) && (cero || Number(t.replace(/[$\s]/g, "")) > 0);
+// El mismo lector y el mismo tope que el servidor (lib/carta-foto.ts › precio).
+const leido = (t: string, cero = false) => leerDinero(t, cero ? LIM_NUM.cartaOpcion : LIM_NUM.carta), vale = (t: string, cero = false) => leido(t, cero).ok;
+const enUsd = (t: string) => { const r = leido(t); return r.ok ? usd(r.v) : undefined; };
 const falta = (p: Plato) => p.nombre.trim().length < 2 || (p.tamanos.length ? p.tamanos.some((o) => !vale(o.precio)) : !vale(p.precio)) || p.opciones.some((o) => !vale(o.precio, true));
 
 export function CartaFoto({ negocio, es, onVolver, onAMano, onListo }: { negocio: string; es: boolean; onVolver: () => void; onAMano: () => void; onListo: (platos: number) => void }) {
@@ -81,7 +85,7 @@ export function CartaFoto({ negocio, es, onVolver, onAMano, onListo }: { negocio
   const B: Bloque[] = [{ type: "head", eye: E2("MENÚ", "MENU"), t: E2("Leer tu carta de una foto", "Read your menu from a photo"), onBack: onVolver,
     s: E2("Sacamos los platos y precios de tu carta. Tú los revisas antes de que entren a tu menú.", "We take the items and prices from your menu. You review them before they go on your menu.") }];
   const aMano = { l: E2("Escribirlos a mano", "Type them by hand"), v: "secondary", onClick: onAMano };
-  if (mal) B.push({ type: "note", tone: "danger", t: mal });
+  if (mal) B.push(avisoPanel(mal));
   if (listo !== null) {
     B.push({ type: "empty", icon: "check", t: listo === 1 ? E2("1 plato en tu menú", "1 item on your menu") : E2(`${listo} platos en tu menú`, `${listo} items on your menu`),
       s: E2("Están ocultos. Revisa sus fotos y lo que llevan, enciende la venta de cada plato y muestra su categoría cuando quieras.", "They’re hidden. Check their photos and what’s in them, turn on sales for each item, and show its category when you’re ready."),
@@ -106,13 +110,13 @@ export function CartaFoto({ negocio, es, onVolver, onAMano, onListo }: { negocio
         B.push({ type: "rows", items: [{ key: p.k, t: p.nombre || E2("Plato sin nombre", "Item with no name"), s: p.desc || undefined, dim: !p.va,
           m: [no ? E2(`NO SE LEYÓ: ${no}`, `NOT READ: ${no}`) : "", p.ya ? E2("YA ESTÁ EN TU MENÚ", "ALREADY ON YOUR MENU") : ""].filter(Boolean).join(" · ") || undefined, mFg: no ? "var(--tl-pro-ink)" : undefined,
           sel: { on: p.va, onClick: () => plato(p.k, { va: !p.va }) }, tag: f ? E2("FALTA", "MISSING") : null, tone: "danger",
-          r: p.tamanos.length ? E2(`${p.tamanos.length} tamaños`, `${p.tamanos.length} sizes`) : vale(p.precio) ? `$${p.precio.replace(/[$\s]/g, "")}` : undefined, onClick: () => setAb(abierto ? null : p.k) }] });
+          r: p.tamanos.length ? E2(`${p.tamanos.length} tamaños`, `${p.tamanos.length} sizes`) : enUsd(p.precio), onClick: () => setAb(abierto ? null : p.k) }] });
         if (!abierto) continue;
         B.push({ type: "field", k: E2("NOMBRE", "NAME"), val: p.nombre, max: 60, onChange: (x) => plato(p.k, { nombre: x }) },
           { type: "field", k: E2("DESCRIPCIÓN", "DESCRIPTION"), val: p.desc, max: 140, area: true, rows: 2, onChange: (x) => plato(p.k, { desc: x }) });
-        if (!p.tamanos.length) B.push({ type: "field", k: E2("PRECIO", "PRICE"), val: p.precio, max: 9, pre: "$", im: "decimal", ph: "0.00", onChange: (x) => plato(p.k, { precio: x }) });
+        if (!p.tamanos.length) B.push(cajaDinero(E2, { k: E2("PRECIO", "PRICE"), val: p.precio, ...LIM_NUM.carta, cero: false, ph: "0.00", onChange: (x) => plato(p.k, { precio: x }) }));
         const lista = (campo: "tamanos" | "opciones", rot: string) => p[campo].forEach((o, j) => B.push(
-          { type: "field", k: `${rot} · ${o.n}`, val: o.precio, max: 9, pre: "$", im: "decimal", ph: "0.00", onChange: (x) => plato(p.k, { [campo]: p[campo].map((q, h) => (h === j ? { ...q, precio: x } : q)) }) },
+          cajaDinero(E2, { k: `${rot} · ${o.n}`, val: o.precio, ...(campo === "opciones" ? LIM_NUM.cartaOpcion : LIM_NUM.carta), cero: campo === "opciones", ph: "0.00", onChange: (x) => plato(p.k, { [campo]: p[campo].map((q, h) => (h === j ? { ...q, precio: x } : q)) }) }),
           { type: "acts", items: [{ l: E2(`Quitar «${o.n}»`, `Remove “${o.n}”`), v: "ghost", onClick: () => plato(p.k, { [campo]: p[campo].filter((_, h) => h !== j) }) }] }));
         lista("tamanos", E2("TAMAÑO", "SIZE")); lista("opciones", E2("OPCIÓN, LO QUE SUMA", "OPTION, WHAT IT ADDS"));
         B.push({ type: "acts", items: [{ l: E2("Listo", "Done"), v: "secondary", onClick: () => setAb(null) }] });
@@ -123,8 +127,14 @@ export function CartaFoto({ negocio, es, onVolver, onAMano, onListo }: { negocio
     B.push({ type: "note", tone: "info", t: E2("Entran ocultos y sin alérgenos marcados: eso lo dices tú en cada plato. Lo que cambies aquí se guarda al agregarlos.", "They go in hidden, with no allergens marked: you say that on each item. What you change here is saved when you add them.") });
     if (quitar) B.push({ type: "note", tone: "danger", t: E2("Se borran esta lista y sus fotos. Tu menú no cambia.", "This list and its photos are deleted. Your menu doesn’t change.") },
       { type: "acts", items: [{ l: E2("Sí, descartar", "Yes, discard"), v: "danger", off: pend, onClick: descartar }, { l: E2("Seguir revisando", "Keep reviewing"), v: "secondary", onClick: () => setQuitar(false) }] });
-    else B.push({ type: "acts", items: [{ l: pend ? E2("Agregando…", "Adding…") : van.length === 1 ? E2("Agregar 1 plato al menú", "Add 1 item to the menu") : E2(`Agregar ${van.length} platos al menú`, `Add ${van.length} items to the menu`), v: "primary", icon: "check",
+    else {
+      // Con «Agregar» apagado, el porqué va justo encima: lo de arriba queda lejos en una carta larga.
+      const porque = [!van.length ? E2("marca al menos un plato", "mark at least one item") : "", faltan ? (faltan === 1 ? E2("el nombre o el precio de 1 plato", "the name or price of 1 item") : E2(`el nombre o el precio de ${faltan} platos`, `the name or price of ${faltan} items`)) : "",
+        v.clase && !clase ? E2("elegir qué son, para el impuesto", "choose what they are, for tax") : ""].filter(Boolean).join(" · ");
+      if (porque) B.push({ type: "note", tone: "warn", t: E2(`Para agregar falta: ${porque}.`, `To add, you still need: ${porque}.`) });
+      B.push({ type: "acts", items: [{ l: pend ? E2("Agregando…", "Adding…") : van.length === 1 ? E2("Agregar 1 plato al menú", "Add 1 item to the menu") : E2(`Agregar ${van.length} platos al menú`, `Add ${van.length} items to the menu`), v: "primary", icon: "check",
       off: pend || !van.length || !!faltan || (v.clase && !clase), onClick: agregar }, { l: E2("Descartar", "Discard"), v: "ghost", off: pend, onClick: () => setQuitar(true) }] });
+    }
   } else {
     if (L?.estado === "fallo") B.push({ type: "note", tone: "warn", t: L.motivo === "nada" ? E2("No encontramos platos en esas fotos. Prueba con una más cerca, derecha y con buena luz.", "We found no items in those photos. Try one that’s closer, straight and well lit.")
       : L.motivo === "tope" ? E2("Hoy ya no podemos leer más cartas. Prueba mañana o escribe tus platos a mano.", "We can’t read any more menus today. Try tomorrow or type your items by hand.")

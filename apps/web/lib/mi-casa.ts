@@ -7,7 +7,9 @@ import "server-only";
    · Agregar y editar la casa sigue siendo guardarCasa (lib/oficios-publico.ts): una sola validación. */
 import type { PoolClient } from "pg";
 import type { Bi } from "./confianza-comun";
+import { LIM_NUM, leerDinero } from "./dinero-comun";
 import { db, tx } from "./db";
+import { HASTA, VIVA } from "./garantia-reclamo";
 
 type Q = Pick<PoolClient, "query">;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -112,19 +114,13 @@ export async function quitarEquipo(userId: string, id: string): Promise<boolean>
 /* ── «Lo hice yo» ── */
 export type Apunte = { id: string; ymd: string; que: string; costo: number | null; nota: string | null; equipo: string | null };
 export type ApunteIn = { fecha: string; que: string; costo?: string | null; nota?: string | null; equipo?: string | null };
-/* «24.99», «24,99», «1,250» y «$1,250.50» en centavos; lo que no se entiende es NaN (se dice, no se adivina). */
-export function costoDeTexto(x: unknown): number {
-  const s = String(x ?? "").replace(/[$\s]/g, ""), t = /^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(s) ? s.replace(/,/g, "") : /^\d+([.,]\d{1,2})?$/.test(s) ? s.replace(",", ".") : "";
-  const n = t ? Math.round(Number(t) * 100) : NaN;
-  return n <= 100_000_000 ? n : NaN;
-}
 export type Pagina<T> = { filas: T[]; sigue: string | null };
 export async function anotar(userId: string, casa: string, p: ApunteIn): Promise<Res> {
   if (!esId(userId) || !esId(casa)) return { ok: false, msg: NO };
-  const que = limpiar(p?.que, 80), nota = limpiar(p?.nota, 300) || null, costo = String(p?.costo ?? "").trim() ? costoDeTexto(p.costo) : null, equipo = p?.equipo || null;
+  const que = limpiar(p?.que, 80), nota = limpiar(p?.nota, 300) || null, lc = String(p?.costo ?? "").trim() ? leerDinero(p.costo, LIM_NUM.costoCasa) : null, costo = lc?.ok ? lc.v : null, equipo = p?.equipo || null;
   if (que.length < 2) return { ok: false, msg: { es: "Escribe qué se hizo.", en: "Type what was done." } };
   if (!fechaOk(p?.fecha)) return { ok: false, msg: { es: "Elige la fecha (hoy o antes).", en: "Pick the date (today or before)." } };
-  if (Number.isNaN(costo)) return { ok: false, msg: { es: "Revisa cuánto costó.", en: "Check the cost." } };
+  if (lc && !lc.ok) return { ok: false, msg: lc.msg };
   if (equipo && !esId(equipo)) return { ok: false, msg: NO };
   return tx(async (c) => {
     await candado(c, userId);
@@ -159,8 +155,7 @@ export type CitaCasa = { numero: string; negocio: string; svc: Bi; ymd: string; 
 const CITA = `select o.id::text as k, to_char(o.scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as iso, o.number as numero, b.name as negocio, coalesce(o.details->'svc', jsonb_build_object('es', '', 'en', '')) as svc,
          (o.scheduled_at at time zone ci.timezone)::date::text as ymd, case when o.status = 'done' then 'done' else 'ok' end as st, coalesce(o.total_cents, 0) as total,
          case when w.operation_id is not null and o.status = 'done' and o.done_at is not null then jsonb_build_object('meses', w.months, 'cubre', w.covers, 'noCubre', w.excludes,
-              'hasta', ((o.done_at at time zone ci.timezone)::date + make_interval(months => w.months))::date::text,
-              'vigente', ((o.done_at at time zone ci.timezone)::date + make_interval(months => w.months))::date >= (now() at time zone ci.timezone)::date) end as garantia
+              'hasta', ${HASTA("w.months")}::text, 'vigente', ${VIVA("w.months")}) end as garantia
     from operations o join businesses b on b.id = o.business_id join cities ci on ci.id = o.city_id left join operation_warranties w on w.operation_id = o.id
    where o.user_id = $1 and o.kind = 'appointment' and o.details->>'rubro' = 'hogar' and o.details#>>'{casa,id}' = $2 and o.status in ('confirmed', 'done') and coalesce(o.status_detail, '') <> 'noshow'`;
 export async function historialCasa(userId: string, casa: string, cursor: string | null = null): Promise<Pagina<CitaCasa> | null> {

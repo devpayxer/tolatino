@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db, tx } from "./db";
-import { HORAS_LLAVE_STRIPE as HORAS_LLAVE, soltarSuelta, SUELTA_ESPERA_MIN, type ContextoSuelta, type Suelta } from "./cobros";
+import { HORAS_LLAVE_STRIPE as HORAS_LLAVE, rentaDeMasDicho, soltarSuelta, SUELTA_ESPERA_MIN, type ContextoSuelta, type Suelta } from "./cobros";
 import { pasarela } from "./pagos/pasarela";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 
@@ -22,7 +22,7 @@ import { tarjetaParaCobrar } from "./tarjeta-viva";
    que contestó (lib/consulta-pasarela.ts › veredicto): salió → se cierra hecha por este mismo cierre (marcarHecho + lo del flujo, una vez); el banco dijo
    que no → rechazada (el flujo hace lo de un «no»); no está en Stripe (y se mandó con el dato y pasó el margen) → rechazada «nunca llegó» (nada salió:
    el siguiente cobro del objeto puede salir; el flujo no lo cuenta como rechazo); en curso, varios o sin respuesta → sigue en camino con su alerta. */
-export type TipoCobro = "plan" | "renta" | "patrocinio_negocio" | "patrocinio_evento";
+export type TipoCobro = "plan" | "renta" | "patrocinio_negocio" | "patrocinio_evento" | "mesa"; // mesa: la garantía de una reservación (C-11a, lib/mesa-garantia.ts)
 type Bi = { es: string; en: string };
 export type Intencion = {
   id: string; kind: TipoCobro; ref: string; para: string; op: string | null; negocio: string; ciudad: string | null; payer: string; monto: number; fee: number;
@@ -44,6 +44,7 @@ import { qAcceso } from "@/lib/acceso-db";
 const QUE: Record<TipoCobro, Bi> = {
   plan: { es: "el plan", en: "the plan" }, renta: { es: "la renta", en: "the rental" },
   patrocinio_negocio: { es: "la renovación del patrocinio", en: "the sponsorship renewal" }, patrocinio_evento: { es: "la renovación del patrocinio del evento", en: "the event sponsorship renewal" },
+  mesa: { es: "la garantía de una mesa", en: "a table guarantee" },
 };
 
 export type Anotar = {
@@ -495,6 +496,7 @@ export async function soltarDepositoDe(id: string, pi: string, x: ContextoSuelta
 }
 /* Lo que pasó con el depósito, una vez: soltado, o con su alerta suelta:<pi> (la abre soltarSuelta). Sin una ni otra queda sin anotar: el barrido lo retoma. */
 async function finDeposito(id: string, s: Suelta) {
+  if (s.e === "cobrada" && s.falta) return; // S-82 · se devuelve solo y su devolución no quedó anotada: sin cerrar, el barrido la retoma pasada la gracia.
   if (s.e === "liberada") await db().query(`update offsession_charges set hold_end = 'released' where id = $1::bigint and hold_end is null`, [id]);
   else await db().query(`update offsession_charges c set hold_end = 'alert' where c.id = $1::bigint and c.hold_end is null
                            and exists (select 1 from money_alerts m where m.kind = 'hold_stuck' and m.subject_id = 'suelta:' || c.hold_pi)`, [id]);
@@ -577,10 +579,34 @@ export async function noAplica(a: Intencion, porque: string, detalle: Bi, alHace
   if (r.ok && !r.ya) await alertaSinAplicar(a, detalle);
   return r.ok;
 }
+/* S-82 (24 dic) · Lo de una renta que el cliente no debía se le devuelve solo (cobros › anotarRentaDeMas, en la transacción que lo puso en el libro): la alerta
+   queda como rastro y lo dice; lo demás lo decide el equipo. */
 export async function alertaSinAplicar(a: Intencion, detalle: Bi) {
+  const solo = a.kind === "renta" ? await rentaDeMasDicho(a.id).catch(() => null) : null;
   await (await import("./dinero-alertas")).alertar("offsession_unapplied", a.idem, { monto: a.monto, negocio: a.negocio, ciudad: a.ciudad, detalle: {
-    es: `Se cobró ${QUE[a.kind].es} (${money(a.monto)}) cuando ya no aplicaba: ${detalle.es} No se aplicó. Decide si se devuelve.`,
-    en: `${QUE[a.kind].en[0]!.toUpperCase()}${QUE[a.kind].en.slice(1)} was charged (${money(a.monto)}) when it no longer applied: ${detalle.en} It was not applied. Decide whether to refund it.` } }).catch(() => undefined);
+    es: `Se cobró ${QUE[a.kind].es} (${money(a.monto)}) cuando ya no aplicaba: ${detalle.es} No se aplicó. ${solo?.es ?? "Decide si se devuelve."}`,
+    en: `${QUE[a.kind].en[0]!.toUpperCase()}${QUE[a.kind].en.slice(1)} was charged (${money(a.monto)}) when it no longer applied: ${detalle.en} It was not applied. ${solo?.en ?? "Decide whether to refund it."}` } }).catch(() => undefined);
+}
+/* 23 dic (plan cta2) · Lo que Stripe cobró con la verificación de quien ya no manda en el negocio: no se aplica y se devuelve solo. Primero la devolución anotada (una por
+   cobro), después la intención y la verificación cerradas, y al final la pasarela: cortado donde sea, la siguiente vuelta llega a lo mismo. El equipo de dinero lo sabe. */
+export async function devolverSinAplicar(a: Intencion, pi: string): Promise<void> {
+  const RS = await import("./revision-pasarela");
+  const dev = await tx((c) => RS.anotarDevolucionSinAplicar(c, { t: "offsession_charges", id: a.id, pi, monto: a.monto, negocio: a.negocio, ciudad: a.ciudad ?? null }));
+  await rechazarSinCobro(a.id, "devuelto");
+  await cerrarVerif(pi, true);
+  await (await import("./dinero-alertas")).alertar("offsession_unapplied", a.idem, { monto: a.monto, negocio: a.negocio, ciudad: a.ciudad, detalle: {
+    es: `Se cobró ${QUE[a.kind].es} (${money(a.monto)}, ${pi}) a quien pagaba antes de cambiar el dueño: no se aplicó y su devolución sale sola. Mira en Stripe que haya salido.`,
+    en: `${QUE[a.kind].en[0]!.toUpperCase()}${QUE[a.kind].en.slice(1)} was charged (${money(a.monto)}, ${pi}) to whoever paid before the owner changed: it was not applied and its refund goes out by itself. Check in Stripe that it went out.` } }).catch(() => undefined);
+  if (dev) await RS.ejecutarDevolucionSobra(dev);
+}
+/* 23 dic (plan cta2) · La renovación que ya salió hacia Stripe y es de quien ya no puede pagar: no se vuelve a mandar; se pregunta (consulta-pasarela › preguntarDelAnterior) y, si
+   se cobró, se devuelve; si no, queda fallida; sin respuesta, false: sigue en camino hasta la siguiente vuelta. Nunca se aplica. */
+export async function cerrarDelAnterior(a: Intencion): Promise<"devuelta" | "sin_cobro" | false> {
+  const q = await (await import("./consulta-pasarela")).preguntarDelAnterior("offsession_charges", a);
+  if (q.e === "calla") { if (a.vieja) await alertaVieja(a); return false; }
+  if (q.e === "hecho") { await devolverSinAplicar(a, q.pi); return "devuelta"; }
+  await rechazarSinCobro(a.id, q.motivo);
+  return "sin_cobro";
 }
 /* 29 nov (LAUNCH 9q, revisión de 0243 (3)) · Con una verificación del banco viva no hay alerta: quien paga todavía puede confirmarla (no es «Stripe no
    contesta»); al vencer, su flujo la cierra y, si algo queda en camino, la consulta vuelve a mirarla y alerta entonces. */
@@ -601,7 +627,7 @@ export async function barrerCobrosFuera(): Promise<number> {
   const uno = async (x: { id: string; kind: TipoCobro }) => {
     const a = await intencion(x.id);
     if (!a || a.st !== "pending") return;
-    if (await termina(a, true)) n++;
+    if (await terminarIntencion(a, true)) n++;
   };
   // 29 nov (LAUNCH 9q, revisión de 0243 (1)) · Primero lo de verdad (Stripe no contestó, el proceso se cortó, la verificación con quien paga delante o ya
   // vencida): las que esperan a quien no está con su verificación viva (ESPERA_LARGA_SQL) no entran aquí, ni ocupan las tandas de las demás.
@@ -690,9 +716,10 @@ export async function barrerCobrosFuera(): Promise<number> {
 }
 /* Pasos 2 y 3 de una intención, por el flujo que la anotó (también con lo que contestó la consulta). true = quedó hecha. 9t9 · El barrido (lanzar) deja que
    el error llegue a su ayudante (la tarea sale fallida); la consulta lo anota y sigue, como siempre. */
-async function termina(a: Intencion, lanzar = false): Promise<boolean> {
+async function terminarIntencion(a: Intencion, lanzar = false): Promise<boolean> {
   const f = async (): Promise<boolean> => a.kind === "plan" ? (await import("./planes")).terminarCobroPlan(a)
     : a.kind === "renta" ? (await (await import("./rentas")).terminarCobroRenta(a, true)).ok
+    : a.kind === "mesa" ? (await import("./mesa-garantia")).terminarCobroMesa(a)
     : (await import("./patrocinio")).terminarRenovacionSuelta(a);
   if (lanzar) return f();
   return f().catch((e) => { console.error("[cobro-fuera]", a.kind, a.id, e instanceof Error ? e.message : e); return false; });
@@ -712,7 +739,7 @@ export async function resolverCobroFuera(id: string, o: import("./consulta-pasar
     if (a.kind === "patrocinio_negocio") await (await import("./patrocinio")).renovacionConsultada(a.ref).catch(() => undefined);
     if (a.kind === "patrocinio_evento") await (await import("./patrocinio-evento")).renovacionConsultadaEvt(a.ref).catch(() => undefined);
     const b = await intencion(id);
-    if (b?.st === "pending") await termina(b);
+    if (b?.st === "pending") await terminarIntencion(b);
   }
   const b = await intencion(id);
   const quedo: Quedo = b?.st === "done" ? "hecha" : b?.st === "failed" ? (b.err === "nunca_llego" ? "no_llego" : b.err === "devuelto" ? "devuelto" : "fallida") : "sigue";

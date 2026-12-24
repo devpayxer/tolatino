@@ -1,5 +1,7 @@
+import { TIENE_SUB_A_LA_VISTA } from "@/lib/visible-publico";
 import { NextResponse, type NextRequest } from "next/server";
 import { ejemplos, entender, negocios, resaltar, sugerirCatalogo, tendencias, tsq } from "@/lib/buscar";
+import { mandaProblema, problema } from "@/lib/buscar-problema";
 import { platos, porQue } from "@/lib/buscar-platos";
 import { categorias } from "@/lib/directorio";
 import { idioma } from "@/lib/idioma";
@@ -29,6 +31,8 @@ export type PvBuscar =
 export type FilaSug = { seccion: string; kind: "sub" | "cat" | "none" | "biz" | "item" | "evt"; parts: [string, string, string]; image: string | null; icon: string | null; meta: string; right: string | null; rightColor: string | null; href: string; pv?: PvBuscar };
 export type SugBuscar = {
   filas: FilaSug[]; total: number; parcial?: boolean; intenciones: string[];
+  /* H-2 · Lo peligroso del hogar: la línea del 911 y la urgencia, antes que nada. */
+  peligro?: { linea: string; href: string | null } | null;
   conteos?: { biz: number; items: number; evts: number }; tarjetas?: Tarjeta[]; textos?: { hoy: string; llamar: string };
 };
 /* 9t-2 · `voz`: el micrófono del desplegable (lo que la persona contestó al aviso o eligió en Privacidad, users.voice_search; null = sale el
@@ -65,11 +69,18 @@ export async function GET(req: NextRequest) {
   const cat = cats.find((c) => c.slug === catParam)?.id ?? null;
   const E = await entender(q, true);
   const G = E.grupos;
-  const [r, C, P, EV] = await Promise.all([
+  let [r, C, P, EV, PB] = await Promise.all([
     negocios(E, { punto: loc, cat, limite: 4, vivo: true }), sugerirCatalogo(E, CIUDAD, cat),
     platos(E, { punto: loc, cat, limite: 3, vivo: true, userId: u?.id ?? null }),
     G.length && !cat ? buscarEventos(tsq(G, true, true), loc, "all", u?.id ?? null, es, 2) : Promise.resolve({ items: [] as TarjetaEvt[], total: 0 }),
+    problema(q, CIUDAD, cat),
   ]);
+  // H-2 · Del problema al oficio, igual que en los resultados (la sugerencia nunca promete otra cosa).
+  const prob = mandaProblema(PB, r, P) ? PB : null;
+  if (prob) {
+    r = prob.oficio ? await negocios(E, { punto: loc, limite: 4, oficio: prob.oficio.id, vivo: true }) : { items: [], total: 0, parcial: false };
+    C = { subs: prob.oficio ? [{ ...prob.oficio, score: 0 }] : [], vacias: prob.falta ? [{ ...prob.falta, score: 1 }] : [], cats: [] };
+  }
   const catSlug = (id: string) => cats.find((c) => c.id === id)?.slug ?? "";
   const filas: FilaSug[] = [];
   const subs = C.subs.slice(0, 3);
@@ -78,7 +89,7 @@ export async function GET(req: NextRequest) {
   // La vista previa de una subcategoría nombra sus negocios (Pro primero, luego los mejor calificados), en la ciudad que se ve.
   const nombres = drop && subs.length ? new Map((await db().query<{ sub: string; names: string[] }>(
     `select s.sub, coalesce((select array_agg(z.name) from (select b.name from businesses b join business_stats_cache st on st.business_id = b.id
-        where b.city_id = $1 and b.status = 'active' and s.sub = any(b.subcategory_ids) order by st.plan = 'pro' desc, st.rating_avg desc nulls last, b.id limit 3) z), '{}') as names
+        where b.city_id = $1 and b.status = 'active' and ${TIENE_SUB_A_LA_VISTA("b", "array[s.sub]")} order by st.plan = 'pro' desc, st.rating_avg desc nulls last, b.id limit 3) z), '{}') as names
        from unnest($2::text[]) s(sub)`, [CIUDAD, subs.map((s) => s.id)])).rows.map((x) => [x.sub, x.names])) : null;
   for (const s of subs) {
     const n = `${s.n} ${s.n === 1 ? L(`negocio en ${loc.c.name}`, `business in ${loc.c.name}`) : L(`negocios en ${loc.c.name}`, `businesses in ${loc.c.name}`)}`;
@@ -86,7 +97,7 @@ export async function GET(req: NextRequest) {
       pv: nombres ? { k: "sub", img: s.foto, eb: (es ? s.catEs : s.catEn).toUpperCase(), t: es ? s.es : s.en, n, names: nombres.get(s.id) ?? [] } : undefined });
   }
   for (const c of C.cats.slice(0, 1)) filas.push({ seccion: L("CATEGORÍAS", "CATEGORIES"), kind: "cat", parts: resaltar(es ? c.catEs : c.catEn, G), image: null, icon: c.icon, meta: L("CATEGORÍA", "CATEGORY"), right: null, rightColor: null, href: `/c/${catSlug(c.cat)}` });
-  if (!C.subs.length) for (const s of C.vacias.slice(0, 1)) filas.push({ seccion: L("CATEGORÍAS", "CATEGORIES"), kind: "none", parts: resaltar(es ? s.es : s.en, G), image: null, icon: s.icon, meta: L(`AÚN NO HAY EN ${loc.c.name.toUpperCase()}`, `NONE IN ${loc.c.name.toUpperCase()} YET`), right: null, rightColor: null, href: `/buscar?q=${encodeURIComponent(q)}` });
+  if (!C.subs.length || prob) for (const s of C.vacias.slice(0, 1)) filas.push({ seccion: L("CATEGORÍAS", "CATEGORIES"), kind: "none", parts: resaltar(es ? s.es : s.en, G), image: null, icon: s.icon, meta: L(`AÚN NO HAY EN ${loc.c.name.toUpperCase()}`, `NONE IN ${loc.c.name.toUpperCase()} YET`), right: null, rightColor: null, href: `/buscar?q=${encodeURIComponent(q)}` });
   // 9t-2 · La razón del negocio que encajó por lo que vende va en su línea (prototipo sugVals: «TIENE MOFONGO DE CHICHARRÓN · 0.3 MI»).
   const RZ = await RZp;
   const razon = new Map(r.items.map((b) => [b.id, textoRazon(b.name, RZ.get(b.id), E, es, { sinPrecio: true, vivo: true })]));
@@ -99,6 +110,7 @@ export async function GET(req: NextRequest) {
   }
   for (const e of EV.items) filas.push({ seccion: L("EVENTOS", "EVENTS"), kind: "evt", parts: resaltar(e.title, G), image: e.img, icon: e.img ? null : "ticket", meta: `${e.cuando}${e.venue ? ` · ${e.venue}` : ""}`.toUpperCase(), right: null, rightColor: null, href: e.href, pv: drop ? { k: "evt", evt: e } : undefined });
   const out: SugBuscar = { filas, total: r.total, parcial: r.parcial, intenciones: E.intenciones.map((i) => (es ? i.label.es : i.label.en).toUpperCase()),
+    peligro: PB?.peligro ? { linea: es ? PB.peligro.linea.es : PB.peligro.linea.en, href: PB.peligro.href } : null,
     conteos: { biz: r.total, items: P.total, evts: EV.total } };
   if (drop) {
     const [tarjetas, TX] = await Promise.all([armarTarjetas(CIUDAD, r.items, lang, u?.id ?? null), textosT(lang)]);

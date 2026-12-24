@@ -45,8 +45,8 @@ semanas) y la tasa que resulta.
 - **Compre aquí pague aquí**: si tu enganche y tu pago a la semana no cubren el total en la puerta de un carro, ese carro no muestra plan y
   el panel te avisa.
 - **Free**: se ven **5 vehículos** a la vez (los vendidos u ocultos no cuentan). Con Pro, todos.
-- **To'Latino puede ocultar un vehículo** (precio que no coincide, posible estafa, fotos que no son del carro, salvage sin decirlo): ves el
-  motivo y no lo puedes volver a encender tú.
+- **To'Latino puede ocultar un vehículo** (precio que no coincide, fotos que no son del carro, salvage sin decirlo, o por seguridad): ves el
+  motivo (si es por seguridad, que lo estamos revisando) y no lo puedes volver a encender tú.
 - **La tarjeta del buscador** sale sola: «38 carros en el lote» y «Financian con ITIN · tasa, meses y enganche por escrito» (o la garantía, o
   «Prueba de manejo en tu casa»). Los filtros (Con ITIN, Sin crédito, Enganche bajo, Con garantía, Aceptan tu carro, Título limpio, Prueba en
   casa) también salen solos.
@@ -113,8 +113,8 @@ and the resulting rate.
 - **Buy here pay here**: if your down payment and your weekly payment do not cover a car's out-the-door total, that car does not show a plan and
   the dashboard tells you.
 - **Free**: **5 vehicles** are shown at a time (sold or hidden ones do not count). With Pro, all of them.
-- **To'Latino can hide a vehicle** (a price that does not match, a possible scam, photos that are not of the car, salvage not stated): you see the
-  reason and you cannot turn it back on yourself.
+- **To'Latino can hide a vehicle** (a price that does not match, photos that are not of the car, salvage not stated, or for safety): you see the
+  reason (if it is for safety, that we are reviewing it) and you cannot turn it back on yourself.
 - **The search card** shows by itself: "38 cars on the lot" and "They finance with ITIN · rate, months and down payment in writing" (or the
   warranty, or "Test drive at your home"). The filters (With ITIN, No credit, Low down payment, With warranty, They take your car, Clean title,
   Test drive at home) also show by themselves.

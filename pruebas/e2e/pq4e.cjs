@@ -55,6 +55,9 @@ const limpiar = () => { sql(`update service_requests set status = 'cancelled' wh
   const ht = h.locator('[data-screen-label="Panel v2 · detalle"]');
   await h.goto(B + `/panel/${H}/hoy`); await clic(h.getByText(`Presupuesto #${Q}`));
   await ht.getByText(/lo pidió a 2 negocios/).first().waitFor(); ok(true, 'panel: presupuesto, «lo pidió a 2 negocios»');
+  // 23 dic · Los ejemplos son de la casa, no del taller.
+  const ej = await ht.locator('textarea').evaluateAll((L) => L.map((e) => e.placeholder).join(' | ')); await clic(ht.getByRole('button', { name: 'Hay que verlo' })); const ej2 = await ht.locator('textarea').evaluateAll((L) => L.map((e) => e.placeholder).join(' | ')); await clic(ht.getByRole('button', { name: 'Mandar un rango' }));
+  ok(/Parcho y masilla/.test(ej) && /humedad detrás de la pared/.test(ej) && /Hay que verlo en la casa/.test(ej2) && !/[Pp]astillas|discos|elevador/.test(ej + ej2), 'panel: los ejemplos son de Hogar');
   await ht.getByLabel('DESDE · DÓLARES', { exact: true }).fill('1200'); await ht.getByLabel('HASTA · DÓLARES', { exact: true }).fill('1600');
   await ht.getByLabel('VISITA PARA MEDIR · DÓLARES (0 = GRATIS)', { exact: true }).fill('0');
   await ht.getByLabel('CUÁNTO TARDA · OPCIONAL', { exact: true }).fill('2–3 días');

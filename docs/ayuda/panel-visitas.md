@@ -26,6 +26,7 @@ Respondes cada solicitud de visita, prueba de manejo, cita, precalificación u o
 - **Lo que vio la persona queda copiado** (renta, depósito, para mudarse, precio, total en la puerta, pago de ejemplo): si cambias el precio, sus
   visitas no cambian.
 - **Prueba en casa:** la dirección del cliente la ves solo después de confirmar; cada vista queda registrada y se borra a los 30 días.
+- **Carro a cambio:** lo ves con la visita abierta y hasta 30 días después de cerrarla.
 - **Licencia:** el cliente marca que la tiene vigente; tú la ves en persona. To'Latino nunca guarda el número.
 - **Nota:** si trae un seguro social o un número de tarjeta, ya llega tapada.
 - **3 «No vino» en 30 días** abren una revisión de To'Latino («Plantones»): «No vino» no abre la reseña, así que no se usa para frenarlas.
@@ -37,10 +38,10 @@ Si alguien pide ayuda con una visita, una prueba de manejo o una fecha de la igl
 espera tu respuesta». Abre el detalle: ves qué pasó, qué quiere, sus fotos y lo que vio al pedir (la copia del total). Respondes en 24 horas:
 **Tiene razón**, **Proponer otra cosa** o **No puedo**. Nada se cobró en To'Latino: si aceptas devolver, lo devuelves tú directamente y la
 persona confirma «Me lo devolvieron». Si no respondes, o la persona dice que no se lo devolviste, To'Latino lo revisa en 48 horas.
-- **«Me cobraron por ver», «Pidieron más para mudarme» y, en Iglesias, «Me pidieron dinero por la ayuda»** no esperan tu respuesta: van
-  directo a To'Latino («Posible estafa») y la propiedad, el carro o «Pedir fecha» quedan en pausa mientras se revisa; sus demás visitas se cancelan con aviso. Ves el motivo en tu
-  panel y no lo puedes volver a encender; To'Latino decide: «Sin acción» lo vuelve a mostrar; «Sancionar» lo deja fuera y te deja una
-  advertencia.
+- **«Me cobraron por ver», «Pidieron más para mudarme» y, en Iglesias, «Me pidieron dinero por la ayuda»** no esperan tu respuesta: los
+  lleva To'Latino. La propiedad, el carro o «Pedir fecha» queda en pausa mientras se revisa, y las visitas que vienen esperan. En **todas** las visitas de ese anuncio lees lo
+  mismo: «To'Latino revisa esta visita», y que en la app no se cobró nada: no hay dinero en pausa ni nada que devolver ahí. No te decimos qué se reportó ni quién. No lo puedes
+  volver a encender tú: cuando terminamos, vuelve a verse o queda fuera, y te llega un aviso. Si crees que es un error, escribe a Soporte.
 
 **Los plazos de esta página** (cuántas horas para responder, cuánto se guarda un cupo, cuándo queda una baja, a los cuántos días se borra lo privado) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
 
@@ -49,7 +50,7 @@ persona confirma «Me lo devolvieron». Si no respondes, o la persona dice que n
 ## FAQ
 - **¿Puedo cobrar por la visita o por apartar un carro en la app?** No. Ver y probar es gratis; el dinero se habla en persona y por escrito.
 - **¿Puedo cambiar mis horas?** Sí: las nuevas salen para las nuevas solicitudes; las que ya pidieron siguen.
-- **¿Puedo responder una ayuda de «Posible estafa»?** No: la decide To'Latino.
+- **¿Por qué dice «To'Latino revisa esta visita»?** Estamos mirando el anuncio, no solo esa visita: sale igual en todas las suyas. No tienes que responder nada; si hace falta algo, te escribimos.
 
 ## English
 
@@ -76,6 +77,7 @@ You answer each request for a visit, test drive, appointment, pre-qualification 
 - **What the person saw is saved as a copy** (rent, deposit, move-in total, price, out-the-door total, example payment): if you change the price,
   their visits do not change.
 - **Test drive at home:** you see the customer's address only after confirming; each view is recorded and is deleted after 30 days.
+- **Trade-in car:** you see it while the visit is open and up to 30 days after it closes.
 - **License:** the customer marks that they have a current one; you see it in person. To'Latino never keeps the number.
 - **Note:** if it carries a Social Security number or a card number, it already arrives covered.
 - **3 "No-shows" in 30 days** open a To'Latino review ("No-shows"): "No-show" does not open the review, so it is not used to hold reviews back.
@@ -88,10 +90,10 @@ Open the detail: you see what happened, what they want, their photos and what th
 hours: **They are right**, **Propose something else** or **Can't**. Nothing was charged in To'Latino: if you agree to refund, you refund
 directly and the person confirms "They refunded me." If you do not reply, or the person says you did not refund them, To'Latino reviews it
 within 48 hours.
-- **"They charged me to view," "They asked for more to move in" and, in Churches, "They asked me for money for the help"** do not wait for your
-  reply: they go straight to To'Latino ("Possible scam") and the property, the car or "Ask for a date" stay paused while it is reviewed. You see
-  the reason in your dashboard and you cannot turn it back on; To'Latino decides: "No action" shows it again; "Sanction" leaves it out and gives
-  you a warning.
+- **"They charged me to view," "They asked for more to move in" and, in Churches, "They asked me for money for the help"** are handled by
+  To'Latino. The property, the car or "Ask for a date" stays paused while it is reviewed, and upcoming visits are on hold. On **every** visit for that listing you read the
+  same: "To'Latino is reviewing this visit", and that nothing was charged in the app: no money is on hold and there is nothing to refund there. We do not tell you what was
+  reported or by whom. You cannot turn it back on yourself: when we finish, it shows again or stays off, and you get a notice. If you think it is a mistake, contact Support.
 
 **The time limits on this page** (how many hours to reply, how long a spot is held, when a cancellation takes effect, after how many days private
 data is deleted) are today's: To'Latino sets them in its Configuration and the screen always shows the one in force at that moment.
@@ -102,4 +104,4 @@ shows the one in force at that moment.
 ### FAQ
 - **Can I charge for the visit or for holding a car in the app?** No. Viewing and test driving are free; money is discussed in person and in writing.
 - **Can I change my hours?** Yes: the new ones apply to new requests; the ones already requested stay.
-- **Can I reply to a "Possible scam" help request?** No: To'Latino decides it.
+- **Why does it say "To'Latino is reviewing this visit"?** We are looking at the listing, not just that visit: it shows the same on all of its visits. You do not need to reply; if we need anything, we will write.

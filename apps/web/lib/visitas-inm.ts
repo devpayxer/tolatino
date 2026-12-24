@@ -1,6 +1,8 @@
 import "server-only";
 import { cfgSql } from "./config";
-import { AYUDA_HORAS_AHORA, plazoVisita } from "./plazo-negocio";
+import { AYUDA_HORAS_AHORA, LIMITE_SQL, plazoVisita } from "./plazo-negocio";
+import { limiteAviso, type Limite } from "./plazo-txt";
+import { FOTO_NEG } from "./foto-se-ve";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
 import { cifrar, descifrar } from "./cifrado";
@@ -12,7 +14,7 @@ import { kindAutosDe, lineaAutos, type Bhph, type Pago, type Puerta, type Titulo
 import { kindInmDe, lineaInm, soloZona, type KindProp } from "./inmuebles-comun";
 import { usdI } from "./inscripciones-comun";
 import { NUM_P, QUE, TEL, cuandoVis, horaVis, slotDe, taparNumeros, type Bi, type HoraVis, type QueVis, type RubroVis, type TradeIn } from "./visitas-inm-comun";
-import { CONTROL_OK, DE_LA_OPERACION, MAYORES_O_SUYA } from "./visible-publico";
+import { CONTROL_OK, DE_LA_OPERACION, MAYORES_O_SUYA, SUBS_A_LA_VISTA } from "./visible-publico";
 
 /* Pedir visita, prueba de manejo, cita, precalificación u oferta (Fase 4 · 4ie · fase4-iglesias-inmuebles-autos.md §2 «0094», §3 y §4ie).
    (lib/visitas.ts ya es el Booking de Auto y Hogar: esto es otra cosa.)
@@ -22,6 +24,9 @@ import { CONTROL_OK, DE_LA_OPERACION, MAYORES_O_SUYA } from "./visible-publico";
    - La HORA: un grupo de un día (class_groups 'visita' por propiedad o 'prueba' por negocio) se toma con el candado `ver:{grupo}` y la
      base no deja pasarse; la cita, la precalificación y la oferta son una hora del horario del negocio (sin cupo: el negocio confirma).
    - RESPONDER: 4 horas hábiles (del horario del negocio) y nunca después de la hora − 1 h (§6 #3). Sin respuesta → SIN RESPUESTA.
+   - OTRA HORA (CIT-3, 24 dic): en una solicitud, la hora pedida se suelta y la propuesta queda tomada. En una CONFIRMADA (proponerVisita) la visita sigue a su hora y la
+     propuesta toma además su cupo mientras vive (details.alt_group_id); al aceptarla se suelta el de antes, y al rechazarla, retirarla o vencer, solo el propuesto.
+     Qué cupos tiene una visita lo dice SOLO grupoVivo. Prueba: pruebas/e2e/visita-negocio-salidas.cjs.
    - DATOS: la nota se filtra (seguro social, ITIN, tarjetas y cuentas tapados) antes de guardar; nunca se pide licencia (solo «la tengo
      vigente»), ni seguro social, ni ingresos, ni crédito (guardián sinDatosDeCredito). La dirección del cliente (prueba en casa) va cifrada
      en op_private ('casa') y el dealer la ve solo confirmada, con auditoría de cada vista.
@@ -43,7 +48,7 @@ async function contexto(c: Q, negocio: string): Promise<(Ctx & { rubro: RubroVis
     `select b.id, b.name, b.category_id as cat, b.city_id as city, ci.name as ciudad, ci.timezone as tz, coalesce(st.plan, 'free') as plan, coalesce(b.modules_off, '{}'::jsonb) as off,
             b.address, b.works_from_home as "casaNeg", b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
             (now() at time zone ci.timezone)::date::text as hoy, to_char(now() at time zone ci.timezone, 'YYYY-MM') as mes,
-            ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
+            ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(${SUBS_A_LA_VISTA("b")}, sc.id)) from subcategorias_vivas sc where sc.id = any(${SUBS_A_LA_VISTA("b")})), '{}') as subs,
             (select s.kind_override from inm_settings s where s.business_id = b.id) as "ovInm", (select s.kind_override from dealer_settings s where s.business_id = b.id) as "ovAutos",
             coalesce((select s.home_test from dealer_settings s where s.business_id = b.id), false) as "homeTest", coalesce((select s.trade from dealer_settings s where s.business_id = b.id), false) as trade,
             (select count(*)::int from operations o where o.business_id = b.id and o.kind <> 'table' and o.free_quota_month = to_char(now() at time zone ci.timezone, 'YYYY-MM')) as usados,
@@ -127,6 +132,7 @@ async function horasDe(c: Q, x: Ctx, it: ItemVis, _quien: string | null): Promis
       `select g.id::text, g.starts_on::text as dia, g.start_min as min, greatest(0, g.seats_total - g.seats_outside - g.seats_booked)::int as libres
          from class_groups g
         where g.business_id = $1 and g.status = 'open' and g.purpose = $2 and ($2 = 'prueba' or g.item_id = $3::bigint) and ($2 = 'visita' or g.item_id is null or g.item_id = $3::bigint)
+          and not negocio_dia_cerrado(g.business_id, g.starts_on) -- CIT-3 · un día cerrado entero no ofrece su cupo
           and g.starts_on between $4::date and $4::date + 13 and ((g.starts_on + make_interval(mins => g.start_min)) at time zone $5) > now() + interval '2 hours'
         order by g.starts_on, g.start_min limit 120`, [x.id, it.que, it.id, x.hoy, x.tz]);
     return r.rows;
@@ -179,6 +185,7 @@ export async function pedirVisita(userId: string, negocio: string, f: VisIn, ent
   const c = await db().connect();
   try {
     await c.query("begin");
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
     // Candados: la persona y la propiedad (una viva por persona), y la hora (`ver:{grupo}`; sin grupo, el negocio).
@@ -232,8 +239,10 @@ export async function pedirVisita(userId: string, negocio: string, f: VisIn, ent
       const up = await c.query(`update class_groups set seats_booked = seats_booked + 1, updated_at = now() where id = $1::bigint and status = 'open' and seats_total - seats_outside - seats_booked >= 1`, [grupo]);
       if (!up.rowCount) { await c.query("rollback"); return no("Esa hora ya la tomó otra persona. Elige otra.", "Someone else just took that time. Pick another.", { hora: true }); }
     }
-    if (enCasa) await ponerAcceso(c, { usuario: userId }); // E5 (BM) · op_private tiene RLS: la escribe quien pide la visita
-    if (enCasa) await c.query(`insert into op_private (operation_id, reason, note_enc) values ($1::bigint, 'casa', $2)`, [op, cifrar(JSON.stringify({ calle, zip }))]);
+    if (enCasa) {
+      await ponerAcceso(c, { usuario: userId }); // E5 (BM) · op_private tiene RLS: la escribe quien pide la visita
+      await c.query(`insert into op_private (operation_id, reason, note_enc) values ($1::bigint, 'casa', $2)`, [op, cifrar(JSON.stringify({ calle, zip }))]);
+    }
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'vis_sent', 'user', $2)`, [op, userId]);
     await c.query("commit");
     return { ok: true, numero };
@@ -280,11 +289,39 @@ const lockV = (c: PoolClient, k: string) => c.query(`select pg_advisory_xact_loc
 async function ev(c: PoolClient, op: string, kind: string, actor: "user" | "member" | "system", actorId: string | null, note?: Bi) {
   await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, $3, $4, $5::jsonb)`, [op, kind, actor, actorId, note ? JSON.stringify(note) : null]);
 }
-/* La hora que ocupa una visita viva: la pedida o, si le propusieron otra, la propuesta. Solo aquí y dentro del candado. */
-async function soltar(c: PoolClient, grupo: unknown) {
-  if (grupo && ID.test(String(grupo))) await c.query(`update class_groups set seats_booked = greatest(0, seats_booked - 1), updated_at = now() where id = $1::bigint`, [String(grupo)]);
+/* Los cupos que tiene tomados una visita viva: el de su hora; si espera respuesta a otra hora, el propuesto (el pedido ya se soltó); y confirmada con una propuesta abierta, los dos.
+   Es la ÚNICA cuenta: quien cierra una visita suelta esto, con la fila bloqueada y en la misma transacción en que cambia su estado. */
+const grupoVivo = (o: Pick<Op, "status" | "det">): string[] =>
+  [...new Set((o.status === "change_proposed" ? [o.det.alt_group_id] : o.status === "confirmed" ? [o.det.group_id, o.det.alt_group_id] : [o.det.group_id]).filter((g) => g != null && ID.test(String(g))).map(String))];
+/* Los candados de esas horas (o del negocio, si no llevan cupo) y de las que se van a tomar, siempre ordenados. */
+async function candadosHora(c: PoolClient, o: Op, mas: unknown[] = []) {
+  const g = grupoVivo(o);
+  for (const k of [...new Set([...(g.length ? g : [o.biz]), ...mas.map(String).filter((x) => ID.test(x))])].sort()) await lockV(c, k);
 }
-const grupoVivo = (o: Op) => (o.status === "change_proposed" ? o.det.alt_group_id : o.det.group_id);
+/* Las filas de varios cupos se bloquean en un solo orden: dos que tocan los mismos se esperan y ninguno se corta. */
+const filasCupo = (c: PoolClient, grupos: string[]) => c.query(`select 1 from class_groups where id = any($1::bigint[]) order by class_groups.id for update`, [grupos]);
+async function soltar(c: PoolClient, grupos: string[]) {
+  if (!grupos.length) return;
+  await filasCupo(c, grupos);
+  await c.query(`update class_groups set seats_booked = greatest(0, seats_booked - 1), updated_at = now() where id = any($1::bigint[])`, [grupos]);
+}
+/* La otra hora que propuso el negocio y nadie contestó. En una solicitud el plazo es el de la visita (una pausa lo corre); en una confirmada, el de la propuesta. */
+type Prop = { id: string; v: { group_id: string | null; dia: string; min: number; at: string }; vencida: boolean; avisada: boolean };
+async function propuestaViva(c: Q, o: Op): Promise<Prop | null> {
+  return (await c.query<Prop>(
+    `select p.id::text, p.proposed as v, coalesce(case when o.status = 'change_proposed' then o.respond_by else p.respond_by end <= clock_timestamp(), false) as vencida,
+            exists (select 1 from notifications n where n.ref_kind = 'visit' and n.ref_id = o.number and n.user_id = o.user_id and n.tpl = 'vis_prop' and n.created_at >= p.created_at) as avisada
+       from change_proposals p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and p.side = 'business' and p.status = 'open' order by p.id desc limit 1`, [o.id])).rows[0] ?? null;
+}
+/* Cierra la propuesta de una CONFIRMADA (con la fila bloqueada) y suelta solo su cupo: la visita sigue a su hora. false: ya no había. */
+async function cerrarOtra(c: PoolClient, o: Op, como: "declined" | "expired"): Promise<boolean> {
+  if (!(await c.query(`update change_proposals set status = $2, answered_at = now() where operation_id = $1::bigint and side = 'business' and status = 'open'`, [o.id, como])).rowCount) return false;
+  await c.query(`update operations set details = details || '{"alt_group_id": null, "alt": null}'::jsonb, updated_at = now() where id = $1::bigint`, [o.id]);
+  await soltar(c, grupoVivo(o).filter((g) => g === String(o.det.alt_group_id)));
+  return true;
+}
+/* La hora de una visita que nadie aceptó, para lib/partes-cierre.ts: dentro de su transacción y con el candado puesto. */
+export const soltarHora = (c: PoolClient, o: Pick<Op, "status" | "det">) => soltar(c, grupoVivo(o));
 const queDe = (o: Op) => (o.det.what as QueVis) ?? "visita";
 /* 25 nov (LAUNCH e) · Lo que dicen los avisos, en los dos idiomas (avisos › avisar pone el de quien lo recibe): el artículo y el día de la visita. */
 const itemL = (o: Op): Bi | string => { const it = o.det.item as Bi | undefined; return it?.es ? { es: it.es, en: it.en || it.es } : ""; };
@@ -318,14 +355,53 @@ export async function avisarVisitaNueva(numero: string) {
   const o = await leer(db(), "o.number = $1", [numero]);
   if (!o) return;
   const v = (await db().query<{ h: string; d: string; m: string }>(`select to_char(respond_by at time zone $2, 'FMHH12:MI AM') as h, to_char(respond_by at time zone $2, 'FMDD/FMMM') as d, to_char(respond_by at time zone $2, 'FMMM/FMDD') as m from operations where id = $1::bigint`, [o.id, o.tz])).rows[0];
-  const t = o.det.trade_in as TradeIn | null;
   await avisarNeg(o, "biz_vis", { vence: v ? { es: `${v.h} del ${v.d}`, en: `${v.h} on ${v.m}` } : "",
-    extra: { es: `${o.det.at_home ? " En su casa." : ""}${t ? ` Da a cambio un ${t.year} ${t.make} ${t.model}.` : ""}`, en: `${o.det.at_home ? " At their home." : ""}${t ? ` Trading in a ${t.year} ${t.make} ${t.model}.` : ""}` } });
+    extra: { es: o.det.at_home ? " En su casa." : "", en: o.det.at_home ? " At their home." : "" } }); // S-42 · el carro a cambio se ve en el panel, no en el aviso
 }
 type ResV = { ok: true } | { ok: false; msg: Bi };
 const yaCambio = () => no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen.");
 
 /* ── El negocio responde: Confirmar · Otra hora · No se puede ── */
+/* 24 dic (CIT-3, regla 10) · ¿El negocio cerró esa hora después de que se pidiera o se propusiera? Con cupo, solo un día cerrado entero (o «Cerrar por hoy»); sin cupo, la hora entera dentro de su
+   horario. Lo que dijo que atiende igual sigue en pie. */
+async function cierraVis(c: Q, o: Op, dia: string, min: number): Promise<boolean> {
+  const ig = o.det.igual as { ymd?: string; m?: number } | undefined;
+  if (ig?.ymd === dia && ig.m === min) return false;
+  return (await c.query<{ no: boolean }>(
+    `select negocio_dia_cerrado(b.id, $2::date) or coalesce(b.closed_on = $2::date, false) or (not $4::boolean and not exists (select 1 from jsonb_array_elements(negocio_rangos_dia(b.id, $2::date)) r
+              where $3::int >= extract(epoch from (r->>0)::time) / 60 and $3::int + 60 <= case when (r->>1)::time <= (r->>0)::time then 1440 else extract(epoch from (r->>1)::time) / 60 end)) as no
+       from businesses b where b.id = $1`, [o.biz, dia, min, ["visita", "prueba"].includes(queDe(o))])).rows[0]?.no === true;
+}
+/* La hora que se va a proponer, mirada otra vez dentro de los candados. */
+async function elegirHora(c: PoolClient, negocio: string, o: Op, alt: unknown): Promise<{ ok: true; h: HoraVis } | { ok: false; msg: Bi }> {
+  const x = await contexto(c, negocio);
+  if (!x) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE
+  const it = await itemDe(c, x, String(o.det.item_id), o.id);
+  if (!it) return no("Eso ya no está disponible.", "That is no longer available.");
+  const h = (await horasDe(c, x, it, null)).find((z) => z.id === String(alt ?? ""));
+  if (!h || (h.libres != null && h.libres < 1)) return no("Esa hora no está libre.", "That time is not free.");
+  if (h.dia === o.det.dia && h.min === Number(o.det.min)) return o.status === "confirmed" ? no("Esa es la hora que ya tiene.", "That is the time it already has.") : no("Esa es la misma hora que pidieron.", "That is the same time they asked for.");
+  return { ok: true, h };
+}
+/* Guarda la otra hora y toma su cupo. En una solicitud se suelta la hora pedida; una confirmada sigue a la suya. La persona tiene 24 h, nunca más allá de una hora antes de la hora
+   propuesta ni, en la confirmada, de la hora de su visita. null: otra persona tomó esa hora (y no se cambió nada). */
+async function abrirOtraHora(c: PoolClient, o: Op, h: HoraVis, actorId: string): Promise<Limite | null> {
+  const g = ID.test(h.id) ? h.id : null, conf = o.status === "confirmed", suelta = conf ? [] : grupoVivo(o);
+  await filasCupo(c, [...suelta, ...(g ? [g] : [])]);
+  if (g && !(await c.query(`update class_groups set seats_booked = seats_booked + 1, updated_at = now() where id = $1::bigint and status = 'open' and seats_total - seats_outside - seats_booked >= 1`, [g])).rowCount) return null;
+  await soltar(c, suelta);
+  const t = (await c.query<{ ini: string; rb: string; hasta: Limite }>(
+    `select z.ini::text as ini, z.rb::text as rb, ${LIMITE_SQL("z.rb", "$3")} as hasta
+       from (select y.ini, least(now() + interval '24 hours', y.ini - interval '1 hour', case when o.status = 'confirmed' then o.scheduled_at end) as rb
+               from operations o, (select (($1::date + make_interval(mins => $2::int)) at time zone $3) as ini) y where o.id = $4::bigint) z`, [h.dia, h.min, o.tz, o.id])).rows[0]!;
+  await c.query(`insert into change_proposals (operation_id, kind, proposed, created_by, side, respond_by) values ($1::bigint, 'time', $2::jsonb, $3, 'business', $4::timestamptz)`,
+    [o.id, JSON.stringify({ group_id: g, dia: h.dia, min: h.min, at: t.ini, from: { group_id: o.det.group_id, dia: o.det.dia, min: o.det.min } }), actorId, t.rb]);
+  const alt = JSON.stringify({ alt_group_id: g, alt: { dia: h.dia, min: h.min } });
+  if (conf) await c.query(`update operations set details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, alt]);
+  else await c.query(`update operations set status = 'change_proposed', answered_at = now(), respond_by = $2::timestamptz, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`, [o.id, t.rb, alt]);
+  await ev(c, o.id, "vis_alt", "member", actorId, { es: `Propusiste ${cuandoVis(h.dia, h.min, true)}${conf ? "; la visita sigue a su hora" : ""}`, en: `You proposed ${cuandoVis(h.dia, h.min, false)}${conf ? "; the visit keeps its time" : ""}` });
+  return t.hasta;
+}
 export type PasoVis = "confirmar" | "otra" | "nopuede";
 export async function responderVisita(negocio: string, numero: string, paso: PasoVis, actorId: string, alt?: string): Promise<ResV> {
   if (!NUM_P.test(numero)) return no("Esa solicitud no existe.", "That request does not exist.");
@@ -335,38 +411,27 @@ export async function responderVisita(negocio: string, numero: string, paso: Pas
   let despues: (() => Promise<void>) | null = null;
   const r = await tx(async (c): Promise<ResV> => {
     // Los candados en orden (la hora pedida y la propuesta) para que dos respuestas no se crucen.
-    const ks = [String(o0.det.group_id ?? negocio), ...(paso === "otra" && alt && ID.test(alt) ? [alt] : [])].sort();
-    for (const k of ks) await lockV(c, k);
+    await candadosHora(c, o0, paso === "otra" && alt ? [alt] : []);
     await candadoAnuncio(c, negocio, o0.det.item_id);
     const o = await leer(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
     if (!o) return no("Esa solicitud no existe.", "That request does not exist.");
-    if (o.status !== "pending") return o.status === "expired" ? no("Pasó el tiempo para responder: la solicitud venció.", "The time to reply passed: the request expired.") : yaCambio();
+    // «No se puede» vale también mientras la persona no contesta la otra hora: se cierra la propuesta y se suelta el cupo que de verdad está tomado.
+    if (o.status !== "pending" && !(paso === "nopuede" && o.status === "change_proposed")) return o.status === "expired" ? no("Pasó el tiempo para responder: la solicitud venció.", "The time to reply passed: the request expired.") : yaCambio();
     if (paso === "nopuede") {
       await c.query(`update operations set status = 'declined', answered_at = now(), respond_by = null, updated_at = now() where id = $1::bigint`, [o.id]);
-      await soltar(c, o.det.group_id);
+      await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);
+      await soltar(c, grupoVivo(o));
       await ev(c, o.id, "vis_no", "member", actorId);
       despues = async () => { await avisarCliente(o, "vis_no"); };
       return { ok: true };
     }
     if (o.pausa) return enPausaMsg();
-    if (paso === "otra" && !(await contexto(c, negocio))) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE
+    if (paso === "confirmar" && (await cierraVis(c, o, String(o.det.dia), Number(o.det.min)))) return no("Ese día ya no abres a esa hora. Propón otra hora, o ábrela en Hoy › «Reservas en días que cierras» y toca «La atiendo igual».", "You are no longer open at that time. Propose another time, or open it in Today › “Bookings on days you close” and tap “I will still take it”.");
     if (paso === "otra") {
-      const x = (await contexto(c, negocio))!, it = await itemDe(c, x, String(o.det.item_id), o.id);
-      if (!it) return no("Eso ya no está disponible.", "That is no longer available.");
-      const h = (await horasDe(c, x, it, null)).find((z) => z.id === String(alt ?? ""));
-      if (!h || (h.libres != null && h.libres < 1)) return no("Esa hora no está libre.", "That time is not free.");
-      if (h.dia === o.det.dia && h.min === Number(o.det.min)) return no("Esa es la misma hora que pidieron.", "That is the same time they asked for.");
-      const g = ID.test(h.id) ? h.id : null;
-      await soltar(c, o.det.group_id);
-      if (g && !(await c.query(`update class_groups set seats_booked = seats_booked + 1, updated_at = now() where id = $1::bigint and seats_total - seats_outside - seats_booked >= 1`, [g])).rowCount) throw new Error("cupo");
-      const t = (await c.query<{ ini: string; rb: string }>(`select ((($1::date + make_interval(mins => $2::int)) at time zone $3))::text as ini,
-                                                                   least(now() + interval '24 hours', (($1::date + make_interval(mins => $2::int)) at time zone $3) - interval '1 hour')::text as rb`, [h.dia, h.min, o.tz])).rows[0]!;
-      await c.query(`insert into change_proposals (operation_id, kind, proposed, created_by, side, respond_by) values ($1::bigint, 'time', $2::jsonb, $3, 'business', $4::timestamptz)`,
-        [o.id, JSON.stringify({ group_id: g, dia: h.dia, min: h.min, at: t.ini, from: { group_id: o.det.group_id, dia: o.det.dia, min: o.det.min } }), actorId, t.rb]);
-      await c.query(`update operations set status = 'change_proposed', answered_at = now(), respond_by = $2::timestamptz, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
-        [o.id, t.rb, JSON.stringify({ alt_group_id: g, alt: { dia: h.dia, min: h.min } })]);
-      await ev(c, o.id, "vis_alt", "member", actorId, { es: `Propusiste ${cuandoVis(h.dia, h.min, true)}`, en: `You proposed ${cuandoVis(h.dia, h.min, false)}` });
-      despues = async () => { await avisarCliente(o, "vis_alt", { cuando: cuandoBi(h.dia, h.min) }); };
+      const e = await elegirHora(c, negocio, o, alt);
+      if (!e.ok) return e;
+      if (!(await abrirOtraHora(c, o, e.h, actorId))) return no("Esa hora no está libre.", "That time is not free.");
+      despues = async () => { await avisarCliente(o, "vis_alt", { cuando: cuandoBi(e.h.dia, e.h.min) }); };
       return { ok: true };
     }
     await c.query(`update operations set status = 'confirmed', answered_at = now(), confirmed_at = now(), respond_by = null, updated_at = now() where id = $1::bigint`, [o.id]);
@@ -379,6 +444,74 @@ export async function responderVisita(negocio: string, numero: string, paso: Pas
   return r;
 }
 
+/* ── El negocio con una visita CONFIRMADA: proponer otra hora y retirarla (CIT-3, como citas-negocio › proponerHora y retirarHora) ── */
+const VECES = 3; // cada una le llega a la persona al teléfono
+const YA_NO_ABIERTA = () => no("Esa propuesta ya no está abierta. Actualiza la pantalla.", "That proposal is no longer open. Refresh the screen.");
+const conAyuda = async (c: Q, o: Op) => !!(await c.query(`select 1 from help_requests where operation_id = $1::bigint and status in ('open', 'escalated') limit 1`, [o.id])).rowCount;
+/* Por qué a una confirmada no se le puede proponer otra hora ahora; null: sí se puede. La misma cuenta la usan la pantalla y la acción, que la repite con la fila bloqueada. */
+async function frenoOtra(c: Q, o: Op): Promise<Bi | null> {
+  if (o.pausa) return enPausaMsg().msg;
+  if (await conAyuda(c, o)) return { es: "Esta visita tiene una ayuda abierta. Resuélvela antes de cambiar la hora.", en: "This visit has an open help request. Resolve it before changing the time." };
+  if (await propuestaViva(c, o)) return { es: "Ya propusiste otra hora. Espera la respuesta o retira tu propuesta.", en: "You already proposed another time. Wait for the answer or withdraw your proposal." };
+  const f = (await c.query<{ tiempo: boolean; n: number }>(
+    `select o.scheduled_at > now() + interval '15 minutes' as tiempo, (select count(*)::int from operation_events e where e.operation_id = o.id and e.kind = 'vis_alt' and e.actor = 'member') as n from operations o where o.id = $1::bigint`, [o.id])).rows[0]!;
+  if (!f.tiempo) return { es: "Falta muy poco para esta visita. Llama a la persona o cancélala.", en: "This visit is about to start. Call the person or cancel it." };
+  return f.n >= VECES ? { es: `Ya propusiste ${VECES} horas para esta visita. Llama a la persona o cancélala.`, en: `You already proposed ${VECES} times for this visit. Call the person or cancel it.` } : null;
+}
+/* Las horas libres que se pueden proponer, sin la que ya tiene. null: a esta visita no se le puede proponer otra. */
+export async function horasVisNegocio(negocio: string, numero: string): Promise<HoraVis[] | null> {
+  if (!NUM_P.test(numero)) return null;
+  const o = await leer(db(), "o.business_id = $1 and o.number = $2", [negocio, numero]);
+  if (!o || !(o.status === "pending" ? !o.pausa : o.status === "confirmed" && !(await frenoOtra(db(), o)))) return null;
+  const x = await contexto(db(), negocio), it = x ? await itemDe(db(), x, String(o.det.item_id), o.id) : null;
+  return x && it ? (await horasDe(db(), x, it, null)).filter((h) => (h.libres == null || h.libres > 0) && !(h.dia === o.det.dia && h.min === Number(o.det.min))) : null;
+}
+export async function proponerVisita(negocio: string, numero: string, horaId: string, actorId: string): Promise<ResV> {
+  if (!NUM_P.test(numero)) return no("Esa solicitud no existe.", "That request does not exist.");
+  await barrerVisitas({ numero }); // la propuesta que ya venció se cierra antes de mirar
+  const o0 = await leer(db(), "o.business_id = $1 and o.number = $2", [negocio, numero]);
+  if (!o0) return no("Esa solicitud no existe.", "That request does not exist.");
+  if (o0.status === "pending") return responderVisita(negocio, numero, "otra", actorId, String(horaId ?? ""));
+  let despues: (() => Promise<void>) | null = null;
+  const r = await tx(async (c): Promise<ResV> => {
+    await candadosHora(c, o0, [horaId]);
+    await candadoAnuncio(c, negocio, o0.det.item_id);
+    const o = await leer(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
+    if (o?.status !== "confirmed") return yaCambio();
+    const freno = await frenoOtra(c, o);
+    if (freno) return { ok: false, msg: freno };
+    const e = await elegirHora(c, negocio, o, horaId);
+    if (!e.ok) return e;
+    const hasta = await abrirOtraHora(c, o, e.h, actorId);
+    if (!hasta) return no("Esa hora no está libre.", "That time is not free.");
+    despues = async () => { await avisarCliente(o, "vis_prop", { cuando: cuandoBi(e.h.dia, e.h.min), antes: cuandoL(o), hasta: limiteAviso(hasta) }); };
+    return { ok: true };
+  }).catch(sinParte("negocio")); // Decisión DE
+  if (r.ok && despues) await (despues as () => Promise<void>)();
+  return r;
+}
+/* Retirarla: solo la suya, mientras nadie la contestó, y solo en una confirmada (una solicitud no tiene otra hora a la que volver: ahí está «No se puede»). */
+export async function retirarVisita(negocio: string, numero: string, actorId: string): Promise<ResV> {
+  if (!NUM_P.test(numero)) return no("Esa solicitud no existe.", "That request does not exist.");
+  await barrerVisitas({ numero });
+  const o0 = await leer(db(), "o.business_id = $1 and o.number = $2", [negocio, numero]);
+  if (!o0) return no("Esa solicitud no existe.", "That request does not exist.");
+  let despues: (() => Promise<void>) | null = null;
+  const r = await tx(async (c): Promise<ResV> => {
+    await candadosHora(c, o0);
+    await candadoAnuncio(c, negocio, o0.det.item_id);
+    const o = await leer(c, "o.business_id = $1 and o.number = $2", [negocio, numero], true);
+    if (o?.status !== "confirmed") return yaCambio();
+    const p = await propuestaViva(c, o);
+    if (!p || !(await cerrarOtra(c, o, "declined"))) return YA_NO_ABIERTA();
+    await ev(c, o.id, "vis_alt_ret", "member", actorId, { es: `Retiraste la hora propuesta (${cuandoVis(p.v.dia, p.v.min, true)}); la visita sigue a su hora`, en: `You withdrew the proposed time (${cuandoVis(p.v.dia, p.v.min, false)}); the visit keeps its time` });
+    if (p.avisada) despues = async () => { await avisarCliente(o, "vis_prop_ret"); }; // si la propuesta no le había llegado, no hay nada que decirle
+    return { ok: true };
+  });
+  if (r.ok && despues) await (despues as () => Promise<void>)();
+  return r;
+}
+
 /* ── La persona: aceptar la otra hora o «No me sirve» (flow L67) ── */
 export async function decidirOtraHora(userId: string, numero: string, acepta: boolean): Promise<ResV> {
   if (!NUM_P.test(numero)) return no("Esa solicitud no existe.", "That request does not exist.");
@@ -387,24 +520,36 @@ export async function decidirOtraHora(userId: string, numero: string, acepta: bo
   if (!o0) return no("Esa solicitud no existe.", "That request does not exist.");
   let despues: (() => Promise<void>) | null = null;
   const r = await tx(async (c): Promise<ResV> => {
-    await lockV(c, String(o0.det.alt_group_id ?? o0.biz));
+    await candadosHora(c, o0);
     await candadoAnuncio(c, o0.biz, o0.det.item_id);
     const o = await leer(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);
-    if (!o || o.status !== "change_proposed") return yaCambio();
-    const p = (await c.query<{ id: string; v: { group_id: string | null; dia: string; min: number; at: string } }>(`select id::text, proposed as v from change_proposals where operation_id = $1::bigint and side = 'business' and status = 'open' order by change_proposals.id desc limit 1`, [o.id])).rows[0];
+    if (!o || !["change_proposed", "confirmed"].includes(o.status)) return yaCambio();
+    const conf = o.status === "confirmed"; // ya tenía su hora: decir que no, o no contestar, la deja como estaba
+    const p = await propuestaViva(c, o);
     if (!p) return yaCambio();
+    if (!acepta && conf) {
+      await cerrarOtra(c, o, "declined");
+      await ev(c, o.id, "alt_declined", "user", userId);
+      despues = async () => { await avisarNeg(o, "biz_vis_prop_no"); };
+      return { ok: true };
+    }
     if (!acepta) {
       await c.query(`update change_proposals set status = 'declined', answered_at = now() where id = $1`, [p.id]);
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = 'alt_no', respond_by = null, updated_at = now() where id = $1::bigint`, [o.id]);
-      await soltar(c, o.det.alt_group_id);
+      await soltar(c, grupoVivo(o));
       await ev(c, o.id, "alt_declined", "user", userId);
       despues = async () => { await avisarNeg(o, "biz_vis_alt_no"); };
       return { ok: true };
     }
     if (o.pausa) return enPausaMsg(); // S-40 · aceptar vuelve a mirar el anuncio
-    await c.query(`update operations set status = 'confirmed', confirmed_at = now(), respond_by = null, scheduled_at = $2::timestamptz, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
+    if (p.vencida) return no("Pasó el tiempo para aceptar esa hora. Actualiza la pantalla.", "The time to accept passed. Refresh the screen.");
+    if (conf && (await conAyuda(c, o))) return no("Tienes una ayuda abierta con esta visita: la hora no cambia hasta que se resuelva.", "You have an open help request for this visit: the time does not change until it is resolved.");
+    if (await cierraVis(c, o, p.v.dia, Number(p.v.min))) return conf ? no("El negocio ya no abre a esa hora. Toca «No me sirve»: tu visita sigue a su hora.", "The business is no longer open at that time. Tap “Doesn’t work”: your visit keeps its time.") : no("El negocio ya no abre a esa hora. Toca «No me sirve» y pide otra.", "The business is no longer open at that time. Tap “Does not work” and ask for another."); // CIT-3
+    await c.query(`update operations set status = 'confirmed', confirmed_at = case when status = 'confirmed' then confirmed_at else now() end, respond_by = null, scheduled_at = $2::timestamptz, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
       [o.id, p.v.at, JSON.stringify({ group_id: p.v.group_id, alt_group_id: null, alt: null, dia: p.v.dia, min: p.v.min })]);
     await c.query(`update change_proposals set status = 'accepted', answered_at = now() where id = $1`, [p.id]);
+    // Se queda con el cupo propuesto y suelta lo demás que tenía: en una confirmada, el de su hora de antes; en una solicitud, nada (ya se soltó al proponer).
+    await soltar(c, grupoVivo(o).filter((g) => g !== String(p.v.group_id)));
     await ev(c, o.id, "alt_accepted", "user", userId);
     despues = async () => { await avisarNeg({ ...o, det: { ...o.det, dia: p.v.dia, min: p.v.min } }, "biz_vis_alt_ok"); };
     return { ok: true };
@@ -423,7 +568,7 @@ export async function cancelarVisita(por: { userId: string } | { negocio: string
   if (!o0) return no("Esa solicitud no existe.", "That request does not exist.");
   let despues: (() => Promise<void>) | null = null;
   const r = await tx(async (c): Promise<ResV> => {
-    await lockV(c, String(grupoVivo(o0) ?? o0.biz));
+    await candadosHora(c, o0);
     const o = await leer(c, w[0], [...w[1]], true);
     if (!o || !VIVAS.includes(o.status)) return yaCambio();
     if (!cliente && o.status !== "confirmed") return no("Una solicitud que espera se responde con «No se puede».", "A pending request is answered with “Cannot”.");
@@ -448,13 +593,15 @@ export async function marcarVisita(negocio: string, numero: string, que: "paso" 
     if (!o || o.status !== "confirmed") return yaCambio();
     if (!(await c.query<{ ok: boolean }>(`select scheduled_at <= now() + interval '15 minutes' as ok from operations where id = $1::bigint`, [o.id])).rows[0]?.ok) return no("Todavía no es la hora.", "It is not time yet.");
     await c.query(`update operations set status = 'done', done_at = now(), status_detail = $2, updated_at = now() where id = $1::bigint`, [o.id, que === "no_vino" ? "noshow" : null]);
+    await cerrarOtra(c, o, "expired"); // si quedaba una propuesta sin contestar, ya no tiene sentido
     await ev(c, o.id, que === "no_vino" ? "vis_noshow" : "vis_done", "member", actorId);
     if (que === "no_vino") await c.query(
       `insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority)
        select 'plantones', 'business', b.id, b.id, b.city_id, 'normal' from businesses b
         where b.id = $1 and (select count(*) from operations o where o.business_id = b.id and o.kind = 'visit' and o.status_detail = 'noshow' and o.done_at > now() - interval '30 days') >= 3
        on conflict do nothing`, [negocio]);
-    else despues = async () => { await avisarCliente(o, "vis_resena"); };
+    // POR-10 · A la persona, que marcaron que no fue y dónde decir que sí.
+    despues = async () => { await avisarCliente(o, que === "no_vino" ? "vis_noshow" : "vis_resena"); };
     return { ok: true };
   });
   if (r.ok && despues) await (despues as () => Promise<void>)();
@@ -465,20 +612,27 @@ export async function marcarVisita(negocio: string, numero: string, que: "paso" 
    sale después (avisarRetiradas, también desde el barrido por si algo falló). La reseña no se abre. ── */
 export async function retirarAnuncio(c: PoolClient, negocio: string, itemId: string, por: "rented" | "sold" | "hidden" | "equipo"): Promise<number> {
   // S-40 · Si lo saca el equipo, la que ya llegó a su hora y la que tiene una ayuda abierta se quedan como están: son lo que se revisa.
-  const L = (await c.query<{ id: string; g: string | null }>(
-    `select o.id::text, case when o.status = 'change_proposed' then o.details->>'alt_group_id' else o.details->>'group_id' end as g from operations o
+  const L = (await c.query<{ id: string }>(
+    `select o.id::text from operations o
       where o.kind = 'visit' and o.business_id = $1 and o.details->>'item_id' = $2 and o.status = any($3::text[])
         and (not $4::boolean or ((o.status <> 'confirmed' or o.scheduled_at > now()) and not exists (select 1 from help_requests h where h.operation_id = o.id)))
       order by o.id for update of o`, [negocio, itemId, VIVAS, por === "equipo"])).rows;
-  for (const x of L) await retirarUna(c, x.id, x.g, por);
+  return retirarVarias(c, L.map((x) => x.id), por);
+}
+/* Con sus filas ya bloqueadas. Todos sus cupos se bloquean antes de soltar el primero. */
+async function retirarVarias(c: PoolClient, ids: string[], por: "rented" | "sold" | "hidden" | "equipo"): Promise<number> {
+  const L: Op[] = [];
+  for (const id of ids) { const o = await leer(c, "o.id = $1::bigint", [id]); if (o) L.push(o); }
+  await filasCupo(c, L.flatMap(grupoVivo));
+  for (const o of L) await retirarUna(c, o.id, grupoVivo(o), por);
   return L.length;
 }
-async function retirarUna(c: PoolClient, id: string, grupo: unknown, por: "rented" | "sold" | "hidden" | "equipo") {
+async function retirarUna(c: PoolClient, id: string, grupos: string[], por: "rented" | "sold" | "hidden" | "equipo") {
   const equipo = por === "equipo";
   await c.query(`update operations set status = 'cancelled', cancelled_by = $3, cancelled_at = now(), cancel_reason = 'retirado', status_detail = $2, respond_by = null, updated_at = now() where id = $1::bigint`,
     [id, por === "rented" ? "rentada" : por === "sold" ? "vendida" : "retirada", equipo ? "system" : "business"]);
   await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [id]);
-  await soltar(c, grupo);
+  await soltar(c, grupos);
   await ev(c, id, "vis_listing_gone", equipo ? "system" : "member", null, por === "rented" ? { es: "Se rentó antes de la visita", en: "It was rented before the visit" } : por === "sold" ? { es: "Se vendió antes de la visita", en: "It was sold before the visit" } : { es: "El anuncio se retiró", en: "The listing was withdrawn" });
 }
 /* Un aviso al negocio por anuncio, con cuántas solicitudes; nunca dice por qué: el motivo lo ve en su panel. */
@@ -510,7 +664,7 @@ export async function pausarVisitas(c: PoolClient, negocio: string, itemId: stri
   // La que ya no tiene tiempo (2 horas o menos) no espera: se cancela de una vez, con un solo aviso.
   const ya = (await c.query<{ id: string }>(`select o.id::text from operations o where o.kind = 'visit' and o.business_id = $1 and o.details->>'item_id' = $2 and ${EN_PAUSA}
       and o.status = 'confirmed' and o.scheduled_at < now() + interval '2 hours' and not exists (select 1 from help_requests h where h.operation_id = o.id) order by o.id for update of o`, [negocio, itemId])).rows;
-  for (const x of ya) { const o = await leer(c, "o.id = $1::bigint", [x.id]); if (o) await retirarUna(c, o.id, grupoVivo(o), "equipo"); }
+  await retirarVarias(c, ya.map((x) => x.id), "equipo");
   return (await c.query(`insert into operation_events (operation_id, kind, actor) select o.id, 'vis_pausa', 'system' from operations o
       where o.kind = 'visit' and o.business_id = $1 and o.details->>'item_id' = $2 and ${EN_PAUSA} and coalesce(${ULT_PAUSA}, '') <> 'vis_pausa'`, [negocio, itemId])).rowCount ?? 0;
 }
@@ -582,6 +736,9 @@ export async function horasPrueba(c: Q, negocio: string) {
 }
 
 /* ── El barrido (cada minuto) ── */
+/* El recordatorio de la hora que tiene ahora ya salió. */
+const YA_REC = (op: string) => `exists (select 1 from operation_events e where e.operation_id = ${op} and e.kind = 'vis_remind'
+        and e.id > coalesce((select max(z.id) from operation_events z where z.operation_id = ${op} and z.kind = 'alt_accepted'), 0))`;
 export async function barrerVisitas(f: { negocio?: string; userId?: string; numero?: string } = {}): Promise<number> {
   const w: string[] = [], a: unknown[] = [];
   if (f.negocio) { a.push(f.negocio); w.push(`o.business_id = $${a.length}`); }
@@ -596,7 +753,7 @@ export async function barrerVisitas(f: { negocio?: string; userId?: string; nume
   for (const p of E) {
     const o0 = await leer(db(), "o.number = $1", [p.num]);
     if (o0) n += await tx(async (c) => {
-      await lockV(c, String(grupoVivo(o0) ?? o0.biz));
+      await candadosHora(c, o0);
       await candadoAnuncio(c, o0.biz, o0.det.item_id);
       const o = await leer(c, "o.number = $1", [p.num], true);
       if (!o?.pausa) return 0;
@@ -610,7 +767,7 @@ export async function barrerVisitas(f: { negocio?: string; userId?: string; nume
     const o0 = await leer(db(), "o.number = $1", [p.num]);
     if (!o0) continue;
     const o = await tx(async (c) => {
-      await lockV(c, String(grupoVivo(o0) ?? o0.biz));
+      await candadosHora(c, o0);
       const o = await leer(c, "o.number = $1", [p.num], true);
       if (!o || !["pending", "change_proposed"].includes(o.status)) return null;
       const alt = o.status === "change_proposed";
@@ -628,9 +785,26 @@ export async function barrerVisitas(f: { negocio?: string; userId?: string; nume
     // «Otra hora» que no contestó: se cancela y se avisa a los dos, una vez (solo quien la cancela avisa; otra pasada ya no la ve).
     else { await avisarCliente(o, "vis_alt_fin"); await avisarNeg(o, "biz_vis_alt_fin"); }
   }
+  // 1b. La otra hora que se le propuso a una confirmada y nadie contestó: se cierra y se suelta solo su cupo. La visita sigue a su hora.
+  const V = (await db().query<{ num: string }>(`select o.number as num from change_proposals p join operations o on o.id = p.operation_id
+      where p.side = 'business' and p.status = 'open' and p.respond_by < now() and o.kind = 'visit' and o.status = 'confirmed'
+        and ($1::text is null or o.business_id = $1) and ($2::uuid is null or o.user_id = $2) and ($3::text is null or o.number = $3) limit 200`, [f.negocio ?? null, f.userId ?? null, f.numero ?? null])).rows;
+  for (const p of V) {
+    const o0 = await leer(db(), "o.number = $1", [p.num]);
+    if (!o0) continue;
+    const o = await tx(async (c) => {
+      await candadosHora(c, o0);
+      const o = await leer(c, "o.number = $1", [p.num], true);
+      if (o?.status !== "confirmed" || !(await propuestaViva(c, o))?.vencida || !(await cerrarOtra(c, o, "expired"))) return null;
+      await ev(c, o.id, "vis_alt_exp", "system", null, { es: "No contestó la otra hora; la visita sigue a su hora", en: "No answer to the other time; the visit keeps its time" });
+      return o;
+    });
+    if (o) { n++; await avisarNeg(o, "biz_vis_prop_fin"); }
+  }
   // 2. «Pasó»: si nadie marca, a las 24 h de la hora se da por pasada y se abre la reseña.
   const D = (await db().query<{ num: string; id: string }>(
-    `update operations o set status = 'done', done_at = now(), status_detail = 'sin_marcar', updated_at = now() where o.kind = 'visit' and o.status = 'confirmed' and o.scheduled_at < now() - make_interval(hours => ${cfgSql("vis_paso_h")})${y}
+    `update operations o set status = 'done', done_at = now(), status_detail = 'sin_marcar', updated_at = now() where o.kind = 'visit' and o.status = 'confirmed' and o.scheduled_at < now() - make_interval(hours => ${cfgSql("vis_paso_h")})
+        and not exists (select 1 from change_proposals p where p.operation_id = o.id and p.status = 'open')${y}
      returning o.number as num, o.id::text`, a)).rows;
   for (const d of D) {
     await db().query(`insert into operation_events (operation_id, kind, actor) values ($1::bigint, 'vis_done', 'system')`, [d.id]);
@@ -638,12 +812,12 @@ export async function barrerVisitas(f: { negocio?: string; userId?: string; nume
     if (o) await avisarCliente(o, "vis_resena");
   }
   n += D.length;
-  // 3. Recordatorio: 2 horas antes, una sola vez.
+  // 3. Recordatorio: 2 horas antes, una sola vez por hora (si después aceptó otra hora, esa lleva el suyo).
   const R = (await db().query<{ num: string; id: string }>(
     `select o.number as num, o.id::text from operations o where o.kind = 'visit' and o.status = 'confirmed' and o.scheduled_at between now() and now() + interval '2 hours' and not ${EN_PAUSA}
-        and not exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'vis_remind')${y} limit 200`, a)).rows;
+        and not ${YA_REC("o.id")}${y} limit 200`, a)).rows;
   for (const r of R) {
-    const ok = await db().query(`insert into operation_events (operation_id, kind, actor) select $1::bigint, 'vis_remind', 'system' where not exists (select 1 from operation_events where operation_id = $1::bigint and kind = 'vis_remind')`, [r.id]);
+    const ok = await db().query(`insert into operation_events (operation_id, kind, actor) select $1::bigint, 'vis_remind', 'system' where not ${YA_REC("$1::bigint")}`, [r.id]);
     const o = ok.rowCount ? await leer(db(), "o.number = $1", [r.num]) : null;
     if (o) { const d = await direccionCliente(db(), o); await avisarCliente(o, "vis_recordatorio", { dir: d ? ` ${d}.` : "" }); }
   }
@@ -669,7 +843,7 @@ export async function barrerVisitas(f: { negocio?: string; userId?: string; nume
 
 /* ── Vistas ── */
 export type VisVista = {
-  numero: string; estado: string; detalle: string | null; rubro: RubroVis; que: QueVis; item: Bi; itemId: string; sub: Bi; dia: string; min: number; alt: { dia: string; min: number } | null;
+  numero: string; estado: string; detalle: string | null; rubro: RubroVis; que: QueVis; item: Bi; itemId: string; sub: Bi; dia: string; min: number; alt: { dia: string; min: number } | null; altHasta: Limite | null; // confirmada con otra hora propuesta: hasta cuándo se contesta
   copia: CopiaVis & { papers: Bi | null; ssnReq: boolean | null }; zona: string; direccion: string | null; enCasa: boolean; licencia: boolean; trade: TradeIn | null; nota: string | null;
   negocio: { id: string; nombre: string; foto: string | null; telefono: string | null }; cancelo: string | null; motivoNeg: string | null; enviada: string; vence: string | null; resena: boolean; enPausa: boolean; // S-40 · en espera: el equipo pausó el anuncio
   pasos: { k: string; t: Bi; hecho: boolean }[];
@@ -682,18 +856,20 @@ function copiaDe(det: Record<string, any>): VisVista["copia"] {
     miles: det.miles ?? null, year: det.year ?? null, svcCents: det.svc_cents ?? null, papers: det.papers ?? null, ssnReq: det.ssn_req ?? null };
 }
 async function vista(o: Op, cliente: boolean): Promise<VisVista> {
-  const x = (await db().query<{ foto: string | null; phone: string | null; vence: string | null; cxr: string | null; mn: string | null; nota: string | null; resena: boolean; ay: boolean; puedeAy: boolean; ayH: number }>(
-    `select (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto, b.phone,
-            o.respond_by::text as vence, o.cancel_reason as cxr, o.details->>'motivoNeg' as mn, o.customer_note as nota, exists (select 1 from reviews r where r.operation_id = o.id) as resena,
+  const x = (await db().query<{ foto: string | null; phone: string | null; vence: string | null; cxr: string | null; mn: string | null; altHasta: Limite | null; nota: string | null; resena: boolean; ay: boolean; puedeAy: boolean; ayH: number }>(
+    `select ${FOTO_NEG("b")} as foto, b.phone,
+            o.respond_by::text as vence, o.cancel_reason as cxr, o.details->>'motivoNeg' as mn, o.customer_note as nota,
+            (select ${LIMITE_SQL("p.respond_by", "$2")} from change_proposals p where p.operation_id = o.id and p.side = 'business' and p.status = 'open' and o.status = 'confirmed' order by p.id desc limit 1) as "altHasta",
+            exists (select 1 from reviews r where r.operation_id = o.id) as resena,
             exists (select 1 from help_requests h where h.operation_id = o.id) as ay, ${AYUDA_HORAS_AHORA("o.business_id")} as "ayH",
             (o.status = 'done' or (o.status = 'confirmed' and o.scheduled_at <= now() + interval '15 minutes')) and coalesce(o.done_at, o.updated_at) > now() - interval '7 days' as "puedeAy"
-       from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint`, [o.id])).rows[0]!;
+       from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint`, [o.id, o.tz])).rows[0]!;
   const conf = o.status === "confirmed" || (o.status === "done" && o.detail !== "noshow");
   // La dirección exacta de una propiedad: SOLO confirmada o pasada (§3, §6 #15). Antes, la zona.
   const direccion = cliente && conf ? await direccionCliente(db(), o) : !cliente && queDe(o) !== "visita" && !o.det.at_home ? await direccionCliente(db(), o) : null;
   return {
     numero: o.num, estado: o.status, detalle: o.detail, rubro: o.det.rubro as RubroVis, que: queDe(o), item: o.det.item as Bi, itemId: String(o.det.item_id), sub: (o.det.sub as Bi) ?? { es: "", en: "" }, dia: String(o.det.dia), min: Number(o.det.min),
-    alt: o.status === "change_proposed" && o.det.alt ? (o.det.alt as { dia: string; min: number }) : null, copia: copiaDe(o.det), zona: `${o.det.ciudad ?? ""}${o.det.zip ? ` · ${o.det.zip}` : ""}`,
+    alt: ["change_proposed", "confirmed"].includes(o.status) && o.det.alt ? (o.det.alt as { dia: string; min: number }) : null, altHasta: x.altHasta, copia: copiaDe(o.det), zona: `${o.det.ciudad ?? ""}${o.det.zip ? ` · ${o.det.zip}` : ""}`,
     direccion, enCasa: !!o.det.at_home, licencia: !!o.det.has_license, trade: (o.det.trade_in as TradeIn) ?? null, nota: x.nota,
     negocio: { id: o.biz, nombre: o.negocio, foto: x.foto, telefono: x.phone }, cancelo: x.cxr, motivoNeg: x.mn, enviada: o.sent, vence: x.vence, resena: x.resena, enPausa: o.pausa,
     ayuda: { puede: cliente && x.puedeAy && !x.ay, hay: cliente && x.ay, h: x.ayH },
@@ -710,23 +886,29 @@ export async function visVista(userId: string, numero: string): Promise<VisVista
 
 /* Panel › Hoy y Visitas. */
 export type FilaVis = { numero: string; estado: string; detalle: string | null; cliente: string; que: QueVis; item: Bi; itemId: string; dia: string; min: number; vence: string | null; enCasa: boolean;
-  trade: TradeIn | null; enviada: string; hoy: boolean; yaPaso: boolean; enPausa: boolean };
+  alt: { dia: string; min: number } | null; trade: TradeIn | null; enviada: string; hoy: boolean; yaPaso: boolean; enPausa: boolean };
+/* S-42 · El carro a cambio llega al negocio con la visita viva y hasta vis_purga_dias de cerrarse, como la nota (sin la fecha del cierre, no); nunca a la vista del
+   equipo (tradeNeg). La fecha no sale de updated_at: borrar la nota la mueve. */
+const TRADE_SQL = `case when o.status in ('pending', 'change_proposed', 'confirmed')
+      or coalesce(o.done_at, o.cancelled_at, case when o.status = 'declined' then o.answered_at end, (select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'vis_exp'))
+         > now() - make_interval(days => ${cfgSql("vis_purga_dias")}) then o.details->'trade_in' end`;
+const tradeNeg = (t: TradeIn | null) => (soloLectura() ? null : t ?? null);
 const FILA = `select /* pantalla */ o.number as numero, o.status as estado, o.status_detail as detalle, coalesce(nullif(u.first_name, ''), 'Cliente') as cliente, o.details->>'what' as que, o.details->'item' as item,
                      o.details->>'item_id' as "itemId", o.details->>'dia' as dia, (o.details->>'min')::int as min, o.respond_by::text as vence, coalesce((o.details->>'at_home')::boolean, false) as "enCasa",
-                     o.details->'trade_in' as trade, o.sent_at::text as enviada, (o.scheduled_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date as hoy, o.scheduled_at <= now() + interval '15 minutes' as "yaPaso", ${EN_PAUSA} as "enPausa"
+                     case when o.status in ('change_proposed', 'confirmed') then nullif(o.details->'alt', 'null'::jsonb) end as alt, ${TRADE_SQL} as trade, o.sent_at::text as enviada, (o.scheduled_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date as hoy, o.scheduled_at <= now() + interval '15 minutes' as "yaPaso", ${EN_PAUSA} as "enPausa"
                 from operations o join users u on u.id = o.user_id and o.kind = 'visit' join cities c on c.id = o.city_id`;
 export type VisPanel = { esperan: FilaVis[]; hoy: FilaVis[]; proximas: FilaVis[]; pasadas: FilaVis[]; porItem: { id: string; item: Bi; vivas: number; total: number }[] };
 export async function visPanel(negocio: string): Promise<VisPanel> {
   await barrerVisitas({ negocio });
-  const F = (await db().query<FilaVis>(`${FILA} where o.business_id = $1 and o.kind = 'visit' and o.status in ('pending', 'change_proposed', 'confirmed') order by o.scheduled_at limit 300`, [negocio])).rows;
-  const P = (await db().query<FilaVis>(`${FILA} where o.business_id = $1 and o.kind = 'visit' and o.status not in ('pending', 'change_proposed', 'confirmed') order by o.id desc limit 40`, [negocio])).rows;
+  const F = (await db().query<FilaVis>(`${FILA} where o.business_id = $1 and o.kind = 'visit' and o.status in ('pending', 'change_proposed', 'confirmed') order by o.scheduled_at limit 300`, [negocio])).rows.map((x) => ({ ...x, trade: tradeNeg(x.trade) }));
+  const P = (await db().query<FilaVis>(`${FILA} where o.business_id = $1 and o.kind = 'visit' and o.status not in ('pending', 'change_proposed', 'confirmed') order by o.id desc limit 40`, [negocio])).rows.map((x) => ({ ...x, trade: tradeNeg(x.trade) }));
   const I = (await db().query<{ id: string; item: Bi; vivas: number; total: number }>(
     `select o.details->>'item_id' as id, (array_agg(o.details->'item' order by o.id desc))[1] as item, count(*) filter (where o.status = any($2::text[]))::int as vivas, count(*)::int as total
        from operations o where o.business_id = $1 and o.kind = 'visit' and o.sent_at > now() - interval '90 days' group by o.details->>'item_id' order by 3 desc, 4 desc limit 60`, [negocio, VIVAS])).rows;
   return { esperan: F.filter((x) => x.estado !== "confirmed"), hoy: F.filter((x) => x.estado === "confirmed" && (x.hoy || x.yaPaso)), proximas: F.filter((x) => x.estado === "confirmed" && !x.hoy && !x.yaPaso), pasadas: P, porItem: I };
 }
 /* El detalle en el panel: la dirección del cliente (prueba en casa) SOLO confirmada, y cada vista queda en la auditoría. */
-export type VisDetalle = VisVista & { cliente: string; casa: { calle: string; zip: string } | null; casaOculta: boolean; historial: { at: string; kind: string; note: Bi | null }[]; otras: HoraVis[]; yaPaso: boolean };
+export type VisDetalle = VisVista & { cliente: string; casa: { calle: string; zip: string } | null; casaOculta: boolean; historial: { at: string; kind: string; note: Bi | null }[]; otras: HoraVis[]; otraNo: Bi | null; yaPaso: boolean };
 export async function visDetalle(negocio: string, numero: string, actorId: string): Promise<VisDetalle | null> {
   if (!NUM_P.test(numero)) return null;
   await barrerVisitas({ numero });
@@ -745,11 +927,7 @@ export async function visDetalle(negocio: string, numero: string, actorId: strin
     }
   }
   const historial = (await db().query<{ at: string; kind: string; note: Bi | null }>(`select at::text, kind, note from operation_events where operation_id = $1::bigint order by operation_events.at, id`, [o.id])).rows;
-  let otras: HoraVis[] = [];
-  if (o.status === "pending") {
-    const x = await contexto(db(), negocio), it = x ? await itemDe(db(), x, String(o.det.item_id), o.id) : null;
-    otras = x && it ? (await horasDe(db(), x, it, null)).filter((h) => (h.libres == null || h.libres > 0) && !(h.dia === o.det.dia && h.min === Number(o.det.min))).slice(0, 24) : [];
-  }
-  const yaPaso = !!(await db().query<{ ok: boolean }>(`select scheduled_at <= now() + interval '15 minutes' as ok from operations where id = $1::bigint`, [o.id])).rows[0]?.ok;
-  return { ...v, cliente: o.cliente ?? "Cliente", casa, casaOculta: !!o.det.at_home && !casa && ["pending", "change_proposed", "confirmed"].includes(o.status), historial, otras, yaPaso };
+  const otras = ((await horasVisNegocio(negocio, numero)) ?? []).slice(0, 24), otraNo = o.status === "confirmed" ? await frenoOtra(db(), o) : null;
+  const u = (await db().query<{ ok: boolean; trade: TradeIn | null }>(`select o.scheduled_at <= now() + interval '15 minutes' as ok, ${TRADE_SQL} as trade from operations o where o.id = $1::bigint`, [o.id])).rows[0], yaPaso = !!u?.ok;
+  return { ...v, trade: tradeNeg(u?.trade ?? null), nota: soloLectura() ? null : v.nota, cliente: o.cliente ?? "Cliente", casa, casaOculta: !!o.det.at_home && !casa && ["pending", "change_proposed", "confirmed"].includes(o.status), historial, otras, otraNo, yaPaso };
 }

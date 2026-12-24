@@ -24,6 +24,7 @@ import { VERBO_ALC } from "@/lib/admin-alcohol-comun";
 import { VERBO_SUB } from "./catalogo-verbos";
 
 import { tec } from "@/lib/tec";
+import { confirmaAlRepetir } from "@/lib/dinero-comun";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"DenseTable" | "AdminNote" | "AdminList" | "AuditLog" | "HBars" | "PermMatrix" | "Pager" | "Icon", ComponentType<any>>;
 type Hist = { action: string; target_id: string; before: unknown; after: unknown; reason: string | null; at: string; quien: string | null }[];
@@ -35,7 +36,7 @@ export type DatosCatalogo = {
   tab: string; puede: boolean;
   encender?: boolean; // CA-4 · cat:encender (0523, solo Admin): encender la experiencia de una categoría y cambiar el tipo de una subcategoría
   sub?: SubExp; // A2 · la ficha «Experiencia y servicios» de una subcategoría (?s=)
-  cats?: { id: string; es: string; icon: string; op_kind: string | null; line: string | null; subs: number; off: number; negocios: number; pro: number; filtros: number; filtros_off: number }[];
+  cats?: { id: string; es: string; en: string; icon: string; op_kind: string | null; line: string | null; line_en: string | null; subs: number; off: number; negocios: number; pro: number; filtros: number; filtros_off: number }[];
   cat?: { id: string; es: string; en: string; icon: string; op_kind: string | null; line: { es: string; en: string } | null; title: string | null; capitulos: number; slug: string;
     subs: { id: string; es: string; en: string; status: string; n: number; equipo: boolean; reason: string | null; into_id: string | null; into_es: string | null; plantillas: number; apagadas: number; familia: string | null; perfil: boolean; tipo: string | null }[];
     // CA-4 · La experiencia por subcategoría (catalog_on), sus familias, sus tipos de negocio y cuántos perfiles usan una familia encendida.
@@ -61,7 +62,7 @@ export type DatosCatalogo = {
 type EF = (es: string, en: string) => string;
 const TX = (E2: EF): Record<string, string> => ({ order: E2("Pedido", "Order"), booking: E2("Cita / solicitud", "Appointment / request"), ticket: E2("Boletos", "Tickets"), none: E2("Sin transacción", "No transaction") });
 /* Lo que ve Free y lo que ve Pro (diseño, Módulos y Free/Pro). Las cifras salen de los límites del plan (Configuración). */
-const FP = (items: number): [string, string, boolean, boolean][] => [["Página con pestañas", "Page with tabs", false, true], [`Hasta ${items} ítems / carta completa`, `Up to ${items} items / full menu`, true, true], ["Pedidos y citas en línea", "Online orders and appointments", true, true], ["Techo mensual en línea", "Monthly online cap", true, false],
+const FP = (items: number): [string, string, boolean, boolean][] => [["Página con pestañas", "Page with tabs", false, true], [`${items} ítems a la vista / todos`, `${items} items in view / all`, true, true], ["Pedidos y citas en línea", "Online orders and appointments", true, true], ["Techo mensual en línea", "Monthly online cap", true, false],
   ["Novedades y Hoy en el barrio", "Updates and Today in the neighborhood", false, true], ["Staff, Relacionados, Jobs", "Staff, Related, Jobs", false, true], ["Responder reseñas", "Reply to reviews", false, true], ["Destacado en la categoría", "Featured in the category", false, true], ["Insights", "Insights", false, true]];
 const VERBO = (E2: EF): Record<string, string> => ({
   "catalogo.sinonimo.agregar": E2("agregó un sinónimo", "added a synonym"), "catalogo.sinonimo.apagar": E2("apagó un sinónimo", "turned off a synonym"), "catalogo.sinonimo.encender": E2("encendió un sinónimo", "turned on a synonym"),
@@ -105,7 +106,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
     key: l.key, icon: "star", t: en ? l.label.en : l.label.es, s: `${l.help ? (en ? l.help.en : l.help.es) : ""}${l.v !== l.def ? E2(` De fábrica: ${l.def}.`, ` Default: ${l.def}.`) : ""}`,
     m: `${l.v.toLocaleString("en-US")} ${en ? l.unidad.en : l.unidad.es}`.toUpperCase(),
     acts: admin ? [{ l: E2("Cambiar", "Change"), icon: "edit", onClick: () => setConf({ titulo: en ? l.label.en : l.label.es, sub: E2(`Entre ${l.min} y ${l.max}. De fábrica: ${l.def}. Aplica al momento en todas las ciudades.`, `Between ${l.min} and ${l.max}. Default: ${l.def}. Applies right away in every city.`), cta: E2("Guardar", "Save"),
-      valor: { k: E2("VALOR NUEVO", "NEW VALUE"), ini: String(l.v), max: 4 }, nota: "interna", hacer: (m, _e, v) => limiteCambiar(l.key, v, m) }) }] : undefined,
+      valor: { k: E2("VALOR NUEVO", "NEW VALUE"), ini: String(l.v), max: 14 }, nota: "interna", hacer: (m, _e, v) => limiteCambiar(l.key, v, m) }) }] : undefined,
   });
   const run = (f: () => Promise<ResAdm>) => start(async () => { const r = await conRedAdm(f, E2("", "x") === "x"); if (r.ok) hecho(r); else setToast(r.mensaje); });
   const historial = (h: Hist): ReactNode => h.length
@@ -339,8 +340,8 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
     cuerpo = desk ? (
       <A.DenseTable columns="minmax(0,2fr) 120px 110px 90px 60px minmax(0,1.2fr)"
         head={[{ label: E2("CATEGORÍA", "CATEGORY") }, { label: E2("CLAVE", "KEY") }, { label: E2("SUBCATEGORÍAS", "SUBCATEGORIES"), align: "right" }, { label: E2("NEGOCIOS", "BUSINESSES"), align: "right" }, { label: "PRO", align: "right" }, { label: E2("TRANSACCIÓN", "TRANSACTION") }]}
-        rows={d.cats.map((c) => ({ onClick: () => ir({ c: c.id }), cells: [{ text: c.es, sub: c.line ?? undefined, bold: true }, { text: c.id, color: "rgba(11,14,18,.6)" }, { text: String(c.subs), align: "right" }, { text: String(c.negocios), align: "right" }, { text: String(c.pro), align: "right" }, { text: tx[c.op_kind ?? ""] ?? "—" }] }))} />
-    ) : <PanelBloques bloques={[{ type: "rows", items: d.cats.map((c) => ({ key: c.id, icon: c.icon, t: c.es, s: E2(`${c.subs} subcategorías · ${c.negocios} negocios · ${c.pro} Pro`, `${c.subs} subcategories · ${c.negocios} businesses · ${c.pro} Pro`), m: c.id, chev: true, onClick: () => ir({ c: c.id }) })) }]} />;
+        rows={d.cats.map((c) => ({ onClick: () => ir({ c: c.id }), cells: [{ text: en ? c.en || c.es : c.es, sub: (en ? c.line_en || c.line : c.line) ?? undefined, bold: true }, { text: c.id, color: "rgba(11,14,18,.6)" }, { text: String(c.subs), align: "right" }, { text: String(c.negocios), align: "right" }, { text: String(c.pro), align: "right" }, { text: tx[c.op_kind ?? ""] ?? "—" }] }))} />
+    ) : <PanelBloques bloques={[{ type: "rows", items: d.cats.map((c) => ({ key: c.id, icon: c.icon, t: en ? c.en || c.es : c.es, s: E2(`${c.subs} subcategorías · ${c.negocios} negocios · ${c.pro} Pro`, `${c.subs} subcategories · ${c.negocios} businesses · ${c.pro} Pro`), m: c.id, chev: true, onClick: () => ir({ c: c.id }) })) }]} />;
   } else if (d.tab === "syn" && d.sin) {
     const s = d.sin, a = s.total ? (s.pag - 1) * s.porPagina + 1 : 0, b = Math.min(s.total, s.pag * s.porPagina);
     cuerpo = (
@@ -352,7 +353,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
         </form>
         <PanelBloques bloques={[
           { type: "note", tone: "info", icon: "search", t: E2("Lo que el vecino escribe (izquierda) se busca también como lo de la derecha. ES/EN, sin acentos. Buscar lo usa en menos de un minuto.", "What a neighbor types (left) is also searched as what’s on the right. ES/EN, no accents. Search picks it up in under a minute.") },
-          ...(d.puede ? [{ type: "acts", pt: "0", items: [{ l: E2("Agregar sinónimo", "Add synonym"), v: "action", icon: "plus", off: pend, onClick: () => setConf({ titulo: E2("Nuevo sinónimo", "New synonym"), sub: E2("Escribe: palabra → sinónimo1, sinónimo2 (ej.: pelado → corte, barberia).", "Write: word → synonym1, synonym2 (e.g.: pelado → corte, barberia)."), cta: E2("Agregar", "Add"), nota: "interna", hacer: (m) => sinAgregar(m) }) }] } as Bloque] : []),
+          ...(d.puede ? [{ type: "acts", pt: "0", items: [{ l: E2("Agregar sinónimo", "Add synonym"), v: "action", icon: "plus", off: pend, onClick: () => setConf({ titulo: E2("Nuevo sinónimo", "New synonym"), sub: E2("Escribe: palabra → sinónimo1, sinónimo2 (ej.: pelado → corte, barberia).", "Write: word → synonym1, synonym2 (e.g.: pelado → corte, barberia)."), cta: E2("Agregar", "Add"), valor: { k: E2("SINÓNIMO (PALABRA → SINÓNIMOS)", "SYNONYM (WORD → SYNONYMS)"), ini: "", max: 300 }, nota: "interna", hacer: (m, _e, v) => sinAgregar(v, m) }) }] } as Bloque] : []),
         ]} />
         {s.filas.length ? <PanelBloques bloques={[{ type: "rows", items: s.filas.map((x) => ({
           key: `${x.term}|${x.lang}`, icon: "search", ibg: !x.on ? "rgba(192,57,43,.08)" : x.equipo ? "rgba(75,55,245,.1)" : "rgba(11,14,18,.05)", ifg: !x.on ? "var(--tl-danger)" : x.equipo ? "var(--tl-action)" : "rgba(11,14,18,.6)",
@@ -380,7 +381,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
         <PanelBloques bloques={[{ type: "note", tone: "info", icon: "grid", t: E2("Globales en toda categoría: ciudad/zona y radio, abierto ahora, Pro/Free, verificado, calificación, idioma, precio, pago, acepta citas, a domicilio, ordenar por.", "Global in every category: city/area and radius, open now, Pro/Free, verified, rating, language, price, payment, takes appointments, at-home service, sort by.") },
           { type: "group", k: E2("POR CATEGORÍA · LO QUE VE EL VECINO", "BY CATEGORY · WHAT THE NEIGHBOR SEES") },
           { type: "rows", cols: desk ? "repeat(auto-fill,minmax(320px,1fr))" : undefined, items: d.cats.map((c) => ({
-            key: c.id, icon: c.icon || "grid", t: c.es, s: c.filtros ? E2(`${c.filtros} opciones${c.filtros_off ? ` · ${c.filtros_off} apagadas` : ""}`, `${c.filtros} options${c.filtros_off ? ` · ${c.filtros_off} off` : ""}`) : E2("Solo los globales", "Global only"),
+            key: c.id, icon: c.icon || "grid", t: en ? c.en || c.es : c.es, s: c.filtros ? E2(`${c.filtros} opciones${c.filtros_off ? ` · ${c.filtros_off} apagadas` : ""}`, `${c.filtros} options${c.filtros_off ? ` · ${c.filtros_off} off` : ""}`) : E2("Solo los globales", "Global only"),
             tag: c.filtros_off ? E2("EDITADO", "EDITED") : null, tone: "action", chev: true, onClick: () => ir({ f: c.id }) })) }]} />
       </>);
   } else if (d.tab === "seg" && d.seg) {
@@ -432,7 +433,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
         <PanelBloques bloques={[{ type: "note", tone: "warn", icon: "law", t: `${E2("Tope del estado: se verifica cada año con la junta de vehículos del estado.", "State cap: verify it every year with the state vehicle board.")} ${v.nota ?? ""}` },
           { type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [{ k: E2("TOPE", "CAP"), v: usdC(v.tope) }, { k: "DEALERS", v: String(v.dealers), s: E2(`${v.enTope} en el tope`, `${v.enTope} at the cap`) }, { k: E2("CARROS A LA VISTA", "CARS LISTED"), v: String(v.carros) }] },
           { type: "note", tone: "ink", icon: "dollar", t: E2("Ningún cargo del dealer pasa del tope: al bajarlo, los cargos que pasan bajan al tope y el total en la puerta de cada carro se recalcula por lotes.", "No dealer fee goes over the cap: when it’s lowered, fees above it drop to the cap and each car’s out-the-door total is recalculated in batches.") },
-          ...(v.admin ? [{ type: "acts", pt: "0", items: [{ l: E2("Cambiar el tope", "Change the cap"), v: "action", icon: "edit", off: pend, onClick: () => setConf({ titulo: E2("Tope del cargo del dealer", "Dealer fee cap"), sub: E2("Escribe el tope nuevo en dólares y el motivo (el registro del estado, el año).", "Write the new cap in dollars and the reason (the state record, the year)."), cta: E2("Guardar", "Save"), valor: { k: E2("TOPE EN DÓLARES", "CAP IN DOLLARS"), dinero: true, ini: String(Math.round(v.tope / 100)), max: 5 }, plantillas: [E2("Ajuste anual de PA verificado", "Verified annual PA adjustment")], nota: "interna", hacer: (m, _e, val) => topeCargoDealer(val, m) }) }] } as Bloque] : [{ type: "note", tone: "info", t: E2("Solo un Admin cambia el tope.", "Only an Admin changes the cap.") } as Bloque]),
+          ...(v.admin ? [{ type: "acts", pt: "0", items: [{ l: E2("Cambiar el tope", "Change the cap"), v: "action", icon: "edit", off: pend, onClick: () => setConf({ titulo: E2("Tope del cargo del dealer", "Dealer fee cap"), sub: E2("Escribe el tope nuevo en dólares y el motivo (el registro del estado, el año).", "Write the new cap in dollars and the reason (the state record, the year)."), cta: E2("Guardar", "Save"), valor: { k: E2("TOPE EN DÓLARES", "CAP IN DOLLARS"), dinero: true, ini: String(Math.round(v.tope / 100)), max: 14 }, plantillas: [E2("Ajuste anual de PA verificado", "Verified annual PA adjustment")], nota: "interna", hacer: ((dos) => (m, _e, val) => dos((ok) => conRedAdm(() => topeCargoDealer(val, m, ok), E2("", "x") === "x")))(confirmaAlRepetir()) }) }] } as Bloque] : [{ type: "note", tone: "info", t: E2("Solo un Admin cambia el tope.", "Only an Admin changes the cap.") } as Bloque]),
           { type: "group", k: E2("HISTORIAL RECIENTE", "RECENT HISTORY") }]} />
         {historial(v.historial)}
       </>);

@@ -2,6 +2,8 @@
 
 > **Aprobada por el fundador (22 dic: «Apruebo las 9», a la pregunta «¿Apruebas las 9 listas que faltan, dejando apagado lo que necesita abogado?»).** La condición es parte de la aprobación: lo que necesita abogado queda apagado y aparte; desde el mismo día, separado en tres grupos (permiso, abogado, normal): `carga/tres-grupos.md`. Las decisiones del final siguen abiertas y rige lo más conservador. Nada de esto está cargado todavía en la base ni en el código. Es el bloque 3 de `categorias-por-subcategoria.md` (decisión CT) para `NEG-INMUEBLE`: el perfil de cada una de sus 45 subcategorías y **315 servicios sugeridos sin precio** (el negocio activa el que ofrece y le pone su precio). Mismo formato que las listas aprobadas de Comida, Mercados y Tiendas; modelo de servicios: Servicios de Auto (`auto-por-subcategoria.md`). Se carga cuando la base del catálogo esté abierta a cualquier categoría (bloque 2).
 
+> **Al cargar (nota del 23 dic, de la sesión del plan de Bienes Raíces):** agente o corredor (01 a 04, y quien vende o renta casas ajenas), hipoteca (22 a 24), título y avalúo se cargan apagados, con su motivo, hasta Br-2 (`bienes-raices-completa.md`, sección 5). El reparto de DH dejó esta categoría sin «permiso», así que saldrían sin comprobar licencia. No cambia ninguna clave.
+
 ## Qué se aprueba aquí
 
 1. **Las familias y el botón** de cada subcategoría (tabla de abajo).

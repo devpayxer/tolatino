@@ -4,7 +4,10 @@ import { esAlcoholSql } from "./alcohol-comun";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { detectarIdioma } from "./traductor";
 import { quedanEnHoy } from "./hoy";
+import { candadoEncuesta, DE_SU_APARATO_SQL, YA_VOTO_APARATO } from "./voto-aparato";
 import { CONTROL_OK, NOVEDAD_CONTROL_OK } from "./visible-publico";
+import { centavosDe, enteroDe, pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
+import { AVISO_PANEL, noSeCopia } from "./derechos-retencion";
 
 /* Novedades (prototipo novVals / panel sub 'nov' / det 'nov:'; modelo «BusinessPost»). Solo Pro. En vivo, programada y
    terminada se derivan de las fechas; «oculta» = la ocultó To'Latino. La oferta se cobra de verdad: el menú y el pedido
@@ -33,7 +36,7 @@ export type Post = {
   /* 9n-21 · Cupón para seguidores: descuento, mínimo y cuántos quedan; el CÓDIGO solo llega a quien sigue al negocio (lo decide la consulta). */
   cupon: { off: number; min: number; quedan: number; code: string | null; usado: boolean } | null;
   was: number | null; now: number | null; aviso: { day: string; hrs: string; hrsT: string } | null;
-  poll: { opts: { l: string; n: number }[]; mine: number | null; total: number; closesH: number | null } | null;
+  poll: { opts: { l: string; n: number }[]; mine: number | null; aparato: boolean /* ya se votó desde este aparato con otra cuenta */; total: number; closesH: number | null } | null;
   score: number; myVote: number; saved: boolean; cm: Comentario[];
   /* 5e · horas que le quedan en Hoy en el barrio (null = no sale en Hoy). */
   hoy: number | null;
@@ -49,7 +52,7 @@ export async function novedadesFicha(negocio: string, userId: string | null) {
   if (!b || !b.pro || !b.on) return null;
   const r = await db().query<{
     id: string; kind: Tipo; title: string; body: string; fotos: string[]; h: number; pinned: boolean; ends: string | null; link_kind: Enlace; url: string | null;
-    was: number | null; now: number | null; aviso: Post["aviso"]; poll: string[] | null; poll_n: number[]; poll_mine: number | null; closes_h: number | null;
+    was: number | null; now: number | null; aviso: Post["aviso"]; poll: string[] | null; poll_n: number[]; poll_mine: number | null; poll_ap: boolean; closes_h: number | null;
     score: number; my_vote: number; saved: boolean; item_id: string | null; item_name: Bi | null; item_ph: string | null; item_cents: number | null; item_peso: boolean; item_shop: boolean; ev: { href: string; t: Bi; dia: string } | null; vac: { href: string; t: Bi } | null; cup: Post["cupon"];
   }>(
     `select p.id::text, p.kind, p.title, p.body, p.pinned, p.link_kind, p.url, p.price_was_cents as was, p.price_now_cents as now, p.aviso, p.poll,
@@ -58,6 +61,7 @@ export async function novedadesFicha(negocio: string, userId: string | null) {
             (select coalesce(array_agg(m.url order by m.sort, m.created_at), '{}') from media m where m.owner_kind = 'post' and m.owner_id = p.id::text and m.status = 'visible') as fotos,
             array(select (select count(*)::int from post_poll_votes v where v.post_id = p.id and v.opt = o) from generate_series(0, coalesce(cardinality(p.poll), 0) - 1) o) as poll_n,
             (select v.opt from post_poll_votes v where v.post_id = p.id and v.user_id = $2::uuid) as poll_mine,
+            exists (select 1 from post_poll_votes va where va.post_id = p.id and ${DE_SU_APARATO_SQL("va.user_id", "$2::uuid", "null::uuid")}) as poll_ap,
             coalesce((select sum(v.v)::int from post_votes v where v.post_id = p.id), 0) as score,
             coalesce((select v.v from post_votes v where v.post_id = p.id and v.user_id = $2::uuid), 0) as my_vote,
             coalesce($2::uuid is not null and exists (select 1 from post_saves s where s.post_id = p.id and s.user_id = $2::uuid), false) as saved,
@@ -84,7 +88,7 @@ export async function novedadesFicha(negocio: string, userId: string | null) {
   const posts: Post[] = r.rows.map((x) => ({
     id: x.id, kind: x.kind, title: x.title, body: x.body, fotos: x.fotos, h: Math.max(0, x.h), pinned: x.pinned, ends: x.ends, link: x.link_kind, url: x.url, was: x.was, now: x.now, aviso: x.aviso,
     item: x.item_id && x.item_name ? { id: x.item_id, name: x.item_name, ph: x.item_ph, cents: x.item_cents ?? 0, peso: x.item_peso, k: x.item_shop ? (b.cat === "NEG-MERC" ? "merc" : "tienda") : "plato" } : null, evento: x.ev, vacante: x.vac, cupon: x.cup ?? null,
-    poll: x.poll ? { opts: x.poll.map((l, i) => ({ l, n: x.poll_n[i] ?? 0 })), mine: x.poll_mine, total: x.poll_n.reduce((a, n) => a + n, 0), closesH: x.closes_h } : null,
+    poll: x.poll ? { opts: x.poll.map((l, i) => ({ l, n: x.poll_mine != null ? x.poll_n[i] ?? 0 : 0 })) /* antes de votar no salen del servidor */, mine: x.poll_mine, aparato: x.poll_mine == null && x.poll_ap, total: x.poll_n.reduce((a, n) => a + n, 0), closesH: x.closes_h } : null,
     score: x.score, myVote: x.my_vote, saved: x.saved, hoy: enHoy.get(x.id) ?? null,
     cm: cms.filter((c) => c.post === x.id).map((c) => { const name = nombreCorto(c.first_name, c.last_name); return { id: c.id, name, ini: name.split(/\s+/).map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase(), h: Math.max(0, c.h), body: c.body, lang: c.lang, up: c.up, mine: c.mine, reply: c.reply, propio: c.propio }; }),
   }));
@@ -119,11 +123,18 @@ export async function votarPost(userId: string, id: string, v: number): Promise<
     return { ok: true } as const;
   });
 }
-export async function votarEncuesta(userId: string, id: string, opt: number): Promise<Res> {
+/* Un voto por persona y por aparato (lib/voto-aparato.ts); no se cambia. */
+export async function votarEncuesta(userId: string, id: string, opt: number, device: string | null): Promise<Res> {
   return tx(async (c) => {
     const p = await visible(c, id, userId);
     if (!p || p.kind !== "encuesta" || !p.poll) return NO_ESTA();
     if (!Number.isInteger(opt) || opt < 0 || opt >= p.poll.length) return no("Esa opción no existe.", "That option does not exist.");
+    await candadoEncuesta(c, "novedad", id);
+    const v = (await c.query<{ mio: boolean; aparato: boolean }>(
+      `select exists (select 1 from post_poll_votes m where m.post_id = $1::bigint and m.user_id = $2::uuid) as mio,
+              exists (select 1 from post_poll_votes va where va.post_id = $1::bigint and ${DE_SU_APARATO_SQL("va.user_id", "$2::uuid", "$3::uuid")}) as aparato`, [id, userId, device])).rows[0]!;
+    if (v.mio) return no("Ya votaste en esta encuesta.", "You already voted in this poll.");
+    if (v.aparato) return no(YA_VOTO_APARATO.es, YA_VOTO_APARATO.en);
     const r = await c.query(`insert into post_poll_votes (post_id, user_id, opt) values ($1::bigint, $2, $3) on conflict do nothing`, [id, userId, opt]);
     return r.rowCount ? ({ ok: true } as const) : no("Ya votaste en esta encuesta.", "You already voted in this poll.");
   });
@@ -249,6 +260,8 @@ export type NovPanelDet = NonNullable<Awaited<ReturnType<typeof novedadPanel>>>;
    normal; el normal sale del menú si no se dice), encuesta de 2 a 4 opciones, enlace https, fotos propias (hasta 4),
    cuándo sale (ahora o una fecha futura) y cuándo vence. */
 export type NovIn = {
+  /* «Duplicar»: de qué novedad sale (el formulario llega ya escrito). */
+  de?: string | null;
   id?: string | null; kind: string; title: string; body?: string; link?: string; item?: string | null; url?: string; was?: number | null; now?: number | null;
   aviso?: { day?: string; hrs?: string; hrsT?: string } | null; poll?: string[]; audience?: string; ends?: string; prog?: { d: number; m: number } | null; fotos?: string[];
   evento?: string | null; job?: string | null; avisar?: boolean;
@@ -257,7 +270,7 @@ export type NovIn = {
   /* 9n-21 · Cupón para seguidores: código (4 a 12 letras o números), descuento y compra mínima en dólares, cuántos usos en total. */
   cupon?: { code?: string; off?: number; min?: number; uses?: number } | null;
 };
-export async function guardarNovedad(negocio: string, p: NovIn, actorId: string, alGuardar?: AlGuardar<{ ok: true; id: string }>): Promise<{ ok: true; id: string } | { ok: false; msg: Bi }> {
+export async function guardarNovedad(negocio: string, p: NovIn, actorId: string, alGuardar?: AlGuardar<{ ok: true; id: string }>, confirmado?: unknown): Promise<{ ok: true; id: string } | { ok: false; msg: Bi; confirma?: CambioPrecio[] }> {
   const kind = TIPOS.includes(p.kind as Tipo) ? (p.kind as Tipo) : null;
   if (!kind) return { ok: false, msg: { es: "Elige qué publicas.", en: "Pick what you post." } };
   const title = String(p.title ?? "").trim().slice(0, 60), body = String(p.body ?? "").trim().slice(0, 280);
@@ -279,7 +292,7 @@ export async function guardarNovedad(negocio: string, p: NovIn, actorId: string,
   // hasta $200) y los usos (1 a 500); vence siempre (nunca «sin fecha»).
   let cupon: { code: string; off: number; min: number; uses: number } | null = null;
   if (kind === "cupon") {
-    const c0 = p.cupon ?? {}, code = String(c0.code ?? "").trim().toUpperCase(), off = Math.round(Number(c0.off) * 100), min = Math.round(Number(c0.min) * 100), uses = Math.floor(Number(c0.uses));
+    const c0 = p.cupon ?? {}, code = String(c0.code ?? "").trim().toUpperCase(), off = centavosDe(c0.off), min = centavosDe(c0.min), uses = enteroDe(c0.uses);
     if (!/^[A-Z0-9]{4,12}$/.test(code)) return { ok: false, msg: { es: "El código va de 4 a 12 letras o números, sin espacios.", en: "The code is 4 to 12 letters or numbers, no spaces." } };
     if (!(off >= 100 && off <= 5000)) return { ok: false, msg: { es: "El descuento va de $1 a $50.", en: "The discount is $1 to $50." } };
     if (!(min >= off + 100 && min <= 20000)) return { ok: false, msg: { es: "La compra mínima tiene que ser al menos $1 más que el descuento (hasta $200).", en: "The minimum purchase must be at least $1 more than the discount (up to $200)." } };
@@ -298,7 +311,13 @@ export async function guardarNovedad(negocio: string, p: NovIn, actorId: string,
     const b = (await c.query<{ city_id: string; tz: string; pro: boolean }>(
       `select b.city_id, ci.timezone as tz, coalesce(s.plan, 'free') = 'pro' as pro from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache s on s.business_id = b.id where b.id = $1 for update of b`, [negocio])).rows[0];
     if (!b) return { ok: false as const, msg: { es: "Ese negocio no existe.", en: "That business does not exist." } };
-    if (!b.pro) return { ok: false as const, msg: { es: "Novedades es de Pro.", en: "Updates is a Pro feature." } };
+    if (!b.pro) return { ok: false as const, msg: { es: "Novedades no está en tu plan.", en: "Updates is not in your plan." } };
+    // Lo que oculta un aviso de derechos no se copia ni se vuelve a usar: la novedad de la que sale, el producto o el evento del botón y las fotos que ya estaban.
+    const ph = fotos.length ? (await c.query<{ url: string }>(`select url from media where id = any ($1::uuid[]) and ((owner_kind = 'business' and owner_id = $2) or (owner_kind = 'user' and uploaded_by = $3))`, [fotos, negocio, actorId])).rows.map((x) => x.url) : [];
+    for (const o of [{ kind: "post" as const, id: p.id ? null : p.de, fotos: ph }, { kind: "item" as const, id: link === "item" ? p.item : null }, { kind: "event" as const, id: link === "event" ? p.evento : null }]) {
+      const der = await noSeCopia(c, { ...o, id: o.id ? String(o.id) : null });
+      if (der.cosa || der.fotos.length) return { ok: false as const, msg: AVISO_PANEL };
+    }
     let item: { id: string; cents: number } | null = null;
     if (link === "item") {
       // 9n · Un plato del menú (Comida) o un producto del catálogo (Mercado, Tienda); nunca un producto de 21+ (se compra en la tienda con ID; la base
@@ -323,7 +342,7 @@ export async function guardarNovedad(negocio: string, p: NovIn, actorId: string,
     let was: number | null = null, now: number | null = null;
     if (kind === "oferta") {
       // El precio normal es siempre el del menú (nada de «antes» inventados); la oferta tiene que ser menor.
-      now = Math.round(Number(p.now) * 100); was = item!.cents;
+      now = centavosDe(p.now); was = item!.cents;
       if (!(now > 0) || !(was > 0)) return { ok: false as const, msg: { es: "Pon el precio normal y el de la oferta.", en: "Set the regular and the deal price." } };
       if (now >= was) return { ok: false as const, msg: { es: "El precio de la oferta tiene que ser menor que el normal.", en: "The deal price must be lower than the regular one." } };
     }
@@ -355,11 +374,14 @@ export async function guardarNovedad(negocio: string, p: NovIn, actorId: string,
       rep ? rep.dias : null, rep ? rep.m : null, rep ? rep.dur : null, hastaV, cupon?.code ?? null, cupon?.off ?? null, cupon?.min ?? null, cupon?.uses ?? null];
     // 9n-21 · Un cupón que ya se usó no cambia su código, su descuento ni su mínimo (lo que se cobró tiene que poder explicarse): se crea otro.
     if (p.id && /^\d{1,18}$/.test(String(p.id))) {
-      const ya = (await c.query<{ code: string | null; off: number | null; min: number | null; n: number }>(
-        `select bp.coupon_code as code, bp.coupon_off_cents as off, bp.coupon_min_cents as min, (select count(*)::int from follower_coupon_uses u where u.post_id = bp.id) as n
-           from business_posts bp where bp.id = $1::bigint and bp.business_id = $2`, [p.id, negocio])).rows[0];
+      const ya = (await c.query<{ code: string | null; off: number | null; min: number | null; now: number | null; n: number }>(
+        `select bp.coupon_code as code, bp.coupon_off_cents as off, bp.coupon_min_cents as min, bp.price_now_cents as now, (select count(*)::int from follower_coupon_uses u where u.post_id = bp.id) as n
+           from business_posts bp where bp.id = $1::bigint and bp.business_id = $2 for update of bp`, [p.id, negocio])).rows[0];
       if (ya && ya.n > 0 && (!cupon || ya.code !== cupon.code || ya.off !== cupon.off || ya.min !== cupon.min))
         return { ok: false as const, msg: { es: "Este cupón ya se usó: su código, descuento y mínimo no cambian. Termínalo y crea otro.", en: "This coupon was already used: its code, discount and minimum do not change. End it and create another." } };
+      const pide = pideConfirmar([...(cupon ? [{ campo: "off", nombre: { es: "Descuento", en: "Discount" }, antes: ya?.off, ahora: cupon.off }, { campo: "min", nombre: { es: "Compra mínima", en: "Minimum order" }, antes: ya?.min, ahora: cupon.min }] : []),
+        ...(now == null ? [] : [{ campo: "now", nombre: { es: "Precio de la oferta", en: "Deal price" }, antes: ya?.now, ahora: now }])], confirmado);
+      if (pide) return { ok: false as const, msg: pide.mensaje, confirma: pide.confirma };
     }
     let id: string;
     if (p.id) {
@@ -415,6 +437,8 @@ export async function pasoNovedad(negocio: string, id: string, paso: PasoNov, al
   return txAuditada(alGuardar, async (c) => {
     const p = (await c.query<{ st: string }>(`select ${ESTADO_SQL} as st from business_posts p where p.business_id = $1 and p.id = $2::bigint and p.status <> 'removed' for update`, [negocio, id])).rows[0];
     if (!p) return no("Esa publicación ya no está.", "That post is gone.");
+    const der = p.st === "adm" && paso !== "quitar" ? await (await import("./derechos-retencion")).avisoPanel(c, "post", id) : null;
+    if (der) return no(der.es, der.en);
     if (p.st === "adm" && paso !== "quitar") return no("To'Latino ocultó esta publicación.", "To'Latino hid this post.");
     const Q: Record<PasoNov, [string[], string]> = {
       detener: [["live", "prog"], `status = 'stopped', stopped_at = now(), pinned = false`],
@@ -485,12 +509,13 @@ export async function avisarSeguidores(negocio: string, id: string, actorId: str
     const L = (await c.query<{ id: string }>(
       `select f.follower_user_id::text as id from follows f join users u on u.id = f.follower_user_id and u.status = 'active'
         where f.target_kind = 'business' and f.target_id = $1 and f.ended_at is null and f.follower_user_id <> $2::uuid and coalesce(u.notif_prefs->>(case when $3::text = 'oferta' then 'of' else 'hoy' end), '') <> 'false'
-          and ($3::text <> 'oferta' or not exists (select 1 from notifications n where n.user_id = f.follower_user_id and n.tpl = 'nov_oferta_seguidores' and n.created_at > now() - interval '1 day'))
+          and ($3::text <> 'oferta' or not exists (select 1 from notifications n where n.user_id = f.follower_user_id
+                and (n.tpl in ('sal_oferta', 'del_oferta') and n.created_at > now() - interval '1 day' or n.tpl = 'nov_oferta_seguidores' and n.created_at > now() - interval '1 day')))
         order by f.follower_user_id limit ${MAX_SEGUIDORES_AVISO}`, [negocio, actorId, p.kind])).rows.map((x) => x.id);
     return { ok: true as const, L, kind: p.kind, title: p.title, name: p.name };
   });
   if (!r.ok) return r;
-  if (r.L.length) await (await import("./avisos")).avisarMuchos(r.L, r.kind === "oferta" ? "nov_oferta_seguidores" : "nov_seguidores", { es: { negocio: r.name, titulo: r.title }, en: { negocio: r.name, titulo: r.title } }, { href: `/n/${negocio}`, ref: ["post", id], actor: actorId });
+  if (r.L.length) await (await import("./avisos")).avisarMuchos(r.L, r.kind === "oferta" ? "nov_oferta_seguidores" : "nov_seguidores", { es: { negocio: r.name, titulo: r.title }, en: { negocio: r.name, titulo: r.title } }, { deNegocio: negocio, href: `/n/${negocio}`, ref: ["post", id], actor: actorId });
   return { ok: true, n: r.L.length };
 }
 

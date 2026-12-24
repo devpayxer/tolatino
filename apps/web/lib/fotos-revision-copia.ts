@@ -1,4 +1,5 @@
 import "server-only";
+import { retenidoPor } from "./derechos-retencion";
 import { createHash } from "node:crypto";
 import type { PoolClient } from "pg";
 import { tx } from "./db";
@@ -167,6 +168,7 @@ export async function devolverQuitada(c: Q, x: { id: string; negocio: string | n
     `select id::text, url from media where id = $1::uuid and status = 'removed' and removed_reason = 'admin' and purged_at is null
         and ($2::text is null or (owner_kind = 'business' and owner_id = $2::text)) for update`, [x.id, x.negocio])).rows[0];
   if (!f) return "no_esta";
+  if (await retenidoPor(c, "media", f.id)) return "no_esta"; // 24 dic · lo que retiene un aviso de derechos de autor no vuelve
   const v = await prepararVuelta(c, f);
   if (v === "oculta" || v === "rechazada" || v === "en_revision" || v === "sin_maestra") return v;
   await c.query(`update media set status = 'visible', removed_reason = null, removed_note = null, removed_by = null, removed_at = null where id = $1::uuid and status = 'removed' and removed_reason = 'admin'`, [f.id]);
@@ -207,3 +209,7 @@ async function prepararVuelta(c: Q, f: { id: string; url: string }): Promise<Vue
   await c.query(`update media set var_widths = null, var_bytes = null, var_at = null where id = $1::uuid`, [f.id]);
   return "repuesta";
 }
+
+/* Seguridad · S-84 · Una foto visible que algo vuelve a usar y no está en su dirección (lib/archivo-publico.ts › conciliar, con sus filas ya tomadas): los
+   mismos bloqueos que una restauración. Lo rechazado, lo retenido y lo oculto por la revisión no vuelve. */
+export async function volverEnUso(c: Q, f: { id: string; url: string }): Promise<Vuelta> { const v = await prepararVuelta(c, f); return v; }

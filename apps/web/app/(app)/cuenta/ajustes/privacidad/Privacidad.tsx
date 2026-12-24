@@ -30,7 +30,7 @@ const disp = (ua: string | null, es: boolean) => {
   const so = /iPhone|iPad/.test(u) ? "iPhone" : /Android/.test(u) ? "Android" : /Mac OS X/.test(u) ? "Mac" : /Windows/.test(u) ? "Windows" : /Linux/.test(u) ? "Linux" : "";
   return { t: so ? `${nav} · ${so}` : nav, tel: /iPhone|Android/.test(u) };
 };
-export function Privacidad({ s, es, yo, llaves = [], agregar = false, voz = null }: { s: S; es: boolean; yo: Yo; llaves?: K; agregar?: boolean; voz?: boolean | null }) {
+export function Privacidad({ s, es, yo, llaves = [], agregar = false, voz = null, drive = false }: { s: S; es: boolean; yo: Yo; llaves?: K; agregar?: boolean; voz?: boolean | null; drive?: boolean }) {
   const [vozOn, setVozOn] = useState<boolean>(voz === true);
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi();
@@ -55,6 +55,7 @@ export function Privacidad({ s, es, yo, llaves = [], agregar = false, voz = null
     { type: "sec", t: E2("Quién te ve", "Who sees you"), fs: "14px", mt: "0" },
     { type: "rows", rows: [
       { ic: "lock", t: E2("Tu teléfono solo lo ve el negocio de tu pedido o tu reservación", "Only the business of your order or booking sees your phone"), s: E2("Y SOLO MIENTRAS DURA · NO SE APAGA", "AND ONLY WHILE IT LASTS · ALWAYS ON") },
+      ...(drive ? [{ ic: "car", t: E2("Si DoorDash hace la entrega, recibe tu nombre, teléfono y dirección para llevarla", "If DoorDash makes the delivery, it receives your name, phone and address to deliver it"), s: E2("SOLO EN ESA ENTREGA", "ONLY FOR THAT DELIVERY") }] : []),
       { ic: "users", t: E2("En tus reseñas sale tu nombre con la inicial del apellido", "Your reviews show your first name and last initial"), s: E2("NUNCA TU TELÉFONO NI TU DIRECCIÓN", "NEVER YOUR PHONE OR ADDRESS") },
     ] },
     { type: "sec", t: E2("Llaves de acceso", "Passkeys"), s: `${llaves.length}`, fs: "14px" },
@@ -67,7 +68,7 @@ export function Privacidad({ s, es, yo, llaves = [], agregar = false, voz = null
     { type: "sec", t: E2("Buscar con la voz", "Search by voice"), fs: "14px" },
     { type: "rows", rows: [{ key: "voz", ic: "mic", t: E2("Buscar con la voz", "Search by voice"), s: vozOn ? E2("ENCENDIDO · EL MICRÓFONO SALE EN BUSCAR", "ON · THE MICROPHONE SHOWS IN SEARCH") : E2("APAGADO · SIN MICRÓFONO EN BUSCAR", "OFF · NO MICROPHONE IN SEARCH"),
       x: E2("Tu voz la convierte en texto el reconocimiento de tu teléfono o de tu navegador: Apple o Google la procesan en sus servidores, no To'Latino. A To'Latino solo llega el texto que buscas; nunca guardamos tu voz.", "Your phone's or browser's speech recognition turns your voice into text: Apple or Google process it on their servers, not To'Latino. To'Latino only gets the text you search; we never keep your voice."),
-      tog: vozOn, onTog: () => { const n = !vozOn; setVozOn(n); void vozGuardar(n).then((r) => { if (!r.ok) setVozOn(!n); else ui.toast(n ? E2("Buscar con la voz, encendido.", "Search by voice on.") : E2("Buscar con la voz, apagado.", "Search by voice off.")); }); } }] },
+      tog: vozOn, onTog: () => { const n = !vozOn; setVozOn(n); void vozGuardar(n).then((r) => { if (!r.ok) { setVozOn(!n); ui.toast(E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); } else ui.toast(n ? E2("Buscar con la voz, encendido.", "Search by voice on.") : E2("Buscar con la voz, apagado.", "Search by voice off.")); }).catch(() => { setVozOn(!n); ui.toast(E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); }); } }] },
     { type: "sec", t: E2("Sesiones abiertas", "Open sessions"), s: `${s.length}`, fs: "14px" },
     { type: "rows", rows: s.map((x) => { const d = disp(x.ua, es); return { key: x.id, ic: d.tel || x.plat !== "web" ? "phone" : "globe", t: rotulo(x, es), tag: x.esta ? [E2("ESTA", "THIS ONE"), "signal"] as [string, string] : null,
       s: `${E2("ÚLTIMA VEZ ", "LAST SEEN ")}${visto(x.visto).toUpperCase()}`, acts: x.esta ? undefined : [[E2("Cerrar", "Sign out"), "secondary", () => void cerrar(x.id)]] as [string, string, () => void][] }; }) },

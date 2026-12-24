@@ -16,6 +16,7 @@ import { MOTIVOS_CIERRE } from "@/lib/admin-cotizaciones-comun";
 import { solicitudAccion } from "./acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
+import { verAviso } from "@/lib/ver-aviso";
 
 type N = "Icon" | "Button" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -45,21 +46,25 @@ export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
   const util = (x: Destino) => !x.fue && (pz ? x.st === "ten" || x.st === "con" : x.st === "rng" || x.st === "see");
   const got = s.destinos.filter(util), cerrada = s.st === "cancelled" ? "cx" : s.st === "used" ? "used" : !got.length && s.destinos.some((x) => x.fue) && s.destinos.every((x) => x.fue || x.st === "no") ? "fue" : s.st === "expired" ? "exp" : s.vencida ? "ven" : s.destinos.every((x) => x.st !== "sent" || x.fue) ? "all" : got.length ? "part" : "sent";
   const precioDe = (x: Destino) => (pz ? x.pz?.precio ?? 0 : x.reply?.lo ?? 0);
-  const best = got.length > 1 ? got.slice().sort((a, b) => precioDe(a) - precioDe(b))[0] : undefined, elegido = s.destinos.find((x) => x.st === "used");
-  const bajo = pz ? best?.pz?.precio : best?.reply?.lo;
+  const conPrecio = got.filter((x) => precioDe(x) > 0), best = conPrecio.length > 1 ? conPrecio.sort((a, b) => precioDe(a) - precioDe(b))[0] : undefined, elegido = s.destinos.find((x) => x.st === "used");
+  // El titular dice el precio más bajo; quien contestó «hay que verlo» no trae precio y no cuenta. De una pieza que consigue uno solo dice «1 la consigue» (su precio va en su tarjeta).
+  const bajo = pz && got.length < 2 ? undefined : got.map(precioDe).filter((x) => x > 0).sort((a, b) => a - b)[0];
+  const consigue = s.form.llanta ? E2(got.length === 1 ? "1 las consigue" : `${got.length} las consiguen`, got.length === 1 ? "1 can get them" : `${got.length} can get them`) : E2(got.length === 1 ? "1 la consigue" : `${got.length} la consiguen`, `${got.length} can get it`);
+  // Venció sin ningún precio: si alguno contestó que no, no se dice que nadie respondió.
+  const sinPrecio: [string, string] = s.destinos.some((x) => x.st === "no") ? [E2("SIN PRECIO", "NO PRICE"), E2(`Nadie te dio un precio en ${s.plazo} h`, `Nobody gave you a price in ${s.plazo} h`)] : [E2("SIN RESPUESTA", "NO REPLY"), E2(`Nadie respondió en ${s.plazo} h`, `Nobody replied in ${s.plazo} h`)];
   const H: Record<string, [string, string, string, string, string, string]> = pz ? {
     sent: ["clock", "bg-action/10", "var(--tl-action)", E2("ENVIADA", "SENT"), E2(`A ${n} ${n === 1 ? "negocio" : "negocios"} de piezas`, `To ${n} parts ${n === 1 ? "business" : "businesses"}`), E2(`Tienen hasta el ${s.vence?.es ?? ""} para responder. Te avisamos con cada respuesta.`, `They have until ${s.vence?.en ?? ""} to reply. We notify you with each reply.`)],
-    part: ["dollar", "bg-pro/20", "var(--tl-pro-ink)", E2(`RESPONDIERON ${got.length} DE ${n}`, `REPLIED ${got.length} OF ${n}`), bajo ? E2(`Desde ${exacto(bajo)}`, `From ${exacto(bajo)}`) : "", E2("Aparta ya con uno o espera a los demás.", "Hold one now or wait for the others.")],
-    all: ["dollar", "bg-signal/[.18]", "var(--tl-open-text)", E2("YA RESPONDIERON TODOS", "EVERYONE REPLIED"), got.length ? (bajo ? E2(`Desde ${exacto(bajo)}`, `From ${exacto(bajo)}`) : (s.form.llanta ? E2(got.length === 1 ? "1 las consigue" : `${got.length} las consiguen`, got.length === 1 ? "1 can get them" : `${got.length} can get them`) : E2(got.length === 1 ? "1 la consigue" : `${got.length} la consiguen`, `${got.length} can get it`))) : E2("Nadie la tiene", "Nobody has it"), got.length ? E2("Compara y aparta con uno. Los otros se cierran solos.", "Compare and hold with one. The others close on their own.") : E2("Prueba con otra pieza o llama a un negocio.", "Try another part or call a business.")],
+    part: ["dollar", "bg-pro/20", "var(--tl-pro-ink)", E2(`RESPONDIERON ${got.length} DE ${n}`, `REPLIED ${got.length} OF ${n}`), bajo ? E2(`Desde ${exacto(bajo)}`, `From ${exacto(bajo)}`) : consigue, E2("Aparta ya con uno o espera a los demás.", "Hold one now or wait for the others.")],
+    all: ["dollar", "bg-signal/[.18]", "var(--tl-open-text)", E2("YA RESPONDIERON TODOS", "EVERYONE REPLIED"), got.length ? (bajo ? E2(`Desde ${exacto(bajo)}`, `From ${exacto(bajo)}`) : consigue) : E2("Nadie la tiene", "Nobody has it"), got.length ? E2("Compara y aparta con uno. Los otros se cierran solos.", "Compare and hold with one. The others close on their own.") : E2("Prueba con otra pieza o llama a un negocio.", "Try another part or call a business.")],
     used: ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("LA APARTASTE", "YOU HELD IT"), elegido?.negocio.nombre ?? "", E2("Los otros se cerraron. La recoges en el negocio y pagas en caja.", "The others closed. You pick it up at the business and pay at the counter.")],
-    exp: ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("SIN RESPUESTA", "NO REPLY"), E2(`Nadie respondió en ${s.plazo} h`, `Nobody replied in ${s.plazo} h`), E2("Mándala otra vez o pregunta a otros negocios.", "Send it again or ask other businesses.")],
+    exp: ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", ...sinPrecio, E2("Mándala otra vez o pregunta a otros negocios.", "Send it again or ask other businesses.")],
     cx: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADA", "CANCELLED"), E2("Ya no la necesitas", "No longer needed"), E2("No se cobró nada.", "Nothing was charged.")],
   } : {
     sent: ["clock", "bg-action/10", "var(--tl-action)", E2("ENVIADA", "SENT"), E2(`A ${n} ${n === 1 ? U.s : U.p}`, `To ${n} ${n === 1 ? U.se : U.pe}`), E2(`Tienen hasta el ${s.vence?.es ?? ""} para responder. Te avisamos con cada respuesta.`, `They have until ${s.vence?.en ?? ""} to reply. We notify you with each reply.`)],
-    part: ["dollar", "bg-pro/20", "var(--tl-pro-ink)", E2(`RESPONDIERON ${got.length} DE ${n}`, `REPLIED ${got.length} OF ${n}`), bajo ? E2(`Desde ${dinero(bajo)}`, `From ${dinero(bajo)}`) : "", E2("Puedes reservar ya o esperar a los demás.", "Book now or wait for the others.")],
+    part: ["dollar", "bg-pro/20", "var(--tl-pro-ink)", E2(`RESPONDIERON ${got.length} DE ${n}`, `REPLIED ${got.length} OF ${n}`), bajo ? E2(`Desde ${dinero(bajo)}`, `From ${dinero(bajo)}`) : E2("Hay que verlo", "Needs a look"), E2("Puedes reservar ya o esperar a los demás.", "Book now or wait for the others.")],
     all: ["dollar", "bg-signal/[.18]", "var(--tl-open-text)", E2("YA RESPONDIERON TODOS", "EVERYONE REPLIED"), got.length ? (bajo ? E2(`Desde ${dinero(bajo)}`, `From ${dinero(bajo)}`) : E2("Hay que verlo", "Needs a look")) : E2("Nadie lo hace", "Nobody does it"), got.length ? E2("Compara y reserva con uno. Los otros se cierran solos.", "Compare and book with one. The others close on their own.") : E2(`Prueba con otros ${U.p}.`, `Try other ${U.pe}.`)],
     used: ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("RESERVASTE", "YOU BOOKED"), elegido?.negocio.nombre ?? "", E2("Las otras cotizaciones se cerraron. No se cobró nada.", "The other quotes closed. Nothing was charged.")],
-    exp: ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("SIN RESPUESTA", "NO REPLY"), E2(`Nadie respondió en ${s.plazo} h`, `Nobody replied in ${s.plazo} h`), E2(`Mándala otra vez o pide a otros ${U.p}.`, `Send it again or ask other ${U.pe}.`)],
+    exp: ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", ...sinPrecio, E2(`Mándala otra vez o pide a otros ${U.p}.`, `Send it again or ask other ${U.pe}.`)],
     cx: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADA", "CANCELLED"), E2("Ya no la necesitas", "No longer needed"), E2("No se cobró nada.", "Nothing was charged.")],
   };
   // H-1b (P3) · Contestaron y pasaron los 7 días: ya no se reserva con esos precios; se pide otra vez.
@@ -143,7 +148,7 @@ export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${pz ? E2("PIEZA #", "PART #") : tr ? E2("TRASLADO #", "TRANSPORT #") : fl ? E2("FLOTA #", "FLEET #") : E2("COTIZACIONES #", "QUOTES #")}${s.numero}${s.form.veh ? ` · ${s.form.veh.t}` : ""}`.toUpperCase()}</div></div>
       </div>
       <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-4 pt-4">
-        {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+        {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <div data-screen-label="Cotización · estado" className="rounded-[20px] border border-ink/[.07] bg-white px-[18px] pb-5 pt-6 text-center">
           <div className={`mx-auto grid h-[60px] w-[60px] place-items-center rounded-[20px] ${h[1]}`}><Icon name={h[0]} size={26} color={h[2]} strokeWidth={2.2} /></div>
           <div className="mt-[13px] font-mono text-[9.5px] font-bold tracking-[0.14em]" style={{ color: h[2] }}>{h[3]}</div>

@@ -38,7 +38,10 @@ const ESTADO = (es: unknown): Record<string, string> => {
 };
 
 /* Una cita con otra hora propuesta por el negocio: hasta cuándo se contesta, con el día, y qué pasa si no. */
-const propuesta = (o: { status: string; prop: Limite | null }, es: boolean) => !o.prop ? "" : o.status === "confirmed"
+const propuesta = (o: { kind: string; status: string; prop: Limite | null }, es: boolean) => !o.prop ? "" : o.kind === "table" ? (o.status === "confirmed"
+  ? dosIdiomas(es, `; el restaurante le propone otra hora: contesta en su reservación ${antesDe(o.prop, true)}; si no, la reservación sigue igual`, `; the restaurant proposes another time: answer in the reservation ${antesDe(o.prop, false)}; otherwise it stays the same`)
+  : dosIdiomas(es, `; el restaurante le propone otra hora: contesta en su reservación ${antesDe(o.prop, true)}; si no, la solicitud se cierra`, `; the restaurant proposes another time: answer in the reservation ${antesDe(o.prop, false)}; otherwise the request closes`))
+  : o.status === "confirmed"
   ? dosIdiomas(es, `; el negocio le propone otra hora: contesta en su cita ${antesDe(o.prop, true)}; si no, la cita sigue igual`, `; the business proposes another time: answer in the booking ${antesDe(o.prop, false)}; otherwise it stays the same`)
   : dosIdiomas(es, `; contesta en su cita ${antesDe(o.prop, true)}; si no, no hay cita`, `; answer in the booking ${antesDe(o.prop, false)}; otherwise there is no booking`);
 
@@ -49,9 +52,9 @@ export async function contextoVecino(userId: string, lang: Lang): Promise<Contex
       `select u.first_name as nombre, coalesce(u.home_city_id, 'hzl') as ciudad, c.name as ciudad_nombre, u.lang from users u left join cities c on c.id = coalesce(u.home_city_id, 'hzl') where u.id = $1`, [userId]),
     db().query<{ id: string; number: string; kind: string; status: string; detail: string | null; pago: string | null; negocio: string; nid: string; cuando: string; total: number; desde: boolean; prop: Limite | null; resp: Limite | null }>(
       `select o.id::text, o.number, o.kind, o.status, o.status_detail as detail, o.pay_status as pago, b.name as negocio, b.id as nid,
-              to_char(coalesce(o.scheduled_at, o.sent_at) at time zone coalesce(ci.timezone, 'America/New_York'), 'YYYY-MM-DD HH24:MI') as cuando, coalesce(o.details->>'desde', '') = 'true' as desde,
-              case when o.kind = 'appointment' and o.status in ('change_proposed', 'confirmed') then (select ${LIMITE_SQL("p.respond_by", "coalesce(ci.timezone, 'America/New_York')")} from change_proposals p
-                where p.operation_id = o.id and p.side = 'business' and p.status = 'open' and p.respond_by > now() order by p.id desc limit 1) end as prop, o.total_cents as total,
+              to_char(coalesce(o.scheduled_at, o.sent_at) at time zone coalesce(ci.timezone, 'America/New_York'), 'YYYY-MM-DD HH24:MI') as cuando, coalesce(o.details->>'desde', '') = 'true' and not exists (select 1 from estimate_lines l where l.operation_id = o.id and l.decision = 'ok') as desde,
+              case when o.kind in ('appointment', 'table') and o.status in ('change_proposed', 'confirmed') then (select ${LIMITE_SQL("p.respond_by", "coalesce(ci.timezone, 'America/New_York')")} from change_proposals p
+                where p.operation_id = o.id and p.side = 'business' and p.status = 'open' and p.respond_by > now() order by p.id desc limit 1) end as prop, case when o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.details->>'rubro', '') in ('auto', 'hogar') then (select t.total from cita_total_final(o.id) t) else case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end as total,
               case when o.kind = 'appointment' and o.status = 'pending' and o.respond_by > now() and coalesce(o.status_detail, '') <> 'seg' then ${LIMITE_SQL("o.respond_by", "coalesce(ci.timezone, 'America/New_York')")} end as resp
          from operations o join businesses b on b.id = o.business_id left join cities ci on ci.id = o.city_id
         where o.user_id = $1

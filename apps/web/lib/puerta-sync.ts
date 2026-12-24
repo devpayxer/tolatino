@@ -23,7 +23,7 @@ const sha = (t: string) => createHash("sha256").update(t).digest("hex");
 export type EscaneoCola = { id: string; at: number; tipo: "qr" | "boleto" | "rsvp" | "contar"; qr?: string; boleto?: string; rsvp?: string; motivo?: string; dir?: "in" | "out"; n?: number; entro: boolean; res: string };
 export type Hecho = { id: string; estado: "ok" | "repetido" | "ajeno" | "cerrada" | "malo"; res?: Resultado; resolucion?: "accepted" | "duplicate" | "rejected"; k?: number };
 /* choques: lo que chocó (pantalla 24), ver Choque en puerta-comun. */
-export type ResCola = { ok: true; hechos: Hecho[]; choques: Choque[]; sync: string; desfaseMs: number | null; desviado: boolean; quedan: number } | { ok: false; msg: Bi; cerrada?: boolean; revocada?: boolean; vencida?: boolean };
+export type ResCola = { ok: true; hechos: Hecho[]; choques: Choque[]; sync: string; desfaseMs: number | null; desviado: boolean; quedan: number } | { ok: false; msg: Bi; cerrada?: boolean; ajena?: boolean; revocada?: boolean; vencida?: boolean };
 const no = (es: string, en: string, x: Record<string, unknown> = {}) => ({ ok: false as const, msg: { es, en }, ...x });
 
 function limpiar(x: unknown): EscaneoCola | null {
@@ -85,7 +85,7 @@ export async function aplicarCola(userId: string, sesion: string, device: string
   if (!ID.test(String(sesion ?? "")) || !userId) return no("Esa puerta no existe.", "That door does not exist.", { cerrada: true });
   const s = (await db().query<{ ended_by: string | null; vence: boolean }>(
     `select s.ended_by, now() > d.ends_at + make_interval(hours => cfg_int('puerta_paquete_h')) as vence from door_sessions s join event_dates d on d.id = s.event_date_id where s.id = $1::bigint and s.user_id = $2`, [sesion, userId])).rows[0];
-  if (!s) return no("Esa puerta no es tuya.", "That door is not yours.", { cerrada: true });
+  if (!s) return no("Esa puerta no es tuya.", "That door is not yours.", { cerrada: true, ajena: true });
   if (s.ended_by === "revoked" || s.ended_by === "removed") return no("El negocio revocó este teléfono: lo que no se subió ya no cuenta.", "The business revoked this phone: anything not uploaded no longer counts.", { cerrada: true, revocada: true });
   if (s.vence) return no("Ya pasó el plazo para subir los escaneos de esa fecha.", "The deadline to upload scans for that date has passed.", { cerrada: true, vencida: true });
   const cfg = await valores("puerta_sync_lote", "puerta_reloj_desvio_seg");
@@ -120,7 +120,7 @@ export async function aplicarCola(userId: string, sesion: string, device: string
       where i.auto and i.event_date_id = s.event_date_id and i.at >= $2::timestamptz and i.by_user = s.user_id`, [sesion, t0])).rows[0];
   if (inc && inc.n > 0) {
     // Lo detecta To'Latino al subir la cola de ese teléfono (no lo reportó el portero).
-    await (await import("./avisos")).avisarNegocio(inc.neg, "puerta_incidencia", { quien: "To'Latino", puerta: inc.puerta, evento: inc.t ?? "", tipo: inc.n === 1 ? { es: "boleto que entró sin conexión y no valía o ya había entrado", en: "ticket that got in offline and was not valid or had already been used" } : { es: `${inc.n} boletos que entraron sin conexión y no valían o ya habían entrado`, en: `${inc.n} tickets that got in offline and were not valid or had already been used` }, nota: "" },
+    await (await import("./avisos")).avisarNegocio(inc.neg, "puerta_incidencia", { quien: "To'Latino", puerta: inc.puerta, evento: inc.t ?? { es: "tu evento", en: "your event" }, tipo: inc.n === 1 ? { es: "boleto que entró sin conexión y no valía o ya había entrado", en: "ticket that got in offline and was not valid or had already been used" } : { es: `${inc.n} boletos que entraron sin conexión y no valían o ya habían entrado`, en: `${inc.n} tickets that got in offline and were not valid or had already been used` }, nota: "" },
       { href: `/panel/${inc.neg}/eventos?det=door:${inc.eid}@${inc.fid}`, ref: ["event_date", inc.fid] }).catch(() => undefined);
   }
   // Lo que entró sin señal también cuenta para el aviso del % del aforo (una vez por fecha: la base).

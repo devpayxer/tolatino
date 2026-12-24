@@ -52,13 +52,14 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     infoObjeto: async (k) => (G.has(k) ? { bytes: G.get(k).length, etag: require('crypto').createHash('md5').update(G.get(k)).digest('hex') } : null),
   };
   const V = cargar('apps/web/lib/fotos-variantes.ts', { './db': base, './medios': medios });
-  const F = cargar('apps/web/lib/fotos-privadas.ts', { './db': base, './medios': medios, './fotos-variantes': V });
-  const CAT = cargar('apps/web/lib/fotos-catalogo.ts', {});
-  const AY = cargar('apps/web/lib/ayuda-cita.ts', { './vista-equipo': { soloLectura: () => false }, './ayuda-acuerdo': REALES.acuerdo(base, {}), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: (k) => `cfg_int('${k}')`, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
+  const COPIA = {}; // se llaman entre sí: se llena abajo
+  const F = cargar('apps/web/lib/fotos-privadas.ts', { './fotos-revision-copia': COPIA, './db': base, './medios': medios, './fotos-variantes': V });
+  const CAT = cargar('apps/web/lib/fotos-catalogo.ts', { './derechos-retencion': cargar('apps/web/lib/derechos-retencion.ts', {}) });
+  const AY = cargar('apps/web/lib/ayuda-cita.ts', { './garantia-reclamo': REALES.garantia(base), './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './vista-equipo': { soloLectura: () => false }, './ayuda-acuerdo': REALES.acuerdo(base, {}), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: (k) => `cfg_int('${k}')`, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
     './db': base, './cobros': {}, './ayuda': {}, './ayuda-estafa': {}, './medios': medios, './fotos-privadas': F, './fotos-variantes': V });
-  const REV = cargar('apps/web/lib/fotos-revision.ts', { './db': base, './medios': medios, './fotos-privadas': F, './fotos-variantes': V, './avisos': {}, './fotos-decision': {},
+  const REV = cargar('apps/web/lib/fotos-revision.ts', { './foto-propia': cargar('apps/web/lib/foto-propia.ts', { './db': base }), './db': base, './medios': medios, './fotos-privadas': F, './fotos-variantes': V, './avisos': {}, './fotos-decision': {}, './motivos-plantilla': {},
     './fotos-segunda-opinion': {}, './moderacion': {}, './moderacion-img': {},
-    './fotos-revision-copia': cargar('apps/web/lib/fotos-revision-copia.ts', { './db': base, './medios': medios, './fotos-privadas': F, './fotos-variantes': V }) });
+    './fotos-revision-copia': Object.assign(COPIA, cargar('apps/web/lib/fotos-revision-copia.ts', { './derechos-retencion': { retenidoPor: async () => null, noVuelve: async () => null }, './db': base, './medios': medios, './fotos-privadas': F, './fotos-variantes': V })) });
   const q1 = async (sql, p) => (await c.query(sql, p)).rows[0];
   // F3b · Una maestra de verdad (900 px) para las variantes de las privadas de las otras rutas.
   const JPG = await sharp({ create: { width: 900, height: 600, channels: 3, background: { r: 30, g: 110, b: 150 } } }).jpeg({ quality: 82 }).toBuffer();

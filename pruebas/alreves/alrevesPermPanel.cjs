@@ -27,14 +27,14 @@ const casos = [
   [PN, '    pag ? licenciasPanel(id) : Promise.resolve([]),', '    licenciasPanel(id),', 'las licencias se consultan solo con «Tu página»'],
   [PN, 'pag || cat ? permisosDe(id) : Promise.resolve(SIN_PERMISOS),', 'permisosDe(id),', 'qué permisos le faltan se consulta solo con «Tu página» o Lo que vendes'],
   [PN, 'lic: !pag || !(licCat.rows.length', 'lic: !(licCat.rows.length', 'las licencias viajan solo con «Tu página»'],
-  [PN, 'video: pag ? await videoPanel(b.id) : { aprobado: null, revision: null, rechazado: null },', 'video: await videoPanel(b.id),', 'el video se consulta solo con «Tu página»'],
+  [PN, 'video: pag ? await videoPanel(b.id) : { aprobado: null, revision: null, rechazado: null, oculto: null },', 'video: await videoPanel(b.id),', 'el video se consulta solo con «Tu página»'],
   [PN, 'trial: pag && tr && tr.on ? tr : null,', 'trial: tr && tr.on ? tr : null,', 'la prueba Pro (con sus cifras) viaja solo con «Tu página»'],
   [PN, 'const tope = !(ord || cat || pay) ? { cap: 0, usados: 0 } : pro', 'const tope = pro', 'el uso del plan Free solo con Hoy, Lo que vendes o Cobros'],
   // Una consulta NUEVA a una tabla de una parte, sin su condición (la clase, no solo las de hoy).
   [PN, '  const f0 = fuerza({', '  const faqsN = (await db().query<{ n: number }>(`select count(*)::int as n from faqs where business_id = $1`, [id])).rows[0]?.n ?? 0; void faqsN;\n  const f0 = fuerza({', 'datosPanel consulta faqs sin la condición de su parte'],
   // Lista permitida: tablas que el guardián no nombra (operations, coupons, chat_threads) y por «join», también caen.
   [PN, '  const f0 = fuerza({', '  const ops = (await db().query<{ n: number }>(`select count(*)::int as n from operations where business_id = $1`, [id])).rows[0]?.n ?? 0; void ops;\n  const f0 = fuerza({', 'datosPanel consulta operations sin la condición de su parte'],
-  [PN, 'const cu = !pag && !ord ? { vivos: 0, pend: 0 } : (await', 'const cu = (await', 'datosPanel consulta coupons sin la condición de su parte'],
+  [PN, 'const cu = !pag && !ord ? { vivos: 0, pend: 0, codigos: 0, hasta: null } : { ...(await', 'const cu = { ...(await', 'datosPanel consulta coupons sin la condición de su parte'],
   [PN, '  const f0 = fuerza({', '  const hilos = (await db().query(`select t.id from businesses b2 join chat_threads t on t.business_id = b2.id where b2.id = $1 limit 3`, [id])).rows; void hilos;\n  const f0 = fuerza({', 'datosPanel consulta chat_threads sin la condición de su parte'],
   // Columnas de las neutras con datos de una persona o del plan: una columna nueva de u. o x. falla; users sin alias, también.
   [PN, 'u.first_name as owner, c.timezone as tz,', 'u.first_name as owner, u.birth_date as nac, c.timezone as tz,', 'datosPanel lee users.birth_date: fuera de su lista de columnas'],

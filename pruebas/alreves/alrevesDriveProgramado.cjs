@@ -26,7 +26,7 @@ const casos = [
   // 2 · El programado, a su hora (los tres caminos: barrido, respaldoDrive, y por él la oferta sola y «Está listo»).
   [P, 'el barrido manda lo programado sin esperar su hora', DS, '        and ${A_SU_HORA}\n', '', true],
   [P, 'el barrido vuelve a mirar ready_at para el mercado (el pesado temprano se va horas antes)', DS, '        and ${A_SU_HORA}\n', "        and (o.scheduled_at is null or o.ready_at <= now() + interval '20 minutes')\n", true],
-  [P, 'RECOGER usa ready_at también para el mercado (su ready_at es el de «Está listo»)', DS, "(case when o.kind = 'market_order' and o.scheduled_at is not null then o.scheduled_at else o.ready_at end)", 'o.ready_at', true],
+  [P, 'RECOGER usa ready_at también para el mercado (su ready_at es el de «Está listo»)', DS, "(case when o.kind = 'market_order' and o.scheduled_at is not null then o.scheduled_at + make_interval(mins => o.extra_min) else o.ready_at end)", 'o.ready_at', true],
   [P, 'A_SU_HORA a 60 minutos', DS, 'export const A_SU_HORA_MIN = 20;', 'export const A_SU_HORA_MIN = 60;', true],
   [P, 'driveASuHora no mira la hora (siempre sí)', DS, 'where o.id = $1::bigint and ${A_SU_HORA}`, [opId])).rowCount;', 'where o.id = $1::bigint`, [opId])).rowCount;', true],
   [P, 'respaldoDrive manda sin mirar la hora (la oferta sola a 30 min y «Está listo» lo mandan ya)', DS, '  if (!(await driveASuHora(db(), op.id))) return true;\n', '', true],
@@ -40,7 +40,7 @@ const casos = [
   [D, 'efectos «returned» no cierra (ni el mercado ni el dinero)', DS, '    // El cierre del pedido del mercado y su cobro van DENTRO de cerrarSiFalta (antes de cerrarDrive): un solo camino, también para el barrido.\n    await cerrarSiFalta(entrega);\n', '', true],
   [D, 'cerrarSiFalta no cierra el mercado devuelto (si el proceso cae, queda «en camino» y se suelta sin cobrar)', DS, '    if (d.status === "returned") await M.devueltoPorDoorDash(d.op).catch(() => undefined);\n    else if', '    if', true],
   [D, 'cerrarSiFalta no cierra el mercado entregado', DS, '    else if (await M.entregadoPorDoorDash(d.op).catch(() => false)) await (await import("./avisos")).avisarEntregado(d.op).catch(() => undefined);\n', '', true],
-  [D, 'el cierre del mercado después de la salida temprana (con el cierre del dinero hecho o en soporte no se cobra)', DS, '  if (!d || d.cerrada || !d.aceptada || d.soporte) return;\n  const cierre', '  const cierre', true],
+  [D, 'el cierre del mercado después de la salida temprana (con el cierre del dinero hecho o en soporte no se cobra)', DS, '  if (!d || d.cerrada || !d.aceptada || d.soporte) return;\n  // Cancelada DESPU', '  // Cancelada DESPU', true],
   [D, 'el devuelto se marca «Entregado»', ME, "set status = 'done', status_detail = 'devuelto', done_at = now()", "set status = 'done', status_detail = 'devuelto', stage = 'delivered', done_at = now()", true],
   [D, 'el devuelto no cobra lo real', ME, 'avisar(n, "biz_merc_devuelto", {}).catch(() => undefined); }\n  await liquidarMercado(opId).catch(() => undefined);\n', 'avisar(n, "biz_merc_devuelto", {}).catch(() => undefined); }\n', true],
   [D, 'el devuelto no avisa al cliente', ME, 'await avisar(n, "merc_devuelto", {}).catch(() => undefined); ', '', true],

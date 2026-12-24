@@ -31,6 +31,7 @@ pasajeros (nombre, cuántos, asiento de niño; nunca pagos ni teléfonos) y marc
 Para reservar en la app hace falta la licencia del tipo de servicio verificada (van: MC o PUC; aeropuerto, taxi, médico, empleados:
 PUC; mudanza: PUC o MC; caja: OTI; CDL: USDOT; escolar: autorización escolar). Sin ella, la página dice «Licencia en revisión» y se
 llama.
+Una **salida nueva** (una ruta o una hora que nunca salió) se abre solo con esa licencia verificada **y con su fecha**; Tu herramienta dice cuántas esperan. Las que ya salían siguen.
 
 ## English
 
@@ -62,3 +63,4 @@ with the passenger list (name, how many, child seat; never payments or phones) a
 ### Licenses
 Booking in the app needs the license for that kind of service, verified (van: MC or PUC; airport, taxi, medical, employees: PUC; moves:
 PUC or MC; boxes: OTI; CDL: USDOT; school: school authorization). Without it the page says «License in review» and people call.
+A **new departure** (a route or a time that never ran) opens only with that license verified **and with its date**; Your tool says how many are waiting. The ones already running continue.

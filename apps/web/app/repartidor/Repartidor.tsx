@@ -2,13 +2,14 @@
 /* App To'Latino Repartidor (plan apps-delivery-checkin.md §1.3; sin pantallas en el diseño: compuesta con los bloques del
    sistema y la barra inferior, anotado en REVISION). Botones grandes, un paso a la vez. Sin señal: el paso se guarda en el
    teléfono y se envía solo cuando vuelve la señal (el servidor ignora un paso repetido). */
+import { avisoPanel } from "@/app/_aviso/avisoPanel";
 import { FRASES_CLIENTE } from "@/lib/chat-cliente-frases";
 import * as UI from "@tolatino/ui";
 import type { SalidaC } from "@/lib/chofer";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition, type ComponentType } from "react";
-import { franjaTexto } from "@/lib/encargos-comun";
+import { franjaRepTexto } from "@/lib/pedido-tarde-comun";
 import type { EntregaRep, MiRep, PasoRep } from "@/lib/repartidor";
 import type { OfertaRep, OfertaTramo } from "@/lib/repartidor-ofertas";
 import type { Turno, Viaje } from "./turno";
@@ -22,18 +23,20 @@ import { bloquesNadie } from "./nadie-bloques";
 import type { PruebasNadie } from "@/lib/nadie-abre";
 import { bloquesMiRamp, type MiRampVista } from "./alcohol-bloques";
 import { bloquesCobrar, bloquesCobros, bloquesCuenta, bloquesDocumentos, bloquesGanancias, bloquesMovimientos, bloquesTrabajo, bloquesViajes, textoTerminos } from "./cuenta-bloques";
+import { bloquesPase } from "./pase-bloques";
+import type { PaseRep } from "@/lib/repartidor-pase-comun";
 import { bloquesOferta, bloquesTurno, bloquesViaje, MOTIVOS_RECHAZO, ofertaDePedido, ofertaDeViaje, type OfertaVista, type PasoViaje } from "./turno-bloques";
-import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repViajes, repOfertaAceptar, repOfertaRechazar, repPaso, repRevisarId, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoEscribir, repPedidoLlamar, repTramoLlamar, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar, repTramoNegarse, repNadieAbre, repPruebasNadie, repAltaVehiculo, repAntecedentesAutorizo, repDocumentoVer, repAntecedentesEnlace } from "./acciones";
+import { choferAbordoAccion, choferPasoAccion, repAceptar, repCobrarAhora, repConectar, repCuentaPagos, repEscribir, repFuente, repInvitacion, repMovimientos, repViajes, repOfertaAceptar, repOfertaRechazar, repPaseResponder, repPaso, repRevisarId, repLatido, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoEscribir, repPedidoLlamar, repTramoLlamar, repTramoPaso, repTramoPrueba, repTramoRechazar, repTerminos, repTramoSoltar, repTramoNegarse, repNadieAbre, repPruebasNadie, repAltaVehiculo, repAntecedentesAutorizo, repDocumentoVer, repAntecedentesEnlace } from "./acciones";
 import { bloquesAlta, bloquesAntecedentes, bloquesAutorizo, bloquesAviso, bloquesBancoAlta, bloquesDocDetalle, bloquesDocsLista, bloquesImpuestos, bloquesSubir, bloquesUnirme, bloquesVehiculo, type SubirForm, type TipoDocA, type VehiculoForm } from "./alta-bloques";
 import { subirFotoEntrega, subirFotoViaje } from "@/lib/subir-foto";
-import { guardarTurno, leerCola, guardarCola, type Cola } from "./sin-conexion/local";
+import { fijarDueno, guardarTurno, leerCola, guardarCola, type Cola } from "./sin-conexion/local";
 import { alCambiarRed, sinRed, refrescar } from "@/lib/nativo/senal";
 import { useAvisos, usePermiso } from "@/app/_cascara/HojaPermiso";
 import { compartirRuta, dejarDeCompartir, estadoRuta, type EstadoRuta, type TokenRuta } from "@/lib/nativo/ruta";
 import { mantenerEncendida } from "@/lib/nativo/pantalla";
 import { vibrar } from "@/lib/nativo/haptica";
 import { horaCorta } from "@/lib/mapa-ruta";
-import { numVisible } from "@/lib/reparto-comun";
+import { numVisible, repartirEfectivo, topeEfectivo } from "@/lib/reparto-comun";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { uuid } from "@/lib/uuid";
@@ -42,7 +45,7 @@ import { uuid } from "@/lib/uuid";
 const { BottomNav } = UI as unknown as Record<"BottomNav", ComponentType<any>>;
 type Tab = "inicio" | "pedidos" | "ganancias" | "perfil";
 type Gan = { dia: string; entregas: number; propinas: number; efectivo: number };
-import { usd as money } from "@/lib/dinero-comun";
+import { cajaDinero, centavosDe, leerDinero, usd as money } from "@/lib/dinero-comun";
 import { bloquesRevisionId, entradaDeRevision, REV_VACIA, type RevForm } from "./alcohol-bloques";
 const hora = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "AM" : "PM"}`;
 const hoyNY = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
@@ -53,8 +56,8 @@ const AT = (es: unknown): Record<string, string> => { const E2 = (a: string, b: 
 // 9n · Lo que el repartidor le puede escribir al cliente (las mismas frases del servidor, lib/repartidor-ofertas.ts FRASES).
 const FRASE = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["afuera", E2("Llegué, estoy afuera.", "I'm here, I'm outside.")], ["puerta", E2("Estoy en la puerta, ¿me abres?", "I'm at the door, can you open?")], ["direccion", E2("No encuentro la dirección.", "I can't find the address.")], ["cinco", E2("Llego en unos 5 minutos.", "About 5 minutes out.")], ["texto", E2("Otro mensaje", "Another message")]]; };
 type RutaAbierta = { numero: string; negocio: string; desde: string; ultima: string | null };
-export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroAhora = null, movs = null, viajesL = null, terminos = [], perfil = null, papeles = null, altaOn = false, aviso = null, simInv = null, pagos = null, calif = null, ramp = [], p, nombre, tel, equipos, entregas, llamarPedidos = [], ganancias, salidas, s, rutas = [], ofertas = [], sancion = null, turno, viaje = null, ofertasViaje = [] }: {
-  es: boolean; t: Tab; p: string | null; nombre: string; tel: string; equipos: MiRep[]; entregas: EntregaRep[]; llamarPedidos?: string[]; ganancias: Gan[]; salidas: SalidaC[]; s: string | null; rutas?: RutaAbierta[];
+export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, cobroAhora = null, movs = null, viajesL = null, terminos = [], perfil = null, papeles = null, altaOn = false, aviso = null, simInv = null, pagos = null, calif = null, ramp = [], p, nombre, tel, equipos, entregas, llamarPedidos = [], ganancias, salidas, s, rutas = [], ofertas = [], sancion = null, turno, viaje = null, ofertasViaje = [], pases = [] }: {
+  yo: string; es: boolean; t: Tab; p: string | null; nombre: string; tel: string; equipos: MiRep[]; entregas: EntregaRep[]; llamarPedidos?: string[]; ganancias: Gan[]; salidas: SalidaC[]; s: string | null; rutas?: RutaAbierta[];
   ofertas?: OfertaRep[]; sancion?: "suspension" | "baneo" | null;
   // 9w-7 · El turno (fuentes y conexión), el viaje en curso, las ofertas de viajes y lo acordado con cada negocio (todo del servidor).
   turno: Turno; viaje?: Viaje | null; ofertasViaje?: OfertaTramo[];
@@ -63,6 +66,8 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   terminos?: Terminos[]; perfil?: PerfilRep | null; papeles?: MisPapeles | null; altaOn?: boolean; aviso?: { version: string; texto: { es: string; en: string } } | null; simInv?: string | null; pagos?: Saldo | null; calif?: MiCalificacion | null;
   // 9al-13 · Su constancia RAMP por negocio (estado, vencimiento y motivo; la sube el negocio, nunca el archivo).
   ramp?: MiRampVista[];
+  // repartidor2-6 · Un pedido que ya salió y cambia de repartidor: los que te pasan y los que pasas.
+  pases?: PaseRep[];
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), [pend, start] = useTransition();
@@ -70,8 +75,9 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   const [cod, setCod] = useState(""), [veh, setVeh] = useState("moto");
   // 8c · Al ponerse en línea: la hoja previa de los avisos (te asignan una entrega), una vez por teléfono.
   const avisos = useAvisos(es);
-  const [cobro, setCobro] = useState(false), [prob, setProb] = useState(false), [mot, setMot] = useState(""), [nota, setNota] = useState("");
+  const [cobro, setCobro] = useState(false), [otro, setOtro] = useState<string | null>(null), [prob, setProb] = useState(false), [mot, setMot] = useState(""), [nota, setNota] = useState("");
   const [cola, setCola] = useState<Cola>([]);
+  if (typeof window !== "undefined") fijarDueno(yo); // lo guardado sin señal es de esta cuenta
   const [rev, setRevF] = useState<RevForm>(REV_VACIA), setRev = (p: Partial<RevForm>) => setRevF((o) => ({ ...o, ...p }));
   // 9n · Prueba de entrega y código de recogida: lo que escribe o la foto que sube (el servidor compara; nunca recibe los códigos).
   const [codRec, setCodRec] = useState(""), [codCli, setCodCli] = useState(""), [fotoId, setFotoId] = useState<string | null>(null), [subiendo, setSubiendo] = useState(false);
@@ -92,7 +98,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   // 9n · La cuenta regresiva de las ofertas: los segundos los da el servidor; aquí solo se descuentan desde que llegaron.
   const [t0, setT0] = useState(0), [tick, setTick] = useState(0);
   useEffect(() => { setT0(Date.now()); setTick(Date.now()); }, [ofertas, ofertasViaje]);
-  const hayOfertas = ofertas.length + ofertasViaje.length;
+  const hayOfertas = ofertas.length + ofertasViaje.length + pases.length;
   useEffect(() => {
     if (!hayOfertas) return;
     const i = setInterval(() => setTick(Date.now()), 1000);
@@ -160,7 +166,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   }, [abierta]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { void mantenerEncendida(false); }, []);
   useEffect(() => { if (!toast) return; const x = setTimeout(() => setToast(""), 2600); return () => clearTimeout(x); }, [toast]);
-  useEffect(() => { setCobro(false); setProb(false); setErr(""); setCodRec(""); setCodCli(""); setFotoId(null); setEscr(null); setTexto(""); setRevF(REV_VACIA); }, [p]); // 9al-8 · la revisión de la ID es de ESE pedido: al cambiar de pedido se empieza de cero
+  useEffect(() => { setCobro(false); setOtro(null); setProb(false); setErr(""); setCodRec(""); setCodCli(""); setFotoId(null); setEscr(null); setTexto(""); setRevF(REV_VACIA); }, [p]); // 9al-8 · la revisión de la ID es de ESE pedido: al cambiar de pedido se empieza de cero
   // 9w-12i1 (B6) · Antes de un paso con distancia («Llegué al lugar», «Llegué», «Nadie recibe», «Devuelto», «Nadie en el origen»), el punto de AHORA: la
   // base lo compara con el lugar (y exige que sea reciente). Sin permiso o sin GPS sigue igual: la base dice qué falta. Nunca tarda más de 9 s.
   // Revisión (Fable) · Con un viaje en curso y DESCONECTADO (otra sesión lo desconectó, o se le vencieron ofertas), la base no guarda su punto y el paso
@@ -191,10 +197,12 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
           if (!r.ok) { if (r.sinSesion) resto.push(x); else if (r.reintentar) resto.push({ ...x, no: r.msg }); if (!r.reintentar) setErr(es ? r.msg.es : r.msg.en); }
           continue;
         }
-        const r = await repPaso(x.numero, x.paso as PasoRep, x.efectivo); if (!r.ok && r.sinSesion) { resto.push(x); setErr(es ? r.msg.es : r.msg.en); continue; } if (r.ok && r.ruta) iniciar(r.ruta);
+        const r = await repPaso(x.numero, x.paso as PasoRep, x.efectivo); if (!r.ok && r.sinSesion) { resto.push(x); setErr(es ? r.msg.es : r.msg.en); continue; } if (!r.ok) setErr(`${numVisible(x.numero)}: ${es ? r.msg.es : r.msg.en}`); /* un «no» del servidor se dice: el paso no quedó hecho */ if (r.ok && r.ruta) iniciar(r.ruta);
       } catch { resto.push(x); }
     }
-    await guardarCola(resto); setCola(resto);
+    // Lo que se marcó mientras se enviaba esto no se pisa: sigue en la cola.
+    const k = (x: Cola[number]) => `${x.numero}:${x.paso}:${x.at}`, ya = new Set(c.map(k)), queda = [...resto, ...(await leerCola()).filter((x) => !ya.has(k(x)))];
+    await guardarCola(queda); setCola(queda);
     if (resto.length < c.length) refrescar(router);
   }, [router, iniciar, es]);
   // 8a · En la app: lo pendiente y las entregas del turno quedan en el teléfono para abrir sin señal (/repartidor/sin-conexion).
@@ -233,7 +241,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     if (ok) setToast(ok); luego?.(); refrescar(router);
   });
   const paso = (numero: string, ps: PasoRep, ok: string, efectivo?: number, prueba?: { codigo?: string; foto?: string }) => {
-    const guardar = async () => { const c = [...(await leerCola()), { numero, paso: ps, efectivo, at: Date.now() }]; await guardarCola(c); setCola(c); setToast(E2("Sin señal: se guardó y se envía solo.", "No signal: saved, it sends on its own.")); };
+    const guardar = async () => { const c = [...(await leerCola()).filter((x) => x.numero !== numero || x.paso !== ps), { numero, paso: ps, efectivo, at: Date.now() }]; await guardarCola(c); setCola(c); /* el mismo paso tocado otra vez cambia lo guardado, no lo repite */ setToast(E2("Sin señal: se guardó y se envía solo.", "No signal: saved, it sends on its own.")); };
     // 9n · Un paso con código o foto necesita señal: el servidor los revisa en el momento.
     if (sinRed() && (prueba?.codigo || prueba?.foto)) { setErr(E2("Necesitas señal para revisar el código o la foto. Muévete a donde haya señal.", "You need signal to check the code or photo. Move to where there is signal.")); return; }
     if (sinRed()) { void guardar(); return; }
@@ -246,6 +254,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
         if (ps === "entregado") { vibrar("hecho"); if (rutas.length <= 1) void dejarDeCompartir(); }
         setToast(ok); setCobro(false); refrescar(router);
       } catch {
+        if (prueba?.codigo || prueba?.foto) { setErr(E2("Se cortó la señal y no sabemos si quedó. Vuelve a tocarlo cuando tengas señal.", "The signal dropped and we don't know if it went through. Tap it again when you have signal.")); return; }
         await guardar();
       }
     });
@@ -384,6 +393,16 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     else { setToast(E2("Es tuyo. Ve a recogerlo.", "It is yours. Go pick it up.")); router.push("/repartidor"); }
     refrescar(router);
   });
+  const contestarPase = (x: PaseRep, tengo: boolean) => start(async () => {
+    setErr("");
+    if (sinRed()) { setErr(E2("Para confirmarlo necesitas conexión.", "You need a connection to confirm it.")); return; }
+    const r = await repPaseResponder(x.id, tengo).catch(() => null);
+    if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
+    if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); refrescar(router); return; }
+    if (tengo) { if (r.ruta) iniciar(r.ruta); setToast(E2("Es tuyo. Ya lo saben el negocio y el cliente.", "It is yours. The business and the customer know.")); router.push(`/repartidor?p=${x.numero}`); }
+    else setToast(E2("Listo. El negocio ya lo sabe.", "Done. The business knows."));
+    refrescar(router);
+  });
   const rechazarOferta = (o: OfertaVista) => start(async () => {
     setErr("");
     const r = await (o.clase === "viaje" ? repTramoRechazar(o.id, motivoR) : repOfertaRechazar(o.id, motivoR)).catch(() => null);
@@ -406,7 +425,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   for (const x of colaRechazados.filter((y) => !(viaje && viaje.id === y.numero))) { B.push({ type: "note", tone: "warn", icon: "warning", t: x.no ? (es ? x.no.es : x.no.en) : "" }); B.push({ type: "acts", items: [{ l: E2("Ver el viaje y reintentar", "See the trip and retry"), v: "secondary", icon: "pin", off: pend, onClick: () => reintentarCola(x.numero) }] }); }
   const TAG: Record<string, [string, string]> = { accepted: [E2("POR RECOGER", "TO PICK UP"), "neutral"], preparing: [E2("EN COCINA", "COOKING"), "neutral"], ready: [E2("LISTO PARA RECOGER", "READY"), "action"], on_the_way: [E2("EN CAMINO", "ON THE WAY"), "action"], delivered: [E2("ENTREGADO", "DELIVERED"), "signal"] };
   const fila = (x: EntregaRep): Fila => ({ key: x.numero, icon: x.status === "done" ? "check" : "truck", t: `${numVisible(x.numero)} · ${x.calle ?? E2("Sin dirección", "No address")}`,
-    s: `${x.encargo ? `${E2("Encargo", "Special order")} · ${franjaTexto(x.encargo.hora)} · ` : ""}${x.negocio.nombre} · ${x.cliente}${x.efectivo != null ? ` · ${E2("cobrar", "collect")} ${money(x.efectivo)}` : x.pagado ? E2(" · pagado", " · paid") : ""}`,
+    s: `${x.encargo ? `${E2("Encargo", "Special order")} · ${E2(franjaRepTexto(x.encargo).es, franjaRepTexto(x.encargo).en)} · ` : ""}${x.negocio.nombre} · ${x.cliente}${x.efectivo != null ? ` · ${E2("cobrar", "collect")} ${money(x.efectivo)}` : x.pagado ? E2(" · pagado", " · paid") : ""}`,
     tag: (TAG[x.status === "done" ? "delivered" : x.stage] ?? TAG.accepted!)[0], tone: (TAG[x.status === "done" ? "delivered" : x.stage] ?? TAG.accepted!)[1], chev: true, onClick: () => ir(`?p=${x.numero}`),
     bd: x.status === "confirmed" ? "1.5px solid var(--tl-ink)" : undefined });
 
@@ -523,10 +542,10 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     // DLV-PEDIDOS · detalle con el paso que sigue (botón grande).
     const x = det, cash = x.efectivo != null, vivo = x.status === "confirmed";
     B.push({ type: "head", eye: `${x.negocio.nombre.toUpperCase()} · ${x.mercado ? E2("PEDIDO DEL MERCADO", "MARKET ORDER") : x.encargo ? E2("ENCARGO", "SPECIAL ORDER") : E2("PEDIDO", "ORDER")} ${numVisible(x.numero)}`, t: x.calle ?? E2("Entrega", "Delivery"), s: [x.apto, x.zip, x.mi != null ? `${x.mi} mi` : null].filter(Boolean).join(" · "), onBack: () => ir(t === "inicio" ? "" : `?t=${t}`) });
-    B.push({ type: "kv", items: [{ k: E2("CLIENTE", "CUSTOMER"), v: x.cliente }, { k: E2("LLEGA", "ARRIVES"), v: x.encargo ? franjaTexto(x.encargo.hora) : x.llega ?? x.listo ?? "—" },
-      { k: E2("COBRO", "PAYMENT"), v: cash ? (x.status !== "done" ? E2(`Cobrar ${money(x.efectivo!)} en efectivo`, `Collect ${money(x.efectivo!)} cash`) : E2(`Cobrados ${money(x.efectivo!)} en efectivo`, `${money(x.efectivo!)} cash collected`)) : x.pagado ? E2("Pagado con tarjeta", "Paid by card") : E2("Pagado", "Paid") },
-      { k: E2("PROPINA", "TIP"), v: x.propina ? money(x.propina) : "—" }] });
-    if (x.encargo && vivo) B.push({ type: "note", tone: "info", icon: "calendar", t: E2(`Encargo: se entrega entre ${franjaTexto(x.encargo.hora).replace("–", " y ")}, en la mano.`, `Special order: deliver between ${franjaTexto(x.encargo.hora).replace("–", " and ")}, handed over in person.`) });
+    B.push({ type: "kv", items: [{ k: E2("CLIENTE", "CUSTOMER"), v: x.cliente }, { k: E2("LLEGA", "ARRIVES"), v: x.encargo ? E2(franjaRepTexto(x.encargo).es, franjaRepTexto(x.encargo).en) : x.llega ?? x.listo ?? "—" },
+      { k: E2("COBRO", "PAYMENT"), v: cash ? (x.status !== "done" ? E2(`Cobrar ${money(x.efectivo!)} en efectivo`, `Collect ${money(x.efectivo!)} cash`) : E2(`Cobrados ${money(x.cobrado ?? x.efectivo!)} en efectivo`, `${money(x.cobrado ?? x.efectivo!)} cash collected`)) : x.pagado ? E2("Pagado con tarjeta", "Paid by card") : E2("Pagado", "Paid") },
+      { k: E2("PROPINA", "TIP"), v: cash && x.cobrado != null ? money(repartirEfectivo(x.cobrado, x.efectivo!, x.propina).propina) : x.propina ? cash && vivo ? E2(`${money(x.propina)} · te la quedas`, `${money(x.propina)} · you keep it`) : money(x.propina) : "—" }] });
+    if (x.encargo && vivo) B.push({ type: "note", tone: "info", icon: "calendar", t: E2(`Encargo: se entrega ${x.encargo.dia ? "el " : "hoy, "}${franjaRepTexto(x.encargo).es}, en la mano.`, `Special order: deliver ${x.encargo.dia ? "on " : "today, "}${franjaRepTexto(x.encargo).en}, handed over in person.`) });
     // 9n · El envío del mercado: ya está pesado y pagado con tarjeta (no se cobra nada al entregar) y siempre lleva prueba.
     if (x.mercado && vivo) B.push({ type: "note", tone: "info", icon: "bag", t: E2("Pedido del mercado: ya está pesado y pagado con tarjeta, no cobras nada. Al entregar, toma la foto o escribe el código que te dice el cliente: es obligatorio.", "Market order: it is already weighed and paid by card, you collect nothing. On delivery, take the photo or type the code the customer tells you: it is required.") });
     // 9n · Sin el teléfono del cliente (§6 #20): «Escribir» le manda un mensaje dentro de la app; para hablar, «Llamar al cliente» (9w-12p1: número oculto) o al negocio.
@@ -560,7 +579,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
       { t: E2("Llegué", "Arrived"), s: x.llegue ? E2("HECHO", "DONE") : "", now: en && !x.llegue, future: !en },
       { t: E2("Entregado", "Delivered"), s: x.status === "done" ? E2("HECHO", "DONE") : "", now: en && x.llegue, future: !en },
     ] as never });
-    if (err) B.push({ type: "note", tone: "danger", icon: "warning", t: err });
+    if (err) B.push(avisoPanel(err));
     // 8e · «Voy por el pedido» inicia la entrega: el negocio te ve en el mapa desde aquí (el cliente, desde «Recogí»).
     if (vivo && !en && !empezo) B.push({ type: "acts", items: [{ l: E2("Voy por el pedido", "Heading to pick up"), v: "primary", icon: "pin", off: pend, onClick: () => paso(x.numero, "empezar", E2("El negocio ya ve que vas por el pedido.", "The business sees you are heading there.")) }] });
     // 9n · Código de recogida: el negocio te lo dice cuando te da el pedido.
@@ -596,9 +615,17 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     if (vivo && en && (x.llegue || cobro) && !sinEntrega && nad !== x.numero) {
       if (cash && !cobro) B.push({ type: "acts", items: [{ l: E2(`Cobrar ${money(x.efectivo!)}`, `Collect ${money(x.efectivo!)}`), v: "primary", icon: "dollar", off: pend, onClick: () => setCobro(true) }] });
       else if (cash && cobro) {
-        B.push({ type: "note", tone: "warn", icon: "dollar", t: E2(`Cobra exactamente ${money(x.efectivo!)} en efectivo. Si te dan más, da el cambio. Lo que cobras lo entregas al negocio al cerrar.`, `Collect exactly ${money(x.efectivo!)} in cash. Give change if needed. You hand it to the business at the end.`) });
-        B.push({ type: "acts", items: [{ l: E2(`Cobré ${money(x.efectivo!)} · Entregado`, `Collected ${money(x.efectivo!)} · Delivered`), v: "primary", icon: "check", off: pend || faltaPrueba, onClick: () => paso(x.numero, "entregado", E2("Entregado. Gracias.", "Delivered. Thanks."), x.efectivo!, prueba) },
-          { l: E2("Volver", "Back"), v: "secondary", onClick: () => setCobro(false) }] });
+        // JW · Lo que es del negocio y lo que es suyo, con LA cuenta (repartirEfectivo), la misma del servidor. «Me dieron otra cantidad»: menos sale primero de la propina.
+        const tope = topeEfectivo(x.efectivo!), dado = otro === null ? x.efectivo! : centavosDe(otro), l = otro === null ? null : leerDinero(otro, tope), vale = Number.isSafeInteger(dado) && (!l || l.ok);
+        const ef = vale ? repartirEfectivo(dado, x.efectivo!, x.propina) : null;
+        B.push({ type: "note", tone: "warn", icon: "dollar", t: E2(`Cobra ${money(x.efectivo!)} en efectivo. Si te dan más, da el cambio.`, `Collect ${money(x.efectivo!)} in cash. Give change if they hand you more.`) });
+        if (otro !== null) B.push(cajaDinero(E2, { k: E2("¿CUÁNTO TE QUEDASTE EN TOTAL, YA DADO EL CAMBIO?", "HOW MUCH DID YOU KEEP IN TOTAL, AFTER GIVING CHANGE?"), val: otro, onChange: setOtro, cero: true, ...tope }));
+        if (ef) B.push({ type: "kv", items: [{ k: E2("ENTREGA AL NEGOCIO", "HAND TO THE BUSINESS"), v: money(ef.negocio) }, { k: E2("TU PROPINA", "YOUR TIP"), v: money(ef.propina) }] });
+        if (ef?.falta) B.push({ type: "note", tone: "danger", icon: "warning", t: E2(`Le faltan ${money(ef.falta)} al negocio. Lo va a ver en su corte de hoy.`, `The business is ${money(ef.falta)} short. It will see it in today's cash.`) });
+        else if (ef && ef.propina < x.propina) B.push({ type: "note", tone: "ink", icon: "info", t: E2("Lo que faltó salió de tu propina: al negocio se le entrega completo.", "What was missing came out of your tip: the business gets its full part.") });
+        B.push({ type: "acts", items: [{ l: vale ? E2(`Cobré ${money(dado)} · Entregado`, `Collected ${money(dado)} · Delivered`) : E2("Escribe cuánto te dieron", "Type how much you got"), v: "primary", icon: "check", off: pend || faltaPrueba || !vale, onClick: () => paso(x.numero, "entregado", E2("Entregado. Gracias.", "Delivered. Thanks."), dado, prueba) },
+          { l: otro === null ? E2("Me dieron otra cantidad", "I was given another amount") : E2("Me dieron el total", "I was given the total"), v: "secondary", onClick: () => setOtro(otro === null ? "" : null) },
+          { l: E2("Volver", "Back"), v: "secondary", onClick: () => { setCobro(false); setOtro(null); } }] });
       } else B.push({ type: "acts", items: [{ l: E2("Entregado", "Delivered"), v: "primary", icon: "check", off: pend || faltaPrueba, onClick: () => paso(x.numero, "entregado", E2("Entregado. Gracias.", "Delivered. Thanks."), undefined, prueba) }] });
     }
     // A-1 · «Nadie abre» (después de «Llegué»): avisa al negocio con las tres pruebas; no cierra nada. Con alcohol sigue la revisión de la identificación.
@@ -621,6 +648,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   } else if (t === "inicio") {
     const hoy = ganancias[0] && ganancias[0].dia === new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }) ? ganancias[0] : { entregas: 0, propinas: 0, efectivo: 0 };
     // 9w-7 · R-001 «Desconectado» y «Buscando pedidos»: de dónde recibe, conectarse, lo de hoy. Las ofertas abiertas van ARRIBA de todo (con su cuenta regresiva).
+    for (const x of pases) B.push(...bloquesPase({ E2, x, pend, tengo: () => contestarPase(x, true), noPuedo: () => contestarPase(x, false), llamar: x.negocio.tel ? () => { window.location.href = `tel:${x.negocio.tel}`; } : null }));
     if (vistas.length) {
       const o = vistas[0]!;
       B.push(...bloquesOferta({ E2, o, quedan: quedan(o), pend, rechazando: rechazando === o.id, motivo: motivoR, motivos: MOTIVOS_RECHAZO(E2),
@@ -645,7 +673,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     B.push({ type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [
       { k: E2("ENTREGAS HOY", "DELIVERIES TODAY"), v: String(hoy.entregas), bg: "var(--tl-ink)", fg: "var(--tl-white)" },
       { k: E2("PROPINAS", "TIPS"), v: money(hoy.propinas) },
-      { k: E2("EFECTIVO", "CASH"), v: money(hoy.efectivo), s: E2("se entrega al negocio", "goes to the business") },
+      { k: E2("EFECTIVO", "CASH"), v: money(hoy.efectivo), s: E2("para el negocio, sin tu propina", "for the business, without your tip") },
     ] });
     // 4y-3b · Chofer de Transporte: sus salidas de hoy y mañana arriba.
     if (salidas.length) B.push({ type: "rows", k: `${E2("TUS SALIDAS", "YOUR DEPARTURES")} · ${salidas.length}`, items: salidas.map(filaS) });
@@ -702,7 +730,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
     B.push({ type: "rows", items: filasCuenta });
   }
   // El error de la última acción, debajo del encabezado (en el detalle va junto a los botones).
-  if (err && !det && !(viaje && t === "inicio")) { const i = B.findIndex((b) => b.type === "head"); B.splice(i + 1, 0, { type: "note", tone: "danger", icon: "warning", t: err }); }
+  if (err && !det && !(viaje && t === "inicio")) { const i = B.findIndex((b) => b.type === "head"); B.splice(i + 1, 0, avisoPanel(err)); }
   // 8e · La banda «Compartiendo tu ubicación» (hueco #6 del plan: compuesta con la nota del sistema, fija arriba): mientras hay una entrega con la
   // ruta abierta. Verde con la hora de la última posición que llegó al servidor; sin señal, cuántas esperan; si el teléfono no comparte, por qué.
   const band: Bloque | null = !abierta ? null

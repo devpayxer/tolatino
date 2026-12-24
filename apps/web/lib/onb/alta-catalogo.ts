@@ -9,7 +9,7 @@ import { editorDe } from "@/lib/modulos-editor";
 import { tienePrecio, wPorPerfil, type Attrs } from "@/lib/oficios";
 import { limpiarBell, limpiarFe, limpiarFiesta, limpiarInsc, limpiarNoche, limpiarSP, limpiarTrans, rubroSvc } from "@/lib/servicios";
 import { permisoNombre, permisosDe } from "@/lib/permisos-negocio";
-import { POR_SUB, TOPE_ALTA, type AutoAlta, type Sigue } from "./alta-auto-comun";
+import { claveSug, POR_SUB, sinRepetir, TOPE_ALTA, type AutoAlta, type Sigue } from "./alta-auto-comun";
 import { PLANTILLA_MENSUAL } from "../visible-publico";
 
 /* CA-5 (plan docs/diseno/plan/catalogo-abierto.md, pieza CA-5 y cambios 1, 2, 16 y 18 de su revisión) · El alta del catálogo COMÚN: lo que hacía
@@ -43,7 +43,7 @@ export async function catalogoOn(c: Q, cat: string, compartir = false): Promise<
   return (await c.query<{ on: boolean }>(`select catalog_on as on from categories where id = $1${compartir ? " for share" : ""}`, [cat])).rows[0]?.on === true;
 }
 
-export type TplCat = { id: string; sub: string; name: Bi; desc: Bi | null; mod: Modulo; k: string; forma: string | null; dur: number | null; a: AttrsPlantilla; unit: string | null; sk: string | null; sort: number; permiso: string | null /* CA-7a · la clase de permiso que pide (la suya o la de su subcategoría entera) */; alc: string | null /* su clase de alcohol */; reglas: ReglasTpl };
+export type TplCat = { id: string; sub: string; name: Bi; desc: Bi | null; mod: Modulo; k: string; forma: string | null; dur: number | null; a: AttrsPlantilla; unit: string | null; sk: string | null; sort: number; permiso: string | null /* CA-7a · la clase de permiso que pide (la suya o la de su subcategoría entera) */; alc: string | null /* su clase de alcohol */; reglas: ReglasTpl; sec: Bi | null };
 /* Plantillas ENCENDIDAS de subcategorías vivas de la categoría (o de una fusionada en una viva: cuentan como de la viva), en el orden del Catálogo.
    Sin las que nunca tendrían precio, así que ni se sugieren ni se crean (alta y panel): una forma de cobrar que solo puede ser gratis (formaCobrable) y un
    plato o producto que el panel de la categoría no sabe editar (editorDe, lib/modulos-editor.ts; hallazgo G, 22 dic).
@@ -52,7 +52,7 @@ export type TplCat = { id: string; sub: string; name: Bi; desc: Bi | null; mod: 
 export async function plantillasCat(cat: string, subIds: string[] | null, c: Q, alcohol = false): Promise<TplCat[]> {
   const T = (await c.query<Omit<TplCat, "reglas"> & Omit<ReglasTpl, "tallas" | "label"> & { opts: unknown }>(
     `select t.id::text, v.id as sub, t.name, t.descr as desc, t.module as mod, coalesce(t.svc_kind, '') as k, t.form as forma, t.duration_min as dur, coalesce(t.attrs, '{}'::jsonb) as a,
-            t.unit, t.shop_kind as sk, t.sort, t.alcohol_class as alc, t.age_min as edad, t.in_store_only as tienda, t.restricted as restr, t.ebt, t.opts,
+            t.unit, t.shop_kind as sk, t.sort, t.alcohol_class as alc, t.age_min as edad, t.in_store_only as tienda, t.restricted as restr, t.ebt, t.opts, t.section as sec,
             case when t.control = 'permiso' then t.license_need else (select p.license_need from subcategorias_piden_permiso p where p.subcategory_id = v.id) end as permiso
        from service_templates t
        join subcategorias_vivas v on v.category_id = $1 and (v.id = t.subcategory_id
@@ -70,15 +70,18 @@ export async function datosAltaCat(cat: string): Promise<AutoAlta | null> {
     `select s.id, s.name->>'es' as es, coalesce(nullif(s.name->>'en', ''), s.name->>'es') as en, p.family as familia, p.biz_fields as biz, p.ask->>'ubic' as ubic
        from subcategorias_vivas s join subcategory_profiles p on p.subcategory_id = s.id where s.category_id = $1 and ${SIN_ABOGADO("s.id")} order by s.sort, s.id`, [cat]);
   const T = await plantillasCat(cat, null, c);
-  return { cat, subs: S.rows, tpl: T.map((t) => ({ id: t.id, sub: t.sub, n: [t.name.es, t.name.en || t.name.es], k: t.k, dur: t.dur, mod: t.mod, u: t.unit, ...(t.permiso ? { permiso: [permisoNombre(t.permiso).es, permisoNombre(t.permiso).en] as [string, string] } : {}) })) };
+  return { cat, subs: S.rows, tpl: T.map((t) => ({ id: t.id, sub: t.sub, n: [t.name.es, t.name.en || t.name.es], k: t.k, dur: t.dur, mod: t.mod, u: t.unit, ...(t.mod === "svc" ? {} : { v: ventaTpl(t) }), ...(t.permiso ? { permiso: [permisoNombre(t.permiso).es, permisoNombre(t.permiso).en] as [string, string] } : {}) })) };
 }
 
-/* Los ids que se crean: SOLO de las plantillas leídas de la base (los demás se ignoran); sin lista, los primeros POR_SUB de cada subcategoría. El tope
+const ventaTpl = (t: TplCat) => (t.mod === "svc" ? "" : `${t.unit ?? ""},${t.sk ?? ""},${t.reglas.tienda ? 1 : 0}`);
+const claveTpl = (t: TplCat) => claveSug(t.name.es, t.mod, t.k, !!t.permiso, ventaTpl(t));
+/* Los ids que se crean, sin repetir el mismo servicio de dos subcategorías (BEL-22): SOLO de las plantillas leídas de la base (los demás se ignoran); sin lista, los primeros POR_SUB de cada subcategoría. El tope
    (TOPE_ALTA) lo pone quien crea las filas, contando solo las que su motor admite. */
 export function pedidasDe(T: readonly TplCat[], subs: readonly string[], tpls: unknown): string[] {
-  const porId = new Set(T.map((t) => t.id));
-  return (Array.isArray(tpls) ? [...new Set(tpls.map(String))].filter((i) => ID.test(i) && porId.has(i))
-    : subs.flatMap((s) => T.filter((t) => t.sub === s).filter((t) => !t.permiso).slice(0, POR_SUB).map((t) => t.id))); // CA-7a · lo que pide permiso no sale marcado de fábrica
+  const porId = new Map(T.map((t) => [t.id, t]));
+  if (Array.isArray(tpls)) return sinRepetir([...new Set(tpls.map(String))].filter((i) => ID.test(i) && porId.has(i)), (i) => claveTpl(porId.get(i)!));
+  const U = sinRepetir(subs.flatMap((s) => T.filter((t) => t.sub === s)), claveTpl);
+  return (subs.flatMap((s) => U.filter((t) => t.sub === s).filter((t) => !t.permiso).slice(0, POR_SUB).map((t) => t.id))); // CA-7a · lo que pide permiso no sale marcado de fábrica
 }
 
 /* Auto y Hogar (oficios): dónde se hace según el perfil (wPorPerfil); la grúa se llama. La misma regla del alta de Auto. */
@@ -95,7 +98,7 @@ export function dondeOficio(p: Perfil | undefined, op: string, k: string, a0: At
    gratis o con donativo, así que sin forma, o con una que se guarda de otra manera, no se adivina: no vale. */
 const MUESTRA = [1000, 10000, 100000];
 type VerMotor = (cents: number) => { ok: true; k: string; a: unknown; cents: number } | { ok: false; es: string; en: string };
-function verMotor(cat: string, k: string, a0: AttrsPlantilla, forma: string | null): VerMotor | null {
+export function verMotor(cat: string, k: string, a0: AttrsPlantilla, forma: string | null): VerMotor | null {
   if (cat === "NEG-BELL") return (cents: number) => limpiarBell(k, cents, a0 as Attrs);
   const rub = rubroSvc(cat);
   if (!rub || (rub === "fe" && (FE.formas as Record<string, string>)[forma ?? ""] !== k)) return null;
@@ -125,20 +128,22 @@ export function motorSvc(cat: string, p: Perfil | undefined, op: string, k: stri
   return null;
 }
 
-export type FilaCat = { sub: string; tpl: string | null; mod: Modulo; name: Bi; desc: Bi; k: string | null; dur: number | null; a: Attrs; unit: string | null; sk: string | null; reglas?: ReglasTpl;
+export type FilaCat = { sub: string; tpl: string | null; mod: Modulo; name: Bi; desc: Bi; k: string | null; dur: number | null; a: Attrs; unit: string | null; sk: string | null; reglas?: ReglasTpl; secc?: Bi /* H-2 (pieza 4) · solo Hogar: la sección de su plantilla */;
   alcohol?: { clase: string; ml: number; abv: number | null } }; // solo lo pone el editor de alcohol
-/* Inserta las filas: una sección por (módulo, subcategoría) que tiene filas, después de las que ya haya; todas sin precio y sin vender. */
+/* Inserta las filas: una sección por (módulo, subcategoría) que tiene filas, después de las que ya haya; todas sin precio y sin vender. En Hogar, la de su plantilla
+   («Reparaciones», «Instalación»): una por nombre, en el orden en que salen; lo que escribió el negocio va en la de su subcategoría. */
 export async function insertarFilas(c: Q, negocio: string, filas: readonly FilaCat[], nombres: ReadonlyMap<string, Bi>): Promise<string[]> {
   // En el orden de sus subcategorías (el del negocio), y en cada una servicio, plato y producto: el mismo orden de secciones que daba el alta de Auto.
   const sec = new Map<string, string>(), subs = [...new Set([...nombres.keys(), ...filas.map((f) => f.sub)])];
-  for (const key of subs.flatMap((s) => (["svc", "menu", "shop"] as const).map((m) => `${m}|${s}`)).filter((k) => filas.some((f) => `${f.mod}|${f.sub}` === k))) {
-    const [mod, sub] = key.split("|") as [Modulo, string];
-    const f = { mod, sub }, n = nombres.get(f.sub) ?? { es: "Lo que vendes", en: "What you sell" };
+  const clave = (f: FilaCat) => (f.secc ? `${f.mod}|=${f.secc.es.trim().toLowerCase()}` : `${f.mod}|${f.sub}`);
+  for (const f of subs.flatMap((s) => (["svc", "menu", "shop"] as const).flatMap((m) => filas.filter((x) => x.mod === m && x.sub === s)))) {
+    const key = clave(f), n = f.secc ?? nombres.get(f.sub) ?? { es: "Lo que vendes", en: "What you sell" };
+    if (sec.has(key)) continue;
     sec.set(key, (await c.query<{ id: string }>(
       `insert into item_sections (business_id, module, name, sort) values ($1, $2, $3::jsonb, (select coalesce(max(sort), -1) + 1 from item_sections where business_id = $1 and module = $2)) returning id::text`,
       [negocio, f.mod, JSON.stringify({ es: n.es.slice(0, 30), en: (n.en || n.es).slice(0, 30) })])).rows[0]!.id);
   }
-  return ponerFilas(c, negocio, filas.map((f) => ({ ...f, sec: sec.get(`${f.mod}|${f.sub}`)! })));
+  return ponerFilas(c, negocio, filas.map((f) => ({ ...f, sec: sec.get(clave(f))! })));
 }
 /* El ÚNICO insert de lo sugerido (el alta, «Agregar sugerido» y el editor de alcohol): sin precio, sin vender y con las reglas de su plantilla. Las tallas nacen en 0
    (cuántas quedan lo pone el dueño en Tu herramienta), como las que escribe en el editor. */
@@ -165,7 +170,7 @@ export function filaDe(cat: string, t: TplCat, p: Perfil | undefined, op: string
   const base = { sub: t.sub, tpl: t.id, mod: t.mod, name: t.name, desc: t.desc ?? { es: "", en: "" } };
   if (t.mod !== "svc") return { ...base, k: null, dur: null, a: {}, unit: t.unit, sk: t.sk, reglas: t.reglas };
   const v = motorSvc(cat, p, op, t.k, t.a, t.forma);
-  return v ? { ...base, k: v.k, dur: v.k === "grua" ? null : t.dur ?? (cat === "NEG-AUTO" || cat === "NEG-HOGAR" ? 60 : v.k === "extra" ? 5 : 30), a: v.a, unit: null, sk: null } : null;
+  return v ? { ...base, k: v.k, dur: v.k === "grua" ? null : t.dur ?? (cat === "NEG-AUTO" || cat === "NEG-HOGAR" ? 60 : v.k === "extra" ? 5 : 30), a: v.a, unit: null, sk: null, ...(cat === "NEG-HOGAR" && t.sec ? { secc: t.sec } : {}) } : null;
 }
 
 export class AltaCatNo extends Error { constructor(readonly es: string, readonly en: string, readonly paso: string) { super(es); } }
@@ -253,9 +258,12 @@ export async function sugeridosPanel(negocio: string, mod: Modulo, c: Q = db()):
        from items where business_id = $1 and module = $2 and removed_at is null and (not is_extra or svc_kind = 'extra') and (template_id is not null or subcategory_id is not null)`, [negocio, mod])).rows;
   const sinPrecio = I.filter((i) => (mod === "svc" ? !tienePrecio(b.cat, i.k, i.cents, i.dur, i.a) : i.cents <= 0)).map((i) => i.id);
   if (!on && !sinPrecio.length) return null;
+  // BEL-22 · Lo que ya tiene por una especialidad no se le vuelve a sugerir por la otra.
+  const suyas = new Set(I.map((i) => i.tpl).filter((x): x is string => !!x)), claves = new Set([...T, ...A].filter((t) => suyas.has(t.id)).map(claveTpl));
+  const tiene = [...new Set([...suyas, ...[...T, ...A].filter((t) => claves.has(claveTpl(t))).map((t) => t.id)])];
   return { espec: vivas.map((v) => ({ id: v.id, name: { es: v.name.es, en: v.name.en || v.name.es } })), sug: T.map((t) => ({ id: t.id, sub: t.sub, name: bi(t.name), k: t.k, dur: t.dur, unit: t.unit, edad: t.reglas.edad, tienda: t.reglas.tienda, ebt: t.reglas.ebt })),
     alc: A.map((t) => ({ id: t.id, sub: t.sub, name: bi(t.name), clase: t.alc! })),
-    tiene: [...new Set(I.map((i) => i.tpl).filter((x): x is string => !!x))], sinPrecio };
+    tiene, sinPrecio };
 }
 
 /* Agrega un sugerido desde el panel (dentro de la transacción de la acción): la plantilla tiene que venir de la base, encendida, del módulo pedido y de una

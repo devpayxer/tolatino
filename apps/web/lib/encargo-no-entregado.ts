@@ -1,7 +1,8 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
-import { anotarDevolucionPago, cobrarOperacion, devDeLaLlave, ejecutarDevolucionPago, soltarRetencion } from "./cobros";
+import { EN_DUDA, quedaDe, type Duda } from "./cobro-queda";
+import { anotarDevolucionPago, cobrarOperacion, deberResto, devDeLaLlave, ejecutarDevolucionPago, soltarRetencion } from "./cobros";
 import { db, tx } from "./db";
 import { dineroAlCancelarVarios, type DevCancelar } from "./devolucion-cancelar";
 import { usd } from "./dinero-comun";
@@ -31,7 +32,7 @@ export type ResNoEntrega = { ok: true; ya?: true; devolucion: DevCancelar; diner
 class Alto extends Error { constructor(readonly msg: Bi) { super(msg.es); } }
 
 /* El cobro y su cuenta. candado: en la transacción que cierra, primero se bloquea el cobro y después se lee (así se ve lo que otro acaba de anotar). */
-type Cuenta = { pid: string | null; st: string | null; pids: string[]; cobrado: number; retenido: number; devuelto: number };
+type Cuenta = { pid: string | null; st: string | null; pids: string[]; cobrado: number; retenido: number; devuelto: number; duda: Duda };
 /* A-1 · Los cobros del pedido (el primero y, en Mercados, lo de más con su OK), sumados: lo cobrado, lo que sigue retenido y lo devuelto (con lo que va en
    camino). Sin cobro (en efectivo) todo es 0. pid y st: los del primero. */
 async function cuentaDe(c: Pick<PoolClient, "query">, op: string, candado: boolean): Promise<Cuenta> {
@@ -39,13 +40,12 @@ async function cuentaDe(c: Pick<PoolClient, "query">, op: string, candado: boole
   if (candado) await c.query(`select 1 from payments where operation_id = $1::bigint and kind in ('full', 'extra') order by payments.id for update`, [op]);
   const P = (await c.query<{ pid: string; kind: string; st: string; amt: number; held: number; ref: number }>(
     `select id::text as pid, kind, status as st, amount_cents as amt, coalesce(held_cents, amount_cents) as held, refunded_cents as ref from payments where operation_id = $1::bigint and kind in ('full', 'extra') order by payments.id`, [op])).rows;
-  const f = P.find((p) => p.kind === "full"), y: Cuenta = { pid: f?.pid ?? null, st: f?.st ?? null, pids: P.map((p) => p.pid), cobrado: 0, retenido: 0, devuelto: 0 };
+  const f = P.find((p) => p.kind === "full"), y: Cuenta = { pid: f?.pid ?? null, st: f?.st ?? null, pids: P.map((p) => p.pid), cobrado: 0, retenido: 0, devuelto: 0, duda: null };
   for (const p of P) {
     if (p.st === "held") { y.retenido += p.held; continue; }
     if (!COBRADO.has(p.st)) continue;
-    const pend = (await c.query<{ n: number }>(`select coalesce(sum(amount_cents), 0)::int as n from refunds where payment_id = $1::bigint and status = 'pending'`, [p.pid])).rows[0]!.n;
-    const z = { cobrado: p.amt, devuelto: p.ref + pend };
-    y.cobrado += z.cobrado; y.devuelto += z.devuelto;
+    const q = await quedaDe(c, p.pid); // S-95 · una sola cuenta de lo que ya volvió o va en camino
+    y.cobrado += p.amt; y.devuelto += q.devuelto; y.duda ??= q.duda;
   }
   return y;
 }
@@ -53,7 +53,7 @@ const COBRADO = new Set(["captured", "partially_refunded", "refunded"]);
 /* DoorDash lo tiene o lo llevó: su cierre es el de Drive (decisión BO). */
 const CON_DOORDASH = `exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and (dd.status not in ('cancelled', 'quote_rejected') or dd.picked_up_at is not null))`;
 const ES_ENCARGO = `exists (select 1 from operation_encargos e where e.operation_id = o.id)`;
-const CON_ENVIO = `o.kind in ('order', 'market_order', 'hold') and coalesce(o.mode, 'pickup') = 'delivery'`;
+const CON_ENVIO = `o.kind in ('order', 'market_order', 'hold') and not o.mayoreo and coalesce(o.mode, 'pickup') = 'delivery'`;
 type Tipo = { kind: string; enc: boolean };
 /* Mercados sigue la regla de los encargos (DD); la comida normal, la suya (EA-1). */
 const reglaDe = (o: Tipo): ReglaNoEntrega => (!o.enc && o.kind === "order" ? "normal" : "encargo");
@@ -100,7 +100,7 @@ export async function noEntregado(x: { negocio: string; numero: string; userId: 
   const o0 = NUMERO.test(numero) ? (await qAcceso<{ id: string; kind: string; enc: boolean; camino: boolean }>({ negocio: x.negocio },
     `select o.id::text, o.kind, ${ES_ENCARGO} as enc, o.status = 'confirmed' and o.stage = 'on_the_way' as camino from operations o where o.business_id = $1 and o.number = $2 and ${CON_ENVIO}`, [x.negocio, numero])).rows[0] : undefined;
   if (!o0) return no("Ese pedido no existe.", "That order does not exist.");
-  const S: Bi = o0.enc ? { es: "encargo", en: "special order" } : { es: "pedido", en: "order" }, normal = !o0.enc, merc = o0.kind === "market_order";
+  const S: Bi = o0.enc ? { es: "encargo", en: "special order" } : { es: "pedido", en: "order" }, normal = !o0.enc, merc = o0.kind === "market_order", nadaVuelve = m === "enc_nadie" && reglaDe(o0) === "normal";
   // «Nadie abre» en Comida deja el cobro como está: si se quedó a medias al aceptar, se termina antes (fuera de la transacción).
   if (normal && o0.kind === "order" && m === "enc_nadie" && o0.camino) await cobrarOperacion(o0.id);
   const h: { hecho: boolean; refs: string[] } = { hecho: false, refs: [] };
@@ -128,6 +128,7 @@ export async function noEntregado(x: { negocio: string; numero: string; userId: 
     }
     if (p.pids.length && (await c.query(`select 1 from disputes where payment_id = any($1::bigint[]) and status in ${DISPUTA_VIVA} limit 1`, [p.pids])).rowCount)
       return no("El cliente reclamó este cobro a su banco: lo resuelve el equipo de To'Latino. Escríbenos.", "The client disputed this charge with their bank: the To'Latino team handles it. Contact us.");
+    if (p.duda === "camino" && !nadaVuelve) return no(EN_DUDA.es, EN_DUDA.en); // S-95 · en minutos se sabe cuánto vuelve
     const monto = vuelve(m, { cobrado: p.cobrado + p.retenido, devuelto: p.devuelto, envio: o.envio, propina: o.propina }, reglaDe(o0));
     if (Number(x.visto) !== monto) return { ...no(`El monto cambió: ahora se devuelven ${usd(monto)}. Revisa y confirma otra vez.`, `The amount changed: ${usd(monto)} is now refunded. Review and confirm again.`), cambio: monto };
     // Quién lo dice: la persona del panel y, si el repartidor avisó que nadie contestó, él y a qué hora.
@@ -143,7 +144,9 @@ export async function noEntregado(x: { negocio: string; numero: string; userId: 
     // Lo cobrado se devuelve; lo retenido se suelta después del commit. Mercados reparte lo suyo entre sus dos cobros (mercado › porDevolverCancelado).
     const deLoCobrado = Math.min(monto, Math.max(0, p.cobrado - p.devuelto));
     const D = merc ? await porDevolverCancelado(c, o0.id) : deLoCobrado > 0 && p.pid ? [{ paymentId: p.pid, centavos: deLoCobrado, idem: llaveSegun(o0.id, o0.kind, o0.enc) }] : [];
-    for (const d of D) {
+    // Una resuelta a mano no se aclara sola: el pedido se cierra igual, lo que falte queda como deuda y el equipo recibe su alerta (lib/cobro-queda-alertas.ts).
+    if (p.duda === "mano" && !merc && p.pid && !nadaVuelve) await deberResto(c, { opId: o0.id, pago: p.pid, idem: llaveSegun(o0.id, o0.kind, o0.enc), motivo: l, por: "business", actorId: x.userId, seQueda: m === "enc_nadie" ? o.envio + o.propina : 0 });
+    else for (const d of D) {
       const an = await anotarDevolucionPago(c, { ...d, por: "business", actorId: x.userId, motivo: `${o0.enc ? "Encargo" : "Pedido"} no entregado: ${l.es}`, nadieMira: true });
       if (!an.ok) throw new Alto(an.msg); // no se cierra sin su devolución
       h.refs.push(an.id);
@@ -172,7 +175,11 @@ export async function noEntregado(x: { negocio: string; numero: string; userId: 
 /* Lo que pasó de verdad con la devolución del cierre (de la base, por su llave). */
 export async function comoQuedo(op: string): Promise<DevCancelar> {
   const p = (await qAcceso<{ id: string }>({ sistema: "encargos" }, `select id::text from payments where operation_id = $1::bigint and kind = 'full' order by payments.id desc limit 1`, [op])).rows[0];
-  return (p && (await devDeLaLlave(p.id, llaveDe(op)))) || { e: "nada", monto: 0 };
+  const k = p && (await devDeLaLlave(p.id, llaveDe(op)));
+  if (k || !p) return k || { e: "nada", monto: 0 };
+  // Quedó como deuda (S-95): no sale sola hasta que el equipo confirme cuánto volvió.
+  const d = (await qAcceso<{ n: number }>({ sistema: "encargos" }, `select cobro_tope_equipo($2::bigint) - keep_cents as n from refund_dues where operation_id = $1::bigint and status <> 'done' limit 1`, [op, p.id])).rows[0];
+  return d && d.n > 0 ? { e: "fallida", monto: d.n } : { e: "nada", monto: 0 };
 }
 /* A quien encargó, con el monto y por qué; al repartidor, que ya no lo lleva. Una vez cada uno. */
 async function avisar(op: string, d: DevCancelar): Promise<void> {
@@ -222,8 +229,8 @@ async function comoVa(op: string): Promise<Queda> {
   if (!z) return NADA;
   if (!z.pago) return frases(z, [], 0);
   if (z.kind === "market_order" && z.m === "enc_nadie") { const d = await comoVaNadie(op); return frases(z, d.L, d.queda); }
-  const P = (await qAcceso<{ id: string; st: string; held: number; falta: number }>({ sistema: "encargos" },
-    `select p.id::text, p.status as st, coalesce(p.held_cents, p.amount_cents) as held, p.amount_cents - p.refunded_cents as falta from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') order by p.id`, [op])).rows;
+  const P = (await qAcceso<{ id: string; st: string; held: number; falta: number; mano: boolean }>({ sistema: "encargos" },
+    `select p.id::text, p.status as st, coalesce(p.held_cents, p.amount_cents) as held, p.amount_cents - p.refunded_cents as falta, cobro_en_duda(p.id) is not distinct from 'mano' as mano from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') order by p.id`, [op])).rows;
   const L: DevCancelar[] = [];
   for (const p of P) {
     if (p.st === "held") L.push({ e: "retenida", monto: p.held });
@@ -231,7 +238,7 @@ async function comoVa(op: string): Promise<Queda> {
     else if (COBRADO.has(p.st)) {
       const d = await devDeLaLlave(p.id, z.kind === "market_order" ? llaveCancelado(op, p.id) : llaveSegun(op, z.kind));
       if (d) L.push(d);
-      else if (z.m === "enc_no_llevado") L.push(p.falta > 0 ? { e: "en_camino", monto: p.falta } : { e: "hecha", monto: 0 }); // el resto lo manda el barrido; o ya había vuelto todo
+      else if (z.m === "enc_no_llevado") L.push(p.falta > 0 ? { e: p.mano ? "fallida" : "en_camino", monto: p.falta } : { e: "hecha", monto: 0 }); // el resto lo manda el barrido; o ya había vuelto todo
     }
   }
   return frases(z, L, 0);
@@ -266,10 +273,12 @@ export async function devolverTarde(op: string): Promise<void> {
     await ponerAcceso(c, { sistema: "encargos" });
     const p = await cuentaDe(c, op, true), llave = llaveSegun(op, z.kind);
     const o = (await c.query<{ st: string }>(`select o.status as st from operations o where o.id = $1::bigint for update of o`, [op])).rows[0];
-    if (o?.st !== "cancelled" || !p.pid || p.cobrado - p.devuelto <= 0 || !["captured", "partially_refunded"].includes(p.st ?? "")) return null;
-    if ((await c.query(`select 1 from refunds r where r.payment_id = $1::bigint and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = $2) union all select 1 from disputes d where d.payment_id = $1::bigint and d.status in ${DISPUTA_VIVA} limit 1`, [p.pid, llave])).rowCount) return null;
-    const an = await anotarDevolucionPago(c, { paymentId: p.pid, centavos: p.cobrado - p.devuelto, idem: llave, por: "policy", actorId: null, motivo: "El pedido no se entregó y la tarjeta ya se había cobrado", nadieMira: true });
-    if (!an.ok) mal = { falta: p.cobrado - p.devuelto, por: an.msg.es, llave }; // arriba se miró que no hay otra en camino: esta no entra sola
+    if (o?.st !== "cancelled" || !p.pid || p.duda || p.cobrado - p.devuelto <= 0 || !["captured", "partially_refunded"].includes(p.st ?? "")) return null;
+    if ((await c.query(`select 1 from refunds r where r.payment_id = $1::bigint and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = $2) union all select 1 where cobro_en_disputa($1::bigint) limit 1`, [p.pid, llave])).rowCount) return null;
+    const falta = (await c.query<{ n: number }>(`select cobro_queda($1::bigint) as n`, [p.pid])).rows[0]!.n; // S-98 · sin lo que ya devolvió el banco
+    if (falta <= 0) return null;
+    const an = await anotarDevolucionPago(c, { paymentId: p.pid, centavos: falta, idem: llave, por: "policy", actorId: null, motivo: "El pedido no se entregó y la tarjeta ya se había cobrado", nadieMira: true });
+    if (!an.ok) mal = { falta, por: an.msg.es, llave }; // arriba se miró que no hay otra en camino: esta no entra sola
     return an.ok ? an.id : null;
   }).catch((e: unknown) => { if (!NO_LA_BASE(e)) throw e; mal = { falta: 0, por: String((e as Error).message).slice(0, 160), llave: llaveSegun(op, z.kind) }; return null; });
   const x = mal as { falta: number; por: string; llave: string } | null;
@@ -281,8 +290,8 @@ export async function devolverTarde(op: string): Promise<void> {
 }
 /* Al cliente, con el motivo y lo que pasó con su dinero; al repartidor, que ya no lo lleva. Una vez cada uno. */
 async function avisarNormal(op: string, d: Queda): Promise<void> {
-  const o = (await db().query<{ uid: string; bname: string; num: string; kind: string; m: NoEntrega; sms: boolean; drv: string | null }>(
-    `select o.user_id::text as uid, b.name as bname, o.number as num, o.kind, o.cancel_reason as m, coalesce((o.details->>'sms')::boolean, true) as sms, (select d.user_id::text from delivery_drivers d where d.id = o.driver_id) as drv
+  const o = (await db().query<{ uid: string; bname: string; num: string; kind: string; m: NoEntrega; sms: boolean; drv: string | null; salio: boolean }>(
+    `select o.user_id::text as uid, coalesce(o.stage, '') = 'on_the_way' as salio, b.name as bname, o.number as num, o.kind, o.cancel_reason as m, coalesce((o.details->>'sms')::boolean, true) as sms, (select d.user_id::text from delivery_drivers d where d.id = o.driver_id) as drv
        from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint and o.status = 'cancelled' and o.cancel_reason in ${NO_ENTREGA_SQL}`, [op])).rows[0];
   if (!o) return;
   const A = await import("./avisos"), l = NO_ENTREGA_L[o.m], mi = (t: string) => t.charAt(0).toLowerCase() + t.slice(1), tienda = o.kind === "hold", comida = o.kind === "order";
@@ -290,7 +299,8 @@ async function avisarNormal(op: string, d: Queda): Promise<void> {
   const ref: [string, string] = [tienda ? "apartado" : "order", o.num];
   await A.avisar(o.uid, "dlv_no_entregado", { negocio: o.bname, num, motivo: { es: mi(l.es), en: mi(l.en) }, dinero: d.cliente },
     { href: tienda ? `/apartado/${o.num}` : comida ? `/pedido/${o.num}` : `/mercado/${o.num}`, ref, unaVez: `dlv_no_entregado:${op}`, ...(tienda && !o.sms ? { sinSms: true } : {}) }).catch(() => undefined);
-  if (o.drv) await A.avisar(o.drv, "drv_cx", { negocio: o.bname, num }, { href: "/repartidor", ref, unaVez: `drv_cx:${op}` }).catch(() => undefined);
+  // repartidor2-9 · Si ya había salido, lo tiene en la mano: que lo devuelva al local.
+  if (o.drv) await A.avisar(o.drv, o.salio ? "drv_devuelve" : "drv_cx", { negocio: o.bname, num }, { href: "/repartidor", ref, unaVez: `drv_cx:${op}` }).catch(() => undefined);
 }
 /* El barrido: si el proceso murió después de cerrar, el dinero y los avisos salen igual; y lo que la pasarela cobró después de cerrarlo vuelve. Lo retenido lo
    sueltan también los de siempre (repararPagos, repararMercado, repararApartados). Dos listas, cada una con su índice: los de hoy y
@@ -306,7 +316,8 @@ export async function barrerNoEntregados(): Promise<void> {
          where o.status = 'cancelled' and o.cancel_reason = 'enc_no_llevado' and o.pay_status in ('held', 'captured', 'partially_refunded') and o.cancelled_at between now() - interval '60 days' and now() - interval '2 minutes' and o.kind in ('order', 'hold') and not ${ES_ENCARGO} and exists (select 1 from payments p where p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded') and p.amount_cents > p.refunded_cents
                and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = case when o.kind = 'hold' then 'anx-' else 'pcx-' end || o.id))
                and not exists (select 1 from money_alerts a where a.kind = 'refund_stuck' and a.subject_id = 'cancelacion:' || case when o.kind = 'hold' then 'anx-' else 'pcx-' end || o.id)
-               and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ${DISPUTA_VIVA})) order by o.cancelled_at, o.id limit 50)) x
+               and not exists (select 1 from refund_dues d where d.operation_id = o.id and d.status <> 'done')
+               and not cobro_en_disputa(p.id) and cobro_queda(p.id) > 0) order by o.cancelled_at, o.id limit 50)) x
       order by x.cancelled_at, x.id limit 50`)).rows;
   const B = new (await import("./barrido-uno")).Fallos("noEntregados");
   await B.cada(L, (x) => `op ${x.id}`, async (x) => avisarNormal(x.id, await trasCerrar(x.id)));

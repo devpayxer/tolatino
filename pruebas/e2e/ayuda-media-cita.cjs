@@ -7,7 +7,7 @@
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const { telLibre, medios, sql, tarjeta } = require('../lib/negocio-nuevo.cjs');
-const { hastaD1 } = require('../lib/alta-hasta-d1.cjs');
+const { hastaD1, direccionE1 } = require('../lib/alta-hasta-d1.cjs');
 const { cargarApp } = require('../lib/ts-servidor.cjs');
 const B = ENT.B, FP = ENT.rec('fotos') + '/';
 const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
@@ -30,7 +30,7 @@ async function publicar(br, cat, sub, nombre) {
   const ctx = await br.newContext(TEL); await medios(ctx); const p = await ctx.newPage(), tel = telLibre();
   await hastaD1(p, B, tel, cat, [sub], `${nombre} ${tel.slice(-4)}`);
   await p.locator('button, span, div').filter({ hasText: /^Seguir( · .*)?$/ }).last().click(); await p.locator('[data-screen-label^="ONB-NEG-E1"]').first().waitFor({ timeout: 20000 });
-  const dir = p.getByPlaceholder('312 N Wyoming St'); if (await dir.count()) await dir.fill('412 N Wyoming St');
+  await direccionE1(p);
   await p.waitForTimeout(500); await p.getByText('Seguir', { exact: true }).last().click(); await p.waitForTimeout(900);
   await p.locator('input[type=file]').nth(1).setInputFiles([FP + 'portada.jpg', FP + 'galeria.png']);
   await p.waitForFunction(() => document.querySelectorAll('[aria-label="Quitar foto"]').length === 2, null, { timeout: 20000 }); await p.waitForTimeout(1200);
@@ -78,7 +78,8 @@ const CUENTO = 'Dejaron el carro abierto y se fueron, llevo dos horas aquí.', u
     const persona = async (nombre) => { const x = await br.newContext(TEL); await medios(x); const p = await x.newPage(), tel = telLibre(); await entrar(p, tel); let id = sql(`select id from users where phone = '+1${tel}'`);
       if (!id) id = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('+1${tel}', now(), '${nombre}', 'Prueba', 'hzl', true) returning id`).split('\n')[0]; sql(`update users set first_name = '${nombre}' where id = '${id}'`); return { p, tel, id }; };
     const Ana = await persona('Ana'), c = Ana.p, pm = tarjeta(Ana.tel); CLI = Ana.id;
-    const PASO = idDe('citaResponder', 'acciones-citas'), CLIENTE = idDe('citaAccion', 'cita/[num]/acciones'), MANDAR = idDe('estimadoMandar', 'acciones-estimado'), DECIDIR = idDe('estimadoDecidir', 'cita/[num]/acciones');
+    const PASO = idDe('citaResponder', 'acciones-citas'), CLIENTE = idDe('citaAccion', 'cita/[num]/acciones'), MANDAR = idDe('estimadoMandar', 'acciones-estimado'), DECIDIR = idDe('estimadoDecidir', 'cita/[num]/acciones'), CXN = idDe('citaCancelar', 'acciones-citas');
+    const cxNeg = (n, num) => accion(n.p, CXN, [n.id, num, 'No se pudo hacer la visita']);
     const PEDIR = idDe('ayudaCitaPedir', 'ayuda/acciones'), RESPONDE = idDe('ayudaCitaResponder', 'ayuda/acciones'), NEG = idDe('citaAyudaResponder', 'acciones-citas'), SOP = idDe('decidirSop', 'acciones-colas');
     const H = await publicar(br, 'Hogar', 'Plomería', 'Plomeria AM'), A = await publicar(br, 'Auto', 'Mecánico general', 'Taller AM');
     for (const n of [H, A]) await n.p.goto(B + `/panel/${n.id}/hoy`);
@@ -135,9 +136,9 @@ const CUENTO = 'Dejaron el carro abierto y se fueron, llevo dos horas aquí.', u
     malo(await pide(viejo, 'igual'), /hasta 7 días/, 'a los 8 días ya no');
 
     console.log('4 · La cita no se dio');
-    const h2 = cita(H.id, 'hogar', vis, 8900, { k: 'visita', paso: 'road', dep: 3000 }); bien(await pide(h2, 'win', { amount: '20' }), 'pedir en camino'); bien(await contesta(H, h2, 'ok', '20'), 'aceptar'); bien(await paso(H, h2, 'nadie'), 'nadie');
-    ok(acuerdo(h2) === '2000|cancelled|-' && plata(h2) === '8900|0' && salio(h2) === '0|0', '«No había nadie»: lo acordado se cancela y no se devuelve nada');
-    const h3 = cita(H.id, 'hogar', vis, 8900, { k: 'visita', paso: 'road', dep: 3000 }); bien(await pide(h3, 'win', { amount: '20' }), 'pedir'); bien(await contesta(H, h3, 'alt', '15'), 'proponer'); bien(await paso(H, h3, 'nadie'), 'nadie');
+    const h2 = cita(H.id, 'hogar', vis, 8900, { k: 'visita', paso: 'road', dep: 3000 }); bien(await pide(h2, 'win', { amount: '20' }), 'pedir en camino'); bien(await contesta(H, h2, 'ok', '20'), 'aceptar'); malo(await paso(H, h2, 'nadie'), /Ayuda sin resolver|Primero marca/, 'con su Ayuda abierta no vale «No había nadie»');
+    bien(await cxNeg(H, h2), 'cancelar'); ok(acuerdo(h2) === '2000|cancelled|-' && salio(h2) === '1|3000', 'el negocio la cancela: lo acordado se cancela y vuelve lo pagado, una vez');
+    const h3 = cita(H.id, 'hogar', vis, 8900, { k: 'visita', paso: 'road', dep: 3000 }); bien(await pide(h3, 'win', { amount: '20' }), 'pedir'); bien(await contesta(H, h3, 'alt', '15'), 'proponer'); sql(`update operations set status = 'done', status_detail = 'noshow', done_at = now(), updated_at = now() where number = '${h3}'`); // una de antes, que ya quedó así
     malo(await dice(h3, 'aceptar'), /no se dio/, 'la propuesta de antes ya no vale'); bien(await dice(h3, 'revisar'), 'revisar'); ok(ay(h3, 'status') === 'escalated' && salio(h3) === '0|0', 'pero la puede revisar To\'Latino');
 
     console.log('5 · El equipo');
@@ -168,20 +169,38 @@ const CUENTO = 'Dejaron el carro abierto y se fueron, llevo dos horas aquí.', u
     const b2 = cita(BAR, '', null, 4000, { dep: 1000, paso: null }), a8 = cita(A.id, 'auto', fijo, 10000, { k: 'fijo', dep: 1500, paso: null }); bien(await pide(b2, 'noatendio'), 'pedir'); bien(await pide(a8, 'noatendio'), 'pedir'); vence(b2); vence(a8);
     await Promise.all([barrer(), barrer()]); await barrido('ayudas', 'citasNoAtendidas'); await barrido('citasNoAtendidas');
     ok([b2, a8].every((n) => estado(n) === 'cancelled|-|no_atendio' && ay(n, `status || '|' || closed_by`) === 'resolved|system') && salio(b2) === '1|1000' && salio(a8) === '1|1500' && ay(b2, 'refunded_cents') === '1000', 'nadie contestó a tiempo: canceladas y devuelto lo pagado, una vez');
-    const avisos = (n, tpl) => sql(`select count(*) from notifications where tpl = '${tpl}' and href like '%${n}'`);
+    const avisos = (n, tpl) => sql(`select count(*) from notifications where tpl = '${tpl}' and href like '%${n}%'`);
     ok(avisos(b2, 'cita_noatendio') === '1' && Number(avisos(b2, 'biz_cita_noatendio')) >= 1 && cola(b2) === '', 'los dos reciben su aviso, una vez, y no pasa a la cola de To\'Latino');
     for (const [n, neg, p, det] of [[cita(BAR, '', null, 4000, { dep: 1000, paso: null }), Z, 'llego', 'live'], [cita(A.id, 'auto', fijo, 10000, { k: 'fijo', dep: 1000, paso: null }), A, 'recibido', 'in']]) {
       bien(await pide(n, 'noatendio'), 'pedir'); vence(n); const [x] = await Promise.all([paso(neg, n, p), barrer()]); await barrido('ayudas', 'citasNoAtendidas'); const e = estado(n);
-      ok(x?.ok ? e === `confirmed|${det}|-` && salio(n) === '0|0' && ay(n, 'status') === 'escalated' : e === 'cancelled|-|no_atendio' && salio(n) === '1|1000', `a la vez con «${p}», gana uno (${e})`);
+      ok(x?.ok === false && e === 'cancelled|-|no_atendio' && salio(n) === '1|1000', `a la vez con «${p}», se cumple lo prometido: cancelada y devuelta (${e})`); void det;
     }
+    // S-85 · Con su reclamo abierto ningún paso del negocio mueve la cita ni cambia lo prometido. Contestado «sí se atendió», al cliente le llega con su plazo y el negocio ya puede seguir.
+    for (const [n, neg, pasos] of [[cita(BAR, '', null, 4000, { dep: 1000, paso: null }), Z, ['llego', 'nollego', 'terminada']], [cita(A.id, 'auto', fijo, 10000, { k: 'fijo', dep: 1000, paso: null }), A, ['recibido', 'empezar', 'listo', 'entregado']]]) {
+      bien(await pide(n, 'noatendio'), 'pedir'); for (const p of pasos) malo(await paso(neg, n, p), /Contéstale en la Ayuda/, `con el reclamo abierto, «${p}» no entra`);
+      malo(await accion(neg.p, idDe('citaPasar', 'acciones-citas'), [neg.id, n, crypto.randomUUID()]), /Contéstale en la Ayuda/, 'ni se le pasa a otra persona');
+      { // 24 dic · Ni se propone, ni se acepta, ni se cambia la hora: con el reclamo abierto no se mueve nada, por ningún lado.
+        const lib = (f) => cargarApp(`apps/web/lib/${f}.ts`), dice = (r, re, m) => ok(r && r.ok === false && re.test(JSON.stringify(r.msg)), `${m} (${r?.msg?.es ?? JSON.stringify(r)})`), de = /Dijiste que no te atendieron/;
+        dice(await lib('citas-negocio').proponerHora(neg.id, n, { i: 3, m: 660 }, neg.uid ?? CLI), /Contéstale en la Ayuda/, 'el negocio no propone otra hora');
+        dice(await lib('visitas-cambio').cambiarVisita(CLI, neg.id, n, { i: 3, m: 660 }), /ya no se puede cambiar|no te atendieron/, 'el cliente no cambia la hora');
+        sql(`insert into change_proposals (operation_id, kind, proposed, side, status, respond_by) values (${deOp(n)}, 'time', jsonb_build_object('ymd', to_char(now() + interval '3 days', 'YYYY-MM-DD'), 'm', 660), 'business', 'open', now() + interval '2 hours')`);
+        dice(await lib('citas-flujo').citaCliente(CLI, n, 'aceptar'), de, 'ni acepta la que le habían propuesto antes'); sql(`update change_proposals set status = 'declined', answered_at = now() where operation_id = ${deOp(n)}`);
+      }
+      ok(estado(n) === 'confirmed|-|-' && ay(n, 'status') === 'open' && salio(n) === '0|0', 'la cita y el reclamo siguen igual'); vence(n); await barrer(); await barrido('ayudas', 'citasNoAtendidas');
+      ok(estado(n) === 'cancelled|-|no_atendio' && salio(n) === '1|1000', 'el negocio calló: se cancela y vuelve todo, como se le dijo');
+    }
+    { const n = cita(BAR, '', null, 4000, { dep: 1000, paso: null }), n2 = cita(BAR, '', null, 4000, { dep: 1000, paso: null }); for (const y of [n, n2]) { bien(await pide(y, 'noatendio'), 'pedir'); bien(await contesta(Z, y, 'no'), 'no'); }
+      const t = sql(`select body from notifications where tpl = 'cita_noat_si' and href like '%${n}%'`), h = sql(`select to_char((h.reply_at + make_interval(hours => cfg_int('cita_sinmarcar_h'))) at time zone c.timezone, 'FMHH12:MI AM') from help_requests h join operations o on o.id = h.operation_id join cities c on c.id = o.city_id where o.number = '${n}'`);
+      ok(avisos(n, 'cita_noat_si') === '1' && avisos(n, 'help_reply') === '0' && t.includes(h) && /revise antes de las/.test(t), `«sí se atendió»: al cliente le llega con su plazo (${t})`);
+      malo(await paso(Z, n, 'nollego'), /ya le contestaste/, 'contestado, «No llegó» sigue sin entrar y dice por qué'); bien(await paso(Z, n, 'llego'), 'contestado, sigue'); bien(await dice(n2, 'revisar'), 'revisar'); malo(await paso(Z, n2, 'llego'), /lo está revisando/, 'y si To\'Latino lo revisa, tampoco se mueve'); }
     const b3 = cita(BAR, '', null, 4000, { dep: 1000, paso: null }); bien(await pide(b3, 'noatendio'), 'pedir'); bien(await contesta(Z, b3, 'no'), 'no'); bien(await dice(b3, 'revisar'), 'revisar'); const q3 = cola(b3);
     malo(await accion(S, SOP, [q3, 'Tienes razón, disculpa.', '4', uuid(), null]), /todo lo pagado/, 'el equipo tampoco devuelve a medias'); bien(await accion(S, SOP, [q3, 'Tienes razón, disculpa.', '10', uuid(), null]), 'equipo');
     ok(estado(b3) === 'cancelled|-|no_atendio' && salio(b3) === '1|1000' && ay(b3, 'refunded_cents') === '1000', 'el equipo le da la razón: cancelada y vuelve todo, una vez');
     // Con el depósito retenido y sin cobrar, el equipo también puede darle la razón: se suelta y no se devuelve nada.
     const b5 = cita(BAR, '', null, 4000, { dep: 1000, paso: null }); sql(`update payments set status = 'held', held_cents = 1000 where operation_id = ${deOp(b5)} and kind = 'deposit'; insert into sim_intents (id, amount_cents, destination, status, captured_cents, card) select stripe_payment_intent, 1000, 'acct_sim_${BAR}', 'requires_capture', 0, 'pm_sim_visa_4242' from payments where operation_id = ${deOp(b5)} and kind = 'deposit' on conflict (id) do update set status = 'requires_capture', captured_cents = 0`); bien(await pide(b5, 'noatendio'), 'pedir'); bien(await contesta(Z, b5, 'no'), 'no'); bien(await dice(b5, 'revisar'), 'revisar');
     bien(await accion(S, SOP, [cola(b5), 'Tienes razón, disculpa.', '10', uuid(), null]), 'equipo, retenido'); ok(estado(b5) === 'cancelled|-|no_atendio' && salio(b5) === '0|0' && sql(`select status from payments where operation_id = ${deOp(b5)} and kind = 'deposit'`) === 'released', 'el equipo le da la razón con el depósito retenido: cancelada y se suelta');
-    // La que se cortó entre la cancelación y el dinero la termina el barrido.
-    const b4 = cita(BAR, '', null, 4000, { dep: 1000, paso: null }); bien(await pide(b4, 'noatendio'), 'pedir'); sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() - interval '5 minutes', cancel_reason = 'no_atendio' where number = '${b4}'`); await barrido('citasNoAtendidas'); await barrido('citasNoAtendidas');
+    // La que canceló la app anterior y se cortó antes del dinero: al abrirla (o en la pasada por hora de las citas) queda anotada y el barrido la devuelve.
+    const b4 = cita(BAR, '', null, 4000, { dep: 1000, paso: null }); bien(await pide(b4, 'noatendio'), 'pedir'); sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() - interval '5 minutes', cancel_reason = 'no_atendio' where number = '${b4}'`); await c.request.get(B + `/cita/${b4}`); await barrido('citasNoAtendidas', 'deudas'); await barrido('citasNoAtendidas', 'deudas');
     ok(salio(b4) === '1|1000', 'si se cortó a la mitad, el barrido devuelve una vez');
   } finally {
     tope?.(); restaurar?.();

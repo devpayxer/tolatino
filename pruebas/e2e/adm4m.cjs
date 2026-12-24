@@ -14,7 +14,7 @@ const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) ret
   // lista aunque la base tenga muchas corridas (antes se daba por hecho que ya había corrido).
   require('../lib/requiere.cjs').requiere('pro4l2', () => sql(`select number from operations where business_id = 'bufete-almonte' and status = 'done' and sent_at > now() - interval '30 minutes' limit 1`), { siempre: true, que: 'un trámite con su total por escrito, terminado (pro4l2)' });
   // 9b-3 · Transacciones › Salud necesita una cita de salud: en una base nueva y en otro orden (barajada, 14 nov) no había ninguna. La hace sal4j.
-  require('../lib/requiere.cjs').requiere('sal4j', () => sql(`select number from operations where kind = 'appointment' and details->>'rubro' = 'salud' limit 1`), { que: 'una cita de salud (sal4j)' });
+  require('../lib/requiere.cjs').requiere('sal4j', () => sql(`select number from operations where kind = 'appointment' and details->>'rubro' = 'salud' and details->'seguro'->>'acepta' = 'true' limit 1`), { que: 'una cita de salud con el seguro aceptado (sal4j)' });
   const b = await chromium.launch(); const err = [];
   const a = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage();
   a.on('pageerror', (e) => err.push(e.message)); a.on('console', (x) => { if (x.type() === 'error' && !/Failed to load|404|pexels|ERR_/.test(x.text())) err.push('console ' + x.text()); });
@@ -24,7 +24,7 @@ const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) ret
   ok(!(await vis(a.getByText(/seguro (no )?aceptado|Cita de salud · sin seguro/).first())), 'Doctores: la fila tampoco dice nada del seguro de la persona (S-77)');
   await a.screenshot({ path: OUT + 'o1-tx-doctores-d.png' });
   await a.goto(B + '/admin/transacciones?tab=pro'); await verV(a.getByText(/total por escrito \$[\d,]+/).first());
-  ok(!!(await vis(a.getByText(/total por escrito \$740(\.00)? · trámite terminado/).first())), 'Profesionales: total por escrito $740 · trámite terminado');
+  ok(!!(await vis(a.getByText(/total por escrito \$800(\.00)? · trámite terminado/).first())), 'Profesionales: total por escrito $800 (con el extra de $60 que aceptó: la cifra que ven ella y la oficina) · trámite terminado');
   ok(!!(await vis(a.getByText(/no contrató/).first())), 'Profesionales: «no contrató»');
   await a.screenshot({ path: OUT + 'o2-tx-pro-d.png' });
   await a.goto(B + '/admin/analitica?tab=sp&p=90'); await verV(a.getByText('SEGURO ACEPTADO'));

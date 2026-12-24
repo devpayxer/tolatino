@@ -18,7 +18,7 @@ un pedido (dueño, todo el panel, o Hoy y pedidos más Cobros).
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| Llega un encargo | Está en **Esperan tu respuesta**. Tienes hasta 24 horas (o menos, si la preparación empieza antes). Abre el detalle. |
+| Llega un encargo | Está en **Esperan tu respuesta**. Tienes 24 horas, y siempre unas horas con tu local abierto (menos si la preparación empieza antes). El encargo dice hasta cuándo. Abre el detalle. |
 | Aceptas | Se cobra **todo** a su tarjeta en ese momento (el botón dice el monto). En efectivo, paga al recoger. |
 | La tarjeta no se deja cobrar | El encargo no queda aceptado; se le avisa al cliente para que lo haga otra vez con otra tarjeta. |
 | El banco no contesta | Aceptado con **cobro pendiente**: se vuelve a intentar solo. Revisa que diga «cobrado» antes de entregar. |
@@ -70,7 +70,7 @@ money is the same as for any order (owner, whole dashboard, or Today and orders 
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| A special order arrives | It is under **Awaiting your reply**. You have up to 24 hours (less if preparation starts sooner). Open the detail. |
+| A special order arrives | It is under **Awaiting your reply**. You have 24 hours, and always a few hours with your store open (less if preparation starts sooner). The order says until when. Open the detail. |
 | You accept | The **full** amount is charged to their card right then (the button shows it). With cash, they pay at pickup. |
 | The card cannot be charged | The order is not accepted; the client is told to place it again with another card. |
 | The bank does not answer | Accepted with a **pending charge**: it is retried automatically. Check it says “charged” before handing it over. |

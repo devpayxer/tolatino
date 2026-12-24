@@ -82,7 +82,7 @@ poner "$T/bueno.crt"; origen_https
 sed -e "s/^listen 443 ssl http2;/listen 127.0.0.1:$PS ssl http2;/" -e '/^listen \[::\]:443/d' "$ORIGEN_NGINX/tolatino-ssl.conf" > "$T/ssl.conf"
 sed -e "s/listen 80 default_server;/listen 127.0.0.1:$PN;/" -e '/listen \[::\]:80 default_server;/d' -e "s#127.0.0.1:3000#127.0.0.1:$PA#g" \
     -e "s#include /etc/nginx/tolatino-ssl.conf;#include $T/ssl.conf;#" -e "s#include /etc/nginx/tolatino-cloudflare.conf;#include $ORIGEN_NGINX/tolatino-cloudflare.conf;#" \
-    -e "s#root /var/www/mantenimiento;#root $T;#" infra/pruebas/nginx-pruebas.conf > "$T/sitio.conf"
+    -e "s#root /var/www/mantenimiento;#root $T;#" -e "s#/var/log/nginx/#$T/#" infra/pruebas/nginx-pruebas.conf > "$T/sitio.conf"
 ok "nginx-pruebas.conf incluye el certificado y la IP real (y la prueba los cambió)" "$(grep -c "include $T/ssl.conf;" "$T/sitio.conf"):$(grep -c "include $ORIGEN_NGINX/tolatino-cloudflare.conf;" "$T/sitio.conf")" "1:1"
 mkdir -p "$T/tmp"
 cat > "$T/nginx.conf" <<EOF
@@ -124,7 +124,7 @@ echo "el 443 roto nunca se lleva el 80 (paso de nginx de deploy.sh):"
 [ -s "$T/paso-nginx.sh" ] || { echo "✗ no encontré el paso de nginx en deploy.sh"; exit 1; }
 mkdir -p "$T/ng/tmp"; NGINX_SITIO="$T/ng/sitio.conf"; COMMIT=prueba; RECARGAS=0
 sed -e "s#include /etc/nginx/tolatino-ssl.conf;#include $ORIGEN_NGINX/tolatino-ssl.conf;#" -e "s#include /etc/nginx/tolatino-cloudflare.conf;#include $ORIGEN_NGINX/tolatino-cloudflare.conf;#" \
-    -e "s/listen 80 default_server;/listen 127.0.0.1:$((PN + 5));/" -e '/listen \[::\]:80 default_server;/d' -e "s#root /var/www/mantenimiento;#root $T;#" \
+    -e "s/listen 80 default_server;/listen 127.0.0.1:$((PN + 5));/" -e '/listen \[::\]:80 default_server;/d' -e "s#root /var/www/mantenimiento;#root $T;#" -e "s#/var/log/nginx/#$T/#" \
     infra/pruebas/nginx-pruebas.conf > "$T/sitio-bueno.conf"
 cat > "$T/ng/nginx.conf" <<EOF
 pid $T/ng/nginx.pid;

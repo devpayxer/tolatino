@@ -32,7 +32,8 @@ Puedes mandar una contranotificación con:
 3. Tu nombre, tu dirección y tu teléfono, y que aceptas la jurisdicción del tribunal federal que corresponde a tu dirección.
 4. Tu firma.
 
-Se la pasamos a quien mandó el aviso. [pendiente: los plazos para volver a mostrarlo, a confirmar con el abogado.]
+Se la pasamos a quien mandó el aviso. [pendiente: quién la pasa y los plazos para volver a mostrarlo, a confirmar con el abogado.]
 
 ## Quien lo repite
-A quien publica una y otra vez obras de otros sin permiso le cerramos la cuenta.
+A quien publica una y otra vez obras de otros sin permiso le cerramos la cuenta. [pendiente: cuántas veces y quién lo
+decide, a confirmar con el abogado.]

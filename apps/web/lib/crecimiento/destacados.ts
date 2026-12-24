@@ -9,6 +9,7 @@ import { hoyEn } from "../fecha-local";
 import { destacadosEventos } from "../evt-publico";
 import { bien, mal, type Bi, type Res } from "./comun";
 import { esSuNegocio, susNegocios } from "../su-persona";
+import { diaReal, NO_EXISTE } from "../fecha-real";
 
 /* 9h · Super Admin › Crecimiento › Destacados (prototipo secMkt «Destacados»: «los Pro de la portada; rotación diaria automática; aquí fijas o quitas a
    mano por 7 días con motivo»). Fijar = sale primero en Negocios › Destacados de su ciudad; quitar = no entra a la rotación. Dura destacados_dias (7) y
@@ -88,6 +89,7 @@ export async function fijarDestacadoEvento(s: Staff, p: { evento: string; desde:
   const motivo = String(p.motivo ?? "").replace(/\s+/g, " ").trim().slice(0, 300), evento = String(p.evento ?? ""), desde = String(p.desde ?? "").trim(), hasta0 = String(p.hasta ?? "").trim();
   if (!/^\d{1,18}$/.test(evento)) return mal("Ese evento no existe.", "That event does not exist.");
   if ((desde && !FECHA.test(desde)) || !FECHA.test(hasta0)) return mal("Escribe las fechas como AAAA-MM-DD.", "Write the dates as YYYY-MM-DD.");
+  if ((desde && !diaReal(desde)) || !diaReal(hasta0)) return mal(NO_EXISTE.es, NO_EXISTE.en);
   if (motivo.length < 3) return mal("Escribe el motivo.", "Write the reason.");
   const cfg = await valores("destacados_evt_por_ciudad");
   try {

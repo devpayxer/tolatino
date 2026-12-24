@@ -56,7 +56,7 @@ const cuenta = async (p, url, re) => { await p.goto(B + url); await p.waitForLoa
     await shot(pb, 'm4b-publica-nueva-m.png', false); await pb.context().close();
   }
   // Sinónimo: agregar, Buscar lo usa (60 s de memoria), apagar
-  await a.goto(B + '/admin/catalogo?tab=syn'); await t(a, 'Agregar sinónimo').click(); await a.locator('textarea').last().fill('zzrecorte → barberia'); await t(a, 'Agregar').click(); await a.locator('text=/Buscar lo entiende/').waitFor();
+  await a.goto(B + '/admin/catalogo?tab=syn'); await t(a, 'Agregar sinónimo').click(); await a.getByLabel(/SINÓNIMO \(PALABRA/).fill('zzrecorte → barberia'); await a.locator('textarea').last().fill('Prueba cat1m'); /* ADM-31 · el sinónimo en su campo y el motivo aparte */ await t(a, 'Agregar').click(); await a.locator('text=/Buscar lo entiende/').waitFor();
   await a.locator('input[aria-label="Buscar sinónimo"]').fill('zzrecorte'); await a.keyboard.press('Enter'); await a.locator('text=/zzrecorte/').first().waitFor();
   // La palabra también sale en HISTORIAL RECIENTE (la fila recién agregada), así que no prueba que el filtro ya llegó: se espera a que la lista sea SOLO esa palabra (una sola fila con «Apagar»).
   // Si se toca «Apagar» antes, la navegación del filtro sigue en curso y el aviso «Apagado» sale (2,6 s) o se pierde detrás de ella (CI 48248898324, cat1m).
