@@ -217,6 +217,11 @@ export async function avisarNegocio(negocio: string, tpl: string, v: Vars, o: { 
   const q = await db().query<{ id: string }>(`select user_id::text as id from business_members where business_id = $1 and status = 'active' and kind = 'owner'`, [negocio]).catch(() => null);
   if (!q) return false;
   const L = q.rows;
+  // 24 dic · Las urgencias suenan de noche: el mensaje de texto, solo a quien lo aceptó al encender 24/7 (trade_settings.h24_noche_at). La notificación sale igual. Ante la duda, sin mensaje.
+  const sinSms = tpl === "biz_em" || tpl.startsWith("biz_em_") ? await db().query<{ si: boolean }>(
+    `select (t.h24_noche_at is null and extract(hour from now() at time zone c.timezone) not between 7 and 21) as si from businesses b join cities c on c.id = b.city_id left join trade_settings t on t.business_id = b.id where b.id = $1`, [negocio])
+    .then((r) => r.rows[0]?.si === true, () => true) : false;
+  if (sinSms) o = Object.assign({}, o, { sinSms });
   let todos = true;
   for (const u of L) if ((await avisar(u.id, tpl, v, o)) === false) todos = false;
   return todos;

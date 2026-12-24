@@ -14,7 +14,7 @@ import { db } from "./db";
 type Bi = { es: string; en: string };
 export type UrgAdminFila = {
   id: string; numero: string; tipo: Bi; sub: string | null; ciudad: string; st: "busca" | "tomada" | "nadie" | "cerrada"; at: string; min: number;
-  negocios: string[]; tomo: string | null; suyo: boolean;
+  negocios: string[]; tomo: string | null; suyo: boolean; salidas: number; fallaron: { nombre: string; porque: "cancelled" | "late" | "not_there" | "address" }[];
 };
 export const URG_ADMIN_POR_PAGINA = 30;
 export const URG_SUBS = ["NEG-AUTO-33", "NEG-AUTO-34", "NEG-AUTO-35"] as const;
@@ -31,7 +31,8 @@ export async function urgenciasAdmin(s: Staff, f: { ciudad?: string | null; curs
             to_char(r.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as iso, to_char(r.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
             greatest(0, floor(extract(epoch from coalesce(r.accepted_at, least(now(), r.respond_by)) - coalesce(r.reopened_at, r.created_at)) / 60))::int as min,
             coalesce((select array_agg(b.name order by t.sort, t.id) from request_targets t join businesses b on b.id = t.business_id where t.request_id = r.id), '{}') as negocios,
-            (select b.name from businesses b where b.id = r.accepted_business_id) as tomo,
+            (select b.name from businesses b where b.id = r.accepted_business_id) as tomo, r.em_round::int as salidas,
+            coalesce((select jsonb_agg(jsonb_build_object('nombre', b.name, 'porque', t.fell_why) order by t.fell_at) from request_targets t join businesses b on b.id = t.business_id where t.request_id = r.id and t.fell_at is not null), '[]'::jsonb) as fallaron,
             (cuenta_que_queda(r.user_id) = yo.cuenta or exists (select 1 from request_targets t where t.request_id = r.id and t.business_id = any(yo.negocios))) as suyo
        from service_requests r cross join (select cuenta_que_queda($5::uuid) as cuenta, sus_negocios($5::uuid) as negocios) yo
       where r.mode = 'em' and r.rubro = 'auto' and r.created_at > now() - interval '7 days'

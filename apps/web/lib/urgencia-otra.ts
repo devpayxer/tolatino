@@ -21,7 +21,7 @@ import { candadoEm, PROMETIDA_SQL } from "./urgencia-ronda";
    dirección, cómo entrar ni el destino (lib/lugar-auto.ts), ni el teléfono (lib/ve-telefono.ts). El orden de los candados está en lib/urgencia-ronda.ts. Guardián urgenciaSigueASuCita. */
 type Bi = { es: string; en: string };
 const no = (es: string, en: string): { ok: false; msg: Bi } => ({ ok: false, msg: { es, en } });
-export type PorQue = "cancelled" | "late" | "not_there" | "cliente";
+export type PorQue = "cancelled" | "late" | "not_there" | "address" | "cliente";
 
 /* La cita `opId` acaba de quedar cancelada en esta transacción, con «cita:»+negocio y su fila tomados. null: no era de una urgencia, o su solicitud ya no va con ella (no se repite). */
 export async function cayoEm(c: PoolClient, opId: string, por: PorQue): Promise<"sent" | "nobody" | "cancelled" | null> {
@@ -44,22 +44,25 @@ export async function cayoEm(c: PoolClient, opId: string, por: PorQue): Promise<
 
 /* ── Después de guardar ── Los avisos de esta salida. Se pueden pedir otra vez (barrido): cada uno lleva su llave por solicitud, salida y negocio, y no se repite. true: era una urgencia (quien
    llama no manda el aviso de una cita normal). `dinero`: lo que de verdad pasó con lo pagado; vacío si no hubo nada, que es lo normal: en una urgencia no se cobra al aceptar. */
-export async function avisarCaida(cita: string, dinero: Bi | "" = ""): Promise<boolean> {
+export async function avisarCaida(cita: string, pago: Bi | "" = ""): Promise<boolean> {
   const s = (await db().query<{ rid: string; num: string; st: string; ronda: number; uid: string; svc: Bi; por: string; biz: string; negocio: string; cliente: string | null; ultima: boolean }>(
     `select r.id::text as rid, r.number as num, r.status as st, r.em_round as ronda, r.user_id::text as uid, r.form->'svc' as svc,
             t.fell_why as por, t.business_id as biz, b.name as negocio, nullif(u.first_name, '') as cliente, not exists (select 1 from request_targets z where z.request_id = r.id and z.fell_at > t.fell_at) as ultima
        from operations o join request_targets t on t.fell_op = o.id join service_requests r on r.id = t.request_id join businesses b on b.id = t.business_id join users u on u.id = r.user_id where o.kind = 'appointment' and o.number = $1`, [cita])).rows[0];
   if (!s) return false;
+  let dinero = pago;
   if (!s.ultima) return true; // ya hubo otra salida después: esa lleva los suyos
   const una = (que: string) => `${que}:${s.num}:${s.ronda}`, ref: [string, string] = ["request", s.num];
   let bien = true;
   const y = (r: boolean | undefined) => { if (r === false) bien = false; };
-  if (s.por !== "cancelled") y(await avisarNegocio(s.biz, "biz_em_cx", { cliente: s.cliente ?? { es: "El cliente", en: "The customer" }, num: s.num }, { href: `/panel/${s.biz}/hoy?det=cita:${cita}`, ref: ["appointment", cita], unaVez: una("biz_em_cx") }));
+  const solto = s.por === "cancelled" || s.por === "address"; // la dejó el negocio
+  if (s.por === "address") dinero = { es: `${dinero ? dinero.es : ""} Dijo que la dirección está mal.`, en: `${dinero ? dinero.en : ""} They said the address is wrong.` };
+  if (!solto) y(await avisarNegocio(s.biz, "biz_em_cx", { cliente: s.cliente ?? { es: "El cliente", en: "The customer" }, num: s.num }, { href: `/panel/${s.biz}/hoy?det=cita:${cita}`, ref: ["appointment", cita], unaVez: una("biz_em_cx") }));
   if (s.st === "sent") {
     const B = (await db().query<{ b: string }>(`select t.business_id as b from request_targets t join service_requests r on r.id = t.request_id where t.request_id = $1::bigint and t.status = 'sent' and t.notified_at >= r.reopened_at order by t.sort, t.id`, [s.rid])).rows.map((x) => x.b);
     const mi = await millasDeSolicitud(s.rid, B);
     for (const b of B) y(await avisarNegocio(b, "biz_em", { que: s.svc, mi: mi[b] ?? "—" }, { href: `/panel/${b}/hoy?det=sol:${s.num}`, ref, unaVez: una(`biz_em:${b}`) }));
-    if (s.por === "cancelled") y(await avisar(s.uid, "em_otra", { negocio: s.negocio, dinero }, { href: `/pre/${s.num}`, ref, unaVez: una("em_otra") }));
+    if (solto) y(await avisar(s.uid, "em_otra", { negocio: s.negocio, dinero }, { href: `/pre/${s.num}`, ref, unaVez: una("em_otra") }));
   } else if (s.st === "nobody") y(await avisar(s.uid, "em_cayo", { negocio: s.negocio, dinero }, { href: `/pre/${s.num}`, ref, unaVez: una("em_cayo") }));
   if (bien) await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [una("em_ronda")]);
   return true;
@@ -127,14 +130,14 @@ const vaPorEsta = async (c: PoolClient, opId: string) => !!(await c.query(`selec
 export type UrgenciaVista = {
   numero: string; rubro: "hogar" | "auto"; st: "sent" | "nobody" | "taken" | "cancelled";
   salioA: number;                                                     // a cuántos les salió esta vez y sigue abierta
-  cayo: { negocio: string; porque: "cancelled" | "late" | "not_there"; cita: string; dinero: boolean } | null; // el último que la tomó y no fue; dinero: hubo un pago en esa cita (no decir «no se cobró nada»)
+  cayo: { negocio: string; porque: "cancelled" | "late" | "not_there" | "address"; cita: string; dinero: boolean; negada: boolean } | null; // negada: dijo que la dirección está mal y la persona contestó que no // el último que la tomó y no fue; dinero: hubo un pago en esa cita (no decir «no se cobró nada»)
   cita: { numero: string; st: string; paso: string; negocio: string; telefono: string | null; hora: string; desde: string; pregunta: boolean; dice: boolean } | null; // pregunta: ya se puede buscar a otro; dice: marcó «Llegué» y no hay estimado
 };
 export async function urgenciaVista(userId: string, numero: string): Promise<UrgenciaVista | null> {
   if (!/^[CE]-\d{1,10}$/.test(numero)) return null;
   const r = (await qAcceso<Omit<UrgenciaVista, "cita"> & { cita: UrgenciaVista["cita"] }>({ usuario: userId },
     `select r.number as numero, r.rubro, r.status as st, (select count(*)::int from request_targets t where t.request_id = r.id and t.status = 'sent' and r.status = 'sent') as "salioA",
-            (select jsonb_build_object('negocio', b.name, 'porque', t.fell_why, 'cita', o.number, 'dinero', exists (select 1 from payments p where p.operation_id = o.id and p.status <> 'failed'))
+            (select jsonb_build_object('negocio', b.name, 'porque', t.fell_why, 'cita', o.number, 'dinero', exists (select 1 from payments p where p.operation_id = o.id and p.status <> 'failed'), 'negada', t.denied_at is not null)
                from request_targets t join businesses b on b.id = t.business_id left join operations o on o.id = t.fell_op where t.request_id = r.id and t.fell_at is not null order by t.fell_at desc limit 1) as cayo,
             (select jsonb_build_object('numero', o.number, 'st', o.status, 'paso', coalesce(o.status_detail, ''), 'negocio', b.name, 'telefono', b.phone, 'hora', to_char(${PROMETIDA_SQL} at time zone c.timezone, 'FMHH12:MI AM'),
                       'desde', to_char((${PROMETIDA_SQL} + make_interval(mins => ${cfgSql("em_nollego_min")})) at time zone c.timezone, 'FMHH12:MI AM'),

@@ -9,6 +9,7 @@ import { mesaDetalle, mesasPanel, mesasPendientes, rsvAjustes, type FiltroMesa }
 import { citaPanel, citasLista, citasVivas, type FiltroCita } from "@/lib/citas-panel";
 import { salidasNegocio } from "@/lib/citas-negocio";
 import { repararEstimados } from "@/lib/estimados";
+import { pausaDe } from "@/lib/urgencia-reclamo";
 import { emergenciasPanel, solicitudPanel, solicitudesPanel, solicitudesRespondidas } from "@/lib/solicitudes";
 import { planesNegocio } from "@/lib/planes";
 import { rentaPanel, rentasNegocio } from "@/lib/rentas";
@@ -323,6 +324,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     solDet: oficio && /^sol:[PQZ]-/.test(ruta.det ?? "") ? await solicitudPanel(d.id, ruta.det!.slice(4)) : undefined,
     // Emergencias 24/7 abiertas que puede tomar (arriba en Hoy) y el detalle de una.
     em: oficio && ruta.sec === "hoy" ? await emergenciasPanel(d.id) : undefined,
+    urg: oficio && (ruta.sec === "hoy" || ruta.det?.startsWith("cita:")) ? await pausaDe(d.id, ruta.det?.startsWith("cita:") ? ruta.det.slice(5) : undefined) : undefined,
     planes: oficio && ruta.sec === "hoy" ? await planesNegocio(d.id) : undefined,
     // 4f-2: las rentas de herramienta (apartadas, fuera, devueltas con algo pendiente) y el detalle de una.
     rentas: (oficio || d.cat === "NEG-TRANS") && ruta.sec === "hoy" ? await rentasNegocio(d.id) : undefined,

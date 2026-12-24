@@ -40,6 +40,7 @@ Hoy (arriba, en rojo) y el detalle de la emergencia. Versión: 23 dic 2026. Audi
 | No queda nadie a quien mandarla | Te lo decimos y ves a quién **llamar directo**, sin el que no llegó. |
 | Cancelas tú la visita | Se cancela y no se manda a nadie más. |
 | Ya hay alguien en camino | No se pide otra del mismo tipo: se abre la que tienes. |
+| El negocio dice que tu dirección está mal | Lo ves en tu urgencia. Si está mal, cancélala y pídela otra vez con la correcta. Si está bien, toca **La dirección está bien**: queda anotado. |
 | Ya tienes una emergencia buscando | Se abre esa, no se manda otra. |
 
 **Los plazos de esta página** (cuántos minutos hay para que un negocio acepte y cuántos se espera después de la hora prometida) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
@@ -91,6 +92,7 @@ cualquiera con 24 h, teléfono y ubicación que haga ese trabajo y llegue, menos
 | There is nobody left to send it to | We tell you, and you see who to **call directly**, without the one that did not come. |
 | You cancel the visit | It is cancelled and goes to nobody else. |
 | Someone is already on the way | You cannot request another of the same type: the one you have opens. |
+| The business says your address is wrong | You see it in your emergency. If it is wrong, cancel it and ask again with the right one. If it is right, tap **The address is right**: it is noted. |
 | You already have an emergency searching | That one opens; another is not sent. |
 
 **The time limits on this page** (how many minutes a business has to accept and how many we wait after the promised time) are today's: To'Latino sets them in its Settings and the screen always

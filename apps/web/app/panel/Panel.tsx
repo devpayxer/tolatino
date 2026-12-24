@@ -28,6 +28,7 @@ import { hoyAyudas, clientesBloques, hoyPedidos, pedidoDetalle, pedidosModBloque
 import { clientesMesas, reservasModBloques, rsvDetalle, type RsvPanel } from "./Reservas";
 import { citaDetalle, clientesCitas, hoyAyudasCitas, hoyPlanes, type CitasData } from "./Citas";
 import { hoyEmergencias, hoyRespondidas, solicitudDetalle } from "./Solicitudes";
+import { hoyPausa, urgenciaCitaBloques } from "./Urgencias";
 import { hoyRentas, rentaDetalle } from "./Rentas";
 import { apartadoDetalle, hoyApartados } from "./Apartados";
 import { hoyMercado, mercadoDetalle, type MercPanel } from "./MercadoPanel";
@@ -508,6 +509,11 @@ function seccionesDe(c: Ctx): Sec {
   return { blocks: [...head, ...r.blocks], ed: r.ed };
 }
 
+/* La cita de una urgencia enseña arriba la hora prometida, o por qué ya no va (debajo de su encabezado). */
+function conUrgencia<S extends { blocks: (unknown)[] }>(c: Ctx, sec: S): S {
+  const x = c.citas?.det, B = x ? urgenciaCitaBloques(c, x) : [];
+  return B.length ? { ...sec, blocks: [sec.blocks[0], ...B, ...sec.blocks.slice(1)] } : sec;
+}
 function detalle(c: Ctx): Sec | null {
   const id = c.ruta.det ?? "";
   if (id.startsWith("env:")) return envioDetalle(c);
@@ -518,7 +524,7 @@ function detalle(c: Ctx): Sec | null {
   if (id.startsWith("ped:")) return pedidoDetalle(c);
   if (id.startsWith("enc:")) return productoEncargo(c, id.slice(4)); // P-2
   if (id.startsWith("rsv:")) return rsvDetalle(c);
-  if (id.startsWith("cita:")) return citaDetalle(c);
+  if (id.startsWith("cita:")) return conUrgencia(c, citaDetalle(c));
   if (id.startsWith("sol:")) return solicitudDetalle(c);
   if (id.startsWith("renta:")) return rentaDetalle(c);
   if (id.startsWith("art:")) return articuloRentaEditor(c, id.slice(4));
@@ -639,7 +645,7 @@ function hoy(c: Ctx): (Bloque | null)[] {
   // Pedidos (Comida): cifras, los que esperan respuesta y la agenda de hoy (Panel v2 · DASH-HOY).
   // Noche (4na): la fila de esta noche se cambia desde Hoy (la puerta), sin entrar a Lo que vendes.
   if (c.svc?.noche && !c.svc.noche.porFecha) out.push(filaAhoraBloque(c, c.svc.noche, true));
-  out.push(...hoyEmergencias(c));
+  out.push(...hoyPausa(c), ...hoyEmergencias(c));
   out.push(...hoyPedidos(c));
   out.push(...hoyMensajes(c));
   out.push(...hoyResenas(c));

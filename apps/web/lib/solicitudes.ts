@@ -1443,7 +1443,7 @@ export async function vencerEmergencias(f: { userId?: string } = {}) {
    La vista de solo lectura del equipo nunca recibe el lugar exacto, la referencia, la nota, el acceso ni el destino. */
 export type EmFila = { numero: string; rubro: RubroEm; que: Bi; ek: string; casa: string; zona: { lat: number; lng: number } | null; lugar: LugarVista | null; millas: number | null; min: number;
   nota: string; acceso: string | null; dest: string | null; veh: string | null; fotos: string[]; salida: number; st: string; cita: string | null; quien: string;
-  dejo: "cancelled" | "late" | "not_there" | null }; // este negocio la tomó y no fue: por qué (no le vuelve a salir)
+  dejo: "cancelled" | "late" | "not_there" | "address" | null }; // este negocio la tomó y no fue: por qué (no le vuelve a salir)
 /* La zona aproximada (~500 m, el redondeo de ZONA_PUNTO) del punto de la urgencia, escrita fija para que la consulta se pueda comprobar de antemano. */
 const ZONA_PG = `case when p.g is null then null else round(st_y(p.g::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS} end as zona_lat,
    case when p.g is null then null else round(st_x(p.g::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS} end as zona_lng`;

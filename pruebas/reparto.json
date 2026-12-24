@@ -248,6 +248,7 @@
    "plantilla-datos",
    "plazo-ayuda",
    "sqlsq2-repartidor",
+   "urgencia-ui",
    "vid001"
   ],
   [
@@ -1168,6 +1169,7 @@
   "traslado": 60,
   "urgencia-carreras": 60,
   "urgencia-otra": 60,
+  "urgencia-ui": 60,
   "veh-base": 60,
   "veh-mios-ui": 60,
   "veh-mios": 60,

@@ -22,11 +22,28 @@ alter table request_targets add column if not exists fell_op bigint;
 comment on column request_targets.fell_at is 'Urgencias: este negocio la tomó y no fue. No la vuelve a recibir.';
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'request_targets_fell_chk' and conrelid = 'request_targets'::regclass) then
-    alter table request_targets add constraint request_targets_fell_chk check ((fell_at is null) = (fell_why is null) and (fell_why is null or fell_why in ('cancelled', 'late', 'not_there'))
+    alter table request_targets add constraint request_targets_fell_chk check ((fell_at is null) = (fell_why is null) and (fell_why is null or fell_why in ('cancelled', 'late', 'not_there', 'address'))
       and (fell_at is null or status not in ('sent', 'taken'))) not valid;
     alter table request_targets validate constraint request_targets_fell_chk;
   end if;
 end $$;
+
+-- Lo que pasó después de dejarla: el equipo puede quitar la pausa (con motivo), el negocio puede pedir que la miren, la persona puede decir que la dirección sí estaba bien, y en «no ha
+-- llegado nadie» el negocio contesta con su foto del lugar. Todo en la fila de quien la dejó; nada se borra.
+alter table request_targets add column if not exists fell_forgiven_at timestamptz;
+alter table request_targets add column if not exists fell_forgiven_by uuid;
+alter table request_targets add column if not exists fell_forgiven_why text;
+alter table request_targets add column if not exists review_asked_at timestamptz;
+alter table request_targets add column if not exists denied_at timestamptz;
+alter table request_targets add column if not exists reply_at timestamptz;
+alter table request_targets add column if not exists reply_note text;
+alter table request_targets add column if not exists reply_photo uuid;
+create index if not exists request_targets_reply_photo_idx on request_targets (reply_photo) where reply_photo is not null;
+create index if not exists request_targets_review_idx on request_targets (review_asked_at) where review_asked_at is not null and fell_forgiven_at is null;
+
+-- Cuándo aceptó el negocio que las urgencias le suenen de noche por mensaje de texto (la pantalla de 24/7 lo dice antes de encenderlo). Quien ya tenía 24/7 queda sin fecha: de noche recibe la
+-- notificación, no el mensaje, hasta que lo acepte.
+alter table trade_settings add column if not exists h24_noche_at timestamptz;
 
 -- Lo que mira el barrido cada minuto, y el límite de las que un negocio soltó en 24 horas.
 create index if not exists service_requests_reabierta_idx on service_requests (reopened_at) where reopened_at is not null;
@@ -55,7 +72,9 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
   ('biz_em_cx', 'crit', null, true, 'sin_push', true, false, 'negocio', false, null, '{"es":"No vayas","en":"Do not go"}',
     '{"es":"{cliente} buscó a otro para la urgencia {num}.","en":"{cliente} found someone else for emergency {num}."}'),
   ('biz_em_no', 'crit', null, true, 'sin_push', true, false, 'negocio', false, null, '{"es":"No vayas","en":"Do not go"}',
-    '{"es":"{cliente} canceló la urgencia {num}.","en":"{cliente} cancelled emergency {num}."}')
+    '{"es":"{cliente} canceló la urgencia {num}.","en":"{cliente} cancelled emergency {num}."}'),
+  ('biz_em_libre', 'crit', null, false, 'nunca', true, false, 'negocio', false, null, '{"es":"Ya puedes recibir urgencias","en":"You can receive emergencies again"}',
+    '{"es":"El equipo quitó la pausa. Ya te vuelven a salir.","en":"The team lifted the pause. They will come to you again."}')
 on conflict (key) do nothing;
 -- De noche también suenan. «Ya la tomó otro» (em_tomada) se queda como estaba: no despierta a nadie.
 update notif_templates set grp = 'crit' where key in ('biz_em', 'em_ok', 'em_nadie') and grp <> 'crit';

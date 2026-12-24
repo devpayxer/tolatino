@@ -59,7 +59,7 @@ const limpiar = () => { sql(`update service_requests set status = 'cancelled' wh
   ok(sql(`select r.status || '|' || r.accepted_business_id from service_requests r where r.number = '${E}'`) === `taken|${H}`, 'la tomó la plomería');
   ok(sql(`select count(*) from request_targets t join service_requests r on r.id = t.request_id where r.number = '${E}' and t.status not in ('taken', 'lost')`) === '0', 'los demás quedan «la tomó otro»');
   ok(sql(`select count(*) from notifications where tpl = 'em_ok' and ref_id = '${C}'`) === '1', 'aviso al cliente: va en camino');
-  await m.goto(B + `/pre/${E}`); await m.getByText('ACEPTÓ · VA EN CAMINO').first().waitFor(); ok(!!(await vis(m.getByText(/Llega en unos \d+ min/))), 'cliente: aceptó, llega en ~N min, salida con recargo');
+  await m.goto(B + `/pre/${E}`); await m.getByText('ACEPTÓ · VA EN CAMINO').first().waitFor(); ok(!!(await vis(m.getByText(/Llega cerca de las \d{1,2}:\d\d [AP]M\. Si no llega, desde las \d{1,2}:\d\d [AP]M puedes buscar a otro\. Salida \$/))), 'cliente: aceptó, a qué hora llega y desde cuándo puede buscar a otro, con la salida');
   await m.screenshot({ path: OUT + 'e4-emergencia-acepto-m.png', fullPage: true });
   await clic(m.getByRole('button', { name: 'Ver en camino' })); await m.waitForURL(new RegExp(`/cita/${C}`)); await m.getByText('VA EN CAMINO').first().waitFor(); ok(true, 'Tu visita: VA EN CAMINO');
   // ── Carrera: dos negocios aceptan a la vez → gana uno ──

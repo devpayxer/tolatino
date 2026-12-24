@@ -21,7 +21,7 @@ export async function urgenciaConCita(c: Q, userId: string, rubro: string): Prom
 
 /* Un negocio que tomó y dejó em_suelta_n urgencias en 24 horas no recibe ni toma otras hasta que la más vieja cumpla ese día (0 = sin límite). «No ha llegado nadie» no cuenta: lo dice uno
    solo. `b`: la expresión del id del negocio (texto SQL fijo). */
-export const SIN_SOLTAR_DE_MAS = (b: string) => `(${cfgSql("em_suelta_n")} = 0 or (select count(*) from request_targets fx where fx.business_id = ${b} and fx.fell_at > now() - interval '24 hours' and fx.fell_why in ('cancelled', 'late')) < ${cfgSql("em_suelta_n")})`;
+export const SIN_SOLTAR_DE_MAS = (b: string) => `(${cfgSql("em_suelta_n")} = 0 or (select count(*) from request_targets fx where fx.business_id = ${b} and fx.fell_at > now() - interval '24 hours' and fx.fell_why in ('cancelled', 'late') and fx.fell_forgiven_at is null) < ${cfgSql("em_suelta_n")})`;
 
 /* Pone a cada candidato en «enviada». Quien ya la dejó (fell_at) no la recibe nunca más, aunque venga en la lista; quien contestó «no» tampoco. Devuelve a quiénes salió. */
 export async function ponerRonda(c: Q, reqId: string, L: { id: string; item: string }[]): Promise<string[]> {
