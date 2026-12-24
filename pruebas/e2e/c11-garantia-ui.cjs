@@ -35,7 +35,9 @@ const limpia = () => sql(`begin; set local session_replication_role = replica;
     ok(sql(`select guarantee_on || '|' || guarantee_cents || '|' || guarantee_from from reservation_settings where business_id = '${BIZ}'`) === 'true|1500|6', 'activada: $15 por persona desde 6');
     await d.goto(B + P + '/vendes/reservaciones'); const gd = V(d.getByText('Pedir una tarjeta a los grupos grandes')); await gd.scrollIntoViewIfNeeded(); await shot(d, 'gar-ajustes-pc.png');
     // 3 · El cliente la lee antes de enviar
-    const pedir = async (p, dia) => { await p.goto(B + `/n/${BIZ}?tab=rsv&p=6&d=${dia}`); await V(p.getByText('Desde 6 personas se pide una tarjeta en garantía', { exact: false })).waitFor(); await V(p.getByText(/^(1|6|7):[03]0 PM$/)).click(); await V(p.getByRole('button', { name: 'Continuar' })).click(); await p.waitForURL(/\/reservar\?hold=/); };
+    const pedir = async (p, dia) => { await p.goto(B + `/n/${BIZ}?tab=rsv&p=6&d=${dia}`); if (p === mpc) await V(p.getByRole('tab', { name: 'Reservar' }).or(p.getByRole('button', { name: 'Reservar', exact: true }))).click(); await V(p.getByText('Desde 6 personas se pide una tarjeta en garantía', { exact: false })).waitFor(); await V(p.getByText(/^(1|6|7):[03]0 PM$/)).click(); await V(p.getByRole('button', { name: 'Continuar' })).click(); await p.waitForURL(/\/reservar\?hold=/); };
+    // En la computadora primero: con una mesa ya reservada, la página enseña esa reservación en vez de las horas.
+    await pedir(mpc, 4); await mpc.locator('[data-screen-label="Reserva · garantía"]:visible').first().waitFor(); await shot(mpc, 'gar-antes-pc.png');
     await pedir(m, 3); const c = m.locator('[data-screen-label="Reserva · garantía"]:visible').first(); await c.scrollIntoViewIfNeeded(); const dice = (await c.innerText()).replace(/\s+/g, ' ');
     ok(/Hoy: \$0 · Garantía: \$90/.test(dice) && /48 horas/.test(dice) && new RegExp(L4).test(dice), `lee cuánto, cuándo y con qué tarjeta («${dice.slice(0, 170)}…»)`);
     await shot(m, 'gar-antes-tel.png'); ok(await cabe(m), 'no se desborda en el teléfono'); ok(await V(m.getByText('HOY NO SE COBRA NADA', { exact: false })).isVisible(), 'el botón dice que hoy no se cobra nada');
@@ -43,7 +45,6 @@ const limpia = () => sql(`begin; set local session_replication_role = replica;
     await V(m.getByRole('button', { name: 'Enviar solicitud' })).click(); await m.waitForURL(/\/reserva\/R-/); const R1 = m.url().match(/R-\d+/)[0];
     ok(de(R1, `g.status || '|' || g.amount_cents || '|' || o.status`) === 'active|9000|confirmed' && sql(`select count(*) from payments p join operations o on o.id = p.operation_id where o.number = '${R1}'`) === '0', 'reservada: garantía de $90 y ni un cobro');
     const rec = V(m.getByText('está en garantía. Cancelas gratis', { exact: false })); await rec.scrollIntoViewIfNeeded(); await shot(m, 'gar-reservada-tel.png');
-    await pedir(mpc, 4); await mpc.locator('[data-screen-label="Reserva · garantía"]:visible').first().waitFor(); await shot(mpc, 'gar-antes-pc.png');
     // 4 · Cancela tarde: lee el cargo y lo acepta
     sql(`update reservation_guarantees set free_until = now() - interval '1 minute' where operation_id = (select id from operations where number = '${R1}')`);
     await m.reload(); await V(m.getByRole('button', { name: 'Cancelar reservación' })).click(); await V(m.getByRole('button', { name: 'Sí, cancelar con cargo de $90' })).waitFor(); await shot(m, 'gar-cancelar-tel.png');
@@ -53,15 +54,15 @@ const limpia = () => sql(`begin; set local session_replication_role = replica;
     await shot(m, 'gar-pendiente-tel.png'); ok(await cabe(m), 'el cargo pendiente no se desborda'); await mpc.reload(); await V(mpc.getByText('CARGO PENDIENTE')).waitFor(); await shot(mpc, 'gar-pendiente-pc.png');
     // 5 · No está de acuerdo; el equipo lo suelta
     await m.locator('textarea:visible').first().fill('Avisé por la tarde'); await V(m.getByRole('button', { name: 'No estoy de acuerdo' })).click(); await V(m.getByText('está detenido mientras lo mira', { exact: false })).waitFor(); ok(de(R1, 'g.status') === 'disputed', 'dice que no está de acuerdo: el cobro se detiene');
-    await d.goto(B + P + `/hoy?det=rsv:${R1}`); const nota = V(d.getByText('no está de acuerdo con el cargo de $90.00', { exact: false })); await nota.waitFor(); await nota.scrollIntoViewIfNeeded(); await shot(d, 'gar-panel-pc.png');
+    await d.goto(B + P + `/hoy?det=rsv:${R1}`); const nota = V(d.getByText('no está de acuerdo con el cargo de $90', { exact: false })); await nota.waitFor(); await nota.scrollIntoViewIfNeeded(); await shot(d, 'gar-panel-pc.png');
     ok(!(await d.content()).includes(L4) && !(await d.content()).includes(pm), 'el restaurante no recibe la tarjeta');
-    await t.goto(B + P + `/hoy?det=rsv:${R1}`); const nt = V(t.getByText('no está de acuerdo con el cargo de $90.00', { exact: false })); await nt.waitFor(); await nt.scrollIntoViewIfNeeded(); await shot(t, 'gar-panel-tel.png'); ok(await cabe(t), 'el panel no se desborda en el teléfono');
+    await t.goto(B + P + `/hoy?det=rsv:${R1}`); const nt = V(t.getByText('no está de acuerdo con el cargo de $90', { exact: false })); await nt.waitFor(); await nt.scrollIntoViewIfNeeded(); await shot(t, 'gar-panel-tel.png'); ok(await cabe(t), 'el panel no se desborda en el teléfono');
     const a = await comp(EQ, 'equipo'), at = await tel(EQ, 'equipo-tel');
     for (const [p, k] of [[at, 'tel'], [a, 'pc']]) { await p.goto(B + '/admin/transacciones'); const f = V(p.getByText('GARANTÍAS DE MESA POR DECIDIR')); await f.waitFor(); await f.scrollIntoViewIfNeeded(); await V(p.getByText('Avisé por la tarde', { exact: false })).waitFor(); await shot(p, `gar-equipo-${k}.png`); }
     ok(await cabe(at), 'Transacciones no se desborda en el teléfono');
     await V(a.getByText(new RegExp(`^${R1} · `))).click(); await V(a.getByText('QUÉ HACEMOS')).waitFor(); await shot(a, 'gar-equipo-decidir-pc.png'); await V(a.getByRole('button', { name: 'Sin cargo', exact: true }).or(a.getByRole('radio', { name: 'Sin cargo', exact: true })).or(a.getByText('Sin cargo', { exact: true }))).click();
     await V(a.getByText('El cliente mostró que sí fue o que avisó.')).click(); await V(a.getByRole('button', { name: 'Decidir', exact: true })).click(); await V(a.getByText('ya lo saben', { exact: false })).waitFor();
-    ok(de(R1, `g.status || '|' || g.reason`) === 'released|equipo_suelta' && Number(sql(`select count(*) from audit_entries where action = 'transacciones.garantia_mesa' and target_id = '${R1}'`)) === 1, 'el equipo lo suelta sin cargo, con su motivo en la auditoría');
+    ok(de(R1, `g.status || '|' || g.reason`) === 'released|equipo_suelta' && Number(sql(`select count(*) from audit_entries where action = 'transacciones.garantia_mesa' and target_id = (select id::text from operations where number = '${R1}')`)) === 1, 'el equipo lo suelta sin cargo, con su motivo en la auditoría');
     await m.reload(); await V(m.getByText('No hay ningún cargo.', { exact: false })).waitFor(); ok(true, 'el cliente lee que no hay cargo');
     // 6 · «No llegaron» con garantía; el restaurante quita el cargo
     await pedir(m, 5); await V(m.getByRole('button', { name: 'Enviar solicitud' })).click(); await m.waitForURL(/\/reserva\/R-/); const R2 = m.url().match(/R-\d+/)[0];

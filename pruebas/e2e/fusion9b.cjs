@@ -67,6 +67,7 @@ const X9 = cargar('apps/web/lib/datos/exportar.ts', { '../db': D, './mapa': mapa
 const AP = cargar('apps/web/lib/apelaciones.ts', { './db': D, './avisos': { avisar: async () => undefined }, './config': { cfgSql: (k) => `cfg_int('${k}')` },
   './fotos-decision': cargar('apps/web/lib/fotos-decision.ts'), './moderacion-comun': cargar('apps/web/lib/moderacion-comun.ts'), './sanciones': cargar('apps/web/lib/sanciones.ts') });
 const { leerZip } = require('../lib/zip.cjs');
+const ACC = cargar('apps/web/lib/acceso-db.ts', { './db': D });
 const db = D.db();
 const RUN = crypto.randomBytes(3).toString('hex');
 // Teléfonos de prueba (570555 y cuatro libres: sin cuenta en la base), distintos entre sí aunque las cuentas solo vivan dentro de la transacción.
@@ -119,6 +120,15 @@ const CASOS = {
   },
   'city_waitlist.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into city_waitlist (user_id, source, city_name) values ($1, 'city', 'Pottsville') returning id`, [x.D])).id}` }],
   'operations.user_id': async (x) => [{ donde: `id = ${x.op}` }, { donde: `id = ${x.opH}`, que: 'un pedido en el negocio de la cuenta que queda (la app lo deja)' }],
+  // C-6 (0855) · La petición de alergia se mueve con su pedido (la escribe quien pide, con el pedido sin aceptar).
+  'operation_allergies.user_id': async (x) => {
+    const o = (await x.q1(`insert into operations (number, kind, city_id, business_id, user_id, status, mode, pay_mode, subtotal_cents, total_cents, client_key, is_test) values ($1, 'order', 'hzl', $2, $3, 'pending', 'pickup', 'entrega', 1000, 1000, gen_random_uuid(), true) returning id`, [String(9e8 + crypto.randomInt(9e7)), x.biz, x.D])).id;
+    const antes = await x.q1(`select current_setting('tolatino.acceso', true) as a, current_setting('tolatino.acceso_firma', true) as f`);
+    await ACC.ponerAcceso({ query: x.q }, { usuario: x.D });
+    await x.q(`insert into operation_allergies (operation_id, city_id, user_id, alergenos) values ($1, 'hzl', $2, '{mani}')`, [o, x.D]);
+    await x.q(`select set_config('tolatino.acceso', $1, true), set_config('tolatino.acceso_firma', $2, true)`, [antes.a ?? '', antes.f ?? '']);
+    return [{ donde: `operation_id = ${o}` }];
+  },
   'payments.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into payments (operation_id, user_id, business_id, amount_cents) values ($1, $2, $3, 1200) returning id`, [x.op, x.D, x.biz])).id}` }],
   'rentals.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into rentals (operation_id, business_id, user_id, city_id, item_id, item_name, price_cents, deposit_cents, days, rent_cents, pick_on, due_on, expires_at, payment_method)
       values ($1, $2, $3, 'hzl', $4, '{"es":"Carro","en":"Car"}', 5000, 0, 2, 10000, current_date + 1, current_date + 3, now() + interval '1 day', 'pm_prueba_f9b') returning id`, [x.op, x.biz, x.D, x.item])).id}` }],
@@ -1040,8 +1050,8 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
     await q(`select user_stats_refresh($1::uuid), user_stats_refresh($2::uuid)`, [x.D, x.H]);
     const st2 = {};
     for (const u of ['D', 'H']) st2[u] = await q1(`select pedidos, citas, reportes from user_stats_cache where user_id = $1`, [x[u]]);
-    ok(JSON.stringify(st) === JSON.stringify(st2) && st.H.pedidos === 2 && st.H.reportes === 1 && st.D.pedidos === 0,
-      `user_stats_cache de D y H ya es lo que calcula user_stats_refresh: H con sus 2 pedidos y el reporte de lo que pasó; D sin pedidos (${JSON.stringify(st)})`);
+    ok(JSON.stringify(st) === JSON.stringify(st2) && st.H.pedidos === 3 && st.H.reportes === 1 && st.D.pedidos === 0,
+      `user_stats_cache de D y H ya es lo que calcula user_stats_refresh: H con sus 3 pedidos (uno, el de la petición de alergia) y el reporte de lo que pasó; D sin pedidos (${JSON.stringify(st)})`);
     if (parar('3')) throw PARAR;
 
     // ── 4 · La base tampoco lo deja ──
