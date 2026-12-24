@@ -43,6 +43,11 @@ export function ningunaSalidaSoloAvisa({ falla, sinComent }) {
   if (!/const RECLAMO_CONTESTADO = [^;]*h\.reason = 'noatendio' and h\.status in \('answered', 'resolved'\)/.test(sm) || !dec.includes("h.reason <> 'noatendio' and h.agreed_state is distinct from 'agreed')") || /h\.status/.test(dec)) mal(S, "una Ayuda ya contestada o resuelta contaría como silencio: el depósito volvería contra lo que se habló o decidió");
   if (!J.includes('if ((paso === "nollego" || paso === "nadie") && ["", "road"].includes(o.detail ?? "") && yaDijeron(o.det) === "si") return no(') || !J.includes("if (!(await negocioDiceQueNo(c, o.id))) return { ok: true };")) mal(`${L}citas-flujo.ts`, "con el sí del cliente, «No llegó» se quedaría el depósito, o «No se hizo» no lo pasaría al equipo");
   }
+  // MER-0b · El rechazo del mercado: la deuda en la transacción (tras el update a declined), y después del commit saldar, su aviso y dicho, en ese orden.
+  const M = `${L}mercado.ts`, me = sinComent(M), r0 = me.indexOf('{ es: "El mercado no puede hoy"'), r1 = me.indexOf("return { ok: true };", r0), re = r0 < 0 || r1 < 0 ? "" : me.slice(r0, r1);
+  const van = (...P) => { let k = -1; return P.every((x) => (k = re.indexOf(x, k + 1)) >= 0); };
+  if (!van("await seDebe(c, { opId: o.id, idem: llaveSalida(numero)", "despues = async")) mal(M, "«El mercado no puede» no escribe su deuda dentro de la transacción");
+  if (!van("despues = async", "await saldar(llaveSalida(numero))", 'avisar(numero, "merc_no"', "await dicho(llaveSalida(numero))")) mal(M, "«El mercado no puede» no dice y anota lo que pasó con el dinero");
   const d = sinComent(D);
   pide(D, d, "idem: `${d.idem}-p${p.id}`", "cada cobro lleva su propia llave");
   pide(D, d, "qAcceso<Pago>({ sistema: \"cobros\" }", "los cobros se leen declarando quién (sin eso salen cero filas y parecería que no se debe nada)");
