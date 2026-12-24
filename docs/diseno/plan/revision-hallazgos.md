@@ -1155,3 +1155,7 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 **Publicar dice qué falta, arreglado:** con un borrador viejo de Auto y otro de Belleza, en inglés y computadora, el aviso nombra las preguntas y lleva a ese paso.
 
 **AUT-63 y HGR-47, arreglados:** la vista previa del alta dice «En To'Latino desde dic 2026» y «On To'Latino since Dec 2026». AUT-69 sigue: en inglés sale «EN TO'LATINO».
+
+**Cancelar cuesta lo que se vio (S-62), arreglado en citas y en evento privado:** con la hoja abierta en «es gratis», venció el plazo; al tocar «Sí, cancelar» no se canceló nada, la hoja enseñó el costo nuevo y volvió a preguntar. Aceptado, el depósito se queda y lo dicen la pantalla y los avisos (C-4836, $50; EP-4104, $214.12). El evento privado a tiempo, en inglés y computadora, devuelve los $214.12 y lo dice.
+
+**Precio del salón al pasar de sillas a empleados, arreglado:** su prueba de pantalla, 42 comprobaciones en ES y EN, pasa en esta copia.
