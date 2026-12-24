@@ -116,6 +116,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // A-1 · Un pedido con envío que sigue «En camino» demasiado: el aviso al negocio (una vez) y, más tarde, la alerta al equipo, que se cierra sola.
         ["cierreSinCancelar", async () => (await import("./pedido-cancelar")).avisarCierreSinCancelar()],
         ["entregasTarde", async () => (await import("./entrega-tarde")).barrerEntregasTarde()],
+        // TIE-0 · S8 · Lo de una tienda ya pagado que nadie recoge: avisos el día y a los 3 días; pasados los días de la tienda, la cola del equipo. No mueve dinero.
+        ["sinRecoger", async () => (await import("./sin-recoger")).barrerSinRecoger()],
         // P-2 · Los encargos aceptados: el que llega a su día de preparación pasa a «En cocina» (una vez), el recordatorio al negocio y el cobro que quedó
         // pendiente al aceptar (con su aviso y su recibo).
         ["encargos", async () => (await import("./encargos-ciclo")).barrerEncargos()],

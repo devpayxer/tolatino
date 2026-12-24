@@ -11,6 +11,7 @@ import { useEffect, useState, useTransition, type ComponentType } from "react";
 import type { EstTx, FiltrosTx, LineaMercTx, ListaTx } from "@/lib/admin-tx";
 import { opcionesTexto } from "@/lib/merc-texto";
 import type { SubAuto } from "@/lib/admin-urgencias";
+import type { SinRecoger } from "@/lib/sin-recoger";
 import type { EncargosAdmin } from "@/lib/encargos-admin";
 import { diaTexto, franjaTexto } from "@/lib/encargos-comun";
 import { filtroSubAuto } from "./FiltroSubAuto";
@@ -117,7 +118,7 @@ function LlamadasPedido({ x, desk, onBack }: { x: { numero: string; negocio: str
   ]} />;
 }
 
-export function Transacciones({ cierre = null, atascados = [], encargos, d, f, porPagina, exportar, devolver, sim, rutas = [], llamadas = [], lineas = {}, subs = [] }: { cierre?: CierreTx | null; atascados?: Atascado[]; encargos?: EncargosAdmin | null; d: ListaTx; f: FiltrosTx; porPagina: number; exportar: boolean; devolver: boolean; sim?: boolean; rutas?: string[]; llamadas?: string[]; lineas?: Record<string, LineaMercTx[]>; subs?: SubAuto[] }) {
+export function Transacciones({ cierre = null, atascados = [], sinRecoger = [], encargos, d, f, porPagina, exportar, devolver, sim, rutas = [], llamadas = [], lineas = {}, subs = [] }: { cierre?: CierreTx | null; atascados?: Atascado[]; sinRecoger?: SinRecoger[]; encargos?: EncargosAdmin | null; d: ListaTx; f: FiltrosTx; porPagina: number; exportar: boolean; devolver: boolean; sim?: boolean; rutas?: string[]; llamadas?: string[]; lineas?: Record<string, LineaMercTx[]>; subs?: SubAuto[] }) {
   const router = useRouter(), path = usePathname(), sp = useSearchParams(), w = useAncho(), desk = w >= 1024;
   const [famTx, setFamTx] = useState<string | null>(null);
   const [q, setQ] = useState(f.q), [toast, setToast] = useToast(), [pend, start] = useTransition(), [conf, setConf] = useState<Confirmar | null>(null);
@@ -192,6 +193,9 @@ export function Transacciones({ cierre = null, atascados = [], encargos, d, f, p
   // A-1 · Los pedidos que salieron y nadie cerró: qué pasa y el salto a la operación. Los cierra el negocio desde su panel.
   if (atascados.length) bloques.push({ type: "rows", k: E2("PEDIDOS QUE SALIERON Y NADIE CERRÓ", "ORDERS THAT LEFT AND WERE NEVER CLOSED"), items: atascados.map((x) => ({ key: `at${x.num}`, icon: "clock", tag: E2("SIN CERRAR", "NOT CLOSED"), tone: "danger", chev: true,
     t: `${x.k === "order" ? `#${x.num}` : x.num} · ${x.bname}`, s: E2(x.detalle.es, x.detalle.en), onClick: () => { setQ(x.num); ir({ q: x.num, tab: null, st: null }); } })) });
+  // TIE-0 · S8 · Lo ya pagado de una tienda que nadie recogió: el equipo decide con la tienda. Nada se devuelve solo.
+  if (sinRecoger.length) bloques.push({ type: "rows", k: E2("PAGADO Y NADIE LO RECOGIÓ", "PAID AND NEVER PICKED UP"), items: sinRecoger.map((x) => ({ key: `sr${x.num}`, icon: "bag", tag: money(x.monto), tone: "danger", chev: true,
+    t: `${x.num} · ${x.bname}`, s: E2(x.detalle.es, x.detalle.en), onClick: () => { setQ(x.num); ir({ q: x.num, tab: null, st: null }); } })) });
   // P-2 · Encargos: lo que ya se cobró y no se ha entregado, y los vivos de un negocio que ya no está activo. Nunca el texto ni la foto.
   if (encargos) {
     const g = encargos, fe = (x: string) => (en ? diaTexto(x).en : diaTexto(x).es);

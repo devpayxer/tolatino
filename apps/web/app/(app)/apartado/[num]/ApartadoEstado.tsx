@@ -27,7 +27,7 @@ const hora = (t: string | null) => (t ? new Date(t).toLocaleTimeString("en-US", 
 const DIA = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("domingo", "Sunday"), E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday")]; };
 const MO = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
 
-export function ApartadoEstado({ x, es, pago = null, cierre = null, ayuda = null, franja = null }: { franja?: ReactNode; cierre?: CierreCliente | null; ayuda?: { ya: boolean; puede: boolean; sinLlegar: boolean; noEntregado: boolean } | null; x: ApartadoCliente; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
+export function ApartadoEstado({ x, es, pago = null, cierre = null, guarda = null, ayuda = null, franja = null }: { guarda?: import("@/lib/sin-recoger").Guarda | null; franja?: ReactNode; cierre?: CierreCliente | null; ayuda?: { ya: boolean; puede: boolean; sinLlegar: boolean; noEntregado: boolean } | null; x: ApartadoCliente; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [confirmar, setConfirmar] = useState(false);
   const hacer = async (que: "cancelar" | "quitar" | "otraTalla", ok: string) => {
@@ -198,6 +198,12 @@ export function ApartadoEstado({ x, es, pago = null, cierre = null, ayuda = null
           <h1 className="m-0 mt-2 font-display text-[22px] font-extrabold leading-[1.15] tracking-[-0.04em]">{h[4]}</h1>
           <p className="m-0 mt-[9px] text-pretty text-[13px] leading-[1.55] text-ink/[.62]">{h[5]}</p>
         </div>
+        {guarda && (
+          <div data-screen-label="Apartado · hasta cuándo" className="flex items-start gap-3 rounded-[20px] border border-ink/[.07] bg-white p-4">
+            <Icon name="clock" size={18} color="var(--tl-ink)" /><p className="m-0 text-pretty text-[13px] font-semibold leading-[1.55] text-ink/75">{guarda.paso
+              ? E2("Pasaron los días que la tienda te lo guardaba. No has perdido tu dinero: el equipo de To'Latino lo está viendo con la tienda. Si todavía lo quieres, escríbele hoy.", "The days the store kept it for you have passed. You have not lost your money: the To'Latino team is looking at it with the store. If you still want it, message them today.")
+              : E2(`Ya está pagado. La tienda te lo guarda hasta el ${guarda.hasta.es}.`, `It is already paid. The store keeps it for you until ${guarda.hasta.en}.`)}</p>
+          </div>)}
         {sinLlegar && <AvisoAyuda href={`${hrefAyuda}?de=compa`} boton={E2("No me llegó", "It never arrived")} texto={E2("Tu pedido lleva más de lo esperado en camino. Si no te llegó, dilo en la ayuda.", "Your order has been on the way longer than expected. If it did not arrive, say so in help.")} />}
         {nadie && <AvisoAyuda href={`${hrefAyuda}?de=compa`} boton={E2("Pedir ayuda", "Ask for help")} texto={E2("¿No estás de acuerdo con que nadie lo recibió? Puedes pedir ayuda hasta 7 días después.", "Do you disagree that nobody received it? You can ask for help for up to 7 days.")} />}
         {x.codigoCerrado && (

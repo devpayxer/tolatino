@@ -118,6 +118,7 @@ export function apartadoDetalle(c: Ctx): Sec {
     }
   } else if (x.st === "confirmed" && x.plan) {
     out.push({ type: "note", tone: "info", icon: "check", t: E2(`Terminó de pagar el plan (${money(x.plan.total)}). Entrégaselo cuando pase.`, `The plan is fully paid (${money(x.plan.total)}). Hand it over when they come.`) });
+    out.push(...guardaNota(c));
     out.push({ type: "acts", items: [{ l: E2("Lo recogió", "Picked up"), v: "primary", icon: "check", off: c.pending, onClick: () => acc({ que: "recogio" }, E2("Listo: recogido.", "Done: picked up.")) }] });
   } else if (x.st === "confirmed" && x.pagado && x.recoger) {
     // P-1 · Pagado en línea: se entrega con su código (o su identificación, desde la hora que eligió) y en ese momento se cobra. El código nunca llega aquí.
@@ -152,6 +153,13 @@ export function apartadoDetalle(c: Ctx): Sec {
   return { blocks: out, ed: null };
 }
 
+/* TIE-0 · S8 · Ya pagado y sin recoger: hasta cuándo lo guarda, y que nada se vende ni se devuelve por su cuenta (lib/sin-recoger.ts). */
+function guardaNota(c: Ctx): Bloque[] {
+  const { E2 } = c, g = c.citas?.aptGuarda;
+  if (!g) return [];
+  return [{ type: "note", tone: g.paso ? "warn" : "info", icon: g.paso ? "warning" : "clock", t: g.paso ? E2(`Pasaron los ${g.dias} días y nadie lo recogió. Guárdalo y no lo vendas: el equipo de To'Latino lo decide contigo.`, `${g.dias} days went by and nobody picked it up. Keep it and do not sell it: the To'Latino team decides with you.`)
+    : E2(`Ya está pagado: guárdalo hasta el ${g.hasta.es}. Le avisamos al cliente.`, `It is already paid: keep it until ${g.hasta.en}. We remind the customer.`) }];
+}
 /* P-2 · El encargo en el panel. Lo que se puede hacer lo decide el servidor (e.puedeListo, e.puedeEntregar, x.recoger); aquí solo se dice. */
 function encargoDetalle(c: Ctx, x: ApartadoPanelVista): Sec {
   const { E2, es } = c, e = x.encargo!, nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), tt = (b: { es: string; en: string }) => (es ? b.es : b.en), nombre = x.cliente.split(" ")[0]!;
@@ -200,6 +208,7 @@ function encargoDetalle(c: Ctx, x: ApartadoPanelVista): Sec {
     else if (x.etapa === "ready") out.push({ type: "note", tone: "info", icon: "check", t: E2(`Listo y pagado: no le cobres en la caja. Se entrega el ${e.para.es}.`, `Ready and paid: do not charge at the register. Hand over on ${e.para.en}.`) });
     else if (e.futuro) out.push({ type: "note", tone: "info", icon: "calendar", t: E2(`Confirmado y cobrado. Empieza a prepararlo el ${e.empieza.es}; ahí podrás marcarlo listo.`, `Confirmed and charged. Start preparing on ${e.empieza.en}; then you can mark it ready.`) });
     else out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Prepáralo para el ${e.para.es}. Ya está cobrado.`, `Prepare it for ${e.para.en}. Already charged.`) });
+    if (!sinPagar) out.push(...guardaNota(c));
     if (e.puedeListo && !sinPagar) out.push({ type: "acts", items: [{ l: E2("Está listo", "It’s ready"), v: "primary", icon: "bag", off: c.pending, onClick: () => acc({ que: "listo" }, E2(`Listo: ${nombre} lo sabe.`, `Done: ${nombre} knows.`)) }] });
     if (e.puedeEntregar && R && !sinPagar) {
       const entregar = (a: { codigo?: string; identificacion?: boolean }) => acc({ que: "recogio", ...a }, E2("Listo: entregado. Ya estaba pagado, no se cobra nada más.", "Done: handed over. It was already paid; nothing more is charged."), () => c.setUi({ [key]: "" }));

@@ -5,6 +5,7 @@ import { conRuta } from "@/lib/ruta";
 import { conLlamadas } from "@/lib/llamada-pedidos-admin";
 import { subcategoriasAuto } from "@/lib/admin-urgencias";
 import { Transacciones } from "../Transacciones";
+import { sinRecogerAdmin } from "@/lib/sin-recoger";
 import { encargosAdmin } from "@/lib/encargos-admin";
 import { cierreDeTx, pedidosSinCerrar } from "@/lib/admin-pedidos-cierre";
 
@@ -20,6 +21,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const subs = f.tab === "auto" ? await subcategoriasAuto() : [];
   const encargos = f.tab === "enc" ? await encargosAdmin(s) : null; // P-2 · cobrado por entregar y vivos de un negocio suspendido
   const atascados = await pedidosSinCerrar(s); // A-1 · salieron y nadie los cerró (alerta entrega_stuck)
+  const sinRecoger = await sinRecogerAdmin(s); // TIE-0 · S8 · ya pagado y nadie lo recogió
   const cierre = await cierreDeTx(s, String((await searchParams).cierre ?? "")); // «Ver cierre» (?cierre=): solo lee, en sus ciudades
-  return <Transacciones cierre={cierre} atascados={atascados} encargos={encargos} d={r} f={f} subs={subs} rutas={rutas} llamadas={llamadas} lineas={lineas} porPagina={POR_PAGINA_TX} exportar={s.puede("tx", "exportar")} devolver={s.puede("tx", "aprobar")} sim={pasarela.haySimulador()} />;
+  return <Transacciones cierre={cierre} atascados={atascados} sinRecoger={sinRecoger} encargos={encargos} d={r} f={f} subs={subs} rutas={rutas} llamadas={llamadas} lineas={lineas} porPagina={POR_PAGINA_TX} exportar={s.puede("tx", "exportar")} devolver={s.puede("tx", "aprobar")} sim={pasarela.haySimulador()} />;
 }

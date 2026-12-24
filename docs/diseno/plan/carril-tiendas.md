@@ -20,7 +20,11 @@ Sin correr: la batería entera y los 9 dispositivos.
   `tie0-soltar` y `tie0-soltar-ui`). **Falta antes de unirlos:** montarlos sobre S-82 de Productos (`lib/devolucion-sola.ts`): `seDebe` dentro de la transacción en vez de
   `anotarDevolucionPago`, `saldar` en vez de `mover`, `dicho` después del aviso. Su guardián `ningunaSalidaSoloAvisa` lo pide. Productos avisa con el commit.
 - El equipo de To'Latino cancela apartados, no encargos con fecha.
-- S8 y D1.
+- **S8: hecho** (`lib/sin-recoger.ts`, migraciones 0930 y 0931, `apartado_para()`; guardián `sinRecoger`, «al revés» de 12 casos, pruebas `tie0-recoger` y `tie0-recoger-ui`).
+  No toca `apartados.ts`, `layaway.ts` ni `encargos.ts`. Comparado con Best Buy (guarda 5 días y devuelve solo) y Walmart (unos 7 días, según guías de terceros): de ellos, el plazo a la
+  vista; distinto a propósito: aquí nada se cancela solo (regla aprobada). Si el equipo resuelve la alerta «para guardarlo más tiempo», no vuelve a salir sola.
+  El guardián `repartoAsignado` queda rojo en esta rama (7 pruebas nuevas sin parte): lo regenera quien une, como está acordado.
+- D1.
 - Los tres `stage <> 'on_the_way'` pasan a `is distinct from`.
 - «Otra talla» tiene que mirar «Agotado» (`lib/apartados.ts`, ~626-650 y ~721).
 - Después: cerrar TIE-0 y mirar la ficha con CAT-1, que toca `FichaNueva.tsx`.

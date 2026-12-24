@@ -10,6 +10,7 @@ export type HerrMerc = {
 export type TallaHerr = { id: string; label: string; stock: number };
 export type HerrTienda = {
   rubro: "tienda"; hold: 24 | 48 | 72; lay: boolean; down: number; pagos: number; cada: 7 | 14 | 30; cargo: number; dev: number; cash: boolean;
+  guarda: 15 | 30 | 60 | 90; // S8 · cuántos días guarda lo ya pagado que nadie recoge
   // Envío por correo de la tienda (delivery_settings.ship*).
   ship: boolean; shipFee: number; shipFree: number; shipDays: "1-2" | "3-5" | "5-7";
   // P-1 · «Cobrar en línea lo que recogen»: payPickup es su interruptor; payPickupPuede, si hoy se ofrece de verdad al encenderlo (pagos con tarjeta encendidos

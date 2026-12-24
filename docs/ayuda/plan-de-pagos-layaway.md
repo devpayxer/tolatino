@@ -42,6 +42,7 @@ un **abono** y lo pagas en partes, **sin intereses**. Te lo entregan cuando term
 | 14 días de atraso | La tienda puede cancelar el plan con la misma regla de devolución. |
 | Tu banco pide confirmar que eres tú | Se abre la confirmación de tu banco; al confirmarla, sigue. Hasta entonces no se cobra nada. Si no se puede confirmar: para el abono, usa otra tarjeta; para un pago del plan, usa otra tarjeta o paga en la tienda. |
 | Terminaste de pagar | «Listo para recoger». La tienda te lo entrega. |
+| Está pagado y no lo recoges | Te avisamos al terminar de pagar y a los 3 días. La tienda te lo guarda los días que ella diga (15, 30, 60 o 90; 30 si no los cambió) y los ves en tu pantalla. Después lo ve el equipo de To'Latino con la tienda. Tu dinero no se pierde y no se cobra nada más. |
 | La tienda deja de dar servicio (suspendida, cerrada del todo, unida a otra o sin dueño) | No puedes pagar más cuotas en la app y no se te marca atraso: las fechas se corren por semanas. Si la tienda vuelve, sigues pagando. |
 | Cancelas y la tienda ya no da servicio | Sin cargo: recuperas todo lo que pagaste. Lo pagado en la app vuelve a tu tarjeta; lo pagado en la tienda te lo devuelve la tienda. |
 | Cancelas y una parte de lo que pagaste está reclamada a tu banco | Esa parte la decide tu banco. La pantalla dice cuánto volvió, cuánto falta (se sigue mandando solo) y cuánto está en tu banco. |
@@ -95,6 +96,7 @@ pay for it in parts, **with no interest**. They hand it to you when you finish p
 | 14 days late | The store can cancel the plan with the same refund rule. |
 | Your bank asks you to confirm it is you | Your bank's confirmation opens; once you confirm, it continues. Nothing is charged until then. If it cannot be confirmed: for the down payment, use another card; for a plan payment, use another card or pay at the store. |
 | You finished paying | "Ready for pickup." The store hands it to you. |
+| It is paid and you do not pick it up | We remind you when you finish paying and 3 days later. The store keeps it for the days it chose (15, 30, 60 or 90; 30 if it did not change them) and you see them on your screen. After that, the To'Latino team looks at it with the store. You do not lose your money and nothing else is charged. |
 | The store stops giving service (suspended, closed for good, merged or left without an owner) | You cannot pay more installments in the app and you are not marked late: the dates move forward by weeks. If the store comes back, you keep paying. |
 | You cancel and the store no longer gives service | No fee: you get back everything you paid. What was paid in the app goes back to your card; what was paid at the store is refunded by the store. |
 | You cancel and part of what you paid is disputed with your bank | Your bank decides that part. The screen says how much went back, how much is pending (it keeps being sent automatically) and how much is with your bank. |
