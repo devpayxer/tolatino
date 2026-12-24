@@ -175,7 +175,29 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       const p5 = await plan({ ...lejos, charges_ok: 1 }), v5 = await visita(p5); await cobrado(p5, hoy); await N.cancelarCitaNegocio(b, v5, 'Camioneta rota', DU, true); const rp5 = (await det(v5)).d.repuesta, r5 = await CF.citaCliente(yo, rp5, 'cancelar');
       ok(!r5.ok && (await det(rp5)).st === 'confirmed', 'la que repone a una pagada, igual', r5);
       const s1 = await PL.planCliente(yo, p.num, 'cancelar'), v1a = await PL.planVista(yo, p.num); ok(s1.ok && (await det(a)).st === 'confirmed' && v1a.proximas.some((z) => z.cita === a), 'cancelar el plan deja en pie la pagada, y el plan la enseña', { s1, p: v1a.proximas });
-      const p6 = await plan({ ...lejos }), v6 = await visita(p6, dentro), s6 = await PL.planCliente(yo, p6.num, 'cancelar'); ok(s6.ok && (await det(v6)).st === 'cancelled', 'y quita la que no se pagó', s6); }
+      const p6 = await plan({ ...lejos }), v6 = await visita(p6, dentro), s6 = await PL.planCliente(yo, p6.num, 'cancelar'); ok(s6.ok && (await det(v6)).st === 'cancelled', 'y quita la que no se pagó', s6);
+    }
+    console.log('19 · HOG-6: lo pagado = una visita en pie o una alerta, en todos los órdenes de los botones');
+    { const mesDe = (ymd, k) => { const d = new Date(`${ymd}T12:00:00Z`); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + k, 1)).toISOString().slice(0, 7); };
+      // Con el mes cobrado: su visita, mañana o pasado del mismo mes (el día 1 del mes de la visita ya se cobró).
+      const caso = async () => { const v = mas(2), p = await plan({ next_visit_on: v, next_charge_on: `${mesDe(v, 1)}-05`, charge_day: 5, charges_ok: 1 }), cita = await visita(p, `('${v}'::date + time '10:00') at time zone 'America/New_York'`); await cobrado(p, `${v.slice(0, 7)}-01`); return { ...p, cita, v }; };
+      const viva = async (x) => (await det(x.cita)).st === 'confirmed', aCola = async (x) => (await alertas((await det(x.cita)).id)) === 1, cubierto = async (x) => (await viva(x)) || (await aCola(x));
+      const ordenes = [['saltar'], ['pausar'], ['cancelar'], ['saltar', 'cancelar'], ['pausar', 'cancelar'], ['pausar', 'reanudar'], ['pausar', 'reanudar', 'cancelar'], ['saltar', 'saltar', 'cancelar'], ['saltar', 'pausar', 'cancelar'], ['saltar', 'pausar', 'reanudar', 'cancelar'], ['pausar', 'reanudar', 'saltar', 'cancelar']];
+      for (const O of ordenes) { const x = await caso(), R = []; for (const que of O) { const r = await PL.planCliente(yo, x.num, que); R.push(r.ok && (await viva(x))); }
+        ok(R.every(Boolean) && (await x.pagos()) === 1, `${O.join(' → ')}: la pagada sigue en pie y no se cobra nada más`, { O, R }); }
+      { const x = await caso(), r = await PL.planCliente(yo, x.num, 'saltar'), s = await x.sub(), V = (await PL.planVista(yo, x.num)).proximas;
+        ok(r.ok && s.visita.slice(0, 7) === mesDe(x.v, 2) && s.cobro === `${mesDe(x.v, 2)}-05` && /ya está pagada y sigue en pie/.test(r.dicho?.es ?? '') && /still stands/.test(r.dicho?.en ?? ''), 'saltar vale desde el mes siguiente, con su cobro, y lo dice con las fechas', { r, s });
+        ok(V[0].cita === x.cita && V[1].fecha === s.visita, 'el plan enseña la pagada y después la del mes en que sigue', V); }
+      { avisados.length = 0; const x = await caso(), r = await PL.planCliente(yo, x.num, 'pausar'), s = await x.sub(), w = await PL.planVista(yo, x.num), t = avisados.find((z) => z.u === yo && z.tpl === 'plan_pausa_pagada');
+        ok(r.ok && s.st === 'paused' && w.vuelve === s.visita && s.visita.slice(0, 7) === mesDe(x.v, 2) && w.proximas[0].cita === x.cita && !!t && limpio(await pinta(t)), 'pausar igual: «Vuelve el» es la visita con la que de verdad sigue', { r, s, w: [w.vuelve, w.proximas], a: avisados.map((z) => z.tpl) });
+        const rr = await PL.planCliente(yo, x.num, 'reanudar'), s2 = await x.sub(); ok(rr.ok && s2.visita.slice(0, 7) === mesDe(x.v, 1) && s2.cobro === s2.visita, 'al reanudar sigue el mes siguiente a la pagada, y ese mes se cobra con su visita', s2); }
+      { const v = mas(2), y = await plan({ next_visit_on: v, next_charge_on: v, charge_day: 5 }), c = await visita(y, `('${v}'::date + time '10:00') at time zone 'America/New_York'`), r = await PL.planCliente(yo, y.num, 'pausar'), s = await y.sub(), w = await PL.planVista(yo, y.num);
+        ok(r.ok && !r.dicho && (await det(c)).st === 'cancelled' && w.vuelve === s.visita && w.proximas[0].fecha === s.visita && !w.proximas.some((z) => z.fecha === v), 'sin pagar se quita, y el plan enseña la fecha en que vuelve, no la que se quitó (HOG-7)', { r, s, w: [w.vuelve, w.proximas] }); }
+      const saltada = async (x) => { await q(`update operations set status = 'cancelled', cancel_reason = 'plan', cancelled_by = 'user', cancelled_at = now() where number = $1`, [x.cita]); await q(`update plan_subscriptions s set next_visit_on = $2::date, next_charge_on = $3::date from operations o where o.id = s.operation_id and o.number = $1`, [x.num, `${mesDe(x.v, 1)}-20`, `${mesDe(x.v, 2)}-05`]); }; // como la dejaba «Saltar» antes
+      { const x = await caso(); await saltada(x);
+        const r = await PL.planCliente(yo, x.num, 'cancelar'); ok(r.ok && (await aCola(x)) && (await cubierto(x)), 'quien ya la había perdido: al cancelar, una alerta para el equipo de dinero', r);
+        const y = await caso(); await saltada(y); await visita(y, `now() - interval '1 day'`); await q(`update operations set status = 'done', done_at = now() where kind = 'appointment' and details->>'plan' = $1 and status = 'confirmed'`, [y.num]);
+        await PL.planCliente(yo, y.num, 'cancelar'); ok(!(await aCola(y)), 'si ese dinero ya se dio en otra visita, no hay alerta'); } }
     console.log('10 · Cancelar, saltar o pausar con una que repone');
     for (const que of ['cancelar', 'pausar', 'saltar']) {
       const p = await plan({ ...lejos, charges_ok: 1 }); await cobrado(p, hoy); const rp = await repDe(p, `now() + interval '3 days'`), r = await PL.planCliente(yo, p.num, que);

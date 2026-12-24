@@ -22,7 +22,11 @@ export function visitaDePlanSeRepone({ existsSync, falla, sinComent }) {
   // (13) KG · la visita de un plan ya pagada no se cancela: el servidor dice que no y la pantalla ofrece escribir o pedir ayuda.
   if (!/if \(!nadie && !lic && typeof o\.det\?\.plan === "string" && \(await \(await import\("\.\/planes"\)\)\.visitaYaPagada\(c, numero\)\)\) return no\(/.test(t[F])) falla(G, F, 0, "«Cancelar» quita una visita del plan que ya se pagó");
   if (!t[E].includes('hoja === "cx" && pagada ?')) falla(G, E, 0, "la cita no dice que la visita del plan ya se pagó");
-  if (!t[P].includes('...(que === "cancelar" ? await pagadasPorVenir(c, numero) : [])')) falla(G, P, 0, "cancelar el plan quita una visita ya pagada");
+  const pc = trozo("planCliente");
+  if (!pc.includes("...await repuestasPagadas(c, numero), ...await pagadasPorVenir(c, numero)]") || (pc.match(/cancel_reason = 'plan'/g) ?? []).length !== 1) falla(G, P, 0, "saltar, pausar o cancelar el plan quita una visita ya pagada");
+  if (!pc.includes("salta = suya ? visitaOtroMes(s.next, s.dow, s.nth, s.meses) : s.next;") || !pc.includes("const next = siguienteVisita(salta,") || !pc.includes("while (enPie.has(next.slice(0, 7)))")) falla(G, P, 0, "con la próxima ya pagada, saltar, pausar o reanudar pone otra visita en ese mes en vez de valer desde el siguiente");
+  if (!/if \(!sd\) for[\s\S]{0,420}plan_pagadas_sin_visita\(s\.id\)[\s\S]{0,260}"plan_visit_lost"/.test(pc)) falla(G, P, 0, "un plan que se cancela con un cobro sin visita no le llega al equipo de dinero");
+  if (!t[P].includes('p.st === "paused" && !p.pausaMes ? null : p.next')) falla(G, P, 0, "un plan en pausa enseña la visita que se acaba de quitar");
   // (4)
   if (!/perdida = !!s && await \(await import\("\.\/dinero-alertas"\)\)\.anotarNuevaEnTx\(c, "plan_visit_lost"/.test(re)) falla(G, P, 0, "una visita pagada que no se pudo reponer no le llega al equipo de dinero");
   // (5)

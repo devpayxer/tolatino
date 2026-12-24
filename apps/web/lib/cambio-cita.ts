@@ -18,7 +18,7 @@ export function noCambia(det: { k?: unknown; plan?: unknown; repone?: unknown; e
   return o.flota ? "flota" : null;
 }
 export const noCambiaTxt = (k: NoCambia, negocio: string): Bi => ({
-  plan: { es: "Esta visita es de tu plan. Para moverla, salta la próxima desde tu plan o escríbele al negocio.", en: "This visit is part of your plan. To move it, skip the next one from your plan or message the business." },
+  plan: { es: "Esta visita es de tu plan. Para moverla, escríbele al negocio.", en: "This visit is part of your plan. To move it, message the business." },
   urgencia: { es: `Una urgencia no cambia de hora. Si algo cambió, llama a ${negocio}.`, en: `An emergency does not change time. If something changed, call ${negocio}.` },
   traslado: { es: `La hora de un traslado no se cambia desde aquí, porque recogen en un lugar y entregan en otro. Llama o escríbele a ${negocio}.`, en: `A transport time is not changed here, because they pick up in one place and deliver in another. Call or message ${negocio}.` },
   flota: { es: `La hora de una visita de flota no se cambia desde aquí, porque son varios vehículos. Llama o escríbele a ${negocio}.`, en: `A fleet visit time is not changed here, because it covers several vehicles. Call or message ${negocio}.` },
