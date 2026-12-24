@@ -7,7 +7,7 @@ import { cfgSql } from "./config";
 import { cerrarAnuncio, horasPrueba, retirarAnuncio } from "./visitas-inm";
 import type { Bi } from "./inscripciones-comun";
 import {
-  BODIES, BODY, DRIVE, FUEL, GARANTIAS_DEALER, MESES_BHPH, MESES_PAGO, TOPE_CARROS_FREE, TRANS, anioCoincide, anioDeVin, conCdl, conInventario, kindAutosDe, limpiarVin, nombreCarro,
+  garantiaLote, BODIES, BODY, DRIVE, FUEL, GARANTIAS_DEALER, MESES_BHPH, MESES_PAGO, TOPE_CARROS_FREE, TRANS, anioCoincide, anioDeVin, conCdl, conInventario, kindAutosDe, limpiarVin, nombreCarro,
   pideMillas, sinVin, usd, vinValido, visibleCarro,
   type Bhph, type Body, type CarroAuto, type Drive, type EstadoCarro, type Fuel, type Garantia, type HerrAutos, type KindAutos, type Pago, type Puerta, type Titulo, type Trans,
 } from "./autos-comun";
@@ -63,7 +63,7 @@ export function totalBhph(otd: number, enganche: number, semana: number, meses: 
 /* ── Lo de cada negocio: la herramienta (o lo de base), el tope y el impuesto de su ciudad ── */
 type FilaB = { subs: string[]; tipo: string | null; fv: string[]; ca: Record<string, any> | null; city: string; hay: boolean; ov: string | null; fee: number | null; tags: number | null; fin: boolean | null; itin: boolean | null;
   nc: boolean | null; idown: number | null; apr: number | null; term: number | null; trade: boolean | null; casa: boolean | null; rep: boolean | null; gar: number | null;
-  bd: number | null; bw: number | null; bm: number | null; lot: number | null; pro: boolean; tope: number; tax: number | null; lic: string | null; v30: number;
+  bd: number | null; bw: number | null; bm: number | null; pro: boolean; tope: number; tax: number | null; lic: string | null; v30: number;
   tp: { dow: number; min: number; on: boolean }[] | null; tc: number | null; th: number };
 type FilaC = Omit<CarroAuto, "puerta" | "est" | "bhph"> & { price: number; taxBp: number; tax: number; tagsC: number; feeC: number; otd: number;
   ed: number | null; ea: number | null; em: number | null; ep: number | null; et: number | null; bd: number | null; bw: number | null; bk: number | null; bt: number | null; ba: number | null };
@@ -73,7 +73,7 @@ export async function herramientaAutos(negocio: string, c: Q = db()): Promise<He
     `select ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
             b.filter_values as fv, b.category_attrs as ca, b.city_id as city, s.business_id is not null as hay, s.kind_override as ov, s.doc_fee_cents as fee, s.tags_cents as tags, s.fin, s.itin,
             s.no_credit as nc, s.itin_down_cents as idown, s.apr_bp as apr, s.term_m as term, s.trade, s.home_test as casa, s.reports_credit as rep, s.warranty_default as gar,
-            s.bhph_down_cents as bd, s.bhph_week_cents as bw, s.bhph_months as bm, s.lot_total as lot,
+            s.bhph_down_cents as bd, s.bhph_week_cents as bw, s.bhph_months as bm,
             coalesce((select plan = 'pro' from business_stats_cache x where x.business_id = b.id), false) as pro,
             ${cfgSql(TOPE_KEY)} as tope,
             (select t.parts_bp from tax_rules t where t.city_id = b.city_id and t.category_id = 'NEG-DEALER' and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1) as tax,
@@ -106,7 +106,7 @@ export async function herramientaAutos(negocio: string, c: Q = db()): Promise<He
     fin: b.fin ?? (itin || onb.own?.fin === "si" || onb.own?.fin === "itin"), itin, noCredit: b.nc ?? fv.includes("sincredito"), itinDown: b.idown ?? 150000, aprBp: b.apr, termM: b.term,
     trade: b.trade ?? (fv.includes("tradein") || onb.tool?.trade === true), casa: b.casa ?? fv.includes("casa"), reporta: b.rep ?? fv.includes("reporta"),
     garantia: b.gar ?? (garOnb === 6 ? 6 : garOnb > 0 || fv.includes("garantia") ? 3 : 0),
-    fee: Math.min(b.fee ?? Math.max(0, Math.round(Number(onb.tool?.fee ?? 0)) * 100), b.tope), tags: b.tags ?? 15000, lot: b.lot ?? 0,
+    fee: Math.min(b.fee ?? Math.max(0, Math.round(Number(onb.tool?.fee ?? 0)) * 100), b.tope), tags: b.tags ?? 15000,
     bhphDown: b.bd ?? 99900, bhphWeek: b.bw ?? 9500, bhphMonths: b.bm ?? 18,
     prueba: { pattern: Array.isArray(b.tp) ? b.tp : [], cupo: b.tc ?? 1, horas: b.th },
   };
@@ -118,9 +118,9 @@ export async function asegurarFila(c: PoolClient, negocio: string, actor: string
   const h = await herramientaAutos(negocio, c);
   if (!h) return;
   await c.query(
-    `insert into dealer_settings (business_id, city_id, doc_fee_cents, tags_cents, fin, itin, no_credit, itin_down_cents, trade, home_test, reports_credit, warranty_default, lot_total, updated_by)
-     select id, city_id, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13 from businesses where id = $1 on conflict (business_id) do nothing`,
-    [negocio, h.fee, h.tags, h.fin, h.itin, h.noCredit, h.itinDown, h.trade, h.casa, h.reporta, h.garantia, Math.max(h.lot, h.carros.filter((x) => visibleCarro(x.status)).length), actor]);
+    `insert into dealer_settings (business_id, city_id, doc_fee_cents, tags_cents, fin, itin, no_credit, itin_down_cents, trade, home_test, reports_credit, warranty_default, updated_by)
+     select id, city_id, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12 from businesses where id = $1 on conflict (business_id) do nothing`,
+    [negocio, h.fee, h.tags, h.fin, h.itin, h.noCredit, h.itinDown, h.trade, h.casa, h.reporta, h.garantia, actor]);
 }
 
 /* ── Los totales de TODOS los carros del negocio (los vendidos se quedan como se vendieron): el tope, el impuesto de hoy, placas, cargo,
@@ -128,12 +128,10 @@ export async function asegurarFila(c: PoolClient, negocio: string, actor: string
 export async function recalcularTotales(c: PoolClient, negocio: string): Promise<number> {
   const h = await herramientaAutos(negocio, c);
   if (!h || h.taxBp == null) return 0;
-  const s = (await c.query<{ fee: number; tags: number; lot: number }>(`select doc_fee_cents as fee, tags_cents as tags, lot_total as lot from dealer_settings where business_id = $1 for update`, [negocio])).rows[0];
+  const s = (await c.query<{ fee: number; tags: number }>(`select doc_fee_cents as fee, tags_cents as tags from dealer_settings where business_id = $1 for update`, [negocio])).rows[0];
   if (!s) return 0;
   const fee = Math.min(s.fee, h.tope);
   if (fee !== s.fee) await c.query(`update dealer_settings set doc_fee_cents = $2, updated_at = now() where business_id = $1`, [negocio, fee]);
-  const vis = h.carros.filter((x) => visibleCarro(x.status)).length;
-  if (s.lot < vis) await c.query(`update dealer_settings set lot_total = $2 where business_id = $1`, [negocio, vis]);
   const financia = h.fin && h.kind !== "bhph";
   const U: [string, Puerta, Pago | null, Bhph | null][] = [];
   for (const x of h.carros) {
@@ -264,12 +262,12 @@ export async function guardarCarro(c: PoolClient, negocio: string, itemId: strin
     [id, negocio, b.city, vin || null, year, make, model, trim, body, miles, hours, trans, fuel, drive, title, history, historySrc, p.inspeccion === true, warranty, wMonths, wMiles, street, cdl,
       price, puerta.taxBp, puerta.tax, puerta.tags, puerta.fee, puerta.otd, est?.down ?? null, est?.aprBp ?? null, est?.months ?? null, est?.pago ?? null, est?.total ?? null,
       bh?.down ?? null, bh?.week ?? null, bh?.weeks ?? null, bh?.total ?? null, bh?.aprBp ?? null]);
-  await recalcularTotales(c, negocio); // «Carros en el lote» nunca menos de los que están en la app
+  await recalcularTotales(c, negocio);
   return { ok: true, id, puerta };
 }
 
-/* ── Estado: En el lote · Apartado en persona · Vendido · Oculto (L441). Vender baja «Carros en el lote»; volver al lote lo sube. ── */
-export async function cambiarEstadoCarro(c: PoolClient, negocio: string, itemId: string, st0: string, desdeHerramienta = false): Promise<R> {
+/* ── Estado: En el lote · Apartado en persona · Vendido · Oculto (L441). «Carros en el lote» son los que se ven, contados. ── */
+export async function cambiarEstadoCarro(c: PoolClient, negocio: string, itemId: string, st0: string): Promise<R> {
   if (!ID.test(String(itemId))) return err("Ese vehículo no existe.", "That vehicle does not exist.");
   const st = String(st0) as EstadoCarro;
   if (!["lot", "pending", "sold", "hidden"].includes(st)) return err("Elige el estado.", "Pick the status.");
@@ -279,16 +277,10 @@ export async function cambiarEstadoCarro(c: PoolClient, negocio: string, itemId:
   if (!x) return err("Ese vehículo ya no está.", "That vehicle is gone.");
   if (x.status === st) return { ok: true };
   if (visibleCarro(st) && !visibleCarro(x.status)) { const t = await topeFree(c, negocio, itemId); if (t) return t; }
-  if (desdeHerramienta && st === "sold") {
-    const n = (await c.query<{ n: number }>(`select count(*)::int as n from vehicle_listings v join items i on i.id = v.item_id where v.business_id = $1 and v.status in ('lot', 'pending') and i.status = 'live' and i.removed_at is null`, [negocio])).rows[0]!.n;
-    if (n <= 1) return err("Deja al menos un carro en la app.", "Keep at least one car in the app.");
-  }
   if (x.status === "sold" && x.vin && (await c.query(`select 1 from vehicle_listings where business_id = $1 and vin = $2 and status <> 'sold' and item_id <> $3::bigint`, [negocio, x.vin, itemId])).rowCount)
     return err("Ese VIN ya está en tu inventario.", "That VIN is already in your inventory.");
   await asegurarFila(c, negocio, null);
   await c.query(`update vehicle_listings set status = $2, status_at = now(), updated_at = now() where item_id = $1::bigint`, [itemId, st]);
-  if (st === "sold" && x.status !== "sold") await c.query(`update dealer_settings set lot_total = greatest(lot_total - 1, 0) where business_id = $1`, [negocio]);
-  if (x.status === "sold" && st !== "sold") await c.query(`update dealer_settings set lot_total = lot_total + 1 where business_id = $1`, [negocio]);
   // 4ie · Vendido u oculto: las pruebas de manejo vivas de ese carro se cancelan sin culpa en esta misma transacción (el aviso sale después).
   if (st === "sold" || st === "hidden") await retirarAnuncio(c, negocio, itemId, st === "sold" ? "sold" : "hidden");
   await recalcularTotales(c, negocio);
@@ -297,7 +289,7 @@ export async function cambiarEstadoCarro(c: PoolClient, negocio: string, itemId:
 
 /* ── Tu herramienta: un toque a la vez (dash2-cat.js L429–443). Cada toque recalcula los totales de todos los carros (misma transacción). ── */
 export type AutosIn = {
-  fin?: boolean; itin?: boolean; noCredit?: boolean; trade?: boolean; casa?: boolean; reporta?: boolean; enganche?: number; garantia?: number; cargo?: number; lote?: number;
+  fin?: boolean; itin?: boolean; noCredit?: boolean; trade?: boolean; casa?: boolean; reporta?: boolean; enganche?: number; garantia?: number; cargo?: number;
   pago?: { aprBp: number; meses: number } | null; bhphEng?: number; bhphSem?: number; bhphMeses?: number;
   estado?: { item: string; status: string }; precio?: { item: string; cents: number };
   prueba?: { pattern: { dow: number; min: number; on: boolean }[]; cupo: number };
@@ -327,18 +319,12 @@ export async function guardarHerramientaAutos(c: PoolClient, negocio: string, p:
     const g = entero(p.garantia);
     if (!(GARANTIAS_DEALER as readonly number[]).includes(g)) return err("Elige la garantía.", "Pick the warranty.");
     await set(`warranty_default = $2`, [g]);
-    // La garantía del dealer en motor y transmisión va a cada carro que no trae la de fábrica (lo mismo que la Buyers Guide).
-    await c.query(`update vehicle_listings set warranty = $2, warranty_months = $3, warranty_miles = $4, updated_at = now() where business_id = $1 and status <> 'sold' and warranty in ('como_esta', 'dealer')`,
-      [negocio, g ? "dealer" : "como_esta", g || null, g ? g * 1000 : null]);
+    // D5 · Solo es con lo que nace el próximo carro: la garantía de los que ya están es la de su papel de la ventana y se cambia carro por carro.
   } else if (p.cargo !== undefined) {
     const v = entero(p.cargo);
     if (!(v >= 0 && v % 100 === 0)) return err("El cargo del dealer va en dólares.", "The dealer fee is in dollars.");
     if (v > h.tope) return err(`El cargo del dealer no puede pasar del tope del estado (${usd(h.tope)}).`, `The dealer fee cannot exceed the state cap (${usd(h.tope)}).`);
     await set(`doc_fee_cents = $2`, [v]);
-  } else if (p.lote !== undefined) {
-    const v = entero(p.lote), vis = h.carros.filter((x) => visibleCarro(x.status)).length;
-    if (!(v >= vis && v <= 5000)) return err(`En el lote hay al menos los ${vis} que están en la app.`, `The lot has at least the ${vis} in the app.`);
-    await set(`lot_total = $2`, [v]);
   } else if (p.pago !== undefined) {
     if (bhph) return err("Compre aquí pague aquí usa enganche y pago a la semana.", "Buy here pay here uses down payment and weekly payment.");
     if (p.pago === null) await set(`apr_bp = null, term_m = null`, []);
@@ -355,7 +341,7 @@ export async function guardarHerramientaAutos(c: PoolClient, negocio: string, p:
     else { const v = entero(p.bhphMeses); if (!(MESES_BHPH as readonly number[]).includes(v)) return err("Elige los meses.", "Pick the months."); await set(`bhph_months = $2`, [v]); }
   } else if (p.estado !== undefined) {
     if (!carro(p.estado?.item)) return err("Ese vehículo ya no está.", "That vehicle is gone.");
-    return cambiarEstadoCarro(c, negocio, String(p.estado.item), String(p.estado.status), true);
+    return cambiarEstadoCarro(c, negocio, String(p.estado.item), String(p.estado.status));
   } else if (p.precio !== undefined) {
     const x = carro(p.precio?.item), v = entero(p.precio?.cents);
     if (!x || x.status === "sold") return err("Ese vehículo ya no está.", "That vehicle is gone.");
@@ -396,21 +382,22 @@ export async function recalcularFiltrosAutos(c: Q, negocio: string) {
   if (h.itin) F.add("itin");
   if (bhph || h.noCredit || h.subs.includes("Sin crédito")) F.add("sincredito");
   if ((h.itin && h.itinDown <= 150000) || (bhph && h.bhphDown <= 150000)) F.add("enganche");
-  if (h.garantia > 0 || V.some((x) => x.warranty !== "como_esta")) F.add("garantia");
+  const gar = garantiaLote(V);
+  if (gar !== "ninguna") F.add("garantia");
   if (h.trade) F.add("tradein");
   if (V.length && V.every((x) => x.title === "limpio" && x.history)) F.add("limpio");
   if (h.casa) F.add("casa");
   if (bhph && h.reporta) F.add("reporta");
   if (h.prueba.horas > 0) F.add("prueba"); // 4ie: alguna hora de prueba de manejo abierta
   if (conInventario(h.kind)) {
-    const n = Math.max(h.lot, V.length), uno = n === 1;
+    const n = V.length, uno = n === 1;
     tj.eta = h.kind === "moto" ? { es: `${n} ${uno ? "vehículo" : "vehículos"} en la tienda`, en: `${n} ${uno ? "vehicle" : "vehicles"} in store` }
       : h.kind === "rv" ? { es: `${n} ${uno ? "vehículo" : "vehículos"} en el lote`, en: `${n} ${uno ? "vehicle" : "vehicles"} on the lot` }
       : h.kind === "work" ? { es: `${n} ${uno ? "van o camión" : "vans y camiones"} en el lote`, en: `${n} ${uno ? "van or truck" : "vans and trucks"} on the lot` }
       : { es: `${n} ${uno ? "carro" : "carros"} en el lote`, en: `${n} ${uno ? "car" : "cars"} on the lot` };
     if (bhph) tj.fee = { es: "Sin crédito · el total que pagas, por escrito en cada carro", en: "No credit · the total you pay, in writing on every car" };
     else if (h.itin) tj.fee = { es: "Financian con ITIN · tasa, meses y enganche por escrito", en: "ITIN financing · rate, term and down payment in writing" };
-    else if (h.garantia) tj.fee = { es: `Garantía de ${h.garantia} meses en motor y transmisión`, en: `${h.garantia}-month powertrain warranty` };
+    else if (gar === "todas") tj.fee = { es: "Todos con garantía por escrito", en: "All with a written warranty" };
     else if (h.casa) tj.fee = { es: "Prueba de manejo en tu casa", en: "Test drive at your home" };
   }
   const fv = [...(b.fv ?? []).filter((x) => !DER.includes(x)), ...F];

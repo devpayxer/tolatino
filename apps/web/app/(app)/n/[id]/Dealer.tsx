@@ -37,7 +37,9 @@ export function useDealer(ap: AutosPublica | null, es: boolean, pro: boolean, ac
   // 4ie · Se pide en la app: la prueba de manejo de cada carro y los servicios (oferta, precalificación o cita). La subasta, llamando.
   const pide = k !== "mayor", pedirHref = (id: string) => `/n/${ap.negocio.id}/ver?item=${id}`;
   const btnS = (s: SvcAutoPub) => (k === "cash" ? E2("Pedir oferta", "Get an offer") : k === "fin" ? E2("Pedir precalificación", "Get pre-qualified") : E2("Pedir cita", "Book"));
-  const itemS = (s: SvcAutoPub): Item => ({ id: s.id, name: nm(s.name), desc: nm(s.desc), foto: s.foto, price: s.cents ? usd(s.cents) : E2("Gratis", "Free"), meta: s.cents ? E2("PRECIO TOTAL", "TOTAL PRICE") : E2("GRATIS · SIN COMPROMISO", "FREE · NO COMMITMENT"), btn: btnS(s) });
+  // D12 · «Gratis» solo si el negocio lo marcó (CZ); sin precio y sin marcar, se pregunta.
+  const precioS = (s: SvcAutoPub) => (s.cents ? usd(s.cents) : s.gratis ? E2("Gratis", "Free") : E2("Pregunta el precio", "Ask for the price"));
+  const itemS = (s: SvcAutoPub): Item => ({ id: s.id, name: nm(s.name), desc: nm(s.desc), foto: s.foto, price: precioS(s), meta: s.cents ? E2("PRECIO TOTAL", "TOTAL PRICE") : s.gratis ? E2("SIN COMPROMISO", "NO COMMITMENT") : E2("PIDE EL PRECIO POR ESCRITO", "ASK FOR THE PRICE IN WRITING"), btn: btnS(s) });
   // tabL (L107).
   const tabL = k === "mayor" ? E2("Subasta", "Auction") : vende ? (k === "broker" ? E2("Carros", "Cars") : k === "moto" ? E2("En la tienda", "In store") : E2("En el lote", "On the lot")) : E2("Servicios", "Services");
   const secs = [{ title: tabL.toUpperCase(), items: ap.carros.map(itemC) },
@@ -58,14 +60,15 @@ export function useDealer(ap: AutosPublica | null, es: boolean, pro: boolean, ac
   for (const s of ap.sellos) if (s.kind !== "pa_dealer") notes.push(["verified", `${nm(s.titulo)}${s.numero ? ` · ${s.etiqueta} ${s.numero}` : ""}`]);
   notes.push(["calendar", E2("Pedir la prueba o la cita es gratis y no te compromete.", "Requesting a test drive or booking is free and commits you to nothing.")]);
   if (!pro) notes.unshift(["phone", E2("Pide la prueba de manejo o la cita aquí, o llama al lugar.", "Request the test drive or booking here, or call the place.")]);
+  // D10 · Un solo «desde»: el total en la puerta más bajo, el mismo de la tarjeta de Hoy.
   // fromLabel, barra y CTA (L129–141, L154).
-  const vMin = ap.carros.length ? Math.min(...ap.carros.map((x) => x.puerta.price)) : null, sMin = ap.servicios.filter((x) => x.cents > 0).map((x) => x.cents).sort((a, b) => a - b)[0];
-  const desde = pro ? (vende && vMin != null ? `${E2("Desde", "From")} ${usd(vMin)}` : k === "fin" ? E2("Precalificación gratis", "Free pre-qualification") : sMin ? `${E2("Desde", "From")} ${usd(sMin)}` : E2("Gratis", "Free"))
+  const vMin = ap.carros.length ? Math.min(...ap.carros.map((x) => x.puerta.otd)) : null, sMin = ap.servicios.filter((x) => x.cents > 0).map((x) => x.cents).sort((a, b) => a - b)[0];
+  const desde = pro ? (vende && vMin != null ? `${E2("Desde", "From")} ${usd(vMin)}` : k === "fin" ? E2("Precalificación gratis", "Free pre-qualification") : sMin ? `${E2("Desde", "From")} ${usd(sMin)}` : ap.servicios.length && ap.servicios.every((x) => x.gratis) ? E2("Gratis", "Free") : E2("Pregunta el precio", "Ask for the price"))
     : k === "cash" ? E2("Oferta gratis · llama", "Free offer · call") : k === "placas" ? E2("Llama o pasa", "Call or stop by") : vMin != null ? `${E2("Desde", "From")} ${usd(vMin)}` : E2("Llama", "Call");
   const llamarC: Cta = ap.negocio.telefono ? { l: E2("Llamar", "Call"), icon: "phone", go: acc.llamar } : { l: E2("Escribir", "Message"), icon: "bubble", go: acc.escribir };
   const cta: Cta = !pro ? llamarC : vende ? { l: E2("Prueba de manejo", "Test drive"), icon: "car", go: acc.irTab } : k === "mayor" ? { l: E2("Ver la subasta", "See the auction"), icon: "car", go: acc.irTab }
     : k === "cash" ? { l: E2("Pedir oferta", "Get an offer"), icon: "calendar", go: acc.irTab } : k === "fin" ? { l: E2("Pedir precalificación", "Get pre-qualified"), icon: "calendar", go: acc.irTab } : { l: E2("Pedir cita", "Book"), icon: "calendar", go: acc.irTab };
-  const sub = vende ? [k === "bhph" ? E2("SIN CRÉDITO", "NO CREDIT") : ap.itin ? E2("CON ITIN", "WITH ITIN") : "", E2(`${ap.lot} EN EL LOTE`, `${ap.lot} ON THE LOT`)].filter(Boolean).join(" · ") : "";
+  const sub = vende ? [vMin != null ? E2("EN LA PUERTA", "OUT THE DOOR") : "", k === "bhph" ? E2("SIN CRÉDITO", "NO CREDIT") : ap.itin ? E2("CON ITIN", "WITH ITIN") : "", ap.lot ? E2(`${ap.lot} EN EL LOTE`, `${ap.lot} ON THE LOT`) : ""].filter(Boolean).join(" · ") : "";
   return { ap, es, E2, nm, pro, secs, notes: notes.slice(0, 4), desde, linea, tabL, top, top2, hoja, cta, llamarC, acc, sub, td: ap.td ?? [],
     abrir: (id: string, ev?: MouseEvent) => { stop(ev); if (pro) setHoja(id); else if (pide) acc.pedir(pedirHref(id)); }, cerrar: () => setHoja(null),
     primeros: [...ap.carros.map(itemC), ...ap.servicios.map(itemS)].slice(0, pro ? 4 : 5), itemC, itemS, pide, pedirHref };
@@ -95,8 +98,8 @@ export function DlHoja({ v }: { v: DlV }) {
     const it = v.itemS(s);
     return (
       <Hoja label="Servicio · autos" titulo={it.name} fotos={[s.foto ?? ap.negocio.foto].filter((u): u is string => !!u)} price={it.price} meta={it.meta} desc={it.desc} cerrar={v.cerrar} cerrarL={E2("Cerrar", "Close")}
-        pieK={s.cents ? E2("PRECIO TOTAL", "TOTAL PRICE") : E2("COSTO", "COST")} pieV={it.price} cta={cta}>
-        <Nota ic="check" t={`${s.cents ? E2("El precio es el total; lo que va aparte se dice antes. ", "The price is the total; anything extra is stated first. ") : E2("Es gratis y no te compromete. ", "It is free and commits you to nothing. ")}${v.pide ? E2("Pides el día y la hora aquí; te confirman.", "Request the day and time here; they confirm.") : E2("Se pide llamando o escribiendo al lugar.", "Request it by calling or messaging the place.")}`} />
+        pieK={s.cents ? E2("PRECIO TOTAL", "TOTAL PRICE") : s.gratis ? E2("COSTO", "COST") : E2("PRECIO", "PRICE")} pieV={it.price} cta={cta}>
+        <Nota ic="check" t={`${s.cents ? E2("El precio es el total; lo que va aparte se dice antes. ", "The price is the total; anything extra is stated first. ") : s.gratis ? E2("Es gratis y no te compromete. ", "It is free and commits you to nothing. ") : E2("El negocio no puso precio: pídelo por escrito antes de aceptar. ", "The business set no price: get it in writing before you agree. ")}${v.pide ? E2("Pides el día y la hora aquí; te confirman.", "Request the day and time here; they confirm.") : E2("Se pide llamando o escribiendo al lugar.", "Request it by calling or messaging the place.")}`} />
       </Hoja>
     );
   }

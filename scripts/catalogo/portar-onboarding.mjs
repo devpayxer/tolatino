@@ -17,6 +17,12 @@ let flujo = readFileSync(D + "onb-neg-flow.js", "utf8");
 const MARCADOS = "def: ['medicaid', 'medicare']";
 if (!flujo.includes(MARCADOS)) throw new Error("el prototipo ya no trae los seguros marcados así: revisar este paso");
 flujo = flujo.replace(MARCADOS, "def: []");
+// 24 dic (Va-1 · D4) · El cargo del dealer venía en $399 y subía a $1,000, por encima del tope de Pensilvania ($477): nace en $0 y no pasa del tope al darse de alta
+// (en un estado sin ese tope, el resto se pone en el panel). Y «Aceptas trade-in» no viene marcado: lo dice el dealer.
+for (const [a, b] of [["min: 0, max: 1000, step: 25, def: 399 }", "min: 0, max: 475, step: 25, def: 0 }"], ["t: ['Aceptas trade-in', 'You take trade-ins'], def: true", "t: ['Aceptas trade-in', 'You take trade-ins'], def: false"]]) {
+  if (!flujo.includes(a)) throw new Error(`el prototipo ya no trae «${a}»: revisar este paso`);
+  flujo = flujo.replace(a, b);
+}
 if (/images\.pexels\.com/.test(datos + flujo)) throw new Error("el prototipo trae una dirección de Pexels que este paso no sabe quitar: revisar");
 for (const [n, t] of [["datos", datos], ["flujo", flujo]])
   if (/localStorage|document\.|Date\.now\(|Math\.random/.test(t.replace(/\/\*[\s\S]*?\*\//g, ""))) throw new Error(`${n}: ya no es puro, revisar`);
