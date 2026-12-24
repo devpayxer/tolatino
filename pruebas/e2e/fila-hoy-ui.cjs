@@ -40,7 +40,7 @@ const viva = (c) => sql(`select ${c} from walkin_queue where business_id = '${BI
     await mpc.goto(B + '/n/' + BIZ); const tpc = mpc.locator('[data-screen-label="Ficha · fila de hoy"]:visible').first(); await tpc.scrollIntoViewIfNeeded(); await shot(mpc, 'fila-ficha-pc.png');
     await tar.click(); await m.waitForURL(/\/fila$/); await m.getByRole('button', { name: '4', exact: true }).click(); await shot(m, 'fila-anotarme-tel.png'); ok(await cabe(m), 'la fila no se desborda en el teléfono');
     await m.getByRole('button', { name: 'Anotarme · 4 personas' }).click(); await m.getByText('TU LUGAR').waitFor();
-    ok(viva(`status || '|' || party_size`) === 'waiting|4' && await m.getByText('1 grupo delante · unos 20 min').first().isVisible(), 'anotado, con su lugar y su espera'); await shot(m, 'fila-mi-lugar-tel.png');
+    ok(viva(`status || '|' || party_size`) === 'waiting|4' && await m.getByText('1 grupo delante · unos 20 min').first().isVisible(), 'anotado, con su lugar y su espera'); ok(await m.evaluate(() => scrollY) === 0, 'y se ve desde arriba'); await shot(m, 'fila-mi-lugar-tel.png');
 
     // 4 · El local
     await d.goto(B + P + '/hoy'); await d.getByText(/^1\. Zulmira · 2 personas$/).first().waitFor(); const fil = d.getByText(/^2\. .+ · 4 personas$/).first(); await fil.waitFor(); await fil.scrollIntoViewIfNeeded();

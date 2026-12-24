@@ -19,6 +19,7 @@ export function Fila({ f, id, es }: { f: FilaPublica; id: string; es: boolean })
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), m = f.mia, n = f.negocio;
   const [p, setP] = useState(Math.min(2, f.max)), [error, setError] = useState(""), [ocupado, setOcupado] = useState(false), [sale, setSale] = useState(false), [ahora, setAhora] = useState<number | null>(null);
   useEffect(() => { const t = setInterval(() => refrescar(router), m ? 15000 : 30000); return () => clearInterval(t); }, [m, router]);
+  useEffect(() => { window.scrollTo(0, 0); }, [m?.st]); // al abrirla y cada vez que cambia su lugar: lo primero que se ve es dónde va
   useEffect(() => { setAhora(Date.now()); const t = setInterval(() => setAhora(Date.now()), 10000); return () => clearInterval(t); }, []);
   const hacer = async (x: () => Promise<R>) => {
     if (ocupado) return;

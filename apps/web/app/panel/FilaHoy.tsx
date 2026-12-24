@@ -17,7 +17,7 @@ function fila(c: Ctx, x: EnFila, i: number): Fila {
   const { E2 } = c, tarde = x.st !== "waiting" && x.quedan != null && x.quedan <= 0;
   const quitar = { l: E2("Quitar", "Remove"), v: "ghost", icon: null, off: c.pending, onClick: () => dar(c, x, "quitar") };
   return {
-    icon: x.app ? "phone" : "users", t: `${i + 1}. ${x.quien} · ${P(E2, x.p)}`, chev: false, bd: x.st === "coming" ? "1.5px solid var(--tl-ink)" : undefined,
+    icon: "users", t: `${i + 1}. ${x.quien} · ${P(E2, x.p)}`, chev: false, bd: x.st === "coming" ? "1.5px solid var(--tl-ink)" : undefined,
     s: x.st === "waiting" ? E2(`Espera hace ${x.mins} min`, `Waiting for ${x.mins} min`) : x.st === "coming" ? E2("Dijo que va: espéralo en la entrada", "They are coming: expect them at the door")
       : tarde ? E2("Pasaron los 10 minutos y no ha contestado", "The 10 minutes passed with no reply") : x.app ? E2(`Le guardas la mesa ${x.quedan} min más`, `You hold the table for ${x.quedan} more min`) : E2("Lo llamaste a su mesa", "You called them to their table"),
     tag: x.st === "waiting" ? null : x.st === "coming" ? E2("VA PARA ALLÁ", "ON THE WAY") : tarde ? E2("NO CONTESTA", "NO REPLY") : E2("AVISADO", "TOLD"), tone: x.st === "coming" ? "signal" : tarde ? "danger" : "action",
