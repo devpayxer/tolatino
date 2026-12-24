@@ -21,6 +21,7 @@ create or replace function plan_visita_clase(p_st text, p_sd text, p_det jsonb, 
 $$;
 
 create or replace function plan_pagadas_sin_visita(p_plan bigint) returns table (op bigint, numero text) language sql stable security definer set search_path = public, pg_temp as $$
+  select acceso_exigir_ve_todo('plan_pagadas_sin_visita');
   with s as (select s.id, s.operation_id, o.number, c.timezone as tz, exists (select 1 from plan_months m where m.plan_id = s.id) as filas
                from plan_subscriptions s join operations o on o.id = s.operation_id join cities c on c.id = s.city_id where s.id = p_plan and s.visit_months is null),
   pg as (

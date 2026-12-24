@@ -25,6 +25,7 @@ export function filaPlan(x: { numero: string; mes: string; motivo: string; cents
 }
 function estadoVisita(v: VisitaCola, E2: EF): string {
   if (v.repuesta) return E2("Se repuso con otra", "Made up with another one");
+  if (v.tarde) return v.clase === "dada" ? E2("Cancelada tarde: cuenta como hecha", "Cancelled late: counts as done") : E2("La persona la canceló tarde", "The customer cancelled it late");
   if (v.clase === "dada") return v.st === "done" || v.st === "cancelled" ? E2("Se dio", "It happened") : E2("Ya empezó", "Already started");
   if (v.clase === "perdida") return E2("No había nadie", "Nobody was home");
   if (v.clase === "sin_marcar" || v.st === "expired") return E2("Pasó sin marcar", "Passed unmarked");

@@ -104,19 +104,20 @@ async function cerrarFila(c: PoolClient, id: string, estado: "skipped" | "review
   return true;
 }
 /* Un mes que se debe y no se va a poder cobrar solo: a revisión. true si lo cambió esta llamada. */
-export async function mesARevision(c: PoolClient, planId: string, mes: string, motivo: "sin_cobrar" | "cobro_sin_aplicar"): Promise<boolean> {
+export async function mesARevision(c: PoolClient, planId: string, mes: string, motivo: "sin_cobrar" | "cobro_sin_aplicar" | "nadie_sin_reponer"): Promise<boolean> {
   const id = (await c.query<{ id: string }>(`select id::text from plan_months where plan_id = $1::bigint and month = $2::date and state = 'open'`, [planId, mes])).rows[0]?.id;
   if (!id || !(await cerrarFila(c, id, "review", motivo))) return false;
   await recalcular(c, planId);
   return true;
 }
-/* Un mes pagado cuya visita venció sin que nadie dijera si se dio, y que ya no se puede reponer: a revisión, con su caso. */
-export async function mesPagadoARevision(c: PoolClient, planId: string, mes: string): Promise<void> {
-  const f = (await c.query<{ id: string; op: string; negocio: string; ciudad: string }>(`update plan_months m set state = 'review', motivo = 'visita_sin_marcar' from plan_subscriptions s where m.plan_id = $1::bigint and m.month = $2::date and m.state = 'paid' and m.motivo <> 'equipo' and s.id = m.plan_id
-      returning m.id::text, s.operation_id::text as op, s.business_id as negocio, m.city_id as ciudad`, [planId, mes])).rows[0];
-  if (!f) return;
+/* Un mes pagado cuya visita no se puede reponer: venció sin que nadie dijera si se dio, o no había nadie (o se canceló tarde). A revisión, con su caso. true si lo cambió esta llamada. */
+export async function mesPagadoARevision(c: PoolClient, planId: string, mes: string, motivo: "visita_sin_marcar" | "nadie_sin_reponer" = "visita_sin_marcar"): Promise<boolean> {
+  const f = (await c.query<{ id: string; op: string; negocio: string; ciudad: string }>(`update plan_months m set state = 'review', motivo = $3 from plan_subscriptions s where m.plan_id = $1::bigint and m.month = $2::date and m.state = 'paid' and m.motivo <> 'equipo' and s.id = m.plan_id
+      returning m.id::text, s.operation_id::text as op, s.business_id as negocio, m.city_id as ciudad`, [planId, mes, motivo])).rows[0];
+  if (!f) return false;
   await evento(c, f.op, `Mes ${mes.slice(0, 7)} del plan: lo revisa To'Latino`, `Plan month ${mes.slice(0, 7)}: To'Latino reviews it`);
   await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) values ('plan', 'plan_month', $1, $2, $3, 'alta') on conflict (queue, subject_kind, subject_id) where status = 'open' do nothing`, [f.id, f.negocio, f.ciudad]);
+  return true;
 }
 type VisitaMes = { id: string; mes: string; clase: string; dia: string; contada: string | null; st: string; razon: string | null; repuesta: boolean; vuelve: boolean };
 /* Las que quitó el sistema al parar el plan: ese mes no se saltó. Las demás que se quitan (la persona, o el negocio sin poder reponer) cierran su mes. */
@@ -289,12 +290,14 @@ export async function mesSegunPago(c: PoolClient, pago: string | null, x: { sinV
     `select m.id::text, m.month::text as mes, m.state as estado, m.motivo, s.operation_id::text as op, m.city_id as ciudad, s.business_id as negocio
        from plan_months m join plan_subscriptions s on s.id = m.plan_id where m.payment_id = $1::bigint and m.state in ('paid', 'refunded', 'review') order by m.state = 'review', m.id limit 1 for update of m`, [pago])).rows[0];
   if (!m) return null;
-  // En pie: por venir, pasada sin que nadie dijera si se dio, o la próxima del plan que todavía no tiene su cita.
+  // En pie: por venir, pasada sin que nadie dijera si se dio, o la próxima del plan que todavía no tiene su cita (nunca si la de ese mes ya se dio o contó).
   const pie = !x.sinVisita && (await c.query<{ si: boolean }>(
     `select exists (select 1 from operations v where v.kind = 'appointment' and v.details->>'plan' = o.number and plan_mes_de_visita(v.details, v.scheduled_at, ci.timezone) = m.month
                        and plan_visita_clase(v.status, v.status_detail, v.details, (v.scheduled_at at time zone ci.timezone)::date, (now() at time zone ci.timezone)::date) in ('viva', 'sin_marcar'))
          or (s.status in ('active', 'paused') and s.next_visit_on >= (now() at time zone ci.timezone)::date and date_trunc('month', s.next_visit_on::timestamp)::date = m.month
-             and not exists (select 1 from operations v where v.kind = 'appointment' and v.details->>'plan' = o.number and (v.scheduled_at at time zone ci.timezone)::date = s.next_visit_on)) as si
+             and not exists (select 1 from operations v where v.kind = 'appointment' and v.details->>'plan' = o.number and (v.scheduled_at at time zone ci.timezone)::date = s.next_visit_on)
+             and not exists (select 1 from operations v where v.kind = 'appointment' and v.details->>'plan' = o.number and plan_mes_de_visita(v.details, v.scheduled_at, ci.timezone) = m.month
+                                and plan_visita_clase(v.status, v.status_detail, v.details, (v.scheduled_at at time zone ci.timezone)::date, (now() at time zone ci.timezone)::date) = 'dada')) as si
        from plan_months m join plan_subscriptions s on s.id = m.plan_id join operations o on o.id = s.operation_id join cities ci on ci.id = m.city_id where m.id = $1::bigint`, [m.id])).rows[0]!.si;
   const q = (await c.query<{ duda: string | null; amano: boolean }>(`select plan_pago_en_duda($1::bigint) as duda,
       exists (select 1 from refunds r where r.payment_id = $1::bigint and (r.manual_at is not null or r.outside_at is not null or r.chargeback_at is not null)) as amano`, [pago])).rows[0]!;

@@ -23,7 +23,7 @@ type Bi = { es: string; en: string };
 export type Decision = "dio" | "no_dio" | "mes";
 export type Efecto = "queda" | "devuelve" | "pasa" | "cobra" | "cobra_luego" | "cierra" | "ya_volvio";
 export type Opcion = { efecto: Efecto; cents: number; dice: Bi; visto: string };
-export type VisitaCola = { id: string; numero: string; dia: string; clase: string; st: string; detalle: string; paso: boolean; repuesta: boolean };
+export type VisitaCola = { id: string; numero: string; dia: string; clase: string; st: string; detalle: string; paso: boolean; repuesta: boolean; tarde: boolean /* la persona la canceló tarde */ };
 type Pago = { id: string; st: string; monto: number; queda: number; suyo: boolean };
 export type MesCola = {
   id: string; plan: string; numero: string; negocio: string; persona: string; cliente: string | null; servicio: Bi; mes: string; estado: string; motivo: string; planSt: string; precio: number;
@@ -64,7 +64,7 @@ export async function mirarMes(c: PoolClient, fila: string): Promise<MesCola | n
        from plan_months m join plan_subscriptions s on s.id = m.plan_id join operations o on o.id = s.operation_id join users u on u.id = s.user_id join cities ci on ci.id = m.city_id where m.id = $1::bigint`, [fila])).rows[0];
   if (!f) return null;
   const visitas = (await c.query<VisitaCola>(
-    `select v.id::text, v.number as numero, x.dia::text as dia, plan_visita_clase(v.status, v.status_detail, v.details, x.dia, $4::date) as clase, v.status as st, coalesce(v.status_detail, '') as detalle, v.scheduled_at < now() as paso, v.details ? 'repuestaPor' as repuesta
+    `select v.id::text, v.number as numero, x.dia::text as dia, plan_visita_clase(v.status, v.status_detail, v.details, x.dia, $4::date) as clase, v.status as st, coalesce(v.status_detail, '') as detalle, v.scheduled_at < now() as paso, v.details ? 'repuestaPor' as repuesta, v.status = 'cancelled' and coalesce(v.cancel_reason, '') = 'tarde' as tarde
        from operations v cross join lateral (select (v.scheduled_at at time zone $3)::date as dia) x
       where v.kind = 'appointment' and v.details->>'plan' = $1 and plan_mes_de_visita(v.details, v.scheduled_at, $3) = $2::date order by v.scheduled_at, v.id`, [f.numero, f.mes, f.tz, f.hoy])).rows;
   // Los cobros de ese mes: el de la fila y el que llegó sin aplicarse. Uno que ya paga otro mes no es de este.
@@ -83,8 +83,8 @@ export async function mirarMes(c: PoolClient, fila: string): Promise<MesCola | n
   const traba = P.some((x) => x.abierta) ? DISPUTA : P.some((x) => x.camino) ? VUELVE : p?.fallo && !p.perdida ? FALLO : cobros.camino ? COBRANDO : P.filter((x) => x.st !== "refunded" && !x.perdida).length > 1 ? DOS_PAGOS
     : vivo && q!.duda ? A_MANO : (p && !volvio && !vivo) || (!p && cobros.hecho) ? SIN_LIBRO : null;
   const abierto = f.estado === "review" || (f.estado === "refunded" && f.motivo === "devuelto_con_visita");
-  // La que se dio: la ya marcada o, si no, la última que pasó sin que nadie dijera nada.
-  const suyas = visitas.filter((v) => !v.repuesta), cual = [...suyas.filter((v) => v.clase === "dada"), ...suyas.filter((v) => v.clase !== "dada" && v.paso && (v.clase !== "fuera" || v.st === "expired")).reverse()][0] ?? null;
+  // La que se dio: la ya marcada o, si no, la última que pasó sin que nadie dijera nada, la de «No había nadie» o la que se canceló tarde (esas dos, si el equipo lo dice, cuentan como hechas).
+  const suyas = visitas.filter((v) => !v.repuesta), cual = [...suyas.filter((v) => v.clase === "dada"), ...suyas.filter((v) => v.clase !== "dada" && (v.clase === "perdida" || v.tarde || (v.paso && (v.clase !== "fuera" || v.st === "expired")))).reverse()][0] ?? null;
   const op = (que: Decision, efecto: Efecto, cents: number): Opcion => {
     const quita = visitas.some((v) => EN_PIE.includes(v.st) && (que === "dio" ? v.clase !== "dada" && v.id !== cual?.id : true));
     return { efecto, cents, dice: dice(que, efecto, cents, f.mes, quita), visto: `${efecto}:${cents}:${que === "dio" ? cual?.id : ""}:${quita ? 1 : 0}` };
@@ -162,16 +162,17 @@ export async function decidirMes(c: PoolClient, x: { fila: string; que: Decision
     [`plan:${m.plan}:${m.mes}`, pago])).rows) await (await import("./dinero-alertas")).notaEnTx(c, al.id, x.quien, motivo);
   return { m, que: x.que, efecto: o.efecto, cents: o.cents, dev, a };
 }
-/* El equipo dice que se dio: la confirmada se cierra como cualquier cita; la que venció sin marcar queda hecha; la de «No había nadie» cuenta. */
+/* El equipo dice que se dio: la confirmada se cierra como cualquier cita; la que venció sin marcar queda hecha; la de «No había nadie» y la que se canceló tarde cuentan. */
+const cuentaSolo = (v: VisitaCola) => v.clase === "perdida" || (v.tarde && v.clase !== "dada");
 async function seDio(c: PoolClient, v: VisitaCola, quien: string): Promise<void> {
   if (!(await hayAcceso(c))) await ponerAcceso(c, { equipo: quien });
-  if (v.clase === "perdida") await c.query(`update operations set details = details || '{"cuenta": true}'::jsonb, updated_at = now() where id = $1::bigint and kind = 'appointment'`, [v.id]);
+  if (cuentaSolo(v)) await c.query(`update operations set details = details || '{"cuenta": true}'::jsonb, updated_at = now() where id = $1::bigint and kind = 'appointment'`, [v.id]);
   else {
     // La que venció o quedó sin confirmar se confirma antes: así cerrarCita, la única que cierra una cita, guarda su total final.
     if (v.st !== "confirmed") await c.query(`update operations set status = 'confirmed', updated_at = now() where id = $1::bigint and kind = 'appointment' and status in ('pending', 'change_proposed', 'expired')`, [v.id]);
     if (!(await cerrarCita(c, v.id))) throw new NoSeDecide(YA_NO);
   }
-  await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'done', 'admin', $2, $3::jsonb)`, [v.id, quien, JSON.stringify(b("To'Latino confirmó que la visita se dio", "To'Latino confirmed the visit happened"))]);
+  await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'done', 'admin', $2, $3::jsonb)`, [v.id, quien, JSON.stringify(cuentaSolo(v) ? b("To'Latino decidió que la visita cuenta como hecha", "To'Latino decided the visit counts as done") : b("To'Latino confirmó que la visita se dio", "To'Latino confirmed the visit happened"))]);
 }
 /* Después del commit: el dinero sale por la vía de siempre y los dos reciben el resultado, sin el motivo del equipo. Devuelve cómo quedó. */
 export async function trasDecidir(d: Decidido): Promise<Bi> {
@@ -179,12 +180,13 @@ export async function trasDecidir(d: Decidido): Promise<Bi> {
   if (d.dev) await mandarDevolucion(d.dev, x, false);
   if (d.efecto === "cobra") await barrerPlanes({ numero: m.numero }).catch((e) => console.error(`[planes] el mes que decidió el equipo del plan ${m.numero}: lo cobra el barrido`, e));
   const st = d.efecto === "cobra" ? (await db().query<{ st: string }>(`select state as st from plan_months where id = $1::bigint`, [m.id])).rows[0]?.st : null;
+  const dada = m.visitas.find((v) => v.id === m.dada), dio = dada && cuentaSolo(dada) ? b("la visita cuenta como hecha", "the visit counts as done") : b("la visita se dio", "the visit happened");
   const suyo: Record<Efecto, Bi> = {
-    queda: b(`la visita se dio y su pago (${$}) queda como está.`, `the visit happened and its payment (${$}) stays as it is.`),
+    queda: b(`${dio.es} y su pago (${$}) queda como está.`, `${dio.en} and its payment (${$}) stays as it is.`),
     devuelve: b(`la visita no se dio. Los ${$} vuelven a la tarjeta con que se pagó.`, `the visit did not happen. The ${$} goes back to the card used.`),
     pasa: b(`la visita no se dio. Lo pagado (${$}) pasa a ${nombreMes(d.a ?? m.mes).es}: ese mes no se cobra otra vez.`, `the visit did not happen. The payment (${$}) moves to ${nombreMes(d.a ?? m.mes).en}: that month is not charged again.`),
-    cobra: b(`la visita se dio y se cobra una vez (${$}).`, `the visit happened and is charged once (${$}).`),
-    cobra_luego: b(`la visita se dio. Se cobra (${$}) cuando el plan vuelva.`, `the visit happened. It is charged (${$}) when the plan resumes.`),
+    cobra: b(`${dio.es} y se cobra una vez (${$}).`, `${dio.en} and is charged once (${$}).`),
+    cobra_luego: b(`${dio.es}. Se cobra (${$}) cuando el plan vuelva.`, `${dio.en}. It is charged (${$}) when the plan resumes.`),
     cierra: b("la visita no se dio y ese mes no se cobra.", "the visit did not happen and that month is not charged."),
     ya_volvio: b("ese cobro ya se devolvió y el mes queda cerrado.", "that charge was already returned and the month is closed."),
   };
