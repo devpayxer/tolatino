@@ -41,7 +41,7 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', KNJ = 'nj_prueba_
     const it = await v1(`select id::text, name->>'es' as es from items where business_id = $1 and module = 'svc' and sell and status = 'live' and removed_at is null and price_cents > 0 and svc_kind = 'fijo' order by items.id limit 1`, [HOG]);
     await q(`update items set template_id = $2 where id = $1`, [it.id, TP.id]);
     const licencia = (o = {}) => q(`insert into licenses (business_id, kind, title, number, status, checked_at, city_id, expires_on, state)
-      select b.id, $2, '{"es":"Prueba","en":"Test"}', 'P-1', $3, now(), b.city_id, $4::date, $5 from businesses b where b.id = $1 returning id::text`, [HOG, o.kind ?? KIND, o.st ?? 'valid', o.vence ?? null, o.estado ?? null]).then((r) => r.rows[0].id);
+      select b.id, $2, '{"es":"Prueba","en":"Test"}', 'P-1', $3, now(), b.city_id, $4::date, $5 from businesses b where b.id = $1 returning id::text`, [HOG, o.kind ?? KIND, o.st ?? 'valid', o.vence ?? (o.st && o.st !== 'valid' ? null : '2031-01-01'), o.estado ?? null]).then((r) => r.rows[0].id);
     const aNJ = async () => { await q(`insert into cities select (jsonb_populate_record(c, '{"id":"nj-prueba","state":"NJ","status":"on"}')).* from cities c where c.id = 'hzl'`); await q(`update businesses set city_id = 'nj-prueba' where id = $1`, [HOG]); };
 
     console.log('A · El estado del cliente (P4)');

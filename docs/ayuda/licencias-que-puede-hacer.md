@@ -16,7 +16,8 @@ cada servicio, **«¿Puede hacerlo por ley?»**. Así sabes si quien te ofrece u
 
 ## Qué pasa en cada caso
 - **Licencia verificada:** sale con su número y la fecha en que se revisó.
-- **En revisión / vencida:** sale así; no cuenta como verificada.
+- **En revisión / vencida:** sale así en la página de sus licencias; no cuenta como verificada y no sale en la tarjeta
+  «¿Puede hacerlo por ley?». Si no le queda ninguna que valga, la tarjeta no sale.
 - **Te ofrecieron algo que no podían hacer por ley:** pídelo en **Ayuda con el trámite** › «Ofreció algo que no podía hacer
   por ley». To'Latino vuelve a revisar todas sus licencias con prioridad. También puedes reportarlo a la Fiscalía de
   Pennsylvania (Attorney General).
@@ -36,6 +37,7 @@ they allowed by law?"**. That way you know whether the person offering you a pro
 
 ### What happens in each case
 - **Verified license:** it shows with its number and the date it was checked.
-- **In review / expired:** it shows that way; it does not count as verified.
+- **In review / expired:** it shows that way on their licenses page; it does not count as verified and does not appear on the
+  "Are they allowed by law?" card. If none of their licenses is valid, the card does not appear.
 - **They offered you something they could not do by law:** ask in **Case help** › "Offered something they could not do by law." To'Latino
   rechecks all their licenses with priority. You can also report it to the Pennsylvania Attorney General.

@@ -27,6 +27,7 @@ público y **solo ella** hace que la página y el buscador digan «con licencia�
 - **Sin licencia, en revisión o vencida** (guardería o cuidado en casa): la página lo dice («No tiene licencia del estado», «Licencia en
   trámite», «Licencia vencida») y **no se piden cupos por la app**: las familias te llaman o te escriben. Tu tarjeta dice «Llama para pedir
   cupo».
+- **Verificada, pero sin fecha** (una de antes): cuenta 30 días. Escribe hasta cuándo vale en Tu página › Licencias; el equipo la confirma.
 - **To'Latino vence o retira una licencia**: el «con licencia» se quita en ese mismo momento, con el motivo en tu panel.
 - **Todos los cupos en 0**: la tarjeta dice «Lista de espera» y no sales en el filtro «Hay cupo».
 - **Niñera o nana (sin local)**: solo contacto por mensaje o teléfono; To'Latino no verifica antecedentes y tu página no lo promete.
@@ -72,6 +73,7 @@ makes the page and the search say «licensed».
   enrollments).
 - **No license, under review or expired** (daycare or home care): the page says so («Has no state license», «License in process», «License
   expired») and **spots are not requested through the app**: families call you or write to you. Your card says «Call to ask for a spot».
+- **Verified, but without a date** (an older one): it counts for 30 days. Enter its expiration date in Your page › Licenses; the team confirms it.
 - **To'Latino expires or withdraws a license**: the «licensed» label is removed at that same moment, with the reason in your dashboard.
 - **All openings at 0**: the card says «Waitlist» and you don't appear in the «Has openings» filter.
 - **Nanny or sitter (no premises)**: contact by message or phone only; To'Latino doesn't verify background checks and your page doesn't promise

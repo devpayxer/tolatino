@@ -1,8 +1,9 @@
 // 23 dic (Seguridad · S-58) · Guardián licenciaValeUnaSola: si una licencia vale lo dice una sola función, licencia_vale (1234): verificada y con su fecha sin pasar.
-//   (1) todo SQL de la app que lee `licenses` buscando las verificadas (status = 'valid') pregunta también a licencia_vale;
+//   (1) todo SQL de la app que lee `licenses` buscando las verificadas (status = 'valid') pregunta también a licencia_vale (o a licencia_con_fecha, 1235, que la incluye);
 //   (2) next_review (cuándo la vuelve a mirar el equipo) no decide si vale: solo la cola la compara (lib/licencias.ts);
 //   (3) en la base, licencia_vale compara expires_on y la fecha de la ficha de licor en la ciudad, y las marcas de la tarjeta (licencias_refrescar) salen de ella;
-//   (4) el barrido rehace esas marcas al pasar la fecha.
+//   (4) el barrido rehace esas marcas al pasar la fecha;
+//   (5) la tarjeta «¿Puede hacerlo por ley?» (tarjetaLey) cuenta solo las que valen, con lo que respondió licencia_vale.
 // Al revés: pruebas/alreves/alrevesLicenciaVale.cjs. Prueba: pruebas/e2e/licencia-vale.cjs.
 const G = "licenciaValeUnaSola";
 export const NOMBRE = G;
@@ -29,12 +30,14 @@ export function licenciaValeUnaSola({ codigo, existsSync, falla, sinComent, ulti
     if (!/\blicenses\b/.test(t)) continue;
     for (const s of t.split("`")) {
       if (SALVO.some(([a, re]) => a === f && re.test(s))) continue;
-      if (LEE.test(s) && VALIDA.test(s) && !/\blicencia_vale\(/.test(s)) falla(G, f, 0, `lee licencias verificadas sin mirar si valen: agrega «and licencia_vale(l.id)» en «${s.replace(/\s+/g, " ").slice(Math.max(0, s.replace(/\s+/g, " ").search(LEE) - 20)).slice(0, 110)}»`);
+      if (LEE.test(s) && VALIDA.test(s) && !/\blicencia_(?:vale|con_fecha)\(/.test(s)) falla(G, f, 0, `lee licencias verificadas sin mirar si valen: agrega «and licencia_vale(l.id)» en «${s.replace(/\s+/g, " ").slice(Math.max(0, s.replace(/\s+/g, " ").search(LEE) - 20)).slice(0, 110)}»`);
       if (LEE.test(s) && /next_review\s*(?:<|>|between)/.test(s)) falla(G, f, 0, "usa next_review para decidir si una licencia vale: la fecha que manda es expires_on (licencia_vale)");
     }
   }
   const v = String(ultimaFn("licencia_vale") ?? "").replace(/--.*$/gm, "").replace(/\s+/g, " "), r = String(ultimaFn("licencias_refrescar") ?? "");
   if (!/l\.status = 'valid' and \(l\.expires_on is null or l\.expires_on >= fecha_en_ciudad\(l\.city_id, p_at\)\)/.test(v) || !/al\.verified_at is not null and al\.expires_on >= fecha_en_ciudad\(al\.city_id, p_at\)/.test(v) || /next_review/.test(v)) falla(G, M, 0, "licencia_vale ya no pide verificada y con su fecha sin pasar en la ciudad");
+  if (!/^\s*select licencia_vale\(p_licencia, p_at\) and exists \(/.test(String(ultimaFn("licencia_con_fecha") ?? "").replace(/--.*$/gm, ""))) falla(G, "packages/db/migrations/1235_licencia_con_fecha.sql", 0, "licencia_con_fecha ya no empieza por licencia_vale");
   if ((r.match(/licencia_vale\(l\.id\)/g) ?? []).length < 2) falla(G, M, 0, "las marcas «con licencia» de la tarjeta (licencias_refrescar) no salen de licencia_vale");
+  if (!/function tarjetaLey\(todas: LicFila\[\],[^)]*\) \{\s*const lic = todas\.filter\(\(x\) => x\.vale\);/.test(sinComent(LI)) || (sinComent(LI).match(/\btodas\b/g) ?? []).length !== 2 || !/licencia_vale\(l\.id\) as vale`/.test(sinComent(LI))) falla(G, LI, 0, "la tarjeta «¿Puede hacerlo por ley?» cuenta licencias que no valen");
   if (!/not licencia_vale\(l\.id\)[\s\S]{0,900}licencias_refrescar\(\$1\)/.test(sinComent(LI))) falla(G, LI, 0, "el barrido no rehace las marcas de la tarjeta al pasar la fecha");
 }
