@@ -51,9 +51,10 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/idioma.ts': { idioma: asy
   await vence(0); ok(await sale() === SI && await est() === 'ok' && await sello() === 1 && /12 carros/.test(await tarjeta()), 'verificada y en su último día: sale en todas, con su sello y su tarjeta', [await sale(), await est(), await tarjeta()]);
   const compa = async () => JSON.stringify(await X.contextoNegocio(N, 'es', ['menu'], null)).includes('Zorzal'); ok(await compa(), 'y El Compa lo ofrece');
   await vence(-1); ok(await sale() === NO && await est() === 'vencida' && await sello() === 0 && !(await tarjeta()), 'al día siguiente: en pausa en todas, sin sello', [await sale(), await est(), await tarjeta()]);
+  { const f = await AP.autosPublica(N), h = AP.hoyAutos({ ...f, pro: true }, true, ''); ok(f.pausa && !AP.vende(f) && !/prueba de manejo/i.test(JSON.stringify(h)), 'la ficha no ofrece la prueba de manejo', h); }
   ok((await q1(`select v.status || i.status as s from vehicle_listings v join items i on i.id = v.item_id where i.id = $1::bigint and i.removed_at is null`, [it])).s === 'lotlive', 'y nada se borró ni cambió de estado');
   ok(!(await compa()), 'El Compa tampoco lo ofrece');
-  await vence(200); ok(await sale() === SI && await est() === 'ok', 'renovada: vuelve sola');
+  await vence(200); ok(await sale() === SI && await est() === 'ok' && !(await AP.autosPublica(N)).pausa, 'renovada: vuelve sola');
 
   console.log('2 · Las solicitudes');
   const grupo = async (n, h) => (await q1(`insert into class_groups (business_id, city_id, label, starts_on, ends_on, dows, start_min, dur_min, seats_total, purpose) values ($1, 'hzl', '{"es":"Prueba","en":"Test"}', $2::date, $2::date, '{}', $3, 30, 5, 'prueba') returning id::text`, [N, dia(n), h])).id;

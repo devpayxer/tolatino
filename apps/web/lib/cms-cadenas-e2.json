@@ -11451,7 +11451,7 @@
   {"id":"APP-FICHA-FE.e2-b50747669bcb","es":"Ver la ayuda","en":"See the help","max_len":40,"locked":false,"n":1,"donde":["app/(app)/n/[id]/Fe.tsx"]},
   {"id":"APP-FICHA-FE.e2-b77303f56098","es":"REPATRIACIÓN","en":"REPATRIATION","max_len":40,"locked":false,"n":2,"donde":["app/(app)/n/[id]/Fe.tsx","lib/fe-publico.ts"]},
   {"id":"APP-FICHA-FE.e2-ba6222c8c65b","es":"Pedir fecha","en":"Ask for a date","max_len":40,"locked":false,"n":5,"donde":["app/(app)/n/[id]/Fe.tsx","app/(app)/n/[id]/Noche.tsx","app/(app)/n/[id]/inscribirme/Inscribirme.tsx"]},
-  {"id":"APP-FICHA-FE.e2-bafadf7c4f60","es":"Llama","en":"Call","max_len":40,"locked":false,"n":5,"donde":["app/(app)/n/[id]/Dealer.tsx","app/(app)/n/[id]/Fe.tsx","app/(app)/n/[id]/Inmueble.tsx","lib/fiestas-comun.ts"]},
+  {"id":"APP-FICHA-FE.e2-bafadf7c4f60","es":"Llama","en":"Call","max_len":40,"locked":false,"n":6,"donde":["app/(app)/n/[id]/Dealer.tsx","app/(app)/n/[id]/Fe.tsx","app/(app)/n/[id]/Inmueble.tsx","lib/fiestas-comun.ts"]},
   {"id":"APP-FICHA-FE.e2-bdd1415b0fa6","es":"No es terapia médica. Si piensas hacerte daño, llama o escribe al 988.","en":"It is not medical therapy. If you think of hurting yourself, call or text 988.","max_len":120,"locked":false,"n":1,"donde":["app/(app)/n/[id]/Fe.tsx"]},
   {"id":"APP-FICHA-FE.e2-bf3ace8f77d5","es":"en inglés","en":"in English","max_len":40,"locked":false,"n":1,"donde":["app/(app)/n/[id]/Fe.tsx"]},
   {"id":"APP-FICHA-FE.e2-bf9cb9c0b658","es":"Para el servicio no hay que inscribirse ni pagar. Los bautizos y bodas piden fecha.","en":"No signup or payment for the service. Baptisms and weddings need a date.","max_len":130,"locked":false,"n":1,"donde":["app/(app)/n/[id]/Fe.tsx"]},

@@ -30,6 +30,7 @@ export type AutosPublica = {
   fin: boolean; itin: boolean; noCredit: boolean; trade: boolean; casa: boolean; reporta: boolean; garantia: number; lot: number; taxBp: number | null;
   sellos: SelloPub[]; lic: string | null;
   booking: boolean; // 4ie: la prueba de manejo, la oferta, la precalificación y la cita se piden en la app (/n/{id}/ver).
+  pausa: boolean; // S-58 · vende o compra carros y hoy no tiene su licencia al día: la ficha no ofrece la prueba de manejo ni la oferta
   td?: { k: string; v: string }[]; // las columnas de la tarjeta de Hoy (las pone la página)
 };
 export const TOPE_CARROS_FICHA = 40;
@@ -38,14 +39,14 @@ type FilaC = Omit<CarroPub, "puerta" | "est" | "bhph"> & { price: number; taxBp:
 
 export async function autosPublica(negocio: string): Promise<AutosPublica | null> {
   const b = (await db().query<{ id: string; name: string; phone: string | null; foto: string | null; radio: number | null; casaB: boolean; subs: string[]; tipo: string | null; fv: string[]; ca: Record<string, any> | null; plan: string;
-    off: Record<string, unknown> | null; ov: string | null; fin: boolean | null; itin: boolean | null; nc: boolean | null; trade: boolean | null; casa: boolean | null; rep: boolean | null; gar: number | null; lot: number | null; tax: number | null }>(
+    off: Record<string, unknown> | null; ov: string | null; fin: boolean | null; itin: boolean | null; nc: boolean | null; trade: boolean | null; casa: boolean | null; rep: boolean | null; gar: number | null; lot: number | null; an: boolean; tax: number | null }>(
     `select b.id, b.name, b.phone, b.service_radius_mi as radio, b.works_from_home as "casaB", b.filter_values as fv, b.category_attrs as ca, b.modules_off as off,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
             ${TIPO_SQL()} as tipo, coalesce((select array_agg(sc.name->>'es' order by array_position(b.subcategory_ids, sc.id)) from subcategorias_vivas sc where sc.id = any(b.subcategory_ids)), '{}') as subs,
             coalesce((select st.plan from business_stats_cache st where st.business_id = b.id), 'free') as plan,
-            s.kind_override as ov, s.fin, s.itin, s.no_credit as nc, s.trade, s.home_test as casa, s.reports_credit as rep, s.warranty_default as gar, case when anuncio_permitido(b.id, 'auto') then s.lot_total else 0 end as lot,
+            s.kind_override as ov, s.fin, s.itin, s.no_credit as nc, s.trade, s.home_test as casa, s.reports_credit as rep, s.warranty_default as gar, case when an.ok then s.lot_total else 0 end as lot, an.ok as an,
             (select t.parts_bp from tax_rules t where t.city_id = b.city_id and t.category_id = 'NEG-DEALER' and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1) as tax
-       from businesses b left join dealer_settings s on s.business_id = b.id where b.id = $1 and b.status = 'active' and b.category_id = 'NEG-DEALER'`, [negocio])).rows[0];
+       from businesses b left join dealer_settings s on s.business_id = b.id cross join lateral (select anuncio_permitido(b.id, 'auto') as ok) an where b.id = $1 and b.status = 'active' and b.category_id = 'NEG-DEALER'`, [negocio])).rows[0];
   if (!b) return null;
   const [C, S, I, L] = await Promise.all([
     // Solo lo que se ve: en el lote o apartado en persona, a la venta, sin ocultar por el equipo y con su total en la puerta.
@@ -88,12 +89,12 @@ export async function autosPublica(negocio: string): Promise<AutosPublica | null
     // Sin fila todavía: lo que dice hoy la página o lo que se dijo en Publica tu negocio (como herramientaAutos).
     fin: b.fin ?? (itin || onb.own?.fin === "si" || onb.own?.fin === "itin"), itin, noCredit: b.nc ?? fv.includes("sincredito"), trade: b.trade ?? (fv.includes("tradein") || onb.tool?.trade === true),
     casa: b.casa ?? fv.includes("casa"), reporta: b.rep ?? fv.includes("reporta"), garantia: b.gar ?? (garOnb === 6 ? 6 : garOnb > 0 || fv.includes("garantia") ? 3 : 0),
-    lot: Math.max(b.lot ?? 0, carros.length), taxBp: b.tax, sellos: L.rows, lic: L.rows.find((x) => x.kind === "pa_dealer")?.numero ?? null, booking: true,
+    lot: Math.max(b.lot ?? 0, carros.length), taxBp: b.tax, sellos: L.rows, lic: L.rows.find((x) => x.kind === "pa_dealer")?.numero ?? null, booking: true, pausa: !b.an && (conInventario(kind) || kind === "cash"),
   };
 }
 
 const minBy = <T,>(L: T[], f: (x: T) => number) => (L.length ? L.reduce((a, c) => (f(c) < f(a) ? c : a)) : null);
-export const vende = (p: Pick<AutosPublica, "kind" | "pro">) => conInventario(p.kind) && !(p.kind === "broker" && !p.pro);
+export const vende = (p: Pick<AutosPublica, "kind" | "pro" | "pausa">) => conInventario(p.kind) && !p.pausa && !(p.kind === "broker" && !p.pro);
 const pct = (p: AutosPublica, es: boolean) => (p.taxBp != null ? (es ? pctBp(p.taxBp) : pctBp(p.taxBp).replace(" %", "%")) : es ? "impuesto" : "tax");
 
 /* Preguntas por tipo (faq L39–63) con los datos de verdad; la de Tu página gana (lo mezcla la página). */
@@ -148,9 +149,9 @@ export function hoyAutos(p: AutosPublica, es: boolean, hoy: string) {
     : k === "salv" ? [DOOR, { k: E2("TÍTULO", "TITLE"), v: E2("Salvage o reconstruido", "Salvage or rebuilt") }, GRC]
     : k === "mayor" ? [{ k: E2("PRÓXIMA SUBASTA", "NEXT AUCTION"), v: E2("Pregunta", "Ask") }, { k: E2("TARIFA", "FEE"), v: sMin ? `${E2("Desde", "From")} ${usd(sMin.cents)}` : E2("Antes de pujar", "Before bidding") }, { k: E2("ABIERTA", "OPEN TO"), v: p.publica ? E2("Al público", "The public") : E2("Pregunta", "Ask") }]
     : vende(p) ? [DOOR, k === "work" || k === "rv" || k === "lux" || k === "broker" || k === "moto" ? { k: E2("TÍTULO", "TITLE"), v: limpios ? E2("Limpio", "Clean") : E2("Lo dice cada carro", "Each car says") } : ITC, GRC]
-    : k === "cash" || k === "broker" ? [{ k: E2("OFERTA", "OFFER"), v: E2("Gratis, por escrito", "Free, in writing") }, p.negocio.radio ? { k: E2("VA HASTA", "GOES UP TO"), v: `${p.negocio.radio} mi` } : { k: E2("HOY", "TODAY"), v: hoy }, { k: E2("IDIOMA", "LANGUAGE"), v: idi }]
+    : (k === "cash" && !p.pausa) || k === "broker" ? [{ k: E2("OFERTA", "OFFER"), v: E2("Gratis, por escrito", "Free, in writing") }, p.negocio.radio ? { k: E2("VA HASTA", "GOES UP TO"), v: `${p.negocio.radio} mi` } : { k: E2("HOY", "TODAY"), v: hoy }, { k: E2("IDIOMA", "LANGUAGE"), v: idi }]
     : [{ k: E2("PRECIO", "PRICE"), v: sMin ? `${E2("Desde", "From")} ${usd(sMin.cents)}` : E2("Pregunta", "Ask") }, { k: E2("HOY", "TODAY"), v: hoy }, { k: E2("IDIOMA", "LANGUAGE"), v: idi }];
-  const sub = !p.pro ? E2("Llama o pasa para ver el carro o pedir la cita. ", "Call or stop by to see the car or book. ")
+  const sub = p.pausa ? "" : !p.pro ? E2("Llama o pasa para ver el carro o pedir la cita. ", "Call or stop by to see the car or book. ")
     : vende(p) ? E2("La prueba de manejo es gratis; te confirman la hora y el carro te espera. ", "The test drive is free; they confirm the time and the car waits for you. ")
     : k === "cash" ? E2("Te llaman para ver el carro. ", "They call to see the car. ") : "";
   return { cols, sub: `${sub}${b(p.linea)}` };
