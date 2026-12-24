@@ -111,6 +111,8 @@ const ve = (p, t, ms = 25000) => p.getByText(t).first().waitFor({ timeout: ms })
       const f = (await CT.listarCobros({ negocio: N, userId: DUE.id, cobros: true }, { numero: z })).filas[0]; const r2 = await CT.resolverCobro({ negocio: N, userId: DUE.id, cobros: true }, f.id, 'cobro', { motivo: '', monto: 2300 }); ok(r2.ok && r2.devolver === 2300, 'pagado dos veces: hay que devolver $23.00', r2); }
     for (const [V, w] of [[O, 390], [W, 1280]]) { await V.p.goto(panel(z), { waitUntil: 'networkidle' }); ok(await ve(V.p, /Falta devolverle \$23(\.00)?\b/), `panel ${w}: lo que falta devolver`); await cap(V.p, `panel-por-devolver-${w}`); }
     await O.p.getByRole('button', { name: /^Ya le devolví \$23(\.00)?\b/ }).click(); ok(await ve(O.p, /Devuelto al cliente: \$23(\.00)?\b/), 'marcado: queda dicho'); await cap(O.p, 'panel-devuelto-390');
+    { await R.pasoRepartidor(ANA.id, z, 'entregado', 2000, {}); const Q = { negocio: N, userId: DUE.id, cobros: true }, f = (await CT.listarCobros(Q, { numero: z })).filas[0]; await CT.resolverCobro(Q, f.id, 'cobro', { motivo: '', monto: 2000 }); }
+    for (const [V, w] of [[O, 390], [W, 1280]]) { await V.p.goto(panel(z), { waitUntil: 'networkidle' }); ok(await ve(V.p, /se le devolvieron \$3(\.00)? de más/), `panel ${w}: corregido a $20, dice que sobran $3`); await cap(V.p, `panel-corregido-${w}`); }
     await O.p.goto(`${URL_}/panel/${N}/entrega`, { waitUntil: 'networkidle' }); await ve(O.p, /COBROS QUE SUBIERON TARDE/i); await cap(O.p, 'panel-entrega-corte-390');
     ok(!errores.length, 'sin errores en las páginas', errores);
     console.log(`✓ cobro-tardio-reparto-ui: ${n}/${n}`);

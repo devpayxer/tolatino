@@ -81,12 +81,38 @@ export const cuentaAparteSql = (l = "l", o = "o") => `(${l}.outcome = 'cobro' an
   and not (${o}.cash_collected_cents is not null and exists (select 1 from delivery_drivers dm where dm.id = ${o}.driver_id and cuenta_que_queda(dm.user_id) = cuenta_que_queda(${l}.driver_user))))`;
 /* Lo que cambió esa decisión: el monto entero o, si corrige, la diferencia. */
 export const cambioSql = (l = "l") => `(${l}.settled_cents - coalesce(${l}.was_cents, 0))`;
-/* El cliente pagó dos veces: lo que hay que devolverle por esta decisión. Es lo que pasa del total contando lo que ya había cobrado OTRA persona, y nunca más que lo que se dio por cobrado
-   aquí. Lo que no se entregó lo devuelve el equipo (cobro-tardio › POR_DEVOLVER). */
-export const devolverSql = (l = "l", o = "o") => `(case when ${cuentaAparteSql(l, o)} and ${o}.status <> 'cancelled' and coalesce(${o}.status_detail, '') not in ('devuelto', 'dd_perdido', 'dd_cliente') then (
-  select case when p.antes > 0 then greatest(0, least(${cambioSql(l)}, p.antes + ${l}.settled_cents - ${o}.total_cents)) else 0 end
-    from (select coalesce(${o}.cash_collected_cents, 0) + coalesce((select sum(${cambioSql("lz")}) from delivery_late_steps lz where lz.operation_id = ${o}.id and cuenta_que_queda(lz.driver_user) <> cuenta_que_queda(${l}.driver_user)
-            and (lz.resolved_at, lz.id) < (${l}.resolved_at, ${l}.id) and ${cuentaAparteSql("lz", o)}), 0) as antes) p) else 0 end)::int`;
+/* Por pedido y persona cuenta lo ÚLTIMO decidido: una corrección, a más o a menos, sustituye a lo anterior. `hasta`: como estaba al decidirse esa fila (el corte de un día no cambia
+   porque después se decida otra cosa); sin él, como está ahora. */
+const misma = (a: string, b: string) => `cuenta_que_queda(${a}.driver_user) = cuenta_que_queda(${b}.driver_user)`;
+const tras = (a: string, b: string) => `(${a}.resolved_at, ${a}.id) > (${b}.resolved_at, ${b}.id)`;
+export const ultimoCobroSql = (l = "l", hasta?: string) => `not exists (select 1 from delivery_late_steps lu where lu.operation_id = ${l}.operation_id and lu.outcome = 'cobro' and ${misma("lu", l)} and ${tras("lu", l)}${hasta ? ` and not ${tras("lu", hasta)}` : ""})`;
+const primeroSql = (l: string) => `(select row(lf.resolved_at, lf.id) from delivery_late_steps lf where lf.operation_id = ${l}.operation_id and lf.outcome = 'cobro' and ${misma("lf", l)} order by lf.resolved_at, lf.id limit 1)`;
+const sinEntregarSql = (o: string) => `(${o}.status = 'cancelled' or coalesce(${o}.status_detail, '') in ('devuelto', 'dd_perdido', 'dd_cliente'))`;
+/* El cliente pagó dos veces: de lo que cobró esta persona, lo que pasa del total contando lo que cobraron las de antes. */
+const sobraSql = (l: string, o: string, hasta?: string) => `(case when ${cuentaAparteSql(l, o)} and not ${sinEntregarSql(o)} then (
+  select case when p.antes > 0 then greatest(0, least(${l}.settled_cents, p.antes + ${l}.settled_cents - ${o}.total_cents)) else 0 end
+    from (select coalesce(${o}.cash_collected_cents, 0) + coalesce((select sum(lz.settled_cents) from delivery_late_steps lz where lz.operation_id = ${o}.id and not ${misma("lz", l)} and ${cuentaAparteSql("lz", o)}
+            and ${ultimoCobroSql("lz", hasta)}${hasta ? ` and not ${tras("lz", hasta)}` : ""} and ${primeroSql("lz")} < ${primeroSql(l)}), 0) as antes) p) else 0 end)`;
+/* Lo que hay que devolverle al cliente por el PEDIDO, menos lo que ya se le devolvió. Va en la última decisión aparte del pedido; en las demás, 0. Menos que cero: se le devolvió de más.
+   Lo que no se entregó lo devuelve el equipo (quedaSinEntregarSql). */
+export const devolverSql = (l = "l", o = "o") => `(case when ${l}.outcome = 'cobro' and not ${sinEntregarSql(o)} and ${l}.id = (select lv.id from delivery_late_steps lv where lv.operation_id = ${o}.id and ${cuentaAparteSql("lv", o)} order by lv.resolved_at desc, lv.id desc limit 1)
+  then (select sum(${sobraSql("lw", o)}) from delivery_late_steps lw where lw.operation_id = ${o}.id and ${cuentaAparteSql("lw", o)} and ${ultimoCobroSql("lw")})
+     - (select coalesce(sum(lr.returned_cents), 0) from delivery_late_steps lr where lr.operation_id = ${o}.id) else 0 end)::int`;
+/* Lo del negocio en lo anotado aparte: la cuenta de siempre, salvo que haya que devolvérselo al cliente (eso no es propina de nadie). */
+const aparteNegocioSql = (l: string, o: string, hasta?: string) => `greatest(${negocioDeSql(`${l}.settled_cents`, o)}, ${sobraSql(l, o, hasta)})`;
+const enPedidoSql = (l: string, o: string) => `(${negocioDeSql(`${l}.settled_cents`, o)} - case when ${l}.was_cents is null then 0 else ${negocioDeSql(`${l}.was_cents`, o)} end)`;
+/* Lo que esa decisión movió en el corte de su día: el monto o, si corrige, la diferencia con la anterior (también si baja). */
+export const mueveSql = (l = "l", o = "o") => `(case when ${l}.in_order then ${enPedidoSql(l, o)}
+  else ${aparteNegocioSql(l, o, l)} - coalesce((select ${aparteNegocioSql("la", o, "la")} from delivery_late_steps la where la.operation_id = ${o}.id and la.outcome = 'cobro' and not la.in_order and ${misma("la", l)} and ${tras(l, "la")}
+    order by la.resolved_at desc, la.id desc limit 1), 0) end)::int`;
+/* Lo que esa persona le entregó al negocio de este pedido, marcado. */
+export const entregadoSql = (l = "l") => `(select coalesce(sum(lh.handed_cents), 0) from delivery_late_steps lh where lh.operation_id = ${l}.operation_id and ${misma("lh", l)})::int`;
+/* Lo que esa persona le debe al negocio por este pedido, con lo último decidido y menos lo ya entregado. Va en su última decisión; en las demás, 0. Menos que cero: entregó de más. */
+export const debeSql = (l = "l", o = "o") => `(case when ${l}.outcome = 'cobro' and (${l}.in_order or ${cuentaAparteSql(l, o)}) and ${ultimoCobroSql(l)} then
+  case when ${l}.in_order then (select sum(${enPedidoSql("li", o)}) from delivery_late_steps li where li.operation_id = ${o}.id and li.outcome = 'cobro' and li.in_order and ${misma("li", l)}) else ${aparteNegocioSql(l, o)} end - ${entregadoSql(l)} else 0 end)::int`;
+/* Cobrado aparte y el pedido no se entregó: lo que falta devolverle de esa persona. Lo que el negocio ya le devolvió no se vuelve a pedir. */
+export const quedaSinEntregarSql = (l = "l") => `greatest(0, least(${l}.settled_cents - (select coalesce(sum(lr.returned_cents), 0) from delivery_late_steps lr where lr.operation_id = ${l}.operation_id and ${misma("lr", l)}),
+  (select sum(lw.settled_cents) from delivery_late_steps lw where lw.operation_id = ${l}.operation_id and lw.outcome = 'cobro' and not lw.in_order and ${ultimoCobroSql("lw")}) - (select coalesce(sum(lr.returned_cents), 0) from delivery_late_steps lr where lr.operation_id = ${l}.operation_id)))::int`;
 /* La cuenta de siempre (suyoSql) sobre un monto cualquiera: lo del negocio. */
 export const negocioDeSql = (x: string, a = "o") => `least(${x}, ${suyoSql(a)})`;
 export const faltaDeSql = (x: string, a = "o") => `(${suyoSql(a)} - ${negocioDeSql(x, a)})`;

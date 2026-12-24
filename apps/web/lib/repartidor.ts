@@ -60,7 +60,7 @@ export async function corteDe(negocio: string, dia: string | null = null): Promi
     const suyo = de(x.id), en = suyo.filter((t) => t.enEsteCorte), mas = (k: "efectivo" | "propina" | "falta") => en.reduce((n, t) => n + t[k], 0);
     return { id: x.id, nombre: x.nombre, tel: x.tel, vehiculo: x.vehiculo, estado: x.estado, enLinea: x.online, codigo: x.estado === "invited" ? x.codigo : null, vence: x.vence,
       hoy: { entregas: x.entregas, efectivo: x.efectivo + mas("efectivo"), propinas: x.propinas + mas("propina"), falta: x.falta + mas("falta"), activos: x.activos },
-      tarde: suyo.map(({ repartidor: _r, falta: _f, ...t }) => t), debe: suyo.filter((t) => t.porEntregar).reduce((n, t) => n + t.efectivo, 0) };
+      tarde: suyo.map(({ repartidor: _r, falta: _f, ...t }) => t), debe: suyo.reduce((n, t) => n + t.debe, 0) };
   });
 }
 

@@ -5,7 +5,7 @@ import { cfgSql } from "./config";
 import { db, tx } from "./db";
 import { usd } from "./dinero-comun";
 import { avisarCierre, cerrarEntrega } from "./repartidor";
-import { cambioSql, cuentaAparteSql, detPanel, devolverSql, efectivoMal, faltaDeSql, KIND_REPARTO, negocioDeSql, NO_COBRES, numVisible, repartirEfectivo } from "./reparto-comun";
+import { cambioSql, cuentaAparteSql, debeSql, detPanel, devolverSql, efectivoMal, entregadoSql, faltaDeSql, KIND_REPARTO, mueveSql, NO_COBRES, numVisible, quedaSinEntregarSql, repartirEfectivo, ultimoCobroSql } from "./reparto-comun";
 import { esSuNegocio, esSuPersona } from "./su-persona";
 
 /* 0829 · El cobro en efectivo que sube tarde. Un repartidor marca «Cobré · Entregado» sin señal y, cuando el paso llega, el pedido ya no es suyo, ya lo cerraron o se canceló.
@@ -130,12 +130,10 @@ export type CobroTardio = {
   /* yaDecidido: lo que ya se le dio por cobrado aparte de este pedido («ya cobró» lo cambia por el monto nuevo). porDevolver: el cliente pagó dos veces y falta devolvérselo. porEntregar: lo decidido que
      el repartidor todavía le debe al negocio. puedeMarcar: quien mira puede marcar las dos cosas. */
   yaDecidido: number | null; porDevolver: number | null; devuelto: number | null; devueltoAt: string | null; porEntregar: number | null; puedeMarcar: boolean;
+  /* Se marcó más de lo que quedó al corregir el monto: se dice, no se resta de nada. */
+  recibidoDeMas: number | null; devueltoDeMas: number | null;
 };
 const Z = (x: string) => `to_char(${x} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
-/* Lo que cada decisión «ya cobró» mueve en el corte: lo del negocio y lo que faltó. En el pedido, la cuenta de siempre; aparte, igual, salvo que haya que devolvérselo al cliente: eso no es
-   propina de nadie. Una corrección mueve solo la diferencia. */
-const MUEVE = `(case when l.in_order then ${negocioDeSql("l.settled_cents")} - coalesce(${negocioDeSql("l.was_cents")}, 0) * (l.was_cents is not null)::int
-  else greatest(${negocioDeSql("l.settled_cents")} - ${negocioDeSql("coalesce(l.was_cents, 0)")}, ${devolverSql()}) end)::int`;
 const FALTO = `(case when l.in_order then ${faltaDeSql("l.settled_cents")} - case when l.was_cents is null then 0 else ${faltaDeSql("l.was_cents")} end else 0 end)::int`;
 const EN_CORTE = `(l.outcome = 'cobro' and (l.in_order or ${cuentaAparteSql()}))`;
 const CASO_SQL = `case when l.cash_cents is null then 'pagado' when o.status = 'cancelled' then 'cancelado'
@@ -144,7 +142,7 @@ const CASO_SQL = `case when l.cash_cents is null then 'pagado' when o.status = '
   when o.alcohol and (alcohol_entrega_motivo(o.id, 'delivery', l.driver_id, o.details) is not null or not repartidor_puede_alcohol(l.driver_user, l.business_id)) then 'alcohol' else 'espera' end`;
 type Fila = { id: string; op: string; numero: string; biz: string; bname: string; ciudad: string; did: string; uid: string; rep: string; activo: boolean; monto: number | null; otro: number | null; total: number; tip: number; caso: Caso; detiene: boolean;
   tel: string | null; dudosa: boolean; desde: string; hasta: string | null; llego: string; status: "open" | "resolved"; outcome: Decision | null; settled: number | null; reason: string | null; como: string | null; dec: string | null; disp: string | null; nota: string | null;
-  cuando: string; actual: string | null; antes: number | null; dev: number; mueve: number; recibido: boolean; devuelto: number | null; devueltoAt: string | null; merc: boolean; inc: string | null; uids: string[]; anotado: number | null; anotadoAt: string | null; lleva: string | null };
+  cuando: string; actual: string | null; antes: number | null; dev: number; debe: number; entregado: number; recibido: boolean; devuelto: number | null; devueltoAt: string | null; merc: boolean; inc: string | null; uids: string[]; anotado: number | null; anotadoAt: string | null; lleva: string | null };
 const FILA_SQL = `select l.id::text, l.operation_id::text as op, o.number as numero, l.business_id as biz, b.name as bname, l.city_id as ciudad, l.driver_id::text as did, l.driver_user::text as uid, d.display_name as rep, d.status = 'active' as activo,
     l.cash_cents as monto, l.other_cents as otro, o.total_cents as total, o.tip_cents as tip, ${CASO_SQL} as caso, l.status = 'open' and l.blocks and o.status = 'confirmed' as detiene, ${Z("l.phone_at")} as tel,
     not l.clock_ok as dudosa, ${Z("a.from_at")} as desde, ${Z("a.to_at")} as hasta, ${Z("l.received_at")} as llego,
@@ -152,7 +150,7 @@ const FILA_SQL = `select l.id::text, l.operation_id::text as op, o.number as num
     case when l.clock_ok then greatest(a.from_at, least(l.phone_at, l.received_at)) else l.received_at end::text as cuando,
     o.cash_collected_cents as anotado, o.cash_collected_at::text as "anotadoAt", (select dx.display_name from delivery_drivers dx where dx.id = o.driver_id and dx.id <> l.driver_id and o.status = 'confirmed') as lleva, o.driver_id::text as actual,
     (select case when x.outcome = 'cobro' and not x.in_order then x.settled_cents end from delivery_late_steps x where x.operation_id = l.operation_id and x.id <> l.id and x.outcome = 'cobro' and cuenta_que_queda(x.driver_user) = cuenta_que_queda(l.driver_user) order by x.resolved_at desc, x.id desc limit 1) as antes,
-    case when l.outcome = 'cobro' and l.returned_at is null then ${devolverSql()} else 0 end as dev, case when ${EN_CORTE} then ${MUEVE} else 0 end as mueve, l.handed_at is not null as recibido, l.returned_cents as devuelto, ${Z("l.returned_at")} as "devueltoAt", o.kind = 'market_order' as merc, l.incident_id::text as inc,
+    ${devolverSql()} as dev, ${debeSql()} as debe, ${entregadoSql()} as entregado, l.handed_at is not null as recibido, l.returned_cents as devuelto, ${Z("l.returned_at")} as "devueltoAt", o.kind = 'market_order' as merc, l.incident_id::text as inc,
     array(select x.driver_user::text from delivery_late_steps x where x.operation_id = l.operation_id) as uids
   from delivery_late_steps l join delivery_assignments a on a.id = l.assignment_id join operations o on o.id = l.operation_id join businesses b on b.id = l.business_id join delivery_drivers d on d.id = l.driver_id`;
 const PROPIO: Bi = { es: "Este cobro es tuyo o de una cuenta tuya: lo decide otra persona.", en: "This payment is yours or from an account of yours: someone else has to decide it." };
@@ -185,7 +183,8 @@ async function puedeMarcar(c: Q, f: Fila, q: Decisor): Promise<Bi | null> {
 const vista = (f: Fila, p: { puede: Decision[]; porque: Bi | null; puedeMarcar: boolean }): CobroTardio => ({
   id: f.id, numero: f.numero, negocio: { id: f.biz, nombre: f.bname }, repartidor: { nombre: f.rep, enEquipo: f.activo }, monto: f.monto, otroMonto: f.otro, total: f.total, propina: f.tip, caso: f.caso, detiene: f.detiene,
   horaTelefono: f.tel, horaDudosa: f.dudosa, tuvoDesde: f.desde, tuvoHasta: f.hasta, llego: f.llego, estado: f.status === "open" ? "abierto" : "decidido", decision: f.outcome, montoDecidido: f.settled, motivo: f.reason, decidioEquipo: f.como === "admin", decididoAt: f.dec,
-  desacuerdo: f.disp, notaRepartidor: f.nota, anotado: f.anotado, loLleva: f.lleva, yaDecidido: f.antes, porDevolver: f.dev > 0 ? f.dev : null, devuelto: f.devuelto, devueltoAt: f.devueltoAt, porEntregar: !f.recibido && f.mueve > 0 ? f.mueve : null, ...p });
+  desacuerdo: f.disp, notaRepartidor: f.nota, anotado: f.anotado, loLleva: f.lleva, yaDecidido: f.antes, porDevolver: f.dev > 0 ? f.dev : null, devuelto: f.devuelto, devueltoAt: f.devueltoAt, porEntregar: f.debe > 0 ? f.debe : null,
+  recibidoDeMas: Math.min(f.entregado, -f.debe) > 0 ? Math.min(f.entregado, -f.debe) : null, devueltoDeMas: f.dev < 0 ? -f.dev : null, ...p });
 const verFila = async (f: Fila, q: Decisor): Promise<CobroTardio> => vista(f, { ...(await puedeDecidir(db(), f, q)), puedeMarcar: f.outcome === "cobro" && (await puedeMarcar(db(), f, q)) === null });
 export const POR_PAGINA = 30;
 /* El panel ve lo de SU negocio; el equipo, lo de las ciudades de su rol. Los abiertos (el más viejo primero) o los ya decididos (el último primero). Por cursor. */
@@ -201,7 +200,7 @@ export async function listarCobros(q: Decisor, o: { decididos?: boolean; numero?
 /* El cliente pagó dos veces y nadie marcó que se le devolvió: sale hasta que se marca, el más viejo primero. */
 export async function listarPorDevolver(q: Decisor, o: { numero?: string | null; antes?: string | null } = {}): Promise<{ filas: CobroTardio[]; mas: string | null }> {
   const equipo = "equipo" in q, cur = o.antes && ID.test(o.antes) ? o.antes : null;
-  const L = (await db().query<Fila>(`${FILA_SQL} where ($1::text is null or l.business_id = $1) and (cardinality($2::text[]) = 0 or l.city_id = any($2::text[])) and l.outcome = 'cobro' and not l.in_order and l.returned_at is null and ${devolverSql()} > 0
+  const L = (await db().query<Fila>(`${FILA_SQL} where ($1::text is null or l.business_id = $1) and (cardinality($2::text[]) = 0 or l.city_id = any($2::text[])) and l.outcome = 'cobro' and not l.in_order and ${devolverSql()} > 0
       and ($3::text is null or o.number = $3) and ($4::bigint is null or l.id > $4::bigint) order by l.id limit ${POR_PAGINA + 1}`, [equipo ? null : q.negocio, equipo ? q.equipo.cities : [], o.numero ?? null, cur])).rows;
   const filas: CobroTardio[] = [];
   for (const f of L.slice(0, POR_PAGINA)) filas.push(await verFila(f, q));
@@ -209,14 +208,15 @@ export async function listarPorDevolver(q: Decisor, o: { numero?: string | null;
 }
 
 /* ── El corte ── */
-/* Lo decidido entra en el corte del día en que se decide (hora del negocio), con el día en que se cobró. Sin `dia`, el de hoy, y además lo de otros días que sigue por entregar. */
-export type MovTarde = { cobro: string; numero: string; dia: string; decidido: string; efectivo: number; propina: number; enEsteCorte: boolean; porEntregar: boolean };
+/* Lo decidido entra en el corte del día en que se decide (hora del negocio), con el día en que se cobró. Sin `dia`, el de hoy, y además lo de otros días que sigue por entregar.
+   efectivo: lo que movió esa decisión (una corrección a menos resta). debe: lo que falta entregar del pedido con lo último decidido. deMas: lo entregado que sobra tras corregir. */
+export type MovTarde = { cobro: string; numero: string; dia: string; decidido: string; efectivo: number; propina: number; enEsteCorte: boolean; porEntregar: boolean; recibido: boolean; debe: number; deMas: number };
 export async function efectivoDecidido(negocio: string, dia: string | null): Promise<(MovTarde & { repartidor: string; falta: number })[]> {
   return (await db().query<MovTarde & { repartidor: string; falta: number }>(`select * from (
       select l.id::text as cobro, o.number as numero, case when l.in_order then o.driver_id else l.driver_id end::text as repartidor, to_char(l.cash_at at time zone c.timezone, 'YYYY-MM-DD') as dia, to_char(l.resolved_at at time zone c.timezone, 'YYYY-MM-DD') as decidido,
-             m.e as efectivo, ${cambioSql()} - m.e as propina, ${FALTO} as falta, (l.resolved_at at time zone c.timezone)::date = coalesce($2::date, (now() at time zone c.timezone)::date) as "enEsteCorte", l.handed_at is null and m.e > 0 as "porEntregar"
-        from delivery_late_steps l join operations o on o.id = l.operation_id join cities c on c.id = l.city_id cross join lateral (select ${MUEVE} as e) m
-       where l.business_id = $1 and ${EN_CORTE} and ($2::date is null and (l.handed_at is null or l.resolved_at > now() - interval '2 days') or l.resolved_at >= $2::date - interval '2 days' and l.resolved_at < $2::date + interval '3 days')) t
+             m.e as efectivo, ${cambioSql()} - m.e as propina, ${FALTO} as falta, (l.resolved_at at time zone c.timezone)::date = coalesce($2::date, (now() at time zone c.timezone)::date) as "enEsteCorte", k.debe > 0 as "porEntregar", l.handed_at is not null as recibido, greatest(0, k.debe) as debe, greatest(0, least(${entregadoSql()}, -k.debe)) as "deMas"
+        from delivery_late_steps l join operations o on o.id = l.operation_id join cities c on c.id = l.city_id cross join lateral (select ${mueveSql()} as e) m cross join lateral (select ${debeSql()} as debe) k
+       where l.business_id = $1 and ${EN_CORTE} and ($2::date is null and (l.handed_at is null or l.resolved_at > now() - interval '2 days' or exists (select 1 from delivery_late_steps z where z.operation_id = l.operation_id and z.resolved_at > l.handed_at)) or l.resolved_at >= $2::date - interval '2 days' and l.resolved_at < $2::date + interval '3 days')) t
     where t."enEsteCorte" or $2::date is null and t."porEntregar" order by t.cobro::bigint`, [negocio, dia])).rows;
 }
 type Marca = { ok: true; ya?: true } | No;
@@ -232,10 +232,10 @@ async function marcar(q: Decisor, id: string, monto: number, que: "recibido" | "
     await c.query(`select 1 from delivery_late_steps where id = $1::bigint for update`, [id]);
     const f = (await c.query<Fila>(`${FILA_SQL} where l.id = $1::bigint`, [id])).rows[0]!, mal = await puedeMarcar(c, f, q);
     if (mal) return { ok: false, msg: mal };
-    if (que === "recibido" ? f.recibido : f.devuelto !== null) return { ok: true, ya: true };
-    const hay = que === "recibido" ? f.mueve : f.dev;
+    const hay = que === "recibido" ? f.debe : f.dev;
+    if (hay <= 0 && (que === "recibido" ? f.recibido : f.devuelto !== null)) return { ok: true, ya: true };
     if (hay <= 0 || hay !== Number(monto)) return CAMBIO;
-    await c.query(que === "recibido" ? `update delivery_late_steps set handed_at = now(), handed_by = $2::uuid, handed_cents = $3::int where id = $1::bigint` : `update delivery_late_steps set returned_at = now(), returned_by = $2::uuid, returned_cents = $3::int where id = $1::bigint`, [id, quien, hay]);
+    await c.query(que === "recibido" ? `update delivery_late_steps set handed_at = now(), handed_by = $2::uuid, handed_cents = coalesce(handed_cents, 0) + $3::int where id = $1::bigint` : `update delivery_late_steps set returned_at = now(), returned_by = $2::uuid, returned_cents = coalesce(returned_cents, 0) + $3::int where id = $1::bigint`, [id, quien, hay]);
     const accion = `pedido.cobro_${que}`, despues = { cobro: id, pedido: numVisible(f.numero), monto: hay, repartidor: f.uid };
     if (equipo) await auditar(c, { actor: quien, action: accion, targetKind: "operation", targetId: f.op, city: f.ciudad, after: despues });
     else await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('user', $1, $2, 'operation', $3, $4, $5::jsonb)`, [quien, accion, f.op, f.ciudad, JSON.stringify(despues)]);
@@ -286,7 +286,10 @@ export async function resolverCobro(q: Decisor, id: string, decision: Decision, 
     }
     // Si otro cobro del mismo pedido sigue en la cola del equipo sin caso propio, hereda este: no se cierra.
     const hereda = f.inc ? (await c.query(`update delivery_late_steps set incident_id = $3::bigint where id = (select x.id from delivery_late_steps x where x.operation_id = $1::bigint and x.id <> $2::bigint and x.status = 'open' and x.team_at is not null and x.incident_id is null order by x.id limit 1)`, [f.op, id, f.inc])).rowCount : 0;
-    if (f.inc && !hereda) {
+    // Si en ese mismo caso está el dinero de otra persona que hay que devolverle al cliente, tampoco: lo cierra quien lo devuelva.
+    const debeDevolver = f.inc && !hereda ? (await c.query(`update delivery_incidents i set note = jsonb_build_object('es', (i.note->>'es') || E'\\n' || $3, 'en', (i.note->>'en') || E'\\n' || $4) where i.id = $1::bigint and i.status = 'open'
+      and exists (select 1 from delivery_late_steps x where x.operation_id = $2::bigint and x.refund_at >= i.created_at)`, [f.inc, f.op, `Decidido lo de ${f.rep}: ${QUE[decision]}. Sigue pendiente devolverle el otro dinero al cliente.`, `${f.rep}'s payment was decided: ${QUE_EN[decision]}. The other money still has to go back to the client.`])).rowCount : 0;
+    if (f.inc && !hereda && !debeDevolver) {
       await c.query(`update delivery_incidents set status = 'resolved', resolution = $2, resolved_by = $3::uuid, resolved_at = now() where id = $1::bigint and status = 'open'`, [f.inc, `Decidido: ${QUE[decision]}`, quien]);
       await c.query(`update queue_items set status = 'decided', decision = 'resuelta', reason = $2, decided_by = $3::uuid, decided_at = now() where queue = 'entrega' and subject_kind = 'delivery_incident' and subject_id = $1 and status = 'open'`, [f.inc, `Decidido: ${QUE[decision]}`, quien]);
     }
@@ -294,7 +297,7 @@ export async function resolverCobro(q: Decisor, id: string, decision: Decision, 
     if (equipo) await auditar(c, { actor: quien, action: "pedido.cobro_tarde", targetKind: "operation", targetId: f.op, city: f.ciudad, before: antes, after: despues, reason: motivo || null });
     else await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('user', $1, 'pedido.cobro_tarde', 'operation', $2, $3, $4::jsonb, $5::jsonb, $6)`, [quien, f.op, f.ciudad, JSON.stringify(antes), JSON.stringify(despues), motivo || null]);
     const otro = toca && f.actual && f.actual !== f.did ? (await c.query<{ uid: string | null }>(`select user_id::text as uid from delivery_drivers where id = $1::bigint and business_id = $2`, [f.actual, f.biz])).rows[0]?.uid ?? null : null;
-    return { ok: true, f, cerro: toca && f.caso === "espera", falta: toca ? ef?.falta ?? 0 : 0, otro, dev: decision === "cobro" ? (await c.query<{ n: number }>(`select ${devolverSql()} as n from delivery_late_steps l join operations o on o.id = l.operation_id where l.id = $1::bigint`, [id])).rows[0]!.n : 0 };
+    return { ok: true, f, cerro: toca && f.caso === "espera", falta: toca ? ef?.falta ?? 0 : 0, otro, dev: decision === "cobro" ? (await c.query<{ n: number }>(`select max(${devolverSql()}) as n from delivery_late_steps l join operations o on o.id = l.operation_id where l.operation_id = $1::bigint`, [f.op])).rows[0]!.n : 0 };
   });
   if (!r.ok) return r;
   if ("ya" in r) return { ok: true, ya: true };
@@ -308,6 +311,7 @@ export async function resolverCobro(q: Decisor, id: string, decision: Decision, 
   return { ok: true, ...(r.cerro ? { cerro: true as const } : {}), ...(r.dev > 0 ? { devolver: r.dev } : {}) };
 }
 const QUE: Record<Decision, string> = { cobro: "ya cobró", no_cobro: "no cobró", sin_efecto: "sin efecto" };
+const QUE_EN: Record<Decision, string> = { cobro: "collected", no_cobro: "did not collect", sin_efecto: "set aside" };
 const QUE_REP: Record<Decision, Bi> = { cobro: { es: "quedó como cobrado por ti", en: "it was recorded as collected by you" }, no_cobro: { es: "dicen que no lo cobraste", en: "they say you did not collect it" }, sin_efecto: { es: "quedó sin efecto", en: "it was set aside" } };
 
 /* ── El repartidor ── */
@@ -350,9 +354,11 @@ export async function cobroDeIncidencias(c: Q, ids: string[]): Promise<Map<strin
 async function alEquipo(c: Q, id: string, que: "decidir" | "devolver" = "decidir"): Promise<string | null> {
   const x = (await c.query<{ id: string; nueva: boolean }>(
     `insert into delivery_incidents (operation_id, driver_user, driver_id, business_id, city_id, kind, note)
-     select l.operation_id, l.driver_user, l.driver_id, l.business_id, l.city_id, 'otro', jsonb_build_object(
-         'es', 'Pedido ' || o.number || ': el repartidor dice que cobró $' || to_char(coalesce(l.other_cents, l.cash_cents) / 100.0, 'FM999990.00') || case when $2 = 'devolver' then ' en efectivo y el pedido no se entregó. Hay que devolverle ese dinero al cliente.' else ' en efectivo y falta decidirlo' || case when l.disputed_at is not null then ' (no está de acuerdo con el negocio)' else '' end || '.' end,
-         'en', 'Order ' || o.number || ': the driver says they collected $' || to_char(coalesce(l.other_cents, l.cash_cents) / 100.0, 'FM999990.00') || case when $2 = 'devolver' then ' in cash and the order was not delivered. That money has to go back to the client.' else ' in cash and it still needs a decision' || case when l.disputed_at is not null then ' (they disagree with the business)' else '' end || '.' end)
+     select l.operation_id, l.driver_user, l.driver_id, l.business_id, l.city_id, 'otro', case when $2 = 'devolver' and ${CORRIGE_CASO} then jsonb_build_object(
+         'es', 'Pedido ' || o.number || ': se corrigió ese cobro. Hay que devolverle al cliente $' || to_char(${quedaSinEntregarSql()} / 100.0, 'FM999990.00') || ' en total por esa persona, no lo que decía antes. Si ya se le devolvió algo, solo cuenta la diferencia.',
+         'en', 'Order ' || o.number || ': that payment was corrected. The client has to get back $' || to_char(${quedaSinEntregarSql()} / 100.0, 'FM999990.00') || ' in total for that person, not the earlier amount. If something was already returned, only the difference counts.') else jsonb_build_object(
+         'es', 'Pedido ' || o.number || ': el repartidor dice que cobró $' || to_char(case when $2 = 'devolver' then ${quedaSinEntregarSql()} else coalesce(l.other_cents, l.cash_cents) end / 100.0, 'FM999990.00') || case when $2 = 'devolver' then ' en efectivo y el pedido no se entregó. Hay que devolverle ese dinero al cliente.' else ' en efectivo y falta decidirlo' || case when l.disputed_at is not null then ' (no está de acuerdo con el negocio)' else '' end || '.' end,
+         'en', 'Order ' || o.number || ': the driver says they collected $' || to_char(case when $2 = 'devolver' then ${quedaSinEntregarSql()} else coalesce(l.other_cents, l.cash_cents) end / 100.0, 'FM999990.00') || case when $2 = 'devolver' then ' in cash and the order was not delivered. That money has to go back to the client.' else ' in cash and it still needs a decision' || case when l.disputed_at is not null then ' (they disagree with the business)' else '' end || '.' end) end
        from delivery_late_steps l join operations o on o.id = l.operation_id where l.id = $1::bigint and (l.status = 'open') = ($2 = 'decidir')
      on conflict (operation_id, kind) where operation_id is not null and status = 'open' do update
        set note = delivery_incidents.note || jsonb_build_object('es', coalesce(delivery_incidents.note->>'es' || E'\\n', '') || (excluded.note->>'es'), 'en', coalesce(delivery_incidents.note->>'en' || E'\\n', '') || (excluded.note->>'en'))
@@ -360,12 +366,15 @@ async function alEquipo(c: Q, id: string, que: "decidir" | "devolver" = "decidir
   if (x?.nueva && que === "decidir") await c.query(`update delivery_late_steps set incident_id = $2::bigint where id = $1::bigint`, [id, x.id]);
   return x?.id ?? null;
 }
-/* «Ya cobró», y el pedido no se entregó (se canceló, volvió a la tienda o se perdió): el equipo recibe el caso para devolverle ese efectivo al cliente. Una vez. */
-const POR_DEVOLVER = `l.outcome = 'cobro' and not l.in_order and l.refund_at is null and (o.status = 'cancelled' or o.status = 'done' and o.status_detail in ('devuelto', 'dd_perdido', 'dd_cliente'))`;
+/* «Ya cobró», y el pedido no se entregó (se canceló, volvió a la tienda o se perdió): el equipo recibe el caso para devolverle ese efectivo al cliente. Una vez por
+   persona, con lo último decidido y sin lo que ya se le devolvió; si después se corrige el monto, el caso dice cuánto es ahora. */
+const CORRIGE_CASO = `exists (select 1 from delivery_late_steps y where y.operation_id = l.operation_id and y.id <> l.id and y.refund_at is not null and cuenta_que_queda(y.driver_user) = cuenta_que_queda(l.driver_user))`;
+const POR_DEVOLVER = `l.outcome = 'cobro' and not l.in_order and l.refund_at is null and (o.status = 'cancelled' or o.status = 'done' and o.status_detail in ('devuelto', 'dd_perdido', 'dd_cliente'))
+  and ${ultimoCobroSql()} and (${quedaSinEntregarSql()} > 0 or ${CORRIGE_CASO})`;
 async function porDevolver(id: string): Promise<boolean> {
   const inc = await tx(async (c) => {
     await c.query(`select 1 from operations where id = (select operation_id from delivery_late_steps where id = $1::bigint) for update`, [id]);
-    if (!(await c.query(`update delivery_late_steps l set refund_at = now() from operations o where o.id = l.operation_id and l.id = $1::bigint and ${POR_DEVOLVER}`, [id])).rowCount) return null;
+    if (!(await c.query(`update delivery_late_steps l set refund_at = clock_timestamp() from operations o where o.id = l.operation_id and l.id = $1::bigint and ${POR_DEVOLVER}`, [id])).rowCount) return null;
     return alEquipo(c, id, "devolver");
   });
   if (inc) await (await import("./repartidor-admin")).incidenciaACola(inc, true).catch(() => undefined);

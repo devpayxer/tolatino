@@ -159,11 +159,11 @@ begin
     return new;
   end if;
   if old.status = 'resolved' and new.other_cents is distinct from old.other_cents then raise exception 'cobro tardío: lo decidido ya no cambia'; end if;
-  -- Lo que se marca después de decidir «ya cobró»: el efectivo recibido y lo devuelto al cliente. Una vez cada cosa, y nunca quien declaró un cobro de ese pedido.
-  if old.handed_at is not null and (new.handed_at, new.handed_by, new.handed_cents) is distinct from (old.handed_at, old.handed_by, old.handed_cents)
-     or old.returned_at is not null and (new.returned_at, new.returned_by, new.returned_cents) is distinct from (old.returned_at, old.returned_by, old.returned_cents) then raise exception 'cobro tardío: lo marcado ya no cambia'; end if;
+  -- Lo que se marca después de decidir «ya cobró»: el efectivo recibido y lo devuelto al cliente. Nunca baja ni se desmarca (solo se le suma lo que falte después), y nunca lo marca quien declaró un cobro de ese pedido.
+  if old.handed_at is not null and (new.handed_at, new.handed_by, new.handed_cents) is distinct from (old.handed_at, old.handed_by, old.handed_cents) and not coalesce(new.handed_cents > old.handed_cents, false)
+     or old.returned_at is not null and (new.returned_at, new.returned_by, new.returned_cents) is distinct from (old.returned_at, old.returned_by, old.returned_cents) and not coalesce(new.returned_cents > old.returned_cents, false) then raise exception 'cobro tardío: lo marcado ya no cambia'; end if;
   if exists (select 1 from delivery_late_steps x where x.operation_id = new.operation_id
-               and (old.handed_at is null and cuenta_que_queda(x.driver_user) = cuenta_que_queda(new.handed_by) or old.returned_at is null and cuenta_que_queda(x.driver_user) = cuenta_que_queda(new.returned_by))) then
+               and (new.handed_cents is distinct from old.handed_cents and cuenta_que_queda(x.driver_user) = cuenta_que_queda(new.handed_by) or new.returned_cents is distinct from old.returned_cents and cuenta_que_queda(x.driver_user) = cuenta_que_queda(new.returned_by))) then
     raise exception 'cobro tardío: no lo marca el repartidor' using errcode = '23514', hint = 'cobro_propio';
   end if;
   if (to_jsonb(new) - array['other_cents', 'changes', 'changed_at', 'refund_at', 'warned_at', 'team_at', 'alert_at', 'incident_id', 'business_id', 'city_id', 'handed_at', 'handed_by', 'handed_cents', 'returned_at', 'returned_by', 'returned_cents'])

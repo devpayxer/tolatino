@@ -122,7 +122,7 @@ Un repartidor sin señal marca que cobró y, cuando llega, el pedido ya es de ot
 
 - Lo decide el dueño o quien tiene **Cobros**; el propio repartidor, nunca. Con alcohol sin identificación revisada, o si el repartidor no está de acuerdo, decide el equipo de To'Latino.
 - **Por devolver**: si el cliente pagó dos veces o el pedido no se entregó, devuélvele en persona y toca **Ya le devolví**.
-- **En el efectivo**: lo decidido cuenta el día en que se decide. Cuando tu repartidor te lo entregue, toca **Ya me lo entregó**.
+- **En el efectivo**: lo decidido cuenta el día en que se decide. Cuando tu repartidor te lo entregue, toca **Ya me lo entregó**. Si después se corrige el monto, por entregar y por devolver cuenta lo último decidido, menos lo que ya marcaste; si marcaste de más, sale dicho y lo aclaras con esa persona.
 - **Antes de quitarle un pedido en efectivo** a alguien que no contesta, llámale: puede que ya lo haya cobrado.
 - Si nadie decide: te recordamos a las 2 horas y a las 24 horas lo ve el equipo de To'Latino.
 
@@ -245,6 +245,6 @@ A driver with no signal marks that they collected and, when it arrives, the orde
 
 - The owner or someone with **Payouts** decides; never the driver themselves. With alcohol and no ID check, or if the driver disagrees, the To'Latino team decides.
 - **To give back**: if the customer paid twice or the order was not delivered, give it back in person and tap **I gave back**.
-- **In the cash count**: a decision counts on the day it is made. When your driver hands it in, tap **I received it**.
+- **In the cash count**: a decision counts on the day it is made. When your driver hands it in, tap **I received it**. If the amount is corrected later, what is left to hand in and to give back follows the last decision, minus what you already marked; if you marked too much, it says so and you sort it out with that person.
 - **Before taking a cash order away** from someone who is not answering, call them: they may already have collected.
 - If nobody decides: we remind you after 2 hours and after 24 hours the To'Latino team sees it.
