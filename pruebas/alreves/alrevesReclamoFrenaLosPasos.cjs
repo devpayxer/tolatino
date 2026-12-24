@@ -8,7 +8,7 @@ const casos = [
   [F, (o) => o.replace(X, '').replace('if (paso === "llego") { if (o.detail) return ya;', (z) => `${z} ${X}`), null, 'antes de todos los pasos'],
   [F, (o) => { const i = o.lastIndexOf(X); return o.slice(0, i) + o.slice(i + X.length); }, null, 'citaCambio mueve la hora'],
   [E, "status in ('open', 'escalated')`, [opId]", "status = 'open'`, [opId]", 'está en revisión'],
-  [A, 'if (noAtendio && dec === "no") await avisarSiAtendio(numero); else ', '', 'con su plazo'],
+  [A, 'if (noAtendio && dec === "no") await (await import("./citas-no-atendida")).avisarSiAtendio(numero); else ', '', 'con su plazo'],
 ];
 for (const [f, a, b, dice] of casos) {
   const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8'); total++;

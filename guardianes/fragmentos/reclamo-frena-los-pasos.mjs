@@ -12,5 +12,5 @@ export function reclamoFrenaLosPasos({ falla, sinComent }) {
   else if (conf < 0 || i < conf || primero < 0 || i > primero || belleza < 0 || i > belleza) falla(NOMBRE, F, 0, "el freno va antes de todos los pasos de una cita confirmada, no dentro de uno");
   const c = fn("citaCambio"), j = c.indexOf(FRENO), m = c.indexOf("moverHora(");
   if (j < 0 || m < 0 || j > m) falla(NOMBRE, F, 0, "citaCambio mueve la hora con el reclamo abierto");
-  if (!sinComent(A).includes('if (noAtendio && dec === "no") await avisarSiAtendio(numero);')) falla(NOMBRE, A, 0, "«sí se atendió» no le llega al cliente con su plazo");
+  if (!sinComent(A).includes('if (noAtendio && dec === "no") await (await import("./citas-no-atendida")).avisarSiAtendio(numero);')) falla(NOMBRE, A, 0, "«sí se atendió» no le llega al cliente con su plazo");
 }

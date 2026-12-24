@@ -4,6 +4,7 @@
    · Ningún cálculo recorta un total a $0: si una opción resta tanto como el precio o más, ese total no vale (null) y no se muestra ni se reserva.
    Lo que sí se recorta a 0 en otras partes no pasa por aquí: lo que queda de una devolución, un cupón o un crédito sobre un total ya válido.
    Comparado (regla 4): Thumbtack y Angi (el profesional declara el presupuesto gratis) y Eventbrite (la entrada «Free» es un tipo, no un precio en 0). */
+import { usd } from "./dinero-comun";
 export function totalSinRecorte(base: number, cambios: readonly number[] = []): number | null {
   if (!Number.isFinite(base) || base < 0 || !cambios.every((p) => Number.isFinite(p))) return null;
   const t = cambios.reduce((a, p) => a + p, base);
@@ -51,13 +52,12 @@ export const precioCambio = (visto: unknown, s: VeGratis): Bi | null => (visto =
    se acortó, la reserva no se crea: se dice lo nuevo, la pantalla se refresca y la persona decide. Si bajaron, se aplica lo más bajo sin preguntar. El total ya trae opciones, extras y el
    precio de la persona. Sin `visto` (una página abierta de antes) no se compara. Guardián precioVistoAlReservar. */
 export type Visto = { total: number; dep?: number; cxh?: number };
-const plata = (c: number) => (c % 100 ? `$${(c / 100).toFixed(2)}` : `$${c / 100}`);
 export function subioLoVisto(v: unknown, ahora: { total: number; dep?: number; cxh?: number; pct?: boolean }): Bi | null {
   const x = v as Visto | null | undefined, n = (z: unknown): z is number => typeof z === "number" && Number.isInteger(z) && z >= 0;
   if (!x || !n(x.total)) return null;
-  const dep = ahora.dep ?? 0, v1 = (c: number) => (ahora.pct ? `${c / 100}%` : plata(c)), es: string[] = [], en: string[] = [];
+  const dep = ahora.dep ?? 0, v1 = (c: number) => (ahora.pct ? `${c / 100}%` : usd(c)), es: string[] = [], en: string[] = [];
   if (ahora.total > x.total) { es.push(`el precio ahora es ${v1(ahora.total)} (viste ${v1(x.total)})`); en.push(`the price is now ${v1(ahora.total)} (you saw ${v1(x.total)})`); }
-  if (n(x.dep) && dep > x.dep) { es.push(`el depósito ahora es ${plata(dep)}${x.dep ? ` (viste ${plata(x.dep)})` : ""}`); en.push(`the deposit is now ${plata(dep)}${x.dep ? ` (you saw ${plata(x.dep)})` : ""}`); }
+  if (n(x.dep) && dep > x.dep) { es.push(`el depósito ahora es ${usd(dep)}${x.dep ? ` (viste ${usd(x.dep)})` : ""}`); en.push(`the deposit is now ${usd(dep)}${x.dep ? ` (you saw ${usd(x.dep)})` : ""}`); }
   if (dep > 0 && n(x.cxh) && ahora.cxh != null && ahora.cxh > x.cxh) { es.push(`cancelar gratis ahora es hasta ${ahora.cxh} h antes (viste ${x.cxh} h)`); en.push(`free cancellation is now up to ${ahora.cxh} h before (you saw ${x.cxh} h)`); }
   return es.length ? { es: `Algo cambió mientras reservabas: ${es.join("; ")}. No se reservó ni se cobró nada. Si estás de acuerdo, envíala otra vez.`, en: `Something changed while you were booking: ${en.join("; ")}. Nothing was booked or charged. If you agree, send it again.` } : null;
 }

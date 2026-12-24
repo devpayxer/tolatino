@@ -1,6 +1,6 @@
 import "server-only";
 import { cfgSql, valor } from "./config";
-import { horasTxt, limiteAviso, type Limite } from "./plazo-txt";
+import { horasTxt } from "./plazo-txt";
 import { COLA_AYUDA_SQL } from "./colas";
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
@@ -527,7 +527,7 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
       en: `Replied. ${money(L.salio)} went back to their card${L.va ? ` and ${money(L.va)} is on its way` : ""}; Stripe could not refund ${money(falta)}. The person sees what was really refunded; settle the rest with them at the shop.` } };
   }
   // S-85 · Dijo que sí lo atendieron: al cliente, qué dijo y hasta cuándo pedir la revisión antes de que la cita se cierre.
-  if (noAtendio && dec === "no") await avisarSiAtendio(numero); else await avisarAyudaCita(numero, "help_reply");
+  if (noAtendio && dec === "no") await (await import("./citas-no-atendida")).avisarSiAtendio(numero); else await avisarAyudaCita(numero, "help_reply");
   if (noAtendio && dec === "ok") {
     const d = dineroAlNegocio(await (await import("./citas-no-atendida")).devolverNoAtendida(h.op, actorId)), con = !!p && p.status !== "failed";
     return { ok: true, mensaje: { es: `Respondida. La cita quedó cancelada.${con ? d.es : ""}`, en: `Replied. The booking was cancelled.${con ? d.en : ""}` } };
@@ -545,16 +545,6 @@ export async function ayudasCitasNegocio(negocio: string) {
     `select /* pantalla */ o.number as num, coalesce(u.first_name, 'Cliente') as quien, h.reason, coalesce(o.details->>'rubro', case o.kind when 'party' then 'fiesta' when 'trip' then 'trans' when 'night' then 'noche' when 'market_order' then 'merc' when 'hold' then 'tienda' end) as rub, ${ISO(`coalesce(h.widened_at, h.created_at) + make_interval(hours => ${cfgSql("ayuda_negocio_h")})`)} as vence, ${cfgSql("ayuda_negocio_h")} as "plazoH"
        from help_requests h join operations o on o.id = h.operation_id join users u on u.id = h.user_id
       where h.business_id = $1 and h.status = 'open' and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') order by h.created_at limit 10`, [negocio])).rows;
-}
-
-/* S-85 · «Sí se atendió»: la cita espera cita_sinmarcar_h desde la respuesta (lib/citas-salidas › RECLAMO_ABIERTO) y después se cierra; el aviso lleva esa hora. */
-async function avisarSiAtendio(numero: string) {
-  const { LIMITE_SQL } = await import("./citas-salidas"), { avisar } = await import("./avisos");
-  const h = (await db().query<{ uid: string; hnum: string; negocio: string; sal: boolean; hasta: Limite }>(
-    `select h.user_id::text as uid, h.number as hnum, b.name as negocio, o.details->>'rubro' = 'salud' as sal, ${LIMITE_SQL(`(h.reply_at + make_interval(hours => ${cfgSql("cita_sinmarcar_h")}))`, "ci.timezone")} as hasta
-       from help_requests h join operations o on o.id = h.operation_id join businesses b on b.id = h.business_id join cities ci on ci.id = o.city_id
-      where o.number = $1 and h.reason = 'noatendio' and h.status = 'answered'`, [numero])).rows[0];
-  if (h) await avisar(h.uid, h.sal ? "sal_noat_si" : "cita_noat_si", { negocio: h.negocio, hasta: limiteAviso(h.hasta) }, { href: hrefAyuda(numero), ref: ["help", h.hnum] });
 }
 
 /* Avisos de la ayuda con una cita (enlace a su solicitud o al detalle en el panel). */
