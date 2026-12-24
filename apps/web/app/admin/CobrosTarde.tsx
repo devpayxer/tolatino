@@ -7,6 +7,7 @@ import type { CobroTardio } from "@/lib/cobro-tardio";
 import { bloquesCobroTardio, filasCobro, type FormaCobro } from "../_cobro/bloques";
 import { dlvCobroDecidir, dlvCobroDevuelto, dlvCobros, dlvCobrosDevolver } from "./acciones-repartidores";
 import { Toast, useToast } from "./Colas";
+import { cuandoDlv } from "./Repartidores";
 import { useE2 } from "./idioma-admin";
 
 export function CobrosTarde({ desk, numero }: { desk: boolean; numero: string | null }) {
@@ -24,7 +25,7 @@ export function CobrosTarde({ desk, numero }: { desk: boolean; numero: string | 
   if (err) B.push({ type: "note", tone: "danger", icon: "warning", t: err });
   if (elegido) {
     B.push({ type: "note", tone: "ink", icon: "store", t: elegido.negocio.nombre });
-    B.push(...bloquesCobroTardio({ E2, es, x: elegido, forma, set: setForma, off: pend, devuelto: (cobro, monto) => start(async () => {
+    B.push(...bloquesCobroTardio({ E2, es, cuando: (iso) => cuandoDlv(iso, !es), x: elegido, forma, set: setForma, off: pend, devuelto: (cobro, monto) => start(async () => {
       setErr("");
       const r = await dlvCobroDevuelto(cobro, monto).catch(() => null);
       if (!r || !r.ok) { setErr(r?.mensaje ?? E2("No se pudo. Prueba otra vez.", "Could not. Try again.")); void traer(); return; }
@@ -39,7 +40,7 @@ export function CobrosTarde({ desk, numero }: { desk: boolean; numero: string | 
   } else if (d === undefined) B.push({ type: "note", tone: "ink", t: E2("Cargando…", "Loading…") });
   else if (d === null) B.push({ type: "note", tone: "warn", icon: "lock", t: E2("Ver los cobros pide poder editar Repartidores.", "Seeing payments needs edit access to Drivers.") });
   else if (d.filas.length) {
-    B.push({ type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: filasCobro(E2, es, d.filas, (x) => { setSel(x.id); setForma(null); setErr(""); }, true).map((f) => (ver === "decididos" ? { ...f, tag: E2("DECIDIDO", "DECIDED"), tone: "neutral" } : ver === "devolver" ? { ...f, tag: E2("DEVOLVER", "GIVE BACK") } : f)) });
+    B.push({ type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: filasCobro(E2, (iso) => cuandoDlv(iso, !es), d.filas, (x) => { setSel(x.id); setForma(null); setErr(""); }, true).map((f) => (ver === "decididos" ? { ...f, tag: E2("DECIDIDO", "DECIDED"), tone: "neutral" } : ver === "devolver" ? { ...f, tag: E2("DEVOLVER", "GIVE BACK") } : f)) });
     if (d.mas) B.push({ type: "acts", items: [{ l: E2("Ver más", "See more"), v: "secondary", onClick: () => void traer(d.mas!) }] });
   } else B.push({ type: "empty", icon: "check", t: ver === "decididos" ? E2("Sin cobros decididos", "No decided payments") : ver === "devolver" ? E2("Nada por devolver", "Nothing to give back") : E2("Ningún cobro por decidir", "No payments to decide"), s: E2("Aquí sale el efectivo que un repartidor dice que cobró de un pedido que ya no tenía o ya estaba cerrado.", "Cash a driver says they collected for an order they no longer had, or that was already closed, shows here.") });
   return <><PanelBloques bloques={B} h1={desk ? 26 : 22} /><Toast t={toast} desk={desk} /></>;

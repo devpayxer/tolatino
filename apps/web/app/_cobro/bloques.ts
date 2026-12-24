@@ -4,11 +4,11 @@ import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { Caso, CobroTardio, Decision } from "@/lib/cobro-tardio";
 import { usd } from "@/lib/dinero-comun";
 import { numVisible } from "@/lib/reparto-comun";
-import { fechaEn, ZONA_CASA } from "@/lib/zona";
 
 type EF = (es: string, en: string) => string;
 export type FormaCobro = { id: string; d: Decision; motivo: string; monto: number | null };
-export const cuandoCobro = (iso: string | null, es: boolean) => (iso ? fechaEn(iso, es, ZONA_CASA, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/\./g, "") : "—");
+/* La fecha la formatea quien pinta: el panel en la zona de su ciudad, el Super Admin como el resto de Repartidores. */
+export type Cuando = (iso: string) => string;
 export const DECIDIDO = (E2: EF): Record<Decision, string> => ({ cobro: E2("Ya cobró", "Collected"), no_cobro: E2("No cobró", "Did not collect"), sin_efecto: E2("Sin efecto", "Set aside") });
 
 const CASO = (E2: EF, x: CobroTardio): Record<Caso, string> => ({
@@ -26,25 +26,25 @@ export function resumenCobro(E2: EF, x: CobroTardio): string {
   return x.monto === null ? E2(`${x.repartidor.nombre} marcó que lo entregó`, `${x.repartidor.nombre} marked it delivered`) : E2(`${x.repartidor.nombre} dice que cobró ${usd(x.otroMonto ?? x.monto)}`, `${x.repartidor.nombre} says they collected ${usd(x.otroMonto ?? x.monto)}`);
 }
 /* La lista (Hoy, Entrega, Super Admin): una fila por cobro abierto, que abre su pedido. */
-export function filasCobro(E2: EF, es: boolean, L: CobroTardio[], abrir: (x: CobroTardio) => void, conNegocio = false): Fila[] {
-  return L.map((x) => ({ key: `ct${x.id}`, icon: "dollar", t: `${numVisible(x.numero)}${conNegocio ? ` · ${x.negocio.nombre}` : ""}`, s: `${resumenCobro(E2, x)} · ${cuandoCobro(x.llego, es)}`,
+export function filasCobro(E2: EF, cuando: Cuando, L: CobroTardio[], abrir: (x: CobroTardio) => void, conNegocio = false): Fila[] {
+  return L.map((x) => ({ key: `ct${x.id}`, icon: "dollar", t: `${numVisible(x.numero)}${conNegocio ? ` · ${x.negocio.nombre}` : ""}`, s: `${resumenCobro(E2, x)} · ${cuando(x.llego)}`,
     tag: E2("POR DECIDIR", "TO DECIDE"), tone: "action", chev: true, onClick: () => abrir(x) }));
 }
-export function bloquesCobroTardio({ E2, es, x, forma, set, off, decidir, devuelto }: {
-  E2: EF; es: boolean; x: CobroTardio; forma: FormaCobro | null; set: (f: FormaCobro | null) => void; off: boolean; decidir: (f: FormaCobro) => void; devuelto: (cobro: string, monto: number) => void;
+export function bloquesCobroTardio({ E2, es, cuando, x, forma, set, off, decidir, devuelto }: {
+  E2: EF; es: boolean; cuando: Cuando; x: CobroTardio; forma: FormaCobro | null; set: (f: FormaCobro | null) => void; off: boolean; decidir: (f: FormaCobro) => void; devuelto: (cobro: string, monto: number) => void;
 }): Bloque[] {
   const abierto = x.estado === "abierto", quien = x.repartidor.nombre + (x.repartidor.enEquipo ? "" : E2(" (ya no está en el equipo)", " (no longer on the team)"));
   const B: Bloque[] = [{ type: "group", k: abierto ? E2(`COBRO EN EFECTIVO POR DECIDIR · ${numVisible(x.numero)}`, `CASH PAYMENT TO DECIDE · ${numVisible(x.numero)}`) : E2(`COBRO DECIDIDO · ${numVisible(x.numero)}`, `PAYMENT DECIDED · ${numVisible(x.numero)}`) },
     { type: "kv", items: [{ k: E2("LO DICE", "SAID BY"), v: quien },
       ...(x.monto === null ? [] : [{ k: E2("DICE QUE COBRÓ", "SAYS THEY COLLECTED"), v: x.otroMonto === null ? usd(x.monto) : E2(`${usd(x.monto)} y después ${usd(x.otroMonto)}`, `${usd(x.monto)}, later ${usd(x.otroMonto)}`) }, { k: E2("TOTAL DEL PEDIDO", "ORDER TOTAL"), v: usd(x.total) }]),
-      { k: E2("HORA DE SU TELÉFONO", "TIME ON THEIR PHONE"), v: `${cuandoCobro(x.horaTelefono, es)}${x.horaDudosa && x.horaTelefono ? E2(" · no cuadra con cuando lo tuvo", " · does not match when they had it") : ""}` },
-      { k: E2("LLEGÓ AL SISTEMA", "REACHED US"), v: cuandoCobro(x.llego, es) }] }];
+      { k: E2("HORA DE SU TELÉFONO", "TIME ON THEIR PHONE"), v: `${x.horaTelefono ? cuando(x.horaTelefono) : "—"}${x.horaDudosa && x.horaTelefono ? E2(" · no cuadra con cuando lo tuvo", " · does not match when they had it") : ""}` },
+      { k: E2("LLEGÓ AL SISTEMA", "REACHED US"), v: cuando(x.llego) }] }];
   if (!abierto) {
     B.push({ type: "note", tone: "ok", icon: "check", t: `${x.decision ? DECIDIDO(E2)[x.decision] : ""}${x.montoDecidido === null ? "" : ` · ${usd(x.montoDecidido)}`}${x.decidioEquipo ? E2(" · lo decidió el equipo de To'Latino", " · decided by the To'Latino team") : ""}${x.motivo ? ` · ${x.motivo}` : ""}` });
     if (x.porDevolver) {
       B.push({ type: "note", tone: "warn", icon: "dollar", t: E2(`Falta devolverle ${usd(x.porDevolver)} al cliente, en persona.`, `${usd(x.porDevolver)} still has to go back to the customer, in person.`) });
       if (x.puedeMarcar) B.push({ type: "acts", items: [{ l: E2(`Ya le devolví ${usd(x.porDevolver)}`, `I gave back ${usd(x.porDevolver)}`), v: "primary", icon: "check", off, onClick: () => { if (window.confirm(E2(`¿Ya le devolviste ${usd(x.porDevolver!)} al cliente?`, `Did you give ${usd(x.porDevolver!)} back to the customer?`))) devuelto(x.id, x.porDevolver!); } }] });
-    } else if (x.devueltoAt && x.devuelto !== null) B.push({ type: "note", tone: "ok", icon: "check", t: E2(`Devuelto al cliente: ${usd(x.devuelto)} · ${cuandoCobro(x.devueltoAt, es)}`, `Given back to the customer: ${usd(x.devuelto)} · ${cuandoCobro(x.devueltoAt, es)}`) });
+    } else if (x.devueltoAt && x.devuelto !== null) B.push({ type: "note", tone: "ok", icon: "check", t: E2(`Devuelto al cliente: ${usd(x.devuelto)} · ${cuando(x.devueltoAt)}`, `Given back to the customer: ${usd(x.devuelto)} · ${cuando(x.devueltoAt)}`) });
     return B;
   }
   if (x.yaDecidido !== null) B.push({ type: "note", tone: "warn", icon: "info", t: E2(`Ya se le dio por cobrado ${usd(x.yaDecidido)} de este pedido. «Ya cobró» lo cambia por el monto nuevo; no se suma.`, `${usd(x.yaDecidido)} was already recorded for this order. “Collected” replaces it with the new amount; it is not added.`) });
