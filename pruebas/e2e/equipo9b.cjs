@@ -268,11 +268,11 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
       for (const [quien, x] of [['su fusionada', AY.G], ['su propia cuenta', AY.H]]) {
         ok((await ACO.decidirDisputa(x.disp, 'aceptar', 'Prueba equipo9b: el pedido no llegó')).mensaje === DISP && (await ACO.decidirDisputa(x.disp, 'responder', 'The customer received the order as shown in the timeline.')).mensaje === DISP,
           `Disputas: ni «Responder» ni «Aceptar» la de un cobro de ${quien}`);
-        ok((await ACO.decidirRenta(x.renta, false, 'Prueba equipo9b')).mensaje === RENTA && (await ACO.decidirRenta(x.renta, true, 'Prueba equipo9b')).mensaje === RENTA,
+        ok((await ACO.decidirRenta(x.renta, { asunto: 'dano', monto: '0' }, 'Prueba equipo9b')).mensaje === RENTA && (await ACO.decidirRenta(x.renta, { asunto: 'dano', monto: '20' }, 'Prueba equipo9b')).mensaje === RENTA,
           `Daño de renta: ni «Descontar» ni «No descontar» la renta de ${quien}`);
         ok((await AK.alertaDecidir(x.rev, 'ninguno', 'Prueba equipo9b')).mensaje === VALE, `«Elegir cuál vale» no decide el dinero de ${quien} (la revisión de la pasarela de su devolución)`);
       }
-      const rd = await RN.resolverDano(AY.H.rnum, false, H);
+      const rd = await RN.resolverDano(AY.H.rnum, { asunto: 'dano', cents: 0 }, H);
       ok(!rd.ok && rd.msg?.es === RENTA && rd.msg?.en === 'That rental is yours (from your account or one merged with yours): another team member decides the damage.',
         `rentas.ts › resolverDano tampoco libera el depósito de su propia renta (la segunda capa, antes del update)${rd.ok || rd.msg?.es !== RENTA ? ` (${JSON.stringify(rd)})` : ''}`);
       // 30 nov (revisión final de Fable, I1) · Crecimiento › Promotores: nadie del equipo se nombra promotor (el código le daría las recompensas).
@@ -287,7 +287,7 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
         && (await ACO.decidirSop(AY.H.sop, 'Revisamos tu pedido con el negocio', null, null)).mensaje === 'This help request is yours (from your account or one merged with yours): another team member resolves it.'
         && (await ATX.devolverOtraVezTx(AY.G.al, 'Prueba equipo9b')).mensaje === 'That money goes to your account, or one merged with yours: another team member makes the refund.'
         && (await ACO.decidirDisputa(AY.H.disp, 'aceptar', 'Prueba equipo9b: el pedido no llegó')).mensaje === 'That dispute is about a charge of yours (from your account or one merged with yours): another team member decides it.'
-        && (await ACO.decidirRenta(AY.G.renta, false, 'Prueba equipo9b')).mensaje === 'That rental is yours (from your account or one merged with yours): another team member decides the damage.'
+        && (await ACO.decidirRenta(AY.G.renta, { asunto: 'dano', monto: '0' }, 'Prueba equipo9b')).mensaje === 'That rental is yours (from your account or one merged with yours): another team member decides the damage.'
         && (await AK.alertaDecidir(AY.H.rev, 'ninguno', 'Prueba equipo9b')).mensaje === 'That money belongs to your account, or one merged with yours: another team member decides which one counts.'
         && (await ACR.promotorNombrar(`+1${await telDe(H)}`, 'hzl', 'Prueba equipo9b')).mensaje === 'That phone belongs to your account, or one merged with yours: another team member names you as a promoter.', 'los mensajes en inglés');
       SESION.lang = 'es';
@@ -409,8 +409,7 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
             && !(await boton(p, 'Aceptar devolución')), `${w} · Colas › la disputa de un cobro suyo: el candado y sin botones`);
           await p.screenshot({ path: `${OUT}eq9b-disputa-propia-${w}.png`, fullPage: true });
           await p.goto(B + `/admin/colas?caso=${AY.H.renta}`);
-          ok(await contiene(p, 'Esa renta es tuya (de tu cuenta o de una que se juntó con la tuya): el daño lo decide otra persona del equipo.') && !(await boton(p, 'No descontar'))
-            && !(await boton(p, 'Descontar $20')), `${w} · Colas › el daño de su renta: el candado y sin botones`);
+          ok(await contiene(p, 'Esa renta es tuya (de tu cuenta o de una que se juntó con la tuya): el daño lo decide otra persona del equipo.') && !(await boton(p, 'Decidir el daño')), `${w} · Colas › el daño de su renta: el candado y sin botones`);
           await p.screenshot({ path: `${OUT}eq9b-renta-propia-${w}.png`, fullPage: true });
           await p.goto(B + `/admin/planes?tab=ing`);
           // La fila de SU alerta (otras pruebas dejan alertas que sí se deciden: los botones se miran en su fila, no en la página). Estas alertas de prueba no
@@ -439,7 +438,7 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
         await p.goto(B + `/admin/colas?caso=${AY.H.disp}`);
         ok(await espera(() => boton(p, 'Aceptar devolución')) && await boton(p, 'Responder con evidencia') && !(await texto(p)).includes('Esa disputa es de un cobro tuyo'), 'control: Karla ve «Responder» y «Aceptar» en la disputa de Hilda');
         await p.goto(B + `/admin/colas?caso=${AY.H.renta}`);
-        ok(await espera(() => boton(p, 'No descontar')) && !(await texto(p)).includes('Esa renta es tuya'), 'control: Karla ve «Descontar» y «No descontar» en el daño de la renta de Hilda');
+        ok(await espera(() => boton(p, 'Decidir el daño')) && !(await texto(p)).includes('Esa renta es tuya'), 'control: Karla ve «Decidir el daño» en la renta de Hilda');
         await p.goto(B + `/admin/planes?tab=ing`);
         ok(await contiene(p, `Revisión de la pasarela ${TAG}`) && !(await texto(p)).includes('Ese dinero es de tu cuenta, o de una que se juntó con la tuya: lo decide otra persona del equipo.'), 'control: en las alertas de Karla, lo de Hilda no sale como suyo');
         await ctx.close();

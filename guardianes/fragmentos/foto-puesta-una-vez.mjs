@@ -18,7 +18,7 @@ export function fotoPuestaUnaVez({ existsSync, falla, sinComent, archivos, ultim
   // (1)
   const t = fn(sinComent(F), "tomarFotoNueva");
   if (!orden(t, "await c.query(`select 1 from media where id = $1::uuid for update`, [foto]);", "return !!(await c.query(")) falla(G, F, 0, "tomarFotoNueva: primero toma la fila de la foto, en su propia consulta, y después la lee");
-  for (const x of ["m.uploaded_by = $2::uuid", "m.owner_kind = 'user'", "m.status = 'visible'", "m.purged_at is null", "m.created_at > now() - interval '24 hours'", "not exists (select 1 from rentals r where r.damage_photo = m.id)", "not foto_de_un_puesto(m.id)"])
+  for (const x of ["m.uploaded_by = $2::uuid", "m.owner_kind = 'user'", "m.status = 'visible'", "m.purged_at is null", "m.created_at > now() - interval '24 hours'", "not exists (select 1 from rentals r where r.damage_photo = m.id or r.said_photo = m.id)", "not foto_de_un_puesto(m.id)"])
     if (!t.includes(x)) falla(G, F, 0, `tomarFotoNueva: la foto es de quien la manda, sin poner, visible y de las últimas 24 horas (${x})`);
   // (2)
   const p = fn(sinComent(ME), "pesarLinea");
@@ -39,7 +39,7 @@ export function fotoPuestaUnaVez({ existsSync, falla, sinComent, archivos, ultim
   }
   // (5)
   const b = ultimaFn("media_foto_puesta"), s = readFileSync(S, "utf8").replace(/--[^\n]*/g, "");
-  if (!b.includes("old.owner_kind in ('line', 'estimate_line') or exists (select 1 from rentals r where r.damage_photo = old.id)") || !/raise exception [^;]*hint = 'foto_puesta'/.test(b)
+  if (!b.includes("old.owner_kind in ('line', 'estimate_line') or exists (select 1 from rentals r where r.damage_photo = old.id or r.said_photo = old.id)") || !/raise exception [^;]*hint = 'foto_puesta'/.test(b)
     || !/before update of owner_kind, owner_id on media for each row\s+when \(new\.owner_kind is distinct from old\.owner_kind or \(old\.owner_kind <> 'user' and new\.owner_id is distinct from old\.owner_id\)\) execute function media_foto_puesta\(\)/.test(s))
     falla(G, S, 0, "la base no deja cambiar de dueño la foto de una línea, de un estimado ni de un daño");
 }

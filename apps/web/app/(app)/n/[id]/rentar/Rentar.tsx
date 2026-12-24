@@ -51,7 +51,10 @@ export function Rentar({ o, es, yo, pago }: { o: OpcionesRenta; es: boolean; yo:
   };
   const how = [E2("Hoy no se cobra nada: te la apartan 48 horas.", "Nothing today: it is held for 48 hours."),
     E2(`Al recogerla se cobran ${dinero(cost)} de renta y se retiene el depósito de ${dinero(a.dep)}.`, `At pickup ${dinero(cost)} rent is charged and the ${dinero(a.dep)} deposit is held.`),
-    E2(`La devuelves ${back ? fL(back) : "el último día"} y se libera el depósito. Si llega tarde, se cobra un día más; si llega dañada, te enseñan el daño con foto antes de descontar.`, `Return it on ${back ? fL(back) : "the last day"} and the deposit is released. If late, one more day is charged; if damaged, they show you with a photo before deducting.`)];
+    E2(`La devuelves ${back ? fL(back) : "el último día"} y se libera el depósito. Si llega dañada, te enseñan el daño con foto antes de descontar.`, `Return it on ${back ? fL(back) : "the last day"} and the deposit is released. If damaged, they show you with a photo before deducting.`),
+    // S-86 · La regla de los días tarde se dice ANTES de apartar: cuánto, el tope, las 24 horas y que callar acepta.
+    a.dep ? E2(`Cada día tarde cuesta ${dinero(a.precio)}, hasta el depósito de ${dinero(a.dep)}. Ves la cuenta y tienes 24 horas para decir si no estás de acuerdo; si no contestas, queda aceptada y se cobra.`, `Each late day costs ${dinero(a.precio)}, up to the ${dinero(a.dep)} deposit. You see the bill and have 24 hours to say if you disagree; if you do not answer, it counts as accepted and is charged.`)
+      : E2(`Cada día tarde cuesta ${dinero(a.precio)}, hasta ${dinero(cost)} (lo que cuesta tu renta), a esta tarjeta. Ves la cuenta y tienes 24 horas para decir si no estás de acuerdo; si no contestas, queda aceptada y se cobra.`, `Each late day costs ${dinero(a.precio)}, up to ${dinero(cost)} (what your rental costs), on this card. You see the bill and have 24 hours to say if you disagree; if you do not answer, it counts as accepted and is charged.`)];
   const sinDep = a.dep === 0;
   if (sinDep) how[1] = E2(`Al recogerla se cobran ${dinero(cost)} de renta. No pide depósito.`, `At pickup ${dinero(cost)} rent is charged. No deposit.`);
   // 4y-4 · Vehículo: licencia y 21+ en persona; millas incluidas y la de más (se descuenta del depósito con foto del odómetro).

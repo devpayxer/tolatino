@@ -8,7 +8,7 @@ const casos = [
   [F, "m.owner_kind = 'user'", "m.owner_kind in ('user', 'line')", 'sin poner'],
   [F, " and m.created_at > now() - interval '24 hours'", '', 'últimas 24 horas'],
   [F, 'm.uploaded_by = $2::uuid', '$2::uuid is not null', 'de quien la manda'],
-  [F, 'and not exists (select 1 from rentals r where r.damage_photo = m.id)', '', 'sin poner'],
+  [F, 'and not exists (select 1 from rentals r where r.damage_photo = m.id or r.said_photo = m.id)', '', 'sin poner'],
   [F, ' and not foto_de_un_puesto(m.id)', '', 'sin poner'],
   [ME, "if (!(await tomarFotoNueva(c, foto, actorId))) return no(", 'if (!foto) return no(', 'pasa por tomarFotoNueva'],
   [ME, 'l.id = $1::bigint and l.weigh_photo_id = $2::uuid', '$1::bigint > 0 and l.weigh_photo_id = $2::uuid', 'la que ya tiene esa misma línea'],
@@ -16,7 +16,7 @@ const casos = [
   [L + 'encargos.ts', "uploaded_by = $3::uuid and owner_kind = 'user' and private", 'uploaded_by = $3::uuid and private', 'sin partir de una que nadie ha puesto'],
   [L + 'viajes.ts', "uploaded_by = $2 and owner_kind = 'user' and status = 'visible'`, [op, userId, fotos]", "uploaded_by = $2 and owner_kind in ('user', 'trip') and status = 'visible'`, [op, userId, fotos]", 'sin partir de una que nadie ha puesto'],
   [S, "old.owner_kind in ('line', 'estimate_line') or", "old.owner_kind in ('estimate_line') or", 'la base no deja'],
-  [S, "new.owner_kind is distinct from old.owner_kind or", "false or", 'la base no deja'],
+  ['packages/db/migrations/0692_foto_puesta_una_vez.sql', "new.owner_kind is distinct from old.owner_kind or", "false or", 'la base no deja'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

@@ -16,7 +16,7 @@ import { uuidONulo } from "@/lib/llave-sql";
 import { esSuNegocio, esSuPersona, partesDelCaso } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { centavosDeTexto, esCeroTexto, MONTO_MAL } from "@/lib/dinero-comun";
+import { centavosDeTexto, esCeroTexto, leerDinero, MONTO_MAL, usd } from "@/lib/dinero-comun";
 import { acordarRebaja } from "@/lib/ayuda-acuerdo";
 import { etapaConCandado } from "@/lib/ayuda-etapa";
 import { cancelarNoAtendida, devolverNoAtendida } from "@/lib/citas-no-atendida";
@@ -1030,8 +1030,9 @@ export async function decidirNoche(id: string, pausar: boolean, texto: string): 
   return { ok: true, mensaje: pausar ? (mod === "svc" ? E2("En pausa (inscripciones o visitas). El dueño ve el motivo en su panel.", "Paused (sign-ups or visits). The owner sees the reason in their dashboard.") : E2("Mesas y lista en pausa. El dueño ve el motivo en su panel.", "Tables and waitlist paused. The owner sees the reason in their dashboard.")) : E2("Caso cerrado como revisado.", "Case closed as reviewed.") };
 }
 
-/* Daño de una renta (4f-2): descontarlo del depósito o liberarlo. Pide decidir sobre dinero (tx:aprobar). */
-export async function decidirRenta(id: string, cobrar: boolean, texto: string): Promise<ResAdm> {
+/* Una renta por decidir (4f-2; Seguridad · S-86): UN asunto a la vez, de $0 a lo pedido: el daño, los días tarde, la diferencia entre los dos días, la que no se ha devuelto (qué día volvió, o
+   que no volvió) o la que perdió su retención. El caso se cierra cuando no queda ninguno. Pide decidir sobre dinero (tx:aprobar), su ciudad y que no sea suya. */
+export async function decidirRenta(id: string, d: { asunto: import("@/lib/rentas").AsuntoRenta; monto?: string; dia?: string | null }, texto: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
@@ -1048,17 +1049,20 @@ export async function decidirRenta(id: string, cobrar: boolean, texto: string): 
   const x = (await db().query<{ uid: string; cliente: string | null }>(
     `select r.user_id::text as uid, o.user_id::text as cliente from rentals r join operations o on o.id = r.operation_id where r.id = $1::bigint`, [q.subject_id])).rows[0];
   if (await esSuPersona(db(), s.id, x?.uid, x?.cliente)) return no(E2("Esa renta es tuya (de tu cuenta o de una que se juntó con la tuya): el daño lo decide otra persona del equipo.", "That rental is yours (from your account or one merged with yours): another team member decides the damage."));
-  const r = await R.resolverDano(num, !!cobrar, s.id);
-  if (!r.ok) return no(r.msg.es);
-  await tx(async (c) => {
+  const asunto = String(d?.asunto ?? ""), n = asunto === "deposito" ? { ok: true as const, v: 0 } : leerDinero(String(d?.monto ?? ""), { min: 0, max: 100_000, cero: true });
+  if (!n.ok) return no(E2(n.msg.es, n.msg.en));
+  // La decisión, el caso y la auditoría, en la misma transacción: la renta se toma primero y el caso después (el orden de la respuesta del cliente).
+  const r = await R.resolverDano(num, { asunto: asunto as import("@/lib/rentas").AsuntoRenta, cents: n.v, dia: d?.dia ?? null }, s.id, async (c, queda) => {
     const q2 = await abrir(c, s, id);
-    if (typeof q2 === "string") return;
-    await cerrar(c, q2, s, cobrar ? "descontar" : "no_descontar", m);
-    await auditar(c, { actor: s.id, action: cobrar ? "renta.dano_descontar" : "renta.dano_no", targetKind: "rental", targetId: num, city: q.city_id,
-      before: { dano: "sin acuerdo" }, after: { dano: cobrar ? "descontado del depósito" : "no se descuenta · depósito liberado" }, reason: m });
+    if (typeof q2 === "string") return { es: q2, en: q2 };
+    if (!queda) await cerrar(c, q2, s, "decidido", m);
+    await auditar(c, { actor: s.id, action: asunto === "dano" ? (n.v ? "renta.dano_descontar" : "renta.dano_no") : `renta.${asunto}`, targetKind: "rental", targetId: num, city: q.city_id,
+      before: { asunto, estado: "por decidir" }, after: { asunto, cobra: usd(n.v), ...(asunto === "volvio" ? { volvio: d?.dia || "no volvió" } : {}), caso: queda ? "quedan asuntos" : "cerrado" }, reason: m });
+    return null;
   });
+  if (!r.ok) return no(E2(r.msg.es, r.msg.en));
   listo();
-  return { ok: true, mensaje: cobrar ? E2("Descontado del depósito. Los dos ya lo saben.", "Deducted from the deposit. Both of them already know.") : E2("No se descuenta: el depósito se liberó. Los dos ya lo saben.", "Not deducted: the deposit was released. Both of them already know.") };
+  return { ok: true, mensaje: r.queda ? E2("Decidido. El caso sigue abierto: todavía queda algo por resolver.", "Decided. The case stays open: something is still left to settle.") : E2("Decidido. El caso se cerró y los dos ya lo saben.", "Decided. The case is closed and both of them already know.") };
 }
 
 /* 4eg · «Cuidado de niños»: ver los datos del niño exige un rol de Soporte o Admin y escribir el motivo; queda en la auditoría y la

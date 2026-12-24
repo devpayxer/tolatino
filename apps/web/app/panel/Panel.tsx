@@ -243,7 +243,8 @@ function PanelBase({ pst, enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, co
   // solo con su parte: sin «Tu página» ni las cifras ni Tu página / Horario / Fotos; sin «Hoy y pedidos» ni Hoy, ni Clientes, ni la campana
   // (guardián panelPartesSinFuga). El servidor tampoco las manda (lib/panel.ts, datosPanel).
   const tiene = (p: string) => d.kind === "owner" || d.partes.includes("all") || d.partes.includes(p);
-  const pagina = tiene("page"), hoyP = d.sells && tiene("ord");
+  const pagina = tiene("page"), hoyP = (d.sells || d.mods.includes("renta")) && tiene("ord"); // S-86 · en un negocio que solo renta, «La recogió» y «La devolvió» se marcan en Hoy
+  const cadaDia = d.sells || d.mods.includes("renta");
   const kpis = !pagina ? [] : [
     { v: d.kpis.views7.toLocaleString("en-US"), k: E2("VISTAS · 7 D", "VIEWS · 7 D") },
     { v: String(d.kpis.contacts7), k: E2("CONTACTOS", "CONTACTS") },
@@ -324,7 +325,7 @@ function PanelBase({ pst, enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, co
                   {PARTS.filter((p) => p.k === "hor" || p.k === "fotos").map((p) => <span key={p.k}>{navIt(sec === "pag" && ruta.sub === p.k, p.icon, E2(...p.l), () => go("pag", p.k), true)}</span>)}
                 </div> : null}
               </div>
-              {d.sells ? (
+              {cadaDia ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: 1, padding: "0 2px" }}>
                   <span style={{ padding: "6px 10px", font: `700 9px ${MONO}`, letterSpacing: ".16em", color: "rgba(11,14,18,.6)" }}>{E2("CADA DÍA", "EVERY DAY")}</span>
                   {hoyP ? navIt(sec === "hoy", "home", E2("Hoy", "Today"), () => go("hoy")) : null}
@@ -337,7 +338,7 @@ function PanelBase({ pst, enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, co
                   {cobra ? navIt(sec === "pay", "card", E2("Cobros y plan", "Payouts and plan"), () => go("pay", d.cat === "NEG-FOOD" ? null : "plan")) : null}
                 </div>
               ) : null}
-              {d.sells || (!vende && !msgs) ? (
+              {cadaDia || (!vende && !msgs) ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: 1, padding: "0 2px" }}>
                   <span style={{ padding: "6px 10px", font: `700 9px ${MONO}`, letterSpacing: ".16em", color: "rgba(11,14,18,.6)" }}>{E2("TU NEGOCIO", "YOUR BUSINESS")}</span>
                   {cpaIt}

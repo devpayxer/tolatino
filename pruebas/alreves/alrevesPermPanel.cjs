@@ -75,7 +75,7 @@ const casos = [
   ['apps/web/app/panel/acciones.ts', 'const a = await entrar(id, "page"); // PERM · las licencias', 'const a = await entrar(id, "cat"); // PERM · las licencias', 'licenciaAgregar: las licencias son de «Tu página»'],
   // Panel.tsx: las cifras y la barra
   [PX, 'const kpis = !pagina ? [] : [', 'const kpis = [', 'las cifras de arriba del menú (VISTAS · 7 D, CONTACTOS, FUERZA) solo con «Tu página»'],
-  [PX, 'const pagina = tiene("page"), hoyP = d.sells && tiene("ord");', 'const pagina = true, hoyP = d.sells;', 'la barra: pagina = tiene("page")'],
+  [PX, 'const pagina = tiene("page"), hoyP = (d.sells || d.mods.includes("renta")) && tiene("ord");', 'const pagina = true, hoyP = d.sells || d.mods.includes("renta");', 'la barra: pagina = tiene("page")'],
   [PX, '{hoyP ? navIt(sec === "hoy", "home"', '{navIt(sec === "hoy", "home"', 'un enlace de la barra a «hoy» sin su condición'],
   [PX, '{hoyP ? navIt(sec === "cli", "users"', '{navIt(sec === "cli", "users"', 'un enlace de la barra a «cli» sin su condición'],
   [PX, '{pagina ? <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>\n                  {navIt(sec === "pag"', '{true ? <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>\n                  {navIt(sec === "pag"', 'un enlace de la barra a «pag» sin su condición'],

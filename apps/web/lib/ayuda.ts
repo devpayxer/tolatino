@@ -104,7 +104,7 @@ export async function pedirAyuda(userId: string, numero: string, p: AyudaIn): Pr
       if (!o.encargo || !CON_FOTO.includes(reason)) return no("Aquí no se agrega una foto.", "A photo can’t be added here.");
       const m = await c.query(
         `select 1 from media where id = $1::uuid and uploaded_by = $2::uuid and owner_kind = 'user' and private and status = 'visible' and purged_at is null and url = '/api/medios/privada/' || id::text
-            and not exists (select 1 from rentals r where r.damage_photo = media.id) for update`, [foto, userId]);
+            and not exists (select 1 from rentals r where r.damage_photo = media.id or r.said_photo = media.id) for update`, [foto, userId]);
       if (!m.rowCount) return sinFoto();
     }
     // 9t · el tope sale de Configuración (ayuda_tope_dia, 0182), leído en la misma consulta que cuenta.

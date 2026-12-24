@@ -1,11 +1,11 @@
 "use server";
 import { mismoOrigen, yo } from "@/lib/cuenta";
-import { rentaCliente, type QueCliente } from "@/lib/rentas";
+import { rentaCliente, rentaVolvi, type QueCliente } from "@/lib/rentas";
 
-/* La persona sobre su renta: ya no la necesita, un día más, cambiar la tarjeta, decidir sobre un daño, o contestar si se la
+/* La persona sobre su renta: ya no la necesita, un día más, cambiar la tarjeta, decidir sobre un daño o sobre los días tarde, decir que ya la devolvió (S-86), o contestar si se la
    entregan antes de su día (S-70: clave = la propuesta que vio). */
 type Bi = { es: string; en: string };
-const QUE = new Set<QueCliente>(["cancelar", "dia", "tarjeta", "dano_ok", "dano_no", "adelanto_si", "adelanto_no"]);
+const QUE = new Set<QueCliente>(["cancelar", "dia", "tarjeta", "dano_ok", "dano_no", "tarde_ok", "tarde_no", "adelanto_si", "adelanto_no"]);
 /* 9t8 · clave: la del toque de «Un día más» (la misma si se repite el mismo intento; el servidor nunca cobra dos días por una clave).
    29 nov (LAUNCH 9q) · verificar: el banco pide autenticar «un día más»: la pantalla abre la hoja y, al confirmar, solo vuelve a leer
    la renta: nunca vuelve a llamar esta acción (con otra clave cobraría otro día; guardián diaMasConToque). */
@@ -16,4 +16,13 @@ export async function rentaAccion(numero: string, que: QueCliente, pm?: string, 
   if (!QUE.has(que)) return { ok: false, msg: { es: "Esa acción no existe.", en: "That action does not exist." } };
   const r = await rentaCliente(u.id, String(numero ?? ""), que, typeof pm === "string" ? pm : undefined, typeof clave === "string" ? clave : undefined);
   return r.ok ? { ok: true } : { ok: false, msg: r.msg, ...(r.verificar ? { verificar: r.verificar } : {}) };
+}
+/* Seguridad · S-86 · «Ya la devolví»: con la foto (de media, subida por la misma persona) y, en vehículos, las millas del tablero si las escribe. El día y la hora los pone el servidor. */
+export async function rentaDevuelta(numero: string, foto: string, millas: string): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+  if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
+  const u = await yo();
+  if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
+  const m = String(millas ?? "").trim();
+  const r = await rentaVolvi(u.id, String(numero ?? ""), { foto: String(foto ?? ""), millas: m === "" ? null : /^\d{1,7}$/.test(m) ? Number(m) : NaN });
+  return r.ok ? { ok: true } : { ok: false, msg: r.msg };
 }
