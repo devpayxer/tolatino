@@ -1,6 +1,7 @@
 import "server-only";
 import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
+import { pideConfirmar, type CambioPrecio } from "./dinero-comun";
 import { VALOR_TECHO_CENTS } from "./reparto-envios";
 
 /* 9w-12h3 · Super Admin › Repartidores › Lo que no se manda: la lista de prohibidos de los Envíos y Mandaos y el tope del valor declarado (plan
@@ -35,7 +36,7 @@ export async function prohibidosParaEditar(s: Staff): Promise<VistaProhibidos | 
 }
 
 /* Una versión nueva de la lista. `vista`: la versión que vio quien la cambia (null si no había): con el candado, dos cambios a la vez no se pisan. */
-export async function nuevaListaProhibidos(s: Staff, items: ItemProhibido[], maxCents: number, motivo: string, vista: string | null): Promise<{ ok: true; id: string } | { ok: false; msg: Bi }> {
+export async function nuevaListaProhibidos(s: Staff, items: ItemProhibido[], maxCents: number, motivo: string, vista: string | null, confirmado?: CambioPrecio[] | null): Promise<{ ok: true; id: string } | { ok: false; msg: Bi; confirma?: CambioPrecio[] }> {
   if (!s.puede("plan", "aprobar")) return no("No tienes permiso para cambiar esta lista.", "You don't have permission to change this list.");
   if ((s.ciudadesRol ?? s.cities ?? []).length) return no("Esta lista es de toda la plataforma: la cambia un rol de todas las ciudades.", "This list covers the whole platform: a role for all cities changes it.");
   const m = String(motivo ?? "").replace(/\s+/g, " ").trim();
@@ -54,6 +55,9 @@ export async function nuevaListaProhibidos(s: Staff, items: ItemProhibido[], max
     const antes = (await c.query<{ id: string; items: ItemProhibido[]; max: number }>(`select l.id::text, l.items, l.declared_max_cents as max from shipment_prohibited_lists l order by l.id desc limit 1`)).rows[0] ?? null;
     if ((antes?.id ?? null) !== (vista ?? null)) return no("Alguien cambió esta lista mientras la editabas. Vuelve a abrirla para ver la nueva.", "Someone changed this list while you were editing it. Open it again to see the new one.");
     if (antes && antes.items.length === limpios.length && antes.items.every((a, n) => a.k === limpios[n]!.k && a.es === limpios[n]!.es && a.en === limpios[n]!.en) && antes.max === maxCents) return no("No cambió nada: la lista y el valor son los mismos.", "Nothing changed: the list and the value are the same.");
+    // El tope, ya guardado, que cambia diez veces o más se confirma (la pantalla manda `confirmado`, aunque sea null).
+    const pide = confirmado === undefined ? null : pideConfirmar([{ campo: "maximo", nombre: { es: "Valor declarado", en: "Declared value" }, antes: antes?.max, ahora: maxCents }], confirmado);
+    if (pide) return { ok: false as const, msg: pide.mensaje, confirma: pide.confirma };
     const id = (await c.query<{ id: string }>(`insert into shipment_prohibited_lists (items, declared_max_cents, created_by, reason) values ($1::jsonb, $2, $3::uuid, $4) returning id::text`, [JSON.stringify(limpios), maxCents, s.id, m])).rows[0]!.id;
     await auditar(c, { actor: s.id, action: "reparto.prohibidos.nueva", targetKind: "shipment_prohibited_list", targetId: id,
       before: antes ? { lista: antes.id, cosas: antes.items.map((i) => i.k), maxCents: antes.max } : undefined, after: { lista: id, cosas: limpios.map((i) => i.k), maxCents }, reason: m });

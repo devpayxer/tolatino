@@ -13,6 +13,9 @@ const F = { './db': A.D, './avisos': { ...A.avisos, avisarResultado: async () =>
 const cobros = cargarApp('apps/web/lib/cobros.ts', F);
 const CF = cargarApp('apps/web/lib/cobro-fuera.ts', { ...F, './cobros': cobros });
 const G = cargarApp('apps/web/lib/mesa-garantia.ts', { ...F, './cobros': cobros, './cobro-fuera': CF });
+// La lista única de lo que depende de una tarjeta (POR-2) dice también la mesa: su nombre, o null.
+const TD = cargarApp('apps/web/lib/tarjeta-depende.ts', { ...F, './cobros': cobros, './cobro-fuera': CF });
+const guardaMesa = async (quien, pm) => (await TD.verLoQueDepende(quien, pm)).find((d) => d.tipo === 'mesa' && d.modo === 'espera')?.nombre.es ?? null;
 CF.__garantia = G;
 const R = cargarApp('apps/web/lib/reservas.ts', { ...F, './cobros': cobros, './mesa-garantia': G });
 
@@ -62,7 +65,7 @@ let bandera = null, propios = [];
     ok((await pagos(s1.numero)).length === 0 && (await intentos(s1.numero)) === 0 && !real.pasarela.salidas.length, 'hoy no se cobra ni se retiene nada');
     const vC = await R.rsvDe(u, s1.numero), vN = await R.mesaDetalle(B, s1.numero);
     ok(/4242/.test(vC.gar.tarjeta) && vC.cargoSiCancela === null && !JSON.stringify(vN.gar).includes('4242') && !JSON.stringify(vN).includes(pm.ok), 'el cliente ve su tarjeta; el restaurante, nunca');
-    ok((await G.tarjetaEnGarantia(u, pm.ok)) !== null && (await G.tarjetaEnGarantia(u, pm.no)) === null, 'esa tarjeta guarda una mesa: no se quita de la cuenta');
+    ok((await guardaMesa(u, pm.ok)) !== null && (await guardaMesa(u, pm.no)) === null, 'esa tarjeta guarda una mesa: no se quita de la cuenta');
     const mal = await db.query(`update reservation_guarantees set amount_cents = 9000 where operation_id = $1::bigint`, [g1.op]).then(() => 'pasó', (x) => x.message);
     const mal2 = await db.query(`update reservation_guarantees set status = 'charging' where operation_id = $1::bigint`, [g1.op]).then(() => 'pasó', (x) => x.message);
     ok(/nunca sube/.test(mal) && /no pasa/.test(mal2), 'la base no deja subir el monto ni cobrar una que nadie debe');
@@ -161,7 +164,7 @@ let bandera = null, propios = [];
     await R.rsvPaso(B, s19, 'nollegaron', jefe); await G.seguirNumero(s19); await G.barrerGarantias(); await db.query(`update feature_flags set enabled = true where key = 'mesa_garantia'`);
     ok((await g(s19)).reason === 'apagada' && !avisados.some((x) => x[2] === 'mesa_gar_debe' && JSON.stringify(x).includes(s19)) && (await g(s20)).reason === 'apagada', 'apagada: «No llegaron» ya no anuncia un cargo, y lo que estaba pendiente se suelta sin esperar');
     const otra = await A.usuario('GarFusion'), s21 = await nueva(); await crudo(async (k) => { await k.query(`update users set status = 'merged', merged_into = $2 where id = $1`, [u, otra]); await k.query(`update operations set user_id = $2 where number = $1`, [s21, otra]); });
-    await antes(s21, '20 minutes'); await R.rsvPaso(B, s21, 'nollegaron', jefe); await G.seguirNumero(s21); const av21 = avisados.filter((x) => x[2] === 'mesa_gar_debe').pop(), guarda = await G.tarjetaEnGarantia(otra, pm.ok);
+    await antes(s21, '20 minutes'); await R.rsvPaso(B, s21, 'nollegaron', jefe); await G.seguirNumero(s21); const av21 = avisados.filter((x) => x[2] === 'mesa_gar_debe').pop(), guarda = await guardaMesa(otra, pm.ok);
     await crudo((k) => k.query(`update users set status = 'active', merged_into = null where id = $1`, [u]));
     ok(av21[1] === otra && !!guarda, 'con dos cuentas unidas, el aviso llega a la que sigue y su tarjeta sigue guardando la mesa');
 

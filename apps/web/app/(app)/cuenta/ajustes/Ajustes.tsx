@@ -13,7 +13,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 export function Ajustes({ es, yo, ciudad, negocio, letra = false }: { es: boolean; yo: Yo; ciudad: string | null; negocio: { id: string; name: string } | null; letra?: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi(), ir = (h: string) => router.push(h);
-  const lang = async (l: "es" | "en") => { const r = await idiomaCuenta(l).catch(() => null); if (r?.ok) refrescar(router); };
+  const lang = async (l: "es" | "en") => { const r = await idiomaCuenta(l).catch(() => null); if (r?.ok) refrescar(router); else ui.toast(r ? E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.") : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); };
   const [grande, setGrande] = useState(letra), [guardando, setGuardando] = useState(false);
   const cambiarLetra = async () => {
     if (guardando) return;
@@ -28,7 +28,7 @@ export function Ajustes({ es, yo, ciudad, negocio, letra = false }: { es: boolea
   const B: Bloque[] = [
     { type: "sec", t: E2("Idioma y pantalla", "Language and display"), fs: "14px", mt: "0" },
     { type: "rows", rows: [{ ic: "globe", t: E2("Idioma", "Language"), s: es ? "ESPAÑOL" : "ENGLISH", acts: [["Español", es ? "primary" : "secondary", () => void lang("es")], ["English", es ? "secondary" : "primary", () => void lang("en")]] },
-      { key: "letra", ic: "edit", t: E2("Letra más grande", "Larger text"), s: E2("MÁS FÁCIL DE LEER", "EASIER TO READ"), tog: grande, onTog: () => void cambiarLetra() }] },
+      { key: "letra", ic: "edit", t: E2("Letra más grande", "Larger text"), s: E2("SOLO EN LA APP, NO EN TU PANEL", "ONLY IN THE APP, NOT IN YOUR PANEL"), tog: grande, onTog: () => void cambiarLetra() }] },
     { type: "sec", t: E2("Tu cuenta", "Your account"), fs: "14px" },
     { type: "rows", rows: [
       { ic: "pin", t: E2("Mi ciudad", "My city"), s: `${ciudad ? `${ciudad}, PA` : E2("SIN ELEGIR", "NOT CHOSEN")}${E2(" · CAMBIA CADA 30 DÍAS", " · CHANGES EVERY 30 DAYS")}`.toUpperCase(), chev: true, on: () => ir("/cuenta/ajustes/ciudad") },

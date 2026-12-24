@@ -1,5 +1,6 @@
 import { VE_LA_CASA } from "./lugar-pedido";
-import { tarjetaParaCobrar } from "./tarjeta-viva";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
+import { fijarTarjeta, TARJETA_QUITADA, tarjetaParaCobrar } from "./tarjeta-viva";
 import { tomarFotoNueva } from "./foto-nueva";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
@@ -111,14 +112,20 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
   const dias = Number(f.dias);
   if (!(DIAS_RENTA as readonly number[]).includes(dias)) return no("Elige cuántos días.", "Pick how many days.");
   if (!/^pm_[A-Za-z0-9_]{3,200}$/.test(String(f.pm))) return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true });
+  // Seguridad · S-65
+  const ya0 = (await db().query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
+  if (ya0) return { ok: true, numero: ya0.number };
   const o = await opcionesRenta(f.negocio, f.item);
   if (!o) return no("Ese artículo ya no se renta.", "That item is no longer for rent.");
   if (!o.tarjeta) return no("Este negocio todavía no renta en la app. Llámalo para apartarla.", "This business does not take rentals in the app yet. Call them to hold it.");
   if (!o.dias.some((d) => d.f === f.recoger)) return no("Elige uno de los días para recoger.", "Pick one of the pickup days.");
   let aviso: { art: Bi; nombre: string; cliente: string | Bi } | null = null;
   const r = await tx(async (c): Promise<Res<{ numero: string }>> => {
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, userId, f.clave, "renta", `${f.negocio}:${f.item}`); if (cb) return no(cb.es, cb.en); } // Seguridad · S-65
     const tv = await tarjetaParaCobrar(userId, f.pm);
     if (!tv.ok) return no(tv.mensaje.es, tv.mensaje.en);
     // Seguridad · S-02 (0466) · tarjeta_viva pregunta por la persona: la transacción la declara si aún no declara a nadie (nunca cambia otra declaración).
@@ -133,6 +140,8 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
     if (!it) return no("Ese artículo ya no se renta.", "That item is no longer for rent.");
     if (it.mode === "qty" && it.left < 1) return no("Ya no quedan para rentar. Mira otro día o llama al negocio.", "None left to rent. Try another day or call the business.");
     if ((await c.query(`select 1 from rentals where user_id = $1 and item_id = $2::bigint and status in ('held', 'out')`, [userId, f.item])).rowCount) return no("Ya tienes esta herramienta apartada o rentada.", "You already have this tool on hold or rented.");
+    const fj = await fijarTarjeta(c, userId, f.pm); // POR-2 · tomada hasta guardar la renta
+    if (!fj.ok) return no(fj.mensaje.es, fj.mensaje.en, { tarjeta: true });
     if (it.mode === "qty") await c.query(`update items set stock_left = stock_left - 1, updated_at = now() where id = $1::bigint`, [f.item]);
     const cliente = (await c.query<{ n: string }>(`select nullif(first_name, '') as n from users where id = $1`, [userId])).rows[0]?.n || { es: "Un cliente", en: "A customer" };
     const numero = `T-${(await c.query<{ n: string }>(`select nextval('rental_seq')::text as n`)).rows[0]!.n}`;
@@ -147,6 +156,7 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
        values ($1::bigint, $2, $3, $4, $5::bigint, $6::jsonb, $7, $8, $9, $10, $11, $12::date, $13::date, (($12::date + 2)::timestamp at time zone $14), $15)`,
       [op, f.negocio, userId, it.city, f.item, JSON.stringify(it.n), it.p, it.dep, dias, dias >= 7, rent, f.recoger, due, it.tz, f.pm]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'sent', 'user', $2, $3::jsonb)`, [op, userId, JSON.stringify({ es: "Apartó la herramienta", en: "Put the tool on hold" })]);
+    await cerrarLlave(c, userId, f.clave, "renta", `${f.negocio}:${f.item}`, { numero }); // Seguridad · S-65
     aviso = { art: it.n, nombre: it.bname, cliente };
     return { ok: true, numero };
   }).catch(sinParte("cliente")); // Decisión DE
@@ -182,7 +192,7 @@ const SEL = `select r.id::text as rid, r.operation_id::text as op, o.number as n
   left join media m on m.id = r.damage_photo and m.status = 'visible'`;
 
 export type DepositoSt = "recoger" | "retenido" | "liberado" | "descontado" | "parcial" | "no_retenido" | "devuelto" | "revisa";
-export type RentaVista = Omit<Fila, "rid" | "op" | "uid" | "city" | "pm" | "tz" | "exp" | "dmgAt" | "cliente"> & { cliente: string; tarjeta: string | null; depSt: DepositoSt; depCobrado: number; /* S-82 · cancelada o vencida con algo cobrado: qué pasó con eso (null: no se cobró nada) */ cobro: Bi | null; hoy: string; tardeHoy: number; vence: string; dmgEsperaH: number | null };
+export type RentaVista = Omit<Fila, "rid" | "op" | "uid" | "city" | "pm" | "tz" | "exp" | "dmgAt" | "cliente"> & { cliente: string; tarjeta: string | null; sinTarjeta: boolean; depSt: DepositoSt; depCobrado: number; /* S-82 · cancelada o vencida con algo cobrado: qué pasó con eso (null: no se cobró nada) */ cobro: Bi | null; hoy: string; tardeHoy: number; vence: string; dmgEsperaH: number | null };
 
 /* S-82 (24 dic) · El que se le devuelve solo porque no se debía (cobros › anotarRentaDeMas) no es el de la renta: manda otro, si hay; si no, y la renta ya
    cerró, «vuelve a tu tarjeta» si de verdad vuelve (en camino, hecha o resuelta por el equipo) y «lo revisa To'Latino» si no (Stripe la rechazó, hay una
@@ -214,13 +224,14 @@ async function cobroDe(op: string, quien: "cliente" | "negocio"): Promise<Bi | n
 }
 const NADA_COBRADO: Bi = { es: "No se cobró nada.", en: "Nothing was charged." };
 async function vista(x: Fila, quien: "cliente" | "negocio"): Promise<RentaVista> {
-  const t = (await db().query<{ marca: string; l4: string }>(`select marca, l4 from tarjeta_resumen($1) limit 1`, [x.pm])).rows[0];
+  const t = (await db().query<{ marca: string; l4: string; activa: boolean }>(`select marca, l4, activa from tarjeta_resumen($1) limit 1`, [x.pm])).rows[0];
   const sim = /^pm_sim_(visa|mc|amex|disc)_(\d{4})/.exec(x.pm);
   const tarjeta = t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : sim ? `${sim[1]!.toUpperCase()} ·· ${sim[2]}` : null;
   const d = await depositoDe(x), now = await ahoraDe(x.city), cobro = ["cancelled", "expired"].includes(x.st) ? await cobroDe(x.op, quien) : null;
   const tardeHoy = x.st === "out" ? Math.max(0, diasEntre(x.due, now.h)) : 0;
   const { rid: _r, op: _o, uid: _u, city: _c, pm: _p, tz: _t, exp, dmgAt, ...pub } = x;
-  return { ...pub, cliente: x.cliente ?? "Cliente", tarjeta, depSt: d.st, depCobrado: d.cobrado, cobro, hoy: now.h, tardeHoy, vence: new Date(exp).toISOString(),
+  // POR-2 · La que se quitó de la cuenta ya no se nombra mientras la renta tenga algo por cobrar: «Sin tarjeta: elige una».
+  return { ...pub, cliente: x.cliente ?? "Cliente", tarjeta, sinTarjeta: !!t && !t.activa && (x.st === "held" || x.st === "out"), depSt: d.st, depCobrado: d.cobrado, cobro, hoy: now.h, tardeHoy, vence: new Date(exp).toISOString(),
     dmgEsperaH: x.dmgSt === "asked" && dmgAt ? Math.max(0, 72 - Math.floor((Date.now() - new Date(dmgAt).getTime()) / 3600000)) : null };
 }
 export async function rentaVista(userId: string, numero: string): Promise<RentaVista | null> {
@@ -463,6 +474,7 @@ async function cerrarTarjeta(id: string) {
 const motivoTarjeta = (err: string | null): Bi => err === "renta_sin_verificar" ? { es: "no confirmó el cobro de la renta con su banco", en: "the rent charge was not confirmed with the bank" }
   : err === "deposito_sin_verificar" ? { es: "no confirmó el depósito con su banco", en: "the deposit was not confirmed with the bank" }
   : err === "deposito_rechazado" ? { es: "el depósito no quedó retenido", en: "the deposit was not held" }
+  : err === "tarjeta_quitada" ? { es: "la tarjeta ya no está guardada", en: "the card is no longer saved" }
   : { es: "la tarjeta no pasó", en: "the card did not go through" };
 /* Lo que pasó, para el aviso al negocio (biz_renta {que}); negocioDice le suma lo que se hizo. 29 nov (0241) · El depósito rechazado tiene el suyo (antes
    caía en «la tarjeta no pasó»). 29 nov (LAUNCH 9q «"no se cobró nada" aunque el depósito no se haya podido soltar») · Con el depósito que la intención
@@ -471,6 +483,7 @@ const negocioTarjeta = (err: string | null, dep: DepBarrido = null): Bi => err =
   ? { es: `no confirmó el cobro de la renta con su banco · ${dep ? depNegocio(dep).es : "no se cobró la renta"}`, en: `did not confirm the rent charge with their bank · ${dep ? depNegocio(dep).en : "the rent was not charged"}` }
   : err === "deposito_sin_verificar" ? { es: `no confirmó el depósito con su banco · ${depNegocio(dep).es}`, en: `did not confirm the deposit with their bank · ${depNegocio(dep).en}` }
   : err === "deposito_rechazado" ? { es: "el depósito no quedó retenido al recogerla · no se cobró nada", en: "the deposit was not held at pickup · nothing was charged" }
+  : err === "tarjeta_quitada" ? { es: `su tarjeta ya no está guardada · ${depNegocio(dep).es}`, en: `their card is no longer saved · ${depNegocio(dep).en}` }
   : { es: `la tarjeta no pasó al recogerla · ${depNegocio(dep).es}`, en: `the card did not go through at pickup · ${depNegocio(dep).en}` };
 /* Lo anotado del depósito (hold_end) en palabras, para el aviso al negocio desde el barrido. */
 const depNegocio = (dep: DepBarrido): Bi => !dep ? { es: "no se cobró nada", en: "nothing was charged" }
@@ -645,7 +658,7 @@ const depDicho = (s: Suelta | null): Bi => !s ? { es: "", en: "" } : s.e === "li
    la que el cliente confirmó con su banco (cerrarConfirmado). */
 type Retenido = { pi: string; marca: string | null; ultimos4: string | null } | null;
 function cierreRecoger(x: Fila, a: Intencion, hold: Retenido, ap: { v: boolean }) {
-  const d = a.detalle as { dep?: number; actor?: string; lic?: boolean; odo?: number | null };
+  const d = a.detalle as { dep?: number; actor?: string; toque?: string; lic?: boolean; odo?: number | null };
   return async (c: PoolClient, h: { pi: string; marca: string | null; l4: string | null }) => {
     if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "rentas" }); // Seguridad · S-02 (0471)
     const u = await c.query(`update rentals set status = 'out', out_at = now(), card_failed = false, updated_at = now(),
@@ -704,7 +717,7 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
   if (a.st === "failed") return a.err === "dia_sin_verificar" ? no(DIA_SIN_VERIFICAR.es, DIA_SIN_VERIFICAR.en) : no(CF.YA_RECHAZADO.es, CF.YA_RECHAZADO.en, { tarjeta: true });
   const x = (await db().query<Fila>(`${SEL} where r.id = $1::bigint`, [a.ref])).rows[0];
   if (!x) return no("Esa renta no existe.", "That rental does not exist.");
-  const d = a.detalle as { que: "recoger" | "dia" | "tarde"; dias?: number; dep?: number; actor?: string; lic?: boolean; odo?: number | null };
+  const d = a.detalle as { que: "recoger" | "dia" | "tarde"; dias?: number; dep?: number; actor?: string; toque?: string; lic?: boolean; odo?: number | null };
   // 9t5 · Ya cobrado (hecho) y la renta TODAVÍA lo espera (sigue apartada al recoger, o con los mismos días en «un día más»): en el flujo normal no pasa
   // (el cierre y el cambio de la renta van en la misma transacción); si pasa (un arreglo a mano, un fallo) no se contesta «listo» en silencio ni se cobra
   // otra vez: el equipo de dinero decide (offsession_unapplied, una vez) y quien tocó lo lee. La renta no se cambia sola: no sabemos si se entregó.
@@ -807,12 +820,14 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
     const espera = x.st === "out" && x.dias === d.dias;
     let aplicado = false;
     const cierre = async (c: PoolClient, h: { pi: string; marca: string | null; l4: string | null }) => {
+      if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "rentas" }); // Seguridad · S-65 · la llave tiene RLS
       const u = await c.query(`update rentals set days = days + 1, due_on = due_on + 1, rent_cents = rent_cents + price_cents, late_noticed_on = null, updated_at = now() where id = $1::bigint and status = 'out' and days = $2`, [x.rid, d.dias]);
       aplicado = !!u.rowCount;
       await pagoRenta(c, a, h.pi, h.marca, h.l4);
       if (!aplicado) { const sola = await anotarRentaDeMas(c, h.pi, "dia"); await ev(c, x.op, "payment_captured", "system", null, deMas({ es: `Un día más de ${money(a.monto)} cobrado cuando la renta ya había cambiado`, en: `Extra day of ${money(a.monto)} charged after the rental changed` }, sola)); return; }
       await c.query(`update operations set subtotal_cents = subtotal_cents + $2, total_cents = total_cents + $2, details = jsonb_set(jsonb_set(details, '{dias}', to_jsonb($3::int)), '{devolver}', to_jsonb($4::text)), updated_at = now() where id = $1::bigint`, [x.op, a.monto, d.dias! + 1, addD(x.due, 1)]);
       await ev(c, x.op, "payment_captured", "user", d.actor ?? null, { es: `Un día más: ${money(a.monto)}`, en: `One more day: ${money(a.monto)}` });
+      await cerrarLlave(c, d.actor ?? null, d.toque ?? "", "renta_dia", x.numero, { numero: x.numero }); // Seguridad · S-65
     };
     // 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · «Un día más» lo toca el cliente en la app: si el banco pide autenticar el cobro,
     // la verificación queda a su nombre (con la operación y la base «-cobro», como la renta al recoger) y la hoja se abre ahí mismo (esperaDia: la pantalla
@@ -1007,7 +1022,7 @@ async function liquidarDeposito(rid: string): Promise<void> {
 export type QueCliente = "cancelar" | "dia" | "tarjeta" | "dano_ok" | "dano_no";
 /* 9t8 · clave: la del toque («Un día más»): la pantalla la crea una vez por intento y la cambia solo cuando el servidor contestó. El mismo toque repetido (la red
    se cortó con el día ya cobrado) devuelve lo que ya pasó con ESA clave y nunca es otro día; otro toque (otra clave) sí es otro día. */
-export async function rentaCliente(userId: string, numero: string, que: QueCliente, pm?: string, clave?: string): Promise<Res> {
+export async function rentaCliente(userId: string, numero: string, que: QueCliente, pm?: string, clave?: string, fin?: string): Promise<Res<{ ya?: true }>> {
   if (!NUM.test(String(numero))) return no("Esa renta no existe.", "That rental does not exist.");
   const x = (await db().query<Fila>(`${SEL} where o.number = $1 and r.user_id = $2`, [numero, userId])).rows[0];
   if (!x) return no("Esa renta no existe.", "That rental does not exist.");
@@ -1040,7 +1055,7 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
     // el reintento, reanotar) y la renta saldría pagada con la anterior y la nueva anotada. Con la renta tomada primero y después el candado de los cobros
     // de la renta (el mismo de cobro-fuera › anotarCobro, que lee la tarjeta de la renta bajo él): una intención nueva y el cambio no se cruzan, y el orden
     // (renta, candado) es el mismo de «La devolvió» (sin bloqueo mutuo).
-    const antes = await tx(async (c): Promise<boolean | null | "banco" | "camino"> => {
+    const antes = await tx(async (c): Promise<boolean | null | "banco" | "camino" | "quitada"> => {
       // LAUNCH 9w («rlsTablasDelicadas, más fino») · «¿hay un cobro en camino?» lee payments (RLS) por la renovación del depósito: sin declarar, la base
       // no veía el cobro y esa parte decía «no» aunque la renovación estuviera en camino. La persona, lo suyo (como su cancelación de arriba).
       if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: userId });
@@ -1054,6 +1069,7 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
            from rentals r where r.id = $1::bigint`, [x.rid])).rows[0]!;
       if (s.banco) return "banco";
       if (s.camino) return "camino";
+      if (!(await fijarTarjeta(c as PoolClient, userId, String(pm))).ok) return "quitada"; // POR-2
       await c.query(`update rentals set payment_method = $2, card_failed = false, updated_at = now() where id = $1::bigint`, [x.rid, pm]);
       return r.cf;
     });
@@ -1061,6 +1077,7 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
     if (antes === "banco") return no("Tu banco está esperando que confirmes un cobro de esta renta. Confírmalo con «Confirmar con mi banco»; si no lo confirmas, no se cobra nada y después puedes cambiar la tarjeta.",
       "Your bank is waiting for you to confirm a charge for this rental. Confirm it with «Confirm with my bank»; if you do not, nothing is charged and you can change the card afterwards.");
     if (antes === "camino") return caminoOtro(x.rid);
+    if (antes === "quitada") return no(TARJETA_QUITADA.es, TARJETA_QUITADA.en, { tarjeta: true });
     if (antes) await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: "cambió la tarjeta · ya puedes entregarla", en: "changed the card · you can hand it over now" }, articulo: x.n }, href);
     return { ok: true };
   }
@@ -1073,15 +1090,24 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
     const ya = await toque();
     if (ya) return terminarCobroRenta((await CF.intencion(ya.id))!);
     if (x.st !== "out") return no("Solo mientras la tienes.", "Only while you have it.");
+    // Seguridad · S-65
+    if (fin !== undefined && fin < x.due) return { ok: true, ya: true };
+    if (fin !== undefined && fin !== x.due) return no("La fecha cambió. Actualiza la pantalla.", "The date changed. Refresh the screen.");
     const destino = await cuentaDe(db(), x.biz);
     if (!destino) return no("Llama al negocio para quedártela un día más.", "Call the business to keep it one more day.");
     const fee = Math.min(await comision(db(), "renta", x.p), x.p);
     // 9t4 · La intención antes de la pasarela (lib/cobro-fuera.ts): el día que se agrega (dia-N) se cobra una sola vez, y el mismo toque otra vez (o con
     // Stripe sin contestar) termina ESA intención con su llave, no otra.
     // La clave del toque va con la intención (la base no deja dos con la misma: offsession_charges_toque). Dos a la vez con la misma: la segunda lee la primera.
-    const a = await CF.anotarCobro({ kind: "renta", ref: x.rid, para: `dia-${x.dias}`, op: x.op, negocio: x.biz, ciudad: x.city, payer: x.uid, monto: x.p, fee, destino, pm: x.pm,
-      idem: (k) => `renta-${x.rid}-dia${x.dias}-i${k}`, detalle: { meta: { rental: numero, business_id: x.biz }, que: "dia", dias: x.dias, actor: userId, toque: clave } })
+    // Seguridad · S-65 · La llave se mira en la transacción que anota el cobro, con el candado de los cobros de esta renta tomado primero (el orden del cierre).
+    const a = await tx(async (c) => {
+      await c.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:renta:' || $1))`, [x.rid]);
+      if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+      const cb = await llaveCambiada(c, userId, String(clave), "renta_dia", numero); if (cb) return { cambio: cb };
+      return CF.anotarCobro({ kind: "renta", ref: x.rid, para: `dia-${x.dias}`, op: x.op, negocio: x.biz, ciudad: x.city, payer: x.uid, monto: x.p, fee, destino, pm: x.pm,
+      idem: (k) => `renta-${x.rid}-dia${x.dias}-i${k}`, detalle: { meta: { rental: numero, business_id: x.biz }, que: "dia", dias: x.dias, actor: userId, toque: clave } }, c); })
       .catch(async (e) => { const b = (e as { code?: string })?.code === "23505" ? await toque() : null; if (!b) throw e; return (await CF.intencion(b.id))!; });
+    if ("cambio" in a) return no(a.cambio.es, a.cambio.en);
     if (a.para !== `dia-${x.dias}`) { await terminarCobroRenta(a); return caminoOtro(x.rid); }
     return terminarCobroRenta(a);
   }

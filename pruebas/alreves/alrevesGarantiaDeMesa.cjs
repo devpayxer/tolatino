@@ -27,7 +27,7 @@ const casos = [
   [L, 'if (await esSuNegocio(c, s.id, g.negocio)) return', 'if (false) return', 'nunca sobre lo suyo'],
   [AT, 'if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no decide cobros."', 'if (!s) return { ok: false, mensaje: E2("Tu rol no decide cobros."', 'decidir pide su permiso'],
   [RS, 'if (cargo !== null && visto !== cargo) return no(', 'if (false) return no(', 'el monto que el cliente leyó'],
-  ['apps/web/app/(app)/pago/acciones.ts', 'tarjetaEnGarantia(u.id, pm);', 'tarjetaEnGarantia(u.id, "");', 'no se quita mientras tanto'],
+  ['apps/web/lib/tarjeta-depende.ts', "m.pm = $2 and m.status in ('active', 'due', 'disputed', 'charging')", "m.pm = $2 and m.status in ('active')", 'no se quita mientras tanto'],
   [L, '  n += await alertasDeDisputa(B);\n', '', 'avisa al equipo antes'],
 ];
 let bien = 0;

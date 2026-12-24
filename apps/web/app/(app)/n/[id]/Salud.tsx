@@ -226,7 +226,7 @@ export function SaSeguro({ v }: { v: Sa }) {
       v.elegir(r.id); cerrar(); refrescar(v.router);
     });
   };
-  const usar = (x: Seg) => { v.elegir(x.id); if (x.cuenta && !v.cita) start(async () => { await seguroUsar(x.id).catch(() => null); refrescar(v.router); }); };
+  const usar = (x: Seg) => { v.elegir(x.id); if (x.cuenta && !v.cita) start(async () => { setErr(""); const r = await seguroUsar(x.id).catch(() => null); if (!r?.ok) { setErr(r ? E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.") : E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); return; } refrescar(v.router); }); };
   const lista = modo === "list" && v.segs.length > 0;
   const para = (p: string) => { const x = PARA.find((z) => z[0] === p); return x ? (es ? x[1] : x[2]) : ""; };
   return (

@@ -1,9 +1,10 @@
 import { notaLinea } from "./nota-linea";
+import { cerrarLlave, llaveCambiada, llaveHecha } from "./llave-servidor"; // Seguridad · S-65
 import { VE_LA_CASA, VE_LA_NOTA_FECHA } from "./lugar-pedido";
 import { soloLectura } from "./vista-equipo";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 import "server-only";
-import { type Acceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
+import { hayAcceso, type Acceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { negocioSeFue, sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { PoolClient } from "pg";
 import { contexto } from "./citas";
@@ -17,6 +18,7 @@ import { topePersona } from "./tope-persona";
 import { AREAS_EVP, DURACIONES, EXTRAS_FABRICA, HORAS_EVP, MENUS_FABRICA, NUM_EP, OCASIONES, PRESUPUESTOS, diaEvp, dinero, horaL, lbl, type AjustesEvp, type Bi, type ExtraEvp, type MenuEvp } from "./evento-privado-comun";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
+import { pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
 
 /* Evento privado (Fase 6 · 6i · fase6-eventos.md §4 6i, §6 #9; diseño To'Latino Evento privado.dc.html + evp-flow.js). La solicitud de un grupo
    grande a un restaurante: una operación 'private_event' con número EP-4101….
@@ -33,7 +35,7 @@ import { bancoPide } from "./pagos/verificacion";
      falla, el barrido lo reintenta con la misma llave (una sola devolución).
    - Sin teléfonos: el restaurante ve nombre + inicial; la nota y los cambios no admiten teléfonos; hablar = Mensajes (2p), con el contexto. */
 type Q = PoolClient | ReturnType<typeof db>;
-type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; tarjeta?: true; fecha?: true; verificar?: import("./pagos/pasarela").Verificar };
+type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; confirma?: CambioPrecio[]; tarjeta?: true; fecha?: true; verificar?: import("./pagos/pasarela").Verificar };
 const no = (es: string, en: string, extra?: { tarjeta?: true; fecha?: true }) => ({ ok: false as const, msg: { es, en }, ...extra });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, YMD = /^\d{4}-\d{2}-\d{2}$/;
 const TEL = /(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/;
@@ -66,7 +68,7 @@ export async function ajustesEvp(negocio: string, c: Q = db()): Promise<AjustesE
   return { on: false, minParty: min, capacity: Math.max(40, min), leadDays: cfg.evp_anticipacion_dias, depositPct: cfg.evp_deposito_pct, areas: ["salon"], wholeCents: 25000, menus: MENUS_FABRICA, extras: EXTRAS_FABRICA, replyH: 2 };
 }
 export type AjustesIn = Partial<{ on: boolean; minParty: number; capacity: number; leadDays: number; depositPct: number; areas: string[]; wholeCents: number | null; menus: MenuEvp[]; extras: ExtraEvp[]; replyH: number }>;
-export async function guardarAjustesEvp(negocio: string, actorId: string, p: AjustesIn): Promise<Res> {
+export async function guardarAjustesEvp(negocio: string, actorId: string, p: AjustesIn, confirmado?: unknown): Promise<Res> {
   const ent = (v: unknown, lo: number, hi: number) => { const z = Math.round(Number(v)); return Number.isFinite(z) && z >= lo && z <= hi ? z : null; };
   const a0 = await ajustesEvp(negocio), cfg = await valores("evp_anticipacion_dias");
   const min = p.minParty === undefined ? a0.minParty : ent(p.minParty, 2, 200), cap = p.capacity === undefined ? a0.capacity : ent(p.capacity, 2, 500);
@@ -104,6 +106,14 @@ export async function guardarAjustesEvp(negocio: string, actorId: string, p: Aju
     const b = (await c.query<{ city: string; cat: string }>(`select city_id as city, category_id as cat from businesses where id = $1 for update`, [negocio])).rows[0];
     if (!b || b.cat !== "NEG-FOOD") return no("Evento privado es para restaurantes.", "Private event is for restaurants.");
     const antes = (await c.query(`select is_on, min_party, capacity, lead_days, deposit_pct, areas, whole_cents, jsonb_array_length(menus) as menus, jsonb_array_length(extras) as extras from private_event_settings where business_id = $1`, [negocio])).rows[0] ?? null;
+    // Un precio ya guardado (el local entero, un menú o un extra) que cambia diez veces o más se confirma.
+    if (antes) {
+      const v0 = await ajustesEvp(negocio, c); // lo guardado ahora, con el negocio bloqueado: no lo que se leyó antes de entrar
+      const pide = pideConfirmar([...(whole == null ? [] : [{ campo: "local", nombre: { es: "Todo el local", en: "Whole place" }, antes: v0.wholeCents, ahora: whole }]),
+        ...menus.flatMap((x) => (x.cents == null ? [] : [{ campo: `menu:${x.k}`, nombre: { es: x.es, en: x.en || x.es }, antes: v0.menus.find((y) => y.k === x.k)?.cents, ahora: x.cents }])),
+        ...extras.flatMap((x) => (x.cents == null ? [] : [{ campo: `extra:${x.k}`, nombre: { es: x.es, en: x.en || x.es }, antes: v0.extras.find((y) => y.k === x.k)?.cents, ahora: x.cents }]))], confirmado);
+      if (pide) return { ok: false, msg: pide.mensaje, confirma: pide.confirma };
+    }
     await c.query(
       `insert into private_event_settings (business_id, city_id, is_on, min_party, capacity, lead_days, deposit_pct, areas, whole_cents, menus, extras, reply_h, updated_by, updated_at)
        values ($1, $2, $3, $4, $5, $6, $7, $8::text[], $9, $10::jsonb, $11::jsonb, $12, $13, now())
@@ -152,8 +162,11 @@ export async function pedirEvp(userId: string, negocio: string, f: EvpIn, entorn
   if (!PRESUPUESTOS(true).some((z) => z[0] === f.bud)) return no("Elige el presupuesto por persona.", "Pick the budget per person.");
   const cfg = await valores("evp_anticipacion_dias", "evp_dias_adelante", "evp_pendientes_max", "evp_responder_h");
   return tx(async (c): Promise<Res<{ numero: string }>> => {
+    await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: userId }); // Seguridad · S-65 · la llave tiene RLS
+    { const cb = await llaveCambiada(c, userId, f.clave, "evento_privado", negocio); if (cb) return no(cb.es, cb.en); } // Seguridad · S-65
     await c.query(`select pg_advisory_xact_lock(hashtext('evp:' || $1::text))`, [userId]);
     const x = await contexto(c, negocio, ["NEG-FOOD"]);
     if (!x) return no("Este restaurante no está disponible.", "This restaurant is not available.");
@@ -185,6 +198,7 @@ export async function pedirEvp(userId: string, negocio: string, f: EvpIn, entorn
                (select vence from z), (select abre from z), $13, $14, $15) returning id::text`,
       [numero, x.city, x.id, userId, f.fecha, m, x.tz, horas * 60, p, nota, JSON.stringify(det), cfg.evp_responder_h, x.plan === "pro" ? null : x.mes, f.clave, entorno !== "produccion"])).rows[0]!.id;
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'sent', 'user', $2)`, [op, userId]);
+    await cerrarLlave(c, userId, f.clave, "evento_privado", negocio, { numero }); // Seguridad · S-65
     return { ok: true, numero };
   }).catch(sinParte("cliente")); // Decisión DE
 }
@@ -386,6 +400,8 @@ export async function aceptarEvp(userId: string, numero: string, version: number
     const Q = await propuestas(c, o.id), q = Q[Q.length - 1];
     // Doble toque: la primera ya confirmó con esta versión → «listo», sin cobrar otra vez.
     if (o.status === "confirmed" && q && q.v === Math.round(Number(version)) && q.st === "accepted") { await c.query("rollback"); ya = true; return { ok: true }; }
+    { const cb = await llaveCambiada(c, userId, clave, "evento_privado_ok", numero); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
+    if (await llaveHecha(c, userId, clave)) { await c.query("rollback"); ya = true; return { ok: true }; }
     if (o.status !== "change_proposed" || !q || q.kind === "change") { await c.query("rollback"); return no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen."); }
     if (q.v !== Math.round(Number(version)) || q.st === "superseded") { await c.query("rollback"); return no("El restaurante mandó una propuesta nueva. Mírala antes de aceptar.", "The restaurant sent a new proposal. Check it before accepting."); }
     if (q.st !== "sent") { await c.query("rollback"); return no("Esta propuesta ya venció. No se cobró nada.", "This proposal expired. Nothing was charged."); }
@@ -397,7 +413,7 @@ export async function aceptarEvp(userId: string, numero: string, version: number
     const tv = await tarjetaParaCobrar(userId, pmOk);
     if (!tv.ok) { await c.query("rollback"); return no(`${tv.mensaje.es} No se cobró nada; la propuesta sigue.`, `${tv.mensaje.en} Nothing was charged; the proposal still stands.`); }
     const cliente = await pasarela.cliente(userId, pmOk).catch(() => null);
-    const ret = await pasarela.retener({ centavos: dep, comision: fee, destino: x.cuenta, pm: pmOk, cliente, idem: `evp-${q.id}-${pmOk.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { private_event: numero, business_id: x.id } });
+    const ret = await pasarela.retener({ centavos: dep, comision: fee, destino: x.cuenta, pm: pmOk, cliente, idem: `evp-${numero}-${pmOk.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { private_event: numero, business_id: x.id } });
     if (!ret.ok) { await c.query("rollback"); return no(`${ret.mensaje.es} No se cobró nada; la propuesta sigue.`, `${ret.mensaje.en} Nothing was charged; the proposal still stands.`, { tarjeta: true }); }
     retenido = { pi: ret.pi, que: { es: `Evento privado ${numero} (se retuvo el depósito y la aceptación no se guardó)`, en: `Private event ${numero} (deposit held and the acceptance was not saved)` }, monto: dep, persona: userId, negocio: x.id, ciudad: x.city };
     if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
@@ -410,6 +426,7 @@ export async function aceptarEvp(userId: string, numero: string, version: number
               (subtotal_cents, tax_cents, total_cents, deposit_cents) = ($7, $8, $9, $10), pay_mode = 'app', confirmed_at = now(), respond_by = null, updated_at = now() where id = $1::bigint`,
       [o.id, q.ymd, q.m, o.tz, q.dur, q.p, q.sub, q.tax, q.tot, q.dep]);
     await ev(c, o.id, "quote_ok", "user", userId, { es: `Aceptó la propuesta v${q.v}: total ${dinero(q.tot)} · depósito ${dinero(q.dep)}`, en: `Accepted proposal v${q.v}: total ${dinero(q.tot)} · deposit ${dinero(q.dep)}` });
+    await cerrarLlave(c, userId, clave, "evento_privado_ok", numero, { numero }); // Seguridad · S-65
     await c.query("commit");
     retenido = null;
   } catch (err) {

@@ -4,8 +4,7 @@ _Pantallas: ADM-NEG › pestaña **Dinero** (`/admin/negocios/{id}?tab=din`), te
 copiloto del equipo). Versión: 21 nov 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
-- **Cifras de 90 días:** cobrado con tarjeta, retenido ahora (pedidos que el negocio todavía no acepta), devuelto y la
-  comisión de To'Latino sobre lo cobrado.
+- **Cifras de 90 días:** cobrado con tarjeta, retenido ahora (apartado en la tarjeta y sin cobrar: pedidos que el negocio todavía no acepta y, por ejemplo, pedidos del mercado aceptados que aún no se entregan), devuelto y lo que se quedó To'Latino de lo cobrado, sin lo devuelto (la comisión del negocio más, en pedidos con tarjeta, el cargo de servicio y el de pedido pequeño que pagó el cliente).
 - **Stripe:** estado de la cuenta de cobro (habilitada, falta verificar, restringida o sin conectar), los últimos 4 del
   banco y cómo salen los pagos (cada semana, los martes). Lista de los pagos al banco de las últimas semanas con su estado:
   ENVIADO, PRÓXIMO o EN PAUSA.
@@ -57,15 +56,15 @@ Solo negocios de tus ciudades. Todo pide motivo y queda en el Historial.
 ## English
 
 ### What it does
-- **90-day numbers:** charged by card, held now (orders the business has not accepted yet), refunded, and To'Latino's fee on what was charged.
+- **90-day numbers:** charged by card, held now (held on the card and not charged yet: orders the business has not accepted and, for example, accepted market orders not delivered yet), refunded, and what To'Latino kept from what was charged, minus refunds (the business commission plus, on card orders, the service fee and small order fee the customer paid).
 - **Stripe:** status of the payout account (enabled, needs verification, restricted or not connected), the bank's last 4 digits and how payouts
-  go out (every week, on Tuesdays). A list of the bank payouts of the last weeks with their status: SENT, NEXT or ON HOLD.
+  go out (every week, on Tuesdays). A list of the bank payouts of the last weeks with their status: SENT, NEXT or PAUSED.
 - **Pause payouts / Resume payouts** (with a reason): the business keeps charging, but nothing goes out to the bank until you resume. For
   disputes or suspected fraud. With real Stripe, the account's payout schedule switches to manual and goes back to weekly.
 - **Plan and invoices:** plan, status (trial, Pro, failed charge, courtesy, Free), next charge and since when; Pro charges, failed ones and what
   the team did. Actions: **Courtesy Pro** (30, 60 or 90 days), **Remove courtesy**, **Extend trial** (7, 14 or 30 days), **Retry charge** and
   **Cancel subscription**.
-- **Card charges:** the last 12 (number, customer, card, fee, refunded) and «View in Transactions».
+- **Card charges:** the last 12 (number, customer, card, fee, refunded) and «See in Transactions».
 
 ### Who can
 | Action | Permission |
@@ -80,17 +79,17 @@ Only businesses in your cities. Everything asks for a reason and goes into the H
 | Case | What happens |
 |---|---|
 | A business of yours (you're its owner, you're on its team with part of the dashboard in your hands (orders, menu, messages, page, payouts, events or delivery), or an account To'Latino merged with yours is) | No «Pause payouts», «Resume payouts» or plan actions; the server rejects them: «This business is yours (…): another team member does it.» |
-| Pause payouts | The account shows «Paused by To'Latino» with who, when and the reason. The owner gets «Bank payouts paused» and sees it in Payouts. Everything keeps charging (order, market, plan, rental and estimate; since Dec 15 also appointment, enrollment, night and ticket): the money stays held in their account until you resume, as with Stripe and DoorDash. |
+| Pause payouts | The account shows «Paused by To'Latino» with who, when and the reason. The owner gets «Bank payouts on hold» and sees it in Payouts. Everything keeps charging (order, market, plan, rental and estimate; since Dec 15 also appointment, enrollment, night and ticket): the money stays held in their account until you resume, as with Stripe and DoorDash. |
 | Resume | What is pending goes out next Tuesday. The owner gets «Bank payouts resumed». |
-| Stripe does not respond when pausing (or resuming) | The decision is already recorded (with its audit entry and the owner's notice) and To'Latino already follows it; it says «Stripe did not answer: it is asked again by itself in a few minutes» (in Spanish on screen) and the system asks Stripe until both match. Tapping again only asks it again. |
+| Stripe does not respond when pausing (or resuming) | The decision is already recorded (with its audit entry and the owner's notice) and To'Latino already follows it; it says «Payouts paused here. Stripe did not respond: we will ask it again in a few minutes on our own.» (or «Payouts resumed here…») and the system asks Stripe until both match. Tapping again only asks it again. |
 | Tapping twice | If it was already that way, the notice and the audit entry are not repeated. |
 | Cancel with paid Pro | It stays Pro until the end of the period and then Free. What was charged is not refunded. |
 | Cancel during a trial | On the last day of the trial it goes to Free. |
 | Cancel with a failed charge | It goes to Free today (that period was not paid); the switch to Free, «cancelled» in the history and the audit entry go together. |
-| Cancel with a failed charge, but the owner already confirmed the charge with their bank | It is not cancelled: «The bank had already charged this period…» and the plan stays Pro until the end of the period. If you still want to, tap «Cancel» again. |
-| Cancel while the plan is being charged | «The plan is being processed right now…»: nothing changes; try again in a minute. |
-| The plan changed between opening it and tapping | «The plan changed meanwhile»: nothing changes (not the audit either); refresh and decide again. |
-| Business without a payout account | It says «Not connected · does not charge online». There is no pause button. If it is suspended when it connects its account, the account starts paused (since Dec 23). |
+| Cancel with a failed charge, but the owner already confirmed the charge with their bank | It is not cancelled: «The bank had already charged this period…» (in Spanish on screen) and the plan stays Pro until the end of the period. If you still want to, tap «Cancel» again. |
+| Cancel while the plan is being charged | «The plan is being processed right now…» (in Spanish on screen): nothing changes; try again in a minute. |
+| The plan changed between opening it and tapping | «The plan changed meanwhile» (in Spanish on screen): nothing changes (not the audit either); refresh and decide again. |
+| Business without a payout account | It says «Not connected · no online payments». There is no pause button. If it is suspended when it connects its account, the account starts paused (since Dec 23). |
 | Suspended business | Its bank payouts, and those of chairs with their own account, are paused automatically. Restoring it resumes them, unless the team had already paused them before suspending it: that pause is removed with «Resume payouts». While the business is suspended, «Resume payouts» does not release them: it says they come back when it is restored. The owner reads the reason written when suspending, also in Payouts. Charging what was accepted and refunding keep working. |
 | Sandbox | Everything goes against the simulator: no real money moves. Bank payouts are calculated from what was charged. |
 

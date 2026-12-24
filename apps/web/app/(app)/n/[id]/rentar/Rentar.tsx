@@ -8,7 +8,7 @@ import { useRef, useState, type ComponentType } from "react";
 import type { OpcionesRenta } from "@/lib/rentas";
 import { MetodoPago, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { apartarLaRenta } from "./acciones";
-import { uuid } from "@/lib/uuid";
+import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
@@ -30,8 +30,9 @@ export function Rentar({ o, es, yo, pago }: { o: OpcionesRenta; es: boolean; yo:
   const [dias, setDias] = useState<number>(1), [pick, setPick] = useState(o.dias[0]?.f ?? null);
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas.find((t) => t.def) ?? pago?.tarjetas[0] ?? null);
   const [hoja, setHoja] = useState(false), [declinada, setDeclinada] = useState<string | null>(null), [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
-  const clave = useRef(uuid());
-  const a = o.art, name = nm(a.n), cost = costo(a.precio, dias), back = pick ? addD(pick, dias) : null;
+  const a = o.art;
+  const llave = useLlave("renta", `${o.negocio.id}:${a.id}`, es, yo), clave = llave.clave; // Seguridad · S-65
+  const name = nm(a.n), cost = costo(a.precio, dias), back = pick ? addD(pick, dias) : null;
   const fL = (f: string) => { const d = new Date(`${f}T12:00:00Z`); return es ? `el ${DL(es)[d.getUTCDay()]} ${d.getUTCDate()} de ${MO(es)[d.getUTCMonth()]}` : `${DL(es)[d.getUTCDay()]}, ${MO(es)[d.getUTCMonth()]} ${d.getUTCDate()}`; };
   const pickL = (d: OpcionesRenta["dias"][number]) => { const x = new Date(`${d.f}T12:00:00Z`); return d.k === "hoy" ? E2("Hoy", "Today") : d.k === "man" ? E2("Mañana", "Tomorrow") : es ? `${DL(es)[x.getUTCDay()]!.charAt(0).toUpperCase()}${DL(es)[x.getUTCDay()]!.slice(1)} ${x.getUTCDate()}` : `${DL(es)[x.getUTCDay()]} ${x.getUTCDate()}`; };
   const pickS = (d: OpcionesRenta["dias"][number]) => (d.h24 ? E2("Abierto 24 horas", "Open 24 hours") : d.k === "hoy" ? `${E2("Hasta las ", "Until ")}${hL(d.z)}` : `${hL(d.a)} – ${hL(d.z)}`);
@@ -41,8 +42,10 @@ export function Rentar({ o, es, yo, pago }: { o: OpcionesRenta; es: boolean; yo:
     if (!yo) return entrar();
     if (miss.length || ocupado || !pick || !tarjeta || !o.tarjeta) return;
     setOcupado(true); setError(null);
+    const sinLlave = await llave.lista(); if (sinLlave) { setError(llave.dice(sinLlave)); setOcupado(false); return; }
     const r = await apartarLaRenta({ negocio: o.negocio.id, item: a.id, dias, recoger: pick, pm: tarjeta.pm, clave: clave.current }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
+    if (!(await llave.contesto(r, r.ok ? `/renta/${r.numero}` : null))) return;
     if (r.ok) router.push(`/renta/${r.numero}`); else { setError(es ? r.msg.es : r.msg.en); if ("tarjeta" in r && r.tarjeta) setDeclinada(tarjeta.pm); }
   };
   const how = [E2("Hoy no se cobra nada: te la apartan 48 horas.", "Nothing today: it is held for 48 hours."),
@@ -116,6 +119,7 @@ export function Rentar({ o, es, yo, pago }: { o: OpcionesRenta; es: boolean; yo:
         <div className="hidden lg:block">{barra}</div>
       </div>
       <div data-screen-label="Rentar · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px] lg:hidden">{barra}</div>
+      {llave.hoja}
       {hoja && pago && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk} guardarSiempre nota={E2("Se cobra al recoger la herramienta. Hoy no se cobra nada.", "Charged when you pick up the tool. Nothing today.")}
           onClose={() => setHoja(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); }} />

@@ -4,12 +4,14 @@ import { avisarNegocio } from "./avisos";
 import { valores } from "./config";
 import { EVENTO_EN, EVENTO_ES, lenguaDe, motivoNegocioSql, motivoParaNegocio } from "./motivo-seguridad";
 import { db, txAuditada, type AlGuardar } from "./db";
+import { unoPorUno } from "./uno-por-uno";
 import { noSeCopia } from "./derechos-retencion";
 import {
   EXTRA_KINDS, IMPORTA, LIM, cambiosQueImportan, esAlcohol, faltaEvt, fechasSerie, sumarDias,
   type Bi, type BorradorEvt, type Boleto, type Entrada, type EstadoEvt, type Extra, type FormatoEvt, type FormatoKey, type HorarioDia, type Linea, type Mesa, type Repite,
 } from "./evt-comun";
 import { especialesDe, especialesValidos, MAX_ESPECIALES } from "./eventos-especiales";
+import { leerCentavos, leerEntero, LIM_NUM, pideConfirmar, type CambioPrecio, type Leido } from "./dinero-comun";
 
 /* 6a · Eventos del negocio (fase6-eventos.md §4 6a; Panel v2 evtBlocks / evEdit / evDup; Publica tu evento). El servidor decide:
    - formatosDe(categoria): lo que puede publicar cada categoría (event_format_categories) con sus campos y palabras (event_formats).
@@ -21,7 +23,13 @@ import { especialesDe, especialesValidos, MAX_ESPECIALES } from "./eventos-espec
    - Un organizador bloqueado no envía ni publica (lo dice aquí y lo impone la base).
    - repetirEvento(): «Repetir otro día» (evDup): copia como borrador 7 días después.
    Boletos, mesas y extras se guardan pero NO se venden hasta 6c. */
-type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi };
+type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; confirma?: CambioPrecio[] };
+/* Cada precio de un evento con su nombre: el boleto, la mesa (consumo y depósito) y el extra, por su id. */
+const preciosDe = (d: Pick<BorradorEvt, "boletos" | "mesas" | "extras">) => [
+  ...(d.boletos ?? []).map((b) => ({ campo: `boleto:${b.id}`, nombre: { es: b.n?.es || "Boleto", en: b.n?.en || b.n?.es || "Ticket" }, ahora: b.p })),
+  ...(d.mesas ?? []).flatMap((m) => [{ campo: `mesa:${m.id}:min`, nombre: { es: `${m.z?.es || "Mesa"} · consumo mínimo`, en: `${m.z?.en || m.z?.es || "Table"} · minimum spend` }, ahora: m.min },
+    { campo: `mesa:${m.id}:dep`, nombre: { es: `${m.z?.es || "Mesa"} · depósito`, en: `${m.z?.en || m.z?.es || "Table"} · deposit` }, ahora: m.dep }]),
+  ...(d.extras ?? []).map((a) => ({ campo: `extra:${a.id}`, nombre: { es: a.n?.es || "Extra", en: a.n?.en || a.n?.es || "Extra" }, ahora: a.p }))];
 const no = (es: string, en: string): { ok: false; msg: Bi } => ({ ok: false, msg: { es, en } });
 const ID = /^\d{1,18}$/, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const txt = (x: unknown, n: number) => String(x ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, n);
@@ -77,18 +85,23 @@ function normalizar(raw: unknown, c: Ctx): { ok: true; d: BorradorEvt } | { ok: 
   const puertas = r.puertas === 30 || r.puertas === 60 ? r.puertas : 0;
   const donde = r.donde === "other" ? "other" : "own";
   const tickets = entrada === "tickets";
+  // Los precios llegan ya leídos por la pantalla (centavos enteros). Lo que no es un número o pasa del tope se RECHAZA con su frase: antes un precio de más quedaba en $500
+  // y uno que no se leía quedaba en $0 o en uno de fábrica.
+  let mal: Bi | null = null;
+  const lee = (l: Leido, q: Bi): number => { if (l.ok) return l.v; mal ??= { es: `${q.es}: ${l.msg.es}`, en: `${q.en}: ${l.msg.en}` }; return 0; };
   const boletos: Boleto[] = tickets ? (Array.isArray(r.boletos) ? r.boletos : []).slice(0, span > 1 ? LIM.boletosDias : LIM.boletos).map((b: any, i: number) => ({
-    id: txt(b?.id, 24) || `t${i + 1}`, n: bi(b?.n, LIM.boletoN), s: bi(b?.s, LIM.boletoS), p: ent(b?.p, 0, 50000, 0), cap: ent(b?.cap, 0, 5000, 0), off: !!b?.off,
+    id: txt(b?.id, 24) || `t${i + 1}`, n: bi(b?.n, LIM.boletoN), s: bi(b?.s, LIM.boletoS), p: lee(leerCentavos(b?.p, LIM_NUM.boleto), { es: "Precio del boleto", en: "Ticket price" }), cap: lee(leerEntero(b?.cap, LIM_NUM.boletos), { es: "Cuántos boletos", en: "How many tickets" }), off: !!b?.off,
     ...(span > 1 ? { dy: b?.dy == null || b?.dy === "" ? null : ent(b.dy, 0, span - 1, 0) } : {}) })) : [];
   // Una mesa es de una noche: un evento de varios días no vende mesas (la base lo impide también).
   if (span > 1 && tickets && Array.isArray(r.mesas) && r.mesas.length) return no("Un evento de varios días no vende mesas: hazlo como serie o como eventos aparte.", "A multi-day event does not sell tables: make it a series or separate events.");
   const mesas: Mesa[] = tickets && F.f.mesas && span === 1 ? (Array.isArray(r.mesas) ? r.mesas : []).slice(0, LIM.mesas).map((m: any, i: number) => {
-    const min = ent(m?.min, 2000, 300000, 12000);
-    return { id: txt(m?.id, 24) || `m${i + 1}`, z: bi(m?.z, LIM.mesaZ), seats: ent(m?.seats, 2, 20, 4), min, dep: ent(m?.dep, 500, min, Math.min(4000, min)), cap: ent(m?.cap, 1, 60, 1) };
+    const min = lee(leerCentavos(m?.min, LIM_NUM.mesaMin), { es: "Consumo mínimo de la mesa", en: "Table minimum spend" });
+    return { id: txt(m?.id, 24) || `m${i + 1}`, z: bi(m?.z, LIM.mesaZ), seats: ent(m?.seats, 2, 20, 4), min, dep: lee(leerCentavos(m?.dep, { min: LIM_NUM.mesaDep.min, max: Math.max(LIM_NUM.mesaDep.min, min / 100) }), { es: "Depósito de la mesa", en: "Table deposit" }), cap: ent(m?.cap, 1, 60, 1) };
   }) : [];
   const extras: Extra[] = tickets && F.f.adds ? (Array.isArray(r.extras) ? r.extras : []).slice(0, LIM.extras).map((a: any, i: number) => ({
-    id: txt(a?.id, 24) || `a${i + 1}`, n: bi(a?.n, LIM.extraN), s: bi(a?.s, LIM.extraS), p: ent(a?.p, 100, 100000, 2000),
+    id: txt(a?.id, 24) || `a${i + 1}`, n: bi(a?.n, LIM.extraN), s: bi(a?.s, LIM.extraS), p: lee(leerCentavos(a?.p, LIM_NUM.extraEvt), { es: "Precio del extra", en: "Extra price" }),
     kind: (EXTRA_KINDS as string[]).includes(a?.kind) ? a.kind : "otro", mesa: !!(F.f.mesas && a?.mesa) })) : [];
+  if (mal) return no((mal as Bi).es, (mal as Bi).en);
   if (extras.some(esAlcohol)) return no("To'Latino no vende alcohol, botellas ni hookah. La mesa con consumo mínimo sí: el consumo se paga en el local.", "To'Latino does not sell alcohol, bottles or hookah. Tables with a minimum spend are fine: the spend is paid at the venue.");
   if (tickets && boletos.some((b) => b.p > 0 && b.p < 100)) return no("Cada boleto cuesta al menos $1.", "Each ticket costs at least $1.");
   const lu: Linea[] = (Array.isArray(r.lu) ? r.lu : []).slice(0, span > 1 ? LIM.luDias : LIM.lu).map((l: any) => {
@@ -205,9 +218,10 @@ async function contexto(negocio: string, fmt: unknown, nuevo = true) {
   return { b, F, Fs, generos: G.map((g) => g.key), cfg };
 }
 
+class YaNacio extends Error { constructor(readonly id: string, readonly envio: Envio) { super("ya nació"); } } // sale de la transacción sin escribir nada (ni auditoría)
 export type Envio = "borrador" | "guardado" | "revision" | "publicado" | "cambio_revision" | "cambio_publicado";
 /* Guardar desde el panel o desde Publica tu evento. `enviar`: mandarlo a revisión (o publicar si el organizador está verificado). */
-export async function guardarEvento(a: { userId: string; negocio: string }, id: string | null, raw: unknown, o: { enviar: boolean; origen?: "panel" | "publica" }, alGuardar?: AlGuardar<{ id: string; envio: Envio }>): Promise<Res<{ id: string; envio: Envio }>> {
+export async function guardarEvento(a: { userId: string; negocio: string }, id: string | null, raw: unknown, o: { enviar: boolean; origen?: "panel" | "publica"; confirmado?: unknown }, alGuardar?: AlGuardar<{ id: string; envio: Envio }>): Promise<Res<{ id: string; envio: Envio }>> {
   if (id !== null && !ID.test(id)) return no("Ese evento no existe.", "That event does not exist.");
   const x = await contexto(a.negocio, (raw as { fmt?: unknown })?.fmt, id === null);
   if (!x) return no("Ese negocio no existe.", "That business does not exist.");
@@ -233,11 +247,21 @@ export async function guardarEvento(a: { userId: string; negocio: string }, id: 
     if (e && e.format !== d.fmt && vivo) return no("El tipo de un evento publicado no se cambia.", "The kind of a live event cannot change.");
     // 6c · Con boletos vendidos o apartados: la entrada sigue con boletos y la cantidad de cada boleto o mesa no baja de ahí.
     if (e) { const v = await chequeoVenta(c, e, d, sumarDias(x.b.hoy, x.cfg.evt_dias_adelante)); if (v) return v; }
+    // Un boleto, una mesa o un extra ya guardado que cambia diez veces o más se confirma antes de guardar (lib/dinero-comun pideConfirmar).
+    if (e && o.origen) { const g = conPendiente({ boletos: e.tickets_cfg, mesas: e.tables_cfg, extras: e.addons_cfg } as BorradorEvt, e.pending), pide = pideConfirmar(preciosDe(d).map((y) => ({ ...y, antes: preciosDe(g).find((z) => z.campo === y.campo)?.ahora })), o.confirmado);
+      if (pide) return { ok: false, msg: pide.mensaje, confirma: pide.confirma }; }
     const enviar = o.enviar || (vivo);
     const falta = faltaEvt(d, F, { enviar });
     if (falta.length) return no(`Para guardar falta: ${falta.map((m) => m.es).join(" · ")}.`, `To save, add: ${falta.map((m) => m.en).join(" · ")}.`);
     if (o.enviar && org.bloqueado) return no(`No puedes publicar eventos: ${org.bloqueado}. Puedes apelar.`, `You cannot publish events: ${org.bloqueado}. You can appeal.`);
     if (!e) {
+      // Seguridad · S-65
+      await unoPorUno(c, "evento", a.userId);
+      const igual = (await c.query<{ id: string; status: string }>(
+        `select id::text, status from events where business_id = $1 and created_by = $2::uuid and created_at > now() - interval '10 minutes' and format = $3 and title = $4::jsonb and start_date = $5::date
+            and start_min is not distinct from $6::int and end_min is not distinct from $7::int and entry = $8 and origin = $9 and (status = 'draft') = $10::boolean and status in ('draft', 'review', 'live') order by events.id desc limit 1`,
+        [a.negocio, a.userId, d.fmt, JSON.stringify(d.ti), d.dia, d.h0, d.h1, d.entrada, o.origen ?? "panel", !o.enviar])).rows[0];
+      if (igual) throw new YaNacio(igual.id, igual.status === "draft" ? "borrador" : igual.status === "review" ? "revision" : "publicado");
       const ins = (await c.query<{ id: string }>(
         `insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, created_by, origin) values ('', $1, $2, $3, $4::jsonb, $5::date, $6, $7, $8, $9, $10) returning id::text`,
         [x.b.city, a.negocio, d.fmt, JSON.stringify(d.ti), d.dia, d.h0, d.h1, d.entrada, a.userId, o.origen ?? "panel"])).rows[0]!;
@@ -276,7 +300,7 @@ export async function guardarEvento(a: { userId: string; negocio: string }, id: 
     await registrar(c, e.id, "resubmitted", "business", a.userId, null, null);
     await abrirCaso(c, e.id);
     return { ok: true, id: e.id, envio: "cambio_revision", aviso: "evt_revision" };
-  }); } catch (err) { const m = errorDeLaBase(err); if (m) return m; throw err; }
+  }); } catch (err) { if (err instanceof YaNacio) return { ok: true, id: err.id, envio: err.envio }; const m = errorDeLaBase(err); if (m) return m; throw err; }
   if (!r.ok) return r;
   // 8g · Un cambio publicado (nombre, lugar) ya tocó los pases de Wallet en la transacción (trigger de 0129): que salga ya.
   (await import("./pases/pronto")).pasesPronto();

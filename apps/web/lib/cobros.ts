@@ -1,4 +1,5 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada, llaveDentro, llaveHecha, otroMonto } from "./llave-servidor"; // Seguridad · S-65
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
 import { pasarela, type Liberacion, type ModoPago, type Retencion } from "./pagos/pasarela";
@@ -16,7 +17,7 @@ type Q = PoolClient | ReturnType<typeof db>;
 
 export async function comision(c: Q, kind: "ped" | "cita" | "bol" | "apt" | "rsv" | "plan" | "renta" | "merc" | "fiesta" | "viaje" | "noche" | "insc" | "evp", subtotal: number, n = 1): Promise<number> {
   const r = (await c.query<{ rate_bp: number; fixed_cents: number }>(
-    `select rate_bp, fixed_cents from fee_rules where kind = $1 and effective_from <= now() order by effective_from desc, id desc limit 1`, [kind])).rows[0];
+    `select rate_bp, fixed_cents from fee_rules where kind = $1 and effective_from <= now() and voided_at is null order by effective_from desc, id desc limit 1`, [kind])).rows[0];
   if (!r) return 0;
   return Math.max(0, Math.round((subtotal * r.rate_bp) / 10000) + r.fixed_cents * n);
 }
@@ -1034,9 +1035,14 @@ export async function repararPagos(negocio: string) {
    Si el proceso muere entre (1) y (2) o entre el «sí» y el cierre, barrerDevolucionesPago la termina con la misma llave. */
 type Msg = { es: string; en: string };
 export type ResDevolucion = { ok: true } | { ok: false; msg: Msg; enCamino?: true };
+export type DevueltoVisto = { devuelto: number; kinds?: string[] };
 type InDevolver = { paymentId: string; centavos: number; por: "business" | "admin" | "policy"; actorId: string | null; motivo: string; idem: string;
   /* 0209 · «Devolver otra vez» unos boletos: la devolución fallida de la que es (la base lo comprueba: refunds_otra_vez). */
   otraVezDe?: string;
+  /* Seguridad · S-65 */
+  visto?: DevueltoVisto;
+  /* Seguridad · S-65 · Lo que la persona mandó devolver, si esta es una parte (devolverOperacion). */
+  total?: number;
   /* 9v · Nadie mira una pantalla que la pueda repetir (el negocio canceló y el sistema devuelve: devolverAlCancelar): un «no» de Stripe alerta al equipo. */
   nadieMira?: boolean;
   /* 9dd-2 (0423 refunds.keep_transfer) · La paga To'Latino sin tocar la transferencia del negocio (Stripe: sin reverse_transfer). Solo el cierre de Drive
@@ -1056,6 +1062,10 @@ export const sinRespuesta = (codigo: string): boolean => SIN_RESPUESTA.has(codig
 /* Stripe guarda la respuesta de una llave 24 h: después, preguntar con la misma llave ya no es seguro (podría devolver otra vez). */
 const HORAS_LLAVE = 23;
 
+/* Seguridad · S-65 */
+export const yaDevuelto = (n: number): Msg => (n > 0
+  ? { es: `Ya hay una devolución de ${money(n)} hecha hace un momento. Revísala antes de hacer otra.`, en: `There is already a ${money(n)} refund made a moment ago. Review it before making another.` }
+  : { es: "Lo devuelto cambió mientras lo mirabas. Actualiza la pantalla antes de devolver.", en: "The refunded amount changed while you were looking at it. Refresh the screen before refunding." });
 /* Paso 1, dentro de la transacción de quien llama. Devuelve la devolución (nueva o la que ya tenía esa llave). */
 export async function anotarDevolucionPago(c: PoolClient, x: InDevolver, alGuardar?: AlGuardar<{ pago: string; centavos: number }>):
   Promise<{ ok: true; id: string; monto: number; estado: "pending" | "done" | "manual" } | { ok: false; msg: Msg }> {
@@ -1069,9 +1079,23 @@ export async function anotarDevolucionPago(c: PoolClient, x: InDevolver, alGuard
   // La misma llave = la misma devolución (hecha, en camino o resuelta a mano): no se anota ni se audita otra vez.
   const ya = (await c.query<{ id: string; st: string; amt: number; pid: string; mano: boolean }>(
     `select id::text, status as st, amount_cents as amt, payment_id::text as pid, manual_at is not null as mano from refunds where idem_key = $1`, [x.idem])).rows[0];
+  const lla = x.actorId ? llaveDentro(x.idem) : null; // Seguridad · S-65
   if (ya) {
+    if (lla && ya.pid === p.id && ya.amt !== Math.round(x.centavos)) return { ok: false, msg: otroMonto(ya.amt) };
     if (ya.pid !== p.id || ya.st === "failed") return { ok: false, msg: { es: "Esa devolución ya no vale. Actualiza la pantalla.", en: "That refund is no longer valid. Refresh the screen." } };
     return { ok: true, id: ya.id, monto: ya.amt, estado: ya.mano ? "manual" : ya.st === "done" ? "done" : "pending" };
+  }
+  // Seguridad · S-65 · la llave es de esta operación (la de Soporte, de su caso: la mira resolverYDevolver) y de este monto
+  const de = lla && lla.clase !== "devolucion_caso" ? (await c.query<{ n: string }>(`select o.number as n from payments p join operations o on o.id = p.operation_id where p.id = $1::bigint`, [p.id])).rows[0]?.n ?? "" : null;
+  if (lla && x.actorId) {
+    const cb = await llaveCambiada(c, x.actorId, lla.clave, lla.clase, de); if (cb) return { ok: false, msg: cb };
+    const h = await llaveHecha(c, x.actorId, lla.clave); if (h?.monto != null && h.monto !== Math.round(x.total ?? x.centavos)) return { ok: false, msg: otroMonto(h.monto) };
+  }
+  if (x.visto) {
+    const h = (await c.query<{ hecho: number; camino: number }>(
+      `select coalesce(sum(z.refunded_cents), 0)::int as hecho, coalesce(sum(cobro_devuelto(z.id) - z.refunded_cents), 0)::int as camino
+         from payments z where z.operation_id = (select operation_id from payments where id = $1::bigint) and ($2::text[] is null or z.kind = any($2::text[]))`, [p.id, x.visto.kinds ?? null])).rows[0]!;
+    if (h.hecho !== x.visto.devuelto || (h.camino > 0 && p.refunded === p0.refunded)) return { ok: false, msg: yaDevuelto(h.hecho - x.visto.devuelto + h.camino) };
   }
   if (!["captured", "partially_refunded"].includes(p.status)) return { ok: false, msg: { es: "Solo se devuelve lo que ya se cobró.", en: "Only charged money can be refunded." } };
   const n = Math.round(x.centavos);
@@ -1098,6 +1122,7 @@ export async function anotarDevolucionPago(c: PoolClient, x: InDevolver, alGuard
     [p.id, n, x.motivo.slice(0, 300), x.por, x.actorId, x.idem, x.otraVezDe ?? null, !!x.conservar || !!drive])).rows[0]!.id;
   if (drive && drive.parte + drive.credito > 0) await (await import("./drive-dinero")).anotarParteDevolucion(c, { entrega: drive.entrega, devolucion: id, centavos: drive.parte, credito: drive.credito, actorId: x.actorId });
   await alGuardar?.(c, { pago: p.id, centavos: n });
+  if (lla) await cerrarLlave(c, x.actorId, lla.clave, lla.clase, de, { ref: `refunds:${id}`, monto: Math.round(x.total ?? x.centavos) }); // Seguridad · S-65
   return { ok: true, id, monto: n, estado: "pending" };
 }
 
@@ -1550,7 +1575,9 @@ async function avisarFallida(h: FallidaEnStripe, why: string, reintento: boolean
    servidor. Si una parte falla, lo hecho queda hecho y el mensaje lo dice; el mismo toque otra vez sigue donde quedó.
    20 nov · alGuardar: la auditoría de quien decide entra con CADA parte, en la transacción que la anota (devolverPago): cada dinero que sale tiene
    su renglón en la misma transacción; una parte ya hecha (el reintento la salta) no se vuelve a auditar porque no se vuelve a mover. */
-export async function devolverOperacion(x: { opId: string; centavos: number; kinds: string[]; por: "business" | "admin" | "policy"; actorId: string | null; motivo: string; idem: string; conservar?: boolean; delCierre?: boolean }, alGuardar?: AlGuardar<{ pago: string; centavos: number; parte: number }>): Promise<{ ok: true; partes: number } | { ok: false; msg: { es: string; en: string }; enCamino?: true }> {
+const devueltoDe = async (opId: string, kinds?: string[]): Promise<number> => (await qAcceso<{ n: number }>({ sistema: "cobros" },
+  `select coalesce(sum(refunded_cents), 0)::int as n from payments where operation_id = $1::bigint and ($2::text[] is null or kind = any($2::text[]))`, [opId, kinds ?? null])).rows[0]!.n;
+export async function devolverOperacion(x: { opId: string; centavos: number; kinds: string[]; por: "business" | "admin" | "policy"; actorId: string | null; motivo: string; idem: string; conservar?: boolean; delCierre?: boolean; visto?: DevueltoVisto }, alGuardar?: AlGuardar<{ pago: string; centavos: number; parte: number }>): Promise<{ ok: true; partes: number } | { ok: false; msg: { es: string; en: string }; enCamino?: true }> {
   const P = (await qAcceso<{ id: string; resto: number; duda: Duda }>({ sistema: "cobros" }, 
     // También los ya devueltos del todo: una parte hecha con esta llave cuenta aunque su cobro ya no tenga saldo (el reintento no la repite).
     `select p.id::text, case when p.status in ('captured', 'partially_refunded')
@@ -1563,10 +1590,14 @@ export async function devolverOperacion(x: { opId: string; centavos: number; kin
   const n = Math.round(x.centavos);
   let falta = n - ya;
   if (!(n > 0)) return { ok: false, msg: { es: "Escribe cuánto se devuelve.", en: "Write how much to refund." } };
+  // Seguridad · S-65 · la llave de una persona ya devolvió con otro monto: no
+  const lla = x.actorId && hechas.length ? llaveDentro(x.idem) : null;
+  if (lla) { const h = await txAcceso({ sistema: "cobros" }, (c) => llaveHecha(c, x.actorId!, lla.clave)); if (falta < 0 || (h?.monto != null && h.monto !== n)) return { ok: false, msg: otroMonto(ya) }; }
   if (falta <= 0) return { ok: true, partes: hechas.length };
   const libre = P.filter((p) => !conLlave.has(`${x.idem}-p${p.id}`)).reduce((s, p) => s + Math.max(0, p.resto), 0);
   const duda = P.find((p) => p.duda && !conLlave.has(`${x.idem}-p${p.id}`))?.duda;
   if (falta > libre && duda) return { ok: false, msg: msgDuda(duda) };
+  if (falta > libre && x.visto && !ya) { const h = await devueltoDe(x.opId, x.visto.kinds); if (h !== x.visto.devuelto) return { ok: false, msg: yaDevuelto(h - x.visto.devuelto) }; }
   if (falta > libre) return { ok: false, msg: { es: `Puedes devolver hasta ${money(libre + ya)}.`, en: `You can refund up to ${money(libre + ya)}.` } };
   let partes = hechas.length;
   for (const p of P) {
@@ -1574,7 +1605,7 @@ export async function devolverOperacion(x: { opId: string; centavos: number; kin
     if (conLlave.has(`${x.idem}-p${p.id}`) || p.resto <= 0) continue;
     const q = Math.min(falta, p.resto);
     const parte = partes + 1;
-    const d = await devolverPago({ paymentId: p.id, centavos: q, por: x.por, actorId: x.actorId, motivo: x.motivo, idem: `${x.idem}-p${p.id}`, conservar: x.conservar, delCierre: x.delCierre },
+    const d = await devolverPago({ paymentId: p.id, centavos: q, por: x.por, actorId: x.actorId, motivo: x.motivo, idem: `${x.idem}-p${p.id}`, ...(x.visto && !partes ? { visto: x.visto } : {}), total: n, conservar: x.conservar, delCierre: x.delCierre },
       alGuardar ? (c, h) => alGuardar(c, { ...h, parte }) : undefined);
     // 9t · Sin respuesta de Stripe, esa parte sigue en camino (cuenta como hecha para la llave: el mismo toque no la repite) y el barrido la termina.
     if (!d.ok && d.enCamino) return { ok: false, enCamino: true, msg: partes ? { es: `Se devolvieron ${money(n - falta)} de ${money(n)}; ${money(q)} quedó en camino (Stripe no contestó) y se termina sola.`, en: `${money(n - falta)} of ${money(n)} refunded; ${money(q)} is on its way (Stripe did not answer) and finishes by itself.` } : d.msg };

@@ -9,7 +9,6 @@
      build N / Silenciar con motivo / Reabrir. Sin personas.
    - Reportes: los casos «Reportar un problema» de la cola ticket de Soporte (se abren en Soporte).
    Cambiar: apps:editar (lo revisa cada acción en el servidor). */
-import { fechaCasa } from "@/lib/zona";
 import { conRedAdm } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
@@ -25,6 +24,7 @@ import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Co
 import { PESTANAS_SISTEMA } from "./sistema/Pestanas";
 import { useAhora } from "@/lib/ahora";
 import { useE2 } from "./idioma-admin";
+import { horaAdmin } from "@/lib/hora-admin";
 
 export type VistaApps = "resumen" | "versiones" | "testers" | "salud" | "reportes" | "fichas" | "toca" | "declaraciones";
 // 8i · Fichas y revisión · Lo que te toca · Declaraciones (SistemaAppsTiendas).
@@ -45,7 +45,7 @@ const textos = (E2: EF) => ({
   EST_CASO: { new: E2("Nuevo", "New"), in_progress: E2("En curso", "In progress"), waiting: E2("Esperando a la persona", "Waiting on the person"), resolved: E2("Resuelto", "Resolved"), reopened: E2("Reabierto", "Reopened"), merged: E2("Unido", "Merged") } as Record<string, string>,
 });
 const fechas = (E2: EF) => {
-  const cuando = (iso: string | null) => (iso ? fechaCasa(iso, E2("", "x") !== "x", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/\./g, "") : "—");
+  const cuando = (iso: string | null) => (iso ? horaAdmin(iso, E2("", "x") === "x") : "—");
   const hace = (iso: string, ahora: number) => { const m = Math.max(0, Math.floor((ahora - new Date(iso).getTime()) / 60000)); return m < 1 ? E2("ahora", "now") : m < 60 ? E2(`hace ${m} min`, `${m} min ago`) : m < 1440 ? E2(`hace ${Math.floor(m / 60)} h`, `${Math.floor(m / 60)} h ago`) : cuando(iso); };
   return { cuando, hace };
 };

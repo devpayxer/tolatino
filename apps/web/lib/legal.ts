@@ -6,6 +6,7 @@ import { ipCliente } from "./cuenta";
 import { db, tx } from "./db";
 import { ENTORNO } from "./entorno";
 import { contexto } from "./eventos";
+import { diaReal, NO_EXISTE } from "./fecha-real";
 
 /* 9e · Las páginas legales (fase9-apertura.md §3.6 y §4 9e). ÚNICO lector y escritor de legal_pages, legal_page_log y legal_acceptances.
    EL REPO ES LA FUENTE: el texto viene de docs/legal/ (scripts/legal/indexar.mjs → legal_indexar); aquí nunca se escribe texto legal.
@@ -197,7 +198,8 @@ const DIA = /^\d{4}-\d{2}-\d{2}$/;
 export async function marcarRevisada(s: Staff, id: string, despacho: string, fecha: string, motivo: string): Promise<Res> {
   const d = limpio(despacho, 200), m = limpio(motivo, 500), f = String(fecha ?? "");
   if (d.length < 3) return { ok: false, msg: "Escribe el nombre del despacho que la revisó." };
-  if (!DIA.test(f) || Number.isNaN(Date.parse(f)) || Date.parse(f) > Date.now() + 864e5) return { ok: false, msg: "La fecha de la revisión no es válida." };
+  if (DIA.test(f) && !diaReal(f)) return { ok: false, msg: NO_EXISTE.es };
+  if (!diaReal(f) || Date.parse(f) > Date.now() + 864e5) return { ok: false, msg: "La fecha de la revisión no es válida." };
   if (m.length < 3) return { ok: false, msg: "Escribe el motivo: queda en el historial." };
   return tx(async (c) => {
     const v = (await c.query<{ status: string; key: string; jurisdiction: string; version: number; reviewed_by_counsel: string | null }>(

@@ -16,7 +16,11 @@ import { enviarSms, hayEnvioSms } from "./sms";
    ningún teléfono con avisos para esa plantilla, o el push no llegó: queda «respaldo» y lo suelta smsRespaldo) o «nunca». Guardián smsSoloRespaldo. */
 /* AO · Un valor puede venir en los dos idiomas ({ es, en }): sale el de quien lo recibe (la marca «Anfitriona» · «Host» junto al nombre de una voz). */
 type Vars = Record<string, string | number | { es: string; en: string }>;
-const llenar = (t: string, v: Vars) => t.replace(/\{(\w+)\}/g, (_, k: string) => { const x = v[k]; return x == null ? `{${k}}` : typeof x === "object" ? x.es : String(x); });
+/* 23 dic (ADM-2) · «{motivo}. Puedes apelar.» con un motivo que ya termina en punto (o ? ! …) salía «..»: el punto de la plantilla solo va si el valor no cierra ya la frase. */
+const llenar = (t: string, v: Vars) => t.replace(/\{(\w+)\}(\.?)/g, (_, k: string, punto: string) => {
+  const x = v[k], s = x == null ? `{${k}}` : typeof x === "object" ? x.es : String(x);
+  return punto && /[.!?…]\s*$/.test(s) ? s.trimEnd() : s + punto;
+});
 const porIdioma = (v: Vars, es: boolean): Vars => Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === "object" && x ? (es ? x.es || x.en : x.en || x.es) : x]));
 
 /* 9l · El SMS de un aviso sale por EL ÚNICO CAMINO (lib/sms: sms_outbox con reintentos y estado de entrega; guardián smsConReintento). Aquí solo se

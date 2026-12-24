@@ -613,7 +613,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     // ── 32 · fotosRevision: dos fotos retenidas; la primera lanza → la segunda se vuelve a revisar ──
     {
       const R0 = { on: false, p: {} };
-      const FR = cargar('apps/web/lib/fotos-revision.ts', { './avisos': AVISOS, './db': base, './fotos-decision': cargar('apps/web/lib/fotos-decision.ts'), './fotos-privadas': {}, './fotos-variantes': {}, './fotos-segunda-opinion': {},
+      const FR = cargar('apps/web/lib/fotos-revision.ts', { './motivos-plantilla': { MOTIVO_VOLVIO: { es: '', en: '' } }, './apelaciones': { cerrarApelacionesDe: async () => [] }, './avisos': AVISOS, './db': base, './fotos-decision': cargar('apps/web/lib/fotos-decision.ts'), './fotos-privadas': {}, './fotos-variantes': {}, './fotos-segunda-opinion': {},
         './medios': { ...MED, leerObjeto: async () => { throw new Error('almacenamiento 404: NoSuchKey'); } }, './moderacion': { reglasMod: async () => ({ foto1: R0, foto2: { on: true, p: {} }, foto3: R0, foto4: R0 }) }, './moderacion-img': {},
         './fotos-revision-copia': cargar('apps/web/lib/fotos-revision-copia.ts', { './derechos-retencion': { retenidoPor: async () => null, noVuelve: async () => null }, './db': base, './medios': MED, './fotos-privadas': {}, './fotos-variantes': {} }) });
       const ret = async () => { const id = await foto({ kind: 'business', owner: 'b9t9b', url: '/medios/n/ID.jpg', by: subio2, privada: false, status: 'review' });

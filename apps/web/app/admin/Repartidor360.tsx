@@ -15,7 +15,8 @@ import { NOMBRE_PAPEL, cuandoVence } from "./PapelesVencen";
 import { dlvAbrir, dlvLevantar, dlvPausarPagos, dlvResolver, dlvSancionar } from "./acciones-repartidores";
 import { repAjuste, repAjusteDecidir, repReclamo } from "./acciones-reparto";
 import { fechaCorta, retirarConf } from "./Reparto9w";
-import { uuid } from "@/lib/uuid";
+import { conRedAdm } from "@/lib/con-red";
+import { abrirLlave } from "@/lib/llave-pantalla"; // Seguridad · S-65
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { KIND_INC, cuandoDlv as cuandoEs, cuandoLugar } from "./Repartidores";
@@ -53,7 +54,7 @@ export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos 
     sub: E2("El motivo le llega por mensaje y queda en la auditoría. Suspendido: no se pone en línea ni recibe ofertas. Baneado: sale de todos sus equipos (solo un Admin).",
       "They get the reason by message and it stays in the audit log. Suspended: can’t go online or get offers. Banned: removed from all their teams (Admins only)."),
     elegir: { label: E2("SANCIÓN", "SANCTION"), items: [{ k: "aviso", l: E2("Aviso", "Warning") }, { k: "suspension", l: E2("Suspender", "Suspend") }, ...(puede.banear ? [{ k: "baneo", l: E2("Banear", "Ban") }] : [])] },
-    valor: { k: E2("DÍAS DE SUSPENSIÓN (1 A 90; SOLO SI SUSPENDES)", "SUSPENSION DAYS (1 TO 90; ONLY IF SUSPENDING)"), ini: "7", max: 2 },
+    valor: { k: E2("DÍAS DE SUSPENSIÓN (1 A 90; SOLO SI SUSPENDES)", "SUSPENSION DAYS (1 TO 90; ONLY IF SUSPENDING)"), ini: "7", max: 14 },
     plantillas: [E2("Entregas sin prueba repetidas", "Repeated deliveries without proof"), E2("Trato irrespetuoso con un cliente", "Disrespectful to a customer"), E2("Cobró de más en efectivo", "Overcharged in cash"), E2("No entregó pedidos que aceptó", "Didn’t deliver orders they accepted")],
     nota: "persona", hacer: (m, e, v) => dlvSancionar(r.id, e ?? "", v, m, abiertas[0]?.id ?? null) });
   const B: Bloque[] = [
@@ -92,13 +93,13 @@ export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos 
         plantillas: [E2("Revisión de la cuenta", "Account review"), E2("Datos bancarios por confirmar", "Bank details to confirm")], nota: "persona", hacer: (m) => dlvPausarPagos(r.id, !pausada, m) }) }] });
     // 9w-9b · Ajuste (+ o −) y reclamo (de un tramo): dinero, así que piden la nota y quedan en la auditoría (Transacciones › aprobar).
     if (puede.pausar) B.push({ type: "acts", items: [
-      { l: E2("Ajuste al saldo", "Balance adjustment"), v: "secondary", icon: "dollar", onClick: () => { const llave = uuid(); setConf({ titulo: E2("Ajuste al saldo", "Balance adjustment"), cta: E2("Anotar el ajuste", "Write the adjustment"), peligro: true,
+      { l: E2("Ajuste al saldo", "Balance adjustment"), v: "secondary", icon: "dollar", onClick: () => { const suya = abrirLlave("ajuste_rep", r.id); setConf({ titulo: E2("Ajuste al saldo", "Balance adjustment"), cta: E2("Anotar el ajuste", "Write the adjustment"), peligro: true,
         sub: E2("Un asiento nuevo en el libro (no se edita ni se borra). Con signo: 5.00 suma, -5.00 resta; nunca deja el saldo bajo cero. Lo que sume por encima de tu tope del día queda por aprobar por otra persona del equipo. Queda en la auditoría con tu nota.", "A new ledger entry (never edited or deleted). With a sign: 5.00 adds, -5.00 subtracts; it never leaves the balance below zero. Anything that adds more than your daily cap waits for another team member to approve it. It’s in the audit log with your note."),
-        valor: { k: E2("MONTO EN DÓLARES (CON SIGNO)", "AMOUNT IN DOLLARS (SIGNED)"), dinero: true, signo: true, ini: "", max: 8 }, plantillas: [E2("Corrige un pago que salió mal", "Fixes a payment that went wrong"), E2("Bono por una entrega difícil", "Bonus for a hard delivery")], nota: "interna", hacer: (m, _e, v) => repAjuste(r.id, v, m, llave) }); } },
-      { l: E2("Reclamo al repartidor", "Clawback from the driver"), v: "danger", icon: "warning", onClick: () => { const llave = uuid(); setConf({ titulo: E2("Reclamo al repartidor", "Clawback from the driver"), cta: E2("Anotar el reclamo", "Write the clawback"), peligro: true,
+        valor: { k: E2("MONTO EN DÓLARES (CON SIGNO)", "AMOUNT IN DOLLARS (SIGNED)"), dinero: true, signo: true, ini: "", max: 14 }, plantillas: [E2("Corrige un pago que salió mal", "Fixes a payment that went wrong"), E2("Bono por una entrega difícil", "Bonus for a hard delivery")], nota: "interna", hacer: (m, _e, v) => suya.mandar((llave) => conRedAdm(() => repAjuste(r.id, v, m, llave, saldo.saldo), E2("", "x") === "x", { repetible: true }), (t) => ({ ok: false as const, mensaje: E2(t.es, t.en) })) }); } },
+      { l: E2("Reclamo al repartidor", "Clawback from the driver"), v: "danger", icon: "warning", onClick: () => { const suya = abrirLlave("reclamo_rep", r.id); setConf({ titulo: E2("Reclamo al repartidor", "Clawback from the driver"), cta: E2("Anotar el reclamo", "Write the clawback"), peligro: true,
         sub: tramos.length ? E2("Se descuenta de su saldo, de UN tramo, y nunca deja el saldo bajo cero: lo que no alcance se gestiona fuera y se anota. No es una devolución al cliente (esa no le quita nada a él). Queda en la auditoría con tu nota.", "It is taken from their balance, for ONE leg, and never leaves the balance below zero: what is not covered is handled outside and noted. It is not a refund to the customer (that takes nothing from them). It’s in the audit log with your note.") : E2("No tiene tramos cobrados para reclamar.", "They have no charged legs to claw back from."),
         elegir: { label: E2("TRAMO", "LEG"), items: tramos.map((x) => ({ k: x.id, l: `${numVisible(x.numero)} · ${cuandoEs(x.en, en)} · ${money(x.monto)}` })) },
-        valor: { k: E2("MONTO EN DÓLARES", "AMOUNT IN DOLLARS"), dinero: true, ini: "", max: 8 }, plantillas: [E2("Cobró de más en efectivo", "Overcharged in cash"), E2("Entrega perdida", "Lost delivery")], nota: "interna", hacer: (m, e, v) => repReclamo(r.id, e ?? "", v, m, llave) }); } },
+        valor: { k: E2("MONTO EN DÓLARES", "AMOUNT IN DOLLARS"), dinero: true, ini: "", max: 14 }, plantillas: [E2("Cobró de más en efectivo", "Overcharged in cash"), E2("Entrega perdida", "Lost delivery")], nota: "interna", hacer: (m, e, v) => suya.mandar((llave) => conRedAdm(() => repReclamo(r.id, e ?? "", v, m, llave, saldo.saldo), E2("", "x") === "x", { repetible: true }), (t) => ({ ok: false as const, mensaje: E2(t.es, t.en) })) }); } },
     ] });
     // 9w-12i3 (B9) · Los ajustes que pasaron el tope del día de quien los pidió: los aprueba o rechaza OTRA persona del equipo (con su nota; queda en la auditoría).
     if (porAprobar.length) B.push({ type: "rows", k: E2(`AJUSTES POR APROBAR · ${porAprobar.length}`, `ADJUSTMENTS TO APPROVE · ${porAprobar.length}`), cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: porAprobar.map((a): Fila => ({ key: `aj${a.id}`, icon: "dollar",

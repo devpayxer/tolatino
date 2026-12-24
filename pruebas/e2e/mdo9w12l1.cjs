@@ -258,7 +258,7 @@ const tokenDe = (s) => /\/envio\/([A-Za-z0-9_-]{22})/.exec(s?.texto ?? '')?.[1] 
     console.log('\n7. (LAUNCH) La IP: solo X-Real-IP');
     const CAB = { h: {} };
     const CU = cargar('apps/web/lib/cuenta.ts', { 'next/headers': { headers: async () => new Headers(CAB.h), cookies: async () => ({ get: () => undefined }) },
-      './app-nativa-comun': {}, './db': X.B, '@/lib/cookie-segura': {}, '@/lib/zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) });
+      './app-nativa-comun': {}, './motivos-plantilla': {}, './db': X.B, '@/lib/cookie-segura': {}, '@/lib/zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) });
     const antes = process.env.TOLATINO_ENTORNO;
     try {
       delete process.env.TOLATINO_ENTORNO;

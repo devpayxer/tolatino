@@ -1,5 +1,6 @@
 import { leerMotivoCxNeg, motivoCxNegTexto, SOLO_ENTREGA_CX } from "./pedido-cancelar-comun";
 import { VE_LA_CASA } from "./lugar-pedido";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { noEstaGuardada, tarjetaParaCobrar } from "./tarjeta-viva";
 import { tomarFotoNueva } from "./foto-nueva";
 import "server-only";
@@ -188,6 +189,7 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     // 23 dic · Un envío anterior que se quedó sin respuesta (sin señal) sí pudo ser un pedido: si lo fue, la persona va a ese; nunca nace un segundo con otro monto.
     const antes = await pedidoDeOtroIntento(c, userId, p.clave, p.anteriores);
     if (antes) { await c.query("rollback"); return { ok: true, numero: antes }; }
+    { const cb = await llaveCambiada(c, userId, p.clave, "mercado", p.negocio); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
     // Regla 13b · El monto cambió y la pantalla manda otra clave: lo que el banco verificó para el intento anterior se suelta (como en comida, lib/pedir.ts).
     if (typeof p.anterior === "string" && UUID.test(p.anterior) && p.anterior !== p.clave) await soltarVerificacionVieja(c, userId, p.anterior);
     const pend = (await c.query<{ n: number }>(`select count(*)::int as n from operations where user_id = $1 and kind = 'market_order' and not mayoreo and status = 'pending'`, [userId])).rows[0]!.n;
@@ -318,6 +320,7 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
       [id, I.find((x) => x.id === id)?.left ?? 0, q, b.tz]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1, 'sent', 'user', $2, $3::jsonb)`, [op.id, userId,
       JSON.stringify(ret?.ok ? { es: `Se retuvieron ${money(retener)} (estimado + 10 % de lo que va por peso)`, en: `${money(retener)} held (estimate + 10% of by-weight items)` } : { es: "Paga en el mercado al recoger", en: "Pays at the market at pickup" })]);
+    await cerrarLlave(c, userId, p.clave, "mercado", p.negocio, { numero: num }); // Seguridad · S-65
     await c.query("commit");
     retenido = null;
     await avisar(num, "biz_merc", { modo: modo === "delivery" ? { es: "envío", en: "delivery" } : "pickup", cuando: { es: `${dia === "hoy" ? "hoy" : "mañana"} ${fr.l}`, en: `${dia === "hoy" ? "today" : "tomorrow"} ${fr.l}` }, n: String(L.length) });
@@ -849,7 +852,7 @@ async function noAprobado(numero: string, userId: string): Promise<ResM> {
   const d = dineroMerc(s) as Bi;
   return no(`Este pedido se canceló.${d.es}`, `This order was cancelled.${d.en}`);
 }
-/* 9n-4 · Retener lo que falta (el OK por más) en la tarjeta del primer cobro. Idempotente por pedido, monto y tarjeta (la misma llave al volver de la hoja). */
+/* 9n-4 · Retener lo que falta (el OK por más) en la tarjeta del primer cobro. Idempotente por pedido y tarjeta (la misma llave al volver de la hoja); si cambió el monto, la pasarela suelta lo de antes. */
 async function retenerMas(userId: string, opId: string, numero: string, mas: number): Promise<ResM> {
   const c = await db().connect();
   let retenido: Retenida | null = null;
@@ -876,7 +879,7 @@ async function retenerMas(userId: string, opId: string, numero: string, mas: num
     // 9al-3/9al-5 (plan alcohol §5.2) · El extra por peso HEREDA el vendedor del primer cobro del pedido (con alcohol, a nombre del negocio; sin alcohol, null
     // y lo de siempre, byte a byte). La pasarela lo exige igual al destino y registrarRetencion anota lo que contestó; la base lo comprueba (0441).
     const aNombreDe = await vendedorDeOperacion(c, opId);
-    const ret = await pasarela.retener({ centavos: mas, comision: fee, destino: T.cuenta, pm: p.pm, cliente, idem: `merc-mas-${opId}-${mas}-${p.pm.slice(-24)}`, usuario: { id: userId, negocio: p.biz, ciudad: p.city }, meta: { order: numero, business_id: p.biz, kind: "extra" },
+    const ret = await pasarela.retener({ centavos: mas, comision: fee, destino: T.cuenta, pm: p.pm, cliente, idem: `merc-mas-${opId}-${p.pm.slice(-24)}`, usuario: { id: userId, negocio: p.biz, ciudad: p.city }, meta: { order: numero, business_id: p.biz, kind: "extra" },
       ...(aNombreDe ? { aNombreDe } : {}) });
     if (!ret.ok) { await c.query("rollback"); return { ...no(`${ret.mensaje.es} No se cobró nada: pídele al mercado que corte menos.`, `${ret.mensaje.en} Nothing was charged: ask the market to cut less.`), tarjeta: true }; }
     retenido = { pi: ret.pi, que: { es: `Pedido del mercado ${numero} (se retuvo lo de más con su OK y no se guardó)`, en: `Market order ${numero} (the extra was held with their OK and not saved)` }, monto: mas, persona: userId, negocio: p.biz, ciudad: p.city };

@@ -9,6 +9,7 @@ import { flechas } from "@/lib/tec";
 import { vibrar } from "@/lib/nativo/haptica";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
+import { CampoDinero } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { DropPref } from "@/lib/pedir";
@@ -27,14 +28,15 @@ import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "..
 import { useVerificacion } from "../../../pago/Verificacion";
 import { AvisoAlcohol, EdadAlcohol, RechazoAlcohol } from "../../../pago/EdadAlcohol";
 import { estadoFecha, fechaParaEnviar, TEXTO_MENOR, TEXTO_MOTIVO, textoAlcohol, type Bi as BiA } from "@/lib/alcohol-pantallas";
-import { uuid } from "@/lib/uuid";
+import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
+import { guardarIntento, leerIntento, olvidarIntento } from "@/lib/intento-guardado";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 type N = "Icon" | "Button" | "Chip" | "DateStrip" | "TimeSlots";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, DateStrip, TimeSlots } = UI as unknown as Record<N, ComponentType<any>>;
-import { impuestoConDescuento, usd as money } from "@/lib/dinero-comun";
+import { impuestoConDescuento, usd as money, cajaDinero, leerDinero, LIM_NUM, malEscrito, numeroDe } from "@/lib/dinero-comun";
 import { cargosDe } from "@/lib/margenes-calculo";
 const hora = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const hm2m = (v: string) => { const [h = 0, m = 0] = v.split(":").map(Number); return h * 60 + m; };
@@ -117,7 +119,8 @@ export function Pagar({ alergias = null, m, es, pago, tz, acepta = false }: { al
   // idempotency_error y lo retenido queda hasta caducar. Guardián claveNuevaConOtroMonto.
   const intento = useRef<{ clave: string; total: number | null }>({ clave: "", total: null });
   const sinRespuesta = useRef<string[]>([]); // las claves enviadas que nadie contestó (sin señal): el servidor mira si alguna ya es un pedido
-  if (!intento.current.clave) intento.current.clave = uuid();
+  const contestado = useRef(false); // Seguridad · S-65 · el último envío tuvo un «no»: va la llave que diga el servidor
+  const llave = useLlave("comida", biz, es, true, (ver) => { olvidarIntento("comida", biz); intento.current = { clave: "", total: null }; sinRespuesta.current.length = 0; if (ver) guardarCarrito(biz, []); });
   // 9dd-7 · ¿Este pedido iría por la regla de DoorDash Drive? Lo dice el servidor (apagado de fábrica: null y la pantalla queda como siempre). Solo con delivery
   // y tarjeta; el cargo de entrega que se muestra es el que el servidor cobraría, venga quien venga a llevarlo.
   const kDrive = `${modo}|${conTarjeta}|${dir?.id ?? ""}|${m.negocio.id}|${modo === "delivery" ? calc(m, cart ?? []).sub : 0}|${(cart ?? []).map((l) => l.id).join(",")}|${vueltaDD}`;
@@ -141,7 +144,9 @@ export function Pagar({ alergias = null, m, es, pago, tz, acepta = false }: { al
   const entE = hayEnc && fe?.ok ? fe.entrega : null, dirV = hayEnc && dl ? entE?.dir ?? dir : dir;
   const dirNoE = dl && entE?.dirNo ? (es ? entE.dirNo.es : entE.dirNo.en) : "";
   const tipOn = dl && !!D?.tip;
-  const tipC = !tipOn ? 0 : tip === "otro" ? Math.max(0, Math.min(10000, Math.round((parseFloat(tipAmt) || 0) * 100))) : tip === "p0" ? 0 : Math.round((C.sub * Number(tip.slice(1))) / 100);
+  // La propina escrita: lo mal escrito o de más de $100 se dice al lado y no se envía (nunca se recorta); el servidor la lee igual (lib/pedir.ts).
+  const leePropina = (t: unknown) => leerDinero(t, LIM_NUM.propina), malPropina = tipOn && tip === "otro" ? malEscrito(E2, tipAmt, leePropina) : undefined;
+  const tipC = !tipOn ? 0 : tip === "otro" ? numeroDe(tipAmt, leePropina, 0) || 0 : tip === "p0" ? 0 : Math.round((C.sub * Number(tip.slice(1))) / 100);
   // Con cupón: el descuento sale del subtotal y el impuesto va sobre lo que queda (como en el servidor: lib/cupon-seguidores.ts).
   // El cupón y su descuento son solo de lo que no es alcohol (C.subCupon); el impuesto del alcohol va entero.
   const cupOff = cup ? Math.min(cup.off, C.subCupon) : 0, taxCup = impuestoConDescuento(C.taxBase, C.subCupon, cupOff) + C.taxAlc;
@@ -249,6 +254,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, acepta = false }: { al
     if (alergias?.atiende) { const v = alergiaValida(alergia); if (!v.ok) { setError({ msg: es ? v.msg.es : v.msg.en, menu: false }); document.querySelector("[data-alergia]")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; } }
     if (sinDir) { router.push(`/cuenta/direcciones/nueva?volver=${aqui}`); return; }
     if (bloqueo) { setError({ msg: bloqueo, menu: !!ENT.blk && !ENT.blk.includes(" mi ") }); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    if (malPropina) { setError({ msg: `${E2("Propina", "Tip")}: ${malPropina}`, menu: false }); document.querySelector("[data-propina-otra]")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
     if (buscaDrive) return;
     // 9al-8 · Alcohol: la tarjeta y la edad primero, con su motivo a la vista (el servidor lo vuelve a decidir con la base al enviar).
     if (pagoAlc) { setAlcErr({ motivo: "pago", dato: null, msg: null, items: [] }); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
@@ -256,22 +262,32 @@ export function Pagar({ alergias = null, m, es, pago, tz, acepta = false }: { al
     if (OD && !avisosDD) { setError({ msg: E2("Marca que aceptas los avisos de DoorDash para seguir.", "Check that you accept DoorDash's messages to continue."), menu: false }); document.querySelector("[data-avisos-drive]")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
     if (conTarjeta && !tarjeta) { setHoja(true); return; }
     setEnviando(true); setError(null); setAlcErr(null); setErrEdad(null); setArreglar(null); setErrF(null);
+    // Seguridad · S-65
+    const sinLlave = await llave.lista(); if (sinLlave) { setError({ msg: llave.dice(sinLlave), menu: false }); window.scrollTo({ top: 0, behavior: "smooth" }); setEnviando(false); return; }
+    const contenido = lines.map((l) => [l.id, l.ch, l.k, l.q, l.nt, l.c ?? null]), previo = intento.current.total === null ? leerIntento("comida", biz, contenido) : null;
+    if (previo) { intento.current = { clave: previo.clave, total: previo.total }; sinRespuesta.current = previo.sin; }
     let anterior: string | undefined;
-    if (intento.current.total !== null && intento.current.total !== total) { anterior = intento.current.clave; intento.current = { clave: uuid(), total }; }
+    if (contestado.current && !previo && intento.current.clave !== llave.clave.current) { anterior = intento.current.clave; intento.current.clave = llave.clave.current; }
+    contestado.current = false;
+    if (!intento.current.clave) intento.current.clave = llave.clave.current;
+    if (intento.current.total !== null && intento.current.total !== total) { anterior = intento.current.clave; const sinOtra = await llave.otra(); if (sinOtra) { setError({ msg: llave.dice(sinOtra), menu: false }); window.scrollTo({ top: 0, behavior: "smooth" }); setEnviando(false); return; } intento.current = { clave: llave.clave.current, total }; }
     else intento.current.total = total;
     const clave = intento.current.clave;
     const anteriores = sinRespuesta.current.filter((x) => x !== clave).slice(-5);
     sinRespuesta.current = [...anteriores, clave];
+    guardarIntento("comida", biz, contenido, { clave, total, sin: sinRespuesta.current });
     try {
       const r = await enviarPedido({
         negocio: biz, cuando: hayEnc ? "asap" : cuando, ...(hayEnc && diaOk && horaOk ? { encargo: { fecha: diaOk.fecha, hora: horaOk } } : {}), clave, modo, ...(anterior ? { anterior } : {}), ...(anteriores.length ? { anteriores } : {}), visto: { envio: dl ? envioC : 0, propina: tipC, total }, lineas: lines.map((l) => ({ item: l.id, ch: l.ch, k: l.k, q: l.q, nota: l.nt, ...(l.c ? { campos: l.c } : {}) })),
         pago: conTarjeta && tarjeta ? { tipo: "tarjeta", pm: tarjeta.pm } : { tipo: "efectivo" }, ...(cup ? { cupon: cup.code } : {}), regla: m.cargos.regla,
         ...(dl ? { reglaEntrega: OD?.clave ?? null, ...(OD ? { avisosDrive: avisosDD } : {}) } : {}),
-        ...(dl ? { direccion: dirV?.id, propina: tipOn ? { k: tip, monto: tipC } : undefined, entrega: { drop: dropE, at, note: nota.trim(), guardar } } : {}),
+        ...(dl ? { direccion: dirV?.id, propina: tipOn ? { k: tip, ...(tip === "otro" ? { texto: tipAmt } : {}) } : undefined, entrega: { drop: dropE, at, note: nota.trim(), guardar } } : {}),
         ...(conAlergia ? { alergia } : {}),
         ...(conAlcohol && vigenteE !== true && fechaParaEnviar(fechaN) ? { edad: fechaParaEnviar(fechaN)! } : {}),
       });
-      sinRespuesta.current = [];
+      sinRespuesta.current = []; if (r.ok || !r.verificar) olvidarIntento("comida", biz);
+      if (!(await llave.contesto(r, r.ok ? `/pedido/${r.numero}` : null))) { setEnviando(false); return; }
+      contestado.current = !r.ok && !r.verificar;
       if (r.ok) { vibrar("hecho"); guardarCarrito(biz, []); router.push(`/pedido/${r.numero}${r.sinAlergia ? "?alergia=no" : ""}`); return; }
       if (r.entrar || r.perfil) { router.push(`/entrar?volver=${aqui}`); return; }
       if (V.pide(r, () => { void enviar(); })) { setEnviando(false); return; }
@@ -551,10 +567,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, acepta = false }: { al
                   })}
                 </div>
                 {tip === "otro" && (
-                  <div className="mt-2.5 flex h-[46px] items-center gap-1.5 rounded-[13px] border border-ink/[.12] px-3.5">
-                    <span className="text-[14px] font-bold text-ink/60">$</span>
-                    <input value={tipAmt} onChange={(e) => setTipAmt(e.target.value.replace(/[^0-9.]/g, "").slice(0, 6))} placeholder={E2("Monto en dólares", "Amount in dollars")} inputMode="decimal" aria-label={E2("Monto de la propina", "Tip amount")} className="min-w-0 flex-1 border-0 bg-transparent text-[14px] font-bold text-ink outline-none" />
-                  </div>
+                  <div className="mt-2.5" data-propina-otra><CampoDinero {...cajaDinero(E2, { k: E2("MONTO DE LA PROPINA", "TIP AMOUNT"), val: tipAmt, onChange: setTipAmt, ph: "5", cero: true, ...LIM_NUM.propina })} /></div>
                 )}
                 <div className="mt-2.5 text-[11.5px] font-medium text-ink/60">{OD ? E2("100 % para quien te lo lleva. La eliges ahora: después de la entrega no se puede dar propina.", "100% goes to whoever delivers it. You choose it now: a tip cannot be added after delivery.") : E2("La propina es para quien te lo entrega; con el equipo del negocio, si pagas en efectivo se la queda en el momento; con tarjeta, la recibe el negocio y se la paga.", "The tip is for your driver; with the business’s own team, if you pay in cash they keep it on the spot; by card, the business receives it and pays it to them.")}</div>
               </div>
@@ -638,6 +651,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, acepta = false }: { al
         </div>
       )}
       {V.hoja}
+      {llave.hoja}
       {hoja && pago && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk}
           nota={`${E2("Para tu pedido de ", "For your order of ")}${money(total)}. ${auto ? E2("Se cobra al enviar.", "Charged when you order.") : E2("Se retiene al enviar.", "Held when you order.")}`}

@@ -18,11 +18,12 @@ export type DmReportado = {
 /* La conversación reportada, solo con el caso y el reporte abiertos (si no, null y nada se lee). Los últimos 80 mensajes. */
 export async function dmReportado(staff: string, threadId: string): Promise<DmReportado | null> {
   if (!/^\d{1,18}$/.test(threadId)) return null;
-  const t = (await qAcceso<{ a: string; an: string; b: string; bn: string; cerrada: boolean }>({ equipo: staff },
+  const t = (await qAcceso<{ a: string; an: string; b: string; bn: string; cerrada: boolean; ciudad: string | null }>({ equipo: staff },
     `select t.a_user_id::text as a, coalesce(nullif(trim(coalesce(ua.first_name, '') || ' ' || coalesce(ua.last_name, '')), ''), 'Vecino') as an,
-            t.b_user_id::text as b, coalesce(nullif(trim(coalesce(ub.first_name, '') || ' ' || coalesce(ub.last_name, '')), ''), 'Vecino') as bn, t.closed_at is not null as cerrada
+            t.b_user_id::text as b, coalesce(nullif(trim(coalesce(ub.first_name, '') || ' ' || coalesce(ub.last_name, '')), ''), 'Vecino') as bn, t.closed_at is not null as cerrada, t.city_id as ciudad
        from dm_threads t join users ua on ua.id = t.a_user_id join users ub on ub.id = t.b_user_id where t.id = $1::bigint and ${CON_REPORTE("t.id")}`, [threadId])).rows[0];
   if (!t) return null;
+  await (await import("./rastro-lectura")).rastroLectura(staff, { kind: "dm_thread", id: threadId, city: t.ciudad, por: "Colas · conversación reportada" }); // S-73 · el rastro, antes de leer
   const [M, R] = await Promise.all([
     // 9t · Con su foto: la dirección privada (/api/mensajes/foto/{id} la deja pasar con el caso y el reporte abiertos, y lo audita) y su estado.
     qAcceso<{ id: string; de: string; t: string; at: string; oculto: boolean; foto: string | null; fst: string | null }>({ equipo: staff },
@@ -70,6 +71,9 @@ export async function ocultosDm(c: PoolClient, threadId: string) {
 const CON_APELACION = (m: string) => `exists (select 1 from appeals ap where ap.target_kind = 'dm_message' and ap.target_id = ${m}::text and ap.status = 'open')`;
 export async function dmApelado(staff: string, mensaje: string): Promise<string | null> {
   if (!/^\d{1,18}$/.test(mensaje)) return null;
+  const a = (await qAcceso<{ ciudad: string | null }>({ equipo: staff }, `select m.city_id as ciudad from dm_messages m where m.id = $1::bigint and ${CON_APELACION("m.id")}`, [mensaje])).rows[0];
+  if (!a) return null;
+  await (await import("./rastro-lectura")).rastroLectura(staff, { kind: "dm_message", id: mensaje, city: a.ciudad, por: "Colas · mensaje apelado" }); // S-73 · el rastro, antes de leer
   return (await qAcceso<{ t: string }>({ equipo: staff }, `select m.body as t from dm_messages m where m.id = $1::bigint and ${CON_APELACION("m.id")}`, [mensaje])).rows[0]?.t ?? null;
 }
 export async function restaurarDmApelado(c: PoolClient, staff: string, mensaje: string) {

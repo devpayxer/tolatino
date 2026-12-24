@@ -22,7 +22,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const t = (await textosT(lang)).gal, n = g.fotos.length;
   const at = Number.parseInt(String(sp.at ?? ""), 10);
   return (
-    <Galeria
+    <Galeria es={lang === "es"}
       g={g}
       inicial={Number.isFinite(at) && at >= 0 && at < n ? at : -1}
       conSesion={!!u}

@@ -24,6 +24,8 @@ import { cuerpoDrive, tituloDrive } from "./ColasDrive";
 import { cuerpoReportes, tituloReportes } from "./ColasReportes";
 import { cuerpoDerechos, tituloDerechos } from "./ColasDerechos";
 import { cuerpoAlcohol, tituloAlcohol } from "./ColasAlcohol";
+import type { FusionConDinero } from "@/lib/datos/fusion-dinero";
+import { CuentasFusion, FusionesConDinero, resumenFusionB } from "./ColasFusion";
 import { dlvResolver } from "./acciones-repartidores";
 import { asignarCaso, colaVisibilidad, equipoDeCola, feriadoEquipo, quitarFeriadoEquipo, tomarLote } from "./acciones-colas";
 import type { AjustesColas } from "@/lib/admin-colas";
@@ -32,6 +34,7 @@ import { hojaEt, useE2 } from "./idioma-admin";
 import { crearSemilla,
  decidirCambio, decidirLicencia, decidirMedios, decidirVideo, decidirNuevo, decidirRec, decidirReclamo, decidirRep, decidirSop, reponerSop, decidirSello, tomarCaso, tomarSiguiente, chatOcultarMensaje, decidirChat, decidirDisputa, decidirRenta, decidirNoche, decidirEstafa, pausaEstafa, decidirVivienda, type ResAdm, verNinoCaso } from "./acciones-colas";
 import { compaHilo } from "./acciones-compa";
+import { botonRetirar } from "./retirar-pedido";
 import { verFotosSalud } from "./acciones-sistema";
 import { copilotoSugerir } from "./acciones-copiloto";
 import type { BorradorCopiloto } from "@/lib/compa/copiloto";
@@ -42,6 +45,7 @@ import { horasTxt } from "@/lib/plazo-txt";
 
 import { tec } from "@/lib/tec";
 import { fotoFondo } from "@tolatino/ui";
+import { horaAdmin } from "@/lib/hora-admin";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"QueueCard" | "AdminNote" | "AdminList" | "ReasonConfirm" | "Button" | "Pager", ComponentType<any>>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -135,9 +139,10 @@ export function useToast() {
 }
 
 
-export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, conteo, vencidos, total, visibles, caso, puedeAprobar, apelarDias = 0, slas = {}, puedeRepartir = false, ajustes = null, esAdmin = false, cfgTxt = {}, ayudaH, papeles = null, garantias = null }: {
+export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, conteo, vencidos, total, visibles, caso, puedeAprobar, apelarDias = 0, slas = {}, puedeRepartir = false, ajustes = null, esAdmin = false, cfgTxt = {}, ayudaH, papeles = null, fusiones = { L: [], hay: 0 }, garantias = null }: {
   casos: CasoLista[]; hay?: number; pag?: number; porPagina?: number; conteo: Record<string, number>; vencidos: number; total: number; visibles: Cola[]; caso: Caso | null; puedeAprobar: boolean; apelarDias?: number; slas?: Partial<Record<Cola, number>>;
   puedeRepartir?: boolean; ajustes?: AjustesColas | null; esAdmin?: boolean; cfgTxt?: Record<string, number>;
+  fusiones?: { L: FusionConDinero[]; hay: number }; // 24 dic · las cuentas ya fusionadas que dejaron dinero o un reclamo atrás
   papeles?: number | null; // 9w-9b · los documentos de repartidores por revisar (null = el rol no los ve)
   garantias?: number | null; // C-11a · garantías de mesa por decidir (null = el rol no ve Transacciones, donde se deciden)
   ayudaH: number; // 9n-5 · las horas del negocio para responder una ayuda (Configuración · ayuda_negocio_h)
@@ -300,14 +305,15 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
     }
     if (k.queue === "cambio" && "cambio" in k && k.cambio) {
       const c = k.cambio;
-      extra = <A.AdminList rows={[{ initials: (c.nombre ?? "?").slice(0, 1), title: c.nombre ?? E2("(sin nombre todavía)", "(no name yet)"), sub: `${c.phone}${c.ciudad ? ` · ${c.ciudad}` : ""}`, chevron: true, onClick: () => router.push(`/admin/usuarios/${c.target_id}`) }]} />;
+      extra = c.fusion ? <CuentasFusion f={c.fusion} en={en} abrir={(h) => router.push(h)} /> : <A.AdminList rows={[{ initials: (c.nombre ?? "?").slice(0, 1), title: c.nombre ?? E2("(sin nombre todavía)", "(no name yet)"), sub: `${c.phone}${c.ciudad ? ` · ${c.ciudad}` : ""}`, chevron: true, onClick: () => router.push(`/admin/usuarios/${c.target_id}`) }]} />;
       const fusion = c.type === "mergeUser";
       cuerpoB.push({ type: "kv", cols: 2, items: [{ k: E2("LO PIDIÓ", "REQUESTED BY"), v: c.quien ?? E2("Equipo", "Team") }, { k: E2("AFECTA A", "AFFECTS"), v: fusion ? E2(`Esta cuenta pasa a la de ${c.hacia ?? "la otra cuenta"}`, `This account moves into ${c.hacia ?? "the other account"}`) : E2("La cuenta y todo lo suyo", "The account and everything in it") }, { k: E2("PEDIDO", "REQUEST"), v: `#${c.id}` }, { k: E2("NEGOCIOS DE LOS QUE ES DUEÑA", "BUSINESSES IT OWNS"), v: String(c.negocios) }] });
       cuerpoB.push({ type: "note", tone: "ink", icon: "quote", t: E2(`MOTIVO · «${c.reason}»`, `REASON · “${c.reason}”`) });
       // 9d · D5: lo que pasa a los 30 días es lo que hace la purga por el mapa de datos (Usuarios 360° › Privacidad muestra cada tabla).
       cuerpoB.push({ type: "note", tone: "info", t: fusion
-        ? E2("Al aplicarlo, sus pedidos, cobros, direcciones, guardados, reseñas y publicaciones pasan a la otra cuenta; esta queda fusionada y ya no entra. Queda en la auditoría.", "When applied, its orders, charges, addresses, saved items, reviews and posts move to the other account; this one is merged and can no longer sign in. It stays in the audit log.")
+        ? E2("Al aplicarlo, lo que dice «Se mueve» pasa a la cuenta que queda; la otra ya no entra. No se deshace. Queda en la auditoría.", "When applied, what “Moves” lists goes to the account that stays; the other one can no longer sign in. It can’t be undone. It stays in the audit log.")
         : E2("Al aplicarlo hay 30 días de gracia para restaurarla. Después se borra todo lo suyo; sus pedidos y cobros quedan como «Cuenta borrada», sin nombre ni teléfono (lo pide la ley), y los pagos con tarjeta quedan en Stripe.", "When applied, there's a 30-day grace period to restore it. After that everything in it is deleted; its orders and charges stay as “Deleted account”, with no name or phone (required by law), and card payments stay in Stripe.") });
+      if (c.fusion?.resumen) cuerpoB.push(...resumenFusionB(c.fusion.resumen, en));
       if (c.mio) cuerpoB.push({ type: "note", tone: "warn", icon: "lock", t: E2("Lo pediste tú: lo aplica otra persona del equipo.", "You requested it: another team member applies it.") });
       // 30 nov (0258 · revisión de Fable, I1) · Un cambio sobre su propia persona: sin botones; decidirCambio lo vuelve a exigir.
       else if (c.suya) cuerpoB.push({ type: "note", tone: "warn", icon: "lock", t: E2("Este cambio es sobre tu persona (tu cuenta o una que se juntó con la tuya): lo decide otra persona del equipo.", "This change is about you (your account or one merged with yours): another team member decides it.") });
@@ -393,6 +399,16 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
         { l: E2("Quitar foto", "Remove photo"), v: "danger", icon: "trash", onClick: () => setConf({ titulo: E2("¿Por qué se quita?", "Why is it removed?"), plantillas: P.foto, peligro: true, nota: "persona", hacer: (m) => decidirMedios(k.id, "quitar", m) }) },
       ];
     }
+    // 23 dic (S-73) · Una ayuda resuelta: cómo se resolvió, y el texto y las fotos solo si se reabre con motivo (10 minutos; queda en la auditoría).
+    const verSalud = (hid: string): NonNullable<typeof conf> => ({ titulo: E2("Ver una ayuda de Salud", "View a Health request"), cta: E2("Ver", "View"), sub: E2("El motivo queda en la auditoría con tu nombre. Se abre solo para ti durante 10 minutos.", "The reason stays in the audit log with your name. It opens only for you for 10 minutes."),
+      plantillas: [E2("Revisar la factura para decidir la ayuda.", "Review the bill to decide the help request."), E2("El paciente pidió que revisemos su cobro.", "The patient asked us to review their charge.")], nota: "interna", hacer: async (m) => { const r = await verFotosSalud(hid, m); quedarse.current = r.ok; return r; } });
+    const reabrirAyuda = (h: { hid: string; tapada: boolean; resolucion: string | null; salud: boolean }): Bloque[] => !h.tapada ? [] : h.salud ? [{ type: "note", tone: "warn", icon: "lock", t: `${E2("Ayuda de Salud", "Health request")}. ${E2("Qué pasó, lo que escribieron y sus fotos son datos de salud: para verlos escribe por qué los necesitas. Queda en la auditoría y vale 10 minutos.", "What happened, what they wrote and their photos are health data: to view them, write why you need them. It stays in the audit log and lasts 10 minutes.")}` },
+        { type: "acts", items: [{ l: E2("Ver con motivo", "View with a reason"), v: "secondary", icon: "lock", off: false, onClick: () => setConf(verSalud(h.hid)) }] }] : [
+      ...(h.resolucion ? [{ type: "note", tone: "ok", icon: "check", t: `${E2("CÓMO SE RESOLVIÓ", "HOW IT WAS RESOLVED")} · «${h.resolucion}»` } satisfies Bloque] : []),
+      { type: "note", tone: "warn", icon: "lock", t: `${E2("Ayuda resuelta: este es el resumen", "Resolved request: this is the summary")}. ${E2("Para ver otra vez lo que escribieron y sus fotos, reábrela con un motivo. Queda en la auditoría y vale 10 minutos.", "To see what they wrote and their photos again, reopen it with a reason. It stays in the audit log and lasts 10 minutes.")}` },
+        { type: "acts", items: [{ l: E2("Reabrir con motivo", "Reopen with a reason"), v: "secondary", icon: "lock", off: false, onClick: () => setConf({ titulo: E2("Reabrir para leer", "Reopen to read"), cta: E2("Reabrir", "Reopen"), sub: E2("El motivo queda en la auditoría con tu nombre. Se abre solo para ti durante 10 minutos; lo que se decidió no cambia.", "The reason stays in the audit log with your name. It opens only for you for 10 minutes; what was decided does not change."),
+          plantillas: [E2("El cliente volvió a escribir por esta ayuda.", "The customer wrote again about this request."), E2("Hay que revisar cómo se resolvió esta ayuda.", "How this request was resolved needs a review.")], nota: "interna", hacer: async (m) => { const r = await verFotosSalud(h.hid, m); quedarse.current = r.ok; return r; } }) }] },
+    ];
     // Toda ayuda que no es de un pedido de comida usa esta vista (citas, mercado, apartados, fiestas, viajes, noche e inscripciones; 4eg:
     // antes fiestas, viajes y noche caían en la vista del pedido de comida). También las colas «Cuidado de niños» y «No me dejan cancelar».
     if ((k.queue === "sop" || k.queue === "cuidado" || k.queue === "salir" || k.queue === "estafa") && "ayuda" in k && k.ayuda && k.ayuda.k !== "order") {
@@ -403,26 +419,24 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       const media = h.etapa === "media", noAt = h.reason === "noatendio" && h.etapa === "sin", abierta = !noAt && (h.etapa === "sin" || h.etapa === "otra"), ac = h.acuerdo, rebaja = !!ac || media;
       const DEC: Record<string, string> = { ok: E2("Aceptó", "Accepted"), alt: rebaja ? E2(`Propuso rebajar $${((h.offer ?? 0) / 100).toFixed(2)}`, `Offered $${((h.offer ?? 0) / 100).toFixed(2)} off`) : E2(`Propuso devolver $${((h.offer ?? 0) / 100).toFixed(2)}`, `Offered to refund $${((h.offer ?? 0) / 100).toFixed(2)}`), no: E2("Dijo que no puede", "Said they can't") };
       const usd = (c: number) => `$${(c / 100).toFixed(2)}`, dinero = "puedeDinero" in k && !!k.puedeDinero;
-      cuerpoB.push({ type: "kv", cols: 2, items: [{ k: E2("SOLICITUD", "REQUEST"), v: h.number }, { k: h.k === "visit" ? E2("VISITA", "VISIT") : h.k === "market_order" ? E2("PEDIDO", "ORDER") : h.k === "hold" ? E2("APARTADO", "HOLD") : h.k === "party" ? E2("FIESTA", "PARTY") : h.k === "trip" ? E2("VIAJE", "TRIP") : h.k === "night" ? E2("NOCHE", "NIGHT") : h.k === "enrollment" ? E2("INSCRIPCIÓN", "ENROLLMENT") : h.k === "tickets" ? E2("ORDEN DE BOLETOS", "TICKET ORDER") : E2("CITA", "APPOINTMENT"), v: `${h.num}${h.svc ? ` · ${h.svc}` : ""}${h.k === "visit" || h.total == null ? "" : ` · ${usd(h.total)}`}` }, { k: E2("CLIENTE", "CUSTOMER"), v: h.quien }, { k: E2("QUÉ PASÓ", "WHAT HAPPENED"), v: motivoAyuda(E2, h.reason, h.k === "market_order" ? "merc" : h.k === "hold" ? "tienda" : h.rub) },
+      cuerpoB.push({ type: "kv", cols: 2, items: [{ k: E2("SOLICITUD", "REQUEST"), v: h.number }, { k: h.k === "visit" ? E2("VISITA", "VISIT") : h.k === "market_order" ? E2("PEDIDO", "ORDER") : h.k === "hold" ? E2("APARTADO", "HOLD") : h.k === "party" ? E2("FIESTA", "PARTY") : h.k === "trip" ? E2("VIAJE", "TRIP") : h.k === "night" ? E2("NOCHE", "NIGHT") : h.k === "enrollment" ? E2("INSCRIPCIÓN", "ENROLLMENT") : h.k === "tickets" ? E2("ORDEN DE BOLETOS", "TICKET ORDER") : E2("CITA", "APPOINTMENT"), v: `${h.num}${h.svc ? ` · ${h.svc}` : ""}${h.k === "visit" || h.total == null ? "" : ` · ${usd(h.total)}`}` }, { k: E2("CLIENTE", "CUSTOMER"), v: h.quien }, { k: E2("QUÉ PASÓ", "WHAT HAPPENED"), v: h.reason == null ? E2("Se ve con motivo", "Shown with a reason") : motivoAyuda(E2, h.reason, h.k === "market_order" ? "merc" : h.k === "hold" ? "tienda" : h.rub) },
         { k: E2("QUÉ QUIERE", "WHAT THEY WANT"), v: `${rebaja && h.wants === "devolver" ? E2("Que le rebajen", "A lower price") : noAt ? E2("Que no lo dejen esperando", "To be seen or refunded") : quiereAyuda(E2, h.wants)}${h.amount ? ` · ${usd(h.amount)}` : ""}` }, { k: E2("DEVOLVIBLE A LA TARJETA", "REFUNDABLE TO CARD"), v: media ? E2("Nada ahora: se rebaja al cerrar", "Nothing now: taken off at closing") : h.pago ? `${usd(h.pago)} (${h.k === "trip" ? E2("el viaje", "the trip") : h.k === "tickets" ? E2("lo cobrado; los boletos siguen valiendo", "the amount charged; the tickets remain valid") : E2("depósito", "deposit")})` : h.retCamino ? E2(`Nada cobrado: ${usd(h.retCamino)} solo retenidos`, `Nothing charged: ${usd(h.retCamino)} only on hold`) : h.rub === "salud" || h.rub === "pro" || h.rub === "fe" || h.rub === "inm" || h.rub === "dealer" ? E2("Nada: no se cobra en la app", "Nothing: not charged in the app") : E2("Nada: pagó en el local", "Nothing: paid in store") }] });
+      cuerpoB.push(...reabrirAyuda(h));
       if (h.body) cuerpoB.push({ type: "note", tone: "ink", icon: "quote", t: E2(`LO QUE CUENTA · «${h.body}»`, `WHAT THEY SAY · “${h.body}”`) });
-      // 9j · «Vidrio roto»: las fotos de una ayuda de Salud se ven solo después de escribir el motivo (10 minutos; queda en la auditoría).
-      if (h.fotos.length && h.salud && !h.vidrio) cuerpoB.push({ type: "lock", t: E2(`${h.fotos.length} ${h.fotos.length === 1 ? "foto" : "fotos"} de Salud`, `${h.fotos.length} Health ${h.fotos.length === 1 ? "photo" : "photos"}`), s: E2("Son datos de salud: para verlas escribe por qué las necesitas. Queda en la auditoría y valen 10 minutos.", "This is health data: to view them, write why you need them. It stays in the audit log and access lasts 10 minutes."), cta: E2("Ver con motivo", "View with a reason"),
-        onCta: () => setConf({ titulo: E2("Ver las fotos de Salud", "View the Health photos"), cta: E2("Ver las fotos", "View the photos"), sub: E2("El motivo queda en la auditoría con tu nombre. Las fotos se abren solo para ti durante 10 minutos.", "The reason stays in the audit log with your name. The photos open only for you for 10 minutes."),
-          plantillas: [E2("Revisar la factura para decidir la ayuda.", "Review the bill to decide the help request."), E2("El paciente pidió que revisemos su cobro.", "The patient asked us to review their charge.")], nota: "interna", hacer: async (m) => { const r = await verFotosSalud(h.hid, m); quedarse.current = r.ok; return r; } }) });
-      else if (h.fotos.length) cuerpoB.push({ type: "photos", k: E2("SUS FOTOS", "THEIR PHOTOS"), cols: 4, items: h.fotos.map((u) => ({ bg: `url(${u})`, key: u, onClick: () => window.open(u, "_blank", "noopener") })) });
-      const fecha = (iso: string) => new Date(iso).toLocaleString(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/a\.\s?m\./i, "AM").replace(/p\.\s?m\./i, "PM");
+      // 9j · «Vidrio roto»: en Salud, qué pasó, lo escrito y las fotos salen de la base solo con el motivo (reabrirAyuda).
+      if (h.fotos.length) cuerpoB.push({ type: "photos", k: E2("SUS FOTOS", "THEIR PHOTOS"), cols: 4, items: h.fotos.map((u) => ({ bg: `url(${u})`, key: u, onClick: () => window.open(u, "_blank", "noopener") })) });
+      const fecha = (iso: string) => horaAdmin(iso, en);
       if (h.ampliada && h.antes) {
         const x = h.antes, dijo = x.resolution ?? x.reply;
         cuerpoB.push({ type: "note", tone: "ink", icon: "clock", t: `${E2(`AMPLIADA EL ${fecha(h.ampliada)}. Arriba, lo de ahora. ANTES`, `ADDED TO ON ${fecha(h.ampliada)}. Above: the request now. BEFORE`)} (${fecha(x.at)}): ${motivoAyuda(E2, x.reason, h.rub)} · ${quiereAyuda(E2, x.wants)}${x.amount ? ` · ${usd(x.amount)}` : ""} · «${x.body}»${dijo ? ` · ${x.resolution ? E2("Se resolvió", "Resolved") : E2("El negocio respondió", "The business replied")}: «${dijo}»` : ""}` });
-        if (x.fotos.length && !(h.salud && !h.vidrio)) cuerpoB.push({ type: "photos", k: E2("SUS FOTOS DE ANTES", "THEIR EARLIER PHOTOS"), cols: 4, items: x.fotos.map((u) => ({ bg: `url(${u})`, key: u, onClick: () => window.open(u, "_blank", "noopener") })) });
+        if (x.fotos.length) cuerpoB.push({ type: "photos", k: E2("SUS FOTOS DE ANTES", "THEIR EARLIER PHOTOS"), cols: 4, items: x.fotos.map((u) => ({ bg: `url(${u})`, key: u, onClick: () => window.open(u, "_blank", "noopener") })) });
       }
       if (ac) cuerpoB.push({ type: "note", tone: ac.estado === "cancelled" ? "warn" : "ok", icon: "dollar", t: ac.estado === "agreed" ? E2(`Rebaja acordada: ${usd(ac.monto)}, se aplica al cerrar la cita.`, `Agreed reduction: ${usd(ac.monto)}, applied when the booking closes.`)
         : ac.estado === "applied" ? `${E2(`Rebaja de ${usd(ac.monto)} aplicada al cerrar.`, `${usd(ac.monto)} reduction applied at closing.`)}${ac.devuelve > 0 ? E2(` Vuelven ${usd(ac.devuelve)} a su tarjeta.`, ` ${usd(ac.devuelve)} goes back to their card.`) : ""}` : E2("Rebaja cancelada: la cita no se dio.", "Reduction cancelled: the booking did not happen.") });
       if (h.status !== "resolved" && media && !ac) cuerpoB.push({ type: "note", tone: "warn", icon: "card", t: E2(`La cita está en marcha: hoy no se devuelve nada. Lo que decidas se rebaja del total al cerrar (hasta ${usd(h.tope ?? 0)}).`, `The booking is still going: nothing is refunded today. What you decide comes off the total at closing (up to ${usd(h.tope ?? 0)}).`) });
       if (h.status !== "resolved" && noAt) cuerpoB.push({ type: "note", tone: "warn", icon: "card", t: h.pago > 0 ? E2(`No lo atendieron: si le das la razón, la cita se cancela y se devuelve todo lo pagado (${usd(h.pago)}).`, `They were not seen: if you side with them, the booking is cancelled and everything paid (${usd(h.pago)}) is refunded.`) : E2("No lo atendieron y no pagó nada en la app: desde aquí solo se contesta con un mensaje.", "They were not seen and paid nothing in the app: from here you can only reply with a message.") });
       if (h.status !== "resolved" && abierta) cuerpoB.push({ type: "note", tone: "warn", icon: "clock", t: E2("La cita sigue abierta: el dinero se ve cuando termine.", "The booking is still open: money is handled when it ends.") });
-      cuerpoB.push(h.reply ? { type: "note", tone: "info", icon: "chat", t: `${E2("RESPUESTA DEL NEGOCIO", "BUSINESS REPLY")} · ${DEC[h.decision ?? ""] ?? E2("Respondió", "Replied")} · «${h.reply}»${h.escalated_by === "user" ? E2(" · el cliente pidió que lo revisemos", " · the customer asked us to review it") : ""}` } : k.queue === "estafa" || (h.escalated_by === "system" && (k.queue !== "sop" || h.k === "tickets")) ? { type: "note", tone: "warn", icon: "warning", t: E2("Vino directo a To'Latino: no espera al negocio.", "It came straight to To'Latino: it doesn't wait for the business.") } : { type: "note", tone: "warn", icon: "clock", t: E2(`El negocio no respondió en ${horasTxt(h.plazoH, true)}.`, `The business didn't reply within ${horasTxt(h.plazoH, false)}.`) });
+      if (!h.tapada) cuerpoB.push(h.reply ? { type: "note", tone: "info", icon: "chat", t: `${E2("RESPUESTA DEL NEGOCIO", "BUSINESS REPLY")} · ${DEC[h.decision ?? ""] ?? E2("Respondió", "Replied")} · «${h.reply}»${h.escalated_by === "user" ? E2(" · el cliente pidió que lo revisemos", " · the customer asked us to review it") : ""}` } : k.queue === "estafa" || (h.escalated_by === "system" && (k.queue !== "sop" || h.k === "tickets")) ? { type: "note", tone: "warn", icon: "warning", t: E2("Vino directo a To'Latino: no espera al negocio.", "It came straight to To'Latino: it doesn't wait for the business.") } : { type: "note", tone: "warn", icon: "clock", t: E2(`El negocio no respondió en ${horasTxt(h.plazoH, true)}.`, `The business didn't reply within ${horasTxt(h.plazoH, false)}.`) });
       if (h.retCamino) cuerpoB.push({ type: "note", tone: "warn", icon: "clock", t: E2(`Su pago está retenido ($${(h.retCamino / 100).toFixed(2)}) y el pedido sigue en camino: no hay nada cobrado que devolver. Lo cierra el negocio desde su panel con «No se pudo entregar» › «No pudimos llevarlo», y la retención se suelta entera.`, `Their payment is on hold ($${(h.retCamino / 100).toFixed(2)}) and the order is still on its way: there is no charge to refund. The business closes it from their panel with “Could not deliver” › “We could not deliver it”, and the whole hold is released.`) });
       cuerpoB.push(...copBloques);
       // 4if · «Posible estafa»: lo que está en pausa, lo que vio la persona al pedir (la copia) y sus otras ayudas directas; decidir sin dinero.
@@ -468,11 +482,12 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       // Ayuda con un pedido: qué pasó, qué platos, qué quiere, su nota, la respuesta del negocio y el pedido.
       const h = k.ayuda, MOT: Record<string, string> = { falta: E2("Falta algo", "Something missing"), equivocado: E2("Llegó algo equivocado", "Wrong item"), frio: E2("Llegó frío o mal preparado", "Arrived cold or poorly made"), danado: E2("Llegó dañado o derramado", "Arrived damaged or spilled"), tarde: E2("Llegó tarde", "Arrived late"), nollego: E2("No le llegó", "Never arrived"), nolisto: E2("No estaba listo", "It was not ready"), pago: E2("Problema con el pago", "Payment issue"), otro: E2("Otro problema", "Other issue") };
       const Q: Record<string, string> = { reponer: E2("Que se lo repongan", "Wants it replaced"), devolver: E2("Que le devuelvan lo de esos platos", "Wants a refund for those items"), avisar: E2("Solo quiere que lo sepan", "Just wants them to know") };
-      cuerpoB.push({ type: "kv", cols: 2, items: [{ k: E2("SOLICITUD", "REQUEST"), v: h.number }, { k: E2("PEDIDO", "ORDER"), v: `#${h.num} · $${(h.total / 100).toFixed(2)}` }, { k: E2("CLIENTE", "CUSTOMER"), v: h.quien }, { k: E2("QUÉ PASÓ", "WHAT HAPPENED"), v: MOT[h.reason] ?? h.reason },
+      cuerpoB.push({ type: "kv", cols: 2, items: [{ k: E2("SOLICITUD", "REQUEST"), v: h.number }, { k: E2("PEDIDO", "ORDER"), v: `#${h.num} · $${((h.total ?? 0) / 100).toFixed(2)}` }, { k: E2("CLIENTE", "CUSTOMER"), v: h.quien }, { k: E2("QUÉ PASÓ", "WHAT HAPPENED"), v: MOT[h.reason ?? ""] ?? h.reason ?? "" },
         ...(h.items.length ? [{ k: E2("PLATOS", "ITEMS"), v: h.items.map((x) => `${x.q} × ${x.n}`).join(" · ") }] : []), { k: E2("QUÉ QUIERE", "WHAT THEY WANT"), v: h.wants === "devolver" && !h.items.length ? E2("Que le devuelvan el dinero del pedido", "Wants a refund of the order") : Q[h.wants] ?? h.wants }] });
+      cuerpoB.push(...reabrirAyuda(h));
       if (h.body) cuerpoB.push({ type: "note", tone: "ink", icon: "quote", t: E2(`SU NOTA · «${h.body}»`, `THEIR NOTE · “${h.body}”`) });
       if (h.fotos.length) cuerpoB.push({ type: "photos", k: E2("SU FOTO", "THEIR PHOTO"), cols: 4, items: h.fotos.map((u) => ({ bg: `url(${u})`, key: u, onClick: () => window.open(u, "_blank", "noopener") })) }); // P-2b · solo un encargo la trae
-      cuerpoB.push(h.reply ? { type: "note", tone: "info", icon: "chat", t: `${E2("RESPUESTA DEL NEGOCIO", "BUSINESS REPLY")} · «${h.reply}»${h.escalated_by === "user" ? E2(" · el cliente pidió que lo revisemos", " · the customer asked us to review it") : ""}` } : { type: "note", tone: "warn", icon: "clock", t: E2(`El negocio no respondió en ${horasTxt(h.plazoH, true)}.`, `The business didn't reply within ${horasTxt(h.plazoH, false)}.`) });
+      if (!h.tapada) cuerpoB.push(h.reply ? { type: "note", tone: "info", icon: "chat", t: `${E2("RESPUESTA DEL NEGOCIO", "BUSINESS REPLY")} · «${h.reply}»${h.escalated_by === "user" ? E2(" · el cliente pidió que lo revisemos", " · the customer asked us to review it") : ""}` } : { type: "note", tone: "warn", icon: "clock", t: E2(`El negocio no respondió en ${horasTxt(h.plazoH, true)}.`, `The business didn't reply within ${horasTxt(h.plazoH, false)}.`) });
       if (h.retCamino) cuerpoB.push({ type: "note", tone: "warn", icon: "clock", t: E2(`Su pago está retenido ($${(h.retCamino / 100).toFixed(2)}) y el pedido sigue en camino: no hay nada cobrado que devolver. Lo cierra el negocio desde su panel con «No se pudo entregar» › «No pudimos llevarlo», y la retención se suelta entera.`, `Their payment is on hold ($${(h.retCamino / 100).toFixed(2)}) and the order is still on its way: there is no charge to refund. The business closes it from their panel with “Could not deliver” › “We could not deliver it”, and the whole hold is released.`) });
       cuerpoB.push(...copBloques);
       const plantP = [
@@ -484,7 +499,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
           nota: "persona", hacer: (m) => decidirSop(k.id, m, null, null, cp?.id ?? null) }) },
         ...copAct,
         // 9n-4 · Reponer con un pedido nuevo de $0 (sigue el flujo del negocio y del Repartidor) y devolver a la tarjeta lo pagado en la app.
-        ...(h.wants === "reponer" && ["falta", "equivocado", "frio", "danado", "nollego"].includes(h.reason) ? [{ l: E2("Resolver y reponer", "Resolve and replace"), v: "secondary", icon: "bag", onClick: () => setConf({ titulo: E2(`Resolver y reponer · pedido #${h.num}`, `Resolve and replace · order #${h.num}`), cta: E2("Resolver y reponer", "Resolve and replace"),
+        ...(h.wants === "reponer" && ["falta", "equivocado", "frio", "danado", "nollego"].includes(h.reason ?? "") ? [{ l: E2("Resolver y reponer", "Resolve and replace"), v: "secondary", icon: "bag", onClick: () => setConf({ titulo: E2(`Resolver y reponer · pedido #${h.num}`, `Resolve and replace · order #${h.num}`), cta: E2("Resolver y reponer", "Resolve and replace"),
           sub: E2("Un pedido nuevo de $0 con esos platos (o todo el pedido si no le llegó), a la misma dirección. Entra aceptado a la cocina del negocio y, si es delivery, al Repartidor. Queda en la auditoría.", "A new $0 order with those items (or the whole order if it never arrived), to the same address. It goes straight to the business's kitchen as accepted and, if it's delivery, to the Driver app. It stays in the audit log."),
           plantillas: [E2("Hablamos con el negocio: te reponen lo que faltó sin costo. Lo ves como un pedido nuevo de $0.", "We talked to the business: they'll replace what was missing at no cost. You'll see it as a new $0 order."), E2("Lo sentimos. Te reponemos tu pedido sin costo: ya lo están preparando.", "We're sorry. We're replacing your order at no cost: they're already preparing it.")], nota: "persona", hacer: (m) => reponerSop(k.id, m) }) }] : []),
         ...("puedeDinero" in k && k.puedeDinero && h.pago > 0 ? [{ l: E2("Resolver y devolver", "Resolve and refund"), v: "secondary", icon: "card", onClick: () => { const clave = uuid(); setConf({ titulo: E2(`Resolver y devolver · pedido #${h.num}`, `Resolve and refund · order #${h.num}`), cta: E2("Resolver y devolver", "Resolve and refund"), peligro: true,
@@ -525,7 +540,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       // 4ie · Las visitas marcadas «No vino» en 30 días. Pausar quita las visitas de su página (modules_off.svc) hasta que se reanude.
       const p = k.plantones;
       cuerpoB.push({ type: "kv", cols: 3, items: [{ k: E2("«NO VINO» EN 30 DÍAS", "“NO-SHOW” IN 30 DAYS"), v: String(p.L.length), fg: "var(--tl-pro-ink)" }, { k: E2("VISITAS QUE PASARON", "PAST VISITS"), v: String(p.tot) }, { k: E2("VISITAS", "VISITS"), v: p.pausado ? E2("En pausa", "Paused") : E2("Activas", "Active") }] });
-      cuerpoB.push({ type: "rows", k: E2("CADA UNA", "EACH ONE"), items: p.L.map((x) => ({ icon: "clock", t: `${x.num} · ${x.item ?? ""}`, s: `${(({ visita: E2("Visita", "Visit"), prueba: E2("Prueba de manejo", "Test drive"), cita: E2("Cita", "Appointment"), precal: E2("Precalificación", "Pre-qualification"), oferta: E2("Oferta", "Offer") }) as Record<string, string>)[x.que] ?? x.que} · ${E2(`para el ${x.dia}`, `for ${x.dia}`)} · ${x.quien} · ${E2("marcada", "marked")} ${new Date(x.marcada).toLocaleString(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}` })) });
+      cuerpoB.push({ type: "rows", k: E2("CADA UNA", "EACH ONE"), items: p.L.map((x) => ({ icon: "clock", t: `${x.num} · ${x.item ?? ""}`, s: `${(({ visita: E2("Visita", "Visit"), prueba: E2("Prueba de manejo", "Test drive"), cita: E2("Cita", "Appointment"), precal: E2("Precalificación", "Pre-qualification"), oferta: E2("Oferta", "Offer") }) as Record<string, string>)[x.que] ?? x.que} · ${E2(`para el ${x.dia}`, `for ${x.dia}`)} · ${x.quien} · ${E2("marcada", "marked")} ${horaAdmin(x.marcada, en)}` })) });
       if (k.puedeDecidir) acts = [
         ...(p.pausado ? [] : [{ l: E2("Pausar visitas", "Pause visits"), v: "danger", icon: "warning", onClick: () => setConf({ titulo: E2("¿Por qué se pausan las visitas?", "Why are visits paused?"), sub: E2("Sus visitas y pruebas de manejo salen de su página hasta que las reanudes desde Negocios 360°. El dueño ve el motivo en su panel. Lo ya confirmado sigue en pie.", "Their visits and test drives leave their page until you resume them from Business 360°. The owner sees the reason in their dashboard. Anything already confirmed still stands."), cta: E2("Pausar", "Pause"), peligro: true,
           plantillas: [E2("Marca «No vino» para que no lo califiquen.", "Marks “No-show” to avoid being rated."), E2("Los clientes dicen que sí fueron.", "Customers say they did go.")], nota: "persona", hacer: (m) => decidirNoche(k.id, true, m) }) }]),
@@ -536,7 +551,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
     if (k.queue === "vivienda" && "vivienda" in k && k.vivienda) {
       // 4ig · Vivienda justa: la propiedad que se declara para mayores de 62, o los textos que no se guardaron por una frase de la lista.
       const v = k.vivienda, usd = (c: number) => `$${(c / 100).toLocaleString("en-US")}`;
-      const fecha = (t: string) => new Date(t).toLocaleString(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+      const fecha = (t: string) => horaAdmin(t, en);
       if (v.tipo === "mayores" && v.propiedad) {
         const p = v.propiedad, EST: Record<string, string> = { available: E2("Disponible", "Available"), pending: E2("Apartada", "On hold"), rented: E2("Rentada", "Rented"), sold: E2("Vendida", "Sold"), hidden: E2("Oculta", "Hidden") };
         cuerpoB.push({ type: "kv", cols: 2, items: [{ k: E2("PROPIEDAD", "PROPERTY"), v: p.name }, { k: E2("TIPO", "TYPE"), v: E2("Vivienda para mayores de 62", "Housing for people 62+") }, { k: E2("RENTA AL MES", "MONTHLY RENT"), v: p.rent != null ? usd(p.rent) : "—" },
@@ -756,6 +771,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
     const alc = k.queue === "alc" || k.queue === "lic" ? cuerpoAlcohol(k, { setConf, run, fuera: () => ir({ caso: null }), usuario: (id) => router.push(`/admin/usuarios/${id}`), negocio: (id) => router.push(`/admin/negocios/${id}?tab=alc`), E2 }) : null;
     if (alc) { cuerpoB.length = 0; cuerpoB.push(...alc.bloques); acts = alc.acts; extra = alc.extra; }
     const arriba = k.queue === "medios" || ("cambio" in k && !!k.cambio) || ("cambioNeg" in k && !!k.cambioNeg);
+    const retira = ("cambio" in k && !!k.cambio?.retira) || ("cambioNeg" in k && !!k.cambioNeg?.retira);
     if (conf) return <><ConfirmarMotivo objeto={titulo} c={conf} desk={false} onBack={() => setConf(null)} onDone={hecho} /></>;
     // 30 nov (0260) · Lo suyo: sin decidir (cada acción lo exige); «Asignar a…» sí, a otra persona (equipoDeCola no ofrece a quien es el caso).
     if (suyo) acts = [];
@@ -772,6 +788,8 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
         {extra && !arriba ? extra : null}
         {k.queue === "sello" ? <A.AdminNote tone="ink" icon="shield">{E2("Nunca se piden documentos de identidad para el sello.", "Identity documents are never requested for the seal.")}</A.AdminNote> : null}
         {k.puedeDecidir ? <PanelBloques bloques={[{ type: "acts", items: acts.map((a) => ({ ...a, off: a.off || pend })) }]} /> : null}
+        {/* ADM-20 · Quien pidió el cambio lo retira (aunque su rol no decida la cola); aplicarlo o rechazarlo sigue siendo de otra persona. */}
+        {retira ? <PanelBloques bloques={[{ type: "acts", items: [botonRetirar(E2, k.id, setConf, pend)] }]} /> : null}
       </>
     );
   }
@@ -791,6 +809,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
         : <PanelBloques bloques={[{ type: "empty", icon: "check", t: E2("Nada por aquí", "Nothing here"), s: E2("Esta cola está al día con los filtros que elegiste.", "This queue is up to date with the filters you chose.") }]} />}
       {/* 9n-3 · De a 50 casos por página (antes se cortaba en 200 sin avisar): el contador y las pestañas cuentan TODOS. */}
       {hay > porPagina ? <A.Pager label={`${(pag - 1) * porPagina + 1}–${Math.min(hay, pag * porPagina)} · ${hay}`} hasPrev={pag > 1} hasNext={pag * porPagina < hay} onPrev={() => ir({ pag: String(pag - 1), caso: null })} onNext={() => ir({ pag: String(pag + 1), caso: null })} /> : null}
+      {fusiones.hay ? <FusionesConDinero {...fusiones} en={en} abrir={(h) => router.push(h)} /> : null}
     </div>
   );
   if (conf && !caso) return (

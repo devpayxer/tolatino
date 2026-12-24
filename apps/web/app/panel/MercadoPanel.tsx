@@ -27,7 +27,7 @@ import { hoyMayoreo, mayoreoDetalle, type MayPanel } from "./Mayoreo";
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 type Bi = { es: string; en: string };
 export type MercPanel = { vivos?: Array<import("@/lib/cerrar-hoy").VivoHoy>; /* C-4a */ may?: MayPanel; pst?: number /* P-3 · apartados de puesto por contestar */; hoy?: FilaMerc[]; det?: MercadoVista | null; prods?: { id: string; name: Bi; cents: number; k: string }[]; aj?: AjustesPed };
-import { usd as money } from "@/lib/dinero-comun";
+import { leerDecimal, malEscrito, tecleo, usd as money, cajaCantidad } from "@/lib/dinero-comun";
 import { notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 
 export function hoyMercado(c: Ctx): Bloque[] {
@@ -146,7 +146,7 @@ export function mercadoDetalle(c: Ctx): Sec {
     if (!pesando || l.st !== "ok") continue;
     const k = `mw:${l.id}`, w = (ui[k] as { lb: string; foto: { id: string; url: string } | null } | undefined) ?? { lb: l.lbReal != null ? String(l.lbReal) : "", foto: null };
     if (l.peso) {
-      out.push({ type: "field", k: `${E2("PESO REAL · LB", "REAL WEIGHT · LB")} · ${nm(l.name).toUpperCase()}`, val: w.lb, im: "decimal", ph: String(l.lb), onChange: (v) => c.setUi({ [k]: { ...w, lb: v.replace(/[^0-9.]/g, "").slice(0, 6) } }) });
+      out.push(cajaCantidad(E2, { k: `${E2("PESO REAL · LB", "REAL WEIGHT · LB")} · ${nm(l.name).toUpperCase()}`, val: w.lb, decimales: 3, ph: String(l.lb), onChange: (v) => c.setUi({ [k]: { ...w, lb: v } }) }));
       out.push({ type: "photos", k: `${E2("FOTO DE LA BALANZA · OBLIGATORIA", "SCALE PHOTO · REQUIRED")} · ${nm(l.name).toUpperCase()}`, cols: 3, items: w.foto ? [{ key: w.foto.id, bg: `url("${w.foto.url}")` }] : (l.foto ? [{ key: l.foto, bg: `url("${l.foto}")`, tag: E2("GUARDADA", "SAVED") }] : []),
         addL: `${E2("Foto de", "Photo of")} ${nm(l.name)}`, onAdd: () => c.pickFiles(false, async (fs) => { const r = await subirFoto(fs[0]!, "privado"); if (r.ok && r.id && r.url) c.setUi({ [k]: { ...w, foto: { id: r.id, url: r.url } } }); else c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); }) });
     }

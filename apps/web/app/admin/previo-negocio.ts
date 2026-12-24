@@ -20,7 +20,7 @@ export const previoNegocio = (id: string, E2: EF, miembro: string | null = null)
 /* Soltar, con su segundo paso si quedan devoluciones a clientes sin terminar: el servidor dice cuántas y cuánto, y solo a un Admin le ofrece decidirlo igual, en otra hoja y con su motivo escrito. */
 export const soltarPagos = (E2: EF, id: string, nombre: string, que: "negocio" | "equipo", setConf: (c: Confirmar) => void) => {
   const paso = async (m: string, igual: string | null) => {
-    const r = await evtPagosCongelados(id, true, m, que, igual), d = r.ok ? null : r.confirma;
+    const r = await evtPagosCongelados(id, true, m, que, igual), d = r.ok ? null : r.segunda;
     if (d) setConf({ titulo: E2(`${nombre}: ${d.n === 1 ? "queda 1 devolución" : `quedan ${d.n} devoluciones`} por ${usd(d.centavos)}`, `${nombre}: ${d.n === 1 ? "1 refund" : `${d.n} refunds`} for ${usd(d.centavos)} not finished`),
       sub: E2(`${d.fallidas ? `${d.fallidas} no ${d.fallidas === 1 ? "salió" : "salieron"}. ` : ""}Si sueltas ahora, el negocio cobra antes de que sus clientes reciban lo suyo, y To’Latino puede tener que ponerlo. Lo normal es resolverlas primero en Planes › Ingresos › Alertas.`,
         `${d.fallidas ? `${d.fallidas} failed. ` : ""}If you release now, the business gets paid before its customers get their money back, and To’Latino may have to cover it. Normally you resolve them first in Plans › Revenue › Alerts.`),

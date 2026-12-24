@@ -95,7 +95,7 @@ const parte = (k) => !SOLO.length || SOLO.includes(k);
       await m.waitForURL(/\/cita\/C-\d+$/, { timeout: 25000 });
       const C1 = m.url().split('/').pop();
       ok(sql(`select p.kind || '|' || p.status || '|' || p.stripe_payment_intent || '|' || p.held_cents from payments p join operations o on o.id = p.operation_id where o.number = '${C1}'`) === `deposit|held|${P2[0]}|1000`, `cita ${C1}: el depósito retenido es el MISMO cobro que se verificó`);
-      ok(sql(`select count(*) from payment_actions where base_idem = (select base_idem from payment_actions where pi = '${P2[0]}')`) === '1' && sql(`select status from payment_actions where pi = '${P2[0]}'`) === 'verificada', 'la verificación queda hecha y la cita la reusó: un solo cobro en el banco');
+      ok(sql(`select count(*) from payment_actions where base_idem = (select base_idem from payment_actions where pi = '${P2[0]}') and status <> 'fallo'`) === '1' && sql(`select status from payment_actions where pi = '${P2[0]}'`) === 'verificada', 'la verificación queda hecha y la cita la reusó: un solo cobro en el banco (la llave es la misma del primer intento, que el banco rechazó: S-65)');
       ok(sql(`select count(*) from payments where user_id = ${U(T)} and stripe_payment_intent = '${P1[0]}'`) === '0', 'lo de «No fui yo» nunca entró al libro');
       await shot(m, 'a-cita-hecha-390');
       devolver.push(() => sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where user_id = ${U(T)} and status in ('pending', 'confirmed')`));
