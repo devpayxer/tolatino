@@ -332,10 +332,14 @@ async function aplicarCambio(c: Q, opId: string, p: Cambio, tz: string) {
 /* Los minutos que tiene el restaurante para contestar, contados con el local abierto (plazo_negocio, 0596) y nunca después de la hora de la mesa: una mesa pedida de noche ya no vence
    antes de que abra. */
 export const MESA_MIN = 30;
-type EnviadaR = { ok: true; numero: string; cambio?: "pend" | "ok" } | { ok: false; msg: Bi; garantia?: true }; // garantia: falta la tarjeta, o el monto ya no es el que leyó
+type EnviadaR = { ok: true; numero: string; cambio?: "pend" | "ok"; repetida?: true } | { ok: false; msg: Bi; garantia?: true }; // garantia: falta la tarjeta, o el monto ya no es el que leyó
 export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, entorno: string): Promise<EnviadaR> {
   if (!/^[0-9a-f-]{36}$/.test(String(holdId))) return no("Elige otra vez la hora.", "Pick the time again.");
   const r: Promise<EnviadaR> = tx(async (c) => {
+    // S-119 · El apartado es la clave del envío: el mismo dos veces a la vez espera, y contesta lo del primero.
+    await c.query(`select pg_advisory_xact_lock(hashtext('envio:' || $1 || ':' || $2))`, [userId, holdId]);
+    const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, holdId])).rows[0];
+    if (ya) return { ok: true, numero: ya.number, repetida: true };
     const h = (await c.query<{ business_id: string; ymd: string; hm: string; party: number; area: string; vivo: boolean; edit_of: string | null }>(
       `select h.business_id, (h.starts_at at time zone ci.timezone)::date::text as ymd, to_char(h.starts_at at time zone ci.timezone, 'HH24:MI') as hm, h.party_size as party, h.area,
               h.expires_at > now() as vivo, h.edit_of::text
@@ -417,8 +421,8 @@ export async function rsvEnviar(userId: string, holdId: string, f: DetallesIn, e
          insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, party_size, customer_note, details, pay_mode, respond_by, answer_from, confirmed_at, answered_at, client_key, is_test)
          values ($1, 'table', (select city_id from businesses where id = $2), $2, $3, $4, ($5::date + make_interval(mins => $6::int)) at time zone $7, $8, $9, nullif($10, ''), $11::jsonb, 'none',
                  (select vence from z), case when $4 = 'pending' then (select abre from z) end, case when $4 = 'confirmed' then now() end, case when $4 = 'confirmed' then now() end,
-                 gen_random_uuid(), $12) returning id::text`,
-        [numero, x.id, userId, auto ? "confirmed" : "pending", h.ymd, hm2m(h.hm), x.tz, x.s.dur, h.party, nota, JSON.stringify(det), entorno !== "produccion"]);
+                 $13::uuid, $12) returning id::text`,
+        [numero, x.id, userId, auto ? "confirmed" : "pending", h.ymd, hm2m(h.hm), x.tz, x.s.dur, h.party, nota, JSON.stringify(det), entorno !== "produccion", holdId]);
       await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op.rows[0]!.id, userId]);
       if (pide && tarjeta?.ok) await guardarGarantia(c, op.rows[0]!.id, pide, tarjeta);
       if (auto) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'accepted', 'system', $2::jsonb)`, [op.rows[0]!.id, JSON.stringify({ es: "Confirmada al instante", en: "Confirmed instantly" })]);

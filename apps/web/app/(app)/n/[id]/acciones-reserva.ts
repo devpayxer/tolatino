@@ -38,7 +38,7 @@ export async function enviarMesa(hold: string, f: DetallesIn): Promise<{ ok: tru
   if (!u?.first_name) return { ok: false, entrar: true, msg: { es: "Entra para reservar.", en: "Sign in to book." } };
   const r = await rsvEnviar(u.id, String(hold ?? ""), f && typeof f === "object" ? f : {}, ENTORNO);
   if (r.ok && r.cambio === "pend") await avisarCambio(r.numero, u.first_name);
-  else if (r.ok && !r.cambio) await avisarDeMesa(r.numero, u.first_name);
+  else if (r.ok && !r.cambio && !r.repetida) await avisarDeMesa(r.numero, u.first_name);
   return r;
 }
 

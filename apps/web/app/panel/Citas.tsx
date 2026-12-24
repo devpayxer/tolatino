@@ -314,7 +314,7 @@ export function citaDetalle(c: Ctx): Sec {
     out.push({ type: "kv", items: [
       // Seguridad · S-36 · Cerrada la cita (o en la vista del equipo) no llegan: la fila no sale.
       ...(s.para !== "mascota" && (s.ninguno || s.seguro) ? [{ k: E2("SEGURO", "INSURANCE"), v: s.ninguno || !s.seguro ? E2("Sin seguro", "No insurance") : `${nm(s.seguro)}${s.last4 ? ` · ••• ${s.last4}` : ""}${s.acepta ? "" : E2(" · no está en tu lista: paga sin seguro", " · not on your list: pays uninsured")}` }] : []),
-      ...(s.para ? [{ k: E2("PARA", "FOR"), v: (PA[s.para] ?? PA.yo!)[es ? 0 : 1] }] : []), { k: E2("EN LA CONSULTA", "AT THE VISIT"), v: nm(s.precio) },
+      ...(s.para ? [{ k: E2("PARA", "FOR"), v: (PA[s.para] ?? PA.yo!)[es ? 0 : 1] }] : []), ...(nm(s.precio) ? [{ k: E2("EN LA CONSULTA", "AT THE VISIT"), v: nm(s.precio) }] : []),
       ...(s.ses ? [{ k: E2("SESIÓN DEL PAQUETE", "PACKAGE SESSION"), v: E2(`${s.ses.n} de ${s.ses.de}`, `${s.ses.n} of ${s.ses.de}`) }] : []),
       ...(s.motivo ? [{ k: E2("MOTIVO", "REASON"), v: (MOT[s.motivo] ?? [s.motivo, s.motivo])[es ? 0 : 1] }] : []),
       ...(s.tele ? [{ k: E2("CÓMO", "HOW"), v: E2("Por video", "By video") }] : []),

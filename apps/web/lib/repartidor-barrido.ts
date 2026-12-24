@@ -14,18 +14,20 @@ export async function purgarFotosEntrega(): Promise<number> {
   // 27 nov (9t9, los barridos que no son de dinero, 2ª tanda) · Cada foto por su cuenta (lib/barrido-uno.ts): una que el almacén no deja borrar ya no se
   // salta en silencio (antes try/catch → continue y, con 200 así primeras en la tajada, ninguna otra salía nunca): las de detrás siguen, por tandas de 200
   // sin repetir en la corrida lo ya visto (la más vieja primero), y la tarea sale fallida diciendo cuál (se reintenta en la vuelta siguiente, como antes).
-  const U = await import("./barrido-uno"), B = new U.Fallos("fotosEntrega");
+  const U = await import("./barrido-uno"), B = new U.Fallos("fotosEntrega"), { conFotoLibre } = await import("./foto-libre");
   let n = 0;
   await U.porTandas(B, 200, async (vistos) => (await db().query<{ id: string; url: string; w: number | null; var_widths: number[] | null }>(
     `select m.id::text, m.url, m.w, m.var_widths from media m join operations o on o.id = entero_o_nulo(m.owner_id)
       where m.owner_kind = 'delivery' and m.private and m.purged_at is null and m.created_at < now() - make_interval(days => ${cfgSql("entrega_foto_dias")})
         and not exists (select 1 from disputes d where d.operation_id = o.id and d.status not in ('won', 'lost', 'closed', 'accepted'))
         and not exists (select 1 from shipments s join mandao_recurrences r on r.source_operation_id = s.operation_id where s.photo_media_id = m.id and r.status in ('active', 'paused'))
-        and not (m.id = any($1::uuid[]))
+        and not foto_se_queda(m.id) and not (m.id = any($1::uuid[]))
       order by m.created_at, m.id limit 200`, [vistos])).rows, (m) => m.id, async (m) => {
     // F3b · Con la maestra salen sus variantes (privado/e/<id>.w<ancho>.webp).
+    if (!(await conFotoLibre(m.id, async () => {
     await borrarConVariantes(m.url, m.w, m.var_widths);
     await db().query(`update media set purged_at = now(), status = 'removed', removed_reason = 'retencion' where id = $1::uuid and purged_at is null`, [m.id]);
+    }))) return;
     n++;
   });
   B.fin();

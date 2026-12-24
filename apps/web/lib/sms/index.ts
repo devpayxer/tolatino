@@ -41,7 +41,7 @@ export async function enviarSms(x: { tel: string; texto: string; tpl?: string | 
     const id = (await db().query<{ id: string }>(
       `insert into sms_outbox (city_id, to_hash, to_enc, to_last4, from_number, tpl, origin_kind, origin_id, body_enc, chars, provider, status, max_attempts, expires_at, is_test)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, case when $14::int is null then null else now() + make_interval(secs => $14::int) end, $15) returning id::text`,
-      [x.ciudad ?? null, huella(tel), cifrar(tel), tel.slice(-4), x.de ?? null, x.tpl ?? null, x.origen.kind, x.origen.id ?? null, cifrar(texto), texto.length, p,
+      [x.ciudad ?? null, huella(tel), cifrar(tel), tel.slice(-4), x.de ?? null, x.tpl === "sal_cita_noshow" ? "sal_cita_pasada" : x.tpl ?? null /* S-121 · el registro de SMS no se borra: no dice quién no llegó a su cita de Doctores */, x.origen.kind, x.origen.id ?? null, cifrar(texto), texto.length, p,
         sin ? "sin_proveedor" : "pendiente", Math.max(1, cfg.sms_reintentos), x.venceSeg ?? null, !!x.test || ENTORNO !== "produccion"])).rows[0]!.id;
     if (sin) return { id, estado: "sin_proveedor" };
     return { id, estado: await intentar(id) };

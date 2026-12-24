@@ -24,7 +24,7 @@ export async function purgarViajes(): Promise<number> {
   let n = 0;
   await porTandas(B, TANDA, async (vistos) => (await db().query<{ id: string }>(
     // nosemgrep: tolatino-sql-con-texto-interpolado — TOCA es texto fijo de este archivo
-    `select o.id::text from operations o where o.kind = 'trip' and ${TOCA} and not (o.id = any ($1::bigint[])) order by o.scheduled_at, o.id limit ${TANDA}`, [vistos])).rows, (x) => x.id, async (x) => {
+    `select o.id::text from operations o where o.kind = 'trip' and ${TOCA} and not exists (select 1 from media mr where mr.owner_kind = 'trip' and mr.owner_id = o.id::text and mr.purged_at is null and foto_se_queda(mr.id)) and not (o.id = any ($1::bigint[])) order by o.scheduled_at, o.id limit ${TANDA}`, [vistos])).rows, (x) => x.id, async (x) => {
     if (await limpiarViaje(x.id)) n++;
   });
   B.fin();
@@ -56,6 +56,9 @@ async function limpiarViaje(id: string): Promise<boolean> {
     const o = (await c.query<{ num: string; city: string }>(`select o.number as num, o.city_id as city from operations o where o.id = $1::bigint and o.kind = 'trip' and ${TOCA} for update of o skip locked`, [id])).rows[0];
     if (!o) return false;
     const fotos = (await c.query<Foto>(`select id::text, url, w, var_widths from media where owner_kind = 'trip' and owner_id = $1 and purged_at is null order by media.id`, [id])).rows;
+    // S-120 · Una foto que retiene un caso abierto deja el viaje entero para cuando se cierre.
+    const { fotoSeQueda } = await import("./foto-libre");
+    for (const f of fotos) if (await fotoSeQueda(c, f.id)) return false;
     if (!(await sacarFotos(fotos))) return false;
     const m = await c.query(`update media set status = 'removed', removed_reason = 'Datos del viaje: pasó su plazo', url = case when private then 'privado/borrada' else 'borrada' end, rev_llave = null, purged_at = now()
                               where id = any ($1::uuid[]) and purged_at is null`, [fotos.map((f) => f.id)]);

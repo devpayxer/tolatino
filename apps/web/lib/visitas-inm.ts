@@ -187,6 +187,7 @@ export async function pedirVisita(userId: string, negocio: string, f: VisIn, ent
   const c = await db().connect();
   try {
     await c.query("begin");
+    await c.query(`select pg_advisory_xact_lock(hashtext('envio:' || $1 || ':' || $2))`, [userId, f.clave]); // S-119 · el mismo envío a la vez: el segundo espera y contesta lo del primero
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number }; }
     // Candados: la persona y la propiedad (una viva por persona), y la hora (`ver:{grupo}`; sin grupo, el negocio).

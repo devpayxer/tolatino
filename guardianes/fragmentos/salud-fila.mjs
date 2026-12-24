@@ -38,7 +38,7 @@ export function saludFila({ readFileSync, existsSync, codigo, falla, sinComent }
   if ((av.match(/true, true, 'cliente'/g) ?? []).length !== 2 || /\{\w+\}|consultorio|doctor|clinic|m[eé]dic/i.test(av)) falla(G, M, 0, "los avisos del turno no dicen que es de un consultorio");
   if (!/JSON\.stringify\(\{ numero: n \}\)/.test(pa) || (pa.match(/JSON\.stringify/g) ?? []).length !== 1) falla(G, AP, 0, "la auditoría dice el número, nunca quién ni para qué");
   // (5)
-  if (!/`delete from health_queue q using businesses b, cities ci where b\.id = q\.business_id and ci\.id = b\.city_id and q\.day < \$\{DE_HOY\("ci\.timezone"\)\}`/.test(ba) || !/barrerFila\(\)/.test(sinComent(FL))) falla(G, L, 0, "la fila se borra al pasar el día, y el barrido la llama");
+  if (!/`delete from health_queue q using businesses b, cities ci where b\.id = q\.business_id and ci\.id = b\.city_id and q\.day < \$\{DE_HOY\("ci\.timezone"\)\}`/.test(ba) || !/import\("\.\/salud-fila"\)\)\.barrerFila\(\)/.test(sinComent(FL))) falla(G, L, 0, "la fila se borra al pasar el día, y el barrido la llama");
   if (!/const DE_HOY = \(tz: string\) => `\(now\(\) at time zone \$\{tz\} - interval '4 hours'\)::date`;/.test(t)) falla(G, L, 0, "la fila se borra al pasar el día: el día cambia a las 4 de la mañana del consultorio");
   if (!/uv\.status not in \('deleted_pending', 'deleted', 'merged', 'suspended', 'banned'\)/.test(t) || !/\$\{SIGUE\("q"\)\} order by/.test(co) || !/set status = 'left' where q\.status in \$\{VIVO\} and not \$\{SIGUE\("q"\)\}/.test(ba)) falla(G, L, 0, "una cuenta que se fue no sale en la fila");
   // (6)

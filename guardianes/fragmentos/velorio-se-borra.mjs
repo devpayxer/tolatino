@@ -57,7 +57,7 @@ async function conducta(falla) {
     const q = async (_a, t, v) => { Qs.push([t, v]); if (/select w\.id::text from wake_notices/.test(t)) return { rows: v[0].length ? [] : [{ id: "a" }] }; if (/velorio_cerrar/.test(t)) return { rows: [{ v: true }] };
       if (/from media m where m\.owner_kind = 'wake'/.test(t)) return { rows: v[0].length ? [] : [{ id: "f", url: "/api/medios/privada/f", w: null, var_widths: [320], rev_llave: "privado/rev/f.jpg" }] };
       if (/velorio_por_avisar/.test(t)) return { rows: [{ n: "a", u: "u", antes: 0, cancelado: false }] }; return { rows: [], rowCount: 1 }; };
-    const X = L.cargarApp(V, { "apps/web/lib/acceso-db.ts": { qAcceso: q, txAcceso: q }, "apps/web/lib/db.ts": { db: () => ({ query: async (t, v) => { Qs.push([t, v]); return { rows: [{ v: true }], rowCount: 1 }; } }) }, "apps/web/lib/fotos-privadas.ts": { urlPrivada: String, llaveDeUrl: () => "privado/o/f.jpg", borrarConVariantes: async (l, w, a) => { fuera.push([l, a]); } },
+    const X = L.cargarApp(V, { "apps/web/lib/acceso-db.ts": { qAcceso: q, txAcceso: q }, "apps/web/lib/db.ts": { db: () => ({ query: async (t, v) => { Qs.push([t, v]); return { rows: [{ v: true }], rowCount: 1 }; } }), tx: async (fn) => fn({ query: async (t, v) => { Qs.push([t, v]); return { rows: [{ x: false }], rowCount: 1 }; } }) }, "apps/web/lib/fotos-privadas.ts": { urlPrivada: String, llaveDeUrl: () => "privado/o/f.jpg", borrarConVariantes: async (l, w, a) => { fuera.push([l, a]); } },
       "apps/web/lib/medios.ts": { mediosListos: () => true }, "apps/web/lib/avisos.ts": { avisar: async () => false } });
     await X.barrerVelorios();
     const hay = (re) => Qs.some(([t]) => re.test(t));

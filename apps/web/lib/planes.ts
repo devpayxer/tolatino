@@ -102,6 +102,7 @@ export async function empezarPlan(userId: string, f: PlanIn, entorno: string): P
   if (!dia) return no("Elige la primera visita de las que se ofrecen.", "Pick one of the offered first visits.");
   let numero = "", aviso: { negocio: string; plan: Bi; dia: string; cliente: string | null } | null = null;
   const r = await tx(async (c): Promise<Res<{ numero: string }>> => {
+    await c.query(`select pg_advisory_xact_lock(hashtext('envio:' || $1 || ':' || $2))`, [userId, f.clave]); // S-119 · el mismo envío a la vez: el segundo espera y contesta lo del primero
     const ya = (await c.query<{ number: string }>(`select o.number from operations o where o.user_id = $1 and o.client_key = $2::uuid`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [f.negocio]);

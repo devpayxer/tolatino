@@ -9,7 +9,7 @@ const G = "saludNoLlego";
 export const NOMBRE = G;
 const FA = "apps/web/lib/salud-faltas.ts", CI = "apps/web/lib/citas-salud.ts", PU = "apps/web/lib/salud-publico.ts", ES = "apps/web/app/(app)/cita/[num]/Estado.tsx", FL = "apps/web/lib/citas-flujo.ts", AC = "apps/web/app/panel/acciones-citas.ts", M = "packages/db/migrations/1080_doctores_no_llego.sql";
 
-export function saludNoLlego({ readFileSync, existsSync, falla, sinComent }) {
+export function saludNoLlego({ readFileSync, existsSync, falla, sinComent, ultimaFn }) {
   for (const f of [FA, CI, PU, ES, FL, AC, M]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de «No llegó» en Doctores");
   const fa = sinComent(FA), ci = sinComent(CI), pu = sinComent(PU), es = sinComent(ES), fl = sinComent(FL), m = readFileSync(M, "utf8");
   if (!/where o\.user_id = \$1::uuid and o\.business_id = \$2 and o\.kind = 'appointment'/.test(fa)) falla(G, FA, 0, "las faltas se cuentan en un solo consultorio, nunca en toda la app");
@@ -26,4 +26,9 @@ export function saludNoLlego({ readFileSync, existsSync, falla, sinComent }) {
   if (!/if \(a\.negocio\.category_id === "NEG-SALUD" && \(paso === "nollego" \|\| paso === "terminada"\)\) return auditar\(c, a, "cita\.cerrada", \{ cita: numero, estado: "Cerrada" \}\);/.test(sinComent(AC))) falla(G, AC, 0, "la auditoría, que no se borra, no dice quién no llegó a su cita de Doctores");
   if (!/if \(rubro === "salud"\) await ev\(c, o\.id, "done", "member", actorId, \{ es: "Cerrada", en: "Closed" \}\);\s*else await ev\(c, o\.id, "noshow"/.test(fl)) falla(G, FL, 0, "la línea de tiempo, que no se borra, no dice quién no llegó a su cita de Doctores");
   if (!/set status = 'expired', status_detail = 'sinmarcar', done_at = null\s+where id in \(select o\.id from operations o where o\.kind = 'appointment' and o\.details->>'rubro' = 'salud' and o\.status = 'done' and o\.status_detail = 'noshow'\s+and o\.done_at < now\(\) - make_interval\(months => \$\{cfgSql\("sp_nollego_meses"\)\}\)/.test(fl)) falla(G, FL, 0, "al cumplir su plazo la marca se quita, solo en Doctores, y la cita no vuelve a parecer reciente");
+  // S-121 · Con la marca se va su aviso, con su push; y lo que no se borra (el registro de SMS y la marca de «una vez») no dice quién faltó.
+  if (!/await qAcceso\(\{ sistema: "barrido-citas" \}, `select salud_avisos_nollego_fuera\(\)`\);/.test(fl)) falla(G, FL, 0, "la marca se quita y su aviso se queda");
+  const av = ultimaFn("salud_avisos_nollego_fuera");
+  if (!/n0\.tpl = 'sal_cita_noshow' and n0\.created_at < now\(\) - make_interval\(months => cfg_int\('sp_nollego_meses'\)\)/.test(av) || !/delete from push_deliveries[\s\S]*delete from push_outbox[\s\S]*delete from notifications where id = any \(v\)/.test(av)) falla(G, "packages/db/migrations/1358_aviso_no_llego_se_va.sql", 0, "el aviso de «No llegó» sale entero, con su push, al mismo plazo que la marca");
+  if (!/unaVez: `\$\{rubro === "salud" \? "cita_cierre" : "cita_noshow"\}:\$\{o\.id\}`/.test(fl) || !/x\.tpl === "sal_cita_noshow" \? "sal_cita_pasada" : x\.tpl \?\? null/.test(sinComent("apps/web/lib/sms/index.ts"))) falla(G, FL, 0, "un registro que no se borra dice quién no llegó a su cita de Doctores");
 }

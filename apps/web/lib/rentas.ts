@@ -130,6 +130,7 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
   if (!o.dias.some((d) => d.f === f.recoger)) return no("Elige uno de los días para recoger.", "Pick one of the pickup days.");
   let aviso: { art: Bi; nombre: string; cliente: string | Bi } | null = null;
   const r = await tx(async (c): Promise<Res<{ numero: string }>> => {
+    await c.query(`select pg_advisory_xact_lock(hashtext('envio:' || $1 || ':' || $2))`, [userId, f.clave]); // S-119 · el mismo envío a la vez: el segundo espera y contesta lo del primero
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
     const tv = await tarjetaParaCobrar(userId, f.pm);

@@ -120,6 +120,7 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     await c.query("begin");
     // Seguridad · S-02 · quien pide la cita, declarada desde el principio: su seguro (user_insurances) y lo privado (op_private) tienen RLS.
     await ponerAcceso(c, { usuario: userId });
+    await c.query(`select pg_advisory_xact_lock(hashtext('envio:' || $1 || ':' || $2))`, [userId, f.clave]); // S-119 · el mismo envío a la vez: el segundo espera y contesta lo del primero
     const ya = (await c.query<{ number: string; status: string }>(`select number, status from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number, st: ya.status === "confirmed" ? "ok" : "pend" }; }
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);

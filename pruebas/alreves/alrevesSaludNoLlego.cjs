@@ -23,6 +23,11 @@ const casos = [
   [FL, 'if (rubro === "salud") await ev(c, o.id, "done"', 'if (rubro === "") await ev(c, o.id, "done"', 'la línea de tiempo, que no se borra'],
   [FL, "status_detail = 'sinmarcar', done_at = null\n", "status_detail = 'sinmarcar', updated_at = now()\n", 'no vuelve a parecer reciente'],
   [FL, "o.kind = 'appointment' and o.details->>'rubro' = 'salud' and o.status = 'done' and o.status_detail = 'noshow'", "o.kind = 'appointment' and o.status = 'done' and o.status_detail = 'noshow'", 'solo en Doctores'],
+  // S-121 · El aviso se va con la marca.
+  [FL, 'await qAcceso({ sistema: "barrido-citas" }, `select salud_avisos_nollego_fuera()`);', '', 'su aviso se queda'],
+  ['packages/db/migrations/1358_aviso_no_llego_se_va.sql', '  delete from push_outbox where notification_id = any (v);\n', '', 'sale entero, con su push'],
+  [FL, '${rubro === "salud" ? "cita_cierre" : "cita_noshow"}:', 'cita_noshow:', 'un registro que no se borra'],
+  ['apps/web/lib/sms/index.ts', 'x.tpl === "sal_cita_noshow" ? "sal_cita_pasada" : x.tpl ?? null', 'x.tpl ?? null', 'un registro que no se borra'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

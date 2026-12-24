@@ -293,6 +293,7 @@ async function olvidarNoLlego() {
   await db().query(`update operations set status = 'expired', status_detail = 'sinmarcar', done_at = null
     where id in (select o.id from operations o where o.kind = 'appointment' and o.details->>'rubro' = 'salud' and o.status = 'done' and o.status_detail = 'noshow'
                     and o.done_at < now() - make_interval(months => ${cfgSql("sp_nollego_meses")}) order by o.done_at limit 500 for update skip locked)`);
+  await qAcceso({ sistema: "barrido-citas" }, `select salud_avisos_nollego_fuera()`); // S-121 · el aviso que la contaba se va con ella (1358)
 }
 
 /* Cómo entrar a la casa (la llave, el código): la copia de la cita (details.accesoNota) se borra a los mismos días de que termina, y con ella la de la urgencia
@@ -489,7 +490,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       if (rubro === "salud") await ev(c, o.id, "done", "member", actorId, { es: "Cerrada", en: "Closed" }); // la línea de tiempo no se borra y esta marca sí (olvidarNoLlego)
       else await ev(c, o.id, "noshow", "member", actorId, queda ? { es: `No llegó · el depósito de ${money(queda)} se queda`, en: `No-show · ${money(queda)} deposit kept` } : undefined);
       if (!pro) despues = async () => { await avisarCliente(numero, "cita_noshow", { dinero: queda ? QUEDA_BI(queda)
-        : { es: " Si no fue así, escríbele al negocio.", en: " If that is not right, message the business." } }, { unaVez: `cita_noshow:${o.id}` }); };
+        : { es: " Si no fue así, escríbele al negocio.", en: " If that is not right, message the business." } }, { unaVez: `${rubro === "salud" ? "cita_cierre" : "cita_noshow"}:${o.id}` }); };
       return { ok: true };
     }
     if (o.detail !== "live") return ya;

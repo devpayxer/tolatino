@@ -371,6 +371,7 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
   let retenido: Retenida | null = null;
   try {
     await c.query("begin");
+    await c.query(`select pg_advisory_xact_lock(hashtext('envio:' || $1 || ':' || $2))`, [userId, f.clave]); // S-119 · el mismo envío a la vez: el segundo espera y contesta lo del primero
     const ya = (await c.query<{ number: string; status: string }>(`select number, status from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) { await c.query("rollback"); return { ok: true, numero: ya.number, st: ya.status === "confirmed" ? "ok" : "pend" }; }
     // Un candado por negocio: la hora se revisa y se toma sin que otra solicitud se cruce.
