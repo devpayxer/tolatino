@@ -30,7 +30,7 @@ escribe el negocio. Un negocio siempre conserva al menos una licencia en el pane
 
 ## Las citas y la licencia de quien atiende
 En Doctores y en Profesionales, si alguien del equipo tiene su licencia verificada, las citas se toman solo con quien la tiene al día **el día de la cita**:
-- Hay horas hasta el día en que vence, ese incluido. Después, ese día dice «Quien atiende este servicio no tiene su licencia al día para esa fecha».
+- Hay horas hasta el día en que vence, ese incluido. Los días de después salen apagados y debajo dice «Se reserva hasta el *(fecha)*: ese día vence la licencia de quien atiende».
 - Si vence la única licencia del equipo, no se toman citas nuevas en línea hasta que el equipo de To'Latino verifique la renovación.
 - Un servicio que pide un permiso (un trámite de abogado, por ejemplo) solo se reserva con quien lo tiene.
 - Una solicitud sin confirmar para un día en que ya no vale no se puede confirmar: renueva la licencia o usa «No puedo».
@@ -94,7 +94,7 @@ keeps at least one license in the panel.
 
 ### Bookings and the license of whoever provides the service
 In Doctors and Professionals, if someone on the team has a verified license, bookings are taken only with whoever has it current **on the day of the booking**:
-- There are times until the day it expires, that day included. After that, the day says «The license of whoever provides this service is not current for that date».
+- There are times until the day it expires, that day included. Later days are grayed out, and below it says «Bookings are open through *(date)*: that day the license of whoever provides this service expires».
 - If the team's only license expires, no new online bookings are taken until the To'Latino team verifies the renewal.
 - A service that requires a permit (a lawyer's service, for example) can only be booked with whoever has it.
 - An unconfirmed request for a day when it is no longer current cannot be confirmed: renew the license or use «Can't».

@@ -56,7 +56,7 @@ export const porLicencia = (P: { cand: Persona[]; sinLic: boolean }, i: number):
 /* Hoy, desde dentro de 1 hora (por video, 30 min). */
 const filtroHoy = (x: Ctx, i: number, tele: boolean) => (h: Hueco) => i > 0 || h.m >= x.now + (tele ? 30 : 60);
 
-export type HorasSalud = { dias: { i: number; ymd: string; dow: number; num: string; off: boolean }[]; sl: Hueco[]; sig: { i: number; m: number } | null; dur: number; nota?: Bi };
+export type HorasSalud = { dias: { i: number; ymd: string; dow: number; num: string; off: boolean }[]; sl: Hueco[]; sig: { i: number; m: number } | null; dur: number; nota?: Bi; tope?: Bi }; // tope: hasta qué día se reserva, cuando después vence la licencia de quien atiende
 export async function horasSalud(negocio: string, svc: string, con: string, i0: number, cat: "NEG-SALUD" | "NEG-PRO" = "NEG-SALUD", remoto = false): Promise<HorasSalud | null> {
   const c = db(), P = await preparar(c, negocio, svc, con, cat);
   if (!P || (!P.cand.length && !P.sinLic)) return null;
@@ -68,7 +68,11 @@ export async function horasSalud(negocio: string, svc: string, con: string, i0: 
   let sig: HorasSalud["sig"] = null;
   if (!sl.some((h) => h.free)) for (let k = i + 1; k < DIAS_S && !sig; k++) { const h = L(k).find((z) => z.free); if (h) sig = { i: k, m: h.m }; }
   const nota = sl.length ? null : porLicencia(P, i);
-  return { dias, sl, sig, dur, ...(nota ? { nota } : {}) };
+  // Los días de después salen apagados y no se tocan: se dice por qué debajo.
+  const n = P.sinLic || !P.cand.length || P.cand.some((p) => p.lic == null) ? DIAS_S : Math.max(...P.cand.map((p) => p.lic!));
+  const u = n > 0 && n < DIAS_S ? new Date(`${fecha(P.x.hoy, n - 1)}T12:00:00Z`) : null, dl = (l: string) => new Intl.DateTimeFormat(l, { day: "numeric", month: "long", timeZone: "UTC" }).format(u!);
+  const tope = u ? { es: `Se reserva hasta el ${dl("es-US")}: ese día vence la licencia de quien atiende.`, en: `Bookings are open through ${dl("en-US")}: that day the license of whoever provides this service expires.` } : null;
+  return { dias, sl, sig, dur, ...(nota ? { nota } : {}), ...(tope ? { tope } : {}) };
 }
 
 export type CitaSaludIn = { vistoGratis?: boolean; svc: string; con: string; i: number; m: number; seg: string; para: string; why?: string | null; nota?: string; interp?: boolean; sms?: boolean; pagoSin?: boolean; clave: string };

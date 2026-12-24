@@ -51,6 +51,7 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/idioma.ts': { idioma: asy
   await q(`update licenses set status = 'withdrawn' where id = $1::bigint`, [lr]);
   const l1 = await lic(A, 'md', a1, dia(4));
   h = await S.horasSalud(A, sA, 'any', 4); ok(libres(h) > 0 && !h.dias[4].off && h.dias[5].off && h.dias[13].off, 'el día que vence todavía hay horas; desde el siguiente, ninguna', h?.dias);
+  ok(h.tope && h.tope.es.includes(`hasta el ${Number(dia(4).slice(8))} de `) && /expires/.test(h.tope.en), `y dice hasta cuándo y por qué («${h.tope?.es}»)`);
   h = await S.horasSalud(A, sA, 'any', 5); ok(!libres(h) && h.sl.length === 0 && h.nota?.es === S.SIN_LICENCIA.es && /license/.test(h.nota.en), 'y ese día dice por qué', h?.nota);
   let r = await pide(A, sA, 5); ok(!r.ok && r.msg.es === S.SIN_LICENCIA.es, 'pedida a mano para después: rechazada con el mismo porqué', r);
   const c1 = await pide(A, sA, 4), c2 = await pide(A, sA, 3, 660), c3 = await pide(A, sA, 3, 720); ok(c1.ok && c2.ok && c3.ok && c1.st === 'pend', 'para antes: entra', [c1, c2, c3]);
