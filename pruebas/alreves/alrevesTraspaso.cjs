@@ -79,6 +79,17 @@ const casos = [
   ['R12', TR, ' || !(await daActiva(c, t.de))', ''],
   ['R12', NC, 'if (!(await daActiva(c, t.de))) return', 'if (t.faltan === -2) return'],
   ['T18', TR, "(n.sms_status in ('pruebas', 'pendiente', 'enviado', 'respaldo') or", '(true or'],
+  ['T15b', NC, 'select 1 from stripe_accounts where business_id = $1`, [negocio]', "select 1 from stripe_accounts where business_id = $1 and status = 'enabled'`, [negocio]"],
+  ['T15b', TR, '  if (await cobraPorLaApp(c, b.id)) return COBRA();\n', ''],
+  ['T15b', TR, '    if (await cobraPorLaApp(c, e.m.negocio)) return COBRA();\n', ''],
+  ['T15b', NC, '  if (await cobraPorLaApp(c, x.id)) return', '  if (x.traspaso && await cobraPorLaApp(c, x.id)) return'],
+  ['T15b', NC, 'if (!q.owner && d.owner && await cobraPorLaApp(c, q.id)) return', 'if (false) return'],
+  ['T15b', AC, 'if (aprobar && b.owner !== cl.user_id && await NC.cobraPorLaApp(', 'if (aprobar && s.role !== "admin" && await NC.cobraPorLaApp('],
+  ['T15b', 'apps/web/app/admin/acciones-negocios.ts', '    if (await NC.cobraPorLaApp(c, b.id)) return', '    if (false) return'],
+  ['T15b', TR, 'const COBRA = () =>', 'export const otro = async (c: PoolClient) => (await import("./negocio-cambios")).ponerDueno(c, "x", "y", "claim", null);\nconst COBRA = () =>'],
+  ['T15b', 'apps/web/app/panel/acciones-cobros.ts', '        await c.query(`select 1 from businesses where id = $1 for update`, [a.negocio.id]);\n', ''],
+  ['T15b', 'apps/web/app/panel/acciones-cobros.ts', '[a.negocio.id, a.yo.id])).rowCount) return null;', '[a.negocio.id, a.yo.id])).rowCount) console.warn("x");'],
+  ['T15b', NC, '  await ponerAcceso(c, { sistema: "traspaso" });\n  const cobra', '  const cobra'],
 ];
 let bien = 0;
 for (const [regla, f, a, b] of casos) {

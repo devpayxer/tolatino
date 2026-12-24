@@ -95,7 +95,7 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     console.log('3 · Pasar el negocio');
     const da = await nueva(M, T.da), URL_P = `${B}/cuenta/ajustes/negocio/${NEG}/pasar`;
     const pide = async (p, tel, neg = NEG) => {
-      await p.goto(`${B}/cuenta/ajustes/negocio/${neg}/pasar`); await contiene(p, '¿A quién se lo pasas?');
+      await p.goto(`${B}/cuenta/ajustes/negocio/${neg}/pasar`); await contiene(p, '¿A quién se lo pasas?'); ok((await texto(p)).includes('Qué verá el nuevo dueño') && (await texto(p)).includes('No verá lo que cobraste'), 'quien lo pasa lee antes qué verá el nuevo dueño'); await foto(p, 'pasar-antes-390');
       await (await vis(p.getByPlaceholder('(570) 555-0100'))).fill(tel); sql('delete from otp_codes'); await clic(boton(p, 'Mandarme el código'));
       await p.getByText(/Sandbox: el código es \d{6}/).first().waitFor();
       const c = (await texto(p)).match(/el código es (\d{6})/)[1];
@@ -131,6 +131,7 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     await re.context().addCookies([{ name: 'tl_lang', value: 'es', url: B }]); await re.goto(`${B}/traspaso/${k}`);
     ok(await contiene(re, `quiere pasarte ${NOMBRE}`), 'y en español'); await foto(re, 'recibir-es-1360'); await sinDesborde(re, 'recibir');
     const antes = await texto(re);
+    ok(antes.includes('Ventas y clientes de antes') && antes.includes('lo que llegó a su banco, no'), 'quien recibe lee qué ve de antes y qué no');
     ok(/Entran al panel 1 persona/.test(antes) && /Escanean en la puerta 1 persona/.test(antes) && !antes.includes(PANEL) && !antes.includes(PUERTA), 'antes de aceptar: cuántos entran, sin sus nombres');
     const crudo = await (await re.request.get(`${B}/traspaso/${k}`)).text();
     ok(!crudo.includes(PANEL) && !crudo.includes(PUERTA), 'ni en lo que manda el servidor');
@@ -153,7 +154,11 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     sql(`update negocio_traspasos set owner_notified_at = now() - interval '73 hours' where business_id = '${NEG}' and status = 'accepted'`);
     await ad.reload(); await contiene(ad, 'SE PUEDE APLICAR');
     await clic(boton(ad, 'Aplicar cambio')); await ad.locator('textarea').last().fill('Revisado con las dos personas'); await clic(boton(ad, 'Aplicar').last());
+    ok(await contiene(ad, 'ya cobra por la app') && sql(`select owner_user_id from businesses where id = '${NEG}'`) === P.da, 'con cuenta de cobro no se aplica, y dice por qué'); await foto(ad, 'cola-cobra-1360');
+    sql(`delete from stripe_accounts where business_id = '${NEG}'`);
+    await ad.reload(); await contiene(ad, 'SE PUEDE APLICAR'); await clic(boton(ad, 'Aplicar cambio')); await ad.locator('textarea').last().fill('Revisado con las dos personas'); await clic(boton(ad, 'Aplicar').last());
     ok(await espera(async () => sql(`select owner_user_id from businesses where id = '${NEG}'`) === P.re), 'un Admin lo aplica y cambia el dueño');
+    sql(`insert into stripe_accounts (business_id, stripe_account_id, simulated, status, charges_enabled, payouts_enabled, bank_last4) values ('${NEG}', 'acct_sim_${ID}', true, 'enabled', true, true, '6789'); insert into payout_holds (business_id, cause, reason) values ('${NEG}', 'traspaso', 'prueba')`);
     const da2 = await nueva(D, T.da);
     for (const [p, w] of [[da, 390], [da2, 1360]]) { await p.goto(URL_P); ok(await contiene(p, 'Ya no es tuyo') && (await texto(p)).includes('Remo P.') && !(await texto(p)).includes('¿A quién se lo pasas?'), `quien lo dio, ${w}: terminado, a quién y cuándo`); await sinDesborde(p, `terminado ${w}`); await foto(p, `pasar-terminado-${w}`); }
     await re.goto(`${B}/panel/${NEG}/cobros`);
@@ -162,6 +167,9 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     ok(await espera(async () => sql(`select payouts_paused from stripe_accounts where business_id = '${NEG}'`) === 'f') && await espera(async () => !(await texto(re)).includes('están en pausa')), 'la confirma y los envíos siguen');
 
     console.log('5 · Rechazar, la historia y la pausa desde el equipo');
+    sql(`insert into stripe_accounts (business_id, stripe_account_id, simulated) values ('${NEG2}', 'acct_sim_2${ID}', true)`);
+    for (const [p, w] of [[da, 390], [da2, 1360]]) { await p.goto(URL_P.replace(NEG, NEG2)); ok(await contiene(p, 'Este negocio ya cobra por la app'), `Pasar mi negocio, ${w}: si ya cobra por la app, lo dice y no deja pedirlo`); await sinDesborde(p, `pasar cobra ${w}`); await foto(p, `pasar-cobra-${w}`); }
+    sql(`delete from stripe_accounts where business_id = '${NEG2}'`);
     k = await pide(da, T.re, NEG2); await re.goto(`${B}/traspaso/${k}`); await clic(boton(re, 'Aceptar el negocio')); await contiene(re, `Aceptaste recibir ${NOMBRE2}`);
     const caso2 = sql(`select q.id from queue_items q join sensitive_changes x on q.subject_kind = 'sensitive_change' and q.subject_id = x.id where x.target_id = '${NEG2}' and x.status = 'pending' limit 1`);
     for (const [p, w] of [[ad4, 390], [ad, 1360]]) {

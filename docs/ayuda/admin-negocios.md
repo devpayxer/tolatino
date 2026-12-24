@@ -98,7 +98,7 @@ Arriba de Negocios hay tres vistas: **Lista**, **Posibles duplicados** y **Recla
   - **Fusionar**: eliges cuál queda. Entra a Colas › Cambios sensibles y lo aplica **otra persona** del equipo. Al aplicarlo, las reseñas, los seguidores y los guardados del otro pasan al que queda; el otro sale de todo y **su página lleva al que queda**. Sus pedidos y cobros se quedan con él (su liquidación es de su cuenta de cobro).
   - **No es duplicado**: con motivo; el par ya no vuelve a «por revisar» (no se puede cambiar después).
 - **Reclamos**: los reclamos por decidir (abren su caso en Colas) y la lista **Sin reclamar** (negocios activos sin dueño) con **Invitar a reclamar** (un SMS al teléfono de su página, una vez cada 30 días; después dice «invitación enviada»).
-- En el 360° (Resumen): **Cambiar categoría** (eliges la nueva) y **Transferir dueño** (el teléfono de una cuenta de To’Latino activa y verificada). Los dos entran a Cambios sensibles y el 360° dice que esperan. En Confianza salen los posibles duplicados de ese negocio con las mismas acciones.
+- En el 360° (Resumen): **Cambiar categoría** (eliges la nueva) y **Transferir dueño** (el teléfono de una cuenta de To’Latino activa y verificada; si el negocio ya cobra por la app, por ahora no se puede). Los dos entran a Cambios sensibles y el 360° dice que esperan. En Confianza salen los posibles duplicados de ese negocio con las mismas acciones.
 
 | Caso | Qué pasa |
 |---|---|

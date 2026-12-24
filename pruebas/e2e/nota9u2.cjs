@@ -166,6 +166,9 @@ const ADM = '5705550199';
       values ('${UA}', 'hzl', 'acct_sim_n9u2-${RUN}', true, true, '${x}', '${UA}', now())`);
     pon('driver_ledger.note', (x) => `insert into driver_ledger (user_id, city_id, kind, amount_cents, idempotency_key, created_by, note) values ('${UA}', 'hzl', 'adjustment', 100, 'n9u2-ajuste-${RUN}', '${UA}', '${x}');
       insert into driver_balances (user_id, city_id, balance_cents, entries, last_entry_id) select '${UA}', 'hzl', 100, 1, max(id) from driver_ledger where user_id = '${UA}'`);
+    // 24 dic (CTA-2, Productos) · Por qué terminó el traspaso de un negocio y por qué se pausaron sus envíos al banco: los dos de su negocio, ya cerrados.
+    pon('negocio_traspasos.end_reason', (x) => `insert into negocio_traspasos (business_id, city_id, from_user, status, ended_at, end_reason) values ('${NEG.id}', 'hzl', '${UA}', 'canceled', now(), '${x}')`);
+    pon('payout_holds.reason', (x) => `insert into payout_holds (business_id, cause, reason, released_at) values ('${NEG.id}', 'equipo', '${x}', now())`);
     const LEG = sql(`select (extract(epoch from now()) * 1000)::bigint`);
     pon('leg_charge_refunds.reason', (x) => `with c as (insert into leg_charges (leg_id, kind, city_id, payer_user, amount_cents, driver_cents, platform_cents, driver_user, pi, transfer_group, status, refunded_cents, idem_key, simulated, captured_at)
         values (${LEG}, 'tip', 'hzl', '${UA}', 300, 300, 0, '${UA}', 'pi_sim_n9u2-${RUN}', 'leg-${LEG}', 'refunded', 300, 'tramo:n9u2-${RUN}', true, now()) returning id)
@@ -208,7 +211,7 @@ const ADM = '5705550199';
     const INTERNAS_TEXTO = ['business_members.panel_off_reason', 'chat_threads.compa_off_reason', 'city_beta_invites.reason', 'delivery_drivers.removed_reason', 'door_staff.removed_reason',
       'promo_codes.retired_reason', 'support_messages.hidden_reason', 'user_badges.reason', 'appeals.hidden_reason', 'passkeys.revoked_reason', 'media.rev_nota', 'media.check_note',
       'photo_reports.decision_reason', 'recommendations.decision_reason', 'claims.reason (aprobado)', 'driver_profiles.indep_status_reason', 'driver_stripe_accounts.paused_reason',
-      'driver_ledger.note', 'leg_charge_refunds.reason'];
+      'driver_ledger.note', 'leg_charge_refunds.reason', 'negocio_traspasos.end_reason', 'payout_holds.reason'];
     const SALEN = ['media.removed_note (admin)', 'photo_reports.note', 'recommendations.note', 'claims.reason (rechazado)', 'claims.note'];
     // Cada interna de texto libre del mapa tiene su caso aquí (una nueva sin caso pone esto en rojo).
     const libres = internas.filter((k) => !['business_members.removed_reason', 'follows.ended_reason', 'business_referrals.reason', 'compa_conversations.handoff_reason', 'push_tokens.revoked_reason', 'support_email_in.reason', 'media.removed_reason', 'plan_subscriptions.pause_reason'].includes(k));

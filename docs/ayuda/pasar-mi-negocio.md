@@ -20,7 +20,7 @@ recibe la otra persona (`/traspaso/{código}`). Teléfono y escritorio. Versión
 2. Revisa qué recibes: el negocio, quién te lo pasa, cuántas personas entran al panel y a la puerta (sus nombres los ves al aceptar), si tiene cuenta de cobro y si tiene Pro.
 3. Toca **«Aceptar el negocio»** o **«No lo quiero»**.
 4. Cuando el equipo lo apruebe, te avisamos. Revisa en tu panel quién entra y quién escanea en la puerta.
-5. Si el negocio cobra con tarjeta, entra a **Panel › Cobros y plan** y toca **«Confirmar que es mía»**, o cambia el banco. Para seguir con Pro, tú o alguien de tu equipo con permiso de cobros pone una tarjeta.
+5. Para cobrar por la app, conecta tu cuenta en **Panel › Cobros y plan**. Para seguir con Pro, tú o alguien de tu equipo con permiso de cobros pone una tarjeta.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -37,7 +37,7 @@ recibe la otra persona (`/traspaso/{código}`). Teléfono y escritorio. Versión
 | El negocio está suspendido o cerrado, o el equipo ya revisa otro cambio | No se puede pasar por ahora. La pantalla te dice por qué. |
 | Ya lo pediste varias veces hoy | Prueba mañana. |
 | Se aprobó | En esa pantalla ves por 30 días a quién se lo pasaste y cuándo. Sales del panel, tu tarjeta deja de pagar Pro y los patrocinios no se renuevan. Lo ya pagado se cumple. |
-| El negocio tiene cuenta de cobro | Los envíos al banco del negocio quedan en pausa hasta que el nuevo dueño confirme la cuenta. Las ventas y las devoluciones siguen igual. |
+| El negocio ya cobra por la app | Por ahora no puede cambiar de dueño: ni con este traspaso, ni con un reclamo, ni pidiéndolo a Soporte. La pantalla te lo dice y el negocio sigue siendo tuyo. |
 | Tenías invitaciones al equipo sin aceptar | Vencen al cambiar el dueño. La nueva persona puede invitar otra vez. |
 | Pediste borrar tu cuenta | El traspaso sigue. Si no se completa antes de que tu cuenta se borre, se cierra y el negocio queda sin dueño. |
 | Quien recibe pidió borrar su cuenta | No puede aceptar hasta que cancele su borrado. |
@@ -46,6 +46,7 @@ recibe la otra persona (`/traspaso/{código}`). Teléfono y escritorio. Versión
 - **¿Cómo sé si ese teléfono tiene cuenta?** No te lo decimos, por privacidad. Le llega el SMS igual y puede crear su cuenta desde el enlace.
 - **¿Puedo pasarlo a otra cuenta mía?** No. Tiene que ser otra persona.
 - **¿Se pierden las reseñas o los pedidos?** No. Todo se queda con el negocio.
+- **¿Qué ve el nuevo dueño de lo de antes?** Las ventas y los clientes, para atender garantías y reclamos. No ve lo que cobraste ni lo que llegó a tu banco.
 - **¿Puedo seguir trabajando ahí?** Sí. El nuevo dueño puede invitarte a su equipo.
 - **¿Puedo arrepentirme después de que se apruebe?** Ya no puedes cancelarlo. La otra persona tendría que pasártelo de vuelta.
 
@@ -67,7 +68,7 @@ recibe la otra persona (`/traspaso/{código}`). Teléfono y escritorio. Versión
 2. Check what you receive: the business, who is handing it over, how many people open the dashboard and scan at the door (you see their names once you accept), whether it has a payout account and whether it has Pro.
 3. Tap **"Accept the business"** or **"I don't want it"**.
 4. We let you know when the team approves it. Check in your dashboard who gets in and who scans at the door.
-5. If the business takes cards, go to **Dashboard › Payouts and plan** and tap **"Confirm it is mine"**, or change the bank. To keep Pro, you or someone on your team with payments permission adds a card.
+5. To take payments in the app, connect your account in **Dashboard › Payouts and plan**. To keep Pro, you or someone on your team with payments permission adds a card.
 
 ### What happens in each case
 | Case | What happens |
@@ -84,7 +85,7 @@ recibe la otra persona (`/traspaso/{código}`). Teléfono y escritorio. Versión
 | The business is suspended or closed, or the team is already reviewing another change | It can't be handed over for now. The screen tells you why. |
 | You already asked several times today | Try tomorrow. |
 | It was approved | That screen shows for 30 days who you handed it to and when. You leave the dashboard, your card stops paying for Pro and sponsorships are not renewed. What was already paid is honored. |
-| The business has a payout account | The business's bank payouts are on hold until the new owner confirms the account. Sales and refunds continue as usual. |
+| The business already takes payments in the app | For now it can't change owners: not with this handover, a claim or a request to Support. The screen tells you and the business is still yours. |
 | You had team invites not accepted yet | They expire when the owner changes. The new person can invite again. |
 | You asked to delete your account | The handover continues. If it is not completed before your account is deleted, it closes and the business is left without an owner. |
 | The person receiving it asked to delete their account | They can't accept until they cancel their deletion. |
@@ -93,5 +94,6 @@ recibe la otra persona (`/traspaso/{código}`). Teléfono y escritorio. Versión
 - **How do I know if that phone has an account?** We don't tell you, for privacy. They get the text either way and can create their account from the link.
 - **Can I hand it to another account of mine?** No. It has to be another person.
 - **Are reviews or orders lost?** No. Everything stays with the business.
+- **What does the new owner see from before?** Past sales and customers, to handle warranties and claims. They don't see what you were paid or what went to your bank.
 - **Can I keep working there?** Yes. The new owner can invite you to the team.
 - **Can I change my mind after it is approved?** You can no longer cancel it. The other person would have to hand it back to you.

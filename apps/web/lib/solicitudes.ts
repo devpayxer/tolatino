@@ -1,5 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
+import { LOGO_NEG } from "./foto-se-ve";
 import { cfgSql, valor, valores } from "./config";
 import { puedeEmpezarNuevo, sinParte, textoParte } from "./partes-vivas";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
@@ -453,7 +454,7 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
   const abierta = ["sent", "answered", "expired", "nobody"].includes(s.st);
   const D = (await db().query<Destino & { bid: string; k: string; svc: Bi }>(
     `with lg as (${lugarGuardado("$2")})
-     select jsonb_build_object('id', b.id, 'nombre', b.name, 'telefono', b.phone, 'foto', b.logo_url,
+     select jsonb_build_object('id', b.id, 'nombre', b.name, 'telefono', b.phone, 'foto', ${LOGO_NEG("b")},
               'quien', (select display_name from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active' limit 1)) as negocio,
             t.item_id::text as item, t.status as st, t.reply, to_char(t.answered_at at time zone 'America/New_York', 'FMHH12:MI AM') as at, i.svc_kind as k, i.name as svc,
             t.status in ('sent', 'rng', 'see', 'ten', 'con', 'expired') and negocio_se_fue(b.id) as fue,

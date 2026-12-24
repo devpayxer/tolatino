@@ -96,6 +96,8 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)cifrado$/.test(m) && (rel === 'apps/web/lib/retencion-legal.ts' || rel === 'apps/web/lib/datos/purgar.ts')) return cargar('apps/web/lib/cifrado.ts');
     if (/(^|\/)retencion-legal$/.test(m)) { const de = (n) => stubs[`./${n}`] ?? stubs[`../${n}`] ?? stubs[`@/lib/${n}`];
       return cargar('apps/web/lib/retencion-legal.ts', { './db': de('db'), './medios': de('medios') ?? cargar('apps/web/lib/medios.ts'), ...(de('fotos-privadas') ? { './fotos-privadas': de('fotos-privadas') } : {}), ...(de('acceso-db') ? { './acceso-db': de('acceso-db') } : {}) }); }
+    // Seguridad · S-84 · Si una foto se ve (lib/foto-se-ve.ts): trozos de SQL puros, los reales.
+    if (/(^|\/)foto-se-ve$/.test(m)) return cargar('apps/web/lib/foto-se-ve.ts');
     // Seguridad · S-84 · Mover una foto que nada visible usa (lib/archivo-publico.ts): la real, con la base y el almacén que la prueba pasó en stubs.
     if (/(^|\/)archivo-publico$/.test(m)) { const de = (n) => stubs[`./${n}`] ?? stubs[`../${n}`] ?? stubs[`@/lib/${n}`];
       const b = { './db': de('db'), './medios': de('medios') ?? cargar('apps/web/lib/medios.ts') };

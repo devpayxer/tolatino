@@ -5,7 +5,9 @@
 //   3 · Nunca vuelve lo retenido, lo rechazado ni lo oculto por la revisión.
 //   4 · Una caída entre la copia y el borrado; dos a la vez; una copia que no es igual no deja salir nada.
 //   5 · Después de mover: retener la conserva, la purga saca la copia, y el barrido de huérfanas la guarda mientras su fila viva.
-//   6 · Un negocio con 500 fotos: una fila en la cola, por tandas y con su cursor; lo que se vuelve a pedir manda; las vueltas primero.
+//   6 · Un negocio con 500 fotos: una fila en la cola, por tandas y con su cursor; lo que se vuelve a pedir manda; lo que sale, primero.
+//   9 · Quien la lee (pedido, apartado, renta, cita, perfil, tabla, mensajes) ve un hueco mientras no se ve, con la misma condición; el dueño, la suya.
+//  10 · Un ancho sin anotar, una variante sin su original, y una sola fila en la cola por dueño que se vuelve a abrir.
 //   7 · La ruta: sin sesión, otra persona, quien la subió, el equipo del negocio con y sin esa parte, y el de To'Latino con y sin permiso o ciudad.
 //   8 · Lo que ya estaba quitado sale con el barrido de huérfanas; un archivo recién subido, no.
 // Uso: node pruebas/e2e/archivo-oculto.cjs. Guardián loOcultoNoQuedaAbierto; al revés: alrevesArchivoOculto.
@@ -26,7 +28,7 @@ const q = async (s, v = []) => (await D.db().query(s, v)).rows, q1 = async (s, v
 const SESION = { staff: null, yo: null };
 const MR = cargar('apps/web/lib/medios.ts'), CORTE = { antesDeBorrar: null, daniar: false };
 // El almacén real, con un corte a pedido (una caída entre la copia y el borrado) y una copia que llega distinta.
-const MED = { ...MR, borrarObjeto: async (k) => { if (CORTE.antesDeBorrar) { CORTE.antesDeBorrar = null; throw new Error('corte a propósito'); } return MR.borrarObjeto(k); },
+const MED = { ...MR, borrarObjeto: async (k) => { if (CORTE.alBorrar) { const f = CORTE.alBorrar; CORTE.alBorrar = null; await f(); } if (CORTE.antesDeBorrar) { CORTE.antesDeBorrar = null; throw new Error('corte a propósito'); } return MR.borrarObjeto(k); },
   guardarObjeto: async (k, b, t) => MR.guardarObjeto(k, CORTE.daniar && k.startsWith('privado/rev/') ? Buffer.concat([b, Buffer.from('x')]) : b, t) };
 const STUBS = {
   'apps/web/lib/db.ts': D, 'apps/web/lib/medios.ts': MED,
@@ -67,7 +69,9 @@ const staffDe = (id, permisos, cities = []) => ({ id, role: 'x', roleName: 'x', 
 const cuenta = async (nombre, o = {}) => (await q1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test, photo_url) values ($1, now(), $2, 'Neutra', 'hzl', 'es', true, $3) returning id::text`, [`+1${telLibre()}`, nombre, o.foto ?? null])).id;
 
 (async () => {
+  let DESDE = null;
   try {
+    DESDE = (await q1(`select clock_timestamp()::text as t`)).t;
     await qs(`update archivos_por_conciliar set proxima = now() + interval '30 days' where estado = 'pendiente'`);
     const suf = crypto.randomBytes(4).toString('hex'), duena = await cuenta('Dueña'), otra = await cuenta('Otra');
     let k = 0;
@@ -144,7 +148,7 @@ const cuenta = async (nombre, o = {}) => (await q1(`insert into users (phone, ph
     const t1 = await barrer({ presupuestoMs: 1500 }), a1 = (await qs(`select cursor, vistos from archivos_por_conciliar where tipo = 'negocio' and dueno = $1 and estado = 'pendiente'`, [B5]))[0];
     ok(t1.vistos > 0 && t1.vistos < 500 && !!a1?.cursor && a1.vistos === t1.vistos, `una vuelta corta avanza y guarda su cursor (${t1.vistos})`);
     await q(`update businesses set status = 'active' where id = $1`, [B3]); await q(`update businesses set status = 'hidden' where id = $1`, [B3]); await q(`update businesses set status = 'active' where id = $1`, [B3]);
-    const pr = (await qs(`select tipo, dueno from archivos_por_conciliar where estado = 'pendiente' and proxima <= now() order by sentido desc, proxima, id limit 1`))[0]; ok(pr?.dueno === B3, 'lo que vuelve va antes que lo que sale');
+    const pr = (await qs(`select tipo, dueno from archivos_por_conciliar where estado = 'pendiente' and proxima <= now() order by sentido, proxima, id limit 1`))[0]; ok(pr?.dueno === B5, 'lo que sale va antes que lo que vuelve');
     let s5 = t1.salieron; for (let i = 0; i < 40 && await cola('negocio', B5); i++) s5 += (await barrer({ presupuestoMs: 20_000 })).salieron;
     const quedan = (await Promise.all(ids.map((f) => MR.infoObjeto(`n/${f.id}.jpg`)))).filter(Boolean).length; ok(quedan === 0 && s5 === 500, `las 500 salieron, cada una una vez (${s5})`);
 
@@ -170,14 +174,72 @@ const cuenta = async (nombre, o = {}) => (await q1(`insert into users (phone, ph
     const f9 = await foto('user', otra, { hace: 5, subio: otra }); await huerfanas(['n/']); ok(await fuera(f8), 'el barrido de huérfanas la saca, con su copia'); ok(await dentro(f9) && await dentro(fB), 'la recién subida y la que se ve siguen');
     const h2 = await huerfanas(['n/']); ok(h2.fallidos === 0 && await fuera(f8), 'repetirlo no cambia nada');
     let borra = ''; try { await qs(`delete from archivos_por_conciliar where tipo = 'negocio'`); } catch (e) { borra = e.message; } ok(/no se borra|permission denied/.test(borra), 'la cola no se borra');
+
+    console.log('9 · Quien la lee');
+    const FV = cargar('apps/web/lib/foto-se-ve.ts'), B9 = await negocio(), g9 = await foto('user', duena), l9 = await foto('user', duena), n9 = await foto('business', B9), I9 = await articulo(B9, [g9.url]), u9 = await cuenta('Lee'), a9 = await foto('user', u9, { subio: u9 });
+    await q(`update businesses set logo_url = $2 where id = $1`, [B9, l9.url]); await q(`update users set photo_url = $2 where id = $1`, [u9, a9.url]);
+    const E9 = await clonar('events', `status = 'live'`, { business_id: B9, slug: `s84-9-${suf}`, number: null }), e9 = await foto('event', E9);
+    const m9 = (await q1(`insert into business_members (business_id, kind, display_name, status, photo_url, show_on_page) values ($1, 'staff', 'Neutra', 'active', $2, true) returning id::text`, [B9, l9.url])).id;
+    const lee = async () => q1(`select (select ${FV.FOTO_ITEM('i')} from items i where i.id = $1::bigint) as item, ${FV.LOGO_NEG('b')} as logo, ${FV.FOTO_NEG('b')} as neg, ${FV.CARA_NEG('b')} as cara, (select ${FV.FOTO_CUENTA('u')} from users u where u.id = $3::uuid) as cuenta, (select ${FV.FOTO_EVENTO('e')} from events e where e.id = $4::bigint) as ev, (select ${FV.FOTO_PERSONA('m')} from business_members m where m.id = $5::uuid) as per from businesses b where b.id = $2`, [I9, B9, u9, E9, m9]);
+    let v9 = await lee(); ok(v9.item === g9.url && v9.logo === l9.url && v9.neg === n9.url && v9.cara === l9.url && v9.cuenta === a9.url && v9.ev === e9.url && v9.per === l9.url, 'lo que se ve trae su foto');
+    // Un pedido, un apartado y una renta de la semilla, puestos en este artículo y este negocio (y devueltos).
+    const PE = app('apps/web/lib/pedir.ts'), AT = app('apps/web/lib/apartados.ts'), RE = app('apps/web/lib/rentas.ts'), VE = app('apps/web/lib/vecinos.ts');
+    const linea = async (kind) => q1(`select l.id::text, l.item_id::text as item, o.number as num, o.user_id::text as uid, o.business_id as biz, i.photos, i.status from operation_lines l join operations o on o.id = l.operation_id join items i on i.id = l.item_id where o.kind = $1 and i.status = 'live' and i.removed_at is null and l.status = 'ok' order by l.id desc limit 1`, [kind]);
+    const conFoto = async (x, leer, que, panel) => {
+      if (!x) { ok(false, `${que}: no hay uno en la semilla`); return; }
+      await q(`update items set photos = $2 where id = $1::bigint`, [x.item, [g9.url]]);
+      try {
+        ok(JSON.stringify(await leer(x)).includes(g9.url), `${que}: con el artículo a la vista, trae su foto`);
+        await q(`update items set status = 'hidden' where id = $1::bigint`, [x.item]); ok(!JSON.stringify(await leer(x)).includes(g9.url), `${que}: escondido, un hueco`);
+        if (panel) ok(JSON.stringify(await panel(x)).includes(g9.url), `${que}: el panel del negocio la sigue trayendo`);
+      } finally { await q(`update items set photos = $2, status = $3 where id = $1::bigint`, [x.item, x.photos, x.status]); }
+    };
+    const pedido = await linea('order'); await conFoto(pedido, (x) => PE.pedidoDe(x.uid, x.num, 'es'), 'el pedido');
+    // Un apartado y una renta de esta prueba, de la misma persona, con el artículo de este negocio.
+    const nueva = async (kind) => {
+      const num = `${kind === 'hold' ? 'A' : 'T'}-${crypto.randomInt(6e8, 7e8)}`, id = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, details, total_cents, pay_mode, sent_at, confirmed_at, scheduled_at, client_key, is_test)
+        values ($1, $2, 'hzl', $3, $4, 'confirmed', '{}', 1000, 'local', now(), now(), now() + interval '1 day', $5, true) returning id::text`, [num, kind, B9, u9, crypto.randomUUID()])).id;
+      return { id, num, uid: u9, biz: B9, item: I9, photos: [g9.url], status: 'live' };
+    };
+    const ap = await nueva('hold'); await q(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents) values ($1::bigint, $2::bigint, '{"es":"Neutro","en":"Neutral"}', 1, 1000, 1000)`, [ap.id, I9]);
+    await conFoto(ap, (x) => AT.apartadoVista(x.uid, x.num), 'el apartado', (x) => AT.apartadoPanel(x.biz, x.num));
+    const re = await nueva('rental'); await q(`insert into rentals (operation_id, business_id, user_id, city_id, item_id, item_name, price_cents, deposit_cents, days, rent_cents, pick_on, due_on, expires_at, status, payment_method, out_at) values ($1::bigint, $2, $3, 'hzl', $4::bigint, '{"es":"Neutro","en":"Neutral"}', 1000, 0, 1, 1000, current_date, current_date + 1, now() + interval '1 day', 'out', 'pm_neutro123', now())`, [re.id, B9, u9, I9]);
+    await conFoto(re, (x) => RE.rentaVista(x.uid, x.num), 'la renta', (x) => RE.rentaPanel(x.biz, x.num)); ok(!/fotoPanel/.test(JSON.stringify([await RE.rentaVista(u9, re.num), await AT.apartadoVista(u9, ap.num)])), 'y al cliente no le llega la del panel');
+    await q(`update rentals set status = 'back', back_at = now() where operation_id = $1::bigint`, [re.id]); await q(`update operations set status = 'done', done_at = now() where id = any ($1::bigint[])`, [[ap.id, re.id]]);
+    // Los perfiles: el vecino, lo mismo con su cuenta expulsada.
+    await q(`insert into community_profiles (user_id, adult, welcome_at) values ($1, true, now()) on conflict (user_id) do update set adult = true, welcome_at = now()`, [u9]);
+    const perfil = async () => JSON.stringify(await VE.perfilVecino(otra, u9));
+    ok((await perfil()).includes(a9.url), `el perfil de un vecino trae su foto (${(await perfil()).slice(0, 160)})`);
+    await q(`update businesses set status = 'closed' where id = $1`, [B9]); await q(`update users set status = 'banned' where id = $1`, [u9]); v9 = await lee();
+    ok(Object.values(v9).every((x) => x === null), `cerrado el negocio y expulsada la cuenta: huecos en todo (${JSON.stringify(v9)})`); ok(!(await perfil()).includes(a9.url), 'y en su perfil');
+    await barrer(); ok(await fuera(g9) && await fuera(l9) && await fuera(a9) && await fuera(e9), 'y es la misma condición: sus archivos salieron');
+    await q(`update users set status = 'active' where id = $1`, [u9]); await q(`update businesses set status = 'active' where id = $1`, [B9]); await barrer(); v9 = await lee(); ok(v9.item === g9.url && v9.cuenta === a9.url && await dentro(g9) && await dentro(a9), 'al volver a verse, la foto y su archivo');
+
+    console.log('10 · Anchos, sobras y una fila por dueño');
+    const sinAncho = async (f, w) => { await q(`update media set w = null, var_widths = null, var_bytes = null, var_at = null where id = $1`, [f.id]); await MR.guardarObjeto(`n/${f.id}.w${w}.webp`, Buffer.from('x'), 'image/webp'); TODO.claves.add(`n/${f.id}.w${w}.webp`); };
+    const w1 = await foto('business', B9, { datos: await sharp({ create: { width: 437, height: 300, channels: 3, background: { r: 9, g: 90, b: 40 } } }).jpeg().toBuffer(), soloMaestra: true }); await sinAncho(w1, 437);
+    const w2 = await foto('business', B9); await MR.guardarObjeto(`n/${w2.id}.w555.webp`, Buffer.from('x'), 'image/webp'); TODO.claves.add(`n/${w2.id}.w555.webp`);
+    const w3 = await foto('business', B9); await MR.borrarObjeto(`n/${w3.id}.jpg`);
+    await q(`update businesses set status = 'closed' where id = $1`, [B9]);
+    const c1 = await AP.conciliar(`n/${w1.id}.jpg`), q1a = !!(await hay(`n/${w1.id}.w437.webp`)); ok(c1 === 'sale' && !q1a && await fuera(w1), `sin ancho anotado: la variante del ancho real también sale (${c1}, ${q1a}, ${await publico(w1.id)})`);
+    ok(await AP.conciliar(`n/${w2.id}.jpg`, `n/${w2.id}.w555.webp`) === 'sale' && !(await hay(`n/${w2.id}.w555.webp`)), 'la clave por la que preguntó el barrido sale');
+    const w4 = await foto('business', B9); await AP.conciliar(`n/${w4.id}.jpg`, `n/${w3.id}.w320.webp`); ok(!!(await hay(`n/${w3.id}.w320.webp`)), 'y la de otra foto, no');
+    const rastro = async () => (await q1(`select count(*)::int as n from audit_entries where action = 'foto.sin_original' and target_id = $1`, [w3.id])).n;
+    await barrer({ presupuestoMs: 60_000 }); ok((await publico(w3.id)).every((s) => s === 404) && await rastro() === 1 && await cola('negocio', B9) === 0, 'sin maestra ni copia: salen sus variantes, queda anotado y la fila se cierra');
+    ok(await AP.conciliar(`n/${w3.id}.jpg`) === 'ya_fuera' && await rastro() === 1, 'y no se repite');
+    const filas = async () => qs(`select id::text, estado, gen, sentido from archivos_por_conciliar where tipo = 'negocio' and dueno = $1`, [B9]), f0 = await filas();
+    await q(`update businesses set status = 'active' where id = $1`, [B9]); const f1 = await filas(); ok(f0.length === 1 && f0[0].estado === 'hecha' && f1.length === 1 && f1[0].id === f0[0].id && f1[0].estado === 'pendiente' && f1[0].gen === f0[0].gen + 1, 'una fila por dueño: volver a pedirla la abre');
+    // Se vuelve a pedir justo mientras se borra: lo pedido no se pierde.
+    await barrer({ presupuestoMs: 60_000 }); await q(`update businesses set status = 'closed' where id = $1`, [B9]); CORTE.alBorrar = () => q(`update businesses set status = 'active' where id = $1`, [B9]);
+    const g0 = (await filas())[0].gen; await barrer({ presupuestoMs: 60_000 }); const f3 = await filas(); ok(!CORTE.alBorrar && f3.length === 1 && f3[0].gen > g0 && f3[0].estado === 'hecha' && await dentro(g9) && !!(await hay(`n/${w1.id}.jpg`)), `pedida otra vez a mitad de un trabajo: se hace lo último (${!CORTE.alBorrar}, ${g0} → ${JSON.stringify(f3)}, ${await publico(g9.id)}, ${await publico(w1.id)})`);
   } catch (e) { fallas++; console.log('  ✗ se detuvo:', e.stack || e); } finally {
     // Lo de esta prueba no se queda a la vista; lo que otra dejó en la cola vuelve a su hora.
     await q(`update media set status = 'removed', removed_reason = 'autor', removed_at = now() where id = any ($1::uuid[]) and status = 'visible'`, [[...TODO.media]]).catch(() => {});
     await q(`update businesses set status = 'closed' where id like 's84-%' and status <> 'closed'`).catch(() => {});
     await qs(`update archivos_por_conciliar set estado = 'hecha', hecha_at = now() where estado = 'pendiente' and proxima < now() + interval '1 day'`).catch(() => {});
     await qs(`update archivos_por_conciliar set proxima = now() where estado = 'pendiente' and proxima > now() + interval '1 day'`).catch(() => {});
-    // Las direcciones que esta prueba le pidió soltar al borde: sus archivos ya no están; no se quedan delante de las de otra prueba.
-    await q(`update edge_purges set state = 'hecha', done_at = now(), abiertos = 0 where state = 'pendiente' and path = any ($1::text[])`, [[...TODO.claves].map((x) => `/medios/${x}`)]).catch(() => {});
+    // Las direcciones que esta prueba le pidió soltar al borde (también las que su barrido encontró sin uso): sus archivos ya no están; no se quedan delante de las de otra prueba.
+    await q(`update edge_purges set state = 'hecha', done_at = now(), abiertos = 0 where state = 'pendiente' and reason = 'ocultar' and created_at >= $1::timestamptz`, [DESDE]).catch(() => {});
     for (const x of TODO.claves) await MR.borrarObjeto(x).catch(() => {});
     await D.db().end().catch(() => {});
   }

@@ -7,7 +7,7 @@ import { db } from "./db";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { cifrar, huella } from "./cifrado";
 import { consumirCodigo, ErrorCuenta, normalizarTelefono, pedirCodigo } from "./cuenta";
-import { cerrarTraspaso, conTraspasos, daActiva, genteDe, HORAS_AVISO, tomarTraspasos, type Gente } from "./negocio-cambios";
+import { COBRA_POR_LA_APP, cobraPorLaApp, cerrarTraspaso, conTraspasos, daActiva, genteDe, HORAS_AVISO, tomarTraspasos, type Gente } from "./negocio-cambios";
 import { esSuPersona } from "./su-persona";
 
 /* 23 dic (decisión DE, plan cta2 parte B; 1124) · El traspaso de un negocio. Lo pide su dueño con un código por SMS, lo acepta quien lo recibe con el enlace de su SMS y lo
@@ -54,6 +54,7 @@ async function suNegocio(c: Pick<PoolClient, "query">, userId: string, negocio: 
 }
 const sePuede = (st: string) => st === "active" || st === "temp_closed" || st === "hidden";
 const CERRADO = () => no("Este negocio no está activo ahora: no se puede pasar.", "This business is not active right now: it can’t be handed over.");
+const COBRA = () => no(COBRA_POR_LA_APP.es, COBRA_POR_LA_APP.en);
 /* Otro cambio de dueño o una fusión en la cola. */
 const otroPendiente = async (c: PoolClient, negocio: string) => !!(await c.query(
   `select 1 from sensitive_changes where type in ('transferOwner', 'mergeBiz') and status = 'pending' and (target_id = $1 or payload->>'dup' = $1)`, [negocio])).rowCount;
@@ -61,6 +62,7 @@ const PENDIENTE = () => no("El equipo de To’Latino ya tiene un cambio de este 
 /* Lo que frena pedir (sin gastar nada): lo miran el código, el pedido y la pantalla. */
 async function freno(c: PoolClient, b: Neg, userId: string): Promise<{ ok: false; mensaje: Bi } | null> {
   if (!sePuede(b.status)) return CERRADO();
+  if (await cobraPorLaApp(c, b.id)) return COBRA();
   if ((await c.query(`select 1 from account_changes where user_id = $1::uuid and kind = 'phone' and at > now() - make_interval(days => $2::int) limit 1`, [userId, DIAS_TELEFONO])).rowCount)
     return no("Cambiaste tu teléfono hace poco. Por seguridad, espera 7 días para pasar un negocio.", "You changed your phone recently. For safety, wait 7 days to hand over a business.");
   if (await otroPendiente(c, b.id)) return PENDIENTE();
@@ -240,6 +242,7 @@ export async function aceptarTraspaso(userId: string, code: string): Promise<Res
     if (u.status !== "active" || !u.ok || u.borrandose) return no("Tu cuenta no puede recibir un negocio ahora: tiene que estar activa, con el teléfono verificado y sin borrado pedido.", "Your account can’t receive a business right now: it has to be active, with a verified phone and no deletion requested.");
     if (await esSuPersona(c, userId, t.de)) return no("Ese negocio ya es de tu persona: no se pasa a otra cuenta tuya.", "That business already belongs to you: it can’t be handed to another account of yours.");
     if (!sePuede(b.status) || !(await daActiva(c, t.de)) || !(await suNegocio(c, t.de, e.m.negocio))) return no("Este negocio ya no se puede pasar. Habla con su dueño.", "This business can no longer be handed over. Talk to its owner.");
+    if (await cobraPorLaApp(c, e.m.negocio)) return COBRA();
     if (await otroPendiente(c, e.m.negocio)) return PENDIENTE();
     await c.query("savepoint encola");
     let cs: string;

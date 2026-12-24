@@ -3,6 +3,9 @@
 //   - Todo tipo de dueño de media (su check) tiene su regla en archivo_se_ve (1127), y cada tipo de la cola también.
 //   - Toda columna que guarda la dirección de una foto (*photo_url, logo_url, photos) está en archivo_en_uso y tiene su disparador, o está en FUERA con su porqué.
 //   - conciliar: retención → filas → copia; nada sale sin su copia privada comprobada; lo que vuelve pasa por volverEnUso. Nadie más llama a volverEnUso.
+//   - Quien lee una foto que otra persona ve después (pedidos, citas, reservas, guardados, mensajes, perfiles) lo hace por lib/foto-se-ve.ts (la misma condición);
+//     una lectura directa está contada en DIRECTAS con su porqué.
+//   - La cola: una fila por dueño que se vuelve a abrir, pedida siempre en el mismo orden, y lo que sale antes que lo que vuelve.
 //   - Nadie borra en el almacén de fotos públicas fuera de los archivos permitidos.
 //   - La ruta comprueba el permiso antes de entregar, nunca se guarda y no entrega lo retenido ni lo de la revisión.
 //   - nginx (pruebas y producción): solo la dirección de una foto y con la cookie de sesión llega a la app, con su límite y sin guardarse.
@@ -62,13 +65,17 @@ export function loOcultoNoQuedaAbierto({ readFileSync, readdirSync, existsSync, 
   // (3) El único que mueve, y cómo.
   const co = fn(A, "conciliar"), pu = co.slice(co.indexOf('if (uso !== "sobra")'));
   if (!orden(co, "await candadoRetencion(c, uuid)", "for update skip locked", 'return "cambio"', "await candadoCopia(c, uuid)", "select archivo_en_uso($1)")) no(A, "conciliar: retención, filas (sin esperar) y copia, y con ellos tomados pregunta si está en uso");
-  if (!orden(pu, 'if (uso !== "sobra") return "no_tocar"', "await guardarObjeto(llaveRevision(uuid), await leerObjeto(clave)", "k = await infoObjeto(copia)", 'if (m ? !misma(m, k) : !k?.bytes) return "sin_copia"', "await encolarBorde([clave, ...vars]", "await borrarObjeto(v)", "await borrarObjeto(clave)", "purgarBordeYa(borde)")) no(A, "conciliar: nada sale de su dirección sin su copia privada comprobada; después las variantes, la maestra y el borde");
+  if (!orden(pu, 'if (uso !== "sobra") return "no_tocar"', "await guardarObjeto(llaveRevision(uuid), await leerObjeto(clave)", "k = await infoObjeto(copia)", 'if (m ? !misma(m, k) : k !== null && !k.bytes) return "sin_copia"', "await encolarBorde([clave, ...vars]", "await borrarObjeto(v)", "await borrarObjeto(clave)", "purgarBordeYa(borde)")) no(A, "conciliar: nada sale de su dirección sin su copia privada comprobada; después las variantes, la maestra y el borde");
   if (!/a\.bytes === b\.bytes && !!a\.etag && a\.etag === b\.etag/.test(sinComent(A))) no(A, "la copia vale si es la misma: tamaño y ETag");
   if (!orden(co, 'if (uso === "en_uso") {', "await volverEnUso(c, { id: f.id, url })", 'if (v !== "repuesta") return')) no(A, "conciliar: lo que vuelve pasa por volverEnUso, con sus bloqueos");
   if (/rev_llave\s*=/.test(sinComent(A))) no(A, "mover una foto no la marca como de la revisión (rev_llave)");
-  if (!/order by q\.sentido desc, q\.proxima, q\.id limit 1 for update skip locked/.test(fn(A, "barrerArchivos")) || !/where id = \$1::bigint and gen = \$2::int and estado = 'pendiente'/.test(fn(A, "barrerArchivos"))) no(A, "la cola atiende primero las vueltas y no cierra lo que se volvió a pedir");
+  if (!/order by q\.sentido, q\.proxima, q\.id limit 1 for update skip locked/.test(fn(A, "barrerArchivos")) || !/where id = \$1::bigint and gen = \$2::int and estado = 'pendiente'/.test(fn(A, "barrerArchivos"))) no(A, "la cola atiende primero lo que sale y no cierra lo que se volvió a pedir");
+  if (!orden(co, "const ancho = vivas.some((r) => r.w == null) ? await anchoDeMaestra(m ? clave : copia) : null;", "clavesVariantes(clave, r.w ?? ancho, r.var_widths)", "...suya.filter(", "await encolarBorde([clave, ...vars]")) no(A, "conciliar: salen las variantes de todos los anchos posibles (sin ancho anotado, el de la foto) y la clave por la que preguntó el barrido");
+  if (!orden(co, "await borrarObjeto(clave)", "if (!m && !k) {", "'foto.sin_original'", 'return "ya_fuera"')) no(A, "conciliar: sin maestra ni copia salen las variantes, queda anotado y la fila se cierra");
+  if (!/create unique index if not exists archivos_por_conciliar_uq on archivos_por_conciliar \(tipo, dueno\);/.test(m1127) || !/on conflict \(tipo, dueno\)\s+do update set estado = 'pendiente', hecha_at = null, [^;]*gen = archivos_por_conciliar\.gen \+ 1/.test(ultimaFn("archivo_al_cambiar"))) no(M, "la cola tiene una fila por dueño: volver a pedirla la abre y sube gen");
+  if (!/order by z\.tipo, z\.dueno\s+on conflict/.test(ultimaFn("archivo_al_cambiar"))) no(M, "la cola se pide siempre en el mismo orden (tipo, dueno)");
   if (!/\["archivos", async \(\) => \(await import\("\.\/archivo-publico"\)\)\.barrerArchivos\(\)\]/.test(sinComent(`${L}/barrido.ts`))) no(`${L}/barrido.ts`, "barrerArchivos no corre en el barrido");
-  if (!/suya\.d === "viva" && f\?\.fam === "n" && usos\.get\(f\.maestra\) === "sobra" \? \{ d: "sale" \} : suya/.test(sinComent(H)) || !/select k, archivo_en_uso\(k\) as u from unnest/.test(sinComent(H)) || !/if \(dec\.d === "sale"\) \{ const v = await conciliar\(f!\.maestra\)/.test(sinComent(H))) no(H, "el barrido de huérfanas pregunta por cada archivo si está en uso, y lo que sobra sale por conciliar");
+  if (!/suya\.d === "viva" && f\?\.fam === "n" && usos\.get\(f\.maestra\) === "sobra" \? \{ d: "sale" \} : suya/.test(sinComent(H)) || !/select k, archivo_en_uso\(k\) as u from unnest/.test(sinComent(H)) || !/if \(dec\.d === "sale"\) \{ const v = await conciliar\(f!\.maestra, x\.clave\)/.test(sinComent(H))) no(H, "el barrido de huérfanas pregunta por cada archivo si está en uso, y lo que sobra sale por conciliar");
   if (!/leerMovida\(m\.url\)/.test(fn(`${L}/retencion-legal.ts`, "conservar"))) no(`${L}/retencion-legal.ts`, "conservar busca también la copia privada de una foto que ya no está en su dirección");
   if (!/leerMovida\(m\.url\)/.test(fn(`${L}/retencion-decidir.ts`, "retenerFoto"))) no(`${L}/retencion-decidir.ts`, "retenerFoto busca también la copia privada de una foto que ya no está en su dirección");
   if (!/leerMovida\(publica\)/.test(fn(`${L}/fotos-privadas.ts`, "moverAPrivada"))) no(`${L}/fotos-privadas.ts`, "moverAPrivada busca también la copia privada");
@@ -81,6 +88,26 @@ export function loOcultoNoQuedaAbierto({ readFileSync, readdirSync, existsSync, 
     if (/\bborrarObjeto\(/.test(t) && !BORRAN.includes(f)) no(f, "borra en el almacén fuera de los archivos permitidos (una foto pública sale de su dirección por conciliar)");
     if (/\bvolverEnUso\(/.test(t) && f !== A && f !== `${L}/fotos-revision-copia.ts`) no(f, "una foto vuelve a su dirección solo por conciliar o devolverQuitada");
     if (/\bcopiaPrivadaDe\(/.test(t) && f !== A && f !== R) no(f, "la copia privada de una foto la entrega solo su ruta");
+  }
+
+  // (3b) Quien lee: la misma condición, o contado con su porqué.
+  const FV = `${L}/foto-se-ve.ts`, fv = existsSync(FV) ? sinComent(FV) : "";
+  for (const [n, re] of [["FOTO_ITEM", /archivo_se_ve\('item', /], ["FOTO_CUENTA", /archivo_se_ve\('cuenta', /], ["FOTO_PERSONA", /archivo_se_ve\('member', /], ["LOGO_NEG", /archivo_negocio_se_ve\(/], ["FOTO_NEG", /archivo_negocio_se_ve\(/], ["FOTO_EVENTO", /archivo_se_ve\('event', /]]) {
+    const i = fv.indexOf(`export const ${n} =`); if (i < 0 || !re.test(fv.slice(i, fv.indexOf("export const", i + 5) < 0 ? undefined : fv.indexOf("export const", i + 5)))) no(FV, `${n}: pregunta a la base si se ve, con la misma condición que decide dónde está el archivo`);
+  }
+  const DIRECTAS = {
+    "su propio negocio o su propia cuenta (la sigue viendo por la ruta)": { "app/(app)/acciones.ts": 1, "app/(app)/eventos/publicar/page.tsx": 1, "app/(app)/publica/acciones.ts": 2, "lib/comunidad.ts": 4, "lib/invitar.ts": 1, "lib/mi-cuenta.ts": 1, "lib/perfil.ts": 1, "lib/tabla.ts": 1, "lib/vecinos.ts": 2 },
+    "el equipo de To'Latino (la ve por la ruta)": { "app/admin/acciones-colas.ts": 2, "app/admin/acciones-negocios.ts": 3, "app/admin/acciones-usuarios.ts": 1, "lib/admin-catalogo.ts": 1, "lib/admin-colas.ts": 3, "lib/admin-negocios.ts": 3, "lib/admin-usuarios.ts": 2, "lib/apelaciones.ts": 1, "lib/repartidor-admin.ts": 1 },
+    "el panel del negocio (la ve por la ruta)": { "app/panel/Menu.tsx": 5, "app/panel/acciones-equipo.ts": 1, "app/panel/acciones-menu.ts": 2, "app/panel/acciones.ts": 8, "lib/apartados.ts": 4, "lib/autos.ts": 1, "lib/evt-revision.ts": 3, "lib/evt.ts": 6, "lib/inmuebles.ts": 1, "lib/inventario-buscar.ts": 2, "lib/menu.ts": 1, "lib/novedades.ts": 4, "lib/oficios.ts": 1, "lib/panel.ts": 6, "lib/rentas.ts": 3, "lib/servicios.ts": 2 },
+    "la consulta ya pide lo que está en vivo (negocio activo, artículo en vivo, persona que se muestra)": { "lib/autos-publico.ts": 3, "lib/buscar-platos.ts": 3, "lib/categoria.ts": 3, "lib/citas.ts": 3, "lib/directorio.ts": 2, "lib/evento-privado.ts": 1, "lib/evt-publico.ts": 1, "lib/fe-publico.ts": 2, "lib/ficha.ts": 5, "lib/fiestas-publico.ts": 2, "lib/fiestas-reservas.ts": 1, "lib/hoy.ts": 9, "lib/inmuebles-publico.ts": 3, "lib/inscripciones-publico.ts": 2, "lib/inscripciones.ts": 2, "lib/jobs.ts": 3, "lib/merc-publico.ts": 2, "lib/noche-publico.ts": 2, "lib/noche-reservas.ts": 2, "lib/oficios-publico.ts": 2, "lib/pedir.ts": 2, "lib/pro-publico.ts": 3, "lib/reclamos.ts": 2, "lib/resenas.ts": 2, "lib/reservas.ts": 1, "lib/salud-publico.ts": 3, "lib/solicitudes.ts": 6, "lib/trans-publico.ts": 2, "lib/viajes.ts": 1, "lib/visitas-inm.ts": 4, "lib/visitas.ts": 1 },
+    "no la enseña: la mueve, la guarda o la cuenta": { "lib/archivo-publico.ts": 5, "lib/fotos-catalogo.ts": 2, "lib/fotos-revision-copia.ts": 1, "lib/fotos-revision.ts": 3, "lib/retencion-decidir.ts": 1 },
+  };
+  const LEE = /\b(?:i|m|b|u|z|x|mb|bm)\.(?:photos|photo_url|logo_url)\b|\bselect (?:[a-z_, ]*)\b(?:photos|photo_url|logo_url)\b|\blogo_url as\b|\bowner_kind = '(?:business|event)'/g;
+  const tope = Object.assign({}, ...Object.values(DIRECTAS));
+  for (const f of archivos) {
+    if (!/^apps\/web\/.*\.tsx?$/.test(f) || f === FV) continue;
+    const n = (sinComent(f).match(LEE) ?? []).length, k = f.slice("apps/web/".length), t = tope[k] ?? 0;
+    if (n !== t) no(f, `lee ${n} fotos directamente y van contadas ${t}: si la ve otra persona, usa lib/foto-se-ve.ts (un hueco, no una foto rota); si no hace falta, cuéntala en DIRECTAS con su porqué`);
   }
 
   // (4) La ruta.
