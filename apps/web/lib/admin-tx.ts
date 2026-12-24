@@ -5,6 +5,7 @@ import { db } from "./db";
 import { qAcceso } from "./acceso-db";
 import { opcionesDeLinea, type OpcionLinea } from "./merc-opciones";
 import { cantidadMedidaDe, type CantMedida } from "./oficios-texto";
+import { nombreOTel } from "./nombre-equipo";
 
 /* ADM-TX · Transacciones (Super Admin.dc.html secTx / txRow): pedidos, reservaciones y citas (3e: el depósito con
    tarjeta y la comisión de citas sobre el depósito) de los últimos 90 días de tus ciudades. Hoy todo se paga en el local o al recibir: no hay retenido, cobro con tarjeta, devoluciones ni comisión
@@ -97,7 +98,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
   const [L, n, k] = await Promise.all([
     qAcceso<FilaTx>({ equipo: s.id },
       // nosemgrep: tolatino-sql-con-texto-interpolado — donde() solo pone condiciones fijas con $n (la pestaña por mapa fijo); la página es un número
-      `select o.number as num, o.kind as k, o.business_id as biz, b.name as bname, u.id::text as uid, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as quien,
+      `select o.number as num, o.kind as k, o.business_id as biz, b.name as bname, u.id::text as uid, ${nombreOTel("u")} as quien,
               to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, o.total_cents as total, o.party_size as p, o.mode, o.alcohol as alc, case when o.alcohol then (select c.result from alcohol_id_checks c where c.operation_id = o.id order by c.id desc limit 1) end as "alcId", ${EST_TX} as st, o.cancelled_by as detalle, case when o.status = 'cancelled' and o.cancel_reason in ${NO_ENTREGA_SQL} then o.cancel_reason end as "noEnt",
               py.status as pago, coalesce(py.refunded_cents, 0) as devuelto, coalesce(py.fee_cents, 0) - coalesce(py.service_cents, 0) as comision, o.service_fee_cents + o.small_order_fee_cents as servicio, case when py.card_last4 is null then null else upper(py.card_brand) || ' ·· ' || py.card_last4 end as tarjeta,
               py.id::text as pid, (select d.status from disputes d where d.payment_id = py.id order by d.id desc limit 1) as disputa,
@@ -199,7 +200,7 @@ export async function filasExportTx(s: Staff, f: FiltrosTx) {
   const r = await db().query<{ num: string; at: string; k: string; bname: string; quien: string; total: number; st: string }>(
     // nosemgrep: tolatino-sql-con-texto-interpolado — donde() solo pone condiciones fijas con $n (la pestaña por mapa fijo); la página es un número
     `select o.number as num, to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, o.kind as k, b.name as bname,
-            coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as quien, o.total_cents as total, ${EST_TX} as st
+            ${nombreOTel("u")} as quien, o.total_cents as total, ${EST_TX} as st
        ${DESDE} where ${w} order by o.id desc limit 5000`, v);
   const ST: Record<string, string> = { pend: "Pendiente", curso: "En curso", done: "Terminado", cx: "Cancelado", no: "No se dio" };
   return r.rows.map((x) => [x.num, x.at, ({ order: "Pedido", market_order: "Pedido del mercado", appointment: "Cita", table: "Reservación", plan: "Plan", rental: "Renta", hold: "Apartado", party: "Fiesta", trip: "Viaje", visit: "Visita", tickets: "Boletos", private_event: "Evento privado" } as Record<string, string>)[x.k] ?? x.k, x.bname, x.quien, (x.total / 100).toFixed(2), ST[x.st] ?? x.st]);

@@ -38,6 +38,8 @@ To'Latino. Versión: 13 dic 2026. Audiencia: equipo. Tema: equipo._
 | Quitas una cola a un rol | Esas personas dejan de verla la próxima vez que abren Colas. |
 | Cambias un plazo | La lista, los vencidos y la Analítica lo usan desde ese momento. |
 | Un cambio sensible o un reclamo sobre tu persona (borrar o fusionar tu cuenta o una que To'Latino juntó con la tuya, fusionar otra hacia la tuya, transferir un negocio tuyo o hacia ti, tu reclamo o el de un negocio tuyo) | Sale sin botones y con el candado: «Este cambio es sobre tu persona…» o «Este reclamo es tuyo, o el negocio es tuyo…». Ni aplicarlo ni rechazarlo: lo decide otra persona del equipo. |
+| Abres una ayuda con un pedido o una cita | Queda en la auditoría quién la abrió y cuándo. |
+| Abres una ayuda ya resuelta | Ves el resumen: qué pasó, qué pidió y cómo se resolvió. Para ver otra vez lo que escribieron y sus fotos, **Reabrir con motivo**: vale 10 minutos, solo para ti, y queda en la auditoría. Lo que se decidió no cambia. |
 | Una ayuda tuya en «Ayuda con pedidos y citas» o «Posible estafa» (la pidió tu cuenta o una que To'Latino juntó con la tuya, o el pedido es tuyo) | Sale sin botones y con el candado: «Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.» Ni resolverla, ni reponer, ni devolverte dinero, ni sancionar o pausar por ella. |
 | Una disputa de un cobro tuyo, o el daño de una renta tuya (la pagó o la rentó tu cuenta, o una que To'Latino juntó con la tuya) | Sale sin botones y con el candado: «Esa disputa es de un cobro tuyo…» o «Esa renta es tuya…: el daño lo decide otra persona del equipo.» |
 | Feriado del equipo | El plazo de los casos de Soporte que se abren no cuenta ese día. |
@@ -91,6 +93,8 @@ To'Latino. Versión: 13 dic 2026. Audiencia: equipo. Tema: equipo._
 | You remove a queue from a role | Those people stop seeing it the next time they open Queues. |
 | A sensitive change or a claim about your own person (deleting or merging your account or one To'Latino merged into yours, merging another into yours, transferring a business of yours or to you, your claim or one on a business of yours) | It shows no buttons and a lock: «This change is about you…» or «This claim is yours, or the business is yours…». You neither apply nor reject it: another team member decides. |
 | You change a deadline | The list, overdue cases and Analytics use it from then on. |
+| You open a help request about an order or a booking | The audit log keeps who opened it and when. |
+| You open a request that is already resolved | You see the summary: what happened, what they asked for and how it was resolved. To see what they wrote and their photos again, **Reopen with a reason**: it lasts 10 minutes, only for you, and stays in the audit log. What was decided does not change. |
 | A help request of yours in «Order and booking help» or «Possible scam» (from your account or one To'Latino merged into yours, or the order is yours) | It shows no buttons and a lock: «This help request is yours (from your account or one merged with yours): another team member resolves it.» No resolving, replacing, refunding yourself, or sanctioning or pausing over it. |
 | A dispute about a charge of yours, or the damage on a rental of yours (paid or rented by your account, or one To'Latino merged into yours) | It shows no buttons and a lock: «That dispute is about a charge of yours…» or «That rental is yours…: another team member decides the damage.» |
 | Team holiday | Support cases opened do not count that day. |

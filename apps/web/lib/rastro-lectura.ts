@@ -1,0 +1,15 @@
+import "server-only";
+import { auditar } from "./admin";
+import { tx } from "./db";
+
+/* 23 dic (S-73) · El rastro de leer una conversación o una ayuda desde su caso (Colas, Apelaciones, Soporte): quién, cuál y por qué caso, en la auditoría y ANTES de leer el
+   texto (si no se puede anotar, falla y no se lee). La misma conversación por la misma persona, una vez cada 10 minutos (volver a pintar no llena el
+   historial). Nunca lleva el texto. Guardián verComoTapado. */
+export type Leida = { kind: "chat_thread" | "dm_thread" | "dm_message" | "support_thread" | "help_request"; id: string; city: string | null; por: string };
+export async function rastroLectura(staffId: string, x: Leida): Promise<void> {
+  await tx(async (c) => {
+    const ya = (await c.query(`select 1 from audit_entries where target_kind = $1 and target_id = $2 and at > now() - interval '10 minutes' and action = 'mensajes.leer' and actor_id = $3 limit 1`,
+      [x.kind, x.id, staffId])).rowCount;
+    if (!ya) await auditar(c, { actor: staffId, action: "mensajes.leer", targetKind: x.kind, targetId: x.id, city: x.city, after: { por: x.por } });
+  });
+}

@@ -141,6 +141,7 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
        left join businesses b on b.id = c.business_id
       where c.number = $1 and ${CIUDAD("$2")}`, [numero, s.cities, s.id])).rows[0];
   if (!c) return null;
+  await (await import("./rastro-lectura")).rastroLectura(s.id, { kind: "support_thread", id: c.num, city: c.ciudad, por: `Soporte · ${c.num}` }); // S-73 · el rastro, antes de leer
   const [M, P, R, H, mac, U, tope, hs] = await Promise.all([
     qAcceso<MsjEquipo>({ equipo: s.id }, 
       `select m.id::text, m.sender, case when m.purged_at is not null then '(Se borró: la cuenta se cerró hace más de 30 días.)' else m.body end as body, m.hidden_at is not null as oculto, m.hidden_reason as "motivoOculto",

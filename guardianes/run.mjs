@@ -7014,6 +7014,14 @@ const guardianes = {
       ["apps/web/lib/envios.ts", "destinatarioDe", /const t = soloLectura\(\) \? null : descifrar\(/, "el destinatario cifrado no se abre en la vista del equipo"],
       ["apps/web/lib/visitas-inm.ts", "visDetalle", /const t = r && !soloLectura\(\) \? descifrar\(r\.enc\) : null;/, "la dirección de la casa no se abre en la vista del equipo"],
     ]) { if (!existsSync(f)) { falla(G, f, 0, "falta"); continue; } if (!re.test(cuerpoFn(sinComent(f), fn))) falla(G, f, 0, m); }
+    // 23 dic (S-73) · El texto de una conversación no se lee en la vista del equipo: la lista, la conversación y lo que contestó El Compa.
+    { const M = "apps/web/lib/mensajes.ts", RA = "apps/web/lib/compa/respuesta-auto.ts", m = existsSync(M) ? sinComent(M) : "", hn = cuerpoFn(m, "hilosNegocio"), cn = cuerpoFn(m, "conversacionNegocio"), aj = existsSync(RA) ? cuerpoFn(sinComent(RA), "ajustesAuto") : "";
+      if (!/case when \$4::boolean then null else t\.last_text end as last\b/.test(hn) || (hn.match(/last_text/g) ?? []).length !== 2 || !/\? antes : null, soloLectura\(\)\]/.test(hn)) falla(G, M, 0, "la lista de Mensajes sale sin el texto en la vista del equipo");
+      const iT = cn.search(/if \(soloLectura\(\)\) \{/), iM = cn.indexOf("MSJS"), bT = iT < 0 ? "" : cn.slice(iT, cn.indexOf("\n  }", iT));
+      if (iT < 0 || iM < iT || !/return \{[^;]*msjs: \[\],[^;]*tapada: /.test(bT) || /\bbody\b|MSJS|last_text/.test(bT)) falla(G, M, 0, "la conversación, en la vista del equipo, dice cuántos, con quién y la fecha, sin leer el texto");
+      if (!/const conTexto = puede && !\(await import\("\.\.\/vista-equipo"\)\)\.soloLectura\(\);/.test(aj) || !/conTexto \? qAcceso<AutoPanel\["registro"\]\[number\]>/.test(aj) || !/conTexto \? import\("\.\/conversacion"\)\.then\(\(m\) => m\.registroCanalNegocio/.test(aj)) falla(G, RA, 0, "lo que contestó El Compa no sale en la vista del equipo (solo las cifras)");
+      for (const f of codigo.filter((x) => /^apps\/web\/app\/panel\/\[id\]\/.*\.tsx?$/.test(x))) if (/\b(?:last_text|from chat_messages|from compa_messages|from dm_messages)\b/.test(sinComent(f))) falla(G, f, 0, "la página del panel no lee el texto de los mensajes por su cuenta (lib/mensajes.ts lo tapa en la vista del equipo)");
+    }
     const cp = cuerpoFn(sinComent("apps/web/lib/citas-panel.ts"), "citaPanel");
     if ((cp.match(/descifrar\(/g) ?? []).length !== (cp.match(/\? descifrar\(p\?\.note_enc\) : null/g) ?? []).length || !/sit: priv \? p\?\.reason \?\? null : null/.test(cp) || !/motivo: !soloLectura\(\) \? p\?\.reason \?\? null : null/.test(cp)) falla("panelEquipoSoloLectura", "apps/web/lib/citas-panel.ts", 0, "la nota y el motivo privados de una cita de salud o de un trámite no salen en la vista del equipo");
     // (5) la pantalla y el 360°
@@ -15095,6 +15103,8 @@ const guardianes = {
     const G = "vidrioRoto", R = "apps/web/app/api/ayuda/foto/[id]/route.ts", V = "apps/web/lib/sistema/vidrio.ts", M = "packages/db/migrations/0140_sistema.sql";
     for (const f of [R, V, M]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del vidrio roto");
     if (!/const sinMotivo = !!s && m\.owner_kind === "help" && \(await ayudaDeSalud\(m\.owner_id\)\) && !\(await vidrioVigente\(s\.id, m\.owner_id\)\);/.test(sinComent(R)) || !/if \(s && !sinMotivo &&/.test(sinComent(R))) falla(G, R, 0, "la foto de Salud no se le muestra al equipo sin un motivo vigente");
+    // 23 dic (S-73) · Y la de una ayuda ya resuelta, de cualquier rubro, tampoco.
+    if (!/const cerrada = !!s && m\.owner_kind === "help" && \(await ayudaResuelta\(m\.owner_id\)\) && !\(await vidrioVigente\(s\.id, m\.owner_id\)\);/.test(sinComent(R)) || !/if \(s && !sinMotivo && !cerrada &&/.test(sinComent(R))) falla(G, R, 0, "la foto de una ayuda resuelta no se le muestra al equipo sin reabrirla con motivo");
     const v = sinComent(V), ab = cuerpoFn(v, "abrirVidrio");
     if (!/if \(m\.length < 10\) return/.test(ab) || !/insert into break_glass/.test(ab) || !/action: "ayuda\.foto\.vidrio"/.test(ab)) falla(G, V, 0, "abrir pide un motivo de 10 letras o más, lo guarda y deja la auditoría");
     if (!/create trigger break_glass_no_cambia before update or delete on break_glass/.test(readFileSync(M, "utf8"))) falla(G, M, 0, "break_glass es de solo inserción");
@@ -22256,11 +22266,17 @@ const guardianes = {
       if (/\barmarZip\(|\bzipPorPartes\(|\.toString\(\s*["']base64["']\s*\)|\bbtoa\(/.test(t)) falla(G, f, 0, "una acción del servidor arma un ZIP o devuelve un archivo en base64: el archivo va a disco y se baja en flujo por una ruta (armarParaEquipo + /api/admin/usuarios/archivo/<id>)");
     }
     const au = sinComent(AU), ex = cuerpoFn(au, "exportarDatos");
-    if (!ex || !/hacer\(id, \["exportar"\], motivo,/.test(ex) || !/await apartarParaEquipo\(c, u\.id, s\.id\)/.test(ex) || !/await armarParaEquipo\(a\.enlace, a\.u\.id,/.test(ex) || !/auditar\(c, \{ actor: a\.s\.id, action: "usuario\.exportar"/.test(ex) || !/return \{ \.\.\.r, enlace: a\.enlace \};/.test(ex) || /base64|armarZip\(|archivo: z|archivo\?: string/.test(au))
-      falla(G, AU, 0, "exportarDatos: permiso usr:exportar (hacer), aparta la fila, arma a disco (armarParaEquipo) con la auditoría «usuario.exportar» al quedar listo, y devuelve solo el enlace (nunca el archivo)");
+    // 23 dic (S-73) · Más estricto: el archivo que se pide por Soporte le llega a la PERSONA (su camino de siempre), con su caso abierto. Ni la acción ni la pantalla
+    // del equipo lo arman, lo devuelven o lo bajan, y nadie en la app aparta uno para el equipo.
+    const PE = "apps/web/lib/datos/pedido-equipo.ts";
+    if (!ex || !/hacer\(id, \["exportar"\], motivo,/.test(ex) || !/const r = await pedirParaLaPersona\(c, \{ persona: u\.id, caso \}\);\s*if \(!r\.ok\) return E2\(r\.es, r\.en\);/.test(ex) || !/await auditar\(c, \{ actor: s\.id, action: "usuario\.exportar"/.test(ex) || /enlace|base64|armarZip\(|archivo: z|archivo\?: string/.test(ex) || /base64|armarZip\(|archivo: z|archivo\?: string/.test(au))
+      falla(G, AU, 0, "exportarDatos: permiso usr:exportar (hacer), el pedido para la persona con su caso (pedirParaLaPersona) y la auditoría «usuario.exportar» en la misma transacción; nunca devuelve el archivo ni un enlace");
+    const pe = existsSync(PE) ? sinComent(PE) : "";
+    if (!/where number = \$1 and user_id = \$2::uuid and topic = 'cuenta' and business_id is null and status in \('new', 'in_progress', 'waiting', 'reopened'\) for share/.test(pe) || !/if \(!k\) return no\(/.test(pe) || !/insert into data_exports \(user_id, is_test\) values/.test(pe) || pe.indexOf("if (!k) return no(") > pe.indexOf("insert into data_exports"))
+      falla(G, PE, 0, "el pedido por Soporte exige un caso abierto de ESA persona sobre su cuenta y crea el archivo de la persona (sin requested_by)");
+    for (const f of archivos.filter((a) => /^apps\/web\/(app|lib)\/.*\.tsx?$/.test(a) && a !== X && existsSync(a))) if (/\b(apartarParaEquipo|armarParaEquipo)\b/.test(sinComent(f))) falla(G, f, 0, "nadie arma un archivo de una persona para el equipo: le llega a ella (lib/datos/pedido-equipo.ts)");
     const ui = sinComent(UI);
-    // 28 nov · El formulario lo arma lib/bajar-post.ts (bajarPorPost; guardián bajarSinCarrera): Usuarios 360° le pasa la ruta con el id del enlace.
-    if (/\batob\(|new Blob\(/.test(ui) || !/bajarPorPost\(`\/api\/admin\/usuarios\/archivo\/\$\{encodeURIComponent\(r\.enlace\)\}`/.test(ui)) falla(G, UI, 0, "Usuarios 360° baja el archivo con un formulario POST a /api/admin/usuarios/archivo/<enlace> (bajarPorPost; no un base64 a Blob)");
+    if (/\batob\(|new Blob\(|bajarPorPost|\/api\/admin\/usuarios\/archivo/.test(ui) || !/exportarDatos\(u\.id, m, v\)/.test(ui)) falla(G, UI, 0, "Usuarios 360° pide el archivo con el caso de Soporte y no lo baja (le llega a la persona)");
     const re = sinComent(RE), reGet = re.slice(re.indexOf("export async function GET"), re.indexOf("export async function POST")), rePost = re.slice(re.indexOf("export async function POST"));
     if (re.indexOf("export async function GET") < 0 || /bajarExportacionEquipo|abrirObjeto|update |application\/zip|db\(\)/.test(reGet)) falla(G, RE, 0, "el GET de la ruta del equipo no gasta el enlace ni sirve el archivo (lleva a Usuarios)");
     if (/export async function (PUT|PATCH|DELETE|HEAD|OPTIONS)/.test(re)) falla(G, RE, 0, "la ruta del equipo: solo GET (sin gastar) y POST");
@@ -22277,7 +22293,7 @@ const guardianes = {
       if (!/set status = 'bajado', downloaded_at = now\(\)[^`]*where id = \$1::uuid and requested_by = \$2::uuid and status = 'listo' and expires_at > now\(\)/.test(be) || /leerObjeto|arrayBuffer|Buffer\.concat/.test(be)) falla(G, X, 0, "bajarExportacionEquipo: un uso (listo y vigente en el mismo update) y en flujo");
     }
     const ae = cuerpoFn(x, "armarParaEquipo"), vm = /export const EQUIPO_VENCE_MIN = (\d+);/.exec(x);
-    if (!ae || !/await armarADisco\(await datosDeCuenta\(userId\), false, ruta\)/.test(ae) || !/await guardarArchivo\(clave, ruta, "application\/zip", sha256\);/.test(ae) || !/\} finally \{\s*if \(ruta\) await rm\(ruta, \{ force: true \}\)/.test(ae) || !/await alListo\(c, secciones\);/.test(ae) || /armarZip\(|guardarObjeto\(/.test(ae))
+    if (!ae || !/await armarADisco\(paraElEquipo\(await datosDeCuenta\(userId\)\), false, ruta\)/.test(ae) || !/await guardarArchivo\(clave, ruta, "application\/zip", sha256\);/.test(ae) || !/\} finally \{\s*if \(ruta\) await rm\(ruta, \{ force: true \}\)/.test(ae) || !/await alListo\(c, secciones\);/.test(ae) || /armarZip\(|guardarObjeto\(/.test(ae))
       falla(G, X, 0, "armarParaEquipo: el mismo armado a disco que el de la persona (armarADisco de datosDeCuenta), sube desde el disco, la auditoría en la transacción que lo deja listo y borra su temporal");
     if (!vm || +vm[1] < 1 || +vm[1] > 60 || !/make_interval\(mins => \$5::int\)/.test(ae ?? "")) falla(G, X, 0, "el enlace del equipo vence en minutos (EQUIPO_VENCE_MIN, de 1 a 60)");
     // Lo de la persona: solo sus pedidos (requested_by is null).
@@ -22314,7 +22330,7 @@ const guardianes = {
      e2e expeq9t y usr1l (Usuarios 360°) y datos9d (la persona y el negocio), con la descarga real del navegador, en WebKit: iPhone SE e iPad.
      Al revés: alreves9texpflujo. */
   bajarSinCarrera() {
-    const G = "bajarSinCarrera", H = "apps/web/lib/bajar-post.ts", UI = "apps/web/app/admin/U360.tsx", AU = "apps/web/app/admin/acciones-usuarios.ts";
+    const G = "bajarSinCarrera", H = "apps/web/lib/bajar-post.ts", UI = "apps/web/app/admin/U360.tsx";
     if (!existsSync(H)) return falla(G, H, 0, "falta lib/bajar-post.ts: el único camino para bajar un archivo con un POST");
     const h = sinComent(H), bp = cuerpoFn(h, "bajarPorPost"), cc = cuerpoFn(h, "cuandoPuedaCargar");
     if (!/f\.method = "post"; f\.action = accion;/.test(bp) || !/document\.body\.appendChild\(f\); f\.submit\(\); f\.remove\(\);/.test(bp) || !/if \(despues\) cuandoPuedaCargar\(despues\);/.test(bp) || /despues\(\)|setTimeout\(\s*despues/.test(bp))
@@ -22334,15 +22350,10 @@ const guardianes = {
         if (/(?<!=>\s*)(router\.(refresh|push|replace)\(|refrescar\(router\))/.test(args)) falla(G, f, ln, `${m[1]} recibe router.…() o refrescar(router) ya llamado: va como función en \`despues\` (() => refrescar(router))`);
       }
     }
-    // «Exportar sus datos»: desde hecho (la acción ya terminó), una sola vez, y refrescar en `despues`.
-    if (!existsSync(UI) || !existsSync(AU)) return falla(G, UI, 0, "falta Usuarios 360° o sus acciones");
-    const ui = sinComent(UI), he = /const hecho = \(r: ResAdm & \{ enlace\?: string \}\) => \{([\s\S]*?)\n  \};/.exec(ui)?.[1] ?? "";
-    if (!/if \(r\.enlace\) bajarPorPost\(`\/api\/admin\/usuarios\/archivo\/\$\{encodeURIComponent\(r\.enlace\)\}`, \(\) => refrescar\(router\)\);\s*else refrescar\(router\);/.test(he) || (ui.match(/\bbajarPorPost\(/g) ?? []).length !== 1)
-      falla(G, UI, 0, "Usuarios 360°: «Exportar sus datos» se baja una vez, desde hecho (con la acción ya terminada), y refresca cuando la descarga arrancó (despues), no a la vez");
-    const au = sinComent(AU), ex = cuerpoFn(au, "exportarDatos"), hc = cuerpoFn(au, "hacer");
-    if (!/\{ borrada: true, sinRevalidar: true \}\);/.test(ex) || /listo\(id\);\s*return \{ \.\.\.r, enlace: a\.enlace \};|revalidatePath\(/.test(ex) || !/if \(!opc\.sinRevalidar\) listo\(id\);/.test(hc))
-      falla(G, AU, 0, "exportarDatos vuelve con el enlace sin revalidar (sinRevalidar; ni listo(id) antes): su respuesta no trae la pantalla nueva, que la descarga cortaría a medias en Safari");
-    for (const x of ["pruebas/e2e/expeq9t.cjs", "pruebas/e2e/usr1l.cjs", "pruebas/e2e/datos9d.cjs"]) if (!existsSync(x) || !/waitForEvent\(['"]download['"]/.test(readFileSync(x, "utf8"))) falla(G, x, 0, "la prueba baja el archivo de verdad (waitForEvent('download'))");
+    // 23 dic (S-73) · «Exportar sus datos» ya no baja nada desde Usuarios 360° (el archivo le llega a la persona): la pantalla solo refresca.
+    if (!existsSync(UI)) return falla(G, UI, 0, "falta Usuarios 360°");
+    if (/\bbajarPorPost\b|\bbajarArchivo\b/.test(sinComent(UI))) falla(G, UI, 0, "Usuarios 360° no baja el archivo de una persona");
+    for (const x of ["pruebas/e2e/expeq9t.cjs", "pruebas/e2e/datos9d.cjs"]) if (!existsSync(x) || !/waitForEvent\(['"]download['"]/.test(readFileSync(x, "utf8"))) falla(G, x, 0, "la prueba baja el archivo de verdad (waitForEvent('download'))");
   },
 
   /* 9t (19 nov) · resumenComunidadUnaPasada: el barrido de la Comunidad con 1 M de vecinos tardaba 9,2 s de 10 (carga 44571463348): «activos por

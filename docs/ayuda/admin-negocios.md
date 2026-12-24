@@ -133,6 +133,8 @@ cuenta por Soporte sin pedirle capturas.
 - **Mirar no deja huella:** abrir una conversación no la marca leída para el dueño, abrir una solicitud de empleo o un pre-estimado no los marca vistos, y
   no se cobra ni se libera nada al mirar (eso lo hace el sistema solo, cada minuto). Las tarjetas guardadas y los términos que se muestran son los del
   dueño, no los de quien mira (las tarjetas no salen).
+- **Mensajes, sin el texto:** salen con quién es cada conversación, cuántos mensajes tiene y la fecha; tampoco sale el texto de lo que contestó El Compa. El equipo
+  lee una conversación solo con un caso abierto de esa conversación (Colas › Mensajes reportados), y cada lectura queda en la auditoría.
 - **Lo privado no sale:** lo que el dueño ve cifrado (la nota y el motivo de una cita de salud o de un trámite, los datos de un niño inscrito, la nota de
   consejería de una iglesia, la dirección de la casa en una prueba de manejo, el destinatario de un envío) no se muestra aquí, igual que en el resto del
   Super Admin. Nombres y teléfonos de clientes salen como en Transacciones.
@@ -335,6 +337,8 @@ what the owner reports through Support without asking for screenshots.
 - **Looking leaves no trace:** opening a conversation does not mark it read for the owner, opening a job application or a pre-estimate does not mark
   them seen, and nothing is charged or released by looking (the system does that on its own, every minute). Saved cards and terms shown belong to the
   owner, not to whoever is looking (cards are not shown).
+- **Messages, without the text:** you see who each conversation is with, how many messages it has and the date; the text of what El Compa replied does not show either.
+  The team only reads a conversation with an open case on it (Queues › Reported messages), and every read is logged.
 - **Private details stay private:** what the owner sees encrypted (the note and reason of a health or legal appointment, an enrolled child's details, a
   church counseling note, the home address for a test drive, a package recipient) is not shown here, just like in the rest of the Super Admin. Client
   names and phones show as they do in Transactions.

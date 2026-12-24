@@ -8,6 +8,7 @@ import { cache } from "react";
    Para qué sirve: leer el panel no puede dejar huella del dueño ni sacar lo privado. Con la marca puesta:
    - no se marca nada como visto o leído (conversacionNegocio, solicitudPanel) y no se cobran ni liberan retenciones al mirar (repararPagos,
      repararEstimados; la página tampoco llama a procesar, verSolicitud, actualizarCuenta ni a la hoja de términos);
+   - Mensajes y lo que contestó El Compa salen sin el texto: cuántos, con quién y la fecha (S-73);
    - lo cifrado de op_private no se abre (datos del niño, la nota de consejería, la nota de salud o del trámite y su motivo, la dirección de la
      casa de una prueba de manejo, el destinatario de un envío): el Super Admin nunca lo muestra, así que el equipo tampoco lo ve aquí.
    Lo que se deja (comprobado): los vencimientos por hora que corren al mirar (vencer*, barrer*: pedidos, citas, mesas, apartados, boletos…) son

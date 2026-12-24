@@ -2,6 +2,7 @@
 /* ADM-NOTIF · Notificaciones (Super Admin.dc.html secNotif): cifras de hoy, Plantillas por grupo (editar ES/EN con motivo,
    probar en mi teléfono), Envíos (cada aviso con su estado de SMS, toca para ver a la persona) y Reglas. «Anuncios in-app»
    del diseño queda para cuando exista el banner del home (LAUNCH-CHECKLIST). */
+import { MAIL_TPL } from "./mail-tpl";
 import { conRedAdm } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
@@ -22,7 +23,6 @@ const PREF = (E2: EF): Record<string, string> => ({ ord: E2("Pedidos", "Orders")
 const cuando = (iso: string, en = false) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
 
 const MAIL = (E2: EF): Record<string, [string, string]> => ({ pruebas: [E2("EN MODO PRUEBAS", "IN TEST MODE"), "action"], pendiente: [E2("PENDIENTE", "PENDING"), "neutral"], enviado: [E2("ENVIADO", "SENT"), "signal"], fallo: [E2("FALLÓ", "FAILED"), "danger"], sin_proveedor: [E2("SIN PROVEEDOR", "NO PROVIDER"), "danger"] });
-const MAIL_TPL = (E2: EF): Record<string, string> => ({ verify: E2("Confirma tu correo", "Confirm your email"), receipt_order: E2("Recibo de pedido", "Order receipt"), receipt_table: E2("Mesa confirmada", "Table confirmed"), receipt_pro: E2("Recibo de Pro", "Pro receipt"), receipt_tickets: E2("Recibo de boletos", "Ticket receipt"), report: E2("Reporte programado", "Scheduled report"), founder_daily: E2("Reporte diario", "Daily report"), campaign: E2("Campaña", "Campaign"), support_reply: E2("Respuesta de Soporte", "Support reply"), support_ack: E2("Soporte: recibimos tu correo", "Support: we got your email") });
 // 8c · Push: el estado de cada aviso y qué app lo abre.
 const PUSH = (E2: EF): Record<string, [string, string]> => ({ pendiente: [E2("PUSH EN COLA", "PUSH QUEUED"), "neutral"], enviado: [E2("PUSH ENTREGADO", "PUSH DELIVERED"), "signal"], pruebas: [E2("PUSH EN PRUEBAS", "PUSH IN TEST MODE"), "action"], fallo: [E2("PUSH FALLÓ", "PUSH FAILED"), "danger"], silencio: [E2("PUSH · SILENCIO", "PUSH · QUIET HOURS"), "neutral"], apagado: [E2("PUSH APAGADO", "PUSH OFF"), "neutral"] });
 const APP = (E2: EF): Record<string, string> => ({ cliente: "TO'LATINO", negocio: E2("NEGOCIOS", "BUSINESS"), delivery: E2("REPARTIDOR", "DRIVER"), checkin: E2("PUERTA", "DOOR") });
@@ -95,7 +95,7 @@ export function Notificaciones({ d, tab, puede, com = false, evt = false, sop = 
   if (tab === "log") {
     if (!d.envios.length) B.push({ type: "empty", icon: "bell", t: E2("Todavía no sale ningún aviso", "No notifications sent yet"), s: E2("Aparecen aquí cuando un negocio acepta un pedido, confirma una mesa o responde una solicitud.", "They show here when a business accepts an order, confirms a table or answers a request.") });
     else B.push({ type: "rows", items: d.envios.map((x) => ({
-      key: x.id, icon: x.sms === "no" ? "bell" : "phone", t: `${x.title} · ${x.quien}`, s: x.body, m: `${ct(x.at)}${push[x.push] ? ` · ${push[x.push]![0]}` : ""}${x.abierto ? E2(" · ABIERTO DESDE EL PUSH", " · OPENED FROM PUSH") : x.leido ? E2(" · LEÍDO", " · READ") : ""}`,
+      key: x.id, icon: x.sms === "no" ? "bell" : "phone", t: `${tx(d.plantillas.find((p) => p.key === x.tpl)?.title ?? { es: x.tpl, en: x.tpl })} · ${x.quien}`, m: `${ct(x.at)}${push[x.push] ? ` · ${push[x.push]![0]}` : ""}${x.abierto ? E2(" · ABIERTO DESDE EL PUSH", " · OPENED FROM PUSH") : x.leido ? E2(" · LEÍDO", " · READ") : ""}`,
       tag: sms[x.sms]?.[0] ?? x.sms, tone: sms[x.sms]?.[1] ?? "neutral", chev: true, onClick: () => router.push(`/admin/usuarios/${x.uid}`),
     })) });
   }
@@ -104,7 +104,7 @@ export function Notificaciones({ d, tab, puede, com = false, evt = false, sop = 
     B.push({ type: "note", tone: "info", icon: "info", t: E2(`Correo con plantillas propias, enviado por Amazon SES. 24 h: ${m.hoy} correos · ${m.enviados} enviados${m.pruebas ? ` · ${m.pruebas} en modo pruebas (no salen)` : ""}${m.problemas ? ` · ${m.problemas} con problema` : ""}. Solo a correos confirmados y si la persona tiene «Recibos» encendido.`, `Email with our own templates, sent through Amazon SES. 24 h: ${m.hoy} emails · ${m.enviados} sent${m.pruebas ? ` · ${m.pruebas} in test mode (not sent)` : ""}${m.problemas ? ` · ${m.problemas} with issues` : ""}. Only to confirmed emails and if the person has “Receipts” on.`) });
     if (!d.correos.length) B.push({ type: "empty", icon: "info", t: E2("Todavía no sale ningún correo", "No emails sent yet"), s: E2("Aparecen aquí cuando alguien confirma su correo, termina un pedido, le confirman una mesa o se cobra Pro.", "They show here when someone confirms their email, completes an order, gets a table confirmed or is charged for Pro.") });
     else B.push({ type: "rows", items: d.correos.map((x) => ({
-      key: x.id, icon: "info", t: x.subject, s: `${mailTpl[x.tpl] ?? x.tpl} · ${x.quien ?? "—"} · ${x.to}${x.error ? ` · ${x.error}` : ""}`, m: ct(x.at),
+      key: x.id, icon: "info", t: mailTpl[x.tpl] ?? x.tpl, s: `${x.quien ?? "—"} · ${x.to}${x.error ? ` · ${x.error}` : ""}`, m: ct(x.at),
       tag: mail[x.status]?.[0] ?? x.status, tone: mail[x.status]?.[1] ?? "neutral", chev: true, onClick: () => router.push(`/admin/notificaciones/correo/${x.id}`),
     })) });
   }

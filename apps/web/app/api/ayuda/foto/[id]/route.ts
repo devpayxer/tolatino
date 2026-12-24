@@ -6,7 +6,7 @@ import { db, tx } from "@/lib/db";
 import { entregarPrivado } from "@/lib/entrega-privada";
 import { llavesAEntregar } from "@/lib/fotos-privadas";
 import { accesoPanel } from "@/lib/panel";
-import { ayudaDeSalud, vidrioVigente } from "@/lib/sistema/vidrio";
+import { ayudaDeSalud, ayudaResuelta, vidrioVigente } from "@/lib/sistema/vidrio";
 
 /* Ver una foto privada de una ayuda (Salud y Pro). La ven: quien la subió; el negocio de esa solicitud (con permiso de
    citas); el equipo de To'Latino que trabaja Soporte en esa ciudad, y cada vez queda en la auditoría («vidrio roto»). 9j: si la ayuda es de Salud,
@@ -48,7 +48,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const s = await staff();
     // 9j · «Vidrio roto»: la foto de una ayuda de Salud (consultorio) solo con un motivo escrito y vigente de esta persona (lib/sistema/vidrio.ts).
     const sinMotivo = !!s && m.owner_kind === "help" && (await ayudaDeSalud(m.owner_id)) && !(await vidrioVigente(s.id, m.owner_id));
-    if (s && !sinMotivo && colasVisibles(s).includes("sop") && (!s.cities.length || (m.city && s.cities.includes(m.city)))) {
+    // 23 dic (S-73) · Y la de una ayuda ya resuelta, de cualquier rubro, solo si esta persona la reabrió con motivo.
+    const cerrada = !!s && m.owner_kind === "help" && (await ayudaResuelta(m.owner_id)) && !(await vidrioVigente(s.id, m.owner_id));
+    if (s && !sinMotivo && !cerrada && colasVisibles(s).includes("sop") && (!s.cities.length || (m.city && s.cities.includes(m.city)))) {
       ver = () => tx((c) => auditar(c, { actor: s.id, action: "ayuda.foto.ver", targetKind: "help_request", targetId: m.hnum ?? m.owner_id, city: m.city ?? undefined }));
       ok = true;
     }
