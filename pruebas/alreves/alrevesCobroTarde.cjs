@@ -16,6 +16,8 @@ const casos = [
   [L + 'reparto-comun.ts', '.settled_cents - coalesce(${l}.was_cents, 0))', '.settled_cents)', 'un solo efectivo en el corte'],
   [C, 'corrige ? f.anotado : toca ? null : f.antes]', 'corrige ? f.anotado : null]', 'un solo efectivo en el corte'],
   [R, 'case when pr.hay then pr.era else o.cash_collected_cents end', 'o.cash_collected_cents', 'el corte del día en que se decide'],
+  [R, 'sum(${negocioDeSql("k.dado")})::int as efectivo', 'sum(k.dado)::int as efectivo', 'la cuenta de siempre'],
+  [L + 'reparto-comun.ts', '`least(${x}, ${suyoSql(a)})`', 'x', 'la cuenta de siempre'],
   [C, `or $2::date is null and t."porEntregar"`, '', 'falta por entregar sigue saliendo'],
   [R, ' or d.id = any($3::bigint[])', '', 'falta por entregar sigue saliendo'],
   [C, ' && !a.otra && cents === a.total)', ' && !a.otra)', 'lo que nadie contradice'],

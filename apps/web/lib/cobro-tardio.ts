@@ -108,7 +108,7 @@ export async function avisarTarde(id: string, nuevo: boolean): Promise<void> {
   if (!x || x.monto === null) return;
   await (await import("./avisos")).avisarNegocio(x.biz, AVISO.llego, { num: x.num, repartidor: x.rep, monto: usd(x.otro ?? x.monto) }, { href: `/panel/${x.biz}/hoy?det=${detPanel(x.num)}`, ref: ["order", x.num], unaVez: `cobro_tarde:${id}` }).catch(() => undefined);
   // Quien lo lleva ahora se entera de que no cobre otra vez.
-  const y = (await db().query<{ uid: string; bname: string }>(`select d.user_id::text as uid, b.name as bname from delivery_late_steps l join operations o on o.id = l.operation_id join delivery_drivers d on d.id = o.driver_id join businesses b on b.id = l.business_id
+  const y = (await db().query<{ uid: string; bname: string }>(`select d.user_id::text as uid, b.name as bname from delivery_late_steps l join operations o on o.id = l.operation_id join delivery_drivers d on d.id = o.driver_id and d.business_id = l.business_id join businesses b on b.id = l.business_id
       where l.id = $1::bigint and l.blocks and l.status = 'open' and o.status = 'confirmed' and d.user_id is not null and cuenta_que_queda(d.user_id) <> cuenta_que_queda(l.driver_user)`, [id])).rows[0];
   if (y) await (await import("./avisos")).avisar(y.uid, AVISO.noCobres, { num: x.num, negocio: y.bname }, { href: "/repartidor", ref: ["order", x.num], unaVez: `cobro_no_cobres:${id}` }).catch(() => undefined);
 }
@@ -178,7 +178,8 @@ async function puedeMarcar(c: Q, f: Fila, q: Decisor): Promise<Bi | null> {
   const equipo = "equipo" in q, quien = equipo ? q.equipo.id : q.userId;
   if (equipo ? !q.equipo.puede("tx", "aprobar") : !q.cobros) return equipo ? SIN_DINERO : SIN_COBROS;
   if (await esSuPersona(c, quien, ...f.uids)) return PROPIO;
-  if (equipo && (await esSuNegocio(c, quien, f.biz))) return SU_NEGOCIO;
+  if (!equipo) return null;
+  if (await esSuNegocio(c, quien, f.biz)) return SU_NEGOCIO;
   return null;
 }
 const vista = (f: Fila, p: { puede: Decision[]; porque: Bi | null; puedeMarcar: boolean }): CobroTardio => ({

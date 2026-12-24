@@ -34,7 +34,7 @@ export type RepPanel = { id: string; nombre: string; tel: string; vehiculo: Vehi
   hoy: { entregas: number; efectivo: number; propinas: number; falta: number; activos: number } };
 /* «removed»: ya no está en el equipo, pero ese día cobró efectivo del negocio o todavía debe algo que se decidió. Sale en el corte; en la lista del equipo, no. */
 /* 0829 · tarde: el efectivo que decidió una persona: lo de este corte (ya sumado en `hoy`) y, en el de hoy, lo de otros días que sigue por entregar. debe: lo que falta por entregar de eso. */
-export type RepCorte = Omit<RepPanel, "estado"> & { estado: RepPanel["estado"] | "removed"; tarde: import("./cobro-tardio").MovTarde[]; debe: number };
+export type RepCorte = Omit<RepPanel, "estado"> & { estado: RepPanel["estado"] | "removed"; tarde: Array<import("./cobro-tardio").MovTarde>; debe: number };
 export async function repartidoresDe(negocio: string): Promise<RepPanel[]> {
   return (await corteDe(negocio)).flatMap((x) => (x.estado === "removed" ? [] : [(({ tarde: _t, debe: _d, ...y }) => ({ ...y, estado: x.estado as RepPanel["estado"] }))(x)]));
 }
