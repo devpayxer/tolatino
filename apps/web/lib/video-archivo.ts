@@ -10,7 +10,8 @@ import { borrarObjeto, copiarObjeto, infoObjeto, listarObjetos, mediosListos, OR
    MP4 procesado y su portada, siempre juntos) vive en privado/v/ y no lo borra nadie. Subir escribe solo el original; lo público es una copia que se pone y se
    quita aquí, y en ningún otro sitio:
    - conciliarVideo(id): si alguna fila con esa dirección se ve (video_se_ve, 1128) → copia dentro del almacén, comprobada (tamaño y ETag, o sha por partes), y
-     recién entonces publico_at: la página nunca apunta a un archivo que no está. Si ninguna se ve → comprobado el original, sale de v/ y del borde.
+     recién entonces publico_at: la página nunca apunta a un archivo que no está. Si ninguna se ve → sale de v/ y del borde, siempre: lo que haya se guarda
+     antes en privado/v/ (si el original no es ese, aparte, con su huella en el nombre). Nada se pierde y nada se queda a la vista.
    - El aprobado de antes sale cuando el nuevo ya está puesto.
    - Lo que no tiene original todavía (los de antes, y lo que suba la app anterior durante un despliegue) se copia sin dejar de mostrarse.
    - barrerVideos: la diferencia entre lo que debe verse y lo que está (videos_por_conciliar), y la revisión del almacén: lo que no tiene fila no se borra.
@@ -44,9 +45,10 @@ async function copiar(de: string, a: string, tipo: string): Promise<boolean> {
 }
 
 export type VideoConciliado = "puesto" | "sacado" | "en_su_sitio" | "cambio" | "sin_copia" | "no_esta";
-type Fila = { id: string; business_id: string; se: boolean; publico: boolean; copia: boolean; privado: boolean; huellas: boolean; mp4: string | null; jpg: string | null };
+type Fila = { id: string; business_id: string; se: boolean; publico: boolean; copia: boolean; privado: boolean; huellas: boolean; cerrado: boolean; mp4: string | null; jpg: string | null };
 const FILAS = `select v.id::text, v.business_id, video_se_ve(v.id) as se, v.publico_at is not null as publico, v.copia_publica_at is not null as copia,
-                      v.privado_at is not null as privado, v.sha_mp4 is not null and v.sha_portada is not null as huellas, v.sha_mp4 as mp4, v.sha_portada as jpg from business_videos v where v.url = $1 order by v.id`;
+                      v.privado_at is not null as privado, v.sha_mp4 is not null and v.sha_portada is not null as huellas,
+                      v.status in ('rechazado', 'quitado', 'reemplazado') as cerrado, v.sha_mp4 as mp4, v.sha_portada as jpg from business_videos v where v.url = $1 order by v.id`;
 
 /* El original en su sitio privado, con sus huellas. Una fila sin privado_at tiene sus archivos en v/. Lo que hay en privado/v/ nunca se escribe encima. */
 async function asegurarOriginal(uuid: string, url: string, F: Fila[]): Promise<"listo" | "sin_copia" | "no_esta"> {
@@ -72,6 +74,17 @@ const SACAR = `update business_videos v set publico_at = null, copia_publica_at 
     from (select a.id, a.status = 'aprobado' and a.publico_at is not null and exists (select 1 from business_videos n where n.business_id = a.business_id and n.id <> a.id and n.status = 'aprobado') as otro
             from business_videos a where a.url = $1) x where v.id = x.id`;
 
+/* Nada de esta dirección se ve: cada archivo queda guardado en privado/v/ antes de salir. false: no se pudo comprobar, y no se toca nada. */
+async function guardarAntesDeSacar(uuid: string, e: ExtVideo, huella: string | null): Promise<boolean> {
+  const priv = claveOriginal(uuid, e), pub = clavePublica(uuid, e), p = await infoObjeto(pub), o = await infoObjeto(priv);
+  if (!p?.bytes) return true; // no hay nada que sacar
+  if (!o?.bytes) return copiar(pub, priv, TIPO[e]);
+  if ((await misma(priv, pub, o, p)) || (!!huella && (await shaObjeto(priv)) === huella)) return true;
+  // El original es otro: el que estaba a la vista se guarda al lado. No tiene fila: la revisión del almacén lo da por «sin explicar» y avisa.
+  const x = await shaObjeto(pub);
+  return !!x && copiar(pub, `${ORIGINAL_VIDEO}${uuid}.${x.slice(0, 16)}.${e}`, TIPO[e]);
+}
+
 async function unaVuelta(id: string): Promise<{ r: VideoConciliado; tambien: string[] }> {
   const nada = (r: VideoConciliado) => ({ r, tambien: [] as string[] });
   const url = (await db().query<{ url: string }>(`select url from business_videos where id = $1::bigint`, [id])).rows[0]?.url, uuid = url ? uuidDeVideo(url) : null;
@@ -81,14 +94,18 @@ async function unaVuelta(id: string): Promise<{ r: VideoConciliado; tambien: str
     if (!(await c.query<{ ok: boolean }>(`select pg_try_advisory_xact_lock(hashtextextended($1, 0)) as ok`, [`video:${uuid}`])).rows[0]?.ok) return nada("cambio");
     let F = (await c.query<Fila>(FILAS, [url])).rows;
     const o = await asegurarOriginal(uuid, url, F);
-    if (o !== "listo") {
-      if (o === "no_esta") await c.query(SACAR, [url]); // no hay nada que mostrar ni que sacar
-      return nada(o);
-    }
     F = (await c.query<Fila>(FILAS, [url])).rows;
+    if (o === "no_esta") await c.query(SACAR, [url]); // no hay nada que mostrar ni que sacar
+    // Uno que ya terminó y no tiene sus dos archivos no los va a tener: no se vuelve a mirar (si aparece algo en v/, lo encuentra la revisión del almacén).
+    const sinRemedio = async () => { if (o === "listo" || !F.every((f) => f.cerrado)) return false; await c.query(`update business_videos set sin_original_at = coalesce(sin_original_at, now()), conciliar_fallos = 0 where url = $1 and privado_at is null`, [url]); return true; };
+    if (o === "no_esta" || (o === "sin_copia" && F.some((f) => f.se))) return nada((await sinRemedio()) ? "en_su_sitio" : o);
     if (F.some((f) => f.se)) {
       const [m, p] = [await infoObjeto(cv), await infoObjeto(cp)];
-      if (m && p && F.every((f) => !f.se || f.publico)) return nada("en_su_sitio");
+      if (m && p && F.every((f) => !f.se || f.publico)) {
+        // Otra fila con la misma dirección que ya no se ve: el archivo se queda por la que sí; ella deja de estar puesta.
+        if (F.some((f) => !f.se && (f.publico || f.copia))) await c.query(`update business_videos set publico_at = null, copia_publica_at = null where url = $1 and not video_se_ve(id) and (publico_at is not null or copia_publica_at is not null)`, [url]);
+        return nada("en_su_sitio");
+      }
       // Anotado (y guardado) antes de copiar: si esto se corta, el barrido sabe que puede haber una copia en v/.
       await db().query(`update business_videos set copia_publica_at = now() where url = $1 and copia_publica_at is null`, [url]);
       const borde = await encolarBorde([cv, cp], "ocultar"); // el borde pudo guardar el 404 de cuando no estaba
@@ -109,15 +126,10 @@ async function unaVuelta(id: string): Promise<{ r: VideoConciliado; tambien: str
     } else {
       F = await tomarFilas(c, url);
       if (F.some((f) => f.se)) return nada("cambio");
-      if (F.every((f) => !f.publico && !f.copia)) return nada("en_su_sitio");
+      if (F.every((f) => !f.publico && !f.copia)) return nada(o === "listo" || (await sinRemedio()) ? "en_su_sitio" : "sin_copia");
     }
-    // Ninguna se ve. Nada sale sin su original entero.
-    for (const e of EXTS) {
-      const pub = await infoObjeto(clavePublica(uuid, e)), priv = await infoObjeto(claveOriginal(uuid, e));
-      if (!priv?.bytes) return nada("sin_copia");
-      // Si la copia no es igual, el original tiene que ser el de su huella.
-      if (pub && !(await misma(claveOriginal(uuid, e), clavePublica(uuid, e), priv, pub)) && (await shaObjeto(claveOriginal(uuid, e))) !== F[0]?.[e]) return nada("sin_copia");
-    }
+    // Ninguna se ve: sale. Antes, cada archivo queda guardado en lo privado.
+    for (const e of EXTS) if (!(await guardarAntesDeSacar(uuid, e, F[0]?.[e] ?? null))) return nada("sin_copia");
     const borde = await encolarBorde([cv, cp], "ocultar");
     await borrarObjeto(cv);
     await borrarObjeto(cp);
@@ -251,7 +263,7 @@ async function avisarSinExplicar(): Promise<void> {
 export type VideosAdmin = { sinExplicar: number; pendientes: number };
 export async function videosAdmin(): Promise<VideosAdmin> {
   const [a, b] = [await qAcceso<{ n: number }>(S, `select count(*)::int as n from video_sin_explicar where resuelto_at is null`),
-    await db().query<{ n: number }>(`select count(*)::int as n from business_videos where conciliar_fallos > 0 and (privado_at is null or (status = 'aprobado' and publico_at is null) or copia_publica_at is not null)`)];
+    await db().query<{ n: number }>(`select count(*)::int as n from business_videos where conciliar_fallos > 0 and ((privado_at is null and sin_original_at is null) or (status = 'aprobado' and publico_at is null) or copia_publica_at is not null)`)];
   return { sinExplicar: a.rows[0]?.n ?? 0, pendientes: b.rows[0]?.n ?? 0 };
 }
 

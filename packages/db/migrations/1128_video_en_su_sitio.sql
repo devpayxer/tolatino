@@ -1,14 +1,15 @@
 -- 1128 · Seguridad · S-47 (videos). La regla: un video está en su dirección pública (v/) mientras se ve en la página; su original vive siempre en privado/v/.
 -- (1) business_videos: las tres huellas (el archivo como llegó, el MP4 procesado y la portada), el código del motivo, y dónde están sus archivos:
 --     privado_at (su original está comprobado en privado/v/), copia_publica_at (hay, o puede haber, copia en v/) y publico_at (la copia está puesta y la página lo
---     muestra). El estado suma «oculto»: lo escondió el equipo de To'Latino, con su motivo; solo el equipo lo restaura.
+--     muestra); sin_original_at: ya terminó y sus archivos no están completos, no se vuelve a buscar. El estado suma «oculto»: lo escondió el equipo de To'Latino, con su motivo; solo el equipo lo restaura.
 -- (2) Un negocio tiene como mucho UN video publicado y UN aprobado por publicar: el que está sale cuando el nuevo ya está puesto, y la página no se queda sin video.
 -- (3) video_se_ve: la única definición de «se ve» (aprobado, negocio activo y Pro). La usan la página (que además pide publico_at) y quien pone y saca.
 -- (4) videos_por_conciliar: lo que el barrido tiene que poner, sacar o copiar (apps/web/lib/video-archivo.ts, tarea «videos»), por índices parciales.
 -- (5) edge_purges admite las direcciones de v/. (6) La revisión del almacén de videos, por tandas y con su cursor. (7) Los dos avisos al dueño.
 -- Los videos aprobados de hoy conservan su sitio: quedan con publico_at y el barrido copia su original sin dejar de mostrarlos.
 -- compatible: columnas opcionales, checks más anchos y tablas nuevas; lo que suba o apruebe la app anterior lo completa el barrido.
--- Vuelta atrás: la app anterior funciona con esto puesto; ninguna columna se quita.
+-- Vuelta atrás: la app anterior funciona con esto puesto; ninguna columna se quita. Ojo: no conoce publico_at; con dos aprobados a la vez (uno por poner) puede
+-- mostrar el que todavía no tiene copia. Antes de volver atrás se deja terminar el barrido de videos.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
@@ -19,6 +20,7 @@ alter table business_videos add column if not exists sha_mp4 text;
 alter table business_videos add column if not exists sha_portada text;
 alter table business_videos add column if not exists motivo_codigo text;
 alter table business_videos add column if not exists privado_at timestamptz;
+alter table business_videos add column if not exists sin_original_at timestamptz;
 alter table business_videos add column if not exists copia_publica_at timestamptz;
 alter table business_videos add column if not exists publico_at timestamptz;
 alter table business_videos add column if not exists oculto_por uuid references users (id);
@@ -57,7 +59,7 @@ create unique index if not exists business_videos_un_publicado on business_video
 create unique index if not exists business_videos_un_por_publicar on business_videos (business_id) where status = 'aprobado' and publico_at is null;
 drop index if exists business_videos_un_aprobado;
 create index if not exists business_videos_url_idx on business_videos (url);
-create index if not exists business_videos_sin_original_idx on business_videos (conciliar_desde, id) where privado_at is null;
+create index if not exists business_videos_sin_original_idx on business_videos (conciliar_desde, id) where privado_at is null and sin_original_at is null;
 create index if not exists business_videos_con_copia_idx on business_videos (conciliar_desde, id) where copia_publica_at is not null or publico_at is not null;
 create index if not exists business_videos_por_poner_idx on business_videos (conciliar_desde, id) where status = 'aprobado' and publico_at is null;
 
@@ -78,7 +80,7 @@ create or replace function videos_por_conciliar(p_max int) returns table (id big
     (select v.id, 2, v.conciliar_desde from business_videos v
       where v.status = 'aprobado' and v.publico_at is null and v.conciliar_desde <= now() and video_se_ve(v.id) order by v.conciliar_desde, v.id limit p_max)
     union
-    (select v.id, 3, v.conciliar_desde from business_videos v where v.privado_at is null and v.conciliar_desde <= now() order by v.conciliar_desde, v.id limit p_max)) x
+    (select v.id, 3, v.conciliar_desde from business_videos v where v.privado_at is null and v.sin_original_at is null and v.conciliar_desde <= now() order by v.conciliar_desde, v.id limit p_max)) x
    group by x.id order by min(x.o), min(x.d), x.id limit p_max
 $$;
 

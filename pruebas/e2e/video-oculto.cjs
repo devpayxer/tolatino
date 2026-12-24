@@ -223,17 +223,31 @@ const staffDe = (id, permisos, cities = [], role = 'x') => ({ id, role, roleName
     const B28 = await negocio(), v28 = await video(B28); await decidir(v28, 'aprobar');
     const B28b = await negocio(), g28 = await video(B28b, 'aprobado', { uuid: v28.uuid, mp4: v28.mp4 }); g28.jpg = v28.jpg; await VA.conciliarVideo(g28.id);
     ok(!!(await enPagina(B28b)) && !!(await enPagina(B28)), 'las dos páginas lo muestran');
-    await como(admin, () => AN.cambiarEstado(B28, 'hidden', 'motivo de prueba')); ok(await puesto(v28) && !!(await enPagina(B28b)), 'una deja de verse: sigue por la otra');
+    await como(admin, () => AN.cambiarEstado(B28, 'hidden', 'motivo de prueba')); ok(await puesto(v28) && !!(await enPagina(B28b)), 'una deja de verse: sigue por la otra'); await VA.conciliarVideo(v28.id); const f28 = await fila(v28); ok(!f28.publico_at && !f28.copia_publica_at && await puesto(v28), 'la que ya no se ve deja de estar puesta; el archivo sigue por la otra');
     await como(admin, () => AN.cambiarEstado(B28b, 'hidden', 'motivo de prueba')); ok(await fuera(v28), 'ninguna se ve: sale');
 
     console.log('Al final · Dos a la vez y el original');
     const B30 = await negocio(), v30 = await video(B30); await q(`update business_videos set status = 'aprobado', reviewed_at = now() where id = $1`, [v30.id]);
     const R30 = await Promise.all([1, 2, 3, 4].map(() => VA.conciliarVideo(v30.id))); ok(await puesto(v30) && R30.filter((x) => x === 'puesto').length === 1, `cuatro a la vez: una lo pone (${R30})`);
     ok(!CORTE.borrados.some((x) => x.startsWith('privado/')) && (await MR.borrarObjeto(`privado/v/${v30.uuid}.mp4`)) === 'retenida' && await original(v30), 'nadie pidió borrar un original, y pedirlo no lo borra');
-    // Con la copia y el original distintos y sin la huella que lo aclare, no sale nada.
+    // Con la copia y el original distintos y sin la huella que lo aclare: sale igual, y las dos quedan guardadas en lo privado.
     await MR.guardarObjeto(`privado/v/${v30.uuid}.mp4`, crypto.randomBytes(1000), 'video/mp4'); await q(`update business_videos set status = 'quitado', ended_at = now() where id = $1`, [v30.id]);
-    ok((await VA.conciliarVideo(v30.id)) === 'sin_copia' && (await publico(v30)) === '200,200', 'si el original no es el de su huella, no sale nada');
-    await MR.guardarObjeto(`privado/v/${v30.uuid}.mp4`, v30.mp4, 'video/mp4'); ok((await VA.conciliarVideo(v30.id)) === 'sacado' && await fuera(v30), 'y con el original bien, sale');
+    const aparte = `privado/v/${v30.uuid}.${sha(v30.mp4).slice(0, 16)}.mp4`;
+    ok((await VA.conciliarVideo(v30.id)) === 'sacado' && (await publico(v30)) === '404,404' && !!(await hay(aparte))?.equals(v30.mp4) && (await hay(`privado/v/${v30.uuid}.mp4`))?.length === 1000, 'si el original no es el de su huella, sale y se guardan los dos');
+
+    console.log('Al final · Nada se queda a la vista aunque falte algo');
+    // Uno de antes, rechazado, que perdió su portada; uno en revisión igual; y uno al que le falta su original: los tres salen con lo que tienen guardado.
+    const B31 = await negocio(), r31 = await video(B31, 'rechazado', { antes: true }), e31 = await video(B31, 'revision', { antes: true }), s31 = await video(await negocio(), 'quitado'), n31 = await video(await negocio(), 'quitado', { antes: true });
+    for (const v of [r31, e31]) await MR.borrarObjeto(`v/${v.uuid}.jpg`);
+    for (const e of ['mp4', 'jpg']) await MR.borrarObjeto(`v/${n31.uuid}.${e}`);
+    s31.uuid = crypto.randomUUID(); USADAS.add(s31.uuid); await MR.guardarObjeto(`v/${s31.uuid}.mp4`, s31.mp4, 'video/mp4'); await MR.guardarObjeto(`v/${s31.uuid}.jpg`, s31.jpg, 'image/jpeg');
+    await q(`update business_videos set url = $2, poster_url = $3, copia_publica_at = now() where id = $1`, [s31.id, `/medios/v/${s31.uuid}.mp4`, `/medios/v/${s31.uuid}.jpg`]);
+    const m31 = async (v) => (await hay(`privado/v/${v.uuid}.mp4`))?.equals(v.mp4) === true;
+    for (const v of [r31, e31, s31, n31]) await VA.conciliarVideo(v.id);
+    for (const [v, m] of [[r31, 'rechazado sin portada'], [e31, 'en revisión sin portada'], [s31, 'sin su original']]) ok((await publico(v)) === '404,404' && await m31(v), `${m}: sale y queda guardado`);
+    const otraVuelta = [await VA.conciliarVideo(r31.id), await VA.conciliarVideo(e31.id), await VA.conciliarVideo(n31.id)];
+    const espera = new Set((await q(`select id::text from videos_por_conciliar(1000)`)).map((x) => x.id));
+    ok(otraVuelta.join() === 'en_su_sitio,sin_copia,en_su_sitio' && !espera.has(r31.id) && !espera.has(n31.id) && espera.has(e31.id), `lo que ya terminó no se busca más; lo que está en revisión sí (${otraVuelta})`);
   } catch (e) { fallas++; console.log('  ✗ se detuvo:', e.stack || e); } finally {
     CORTE.copiar = CORTE.borrar = null; CORTE.sinEtag = false;
     await q(`update business_videos set status = 'quitado', ended_at = now() where business_id like 'vid-%' and status in ('aprobado', 'revision')`).catch(() => {});

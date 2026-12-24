@@ -15,7 +15,7 @@ Audiencia: negocio. Tema: panel._
   - **Lo revisa el equipo** en menos de 24 h. Mientras está en revisión, la página sigue con la foto de portada (o con el video que ya
     estaba aprobado). Al aprobarlo o no, el negocio recibe un aviso.
   - **Solo es público mientras se ve en tu página.** En revisión lo ven tú, tu equipo con «Tu página» y el equipo de To'Latino. Si deja de salir (lo quitas, no se
-    aprueba, el negocio se pausa o deja de ser Pro), su enlace tampoco abre.
+    aprueba, el negocio se suspende o se cierra, o deja de ser Pro), su enlace tampoco abre.
   - **En los resultados solo se mueve un video a la vez:** el que está más cerca del centro de la pantalla. Con «Ahorro de datos» o
     «Reducir movimiento» en el teléfono, se queda quieto con su portada y un botón para verlo.
 - **La caja HOY (antes, el anillo):** cuando el negocio Pro publicó algo en **Novedades** en las últimas 24 h, su tarjeta de resultados
@@ -38,7 +38,7 @@ Audiencia: negocio. Tema: panel._
 | No cumple las reglas de To'Latino | Así lo dicen el panel y el aviso. |
 | No aprobado | El panel dice «No aprobado · *el motivo*» y ofrece **Subir otro**. El aprobado anterior, si había, sigue. |
 | **Quitar** | La página vuelve a la foto de portada. Nada se borra: el video queda guardado con su estado. |
-| Deja de ser Pro o el negocio se pausa | El video deja de salir; si vuelve a Pro, vuelve a salir sin subirlo otra vez. |
+| Deja de ser Pro, o el negocio se suspende o se cierra | El video deja de salir; si vuelve a Pro, vuelve a salir sin subirlo otra vez. |
 | Sin Pro, en tu panel | Sigues viendo tu video en Fotos, con «Vuelve con Pro». Antes de pasar a Free, Cobros y plan te avisa. |
 | Más de 10 videos en un día | «Subiste muchos videos hoy. Prueba mañana.» |
 | Muchos negocios subiendo videos a la vez | To'Latino prepara unos pocos videos a la vez. Si en ese momento no hay lugar, no empieza a subir: «Estamos preparando otros videos en este momento. Prueba en un momento.» Al rato (medio minuto basta casi siempre) se sube normal; no cuenta para los 10 del día. |
@@ -66,7 +66,7 @@ Audiencia: negocio. Tema: panel._
   - **The team reviews it** in under 24 h. While in review, the page keeps the cover photo (or the video already approved). When it is
     approved or not, the business gets a notice.
   - **It is public only while it shows on your page.** In review, you, your team members with «Your page» and the To'Latino team can see it. If it stops showing (you
-    remove it, it isn't approved, the business is paused or no longer Pro), its link stops opening too.
+    remove it, it isn't approved, the business is suspended, closed or no longer Pro), its link stops opening too.
   - **In results only one video plays at a time:** the one closest to the center of the screen. With «Data saver» or «Reduce motion»
     on the phone, it stays still with its cover and a button to watch it.
 - **The TODAY box (formerly the ring):** when the Pro business posted in **Updates** in the last 24 h, its result card shows the **TODAY** box with it
@@ -88,7 +88,7 @@ Audiencia: negocio. Tema: panel._
 | It breaks To'Latino's rules | The dashboard and the notice say so. |
 | Not approved | The dashboard says «Not approved · *the reason*» and offers **Upload another**. The previous approved one, if any, stays. |
 | **Remove** | The page goes back to the cover photo. Nothing is deleted: the video is kept with its status. |
-| No longer Pro or the business is paused | The video stops showing; back on Pro, it shows again without uploading it again. |
+| No longer Pro, or the business is suspended or closed | The video stops showing; back on Pro, it shows again without uploading it again. |
 | Without Pro, in your dashboard | You still see your video in Photos, with «Comes back with Pro». Before you switch to Free, Payouts and plan tells you. |
 | More than 10 videos in a day | «You uploaded many videos today. Try again tomorrow.» |
 | Many businesses uploading videos at once | To'Latino prepares a few videos at a time. If there is no room at that moment, the upload does not start: «We are processing other videos right now. Try again in a moment.» A little later (half a minute is almost always enough) it uploads normally; it does not count toward the 10 a day. |
