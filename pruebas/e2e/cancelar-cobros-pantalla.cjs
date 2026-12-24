@@ -5,6 +5,7 @@ const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const ENT = require('../lib/entorno.cjs');
 const { arnes } = require('../lib/sq2-comun.cjs');
+const { detalleOPagina } = require('../lib/detalle.cjs');
 const cobrosComun = require('../lib/cobros-comun.cjs');
 const CAP = path.join(ENT.S, 'cap'); fs.mkdirSync(CAP, { recursive: true });
 const NOTA = [/Aquí hay dinero que devolver\. Pídele al dueño o a quien tiene el permiso «Cobros»/, /There is money to refund here\. Ask the owner or someone with the “Payouts” permission/];
@@ -12,7 +13,7 @@ const NOTA = [/Aquí hay dinero que devolver\. Pídele al dueño o a quien tiene
 (async () => {
   const H = arnes(), { P, ok } = H, b = await chromium.launch();
   try {
-    const { motores, empleado, cobra } = await cobrosComun(H, ['cat']);
+    const { motores, empleado, cobra, neg, op } = await cobrosComun(H, ['cat']);
     const pag = async (u, lang, ancho) => {
       const c = await b.newContext({ viewport: { width: ancho, height: ancho < 600 ? 844 : 900 } });
       await c.addCookies([{ name: 'tl_s', value: await P.sesion(u), url: ENT.B }, { name: 'tl_lang', value: lang, url: ENT.B }]);
@@ -38,6 +39,17 @@ const NOTA = [/Aquí hay dinero que devolver\. Pídele al dueño o a quien tiene
       ok(d.nota === 0 && d.boton === 1, `${que}: con «Cobros» sale su botón (${JSON.stringify(d)})`);
       const x = await ver(sin, m.grupo ? m : await armar(null), 0);
       if (!m.grupo) ok(x.nota === 0 && x.boton === 1, `${que}, sin dinero en la app: el botón sale con «Hoy y pedidos» (${JSON.stringify(x)})`);
+    }
+    // Seguridad · S-122 · Un viaje privado confirmado: sin «Cobros» no salen «Bajar el precio» ni «Cancelar», y sí por qué; cambiar la hora sigue ahí.
+    {
+      const T = neg['NEG-TRANS'], o = await op('V', 'trip', T, { k: 'priv', adults: 2, kids: 0, svc: { es: 'Privado', en: 'Private' } }, { pago: 'captured', pk: 'full', extra: { scheduled_at: new Date(Date.now() + 4 * 864e5) } });
+      for (const [p, i, puede, cap] of [[sin, 0, 0, 's122-m'], [sinEn, 1, 0, 's122-d-en'], [con, 0, 1, 's122-con-m']]) {
+        await p.goto(`${ENT.B}/panel/${T}/hoy?det=viaje:${o.num}`, { waitUntil: 'networkidle' });
+        const vis = (l) => l.filter({ visible: true }).count(), b1 = (n) => vis(detalleOPagina(p).getByRole('button', { name: n, exact: true }));
+        const v = { hora: await b1(['Cambiar la hora', 'Change the time'][i]), precio: await b1(['Bajar el precio', 'Lower the price'][i]), cancelar: await b1(['Cancelar', 'Cancel'][i]), nota: await vis(detalleOPagina(p).getByText([/Bajar el precio o cancelar devuelve dinero a tu cliente/, /Lowering the price or cancelling refunds money/][i])) };
+        await p.screenshot({ path: path.join(CAP, `${cap}.png`), fullPage: true });
+        ok(v.hora === 1 && v.precio === puede && v.cancelar === puede && v.nota === 1 - puede, `un viaje confirmado, ${puede ? 'con' : 'sin'} «Cobros» (${JSON.stringify(v)})`);
+      }
     }
   } catch (x) { H.cae(x); }
   await b.close();

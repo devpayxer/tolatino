@@ -35,6 +35,9 @@ export function resumenTrans(h: HerrTrans, es: boolean): string {
 
 /* ── Ficha de Transporte (4x · neg-trans-listing.js priceFor L71–75, listingAdd L77–97) ── */
 export type Bi = { es: string; en: string };
+/* Seguridad · S-122 · Lo que lee quien no tiene «Cobros»: el servidor (viajes-cambios › proponerCambio) y el panel, que lo dice en el sitio del botón. */
+export const PRECIO_CON_COBROS: Bi = { es: "Bajar el precio lo hace el dueño o quien tiene «Cobros».", en: "Lowering the price is for the owner or someone with “Payouts”." };
+export const DEVOLVER_CON_COBROS: Bi = { es: "Bajar el precio o cancelar devuelve dinero a tu cliente: lo hace el dueño o quien tiene «Cobros».", en: "Lowering the price or cancelling refunds money to your customer: the owner or someone with “Payouts” does it." };
 export const LINEA_TRANS: Bi = { es: "El precio del viaje es cerrado antes de salir.", en: "The trip price is fixed before you leave." };
 /* La misma promesa con el nombre de lo que se vende: una caja o una mudanza no son «tu viaje». Recibe las formas del negocio, o la de un servicio. */
 export const lineaTrans = (formas: string[]): Bi => {
