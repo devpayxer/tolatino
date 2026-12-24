@@ -109,6 +109,7 @@ const casos = [
   [P, 'for (const y of x.cobros ?? (x.pid ? [{ pago: x.pid, monto: x.monto }] : [])) {', 'for (const y of (x.cobros ?? (x.pid ? [{ pago: x.pid, monto: x.monto }] : [])).slice(-1)) {', 'devuelve solo un cobro de un plan de meses fijos'],
   [P, '      if (!cerrado && (await FN.pasoDevolucion(y.pago, idem)) !== "fin") falta = true;\n', '', 'devuelve solo un cobro de un plan de meses fijos'],
   [P, '    if (x.equipo) T.push((await import("./plan-botones")).loRevisa(x.equipo));\n', '', 'devuelve solo un cobro de un plan de meses fijos'],
+  [B, 'cobro_queda(z.id) as monto, plan_pago_en_duda(z.id) as duda', 'z.amount_cents - z.refunded_cents as monto, plan_pago_en_duda(z.id) as duda', 'cancelar un plan de meses fijos se queda con lo pagado'],
   [B, 'return suma((await cuentaFija(c, { ...p, ido: true })).vuelve);', 'return suma((await cuentaFija(c, p)).vuelve);', 'devuelve solo un cobro de un plan de meses fijos'],
   [B, 'const x = await cuentaFija(c, { ...p, ido: true });', 'const x = await cuentaFija(c, p);', 'devuelve solo un cobro de un plan de meses fijos'],
   [P, 'if (motivo === "nadie" && f && !(await c.query', 'if (motivo === "nadie" && f && f.estado === "review" && !(await c.query', 'sin que lo decida el equipo'],

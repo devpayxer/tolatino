@@ -389,7 +389,7 @@ async function cuentaFija(c: PoolClient, p: P): Promise<CuentaFija> {
        from w where clase <> 'fuera' or (status = 'expired' and not repuesta) order by dia, id`, [p.num, p.tz, p.hoy, p.ido])).rows;
   const CB = (await c.query<{ pago: string; desde: string; monto: number; duda: string | null; en_ruta: boolean }>(
     `with s as (select s.id, s.operation_id as op, $2::text as tz from plan_subscriptions s where s.id = $1::bigint)
-     select z.id::text as pago, z.desde::text as desde, z.amount_cents - z.refunded_cents as monto, plan_pago_en_duda(z.id) as duda,
+     select z.id::text as pago, z.desde::text as desde, cobro_queda(z.id) as monto, plan_pago_en_duda(z.id) as duda,
             exists (select 1 from refunds r where r.payment_id = z.id and r.status = 'pending' and r.idem_key = 'plan-cx-' || s.id || '-' || z.id) as en_ruta
        from s cross join lateral ${COBROS_DEL_PLAN} z where z.amount_cents > z.refunded_cents order by z.id`, [p.id, p.tz])).rows;
   const L = await vivas(c, p), ultima = VS.filter((v) => v.clase === "dada" && !v.duda).reduce((d, v) => (v.dia > d ? v.dia : d), "");
@@ -399,6 +399,7 @@ async function cuentaFija(c: PoolClient, p: P): Promise<CuentaFija> {
     const v = VS.find((y) => y.dia >= x.desde), w = v && L.find((y) => y.id === v.id), cobro = { pago: x.pago, monto: x.monto };
     if (v) conCobro.add(v.id);
     if (v?.clase === "dada") continue;
+    if (!x.monto) continue; // lo que queda ya va en camino por otra devolución
     if (v?.duda) { if (x.desde > ultima) R.equipo.push(cobro); continue; }
     if (w && (w.detail || !w.futura || (w.tarde && !p.ido))) continue;
     if (!w && x.desde <= ultima) continue;
