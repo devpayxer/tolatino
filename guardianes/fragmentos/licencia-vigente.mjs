@@ -31,11 +31,8 @@ function pasosDe(s, n) {
   const NOMBRA = new RegExp(`\\bcreate (?:or replace )?${P} (?:(?!\\b(?:returns|language|as|return|begin)\\b)[^;$])*|\\b(?:drop|alter) ${P} [^;]*`, "gi");
   return { pasos, raro: [...resto.matchAll(NOMBRA)].map((m) => m[0]).find((x) => new RegExp(`\\b${n}\\b`, "i").test(x)) };
 }
-const OTRA = "la cambia la sesión que tiene ese archivo; al llegar, se quita de aquí";
-// archivo → [cuántas veces mira status 'valid' sin la cuenta, por qué]
-export const SIN_CUENTA = {
-  [`${L}citas-salud.ts`]: [1, OTRA], [`${L}salud-publico.ts`]: [2, OTRA], [`${L}salud-pro.ts`]: [1, OTRA],
-};
+// archivo → [cuántas veces mira status 'valid' sin la cuenta, por qué]. Vacía desde el 24 dic: las tres que quedaban (Doctores y Profesionales) ya preguntan a la cuenta.
+export const SIN_CUENTA = {};
 // Los que miran el sello a propósito, sin decidir con él si vale.
 export const PROPIOS = {
   [`${L}licencias.ts`]: [5, "el estado que se enseña (vencida en cuanto pasa su fecha), a cuáles les toca volver a revisión, los avisos de la que vence y los dos barridos de la de licor"],
@@ -53,7 +50,8 @@ CUENTAS.push(`${CUENTAS[1].slice(0, -1)} and (k.alcohol is not true or al.licens
 const PERSONA = "select exists (select 1 from businesses b where b.id = p_business) and not exists ( select 1 from unnest(array[estado_negocio(p_business), coalesce(p_state, estado_negocio(p_business))]) s(state) where not exists ( select 1 from license_rules r join licenses l on l.business_id = p_business and l.kind = r.kind and l.status = 'valid' and (l.member_id is null or (l.member_id = p_member and exists (select 1 from business_members m where m.id = l.member_id and m.business_id = p_business and m.status = 'active'))) join cities lc on lc.id = l.city_id join license_kinds k on k.key = l.kind where r.license_class = p_class and r.status = 'on' and r.scope = case when exists (select 1 from license_rules x where x.license_class = p_class and x.scope = s.state) then s.state else 'US' end and ((r.scope = 'US' and not k.local_issuer) or coalesce(l.state, lc.state) = s.state) and (p_class <> 'licor' or k.alcohol) and (not k.alcohol or l.id = alcohol_licencia_vigente(p_business, p_at)) and licencia_vale(l.id, p_at)))";
 const EN_SQL = { [M7]: [2, "la propia cuenta, y el índice de las que vencen"],
   [`${DM}/1235_licencia_con_fecha.sql`]: [5, "la propia cuenta; el índice de las que no tienen fecha; y las tres funciones que buscan las verificadas sin fecha para darles su plazo y rehacer sus marcas (licencias_dar_plazo, license_kinds_no_vence y licencias_plazo_al_volver): ninguna dice que valga"],
-  [`${DM}/0846_cita_licencia_vencida.sql`]: [1, "licencia_para: busca la que ya venció, no la que vale; la reemplaza la 1260"], [`${DM}/0849_licencia_que_dejo_de_valer.sql`]: [1, "licencia_para: lo mismo; la reemplaza la 1260"] };
+  [`${DM}/0846_cita_licencia_vencida.sql`]: [1, "licencia_para: busca la que ya venció, no la que vale; la reemplaza la 1260"], [`${DM}/0849_licencia_que_dejo_de_valer.sql`]: [1, "licencia_para: lo mismo; la reemplaza la 1260"],
+  [`${DM}/1300_quien_puede_atender.sql`]: [2, "si el negocio o esa persona tuvo alguna vez una verificada (trabaja_con_licenciados y el -1 de dias_que_atiende): valga hoy o no; si vale lo dice puede_atender, con licencia_vale"] };
 
 /* Cuántas veces mira status 'valid' de licenses y cuántas llama a la cuenta (o a licencia_con_fecha, 1235, que empieza por ella), en un texto con SQL. `sueltos` = los alias de licenses de su archivo (para un trozo sin su from). */
 const TABLA = /\blicenses(?: (?:as )?(?!(?:where|set|join|left|inner|cross|on|order|group|limit|for|using|union|natural|drop|add|to|from|is)\b)([a-z]\w*))?/gi;
