@@ -122,6 +122,10 @@ const VN = 'van-express-nyc', MU = 'mudanzas-el-primo', CJ = 'envios-quisqueya-c
     x = await h({ k: 'asiento', run: R1, min: 3000, svcId: svcRun.i }); r = await pide(x, { run: R2 }); ok(r.ok, 'a un pasajero se le propone otra salida', r); await q(`update trip_runs set seats_outside = seats_total where id = $1`, [R2]);
     ok(!(await CB.responderCambio(yo, x, (await abierto(x)).id, true)).ok && (await cupo(R1)) === 1, 'si se llenó, conserva su asiento'); await q(`update trip_runs set seats_outside = 0 where id = $1`, [R2]);
     ok((await CB.responderCambio(yo, x, (await abierto(x)).id, true)).ok && (await cupo(R1)) === 0 && (await cupo(R2)) === 1, 'si cabe, pasa a la nueva y suelta la suya');
+    // Lo mismo antes de confirmar: la otra salida que se llenó no le quita el asiento que ya tenía.
+    x = await h({ k: 'asiento', run: R1, min: 3000, svcId: svcRun.i, st: 'pending', pay: 'held' }); await q(`update trip_runs set seats_booked = 1 where id = $1`, [R1]); r = await VJ.responderViaje(VN, x, 'otra', yo, { run: R3 }); ok(r.ok, 'por confirmar: se propone otra salida', r);
+    await q(`update trip_runs set seats_outside = seats_total where id = $1`, [R3]); r = await cl(x, 'aceptar'); ok(!r.ok && /se llenó/.test(r.msg.es) && (await cupo(R1)) === 1 && (await E(x)).startsWith('change_proposed'), 'se llenó: conserva el suyo', r);
+    await q(`update trip_runs set seats_outside = 0 where id = $1`, [R3]); r = await cl(x, 'aceptar'); ok(r.ok && (await cupo(R1)) === 0 && (await cupo(R3)) === 1, 'si cabe, pasa a la nueva', r);
 
     console.log('6 y 7 · Nadie marcó «Llegó»');
     x = await h({ min: -200 }); await barre(); await barre(); ok(de(x, 'biz_viaje_sinmarcar') === 1 && de(x, 'viaje_bien') === 0, 'a las 2 horas se le recuerda al negocio, una vez');

@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { enPausa } from "./modulo-pausa";
+import { pasarela } from "./pagos/pasarela";
 import { viajesEnLinea } from "./viajes-gratis";
 import { SERVICIO_VIVO } from "./visible-publico";
 import type { PermisoViaje } from "./viaje-permiso";
@@ -14,7 +15,7 @@ import { type Bi, type HerrTrans, type KindTrans, type SvcTrans } from "./transp
 export type TransPublico = {
   negocio: { id: string; nombre: string; direccion: string | null; telefono: string | null; foto: string | null; ciudad: string };
   secciones: { id: string; name: Bi }[]; servicios: (SvcTrans & { permiso: PermisoViaje })[]; kind: KindTrans; h: Omit<HerrTrans, "salidas"> | null;
-  lic: { kind: string; titulo: Bi; estado: string | null; revisada: string | null; vence: string | null }[]; licOk: boolean; licEnRevision: boolean; booking: boolean; tope: boolean; cotOff: boolean;
+  lic: { kind: string; titulo: Bi; estado: string | null; revisada: string | null; vence: string | null }[]; licOk: boolean; licEnRevision: boolean; booking: boolean; cobra: boolean; tope: boolean; cotOff: boolean;
   tags: string[]; zone: number | null; sinLocal: boolean; h24: boolean;
 };
 
@@ -57,13 +58,15 @@ export async function transPublico(negocio: string): Promise<TransPublico | null
   const h24 = (await db().query<{ ok: boolean }>(`select abre_24h($1) as ok`, [negocio])).rows[0]?.ok ?? false;
   const kind = k?.kind ?? "taxi", licOk = I.rows.every((s) => s.permiso === "ok" || s.permiso === "llama");
   const enLinea = await viajesEnLinea(db(), negocio);
+  // Sin cuenta de cobro el viaje se paga al negocio (reservarViaje no pide tarjeta): la ficha dice eso, no promete una retención.
+  const cobra = !!pasarela.cuentaUsable((await db().query<{ a: string | null }>(`select (select k.cuenta from negocio_cuenta_cobro($1) k where k.cobra) as a`, [negocio])).rows[0]?.a ?? null);
   const usados = new Set(I.rows.map((x) => x.sec)), tags = b.fv ?? [];
   const h = h0 ? (({ salidas: _s, ...r }) => r)(h0) : null;
   return {
     negocio: { id: b.id, nombre: b.name, direccion: b.casa ? null : b.address, telefono: b.phone, foto: b.foto, ciudad: b.ciudad },
     secciones: S.rows.filter((x) => usados.has(x.id)), servicios: I.rows.map((s) => ({ ...s, ...(EN_LA_APP.includes(s.k) ? {} : { permiso: "llama" as const }), prox: prox[s.id] ?? null })), kind, h,
     lic: L.rows, licOk, licEnRevision: I.rows.some((s) => s.permiso === "review"),
-    booking: enLinea.ok && I.rows.some((s) => s.permiso === "ok"), tope: enLinea.por === "tope", cotOff: enPausa(b.off, "cot"), tags, zone: b.zone,
+    booking: enLinea.ok && I.rows.some((s) => s.permiso === "ok"), cobra, tope: enLinea.por === "tope", cotOff: enPausa(b.off, "cot"), tags, zone: b.zone,
     sinLocal: b.casa || !b.address || ["grua", "courier", "mud", "cdl"].includes(kind), h24,
   };
 }

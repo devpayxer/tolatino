@@ -6,7 +6,7 @@
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType, type MouseEvent } from "react";
-import { LINEA_TRANS, metaTrans, precioTrans, type SvcTrans } from "@/lib/transporte-comun";
+import { lineaTrans, metaTrans, precioTrans, type SvcTrans } from "@/lib/transporte-comun";
 import { estadoNombre } from "@/lib/estados";
 import type { TransPublico } from "@/lib/trans-publico";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -26,7 +26,7 @@ export function useViaje(tp: TransPublico | null, es: boolean, esPro: boolean) {
   const [hoja, setHoja] = useState<string | null>(null);
   if (!tp) return null;
   const pro = esPro || tp.booking; // TR-2 · Con Free también se reserva aquí, hasta el tope del mes
-  const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), linea = nm(LINEA_TRANS), h = tp.h;
+  const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), linea = nm(lineaTrans(tp.servicios.map((x) => x.k))), h = tp.h;
   const btn = (s: TransPublico["servicios"][number]) => (s.permiso === "llama" ? E2("Ver", "See") : s.k === "caja" ? E2("Enviar", "Send") : s.k === "cotiza" ? (tp.cotOff ? E2("Ver", "See") : E2("Pedir precio", "Get a price")) : E2("Reservar", "Book"));
   const item = (s: TransPublico["servicios"][number]) => { const P = precioTrans(s, es); return { id: s.id, name: nm(s.name), foto: s.foto, price: P.l, meta: [P.s, metaTrans(s, es)].filter(Boolean).join(" · "), btn: btn(s) }; };
   const secs = [...tp.secciones.map((sc) => ({ title: nm(sc.name).toUpperCase(), items: tp.servicios.filter((s) => s.sec === sc.id).map(item) })),
@@ -103,6 +103,7 @@ export function ViHoja({ v }: { v: Vi }) {
   const P = precioTrans(s, es), meta = metaTrans(s, es), cot = s.k === "cotiza";
   const pago = s.permiso === "llama" ? E2("Se pide llamando: el negocio te dice cuándo puede.", "Request it by phone: the business tells you when it can.") : cot ? E2("Mandas fotos y te dan el precio cerrado. No se cobra nada hasta que lo aceptes.", "Send photos and get a fixed price. Nothing is charged until you accept it.")
     : s.gratis ? E2("Es gratis: no se cobra nada ni se pide tarjeta.", "It is free: nothing is charged and no card is needed.")
+    : !tp.cobra ? E2("Le pagas directo al negocio: en la app no se cobra nada.", "You pay the business directly: nothing is charged in the app.")
     : E2("Se retiene en tu tarjeta al reservar y se cobra cuando confirman. Si no sale o no confirman, se libera completo.", "Held on your card when you book and charged once they confirm. If it does not run or they do not confirm, it is fully released.");
   const enApp = tp.booking && !(cot && tp.cotOff) && s.permiso === "ok";
   const go = () => { if (!enApp) return v.llamar(); v.router.push(`/n/${tp.negocio.id}/viaje?s=${s.id}`); };
@@ -149,8 +150,8 @@ export function ViResumen({ v, desk, onAll }: { v: Vi; desk: boolean; onAll?: ()
   const facts: [string, string, string][] = [
     ["dollar", E2("PRECIO", "PRICE"), E2("Cerrado antes de salir, con lo que dice «incluye»", "Fixed before leaving, with what “includes” lists")],
     ...lic.map((x): [string, string, string] => ["shield", E2("LICENCIA", "LICENSE"), x]),
-    ...(tp.h?.bags ? [["bag", E2("EQUIPAJE", "LUGGAGE"), `${E2(`${tp.h.bags} maletas incluidas`, `${tp.h.bags} bags included`)}${tp.h.extraBag != null ? E2(` · la extra ${usd(tp.h.extraBag)}`, ` · extra bag ${usd(tp.h.extraBag)}`) : ""}`] as [string, string, string]] : []),
-    ["card", E2("PAGO", "PAYMENT"), E2("Con tarjeta al confirmar · si no sale, se devuelve", "By card on confirmation · refunded if it does not run")],
+    ...(tp.h?.bags && tp.servicios.some((x) => x.k === "asiento") ? [["bag", E2("EQUIPAJE", "LUGGAGE"), `${E2(`${tp.h.bags} maletas incluidas`, `${tp.h.bags} bags included`)}${tp.h.extraBag != null ? E2(` · la extra ${usd(tp.h.extraBag)}`, ` · extra bag ${usd(tp.h.extraBag)}`) : ""}`] as [string, string, string]] : []),
+    ["card", E2("PAGO", "PAYMENT"), !tp.cobra ? E2("Le pagas directo al negocio · en la app no se cobra nada", "You pay the business directly · nothing is charged in the app") : E2("Con tarjeta al confirmar · si no sale, se devuelve", "By card on confirmation · refunded if it does not run")],
   ];
   return (
     <div>
@@ -158,7 +159,7 @@ export function ViResumen({ v, desk, onAll }: { v: Vi; desk: boolean; onAll?: ()
         <div data-screen-label="Resumen · cuánto es en total" className="mb-5 rounded-[18px] bg-ink px-4 py-4 text-white">
           <div className="font-mono text-[9px] font-bold tracking-[0.14em] text-white/60">{E2("¿CUÁNTO ES EN TOTAL?", "HOW MUCH IN TOTAL?")}</div>
           <div className="mt-1.5 font-display text-[16px] font-extrabold leading-[1.25] tracking-[-0.02em]">{v.linea}</div>
-          <div className="mt-1.5 text-pretty text-[12.5px] font-medium leading-[1.55] text-white/70">{E2("Precio cerrado con peajes y lo que incluye. Lo pagas al confirmar; si no sale, se devuelve.", "Fixed price with tolls and what is included. You pay on confirmation; if it does not run, it is refunded.")}</div>
+          <div className="mt-1.5 text-pretty text-[12.5px] font-medium leading-[1.55] text-white/70">{!tp.cobra ? E2("Precio cerrado con lo que dice «incluye». Le pagas directo al negocio.", "Fixed price with what “includes” lists. You pay the business directly.") : E2("Precio cerrado con peajes y lo que incluye. Lo pagas al confirmar; si no sale, se devuelve.", "Fixed price with tolls and what is included. You pay on confirmation; if it does not run, it is refunded.")}</div>
         </div>)}
       <div className="flex items-baseline justify-between gap-3">
         <div className="font-display text-[18px] font-extrabold leading-[1.1] tracking-[-0.03em] lg:text-[24px] lg:tracking-[-0.035em]">{E2("Servicios", "Services")}</div>

@@ -52,12 +52,15 @@ export function permisoDelViaje({ readFileSync, readdirSync, existsSync, falla, 
   if (!antes(fn(`${L}/envios.ts`, "aceptarPrecio"), 'if (perm !== "ok") { await c.query("rollback");', "pasarela.retener(")) no(`${L}/envios.ts`, "aceptarPrecio: el permiso antes de la tarjeta");
   // (5) S-46 · Oculto por el equipo = no se acepta nada nuevo.
   const av = fn(VP, "articuloALaVista");
-  if (!av.includes("for share`, [numero])).rows[0]?.s === \"live\"")) no(VP, "articuloALaVista: lee el estado de ahora y toma la fila (for share); sin servicio, no");
+  if (!/return \(await c\.query<\{ s: string \}>\(`select i\.status as s from items i where i\.id = \(select [^`]*\) for share`, \[numero\]\)\)\.rows\[0\]\?\.s === "live";\s*$/.test(av)) no(VP, "articuloALaVista: lee el estado de ahora y toma la fila (for share); sin servicio, no");
   for (const [f, n, lee, para, hace] of [["viajes.ts", "responderViaje", "await leerViaje(c,", 'if (!vivo && paso !== "nopuedo") return no(', "set status = 'confirmed', answered_at"], ["viajes.ts", "responderViaje", "await leerViaje(c,", 'if (!vivo && paso !== "nopuedo") return no(', "insert into change_proposals"],
     ["viajes.ts", "viajeCliente", "await leerViaje(c,", "if (!vivo) return no(", "set status = 'confirmed', scheduled_at"], ["envios.ts", "mandarPrecio", "await op(c,", "if (!vivo) return no(", "insert into written_totals"], ["envios.ts", "aceptarPrecio", "await op(c,", 'if (!vivo) { await c.query("rollback"); return no(', "pasarela.retener("]]) {
     const t = fn(`${L}/${f}`, n);
     if (!antes(t, "const vivo = await articuloALaVista(c, numero);", lee) || !antes(t, para, hace)) no(`${L}/${f}`, `${n}: el servicio oculto se mira con su fila tomada antes que la del viaje, y se niega antes de aceptar`);
   }
+  const vca = fn(`${L}/viajes.ts`, "viajeCliente");
+  if (!antes(vca, "if (!vivo) return no(", "if (!(await tomarAsientos(c, o.id, p.run, seats))) return no(") || !antes(vca, "if (!(await tomarAsientos(c, o.id, p.run, seats))) return no(", "await soltarAsientos(c, o.id, viejo);") || /soltarAsientos\(/.test(vca.slice(vca.indexOf("if (!vivo) return no("), vca.indexOf("if (!(await tomarAsientos(")))) no(`${L}/viajes.ts`, "viajeCliente: aceptar otra salida toma el asiento nuevo antes de soltar el que tenía, y todo «no» sale antes de escribir");
+  for (const [f, n] of [["viajes.ts", 2], ["envios.ts", 1], ["viajes-salidas.ts", 0], ["viajes-cambios.ts", 0]]) if ((sinComent(`${L}/${f}`).match(/set status = 'confirmed'/g) ?? []).length !== n) no(`${L}/${f}`, `hay otro sitio que confirma un viaje (se esperaban ${n}): mira el servicio con articuloALaVista y súmalo aquí`);
   const tp = u(sinComent(`${L}/trans-publico.ts`));
   if (!tp.includes("viaje_permiso(i.id) as permiso") || !tp.includes('I.rows.some((s) => s.permiso === "ok")') || !tp.includes("l.status = 'valid' and (l.expires_on is null or l.expires_on >= fecha_en_ciudad(b.city_id, now()))")) no(`${L}/trans-publico.ts`, "la ficha: el permiso de cada servicio, y solo licencias vigentes");
   if (!u(sinComent("apps/web/app/(app)/n/[id]/Viaje.tsx")).includes('const enApp = tp.booking && !(cot && tp.cotOff) && s.permiso === "ok";')) no("apps/web/app/(app)/n/[id]/Viaje.tsx", "la ficha reserva en la app solo el servicio con su permiso");

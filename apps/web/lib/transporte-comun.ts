@@ -35,6 +35,12 @@ export function resumenTrans(h: HerrTrans, es: boolean): string {
 /* ── Ficha de Transporte (4x · neg-trans-listing.js priceFor L71–75, listingAdd L77–97) ── */
 export type Bi = { es: string; en: string };
 export const LINEA_TRANS: Bi = { es: "El precio del viaje es cerrado antes de salir.", en: "The trip price is fixed before you leave." };
+/* La misma promesa con el nombre de lo que se vende: una caja o una mudanza no son «tu viaje». Recibe las formas del negocio, o la de un servicio. */
+export const lineaTrans = (formas: string[]): Bi => {
+  const caja = formas.includes("caja"), mud = formas.includes("cotiza"), otras = formas.some((k) => k !== "caja" && k !== "cotiza");
+  return otras || (!caja && !mud) ? LINEA_TRANS : caja && mud ? { es: "El precio es cerrado antes de salir.", en: "The price is fixed beforehand." }
+    : caja ? { es: "El precio del envío es cerrado antes de salir.", en: "The shipping price is fixed before it leaves." } : { es: "El precio de la mudanza es cerrado antes de salir.", en: "The moving price is fixed before we leave." };
+};
 export type SvcTrans = { id: string; sec: string | null; name: Bi; desc: Bi; cents: number; gratis?: boolean; k: string; sal: number[]; pax: number | null; child: number | null; to: Bi | null; from: Bi | null;
   dmin: number | null; wait: number | null; inc: Bi[]; foto: string | null; u?: Bi | null; /* TR-2 · por unidad: parada, libra… */
   // La próxima salida con asientos (por asiento): hora, si es hoy y cuántos quedan (el servidor la calcula).

@@ -10,9 +10,9 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { esGratis } from "@/lib/total-servicio";
-import { useRef, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { subirFoto } from "@/lib/subir-foto";
-import { LINEA_TRANS } from "@/lib/transporte-comun";
+import { lineaTrans } from "@/lib/transporte-comun";
 import type { BookingViaje } from "@/lib/viajes";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { ResumenPago, SalidasDeposito } from "../../../pago/ResumenPago";
@@ -36,7 +36,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; yo: boolean }) {
   const E2 = (a: string, z: string) => dosIdiomas(es, a, z);
   const router = useRouter();
-  const s = b.svc, asiento = s.k === "asiento", esCaja = s.k === "caja", cot = s.k === "cotiza", nm = (x: { es: string; en: string }) => (es ? x.es : x.en || x.es), linea = nm(LINEA_TRANS);
+  const s = b.svc, asiento = s.k === "asiento", esCaja = s.k === "caja", cot = s.k === "cotiza", nm = (x: { es: string; en: string }) => (es ? x.es : x.en || x.es), linea = nm(lineaTrans([s.k]));
   // CZ (0536) · Lo marcado «Gratis» se dice «Gratis», nunca «$0».
   const dinero = (c: number) => (s.gratis && !c ? E2("Gratis", "Free") : dineroB(c));
   const i0 = Math.max(0, b.dias.findIndex((d) => d.salidas.some((z) => z.libre)));
@@ -49,6 +49,20 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
   const [boxes, setBoxes] = useState(1), [dest, setDest] = useState({ nombre: "", tel: "", prov: "", dir: "", ref: "" }), [prohibido, setProhibido] = useState(false), [drop, setDrop] = useState("");
   const [fotos, setFotos] = useState<{ id: string; url: string }[]>([]), [subiendo, setSubiendo] = useState(false), fileRef = useRef<HTMLInputElement>(null);
   const clave = useRef(uuid());
+  // Ir a guardar una dirección y volver no borra lo escrito: se guarda en esta pestaña al salir y se quita al regresar (el destinatario no queda en el teléfono).
+  const BORRADOR = `viaje-borrador:${b.negocio.id}:${s.id}`;
+  useEffect(() => {
+    const nueva = new URLSearchParams(location.search).get("dir"); if (nueva && b.dirs.some((d) => d.id === nueva && d.enZona)) setPickup(nueva); // la que acaba de guardar
+    let t: string | null = null; try { t = sessionStorage.getItem(BORRADOR); sessionStorage.removeItem(BORRADOR); } catch { return; }
+    if (!t) return;
+    try { const x = JSON.parse(t); setBoxes(x.boxes); setDest(x.dest); setProhibido(x.prohibido); setDrop(x.drop); setFotos(x.fotos); setAdults(x.adults); setNota(x.nota); } catch { /* un borrador roto se ignora */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const otraDireccion = () => {
+    if (!yo) return entrar();
+    try { sessionStorage.setItem(BORRADOR, JSON.stringify({ boxes, dest, prohibido, drop, fotos, adults, nota })); } catch { /* sin espacio: se va igual */ }
+    router.push(`/cuenta/direcciones?volver=${encodeURIComponent(`${location.pathname}?s=${s.id}`)}`);
+  };
   const V = useVerificacion(es, pago?.modo, pago?.pk);
 
   const seats = adults + kids, child = s.child ?? s.cents;
@@ -147,7 +161,7 @@ export function ViajeBooking({ b, es, pago, yo }: { b: BookingViaje; es: boolean
                 <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold">{d.t}</span><span className="mt-0.5 block font-mono text-[9.5px] font-semibold tracking-[0.04em] text-ink/60">{d.enZona ? E2("TU DIRECCIÓN", "YOUR ADDRESS") : E2("FUERA DE SU ZONA", "OUTSIDE THEIR AREA")}</span></span>
               </button>); })}
           </div>
-          <button type="button" onClick={() => (yo ? router.push(`/cuenta/direcciones?volver=${encodeURIComponent(location.pathname + location.search)}`) : entrar())} className="inline-flex min-h-11 items-center mt-2.5 text-[12.5px] font-bold text-action">{yo ? E2("Agregar otra dirección", "Add another address") : E2("Entra para elegir tu dirección", "Sign in to pick your address")}</button>
+          <button type="button" onClick={otraDireccion} className="inline-flex min-h-11 items-center mt-2.5 text-[12.5px] font-bold text-action">{yo ? E2("Agregar otra dirección", "Add another address") : E2("Entra para elegir tu dirección", "Sign in to pick your address")}</button>
         </div>
         {esCaja && (
           <div data-screen-label="Envío · destinatario" className="flex flex-col gap-3 border-t border-ink/[.07] pt-3.5">

@@ -22,7 +22,7 @@ const horaL = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).
 const HORAS = Array.from({ length: 18 }, (_, i) => (i + 5) * 60); // = HORAS_PRIV (lib/viajes)
 const restan = (ms: number | null) => { if (!ms) return null; const h = (ms - Date.now()) / 36e5; return h > 0 ? Math.max(1, Math.round(h)) : 0; };
 const DS = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("dom", "Sun"), E2("lun", "Mon"), E2("mar", "Tue"), E2("mié", "Wed"), E2("jue", "Thu"), E2("vie", "Fri"), E2("sáb", "Sat")]; };
-const dia = (ymd: string, es: boolean) => { const d = new Date(`${ymd}T12:00:00Z`); return `${DS(es)[d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1}`; };
+const dia = (ymd: string, es: boolean) => { const d = new Date(`${ymd}T12:00:00Z`); return `${DS(es)[d.getUTCDay()]} ${es ? `${d.getUTCDate()}/${d.getUTCMonth() + 1}` : `${d.getUTCMonth() + 1}/${d.getUTCDate()}`}`; };
 const pax = (x: FilaViaje, E2: (a: string, b: string) => string) => `${x.adults + x.kids} ${x.adults + x.kids === 1 ? E2("pasajero", "passenger") : E2("pasajeros", "passengers")}${x.kids ? E2(` (${x.kids} niño${x.kids > 1 ? "s" : ""})`, ` (${x.kids} child${x.kids > 1 ? "ren" : ""})`) : ""}`;
 
 export function hoyViajes(c: Ctx): Bloque[] {
@@ -122,7 +122,7 @@ export function viajeDetalle(c: Ctx): Sec {
       { l: E2("Confirmar", "Confirm"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => viajeResponder(c.d.id, x.numero, "confirmar"), E2("Confirmado: se cobró el viaje.", "Confirmed: the trip was charged.")) },
       { l: x.k === "asiento" ? E2("Otra salida", "Another departure") : E2("Otra hora", "Another time"), v: "secondary", icon: "clock", off: c.pending || (x.k === "asiento" && !x.otras.length), onClick: () => c.setUi({ vOtra: otra ? null : x.numero }) },
       { l: E2("No hay cupo", "No room"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.run(() => viajeResponder(c.d.id, x.numero, "nopuedo"), (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : E2("Listo: el cliente sabe y se liberó su dinero.", "Done: the client knows and the money was released."))) }] });
-    if (otra && x.k === "priv") out.push({ type: "chips", k: E2(`¿A QUÉ HORA SÍ PUEDES EL ${dia(x.ymd, es).toUpperCase()}?`, `WHAT TIME CAN YOU DO ${dia(x.ymd, es).toUpperCase()}?`), help: E2("EL CLIENTE TIENE 24 H PARA ACEPTAR", "THE CLIENT HAS 24 H TO ACCEPT"),
+    if (otra && x.k !== "asiento") out.push({ type: "chips", k: E2(`¿A QUÉ HORA SÍ PUEDES EL ${dia(x.ymd, es).toUpperCase()}?`, `WHAT TIME CAN YOU DO ${dia(x.ymd, es).toUpperCase()}?`), help: E2("EL CLIENTE TIENE 24 H PARA ACEPTAR", "THE CLIENT HAS 24 H TO ACCEPT"),
       items: HORAS.filter((m) => m !== x.m && Math.abs(m - x.m) <= 240).map((m) => ({ l: horaL(m), v: "filter", onClick: () => c.run(() => viajeResponder(c.d.id, x.numero, "otra", undefined, x.ymd, m), E2(`Propusiste las ${horaL(m)}.`, `You proposed ${horaL(m)}.`), () => c.setUi({ vOtra: null })) })) });
     if (otra && x.k === "asiento") out.push({ type: "chips", k: E2("¿EN QUÉ SALIDA SÍ CABEN?", "WHICH DEPARTURE HAS ROOM?"), help: E2("EL CLIENTE TIENE 24 H PARA ACEPTAR", "THE CLIENT HAS 24 H TO ACCEPT"),
       items: x.otras.map((o) => ({ l: `${dia(o.ymd, es)} · ${horaL(o.m)} · ${o.quedan} ${E2("libres", "open")}`, v: "filter", onClick: () => c.run(() => viajeResponder(c.d.id, x.numero, "otra", o.run), E2(`Propusiste ${dia(o.ymd, es)} a las ${horaL(o.m)}.`, `You proposed ${dia(o.ymd, es)} at ${horaL(o.m)}.`), () => c.setUi({ vOtra: null })) })) });

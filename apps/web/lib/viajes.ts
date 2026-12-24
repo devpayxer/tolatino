@@ -492,8 +492,10 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
     if (o.tot > 0 && o.pay !== "held") return no("Lo retenido ya no está. Elige «No me sirve» y reserva otra vez.", "The hold is gone. Choose “Doesn’t work” and book again.");
     if (p.run) {
       const seats = Number(o.det.adults ?? 0) + Number(o.det.kids ?? 0);
-      await soltarAsientos(c, o.id);
+      // Primero el asiento nuevo: si no cabe, este «no» se guarda sin haber soltado el que ya tenía.
       if (!(await tomarAsientos(c, o.id, p.run, seats))) return no("Esa salida ya se llenó. Elige «No me sirve».", "That departure filled up. Choose “Doesn’t work”.");
+      const viejo = String(o.det.run ?? "");
+      if (ID.test(viejo) && viejo !== p.run) await soltarAsientos(c, o.id, viejo);
     }
     await c.query(`update operations set status = 'confirmed', scheduled_at = ($2::date + make_interval(mins => $3::int)) at time zone $4, details = case when $5::text is null then details else jsonb_set(details, '{run}', to_jsonb($5::text)) end,
                      confirmed_at = now(), respond_by = null, updated_at = now() where id = $1::bigint`, [o.id, p.ymd, p.m, o.tz, p.run]);
