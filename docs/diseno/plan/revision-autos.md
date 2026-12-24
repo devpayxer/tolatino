@@ -1,8 +1,14 @@
 # Revisión de Autos: hallazgos
 
-_24 dic 2026, sobre `main` f0e929c0c, en una base local. Rutas desde `apps/web/`. Lo de seguridad, permisos, datos personales o dinero que se pueda aprovechar no está aquí: va aparte (Seguridad · S-100 a S-103 y otros sin número, ya repartidos por la coordinación)._
+_24 dic 2026, sobre `main` f0e929c0c, en una base local. Rutas desde `apps/web/`. Lo de seguridad, permisos, datos personales o dinero que se pueda aprovechar no está aquí: va aparte (Seguridad · S-100 a S-103, S-107, S-108 y otros sin número, en manos de la coordinación)._
 
-**Informe en curso.** Hechos: citas de taller y a domicilio, presupuesto, cotizar, piezas y llantas en pantalla; dinero, plazos, alta y equipo en el código. Hechos también: concesionario y Mis vehículos en pantalla. Hechos también: grúa y auxilio, traslado, lavado y flotas (en comprobación), alta, panel y parte de Super Admin. En marcha: repetir lo visto una sola vez, y cobros y colas del equipo.
+**Informe cerrado.** Se recorrieron citas de taller, inspección, servicio rápido y a domicilio; estimados y «algo más»; cotizar, pre-estimado, piezas y llantas; auxilio, traslado, lavado y flotas; concesionario y Mis vehículos; alta, panel, reseñas, ayuda, avisos y Super Admin. En la copia quedaron unas 50 citas, 14 solicitudes al concesionario y 26 de cotización, pieza, traslado o auxilio, en teléfono y computadora, español e inglés.
+
+**El cierre, en cuatro listas:**
+- **Frena abrir (13):** AUT-1, 2, 3, 33, 34, 42, 43, 48, 49, 50, 60, 61 y 62. Aparte, lo de Seguridad y dinero que lleva la coordinación.
+- **Se nota (39, uno ya arreglado: AUT-10):** AUT-4 a 19, 35 a 38, 44, 45, 51 a 53, 63, 64, 71, 72, 74 a 79 y 83 a 86.
+- **Menor (35):** AUT-20 a 32, 39 a 41, 46, 47, 54 a 59, 65 a 70, 73, 80 a 82 y 87.
+- **No se probó:** ver «Qué no se probó», al final.
 
 «Comprobación» la hizo otro modelo intentando refutar el hallazgo. Cada una dice si se vio **en pantalla**, se reprodujo con las **funciones del servidor**, o solo se leyó en el **código**.
 
@@ -257,6 +263,26 @@ Pasa si el cliente aprueba el estimado con una tarjeta y «Encontré algo más»
 
 **Comprobación:** en pantalla, dos citas; confirmado en el código por otro modelo. Arreglo: una línea por tarjeta.
 
+### AUT-83 · Panel «Hoy» del taller: «VENDIDO HOY $0» después de cobrar $318 · se nota (misma causa que COM-18)
+Hoy solo suma pedidos. Vale para todo negocio de citas. Código: `lib/pedidos.ts:167` y `:174`; la cuenta que sí incluye citas ya existe y nadie la usa (`lib/cobros.ts:1551`).
+
+**Comprobación:** en pantalla, dos veces; confirmado en el código. Arreglo: que Hoy use esa cuenta; cierra también COM-18.
+
+### AUT-84 · Si el equipo pausa las cotizaciones, un servicio que «se cotiza» pasa a reservarse con un precio que nadie publicó · se nota
+Pasos: Super Admin › el negocio › Lo que vende › Pausar Cotizaciones. El equipo lee que la página dirá «llama al negocio», pero sale «Reservar». Con la semilla sin tocar («A otro estado», traslado-autos-quisqueya) la cita queda en $450, el mínimo del rango. Código: `app/(app)/n/[id]/Oficios.tsx:85`; `lib/visitas.ts` no mira la pausa.
+
+**Comprobación:** en pantalla, dos veces, con un servicio preparado para la prueba; con la semilla sin tocar, con las funciones del servidor. El total es la causa de AUT-36; que se abra la reserva es otra. Arreglo: con la pausa, «llamar», y que el servidor lo rechace.
+
+### AUT-85 · Un cierre temporal con citas dentro no avisa a los clientes, y les sigue llegando «tu cita es mañana» · se nota
+Pasa si cierra el equipo o el propio negocio, y a ninguno se le dice que hay citas esos días. Todas las categorías con citas. Código: `lib/citas-flujo.ts:279`. La línea 2455 de `LAUNCH-CHECKLIST.md` solo cubre la visita de un plan: conviene ampliarla.
+
+**Comprobación:** el cierre del equipo, en pantalla con dos citas; el del negocio y el recordatorio, solo código. Arreglo: enseñar las citas al cerrar, avisar con cambiar o cancelar y no mandar el recordatorio.
+
+### AUT-86 · Alta solo a domicilio: falta la calle y el botón dice «MARCA AL MENOS UN DÍA» · se nota
+Ya había seis días marcados. Solo Auto. Código: `app/(app)/publica/Publica.tsx:214`, `logica.ts:146`.
+
+**Comprobación:** en pantalla, dos veces; confirmado en el código. Arreglo: «FALTA TU PUNTO BASE».
+
 ## Menor
 
 - **AUT-20 ·** Un «Sí» a «Algo más» no dice a qué línea responde (`app/(app)/cita/[num]/acciones.ts:31`). Con las funciones del servidor.
@@ -293,6 +319,18 @@ Pasa si el cliente aprueba el estimado con una tarjeta y «Encontré algo más»
 - **AUT-80 ·** Al negocio que pierde un auxilio, «Ver la visita» le abre «Cita no encontrada» (`app/panel/Solicitudes.tsx:243`). Repetido de HGR-21. En pantalla, dos veces, y código.
 - **AUT-81 ·** «Ya no la necesito» cancela el auxilio de un toque, sin preguntar; al negocio no le avisa y su panel dice «Se cerró sin que nadie la tomara» (`lib/solicitudes.ts:298-303`, `app/panel/Solicitudes.tsx:242`). En pantalla, dos veces, y código.
 - **AUT-82 ·** Textos del servicio a domicilio: al terminar una grúa, «lo pagas en el negocio»; en un lavado, «El mecánico va a donde está» y «El taller te da el estimado» (`lib/pago-local.ts:57`, `app/_dir/LugarCarro.tsx:108`, `app/(app)/n/[id]/Oficios.tsx:155`). En pantalla una vez y código.
+- **AUT-87 ·** Una cotización sin respuestas que cierra el equipo dice «Respuestas · 1/1»; por código, también cuenta a quien no contestó cuando la persona elige a otro o cancela. Auto y Hogar. En pantalla, dos veces, y código.
 
 ## Ya conocidos que también pasan en Autos
 CAT-10 («Atrás» en el paso 3 de la reserva pierde todo), CIT-2, CIT-4, CIT-6 y POR-10 (el taller no tiene «No llegó»; la decisión JS ya manda ponerlo).
+
+## Qué no se probó
+- Nada en el sandbox ni con Stripe de verdad: los cobros son simulados. Tampoco la disputa del banco.
+- Los arreglos: todo se vio sobre f0e929c0c. Falta repetir cada uno cuando esté servido, empezando por AUT-43.
+- Rentas de vehículos: las lleva otra revisión (REN).
+- Subir y quitar fotos de un carro a la venta; bajar desde Super Admin el tope del cargo por documentos.
+- Revisión antes de comprar, reinspección y emisiones; «Hay que verlo» y «Preguntar algo» en un pre-estimado.
+- Reservar en un negocio que solo va a domicilio, recién dado de alta; el «No puedo» de un negocio a domicilio.
+- Cerrar una pieza con motivo desde Super Admin; dos devoluciones a la vez.
+- Sin señal, fuera de cotizar; traslado y flotas en inglés de principio a fin.
+- No existen, así que no se probaron: precio por milla y cambiar el destino de una grúa.
