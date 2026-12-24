@@ -162,9 +162,9 @@ export async function avisarCierreDisputa(d: { id: string; biz: string | null; o
 export async function revisarConsultas(n = 20): Promise<{ miradas: number; corregidas: number }> {
   const L = (await qAcceso<{ id: string; sid: string }>({ sistema: "disputas" }, `select id::text, stripe_dispute_id as sid from disputes where status = 'lost' and checked_at is null order by disputes.updated_at, disputes.id limit $1`, [n])).rows;
   let miradas = 0, corregidas = 0;
-  for (const d of L) {
+  for (const d of L) try {
     const st = await pasarela.disputaEstado(d.sid);
-    if (st === null) { await txAcceso({ sistema: "disputas" }, (c) => c.query(`update disputes set updated_at = now() where id = $1::bigint`, [d.id])); continue; } // no contestó: al final de la fila
+    if (st === null) { await alFinal(d.id); continue; } // no contestó: al final de la fila
     miradas++;
     const r = await txAcceso({ sistema: "disputas" }, async (c) => {
       await candadoDeDisputa(c, d.sid);
@@ -178,16 +178,25 @@ export async function revisarConsultas(n = 20): Promise<{ miradas: number; corre
       else if (x.pid) await c.query(`select refunds_al_banco($1::bigint)`, [x.pid]);
       await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('system', null, 'disputa.consulta_corregida', 'dispute', $1, $2, $3::jsonb, $4::jsonb)`,
         [x.id, x.city, JSON.stringify({ disputa: "lost" }), JSON.stringify({ disputa: "won", banco: st, devoluciones_sin_resolver: dv.map((z) => z.id) })]);
-      return x;
+      // La alerta de cada devolución que vuelve a faltar se había cerrado sola con la disputa: se abre otra vez aquí mismo. La que resolvió una persona del equipo no se toca.
+      const falta = !dv.length ? [] : (await c.query<{ id: string; amt: number }>(`select r.id::text, r.amount_cents as amt from refunds r where r.id = any($1::bigint[]) and r.status = 'failed' and r.chargeback_at is null
+          and coalesce((select n.action from money_alert_notes n join money_alerts a on a.id = n.alert_id where a.kind = 'refund_failed' and a.subject_id = r.id::text order by n.at desc, n.id desc limit 1), '') not in ('resuelta', 'resuelta_a_mano')`, [dv.map((z) => z.id)])).rows;
+      const avisa: Alerta[] = [];
+      for (const z of falta) { const a = { monto: z.amt, negocio: x.biz, ciudad: x.city, detalle: DE_CONSULTA(z.amt) }; if (await (await import("./dinero-alertas")).alertarEnTx(c, "refund_failed", z.id, a)) avisa.push(a); }
+      return { ...x, avisa };
     });
     if (!r) continue;
     corregidas++;
+    for (const a of r.avisa) await (await import("./dinero-alertas")).avisarAlEquipo("refund_failed", a);
     await avisarCorreccion(r);
-  }
+  } catch (e) { console.error("consulta del banco sin revisar", d.id, e); await alFinal(d.id).catch(() => undefined); } // una que falla no frena a las demás
   // El aviso que se cortó después de guardar: con su llave sale una sola vez.
   for (const r of (await qAcceso<{ id: string; biz: string | null; op: string | null }>({ sistema: "disputas" }, `select id::text, business_id as biz, operation_id::text as op from disputes where inquiry_closed_at > now() - interval '2 days' order by disputes.id limit 50`)).rows) await avisarCorreccion(r);
   return { miradas, corregidas };
 }
+const alFinal = (id: string) => txAcceso({ sistema: "disputas" }, (c) => c.query(`update disputes set updated_at = now() where id = $1::bigint`, [id]));
+type Alerta = { monto: number; negocio: string | null; ciudad: string | null; detalle: Bi };
+const DE_CONSULTA = (cents: number): Bi => ({ es: `El banco solo hizo una consulta y no le devolvió nada a la persona: su devolución de ${money(cents)} sigue sin llegar. Devuélvela otra vez.`, en: `The bank only made an inquiry and returned nothing to the person: their ${money(cents)} refund still has not arrived. Refund it again.` });
 async function avisarCorreccion(d: { id: string; biz: string | null; op: string | null }) {
   if (!d.biz || !d.op) return;
   const num = (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [d.op])).rows[0]?.n ?? "";

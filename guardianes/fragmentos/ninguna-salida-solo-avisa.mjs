@@ -48,6 +48,9 @@ export function ningunaSalidaSoloAvisa({ falla, sinComent }) {
     if (!R.length || R.length !== (t.match(/pasarela\.(?:retener|cobrar\w*)\(/g) ?? []).length || R.some((m) => m[1] !== marca.get(k))) mal(`${L}${k}.ts`, "cobra sin la marca que la pasarela reconoce (MARCA en encendido-pendiente.ts)");
     if (quita < Math.max(1, lee)) mal(`${L}${k}.ts`, "lee la cuenta de cobro sin pasar por sinCobro");
   }
+  // La ficha tampoco promete un depósito que no se va a pedir, y el precio cerrado de una mudanza se acepta sin tarjeta.
+  for (const [f, k] of [["noche-publico", "noche-reservas"], ["fiestas-publico", "fiestas-reservas"], ["inscripciones-publico", "inscripciones"], ["trans-publico", "viajes"]]) if (!sinComent(`${L}${f}.ts`).includes(`enLugar("${k}")`)) mal(`${L}${f}.ts`, "la ficha promete el depósito aunque en producción no se cobre (enLugar)");
+  if (/(?<!sinCobro\("viajes", )await contexto\(c, o\.biz/.test(sinComent(`${L}envios.ts`))) mal(`${L}envios.ts`, "lee la cuenta de cobro sin pasar por sinCobro");
   const pa = sinComent(`${L}pagos/pasarela.ts`), r = pa.indexOf("async retener(x: InRetener)"), q = pa.indexOf("if (metaSinCobro(x.meta)) return { ok: false", r), v = pa.indexOf("verificacionPrevia(", r);
   if (r < 0 || q < 0 || q > v) mal(`${L}pagos/pasarela.ts`, "la pasarela retiene para un motor pendiente en producción");
   // Lo que quedó guardado como perdida: solo pasa a ganada si el banco dice que era una consulta.

@@ -17,6 +17,11 @@ let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; c
     ok(P && X && cobra(P) && !cobra(X), `${que}: en pruebas pide tarjeta; en producción no la pide y se paga en el lugar`);
   }
 
+  const F = [['noche', 'noche-publico', 'nochePublica', 0, (r) => r.servicios.some((x) => x.dep > 0)], ['fiestas', 'fiestas-publico', 'fiestaPublico', 1, (r) => r.dep > 0],
+    ['inscripciones', 'inscripciones-publico', 'inscPublica', 2, (r) => r.cursos.some((x) => x.mat > 0)], ['viajes', 'trans-publico', 'transPublico', 3, (r) => !r.enLugar]];
+  for (const [que, f, fn, i, promete] of F) { const b = M[i][3][0], P = await en('pruebas', `apps/web/lib/${f}.ts`)[fn](b, null), X = await en('produccion', `apps/web/lib/${f}.ts`)[fn](b, null);
+    ok(P && X && promete(P) && !promete(X), `la ficha de ${que}: en pruebas dice el depósito; en producción no lo promete`); }
+
   console.log('Lo que hace el servidor');
   const [nb, ni] = M[0][3], NP = en('produccion', 'apps/web/lib/noche-reservas.ts'), bk = await NP.bookingNoche(nb, ni, U), no = bk.noches.find((x) => x.abre && x.slots.length && x.cupo !== 0);
   const antes = sql('select count(*) from sim_intents'), r = await NP.reservarNoche(U, nb, { svc: ni, noche: no.fecha, llega: no.slots.at(-1), pax: 2, pm: 'pm_sim_visa_4242', clave: randomUUID() }, 'produccion');
@@ -48,6 +53,15 @@ let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; c
   const f = perdida('warning_closed'); const rf = sql(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key) values (${f.p}, 1000, 'Prueba', 'policy', 'failed', 'cp-${f.op}') returning id`).split('\n')[0]; sql(`update refunds set chargeback_dispute_id = (select id from disputes where stripe_dispute_id = '${f.id}') where id = ${rf} and chargeback_at is null`);
   ok(sql(`select chargeback_at is not null from refunds where id = ${rf}`) === 't', 'una devolución fallida que se dio por pagada por el banco…'); await D.revisarConsultas(200);
   ok(f.st() === 'won|true|true' && sql(`select status || '|' || (chargeback_at is null) from refunds where id = ${rf}`) === 'failed|true', '… vuelve a quedar sin resolver: la persona no tiene ese dinero');
+  const ult = (id) => sql(`select coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), 'abierta') from money_alerts a where kind = 'refund_failed' and subject_id = '${id}'`);
+  ok(ult(rf) === 'abierta', '… con su alerta abierta para el equipo');
+  // La que ya tenía su alerta: si se cerró sola se abre otra vez; si la resolvió una persona del equipo, no se toca.
+  const otra = async (cierre) => { const g = perdida('warning_closed'), r = sql(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key) values (${g.p}, 1000, 'Prueba', 'policy', 'failed', 'cp2-${g.p}') returning id`).split('\n')[0];
+    sql(`update refunds set chargeback_dispute_id = (select id from disputes where stripe_dispute_id = '${g.id}') where id = ${r} and chargeback_at is null`);
+    const al = sql(`insert into money_alerts (kind, subject_id, business_id, city_id, amount_cents, detail) values ('refund_failed', '${r}', '${BIZ}', 'hzl', 1000, '{"es":"x","en":"x"}') returning id`).split('\n')[0];
+    sql(`insert into money_alert_notes (alert_id, action, staff_id, note) values (${al}, '${cierre}', ${cierre === 'resuelta_sola' ? 'null' : `(select user_id from staff_members where status = 'active' and role = 'admin' limit 1)`}, 'Prueba de cierre')`);
+    await D.revisarConsultas(200); return ult(r); };
+  ok(await otra('resuelta_sola') === 'reabierta_sola', 'la alerta que se había cerrado sola se abre otra vez'); ok(await otra('resuelta') === 'resuelta', 'la que resolvió el equipo no se toca');
   const mal = (q) => { try { sql(q); return false; } catch { return true; } };
   ok(mal(`update disputes set status = 'won' where stripe_dispute_id = '${b.id}'`) && mal(`update disputes set status = 'lost' where stripe_dispute_id = '${a.id}'`), 'la base sigue sin dejar cambiar una disputa cerrada por otro camino');
   console.log(`\n${n} comprobaciones: en producción solo cobra quien devuelve solo`); await db().end?.(); process.exit(0);

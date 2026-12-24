@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { enLugar } from "./encendido-pendiente";
 import { enPausa } from "./modulo-pausa";
 import { SERVICIO_VIVO } from "./visible-publico";
 import { diasOcupados } from "./fiestas";
@@ -48,7 +49,7 @@ export async function fiestaPublico(negocio: string, userId: string | null): Pro
   return {
     negocio: { id: b.id, nombre: b.name, direccion: b.casa ? null : b.address, telefono: b.phone, foto: b.foto, ciudad: b.ciudad },
     secciones: S.rows.filter((x) => usados.has(x.id)), servicios: I.rows,
-    cal: { hoy: b.hoy, hasta, ocupadas, libres, guests: s?.guests ?? null }, dep: s?.dep ?? 0, zone: b.zone, cancel: s?.cancel ?? 30, tags,
+    cal: { hoy: b.hoy, hasta, ocupadas, libres, guests: s?.guests ?? null }, dep: enLugar("fiestas-reservas") ? 0 : s?.dep ?? 0, zone: b.zone, cancel: s?.cancel ?? 30, tags,
     sinLocal: b.casa, soloTienda, booking: (b.mods ?? []).includes("citas") && !(b.off ?? {}).citas, cotOff: enPausa(b.off, "cot"), esp: tags.includes("esp") || (b.langs ?? []).includes("es"),
     fecha: fila ? { e: fila.e, day: fila.day, g: fila.g, w: fila.w } : null, sesion: !!userId,
   };

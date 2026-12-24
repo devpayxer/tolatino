@@ -25,6 +25,8 @@ const casos = [
   [P, 'trip: "viajes"', 'viaje: "viajes"', 'sin la marca'],
   [L + 'fiestas-reservas.ts', 'meta: { party: numero', 'meta: { fiesta: numero', 'sin la marca'],
   [L + 'viajes.ts', 'sinCobro("viajes", await contexto(c, negocio, ["NEG-TRANS"]))', 'await contexto(c, negocio, ["NEG-TRANS"])', 'sin pasar por sinCobro'],
+  [L + 'envios.ts', 'sinCobro("viajes", await contexto(c, o.biz, ["NEG-TRANS"]))', 'await contexto(c, o.biz, ["NEG-TRANS"])', 'sin pasar por sinCobro'],
+  [L + 'fiestas-publico.ts', 'enLugar("fiestas-reservas") ? 0 : ', '', 'la ficha promete el depósito'],
   [L + 'noche-reservas.ts', 'return sinCobro("noche-reservas", ', 'return (', 'sin pasar por sinCobro'],
   [L + 'pagos/pasarela.ts', 'if (metaSinCobro(x.meta)) return', 'if (false) return', 'retiene para un motor'],
   [L + 'disputas.ts', 'if (st !== "warning_closed") {', 'if (false) {', 'sin que el banco haya dicho'],

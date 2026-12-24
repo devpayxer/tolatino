@@ -254,7 +254,7 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
   // 9 dic (modo por cuenta) · un id real (pi_ sin _sim_) solo va a Stripe con la clave puesta: la del Stripe de mentira lleva una (de mentira); la del
   // simulador, ninguna (como el sandbox sin clave).
   const conClave = { llaveYa: () => 'clave-de-mentira', llave: async () => 'clave-de-mentira' };
-  const pasarelaCon = (stripe, llaves) => cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
+  const pasarelaCon = (stripe, llaves) => cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
     '../tiendas/revision': { pagoBloqueado: async () => null }, ...(llaves ? { '../llaves-proveedores': llaves } : {}) });
   const PS = pasarelaCon(async () => { throw new Error('sin Stripe'); }), PM = pasarelaCon(stripeMentira, conClave);
   // (revisión de 483a3af) · Los avisos de la cancelación tarde que el barrido manda cuando aplica la regla (cobros › avisarTardeCobrada): se anotan aquí;

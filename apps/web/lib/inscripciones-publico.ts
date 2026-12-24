@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { enLugar } from "./encendido-pendiente";
 import { TIPO_SQL } from "./tipo-negocio";
 import { tipoDe } from "./tipo-negocio-comun";
 import { herramientaDeporte } from "./deporte";
@@ -54,7 +55,7 @@ export async function inscPublica(negocio: string): Promise<InscPublica | null> 
     `select g.id::text, g.item_id::text as item, g.label, g.starts_on::text as inicio, g.ends_on::text as fin, greatest(0, g.seats_total - g.seats_outside - g.seats_booked) as libres, g.start_min as min, g.dows
        from class_groups g where g.item_id = any($1::bigint[]) and g.status = 'open' and (g.ends_on is null or g.ends_on >= $2::date) order by g.starts_on, g.start_min nulls first, g.id`, [I.map((x) => x.id), b.hoy])).rows : [];
   const puerta = I.length ? await datosPuerta(negocio, db()) : null;
-  const cursos: CursoPub[] = I.map((x) => ({ ...x, cerrado: puerta ? cierreInsc(puerta, x.k, G.some((g) => g.item === x.id)) : null, grupos: G.filter((g) => g.item === x.id).map(({ item: _i, ...g }) => g) }));
+  const cursos: CursoPub[] = I.map((x) => ({ ...x, mat: enLugar("inscripciones") ? 0 : x.mat, cerrado: puerta ? cierreInsc(puerta, x.k, G.some((g) => g.item === x.id)) : null, grupos: G.filter((g) => g.item === x.id).map(({ item: _i, ...g }) => g) }));
   const usados = new Set(cursos.map((x) => x.sec));
   let tipo = "", ninos: InscPublica["ninos"] = null, dep: InscPublica["dep"] = null;
   if (rubro === "edu") tipo = tipoDe(KINDS_EDU, b.tipo, b.ov, "curso");

@@ -18,9 +18,11 @@ export const PENDIENTE: readonly Pendiente[] = [
 ];
 export const pendientesDe = (categoria: string): Pendiente[] => PENDIENTE.filter((x) => x.categorias.includes(categoria));
 
-/* 24 dic (S-82) · Mientras el motor siga en la lista, en producción no cobra ni retiene: se reserva y se paga en el lugar, y la pantalla lo dice antes porque lee la misma cuenta (nula).
-   En pruebas cobra como siempre. Se decide solo aquí: sinCobro quita la cuenta al leer el negocio, y la pasarela rechaza por la marca de su cobro (metaSinCobro), venga de donde venga. */
+/* 24 dic (S-82) · Los cuatro motores de MARCA (noche, fiestas, inscripciones y viajes), mientras sigan en la lista: en producción no cobran ni retienen: se reserva y se paga en el lugar, y la pantalla lo dice antes porque lee la misma cuenta (nula).
+   En pruebas cobra como siempre. Se decide solo aquí: sinCobro quita la cuenta al leer el negocio, y la pasarela rechaza por la marca de su cobro (metaSinCobro), venga de donde venga.
+   enLugar es lo mismo para la ficha: ahí el depósito tampoco se promete. Los demás de la lista no pasan por aquí: los frena no encender su categoría. */
 const MARCA: Readonly<Record<string, string>> = { night: "noche-reservas", party: "fiestas-reservas", enrollment: "inscripciones", trip: "viajes" };
 const espera = (archivo: string) => ENTORNO === "produccion" && PENDIENTE.some((x) => x.archivo === archivo);
+export const enLugar = (motor: "noche-reservas" | "fiestas-reservas" | "inscripciones" | "viajes"): boolean => espera(motor);
 export const sinCobro = <T extends { cuenta: string | null } | null>(motor: "noche-reservas" | "fiestas-reservas" | "inscripciones" | "viajes", x: T): T => (x && espera(motor) ? { ...x, cuenta: null } : x);
 export const metaSinCobro = (meta: Record<string, string>): boolean => Object.entries(MARCA).some(([k, archivo]) => meta[k] != null && espera(archivo));

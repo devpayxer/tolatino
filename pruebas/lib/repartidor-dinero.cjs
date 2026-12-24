@@ -18,7 +18,7 @@ function montar(B, o = {}) {
   const auditar = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7)`,
     [a.actor, a.action, a.targetKind ?? null, a.targetId ?? null, a.city ?? null, JSON.stringify(a.after ?? null), a.reason ?? null]);
   const sinStripe = async () => { throw new Error('sin Stripe en esta prueba'); };
-  const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': B, '../entorno': { ENTORNO: 'pruebas' }, './stripe': o.stripe ?? { ErrorStripe: class extends Error {}, stripe: sinStripe, stripeArchivo: sinStripe },
+  const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': B, '../entorno': { ENTORNO: 'pruebas' }, './stripe': o.stripe ?? { ErrorStripe: class extends Error {}, stripe: sinStripe, stripeArchivo: sinStripe },
     '../tiendas/revision': { pagoBloqueado: async () => null }, ...(o.llaves ? { '../llaves-proveedores': o.llaves } : {}) });
   const K = {}, DC = {}, CF = {};
   const RDX = {};
