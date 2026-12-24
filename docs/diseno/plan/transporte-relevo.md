@@ -13,7 +13,12 @@ Rama `claude/carril-transporte`. Migraciones 0870–0899 y letras HA–HE. Trans
 3. **Seguridad · S-46**, lo que queda: espera `lib/frenar.ts` e `items.hidden_cause` (0992, de Planes).
 4. **Horario del negocio:** la caja y la mudanza ofrecen recogida de 5 AM a 10 PM aunque el negocio cierre (S12). Va en TR-3.
 5. **Al cierre:** encender la categoría y después, por grupo, los 153 sugeridos que piden permiso. Los 9 de abogado siguen apagados.
-6. **La lista de aeropuertos es de la zona de Pensilvania:** otra ciudad necesita la suya.
+6. **Los aeropuertos dependen de la ciudad:** la lista de hoy es de la zona de Pensilvania; otra ciudad necesita la suya. Las demás opciones completadas quedan aprobadas en el sandbox (24 dic).
+
+7. **Cupo del plan Free (sin construir).** Lo acordado: cuentan solo las reservas confirmadas; ni rechazadas, ni vencidas, ni canceladas antes de confirmar.
+   - **Hoy no es así en ninguna categoría:** la operación guarda `free_quota_month` al crearse, y nada lo borra después. Pedidos, citas, visitas, inscripciones, fiestas, noche y viajes cuentan todas las del mes, también las rechazadas y las canceladas. Cambiarlo solo en Viajes la dejaría distinta de las demás: conviene una sola función para todas.
+   - **Además, Super Admin › Planes** (`lib/admin-planes.ts:21`) cuenta por `sent_at` y no por `free_quota_month`: puede no coincidir con el tope que se aplica.
+   - **Por decidir al construirlo:** si las que esperan respuesta apartan cupo. Si no lo apartan, un negocio puede recibir más solicitudes que su tope y confirmar solo hasta llegar a él.
 
 ## Falta del plan
 TR-3 a TR-11. **TR-3 está planeada y no empezada** (`transporte-tr3-rutas-salidas.md`, migraciones 0881 a 0884). Borrador de su primera función, sin aplicar ni probar:
