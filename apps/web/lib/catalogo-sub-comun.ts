@@ -58,6 +58,10 @@ export const PERMISO_ETIQ: Record<string, Bi2> = {
   abogado: { es: "Licencia de abogado", en: "Attorney license" },
   licencia_mudanza: { es: "Licencia de mudanza", en: "Moving company license" },
   autoridad_corredor_fmcsa: { es: "Autoridad de corredor de carga (FMCSA)", en: "Freight broker authority (FMCSA)" },
+  corredor_inmuebles: { es: "Licencia de corredor o agente de bienes raíces", en: "Real estate broker or agent license" },
+  prestamista_hipotecario: { es: "Registro de prestamista de hipotecas (NMLS)", en: "Mortgage lender registration (NMLS)" },
+  avaluo_inmuebles: { es: "Licencia de avaluador de bienes raíces", en: "Real estate appraiser license" },
+  titulo_y_cierre: { es: "Licencia de agente de título", en: "Title agent license" },
 };
 /* Marcas informativas de un sugerido (service_templates.marks), en claro: cada categoría trae las suyas (lib/marcas/<categoría>.ts) y son las de catalog_marks (0535). */
 export { MARCA_ETIQ } from "./marcas/indice";

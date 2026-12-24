@@ -62,7 +62,7 @@ export async function contestarNoHabia(negocio: string, cita: string, actorId: s
     `update request_targets t set reply_at = now(), reply_note = nullif($3, ''), reply_photo = m.id from operations o, media m
       where o.number = $2 and o.business_id = $1 and t.fell_op = o.id and t.business_id = $1 and t.fell_why = 'not_there' and t.reply_at is null
         and m.id = $4::uuid and m.uploaded_by = $5::uuid and m.private and m.owner_kind = 'user' and m.status = 'visible'
-        and not exists (select 1 from operations a where a.details ? 'ausencia' and a.details #>> '{ausencia,foto}' = m.id::text)`, [negocio, cita, texto, foto, actorId]);
+        and not exists (select 1 from operations a where a.kind = 'appointment' and a.details ? 'ausencia' and a.details #>> '{ausencia,foto}' = m.id::text)`, [negocio, cita, texto, foto, actorId]);
   return u.rowCount ? { ok: true } : no("Ya contestaste, o la foto ya no está. Actualiza la pantalla.", "You already answered, or the photo is gone. Refresh the screen.");
 }
 

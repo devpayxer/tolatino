@@ -1,3 +1,4 @@
+import { cotEnPausa } from "@/lib/solicitudes-comun";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -8,7 +9,7 @@ import { askServicio } from "@/lib/catalogo-sub";
 import { misDirecciones } from "@/lib/direcciones";
 import { dirsCarro } from "@/lib/lugar-auto";
 import { db } from "@/lib/db";
-import { preVigente, solicitudVista } from "@/lib/solicitudes";
+import { preVigente, solicitudVista, precioVencido } from "@/lib/solicitudes";
 import { citaVista } from "@/lib/citas";
 import { paginaCambiar } from "@/lib/cambio-cita";
 import { CambiarHora } from "./CambiarHora";
@@ -68,7 +69,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // AUT-16 · La pantalla enseña el carro que se cotizó, no el principal de hoy (el servidor hace lo mismo al enviar).
   if (pre?.veh && op.rubro === "auto" && op.vehiculos.some((x) => x.id === pre.veh)) op.vehiculos = op.vehiculos.map((x) => ({ ...x, def: x.id === pre.veh })).sort((a, b) => Number(b.def) - Number(a.def));
   // H-1b (P3) · Con un pre-estimado que ya venció no se abre una reserva normal como si nada: vuelve a su pantalla, que lo dice y deja pedirlo otra vez.
-  if (u && sp.pre && !pre && (await solicitudVista(u.id, sp.pre))?.vencida) redirect(`/pre/${sp.pre}`);
+  // AUT-23 · Lo mismo cuando venció solo el precio de este negocio y la solicitud sigue viva por el de otro.
+  const sv0 = u && sp.pre && !pre ? await solicitudVista(u.id, sp.pre) : null;
+  if (sv0 && precioVencido(sv0, id)) redirect(`/pre/${sp.pre}`);
+  // S-107 (AUT-84) · Con las cotizaciones en pausa, lo que «Se cotiza» no se reserva: vuelve a la ficha, que ofrece llamar.
+  if (cotEnPausa(s.k, op.cotOff, !!pre)) redirect(`/n/${id}?tab=svc&of=${s.id}`);
   // B3 · Lo que pide el perfil de la subcategoría de este servicio y las preguntas de su plantilla (null = sin perfil: el paso sigue como hoy).
   const pide = await askServicio(id, s.id);
   // Auto C1 · Servicio a domicilio (lo dice el servicio): la pantalla ofrece las direcciones guardadas, sin su punto (el servidor lo lee al enviar) y

@@ -318,6 +318,11 @@ export async function editarCampo(id: string, campo: keyof typeof CAMPOS, valor:
   const v = typeof valor === "string" ? valor.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim() : "";
   return hacer(id, "editar", motivo, async (c, s, b, m) => {
     let antes: unknown, despues: unknown;
+    if (campo === "name" || campo === "about") { // Br-2 · Bienes Raíces: vivienda justa también cuando lo escribe el equipo
+      const cat = (await c.query<{ k: string | null }>(`select category_id as k from businesses where id = $1`, [b.id])).rows[0]?.k;
+      const vj = await (await import("@/lib/vivienda-textos")).frenoViviendaDe(cat, [v]);
+      if (vj) return E2(vj.es, vj.en);
+    }
     if (campo === "name") {
       if (v.length < 2 || v.length > 80) return E2("El nombre va de 2 a 80 letras.", "The name has 2 to 80 letters.");
       antes = b.name; despues = v;
@@ -813,7 +818,7 @@ export async function tipoForzado(id: string, kind: string | null, motivo: strin
     const R: Record<string, () => Promise<unknown>> = {
       "NEG-NOCHE": async () => (await import("@/lib/noche")).recalcularFiltrosNoche(c, b.id), "NEG-INMUEBLE": async () => (await import("@/lib/inmuebles")).recalcularFiltrosInm(c, b.id),
       "NEG-FE": async () => (await import("@/lib/fe")).recalcularFiltrosFe(c, b.id), "NEG-EDU": async () => (await import("@/lib/edu")).recalcularFiltrosEdu(c, b.id),
-      "NEG-TRANS": async () => (await import("@/lib/transporte")).recalcularFiltrosTrans(c, b.id), "NEG-DEALER": async () => (await import("@/lib/autos")).recalcularFiltrosAutos(c, b.id),
+      "NEG-TRANS": async () => (await import("@/lib/transporte")).recalcularFiltrosTrans(c, b.id), "NEG-DEALER": async () => { const A = await import("@/lib/autos"); await A.recalcularTotales(c, b.id); await A.recalcularFiltrosAutos(c, b.id); }, // el tipo decide qué pago sale: primero los totales
       "NEG-DEPORTE": async () => (await import("@/lib/deporte")).recalcularFiltrosDeporte(c, b.id), "NEG-NINOS": async () => (await import("@/lib/ninos")).recalcularFiltrosNinos(c, b.id),
     };
     await R[x.cat]?.();

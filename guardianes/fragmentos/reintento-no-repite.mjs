@@ -77,6 +77,7 @@ const PROPIA = [
   `${A}(app)/n/[id]/tramite/Tramite.tsx`,
   `${A}(app)/n/[id]/ver/Visita.tsx`,
   `${A}(app)/soporte/Soporte.tsx`,
+  `${A}(app)/soporte/discriminacion/Discriminacion.tsx`,
   `${A}(app)/soporte/reportar/Reportar.tsx`,
   `${A}(puerta)/puerta/Escanear.tsx`,
   `${A}(puerta)/puerta/Puerta.tsx`,

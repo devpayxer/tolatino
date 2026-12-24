@@ -22,7 +22,7 @@ const casos = [
   // (b) Por clase: un envío que no anota el último
   [M, PA, "sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint", "sent_at = coalesce(sent_at, now()) where id = $1::bigint", 'sponsorship_refunds: anota que se manda pero no el último envío'],
   [M, RV, "sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint", "sent_at = coalesce(sent_at, now()) where id = $1::bigint", 'gateway_refunds: anota que se manda pero no el último envío'],
-  [M, CB, "sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint", "sent_at = coalesce(sent_at, now()) where id = $1::bigint", 'refunds: anota que se manda pero no el último envío'],
+  [M, CB, "sent_at = coalesce(sent_at, now()), last_sent_at = now(), sent_key_n", "sent_at = coalesce(sent_at, now()), sent_key_n", 'refunds: anota que se manda pero no el último envío'],
   // (b) La app
   [M, DA, 'export const MINUTOS_ENVIO_MANO = 10;', 'export const MINUTOS_ENVIO_MANO = 5;', 'siguientes a su último envío'],
   [M, DA, 'aMano: mano && ult !== "resuelta_a_mano" && !reciente', 'aMano: mano && ult !== "resuelta_a_mano"', 'alertasDinero no ofrece «Resolver a mano»'],

@@ -9,7 +9,8 @@ const casos = [
   // (a) «Agotado».
   [AP, '...(ago ? { quedan: 0,', '...(ago ? { quedan: 99,', 'sale en 0'],
   [AP, 'if (ago) return { ok: false, msg: agotado(ago.n) };', '', 'apartar: lo marcado «Agotado» se rechaza'],
-  [AP, '${AGOTADO_SQL("items", RELOJ("items"))} as ago from items', 'false as ago from items', 'apartar: lo marcado «Agotado» se rechaza'],
+  [AP, 'shop_kind as k, ${AGOTADO_SQL("items", RELOJ("items"))} as ago from items', 'shop_kind as k, false as ago from items', 'apartar: lo marcado «Agotado» se rechaza'],
+  [AP, 'select ${AGOTADO_SQL("items", RELOJ("items"))} as ago from items', 'select false as ago from items', 'estaAgotado: otra talla'],
   [AE, 'if (ago) return { ok: false, msg: agotado(ago.n), encargo: { item: ago.id } };', '', 'encargar: lo marcado «Agotado» se rechaza'],
   // (b) La vitrina.
   [V, 'and not coalesce(${ARTICULO_TIENDA_VIVO("i")}', 'and coalesce(${ARTICULO_TIENDA_VIVO("i")}', 'menos lo que se aparta'],

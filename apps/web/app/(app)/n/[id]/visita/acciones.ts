@@ -3,7 +3,7 @@
    horas no pide cuenta; enviar sí, y el servidor vuelve a revisar todo (vehículo o casa, opciones, hora, depósito). */
 import { ipCliente, mismoOrigen, yo } from "@/lib/cuenta";
 import { avisarCitaNueva } from "@/lib/citas";
-import { visitaDeCot } from "@/lib/solicitudes";
+import { visitaDeCot, type DeCot } from "@/lib/solicitudes";
 import { enviarVisita, esTraslado, horasVisita, type PedidoVisita, type VisitaIn } from "@/lib/visitas";
 import { avisarCambioPedido } from "@/lib/citas-flujo";
 import { cambiarVisita, horasCambio, type HorasCambio, type ResCambio } from "@/lib/visitas-cambio";
@@ -20,11 +20,12 @@ export async function horasDeVisita(negocio: string, q: PedidoVisita, i: number,
   const conPre = typeof pre === "string" && /^[PQ]-\d{1,12}$/.test(pre);
   // C-2b · Con un traslado suyo (pre de modo «tr»), las horas son franjas de 2 h para recoger el carro.
   const u = conPre ? (await yo())?.id ?? null : null, tr = conPre ? await esTraslado(db(), u, pre) : false;
-  return horasVisita(String(negocio ?? ""), q, Number(i), typeof tam === "string" && /^[csvmd]$/.test(tam) ? tam : null, conPre, tr, await visitaDeCot(db(), u, pre, String(negocio ?? ""), String(q?.svc ?? "")));
+  const d = await visitaDeCot(db(), u, pre, String(negocio ?? ""), String(q?.svc ?? ""));
+  return horasVisita(String(negocio ?? ""), q, Number(i), typeof tam === "string" && /^[csvmd]$/.test(tam) ? tam : null, conPre, tr, d?.visita ?? null, d?.cot ?? null);
 }
-/* H-2 · La hoja del servicio abierta con un presupuesto de Hogar suyo: lo que cuesta esa visita (null = el precio del servicio). */
+/* H-2 · La hoja del servicio abierta con un presupuesto de Hogar suyo: lo que cuesta esa visita, o lo cotizado por el trabajo (null = el precio del servicio). */
 // solo lectura
-export async function visitaDelPresupuesto(negocio: string, svc: string, pre: string): Promise<number | null> {
+export async function visitaDelPresupuesto(negocio: string, svc: string, pre: string): Promise<DeCot | null> {
   return visitaDeCot(db(), (await yo())?.id ?? null, pre, String(negocio ?? ""), String(svc ?? ""));
 }
 export async function pedirVisita(negocio: string, f: VisitaIn) {

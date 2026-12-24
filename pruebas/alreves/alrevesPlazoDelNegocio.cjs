@@ -37,7 +37,8 @@ const casos = [
   [A + 'cita/[num]/Estado.tsx', '`${who1} no contestó a tiempo. `', '`${who1} no contestó en ${c.pol} horas. `', 'una cita dice hasta cuándo contesta el negocio'],
   [A + 'n/[id]/Oficios.tsx', 'Es una solicitud: el negocio la confirma.', 'Es una solicitud: el negocio la confirma en 2 horas.', 'una cita dice hasta cuándo contesta el negocio'],
   [A + 'n/[id]/visita/Visita.tsx', '`Cancelas hasta ${op.pol.cxh} h antes`', '`${op.negocio.nombre} tiene ${op.pol.cxh} h para contestar`', 'una cita dice hasta cuándo contesta el negocio'],
-  [A + 'cita/[num]/ayuda/AyudaCita.tsx', '`${quien} tiene ${v.plazoH} h para contestar.`', '`${quien} tiene 24 h para contestar.`', 'las horas de la Ayuda salen de la base'],
+  [A + 'cita/[num]/ayuda/AyudaCita.tsx', 'sf ? [E2(`${quien} tiene ${v.plazoH} h para contestar.`', 'sf ? [E2(`${quien} tiene 24 h para contestar.`', 'las horas de la Ayuda salen de la base'],
+  [A + 'cita/[num]/ayuda/AyudaCita.tsx', '] : [E2(`${quien} tiene ${v.plazoH} h para contestar.`', '] : [E2(`${quien} tiene 24 h para contestar.`', 'las horas de la Ayuda salen de la base'], // y con «no llegaste»
   [A + 'n/[id]/cita/Booking.tsx', '<PlazoAntes negocio=', '<Nada negocio=', 'antes de enviar se dice hasta cuándo contesta el negocio'],
   [A + 'cita/[num]/Estado.tsx', 'plazoFrase(c.plazo, who1, !!es)', 'String(c.resp)', 'la cita enviada dice la hora límite guardada'],
 ];

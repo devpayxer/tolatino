@@ -31,7 +31,7 @@ import { uuid } from "@/lib/uuid";
 import { antesDe, diasTxt, hastaEl, horasTxt } from "@/lib/plazo-txt";
 import { fechaEn } from "@/lib/zona";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { cantidadTexto, visitaCero } from "@/lib/oficios-texto";
+import { cantidadTexto, precioCitaL, rangoCot, visitaCero } from "@/lib/oficios-texto";
 import { cuentaTxt, faltaCon } from "@/lib/cita-cuenta";
 import { siNadieContesta, siNoContesta } from "@/lib/silencio-texto";
 import { MOTIVOS_ENTRAR, type MotivoEntrar } from "@/lib/no-pude-entrar-texto";
@@ -188,10 +188,14 @@ function notaSilla(c: Ctx, x: CitaPanel): Bloque[] {
 /* «(el depósito de $10 ya está pagado)» detrás de lo que se paga en el local. */
 const depPagado = (c: Ctx, x: CitaPanel, cents: number) => { const de = deOtra(x), m = money(cents); return !cents ? "" : de ? c.E2(` (el depósito de ${m} ya está pagado y es de ${de})`, ` (the ${m} deposit is already paid and belongs to ${de})`) : c.E2(` (el depósito de ${m} ya está pagado)`, ` (the ${m} deposit is already paid)`); };
 
+/* La etiqueta que cambia con el sitio, igual en la fila y en el detalle: el taller, la casa o donde está el carro; y si nadie los recibió, no es que la persona «no llegó». */
+const enSuSitio = ({ E2 }: Ctx, x: Pick<FilaCita, "st" | "rubro" | "dom"> & { ausencia?: CitaPanel["ausencia"] }): readonly [string, string] | null =>
+  x.st === "in" && x.rubro ? [x.rubro === "auto" && !x.dom ? E2("EN EL TALLER", "AT THE SHOP") : x.rubro === "auto" ? E2("DONDE ESTÁ EL CARRO", "AT THE CAR") : E2("EN LA CASA", "AT THE HOME"), "action"]
+    : x.st === "nos" && x.ausencia ? [E2("NO PUDISTE ENTRAR", "COULD NOT GET IN"), "danger"] : x.st === "nos" && (x.rubro === "hogar" || x.dom) ? [E2("NO HABÍA NADIE", "NOBODY HOME"), "danger"] : null;
 /* Fila de una cita (reqRow k='cita'). */
 export function citaRow(c: Ctx, x: FilaCita, conActs = true): Fila {
   const { E2, es } = c, tg = x.chg ? [E2("PIDE CAMBIO", "CHANGE ASKED"), "action"] as const : x.falta ? [E2("FALTA SU TOTAL", "TOTAL PENDING"), "action"] as const : x.late && x.st === "ok" ? [E2(`LLEGA ${x.late} MIN TARDE`, `${x.late} MIN LATE`), "action"] as const
-    : x.st === "in" && x.rubro ? [x.rubro === "auto" && !x.dom ? E2("EN EL TALLER", "AT THE SHOP") : x.rubro === "auto" ? E2("DONDE ESTÁ EL CARRO", "AT THE CAR") : E2("EN LA CASA", "AT THE HOME"), "action"] as const : x.st === "nos" && (x.rubro === "hogar" || x.dom) ? [E2("NO HABÍA NADIE", "NOBODY HOME"), "danger"] as const : TG(E2)[x.st];
+    : enSuSitio(c, x) ?? TG(E2)[x.st];
   const svc = es ? x.svc.es : x.svc.en || x.svc.es;
   return {
     icon: "calendar", t: `${E2("Cita", "Booking")} #${x.numero}`, s: `${x.who} · ${svc}${x.dom && !x.rubro ? ` · ${E2("a domicilio", "at the client’s place")}` : ""} · ${diaL(c, x.ymd, x.dia)} · ${hora(x.m)}${x.con ? ` · ${E2("con", "with")} ${x.con.split(" ")[0]}` : ""}${x.silla && ["pend", "ok", "alt", "in", "done", "nos"].includes(x.st) ? ` · ${x.silla.mia ? E2("el depósito es tuyo", "the deposit is yours") : E2(`el depósito es de ${x.silla.nombre.split(" ")[0]}`, `the deposit belongs to ${x.silla.nombre.split(" ")[0]}`)}` : ""}`,
@@ -208,11 +212,12 @@ export function hoyCitas(c: Ctx): { pend: Fila[]; agenda: Fila[] } {
 /* El total: con estimado, extras o rebaja, el de la cuenta del servidor (lo final y, si bajó, lo aprobado); si no, lo reservado. Sin precio todavía, se dice. */
 function totalL(c: Ctx, x: CitaPanel): string {
   const { E2 } = c, d = x.est?.dinero, est = x.est?.estimado, def = E2("Por definir", "To be set"), cero = x.cuenta?.visita ? visitaCero(x.cuenta.visita, c.es) : null;
-  if (x.st === "done" || ["nos", "no", "exp", "sm", "cx"].includes(x.st)) return x.gratis && !x.total ? E2("Gratis", "Free") : cero ? cero.corto : `${x.desde ? E2("Desde ", "From ") : ""}${money(x.total)}`;
+  if (x.st === "done" || ["nos", "no", "exp", "sm", "cx"].includes(x.st)) return x.gratis && !x.total ? E2("Gratis", "Free") : cero ? cero.corto : x.desde ? precioCitaL(x.total, x, c.es) : money(x.total);
+  if (x.desde) return precioCitaL(x.total, x, c.es); // S-107 · hasta que el cliente contesta el estimado, el precio sigue abierto (un estimado mandado no lo cierra)
   if (d && (est || x.est!.extras.length || d.rebaja)) return !d.final && est?.st === "sent" ? def : d.final < d.apTotal ? `${money(d.final)} · ${E2("aprobado", "approved")} ${money(d.apTotal)}` : money(d.final);
   const siNo = x.est && !est && !x.est.extras.length ? x.est.siNo : 0; // 24 dic · «gratis si lo arreglan»: el diagnóstico va en $0 y su «si no» se suma
   if (siNo) { const t = money(x.total + (x.rubro === "auto" ? siNo : 0)); return E2(`Gratis con el arreglo · si no, ${t}`, `Free with the repair · otherwise ${t}`); }
-  return x.total ? `${x.desde ? E2("Desde ", "From ") : ""}${money(x.total)}` : x.gratis ? E2("Gratis", "Free") : def;
+  return x.total ? money(x.total) : x.gratis ? E2("Gratis", "Free") : def;
 }
 /* 23 dic (salidas) · Con la cita confirmada sin empezar: pasarla, proponer otra hora o cancelarla. Qué se puede, a quién, cuánto vuelve y desde cuándo se marca lo dice el
    servidor (citaSalidas); aquí solo se enseña y se manda. */
@@ -377,7 +382,7 @@ export function citaDetalle(c: Ctx): Sec {
   if (!x) return { blocks: [{ type: "head", t: E2("Cita no encontrada", "Booking not found"), onBack: c.closeDet }, { type: "empty", icon: "calendar", t: E2("Esa cita no existe", "That booking does not exist"), s: E2("Puede ser de otro negocio.", "It may belong to another business.") }], ed: null };
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), who = { numero: x.numero, who: x.who }, n = x.who.split(" ")[0];
   // La cita que nació de una urgencia dice una sola ventana: la de llegada (of.win), la misma de «FRANJA»; las demás, su duración.
-  const cuando = `${diaL(c, x.ymd, x.dia)} · ${hora(x.m)} – ${hora(x.of?.emer && x.of.win != null ? x.of.win : x.m + x.dur)}`, tg = TG(E2)[x.st];
+  const cuando = `${diaL(c, x.ymd, x.dia)} · ${hora(x.m)} – ${hora(x.of?.emer && x.of.win != null ? x.of.win : x.m + x.dur)}`, tg = enSuSitio(c, x) ?? TG(E2)[x.st];
   const cero = x.cuenta?.visita ? visitaCero(x.cuenta.visita, es) : null;
   const out: (Bloque | null)[] = [
     { type: "head", eye: `${E2("CITA", "BOOKING")} · ${x.who.toUpperCase()}`, t: `${E2("Cita", "Booking")} #${x.numero}`, s: `${nm(x.svc)}${x.cant.u ? ` · ${cantidadTexto(x.cant, es)}` : ""} · ${cuando}${tg ? ` · ${tg[0]}` : x.st === "pend" ? E2(" · POR CONFIRMAR", " · TO CONFIRM") : ""}`, onBack: c.closeDet },
@@ -438,13 +443,13 @@ export function citaDetalle(c: Ctx): Sec {
       // Auto C1 · A domicilio: dónde está el carro (exacto con la cita confirmada; antes, la zona y las millas) y la franja de 2 h.
       ...(o.dom ? [it(o.lugar?.exacto && o.lugar.ruta != null ? E2("RECOGER", "PICK UP") : E2("DÓNDE ESTÁ EL CARRO", "WHERE THE CAR IS"), o.lugar?.exacto ? `${o.lugar.texto}${o.lugar.ref ? ` · ${o.lugar.ref}` : ""}` : o.lugar?.millas != null ? `${E2("Zona aproximada", "Approximate area")} · ${o.lugar.millas} mi` : E2("La dirección se ve al confirmar", "The address shows once you confirm")), ...(o.lugar?.exacto && o.lugar.dest ? [it(o.lugar.ruta != null ? E2("ENTREGAR", "DELIVER") : E2("A DÓNDE LO LLEVA", "TOW TO"), o.lugar.dest)] : []), ...(o.lugar?.exacto && o.lugar.ruta != null ? [it(E2("RECORRIDO", "DISTANCE"), E2(`${o.lugar.ruta} mi en línea recta`, `${o.lugar.ruta} mi in a straight line`))] : []), it(E2("FRANJA", "WINDOW"), `${hora(x.m)} – ${hora(o.win ?? x.m + 120)}`)] : []),
       ...(o.area ? [it(E2("DÓNDE", "WHERE"), (A[o.area] ?? [o.area, o.area])[es ? 0 : 1])] : []),
-      ...(o.casa?.exacto ? [it(E2("CÓMO ENTRAR", "ACCESS"), o.casa.llave ? `${E2("No estará: ", "Not home: ")}${o.casa.entrada ?? ""}` : E2("Estará en casa", "Will be home"))] : []),
+      ...(o.casa?.exacto ? [it(E2("CÓMO ENTRAR", "ACCESS"), o.casa.llave ? (o.casa.entrada ? `${E2("No estará: ", "Not home: ")}${o.casa.entrada}` : E2("No estará", "Not home")) : E2("Estará en casa", "Will be home"))] : []),
       ...(o.piezas ? [it(E2("PIEZAS VIEJAS", "OLD PARTS"), E2("Las quiere de vuelta", "Wants them back"))] : []),
     ] });
   }
   if (x.plan) out.push({ type: "note", tone: "info", icon: "calendar", t: E2(`Visita del plan ${x.plan}: la paga el plan cada mes. Si hace falta algo más, pregúntale con «Encontré algo más».`, `Plan visit ${x.plan}: the plan pays for it monthly. If something else is needed, ask with “Found something else”.`) });
   if (x.plan && (x.st === "ok" || x.st === "road")) out.push({ type: "note", tone: "info", icon: "calendar", t: E2("Si llegas y no hay nadie, la primera del mes se repone sin costo y queda puesta sola en tu agenda; la siguiente cuenta como hecha.", "If you arrive and nobody is home, the first one in the month is made up at no cost and is added to your schedule; the next one counts as done.") });
-  if (x.pre) out.push({ type: "note", tone: "info", icon: "dollar", t: E2(`Reservó con el ${x.pre.num.startsWith("Q") ? "presupuesto" : "pre-estimado"} ${x.pre.num}: ${money(x.pre.lo)}–${money(x.pre.hi)}. Si el estimado se pasa, explica por qué en cada línea.`, `Booked with ${x.pre.num.startsWith("Q") ? "quote" : "pre-estimate"} ${x.pre.num}: ${money(x.pre.lo)}–${money(x.pre.hi)}. If the estimate goes over, explain why on each line.`) });
+  if (x.pre) out.push({ type: "note", tone: "info", icon: "dollar", t: E2(`Reservó con el ${x.pre.num.startsWith("Q") ? "presupuesto" : "pre-estimado"} ${x.pre.num}: ${rangoCot(x.pre.lo, x.pre.hi)}. ${x.desde || x.est?.conEst ? "Si el estimado se pasa, explica por qué en cada línea." : "Ese es el precio de la cita. Si hace falta algo más, pídelo con «Algo más»."}`, `Booked with ${x.pre.num.startsWith("Q") ? "quote" : "pre-estimate"} ${x.pre.num}: ${rangoCot(x.pre.lo, x.pre.hi)}. ${x.desde || x.est?.conEst ? "If the estimate goes over, explain why on each line." : "That is the price of the booking. If anything else is needed, ask with “Something else”."}`) });
   if (x.nota) out.push({ type: "note", tone: "warn", icon: "edit", t: `${E2("Nota del cliente: ", "Client note: ")}${x.nota}` });
   if (x.fotos.length) out.push({ type: "photos", k: E2("FOTOS DE REFERENCIA", "REFERENCE PHOTOS"), cols: 3, items: x.fotos.map((u) => ({ bg: `url(${u})`, key: u, onClick: () => window.open(u, "_blank", "noopener") })) });
   if (x.st === "alt" && x.alt) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Propusiste ${diaL(c, x.alt.ymd, dias(x.alt.ymd, x.ymd) + x.dia).toLowerCase()} a las ${hora(x.alt.m)}. ${x.alt.hasta ? `${n} tiene ${hastaEl(x.alt.hasta, true)} para responder. ` : ""}Si no contesta, no hay cita.`, `You proposed ${diaL(c, x.alt.ymd, dias(x.alt.ymd, x.ymd) + x.dia)} at ${hora(x.alt.m)}. ${x.alt.hasta ? `${n} has ${hastaEl(x.alt.hasta, false)} to reply. ` : ""}With no answer, there is no booking.`) });

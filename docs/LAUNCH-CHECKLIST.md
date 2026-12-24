@@ -5,6 +5,20 @@ en el momento. Se marca solo cuando está hecho de verdad.
 
 - [ ] **→ 9b** · (mejora, C-b, 23 dic) Super Admin › Planes › Impuestos lista las tasas que faltan, pero no cuántos artículos espera cada una. Añadir la cuenta para saber cuál urge.
 - [ ] **→ 9b** · (herramienta, 23 dic) `sinRetornoTrasEscribir` mira los bucles en toda transacción, pero fuera de los bucles no ve las de `txAuditada` ni las que llevan escrito el tipo de lo que devuelven: unas 50 funciones con «return no(…)» después de una escritura. Casi todas salen de un «no tocó ninguna fila». Mirarlas una por una y ampliar el guardián con su lista. Aparte, `otraTalla` (Tiendas) está en `BUCLE_PENDIENTE`.
+- [ ] **→ 9b** · (condición para encender Doctores, 24 dic) Super Admin › Transacciones dice «nada se cobra en la app» aunque Salud tenga depósito: que diga lo que pasa de verdad.
+- [ ] **→ 9b** · (condición de producción, 24 dic) Hace falta un segundo Admin en el equipo: el caso de una foto con apelación no lo cierra quien la quitó.
+- [ ] **→ 9b** · (condición de abrir, 24 dic) Pausar un módulo en una ciudad, o suspender o borrar la cuenta del dueño, con citas vivas: decidir qué pasa con cada una, como al cerrar un día (FM).
+- [ ] **→ 9b** · (condición de abrir, 24 dic) La dirección de una cita a domicilio se borra con la cuenta, no por días: fijar el plazo.
+- [ ] **→ 9t** · (despliegue, 24 dic) Al desplegar la 0774 en producción, se detiene la app anterior antes de aplicar y se arranca la nueva después (sin las dos a la vez).
+- [ ] **→ 9b** · (condición de abrir, 24 dic) Seguridad · S-112 en citas: va en la subida 7.
+- [ ] **→ 9b** · (condición para encender Fiestas, 24 dic) Con un depósito en disputa, el aviso de cancelar no promete devolución.
+- [ ] **→ 9b** · (mejora, 24 dic) El depósito en revisión ya está en la cuenta del negocio; si vuelve, sale de ahí, y un saldo negativo avisa al equipo de dinero: valorar retenerlo mientras se revisa.
+- [ ] **→ 9b** · (mejora, 24 dic) En Colas, ocultar o pausar un negocio no pide confirmar cuántas reservas vivas hay (sí las anota y avisa).
+- [ ] **→ 9b** · (mejora, 24 dic) En pedidos, el cuadro de cancelar con una disputa abierta dice «Le devolvemos todo» y luego no deja: que lo diga antes.
+- [ ] **→ 9b** · (24 dic) Mensajes por WhatsApp y SMS: plan no empezado.
+- [ ] **→ 9r** · Seguridad · S-125 (antes de producción).
+- [ ] **→ 9b** · (diseño, 24 dic) Entrar, en computadora: el botón de abajo ocupa todo el ancho de la ventana (1328 px) y la columna es angosta.
+- [ ] **→ 9b** · (pruebas, 24 dic) 48 pruebas tocan dos botones seguidos: repasar que ninguna caiga en el rebote de 600 ms del panel, como le pasó a `fe-respuestas`.
 
 ## Infraestructura
 - [x] **→ 9o** · **Seguridad · S-06** (el detalle está en el documento privado del fundador: el repositorio es público; decisión CE, 14 dic). — **✓ (14 dic):** cerrado (reglas de las ramas activas y revisada la lista de quien escribe); el detalle, en el documento privado del fundador.
@@ -2600,3 +2614,8 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · Revisar cada cierto tiempo las copias aparte que no tengan su fila (24 dic).
 - [ ] **→ 9b** · Cuando S-97 esté en main: una sola lista de categorías con aviso neutro (hoy también la llevan resenas.ts, partes-cierre.ts y negocio-se-fue.ts) (24 dic).
 - [ ] **→ 9o** · Seguridad · S-84: probar el vaciado real de Cloudflare al quitar una foto y con un video pedido por partes (24 dic).
+- [ ] **→ 9b** · Venta de Autos · AUT-29: en la ficha del concesionario, decir que el texto de los retiros de NHTSA es oficial y viene en inglés (24 dic).
+- [ ] **→ 9b** · Venta de Autos · AUT-30: en el panel, una precalificación o una oferta por tu carro no es una «visita» ni lleva dirección; comprobar lo que falta (24 dic).
+- [ ] **→ 9b** · Venta de Autos · AUT-55: el enlace de un carro oculto dice que el negocio no está; que diga que ese carro ya no está a la vista (24 dic).
+- [ ] **→ 9b** · Venta de Autos · AUT-59: la oferta por tu carro pregunta año, marca, modelo, millas y estado (24 dic).
+- [ ] **→ 9b** · Autos: prueba propia para AUT-6, 7, 8, 14, 51, 63, 64, 74 y 76, que hoy solo se miraron en el código y en pantalla (24 dic).

@@ -1188,11 +1188,25 @@ const VIEJA: Msg = { es: "Esta devolución lleva más de un día sin respuesta d
   en: "This refund has had no answer from Stripe for over a day: the money team reviews and resolves it. Do not repeat it." };
 /* 9t7 (0206) · La llave que va a Stripe: la de la fila la primera vez; si la consulta dijo que nunca llegó y la llave volvió a valer (key_n), OTRA llave
    (Stripe pudo guardar la respuesta de la anterior): la misma intención, con sus líneas, su caso y su auditoría. */
+/* 24 dic · Una devolución rechazada suelta su llave en la base, pero la pasarela recuerda la suya (con el «no», o con otro monto): el intento siguiente con la misma base manda OTRA.
+   Se cuentan las llaves que gastaron las fallidas anteriores (cada una, la suya y las que volvieron a valer); no cambian más, así que un reintento de esta manda siempre la misma. Con una
+   en camino o en duda no hay otra fila con su llave (idem_key es única), y nada cambia. */
+const LLAVES_GASTADAS = `(select coalesce(sum(x.key_n + 1), 0)::int from refunds x where x.payment_id = r.payment_id and x.id < r.id and x.status = 'failed' and split_part(x.idem_key, '~fallida-', 1) = left(r.idem_key, 180))`;
+/* Seguridad · S-124 (0774) · Ya mandada por la app de antes (sin sent_key_n) y con llaves gastadas: no se sabe con cuál salió. Nadie la manda sola; la revisa el equipo de dinero (alias r). */
+export const LLAVE_SIN_SABER = `(r.sent_at is not null and r.sent_key_n is null and ${LLAVES_GASTADAS} > 0 and not exists (select 1 from ticket_refund_lines l where l.refund_id = r.id))`;
 export const llaveDe = (idem: string, n: number) => (n > 0 ? `${idem}-r${n}` : idem);
+/* S-124 · A revisión: la alerta del equipo de dinero (una por devolución; la de una que ya estaba la puso la 0774) y nada más. */
+async function aRevision(r: { id: string; amt: number; biz: string | null; city: string | null }): Promise<ResDevolucion> {
+  await (await import("./dinero-alertas")).alertar("refund_stuck", r.id, { monto: r.amt, negocio: r.biz, ciudad: r.city, detalle: {
+    es: `Una devolución de ${money(r.amt)} quedó a medias al actualizar la app: no se manda sola. Pregúntale a Stripe desde esta alerta: si salió, se cierra sola; si no, decide el equipo.`,
+    en: `A ${money(r.amt)} refund was left halfway by an app update: it is not sent by itself. Ask Stripe from this alert: if it went out, it closes by itself; if not, the team decides.` } });
+  return { ok: false, msg: A_REVISION, enCamino: true };
+}
+const A_REVISION: Msg = { es: "Esta devolución la revisa el equipo de dinero antes de seguir. No la repitas.", en: "The money team reviews this refund before it continues. Do not repeat it." };
 /* S-98 · Con «refunds»: el cobro está en disputa, o el banco ya devolvió tanto que esta no cabe. */
 export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean; alCerrar?: AlCerrar; nadieMira?: boolean } = {}): Promise<ResDevolucion> {
-  const r = (await qAcceso<{ id: string; amt: number; idem: string; kn: number; st: string; mano: boolean; vieja: boolean; pi: string; plataforma: boolean; sincom: boolean; biz: string | null; city: string | null; por: string }>({ sistema: "cobros" }, 
-    `select r.id::text, r.amount_cents as amt, r.idem_key as idem, r.key_n as kn, r.status as st, r.manual_at is not null as mano, coalesce(r.key_from, r.created_at) <= now() - make_interval(hours => $2::int) as vieja,
+  const r = (await qAcceso<{ id: string; amt: number; idem: string; kn: number; st: string; mano: boolean; vieja: boolean; sinsaber: boolean; gast: number; pi: string; plataforma: boolean; sincom: boolean; biz: string | null; city: string | null; por: string }>({ sistema: "cobros" }, 
+    `select r.id::text, r.amount_cents as amt, r.idem_key as idem, r.key_n + ${LLAVES_GASTADAS} as kn, r.status as st, r.manual_at is not null as mano, coalesce(r.key_from, r.created_at) <= now() - make_interval(hours => $2::int) as vieja, ${LLAVE_SIN_SABER} as sinsaber, ${LLAVES_GASTADAS} as gast,
             p.stripe_payment_intent as pi, (p.transfer_group is not null or r.keep_transfer) as plataforma, p.fee_cents = 0 as sincom, r.initiated_by as por, p.business_id as biz, p.city_id as city
        from refunds r join payments p on p.id = r.payment_id where r.id = $1::bigint`, [id, HORAS_LLAVE])).rows[0];
   if (!r) return { ok: false, msg: STRIPE_NO };
@@ -1200,6 +1214,7 @@ export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean;
   if (r.st === "done" || r.mano) return { ok: true };
   if (r.st !== "pending") return { ok: false, msg: STRIPE_NO };
   if (r.vieja) return { ok: false, msg: VIEJA, enCamino: true };
+  if (r.sinsaber) return aRevision(r);
   // S-98 · Si el banco abrió (o cerró) una disputa entre anotarla y mandarla, no se manda. Queda fallida, como si Stripe hubiera dicho que no: libera el saldo y, si nadie mira, alerta al equipo.
   const d = (await qAcceso<{ abierta: boolean }>({ sistema: "cobros" }, `select cobro_en_disputa(refunds.payment_id) as abierta from refunds where id = $1::bigint and status = 'pending' and manual_at is null and sent_at is null and (cobro_en_disputa(refunds.payment_id) or (cobro_al_banco(refunds.payment_id) > 0 and (select p.amount_cents from payments p where p.id = refunds.payment_id) - cobro_devuelto(refunds.payment_id) < cobro_al_banco(refunds.payment_id)))`, [r.id])).rows[0];
   if (d) {
@@ -1208,8 +1223,9 @@ export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean;
   }
   // 9t7 · Que se manda (sent_at) y con qué dato buscable (gateway_ref), ANTES de la llamada y en una sentencia; el dato, solo la primera vez (un reintento de
   // una que salió sin él va sin él: la misma llave con otros parámetros, Stripe la rechaza).
-  const m = (await db().query<{ gref: string | null }>(`update refunds set gateway_ref = case when sent_at is null then 'refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [r.id])).rows[0];
+  const m = (await db().query<{ gref: string | null; skn: number | null }>(`update refunds set gateway_ref = case when sent_at is null then 'refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now(), sent_key_n = case when sent_at is null then $2::int else sent_key_n end where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref, sent_key_n as skn`, [r.id, r.kn])).rows[0];
   if (!m) return { ok: false, msg: STRIPE_NO };
+  if (m.skn === null && r.gast > 0) return aRevision(r); // S-124 · la app de antes la mandó entre leerla y tomarla
   // Un cobro de la plataforma (boletos) no tiene transferencia ni comisión de destino que revertir; 9dd-2 · la de Drive con keep_transfer no la toca.
   const g = await pasarela.devolver(r.pi, r.amt, llaveDe(r.idem, r.kn), { plataforma: r.plataforma, ...(r.sincom && !r.plataforma ? { sinComision: true } : {}), ...(m.gref ? { meta: { tl_intencion: m.gref } } : {}) }).catch(() => ({ ok: false as const, id: undefined, codigo: "error" }));
   if (g.ok) return cerrarDevolucionPago(r.id, g.id ?? null, o.alCerrar);
@@ -1245,7 +1261,7 @@ export async function fallarDevolucionPago(r: { id: string; amt: number; idem: s
       await evento(c, u.op, "refund_failed", { es: `Stripe no hizo la devolución de ${money(r.amt)}`, en: `Stripe did not make the ${money(r.amt)} refund` });
       // 9t2 · La fila del caso de Soporte (la misma llave) queda fallida con ella, en la misma transacción: nadie tiene que volver a tocar.
       await c.query(`update support_refunds set status = 'failed', fail_reason = left($2, 200), done_at = now() where idem_key = $1 and status = 'pending'`, [r.idem, STRIPE_NO.es]);
-      if (alerta === "fallida") await (await import("./consulta-pasarela")).auditarCierre(c, "refunds", r.id, r.city, { estado: nunca ? "nunca llegó a Stripe y el cobro cambió: no se volvió a mandar" : "fallida", monto: money(r.amt) });
+      if (alerta === "fallida") await (await import("./consulta-pasarela")).auditarCierre(c, "refunds", r.id, r.city, { estado: nunca ? "nunca llegó a Stripe: no se volvió a mandar" : "fallida", monto: money(r.amt) });
     }
     return u ? { otra: u.otra } : null;
   });
@@ -1266,8 +1282,8 @@ export async function fallarDevolucionPago(r: { id: string; amt: number; idem: s
       en: `Refund of ${money(r.amt)}: when finishing it, Stripe said no (${codigo}). It is now failed and its balance free: if it is still owed, refund it again.` } }).catch(() => undefined);
   // 9t7 · Lo dijo la consulta a la pasarela (pasada la llave): la alerta de una devolución que Stripe dio por fallida, una vez.
   if (f && alerta === "fallida") await (await import("./dinero-alertas")).alertar("refund_failed", r.id, { monto: r.amt, negocio: r.biz, ciudad: r.city, detalle: nunca
-    ? { es: `Devolución de ${money(r.amt)}: nunca llegó a Stripe y el cobro cambió mientras tanto (se devolvió por otro lado, tiene una disputa o ya no le queda saldo), así que no se volvió a mandar. Quedó fallida y su saldo libre: si todavía se debe, devuélvela otra vez.`,
-        en: `Refund of ${money(r.amt)}: it never reached Stripe and the charge changed meanwhile (refunded elsewhere, disputed or no balance left), so it was not sent again. It is now failed and its balance free: if it is still owed, refund it again.` }
+    ? { es: `Devolución de ${money(r.amt)}: nunca llegó a Stripe y no se volvió a mandar sola (el cobro cambió mientras tanto o quedó a medias al actualizar la app). Quedó fallida y su saldo libre: si todavía se debe, devuélvela otra vez.`,
+        en: `Refund of ${money(r.amt)}: it never reached Stripe and was not sent again by itself (the charge changed meanwhile or an app update left it halfway). It is now failed and its balance free: if it is still owed, refund it again.` }
     : { es: `Devolución de ${money(r.amt)}: Stripe la tiene como fallida (lo dijo la consulta, pasado un día sin respuesta). Quedó fallida y su saldo libre: si todavía se debe, devuélvela otra vez.`,
         en: `Refund of ${money(r.amt)}: Stripe has it as failed (the query said so, after a day with no answer). It is now failed and its balance free: if it is still owed, refund it again.` } }).catch(() => undefined);
   return !!f;
@@ -1357,15 +1373,15 @@ const AYUDA_2 = /^(?:ayb-v|ayc-v|ayr-)(\d{1,18})(?:-p\d{1,18}){1,2}$/; // dos: l
 async function bloquearCaso(c: PoolClient, idem: string): Promise<void> {
   const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(idem) ?? AYUDA_2.exec(idem);
   if (ay) { await c.query(`select 1 from help_requests where id = $1::bigint for update`, [ay[1]]); return; }
-  const sq = /^sop-q(\d{1,18})$/.exec(idem);
+  const sq = /^sop-q(\d{1,18})(?:-p\d{1,18})?$/.exec(idem);
   if (sq) { await c.query(`select 1 from help_requests h where h.id = (select q.subject_id::bigint from queue_items q where q.id = $1::bigint and q.subject_kind = 'help_request') for update`, [sq[1]]); return; }
-  if (/^tk-[0-9a-f-]{36}$/.test(idem)) await c.query(`select 1 from support_cases c join support_refunds r on r.case_id = c.id where r.idem_key = $1 for update of c`, [idem]);
+  if (/^tk-[0-9a-f-]{36}(?:-p\d{1,18})?$/.test(idem)) await c.query(`select 1 from support_cases c join support_refunds r on r.case_id = c.id where r.idem_key = $1 for update of c`, [idem]);
 }
 async function cerrarDelCaso(c: PoolClient, r: { idem: string; amt: number }, conRespuesta: boolean): Promise<string | null> {
   const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(r.idem) ?? AYUDA_2.exec(r.idem);
   if (ay) { await c.query(`update help_requests set refunded_cents = refunded_cents + $2, updated_at = now() where id = $1::bigint`, [ay[1], r.amt]); return null; }
   // Soporte: lo cierra lib/soporte-equipo (la respuesta guardada, tapada, y el caso) en esta misma transacción.
-  if (/^tk-[0-9a-f-]{36}$/.test(r.idem)) {
+  if (/^tk-[0-9a-f-]{36}(?:-p\d{1,18})?$/.test(r.idem)) {
     // Seguridad · S-02 · support_messages tiene RLS: si la transacción no trae quién pide (el webhook o el barrido), la devolución la cierra el sistema.
     if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "devolucion" });
     return (await import("./soporte-equipo")).cerrarCasoDevuelto(c, r.idem, r.amt, conRespuesta);
@@ -1554,7 +1570,7 @@ export async function devolucionFallidaEnStripe(stripeRefundId: string, motivo: 
     if (!r) return null;
     // S-82 · La deuda que esta devolución había cerrado vuelve a faltar: el equipo tiene su alerta (refund_failed) y se cierra cuando el dinero vuelva de verdad.
     await c.query(`update refund_dues set status = 'stuck', done_at = null, next_at = now() + interval '1 hour' where status = 'done' and $1 = idem_key || '-p' || $2`, [r.idem, r.pid]);
-    const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(r.idem) ?? AYUDA_2.exec(r.idem), sq = /^sop-q(\d{1,18})$/.exec(r.idem);
+    const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(r.idem) ?? AYUDA_2.exec(r.idem), sq = /^sop-q(\d{1,18})(?:-p\d{1,18})?$/.exec(r.idem);
     if (ay) await c.query(`update help_requests set refunded_cents = greatest(0, refunded_cents - $2), updated_at = now() where id = $1::bigint`, [ay[1], r.amt]);
     // E2 (0380, LAUNCH 9t «la devolución de la cola de Soporte (sop-q) que Stripe da por fallida resta lo que quizá nunca se sumó») · La de la cola la suma
     // el paso 3 de Colas (acciones-colas › decidirSop), con su marca en help_queue_refunds: se resta SOLO si esta devolución está ahí (si Stripe la dio por
@@ -1699,6 +1715,9 @@ export async function devolverOperacion(x: { opId: string; centavos: number; kin
    llave cuentan (repetir no devuelve dos veces). */
 export async function anotarDevolucionOperacion(c: PoolClient, x: { opId: string; centavos: number; kinds: string[]; por: "business" | "admin" | "policy"; actorId: string | null; motivo: string; idem: string },
   alGuardar?: AlGuardar<{ pago: string; centavos: number; parte: number }>): Promise<{ ok: true; ids: string[] } | { ok: false; msg: Msg; disputa?: true }> {
+  // Los cobros se toman todos y por id antes de leer lo que queda: dos que devuelven a la vez de la misma operación esperan (nunca se bloquean entre sí) y la segunda lee lo que
+  // dejó la primera. Quien llama toma antes su caso, nunca un cobro. Guardián devolverDiceLoQueQueda.
+  await c.query(`select 1 from payments where operation_id = $1::bigint and kind = any($2::text[]) order by id for update`, [x.opId, x.kinds]);
   const P = (await c.query<{ id: string; resto: number; duda: Duda; disputa: boolean; banco: number }>(
     `select p.id::text, case when p.status in ('captured', 'partially_refunded')
                              and not cobro_en_disputa(p.id) then case when $3::boolean then cobro_tope_equipo(p.id) else cobro_queda(p.id) end else 0 end as resto, cobro_en_duda(p.id) as duda, cobro_en_disputa(p.id) as disputa, cobro_al_banco(p.id) as banco
@@ -1723,7 +1742,7 @@ export async function anotarDevolucionOperacion(c: PoolClient, x: { opId: string
     if (falta <= 0) break;
     if (conLlave.has(`${x.idem}-p${p.id}`) || p.resto <= 0) continue;
     const q = Math.min(falta, p.resto), parte = ++partes;
-    const a = await anotarDevolucionPago(c, { paymentId: p.id, centavos: q, por: x.por, actorId: x.actorId, motivo: x.motivo, idem: `${x.idem}-p${p.id}` },
+    const a = await anotarDevolucionPago(c, { paymentId: p.id, centavos: q, por: x.por, actorId: x.actorId, motivo: x.motivo, idem: `${x.idem}-p${p.id}`, total: n },
       alGuardar ? (c2, h) => alGuardar(c2, { ...h, parte }) : undefined);
     if (!a.ok) return a;
     if (a.estado === "pending") ids.push(a.id);

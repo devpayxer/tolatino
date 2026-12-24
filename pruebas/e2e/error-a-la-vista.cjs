@@ -15,7 +15,7 @@ const { base } = require('../lib/alcohol-venta-base.cjs'); // un negocio con su 
 const { sql, ok, cita, primero, B, TZ, ENT, RUN } = X;
 const VENT = { tel: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, pc: { viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1 } };
 const mesas = [], otros = []; // lo que esta prueba crea aparte de la base común
-const RED = /Revisa tu conexión/;
+const RED = /Revisa tu conexión|Sin conexión\. No se guardó nada/;
 const boton = (p, re) => p.getByRole('button', { name: re }).filter({ visible: true }).first();
 const toca = (p, re) => boton(p, re).click();
 

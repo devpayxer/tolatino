@@ -57,6 +57,8 @@ export async function equipoInvitar(id: string, x: { kind: string; name: string;
   const kind = x?.kind === "renta" && !NO_RENTA.includes(a.negocio.category_id) ? "renter" : "staff";
   const falta = [name.length < 2 ? "nombre" : null, !tel ? "teléfono de 10 números" : null, !role && a.negocio.category_id !== "NEG-BELL" ? "qué hace" : null].filter(Boolean);
   if (falta.length) return no(`Para enviar falta: ${falta.join(" · ")}.`, "Some fields are missing.");
+  const vj = await (await import("@/lib/vivienda-textos")).frenoVivienda(a.negocio.id, { es: [name, role], donde: "Tu equipo", actor: a.yo.id }); // Br-2 · Bienes Raíces: vivienda justa
+  if (vj) return no("El nombre o lo que hace dice algo que escoge a la gente por quién es. Cámbialo y vuelve a enviar.", "The name or role says something that picks people by who they are. Change it and send again.");
   const hoy = (await db().query<{ n: number }>(`select count(*)::int as n from business_members where business_id = $1 and invited_at > now() - interval '1 day'`, [a.negocio.id])).rows[0]!.n;
   if (hoy >= 20) return no("Mandaste muchas invitaciones hoy. Prueba mañana.", "You sent many invites today. Try tomorrow.");
   const code = randomBytes(6).toString("base64url");
@@ -163,6 +165,8 @@ export async function equipoGuardar(id: string, mid: string, x: {
   const same = m.kind === "renter" ? true : !!x?.same;
   if (!same && !(semanaValida(x?.wk) && x.wk.some(Boolean))) return no("Para guardar falta: al menos un día de trabajo.", "To save, add: at least one work day.");
   const propio = m.kind === "owner" && m.user_id === a.yo.id;
+  const vj = await (await import("@/lib/vivienda-textos")).frenoVivienda(a.negocio.id, { es: [role.es, ...sp.map((s) => s.es), ...(propio ? [limpioArea(x?.bio?.[0], 280)] : [])], en: [role.en, ...sp.map((s) => s.en), ...(propio ? [limpioArea(x?.bio?.[1], 280)] : [])], donde: "Tu equipo", actor: a.yo.id }); // Br-2
+  if (vj) return no(vj.es, vj.en);
   // Su horario propio puede dejar citas suyas fuera: pasa por la misma puerta que los demás (CIT-3).
   try { const g = await mirando(a, async (c) => {
     await c.query(

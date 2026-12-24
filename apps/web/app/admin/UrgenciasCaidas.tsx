@@ -5,9 +5,9 @@ import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { conRed } from "@/lib/con-red";
+import { horaLugar } from "@/lib/hora-admin";
 import { refrescar } from "@/lib/nativo/senal";
 import type { CaidasAdmin } from "@/lib/urgencia-reclamo";
-import { fechaEn } from "@/lib/zona";
 import { urgenciaQuitarPausa } from "./acciones-urgencias-adm";
 import { useE2 } from "./idioma-admin";
 
@@ -28,7 +28,7 @@ export function useCaidas(d: CaidasAdmin | null, nombres: Record<string, string>
   }
   for (const x of d.nadie) {
     const repite = [x.delNegocio > 1 ? E2(`El negocio lleva ${x.delNegocio} así en 90 días.`, `This business has ${x.delNegocio} of these in 90 days.`) : "", x.deLaPersona > 1 ? E2(`La misma persona lleva ${x.deLaPersona} así en 90 días.`, `The same person has ${x.deLaPersona} of these in 90 days.`) : ""].filter(Boolean).join(" ");
-    B.push({ type: "rows", items: [{ key: `${x.numero}${x.at}`, icon: "warning", t: `${x.numero} · ${x.negocio}`, chev: false, s: `${ciu(x.ciudad)} · ${fechaEn(x.at, !en, x.tz, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`, tag: repite ? E2("SE REPITE", "REPEATS") : null, tone: "danger" }] },
+    B.push({ type: "rows", items: [{ key: `${x.numero}${x.at}`, icon: "warning", t: `${x.numero} · ${x.negocio}`, chev: false, s: `${ciu(x.ciudad)} · ${horaLugar(x.at, en, x.tz)}`, tag: repite ? E2("SE REPITE", "REPEATS") : null, tone: "danger" }] },
       { type: "note", tone: "info", icon: "users", t: E2("La persona: «no ha llegado nadie», y buscó a otro.", "The person: “nobody has arrived”, and found someone else.") },
       { type: "note", tone: x.contestada ? "ink" : "info", icon: "store", t: x.contestada ? E2(`El negocio contestó con su foto.${x.nota ? ` «${x.nota}»` : ""}`, `The business answered with a photo.${x.nota ? ` “${x.nota}”` : ""}`) : E2("El negocio marcó «Llegué» y no ha contestado.", "The business marked “I arrived” and has not answered.") });
     if (x.foto) B.push({ type: "photos", k: E2("FOTO DEL LUGAR · LA SUBIÓ EL NEGOCIO", "PHOTO OF THE PLACE · UPLOADED BY THE BUSINESS"), cols: 3, items: [{ key: x.foto, bg: `url(${x.foto})`, onClick: () => window.open(x.foto!, "_blank", "noopener") }] });

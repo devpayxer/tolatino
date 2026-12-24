@@ -57,7 +57,9 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["partesCierre", async () => (await import("./partes-cierre")).barrerCierres()],
         ["planesSinDar", async () => (await import("./planes")).barrerVisitasSinDar()],
         // 23 dic (H-1b, P2) · El negocio que dejó de dar servicio: la renta que nadie recogió se cierra y cada cliente con algo vivo recibe un aviso, uno por negocio.
+        ["viviendaTextos", async () => (await import("./vivienda-textos")).barrerTextosVivienda()],
         ["rentasNoRecogidas", () => rentas.barrerNoRecogidas()],
+        // Br-2 · Vivienda justa: cada texto que cambió en un negocio de Bienes Raíces, o un cuarto que se ofrece en Comunidad, se revisa; y todo, con cada frase nueva.
         ["negociosIdos", async () => (await import("./negocio-se-fue")).barrerNegociosIdos()],
         // Fiestas: «Libre este sábado» (filtro y tarjeta) cambia solo cuando cambia el día en la ciudad.
         // Fiestas, el día (FI-1a): el «no llegó» y el «no estaba» que nadie cerró, y la devolución que se cortó a medias.
@@ -258,6 +260,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // 9j · Sistema › Salud: lo que se mide cada 5 minutos (la base, el barrido, la cola del push, el disco y los errores; health_checks, 30 días) y
         // las llaves del llavero que vencen en 30 días o vencieron (aviso a los Admins, una vez por llave, versión y etapa).
         ["salud", async () => (await import("./sistema/salud")).medirSalud()], ["llavesVencen", async () => (await import("./sistema/salud")).avisarLlavesQueVencen()],
+        // Va-1f · Las reglas por estado de Venta de Autos que faltan, vencen o son del año pasado: aviso a los Admins, una vez por motivo.
+        ["reglasDealer", async () => (await import("./admin-dealer-estado")).avisarReglasDealer()],
         // 9o · Producción como código: el aviso al equipo de cada vuelta atrás o despliegue que no salió (una vez), la alerta crítica si la restauración de
         // prueba falló o no corrió en 8 días (solo producción; guardián respaldoRestaurado) y el anuncio a los vecinos antes de un mantenimiento programado.
         ["despliegues", async () => (await import("./sistema/despliegues")).avisarDespliegues()], ["respaldosVigilar", async () => (await import("./sistema/despliegues")).vigilarRespaldos()],

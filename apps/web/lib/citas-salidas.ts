@@ -3,6 +3,7 @@ import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { cerrarCita, cobrarAntesDeCerrar, depositoPendiente } from "./cita-cierre";
 import type { Q } from "./citas";
 import { noCambia } from "./cambio-cita";
+import { SIN_PRECIO } from "./cita-precio";
 import { CANCELADA, llaveCita, MOTIVO, vuelveTodo, type Razon } from "./cita-razones";
 import { cfgSql } from "./config";
 import { db, tx } from "./db";
@@ -275,11 +276,13 @@ const RECLAMO_ABIERTO = `exists (select 1 from help_requests h where h.operation
           and (h.status in ('open', 'escalated') or (h.status = 'answered' and h.reply_at > now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")}))))`;
 const RECLAMO_CONTESTADO = `exists (select 1 from help_requests h where h.operation_id = o.id and h.reason = 'noatendio' and h.status in ('answered', 'resolved'))`;
 /* Con esto nunca se devuelve sola. Una Ayuda cuenta en cualquier estado, también contestada o cerrada: de esa visita ya se habló, y nadie deshace solo lo que se dijo o se decidió ahí. La rebaja ya
-   acordada sigue su camino (ayuda-acuerdo › rebajaAlEquipo) y «No me atendieron», el suyo (RECLAMO_*). */
+   acordada sigue su camino (ayuda-acuerdo › rebajaAlEquipo) y «No me atendieron», el suyo (RECLAMO_*). La última: el cliente dice que sí se hizo, pero nadie aprobó un precio («desde», un rango o sin
+   medida). Cerrarla daría por final un precio que nadie acordó (Seguridad · S-107). */
 export const DECIDE_EQUIPO = `(exists (select 1 from estimate_lines l where l.operation_id = o.id and l.decision = 'ok')
           or exists (select 1 from payments p where p.operation_id = o.id and p.kind in ('estimate', 'extra') and p.status in ('held', 'captured', 'partially_refunded'))
           or exists (select 1 from help_requests h where h.operation_id = o.id and h.reason <> 'noatendio' and h.agreed_state is distinct from 'agreed')
-          or exists (select 1 from disputes d where d.operation_id = o.id and d.status in ('needs_response', 'under_review')))`;
+          or exists (select 1 from disputes d where d.operation_id = o.id and d.status in ('needs_response', 'under_review'))
+          or (o.details #>> '{sm,si}' is not null and ${SIN_PRECIO("o")}))`;
 /* Lo que se DICE en la pregunta: si nadie contesta, la revisa el equipo. Es lo de arriba, lo que ya tiene el equipo, y la rebaja acordada si el cliente no dijo que sí (si lo dijo, se cierra con ella). */
 export const REVISA_EQUIPO = `(${DECIDE_EQUIPO} or o.details #>> '{sm,eq}' is not null
           or (o.details #>> '{sm,si}' is null and exists (select 1 from help_requests h where h.operation_id = o.id and h.agreed_state = 'agreed')))`;

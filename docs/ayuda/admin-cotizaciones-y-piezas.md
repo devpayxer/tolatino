@@ -1,7 +1,7 @@
 # Super Admin: Cotizaciones y piezas · Super Admin: Quotes and parts
 
 _Pantallas: **Super Admin › Colas › Cotizaciones y piezas** (`/admin/colas/cotizaciones`) y **Sistema › Configuración › Hogar y Auto**. Teléfono y escritorio.
-Ver: permiso de Colas. Cerrar: permiso de Colas para aprobar. Versión: 19 dic 2026. Audiencia: equipo. Tema: equipo._
+Ver: permiso de Colas. Cerrar: permiso de Colas para aprobar. Versión: 24 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 - Lista las **cotizaciones a hasta 3 negocios** y las **preguntas por una pieza** de la ciudad que elegiste arriba, las más nuevas primero. **Ver más** trae las siguientes.
@@ -11,6 +11,8 @@ Ver: permiso de Colas. Cerrar: permiso de Colas para aprobar. Versión: 19 dic 2
   **FOTOS** y **LO QUE RESPONDIÓ CADA NEGOCIO**. **Nunca ves el teléfono, la dirección, la placa ni el VIN.**
 - **Cerrar la solicitud** con un motivo de una lista y una nota interna. Es lo único que se puede hacer desde aquí: no se edita ni se responde por un negocio.
 - En **Configuración › Hogar y Auto** están los topes y los dos interruptores de esta función.
+- **El total de una cita reservada con una cotización** es lo que contestó el negocio. **Transacciones**, el buscador, la ficha del negocio y Soporte dicen lo mismo que ven la persona y el
+  negocio: un precio, un rango («$600–$800») o «Desde $165» mientras falte un precio aprobado. La descarga de Transacciones también lo escribe así.
 
 ## Cómo se usa
 1. Abre **Colas › Cotizaciones y piezas** y toca la solicitud.
@@ -76,6 +78,8 @@ el VIN solo se piden si ese tipo de servicio los pide, y a ti nunca te salen aqu
   the **PHOTOS** and **WHAT EACH BUSINESS REPLIED**. **You never see the phone, the address, the plate or the VIN.**
 - **Close the request** with a reason from a list and an internal note. It is the only thing you can do from here: you do not edit or reply for a business.
 - In **Settings › Home and Auto** are the limits and the two switches for this feature.
+- **The total of a booking made with a quote** is what the business answered. **Transactions**, the search, the business page and Support say the same as the person and the business see:
+  a price, a range (“$600–$800”) or “From $165” while an approved price is still missing. The Transactions download writes it the same way.
 
 ### How to use it
 1. Open **Queues › Quotes and parts** and tap the request.

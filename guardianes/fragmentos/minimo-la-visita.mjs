@@ -70,7 +70,7 @@ export function minimoLaVisita({ existsSync, falla, sinComent, archivos, readFil
   if (!/siHoy = siNoDe\(s, visita\), siNo = f\.vistoSiNo == null && s\.k === "diag" \? 0 : siHoy;/.test(v5) || !/if \(f\.vistoSiNo != null && f\.vistoSiNo !== siHoy\) \{ await c\.query\("rollback"\); return no\(/.test(v5) || !/\.\.\.\(seDescuenta\(s\.k\) \? \{ siNo \} : \{\}\)/.test(v5)) falla(G, V, 0, "la cita guarda, al reservar, la opción que la persona vio");
   if (!/mínimo, el diagnóstico/.test(x) || !/se descuenta si lo arreglan · mínimo, la visita/.test(x)) falla(G, X, 0, "la ficha dice que lo mínimo es la visita o el diagnóstico");
   // (6)
-  const an = u(sinComent(AN)), [fa, qa] = ultima(/create or replace function cita_visita_aparte\(/);
-  if (!an.includes("x.ap + cita_visita_aparte(x.id, false)") || !an.includes("x.fin + cita_visita_aparte(x.id, true)")) falla(G, AN, 0, "aprobado y cobrado cuentan lo mínimo, con cita_visita_aparte");
-  if (!/select coalesce\(\(select e\.credit_cents - cita_descuento\(e\.credit_cents, l\.n, true, e\.visit_min\) from e cross join l where l\.aprobo\), 0\)::integer/.test(qa)) falla(G, fa, 0, "cita_visita_aparte: la visita menos cita_descuento, con la regla con que se aprobó");
+  const an = u(sinComent(AN)), [fa, qa] = ultima(/create or replace view citas_visita_aparte as/);
+  if (!an.includes("x.ap + coalesce(v.aprobado, 0)") || !an.includes("x.fin + coalesce(v.cobrado, 0)") || !an.includes("left join citas_visita_aparte v on v.operation_id = x.id")) falla(G, AN, 0, "aprobado y cobrado cuentan lo mínimo, con citas_visita_aparte");
+  if (!/e\.credit_cents - cita_descuento\(e\.credit_cents, l\.ap, true, e\.visit_min\) as aprobado, e\.credit_cents - cita_descuento\(e\.credit_cents, l\.fin, true, e\.visit_min\) as cobrado from estimates e /.test(qa) || !/where e\.status = 'answered' and l\.aprobo and not exists \(select 1 from estimates m where m\.operation_id = e\.operation_id and m\.status = 'answered' and m\.version > e\.version\)/.test(qa)) falla(G, fa, 0, "citas_visita_aparte: la visita menos cita_descuento, con la regla con que se aprobó");
 }
