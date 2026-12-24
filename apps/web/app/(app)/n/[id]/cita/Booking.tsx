@@ -229,7 +229,7 @@ export function Booking({ cp, svcId, inicial, es, pago, yo, cambiar, pide, edadM
   const okPaso = paso === 0 ? (P.ok || !!cambiar) && hSel != null : paso === 1 ? whoOk : listo;
   const sigue = () => { if (!okPaso) return; if (paso === 2) return void enviar(); setPaso(paso + 1); window.scrollTo({ top: 0 }); };
   // Reglas 6 y 7 · Hasta cuándo contesta el negocio, antes del botón. Si confirma al instante no hay plazo.
-  const antes = auto ? null : <PlazoAntes negocio={cp.negocio.id} i={i} m={hSel} cambiar={cambiar?.numero} quien={who1} resp={resp} es={es} />;
+  const antes = auto ? null : <PlazoAntes negocio={cp.negocio.id} i={i} m={hSel} cambiar={cambiar?.numero} vigente={cambiar?.st === "ok"} quien={who1} resp={resp} es={es} />;
   const T = [E2("Día y hora", "Day and time"), E2("Detalles", "Details"), E2("Revisa y envía", "Review and send")];
 
   // ── Bloques (los comparten teléfono y escritorio) ──

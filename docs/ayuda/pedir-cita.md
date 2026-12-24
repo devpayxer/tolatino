@@ -41,6 +41,7 @@ El negocio tiene sus horas para contestar **con el local abierto** (no cuenta de
 - Abierto: «{negocio} te contesta antes de las 4:30 PM.»
 - Fuera de su horario: «{negocio} te contesta a partir de mañana a las 8:00 AM, antes de las 10:00 AM.»
 - Poco margen antes de tu cita: «Puede que {negocio} no alcance a confirmarte antes de tu cita. Si no contesta, la solicitud vence y no se cobra nada.»
+- Pides otra hora para una cita ya confirmada y queda poco margen: «Puede que {negocio} no alcance a confirmar el cambio. Si no contesta, tu cita sigue a la hora de ahora.»
 - Si no contesta: «{negocio} no contestó a tiempo.»
 
 **Para el negocio:** el plazo se elige en el panel, en Citas («Plazo para contestar una cita», de 1 a 48 h). Menos de 24 h cuentan solo con el local abierto; 24 y 48 h son de reloj, y siempre con al menos 4 h con el local abierto. Si después cambias el plazo, lo que ya te pidieron conserva el suyo. Los avisos dicen «Contesta antes de …» y, si llegaron solicitudes mientras no contaba, sale un solo aviso al abrir.
@@ -90,6 +91,7 @@ The business has its hours to reply **while it is open** (10 PM to 7 AM do not c
 - Open: “{business} replies before 4:30 PM.”
 - Outside its hours: “{business} replies from tomorrow at 8:00 AM, before 10:00 AM.”
 - Little time before your appointment: “{business} may not be able to confirm before your appointment. If there is no reply, the request expires and nothing is charged.”
+- You ask to move a booking that is already confirmed and time is short: “{business} may not be able to confirm the change. If there is no reply, your booking stays at its current time.”
 - No reply: “{business} did not reply in time.”
 
 **For the business:** the deadline is set in the panel under Bookings (1 to 48 h). Less than 24 h only counts while you are open; 24 and 48 h are clock hours, and always include at least 4 h while open. If you change the deadline later, requests you already have keep theirs. Notices say “Reply before …” and, for requests that arrived while it was not counting, one notice goes out at opening.
