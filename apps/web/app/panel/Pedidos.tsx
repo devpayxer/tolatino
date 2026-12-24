@@ -95,7 +95,8 @@ export function hoyPedidos(c: Ctx): (Bloque | null)[] {
   const otros = (c.fies?.hoy ?? []).filter((x) => x.st === "pending").length + (c.evp?.hoy ?? []).filter((x) => x.st === "pending" || x.detail === "counter" || x.detail === "change_req").length + (c.via?.hoy?.esperan ?? []).filter((x) => x.st === "pending" && x.detalle !== "precio").length + (c.mped?.hoy ?? []).filter((x) => x.st === "pending").length + (c.noc?.hoy?.esperan ?? []).filter((x) => x.st === "pending").length
     + (c.vis?.panel?.esperan ?? []).filter((x) => x.estado === "pending").length // 4ie: visitas y pruebas de manejo
     + (c.ped?.ayudas ?? []).length; // un «No me llegó» sin contestar también espera (abajo, en «Ayuda con pedidos»)
-  const nDia = pend.length + (H?.nPend ?? 0) + otros, nPend = nDia + (c.enc?.pend ?? 0); // P-2 · los encargos por contestar también esperan; su plazo es otro (hasta 24 h)
+  const nDia = pend.length + (H?.nPend ?? 0) + otros, nMay = (c.mped?.may?.hoy ?? []).filter((x) => x.estado === "espera").length, nPst = c.mped?.pst ?? 0,
+    nPend = nDia + (c.enc?.pend ?? 0) + nMay + nPst; // P-2 y P-3 · los encargos, lo pedido al por mayor y los apartados de puesto por contestar también esperan; su plazo es otro (horas)
   const out: (Bloque | null)[] = [{ type: "kpis", cols: c.desk ? "repeat(4,minmax(0,1fr))" : undefined, items: [
     { k: E2("ESPERAN TU RESPUESTA", "AWAITING YOU"), v: String(nPend), bg: nPend ? "var(--tl-ink)" : undefined, fg: nPend ? "var(--tl-white)" : undefined, bd: nPend ? "none" : undefined, sFg: "rgba(255,255,255,.65)", s: nPend ? (nDia > (c.ped?.ayudas?.length ?? 0) && (c.ped || c.mped) ? E2("responde en menos de 10 min", "reply within 10 min") : E2("responde antes de que venza", "reply before it expires")) : undefined },
     { k: E2("HOY EN TU AGENDA", "ON TODAY’S AGENDA"), v: String(nAgenda) },
@@ -114,7 +115,8 @@ export function hoyPedidos(c: Ctx): (Bloque | null)[] {
       `You cancelled ${x.cancelados} of ${x.aceptados} accepted orders in the last 30 days (${t} %). To’Latino reviews it when it goes over ${CX_ROJO_PCT} %: cancel only if there is no other way.`),
       cta: E2("Cómo funciona", "How it works"), onCta: () => window.open("/ayuda/panel-cancelar-pedido-aceptado", "_blank", "noopener") }); }
   out.push(filaEncargos(c, "hoy")); // P-2 · los encargos se cuentan aparte de los del día
-  if (pend.length || (!otros && !H?.nPend && !c.enc?.pend)) out.push({ type: "rows", k: E2("ESPERAN TU RESPUESTA", "AWAITING YOUR REPLY"), cols: cols2, items: pend });
+  if (nPst) out.push({ type: "rows", k: E2("PUESTOS DEL MERCADO", "MARKET STALLS"), items: [{ icon: "store", t: E2("Apartados en tus puestos", "Reservations at your stalls"), s: E2(`${nPst} ${nPst === 1 ? "espera" : "esperan"} tu respuesta`, `${nPst} waiting for your reply`), tag: E2("POR RESPONDER", "TO ANSWER"), tone: "action", chev: true, bd: "1.5px solid var(--tl-ink)", onClick: () => c.nav(`/panel/${d.id}/hoy/puestos`) }] });
+  if (pend.length || (!otros && !H?.nPend && !c.enc?.pend && !nMay && !nPst)) out.push({ type: "rows", k: E2("ESPERAN TU RESPUESTA", "AWAITING YOUR REPLY"), cols: cols2, items: pend });
   if (!nPend) out.push({ type: "empty", icon: "check", t: E2("Nada pendiente", "Nothing pending"), s: E2("Te avisamos al instante cuando llegue algo.", "We alert you the moment something arrives.") });
   if (H) out.push(...hoyTablero(c));
   if (agenda.length) out.push({ type: "rows", k: E2("HOY EN TU AGENDA", "TODAY’S AGENDA"), link: E2("Ver Clientes", "See Clients"), onLink: () => c.go("cli"), cols: cols2, items: agenda });

@@ -14,15 +14,16 @@ Audiencia: vecino. Tema: pedidos._
    - Si el mercado cambió una opción o su precio antes de que envíes, te pide **elegirla otra vez**: nunca se cambia sola.
 2. **Tu pedido:** cómo lo recibes (recoger gratis o envío con su costo y mínimo), **si algo no hay** (Llámame · Uno parecido, con
    mi OK · No sustituir) y una nota.
-3. **Cuándo:** hoy o mañana. Recoger cada 30 min (desde 45 min después); envío en franjas de 1 hora. Las horas llenas no salen.
-4. **Revisa y envía:** con tarjeta **se retiene** el estimado + **10 % de lo que va por peso** + el envío. **No se cobra todavía.**
+3. **Cuándo:** hoy o mañana. Recoger cada 30 min (desde 45 min después); envío en franjas de 1 hora. Las horas llenas salen tachadas y no se pueden elegir.
+4. **Revisa y envía:** con tarjeta **se retiene** el estimado (con impuesto) + **10 % de lo que va por peso** + el envío + el
+   **cargo de servicio** y, si aplica, el de **pedido pequeño**. **No se cobra todavía.**
    Si pagas con **EBT o efectivo**, elige **pagar en el mercado** (solo recoger): en la app no se retiene nada.
 
 ## Después de enviar
 - **Si el mercado no lo acepta en 10 minutos**, se cancela y **se libera todo**. Puedes cancelarlo gratis mientras no lo acepten.
 - **Lo pesan delante y con foto:** en tu pedido ves «Pediste 3 lb · pesó 2.84 lb» y la **foto de la balanza** de cada artículo.
-- **Si algo no hay**, te proponen otro con su precio: tú dices **Sí, cámbialo** o **No, quítalo**. Si no contestas en 10 minutos,
-  se quita y **no se cobra**. Sin tu OK no se sustituye nada. El sustituto también puede ser **por libra**: ves su precio por libra
+- **Si algo no hay**, el mercado lo quita (no se cobra) o te propone otro con su precio: tú dices **Sí, cámbialo** o **No, quítalo**. Si no contestas en 10 minutos,
+  se quita y **no se cobra**. Sin tu OK no se sustituye nada. Si elegiste **No sustituir**, solo lo quita. El sustituto también puede ser **por libra**: ves su precio por libra
   («$4.99/lb · 2 lb, se pesa con foto») y, si lo aceptas, lo pesan con su foto como lo demás.
 - **Está bien, cobrar:** se cobra **lo que pesó** (nunca más de lo retenido) y **se libera el resto** (3–5 días hábiles).
   Si a los **10 minutos** de mandarte el peso no lo has tocado, te llega **un recordatorio**; si sigues sin tocarlo, se cobra lo real
@@ -37,7 +38,7 @@ Cada producto trae destacado **lo que pidió** (opciones y nota) para preparar y
 **Aceptar** o **No puedo** (10 min) → por cada artículo por libra: **peso real + foto de la balanza** (obligatoria; el peso no
 puede pasar de 3 veces lo pedido) → **No hay**: quitarlo (no se cobra) o proponer otro producto (por unidad o **por libra**) →
 **Mandar al cliente**. Si el total real pasa lo retenido, sale **Pedir OK por $X más** (o corta menos): el pedido no se marca listo
-hasta que el cliente diga que está bien; si dice que no, corta menos y manda el peso otra vez → **Está listo / Va en camino** →
+hasta que el cliente diga que está bien; si dice que no, corta menos y manda el peso otra vez. Si **no quedó nada** de lo que pidió, al mandarlo el pedido se cierra solo, sin cobro, y se le avisa → **Está listo / Va en camino** →
 **Lo recogió / Entregado**.
 
 ## FAQ
@@ -45,11 +46,15 @@ hasta que el cliente diga que está bien; si dice que no, corta menos y manda el
 - **¿La nota cambia el precio?** No. Lo que cambia el precio son las opciones que dicen cuánto suman.
 - **¿Me pueden cobrar más de lo retenido?** Solo con tu OK: si pesa más, el mercado te lo pide («Pedir OK por $X más») y tú decides
   si está bien o que corten menos. Sin tu OK nunca.
-- **¿Se cobra dos veces si me piden el OK por más?** No: se retiene solo lo que falta y al final se cobra una vez lo real; lo que sobra
-  de cada retención se libera.
+- **¿Se cobra dos veces si me piden el OK por más?** No se te cobra de más: se retiene solo lo que falta. Al final se cobra lo real,
+  repartido entre las dos retenciones, así que en tu estado de cuenta pueden salir dos cargos que suman lo real; lo que sobra
+  se libera.
 - **¿Qué pasa si no contesto?** A los 10 minutos te llega un recordatorio. Si no contestas, se cobra lo real al recoger o entregar,
   nunca más de lo retenido.
-- **¿Y la comisión?** To'Latino cobra su comisión al mercado sobre lo vendido; a ti nunca se te suma nada.
+- **¿Me suman alguna comisión?** La comisión de To'Latino la paga el mercado. Si pagas con tarjeta, se te suma el **cargo de
+  servicio** de To'Latino (hoy 8 % de los productos, entre $0.99 y $4.99) y, si los productos suman menos de $12, $2.00 de
+  **pedido pequeño**. Se calculan con el estimado al enviar y los ves antes de enviar; si al final no se vende nada o te
+  devolvemos todo, también vuelven. Si pagas en el mercado (EBT o efectivo), no se suman.
 
 ## Envío con el repartidor del mercado
 Si el mercado tiene repartidores en la app To'Latino Repartidor, tu envío lo lleva uno de ellos, igual que un pedido de comida:
@@ -64,7 +69,9 @@ Si el mercado tiene repartidores en la app To'Latino Repartidor, tu envío lo ll
 - Si el mercado no tiene repartidores en la app, o el repartidor no puede terminar, lo lleva el mercado como siempre («Va en camino» →
   «Entregado») y se cobra igual al entregar.
 
-**¿Me pueden cobrar dos veces?** No: se cobra una sola vez, cuando apruebas o al «Entregado», lo que pase primero.
+**¿Me pueden cobrar dos veces?** No: lo real se cobra una sola vez, cuando apruebas o al «Entregado», lo que pase primero, y
+nunca más de lo retenido. Si diste el OK por $X más, en tu estado de cuenta pueden salir dos cargos (uno por cada retención)
+que juntos suman lo real.
 **¿Por qué me piden un código?** Es la prueba de que te llegó: así, si algo pasa, queda claro quién lo recibió.
 
 Para el mercado: con repartidores en la app (Panel › Entrega › Tus repartidores), después de pesar sale **Está listo · para el repartidor**;
@@ -77,8 +84,8 @@ estado y el mapa; **«Entregado» es suyo** (con la prueba) y ahí se cobra lo r
 |---|---|
 | El mercado lo cancela **ya aceptado**, antes de que salga | **Vuelve todo**: lo retenido se suelta, también los $X más que hubieras aprobado, y lo ya cobrado se devuelve entero. Te llega el motivo. |
 | El equipo de To'Latino lo cancela antes de que salga | Lo mismo: vuelve todo, con el motivo. |
-| **El mercado no pudo llevarlo** | **Vuelve todo**, con el envío y la propina. |
-| **Nadie lo recibió** | Se quedan cobrados solo **el envío y la propina**, porque el viaje se hizo. Los productos y su impuesto no los pagas. |
+| **El mercado no pudo llevarlo** | **Vuelve todo**, también el envío. |
+| **Nadie lo recibió** | Se queda cobrado solo **el envío**, porque el viaje se hizo. Los productos, su impuesto y los cargos de To'Latino no los pagas. |
 | **No me llegó** | Sale en tu pedido cuando lleva más de **1 hora** en camino, y si se marcó «Entregado», hasta **7 días** después. Contesta el mercado (24 horas) y, si no, lo revisa To'Latino. |
 
 - **¿Cuándo puede decir el mercado que nadie lo recibió?** Cuando su repartidor esperó 5 minutos en tu puerta, te llamó 2 veces desde la app y dejó una foto.
@@ -102,8 +109,9 @@ estado y el mapa; **«Entregado» es suyo** (con la prueba) y ahí se cobra lo r
    - If the market changed an option or its price before you send, you are asked to **choose it again**: it is never swapped on its own.
 2. **Your order:** how you get it (free pickup or delivery with its cost and minimum), **if something is out** (Call me · A similar one, with my
    OK · Do not substitute) and a note.
-3. **When:** today or tomorrow. Pickup every 30 min (starting 45 min from now); delivery in 1-hour windows. Full times don't show.
-4. **Review and send:** with a card, the estimate + **10 % of what is sold by weight** + delivery is **held**. **It is not charged yet.** If you
+3. **When:** today or tomorrow. Pickup every 30 min (starting 45 min from now); delivery in 1-hour windows. Full times show crossed out and can't be chosen.
+4. **Review and send:** with a card, the estimate (with tax) + **10 % of what is sold by weight** + delivery + the **service
+   fee** and, if it applies, the **small order fee** is **held**. **It is not charged yet.** If you
    pay with **EBT or cash**, choose **pay at the market** (pickup only): nothing is held in the app.
 
 ### After you send
@@ -111,8 +119,8 @@ estado y el mapa; **«Entregado» es suyo** (con la prueba) y ahí se cobra lo r
   they haven't accepted.
 - **They weigh it in front of you and with a photo:** in your order you see «You asked for 3 lb · it weighed 2.84 lb» and the **scale's photo**
   for each item.
-- **If something is out**, they offer another with its price: you say **Yes, swap it** or **No, remove it**. If you don't answer within 10
-  minutes, it is removed and **nothing is charged**. Nothing is substituted without your OK. The substitute can also be **by the pound**: you see
+- **If something is out**, the market removes it (not charged) or offers another with its price: you say **Yes, swap it** or **No, remove it**. If you don't answer within 10
+  minutes, it is removed and **nothing is charged**. Nothing is substituted without your OK. If you chose **Do not substitute**, it only removes it. The substitute can also be **by the pound**: you see
   its price per pound («$4.99/lb · 2 lb, weighed with a photo») and, if you accept it, they weigh it with a photo like the rest.
 - **Looks good, charge:** **what it weighed** is charged (never more than what was held) and **the rest is released** (3–5 business days). If
   **10 minutes** after the weight is sent you haven't tapped it, you get **a reminder**; if you still haven't tapped it, the real amount is
@@ -128,18 +136,22 @@ Each product highlights **what they asked for** (options and note) to prepare an
 **Accept** or **Can't** (10 min) → for each by-the-pound item: **real weight + scale photo** (required; the weight can't go over 3 times what was
 asked) → **Out of stock**: remove it (not charged) or offer another product (by the unit or **by the pound**) → **Send to the client**. If the
 real total goes over what was held, **Ask OK for $X more** appears (or cut less): the order isn't marked ready until the customer says it's fine;
-if they say no, cut less and send the weight again → **It's ready / On the way** → **Picked up / Delivered**.
+if they say no, cut less and send the weight again. If **nothing is left** of what they ordered, sending it closes the order with no charge and lets them know → **It's ready / On the way** → **Picked up / Delivered**.
 
 ### FAQ
 - **Can I order two cuts of the same product?** Yes: choose one, add it, then add again with the other. They show as two lines.
 - **Does the note change the price?** No. Only options that say how much they add change the price.
 - **Can they charge me more than what was held?** Only with your OK: if it weighs more, the market asks you («Ask OK for $X more») and you decide
   whether it's fine or they should cut less. Never without your OK.
-- **Am I charged twice if they ask for my OK for more?** No: only what is missing is held and at the end the real amount is charged once; what is
-  left over from each hold is released.
+- **Am I charged twice if they ask for my OK for more?** You are not overcharged: only what is missing is held. At the end the real amount is
+  charged, split between the two holds, so your statement may show two charges that add up to the real amount; what is left
+  over is released.
 - **What happens if I don't answer?** At 10 minutes you get a reminder. If you don't answer, the real amount is charged at pickup or delivery,
   never more than what was held.
-- **What about the fee?** To'Latino charges its fee to the market on what was sold; nothing is ever added to you.
+- **Is any fee added to me?** To'Latino's commission is paid by the market. If you pay by card, To'Latino's **service fee** is
+  added (today 8% of the products, between $0.99 and $4.99) and, if the products add up to less than $12, a $2.00 **small
+  order fee**. They are worked out on the estimate when you send, and you see them before you send; if in the end nothing is
+  sold or we refund everything, they come back too. If you pay at the market (EBT or cash), they are not added.
 
 ### Delivery with the market's driver
 If the market has drivers in the To'Latino Driver app, one of them brings your delivery, just like a food order:
@@ -154,7 +166,9 @@ If the market has drivers in the To'Latino Driver app, one of them brings your d
 - If the market has no drivers in the app, or the driver cannot finish, the market delivers it as always ("On the way" → "Delivered") and it is
   charged the same way at delivery.
 
-**Can I be charged twice?** No: it is charged once, when you approve or at "Delivered", whichever comes first.
+**Can I be charged twice?** No: the real amount is charged once, when you approve or at "Delivered", whichever comes first,
+and never more than what was held. If you gave your OK for $X more, your statement may show two charges (one per hold) that
+together add up to the real amount.
 **Why do they ask me for a code?** It is the proof it reached you: if something happens, it is clear who received it.
 
 For the market: with drivers in the app (Dashboard › Delivery › Your drivers), after weighing you get **Ready · for the driver**; on the order:
@@ -167,8 +181,8 @@ when you hand over the order (or tap **Already handed over**). Once the driver h
 |---|---|
 | The market cancels it **after accepting**, before it leaves | **Everything comes back**: the hold is released, including the $X more you may have approved, and anything already charged is refunded in full. You get the reason. |
 | The To'Latino team cancels it before it leaves | The same: everything comes back, with the reason. |
-| **The market could not deliver it** | **Everything comes back**, delivery fee and tip included. |
-| **Nobody received it** | Only **the delivery fee and the tip** stay charged, because the trip was made. You do not pay for the products or their tax. |
+| **The market could not deliver it** | **Everything comes back**, delivery fee included. |
+| **Nobody received it** | Only **the delivery fee** stays charged, because the trip was made. You do not pay for the products, their tax or To'Latino's fees. |
 | **It never arrived** | It shows on your order once it has been on its way for more than **1 hour** and, if it was marked "Delivered", up to **7 days** later. The market replies (24 hours) and, if not, To'Latino reviews it. |
 
 - **When can the market say nobody received it?** When its driver waited 5 minutes at your door, called you 2 times from the app and left a photo. If any of

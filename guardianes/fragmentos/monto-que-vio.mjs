@@ -12,6 +12,7 @@ const PIDE = /\bretener(?:Pedido|Plataforma|Mas|Falta|Tramo|OtraVez)?\(|\banotar
 const OTRA = {
   "pedir.ts:crearPedido": /if \(!precioVistoVale\(p\.visto, precio\)\) \{/,
   "apartados-encargo.ts:encargar": /if \(f\.visto !== cta\.total\) return no\(/,
+  "mayoreo.ts:crearPedidoMayoreo": /if \(p\.total !== est\) alto\(/,
   "envios.ts:aceptarPrecio": /if \(t\.v !== Math\.round\(Number\(version\)\)\) \{/,
   "evento-privado.ts:aceptarEvp": /if \(q\.v !== Math\.round\(Number\(version\)\) \|\|/,
   "mandao-cliente.ts:reintentarMandao": /if \(p\.cents !== precioVistoCents\) return \{ ok: false/,

@@ -19,7 +19,7 @@ const limpio = (t: Bi): Bi => ({ es: t.es.trim(), en: t.en.trim() });
 export async function cierreDelCliente(userId: string, numero: string): Promise<CierreCliente | null> {
   const o = (await db().query<{ id: string; kind: string; por: string | null; m: string | null; det: { cxNeg?: { m: string; t: string | null }; cxEq?: { m: string; t: string | null } }; pago: boolean; enc: boolean }>(
     `select o.id::text, o.kind, o.cancelled_by as por, o.cancel_reason as m, o.details as det, o.pay_mode = 'app' as pago, exists (select 1 from operation_encargos e where e.operation_id = o.id) as enc
-       from operations o where o.number = $1 and o.user_id = $2 and o.status = 'cancelled' and o.kind in ('order', 'market_order', 'hold')`, [numero, userId])).rows[0];
+       from operations o where o.number = $1 and o.user_id = $2 and o.status = 'cancelled' and o.kind in ('order', 'market_order', 'hold') and not o.mayoreo`, [numero, userId])).rows[0];
   if (o?.kind === "order") {
     const t = (await cierreTarde({ usuario: userId }, numero))?.cliente;
     if (t) return { noEntregado: null, por: "negocio", motivo: MOTIVO_TARDE_L[t.m], dinero: t.dinero, tarde: t };
