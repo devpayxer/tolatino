@@ -2506,6 +2506,9 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9k** · Rojas una vez y verdes al repetir en base limpia, sin causa (24 dic): din9paga y prov9v.
 - [ ] **→ 9k** · Pruebas de Fiestas (24 dic): fiestas-sin-cambios sale roja (26/27) si alta-respuestas corrió antes en la misma base: compara también el negocio que esa prueba dejó publicado, y su servicio, creado con el catálogo encendido, pide ubicación al encenderlo. En base recién sembrada da 27/27. Que la foto mire solo negocios de la semilla.
 - [ ] **→ 9k** · a2-ui-panel en iPhone SE con WebKit (24 dic): sin confirmar. Lo confirma la próxima corrida con los anchos extremos.
+- [ ] **→ 9k** · Pruebas inestables vistas el 24 dic (corrida 51569437108), ya arregladas; se cierra con tres corridas seguidas en verde:
+      `beta8f` («la respuesta no espera a simbolizar» comparaba dos relojes, 1 ms; y agitaba antes de que la app escuchara, de ahí el TimeoutError) y
+      `barr9t9b` (los errores que otra prueba dejó sin avisar llenaban el lote de diez).
 - [ ] **→ 9b** · **BLOQUEA ENCENDER Iglesias y Noche** (23 dic): el Super Admin ve el programa por noche, las fechas especiales y el enlace de transmisión, pero no puede ocultar uno suelto; falta esa acción (cierres Ig-8 y No-9).
 - [ ] **→ 9b** · **Mi casa (H-7)** (23 dic): no guarda fotos ni recibos.
 - [ ] **→ 9b** · **Mi casa y Mis vehículos** (23 dic): el texto de un recordatorio escrito por la persona se ve en el registro de Notificaciones del Super Admin.
