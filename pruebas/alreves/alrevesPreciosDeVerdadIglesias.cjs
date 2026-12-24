@@ -23,7 +23,7 @@ const casos = [
   [M, 'template_id, sell on items', 'template_id on items', 'nadie lo quita'],
   [M, 'or not fe_item_cabe(new.business_id', 'or not fe_forma_cabe(new.business_id', 'items_fe_forma rechaza'],
   [AC, "in ('pcaja', 'pieza') and not fe_item_cabe(", "in ('pcaja', 'pieza') and not fe_mal(", '«Mostrar» dice claro'],
-  [AC, 'cents2 > 0 && (antes0?.cents !== cents2 ||', 'cents2 > 0 && (true ||', 'cambia solo con un precio'],
+  [AC, 'cents2 > 0 && (era?.cents !== cents2 ||', 'cents2 > 0 && (true ||', 'cambia solo con un precio'],
   [SE, '(forma === "curso" || forma === "don") && r.mixta', 'forma === "curso" && r.mixta', '«Apoyo al coro» en «tienda e iglesia» (a mano): sale como donativo y no se deja guardar así'],
   [CO, 'h.kind === "tienda" && !h.mixta)', 'h.kind === "tienda")', 'se enseña como precio solo en una tienda'],
   [CO, 'x.tipo === "tienda" && h.conCaja', 'x.tipo === "tienda" && h.kind === "tienda"', '«Medalla antigua» en «iglesia y tienda» (tienda): sale como donativo'],

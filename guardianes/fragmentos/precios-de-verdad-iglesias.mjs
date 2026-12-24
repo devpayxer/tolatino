@@ -75,7 +75,7 @@ export function preciosDeVerdadIglesias({ readFileSync, readdirSync, falla, ulti
     if (!/^apps\/web\/.*\.tsx?$/.test(f) || f === SV || !readFileSync(f, "utf8").includes("limpiarFe(")) continue;
     const t = sinComent(f), n = (t.match(/\blimpiarFe\(/g) ?? []).length;
     if (f === ALTA) { if (n !== 1 || !/limpiarFe\(forma, cents, a0, forma === "tot"\)/.test(t)) falla(G, f, 0, "el alta usa limpiarFe solo con la forma de la plantilla"); continue; }
-    if (f !== AC || n !== 1 || !/const familia = rub === "fe" \? await \(await import\("@\/lib\/fe"\)\)\.familiaFe\(c, a\.negocio\.id, itemId, p\?\.k, \{ es: name, en \}\) : null;/.test(t) || !/limpiarFe\(p\?\.k, Math\.round\(Number\(p\?\.price\) \* 100\), p\?\.a, fun, familia\)/.test(t))
+    if (f !== AC || n !== 1 || !/const familia = rub === "fe" \? await \(await import\("@\/lib\/fe"\)\)\.familiaFe\(c, a\.negocio\.id, itemId, p\?\.k, \{ es: name, en \}\) : null;/.test(t) || !/limpiarFe\(p\?\.k, centavosDe\(p\?\.price\), p\?\.a, fun, familia\)/.test(t))
       falla(G, f, 0, "quien guarda un servicio de Iglesias le dice a limpiarFe la familia que calculó el servidor (familiaFe)");
   }
   // (3)
@@ -92,7 +92,7 @@ export function preciosDeVerdadIglesias({ readFileSync, readdirSync, falla, ulti
   if (!/add column if not exists rep_countries jsonb not null default '\[\]'::jsonb/.test(migs)) falla(G, MD, 0, "los países de repatriación nacen vacíos: nadie inventa días");
   if (!/svc_attrs->>'fe' in \('pcaja', 'pieza'\) and not fe_item_cabe\(i\.business_id, i\.svc_attrs->>'fe', i\.subcategory_id, i\.template_id\)`, \[a\.negocio\.id, itemId\]\)\)\.rowCount\)\s*return no\(\"Ese precio es de una tienda/.test(sinComent(AC))) falla(G, AC, 0, "«Mostrar» dice claro que ese precio ya no cabe en el negocio");
   if (!/if \(r\.sub && r\.sub !== "tienda" && r\.sub !== "fun"\) return r\.sub;\s*const s = nombreSacro\(nombre\)[^\n]*\n\s*if \(s\) return s;/.test(sinComent(SE))) falla(G, SE, 0, "familiaFe: primero la subcategoría del servicio, luego el nombre");
-  if (!/cents2 > 0 && \(antes0\?\.cents !== cents2 \|\|/.test(sinComent(AC)) || !/if \(it\.cents !== v\) await tocarLista/.test(sinComent(SE))) falla(G, AC, 0, "la fecha de la lista cambia solo con un precio");
+  if (!/cents2 > 0 && \(era\?\.cents !== cents2 \|\|/.test(sinComent(AC)) || !/if \(it\.cents !== v\) await tocarLista/.test(sinComent(SE))) falla(G, AC, 0, "la fecha de la lista cambia solo con un precio");
   // La ficha, el panel y el 360 enseñan lo mismo: los tres preguntan a cajaAlLeer con lo que es el lugar, y usan su respuesta.
   for (const [f, re] of [[PU, /const fe = cajaAlLeer\(h, \{ \.\.\.x, k, fe: fe0, tipo \}\) \? "pcaja" : fe0;/], [SV, /\.\.\.\(fe && cajaAlLeer\(fe, \{ k: s\.k, fe: s\.a\?\.fe, cents: s\.cents, tipo, name: s\.name \}\) \? \{ k: "fijo", a: \{ \.\.\.s\.a, fe: "pcaja" as const \} \} : \{\}\)/],
     [AN, /\(hFe && CFe\.cajaAlLeer\(hFe, \{[^\n]*\}\) \? \{ \.\.\.x, a: \{ \.\.\.x\.a, fe: "pcaja" \} \} : x\)/]])

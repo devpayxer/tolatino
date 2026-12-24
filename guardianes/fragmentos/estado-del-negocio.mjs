@@ -11,7 +11,7 @@ export const NOMBRE = G;
 const D = "apps/web/app/panel/acciones-direccion.ts", P = "apps/web/app/(app)/publica/acciones.ts", M = "packages/db/migrations/0782_estado_del_negocio.sql", L = "apps/web/lib/direcciones.ts";
 const ESCRIBE = {
   [D]: ["await c.query(`update businesses set state = $2::text where id = $1`, [negocio, estado]);", "const estado = u.hallada ? u.estado : b.estado;", "const u = await puntoFinal(c, calle, zip, pin);", "JSON.stringify({ address: b.address, estado: b.estado, lat: b.lat, lng: b.lng })", "JSON.stringify({ address, estado, lat: u.lat, lng: u.lng, calidad: u.calidad })"],
-  [P]: ["state = coalesce(state, $4::text) where id = $1`, [slug, pt.lng, pt.lat, pt.estado]", "if (!u.error && u.lat != null && u.lng != null) pt = { lat: u.lat, lng: u.lng, estado: u.hallada ? u.estado : null }", "s.estado === loc.c.state) pt = { lat: s.lat, lng: s.lng, estado: s.estado }"],
+  [P]: ["state = coalesce(state, $4::text) where id = $1`, [slug, pt.lng, pt.lat, pt.estado]", "u.lat != null && u.lng != null ? { lat: u.lat, lng: u.lng, estado: u.hallada ? u.estado : null } : null", "s.estado === centro.state ? { lat: s.lat, lng: s.lng, estado: s.estado } : null"],
 };
 /* Las veces que un texto escribe businesses.state: en el «set» de un update (hasta su where), o en las columnas de un insert. */
 const escrituras = (t) => [...t.matchAll(/\bupdate\s+(?:only\s+)?(?:public\.)?businesses\b(?:\s+(?:as\s+)?(?!set\b)\w+)?\s+set\b([\s\S]*?)(?:\bwhere\b|`|;)/gi), ...t.matchAll(/\binsert\s+into\s+(?:public\.)?businesses\s*(?:as\s+\w+\s*)?\(([^)]*)\)/gi)]

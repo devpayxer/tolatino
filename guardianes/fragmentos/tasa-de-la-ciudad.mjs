@@ -30,7 +30,7 @@ export function tasaDeLaCiudad({ readFileSync, readdirSync, existsSync, falla, u
   const PONE = "create trigger businesses_mismo_estado before insert or update of state, city_id on businesses for each row when (new.state is not null) execute function businesses_mismo_estado();", i = todo.lastIndexOf(PONE);
   if (i < 0 || /drop\s+trigger\s+(if\s+exists\s+)?businesses_mismo_estado|disable\s+trigger\s+(businesses_mismo_estado|all|user)\b/i.test(todo.slice(i + PONE.length).replace(/disable trigger[^;]*on (?!businesses)[^;]*;/gi, ""))) falla(G, M, 0, "el disparador del candado (businesses_mismo_estado) ya no está puesto");
   if (!sinComent(D).includes("if (u.estado && u.estado !== b.deCiudad) return no(")) falla(G, D, 0, "guardar la dirección ya no rechaza una de otro estado");
-  const pp = sinComent(P); if (!pp.includes("otro = !u.error && !!u.estado && u.estado !== loc.c.state;") || !pp.includes("if (otro) throw new AltaCatNo(")) falla(G, P, 0, "el alta ya no rechaza una dirección de otro estado");
+  const pp = sinComent(P); if (!pp.includes('return u.error ? null : u.estado && u.estado !== centro.state ? "otro"') || !pp.includes('if (pt === "otro") throw new AltaCatNo(')) falla(G, P, 0, "el alta ya no rechaza una dirección de otro estado");
   // Una función de la base que lea la regla pregunta también.
   for (const [x, t] of T) for (const m of t.matchAll(/create\s+or\s+replace\s+function\s+(\w+)[\s\S]*?\$\$([\s\S]*?)\$\$/gi)) if (/\b(from|join)\s+tax_rules\b/i.test(m[2]) && !/ciudad_da_tasa\(/.test(m[2])) falla(G, `${DM}/${x}`, 0, `${m[1]}: lee el impuesto de la ciudad sin preguntar si el negocio está en su estado`);
 }

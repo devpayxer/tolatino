@@ -12,7 +12,7 @@ const casos = [
   [D, 'const estado = u.hallada ? u.estado : b.estado;', 'const estado = u.estado;', SALE],
   [P, 'estado: u.hallada ? u.estado : null }', 'estado: u.estado }', SALE],
   [P, 'pt.lat, pt.estado]', 'pt.lat, d.estado]', SALE],
-  [P, 's.estado === loc.c.state) pt', 'true) pt', SALE],
+  [P, 's.estado === centro.state ? {', 'true ? {', SALE],
   [P, 'address, address_ref, works_from_home, service_radius_mi, phone,', 'address, state, address_ref, works_from_home, service_radius_mi, phone,', OTRO],
   [O, 'import "server-only";', 'import "server-only";\nexport const otra = "update businesses set state = $2 where id = $1";', OTRO],
   [O, 'import "server-only";', 'import "server-only";\nexport const otra = `update businesses b set name = $3,\n  state = $2 where b.id = $1`;', OTRO],

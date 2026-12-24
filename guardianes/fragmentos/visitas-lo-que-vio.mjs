@@ -12,7 +12,7 @@ export function visitasLoQueVio({ falla, sinComent }) {
   // El teléfono.
   const det = v.slice(v.indexOf("export async function visDetalle("));
   pide(/if \(soloLlamada\(queDe\(o\)\) && confirmada && !o\.pausa && !soloLectura\(\)\) \{/.test(det) && /const confirmada = o\.status === "confirmed";/.test(det), V, "el teléfono, solo en una llamada confirmada, sin pausa y fuera de la vista del equipo");
-  pide(/select u\.phone as tel [^`]*o\.business_id = \$2 and o\.kind = 'visit' and o\.status = 'confirmed' and u\.phone_verified_at is not null`/.test(det) && /if \(tel\) await db\(\)\.query\(`insert into audit_entries [^`]*'vis\.ver_telefono'/.test(det), V, "la consulta del teléfono exige su negocio y confirmada, y cada vista queda auditada");
+  pide(/select case when \$\{VE_TELEFONO\("o"\)\} then u\.phone end as tel [^`]*o\.business_id = \$2 and o\.kind = 'visit' and o\.status = 'confirmed' and u\.phone_verified_at is not null`/.test(det) && /if \(tel\) await db\(\)\.query\(`insert into audit_entries [^`]*'vis\.ver_telefono'/.test(det), V, "la consulta del teléfono exige su negocio y confirmada, y cada vista queda auditada");
   pide((v.match(/u\.phone\b/g) ?? []).length === 1, V, "el teléfono de la persona se lee en un solo sitio (el detalle)");
   // Lo que vio.
   const ped = v.slice(v.indexOf("export async function pedirVisita("), v.indexOf("export const EN_PAUSA")), a = ped.search(/if \(f\.visto !== vistoDe\(it\.copia\)\) \{ await c\.query\("rollback"\); return no\(/), b = ped.indexOf("insert into operations (");

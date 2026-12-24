@@ -20,7 +20,7 @@ const casos = [
   [M, 'select tolatino_privilegios();', 'drop trigger businesses_mismo_estado on businesses;\nselect tolatino_privilegios();', 'el disparador del candado'],
   [M, 'select tolatino_privilegios();', 'create or replace function otra() returns int language sql as $$ select parts_bp from tax_rules limit 1 $$;\nselect tolatino_privilegios();', LEE],
   ['apps/web/app/panel/acciones-direccion.ts', 'if (u.estado && u.estado !== b.deCiudad) return no(', 'if (u.hallada && u.estado !== b.deCiudad) return no(', 'guardar la dirección ya no rechaza'],
-  ['apps/web/app/(app)/publica/acciones.ts', 'if (otro) throw new AltaCatNo(', 'if (false) throw new AltaCatNo(', 'el alta ya no rechaza'],
+  ['apps/web/app/(app)/publica/acciones.ts', 'if (pt === "otro") throw new AltaCatNo(', 'if (false) throw new AltaCatNo(', 'el alta ya no rechaza'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {
