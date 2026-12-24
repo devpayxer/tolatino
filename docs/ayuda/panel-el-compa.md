@@ -32,7 +32,7 @@ Teléfono y escritorio. Versión: 11 nov 2026. Audiencia: negocio. Tema: panel._
 | Eres del equipo con algunas partes del panel | Solo conoce y te lleva a lo que tú puedes abrir. Si preguntas por algo de otra parte, te dice **Eso lo ve el dueño del negocio**, sin enlace. |
 | Algo de dinero que no cuadra | Pasa tu caso a Soporte con el resumen (si tu parte del panel incluye Cobros y plan; si no, te dice que eso lo ve el dueño). |
 | Transferir o reclamar el negocio, una sanción o algo que crees falso en tu página | Pasa tu caso a Soporte con el resumen. |
-| Escribes un número de tarjeta, una cuenta del banco o una contraseña | Se tapa antes de guardarse y no le llega a la IA. Nunca te los pedimos. |
+| Escribes un número de tarjeta, una cuenta del banco o una contraseña | Tapamos lo que reconocemos antes de guardarlo y de que llegue a la IA; no los escribas. Nunca te los pedimos. |
 | El Compa no sabe la respuesta | Te dice «No tengo ese dato» y puedes tocar **Con una persona**. |
 | La IA tarda o falla | Contestan reglas fijas con la ayuda del panel (dice **EL COMPA · SIN IA**). |
 | To'Latino pausó El Compa o llegó al tope de gasto del mes | La pantalla dice «El Compa no está disponible ahora» y te lleva a **Ayuda y Soporte**. El resto del panel funciona igual. |
@@ -78,7 +78,7 @@ Teléfono y escritorio. Versión: 11 nov 2026. Audiencia: negocio. Tema: panel._
 | You are on the team with some parts of the dashboard | It only knows and takes you to what you can open. If you ask about something in another part, it says **The business owner handles that**, without a link. |
 | Something about money that does not add up | It passes your case to Support with the summary (if your part of the dashboard includes Payouts and plan; if not, it tells you the owner handles that). |
 | Transferring or claiming the business, a sanction or something you think is false on your page | It passes your case to Support with the summary. |
-| You type a card number, a bank account or a password | It is covered before being saved and does not reach the AI. We never ask you for them. |
+| You type a card number, a bank account or a password | We cover what we recognize before it is saved and reaches the AI; do not type them. We never ask you for them. |
 | El Compa does not know the answer | It tells you «I don't have that information» and you can tap **Talk to a person**. |
 | The AI is slow or fails | Fixed rules answer with the dashboard help (it says **EL COMPA · NO AI**). |
 | To'Latino paused El Compa or the monthly spending cap was reached | The screen says «El Compa is not available right now» and takes you to **Help and Support**. The rest of the dashboard works the same. |

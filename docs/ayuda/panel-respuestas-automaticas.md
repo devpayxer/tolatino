@@ -52,7 +52,7 @@ Mensajes en el equipo. Teléfono y escritorio. Versión: 23 nov 2026. Audiencia:
 | Pide un descuento, que le guardes algo, si hay lugar, una devolución | «Eso lo decide {tu negocio}: le pasé tu mensaje…» y te llega el aviso. |
 | Pregunta algo que no está en tu página | «No tengo ese dato. Le pasé tu mensaje a {tu negocio}…» y te llega el aviso. |
 | El cliente escribe muchos mensajes seguidos sin que tú contestes | El Compa contesta como mucho 6 seguidos; el último ya es «Le paso tu mensaje…» y después espera a que contestes. |
-| El cliente escribe un número de seguro social, una tarjeta o una contraseña | Se tapa antes de llegar a la IA. |
+| El cliente escribe un número de seguro social, una tarjeta o una contraseña | Tapamos lo que reconocemos antes de que llegue a la IA. |
 | Tu plan pasa a Free | Deja de contestar; tus clientes reciben tu respuesta fija, si la tienes. |
 | To'Latino lo apagó en tu negocio | Ves «To'Latino apagó las respuestas automáticas de tu negocio» con el motivo y no lo puedes encender. Si crees que es un error, escríbele a Soporte. |
 | Un cliente reporta una respuesta de El Compa | To'Latino la revisa; puede apagar El Compa en esa conversación o en tu negocio. |
@@ -65,8 +65,8 @@ Mensajes en el equipo. Teléfono y escritorio. Versión: 23 nov 2026. Audiencia:
 ## Preguntas frecuentes
 - **¿El Compa le contesta a mis clientes con mi nombre?** No. Siempre dice que es El Compa, el asistente de IA de tu negocio.
 - **¿Puede confirmar una reservación o un pedido?** No. Las reservaciones y los pedidos los confirmas tú desde tu panel.
-- **¿Qué ve la IA?** Solo tu página pública y la conversación con ese cliente (tapada). Nunca a otros clientes ni tus cobros. Eso va a un
-  proveedor de IA (Anthropic) en EE. UU. para contestar; los teléfonos que el cliente escriba en el mensaje no se tapan.
+- **¿Qué ve la IA?** Solo tu página pública y la conversación con ese cliente (tapamos lo que reconocemos). Nunca a otros clientes ni tus cobros.
+  Eso va a un proveedor de IA (Anthropic) en EE. UU. para contestar; los teléfonos que el cliente escriba en el mensaje no se tapan.
 - **¿Cuesta algo?** Es parte de Pro.
 - **¿Sugerir respuesta envía algo?** No. Solo escribe el borrador en tu campo.
 - **¿Cómo conecto mi WhatsApp?** Escríbele a Soporte: To'Latino conecta tu número de WhatsApp Business. Después lo enciendes en Por dónde.
@@ -122,7 +122,7 @@ Mensajes en el equipo. Teléfono y escritorio. Versión: 23 nov 2026. Audiencia:
 | They ask for a discount, for you to hold something, if there is room, a refund | «{your business} decides that: I passed your message on…» and you get the notice. |
 | They ask something that is not on your page | «I don't have that information. I passed your message to {your business}…» and you get the notice. |
 | The customer writes many messages in a row and you do not reply | El Compa replies to at most 6 in a row; the last one is already «I'm passing your message on…» and then it waits for you to reply. |
-| The customer types a Social Security number, a card or a password | It is covered before reaching the AI. |
+| The customer types a Social Security number, a card or a password | We cover what we recognize before it reaches the AI. |
 | Your plan goes to Free | It stops replying; your customers get your fixed reply, if you have it. |
 | To'Latino turned it off for your business | You see «To'Latino turned off auto-replies for your business» with the reason and you cannot turn it on. If you think it is a mistake, write to Support. |
 | A customer reports an El Compa reply | To'Latino reviews it; it can turn El Compa off in that conversation or in your business. |
@@ -135,8 +135,8 @@ Mensajes en el equipo. Teléfono y escritorio. Versión: 23 nov 2026. Audiencia:
 ### FAQ
 - **Does El Compa reply to my customers under my name?** No. It always says it is El Compa, your business's AI assistant.
 - **Can it confirm a reservation or an order?** No. You confirm reservations and orders from your dashboard.
-- **What does the AI see?** Only your public page and the conversation with that customer (covered). Never other customers or your payouts. That
-  goes to an AI provider (Anthropic) in the US to answer; phone numbers the customer writes in the message are not covered.
+- **What does the AI see?** Only your public page and the conversation with that customer (we cover what we recognize). Never other customers or
+  your payouts. That goes to an AI provider (Anthropic) in the US to answer; phone numbers the customer writes in the message are not covered.
 - **Does it cost anything?** It is part of Pro.
 - **Does Suggest a reply send anything?** No. It only writes the draft in your field.
 - **How do I connect my WhatsApp?** Write to Support: To'Latino connects your WhatsApp Business number. Afterward you turn it on in Where.
