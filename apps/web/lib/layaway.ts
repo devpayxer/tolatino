@@ -145,6 +145,10 @@ export async function pagarCuota(userId: string, numero: string, pm: string, vis
   if (!NUM.test(String(numero)) || typeof pm !== "string" || !/^pm_[A-Za-z0-9_]{3,80}$/.test(pm)) return no("Elige la tarjeta con que pagas.", "Choose the card you pay with.");
   const x = await opDe("o.number = $1 and o.user_id = $2", [numero, userId]);
   if (!x) return no("Ese plan no existe.", "That plan does not exist.");
+  // La que ya está pagada lo dice aunque la tienda ya no acepte tarjeta. Con el plan bloqueado se vuelve a mirar abajo.
+  const seq = cuotaValida(visto?.seq) ? visto!.seq : null;
+  const antes = seq ? await tx(async (c) => { await ponerAcceso(c, { usuario: userId }); const p = await cuotaPagada(c, x.plan, seq); if (p) await soltarVerificada(c, x, userId, seq); return p; }) : null;
+  if (antes) return { ok: true, ya: true, ...antes };
   const cob = await import("./cobros"), T = await cob.tarjetaDe(x.biz);
   if (!T.on || !T.cuenta) return no("La tienda no está cobrando con tarjeta ahora. Paga en la tienda.", "The store is not taking cards right now. Pay at the store.");
   // 26 nov · La retención recién creada y de quién es: si el pago no se guarda, se suelta por cobros › soltarSuelta (alerta si Stripe no la suelta).

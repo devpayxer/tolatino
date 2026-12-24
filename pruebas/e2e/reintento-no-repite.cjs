@@ -65,6 +65,10 @@ const persona = async (nom) => {
       ok(await p.pagos() === 1 && await p.estados() === 'waived,paid,due', 'un cobro, y la cuota siguiente sigue por pagar', await p.estados());
       const dos = await Promise.all([LAY.pagarCuota(C.id, p.num, C.pm, { seq: 2, monto: 4000 }), LAY.pagarCuota(C.id, p.num, C.pm, { seq: 2, monto: 4000 })]);
       ok(dos.some((x) => x.ok) && await p.pagos() === 2 && await p.estados() === 'waived,paid,paid', 'dos toques a la vez en la última: un cobro más, no dos', dos);
+      await db.query(`update stripe_accounts set charges_enabled = false where business_id = $1`, [T]);
+      const sinTarjeta = await LAY.pagarCuota(C.id, p.num, C.pm, { seq: 2, monto: 4000 }), sinPagar = await LAY.pagarCuota(C.id, (await plan()).num, C.pm, { seq: 1, monto: 4000 });
+      ok(sinTarjeta.ok && sinTarjeta.ya === true && sinTarjeta.monto === 4000 && await p.pagos() === 2 && !sinPagar.ok && /no está cobrando con tarjeta/.test(sinPagar.msg.es), 'la tienda dejó de aceptar tarjeta: la ya pagada dice que ya estaba; otra, que pague en la tienda', { sinTarjeta, sinPagar });
+      await db.query(`update stripe_accounts set charges_enabled = true where business_id = $1`, [T]);
       const t = await plan();
       const s1 = await LAY.pagoEnTienda(T, t.num, 1, DU.id), s2 = await LAY.pagoEnTienda(T, t.num, 1, DU.id);
       ok(s1.ok && !s1.ya && s2.ok && s2.ya === true && await t.estados() === 'waived,waived,due', '«Pagó en la tienda» dos veces anota una', { s1, s2 });

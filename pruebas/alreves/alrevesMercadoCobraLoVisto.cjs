@@ -18,8 +18,8 @@ const casos = [
   [ME, 'luego = si ? await corregir(c, o, numero, { usuario: userId }) :', 'luego = si ? null :', 'decidirSustituto: cambia un pedido'],
   [ME, '    luego = await corregir(c, o, numero, { negocio });\n    return', '    return', 'noHay: cambia un pedido'],
   // 24 dic (segunda revisión) · Lo que se suelta, se espera; y lo que quedó a medias lo termina el barrido.
-  [ME, 'soltada = vistaSoltada(await cierra());', '', 'el pedido que se cierra sin nada suelta la tarjeta'],
-  [ME, 'soltada = vistaSoltada(await cierra());', 'void cierra();', 'el pedido que se cierra sin nada suelta la tarjeta'],
+  [ME, 'soltada = vistaSoltada(D[0]); dice = {', 'dice = {', 'el pedido que se cierra sin nada suelta la tarjeta'],
+  [ME, 'const D = await cierra(), n = dineroNegocio(D);', 'void cierra(); const D: DevCancelar[] = [], n = dineroNegocio(D);', 'el pedido que se cierra sin nada suelta la tarjeta'],
   [ME, '    if (luego) await luego();\n', '', 'vencerMercado: el pedido que se cierra solo'],
   [ME, '    if (luego) await luego();\n', '    if (luego) void luego();\n', 'vencerMercado: el pedido que se cierra solo'],
   [ME, 'return async () => { await soltarMarcadas(L); await', 'return async () => { await', 'borra el OK de antes'],

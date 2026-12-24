@@ -71,14 +71,16 @@ export async function barrerEntregasTarde(): Promise<void> {
    negocio, una vez, a la hora; al equipo, una alerta a las 3, que se cierra sola cuando el pedido sale o se cierra. El negocio lo termina con lo que ya tiene (entregarlo o cancelarlo, que suelta lo retenido):
    aquí no se cobra ni se suelta nada. Lo que lleva DoorDash tiene su propio barrido. */
 export const SIN_CERRAR_SQL = `(o.kind = 'market_order' and not o.mayoreo and o.status = 'confirmed' and o.stage is distinct from 'on_the_way' and not ${CON_DOORDASH_SQL})`;
+/* Su hora, con los minutos de más que pidió el mercado. */
+const SU_HORA = `coalesce(o.scheduled_at + make_interval(mins => o.extra_min), o.sent_at)`;
 export async function barrerMercadoSinCerrar(): Promise<void> {
   const U = await import("./barrido-uno"), B = new U.Fallos("mercadoSinCerrar");
   await B.uno("avisar", () => U.porTandas(B, TANDA, async (vistos) => (await db().query<Fila>(
-    `select x.* from (select o.id::text, o.number as numero, o.kind, o.business_id as biz, b.name as negocio, o.city_id as ciudad, coalesce(o.total_cents, 0) as total, extract(epoch from now() - coalesce(o.scheduled_at, o.sent_at))::float8 / 3600 as horas,
+    `select x.* from (select o.id::text, o.number as numero, o.kind, o.business_id as biz, b.name as negocio, o.city_id as ciudad, coalesce(o.total_cents, 0) as total, extract(epoch from now() - ${SU_HORA})::float8 / 3600 as horas,
             exists (select 1 from notif_once n where n.key = 'merc_abierto:' || o.id) as aviso, exists (select 1 from money_alerts a where a.kind = 'entrega_stuck' and a.subject_id = 'abierto:' || o.id) as alerta,
-            coalesce(o.scheduled_at, o.sent_at) + make_interval(hours => ${CAMINO_EQUIPO_HORAS}) <= now() as equipo
+            ${SU_HORA} + make_interval(hours => ${CAMINO_EQUIPO_HORAS}) <= now() as equipo
        from operations o join businesses b on b.id = o.business_id
-      where o.kind = 'market_order' and ${SIN_CERRAR_SQL} and coalesce(o.scheduled_at, o.sent_at) + make_interval(hours => ${CAMINO_AVISO_HORAS}) <= now() and not (o.id = any($1::bigint[]))) x
+      where o.kind = 'market_order' and ${SIN_CERRAR_SQL} and ${SU_HORA} + make_interval(hours => ${CAMINO_AVISO_HORAS}) <= now() and not (o.id = any($1::bigint[]))) x
       where not x.aviso or (x.equipo and not x.alerta) order by x.horas desc, x.id limit ${TANDA}`, [vistos])).rows, (x) => x.id, async (x) => {
     const tiempo = hace(x.horas);
     if (!x.aviso) await B.uno(`aviso ${x.id}`, async () => {

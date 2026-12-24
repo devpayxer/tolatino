@@ -589,7 +589,7 @@ export async function soltarSuelta(pi: string, x: ContextoSuelta): Promise<Suelt
    Vuelve solo, y nada más:
    - la renta cobrada cuando el apartado ya estaba cancelado o vencido y nadie se la llevó (RENTA_NO_SALIO);
    - el depósito que al soltarlo ya estaba cobrado: el de un «La recogió» que no se cobró, el de una renta que no salió, o el de una que volvió a tiempo, sin
-     daño ni días tarde (RENTA_SIN_DEUDA);
+     daño ni días tarde, ni nada de eso por decidir (S-86: los días tarde pedidos o en desacuerdo, la diferencia entre las dos versiones) (RENTA_SIN_DEUDA);
    - el día de más cobrado cuando ya la había devuelto así (por «dia»: lo dice el cierre, que no lo aplicó);
    - la renta que el cliente confirmó con su banco cuando ese cobro ya se había dado por no hecho y sigue sin llevársela (por «tarde»).
    Con algo que decidir (sigue fuera, llegó tarde, hay un daño, el cobro ya hecho que la renta todavía espera) o con una disputa del banco abierta, no: es del
@@ -598,7 +598,7 @@ export async function soltarSuelta(pi: string, x: ContextoSuelta): Promise<Suelt
    misma devolución. Se anota en la MISMA transacción que pone el cobro en el libro; si el proceso se corta después, la termina barrerDevolucionesPago.
    Guardián rentaDeMasSeDevuelve. Con la base: pruebas/e2e/renta-devuelve.cjs. */
 const RENTA_NO_SALIO = "(r.status in ('cancelled', 'expired') and r.out_at is null)";
-const RENTA_SIN_DEUDA = "(r.status = 'back' and r.late_days = 0 and r.late_cents = 0 and (r.damage_status is null or r.damage_status = 'waived'))";
+const RENTA_SIN_DEUDA = "(r.status = 'back' and r.late_days = 0 and r.late_cents = 0 and (r.damage_status is null or r.damage_status = 'waived') and not (r.gap_cents > 0 and r.gap_decided_cents is null) and coalesce(r.late_status, '') not in ('asked', 'disputed', 'accepted'))";
 const SE_DEVUELVE_SOLO: Msg = { es: "Se le devuelve solo al cliente. No devuelvas nada a mano mientras tanto; si esa devolución falla, abre su propia alerta.",
   en: "It is refunded to the customer automatically. Do not refund anything by hand meanwhile; if that refund fails, it opens its own alert." };
 /* Con una disputa abierta, la alerta que le deja el cobro al equipo dice que espere a que se cierre. */

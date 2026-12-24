@@ -27,7 +27,7 @@ export function mercadoSinSorpresas({ existsSync, falla, sinComent, ultimaFn }) 
   pide(M, cr, "const falta = sinEnvioMerc({ delivery: true, tarjeta: conTarjeta && !!T?.on, punto: b.lat != null });", "al enviar se mira la misma regla del envío (tarjeta y punto en el mapa)");
   if (!/if \(falta\) \{ await c\.query\("rollback"\); return /.test(cr)) falla(G, M, 0, "un mercado sin su punto en el mapa no acepta un envío");
   pide(M, cr, 'if (!conTarjeta && modo === "delivery") return no(', "un envío sin tarjeta se rechaza antes de abrir el pedido");
-  pide(M, fn(m, "opcionesMercado"), "const sinEnvio = sinEnvioMerc({ delivery: b.delivery, tarjeta: T.on, punto: b.lat != null });", "las opciones al pedir usan la misma regla del envío");
+  pide(M, fn(m, "opcionesMercado"), "const sinEnvio = sinEnvioMerc({ delivery: b.delivery || b.sin_punto, tarjeta: T.on, punto: b.lat != null });", "las opciones al pedir usan la misma regla del envío");
   for (const [f, x, q] of [[`${L}merc-publico.ts`, "h.env = h.env && !sinEnvioMerc({ delivery: h.env, tarjeta: T.on, punto: b.punto });", "la ficha usa la misma regla del envío"], [`${L}merc-publico.ts`, "return r ? sinEnvioMerc(r) : null;", "el panel dice por qué no sale el envío con la misma regla"],
     [`${L}pide-en-app.ts`, "env: env && !sinEnvioMerc({ delivery: env, tarjeta: b.pay_card && !!pasarela.cuentaUsable(b.cuenta), punto: b.punto })", "las listas usan la misma regla del envío"]]) {
     if (!existsSync(f)) falla(G, f, 0, "falta una pieza del pedido del mercado"); else pide(f, sinComent(f), x, q);

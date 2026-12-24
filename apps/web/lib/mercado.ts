@@ -144,7 +144,7 @@ export async function opcionesMercado(negocio: string, userId: string | null): P
        from items i ${VENTA_NEGOCIO_SQL("$1")} where i.business_id = $1 and i.module = 'shop' and i.removed_at is null and ${CONTROL_OK("i")} order by i.sort, i.id limit 200`, [negocio, b.tz, userId])).rows;
   const T = await tarjetaDe(negocio);
   const d = userId ? await dirEntrega(c, userId, negocio, b.zone_mi, null) : null;
-  const sinEnvio = sinEnvioMerc({ delivery: b.delivery, tarjeta: T.on, punto: b.lat != null });
+  const sinEnvio = sinEnvioMerc({ delivery: b.delivery || b.sin_punto, tarjeta: T.on, punto: b.lat != null }); // base() ya apaga el envío sin punto: sin_punto dice que lo tiene encendido
   if (!b.pickup && !(b.delivery && !sinEnvio)) return null; // sin forma de recibirlo no hay pedido: la página dice cómo ir o llamar
   const D = await franjas(c, negocio, r?.slot_cap ?? 6, b.busy_min), cupo = b.plan === "pro" ? null : await topeFree(c, b.id, b.mes, "market_order");
   return {
@@ -214,7 +214,7 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     if (typeof p.anterior === "string" && UUID.test(p.anterior) && p.anterior !== p.clave) await soltarVerificacionVieja(c, userId, p.anterior);
     const b = await base(c, p.negocio);
     if (!b || b.cat !== "NEG-MERC" || !(b.mods ?? []).includes("pedidos") || (b.off ?? {}).menu || (b.off ?? {}).pedidos) { await c.query("rollback"); return no("Este mercado no toma pedidos en To’Latino.", "This market does not take To’Latino orders."); }
-    if (modo === "pickup" ? !b.pickup : !b.delivery) { await c.query("rollback"); return modo === "pickup" ? no("Este mercado no tiene para recoger ahora.", "This market has no pickup now.") : no("Este mercado no hace envíos ahora. Elige recogerlo.", "This market is not delivering now. Choose pickup."); }
+    if (modo === "pickup" ? !b.pickup : !b.delivery && !b.sin_punto) { await c.query("rollback"); return modo === "pickup" ? no("Este mercado no tiene para recoger ahora.", "This market has no pickup now.") : no("Este mercado no hace envíos ahora. Elige recogerlo.", "This market is not delivering now. Choose pickup."); }
     const paro = paroMercado(b);
     if (paro) { await c.query("rollback"); return no(`${paro.t.es}. ${paro.s.es}`, `${paro.t.en}. ${paro.s.en}`); }
     // Techo Free: los pedidos del mes que cuentan (Pro, sin techo).
@@ -552,15 +552,18 @@ async function marcarSoltadas(c: PoolClient, opId: string, soloSinOk = false): P
     where p.operation_id = $1::bigint and o.id = p.operation_id and p.kind = 'extra' and p.status = 'held' and o.status = 'confirmed' and not (o.details ? 'approved_at') and (not $2::boolean or ${SIN_OK_SQL})
     returning p.id::text, p.stripe_payment_intent as pi, coalesce(p.held_cents, p.amount_cents) as held, o.number as num, p.user_id::text as uid, p.business_id as biz, p.city_id as city`, [opId, soloSinOk])).rows;
 }
-async function soltarMarcadas(L: Marcada[]): Promise<void> {
+/* Devuelve los montos que la pasarela todavía no soltó. */
+async function soltarMarcadas(L: Marcada[]): Promise<number[]> {
+  const sin: number[] = [];
   for (const p of L) {
     const r = await soltarSuelta(p.pi, { que: { es: `Pedido del mercado ${p.num} (lo de más retenido con su OK; el total cambió)`, en: `Market order ${p.num} (the extra held with their OK; the total changed)` },
       monto: p.held, persona: p.uid, negocio: p.biz, ciudad: p.city, pago: p.id, luego: "sigue" });
     // Si no salió, soltarSuelta cuenta el intento (al tercero, alerta); si la pasarela ya la había cobrado, la deja 'captured' con lo que cobró.
-    if (r.e !== "liberada") continue;
+    if (r.e !== "liberada") { if (r.e === "retenida") sin.push(p.held); continue; }
     const u = await qAcceso<{ op: string }>({ sistema: "soltar-mercado" }, `update payments set failure_code = null, updated_at = now() where id = $1::bigint and status = 'released' and failure_code = 'soltar' returning operation_id::text as op`, [p.id]);
     if (u.rows[0]) await ponerPago(u.rows[0].op);
   }
+  return sin;
 }
 /* Cómo quedó la tarjeta, en el pedido: nunca 'released' con una retención viva, tampoco la que la pasarela todavía no soltó. */
 const ponerPago = (opId: string) => qAcceso({ sistema: "soltar-mercado" }, `update operations o set pay_status = case when exists (select 1 from payments p where p.operation_id = o.id and (p.status = 'held' or (p.status = 'released' and p.failure_code = 'soltar'))) then 'held' when exists (select 1 from payments p where p.operation_id = o.id and p.status = 'captured') then 'captured' else 'released' end
@@ -597,22 +600,28 @@ async function corregir(c: PoolClient, o: { id: string; uid: string; detail: str
   return async () => { await soltarMarcadas(L); await soltarVerificadas(o.uid, o.id, numero); await avisar(numero, "merc_corrige", {}); };
 }
 /* P-3 (DF) y MER-0a · No quedó nada de lo que pidió: se cierra como «El mercado no puede», sin cobro (tampoco el envío), y se suelta la tarjeta entera. */
-async function cerrarSinNada(c: PoolClient, opId: string, numero: string, actor: "member" | "system", actorId: string | null): Promise<() => Promise<DevCancelar | undefined>> {
+async function cerrarSinNada(c: PoolClient, opId: string, numero: string, actor: "member" | "system", actorId: string | null): Promise<() => Promise<DevCancelar[]>> {
   const idem = llaveSalida(numero);
+  // Lo retenido de más con su OK también se suelta en el acto: se marca antes de cerrar (marcarSoltadas mira un pedido confirmado) y la pasarela, después del commit.
+  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "soltar-mercado" });
+  const extra = await marcarSoltadas(c, opId);
   await c.query(`update operations set status = 'declined', details = details || '{"cxNeg":{"m":"agotado","t":null}}'::jsonb, updated_at = now() where id = $1::bigint`, [opId]); // C-4a · aquí no se pregunta: no quedó nada
   await c.query(INVENTARIO_VUELVE_SQL("select $1::bigint"), [opId]);
   // S-82 · Lo que se debe, escrito aquí mismo: si el proceso se corta, lo termina el barrido.
   await seDebe(c, { opId, idem, motivo: { es: "El mercado no tenía nada de lo pedido", en: "The market had none of the items ordered" }, por: actor === "member" ? "business" : "policy", actorId });
   await ev(c, opId, "declined", actor, actorId, { es: "No había nada de lo que pidió: el pedido se cerró sin cobro", en: "Nothing they ordered was available: the order was closed with no charge" });
   return async () => {
-    const D = await saldar(idem), dinero = conMotivo(motivoCxNegTexto("agotado", null), D.some((x) => x.e !== "liberada") ? conEspacio(dineroCliente(D)) : dineroMerc({ e: "liberada", monto: 0 }));
-    await avisar(numero, "merc_no", { dinero }); await dicho(idem); return D[0];
+    const sin = await soltarMarcadas(extra), D = await saldar(idem);
+    for (const m of sin) { const i = D.map((x) => x.e === "liberada" && x.monto === m).lastIndexOf(true); if (i >= 0) D[i] = { e: "retenida", monto: m }; } // nunca «se soltó» de la que sigue en la tarjeta
+    await avisar(numero, "merc_no", { dinero: conMotivo(motivoCxNegTexto("agotado", null), dineroSinNada(D)) }); await dicho(idem); return D;
   };
 }
+/* Lo que pasó con TODOS sus cobros, para el cliente. Sin cobros (paga en el mercado) o con todo soltado: «No se cobró nada». */
+const dineroSinNada = (D: DevCancelar[]): Bi => (D.some((x) => x.e !== "liberada") ? conEspacio(dineroCliente(D)) : { es: " No se cobró nada.", en: " Nothing was charged." });
 const QUEDAN_LINEAS_SQL = `select (select count(*)::int from operation_lines l where l.operation_id = $1::bigint and l.status = 'ok') as quedan,
         (select count(*)::int from change_proposals cp where cp.operation_id = $1::bigint and cp.kind = 'items' and cp.status = 'open') as espera`;
 /* El último cambio se rechazó o venció: si no queda nada, se cierra solo. Con el pedido bloqueado. */
-async function cerrarSiNada(c: PoolClient, o: { id: string; status: string; detail: string | null; det: Record<string, unknown> }, numero: string): Promise<(() => Promise<DevCancelar | undefined>) | null> {
+async function cerrarSiNada(c: PoolClient, o: { id: string; status: string; detail: string | null; det: Record<string, unknown> }, numero: string): Promise<(() => Promise<DevCancelar[]>) | null> {
   if (o.status !== "confirmed" || !["preparando", "pesado"].includes(o.detail ?? "") || o.det.approved_at) return null;
   const q = (await c.query<{ quedan: number; espera: number }>(QUEDAN_LINEAS_SQL, [o.id])).rows[0]!;
   return q.quedan || q.espera ? null : cerrarSinNada(c, o.id, numero, "system", null);
@@ -960,7 +969,7 @@ class SinAlcohol extends Error { constructor(readonly msg: Bi) { super("alcohol"
 export async function decidirSustituto(userId: string, numero: string, prop: string, si: boolean): Promise<ResM> {
   if (!NUM.test(numero) || !ID.test(String(prop))) return no("Ese pedido no existe.", "That order does not exist.");
   await vencerMercado({ numero });
-  let r: ResM, luego: (() => Promise<unknown>) | null = null;
+  let r: ResM, luego: (() => Promise<DevCancelar[] | void>) | null = null;
   try { r = await tx(async (c): Promise<ResM> => {
     const o = await opConCobros(c, numero, { userId });
     if (!o) return no("Ese pedido no existe.", "That order does not exist.");
@@ -989,9 +998,9 @@ export async function decidirSustituto(userId: string, numero: string, prop: str
   }
   if (!r.ok) return r;
   await avisar(numero, "biz_merc_sust", { respuesta: si ? { es: "aceptó", en: "accepted" } : { es: "no quiso", en: "declined" } });
-  const s = luego ? await (luego as () => Promise<unknown>)() : null;
-  if (si || !s) return r;
-  const d = dineroMerc(s as Soltada) as Bi;
+  const D = luego ? await (luego as () => Promise<DevCancelar[] | void>)() : null;
+  if (si || !D) return r;
+  const d = dineroSinNada(D);
   return { ok: true, mensaje: { es: `No quedó nada de lo que pediste: el pedido se cerró.${d.es}`, en: `Nothing you ordered was left: the order was closed.${d.en}` } };
 }
 
@@ -1210,7 +1219,10 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
       if (!q.quedan && q.espera) return no("Espera la respuesta del cliente al cambio (10 min).", "Wait for the customer’s answer to the swap (10 min).");
       if (!q.quedan) {
         const cierra = await cerrarSinNada(c, o.id, numero, "member", actorId);
-        despues = async () => { soltada = vistaSoltada(await cierra()); };
+        despues = async () => {
+          const D = await cierra(), n = dineroNegocio(D);
+          soltada = vistaSoltada(D[0]); dice = { es: `No quedó nada de lo que pidió: el pedido se cerró y el cliente lo sabe.${n.es}`, en: `Nothing they ordered was left: the order was closed and the client knows.${n.en}` };
+        };
         return { ok: true };
       }
     }

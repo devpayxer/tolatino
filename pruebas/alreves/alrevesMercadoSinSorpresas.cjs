@@ -22,7 +22,7 @@ const casos = [
   [M, 'tarjeta: conTarjeta && !!T?.on, punto: b.lat != null });', 'tarjeta: true, punto: b.lat != null });', 'al enviar se mira la misma regla del envío'],
   [M, 'if (falta) { await c.query("rollback"); return ', 'if (falta === "tarjeta") { await c.query("rollback"); return ', 'un mercado sin su punto en el mapa no acepta un envío'],
   [M, 'if (!conTarjeta && modo === "delivery") return no(', 'if (!conTarjeta && modo !== "delivery" && false) return no(', 'un envío sin tarjeta se rechaza'],
-  [M, 'sinEnvioMerc({ delivery: b.delivery, tarjeta: T.on, punto: b.lat != null });', 'sinEnvioMerc({ delivery: b.delivery, tarjeta: true, punto: b.lat != null });', 'las opciones al pedir usan la misma regla'],
+  [M, 'sinEnvioMerc({ delivery: b.delivery || b.sin_punto, tarjeta: T.on, punto: b.lat != null });', 'sinEnvioMerc({ delivery: b.delivery || b.sin_punto, tarjeta: true, punto: b.lat != null });', 'las opciones al pedir usan la misma regla'],
   ['apps/web/lib/merc-publico.ts', 'h.env = h.env && !sinEnvioMerc({ delivery: h.env, tarjeta: T.on, punto: b.punto });', 'h.env = h.env && b.punto;', 'la ficha usa la misma regla'],
   ['apps/web/lib/merc-publico.ts', 'return r ? sinEnvioMerc(r) : null;', 'return r && !r.punto ? "punto" : null;', 'el panel dice por qué'],
   ['apps/web/lib/pide-en-app.ts', 'env: env && !sinEnvioMerc({', 'env: env || !sinEnvioMerc({', 'las listas usan la misma regla'],
