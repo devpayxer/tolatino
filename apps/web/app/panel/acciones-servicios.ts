@@ -209,7 +209,8 @@ export async function modeloGuardar(negocio: string, model: string, renta: numbe
   return hacer(negocio, async (c, a) => {
     if (!["emp", "comm", "chair"].includes(model)) return no("Elige cómo trabajas.", "Pick how you work.");
     const antes = (await c.query<{ m: string }>(`select svc_model as m from businesses where id = $1`, [a.negocio.id])).rows[0]?.m;
-    await c.query(`update businesses set svc_model = $2, svc_rent_cents = $3, svc_comm_pct = $4, updated_at = now() where id = $1`,
+    await c.query(`update businesses set svc_model = $2, svc_rent_cents = $3, svc_comm_pct = $4, updated_at = now(),
+                    category_attrs = case when category_attrs #> '{onb,own,team}' is null then category_attrs else jsonb_set(category_attrs, '{onb,own,team}', to_jsonb($2::text)) end where id = $1`, // lo que elige aquí reemplaza lo que dijo en el alta
       [a.negocio.id, model, model === "chair" && renta != null ? ent(Number(renta) * 100, 0, 500000, 0) : null, model === "comm" && comision != null ? ent(comision, 0, 100, 60) : null]);
     // Con sillas rentadas cada uno tiene su número de silla.
     if (model === "chair") await c.query(`update business_members m set chair_seat = x.n from (select id, row_number() over (order by (kind = 'owner') desc, sort, id) as n from business_members where business_id = $1 and status = 'active') x

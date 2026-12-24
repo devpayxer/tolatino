@@ -1,7 +1,7 @@
 # Ayuda con la orden de boletos · Help with a ticket order
 
 _Pantallas: **la orden** (`/eventos/orden/B-…` › **Ayuda con esta orden**), **ayuda con el pago** (`/eventos/orden/B-…/ayuda`, APP-EVT-AYUDA-PAGO) y
-**Super Admin › Colas › Ayuda con pedidos**. Teléfono y escritorio. Versión: 10 nov 2026. Audiencia: vecino. Tema: eventos._
+**Super Admin › Colas › Ayuda con pedidos**. Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: vecino. Tema: eventos._
 
 ## Qué hace
 - **Primero El Compa:** al tocar **Ayuda** se abre la hoja de **El Compa** (el asistente de IA de To'Latino) sobre tu operación, con opciones
@@ -14,7 +14,7 @@ _Pantallas: **la orden** (`/eventos/orden/B-…` › **Ayuda con esta orden**), 
     «Otra cosa con el pago»), qué quieres (que te devuelvan lo cobrado de más o que lo revisen) y tu nota. **Lo revisa To'Latino**: el cobro de
     boletos lo hizo To'Latino, no el organizador. Una solicitud por orden.
   - **Cancelar mis boletos** → la hoja de cancelar (ver «Cancelar y devoluciones de boletos»).
-- La solicitud va **directo** a la cola **Ayuda con pedidos** del Super Admin («Ayuda con una orden de boletos»). To'Latino responde con un
+- La solicitud va **directo** al equipo de To'Latino («Ayuda con una orden de boletos»). To'Latino responde con un
   mensaje y, si toca, **devuelve a tu tarjeta** (lo que decida, con motivo y auditoría). Tus boletos **siguen valiendo** mientras se revisa.
 - El organizador la ve en su panel (**AYUDA CON ÓRDENES**, nombre e inicial, el motivo y el estado), sin nada que responder.
 
@@ -41,7 +41,7 @@ _Pantallas: **la orden** (`/eventos/orden/B-…` › **Ayuda con esta orden**), 
     "Something else about the payment"), what you want (to be refunded what was overcharged, or to have it reviewed) and your note.
     **To'Latino reviews it**: To'Latino made the ticket charge, not the organizer. One request per order.
   - **Cancel my tickets** → the cancel sheet (see "Cancelling and ticket refunds").
-- The request goes **straight** to the Super Admin **Order help** queue ("Help with a ticket order"). To'Latino answers with a message and, if
+- The request goes **straight** to the To'Latino team ("Help with a ticket order"). To'Latino answers with a message and, if
   it applies, **refunds to your card** (whatever it decides, with a reason and an audit record). Your tickets **stay valid** while it is reviewed.
 - The organizer sees it in their dashboard (**ORDER HELP**, name and initial, the reason and the status), with nothing to answer.
 

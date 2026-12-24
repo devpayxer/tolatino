@@ -1,10 +1,11 @@
 # Reglas de la Comunidad
 
-_Clave: reglas. Jurisdicción: us. Idioma: es. Fecha del texto: 14 nov 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
+_Clave: reglas. Jurisdicción: us. Idioma: es. Fecha del texto: 23 dic 2026. Estado del texto: BORRADOR — pendiente de revisión legal._
 
 La Comunidad es el lugar para preguntar y recomendar en tu ciudad. Aquí nada se compra: el orden lo ponen los votos de los vecinos.
 
 ## Lo que cambió
+- Corregido (23 dic): las fotos se pueden retener solas, y cuántos reportes ocultan algo.
 - Primera versión de las Reglas de la Comunidad, con cómo se reporta, se oculta y se apela.
 
 ## Las reglas
@@ -19,10 +20,12 @@ Para entrar a la Comunidad aceptas estas reglas y nos dices que tienes 18 años 
 
 ## Cómo se cuidan
 - **Reportar:** cualquier vecino reporta una publicación, un comentario, un perfil o una conversación. Lo reportado deja de verse para quien
-  lo reportó y una persona del equipo lo revisa en 48 horas. Nadie sabe quién reportó.
-- **Lo que revisan las reglas automáticas:** textos repetidos, palabras de odio o de estafa, señales de dónde vive alguien y fotos. Marcan
-  para que una persona decida; no ocultan solas. Los teléfonos, correos y números privados no se publican: se frenan al escribir.
-- **Auto-ocultar:** si cinco personas distintas reportan lo mismo en 24 horas, se oculta mientras lo revisamos, con aviso a quien lo publicó.
+  lo reportó y una persona del equipo lo revisa en 48 horas. La persona reportada no sabe quién fue.
+- **Lo que revisan las reglas automáticas:** textos repetidos, palabras de odio, de estafa o de inmigración, señales de dónde vive alguien o placas, y frases de
+  que alguien puede hacerse daño: los marcan
+  para que una persona decida. Una foto sí puede quedar retenida o rechazada sola, y puedes pedir que la revise una persona. Los teléfonos, correos y números privados no se publican: se frenan al escribir.
+- **Auto-ocultar:** si cinco personas distintas reportan una publicación o un comentario en 24 horas, se oculta mientras lo revisamos, con aviso a
+  quien lo publicó. Un vecino de más rango cuenta por tres y las cuentas recién creadas no cuentan. Una foto pública se oculta con tres reportes.
 - **Límites del día:** iguales para todos, para frenar el spam.
 
 ## Si To'Latino oculta algo tuyo
@@ -33,7 +36,8 @@ Para entrar a la Comunidad aceptas estas reglas y nos dices que tienes 18 años 
   nunca quien lo decidió, y te contestamos en 72 horas. Esa respuesta es final.
 
 ## Si alguien está en peligro
-Si es una emergencia, llama al 911. Si alguien escribe que piensa hacerse daño, le mostramos la línea 988 (llamada o texto, también en español).
+Si es una emergencia, llama al 911. Si en una publicación, un comentario o un mensaje a un vecino detectamos que alguien piensa hacerse daño,
+le mostramos la línea 988 (llamada o texto, también en español).
 
 ## Lo que publicas y la ley
 Lo que publica cada vecino es de quien lo publica. To'Latino lo modera con estas reglas y puede ocultarlo, pero no lo escribe y una persona no

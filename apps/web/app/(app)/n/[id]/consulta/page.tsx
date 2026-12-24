@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -8,9 +7,10 @@ import { CambiarHora } from "../visita/CambiarHora";
 import { Consulta } from "./Consulta";
 import { valor } from "@/lib/config";
 import { edadMinima } from "@/lib/catalogo-sub";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Booking · To'Latino" };
+export const generateMetadata = titulo("Tu cita · To'Latino", "Your visit · To'Latino");
 
 /* APP-NEG-SALUD-BOOKING (neg-salud-flow.js): llega desde la hoja del servicio (?s=servicio&c=profesional&seg=seguro).
    Ver las horas no pide cuenta; enviar sí. Lo que no se pide en línea (sin cita, consultorio sin citas) vuelve a la ficha. */

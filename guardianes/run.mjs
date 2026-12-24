@@ -7013,6 +7013,9 @@ const guardianes = {
       ["apps/web/lib/ninos-privado.ts", "leerNotaFe", /return r && !soloLectura\(\) \? descifrar\(r\.enc\) : null;/, "la nota de consejería no se abre en la vista del equipo"],
       ["apps/web/lib/envios.ts", "destinatarioDe", /const t = soloLectura\(\) \? null : descifrar\(/, "el destinatario cifrado no se abre en la vista del equipo"],
       ["apps/web/lib/visitas-inm.ts", "visDetalle", /const t = r && !soloLectura\(\) \? descifrar\(r\.enc\) : null;/, "la dirección de la casa no se abre en la vista del equipo"],
+      ["apps/web/lib/noche-reservas.ts", "nocheHoy", /\(\{ \.\.\.z, nota: soloLectura\(\) \? null : z\.nota,/, "la nota de una reserva de noche no sale en la vista del equipo"],
+      ["apps/web/lib/reservas.ts", "mesasPanel", /nota: soloLectura\(\) \? null : x\.nota,/, "la nota de una reservación no sale en la vista del equipo (la lista)"],
+      ["apps/web/lib/reservas.ts", "mesaDetalle", /return \{ \.\.\.v, nota: soloLectura\(\) \? null : v\.nota,/, "la nota de una reservación no sale en la vista del equipo (el detalle)"],
     ]) { if (!existsSync(f)) { falla(G, f, 0, "falta"); continue; } if (!re.test(cuerpoFn(sinComent(f), fn))) falla(G, f, 0, m); }
     const cp = cuerpoFn(sinComent("apps/web/lib/citas-panel.ts"), "citaPanel");
     if ((cp.match(/descifrar\(/g) ?? []).length !== (cp.match(/\? descifrar\(p\?\.note_enc\) : null/g) ?? []).length || !/sit: priv \? p\?\.reason \?\? null : null/.test(cp) || !/motivo: !soloLectura\(\) \? p\?\.reason \?\? null : null/.test(cp)) falla("panelEquipoSoloLectura", "apps/web/lib/citas-panel.ts", 0, "la nota y el motivo privados de una cita de salud o de un trámite no salen en la vista del equipo");
@@ -10956,6 +10959,11 @@ const guardianes = {
         "Licencias: la próxima revisión, a 3 meses de HOY (no de un fin anterior ni es dinero)"],
       ["apps/web/app/admin/acciones-colas.ts", /^\s*next_review = case when \$2 = 'valid' then least\(\(now\(\) \+ interval '3 months'\)::date, coalesce\(\$6::date, expires_on\)\) else next_review end$/,
         "Licencias (cola de revisión): la misma próxima revisión a 3 meses de hoy, o el día que vence si es antes"],
+      // 23 dic (Hogar H-7) · Mi casa: ninguna es dinero ni se encadena.
+      ["apps/web/lib/mi-casa.ts", /^\s*'(?:hasta|vigente)', \(\(o\.done_at at time zone ci\.timezone\)::date \+ make_interval\(months => w\.months\)\)::date(?:::text,| >= \(now\(\) at time zone ci\.timezone\)::date\) end as garantia)$/,
+        "Mi casa: hasta cuándo vale la garantía de un trabajo, contada UNA vez desde el día en que se terminó (no se renueva)"],
+      ["apps/web/lib/recordatorios-casa.ts", /^\s*due_on = case when every_months is null then due_on else \(hoy_de_persona\(\$2\) \+ make_interval\(months => every_months\)\)::date end$/,
+        "Mi casa: el próximo recordatorio cuenta desde HOY, el día en que la persona dijo «Ya lo hice» (no desde el anterior)"],
     ];
     const MES = /\binterval\s*'\s*\d+\s*(?:mons?|months?|years?|y)\b|make_interval\(\s*(?:years|months)\s*=>|'\s*\d+\s*(?:mons?|months?|years?)\s*'::interval/i;
     for (const f of codigo) {
@@ -25073,6 +25081,12 @@ const guardianes = {
     if (entro < 0 || entro > cierre || !/yaEntro = \(o: Pick<Op, "det">\) => o\.det\.llego === true \|\| Number\(o\.det\.in_n \?\? 0\) > 0;/.test(t)) falla(G, F, 0, "se puede cerrar como «no llegó» una mesa que ya entró");
     if (!/if \(!lista && k === 0 && yaEntro\(o\)\) return YA_ENTRO;/.test(f)) falla(G, F, 0, "la entrada de una mesa se puede borrar para cerrarla después");
     if (!/avisarCliente\(numero, que === "noid" \? "noche_noid" : "noche_nollego", \{ dinero: await depositoAlCerrar\(o\) \}\)/.test(f) || !/^  if \(r\.ok && despues\) await /m.test(f)) falla(G, F, 0, "se cierra la mesa sin avisar al cliente con lo que pasó con su depósito");
+    // 23 dic · La misma regla en las reservaciones de restaurante (rsvPaso): «No llegaron», con el reloj del servidor y después de lo que se guarda la mesa.
+    const FR = "apps/web/lib/reservas.ts", ER = "pruebas/e2e/reserva-no-llego.cjs", tr = readFileSync(FR, "utf8"), ir = tr.indexOf("export async function rsvPaso("), fr = ir < 0 ? "" : tr.slice(ir, tr.indexOf("\n}\n", ir));
+    if (!existsSync(ER)) falla(G, ER, 0, "falta la prueba de «No llegaron» en las reservaciones");
+    const cr = fr.indexOf("status_detail = 'noshow'"), hr = fr.indexOf('\n    if (paso === "nollegaron" && !o.detail && !o.yaPaso) {');
+    if (cr < 0 || hr < 0 || hr > cr || !fr.includes(`coalesce(now() >= o.scheduled_at + make_interval(mins => coalesce(rs.hold_min, 15)), false) as "yaPaso"`)) falla(G, FR, 0, "una reservación se marca «No llegaron» sin comprobar antes que pasó su hora y lo que se guarda la mesa");
+    if (!fr.includes('\n    if (paso === "llegaron" && !o.esDia) return')) falla(G, FR, 0, "una reservación se marca «Llegaron» antes de su día");
     // Nadie más cierra así una reserva de noche.
     for (const x of codigo) {
       if (!/^apps\/web\/.*\.tsx?$/.test(x)) continue;

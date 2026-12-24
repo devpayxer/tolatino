@@ -34,7 +34,7 @@ Cada toque se guarda al momento y tu página y Buscar lo dicen enseguida.
 | Quitas el último idioma | No se guarda: «Deja al menos un idioma.» |
 | Cambias la tarifa del gobierno | El total de tu página cambia. Un total que ya mandaste por escrito a un cliente no cambia. |
 | Una licencia nueva | Sale en tu página solo cuando To'Latino la verifica. |
-| To'Latino (Super Admin) | Ve tu herramienta en solo lectura en el 360 › Lo que vende y verifica tus licencias. |
+| To'Latino | Ve tu herramienta en solo lectura y verifica tus licencias. |
 
 ## FAQ
 - **¿To'Latino ve el historial de mis pacientes?** No. El seguro del paciente solo se usa para decirle si lo aceptas.
@@ -49,6 +49,10 @@ Cada toque se guarda al momento y tu página y Buscar lo dicen enseguida.
 - Si la persona sale del equipo, su licencia se retira con ella.
 - EN: add each professional's license and number from their Team page; it shows only after To'Latino verifies it in the
   state registry. Only verified professionals can be picked when booking.
+
+## Ajustes del equipo
+<!-- solo-equipo -->
+El equipo ve la herramienta en solo lectura en el 360 › Lo que vende.
 
 ## English
 
@@ -83,7 +87,7 @@ Every tap is saved right away, and your page and Search say so immediately.
 | You remove the last language | It is not saved: "Leave at least one language." |
 | You change the government fee | The total on your page changes. A total you already sent in writing to a customer does not change. |
 | A new license | It shows on your page only when To'Latino verifies it. |
-| To'Latino (Super Admin) | Sees your tool read-only in the 360 › What it sells and verifies your licenses. |
+| To'Latino | Sees your tool read-only and verifies your licenses. |
 
 ### FAQ
 - **Does To'Latino see my patients' history?** No. The patient's insurance is only used to tell them whether you accept it.
@@ -96,3 +100,7 @@ Every tap is saved right away, and your page and Search say so immediately.
 - While it is not verified, the person shows on your team but **cannot be chosen under "With whom?"**. Reception is never chosen.
 - If someone on the team with a verified license speaks Spanish, Search says **"Doctor speaks Spanish."**
 - If the person leaves the team, their license is withdrawn with them.
+
+### Team settings
+<!-- solo-equipo -->
+The team sees the tool read-only in the 360 › What it sells.
