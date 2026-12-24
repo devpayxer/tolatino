@@ -57,6 +57,8 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)estimado-silencio$/.test(m)) return cargarApp('apps/web/lib/estimado-silencio.ts');
     if (/(^|\/)no-pude-entrar-texto$/.test(m)) return cargarApp('apps/web/lib/no-pude-entrar-texto.ts');
     if (/(^|\/)dinero-comun$/.test(m)) return cargar('apps/web/lib/dinero-comun.ts');
+    // 24 dic (S-107) · El precio abierto de una cita en una consulta: no importa nada, se carga el real.
+    if (/(^|\/)cita-precio$/.test(m)) return cargar('apps/web/lib/cita-precio.ts');
     // 23 dic (ADM-32) · LA comprobación de una fecha escrita a mano (lib/fecha-real.ts) no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)fecha-real$/.test(m)) return cargar('apps/web/lib/fecha-real.ts');
     // 29 nov · Las llaves hacia la base sin perder el índice (lib/llave-sql.ts: uuidONulo, enteroONulo) no tienen importaciones: se carga la real.

@@ -31,7 +31,7 @@ import { uuid } from "@/lib/uuid";
 import { antesDe, diasTxt, hastaEl, horasTxt } from "@/lib/plazo-txt";
 import { fechaEn } from "@/lib/zona";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { cantidadTexto, visitaCero } from "@/lib/oficios-texto";
+import { cantidadTexto, precioCitaL, rangoCot, visitaCero } from "@/lib/oficios-texto";
 import { cuentaTxt, faltaCon } from "@/lib/cita-cuenta";
 import { siNadieContesta, siNoContesta } from "@/lib/silencio-texto";
 import { MOTIVOS_ENTRAR, type MotivoEntrar } from "@/lib/no-pude-entrar-texto";
@@ -202,11 +202,12 @@ export function hoyCitas(c: Ctx): { pend: Fila[]; agenda: Fila[] } {
 /* El total: con estimado, extras o rebaja, el de la cuenta del servidor (lo final y, si bajó, lo aprobado); si no, lo reservado. Sin precio todavía, se dice. */
 function totalL(c: Ctx, x: CitaPanel): string {
   const { E2 } = c, d = x.est?.dinero, est = x.est?.estimado, def = E2("Por definir", "To be set"), cero = x.cuenta?.visita ? visitaCero(x.cuenta.visita, c.es) : null;
-  if (x.st === "done" || ["nos", "no", "exp", "sm", "cx"].includes(x.st)) return x.gratis && !x.total ? E2("Gratis", "Free") : cero ? cero.corto : `${x.desde ? E2("Desde ", "From ") : ""}${money(x.total)}`;
+  if (x.st === "done" || ["nos", "no", "exp", "sm", "cx"].includes(x.st)) return x.gratis && !x.total ? E2("Gratis", "Free") : cero ? cero.corto : x.desde ? precioCitaL(x.total, x, c.es) : money(x.total);
+  if (x.desde) return precioCitaL(x.total, x, c.es); // S-107 · hasta que el cliente contesta el estimado, el precio sigue abierto (un estimado mandado no lo cierra)
   if (d && (est || x.est!.extras.length || d.rebaja)) return !d.final && est?.st === "sent" ? def : d.final < d.apTotal ? `${money(d.final)} · ${E2("aprobado", "approved")} ${money(d.apTotal)}` : money(d.final);
   const siNo = x.est && !est && !x.est.extras.length ? x.est.siNo : 0; // 24 dic · «gratis si lo arreglan»: el diagnóstico va en $0 y su «si no» se suma
   if (siNo) { const t = money(x.total + (x.rubro === "auto" ? siNo : 0)); return E2(`Gratis con el arreglo · si no, ${t}`, `Free with the repair · otherwise ${t}`); }
-  return x.total ? `${x.desde ? E2("Desde ", "From ") : ""}${money(x.total)}` : x.gratis ? E2("Gratis", "Free") : def;
+  return x.total ? money(x.total) : x.gratis ? E2("Gratis", "Free") : def;
 }
 /* 23 dic (salidas) · Con la cita confirmada sin empezar: pasarla, proponer otra hora o cancelarla. Qué se puede, a quién, cuánto vuelve y desde cuándo se marca lo dice el
    servidor (citaSalidas); aquí solo se enseña y se manda. */
@@ -438,7 +439,7 @@ export function citaDetalle(c: Ctx): Sec {
   }
   if (x.plan) out.push({ type: "note", tone: "info", icon: "calendar", t: E2(`Visita del plan ${x.plan}: la paga el plan cada mes. Si hace falta algo más, pregúntale con «Encontré algo más».`, `Plan visit ${x.plan}: the plan pays for it monthly. If something else is needed, ask with “Found something else”.`) });
   if (x.plan && (x.st === "ok" || x.st === "road")) out.push({ type: "note", tone: "info", icon: "calendar", t: E2("Si llegas y no hay nadie, la primera del mes se repone sin costo y queda puesta sola en tu agenda; la siguiente cuenta como hecha.", "If you arrive and nobody is home, the first one in the month is made up at no cost and is added to your schedule; the next one counts as done.") });
-  if (x.pre) out.push({ type: "note", tone: "info", icon: "dollar", t: E2(`Reservó con el ${x.pre.num.startsWith("Q") ? "presupuesto" : "pre-estimado"} ${x.pre.num}: ${money(x.pre.lo)}–${money(x.pre.hi)}. Si el estimado se pasa, explica por qué en cada línea.`, `Booked with ${x.pre.num.startsWith("Q") ? "quote" : "pre-estimate"} ${x.pre.num}: ${money(x.pre.lo)}–${money(x.pre.hi)}. If the estimate goes over, explain why on each line.`) });
+  if (x.pre) out.push({ type: "note", tone: "info", icon: "dollar", t: E2(`Reservó con el ${x.pre.num.startsWith("Q") ? "presupuesto" : "pre-estimado"} ${x.pre.num}: ${rangoCot(x.pre.lo, x.pre.hi)}. ${x.desde || x.est?.conEst ? "Si el estimado se pasa, explica por qué en cada línea." : "Ese es el precio de la cita. Si hace falta algo más, pídelo con «Algo más»."}`, `Booked with ${x.pre.num.startsWith("Q") ? "quote" : "pre-estimate"} ${x.pre.num}: ${rangoCot(x.pre.lo, x.pre.hi)}. ${x.desde || x.est?.conEst ? "If the estimate goes over, explain why on each line." : "That is the price of the booking. If anything else is needed, ask with “Something else”."}`) });
   if (x.nota) out.push({ type: "note", tone: "warn", icon: "edit", t: `${E2("Nota del cliente: ", "Client note: ")}${x.nota}` });
   if (x.fotos.length) out.push({ type: "photos", k: E2("FOTOS DE REFERENCIA", "REFERENCE PHOTOS"), cols: 3, items: x.fotos.map((u) => ({ bg: `url(${u})`, key: u, onClick: () => window.open(u, "_blank", "noopener") })) });
   if (x.st === "alt" && x.alt) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Propusiste ${diaL(c, x.alt.ymd, dias(x.alt.ymd, x.ymd) + x.dia).toLowerCase()} a las ${hora(x.alt.m)}. ${x.alt.hasta ? `${n} tiene ${hastaEl(x.alt.hasta, true)} para responder. ` : ""}Si no contesta, no hay cita.`, `You proposed ${diaL(c, x.alt.ymd, dias(x.alt.ymd, x.ymd) + x.dia)} at ${hora(x.alt.m)}. ${x.alt.hasta ? `${n} has ${hastaEl(x.alt.hasta, false)} to reply. ` : ""}With no answer, there is no booking.`) });

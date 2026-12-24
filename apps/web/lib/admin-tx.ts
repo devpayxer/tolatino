@@ -1,5 +1,6 @@
 import { DEV_NEGOCIO } from "./cobros";
 import "server-only";
+import { CITA_APROBADO, CITA_DESDE, CITA_HASTA } from "./cita-precio";
 import { OPERACION_DELICADA } from "./operacion-delicada";
 import { TOTAL_VIGENTE_SQL } from "./total-sql";
 import { RECIBOS_SQL, type FilaRecibo, type ReciboCita } from "./cita-recibo";
@@ -11,7 +12,7 @@ import type { Staff } from "./admin";
 import { db } from "./db";
 import { qAcceso } from "./acceso-db";
 import { opcionesDeLinea, type OpcionLinea } from "./merc-opciones";
-import { cantidadMedidaDe, type CantMedida } from "./oficios-texto";
+import { cantidadMedidaDe, precioCitaL, type CantMedida } from "./oficios-texto";
 import { nombreOTel, telCompleto } from "./nombre-equipo";
 import type { CierreTx } from "./admin-pedidos-cierre";
 const TZ_OP = "(select ci.timezone from cities ci where ci.id = o.city_id)";
@@ -36,7 +37,7 @@ export function leerFiltrosTx(sp: Record<string, string | undefined>): FiltrosTx
 export const EST_TX = `case when o.status in ('pending', 'change_proposed') then 'pend'
   when o.status = 'confirmed' and (o.kind <> 'order' or coalesce(o.stage, '') not in ('delivered', 'picked_up')) then 'curso'
   when o.status = 'done' or o.stage in ('delivered', 'picked_up') then 'done' when o.status = 'cancelled' then 'cx' else 'no' end`;
-export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin salir */ cxPuede: boolean; /* 0536 · el negocio marcó el servicio «Gratis» */ gratis: boolean; /* S-89 · se preparó y nadie lo recogió: el cobro se queda */ sinRecoger: boolean; sinRecogerVuelve: boolean; rechazo: { m: string; t: string | null } | null /* C-4a · por qué el negocio no lo aceptó (Comida y Mercados) */; noEnt: NoEntrega | null /* P-2b · un encargo que salió y no se entregó */; num: string; k: "order" | "table" | "appointment" | "plan" | "rental" | "hold" | "market_order" | "party" | "trip" | "night" | "enrollment" | "visit" | "tickets" | "private_event"; svc: string | null; dep: number; biz: string; bname: string; uid: string; suya?: boolean; suyoNeg?: boolean; quien: string; at: string; tz: string; total: number; p: number | null; mode: string | null; st: EstTx; detalle: string | null;
+export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin salir */ cxPuede: boolean; /* 0536 · el negocio marcó el servicio «Gratis» */ gratis: boolean; /* S-107 · una cita con el precio abierto: desde cuánto y hasta cuánto */ desde: boolean; hasta: number | null; /* S-89 · se preparó y nadie lo recogió: el cobro se queda */ sinRecoger: boolean; sinRecogerVuelve: boolean; rechazo: { m: string; t: string | null } | null /* C-4a · por qué el negocio no lo aceptó (Comida y Mercados) */; noEnt: NoEntrega | null /* P-2b · un encargo que salió y no se entregó */; num: string; k: "order" | "table" | "appointment" | "plan" | "rental" | "hold" | "market_order" | "party" | "trip" | "night" | "enrollment" | "visit" | "tickets" | "private_event"; svc: string | null; dep: number; biz: string; bname: string; uid: string; suya?: boolean; suyoNeg?: boolean; quien: string; at: string; tz: string; total: number; p: number | null; mode: string | null; st: EstTx; detalle: string | null;
   pago: string | null; devuelto: number; devTot: number; comision: number; tarjeta: string | null; pid: string | null; disputa: string | null;
   servicio: number; // BO · cargo de servicio + pedido pequeño del cliente (congelado al pedir; de To'Latino; no es comisión del negocio)
   alc: boolean; alcId: string | null; // 9al-7 · lleva alcohol y el resultado de la última revisión de identificación (nunca la foto ni la fecha de nacimiento)
@@ -126,10 +127,10 @@ const DESDE = `from operations o join businesses b on b.id = o.business_id and o
 export async function listaTx(s: Staff, f: FiltrosTx) {
   const { w, v } = donde(s, f);
   const [L, n, k] = await Promise.all([
-    qAcceso<Omit<FilaTx, "cierre"> & { cierre: { por: string; razon: string | null; motivo: string | null; quien: string | null; cuando: string; cobros: CierreTx["cobros"] } | null }>({ equipo: s.id },
+    qAcceso<Omit<FilaTx, "cierre"> & { aprobado?: number | null; cierre: { por: string; razon: string | null; motivo: string | null; quien: string | null; cuando: string; cobros: CierreTx["cobros"] } | null }>({ equipo: s.id },
       // nosemgrep: tolatino-sql-con-texto-interpolado — donde() solo pone condiciones fijas con $n (la pestaña por mapa fijo); la página es un número
       `select o.number as num, o.kind as k, o.business_id as biz, b.name as bname, u.id::text as uid, ${nombreOTel("u")} as quien,
-              to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, zona_ciudad(o.city_id) as tz, case when o.details->>'rubro' = 'salud' or b.category_id = 'NEG-SALUD' then 0 when o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.details->>'rubro', '') in ('auto', 'hogar') then (select t.total from cita_total_final(o.id) t) else case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end as total, o.party_size as p, o.mode, o.alcohol as alc, case when o.alcohol then (select c.result from alcohol_id_checks c where c.operation_id = o.id order by c.id desc limit 1) end as "alcId", ${EST_TX} as st, o.cancelled_by as detalle, case when o.status = 'cancelled' and o.cancel_reason in ${NO_ENTREGA_SQL} then o.cancel_reason end as "noEnt", (o.status = 'cancelled' and o.cancel_reason = 'no_recogido') as "sinRecoger", o.mayoreo as "sinRecogerVuelve", case when o.status = 'declined' and o.kind in ('order', 'market_order') then o.details->'cxNeg' end as rechazo,
+              to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, zona_ciudad(o.city_id) as tz, case when o.details->>'rubro' = 'salud' or b.category_id = 'NEG-SALUD' then 0 when o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.details->>'rubro', '') in ('auto', 'hogar') and not ${CITA_DESDE("o")} then (select t.total from cita_total_final(o.id) t) else case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end as total, o.party_size as p, o.mode, o.alcohol as alc, case when o.alcohol then (select c.result from alcohol_id_checks c where c.operation_id = o.id order by c.id desc limit 1) end as "alcId", ${EST_TX} as st, o.cancelled_by as detalle, case when o.status = 'cancelled' and o.cancel_reason in ${NO_ENTREGA_SQL} then o.cancel_reason end as "noEnt", (o.status = 'cancelled' and o.cancel_reason = 'no_recogido') as "sinRecoger", o.mayoreo as "sinRecogerVuelve", case when o.status = 'declined' and o.kind in ('order', 'market_order') then o.details->'cxNeg' end as rechazo,
               py.status as pago, coalesce(py.refunded_cents, 0) as devuelto, (select coalesce(sum(p4.refunded_cents), 0)::int from payments p4 where p4.operation_id = o.id) as "devTot", coalesce(py.fee_cents::bigint * (py.amount_cents - ${DEV_NEGOCIO("py")}) / nullif(py.amount_cents, 0) - coalesce(py.service_cents, 0)::bigint * (py.amount_cents - ${DEV_NEGOCIO("py")}) / nullif(py.amount_cents, 0), 0)::int as comision, case when o.mayoreo then (select x.cargos from mayoreo_cuenta(o.id) x) else coalesce((select sum(p4.service_cents)::int from payments p4 where o.kind = 'market_order' and p4.operation_id = o.id and p4.kind in ('full', 'extra') and p4.status in ('captured', 'partially_refunded', 'refunded')), o.service_fee_cents + o.small_order_fee_cents) end as servicio, case when py.card_last4 is null then null else upper(py.card_brand) || ' ·· ' || py.card_last4 end as tarjeta,
               py.id::text as pid, (select d.status from disputes d where d.payment_id = py.id order by d.id desc limit 1) as disputa,
               case when o.kind = 'market_order' then (select dd.display_name from delivery_drivers dd where dd.id = o.driver_id) end as rep,
@@ -146,7 +147,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               case when o.kind = 'appointment' and b.category_id = 'NEG-AUTO' then (select x.name->>'en' from subcategories x where x.id = ${SUB_TX}) end as "subEn",
               case when o.discount_cents > 0 then jsonb_build_object('code', coalesce((select bp.coupon_code from business_posts bp where bp.id = o.coupon_post_id), (select d.code from ticket_holds h join discount_codes d on d.id = h.code_id where o.kind = 'tickets' and h.operation_id = o.id order by h.id limit 1)), 'c', o.discount_cents) end as cup,
               case when o.details->>'rubro' = 'salud' or ${OPERACION_DELICADA("o")} then null else o.details->'svc'->>'es' end as svc, coalesce(o.deposit_cents, 0) as dep,
-              coalesce(o.details->>'gratis' = 'true', false) as gratis, o.details->>'rubro' as rub,
+              ${CITA_APROBADO("o")} as aprobado, ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta, coalesce(o.details->>'gratis' = 'true', false) as gratis, o.details->>'rubro' as rub,
               case when o.details->>'rubro' = 'pro' then ${TOTAL_VIGENTE_SQL} end as "proTot",
               case when o.details->>'rubro' = 'pro' then o.status_detail end as "proPaso",
               case when o.mayoreo then mayoreo_debe(o.id) when o.kind = 'market_order' then coalesce((o.details->>'est_cents')::int, o.total_cents) end as "mEst", case when o.kind = 'market_order' then py.held_cents end as "mRet",
@@ -222,7 +223,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
   // 23 dic (H-1b) · Lo que pagó en total quien ya cerró su cita de Auto o de Hogar: la misma cuenta que ve en su cita (lib/cita-recibo.ts). Una lectura por página.
   const citas = L.rows.filter((x) => x.k === "appointment").map((x) => x.num);
   const recibos = new Map(citas.length ? (await qAcceso<FilaRecibo>({ equipo: s.id }, RECIBOS_SQL, [citas])).rows.map((x) => [x.num, x.r]) : []);
-  return { filas: L.rows.map((x) => ({ ...x, cierre: cierreCita(x), recibo: recibos.get(x.num) ?? null, cant: x.cant ? cantidadMedidaDe(x.cant) : null, suya: mias.has(x.uid), suyoNeg: negSuyos.has(x.biz) })), total: n.rows[0]!.n, kpi: k.rows[0]! };
+  return { filas: L.rows.map(({ aprobado, ...x }) => ({ ...x, total: aprobado ?? x.total, cierre: cierreCita(x), recibo: recibos.get(x.num) ?? null, cant: x.cant ? cantidadMedidaDe(x.cant) : null, suya: mias.has(x.uid), suyoNeg: negSuyos.has(x.biz) })), total: n.rows[0]!.n, kpi: k.rows[0]! };
 }
 export type ListaTx = Awaited<ReturnType<typeof listaTx>>;
 
@@ -244,11 +245,11 @@ export async function lineasMercTx(s: Staff, nums: string[]): Promise<Record<str
 /* Lo filtrado para exportar (hasta 5,000 filas); el CSV se arma en la acción, con las celdas neutralizadas. */
 export async function filasExportTx(s: Staff, f: FiltrosTx) {
   const { w, v } = donde(s, f);
-  const r = await db().query<{ num: string; at: string; k: string; bname: string; quien: string; total: number | null; st: string }>(
+  const r = await db().query<{ num: string; at: string; k: string; bname: string; quien: string; total: number | null; aprobado: number | null; desde: boolean; hasta: number | null; st: string }>(
     // nosemgrep: tolatino-sql-con-texto-interpolado — donde() solo pone condiciones fijas con $n (la pestaña por mapa fijo); la página es un número
     `select o.number as num, to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, o.kind as k, b.name as bname,
-            ${nombreOTel("u")} as quien, case when o.details->>'rubro' = 'salud' or b.category_id = 'NEG-SALUD' then null else case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end as total, ${EST_TX} as st
+            ${nombreOTel("u")} as quien, case when o.details->>'rubro' = 'salud' or b.category_id = 'NEG-SALUD' then null else case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end as total, ${CITA_APROBADO("o")} as aprobado, ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta, ${EST_TX} as st
        ${DESDE} where ${w} order by o.id desc limit 5000`, v);
   const ST: Record<string, string> = { pend: "Pendiente", curso: "En curso", done: "Terminado", cx: "Cancelado", no: "No se dio" };
-  return r.rows.map((x) => [x.num, x.at, ({ order: "Pedido", market_order: "Pedido del mercado", appointment: "Cita", table: "Reservación", plan: "Plan", rental: "Renta", hold: "Apartado", party: "Fiesta", trip: "Viaje", visit: "Visita", enrollment: "Inscripción", night: "Noche", tickets: "Boletos", private_event: "Evento privado" } as Record<string, string>)[x.k] ?? x.k, x.bname, x.quien, x.total == null ? "" : (x.total / 100).toFixed(2), ST[x.st] ?? x.st]);
+  return r.rows.map((x) => [x.num, x.at, ({ order: "Pedido", market_order: "Pedido del mercado", appointment: "Cita", table: "Reservación", plan: "Plan", rental: "Renta", hold: "Apartado", party: "Fiesta", trip: "Viaje", visit: "Visita", enrollment: "Inscripción", night: "Noche", tickets: "Boletos", private_event: "Evento privado" } as Record<string, string>)[x.k] ?? x.k, x.bname, x.quien, x.total == null ? "" : x.desde ? precioCitaL(x.total, x, true) : ((x.aprobado ?? x.total) / 100).toFixed(2), ST[x.st] ?? x.st]);
 }

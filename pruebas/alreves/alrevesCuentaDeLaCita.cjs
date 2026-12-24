@@ -15,7 +15,7 @@ const casos = [
   [ES, 'const rest = q ? q.persona : c.total', 'const rest = Math.max(0, c.total - c.dep)', 'no enseña el número del servidor'],
   [ES, 'dinero(faltaCon(q, siNoTot))', 'dinero(Math.max(0, siNoTot - c.dep))', 'resta el depósito por su cuenta'],
   [PC, 'faltaCon(x.cuenta, fin);', 'fin - dep;', 'pregunta por otro monto'],
-  [PC, 'Cobras en el local ${x.desde ? "desde " : ""}${money(x.cuenta?.persona ?? x.total)}', 'Cobras en el local ${x.desde ? "desde " : ""}${money(x.total - x.dep)}', 'en los dos idiomas'],
+  [PC, '"Cobras en el local"} ${x.desde ? "desde " : ""}${money(x.cuenta?.persona ?? x.total)}', '"Cobras en el local"} ${x.desde ? "desde " : ""}${money(x.total - x.dep)}', 'en los dos idiomas'],
   [TX, 'Math.max(0, total - (q?.abono ?? 0))', 'Math.max(0, total)', 'con otro total'],
   [TX, '!q || !q.devuelto || !q.persona', '!q || !q.despues || !q.persona', 'siempre que algo volvió'],
   [TX, 'export const faltaCon', '// con otro total\nexport const faltaCon', null],

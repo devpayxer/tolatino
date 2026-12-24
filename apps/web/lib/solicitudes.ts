@@ -446,6 +446,7 @@ export type Destino = { negocio: { id: string; nombre: string; telefono: string 
   /* pre y pq: rango (lo, hi), qué incluye, días en texto; pz: precio, condición, garantía, días (número) y hasta cuándo vale (hasta). */
   reply: { lo?: number; hi?: number; inc?: string[]; chg?: string[]; nota?: string | null; visita?: number | null; dias?: string | number | null; precio?: number; cond?: string; gar?: number; hasta?: string } | null;
   at: string | null; diag: { id: string; name: Bi; cents: number; cred: boolean; alt: number; gratis: boolean; dep?: number /* HGR-40 · a $0, el depósito que lleva */ } | null; resp: number; precio: number | null;
+  vive?: boolean | null; k?: string | null; // S-107 · ¿el servicio cotizado se reserva todavía? y su forma de cobrar (visitaDe)
   /* H-2 · Hogar «hasta 3»: lo que cobraba por la visita cuando la persona lo pidió (null = sin ese dato). */
   vista: number | null; dias: [number, number] | null; eta: number | null; recargo: number;
   /* C-2a · Millas desde el negocio hasta el lugar guardado de la persona (null sin lugar: «misma ciudad»). */
@@ -513,7 +514,7 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
        from service_requests r join cities c on c.id = r.city_id join categories k on k.id = r.category_id where r.user_id = $1 and r.number = $2`, [userId, numero])).rows[0];
   if (!s) return null;
   const abierta = ["sent", "answered", "expired", "nobody"].includes(s.st);
-  const D = (await db().query<Destino & { bid: string; k: string; svc: Bi }>(
+  const D = (await db().query<Destino & { bid: string; svc: Bi }>(
     `with lg as (${lugarGuardado("$2")})
      select jsonb_build_object('id', b.id, 'nombre', b.name, 'telefono', b.phone, 'foto', ${LOGO_NEG("b")},
               'quien', (select display_name from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active' limit 1)) as negocio,
@@ -522,6 +523,7 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
             (select jsonb_build_object('id', d.id::text, 'name', d.name, 'cents', d.price_cents, 'cred', d.price_cents > 0, 'gratis', coalesce(d.is_free, false), 'alt', case when d.price_cents = 0 and not coalesce(d.is_free, false) then coalesce(entero_o_nulo(d.svc_attrs->>'alt'), 0) else 0 end) from items d
               where d.business_id = b.id and d.module = 'svc' and d.removed_at is null and d.sell and d.status = 'live' and d.svc_kind in ('diag', 'visita') and ${CONTROL_OK("d")} and ${CON_PRECIO_CATALOGO("d")} order by d.price_cents limit 1) as diag,
             coalesce((select response_min from booking_policies where business_id = b.id), 30) as resp, s0.precio, t.shown_visit_cents as vista,
+            i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")} as vive,
             case when i.svc_attrs ? 'days' then array[(i.svc_attrs->'days'->>0)::int, (i.svc_attrs->'days'->>1)::int] end as dias,
             (select emergency_eta_min from trade_settings where business_id = b.id) as eta, case when s0.precio = i.price_cents then coalesce((i.svc_attrs->>'sur')::int, 0) else 0 end as recargo,
             -- C-2a · Las millas que ve la persona: desde el punto público del negocio hasta su lugar guardado (sin lugar, sin millas).
@@ -569,7 +571,7 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
       pieza: (f.pieza as unknown as string) ?? null, parte: (f.parte as unknown as string) ?? null, lado: (f.lado as unknown as string) ?? null, llanta: llantaDe(f), tr: trDe(f), flota: flotaDe(f.flota) },
     linea911: s.rubro === "auto" && s.mode === "em" ? LINE911_AUTO : LINE911,
     lugar: s.rubro === "auto" ? await lugarMio(db(), userId, { solicitudId: s.id }) : null,
-    fotos, destinos: D.map(({ bid: _b, k: _k, svc: _s, ...d }) => ({ ...d, pz: pzDe(d), fue: abierta && d.fue })), otros, cita: s.cita, cierre: cierreDe(s.st, f.cierre),
+    fotos, destinos: D.map(({ bid: _b, svc: _s, ...d }) => ({ ...d, pz: pzDe(d), fue: abierta && d.fue })), otros, cita: s.cita, cierre: cierreDe(s.st, f.cierre),
     llamar: s.mode === "em" && s.st === "nobody" ? await paraLlamarDe(userId, numero) : [], categoria: slugCat(s.cat_es) };
 }
 
@@ -668,18 +670,21 @@ const MISMO_SERVICIO = `(t.item_id = $4::bigint or (t.status = 'see' and exists 
    guardarlo, su precio de hoy. null en todo lo demás (Auto, pre-estimados, un diagnóstico aparte): esos cobran lo suyo. La comparación, el Booking y la cita usan este mismo número. */
 const VISITA_COT = `case when r.mode = 'pq' and r.rubro = 'hogar' and t.item_id = $4::bigint then coalesce(case when t.reply->>'visita' ~ '^[0-9]{1,7}$' then (t.reply->>'visita')::int end,
   t.shown_visit_cents, (select ip.price_cents from items ip where ip.id = t.item_id and ${CONTROL_OK("ip")} and ${CON_PRECIO_CATALOGO("ip")})) end`;
-export async function visitaDeCot(c: Q, userId: string | null, numero: unknown, negocio: string, svc: string): Promise<number | null> {
+/* Seguridad · S-107 · Y lo cotizado por el trabajo, si se reserva el servicio cotizado ($4): un precio, un rango, o «hay que verlo» (ver). null = nada vigente o sin precio. */
+const COT = `case when t.item_id = $4::bigint and t.reply->>'lo' ~ '^[0-9]{1,8}$' and t.reply->>'hi' ~ '^[0-9]{1,8}$' then jsonb_build_object('lo', (t.reply->>'lo')::int, 'hi', (t.reply->>'hi')::int, 'ver', t.status = 'see') end`;
+export type DeCot = { visita: number | null; cot: { lo: number; hi: number; ver: boolean } | null };
+export async function visitaDeCot(c: Q, userId: string | null, numero: unknown, negocio: string, svc: string): Promise<DeCot | null> {
   if (!userId || typeof numero !== "string" || !NUM.test(numero) || !/^\d{1,18}$/.test(String(svc))) return null;
-  return (await c.query<{ visita: number | null }>(`select ${VISITA_COT} as visita from service_requests r join request_targets t on t.request_id = r.id
-    where r.user_id = $1 and r.number = $2 and t.business_id = $3 and t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now()`, [userId, numero, negocio, svc])).rows[0]?.visita ?? null;
+  return (await c.query<DeCot>(`select ${VISITA_COT} as visita, ${COT} as cot from service_requests r join request_targets t on t.request_id = r.id
+    where r.user_id = $1 and r.number = $2 and t.business_id = $3 and t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now()`, [userId, numero, negocio, svc])).rows[0] ?? null;
 }
 /* C-2b · Un traslado (tr) devuelve también su destino (lugar.dest) y tr = true: la cita toma origen y destino SOLO de la solicitud (cambio 9). */
-export async function usarPre(c: PoolClient, userId: string, numero: string, negocio: string, svc: string): Promise<{ num: string; lo: number; hi: number; fotos: string[]; nota: string; lugar: Lugar | null; tr: boolean; visita: number | null } | null> {
+export async function usarPre(c: PoolClient, userId: string, numero: string, negocio: string, svc: string): Promise<{ num: string; lo: number; hi: number; fotos: string[]; nota: string; lugar: Lugar | null; tr: boolean; visita: number | null; cot: DeCot["cot"] } | null> {
   if (!NUM.test(numero) || !/^\d{1,18}$/.test(String(svc))) return null;
   // Auto C1 · El lugar del carro de un pre-estimado a domicilio viaja a la cita (de la persona dueña: es la misma solicitud).
   const t = (await c.query<{ rid: string; tid: string; reply: { lo: number; hi: number }; nota: string; texto: string | null; ref: string | null; lat: number | null; lng: number | null; ciudad: string | null;
-    mode: string; dt: string | null; dlat: number | null; dlng: number | null; visita: number | null }>(
-    `select r.id::text as rid, t.id::text as tid, t.reply, ${VISITA_COT} as visita, coalesce(r.form->>'nota', '') as nota, r.address_text as texto, r.address_ref as ref,
+    mode: string; dt: string | null; dlat: number | null; dlng: number | null; visita: number | null; cot: DeCot["cot"] }>(
+    `select r.id::text as rid, t.id::text as tid, t.reply, ${VISITA_COT} as visita, ${COT} as cot, coalesce(r.form->>'nota', '') as nota, r.address_text as texto, r.address_ref as ref,
             st_y(r.address_geom::geometry) as lat, st_x(r.address_geom::geometry) as lng, r.city_id as ciudad, r.mode,
             r.tow_dest as dt, st_y(r.dest_geom::geometry) as dlat, st_x(r.dest_geom::geometry) as dlng from service_requests r join request_targets t on t.request_id = r.id
       where r.user_id = $1 and r.number = $2 and t.business_id = $3 and t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now() and ${MISMO_SERVICIO} for update of r, t`, [userId, numero, negocio, svc])).rows[0];
@@ -692,7 +697,7 @@ export async function usarPre(c: PoolClient, userId: string, numero: string, neg
   const tr = t.mode === "tr";
   const dest = tr && t.dt != null && t.dlat != null && t.dlng != null ? { texto: t.dt, lat: Number(t.dlat), lng: Number(t.dlng) } : null;
   const lugar = t.texto != null && t.lat != null && t.lng != null ? { texto: t.texto, ref: t.ref, lat: Number(t.lat), lng: Number(t.lng), ciudad: t.ciudad, ...(dest ? { dest } : {}) } : null;
-  return { num: numero, lo: t.reply.lo, hi: t.reply.hi, fotos, nota: t.nota, lugar, tr, visita: t.visita };
+  return { num: numero, lo: t.reply.lo, hi: t.reply.hi, fotos, nota: t.nota, lugar, tr, visita: t.visita, cot: t.cot };
 }
 export async function ligarCita(numero: string, opNumero: string) {
   await db().query(`update service_requests set operation_id = o.id from operations o where o.number = $2 and o.status not in ('declined', 'cancelled', 'expired') and service_requests.number = $1 and service_requests.status = 'used'`, [numero, opNumero]);
@@ -727,11 +732,11 @@ export async function presupuestoDeCita(userId: string, cita: string): Promise<{
 }
 
 /* Para el Booking: el pre-estimado o presupuesto vigente que la persona trae (solo lectura; usarPre lo confirma al enviar). */
-export async function preVigente(userId: string, numero: string, negocio: string, svc: string): Promise<{ num: string; lo: number; hi: number; nota: string; mode: string; lugar: boolean; visita: number | null; veh: string | null } | null> {
+export async function preVigente(userId: string, numero: string, negocio: string, svc: string): Promise<{ num: string; lo: number; hi: number; nota: string; mode: string; lugar: boolean; visita: number | null; cot: DeCot["cot"]; veh: string | null } | null> {
   if (!NUM.test(numero) || !/^\d{1,18}$/.test(String(svc))) return null;
   // lugar: el pre-estimado ya trae dónde está el carro (a domicilio); al reservar con él, el servidor lo reutiliza (usarPre) y la pantalla no lo vuelve a pedir.
-  return (await db().query<{ num: string; lo: number; hi: number; nota: string; mode: string; lugar: boolean; visita: number | null; veh: string | null }>(
-    `select r.number as num, (t.reply->>'lo')::int as lo, (t.reply->>'hi')::int as hi, coalesce(r.form->>'nota', '') as nota, r.mode, (r.address_geom is not null) as lugar, r.vehicle_id::text as veh /* AUT-16 · el carro que se cotizó */, ${VISITA_COT} as visita from service_requests r join request_targets t on t.request_id = r.id
+  return (await db().query<{ num: string; lo: number; hi: number; nota: string; mode: string; lugar: boolean; visita: number | null; cot: DeCot["cot"]; veh: string | null }>(
+    `select r.number as num, (t.reply->>'lo')::int as lo, (t.reply->>'hi')::int as hi, coalesce(r.form->>'nota', '') as nota, r.mode, (r.address_geom is not null) as lugar, r.vehicle_id::text as veh /* AUT-16 · el carro que se cotizó */, ${VISITA_COT} as visita, ${COT} as cot from service_requests r join request_targets t on t.request_id = r.id
       where r.user_id = $1 and r.number = $2 and t.business_id = $3 and t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now() and ${MISMO_SERVICIO}`, [userId, numero, negocio, svc])).rows[0] ?? null;
 }
 

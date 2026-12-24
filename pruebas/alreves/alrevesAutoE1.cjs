@@ -125,7 +125,7 @@ const casos = [
   [D, 'apps/web/lib/inscripciones.ts', 'case when i.is_free then 0 else coalesce(i.deposit_cents, 0) end as mat', 'coalesce(i.deposit_cents, 0) as mat'], // un curso gratis retiene
   // DG (0536) · el tope del depósito, por estado
   [D, 'apps/web/lib/visitas.ts', "    const auto = pol.auto, ymd = fecha(x.hoy, i);", "    const auto = pol.auto, ymd = fecha(x.hoy, i), tope = Math.floor(calc.cents / 3);"], // vuelve un tope escrito en el motor
-  [D, 'apps/web/app/(app)/n/[id]/visita/Visita.tsx', '  const dep = warr ? 0 : depositoVer(op, s, total, auto ? null : v.casa);', '  let dep = warr ? 0 : depositoVer(op, s, total, auto ? null : v.casa); if (!auto && total > 100000) dep = Math.min(dep, total);'], // y en la pantalla
+  [D, 'apps/web/app/(app)/n/[id]/visita/Visita.tsx', '  const dep = warr ? 0 : depositoVer(op, sDep, total, auto ? null : v.casa);', '  let dep = warr ? 0 : depositoVer(op, sDep, total, auto ? null : v.casa); if (!auto && total > 100000) dep = Math.min(dep, total);'], // y en la pantalla
   [D, 'apps/web/lib/total-servicio.ts', 'if (L.some((r) => !r)) return "cero";', 'if (L.some((r) => !r)) return [];'], // un estado sin regla queda sin tope
   [D, 'apps/web/lib/total-servicio.ts', 'r.on && !!e && r.scope === e', 'r.scope === e'], // una regla apagada sigue contando
   [D, 'apps/web/lib/oficios-publico.ts', 'e?.neg, casa ? { estado: e?.casa } : null', 'e?.neg'], // el estado de la casa del cliente no cuenta
