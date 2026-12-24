@@ -27256,7 +27256,8 @@ const guardianes = {
       const b = cuerpoFn(f, mm[1]);
       if (!/(update media set status|insert into media \()/.test(b)) continue;
       if (/db\(\)\.query(?:<[^>]*>)?\(\s*`\s*(update media set status|insert into media)/.test(b)) falla(G, F, 0, `«${mm[1]}» cambia el estado de una foto fuera de una transacción`);
-      if (!/anotarVeredicto\(c, /.test(b)) falla(G, F, 0, `«${mm[1]}» cambia el estado de una foto sin anotar su veredicto en la misma transacción`);
+      // 24 dic (S-47) · El de las OTRAS filas del mismo archivo (x.id !== f.id) no cuenta: el de la foto que se decide va siempre (alreves9urevision lo cazó).
+      if (!/anotarVeredicto\(c, /.test(b.replace(/if \(x\.id !== f\.id\) await anotarVeredicto\(c, /g, ""))) falla(G, F, 0, `«${mm[1]}» cambia el estado de una foto sin anotar su veredicto en la misma transacción`);
     }
     const r = existsSync(R) ? sinComent(R) : "", txr = r.slice(r.indexOf("await tx(async (c) => {"), r.indexOf("});", r.indexOf("await tx(async (c) => {")));
     if (!/insert into media \(/.test(txr) || !/await anotarVeredicto\(c, x\)/.test(txr)) falla(G, R, 0, "la subida publicada guarda la fila y su veredicto en la misma transacción");
@@ -28629,7 +28630,7 @@ const guardianes = {
     for (const f of migr) for (const { tabla, columna } of SUBIR.columnasDeNota(readFileSync(join(DIR, f), "utf8"))) { const k = `${tabla}.${columna}`; if (!vistas.has(k)) vistas.set(k, f); }
     // El lector tiene que ver lo que hay (225 hoy, 10 dic): si deja de ver `add column` o las de create table, el guardián estaría en verde sin mirar nada. El tope
     // sigue a lo real: con la 0319, un lector que ya no ve «add column» seguía viendo 191 y pasaba el tope viejo de 190 (alrevesSubir lo cazó).
-    if (vistas.size < 220 || !vistas.has("claims.note") || !vistas.has("events.hidden_reason") || !vistas.has("ticket_log.reason") || !vistas.has("audit_entries.reason")) falla(G, S, 0, `columnasDeNota ve ${vistas.size} columnas de nota en ${migr.length} migraciones (hay 225 o más: add column y create table): ya no lee lo que debe`);
+    if (vistas.size < 220 || !vistas.has("mandao_orders.driver_note") || !vistas.has("claims.note") || !vistas.has("events.hidden_reason") || !vistas.has("ticket_log.reason") || !vistas.has("audit_entries.reason")) falla(G, S, 0, `columnasDeNota ve ${vistas.size} columnas de nota en ${migr.length} migraciones (hay 225 o más: add column y create table): ya no lee lo que debe`);
     for (const [k, f] of vistas) {
       const t = k.split(".")[0];
       if (salen.has(t) && !notas.has(k)) falla(G, `${DIR}/${f}`, 0, `${k} es una nota o un motivo de una tabla que sale en «Descargar mis datos» y no está en «notas» de ${MJ}: clasifícala («${k}»: sale true, false o «columna = 'valor'», y «ve»); sin eso no sale del archivo y nota9u2 se pone en rojo`);

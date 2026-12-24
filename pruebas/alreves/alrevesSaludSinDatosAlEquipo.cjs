@@ -25,7 +25,9 @@ const casos = [
   [AC, 'category_id === "NEG-SALUD" ? {} : { total_cents: q.total }', 'category_id === "" ? {} : { total_cents: q.total }', 'no guarda el importe'],
   [CP, 'e.kind === "declined" && r.st', 'e.kind === "" && r.st', 'el «no» del seguro'],
   [M, 'Tu cita necesita una decisión tuya.', 'Tu consultorio no acepta tu seguro.', 'no nombra el seguro'],
-  ['apps/web/app/(app)/cita/[num]/Estado.tsx', '`SUMMARY:${sal ? E2("Cita", "Appointment") : `${nm(c.svc)} · ${c.negocio.nombre}`}`', '`SUMMARY:${nm(c.svc)} · ${c.negocio.nombre}`', 'dice solo «Cita»'],
+  ['apps/web/app/(app)/cita/[num]/Estado.tsx', '`SUMMARY:${prof ? c.negocio.nombre : E2("Cita", "Booking")}`', '`SUMMARY:${nm(c.svc)} · ${c.negocio.nombre}`', 'dice solo «Cita»'],
+  ['apps/web/app/(app)/cita/[num]/Estado.tsx', 'const reservada = !!sal || !!prof;', 'const reservada = !!prof;', 'dice solo «Cita»'],
+  ['apps/web/app/(app)/cita/[num]/Estado.tsx', '`URL:${location.origin}/cita/${c.numero}`, `DESCRIPTION', '`LOCATION:${c.negocio.direccion}`, `DESCRIPTION', 'dice solo «Cita»'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {
