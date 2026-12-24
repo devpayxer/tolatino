@@ -100,20 +100,13 @@ export async function guardarTarde(c: Q, x: { userId: string; op: string; efecti
   await anota({ cobro: n.id, monto: cents, ...(a.anotado !== null ? { corrige: a.anotado } : {}), ...(n.reloj ? {} : { horaTelefono: hora, horaCambiada: true }) });
   return { ok: true, id: n.id, nuevo: true, msg };
 }
-/* El monto, solo a quien tiene «Cobros»; a los demás el aviso les dice que hay un cobro, sin cuánto. */
-const SIN_MONTO = { es: "efectivo", en: "cash" };
-async function avisarCobro(biz: string, tpl: string, v: { num: string; repartidor: string }, monto: number, unaVez: string): Promise<boolean> {
-  const A = await import("./avisos"), o: { href: string; ref: [string, string]; unaVez: string } = { href: `/panel/${biz}/hoy?det=${detPanel(v.num)}`, ref: ["order", v.num], unaVez };
-  const con = await A.avisarNegocio(biz, tpl, { ...v, monto: usd(monto) }, o, true), sin = await A.avisarNegocio(biz, tpl, { ...v, monto: SIN_MONTO }, o, false);
-  return con && sin;
-}
 /* Después de guardar: el negocio se entera en el momento. */
 export async function avisarTarde(id: string, nuevo: boolean): Promise<void> {
   if (!nuevo) return;
   const x = (await db().query<{ biz: string; num: string; rep: string; monto: number | null; otro: number | null }>(
     `select l.business_id as biz, o.number as num, d.display_name as rep, l.cash_cents as monto, l.other_cents as otro from delivery_late_steps l join operations o on o.id = l.operation_id join delivery_drivers d on d.id = l.driver_id where l.id = $1::bigint`, [id])).rows[0];
   if (!x || x.monto === null) return;
-  await avisarCobro(x.biz, AVISO.llego, { num: x.num, repartidor: x.rep }, x.otro ?? x.monto, `cobro_tarde:${id}`).catch(() => undefined);
+  await (await import("./avisos")).avisarNegocio(x.biz, AVISO.llego, { num: x.num, repartidor: x.rep, monto: usd(x.otro ?? x.monto) }, { href: `/panel/${x.biz}/hoy?det=${detPanel(x.num)}`, ref: ["order", x.num], unaVez: `cobro_tarde:${id}` }).catch(() => undefined);
   // Quien lo lleva ahora se entera de que no cobre otra vez.
   const y = (await db().query<{ uid: string; bname: string }>(`select d.user_id::text as uid, b.name as bname from delivery_late_steps l join operations o on o.id = l.operation_id join delivery_drivers d on d.id = o.driver_id and d.business_id = l.business_id join businesses b on b.id = l.business_id
       where l.id = $1::bigint and l.blocks and l.status = 'open' and o.status = 'confirmed' and d.user_id is not null and cuenta_que_queda(d.user_id) <> cuenta_que_queda(l.driver_user)`, [id])).rows[0];
@@ -386,7 +379,7 @@ export async function barrerCobrosTarde(): Promise<number> {
   if (!(await A.plantillaFalta(AVISO.recordar))) await B.uno("recordar", () => U.porTandas(B, 100, async (vistos) => (await db().query<{ id: string; biz: string; num: string; rep: string; monto: number }>(
     `select l.id::text, l.business_id as biz, o.number as num, d.display_name as rep, coalesce(l.other_cents, l.cash_cents) as monto from delivery_late_steps l join operations o on o.id = l.operation_id join delivery_drivers d on d.id = l.driver_id
       where ${TOCA} and l.disputed_at is null and l.warned_at is null and l.received_at <= now() - interval '2 hours' and not (l.id = any($1::bigint[])) order by l.received_at, l.id limit 100`, [vistos])).rows, (x) => x.id, async (x) => {
-    if (!(await avisarCobro(x.biz, AVISO.recordar, { num: x.num, repartidor: x.rep }, x.monto, `cobro_tarde_2h:${x.id}`))) return;
+    if ((await A.avisarNegocio(x.biz, AVISO.recordar, { num: x.num, repartidor: x.rep, monto: usd(x.monto) }, { href: `/panel/${x.biz}/hoy?det=${detPanel(x.num)}`, ref: ["order", x.num], unaVez: `cobro_tarde_2h:${x.id}` })) === false) return;
     await db().query(`update delivery_late_steps set warned_at = now() where id = $1::bigint and warned_at is null`, [x.id]); n++;
   }));
   await B.uno("equipo", () => U.porTandas(B, 100, async (vistos) => (await db().query<{ id: string }>(

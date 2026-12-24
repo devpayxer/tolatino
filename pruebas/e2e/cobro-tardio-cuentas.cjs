@@ -100,11 +100,11 @@ const suelto = async (uid, n, efectivo) => R.pasoRepartidor(uid, n, 'entregado',
       await CT.resolverCobro({ equipo: staff }, otro.id, 'no_cobro', { motivo: 'no pagó' }); x = await q1(`select status from delivery_incidents where id = $1::bigint`, [inc]); ok(x.status === 'resolved' && !(await q1(`select op_cobro_por_aclarar(id) as x from operations where number = $1`, [n])).x, 'decididos los dos, se cierra y el pedido sigue', x);
       n = await nuevo(A.d); r = await RA.abrirIncidencia(staff, A.u, n, 'otra cosa'); const i2 = (await q1(`select i.id::text from delivery_incidents i join operations o on o.id = i.operation_id where o.number = $1`, [n])).id; r = await RA.resolverIncidencia(staff, i2, 'visto'); ok(r.ok, 'un caso sin cobro se resuelve como siempre', r); }
 
-    console.log('7 · El monto, solo a quien tiene «Cobros»');
-    { const A = await reparte('Rut'), FUE = await persona('Socia'); await q(`insert into business_members (business_id, user_id, kind, status, display_name, panel_off_at) values ($1, $2, 'owner', 'active', 'Socia', now())`, [B, FUE]);
-      n = await nuevo(A.d); await quita(n); await suelto(A.u, n, 2300); await CT.avisarTarde((await ult(n)).id, true); const av = async (tpl) => Object.fromEntries((await q(`select user_id::text as u, body from notifications where ref_id = $1 and tpl = $2`, [n, tpl])).map((y) => [y.u, y.body])); r = await av('biz_cobro_tarde');
-      ok(/\$23\.00/.test(r[DUE] ?? '') && /cobró efectivo del pedido/.test(r[FUE] ?? '') && !/\$|23/.test((r[FUE] ?? '').replace(n, '')), 'al llegar: la dueña lee cuánto; quien no tiene «Cobros», solo que hay un cobro', r);
-      await atras(n, 3, ['received_at']); await CT.barrerCobrosTarde(); r = await av('biz_cobro_tarde_sigue'); ok(/\$23\.00/.test(r[DUE] ?? '') && /cobró efectivo\./.test(r[FUE] ?? '') && !/\$/.test(r[FUE] ?? ''), 'a las 2 horas, igual', r); }
+    console.log('7 · El aviso con el monto, solo a quien tiene «Cobros»');
+    { const A = await reparte('Rut'), ORD = await persona('Mostrador'); await q(`insert into business_members (business_id, user_id, kind, status, display_name, panel_access) values ($1, $2, 'staff', 'active', 'Mostrador', '{ord}')`, [B, ORD]);
+      n = await nuevo(A.d); await quita(n); await suelto(A.u, n, 2300); await CT.avisarTarde((await ult(n)).id, true); await atras(n, 3, ['received_at']); await CT.barrerCobrosTarde();
+      r = await q(`select user_id::text as u, tpl, body, equipo_hoy_puede($2, user_id, array['pay']) as cobros from notifications where ref_id = $1 and tpl like 'biz_cobro_tarde%' order by tpl`, [n, B]);
+      ok(r.length === 2 && r.every((y) => y.u === DUE && y.cobros && /\$23\b/.test(y.body)), 'al llegar y a las 2 horas: a la dueña, con el monto; a quien solo tiene «Hoy y pedidos», nada', r); }
   } catch (e) { fallas++; console.log('  ✗ se cayó:', e.stack?.slice(0, 1500)); }
   finally { await mueve((c) => c.query(`update operations set status = 'cancelled', cancelled_at = now() where business_id = $1 and status = 'confirmed'`, [B])).catch(() => undefined); await db.end().catch(() => undefined); }
   console.log(`\n${checks - fallas}/${checks} comprobaciones${fallas ? ` · ${fallas} fallas` : ''}`);
