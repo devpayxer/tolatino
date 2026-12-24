@@ -380,6 +380,7 @@ const PUENTE = (o) => `if (window === window.top) {
     ok((await texto(pa)).includes('Play no deja agregar un correo por la API'), 'el formulario lo dice antes de invitar');
     await pa.getByText('Persona de confianza').click(); await boton(pa, 'Invitar').click(); await pa.getByText(/Anotado\. Play no deja agregar correos/).waitFor();
     ok(sql(`select status from beta_testers where user_id = ${U(MARI)} and removed_at is null`) === 'pendiente_consola', 'queda «falta en Play»');
+    await pa.waitForTimeout(650); // su botón sale en el mismo sitio que el «Otro enlace» de Yaritza: antes de 600 ms cuenta como rebote (toqueDeRebote, Bloques.tsx)
     await botonDeFila(pa, /^Marisol/, 'Ya está en la lista').click();
     await pa.getByText('Agregado en Play Console').click(); await boton(pa, 'Marcar').click();
     // 9b-3 · Falló en la barajada del CI (43519377249) y otra vez en 47431801342 (9w-12e encontró la causa: el localizador por <div> tomaba la lista

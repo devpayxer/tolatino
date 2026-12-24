@@ -208,6 +208,7 @@ const entrarEsc = async (br, tel) => {
     if (negocios.length) { const L = negocios.map((x) => `'${x}'`).join(','); limpia(`update businesses set status = 'temp_closed' where id in (${L})`); limpia(`delete from items where business_id in (${L}) and (template_id is not null or subcategory_id is not null)`); }
     for (const x of antes.on) { const [cat, v] = x.split('='); limpia(`update categories set catalog_on = ${v === 't'} where id = '${cat}'`); }
     if (!antes.edad) limpia(`delete from catalog_age_ready where category_id = 'NEG-MERC'`);
+    limpia(`delete from catalogo_frases where template_id in (select id from service_templates where subcategory_id = any(array['${SUBS_J.join("','")}'])${antes.tpl.length ? ` and id not in (${antes.tpl.join(',')})` : ''})`); // 1146
     limpia(`delete from service_templates where subcategory_id = any(array['${SUBS_J.join("','")}'])${antes.tpl.length ? ` and id not in (${antes.tpl.join(',')})` : ''}`);
     limpia(`delete from subcategory_profiles where subcategory_id = any(array['${SUBS_J.join("','")}'])${antes.prof.length ? ` and subcategory_id not in (${antes.prof.map((x) => `'${x}'`).join(',')})` : ''}`);
     limpia(`set session_replication_role = replica; delete from catalog_families where category_id in ('NEG-SALUD', 'NEG-MERC')${antes.fam.length ? ` and category_id || '|' || key not in (${antes.fam.map((x) => `'${x}'`).join(',')})` : ''}; reset session_replication_role`);

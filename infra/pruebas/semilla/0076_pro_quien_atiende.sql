@@ -31,8 +31,8 @@ begin
     insert into business_members (business_id, kind, display_name, role, status, show_on_page, panel_access, sort, same_as_business_hours, languages, takes_bookings)
       values (r.id, 'staff', r.nombre, r.rol::jsonb, 'active', true, '{}', 0, true, '{es,en}', true) returning id into m;
     if r.lic is not null then
-      insert into licenses (business_id, city_id, member_id, kind, title, status, source, sort, checked_at, next_review)
-        values (r.id, r.city_id, m, r.lic, r.titulo::jsonb, 'valid', 'semilla', 10, now(), (now() + interval '3 months')::date);
+      insert into licenses (business_id, city_id, member_id, kind, title, status, source, sort, checked_at, next_review, expires_on)
+        values (r.id, r.city_id, m, r.lic, r.titulo::jsonb, 'valid', 'semilla', 10, now(), (now() + interval '3 months')::date, (now() + interval '1 year')::date);
     end if;
   end loop;
 end $$;

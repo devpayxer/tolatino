@@ -53,7 +53,7 @@ const casos = [
   [`${L}/puestos.ts`, 'update mercado_puestos set status = $2, hidden_reason = $3', 'update items set status = $2, hidden_reason = $3', 'ocultarDelMercado vuelve a mostrar'],
   [`${L}/apelaciones.ts`, 'await noVuelve(c, a.k, a.tid, E2)', 'null', 'decidirApelacion vuelve a mostrar'],
   [`${L}/fotos-revision-copia.ts`, '(await retenidoPor(c, "media", f.id))', 'false', 'devolverQuitada vuelve a mostrar'],
-  [`${L}/ayuda-estafa.ts`, " and derechos_retenido('item', id::text) is null", '', 'reanudarPausa vuelve a mostrar'],
+  [`${L}/ayuda-estafa.ts`, 'const queda = await P.levantarArticulo(c, h.business_id, h.ref);', "const queda = null; await c.query(`update items set status = 'live', updated_at = now() where id = $1::bigint`, [h.ref]);", 'quitarRevision vuelve a mostrar'],
   [`${L}/datos/purgar.ts`, 'and not derechos_retiene_cuenta(u.id)', '', 'la purga borra'],
   [M6, 'mn := least(14, greatest(10, cfg_int', 'mn := least(14, greatest(1, cfg_int', 'no cuida los plazos'],
   [`${L}/derechos-retencion.ts`, '  if (new RegExp(SOLO_AVISO).test(motivo.trim())) return true;\n', '', 'puedes apelar'],
