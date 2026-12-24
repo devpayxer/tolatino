@@ -499,3 +499,15 @@ Some companies record how their website is used. We do not.
 **Today:** Not built.
 
 **Depending on the answer:** It stays unbuilt until you answer.
+
+### 49. A car left at the shop that nobody picks up
+
+The shop finishes the work, the app tells the customer the car is ready, and the customer never comes back for it. The customer may have paid a deposit through the app.
+
+**Question:** Under Pennsylvania law: (a) How long must the shop wait, and from what day is it counted? (b) What notice does it send, to whom and how? Is one through the app or by text message valid, or must it be a certified letter? (c) May it charge storage, from when and up to what limit? Must it have said so beforehand, in the appointment or the estimate? (d) What happens to the deposit: does the shop keep it, apply it to what is owed or return it? (e) What may it do with the car if nobody answers: hold it until paid, report it as abandoned or sell it? Does anything change if the owner is known? (f) What may To'Latino say and do, and what is up to the shop alone?
+
+We read chapter 73 of title 75 of the Pennsylvania statutes. We understood that the shop reports to PennDOT, within 24 hours, a car of unknown ownership that has gone 15 days in a row without being picked up since the work was finished (section 7311), and that PennDOT sends the certified notice to the owner (section 7305). We do not know whether this applies when the owner is the customer on the appointment.
+
+**Today:** The app does nothing about this. It says the car is ready, and the appointment stays open, with no deadline, until the shop marks it delivered or the customer marks it picked up. It charges no storage, sends no abandonment notices, and the deposit does not change on its own.
+
+**Depending on the answer:** It stays out of the app until you answer. Then we decide what notices, deadlines and charges the app can offer the shop, and what the customer is told when booking.

@@ -59,6 +59,7 @@ Para nosotros: cuando llegue una respuesta, aquí se ve qué pregunta vieja y qu
 | 46 | Mandados entre personas (Mandao) | A-57, A-58, A-62, A-63, A-71 |
 | 47 | Titulares de noticias | A-51 |
 | 48 | Grabar la pantalla para mejorar la web | A-07 |
+| 49 | Un carro que se queda en el taller y nadie recoge | nueva (24 dic); para una entrega futura, no va en la segunda |
 
 ## Contador
 

@@ -499,3 +499,15 @@ Algunas empresas graban cómo se usa su web. Nosotros no lo hacemos.
 **Hoy:** No está construido.
 
 **Según la respuesta:** Se queda sin construir hasta su respuesta.
+
+### 49. Un carro que se queda en el taller y nadie recoge
+
+El taller termina el trabajo, la app avisa al cliente de que su carro está listo, y el cliente no vuelve a recogerlo. El cliente pudo haber dejado un depósito por la app.
+
+**Pregunta:** Según la ley de Pensilvania: (a) ¿Cuánto debe esperar el taller, y desde qué día se cuenta? (b) ¿Qué aviso manda, a quién y cómo? ¿Vale uno por la app o por mensaje de texto, o tiene que ser carta certificada? (c) ¿Puede cobrar almacenaje, desde cuándo y con qué tope? ¿Tiene que haberlo dicho antes, en la cita o en el estimado? (d) ¿Qué pasa con el depósito: se lo queda, lo descuenta de lo que se debe o lo devuelve? (e) ¿Qué puede hacer con el carro si nadie contesta: retenerlo hasta que le paguen, reportarlo como abandonado o venderlo? ¿Cambia algo si se sabe quién es el dueño? (f) ¿Qué puede decir y hacer To'Latino, y qué le toca solo al taller?
+
+Leímos el capítulo 73 del título 75 de las leyes de Pensilvania. Entendimos que el taller reporta a PennDOT, en 24 horas, un carro de dueño desconocido que lleva 15 días seguidos sin recoger desde que terminó el trabajo (sección 7311), y que el aviso certificado al dueño lo manda PennDOT (sección 7305). No sabemos si vale cuando el dueño es el cliente de la cita.
+
+**Hoy:** La app no hace nada con esto. Avisa de que el carro está listo y la cita queda abierta, sin plazo, hasta que el taller marca que lo entregó o el cliente que lo recogió. No cobra almacenaje, no manda avisos de abandono, y el depósito no cambia solo.
+
+**Según la respuesta:** Queda fuera de la app hasta su respuesta. Después decidimos qué avisos, plazos y cargos puede ofrecer la app al taller, y qué se le dice al cliente al reservar.
