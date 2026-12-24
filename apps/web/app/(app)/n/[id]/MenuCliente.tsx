@@ -260,7 +260,7 @@ export function useMenu(m: MenuFicha | null, es: boolean, opts: { onPay: () => v
     est.modes.length > 1 && it.pick !== it.dlv && !it.ago && !it.encargo ? { label: it.pick ? E2("SOLO RECOGER", "PICKUP ONLY") : E2("SOLO DELIVERY", "DELIVERY ONLY"), tone: "neutral" } : null,
     ...(it.encargo ? etiquetasEncargo(E2, it.encargo) : []),
     it.ago ? { label: E2("AGOTADO HOY", "SOLD OUT TODAY"), tone: "danger" } : null,
-    it.nosell && !it.ago ? { label: E2("SOLO EN EL LOCAL", "IN STORE ONLY"), tone: "neutral" } : null,
+    it.sinCobro && !it.ago ? { label: E2("NO SE PUEDE PEDIR AHORA", "CAN’T BE ORDERED NOW"), tone: "neutral" } : it.nosell && !it.ago ? { label: E2("SOLO EN EL LOCAL", "IN STORE ONLY"), tone: "neutral" } : null,
     it.edad > 0 && !it.nosell ? { label: "21+", tone: "ink" } : null, // 9al-8 · el alcohol que la base deja vender: se confirma la edad al pagar
     it.left != null && !it.ago && !it.nosell && it.left > 0 && it.left <= (est.low || 3) ? { label: E2(`QUEDAN ${it.left}`, `ONLY ${it.left} LEFT`), tone: "danger" } : null,
     m.pop.includes(it.id) ? { label: "POPULAR", tone: "neutral" } : null,

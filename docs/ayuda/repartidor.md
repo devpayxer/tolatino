@@ -7,7 +7,7 @@ efectivo, y el detalle del pedido en el panel («¿Quién lo lleva?»). Repartid
 - **El negocio** (Entrega, con «Mi equipo») toca **Invitar repartidor**: nombre y teléfono → To'Latino crea un **código de
   6 letras y números** (vence en 7 días). Se lo da a su repartidor.
 - **El repartidor** abre `tolatino.com/repartidor`, entra con **ese mismo teléfono**, escribe el código y elige cómo
-  reparte (a pie, bici, moto, auto, camioneta). Desde Inicio se pone **En línea**.
+  reparte (a pie, bici, moto, auto, camioneta). Desde Inicio toca **Conectarme**.
 - **El negocio** acepta un delivery y en el detalle del pedido elige **¿Quién lo lleva?** → Asignar. Al repartidor le llega
   «Tienes una entrega».
 - **El repartidor** abre la entrega: dirección (Abrir mapa, Llamar), cómo entregar, lo que lleva, cuánto cobrar, y un
@@ -18,7 +18,7 @@ efectivo, y el detalle del pedido en el panel («¿Quién lo lleva?»). Repartid
 - **Ganancias**: si eres **fijo** de un negocio, el negocio te paga directo, fuera de la app: Ganancias cuenta tus entregas y propinas y te enseña lo
   **acordado** con tu negocio (no es un pago hecho). Si eres **independiente**, es tu saldo, tus movimientos y **Cobrar ahora**. Mira
   `repartidor-ganancias-y-pagos.md`.
-- **Cuenta**: **Dónde trabajo** (tus negocios y las **invitaciones con términos**: turno, pago por entrega y cada cuánto, que aceptas o rechazas),
+- **Perfil**: **Dónde trabajo** (tus negocios y las **invitaciones con términos**: turno, pago por entrega y cada cuánto, que aceptas o rechazas),
   **Documentos** y **Cobros** (estos dos, solo si eres independiente). Mira `repartidor-cuenta.md`.
 - **Cuadre de efectivo**: en Entrega, «Efectivo de hoy» por repartidor: lo que cada quien le entrega al negocio, ya sin su propina. Si a un pedido le faltó dinero, sale «FALTARON $X».
 
@@ -74,7 +74,7 @@ ves **antes** de aceptar. Se pide licencia, seguro, registro del vehículo, una 
 `repartidor-independiente.md`, `repartidor-documentos.md`, `repartidor-turno-y-ofertas.md` y `repartidor-ganancias-y-pagos.md`. Las llamadas con esas
 personas pasan por un número de To'Latino, sin que nadie vea el número del otro (`llamar-sin-ver-el-numero.md`).
 
-**¿Puedo ser fijo de un negocio e independiente a la vez?** Sí: cada lugar aparece en Cuenta › Dónde trabajo y en Inicio eliges de dónde recibir.
+**¿Puedo ser fijo de un negocio e independiente a la vez?** Sí: cada lugar aparece en Perfil › Dónde trabajo y en Inicio eliges de dónde recibir.
 
 ## Ofertas solas y pedidos programados
 Si el negocio tiene **Ofrecer solo**, los deliveries aceptados te llegan como **oferta** sin que nadie la mande (si estás en
@@ -99,7 +99,7 @@ También llevas los **envíos del mercado** (pedidos M-…) si repartes para un 
 - **The business** (Delivery, with "My team") taps **Invite a driver**: name and phone → To'Latino creates a **6-character code of letters and
   numbers** (it expires in 7 days). They give it to their driver.
 - **The driver** opens `tolatino.com/repartidor`, signs in with **that same phone**, enters the code and picks how they deliver (on foot, bike,
-  motorcycle, car, van). From Home they go **Online**.
+  motorcycle, car, van). From Home they tap **Go online**.
 - **The business** accepts a delivery and in the order detail picks **Who delivers it?** → Assign. The driver gets "You have a delivery."
 - **The driver** opens the delivery: address (Open map, Call), how to hand it over, what they are carrying, how much to collect, and one big
   button per step: **Picked up, on my way** → **I'm here** → (**Collect $X** → **Collected $X · Delivered**) or **Delivered** if it is already paid.
@@ -109,7 +109,7 @@ También llevas los **envíos del mercado** (pedidos M-…) si repartes para un 
 - **Earnings**: if you are **fixed** at a business, the business pays you directly, outside the app: Earnings counts your deliveries and tips and shows
   what was **agreed** with your business (it is not a payment made). If you are **independent**, it is your balance, your activity and **Cash out now**.
   See `repartidor-ganancias-y-pagos.md`.
-- **Account**: **Where I work** (your businesses and the **offers with terms**: shift, pay per delivery and how often, which you accept or reject),
+- **Profile**: **Where I work** (your businesses and the **offers with terms**: shift, pay per delivery and how often, which you accept or reject),
   **Documents** and **Payouts** (these two only if you are independent). See `repartidor-cuenta.md`.
 - **Cash reconciliation**: in Delivery, "Today's cash" per driver: what each one hands to the business, without their tip. If an order came up short, it shows "$X SHORT".
 
@@ -165,7 +165,7 @@ see **before** accepting. A license, insurance, vehicle registration, a backgrou
 `repartidor-independiente.md`, `repartidor-documentos.md`, `repartidor-turno-y-ofertas.md` and `repartidor-ganancias-y-pagos.md`. Calls with those
 people go through a To'Latino number, without anyone seeing the other's number (`llamar-sin-ver-el-numero.md`).
 
-**Can I be a business's fixed driver and an independent at once?** Yes: each place shows in Account › Where I work and on Home you choose where to receive from.
+**Can I be a business's fixed driver and an independent at once?** Yes: each place shows in Profile › Where I work and on Home you choose where to receive from.
 
 ### Automatic offers and scheduled orders
 If the business has **Offer automatically**, accepted deliveries reach you as an **offer** without anyone sending it (if you are online): you

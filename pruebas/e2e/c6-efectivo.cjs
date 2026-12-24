@@ -13,9 +13,9 @@ const entrar = async (p, tel) => { await p.goto(B + '/entrar'); const a = await 
 const toca = (p, n) => p.getByRole('button', { name: n }).first().click();
 (async () => {
   let br, drv;
-  const antes = await F.q1(`select who, proof from delivery_settings where business_id = $1`, [BIZ]);
+  const antes = await F.q1(`select who, proof, delivery from delivery_settings where business_id = $1`, [BIZ]);
   try {
-    await F.q(`update delivery_settings set who = 'team', proof = false where business_id = $1`, [BIZ]);
+    await F.q(`update delivery_settings set who = 'team', proof = false, delivery = true where business_id = $1`, [BIZ]);
     const tel = await F.telNuevo(), cli = (await F.q1(`insert into users (phone, first_name, last_name) values ($1, 'Rosa', 'Prueba') returning id::text`, [await F.telNuevo()])).id;
     br = await chromium.launch();
     const j = await (await br.newContext({ ...devices['iPhone 13'] })).newPage(), err = []; j.on('pageerror', (e) => err.push(e.message));
@@ -69,7 +69,7 @@ const toca = (p, n) => p.getByRole('button', { name: n }).first().click();
     await j.goto(B + '/repartidor?t=ganancias'); await j.getByText(/propinas \$9\.50/).first().waitFor(); ok(true, 'Ganancias cuenta la misma propina');
     for (const [cual, ctx] of [['esc', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }], ['tel', { ...devices['iPhone 13'] }]]) {
       const d = await (await br.newContext(ctx)).newPage(); d.on('pageerror', (e) => err.push(e.message));
-      await entrar(d, '5705550133'); await d.goto(B + `/panel/${BIZ}/entrega`);
+      await F.q('delete from otp_codes where phone = $1', ['+15705550133']); await entrar(d, '5705550133'); await d.goto(B + `/panel/${BIZ}/entrega`);
       const t = d.getByText(/EFECTIVO DE HOY/).first(); await t.waitFor(); await t.scrollIntoViewIfNeeded(); const txt = await d.locator('body').innerText();
       ok(/Pedro Efectivo/.test(txt) && /sus propinas, \$9\.50, ya las tiene/.test(txt) && /\$78/.test(txt) && /FALTARON \$2/.test(txt), `el corte del negocio (${cual}): $78, propinas aparte y lo que faltó`);
       await d.screenshot({ path: OUT + `efectivo-5-corte-${cual}.png` });
@@ -78,7 +78,7 @@ const toca = (p, n) => p.getByRole('button', { name: n }).first().click();
   } catch (e) { fallas++; console.log('  ✗ excepción:', e?.stack ?? e); }
   finally {
     if (drv) await F.q(`update delivery_drivers set status = 'removed', removed_at = now() where id = $1::bigint`, [drv]).catch(() => undefined);
-    if (antes) await F.q(`update delivery_settings set who = $2, proof = $3 where business_id = $1`, [BIZ, antes.who, antes.proof]).catch(() => undefined);
+    if (antes) await F.q(`update delivery_settings set who = $2, proof = $3, delivery = $4 where business_id = $1`, [BIZ, antes.who, antes.proof, antes.delivery]).catch(() => undefined);
     if (br) await br.close();
     await F.fin();
   }

@@ -24,7 +24,8 @@ fijos de un negocio. Hecha para el teléfono. Versión: 23 dic 2026. Audiencia: 
   **lista** y no pide otra.
 - **Soltar este viaje.** Antes de recoger puedes soltarlo con un motivo; lo ve soporte y el viaje vuelve a ofrecerse a otra persona.
 - **Sin señal.** **Llegué al lugar** y **Llegué** se guardan en el teléfono y se envían solos al volver la señal, con la hora en que los tocaste.
-  **Aceptar**, **Recogí** y **Entregado** necesitan señal.
+  En un viaje, **Aceptar**, **Recogí** y **Entregado** necesitan señal; en un pedido de tu negocio que no pide código ni foto, **Entregado** se
+  guarda sin señal y se envía solo.
 - **Tu ubicación.** Mientras estás conectado y sin viaje, la app manda tu último punto cada tanto para ofrecerte pedidos cerca (se guarda uno
   solo, sin historial). Con un viaje en curso sigue lo de **Tu ubicación durante la entrega**.
 - **Tu señal.** Mientras estás conectado, la app avisa cada minuto que sigues ahí. Si se cierra o se queda sin conexión y pasa un rato sin ninguna
@@ -96,8 +97,8 @@ fijos de un negocio. Hecha para el teléfono. Versión: 23 dic 2026. Audiencia: 
 - **One photo per step.** The first photo of each step (pickup, leaving at the door, returning) is the one that counts; once it is in, the app
   says **ready** and does not ask for another.
 - **Release this trip.** Before pickup you can release it with a reason; support sees it and the trip is offered to someone else.
-- **No signal.** **I'm here** is saved on the phone and sent by itself when the signal returns, with the time you tapped it. **Accept**,
-  **Picked up** and **Delivered** need signal.
+- **No signal.** **I'm here** is saved on the phone and sent by itself when the signal returns, with the time you tapped it. On a trip, **Accept**, **Picked up** and **Delivered** need signal; on a business's order that asks for no code or photo, **Delivered** is saved
+  without signal and sent by itself.
 - **Your location.** While you are online and without a trip, the app sends your last point now and then to offer you nearby orders (only one
   is kept, no history). With a trip in progress it follows **Your location during a delivery**.
 - **Your signal.** While you are online, the app checks in every minute to say you are still there. If it closes or loses its connection and a
