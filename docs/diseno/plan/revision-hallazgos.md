@@ -1223,3 +1223,17 @@ Código: `apps/web/lib/novedades.ts:219` cuenta solo los usados; al guardar se c
 Código: `packages/ui/src/ds/menu/MenuItemRow.js:137` tiene el inglés, pero no le llega el idioma.
 
 **Comprobación:** visto dos veces.
+
+## Mercados, repetido (24 dic, copia local limpia de `c4ea53a59`)
+
+**Sigue igual: CAT-7.** Pedidos M-6101 (computadora EN) y M-6104 (teléfono ES), cancelados antes de que el mercado aceptara:
+
+- La línea de pasos marca en verde «Enviado», «Preparando» y «Preparado», también al recargar.
+- «Cancelar pedido» cancela al primer toque, sin preguntar.
+- Sí cambió: el panel ya no dice «Total real», dice «Total $29.13», y enseña que se liberó lo retenido.
+
+**Visto bien.** Con su prueba `mer0b-ui` (40 comprobaciones, 0 fallos) y mirando las capturas:
+
+- Si algo pesó más, dice hasta qué hora contestar; si no contesta, no se cobra más y el mercado lo corrige.
+- El plan Gratis con el mes lleno no deja ordenar ni agregar, y lo dice. En la misma página siguen «pide llamando» y «envío hoy $4.99».
+- Super Admin › Transacciones enseña «Pedidos sin cerrar», y el 360° dice cómo cobra y pesa.

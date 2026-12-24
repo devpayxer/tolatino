@@ -2473,13 +2473,14 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 
 ## Revisión en pantalla: lo que no frena y nadie ha empezado (24 dic)
 
-Por orden del fundador del 24 de diciembre: se termina lo abierto y esto espera. Cada línea lleva el número del hallazgo; los pasos y el código están en el informe de su categoría. Lo que ya tiene arreglo o dueño trabajando no está aquí: se sigue en la tabla de `docs/diseno/plan/revision-hallazgos.md`. Faltan Comida, Eventos y Transporte, que todavía no han contestado qué tienen empezado.
+Por orden del fundador del 24 de diciembre: se termina lo abierto y esto espera. Cada línea lleva el número del hallazgo; los pasos y el código están en el informe de su categoría. Lo que ya tiene arreglo o dueño trabajando no está aquí: se sigue en la tabla de `docs/diseno/plan/revision-hallazgos.md`. Falta Eventos, que todavía no ha contestado qué tiene empezado; los de Belleza que quedan para después los manda Niños y Deporte en su entrega.
 
 ### Autos, taller y venta
 
 Informe: `docs/diseno/plan/revision-autos.md` (claude/carril-transporte).
 
 - [ ] **→ 9b** · AUT-7 · Sin señal, «Ya lo hice» contesta «Ya estaba al día», y no guardó nada · se nota.
+- [ ] **→ 9b** · AUT-9 · Los carros que el vendedor escribe al publicar su negocio no llegan a su página ni a su panel · se nota.
 - [ ] **→ 9b** · AUT-11 · «Estimado aprobado», con hora, sale antes de que el cliente apruebe · se nota.
 - [ ] **→ 9b** · AUT-13 · Si se cae el apartado de una pieza, la solicitud queda en «Ya apartaste» y las otras ofertas siguen cerradas · se nota.
 - [ ] **→ 9b** · AUT-15 · Si el taller elegido dice «No puedo», la cotización queda gastada y los otros talleres cerrados · se nota.
@@ -2491,30 +2492,24 @@ Informe: `docs/diseno/plan/revision-autos.md` (claude/carril-transporte).
 - [ ] **→ 9b** · AUT-21 · Con el carro listo, «Lo final» puede bajar y volver a subir sin aviso, nunca por encima de lo aprobado (`lib/estimados.ts:393-413`). Con las funciones del servidor.
 - [ ] **→ 9b** · AUT-22 · Reenviar un pre-estimado vencido se salta la pausa de cotizaciones (`lib/solicitudes.ts:333-359`). Con las funciones del servidor.
 - [ ] **→ 9b** · AUT-23 · «Vale 7 días» cuenta desde la primera respuesta; la segunda dura menos, aunque la fecha se ve (`lib/solicitudes.ts:221`). Con las funciones del servidor.
-- [ ] **→ 9b** · AUT-24 · Una medida LT dice «Escribe la medida de tus llantas», como si no se hubiera escrito nada (`Pieza.tsx:47`). No aceptarla es a propósito; falta decir que llame. En pantalla.
-- [ ] **→ 9b** · AUT-25 · «11:00 a.m..», con doble punto, en el panel y en el aviso del apartado (`app/panel/Apartados.tsx:141`). En pantalla.
 - [ ] **→ 9b** · AUT-26 · «Ya no las necesito» cancela la cotización con un toque, sin confirmar. En pantalla.
 - [ ] **→ 9b** · AUT-27 · «Guardado · ya se ve en tu página» sale también con un carro oculto o vendido (`app/panel/Autos.tsx:174`). En pantalla.
 - [ ] **→ 9b** · AUT-28 · Plurales fijos: «Cada 1 meses», «1 vehículos», «EN 1 DÍAS»; y «o a las 90,000 mi» sin fecha delante. Código.
 - [ ] **→ 9b** · AUT-29 · Los retiros de NHTSA salen sin decir que el texto es oficial y en inglés (`Historial.tsx`, `Dealer.tsx`). Código; la tabla local está vacía.
 - [ ] **→ 9b** · AUT-30 · En Venta de Autos el panel dice «Visitas» y avisa «con la dirección» en una precalificación u oferta, que son por teléfono; los avisos de Auto dicen «presupuesto» donde la pantalla dice «cotización». Código y base.
-- [ ] **→ 9b** · AUT-31 · Ayudas que nombran botones o pantallas que no existen: `auto-historial-del-vehiculo.md`, `auto-mis-vehiculos.md`, `admin-auto-llantas-traslado-y-flotas.md`. Código.
-- [ ] **→ 9b** · AUT-32 · El Negocio 360° no enseña marcas, tipos de vehículo ni piezas, que deciden quién recibe flotas, traslado y urgencias. Código.
 - [ ] **→ 9b** · AUT-35 · Con el estimado sin contestar, la cita dice TOTAL $0 · se nota.
 - [ ] **→ 9b** · AUT-37 · «No había nadie» se queda con el depósito con un solo toque, sin preguntar ni deshacer · se nota.
 - [ ] **→ 9b** · AUT-38 · Diagnóstico de $89: «Tu dinero» dice «Pagas en el taller», y va a la tarjeta · se nota.
 - [ ] **→ 9b** · AUT-39 · «1 reseñas» en el panel (`ResenasPanel.tsx:37`; familia de CAT-14). En pantalla.
 - [ ] **→ 9b** · AUT-40 · Super Admin › Transacciones enseña la comisión entera ($4.00) tras devolver en parte; quedan $1.60 (`lib/admin-tx.ts:122`). En pantalla y código.
 - [ ] **→ 9b** · AUT-41 · La ayuda de una cita marcada «No había nadie» no tiene el motivo «Sí estaba»; solo «No me devolvieron el depósito» u «Otra cosa» (`lib/ayuda-cita.ts:87`, `:170`). Igual en Hogar. En pantalla y código.
-- [ ] **→ 9b** · AUT-44 · Al elegir el modelo, la app adivina la medida de las gomas y la guarda como si la hubiera dado el cliente · se nota.
-- [ ] **→ 9b** · AUT-46 · Un millaje de «85,000.5» se guarda como 850,005 (`app/(app)/n/[id]/Oficios.tsx:468`, `Vehiculos.tsx:77`, `Historial.tsx:95`). En pantalla y código.
-- [ ] **→ 9b** · AUT-47 · Mis vehículos acepta el VIN de otro carro; el panel del concesionario sí compara el año (`lib/vehiculos.ts:42`). En pantalla y código.
+- [ ] **→ 9b** · AUT-46 (el resto) · «Millaje» y «Anotar» todavía leen «85,000.5» como 850,005; lo demás está arreglado en claude/carril-transporte. En pantalla.
 - [ ] **→ 9b** · AUT-53 · No se puede cambiar la hora de una prueba de manejo, precalificación u oferta · se nota.
+- [ ] **→ 9b** · AUT-55 · El enlace de un carro oculto dice «Este negocio no está en To'Latino», y el negocio sigue abierto (`app/(app)/n/[id]/ver/page.tsx:19`).
+- [ ] **→ 9b** · AUT-59 · La oferta por tu carro no pide año, marca, millas ni estado. En pantalla y código.
 - [ ] **→ 9b** · AUT-64 · En esa vista previa, un servicio escrito a mano sale a «$0» y no «Sin precio» · se nota.
-- [ ] **→ 9b** · AUT-65 · La ayuda del alta dice «hasta 5 especialidades» y el tope es 3 (`docs/ayuda/panel-publica-tu-taller-de-auto.md:11`). En pantalla y código.
 - [ ] **→ 9b** · AUT-66 · «Otro servicio» con el nombre de uno ya marcado crea dos iguales (`lib/onb/alta-auto.ts:49-53`; igual en `lib/onb/alta-catalogo.ts:202`). En pantalla y código.
 - [ ] **→ 9b** · AUT-67 · Tras una cita a domicilio, el aviso dice «te entregó tu carro» (`lib/citas-flujo.ts:146`, `lib/estimados.ts:475`). En pantalla y código.
-- [ ] **→ 9b** · AUT-70 · El dueño no recibe aviso cuando el equipo le verifica o le quita ASE, inspector o seguros. En pantalla (ASE) y código.
 - [ ] **→ 9b** · AUT-71 · En una cita cancelada, «Cancelada» lleva la hora en que el negocio contestó · se nota.
 - [ ] **→ 9b** · AUT-72 · «Listo aprox.» solo ofrece hoy y tres días más; el servidor y la ayuda dicen 14 · se nota.
 - [ ] **→ 9b** · AUT-74 · Auxilio aceptado: al cliente se le dice una franja sin minutos, «5 AM–6 AM», cuando el negocio tiene 5:53–6:23 · se nota.
@@ -2527,6 +2522,7 @@ Informe: `docs/diseno/plan/revision-autos.md` (claude/carril-transporte).
 - [ ] **→ 9b** · AUT-82 · Textos del servicio a domicilio: al terminar una grúa, «lo pagas en el negocio»; en un lavado, «El mecánico va a donde está» y «El taller te da el estimado» (`lib/pago-local.ts:57`, `app/_dir/LugarCarro.tsx:108`, `app/(app)/n/[id]/Oficios.tsx:155`). En pantalla una vez y código.
 - [ ] **→ 9b** · AUT-86 · Alta solo a domicilio: falta la calle y el botón dice «MARCA AL MENOS UN DÍA» · se nota.
 - [ ] **→ 9b** · AUT-87 · Una cotización sin respuestas que cierra el equipo dice «Respuestas · 1/1»; por código, también cuenta a quien no contestó cuando la persona elige a otro o cancela. Auto y Hogar. En pantalla, dos veces, y código.
+- [ ] **→ 9b** · AUT-89 · La cita del panel sigue con el total de antes después de aprobar un arreglo; el dinero está bien (`app/panel/Citas.tsx:267`) · menor. Con AUT-35.
 
 ### Hogar
 
