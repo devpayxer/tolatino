@@ -93,6 +93,8 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)unidad-venta$/.test(m)) return cargar('apps/web/lib/unidad-venta.ts');
     // 24 dic (S-95) · Cuánto queda por devolver (lib/cobro-queda.ts) solo usa la conexión que le pasan: se carga la real, sin stub.
     if (/(^|\/)cobro-queda$/.test(m)) return cargar('apps/web/lib/cobro-queda.ts');
+    // 24 dic (S-82) · Qué cobros resolvió ya el equipo (lib/cobro-revisado.ts): trozos fijos de SQL, sin importaciones.
+    if (/(^|\/)cobro-revisado$/.test(m)) return cargar('apps/web/lib/cobro-revisado.ts');
     // 24 dic (S-82) · Lo que se debe devolver (lib/devolucion-sola.ts): se carga la real, con la base, los cobros y los textos que la prueba ya pasó en stubs. Sin su base
     // o sus cobros falla en voz alta (no se inventa que el dinero volvió).
     if (/(^|\/)devolucion-sola$/.test(m)) return cargar('apps/web/lib/devolucion-sola.ts', { ...(stubs['./db'] ? { './db': stubs['./db'] } : {}), ...(stubs['./cobros'] ? { './cobros': stubs['./cobros'] } : {}),

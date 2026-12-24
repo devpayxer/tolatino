@@ -50,24 +50,24 @@ type Pago = { id: string; kind: string; st: string; amt: number; ret: number; re
 /* payments tiene RLS: sin declarar quién lee, cero filas y parecería que no hay nada que devolver. */
 /* Mercados (con cualquier llave; mayoreo, ccx-, tiene su motor): un cobro que el equipo resolvió con el pedido vivo no vuelve solo (rev); con mcx-, tampoco el que resolvió antes de abrirse la
    deuda (mercado › deberMercado). Los demás, sí. */
-const PAGOS_SQL = (fuera: string, revisado: string) => `select p.id::text, p.kind, case when p.status = 'released' and p.failure_code is not distinct from 'soltar' then 'held' else p.status end as st, p.amount_cents as amt, coalesce(nullif(p.held_cents, 0), p.amount_cents) as ret, coalesce(p.refunded_cents, 0) as ref,
+const leerPagos = async (d: Pick<Fila, "op" | "idem" | "kinds" | "kind">): Promise<Pago[]> => {
+  const merc = d.kind === "market_order" && !d.idem.startsWith("ccx-"), mcx = d.idem.startsWith("mcx-");
+  // Con las dos escritas así (textos fijos), sql9u comprueba cada forma de la consulta.
+  const REV_SQL = merc ? REVISADO_ANTES_SQL : "false";
+  const FUERA_SQL = !merc ? "false" : mcx ? `p.status in ('captured', 'partially_refunded') and (${REVISADO_ANTES_SQL} or ${SUJETO_RESUELTO_SQL(SUJETOS_MERCADO, ANTES_DE_SQL("(select x.created_at from refund_dues x where x.idem_key = $2)"))})` : `p.status in ('captured', 'partially_refunded') and ${REVISADO_ANTES_SQL}`;
+  return (await qAcceso<Pago>({ sistema: "cobros" },
+  `select p.id::text, p.kind, case when p.status = 'released' and p.failure_code is not distinct from 'soltar' then 'held' else p.status end as st, p.amount_cents as amt, coalesce(nullif(p.held_cents, 0), p.amount_cents) as ret, coalesce(p.refunded_cents, 0) as ref,
           cobro_devuelto(p.id) as dev, cobro_en_duda(p.id) as duda,
           exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'pending' and r.manual_at is null) as espera,
-          coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'failed' and (r.manual_at is not null or r.outside_at is not null)), 0)::int + case when ${fuera} then p.amount_cents else 0 end as fuera,
+          coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'failed' and (r.manual_at is not null or r.outside_at is not null)), 0)::int + case when ${FUERA_SQL} then p.amount_cents else 0 end as fuera,
           cobro_en_disputa(p.id) as disp,
           coalesce((select sum(x.amount_cents) from disputes x where x.payment_id = p.id and x.status in ('lost', 'accepted')), 0)::int as perd,
-          m.st as mia, coalesce(m.amt, 0) as mia_amt, coalesce(m.bien, false) as mia_ok, p.status in ('captured', 'partially_refunded') and ${revisado} as rev
+          m.st as mia, coalesce(m.amt, 0) as mia_amt, coalesce(m.bien, false) as mia_ok, p.status in ('captured', 'partially_refunded') and ${REV_SQL} as rev
      from payments p join operations o on o.id = p.operation_id
      left join lateral (select r.status as st, r.amount_cents as amt, r.status = 'done' or r.manual_at is not null or r.outside_at is not null as bien from refunds r
                          where r.payment_id = p.id and split_part(r.idem_key, '~fallida-', 1) in ($2, $2 || '-p' || p.id)
                            and not (r.status = 'failed' and r.sent_at is null and r.last_error = 'charge_disputed' and r.manual_at is null and r.outside_at is null) order by r.id desc limit 1) m on true
-    where p.operation_id = $1::bigint and (cardinality($3::text[]) = 0 or p.kind = any($3::text[])) order by p.id`;
-const DEL_MERCADO_SQL = "p.status in ('captured', 'partially_refunded')";
-const leerPagos = async (d: Pick<Fila, "op" | "idem" | "kinds" | "kind">): Promise<Pago[]> => {
-  const merc = d.kind === "market_order" && !d.idem.startsWith("ccx-"), mcx = d.idem.startsWith("mcx-");
-  return (await qAcceso<Pago>({ sistema: "cobros" }, !merc ? PAGOS_SQL("false", "false") : mcx
-    ? PAGOS_SQL(`${DEL_MERCADO_SQL} and (${REVISADO_ANTES_SQL} or ${SUJETO_RESUELTO_SQL(SUJETOS_MERCADO, ANTES_DE_SQL("(select x.created_at from refund_dues x where x.idem_key = $2)"))})`, REVISADO_ANTES_SQL)
-    : PAGOS_SQL(`${DEL_MERCADO_SQL} and ${REVISADO_ANTES_SQL}`, REVISADO_ANTES_SQL), [d.op, d.idem, d.kinds])).rows;
+    where p.operation_id = $1::bigint and (cardinality($3::text[]) = 0 or p.kind = any($3::text[])) order by p.id`, [d.op, d.idem, d.kinds])).rows;
 };
 
 const COBRADO = new Set(["captured", "partially_refunded"]);

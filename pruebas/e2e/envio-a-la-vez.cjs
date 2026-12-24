@@ -42,14 +42,15 @@ const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
     console.log(`La sentencia de ${f}: A abre antes, B anota y confirma, A anota`);
     const q = /`(update refunds set gateway_ref = case when sent_at is null[^`]*)`/.exec(fs.readFileSync(path.join(ENT.RAIZ, `apps/web/lib/${f}.ts`), 'utf8'))?.[1];
     if (!q) throw new Error(`no encontré el envío en ${f}`);
+    const V = (x) => (q.includes('$2::int') ? [x.id, 0] : [x.id]); // cobros anota además con qué intento de la llave salió (sent_key_n)
     const x = await nace(), a = await db().connect(); let e = null, b;
-    try { await a.query('begin'); await a.query('select now()'); await pausa(20); await db().query(q, [x.id]); b = ultimo(x.id); await a.query(q, [x.id]).then(() => a.query('commit'), (z) => { e = z.message; return a.query('rollback'); }); } finally { a.release(); }
+    try { await a.query('begin'); await a.query('select now()'); await pausa(20); await db().query(q, V(x)); b = ultimo(x.id); await a.query(q, V(x)).then(() => a.query('commit'), (z) => { e = z.message; return a.query('rollback'); }); } finally { a.release(); }
     ok(!e && ultimo(x.id) === b, `queda la hora de B: ${e ?? b}`);
-    await pausa(5); await db().query(q, [x.id]); ok(sql(`select last_sent_at > '${b}'::timestamptz from refunds where id = ${x.id}`) === 't', 'el siguiente envío sí la adelanta');
+    await pausa(5); await db().query(q, V(x)); ok(sql(`select last_sent_at > '${b}'::timestamptz from refunds where id = ${x.id}`) === 't', 'el siguiente envío sí la adelanta');
     const mano = (min) => { try { sql(`begin; set local session_replication_role = replica; update refunds set last_sent_at = now() - interval '${min} minutes' where id = ${x.id}; set local session_replication_role = origin; update refunds set manual_at = now(), manual_by = '${U}', manual_note = 'Se le dio en persona' where id = ${x.id}; rollback`); return ''; } catch (z) { return String(z.stderr ?? z.message); } };
     ok(/dinero_a_mano_reciente/.test(mano(9)) && mano(11) === '', `a mano, solo pasados 10 minutos del último envío: igual que antes${mano(11) && ` (${mano(11).slice(0, 160)})`}`);
     // Nunca anotada (null): la primera vez queda now().
-    sql(`set session_replication_role = replica; update refunds set last_sent_at = null where id = ${x.id}`); await db().query(q, [x.id]);
+    sql(`set session_replication_role = replica; update refunds set last_sent_at = null where id = ${x.id}`); await db().query(q, V(x));
     ok(sql(`select last_sent_at > now() - interval '1 minute' from refunds where id = ${x.id}`) === 't', 'la primera vez (null) queda la hora de ahora');
   }
   await db().end?.();
