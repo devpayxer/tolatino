@@ -2,6 +2,8 @@
 /* Tu herramienta de Mercados («Balanza y pedidos») y Tiendas («Tallas y apartados») desde el panel (4n, fase4-mercados-tiendas
    §6): cada toque se guarda. Mismo sitio, miembro activo con acceso a «Lo que vendes» (parte cat), datos revisados AQUÍ, una
    línea en la auditoría y los filtros de la categoría recalculados. Lo ya pedido o apartado guarda su copia y no cambia. */
+import { formaExigir } from "@/lib/formas-lugar";
+import { FORMA_CERRADA_PANEL } from "@/lib/formas-lugar-comun";
 import type { PoolClient } from "pg";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
@@ -93,6 +95,7 @@ export async function tiendaGuardar(negocio: string, p: TiendaIn): Promise<Res> 
     if (!h0) return no("No encontramos el negocio.", "Business not found.");
     const h = { ...h0 }, after: Record<string, string> = {};
     if (p?.hold !== undefined) { if (![24, 48, 72].includes(Number(p.hold))) return no("Guardas un apartado 24, 48 o 72 horas.", "You hold an item 24, 48 or 72 hours."); h.hold = Number(p.hold) as HerrTienda["hold"]; after.guardas_un_apartado = `${h.hold} h`; }
+    if (p?.lay && !h0.lay && !(await formaExigir(c, "apartado_abonos", a.negocio.id))) return { ok: false, mensaje: FORMA_CERRADA_PANEL }; // DI (0787)
     if (p?.lay !== undefined) { h.lay = !!p.lay; after.layaway = SI(h.lay); }
     if (p?.down !== undefined) { const n = Math.round(Number(p.down)); if (!(n >= 10 && n <= 50 && n % 5 === 0)) return no("El abono va de 10 % a 50 %.", "The down payment goes from 10% to 50%."); h.down = n; after.abono = `${n} %`; }
     if (p?.pagos !== undefined) { const n = Math.round(Number(p.pagos)); if (!(n >= 2 && n <= 6)) return no("De 2 a 6 pagos.", "From 2 to 6 payments."); h.pagos = n; after.pagos = String(n); }

@@ -470,6 +470,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // PERM · Lo que se renta es de «Lo que vendes»: ?det=art: desde otra sección no lo abre sin esa parte.
   if (ruta.det?.startsWith("art:") && !catOk) ruta.det = null;
   const arts = d.mods.includes("renta") && catOk && (ruta.sec === "mod" || ruta.det?.startsWith("art:")) ? await articulosRentaPanel(d.id) : undefined;
+  // DI (0787) · Lo que está cerrado en su estado se le dice donde se enciende.
+  if (ruta.sec === "mod" || ruta.det?.startsWith("art:") || ruta.det === "evp:aj") (d as import("@/lib/panel").DatosPanel).cerradas = await (await import("@/lib/formas-lugar")).formasCerradas(d.id);
   const evp = food ? await (async () => {
     const E = await import("@/lib/evento-privado"), { valores } = await import("@/lib/config"), { tarjetaDe } = await import("@/lib/cobros");
     const ajOn = catOk && ((ruta.sec === "mod" && ruta.sub === "reservaciones") || ruta.det === "evp:aj");

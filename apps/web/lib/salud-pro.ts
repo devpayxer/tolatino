@@ -7,8 +7,8 @@ import { PRO_DEF, PRO_LEGAL, proKind, type Aseguradora, type Bi, type HerrPro, t
 /* Tu herramienta de Doctores (health_settings) y de Profesionales (pro_settings) · 4h-2 (fase4-salud-pro.md §6).
    Si el negocio todavía no la guardó, se lee de su página (category_attrs: ins, cash, wait) y de sus filtros. Los
    filtros de la categoría salen de aquí y de los servicios (recalcularFiltrosSP), nunca se editan a mano. */
-export async function catalogoSeguros(c?: PoolClient): Promise<Aseguradora[]> {
-  return (await (c ?? db()).query<Aseguradora>(`select key, kind, name from insurers where not hidden and state = 'PA' order by sort, key`)).rows;
+export async function catalogoSeguros(negocio: string, c?: PoolClient): Promise<Aseguradora[]> {
+  return (await (c ?? db()).query<Aseguradora>(`select key, kind, name from insurers where not hidden and state = estado_negocio($1) order by sort, key`, [negocio])).rows;
 }
 
 /* Un precio de consulta sin seguro que se puede guardar ($20 a $400, de 5 en 5); cualquier otra cosa es «no lo dijo». */
@@ -16,7 +16,7 @@ export const cashValido = (cents: number): number | null => (Number.isInteger(ce
 
 /* DO-1 (D3, S2) · Lo que el consultorio dijo al publicar (seguros, precio sin seguro, video) nace en su herramienta, dentro de la misma transacción del alta. */
 export async function nacerSalud(c: PoolClient, negocio: string, actor: string, tool: { ins?: unknown; cash?: unknown; tele?: unknown } | null) {
-  const cat = await catalogoSeguros(c), ins = Array.isArray(tool?.ins) ? cat.map((x) => x.key).filter((k) => (tool!.ins as unknown[]).includes(k)) : [];
+  const cat = await catalogoSeguros(negocio, c), ins = Array.isArray(tool?.ins) ? cat.map((x) => x.key).filter((k) => (tool!.ins as unknown[]).includes(k)) : [];
   await c.query(`insert into health_settings (business_id, insurers, uninsured, cash_cents, tele, updated_by) values ($1, $2, true, $3, $4, $5) on conflict (business_id) do nothing`,
     [negocio, ins, cashValido(Math.round(Number(tool?.cash) * 100)), tool?.tele === true, actor]);
   await recalcularFiltrosSP(c, negocio);
@@ -30,7 +30,7 @@ export async function herramientaSP(negocio: string, rubro: "salud" | "pro", c?:
     `select svc_kind as k, price_cents as c, coalesce(svc_attrs, '{}'::jsonb) as a from items where business_id = $1 and module = 'svc' and removed_at is null and sell and status = 'live'`, [negocio])).rows;
   const fv = new Set(b.fv ?? []);
   if (rubro === "salud") {
-    const cat = await catalogoSeguros(c);
+    const cat = await catalogoSeguros(negocio, c);
     const h = (await q.query<{ ins: string[]; sin: boolean; cash: number | null; langs: string[]; tele: boolean; nuevos: boolean; wait: number | null; escala: boolean; sinid: boolean; interp: boolean }>(
       `select insurers as ins, uninsured as sin, cash_cents as cash, langs, tele, new_patients as nuevos, walk_wait_min as wait, sliding as escala, no_id as sinid, interp from health_settings where business_id = $1`, [negocio])).rows[0];
     const walk = svc.some((s) => s.k === "walk");

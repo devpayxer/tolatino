@@ -457,6 +457,7 @@
     "service_templates": { "equipo": ["updated_by"] },
     "catalog_families": { "equipo": ["updated_by"] },
     "license_rules": { "equipo": ["updated_by"] },
+    "formas_por_lugar": { "equipo": ["updated_by"] },
     "license_guides": { "equipo": ["updated_by"] },
     "store_secret_checks": { "equipo": ["by"] },
     "delivery_leg_contacts": { "reglas": [ { "col": "actor_id", "accion": "guardar", "porque": "auditoria", "fusion": "no" } ] },

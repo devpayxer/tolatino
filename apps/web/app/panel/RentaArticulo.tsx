@@ -3,6 +3,7 @@
    pantalla del panel (hueco #5 del plan 4f): se compone con sus bloques, como el editor de vehículos (Autos.tsx): fotos, nombre, descripción,
    precio por día, depósito y unidades; en Transporte, las millas incluidas por día y la milla de más. Las unidades nunca bajan de las que la
    gente tiene apartadas o fuera (lo dice el servidor). «Quitar» deja el artículo fuera (nada se borra) y solo sin rentas vivas. */
+import { FORMA_NOTA_PANEL } from "@/lib/formas-lugar-comun";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { ArtPanel } from "@/lib/rentas";
 import { subirFoto } from "@/lib/subir-foto";
@@ -21,7 +22,8 @@ export function filasRenta(c: Ctx): Bloque[] {
   const items: Fila[] = L.map((r) => ({ key: r.id, icon: r.veh ? "car" : "wrench", t: es ? r.n.es : r.n.en || r.n.es,
     s: E2(`${money(r.p)} por día · depósito ${money(r.dep)}${enEspera(c, r.dep)} · ${r.libres + r.vivas} ${r.libres + r.vivas === 1 ? "unidad" : "unidades"}`, `${money(r.p)} a day · deposit ${money(r.dep)}${enEspera(c, r.dep)} · ${r.libres + r.vivas} ${r.libres + r.vivas === 1 ? "unit" : "units"}`),
     tag: !r.on ? E2("APAGADO", "OFF") : r.vivas ? `${r.vivas} ${E2("FUERA", "OUT")}` : null, tone: !r.on ? "neutral" : "signal", chev: true, onClick: () => c.det(`art:${r.id}`) }));
-  return [{ type: "rows", k: E2(`LO QUE RENTAS · ${L.length}`, `WHAT YOU RENT · ${L.length}`), items: [...items,
+  const cerr: Bloque[] = c.d.cerradas?.includes("renta_deposito") ? [{ type: "note", tone: "warn", icon: "info", t: E2(FORMA_NOTA_PANEL.renta_deposito.es, FORMA_NOTA_PANEL.renta_deposito.en) }] : [];
+  return [...cerr, { type: "rows", k: E2(`LO QUE RENTAS · ${L.length}`, `WHAT YOU RENT · ${L.length}`), items: [...items,
     { key: "new", icon: "plus", t: E2("Agregar algo para rentar", "Add something to rent"), s: E2("Nombre, precio por día, depósito, unidades y foto.", "Name, daily price, deposit, units and photo."), chev: true, onClick: () => c.det("art:new") }] }];
 }
 

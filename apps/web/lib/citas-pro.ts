@@ -1,6 +1,8 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { cifrar, descifrar } from "./cifrado";
+import { formaExigir } from "./formas-lugar";
+import { FORMA_CERRADA } from "./formas-lugar-comun";
 import { textoParteFuera } from "./partes-vivas";
 import { fecha, huecos } from "./citas";
 import { DIAS_S, filtroHoy, prepararSP } from "./citas-salud";
@@ -62,6 +64,7 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
       const r = (await c.query<{ cap: number; usados: number }>(`select cfg_int('free_ops_cap') as cap, (select count(*)::int from operations where business_id = $1 and kind <> 'table' and free_quota_month = $2) as usados`, [x.id, x.mes])).rows[0];
       if (r && r.usados >= r.cap) { await c.query("rollback"); return no(`${x.name} no recibe más consultas en línea este mes. Llama a la oficina.`, `${x.name} takes no more online consultations this month. Call the office.`); }
     }
+    if (modo === "video" && !(await formaExigir(c, "cita_video", negocio))) { await c.query("rollback"); return { ok: false, msg: FORMA_CERRADA }; } // DI (0787) · por teléfono y en la oficina, igual
     const H = await herramientaSP(negocio, "pro", c);
     const dur = Math.max(15, s.dur);
     const h = huecos(x, P.cand, i, dur, 0, P.occ).filter(filtroHoy(x, i, modo !== "oficina")).find((z) => z.m === m);

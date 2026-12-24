@@ -8,6 +8,7 @@
    - «Tu herramienta · Inventario del lote» (dash2-cat.js L429–443): cada toque se guarda, deja su línea en la auditoría y el servidor
      recalcula el total en la puerta y el pago de ejemplo de todos los carros. REGLAS que no se apagan.
    Cada vehículo que se pinta lleva sus notas (notasCarro): un título salvage dice siempre que no se maneja en la calle. */
+import { FORMA_NOTA_PANEL } from "@/lib/formas-lugar-comun";
 import { ctaPro } from "./pro-cta";
 import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
@@ -187,6 +188,7 @@ export function herramientaAutosBloques(c: Ctx): Sec {
   const out: (Bloque | null)[] = [{ type: "head", eye: E2("LO QUE VENDES · TU HERRAMIENTA", "WHAT YOU SELL · YOUR TOOL"), onBack: () => c.go("mod"), t: tituloAutos(h, es),
     s: E2("Financiamiento, garantía, el cargo del dealer y lo que está en el lote. Cada cambio recalcula el total en la puerta de todos tus carros.", "Financing, warranty, the dealer fee and what is on the lot. Each change recalculates the out-the-door total of all your cars.") }];
   out.push({ type: "note", tone: "ink", icon: "lock", t: bi(lineaAutos(h.kind, h.pro), es) });
+  if (c.d.cerradas?.includes("auto_financiamiento")) out.push({ type: "note", tone: "warn", icon: "info", t: E2(FORMA_NOTA_PANEL.auto_financiamiento.es, FORMA_NOTA_PANEL.auto_financiamiento.en) });
   const bhph = h.kind === "bhph", tax = h.taxBp ?? 0;
   if (bhph) {
     out.push(pasoSrv({ t: E2("Enganche", "Down payment"), s: E2("Lo que pagan para llevarse el carro.", "What they pay to drive off."), n: h.bhphDown, fmt: usd, sig: (n, d) => d < 0 ? Math.max(0, n - 10000) : n + 10000, save: (n) => save({ bhphEng: n }) }),

@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { formaAbierta } from "./formas-lugar";
 import { SERVICIO_VIVO } from "./visible-publico";
 import { herramientaSP } from "./salud-pro";
 import type { HerrPro } from "./salud-pro-comun";
@@ -12,7 +13,7 @@ export type ProfPro = { id: string; nombre: string; foto: string | null; langs: 
 export type ProPublico = {
   negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
   secciones: { id: string; name: Bi }[]; servicios: SvcPro[]; gente: ProfPro[]; h: HerrPro;
-  lic: { titulo: Bi; puede: Bi } | null; licRev: boolean; cant: Bi | null; langs: string[]; booking: boolean; auto: boolean; // auto: confirma al instante (no hay plazo que decir)
+  lic: { titulo: Bi; puede: Bi } | null; licRev: boolean; cant: Bi | null; langs: string[]; booking: boolean; video: boolean; auto: boolean; // auto: confirma al instante (no hay plazo que decir)
 };
 
 export async function proPublico(negocio: string): Promise<ProPublico | null> {
@@ -49,5 +50,6 @@ export async function proPublico(negocio: string): Promise<ProPublico | null> {
     lic: L.rows[0] ?? null, licRev: !!V.rows.length, cant: cant && cant.es ? cant : null, langs: b.langs ?? ["es"],
     // 4l: la consulta se pide en línea (/n/{id}/tramite) cuando la oficina toma citas.
     booking: (b.mods ?? []).includes("citas") && !(b.off ?? {}).citas, auto: b.auto,
+    video: !I.rows.some((s) => s.rem) || (await formaAbierta("cita_video", negocio)), // DI (0787) · «Por video», solo donde está abierto
   };
 }

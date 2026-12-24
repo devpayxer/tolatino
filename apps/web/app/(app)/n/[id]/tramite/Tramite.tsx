@@ -78,7 +78,7 @@ export function Tramite({ pp, svcId, con0, notaDias, es, yo }: { pp: ProPublico;
           {pp.cant && <div className="mt-1 text-[12px] font-medium text-ink/60">{E2("No puede: ", "Cannot: ")}{nm(pp.cant)}</div>}
         </div>)}
       <div><div className={K}>{E2("¿CÓMO QUIERES LA CONSULTA?", "HOW DO YOU WANT THE CONSULTATION?")}</div>
-        <div className="mt-2 flex flex-wrap gap-2">{MODO.filter(([k]) => k === "oficina" || s.rem).map(([k, a, b]) => <Chip key={k} variant={modo === k ? "selected" : "filter"} onClick={() => { setModo(k); setH(null); }}>{es ? a : b}</Chip>)}</div></div>
+        <div className="mt-2 flex flex-wrap gap-2">{MODO.filter(([k]) => k === "oficina" || (s.rem && (k !== "video" || pp.video))).map(([k, a, b]) => <Chip key={k} variant={modo === k ? "selected" : "filter"} onClick={() => { setModo(k); setH(null); }}>{es ? a : b}</Chip>)}</div></div>
       {legal && <div><div className={K}>{E2("¿QUÉ PASA CON TU TRÁMITE? · OPCIONAL", "WHAT IS GOING ON WITH YOUR CASE? · OPTIONAL")}</div>
         <div className="mt-2 flex flex-wrap gap-2">{SIT.map(([k, a, b]) => <Chip key={k} variant={sit === k ? "selected" : "filter"} onClick={() => setSit(sit === k ? null : k)}>{es ? a : b}</Chip>)}</div>
         {sit === "fecha" && <div className="mt-2 rounded-[12px] bg-pro/[.14] px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-pro-ink">{E2("Escribe la fecha límite en la nota. Si es en menos de 3 días, llama también a la oficina.", "Write the deadline in the note. If it is within 3 days, also call the office.")}</div>}</div>}

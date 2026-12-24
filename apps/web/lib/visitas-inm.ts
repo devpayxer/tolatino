@@ -1,6 +1,8 @@
 import "server-only";
 import { cfgSql } from "./config";
 import { AYUDA_HORAS_AHORA, plazoVisita } from "./plazo-negocio";
+import { formaAbierta, formaExigir } from "./formas-lugar";
+import { FORMA_CERRADA } from "./formas-lugar-comun";
 import { sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
 import { cifrar, descifrar } from "./cifrado";
@@ -86,12 +88,13 @@ async function itemDe(c: Q, x: Ctx & { rubro: RubroVis }, itemId: string, op: st
          from vehicle_listings v join items i on i.id = v.item_id
         where v.item_id = $2::bigint and v.business_id = $1 and i.removed_at is null and i.status = 'live' and v.status in ('lot', 'pending') and (${CONTROL_OK("i")} or ${DE_LA_OPERACION("i", "$3")})`, [x.id, itemId, op])).rows[0];
     if (v) {
+      const fin = await formaAbierta("auto_financiamiento", x.id, c); // DI (0787) · donde está cerrado, la prueba de manejo se pide igual y no copia el pago
       const mi = v.miles != null ? v.miles.toLocaleString("en-US") : null;
       return { id: v.id, que: "prueba", name: v.name, foto: v.foto, kind: null,
         sub: { es: [String(v.year), mi ? `${mi} millas` : "", { limpio: "Título limpio", reconstruido: "Título reconstruido", salvage: "Título salvage" }[v.title]].filter(Boolean).join(" · "), en: [String(v.year), mi ? `${mi} miles` : "", { limpio: "Clean title", reconstruido: "Rebuilt title", salvage: "Salvage title" }[v.title]].filter(Boolean).join(" · ") },
         copia: { ...COPIA0, price: v.price, puerta: { price: v.price, taxBp: v.taxBp, tax: v.tax, tags: v.tags, fee: v.fee, otd: v.otd },
-          est: v.ep != null ? { down: v.ed!, aprBp: v.ea!, months: v.em!, pago: v.ep, total: v.et! } : null,
-          bhph: v.bt != null ? { down: v.bd!, week: v.bw!, weeks: v.bk!, months: Math.round((v.bk! * 12) / 52), total: v.bt, aprBp: v.ba! } : null, titulo: v.title, miles: v.miles, year: v.year },
+          est: fin && v.ep != null ? { down: v.ed!, aprBp: v.ea!, months: v.em!, pago: v.ep, total: v.et! } : null,
+          bhph: fin && v.bt != null ? { down: v.bd!, week: v.bw!, weeks: v.bk!, months: Math.round((v.bk! * 12) / 52), total: v.bt, aprBp: v.ba! } : null, titulo: v.title, miles: v.miles, year: v.year },
         papers: null, ssnReq: null, soloZona: false, zip: null, groupItem: false };
     }
   }
@@ -103,6 +106,7 @@ async function itemDe(c: Q, x: Ctx & { rubro: RubroVis }, itemId: string, op: st
   if (!s) return null;
   const que = queServicio(x, s.cents);
   if (!que) return null;
+  if (que === "precal" && x.rubro === "dealer" && !op && !(await formaAbierta("auto_financiamiento", x.id, c))) return null;
   return { id: s.id, que, name: s.name, foto: s.foto, kind: null, sub: { es: s.cents ? `Precio total ${usdI(s.cents)}` : "Gratis", en: s.cents ? `Total price ${usdI(s.cents)}` : "Free" },
     copia: { ...COPIA0, svcCents: s.cents }, papers: null, ssnReq: null, soloZona: false, zip: null, groupItem: false };
 }
@@ -190,6 +194,8 @@ export async function pedirVisita(userId: string, negocio: string, f: VisIn, ent
     const it = x ? await itemDe(c, x, String(f.item)) : null;
     if (!x || !it) { await c.query("rollback"); return no("Eso ya no se puede pedir: puede que ya no esté disponible.", "That can no longer be requested: it may no longer be available."); }
     if (x.off.svc || x.off.citas) { await c.query("rollback"); return no(`${x.name} no recibe solicitudes en la app por ahora: llama al lugar.`, `${x.name} is not taking requests in the app right now: call the place.`); }
+    // DI (0787) · Precalificarse con un dealer, solo donde el financiamiento de autos está abierto (la hipoteca de Bienes Raíces no entra aquí).
+    if (it.que === "precal" && x.rubro === "dealer" && !(await formaExigir(c, "auto_financiamiento", x.id))) { await c.query("rollback"); return { ok: false, msg: FORMA_CERRADA }; }
     // Free recibe solicitudes, hasta 10 al mes (§6 #6).
     if (x.plan !== "pro" && x.usados >= x.cap) { await c.query("rollback"); return no(`${x.name} ya recibió las solicitudes de este mes en la app: llama al lugar.`, `${x.name} already got this month's in-app requests: call the place.`); }
     // La hora: tiene que ser una de las que se ofrecen ahora.

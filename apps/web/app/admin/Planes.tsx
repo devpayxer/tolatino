@@ -4,7 +4,7 @@
    Comisiones (vigentes y programadas con 30 días) e Ingresos (comisiones y Pro de 8 semanas, por categoría, CSV). */
 import { fechaCasa } from "@/lib/zona";
 import { refrescar } from "@/lib/nativo/senal";
-import type { AmbitoClase, ReglaImpuesto } from "@/lib/admin-impuestos";
+import type { AmbitoClase, ReglaImpuesto, SinTasaFuera } from "@/lib/admin-impuestos";
 import { NOMBRE_CLASE } from "@/lib/impuesto-clases";
 import { estadoNombre } from "@/lib/estados";
 import * as UI from "@tolatino/ui";
@@ -42,7 +42,7 @@ const EST = (E2: EF): Record<string, [string, string, string]> => ({ trial: [E2(
 const KIND = (E2: EF): Record<string, string> => ({ ped: E2("Pedidos de comida", "Food orders"), merc: E2("Pedidos del mercado", "Market orders"), cita: E2("Citas y solicitudes", "Appointments and requests"), bol: E2("Boletos", "Tickets"), apt: E2("Apartados y layaway", "Holds and layaway"), rsv: E2("Reservaciones de mesa", "Table reservations"), plan: E2("Planes del hogar", "Home plans"), renta: E2("Rentas", "Rentals"), fiesta: E2("Depósitos de fiestas", "Party deposits"), viaje: E2("Viajes, envíos y mudanzas", "Trips, shipping and moving"), mayor: E2("Pedidos al por mayor", "Wholesale orders") });
 const fecha = (iso: string | null, en = false) => (iso ? fechaCasa(iso, !en, { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "") : "—");
 
-export function Planes({ d, ing, imp = null, clases = null, todas = false, conc = null, mar = null, tab, est, editar, aprobar, exportar, dinero = false, porConfirmar = 0 }: { d: DatosPlanes; ing?: Ingresos | null; imp?: ReglaImpuesto[] | null; clases?: AmbitoClase[] | null; todas?: boolean; conc?: Conc; mar?: VistaMargenes | null; tab: TabPlan; est: string | null; editar: boolean; aprobar: boolean; exportar?: boolean; dinero?: boolean; porConfirmar?: number /* P-3 · mayoristas que esperan la confirmación */ }) {
+export function Planes({ d, ing, imp = null, clases = null, fuera = [], todas = false, conc = null, mar = null, tab, est, editar, aprobar, exportar, dinero = false, porConfirmar = 0 }: { d: DatosPlanes; ing?: Ingresos | null; imp?: ReglaImpuesto[] | null; clases?: AmbitoClase[] | null; fuera?: SinTasaFuera[]; todas?: boolean; conc?: Conc; mar?: VistaMargenes | null; tab: TabPlan; est: string | null; editar: boolean; aprobar: boolean; exportar?: boolean; dinero?: boolean; porConfirmar?: number /* P-3 · mayoristas que esperan la confirmación */ }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2();
   const en = E2("", "x") === "x", loc = en ? "en-US" : "es-US", KD = KIND_DIF(E2), PD = PROB_DIF(E2), ED = EST_DIA(E2), AL = ALERTA(E2), CO = CONSULTA(E2), ES = EST(E2), KI = KIND(E2);
   const [ambito, setAmbito] = useState<string | null>(null); // C-b1 · Impuestos: el estado o la ciudad que se mira
@@ -188,6 +188,8 @@ export function Planes({ d, ing, imp = null, clases = null, todas = false, conc 
       const total = (clases ?? []).filter((y) => y.tipo === "ciudad" && y.estado === x.estado).length, sin = x.clases.filter((c) => c.sinTasa.length);
       return sin.length ? [`${E2(estadoNombre(x.estado).es, estadoNombre(x.estado).en)}: ${sin.map((c) => `${E2(NOMBRE_CLASE[c.clase].es, NOMBRE_CLASE[c.clase].en)}${c.sinTasa.length < total ? ` (${c.sinTasa.length > 3 ? E2(`${c.sinTasa.length} ciudades`, `${c.sinTasa.length} cities`) : c.sinTasa.join(", ")})` : ""}`).join(", ")}`] : [];
     });
+    // 0782 · Quien está en otro estado que su ciudad y tiene cosas a la venta sin la tasa de ese estado: no se le venden, y el equipo lo ve aquí.
+    if (fuera.length) B.push({ type: "rows", k: E2("SIN TASA EN SU ESTADO", "NO RATE IN THEIR STATE"), items: fuera.map((x) => ({ key: `fuera:${x.id}`, icon: "warning", tone: "danger", t: x.nombre, s: E2(`Está en ${estadoNombre(x.estado).es}; su ciudad es ${x.ciudad}. ${x.n === 1 ? "1 artículo no se vende" : `${x.n} artículos no se venden`} hasta poner la tasa de ese estado.`, `It is in ${estadoNombre(x.estado).en}; its city is ${x.ciudad}. ${x.n === 1 ? "1 item isn’t sold" : `${x.n} items aren’t sold`} until that state’s rate is set.`), onClick: () => router.push(`/admin/negocios/${x.id}`) })) });
     if (faltan.length) B.push({ type: "note", tone: "warn", icon: "warning", t: E2(`Falta la tasa por clase de artículo. ${faltan.join(". ")}. Lo que lleve esa clase no se vende ahí hasta tenerla; se pone más abajo.`, `Missing rates by item class. ${faltan.join(". ")}. Items in that class don’t sell there until it’s set; set it further down.`) });
     B.push({ type: "note", tone: "info", icon: "info", t: E2("El impuesto de cada ciudad y categoría: sobre las partes o el precio, y sobre la mano de obra. Un cambio es una regla nueva desde una fecha y queda en la auditoría; lo ya cotizado o vendido no cambia. Revísalo con el contador antes de cambiarlo.", "Each city and category’s tax: on parts or price, and on labor. A change is a new rule from a date and stays in the audit log; what was already quoted or sold doesn’t change. Check with the accountant before changing it.") });
     B.push((imp ?? []).length ? { type: "rows", items: (imp ?? []).map((x) => {

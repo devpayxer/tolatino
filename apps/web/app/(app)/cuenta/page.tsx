@@ -44,7 +44,7 @@ export default async function Page() {
       .then(([L, on]) => (L.length || on ? { n: L.length, pendientes: L.reduce((a, p) => a + p.pendientes, 0) } : null)).catch(() => null),
   ]);
   const c0 = com.rows[0];
-  return <Inicio es={es} yo={me} r={r} dirs={dirs.length} ciudad={nv?.ciudad ?? null} nick={u.nick} borrar={del.rows[0]?.d ?? null}
+  return <Inicio es={es} yo={me} r={r} dirs={dirs.length} ciudad={nv?.ciudad ? `${nv.ciudad}, ${nv.estado}` : null} nick={u.nick} borrar={del.rows[0]?.d ?? null}
     nombre={[u.first_name, u.last_name].filter(Boolean).join(" ")} negocio={negs[0] ? { id: negs[0].id, name: negs[0].name } : null}
     sanciones={sanciones.rows.map((x) => ({ kind: x.kind, reason: x.reason, hasta: x.ends_at }))}
     com={c0?.en ? { rango: c0.rango, nombre: c0.nombre ?? { es: "Recluta", en: "Recruit" }, monedas: c0.monedas } : null}

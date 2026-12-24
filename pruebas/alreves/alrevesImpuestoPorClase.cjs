@@ -3,7 +3,7 @@
 const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'impuestoPorClase';
-const M = 'packages/db/migrations/0572_impuesto_por_clase.sql', A = 'apps/web/app/admin/acciones-planes.ts', D = 'apps/web/lib/dinero-comun.ts', MN = 'apps/web/lib/menu.ts';
+const M = 'packages/db/migrations/0572_impuesto_por_clase.sql', E = 'packages/db/migrations/0782_estado_del_negocio.sql', A = 'apps/web/app/admin/acciones-planes.ts', D = 'apps/web/lib/dinero-comun.ts', MN = 'apps/web/lib/menu.ts';
 const casos = [
   // Otro archivo lee la tabla, elige la tasa por la clase o convierte una nula en 0.
   [G, MN, 'import "server-only";', 'import "server-only";\nexport const otra = "select rate_pct from tax_class_rules where state = $1";'],
@@ -13,11 +13,16 @@ const casos = [
   [G, MN, 'import "server-only";', 'import "server-only";\nexport const otra = "select tasa_articulo_o_nula(i.id, $1) as tax from items i", cero = (x: { tax: number | null }) => x.tax ?? 0;'],
   [G, A, '/* Ingresos · Exportar CSV', 'export const borrar = "delete from tax_class_rules where id = $1";\n/* Ingresos · Exportar CSV'],
   // La función: el orden, lo que aún no empieza, la plantilla en duda, un valor supuesto, el error.
-  [G, M, 'where r.city_id = c.id and r.tax_class = e.clase', 'where r.state = c.state and r.city_id is null and r.tax_class = e.clase'],
-  [G, M, 'where r.state = c.state and r.tax_class = e.clase and r.effective_from <= now()', 'where r.state = c.state and r.tax_class = e.clase'],
-  [G, M, "      when e.clase is null and p.module in ('menu', 'shop') then null\n", ''],
-  [G, M, 'coalesce(i.tax_class, p.tax_class) as clase', 'i.tax_class as clase'],
-  [G, M, 'where r.state = c.state and r.tax_class = e.clase and r.effective_from <= now() order by r.effective_from desc, r.id desc limit 1))', 'where r.state = c.state and r.tax_class = e.clase and r.effective_from <= now() order by r.effective_from desc, r.id desc limit 1), 6)'],
+  [G, E, 'where v.st = c.state and r.city_id = c.id and r.tax_class = e.clase', 'where r.state = c.state and r.city_id is null and r.tax_class = e.clase'],
+  // 0782 · Manda el estado del negocio: sin él, un negocio de otro estado cobraría la tasa de la ciudad; lo que no tiene clase, igual; y el destino de un envío es el de su ciudad.
+  [G, E, 'where v.st = c.state and r.city_id = c.id', 'where r.city_id = c.id'],
+  [G, E, 'where r.state = v.st and', 'where r.state = c.state and'],
+  [G, E, 'when v.st = c.state then round(c.tax_rate * 100, 3) end', 'else round(c.tax_rate * 100, 3) end'],
+  [G, E, 'case when p_city = b.city_id then coalesce(b.state, c.state) else c.state end as st', 'coalesce(b.state, c.state) as st'],
+  [G, E, 'where r.state = v.st and r.tax_class = e.clase and r.effective_from <= now()', 'where r.state = v.st and r.tax_class = e.clase'],
+  [G, E, "      when e.clase is null and p.module in ('menu', 'shop') then null\n", ''],
+  [G, E, 'coalesce(i.tax_class, p.tax_class) as clase', 'i.tax_class as clase'],
+  [G, E, 'where r.state = v.st and r.tax_class = e.clase and r.effective_from <= now() order by r.effective_from desc, r.id desc limit 1))', 'where r.state = v.st and r.tax_class = e.clase and r.effective_from <= now() order by r.effective_from desc, r.id desc limit 1), 6)'],
   [G, M, "if t is null then raise exception 'tasa_articulo: sin tasa de impuesto para el artículo % en la ciudad %', p_item, p_city using hint = 'sin_tasa'; end if;", 'if t is null then t := 0; end if;'],
   // La tabla.
   [G, M, 'create trigger tax_class_rules_no_cambia before update or delete on', 'create trigger tax_class_rules_no_cambia before update on'],

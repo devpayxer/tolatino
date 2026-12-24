@@ -8,6 +8,7 @@
      depósito calculados) · Proponer otra fecha · No puedo (motivo); confirmado: lo acordado, el cambio que piden (mandar el cambio o «No puedo
      hacer el cambio») y «Cancelar el evento» (motivo; devolución completa); Mensajes, la ayuda y la línea de tiempo.
    Lo que se ve mientras se arma es solo para mirar: la base calcula el total, el impuesto y el depósito al mandarla. */
+import { FORMA_NOTA_PANEL } from "@/lib/formas-lugar-comun";
 import { cobradoVisto, hayQueDevolver, quedaVisto, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { AREAS_EVP, DURACIONES, HORAS_EVP, OCASIONES, PRESUPUESTOS, diaEvp, dinero, horaL, lbl, nm, vistaPrevia, type AjustesEvp, type ExtraEvp, type MenuEvp } from "@/lib/evento-privado-comun";
@@ -61,6 +62,7 @@ export function evpAjustes(c: Ctx): Sec {
     menus: a.menus.map((z) => ({ ...z, usd: usd(z.cents) })), extras: a.extras.map((z) => ({ ...z, usd: usd(z.cents) })), replyH: a.replyH };
   const F = c.form<FormA>(`evp:${d.id}`, base), v = F.d, out: (Bloque | null)[] = [head];
   const mi = c.ui.evpMi as number | null | undefined, xi = c.ui.evpXi as number | null | undefined;
+  if (d.cerradas?.includes("mesa_deposito")) out.push({ type: "note", tone: "warn", icon: "info", t: E2(FORMA_NOTA_PANEL.mesa_deposito.es, FORMA_NOTA_PANEL.mesa_deposito.en) });
   if (!c.d.cobro.activa) out.push({ type: "note", tone: "warn", icon: "card", t: E2("Para encenderlo conecta Cobros con tarjeta: el depósito se cobra en la app y llega a tu cuenta.", "To turn it on, connect Card payouts: the deposit is charged in the app and goes to your account."), cta: E2("Cobros", "Payouts"), onCta: () => c.go("pay") });
   out.push({ type: "rows", items: [{ icon: "party", t: E2("Recibir eventos privados", "Take private events"), s: v.on ? E2("La tarjeta de grupos grandes en Reservar dice «Pedir evento privado».", "The large-group card in Book says “Request private event”.") : E2("Apagado: los grupos grandes te llaman.", "Off: large groups call you."), tgOn: v.on, onTg: () => F.set({ on: !v.on }), chev: false }] });
   out.push({ type: "group", k: E2("QUIÉN PUEDE PEDIR", "WHO CAN ASK") },

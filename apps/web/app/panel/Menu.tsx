@@ -3,6 +3,7 @@
    menuItemDet, menuCatDet, menuGrpDet): platos, categorías, opciones, inventario y horarios, con sus editores. Los datos
    los calcula el servidor (lib/menu.ts) y los cambios van por acciones-menu.ts. «Traducir con El Compa» llega con El
    Compa (Fase 7); las cifras de los últimos 30 días, con los pedidos. */
+import { estadoNombre } from "@/lib/estados";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { alcoholArticulo, alcoholSugeridos } from "./AlcoholPanel";
 import { comoTalla, LB_PASOS, nombreUnidad, porUnidad } from "@/lib/unidad-venta";
@@ -125,6 +126,8 @@ export function menuBloques(c: Ctx): Sec {
   const nH = M.items.filter((i) => i.hidden).length;
   if (M.off.menu || M.off.pedidos) out.push({ type: "note", tone: "danger", icon: "warning", t: M.off.menu ? E2(`To’Latino pausó tu Menú: la pestaña no sale en tu página. Motivo: ${M.off.menu}`, `To’Latino paused your Menu: the tab does not show on your page. Reason: ${M.off.menu}`) : E2(`To’Latino pausó tus pedidos en línea: tu menú se ve, pero no se puede pedir. Motivo: ${M.off.pedidos}`, `To’Latino paused your online orders: your menu shows but cannot be ordered. Reason: ${M.off.pedidos}`) });
   if (nH) out.push({ type: "note", tone: "danger", icon: "ban", t: nH === 1 ? E2("1 plato lo ocultó To’Latino: no sale en tu menú.", "1 item was hidden by To’Latino: it is not on your menu.") : E2(`${nH} platos los ocultó To’Latino: no salen en tu menú.`, `${nH} items were hidden by To’Latino: they are not on your menu.`) });
+  // 0782 · Un negocio en otro estado que su ciudad cobra el impuesto del suyo; sin esa tasa no vende, y aquí se le dice por qué.
+  if (M.estadoFuera && M.items.some((i) => i.sell && !i.hidden && i.sinTasa)) out.push({ type: "note", tone: "warn", icon: "info", t: E2(`Tu dirección está en ${estadoNombre(M.estadoFuera).es}. Todavía no tenemos el impuesto de ese estado para lo marcado «Sin impuesto»: sale en tu página y no se vende en la app hasta que lo pongamos.`, `Your address is in ${estadoNombre(M.estadoFuera).en}. We don’t have that state’s tax yet for what is marked “No tax set”: it shows on your page and isn’t sold in the app until we set it.`) });
   if (M.cfg.pause) out.push({ type: "note", tone: "ink", icon: "clock", t: E2(`Pedidos en línea en pausa hasta ${horaLocal(c, M.cfg.pause)}. Tu menú se sigue viendo.`, `Online orders paused until ${horaLocal(c, M.cfg.pause)}. Your menu still shows.`), cta: E2("Reanudar", "Resume"), onCta: () => c.run(() => menuAjustes(c.d.id, { pause: null }), E2("Recibes pedidos otra vez.", "Taking orders again.")) });
   const V: [string, string, number, string][] = [["items", shop ? E2("Productos", "Products") : E2("Platos", "Items"), M.items.length, shop ? "bag" : "restaurant"], ["cats", shop ? E2("Secciones", "Sections") : E2("Categorías", "Categories"), M.sections.length, "grid"], ["grps", E2("Opciones", "Options"), M.groups.length, "filter"], ["inv", E2("Inventario", "Stock"), nAgo + nOff, "bag"], ["hrs", E2("Horarios", "Hours"), 0, "clock"]];
   out.push({ type: "utabs", wrap: c.desk, items: V.map(([k, l, n, icon]) => ({ l, icon, n: k === "hrs" ? undefined : String(n), warn: k === "inv" && n > 0, on: v === k, onClick: () => c.setUi({ mv: k, msel: null, mAsk: null, mBulk: null, mq: "", mInvAdd: false, mOrd: false, mOrdC: null }) })) });
@@ -142,14 +145,15 @@ function mRow(c: Ctx, M: MenuPanel, i: MItem): Fila {
   const { E2, ui } = c, sel: string[] | null = ui.msel ?? null, on = !!sel && sel.includes(i.id), low = M.cfg.low;
   const offO = i.grp.reduce((a, k) => a + (M.groups.find((g) => g.id === k)?.options.filter((x) => !x.on).length ?? 0), 0);
   const isLow = i.stk !== "none" && !i.ago && low > 0 && i.left <= low;
-  const meta = [i.ago ? agoL(c, i.agoU).toUpperCase() : null, offO ? (offO > 1 ? E2(`${offO} OPCIONES AGOTADAS`, `${offO} OPTIONS OUT`) : E2("1 OPCIÓN AGOTADA", "1 OPTION OUT")) : null,
+  // La etiqueta va corta: en el teléfono, una larga deja el nombre del plato sin ancho. Lo que significa va en su línea de abajo.
+  const meta = [i.ago ? agoL(c, i.agoU).toUpperCase() : null, i.sell && !i.hidden && !i.ago && i.sinTasa ? E2("NO SE VENDE", "NOT SOLD") : null, offO ? (offO > 1 ? E2(`${offO} OPCIONES AGOTADAS`, `${offO} OPTIONS OUT`) : E2("1 OPCIÓN AGOTADA", "1 OPTION OUT")) : null,
     i.stk === "day" && !i.ago && !isLow ? E2(`QUEDAN ${i.left} DE ${i.par}`, `${i.left} OF ${i.par} LEFT`) : null, i.stk === "qty" && !i.ago && !isLow ? E2(`${i.left} EN STOCK`, `${i.left} IN STOCK`) : null,
     i.avail === "own" ? avL(c, "own", true, i.av) || null : null, i.sell && i.ch.length === 1 ? (i.ch[0] === "pick" ? E2("SOLO PICKUP", "PICKUP ONLY") : E2("SOLO DELIVERY", "DELIVERY ONLY")) : null,
     i.maxQ ? E2(`MÁX. ${i.maxQ} POR PEDIDO`, `MAX ${i.maxQ} PER ORDER`) : null,
     i.shop ? skL(c, i.shop.k).toUpperCase() : null, i.shop?.tallas.length ? i.shop.tallas.map((t) => `${t.label} ${t.stock}`).join(" ") : null,
     i.edad ? E2("21+ · SOLO EN LA TIENDA", "21+ · IN STORE ONLY") : i.tienda ? E2("SOLO EN LA TIENDA", "IN STORE ONLY") : null, i.shop?.ebt ? "EBT" : null,
     i.rest ? E2("NO VA CON DOORDASH", "NOT BY DOORDASH") : null].filter(Boolean).join(" · ");
-  const tag = i.hidden ? E2("OCULTO POR TO’LATINO", "HIDDEN BY TO’LATINO") : i.ago ? E2("AGOTADO", "SOLD OUT") : !i.sell ? E2("SOLO CATÁLOGO", "CATALOG ONLY") : i.sinTasa ? E2("SIN IMPUESTO · NO SE VENDE", "NO TAX SET · NOT SOLD") : isLow ? E2(`QUEDAN ${i.left}`, `${i.left} LEFT`) : null;
+  const tag = i.hidden ? E2("OCULTO POR TO’LATINO", "HIDDEN BY TO’LATINO") : i.ago ? E2("AGOTADO", "SOLD OUT") : !i.sell ? E2("SOLO CATÁLOGO", "CATALOG ONLY") : i.sinTasa ? E2("SIN IMPUESTO", "NO TAX SET") : isLow ? E2(`QUEDAN ${i.left}`, `${i.left} LEFT`) : null;
   const pp = i.hidden ? null : ponPrecioTag(c, M.sug, i.id); // CA-5 · de una plantilla y sin precio: no sale hasta tenerlo
   const o: Fila = { key: i.id, ...img(i), imgW: "56px", t: i.name.es, s: i.desc.es || E2("Sin descripción", "No description"), m: meta || undefined, mFg: i.ago ? "var(--tl-danger)" : undefined, r: `${fp(i.cents)}${porUnidad(E2, i.unit)}`, tag, tone: i.hidden || i.ago || (i.sell && i.sinTasa) ? "danger" : isLow ? "ink" : "neutral", dim: (i.ago || i.hidden) && !sel };
   const fp0 = i.hidden || sel ? null : faltaPermiso(c, i.id); // CA-7a · sin su permiso no sale: lo dice y lleva a Tus licencias
@@ -372,7 +376,7 @@ function platoDet(c: Ctx, iid: string): Sec {
   const T = it0?.tpl ?? null;
   if (!shop && it0 && nombreUnidad(E2, it0.unit)) out.push({ type: "note", tone: "info", icon: "info", t: deA ? E2("El precio es por libra y se cobra lo que el cliente pide. No se pesa.", "The price is per pound and the customer pays for what they order. It is not weighed.") : it0.unit === "lb" ? E2("El precio es por libra y se pide en libras enteras. No se pesa.", "The price is per pound and it is ordered in whole pounds. It is not weighed.") : E2(`El precio es ${nombreUnidad(E2, it0.unit)}: el cliente elige cuántas.`, `The price is ${nombreUnidad(E2, it0.unit)}: the customer picks how many.`) });
   // Un solo selector de impuesto, nunca los dos: con el catálogo encendido o en lo que salió de un sugerido, qué es (con la tasa de su ciudad); en lo demás, el de siempre.
-  const pct = (n: number) => (es ? `${n} %` : `${n}%`), deSiempre = d.tax === 0 ? E2("Exento", "Exempt") : E2(`Con impuesto · ${pct(M.tasaCiudad)}`, `Taxed · ${pct(M.tasaCiudad)}`);
+  const pct = (n: number | null) => (n === null ? E2("sin tasa todavía", "no rate yet") : es ? `${n} %` : `${n}%`), deSiempre = d.tax === 0 ? E2("Exento", "Exempt") : E2(`Con impuesto · ${pct(M.tasaCiudad)}`, `Taxed · ${pct(M.tasaCiudad)}`);
   // Con la categoría apagada, lo que ya dice qué es se sigue cobrando por eso: se dice, sin un selector que no cambiaría nada.
   if (d.clase && !M.cat && !T) { const N = CLASE_IMPUESTO_NOMBRE[d.clase as ClaseImpuesto], n = E2(N.es, N.en), t = M.tasas[d.clase] ?? null;
     out.push({ type: "note", tone: "info", icon: "info", t: d.clase === "exento" ? E2(`Para el impuesto es «${n}»: no se cobra impuesto.`, `For tax it is “${n}”: no tax is charged.`) : t === null ? E2(`Para el impuesto es «${n}». Todavía no hay tasa para eso en tu ciudad: no se vende en la app.`, `For tax it is “${n}”. There is no rate for that in your city yet: it is not sold in the app.`) : E2(`Para el impuesto es «${n}»: se cobra ${pct(t)}.`, `For tax it is “${n}”: ${pct(t)} is charged.`) });

@@ -302,4 +302,4 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
 }
 export type EspecialPanel = { id: string; kind: "holiday" | "vacation" | "own" | "season" | "scheduled"; desde: string; hasta: string; cerrado: boolean; ranges: [string, string][]; label: { es: string; en: string } | null; feriado: string | null };
 const esAlcohol = (kind: string) => kind.startsWith("pa_plcb"); // las de licor tienen su motor (license_kinds.alcohol)
-export type DatosPanel = NonNullable<Awaited<ReturnType<typeof datosPanel>>>;
+export type DatosPanel = NonNullable<Awaited<ReturnType<typeof datosPanel>>> & { cerradas?: Array<import("./formas-lugar-comun").Forma> /* DI (0787): las formas de vender cerradas en su estado */ };

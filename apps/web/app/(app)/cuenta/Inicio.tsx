@@ -25,12 +25,12 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sancion
   const router = useRouter(), ui = useCuentaUi(), ir = (h: string) => router.push(h);
   const dia = (d: string) => new Date(d).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "long", timeZone: "America/New_York" });
   const salir = useSalir(es, ui);
-  const c = r.cnt, city = ciudad ?? "Hazleton";
+  const c = r.cnt, city = ciudad ?? "Hazleton, PA";
   const B: Bloque[] = [];
   if (borrar) B.push({ type: "note", tone: "danger", ic: "warning", t: E2(`Tu cuenta se borra el ${dia(borrar)}`, `Your account will be deleted on ${dia(borrar)}`), s: E2("Si cambias de idea, cancélalo antes de esa fecha en Ajustes.", "If you change your mind, cancel before then in Settings."), a: E2("Ver", "View"), onA: () => ir("/cuenta/ajustes/borrar") });
   // 5d · Cada sanción lleva a «Avisos de moderación», donde se ve su efecto y se apela (14 días).
   for (const x of sanciones) B.push({ type: "note", tone: "danger", ic: "warning", s: x.kind === "adv" ? E2(`To’Latino te mandó una advertencia: ${x.reason}.`, `To’Latino sent you a warning: ${x.reason}.`) : E2(`No puedes publicar hasta el ${dia(x.hasta!)}: ${x.reason}.`, `You can’t post until ${dia(x.hasta!)}: ${x.reason}.`), a: E2("Ver y apelar", "View and appeal"), onA: () => ir("/cuenta/moderacion") });
-  B.push({ type: "hero", name: nombre, nick: nick ?? undefined, photo: c.foto ?? undefined, ini: yo.ini, city: `${city}, PA`.toUpperCase(), badge: yo.badge, onMe: () => ir("/cuenta/perfil"),
+  B.push({ type: "hero", name: nombre, nick: nick ?? undefined, photo: c.foto ?? undefined, ini: yo.ini, city: city.toUpperCase(), badge: yo.badge, onMe: () => ir("/cuenta/perfil"),
     cells: [{ label: E2("RANGO", "RANK"), value: com ? `${com.rango} · ${es ? com.nombre.es : com.nombre.en}` : E2("Únete", "Join"), color: "var(--tl-white)", onClick: () => ir(com ? "/comunidad/rango" : "/comunidad") },
       { label: E2("MONEDAS", "COINS"), value: com ? com.monedas.toLocaleString("en-US") : "0", color: "var(--tl-pro)", onClick: () => ir(com ? "/comunidad/monedas" : "/comunidad") },
       { label: E2("RESEÑAS", "REVIEWS"), value: String(c.resenas), color: "var(--tl-signal)", onClick: () => ir("/cuenta/resenas") }] });
@@ -105,7 +105,7 @@ export function Inicio({ es, yo, r, dirs, ciudad, nick, nombre, negocio, sancion
     { ic: "close", ibg: "rgba(11,14,18,.05)", ifg: "rgba(11,14,18,.6)", t: E2("Cerrar sesión", "Sign out"), on: () => ui.setHoja({ title: E2("¿Cerrar sesión?", "Sign out?"), sub: E2("Para volver a entrar te pedimos tu teléfono.", "To sign back in we ask for your phone."), yes: E2("Cerrar sesión", "Sign out"), onYes: salir }) },
   ] }] });
   if (repartir) B.push({ type: "desk", b: [{ type: "rows", rows: [filaRepartir] }] });
-  return <Marco es={es} code="USR-HOME" home t={E2("Mi cuenta", "My account")} s={`${city}, PA${E2(" · MI CIUDAD", " · MY CITY")}`.toUpperCase()} blocks={B} yo={yo} ui={ui}
+  return <Marco es={es} code="USR-HOME" home t={E2("Mi cuenta", "My account")} s={`${city}${E2(" · MI CIUDAD", " · MY CITY")}`.toUpperCase()} blocks={B} yo={yo} ui={ui}
     act={{ l: E2("Mi perfil", "My profile"), ic: "users", on: () => ir("/cuenta/perfil") }}
     rcards={[{ label: "Mi cuenta · invita", k: E2("INVITA VECINOS", "INVITE NEIGHBORS"), t: E2("Tu enlace para invitar", "Your invite link"), s: E2("Comparte To’Latino con tus vecinos de " + city + ".", "Share To’Latino with your neighbors in " + city + "."), cta: E2("Invitar", "Invite"), onCta: () => ir("/cuenta/invitar") }]} />;
 }

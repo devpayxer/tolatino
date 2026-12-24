@@ -34,7 +34,7 @@ export async function saludPublico(negocio: string, userId: string | null): Prom
               coalesce(i.svc_kind, 'cons') as k, coalesce((i.svc_attrs->>'esc')::boolean, false) as esc, coalesce((i.svc_attrs->>'rem')::boolean, false) as rem,
               coalesce(i.svc_attrs->'no', '[]'::jsonb) as no, i.photos[1] as foto,
               coalesce((select array_agg(s.member_id::text) from staff_services s where s.item_id = i.id), '{}') as who
-         from items i where i.business_id = $1 and ${SERVICIO_VIVO("i")} order by i.sort, i.id`, [negocio]),
+         from items i where i.business_id = $1 and ${SERVICIO_VIVO("i")} and (i.svc_kind is distinct from 'tele' or forma_abierta('cita_video', $1)) order by i.sort, i.id`, [negocio]), // DI (0787)
     // ¿Con quién?: solo profesionales del equipo con licencia verificada (recepción sale en Staff, no aquí).
     db().query<ProfPub>(
       `select m.id::text, m.display_name as nombre, m.role as rol, m.photo_url as foto, m.languages as langs,

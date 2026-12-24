@@ -21,7 +21,7 @@ const deError = (e: unknown): ResP => { const k = e instanceof ErrorCuenta ? e.c
 export async function perfilDe(userId: string) {
   return (await db().query<{ first: string | null; last: string | null; nick: string | null; email: string | null; verif: boolean; foto: string | null; quitada: string | null; phone: string; ciudad: string | null }>(
     `select u.first_name as first, u.last_name as last, u.nick, u.email::text as email, coalesce(u.email_verified, false) as verif, u.photo_url as foto, u.photo_removed_reason as quitada, u.phone,
-            (select c.name from cities c where c.id = u.home_city_id) as ciudad
+            (select c.name || ', ' || c.state from cities c where c.id = u.home_city_id) as ciudad
        from users u where u.id = $1`, [userId])).rows[0] ?? null;
 }
 /* Seguridad · S-45 · Cada correo nuevo que pide una persona cuenta en su tope ANTES de mirar nada, se guarde o no. Quitar el correo no mira nada y no cuenta. */
@@ -134,13 +134,13 @@ export async function guardarAviso(userId: string, k: string, v: boolean): Promi
 /* ── Mi ciudad: se cambia cada 30 días, solo a una ciudad abierta ── */
 export async function ciudadDe(userId: string) {
   const [u, c] = await Promise.all([
-    db().query<{ id: string | null; name: string | null; desde: string | null; puede: string | null; ok: boolean }>(
-      `select u.home_city_id as id, c.name, to_char(coalesce(u.home_city_changed_at, u.created_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde,
+    db().query<{ id: string | null; name: string | null; estado: string | null; desde: string | null; puede: string | null; ok: boolean }>(
+      `select u.home_city_id as id, c.name, c.state as estado, to_char(coalesce(u.home_city_changed_at, u.created_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde,
               to_char((coalesce(u.home_city_changed_at, u.created_at) + interval '30 days') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as puede,
               (u.home_city_changed_at is null or u.home_city_changed_at <= now() - interval '30 days') as ok
          from users u left join cities c on c.id = u.home_city_id where u.id = $1`, [userId]),
-    db().query<{ id: string; name: string; negocios: number }>(
-      `select c.id, c.name, (select count(*)::int from businesses b where b.city_id = c.id and b.status = 'active') as negocios from cities c where ciudad_abierta_para(c.id, $1::uuid) order by c.name`, [userId]),
+    db().query<{ id: string; name: string; estado: string; negocios: number }>(
+      `select c.id, c.name, c.state as estado, (select count(*)::int from businesses b where b.city_id = c.id and b.status = 'active') as negocios from cities c where ciudad_abierta_para(c.id, $1::uuid) order by c.name`, [userId]),
   ]);
   return { ...u.rows[0]!, abiertas: c.rows };
 }

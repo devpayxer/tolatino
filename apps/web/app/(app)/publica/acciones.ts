@@ -255,12 +255,13 @@ export async function publicar(dIn: Borrador): Promise<RespPublicar> {
     if ((op !== "casa" || conBase) && op !== "truck" && d.addr.trim().length >= 4) {
       const zip = /^\d{5}$/.test(String(dIn.zip ?? "")) ? String(dIn.zip) : null;
       const pin = Array.isArray(dIn.pin) && dIn.pin.length === 2 ? { lat: Number(dIn.pin[0]), lng: Number(dIn.pin[1]) } : null;
-      let pt: { lat: number; lng: number } | null = null;
-      if (zip) { const u = await puntoFinal(c, d.addr, zip, pin); if (!u.error && u.lat != null && u.lng != null) pt = { lat: u.lat, lng: u.lng }; }
-      else { const s = (await sugerir(d.addr, { lat: loc.c.lat, lng: loc.c.lng, estado: loc.c.state }, 1))[0]; if (s && s.calidad !== "calle" && s.estado === loc.c.state) pt = { lat: s.lat, lng: s.lng }; }
+      let pt: { lat: number; lng: number; estado: string | null } | null = null, otro = false;
+      if (zip) { const u = await puntoFinal(c, d.addr, zip, pin); otro = !u.error && !!u.estado && u.estado !== loc.c.state; if (!u.error && u.lat != null && u.lng != null) pt = { lat: u.lat, lng: u.lng, estado: u.hallada ? u.estado : null }; }
+      else { const s = (await sugerir(d.addr, { lat: loc.c.lat, lng: loc.c.lng, estado: loc.c.state }, 1))[0]; if (s && s.calidad !== "calle" && s.estado === loc.c.state) pt = { lat: s.lat, lng: s.lng, estado: s.estado }; }
+      if (otro) throw new AltaCatNo("Esa dirección está en otro estado que tu ciudad. Todavía no podemos cobrar bien ahí: escríbele a Soporte.", "That address is in a different state than your city. We can’t charge correctly there yet: write to Support.", "E1"); // 0788 · la base también lo corta
       // H-3 · Un oficio a domicilio sin punto no se publica callado: sin él no se sabe hasta dónde llega. Se dice y se corrige ahí mismo.
       if (hogarCasa && !pt) throw new AltaCatNo("No encontramos tu punto base en el mapa. Revisa la calle, el número y el código postal, o toca «Usar mi ubicación».", "We could not find your home base on the map. Check the street, number and ZIP code, or tap “Use my location”.", "E1");
-      if (pt) await c.query(`update businesses set geo = st_setsrid(st_point($2::float8, $3::float8), 4326)::geography where id = $1`, [slug, pt.lng, pt.lat]);
+      if (pt) await c.query(`update businesses set geo = st_setsrid(st_point($2::float8, $3::float8), 4326)::geography, state = coalesce(state, $4::text) where id = $1`, [slug, pt.lng, pt.lat, pt.estado]); // 0782 · el taller a domicilio no guarda dirección: su estado lo pone el servidor
     }
     await c.query(`insert into business_stats_cache (business_id, plan, photo_count) values ($1, 'pro', $2)`, [slug, fotos.length]);
     // La prueba Pro (Cobros y plan): 30 días (o 60 con HZL30). El día 30 sigue con tarjeta o pasa a Free (lib/suscripcion.ts).

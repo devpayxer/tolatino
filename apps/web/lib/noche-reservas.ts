@@ -19,6 +19,8 @@ import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { precioCambio } from "./total-servicio";
+import { formaAbierta, formaExigir } from "./formas-lugar";
+import { FORMA_CERRADA } from "./formas-lugar-comun";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* La lista de la noche y la mesa / VIP (Fase 4 · 4nc · fase4-noche.md §3 y §4nc · neg-noche-flow.js).
@@ -117,6 +119,7 @@ export async function bookingNoche(negocio: string, svcId: string, userId: strin
   const pro = x.plan === "pro", booking = (x.mods ?? []).includes("rsv") && !x.off.rsv && !x.off.svc;
   // Free (Preguntas #7): lista y mesa sin depósito ni tarjeta, tope del mes. Pro sin cuenta de cobro: sin depósito.
   const dep = s.k !== "lista" && pro && x.cuenta ? s.dep : 0;
+  if (dep > 0 && !(await formaAbierta("mesa_deposito", negocio))) return null; // DI (0787) · una mesa con depósito, solo donde está abierto
   const mias = userId ? (await db().query<{ numero: string; fecha: string }>(
     `select number as numero, night_date::text as fecha from operations where user_id = $1 and business_id = $2 and kind = 'night' and status = any($3::text[]) and night_date >= $4::date`, [userId, negocio, VIVAS, x.hoy])).rows : [];
   const { dows: _d, tables: _t, ...svc } = { ...s, dep }; // IV (POR-6) · el depósito que viaja es el que se cobra
@@ -169,6 +172,7 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
     // Mesa: el local responde en reply_min, y nunca después de 15 min antes de la llegada.
     const h = (await herramientaNoche(negocio, c))!;
     const dep = lista || !pro || !x.cuenta ? 0 : s.dep;
+    if (dep > 0 && !(await formaExigir(c, "mesa_deposito", negocio))) { await c.query("rollback"); return { ok: false, msg: FORMA_CERRADA }; } // DI (0787), antes de retener
     const numero = `N-${(await c.query<{ n: string }>(`select nextval('night_seq')::text as n`)).rows[0]!.n}`;
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (dep > 0) {

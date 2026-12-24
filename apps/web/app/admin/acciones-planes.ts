@@ -170,7 +170,8 @@ export async function impuestoClaseProgramar(ambito: string, clase: string, cuan
   const r = await tx(async (c) => {
     // La hora es la del lugar (la de esa ciudad, o la de la primera de su estado): el 1.º del mes que viene o el 1.º de enero, a medianoche.
     const l = (await c.query<{ tz: string; a: number; m: number }>(`select timezone as tz, extract(year from now() at time zone timezone)::int as a, extract(month from now() at time zone timezone)::int as m
-        from cities where id = $1::text or state = $2::text order by sort, id limit 1`, [ciudad, estado])).rows[0];
+        from (select id, state, timezone, sort from cities union all -- 0782 · un estado sin ciudad nuestra, con la hora de la ciudad del negocio que está en él
+              select b.id, b.state, bc.timezone, 1000000 from businesses b join cities bc on bc.id = b.city_id where $1::text is null and b.state = $2::text and b.status = 'active') l where id = $1::text or state = $2::text order by sort, id limit 1`, [ciudad, estado])).rows[0];
     if (!l) return null;
     const [anio, mes] = cuando === "enero" || l.m === 12 ? [l.a + 1, 1] : [l.a, l.m + 1];
     const antes = (await c.query<{ tasa: number }>(
@@ -184,7 +185,7 @@ export async function impuestoClaseProgramar(ambito: string, clase: string, cuan
       before: { tasa: antes ? `${antes.tasa} %` : "sin regla" }, after: { tasa: `${mil / 1000} %`, desde: n.desde, ...(fuente ? { fuente } : {}) }, reason: m });
     return n;
   });
-  if (!r) return { ok: false, mensaje: E2("Ahí no hay ninguna ciudad de To'Latino.", "There is no To'Latino city there.") };
+  if (!r) return { ok: false, mensaje: E2("Ahí no hay ninguna ciudad ni negocio de To'Latino.", "There is no To'Latino city or business there.") };
   const p = mil / 1000;
   return { ok: true, mensaje: cuando === "ahora" ? E2(`Listo: ${p} % desde ahora. Lo ya cobrado no cambia.`, `Done: ${p} % from now on. What was already charged does not change.`)
     : E2(`Programado: ${p} % desde el ${r.desde}. Lo ya cobrado no cambia.`, `Scheduled: ${p} % from ${r.desde}. What was already charged does not change.`) };

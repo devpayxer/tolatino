@@ -105,7 +105,7 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     if (f.seg === "none") seg = { kind: "none", insurer: null, plan: null, last4: null };
     else if (UUID.test(String(f.seg))) seg = (await c.query<SeguroRef & { last4: string | null }>(`select kind, insurer, plan, member_last4 as last4 from user_insurances where id = $1::uuid and user_id = $2 and removed_at is null`, [f.seg, userId])).rows[0] ?? null;
     if (!seg) { await c.query("rollback"); return no("Agrega tu seguro o elige «No tengo seguro».", "Add your insurance or choose “No insurance”."); }
-    const cat = (await c.query<CatSeguro>(`select key, kind, name, plans from insurers where state = 'PA'`)).rows;
+    const cat = (await c.query<CatSeguro>(`select key, kind, name, plans from insurers`)).rows;
     const cl: Clinica = { ins: H.ins, sin: H.sin, cash: H.cash, escala: H.escala };
     const it = { k: s.k, cents: s.cents, esc: s.esc, gratis: s.gratis }, acc = aceptan(cl, seg);
     if (!acc && !H.sin) { await c.query("rollback"); return seg.kind === "none" ? no(`${x.name} no atiende sin seguro.`, `${x.name} does not see uninsured patients.`, { seguro: true }) : no(`${x.name} no acepta tu seguro y no atiende sin seguro. Elige otro seguro u otro consultorio.`, `${x.name} does not take your insurance and does not see uninsured patients. Choose another insurance or another clinic.`, { seguro: true }); }

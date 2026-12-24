@@ -10,8 +10,10 @@ export type Seguro = { id: string; kind: "medicaid" | "medicare" | "chip" | "pri
 export type OpcionesSeguro = { pub: { key: string; name: Bi; plans: { key: string; name: Bi }[] }[]; priv: { key: string; name: Bi }[] };
 export type SeguroIn = { kind: string; plan?: string | null; num?: string | null; para?: string };
 
-export async function opcionesSeguro(): Promise<OpcionesSeguro> {
-  const r = (await db().query<{ key: string; kind: "pub" | "priv"; name: Bi; plans: { key: string; name: Bi }[] }>(`select key, kind, name, plans from insurers where state = 'PA' and not hidden order by sort, key`)).rows;
+/* La lista es la del estado de la ciudad de la persona (sin ciudad, la de PA); un estado sin lista solo deja «No tengo seguro». */
+export async function opcionesSeguro(userId: string): Promise<OpcionesSeguro> {
+  const r = (await db().query<{ key: string; kind: "pub" | "priv"; name: Bi; plans: { key: string; name: Bi }[] }>(`select key, kind, name, plans from insurers
+      where state = coalesce((select c.state from users u join cities c on c.id = u.home_city_id where u.id = $1::uuid), 'PA') and not hidden order by sort, key`, [userId])).rows;
   return { pub: r.filter((x) => ["medicaid", "medicare", "chip"].includes(x.key)).map((x) => ({ key: x.key, name: x.name, plans: x.plans ?? [] })), priv: r.filter((x) => x.kind === "priv").map((x) => ({ key: x.key, name: x.name })) };
 }
 
@@ -30,7 +32,7 @@ const NO = (es: string, en: string) => ({ ok: false as const, msg: { es, en } })
 export async function guardarSeguro(userId: string, x: SeguroIn): Promise<{ ok: true; id: string } | { ok: false; msg: Bi }> {
   const kind = String(x?.kind ?? ""), para = ["yo", "hijo", "otro"].includes(String(x?.para)) ? String(x.para) : "yo";
   if (!["medicaid", "medicare", "chip", "priv", "none"].includes(kind)) return NO("Elige tu seguro.", "Pick your insurance.");
-  const O = await opcionesSeguro();
+  const O = await opcionesSeguro(userId);
   let insurer: string | null = null, plan: string | null = null;
   if (kind === "priv") {
     const k = String(x?.plan ?? "");

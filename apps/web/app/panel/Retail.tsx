@@ -3,6 +3,7 @@
    Diseño: Panel v2 · dash2-cat.js (TOOLS NEG-MERC / NEG-TIENDA, blocksD); plan fase4-mercados-tiendas.md §6. Cada toque se
    guarda en el servidor (acciones-retail.ts) y la página y Buscar lo dicen al momento. Cupo por franja, «si algo no hay» y los
    números del layaway son huecos del diseño (#3, #6) compuestos con las mismas piezas (REVISION). */
+import { FORMA_NOTA_PANEL } from "@/lib/formas-lugar-comun";
 import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { resumenRetail, type HerrMerc, type HerrTienda } from "@/lib/retail-comun";
@@ -73,6 +74,7 @@ function tienda(c: Ctx, S: HerrTienda, head: Bloque): (Bloque | null)[] {
     { type: "chips", k: E2("GUARDAS UN APARTADO", "YOU HOLD AN ITEM FOR"), items: ([24, 48, 72] as const).map((h) => ({ l: `${h} h`, v: S.hold === h ? "selected" : "filter", onClick: () => save({ hold: h }) })) },
     { type: "rows", items: [{ icon: "calendar", t: E2("Layaway · pagos para apartar", "Layaway · pay over time"), s: E2("El cliente abona y se lo lleva al terminar de pagar.", "The customer pays in parts and takes it when paid off."), tgOn: S.lay, onTg: () => save({ lay: !S.lay }) }] },
   ];
+  if (c.d.cerradas?.includes("apartado_abonos")) out.push({ type: "note", tone: "warn", icon: "info", t: E2(FORMA_NOTA_PANEL.apartado_abonos.es, FORMA_NOTA_PANEL.apartado_abonos.en) });
   // Hueco #6: los números del layaway (salen por escrito en el acuerdo que acepta el cliente).
   if (S.lay) out.push(
     pasoSrv({ t: E2("Abono para apartar", "Down payment"), s: E2("Lo que paga hoy para guardarlo.", "What they pay today to hold it."), n: S.down, fmt: (n) => `${n} %`, sig: (n, d) => d < 0 ? Math.max(10, n - 5) : Math.min(50, n + 5), save: (n) => save({ down: n }) }),
