@@ -20,6 +20,10 @@ NGINX_MOTIVO=""; NGINX_DICE=""
 # enlazar DESTINO ENLACE: el cambio es un rename. El enlace a medias vive en tolatino-sitio/ (en sites-enabled/ nginx lo leería).
 enlazar() { ln -sfn "$1" "$NGINX_VERSIONES/.enlace" && mv -Tf "$NGINX_VERSIONES/.enlace" "$2"; }
 
+# nginx_dice LARGO: lo último que dijo nginx, en una línea y sin la hora, el proceso ni la carpeta al azar: el mismo fallo da el mismo texto en cada intento,
+# y por eso es una sola fila y un solo aviso (infra/comun/registro.sh).
+nginx_dice() { local t; t=$(tr '\n' ' ' <<< "$NGINX_DICE" | sed -E -e 's#[0-9/]+ [0-9:]+ (\[[a-z]+\]) [0-9]+\#[0-9]+:#\1#g' -e "s#(/tolatino-sitio/[0-9a-f]+)\.[A-Za-z0-9]{8}/#\1/#g" -e 's# +$##'); echo "${t:0:$1}"; }
+
 # nginx_aplicar: prueba lo que hay puesto y lo carga. Recargar solo manda una señal: se espera a ver obreros nuevos, porque si nginx no puede cargar la
 # configuración sigue con la de antes y no lo dice (y medio segundo más: los viejos dejan de atender 0,1 s después de nacer los nuevos).
 # Nunca reinicia un nginx que está sirviendo; si estaba parado, lo arranca.
@@ -54,7 +58,7 @@ CONF
   mv -f "$NGINX_VERSIONES/.estado" "$f" || return 1
   rm -f "$NGINX_ENLACE" "$NGINX_DIR/sites-enabled/default"
   enlazar "$f" "$NGINX_DIR/sites-enabled/tolatino-estado" && nginx_aplicar && return 0
-  NGINX_MOTIVO="nginx: el sitio provisional de /estado/ no arranca · ${NGINX_DICE:0:300}"; NGINX_MOTIVO=${NGINX_MOTIVO//$'\n'/ }; return 1
+  NGINX_MOTIVO="nginx: el sitio provisional de /estado/ no arranca · $(nginx_dice 300)"; NGINX_MOTIVO=${NGINX_MOTIVO//$'\n'/ }; return 1
 }
 
 # La IP real del vecino: los rangos de Cloudflare publicados (los dos, enteros) o, si no se pudieron bajar, los del repo.
@@ -68,9 +72,11 @@ nginx_cloudflare() {
 }
 
 # El certificado de origen: la llave nace aquí (nunca sale) y la solicitud se publica en /estado/csr.txt; el certificado llega sellado (ORIGEN_CERT) y
-# solo entra si es de esa llave. Uno nuevo ya vencido no entra; el que ya se sirve y vence no frena el despliegue (lo vigila certificado-vencido.md).
+# solo entra si es de esa llave. Uno nuevo ya vencido no entra; el que ya se sirve y vence no frena el despliegue (lo vigila certificado-vencido.md):
+# el de la copia buena o, la primera vez, el que servía el esquema de antes ($ORIGEN_DIR/origen.crt).
+# Que deje de llegar para el despliegue. Quitarlo a propósito se escribe: TOLATINO_SIN_HTTPS_DE_ORIGEN=1 en entorno.conf (va en un commit, con su OK).
 nginx_certificado() {
-  local v="$1" llave="$ORIGEN_DIR/origen.key" b64
+  local v="$1" llave="$ORIGEN_DIR/origen.key" b64 servido="$NGINX_BUENA/origen.crt"
   if [ ! -s "$llave" ] && [ -s "$NGINX_BUENA/origen.key" ]; then
     install -m 0600 "$NGINX_BUENA/origen.key" "$llave.nueva" && mv -f "$llave.nueva" "$llave" || { NGINX_MOTIVO="certificado de origen: falta la llave y no se pudo recuperar de la última buena"; return 1; }
   fi
@@ -79,9 +85,10 @@ nginx_certificado() {
       && mv -f "$llave.nueva" "$llave" || log "certificado de origen: no se pudo crear la llave"
     chmod 644 "$ESTADO_DIR/csr.txt" 2>/dev/null || true
   fi
+  if [ "${TOLATINO_SIN_HTTPS_DE_ORIGEN:-0}" = 1 ]; then log "certificado de origen: quitado a propósito (TOLATINO_SIN_HTTPS_DE_ORIGEN=1)"; : > "$v/ssl.conf"; return; fi
   b64=$(envval ORIGEN_CERT || true)
   if [ -z "$b64" ]; then
-    [ ! -s "$NGINX_BUENA/ssl.conf" ] || { NGINX_MOTIVO="certificado de origen: ya no llega (ORIGEN_CERT vacío) y el sitio que sirve lo usa"; return 1; }
+    [ ! -s "$NGINX_BUENA/ssl.conf" ] || { NGINX_MOTIVO="certificado de origen: ya no llega (ORIGEN_CERT vacío) y el sitio que sirve lo usa; si es a propósito, TOLATINO_SIN_HTTPS_DE_ORIGEN=1 en entorno.conf"; return 1; }
     : > "$v/ssl.conf"; return
   fi
   if ! printf '%s' "$b64" | base64 -d > "$v/origen.crt" 2>/dev/null || ! openssl x509 -in "$v/origen.crt" -noout 2>/dev/null \
@@ -89,7 +96,8 @@ nginx_certificado() {
     NGINX_MOTIVO="certificado de origen: ORIGEN_CERT no es un certificado de la llave de esta máquina (firmar de nuevo la solicitud de /estado/csr.txt)"; return 1
   fi
   if ! openssl x509 -in "$v/origen.crt" -noout -checkend 0 >/dev/null 2>&1; then
-    cmp -s "$v/origen.crt" "$NGINX_BUENA/origen.crt" || { NGINX_MOTIVO="certificado de origen: el que llegó ya está vencido"; return 1; }
+    [ -e "$NGINX_BUENA/sitio.conf" ] || servido="$ORIGEN_DIR/origen.crt"
+    cmp -s "$v/origen.crt" "$servido" || { NGINX_MOTIVO="certificado de origen: el que llegó ya está vencido"; return 1; }
     log "certificado de origen: VENCIDO, y sigue siendo el que se sirve"
   fi
   install -m 0600 "$llave" "$v/origen.key" \
@@ -108,28 +116,34 @@ nginx_armar() {
   sync "$v"/* "$v"
 }
 
-# nginx_probar CARPETA: «nginx -t» de la configuración principal con ESTE sitio en vez de sites-enabled/, sin poner nada.
+# nginx_probar CARPETA|ARCHIVO: «nginx -t» de la configuración principal con ESTE sitio en vez de sites-enabled/, sin poner nada.
 nginx_probar() {
-  local p="$NGINX_DIR/tolatino-prueba.conf" r=0
-  sed "s#include [^;]*sites-enabled/\*[^;]*;#include $1/sitio.conf;#" "$NGINX_DIR/nginx.conf" > "$p" || return 1
-  if grep -qF "include $1/sitio.conf;" "$p"; then NGINX_DICE=$(nginx -t -q -c "$p" 2>&1) || r=1
+  local p="$NGINX_DIR/tolatino-prueba.conf" r=0 s="$1"
+  [ ! -d "$s" ] || s="$s/sitio.conf"
+  sed "s#include [^;]*sites-enabled/\*[^;]*;#include $s;#" "$NGINX_DIR/nginx.conf" > "$p" || return 1
+  if grep -qF "include $s;" "$p"; then NGINX_DICE=$(nginx -t -q -c "$p" 2>&1) || r=1
   else NGINX_DICE="nginx.conf no incluye sites-enabled/*"; r=1; fi
   rm -f "$p"; return "$r"
 }
 
-# nginx_volver ANTES CAMBIADO: deja puesta la última buena (sin buena, lo que había; sin nada, el provisional) y comprueba que nginx podría reiniciarse.
+# nginx_volver ANTES CAMBIADO: deja puesta la última buena, probada ANTES de ponerla; si ella no pasa y la que estaba puesta sí, se queda la puesta (sin
+# buena, lo que había; sin nada, el provisional). Después comprueba que nginx podría reiniciarse.
 nginx_volver() {
-  local antes="$1" cambiado="$2" b motivo="$NGINX_MOTIVO"
+  local antes="$1" cambiado="$2" b="$1" motivo="$NGINX_MOTIVO"
   if [ -s "$NGINX_BUENA/sitio.conf" ]; then
     b="$(readlink -f "$NGINX_BUENA")/sitio.conf"
-    [ "$(readlink "$NGINX_ENLACE" 2>/dev/null)" = "$b" ] || { enlazar "$b" "$NGINX_ENLACE" && cambiado=1; }
-  elif [ -n "$antes" ] && [ -e "$antes" ]; then enlazar "$antes" "$NGINX_ENLACE"
+    if ! nginx_probar "$b" && [ -n "$antes" ] && [ "$antes" != "$b" ] && motivo="$motivo · la última buena no pasa «nginx -t» ($(nginx_dice 200))" && nginx_probar "$antes"; then
+      motivo="$motivo: se queda la que está puesta"; b="$antes"
+    fi
+    NGINX_MOTIVO="$motivo"
+  fi
+  if [ -n "$b" ] && [ -e "$b" ]; then [ "$(readlink "$NGINX_ENLACE" 2>/dev/null)" = "$b" ] || { enlazar "$b" "$NGINX_ENLACE" && cambiado=1; }
   else nginx_provisional && cambiado=0; NGINX_MOTIVO="$motivo"; fi
   if ! NGINX_DICE=$(nginx -t -q 2>&1); then
-    NGINX_MOTIVO="$NGINX_MOTIVO · Y LA ÚLTIMA BUENA TAMPOCO PASA «nginx -t»: nginx sigue con lo que tiene en memoria, NO reiniciar la máquina (${NGINX_DICE:0:200})"; return
+    NGINX_MOTIVO="$NGINX_MOTIVO · Y LO QUE QUEDA PUESTO TAMPOCO PASA «nginx -t»: nginx sigue con lo que tiene en memoria, NO reiniciar la máquina ($(nginx_dice 200))"; return
   fi
   if [ "$cambiado" = 1 ] || ! systemctl is-active --quiet nginx; then
-    nginx_aplicar || { NGINX_MOTIVO="$NGINX_MOTIVO · la última buena está puesta y pasa «nginx -t», pero no se cargó: $NGINX_DICE"; return; }
+    nginx_aplicar || { NGINX_MOTIVO="$NGINX_MOTIVO · lo que queda puesto pasa «nginx -t», pero no se cargó: $(nginx_dice 200)"; return; }
   fi
   NGINX_MOTIVO="$NGINX_MOTIVO · sigue la configuración de antes, comprobada"
 }
@@ -146,7 +160,7 @@ nginx_sitio() {
   done
   v=$(mktemp -d "$NGINX_VERSIONES/$CORTO.XXXXXXXX") || v=""
   if [ -z "$v" ] || ! upstream_asegurar || ! nginx_armar "$v"; then NGINX_MOTIVO="${NGINX_MOTIVO:-nginx: no se pudo escribir la configuración del commit $CORTO}"
-  elif ! nginx_probar "$v"; then NGINX_MOTIVO="nginx: la configuración del commit $CORTO no pasa «nginx -t» · ${NGINX_DICE:0:300}"
+  elif ! nginx_probar "$v"; then NGINX_MOTIVO="nginx: la configuración del commit $CORTO no pasa «nginx -t» · $(nginx_dice 300)"
   else
     cambiado=1
     rm -f "$NGINX_DIR/sites-enabled/default" "$NGINX_DIR/sites-enabled/tolatino-estado"
@@ -154,7 +168,7 @@ nginx_sitio() {
       enlazar "$v" "$NGINX_BUENA" || log "nginx: no se pudo guardar la copia buena (sigue la anterior)"
       return 0
     fi
-    NGINX_MOTIVO="nginx: la configuración del commit $CORTO no quedó puesta · ${NGINX_DICE:0:300}"
+    NGINX_MOTIVO="nginx: la configuración del commit $CORTO no quedó puesta · $(nginx_dice 300)"
   fi
   nginx_volver "$antes" "$cambiado"
   NGINX_MOTIVO=${NGINX_MOTIVO//$'\n'/ }

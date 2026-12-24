@@ -9,6 +9,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 REPO=$(pwd)
+# Uno a la vez: el mismo candado de tolatino-sync. Llamado por él, el descriptor 9 ya viene con el candado puesto y volver a pedirlo pasa; corrido a mano,
+# se abre aquí: si hay otro en marcha no entra (y el temporizador, mientras dure este, tampoco).
+CANDADO=/var/lock/tolatino-sync.lock
+[ /proc/$$/fd/9 -ef "$CANDADO" ] || exec 9>"$CANDADO"
+flock -n 9 || { echo "PARADO: hay otro despliegue en marcha en esta máquina (candado $CANDADO); espera a que termine" >&2; exit 1; }
+# fin del candado
 # shellcheck source=/dev/null
 . /etc/tolatino/rol.conf
 case "${TOLATINO_ENTORNO:-}" in produccion|ensayo) ;; *) echo "entorno desconocido: ${TOLATINO_ENTORNO:-}" >&2; exit 2 ;; esac

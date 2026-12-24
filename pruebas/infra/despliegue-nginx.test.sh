@@ -138,6 +138,7 @@ reiniciar; ok "… y tras reiniciar" "$(web)" azul
 echo "una configuración rota con copia buena:"
 echo "esto no es nginx;" >> "$PLANTILLA"
 correr; ok "PARA, lo anota y lo dice" "$(parado 'no pasa «nginx -t».*sigue la configuración de antes, comprobada')" "$PARADO"
+m=$(cat "$T/lib/last-motivo"); correr; ok "… y el siguiente intento dice exactamente lo mismo (un solo aviso)" "$(cat "$T/lib/last-motivo")" "$m"
 ok "… la web sigue contestando con la última buena" "$(web):$(buena)" azul:buena
 reiniciar; ok "… y tras REINICIAR nginx también" "$(web)" azul
 plantilla; sed -i "s/listen 127.0.0.1:$PI;/&\n    listen 127.0.0.1:$PO;/" "$PLANTILLA"
@@ -163,7 +164,26 @@ reiniciar; ok "… y tras reiniciar siguen el 80 y el 443, con el de antes" "$(w
 printf 'ORIGEN_CERT=%s\n' "$(base64 -w0 < "$T/tolatino.crt")" > "$ENV_FILE"; rm -f "$T/tolatino/origen.key"
 correr; ok "si falta la llave, vuelve de la copia buena" "$RC:$(https):$(stat -c %a "$T/tolatino/origen.key")" 0:azul:600
 
+TOLATINO_SIN_HTTPS_DE_ORIGEN=1; correr; ok "si se quita a propósito (entorno.conf), sigue sin el 443 aunque el sobre todavía lo traiga" "$RC:$(web):$(https)" 0:azul:
+TOLATINO_SIN_HTTPS_DE_ORIGEN=0; correr; ok "… y al quitar la marca vuelve" "$RC:$(https)" 0:azul
+# El esquema de antes: el sitio en sites-available y el certificado en /etc/tolatino/origen.crt; sin copia buena.
+viejo() { rm -rf "$NGINX_VERSIONES"; mkdir -m 700 "$NGINX_VERSIONES"; cp "$1" "$T/tolatino/origen.crt"; : > "$T/vacio.conf"
+  sed -e "s#include /etc/nginx/tolatino-\(cloudflare\|ssl\)\.conf;#include $T/vacio.conf;#" -e 's/__DOMINIO__/_/' -e "s#__RED_RED__#127.0.0.0/8#g" -e 's/__RED_[A-Z]*__/127.0.0.1/g' "$PLANTILLA" > "$NGINX_DIR/sites-available/tolatino"
+  ln -sfn "$NGINX_DIR/sites-available/tolatino" "$NGINX_ENLACE"; printf 'ORIGEN_CERT=%s\n' "$(base64 -w0 < "$2")" > "$ENV_FILE"; reiniciar; }
+openssl req -new -key "$T/tolatino/origen.key" -subj /CN=tolatino.test -out "$T/v.csr" 2>/dev/null
+openssl x509 -req -in "$T/v.csr" -signkey "$T/tolatino/origen.key" -days -1 -out "$T/vencido.crt" 2>/dev/null
+viejo "$T/vencido.crt" "$T/vencido.crt"; : > "$T/deploy.log"
+correr; ok "desde el esquema de antes, con el que ya se servía vencido: avisa y sigue" "$RC:$(web):$(grep -c 'VENCIDO, y sigue siendo el que se sirve' "$T/deploy.log")" 0:azul:1
+viejo "$T/tolatino.crt" "$T/vencido.crt"
+correr; ok "… pero uno nuevo ya vencido PARA, y sigue el sitio de antes" "$(parado 'ya está vencido'):$(web)" "$PARADO:azul"
+printf 'ORIGEN_CERT=%s\n' "$(base64 -w0 < "$T/tolatino.crt")" > "$ENV_FILE"; correr
+
 echo "lo demás:"
+B=$(readlink "$NGINX_BUENA"); cp -r "$B" "$NGINX_VERSIONES/puesta.1"; sed -i "s#$B/#$NGINX_VERSIONES/puesta.1/#" "$NGINX_VERSIONES/puesta.1/"*.conf; enlazar "$NGINX_VERSIONES/puesta.1/sitio.conf" "$NGINX_ENLACE"
+echo "roto;" >> "$B/sitio.conf"; echo "esto no es nginx;" >> "$PLANTILLA"
+correr; ok "si la buena no pasa y la puesta sí, se queda la puesta" "$(parado 'la última buena no pasa.*se queda la que está puesta'):$(readlink "$NGINX_ENLACE")" "$PARADO:$NGINX_VERSIONES/puesta.1/sitio.conf"
+reiniciar; ok "… y tras reiniciar contesta" "$(web)" azul
+plantilla; correr
 rm -f "$AV_UPSTREAM"; correr; ok "si falta el destino de nginx se rehace con el color que sirve" "$RC:$(web)" 0:azul
 systemctl stop nginx; correr; ok "un nginx parado se arranca" "$RC:$(web)" 0:azul
 apuntar_nginx "$PB"; ok "azul/verde: el cambio de color se ve" "$?:$(web)" 0:verde
@@ -174,6 +194,13 @@ echo "roto;" >> "$T/nginx/nginx.conf"
 correr; ok "si la copia buena tampoco pasa: PARA, dice NO reiniciar, y la web sigue con lo que tiene en memoria" "$(parado 'NO reiniciar'):$(web)" "$PARADO:verde"
 cp "$T/nginx.conf.bueno" "$T/nginx/nginx.conf"
 correr; ok "… y arreglado, sigue" "$RC:$(web):$(buena)" 0:verde:buena
+echo "dos despliegues a la vez:"
+CANDADO="$T/sync.lock"
+{ echo 'set -u; log() { echo "$*"; }'; sed -n '/^CANDADO=/,/^# fin del candado$/p' infra/produccion/deploy.sh | sed "s#/var/lock/tolatino-sync.lock#$CANDADO#"; echo 'echo entra; sleep "${1:-0}"'; } > "$T/candado.sh"
+bash "$T/candado.sh" 3 > "$T/c1" & sleep 0.7; bash "$T/candado.sh" > "$T/c2" 2>&1; r=$?
+ok "a mano, el segundo no entra y lo dice" "$r:$(grep -c entra "$T/c2"):$(grep -c 'otro despliegue en marcha' "$T/c2")" 1:0:1
+ok "… y tolatino-sync tampoco, mientras corre uno a mano" "$(bash -c 'exec 9>"$1"; flock -n 9 && echo entra' - "$CANDADO")" ""
+wait $!; ok "llamado por tolatino-sync (que ya tiene el candado) no se bloquea a sí mismo" "$(bash -c 'exec 9>"$1"; flock -n 9 || exit 0; timeout 10 bash "$2"' - "$CANDADO" "$T/candado.sh")" entra
 echo "$bien/$total casos"
 [ "$bien" = "$total" ] || tail -30 "$T/deploy.log" "$T/salida" "$T/arranque" 2>/dev/null | cut -c1-400
-[ "$bien" = "$total" ] && [ "$total" = 32 ]
+[ "$bien" = "$total" ] && [ "$total" = 42 ]

@@ -59,6 +59,9 @@ if [ "$AISLADO" = 1 ]; then
   if [ -x /usr/lib/postgresql/16/bin/initdb ]; then seccion "migraciones en una lectura (migrar.sh contra Postgres 16)"; bash pruebas/infra/migrar.test.sh || mal=1
   elif [ "${CI:-}" = true ]; then echo; echo "✗ migrar.sh: en el CI tiene que correr y falta Postgres 16"; mal=1
   else echo; echo "· migrar.sh: falta Postgres 16 (no corrió)"; fi
+  if [ -x /usr/lib/postgresql/16/bin/initdb ]; then seccion "lo que un despliegue anota: un fallo repetido, una fila y un incidente (registro-despliegue.test.sh)"; bash pruebas/infra/registro-despliegue.test.sh || mal=1
+  elif [ "${CI:-}" = true ]; then echo; echo "✗ registro-despliegue: en el CI tiene que correr y falta Postgres 16"; mal=1
+  else echo; echo "· registro-despliegue: falta Postgres 16 (no corrió)"; fi
   if command -v pgbackrest >/dev/null && [ -x /usr/lib/postgresql/16/bin/initdb ]; then seccion "PITR de verdad"; bash pruebas/infra/pitr-local.sh || mal=1
   elif [ "${CI:-}" = true ]; then echo; echo "✗ PITR: en el CI tiene que correr y falta pgbackrest o Postgres 16"; mal=1
   else echo; echo "· PITR: falta pgbackrest o Postgres 16 (no corrió)"; fi

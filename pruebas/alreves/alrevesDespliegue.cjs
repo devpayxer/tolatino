@@ -398,6 +398,14 @@ const casos = [
   ['produccionSeArreglaSola', AV, '\n      return 2\n    fi\n', '\n    fi\n', 'no apaga la que sigue sirviendo'],
   ['produccionSeArreglaSola', 'pruebas/infra/correr.sh', 'bash pruebas/infra/despliegue-nginx.test.sh || mal=1', 'true', 'la prueba del paso de nginx no corre'],
   ['produccionSeArreglaSola', 'pruebas/infra/despliegue-nginx.test.sh', 'tras REINICIAR nginx también', 'tras recargar', 'la prueba del paso de nginx perdió'],
+  ['produccionSeArreglaSola', NS, 'if ! nginx_probar "$b" && [ -n "$antes" ]', 'if false && [ -n "$antes" ]', 'probada antes de ponerla'],
+  ['produccionSeArreglaSola', NS, 'motivo="$motivo: se queda la que está puesta"; b="$antes"', 'motivo="$motivo: se queda la que está puesta"', 'probada antes de ponerla'],
+  ['produccionSeArreglaSola', DP, 'flock -n 9 || { echo "PARADO', 'true || { echo "PARADO', 'bajo el mismo candado'],
+  ['produccionSeArreglaSola', DP, '[ /proc/$$/fd/9 -ef "$CANDADO" ] || exec 9>"$CANDADO"', 'exec 9>"$CANDADO"', 'bajo el mismo candado'],
+  ['produccionSeArreglaSola', 'infra/comun/registro.sh', ' where not exists (select 1 from ya where id is not null)\n', '', 'un solo incidente abierto'],
+  ['produccionSeArreglaSola', 'infra/comun/registro.sh', 'and kind = :\'k\' and ended_at is null', 'and kind = :\'k\'', 'un solo incidente abierto'],
+  ['produccionSeArreglaSola', 'infra/comun/registro.sh', " where :'r' = 'ok' and entorno", " where false and entorno", 'cierra los incidentes'],
+  ['produccionSeArreglaSola', 'pruebas/infra/correr.sh', 'bash pruebas/infra/registro-despliegue.test.sh || mal=1', 'true', 'lo que un despliegue anota no corre'],
   ['proveedorProduccion', PT, 'ok "más reglas que el tope de Vultr', 'echo "más reglas que el tope de Vultr', 'perdió el caso «el tope de reglas»'],
 ];
 const soloTextos = !!process.env.ALREVES_SOLO_TEXTOS;

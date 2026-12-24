@@ -97,7 +97,7 @@ desplegar_azulverde() {
     av_compose "$nuevo" logs --tail=40 web 2>/dev/null | sed -E 's/(password|PASSWORD|secret|SECRET|token|TOKEN)=[^ ]*/\1=***/g' | tail -40 || true
     av_compose "$nuevo" stop web >/dev/null 2>&1 || true
     registrar_despliegue "$entorno" "$commit" "$previo" "$digest" "$nuevo" "$inicio" "" fallo "no pasó la puerta de salud: sigue la versión anterior" "" "" "$okref" >/dev/null
-    abrir_incidente "$entorno" media despliegue-malo "la versión $commit no pasó la puerta de salud" "se apagó; la anterior siguió sirviendo" despliegue "" 1
+    abrir_incidente "$entorno" media despliegue-malo "la versión $commit no pasó la puerta de salud" "se apagó; la anterior siguió sirviendo" despliegue
     return 1
   fi
   sano=$(date -u +%FT%TZ)
