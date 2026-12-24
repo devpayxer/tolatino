@@ -46,14 +46,17 @@ export type Consulta = { nombre: string; sql: string; args: unknown[]; fuera: Se
 /* 29 nov · La carpeta de lo de cada cuenta fusionada en la persona, dentro del ZIP: cuenta-fusionada-1/, -2/… */
 export const FUSIONADA = "cuenta-fusionada-";
 
-/* Seguridad · S-36 · Lo que el equipo no lee al armar o mirar los datos de una persona: qué pidió en una operación delicada, lo que habló con ese negocio y lo que su reseña guarda de
+/* Seguridad · S-36 · Lo que el equipo no lee al armar o mirar los datos de una persona: qué pidió en una operación delicada (también en su ayuda), lo que habló con ese negocio y lo que su reseña guarda de
    la visita (Profesionales, entero). La condición, por tabla; las columnas, juntas: solo se vacían en una fila marcada. Su seguro médico, nunca. El archivo que pide la propia persona
    lo trae todo: es suyo. Guardián inscripcionesReservadas. */
-const QUE_PIDIO = new Set(["details", "customer_note", "customer_answers", "last_text", "context", "body", "facts", "answers", "insurer", "plan", "member_last4"]);
+const QUE_PIDIO = new Set(["details", "customer_note", "customer_answers", "last_text", "context", "body", "items", "first_version", "facts", "answers", "insurer", "plan", "member_last4", "text", "summary", "promised_reply"]);
 const OCULTO_AL_EQUIPO: Record<string, string> = {
   operations: OPERACION_DELICADA("operations"),
+  help_requests: "operacion_reservada_equipo(help_requests.operation_id)",
   chat_threads: "conversacion_reservada(chat_threads.business_id)",
   chat_messages: "hilo_reservado(chat_messages.thread_id)",
+  compa_messages: "compa_conversacion_reservada_equipo(compa_messages.conversation_id)", // 1261 · las copias que guarda El Compa, igual
+  compa_handoffs: "compa_conversacion_reservada_equipo(compa_handoffs.conversation_id)",
   reviews: "conversacion_reservada(reviews.business_id)",
   user_insurances: "true",
 };

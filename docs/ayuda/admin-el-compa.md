@@ -19,6 +19,9 @@ Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
   tono · El idioma · Otra cosa) y escribes el motivo. La ficha dice «Marcada por {quién} · {motivo}: {nota}», sale en **RESULTADO › Marcadas** y en
   Resumen. **Quitar la marca** pide motivo. Una marca viva por conversación; no se borra (queda quién la quitó y por qué). Todo sale en el
   **HISTORIAL** de la ficha. Al vecino no le llega nada.
+- **Texto confidencial:** si el negocio ofrece algo delicado (aunque sea una sola de sus especialidades) o el chat pasó a tratar de eso, la ficha
+  dice «El texto no se muestra…» y cada mensaje sale «(confidencial)», también los de antes. Quedan las cifras y las fechas. En **LO QUE EL COMPA NO
+  SUPO** tampoco sale esa pregunta, ni en el archivo de datos que arma el equipo. La persona sí lo recibe entero en el suyo.
 - **Retención:** pasados los meses de Configuración › El Compa (12 de fábrica), el barrido vacía el texto de una conversación cerrada (lo que
   dijo la persona, lo que contestó El Compa, el resumen al pasar a una persona, la pregunta de «no supo», la nota de una marca, los borradores
   del copiloto y el teléfono cifrado) y deja las cifras: resultado, motivo, uso, gasto. La ficha dice «El texto se borró el {día}…» y ya no se
@@ -139,6 +142,9 @@ Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
   Language · Something else) and write the reason. The record says «Flagged by {who} · {reason}: {note}», and it shows up in **OUTCOME › Flagged**
   and in Overview. **Remove the flag** asks for a reason. One live flag per conversation; it is never deleted (it keeps who removed it and why).
   Everything shows in the record's **HISTORY**. The neighbor gets nothing.
+- **Confidential text:** if the business offers something sensitive (even just one of its specialties) or the chat turned to it, the record says
+  “The text is not shown…” and each message reads “(confidential)”, earlier ones too. The figures and dates remain. That question is not shown in
+  **WHAT EL COMPA DID NOT KNOW** either, nor in the data file the team prepares. The person still gets everything in their own file.
 - **Retention:** after the months set in Settings › El Compa (12 by default), the sweep empties the text of a closed conversation (what the person
   said, what El Compa answered, the summary when it handed off to a person, the «didn't know» question, a flag's note, the copilot's drafts and
   the encrypted phone) and keeps the numbers: outcome, reason, usage, spend. The record says «The text was deleted on {day}…» and can no longer be

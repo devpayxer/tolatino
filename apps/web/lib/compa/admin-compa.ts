@@ -86,7 +86,7 @@ export async function cambiarTope(s: Staff, dolares: string, motivo: string): Pr
    (tapado como se guardó), «Contestó sin IA», las acciones y quién del equipo la leyó. Solo el equipo con compa:editar (Admin y Soporte; Solo
    lectura ve cifras sin hilos) y CADA apertura queda en compa_reads ANTES de leer el hilo (si no se puede anotar, no se lee). */
 export type FichaConv = {
-  num: string; uso: Uso; canal: string; superficie: string; resultado: string; motivo: string | null; ai: boolean; ciudad: string; at: string; cerrada: string | null; purgada: string | null;
+  num: string; uso: Uso; canal: string; superficie: string; resultado: string; motivo: string | null; ai: boolean; ciudad: string; at: string; cerrada: string | null; purgada: string | null; reservada: boolean;   // 1261 · el equipo no lee su texto
   marca: { motivo: string; nota: string | null; quien: string | null; at: string } | null;   // 7i · «Marcar respuesta incorrecta»
   historial: Historial[];                                                                         // 7i · marcas y lo que no supo, con quién y motivo
   quien: { id: string; nombre: string } | null; negocio: { id: string; nombre: string } | null; operacion: string | null; caso: string | null;
@@ -108,13 +108,13 @@ export async function fichaConversacion(s: Staff, numero: string): Promise<Ficha
   const [K, M, A, R, MK, H] = await Promise.all([
     db().query<Omit<FichaConv, "msjs" | "acciones" | "lecturas" | "quien" | "negocio" | "marca" | "historial"> & { uid: string | null; unom: string | null; bid: string | null; bnom: string | null }>(
       `select c.number as num, c.use as uso, c.channel as canal, c.surface as superficie, c.outcome as resultado, c.handoff_reason as motivo, c.ai, ci.name as ciudad,
-              ${ISO("c.started_at")} as at, ${ISO("c.closed_at")} as cerrada, ${ISO("c.purged_at")} as purgada, c.user_id::text as uid,
+              ${ISO("c.started_at")} as at, ${ISO("c.closed_at")} as cerrada, ${ISO("c.purged_at")} as purgada, compa_conversacion_reservada_equipo(c.id) as reservada, c.user_id::text as uid,
               nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as unom, b.id as bid, b.name as bnom,
               o.number as operacion, k.number as caso
          from compa_conversations c join cities ci on ci.id = c.city_id left join users u on u.id = c.user_id left join businesses b on b.id = c.business_id
          left join operations o on o.id = c.operation_id left join support_cases k on k.id = c.support_case_id
         where c.id = $1::bigint`, [c.id]),
-    qAcceso<FichaConv["msjs"][number]>({ equipo: s.id }, `select sender as de, text as t, source_label as fuente, engine as motor, ${ISO("at")} as at from compa_messages where conversation_id = $1::bigint order by at, id limit 200`, [c.id]),
+    qAcceso<FichaConv["msjs"][number]>({ equipo: s.id }, `select sender as de, case when not compa_conversacion_reservada_equipo(conversation_id) then text end as t, source_label as fuente, engine as motor, ${ISO("at")} as at from compa_messages where conversation_id = $1::bigint order by at, id limit 200`, [c.id]),
     db().query<FichaConv["acciones"][number]>(`select type as tipo, status as estado, confirmed_via as via, fail_reason as motivo, ${ISO("proposed_at")} as at from compa_actions where conversation_id = $1::bigint order by proposed_at`, [c.id]),
     db().query<FichaConv["lecturas"][number]>(
       `select nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as quien, ${ISO("r.at")} as at
@@ -181,9 +181,9 @@ export async function resumenCompa(s: Staff, f: { estado?: string | null } = {})
          from compa_drafts where at > now() - interval '30 days' and ${SUS("city_id", "$1")}`, [s.cities]),
     db().query<{ n: number; n7: number }>(
       `select count(*)::int as n, count(*) filter (where at > now() - interval '7 days')::int as n7 from compa_reviews where cleared_at is null and ${SUS("city_id", "$1")}`, [s.cities]),
-    db().query<NoSupo>(
+    db().query<NoSupo & { reservada: boolean }>(
       `select q.id::text, case when $2 then q.query_tapada end as q, q.audience as audiencia, q.lang, q.status as estado, q.fixed_slug as slug, null::text as titulo,
-              case when $2 then q.note end as nota, c.number as num, ci.name as ciudad, ${ISO("q.at")} as at, ${QUIEN("u")} as quien
+              case when $2 then q.note end as nota, c.number as num, ci.name as ciudad, ${ISO("q.at")} as at, ${QUIEN("u")} as quien, compa_conversacion_reservada_equipo(q.conversation_id) as reservada
          from compa_unknowns q join compa_conversations c on c.id = q.conversation_id join cities ci on ci.id = q.city_id
          left join users u on u.id = q.decided_by
         where q.status = $3 and q.purged_at is null and ${SUS("q.city_id", "$1")} order by q.at desc, q.id desc limit 12`, [s.cities, leer, est]),
@@ -204,7 +204,7 @@ export async function resumenCompa(s: Staff, f: { estado?: string | null } = {})
     if (x.res === "to_owner") { dueno += x.n; porMotivo.owner = (porMotivo.owner ?? 0) + x.n; }
   }
   return { total, solo, conCaso, persona, dueno, acciones, abiertas, sinIa, porMotivo, porUso, porCanal, copiloto: P.rows[0]!, marcadas: MK.rows[0]?.n ?? 0, marcadas7: MK.rows[0]?.n7 ?? 0,
-    horario: h, noSupo: NS.rows.map((x) => ({ ...x, titulo: x.slug ? AR[x.slug]?.es ?? x.slug : null })), noSupoAbiertos: NN.rows[0]?.abiertos ?? 0, noSupoTotal: NN.rows[0]?.total ?? 0, leer,
+    horario: h, noSupo: NS.rows.map(({ reservada, ...x }) => ({ ...x, q: reservada ? null : x.q, titulo: x.slug ? AR[x.slug]?.es ?? x.slug : null })), noSupoAbiertos: NN.rows[0]?.abiertos ?? 0, noSupoTotal: NN.rows[0]?.total ?? 0, leer,
     articulos: leer ? Object.entries(AR).map(([slug, t]) => ({ slug, titulo: t.es })).sort((a, b) => a.titulo.localeCompare(b.titulo, "es")) : [] };
 }
 

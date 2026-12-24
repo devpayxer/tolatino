@@ -17,7 +17,8 @@ Super Admin › Colas › **Mensajes reportados** y **Medios** (fotos en revisi�
   contesta con lo que dice la página del negocio (horario, dirección, lo que ofrece y sus precios, cómo pedir). La primera vez se presenta («Soy
   El Compa, el asistente de IA *del negocio*.») y cada respuesta dice **EL COMPA · IA**: no es el dueño. Nunca confirma, no da descuentos ni
   promete nada: eso se lo pasa al negocio, que lee tu mensaje y te contesta cuando abra. Mientras contesta ves «El Compa está escribiendo…».
-  En consultorios, iglesias, oficinas con asuntos confidenciales y negocios con un servicio delicado (como empeño o financiar con ITIN) El Compa no lee ni contesta: te contesta su gente.
+  En consultorios, iglesias, oficinas con asuntos confidenciales y negocios que se dedican a algo delicado (como empeño) El Compa no lee ni contesta: te contesta su gente. Si lo delicado es solo uno de sus servicios
+  (como financiar con ITIN), no lee los chats que vienen de ese servicio, y si tu conversación pasa a tratar de eso, deja de leerla desde ahí.
 - **To'Latino:** no lee conversaciones. Solo cuando alguien reporta una, se abre un caso en «Mensajes reportados» y el
   equipo puede leerla mientras el caso está abierto. Puede **ocultar un mensaje** (quien lo escribió ve el motivo) y
   cerrar el caso (**Todo bien** o **Resuelto**). Nada se borra.
@@ -110,7 +111,9 @@ promete nada; la IA solo ve la página del negocio y esta conversación.
   business page says (hours, address, what it offers and its prices, how to order). The first time it introduces itself ("I am El Compa, the AI
   assistant of *the business*.") and every reply says **EL COMPA · AI**: it is not the owner. It never confirms, gives discounts or promises
   anything: it passes that to the business, which reads your message and answers you when it opens. While it answers you see "El Compa is writing…".
-  At doctor's offices, churches, offices with confidential matters and businesses with a sensitive service (such as a pawn shop or ITIN financing) El Compa does not read or answer: their people reply to you.
+  At doctor's offices, churches, offices with confidential matters and businesses whose main line is sensitive (such as a pawn shop) El Compa does not read or answer: their people reply to you. If the sensitive
+  part is only one of their services (such as ITIN financing), it does not read the chats that come from that service, and if your conversation turns to it, it
+  stops reading from there.
 - **To'Latino:** does not read conversations. Only when someone reports one, a case is opened in "Reported messages" and the team can read it
   while the case is open. It can **hide a message** (whoever wrote it sees the reason) and close the case (**All good** or **Resolved**). Nothing
   is deleted.
