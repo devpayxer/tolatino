@@ -1121,9 +1121,9 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 | AUT-34 | Tras «No había nadie», textos de una visita hecha | Auto y Hogar | — | — | No |
 | AUT-42 | Los $95 del diagnóstico no se cobran nunca | Auto y Hogar | — | — | No |
 | AUT-43 | Promete retener un depósito sin Cobros activados | Auto y Hogar | a036d0923 | Paquete 5b | Sí, en copia local del 5b; falta servirse |
-| AUT-48 | El concesionario debe llamar y no tiene el teléfono | Transporte | — | — | No |
-| AUT-49 | Se guarda el precio nuevo y dice «es lo que viste» | Transporte | — | — | No |
-| AUT-50 | Un GAP de $495 dice «Gratis» | Transporte | — | — | No |
+| AUT-48 | El concesionario debe llamar y no tiene el teléfono | Bienes raíces y Autos | 0e45a17a8 | Con Integración | No |
+| AUT-49 | Se guarda el precio nuevo y dice «es lo que viste» | Bienes raíces y Autos | 0e45a17a8 | Con Integración | No |
+| AUT-50 | Un GAP de $495 dice «Gratis» | Bienes raíces y Autos | 0e45a17a8 | Con Integración | No |
 | AUT-60 | Avisos que abren una página que no existe | Arreglos cortos | 691fdea23 | — | No |
 | AUT-61 | Apagar Citas con una cita viva quita Hoy | Servicios, pieza «citas sueltas» | — | — | No |
 | AUT-62 | Taller a domicilio sin punto en el mapa | Auto y Hogar | — | — | No |
