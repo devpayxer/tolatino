@@ -180,7 +180,7 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
   }
   const miss = [!x.role[0].trim() ? E2("rol", "role") : null, !rent && !x.same && !x.wk.some(Boolean) ? E2("al menos un día de trabajo", "at least one work day") : null].filter(Boolean);
   if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${miss.join(" · ")}.` });
-  const ed: Editor = { F, l: E2("Guardar", "Save"), valid: !miss.length, apply: (z) => equipoGuardar(d.id, m.id, { role: z.role, y: z.y, sp: z.sp, same: z.same, wk: z.wk, ...(propio ? { photo: z.photo, bio: z.bio, langs: z.langs } : {}) }) };
+  const ed: Editor = { F, l: E2("Guardar", "Save"), valid: !miss.length, apply: (z, h) => equipoGuardar(d.id, m.id, { role: z.role, y: z.y, sp: z.sp, same: z.same, wk: z.wk, ...(propio ? { photo: z.photo, bio: z.bio, langs: z.langs } : {}) }, h) };
   const tail: (Bloque | null)[] = [];
   if (!own) {
     const del = c.ui.stfDel === m.id;
