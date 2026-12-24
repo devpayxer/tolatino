@@ -1,9 +1,9 @@
 /* 24 dic (S-82) · Qué cobros resolvió ya el equipo en sus alertas. Solo trozos fijos de SQL, sin nada más que importar: los usan mercado.ts y devolucion-sola.ts, y sql9u comprueba cada consulta entera. */
-/* Una alerta de esos sujetos que el EQUIPO resolvió. y: otra condición sobre la alerta `a` (ANTES_DE_SQL). Una abierta, reabierta o cerrada sola no cuenta. */
-export const SUJETO_RESUELTO_SQL = (sujetos: string, y = "") => `exists (select 1 from money_alerts a where a.kind in ('refund_stuck', 'hold_stuck') and a.subject_id in (${sujetos})${y}
-  and (select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1) in ('resuelta', 'resuelta_a_mano'))`;
-/* Solo si lo resolvió antes de ese momento. */
-export const ANTES_DE_SQL = (momento: string) => ` and (select max(n.at) from money_alert_notes n where n.alert_id = a.id) < ${momento}`;
+/* Una alerta de esos sujetos que el EQUIPO resolvió: manda su última nota. notas: solo las de antes de un momento (ANTES_DE_SQL). Una abierta, reabierta o cerrada sola no cuenta. */
+export const SUJETO_RESUELTO_SQL = (sujetos: string, notas = "") => `exists (select 1 from money_alerts a where a.kind in ('refund_stuck', 'hold_stuck') and a.subject_id in (${sujetos})
+  and (select n.action from money_alert_notes n where n.alert_id = a.id${notas} order by n.at desc, n.id desc limit 1) in ('resuelta', 'resuelta_a_mano'))`;
+/* Como estaba en ese momento: lo que alguien anote después en esa alerta (la toma, la reabre, la resuelve otra vez) no cambia lo que ya se había decidido. */
+export const ANTES_DE_SQL = (momento: string) => ` and n.at < ${momento}`;
 /* Un cobro del mercado, en las alertas (alias o y p). */
 export const SUJETOS_MERCADO = `'cancelacion:mcx-' || o.id || '-p' || p.id, 'cobrada:' || p.id, 'suelta:' || p.stripe_payment_intent`;
 /* Cuándo se cerró un pedido del mercado (alias o): cancelado, su hora; rechazado o vencido, la de su evento o, si se cortó antes de anotarlo, la de su deuda. */

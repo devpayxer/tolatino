@@ -256,7 +256,7 @@ async function terminarPendientes(): Promise<void> {
                or p.st = 'captured' and not exists (select 1 from notif_once n where n.key = 'enc_cobrado:' || o.id)
                or o.confirmed_at > now() - interval '3 days' and not exists (select 1 from notif_once n where n.key = 'enc_ok:' || o.id || ':' || o.user_id))
              or o.status = 'cancelled' and o.cancel_reason = 'tarjeta' and o.cancelled_at > now() - interval '3 days' and not exists (select 1 from notif_once n where n.key = 'enc_tarjeta:' || o.id || ':' || o.user_id)
-               and not exists (select 1 from refund_dues d where d.idem_key = 'ccx-' || o.id and d.told_at is not null))
+               and not exists (select 1 from refund_dues d where d.idem_key = 'ccx-' || o.id and d.told_at > '-infinity'))
       order by o.confirmed_at, o.id limit 50`, [[...TARJETA_NO]])).rows;
   const B = new (await import("./barrido-uno")).Fallos("encargos.cobrar");
   await B.cada(L, (x) => `op ${x.id}`, (x) => terminarAceptar(x.id));

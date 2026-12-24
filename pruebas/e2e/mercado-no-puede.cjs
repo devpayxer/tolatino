@@ -80,6 +80,8 @@ const conMas = async (m, n = 500, seq = 1) => { const pi = `pi_sim_mer0_${RUN}_$
   await q(`insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, payment_method)
     values ($1::bigint, $2::uuid, $3, 'hzl', 'extra', $6, 'card', $4, $5, $5, 0, 'held', 'visa', '4242', now(), true, 'pm_sim_visa_4242')`, [m.op, U, B, pi, n, seq]); };
 const cobrada = (m) => q(`update sim_intents set status = 'succeeded', captured_cents = amount_cents where id in ${PI}`, [m.op]);
+/* El banco le devolvió `n` a quien pagó: la disputa se perdió. */
+const pierde = (m, pago, n) => q(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, reason, status, simulated, closed_at) values ($1, $2::bigint, $3::bigint, $4, 'hzl', $5, 'general', 'lost', true, now())`, [`dp_mer0_${RUN}_${pago}`, pago, m.op, B, n]);
 const enCamino = (m) => q(`update operations set mode = 'delivery', stage = 'on_the_way', status_detail = 'camino', delivery_cents = 0 where id = $1::bigint`, [m.op]);
 const cierraYa = (m, st = 'cancelled') => q(`update operations set status = $2, cancelled_at = now(), cancelled_by = case when $2 = 'cancelled' then 'business' end, updated_at = now() where id = $1::bigint`, [m.op, st]);
 // [qué, cómo nace, cómo termina (con qué motor), estado, el aviso a quien pagó, admite lo de más]
@@ -236,6 +238,38 @@ const BLOQUES = [
       const r = await N.noEntregado({ negocio: B, numero: m.num, userId: DUENA, motivo: 'enc_nadie', visto: 300 }), t = await tarjeta(m); ok(r.ok && t.paga === 300 && t.viva === 0 && await porCobro(m) === 'full 100 partially_refunded, extra 200 captured', 'de lo revisado quedaba $1: del otro se cobran solo $2', [dv, r, t, await porCobro(m)]); }
     { // Resuelta después de cerrarse: como hoy.
       const m = await pedido({ flete: 300 }); await cobra(m, 'full'); await sale(m); await q(`update operations set cancel_reason = 'enc_nadie' where id = $1::bigint`, [m.op]); await cierraYa(m); await alerta(`cobrada:${await pid(m, 'full')}`, 'resuelta'); await M.repararMercado(B); ok(await devs(m) === '1900 done' && !(await alertas(m)).length, 'resuelta después de cerrarse: como hoy', await devs(m)); }
+  }],
+  // 24 dic (revisión) · Lo que el equipo escriba en la alerta vieja DESPUÉS de cerrar no cambia lo que ya había decidido.
+  ['Una nota en la alerta vieja después de cerrar', async () => {
+    const N = cargarApp('apps/web/lib/encargo-no-entregado.ts', { ...S, 'apps/web/lib/nadie-abre.ts': { ...cargarApp('apps/web/lib/nadie-abre.ts', S), pruebasNadie: async () => ({ faltan: [], aviso: null, foto: null, llego: null, llamadas: 2 }) } });
+    const nota = async (a, x) => { await esperar(5); await q(`insert into money_alert_notes (alert_id, action, note, staff_id) values ($1::bigint, $2, 'prueba', (select user_id from staff_members order by user_id limit 1))`, [a, x]); };
+    const nadie = async (z, m) => { await q(`update operations set mode = 'delivery', stage = 'on_the_way', status_detail = 'camino' where id = $1::bigint`, [m.op]); return N.noEntregado({ negocio: B, numero: m.num, userId: DUENA, motivo: 'enc_nadie', visto: 1900 }); };
+    for (const [que, nace, pasa] of [['canceló el negocio', () => pedido(), SALIDAS[2][2]], ['nadie abrió', () => pedido({ flete: 300 }), nadie], ['venció', porContestar, SALIDAS.find((x) => /venció/.test(x[0]))[2]]])
+      for (const notas of [['me_hago_cargo'], ['reabierta'], ['reabierta', 'resuelta']]) {
+        const m = await nace(); await cobrada(m); await q(`update payments set status = 'captured', captured_at = now() where operation_id = $1::bigint`, [m.op]); const p = (await q1(`select id::text from payments where operation_id = $1::bigint`, [m.op])).id;
+        await alerta(`cobrada:${p}`, 'resuelta'); const a = (await q1(`select id::text from money_alerts where subject_id = $1`, [`cobrada:${p}`])).id; const x = await pasa(BIEN, m); for (const y of notas) await nota(a, y);
+        await MER.repararMercado(B); await otraVuelta(m); await MER.saldarSalida(m.op); await otraVuelta(m); await MER.repararMercado(B); const t = await tarjeta(m), v = (await q(`select n.action from money_alert_notes n where n.alert_id = $1::bigint order by n.at, n.id`, [a])).map((y) => y.action).join();
+        ok(x.ok && await devs(m) === '' && t.paga === 2200 && v === ['resuelta', ...notas].join() && (await q(`select 1 from money_alerts where subject_id = $1`, [`revisada:${p}`])).length === 1, `${que}, y después «${notas.join('» y «')}»: no vuelve solo`, [x, await devs(m), t, v]);
+      }
+    // Tomada antes de cerrar y resuelta después: nunca se decidió con el pedido vivo. Y resuelta y reabierta antes de cerrar: se dejó sin decidir. Las dos vuelven solas.
+    { const m = await pedido(); await cobrada(m); await q(`update payments set status = 'captured', captured_at = now() where operation_id = $1::bigint`, [m.op]); const p = (await q1(`select id::text from payments where operation_id = $1::bigint`, [m.op])).id; await alerta(`cobrada:${p}`, 'resuelta'); await nota((await q1(`select id::text from money_alerts where subject_id = $1`, [`cobrada:${p}`])).id, 'reabierta');
+      await SALIDAS[2][2](BIEN, m); ok(await devs(m) === '2200 done', 'resuelta y reabierta antes de cerrar: vuelve solo', await devs(m)); }
+  }],
+  // 24 dic (revisión) · cobro_queda ya descuenta lo que devolvió el banco: no se resta dos veces.
+  ['En revisión, con una disputa perdida después de cerrar', async () => {
+    const CC = cargarApp('apps/web/lib/cierre-cliente.ts', { ...S, 'apps/web/lib/pedido-cancelar.ts': PC }), N = cargarApp('apps/web/lib/encargo-no-entregado.ts', { ...S, 'apps/web/lib/nadie-abre.ts': { ...cargarApp('apps/web/lib/nadie-abre.ts', S), pruebasNadie: async () => ({ faltan: [], aviso: null, foto: null, llego: null, llamadas: 2 }) } });
+    for (const [banco, queda] of [[500, 17], [1500, 7]]) for (const nadie of [false, true]) {
+      const m = await pedido(nadie ? { flete: 300 } : {}); await cobrada(m); await q(`update payments set status = 'captured', captured_at = now() where operation_id = $1::bigint`, [m.op]); const p = (await q1(`select id::text, stripe_payment_intent as pi from payments where operation_id = $1::bigint`, [m.op])); await alerta(`cobrada:${p.id}`, 'resuelta');
+      if (nadie) { await q(`update operations set mode = 'delivery', stage = 'on_the_way', status_detail = 'camino' where id = $1::bigint`, [m.op]); await N.noEntregado({ negocio: B, numero: m.num, userId: DUENA, motivo: 'enc_nadie', visto: 1900 }); } else await SALIDAS[2][2](BIEN, m);
+      await pierde(m, p.id, banco); const d = nadie ? (await N.dineroNoEntregadoCliente(m.op)).es : (await CC.cierreDelCliente(U, m.num)).dinero.es, r = nadie ? await MER.comoVaNadie(m.op) : (await MER.dineroDelCancelado(m.op, { es: 'x', en: 'x' }));
+      ok(new RegExp(`revisando el cobro de \\$${queda}[^\\d]`).test(d) && !/No se cobr|va en camino/.test(d) && (nadie ? r.queda === 300 && r.L[0].monto === queda * 100 : r[0].e === 'revision' && r[0].monto === queda * 100), `${nadie ? 'nadie abrió' : 'canceló el negocio'}, el banco devolvió $${banco / 100}: quedan $${queda} por decidir`, [d, r]);
+    }
+  }],
+  // 24 dic (revisión) · Se paga en el mercado: no hay dinero que devolver, y el aviso de que venció sale igual, una vez.
+  ['Se paga en el mercado y la tanda es larga', async () => {
+    const m = await porContestar({ local: true }); await q(`update operations set respond_by = now() - interval '1 minute' where id = $1::bigint`, [m.op]); const n0 = avisados.length;
+    await motor({ 'apps/web/lib/devolucion-sola.ts': { ...SOLA, saldar: async (k) => { const L = await SOLA.saldar(k); await otraVuelta(m); return L; } } }).MER.vencerMercado({ numero: m.num }); await otraVuelta(m); await otraVuelta(m);
+    ok(cuantos('merc_exp', n0) === 1 && cuantos('dev_sola', n0) === 0 && /No se cobró nada/.test(loQueDijo('merc_exp', n0)), 'el cliente sabe que venció, una vez', avisados.slice(n0)); 
   }],
   ['Cada aviso, una vez', async () => {
     // La deuda se escribió con otra llave: quien canceló ya lo dijo y el barrido no lo repite.

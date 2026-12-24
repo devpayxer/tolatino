@@ -647,7 +647,7 @@ const SALIDA_SQL = `(o.kind = 'market_order' and not o.mayoreo and o.status in (
 /* Sigue en la tarjeta: retenida, o soltada en la base sin respuesta de la pasarela (alias p). */
 const VIVA_SQL = `(p.status = 'held' or (p.status = 'released' and p.failure_code is not distinct from 'soltar'))`;
 /* Un cobro de antes que el equipo ya resolvió (quizá por fuera de Stripe): no se vuelve a devolver (alias o y p). */
-const DEL_EQUIPO_SQL = SUJETO_RESUELTO_SQL(SUJETOS_MERCADO);
+const DEL_EQUIPO_SQL = `(${REVISADO_ANTES_SQL} or ${SUJETO_RESUELTO_SQL(SUJETOS_MERCADO)})`;
 /* 24 dic · … y el que resolvió con el pedido vivo, antes de cancelarse: la deuda se escribe igual, para que saldar abra la alerta nueva y el aviso lo diga (lib/devolucion-sola.ts). */
 /* La deuda de un pedido que ya se cerró, con los candados tomados (tomarCobros): la que hay, o la que falta. Si ya estaba saldada y después entró otro cobro (el OK por más que
    se cruzó con la cancelación, o Stripe ya había cobrado lo que se soltó), se abre otra vez. Se mira cobro por cobro: con uno que se deba, la deuda se escribe entera y saldar aparta
@@ -756,9 +756,9 @@ async function comisionDeNadie(opId: string): Promise<void> {
     });
   }
 }
-/* Nadie abrió: los cobros que el equipo ya había resuelto con el pedido vivo, y lo que queda cobrado de cada uno (sin lo que volvió, va de vuelta o devolvió el banco). */
+/* Nadie abrió: los cobros que el equipo ya había resuelto con el pedido vivo, y lo que queda cobrado de cada uno (cobro_queda: sin lo que volvió, va de vuelta o devolvió el banco). */
 async function revisadosDeNadie(c: Q, opId: string): Promise<Map<string, number>> {
-  return new Map((await c.query<{ id: string; n: number }>(`select p.id::text, greatest(0, cobro_queda(p.id) - cobro_al_banco(p.id)) as n from payments p join operations o on o.id = p.operation_id
+  return new Map((await c.query<{ id: string; n: number }>(`select p.id::text, cobro_queda(p.id) as n from payments p join operations o on o.id = p.operation_id
       where o.id = $1::bigint and p.kind in ('full', 'extra') and p.status in ('captured', 'partially_refunded', 'refunded') and ${REVISADO_ANTES_SQL}`, [opId])).rows.map((x) => [x.id, x.n]));
 }
 /* Lo que hay que devolver de un cancelado, con los candados tomados y en la transacción de quien llama (la que cancela: lib/pedido-cancelar.ts, o la de
@@ -801,7 +801,7 @@ export async function dineroDelCancelado(opId: string, motivo: Bi): Promise<DevC
 }
 /* Lo que el equipo tiene que decidir de un pedido cerrado (lo había revisado con el pedido vivo): por cobro, cuánto. Para quien dice cómo quedó sin pasar por comoQuedo. */
 export async function enRevision(opId: string): Promise<Map<string, number>> {
-  const R = (await qAcceso<{ id: string; n: number }>({ sistema: "mercado-cancelado" }, `select p.id::text, cobro_queda(p.id) - cobro_al_banco(p.id) as n from payments p join operations o on o.id = p.operation_id
+  const R = (await qAcceso<{ id: string; n: number }>({ sistema: "mercado-cancelado" }, `select p.id::text, cobro_queda(p.id) as n from payments p join operations o on o.id = p.operation_id
       where o.id = $1::bigint and ${SALIDA_SQL} and p.kind in ('full', 'extra') and p.status in ('captured', 'partially_refunded') and ${REVISADO_ANTES_SQL}`, [opId])).rows;
   return new Map(R.filter((x) => x.n > 0).map((x) => [x.id, x.n]));
 }
@@ -818,7 +818,7 @@ async function comoQuedo(opId: string): Promise<DevCancelar[]> {
     if (!["captured", "partially_refunded", "refunded"].includes(p.st)) continue;
     const r = await devDeLaLlave(p.id, p.llave);
     if (r) suma(r.e, r.monto);
-    else if (p.revisado && p.queda - p.banco > 0) suma("revision", p.queda - p.banco);
+    else if (p.revisado && p.queda > 0) suma("revision", p.queda);
     else if (p.equipo && !p.revisado && p.falta > 0) suma("fallida", p.falta); // no salió sola y el equipo la resolvió
     else if (p.falta <= 0) suma("hecha", p.cierre); // ya había vuelto todo: el cierre de DoorDash (con su monto) o una devolución de antes (sin cifra)
     else if (p.disputa) suma("disputada", p.falta); // S-98 · espera al banco; ganada, el barrido lo devuelve

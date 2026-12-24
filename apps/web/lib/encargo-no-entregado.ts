@@ -289,7 +289,7 @@ async function avisarNormal(op: string, d: Queda, barrido = false): Promise<void
   const num = comida ? `#${o.num}` : o.num, llave = tienda || comida ? llaveSegun(op, o.kind) : llaveDeuda(op);
   const ref: [string, string] = [tienda ? "apartado" : "order", o.num];
   // Si el proceso murió y el barrido del dinero ya se lo dijo (lib/devolucion-sola.ts), aquí no se repite: solo se anota.
-  const dichoYa = mercado ? await db().query(`select 1 from refund_dues where operation_id = $1::bigint and told_at is not null limit 1`, [op]) : await db().query(`select 1 from refund_dues where idem_key = $1 and told_at is not null`, [llave]);
+  const dichoYa = mercado ? await db().query(`select 1 from refund_dues where operation_id = $1::bigint and told_at > '-infinity' limit 1`, [op]) : await db().query(`select 1 from refund_dues where idem_key = $1 and told_at > '-infinity'`, [llave]);
   if (dichoYa.rowCount) await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [`dlv_no_entregado:${op}:${o.uid}`]);
   else await A.avisar(o.uid, "dlv_no_entregado", { negocio: o.bname, num, motivo: { es: mi(l.es), en: mi(l.en) }, dinero: d.cliente },
     { href: tienda ? `/apartado/${o.num}` : comida ? `/pedido/${o.num}` : `/mercado/${o.num}`, ref, unaVez: `dlv_no_entregado:${op}`, ...(tienda && !o.sms ? { sinSms: true } : {}) }).catch(() => undefined);

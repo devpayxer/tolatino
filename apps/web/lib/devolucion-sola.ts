@@ -30,10 +30,10 @@ export async function seDebe(c: Q, x: Deuda): Promise<void> {
 /* Para quien termina varias de una vez con un solo `update … returning o.id, o.number` (en un with llamado `v`): la deuda entra en la misma sentencia. $M = el motivo (jsonb). */
 export const SE_DEBE_SQL = (param: string) => `insert into refund_dues (operation_id, idem_key, reason, initiated_by) select v.id, 'sal-' || v.number, ${param}::jsonb, 'policy' from v on conflict (idem_key) do nothing`;
 /* Algo cambió en sus cobros (la pasarela contestó, o cobró mientras se cerraba): la deuda abierta se mira ya, sin esperar su turno. */
-/* Quien va a dar su aviso de una tanda larga: dos minutos más antes de que el barrido lo diga por él. false: ya se dijo. Sin deuda (no había dinero) nadie más lo dice: true. */
+/* Quien va a dar su aviso de una tanda larga: dos minutos más antes de que el barrido lo diga por él. false: ya se dijo. Sin deuda, o si el barrido la cerró callado porque no había dinero (decir), nadie más lo dice: true. */
 export async function voyADecirlo(idem: string): Promise<boolean> {
   if ((await db().query(`update refund_dues set created_at = now() where idem_key = $1 and told_at is null`, [idem])).rowCount) return true;
-  return !(await db().query(`select 1 from refund_dues where idem_key = $1`, [idem])).rowCount;
+  return !(await db().query(`select 1 from refund_dues where idem_key = $1 and told_at > '-infinity'`, [idem])).rowCount;
 }
 export async function yaToca(c: Q, opId: string | null): Promise<void> { await c.query(`update refund_dues set next_at = now() where operation_id = $1::bigint and status = 'open' and next_at > now()`, [opId]); }
 /* La llave de una salida sin pérdida (rechazo, vencida, «otra hora» que no fue). */
@@ -190,10 +190,10 @@ export async function barrerDeudas(numero: string | null = null): Promise<void> 
 async function decir(idem: string, L: DevCancelar[]): Promise<void> {
   const d = (await db().query<Fila>(`${FILA} where d.idem_key = $1 and d.told_at is null and d.created_at < now() - interval '2 minutes'`, [idem])).rows[0]; // quien avisa pudo tomarla mientras tanto (voyADecirlo)
   if (!d) return;
-  if (L.length) { // sin cobros no hay dinero del que hablar
-    const R = refDe(d.kind, d.num), uno = await avisarSuDinero(idem, L);
-    const otro = !d.biz || await (await import("./avisos")).avisarNegocio(d.biz, "biz_dev_sola", { num: R.num, dinero: dineroNegocio(L) }, { href: `/panel/${d.biz}/hoy`, ref: R.ref, unaVez: `biz_dev_sola:${idem}` });
-    if (!uno || !otro) return;
-  }
+  // Sin dinero del que hablar no se dice nada: '-infinity' la saca del barrido sin darla por dicha, y el aviso de quien la cerró sale igual (voyADecirlo, avisarNormal, terminarPendientes).
+  if (!L.length) { await db().query(`update refund_dues set told_at = '-infinity' where idem_key = $1 and told_at is null`, [idem]); return; }
+  const R = refDe(d.kind, d.num), uno = await avisarSuDinero(idem, L);
+  const otro = !d.biz || await (await import("./avisos")).avisarNegocio(d.biz, "biz_dev_sola", { num: R.num, dinero: dineroNegocio(L) }, { href: `/panel/${d.biz}/hoy`, ref: R.ref, unaVez: `biz_dev_sola:${idem}` });
+  if (!uno || !otro) return;
   await dicho(idem);
 }
