@@ -5,6 +5,7 @@
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { CUBRE, MESES_GARANTIA, NO_CUBRE, garantiaDetalle, mesesTexto, type Bi } from "@/lib/confianza-comun";
 import { fechaIso, fechaTecleada } from "@/lib/admin-alcohol-comun";
+import { LIM_NUM, cajaDinero, leerDolares, malEscrito, numeroDe, textoDeCentavos } from "@/lib/dinero-comun";
 import { diaReal } from "@/lib/licencias-comun";
 import { confianzaDeclarar, confianzaRetirar, garantiaPoner } from "./acciones-confianza";
 import type { Ctx, Sec } from "./Panel";
@@ -52,15 +53,15 @@ function garantiaBloques(c: Ctx): Bloque[] {
 
 type FD = { numero: string; monto: string; vence: string };
 function editor(c: Ctx, x: NonNullable<Ctx["d"]["conf"]>["clases"][number]): Bloque[] {
-  const { E2, d } = c, on = x.d?.status === "on", F = c.form<FD>(`conf-d:${d.id}:${x.clase}`, { numero: x.d?.numero ?? "", monto: x.d?.monto ? String(Math.round(x.d.monto / 100)) : "", vence: deIso(x.d?.vence ?? null) }), v = F.d;
+  const { E2, d } = c, on = x.d?.status === "on", F = c.form<FD>(`conf-d:${d.id}:${x.clase}`, { numero: x.d?.numero ?? "", monto: textoDeCentavos(x.d?.monto), vence: deIso(x.d?.vence ?? null) }), v = F.d;
   const conMonto = x.tipo === "seguro" || x.tipo === "fianza", conNumero = x.tipo !== "antecedentes", iso = v.vence ? fechaIso(v.vence) : null, malFecha = !!v.vence && (!iso || !diaReal(iso) || iso < c.d.conf!.hoy);
-  const cierra = () => c.setUi({ confDet: null });
+  const cobertura = (t: unknown) => leerDolares(t, LIM_NUM.cobertura), malMonto = conMonto && !!malEscrito(E2, v.monto, cobertura), cierra = () => c.setUi({ confDet: null });
   return [
     ...(conNumero ? [{ type: "field", k: conMonto ? E2("NÚMERO DE PÓLIZA (OPCIONAL)", "POLICY NUMBER (OPTIONAL)") : E2("NÚMERO (OPCIONAL)", "NUMBER (OPTIONAL)"), val: v.numero, max: 40, onChange: (z: string) => F.set({ numero: z.replace(/[^A-Za-z0-9 #./-]/g, "").slice(0, 40) }), help: E2("Solo lo ven tú y To’Latino.", "Only you and To’Latino see it.") } as Bloque] : []),
-    ...(conMonto ? [{ type: "field", k: E2("HASTA CUÁNTO CUBRE (OPCIONAL)", "COVERAGE AMOUNT (OPTIONAL)"), val: v.monto, max: 9, pre: "$", im: "numeric", ph: "1000000", onChange: (z: string) => F.set({ monto: z.replace(/\D/g, "").slice(0, 8) }), help: E2("Solo lo ven tú y To’Latino.", "Only you and To’Latino see it.") } as Bloque] : []),
+    ...(conMonto ? [cajaDinero(E2, { k: E2("HASTA CUÁNTO CUBRE (OPCIONAL)", "COVERAGE AMOUNT (OPTIONAL)"), val: v.monto, enteros: true, ...LIM_NUM.cobertura, ph: "1000000", onChange: (z: string) => F.set({ monto: z }), help: E2("Solo lo ven tú y To’Latino.", "Only you and To’Latino see it.") }) as Bloque] : []),
     { type: "field", k: E2("VENCE (OPCIONAL)", "EXPIRES (OPTIONAL)"), val: v.vence, max: 10, im: "numeric", ph: E2("MM/DD/AAAA", "MM/DD/YYYY"), onChange: (z: string) => F.set({ vence: fechaTecleada(z) }), help: E2("Al pasar esa fecha deja de salir en tu página hasta que la actualices.", "After that date it stops showing on your page until you update it.") },
     { type: "acts", items: [
-      { l: on ? E2("Guardar", "Save") : E2("Declarar que lo tengo", "Declare that I have it"), v: "primary", icon: "check", off: c.pending || malFecha, onClick: () => c.run(() => confianzaDeclarar(d.id, { clase: x.clase, numero: v.numero || null, monto: conMonto && Number(v.monto) ? Number(v.monto) * 100 : null, vence: iso }), E2("Guardado. Sale como «declarado por el negocio».", "Saved. It shows as “declared by the business”."), cierra) },
+      { l: on ? E2("Guardar", "Save") : E2("Declarar que lo tengo", "Declare that I have it"), v: "primary", icon: "check", off: c.pending || malFecha || malMonto, onClick: () => c.run(() => confianzaDeclarar(d.id, { clase: x.clase, numero: v.numero || null, monto: conMonto && v.monto.trim() ? numeroDe(v.monto, cobertura) : null, vence: iso }), E2("Guardado. Sale como «declarado por el negocio».", "Saved. It shows as “declared by the business”."), cierra) },
       ...(on ? [{ l: E2("Ya no lo tengo", "I no longer have it"), v: "secondary", off: c.pending, onClick: () => c.run(() => confianzaRetirar(d.id, x.clase), E2("Quitado de tu página.", "Removed from your page."), cierra) }] : [])] },
   ];
 }

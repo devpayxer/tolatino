@@ -186,6 +186,7 @@ export const PANTALLA_VIEJA: FraseNumero = { es: "Hay una versión nueva de esta
 export const LIM_NUM = {
   propina: { min: 0, max: 100 }, ayuda: { max: 10000, cero: false }, plato: { max: 10000, cero: false }, opcion: { max: 1000 }, servicio: { max: 10000 }, servicioFe: { max: 30000 },
   boleto: { min: 0, max: 500 }, boletoVenta: { min: 1, max: 500 }, boletos: { min: 0, max: 5000 }, mesaMin: { min: 20, max: 3000 }, mesaDep: { min: 5, max: 3000 }, extraEvt: { min: 1, max: 1000 },
+  costoCasa: { max: 1000000 }, cobertura: { max: 100000000, cero: false },
 } satisfies Record<string, LimitesNumero>;
 /* Dólares enteros (precios que la plataforma guarda sin centavos) → centavos: «45» y «45.00» pasan; «45.50» se dice, no se redondea. */
 export const leerDolares = (t: unknown, o: LimitesNumero = {}): Leido => { const r = leerDinero(t, o); return r.ok && r.v % 100 ? { ok: false, msg: { es: "Escribe dólares enteros, sin centavos: 15", en: "Write whole dollars, with no cents: 15" } } : r; };

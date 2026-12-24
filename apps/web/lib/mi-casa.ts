@@ -7,6 +7,7 @@ import "server-only";
    · Agregar y editar la casa sigue siendo guardarCasa (lib/oficios-publico.ts): una sola validación. */
 import type { PoolClient } from "pg";
 import type { Bi } from "./confianza-comun";
+import { LIM_NUM, leerDinero } from "./dinero-comun";
 import { db, tx } from "./db";
 
 type Q = Pick<PoolClient, "query">;
@@ -112,19 +113,13 @@ export async function quitarEquipo(userId: string, id: string): Promise<boolean>
 /* ── «Lo hice yo» ── */
 export type Apunte = { id: string; ymd: string; que: string; costo: number | null; nota: string | null; equipo: string | null };
 export type ApunteIn = { fecha: string; que: string; costo?: string | null; nota?: string | null; equipo?: string | null };
-/* «24.99», «24,99», «1,250» y «$1,250.50» en centavos; lo que no se entiende es NaN (se dice, no se adivina). */
-export function costoDeTexto(x: unknown): number {
-  const s = String(x ?? "").replace(/[$\s]/g, ""), t = /^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(s) ? s.replace(/,/g, "") : /^\d+([.,]\d{1,2})?$/.test(s) ? s.replace(",", ".") : "";
-  const n = t ? Math.round(Number(t) * 100) : NaN;
-  return n <= 100_000_000 ? n : NaN;
-}
 export type Pagina<T> = { filas: T[]; sigue: string | null };
 export async function anotar(userId: string, casa: string, p: ApunteIn): Promise<Res> {
   if (!esId(userId) || !esId(casa)) return { ok: false, msg: NO };
-  const que = limpiar(p?.que, 80), nota = limpiar(p?.nota, 300) || null, costo = String(p?.costo ?? "").trim() ? costoDeTexto(p.costo) : null, equipo = p?.equipo || null;
+  const que = limpiar(p?.que, 80), nota = limpiar(p?.nota, 300) || null, lc = String(p?.costo ?? "").trim() ? leerDinero(p.costo, LIM_NUM.costoCasa) : null, costo = lc?.ok ? lc.v : null, equipo = p?.equipo || null;
   if (que.length < 2) return { ok: false, msg: { es: "Escribe qué se hizo.", en: "Type what was done." } };
   if (!fechaOk(p?.fecha)) return { ok: false, msg: { es: "Elige la fecha (hoy o antes).", en: "Pick the date (today or before)." } };
-  if (Number.isNaN(costo)) return { ok: false, msg: { es: "Revisa cuánto costó.", en: "Check the cost." } };
+  if (lc && !lc.ok) return { ok: false, msg: lc.msg };
   if (equipo && !esId(equipo)) return { ok: false, msg: NO };
   return tx(async (c) => {
     await candado(c, userId);

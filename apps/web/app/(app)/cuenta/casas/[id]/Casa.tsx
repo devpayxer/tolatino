@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { metaCasa } from "@/lib/casa-comun";
 import { garantiaDetalle, mesesTexto, type Bi } from "@/lib/confianza-comun";
-import { usd } from "@/lib/dinero-comun";
+import { LIM_NUM, leerDinero, malEscrito, tecleo, usd } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { Apunte, CitaCasa, Equipo, MiCasa, Pagina, TipoEquipo } from "@/lib/mi-casa";
 import { refrescar } from "@/lib/nativo/senal";
@@ -74,7 +74,7 @@ export function Casa({ es, hoy, yo, c, tipos, equipos, recs, gars, hist, serv }:
     { k: E2("¿QUÉ SE HIZO?", "WHAT WAS DONE?"), v: an.que, onV: (x) => { setAn({ ...an, que: x }); setErr(""); }, max: 80, ph: E2("Ej.: Cambié el filtro del aire", "E.g. Changed the air filter") },
     { k: E2("FECHA", "DATE"), v: an.fecha, onV: (x) => setAn({ ...an, fecha: x }), type: "date", max: 10 },
     ...(equipos.length ? [{ k: E2("¿A CUÁL EQUIPO?", "WHICH ITEM?"), opt: OPC, v: "", onV: () => undefined, chips: equipos.map((e) => ({ l: nomEq(e), on: an.equipo === e.id, onClick: () => setAn({ ...an, equipo: an.equipo === e.id ? "" : e.id }) })) }] : []),
-    { k: E2("CUÁNTO COSTÓ", "COST"), opt: OPC, v: an.costo, onV: (x) => setAn({ ...an, costo: x.slice(0, 12) }), ph: E2("Ej.: 24.99", "E.g. 24.99"), max: 12 },
+    { k: E2("CUÁNTO COSTÓ", "COST"), opt: OPC, v: an.costo, onV: (x) => setAn({ ...an, costo: tecleo(x) }), ph: E2("Ej.: 24.99", "E.g. 24.99"), max: 20, h: malEscrito(E2, an.costo, (t) => leerDinero(t, LIM_NUM.costoCasa)) },
     { k: E2("NOTA", "NOTE"), opt: OPC, v: an.nota, onV: (x) => setAn({ ...an, nota: x }), ta: true, max: 300, ph: E2("Quién lo hizo, dónde compraste la pieza…", "Who did it, where you bought the part…") },
   ] }, pie(E2("Guardar en el historial", "Save to history"), () => guardar(() => apunteGuardar(c.id, { que: an.que, fecha: an.fecha, costo: an.costo || null, nota: an.nota || null, equipo: an.equipo || null }),
     E2("Anotado en el historial.", "Added to the history."), () => { setMasS([]); setSigS(undefined); }))];
