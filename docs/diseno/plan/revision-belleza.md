@@ -191,3 +191,9 @@ textos sueltos ni desbordes.
 3. **Menor:** BEL-29 a BEL-43.
 4. **No se probó:** la cola de licencias de Belleza · confirmar el interruptor desde Super Admin (se encendió por la base) · fila sin cita (no
    existe) · alta de una silla rentada desde cero · días libres de una persona suelta (no existe, B-3) · tope de 10 citas de Free en pantalla · archivo del calendario · aparatos reales (todo fue en navegador, con tamaño de teléfono) · cambiar de idioma a mitad de una reserva.
+
+## Cierre de la parte de Niños y Deporte (24 dic)
+- **Hecho:** BEL-7 (ya venía en la base), BEL-8 (decisión KL), BEL-22, BEL-34 (ya venía), BEL-35, P6 («Vendido hoy»), P7 (la comisión baja con lo devuelto) y S-106. Migraciones 1207 y 1208.
+- **A LAUNCH, sin empezar:** BEL-11, 17, 18, 19, 20, 25, 26, 28, 31, 32, 33, 36, 37, 38, 39, 40 y 43.
+- **De Servicios:** BEL-1 a 6, 9 y 10; sus demás menores van a LAUNCH por Revisión.
+- **Falta:** repetir esta revisión cuando el cierre de Belleza esté unido. Niños y Deporte siguen guardadas (JV); su relevo está en `ninos-completa.md`.
