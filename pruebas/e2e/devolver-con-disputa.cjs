@@ -93,6 +93,10 @@ const app = (f) => cargarApp(`apps/web/lib/${f}.ts`);
     x = dos(); r = await da(x, '38.00'); ok(!r.ok && real(x) === 0 && real(x.mas) === 0, `más de lo que cabe en uno: no sale nada (${r.mensaje})`); r = await da(x, '5.00'); ok(r.ok && real(x.mas) === 500 && real(x) === 0, 'lo que cabe en los dos sale del más nuevo');
     x = dos(); await disputa(x.mas, 800); if (await ve(x) !== '3000 0 parte') ok(false, `con lo de más en disputa: ${await ve(x)}`); r = await da(x, '30.00'); ok(r.ok && real(x) === 3000 && real(x.mas) === 0, 'con el más nuevo en disputa: ofrece y devuelve el otro');
     x = dos(); const dp = await disputa(x, 3000); ok(await ve(x) === '800 0 parte', `con el primero en disputa solo ofrece los $8 (${await ve(x)})`); await cierra(dp, 'lost'); ok(await ve(x) === '800 0 devuelto', `perdida: el banco ya devolvió ese (${await ve(x)})`);
+    // MER-60 · Si ninguno alcanza, el mensaje dice el tope de la ficha ($30), no el del más nuevo ($8), ni que no se devuelve nada porque ese está en disputa.
+    for (const enDisputa of [false, true]) { x = dos(); if (enDisputa) await disputa(x.mas, 800); const f = await ve(x); r = await da(x, '35.00');
+      ok(f.startsWith('3000 ') && !r.ok && /\$30(?:\.00)?(?!\d)/.test(r.mensaje) && !BANCO.test(r.mensaje) && !/\$8/.test(r.mensaje) && real(x) === 0 && real(x.mas) === 0, `$35${enDisputa ? ', con el de $8 en disputa' : ''}: no sale nada y dice $30 (${r.mensaje})`);
+      r = await da(x, '30.00'); ok(r.ok && real(x) === 3000 && real(x.mas) === 0, '… y $30, sí'); }
     x = dos(); await disputa(x, 3000); await disputa(x.mas, 800); ok(await ve(x) === '0 0 disputa', `los dos en disputa: nada (${await ve(x)})`);
 
     console.log('Colas › Ayuda: lo que enseña la ficha es lo que decidirSop acepta, en los tres tipos');
