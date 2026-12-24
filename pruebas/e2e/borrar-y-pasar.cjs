@@ -167,7 +167,11 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     for (const [p, w] of [[ad4, 390], [ad, 1360]]) {
       await p.goto(`${B}/admin/colas?cola=cambio&caso=${caso2}`); await clic(boton(p, 'Rechazar'));
       ok(await contiene(p, /LO QUE VEN LAS DOS PERSONAS/i) && (await texto(p)).includes('Lo que escribas abajo solo lo ve el equipo'), `rechazar, ${w}: dice qué ve cada quien`);
-      await p.locator('textarea').last().fill(NOTA); await sinDesborde(p, `rechazar ${w}`); await foto(p, `rechazar-${w}`);
+      // 24 dic · Una vez, en computadora, lo escrito apareció vacío (no se pudo repetir en ~75 intentos): se comprueba que sigue y, si no, si el campo es otro.
+      const campo = await p.locator('textarea').last().elementHandle(); await p.locator('textarea').last().fill(NOTA); await dormir(600);
+      const quedo = await p.locator('textarea').last().inputValue();
+      ok(quedo === NOTA, `rechazar, ${w}: lo que escribe el equipo no se borra${quedo === NOTA ? '' : ` (quedó «${quedo}»; el campo ${await campo.evaluate((x) => x.isConnected) ? 'es el mismo' : 'se volvió a montar'})`}`);
+      await sinDesborde(p, `rechazar ${w}`); await foto(p, `rechazar-${w}`);
     }
     ok(await boton(ad, 'Confirmar').last().evaluate((x) => x.disabled || x.getAttribute('aria-disabled') === 'true'), 'sin elegir el motivo no se puede confirmar');
     await clic(ad.getByText('Los datos del negocio no coinciden', { exact: true })); await clic(boton(ad, 'Confirmar'));
