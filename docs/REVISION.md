@@ -7,6 +7,11 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 23 dic · Hogar H-2: presupuesto a hasta 3 por el mismo trabajo (sin servir todavía)
+Plan: `docs/diseno/plan/hogar-2.md`, piezas 1 y 2. **Comparado:** Thumbtack (eliges a quién le escribes, no se reparte tu solicitud), Angi (preguntas del trabajo antes de pedir y solo quien lo hace en tu zona) y HomeAdvisor (tope de negocios por solicitud).
+**Qué mirar:** (1) la ficha de un negocio de Hogar, un servicio de «presupuesto» › Pedir a hasta 3: solo salen los que hacen ese trabajo, del más cerca al más lejos, y el que no llega, marcado; (2) lo que pregunta el servicio y las fotos; (3) si solo hay uno, la pantalla lo dice; (4) el panel del que recibe; (5) una empresa de mudanza sin licencia declarada: su panel dice que no le llegan solicitudes.
+**Elegido mientras tanto (se puede cambiar):** una abierta por tipo de trabajo; 3 abiertas y 5 al día por persona, 20 al día por negocio (Super Admin › Configuración › Hogar y Auto); quien cerró solo por hoy sí recibe (tiene su plazo), menos urgencias; la mudanza recibe desde que declara su licencia con número, sin esperar la verificación.
+
 ## 23 dic · Para todo el país, subida A: la hora de cada ciudad (carril PAÍS; sin servir todavía)
 En las cinco ciudades nada cambia: el texto nuevo y el de antes se compararon en 400 instantes de un año, en los dos idiomas. **Comparado:** Square (el día de un negocio es el de su local) y DoorDash (los archivos dicen la zona del local).
 **Elegido mientras tanto (se puede cambiar):** la hora de una cosa es la de su ciudad, y la de tu cuenta, la de la tuya. Un cliente de otra zona lee la hora del lugar, porque la cita es allá.

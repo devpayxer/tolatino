@@ -31,6 +31,11 @@ Para cambiar un tope o un interruptor: **Sistema › Configuración › Hogar y 
 - **Preguntar por una pieza · horas que vale el precio** (`sol_pz_vale_h`, 48; 12 a 168): también lo que se guarda apartada;
 - **Auto · cotizar a hasta 3 talleres** (`sol_pq_auto`) y **Auto · preguntar por una pieza** (`sol_pz`): 1 = encendido, 0 = apagado.
 
+Hogar tiene los suyos, contados aparte de los de Auto (presupuestos y pre-estimados de Hogar suman juntos):
+- **Hogar · presupuesto a hasta 3 negocios** (`sol_pq_hogar`): 1 = encendido, 0 = apagado. El pre-estimado a un negocio sigue;
+- **a cuántos negocios va** (`sol_hg_n`, 3; 1 a 3), **cuántas abiertas por persona** (`sol_hg_abiertas`, 3; 1 a 10), **cuántas manda una persona al día** (`sol_hg_dia`, 5; 1 a 20)
+  y **cuántas recibe un negocio al día** (`sol_hg_max_neg`, 20; 1 a 200).
+
 El plazo de la cotización es el de **Presupuesto a hasta 3 · horas para responder** (`sol_pq_h`, 48; 12 a 120).
 
 ## Qué pasa en cada caso
@@ -90,6 +95,11 @@ To change a limit or a switch: **System › Settings › Home and Auto**, tap th
 - **Ask for a part · hours to reply** (`sol_pz_h`, 24; 2 to 72);
 - **Ask for a part · hours the price is good for** (`sol_pz_vale_h`, 48; 12 to 168): also how long the part is held;
 - **Auto · quote from up to 3 shops** (`sol_pq_auto`) and **Auto · ask for a part** (`sol_pz`): 1 = on, 0 = off.
+
+Home has its own, counted apart from Auto (Home estimates and pre-estimates add up together):
+- **Home · estimates from up to 3 businesses** (`sol_pq_hogar`): 1 = on, 0 = off. The pre-estimate to one business carries on;
+- **how many businesses get it** (`sol_hg_n`, 3; 1 to 3), **how many open per person** (`sol_hg_abiertas`, 3; 1 to 10), **how many one person sends a day** (`sol_hg_dia`, 5; 1 to 20)
+  and **how many one business gets a day** (`sol_hg_max_neg`, 20; 1 to 200).
 
 The quote deadline is **Quote from up to 3 · hours to reply** (`sol_pq_h`, 48; 12 to 120).
 

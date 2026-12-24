@@ -10,7 +10,7 @@ const Z = "apps/web/lib/zona-llega.ts", M = "packages/db/migrations/0730_zona_un
 const TRAMO = "pendiente: la conecta el siguiente tramo de esta entrega", OTRA = "pendiente: la conecta la sesión de esa categoría (en Transporte, radio vacío = sin límite, pedido con sinLimite)", BUSCA = "solo busca y ordena en el directorio: salir en una lista no promete que llega";
 // archivo → [cuántas veces mide, cuántas veces acepta «sin punto», por qué sigue]
 const LISTA = new Map([
-  [L + "solicitudes.ts", [7, 9, TRAMO]], [L + "visitas.ts", [1, 3, TRAMO]], [L + "planes.ts", [1, 3, TRAMO]], [L + "oficios-publico.ts", [1, 3, TRAMO]],
+  [L + "solicitudes.ts", [3, 0, `${TRAMO} (Auto ya es estricto)`]], [L + "visitas.ts", [1, 3, TRAMO]], [L + "planes.ts", [1, 3, TRAMO]], [L + "oficios-publico.ts", [1, 3, TRAMO]],
   [L + "lugar-auto.ts", [1, 0, `${TRAMO} (Auto ya es estricto)`]],
   [L + "fiestas-reservas.ts", [3, 9, OTRA]], [L + "viajes.ts", [2, 6, OTRA]],
   [L + "punto.ts", [1, 1, BUSCA]], [L + "ciudad.ts", [0, 1, BUSCA]], [L + "mapa.ts", [0, 1, BUSCA]], [L + "hoy.ts", [0, 2, BUSCA]],

@@ -59,8 +59,7 @@ export function detalleL(r: "auto" | "hogar", s: S, es: boolean) {
 
 /* Qué servicios admiten pre-estimado (diseño: Auto «desde» y «se cotiza»; Hogar visita, por hora y por medida). Una sola regla para el servidor
    (lib/solicitudes.ts pedirPre), la página del pre-estimado y la hoja del servicio. */
-export const PRE_K: Record<string, string[]> = { auto: ["desde", "cotiza"], hogar: ["visita", "hora", "area"] };
-export const puedePre = (rubro: string | null | undefined, k: string): boolean => !!rubro && (PRE_K[rubro] ?? []).includes(k);
+export { PRE_K, puedePre } from "./solicitudes-comun";
 
 /* 22 dic (decisión CZ, 0531; en todos los motores con la 0536) · Qué formas puede marcar «Gratis» el negocio (items.is_free), por motor. Es un dato que pone él,
    nunca un precio en $0. Una sola regla para el panel (Oficios.tsx, Servicios.tsx), el servidor (oficioGuardar, servicioGuardar) y la base (gratis_admite de la

@@ -1,0 +1,37 @@
+// 23 dic (Hogar H-2) · Guardián solicitudHogarPorOficio (permisos y datos personales): una solicitud de Hogar («hasta 3» y pre-estimado) le llega solo a quien hoy hace ese trabajo en esa casa.
+//   (1) el registro (SOL, lib/solicitudes-comun.ts) es la única tabla de rubros: lib/solicitudes.ts no vuelve a decidir por el nombre de la categoría;
+//   (2) quién recibe (RECIBE_HOGAR) se dice una vez: activo, abierto, sin pausa, con lo que su subcategoría pide declarar y bajo su tope; la usan la lista, el pre-estimado y «Mandar otra vez»;
+//   (3) la lista busca por la subcategoría del servicio pedido, con la regla única de la zona, y solo Pro (más el de la ficha); el servidor niega a quien está fuera de la lista o marcado;
+//   (4) solicitud_admitida (0757): una empresa de mudanza, solo con su licencia declarada (con número, sin vencer y no rechazada);
+//   (5) lo que contesta la persona va en su columna (customer_answers), nunca dentro de form; y el contenido de Hogar no corre fuera del sandbox ni pone precio a una plantilla.
+// Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesHogarPorOficio.cjs. Lo que pasa de verdad: pruebas/e2e/hogar-hasta-3.cjs.
+const G = "solicitudHogarPorOficio";
+export const NOMBRE = G;
+const S = "apps/web/lib/solicitudes.ts", SC = "apps/web/lib/solicitudes-comun.ts", M = "packages/db/migrations/0757_mudanza_con_licencia.sql", CO = "infra/pruebas/contenido.sql";
+
+export function solicitudHogarPorOficio({ existsSync, falla, sinComent, archivos, readFileSync }) {
+  for (const f of [S, SC, M, CO]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+  const una = (t) => t.replace(/\s+/g, " "), s = una(sinComent(S)), sc = una(sinComent(SC)), si = (c, f, m) => { if (!c) falla(G, f, 0, m); };
+  const fn = (x) => { const i = s.indexOf(`async function ${x}(`), j = s.indexOf("async function ", i + 20); return i < 0 ? "" : s.slice(i, j < 0 ? undefined : j); };
+  // (1)
+  si(/ hogar: \{ cat: "NEG-HOGAR", pq: "pres", cta: null, pre: \["visita", "hora", "area"\], va: "casa", una: "especialidad", modos: "\('pq', 'pre'\)", on: "sol_pq_hogar", n: "sol_hg_n", abiertas: "sol_hg_abiertas", dia: "sol_hg_dia", maxNeg: "sol_hg_max_neg" \}/.test(sc), SC, "la fila de Hogar en el registro: su forma, sus modos y sus claves de Configuración");
+  si(!/=== "NEG-(?:AUTO|HOGAR)" \?/.test(s), S, "el rubro sale del registro (rubroSol), no de comparar la categoría aquí");
+  // (2)
+  const R = s.match(/const RECIBE_HOGAR = [^;]*;/)?.[0] ?? "";
+  si(["b.category_id = 'NEG-HOGAR' and b.status = 'active' and ${SIN_CIERRE} and not (coalesce(b.modules_off, '{}'::jsonb) ? 'cot') and solicitud_admitida(b.id, ${sub})", "< ${cfgSql(SOL.hogar.maxNeg)}"].every((x) => R.includes(x)), S, "RECIBE_HOGAR: activo, abierto, cotizaciones sin pausa, licencia declarada si su trabajo la pide y bajo su tope del día");
+  si(fn("candHogar").includes('${RECIBE_HOGAR("o.sub")}') && fn("aptosHogar").includes('${RECIBE_HOGAR("item_subcategoria(i.id)")}') && fn("recibeHogar").includes('${RECIBE_HOGAR("item_subcategoria($2::bigint)")}'), S, "la lista, «Mandar otra vez» y el pre-estimado miran las mismas condiciones (RECIBE_HOGAR)");
+  // (3)
+  si(/const MOTIVO_CASA = `case \$\{ZONA\("b", "a\.g"\)\} when 'fuera' then 'fuera' when 'sin_punto_negocio' then 'fuera' when 'sin_punto_destino' then 'sin_punto'/.test(s) && /'inq' and coalesce\(b\.filter_values, '\{\}'\) && array\['dueno', 'land'\]/.test(s), S, "MOTIVO_CASA: la regla única de la zona (sin punto no se promete) y quien solo trabaja con dueños");
+  const c = fn("candHogar"), p = fn("pedirPqHogar");
+  si(c.includes("(o.sub is null or coalesce(i.subcategory_id, tp.subcategory_id) = o.sub)") && c.includes('${PUNTO_CASA("a")} as g') && c.includes("(b.id = $1 or (coalesce(st.plan, 'free') = 'pro' and") && c.includes("l.motivo is null as ok,"), S, "candHogar: un servicio de la misma subcategoría que el pedido, el punto de la casa por su regla y solo Pro (más el de la ficha)");
+  si(p.includes("if (elegidos.some((x) => !x)) return SIN_PQ;") && /const malo = elegidos\.find\(\(x\) => !x!\.ok\); if \(malo\) return/.test(p), S, "el servidor niega a quien no está en la lista de ese momento o está marcado (fuera de zona, sin punto, solo dueños)");
+  si(/\$\{MOTIVO_CASA\} is null/.test(fn("aptosHogar")), S, "«Mandar otra vez» vuelve a mirar la zona y si solo trabaja con dueños");
+  // (4)
+  const migr = archivos.filter((x) => /^packages\/db\/migrations\/\d{4}_.*\.sql$/.test(x) && existsSync(x) && /create or replace function solicitud_admitida\(/.test(readFileSync(x, "utf8"))).sort().at(-1) ?? M;
+  const q = una(readFileSync(migr, "utf8").replace(/--[^\n]*/g, ""));
+  si(q.includes("case when p_sub is distinct from 'NEG-HOGAR-47' then true else exists (") && q.includes("l.member_id is null and l.status in ('review', 'valid') and btrim(coalesce(l.number, '')) <> ''") && q.includes("coalesce(l.expires_on >= fecha_en_ciudad(l.city_id, now()), true)") && q.includes("r.license_class = 'licencia_mudanza' and r.status = 'on'"), migr, "solicitud_admitida: una empresa de mudanza, solo con su licencia declarada (de la regla de su estado, con número, sin vencer y no rechazada)");
+  // (5)
+  si(p.includes("respond_by, customer_answers) values") && !/const form = \{[^;]*\b(?:resp|respuestas|acceso|telefono)\b\s*:/.test(p), S, "las respuestas de la persona van en customer_answers, nunca dentro de form");
+  const h = readFileSync(CO, "utf8").match(/do \$oficio\$[\s\S]*?end \$oficio\$;/)?.[0] ?? "";
+  si(/begin\s+if to_regprocedure\('public\.legal_entorno\(\)'\) is null or legal_entorno\(\) <> 'pruebas' then\s+raise exception/.test(h) && !/(?:update|into)\s+service_templates/i.test(h) && (h.match(/z\.is_demo/g) ?? []).length >= 3, CO, "el contenido de Hogar: primero el candado del sandbox, solo negocios de ejemplo y ninguna plantilla tocada");
+}

@@ -41,6 +41,8 @@ export function pidePermiso(c: Ctx, tpl: string): Partial<Fila> | null {
 /* La nota de Lo que vendes: cuántos no salen por esto. Sirve a toda categoría, tenga o no una fila propia. */
 export function notaSinPermiso(c: Ctx): Bloque | null {
   const n = c.d.sinPermiso.length;
+  // H-2 · Una empresa de mudanza sin su licencia declarada: no le llegan solicitudes; lo demás sigue.
+  if (!n && c.d.lic?.permisos.some((p) => p.solicitudes && !["verificada", "revision"].includes(p.estado))) return { type: "note", tone: "warn", icon: "law", t: c.E2("No te llegan solicitudes de mudanza: declara tu licencia. Tus reservas directas siguen igual.", "You are not getting moving requests: declare your license. Your direct bookings stay the same."), cta: c.E2("Tus licencias", "Your licenses"), onCta: () => c.go("pag", "lic") };
   if (!n) return null;
   return { type: "note", tone: "warn", icon: "law", t: n === 1 ? c.E2("1 de lo que vendes no sale en tu página: falta un permiso.", "1 of the things you sell doesn’t show on your page: a permit is needed.") : c.E2(`${n} de lo que vendes no salen en tu página: falta un permiso.`, `${n} of the things you sell don’t show on your page: a permit is needed.`),
     ...(c.d.lic ? { cta: c.E2("Tus licencias", "Your licenses"), onCta: () => c.go("pag", "lic") } : {}) };
@@ -74,6 +76,8 @@ function permisoBloques(c: Ctx, p: PermisoNeg): Bloque[] {
     : p.estado === "no" ? { ...ROJO, tag: E2("NO VERIFICADA", "NOT VERIFIED"), s: motivoL(c, p.lic?.motivo ?? null, local) ?? E2("No se pudo verificar · revisa el número", "Could not be verified · check the number") }
     : p.estado === "falta" ? { ...ROJO, tag: E2("FALTA", "NEEDED"), s: local ? E2("Con él verificado, lo que lo pide sale en tu página", "Once verified, what needs it shows on your page") : E2(`Lo pide tu estado (${st})`, `Required in your state (${st})`) }
     : { ...GRIS, tag: E2("AÚN NO", "NOT YET"), s: E2("Todavía no podemos comprobar este permiso en tu estado", "We can’t check this permit in your state yet") };
+  // H-2 · La licencia que solo hace falta declarar para recibir solicitudes: dice qué pasa hoy con ellas.
+  if (p.solicitudes) T.s = p.estado === "verificada" ? T.s : p.estado === "revision" ? (p.lic?.numero ? E2("Ya te llegan solicitudes · To’Latino la verifica en 72 h", "Requests are reaching you · To’Latino verifies it within 72 h") : E2("Falta el número: sin él no te llegan solicitudes", "The number is missing: without it you get no requests")) : E2("Declárala para que te lleguen solicitudes. Tus reservas directas siguen igual.", "Declare it to get requests. Your direct bookings stay the same.");
   const lista = (L: Bi[]) => L.map((x) => bi(c, x)).join(", ");
   const m = p.para.length ? `${E2("PARA", "FOR")}: ${lista(p.para)}${p.ocultos ? E2(` · ${p.ocultos} ${p.ocultos === 1 ? "NO SALE" : "NO SALEN"} HOY`, ` · ${p.ocultos} NOT SHOWING TODAY`) : ""}` : `${E2("SI OFRECES", "IF YOU OFFER")}: ${lista(p.podria)}`;
   const out: Bloque[] = [{ type: "rows", items: [{ key: `perm:${p.clase}`, icon: "law", ibg: T.ibg, ifg: T.ifg, t: nombre, s: T.s, m, tag: T.tag, tone: T.tone, chev: false }] }];

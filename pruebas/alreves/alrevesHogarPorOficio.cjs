@@ -1,0 +1,36 @@
+// Prueba al revés de solicitudHogarPorOficio (23 dic, Hogar H-2; guardianes/fragmentos/solicitud-hogar-por-oficio.mjs): un defecto por regla; el guardián tiene que fallar con SU mensaje.
+// Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/hogar-hasta-3.cjs. Los topes y los candados: alrevesC2b3.cjs (pqTopesYUnaAbierta).
+const ENT = require('../lib/entorno.cjs');
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const R = ENT.RAIZ, G = 'solicitudHogarPorOficio', S = 'apps/web/lib/solicitudes.ts', SC = 'apps/web/lib/solicitudes-comun.ts', M = 'packages/db/migrations/0757_mudanza_con_licencia.sql', CO = 'infra/pruebas/contenido.sql';
+// [archivo, texto (una vez), cambio, mensaje que tiene que salir (null = control)]
+const casos = [
+  [SC, 'una: "especialidad", modos: "(\'pq\', \'pre\')"', 'una: "especialidad", modos: "(\'pq\')"', 'la fila de Hogar en el registro'],
+  [S, '    const rubro = rubroDe(s.cat);\n', '    const rubro = s.cat === "NEG-AUTO" ? "auto" : "hogar";\n', 'el rubro sale del registro'],
+  [S, " and solicitud_admitida(b.id, ${sub})\n", '\n', 'RECIBE_HOGAR'],
+  [S, '${RECIBE_HOGAR("item_subcategoria(i.id)")}', "b.status = 'active'", 'miran las mismas condiciones'],
+  [S, "when 'sin_punto_destino' then 'sin_punto'", "when 'sin_punto_destino' then null", 'MOTIVO_CASA'],
+  [S, "array['dueno', 'land'] and not", "array['ninguno'] and not", 'MOTIVO_CASA'],
+  [S, '(o.sub is null or coalesce(i.subcategory_id, tp.subcategory_id) = o.sub)', '(true)', 'candHogar'],
+  [S, "(b.id = $1 or (coalesce(st.plan, 'free') = 'pro' and (o.sub", "(b.id = $1 or (true and (o.sub", 'candHogar'],
+  [S, 'const malo = elegidos.find((x) => !x!.ok);', 'const malo = undefined as CandPq | undefined;', 'el servidor niega'],
+  [S, ' and ${MOTIVO_CASA} is null', '', 'vuelve a mirar la zona'],
+  [M, " and btrim(coalesce(l.number, '')) <> ''", '', 'solicitud_admitida'],
+  [M, "l.status in ('review', 'valid')", "l.status <> 'withdrawn'", 'solicitud_admitida'],
+  [S, 'form = { clave: f.clave, svc: s.name, k: s.k, origen: s.id, nota, areas,', 'form = { clave: f.clave, svc: s.name, k: s.k, origen: s.id, nota, resp: f.resp, areas,', 'nunca dentro de form'],
+  [CO, "el contenido de Hogar no corre aqui';\n  end if;\n", "el contenido de Hogar no corre aqui';\n  end if;\n  update service_templates set attrs = '{\"p\": 1}' where subcategory_id = 'NEG-HOGAR-47';\n", 'ninguna plantilla tocada'],
+  [S, 'export async function candidatosPq(', '// quién recibe en Hogar\nexport async function candidatosPq(', null],
+];
+let bien = 0;
+for (const [f, a, b, msg] of casos) {
+  const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8'), n = orig.split(a).length - 1;
+  if (n !== 1) { console.log(`  ✗ el lugar a cambiar aparece ${n} veces en ${f}: ${a.slice(0, 60)}`); continue; }
+  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  let l = [];
+  try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); } catch (e) { l = String(e.stderr).split('\n').filter((x) => x.includes(`[${G}]`)); } finally { fs.writeFileSync(ruta, orig); }
+  const suya = msg === null ? l.length === 0 : l.some((x) => x.includes(msg)); if (suya) bien++;
+  console.log(`  ${suya ? '✓' : '✗'} ${msg ?? 'control: no cae'}${suya ? '' : ` → ${l[0] ? 'otro mensaje: ' + l[0].trim().slice(0, 200) : 'el guardián no falló'}`}`);
+}
+const limpio = require('../lib/alreves-fin.cjs')(R);
+console.log(`${bien}/${casos.length} casos bien · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+process.exit(bien === casos.length && limpio ? 0 : 1);

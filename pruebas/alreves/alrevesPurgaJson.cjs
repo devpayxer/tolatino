@@ -17,7 +17,7 @@ const casos = [
   [G, P, 'await B.uno("repaso", () => repasarPurgadas());', ''], // las cuentas ya borradas no se repasan
   [G, P, "await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`purga:${u.id}`]);\n", ''], // el repaso sin el candado de la purga
   [G, V, '...(dom ? { dom: true } : {}),', '...(dom ? { dom: true } : {}), telefono: String(f.clave),'], // un dato personal nuevo dentro de details, sin clasificar
-  [G, S, 'cuando: "sem", casa: { dir: casa.dir, tenure: casa.tenure } };', 'cuando: "sem", casa: { dir: casa.dir, tenure: casa.tenure }, correo: nota };'], // lo mismo dentro de form
+  [G, S, 'medidas: medidas || null, cuando: "sem", casa: { dir: casa.dir, tenure: casa.tenure },', 'medidas: medidas || null, cuando: "sem", casa: { dir: casa.dir, tenure: casa.tenure }, correo: nota,'], // lo mismo dentro de form
 ];
 let bien = 0;
 for (const [g, f, a, b] of casos) {

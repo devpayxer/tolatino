@@ -3,16 +3,36 @@
    del momento (el módulo «cot» en pausa, los interruptores globales sol_pq_auto y sol_pz, el plan del negocio) lo decide el servidor aparte.
    La base revisa la misma forma de la respuesta (0494: request_targets_forma) y los mismos topes. */
 
+/* 23 dic (Hogar H-2, pieza 1) · EL REGISTRO: lo propio de cada rubro que recibe solicitudes, en una sola tabla. Lo leen la ficha, las páginas y el servidor; una categoría
+   que no está aquí no recibe solicitudes (rubroSol da null). Sumar un rubro es sumar su fila, más lo que la base revisa (service_requests.rubro).
+   - pq, cta: la forma de cobrar que admite «hasta 3» y el botón que pide a su perfil (null = no pide).
+   - pre: las formas que admiten pre-estimado con fotos.
+   - va: qué se liga a la solicitud, su vehículo o su casa; una: cuándo dos solicitudes son la misma, por servicio o por la especialidad del servicio pedido.
+   - on: su interruptor de «hasta 3»; n, abiertas, dia, maxNeg: sus topes en Configuración; modos: los que cuentan juntos para esos topes. */
+export type RubroSol = "auto" | "hogar";
+export const MODOS_AUTO_SQL = "('pq', 'pz', 'tr')";
+export const MODOS_HOGAR = ["pq", "pre"] as const;
+export const esModoHogar = (m: string): boolean => (MODOS_HOGAR as readonly string[]).includes(m);
+export const SOL = {
+  auto: { cat: "NEG-AUTO", pq: "cotiza", cta: "cotizar", pre: ["desde", "cotiza"], va: "vehiculo", una: "servicio", modos: MODOS_AUTO_SQL,
+    on: "sol_pq_auto", n: "sol_pq_n", abiertas: "sol_pq_abiertas", dia: "sol_pq_dia", maxNeg: "sol_pq_max_neg" },
+  hogar: { cat: "NEG-HOGAR", pq: "pres", cta: null, pre: ["visita", "hora", "area"], va: "casa", una: "especialidad", modos: "('pq', 'pre')",
+    on: "sol_pq_hogar", n: "sol_hg_n", abiertas: "sol_hg_abiertas", dia: "sol_hg_dia", maxNeg: "sol_hg_max_neg" },
+} as const;
+export const rubroSol = (cat: string | null | undefined): RubroSol | null => (Object.keys(SOL) as RubroSol[]).find((r) => SOL[r].cat === cat) ?? null;
+const regla = (r: string | null | undefined) => (r && Object.hasOwn(SOL, r) ? SOL[r as RubroSol] : null);
+/* Qué formas admiten pre-estimado, por rubro. */
+export const PRE_K: Record<string, readonly string[]> = Object.fromEntries((Object.keys(SOL) as RubroSol[]).map((r) => [r, SOL[r].pre]));
+export const puedePre = (rubro: string | null | undefined, k: string): boolean => ((regla(rubro)?.pre ?? []) as readonly string[]).includes(k);
+
 /* El perfil de la subcategoría del servicio (subcategory_profiles del items.subcategory_id): solo cuenta su botón principal (cta). */
 export type PerfilSolicitud = { cta?: string | null } | null | undefined;
 
 /* «Pedir a hasta 3»: en Hogar, el servicio de presupuesto (svc_kind «pres»); en Auto, un servicio que se cotiza (svc_kind «cotiza») cuyo perfil
    tiene el botón «cotizar». */
-export const PQ_K: Record<string, string> = { hogar: "pres", auto: "cotiza" };
 export function admitePq(rubro: string | null | undefined, k: string, perfil: PerfilSolicitud): boolean {
-  if (rubro === "hogar") return k === PQ_K.hogar;
-  if (rubro === "auto") return k === PQ_K.auto && perfil?.cta === "cotizar";
-  return false;
+  const R = regla(rubro);
+  return !!R && k === R.pq && (R.cta === null || perfil?.cta === R.cta);
 }
 
 /* «Preguntar por una pieza»: un servicio cuyo perfil tiene el botón «piezas» (repuestos y yonke). Solo Auto. */
@@ -78,7 +98,6 @@ export const piezaLlanta = (medida: string): string => `Llanta ${medida}`;
    literal 'pq' en una lista de modos fuera de esta. */
 export const MODOS_AUTO = ["pq", "pz", "tr"] as const;
 export type ModoAuto = (typeof MODOS_AUTO)[number];
-export const MODOS_AUTO_SQL = "('pq', 'pz', 'tr')";
 export const esModoAuto = (m: unknown): m is ModoAuto => (MODOS_AUTO as readonly unknown[]).includes(m);
 
 /* C-2b · Flotas (perfil 30, ask.pq «flota»): cuántos vehículos (1-200), de qué clases (las del vehículo: carro, SUV o pickup, van, moto, diésel o

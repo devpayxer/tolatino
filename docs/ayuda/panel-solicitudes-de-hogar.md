@@ -1,0 +1,51 @@
+# Panel: solicitudes de Hogar · Panel: Home requests
+
+_Pantallas: **Panel › Hoy** de un negocio de Hogar, y **Tu página › Tus licencias**. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
+
+## Qué hace
+Te llegan solicitudes de presupuesto de vecinos que piden un trabajo que tú haces y que viven dentro de tu zona. Contestas con un rango y lo que cobras por la visita.
+
+- **Cuándo sales en la lista de un vecino.** Tu página está activa y abierta, tienes ese trabajo como **presupuesto** en tus servicios, llegas a su casa, las cotizaciones no están en pausa y no
+  llegaste al máximo del día. Para salir en la lista de otro negocio hace falta el plan Pro; desde tu propia página, cualquiera puede escribirte.
+- **Qué ves.** Nombre con inicial, dónde es, las medidas, sus respuestas y sus fotos. **La dirección, el teléfono y cómo entrar llegan con la cita**, si te elige.
+- **Si cerraste por hoy**, las solicitudes te siguen llegando: tienes su plazo para contestar. Las urgencias, no.
+
+## Empresas de mudanza
+Para recibir solicitudes hay que **declarar tu licencia** en **Tus licencias**: el número de la PUC si te mudas dentro del estado, o el USDOT o el MC. Empiezas a recibirlas en cuanto la declaras
+con su número; el equipo de To'Latino la verifica después. Tus **reservas directas siguen igual** aunque no la tengas.
+
+| Caso | Qué pasa |
+|---|---|
+| No la declaraste | No te llegan solicitudes. El panel lo dice en **Lo que vendes › Servicios** y en **Tus licencias**. |
+| La agregaste sin número | Sigue faltando: agrégale el número. |
+| En revisión, con número | Ya te llegan solicitudes. |
+| No la encontramos o venció | Dejan de llegarte hasta que la corrijas o la renueves. |
+
+## Preguntas frecuentes
+**¿Por qué no me llegan solicitudes?** Revisa que el trabajo esté en tus servicios como presupuesto, tu zona, tu horario de cierre y, si haces mudanzas, tu licencia.
+**¿Me quitan servicios si no declaro la licencia?** No. Tu página y tus reservas quedan igual.
+
+## English
+
+### What it does
+You get estimate requests from neighbors who ask for a job you do and live inside your area. You reply with a range and what you charge for the visit.
+
+- **When you show in a neighbor's list.** Your page is active and open, you have that job as an **estimate** in your services, you reach their home, quotes are not paused and you did not reach the
+  daily maximum. To show in another business's list you need the Pro plan; from your own page, anyone can write to you.
+- **What you see.** Name with initial, where it is, the measurements, their answers and their photos. **The address, the phone and how to get in come with the appointment**, if they pick you.
+- **If you closed for today**, requests keep coming: you have their deadline to reply. Emergencies do not.
+
+### Moving companies
+To get requests you must **declare your license** in **Your licenses**: the PUC number if you move people within the state, or the USDOT or MC number. They start once you declare it with its number;
+the To'Latino team verifies it afterwards. Your **direct bookings stay the same** even without it.
+
+| Case | What happens |
+|---|---|
+| You did not declare it | You get no requests. The panel says so in **What you sell › Services** and in **Your licenses**. |
+| You added it without a number | It is still missing: add the number. |
+| In review, with a number | Requests are reaching you. |
+| We could not find it or it expired | They stop until you correct or renew it. |
+
+### FAQ
+**Why do I get no requests?** Check that the job is in your services as an estimate, your area, your closing hours and, if you do moves, your license.
+**Do I lose services if I do not declare the license?** No. Your page and your bookings stay the same.

@@ -50,9 +50,20 @@ const casos = [
   [L, 'apps/web/lib/citas-panel.ts', 'import "server-only";', 'import "server-only";\nconst _x = "select dest_geom from operations";'], // otro archivo lee el destino
   // ── pqTopesYUnaAbierta ──
   [P, S, "and r.mode in ${MODOS_AUTO_SQL}) < ${cfgSql(\"sol_pq_max_neg\")}", "and r.mode = 'pq') < ${cfgSql(\"sol_pq_max_neg\")}"], // el tope del negocio sin traslados ni piezas
-  [P, S, "from service_requests r where r.user_id = $1 and r.mode in ${MODOS_AUTO_SQL} and r.rubro = 'auto'", "from service_requests r where r.user_id = $1 and r.mode = 'pq' and r.rubro = 'auto'"], // los topes de la persona sin traslados
+  [P, SC, 'una: "servicio", modos: MODOS_AUTO_SQL,', 'una: "servicio", modos: "(\'pq\')",'], // los topes de la persona sin traslados
   [P, SC, `export const MODOS_AUTO_SQL = "('pq', 'pz', 'tr')";`, `export const MODOS_AUTO_SQL = "('pq', 'pz')";`], // la lista SQL sin traslado
   [P, S, 'const abierta = await abiertaDe(c, userId, modo, s.id, null, null);', 'const abierta = null;'], // dos traslados abiertos del mismo servicio
+  // ── 23 dic (H-2) · Hogar, en el mismo guardián ──
+  [P, S, "    await candadosHogar(c, userId, sel);\n", ''], // pedir a hasta 3 en Hogar sin candados
+  [P, S, 'for (const b of [...new Set(negocios)].sort()) await c.query(`select pg_advisory_xact_lock(hashtext(\'sol:\' || $1::text))`, [b]);', ''], // sin el candado del negocio
+  [P, S, 'if (cuenta.hoy >= T.sol_hg_dia) return no(', 'if (cuenta.hoy >= 1e6) return no('], // Hogar sin tope por día
+  [P, S, 'const abierta = await abiertaHogar(c, userId, s.sub, s.id, null);', 'const abierta = null as Awaited<ReturnType<typeof abiertaHogar>>;'], // dos abiertas del mismo trabajo
+  [P, S, 'const t = await topesHogar(c, userId) ?? await recibeHogar(c, f.negocio, s.id);', 'const t = await topesHogar(c, userId);'], // el pre-estimado pasa del tope del negocio
+  [P, S, 'solo = await aptosHogar(c, s.id);', 'solo = null;'], // mandar otra vez a quien ya no la puede recibir
+  [P, S, '[s.id, pqAuto || deHogar]', '[s.id, pqAuto]'], // mandar otra vez no cuenta en el día
+  [P, S, '< ${cfgSql(SOL.hogar.maxNeg)}', '< 1000000'], // un negocio de Hogar sin tope del día
+  [P, S, 'const n = Math.min(3, await valor("sol_hg_n"));', 'const n = await valor("sol_hg_n");'], // a más de 3 en Hogar
+  [P, 'packages/db/migrations/0756_topes_de_hogar.sql', "('sol_hg_n', 1, 3, 3,", "('sol_hg_n', 1, 9, 3,"], // la base deja mandar a 9
   // ── detalleSoloDestinoVivo ──
   [D, S, 'const lugar = (r.mode === "pre" || r.mode === "tr") && r.vivo ? await lugarCita(', 'const lugar = (r.mode === "pre" || r.mode === "tr") ? await lugarCita('], // el lugar del traslado sin el destino vivo
   [D, FP, "where x.id = $1::uuid and r.mode in ('pq', 'pz', 'tr')`", "where x.id = $1::uuid and r.mode is not null`"], // el equipo ve fotos de cualquier solicitud
