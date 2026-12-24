@@ -1,0 +1,67 @@
+-- 1207 · 24 dic · S-106 (permisos). Las especialidades a la vista de un negocio: la misma regla que sus artículos, en un solo sitio.
+--   · subcategorias_a_la_vista(negocio): sus subcategorías, en su orden, que no tienen control o que su control le permite. Es la regla de la subcategoría de articulo_permitido
+--     (0570): la licencia vigente ese día, lo de abogado no lo cumple ninguna licencia, y lo de antes del control sigue mientras dure su plazo. La llama SUBS_A_LA_VISTA
+--     (apps/web/lib/visible-publico.ts), y solo para el negocio con alguna subcategoría con control. Está escrita aparte, y no llamando a articulo_permitido, por velocidad: con
+--     1,000 negocios con control, 1.3 s contra centésimas (permiso_vigente como expresión suelta guarda su plan). Que digan lo mismo lo comprueban la prueba
+--     especialidades-a-la-vista y el guardián especialidadesALaVista.
+--   · documento_a_la_vista(negocio): su documento de Buscar con esas especialidades. El guardado (businesses_search_doc) sigue igual y con su índice; una licencia que se verifica
+--     o que vence cuenta en la siguiente búsqueda, sin recalcular nada.
+--   · businesses.subcategory_since: desde cuándo tiene cada especialidad que se le puso DESPUÉS de crearse (la que no está aquí, desde que se creó el negocio). Es la fecha que se
+--     compara con la del control. La pone la base. Fusionar y separar no son del negocio: la especialidad nueva hereda la fecha de la que sustituye.
+--
+-- compatible: una columna con valor de fábrica y tres funciones nuevas; no cambia ninguna que ya exista. La app anterior no las lee.
+-- Vuelta atrás: quitar el disparador businesses_subcategory_since. La columna y las funciones pueden quedarse.
+begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '1min';
+
+alter table businesses add column if not exists subcategory_since jsonb not null default '{}'::jsonb;
+comment on column businesses.subcategory_since is 'Desde cuándo tiene cada subcategoría puesta después de crearse {id: fecha}; la que no está, desde created_at. La pone la base (1207).';
+
+create or replace function businesses_subcategory_since() returns trigger language plpgsql set search_path = public, pg_temp as $$
+declare nuevas text[]; quitadas text[]; x text;
+begin
+  nuevas := array(select u from unnest(new.subcategory_ids) u where not (u = any (old.subcategory_ids)));
+  quitadas := array(select u from unnest(old.subcategory_ids) u where not (u = any (new.subcategory_ids)));
+  new.subcategory_since := old.subcategory_since;
+  foreach x in array nuevas loop
+    if coalesce(current_setting('tolatino.solo_doc', true), '') <> 'on' then
+      new.subcategory_since := new.subcategory_since || jsonb_build_object(x, now());
+    elsif cardinality(quitadas) > 0 then -- un cambio del catálogo (Fusionar y Separar)
+      new.subcategory_since := (new.subcategory_since - x) || case when old.subcategory_since ? quitadas[1] then jsonb_build_object(x, old.subcategory_since->quitadas[1]) else '{}'::jsonb end;
+    end if;
+  end loop;
+  return new;
+end $$;
+drop trigger if exists businesses_subcategory_since on businesses;
+create trigger businesses_subcategory_since before update of subcategory_ids, subcategory_since on businesses for each row
+  when (old.subcategory_ids is distinct from new.subcategory_ids or old.subcategory_since is distinct from new.subcategory_since) execute function businesses_subcategory_since();
+
+create or replace function subcategorias_a_la_vista(p_business text) returns text[] language plpgsql stable set search_path = public, pg_temp set plan_cache_mode = force_generic_plan as $$
+declare r record; v text[] := '{}';
+begin
+  for r in
+    select u.id, k.control, k.license_need,
+           coalesce(coalesce((b.subcategory_since->>u.id)::timestamptz, b.created_at) < k.control_at, false) and (k.control_grace_until is null or now() < k.control_grace_until) as plazo
+      from businesses b cross join lateral unnest(b.subcategory_ids) with ordinality u(id, n) left join subcategorias_controladas k on k.subcategory_id = u.id
+     where b.id = p_business order by u.n
+  loop
+    if r.control is null or r.plazo then v := v || r.id;
+    elsif r.control = 'permiso' and permiso_vigente(p_business, r.license_need, now()) then v := v || r.id;
+    end if;
+  end loop;
+  return v;
+end $$;
+
+create or replace function documento_a_la_vista(p_business text) returns tsvector language plpgsql stable set search_path = public, pg_temp set plan_cache_mode = force_generic_plan as $$
+begin
+  return (select ts_filter(b.search_doc, '{a,c,d}')
+      || setweight(to_tsvector('simple', unaccent(coalesce((select string_agg((s.name->>'es') || ' ' || (s.name->>'en'), ' ') from subcategories s where s.id = any (v.subs) and s.status = 'on'), ''))), 'B')
+      || setweight(to_tsvector('simple', unaccent(coalesce((select concat_ws(' ', c.name->>'es', c.name->>'en', c.short->>'es', c.short->>'en') from categories c where c.id = b.category_id), ''))), 'B')
+      from businesses b cross join lateral (select subcategorias_a_la_vista(b.id) as subs) v where b.id = p_business);
+end $$;
+
+-- Columna y funciones nuevas: los privilegios mínimos de la app al día (guardián rolesMinimoPrivilegio).
+select tolatino_privilegios();
+
+commit;

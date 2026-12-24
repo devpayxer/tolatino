@@ -1,4 +1,5 @@
 import "server-only";
+import { SUBS_A_LA_VISTA, TIENE_SUB_A_LA_VISTA } from "./visible-publico";
 import { db } from "./db";
 import { CTE, DESDE, condicionClave, condiciones, type Cond, type Filtro, type Regla } from "./categoria";
 import type { Punto } from "./punto";
@@ -38,7 +39,7 @@ export type Ctx = { lang: "es" | "en"; L: (a: string, b: string) => string; fs: 
 
 /* ── Piezas de condición ── */
 export const etiqueta = (k: string): Cond => (add) => condicionClave(k, add);
-export const deSubs = (ids: string[]): Cond => (add) => (ids.length ? `b.subcategory_ids && ${add(ids)}::text[]` : "false");
+export const deSubs = (ids: string[]): Cond => (add) => (ids.length ? TIENE_SUB_A_LA_VISTA("b", add(ids)) : "false");
 const o = (id: string, label: string, pred: Cond, extra: Partial<Opc> = {}): Opc => ({ id, label, pred, ...extra });
 const tag = (k: string, label: string, extra: Partial<Opc> = {}): Opc => o(k, label, etiqueta(k), extra);
 const sin = (c: Ctx, nombres: string[]) => [...new Set(nombres.flatMap((n) => c.subs.get(n) ?? []))];
@@ -83,8 +84,8 @@ const BELLEZA: Cfg = {
   pestanas: (c) => [{ id: "serv", titulo: c.L("Qué buscas", "What are you looking for"), grupo: "serv" }, { id: "lugar", titulo: c.L("Tipo de lugar", "Type of place"), grupo: "lugar" }],
   grupos: (c) => {
     const lugares: [string, string, string, Cond][] = [
-      ["barb", "Barbería", "Barbershop", (add) => `(b.subcategory_ids && ${add(sin(c, ["Barbería"]))}::text[] and not ${ZONA})`],
-      ["salon", "Salón de belleza", "Beauty salon", (add) => `(b.subcategory_ids && ${add(sin(c, ["Salón de belleza", "Tinte y mechas", "Keratina y alisados", "Uñas, manicura y pedicura"]))}::text[] and not ${CASA})`],
+      ["barb", "Barbería", "Barbershop", (add) => `(${TIENE_SUB_A_LA_VISTA("b", add(sin(c, ["Barbería"])))} and not ${ZONA})`],
+      ["salon", "Salón de belleza", "Beauty salon", (add) => `(${TIENE_SUB_A_LA_VISTA("b", add(sin(c, ["Salón de belleza", "Tinte y mechas", "Keratina y alisados", "Uñas, manicura y pedicura"])))} and not ${CASA})`],
       ["spa", "Spa y estética", "Spa and aesthetics", deSubs(sin(c, SPA))],
       ["dom", "A domicilio", "At your home", () => ZONA],
       ["casa", "En su casa", "At their home", () => CASA],
@@ -285,6 +286,6 @@ export async function contarSubs(punto: Punto, cat: string, sub: Regla | null, c
   const params: unknown[] = [punto.ciudad, cat];
   const extra = condiciones({ sub, filtros: [], sqls: conds }, params);
   // nosemgrep: tolatino-sql-con-texto-interpolado — condiciones() solo pone $n; CTE validado
-  const r = await db().query<{ sid: string; n: number }>(`${CTE(punto)} select s as sid, count(*)::int as n from (select b.subcategory_ids as ids ${DESDE} and b.category_id = $2${extra}) x, unnest(x.ids) s group by s`, params);
+  const r = await db().query<{ sid: string; n: number }>(`${CTE(punto)} select s as sid, count(*)::int as n from (select ${SUBS_A_LA_VISTA("b")} as ids ${DESDE} and b.category_id = $2${extra}) x, unnest(x.ids) s group by s`, params);
   return new Map(r.rows.map((x) => [x.sid, Number(x.n)]));
 }

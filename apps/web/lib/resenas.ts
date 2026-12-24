@@ -77,7 +77,7 @@ export const MIN_TEXTO = 20, MAX_TEXTO = 1000, MAX_FOTOS = 6, EDITAR_H = 48, PAG
 import { PII, PRIVADO, publicable } from "./resenas-filtro";
 import { normalizarDatos } from "./texto-datos";
 import { puntosResena, recalcularRango } from "./puntos";
-import { CONTROL_OK } from "./visible-publico";
+import { CONTROL_OK, SUBS_A_LA_VISTA } from "./visible-publico";
 export { PII, PRIVADO };
 const VERIFICADA_DIAS = 30;
 
@@ -345,7 +345,7 @@ export async function paraEscribir(negocio: string, userId: string, numero: stri
   const b = (await db().query<{ id: string; name: string; pro: boolean; food: boolean; logo: string | null; subs: string | null; ciudad: string; cat: string }>(
     `select b.id, b.name, coalesce(s.plan, 'free') = 'pro' as pro, b.category_id = 'NEG-FOOD' as food, ci.name as ciudad, b.category_id as cat,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as logo,
-            (select string_agg(sc.name->>'es', ' · ' order by array_position(b.subcategory_ids, sc.id)) from (select * from subcategorias_vivas where id = any(b.subcategory_ids) limit 2) sc) as subs
+            (select string_agg(sc.name->>'es', ' · ' order by array_position(${SUBS_A_LA_VISTA("b")}, sc.id)) from (select * from subcategorias_vivas where id = any(${SUBS_A_LA_VISTA("b")}) limit 2) sc) as subs
        from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache s on s.business_id = b.id where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   if (!b) return null;
   const mia = (await db().query<FilaT & { op: string | null; numero: string | null; puede: boolean; hasta: string }>(

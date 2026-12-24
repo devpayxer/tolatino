@@ -12,6 +12,17 @@
    lib/platos-guardados.ts) y cada lector que no pasa por ellas (guardián controlEnTodoLector: el texto es idéntico). Lo ya confirmado sigue: ninguna lista de citas u órdenes lo lee. */
 export const CONTROL_OK = (i: string) =>
   `(((${i}.template_id is null or ${i}.template_id <> all ((select plantillas_con_control())::bigint[])) and case when ${i}.subcategory_id is not null then ${i}.subcategory_id <> all ((select subcategorias_en_permiso())::text[]) else (select subcategorias_en_permiso()) = '{}' or ${i}.business_id <> all ((select negocios_en_permiso())::text[]) end) or articulo_permitido(${i}.business_id, ${i}.template_id, ${i}.subcategory_id, ${i}.created_at))`;
+/* S-106 · Las especialidades a la vista de un negocio, en su orden: las que no tienen control y las que su control le permite, con la MISMA regla que sus artículos
+   (subcategorias_a_la_vista, 1207, pregunta a articulo_permitido). Toda lectura pública de businesses.subcategory_ids pasa por aquí: enseñar el nombre, contar, filtrar, el
+   mapa, Buscar, la comunidad y El Compa (guardián especialidadesALaVista). El panel del dueño y el Super Admin leen la columna: ven todo lo elegido. Atajo: la función solo se
+   llama si alguna tiene control (la lista se lee una vez por consulta); lo normal no cuesta más que la columna. `b` es el alias de businesses. */
+export const SUBS_A_LA_VISTA = (b: string) =>
+  `(case when ${b}.subcategory_ids && (select subcategorias_en_permiso())::text[] then subcategorias_a_la_vista(${b}.id) else ${b}.subcategory_ids end)`;
+/* ¿Tiene a la vista alguna de estas? Primero la columna (usa su índice GIN) y después lo que está a la vista. `ids` es un parámetro ($n) o un text[] de la consulta. */
+export const TIENE_SUB_A_LA_VISTA = (b: string, ids: string) => `(${b}.subcategory_ids && ${ids}::text[] and ${SUBS_A_LA_VISTA(b)} && ${ids}::text[])`;
+/* El documento de Buscar con sus especialidades a la vista. Va SIEMPRE junto a `search_doc @@ …`, que usa el índice: esto se mira solo en lo que ya encajó. */
+export const DOC_A_LA_VISTA = (b: string) =>
+  `(case when ${b}.subcategory_ids && (select subcategorias_en_permiso())::text[] then documento_a_la_vista(${b}.id) else ${b}.search_doc end)`;
 /* S-41 · La vivienda que se declara «para mayores de 62» sale cuando To'Latino confirma la declaración; la que no la declara, siempre. `pl` es el alias de
    property_listings. Lo leen la ficha, Buscar, la reserva de visitas y los filtros (guardián anuncioDeViviendaRevisado). */
 export const MAYORES_OK = (pl: string) => `${pl}.senior_status in ('none', 'ok')`;

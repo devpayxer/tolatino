@@ -1,4 +1,5 @@
 import "server-only";
+import { SUBS_A_LA_VISTA, DOC_A_LA_VISTA } from "./visible-publico";
 import { cacheConAviso } from "./cache-aviso";
 import { db } from "./db";
 import { CTE, COLUMNAS, DESDE, FOTOS, conFotos, POR_PAGINA, type ConFotosJ, type Resultado } from "./categoria";
@@ -146,9 +147,9 @@ export async function negocios(E: Entendido, o: Opciones): Promise<{ items: Hall
     const qn = conTexto ? add(soloNombre(tsq(E.grupos, y, o.vivo))) : null;
     const pre = conTexto ? add(`${E.grupos[0]!.w}%`) : null;
     // 9t-2 · Un negocio encaja por su documento o por algo que su ficha muestra (pp: NEGOCIOS_POR_PLATO, la regla de Buscar › Platos y servicios).
-    const w = [...filtros, ...(o.cat ? [`b.category_id = ${add(o.cat)}`] : []), ...(q ? [`(b.search_doc @@ to_tsquery('simple', ${q}) or b.id in (select id from pp))`] : [])];
+    const w = [...filtros, ...(o.cat ? [`b.category_id = ${add(o.cat)}`] : []), ...(q ? [`(b.search_doc @@ to_tsquery('simple', ${q}) or b.id in (select id from pp))`, `(${DOC_A_LA_VISTA("b")} @@ to_tsquery('simple', ${q}) or b.id in (select id from pp))`] : [])];
     const score = q
-      ? `ts_rank('{0.15, 0.3, 0.7, 1.0}', b.search_doc, to_tsquery('simple', ${q}), 1) * 100 + (case when lower(unaccent(b.name)) like ${pre} then 3 else 0 end) + (case when negocio_abierto(b.id, t.t) then 0.5 else 0 end)
+      ? `ts_rank('{0.15, 0.3, 0.7, 1.0}', ${DOC_A_LA_VISTA("b")}, to_tsquery('simple', ${q}), 1) * 100 + (case when lower(unaccent(b.name)) like ${pre} then 3 else 0 end) + (case when negocio_abierto(b.id, t.t) then 0.5 else 0 end)
          + (case when b.id in (select id from pp) then 2 else 0 end)`
       : `1 + (case when negocio_abierto(b.id, t.t) then 0.5 else 0 end)`;
     const r = await db().query<Hallado & ConFotosJ & { total: string; score_q: number }>(
@@ -204,7 +205,7 @@ let subsCache: { at: number; ciudad: string; subs: Sub[] } | null = null;
 async function subcategorias(ciudad: string): Promise<Sub[]> {
   if (subsCache && subsCache.ciudad === ciudad && Date.now() - subsCache.at < 60_000) return subsCache.subs;
   const r = await db().query<Sub>(
-    `with n as (select unnest(subcategory_ids) as id, count(*)::int as n from businesses where city_id = $1 and status = 'active' group by 1)
+    `with n as (select unnest(${SUBS_A_LA_VISTA("b")}) as id, count(*)::int as n from businesses b where b.city_id = $1 and b.status = 'active' group by 1)
      select s.id, s.category_id as cat, s.name->>'es' as es, s.name->>'en' as en, coalesce(n.n, 0) as n,
             c.name->>'es' as "catEs", c.name->>'en' as "catEn", c.short->>'es' as "catCorto", c.short->>'en' as "catCortoEn", c.icon,
             (select x.photo from jsonb_to_recordset(c.page->'rows'->0->'items') as x(match jsonb, photo text) where x.match->'subs' ? s.id limit 1) as foto

@@ -63,8 +63,8 @@ export async function fePublica(negocio: string): Promise<FePublica | null> {
   const fv = b.fv ?? [];
   return {
     negocio: { id: b.id, nombre: b.name, telefono: b.phone, whatsapp: b.wa, foto: b.foto, radio: b.radio },
-    kind: h.kind, subs: h.subs, otra: h.subs.some((s) => s === "Mezquita" || s === "Sinagoga"), sobria: h.subs.some((s) => s === "Mezquita" || s === "Sinagoga" || SOBRIA.includes(s)),
-    linea: lineaFe(h.kind, h.subs), pro: b.plan === "pro",
+    kind: h.kind, subs: h.subsVista, otra: h.subsVista.some((s) => s === "Mezquita" || s === "Sinagoga"), sobria: h.subsVista.some((s) => s === "Mezquita" || s === "Sinagoga" || SOBRIA.includes(s)),
+    linea: lineaFe(h.kind, h.subsVista), pro: b.plan === "pro",
     horarios: h.horarios, proximo: proximoServicio(serviciosPorFecha(h.horarios, h.fechas, h.hoy, h.ahora, h.cerradoHasta, undefined, h.sinCulto), h.kind),
     // Lo especial de los próximos 60 días; un horario sin confirmar en 90 días lleva «llama antes de ir».
     fechas: h.fechas.filter((x) => x.ymd <= masDias(h.hoy, 60)), confirmado: h.confirmado, viejo: !h.confirmado || h.confirmado < masDias(h.hoy, -90), transmision: h.transmision,

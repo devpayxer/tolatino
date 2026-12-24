@@ -1,3 +1,4 @@
+import { SUBS_A_LA_VISTA } from "./visible-publico";
 import { soloLectura } from "./vista-equipo";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
@@ -54,7 +55,7 @@ export async function vacanteDetalle(negocio: string, jobId: string, userId: str
   const j = (await db().query<Vacante & { saved: boolean; bname: string; logo: string | null; subs: string | null; ciudad: string }>(
     `select ${VAC_SQL}, b.name as bname, ci.name as ciudad,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as logo,
-            (select string_agg(sc.name->>'es', ' · ') from (select * from subcategorias_vivas where id = any(b.subcategory_ids) limit 2) sc) as subs,
+            (select string_agg(sc.name->>'es', ' · ') from (select * from subcategorias_vivas where id = any(${SUBS_A_LA_VISTA("b")}) limit 2) sc) as subs,
             coalesce($3::uuid is not null and exists (select 1 from job_saves s where s.job_id = j.id and s.user_id = $3::uuid), false) as saved
        from job_postings j join businesses b on b.id = j.business_id join cities ci on ci.id = j.city_id
       where j.business_id = $1 and j.id = $2::bigint and vacante_en_vivo(j)`, [negocio, jobId, userId])).rows[0];

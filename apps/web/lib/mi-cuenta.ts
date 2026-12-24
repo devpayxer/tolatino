@@ -8,7 +8,7 @@ import { misPlatosGuardados } from "./platos-guardados";
 import { vencer } from "./pedidos";
 import { vencerMesas } from "./reservas";
 import { EN_PAUSA } from "./visitas-inm";
-import { NOVEDAD_CONTROL_OK } from "./visible-publico";
+import { NOVEDAD_CONTROL_OK, SUBS_A_LA_VISTA } from "./visible-publico";
 
 /* Mi cuenta (diseño «To'Latino Mi cuenta»: homeV, ordersV, citasV): lo de la persona, del servidor. Fechas al navegador en
    ISO con Z y la zona de la ciudad para mostrarlas. Listas con cursor (sent_at, id). Solo lo de quien pregunta. */
@@ -189,7 +189,7 @@ export async function misGuardados(userId: string) {
       `with ids as (select target_id as id, created_at from favorites where user_id = $1 and kind = 'business'
                     union select target_id, created_at from follows where follower_user_id = $1 and target_kind = 'business' and ended_at is null)
        select b.id, b.name, ${FOTO} as foto,
-              (select string_agg(sc.name->>'es', ' · ') from (select * from subcategorias_vivas where id = any(b.subcategory_ids) limit 1) sc) as subs,
+              (select string_agg(sc.name->>'es', ' · ') from (select * from subcategorias_vivas where id = any(${SUBS_A_LA_VISTA("b")}) limit 1) sc) as subs,
               s.rating_avg::float as rating, coalesce(s.review_count, 0) as reviews, coalesce(s.verified, false) as verified,
               negocio_abierto(b.id, now() at time zone c.timezone) as open,
               exists (select 1 from favorites f where f.user_id = $1 and f.kind = 'business' and f.target_id = b.id) as saved,

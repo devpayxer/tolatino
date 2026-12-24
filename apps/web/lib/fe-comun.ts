@@ -169,7 +169,7 @@ export function enlaceTransmision(v: unknown): string | null {
 }
 
 export type HerrFe = {
-  kind: KindFe; forzado: boolean; subs: string[]; horarios: HorarioFe[];
+  kind: KindFe; forzado: boolean; subs: string[]; subsVista: string[] /* S-106 · sus especialidades a la vista: las que lee la ficha */; horarios: HorarioFe[];
   bil: boolean; help: HelpFe[]; sinid: boolean; agotado: boolean; catequesis: boolean; hayCurso: boolean;
   resp: RespFe; fechas: FechaFe[]; ayudaHor: AyudaHorFe[]; ayudaViva: AyudaHorFe[]; sinCulto: string[]; ayudaDia: AyudaDiaFe | null; confirmado: string | null; transmision: string | null; cerradoHasta: string | null; ahora: number;
   h24: boolean; plan: boolean; rep: RepFe; repatria: boolean; totales: { id: string; name: Bi; cents: number }[]; hoy: string;
