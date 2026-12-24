@@ -41,20 +41,24 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     const PL = L('planes'), F = L('citas-flujo'), N = L('citas-negocio'), AY = L('ayuda-cita');
     const ACO = cargarApp('apps/web/app/admin/acciones-colas.ts', { ...STUBS, 'next/cache': { revalidatePath() {} }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/admin-colas.ts': { colasVisibles: () => ['sop'] },
       'apps/web/lib/admin.ts': { staff: async () => ({ id: K, cities: [], roles: ['admin'], puede: () => true }), auditar: async () => {} } }, REF);
+    // «Llegué» marcado a la hora de la cita, con la espera ya cumplida: antes de eso «No había nadie» no se acepta (0735).
+    const llega = async (num) => { const o = await v1(`update operations set status_detail = 'in' where number = $1 and status = 'confirmed' and coalesce(status_detail, '') = '' returning id::text`, [num]); if (o) await q(`insert into operation_events (operation_id, kind, actor, at) select id, 'arrived', 'member', scheduled_at from operations where id = $1::bigint`, [o.id]); };
     let cual = 0;
     // Un plan con su primer mes cobrado de verdad (o por cobrar) y su primera visita corrida a `cuando`.
-    const plan = async (cuando = `now() - interval '5 minutes'`, cobrado = true) => {
+    const AHORA = `now() - interval '20 minutes'`;
+    const plan = async (cuando = AHORA, cobrado = true) => {
       const it = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status) values ($1, 'svc', '{"es":"Plan de confort","en":"Comfort plan"}', 14900, 'plan', '{"fr":"mes"}', true, 'live') returning id::text`, [b])).id;
       const fecha = (await PL.opcionesPlan(b, it)).dias[0].fechas[0], r = await PL.empezarPlan(yo, { negocio: b, svc: it, fecha, pm: PM, clave: id(), visto: { total: 14900 } }, E); if (!r.ok) throw new Error(r.msg.es);
       const cita = (await v1(`update operations set scheduled_at = (${cuando}) where kind = 'appointment' and details->>'plan' = $1 returning number`, [r.numero])).number;
       await q(`update plan_subscriptions s set next_visit_on = x.d, next_charge_on = least(x.d, x.hoy), charge_day = least(28, extract(day from least(x.d, x.hoy)))::int from operations o, (select ((${cuando}) at time zone 'America/New_York')::date as d, (now() at time zone 'America/New_York')::date as hoy) x where o.id = s.operation_id and o.number = $1`, [r.numero]);
       if (cobrado) { await PL.barrerPlanes({ numero: r.numero }); if ((await pagos(r.numero)).n !== 1) throw new Error(`el mes de ${r.numero} no se cobró`); }
+      if (cuando === AHORA) await llega(cita);
       return { num: r.numero, cita };
     };
     const pagos = (num) => v1(`select count(*)::int as n, coalesce(sum(p.refunded_cents), 0)::int as dev from payments p join operations o on o.id = p.operation_id where o.number = $1 and p.kind = 'plan' and p.status in ('captured', 'partially_refunded', 'refunded')`, [num]);
     const otra = async (p) => { const num = `C-7${String(Date.now()).slice(-6)}${String(++cual).padStart(2, '0')}`;
       await q(`insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, details, subtotal_cents, total_cents, pay_mode, client_key, is_test)
-        select $1, kind, city_id, business_id, user_id, member_id, 'confirmed', scheduled_at - interval '1 minute', duration_min, details, 0, 0, 'app', gen_random_uuid(), true from operations where number = $2`, [num, p.cita]); return num; };
+        select $1, kind, city_id, business_id, user_id, member_id, 'confirmed', scheduled_at - interval '1 minute', duration_min, details, 0, 0, 'app', gen_random_uuid(), true from operations where number = $2`, [num, p.cita]); await llega(num); return num; };
     const det = (num) => v1(`select status as st, status_detail as sd, cancel_reason as razon, details->>'repuesta' as repuesta, details ? 'cuenta' as cuenta from operations where number = $1`, [num]);
     const repuestas = async (p) => (await q(`select number, status as st, details->>'repone' as de from operations where kind = 'appointment' and details->>'plan' = $1 and details ? 'repone'`, [p.num])).rows;
     const alta = async (f) => { try { const r = await f(); return { ok: !!r.ok, no: r.ok ? undefined : (r.msg?.es ?? r.mensaje?.es ?? r.mensaje) }; } catch (e) { return { ok: false, lanzo: `${e?.code ?? ''} ${e?.message ?? e}`.trim() }; } };

@@ -79,10 +79,12 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     // La primera visita del plan, corrida a ahora (la franja ya empezó y nadie marcó «Llegué»): lo que el negocio ve cuando toca «No había nadie».
     const det = async (num) => (await v1(`select id::text, status as st, status_detail as sd, details as d, scheduled_at as at, (scheduled_at at time zone 'America/New_York')::date::text as ymd, cancel_reason as razon from operations where number = $1`, [num]));
     let cual = 0;
-    const visita = async (x, cuando = `now() - interval '5 minutes'`, extra = {}) => { const num = `C-8${String(Date.now()).slice(-5)}${String(++cual).padStart(2, '0')}`;
+    const visita = async (x, cuando = `now() - interval '20 minutes'`, extra = {}) => { const num = `C-8${String(Date.now()).slice(-5)}${String(++cual).padStart(2, '0')}`;
       await q(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, details, subtotal_cents, total_cents, pay_mode, client_key, is_test) values ($1, 'appointment', 'hzl', $2, $3, 'confirmed', ${cuando}, 120, $4::jsonb, 0, 0, 'app', gen_random_uuid(), true)`,
         [num, b, yo, JSON.stringify({ k: 'plan', ...(x ? { plan: x.num } : {}), rubro: 'hogar', svc: { es: 'Plan', en: 'Plan' }, ...extra })]); return num; };
-    const nadie = (num) => F.citaPaso(b, num, 'nadie', DU), abre = async (p) => { avisados.length = 0; return p(); };
+    // «Llegué» marcado a la hora de la cita, con la espera ya cumplida: antes de eso «No había nadie» no se acepta (0735).
+    const llega = async (num) => { const o = await v1(`update operations set status_detail = 'in' where number = $1 and status = 'confirmed' and coalesce(status_detail, '') = '' returning id::text`, [num]); if (o) await q(`insert into operation_events (operation_id, kind, actor, at) select id, 'arrived', 'member', scheduled_at from operations where id = $1::bigint`, [o.id]); };
+    const nadie = async (num) => { await llega(num); return F.citaPaso(b, num, 'nadie', DU); }, abre = async (p) => { avisados.length = 0; return p(); };
     const pinta = async (a) => { const t = await v1(`select title, body from notif_templates where key = $1`, [a.tpl]); if (!t) return { es: '¡sin plantilla!', en: '¡sin plantilla!' };
       const f = (l) => `${t.title[l]} · ${t.body[l]}`.replace(/\{(\w+)\}/g, (_, k) => { const y = a.v[k]; return y == null ? `{${k}}` : typeof y === 'object' ? y[l] : String(y); }); return { es: f('es'), en: f('en') }; };
     const limpio = (t) => [t.es, t.en].every((l) => !/[{}]| con :|with :| {2,}| [,.]|¡sin/.test(l));
@@ -113,7 +115,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     { const y = await visita(x), r = await abre(() => nadie(y)), o = await det(y), t = avisados[0] && await pinta(avisados[0]);
       ok(r.ok && o.d.cuenta === true && !o.d.repuesta, 'cuenta como hecha: no se repone', o.d);
       ok(avisados.length === 1 && avisados[0].tpl === 'plan_nadie_cuenta' && limpio(t), 'y el aviso lo dice', t ?? avisados);
-      await q(`update operations set scheduled_at = now() - interval '5 minutes' where number = $1`, [rep]); await nadie(rep); const z = await det(rep);
+      await q(`update operations set scheduled_at = now() - interval '20 minutes' where number = $1`, [rep]); await nadie(rep); const z = await det(rep);
       ok(z.d.cuenta === true && !z.d.repuesta, 'la que ya reponía a otra tampoco se repone, caiga en el mes que caiga', z.d);
       // Las de este mes pasan al anterior: el mes nuevo tiene la suya.
       const p2 = await plan(lejos), vieja = await visita(p2); await nadie(vieja); const vr = (await det(vieja)).d.repuesta;
@@ -215,6 +217,9 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     { const p = await plan({ ...lejos, charges_ok: 1 }), a = await visita(p); await q(`update operations set status = 'expired', status_detail = 'sinmarcar', updated_at = now() where number = $1`, [a]);
       const V = await AY.ayudaDeCita(yo, a); ok(V.puede === true, 'la ayuda está abierta', { p: V.puede, m: V.motivo }); }
     { const p = await plan({ ...lejos, charges_ok: 1 }), a = await visita(p, `now() - interval '4 days'`), b = await visita(p, `now() - interval '4 days'`); await q(`update operations set details = details - 'plan' where number = $1`, [b]);
+      // Primero se pregunta a los dos; se cierra cuando pasa la fecha que se les dijo sin que nadie conteste (cita-silencio).
+      for (const n of [a, b]) await F.vencerCitas({ numero: n }); const pre = await det(a); ok(pre.st === 'confirmed' && !pre.d.repuesta && !!pre.d.sm?.p1, 'primero se pregunta: ni se cierra ni se repone todavía', pre.d);
+      await q(`update operations set details = jsonb_set(details, '{sm}', details->'sm' || jsonb_build_object('p2', now() - interval '1 day', 'hasta', now() - interval '1 minute')) where number = any($1)`, [[a, b]]);
       await abre(async () => { for (const n of [a, a, b]) await F.vencerCitas({ numero: n }); });
       const o = await det(a), t = avisados.filter((z) => z.u === yo && z.tpl === 'plan_repone'), ob = await det(b);
       ok(o.st === 'expired' && !!o.d.repuesta && t.length === 1 && limpio(await pinta(t[0])), 'nadie la marcó: se cierra sola, nace una de repuesto y la persona recibe la fecha, una sola vez', { o, a: avisados.map((z) => z.tpl) });
