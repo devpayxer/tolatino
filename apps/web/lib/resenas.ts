@@ -355,7 +355,7 @@ export async function paraEscribir(negocio: string, userId: string, numero: stri
       where r.business_id = $1 and r.user_id = $2::uuid and r.status <> 'removed' limit 1`, [negocio, userId])).rows[0];
   const op = mia ? null : await opParaResena(db(), negocio, userId, numero);
   // El dato del pedido que se va a guardar (se muestra antes de publicar; no se edita).
-  const rubro: Rubro = rubroRes(b.cat);
+  const rubro: Rubro = b.cat === "NEG-TIENDA" && (op?.kind === "appointment" || mia?.src === "cita") ? null : rubroRes(b.cat); // TIE-1b · la cita de una tienda se reseña como la de Belleza
   const hechos = op?.kind === "order" ? await hechosDe(db(), op.id) : op?.kind === "market_order" || op?.kind === "hold" ? await txAcceso({ usuario: userId }, (c) => hechosCompra(c, op.id)) : (op?.kind === "appointment" || op?.kind === "party" || op?.kind === "trip" || op?.kind === "night" || op?.kind === "enrollment" || op?.kind === "visit") && rubro && rubro !== "merc" && rubro !== "tienda" ? await txAcceso({ usuario: userId }, (c) => hechosCita(c, op.id, rubro)) : mia ? mia.facts ?? {} : {};
   // La visita de Hogar/Auto: el servicio, quién fue y el carro (se muestra en «Tu visita · dato de la visita»).
   const cita = op?.kind === "appointment" && rubro ? (await db().query<{ svc: string | null; svcEn: string | null; quien: string | null; veh: string | null }>(
@@ -580,7 +580,7 @@ export async function guardarResena(userId: string, p: ResenaIn): Promise<Res> {
     if (!b) return no("Ese negocio no existe.", "That business does not exist.");
     // Ni escribir ni editar la reseña de tu propio negocio (dueño o equipo activo); la base lo respalda al insertar (0242).
     if (await esDelNegocio(c, b.id, userId)) return no("No puedes reseñar tu propio negocio.", "You can't review your own business.");
-    const rubro: Rubro = rubroRes(b.cat);
+    const rubro: Rubro = rubroRes(b.cat), deCita = (s: Src): Rubro => (b.cat === "NEG-TIENDA" && s === "cita" ? null : rubro); // TIE-1b · la cita de una tienda responde lo de una cita, no lo de una compra
     // 4ef · Niños: la reseña no lleva fotos (nunca la cara de un niño) ni el nombre de pila de tu niño.
     if (rubro === "ninos" && fotos.length) return no("Las reseñas de lugares de niños no llevan fotos.", "Reviews of kids places do not include photos.");
     // 4if · Iglesias: la reseña no lleva fotos (nunca la cara de una persona en un lugar de culto, en una despensa o en un funeral).
@@ -602,7 +602,7 @@ export async function guardarResena(userId: string, p: ResenaIn): Promise<Res> {
     if (ya) {
       if (!ya.puede) return no("Ya pasaron las 48 horas para editarla.", "The 48 hours to edit it have passed.");
       if (ya.status === "hidden") return no("To'Latino ocultó esta reseña; no se puede editar.", "To'Latino hid this review; it cannot be edited.");
-      const answers = limpiarRespuestas(p.answers, ya.src === "dl" || ya.src === "pk", rubro, ya.src === "cita");
+      const answers = limpiarRespuestas(p.answers, ya.src === "dl" || ya.src === "pk", deCita(ya.src), ya.src === "cita");
       await c.query(`update reviews set stars = $2, body = $3, answers = $4, rec = $5, lang = $6, edited_at = now() where id = $1::bigint`, [ya.id, stars, body, answers, rec, lang]);
       id = ya.id;
     } else {
@@ -610,7 +610,7 @@ export async function guardarResena(userId: string, p: ResenaIn): Promise<Res> {
       if (!p.visitante && p.numero && !op) return no("Ese pedido no se puede reseñar (no es tuyo, no terminó o ya tiene reseña).", "That order cannot be reviewed (not yours, not finished or already reviewed).");
       const src: Src = op?.src ?? "vis", ord = src === "dl" || src === "pk";
       const facts = op && op.kind === "order" ? await hechosDe(c, op.id) : op && (op.kind === "market_order" || op.kind === "hold") ? await hechosCompra(c, op.id) : op && (op.kind === "appointment" || op.kind === "party" || op.kind === "trip" || op.kind === "night" || op.kind === "enrollment" || op.kind === "visit") && rubro && rubro !== "merc" && rubro !== "tienda" ? await hechosCita(c, op.id, rubro) : {};
-      const answers = limpiarRespuestas(p.answers, ord, rubro, src === "cita");
+      const answers = limpiarRespuestas(p.answers, ord, deCita(src), src === "cita");
       const r = await c.query<{ id: string }>(
         `insert into reviews (business_id, city_id, user_id, operation_id, src, stars, body, lang, answers, facts, rec)
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) on conflict do nothing returning id::text`,

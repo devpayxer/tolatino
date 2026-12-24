@@ -7,7 +7,7 @@ import { CFGS, condsEstado, contar, contarSubs, contextoVista, leerEstado, type 
 import { contarVistas, vitrinaCategoria } from "@/lib/patrocinio";
 import { textosT } from "@/lib/cms";
 import { usd } from "@/lib/dinero-comun";
-import { ctaEtiqueta, ctaPatrocinado } from "@/lib/catalogo-sub-comun";
+import { ctaEtiqueta, ctaPatrocinado, ctaTienda } from "@/lib/catalogo-sub-comun";
 import { ESP, espPublica } from "@/lib/catalogo-auto-comun";
 import { contexto } from "@/lib/eventos";
 import { diaFiesta } from "@/lib/fiestas-comun";
@@ -75,7 +75,7 @@ export async function CategoriaPagina({ slug, cat, P, loc, lang, userId, sp, mov
   /* Toda categoría con la experiencia encendida (perfilSub solo llega entonces, lib/categoria.ts): el botón de cada patrocinado es el de su subcategoría
      principal (perfilSub.cta); sin perfil, el de siempre. */
   const botonDe = (v: { perfilSub?: { cta: string; cita?: boolean } | null; tags: string[]; phone: string | null }) => {
-    const c = v.perfilSub ? ctaPatrocinado(v.perfilSub.cta, { cita: v.perfilSub.cita !== false, tienda: v.tags.includes("tienda"), tel: !!v.phone }) : null;
+    const c = cat === "NEG-TIENDA" ? (({ llamar: "llamar", reservar: "reservar", ver: null } as const)[ctaTienda(v.perfilSub?.cta, !!v.phone, v.perfilSub?.cita === true) ?? "ver"]) : v.perfilSub ? ctaPatrocinado(v.perfilSub.cta, { cita: v.perfilSub.cita !== false, tienda: v.tags.includes("tienda"), tel: !!v.phone }) : null;
     return (c ? ctaEtiqueta(c, !es) : "") || cfg.boton[lang];
   };
   const patrocinados = spon0.map((x, i) => ({ sid: vit[i]!.sid, t: { ...x, cta: botonDe(vit[i]!), offer: x.historia?.avisos.find((a) => a.t === "of")?.texto ?? null } as Tarjeta }));

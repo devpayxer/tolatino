@@ -14,6 +14,8 @@ Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 24 dic 2
 - **Detalles:** para ti, para otra persona de 18 años o más (tú recibes los avisos) o para un niño, niña o adolescente (hasta 17
   años: confirmas que eres su mamá, papá o tutor legal y sus datos se guardan cifrados, ver `privacidad-de-datos-de-ninos.md`); una nota para
   el barbero (280 letras, sin teléfonos), hasta 3 fotos de referencia y el recordatorio (24 h y 2 h antes, en Avisos).
+  En estética canina no se pregunta para quién es: lleva el carnet de vacunas, la tienda lo revisa al llegar y no se guarda.
+- **En una tienda** (sastrería, vestidos, trajes, estética canina) se reserva igual, desde **Servicios**; lo que vende está en **Productos**.
 - **Revisa y envía:** el precio, cómo se paga (hoy el depósito; el resto el día de la cita, a quien te atiende) y qué
   pasa con tu depósito en cada caso. **Enviar solicitud** (el negocio confirma) o **Confirmar cita** (confirma al
   instante).
@@ -70,7 +72,9 @@ final.
   clean-up time between them). Today, from 30 minutes from now. It opens on the first day with free times.
 - **Details:** for you, for another person 18 or older (you get the notices) or for a child or teen (up to 17: you confirm you
   are the parent or legal guardian and their data is stored encrypted, see `privacidad-de-datos-de-ninos.md`); a note for the barber (280 characters, no
-  phone numbers), up to 3 reference photos and the reminder (24 h and 2 h before, in Alerts).
+  phone numbers), up to 3 reference photos and the reminder (24 h and 2 h before, in Alerts). For pet grooming it does not ask who it is for: bring the
+  vaccination record, the shop checks it when you arrive and it is not saved.
+- **At a store** (tailor, dresses, suits, pet grooming) you book the same way, from **Services**; what it sells is under **Products**.
 - **Review and send:** the price, how it is paid (the deposit today; the rest on the day of the appointment, to whoever serves you) and what
   happens to your deposit in each case. **Send request** (the business confirms) or **Confirm booking** (it confirms instantly).
 

@@ -2,6 +2,7 @@ import "server-only";
 import { cadaSilla, type PrecioSilla } from "./modelo-precios";
 import { valor } from "./config";
 import { db } from "./db";
+import { CONTROL_OK } from "./visible-publico";
 import { KINDS_INSC_RUB, PLANES } from "./inscripciones-comun";
 import { herramientaSP } from "./salud-pro";
 import type { HerrSP } from "./salud-pro-comun";
@@ -265,6 +266,7 @@ export type Persona = { id: string; nombre: string; kind: "owner" | "staff" | "r
   cobro: "none" | "pending" | "restricted" | "enabled"; banco: string | null; invitado: boolean; usuario: boolean }; // cuenta de cobro propia (sillas rentadas, 3d)
 export type Politica = { auto: boolean; resp: number; dep: number; cxh: number; tol: number; pick: boolean; exp: number; corte: number };
 export type SvcPanel = {
+  porPasar: { id: string; name: Bi; cents: number }[]; // TIE-1b · servicios que una tienda tiene en sus productos y puede pasar a cita
   rubro: RubroSvc | null;
   model: "emp" | "comm" | "chair"; rent: number | null; comm: number | null;
   preciosSilla?: PrecioSilla[]; // solo para «Cómo trabaja tu negocio»: qué precios cambian al pasar de un modelo a otro (lib/modelo-precios.ts)
@@ -307,8 +309,11 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
       `select auto_approve as auto, response_min as resp, deposit_cents as dep, cancel_free_h as cxh, tolerance_min as tol, staff_pick as pick, expires_h as exp, close_cut_min as corte from booking_policies where business_id = $1`, [negocio]),
   ]);
   const x = b.rows[0]!, off = x.off ?? {}, rub = rubroSP(x.cat);
+  // TIE-1b · Tiendas: los servicios que están en sus productos y se pueden pasar a cita (servicioConCita).
+  const porPasar = x.cat !== "NEG-TIENDA" ? [] : (await db().query<{ id: string; name: Bi; cents: number }>(
+    `select i.id::text, i.name, i.price_cents as cents from items i where i.business_id = $1 and i.module = 'shop' and i.shop_kind = 'serv' and i.age_min = 0 and i.restricted is null and i.alcohol_class is null and i.removed_at is null and ${CONTROL_OK("i")} order by i.sort, i.id limit 60`, [negocio])).rows;
   return {
-    rubro: rubroSvc(x.cat), sp: rub ? await herramientaSP(negocio, rub) : null, fiesta: x.cat === "NEG-FIESTA" ? await (await import("./fiestas")).herramientaFiesta(negocio) : null, trans: x.cat === "NEG-TRANS" ? await (await import("./transporte")).herramientaTrans(negocio) : null,
+    porPasar, rubro: rubroSvc(x.cat), sp: rub ? await herramientaSP(negocio, rub) : null, fiesta: x.cat === "NEG-FIESTA" ? await (await import("./fiestas")).herramientaFiesta(negocio) : null, trans: x.cat === "NEG-TRANS" ? await (await import("./transporte")).herramientaTrans(negocio) : null,
     noche: x.cat === "NEG-NOCHE" ? await (await import("./noche")).herramientaNochePanel(negocio) : null, edu: x.cat === "NEG-EDU" ? await (await import("./edu")).herramientaEdu(negocio) : null,
     ninos: x.cat === "NEG-NINOS" ? await (await import("./ninos")).herramientaNinos(negocio) : null,
     dep: x.cat === "NEG-DEPORTE" ? await (await import("./deporte")).herramientaDeporte(negocio) : null,

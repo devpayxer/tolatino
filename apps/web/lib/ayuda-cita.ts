@@ -75,7 +75,7 @@ export const DIRECTO = new Set<MotivoCita>(["inseguro", "cuidado", "ver", "mudar
 /* Iglesias (4if): «Me pidieron dinero por la ayuda» (cobro) también va directo; en los demás rubros «cobro» espera al negocio. */
 // 6d · Boletos: todo va directo a To'Latino (el cobro de boletos es de la plataforma, no del organizador).
 const directo = (r: MotivoCita, rubro: RubroAyuda) => DIRECTO.has(r) || esEstafa(r, rubro) || rubro === "evt";
-const rubroDe = (cat: string, numero: string): RubroAyuda => (numero.startsWith("B-") ? "evt" : numero.startsWith("EP-") ? "evp" : rubroDeCat(cat));
+const rubroDe = (cat: string, numero: string): RubroAyuda => (numero.startsWith("B-") ? "evt" : numero.startsWith("EP-") ? "evp" : cat === "NEG-TIENDA" && numero.startsWith("C-") ? "belleza" /* TIE-1b · la cita de una tienda, no una compra */ : rubroDeCat(cat));
 const rubroDeCat = (cat: string): RubroAyuda => (cat === "NEG-FE" ? "fe" : cat === "NEG-INMUEBLE" ? "inm" : cat === "NEG-DEALER" ? "dealer" : cat === "NEG-EDU" ? "edu" : cat === "NEG-NINOS" ? "ninos" : cat === "NEG-DEPORTE" ? "dep" : cat === "NEG-NOCHE" ? "noche" : cat === "NEG-FIESTA" ? "fiesta" : cat === "NEG-TRANS" ? "trans" : cat === "NEG-AUTO" ? "auto" : cat === "NEG-HOGAR" ? "hogar" : cat === "NEG-SALUD" ? "salud" : cat === "NEG-PRO" ? "pro" : cat === "NEG-MERC" ? "merc" : cat === "NEG-TIENDA" ? "tienda" : "belleza");
 /* A-1 (reglas 10 a 12) · Los motivos de un pedido del mercado o de una compra de la tienda, según cómo va su entrega (entrega-tarde › entregaDe): en camino y
    pasado el plazo, solo «No me llegó»; cerrado sin entregarse, eso, el pago u otro; entregado, los de siempre, y «No me llegó» solo si lo llevó el negocio. */

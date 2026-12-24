@@ -30,7 +30,7 @@ export type ResC = { ok: true; numero?: string; soltada?: SoltadaVista } | { ok:
 const no = (es: string, en: string): ResC => ({ ok: false, msg: { es, en } });
 const NUM = /^C-\d{1,10}$/;
 /* Las categorías que dan citas: responder, proponer y aceptar otra hora vale para todas (Doctores y Profesionales también). */
-const CON_CITA = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO"];
+const CON_CITA = ["NEG-BELL", "NEG-TIENDA", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO"];
 import { usd as money } from "./dinero-comun";
 import { cargoVisto } from "./monto-visto";
 import { yaEsHora } from "./ya-es-hora";

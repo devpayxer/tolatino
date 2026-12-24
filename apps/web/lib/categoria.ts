@@ -5,7 +5,7 @@ import { centroSQL, DENTRO, PUNTO_PUBLICO, radioSQL, type Punto } from "./punto"
 import { db } from "./db";
 import { foto, slugCat } from "./directorio";
 import type { Lang } from "./idioma";
-import { NOVEDAD_CONTROL_OK, SERVICIO_BELLEZA, SERVICIO_VIVO } from "./visible-publico";
+import { ALGUIEN_LO_HACE, NOVEDAD_CONTROL_OK, SERVICIO_BELLEZA, SERVICIO_VIVO } from "./visible-publico";
 import type { Cta, Familia } from "./catalogo-sub";
 import { SIN_DESDE } from "./oficios-texto";
 
@@ -231,7 +231,7 @@ export const EXTRAS = (x: string) =>
                                             and not i.is_extra and i.price_cents > 0)
         when ${x}.cat = 'NEG-AUTO' then (select min(d.c) from (select case when i.svc_kind = 'lav' and jsonb_typeof(i.svc_attrs->'sz') = 'array' then (i.svc_attrs->'sz'->>0)::int else i.price_cents end as c
                                            from items i where i.business_id = ${x}.id and ${SERVICIO_VIVO("i")} and coalesce(i.svc_kind, 'fijo') <> all(${SIN_DESDE_SQL})) d where d.c > 0) end as "desdeCents",
-   case when (select k.catalog_on from categories k where k.id = ${x}.cat) then (select case when p.subcategory_id is not null then jsonb_build_object('cta', p.cta, 'familia', p.family, 'cita', (select 'citas' = any(bb.modules_on) and coalesce(bb.modules_off->'citas', 'null'::jsonb) in ('null'::jsonb, 'false'::jsonb) from businesses bb where bb.id = ${x}.id)) end
+   case when (select k.catalog_on from categories k where k.id = ${x}.cat) then (select case when p.subcategory_id is not null then jsonb_build_object('cta', p.cta, 'familia', p.family, 'cita', (select 'citas' = any(bb.modules_on) and coalesce(bb.modules_off->'citas', 'null'::jsonb) in ('null'::jsonb, 'false'::jsonb) and (bb.category_id <> 'NEG-TIENDA' or not (coalesce(bb.modules_off, '{}'::jsonb) ? 'svc') and exists (select 1 from items i where i.business_id = bb.id and ${SERVICIO_BELLEZA("i")} and not i.is_extra and ${ALGUIEN_LO_HACE("i")})) from businesses bb where bb.id = ${x}.id)) end
                                            from unnest(${x}.subs) with ordinality u(id, n) join subcategorias_vivas sv on sv.id = u.id
                                            left join subcategory_profiles p on p.subcategory_id = sv.id order by u.n limit 1) end as "perfilSub",
    case when ${x}.cat in ('NEG-AUTO', 'NEG-HOGAR') then (select jsonb_build_object('antesDe', ts.same_day_cutoff_h, 'h24', ts.h24, 'tarifaCents', ts.labor_rate_cents) from trade_settings ts where ts.business_id = ${x}.id) end as "llegaHoy",

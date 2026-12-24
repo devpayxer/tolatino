@@ -41,7 +41,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // S-1 · Lo que pide el perfil de la subcategoría de este servicio, sus preguntas y la edad mínima; al cambiar de hora no se vuelve a preguntar.
   const [pide, edadMin, subs] = cambiar ? [null, 0, []] : await Promise.all([askServicio(id, s.id), edadMinima(id, [s.id, ...adds]), subsDeNota(id, s.id)]);
   return (
-    <Booking cp={cp} svcId={s.id} pide={pide} edadMin={edadMin} ejemplo={notaEjemplo(subs)} inicial={{ opts, adds, con, ...(cambiar ? {} : diaHora(sp.i, sp.h)) }} es={lang === "es"} pago={pago}
+    <Booking cp={cp} svcId={s.id} pide={pide} edadMin={edadMin} ejemplo={notaEjemplo(subs)} mascota={subs.includes("NEG-TIENDA-46")} inicial={{ opts, adds, con, ...(cambiar ? {} : diaHora(sp.i, sp.h)) }} es={lang === "es"} pago={pago}
       yo={u?.first_name ? { nombre: [u.first_name, u.last_name].filter(Boolean).join(" "), tel: u.phone } : null}
       cambiar={cambiar ? { numero: cambiar.numero, st: cambiar.st as "pend" | "ok", dep: cambiar.dep, i: cambiar.i, m: cambiar.m, nino: cambiar.para === "kid", tarde: cambioTarde({ status: cambiar.st === "ok" ? "confirmed" : "pending", mins: cambiar.mins }, cambiar.cxh) } : null} />
   );

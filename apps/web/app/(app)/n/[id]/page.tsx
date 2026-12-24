@@ -111,7 +111,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     resumenResenas(f.id, u?.id ?? null),
     f.pro ? novedadesFicha(f.id, u?.id ?? null) : Promise.resolve(null),
     f.pro ? vacantesFicha(f.id, u?.id ?? null) : Promise.resolve([]),
-    f.cat === "NEG-BELL" ? citasPublica(f.id, u?.id ?? null) : Promise.resolve(null),
+    f.cat === "NEG-BELL" || f.cat === "NEG-TIENDA" ? citasPublica(f.id, u?.id ?? null) : Promise.resolve(null),
     f.cat === "NEG-AUTO" || f.cat === "NEG-HOGAR" ? oficiosPublico(f.id, u?.id ?? null) : Promise.resolve(null),
     // Tiendas (4q): lo mismo que la Tienda de Auto y Hogar, con tallas y las horas que guarda la tienda (24/48/72).
     f.cat === "NEG-AUTO" || f.cat === "NEG-HOGAR" || f.cat === "NEG-TIENDA" || f.cat === "NEG-TRANS" ? Promise.all([tiendaPublica(f.id), tiendaVenta(f.id, u?.id ?? null), tiendaMia(u?.id ?? null, f.id), horasApartado(f.id), f.cat === "NEG-TIENDA" ? reglaPlan(f.id) : null, platosGuardadosDe(u?.id ?? null, f.id)]).then(async ([L, V, mia, horas, plan, g]) => ({ L, V, local: f.cat === "NEG-TIENDA" ? await vitrinaTienda(f.id, !!plan) : null, mia: { ...mia, pagoLinea: f.cat === "NEG-TIENDA" && await pagoRecogerDe(f.id), encargos: f.cat === "NEG-TIENDA" && V.some((x) => x.encargo) && await (await import("@/lib/apartados-encargo")).tomaEncargos(f.id) }, horas, plan, g, pop: f.cat === "NEG-TIENDA" ? await tiendaPopulares(f.id, V) : [] })) : Promise.resolve(null),

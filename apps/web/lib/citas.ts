@@ -49,6 +49,8 @@ const dowDe = (ymd: string) => new Date(`${ymd}T12:00:00Z`).getUTCDay();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ID = /^\d{1,18}$/;
 export const DIAS = 14;
+/* TIE-1b · Las categorías que reciben citas en su local con este motor: Belleza y las tiendas que atienden con hora (sastrería, estética canina, vestidos y trajes). */
+const CITA_LOCAL = ["NEG-BELL", "NEG-TIENDA"];
 
 export type Politica = { auto: boolean; resp: number; dep: number; cxh: number; tol: number; pick: boolean; exp: number; corte: number };
 const POL: Politica = { auto: false, resp: 30, dep: 0, cxh: 2, tol: 15, pick: true, exp: 2, corte: 0 };
@@ -76,18 +78,18 @@ export type Ctx = {
   id: string; name: string; tz: string; city: string; plan: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[];
   off: Record<string, { reason?: string }>; hoy: string; now: number; model: CitasPublica["model"]; mes: string;
   horas: Record<number, [number, number][]>; especiales: { desde: string; hasta: string; closed: boolean; ranges: [number, number][] }[]; temporadas: { desde: string; hasta: string }[];
-  cerradoHasta: string | null; cerradoHoy: boolean; pol: Politica; cuenta: string | null; barberia: boolean;
+  cerradoHasta: string | null; cerradoHoy: boolean; pol: Politica; cuenta: string | null; barberia: boolean; tienda: boolean;
 };
 export type Persona = PersonaPub & { recibe: boolean; mismo: boolean; wk: ([number, number] | null)[] | null; cuenta: string | null }; // cuenta: a dónde va el depósito
 
-export async function contexto(c: Q, negocio: string, cats: string[] = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR"], o: LoAceptado = {}): Promise<Ctx | null> {
+export async function contexto(c: Q, negocio: string, cats: string[] = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-TIENDA"], o: LoAceptado = {}): Promise<Ctx | null> {
   const b = (await c.query<{
     id: string; name: string; tz: string; city: string; plan: string; address: string | null; alConfirmar: boolean; phone: string | null; foto: string | null; mods: string[]; off: Record<string, { reason?: string }> | null;
-    hoy: string; hm: string; mes: string; model: CitasPublica["model"] | null; cerrado_hasta: string | null; cerrado_hoy: boolean; pol: Record<string, unknown> | null; acct: string | null; subs: string[];
+    hoy: string; hm: string; mes: string; model: CitasPublica["model"] | null; cerrado_hasta: string | null; cerrado_hoy: boolean; pol: Record<string, unknown> | null; acct: string | null; subs: string[]; cat: string;
   }>(
     `select b.id, b.name, ci.timezone as tz, b.city_id as city, coalesce(st.plan, 'free') as plan, case when b.works_from_home then null else b.address end as address, (b.works_from_home and b.address is not null) as "alConfirmar", b.phone, b.logo_url as foto, b.modules_on as mods, b.modules_off as off,
             (now() at time zone ci.timezone)::date::text as hoy, to_char(now() at time zone ci.timezone, 'HH24:MI') as hm, to_char(now() at time zone ci.timezone, 'YYYY-MM') as mes,
-            b.svc_model as model, b.subcategory_ids as subs, (b.temp_closed_until at time zone ci.timezone)::date::text as cerrado_hasta, coalesce(b.closed_on = (now() at time zone ci.timezone)::date, false) as cerrado_hoy,
+            b.svc_model as model, b.category_id as cat, b.subcategory_ids as subs, (b.temp_closed_until at time zone ci.timezone)::date::text as cerrado_hasta, coalesce(b.closed_on = (now() at time zone ci.timezone)::date, false) as cerrado_hoy,
             to_jsonb(p) as pol, (select k.cuenta from negocio_cuenta_cobro(b.id) k where k.cobra) as acct
        from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache st on st.business_id = b.id left join booking_policies p on p.business_id = b.id
       where b.id = $1 and ${ESTADO_NEGOCIO("$3")} and b.category_id = any($2::text[])`, [negocio, cats, !!o.loAceptado])).rows[0]; // el Booking de Belleza pide solo Belleza (Auto y Hogar tienen el suyo, Fase 4)
@@ -106,7 +108,7 @@ export async function contexto(c: Q, negocio: string, cats: string[] = ["NEG-BEL
   return {
     id: b.id, name: b.name, tz: b.tz, city: b.city, plan: b.plan, address: b.address, alConfirmar: b.alConfirmar, phone: b.phone, foto: b.foto, mods: b.mods ?? [], off: b.off ?? {}, hoy: b.hoy, now: hm2m(b.hm), mes: b.mes,
     model: b.model ?? "emp", horas, especiales: e.esp.map((x) => ({ desde: x.desde, hasta: x.hasta, closed: x.closed, ranges: rng(x.ranges ?? []) })), temporadas: e.temporadas,
-    cerradoHasta: b.cerrado_hasta, cerradoHoy: b.cerrado_hoy, pol, cuenta, barberia: (b.subs ?? []).includes("NEG-BELL-01"),
+    cerradoHasta: b.cerrado_hasta, cerradoHoy: b.cerrado_hoy, pol, cuenta, barberia: (b.subs ?? []).includes("NEG-BELL-01"), tienda: b.cat === "NEG-TIENDA",
   };
 }
 
@@ -166,7 +168,7 @@ async function puede(c: Q, x: Ctx): Promise<CitasPublica["off"]> {
 
 /* `op`: la cita propia que se cambia de hora (su pantalla); en la ficha y al reservar, nula. */
 export async function citasPublica(negocio: string, userId: string | null, op: string | null = null): Promise<CitasPublica | null> {
-  const pool = db(), x = await contexto(pool, negocio, ["NEG-BELL"]); // el pool (sin transacción): se puede en paralelo
+  const pool = db(), x = await contexto(pool, negocio, CITA_LOCAL); // el pool (sin transacción): se puede en paralelo
   if (!x || !(x.mods.includes("svc") || x.mods.includes("citas"))) return null;
   const G = await gente(pool, x);
   const [{ secciones, servicios: S, extras }, off, mia] = await Promise.all([servicios(pool, x, G, op), puede(pool, x), userId ? miaCita(pool, x, userId) : Promise.resolve(null)]);
@@ -177,7 +179,8 @@ export async function citasPublica(negocio: string, userId: string | null, op: s
     negocio: { id: x.id, nombre: x.name, direccion: x.address, alConfirmar: x.alConfirmar, telefono: x.phone, foto: x.foto }, model: x.model, secciones: secciones.filter((s) => S.some((v) => v.sec === s.id)),
     servicios: S, extras, gente: G.filter((p) => p.recibe && usados.has(p.id)).map(({ recibe: _r, mismo: _m, wk: _w, cuenta: _c, ...p }) => p),
     pol: x.pol, can: off === null, off, mia, hoy: x.hoy, abierto: ab.rows[0]?.a ?? false,
-    w: x.barberia ? { uno: { es: "barbero", en: "barber" }, varios: { es: "barberos", en: "barbers" }, silla: { es: "Silla", en: "Chair" } }
+    w: x.tienda ? { uno: { es: "persona", en: "person" }, varios: { es: "personas", en: "people" }, silla: { es: "Puesto", en: "Station" } }
+      : x.barberia ? { uno: { es: "barbero", en: "barber" }, varios: { es: "barberos", en: "barbers" }, silla: { es: "Silla", en: "Chair" } }
       : { uno: { es: "estilista", en: "stylist" }, varios: { es: "estilistas", en: "stylists" }, silla: { es: "Estación", en: "Station" } },
   };
 }
@@ -282,7 +285,7 @@ export type HorasCita = {
 };
 type Pedido = Eleccion & { con: string; i: number };
 export async function preparar(c: Q, negocio: string, q: Pedido, sinOp?: string | null) {
-  const x = await contexto(c, negocio, ["NEG-BELL"]);
+  const x = await contexto(c, negocio, CITA_LOCAL);
   if (!x) return null;
   const G = await gente(c, x);
   const { servicios: S, extras } = await servicios(c, x, G, sinOp ?? null);
@@ -319,7 +322,7 @@ export async function horasCita(negocio: string, q: Pedido, sinOp?: string | nul
 
 /* Próxima hora libre de cada persona para un servicio típico de 40 min (pestaña Servicios › Por barbero, la hoja). */
 export async function proximas(negocio: string, dur = 40): Promise<Record<string, { i: number; m: number } | null>> {
-  const pool = db(), x = await contexto(pool, negocio, ["NEG-BELL"]);
+  const pool = db(), x = await contexto(pool, negocio, CITA_LOCAL);
   if (!x) return {};
   const [G, occ] = await Promise.all([gente(pool, x), ocupadas(pool, x)]);
   const out: Record<string, { i: number; m: number } | null> = {};

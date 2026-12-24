@@ -280,14 +280,16 @@ export function N360({ puestos = null, auto = null, n, tab, din, oper, operK = "
       </>);
   } else if (tab === "vende" && VENDE_RET.includes(n.cat_id)) {
     // Mercados y Tiendas (4n): pausar Productos o Pedidos y ocultar un producto con motivo (el dueño lo ve en su panel).
-    const merc = n.cat_id === "NEG-MERC", MODR: ["menu" | "pedidos", string, string][] = [["menu", E2("Productos", "Products"), E2("La pestaña Productos de su página", "The Products tab on their page")], ["pedidos", merc ? E2("Pedidos del mercado", "Market orders") : E2("Apartados", "Holds"), merc ? E2("Que se pueda pedir para recoger o con envío", "Ordering for pickup or shipping") : E2("Que se pueda apartar", "Placing holds")]];
+    const merc = n.cat_id === "NEG-MERC", conCita = !merc && n.servicios.length > 0, MODR: ["menu" | "pedidos" | "svc" | "citas", string, string][] = [["menu", E2("Productos", "Products"), E2("La pestaña Productos de su página", "The Products tab on their page")], ["pedidos", merc ? E2("Pedidos del mercado", "Market orders") : E2("Apartados", "Holds"), merc ? E2("Que se pueda pedir para recoger o con envío", "Ordering for pickup or shipping") : E2("Que se pueda apartar", "Placing holds")],
+      // TIE-1b · La tienda que recibe citas (sastrería, estética canina): sus servicios y sus citas también se pausan aquí.
+      ...(conCita ? [["svc", E2("Servicios", "Services"), E2("La pestaña Servicios de su página", "The Services tab on their page")], ["citas", E2("Citas", "Bookings"), E2("Que se pueda pedir cita en línea", "Booking online")]] as ["svc" | "citas", string, string][] : [])];
     const PLR = [E2("Producto que no corresponde a su categoría", "Product that doesn’t fit their category"), E2("Precios o fotos engañosos", "Misleading prices or photos"), E2("Venta que la ley no permite en la app", "A sale the law doesn’t allow in the app"), E2("Lo pidió el dueño", "The owner asked for it"), E2("Reportes de clientes", "Customer reports")];
     const SK: Record<string, string> = { peso: E2("Por libra", "By the pound"), unid: E2("Por unidad", "Per unit"), plato: E2("Listo para llevar", "Ready to go"), talla: E2("Con tallas", "With sizes"), plan: E2("Con plan", "With plan"), serv: E2("En la tienda", "In store") };
     const ocultos = n.productos.filter((i) => i.hidden).length;
     cuerpo = (
       <>
         <A.AdminList label={E2("MÓDULOS", "MODULES")} rows={MODR.map(([k, t, sub]) => { const off = n.modsOff[k] as { reason?: string } | undefined; return {
-          icon: k === "menu" ? "grid" : "bag", title: t, sub: off ? E2(`Pausado por To’Latino: ${off.reason ?? ""}`, `Paused by To’Latino: ${off.reason ?? ""}`) : sub, tag: off ? E2("PAUSADO", "PAUSED") : E2("ACTIVO", "ACTIVE"), tone: off ? "danger" : "signal",
+          icon: k === "menu" ? "grid" : k === "svc" ? "scissors" : k === "citas" ? "calendar" : "bag", title: t, sub: off ? E2(`Pausado por To’Latino: ${off.reason ?? ""}`, `Paused by To’Latino: ${off.reason ?? ""}`) : sub, tag: off ? E2("PAUSADO", "PAUSED") : E2("ACTIVO", "ACTIVE"), tone: off ? "danger" : "signal",
           actions: P.retirar ? [off ? { label: E2("Reanudar", "Resume"), variant: "secondary", onClick: () => setConf({ titulo: E2(`¿Por qué se reanuda ${t}?`, `Why is ${t} resuming?`), nota: "interna", hacer: (m) => moduloPausar(n.id, k, false, m) }) }
             : { label: E2("Pausar", "Pause"), variant: "danger", onClick: () => setConf({ titulo: E2(`Pausar ${t}`, `Pause ${t}`), sub: E2("El dueño ve el motivo en su panel; lo que ya pidieron sigue.", "The owner sees the reason in their dashboard; existing orders continue."), peligro: true, plantillas: PLR, nota: "persona", hacer: (m) => moduloPausar(n.id, k, true, m) }) }] : undefined }; })} />
         {n.productos.length ? <A.AdminList label={E2(`PRODUCTOS · ${n.productos.length}${ocultos ? ` · ${ocultos} OCULTOS` : ""}`, `PRODUCTS · ${n.productos.length}${ocultos ? ` · ${ocultos} HIDDEN` : ""}`)} rows={n.productos.map((i) => ({
@@ -296,6 +298,11 @@ export function N360({ puestos = null, auto = null, n, tab, din, oper, operK = "
             : { label: E2("Ocultar", "Hide"), variant: "secondary", onClick: () => setConf({ titulo: E2(`Ocultar «${i.name}»`, `Hide “${i.name}”`), sub: E2("Deja de salir en su página. El dueño ve el motivo en su panel.", "It stops showing on their page. The owner sees the reason in their dashboard."), peligro: true, plantillas: PLR, elegir: elegirCausa(E2), nota: "persona", hacer: (m, k) => platoOcultar(n.id, i.id, true, m, k) }) }] : undefined,
         }))} /> : <A.AdminNote tone="info" icon="bag">{E2("Todavía no tiene productos.", "No products yet.")}</A.AdminNote>}
         {puestos ? <N360Puestos negocio={n.id} puestos={puestos} puede={!!P.retirar} confirmar={setConf} /> : null}
+        {conCita ? <A.AdminList label={E2(`SERVICIOS CON CITA · ${n.servicios.length}`, `SERVICES BY APPOINTMENT · ${n.servicios.length}`)} rows={n.servicios.map((i) => ({
+          icon: "calendar", title: i.name, sub: `$${(i.cents / 100).toFixed(2)}${i.hidden ? E2(` · Oculto: ${i.reason ?? ""}`, ` · Hidden: ${i.reason ?? ""}`) : ""}`, tag: i.hidden ? E2("OCULTO", "HIDDEN") : undefined, tone: i.hidden ? "danger" : undefined,
+          actions: P.retirar ? [i.hidden ? { label: E2("Volver a mostrar", "Show again"), variant: "secondary", onClick: () => setConf({ titulo: E2(`¿Por qué vuelve «${i.name}»?`, `Why is “${i.name}” coming back?`), nota: "interna", hacer: (m) => platoOcultar(n.id, i.id, false, m) }) }
+            : { label: E2("Ocultar", "Hide"), variant: "secondary", onClick: () => setConf({ titulo: E2(`Ocultar «${i.name}»`, `Hide “${i.name}”`), sub: E2("Deja de salir en su página. El dueño ve el motivo en su panel.", "It stops showing on their page. The owner sees the reason in their dashboard."), peligro: true, plantillas: PLR, nota: "persona", hacer: (m) => platoOcultar(n.id, i.id, true, m) }) }] : undefined,
+        }))} /> : null}
       </>);
   } else if (tab === "vende" && VENDE_SVC.includes(n.cat_id)) {
     // Servicios y citas (Fase 3 · 3a; Auto y Hogar 4a): pausar Servicios o Citas y ocultar un servicio, siempre con motivo.

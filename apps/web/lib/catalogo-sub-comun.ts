@@ -59,6 +59,9 @@ export const PERMISO_ETIQ: Record<string, Bi2> = {
 export { MARCA_ETIQ } from "./marcas/indice";
 /* El botón del negocio patrocinado de la categoría con la MISMA regla que la ficha (n/[id]/Oficios.tsx accionDe): pedir y llamar llaman; piezas llama salvo que el negocio
    tenga tienda; sin citas en línea (o sin teléfono para llamar) queda el botón de siempre (null). Nunca «Pedir ahora»: ese flujo llega con otro mandato. */
+/* TIE-1 · En Tiendas no se cotiza en línea todavía (TIE-5): el botón cambia a «Llamar» donde se va a preguntar (tintorería, lavandería,
+   arreglo de relojes, vendedor móvil) y a «Reservar» donde la tienda ya recibe citas (TIE-1b: `cita`). En lo demás queda «Ver», que abre la tienda, y nunca se ofrece algo que la página no hace. */
+export const ctaTienda = (cta: string | null | undefined, tel: boolean, cita = false): "llamar" | "reservar" | "ver" | null => (!cta ? null : cta === "llamar" && tel ? "llamar" : cta === "reservar" && cita ? "reservar" : "ver");
 export function ctaPatrocinado(cta: string, o: { cita: boolean; tienda: boolean; tel: boolean }): "reservar" | "cotizar" | "llamar" | "piezas" | null {
   if (!o.cita) return null;
   if (cta === "reservar" || cta === "cotizar") return cta;

@@ -10,7 +10,7 @@ import { sillaInvitarCobro } from "./acciones-servicios";
 import { subirFoto } from "@/lib/subir-foto";
 import type { Persona, Servicio, SvcPanel } from "@/lib/servicios";
 import { cambiosDePrecio, firmaCambios } from "@/lib/modelo-precios";
-import { citasGuardar, citasModulo, modeloGuardar, servicioGuardar, servicioMover, servicioQuitar, servicioVisible, sillaGuardar, type ServicioIn } from "./acciones-servicios";
+import { citasGuardar, citasModulo, modeloGuardar, servicioGuardar, servicioConCita, servicioMover, servicioQuitar, servicioVisible, sillaGuardar, type ServicioIn } from "./acciones-servicios";
 import type { Ctx, Sec } from "./Panel";
 import { enEspera, esperaCobro } from "./cobro-espera";
 import { ponPrecioNota, ponPrecioTag, sugeridosCatBloques } from "./SugeridosCat";
@@ -36,7 +36,7 @@ import { usd as fp } from "@/lib/dinero-comun";
 const durL = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`);
 const minPositivo = (L: number[]) => { const P = L.filter((v) => v > 0); return P.length ? Math.min(...P) : 0; };
 const first = (n: string) => n.split(" ")[0] ?? n;
-const S = (c: Ctx): SvcPanel => c.svc ?? { rubro: null, sp: null, fiesta: null, trans: null, noche: null, edu: null, ninos: null, dep: null, fe: null, feEdu: null, inm: null, autos: null, model: "emp", rent: null, comm: null, secciones: [], servicios: [], gente: [], pol: { auto: false, resp: 30, dep: 0, cxh: 2, tol: 15, pick: true, exp: 2, corte: 0 }, plazoMin: 4, on: false, off: { svc: null, citas: null } };
+const S = (c: Ctx): SvcPanel => c.svc ?? { porPasar: [], rubro: null, sp: null, fiesta: null, trans: null, noche: null, edu: null, ninos: null, dep: null, fe: null, feEdu: null, inm: null, autos: null, model: "emp", rent: null, comm: null, secciones: [], servicios: [], gente: [], pol: { auto: false, resp: 30, dep: 0, cxh: 2, tol: 15, pick: true, exp: 2, corte: 0 }, plazoMin: 4, on: false, off: { svc: null, citas: null } };
 const MODEL = (c: Ctx): Record<SvcPanel["model"], [string, string]> => ({
   chair: [c.E2("Rentan silla", "Rent chairs"), c.E2("Precio, depósito y confirmación propios de cada persona. La renta la arreglan entre ustedes.", "Each person has their own price, deposit and approval. You settle the rent between you.")],
   comm: [c.E2("A comisión", "On commission"), c.E2("Un precio para todos. El porcentaje queda anotado; el pago lo haces tú.", "One price for everyone. The percentage is on record; you make the payment.")],
@@ -84,8 +84,9 @@ export function serviciosBloques(c: Ctx): Sec {
   if (c.d.pausas.cot != null && ["NEG-AUTO", "NEG-HOGAR", "NEG-TRANS", "NEG-FIESTA"].includes(c.d.cat)) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino pausó tus Cotizaciones: tu página no recibe pedidos de precio nuevos (pre-estimado, presupuesto o precio por escrito); lo ya pedido sigue. Motivo: ${c.d.pausas.cot}`, `To’Latino paused your Quotes: your page takes no new price requests (pre-estimate, quote or written price); existing ones continue. Reason: ${c.d.pausas.cot}`) });
   const nAdm = X.servicios.filter((s) => s.adm != null).length;
   if (nAdm) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`${nAdm === 1 ? "1 servicio lo ocultó" : `${nAdm} servicios los ocultó`} To’Latino: no ${nAdm === 1 ? "sale" : "salen"} en tu página.`, `${nAdm} service${nAdm === 1 ? " was" : "s were"} hidden by To’Latino.`) });
-  if (X.rubro !== "noche") out.push({ type: "rows", k: E2("CÓMO TRABAJA TU NEGOCIO", "HOW YOUR BUSINESS WORKS"), items: [{ icon: "users", t: MODEL(c)[X.model][0], s: MODEL(c)[X.model][1], r: X.model === "chair" && X.rent ? E2(`${fp(X.rent)}/semana`, `${fp(X.rent)}/week`) : X.model === "comm" && X.comm != null ? `${X.comm} %` : undefined, chev: true, onClick: () => c.det("svm") }] });
-  if (X.dijoSilla) out.push({ type: "note", tone: "info", icon: "info", t: E2("Dijiste que rentan su silla. Por ahora quedaste como «Empleados»: tú pones los precios y los depósitos llegan a tu cuenta. Todavía no se puede invitar a cada persona con su propia cuenta. Si pagas por porcentaje, elige «A comisión» arriba.",
+  const tnd = c.d.cat === "NEG-TIENDA";
+  if (X.rubro !== "noche" && !tnd) out.push({ type: "rows", k: E2("CÓMO TRABAJA TU NEGOCIO", "HOW YOUR BUSINESS WORKS"), items: [{ icon: "users", t: MODEL(c)[X.model][0], s: MODEL(c)[X.model][1], r: X.model === "chair" && X.rent ? E2(`${fp(X.rent)}/semana`, `${fp(X.rent)}/week`) : X.model === "comm" && X.comm != null ? `${X.comm} %` : undefined, chev: true, onClick: () => c.det("svm") }] });
+  if (X.dijoSilla && !tnd) out.push({ type: "note", tone: "info", icon: "info", t: E2("Dijiste que rentan su silla. Por ahora quedaste como «Empleados»: tú pones los precios y los depósitos llegan a tu cuenta. Todavía no se puede invitar a cada persona con su propia cuenta. Si pagas por porcentaje, elige «A comisión» arriba.",
     "You said they rent their chairs. For now you are set up as “Employees”: you set the prices and deposits go to your account. You can’t yet invite each person with their own account. If you pay a percentage, choose “On commission” above."),
     cta: E2("Entendido", "Got it"), onCta: () => c.run(() => modeloGuardar(c.d.id, "emp", null, null), E2("Listo: sigues como «Empleados».", "Done: you stay as “Employees”.")) });
   const svc = X.servicios.filter((s) => !s.extra), ex = X.servicios.filter((s) => s.extra);
@@ -100,15 +101,24 @@ export function serviciosBloques(c: Ctx): Sec {
   }
   const L = v === "ext" ? ex : svc;
   out.push(ponPrecioNota(c, X.sug, "svc"));
-  if (!L.length) { out.push({ type: "empty", icon: "scissors", t: v === "ext" ? E2("Sin extras", "No extras") : E2("Aún no tienes servicios", "No services yet"), s: v === "ext" ? E2("Lo que se suma a un servicio: diseño, cejas, toalla caliente…", "What adds to a service: design, brows, hot towel…") : E2("Con nombre, precio y duración ya se puede reservar.", "Name, price and length are enough to book."), cta: E2("Agregar", "Add"), onCta: () => c.det(v === "ext" ? "svc:new:extra" : "svc:new") }); if (v === "svc") out.push(...sugeridosCatBloques(c, X.sug, "svc")); return { blocks: out, ed: null }; }
+  if (!L.length) { out.push({ type: "empty", icon: "scissors", t: v === "ext" ? E2("Sin extras", "No extras") : E2("Aún no tienes servicios", "No services yet"), s: v === "ext" ? tnd ? E2("Lo que se suma a un servicio: corte de uñas, entrega el mismo día…", "What adds to a service: nail trim, same-day service…") : E2("Lo que se suma a un servicio: diseño, cejas, toalla caliente…", "What adds to a service: design, brows, hot towel…") : E2("Con nombre, precio y duración ya se puede reservar.", "Name, price and length are enough to book."), cta: E2("Agregar", "Add"), onCta: () => c.det(v === "ext" ? "svc:new:extra" : "svc:new") }); if (v === "svc") out.push(...pasarACita(c, X), ...sugeridosCatBloques(c, X.sug, "svc")); return { blocks: out, ed: null }; }
   const grupos = v === "ext" ? [{ id: "x", name: { es: E2("EXTRAS · SE SUMAN AL TIEMPO", "EXTRAS · ADD TO THE TIME"), en: "" } }] : X.secciones.filter((s) => L.some((x) => x.sec === s.id));
   for (const g of grupos) {
     const G = v === "ext" ? L : L.filter((x) => x.sec === g.id);
     out.push({ type: "rows", k: v === "ext" ? g.name.es : g.name.es.toUpperCase(), cols: c.desk && c.w >= 1100 && !c.ruta.det ? "repeat(2,minmax(0,1fr))" : undefined, items: G.map((s, j) => fila(c, X, s, j, G.length)) });
   }
+  if (v === "svc") out.push(...pasarACita(c, X));
   if (v === "svc") out.push(...sugeridosCatBloques(c, X.sug, "svc")); // CA-5 · categoría con el catálogo encendido
   if (!c.d.pro) out.push({ type: "note", tone: "warn", t: c.d.citasSinTope ? E2(`Con Free se ven ${c.d.itemsFree} en la página. Tus citas en línea no tienen límite.`, `On Free, ${c.d.itemsFree} show on the page. Your online visits have no limit.`) : E2(`Con Free se ven ${c.d.itemsFree} en la página y hasta ${c.d.tope} pedidos o citas al mes.`, `On Free, ${c.d.itemsFree} show on the page and up to ${c.d.tope} online orders or bookings a month.`), ...ctaPro(c, "Pro") });
   return { blocks: out, ed: null };
+}
+/* TIE-1b · Los servicios que la tienda tiene en sus productos, para que se reserven con cita: un toque y se abre el editor para poner cuánto duran. */
+function pasarACita(c: Ctx, X: SvcPanel): Bloque[] {
+  const { E2, es } = c;
+  if (!X.porPasar.length) return [];
+  return [{ type: "rows", k: E2("YA ESTÁN EN TUS PRODUCTOS · PÁSALOS A CITA", "ALREADY IN YOUR PRODUCTS · MOVE THEM TO BOOKINGS"), items: X.porPasar.map((s) => ({ key: `pc${s.id}`, imgIni: s.name.es.slice(0, 1), imgW: "44px", t: es ? s.name.es : s.name.en || s.name.es,
+      s: E2("Sale de Productos y se reserva con día y hora", "Leaves Products and gets booked by day and time"), r: s.cents ? fp(s.cents) : undefined, tag: E2("PASAR A CITA", "MOVE TO BOOKINGS"), tone: "action",
+      onClick: () => c.run(() => servicioConCita(c.d.id, s.id), E2(`«${s.name.es}» se reserva con cita: pon cuánto dura.`, `“${s.name.en || s.name.es}” is now booked by appointment: set how long it takes.`), () => c.det(`svc:${s.id}`)) })) }];
 }
 function fila(c: Ctx, X: SvcPanel, s: Servicio, j: number, n: number): Fila {
   const { E2 } = c, chair = X.model === "chair", cs = s.hacen.map((h) => h.cents ?? s.cents), lo = cs.length ? Math.min(...cs) : s.cents, hi = cs.length ? Math.max(...cs) : s.cents;
@@ -205,7 +215,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
   if (d.foto) out.push({ type: "note", tone: "info", icon: "image", t: E2("Toca la foto para quitarla.", "Tap the photo to remove it.") });
   const fld = (k: string, prop: "name" | "en" | "desc" | "descEn", max: number, ph?: string, area?: boolean, help?: string): Bloque => ({ type: "field", k, val: d[prop], area, rows: 2, max, ph, help, count: `${d[prop].length}/${max}`, onChange: (v) => setF({ [prop]: v.slice(0, max) } as Partial<FSvc>) });
   out.push({ type: "group", k: E2("NOMBRE Y DESCRIPCIÓN", "NAME AND DESCRIPTION") }, fld(E2("NOMBRE", "NAME"), "name", 50, ex ? E2("Ej. Diseño", "e.g. Design") : rub === "noche" ? E2("Ej. Mesa en la terraza", "e.g. Terrace table") : rub === "trans" ? E2("Ej. Hazleton → Washington Heights", "e.g. Hazleton → Washington Heights") : rub === "fiesta" ? E2("Ej. Sábado · 6 horas", "e.g. Saturday · 6 hours") : rub === "salud" ? E2("Ej. Consulta general", "e.g. General visit") : rub === "pro" ? E2("Ej. Renovar green card", "e.g. Green card renewal") : E2("Ej. Fade", "e.g. Fade")),
-    fld(E2("DESCRIPCIÓN · OPCIONAL", "DESCRIPTION · OPTIONAL"), "desc", 120, ex ? E2("Ej. Líneas o diseño en la nuca", "e.g. Lines or a design at the nape") : rub === "noche" ? E2("Ej. Hasta 6 personas, frente a la pista.", "e.g. Up to 6 people, by the dance floor.") : rub === "trans" ? E2("Ej. Salidas 5 AM, 1 PM y 7 PM desde 15 N Wyoming St.", "e.g. Departures 5 AM, 1 PM and 7 PM from 15 N Wyoming St.") : rub === "fiesta" ? E2("Ej. Salón para 250, mesas, sillas, manteles y pista.", "e.g. Hall for 250, tables, chairs, linens and dance floor.") : rub === "salud" ? E2("Ej. Fiebre, gripe, presión. Te ve un médico o una enfermera practicante.", "e.g. Fever, flu, blood pressure. A doctor or nurse practitioner sees you.") : rub === "pro" ? E2("Ej. Formulario I-90, revisión y envío a USCIS.", "e.g. Form I-90, review and filing with USCIS.") : E2("Ej. Low, mid o high, con navaja", "e.g. Low, mid or high, with razor"), true),
+    fld(E2("DESCRIPCIÓN · OPCIONAL", "DESCRIPTION · OPTIONAL"), "desc", 120, ex ? E2("Ej. Líneas o diseño en la nuca", "e.g. Lines or a design at the nape") : rub === "noche" ? E2("Ej. Hasta 6 personas, frente a la pista.", "e.g. Up to 6 people, by the dance floor.") : rub === "trans" ? E2("Ej. Salidas 5 AM, 1 PM y 7 PM desde 15 N Wyoming St.", "e.g. Departures 5 AM, 1 PM and 7 PM from 15 N Wyoming St.") : rub === "fiesta" ? E2("Ej. Salón para 250, mesas, sillas, manteles y pista.", "e.g. Hall for 250, tables, chairs, linens and dance floor.") : rub === "salud" ? E2("Ej. Fiebre, gripe, presión. Te ve un médico o una enfermera practicante.", "e.g. Fever, flu, blood pressure. A doctor or nurse practitioner sees you.") : rub === "pro" ? E2("Ej. Formulario I-90, revisión y envío a USCIS.", "e.g. Form I-90, review and filing with USCIS.") : c.d.cat === "NEG-TIENDA" ? E2("Ej. Qué incluye y qué debe traer el cliente", "e.g. What it includes and what the customer should bring") : E2("Ej. Low, mid o high, con navaja", "e.g. Low, mid or high, with razor"), true),
     { type: "group", k: E2("EN INGLÉS · OPCIONAL", "IN ENGLISH · OPTIONAL") }, fld(E2("NOMBRE EN INGLÉS", "NAME IN ENGLISH"), "en", 50, E2("Si lo dejas vacío, sale en español.", "Leave empty to show the Spanish one.")));
   if (d.desc.trim()) out.push(fld(E2("DESCRIPCIÓN EN INGLÉS", "DESCRIPTION IN ENGLISH"), "descEn", 120, "", true));
   if (!ex) {
