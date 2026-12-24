@@ -36,7 +36,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   let ok = !!me && me.id === m.uploaded_by;
   if (!ok && m.tk) {
     ok = !!me && me.id === m.tkuser;
-    if (!ok && me && m.tkbiz) ok = (await db().query(`select 1 from business_members where business_id = $1 and user_id = $2 and status = 'active' and (kind = 'owner' or 'all' = any(panel_access))`, [m.tkbiz, me.id])).rowCount === 1;
+    if (!ok && me && m.tkbiz) ok = (await db().query(`select 1 where equipo_hoy_puede($1, $2::uuid, array['all'])`, [m.tkbiz, me.id])).rowCount === 1;
     if (!ok) {
       const s = await staff();
       if (s && s.puede("sop", "ver") && (!s.cities.length || (m.tkcity && s.cities.includes(m.tkcity)))) {

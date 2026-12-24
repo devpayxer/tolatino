@@ -44,17 +44,17 @@ export async function contextoPanel(userId: string, negocio: string, lang: Lang)
   if (typeof negocio !== "string" || !NEG.test(negocio) || negocio.length > 80) return null;
   const m = (await db().query<{ id: string; name: string; city: string; cat: string; categoria: string | null; kind: ContextoPanel["kind"]; access: string[]; mods: string[];
     evt: boolean; plan: string; trial_days: number | null; abierto: boolean | null }>(
-    `select b.id, b.name, b.city_id as city, b.category_id as cat, coalesce(c.name->>$3, c.name->>'es') as categoria, m.kind, m.panel_access as access, b.modules_on as mods,
+    `select b.id, b.name, b.city_id as city, b.category_id as cat, coalesce(c.name->>$3, c.name->>'es') as categoria, m.kind, m.partes as access, b.modules_on as mods,
             coalesce(c.allowed_modules ? 'eventos', false) as evt, coalesce(s.plan, 'free') as plan,
             (select greatest(0, ceil(extract(epoch from x.trial_ends_at - now()) / 86400))::int from subscriptions x where x.business_id = b.id and x.status = 'trial') as trial_days,
             negocio_abierto(b.id, (now() at time zone ci.timezone)::timestamp) as abierto
-       from business_members m join businesses b on b.id = m.business_id join cities ci on ci.id = b.city_id
+       from equipo_hoy m join businesses b on b.id = m.business_id join cities ci on ci.id = b.city_id
        left join categories c on c.id = b.category_id left join business_stats_cache s on s.business_id = b.id
-      where m.business_id = $2 and m.user_id = $1 and m.status = 'active' and b.status <> 'merged'
+      where m.business_id = $2 and m.user_id = $1
       order by (m.kind = 'owner') desc limit 1`, [userId, negocio, lang])).rows[0];
   if (!m) return null;
   const es = lang === "es";
-  const partes = m.kind === "owner" ? ["all"] : m.access ?? [];
+  const partes = m.access;
   const sells = m.mods.some((x) => VENDE.includes(x));
   const aplica = (s: SeccionPanel) => s.needs === "always" || (s.needs === "sells" && sells) || (s.needs === "events" && m.evt)
     || (s.needs === "delivery" && m.cat === "NEG-FOOD" && m.mods.includes("pedidos")) || (s.needs === "licenses" && CON_LICENCIAS.includes(m.cat));

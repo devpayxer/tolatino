@@ -7,6 +7,9 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 23 dic · E-1 · Quién es del equipo (Seguridad · S-68)
+- E-1 (Seguridad · S-68): quién es del equipo hoy y con qué partes se dice en un solo sitio (1240), con su guardián. No cambia ninguna pantalla.
+
 ## 23 dic · Seguridad · S-47 · primera pieza
 - Seguridad · S-47 · primera pieza, hecha.
 

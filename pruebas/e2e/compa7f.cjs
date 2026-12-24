@@ -315,14 +315,16 @@ const FIJA = 'Gracias por escribir a Sabor Dominicano. Ahora estamos cerrados; t
   const Q = '¿Abren el domingo?';
   const SIN_COMPA = [/El Compa contesta por ti/g, /Encendido · fuera de tu horario|Encendido, pero El Compa no está contestando ahora: sale tu respuesta de siempre\.|Apagado\. Contesta horario, menú y cómo pedir con los datos de tu página\.|Lo apagó To’Latino\. Escríbele a Soporte\./g, /ENCENDIDO/g, /Cuando El Compa está encendido, contesta él y no sale la respuesta fija\./g, /Sugerir respuesta con El Compa/g, /Con Pro: contesta horario, menú y cómo pedir cuando tú no puedes\./g, /\bPRO\b/g];
   const limpioC = (t) => { let x = t; for (const re of SIN_COMPA) x = x.replace(re, ''); return norm(x); };
+  // 23 dic · Desde A-2 el panel deja abierta su conexión en vivo: la red nunca queda en silencio ('networkidle' no llega). Se espera a que la pantalla deje de cambiar.
+  const quieto = async (p) => { await p.waitForLoadState('load'); let a = null; for (let i = 0; i < 40; i++) { const t = await p.innerText('main').catch(() => null); if (t && t === a) return; a = t; await new Promise((r) => setTimeout(r, 400)); } throw new Error('la pantalla no deja de cambiar: ' + p.url()); };
   const foto = async () => {
     resetHilo(); await pmD.goto(B + `/cuenta/mensajes/${NEG}`); await caja(pmD).waitFor();
     await hidratado(caja(pmD)); await caja(pmD).fill(Q); await (await hidratado(pmD.getByRole('button', { name: 'Enviar' }))).click();
     ok(await espera(() => !!TH() && filas().length >= 1), 'esperaba: !!TH() && filas().length >= 1'); await dormir(4000);
     await pmD.goto(B + `/cuenta/mensajes/${NEG}`); await caja(pmD).waitFor(); await pmD.waitForTimeout(500);
     const cliente = norm(await pmD.innerText('[data-screen-label="Mi cuenta · chat con el negocio"]')), db = filas().join('¦');
-    await pd.goto(B + `/panel/${NEG}/mensajes`); await pd.waitForLoadState('networkidle'); const lista = limpioC(await pd.innerText('main'));
-    await pd.goto(B + `/panel/${NEG}/mensajes?det=msg:${TH()}`); await pd.waitForLoadState('networkidle'); const det = limpioC(await pd.innerText('main'));
+    await pd.goto(B + `/panel/${NEG}/mensajes`); await quieto(pd); const lista = limpioC(await pd.innerText('main'));
+    await pd.goto(B + `/panel/${NEG}/mensajes?det=msg:${TH()}`); await quieto(pd); const det = limpioC(await pd.innerText('main'));
     return { cliente, db, lista, det };
   };
   sql(`update compa_business_settings set enabled = false where business_id = '${NEG}'`);

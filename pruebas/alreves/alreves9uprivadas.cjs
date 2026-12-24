@@ -22,8 +22,8 @@ const casos = [
   // (c) El permiso: sin mirar el estado o la dirección de la fila, un dueño de la operación menos, cualquier miembro, el equipo sin caso o sin ciudad.
   [G, FP, "x.private and x.status = 'visible' and x.purged_at is null and x.url = '/api/medios/privada/' || $1::text", "x.status = 'visible'"],
   [G, FP, "    union all select r.user_id, r.business_id, r.operation_id from m join rentals r on m.owner_kind = 'user' and r.damage_photo = m.id\n", ''],
-  [G, FP, "bm.status = 'active' and bm.panel_off_at is null", "bm.status = 'active'"],
-  [G, FP, " or 'ord' = any(bm.panel_access)))", " or true))"],
+  [G, FP, "exists (select 1 from equipo_hoy e where e.business_id in", "exists (select 1 from business_members e where e.business_id in"],
+  [G, FP, "e.partes && array['all', 'ord']::text[]) as negocio", 'true) as negocio'],
   [G, FP, "      where q.status = 'open' and (", "      where ("],
   [G, FP, '    if (!e.colas.includes(c.cola) || (e.ciudades.length && !(c.ciudad && e.ciudades.includes(c.ciudad)))) continue;\n', ''],
   [G, FP, '    if (c.salud && !(await e.vidrio(c.ref))) continue;\n', ''],

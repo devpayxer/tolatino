@@ -148,8 +148,8 @@ export async function confianza(userId: string, R: ReglasFotos): Promise<boolean
   if (!R.c4.on) return false;
   return !!(await db().query<{ v: boolean }>(
     `select exists (
-       select 1 from business_members bm join businesses b on b.id = bm.business_id
-        where bm.user_id = $1 and bm.status = 'active' and bm.kind in ('owner', 'staff') and b.status = 'active'
+       select 1 from equipo_hoy bm join businesses b on b.id = bm.business_id
+        where bm.user_id = $1 and bm.kind in ('owner', 'staff') and b.status = 'active'
           and (exists (select 1 from business_stats_cache s where s.business_id = b.id and s.verified)
                or exists (select 1 from claims cl where cl.business_id = b.id and cl.status = 'approved')
                or exists (select 1 from licenses l where l.business_id = b.id and l.status = 'valid'))

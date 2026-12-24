@@ -23,8 +23,8 @@ export default async function Page() {
       `select b.id, b.name, b.category_id as cat, b.address as addr, coalesce(s.plan, 'free') = 'pro' as pro, c.name as ciudad,
               to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as hoy, c.timezone as tz,
               (select x.url from media x where x.owner_kind = 'business' and x.owner_id = b.id and x.status = 'visible' order by x.sort limit 1) as foto
-         from business_members m join businesses b on b.id = m.business_id join cities c on c.id = b.city_id left join business_stats_cache s on s.business_id = b.id
-        where m.user_id = $1 and m.status = 'active' and b.status not in ('merged', 'closed') and (m.kind = 'owner' or 'evt' = any(m.panel_access) or 'all' = any(m.panel_access))
+         from equipo_hoy m join businesses b on b.id = m.business_id join cities c on c.id = b.city_id left join business_stats_cache s on s.business_id = b.id
+        where m.user_id = $1 and b.status <> 'closed' and m.partes && array['all', 'evt']::text[]
         order by (m.kind = 'owner') desc, b.created_at limit 12`, [u.id])).rows;
     orgs = await Promise.all(B.map(async (b) => ({ ...b, formatos: await formatosDe(b.cat), bloqueado: (await organizadorDe(b.id)).bloqueado })));
   }

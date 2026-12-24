@@ -93,7 +93,7 @@ const casos = [
   [AE, '    if (!L.rowCount) return no(', '    if (false) return no(', 'cerrar sin líneas de alcohol', 'sin líneas de alcohol que devolver'],
   [AE, "where o.number = $2 and d.user_id = $1::uuid and d.status = 'active'", "where o.number = $2 and d.status = 'active'", 'cualquier repartidor declara la vuelta de otro', 'volverConAlcohol: solo SU repartidor'],
   [AE, 'from operations o where o.business_id = $1 and o.number = $2 and o.alcohol', 'from operations o where o.number = $2 and o.alcohol', '«Volvió» de otro negocio', 'volvioALaTienda: la confirma solo el equipo de ESE negocio'],
-  [AE, "(m.kind = 'owner' or m.panel_access && array['all', 'ord']::text[])) as puede,\n", "(true)) as puede,\n", '«Volvió» sin «Hoy y pedidos»', 'volvioALaTienda: la confirma solo el equipo de ESE negocio'],
+  [AE, "equipo_hoy_puede(o.business_id, $3::uuid, array['ord']) as puede,\n", "true as puede,\n", '«Volvió» sin «Hoy y pedidos»', 'volvioALaTienda: la confirma solo el equipo de ESE negocio'],
   [AE, '  if (!o.puede || o.cli === actorId) return no(', '  if (o.cli === actorId && false) return no(', 'el cliente confirma la vuelta', 'volvioALaTienda: la confirma solo el equipo de ESE negocio'],
   [AE, '  if (o.mode === "delivery" && o.drv && !o.vuelta && !o.vieja) return no(', '  if (false) return no(', 'el negocio cierra sin el aviso del repartidor', 'a domicilio, después del aviso de SU repartidor'],
   [AE, "v.checked_at < now() - make_interval(mins => cfg_int('alcohol_vuelta_espera_min'))", 'true', 'cerrar sin aviso sin esperar (atajo)', 'a domicilio, después del aviso de SU repartidor'],
