@@ -445,7 +445,7 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
       const tv = await tarjetaParaCobrar(userId, pm);
       if (!tv.ok) { await c.query("rollback"); return no(tv.mensaje.es, tv.mensaje.en); }
       const cliente = await pasarela.cliente(userId, pm).catch(() => null);
-      ret = await pasarela.retener({ centavos: dep, comision: fee, destino: quien.cuenta, pm, cliente, idem: `cita-${f.clave}-${dep}-${pm.slice(-24)}`, usuario: { id: userId, negocio: P.x.id, ciudad: P.x.city }, meta: { appointment: numero, business_id: P.x.id } });
+      ret = await pasarela.retener({ centavos: dep, comision: fee, destino: quien.cuenta, pm, cliente, idem: `cita-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: P.x.id, ciudad: P.x.city }, meta: { appointment: numero, business_id: P.x.id } });
       if (!ret.ok) { await c.query("rollback"); return no(ret.mensaje.es, ret.mensaje.en, { tarjeta: true }); }
       retenido = { pi: ret.pi, que: { es: `Cita ${numero} (se retuvo el depósito y no se guardó)`, en: `Appointment ${numero} (deposit held and not saved)` }, monto: dep, persona: userId, negocio: P.x.id, ciudad: P.x.city };
       if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }

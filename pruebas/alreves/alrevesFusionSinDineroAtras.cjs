@@ -8,6 +8,7 @@ const casos = [
   [D, 'from driver_balances b where', 'from users b where', 'DINERO.saldo: ya no mira driver_balances'],
   [D, 'from driver_payouts y where', 'from users y where', 'DINERO.pago: ya no mira driver_payouts'],
   [D, 'from driver_adjust_requests a where', 'from users a where', 'DINERO.ajuste: ya no mira driver_adjust_requests'],
+  [D, 'from reservation_guarantees g where', 'from users g where', 'DINERO.mesa: ya no mira reservation_guarantees'],
   [D, "then 'premio' end", "then 'nada' end", 'DINERO.premio: la fusión dejó de mirarlo'],
   [D, 'from mandao_recurrences m where', 'from users m where', 'DINERO.semanal: ya no mira mandao_recurrences'],
   [D, "then 'retencion' end", "then 'otra' end", 'DINERO.retencion: la fusión dejó de mirarlo'],

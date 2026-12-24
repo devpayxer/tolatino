@@ -144,10 +144,10 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
        left join businesses b on b.id = c.business_id
       where c.number = $1 and ${CIUDAD("$2")} and not caso_reservado(c.id, $3::uuid)`, [numero, s.cities, s.id])).rows[0];
   if (!c) return null;
+  await anotarLectura(s, "support_case", c.num, c.ciudad);
   await (await import("./rastro-lectura")).rastroLectura(s.id, { kind: "support_thread", id: c.num, city: c.ciudad, por: `Soporte · ${c.num}` }); // S-73 · el rastro, antes de leer
   // S-73 · Resuelto (o unido a otro): el resumen y cómo se resolvió; el hilo, con el motivo vigente de quien mira.
   const tapado = ["resolved", "merged"].includes(c.status) && !(await (await import("./rastro-lectura")).motivoVigente(s.id, c.num));
-  await anotarLectura(s, "support_case", c.num, c.ciudad);
   const [lecturas, M, P, R, H, mac, U, tope, hs] = await Promise.all([
     lecturasDe("support_case", c.num),
     qAcceso<MsjEquipo>({ equipo: s.id }, 
