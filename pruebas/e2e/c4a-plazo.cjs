@@ -75,8 +75,10 @@ require('../lib/c4a-comun.cjs')('Plazo').then((T) => T.correr(async () => {
     ok(await vivas() === 1 && (await q1(`select count(*)::int as n from operations where user_id = $1::uuid and status = 'pending'`, [U])).n === 1, 'una sola retención, la del que entró', await vivas());
     const g = await conT(visto); ok(!g.ok && await vivas() === 1, 'otro más tampoco, y no retiene nada', g);
     if (si[0]) { await vence(si[0].numero); await LP.vencer({ numero: si[0].numero }); const A = await T.avisos(si[0].numero, 'ord_exp'); ok(await vivas() === 0 && A.length === 1 && /se soltó la retención de \$/.test(J(A[0].body)), 'al vencer se suelta y el aviso dice cuánto', A); }
-    const X = await local([['00:00', '00:00']]), W = await T.persona('Clienta'); for (let i = 0; i < 8; i++) await T.pedido(X.F, W, { st: 'confirmed', prog: 300 }); await q(`update operations set sent_at = now() - interval '30 hours' where user_id = $1::uuid`, [W]);
-    const v = await manda(W, X); ok(!v.ok && /por delante/.test(v.msg.es), 'ocho por delante en el mismo negocio: lo dice', v); }
+    const X = await local([['00:00', '00:00']]), W = await T.persona('Clienta'), lista = (t) => q(`update operations set ready_at = now() + $2::interval where user_id = $1::uuid`, [W, t]);
+    for (let i = 0; i < 8; i++) await T.pedido(X.F, W, { st: 'confirmed' }); await q(`update operations set sent_at = now() - interval '30 hours' where user_id = $1::uuid`, [W]); await lista('2 hours');
+    const v = await manda(W, X); ok(!v.ok && /por delante en .*Podrás pedir otro cuando recibas/.test(v.msg.es) && !/[Cc]ancel/.test(v.msg.es + v.msg.en), 'ocho aceptados sin hora programada y todavía por estar listos: el noveno no, y no le manda cancelar', v);
+    await lista('-1 day'); const v2 = await manda(W, X); ok(v2.ok, 'los mismos ocho, que debían estar listos ayer y nadie cerró: el noveno entra', v2); }
 
   console.log('11, 12 y 13 · Va tarde, cerrar por hoy y DoorDash');
   { const U = await T.persona('Clienta'), BA = T.L('canales/barrido'), t = await T.pedido(D.F, U, { listo: -60 }), ap = await T.pedido(D.F, U, { listo: 40 }); await q(`update operations set extra_min = 45, ready_at = ready_at + interval '45 minutes' where id = $1::bigint`, [t.id]); await q(`update operations set ready_at = now() + interval '30 minutes', extra_min = 30 where id = $1::bigint`, [t.id]);

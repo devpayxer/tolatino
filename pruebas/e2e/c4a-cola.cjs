@@ -18,5 +18,5 @@ require('../lib/c4a-comun.cjs')('Cola').then((T) => T.correr(async () => {
   for (let i = 0; i < 24; i++) await p(F, { hace: 6 + (i % 3) }); r = await todas(S(['hzl']));
   ok((await C.sinContestar(S(['hzl']))).filas.length === 20 && new Set(r.F.map((x) => x.num)).size === r.F.length && r.F.length === r.total, `por páginas de 20, sin repetir ni saltar (${r.F.length})`, r.total);
   ok(r.F.every((x, i, L) => !i || L[i - 1].at <= x.at), 'primero el que espera más'); ok((await C.sinContestar(S(['hzl']), "x'; --")).filas.length === 20, 'una página inventada empieza de cero');
-  ok((await q1(`select indisvalid as v from pg_index where indexrelid = 'operations_sin_contestar_idx'::regclass`)).v, 'con su índice');
+  ok((await q1(`select indisvalid as v from pg_index where indexrelid = 'operations_por_contestar_idx'::regclass`)).v, 'con su índice');
 }));

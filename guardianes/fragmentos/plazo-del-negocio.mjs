@@ -43,7 +43,7 @@ const POR_RELOJ = {
   "mercado.ts › crearPedidoMercado": [1, PRODUCTOS],
 };
 // Reciben el plazo ya calculado: en la misma función se ve de dónde sale.
-const RECIBE = { "apartados-encargo.ts › encargar": /reservarEncargo\(/, "visitas-inm.ts › pedirVisita": /const p = await plazo\(c, x\.id, ini\);/ };
+const RECIBE = { "apartados-encargo.ts › encargar": /const res = await reservarEncargo\(c,[\s\S]*const plan = res\.plan,(?![\s\S]*respondBy\s*[:=])/, "visitas-inm.ts › pedirVisita": /const p = await plazo\(c, x\.id, ini\);/ };
 const CUENTA = /\bplazo_(?:negocio|cita|ayuda)\(|\$\{PLAZO_(?:CITA|CAMBIO|HORAS)\(/, SUMA = /\bnow\(\)(?:::\w+)?\s*\+/;
 const ESCRIBE = /insert\s+into\s+[a-z_]+\s*\([^)]*\brespond_by\b[^)]*\)|\brespond_by\s*=(?!\s*null\b)/gi;
 // Las pantallas de una cita. En la Ayuda y la reseña el número viene de la base: ahí solo se niega el escrito a mano. «~15 min» es lo que suele tardar, no un plazo.
@@ -76,6 +76,13 @@ export function plazoDelNegocioCuentaAbierto({ existsSync, falla, sinComent, arc
   const E = `${L}encargos.ts`, e = existsSync(E) ? sinComent(E) : "", de = (n) => { const i = e.indexOf(`function ${n}(`); return i < 0 ? "" : e.slice(i, e.indexOf("\n}", i)); };
   if (!/PLAZO_HORAS = [^\n]*\n?[^\n]*from plazo_negocio\([^\n]*least\(\$\{tope\}, cita_tope_envio\(now\(\)\)\)/.test(p)) falla(G, P, 0, "PLAZO_HORAS pide el plazo a la cuenta de la base y no pasa de lo que aguanta lo retenido");
   if (!/\$\{PLAZO_HORAS\([^\n]*"p\.prep"\)\} as resp/.test(de("plazos")) || !/\$\{PLAZO_HORAS\(/.test(de("dias"))) falla(G, E, 0, "un encargo: hasta cuándo contesta el negocio y las fechas que se ofrecen salen de PLAZO_HORAS");
+  const AE = `${L}apartados-encargo.ts`, ae = existsSync(AE) ? sinComent(AE) : "";
+  if (!/scheduled_at, ready_at, respond_by,[^`]*\$5::timestamptz, \$5::timestamptz, \$6::timestamptz,[^`]*`,\s*\[numero, T\.ciudad, f\.negocio, userId, plan\.para, plan\.respondBy,/.test(ae) || !/await plazos\(c, \{ negocio: x\.negocio,/.test(de("reservarEncargo"))) falla(G, AE, 0, "encargar guarda como respond_by el del plan que calculó la base (encargos.ts › reservarEncargo → plazos)");
+  // Un pedido de Comida: PEDIDO_MIN es el único número, el tope no pasa de la hora prometida y, al vencer, la persona siempre recibe su aviso.
+  const PE = `${L}pedir.ts`, pe = existsSync(PE) ? sinComent(PE) : "", PS = `${L}pedidos.ts`, ps = existsSync(PS) ? sinComent(PS) : "", AC = `${N}acciones-pedido.ts`, ac = existsSync(AC) ? sinComent(AC) : "";
+  if (!/export const PEDIDO_MIN = \d+;/.test(p) || !/plazo_negocio\(\$3, now\(\), \$\{PEDIDO_MIN\},/.test(pe) || !/plazo_negocio\(\$1, now\(\), \$\{PEDIDO_MIN\},/.test(p) || !/est\.now\) \+ PEDIDO_MIN \+ 1;/.test(pe) || !/"biz_req", \{[^\n]*min: PEDIDO_MIN, \.\.\.\(await venceDeAviso\(r\.numero\)\)/.test(ac) || /plazo_negocio\([^)]*now\(\), \d/.test(pe)) falla(G, PE, 0, "los minutos para contestar un pedido salen de PEDIDO_MIN (lib/plazo-negocio.ts), sin escribir el número aparte");
+  if (!/if \(x\.programado == null\) return Math\.max\(minimo, est\.now \+ est\.readyMin \+ x\.extra\);\s+return Math\.min\(x\.programado, Math\.max\(minimo, x\.programado - /.test(pe)) falla(G, PE, 0, "topeResponder: el plazo de un pedido programado nunca pasa de la hora prometida");
+  if (!/for \(const \{ id, num, enc \} of vencidos\) await \(enc \? \(await import\("\.\/encargos-ciclo"\)\)\.avisarEncargoVencido\(id\) : \(await import\("\.\/avisos"\)\)\.avisarPedido\(num, "ord_exp"\)\);/.test(ps)) falla(G, PS, 0, "al vencer un pedido, la persona siempre recibe su aviso (ord_exp o el del encargo), también en efectivo");
   // (2)
   for (const f of archivos.filter((x) => /^packages\/db\/migrations\/\d{4}_.*\.sql$/.test(x) && existsSync(x))) {
     const q = readFileSync(f, "utf8").replace(/--[^\n]*/g, "");

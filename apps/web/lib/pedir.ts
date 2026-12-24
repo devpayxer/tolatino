@@ -475,16 +475,16 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     // 23 dic · Un envío anterior que se quedó sin respuesta (sin señal) sí pudo ser un pedido: si lo fue, la persona va a ese; nunca nace un segundo con otro monto.
     const antes = await pedidoDeOtroIntento(c, userId, p.clave, p.anteriores);
     if (antes) { await c.query("rollback"); return { ok: true, numero: antes }; }
+    // 9dd-10 · El monto cambió y la pantalla manda otra clave: la verificación del banco del intento anterior (3-D Secure, retenida a su nombre) se suelta
+    // ya, con el candado del negocio puesto (un envío con la clave vieja espera detrás), y queda anotada (cobros › soltarVerificacionVieja). Antes quedaba
+    // retenida hasta que la soltaba el barrido.
+    if (typeof p.anterior === "string" && UUID.test(p.anterior) && p.anterior !== p.clave) await soltarVerificacionVieja(c, userId, p.anterior);
     // Regla 13 de plazo-del-negocio.md · Cuántos pedidos puede tener una persona (Comida, también los encargos): después del candado del negocio (esta función toma el de la
     // persona) y antes de anotar, apartar o retener nada.
     const nombreNeg = (await c.query<{ name: string }>(`select name from businesses where id = $1`, [p.negocio])).rows[0]?.name;
     if (nombreNeg == null) { await c.query("rollback"); return no("Ese negocio no existe.", "That business does not exist."); }
     const topeP = await topePersona(c, userId, { id: p.negocio, name: nombreNeg }, "order");
     if (topeP) { await c.query("rollback"); return no(topeP.es, topeP.en); }
-    // 9dd-10 · El monto cambió y la pantalla manda otra clave: la verificación del banco del intento anterior (3-D Secure, retenida a su nombre) se suelta
-    // ya, con el candado del negocio puesto (un envío con la clave vieja espera detrás), y queda anotada (cobros › soltarVerificacionVieja). Antes quedaba
-    // retenida hasta que la soltaba el barrido.
-    if (typeof p.anterior === "string" && UUID.test(p.anterior) && p.anterior !== p.clave) await soltarVerificacionVieja(c, userId, p.anterior);
     // P-2 · ¿Va algo por encargo? Lo dice la base, no la pantalla: un producto por encargo nunca entra como pedido de hoy.
     const ids = [...new Set(lineas.map((l) => String(l?.item ?? "")))].filter((x) => ID.test(x));
     const deEncargo = !!p.encargo || !!(await c.query(`select 1 from item_encargo where business_id = $1 and enabled and item_id = any($2::bigint[]) limit 1`, [p.negocio, ids])).rowCount;

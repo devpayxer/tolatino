@@ -16,6 +16,11 @@ const casos = [
   [L + 'pedir.ts', "coalesce($33::timestamptz, (select vence from z))", "coalesce($33::timestamptz, now() + interval '10 minutes')", cuenta('pedir.ts › crearPedido')],
   [L + 'encargos.ts', '${PLAZO_HORAS("$6::text", "$5", "p.prep")} as resp', 'least(now() + make_interval(hours => $5::int), p.prep) as resp', 'salen de PLAZO_HORAS'],
   [L + 'plazo-negocio.ts', 'least(${tope}, cita_tope_envio(now()))', '${tope}', 'PLAZO_HORAS pide el plazo'],
+  [L + 'pedir.ts', 'plazo_negocio($3, now(), ${PEDIDO_MIN},', 'plazo_negocio($3, now(), 10,', 'salen de PEDIDO_MIN'],
+  [A + 'n/[id]/acciones-pedido.ts', 'min: PEDIDO_MIN,', 'min: 10,', 'salen de PEDIDO_MIN'],
+  [L + 'pedir.ts', 'return Math.min(x.programado, Math.max(minimo,', 'return Math.max(x.programado, Math.max(minimo,', 'nunca pasa de la hora prometida'],
+  [L + 'pedidos.ts', 'await (enc ? (await import("./encargos-ciclo")).avisarEncargoVencido(id)', 'if (enc) await (enc ? (await import("./encargos-ciclo")).avisarEncargoVencido(id)', 'la persona siempre recibe su aviso'],
+  [L + 'apartados-encargo.ts', 'plan.para, plan.respondBy,', 'plan.para, f.respondBy,', 'encargar guarda como respond_by el del plan'],
   // Un plazo nuevo donde no había, y uno más en una función que ya está en la lista.
   [L + 'envios.ts', 'confirmed_at = now(), respond_by = null,', "confirmed_at = now(), respond_by = now() + interval '3 hours',", cuenta('envios.ts › aceptarPrecio')],
   [L + 'viajes.ts', "status = 'change_proposed', answered_at = now(), respond_by = least(now() + interval '24 hours', scheduled_at),", "status = 'change_proposed', answered_at = now(), respond_by = scheduled_at, respond_by = least(now() + interval '24 hours', scheduled_at),", cuenta('viajes.ts › responderViaje')],

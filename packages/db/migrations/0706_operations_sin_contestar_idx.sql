@@ -6,4 +6,4 @@
 -- Vuelta atrás: la app anterior no depende de su forma; puede quedarse. Nada se borra.
 set lock_timeout = '5s';
 set statement_timeout = '5min';
-create index concurrently if not exists operations_sin_contestar_idx on operations ((coalesce(answer_from, sent_at)), id) where status = 'pending' and kind in ('order', 'market_order') and not mayoreo;
+create index concurrently if not exists operations_por_contestar_idx on operations ((coalesce(answer_from, sent_at)), id) where status = 'pending' and kind in ('order', 'market_order') and not mayoreo;
