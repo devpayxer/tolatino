@@ -2506,6 +2506,12 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9k** · Pruebas que dependen de la hora (24 dic): visita-cambiar falló a las 23:56 de Pensilvania y pasó después de medianoche (mirar primero si es la app al cruzar el día); compa7e compara dos fotos de Hoy y «AHORA» puede pasar a «HACE…» entre una y otra.
 - [ ] **→ 9k** · Rojas una vez y verdes al repetir en base limpia, sin causa (24 dic): din9paga y prov9v.
 - [ ] **→ 9k** · Pruebas de Fiestas (24 dic): fiestas-sin-cambios sale roja (26/27) si alta-respuestas corrió antes en la misma base: compara también el negocio que esa prueba dejó publicado, y su servicio, creado con el catálogo encendido, pide ubicación al encenderlo. En base recién sembrada da 27/27. Que la foto mire solo negocios de la semilla.
+- [ ] **→ 9k** · Reseñas: cuando S-97 esté en main, una sola lista de categorías con aviso neutro (hoy también la llevan resenas.ts, partes-cierre.ts y negocio-se-fue.ts).
+- [ ] **→ 9k** · Videos retenidos: validar en otra migración `media_owner_kind_check` y `media_video_quitado` (1129); decidir cuánto se guardan los archivos de una subida de video que no terminó; probar a la vez retener un video y borrar la cuenta; revisar cada cierto tiempo las copias aparte que no tengan su fila.
+- [ ] **→ 9k** · Videos: medir videos_por_conciliar con 50 000 videos. Con un iPhone real, comprobar que el video privado del panel se puede adelantar.
+- [ ] **→ fase 9** · Probar el vaciado real de Cloudflare con un video pedido por partes.
+- [ ] **→ 9k** · Camión de comida: pone su lugar en Panel › Dirección y mapa, que pide calle, número y código postal. DoorDash deja al camión cambiar de lugar cada día o compartir su GPS; aquí falta.
+- [ ] **→ 9k** · Mercados: una disputa perdida no sale en «devuelto» de Transacciones; si la conciliación corre con una retención de más a medio soltar, sale como diferencia; mientras el mercado corrige, la línea del cliente enseña el peso nuevo con el precio estimado; la Ayuda del equipo suma los cobros del mercado sin prueba propia.
 - [ ] **→ 9k** · INESTABLE, causa desconocida · a2-ui-panel en iPhone SE con WebKit (24 dic). Dueño: Arreglos, con el CI (aquí no hay WebKit). En 51476341837 falló «y vuelve a sonar»
       (con arreglo ya hecho); en 51569437108, dos veces, «Sin conexión en vivo… cada 15 segundos y no suena». En Chromium a ese ancho y en iPad pasa. Si vuelve a fallar, la prueba dice qué
       enseñaba la franja, cuántas veces se reconectó y qué le contestaron.
