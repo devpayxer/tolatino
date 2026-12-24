@@ -7,8 +7,10 @@ const OUT = ENT.S + '/cap/', B = ENT.B, F = 'iglesias.turnos';
 const PSQL = `docker exec -i ${ENT.DB} psql -v ON_ERROR_STOP=1 -U tolatino -d tolatino -qAt`;
 const sql = (q) => execSync(PSQL, { input: q, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
 const luego = (q) => new Promise((r) => { const h = exec(PSQL, (e, out, er) => r(e ? `ERROR ${er}` : out.trim())); h.stdin.end(q); });
+// La firma (0469) la pone el dueño de la base con la llave de prueba, en la misma transacción, antes de volverse tolatino_app.
 // Como la app: la SESIÓN de tolatino_app (acceso_es_dueno() mira session_user: con «set role» seguiría siendo el dueño) y quién pide, en su transacción. La última línea es la respuesta.
-const tx = (quien, q) => `set session authorization tolatino_app; begin; select set_config('tolatino.acceso', '${quien}', true); ${q}; commit;`;
+const tx = (quien, q) => `begin; select 'quien:' || set_config('tolatino.acceso', '${quien}', true) || left(set_config('tolatino.acceso_firma', (select encode(hmac(convert_to('${quien}|' || pg_backend_pid() || '|' || (extract(epoch from now()) * 1000000)::bigint, 'UTF8'), llave, 'sha256'), 'hex') from acceso_llave where id = 1), true), 0);
+  set session authorization tolatino_app; ${q}; commit;`;
 const como = (quien, q) => { const L = sql(tx(quien, q)).split('\n'); return L.slice(1).join('\n'); };
 const falla = (quien, q) => { try { como(quien, q); return ''; } catch (e) { return String(e.stderr); } };
 const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ✓', m); };
@@ -92,8 +94,8 @@ const HOY = `hoy_en_ciudad('hzl')`;
     sql(`update business_members set aid_list = true where id = '${mStaff}'`); ok(/no entra aquí/.test(falla(`usuario:${staff}`, `select * from aid_turnos_hoy('${N}', '${staff}')`)), 'quien es del equipo de To\'Latino no entra ni con permiso');
     ok(como(`usuario:${puerta}`, `select aid_turno_llego('${N}', '${puerta}', '${turno(caro)}')`) === 'no', 'mañana no se marca hoy');
     ok(como(`usuario:${puerta}`, `select aid_turno_llego('${N}', '${puerta}', '${hoyId}')`) === 'ok', '«Llegó» vale ese día aunque pasara su hora (regla 3)');
-    sql(`update business_members set panel_off_at = now() where id = '${mPuerta}'`); ok(/sin permiso/.test(falla(`usuario:${puerta}`, `select * from aid_turnos_hoy('${N}', '${puerta}')`)), 'permiso retirado: al recargar ya no ve nada');
-    sql(`update business_members set panel_off_at = null where id = '${mPuerta}'`); ok(sql(`select aid_list from business_members where id = '${mPuerta}'`) === 'f', 'y si vuelve, se lo dan otra vez');
+    sql(`update business_members set panel_off_at = now(), panel_off_by = '${dueno}', panel_off_reason = 'Prueba' where id = '${mPuerta}'`); ok(/sin permiso/.test(falla(`usuario:${puerta}`, `select * from aid_turnos_hoy('${N}', '${puerta}')`)), 'permiso retirado: al recargar ya no ve nada');
+    sql(`update business_members set panel_off_at = null, panel_off_by = null, panel_off_reason = null where id = '${mPuerta}'`); ok(sql(`select aid_list from business_members where id = '${mPuerta}'`) === 'f', 'y si vuelve, se lo dan otra vez');
 
     console.log('Hoy es el de la ciudad');
     ok(sql(`select fecha_en_ciudad('hzl', '2027-01-15 00:30+00')`) === '2027-01-14', 'a las 7:30 PM en Pensilvania todavía es hoy');
@@ -142,7 +144,7 @@ const HOY = `hoy_en_ciudad('hzl')`;
 
     console.log('Aviso de dos horas antes');
     const en = (u, min) => sql(`insert into aid_turns (business_id, city_id, on_date, at_min, user_id, nick, people, purge_at, created_at) select '${N}', 'hzl', x::date, extract(hour from x) * 60 + extract(minute from x), '${u}', 'Aviso', 1, x::date + 7, now() - interval '1 day' from (select now() at time zone 'America/New_York' + interval '${min} minutes' as x) z returning at_min`);
-    sql(`delete from aid_turns where user_id in ('${ana}', '${beto}'); delete from notifications where user_id in ('${ana}', '${beto}') and tpl = 'turno_hora'`);
+    sql(`delete from aid_turns where user_id in ('${ana}', '${beto}'); select aid_avisos_fuera('${ana}', null); select aid_avisos_fuera('${beto}', null)`);
     const hm = Number(en(ana, 90)); en(beto, 180); barrer();
     const esperado = `Tu turno es ${Math.floor(hm / 60) % 12 === 1 ? 'a la' : 'a las'} ${Math.floor(hm / 60) % 12 || 12}`;
     ok(await espera(() => sql(`select count(*) from notifications where user_id = '${ana}' and tpl = 'turno_hora'`) === '1'), 'a hora y media, sale');
@@ -155,7 +157,7 @@ const HOY = `hoy_en_ciudad('hzl')`;
     const c1 = await cifras(); sql(`insert into notifications (user_id, tpl, title, body, push_status, opened_via) select '${ana}', 'turno_hora', 'x', 'x', 'enviado', 'push' from generate_series(1, 7)`); const c2 = await cifras();
     ok(c1.hoy === c2.hoy && JSON.stringify(c1.dia) === JSON.stringify(c2.dia), 'siete avisos de turno no mueven ningún total');
     ok(!c2.tpl.some((x) => /^turno_/.test(x)) && c2.n7.length === 2 && c2.n7.every((x) => x === null), 'ni salen por plantilla');
-    sql(`delete from notifications where user_id = '${ana}' and tpl = 'turno_hora'; delete from aid_turns where user_id in ('${ana}', '${beto}')`);
+    sql(`select aid_avisos_fuera('${ana}', null); delete from aid_turns where user_id in ('${ana}', '${beto}')`);
 
     console.log('10 · Auditoría y registros');
     { const dicho = [], ce = console.error; console.error = (...a) => dicho.push(a.join(' '));
