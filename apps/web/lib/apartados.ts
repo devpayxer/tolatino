@@ -592,7 +592,7 @@ export async function apartadoCliente(userId: string, numero: string, a: QueClie
   }
   if (a?.que === "cancelar") {
     const ok = await tx(async (c) => {
-      const u = await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'user', updated_at = now() where id = $1::bigint and status in ('pending', 'change_proposed', 'confirmed') and stage <> 'on_the_way'`, [x.op]);
+      const u = await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'user', updated_at = now() where id = $1::bigint and status in ('pending', 'change_proposed', 'confirmed') and stage is distinct from 'on_the_way'`, [x.op]);
       if (!u.rowCount) return false;
       await devolverStock(c, x.op);
       await cerrarPropuestas(c, x.op, "declined");
@@ -746,7 +746,7 @@ export async function apartadoNegocio(negocio: string, numero: string, a: QueNeg
     const t = String((a as { track?: string | null }).track ?? "").trim().slice(0, 300);
     if (t) { let okU = false; try { const z = new URL(t); okU = z.protocol === "https:" && !!z.hostname; } catch { okU = false; } if (!okU) return no("Pega el enlace completo del seguimiento (empieza con https://).", "Paste the full tracking link (starts with https://)."); }
     const u = await tx(async (c) => {
-      const u = await c.query(`update operations set stage = 'on_the_way', details = details || jsonb_build_object('shipped_at', now(), 'tracking', nullif($2, '')), updated_at = now() where id = $1::bigint and status = 'confirmed' and mode = 'delivery' and stage <> 'on_the_way'`, [x.op, t]);
+      const u = await c.query(`update operations set stage = 'on_the_way', details = details || jsonb_build_object('shipped_at', now(), 'tracking', nullif($2, '')), updated_at = now() where id = $1::bigint and status = 'confirmed' and mode = 'delivery' and stage is distinct from 'on_the_way'`, [x.op, t]);
       if (!u.rowCount) return u;
       await ev(c, x.op, "on_the_way", "business", actorId, { es: t ? "Lo envió · con enlace de seguimiento" : "Lo envió", en: t ? "Shipped · with tracking link" : "Shipped" });
       await alGuardar?.(c);

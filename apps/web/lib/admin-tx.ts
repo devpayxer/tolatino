@@ -48,7 +48,7 @@ export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin sali
   // 4p: pedido del mercado (estimado, retenido; lo cobrado y liberado salen de pago/devuelto/cob).
   mEst: number | null; mRet: number | null;
   // 4q–4r: apartado de Tiendas: tallas, envío y plan (pagado / total / estado).
-  tallas: string | null; lay: { st: string; total: number; pagado: number } | null;
+  tallas: string | null; lay: { st: string; total: number; pagado: number; tienda: number /* lo pagado en la tienda */ } | null;
   // P-1 · Apartado: pagado en línea para recoger (o que lo era y pasó a la caja) y su impuesto. Nunca el código.
   apt: { linea: boolean; caja: boolean; imp: number; plan: boolean } | null;
   // 4v: fiesta (día, invitados, versión del acuerdo, quién canceló y si el depósito se quedó).
@@ -158,10 +158,11 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
                 'v', (select max(q.version) from private_event_quotes q join private_event_acceptances a on a.quote_id = q.id where q.operation_id = o.id), 'n', (select count(*)::int from private_event_quotes q where q.operation_id = o.id),
                 'cierre', coalesce(o.cancel_reason, o.status_detail), 'perdio', ${QUEDO}, 'det', o.status_detail) end as ep,
               case when o.kind = 'hold' then jsonb_build_object('linea', (o.details->>'como' in ('pagado', 'encargo') and o.pay_mode = 'app') is true, 'caja', (o.details->>'como' = 'pagado' and o.pay_mode = 'local') is true, 'imp', coalesce(o.tax_cents, 0), 'plan', exists (select 1 from layaway_plans lp where lp.operation_id = o.id)) end as apt,
-              (select jsonb_build_object('st', lp.status, 'total', lp.total_cents, 'pagado', (select coalesce(sum(lpp.amount_cents), 0) from layaway_payments lpp where lpp.plan_id = lp.id and lpp.status in ('paid', 'waived'))) from layaway_plans lp where lp.operation_id = o.id) as lay,
+              (select jsonb_build_object('st', lp.status, 'total', lp.total_cents, 'pagado', (select coalesce(sum(lpp.amount_cents), 0) from layaway_payments lpp where lpp.plan_id = lp.id and lpp.status in ('paid', 'waived')), 'tienda', (select coalesce(sum(lpp.amount_cents), 0) from layaway_payments lpp where lpp.plan_id = lp.id and lpp.status = 'waived')) from layaway_plans lp where lp.operation_id = o.id) as lay,
               case when o.kind = 'appointment' and o.status = 'done' and coalesce(o.details->>'rubro', '') in ('', 'auto', 'hogar') and cita_en_persona(o.id) > 0 then jsonb_build_object('falta', cita_en_persona(o.id), 'como', o.local_paid) end as "enPersona",
               coalesce(o.kind in ('order', 'market_order') and o.status = 'confirmed' and coalesce(o.stage, 'preparing') in ('accepted', 'preparing', 'ready') and (o.kind <> 'market_order' or coalesce(o.status_detail, 'preparando') in ('preparando', 'pesado', 'listo'))
-                and not exists (select 1 from delivery_codes k where k.operation_id = o.id and k.recogido_at is not null), false) as "cxPuede",
+                and not exists (select 1 from delivery_codes k where k.operation_id = o.id and k.recogido_at is not null)
+                or (o.kind = 'hold' and o.status = 'confirmed' and o.stage is distinct from 'on_the_way' and not exists (select 1 from operation_encargos e where e.operation_id = o.id)), false) as "cxPuede",
               coalesce(o.status = 'cancelled' and o.cancel_reason = 'no_llego', false) as "noLlego",
               case when o.kind = 'appointment' then (select to_char(o.scheduled_at at time zone ci.timezone, 'YYYY-MM-DD"T"HH24:MI') from cities ci where ci.id = o.city_id) end as para,
               case when o.kind in ('appointment', 'visit') and o.status = 'cancelled' then jsonb_build_object('por', o.cancelled_by, 'razon', o.cancel_reason, 'motivo', o.details->>'motivoNeg',

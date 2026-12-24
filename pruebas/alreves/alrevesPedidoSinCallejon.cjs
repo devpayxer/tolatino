@@ -69,7 +69,7 @@ const casos = [
   [NE, 'if (h.hecho) await avisarNormal(o0.id, d);', '', 'recibe el aviso al cerrarse'],
   [NE, 'if (o.drv) await A.avisar(o.drv, "drv_cx",', 'if (!o.drv) await A.avisar(o.uid, "drv_cx",', 'avisarNormal:'],
   [PC, 'const ETAPAS = ["accepted", "preparing", "ready"];', 'const ETAPAS = ["accepted", "preparing", "ready", "on_the_way"];', 'lo que ya salió'],
-  [AP, " and stage <> 'on_the_way'`, [x.op]);", '`, [x.op]);', 'no se cancela ni vence'],
+  [AP, " and stage is distinct from 'on_the_way'`, [x.op]);", '`, [x.op]);', 'no se cancela ni vence'],
   [AP, "(ready_at < now() and stage is distinct from 'on_the_way')", 'ready_at < now()', 'no se cancela ni vence'],
   [PE, '    if (o.status !== "pending") return { ok: false, msg: o.status === "confirmed"', '    if (o.status === "done") return { ok: false, msg: o.status === "confirmed"', 'pedidos.ts — quien pidió cancela'],
   [MC, '    if (!x || x.status !== "pending") return null;\n    await c.query(`update operations set status = \'cancelled\'', '    if (!x) return null;\n    await c.query(`update operations set status = \'cancelled\'', 'mercado.ts — quien pidió cancela'],

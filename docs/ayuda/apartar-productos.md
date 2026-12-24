@@ -55,6 +55,10 @@ en la caja) o *Envío a tu casa* (llega en los días que dice la tienda, con el 
 - En el detalle: **Lo tengo · guárdalo**, **Falta esa talla · ofrecer otra** (eliges la talla de al lado que sí tienes, al
   mismo precio; solo salen tallas con existencia suficiente), **Falta uno** (eliges cuál; el cliente decide si sigue), **No lo
   tengo** y, cuando pasa, **Lo recogió**.
+- **Ya lo confirmaste y no lo puedes dar** (se dañó, se vendió en el local, no aparece): en el detalle, **Ya no puedo dárselo**. Eliges el motivo; si son varios
+  artículos, marcas cuál ya no tienes; antes de confirmar ves qué pasa con el dinero y con tus existencias. Lo que ya no tienes no vuelve a tus existencias; lo demás,
+  sí. El cliente recibe el aviso con el motivo y no paga nada. Si pagó en la app o va en un plan, lo hace el dueño, quien tiene todo el panel, o quien tiene **Hoy y
+  pedidos** y **Cobros**; si paga en la caja, basta **Hoy y pedidos**. Un envío que ya salió se cierra con **No se pudo entregar**.
 - Tiendas: cuántas horas guardas un apartado se cambia en **Lo que vendes › Tu herramienta** (24, 48 o 72). Cada apartado
   guarda las horas que había cuando se envió. Cobras en la caja; To'Latino no cobra comisión por un apartado pagado en la caja.
 
@@ -70,6 +74,7 @@ en la caja) o *Envío a tu casa* (llega en los días que dice la tienda, con el 
 | Sale en **Se compra en la tienda** | Es de 21+ (piden identificación) o la tienda no lo aparta en la app. Ves su precio y pasas por el local. |
 | La tienda dice sus **días de cambio** | «Cambios con el recibo: hasta N días» sale en la página y en cada producto. Si dice «Pregunta en la tienda si acepta cambios», o no dice nada, pregúntale antes de apartar. |
 | No lo tienen | Te avisamos. No se cobra nada. Si la tienda lleva la cuenta de ese artículo, queda «Agotado» en la Tienda hasta que la tienda lo corrija; si era una talla, se agota solo esa talla. |
+| La tienda ya lo había confirmado y no te lo puede dar | Te avisamos con el motivo. No se cobra nada: lo retenido en tu tarjeta se suelta y, si era un plan, te vuelve todo lo que pagaste, sin cargo (lo pagado en la tienda te lo devuelve la tienda). |
 | No pasas a tiempo (24, 48 o 72 horas) | Vence y vuelve al estante (también la talla). No se cobra nada. |
 | Cancelas | Vuelve al estante y la tienda lo sabe. |
 | Con envío: la tienda no lo tiene, cancelas antes de que salga o no lo envía en 6 días | Se libera lo retenido en tu tarjeta. No se cobra nada. Si tu tarjeta no la soltó todavía, Tu apartado lo dice y la seguimos soltando sola. |
@@ -148,6 +153,11 @@ register) or *Ship to your home* (it arrives in the days the store says, with th
 - In the detail: **I have it · hold it**, **Size is out · offer another** (you pick the next size that you do have, at the same price; only sizes
   with enough stock appear), **One is missing** (you pick which one; the customer decides whether to continue), **Not in stock** and, when it
   happens, **Picked up**.
+- **You confirmed it and can no longer hand it over** (it was damaged, sold in the store, cannot be found): in the detail, **I can’t hand it over anymore**. You pick the
+  reason; with several items, you mark which one you no longer have; before confirming you see what happens to the money and to your stock. What you no longer have does
+  not go back to your stock; the rest does. The customer gets the notice with the reason and pays nothing. If they paid in the app or are on a plan, the owner does it, or
+  someone with the whole dashboard, or with **Today and orders** and **Payouts**; if they pay at the register, **Today and orders** is enough. A shipment that already
+  left is closed with **Could not deliver**.
 - Stores: how many hours you keep a hold is changed in **What you sell › Your tool** (24, 48 or 72). Each hold keeps the hours that were set when
   it was sent. You get paid at the register; To'Latino charges no commission on a hold paid at the register.
 
@@ -163,6 +173,7 @@ register) or *Ship to your home* (it arrives in the days the store says, with th
 | It shows under **Bought in store** | It is 21+ (they ask for ID) or the store does not hold it in the app. You see its price and stop by the store. |
 | The store states its **exchange days** | "Exchanges with receipt: up to N days" shows on the page and on each product. If it says "Ask the store if it takes exchanges", or says nothing, ask before holding. |
 | They do not have it | We tell you. Nothing is charged. If the store keeps a count of that item, it is marked "Sold out" in the Store until the store corrects it; if it was a size, only that size is marked sold out. |
+| The store had confirmed it and cannot give it to you | We tell you, with the reason. Nothing is charged: the hold on your card is released and, if it was a plan, you get back everything you paid, with no fee (what you paid at the store is refunded by the store). |
 | You do not come by in time (24, 48 or 72 hours) | It expires and goes back on the shelf (the size too). Nothing is charged. |
 | You cancel | It goes back on the shelf and the store knows. |
 | With shipping: the store does not have it, you cancel before it leaves, or it is not shipped within 6 days | The hold on your card is released. Nothing is charged. If your card has not released it yet, Your hold says so and we keep releasing it automatically. |

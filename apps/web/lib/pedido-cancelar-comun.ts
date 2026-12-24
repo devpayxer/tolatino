@@ -2,6 +2,7 @@
    panel arma sus opciones con esto y el servidor (lib/pedido-cancelar.ts) vuelve a validar con lo MISMO; la base también lo exige (0433:
    order_business_cancellations.reason y reason_text). Como DoorDash Merchant (ITEM_OUT_OF_STOCK, STORE_CLOSED, KITCHEN_BUSY, OTHER) y Uber Eats Manager
    (out of items, kitchen closed, restaurant too busy, other con texto); de To'Latino, «no hay quien entregue» y «dirección fuera de zona». */
+import { MOTIVO_SOLTAR_L, MOTIVOS_SOLTAR, type MotivoSoltar } from "./apartado-soltar-comun";
 import { esNoEntrega, NO_ENTREGA_L } from "./encargo-no-entregado-comun";
 type Bi = { es: string; en: string };
 export const MOTIVOS_CX_NEG = ["agotado", "cierre", "saturado", "sin_reparto", "fuera_zona", "otro"] as const;
@@ -27,6 +28,7 @@ export const OTRO_MIN = 3, OTRO_MAX = 120;
 /* El motivo y su texto (solo «otro» lleva texto: de 3 a 120 letras, sin caracteres de control, espacios juntos). */
 export const leerMotivoCxNeg = (motivo: unknown, texto: unknown) => leerMotivo<MotivoCxNeg>(MOTIVOS_CX_NEG, motivo, texto);
 export const leerMotivoCxEq = (motivo: unknown, texto: unknown) => leerMotivo<(typeof MOTIVOS_CX_EQ)[number]>(MOTIVOS_CX_EQ, motivo, texto);
+export const leerMotivoSoltar = (motivo: unknown, texto: unknown) => leerMotivo<MotivoSoltar>(MOTIVOS_SOLTAR, motivo, texto); // TIE-0 · S4
 function leerMotivo<M extends string>(lista: readonly M[], motivo: unknown, texto: unknown): { ok: true; m: M; t: string | null } | { ok: false; msg: Bi } {
   if (typeof motivo !== "string" || !(lista as readonly string[]).includes(motivo)) return { ok: false, msg: { es: "Elige el motivo de la cancelación.", en: "Pick the reason for cancelling." } };
   if (motivo !== "otro") return { ok: true, m: motivo as M, t: null };
@@ -36,4 +38,4 @@ function leerMotivo<M extends string>(lista: readonly M[], motivo: unknown, text
 }
 /* El motivo como lo lee el cliente (y el Super Admin): el de la lista, o el texto de «otro» tal cual (lo escribió el negocio, en su idioma); o por qué no se
    entregó un encargo (P-2b). */
-export const motivoCxNegTexto = (m: string, t: string | null): Bi => (esNoEntrega(m) ? NO_ENTREGA_L[m] : m === "otro" && t ? { es: t, en: t } : MOTIVO_CX_NEG_L[m as MotivoCxNeg] ?? MOTIVO_CX_EQ_L[m as keyof typeof MOTIVO_CX_EQ_L] ?? MOTIVO_CX_NEG_L.otro);
+export const motivoCxNegTexto = (m: string, t: string | null): Bi => (esNoEntrega(m) ? NO_ENTREGA_L[m] : m === "otro" && t ? { es: t, en: t } : MOTIVO_CX_NEG_L[m as MotivoCxNeg] ?? MOTIVO_CX_EQ_L[m as keyof typeof MOTIVO_CX_EQ_L] ?? MOTIVO_SOLTAR_L[m as MotivoSoltar] ?? MOTIVO_CX_NEG_L.otro);

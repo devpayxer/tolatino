@@ -1,4 +1,4 @@
-# Carril TIENDAS · relevo (24 dic 2026, 00:35 UTC)
+# Carril TIENDAS · relevo (24 dic 2026, 11:35 UTC)
 
 Rama `claude/carril-tiendas`. En pausa por la decisión JV (primero Autos, Comida, Hogar y Belleza, más seguridad y dinero). El plan
 (`tiendas-completa.md`, decisión FL) no cambia. Tiendas sigue APAGADA.
@@ -16,8 +16,11 @@ En la rama, `repartoAsignado` sale en rojo: seis pruebas nuevas sin asignar. Se 
 Sin correr: la batería entera y los 9 dispositivos.
 
 ## TIE-0: sigue cuando «lo vivo» 2 esté en `main`
-- S4: soltar un apartado ya confirmado (dinero: guardián, «al revés» y revisión de dos miradas).
-- S8, D1 y D4 (`layaway.ts:348`).
+- **S4 y D4: hechos** (`lib/apartado-soltar.ts`, `app/panel/SoltarApartado.tsx`, `soltarApartadoEquipo`; guardián `apartadoSoltado`, «al revés» de 22 casos, pruebas
+  `tie0-soltar` y `tie0-soltar-ui`). **Falta antes de unirlos:** montarlos sobre S-82 de Productos (`lib/devolucion-sola.ts`): `seDebe` dentro de la transacción en vez de
+  `anotarDevolucionPago`, `saldar` en vez de `mover`, `dicho` después del aviso. Su guardián `ningunaSalidaSoloAvisa` lo pide. Productos avisa con el commit.
+- El equipo de To'Latino cancela apartados, no encargos con fecha.
+- S8 y D1.
 - Los tres `stage <> 'on_the_way'` pasan a `is distinct from`.
 - «Otra talla» tiene que mirar «Agotado» (`lib/apartados.ts`, ~626-650 y ~721).
 - Después: cerrar TIE-0 y mirar la ficha con CAT-1, que toca `FichaNueva.tsx`.

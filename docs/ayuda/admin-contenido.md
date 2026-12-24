@@ -87,6 +87,9 @@ dic 2026. Audiencia: equipo. Tema: equipo._
 - **Cancelar pedido** (permiso `tx:aprobar`, en las ciudades de tu rol): un pedido de **comida o del mercado ya aceptado que no ha salido**. Eliges el motivo, que lo ve el
   cliente: el negocio no puede hacerlo, lo pidió el cliente, no hay quien lo entregue, error nuestro u otro. Antes de confirmar ves cuánto vuelve: **siempre todo** (lo
   retenido se suelta, lo cobrado se devuelve). Avisa al cliente, al negocio y al repartidor que lo tenía, y queda en la auditoría. No cuenta en la tasa del negocio.
+- **Cancelar apartado** (mismo permiso y mismas ciudades): un apartado de tienda **ya confirmado que no ha salido**. Lo retenido se suelta; si es un plan de pagos, vuelve todo
+  lo que pagó, sin cargo, y lo pagado en la tienda lo devuelve la tienda. Lo apartado vuelve a las existencias, menos con «El negocio no puede hacerlo». Un **encargo con
+  fecha** no se cancela aquí: lo cancela la tienda desde su panel.
 - **Pedidos que salieron y nadie cerró:** la lista de arriba. Comida y mercado, a las **3 horas** en camino; tiendas, al máximo de días del envío más **9** (2 del aviso y 7 más).
   Es también una alerta del dinero. Habla con el negocio: lo cierra él, como «Entregado» o «No se pudo entregar». La alerta se cierra sola cuando el pedido deja de estar en camino.
 - **Ver cierre** (en uno cancelado): quién lo cerró, cuándo, el motivo, qué pasó con cada cobro y, si fue «Nadie lo recibió», las pruebas del repartidor.
@@ -193,6 +196,9 @@ ni «Devolver a Hoy». Transacciones: una operación de un negocio tuyo sale sin
 - **Cancel order** (permission `tx:aprobar`, in your role's cities): a **food or market order already accepted that has not left**. You pick the reason, which the customer
   sees: the business cannot fulfill it, the customer asked for it, nobody available to deliver it, our mistake or other. Before confirming you see how much goes back:
   **always everything** (holds are released, charges are refunded). It notifies the customer, the business and the driver who had it, and goes in the audit log. It does not count in the business's rate.
+- **Cancel hold** (same permission, same cities): a store hold **already confirmed that has not left**. What was held on the card is released; on a layaway plan, everything they paid
+  goes back with no fee, and the store gives back what was paid at the store. The items go back to stock, except with "The business can't do it". A **special order with a date**
+  is not cancelled here: the store cancels it from its dashboard.
 - **Orders that left and were never closed:** the list at the top. Food and market, after **3 hours** on their way; stores, after the shipment's maximum number of days plus
   **9** (2 for the notice and 7 more). It is also a money alert. Talk to the business: they close it, as "Delivered" or "Could not deliver". The alert closes by itself once the order is no longer on its way.
 - **See how it closed** (on a cancelled one): who closed it, when, the reason, what happened with each charge and, if it was "Nobody received it", the driver's evidence.
