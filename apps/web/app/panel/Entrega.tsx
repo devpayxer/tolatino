@@ -26,7 +26,7 @@ export function entregaBloques(c: Ctx): Sec {
   const { E2, es, d } = c, a = c.ped?.aj;
   const out: (Bloque | null)[] = [{ type: "head", t: E2("Entrega", "Delivery"), s: E2("Cómo llegan tus pedidos. La usa Menú.", "How your orders get there. Used by Menu.") }];
   if (!a) return { blocks: out, ed: null };
-  if (a.dlvAdm) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino pausó tu delivery: en tu página solo sale pickup. Motivo: ${a.dlvAdm}`, `To’Latino paused your delivery: your page only offers pickup. Reason: ${a.dlvAdm}`) });
+  if (a.dlvAdm) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino pausó tu delivery: en tu página solo sale recoger. Motivo: ${a.dlvAdm}`, `To’Latino paused your delivery: your page only offers pickup. Reason: ${a.dlvAdm}`) });
   if (a.drivePausa) out.push({ type: "note", tone: "danger", icon: "warning", t: E2("DoorDash pausado por To’Latino: tus pedidos no se mandan a DoorDash y no se puede encender desde aquí. Los entregas con tu equipo o los recogen en tu local. Si tienes dudas, escríbenos en Ayuda.", "DoorDash paused by To’Latino: your orders are not sent to DoorDash and it can't be turned on from here. Your team delivers them or clients pick them up. If you have questions, write to us in Help.") });
   if (a.admOff) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino pausó tus Pedidos en línea: nadie puede pedir en la app. Motivo: ${a.admOff}`, `To’Latino paused your Online orders: nobody can order in the app. Reason: ${a.admOff}`) });
   else if (!a.on) out.push({ type: "note", tone: "info", icon: "bag", t: E2("Pedidos en línea está apagado: esto se aplica cuando lo enciendas.", "Online orders is off: this applies once you turn it on."), cta: E2("Pedidos en línea", "Online orders"), onCta: () => c.go("mod", "pedidos") });
@@ -39,11 +39,11 @@ export function entregaBloques(c: Ctx): Sec {
 
   out.push({ type: "group", k: E2("CÓMO ENTREGAS", "HOW YOU DELIVER"), first: true }, { type: "rows", items: [
     { icon: "truck", t: "Delivery", s: E2("Llevas el pedido a la casa", "You bring it to their home"), tgOn: v.delivery, onTg: () => F.set({ delivery: !v.delivery }), chev: false },
-    { icon: "store", t: "Pickup", s: E2("Lo recogen en tu local", "They pick it up at your place"), tgOn: v.pickup, onTg: () => F.set({ pickup: !v.pickup }), chev: false },
+    { icon: "store", t: E2("Recoger", "Pickup"), s: E2("Lo recogen en tu local", "They pick it up at your place"), tgOn: v.pickup, onTg: () => F.set({ pickup: !v.pickup }), chev: false },
   ] });
   const none = !v.delivery && !v.pickup;
   if (none) out.push({ type: "note", tone: "warn", t: E2("Con todo apagado nadie puede pedir en la app. Enciende al menos una.", "With everything off nobody can order in the app. Turn on at least one.") });
-  if (v.pickup) out.push({ type: "group", k: "PICKUP" }, { type: "field", k: E2("CÓMO SE RECOGE · OPCIONAL", "HOW TO PICK UP · OPTIONAL"), val: v.pkNote, max: 120, onChange: (x) => F.set({ pkNote: x }),
+  if (v.pickup) out.push({ type: "group", k: E2("RECOGER", "PICKUP") }, { type: "field", k: E2("CÓMO SE RECOGE · OPCIONAL", "HOW TO PICK UP · OPTIONAL"), val: v.pkNote, max: 120, onChange: (x) => F.set({ pkNote: x }),
     ph: E2("Ej. Pide en la caja con tu número de pedido.", "e.g. Ask at the register with your order number."), help: E2("Lo ve el cliente al pedir y en su pedido.", "The client sees it when ordering and in their order."), count: `${v.pkNote.length}/120` });
   if (v.delivery) {
     out.push({ type: "group", k: E2("ZONA Y COSTO", "AREA AND FEE") },
@@ -66,11 +66,11 @@ export function entregaBloques(c: Ctx): Sec {
   const VW: [string, string][] = [
     ...(v.delivery ? [
       ["truck", E2(`Delivery hasta ${v.zone} mi · envío ${v.fee ? `${mn(v.fee)}${v.free ? `, gratis desde ${mn(v.free)}` : ""}` : "gratis"}${v.min ? ` · mínimo ${mn(v.min)}` : ""} · llega en ${dl[0]}–${dl[1]} min.`, `Delivery up to ${v.zone} mi · fee ${v.fee ? `${mn(v.fee)}${v.free ? `, free from ${mn(v.free)}` : ""}` : "free"}${v.min ? ` · minimum ${mn(v.min)}` : ""} · arrives in ${dl[0]}–${dl[1]} min.`)],
-      ["pin", E2("Si vive más lejos: «No llega a tu dirección · pide pickup».", "If they live farther: “Does not reach your address · order pickup”.")],
+      ["pin", E2("Si vive más lejos: «No llega a tu dirección · pide para recoger».", "If they live farther: “Does not reach your address · order pickup”.")],
     ] as [string, string][] : []),
     ...(v.delivery && v.who === "external" ? [["car", E2(`Lo lleva ${extL(v.ext, true)} y lo sigue con el enlace.`, `Delivered by ${extL(v.ext, false)}; they follow it with the link.`)]] as [string, string][] : []),
     ...(v.delivery && v.who === "team" && A?.puede && v.drv && v.drv.modo !== "off" ? [["truck", E2(`${v.drv.modo === "always" ? "Lo lleva DoorDash" : "Si tu equipo no puede, lo lleva DoorDash"} y lo sigue con el enlace de DoorDash.`, `${v.drv.modo === "always" ? "DoorDash delivers it" : "If your team can't, DoorDash delivers it"} and they follow it with DoorDash's link.`)]] as [string, string][] : []),
-    ...(v.pickup ? [["store", `${E2(`Pickup · listo en ${pk} min`, `Pickup · ready in ${pk} min`)}${v.pkNote.trim() ? ` · «${v.pkNote.trim()}»` : ""}.`]] as [string, string][] : []),
+    ...(v.pickup ? [["store", `${E2(`Recoger · listo en ${pk} min`, `Pickup · ready in ${pk} min`)}${v.pkNote.trim() ? ` · «${v.pkNote.trim()}»` : ""}.`]] as [string, string][] : []),
   ];
   if (VW.length) out.push({ type: "rows", k: E2("ASÍ LO VE EL CLIENTE", "HOW THE CLIENT SEES IT"), items: VW.map(([icon, t]) => ({ icon, t, compact: true, chev: false })) });
   // Tus repartidores (con «Mi equipo»): la app To'Latino Repartidor en su teléfono.
@@ -97,9 +97,9 @@ export function entregaMercado(c: Ctx): Sec {
   const { E2 } = c, a = c.mped?.aj;
   const out: (Bloque | null)[] = [{ type: "head", t: E2("Entrega", "Delivery"), s: E2("Tus repartidores llevan los envíos del mercado con la app To’Latino Repartidor. La zona, el costo y las franjas se cambian en Tu herramienta.", "Your drivers deliver the market orders with the To’Latino Driver app. Area, fee and time slots are changed in Your tool.") }];
   if (!a) return { blocks: out, ed: null };
-  if (a.dlvAdm) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino pausó tu envío: en tu página solo sale pickup. Motivo: ${a.dlvAdm}`, `To’Latino paused your delivery: your page only offers pickup. Reason: ${a.dlvAdm}`) });
+  if (a.dlvAdm) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino pausó tu envío: en tu página solo sale recoger. Motivo: ${a.dlvAdm}`, `To’Latino paused your delivery: your page only offers pickup. Reason: ${a.dlvAdm}`) });
   if (a.drivePausa) out.push({ type: "note", tone: "danger", icon: "warning", t: E2("DoorDash pausado por To’Latino: tus pedidos no se mandan a DoorDash y no se puede encender desde aquí. Los entregas con tu equipo o los recogen en tu local. Si tienes dudas, escríbenos en Ayuda.", "DoorDash paused by To’Latino: your orders are not sent to DoorDash and it can't be turned on from here. Your team delivers them or clients pick them up. If you have questions, write to us in Help.") });
-  if (!a.delivery) out.push({ type: "note", tone: "info", icon: "truck", t: E2("El envío está apagado: tus clientes solo piden pickup. Lo enciendes en Tu herramienta.", "Delivery is off: your clients only order pickup. Turn it on in Your tool."), cta: E2("Tu herramienta", "Your tool"), onCta: () => c.go("mod") });
+  if (!a.delivery) out.push({ type: "note", tone: "info", icon: "truck", t: E2("El envío está apagado: tus clientes solo piden para recoger. Lo enciendes en Tu herramienta.", "Delivery is off: your clients only order pickup. Turn it on in Your tool."), cta: E2("Tu herramienta", "Your tool"), onCta: () => c.go("mod") });
   else if (a.who === "external") out.push({ type: "note", tone: "info", icon: "truck", t: E2("Entregas con una app externa: tú marcas «Va en camino» y «Entregado» en cada pedido.", "You deliver with an external app: you mark “On the way” and “Delivered” on each order.") });
   out.push(...repartidoresBloques(c, a, true));
   out.push(...alcoholEntrega(c)); // 9al-7 · Entrega › Alcohol (AlcoholPanel.tsx)

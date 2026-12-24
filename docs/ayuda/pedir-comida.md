@@ -1,7 +1,7 @@
 # Pedir comida · Ordering food
 
 _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu`), **Finalizar pedido** (`/n/{negocio}/pagar`) y **Tu pedido**
-(`/pedido/{número}`), teléfono y escritorio. Comida y Bebidas. Pickup y delivery, con tarjeta o pago en el local según el negocio. Versión: 25 nov 2026. Audiencia: vecino. Tema: pedidos._
+(`/pedido/{número}`), teléfono y escritorio. Comida y Bebidas. Recoger y delivery, con tarjeta o pago en el local según el negocio. Versión: 23 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 - **Menú (Pro):** pestaña con las categorías arriba (se pegan al bajar), **Populares**, y cada plato con foto, precio y
@@ -13,9 +13,9 @@ _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu
   Si tienes el mismo plato de varias formas, el − pregunta cuál quitas.
 - **Tu pedido:** la barra negra de abajo (teléfono) o la tarjeta de la derecha (escritorio): editar, − / +, subtotal,
   impuestos (los de cada plato en la ciudad del negocio) y total. Un plato que todavía no tiene su impuesto puesto se ve con su precio y no se pide en la app. El pedido se guarda en tu teléfono 24 horas por negocio.
-- **Delivery / Pickup:** si el negocio lleva a domicilio, arriba del menú eliges **Delivery** o **Pickup** (la app recuerda
+- **Delivery / Recoger:** si el negocio lleva a domicilio, arriba del menú eliges **Delivery** o **Recoger** (la app recuerda
   lo último que elegiste). Delivery dice «Llega entre…» (preparación + camino); un plato que solo se recoge dice SOLO
-  PICKUP y uno que solo se lleva SOLO DELIVERY. El carrito muestra el **envío**, la barra «Te faltan $X para envío gratis»
+  RECOGER y uno que solo se lleva SOLO DELIVERY. El carrito muestra el **envío**, la barra «Te faltan $X para envío gratis»
   y el **pedido mínimo** de delivery («Mínimo $15 · faltan $10»).
 - **Resumen de la página:** hasta 4 platos para pedir directo y la barra «Desde $X · Pedir». Con delivery, el riel dice
   «Pickup N min · Delivery $X».
@@ -24,15 +24,15 @@ _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu
 - **Finalizar pedido con delivery:** **Entrega** (tu dirección predeterminada de Mis direcciones; **Cambiar** te lleva a
   elegir otra o agregar una y vuelve al pago), cuándo llega, **Cómo te lo entregamos** (en la mano o dejar en la puerta),
   **Al llegar** (toca el timbre, no toques el timbre, llámame, escríbeme), instrucciones para el repartidor (200 letras),
-  **Guardar para Casa** (la próxima vez sale igual), **Propina al repartidor** (15, 18, 20 % u otra; va completa a quien
-  entrega) y el resumen con envío y propina. Pagas con tarjeta en la app o en efectivo al recibir, según lo que acepte el negocio.
+  **Guardar para Casa** (la próxima vez sale igual), **Propina al repartidor** (15, 18, 20 % u otra; es para quien
+  te lo entrega) y el resumen con envío y propina. Pagas con tarjeta en la app o en efectivo al recibir, según lo que acepte el negocio.
 - **Tu pedido enviado:** número, estado (enviado → aceptado → en la cocina → listo → recogido, con la hora real de cada
   paso), a qué hora está listo, cuánto pagas (o si ya va con tarjeta: RETENIDO o PAGADO), dónde recoges y lo que pediste. Llamar al negocio. Se
   actualiza solo mientras está en curso.
 - **Tu pedido con delivery:** enviado → preparando → en camino → entregado, **LLEGA** entre tal y tal hora, «Pagas $X en
   efectivo al recibir» (o lo pagado con tarjeta), a dónde se entrega y cómo, envío y propina. Si el negocio usa una app externa (DoorDash, Uber
   Eats) y pega el enlace, sale **Seguir en DoorDash**.
-- **Cancelar pedido** (`/pedido/{número}/cancelar`): gratis mientras el negocio no lo acepta; eliges por qué (opcional).
+- **Cancelar pedido** (en la página de tu pedido): gratis mientras el negocio no lo acepta; eliges por qué (opcional).
 - **Volver a pedir:** al terminar o si no se pudo, pone los mismos platos con sus opciones en tu carrito.
 
 ## Qué pasa en cada caso
@@ -43,6 +43,7 @@ _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu
 | Cerrado hoy | Se ve el menú; los pedidos se abren cuando el negocio abra. |
 | Pedidos en línea en pausa (el negocio) | Se ve el menú, sin +, con la hora en que vuelve. |
 | Después del último pedido en línea (N min antes de cerrar) | «Ya no toma pedidos en línea hoy»: se ve el menú; para pedir, llamar. |
+| El negocio ofrece delivery o recoger pero no toma pedidos en la app (pedidos apagados, sin forma de cobro o sin pedidos Free este mes) | La tarjeta de Hoy dice «Delivery o recoger: pide llamando. Pagas en el local.» (solo lo que de verdad ofrece), sin costo de envío, y la barra ofrece Llamar en lugar de Pedir. |
 | Un plato tiene horario (p. ej. almuerzo hasta las 4) | Fuera de su horario sale atenuado. Programado: se puede hasta 30 min antes de que termine. |
 | Agotado, solo en el local, o la opción obligatoria agotada | Atenuado, sin +. |
 | Cuenta del día o stock | No deja pedir más de lo que queda ni más del máximo por pedido. Al enviar, se descuenta; en 0 se agota solo hasta las 6 AM. |
@@ -54,11 +55,11 @@ _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu
 | El negocio rechaza | Tu pedido y el aviso dicen lo que pasó con tu tarjeta: no se cobró nada y se soltó la retención; si tu tarjeta no la soltó todavía, lo dicen y la seguimos soltando sola. |
 | Ya lo aceptaron o está listo | Ya no se cancela desde la app: la pantalla de cancelar lo dice y ofrece volver al pedido. |
 | To'Latino pausó el Menú o los Pedidos en línea | Sin pestaña Menú, o se ve el menú sin poder pedir. |
-| Delivery: tu dirección queda fuera de la zona del negocio | «No llega a tu dirección · Tu dirección queda a N mi y el negocio lleva hasta 3 mi. Pide pickup.» Cambiando a Pickup se puede pedir. El servidor lo vuelve a medir al enviar. |
+| Delivery: tu dirección queda fuera de la zona del negocio | «No llega a tu dirección · Tu dirección queda a N mi y el negocio lleva hasta 3 mi. Pide para recoger.» Cambiando a Recoger se puede pedir. El servidor lo vuelve a medir al enviar. |
 | Delivery: no tienes dirección guardada | En el pago sale **Agregar dirección**; al guardarla vuelves al pago. |
 | Delivery: no llegas al mínimo | El botón dice cuánto falta; el servidor tampoco lo envía. |
 | Delivery: el pedido pasa de «gratis desde» | El envío sale $0.00 («Envío gratis»). |
-| Delivery: después del último delivery del día o To'Latino pausó el delivery | Solo se ofrece Pickup. |
+| Delivery: después del último delivery del día o To'Latino pausó el delivery | Solo se ofrece Recoger. |
 | Delivery: el negocio marca «Salió en camino» | Ves «En camino»; ya no se cancela desde la app (llama al negocio). |
 | El negocio cocina en su casa | Su dirección exacta te llega cuando acepta tu pedido y sigue ahí hasta un día después de recogerlo. |
 | Escribes un teléfono, un correo o un enlace en la nota del pedido | No se envía: quítalo de la nota. El negocio ya tiene cómo contactarte cuando acepta. |
@@ -75,9 +76,9 @@ _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu
 negocio.
 
 **¿Por qué no veo delivery?** Ese negocio no lleva a domicilio, tu dirección queda fuera de su zona, ya pasó su último
-delivery de hoy o lo tiene en pausa. Pickup sigue disponible.
+delivery de hoy o lo tiene en pausa. Recoger sigue disponible.
 
-**¿La propina es obligatoria?** No. Puedes elegir 15, 18, 20 % u otra cantidad, incluso $0. Va completa a quien entrega.
+**¿La propina es obligatoria?** No. Puedes elegir 15, 18, 20 % u otra cantidad, incluso $0. Es para quien te lo entrega; con el equipo del negocio, la recibe el negocio y se la paga.
 
 **¿Cómo pago el delivery?** Con tarjeta en la app o en efectivo al recibir, según lo que acepte el negocio.
 
@@ -117,14 +118,14 @@ no la pantalla: si algo cambió mientras pagabas, te lo dice y el pedido no sale
   (**Card** if the business accepts it in the app, or **Pay at the place**) and the summary. **Send order**.
 - **Checkout with delivery:** **Delivery** (your default address from My addresses; **Change** takes you to choose another or add one and returns to checkout),
   when it arrives, **How we deliver it** (hand it to me or leave at the door), **On arrival** (ring the bell, do not ring the bell, call me, text me),
-  instructions for the courier (200 characters), **Save for Home** (next time it comes out the same), **Courier tip** (15, 18, 20 % or another; all of it goes
-  to whoever delivers) and the summary with the delivery fee and tip. You pay by card in the app or in cash on receipt, depending on what the business accepts.
+  instructions for the courier (200 characters), **Save for Home** (next time it comes out the same), **Courier tip** (15, 18, 20 % or another; it is for
+  whoever delivers) and the summary with the delivery fee and tip. You pay by card in the app or in cash on receipt, depending on what the business accepts.
 - **Your sent order:** number, status (sent → accepted → in the kitchen → ready → picked up, with the real time of each step), what time it is ready, how much you
   pay (or if it already goes by card: HELD or PAID), where you pick up and what you ordered. Call the business. It updates by itself while it is in progress.
 - **Your order with delivery:** sent → preparing → on its way → delivered, **ARRIVES** between such and such time, «You pay $X in cash on receipt» (or what was
   paid by card), where it is delivered and how, delivery fee and tip. If the business uses an outside app (DoorDash, Uber Eats) and pastes the link, **Follow on
   DoorDash** shows.
-- **Cancel order** (`/pedido/{número}/cancelar`): free while the business has not accepted it; you choose why (optional).
+- **Cancel order** (on your order page): free while the business has not accepted it; you choose why (optional).
 - **Order again:** when it finishes or if it could not be done, it puts the same dishes with their options in your cart.
 
 ### What happens in each case
@@ -167,7 +168,7 @@ If you choose to pay at the place, you pay when you pick up.
 **Why don't I see delivery?** That business does not deliver, your address is outside its area, its last delivery of today already passed or it has it paused.
 Pickup is still available.
 
-**Is the tip required?** No. You can choose 15, 18, 20 % or another amount, even $0. All of it goes to whoever delivers.
+**Is the tip required?** No. You can choose 15, 18, 20 % or another amount, even $0. It is for your driver; with the business's own team, the business receives it and pays it to them.
 
 **How do I pay for delivery?** By card in the app or in cash on receipt, depending on what the business accepts.
 

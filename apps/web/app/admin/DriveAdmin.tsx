@@ -9,6 +9,7 @@
                     cerrar con segunda firma si es grande, reabrir), «Conciliar otra vez» y subir el CSV del portal.
    · driveBloques · Negocio 360 › Dinero: lo de Drive de ese negocio y «Pausar DoorDash».
    La pantalla NO calcula dinero ni decide permisos: lo que muestra viene del servidor (lib/drive-admin.ts) y cada acción vuelve a pedir su permiso. */
+import { uuid } from "@/lib/uuid";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -202,14 +203,17 @@ function filaEntrega({ x, en, E2 }: { x: FilaVivo; en: boolean; E2: EF }): Fila 
 const COMO = (E2: EF): Record<string, string> => ({ delivered: E2("Entregada", "Delivered"), lost: E2("DoorDash la perdió", "DoorDash lost it"), customer_fault: E2("Fue por el cliente", "It was on the customer"),
   business_cancel: E2("La canceló el negocio", "Canceled by the business"), tolatino_cancel: E2("La canceló To’Latino", "Canceled by To’Latino"), doordash_cancel: E2("La canceló DoorDash", "Canceled by DoorDash") });
 const quienPaga = (E2: EF, p: PagaCulpa) => [
-  p.cliente > 0 ? E2(`al cliente se le devuelven ${usd(p.cliente)}`, `the customer gets ${usd(p.cliente)} back`) : E2("al cliente no se le devuelve nada", "the customer gets nothing back"),
-  E2(`el negocio cobra su venta y paga ${usd(p.negocio)} de la entrega`, `the business keeps its sale and pays ${usd(p.negocio)} of the delivery`),
-  p.tolatino > 0 ? E2(`To’Latino pone ${usd(p.tolatino)}`, `To’Latino covers ${usd(p.tolatino)}`) : E2("To’Latino no pone nada", "To’Latino covers nothing")].join(", ");
+  p.cliente > 0 ? E2(`el cliente recupera ${usd(p.cliente)}`, `the customer gets ${usd(p.cliente)} back`) : E2("el cliente no recupera nada", "the customer gets nothing back"),
+  p.tolatino > 0 ? E2(`lo pone To’Latino`, `To’Latino covers it`) : null].filter(Boolean).join(E2(" y ", " and "));
+/* Lo que el negocio paga de la entrega casi siempre es igual en las dos: se dice una vez; si no, en cada una. */
+const negocioPaga = (E2: EF, a: PagaCulpa, b: PagaCulpa) => a.negocio === b.negocio
+  ? E2(`En los dos casos el negocio cobra su venta y paga ${usd(a.negocio)} de la entrega.`, `Either way the business keeps its sale and pays ${usd(a.negocio)} of the delivery.`)
+  : E2(`El negocio cobra su venta y paga de la entrega ${usd(a.negocio)} si la perdió, o ${usd(b.negocio)} si fue por el cliente.`, `The business keeps its sale and pays ${usd(a.negocio)} of the delivery if it was lost, or ${usd(b.negocio)} if it was on the customer.`);
 type Previa = { perdido: PagaCulpa; culpa_cliente: PagaCulpa };
 function hojaResolver(E2: EF, x: FilaVivo, v: Previa, setConf: (c: Confirmar) => void): Confirmar {
   return {
-    titulo: E2(`¿Qué pasó con el pedido? · #${x.numero}`, `What happened to the order? · #${x.numero}`), cta: E2("Cerrar el pedido", "Close the order"), peligro: true,
-    sub: `${E2("Si DoorDash la perdió:", "If DoorDash lost it:")} ${quienPaga(E2, v.perdido)}. ${E2("Si fue por el cliente:", "If it was on the customer:")} ${quienPaga(E2, v.culpa_cliente)}. ${E2("No se puede cambiar después.", "It can't be changed later.")}`,
+    titulo: E2("¿Qué pasó con el pedido?", "What happened to the order?"), cta: E2("Cerrar el pedido", "Close the order"), peligro: true,
+    sub: `${E2("Si DoorDash la perdió,", "If DoorDash lost it,")} ${quienPaga(E2, v.perdido)}. ${E2("Si fue por el cliente,", "If it was on the customer,")} ${quienPaga(E2, v.culpa_cliente)}. ${negocioPaga(E2, v.perdido, v.culpa_cliente)} ${E2("No se puede cambiar después.", "It can't be changed later.")}`,
     elegir: { label: E2("QUÉ PASÓ", "WHAT HAPPENED"), items: [{ k: "perdido", l: E2("DoorDash la perdió", "DoorDash lost it") }, { k: "culpa_cliente", l: E2("Fue por el cliente", "It was on the customer") }] },
     plantillas: [E2("El soporte de DoorDash confirmó que se perdió", "DoorDash support confirmed it was lost"), E2("El cliente no abrió ni contestó", "The customer did not open or answer"), E2("La dirección del cliente estaba mal", "The customer's address was wrong")],
     nota: "interna", hacer: async (m, e) => {
@@ -247,14 +251,14 @@ function construirDetalle({ x, en, E2, desk, setConf, onBack, ir, resolver: [abr
     elegir: { label: E2("LA OTRA FIRMA", "THE OTHER SIGNATURE"), items: x.firmantes.map((f) => ({ k: f.id, l: f.nombre })), ini: x.firma?.mia ? x.firma.quienId : undefined },
     plantillas: [E2("DoorDash confirmó por teléfono que no la tiene", "DoorDash confirmed by phone that it does not have it"), E2("El soporte de DoorDash confirmó que no existe", "DoorDash support confirmed it does not exist")],
     nota: "interna", hacer: (m, e) => driveLiberar(x.id, m, e ?? "") });
-  const devolver = (): Confirmar => { const llave = crypto.randomUUID(); return {
-    titulo: E2(`Devolver por culpa de DoorDash · #${x.numero}`, `Refund for DoorDash's fault · #${x.numero}`), cta: E2("Devolver", "Refund"), peligro: true,
+  const devolver = (): Confirmar => { const llave = uuid(); return {
+    titulo: E2("Devolver por culpa de DoorDash", "Refund for DoorDash's fault"), cta: E2("Devolver", "Refund"), peligro: true,
     sub: E2("Para un pedido entregado que llegó mal, tarde o incompleto por culpa de DoorDash. Lo pone To’Latino: al negocio no le baja nada. El cliente ve el motivo.", "For a delivered order that arrived wrong, late or incomplete because of DoorDash. To’Latino covers it: the business loses nothing. The customer sees the reason."),
     valor: { k: E2("CUÁNTO SE DEVUELVE", "HOW MUCH TO REFUND"), ini: "", max: 12, im: "decimal", ph: "5.25" },
     plantillas: [E2("El pedido llegó dañado", "The order arrived damaged"), E2("Faltó algo al llegar", "Something was missing on arrival"), E2("Llegó muy tarde", "It arrived very late")],
     nota: "persona", hacer: (m, _e, v) => driveDevolver(x.id, v, m, llave) }; };
   const acreditar = (): Confirmar => ({
-    titulo: E2(`Anotar un crédito de DoorDash · #${x.numero}`, `Record a DoorDash credit · #${x.numero}`), cta: E2("Anotar", "Record"),
+    titulo: E2("Anotar un crédito de DoorDash", "Record a DoorDash credit"), cta: E2("Anotar", "Record"),
     sub: E2("Lo que el soporte de DoorDash acreditó por esta entrega, con la referencia que dio. Cada referencia se anota una sola vez.", "What DoorDash support credited for this delivery, with the reference it gave. Each reference is recorded only once."),
     valor: { k: E2("CUÁNTO ACREDITÓ", "HOW MUCH IT CREDITED"), ini: "", max: 12, im: "decimal", ph: "5.25" }, valor2: { k: E2("REFERENCIA DE DOORDASH", "DOORDASH REFERENCE"), ini: "", max: 80 },
     plantillas: [E2("Crédito confirmado por su soporte", "Credit confirmed by its support"), E2("Crédito visto en su portal", "Credit seen in its portal")],

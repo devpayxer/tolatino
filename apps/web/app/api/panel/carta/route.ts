@@ -7,6 +7,7 @@ import { reglasMod } from "@/lib/moderacion";
 import { revisarImagen } from "@/lib/moderacion-img";
 import { editorDe } from "@/lib/modulos-editor";
 import { accesoPanel } from "@/lib/panel";
+import { conHuella } from "@/lib/retencion-subida";
 import { conFotoSubida } from "@/lib/subida";
 import { dentroDelTope } from "@/lib/topes";
 
@@ -45,6 +46,7 @@ export async function POST(req: NextRequest) {
     const rv = await revisarImagen(img, (await reglasMod()).img.p.umbral ?? 0.6);
     if (rv.estado === "marcada") return err(422, "Esa foto no se puede usar. Sube una de tu carta.", "That photo can’t be used. Upload one of your menu.");
     if (rv.estado !== "ok") return err(503, "Ahora no podemos revisar tu foto. Prueba en un rato o escribe tus platos a mano.", "We can’t check your photo right now. Try again later or type your items by hand.");
-    return NextResponse.json({ ok: true, id: await guardarFotoCarta(a.negocio.id, me.id, img) });
+    // S-47 · Como toda foto que llega: un contenido retenido se rechaza y no se guarda.
+    return conHuella({ datos: img, userId: me.id }, async () => NextResponse.json({ ok: true, id: await guardarFotoCarta(a.negocio.id, me.id, img) }));
   });
 }

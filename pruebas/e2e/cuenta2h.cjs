@@ -65,7 +65,12 @@ const limpiar = (ciudad = 'hzl') => {
   await m.goto(B + '/cuenta/perfil/telefono'); await (await vis(m.getByPlaceholder('(570) 555-0199'))).fill('5705550122');
   await clic(m.getByText('Mandarme el código', { exact: true })); await m.getByText('Es el mismo número que ya tienes.').first().waitFor(); ok(true, 'Teléfono: no deja el mismo número');
   await (await vis(m.getByPlaceholder('(570) 555-0199'))).fill('5705550133');
-  await clic(m.getByText('Mandarme el código', { exact: true })); await m.getByText(/ya tiene una cuenta/).first().waitFor(); ok(true, 'Teléfono: no deja un número con cuenta');
+  await clic(m.getByText('Mandarme el código', { exact: true })); await m.getByText(/Sandbox: el código es \d{6}/).first().waitFor();
+  // S-45 · pedir el código responde igual tenga o no cuenta; lo dice al confirmar con el código que llegó a ese número, y no cambia nada.
+  await (await vis(m.getByPlaceholder('482913'))).fill((await (await vis(m.getByText(/Sandbox: el código es \d{6}/))).textContent()).match(/\d{6}/)[0]);
+  await clic(m.getByText('Confirmar cambio', { exact: true })); await m.getByText(/ya tiene una cuenta/).first().waitFor();
+  ok(sql(`select phone from users where id = ${U}`) === '+15705550122', 'Teléfono: no deja un número con cuenta');
+  await clic(m.getByText('Cambiar el número', { exact: true }));
   await (await vis(m.getByPlaceholder('(570) 555-0199'))).fill('5705558123');
   await clic(m.getByText('Mandarme el código', { exact: true })); await m.getByText(/Sandbox: el código es \d{6}/).first().waitFor();
   const cod = (await (await vis(m.getByText(/Sandbox: el código es \d{6}/))).textContent()).match(/\d{6}/)[0];

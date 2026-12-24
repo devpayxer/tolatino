@@ -46,7 +46,7 @@ const casos = [
   // promesaSms (sin excepciones): una promesa nueva sin su plantilla, la plantilla que la cumple sin SMS, o que nadie manda
   ['promesaSms', 'apps/web/lib/textos-cuenta.ts', 'export ', 'const PROMESA_9L = "Te avisamos por SMS cuando llegue."; void PROMESA_9L;\nexport '],
   ['promesaSms', M, "('equipo_invitado', 'tx', null, true, 'sin_push', false,", "('equipo_invitado', 'tx', null, false, 'nunca', false,"],
-  ['promesaSms', EQ, 'await avisarTelefono(tel, "equipo_invitado", ', 'await avisarTelefono(tel, "biz_job", '],
+  ['promesaSms', EQ, '() => avisarTelefono(tel, "equipo_invitado", ', '() => avisarTelefono(tel, "biz_job", '],
   ['promesaSms', 'apps/web/app/admin/acciones-colas.ts', 'accion === "quitar" ? "foto_rep_quitada" : "foto_rep_queda"', 'accion === "quitar" ? "foto_rep_quitada" : "foto_rep_quitada"'],
   // avisoConPlantilla (ampliado): un correo que la base no acepta, un SMS con plantilla inventada
   ['avisoConPlantilla', CI, '| "weekly" | "city_open";', '| "weekly" | "city_open" | "promo_flash";'],

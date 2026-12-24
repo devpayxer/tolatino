@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { sesionActual, yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -8,8 +7,9 @@ import { misEsperas } from "@/lib/mesa-espera";
 import { valores } from "@/lib/config";
 import { yoMarco } from "../yo";
 import { Avisos } from "./Avisos";
+import { titulo } from "@/lib/titulo";
 
-export const metadata: Metadata = { title: "Avisos · To'Latino" };
+export const generateMetadata = titulo("Avisos · To'Latino", "Notifications · To'Latino");
 export const dynamic = "force-dynamic";
 
 /* USR-AVISOS (diseño notifV): qué te llega y cuándo. Se guarda hoy y se aplica cuando salgan los avisos. */

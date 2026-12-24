@@ -268,7 +268,8 @@ export async function operacionVivoDrive(s: Staff, f: { ciudad: string | null; e
       ? { quien: nombreDe.get(f.quien) ?? "—", quienId: f.quien, para: (f.para && nombreDe.get(f.para)) || "—", paraId: f.para, desde: f.desde, mia: f.para === s.id, suya: f.quien === s.id } : null;
     const liberable = puede && enRol(s, x.ciudad) && !mios.has(x.negocioId) && !!x.soporte && !recogida && !["delivered", "returned", "cancelled", "quote_rejected"].includes(x.estado);
     return {
-      ...x, puedeCancelar: puede && enRol(s, x.ciudad) && !mios.has(x.negocioId) && !["delivered", "returned", "cancelled", "quote_rejected"].includes(x.estado),
+      // Resuelto: ya no pide que lo resuelvan (la fila guarda por qué estuvo en soporte).
+      ...x, soporte: x.soporte === "cancelada_tras_recoger" && (como || decidido) ? null : x.soporte, puedeCancelar: puede && enRol(s, x.ciudad) && !mios.has(x.negocioId) && !["delivered", "returned", "cancelled", "quote_rejected"].includes(x.estado),
       // «Volver a pedir Dasher»: la última entrega del pedido terminó sin Dasher (cancelada o rechazada) y el pedido sigue abierto en el panel.
       puedeVolver: puede && enRol(s, x.ciudad) && !mios.has(x.negocioId) && ultimo && !vivoOtro && ["cancelled", "quote_rejected"].includes(x.estado) && opEstado === "confirmed" && !recogida,
       puedeResolver: mia && recogida && ultimo && !vivoOtro && !como && ["cancelled", "returned"].includes(x.estado) && opEstado === "confirmed",

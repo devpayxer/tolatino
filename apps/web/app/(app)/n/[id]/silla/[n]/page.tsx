@@ -34,7 +34,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     ...f, guardado: false, nombre: s.nombre, logo: s.foto, iniciales: ini, verificado: false,
     subsLinea: `${es ? s.oficio.es : s.oficio.en} · ${puesto} ${s.silla} ${L("en", "at")} ${s.negocio}`,
     s1: nRes >= 5 ? (avg?.toFixed(1) ?? "") : nRes > 0 ? String(nRes) : L("Nuevo", "New"), s1Estrella: nRes >= 5,
-    s1Sub: nRes >= 5 ? `${nRes} ${L("RESEÑAS", "REVIEWS")}` : nRes > 0 ? L("RESEÑAS", "REVIEWS") : L(`EN SU ${puesto.toUpperCase()}`, `IN THE ${puesto.toUpperCase()}`),
+    s1Sub: nRes >= 5 ? `${nRes} ${L("RESEÑAS", "REVIEWS")}` : nRes > 1 ? L("RESEÑAS", "REVIEWS") : nRes === 1 ? L("RESEÑA", "REVIEW") : L(`EN SU ${puesto.toUpperCase()}`, `IN THE ${puesto.toUpperCase()}`),
     sobre: (s.bio ? (es ? s.bio.es : s.bio.en || s.bio.es) : null) || null, desde: s.since ? L(`EN SU ${puesto.toUpperCase()} DESDE ${s.since}`, `IN THE ${puesto.toUpperCase()} SINCE ${s.since}`) : null,
     quien: null, relacionados: [], oferta: null, ley: null, mensajes: f.mensajes,
   };
