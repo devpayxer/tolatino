@@ -14,7 +14,7 @@ const B = ENT.B, BIZ = 'sabor-dominicano', CAP = path.join(ENT.S, 'cap', 'c6h-')
   try {
     antes = (await A.query(`select id::text, name->>'es' as es, coalesce(nullif(name->>'en',''), name->>'es') as en, avail, av, sold_out, sold_out_until, sold_out_at from items where business_id = $1 and module = 'menu' and removed_at is null and name->>'es' in ('Tostones', 'Flan de leche')`, [BIZ])).rows;
     const T = antes.find((x) => x.es === 'Tostones'), F = antes.find((x) => x.es === 'Flan de leche');
-    const { dow } = (await A.query(`select extract(dow from now() at time zone c.timezone)::int as dow from businesses b join cities c on c.id = b.city_id where b.id = $1`, [BIZ])).rows[0];
+    const { dow } = (await A.query(`select extract(dow from (now() at time zone c.timezone)::date)::int as dow from businesses b join cities c on c.id = b.city_id where b.id = $1`, [BIZ])).rows[0]; // una vez, en la hora de su ciudad
     // Solo el día de ayer, de 11 AM a 3 PM: hoy queda fuera de su hora a cualquier hora que corra la prueba.
     const ayer = (dow + 6) % 7, D = [['DOM', 'SUN'], ['LUN', 'MON'], ['MAR', 'TUE'], ['MIÉ', 'WED'], ['JUE', 'THU'], ['VIE', 'FRI'], ['SÁB', 'SAT']][ayer];
     await A.query(`update items set avail = 'own', av = $2::jsonb where id = $1::bigint`, [T.id, JSON.stringify({ d: [ayer], f: 660, t: 900 })]);

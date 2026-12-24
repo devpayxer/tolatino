@@ -177,7 +177,7 @@ const casos = [
   [G, NE, 'if (!an.ok) throw new Alto(an.msg);', 'if (!an.ok) return null;'],
   [G, NE, 'Lo dice ${q', 'Cerrado ${q'],
   [G, E, "        and coalesce(o.cancel_reason, '') not in ${NO_ENTREGA_SQL}\n", ''],
-  [G, AP2, 'if (a.kind !== "owner" && !a.partes.includes("all") && !a.partes.includes("pay")) return no("Cerrar', 'if (false) return no("Cerrar'],
+  [G, AP2, 'if (a.kind !== "owner" && !a.partes.includes("all") && !a.partes.includes("pay")) return no("Cerrar un encargo', 'if (false) return no("Cerrar un encargo'],
   // A-1 · Lo que no es un encargo: devolver o cobrar de más, sin pruebas (o las de otro), Tiendas, alcohol, DoorDash, el candado de lo de más y los permisos.
   [G, NC, 'if (m === "enc_nadie" && regla === "normal") return 0;', ''],
   [G, NC, 'ESPERA_NADIE_MIN = 5', 'ESPERA_NADIE_MIN = 0'],
