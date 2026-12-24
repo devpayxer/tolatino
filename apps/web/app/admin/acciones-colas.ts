@@ -967,9 +967,9 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
       return { rf: [], pend: [], cancelada: q.op };
     }
     if (etapa !== "fuera") return E2("La cita sigue abierta: el dinero se ve cuando termine. Resuélvelo con un mensaje o espera a que cierre.", "The booking is still open: money is handled when it ends. Resolve it with a message or wait until it closes.");
-    // Un pedido del mercado con dos cobros: sale del que alcanza (el más nuevo); la cola ofrece como mucho lo de uno (admin-colas › pago).
+    // Un pedido del mercado con dos cobros: sale del que alcanza (el más nuevo); si ninguno alcanza, se mira el que más tiene: así el «hasta» es el de la ficha (admin-colas › pago).
     const p = (await c.query<{ pid: string }>(`select p.id::text as pid from payments p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and p.status in ('captured', 'partially_refunded')
-      order by (o.kind = 'market_order' and ${TOPE_COBRO_SQL} >= $2::int) desc, p.id desc limit 1`, [q.op, cents])).rows[0];
+      order by (o.kind = 'market_order' and ${TOPE_COBRO_SQL} >= $2::int) desc, case when o.kind = 'market_order' and ${TOPE_COBRO_SQL} < $2::int then ${TOPE_COBRO_SQL} end desc nulls last, p.id desc limit 1`, [q.op, cents])).rows[0];
     // A-1 · En camino y con el pago solo retenido: no hay cobro que devolver; la salida es cerrarlo como no entregado, y la retención se suelta.
     if (!p) return (await c.query(`select 1 from operations o join payments p on p.operation_id = o.id where o.id = $1::bigint and o.status = 'confirmed' and o.stage = 'on_the_way' and p.status = 'held' limit 1`, [q.op])).rowCount
       ? E2("El pago de este pedido está solo retenido y sigue en camino: no hay nada cobrado que devolver. Lo cierra el negocio con «No se pudo entregar» › «No pudimos llevarlo», y la retención se suelta.", "This order's payment is only on hold and it is still on its way: there is no charge to refund. The business closes it with “Could not deliver” › “We could not deliver it”, and the hold is released.")
