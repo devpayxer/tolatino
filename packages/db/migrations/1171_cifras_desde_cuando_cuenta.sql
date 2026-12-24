@@ -3,6 +3,9 @@
 -- Vuelta atrás: ninguna hace falta (una columna de más en una vista).
 begin;
 set local lock_timeout = '5s';
+-- La 0808 ya nace con la columna en una base nueva: aquí solo entra en una que la tenía sin ella.
+do $$ begin
+ if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'operations_cifras' and column_name = 'answer_from') then
 create or replace view operations_cifras as
   select o.id, o.kind, o.city_id, o.business_id, o.status, o.status_detail, o.mode, o.pay_mode, o.total_cents,
          o.sent_at, o.answered_at, o.confirmed_at, o.cancelled_by, o.cancel_reason,
@@ -11,4 +14,6 @@ create or replace view operations_cifras as
          case when coalesce(o.details->'seguro'->>'kind', '') <> 'none' then o.details->'seguro'->>'acepta' end as seguro_acepta,
          o.answer_from
     from operations o;
+ end if;
+end $$;
 commit;
