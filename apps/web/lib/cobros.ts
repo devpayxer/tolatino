@@ -1,4 +1,5 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada, llaveDentro } from "./llave-servidor"; // Seguridad · S-65
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
 import { pasarela, type Liberacion, type ModoPago, type Retencion } from "./pagos/pasarela";
@@ -905,6 +906,7 @@ export async function anotarDevolucionPago(c: PoolClient, x: InDevolver, alGuard
     if (ya.pid !== p.id || ya.st === "failed") return { ok: false, msg: { es: "Esa devolución ya no vale. Actualiza la pantalla.", en: "That refund is no longer valid. Refresh the screen." } };
     return { ok: true, id: ya.id, monto: ya.amt, estado: ya.mano ? "manual" : ya.st === "done" ? "done" : "pending" };
   }
+  if (x.actorId) { const cb = await llaveCambiada(c, x.actorId, llaveDentro(x.idem)); if (cb) return { ok: false, msg: cb }; } // Seguridad · S-65
   if (x.visto) {
     const h = (await c.query<{ hecho: number; camino: number }>(
       `select coalesce(sum(z.refunded_cents), 0)::int as hecho, coalesce(sum((select sum(r.amount_cents) from refunds r where r.payment_id = z.id and r.status = 'pending')), 0)::int as camino
@@ -933,6 +935,7 @@ export async function anotarDevolucionPago(c: PoolClient, x: InDevolver, alGuard
     [p.id, n, x.motivo.slice(0, 300), x.por, x.actorId, x.idem, x.otraVezDe ?? null, !!x.conservar || !!drive])).rows[0]!.id;
   if (drive && drive.parte + drive.credito > 0) await (await import("./drive-dinero")).anotarParteDevolucion(c, { entrega: drive.entrega, devolucion: id, centavos: drive.parte, credito: drive.credito, actorId: x.actorId });
   await alGuardar?.(c, { pago: p.id, centavos: n });
+  await cerrarLlave(c, x.actorId, llaveDentro(x.idem), { ref: `refunds:${id}` }); // Seguridad · S-65
   return { ok: true, id, monto: n, estado: "pending" };
 }
 

@@ -9,7 +9,7 @@ import { useRef, useState, type ComponentType } from "react";
 import { AREAS_EVP, OCASIONES, PRESUPUESTOS, dinero, horaL, lbl } from "@/lib/evento-privado-comun";
 import type { PaginaEvp } from "@/lib/evento-privado";
 import { pedirEvpAccion } from "./acciones";
-import { uuid } from "@/lib/uuid";
+import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 type N = "Icon" | "Button" | "Chip" | "StepHeader" | "DateStrip" | "TimeSlots" | "IconButton" | "AddOnRow" | "DepositNote" | "BusinessRow";
@@ -30,7 +30,7 @@ export function PedirEvp({ x, es, p0 }: { x: PaginaEvp; es: boolean; p0: number 
   const [area, setArea] = useState(areas[0] ?? "salon"), [dia, setDia] = useState(x.desde), [h, setH] = useState<number | null>(null), [dur, setDur] = useState(3);
   const [menu, setMenu] = useState(a.menus[0]?.k ?? ""), [bud, setBud] = useState("30"), [ext, setExt] = useState<string[]>([]), [nota, setNota] = useState("");
   const [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
-  const clave = useRef(uuid());
+  const llave = useLlave("evento_privado", x.negocio.id, es, !!x.yo), clave = llave.clave; // Seguridad · S-65
   const B = x.negocio.nombre;
   const dias = Array.from({ length: 14 }, (_, k) => sumar(x.desde, k)).map((d) => ({ id: d, dow: DOW(es)[new Date(`${d}T12:00:00Z`).getUTCDay()], num: String(Number(d.slice(8))) }));
   const lejos = dias.some((d) => d.id === dia) ? "" : dia;
@@ -43,8 +43,10 @@ export function PedirEvp({ x, es, p0 }: { x: PaginaEvp; es: boolean; p0: number 
     if (!x.yo) return entrar();
     if (ocupado || h == null) return;
     setOcupado(true); setError(null);
+    const sinLlave = await llave.lista(); if (sinLlave) { setError(llave.dice(sinLlave)); setOcupado(false); return; }
     const r = await pedirEvpAccion(x.negocio.id, { fecha: dia, m: h, horas: dur, personas: p, occ, area, menu, bud, ext, nota, clave: clave.current })
       .catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    if (!(await llave.contesto(r, r.ok ? `/privado/${r.numero}` : null))) { setOcupado(false); return; }
     if (r.ok) { router.push(`/privado/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
     setOcupado(false); setError(es ? r.msg.es : r.msg.en);
@@ -114,6 +116,7 @@ export function PedirEvp({ x, es, p0 }: { x: PaginaEvp; es: boolean; p0: number 
 
   return (
     <div data-screen-label="APP-NEG-EVENTO-PRIVADO" className="min-h-[100dvh] bg-paper">
+      {llave.hoja}
       {/* Teléfono: 3 pasos con StepHeader y barra fija */}
       <div className="lg:hidden">
         <StepHeader title={[E2("Tu evento", "Your event"), E2("Fecha y hora", "Date and time"), E2("Menú y presupuesto", "Menu and budget")][paso - 1]} step={paso} total={3} backLabel={E2("Volver", "Back")}

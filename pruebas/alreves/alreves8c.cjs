@@ -48,7 +48,7 @@ const casos = [
   // pushAbreSuApp (la clase que cazó chofer_salida)
   ['pushAbreSuApp', M, "when key like 'drv\\_%' or key like 'chofer\\_%' then 'delivery'", "when key like 'drv\\_%' then 'delivery'"],
   // uuidSinContextoSeguro
-  ['uuidSinContextoSeguro', PA, 'if (!intento.current.clave) intento.current.clave = uuid();', 'if (!intento.current.clave) intento.current.clave = crypto.randomUUID();'],
+  ['uuidSinContextoSeguro', PA, 'if (!intento.current.clave) intento.current.clave = llave.clave.current;', 'if (!intento.current.clave) intento.current.clave = crypto.randomUUID();'],
   ['uuidSinContextoSeguro', UU, '  b[6] = (b[6]! & 0x0f) | 0x40;\n', ''],
   // permisosMinimos ampliado (POST_NOTIFICATIONS solo con el plugin de avisos: quitarlo de apps.json deja el permiso del manifiesto sin uso)
   // 9b-3 · La lista de la app To'Latino creció (Haptics, Share, TLLlave, TLPantalla): el ancla es la de hoy, el defecto el mismo (sin PushNotifications).

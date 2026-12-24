@@ -35,6 +35,18 @@ const casos = [
   [A + 'admin/acciones-gam.ts', 'select 1 from coin_entries', 'select 1 from points_entries', 'un ajuste de monedas igual'],
   [L + 'comunidad.ts', 'await unoPorUno(c, "publicar", userId);', '', 'una publicación igual nace'],
   [L + 'comunidad-hilo.ts', 'await unoPorUno(c, "comentar", userId);', '', 'un comentario igual nace'],
+  [L + 'llave-servidor.ts', '[clave, persona])).rows[0]?.st === "no"', '[clave, persona])).rows[0]?.st === "nunca"', 'llaveCambiada: toma la llave'],
+  [L + 'llave-servidor.ts', "and user_id = $2::uuid and status = 'open'`", 'and user_id = $2::uuid`', 'cerrarLlave: solo la abierta'],
+  [L + 'llave-servidor.ts', 'if (await enPie(c, persona, h)) return', 'if (false) return', 'darLlave: con lo último hecho'],
+  [L + 'llave-servidor.ts', 'and subject = $3 for update`', 'and subject = $3`', 'darLlave: antes de cambiar la llave espera'],
+  [L + 'pedir.ts', 'await llaveCambiada(c,', 'await otraCosa(c,', 'un motor que cobra o pide no mira'],
+  [L + 'viajes.ts', 'await cerrarLlave(c,', 'await cerrarLlave(db(),', 'un motor no cierra la llave'],
+  [N + 'viaje/ViajeBooking.tsx', 'await llave.lista()', 'null', 'la pantalla no pide su llave'],
+  [N + 'pagar/Pagar.tsx', '      {llave.hoja}\n', '', 'la pantalla no pide su llave'],
+  [A + 'admin/Transacciones.tsx', 'llave.mandar((clave) => conRedAdm(() => devolverTx(', 'llave.mandar(() => conRedAdm(() => devolverTx(', 'la hoja que mueve dinero no lleva'],
+  [A + '(app)/eventos/pagar/[apartado]/page.tsx', 'if (p.estado === "converted" && p.numero)', 'if (p.numero === "")', 'los boletos: el apartado es la llave'],
+  [N + 'noche/Reservar.tsx', 'clave = llave.clave;', 'clave = { current: uuid() };', 'una pantalla nueva hace su propia llave'],
+  [N + 'pieza/Pieza.tsx', 'uuid()', '""', 'quítala de PROPIA'],
   [L + 'evt.ts', 'await unoPorUno(c, "evento", a.userId);', '', 'un evento nuevo igual nace'],
 ];
 let bien = 0;

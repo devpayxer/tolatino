@@ -1,4 +1,5 @@
 import "server-only";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { contexto } from "./citas";
 import { textoParte, textoParteFuera } from "./partes-vivas";
 import { descifrar } from "./cifrado";
@@ -102,6 +103,7 @@ export async function aceptarPrecio(userId: string, numero: string, version: num
       `select id::text, version as v, total_cents as cents, valid_until > now() as vivo, status as st from written_totals where operation_id = $1::bigint order by version desc limit 1 for update`, [o.id])).rows[0];
     // Seguridad · S-65
     if (t?.st === "accepted" && t.v === Math.round(Number(version)) && ["confirmed", "done"].includes(o.status)) { await c.query("rollback"); return ok1; }
+    { const cb = await llaveCambiada(c, userId, clave); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
     if (o.status !== "pending" || o.detail !== "precio" || !t || t.st !== "sent") { await c.query("rollback"); return no("Este precio ya cambió. Actualiza la pantalla.", "This price already changed. Refresh the screen."); }
     if (!t.vivo) { await c.query("rollback"); return no("Este precio ya venció. Pide otro.", "This price expired. Ask for another."); }
     if (t.v !== Math.round(Number(version))) { await c.query("rollback"); return no("El negocio mandó un precio nuevo. Míralo antes de aceptar.", "The business sent a new price. Check it before accepting."); }
@@ -125,6 +127,7 @@ export async function aceptarPrecio(userId: string, numero: string, version: num
     await c.query(`update operations set status = 'confirmed', status_detail = null, total_cents = $2, subtotal_cents = $2, pay_mode = $3, confirmed_at = now(), respond_by = null, updated_at = now() where id = $1::bigint`,
       [o.id, t.cents, x.cuenta ? "app" : "local"]);
     await ev(c, o.id, "quote_ok", "user", userId, { es: `Aceptó el precio cerrado: ${money(t.cents)} (versión ${t.v})`, en: `Accepted the fixed price: ${money(t.cents)} (version ${t.v})` });
+    await cerrarLlave(c, userId, clave, { numero }); // Seguridad · S-65
     await c.query("commit");
     retenido = null;
   } catch (err) {

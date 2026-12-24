@@ -1,7 +1,7 @@
 # Pagar con tarjeta · Paying by card
 
 _Pantallas: Finalizar pedido (APP-NEG-CHECKOUT · PAGO y la hoja «Método de pago»), la página del pedido, Panel › Cobros (DASH-COBROS), Panel › Lo que
-vendes › Pedidos (Tarjeta en la app), el detalle del pedido en el panel («Devolver dinero») y Super Admin › Transacciones, la hoja «Tu banco pide confirmar» (3-D Secure) y Mi cuenta › Ajustes › Pagos. Versión: 20 dic 2026.
+vendes › Pedidos (Tarjeta en la app), el detalle del pedido en el panel («Devolver dinero») y Super Admin › Transacciones, la hoja «Tu banco pide confirmar» (3-D Secure) y Mi cuenta › Ajustes › Pagos. Versión: 23 dic 2026.
 Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
@@ -37,6 +37,7 @@ Audiencia: vecino. Tema: pedidos._
 | El banco pide confirmar al renovar algo que no ves en la app (Pro, la renta de herramientas al recogerla) | Pro: te llega el aviso con el enlace a la hoja. La renta: el depósito y la renta se cobran al recogerla, sin ti en la app; si tu banco pide confirmar alguno de los dos, te llega el aviso con el enlace a la hoja (el depósito sigue retenido mientras confirmas la renta). Si no lo confirmas, no se cobra nada y te pedimos cambiar la tarjeta. |
 | Tu banco no confirma («No fui yo») | No hay pedido ni cobro: prueba con otra tarjeta. |
 | Se envía dos veces el mismo pedido (doble toque) | Una sola retención: cada intento tiene su clave. |
+| Se fue la señal al enviar, cerraste la app o la abriste en otro teléfono | Al volver, si sí quedó hecho, sale **«Ya lo pediste»** con su número: **Ver lo que pediste** te lleva ahí y **Hacer otro** empieza uno nuevo. Nunca se cobra otra vez sin que lo pidas. Vale para pedidos, mercado, apartados, rentas, planes, Mandao, viajes, fiestas, citas, noches, eventos privados e inscripciones. |
 | Cambias de tarjeta después de un rechazo | Es un intento nuevo con la otra tarjeta. |
 | Quitaste la tarjeta en otra pantalla y la de pago seguía abierta | «Esa tarjeta ya no está guardada: elige otra.» No se cobra ni se retiene nada, y lo que tenías apartado sigue igual. |
 | Un plan, una renta o algo que se repite tiene una tarjeta que ya quitaste | No se cobra: sigue el mismo camino que una tarjeta rechazada y te pedimos poner otra. |
@@ -45,6 +46,7 @@ Audiencia: vecino. Tema: pedidos._
 | To'Latino retiene los pagos al negocio | Cobros lo dice con el motivo; no se pierde nada. |
 | Devolución mayor a lo que queda | No deja: «Puedes devolver hasta $X». |
 | Stripe no contesta al devolver | La devolución queda **en camino** y se termina sola en unos minutos con la misma llave (nunca sale dos veces): «Stripe no contestó… no la repitas». Si Stripe dice que no, queda fallida y se puede intentar otra vez. |
+| Vuelves a abrir la hoja de devolver y la última sí había salido | El primer toque te lo dice con su hora y no devuelve nada; si quieres devolver otra parte, toca otra vez. |
 | Otra devolución de ese cobro va en camino | Espera a que termine: «Hay una devolución de $X en camino para este cobro». |
 | El pago seguro se está cargando | La hoja dice «Cargando el pago seguro…» y el botón queda apagado hasta que los campos están listos. |
 | El pago seguro no carga (sin conexión, o tarda más de 10 segundos) | «No se pudo cargar el pago seguro. Revisa tu conexión y vuelve a intentarlo.» con **Reintentar**. Nunca queda una caja vacía sin explicación. |
@@ -101,6 +103,7 @@ avisamos al negocio. Un patrocinio también se suelta con **Apagar la renovació
 | The bank asks to confirm when renewing something you don't see in the app (Pro, tool rental at pickup) | Pro: you get the notice with the link to the sheet. The rental: the deposit and the rent are charged at pickup, without you in the app; if your bank asks to confirm either one, you get the notice with the link to the sheet (the deposit stays held while you confirm the rent). If you do not confirm it, nothing is charged and we ask you to change the card. |
 | Your bank doesn't confirm («It wasn't me») | There is no order and no charge: try another card. |
 | The same order is sent twice (double tap) | Only one hold: each attempt has its own key. |
+| The signal dropped while sending, you closed the app or opened it on another phone | When you come back, if it did go through, **«You already placed it»** shows with its number: **See what you placed** takes you there and **Make another** starts a new one. You are never charged again without asking. It covers orders, market, holds, rentals, plans, Mandao, rides, parties, appointments, nights out, private events and enrollments. |
 | You removed the card on another screen while the payment screen was open | “That card is no longer saved: choose another.” Nothing is charged or held, and what you had on hold stays the same. |
 | A plan, a rental or something that repeats has a card you removed | It isn’t charged: it goes the same way as a declined card and we ask you to add another. |
 | You change cards after a decline | It is a new attempt with the other card. |
@@ -108,6 +111,7 @@ avisamos al negocio. Un patrocinio también se suelta con **Apagar la renovació
 | Stripe asks the business for one more piece of information | Payouts says «Stripe needs one more piece of information» with «Complete in Stripe». |
 | To'Latino holds payouts to the business | Payouts says so with the reason; nothing is lost. |
 | Refund larger than what remains | It doesn't allow it: «You can refund up to $X». |
+| You reopen the refund sheet and the last one did go out | The first tap tells you so, with its time, and refunds nothing; to refund another part, tap again. |
 | Stripe does not answer a refund | The refund stays **on its way** and finishes by itself in a few minutes with the same key (it never goes out twice): «Stripe did not answer… do not repeat it». If Stripe says no, it is marked failed and can be tried again. |
 | Another refund of that charge is on its way | Wait for it to finish: «A $X refund is on its way for this charge». |
 | Secure payment is loading | The sheet says «Loading secure payment…» and the button stays off until the fields are ready. |

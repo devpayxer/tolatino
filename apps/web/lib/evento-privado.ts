@@ -1,4 +1,5 @@
 import { notaLinea } from "./nota-linea";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { VE_LA_CASA } from "./lugar-pedido";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 import "server-only";
@@ -152,6 +153,7 @@ export async function pedirEvp(userId: string, negocio: string, f: EvpIn, entorn
     await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
+    { const cb = await llaveCambiada(c, userId, f.clave); if (cb) return no(cb.es, cb.en); } // Seguridad · S-65
     await c.query(`select pg_advisory_xact_lock(hashtext('evp:' || $1::text))`, [userId]);
     const x = await contexto(c, negocio, ["NEG-FOOD"]);
     if (!x) return no("Este restaurante no está disponible.", "This restaurant is not available.");
@@ -180,6 +182,7 @@ export async function pedirEvp(userId: string, negocio: string, f: EvpIn, entorn
                least(now() + make_interval(hours => $12::int), ($5::date + make_interval(mins => $6::int)) at time zone $7), $13, $14, $15) returning id::text`,
       [numero, x.city, x.id, userId, f.fecha, m, x.tz, horas * 60, p, nota, JSON.stringify(det), cfg.evp_responder_h, x.plan === "pro" ? null : x.mes, f.clave, entorno !== "produccion"])).rows[0]!.id;
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'sent', 'user', $2)`, [op, userId]);
+    await cerrarLlave(c, userId, f.clave, { numero }); // Seguridad · S-65
     return { ok: true, numero };
   }).catch(sinParte("cliente")); // Decisión DE
 }
@@ -375,6 +378,7 @@ export async function aceptarEvp(userId: string, numero: string, version: number
     const Q = await propuestas(c, o.id), q = Q[Q.length - 1];
     // Doble toque: la primera ya confirmó con esta versión → «listo», sin cobrar otra vez.
     if (o.status === "confirmed" && q && q.v === Math.round(Number(version)) && q.st === "accepted") { await c.query("rollback"); ya = true; return { ok: true }; }
+    { const cb = await llaveCambiada(c, userId, clave); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
     if (o.status !== "change_proposed" || !q || q.kind === "change") { await c.query("rollback"); return no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen."); }
     if (q.v !== Math.round(Number(version)) || q.st === "superseded") { await c.query("rollback"); return no("El restaurante mandó una propuesta nueva. Mírala antes de aceptar.", "The restaurant sent a new proposal. Check it before accepting."); }
     if (q.st !== "sent") { await c.query("rollback"); return no("Esta propuesta ya venció. No se cobró nada.", "This proposal expired. Nothing was charged."); }
@@ -399,6 +403,7 @@ export async function aceptarEvp(userId: string, numero: string, version: number
               (subtotal_cents, tax_cents, total_cents, deposit_cents) = ($7, $8, $9, $10), pay_mode = 'app', confirmed_at = now(), respond_by = null, updated_at = now() where id = $1::bigint`,
       [o.id, q.ymd, q.m, o.tz, q.dur, q.p, q.sub, q.tax, q.tot, q.dep]);
     await ev(c, o.id, "quote_ok", "user", userId, { es: `Aceptó la propuesta v${q.v}: total ${dinero(q.tot)} · depósito ${dinero(q.dep)}`, en: `Accepted proposal v${q.v}: total ${dinero(q.tot)} · deposit ${dinero(q.dep)}` });
+    await cerrarLlave(c, userId, clave, { numero }); // Seguridad · S-65
     await c.query("commit");
     retenido = null;
   } catch (err) {

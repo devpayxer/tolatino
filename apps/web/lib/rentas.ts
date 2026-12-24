@@ -1,4 +1,5 @@
 import { VE_LA_CASA } from "./lugar-pedido";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { fijarTarjeta, TARJETA_QUITADA, tarjetaParaCobrar } from "./tarjeta-viva";
 import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
@@ -120,6 +121,7 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
     await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
     const ya = (await c.query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, f.clave])).rows[0];
     if (ya) return { ok: true, numero: ya.number };
+    { const cb = await llaveCambiada(c, userId, f.clave); if (cb) return no(cb.es, cb.en); } // Seguridad · S-65
     const tv = await tarjetaParaCobrar(userId, f.pm);
     if (!tv.ok) return no(tv.mensaje.es, tv.mensaje.en);
     // Seguridad · S-02 (0466) · tarjeta_viva pregunta por la persona: la transacción la declara si aún no declara a nadie (nunca cambia otra declaración).
@@ -150,6 +152,7 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
        values ($1::bigint, $2, $3, $4, $5::bigint, $6::jsonb, $7, $8, $9, $10, $11, $12::date, $13::date, (($12::date + 2)::timestamp at time zone $14), $15)`,
       [op, f.negocio, userId, it.city, f.item, JSON.stringify(it.n), it.p, it.dep, dias, dias >= 7, rent, f.recoger, due, it.tz, f.pm]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'sent', 'user', $2, $3::jsonb)`, [op, userId, JSON.stringify({ es: "Apartó la herramienta", en: "Put the tool on hold" })]);
+    await cerrarLlave(c, userId, f.clave, { numero }); // Seguridad · S-65
     aviso = { art: it.n, nombre: it.bname, cliente };
     return { ok: true, numero };
   }).catch(sinParte("cliente")); // Decisión DE
@@ -590,7 +593,7 @@ const depDicho = (s: Suelta | null): Bi => !s ? { es: "", en: "" } : s.e === "li
    la que el cliente confirmó con su banco (cerrarConfirmado). */
 type Retenido = { pi: string; marca: string | null; ultimos4: string | null } | null;
 function cierreRecoger(x: Fila, a: Intencion, hold: Retenido, ap: { v: boolean }) {
-  const d = a.detalle as { dep?: number; actor?: string; lic?: boolean; odo?: number | null };
+  const d = a.detalle as { dep?: number; actor?: string; toque?: string; lic?: boolean; odo?: number | null };
   return async (c: PoolClient, h: { pi: string; marca: string | null; l4: string | null }) => {
     if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "rentas" }); // Seguridad · S-02 (0471)
     const u = await c.query(`update rentals set status = 'out', out_at = now(), card_failed = false, updated_at = now(),
@@ -649,7 +652,7 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
   if (a.st === "failed") return a.err === "dia_sin_verificar" ? no(DIA_SIN_VERIFICAR.es, DIA_SIN_VERIFICAR.en) : no(CF.YA_RECHAZADO.es, CF.YA_RECHAZADO.en, { tarjeta: true });
   const x = (await db().query<Fila>(`${SEL} where r.id = $1::bigint`, [a.ref])).rows[0];
   if (!x) return no("Esa renta no existe.", "That rental does not exist.");
-  const d = a.detalle as { que: "recoger" | "dia" | "tarde"; dias?: number; dep?: number; actor?: string; lic?: boolean; odo?: number | null };
+  const d = a.detalle as { que: "recoger" | "dia" | "tarde"; dias?: number; dep?: number; actor?: string; toque?: string; lic?: boolean; odo?: number | null };
   // 9t5 · Ya cobrado (hecho) y la renta TODAVÍA lo espera (sigue apartada al recoger, o con los mismos días en «un día más»): en el flujo normal no pasa
   // (el cierre y el cambio de la renta van en la misma transacción); si pasa (un arreglo a mano, un fallo) no se contesta «listo» en silencio ni se cobra
   // otra vez: el equipo de dinero decide (offsession_unapplied, una vez) y quien tocó lo lee. La renta no se cambia sola: no sabemos si se entregó.
@@ -756,6 +759,7 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
       if (!aplicado) { await ev(c, x.op, "payment_captured", "system", null, { es: `Un día más de ${money(a.monto)} cobrado cuando la renta ya había cambiado: lo revisa To'Latino`, en: `Extra day of ${money(a.monto)} charged after the rental changed: To'Latino reviews it` }); return; }
       await c.query(`update operations set subtotal_cents = subtotal_cents + $2, total_cents = total_cents + $2, details = jsonb_set(jsonb_set(details, '{dias}', to_jsonb($3::int)), '{devolver}', to_jsonb($4::text)), updated_at = now() where id = $1::bigint`, [x.op, a.monto, d.dias! + 1, addD(x.due, 1)]);
       await ev(c, x.op, "payment_captured", "user", d.actor ?? null, { es: `Un día más: ${money(a.monto)}`, en: `One more day: ${money(a.monto)}` });
+      await cerrarLlave(c, d.actor ?? null, d.toque ?? "", { numero: x.numero }); // Seguridad · S-65
     };
     // 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · «Un día más» lo toca el cliente en la app: si el banco pide autenticar el cobro,
     // la verificación queda a su nombre (con la operación y la base «-cobro», como la renta al recoger) y la hoja se abre ahí mismo (esperaDia: la pantalla
@@ -1016,6 +1020,7 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
     const toque = async () => (await db().query<{ id: string }>(`select id::text from offsession_charges where kind = 'renta' and ref_id = $1 and detail->>'toque' = $2`, [x.rid, clave])).rows[0];
     const ya = await toque();
     if (ya) return terminarCobroRenta((await CF.intencion(ya.id))!);
+    { const cb = await llaveCambiada(db(), userId, String(clave)); if (cb) return no(cb.es, cb.en); } // Seguridad · S-65
     if (x.st !== "out") return no("Solo mientras la tienes.", "Only while you have it.");
     // Seguridad · S-65
     if (fin !== undefined && fin < x.due) return { ok: true, ya: true };
