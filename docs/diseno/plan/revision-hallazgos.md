@@ -1102,7 +1102,7 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 
 | Fallo | Qué es | Dueño | Commit | Subida | Visto arreglado |
 |---|---|---|---|---|---|
-| COM-19 | Un precio con coma se guarda por cien | Super Admin | 129e7e7ca | Paquete 6 | No |
+| COM-19 | Un precio con coma se guarda por cien | Super Admin | 129e7e7ca | Paquete 6 | Sí, en copia local de 129e7e7ca; falta servirse |
 | COM-20 | Pedido sin contestar: al cliente no se le avisa | Comida 2 | a3c8d753e | Paquete 6 | No |
 | BEL-1 | El recordatorio dice «mañana» para una cita de hoy | Servicios | — | — | No |
 | BEL-2 | La cita sale con otra persona | Servicios | — | — | No |
@@ -1110,11 +1110,11 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 | BEL-4 | A domicilio, la cita no pide la dirección | Servicios | — | — | No |
 | BEL-5 | Quitar a alguien del equipo deja vivas sus citas | Servicios, pieza «citas sueltas» | — | — | No |
 | BEL-6 | Cerrar un día con citas no avisa (con CIT-3 y AUT-85) | Servicios, pieza «citas sueltas» | — | — | No |
-| BEL-7 | El alta con la categoría apagada pierde los servicios | Niños y Deporte (lo arregló Alta) | 1a1253f14 | Paquete 5b | No |
+| BEL-7 | El alta con la categoría apagada pierde los servicios | Niños y Deporte (lo arregló Alta) | 1a1253f14 | Paquete 5b | Sí, en copia local de 129e7e7ca; falta servirse |
 | HGR-3 | La visita sin cargo aceptada no se puede reservar | Auto y Hogar; en planes, Hogar 2 | — | — | No |
 | HGR-1, 2, 34, 35, 36, 37 y 41 | Dinero, en privado | Repartidos por la coordinación | — | — | No |
-| AUT-1 | Una pieza de «12,50» se cobra a $1,250 | Super Admin | 129e7e7ca | — | No |
-| AUT-2 | Depósito «25.00» guardado como $250 | Super Admin | 129e7e7ca | — | No |
+| AUT-1 | Una pieza de «12,50» se cobra a $1,250 | Super Admin | 129e7e7ca | — | Sí, en copia local de 129e7e7ca; falta servirse |
+| AUT-2 | Depósito «25.00» guardado como $250 | Super Admin | 129e7e7ca | — | Sí, en copia local de 129e7e7ca; falta servirse |
 | AUT-3 | El botón principal rechaza todo el estimado | Auto y Hogar | — | — | No |
 | AUT-33 | «No se ha cobrado nada» con el depósito cobrado | Auto y Hogar | — | — | No |
 | AUT-34 | Tras «No había nadie», textos de una visita hecha | Auto y Hogar | — | — | No |
@@ -1173,3 +1173,15 @@ Dónde: ficha de `dj-el-cibaeno`, teléfono ES y computadora EN. Código: textos
 **Comprobación:** visto dos veces; confirmado en el código. Misma clase que AUT-43. Arreglado en `claude/carril-pais` (8bbad7222), sin servir.
 
 De Fiestas FI-1a pasa lo demás que se miró: la política antes de la tarjeta, cancelar a tiempo, arrepentirse, cancelar tarde y conservar la política de lo ya pedido (F-5101 a F-5106). No se probaron el día de la fiesta ni lo que hace el equipo.
+
+## Repetido sobre 129e7e7ca (24 dic, copia local limpia: la coma, con el Paquete 5b dentro)
+
+**COM-19, arreglado:** en el menú, «12,50» y «12.50» guardan $12.50, «9,99» guarda $9.99 y la página enseña $12.50. El campo dice «Se lee $12.50» antes de guardar. «1.250» no deja guardar y pregunta si es 1.25 o 1,250. Un precio que cambia diez veces o más pide confirmarlo.
+
+**AUT-2, arreglado:** en el depósito, «25», «25.00» y «25,00» guardan $25, y «5.00» guarda $5. «12,50» y «1.250» no dejan guardar y lo explican. En «trabajo grande», «1,250.00» y «150.00» guardan $1,250 y $150. Llevado al cobro en `hermanos-diaz-multiservicios` (C-4831): retuvo y cobró $25.
+
+**AUT-1, arreglado:** en el estimado, una pieza de «12,50» sale a $12.50 más $0.75 de impuesto. Repetido hasta el cobro en un taller (C-4832, cobró $13.25) y en Hogar (C-4831: de los $25 de depósito volvieron $11.75).
+
+**BEL-7 y HGR-44, arreglados:** alta de una barbería (teléfono ES) y de una plomería (computadora EN) con el catálogo de su categoría apagado. Lo que tiene precio sale en la ficha y se puede reservar; lo que no, queda en el panel con «Pon el precio». Los negocios dados de alta antes no se rellenan solos: `scripts/alta/que-les-falta.sql` los lista.
+
+**HGR-45, arreglado:** un negocio de Hogar que va a domicilio ya no se publica sin su punto en el mapa: vuelve a la dirección y dice qué revisar. En esta copia no hay mapa cargado, así que el punto se puso a mano para terminar el alta.
