@@ -289,7 +289,7 @@ const casos = [
   ["dineroConUsd", "toLocaleString con minimumFractionDigits: 2 (cuenta › pagos)", 'apps/web/app/(app)/cuenta/pagos/Pagos.tsx', 'import { usd } from "@/lib/dinero-comun";', 'const usd = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;'],
   ["dineroConUsd", "un «$» suelto en JSX con toFixed(2) (Ficha › Desde)", 'apps/web/app/(app)/n/[id]/Ficha.tsx', '"From"} {usd(mn.m.desde)}</div>', '"From"} ${(mn.m.desde / 100).toFixed(2)}</div>'],
   ["dineroConUsd", "la ficha con «>$» pegado en JSX", 'apps/web/app/(app)/n/[id]/Ficha.tsx', '{usd(it.cents)}</span>', '${(it.cents / 100).toFixed(2)}</span>'],
-  ["dineroConUsd", "el panel (Estimado) con su propio formateador", 'apps/web/app/panel/Estimado.tsx', 'import { usd as money } from "@/lib/dinero-comun";', 'const money = (c: number) => `$${(c / 100).toFixed(2)}`;'],
+  ["dineroConUsd", "el panel (Estimado) con su propio formateador", 'apps/web/app/panel/Estimado.tsx', 'import { leerDinero, tecleo, usd as money } from "@/lib/dinero-comun";', 'import { leerDinero, tecleo } from "@/lib/dinero-comun";\nconst money = (c: number) => `$${(c / 100).toFixed(2)}`;'],
   ["dineroConUsd", "el Super Admin sin su marca «dinero fijo»", 'apps/web/app/admin/Planes.tsx', '/* dinero fijo: super admin (cifras de contabilidad del equipo, siempre con dos decimales) */', ''],
   // (revisión de 2edc372) La marca de archivo solo en apps/web/app/admin/*.tsx; en lib/ y acciones-*.ts va por línea; el literal «$0.00» y comparar contra un monto formateado.
   ["dineroConUsd", "una marca «dinero fijo» en otra línea de lib/ no exime el toFixed(2) (pedir.ts)", 'apps/web/lib/pedir.ts', 'import { usd as money } from "./dinero-comun";', '/* dinero fijo: super admin */\nconst money = (c: number) => `$${(c / 100).toFixed(2)}`;'],
@@ -298,9 +298,9 @@ const casos = [
   ["dineroConUsd", "el mínimo por hora escrito «$7.25» (jobs.ts)", 'apps/web/lib/jobs.ts', 'El pago por hora va desde ${usd(PAGO_MIN)} (el mínimo', 'El pago por hora va desde $7.25 (el mínimo'],
   ["dineroConUsd", "un literal «$0.25» en una pantalla del panel (Menu)", 'apps/web/app/panel/Menu.tsx', 'REDONDEA A ${fp(25)}`', 'REDONDEA A $0.25`'],
   ["dineroConUsd", "el ejemplo de Pagar con un «$12.50» a mano (sistema/ejemplos)", 'apps/web/app/sistema/ejemplos.tsx', 'price: usd(1250)', 'price: "$12.50"'],
-  ["dineroConUsd", "comparar el precio de Salud contra «$0» (el texto, no el dato)", 'apps/web/app/(app)/n/[id]/Salud.tsx', 'const pagoT = P.cubierta ?', 'const pagoT = P.l === "$0" ?'],
-  ["dineroConUsd", "comparar contra «$0.00» (literal y comparación)", 'apps/web/app/(app)/n/[id]/Salud.tsx', 'const pagoT = P.cubierta ?', 'const pagoT = P.l === "$0.00" ?'],
-  ["dineroConUsd", "el monto a la izquierda: «$15» === texto", 'apps/web/app/(app)/n/[id]/Salud.tsx', 'const pagoT = P.cubierta ?', 'const pagoT = "$15" === P.l ?'],
+  ["dineroConUsd", "comparar el precio de Salud contra «$0» (el texto, no el dato)", 'apps/web/app/(app)/n/[id]/Salud.tsx', 'const pagoT = P.declarado ?', 'const pagoT = P.l === "$0" ?'],
+  ["dineroConUsd", "comparar contra «$0.00» (literal y comparación)", 'apps/web/app/(app)/n/[id]/Salud.tsx', 'const pagoT = P.declarado ?', 'const pagoT = P.l === "$0.00" ?'],
+  ["dineroConUsd", "el monto a la izquierda: «$15» === texto", 'apps/web/app/(app)/n/[id]/Salud.tsx', 'const pagoT = P.declarado ?', 'const pagoT = "$15" === P.l ?'],
   // ── liberarSoloPorLaRegla (26 nov, LAUNCH (1)) ──
   // El fallo de antes: un rollback vuelve a soltar directo tirando lo que contestó Stripe (citas, la fiesta, el pedido de comida con import dinámico).
   ['liberarSoloPorLaRegla', 'citas: el rollback suelta directo', 'apps/web/lib/citas.ts', 'if (retenido) await soltarSuelta(retenido.pi, retenido); // se retuvo y la cita no se guardó', 'if (retenido) await pasarela.liberar(retenido.pi).catch(() => undefined); // se retuvo y la cita no se guardó'],

@@ -1,7 +1,7 @@
 # Pedir una cita · Booking an appointment
 
 _Pantallas: página del negocio › **Servicios** (por servicio / por barbero), la hoja del servicio, **Booking** (`/n/{negocio}/cita`: Día y hora →
-Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 22 dic 2026. Audiencia: vecino. Tema: citas._
+Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 24 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 - **Servicios:** cada servicio con su tiempo y su precio. Si el local renta sillas, ves el rango («$22–$28») y cuántos
@@ -11,7 +11,8 @@ Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 22 dic 2
   (con sillas rentadas es obligatorio; con empleados puedes dejar **Cualquiera**). Si pide depósito, lo dice ahí.
 - **Día y hora:** 14 días. Solo ves horas en que cabe tu servicio completo, en la agenda real de esa persona (sus citas y
   el tiempo de limpieza entre una y otra). Hoy, desde dentro de 30 minutos. Abre en el primer día con horas libres.
-- **Detalles:** para ti, para otra persona (tú recibes los avisos) o para un niño o niña (hasta 12 años); una nota para
+- **Detalles:** para ti, para otra persona de 18 años o más (tú recibes los avisos) o para un niño, niña o adolescente (hasta 17
+  años: confirmas que eres su mamá, papá o tutor legal y sus datos se guardan cifrados, ver `privacidad-de-datos-de-ninos.md`); una nota para
   el barbero (280 letras, sin teléfonos), hasta 3 fotos de referencia y el recordatorio (24 h y 2 h antes, en Avisos).
 - **Revisa y envía:** el precio, cómo se paga (hoy el depósito; el resto el día de la cita, a quien te atiende) y qué
   pasa con tu depósito en cada caso. **Enviar solicitud** (el negocio confirma) o **Confirmar cita** (confirma al
@@ -42,12 +43,13 @@ Detalles → Revisa y envía) y **Tu cita** (`/cita/C-xxxx`). Versión: 22 dic 2
 
 El negocio tiene sus horas para contestar **con el local abierto** (no cuenta de 10 PM a 7 AM). Antes de enviar ves cuál es tu caso:
 
-- Abierto: «{negocio} te contesta antes de las 4:30 PM.»
-- Fuera de su horario: «{negocio} te contesta a partir de mañana a las 8:00 AM, antes de las 10:00 AM.»
-- Poco margen antes de tu cita: «Puede que {negocio} no alcance a confirmarte antes de tu cita. Si no contesta, la solicitud vence y no se cobra nada.»
-- Si no contesta: «{negocio} no contestó a tiempo.»
+- Abierto: «El negocio te contesta antes de las 4:30 PM.»
+- Fuera de su horario: «El negocio te contesta a partir de mañana a las 8:00 AM, antes de las 10:00 AM.»
+- Poco margen antes de tu cita: «Puede que el negocio no alcance a confirmarte antes de tu cita. Si no contesta, la solicitud vence y no se cobra nada.»
+- Pides otra hora para una cita ya confirmada y queda poco margen: «Puede que el negocio no alcance a confirmar el cambio. Si no contesta, tu cita sigue a la hora de ahora.»
+- Si no contesta: «El negocio no contestó a tiempo.»
 
-**Para el negocio:** el plazo se elige en el panel, en Citas («Plazo para contestar una cita», de 1 a 48 h con el local abierto); los avisos dicen «Contesta antes de …» y, si llegaron solicitudes mientras no contaba, sale un solo aviso al abrir.
+**Para el negocio:** el plazo se elige en el panel, en Citas («Plazo para contestar una cita», de 1 a 48 h). Menos de 24 h cuentan solo con el local abierto; 24 y 48 h son de reloj, y siempre con al menos 4 h con el local abierto. Si después cambias el plazo, lo que ya te pidieron conserva el suyo. Los avisos dicen «Contesta antes de …» y, si llegaron solicitudes mientras no contaba, sale un solo aviso al abrir.
 
 ## Preguntas frecuentes
 **¿Cuándo me cobran el depósito?** Al enviar la solicitud; se descuenta del total. Si no se confirma, vuelve a tu tarjeta.
@@ -76,7 +78,8 @@ de trabajo, **no** es una comprobación del negocio.
   required; with employees you can leave **Any**). If it asks for a deposit, it says so there.
 - **Day and time:** 14 days. You only see times where your whole service fits, in that person's real schedule (their appointments and the
   clean-up time between them). Today, from 30 minutes from now. It opens on the first day with free times.
-- **Details:** for you, for another person (you get the notices) or for a child (up to 12 years old); a note for the barber (280 characters, no
+- **Details:** for you, for another person 18 or older (you get the notices) or for a child or teen (up to 17: you confirm you
+  are the parent or legal guardian and their data is stored encrypted, see `privacidad-de-datos-de-ninos.md`); a note for the barber (280 characters, no
   phone numbers), up to 3 reference photos and the reminder (24 h and 2 h before, in Alerts).
 - **Review and send:** the price, how it is paid (the deposit today; the rest on the day of the appointment, to whoever serves you) and what
   happens to your deposit in each case. **Send request** (the business confirms) or **Confirm booking** (it confirms instantly).
@@ -105,12 +108,13 @@ de trabajo, **no** es una comprobación del negocio.
 
 The business has its hours to reply **while it is open** (10 PM to 7 AM do not count). Before you send you see your case:
 
-- Open: “{business} replies before 4:30 PM.”
-- Outside its hours: “{business} replies from tomorrow at 8:00 AM, before 10:00 AM.”
-- Little time before your appointment: “{business} may not be able to confirm before your appointment. If there is no reply, the request expires and nothing is charged.”
-- No reply: “{business} did not reply in time.”
+- Open: “The business replies before 4:30 PM.”
+- Outside its hours: “The business replies from tomorrow at 8:00 AM, before 10:00 AM.”
+- Little time before your appointment: “The business may not be able to confirm before your appointment. If there is no reply, the request expires and nothing is charged.”
+- You ask to move a booking that is already confirmed and time is short: “The business may not be able to confirm the change. If there is no reply, your booking stays at its current time.”
+- No reply: “The business did not reply in time.”
 
-**For the business:** the deadline is set in the panel under Bookings (1 to 48 h while open); notices say “Reply before …” and, for requests that arrived while it was not counting, one notice goes out at opening.
+**For the business:** the deadline is set in the panel under Bookings (1 to 48 h). Less than 24 h only counts while you are open; 24 and 48 h are clock hours, and always include at least 4 h while open. If you change the deadline later, requests you already have keep theirs. Notices say “Reply before …” and, for requests that arrived while it was not counting, one notice goes out at opening.
 
 ### FAQ
 **When is my deposit charged?** When you send the request; it is deducted from the total. If it isn't confirmed, it goes back to your card.

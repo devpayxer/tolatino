@@ -1,7 +1,7 @@
 "use server";
 /* El Booking de un taller o un servicio del hogar: las horas o franjas libres (las decide el servidor) y enviar. Ver las
    horas no pide cuenta; enviar sí, y el servidor vuelve a revisar todo (vehículo o casa, opciones, hora, depósito). */
-import { mismoOrigen, yo } from "@/lib/cuenta";
+import { ipCliente, mismoOrigen, yo } from "@/lib/cuenta";
 import { avisarCitaNueva } from "@/lib/citas";
 import { enviarVisita, esTraslado, horasVisita, type PedidoVisita, type VisitaIn } from "@/lib/visitas";
 import { avisarCambioPedido } from "@/lib/citas-flujo";
@@ -9,6 +9,7 @@ import { cambiarVisita, horasCambio, type HorasCambio, type ResCambio } from "@/
 import { ENTORNO } from "@/lib/entorno";
 import { entradaLugar, zonaLugar, type ResZona } from "@/lib/lugar-auto";
 import { db } from "@/lib/db";
+import { dentroDelTope } from "@/lib/topes";
 
 // pre (C-2b): la reserva trae un pre-estimado o presupuesto (P- o Q-): un servicio con «precio según la medida» solo muestra horas así
 // (el envío lo confirma con usarPre, del mismo servicio).
@@ -36,6 +37,9 @@ export async function zonaCarro(negocio: string, lugar: unknown): Promise<ResZon
   const u = await yo();
   if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." }, fuera: false };
   if (typeof negocio !== "string" || !negocio || negocio.length > 64) return { ok: false, msg: { es: "Ese negocio no existe.", en: "That business does not exist." }, fuera: false };
+  // Seguridad · S-36 · Tope por persona y por conexión, antes de mirar la zona.
+  if (!(await dentroDelTope("zona_usuario", u.id, 30, 600)) || !(await dentroDelTope("zona_ip", (await ipCliente()) ?? "sin-ip", 120, 600)))
+    return { ok: false, msg: { es: "Probaste muchos lugares seguidos. Espera unos minutos.", en: "You tried many places in a row. Wait a few minutes." }, fuera: false };
   return zonaLugar(db(), u.id, entradaLugar(lugar), negocio);
 }
 

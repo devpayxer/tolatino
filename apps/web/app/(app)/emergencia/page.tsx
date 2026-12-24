@@ -12,7 +12,8 @@ export const dynamic = "force-dynamic";
 /* El título sigue al rubro: Auto («?r=auto» o un tipo «u:») es «Auxilio en carretera»; Hogar conserva «Emergencia en casa». */
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ ek?: string; r?: string }> }): Promise<Metadata> {
   const sp = await searchParams;
-  return { title: sp.r === "auto" || rubroEm(sp.ek) === "auto" ? "Auxilio en carretera · To'Latino" : "Emergencia en casa · To'Latino" };
+  const es = (await idioma()) === "es", auto = sp.r === "auto" || rubroEm(sp.ek) === "auto";
+  return { title: `${auto ? (es ? "Auxilio en carretera" : "Roadside help") : es ? "Emergencia en casa" : "Home emergency"} · To'Latino` };
 }
 
 /* APP-NEG-HOGAR-EMERGENCIA: desde la ficha de un negocio con emergencias 24/7 (?b=negocio&ek=tipo) o sola. Ver no pide

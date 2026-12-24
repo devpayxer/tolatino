@@ -193,7 +193,7 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
         select id from o`));
       const m = await (await telefono(b)).newPage(); m.on('pageerror', (e) => err.push(e.message));
       await entrarComo(m, E3.tel); await m.goto(B + `/privado/${E3.num}`);
-      const r = await accion(m, 'evpClienteAccion', [E3.num, 'cancelar']);
+      const r = await accion(m, 'evpClienteAccion', [E3.num, 'cancelar', null, 10000]);
       ok(r.j?.ok === true && sql(`select status || '|' || cancelled_by || '|' || cancel_reason from operations where number = '${E3.num}'`) === 'cancelled|user|tarde' && det(E3.num, 'perdio') === 'true' && pago(E3.num) === 'captured|10000|0',
         `${E3.num}: canceló tarde con el aviso ya reclamado: el depósito se queda con el restaurante (${pago(E3.num)})`);
       ok(cuantos(E3.num, 'evp_cancelado') === '0' && cuantos(E3.num, 'evp_biz_cx') === '0', `${E3.num}: ni evp_cancelado ni evp_biz_cx (evento-privado.ts: el reclamo ya estaba tomado)`);
@@ -846,7 +846,7 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
         const DF = { ...D, db: () => { const x = D.db(); return { query: (q, a) => (FALLA_U.has(a?.[0]) && /^\s*with k as \(insert into notif_once/.test(q) ? Promise.reject(new Error('la base no anotó el aviso'))
           : /^update notifications set sms_id/.test(q) ? Promise.reject(new Error('la base no anotó el SMS en su aviso')) : x.query(q, a)) }; } };
         // El push: el destino de verdad usa su parámetro de canales ($3); sin canales encendidos, ningún teléfono (el stub sin el parámetro rompía la consulta).
-        const avisosR = cargar('apps/web/lib/avisos.ts', { './db': DF, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => { SMSF.n++; return null; } },
+        const avisosR = cargar('apps/web/lib/avisos.ts', { './delicado': cargar('apps/web/lib/delicado.ts', { './db': DF }), './db': DF, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => { SMSF.n++; return null; } },
           './push/cola': { canales: async () => [], destino: (u, app, can) => `t.user_id = ${u} and t.app = ${app} and t.provider = any(${can})`, encolar: async () => 0, estadoPushSql: () => `'no'` },
           './cifrado': { huella: (t) => crypto.createHash('sha256').update(String(t)).digest('hex'), cifrar: (t) => t }, './devolucion-cancelar': {} });
         // Un aviso con SMS siempre (crit, sin push): la fila queda, el SMS se pide y anotarlo en su aviso falla después → quedó (true), una fila, y su estado

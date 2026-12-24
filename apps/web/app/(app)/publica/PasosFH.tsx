@@ -11,6 +11,7 @@ import { useRef, useState, type ComponentType } from "react";
 import { probarPromo } from "./acciones";
 import { derive, items, limites, opOf, own, X, type Borrador } from "./logica";
 import { K } from "./PasosBC";
+import { citasSinTope } from "@/lib/plan";
 
 import { tec } from "@/lib/tec";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -42,7 +43,7 @@ function proRows(d: Borrador, es: boolean) {
   out.push({ icon: "users", t: E2("Tú en tu página: tu foto y tus palabras", "You on your page: your photo and your words"), f: E2("FREE: NO SALE", "FREE: HIDDEN") });
   out.push({ icon: "search", t: E2(`Sales primero en ${k ? k[1] : ""}`, `You show first in ${k ? k[2] : ""}`), f: E2("FREE: DESPUÉS DE LOS PRO", "FREE: AFTER PRO") });
   Object.keys(dv.mods || {}).filter((m) => ["rsv", "cot", "renta"].includes(m) && !X.freeOk(d.cat, m)).slice(0, 1).forEach((m) => { const L = (c && c.lbl && c.lbl[m]) || X.MOD[m]; out.push({ icon: X.MOD[m][2], t: E2(L[0], L[1]), f: E2("SOLO PRO", "PRO ONLY") }); });
-  const mods = (dv.mods || {}) as Record<string, unknown>, opn = mods.citas ? E2("Citas", "Bookings") : mods.pedidos ? E2("Pedidos", "Orders") : null;
+  const mods = (dv.mods || {}) as Record<string, unknown>, opn = mods.citas && !citasSinTope(d.cat) ? E2("Citas", "Bookings") : mods.pedidos ? E2("Pedidos", "Orders") : null;
   if (opn) out.push({ icon: "calendar", t: E2(`${opn} en línea, sin tope`, `Online ${opn.toLowerCase()}, no cap`), f: E2(`FREE: ${LIM.ops} AL MES`, `FREE: ${LIM.ops} A MONTH`) });
   out.push({ icon: "chat", t: E2("Respondes tus reseñas", "You reply to reviews"), f: E2("FREE: NO", "FREE: NO") });
   return out.slice(0, 6);
@@ -177,7 +178,7 @@ export function PasoH1({ p, d, es, pv, toast }: { p: Publicado; d: Borrador; es:
   };
   return (
     <div data-screen-label="ONB-NEG-H1 · publicada" style={{ display: "flex", flexDirection: "column", gap: 14, animation: "oFade .2s ease-out" }}>
-      <div style={{ display: "grid" }}><BusinessPreview pv={pv} mode="mini" view="pro" lang={es ? "es" : "en"} onOpen={ver} /></div>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)" }}><BusinessPreview pv={pv} mode="mini" view="pro" lang={es ? "es" : "en"} onOpen={ver} /></div>
       <div style={{ display: "flex", gap: 8 }}>
         <div style={{ flex: 1, minWidth: 0, display: "flex" }}><Button variant="secondary" size="md" icon="store" block onClick={ver}>{E2("Ver como cliente", "View as client")}</Button></div>
         <div style={{ flex: 1, minWidth: 0, display: "flex" }}><Button variant="secondary" size="md" icon="share" block onClick={() => void compartir()}>{E2("Compartir", "Share")}</Button></div>

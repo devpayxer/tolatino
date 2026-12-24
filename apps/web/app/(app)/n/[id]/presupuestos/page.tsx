@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { valor } from "@/lib/config";
 import { yo } from "@/lib/cuenta";
@@ -12,9 +11,10 @@ import { db } from "@/lib/db";
 import { askServicio } from "@/lib/catalogo-sub";
 import { Presupuestos } from "./Presupuestos";
 import { PresupuestosAuto } from "./PresupuestosAuto";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Pedir presupuesto · To'Latino" };
+export const generateMetadata = titulo("Pedir presupuesto · To'Latino", "Request an estimate · To'Latino");
 
 /* APP-NEG-HOGAR-PRESUPUESTOS: llega desde la hoja de un servicio «presupuesto» (?s=servicio). Ver no pide cuenta; mandar sí. */
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ s?: string }> }) {

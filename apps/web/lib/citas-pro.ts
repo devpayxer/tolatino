@@ -1,10 +1,12 @@
 import "server-only";
-import { cifrar } from "./cifrado";
+import type { PoolClient } from "pg";
+import { cifrar, descifrar } from "./cifrado";
 import { textoParteFuera } from "./partes-vivas";
 import { fecha, huecos } from "./citas";
 import { DIAS_S, filtroHoy, prepararSP } from "./citas-salud";
 import { db } from "./db";
-import { ponerAcceso } from "./acceso-db";
+import { ponerAcceso, qAcceso } from "./acceso-db";
+import { soloLectura } from "./vista-equipo";
 import { precioPro } from "./pro-comun";
 import { herramientaSP } from "./salud-pro";
 import { precioCambio } from "./total-servicio";
@@ -67,7 +69,7 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
     const tope = await topeSolicitudes(c, userId, x);
     if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }
     const pr = { k: s.k, cents: s.cents, gratis: s.gratis, gov: A.gov, mes: A.mes, hrs: A.hrs, unit: A.unit, cred: A.cred, u: A.u };
-    const P0 = precioPro(pr, true), P1 = precioPro(pr, false);
+    const P0 = precioPro(pr, true, H?.rubro === "pro" ? H.kind : null), P1 = precioPro(pr, false, H?.rubro === "pro" ? H.kind : null);
     // Lo de la consulta: si es una consulta con precio, ese precio (se paga en la oficina); lo demás llega por escrito (4l-2).
     const total = s.k === "cons" || s.k === "walk" ? s.cents : 0, auto = x.pol.auto, ymd = fecha(x.hoy, i);
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
@@ -78,9 +80,9 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
     const op = (await c.query<{ id: string }>(
       `${PLAZO_CITA("$3", EN("$7", "$8", "$9"))}
        insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, customer_note, details,
-                               subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, answer_from, confirmed_at, answered_at, free_quota_month, client_key, is_test)
+                               subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, answer_from, answer_h, confirmed_at, answered_at, free_quota_month, client_key, is_test)
        values ($1, 'appointment', $2, $3, $4, $5, $6, ($7::date + make_interval(mins => $8::int)) at time zone $9, $10, 0, null, $11::jsonb,
-               $12, $12, 0, 'local', case when $6 = 'pending' then (select vence from z) end, case when $6 = 'pending' then (select abre from z) end,
+               $12, $12, 0, 'local', case when $6 = 'pending' then (select vence from z) end, case when $6 = 'pending' then (select abre from z) end, case when $6 = 'pending' then (select horas from z) end,
                case when $6 = 'confirmed' then now() end, case when $6 = 'confirmed' then now() end, $13, $14, $15) returning id::text`,
       [numero, x.city, x.id, userId, h.who, auto ? "confirmed" : "pending", ymd, m, x.tz, dur, JSON.stringify(det), total, x.plan === "pro" ? null : x.mes, f.clave, entorno !== "produccion"])).rows[0]!.id;
     await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2, $3::jsonb, 1, $4, $4, 0, '[]'::jsonb)`, [op, s.id, JSON.stringify(s.name), total]);
@@ -112,4 +114,16 @@ export async function avisarCitaPro(numero: string, cliente: string) {
   const dia = { es: o.dia, en: o.dia_en };
   await avisarNegocio(o.biz, "biz_pro_cita", { cliente, dia, hora: o.hora, con: o.con ? { es: ` con ${primerNombre(o.con)}`, en: ` with ${primerNombre(o.con)}` } : { es: "", en: "" }, min: o.resp, ...(await (await import("./plazo-negocio")).venceDeAviso(numero)) }, { href: `/panel/${o.biz}/hoy?det=cita:${numero}`, ref: ["appointment", numero] });
   if (o.st === "confirmed") await avisar(o.uid, "cita_ok", { negocio: o.negocio, dia, hora: o.hora }, { href: `/cita/${numero}`, ref: ["appointment", numero] });
+}
+
+/* PR-1 · Lo privado de un cierre: el motivo de la lista y la fecha cercana que dijo la oficina (cifrada). Vive con la nota (op_private, con su RLS) y se borra con ella; nunca va a
+   operations, a los avisos ni al Super Admin. Quien guarda ya declaró su acceso; quien lee es el cliente o la oficina de ESA consulta, y la vista del equipo no lo abre. */
+export async function guardarCierre(c: PoolClient, opId: string, x: { m: string; fecha?: string | null }): Promise<void> {
+  await c.query(`insert into op_private (operation_id, close_code, near_enc) values ($1::bigint, $2, $3) on conflict (operation_id) do update set close_code = excluded.close_code, near_enc = excluded.near_enc, purge_at = null`,
+    [opId, x.m, x.fecha ? cifrar(x.fecha) : null]);
+}
+export async function cierrePrivado(quien: { negocio: string } | { usuario: string }, opId: string): Promise<{ m: string | null; fecha: string | null }> {
+  if (soloLectura()) return { m: null, fecha: null };
+  const p = (await qAcceso<{ m: string | null; enc: Buffer | null }>(quien, `select close_code as m, near_enc as enc from op_private where operation_id = $1::bigint`, [opId])).rows[0];
+  return { m: p?.m ?? null, fecha: descifrar(p?.enc) };
 }

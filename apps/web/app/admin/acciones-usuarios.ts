@@ -263,9 +263,9 @@ export async function verComo(id: string, motivo: string): Promise<ResAdm & { pa
   let partes: { k: string; n: number; filas: Record<string, unknown>[] }[] = [];
   const r = await hacer(id, ["ver"], motivo, async (c, s, u, m) => {
     await auditar(c, { actor: s.id, action: "usuario.ver_como", targetKind: "user", targetId: u.id, city: u.city_id, after: { vista: "solo lectura" }, reason: m });
-    const { datosDeCuenta, vistaPrevia } = await import("@/lib/datos/exportar");
+    const { datosDeCuenta, paraElEquipo, vistaPrevia } = await import("@/lib/datos/exportar");
     await ponerAcceso(c, { equipo: s.id }); // E5 · las partes con RLS (papeles del repartidor) las lee el equipo, declarado
-    partes = await vistaPrevia(await datosDeCuenta(u.id, c), c);
+    partes = await vistaPrevia(paraElEquipo(await datosDeCuenta(u.id, c)), c);
     // D-4 (cambio 10) · «Ver como» nunca lleva la placa ni el VIN (ni los últimos 4).
     const { sinPlacaNiVin } = await import("@/lib/vehiculos");
     partes = partes.map((p) => ({ ...p, filas: p.filas.map(sinPlacaNiVin) }));
@@ -278,12 +278,13 @@ export async function verComo(id: string, motivo: string): Promise<ResAdm & { pa
    la cuenta del teléfono que se escribe; esta queda fusionada (no entra). */
 export async function pedirFusion(id: string, telefono: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const falta: { s: Staff | null; tel: string; ciudad: string | null } = { s: null, tel: "", ciudad: null }; // S-45 · no hay cuenta con ese teléfono: queda en la auditoría
   return hacer(id, ["editar"], motivo, async (c, s, u, m, E2) => {
     if (u.staff) return E2("Es del equipo de To’Latino: se revisa desde Sistema › Equipo.", "It belongs to the To’Latino team: it is reviewed from System › Team.");
     const t = String(telefono ?? "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
     if (!/^[2-9]\d{9}$/.test(t)) return E2("Escribe los 10 números del teléfono de la otra cuenta.", "Write the 10 digits of the other account’s phone number.");
-    const h = (await c.query<{ id: string; status: string }>(`select id::text, status from users where phone = $1`, [`+1${t}`])).rows[0];
-    if (!h) return E2("No hay una cuenta con ese teléfono.", "There is no account with that phone number.");
+    const tel = `+1${t}`, h = (await c.query<{ id: string; status: string }>(`select id::text, status from users where phone = $1`, [tel])).rows[0];
+    if (!h) { falta.s = s; falta.tel = tel; falta.ciudad = u.city_id; return E2("No hay una cuenta con ese teléfono.", "There is no account with that phone number."); }
     if (h.id === u.id) return E2("Ese es el teléfono de esta misma cuenta.", "That is this same account’s phone number.");
     // 30 nov (0258) · La otra punta tampoco es su propia persona (juntar una cuenta con la suya): lo pide otra persona del equipo.
     if (await esSuPersona(c, s.id, h.id)) return E2("Ese teléfono es de tu cuenta, o de una que se juntó con la tuya: lo pide otra persona del equipo.", "That phone belongs to your account, or one merged with yours: another team member requests it.");
@@ -295,7 +296,7 @@ export async function pedirFusion(id: string, telefono: string, motivo: string):
     await c.query(`insert into queue_items (queue, subject_kind, subject_id, city_id) values ('cambio', 'sensitive_change', $1, $2)`, [cs.id, u.city_id]);
     await auditar(c, { actor: s.id, action: "usuario.fusion.pedir", targetKind: "user", targetId: u.id, city: u.city_id, after: { pedido: cs.id, hacia: h.id }, reason: m });
     return null;
-  }, E2("En la cola de Cambios sensibles: lo aplica otra persona del equipo.", "In the Sensitive changes queue: another team member applies it."));
+  }, E2("En la cola de Cambios sensibles: lo aplica otra persona del equipo.", "In the Sensitive changes queue: another team member applies it.")).finally(async () => { if (falta.s) await (await import("@/lib/admin-busqueda-rastro")).rastroSinResultado(falta.s, { tel: falta.tel }, "usuarios.fusion", { ciudad: falta.ciudad }); });
 }
 
 /* 5i · Usuarios 360° › Comunidad › «Abrir caso de red de cuentas» (MEM 699): seguidores o votos desde el mismo dispositivo que esta cuenta.

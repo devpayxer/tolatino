@@ -1,5 +1,4 @@
 import { cambioTarde } from "@/lib/cambio-cita";
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -10,9 +9,10 @@ import { askServicio, edadMinima, subsDeNota } from "@/lib/catalogo-sub";
 import { notaEjemplo } from "@/lib/nota-ejemplo";
 import { Booking } from "./Booking";
 import { llave } from "@/lib/llaves-proveedores";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Booking · To'Latino" };
+export const generateMetadata = titulo("Tu cita · To'Latino", "Your booking · To'Latino");
 
 /* APP-NEG-BOOKING (prototipo bookVals): Día y hora → Detalles → Revisa y envía. Llega desde la hoja del servicio con lo
    elegido en la dirección (?s=servicio&o=opciones&a=extras&con=persona). Ver las horas no pide cuenta; enviar sí. */
@@ -43,7 +43,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return (
     <Booking cp={cp} svcId={s.id} pide={pide} edadMin={edadMin} ejemplo={notaEjemplo(subs)} inicial={{ opts, adds, con, ...(cambiar ? {} : diaHora(sp.i, sp.h)) }} es={lang === "es"} pago={pago}
       yo={u?.first_name ? { nombre: [u.first_name, u.last_name].filter(Boolean).join(" "), tel: u.phone } : null}
-      cambiar={cambiar ? { numero: cambiar.numero, st: cambiar.st as "pend" | "ok", dep: cambiar.dep, i: cambiar.i, m: cambiar.m, tarde: cambioTarde({ status: cambiar.st === "ok" ? "confirmed" : "pending", mins: cambiar.mins }, cambiar.cxh) } : null} />
+      cambiar={cambiar ? { numero: cambiar.numero, st: cambiar.st as "pend" | "ok", dep: cambiar.dep, i: cambiar.i, m: cambiar.m, nino: cambiar.para === "kid", tarde: cambioTarde({ status: cambiar.st === "ok" ? "confirmed" : "pending", mins: cambiar.mins }, cambiar.cxh) } : null} />
   );
 }
 

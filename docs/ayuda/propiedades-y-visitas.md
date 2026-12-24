@@ -3,7 +3,7 @@
 _Pantallas: Panel › Lo que vendes › Propiedades (la lista y cada propiedad) y › Tu herramienta («Propiedades y visitas» para rentas, «Casas en venta»
 para agentes y vendedores, «Préstamos y requisitos» para hipotecas, «Cuartos y lo que incluye» para cuartos); Panel › Tu página › Tus licencias; Super
 Admin › Negocios 360° › Lo que vende y Catálogo › Vivienda justa. Las solicitudes de visita se responden en Panel › Visitas (ver `panel-visitas`); la
-vivienda justa completa está en `vivienda-justa`. Versión: 7 nov 2026. Audiencia: vecino. Tema: explorar._
+vivienda justa completa está en `vivienda-justa`. Versión: 23 dic 2026. Audiencia: vecino. Tema: explorar._
 
 ## Qué hace
 Lo que más preguntan en Bienes Raíces: **¿cuánto necesito para mudarme y me la rentan sin seguro social?** Cada propiedad dice su
@@ -40,16 +40,18 @@ Section 8 y mascotas, desde cuándo está libre, el contrato y **las horas de vi
 - **Lo que piden** dice qué papeles, nunca números: si escribes un número de seguro social, ITIN o cuenta, no se guarda.
 - **Vivienda justa**: si el nombre, la descripción, lo que piden o el contrato traen una frase que prefiere o excluye a alguien por quién
   vive (niños, familia, religión, origen, sexo, discapacidad, edad, «No Section 8»…), **no se guarda** y la app te dice qué frase quitar.
-  Ver «Vivienda justa» (vivienda-justa.md).
+  Ver `vivienda-justa.md`.
 - **Cuartos y vivienda compartida**: tu página muestra **solo la zona**; la dirección exacta le llega a la persona cuando confirmas su visita.
-  En las demás propiedades puedes prender «Mostrar solo la zona». Con la zona, la dirección no puede ir en el nombre ni en la descripción.
+  En las demás propiedades puedes prender «Mostrar solo la zona». Con la zona, la dirección (la calle
+  con su número, aunque la abrevies) no puede ir en el nombre, la descripción, lo que piden, el contrato ni el otro pago.
 - **Horas de visita**: con el patrón de cada semana, To'Latino abre las horas de los próximos 14 días (cada día abre un día más). Una
   propiedad en renta disponible siempre tiene al menos una hora de visita. Si quitas una hora que nadie ha pedido, se cierra; las ya pedidas
   se manejan en Visitas.
 - **Rentada, vendida u oculta**: sale de tu página, de la tarjeta del buscador y de los filtros al momento; sus horas de visita se cierran.
 - **Free**: se ven **5 propiedades** a la vez (las rentadas, vendidas u ocultas no cuentan). Con Pro, todas.
-- **Vivienda para mayores de 62**: solo si la propiedad está declarada así bajo la excepción de la ley; To'Latino lo revisa. Si no se
-  confirma, la propiedad queda oculta con el motivo hasta que la corrijas.
+- **Vivienda para mayores de 62**: solo si la propiedad está declarada así bajo la excepción de la ley; To'Latino lo revisa y
+  **sale en tu página cuando se confirma**. Si cambias la dirección, se revisa otra vez y deja de salir mientras tanto; si cambias solo los textos,
+  sigue a la vista. Si no se confirma, queda oculta con el motivo hasta que la corrijas.
 - **To'Latino puede ocultar una propiedad** (estafa, texto contra la vivienda justa, fotos que no son de la propiedad): ves el motivo y no la
   puedes volver a encender tú.
 - **La tarjeta del buscador** sale sola: «4 propiedades disponibles» y «Para mudarte: primer mes + depósito, sin cargos extra»; en cuartos
@@ -114,16 +116,18 @@ It also states what is included (electricity, water, gas, internet, trash, heati
 - **What you ask for** says which papers, never numbers: if you type a Social Security, ITIN or account number, it is not saved.
 - **Fair housing**: if the name, the description, what you ask for or the lease contains a phrase that prefers or excludes someone for who
   lives there (children, family, religion, origin, sex, disability, age, «No Section 8»…), it is **not saved** and the app tells you which
-  phrase to remove. See «Fair housing» (vivienda-justa.md).
+  phrase to remove. See `vivienda-justa.md`.
 - **Rooms and shared housing**: your page shows **only the area**; the exact address reaches the person when you confirm their viewing. On
-  other properties you can turn on «Show the zone only». With the zone, the address cannot go in the name or the description.
+  other properties you can turn on «Show the zone only». With the zone, the address (street and
+  number, even abbreviated) cannot go in the name, the description, what you ask for, the lease or the other payment.
 - **Viewing hours**: with each week's pattern, To'Latino opens the hours for the next 14 days (each day opens one more day). An available
   rental property always has at least one viewing hour. If you remove an hour nobody has requested, it closes; the ones already requested are
   handled in Visits.
 - **Rented, sold or hidden**: it leaves your page, the search card and the filters right away; its viewing hours close.
 - **Free**: **5 properties** show at a time (rented, sold or hidden ones do not count). With Pro, all of them.
-- **Housing for people 62 and older**: only if the property is declared that way under the exception in the law; To'Latino checks it. If it
-  is not confirmed, the property stays hidden with the reason until you fix it.
+- **Housing for people 62 and older**: only if the property is declared that way under the exception in the law; To'Latino checks it and
+  **it shows on your page once confirmed**. If you change the address it is checked again and stops showing meanwhile; if you only change the text it
+  stays visible. If it is not confirmed, it stays hidden with the reason until you fix it.
 - **To'Latino can hide a property** (scam, text against fair housing, photos that are not of the property): you see the reason and you cannot
   turn it back on yourself.
 - **The search card** comes out by itself: «4 properties available» and «Move-in: first month + deposit, no extra charges»; for rooms «2 rooms

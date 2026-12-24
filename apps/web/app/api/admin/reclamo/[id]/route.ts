@@ -4,6 +4,7 @@ import { colasVisibles } from "@/lib/admin-colas";
 import { db, tx } from "@/lib/db";
 import { entregarPrivado } from "@/lib/entrega-privada";
 import { llavesAEntregar } from "@/lib/fotos-privadas";
+import { fotoRetenida } from "@/lib/retencion-legal";
 
 /* El documento de un reclamo, solo para el equipo que trabaja «Cambios sensibles» (en su ciudad). Cada vez que alguien
    lo ve queda en la auditoría. Nunca se cachea. 22 nov · Un documento ya purgado (retención o cuenta borrada: su fila queda con
@@ -16,10 +17,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const s = await staff();
   if (!s || !colasVisibles(s).includes("cambio") || !/^CL-\d{1,12}$/.test(id)) return no();
-  const x = (await db().query<{ url: string; var_widths: number[] | null; city_id: string; business_id: string }>(
-    `select m.url, m.var_widths, cl.city_id, cl.business_id from claims cl join media m on m.id = cl.doc_media where cl.id = $1 and m.private and m.purged_at is null`, [id])).rows[0];
+  const x = (await db().query<{ media: string; url: string; var_widths: number[] | null; city_id: string; business_id: string }>(
+    `select m.id::text as media, m.url, m.var_widths, cl.city_id, cl.business_id from claims cl join media m on m.id = cl.doc_media where cl.id = $1 and m.private and m.purged_at is null`, [id])).rows[0];
   const r = !x || (s.cities.length && !s.cities.includes(x.city_id)) ? null : x;
   if (!r || !r.url.startsWith("privado/")) return no();
+  // S-47 · Lo retenido no se entrega por aquí.
+  if (await fotoRetenida(r.media)) return no();
   // El renglón de «vio el documento» se deja solo si el archivo existe y sale (entregarPrivado alEntregar): un archivo ausente da 404 sin renglón.
   const ver = () => tx((c) => auditar(c, { actor: s.id, action: "reclamo.documento.ver", targetKind: "claim", targetId: id, city: r.city_id }));
   // 9t · En flujo desde el almacén, con ETag y 304 a If-None-Match (lib/entrega-privada.ts). F3b · Con `?w=` la variante (llavesAEntregar), con el

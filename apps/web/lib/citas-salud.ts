@@ -5,7 +5,7 @@ import { cifrar } from "./cifrado";
 import { contexto, fecha, gente, huecos, ocupadas, type Ctx, type Hueco, type Persona, type Q } from "./citas";
 import { db } from "./db";
 import { ponerAcceso } from "./acceso-db";
-import { aceptan, nombreSeguro, precioSalud, type CatSeguro, type Clinica, type SeguroRef } from "./salud-compat";
+import { aceptan, nombreSeguro, precioSalud, sinSeguroDe, type CatSeguro, type Clinica, type SeguroRef } from "./salud-compat";
 import { herramientaSP } from "./salud-pro";
 import { precioCambio } from "./total-servicio";
 import { EN, PLAZO_CITA } from "./plazo-negocio";
@@ -15,7 +15,9 @@ import { topeSolicitudes } from "./citas-tope";
    hora → 3 Revisa y envía). Usa el motor de citas (agenda de cada persona, candado por negocio). Lo propio:
    - Atienden solo profesionales con licencia VERIFICADA; si el consultorio todavía no tiene ninguna verificada, la cita es
      con el consultorio («Cualquiera») y lo decide recepción (decisión reversible, REVISION 4j).
-   - El seguro es obligatorio (o «No tengo seguro»); se copia a la cita con si lo aceptan. Nunca bloquea.
+   - El seguro es obligatorio (o «No tengo seguro»); se copia a la cita con si lo aceptan. Si no lo aceptan, la persona dice que paga sin seguro
+     (pagoSin) o no hay cita; donde no atienden sin seguro, tampoco la hay (DO-1). Con un seguro que revisar nunca se confirma sola.
+   - Sin tope de citas al mes en el plan gratis (GL-1): no se cuentan en free_quota_month.
    - Nada se cobra en la app: pay_mode 'local', depósito 0. El precio que se copia es una vista para el paciente.
    - Motivo (solo la clave) y nota (cifrada) van a op_private; nunca a operations, avisos ni reseñas. */
 type Bi = { es: string; en: string };
@@ -65,9 +67,9 @@ export async function horasSalud(negocio: string, svc: string, con: string, i0: 
   return { dias, sl, sig, dur };
 }
 
-export type CitaSaludIn = { vistoGratis?: boolean; svc: string; con: string; i: number; m: number; seg: string; para: string; why?: string | null; nota?: string; interp?: boolean; sms?: boolean; clave: string };
-type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; precio?: true; hora?: true };
-const no = (es: string, en: string, extra?: { hora?: true; precio?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
+export type CitaSaludIn = { vistoGratis?: boolean; svc: string; con: string; i: number; m: number; seg: string; para: string; why?: string | null; nota?: string; interp?: boolean; sms?: boolean; pagoSin?: boolean; clave: string };
+type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; precio?: true; hora?: true; seguro?: true };
+const no = (es: string, en: string, extra?: { hora?: true; precio?: true; seguro?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
 
 export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSaludIn, entorno: string): Promise<Res> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.svc)) || !(f?.con === "any" || UUID.test(String(f?.con)))) return no("Revisa tu cita y vuelve a intentarlo.", "Check your visit and try again.");
@@ -92,10 +94,6 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     const cambio = precioCambio(f.vistoGratis, s);
     if (cambio) { await c.query("rollback"); return no(cambio.es, cambio.en, { precio: true }); }
     if (!x.mods.includes("citas") || x.off.citas || x.off.svc) { await c.query("rollback"); return no(`${x.name} no toma citas en línea por ahora: llama al consultorio.`, `${x.name} is not taking online visits right now: call the clinic.`); }
-    if (x.plan !== "pro") {
-      const r = (await c.query<{ cap: number; usados: number }>(`select cfg_int('free_ops_cap') as cap, (select count(*)::int from operations where business_id = $1 and kind <> 'table' and free_quota_month = $2) as usados`, [x.id, x.mes])).rows[0];
-      if (r && r.usados >= r.cap) { await c.query("rollback"); return no(`${x.name} no recibe más citas en línea este mes. Llama para pedir tu cita.`, `${x.name} takes no more online visits this month. Call to book.`); }
-    }
     const H = await herramientaSP(negocio, "salud", c);
     if (!H || H.rubro !== "salud") { await c.query("rollback"); return no("Ese consultorio no está disponible.", "That clinic is not available."); }
     if (!H.nuevos) {
@@ -109,30 +107,34 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     if (!seg) { await c.query("rollback"); return no("Agrega tu seguro o elige «No tengo seguro».", "Add your insurance or choose “No insurance”."); }
     const cat = (await c.query<CatSeguro>(`select key, kind, name, plans from insurers where state = 'PA'`)).rows;
     const cl: Clinica = { ins: H.ins, sin: H.sin, cash: H.cash, escala: H.escala };
-    const acc = aceptan(cl, seg), P0 = precioSalud({ k: s.k, cents: s.cents, esc: s.esc, gratis: s.gratis }, cl, seg, true), P1 = precioSalud({ k: s.k, cents: s.cents, esc: s.esc, gratis: s.gratis }, cl, seg, false);
-    if (!acc && !H.sin && seg.kind === "none") { await c.query("rollback"); return no(`${x.name} no atiende sin seguro.`, `${x.name} does not see uninsured patients.`); }
+    const it = { k: s.k, cents: s.cents, esc: s.esc, gratis: s.gratis }, acc = aceptan(cl, seg);
+    if (!acc && !H.sin) { await c.query("rollback"); return seg.kind === "none" ? no(`${x.name} no atiende sin seguro.`, `${x.name} does not see uninsured patients.`, { seguro: true }) : no(`${x.name} no acepta tu seguro y no atiende sin seguro. Elige otro seguro u otro consultorio.`, `${x.name} does not take your insurance and does not see uninsured patients. Choose another insurance or another clinic.`, { seguro: true }); }
+    const pagoSin = !acc && seg.kind !== "none" && !s.gratis; // lo gratis no tiene precio que elegir
+    if (pagoSin && f.pagoSin !== true) { await c.query("rollback"); return no(`${x.name} no acepta tu seguro. Elige pagar el precio sin seguro u otro consultorio.`, `${x.name} does not take your insurance. Choose to pay the uninsured price or another clinic.`, { seguro: true }); }
+    const P0 = precioSalud(it, cl, seg, true), P1 = precioSalud(it, cl, seg, false);
     const dur = Math.max(15, s.dur);
     const h = huecos(x, P.cand, i, dur, 0, P.occ).filter(filtroHoy(x, i, s.k === "tele")).find((z) => z.m === m);
     if (!h?.free || !h.who) { await c.query("rollback"); return no("Esa hora ya no está libre. Elige otra.", "That time is no longer open. Pick another.", { hora: true }); }
     const tope = await topeSolicitudes(c, userId, x);
     if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }
-    // Lo que paga sin seguro (la vista que se copia; nada se cobra en la app). Con el seguro aceptado, $0 o copago.
-    const sinSeg = s.k === "free" ? (H.sin ? H.cash : 0) : s.cents;
-    const total = acc ? 0 : sinSeg, auto = x.pol.auto, ymd = fecha(x.hoy, i);
+    // Lo que paga sin seguro (null = el consultorio no lo dijo). Nada se cobra en la app: con seguro, o sin precio dicho, el total queda en 0 y la pantalla enseña el texto.
+    const sinSeg = sinSeguroDe(it), total = acc ? 0 : sinSeg ?? 0;
+    // Con un seguro que revisar, la cita espera al consultorio aunque confirme solo: «confirmada» no se dice de algo que nadie miró.
+    const auto = x.pol.auto && !acc, ymd = fecha(x.hoy, i);
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
     const det = {
-      ...(s.gratis ? { gratis: true } : {}), rubro: "salud", svc: s.name, svcId: s.id, k: s.k, tele: s.k === "tele", para, sms: f.sms !== false, cualquiera: f.con === "any",
-      seguro: { kind: seg.kind, insurer: seg.insurer, plan: seg.plan, last4: seg.last4, acepta: acc, nombre: { es: nombreSeguro(seg, cat, true), en: nombreSeguro(seg, cat, false) } },
-      precio: { es: `${P0.l}${P0.s ? ` · ${P0.s}` : ""}`, en: `${P1.l}${P1.s ? ` · ${P1.s}` : ""}` }, sinSeg,
+      ...(s.gratis ? { gratis: true } : {}), ...(s.esc ? { esc: true } : {}), rubro: "salud", svc: s.name, svcId: s.id, k: s.k, tele: s.k === "tele", para, sms: f.sms !== false, cualquiera: f.con === "any",
+      seguro: { kind: seg.kind, insurer: seg.insurer, plan: seg.plan, last4: seg.last4, acepta: acc, ...(pagoSin ? { pagoSin: true } : {}), nombre: { es: nombreSeguro(seg, cat, true), en: nombreSeguro(seg, cat, false) } },
+      precio: { es: `${P0.l}${P0.s ? ` · ${P0.s}` : ""}`, en: `${P1.l}${P1.s ? ` · ${P1.s}` : ""}` }, sinSeg, sinid: H.sinid,
     };
     const op = (await c.query<{ id: string }>(
       `${PLAZO_CITA("$3", EN("$7", "$8", "$9"))}
        insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, customer_note, details,
-                               subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, answer_from, confirmed_at, answered_at, free_quota_month, client_key, is_test)
+                               subtotal_cents, total_cents, deposit_cents, pay_mode, respond_by, answer_from, answer_h, confirmed_at, answered_at, free_quota_month, client_key, is_test)
        values ($1, 'appointment', $2, $3, $4, $5, $6, ($7::date + make_interval(mins => $8::int)) at time zone $9, $10, 0, null, $11::jsonb,
-               $12, $12, 0, 'local', case when $6 = 'pending' then (select vence from z) end, case when $6 = 'pending' then (select abre from z) end,
+               $12, $12, 0, 'local', case when $6 = 'pending' then (select vence from z) end, case when $6 = 'pending' then (select abre from z) end, case when $6 = 'pending' then (select horas from z) end,
                case when $6 = 'confirmed' then now() end, case when $6 = 'confirmed' then now() end, $13, $14, $15) returning id::text`,
-      [numero, x.city, x.id, userId, h.who, auto ? "confirmed" : "pending", ymd, m, x.tz, dur, JSON.stringify(det), total, x.plan === "pro" ? null : x.mes, f.clave, entorno !== "produccion"])).rows[0]!.id;
+      [numero, x.city, x.id, userId, h.who, auto ? "confirmed" : "pending", ymd, m, x.tz, dur, JSON.stringify(det), total, null, f.clave, entorno !== "produccion"])).rows[0]!.id;
     await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2, $3::jsonb, 1, $4, $4, 0, '[]'::jsonb)`, [op, s.id, JSON.stringify(s.name), total]);
     // Lo privado: motivo (clave) y nota cifrada. Nunca en operations. E5 (BM) · op_private tiene RLS: la escribe quien pide la cita (declarada arriba).
     await c.query(`insert into op_private (operation_id, reason, note_enc, interp) values ($1::bigint, $2, $3, $4)`, [op, why, nota ? cifrar(nota) : null, f.interp === true]);

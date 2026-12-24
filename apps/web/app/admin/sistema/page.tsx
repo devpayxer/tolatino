@@ -1,3 +1,4 @@
+import { fechaCasa } from "@/lib/zona";
 import { AdminRow } from "@tolatino/ui";
 import { requerir } from "@/lib/admin";
 import { db } from "@/lib/db";
@@ -5,6 +6,7 @@ import { agregarMiembro, cambiarPermiso, quitarMiembro, restablecerDosPasos } fr
 import { factoresDelEquipo } from "@/lib/equipo/dos-pasos";
 import {ConMotivo, Matriz, Titulo } from "../ui";
 import { Auditoria } from "./Auditoria";
+import { VistasMenores } from "./VistasMenores";
 import { AgregarMiembro } from "./AgregarMiembro";
 import { PestanasSistema } from "./Pestanas";
 import { idioma } from "@/lib/idioma";
@@ -34,7 +36,7 @@ export default async function Sistema() {
   ]);
   const permisos = Object.fromEntries(perms.rows.map((p) => [p.k, true]));
   const factores = await factoresDelEquipo(eq.rows.map((m) => m.user_id));
-  const dia = (iso: string) => new Date(iso).toLocaleDateString(loc, { timeZone: "America/New_York", day: "numeric", month: "short" });
+  const dia = (iso: string) => fechaCasa(iso, loc !== "en-US", { day: "numeric", month: "short" });
   const segundo = (id: string, llaves: number) => {
     const f = factores.get(id);
     if (f?.app) return E2(`app de códigos desde ${dia(f.app)} (${f.quedan} de recuperación)`, `authenticator app since ${dia(f.app)} (${f.quedan} recovery codes left)`);
@@ -55,7 +57,7 @@ export default async function Sistema() {
               <AdminRow
                 initials={m.nombre.split(" ").map((x) => x[0]).join("").slice(0, 2).toUpperCase()}
                 title={m.nombre || E2("(sin nombre)", "(no name)")}
-                sub={`${fmt(m.phone)} · ${E2("desde", "since")} ${new Date(m.desde).toLocaleDateString(loc, { timeZone: "America/New_York" })} · ${m.llaves ? E2(`con llave de acceso (${m.llaves})`, `with passkey (${m.llaves})`) : E2("sin llave de acceso: solo SMS", "no passkey: SMS only")} · ${segundo(m.user_id, m.llaves)}`}
+                sub={`${fmt(m.phone)} · ${E2("desde", "since")} ${fechaCasa(m.desde, loc !== "en-US", {})} · ${m.llaves ? E2(`con llave de acceso (${m.llaves})`, `with passkey (${m.llaves})`) : E2("sin llave de acceso: solo SMS", "no passkey: SMS only")} · ${segundo(m.user_id, m.llaves)}`}
                 tag={m.rol.toUpperCase()}
                 tone={m.role === "admin" ? "ink" : "neutral"}
               />
@@ -81,6 +83,7 @@ export default async function Sistema() {
         <span className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-text-muted">{E2("PERMISOS POR ROL", "PERMISSIONS BY ROLE")}{editar ? E2(" · TOCA UNA CASILLA PARA CAMBIARLA", " · TAP A BOX TO CHANGE IT") : ""}</span>
         <Matriz roles={roles.rows} secciones={secc.rows} acciones={["ver", "editar", "aprobar", "retirar", "exportar"]} permisos={permisos} puedeEditar={editar} accion={cambiarPermiso} />
       </section>
+      <VistasMenores />
       <Auditoria />
     </>
   );

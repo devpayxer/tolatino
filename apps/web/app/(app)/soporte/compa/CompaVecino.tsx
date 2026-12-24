@@ -6,6 +6,7 @@
    - page  = 2at · pasos guiados en Soporte (/soporte/compa): Una cita o reservación · Un pedido · Un boleto · Un pago o cobro · Mi cuenta.
    Siempre: el aviso de IA con su línea de privacidad, «Con una persona» y la fuente que abre /ayuda/[slug]. Aquí solo se MUESTRA: todo lo
    decide el servidor (acciones-compa.ts → lib/compa). Una acción preparada se confirma con otro toque (otra petición, el id de un uso). */
+import { conRed } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { useAncho as useAnchoComun } from "@/app/_ancho/Ancho";
 import * as UI from "@tolatino/ui";
@@ -114,7 +115,7 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion }: {
     if (!pend || busy) return;
     setBusy(true);
     try {
-      const r = await compaConfirmar(pend.id);
+      const r = await conRed(() => compaConfirmar(pend.id));
       if (r.ok) push([{ k: "sys", t: L(r.linea ?? { es: `CANCELASTE LA SOLICITUD EN ${pend.negocio.toUpperCase()} · NO SE COBRÓ NADA`, en: `YOU CANCELLED THE REQUEST AT ${pend.negocio.toUpperCase()} · NOTHING WAS CHARGED` }) },
         { k: "note", t: E2("Listo. ¿Te ayudo con algo más?", "Done. Anything else?") }]);
       else push([{ k: "note", t: L(r.msg) }, ...(opSel.current ? [{ k: "ctx" as const, op: opSel.current }] : [])]);
@@ -125,13 +126,13 @@ export function CompaVecino({ modo, es, nombre, hoja, ops, hor, conSesion }: {
   const dejar = async () => {
     if (!pend || busy) return;
     setBusy(true);
-    try { await compaDescartar(pend.id); push([{ k: "note", t: E2("Perfecto, la dejamos como está.", "Sure, we'll leave it as is.") }]); setPend(null); }
+    try { await conRed(() => compaDescartar(pend.id)); push([{ k: "note", t: E2("Perfecto, la dejamos como está.", "Sure, we'll leave it as is.") }]); setPend(null); }
     finally { setBusy(false); }
   };
   const abrir = async (id: string) => {
     if (busy) return;
     setBusy(true);
-    try { const r = await compaConfirmar(id); if (r.ok && r.href) router.push(r.href); else if (!r.ok) push([{ k: "note", t: L(r.msg) }]); }
+    try { const r = await conRed(() => compaConfirmar(id)); if (r.ok && r.href) router.push(r.href); else if (!r.ok) push([{ k: "note", t: L(r.msg) }]); }
     finally { setBusy(false); }
   };
   const cerrar = () => router.replace(op0?.opHref ?? "/soporte");

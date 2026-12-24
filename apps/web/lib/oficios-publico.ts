@@ -1,6 +1,7 @@
 import "server-only";
 import { etiquetasDeNegocio } from "./esp-etiquetas";
 import { db, tx } from "./db";
+import { cuentaActiva, depositoVisible } from "./cuenta-activa";
 import { SERVICIO_VIVO } from "./visible-publico";
 import { alguienRecibe } from "./recibe-citas";
 import { enPausa } from "./modulo-pausa";
@@ -113,7 +114,8 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
   const tenure = rubro === "hogar" && (fv.includes("dueno") || fv.includes("land") || fv.includes("inq")) ? ["inq", "dueno", "land"].filter((x) => fv.includes(x)) : null;
   return {
     rubro, negocio: { id: b.id, nombre: b.name, direccion: b.address, alConfirmar: b.alConfirmar, telefono: b.phone, foto: b.foto }, secciones: S.rows, servicios: I.rows.map(({ cta, perfil, ask, ...s }) => ({ ...s, opts: Array.isArray(s.opts) ? s.opts : [], ...(cta ? { cta } : {}), ...(perfil ? { ask: askPub(ask) } : {}), ...(s.k === "grua" || s.k === "emer" ? { desp: despacha(s) } : {}) })),
-    pol: P.rows[0] ?? { auto: false, resp: 30, dep: 0, cxh: 2, exp: 2, kinds: [], bigOver: null, big: null, min: null }, topes: await topesDeposito(db(), negocio, null), can: offC === null, off: offC, atiende: await alguienRecibe(db(), negocio), cotOff: enPausa(off, "cot"), solOff: { pq: (await valor(SOL[rubro].on)) !== 1, pz: (await valor("sol_pz")) !== 1 },
+    // IV (POR-6) · Sin cuenta de cobro activa no se retiene nada: el depósito puesto no viaja a la página (con dep 0, depositoDe da 0 en todas sus formas).
+    pol: P.rows[0] ? { ...P.rows[0], ...(await cuentaActiva(negocio) ? {} : { dep: depositoVisible(P.rows[0].dep, false), big: null, bigOver: null }) } : { auto: false, resp: 30, dep: 0, cxh: 2, exp: 2, kinds: [], bigOver: null, big: null, min: null }, topes: await topesDeposito(db(), negocio, null), can: offC === null, off: offC, atiende: await alguienRecibe(db(), negocio), cotOff: enPausa(off, "cot"), solOff: { pq: (await valor(SOL[rubro].on)) !== 1, pz: (await valor("sol_pz")) !== 1 },
     tool: { ...(T.rows[0] ?? { rate: TARIFA_FABRICA, warrM: null, warrMi: null, cut: null, h24: false, eta: 60 }), zone: b.zone },
     compat: { veh: Array.isArray(at.veh) ? (at.veh as string[]) : null, mk: Array.isArray(at.mk) ? (at.mk as string[]) : null, tenure },
     vehiculos: userId && rubro === "auto" ? await misVehiculos(userId) : [], casas: userId && rubro === "hogar" ? await misCasas(userId, negocio) : [],
@@ -165,7 +167,11 @@ export async function misCasas(userId: string, negocio: string | null): Promise<
       where h.user_id = $1 and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 10`, [userId, negocio]), negocio ? reglasDeposito(db(), negocio) : []]);
   return r.rows.map(({ eNeg, eCasa, ...x }) => ({ ...x, topes: topesDe(R, eNeg, { estado: eCasa }) }));
 }
-export type CasaIn = { address: string; kind: string; tenure: string; beds?: number | null; baths?: number | null; sqft?: number | null; year?: string | null; pets?: string | null; heat?: string | null; heatAge?: string | null; wh?: string | null; whAge?: string | null; access?: string | null };
+export type CasaIn = { address: string; kind: string; tenure: string; beds?: number | null; baths?: number | null; sqft?: number | null; year?: string | null; pets?: string | null; heat?: string | null; heatAge?: string | null; wh?: string | null; whAge?: string | null; access?: string | null; mantener?: boolean };
+/* El mismo candado que lib/mi-casa.ts (la llave es una sola: guardián casaSoloSuya). */
+const candado = (c: { query: (t: string, p?: unknown[]) => Promise<unknown> }, userId: string) => c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`casa:${userId}`]);
+/* Una a la vez por persona (el mismo candado que quitarCasa). Se comprueba todo antes de tocar cuál es la principal. mantener (Mi cuenta › Mi casa): guardar no cambia la principal,
+   salvo que no haya ninguna que sirva; sin él, la que se guarda queda de principal, como siempre en la hoja «Tu casa». */
 export async function guardarCasa(userId: string, p: CasaIn): Promise<Res> {
   const en = <T extends string>(v: unknown, L: readonly T[]) => (L.includes(String(v) as T) ? (String(v) as T) : null);
   const kind = en(p?.kind, ["casa", "apto", "duplex", "movil"] as const), tenure = en(p?.tenure, ["dueno", "inq", "land"] as const);
@@ -176,27 +182,31 @@ export async function guardarCasa(userId: string, p: CasaIn): Promise<Res> {
   const sqft = p?.sqft ? Math.max(100, Math.min(20000, Math.round(Number(p.sqft)))) : null, access = String(p?.access ?? "").replace(/\s+/g, " ").trim().slice(0, 120) || null;
   const AGE = ["5", "10", "20", "mas", "ns"] as const;
   return tx(async (c) => {
-    if (!(await c.query(`select 1 from user_addresses where id = $1 and user_id = $2 and removed_at is null`, [p.address, userId])).rowCount) return { ok: false as const, msg: { es: "Esa dirección ya no está.", en: "That address is gone." } };
-    const n = (await c.query<{ n: number }>(`select count(*)::int as n from user_homes where user_id = $1 and removed_at is null`, [userId])).rows[0]!.n;
-    if (n >= 10) return { ok: false as const, msg: { es: "Tienes 10 casas. Quita una para agregar otra.", en: "You have 10 homes. Remove one to add another." } };
-    // Una casa por dirección: si ya existe, se actualiza.
-    const ya = (await c.query<{ id: string }>(`select id::text from user_homes where user_id = $1 and address_id = $2 and removed_at is null`, [userId, p.address])).rows[0]?.id;
-    await c.query(`update user_homes set is_default = false, updated_at = now() where user_id = $1 and is_default`, [userId]);
+    await candado(c, userId);
+    if (!(await c.query(`select 1 from user_addresses where id = $1 and user_id = $2 and removed_at is null for share`, [p.address, userId])).rowCount) return { ok: false as const, msg: { es: "Esa dirección ya no está.", en: "That address is gone." } };
+    // Una casa por dirección: si ya existe, se actualiza (y el tope no la cuenta como nueva).
+    const L = (await c.query<{ id: string; dir: string; def: boolean; viva: boolean }>(`select h.id::text, h.address_id::text as dir, h.is_default as def, a.removed_at is null as viva from user_homes h join user_addresses a on a.id = h.address_id where h.user_id = $1 and h.removed_at is null`, [userId])).rows;
+    const ya = L.find((x) => x.dir === p.address)?.id;
+    if (!ya && L.length >= 10) return { ok: false as const, msg: { es: "Tienes 10 casas. Quita una para agregar otra.", en: "You have 10 homes. Remove one to add another." } };
+    const principal = p.mantener !== true || !L.some((x) => x.def && x.viva && x.id !== ya);
+    if (principal) await c.query(`update user_homes set is_default = false, updated_at = now() where user_id = $1 and is_default`, [userId]);
     const vals = [userId, p.address, kind, tenure, beds, baths, sqft, en(p?.year, ["pre50", "50", "80", "00"] as const), en(p?.pets, ["no", "perro", "gato", "otra"] as const),
-      en(p?.heat, ["caldera", "horno", "bomba", "zocalo"] as const), en(p?.heatAge, AGE), en(p?.wh, ["gas", "elec", "sintanque", "aceite"] as const), en(p?.whAge, AGE), access];
+      en(p?.heat, ["caldera", "horno", "bomba", "zocalo"] as const), en(p?.heatAge, AGE), en(p?.wh, ["gas", "elec", "sintanque", "aceite"] as const), en(p?.whAge, AGE), access, principal];
     // 21 nov · El update recibía los 14 valores y no usaba $1 ni $2: Postgres no puede saber su tipo («could not determine data type of parameter $1») y
     // guardar una casa en una dirección que ya tenía una reventaba. Ahora los usa (y de paso el cambio queda atado a su dueño y a su dirección). Lo cazó sql9u.
-    const id = ya ? (await c.query<{ id: string }>(`update user_homes set kind = $3, tenure = $4, beds = $5, baths = $6, sqft = $7, year_band = $8, pets = $9, heat = $10, heat_age = $11, water_heater = $12, wh_age = $13, access_note = $14, is_default = true, updated_at = now()
-                                                     where id = $15 and user_id = $1 and address_id = $2 returning id::text`, [...vals, ya])).rows[0]!.id
+    const id = ya ? (await c.query<{ id: string }>(`update user_homes set kind = $3, tenure = $4, beds = $5, baths = $6, sqft = $7, year_band = $8, pets = $9, heat = $10, heat_age = $11, water_heater = $12, wh_age = $13, access_note = $14, is_default = $15, updated_at = now()
+                                                     where id = $16 and user_id = $1 and address_id = $2 and removed_at is null returning id::text`, [...vals, ya])).rows[0]?.id
       : (await c.query<{ id: string }>(`insert into user_homes (user_id, address_id, kind, tenure, beds, baths, sqft, year_band, pets, heat, heat_age, water_heater, wh_age, access_note, is_default)
-                                        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, true) returning id::text`, vals)).rows[0]!.id;
+                                        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) returning id::text`, vals)).rows[0]!.id;
+    if (!id) throw new Error("guardarCasa: la casa cambió con el candado puesto");
     return { ok: true as const, id };
   });
 }
 export async function elegirCasa(userId: string, id: string): Promise<boolean> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return false;
   return tx(async (c) => {
-    if (!(await c.query(`select 1 from user_homes where id = $1 and user_id = $2 and removed_at is null`, [id, userId])).rowCount) return false;
+    await candado(c, userId);
+    if (!(await c.query(`select 1 from user_homes h join user_addresses a on a.id = h.address_id and a.removed_at is null where h.id = $1 and h.user_id = $2 and h.removed_at is null`, [id, userId])).rowCount) return false;
     await c.query(`update user_homes set is_default = (id = $2), updated_at = now() where user_id = $1 and removed_at is null`, [userId, id]);
     return true;
   });

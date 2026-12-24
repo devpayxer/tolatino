@@ -8,7 +8,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type ComponentType, type ReactNode } from "react";
+import { useEffect, useState, useTransition, type ComponentType, type ReactNode } from "react";
 import type { Usuario360 } from "@/lib/admin-usuarios";
 import type { Comunidad360 } from "@/lib/admin-vecinos";
 import type { Cifras360, Dinero360 } from "@/lib/admin-usuarios";
@@ -27,15 +27,18 @@ import { EST_USR, haceUsr } from "./Usuarios";
 import { U360Alcohol } from "./U360Alcohol";
 import type { AlcPersona } from "@/lib/admin-alcohol";
 import type { Vehiculo360 } from "@/lib/vehiculos";
+import type { Casa360 } from "@/lib/mi-casa";
+import { metaCasa } from "@/lib/casa-comun";
 import { MARCAS } from "@/lib/catalogo-auto-comun";
 import { VERBO_ALC } from "@/lib/admin-alcohol-comun";
 import { useE2 } from "./idioma-admin";
 import { SoporteDe360, type CasoSop } from "./SoporteDe360";
 import type { CompaUsuario } from "@/lib/compa/admin-compa";
 import { useAhora } from "@/lib/ahora";
-import { bajarPorPost } from "@/lib/bajar-post";
+import { alBajarSinSenal, bajarPorPost } from "@/lib/bajar-post";
 
 import { tec } from "@/lib/tec";
+import { fechaCasa } from "@/lib/zona";
 
 type EF = (es: string, en: string) => string;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -74,11 +77,11 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "usuario.fusionar": E2("fusionó la cuenta de", "merged the account of")
 });
 const CAMBIO_K: Record<string, string> = { phone: "Teléfono", city: "Ciudad", email: "Correo", name: "Nombre" };
-const fechaL = (iso: string | null, en = false) => (iso ? new Date(iso).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric" }) : "—");
+const fechaL = (iso: string | null, en = false) => (iso ? fechaCasa(iso, !en, { day: "numeric", month: "short", year: "numeric" }) : "—");
 const val = (x: unknown) => (x && typeof x === "object" ? Object.values(x as Record<string, unknown>).filter((v) => typeof v === "string" || typeof v === "number").join(" · ") : String(x ?? "—"));
 const OK = "var(--tl-open-text)", WARN = "var(--tl-pro-ink)", BAD = "var(--tl-danger)";
 
-export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, topeMonedas = 500, act = null, sop, cpa, pri = null, cif = null, din, alc, alcPuede = false, veh = [] }: { veh?: Vehiculo360[]; alc?: AlcPersona | null; alcPuede?: boolean; sop?: CasoSop[]; cpa?: CompaUsuario | null; u: Usuario360; tab: string; sub?: string; com?: Comunidad360 | null; pts?: Puntos360 | null; mon?: Monedas360 | null; topeAjuste?: number; topeMonedas?: number; act?: Actividad360 | null; pri?: Privacidad360 | null;
+export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, topeMonedas = 500, act = null, sop, cpa, pri = null, cif = null, din, alc, alcPuede = false, veh = [], casas = [] }: { veh?: Vehiculo360[]; casas?: Casa360[]; alc?: AlcPersona | null; alcPuede?: boolean; sop?: CasoSop[]; cpa?: CompaUsuario | null; u: Usuario360; tab: string; sub?: string; com?: Comunidad360 | null; pts?: Puntos360 | null; mon?: Monedas360 | null; topeAjuste?: number; topeMonedas?: number; act?: Actividad360 | null; pri?: Privacidad360 | null;
   cif?: Cifras360 | null; din?: Dinero360 | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const router = useRouter(), w = useAncho(), desk = w >= 1024;
@@ -86,6 +89,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
   const PA = PUSH_APP(E2), PP = PUSH_PROV(E2), LP = LLAVE_POR(E2), PM = PUSH_MOTIVO(E2), VB = { ...VERBO_ALC(E2), ...VERBO(E2) }, EU = EST_USR(E2), PLU = PLANTILLAS_USR(E2);
   const subS = (k: Sancion) => (en ? (SANCIONES[k].dias ? `${SANCIONES[k].dias} days · lifts on its own` : k === "ban" ? "Permanent · confirmed by an Admin" : "Until a person lifts it") : subSancion(k));
   const [toast, setToast] = useToast();
+  useEffect(() => alBajarSinSenal(() => setToast(E2("Sin señal. Si el archivo no se guardó, revisa tu internet y vuelve a tocar Bajar.", "No signal. If the file did not save, check your internet and tap Download again."))));
   const [conf, setConf] = useState<Confirmar | null>(null);
   const [pend] = useTransition();
   const [comoVista, setComoVista] = useState<{ k: string; n: number; filas: Record<string, unknown>[] }[] | null>(null);
@@ -347,7 +351,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
         : { type: "note", tone: "info", icon: "card", t: E2("Todavía no ha guardado una tarjeta.", "Hasn’t saved a card yet.") } as Bloque,
       { type: "note", tone: "info", icon: "lock", t: E2("El número completo lo guarda Stripe; aquí solo se ven los últimos 4.", "Stripe keeps the full number; only the last 4 show here.") },
       din.cobros.length ? { type: "rows", k: `${E2("ÚLTIMOS COBROS", "LATEST CHARGES")} · ${din.n}`, items: din.cobros.map((c) => ({ key: c.id, icon: "dollar", t: `${c.negocio}${c.num ? ` · ${c.num}` : ""}`,
-        s: `${new Date(c.at).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", year: "numeric" })}${c.last4 ? ` · •••• ${c.last4}` : ""}${c.devuelto ? ` · ${E2("devuelto", "refunded")} ${usd(c.devuelto)}` : ""}`,
+        s: `${fechaCasa(c.at, !en, { day: "numeric", month: "short", year: "numeric" })}${c.last4 ? ` · •••• ${c.last4}` : ""}${c.devuelto ? ` · ${E2("devuelto", "refunded")} ${usd(c.devuelto)}` : ""}`,
         r: usd(c.cents), tag: PST[c.status]?.[0] ?? c.status, tone: PST[c.status]?.[1] ?? "neutral", chev: true, onClick: () => router.push(`/admin/negocios/${c.biz}?tab=din`) })) } as Bloque
         : { type: "note", tone: "info", icon: "dollar", t: E2("Sin cobros con tarjeta.", "No card charges.") } as Bloque,
     ]} />;
@@ -483,6 +487,13 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
           <A.AdminList rows={veh.map((x) => ({ icon: "car", title: `${x.year} ${MARCAS.find((m) => m[0] === x.make && m[0] !== "otra")?.[1] ?? ""} ${x.model}`.replace(/\s+/g, " "),
             sub: [x.mileage != null ? `${x.mileage.toLocaleString("en-US")} mi` : E2("Sin millaje", "No mileage"), x.placa4 ? `${E2("PLACA", "PLATE")} ••${x.placa4}` : "", x.vin4 ? `VIN ••${x.vin4}` : ""].filter(Boolean).join(" · "),
             tag: x.quitado ? E2("QUITADO", "REMOVED") : x.def ? E2("PRINCIPAL", "MAIN") : undefined, tone: x.quitado ? "neutral" : "signal" }))} />
+        </> : null}
+        {/* 23 dic (Hogar H-7) · Sus casas: sin la calle ni lo que anotó. */}
+        {casas.length ? <>
+          <PanelBloques bloques={[{ type: "group", k: E2("SUS CASAS", "THEIR HOMES") }]} />
+          <A.AdminList rows={casas.map((x) => ({ icon: "home", title: x.zip ? `ZIP ${x.zip}` : E2("Sin dirección", "No address"),
+            sub: [metaCasa(x, !en), E2(`${x.equipos} ${x.equipos === 1 ? "equipo" : "equipos"}`, `${x.equipos} ${x.equipos === 1 ? "item" : "items"}`), E2(`${x.recs} ${x.recs === 1 ? "recordatorio" : "recordatorios"}`, `${x.recs} ${x.recs === 1 ? "reminder" : "reminders"}`)].join(" · "),
+            tag: x.quitada ? E2("QUITADA", "REMOVED") : x.def ? E2("PRINCIPAL", "MAIN") : undefined, tone: x.quitada ? "neutral" : "signal" }))} />
         </> : null}
         {acts.length ? <PanelBloques bloques={[{ type: "group", k: E2("ACCIONES", "ACTIONS") }, { type: "acts", items: acts.map((a) => ({ ...a, off: pend })) }]} /> : null}
         {/* 30 nov (0258) · La de su propia persona sale arriba, en cada pestaña (avisos). */}

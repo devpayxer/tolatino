@@ -90,7 +90,8 @@ export function Cancelar({ p, es }: { p: PedidoVista; es: boolean }) {
               </div>
               <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-line pt-3">
                 <span className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E && g && ["captured", "partially_refunded"].includes(g.estado) ? E2("TE DEVOLVEMOS", "WE REFUND") : g?.estado === "held" ? E2("SE LIBERA", "RELEASED") : E2("NO PAGAS NADA", "YOU PAY NOTHING")}</span>
-                <span className="font-display text-[20px] font-extrabold leading-none tracking-[-0.02em]">{p.total}</span>
+                {/* 23 dic · Al lado de «No pagas nada» no va el total del pedido. */}
+                <span data-cancelar-total="" className="font-display text-[20px] font-extrabold leading-none tracking-[-0.02em]">{(E && g && ["captured", "partially_refunded"].includes(g.estado)) || g?.estado === "held" ? p.total : "$0"}</span>
               </div>
             </div>
           </>

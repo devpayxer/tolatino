@@ -6,7 +6,7 @@
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType, type MouseEvent } from "react";
-import { precioPro, usd } from "@/lib/pro-comun";
+import { precioPro, soloSiGanas, usd } from "@/lib/pro-comun";
 import type { ProPublico, SvcPro } from "@/lib/pro-publico";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -25,9 +25,9 @@ export function usePro(pp: ProPublico | null, es: boolean) {
   const [hoja, setHoja] = useState<string | null>(null);
   if (!pp) return null;
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), h = pp.h, legal = h.legal;
-  const meta = (s: SvcPro) => [{ cons: E2("CONSULTA", "CONSULTATION"), fijo: E2("PRECIO FIJO", "FLAT PRICE"), hora: E2("POR HORA", "HOURLY"), pct: E2("% SOLO SI GANAS", "% ONLY IF YOU WIN"), walk: E2("SIN CITA", "WALK-IN"), cotiza: E2("SE COTIZA", "QUOTED") }[s.k] ?? "",
+  const meta = (s: SvcPro) => [{ cons: E2("CONSULTA", "CONSULTATION"), fijo: E2("PRECIO FIJO", "FLAT PRICE"), hora: E2("POR HORA", "HOURLY"), pct: soloSiGanas(s, h.kind) ? E2("% SOLO SI GANAS", "% ONLY IF YOU WIN") : E2("PORCENTAJE", "PERCENTAGE"), walk: E2("SIN CITA", "WALK-IN"), cotiza: E2("SE COTIZA", "QUOTED") }[s.k] ?? "",
     s.k !== "walk" && s.k !== "pct" ? `${s.dur} MIN` : "", s.rem ? E2("VIDEO O TELÉFONO", "VIDEO OR PHONE") : ""].filter(Boolean).join(" · ");
-  const item = (s: SvcPro) => { const P = precioPro(s, es); return { id: s.id, name: nm(s.name), foto: s.foto, meta: `${meta(s)}${P.s ? ` · ${P.s}` : ""}`, price: P.l, walk: s.k === "walk" }; };
+  const item = (s: SvcPro) => { const P = precioPro(s, es, h.kind); return { id: s.id, name: nm(s.name), foto: s.foto, meta: `${meta(s)}${P.s ? ` · ${P.s}` : ""}`, price: P.l, walk: s.k === "walk" }; };
   const secs = [...pp.secciones.map((sc) => ({ title: nm(sc.name).toUpperCase(), items: pp.servicios.filter((s) => s.sec === sc.id).map(item) })),
     { title: E2("OTROS", "OTHER"), items: pp.servicios.filter((s) => !pp.secciones.some((sc) => sc.id === s.sec)).map(item) }].filter((x) => x.items.length);
   const notes: [string, string][] = [];
@@ -102,7 +102,7 @@ export function PrHoja({ v }: { v: Pr }) {
   if (!v.hoja) return null;
   const s = pp.servicios.find((x) => x.id === v.hoja);
   if (!s) return null;
-  const P = precioPro(s, es), walk = s.k === "walk";
+  const P = precioPro(s, es, pp.h.kind), walk = s.k === "walk";
   const gente = pp.gente.filter((p) => !s.who.length || s.who.includes(p.id));
   const llamar = !walk && !pp.booking;
   const cta = walk ? E2("Cómo llegar", "Directions") : llamar ? (pp.negocio.telefono ? E2("Llama para tu consulta", "Call for your consultation") : E2("Pide tu consulta en la oficina", "Ask at the office")) : E2("Elegir hora", "Choose a time");
@@ -128,7 +128,7 @@ export function PrHoja({ v }: { v: Pr }) {
                   <div key={k} className="flex justify-between gap-3 border-b border-ink/[.06] py-2.5 text-[13px] font-semibold"><span className="text-ink/70">{k}</span><span>{val}</span></div>))}
                 <div className="flex justify-between gap-3 py-3 text-[14px] font-extrabold"><span>Total</span><span>{usd(s.cents + s.gov)}</span></div>
               </div>)}
-            {s.k === "pct" && <Nota ic="dollar" t={E2(`Cobra el ${s.cents / 100} % solo si ganas. Si no ganas, no pagas nada.`, `Charges ${s.cents / 100}% only if you win. If you do not win, you pay nothing.`)} />}
+            {soloSiGanas(s, v.pp.h.kind) && <Nota ic="dollar" t={E2(`Cobra el ${s.cents / 100} % solo si ganas. Si no ganas, no pagas nada.`, `Charges ${s.cents / 100}% only if you win. If you do not win, you pay nothing.`)} />}
             {s.k === "cons" && s.cred && <Nota ic="dollar" t={E2("Si contratas el servicio, la consulta se descuenta del total.", "If you hire the service, the consultation is credited to the total.")} />}
             {s.no.length > 0 && (
               <div className="rounded-2xl bg-pro/[.14] px-3.5 py-3">
@@ -161,7 +161,7 @@ export function PrHoja({ v }: { v: Pr }) {
 export function PrResumen({ v, desk, onAll }: { v: Pr; desk: boolean; onAll?: () => void }) {
   const { E2, pp, es, nm } = v;
   const facts: [string, string, string][] = v.legal ? [
-    ["law", E2("LICENCIA", "LICENSE"), pp.lic ? nm(pp.lic.titulo) : pp.gente.some((p) => p.lic) ? E2("Verificada (de su equipo)", "Verified (team)") : E2("No declaró licencia", "No license declared")],
+    ["law", E2("LICENCIA", "LICENSE"), pp.lic ? nm(pp.lic.titulo) : pp.gente.some((p) => p.lic) ? E2("Verificada (de su equipo)", "Verified (team)") : pp.licRev ? E2("Por verificar", "To be verified") : E2("No declaró licencia", "No license declared")],
     ...(pp.cant ? [["ban", E2("NO PUEDE", "CANNOT"), nm(pp.cant)] as [string, string, string]] : []),
     ["language", E2("IDIOMAS", "LANGUAGES"), pp.langs.map((l) => (LANG(es)[l] ?? l)).join(" · ")],
     ["card", E2("PAGO", "PAYMENT"), `${E2("En la oficina", "At the office")}${pp.h.plan ? E2(" · plan de pagos", " · payment plan") : ""}`],

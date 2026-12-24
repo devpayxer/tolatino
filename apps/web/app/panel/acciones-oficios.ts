@@ -22,6 +22,7 @@ const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t h
 const ID = /^\d{1,18}$/;
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
 import { pideConfirmar, usd, type CambioPrecio } from "@/lib/dinero-comun";
+import { depositoCita } from "@/lib/monto";
 import { PLANTILLA_MENSUAL } from "@/lib/visible-publico";
 import { plazoCitaH } from "@/lib/plazos-cita";
 
@@ -225,17 +226,17 @@ export type CitasOficioIn = { auto: boolean; resp: number; dep: number; cxh: num
 export async function citasOficioGuardar(negocio: string, p: CitasOficioIn): Promise<Res> {
   return hacer(negocio, async (c, a, cat) => {
     const resp = [15, 30, 60, 180].includes(Number(p?.resp)) ? Number(p.resp) : 30, cxh = [2, 4, 12, 24, 72].includes(Number(p?.cxh)) ? Number(p.cxh) : 2;
-    const cent = (v: unknown, max: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 && n <= max && n % 500 === 0 ? n : null; };
-    const dep = cent(p?.dep, 50000) ?? 0, big = cent(p?.big, 100000), bigOver = cent(p?.bigOver, 10_000_000), min = cent(p?.min, 10_000_000);
+    const D = depositoCita(p); // lo que no puso es null y lo que no cabe se rechaza (lib/monto.ts)
+    if ("mal" in D) return no(D.mal.es, D.mal.en);
+    const { dep, big, bigOver, min } = D.v;
     const K = cat === "NEG-AUTO" ? ["fijo", "diag", "lav", "goma", "insp"] : ["visita", "fijo", "hora", "area", "pres"];
     const kinds = (Array.isArray(p?.kinds) ? p.kinds : []).map(String).filter((k) => K.includes(k));
-    if (big != null && (bigOver == null || bigOver <= 0)) return no("Di desde qué precio es un trabajo grande.", "Say from what price a job is big.");
     await c.query(`insert into booking_policies (business_id, auto_approve, response_min, deposit_cents, cancel_free_h, staff_pick, deposit_kinds, deposit_big_over_cents, deposit_big_cents, deposit_min_price_cents, updated_by, updated_at, expires_h)
                    values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now(), coalesce($12::int, 2))
                    on conflict (business_id) do update set auto_approve = $2, response_min = $3, deposit_cents = $4, cancel_free_h = $5, staff_pick = $6, deposit_kinds = $7, deposit_big_over_cents = $8,
                      deposit_big_cents = $9, deposit_min_price_cents = $10, updated_by = $11, updated_at = now(), expires_h = coalesce($12::int, booking_policies.expires_h)`,
-      [a.negocio.id, !!p?.auto, resp, dep, cxh, p?.pick !== false, kinds, big != null ? bigOver : null, big, min, a.yo.id, plazoCitaH(p?.exp)]);
-    await auditar(c, a, "citas.reglas", null, { al_instante: p?.auto ? "sí" : "no", contesta_en: `${resp} min`, deposito: usd(dep), solo_en: kinds.join(", ") || "todos", trabajo_grande: big != null ? `${usd(big)} desde ${usd(bigOver ?? 0)}` : "—", cancelar_gratis: `${cxh} h`, ...(plazoCitaH(p?.exp) ? { plazo_para_contestar: `${plazoCitaH(p?.exp)} h` } : {}) });
+      [a.negocio.id, !!p?.auto, resp, dep, cxh, p?.pick !== false, kinds, bigOver, big, min, a.yo.id, plazoCitaH(p?.exp)]);
+    await auditar(c, a, "citas.reglas", null, { al_instante: p?.auto ? "sí" : "no", contesta_en: `${resp} min`, deposito: usd(dep), solo_en: kinds.join(", ") || "todos", trabajo_grande: big != null ? `${usd(big)} desde ${usd(bigOver ?? 0)}` : "—", solo_desde: min != null ? usd(min) : "—", cancelar_gratis: `${cxh} h`, ...(plazoCitaH(p?.exp) ? { plazo_para_contestar: `${plazoCitaH(p?.exp)} h` } : {}) });
     return null;
   });
 }

@@ -10,7 +10,10 @@ const RAIZ = new URL("../..", import.meta.url).pathname;
 const D = RAIZ + "docs/diseno/pantallas/datos/";
 // 23 nov · El prototipo trae un ayudante P(id, h) que arma una dirección de images.pexels.com y que nadie usa (el P que sí se usa lo declara otra función con otros
 // argumentos). Se quita al portar: nada que corra en producción lleva la dirección de otra empresa (guardián sinFotosAjenasEnProduccion).
-const datos = readFileSync(D + "onb-neg-data.js", "utf8").replace(/^[ \t]*const P = \(id, h\) => 'https:\/\/images\.pexels\.com[^\n]*\n/m, "").replace("FREE_PHOTOS, P, cat", "FREE_PHOTOS, cat"), flujo = readFileSync(D + "onb-neg-flow.js", "utf8");
+const datos = readFileSync(D + "onb-neg-data.js", "utf8").replace(/^[ \t]*const P = \(id, h\) => 'https:\/\/images\.pexels\.com[^\n]*\n/m, "").replace("FREE_PHOTOS, P, cat", "FREE_PHOTOS, cat");
+const flujo = readFileSync(D + "onb-neg-flow.js", "utf8");
+// 23 dic · Nada viene marcado hasta que el consultorio lo diga: el prototipo ya no trae seguros puestos (si vuelven, esto se para; también lo mira altaConDestino).
+if (/k: 'ins'[^\n]*def: \['/.test(flujo)) throw new Error("el prototipo trae seguros ya marcados: el alta diría que el consultorio los acepta sin haberlo dicho");
 if (/images\.pexels\.com/.test(datos + flujo)) throw new Error("el prototipo trae una dirección de Pexels que este paso no sabe quitar: revisar");
 for (const [n, t] of [["datos", datos], ["flujo", flujo]])
   if (/localStorage|document\.|Date\.now\(|Math\.random/.test(t.replace(/\/\*[\s\S]*?\*\//g, ""))) throw new Error(`${n}: ya no es puro, revisar`);

@@ -5,7 +5,7 @@
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { alcoholCobros } from "./AlcoholPanel";
 import type { CobrosPanel } from "@/lib/cobros";
-import { cobrosActualizar, cobrosConectar, cobrosStripe } from "./acciones-cobros";
+import { cobrosActualizar, cobrosConectar, cobrosStripe, cobrosTarjeta } from "./acciones-cobros";
 import type { Ctx } from "./Panel";
 import { pagosEventosBloques } from "./EventosCambios";
 
@@ -15,6 +15,17 @@ const MES = (es: unknown): string[] => { const E2 = (a: string, b: string) => do
 const fecha = (c: Ctx, ymd: string) => { const d = new Date(`${ymd}T12:00:00Z`), m = MES(c.es)[d.getUTCMonth()]!; return c.es ? `mar ${d.getUTCDate()} ${m}` : `Tue ${m} ${d.getUTCDate()}`; };
 const cuando = (c: Ctx, iso: string) => new Intl.DateTimeFormat(c.es ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
 
+/* IV (POR-7) · Cada cobro con su nombre y su pantalla: Cobros es de todas las categorías, no solo de pedidos. Sin `det`, no abre nada (un plan, un boleto). */
+const QUE: Record<string, { t: [string, string]; det?: string }> = {
+  order: { t: ["Pedido", "Order"], det: "ped" }, market_order: { t: ["Pedido", "Order"], det: "merc" }, hold: { t: ["Apartado", "Hold"], det: "apt" }, appointment: { t: ["Cita", "Booking"], det: "cita" },
+  quote: { t: ["Estimado", "Estimate"] }, party: { t: ["Fiesta", "Party"], det: "fiesta" }, private_event: { t: ["Evento privado", "Private event"], det: "evp" }, table: { t: ["Reserva", "Reservation"], det: "rsv" },
+  night: { t: ["Reserva", "Reservation"], det: "noche" }, trip: { t: ["Viaje", "Trip"], det: "viaje" }, enrollment: { t: ["Inscripción", "Enrollment"], det: "insc" }, visit: { t: ["Visita", "Visit"], det: "vis" },
+  tickets: { t: ["Boletos", "Tickets"] }, rental: { t: ["Renta", "Rental"], det: "renta" }, plan: { t: ["Plan", "Plan"] }, shipment: { t: ["Envío", "Shipment"] },
+};
+const queEs = (tipo: string) => QUE[tipo] ?? { t: ["Cobro", "Charge"] as [string, string] };
+const tasaL = (t: { bp: number; fijo: number }) => `${t.bp / 100} %${t.fijo ? ` + ${money(t.fijo)}` : ""}`;
+
+const numL = (p: { num: string }) => (/^\d/.test(p.num) ? `#${p.num}` : p.num); // «#1001» · «C-4801»
 const DSP = (E2: (a: string, b: string) => string): Record<string, [string, string]> => ({ needs_response: [E2("EN DISPUTA", "DISPUTED"), "danger"], under_review: [E2("EN DISPUTA", "DISPUTED"), "danger"], won: [E2("GANADA", "WON"), "signal"], lost: [E2("PERDIDA", "LOST"), "danger"], accepted: [E2("DEVUELTO", "REFUNDED"), "danger"] });
 export function cobrosBloques(c: Ctx, x: (CobrosPanel & { drive?: import("@/lib/drive-panel").DriveSemana | null }) | undefined): Bloque[] {
   const { E2, d } = c;
@@ -44,12 +55,20 @@ export function cobrosBloques(c: Ctx, x: (CobrosPanel & { drive?: import("@/lib/
     ] });
     out.push({ type: "acts", items: [
       { l: E2("Cambiar banco", "Change bank"), v: "secondary", icon: "card", off: c.pending, onClick: () => c.run(() => cobrosStripe(d.id), undefined, (r) => ir(r?.url)) },
-      { l: E2("Encender la tarjeta en Pedidos", "Turn on cards in Orders"), v: "secondary", icon: "bag", onClick: () => c.go("mod", "pedidos") },
+      // Comida enciende la tarjeta en Pedidos, junto a su efectivo; mercados y tiendas, aquí mismo (abajo); los demás cobran sin interruptor.
+      ...(d.cat === "NEG-FOOD" && d.mods.includes("pedidos") ? [{ l: E2("Encender la tarjeta en Pedidos", "Turn on cards in Orders"), v: "secondary" as const, icon: "bag" as const, onClick: () => c.go("mod", "pedidos") }] : []),
     ] });
-    out.push({ type: "note", tone: "ink", icon: "dollar", t: E2(`Qué se cobra: en pedidos pagados con tarjeta, To’Latino se queda con el ${x.tasa / 100} % del subtotal; el envío y la propina te llegan completos. El cargo de la tarjeta sale de esa comisión. Con tarjeta, el cliente paga además un cargo de servicio que es de To’Latino: va dentro de lo cobrado y no es tuyo. En efectivo o en el local, nada.`, `What is charged: on orders paid by card, To’Latino keeps ${x.tasa / 100}% of the subtotal; delivery fee and tip reach you in full. Card processing comes out of that fee. By card, the customer also pays a service fee that is To’Latino’s: it is inside what was charged and is not yours. Cash or in person: nothing.`) });
+    if (d.cobro.tarjeta !== null) { const on = d.cobro.tarjeta; out.push({ type: "rows", items: [{ icon: "card", chev: false, t: E2("Tarjeta en la app", "Card in the app"), tgOn: on, lock: !d.cobro.activa,
+      s: on ? E2("Encendida: tus clientes pagan con tarjeta al pedir o apartar.", "On: your clients pay by card when they order or hold.") : E2("Apagada: tus clientes solo pagan en tu tienda y no hay envíos.", "Off: your clients only pay at your store and there is no shipping."),
+      onTg: () => { if (!c.pending) c.run(() => cobrosTarjeta(d.id, !on), on ? E2("Tarjeta apagada.", "Cards turned off.") : E2("Tarjeta encendida.", "Cards turned on.")); } }] }); }
+    // La comisión de cada cosa que este negocio cobra (fee_rules, la de hoy). Los pedidos explican además el cargo de servicio del cliente.
+    const T = x.tasas ?? [], ped = T.find((t) => t.ped), otras = T.filter((t) => !t.ped);
+    if (ped) out.push({ type: "note", tone: "ink", icon: "dollar", t: E2(`Qué se cobra: en pedidos pagados con tarjeta, To’Latino se queda con el ${ped.bp / 100} % del subtotal; el envío y la propina te llegan completos. El cargo de la tarjeta sale de esa comisión. Con tarjeta, el cliente paga además un cargo de servicio que es de To’Latino: va dentro de lo cobrado y no es tuyo. En efectivo o en el local, nada.`, `What is charged: on orders paid by card, To’Latino keeps ${ped.bp / 100}% of the subtotal; delivery fee and tip reach you in full. Card processing comes out of that fee. By card, the customer also pays a service fee that is To’Latino’s: it is inside what was charged and is not yours. Cash or in person: nothing.`) });
+    if (otras.length) out.push({ type: "kv", items: otras.map((t) => ({ k: E2(...(t.que as [string, string])).toUpperCase(), v: t.porBoleto ? E2(`${tasaL(t)} por boleto`, `${tasaL(t).replace(" %", "%")} per ticket`) : E2(`${tasaL(t)} de lo cobrado en la app`, `${tasaL(t).replace(" %", "%")} of what is charged in the app`) })) },
+      { type: "note", tone: "ink", icon: "dollar", t: E2("La comisión sale de lo que el cliente paga en la app y ya incluye el cargo de la tarjeta. Lo que te pagan en persona no paga comisión.", "The fee comes out of what the client pays in the app and already includes card processing. What you are paid in person has no fee.") });
     out.push({ type: "group", k: E2("ESTA SEMANA · LUNES A DOMINGO", "THIS WEEK · MONDAY TO SUNDAY") });
     out.push({ type: "kpis", cols: c.desk ? "repeat(4,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))", items: [
-      { k: E2("COBRADO CON TARJETA", "TAKEN BY CARD"), v: money(x.semana.cobrado), s: `${x.semana.n} ${x.semana.n === 1 ? E2("pedido", "order") : E2("pedidos", "orders")}`, bg: "var(--tl-ink)", fg: "var(--tl-white)" },
+      { k: E2("COBRADO CON TARJETA", "TAKEN BY CARD"), v: money(x.semana.cobrado), s: `${x.semana.n} ${x.semana.n === 1 ? E2("cobro", "charge") : E2("cobros", "charges")}`, bg: "var(--tl-ink)", fg: "var(--tl-white)" },
       { k: E2("COMISIÓN", "FEE"), v: `−${money(x.semana.comision)}` },
       ...(x.semana.servicio ? [{ k: E2("CARGO DE SERVICIO DEL CLIENTE", "CUSTOMER SERVICE FEE"), v: `−${money(x.semana.servicio)}`, s: E2("de To’Latino, no es tuyo", "To’Latino’s, not yours") }] : []),
       { k: E2("DEVUELTO", "REFUNDED"), v: `−${money(x.semana.devuelto)}` },
@@ -70,10 +89,10 @@ export function cobrosBloques(c: Ctx, x: (CobrosPanel & { drive?: import("@/lib/
     const TG: Record<string, [string, string]> = { held: [E2("RETENIDO", "HELD"), "neutral"], captured: [E2("COBRADO", "CHARGED"), "signal"], released: [E2("LIBERADO", "RELEASED"), "neutral"], refunded: [E2("DEVUELTO", "REFUNDED"), "danger"], partially_refunded: [E2("DEVUELTO EN PARTE", "PARTLY REFUNDED"), "action"], failed: [E2("FALLÓ", "FAILED"), "danger"] };
     // Disputas (2r): el cliente reclamó el cobro con su banco. To'Latino responde con la evidencia del pedido.
     const enDisputa = x.cobros.filter((p) => p.disputa === "needs_response" || p.disputa === "under_review");
-    if (enDisputa.length) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${enDisputa.length === 1 ? `El pedido #${enDisputa[0]!.num} está` : `${enDisputa.length} pedidos están`} en disputa con el banco del cliente. To’Latino responde con la evidencia del pedido; no tienes que hacer nada. Te avisamos el resultado.`, `${enDisputa.length === 1 ? `Order #${enDisputa[0]!.num} is` : `${enDisputa.length} orders are`} disputed with the customer’s bank. To’Latino responds with the order evidence; you don’t need to do anything. We will tell you the result.`) });
+    if (enDisputa.length) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${enDisputa.length === 1 ? `El cobro ${numL(enDisputa[0]!)} está` : `${enDisputa.length} cobros están`} en disputa con el banco del cliente. To’Latino responde con la evidencia; no tienes que hacer nada. Te avisamos el resultado.`, `${enDisputa.length === 1 ? `Charge ${numL(enDisputa[0]!)} is` : `${enDisputa.length} charges are`} disputed with the customer’s bank. To’Latino responds with the evidence; you don’t need to do anything. We will tell you the result.`) });
     out.push(x.cobros.length ? { type: "rows", k: E2("ÚLTIMOS COBROS CON TARJETA", "LATEST CARD CHARGES"), items: x.cobros.map((p): Fila => ({
-      key: p.num, icon: "card", t: `${E2("Pedido", "Order")} #${p.num} · ${p.quien}`, s: `${cuando(c, p.at)}${p.tarjeta ? ` · ${p.tarjeta}` : ""}${p.estado === "captured" || p.estado === "partially_refunded" ? ` · ${E2("comisión", "fee")} ${money(Math.round(p.comision * (p.monto - p.devuelto) / p.monto))}${p.servicio ? ` · ${E2("cargo de servicio del cliente (de To’Latino)", "customer service fee (To’Latino’s)")} ${money(Math.round(p.servicio * (p.monto - p.devuelto) / p.monto))}` : ""}` : ""}${p.devuelto ? ` · ${E2("devuelto", "refunded")} ${money(p.devuelto)}` : ""}`,
-      r: money(p.monto), tag: p.disputa ? DSP(E2)[p.disputa]?.[0] ?? p.disputa : TG[p.estado]?.[0] ?? p.estado, tone: p.disputa ? DSP(E2)[p.disputa]?.[1] ?? "danger" : TG[p.estado]?.[1] ?? "neutral", chev: true, onClick: () => c.nav(`/panel/${d.id}/hoy?det=ped:${p.num}`) })) }
+      key: p.num, icon: "card", t: `${E2(...queEs(p.tipo).t)} ${numL(p)} · ${p.quien}`, s: `${cuando(c, p.at)}${p.tarjeta ? ` · ${p.tarjeta}` : ""}${p.estado === "captured" || p.estado === "partially_refunded" ? ` · ${E2("comisión", "fee")} ${money(Math.round(p.comision * (p.monto - p.devuelto) / p.monto))}${p.servicio ? ` · ${E2("cargo de servicio del cliente (de To’Latino)", "customer service fee (To’Latino’s)")} ${money(Math.round(p.servicio * (p.monto - p.devuelto) / p.monto))}` : ""}` : ""}${p.devuelto ? ` · ${E2("devuelto", "refunded")} ${money(p.devuelto)}` : ""}`,
+      r: money(p.monto), tag: p.disputa ? DSP(E2)[p.disputa]?.[0] ?? p.disputa : TG[p.estado]?.[0] ?? p.estado, tone: p.disputa ? DSP(E2)[p.disputa]?.[1] ?? "danger" : TG[p.estado]?.[1] ?? "neutral", chev: !!queEs(p.tipo).det, ...(queEs(p.tipo).det ? { onClick: () => c.nav(`/panel/${d.id}/hoy?det=${queEs(p.tipo).det}:${p.num}`) } : {}) })) }
       : { type: "empty", icon: "card", t: E2("Todavía no hay cobros con tarjeta", "No card charges yet"), s: E2("Cuando alguien pague con tarjeta, lo ves aquí con su comisión.", "When someone pays by card, you see it here with its fee.") });
     out.push(...pagosEventosBloques(c, x.eventos));
   } else if (st === "pending") {

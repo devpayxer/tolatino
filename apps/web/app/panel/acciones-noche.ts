@@ -5,9 +5,10 @@
    (la puerta): con acceso a «Hoy y pedidos» (parte ord) basta. */
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
-import { guardarNoche, herramientaNoche, recalcularFiltrosNoche } from "@/lib/noche";
+import type { PoolClient } from "pg";
+import { guardarNoche, guardarPrograma, herramientaNoche, quitarPrograma, recalcularFiltrosNoche, repetirSemana } from "@/lib/noche";
 import { avisarCoverSube, cancelarNocheNegocio, marcarNoche, responderMesa, type MarcaMesa, type PasoMesa } from "@/lib/noche-reservas";
-import type { NocheIn } from "@/lib/noche-comun";
+import type { NocheIn, ProgramaIn } from "@/lib/noche-comun";
 import { accesoPanel } from "@/lib/panel";
 import type { DevCuenta, SoltadaVista } from "@/lib/devolucion-cancelar";
 import type { Res } from "./acciones";
@@ -45,6 +46,32 @@ export async function nocheFila(negocio: string, min: number): Promise<Res> {
   return guardar(a, { fila: Number(min) }, "noche.fila");
 }
 
+/* ── La semana (quién toca cada noche): el mismo acceso que «Esta noche», con su línea en la auditoría en la misma transacción. ── */
+type Hecho = { ok: true; copiadas?: number } | { ok: false; es: string; en: string };
+async function hacer(negocio: string, accion: string, after: Record<string, unknown>, paso: (c: PoolClient, id: string, actor: string) => Promise<Hecho>): Promise<Res & { copiadas?: number }> {
+  if (!(await mismoOrigen())) return SIN_ACCESO;
+  const a = typeof negocio === "string" ? await accesoPanel(negocio, "cat") : null;
+  if (!a) return SIN_ACCESO;
+  return tx(async (c) => {
+    const k = (await c.query<{ cat: string }>(`select category_id as cat from businesses where id = $1 for update`, [a.negocio.id])).rows[0]?.cat;
+    if (k !== "NEG-NOCHE") return no("Esto es para Vida Nocturna.", "This is for nightlife businesses.");
+    const r = await paso(c, a.negocio.id, a.yo.id);
+    if (!r.ok) return no(r.es, r.en);
+    await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('user', $1, $2, 'business', $3, $4, $5::jsonb)`,
+      [a.yo.id, accion, a.negocio.id, a.negocio.city_id, JSON.stringify(r.copiadas === undefined ? after : { copiadas: r.copiadas })]);
+    return r.copiadas === undefined ? { ok: true } : { ok: true, copiadas: r.copiadas };
+  });
+}
+export async function nocheProgramar(negocio: string, p: ProgramaIn): Promise<Res> {
+  return hacer(negocio, "noche.programa", { ...(p ?? {}) }, (c, id, actor) => guardarPrograma(c, id, p, actor));
+}
+export async function nocheProgramaQuitar(negocio: string, programa: string): Promise<Res> {
+  return hacer(negocio, "noche.programa_quitar", { programa: String(programa) }, (c, id) => quitarPrograma(c, id, String(programa)));
+}
+export async function nocheRepetirSemana(negocio: string): Promise<Res & { copiadas?: number }> {
+  return hacer(negocio, "noche.programa_repetir", {}, (c, id, actor) => repetirSemana(c, id, actor));
+}
+
 /* ── Mesas y lista (4nc): Confirmar · Otra hora · No hay mesa; la puerta (entraron, llegaron, no llegaron, sin identificación); el local
    cancela con motivo (devolución completa). Miembro activo con acceso a «Hoy y pedidos» (parte ord). El servidor decide todo. ── */
 // 9v (quinta tanda) · retenida: la pasarela no soltó todavía la retención que se soltaba (cobros › soltarRetencion): el panel no dice «se liberó».
@@ -65,5 +92,5 @@ export async function nocheMarcar(id: string, numero: string, que: MarcaMesa | "
 }
 export async function nocheCancelarNeg(id: string, numero: string, motivo: string): Promise<Res & { devolucion?: DevCuenta }> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
-  return rDev(await cancelarNocheNegocio(a.negocio.id, String(numero ?? ""), String(motivo ?? ""), a.yo.id));
+  return rDev(await cancelarNocheNegocio(a.negocio.id, String(numero ?? ""), String(motivo ?? ""), a.yo.id, !!(await accesoPanel(id, "pay"))));
 }

@@ -1,6 +1,7 @@
 "use client";
 /* APP-NEG-GALERIA (diseño «To'Latino Galería»): cuadrícula de fotos del negocio, visor a pantalla completa (flechas,
    deslizar, teclado) y «Reportar foto». Las fotos de los vecinos (reseñas) se suman cuando existan las reseñas (Fase 2). */
+import { conRed } from "@/lib/con-red";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
@@ -49,7 +50,7 @@ export function Galeria({ g, inicial, conSesion, t, motivos }: {
   const enviar = async () => {
     if (!rep?.why || enviando) return;
     setEnviando(true);
-    const r = await reportarFoto(rep.id, rep.why, rep.note);
+    const r = await conRed(() => reportarFoto(rep.id, rep.why, rep.note));
     setEnviando(false);
     if (r.ok) { setReportadas((s) => new Set(s).add(rep.id)); setRep({ ...rep, sent: true }); }
     else if ("entrar" in r && r.entrar) router.push(`/entrar?volver=${encodeURIComponent(`/n/${g.id}/fotos?at=${vi}`)}`);

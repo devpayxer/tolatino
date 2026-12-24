@@ -3,6 +3,7 @@
    resultados y voz. El servidor entiende y busca; esta pantalla pinta y guarda tus búsquedas recientes en tu teléfono.
    5e: «Lo que dicen los vecinos» y la pestaña Vecinos solo con cuenta (el servidor no los lee sin sesión), con la línea fija; y
    «Pregúntale al barrio» abre Publicar con lo que buscaste escrito. */
+import { conRed } from "@/lib/con-red";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
@@ -15,6 +16,7 @@ import { useVoz } from "./voz";
 import { Peligro, type PeligroBuscar } from "./Peligro";
 import type { FilaVecino } from "./vecinos";
 import type { FilaPlato } from "./platos";
+import { FILTROS_DIETA, NOMBRES } from "@/lib/dieta";
 import { TarjetaNegocio } from "../TarjetaNegocio";
 import type { TarjetaEvt } from "@/lib/evt-publico";
 import { dinero } from "@/lib/evt-comun";
@@ -54,7 +56,7 @@ export type VistaBuscar = {
     eventos?: { total: number; f: "all" | "d0" | "wk" | "free"; items: TarjetaEvt[] } | null;
     /* 9t · Platos y servicios que encajan (lo que la ficha muestra; lib/buscar-platos.ts): el total, los chips por categoría, el filtro
        (ic) y «Precio más bajo» (io), y las filas (4 en Todo, hasta 40 en su pestaña). */
-    platos?: { total: number; ic: string | null; precio: boolean; cats: { slug: string; l: string; n: number }[]; items: FilaPlato[] } | null;
+    platos?: { total: number; ic: string | null; precio: boolean; dieta: string[]; dietas: string[]; cats: { slug: string; l: string; n: number }[]; items: FilaPlato[] } | null;
     /* 9m · Vacantes que encajan (L311) y si ya pidió «Avísame de nuevas vacantes» en la ciudad. */
     vacantes?: { total: number; alerta: boolean; items: { id: string; biz: string; negocio: string; puesto: string; logo: string | null; pago: string | null }[] } | null;
   };
@@ -118,7 +120,7 @@ export function Buscar({ v }: { v: VistaBuscar }) {
   };
   const recomendar = `/recomendar?${new URLSearchParams(v.res?.falta || v.q ? { q: v.res?.falta?.t ?? v.q } : {})}`;
   const pedirAlerta = async () => {
-    const r = await avisameBusqueda(v.res?.falta?.t ?? v.q, v.res?.falta?.slug ?? v.cat?.slug ?? null);
+    const r = await conRed(() => avisameBusqueda(v.res?.falta?.t ?? v.q, v.res?.falta?.slug ?? v.cat?.slug ?? null));
     if (r.ok) setAlerta(true);
     else if ("entrar" in r && r.entrar) router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
   };
@@ -328,9 +330,9 @@ export function Buscar({ v }: { v: VistaBuscar }) {
               <div className="flex flex-col gap-3 border-b border-ink/[.07] bg-white px-5 pb-3.5 pt-3 lg:rounded-[20px] lg:border lg:border-line lg:p-5">
                 <div className="hidden flex-col gap-1 lg:flex">
                   <span className="font-mono text-[10px] font-bold tracking-[0.12em] text-ink/60">{R.eb}</span>
-                  <span className="font-display text-[28px] font-extrabold leading-[1.1] tracking-[-0.035em]">{R.titulo}</span>
+                  <span className="font-display text-[28px] font-extrabold leading-[1.1] tracking-[-0.035em] [overflow-wrap:anywhere]">{R.titulo}</span>
                 </div>
-                {R.mostrarEntendido && <UnderstoodBar label={t.und} words={R.palabras} filters={R.intenciones.map((i) => ({ label: i.label, onRemove: () => router.push(i.quitar) }))} />}
+                {R.mostrarEntendido && <UnderstoodBar label={t.und} words={R.palabras.map((w) => (w.length > 24 ? `${w.slice(0, 23)}…` : w))} filters={R.intenciones.map((i) => ({ label: i.label, onRemove: () => router.push(i.quitar) }))} />}
                 {R.total > 0 && (
                   <div className="hs -mx-5 flex gap-1.5 overflow-x-auto px-5 lg:mx-0 lg:flex-wrap lg:px-0">
                     <div className="relative flex-none">
@@ -361,7 +363,10 @@ export function Buscar({ v }: { v: VistaBuscar }) {
                   <Chip variant={!PL.ic ? "selected" : "filter"} onClick={() => ir({ ic: null })}>{`${E2("Todos", "All")} ${PL.total}`}</Chip>
                   {PL.cats.map((c) => <Chip key={c.slug} variant={PL.ic === c.slug ? "selected" : "filter"} onClick={() => ir({ ic: c.slug })}>{`${c.l} ${c.n}`}</Chip>)}
                   <Chip variant={PL.precio ? "selected" : "feature"} onClick={() => ir({ io: PL.precio ? null : "price" })}>{E2("Precio más bajo", "Lowest price")}</Chip>
+                  {/* C-6, pieza 2 · Solo las dietas que algún plato encontrado declara. */}
+                  {FILTROS_DIETA.filter((x) => PL.dietas.includes(x.id)).map((x) => { const n = NOMBRES[x.clave][x.v], on = PL.dieta.includes(x.id); return <span key={x.id} data-dieta={x.id} className="flex flex-none"><Chip variant={on ? "selected" : "filter"} onClick={() => ir({ id: (on ? PL.dieta.filter((y) => y !== x.id) : [...PL.dieta, x.id]).join(",") || null })}>{E2(n.es, n.en)}</Chip></span>; })}
                 </div>
+                {PL.dieta.length > 0 && <div data-dieta-nota="" className="text-pretty text-[11.5px] leading-[1.45] text-ink/60">{E2("Solo sale lo que el negocio declaró. Si tienes una alergia, pregúntale antes de pedir.", "Only what the business declared is shown. If you have an allergy, ask before ordering.")}</div>}
                 {PL.items.length ? <div className="flex flex-col gap-2.5 lg:grid lg:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">{PL.items.map(filaPlato)}</div>
                   : <div className="rounded-[18px] border border-line bg-white px-5 py-6 text-center text-[13.5px] font-semibold text-ink/60">{E2("Nada con ese filtro.", "Nothing with that filter.")}</div>}
               </div>
@@ -386,9 +391,9 @@ export function Buscar({ v }: { v: VistaBuscar }) {
             ) : R.nada ? (
               <div data-screen-label="APP-BUSCAR · sin resultados" className="flex flex-col items-center gap-3.5 px-6 pb-12 pt-9 text-center lg:items-start lg:px-0 lg:text-left">
                 <span className="grid size-16 place-items-center rounded-[22px] border border-line bg-white lg:hidden"><Icon name="search" size={26} color="rgba(11,14,18,.6)" /></span>
-                <span className="text-balance font-display text-[22px] font-extrabold leading-[1.2] tracking-[-0.035em]">{R.nadaT}</span>
+                <span className="max-w-full text-balance font-display text-[22px] font-extrabold leading-[1.2] tracking-[-0.035em] [overflow-wrap:anywhere]">{R.nadaT}</span>
                 <span className="max-w-[320px] text-pretty text-[13.5px] font-medium leading-[1.6] text-ink/60 lg:max-w-[520px]">{R.falta ? t.notYetB : f(t.noneB, { c: v.ciudad })}</span>
-                {R.dym && <button type="button" onClick={() => buscar(R.dym!)} className="inline-flex min-h-11 items-center text-[14px] font-bold text-action">{f(t.dym, { x: R.dym })}</button>}
+                {R.dym && <button type="button" onClick={() => buscar(R.dym!)} className="inline-flex min-h-11 max-w-full items-center text-[14px] font-bold text-action [overflow-wrap:anywhere]">{f(t.dym, { x: R.dym })}</button>}
                 <div className="mt-1.5 flex w-full flex-col gap-2 lg:w-auto lg:flex-row">
                   <div className="flex"><Button block icon="bell" variant={alerta ? "secondary" : "primary"} onClick={alerta ? undefined : pedirAlerta}>{alerta ? t.alertaOn : t.alerta}</Button></div>
                   <div className="flex"><Button block variant="secondary" icon="store" onClick={() => router.push(recomendar)}>{t.rec}</Button></div>

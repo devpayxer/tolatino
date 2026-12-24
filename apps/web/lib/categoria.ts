@@ -1,4 +1,5 @@
 import "server-only";
+import { CON_ENVIO, CON_PLATO_DECLARADO, ENVIO, claveDieta, declarado } from "./dieta-sql";
 import { hoyEn } from "./fecha-local";
 import { centroSQL, DENTRO, PUNTO_PUBLICO, radioSQL, type Punto } from "./punto";
 import { db } from "./db";
@@ -107,7 +108,7 @@ export const OFERTA_VIVA = (p: string, id: string) => `${p}.business_id = ${id} 
 /* Los filtros de la página que no son etiquetas (filter_values): precio (precio1–3), tipo de lugar (lugar-…), distancia (mi1, mi3, mi5) y «con oferta».
    Los de un mismo grupo se suman (precio1 + precio2 = $ o $$); entre grupos, todos. La página los acepta con filtroExtra(). */
 export const DISTANCIAS = [1, 3, 5] as const;
-export const filtroExtra = (k: string) => k === "r40" || /^precio[123]$/.test(k) || /^mi[135]$/.test(k) || k === "oferta" || (k.startsWith("lugar-") && (LUGARES as readonly string[]).includes(k.slice(6)));
+export const filtroExtra = (k: string) => k === "r40" || /^precio[123]$/.test(k) || /^mi[135]$/.test(k) || k === "oferta" || claveDieta(k) !== null || (ENVIO as readonly string[]).includes(k) || (k.startsWith("lugar-") && (LUGARES as readonly string[]).includes(k.slice(6)));
 export type Resultado = {
   id: string; cat: string; name: string; pro: boolean; verified: boolean; rating: number | null; reviews: number; mi: number | null;
   radius: number | null; fromHome: boolean; phone: string | null; lat: number | null; lng: number | null;
@@ -132,6 +133,9 @@ export function condicionClave(f: string, add: (v: unknown) => string): string {
   if (f === "verified") return `s.verified`;
   if (f === "r45") return `s.rating_avg >= 4.5`;
   if (f === "r40") return `s.rating_avg >= 4`;
+  const envio = ENVIO.find((k) => k === f), dieta = claveDieta(f); // C-6, pieza 2
+  if (envio) return CON_ENVIO(envio);
+  if (dieta) return CON_PLATO_DECLARADO(add(JSON.stringify(declarado([dieta]))));
   return `b.filter_values @> array[${add(f)}]::text[]`;
 }
 
@@ -152,12 +156,13 @@ export function condiciones(p: Pick<Pedido, "sub" | "filtros"> & PedidoGrupos, p
                      >= coalesce((select events_per_day from fiesta_settings fs where fs.business_id = b.id), 1)))`);
     }
   }
-  const precios: number[] = [], lugares: string[] = [];
+  const precios: number[] = [], lugares: string[] = [], dietas: string[] = [];
   let mi: number | null = null;
   const orTags: string[] = [];
   for (const f of p.filtros) {
     if (/^precio[123]$/.test(f)) precios.push(Number(f.slice(6)));
     else if (f.startsWith("lugar-") && (LUGARES as readonly string[]).includes(f.slice(6))) lugares.push(f.slice(6));
+    else if (claveDieta(f)) dietas.push(claveDieta(f)!);
     else if (/^mi[135]$/.test(f)) mi = Math.min(mi ?? 99, Number(f.slice(2)));
     else if (p.tagsOr?.includes(f) && !["oferta", "y10", "open", "verified", "r45", "r40"].includes(f)) orTags.push(f);
     else w.push(condicionClave(f, add));
@@ -165,6 +170,7 @@ export function condiciones(p: Pick<Pedido, "sub" | "filtros"> & PedidoGrupos, p
   for (const c of p.sqls ?? []) w.push(c(add));
   if (orTags.length) w.push(`b.filter_values && ${add(orTags)}::text[]`);
   for (const g of p.subGrupos ?? []) if (g.length) w.push(`b.subcategory_ids && ${add(g)}::text[]`);
+  if (dietas.length) { const d = declarado(dietas); w.push(d ? CON_PLATO_DECLARADO(add(JSON.stringify(d))) : "false"); } // todas en el mismo plato
   if (precios.length) w.push(`b.price_level = any(${add([...new Set(precios)])}::smallint[])`);
   if (lugares.length) w.push(`(${LUGAR_SQL("b")}) = any(${add([...new Set(lugares)])}::text[])`);
   if (mi != null) w.push(`b.geo_publico is not null and st_dwithin(b.geo_publico, c.center, ${add(mi * 1609.34)}::float8)`);
@@ -188,6 +194,8 @@ export const COLUMNAS = `b.id, b.category_id as cat, b.name, s.plan = 'pro' as p
 export const DESDE = `from businesses b join business_stats_cache s on s.business_id = b.id, c, t
              where b.city_id = $1 and b.status = 'active' and ${CAT_EN_CIUDAD("b")}
                and ${DENTRO("c.default_radius")}`;
+/* FI-1a · Fiestas: quien cancela fiestas confirmadas sale al final de su grupo (Pro o no) mientras dura su baja (lib/fiestas-vigilar.ts), sea cual sea el orden elegido. */
+const BAJA_FIESTA = (cat: string) => (cat === "NEG-FIESTA" ? "(exists (select 1 from fiesta_settings f where f.business_id = r.id and f.baja_hasta > now())), " : "");
 export const FOTO = (x: string) =>
   `(select m.url from media m where m.owner_kind = 'business' and m.owner_id = ${x}.id and m.status = 'visible' order by m.sort limit 1) as photo`;
 export const conFoto = <X extends { photo: string | null }>(x: X) => ({ ...x, photo: foto(x.photo) });
@@ -253,14 +261,14 @@ export async function resultados(p: Pedido): Promise<{ items: Resultado[]; total
   params.push(pagina * n);
   const off = `$${params.length}`;
   // Pro primero siempre (prototipo negVals). En «Relevancia» los Pro rotan cada día para repartir la vitrina.
-  const orden = {
+  const orden = BAJA_FIESTA(p.cat) + {
     rel: `case when pro then mod(rn - mod(dia, greatest(npro, 1)) + npro, greatest(npro, 1)) end, score desc, id`,
     near: `mi asc nulls last, id`,
     top: `rating desc nulls last, id`,
     rev: `reviews desc, id`,
   }[p.orden];
   const r = await db().query<Resultado & ConFotosJ & { total: string }>(
-    // nosemgrep: tolatino-sql-con-texto-interpolado — condiciones() solo pone $n; el orden sale de un mapa fijo; CTE validado; offset como $n
+    // nosemgrep: tolatino-sql-con-texto-interpolado — condiciones() solo pone $n; BAJA_FIESTA es un texto fijo; el orden sale de un mapa fijo; CTE validado; offset como $n
     `${CTE(p.punto)},
           base as (select ${COLUMNAS} ${DESDE} and b.category_id = $2${extra}),
           r as (

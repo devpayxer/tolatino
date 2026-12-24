@@ -52,9 +52,10 @@ export async function agregarMiembro(_: Resultado | null, f: FormData): Promise<
   const tel = normalizarTelefono(String(f.get("telefono") ?? "")), role = String(f.get("rol") ?? ""), motivo = motivoOk(f.get("motivo"));
   if (!tel) return { ok: false, mensaje: E2("Revisa el teléfono (10 dígitos).", "Check the phone number (10 digits).") };
   if (!motivo) return { ok: false, mensaje: E2("Escribe el motivo.", "Write the reason.") };
+  let sinCuenta = false; // S-45 · no hay cuenta con ese teléfono: queda en la auditoría
   const res = await tx(async (c) => {
     const u = await c.query<{ id: string; first_name: string | null }>("select id, first_name from users where phone = $1", [tel]);
-    if (!u.rows[0]) return E2("La persona tiene que crear su cuenta primero (entrar con su teléfono).", "The person has to create their account first (sign in with their phone).");
+    if (!u.rows[0]) { sinCuenta = true; return E2("La persona tiene que crear su cuenta primero (entrar con su teléfono).", "The person has to create their account first (sign in with their phone)."); }
     // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda», Sistema › Equipo) · Con el teléfono de su propia persona (su cuenta, una que se juntó con la
     // suya o la cuenta en que terminó), «on conflict do update» le cambiaba el rol a quien lo usa: su rol lo cambia otra persona del equipo. Antes del
     // insert. Guardián equipoNoActuaSobreSuNegocio.
@@ -69,7 +70,7 @@ export async function agregarMiembro(_: Resultado | null, f: FormData): Promise<
     );
     await auditar(c, { actor: s.id, action: "equipo.miembro", targetKind: "staff", targetId: u.rows[0].id, before: antes.rows[0] ?? null, after: { role, status: "active" }, reason: motivo });
     return null;
-  });
+  }).finally(async () => { if (sinCuenta) await (await import("@/lib/admin-busqueda-rastro")).rastroSinResultado(s, { tel }, "sistema.equipo"); });
   if (res) return { ok: false, mensaje: res };
   revalidatePath("/admin/equipo");
   return { ok: true, mensaje: E2("Listo: ya es parte del equipo.", "Done: they are now part of the team.") };
