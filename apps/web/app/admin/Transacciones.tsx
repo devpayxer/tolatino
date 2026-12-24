@@ -31,6 +31,7 @@ import { uuid } from "@/lib/uuid";
 import { useE2 } from "./idioma-admin";
 import { numVisible } from "@/lib/reparto-comun";
 import { RESULTADO_ID_CORTO } from "@/lib/admin-alcohol-comun";
+import { horaAdmin } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 
@@ -41,7 +42,7 @@ const ST = (E2: EF): Record<EstTx, [string, string]> => ({
   cx: [E2("CANCELADO", "CANCELLED"), "neutral"], no: [E2("NO SE DIO", "DIDN’T HAPPEN"), "danger"]
 });
 const money = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const cuandoL = (iso: string, en = false) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
+const cuandoL = (iso: string, en = false) => horaAdmin(iso, en);
 
 const DISP = (E2: EF): Record<string, string> => ({
   needs_response: E2("DISPUTA · FALTA RESPONDER", "DISPUTE · NEEDS RESPONSE"),

@@ -9,9 +9,10 @@ import { useState } from "react";
 import type { UrgAdminFila } from "@/lib/admin-urgencias";
 import { useAncho } from "./Colas";
 import { useE2 } from "./idioma-admin";
+import { horaAdmin } from "@/lib/hora-admin";
 
 const SUBS = (E2: (es: string, en: string) => string): [string, string][] => [["NEG-AUTO-34", E2("Grúas", "Towing")], ["NEG-AUTO-35", E2("Auxilio en carretera", "Roadside assistance")], ["NEG-AUTO-33", E2("Cerrajero", "Locksmith")]];
-const cuando = (iso: string, en: boolean) => new Date(iso).toLocaleString(en ? "en-US" : "es-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const cuando = (iso: string, en: boolean) => horaAdmin(iso, en);
 
 export function UrgenciasAdmin({ filas, sigue, nombres, sub, nadie }: { filas: UrgAdminFila[]; sigue: string | null; nombres: Record<string, string>; sub: string | null; nadie: boolean }) {
   const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";

@@ -17,6 +17,7 @@ import { anfCiudad, anfFuente, anfFuenteEstado, anfFuenteProbar, anfPausa, anfPr
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
+import { horaAdmin } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 
@@ -125,7 +126,7 @@ export function AnfitrionesAdmin({ d, edita, arriba }: { d: AnfAdm & { noticias:
 
   // 5b · Fuentes: encender o apagar, retirar (no vuelve) y «Probar» (una lectura, con el resultado a la vista).
   const N = d.noticias;
-  const fecha = (iso: string) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+  const fecha = (iso: string) => horaAdmin(iso, en);
   const fuenteTg = (f: FuentesAdm["fuentes"][number]) => setConf({
     titulo: f.status === "on" ? E2(`Apagar «${f.nombre}»`, `Turn off «${f.nombre}»`) : E2(`Encender «${f.nombre}»`, `Turn on «${f.nombre}»`),
     sub: f.status === "on" ? E2("Deja de leerse. Lo ya publicado se queda, con su enlace.", "It stops being read. What was posted stays, with its link.") : E2(`La lee el barrido y ${f.vozNombre} publica sus notas, con el enlace, dentro del cupo de cada ciudad. Antes de encender se revisa otra vez la dirección.`, `The sweep reads it and ${f.vozNombre} posts its news, with the link, within each city's quota. The address is checked again before turning on.`),
@@ -231,7 +232,7 @@ export function AnfitrionesAdmin({ d, edita, arriba }: { d: AnfAdm & { noticias:
     ...(d.registro.length ? [{ type: "rows" as const, items: d.registro.map((x) => ({ key: x.id, icon: x.outcome === "publicada" ? "check" : "ban",
       t: `${x.voz ?? "—"} · ${x.kind === "respuesta" ? E2("Respuesta", "Reply") : L(TIPO_ANF_L[x.kind as TipoAnf] ?? { es: x.kind, en: x.kind })} · ${x.ciudad}`,
       s: `${x.outcome === "publicada" ? E2("Publicada", "Posted") : `${E2("Descartada", "Discarded")}: ${motivo[x.reason ?? "error"] ?? x.reason}`}${x.detail ? ` (${x.detail})` : ""} · ${x.motor}${x.modelo ? ` · ${x.modelo}` : ""} · ${E2("costo", "cost")} ${dolares(x.costo)} · ${x.ref}`,
-      m: new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(x.at)),
+      m: horaAdmin(x.at, en),
       ...(x.post ? { chev: true, onClick: () => router.push(`/admin/contenido/hilo/${x.post}`) } : {}) })) }]
       : [{ type: "empty" as const, icon: "users", t: E2("Todavía nada", "Nothing yet"), s: E2("Cuando una voz publique o descarte algo, sale aquí con su costo.", "When a voice posts or discards something, it shows here with its cost.") }]),
   ];

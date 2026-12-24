@@ -16,11 +16,12 @@ import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useAhora } from "@/lib/ahora";
 import { useE2 } from "./idioma-admin";
+import { horaAdmin } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 const NOV = (E2: EF): Record<string, string> => ({ oferta: E2("Oferta", "Offer"), hoy: E2("Hoy hay / Llegó", "Today / Just in"), aviso: E2("Aviso", "Notice"), encuesta: E2("Encuesta", "Poll"), novedad: E2("Novedad", "Update") });
 const hace = (iso: string, ahora: number, E2: EF) => { const h = (ahora - new Date(iso).getTime()) / 3_600_000; return h < 1 ? E2("hace un momento", "just now") : E2(`hace ${Math.floor(h)} h`, `${Math.floor(h)} h ago`); };
-const fecha = (iso: string, en = false) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }).format(new Date(iso)).replace(/\./g, "");
+const fecha = (iso: string, en = false) => horaAdmin(iso, en, { weekday: "short" });
 
 function Marco({ conf, setConf, toast, setToast, desk, children }: { conf: Confirmar | null; setConf: (c: Confirmar | null) => void; toast: string | null; setToast: (t: string | null) => void; desk: boolean; children: React.ReactNode }) {
   const router = useRouter(), { E2 } = useE2();

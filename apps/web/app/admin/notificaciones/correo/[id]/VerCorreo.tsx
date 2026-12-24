@@ -3,6 +3,7 @@
 import { PanelBloques } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useE2 } from "../../../idioma-admin";
+import { horaAdmin } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
 
@@ -16,7 +17,7 @@ export function VerCorreo({ c }: { c: { id: string; subject: string; to: string;
     <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
       <PanelBloques bloques={[
         { type: "head", eye: E2("NOTIFICACIONES · CORREO", "NOTIFICATIONS · EMAIL"), t: c.subject, onBack: () => router.push("/admin/notificaciones?tab=mail"), h1: 22 },
-        { type: "kv", cols: 3, items: [{ k: E2("PARA", "TO"), v: c.to }, { k: E2("ESTADO", "STATUS"), v: EST(E2)[c.status] ?? c.status }, { k: E2("CUÁNDO", "WHEN"), v: new Date(c.at).toLocaleString(en ? "en-US" : "es-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" }) }] },
+        { type: "kv", cols: 3, items: [{ k: E2("PARA", "TO"), v: c.to }, { k: E2("ESTADO", "STATUS"), v: EST(E2)[c.status] ?? c.status }, { k: E2("CUÁNDO", "WHEN"), v: horaAdmin(c.at, en, { year: "numeric" }) }] },
       ]} />
       <iframe title={c.subject} sandbox="" srcDoc={c.html} style={{ width: "100%", height: 720, border: "1px solid rgba(11,14,18,.08)", borderRadius: 18, background: "var(--tl-white)" }} />
     </div>

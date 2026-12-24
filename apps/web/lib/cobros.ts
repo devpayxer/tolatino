@@ -16,7 +16,7 @@ type Q = PoolClient | ReturnType<typeof db>;
 
 export async function comision(c: Q, kind: "ped" | "cita" | "bol" | "apt" | "rsv" | "plan" | "renta" | "merc" | "fiesta" | "viaje" | "noche" | "insc" | "evp", subtotal: number, n = 1): Promise<number> {
   const r = (await c.query<{ rate_bp: number; fixed_cents: number }>(
-    `select rate_bp, fixed_cents from fee_rules where kind = $1 and effective_from <= now() order by effective_from desc, id desc limit 1`, [kind])).rows[0];
+    `select rate_bp, fixed_cents from fee_rules where kind = $1 and effective_from <= now() and voided_at is null order by effective_from desc, id desc limit 1`, [kind])).rows[0];
   if (!r) return 0;
   return Math.max(0, Math.round((subtotal * r.rate_bp) / 10000) + r.fixed_cents * n);
 }

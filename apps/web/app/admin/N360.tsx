@@ -38,6 +38,7 @@ import { useE2 } from "./idioma-admin";
 
 import { tec } from "@/lib/tec";
 import { fotoFondo } from "@tolatino/ui";
+import { horaAdmin, SOLO_HORA } from "@/lib/hora-admin";
 /* 6a · Contenido › Eventos: los eventos del negocio (no los borradores) y su estado de organizador. 6j: liquidaciones y cancelaciones. */
 const LIQ_N = (E2: (a: string, b: string) => string): Record<string, string> => ({ pending: E2("PENDIENTES", "PENDING"), held: E2("RETENIDAS", "HELD"), paid: E2("PAGADAS", "PAID"), reversed: E2("AJUSTADAS", "ADJUSTED"), paying: E2("EN CAMINO", "ON THE WAY") });
 export type Evts360 = { filas: { id: string; t: Bi; st: string; hidden: boolean; pending: string | null; dia: string; h0: number; entrada: string }[]; org: { verificado: boolean; bloqueado: string | null }; puede: { aprobar: boolean; retirar: boolean }; liq: { st: string; n: number; neto: number }[]; cx: { evento: Bi; scope: string; reason: string; by: string; ordenes: number; devuelto: number; at: string }[] };
@@ -331,7 +332,7 @@ export function N360({ auto = null, n, tab, din, oper, operK = "all", evts = nul
           ...n.herramientaEdu.cursos.map((x) => ({ icon: "star", title: `${x.t}${x.vende ? "" : E2(" · oculto", " · hidden")}`, sub: x.s }))]} /> : null}
         {n.herramientaNoche ? <>
           <A.AdminList label={E2("ESTA NOCHE · SOLO LECTURA", "TONIGHT · READ ONLY")} rows={[{ icon: "drink", title: E2("Esta noche", "Tonight"), sub: `${n.herramientaNoche.resumen}${E2(" · tipo ", " · type ")}${kl(n.herramientaNoche.kind, KINDS_LOCAL.find((k) => k[0] === n.herramientaNoche!.kind)?.[1] ?? n.herramientaNoche.kind)}${n.herramientaNoche.forzado ? E2(" (ajustado por To’Latino)", " (adjusted by To’Latino)") : E2(" (por subcategoría)", " (by subcategory)")}` },
-            ...n.herramientaNoche.hist.map((p) => ({ icon: "clock", title: p.t, sub: `${new Date(p.at).toLocaleString(en ? "en-US" : "es-US", { weekday: "short", hour: "numeric", minute: "2-digit" })} · ${p.quien ?? "—"}` }))]} />
+            ...n.herramientaNoche.hist.map((p) => ({ icon: "clock", title: p.t, sub: `${horaAdmin(p.at, en, { ...SOLO_HORA, weekday: "short" })} · ${p.quien ?? "—"}` }))]} />
         </> : null}
         {n.tipoNegocio ? <PanelBloques bloques={[{ type: "chips", k: E2("TIPO DE NEGOCIO · DECIDE SU HERRAMIENTA, LA PESTAÑA Y EL BOTÓN", "BUSINESS TYPE · SETS THEIR TOOL, THE TAB AND THE BUTTON"), items: [
           { l: `${E2("Por subcategoría", "By subcategory")} · ${bi(n.tipoNegocio.deSubsNombre)}`, v: n.tipoNegocio.forzado ? "filter" : "selected",

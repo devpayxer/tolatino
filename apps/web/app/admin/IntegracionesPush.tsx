@@ -14,12 +14,13 @@ import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { PESTANAS_SISTEMA } from "./sistema/Pestanas";
 import { useE2 } from "./idioma-admin";
+import { horaAdmin } from "@/lib/hora-admin";
 
 const APP: Record<string, string> = { cliente: "To'Latino", negocio: "Negocios", delivery: "Repartidor", checkin: "Puerta", web: "Web" };
 type EF = (es: string, en: string) => string;
 const PROVE = (E2: EF): Record<string, string> => ({ webpush: "Web Push", apns: "APNs", fcm: "FCM", sim: E2("Simulado (semilla)", "Simulated (seed)") });
 const RESE = (E2: EF): Record<string, string> => ({ enviado: E2("entregados al proveedor", "delivered to the provider"), pruebas: E2("en modo pruebas", "in test mode"), invalido: E2("token inválido", "invalid token"), rechazado: E2("rechazados", "rejected"), limite: E2("límite del proveedor", "provider limit"), error: E2("con error", "with errors"), apagado: E2("canal apagado", "channel off") });
-const cuandoE = (E2: EF) => (iso: string) => new Intl.DateTimeFormat((E2("", "x") === "x" ? "en-US" : "es-US"), { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
+const cuandoE = (E2: EF) => (iso: string) => horaAdmin(iso, E2("", "x") === "x");
 
 export function IntegracionesPush({ d, admin }: { d: EstadoPushAdmin; admin: boolean }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), PROV = PROVE(E2), RES = RESE(E2), cuando = cuandoE(E2);

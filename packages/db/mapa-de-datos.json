@@ -289,7 +289,7 @@
     "events": { "equipo": ["approved_by", "created_by", "hidden_by", "reviewed_by", "sales_frozen_by"] },
     "fair_housing_phrases": { "equipo": ["created_by", "updated_by"] },
     "fe_settings": { "equipo": ["updated_by"] },
-    "fee_rules": { "equipo": ["created_by"] },
+    "fee_rules": { "equipo": ["created_by", "voided_by"] },
     "fiesta_settings": { "equipo": ["updated_by"] },
     "founder_steps": { "equipo": ["by"] },
     "health_settings": { "equipo": ["updated_by"] },

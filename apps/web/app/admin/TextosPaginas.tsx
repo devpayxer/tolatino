@@ -14,6 +14,7 @@ import { legalPublicar, legalRetirar, legalRevisada, pieFijar } from "./acciones
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { par, pestanas, selectorIdioma, type L } from "./TextosComun";
+import { horaAdmin } from "@/lib/hora-admin";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"AdminList", ComponentType<any>>;
@@ -28,7 +29,7 @@ export function TextosPaginas({ d, adm, pie, k, j, det, dif, editar, aprobar }: 
   const { E2 } = par(adm), router = useRouter(), w = useAncho(), desk = w >= 1024;
   const ESTADO: Record<string, string> = { borrador: E2("BORRADOR", "DRAFT"), revisado: E2("REVISADA", "REVIEWED"), publicado: E2("PUBLICADA", "PUBLISHED"), retirado: E2("RETIRADA", "RETIRED") };
   const ACCION: Record<string, string> = { indexada: E2("Desplegada", "Deployed"), revisada: E2("Revisada por el abogado", "Reviewed by the lawyer"), publicada: E2("Publicada", "Published"), retirada: E2("Retirada", "Retired") };
-  const cuando = (iso: string | null) => (iso ? new Intl.DateTimeFormat(adm === "es" ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "") : "—");
+  const cuando = (iso: string | null) => (iso ? horaAdmin(iso, adm !== "es", { year: "numeric" }) : "—");
   const [conf, setConf] = useState<(Confirmar & { revisar?: string }) | null>(null), [toast, setToast] = useToast();
   const [despacho, setDespacho] = useState(""), [fecha, setFecha] = useState(hoy());
   const rev = useRef({ despacho: "", fecha: "" }); rev.current = { despacho, fecha };
