@@ -98,6 +98,7 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["licencias", () => lic.barrerLicencias()],
         // Licencia de licor (9al-1): avisos a 30/7/1 días, la vencida a la cola con prioridad alta y el derivado alcohol_ok (la venta se apaga sola por fecha).
         ["licenciasFecha", () => lic.barrerLicenciasFecha()], // CA-7a · la licencia con fecha avisa a 30, 7 y 1 día y al vencer
+        ["especialidades", async () => (await import("./especialidad-servicio")).barrerEspecialidades()], // S-91 · el plazo y el aviso de los servicios sin especialidad
         ["licenciasAlcohol", () => lic.barrerLicenciasAlcohol()],
         // 9al-6 · La vuelta sin ID de un pedido con alcohol que se cerró como devuelto y cuyo dinero no terminó (mercado sin cobrar, comida sin su devolución).
         ["alcoholVueltas", async () => (await import("./alcohol-entrega")).barrerVueltasAlcohol()],
