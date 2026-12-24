@@ -468,6 +468,7 @@
     "delivery_handoffs": { "reglas": [ { "col": "requested_by", "accion": "guardar", "porque": "negocio", "fusion": "no" } ] },
     "delivery_incidents": { "equipo": [ "created_by", "resolved_by" ], "reglas": [ { "col": "driver_user", "accion": "guardar", "porque": "seguridad", "fusion": "no" } ] },
     "driver_sanctions": { "equipo": [ "by_user", "lifted_by" ], "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "seguridad", "fusion": "no" } ] },
+    "driver_pay_holds": { "equipo": [ "released_by" ], "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "dinero", "fusion": "no" } ] },
     "queue_roles": { "equipo": [ "updated_by" ] },
     "staff_holidays": { "equipo": [ "created_by", "removed_by" ] },
     "business_notif_prefs": { "reglas": [ { "col": "updated_by", "accion": "guardar", "porque": "negocio", "fusion": "no" } ] },

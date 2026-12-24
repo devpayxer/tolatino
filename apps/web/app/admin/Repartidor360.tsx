@@ -50,9 +50,9 @@ export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos 
     </div>);
   const abiertas = r.incid.filter((i) => i.status === "open");
   const sancionar = () => setConf({ titulo: E2("Sancionar a este repartidor", "Sanction this driver"), cta: E2("Sancionar", "Sanction"), peligro: true,
-    sub: E2("El motivo le llega por mensaje y queda en la auditoría. Suspendido: no se pone en línea ni recibe ofertas. Baneado: sale de todos sus equipos (solo un Admin).",
-      "They get the reason by message and it stays in the audit log. Suspended: can’t go online or get offers. Banned: removed from all their teams (Admins only)."),
-    elegir: { label: E2("SANCIÓN", "SANCTION"), items: [{ k: "aviso", l: E2("Aviso", "Warning") }, { k: "suspension", l: E2("Suspender", "Suspend") }, ...(puede.banear ? [{ k: "baneo", l: E2("Banear", "Ban") }] : [])] },
+    sub: E2("El motivo le llega por mensaje y queda en la auditoría. Suspendido: no se pone en línea ni recibe ofertas. Baneado: sale de todos sus equipos (solo un Admin). Si es por seguridad o fraude, o un baneo, sus pagos pasan a revisión: decídelos en 7 días como máximo. Lo que trabajó se le paga siempre.",
+      "They get the reason by message and it stays in the audit log. Suspended: can’t go online or get offers. Banned: removed from all their teams (Admins only). For safety or fraud, or a ban, their payouts go under review: decide them within 7 days. What they worked is always paid."),
+    elegir: { label: E2("SANCIÓN", "SANCTION"), items: [{ k: "aviso", l: E2("Aviso", "Warning") }, { k: "suspension", l: E2("Suspender", "Suspend") }, { k: "suspension_grave", l: E2("Suspender por seguridad o fraude", "Suspend for safety or fraud") }, ...(puede.banear ? [{ k: "baneo", l: E2("Banear", "Ban") }] : [])] },
     valor: { k: E2("DÍAS DE SUSPENSIÓN (1 A 90; SOLO SI SUSPENDES)", "SUSPENSION DAYS (1 TO 90; ONLY IF SUSPENDING)"), ini: "7", max: 14 },
     plantillas: [E2("Entregas sin prueba repetidas", "Repeated deliveries without proof"), E2("Trato irrespetuoso con un cliente", "Disrespectful to a customer"), E2("Cobró de más en efectivo", "Overcharged in cash"), E2("No entregó pedidos que aceptó", "Didn’t deliver orders they accepted")],
     nota: "persona", hacer: (m, e, v) => dlvSancionar(r.id, e ?? "", v, m, abiertas[0]?.id ?? null) });
@@ -81,15 +81,16 @@ export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos 
   if (acts.length) B.push({ type: "acts", items: acts });
   // 9w-9 · Dinero: saldo, disponible, retenido, cuenta de pagos y el libro. Pausar o reanudar pagos pide el motivo (queda en la auditoría).
   if (saldo) {
-    const pausada = !!saldo.cuenta?.pausada;
+    const rev = saldo.revision, pausada = !!saldo.cuenta?.pausada || !!rev;
     B.push({ type: "kpis", cols: desk ? "repeat(4,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))", items: [
       { k: E2("SALDO", "BALANCE"), v: money(saldo.saldo), bg: "var(--tl-ink)", fg: "var(--tl-white)" }, { k: E2("DISPONIBLE", "AVAILABLE"), v: money(saldo.disponible) },
-      { k: E2("RETENIDO", "HELD"), v: money(saldo.retenido) }, { k: E2("PAGOS", "PAYOUTS"), v: !saldo.cuenta ? E2("SIN CUENTA", "NO ACCOUNT") : pausada ? E2("PAUSADOS", "PAUSED") : saldo.cuenta.pagos ? E2("ACTIVOS", "ACTIVE") : E2("PENDIENTE", "PENDING") },
+      { k: E2("RETENIDO", "HELD"), v: money(saldo.retenido) }, { k: E2("PAGOS", "PAYOUTS"), v: rev ? E2("EN REVISIÓN", "UNDER REVIEW") : !saldo.cuenta ? E2("SIN CUENTA", "NO ACCOUNT") : pausada ? E2("PAUSADOS", "PAUSED") : saldo.cuenta.pagos ? E2("ACTIVOS", "ACTIVE") : E2("PENDIENTE", "PENDING") },
     ] });
-    if (puede.pausar && saldo.cuenta) B.push({ type: "acts", items: [{ l: pausada ? E2("Reanudar pagos", "Resume payouts") : E2("Pausar pagos", "Pause payouts"), v: pausada ? "secondary" : "danger", icon: "lock",
+    if (rev) B.push({ type: "note", tone: "danger", icon: "clock", t: E2(`Sus pagos están en revisión por una sanción grave. Decídelos a más tardar el ${cuandoDlv(rev)}. Lo que trabajó se le paga siempre; si algo no le toca, anota un reclamo antes de reanudar.`, `Their payouts are under review after a serious sanction. Decide them by ${cuandoDlv(rev)}. What they worked is always paid; if something is not theirs, add a clawback before resuming.`) });
+    if (puede.pausar && (saldo.cuenta || rev)) B.push({ type: "acts", items: [{ l: pausada ? E2("Reanudar pagos", "Resume payouts") : E2("Pausar pagos", "Pause payouts"), v: pausada ? "secondary" : "danger", icon: "lock",
       onClick: () => setConf({ titulo: pausada ? E2("Reanudar los pagos", "Resume payouts") : E2("Pausar los pagos", "Pause payouts"), cta: pausada ? E2("Reanudar", "Resume") : E2("Pausar", "Pause"), peligro: !pausada,
         sub: E2("El motivo queda en la auditoría. Mientras estén pausados no sale ningún pago a su banco; su saldo no cambia.", "The reason stays in the audit log. While paused no payout goes to their bank; their balance does not change."),
-        plantillas: [E2("Revisión de la cuenta", "Account review"), E2("Datos bancarios por confirmar", "Bank details to confirm")], nota: "persona", hacer: (m) => dlvPausarPagos(r.id, !pausada, m) }) }] });
+        plantillas: rev ? [E2("Revisado: todo lo trabajado le toca", "Reviewed: everything worked is theirs"), E2("Revisado, con el reclamo ya anotado", "Reviewed, with the clawback already added")] : [E2("Revisión de la cuenta", "Account review"), E2("Datos bancarios por confirmar", "Bank details to confirm")], nota: "persona", hacer: (m) => dlvPausarPagos(r.id, !pausada, m) }) }] });
     // 9w-9b · Ajuste (+ o −) y reclamo (de un tramo): dinero, así que piden la nota y quedan en la auditoría (Transacciones › aprobar).
     if (puede.pausar) B.push({ type: "acts", items: [
       { l: E2("Ajuste al saldo", "Balance adjustment"), v: "secondary", icon: "dollar", onClick: () => { const llave = uuid(); setConf({ titulo: E2("Ajuste al saldo", "Balance adjustment"), cta: E2("Anotar el ajuste", "Write the adjustment"), peligro: true,

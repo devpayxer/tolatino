@@ -26,7 +26,11 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
 - **Devolver al cliente** (todo o parte) desde la plataforma, con motivo; queda en la auditoría. **Al repartidor no se le quita nada**: To'Latino lo
   absorbe. Si hay que reclamarle algo al repartidor es un **reclamo**, aparte, con nota, de un tramo y nunca por debajo de cero (lo que no alcance se
   gestiona fuera y se anota).
-- **Ajuste** (+ o −) con nota, para corregir; **Pausar pagos** de una cuenta con motivo (lo que va en camino sigue).
+- **Ajuste** (+ o −) con nota, para corregir; **Pausar pagos** de una cuenta con motivo (lo que ya salió al banco sigue).
+- **Cada pago se vuelve a mirar antes de mandarse**, también el que espera un reintento: con sus pagos en pausa, en revisión o con parte de ese dinero en disputa, espera y sale en las alertas del
+  dinero como «Pagos de un repartidor por revisar» (una por persona). Sale solo cuando eso termina y la alerta se cierra sola.
+- **Revisión por sanción grave:** un baneo o una suspensión por seguridad o fraude pasa sus pagos a revisión. Decídelos en **7 días como máximo** en su 360°: si algo no le toca, anota un **reclamo**, y
+  luego **Reanudar pagos** con tu nota. Lo que trabajó se le paga siempre. Pasados los 7 días llega otra alerta; nada se paga ni se pierde solo.
 - **Tope de ajustes y segunda firma:** cada persona del equipo puede sumar a saldos de repartidores, con ajustes positivos, hasta su **tope del día**
   (24 horas; Sistema › Configuración › Repartidor › «Ajustes al saldo · tope por persona del equipo al día», de fábrica $200; 0 = todo ajuste positivo
   pide aprobación). Lo que lo pasa **no entra al libro**: queda **por aprobar** en el 360° del repartidor («Ajustes por aprobar») y le llega un aviso al
@@ -177,7 +181,11 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
 - **Refund the customer** (all or part) from the platform, with a reason; it goes into the audit log. **Nothing is taken from the driver**: To'Latino
   absorbs it. Claiming money back from the driver is a **clawback**, separate, with a note, tied to a leg and never below zero (what does not fit is
   handled outside and noted).
-- **Adjustment** (+ or −) with a note, to correct; **Pause payouts** of an account with a reason (what is on its way continues).
+- **Adjustment** (+ or −) with a note, to correct; **Pause payouts** of an account with a reason (what already left for the bank continues).
+- **Every payout is checked again before it is sent**, also one waiting for a retry: with their payouts paused, under review or part of that money in dispute, it waits and shows in the money alerts as
+  «Driver payouts to review» (one per person). It goes out by itself when that ends and the alert closes by itself.
+- **Review after a serious sanction:** a ban or a suspension for safety or fraud puts their payouts under review. Decide them within **7 days** on their 360°: if something is not theirs, add a
+  **clawback**, then **Resume payouts** with your note. What they worked is always paid. After 7 days another alert arrives; nothing is paid or lost by itself.
 - **Adjustment cap and second signature:** each team member can add to driver balances, with positive adjustments, up to their **daily cap** (24 hours;
   System › Settings › Driver › «Balance adjustments · cap per team member per day», $200 by default; 0 = every positive adjustment needs approval).
   Anything above it **does not go into the ledger**: it waits **for approval** in the driver's 360° («Adjustments to approve») and the money team of

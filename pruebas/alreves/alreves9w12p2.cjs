@@ -13,6 +13,7 @@ const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } el
 const RD = 'apps/web/lib/repartidor-dinero.ts', VI = 'apps/web/lib/reparto-admin-vivo.ts', AC = 'apps/web/app/admin/acciones-reparto-vivo.ts', UI = 'apps/web/app/admin/Reparto9w.tsx';
 const DC = 'apps/web/lib/devolucion-consulta.ts', AR = 'apps/web/lib/admin-reparto-9w.ts', DA = 'apps/web/lib/dinero-alertas.ts', PL = 'apps/web/app/admin/Planes.tsx', MIG = 'packages/db/migrations/0307_alerta_resuelta_no_suelta_lo_retenido_12p2.sql';
 const N1 = 'pruebas/e2e/din9w12n1.cjs', SE = 'apps/web/lib/reparto-envios.ts';
+const M1005 = 'packages/db/migrations/1005_pagos_repartidor_en_revision.sql'; // dinero_alerta_retiene vive ahora aquí
 const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer]
   // (1) «Cancelar con devolución» por el mismo camino.
@@ -38,8 +39,8 @@ const casos = [
   ['cancelarDevuelveMismoCamino', 'el detalle cuenta como «por devolver» lo que va en camino', AR, "r.charge_id = c.id and r.status not in ('failed', 'rejected')), 0))::int else 0 end as \"porDevolver\"", "r.charge_id = c.id and r.status = 'done'), 0))::int else 0 end as \"porDevolver\"", true],
   ['cancelarDevuelveMismoCamino', 'control: otro texto en la hoja', UI, 'Cancelar sin devolver', 'Cancelar y no devolver', false],
   // (2) «Resuelta» a secas no suelta lo retenido.
-  ['resueltaNoSueltaLoRetenido', 'la base no ve la fallida como retenida', MIG, "z.manual_at is null and z.status in ('pending', 'failed'))", "z.manual_at is null and z.status = 'pending')", true],
-  ['resueltaNoSueltaLoRetenido', 'la base no mira la gateway_review de la reversión', MIG, "when k in ('transfer_reversal_stuck', 'gateway_review') and sujeto", "when k in ('transfer_reversal_stuck') and sujeto", true],
+  ['resueltaNoSueltaLoRetenido', 'la base no ve la fallida como retenida', M1005, "z.manual_at is null and z.status in ('pending', 'failed'))", "z.manual_at is null and z.status = 'pending')", true],
+  ['resueltaNoSueltaLoRetenido', 'la base no mira la gateway_review de la reversión', M1005, "when k in ('transfer_reversal_stuck', 'gateway_review') and sujeto", "when k in ('transfer_reversal_stuck') and sujeto", true],
   ['resueltaNoSueltaLoRetenido', 'la base deja la nota «resuelta»', MIG, '  if a.id is not null and dinero_alerta_retiene(a.kind, a.subject_id) then\n    raise exception', '  if a.id is not null and false then\n    raise exception', true],
   ['resueltaNoSueltaLoRetenido', 'sin el trigger', MIG, 'create trigger money_alert_notes_resuelta_retiene before insert on money_alert_notes', 'create trigger money_alert_notes_resuelta_retiene after update on money_alert_notes', true],
   ['resueltaNoSueltaLoRetenido', 'la acción marca «resuelta» sobre lo que retiene', DA, '  if (accion === "resuelta" && (await db().query<{ x: boolean }>(`select dinero_alerta_retiene($1, $2) as x`, [a.kind, a.sujeto])).rows[0]?.x)\n    return { ok: false, msg: RETIENE(E2) };\n', '', true],

@@ -17,8 +17,8 @@ const doc = (id: string, tipo: "license" | "insurance" | "registration", estado:
   id, tipo, nombre: { es: tipo === "license" ? "Licencia de conducir" : tipo === "insurance" ? "Seguro del vehículo" : "Registro del vehículo", en: tipo === "license" ? "Driver's license" : tipo === "insurance" ? "Vehicle insurance" : "Vehicle registration" },
   estado, vence: new Date(Date.UTC(2026, 11, 9) + dias * 864e5).toISOString().slice(0, 10), dias, rechazo });
 const papeles = (docs: MisPapeles["documentos"], bgc: MisPapeles["antecedentes"], estado = "applying"): MisPapeles => ({ estado, falta: null, documentos: docs, antecedentes: bgc });
-const pagosOk: Saldo = { saldo: 0, disponible: 0, retenido: 0, cuenta: { estado: "enabled", pagos: true, instante: true, banco: "4821", pausada: false } };
-const pagosFalta: Saldo = { saldo: 0, disponible: 0, retenido: 0, cuenta: { estado: "restricted", pagos: false, instante: false, banco: null, pausada: false } };
+const pagosOk: Saldo = { saldo: 0, disponible: 0, retenido: 0, revision: null, cuenta: { estado: "enabled", pagos: true, instante: true, banco: "4821", pausada: false } };
+const pagosFalta: Saldo = { saldo: 0, disponible: 0, retenido: 0, revision: null, cuenta: { estado: "restricted", pagos: false, instante: false, banco: null, pausada: false } };
 const alta = (c: Ctx, d: AltaDatos) => bloquesAlta({ E2: c.E2, es: c.es, d, ir: () => undefined });
 const unDoc = (id: string, t: "license" | "insurance" | "registration", e: string, dias: number, r?: string) => (c: Ctx) => bloquesDocDetalle({ E2: c.E2, es: c.es, d: doc(id, t, e, dias, r ? c.rechazos[r]! : null) });
 const subir = (f: { archivo: string | null; vence: string }, o: { error?: boolean; subiendo?: boolean; hecho?: boolean } = {}) => (c: Ctx) => bloquesSubir({ E2: c.E2, f: { tipo: "insurance", ...f }, error: o.error ? { es: "El archivo es demasiado grande. Máximo 8 MB.", en: "The file is too large. 8 MB maximum." } : null, subiendo: o.subiendo, hecho: o.hecho });
