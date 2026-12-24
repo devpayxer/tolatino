@@ -15,6 +15,7 @@ import { AYUDA_HORAS } from "./plazo-negocio";
 import { APELABLE, MOTIVO_REP, REGLA_L, type Apelable } from "./moderacion-comun";
 import { db } from "./db";
 import { MOTIVO, evidenciaDe } from "./disputas";
+import { BANCO_CITA, QUEDA_CITA, YA_DEL_CASO } from "./devolver-equipo";
 import { telefonoBonito } from "./panel";
 import { TEMAS, type Tema } from "./soporte-comun";
 import { enteroONulo, uuidONulo } from "./llave-sql";
@@ -520,20 +521,23 @@ export async function caso(s: Staff, id: string) {
     // fotos no salen de la base hasta que esta persona la reabre con motivo (break_glass, 10 minutos; lib/sistema/vidrio.ts).
     await (await import("./rastro-lectura")).rastroLectura(s.id, { kind: "help_request", id: q.subject_id, city: q.city_id, por: `Colas · caso ${q.id}` });
     const h = (await txAcceso({ equipo: s.id }, (c) => c.query<{ tapada: boolean; resolucion: string | null; number: string; reason: string | null; items: { n: string; q: number }[]; wants: string; body: string | null; status: string; reply: string | null; escalated_by: string | null; creada: string; num: string; total: number | null; quien: string; uid: string; cliente: string;
-      k: "order" | "appointment" | "market_order" | "hold" | "party" | "trip" | "night" | "enrollment" | "visit" | "tickets"; amount: number | null; decision: string | null; offer: number | null; fotos: string[]; pago: number; banco: "disputa" | "devuelto" | null; retCamino: number; hid: string; salud: boolean; vidrio: boolean; svc: string | null; rub: string | null; encargo: boolean; visitaPlan: boolean; dePlan: boolean;
+      k: "order" | "appointment" | "market_order" | "hold" | "party" | "trip" | "night" | "enrollment" | "visit" | "tickets"; amount: number | null; decision: string | null; offer: number | null; fotos: string[]; pago: number; ya: { salido: number; sigue: boolean } | null; banco: "disputa" | "parte" | "devuelto" | null; retCamino: number; hid: string; salud: boolean; vidrio: boolean; svc: string | null; rub: string | null; encargo: boolean; visitaPlan: boolean; dePlan: boolean;
       // 22 dic (S4) · Ampliada (cuándo y cómo estaba), la rebaja acordada, en qué momento está la cita y, en marcha, cuánto se le puede rebajar.
       plazoH: number; ampliada: string | null; antes: (Omit<AyudaAntes, "wants"> & { wants: string }) | null; acuerdo: AyudaCita["acuerdo"]; etapa: Etapa; tope: number | null }>(
       `select ${AYUDA_TAPADA} as tapada, case when not (${AYUDA_SALUD} and ${AYUDA_TAPADA}) then h.resolution end as resolucion, h.number, case when not (${AYUDA_SALUD} and ${AYUDA_TAPADA}) or h.reason = 'noatendio' then h.reason end as reason, case when ${SAL_TAPADA} then '[]'::jsonb else h.items end as items, h.wants, case when not ${AYUDA_TAPADA} then h.body end as body, h.status, case when not ${AYUDA_TAPADA} then h.reply end as reply, h.escalated_by, h.created_at as creada, ${AYUDA_HORAS("h.")} as "plazoH", o.number as num, case when o.details->>'rubro' = 'salud' or ${AYUDA_SALUD} then null else o.total_cents end as total,
               ${nombreOTel("u")} as quien, u.id::text as uid, o.user_id::text as cliente,
               o.kind as k, case when not ${SAL_TAPADA} then h.amount_cents end as amount, case when not ${SAL_TAPADA} then h.decision end as decision, case when not ${SAL_TAPADA} then h.offer_cents end as offer, case when o.details->>'rubro' = 'salud' or ${OPERACION_DELICADA("o")} then null else coalesce(o.details->'svc'->>'es', o.details#>>'{item,es}', o.details#>>'{title,es}') end as svc, coalesce(o.details->>'rubro', case o.kind when 'party' then 'fiesta' when 'trip' then 'trans' when 'night' then 'noche' when 'enrollment' then o.details->>'rubro' when 'market_order' then 'merc' when 'hold' then 'tienda' when 'tickets' then 'evt' end) as rub,
               case when ${AYUDA_TAPADA} then '{}'::text[] else ${FOTOS_AHORA_SQL} end as fotos, h.widened_at as ampliada, case when not ${AYUDA_TAPADA} then ${ANTES_SQL} end as antes, case when not ${SAL_TAPADA} then ${ACUERDO_SQL} end as acuerdo, ${ETAPA_SQL} as etapa, case when o.kind = 'appointment' and coalesce(o.details->>'rubro', '') <> 'salud' then (select t.total from cita_total_final(o.id) t) end as tope,
-              coalesce((select case when cobro_en_disputa(p.id) then 0 else p.amount_cents - p.refunded_cents - cobro_al_banco(p.id) end from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1), 0) as pago,
-              (select case when cobro_en_disputa(p.id) then 'disputa' when cobro_al_banco(p.id) > 0 then 'devuelto' end from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1) as banco,
+              coalesce(case when o.kind = 'appointment' then ${QUEDA_CITA}
+                else (select case when cobro_en_disputa(p.id) then 0 else cobro_tope_equipo(p.id) end from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1) end, 0)::int as pago,
+              case when o.kind = 'appointment' then ${YA_DEL_CASO} end as ya,
+              case when o.kind = 'appointment' then ${BANCO_CITA}
+                else (select case when cobro_en_disputa(p.id) then 'disputa' when cobro_al_banco(p.id) > 0 then 'devuelto' end from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1) end as banco,
               case when o.status = 'confirmed' and o.stage = 'on_the_way' then (select coalesce(sum(coalesce(p.held_cents, p.amount_cents)), 0)::int from payments p where p.operation_id = o.id and p.status = 'held') else 0 end as "retCamino",
               exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as encargo, ${DE_PLAN_SQL} and not (o.details ? 'repuesta') as "visitaPlan", o.kind = 'appointment' and o.details ? 'plan' as "dePlan",
               h.id::text as hid, coalesce((select b.category_id = 'NEG-SALUD' from businesses b where b.id = h.business_id), false) as salud,
               exists (select 1 from break_glass g where g.staff_id = $2 and g.target_kind = 'help_request' and g.target_id = h.id::text and g.expires_at > now()) as vidrio
-         from help_requests h join operations o on o.id = h.operation_id join users u on u.id = h.user_id where h.id = $1::bigint`, [q.subject_id, s.id]))).rows[0];
+         from help_requests h join operations o on o.id = h.operation_id join users u on u.id = h.user_id where h.id = $1::bigint`, [q.subject_id, s.id, q.id]))).rows[0];
     // 4if · «Posible estafa»: qué está en pausa (la propiedad o el carro, o «Pedir fecha» de la iglesia), desde cuándo, lo que vio la persona al
     // pedir (la copia del total) y cuántas otras ayudas directas tiene el negocio en 90 días. Nunca hay dinero que devolver: no pasó por la app.
     const pausa = q.queue === "estafa" ? (await db().query<{ kind: string | null; ref: string | null; at: string | null; fin: string | null; item: string | null; vivo: boolean | null; copia: Record<string, unknown> | null; otras: number }>(

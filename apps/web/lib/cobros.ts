@@ -1155,11 +1155,15 @@ const VIEJA: Msg = { es: "Esta devolución lleva más de un día sin respuesta d
   en: "This refund has had no answer from Stripe for over a day: the money team reviews and resolves it. Do not repeat it." };
 /* 9t7 (0206) · La llave que va a Stripe: la de la fila la primera vez; si la consulta dijo que nunca llegó y la llave volvió a valer (key_n), OTRA llave
    (Stripe pudo guardar la respuesta de la anterior): la misma intención, con sus líneas, su caso y su auditoría. */
+/* 24 dic · Una devolución rechazada suelta su llave en la base, pero la pasarela recuerda la suya (con el «no», o con otro monto): el intento siguiente con la misma base manda OTRA.
+   Se cuentan las llaves que gastaron las fallidas anteriores (cada una, la suya y las que volvieron a valer); no cambian más, así que un reintento de esta manda siempre la misma. Con una
+   en camino o en duda no hay otra fila con su llave (idem_key es única), y nada cambia. */
+const LLAVES_GASTADAS = `(select coalesce(sum(x.key_n + 1), 0)::int from refunds x where x.payment_id = r.payment_id and x.id < r.id and x.status = 'failed' and split_part(x.idem_key, '~fallida-', 1) = left(r.idem_key, 180))`;
 export const llaveDe = (idem: string, n: number) => (n > 0 ? `${idem}-r${n}` : idem);
 /* S-98 · Con «refunds»: el cobro está en disputa, o el banco ya devolvió tanto que esta no cabe. */
 export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean; alCerrar?: AlCerrar; nadieMira?: boolean } = {}): Promise<ResDevolucion> {
   const r = (await qAcceso<{ id: string; amt: number; idem: string; kn: number; st: string; mano: boolean; vieja: boolean; pi: string; plataforma: boolean; sincom: boolean; biz: string | null; city: string | null; por: string }>({ sistema: "cobros" }, 
-    `select r.id::text, r.amount_cents as amt, r.idem_key as idem, r.key_n as kn, r.status as st, r.manual_at is not null as mano, coalesce(r.key_from, r.created_at) <= now() - make_interval(hours => $2::int) as vieja,
+    `select r.id::text, r.amount_cents as amt, r.idem_key as idem, r.key_n + ${LLAVES_GASTADAS} as kn, r.status as st, r.manual_at is not null as mano, coalesce(r.key_from, r.created_at) <= now() - make_interval(hours => $2::int) as vieja,
             p.stripe_payment_intent as pi, (p.transfer_group is not null or r.keep_transfer) as plataforma, p.fee_cents = 0 as sincom, r.initiated_by as por, p.business_id as biz, p.city_id as city
        from refunds r join payments p on p.id = r.payment_id where r.id = $1::bigint`, [id, HORAS_LLAVE])).rows[0];
   if (!r) return { ok: false, msg: STRIPE_NO };
@@ -1324,15 +1328,15 @@ const AYUDA_2 = /^(?:ayb-v|ayc-v|ayr-)(\d{1,18})(?:-p\d{1,18}){1,2}$/; // dos: l
 async function bloquearCaso(c: PoolClient, idem: string): Promise<void> {
   const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(idem) ?? AYUDA_2.exec(idem);
   if (ay) { await c.query(`select 1 from help_requests where id = $1::bigint for update`, [ay[1]]); return; }
-  const sq = /^sop-q(\d{1,18})$/.exec(idem);
+  const sq = /^sop-q(\d{1,18})(?:-p\d{1,18})?$/.exec(idem);
   if (sq) { await c.query(`select 1 from help_requests h where h.id = (select q.subject_id::bigint from queue_items q where q.id = $1::bigint and q.subject_kind = 'help_request') for update`, [sq[1]]); return; }
-  if (/^tk-[0-9a-f-]{36}$/.test(idem)) await c.query(`select 1 from support_cases c join support_refunds r on r.case_id = c.id where r.idem_key = $1 for update of c`, [idem]);
+  if (/^tk-[0-9a-f-]{36}(?:-p\d{1,18})?$/.test(idem)) await c.query(`select 1 from support_cases c join support_refunds r on r.case_id = c.id where r.idem_key = $1 for update of c`, [idem]);
 }
 async function cerrarDelCaso(c: PoolClient, r: { idem: string; amt: number }, conRespuesta: boolean): Promise<string | null> {
   const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(r.idem) ?? AYUDA_2.exec(r.idem);
   if (ay) { await c.query(`update help_requests set refunded_cents = refunded_cents + $2, updated_at = now() where id = $1::bigint`, [ay[1], r.amt]); return null; }
   // Soporte: lo cierra lib/soporte-equipo (la respuesta guardada, tapada, y el caso) en esta misma transacción.
-  if (/^tk-[0-9a-f-]{36}$/.test(r.idem)) {
+  if (/^tk-[0-9a-f-]{36}(?:-p\d{1,18})?$/.test(r.idem)) {
     // Seguridad · S-02 · support_messages tiene RLS: si la transacción no trae quién pide (el webhook o el barrido), la devolución la cierra el sistema.
     if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "devolucion" });
     return (await import("./soporte-equipo")).cerrarCasoDevuelto(c, r.idem, r.amt, conRespuesta);
@@ -1521,7 +1525,7 @@ export async function devolucionFallidaEnStripe(stripeRefundId: string, motivo: 
     if (!r) return null;
     // S-82 · La deuda que esta devolución había cerrado vuelve a faltar: el equipo tiene su alerta (refund_failed) y se cierra cuando el dinero vuelva de verdad.
     await c.query(`update refund_dues set status = 'stuck', done_at = null, next_at = now() + interval '1 hour' where status = 'done' and $1 = idem_key || '-p' || $2`, [r.idem, r.pid]);
-    const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(r.idem) ?? AYUDA_2.exec(r.idem), sq = /^sop-q(\d{1,18})$/.exec(r.idem);
+    const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(r.idem) ?? AYUDA_2.exec(r.idem), sq = /^sop-q(\d{1,18})(?:-p\d{1,18})?$/.exec(r.idem);
     if (ay) await c.query(`update help_requests set refunded_cents = greatest(0, refunded_cents - $2), updated_at = now() where id = $1::bigint`, [ay[1], r.amt]);
     // E2 (0380, LAUNCH 9t «la devolución de la cola de Soporte (sop-q) que Stripe da por fallida resta lo que quizá nunca se sumó») · La de la cola la suma
     // el paso 3 de Colas (acciones-colas › decidirSop), con su marca en help_queue_refunds: se resta SOLO si esta devolución está ahí (si Stripe la dio por
@@ -1666,6 +1670,9 @@ export async function devolverOperacion(x: { opId: string; centavos: number; kin
    llave cuentan (repetir no devuelve dos veces). */
 export async function anotarDevolucionOperacion(c: PoolClient, x: { opId: string; centavos: number; kinds: string[]; por: "business" | "admin" | "policy"; actorId: string | null; motivo: string; idem: string },
   alGuardar?: AlGuardar<{ pago: string; centavos: number; parte: number }>): Promise<{ ok: true; ids: string[] } | { ok: false; msg: Msg; disputa?: true }> {
+  // Los cobros se toman todos y por id antes de leer lo que queda: dos que devuelven a la vez de la misma operación esperan (nunca se bloquean entre sí) y la segunda lee lo que
+  // dejó la primera. Quien llama toma antes su caso, nunca un cobro. Guardián devolverDiceLoQueQueda.
+  await c.query(`select 1 from payments where operation_id = $1::bigint and kind = any($2::text[]) order by id for update`, [x.opId, x.kinds]);
   const P = (await c.query<{ id: string; resto: number; duda: Duda; disputa: boolean; banco: number }>(
     `select p.id::text, case when p.status in ('captured', 'partially_refunded')
                              and not cobro_en_disputa(p.id) then case when $3::boolean then cobro_tope_equipo(p.id) else cobro_queda(p.id) end else 0 end as resto, cobro_en_duda(p.id) as duda, cobro_en_disputa(p.id) as disputa, cobro_al_banco(p.id) as banco
@@ -1690,7 +1697,7 @@ export async function anotarDevolucionOperacion(c: PoolClient, x: { opId: string
     if (falta <= 0) break;
     if (conLlave.has(`${x.idem}-p${p.id}`) || p.resto <= 0) continue;
     const q = Math.min(falta, p.resto), parte = ++partes;
-    const a = await anotarDevolucionPago(c, { paymentId: p.id, centavos: q, por: x.por, actorId: x.actorId, motivo: x.motivo, idem: `${x.idem}-p${p.id}` },
+    const a = await anotarDevolucionPago(c, { paymentId: p.id, centavos: q, por: x.por, actorId: x.actorId, motivo: x.motivo, idem: `${x.idem}-p${p.id}`, total: n },
       alGuardar ? (c2, h) => alGuardar(c2, { ...h, parte }) : undefined);
     if (!a.ok) return a;
     if (a.estado === "pending") ids.push(a.id);

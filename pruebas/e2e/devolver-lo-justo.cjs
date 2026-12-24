@@ -68,6 +68,23 @@ const app = (f) => cargarApp(`apps/web/lib/${f}.ts`);
     const anota = async (x, c) => { const r = await sistema((t) => CO.anotarDevolucionOperacion(t, { opId: x.op, centavos: c, kinds: ['deposit'], por: 'business', actorId: null, motivo: 'El resto', idem: `anota-${x.op}` })); for (const id of r.ok ? r.ids : []) await cierra(id); return r; };
     await ordenes('Lo mismo, anotado en la transacción de quien llama', () => nace(), async (x, p) => { const r = await anota(x, 3000 - p); if (r.ok || !/en camino/.test(r.msg.es)) ok(false, `con una en camino dice que espere, no un tope: ${JSON.stringify(r)}`); }, (x, p) => anota(x, 3000 - p)); }
 
+  // 24 dic · Dos devoluciones de la misma cita a la vez, y el aviso del banco en medio: los cobros antes que la cita, en todos. Una espera a la otra; la base nunca cuenta un bloqueo mutuo.
+  if (va('a-la-vez')) { console.log('Dos a la vez, con el aviso del banco');
+    const ET = app('ayuda-etapa'), trabas = () => { sql('select pg_stat_force_next_flush()'); return Number(sql('select deadlocks from pg_stat_database where datname = current_database()')); }, antes = trabas();
+    for (const [que, banco] of [['la que cierra una devolución', false], ['el aviso del banco', true]]) {
+      const fallos = [];
+      for (let i = 0; i < 6; i++) {
+        const x = nace(), id = await nuestra(x, 900);
+        const toma = sistema(async (c) => { await ET.etapaConCandado(c, x.biz, x.op); await c.query('select pg_sleep(0.15)'); return CO.anotarDevolucionOperacion(c, { opId: x.op, centavos: 2100, kinds: ['deposit'], por: 'admin', actorId: null, motivo: 'El resto', idem: `vez-${x.op}` }); });
+        const otra = new Promise((r) => setTimeout(r, i * 20)).then(() => (banco ? aviso(x) : cierra(id)));
+        for (const r of await Promise.allSettled([toma, otra])) if (r.status === 'rejected') fallos.push(r.reason.message);
+        await cierra(id); await aviso(x);
+        if (real(x) > 3000) fallos.push(`salieron $${real(x) / 100}`);
+      }
+      ok(!fallos.length, `quien devuelve desde la cola y ${que}, seis veces: ninguna se cae y nunca salen más de $30${fallos.length ? ` (${fallos.join(' / ')})` : ''}`);
+    }
+    await new Promise((r) => setTimeout(r, 1200)); ok(trabas() === antes, 'la base no cuenta ningún bloqueo mutuo'); }
+
   if (va('sola')) {
     const debe = (x) => tx((c) => DS.seDebe(c, { opId: x.op, idem: `sal-${x.num}`, motivo: { es: 'Prueba', en: 'Test' }, por: 'policy', actorId: null }));
     await ordenes('Lo que se debe devolver vuelve solo (0610)', () => nace({ st: 'expired' }), async (x) => { await debe(x); await DS.saldar(`sal-${x.num}`); }, deudas); }
