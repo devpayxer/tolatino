@@ -1,7 +1,7 @@
 // Prueba al revés del guardián rentaDeMasSeDevuelve (S-82, rentas, 24 dic): se inyecta el defecto, el guardián debe fallar con SU mensaje; se restaura.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'rentaDeMasSeDevuelve', CO = 'apps/web/lib/cobros.ts', CF = 'apps/web/lib/cobro-fuera.ts', RE = 'apps/web/lib/rentas.ts';
+const R = ENT.RAIZ, G = 'rentaDeMasSeDevuelve', CO = 'apps/web/lib/cobros.ts', CF = 'apps/web/lib/cobro-fuera.ts', RE = 'apps/web/lib/rentas.ts', UI = 'apps/web/app/(app)/renta/[num]/RentaEstado.tsx', PA = 'apps/web/app/panel/Rentas.tsx';
 let bien = 0, total = 0;
 const casos = [
   [CO, "(r.status in ('cancelled', 'expired') and r.out_at is null)", "(r.status in ('cancelled', 'expired', 'out'))", 'nadie se la llevó'],
@@ -26,7 +26,19 @@ const casos = [
   [RE, '(c, h) => cobroNoAplica(c, a, h.pi, "dia"));', 'async (c, h) => { if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "rentas" }); return pagoRenta(c, a, h.pi, null, null); });', 'no por pagoRenta a secas'],
   [RE, '      await terminarRentaDeMas(a.id);\n      return r ?', '      return r ?', 'se manda la devolución'],
   [RE, 'repararRentasDeMas({ negocio: f.negocio, numero: f.numero })', 'Promise.resolve()', 'no repara lo que quedó'],
-  [RE, 'order by vuelve, p.seq desc', 'order by p.seq desc', 'como el de la renta'],
+  [RE, 'order by "deMas", p.seq desc', 'order by p.seq desc', 'como el de la renta'],
+  [CO, '.rowCount ? "vuelve" : "no";', '.rowCount && id ? "vuelve" : "no";', 'en camino para siempre'],
+  [CO, 'return "falta" as const; });', 'return "no" as const; });', 'en camino para siempre'],
+  [CO, '...(hecha === "no" ? {} : { sola: true as const })', 'sola: true as const', 'no se dice que vuelve sola'],
+  [CO, "(b.status in ('pending', 'done') or b.manual_at", "(b.status in ('pending', 'done', 'failed') or b.manual_at", 'contaría como que el dinero vuelve'],
+  [CO, 'const que: Msg = !x.vuelve ? ', 'const que: Msg = false ? ', 'sin mirar lo que contestó Stripe'],
+  [CO, '(await rentaDeMasDe(intencion))?.vuelve', '(await rentaDeMasDe(intencion))', 'lo que Stripe ya rechazó'],
+  [CO, ' and not ${DEL_EQUIPO("$3")}', '', 'dos manos sobre el mismo dinero'],
+  [RE, 'fin === "no" ? no(', 'false ? no(', 'quien tocó leería'],
+  [RE, 'P.vuelve ? "devuelto" : "revisa"', '"devuelto"', 'se enseñaría como que vuelve'],
+  [RE, '(await cobroDe(x.op, "cliente").catch(() => null)) ?? NADA_COBRADO;', 'NADA_COBRADO;', 'el aviso de la cancelación'],
+  [UI, 'r.cobro ? nm(r.cobro) : E2("No se cobró nada."', 'E2("No se cobró nada."', 'diría «No se cobró nada»'],
+  [PA, 'x.cobro ? ', 'false ? ', 'diría «No se cobró nada»'],
   [RE, 'if (s.e === "cobrada" && s.sola) return', 'if (false) return', 'no se le dice que ese depósito'],
 ];
 for (const [f, a, b, dice] of casos) {

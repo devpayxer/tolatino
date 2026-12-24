@@ -35,14 +35,14 @@ export function rentaDetalle(c: Ctx): Sec {
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const fL = (f: string) => { const d = new Date(`${f}T12:00:00Z`); return es ? `${DIA(es)[d.getUTCDay()]} ${d.getUTCDate()} ${MES(es)[d.getUTCMonth()]}` : `${DIA(es)[d.getUTCDay()]} ${MES(es)[d.getUTCMonth()]} ${d.getUTCDate()}`; };
   const stL = { held: E2("APARTADA", "ON HOLD"), out: E2("LA TIENE", "OUT"), back: E2("DEVUELTA", "RETURNED"), cancelled: E2("CANCELADA", "CANCELLED"), expired: E2("VENCIDA", "EXPIRED") }[x.st];
-  const depV = !x.dep ? E2("Sin depósito", "No deposit") : `${money(x.dep)}${x.depSt === "retenido" ? E2(" · retenido", " · held") : x.depSt === "liberado" ? E2(" · liberado", " · released") : x.depSt === "descontado" || x.depSt === "parcial" ? `${E2(" · se descontaron ", " · deducted ")}${money(x.depCobrado)}` : x.depSt === "no_retenido" ? E2(" · ya no retenido", " · no longer held") : x.depSt === "devuelto" ? E2(" · vuelve a su tarjeta", " · goes back to their card") : E2(" · al recoger", " · at pickup")}`;
+  const depV = !x.dep ? E2("Sin depósito", "No deposit") : `${money(x.dep)}${x.depSt === "retenido" ? E2(" · retenido", " · held") : x.depSt === "liberado" ? E2(" · liberado", " · released") : x.depSt === "descontado" || x.depSt === "parcial" ? `${E2(" · se descontaron ", " · deducted ")}${money(x.depCobrado)}` : x.depSt === "no_retenido" ? E2(" · ya no retenido", " · no longer held") : x.depSt === "devuelto" ? E2(" · vuelve a su tarjeta", " · goes back to their card") : x.depSt === "revisa" ? E2(" · lo revisa To'Latino", " · To'Latino is reviewing it") : E2(" · al recoger", " · at pickup")}`;
   const out: (Bloque | null)[] = [
     { type: "head", eye: `${E2("RENTA", "RENTAL")} · ${stL}`, t: nm(x.n), s: `#${x.numero} · ${x.cliente}`, onBack: c.closeDet },
     x.foto ? { type: "photos", cols: 3, items: [{ key: x.foto, bg: `url("${x.foto}")` }] } : null,
     { type: "kv", items: [
       { k: E2("CLIENTE", "CLIENT"), v: x.cliente },
       { k: E2("DÍAS", "DAYS"), v: `${x.dias}${x.week ? E2(" · semana, paga 5", " · week, pays 5") : ""}` },
-      { k: E2("RENTA", "RENT"), v: `${money(x.rent)}${x.st === "held" ? E2(" · se cobra al recoger", " · charged at pickup") : E2(" · cobrada", " · charged")}` },
+      { k: E2("RENTA", "RENT"), v: `${money(x.rent)}${x.st === "held" ? E2(" · se cobra al recoger", " · charged at pickup") : x.st === "out" || x.st === "back" ? E2(" · cobrada", " · charged") : ""}` },
       { k: E2("DEPÓSITO", "DEPOSIT"), v: depV },
       { k: E2("RECOGE", "PICKS UP"), v: fL(x.pick) },
       { k: E2("DEVUELVE", "RETURNS"), v: `${fL(x.due)}${x.tardeHoy ? ` · ${x.tardeHoy} ${x.tardeHoy === 1 ? E2("día tarde", "day late") : E2("días tarde", "days late")}` : ""}` },
@@ -113,6 +113,6 @@ export function rentaDetalle(c: Ctx): Sec {
     else if (x.lateD) out.push({ type: "note", tone: "info", icon: "clock", t: x.dep ? E2(`Llegó ${x.lateD} ${x.lateD === 1 ? "día" : "días"} tarde: ${money(x.lateC)} del depósito.`, `${x.lateD} ${x.lateD === 1 ? "day" : "days"} late: ${money(x.lateC)} from the deposit.`)
       : x.lateC > 0 ? E2(`Llegó ${x.lateD} ${x.lateD === 1 ? "día" : "días"} tarde: se cobraron ${money(x.lateC)} en su tarjeta.`, `${x.lateD} ${x.lateD === 1 ? "day" : "days"} late: ${money(x.lateC)} charged to their card.`)
         : E2(`Llegó ${x.lateD} ${x.lateD === 1 ? "día" : "días"} tarde: no se cobró nada por la app.`, `${x.lateD} ${x.lateD === 1 ? "day" : "days"} late: nothing was charged in the app.`) });
-  } else out.push({ type: "note", tone: "info", icon: "info", t: x.st === "expired" ? E2("Pasaron las 48 horas sin que la recogiera: volvió a la tienda. No se cobró nada.", "48 hours passed without pickup: back on the shelf. Nothing was charged.") : E2("Se canceló el apartado. No se cobró nada.", "The hold was cancelled. Nothing was charged.") });
+  } else out.push({ type: "note", tone: "info", icon: "info", t: x.cobro ? `${x.st === "expired" ? E2("Pasaron las 48 horas sin que la recogiera: volvió a la tienda.", "48 hours passed without pickup: back on the shelf.") : E2("Se canceló el apartado.", "The hold was cancelled.")} ${nm(x.cobro)}` : x.st === "expired" ? E2("Pasaron las 48 horas sin que la recogiera: volvió a la tienda. No se cobró nada.", "48 hours passed without pickup: back on the shelf. Nothing was charged.") : E2("Se canceló el apartado. No se cobró nada.", "The hold was cancelled. Nothing was charged.") });
   return { blocks: out, ed: null };
 }

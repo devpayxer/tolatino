@@ -35,7 +35,8 @@ preguntar a Stripe ahora, elegir cuál vale, devolver otra vez, devuelta por fue
   ya había cambiado (el plan se canceló, la renta ya no estaba apartada, el patrocinio terminó o ya no quedaba puesto), queda en el libro sin aplicarse
   y llega **cobro con tarjeta guardada sin aplicar**: decide si se devuelve. En una renta (desde el 24 dic), lo que el cliente no debía **se le devuelve
   solo** (la que ya estaba cancelada o vencida y nadie se llevó; el día de más de una que ya había vuelto a tiempo y sin daño): la alerta lo dice y queda
-  como rastro, no devuelvas nada a mano. Si la herramienta sigue fuera, volvió tarde, hay un daño o una disputa abierta, decides tú. Ninguno se cobra dos veces por lo mismo (la base lo impide).
+  como rastro, no devuelvas nada a mano. Si la herramienta sigue fuera, volvió tarde, hay un daño o una disputa abierta, decides tú, y sigue siendo tuyo aunque
+  después cambie (vuelve limpia, la disputa se gana): nada se devuelve solo. Con una disputa abierta, espera a que se cierre. Ninguno se cobra dos veces por lo mismo (la base lo impide).
 - **Preguntarle a Stripe (desde el 21 nov):** lo que pasa esas **23 horas** sin respuesta (un cobro de Pro, un cobro con tarjeta guardada o una
   transferencia al organizador) ya no se queda en camino para siempre. Cada cobro y cada transferencia salen con un **dato propio** (en Stripe, la
   metadata `tl_intencion`, por ejemplo `offsession_charges:812`), y el sistema le **pregunta a Stripe** por ese dato (cada 15 minutos por intención) y
@@ -382,7 +383,8 @@ Míralo en Stripe por el negocio y la fecha y anótalo con «Me hago cargo».
   left), it stays in the ledger without being applied and **unapplied saved-card charge** arrives: decide whether to refund it. In a rental (since
   Dec 24), what the customer did not owe **is refunded automatically** (one already cancelled or expired that nobody took; the extra day of one already
   returned on time and undamaged): the alert says so and stays as a trace, so do not refund by hand. If the tool is still out, came back late, there is
-  damage or an open dispute, you decide. None is charged twice for
+  damage or an open dispute, you decide, and it stays yours even if that changes later (it comes back clean, the dispute is won): nothing is refunded
+  automatically. With an open dispute, wait until it closes. None is charged twice for
   the same thing (the database prevents it).
 - **Asking Stripe (since Nov 21):** what spends those **23 hours** with no answer (a Pro charge, a saved-card charge or a transfer to the organizer) no
   longer stays on its way forever. Each charge and transfer goes out with **its own tag** (in Stripe, the `tl_intencion` metadata, e.g.
