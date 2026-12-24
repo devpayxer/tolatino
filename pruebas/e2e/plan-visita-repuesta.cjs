@@ -103,6 +103,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       const a = avisados.filter((z) => z.u === yo), t = a[0] && await pinta(a[0]), f = largo(mas(7, hoyV));
       ok(a.length === 1 && a[0].tpl === 'plan_nadie_repone' && t.es.includes(f.es) && t.en.includes(f.en) && limpio(t), 'un aviso a la persona, con la fecha, en los dos idiomas', t ?? a);
       const p = await PL.planVista(yo, x.num); ok(p.proximas[0]?.cita === rep && p.proximas[0]?.fecha === w.ymd, '«Próxima visita» es la nueva', p.proximas);
+      const K = (await PL.planesNegocio(b)).find((z) => z.numero === x.num); ok(K?.next === w.ymd, 'y en el panel del negocio, también', K);
     }
     console.log('2 · Lo mismo dos veces');
     { const o = await det(v1a), r = await D.tx((c) => PL.reponerVisita(c, o.id, 'nadie')), k = await v1(`select count(*)::int as n from operations where details->>'plan' = $1 and details->>'repone' = $2`, [x.num, v1a]);

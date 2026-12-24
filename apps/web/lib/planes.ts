@@ -1104,6 +1104,6 @@ export async function planesNegocio(negocio: string): Promise<PlanPanelFila[]> {
             coalesce((select min((v.scheduled_at at time zone ci.timezone)::date) from operations v where v.kind = 'appointment' and v.details->>'plan' = o.number and v.status = 'confirmed' and v.scheduled_at > now()), s.next_visit_on)::text as next, s.price_cents as precio, s.charges_ok as cobros, s.fail_count as fallos,
             exists (select 1 from payment_actions pa where pa.operation_id = s.operation_id and pa.kind = 'plan' and pa.status = 'pendiente' and pa.expires_at > now()) as banco,
             s.status = 'paused' and s.account_wait_at is not null as espera, s.status = 'paused' and s.pause_reason is not null as parado
-       from plan_subscriptions s join operations o on o.id = s.operation_id join users u on u.id = s.user_id join items i on i.id = s.item_id
+       from plan_subscriptions s join operations o on o.id = s.operation_id join users u on u.id = s.user_id join items i on i.id = s.item_id join cities ci on ci.id = s.city_id
       where s.business_id = $1 and s.status <> 'cancelled' order by s.next_visit_on nulls last limit 50`, [negocio])).rows;
 }
