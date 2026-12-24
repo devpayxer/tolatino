@@ -26,15 +26,18 @@ const fechaL = (ymd: string, es: boolean) => { const [, m, d] = ymd.split("-").m
 
 export function CasoPro({ c, es, aviso, error, llamar }: { c: CitaVista; es: boolean; aviso: (t: string) => void; error: (t: string | null) => void; llamar: () => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: Bi) => (es ? b.es : b.en || b.es), router = useRouter();
-  const [ocupado, setOcupado] = useState(false), [xOk, setXOk] = useState<number[]>([]), [cierra, setCierra] = useState(false), [mot, setMot] = useState<MotCliente | null>(null), [copia, setCopia] = useState(true);
+  const [ocupado, setOcupado] = useState(false), [marca, setMarca] = useState<{ v: number; l: number[] }>({ v: 0, l: [] }), [cierra, setCierra] = useState(false), [mot, setMot] = useState<MotCliente | null>(null), [copia, setCopia] = useState(true);
   const p = c.pro;
   if (!p) return null;
   const manda = async (f: () => Promise<{ ok: true } | { ok: false; msg: Bi }>, listo: string) => {
     if (ocupado) return; setOcupado(true); error(null);
     const r = await f().catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
-    if (r.ok) { setCierra(false); setXOk([]); aviso(listo); refrescar(router); } else error(nm(r.msg));
+    if (r.ok) { setCierra(false); setMarca({ v: 0, l: [] }); aviso(listo); } else error(nm(r.msg));
+    refrescar(router); // también si no se pudo: casi siempre es que algo cambió, y se tiene que ver (CAT-20)
   };
+  // Lo marcado es de UNA versión: si llega otra mientras la mira, los extras empiezan sin marcar (van por posición: la marca caería en otro extra).
+  const verV = (p.total?.cambio ?? p.total)?.version ?? 0, xOk = marca.v === verV ? marca.l : [], setXOk = (l: number[]) => setMarca({ v: verV, l });
   const abierta = c.st === "ok", contratado = c.paso === "hired", t = p.total, cambio = t?.cambio ?? null, quien = c.negocio.nombre;
   const legal = p.legal && <div className="rounded-[12px] bg-paper px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-ink/70">{E2("Nadie te garantiza un resultado. Este total es lo que cobran por el trabajo, no una promesa de resultado.", "No one can guarantee a result. This total is what they charge for the work, not a promise of a result.")}</div>;
   const filas = (z: TotalVista, decide: boolean): ReactNode => (
@@ -62,7 +65,8 @@ export function CasoPro({ c, es, aviso, error, llamar }: { c: CitaVista; es: boo
     {fin && porOficina && <div data-pieza="no-sigue" className={CAJA}>
       <div className={OJO}>{E2("LO QUE TE TOCA AHORA", "WHAT TO DO NOW")}</div>
       {p.fecha && <div className="flex items-start gap-2.5 rounded-2xl bg-danger/10 px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="warning" size={16} color="var(--tl-danger)" /></span><span className="text-pretty text-[12.5px] font-bold leading-[1.5] text-danger">{E2(`La oficina dijo que hay una fecha el ${fechaL(p.fecha, true)}. Confírmala hoy con ella y busca a quién te ayude antes.`, `The office said there is a date on ${fechaL(p.fecha, false)}. Confirm it with them today and find help before then.`)}</span></div>}
-      <div className="text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/70">{E2("Pídele a la oficina tus papeles y una copia de tu expediente. Lo que pagaste o queda por pagar se arregla con ella: To'Latino no cobró nada.", "Ask the office for your papers and a copy of your file. What you paid or still owe is settled with them: To'Latino did not charge anything.")}</div>
+      <div className="text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/70">{p.legal ? E2("Pídele a la oficina tus papeles y una copia de tu expediente. Lo que pagaste o queda por pagar se arregla con ella: To'Latino no cobró nada.", "Ask the office for your papers and a copy of your file. What you paid or still owe is settled with them: To'Latino did not charge anything.")
+        : E2("Recoge lo que dejaste con ellos. Lo que pagaste o queda por pagar se arregla con el negocio: To'Latino no cobró nada.", "Pick up what you left with them. What you paid or still owe is settled with the business: To'Latino did not charge anything.")}</div>
       <div className="flex"><Button block variant="secondary" icon="phone" onClick={llamar}>{E2("Llamar a la oficina", "Call the office")}</Button></div>
       <div className="flex"><Button block icon="search" onClick={() => router.push("/c/profesionales")}>{E2("Buscar otro profesional", "Find another professional")}</Button></div>
     </div>}
@@ -94,15 +98,15 @@ export function CasoPro({ c, es, aviso, error, llamar }: { c: CitaVista; es: boo
         {nadaApp}
       </>}
     </div>}
-    {abierta && (c.paso === "consulted" || contratado) && (!cierra ? <div className="py-1 text-center"><button type="button" onClick={() => setCierra(true)} className="inline-flex min-h-11 items-center text-[12.5px] font-bold text-danger">{contratado ? E2("Cerrar mi trámite", "Close my case") : E2("Cerrar mi consulta", "Close my consultation")}</button></div>
+    {abierta && (c.paso === "consulted" || contratado) && (!cierra ? <div className="py-1 text-center"><button type="button" onClick={() => setCierra(true)} className="inline-flex min-h-11 items-center text-[12.5px] font-bold text-danger">{contratado ? (p.legal ? E2("Cerrar mi trámite", "Close my case") : E2("Cerrar mi trabajo", "Close my job")) : E2("Cerrar mi consulta", "Close my consultation")}</button></div>
       : <div data-pieza="cerrar-caso" className={CAJA}>
-        <div className="font-display text-[18px] font-extrabold leading-[1.2] tracking-[-0.03em]">{contratado ? E2("¿Cerrar tu trámite?", "Close your case?") : E2("¿Cerrar tu consulta?", "Close your consultation?")}</div>
+        <div className="font-display text-[18px] font-extrabold leading-[1.2] tracking-[-0.03em]">{contratado ? (p.legal ? E2("¿Cerrar tu trámite?", "Close your case?") : E2("¿Cerrar tu trabajo?", "Close your job?")) : E2("¿Cerrar tu consulta?", "Close your consultation?")}</div>
         <div className="text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/70">{contratado ? E2("La oficina deja de trabajar en él. Si ya hicieron una parte, lo que pagaste o queda por pagar se arregla con ella: To'Latino no cobra ni devuelve nada aquí. Si tienes una fecha cerca, habla con ella antes.", "The office stops working on it. If part of the work is done, what you paid or still owe is settled with them: To'Latino neither charges nor refunds anything here. If you have a date coming up, talk to them first.")
           : E2("Ya no esperas el total por escrito. No contrataste nada.", "You no longer wait for the written total. You did not hire anything.")}</div>
         {contratado && <><div className={OJO}>{E2("¿POR QUÉ?", "WHY?")}</div>
           <div role="radiogroup" aria-label={E2("Motivo", "Reason")} className="flex flex-col gap-2">{(Object.keys(MOT_CLIENTE) as MotCliente[]).map((k) => <button key={k} type="button" role="radio" aria-checked={mot === k} onClick={() => setMot(k)} className={`min-h-11 rounded-[14px] border-[1.5px] px-3.5 text-left text-[13px] font-bold ${mot === k ? "border-ink bg-paper" : "border-ink/[.12] bg-white"}`}>{nm(MOT_CLIENTE[k])}</button>)}</div>
-          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[13px] font-bold"><input type="checkbox" checked={copia} onChange={() => setCopia(!copia)} className="h-[18px] w-[18px] accent-[var(--tl-ink)]" />{E2("Pedir copia de mi expediente", "Ask for a copy of my file")}</label></>}
-        <div className="grid"><Button variant="danger" disabled={ocupado || (contratado && !mot)} onClick={() => void manda(() => casoAccion(c.numero, "cerrar", contratado ? { m: mot ?? "", copia } : undefined), contratado ? E2("Tu trámite quedó cerrado.", "Your case is closed.") : E2("Tu consulta quedó cerrada.", "Your consultation is closed."))}>{E2("Sí, cerrar", "Yes, close it")}</Button></div>
+          {p.legal && <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[13px] font-bold"><input type="checkbox" checked={copia} onChange={() => setCopia(!copia)} className="h-[18px] w-[18px] accent-[var(--tl-ink)]" />{E2("Pedir copia de mi expediente", "Ask for a copy of my file")}</label>}</>}
+        <div className="grid"><Button variant="danger" disabled={ocupado || (contratado && !mot)} onClick={() => void manda(() => casoAccion(c.numero, "cerrar", contratado ? { m: mot ?? "", copia: p.legal && copia } : undefined), contratado ? (p.legal ? E2("Tu trámite quedó cerrado.", "Your case is closed.") : E2("Tu trabajo quedó cerrado.", "Your job is closed.")) : E2("Tu consulta quedó cerrada.", "Your consultation is closed."))}>{E2("Sí, cerrar", "Yes, close it")}</Button></div>
         <div className="grid"><Button variant="secondary" onClick={() => setCierra(false)}>{E2("No, seguir", "No, keep going")}</Button></div>
       </div>)}
   </>;
@@ -117,8 +121,8 @@ export function cabezaSalida(c: CitaVista, es: boolean): [string, string, string
   if (c.st !== "done") return null;
   if (c.noshow) return gris("clock", E2("Marcaron que no llegaste", "You were marked as a no-show"), E2(`${n} marcó que no llegaste a tu consulta. No te cuesta nada.`, `${n} marked that you did not come to your consultation. It costs you nothing.`), E2("NO LLEGÓ", "NO-SHOW"));
   if (c.paso === "sintotal") return gris("info", E2("Tu consulta se cerró sin total", "Your consultation closed with no total"), E2(`${n} no te mandó un total por escrito. No contrataste nada.`, `${n} did not send you a written total. You did not hire anything.`), E2("CERRADA SIN TOTAL", "CLOSED WITH NO TOTAL"));
-  if (c.paso === "sinterminar") return p.cierre?.por === "oficina" ? ["warning", "bg-danger/10", "var(--tl-danger)", E2("La oficina no puede seguir", "The office cannot continue"), `${E2(`${n} dejó tu trámite sin terminar.`, `${n} left your case unfinished.`)}${p.motivo && p.motivo !== "otro" && Object.hasOwn(MOT_OFICINA, p.motivo) ? ` ${E2("Motivo", "Reason")}: ${nm(MOT_OFICINA[p.motivo as keyof typeof MOT_OFICINA]).toLowerCase()}.` : ""}`, E2("SIN TERMINAR", "UNFINISHED"), "bg-danger/10", "var(--tl-danger)"]
-    : gris("check", E2("Cerraste tu trámite", "You closed your case"), p.cierre?.copia ? E2(`${n} ya lo sabe, y que pediste copia de tu expediente.`, `${n} knows, and that you asked for a copy of your file.`) : E2(`${n} ya lo sabe.`, `${n} knows.`), E2("CERRADO", "CLOSED"));
+  if (c.paso === "sinterminar") return p.cierre?.por === "oficina" ? ["warning", "bg-danger/10", "var(--tl-danger)", E2("La oficina no puede seguir", "The office cannot continue"), `${p.legal ? E2(`${n} dejó tu trámite sin terminar.`, `${n} left your case unfinished.`) : E2(`${n} dejó tu trabajo sin terminar.`, `${n} left your job unfinished.`)}${p.motivo && p.motivo !== "otro" && Object.hasOwn(MOT_OFICINA, p.motivo) ? ` ${E2("Motivo", "Reason")}: ${nm(MOT_OFICINA[p.motivo as keyof typeof MOT_OFICINA]).toLowerCase()}.` : ""}`, E2("SIN TERMINAR", "UNFINISHED"), "bg-danger/10", "var(--tl-danger)"]
+    : gris("check", p.legal ? E2("Cerraste tu trámite", "You closed your case") : E2("Cerraste tu trabajo", "You closed your job"), p.cierre?.copia ? E2(`${n} ya lo sabe, y que pediste copia de tu expediente.`, `${n} knows, and that you asked for a copy of your file.`) : E2(`${n} ya lo sabe.`, `${n} knows.`), E2("CERRADO", "CLOSED"));
   if (c.paso === "nohire" && p.cierre?.por === "vencio") return gris("clock", E2("Tu total venció", "Your total expired"), E2(`No contrataste nada. Si todavía te interesa, escríbele a ${n} y pídele uno nuevo.`, `You did not hire anything. If you are still interested, message ${n} and ask for a new one.`), E2("VENCIÓ", "EXPIRED"));
   return null;
 }

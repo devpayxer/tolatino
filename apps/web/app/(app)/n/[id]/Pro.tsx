@@ -6,7 +6,7 @@
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType, type MouseEvent } from "react";
-import { precioPro, soloSiGanas, usd } from "@/lib/pro-comun";
+import { licenciaDice, lineaPro, precioPro, soloSiGanas, usd } from "@/lib/pro-comun";
 import type { ProPublico, SvcPro } from "@/lib/pro-publico";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -25,9 +25,9 @@ export function usePro(pp: ProPublico | null, es: boolean) {
   const [hoja, setHoja] = useState<string | null>(null);
   if (!pp) return null;
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), h = pp.h, legal = h.legal;
-  const meta = (s: SvcPro) => [{ cons: E2("CONSULTA", "CONSULTATION"), fijo: E2("PRECIO FIJO", "FLAT PRICE"), hora: E2("POR HORA", "HOURLY"), pct: soloSiGanas(s, h.kind) ? E2("% SOLO SI GANAS", "% ONLY IF YOU WIN") : E2("PORCENTAJE", "PERCENTAGE"), walk: E2("SIN CITA", "WALK-IN"), cotiza: E2("SE COTIZA", "QUOTED") }[s.k] ?? "",
-    s.k !== "walk" && s.k !== "pct" ? `${s.dur} MIN` : "", s.rem ? E2("VIDEO O TELÉFONO", "VIDEO OR PHONE") : ""].filter(Boolean).join(" · ");
-  const item = (s: SvcPro) => { const P = precioPro(s, es, h.kind); return { id: s.id, name: nm(s.name), foto: s.foto, meta: `${meta(s)}${P.s ? ` · ${P.s}` : ""}`, price: P.l, walk: s.k === "walk" }; };
+  const meta = (s: SvcPro) => ({ cons: E2("CONSULTA", "CONSULTATION"), fijo: E2("PRECIO FIJO", "FLAT PRICE"), hora: E2("POR HORA", "HOURLY"), pct: "", walk: E2("SIN CITA", "WALK-IN"), cotiza: E2("SE COTIZA", "QUOTED") }[s.k] ?? "");
+  const medio = (s: SvcPro) => [s.k !== "walk" && s.k !== "pct" ? `${s.dur} MIN` : "", s.rem ? E2("VIDEO O TELÉFONO", "VIDEO OR PHONE") : ""];
+  const item = (s: SvcPro) => { const P = precioPro(s, es, h.kind); return { id: s.id, name: nm(s.name), foto: s.foto, meta: lineaPro(meta(s), medio(s), P.s, s.k === "pct"), price: P.l, walk: s.k === "walk", pide: s.toma.length > 0 }; };
   const secs = [...pp.secciones.map((sc) => ({ title: nm(sc.name).toUpperCase(), items: pp.servicios.filter((s) => s.sec === sc.id).map(item) })),
     { title: E2("OTROS", "OTHER"), items: pp.servicios.filter((s) => !pp.secciones.some((sc) => sc.id === s.sec)).map(item) }].filter((x) => x.items.length);
   const notes: [string, string][] = [];
@@ -43,11 +43,11 @@ export function usePro(pp: ProPublico | null, es: boolean) {
           : h.est ? E2("Presupuesto antes de empezar. Nada se cobra sin tu OK.", "Estimate before starting. Nothing is charged without your OK.") : E2("Nada se cobra sin tu OK.", "Nothing is charged without your OK.")]);
     if (pp.cant) notes.push(["ban", `${E2("No hace: ", "Does not: ")}${nm(pp.cant)}`]);
   }
-  notes.push(["calendar", E2("Booking es una solicitud: la oficina confirma la hora. No se cobra nada al pedirla.", "Booking is a request: the office confirms the time. Nothing is charged when you request it.")]);
+  if (pp.booking) notes.push(["calendar", E2("Booking es una solicitud: la oficina confirma la hora. No se cobra nada al pedirla.", "Booking is a request: the office confirms the time. Nothing is charged when you request it.")]);
   const cons = pp.servicios.find((s) => s.k === "cons"), soloSinCita = pp.servicios.every((s) => s.k === "walk");
   const dl = (n: number) => (n <= 1 ? E2("El mismo día", "Same day") : E2(`${n} días`, `${n} days`));
   const riel = legal
-    ? [{ k: E2("LICENCIA", "LICENSE"), v: pp.lic || pp.gente.some((p) => p.lic) ? E2("Verificada", "Verified") : "—" }, { k: E2("CONSULTA", "CONSULTATION"), v: cons ? (cons.cents ? usd(cons.cents) : E2("Gratis", "Free")) : "—" }, { k: E2("PLAN DE PAGOS", "PAYMENT PLAN"), v: h.plan ? E2("Sí", "Yes") : E2("No", "No") }]
+    ? [{ k: E2("LICENCIA", "LICENSE"), v: licenciaDice(pp).titulo ? E2("Verificada", "Verified") : pp.licRev ? E2("En revisión", "Under review") : "—" }, { k: E2("CONSULTA", "CONSULTATION"), v: cons ? (cons.cents ? usd(cons.cents) : E2("Gratis", "Free")) : "—" }, { k: E2("PLAN DE PAGOS", "PAYMENT PLAN"), v: h.plan ? E2("Sí", "Yes") : E2("No", "No") }]
     : h.kind === "seg" ? [{ k: E2("COMPAÑÍAS", "INSURERS"), v: String(h.cos) }, { k: E2("COMPARA", "COMPARES"), v: h.cmp ? E2("Sí", "Yes") : E2("No", "No") }, { k: E2("COTIZACIÓN", "QUOTE"), v: cons && !cons.cents ? E2("Gratis", "Free") : "—" }]
       : [{ k: h.kind === "repair" || h.kind === "print" ? E2("LISTO EN", "READY IN") : E2("ENTREGA", "DELIVERY"), v: dl(h.days) }, { k: E2("GARANTÍA", "WARRANTY"), v: h.warr ? E2(`${h.warr} días`, `${h.warr} days`) : "—" }, { k: E2("PRESUPUESTO", "ESTIMATE"), v: h.est ? E2("Antes", "First") : "—" }];
   const precios = pp.servicios.filter((s) => s.k !== "pct" && s.cents > 0).map((s) => s.cents + s.gov);
@@ -69,7 +69,7 @@ function Fila({ v, it, tarjeta }: { v: Pr; it: Pr["top"][number]; tarjeta?: bool
           <div className="mt-1.5 font-display text-[16px] font-extrabold leading-none tracking-[-0.02em]">{it.price}</div>
         </div>
       </button>
-      <Button variant="soft" size="md" onClick={(e: MouseEvent) => { if (it.walk) { stop(e); v.llegar(); } else v.abrir(it.id, e); }}>{it.walk ? v.E2("Cómo llegar", "Directions") : "Booking"}</Button>
+      <Button variant="soft" size="md" onClick={(e: MouseEvent) => { if (it.walk) { stop(e); v.llegar(); } else v.abrir(it.id, e); }}>{it.walk ? v.E2("Cómo llegar", "Directions") : it.pide ? "Booking" : v.E2("Ver", "See")}</Button>
     </div>
   );
 }
@@ -97,13 +97,13 @@ export function PrTab({ v, desk }: { v: Pr; desk: boolean }) {
 export function PrHoja({ v }: { v: Pr }) {
   const { pp, E2, es, nm } = v;
   const router = useRouter();
-  const [con, setCon] = useState("any");
+  const [elegida, setCon] = useState("any");
   if (!v.hoja) return null;
   const s = pp.servicios.find((x) => x.id === v.hoja);
   if (!s) return null;
   const P = precioPro(s, es, pp.h.kind), walk = s.k === "walk";
-  const gente = pp.gente.filter((p) => !s.who.length || s.who.includes(p.id));
-  const llamar = !walk && !pp.booking;
+  const gente = pp.gente.filter((p) => s.toma.includes(p.id)), con = s.toma.includes(elegida) ? elegida : "any"; // la elegida en otro servicio no se arrastra
+  const llamar = !walk && !s.toma.length;
   const cta = walk ? E2("Cómo llegar", "Directions") : llamar ? (pp.negocio.telefono ? E2("Llama para tu consulta", "Call for your consultation") : E2("Pide tu consulta en la oficina", "Ask at the office")) : E2("Elegir hora", "Choose a time");
   const go = () => { if (walk) return v.llegar(); if (llamar) return v.llamar(); const q = new URLSearchParams({ s: s.id }); if (con !== "any") q.set("c", con); router.push(`/n/${pp.negocio.id}/tramite?${q.toString()}`); };
   return (
@@ -160,7 +160,7 @@ export function PrHoja({ v }: { v: Pr }) {
 export function PrResumen({ v, desk, onAll }: { v: Pr; desk: boolean; onAll?: () => void }) {
   const { E2, pp, es, nm } = v;
   const facts: [string, string, string][] = v.legal ? [
-    ["law", E2("LICENCIA", "LICENSE"), pp.lic ? nm(pp.lic.titulo) : pp.gente.some((p) => p.lic) ? E2("Verificada (de su equipo)", "Verified (team)") : E2("No declaró licencia", "No license declared")],
+    ["law", E2("LICENCIA", "LICENSE"), nm(licenciaDice(pp).dice)],
     ...(pp.cant ? [["ban", E2("NO PUEDE", "CANNOT"), nm(pp.cant)] as [string, string, string]] : []),
     ["language", E2("IDIOMAS", "LANGUAGES"), pp.langs.map((l) => (LANG(es)[l] ?? l)).join(" · ")],
     ["card", E2("PAGO", "PAYMENT"), `${E2("En la oficina", "At the office")}${pp.h.plan ? E2(" · plan de pagos", " · payment plan") : ""}`],
@@ -169,9 +169,9 @@ export function PrResumen({ v, desk, onAll }: { v: Pr; desk: boolean; onAll?: ()
     ["dollar", E2("PRESUPUESTO", "ESTIMATE"), pp.h.est ? E2("Antes de empezar · nada se cobra sin tu OK", "Before starting · nothing charged without your OK") : E2("Nada se cobra sin tu OK", "Nothing charged without your OK")],
     ["language", E2("IDIOMAS", "LANGUAGES"), pp.langs.map((l) => (LANG(es)[l] ?? l)).join(" · ")],
   ];
-  const pasos = v.legal ? [E2("Pide una consulta: te dicen qué opciones tienes y cuánto cuesta cada una.", "Book a consultation: they tell you your options and what each costs."), E2("Te dan el total por escrito: el honorario y lo del gobierno, por separado.", "You get the total in writing: the fee and the government fee, separately."),
+  const pasos = v.legal ? [pp.booking ? E2("Pide una consulta: te dicen qué opciones tienes y cuánto cuesta cada una.", "Book a consultation: they tell you your options and what each costs.") : E2("Llama para tu consulta: te dicen qué opciones tienes y cuánto cuesta cada una.", "Call for a consultation: they tell you your options and what each costs."), E2("Te dan el total por escrito: el honorario y lo del gobierno, por separado.", "You get the total in writing: the fee and the government fee, separately."),
     E2("Tú decides si lo contratas. Nadie te garantiza un resultado.", "You decide whether to hire. No one can guarantee a result."), E2("Pagas en la oficina; lo del gobierno lo pagas tú a la agencia.", "You pay at the office; the government fee goes from you to the agency.")]
-    : [E2("Pide una cita o pasa por el local.", "Book or stop by."), E2("Te dicen el precio antes de empezar.", "They tell you the price before starting."), E2("Nada se cobra sin tu OK.", "Nothing is charged without your OK."), E2("Pagas al recoger o al terminar.", "You pay at pickup or when done.")];
+    : [pp.booking ? E2("Pide una cita o pasa por el local.", "Book or stop by.") : E2("Llama o pasa por el local.", "Call or stop by."), E2("Te dicen el precio antes de empezar.", "They tell you the price before starting."), E2("Nada se cobra sin tu OK.", "Nothing is charged without your OK."), E2("Pagas al recoger o al terminar.", "You pay at pickup or when done.")];
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
@@ -207,7 +207,7 @@ export function PrRiel({ v, onCta }: { v: Pr; onCta: () => void }) {
         {v.riel.map((m) => <div key={m.k} className="min-w-0 rounded-[14px] bg-paper px-2.5 py-[11px]"><div className="font-mono text-[8.5px] font-bold tracking-[0.1em] text-ink/60">{m.k}</div><div className="mt-1.5 text-[13px] font-bold leading-[1.3]">{m.v}</div></div>)}
       </div>
       <div className="text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/60">{v.legal ? E2("Nadie te garantiza un resultado. El precio dice el total.", "No one can guarantee a result. The price shows the total.") : E2("Nada se cobra sin tu OK.", "Nothing is charged without your OK.")}</div>
-      <div className="flex">{v.soloSinCita ? <Button icon="pin" block onClick={v.llegar}>{E2("Cómo llegar", "Directions")}</Button> : <Button icon="calendar" block onClick={onCta}>Booking</Button>}</div>
+      <div className="flex">{v.soloSinCita ? <Button icon="pin" block onClick={v.llegar}>{E2("Cómo llegar", "Directions")}</Button> : v.pp.booking ? <Button icon="calendar" block onClick={onCta}>Booking</Button> : v.pp.negocio.telefono ? <Button icon="phone" block onClick={v.llamar}>{E2("Llamar", "Call")}</Button> : <Button block onClick={onCta}>{E2("Ver servicios", "See services")}</Button>}</div>
     </div>
   );
 }
@@ -220,7 +220,7 @@ export function PrBarra({ v, onCta }: { v: Pr; onCta: () => void }) {
         <div className="font-display text-[18px] font-extrabold leading-none tracking-[-0.02em]">{v.desde}</div>
         <div className="mt-1.5 truncate font-mono text-[9.5px] font-semibold tracking-[0.08em] text-ink/60">{`${v.riel[0]!.k} · ${v.riel[0]!.v}`.toUpperCase()}</div>
       </div>
-      {v.soloSinCita ? <Button icon="pin" onClick={v.llegar}>{E2("Cómo llegar", "Directions")}</Button> : <Button icon="calendar" onClick={onCta}>Booking</Button>}
+      {v.soloSinCita ? <Button icon="pin" onClick={v.llegar}>{E2("Cómo llegar", "Directions")}</Button> : v.pp.booking ? <Button icon="calendar" onClick={onCta}>Booking</Button> : v.pp.negocio.telefono ? <Button icon="phone" onClick={v.llamar}>{E2("Llamar", "Call")}</Button> : <Button onClick={onCta}>{E2("Ver servicios", "See services")}</Button>}
     </div>
   );
 }

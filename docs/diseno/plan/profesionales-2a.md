@@ -57,5 +57,26 @@ de la hora: no; dos veces: una; a la vez con «No llegó»: gana uno. 6. Total, 
 filtros. 10. Guardar el valor de fábrica lo publica. 11. Servicio sin quien lo tome: sin botón, y el servidor lo rechaza. 12. Con licencia de una sola persona, solo ella. 13. Alta con el catálogo apagado: servicios ocultos; con precio se pueden pedir. 14. La migración corre dos veces y crea una vez. 15. Licencia: el
 mismo texto en la ficha y al pedir. 16. Otra oficina o un miembro sin permiso no cambian nada; solo el equipo con permiso cambia el camino. 17. Lo de PR-1 sigue igual (`pro-salidas` entera). 18. ES y EN, teléfono y computadora.
 
+## Lo que cambió la revisión del plan (otro modelo, 13 hallazgos, todos aceptados; manda sobre lo de arriba)
+1. De una vez, «Sí pasó» y «Sí estuve» **terminan** la cita (`done/done`); no la reabren, porque el cierre de las 48 h la volvería a cerrar. Con «Sí estuve» queda escrito que no coinciden y no hay reseña verificada.
+2. `path` lo rellena la base con `caso` si llega vacío en Profesionales, y solo se rechaza en otra categoría: la app anterior guarda perfiles sin mandarlo.
+3. «De una vez» es una lista blanca: solo forma `fijo` **y** subcategoría `una_vez`. Sin perfil (las del abogado) es `caso`, y un servicio sin subcategoría también. Nada legal hereda el camino de la principal.
+4. La apostilla admite `fijo` desde esta pieza (sus sugeridos, en PR-2b). Contabilidad y nómina (22, 23) son `proyecto`; mensajería (53), `caso` hasta TR-8.
+5. Al reservar, el cliente manda el honorario y el gobierno que vio; si cambiaron, se rechaza y se le enseña el nuevo. `total_cents` es el honorario; lo del gobierno va aparte.
+6. Cada paso mira `details.camino`: «Pasó la consulta» rechaza una de una vez. Avisos propios, sin «total» ni «trámite».
+7. Dicen la verdad de una de una vez: Tu cita, la reserva, la reseña, Super Admin › Transacciones (con el precio reservado) y la Analítica (fuera del embudo de contratos).
+8. Mi cuenta: «Tu semana» no lee **ninguna** cita, de ningún rubro. Se arregla para todos; lo que espera total o está contratado va a «Pendiente de ti» y no a «pasadas».
+9. `said` se llena con lo que dice la auditoría de la herramienta; lo de muestra lo marca la semilla. `plan` y `urgente` se quitan de los filtros de quien no lo dijo.
+10. Entra la Ayuda de un caso abierta 12 meses (hoy, 7 días), que PR-1 dejó para aquí.
+11. Alta: servicios con su subcategoría y con el precio que escribió, sin vender, y solo si no tiene ninguno.
+12. Asignado a alguien que no recibe citas: «Llama a la oficina», no se le da a otro. Solo Profesionales; Salud queda igual.
+13. Sin migración de lo guardado al modo viejo: no hay ninguna oficina así y producción no está encendida.
+
+## Piezas (cada una se cierra sola)
+**A** textos (P5 1, 2, 4 y 5; CAT-8, 20, 21 y 22) · **B** pedir solo lo que se puede dar (P4 1 y 2) · **C** nada de fábrica (P3) · **D** caminos y citas de una vez (P1, P2) · **E** Mi cuenta · **F** alta y Ayuda de 12 meses. A, B y E no llevan migración.
+**E se achica:** «Tu semana» con las citas de todos los rubros ya está hecho en Hogar 2 (`claude/carril-hogar2`, H-7), sin integrar. No se repite: cuando esté en `main`, aquí solo se añade que una consulta en `consulted`, `quote` o `hired` cuente como próxima (`UP_MESA`) y salga en «Pendiente de ti» mientras espera el total o tu OK.
+De B queda para F: «Agrega 3 o más servicios» lleva a los que están sin precio.
+CAT-10 (Atrás pierde lo escrito) pasa en los formularios de todas las categorías: no se arregla solo aquí. La hora de «Pasó la consulta» ya la mira el servidor (PR-1); al entrar `yaEsHora` (S-70) se cambia por ella, y `licencia_vale` (S-58) sustituye la comparación propia cuando esté en `main`.
+
 Guardián propio (`guardianes/fragmentos/pro-caminos.mjs`): el camino se decide en un solo sitio; lo que no está en `said` no se pinta; la ficha y el motor usan la misma regla de quién atiende. Con su «al revés».
 Orden: dato y motor, panel, ficha y reserva, alta, Super Admin, ayuda («Una cita de una vez»). Revisión del plan por otro modelo antes de construir y una de dos miradas al final. Costo: 14 % de los tokens de la semana (cifra del plan grande).

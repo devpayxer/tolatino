@@ -1,12 +1,12 @@
 # La página de un profesional · A professional's page
 
-_Pantallas: la página de un negocio de Profesionales › Servicios y Resumen. Versión: 6 nov 2026. Audiencia: vecino. Tema: explorar._
+_Pantallas: la página de un negocio de Profesionales › Servicios y Resumen. Versión: 24 dic 2026. Audiencia: vecino. Tema: explorar._
 
 ## Qué hace
 - **El precio dice el total.** Un trámite de honorario fijo muestra el total y, aparte, el honorario y lo que se paga al
   gobierno: «$815 · HONORARIO $350 + GOBIERNO $465». En la hoja del servicio, **EL TOTAL** lo desglosa.
 - Consulta: «$75 · SE DESCUENTA SI LO CONTRATAS» o «Gratis». Por hora: «$200/hora · ESTIMADO 8–15 H». Por porcentaje:
-  «33 % · SOLO SI GANAS · SI NO, $0». «Se cotiza»: el total por escrito en la consulta. Si la oficina puso un precio de partida, lo ves
+  «33 % · DE LO QUE GANES · SOLO SI GANAS · SI NO, $0». «Se cotiza»: el total por escrito en la consulta. Si la oficina puso un precio de partida, lo ves
   como «Desde $25 por página»: es el más bajo, no el total.
 - **Abogados, inmigración, notarios, impuestos y finanzas:** «Nadie te garantiza un resultado», la licencia verificada y lo que
   no puede hacer. En «¿Con quién?» cada persona sale con su licencia.
@@ -15,13 +15,16 @@ _Pantallas: la página de un negocio de Profesionales › Servicios y Resumen. V
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| El botón dice «Llamar» en vez de «Booking» | Esa oficina no toma citas en línea, o nadie puede tomar ese servicio ahora. Se pide por teléfono. |
+| La licencia dice «En revisión» | La oficina la declaró y To'Latino todavía no la confirma. Cuando la confirma dice «verificada»; si no hay ninguna, «No declaró licencia». |
+| La oficina contesta «No puedo» | No pudo tomar tu cita. Puedes buscar otra hora o a otra persona. |
 | Cambia la tarifa del gobierno | El total de la página cambia; un total que ya te mandaron por escrito no. |
 | Alguien te promete un resultado | Desconfía: nadie puede prometer una visa, una green card, un reembolso ni ganar un caso. |
 | Pedir la consulta | «Elegir hora» → 3 pasos: **Tu trámite** (cómo la quieres: oficina, video o teléfono; tu situación; una nota), **día y hora**, **revisa y envía**. Hoy pagas $0. |
 | La nota | Solo la ve la oficina, va cifrada y se borra 30 días después. No escribas números de caso, A-number ni documentos (no se acepta). |
 | Los avisos a la oficina | Dicen quién pide y cuándo, nunca el trámite. |
 | Pasó la consulta | La oficina te manda **el total por escrito**: honorario, lo del gobierno (aparte, a la agencia), el crédito de la consulta y extras opcionales. Vale 30 días. |
-| Aceptar | «Aceptar y contratar» (con los extras que marques). Queda tu acuerdo con la fecha y la hora; ese total ya no cambia. Si la oficina manda una versión nueva mientras miras, te pide revisarla. |
+| Aceptar | «Aceptar y contratar» (con los extras que marques). Queda tu acuerdo con la fecha y la hora; ese total ya no cambia. Si la oficina manda una versión nueva mientras miras, te lo dice y te enseña la nueva; los extras que habías marcado se marcan otra vez. |
 | No contratar | «No, gracias · solo la consulta»: termina ahí; solo pagas la consulta. Si no decides en 30 días, el total vence. |
 | Contratado | «Tu trámite está en manos de…»; si algo cambia, te piden tu OK primero. Cuando termina, la oficina lo marca y puedes calificar. |
 | Pagos | Nada se cobra en la app: pagas a la oficina; lo del gobierno lo pagas tú a la agencia. |
@@ -30,6 +33,9 @@ _Pantallas: la página de un negocio de Profesionales › Servicios y Resumen. V
 - **Pasó la consulta** → **Mandar el total por escrito** (honorario, gobierno, horas estimadas, un extra opcional). El servidor
   calcula el total y el crédito de la consulta. Una versión nueva reemplaza a la anterior.
 - Cuando acepta: **Terminó el trámite**.
+- **Tu página dice «Llamar»:** nadie de tu equipo puede tomar citas, o no puede tomar ese servicio. **Lo que vendes › Citas** te dice cuál. Se
+  arregla en **Mi equipo**: enciende las citas de quien atiende. Si alguien tiene licencia verificada, solo esa persona las toma; y un
+  servicio marcado a una persona no se le da a otra.
 - **Lo que vendes › Servicios:** en «Se cotiza» puedes poner desde cuánto y por cada qué (página, hora, copia…). En un servicio tuyo es
   opcional: vacío, la página dice «Se cotiza». Un servicio de los sugeridos no sale en tu página hasta que le pones precio, también en «Se cotiza».
 **Consulta por video o teléfono:** el cliente te escribe en Mensajes y ahí acuerdan el enlace o la llamada; la app todavía no los manda sola.
@@ -42,7 +48,7 @@ próximos 14 días, o no recibes citas en línea, no sale.
 ### What it does
 - **The price shows the total.** A flat-fee case shows the total and, separately, the fee and what is paid to the government:
   «$815 · FEE $350 + GOVERNMENT $465». On the service sheet, **THE TOTAL** breaks it down.
-- Consultation: «$75 · CREDITED IF YOU HIRE» or «Free». Hourly: «$200/hour · ESTIMATE 8–15 H». Percentage: «33 % · ONLY IF YOU WIN · OTHERWISE
+- Consultation: «$75 · CREDITED IF YOU HIRE» or «Free». Hourly: «$200/hour · ESTIMATE 8–15 H». Percentage: «33% · OF WHAT YOU WIN · ONLY IF YOU WIN · IF NOT,
   $0». «Quoted»: the total in writing at the consultation. If the office set a starting price, you see it as «From $25 per page»: it is the
   lowest price, not the total.
 - **Lawyers, immigration, notaries, taxes and finance:** «Nobody can guarantee a result», the verified license and what they cannot do. In
@@ -50,6 +56,12 @@ próximos 14 días, o no recibes citas en línea, no sale.
 - **Other professionals** (repairs, printing, insurance, digital…): when it is ready, the warranty and «Nothing is charged without your OK».
 
 ### What happens in each case
+- **The button says «Call» instead of «Booking»:** that office does not take online bookings, or no one can take that service right now. You
+  book by phone.
+- **The license says «Under review»:** the office declared it and To'Latino has not confirmed it yet. Once confirmed it says «verified»; if
+  there is none, «No license declared».
+- **The office replies «Can't»:** they could not take your booking. You can look for another time or another person.
+- **A new total arrives while you are looking:** we tell you and show the new one; tick the extras again.
 - **The government fee changes:** the page total changes; a total already sent to you in writing does not.
 - **Someone promises you a result:** be careful: nobody can promise a visa, a green card, a refund or winning a case.
 - **Booking the consultation:** «Pick a time» → 3 steps: **Your case** (office, video or phone; your situation; a note), **day and time**,
@@ -64,6 +76,9 @@ próximos 14 días, o no recibes citas en línea, no sale.
 ### For the office (Dashboard › Today › the consultation)
 **Consultation done** → **Send the total in writing** (fee, government, estimated hours, an optional extra). The server calculates the total
 and the consultation credit; a new version replaces the old one. When accepted: **Case finished**.
+**Your page says «Call»:** no one on your team can take bookings, or not for that service. **What you sell › Bookings** tells you which. Fix it in
+**My team**: turn on bookings for whoever sees clients. If someone has a verified license, only they take them; and a service assigned to one
+person is not given to another.
 **What you sell › Services:** on a «Quoted» service you can set a starting price and what it is per (page, hour, copy…). On a service you
 created it is optional: left empty, the page says «Quoted». A suggested service does not show on your page until you set a price, also when it is «Quoted».
 **Video or phone consultation:** the client messages you and you agree there on the link or the call; the app does not send them by itself yet.

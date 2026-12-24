@@ -8,7 +8,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import { esGratis } from "@/lib/total-servicio";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { HorasSalud } from "@/lib/citas-salud";
-import { precioPro, soloSiGanas, usd } from "@/lib/pro-comun";
+import { licenciaDice, precioPro, soloSiGanas, usd } from "@/lib/pro-comun";
 import type { ProPublico } from "@/lib/pro-publico";
 import { horasDeTramite, pedirTramite } from "./acciones";
 import { uuid } from "@/lib/uuid";
@@ -38,8 +38,8 @@ export function Tramite({ pp, svcId, con0, notaDias, es, yo }: { pp: ProPublico;
   const remoto = modo === "video" || modo === "telefono";
   useEffect(() => { let vivo = true; setCargando(true); void horasDeTramite(pp.negocio.id, s.id, con, i, remoto).then((x) => { if (!vivo) return; setHoras(x); setCargando(false); if (x && i === 0 && !x.sl.some((h) => h.free) && x.sig) setI(x.sig.i); }); return () => { vivo = false; }; }, [pp.negocio.id, s.id, con, i, remoto]);
 
-  const P = precioPro(s, es, pp.h.kind), gente = pp.gente.filter((p) => !s.who.length || s.who.includes(p.id)), prof = con !== "any" ? gente.find((p) => p.id === con) ?? null : null;
-  const licL = prof?.lic ? nm(prof.lic) : pp.lic ? nm(pp.lic.titulo) : (() => { const g = gente.find((p) => p.lic)?.lic; return g ? nm(g) : null; })();
+  const P = precioPro(s, es, pp.h.kind), gente = pp.gente.filter((p) => s.toma.includes(p.id)), prof = con !== "any" ? gente.find((p) => p.id === con) ?? null : null;
+  const LIC = licenciaDice(pp, prof?.lic), licL = LIC.titulo ? nm(LIC.titulo) : null; // la misma función que la ficha
   const ymd = H?.dias[i]?.ymd ?? "", diaL = ymd ? `${DL(es)[new Date(`${ymd}T12:00:00Z`).getUTCDay()]} ${Number(ymd.slice(8))}` : "";
   const dias = (H?.dias ?? []).map((d) => ({ id: `d${d.i}`, dow: d.i === 0 ? E2("HOY", "TODAY") : DOW(es)[d.dow], num: d.num, off: d.off }));
   const slots = (H?.sl ?? []).map((h) => ({ t: horaL(h.m), taken: !h.free, m: h.m })), hayLibres = slots.some((x) => !x.taken);
@@ -61,7 +61,7 @@ export function Tramite({ pp, svcId, con0, notaDias, es, yo }: { pp: ProPublico;
     if ("hora" in r && r.hora) { setH(null); setPaso(1); void horasDeTramite(pp.negocio.id, s.id, con, i, remoto).then(setHoras); }
   };
   const sigue = () => { if (!okPaso) return; if (paso === 2) return void enviar(); setPaso(paso + 1); window.scrollTo({ top: 0 }); };
-  const T = [E2("Tu trámite", "Your case"), E2("Día y hora", "Day and time"), E2("Revisa y envía", "Review and send")];
+  const T = [legal ? E2("Tu trámite", "Your case") : E2("Lo que necesitas", "What you need"), E2("Día y hora", "Day and time"), E2("Revisa y envía", "Review and send")];
   const radio = (on: boolean, t: string, sub: string, onClick: () => void, key: string) => (
     <button key={key} type="button" role="radio" aria-checked={on} onClick={onClick} className={`flex items-center gap-3 rounded-[14px] px-3.5 py-3 text-left ${on ? "border-[1.5px] border-ink" : "border border-ink/10"}`}>
       <span className={`box-border h-5 w-5 flex-none rounded-full ${on ? "border-[6px] border-ink" : "border-[1.5px] border-ink/25"}`} />
@@ -73,7 +73,7 @@ export function Tramite({ pp, svcId, con0, notaDias, es, yo }: { pp: ProPublico;
       {legal && (
         <div className="rounded-[14px] bg-paper px-3.5 py-3">
           <div className={K}>{E2("¿PUEDE HACERLO POR LEY?", "ARE THEY ALLOWED BY LAW?")}</div>
-          <div className="mt-1.5 text-[13.5px] font-bold">{licL ? `${licL} · ${E2("verificada", "verified")}` : E2("No declaró licencia", "No license declared")}</div>
+          <div className="mt-1.5 text-[13.5px] font-bold">{nm(LIC.dice)}</div>
           {pp.cant && <div className="mt-1 text-[12px] font-medium text-ink/60">{E2("No puede: ", "Cannot: ")}{nm(pp.cant)}</div>}
         </div>)}
       <div><div className={K}>{E2("¿CÓMO QUIERES LA CONSULTA?", "HOW DO YOU WANT THE CONSULTATION?")}</div>
@@ -83,8 +83,9 @@ export function Tramite({ pp, svcId, con0, notaDias, es, yo }: { pp: ProPublico;
         {sit === "fecha" && <div className="mt-2 rounded-[12px] bg-pro/[.14] px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-pro-ink">{E2("Escribe la fecha límite en la nota. Si es en menos de 3 días, llama también a la oficina.", "Write the deadline in the note. If it is within 3 days, also call the office.")}</div>}</div>}
       <div>
         <div className="flex justify-between gap-2.5"><span className={K}>{E2("NOTA PARA LA OFICINA · OPCIONAL", "NOTE FOR THE OFFICE · OPTIONAL")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{nota.length}/300</span></div>
-        <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 300))} rows={3} aria-label={E2("Nota para la oficina", "Note for the office")} placeholder={E2("Ej.: es para renovar; vence en noviembre", "E.g. it is a renewal; it expires in November")} className="mt-2 box-border w-full resize-none rounded-[13px] border border-ink/[.12] px-[13px] py-[11px] text-[13px] font-medium leading-[1.5] outline-none" />
-        <div className="mt-1.5 text-[11.5px] font-medium leading-[1.45] text-ink/60">{E2(`Solo lo ve la oficina; nunca sale en reseñas. No escribas números de caso, A-number ni documentos. Se borra ${diasTxt(notaDias, true)} después.`, `Only the office sees it; never in reviews. Do not write case numbers, A-numbers or documents. Deleted ${diasTxt(notaDias, false)} later.`)}</div>
+        <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 300))} rows={3} aria-label={E2("Nota para la oficina", "Note for the office")} placeholder={legal ? E2("Ej.: es para renovar; vence en noviembre", "E.g. it is a renewal; it expires in November") : E2("Ej.: qué necesitas y para cuándo", "E.g. what you need and by when")} className="mt-2 box-border w-full resize-none rounded-[13px] border border-ink/[.12] px-[13px] py-[11px] text-[13px] font-medium leading-[1.5] outline-none" />
+        <div className="mt-1.5 text-[11.5px] font-medium leading-[1.45] text-ink/60">{legal ? E2(`Solo lo ve la oficina; nunca sale en reseñas. No escribas números de caso, A-number ni documentos. Se borra ${diasTxt(notaDias, true)} después.`, `Only the office sees it; never in reviews. Do not write case numbers, A-numbers or documents. Deleted ${diasTxt(notaDias, false)} later.`)
+          : E2(`Solo lo ve el negocio; nunca sale en reseñas. No escribas claves, teléfonos ni documentos. Se borra ${diasTxt(notaDias, true)} después.`, `Only the business sees it; never in reviews. Do not write passwords, phone numbers or documents. Deleted ${diasTxt(notaDias, false)} later.`)}</div>
       </div>
     </div>
   );
@@ -99,8 +100,9 @@ export function Tramite({ pp, svcId, con0, notaDias, es, yo }: { pp: ProPublico;
         <div aria-busy={cargando}><div className={K}>{E2("HORA", "TIME")}</div><div className="mt-[9px] grid"><TimeSlots slots={slots.map(({ t, taken }) => ({ t, taken }))} selected={hSel != null ? horaL(hSel) : ""} onSelect={(t: string) => { const x = slots.find((z) => z.t === t && !z.taken); if (x) setH(x.m); }} /></div></div>
       ) : (
         <div className="flex flex-col gap-2.5 rounded-[15px] bg-paper px-[15px] py-3.5">
-          <div className="text-[13.5px] font-bold leading-[1.4]">{H ? E2("Ese día no hay consulta. Elige otro.", "No consultations that day. Pick another.") : E2("No hay horas para pedir en línea. Llama a la oficina.", "No times to book online. Call the office.")}</div>
+          <div className="text-[13.5px] font-bold leading-[1.4]">{H?.sig || H?.dias.some((d) => !d.off) ? E2("Ese día no hay consulta. Elige otro.", "No consultations that day. Pick another.") : E2("No hay horas para pedir en línea. Llama a la oficina.", "No times to book online. Call the office.")}</div>
           {H?.sig && <button type="button" onClick={() => { setI(H.sig!.i); setH(null); }} className="inline-flex min-h-11 items-center text-left text-[12.5px] font-bold text-action">{E2(`Ver el siguiente día libre · desde las ${horaL(H.sig.m)}`, `See the next open day · from ${horaL(H.sig.m)}`)}</button>}
+          {!H?.dias.some((d) => !d.off) && pp.negocio.telefono && <div className="flex"><Button block variant="secondary" icon="phone" onClick={() => { location.href = `tel:${pp.negocio.telefono}`; }}>{E2("Llamar a la oficina", "Call the office")}</Button></div>}
         </div>)}
       {hSel != null && <div className="text-[12.5px] font-bold">{cuandoL}</div>}
     </div>
@@ -131,8 +133,8 @@ export function Tramite({ pp, svcId, con0, notaDias, es, yo }: { pp: ProPublico;
     <div className={`flex flex-col gap-2.5 p-4 ${caja}`}>
       <div className={K}>{E2("BUENO SABER", "GOOD TO KNOW")}</div>
       {[E2("Cancelar es gratis.", "Canceling is free."), E2("Antes de contratar, la oficina te da el total por escrito. Nada se cobra sin tu OK.", "Before hiring, the office gives you the total in writing. Nothing is charged without your OK."),
-        remoto ? E2("Escríbele a la oficina en Mensajes para acordar el enlace o la llamada.", "Message the office to agree on the link or the call.") : E2("Trae tu identificación y los papeles de tu trámite.", "Bring your ID and the papers for your case."),
-        legal ? E2("To’Latino no da consejo legal. Nadie te garantiza un resultado.", "To’Latino does not give legal advice. No one can guarantee a result.") : E2("Nada se cobra sin tu OK.", "Nothing is charged without your OK.")]
+        remoto ? E2("Escríbele a la oficina en Mensajes para acordar el enlace o la llamada.", "Message the office to agree on the link or the call.") : legal ? E2("Trae tu identificación y los papeles de tu trámite.", "Bring your ID and the papers for your case.") : E2("Trae lo que quieras que vean o arreglen.", "Bring whatever you want them to look at or fix."),
+        legal ? E2("To’Latino no da consejo legal. Nadie te garantiza un resultado.", "To’Latino does not give legal advice. No one can guarantee a result.") : ""].filter(Boolean)
         .map((t) => <div key={t} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.5] text-ink/70"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open)" /></span>{t}</div>)}
       <div role="switch" aria-checked={sms} aria-label={E2("Avisos", "Alerts")} tabIndex={0} onClick={() => setSms(!sms)} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setSms(!sms); } }} className="mt-1 flex cursor-pointer items-center gap-3 border-t border-ink/[.07] pt-3.5">
         <div className="min-w-0 flex-1"><div className="text-[13.5px] font-bold">{E2("Avisos", "Alerts")}</div><div className="mt-0.5 text-[12px] font-medium leading-[1.45] text-ink/60">{E2("Te avisamos cuando confirmen y el día antes.", "We let you know when confirmed and the day before.")}</div></div>

@@ -267,6 +267,7 @@ export type SvcPanel = {
   model: "emp" | "comm" | "chair"; rent: number | null; comm: number | null;
   secciones: { id: string; name: Bi; sort: number }[]; servicios: Servicio[]; gente: Persona[]; pol: Politica;
   on: boolean; off: { svc: string | null; citas: string | null };
+  sinQuien?: string[] | null; // PR-2a · Profesionales: los servicios de la página que nadie puede tomar (quienToma); null = con las citas apagadas no aplica
   sp: HerrSP | null; // Tu herramienta de Doctores y Profesionales (4h-2)
   fiesta: import("./fiestas-comun").HerrFiesta | null; // Tu herramienta de Fiestas (4t)
   trans: import("./transporte-comun").HerrTrans | null; // Tu herramienta de Transporte (4w)
@@ -303,7 +304,10 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
       `select auto_approve as auto, response_min as resp, deposit_cents as dep, cancel_free_h as cxh, tolerance_min as tol, staff_pick as pick, expires_h as exp, close_cut_min as corte from booking_policies where business_id = $1`, [negocio]),
   ]);
   const x = b.rows[0]!, off = x.off ?? {}, rub = rubroSP(x.cat);
+  const toman = x.cat === "NEG-PRO" ? await (await import("./citas-salud")).tomanSP(negocio, "NEG-PRO") : null;
+  const hacen = (id: string) => H.rows.filter((h) => h.item === id).map((h) => h.member);
   return {
+    sinQuien: toman ? I.rows.filter((s) => !s.extra && !s.oculto && s.adm == null && s.k !== "walk" && !toman(hacen(s.id)).length).map((s) => s.id) : null,
     rubro: rubroSvc(x.cat), sp: rub ? await herramientaSP(negocio, rub) : null, fiesta: x.cat === "NEG-FIESTA" ? await (await import("./fiestas")).herramientaFiesta(negocio) : null, trans: x.cat === "NEG-TRANS" ? await (await import("./transporte")).herramientaTrans(negocio) : null,
     noche: x.cat === "NEG-NOCHE" ? await (await import("./noche")).herramientaNoche(negocio) : null, edu: x.cat === "NEG-EDU" ? await (await import("./edu")).herramientaEdu(negocio) : null,
     ninos: x.cat === "NEG-NINOS" ? await (await import("./ninos")).herramientaNinos(negocio) : null,
