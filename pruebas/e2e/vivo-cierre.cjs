@@ -30,7 +30,8 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
     const PAS = cargarApp('apps/web/lib/pagos/pasarela.ts', { 'apps/web/lib/db.ts': D }), cp = PAS.pasarela.cuentaPagos.bind(PAS.pasarela);
     PAS.pasarela.cuentaPagos = async (a, p) => { pausas.push([a, p]); return cp(a, p); };
     const auditar = (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`, [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, J(a.before ?? null), J(a.after ?? null), a.reason ?? null]);
-    const ST = { 'apps/web/lib/db.ts': D, 'apps/web/lib/pagos/pasarela.ts': PAS, 'next/cache': { revalidatePath() {} }, 'next/headers': { headers: async () => new Headers(), cookies: async () => ({ get: () => undefined }) }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/admin.ts': { staff: async () => SES, auditar } };
+    const TARRO = new Map(); // las cookies de este aparato (el código queda atado a él, S-94)
+    const ST = { 'apps/web/lib/db.ts': D, 'apps/web/lib/pagos/pasarela.ts': PAS, 'next/cache': { revalidatePath() {} }, 'next/headers': { headers: async () => new Headers(), cookies: async () => ({ get: (k) => (TARRO.has(k) ? { value: TARRO.get(k) } : undefined), set: (k, v) => TARRO.set(k, v) }) }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/admin.ts': { staff: async () => SES, auditar } };
     return (f) => cargarApp(`apps/web/${f}.ts`, ST);
   };
   const LA = proceso(A), LB = proceso(B), q = async (t, p) => (await O.query(t, p)).rows, v1 = async (t, p) => (await q(t, p))[0];
