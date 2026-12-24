@@ -7,6 +7,9 @@ import { paginaCambiar } from "@/lib/cambio-cita";
 import { misTarjetas, modoDeNegocio } from "@/lib/cobros";
 import { askServicio, edadMinima, subsDeNota } from "@/lib/catalogo-sub";
 import { notaEjemplo } from "@/lib/nota-ejemplo";
+import { db } from "@/lib/db";
+import { misDirecciones } from "@/lib/direcciones";
+import { dirsCarro } from "@/lib/lugar-auto";
 import { Booking } from "./Booking";
 import { llave } from "@/lib/llaves-proveedores";
 import { titulo } from "@/lib/titulo";
@@ -28,7 +31,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!cp) notFound();
   if (cambiar) { sp.s = cambiar.svcId ?? undefined; sp.o = cambiar.optIdx; sp.a = cambiar.addIds.join(","); sp.con = cambiar.mid ?? undefined; }
   const s = cp.servicios.find((x) => x.id === sp.s);
-  if ((!cp.can && !(cambiar && cp.off === "tope")) || !s) redirect(`/n/${id}?tab=svc`);
+  if ((!cp.can && !(cambiar && (cp.off === "tope" || cp.off === "radio"))) || !s) redirect(`/n/${id}?tab=svc`);
   const opts: Record<string, number> = {};
   for (const par of String(sp.o ?? "").split(",")) { const m = /^([0-2])-([0-4])$/.exec(par); if (m && s.opts[Number(m[1])]?.o[Number(m[2])]) opts[m[1]!] = Number(m[2]); }
   if (s.opts.some((_, gi) => opts[String(gi)] == null)) redirect(`/n/${id}?tab=svc`);
@@ -42,10 +45,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const pago = u && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: [] } : null;
   // S-1 · Lo que pide el perfil de la subcategoría de este servicio, sus preguntas y la edad mínima; al cambiar de hora no se vuelve a preguntar.
   const [pide, edadMin, subs] = cambiar ? [null, 0, []] : await Promise.all([askServicio(id, s.id), edadMinima(id, [s.id, ...adds]), subsDeNota(id, s.id)]);
+  // BEL-4 · A domicilio: sus direcciones, cada una con si queda en la zona del negocio (sin el punto). Al cambiar una cita, su lugar no se toca.
+  const dirs = cp.dom && u && !cambiar ? await dirsCarro(db(), u.id, id, await misDirecciones(u.id)) : [];
   return (
-    <Booking cp={cp} svcId={s.id} pide={pide} edadMin={edadMin} ejemplo={notaEjemplo(subs)} inicial={{ opts, adds, con, ...(cambiar ? {} : diaHora(sp.i, sp.h)) }} es={lang === "es"} pago={pago}
+    <Booking cp={cp} dirs={dirs} svcId={s.id} pide={pide} edadMin={edadMin} ejemplo={notaEjemplo(subs)} inicial={{ opts, adds, con, ...(cambiar ? {} : diaHora(sp.i, sp.h)) }} es={lang === "es"} pago={pago}
       yo={u?.first_name ? { nombre: [u.first_name, u.last_name].filter(Boolean).join(" "), tel: u.phone } : null}
-      cambiar={cambiar ? { numero: cambiar.numero, st: cambiar.st as "pend" | "ok", dep: cambiar.dep, i: cambiar.i, m: cambiar.m, total: cambiar.total, dur: cambiar.dur, para: cambiar.para, nombre: cambiar.nombre, edad: cambiar.edad, nota: cambiar.nota ?? "", van: otras?.van ?? [], noVan: otras?.noVan ?? [], nino: cambiar.para === "kid", tarde: cambioTarde({ status: cambiar.st === "ok" ? "confirmed" : "pending", mins: cambiar.mins }, cambiar.cxh) } : null} />
+      cambiar={cambiar ? { numero: cambiar.numero, st: cambiar.st as "pend" | "ok", dep: cambiar.dep, i: cambiar.i, m: cambiar.m, total: cambiar.total, dur: cambiar.dur, para: cambiar.para, nombre: cambiar.nombre, edad: cambiar.edad, nota: cambiar.nota ?? "", van: otras?.van ?? [], noVan: otras?.noVan ?? [], dom: cambiar.dom, lugar: cambiar.lugar ? `${cambiar.lugar.texto}${cambiar.lugar.ref ? ` · ${cambiar.lugar.ref}` : ""}` : null, nino: cambiar.para === "kid", tarde: cambioTarde({ status: cambiar.st === "ok" ? "confirmed" : "pending", mins: cambiar.mins }, cambiar.cxh) } : null} />
   );
 }
 

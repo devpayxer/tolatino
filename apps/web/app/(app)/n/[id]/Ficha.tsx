@@ -84,7 +84,7 @@ export function Ficha({ puestos, f, t, menu, rsv, svc, ofi, salud, prof, merc, f
   // Reseñas: en el Resumen siempre; en Pro, además su pestaña (siempre visible, como el Resumen).
   const rs = useResenas(resenas, f.id, sesion, es);
   // Servicios y citas (Belleza): pestaña en Pro, lista en el Resumen, columna en escritorio, la hoja y la barra.
-  const sv = useSvc(svc, es, silla?.miembro ?? null);
+  const sv = useSvc(svc, es, silla?.miembro ?? null, f.mensajes);
   // Servicios de Auto y Hogar (Fase 4 · 4b): la misma pestaña, la hoja con Tu vehículo o Tu casa.
   const ov = useOficio(ofi ?? null, es, sesion, tienda && (tienda.L.length || tienda.V.length) ? () => setTab("shop") : undefined, !!tienda?.V.some((x) => x.size));
   // Doctores (Fase 4 · 4i): la misma pestaña con «Tu seguro» y el precio según el seguro de la persona.

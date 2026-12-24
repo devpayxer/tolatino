@@ -1,6 +1,7 @@
 "use server";
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { ENTORNO } from "@/lib/entorno";
+import { entradaLugar } from "@/lib/lugar-auto";
 import { alertaDe, alertaHora, avisarCitaNueva, enviarCita, horasCita, idCita, proximas, type CitaIn } from "@/lib/citas";
 import { avisarCambioPedido, avisarCitaMovida } from "@/lib/citas-flujo";
 import { plazoAntesDeEnviar, type PlazoCita } from "@/lib/plazo-negocio";
@@ -42,12 +43,12 @@ export async function proximasHoras(negocio: string, dur?: number) {
   return proximas(negocio, Math.max(10, Math.min(480, Math.floor(Number(dur)) || 40)));
 }
 
-export async function pedirCita(negocio: string, f: CitaIn): Promise<{ ok: true; numero: string; st: "pend" | "ok"; cambio?: "pend" } | { ok: false; msg: Bi; entrar?: true; tarjeta?: true; hora?: true; persona?: true }> {
+export async function pedirCita(negocio: string, f: CitaIn): Promise<{ ok: true; numero: string; st: "pend" | "ok"; cambio?: "pend" } | { ok: false; msg: Bi; entrar?: true; tarjeta?: true; hora?: true; persona?: true; lugar?: true }> {
   if (!(await mismoOrigen())) return { ok: false, msg: NO_ORIGEN };
   const u = await yo();
   if (!u?.first_name) return { ok: false, entrar: true, msg: { es: "Entra para pedir tu cita.", en: "Sign in to book." } };
   if (typeof negocio !== "string" || !ID.test(negocio) || !f || typeof f !== "object") return { ok: false, msg: { es: "Ese negocio no existe.", en: "That business does not exist." } };
-  const r = await enviarCita(u.id, negocio, { ...f, ...limpio(f), cambiar: typeof f.cambiar === "string" && /^C-\d{1,10}$/.test(f.cambiar) ? f.cambiar : null }, ENTORNO);
+  const r = await enviarCita(u.id, negocio, { ...f, ...limpio(f), donde: f.donde === "dom" ? "dom" : f.donde === "local" ? "local" : undefined, lugar: entradaLugar(f.lugar), cambiar: typeof f.cambiar === "string" && /^C-\d{1,10}$/.test(f.cambiar) ? f.cambiar : null }, ENTORNO);
   if (r.ok && r.cambio) await avisarCambioPedido(r.numero).catch(() => undefined);
   else if (r.ok && r.movida) await avisarCitaMovida(r.numero).catch(() => undefined);
   else if (r.ok && !f.cambiar) await avisarCitaNueva(r.numero, u.first_name).catch(() => undefined);

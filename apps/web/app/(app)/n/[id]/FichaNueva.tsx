@@ -106,7 +106,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
   const router = useRouter();
   let f = f0;
   const cfg0 = CFG_FICHA[f.cat]!;
-  const sv = useSvc(svc, es);
+  const sv = useSvc(svc, es, null, f.mensajes);
   // C-006 · Las demás categorías: sus mismas piezas (pestaña, hoja, barra y columna) dentro de la ficha nueva; la lógica no cambia.
   const [entrar, setEntrar] = useState(false);
   const pagar = () => { if (sesion) router.push(`/n/${f.id}/pagar`); else setEntrar(true); };
@@ -305,13 +305,13 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
     if (porContrato) return { eyebrow: f.hoy.eyebrow, title: f.hoy.title, cols: [] as { k: string; v: string }[] };
     if (!sv) return { eyebrow: f.hoy.eyebrow, title: vende?.hoy?.title || f.hoy.sub || f.subsLinea || L(cfg.title), cols: vende?.hoy?.cols ?? f.hoy.cols };
     const cp = sv.cp, todosAuto = cp.gente.length > 0 && cp.gente.every((p) => p.auto), resp = Math.min(...cp.gente.map((p) => p.resp).concat(cp.pol.resp));
-    const title = !cp.can ? (cp.off === "apagado" ? E2("Sin cita: llegas y esperas turno", "Walk-in: come in and wait your turn") : E2("Pide tu hora por teléfono", "Call for your time"))
+    const title = !cp.can ? (cp.off === "apagado" ? E2("Sin cita: llegas y esperas turno", "Walk-in: come in and wait your turn") : sv.escribir ? E2("Va a domicilio: escríbele", "Goes to your place: message them") : E2("Pide tu hora por teléfono", "Call for your time"))
       : todosAuto ? E2("Confirman al instante", "Instant confirmation") : !cp.abierto ? E2("Contestan al abrir", "They reply once open") : E2(`Responden en ~${resp >= 60 ? `${Math.round(resp / 60)} h` : `${resp} min`}`, `Reply in ~${resp >= 60 ? `${Math.round(resp / 60)} h` : `${resp} min`}`);
     const deps = [...new Set(cp.gente.map((p) => p.dep))];
     const cols = [
       ...(cp.can ? [{ k: E2("DEPÓSITO", "DEPOSIT"), v: deps.length === 1 ? (deps[0] ? dinero(deps[0]) : E2("No pide", "None")) : `${E2("Hasta ", "Up to ")}${dinero(Math.max(...deps))}` }] : []),
       ...(verEquipo.length ? [{ k: L(cfg.staffTab), v: `${verEquipo.length} ${verEquipo.length === 1 ? sv.w.uno : sv.w.varios}` }] : []),
-      { k: E2("PAGO", "PAYMENT"), v: E2("En el local", "In store") },
+      { k: E2("PAGO", "PAYMENT"), v: cp.dom === "solo" || cp.off === "radio" ? E2("A domicilio", "At your place") : E2("En el local", "In store") },
     ].slice(0, 3);
     return { eyebrow: f.hoy.eyebrow, title, cols };
   }, [sv, f, es]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -329,7 +329,7 @@ export function FichaNueva({ puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof
     title: sv.desde ? `${E2("Desde", "From")} ${dinero(sv.desde)}` : L(cfg.title),
     sub: primera ? `${E2("PRÓXIMA HORA", "NEXT OPENING")} · ${sv.nxL(primera)}${sv.silla || gente.length > 1 ? ` ${E2("CON", "WITH")} ${primera.who}` : ""}`.toUpperCase() : E2("PRÓXIMA HORA · MAÑANA", "NEXT OPENING · TOMORROW"),
     cta: L(cfg.cta), go: () => abrirReserva(),
-  } : llamar ? { title: hoy.title, sub: (f.telefono ?? "").toUpperCase(), cta: E2("Llamar", "Call"), go: llamar } : null;
+  } : sv?.escribir ? { title: hoy.title, sub: "", cta: E2("Escríbele", "Message"), go: sv.escribir } : llamar ? { title: hoy.title, sub: (f.telefono ?? "").toUpperCase(), cta: E2("Llamar", "Call"), go: llamar } : null;
 
   llamarR.current = llamar ?? (() => undefined); escribirR.current = escribir ?? (() => undefined); llegarR.current = llegar ?? (() => undefined);
 
@@ -853,6 +853,7 @@ function TarjetaCita({ v, cfg, es, dsk, setDsk, pulso, staffBook, grupos, onVer 
     <div className="rounded-[22px] border border-ink/[.08] bg-white p-5 shadow-[var(--shadow-float)]">
       <div className="font-display text-[22px] font-extrabold leading-[1.1] tracking-[-0.035em]">{L(cfg.cta)}</div>
       <div className="mt-2 text-[13px] font-medium leading-[1.55] text-ink/60">{v.nota}</div>
+      {v.escribir && <div className="mt-4 flex"><Button icon="chat" block onClick={v.escribir}>{E2("Escríbele", "Message")}</Button></div>}
     </div>
   );
   const falta = !s ? E2("Elige un servicio", "Choose a service") : v.silla && !dsk.who ? E2("Elige con quién", "Choose who") : !listo ? E2("Elige las opciones", "Choose the options") : P && !P.ok ? E2("Elige otra opción", "Choose another option") : dsk.h == null ? E2("Elige una hora", "Choose a time") : "";

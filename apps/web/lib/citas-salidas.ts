@@ -51,9 +51,15 @@ export const SALIDA_SQL = `${CONFIRMO_TARDE} as conf_tarde, ${cfgSql("cita_sinma
 export const LLEGUE_ANTES_MIN = 60;
 const ESPERA_MIN = 15;
 
-/* La cita va a donde está el cliente: Hogar siempre, y Auto cuando se pidió a domicilio (details.dom). La de taller de Auto no. */
+/* La cita va a donde está el cliente: Hogar siempre, y Auto cuando se pidió a domicilio (details.dom). La de taller de Auto no. Estas llegan en una franja de 2 h y marcan «Voy en camino». */
 export const aDom = (det: Record<string, unknown> | null | undefined) => det?.rubro === "hogar" || (det?.rubro === "auto" && det?.dom === true);
-const DOM_SQL = `(o.details->>'rubro' = 'hogar' or (o.details->>'rubro' = 'auto' and o.details->>'dom' = 'true'))`;
+/* BEL-4 · Las de aDom y además Belleza a domicilio (details.dom, sin rubro), que va a su hora exacta: ni franja ni «Voy en camino». Es lo que se pregunta para «No llegó» y para no dar la dirección del local. */
+export const bellDom = (det: Record<string, unknown> | null | undefined) => det?.dom === true && !det?.rubro;
+export const vaAlCliente = (det: Record<string, unknown> | null | undefined) => aDom(det) || bellDom(det);
+/* BEL-4 · Los avisos de una cita de Belleza a domicilio lo dicen junto a la hora o al servicio; nunca llevan la dirección. */
+export const horaDom = (hora: string, dom: boolean): string | Bi => (dom ? { es: `${hora}, a domicilio`, en: `${hora}, at your place` } : hora);
+export const svcDom = (s: Bi, dom: boolean): Bi => (dom ? { es: `${s.es} a domicilio`, en: `${s.en || s.es} at the client's place` } : s);
+const DOM_SQL = `(coalesce(o.details->>'rubro', '') = 'hogar' or coalesce(o.details->>'dom', '') = 'true')`;
 
 /* ── Mover la hora ── */
 /* La visita a la casa guarda el fin de su franja de 2 h (details.win): al mover la hora se mueve con ella ($3 = los minutos de la hora nueva). */
@@ -121,7 +127,7 @@ export type Salida = {
 type ParaSalir = { status: string; detail: string | null; det: Record<string, unknown>; mins_to: number; cxh: number; conf_tarde: boolean; fin: number; nl_min: number; dep: number; pay: string | null; amount: number | null; refunded: number | null };
 export function alCancelar(o: ParaSalir): Salida {
   const conf = o.status === "confirmed", d = o.detail ?? "", road = conf && d === "road";
-  const razon = !conf ? "solicitud" : aDom(o.det) && (!d || road) && o.fin >= o.nl_min ? "no_llego" : road ? "camino" : o.mins_to >= o.cxh * 60 ? "a_tiempo" : o.conf_tarde && o.mins_to > 0 ? "confirmo_tarde" : "tarde"; // pasada la hora ya no: no presentarse sigue costando lo mismo
+  const razon = !conf ? "solicitud" : bellDom(o.det) && !d && o.fin >= o.nl_min ? "no_llego" : aDom(o.det) && (!d || road) && o.fin >= o.nl_min ? "no_llego" : road ? "camino" : o.mins_to >= o.cxh * 60 ? "a_tiempo" : o.conf_tarde && o.mins_to > 0 ? "confirmo_tarde" : "tarde"; // pasada la hora ya no: no presentarse sigue costando lo mismo
   const cobrado = o.pay === "captured" || o.pay === "partially_refunded" ? Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0)) : 0;
   const pierde = (razon === "tarde" || razon === "camino") && o.dep > 0 && cobrado > 0;
   // Profesionales: pasada la hora ya no se cancela; la oficina marca qué pasó, y si no atendió, está la Ayuda.
@@ -130,7 +136,7 @@ export function alCancelar(o: ParaSalir): Salida {
 }
 /* «No llegó» del cliente, para la pantalla: null si no aplica (no es a domicilio, no está confirmada o ya llegaron). */
 export const noLlegoVista = (o: ParaSalir & { nl_h: string }): { puede: boolean; desde: string } | null =>
-  (aDom(o.det) && o.status === "confirmed" && ["", "road"].includes(o.detail ?? "") ? { puede: o.fin >= o.nl_min, desde: o.nl_h } : null);
+  (vaAlCliente(o.det) && o.status === "confirmed" && ["", "road"].includes(o.detail ?? "") ? { puede: o.fin >= o.nl_min, desde: o.nl_h } : null);
 
 /* Todo lo pagado vuelve. Lo retenido se suelta; si al soltarlo resulta que ya estaba cobrado, se devuelve, con la misma llave (una sola devolución). */
 type Deposito = { id: string; pay: string | null; pid: string | null; amount: number | null; refunded: number | null };

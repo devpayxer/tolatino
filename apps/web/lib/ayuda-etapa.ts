@@ -13,8 +13,8 @@ export const CITA_SIN_EMPEZAR = `(o.kind = 'appointment' and o.status = 'confirm
 export const CITA_A_MEDIAS = `(o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.details->>'rubro', '') in ('auto', 'hogar') and o.status_detail in ('road', 'in', 'est', 'work', 'xtra', 'ready'))`;
 export const ETAPA_SQL = `case when ${CITA_A_MEDIAS} then 'media' when ${CITA_SIN_EMPEZAR} then 'sin'
     when o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.status_detail, '') not in ('consulted', 'quote', 'hired') then 'otra' else 'fuera' end`;
-/* En el local del negocio (Hogar va siempre a la casa; Auto, si se pidió a domicilio), pasados los minutos de Configuración desde la hora, y hasta 7 días. */
-const VA_A_DOMICILIO = `(coalesce(o.details->>'rubro', '') = 'hogar' or (coalesce(o.details->>'rubro', '') = 'auto' and coalesce(o.details->>'dom', '') = 'true'))`;
+/* En el local del negocio (Hogar va siempre a la casa; Auto y Belleza, si se pidió a domicilio: ahí está «No llegó»), pasados los minutos de Configuración desde la hora, y hasta 7 días. */
+const VA_A_DOMICILIO = `(coalesce(o.details->>'rubro', '') = 'hogar' or coalesce(o.details->>'dom', '') = 'true')`;
 export const PUEDE_NO_ATENDIDA = `(${CITA_SIN_EMPEZAR} and not ${VA_A_DOMICILIO}
     and o.scheduled_at <= now() - make_interval(mins => ${cfgSql("cita_noatendio_min")}) and o.scheduled_at > now() - interval '7 days')`;
 

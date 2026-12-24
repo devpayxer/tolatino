@@ -54,6 +54,10 @@ A LAUNCH, **como condición para abrir**: pausa de un módulo por ciudad y cuent
 3. El servidor decide si está en la zona, y guarda en la cita dónde es. Revisa, la cita, el panel, los avisos y el calendario dicen «a domicilio» y nunca la dirección en un aviso.
 4. Sin un radio propio no vale el de fábrica: un salón a domicilio sin radio no recibe reservas en línea: la ficha dice «Escríbele», y su panel le pide el radio.
 
+5. Con quién se comparó (24 dic; páginas de ayuda y términos públicos). **Booksy:** el profesional pone antes su radio de viaje y sus cargos en Ubicación y servicios a domicilio; una cita a domicilio
+   siempre se confirma a mano. **StyleSeat:** el profesional enciende «Mobile Business» y la clienta elige el lugar, en el local o donde ella diga. De Fresha no se encontró una página sobre esto; de ninguna, cómo pide la dirección paso a paso.
+   Se toma: el radio propio antes de recibir (Booksy) y que la clienta elija dónde (StyleSeat). No se toma el cargo por viaje ni obligar a confirmar a mano: nadie lo pidió.
+
 ## Pieza D · Avisos y ayuda
 1. BEL-1: el recordatorio dice «hoy» o «mañana» según el día de la ciudad de la cita, también la visita de un plan.
 2. BEL-9: «No llegó» deja pedir ayuda con o sin depósito, con los plazos de siempre.

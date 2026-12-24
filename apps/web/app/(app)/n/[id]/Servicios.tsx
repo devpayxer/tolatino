@@ -56,7 +56,7 @@ export function citaUrl(negocio: string, h: Hoja) {
   return `/n/${negocio}/cita?${q.toString()}`;
 }
 
-export function useSvc(cp: CitasPublica | null, es: boolean, sillaFija: string | null = null) {
+export function useSvc(cp: CitasPublica | null, es: boolean, sillaFija: string | null = null, mensajes = true) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [modo, setModo] = useState<"svc" | "pro">("svc");
@@ -103,7 +103,7 @@ export function useSvc(cp: CitasPublica | null, es: boolean, sillaFija: string |
       : ["clock", E2(`Es una solicitud: queda confirmada cuando ${persona.corto} la acepta. Antes de enviar ves hasta cuándo contesta.`, `This is a request: it is confirmed once ${persona.corto} accepts it. Before sending you see when they reply by.`)]);
   } else if (persona) notes.push(["users", E2(`Servicios de ${persona.corto}, con sus precios. Tocas uno para ver su agenda.`, `${persona.corto}'s services, with their prices. Tap one to see their schedule.`)]);
   else if (silla) notes.push(["users", E2(`Cada ${w.uno} renta su ${w.silla.toLowerCase()} y pone su precio. Aquí ves el rango; el precio exacto, al elegir con quién.`, `Each ${w.uno} rents their ${w.silla.toLowerCase()} and sets their price. Here you see the range; the exact price when you choose who.`)]);
-  if (!cp.can) notes.push(["clock", cp.off === "apagado" ? E2("Sin cita: llegas y esperas turno.", "Walk-in only: come in and wait your turn.") : cp.off === "tope" ? E2("Llama para pedir tu hora o pasa por el local.", "Call for a time or stop by.") : E2("Por ahora no toma citas en línea: llama o pasa por el local.", "Not taking online bookings right now: call or stop by.")]);
+  if (!cp.can) notes.push(["clock", cp.off === "apagado" ? E2("Sin cita: llegas y esperas turno.", "Walk-in only: come in and wait your turn.") : cp.off === "tope" ? E2("Llama para pedir tu hora o pasa por el local.", "Call for a time or stop by.") : cp.off === "radio" ? (mensajes ? E2("Va a domicilio. Escríbele para pedir tu hora.", "Goes to your place. Message them for a time.") : E2("Va a domicilio. Llama para pedir tu hora.", "Goes to your place. Call for a time.")) : E2("Por ahora no toma citas en línea: llama o pasa por el local.", "Not taking online bookings right now: call or stop by.")]);
   else if (!silla && depNeg) notes.push(["lock", E2(`Depósito de ${dinero(depNeg)}: se retiene al enviar, se cobra cuando confirman y se descuenta del total. Si no se confirma, se libera completo.`, `${dinero(depNeg)} deposit: held when you send, charged once they confirm, taken off the total. Fully released if not confirmed.`)]);
   // 25 nov · Lo que pasa de verdad (citas › reservar: registrarRetencion al enviar; cobrarOperacion al confirmar, al instante si confirma solo; vencer, «No
   // puedo» y cancelar la solicitud sueltan la retención): nunca que se cobra con la solicitud ni «te lo devolvemos». Guardián devueltoSoloSiSalio (13).
@@ -147,6 +147,7 @@ export function useSvc(cp: CitasPublica | null, es: boolean, sillaFija: string |
     cp, es, E2, w, silla, sillaFija, modo, setModo: (m: "svc" | "pro") => { setModo(m); setFijo(null); }, fijo, persona, quitarFijo: () => setFijo(null),
     porPersona: (id: string) => { setFijo(id); setModo("svc"); window.scrollTo({ top: 0 }); },
     verSilla: (n: number) => router.push(`/n/${cp.negocio.id}/silla/${n}`),
+    escribir: cp.off === "radio" && mensajes ? () => router.push(`/cuenta/mensajes/${cp.negocio.id}`) : null, // BEL-4 · va a domicilio y no puso su radio: en lugar de reservar, se le escribe
     secs, notes, pros, mia, abrir, hoja, setHoja, cerrar: () => setHoja(null), prx, nxL, nm, g,
     top: lista.slice(0, 4).map(item), desde, riel, nota,
   };
@@ -174,6 +175,7 @@ function Fila({ v, it, tarjeta }: { v: Svc; it: Svc["top"][number]; tarjeta?: bo
         <div className="flex min-w-0 flex-1 items-center gap-[13px]">{cuerpo}</div>
       )}
       {v.cp.can && <Button variant="soft" size="md" onClick={(e: MouseEvent) => v.abrir(it.id, e)}>Booking</Button>}
+      {v.escribir && <Button variant="soft" size="md" onClick={v.escribir}>{v.E2("Escríbele", "Message")}</Button>}
     </div>
   );
 }
@@ -372,6 +374,7 @@ export function SvcRiel({ v, onCta }: { v: Svc; onCta: () => void }) {
       </div>
       <div className="text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/60">{v.nota}</div>
       {v.cp.can && <div className="flex"><Button icon="calendar" block onClick={onCta}>Booking</Button></div>}
+      {v.escribir && <div className="flex"><Button icon="chat" block onClick={v.escribir}>{E2("Escríbele", "Message")}</Button></div>}
     </div>
   );
 }
