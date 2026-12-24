@@ -61,6 +61,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["proximaHora", async () => (await import("./proxima-hora")).barrerProximaHora()],
         // Hogar H-3: el seguro o la licencia que venció no escribe nada; su filtro se quita aquí (la página ya no lo dice desde ese día).
         ["filtrosHogar", async () => (await import("./confianza")).refrescarFiltrosHogar()],
+        // Hogar H-3: la visita confirmada de un servicio con permiso cuya licencia venció: se marca, se avisa una vez y el cliente puede cancelar sin costo.
+        ["citasLicencia", async () => (await import("./cita-licencia")).barrerCitasLicencia()],
         // Deporte (4ec): la tarjeta y los filtros del día (la fecha límite de la liga, la temporada que empezó).
         ["deporte", () => dep.barrerDeporte()],
         // Iglesias (4ia): la tarjeta y los filtros del día («Se acabó por hoy» se apaga solo al cambiar el día en la ciudad).

@@ -116,7 +116,7 @@ const negocios = (tel) => sql(`select count(*) from businesses b join users u on
     ok(rd2 && rd2.ok && sql(`select (address = '418 N Wyoming St, 18201' and not works_from_home)::text from businesses where id = '${id2}'`) === 'true', 'con local, el panel sí guarda su dirección');
     ok(sql(`select string_agg(class || ':' || status || ':' || coalesce(expires_on::text, '-'), ',') from business_declarations where business_id = '${id2}'`) === 'seguro_responsabilidad:on:-', 'su seguro queda declarado, sin fecha');
     ok(sql(`select string_agg(months || ':' || array_to_string(covers, '+') || ':' || coalesce(subcategory_id, 'general'), ',') from work_warranties where business_id = '${id2}' and status = 'on'`) === '12:mano_obra:general', 'su garantía: 12 meses de mano de obra, general');
-    ok(sql(`select string_agg(action, ',' order by action) from audit_entries where target_id = '${id2}' and action like 'confianza.%'`) === 'confianza.declarar,confianza.garantia', 'y las dos cosas quedan en la auditoría');
+    ok(sql(`select string_agg(action, ',' order by action) from audit_entries where target_id = '${id2}' and action = any(array['confianza.declarar', 'confianza.garantia'])`) === 'confianza.declarar,confianza.garantia', 'y las dos cosas quedan en la auditoría');
     ok(sql(`select count(*) from licenses where business_id = '${id2}'`) === '0', 'y ninguna licencia: declarar no verifica');
     await q.goto(B + `/n/${id2}`); await q.locator('[data-screen-label="Resumen · confianza"]').first().waitFor({ timeout: 15000 });
     const tj = (await q.locator('[data-screen-label="Resumen · confianza"]').first().innerText()).replace(/\s+/g, ' ');

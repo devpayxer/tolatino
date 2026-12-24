@@ -101,8 +101,8 @@ export async function confianzaDelAlta(c: Q, negocio: string, quien: string, cx:
   // Queda en la auditoría como cuando lo hace en su panel: quién lo declaró y cuándo.
   const apunta = (accion: string, despues: unknown) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) select 'user', $1, $2, 'business', b.id, b.city_id, null, $4::jsonb from businesses b where b.id = $3`,
     [quien, accion, negocio, JSON.stringify(despues)]);
-  if (cx?.seguro && !("no" in (await declarar(c, negocio, quien, { clase: "seguro_responsabilidad" })))) await apunta("confianza.declarar", { clase: "seguro_responsabilidad", desde: "alta" });
-  if (typeof cx?.garantia === "number" && !("no" in (await ponerGarantia(c, negocio, quien, { sub: null, meses: cx.garantia, cubre: ["mano_obra"], noCubre: [] })))) await apunta("confianza.garantia", { sub: null, meses: cx.garantia, desde: "alta" });
+  if (cx?.seguro && !("no" in (await declarar(c, negocio, quien, { clase: "seguro_responsabilidad" })))) await apunta("confianza.declarar", { clase: "seguro_responsabilidad", via: "alta" });
+  if (typeof cx?.garantia === "number" && !("no" in (await ponerGarantia(c, negocio, quien, { sub: null, meses: cx.garantia, cubre: ["mano_obra"], noCubre: [] })))) await apunta("confianza.garantia", { sub: null, meses: cx.garantia, via: "alta" });
 }
 
 /* ── El barrido ── lo que venció no escribe nada: los filtros que ya no dicen lo cierto se repasan por tandas. */
