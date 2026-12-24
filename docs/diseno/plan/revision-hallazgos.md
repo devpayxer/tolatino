@@ -1102,29 +1102,29 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 
 | Fallo | Qué es | Dueño | Commit | Subida | Visto arreglado |
 |---|---|---|---|---|---|
-| COM-19 | Un precio con coma se guarda por cien | Super Admin | 129e7e7ca | Paquete 6 | Sí, en copia local de 129e7e7ca; falta servirse |
-| COM-20 | Pedido sin contestar: al cliente no se le avisa | Comida 2 | a3c8d753e | Paquete 6 | Sí, en copia local de 0a377b55d; falta servirse |
+| COM-19 | Un precio con coma se guarda por cien | Super Admin | 129e7e7ca | Paquete 6 | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
+| COM-20 | Pedido sin contestar: al cliente no se le avisa | Comida 2 | a3c8d753e | Paquete 6 | Sí, en copia local de 0a377b55d, que va en la unión; falta servirse |
 | BEL-1 | El recordatorio dice «mañana» para una cita de hoy | Servicios | — | — | No |
 | BEL-2 | La cita sale con otra persona | Servicios | — | — | No |
 | BEL-3 | Al cambiar la hora se pierden la persona y la nota | Servicios | — | — | No |
 | BEL-4 | A domicilio, la cita no pide la dirección | Servicios | — | — | No |
 | BEL-5 | Quitar a alguien del equipo deja vivas sus citas | Servicios, pieza «citas sueltas» | — | — | No |
 | BEL-6 | Cerrar un día con citas no avisa (con CIT-3 y AUT-85) | Servicios, pieza «citas sueltas» | — | — | No |
-| BEL-7 | El alta con la categoría apagada pierde los servicios | Niños y Deporte (lo arregló Alta) | 1a1253f14 | Paquete 5b | Sí, en copia local de 129e7e7ca; falta servirse |
-| POR-10 | «No llegó» en las demás citas: no avisa al cliente y le dice «Cita terminada» | Servicios | En el 5b | Paquete 5b | Salud, sí, en copia local; falta servirse. Noche, por código |
+| BEL-7 | El alta con la categoría apagada pierde los servicios | Niños y Deporte (lo arregló Alta) | 1a1253f14 | Paquete 5b | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
+| POR-10 | «No llegó» en las demás citas: no avisa al cliente y le dice «Cita terminada» | Servicios | En el 5b | Paquete 5b | Salud, sí, en la unión e5dd659c1; falta servirse. Noche, por código |
 | HGR-3 | La visita sin cargo aceptada no se puede reservar | Auto y Hogar; en planes, Hogar 2 | — | — | No |
 | HGR-1, 2, 34, 35, 36, 37 y 41 | Dinero, en privado | Repartidos por la coordinación | — | — | No |
-| AUT-1 | Una pieza de «12,50» se cobra a $1,250 | Super Admin | 129e7e7ca | — | Sí, en copia local de 129e7e7ca; falta servirse |
-| AUT-2 | Depósito «25.00» guardado como $250 | Super Admin | 129e7e7ca | — | Sí, en copia local de 129e7e7ca; falta servirse |
+| AUT-1 | Una pieza de «12,50» se cobra a $1,250 | Super Admin | 129e7e7ca | Paquete 6 | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
+| AUT-2 | Depósito «25.00» guardado como $250 | Super Admin | 129e7e7ca | Paquete 6 | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
 | AUT-3 | El botón principal rechaza todo el estimado | Auto y Hogar | — | — | No |
 | AUT-33 | «No se ha cobrado nada» con el depósito cobrado | Auto y Hogar | — | — | No |
 | AUT-34 | Tras «No había nadie», textos de una visita hecha | Auto y Hogar | — | — | No |
 | AUT-42 | Los $95 del diagnóstico no se cobran nunca | Auto y Hogar | — | — | No |
-| AUT-43 | Promete retener un depósito sin Cobros activados | Auto y Hogar | a036d0923 | Paquete 5b | Sí, en copia local del 5b; falta servirse |
+| AUT-43 | Promete retener un depósito sin Cobros activados | Auto y Hogar | a036d0923 | Paquete 5b | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
 | AUT-48 | El concesionario debe llamar y no tiene el teléfono | Bienes raíces y Autos | 0e45a17a8 | Con Integración | No |
 | AUT-49 | Se guarda el precio nuevo y dice «es lo que viste» | Bienes raíces y Autos | 0e45a17a8 | Con Integración | No |
 | AUT-50 | Un GAP de $495 dice «Gratis» | Bienes raíces y Autos | 0e45a17a8 | Con Integración | No |
-| AUT-60 | Avisos que abren una página que no existe | Arreglos cortos | 691fdea23 | — | No |
+| AUT-60 | Avisos que abren una página que no existe | Arreglos cortos | 691fdea23 | Paquete 6 | Sí, en la unión e5dd659c1 (5b y 6 juntos); falta servirse |
 | AUT-61 | Apagar Citas con una cita viva quita Hoy | Servicios, pieza «citas sueltas» | — | — | No |
 | AUT-62 | Taller a domicilio sin punto en el mapa | Auto y Hogar | — | — | No |
 | AUT-88 y HGR-42 | El equipo no puede devolver una cita cobrada sin depósito (cuenta en Autos y en Hogar) | Iglesias y Noche | — | — | No |
@@ -1266,3 +1266,17 @@ Dónde: /n/{negocio}/pagar, teléfono ES y computadora EN. Pasos: con tarjeta en
 Dónde: Panel › Hoy › un pedido que va tarde › «Proponer otra hora». Se ve: el botón dice «Proponer las 9:00 AM» y al tocarlo queda «Propusiste las 9:05 AM», que es también lo que recibe el cliente. Pasa si entre abrir la lista y tocar cambia el tramo de cinco minutos. Código: `apps/web/lib/pedido-tarde.ts`, `horasQuePuede` vuelve a calcular la hora desde ahora; el panel manda los minutos y no la hora que se vio.
 
 **Comprobación:** visto dos veces (pedidos 1101 y 1102), y el código lo explica.
+
+## Repetido sobre la unión `e5dd659c1` (24 dic, copia local limpia: los paquetes 5b y 6 juntos)
+
+Es lo que se va a subir. **Arreglados aquí:**
+
+- **COM-19, AUT-1 y AUT-2 (la coma):** menú, pieza y depósito guardan lo que se escribe: «12,50» es $12.50, «25,00» es $25 y «1.250» pregunta. La cita C-4832 retuvo $25 al pedirla y los cobró al confirmarla.
+- **COM-22:** el negocio responde una reseña y a quien la escribió le llega el aviso, que abre su reseña; editar la respuesta no avisa otra vez. Con la prueba `resena-respuesta-aviso` (20 comprobaciones).
+- **AUT-60:** los avisos abren su pantalla. La prueba `avisos-abren` cae en dos enlaces de «puestos», pero no es un fallo de la app: usa un restaurante, y esos enlaces solo existen en un mercado, donde abren bien.
+- **AUT-43:** un negocio sin Cobros activados no pide ni promete depósito en su reserva.
+- **BEL-7:** barbería nueva, teléfono ES: lo que tiene precio sale en su página; lo que no, queda en el panel con «Pon el precio».
+- **POR-10, en Salud:** la cita C-4833 dice «Marcaron que no llegaste», avisa y no pide reseña.
+- **FIE-1:** si vence el plazo con la hoja abierta no cancela, dice a la vista «Cancelar ahora cuesta $500.00» y al reabrir la hoja sale el costo nuevo (F-5101 ES, F-5102 EN).
+
+**No vienen en la unión:** FIE-2, REN-1 a REN-10, CAT-7 y lo de Mercados, DOC-1 y 2, HOG-6 y 7, GUA-2 y AUT-48 a 50.
