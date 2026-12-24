@@ -184,7 +184,7 @@ const usd = (c) => '$' + (c / 100).toFixed(2).replace(/\.00$/, '');
       await ver(p, v, lang === 'es' ? /Lo mínimo es/ : /The minimum is/); await visto(p.getByRole('checkbox')).click(); const bt = visto(p.getByRole('button', { name: boton, exact: true })); await bt.waitFor({ timeout: 10000 });
       const tt = await texto(p); ok(!/No hacer nada|No hacer arreglos|Do nothing|No repairs/.test(tt), `${rubro} ${lang}: el botón dice «${boton}»`);
       if (rubro === 'auto' && lang === 'es') ok(/PAGAS AL TERMINAR \$89/.test(tt), 'sin tarjeta, lo que paga al terminar');
-      await bt.click(); ok(await espera(paso(v), 'confirmed|ready'), 'quedó lista'); const tr = await ver(p, v, estado);
+      await bt.click(); await visto(p.getByRole('button', { name: /^(Sí, no hacer|Yes, )/ })).click(); ok(await espera(paso(v), 'confirmed|ready'), 'quedó lista'); const tr = await ver(p, v, estado);
       ok(fila.test(tr) && !/Revisa el trabajo|Check the work|GARANTÍA|WARRANTY/.test(tr), `${rubro} ${lang}: habla de la visita, no de un trabajo`);
       if (rubro === 'hogar' && lang === 'es') await p.screenshot({ path: OUT + 'visita-minimo-solo.png' });
       await cobra(v, 8900, 'y se cobra eso');
