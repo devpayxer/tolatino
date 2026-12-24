@@ -29,6 +29,7 @@ import { cargoDrive, claveDrive, pedidoParaDrive, reglaDriveVistaVale } from "./
 import { alcoholOkSql, datoPublico, decidirAlcohol, edadAlPedir, EN_LA_MANO, errorAlcohol, esAlcoholSql, VENTA_NEGOCIO_SQL } from "./alcohol-venta";
 import type { MotivoAlcohol } from "./alcohol-comun";
 import { errorEncargo, fechasPosibles, guardarEncargo, negocioEncargo, puedeCancelar, reglasCarrito, reservarEncargo, type DiaEncargo, type EntregaPlan, type ModoEncargo, type LineaEncargo, type Personalizado, type PlanEncargo } from "./encargos";
+import { LISTO_AHORA_SQL } from "./pedido-tarde-comun";
 import { diaTexto, FRANJA_MIN, franjaTexto, momentoTexto, type ReglaItem } from "./encargos-comun";
 import { errorAlergia, guardarPeticion, leerPeticion, noAtiendeAlergias } from "./alergia-pedido";
 import { notaLinea } from "./nota-linea";
@@ -822,7 +823,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
   }>(
     `select o.id::text, o.number, o.business_id, b.name, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone, st_y((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lat, st_x((case when ${VE_LA_CASA("o")} then b.geo else b.geo_publico end)::geometry) as lng,
             o.status, o.stage, (o.status = 'pending' and o.respond_by <= now()) as vencido,
-            to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as enviado, to_char(o.ready_at at time zone c.timezone, 'HH24:MI') as listo,
+            to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as enviado, to_char(${LISTO_AHORA_SQL} at time zone c.timezone, 'HH24:MI') as listo,
             o.extra_min as extra, to_char((o.scheduled_at + make_interval(mins => o.extra_min)) at time zone c.timezone, 'HH24:MI') as programado, to_char(o.respond_by at time zone c.timezone, 'HH24:MI') as responde,
             case when o.status = 'pending' and o.respond_by > now() then json_build_object('hasta', ${LIMITE_SQL("o.respond_by", "c.timezone")}, 'abierto', coalesce(o.answer_from <= now(), true), 'abre', case when o.answer_from > now() then ${LIMITE_SQL("o.answer_from", "c.timezone")} end) end as plazo,
             o.customer_note, o.subtotal_cents, o.tax_cents, o.total_cents, o.details->'pickupNote' as pickup_note, o.cancelled_by,

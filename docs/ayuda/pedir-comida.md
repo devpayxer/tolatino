@@ -43,7 +43,7 @@ _Pantallas: pestaña **Menú** de la página del negocio (`/n/{negocio}?tab=menu
 | Cerrado hoy | Se ve el menú; los pedidos se abren cuando el negocio abra. |
 | Pedidos en línea en pausa (el negocio) | Se ve el menú, sin +, con la hora en que vuelve. |
 | Después del último pedido en línea (N min antes de cerrar) | «Ya no toma pedidos en línea hoy»: se ve el menú; para pedir, llamar. |
-| El negocio ofrece delivery o recoger pero no toma pedidos en la app (pedidos apagados, sin forma de cobro o sin pedidos Free este mes) | La tarjeta de Hoy dice «Delivery o recoger: pide llamando. Pagas en el local.» (solo lo que de verdad ofrece), sin costo de envío, y la barra ofrece Llamar en lugar de Pedir. |
+| El negocio ofrece delivery o recoger pero no toma pedidos en la app (pedidos apagados, sin forma de cobro o sin pedidos Free este mes) | La tarjeta de Hoy dice «Delivery o recoger: pide llamando. Pagas al recibir o en el local.» (solo lo que de verdad ofrece; si es solo para recoger, «Pagas en el local.»), sin costo de envío, y la barra ofrece Llamar en lugar de Pedir. |
 | Un plato tiene horario (p. ej. almuerzo hasta las 4) | Fuera de su horario sale atenuado, pero se abre: dice cuándo se sirve («Se sirve de 11 AM a 3 PM») y el botón de agregar queda apagado. Programado: se puede hasta 30 min antes de que termine. |
 | Agotado, solo en el local, o la opción obligatoria agotada | Atenuado, sin +. |
 | Cuenta del día o stock | No deja pedir más de lo que queda ni más del máximo por pedido. Al enviar, se descuenta; en 0 se agota solo hasta las 6 AM. |

@@ -100,20 +100,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   // completando. Gana el primer intento que trae algo.
   let E = E0, completada = false;
   let [r, C, V, EV, PL] = await buscarTodo(E, false);
-  const vacio = () => r.total === 0 && cuentaPlatos(PL) === 0;
+  const vacio = () => r.total === 0 && PL.hay === 0;
   const Ec = conCorrecciones(E0);
   const intentos: [Entendido, boolean][] = [[E0, true], ...(Ec.grupos.some((g, i) => g !== E0.grupos[i]) ? [[Ec, false], [Ec, true]] as [Entendido, boolean][] : [])];
   for (const [Ei, vivo] of intentos) {
     if (!E0.grupos.length || !vacio()) break;
     const x = await buscarTodo(Ei, vivo);
-    if (x[0].total || cuentaPlatos(x[4])) { [r, C, V, EV, PL] = x; E = Ei; completada = vivo; }
+    if (x[0].total || x[4].hay) { [r, C, V, EV, PL] = x; E = Ei; completada = vivo; }
   }
   const vaciaPrimero = !!C.vacias[0] && (!C.subs[0] || C.vacias[0].score > C.subs[0].score);
   const dom = catSel?.id ?? dominante(r.items, C.subs, C.vacias, C.cats, vaciaPrimero);
   // 9t · Un plato o servicio también es un resultado: «mofongo» no está en el nombre de ningún negocio, pero sí en su menú.
   const nPlatos = cuentaPlatos(PL);
   // 23 dic (BUS-1) · Y una vacante, un evento o lo que dijo un vecino: en «Todo», con algo de eso encontrado, nunca «No encontramos» encima de ello.
-  const nada = r.total === 0 && nPlatos === 0 && !(tab === "all" && (VAC.total || EV?.total || V?.total));
+  const nada = r.total === 0 && PL.hay === 0 && !(tab === "all" && (VAC.total || EV?.total || V?.total));
   const dym = nada && E0.grupos.some((g) => g.corregida) ? E0.palabras.map((w) => E0.grupos.find((g) => g.w === w)?.corregida ?? w).join(" ") : null;
   if (q && pagina === 0 && tab === "all") {
     await registrar(CIUDAD, u?.id ?? null, q, E, dom, r.total + nPlatos);
@@ -176,7 +176,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         catDominante: dom,
         vecinos: V ? { total: V.total, mas: V.mas, items: V.items.map((x) => filaVecino(x, E, es)) } : null,
         eventos: EV && EV.total ? { total: EV.total, f: ef, items: EV.items } : null,
-        platos: PL.total || Object.keys(PL.cats).length ? {
+        platos: PL.total || PL.hay ? {
           total: nPlatos, ic: icCat ? sp.ic! : null, precio: ioPrecio,
           dieta: idDieta, dietas: PL.dietas.filter((x) => !idDieta.includes(x)).length || idDieta.length ? [...new Set([...idDieta, ...PL.dietas])] : [],
           cats: Object.entries(PL.cats).map(([id, n]) => ({ slug: catDe(id)?.slug ?? "", l: catDe(id)?.label ?? id, n })).filter((x) => x.slug).sort((a, b) => b.n - a.n),

@@ -241,8 +241,8 @@ export function hoySinPedidos<H extends { sub: string; cols: { k: string; v: str
   const cols = hoy.cols.filter((c) => c.k !== L("ENVÍO", "FEE") && c.k !== L("PAGO", "PAYMENT"));
   const local = L("EN EL LOCAL", "DINE-IN");
   if (di && cols.length < 3 && !cols.some((c) => c.k === local)) cols.push({ k: local, v: L("Para comer aquí", "Eat in") });
-  if (cols.length < 3) cols.push({ k: L("PAGO", "PAYMENT"), v: L("En el local", "In store") }); // con la fila vacía quedaba una raya sola
-  return { ...hoy, sub: `${que}: ${como}. ${L("Pagas en el local.", "You pay in store.")}`, cols };
+  if (cols.length < 3) cols.push({ k: L("PAGO", "PAYMENT"), v: dl ? L("Al recibir o en el local", "On delivery or in store") : L("En el local", "In store") }); // con la fila vacía quedaba una raya sola
+  return { ...hoy, sub: `${que}: ${como}. ${dl ? L("Pagas al recibir o en el local.", "You pay on delivery or in store.") : L("Pagas en el local.", "You pay in store.")}`, cols };
 }
 
 /* Cuándo cierra (si está abierto) o cuándo abre (si no), mirando hasta 7 días adelante. */
