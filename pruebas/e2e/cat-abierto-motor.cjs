@@ -45,6 +45,10 @@ const parte = (m) => console.log(`\n${m}`);
   const reglas = async (cat) => ({ ...KS.reglasDe(cat), familias: (await CS.familiasDe(cat, true)).map((f) => f.key) });
   try {
     await C.query('begin');
+    // 1071 (DO-2) · Doctores ya trae su catálogo: aquí se aparta entero (dentro de la transacción, que se deshace) para probar el motor con un archivo recién cargado.
+    await C.query(`set local session_replication_role = replica; delete from service_templates where subcategory_id in (select id from subcategories where category_id = 'NEG-SALUD');
+      delete from subcategory_controls where subcategory_id in (select id from subcategories where category_id = 'NEG-SALUD'); delete from subcategory_profiles where subcategory_id in (select id from subcategories where category_id = 'NEG-SALUD');
+      delete from catalog_families where category_id = 'NEG-SALUD'; set local session_replication_role = origin`);
     yo = (await v1(`select u.id::text as id from users u order by u.created_at, u.id limit 1`))?.id ?? null;
 
     parte('1 · El generador');

@@ -81,6 +81,10 @@ const entrarEsc = async (br, tel) => {
     prof: lista(`select subcategory_id from subcategory_profiles where subcategory_id = any(array['${SUBS_J.join("','")}'])`),
     fam: lista(`select category_id || '|' || key from catalog_families where category_id in ('NEG-SALUD', 'NEG-MERC')`) };
   const negocios = [];
+  // 1071 (DO-2) · Doctores ya trae sus sugeridos: los de estas subcategorías se apagan mientras corre la prueba, que carga los suyos, y se encienden al final.
+  const propios = lista(`select id from service_templates where status = 'on' and subcategory_id = any(array['NEG-SALUD-01','NEG-SALUD-02','NEG-SALUD-16'])`);
+  const enciende = (v) => { if (propios.length) sql(`update service_templates set status = '${v ? 'on' : 'off'}' where id in (${propios.join(',')})`); };
+  enciende(false); process.on('exit', () => { try { enciende(true); } catch (e) { console.log('  ! limpieza:', String(e.message).split('\n')[0]); } });
   for (const f of ['pruebas/catalogo/prueba.json', 'pruebas/catalogo/pruebaproductos.json'])
     execSync(`node scripts/catalogo/generar.mjs --fuente ${f} --sql | docker exec -i ${ENT.DB} psql -q -v ON_ERROR_STOP=1 -U tolatino -d tolatino`, { cwd: R, stdio: ['pipe', 'pipe', 'pipe'] });
   sql(`insert into catalog_age_ready (category_id) values ('NEG-MERC') on conflict do nothing`); // 0577: Mercados ya trae sugeridos con edad; aquí no se prueba esa puerta
