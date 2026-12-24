@@ -422,7 +422,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       await c.query(`update operations set status_detail = 'live', updated_at = now() where id = $1::bigint`, [o.id]); await cerrarCambio(c, o.id); await ev(c, o.id, "arrived", "member", actorId); return { ok: true }; }
     if (paso === "nollego") {
       if (o.detail) return ya;
-      if (o.mins_to > 0) return no("Todavía no es la hora de la cita.", "It is not time for the booking yet.");
+      const h = await yaEsHora(c, { op: o.id, paso: "nollego", que: "falto" }); if (!h.vale) return { ok: false, msg: h.msg }; // S-70 · nunca antes de la hora
       // Con su «No me atendieron» abierto, lo que pasó se contesta en la Ayuda: marcarlo «No llegó» le quitaría el depósito sin responderle.
       if ((await c.query(`select 1 from help_requests where operation_id = $1::bigint and reason = 'noatendio' and status <> 'resolved'`, [o.id])).rowCount) return no("El cliente dice que llegó y no lo atendieron. Contéstale en la Ayuda.", "The client says they came and were not seen. Answer them in Help.");
       // La tolerancia que se le dijo al cliente (citaVista › tol) y, si avisó que va tarde, los minutos que avisó.

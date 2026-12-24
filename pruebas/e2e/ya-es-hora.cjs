@@ -56,6 +56,7 @@ let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; c
 
     console.log('6 · El primer enganche: «Llegó · en atención»');
     const g = nueva(en(400)), r6 = await F.citaPaso(BIZ, g.num, 'llego', M[1]); ok(!r6.ok && /propónle otra hora/.test(r6.msg.es) && sql(`select coalesce(status_detail, '') from operations where id = ${g.id}`) === '', `horas antes no: «${r6.msg?.es}»`);
+    const nl = await F.citaPaso(BIZ, nueva(en(5)).num, 'nollego', M[1]); ok(!nl.ok && /Todavía no es la hora/.test(nl.msg.es), 'cinco minutos antes, «No llegó» no');
     ok((await F.citaPaso(BIZ, nueva(en(5)).num, 'llego', M[1])).ok, 'a cinco minutos, sí');
   } finally { sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where id = any('{${ops.join(',')}}'::bigint[])`); }
   console.log(`\n${n} comprobaciones: ya es hora`); process.exit(0);

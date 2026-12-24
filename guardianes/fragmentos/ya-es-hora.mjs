@@ -6,7 +6,7 @@
 export const NOMBRE = "yaEsHora";
 const L = "apps/web/lib/", M = L + "ya-es-hora.ts";
 const MARCA = [
-  "citas-flujo.ts:citaPaso:llego", // citas de Belleza, Doctores y Profesionales
+  "citas-flujo.ts:citaPaso:llego", "citas-flujo.ts:citaPaso:nollego", // citas de Belleza, Doctores y Profesionales («terminada» solo sale de «en atención»)
 ];
 export function yaEsHora({ falla, sinComent, archivos }) {
   const G = NOMBRE, t = sinComent(M);
