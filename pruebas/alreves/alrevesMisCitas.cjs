@@ -4,7 +4,6 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const RZ = ENT.RAIZ, G = 'misCitasSoloLoMio';
 const M = 'packages/db/migrations/1250_mis_citas.sql', R = 'apps/web/lib/citas-quien-regla.ts', L = 'apps/web/lib/citas-quien.ts', F = 'apps/web/lib/citas-flujo.ts', A = 'apps/web/app/panel/acciones-mias.ts', PE = 'apps/web/lib/equipo-permisos.ts', EP = 'apps/web/lib/equipo-partes.ts';
 const casos = [
-  [R, "e.user_id = $2::uuid and e.kind", "e.kind", 'la regla de quién decide una cita'],
   [R, " and 'own' = any(e.partes)", '', 'la regla de quién decide una cita'],
   [R, "'{ord}') then 'todo'", "'{ord,own}') then 'todo'", 'la regla de quién decide una cita'],
   [R, ' and e.user_id = $2::uuid', '', 'la regla de quién decide una cita'],

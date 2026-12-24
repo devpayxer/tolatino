@@ -37,7 +37,11 @@ const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; consol
     c = await cita('pending', m.ana); await CI.avisarCitaNueva(c, 'Rosa'); r = await leLlego('biz_cita', c); ok(r === 'ana,beto,duena,todo', 'cita por contestar: todo el que lleva Hoy', r);
     c = await cita('confirmed', null); await CI.avisarCitaNueva(c, 'Rosa'); r = await leLlego('biz_cita_ok', c); ok(r === 'ana,beto,duena,todo', 'cita sin persona: todo el que lleva Hoy', r);
     c = await cita('confirmed', m.nada); await CI.avisarCitaNueva(c, 'Rosa'); r = await leLlego('biz_cita_ok', c); ok(r === 'ana,beto,duena,todo', 'si quien la lleva no abre Hoy, no le llega, y la atienden los demás', r);
-    c = await cita('confirmed', m.silla); await CI.avisarCitaNueva(c, 'Rosa'); r = await leLlego('biz_cita_ok', c); ok(r === 'duena,silla', 'quien renta su espacio recibe lo suyo', r);
+    c = await cita('confirmed', m.silla); await CI.avisarCitaNueva(c, 'Rosa'); r = await leLlego('biz_cita_ok', c); ok(r === 'ana,beto,duena,todo', 'quien renta su espacio no abre Hoy: la ven los demás', r);
+    for (let i = 0; i < 6; i++) await P.accion('lib/citas-quien').avisarMisCitas(); r = await leLlego('mi_cita_nueva', c); ok(r === 'silla', 'y a quien renta le llega la suya por «Mis citas»', r);
+    // S-118 · El dueño con la cuenta suspendida: lo suyo se guarda sin sonar y lo ve al volver.
+    { const pon = (st) => db.query(`update users set status = $2, status_until = null where id = $1`, [u.duena, st]), vive = async () => (await q1(`select aviso_vive($1::uuid, 'biz_dispute') as v`, [m.duena])).v;
+      await pon('suspended'); r = await manda('biz_dispute'); const antes = await vive(); await pon('active'); ok(r === 'duena' && !antes && await vive(), 'con la cuenta del dueño suspendida el aviso no se pierde: lo ve al volver', r); }
     const sms = async (tpl, ref) => Object.fromEntries((await db.query(`select user_id::text as u, sms_to is not null as s from notifications where tpl = $1 and ref_id = $2`, [tpl, ref])).rows.map((x) => [quien[x.u], x.s]));
     c = await cita('pending', m.ana); await CI.avisarCitaNueva(c, 'Rosa'); r = await sms('biz_cita', c); ok(r.duena && r.ana && !r.beto && !r.todo, 'el SMS de respaldo, solo para la dueña y la persona asignada', r);
 

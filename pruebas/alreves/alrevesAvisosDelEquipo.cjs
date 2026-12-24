@@ -2,12 +2,13 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const RZ = ENT.RAIZ, G = 'avisosDelEquipo';
-const AV = 'apps/web/lib/avisos.ts', CO = 'apps/web/lib/push/cola.ts', SM = 'apps/web/lib/sms/index.ts', RU = 'apps/web/app/(cascara)/app/aviso/[id]/route.ts', AC = 'apps/web/app/panel/acciones.ts', PN = 'apps/web/lib/panel.ts', MI = 'packages/db/migrations/1242_avisos_del_equipo.sql';
+const AV = 'apps/web/lib/avisos.ts', CO = 'apps/web/lib/push/cola.ts', SM = 'apps/web/lib/sms/index.ts', RU = 'apps/web/app/(cascara)/app/aviso/[id]/route.ts', AC = 'apps/web/app/panel/acciones.ts', PN = 'apps/web/lib/panel.ts', MI = 'packages/db/migrations/1242_avisos_del_equipo.sql', MA = 'packages/db/migrations/1354_aviso_del_dueno_suspendido.sql';
 const casos = [
-  [MI, 'from equipo_hoy q cross join t where', 'from business_members q cross join t where', 'el equipo de hoy (equipo_hoy)'],
-  [MI, "q.kind = 'owner' or (t.biz_parte is not null and q.partes && array['all', t.biz_parte]) as puede", 'true as puede', 'la dueña, o quien tiene la parte'],
-  [MI, "(e.kind <> 'renter' and not (e.suyo and s.hay))", 'true', 'lo que lleva alguien, a esa persona y a la dueña'],
-  [MI, 'p.member_id = e.member_id and p.pref = e.pref and p.off', 'p.pref = e.pref and p.off', 'lo que apagó ESA persona'],
+  [MA, "m.kind = 'owner' and m.status", 'm.status', 'lo del dueño con la cuenta suspendida'],
+  [MA, 'kind, partes from equipo_hoy', 'kind, panel_access from business_members', 'el equipo de hoy (equipo_hoy)'],
+  [MA, "q.kind = 'owner' or (t.biz_parte is not null and q.partes && array['all', t.biz_parte]) as puede", 'true as puede', 'la dueña, o quien tiene la parte'],
+  [MA, "(e.kind <> 'renter' and not (e.suyo and s.hay))", 'true', 'lo que lleva alguien, a esa persona y a la dueña'],
+  [MA, 'p.member_id = e.member_id and p.pref = e.pref and p.off', 'p.pref = e.pref and p.off', 'lo que apagó ESA persona'],
   ['packages/db/migrations/1252_aviso_delicado_con_su_parte.sql', 'select 1 from equipo_hoy e join notif_templates t on t.key = p_tpl', 'select 1 from (select id as member_id, kind, panel_access as partes from business_members) e join notif_templates t on t.key = p_tpl', 'aviso_vive: sigue en el equipo'],
   [MI, "'evt_aprobado', 'evt_revision'", "'evt_aprobado', 'evt_bloqueado', 'evt_revision'", 'solo la dueña (sin biz_parte)'],
   [AV, 'from avisos_equipo($1, $2, $3, $4, $5::uuid)', "from (select user_id, id as member_id, true as duena, true as asignada, false as fuera from business_members where business_id = $1 and kind = 'owner') x", 'avisarNegocio reparte con avisos_equipo'],
