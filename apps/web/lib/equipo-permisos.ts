@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
-import { clienteReservado, cubre, esParte, sinRepetir, soloProfesional, type Parte } from "./equipo-partes";
+import { clienteReservado, CON_PACIENTE, cubre, esParte, sinRepetir, soloProfesional, type Parte } from "./equipo-partes";
 import type { Acceso } from "./panel";
 
 /* Equipo E-2 · QUIÉN PUEDE DAR QUÉ (docs/diseno/plan/carril-equipo.md, E-2 reglas 3, 4, 6 y 7). Un solo sitio, siempre dentro de la transacción que cambia algo y con la fila de quien
@@ -38,9 +38,10 @@ const cabe = (yo: readonly string[], x: readonly string[]) => x.every((k) => cub
 
 /* JT · En Doctores, abogados y Niños «Profesional» (solo Hoy y pedidos) todavía no se da: abriría las citas de los clientes de los demás. */
 export async function profesionalEspera(c: PoolClient, negocio: string, partes: readonly Parte[]): Promise<Bi | null> {
-  if (!soloProfesional(partes)) return null;
+  const pac = partes.includes("pac"); if (!soloProfesional(partes) && !pac) return null;
   const b = (await c.query<{ cat: string; subs: string[] | null }>(`select category_id as cat, subcategory_ids as subs from businesses where id = $1`, [negocio])).rows[0];
-  return b && clienteReservado(b.cat, b.subs) ? { es: "Solo con «Hoy y pedidos» vería las citas de los clientes de todos. Si atiende citas, dale «Mis citas»: ve solo las suyas.", en: "With only “Today and orders” they would see everyone’s client appointments. If they take bookings, give them “My bookings”: they see only their own." } : null;
+  if (pac && b?.cat !== CON_PACIENTE) return { es: "«Ver motivo y nota del paciente» solo existe en Doctores.", en: "“See the patient’s reason and note” only exists in Doctors." };
+  return b && soloProfesional(partes) && clienteReservado(b.cat, b.subs) ? { es: "Solo con «Hoy y pedidos» vería las citas de los clientes de todos. Si atiende citas, dale «Mis citas»: ve solo las suyas.", en: "With only “Today and orders” they would see everyone’s client appointments. If they take bookings, give them “My bookings”: they see only their own." } : null;
 }
 
 /* ¿Puede tocar a esta persona del equipo? Con `partes`, además, dejarla con esas. `estado`: en qué momento tiene que estar HOY
@@ -71,6 +72,9 @@ export async function ponerPartes(c: PoolClient, miembro: string, partes: readon
    guardar la categoría, en la misma transacción y con candadoEquipo tomado antes que la fila del negocio. Devuelve los avisos: a cada persona y, al dueño, que elija otro puesto. */
 export async function quitarProfesional(c: PoolClient, negocio: string): Promise<{ uid: string; tpl: string; vars: Record<string, string>; href: string; ref: [string, string] }[]> {
   const b = (await c.query<{ cat: string; subs: string[] | null; city: string; name: string; dueno: string | null }>(`select category_id as cat, subcategory_ids as subs, city_id as city, name, owner_user_id::text as dueno from businesses where id = $1`, [negocio])).rows[0];
+  // Fuera de Doctores no hay pacientes: ese permiso se apaga solo, y no vuelve encendido si el negocio regresa.
+  if (b && b.cat !== CON_PACIENTE) await c.query(`with q as (update business_members set panel_access = array_remove(panel_access, 'pac') where business_id = $1 and kind <> 'owner' and 'pac' = any(panel_access) returning id, panel_access)
+    insert into audit_entries (actor_kind, action, target_kind, target_id, city_id, after, meta) select 'system', 'panel.equipo_permisos', 'business', $1, $2, jsonb_build_object('antes', to_jsonb(q.panel_access || 'pac'::text), 'partes', to_jsonb(q.panel_access)), jsonb_build_object('member', q.id, 'causa', 'cambio_de_categoria') from q`, [negocio, b.city]);
   if (!b || !clienteReservado(b.cat, b.subs)) return [];
   const L = (await c.query<{ id: string; uid: string | null; nombre: string; status: string; partes: string[] }>(`select id::text, user_id::text as uid, display_name as nombre, status, panel_access as partes from business_members where business_id = $1 and status in ('active', 'invited') and kind <> 'owner' order by business_members.id for update`, [negocio])).rows.filter((m) => soloProfesional(m.partes));
   for (const m of L) {

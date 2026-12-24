@@ -5,7 +5,7 @@
    - El puesto no se guarda: se guardan las partes. Si se cambia una, deja de ser ese puesto y dice «A tu manera».
    - Cobros y Equipo van aparte, con su aviso: ningún puesto los trae. */
 type EF = (es: string, en: string) => string; // el E2 de la pantalla: así cada texto sale en el editor de textos del Super Admin
-export type Parte = "ord" | "own" | "msg" | "cat" | "page" | "dlv" | "evt" | "pay" | "team";
+export type Parte = "ord" | "own" | "pac" | "msg" | "cat" | "page" | "dlv" | "evt" | "pay" | "team";
 export type ParteDicha = { k: Parte; icon: string; l: string; ve: string; aparte?: true };
 export const partesPanel = (E2: EF): ParteDicha[] => [
   { k: "ord", icon: "bag", l: E2("Hoy y pedidos", "Today and orders"), ve: E2("Abre Hoy y Clientes: los pedidos, citas y reservaciones de todo el negocio, con el nombre del cliente y el monto. Confirma, mueve y cancela.", "Opens Today and Clients: orders, appointments and reservations for the whole business, with the client’s name and amount. Confirms, moves and cancels.") },
@@ -15,14 +15,21 @@ export const partesPanel = (E2: EF): ParteDicha[] => [
   { k: "page", icon: "store", l: E2("Tu página", "Your page"), ve: E2("Cambia fotos, horario, novedades y cupones, y contesta reseñas.", "Edits photos, hours, posts and coupons, and answers reviews.") },
   { k: "dlv", icon: "truck", l: E2("Entrega", "Delivery"), ve: E2("Maneja los envíos y a los repartidores.", "Runs deliveries and drivers.") },
   { k: "evt", icon: "ticket", l: E2("Eventos", "Events"), ve: E2("Publica eventos, ve los boletos vendidos y lleva la puerta.", "Publishes events, sees tickets sold and runs the door.") },
+  { k: "pac", icon: "lock", l: E2("Ver motivo y nota del paciente", "See the patient’s reason and note"), ve: E2("Se suma a «Hoy y pedidos»: lee por qué viene cada paciente y lo que escribió. Queda anotado quién lo leyó. Quien atiende no lo necesita para sus citas.", "Adds to “Today and orders”: reads why each patient is coming and what they wrote. Who read it is recorded. Whoever takes the booking does not need it for their own."), aparte: true },
   { k: "pay", icon: "card", l: E2("Cobros y plan", "Payouts and plan"), ve: E2("Ve cuánto entra y a qué banco llega, y puede cambiar el plan. La cuenta del banco la cambia solo el dueño.", "Sees what comes in and which bank gets it, and can change the plan. Only the owner changes the bank account."), aparte: true },
   { k: "team", icon: "users", l: E2("Equipo", "Team"), ve: E2("Invita, quita y dice qué puede hacer cada persona, sin pasar de lo que ella misma puede.", "Invites, removes and sets what each person can do, never beyond what they can do themselves."), aparte: true },
 ];
-const TODAS: readonly Parte[] = ["ord", "own", "msg", "cat", "page", "dlv", "evt", "pay", "team"];
+const TODAS: readonly Parte[] = ["ord", "own", "pac", "msg", "cat", "page", "dlv", "evt", "pay", "team"];
 /* E-3 · «Lo que te avisamos»: cada grupo de avisos y la parte del panel que lo abre (la misma de notif_templates.biz_parte). */
 export const GRUPOS_AVISO = { pedidos: "ord", citas: "ord", reservas: "ord", eventos: "evt", resenas: "page", mensajes: "msg", inventario: "cat", equipo: "team" } as const;
 /* E-6 · «Mis citas» (own) es una parte de «Hoy y pedidos» (ord): quien tiene ord ya ve todas, así que nunca se guardan juntas, y quien tiene ord puede dar own. */
-export const sinRepetir = (partes: readonly Parte[]): Parte[] => (partes.includes("ord") ? partes.filter((k) => k !== "own") : [...partes]);
+export const sinRepetir = (partes: readonly Parte[]): Parte[] => (partes.includes("ord") ? partes.filter((k) => k !== "own") : partes.filter((k) => k !== "pac")); // «pac» se suma a ord: sola no se guarda
+/* «Ver motivo y nota del paciente» (pac): solo en Doctores, se suma a «Hoy y pedidos» y va apagado. ¿Estas partes leen el motivo y la nota de CUALQUIER cita del consultorio? Quien
+   atiende lee los de las suyas sin él: eso, la lectura y su registro los pone la cita (Doctores). Las partes, siempre las de HOY (equipo_hoy o accesoPanel). */
+export const CON_PACIENTE = "NEG-SALUD";
+/* Falso hasta que la ficha de la cita lo use (lib/citas-panel.ts pregunta leePaciente y anota quién leyó): mientras tanto no se ofrece, para no prometer lo que no pasa. */
+export const PACIENTE_LISTO: boolean = false;
+export const leePaciente = (partes: readonly string[]) => partes.includes("all") || (partes.includes("ord") && partes.includes("pac"));
 export const cubre = (yo: readonly string[], k: string) => yo.includes("all") || yo.includes(k) || (k === "own" && yo.includes("ord"));
 /* Los grupos de «Lo que te avisamos» de quien tiene estas partes: los de citas, también con «Mis citas». */
 export const abreGrupo = (partes: readonly string[], g: keyof typeof GRUPOS_AVISO) => partes.includes("all") || partes.includes(GRUPOS_AVISO[g]) || (g === "citas" && partes.includes("own"));
@@ -38,11 +45,11 @@ export const DA_CITAS = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-
    Un negocio de Servicios Profesionales que no ha dicho su especialidad cuenta como reservado hasta que la diga, y una especialidad que el equipo agregue después (de la 61 en adelante), hasta que se mire aquí. */
 const ABOGADOS = ["NEG-PRO-01", "NEG-PRO-04", "NEG-PRO-05", "NEG-PRO-06", "NEG-PRO-07", "NEG-PRO-08", "NEG-PRO-09", "NEG-PRO-10", "NEG-PRO-11", "NEG-PRO-12", "NEG-PRO-13"];
 export const clienteReservado = (cat: string, subs: readonly string[] | null) => cat === "NEG-SALUD" || cat === "NEG-NINOS" || (cat === "NEG-PRO" && !subs?.length) || !!subs?.some((s) => ABOGADOS.includes(s) || (s.startsWith("NEG-PRO-") && !(Number(s.slice(8)) <= 60)));
-/* Entrega y Eventos no lo hacen otro puesto: sumarlas a «Hoy y pedidos» no salta la espera. */
-export const soloProfesional = (partes: readonly string[]) => partes.includes("ord") && partes.every((k) => k === "ord" || k === "dlv" || k === "evt");
+/* Entrega y Eventos no lo hacen otro puesto: sumarlas a «Hoy y pedidos» no salta la espera; el permiso del motivo, tampoco. */
+export const soloProfesional = (partes: readonly string[]) => partes.includes("ord") && partes.every((k) => k === "ord" || k === "pac" || k === "dlv" || k === "evt");
 export type Negocio2 = { cat: string; evt: boolean; dlv: boolean; reservado: boolean };
 /* Las partes que este negocio tiene: Entrega solo si reparte pedidos; Eventos si su categoría los admite (lo mismo que mira la barra del panel). */
-const hayParte = (n: Negocio2) => (k: Parte) => (k !== "dlv" || n.dlv) && (k !== "evt" || n.evt) && (k !== "own" || DA_CITAS.includes(n.cat));
+const hayParte = (n: Negocio2) => (k: Parte) => (k !== "dlv" || n.dlv) && (k !== "evt" || n.evt) && (k !== "own" || DA_CITAS.includes(n.cat)) && (k !== "pac" || (PACIENTE_LISTO && n.cat === CON_PACIENTE));
 export const partesDelNegocio = (n: Negocio2, E2: EF) => partesPanel(E2).filter((p) => hayParte(n)(p.k));
 
 export type Puesto = { k: string; l: string; partes: Parte[]; nota?: string };

@@ -4,7 +4,7 @@
 begin;
 set local lock_timeout = '5s';
 insert into notif_templates (key, grp, sms, sms_mode, push, push_private, app, biz_pref, biz_parte, title, body) values
-  ('biz_equipo_sin_puesto', 'biz', false, 'nunca', true, false, 'negocio', 'equipo', 'team', '{"es": "Elige otro puesto en tu equipo", "en": "Pick another role on your team"}', '{"es": "{negocio} cambió de categoría y ahí «Profesional» todavía no se puede dar. Dinos qué puede hacer: {personas}.", "en": "{negocio} changed category, and “Professional” can’t be given there yet. Tell us what they can do: {personas}."}')
+  ('biz_equipo_sin_puesto', 'biz', false, 'nunca', true, false, 'negocio', 'equipo', 'team', '{"es": "Elige otro puesto en tu equipo", "en": "Pick another role on your team"}', '{"es": "{negocio} cambió de categoría y ahí «Hoy y pedidos» sola ya no se puede dar. Dinos qué puede hacer: {personas}. Si atienden citas, dales «Mis citas».", "en": "{negocio} changed category, and “Today and orders” can’t be given on its own there. Tell us what they can do: {personas}. If they take bookings, give them “My bookings”."}')
   on conflict (key) do nothing;
 select tolatino_privilegios();
 commit;

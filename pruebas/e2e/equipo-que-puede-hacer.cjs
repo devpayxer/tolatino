@@ -121,7 +121,13 @@ const partes = async (mid) => (await q1(`select array_to_string(array(select unn
     ok((await partes(meche)) === 'msg,ord' && (await partes(jefa)) === 'ord,team', 'los demás puestos siguen');
     const ad = r.avisos.filter((x) => x.tpl === 'biz_equipo_sin_puesto'); ok(ad.length === 1 && ad[0].uid === u.duena && /Estela/.test(ad[0].vars.personas) && r.avisos.some((x) => x.tpl === 'equipo_sin_panel' && x.uid === u.estela), 'el dueño y la persona se enteran', r.avisos);
     ok(!!(await q1(`select 1 as x from audit_entries where target_id = $1 and meta->>'member' = $2 and meta->>'causa' = 'cambio_de_categoria' and after->'antes' = '["ord"]'::jsonb`, [N, estela])), 'y queda en la historia de la persona');
+    // «Ver motivo y nota del paciente» (pac): solo en Doctores, sumado a «Hoy y pedidos», y apagado hasta que alguien lo dé
+    const LP = P.accion('lib/equipo-partes').leePaciente; r = await da('duena', meche, ['ord', 'msg', 'pac']); ok(r.ok && (await partes(meche)) === 'msg,ord,pac' && LP(['ord', 'pac']) && LP(['all']) && !LP(['ord']) && !LP(['pac']), 'la dueña lo da, y solo así lee el motivo', r);
+    r = await da('duena', estela, ['ord', 'pac']); ok(!r.ok && (await partes(estela)) === '', 'sumarlo no salta la espera de «Hoy y pedidos» sola', r); r = await da('duena', estela, ['msg', 'pac']); ok(r.ok && (await partes(estela)) === 'msg', 'sin «Hoy y pedidos» no se guarda', r); await da('duena', estela, []);
+    r = await da('jefa', estela, ['ord', 'msg', 'pac']); ok(!r.ok && (await partes(estela)) === '', 'quien no lo tiene no lo da', r); r = await da('jefa', meche, ['ord']); ok(!r.ok && (await partes(meche)) === 'msg,ord,pac', 'ni toca a quien sí lo tiene', r);
     r = await cat('NEG-BELL'); ok(!r.avisos.some((x) => /equipo/.test(x.tpl)) && (await partes(estela)) === '', 'de vuelta en Belleza no se le quita nada a nadie, ni vuelve solo', r.avisos);
+
+    ok((await partes(meche)) === 'msg,ord' && !!(await q1(`select 1 as x from audit_entries where target_id = $1 and meta->>'member' = $2 and meta->>'causa' = 'cambio_de_categoria' and after->'antes' ? 'pac'`, [N, meche])), 'al salir de Doctores se apaga solo, con su historia'); r = await da('duena', meche, ['ord', 'msg', 'pac']); ok(!r.ok, 'y fuera de Doctores no se da', r);
 
     // Fusionar especialidades: un contador pasa a una de abogados (dentro de una transacción que se deshace: el catálogo queda igual)
     await q1(`update businesses set category_id = 'NEG-PRO', subcategory_ids = '{NEG-PRO-19}' where id = $1 returning id`, [N]); await da('duena', estela, ['ord']);

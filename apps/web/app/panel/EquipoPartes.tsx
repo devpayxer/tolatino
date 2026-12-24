@@ -33,9 +33,9 @@ export function resumenPartes(c: Ctx, partes: readonly string[], dicho = false):
 
 /* `partes: null` = todavía nadie eligió: solo los puestos (al invitar, y con quien entró sin que se dijera). */
 export function partesBloques(c: Ctx, o0: { nombre: string; partes: string[] | null; set: (p: string[]) => void; renta?: boolean }): Bloque[] {
-  const { E2 } = c, o = { ...o0, partes: o0.partes ?? [] }, elige = o0.partes === null, n = negocioDe(c), Fn = o.nombre || E2("Esta persona", "This person"), hay = partesDelNegocio(n, E2).filter((p) => p.k !== "own" || !o0.renta), actual = elige ? null : puestoDe(o.partes, n, E2);
+  const { E2 } = c, o = { ...o0, partes: o0.partes ?? [] }, elige = o0.partes === null, n = negocioDe(c), Fn = o.nombre || E2("Esta persona", "This person"), hay = partesDelNegocio(n, E2).filter((p) => (p.k !== "own" || !o0.renta) && (p.k !== "pac" || o.partes.includes("ord"))), actual = elige ? null : puestoDe(o.partes, n, E2);
   // «Mis citas» y «Hoy y pedidos» se reemplazan: la segunda ya las abre todas.
-  const pon = (k: string) => o.set(o.partes.includes(k) ? o.partes.filter((x) => x !== k) : [...o.partes.filter((x) => !(k === "ord" && x === "own") && !(k === "own" && x === "ord")), k]);
+  const pon = (k: string) => o.set(sinRepetir((o.partes.includes(k) ? o.partes.filter((x) => x !== k) : [...o.partes.filter((x) => !(k === "ord" && x === "own") && !(k === "own" && x === "ord")), k]).filter(esParte)));
   const fila = (p: ParteDicha): Fila => {
     const on = o.partes.includes(p.k), mia = puedeDar(c, p.k);
     return { key: `pt-${p.k}`, icon: p.icon, t: p.l, s: mia ? p.ve : E2("Tú no tienes esta parte, así que no la puedes dar ni quitar.", "You do not have this part, so you cannot give it or take it away."), dim: !mia, chev: false, ...(mia ? { tgOn: on, onTg: () => pon(p.k) } : { tag: on ? E2("LA TIENE", "HAS IT") : null, tone: "neutral" }) };

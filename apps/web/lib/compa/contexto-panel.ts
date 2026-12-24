@@ -29,7 +29,7 @@ const NEG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const VENDE = ["pedidos", "citas", "rsv", "cot"];
 const CON_LICENCIAS = ["NEG-PRO", "NEG-FE", "NEG-INMUEBLE", "NEG-DEALER"];
 const PARTE: Record<string, Bi> = {
-  page: { es: "Tu página", en: "Your page" }, ord: { es: "Hoy y pedidos", en: "Today and orders" }, own: { es: "Mis citas", en: "My bookings" }, msg: { es: "Mensajes", en: "Messages" },
+  page: { es: "Tu página", en: "Your page" }, ord: { es: "Hoy y pedidos", en: "Today and orders" }, own: { es: "Mis citas", en: "My bookings" }, pac: { es: "Ver motivo y nota del paciente", en: "See the patient’s reason and note" }, msg: { es: "Mensajes", en: "Messages" },
   cat: { es: "Lo que vendes", en: "What you sell" }, dlv: { es: "Entrega", en: "Delivery" }, pay: { es: "Cobros y plan", en: "Payouts and plan" }, evt: { es: "Eventos", en: "Events" },
 };
 
