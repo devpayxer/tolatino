@@ -38,6 +38,9 @@ WhatsApp» en español y en inglés (el selector de idioma del admin). Versión:
 **¿Dónde cambio cuántas veces se reintenta?** Sistema › Configuración › Avisos y canales (intentos y la espera del primer reintento).
 **¿Puedo ver el teléfono de un SMS?** No: aquí solo los últimos 4. La persona y su historial están en Usuarios 360°.
 
+## Avisos reservados
+En Envíos y Correos, un aviso reservado dice «Reservado» en vez del nombre de su plantilla. Ves a quién, cuándo y si llegó.
+
 ## English
 
 _Screens: **Super Admin › Notifications** (`/admin/notifications`) with its tabs **Templates**, **Sends**, **Push**, **SMS and WhatsApp**,
@@ -80,3 +83,6 @@ answer in the sandbox: Notifications · edit. The numbers are for the cities of 
 **Where do I change how many times it is retried?** System › Configuration › Notifications and channels (attempts and the wait before the first retry).
 
 **Can I see the phone number of an SMS?** No: here only the last 4. The person and their history are in Users 360°.
+
+### Private notices
+In Sends and Emails, a private notice says “Private” instead of its template name. You see who, when and whether it arrived.

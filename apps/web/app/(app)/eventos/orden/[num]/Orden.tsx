@@ -205,7 +205,7 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
       {hoja === "tr" && <HojaTransferir es={es} boletos={pasables.map((b) => ({ code: b.code, tipo: b.tipo, hasta: b.v.transferirHasta }))} horas={V?.horasTransferir ?? 0} tz={ev.tz} onClose={() => setHoja(null)} onDone={listo} />}
       {hoja === "cx" && <HojaCancelar es={es} numero={o.numero} tz={ev.tz} onClose={() => setHoja(null)} onDone={listo} />}
       {hoja === "nombre" && <HojaNombre es={es} horas={V?.horasTransferir ?? 0} boletos={pasables.map((b) => ({ code: b.code, tipo: b.tipo, nombre: b.nombre }))} onClose={() => setHoja(null)} onDone={listo} />}
-      {hoja === "ayuda" && <HojaAyuda es={es} numero={o.numero} horas={V?.horasTransferir ?? 0} puedeCancelar={libres.some((b) => b.v.cancelar)} devuelto={devuelto > 0 && !libres.length} onClose={() => setHoja(null)} onCancelar={() => setHoja("cx")}
+      {hoja === "ayuda" && <HojaAyuda es={es} numero={o.numero} horas={V?.horasTransferir ?? 0} puedeCancelar={libres.some((b) => b.v.cancelar) && !sinBoletos} devuelto={devuelto > 0 && !libres.length} onClose={() => setHoja(null)} onCancelar={() => setHoja("cx")}
         onNombre={pasables.length ? () => setHoja("nombre") : null} toast={toast} />}
       {el}
     </div>

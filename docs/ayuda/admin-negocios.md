@@ -172,6 +172,7 @@ cuenta por Soporte sin pedirle capturas.
 - **Lo privado no sale:** lo que el dueño ve cifrado (la nota y el motivo de una cita de salud o de un trámite, los datos de un niño inscrito, la nota de
   consejería de una iglesia, la dirección de la casa en una prueba de manejo, el destinatario de un envío) no se muestra aquí, igual que en el resto del
   Super Admin. De los teléfonos de los clientes, solo los últimos 2 números.
+- **Negocio reservado:** se abre su página y lo que vende. Hoy, Clientes, Mensajes, Eventos y Cobros dicen «Esta parte es reservada»: lo que haga falta se abre desde el caso, con motivo.
 - **Auditoría:** cada sección que abres queda en la auditoría con la sección y la hora (la misma sección, una vez cada 10 minutos), y el historial del
   360° dice «abrió en solo lectura el panel de…».
 
@@ -190,6 +191,8 @@ Citas, Mesas, Boletos, Apartados), de 8 en 8; tocar una abre Transacciones con s
 dice su total final y, si el negocio lo marcó, cómo le pagaron en persona («según el negocio»): es un dato suyo, no un cobro de To'Latino. Solo la ve quien ve Transacciones (como Dinero).
 Si un cliente marcó que **el negocio no llegó** a una cita, sale arriba cuántas veces en 90 días, y en la línea de esa cita. En los negocios con
 citas, la tasa de cancelaciones cuenta también las citas aceptadas que canceló el negocio.
+
+- **Lo reservado en Operación:** sale con su tipo, su estado y su fecha, sin la persona, el número ni el monto. Se mira en Transacciones, abriéndolo con motivo.
 
 ## Cancelaciones del negocio (12 dic, BX)
 Cuando un negocio cancela un pedido que **ya había aceptado** (desde su panel, con un motivo de la lista), el cliente recibe todo su dinero de
@@ -436,6 +439,7 @@ what the owner reports through Support without asking for screenshots.
 - **Private details stay private:** what the owner sees encrypted (the note and reason of a health or legal appointment, an enrolled child's details, a
   church counseling note, the home address for a test drive, a package recipient) is not shown here, just like in the rest of the Super Admin. For client
   phones, only the last 2 digits show.
+- **Private business:** its page and what it sells open. Today, Customers, Messages, Events and Charges say “This part is private”: open what you need from the case, with a reason.
 - **Audit trail:** every section you open is logged with the section and time (the same section, once every 10 minutes), and the 360° history says
   "opened read-only the dashboard of…".
 
@@ -456,6 +460,8 @@ Bookings, Tables, Tickets, Holds), 8 at a time; tapping one opens Transactions w
 (like Money).
 If a customer marked that **the business did not come** to a booking, the count for 90 days shows at the top and on that booking's line. For
 businesses with bookings, the cancellation rate also counts accepted bookings the business cancelled.
+
+- **Private items in Operations:** they show their type, status and date, without the person, the number or the amount. See them in Transactions, opening them with a reason.
 
 ### Business cancellations (Dec 12, BX)
 When a business cancels an order it **had already accepted** (from its dashboard, with a reason from the list), the client gets all their money

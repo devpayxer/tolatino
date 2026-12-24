@@ -26,7 +26,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 
 // Un teléfono son 10 dígitos (con +1 delante o no); una tarjeta (13–19) no es un teléfono: el servidor la tapa como Soporte (9m).
 const TEL = /(?<!\d[\s.\-()]*)(?:\+?1[\s.\-()]*)?(?:\d[\s.\-()]*){9}\d(?![\s.\-()]*\d)/;
-export function Chat({ c, op, es, yo }: { c: Conversacion; op: string | null; es: boolean; yo: Yo }) {
+export function Chat({ c, op, srv, seguir, es, yo }: { c: Conversacion; op: string | null; srv: string | null; seguir: boolean; es: boolean; yo: Yo }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi();
@@ -64,7 +64,7 @@ export function Chat({ c, op, es, yo }: { c: Conversacion; op: string | null; es
     if (TEL.test(normalizarDatos(x))) { // 11 dic (OP1 · C): como el servidor (lib/mensajes.ts › conTelefono)
       ui.toast(E2("Por seguridad, sin teléfonos en los mensajes.", "For your safety, no phone numbers in messages.")); return; }
     start(async () => {
-      const r = await conRed(() => mensajeEnviar(c.negocio.id, x, op, foto?.id ?? null));
+      const r = await conRed(() => mensajeEnviar(c.negocio.id, x, op, foto?.id ?? null, srv, seguir));
       if (!r.ok) { ui.toast(es ? r.msg.es : r.msg.en); return; }
       setV(""); setFoto(null);
       if (r.tapado) ui.toast(E2("No compartas eso aquí. Nunca te lo pedimos. Lo tapamos.", "Don't share that here. We never ask for it. We covered it."));

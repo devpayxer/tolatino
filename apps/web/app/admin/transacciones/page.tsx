@@ -14,11 +14,11 @@ import { cierreDeTx, pedidosSinCerrar, sinContestar } from "@/lib/admin-pedidos-
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await requerir("tx", "ver");
   const sp = conBusqueda("/admin/transacciones", await searchParams, s.id), f = leerFiltrosTx(sp);
-  const r = await listaTx(s, f);
+  const r = await listaTx(s, f), abiertas = r.filas.filter((x) => !x.reservado); // S-99 · de lo reservado no se busca nada más
   // 8e · Qué entregas de esta página tienen ruta (solo el número; el recorrido sale con motivo, verRutaTx).
-  const rutas = [...(await conRuta(r.filas.filter((x) => (x.k === "order" || x.k === "market_order") && x.mode === "delivery").map((x) => x.num)))]; // 9n · y el envío del mercado
-  const llamadas = [...(await conLlamadas(s, r.filas.filter((x) => (x.k === "order" || x.k === "market_order") && x.mode === "delivery").map((x) => x.num)))]; // 10 dic (W4) · y las llamadas del pedido
-  const lineas = await lineasMercTx(s, r.filas.filter((x) => x.k === "market_order").map((x) => x.num)); // P-1 · opciones y centavos por línea (sin la nota)
+  const rutas = [...(await conRuta(abiertas.filter((x) => (x.k === "order" || x.k === "market_order") && x.mode === "delivery").map((x) => x.num)))]; // 9n · y el envío del mercado
+  const llamadas = [...(await conLlamadas(s, abiertas.filter((x) => (x.k === "order" || x.k === "market_order") && x.mode === "delivery").map((x) => x.num)))]; // 10 dic (W4) · y las llamadas del pedido
+  const lineas = await lineasMercTx(s, abiertas.filter((x) => x.k === "market_order").map((x) => x.num)); // P-1 · opciones y centavos por línea (sin la nota)
   const subs = f.tab === "auto" ? await subcategoriasAuto() : [];
   const encargos = f.tab === "enc" || f.tab === "may" ? await encargosAdmin(s, f.tab === "may") : null; // P-2 · cobrado por entregar y vivos de un negocio suspendido
   const atascados = await pedidosSinCerrar(s); // A-1 · salieron y nadie los cerró (alerta entrega_stuck)

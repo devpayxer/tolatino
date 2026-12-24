@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
 import { cfgSql } from "./config";
 import { db, tx } from "./db";
+import { OPERACION_DELICADA, RESERVADO, rotuloReservado } from "./delicado-equipo";
 import { usd } from "./dinero-comun";
 import { avisarCierre, cerrarEntrega } from "./repartidor";
 import { cambioSql, cuentaAparteSql, detPanel, efectivoMal, faltaDeSql, KIND_REPARTO, negocioDeSql, NO_COBRES, numVisible, repartirEfectivo } from "./reparto-comun";
@@ -176,10 +177,10 @@ const CASO_SQL = `case when l.cash_cents is null then 'pagado' when o.status = '
   when o.status = 'done' then case when o.cash_collected_cents is not null and ${MISMO} then 'corrige' when o.cash_collected_cents is null and (o.driver_id is null or ${MISMO}) and coalesce(o.status_detail, '') not in ('devuelto', 'dd_cliente', 'dd_perdido') and not o.alcohol and not ${DRIVE} then 'sin_efectivo' else 'doble' end
   when o.status <> 'confirmed' then 'cancelado' when ${DRIVE} then 'doordash'
   when o.alcohol and (alcohol_entrega_motivo(o.id, 'delivery', l.driver_id, o.details) is not null or not repartidor_puede_alcohol(l.driver_user, l.business_id)) then 'alcohol' else 'espera' end`;
-type Fila = { id: string; op: string; numero: string; biz: string; bname: string; ciudad: string; did: string; uid: string; rep: string; activo: boolean; monto: number | null; otro: number | null; total: number; tip: number; caso: Caso; detiene: boolean;
+type Fila = { id: string; op: string; resv: boolean; numero: string; biz: string; bname: string; ciudad: string; did: string; uid: string; rep: string; activo: boolean; monto: number | null; otro: number | null; total: number; tip: number; caso: Caso; detiene: boolean;
   tel: string | null; dudosa: boolean; desde: string; hasta: string | null; llego: string; status: "open" | "resolved"; outcome: Decision | null; settled: number | null; reason: string | null; como: string | null; dec: string | null; disp: string | null; nota: string | null;
   cuando: string; actual: string | null; antes: number | null; dev: number; debe: number; entregado: number; recibido: boolean; devuelto: number | null; devueltoAt: string | null; merc: boolean; inc: string | null; uids: string[]; anotado: number | null; anotadoAt: string | null; lleva: string | null };
-const FILA_SQL = `select l.id::text, l.operation_id::text as op, o.number as numero, l.business_id as biz, b.name as bname, l.city_id as ciudad, l.driver_id::text as did, l.driver_user::text as uid, d.display_name as rep, d.status = 'active' as activo,
+const FILA_SQL = `select l.id::text, l.operation_id::text as op, ${OPERACION_DELICADA("o")} as resv, o.number as numero, l.business_id as biz, b.name as bname, l.city_id as ciudad, l.driver_id::text as did, l.driver_user::text as uid, d.display_name as rep, d.status = 'active' as activo,
     l.cash_cents as monto, l.other_cents as otro, o.total_cents as total, o.tip_cents as tip, ${CASO_SQL} as caso, l.status = 'open' and l.blocks and o.status = 'confirmed' as detiene, ${Z("l.phone_at")} as tel,
     not l.clock_ok as dudosa, ${Z("a.from_at")} as desde, ${Z("a.to_at")} as hasta, ${Z("l.received_at")} as llego,
     l.status, l.outcome, l.settled_cents as settled, l.reason, l.resolved_as as como, ${Z("l.resolved_at")} as dec, ${Z("l.disputed_at")} as disp, l.dispute_note as nota,
@@ -221,7 +222,9 @@ const vista = (f: Fila, p: { puede: Decision[]; porque: Bi | null; puedeMarcar: 
   horaTelefono: f.tel, horaDudosa: f.dudosa, tuvoDesde: f.desde, tuvoHasta: f.hasta, llego: f.llego, estado: f.status === "open" ? "abierto" : "decidido", decision: f.outcome, montoDecidido: f.settled, motivo: f.reason, decidioEquipo: f.como === "admin", decididoAt: f.dec,
   desacuerdo: f.disp, notaRepartidor: f.nota, anotado: f.anotado, loLleva: f.lleva, yaDecidido: f.antes, porDevolver: f.dev > 0 ? f.dev : null, devuelto: f.devuelto, devueltoAt: f.devueltoAt, porEntregar: f.debe > 0 ? f.debe : null,
   recibidoDeMas: Math.min(f.entregado, -f.debe) > 0 ? Math.min(f.entregado, -f.debe) : null, devueltoDeMas: f.dev < 0 ? -f.dev : null, ...p });
-const verFila = async (f: Fila, q: Decisor): Promise<CobroTardio> => vista(f, { ...(await puedeDecidir(db(), f, q)), puedeMarcar: f.outcome === "cobro" && (await puedeMarcar(db(), f, q)) === null });
+/* Seguridad · S-99 · Al equipo, un pedido reservado le llega sin su número ni lo escrito; el negocio lo ve entero: es suyo. */
+const alQueMira = async (f: Fila, q: Decisor): Promise<Fila> => ("equipo" in q && f.resv ? { ...f, numero: await rotuloReservado(), reason: f.reason && RESERVADO.es, nota: f.nota && RESERVADO.es } : f);
+const verFila = async (f: Fila, q: Decisor): Promise<CobroTardio> => vista(await alQueMira(f, q), { ...(await puedeDecidir(db(), f, q)), puedeMarcar: f.outcome === "cobro" && (await puedeMarcar(db(), f, q)) === null });
 export const POR_PAGINA = 30;
 /* El panel ve lo de SU negocio; el equipo, lo de las ciudades de su rol. Los abiertos (el más viejo primero) o los ya decididos (el último primero). Por cursor. */
 export async function listarCobros(q: Decisor, o: { decididos?: boolean; numero?: string | null; antes?: string | null } = {}): Promise<{ filas: CobroTardio[]; mas: string | null }> {

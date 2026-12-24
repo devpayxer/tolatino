@@ -74,6 +74,10 @@ const DET_PARTE: Record<string, string> = {
   msg: "msg", rep: "dlv", env: "dlv", envsr: "dlv", evt: "evt", door: "evt",
 };
 
+/* S-99 · Las partes que abre el equipo en un negocio reservado, y las pantallas de «Lo que vendes» que traen personas. */
+const PARTES_RESERVADO = ["page", "cat"] as const;
+const SUB_CON_PERSONAS = new Set(["pedidos", "reservaciones", "jobs", "inscripciones", "visitas", "encargos", "puestos"]);
+
 /* AUT-60 · Direcciones que llevaban avisos ya mandados y que el panel nunca tuvo: siguen abriendo lo suyo. */
 const VIEJAS: Readonly<Record<string, string>> = { resenas: "pagina/resenas", equipo: "pagina/equipo", menu: "vendes/menu", dlv: "entrega" };
 
@@ -127,6 +131,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </main>
     );
   }
+  // Seguridad · S-99 · Un negocio reservado en la vista del equipo abre solo su página y lo que vende: nada que diga una persona. Se decide aquí, por las partes, antes de leer
+  // nada: sin «ord», «msg», «evt», «dlv» ni «pay» no se consulta ninguna cita, pedido, inscripción, visita, mensaje, evento ni cobro.
+  let tapado = false;
+  if (equipo?.negocio.reservado) {
+    equipo.partes = [...PARTES_RESERVADO];
+    const d0 = ruta.det?.split(":")[0] ?? "", dp = DET_PARTE[d0];
+    tapado = !(["pag", "mas", "cpa"].includes(ruta.sec) || (ruta.sec === "mod" && !SUB_CON_PERSONAS.has(ruta.sub ?? ""))) || (!!dp && !puedeParte(equipo.partes, dp)) || d0 === "vap" || d0 === "vac";
+  }
   // PERM · Hoy y Clientes son de quien VENDE (la barra no los enseña si el negocio no vende): un miembro con «Hoy y pedidos» de un negocio que no
   // vende y escribe /hoy o /clientes a mano va a su primera sección (primeraSeccion mira lo mismo), no a una pantalla vacía.
   if (dueno && (ruta.sec === "hoy" || ruta.sec === "cli") && !puedeParte(acc.partes, "page")) { const s = await primeraSeccion(dueno); if (s !== "/hoy") redirect(`/panel/${dueno.negocio.id}${s}`); }
@@ -142,6 +154,17 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                                     and actor_id = $2 and after->>'seccion' = $3 and coalesce(after->>'detalle', '') = $4 limit 1`, [neg.id, equipo.yo.id, sec, det])).rowCount;
       if (!ya) await auditar(c, { actor: equipo.yo.id, action: "negocio.ver_panel", targetKind: "business", targetId: neg.id, city: neg.city_id, after: { seccion: sec, detalle: det || null, estado: neg.status }, reason: "Panel del dueño (solo lectura)" });
     });
+  }
+  if (tapado) {
+    const es = lang === "es";
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col justify-center gap-2 px-5">
+        <span className="font-mono text-[10px] font-extrabold tracking-[0.12em] text-text-muted">{es ? "RESERVADO" : "PRIVATE"}</span>
+        <h1 className="font-display text-[24px] font-extrabold tracking-[-0.04em]">{es ? "Esta parte es reservada" : "This part is private"}</h1>
+        <p className="text-[13.5px] text-text-2">{es ? "Lo que las personas piden en este negocio no sale en esta vista. Si hace falta para un caso, se abre desde el caso, con motivo." : "What people request at this business does not show in this view. If a case needs it, open it from the case, with a reason."}</p>
+        <a href={`/admin/negocios/${acc.negocio.id}`} className="text-[13.5px] font-bold underline">{es ? "Volver al negocio" : "Back to the business"}</a>
+      </main>
+    );
   }
   const d = await datosPanel(acc, lang);
   if (!d) notFound();
@@ -279,7 +302,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const repsVis = repsBase && !puedeParte(acc.partes, "dlv") ? repsBase.map((r) => ({ id: r.id, nombre: r.nombre, tel: "", vehiculo: null, estado: r.estado, enLinea: r.enLinea, codigo: null, vence: null, hoy: { entregas: 0, efectivo: 0, propinas: 0, falta: 0, activos: r.hoy.activos } })) : repsBase;
   const reps = repsVis && repTerm ? repsVis.map((r) => (r.id === ruta.det!.slice(4) ? { ...r, terminos: repTerm } : r)) : repsVis;
   // Mensajes (2p): la lista, la conversación (marca leído) y «Mensajes sin responder» en Hoy. Piden acceso a Mensajes.
-  const vMsg = acc.partes.includes("all") || acc.partes.includes("msg");
+  const vMsg = !(acc.soloVer && acc.negocio.reservado) && (acc.partes.includes("all") || acc.partes.includes("msg")); // S-99
   // 7f · Respuestas automáticas de El Compa: Panel › El Compa (sus ajustes solo para quien lleva Mensajes: lo decide ajustesAuto) y Mensajes
   // («El Compa contesta por ti», «Sugerir respuesta con El Compa»). Lecturas baratas y a prueba de fallas: si fallan, la pantalla es la de siempre.
   const RA = ruta.sec === "cpa" || (ruta.sec === "msg" && vMsg) ? await import("@/lib/compa/respuesta-auto") : null;
@@ -291,7 +314,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     hoy: ruta.sec === "hoy" && vMsg ? (await hilosNegocio(d.id, "sin")).hilos.slice(0, 5) : undefined,
     n: vMsg ? (await qAcceso<{ n: number }>({ negocio: d.id }, `select count(*)::int as n from chat_threads where business_id = $1 and biz_unread > 0`, [d.id])).rows[0]?.n ?? 0 : 0,
     compa: ruta.sec === "msg" && RA ? await RA.estadoAutoMensajes(d.id).catch(() => null) : null,
-    sugerir: ruta.det?.startsWith("msg:") && RA ? await RA.sugerirDisponible(d.id).catch(() => false) : false,
+    sugerir: ruta.det?.startsWith("msg:") && RA ? await RA.sugerirDisponible(d.id, ruta.det.slice(4)).catch(() => false) : false,
   };
   // Servicios y citas (Fase 3): Lo que vendes de un negocio de citas (servicios, reglas, sillas) y el editor.
   const conCitas = d.mods.some((m) => m === "svc" || m === "citas") || d.cat === "NEG-BELL";

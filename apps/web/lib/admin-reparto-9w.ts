@@ -1,6 +1,7 @@
 import "server-only";
 import type { Staff } from "./admin";
 import { db } from "./db";
+import { envioConPersonas, envioEnLista, OPERACION_DELICADA } from "./delicado-equipo"; // S-99
 import { qAcceso } from "./acceso-db";
 import { costoLlamadas, llamadasDeTramos, type LlamadaVista } from "./llamada";
 import { PASOS_CANCELABLES, PASOS_EN_CAMINO } from "./reparto-comun";
@@ -21,7 +22,7 @@ const nombre = (a: string, b: string) => `coalesce(nullif(trim(coalesce(${a}, ''
 
 /* ════════════════════ Envíos y Mandao ════════════════════ */
 // COD (QA de Mandao) · `bloqueado`: un tramo en la entrega con el código bloqueado y sin verificar (nunca el código): la fila lo dice y el filtro «Código bloqueado» los junta.
-export type FilaEnvio = { numero: string; servicio: "envio" | "mandao"; tipo: string; ciudad: string; tz: string; negocio: string | null; creado: string; estados: string[]; cursor: string; bloqueado?: boolean };
+export type FilaEnvio = { numero: string; servicio: "envio" | "mandao"; tipo: string; ciudad: string; tz: string; negocio: string | null; creado: string; estados: string[]; cursor: string; bloqueado?: boolean; reservado?: boolean };
 export const POR_PAGINA_ENVIOS = 25;
 /* 9w-12q2 · Los filtros de la lista (por la URL, como leerFiltroDlv): el estado del tramo (uno de los 13 o un grupo), el servicio, la ciudad y el negocio (por
    parte del nombre). «nadie» = «Nadie lo tomó» (no_driver); «buscando» = buscando u ofrecido. Todo se valida aquí; lo que no cuadra se ignora. */
@@ -41,7 +42,7 @@ export function leerFiltroEnvios(sp: Record<string, string | undefined>): Filtro
 const FILTROS_ENVIOS = (cur: string, ciu: string) => `($1::text[] is null or ${ciu} = any($1::text[])) and ($2::text is null or o.number = $2) and ($3::bigint is null or ${cur} < $3::bigint)
         and ($4::text is null or ${ciu} = $4) and ($5::text is null or sh.service = $5)
         and ($6::text is null or exists (select 1 from businesses bb where bb.id = sh.business_id and lower(bb.name) like '%' || $6 || '%'))`;
-const SELECT_ENVIOS = `select o.id::text as op, o.number as numero, sh.service as servicio, sh.type as tipo, sh.city_id as ciudad, zona_ciudad(sh.city_id) as tz, b.name as negocio, ${ISO("sh.created_at")} as creado,
+const SELECT_ENVIOS = `select o.id::text as op, ${OPERACION_DELICADA("o")} as reservado, o.number as numero, sh.service as servicio, sh.type as tipo, sh.city_id as ciudad, zona_ciudad(sh.city_id) as tz, b.name as negocio, ${ISO("sh.created_at")} as creado,
             array(select l2.status from delivery_legs l2 where l2.operation_id = o.id order by l2.seq) as estados,
             exists (select 1 from delivery_legs l3 join delivery_leg_codes k3 on k3.leg_id = l3.id where l3.operation_id = o.id and l3.status = 'at_dropoff' and k3.locked_at is not null and k3.verified_at is null) as bloqueado`;
 export const SQL_ENVIOS = `${SELECT_ENVIOS}
@@ -109,7 +110,7 @@ export async function listaEnvios(s: Staff, q: string | null, antes: string | nu
     : !est ? await db().query<FilaEnvio & { op: string }>(SQL_ENVIOS, base)
     : est.length === 1 ? await db().query<FilaEnvio & { op: string }>(SQL_ENVIOS_POR_ESTADO, [...base, est[0]])
     : await db().query<FilaEnvio & { op: string }>(SQL_ENVIOS_POR_GRUPO, [...base, est]);
-  const filas = r.rows.slice(0, POR_PAGINA_ENVIOS).map(({ op, ...x }) => ({ ...x, cursor: op }));
+  const filas = r.rows.slice(0, POR_PAGINA_ENVIOS).map(({ op, ...x }) => envioEnLista({ ...x, cursor: op }));
   return { filas, mas: r.rows.length > POR_PAGINA_ENVIOS ? filas[filas.length - 1]!.cursor : null };
 }
 
@@ -156,8 +157,8 @@ export const PASOS_QUITABLES = new Set(["accepted", "at_pickup"]);
 /* El detalle del envío por su número, solo de las ciudades del rol. Sin permiso de Transacciones › ver, nada. */
 export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
   if (!s.puede("tx", "ver") || !/^[A-Za-z0-9-]{2,24}$/.test(String(numero ?? ""))) return null;
-  const e = (await db().query<{ op: string; servicio: "envio" | "mandao"; tipo: string; ciudad: string; tz: string; negocio: string | null; negocioId: string | null; pide: string; creado: string }>(
-    `select o.id::text as op, sh.service as servicio, sh.type as tipo, sh.city_id as ciudad, zona_ciudad(sh.city_id) as tz, b.name as negocio, sh.business_id as "negocioId", sh.requested_by::text as pide, ${ISO("sh.created_at")} as creado
+  const e = (await db().query<{ op: string; servicio: "envio" | "mandao"; tipo: string; ciudad: string; tz: string; negocio: string | null; negocioId: string | null; pide: string; creado: string; reservado: boolean }>(
+    `select o.id::text as op, ${OPERACION_DELICADA("o")} as reservado, sh.service as servicio, sh.type as tipo, sh.city_id as ciudad, zona_ciudad(sh.city_id) as tz, b.name as negocio, sh.business_id as "negocioId", sh.requested_by::text as pide, ${ISO("sh.created_at")} as creado
        from shipments sh join operations o on o.id = sh.operation_id left join businesses b on b.id = sh.business_id
       where o.number = $1 and ($2::text[] is null or sh.city_id = any($2::text[]))`, [numero, ciudades(s)])).rows[0];
   if (!e) return null;
@@ -254,7 +255,7 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
       return { codigoBloqueado: bloq, puedeAbrirCodigo: aprobar && bloq && !k!.en,
         codigoAbierto: k?.en ? { por: k.por ?? "—", en: k.en, motivo: k.motivo ?? "", intentos: k.intentos ?? 0 } : null }; })(),
   }));
-  return { numero, servicio: e.servicio, tipo: e.tipo, ciudad: e.ciudad, tz: e.tz, negocio: e.negocio, creado: e.creado, tramos, links: lk.rows, calificacion: cal.rows[0] ?? null, cadaSemana, suyo,
+  return { numero, servicio: e.servicio, tipo: e.tipo, ciudad: e.ciudad, tz: e.tz, negocio: (await envioConPersonas({ negocio: e.negocio }, e.reservado)).negocio, creado: e.creado, tramos, links: lk.rows, calificacion: cal.rows[0] ?? null, cadaSemana, suyo,
     puede: { devolver: aprobar, quitar: aprobar, llamadas: s.puede("tx", "ver"), revocar: aprobar, fotos: s.puede("tx", "ver"), cadaSemana: aprobar && !!cadaSemana && cadaSemana.estado !== "ended", cancelar: aprobar && L.some((l) => PASOS_CANCELABLES.has(l.estado)) && !L.some((l) => !["delivered", "returned", "cancelled"].includes(l.estado) && !PASOS_CANCELABLES.has(l.estado)) },
     // Revisión de Opus (9w-12i4) · Con un repartidor en camino el equipo no cancela (le quitaría lo de la cancelación): la pantalla dice por qué.
     enCamino: aprobar && L.some((l) => PASOS_EN_CAMINO.has(l.estado)) };
@@ -271,7 +272,7 @@ export async function listaCadaSemana(s: Staff, estado: string | null, antes: st
   const cur = antes && ID.test(antes) ? antes : null;
   const r = await db().query<FilaCadaSemana>(
     `select r.id::text, r.status as estado, r.city_id as ciudad, zona_ciudad(r.city_id) as tz, ${nombre("u.first_name", "u.last_name")} as persona, r.weekday::int as dia, to_char(r.window_start, 'HH24:MI') as desde, to_char(r.window_end, 'HH24:MI') as hasta,
-            to_char(r.next_on, 'YYYY-MM-DD') as proxima, ${ISO("r.created_at")} as creado, ${ISO("r.ended_at")} as termino, r.ended_reason as motivo, o.number as numero, (cuenta_que_queda(r.user_id) = cuenta_que_queda($5::uuid)) as suya
+            to_char(r.next_on, 'YYYY-MM-DD') as proxima, ${ISO("r.created_at")} as creado, ${ISO("r.ended_at")} as termino, r.ended_reason as motivo, case when ${OPERACION_DELICADA("o")} then '' else o.number end as numero, (cuenta_que_queda(r.user_id) = cuenta_que_queda($5::uuid)) as suya
        from mandao_recurrences r join users u on u.id = r.user_id join operations o on o.id = r.source_operation_id
       where ($1::text[] is null or r.city_id = any($1::text[])) and ($2::text is null or r.status = $2) and ($3::bigint is null or r.id < $3::bigint)
       order by r.id desc limit $4`, [ciudades(s), est, cur, POR_PAGINA_CADA_SEMANA + 1, s.id]);

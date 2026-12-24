@@ -2,6 +2,7 @@ import "server-only";
 import { auditar, type Staff } from "./admin";
 import { avisarNegocio } from "./avisos";
 import { db, tx } from "./db";
+import { NEGOCIO_DELICADO, RESERVADO } from "./delicado-equipo";
 import { esSuNegocio } from "./su-persona";
 import { idioma } from "./idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -229,8 +230,8 @@ export async function actividadEventos(userId: string) {
               count(*) filter (where o.kind in ('table', 'night'))::int as reservas, count(*) filter (where o.kind = 'private_event')::int as privados,
               (select count(*)::int from tickets t where t.holder_user_id = $1::uuid) as boletos, (select count(*)::int from rsvps r where r.user_id = $1::uuid) as rsvp
          from operations o where o.user_id = $1::uuid and o.kind in ('order', 'market_order', 'appointment', 'table', 'night', 'private_event') and coalesce(o.sent_at, o.confirmed_at) > now() - interval '90 days'`, [userId]),
-    db().query<{ code: string; st: string; kind: string; evento: Bi; eid: string; dia: string; tipo: Bi | null; precio: number; num: string | null; entro: string | null; de: string | null; a: string | null; tz: string }>(
-      `select t.code, t.status as st, t.kind, e.title as evento, e.id::text as eid, d.local_date::text as dia, coalesce(tt.name, et.zone) as tipo, t.price_cents - t.discount_cents as precio, o.number as num,
+    db().query<{ code: string; st: string; kind: string; evento: Bi; eid: string; dia: string; tipo: Bi | null; precio: number; num: string | null; entro: string | null; de: string | null; a: string | null; tz: string; del: boolean }>(
+      `select ${NEGOCIO_DELICADO("e.business_id")} as del, t.code, t.status as st, t.kind, e.title as evento, e.id::text as eid, d.local_date::text as dia, coalesce(tt.name, et.zone) as tipo, t.price_cents - t.discount_cents as precio, o.number as num,
               to_char(en.first_at at time zone ci.timezone, 'FMHH12:MI AM') || coalesce(' · ' || en.first_door, '') as entro,
               (select 'recibido' from ticket_transfers z where z.new_ticket_id = t.id and z.status = 'claimed' limit 1) as de,
               (select case z.status when 'pending' then 'transfiriendo' else 'transferido' end from ticket_transfers z where z.ticket_id = t.id and z.status in ('pending', 'claimed') order by z.id desc limit 1) as a, ci.timezone as tz
@@ -239,13 +240,14 @@ export async function actividadEventos(userId: string) {
          left join ticket_entries en on en.ticket_id = t.id and en.event_date_id = t.event_date_id
         where t.holder_user_id = $1::uuid or (t.status = 'replaced' and exists (select 1 from ticket_transfers z where z.ticket_id = t.id and z.from_user_id = $1::uuid))
         order by t.id desc limit 20`, [userId]),
-    db().query<{ evento: Bi; eid: string; dia: string; party: number; st: string; llegaron: number }>(
-      `select e.title as evento, e.id::text as eid, d.local_date::text as dia, r.party, r.status as st, coalesce(r.arrived_n, 0) as llegaron
+    db().query<{ evento: Bi; eid: string; dia: string; party: number; st: string; llegaron: number; del: boolean }>(
+      `select ${NEGOCIO_DELICADO("e.business_id")} as del, e.title as evento, e.id::text as eid, d.local_date::text as dia, r.party, r.status as st, coalesce(r.arrived_n, 0) as llegaron
          from rsvps r join events e on e.id = r.event_id join event_dates d on d.id = r.event_date_id where r.user_id = $1::uuid order by r.id desc limit 12`, [userId]),
     db().query<{ devuelto: number; ordenes: number }>(
       `select coalesce(sum(l.amount_cents), 0)::int as devuelto, count(distinct l.operation_id)::int as ordenes from ticket_refund_lines l join operations o on o.id = l.operation_id where o.user_id = $1::uuid and l.refund_id is not null`, [userId]),
   ]);
-  return { kpi: K.rows[0]!, boletos: T.rows, rsvp: V.rows, devuelto: X.rows[0]! };
+  // Seguridad · S-99 · Un evento reservado, en la ficha de una persona: ni cuál es, ni su tipo, ni lo que pagó. Un boleto se abre con motivo en Buscar boleto.
+  return { kpi: K.rows[0]!, boletos: T.rows.map(({ del, ...x }) => (del ? { ...x, evento: RESERVADO as Bi, eid: "", dia: "", tipo: null, precio: 0, num: null, entro: null } : x)), rsvp: V.rows.map(({ del, ...x }) => (del ? { ...x, evento: RESERVADO as Bi, eid: "", dia: "" } : x)), devuelto: X.rows[0]! };
 }
 export type Actividad360 = NonNullable<Awaited<ReturnType<typeof actividadEventos>>>;
 

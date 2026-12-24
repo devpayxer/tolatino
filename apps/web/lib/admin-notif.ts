@@ -2,6 +2,7 @@ import "server-only";
 import type { Staff } from "./admin";
 import { db } from "./db";
 import { usd } from "./dinero-comun";
+import { claveReservada } from "./delicado-equipo";
 import { nombreOTel } from "./nombre-equipo";
 
 /* ADM-NOTIF · Notificaciones (Super Admin.dc.html secNotif): plantillas por evento (ES/EN, editables con auditoría), los
@@ -10,10 +11,10 @@ export type GrupoNotif = "crit" | "tx" | "support" | "events" | "community" | "m
 export type Plantilla = { key: string; grp: GrupoNotif; pref: string | null; sms: boolean; title: { es: string; en: string }; body: { es: string; en: string }; editada: boolean; n7: number;
   // 8c · push: va por push; priv: texto genérico por Apple y Google; app: qué app lo abre; sms_mode: siempre (crit) / sin_push (respaldo) / nunca.
   push: boolean; priv: boolean; app: "cliente" | "negocio" | "delivery" | "checkin"; sms_mode: "siempre" | "sin_push" | "nunca"; fija: boolean };
-export type Envio = { id: string; tpl: string; uid: string; quien: string; at: string; sms: string; leido: boolean; push: string; abierto: boolean };
+export type Envio = { id: string; tpl: string; uid: string; quien: string; at: string; sms: string; leido: boolean; push: string; abierto: boolean; reservado?: boolean };
 const CIUD = "(cardinality($1::text[]) = 0 or n.city_id = any($1::text[]))";
 
-export type Correo = { id: string; tpl: string; to: string; uid: string | null; quien: string | null; at: string; status: string; error: string | null };
+export type Correo = { id: string; tpl: string; to: string; uid: string | null; quien: string | null; at: string; status: string; error: string | null; reservado?: boolean };
 /* Un correo de la bandeja para verlo como le llegó a la persona (sandbox y soporte). El enlace de «Confirma tu correo»
    se tapa: el equipo nunca puede confirmar el correo de otra persona. */
 export async function correoDe(s: Staff, id: string) {
@@ -22,10 +23,12 @@ export async function correoDe(s: Staff, id: string) {
     `select id::text, tpl, to_email::text as to, status, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, user_id::text as uid
        from email_outbox where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[]))
         and not (ref_kind = 'support' and exists (select 1 from support_cases sc where sc.number = ref_id and caso_reservado(sc.id, $3::uuid)))`, [id, s.cities, s.id])).rows[0];
-  return r ? { ...r, to: mascara(r.to) } : null; // S-73 · el registro dice qué tipo, cuándo y si salió; el asunto y el texto no se leen
+  return r ? { ...r, ...sinClave(r.tpl), to: mascara(r.to) } : null; // S-73 · el registro dice qué tipo, cuándo y si salió; el asunto y el texto no se leen
 }
 /* Correo enmascarado para la lista: a***@dominio.com (el equipo no necesita verlo entero). */
 const mascara = (e: string) => { const [u, d] = e.split("@"); return `${(u ?? "").slice(0, 1)}***@${d ?? ""}`; };
+/* Seguridad · S-99 · Junto a una persona, la plantilla cuyo nombre ya dice el rubro sale como «Reservado» (la clave tampoco viaja). */
+const sinClave = (tpl: string) => (claveReservada(tpl) ? { tpl: "", reservado: true } : { tpl });
 export async function datosNotif(s: Staff, tab: "tpl" | "log" | "rules" | "mail" | "push", antes: string | null) {
   const cur = antes && /^\d{1,18}$/.test(antes) ? antes : null;
   const [k, T, L, M, K] = await Promise.all([
@@ -60,7 +63,7 @@ export async function datosNotif(s: Staff, tab: "tpl" | "log" | "rules" | "mail"
   const lista = tab === "mail" ? M.rows : L.rows;
   // 8c · Notificaciones › Push: cifras por plantilla, app y plataforma (7 días), sin personas.
   const push = tab === "push" ? await (await import("./push/admin")).cifrasPush(s.cities) : null;
-  return { kpi: k.rows[0]!, plantillas: T.rows, envios: L.rows.slice(0, 40), correos: M.rows.slice(0, 40).map((x) => ({ ...x, to: mascara(x.to) })), kmail: K.rows[0]!,
+  return { kpi: k.rows[0]!, plantillas: T.rows, envios: L.rows.slice(0, 40).map((x) => ({ ...x, ...sinClave(x.tpl) })), correos: M.rows.slice(0, 40).map((x) => ({ ...x, ...sinClave(x.tpl), to: mascara(x.to) })), kmail: K.rows[0]!,
     sig: lista.length > 40 ? lista[39]!.id : null, push };
 }
 export type DatosNotif = Awaited<ReturnType<typeof datosNotif>>;

@@ -64,6 +64,8 @@ function cargar(rel, stubs = {}) {
     // el import: { './idioma': { idioma: async () => 'en' } } (o '@/lib/idioma'). Con cargarApp la llave es la ruta resuelta y este doble no aplica (carga
     // la real, que necesita la petición): { 'apps/web/lib/idioma.ts': { idioma: async () => 'en' } }, o una función que lea tu variable (SESION.lang en equipo9b).
     if (/(^|\/)su-persona$/.test(m)) return cargar('apps/web/lib/su-persona.ts');
+    // Seguridad · S-99 · LA regla de lo reservado para el equipo (lib/delicado-equipo.ts) son textos de SQL y la llave sellada: se carga la real, sin stub.
+    if (/(^|\/)delicado-equipo$/.test(m)) return cargar('apps/web/lib/delicado-equipo.ts', { './operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), './cifrado': cargar('apps/web/lib/cifrado.ts') });
     if (/(^|\/)dos-idiomas$/.test(m)) return cargar('apps/web/lib/dos-idiomas.ts');
     if (/(^|\/)idioma$/.test(m)) return { idioma: async () => 'es' };
     // 23 nov · El lector de las llaves de proveedores (lib/llaves-proveedores.ts: el entorno y, si no, el llavero de la base). Sin base, su doble lee

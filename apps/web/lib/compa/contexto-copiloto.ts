@@ -77,6 +77,7 @@ async function contextoCaso(s: Staff, numero: string): Promise<ContextoCopiloto 
   if (!(s.puede("sop", "ver") && s.puede("sop", "editar"))) return null;
   const k = await casoEquipo(s, numero);   // la misma lectura de la ficha: su permiso y sus ciudades
   if (!k || k.status === "resolved" || k.status === "merged") return null;
+  if (k.delicado) return null; // Seguridad · S-99 · de lo reservado, ni con el caso abierto: al modelo no va nada
   const lang: Lang = k.persona.lang === "en" ? "en" : "es", nombre = paraModelo(k.persona.nombre.split(" ")[0] ?? "", 40);
   const leeNotas = s.puede("sop", "ver");   // la ficha muestra las notas internas a quien ve Soporte
   const priv = k.op ? await sensible(k.op.num, k.persona.id, k.negocio?.id ?? null) : false;
@@ -134,6 +135,7 @@ async function contextoAyuda(s: Staff, id: string): Promise<ContextoCopiloto | n
   if (!s.puede("colas", "aprobar")) return null;
   const k = await casoCola(s, id);   // la misma lectura de la ficha: la cola es de su rol y de su ciudad
   if (!k || k.queue !== "sop" || k.status !== "open" || !("ayuda" in k) || !k.ayuda) return null;
+  if (k.delicado) return null; // Seguridad · S-99
   const h = k.ayuda;
   if (h.k === "enrollment" || h.rub === "salud" || h.rub === "pro") return null;
   if (h.salud) return null; // S-73 · un consultorio, aunque la operación no lo diga

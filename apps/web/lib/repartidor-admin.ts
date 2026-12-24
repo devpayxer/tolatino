@@ -3,6 +3,7 @@ import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
 import { enmascarar } from "./reclamos";
 import { efectivoFaltaSql, efectivoNegocioSql, KIND_REPARTO } from "./reparto-comun";
+import { incidenciaEnLista, OPERACION_DELICADA } from "./delicado-equipo"; // S-99
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { esSuNegocio, esSuPersona, susNegocios } from "./su-persona";
 
@@ -81,7 +82,7 @@ export type Incidencia = { id: string; kind: string; nota: Bi; status: string; n
   at: string; tz: string; resolucion: string | null; quien: string | null; foto: string | null; prueba: string | null;
   /* 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · La entrega es de su persona (el repartidor) o de un negocio suyo: la pantalla no ofrece «Resolver»
      (resolverIncidencia lo exige) y lo dice. Una lectura de sus cuentas y otra de sus negocios por página. Guardián equipoNoActuaSobreSuNegocio. */
-  suya?: boolean; suyoNeg?: boolean;
+  suya?: boolean; suyoNeg?: boolean; reservado?: boolean;
   cobro?: string | null }; // 0829 · espera que se decida este cobro en efectivo: se resuelve decidiéndolo
 async function marcarIncidencias(s: Staff, filas: Incidencia[]): Promise<Incidencia[]> {
   if (!filas.length) return filas;
@@ -90,7 +91,7 @@ async function marcarIncidencias(s: Staff, filas: Incidencia[]): Promise<Inciden
   return filas.map((x) => ({ ...x, suya: mias.has(x.repId), suyoNeg: !!x.negocioId && mios.has(x.negocioId), cobro: cobros.get(x.id) ?? null }));
 }
 // 9w-12i1 · La foto de la incidencia: la de la entrega del pedido o, en un Envío o Mandao, la del tramo (la devolución de «Nadie en el origen» primero).
-const INC_SQL = `select /* pantalla */ i.id::text, i.kind, i.note as nota, i.status, o.number as numero, b.name as negocio, b.id as "negocioId",
+const INC_SQL = `select /* pantalla */ i.id::text, coalesce(${OPERACION_DELICADA("o")}, false) as reservado, i.kind, i.note as nota, i.status, o.number as numero, b.name as negocio, b.id as "negocioId",
             coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Repartidor') as rep, u.id::text as "repId",
             to_char(i.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, zona_ciudad(i.city_id) as tz, i.resolution as resolucion,
             nullif(trim(coalesce(r.first_name, '') || ' ' || left(coalesce(r.last_name, ''), 1)), '') as quien,
@@ -102,7 +103,7 @@ const INC_SQL = `select /* pantalla */ i.id::text, i.kind, i.note as nota, i.sta
        left join users r on r.id = i.resolved_by`;
 export async function incidencias(s: Staff, soloAbiertas = true): Promise<Incidencia[]> {
   return marcarIncidencias(s, (await db().query<Incidencia>(`${INC_SQL} where ($1::text[] is null or i.city_id = any($1::text[])) and (not $2 or i.status = 'open') order by i.status = 'open' desc, i.created_at desc limit 100`,
-    [ciudades(s), soloAbiertas])).rows);
+    [ciudades(s), soloAbiertas])).rows.map(incidenciaEnLista));
 }
 export async function incidencia(s: Staff, id: string): Promise<Incidencia | null> {
   if (!/^\d{1,18}$/.test(id)) return null;
@@ -171,12 +172,12 @@ export async function rep360(s: Staff, uid: string): Promise<Rep360 | null> {
         (select count(*)::int from delivery_offers f join delivery_drivers d on d.business_id = f.business_id and d.user_id = $1 where f.leg_id is null and f.created_at > now() - interval '30 days' and f.created_at >= coalesce(d.accepted_at, d.created_at) and (f.driver_id is null or f.driver_id = d.id))
           + (select count(*)::int from delivery_offer_targets t where t.user_id = $1 and t.created_at > now() - interval '30 days') as "ofertas30",
         (select count(*)::int from delivery_offers f join delivery_drivers d on d.id = f.accepted_driver where d.user_id = $1 and f.created_at > now() - interval '30 days') as "aceptadas30"`, [uid]),
-    db().query<Rep360["entregas"][number]>(`select o.number as numero, b.name as negocio, case when o.status = 'done' then 'Entregado' when o.status = 'confirmed' then 'En curso' else 'Cancelado' end as estado,
+    db().query<Rep360["entregas"][number]>(`select case when ${OPERACION_DELICADA("o")} then '' else o.number end as numero, b.name as negocio, case when o.status = 'done' then 'Entregado' when o.status = 'confirmed' then 'En curso' else 'Cancelado' end as estado,
         to_char(coalesce(o.done_at, o.confirmed_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, zona_ciudad(o.city_id) as tz,
         (select string_agg(p.kind, ',' order by p.kind) from delivery_proofs p where p.operation_id = o.id) as prueba,
         (select p.media_id::text from delivery_proofs p where p.operation_id = o.id and p.kind = 'foto') as foto, o.cash_collected_cents as efectivo, ${efectivoNegocioSql()} as "alNegocio", ${efectivoFaltaSql()} as falto
         from operations o join delivery_drivers d on d.id = o.driver_id join businesses b on b.id = o.business_id where d.user_id = $1 and o.kind in ${KIND_REPARTO} order by o.id desc limit 20`, [uid]),
-    db().query<Incidencia>(`${INC_SQL} where i.driver_user = $1 order by i.created_at desc limit 50`, [uid]),
+    db().query<Incidencia>(`${INC_SQL} where i.driver_user = $1 order by i.created_at desc limit 50`, [uid]).then((r) => ({ rows: r.rows.map(incidenciaEnLista) })),
     db().query<Rep360["sanciones"][number]>(`select s.id::text, s.kind, to_char(s.until at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as until, s.reason, to_char(s.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
         nullif(trim(coalesce(p.first_name, '') || ' ' || left(coalesce(p.last_name, ''), 1)), '') as por, to_char(s.lifted_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as lifted, s.lift_reason as "liftReason",
         s.lifted_at is null and s.kind <> 'aviso' and (s.until is null or s.until > now()) as vigente
