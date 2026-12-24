@@ -76,7 +76,7 @@ async function hallar(s: Staff, clase: ClaseCaso, x: string): Promise<Hallado | 
     case "dispute": return ve.includes("disputa") && NUM.test(x)
       ? (await qAcceso<Hallado>(quien, `select d.id::text, d.id::text as ref, d.city_id as city, ${CASO_DELICADO("d.operation_id", "d.business_id")} as del from disputes d where d.id = $1::bigint`, [x])).rows[0] : undefined;
     case "chat_thread": return (ve.includes("chat") || ve.includes("medios")) && NUM.test(x)
-      ? (await qAcceso<Hallado>(quien, `select t.id::text, t.id::text as ref, t.city_id as city, (${CASO_DELICADO("t.operation_id", "t.business_id")} or ${NEGOCIO_DELICADO("t.business_id")}) as del from chat_threads t where t.id = $1::bigint`, [x])).rows[0] : undefined;
+      ? (await qAcceso<Hallado>(quien, `select t.id::text, t.id::text as ref, t.city_id as city, (${CASO_DELICADO("t.operation_id", "t.business_id")} or hilo_reservado(t.id)) as del from chat_threads t where t.id = $1::bigint`, [x])).rows[0] : undefined;
     case "compa_conversation": return s.puede("compa", "editar") && /^CP-\d{4,12}$/.test(x)
       ? (await qAcceso<Hallado>(quien, `select t.id::text, t.number as ref, t.city_id as city, compa_conversacion_reservada_equipo(t.id) as del from compa_conversations t where t.number = $1`, [x])).rows[0] : undefined;
     case "operation": { const op = s.puede("tx", "ver") || ["renta", "entrega", "firmar"].some((c) => (ve as string[]).includes(c)) ? operacionDeLlave(x) : null;

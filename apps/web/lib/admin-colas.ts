@@ -59,12 +59,12 @@ export const CASOS_POR_PAGINA = 50;
 const SOLO_ADMIN = "retencion_legal", LEGAL = (n: number) => `(q.subject_kind <> '${SOLO_ADMIN}' or $${n}::boolean)`, esAdmin = (s: Staff) => s.role === "admin";
 export const casoSoloAdmin = (s: Staff, kind: string) => kind === SOLO_ADMIN && !esAdmin(s);
 /* S-99 · Las colas donde un caso junta a una persona con un negocio, y si ese caso está reservado. */
-const COLA_RESERVADA = `coalesce(case
+export const COLA_RESERVADA = `coalesce(case
   when q.queue in ('sop', 'cuidado', 'salir', 'estafa') then (select ${CASO_DELICADO("hr.operation_id", "hr.business_id")} from help_requests hr where hr.id = entero_o_nulo(q.subject_id))
   when q.queue = 'ticket' then (select ${SOPORTE_DELICADO("kr")} from support_cases kr where kr.id = entero_o_nulo(q.subject_id))
   when q.queue = 'disputa' then (select ${CASO_DELICADO("dr.operation_id", "dr.business_id")} from disputes dr where dr.id = entero_o_nulo(q.subject_id))
-  when q.queue = 'chat' and q.subject_kind <> 'dm_thread' then ${NEGOCIO_DELICADO("q.business_id")}
-  when q.queue = 'medios' and exists (select 1 from media mr where mr.id = uuid_o_nulo(q.subject_id) and mr.owner_kind = 'chat') then ${NEGOCIO_DELICADO("q.business_id")}
+  when q.queue = 'chat' and q.subject_kind <> 'dm_thread' then hilo_reservado(entero_o_nulo(q.subject_id))
+  when q.queue = 'medios' and exists (select 1 from media mr where mr.id = uuid_o_nulo(q.subject_id) and mr.owner_kind = 'chat') then (${NEGOCIO_DELICADO("q.business_id")} or foto_de_hilo_reservada(uuid_o_nulo(q.subject_id)))
   when q.queue in ('renta', 'entrega', 'firmar') then ${NEGOCIO_DELICADO("q.business_id")} end, false)`;
 export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boolean; sinAsignar?: boolean; vencidos?: boolean; pag?: number }) {
   const vis = colasVisibles(s);
@@ -163,7 +163,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
   const rot = await rotuloReservado();
   const casos = r.rows.map((x0): CasoLista => {
     // Seguridad · S-99 · Lo reservado sale con su cola, su plazo y quién lo tiene: ni el negocio, ni el motivo, ni lo escrito. Una disputa se cuadra por su cobro.
-    const x: FilaLista = x0.resv ? { ...x0, bname: rot, cover: null, sopr: null, chreason: null, chbiz: false, cflag: null, dpnum: null, dinc: x0.dinc ? `${x0.dinc.split("|").slice(0, 2).join("|")}|` : null } : x0;
+    const x: FilaLista = x0.resv ? { ...x0, bname: rot, cover: null, sopr: null, chreason: null, chbiz: false, cflag: null, dpnum: null, dinc: x0.dinc ? `${x0.dinc.split("|")[0]}||` : null, fsig: x0.fsig ? `|${x0.fsig.split("|").slice(1).join("|")}` : null } : x0;
     const e = espera(x.opened_at, x.sla_h);
     const b = x.bname ?? "";
     const tk = (x.tk ?? "|").split("|");
@@ -176,7 +176,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
       // Nunca el nombre ni el correo de quien avisó: solo el número (guardián derechosDeAutor).
       : x.queue === "dmca" ? { title: x.dmn ? `${x.subject_kind === "dmca_counter" ? "Respuesta al aviso" : "Aviso de derechos de autor"} · ${x.dmn.split("|")[0]}` : "Varios avisos de derechos de autor", sub: x.dmn?.endsWith("|1") && x.subject_kind === "dmca_notice" ? "Correo sin confirmar" : x.subject_kind === "dmca_counter" ? "Contranotificación" : x.dmn ? "Por revisar" : "Reincidencia: decide un Admin" }
       : x.queue === "repNeg" ? { title: `${x.subject_kind === "property" ? `Propiedad reportada · «${x.nrp ?? "Propiedad"}»` : "Negocio reportado"} · ${b}`, sub: x.nrs ? "Es de un negocio tuyo: lo decide otra persona del equipo" : `${MOTIVOS_NEG[x.subject_kind === "property" ? "property" : "business"][x.nrm ?? "otro"]?.es ?? "Otra cosa"}${x.nrn > 1 ? ` · ${x.nrn} reportes` : ""}` }
-      : x.queue === "firmar" ? { title: `Por firmar · #${fs[0] || "—"}${b ? ` · ${b}` : ""}`, sub: `${fs[1] ? `${fs[1]} firmó` : "Hay una firma"} para liberar la entrega de DoorDash · falta la segunda, de otra persona` }
+      : x.queue === "firmar" ? { title: `Por firmar${fs[0] ? ` · #${fs[0]}` : ""}${b ? ` · ${b}` : ""}`, sub: `${fs[1] ? `${fs[1]} firmó` : "Hay una firma"} para liberar la entrega de DoorDash · falta la segunda, de otra persona` }
       : x.queue === "ticket" ? { title: `${tk[0]} · ${TEMAS[tk[1] as Tema]?.corto.es ?? "Soporte"}${b ? ` · ${b}` : ""}`, sub: "Caso de Soporte" }
       : x.queue === "sello" ? { title: `Sello · ${b}`, sub: "Las tres comprobaciones, antes de darlo" }
       : x.queue === "nuevo" ? { title: b, sub: "Publicado desde la app · revisión ligera" }
@@ -302,9 +302,13 @@ export async function reservaDeCaso(s: Staff, q: DeCaso): Promise<{ clase: Clase
   const quien = { equipo: s.id }, p = [q.subject_id], cola: string = q.queue;
   let clase: ClaseCaso, x: Rsv | undefined;
   if (["sop", "cuidado", "salir", "estafa"].includes(q.queue)) { clase = "help_request"; x = (await qAcceso<Rsv>(quien, `select h.id::text as id, ${CASO_DELICADO("h.operation_id", "h.business_id")} as del from help_requests h where h.id = entero_o_nulo($1)`, p)).rows[0]; }
+  else if (q.queue === "ticket") { // se abre con su número (TK-…); lo abierto se guarda con su id
+    const k = (await qAcceso<Rsv & { num: string }>(quien, `select k.id::text as id, k.number as num, ${SOPORTE_DELICADO("k")} as del from support_cases k where k.id = entero_o_nulo($1)`, p)).rows[0];
+    return k?.del ? { clase: "support_case", id: k.num, abierto: await casoAbierto(s.id, "support_case", k.id) } : null;
+  }
   else if (q.queue === "disputa") { clase = "dispute"; x = (await qAcceso<Rsv>(quien, `select d.id::text as id, ${CASO_DELICADO("d.operation_id", "d.business_id")} as del from disputes d where d.id = entero_o_nulo($1)`, p)).rows[0]; }
-  else if (q.queue === "chat" && q.subject_kind !== "dm_thread") { clase = "chat_thread"; x = (await qAcceso<Rsv>(quien, `select t.id::text as id, ${NEGOCIO_DELICADO("t.business_id")} as del from chat_threads t where t.id = entero_o_nulo($1)`, p)).rows[0]; }
-  else if (q.queue === "medios" && q.subject_kind === "media") { clase = "chat_thread"; x = (await qAcceso<Rsv>(quien, `select t.id::text as id, ${NEGOCIO_DELICADO("t.business_id")} as del from chat_messages m join chat_threads t on t.id = m.thread_id where m.media_id = uuid_o_nulo($1) limit 1`, p)).rows[0]; }
+  else if (q.queue === "chat" && q.subject_kind !== "dm_thread") { clase = "chat_thread"; x = (await qAcceso<Rsv>(quien, `select t.id::text as id, hilo_reservado(t.id) as del from chat_threads t where t.id = entero_o_nulo($1)`, p)).rows[0]; }
+  else if (q.queue === "medios" && q.subject_kind === "media") { clase = "chat_thread"; x = (await qAcceso<Rsv>(quien, `select t.id::text as id, hilo_reservado(t.id) as del from chat_messages m join chat_threads t on t.id = m.thread_id where m.media_id = uuid_o_nulo($1) limit 1`, p)).rows[0]; }
   else if (q.queue === "renta") { clase = "operation"; x = (await qAcceso<Rsv>(quien, `select o.id::text as id, ${OPERACION_DELICADA("o")} as del from rentals r join operations o on o.id = r.operation_id where r.id = entero_o_nulo($1)`, p)).rows[0]; }
   else if (q.queue === "entrega") { clase = "operation"; x = (await qAcceso<Rsv>(quien, `select o.id::text as id, ${OPERACION_DELICADA("o")} as del from delivery_incidents i join operations o on o.id = i.operation_id where i.id = entero_o_nulo($1)`, p)).rows[0]; }
   else if (cola === "firmar") { clase = "operation"; x = (await qAcceso<Rsv>(quien, `select o.id::text as id, ${OPERACION_DELICADA("o")} as del from drive_deliveries dd join operations o on o.id = dd.operation_id where dd.id = entero_o_nulo($1)`, p)).rows[0]; }
@@ -336,10 +340,10 @@ export async function caso(s: Staff, id: string) {
   const [suyoP, suyoN] = await Promise.all([esSuPersona(db(), s.id, ...pk.cuentas), esSuNegocio(db(), s.id, ...pk.negocios)]);
   const quien = { ...q, esp: espera(q.opened_at, sla), sla, mine: q.assigned_to === s.id, puedeDecidir: s.puede("colas", "aprobar"), suyoP, suyoN, desconocido: pk.desconocido };
   const base = { ...quien, delicado: false, reservado: null as { clase: ClaseCaso; id: string } | null, abierto: null as { clase: ClaseCaso; id: string } | null };
-  // Seguridad · S-99 · Reservado y sin abrir: de qué cola es, cuánto lleva y quién lo tiene; de la ayuda, además, la persona y su número. Ni el negocio ni nada más sale de la base.
+  // Seguridad · S-99 · Reservado y sin abrir, en cualquier cola: de qué cola es, cuánto lleva y quién lo tiene. Ni la persona, ni el negocio, ni nada más sale de la base.
   const rv = await reservaDeCaso(s, q), llaveRv = rv ? { clase: rv.clase, id: rv.id } : null;
   if (rv && llaveRv) { base.delicado = true; if (rv.abierto) base.abierto = llaveRv; else { base.reservado = llaveRv; base.business_id = null; base.decision = null; } }
-  if (rv && !rv.abierto && rv.clase !== "help_request") return { ...base, negocio: null };
+  if (rv && !rv.abierto) return { ...base, negocio: null, ...(rv.clase === "support_case" ? { tk: rv.id } : {}) };
   const negocio = base.business_id ? await negocioCorto(base.business_id) : null;
   // 7b · Un caso de Soporte se trabaja en Super Admin › Soporte (su ficha con el hilo, macros y notas).
   if (q.queue === "ticket") {
@@ -611,8 +615,6 @@ export async function caso(s: Staff, id: string) {
     // 23 dic · Boletos: lo que se puede devolver y quién lo paga, mirado en el servidor (lib/boletos-devolucion-equipo); al decidir se vuelve a mirar.
     const opB = h?.k === "tickets" && q.status === "open" && base.puedeDecidir && s.puede("tx", "aprobar") ? (await db().query<{ op: string }>(`select operation_id::text as op from help_requests where id = $1::bigint`, [q.subject_id])).rows[0]?.op : null;
     const devBoletos = opB ? await (await import("./boletos-devolucion-equipo")).previoEquipo(s.id, opB) : null;
-    // S-99 · La ficha cerrada: solo de quién es. Ni el número, ni qué clase de operación es, ni si es de Salud, ni lo que pide.
-    if (base.reservado) return { ...base, negocio: null, deQuien: h?.quien ?? null, suya: await esSuPersona(db(), s.id, h?.uid, h?.cliente) };
     return { ...base, negocio, garantia: h && !h.tapada ? await (await import("./garantia-reclamo")).notaGarantia(h.num, null) : null, ayuda: h ?? null, devBoletos, puedeDinero: s.puede("tx", "aprobar"), pausa, personasEstafa, copiloto, suya: await esSuPersona(db(), s.id, h?.uid, h?.cliente) };
   }
   if (q.queue === "renta") {

@@ -70,7 +70,7 @@ export async function seguirRevisiones(): Promise<void> {
       where o.id = v.operation_id and v.decided_at is null and ((${RESTO} = 0 and not ${EN_CAMINO}) or ${EN_BANCO})`)));
   await B.uno("avisos", () => avisarRevisiones(null));
   const V = (await txAcceso({ sistema: "frenar" }, async (c) => c.query<{ id: string; numero: string; biz: string; city: string; negocio: string; monto: number }>(
-    `select v.id::text, o.number as numero, v.business_id as biz, v.city_id as city, b.name as negocio, ${RESTO}::int as monto from payment_reviews v join operations o on o.id = v.operation_id join businesses b on b.id = v.business_id
+    `select v.id::text, case when ${OPERACION_DELICADA("o")} then 'cobro ' || coalesce((select max(p.id)::text from payments p where p.operation_id = o.id), '') else o.number end as numero, v.business_id as biz, v.city_id as city, b.name as negocio, ${RESTO}::int as monto from payment_reviews v join operations o on o.id = v.operation_id join businesses b on b.id = v.business_id
       where v.decided_at is null and v.alerted_at is null and v.due_at <= now() and ${RESTO} > 0 order by v.due_at, v.id limit 100`))).rows;
   await B.cada(V, (x) => x.numero, async (x) => {
     await (await import("./dinero-alertas")).alertar("refund_stuck", `seg-plazo:${x.id}`, { monto: x.monto, negocio: x.biz, ciudad: x.city, detalle: {

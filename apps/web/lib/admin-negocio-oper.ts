@@ -2,7 +2,7 @@ import "server-only";
 import { conversionFicha } from "./conversion";
 import { valor } from "./config";
 import { db } from "./db";
-import { OPERACION_DELICADA, RESERVADO, rotuloReservado } from "./delicado-equipo";
+import { alDia, OPERACION_DELICADA, RESERVADO, rotuloReservado } from "./delicado-equipo";
 import { RESPUESTA_MIN } from "./plazo-negocio";
 import { EST_TX, motivoCierreCita, type EstTx } from "./admin-tx";
 import { motivoCxNegTexto } from "./pedido-cancelar-comun";
@@ -50,8 +50,8 @@ export async function cancelacionesNegocio(id: string): Promise<CxNeg360> {
   ]);
   const t = T.rows[0], c = C.rows[0]!, aceptados = (t?.aceptados ?? 0) + c.aceptados, cancelados = (t?.cancelados ?? 0) + c.cancelados;
   const filas: FilaCxNeg[] = [
-    ...L.rows.map((r) => ({ num: r.res ? "" : r.num, k: "order", m: r.res ? { ...RESERVADO } : motivoCxNegTexto(r.reason, r.reason_text), etapa: r.stage, drive: r.had_drive, rep: r.had_driver, quien: r.quien, at: r.at, reservado: r.res })),
-    ...CL.rows.map((r) => ({ num: r.res ? "" : r.num, k: r.k, m: r.res ? { ...RESERVADO } : motivoCierreCita(r.razon, r.motivo, r.rub), etapa: null, drive: false, rep: false, quien: r.quien, at: r.at, reservado: r.res })),
+    ...L.rows.map((r) => ({ num: r.res ? "" : r.num, k: "order", m: r.res ? { ...RESERVADO } : motivoCxNegTexto(r.reason, r.reason_text), etapa: r.stage, drive: r.had_drive, rep: r.had_driver, quien: r.quien, at: r.res ? alDia(r.at) : r.at, reservado: r.res })),
+    ...CL.rows.map((r) => ({ num: r.res ? "" : r.num, k: r.k, m: r.res ? { ...RESERVADO } : motivoCierreCita(r.razon, r.motivo, r.rub), etapa: null, drive: false, rep: false, quien: r.quien, at: r.res ? alDia(r.at) : r.at, reservado: r.res })),
   ].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)).slice(0, 10);
   return { aceptados, cancelados, tasa: aceptados ? Math.round((1000 * cancelados) / aceptados) / 10 : 0, citas: c.aceptados, filas };
 }
@@ -101,7 +101,7 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
   for (const x of C.rows) { cuenta.all! += x.n; for (const [g, ks] of Object.entries(GRUPOS_OPER)) if (ks.includes(x.k)) cuenta[g] = (cuenta[g] ?? 0) + x.n; }
   const mas = L.rows.length > POR, pag = L.rows.slice(0, POR), rot = await rotuloReservado();
   // Seguridad · S-99 · Donde se mira UN negocio, lo reservado va sin la persona y sin su número.
-  const filas = pag.map((x) => (x.reservado ? { ...x, id: "", num: "", quien: rot } : x));
+  const filas = pag.map((x) => (x.reservado ? { ...x, id: "", num: "", quien: rot, at: alDia(x.at) } : x));
   return {
     k90: { ops: k.ops, acepta: k.acepta, resp: k.resp, canc: k.canc, noLlego: k.noLlego },
     k30: { vistas: k.vistas, contactos: k.contactos, ops: k.ops30, conv: V.conv, vieron: V.vieron, pidieron: V.pidieron },

@@ -323,7 +323,7 @@ export async function terminarFrenoAnuncio(item: string): Promise<number> {
     async (x) => { if (await cortarUna(x.id, null)) n++; }, { clave: (x) => x.id, tandas: 20 });
   // Lo pagado por él que ya había empezado no se toca: lo mira el equipo de dinero, una alerta por operación.
   await B.cada((await qAcceso<{ id: string; numero: string; city: string; negocio: string; monto: number }>({ sistema: "frenar" },
-    `select o.id::text, o.number as numero, o.city_id as city, b.name as negocio, sum(p.amount_cents - p.refunded_cents)::int as monto from operations o join businesses b on b.id = o.business_id join payments p on p.operation_id = o.id and p.status in ('held', 'captured', 'partially_refunded')
+    `select o.id::text, case when ${OPERACION_DELICADA("o")} then 'cobro ' || max(p.id)::text else o.number end as numero, o.city_id as city, b.name as negocio, sum(p.amount_cents - p.refunded_cents)::int as monto from operations o join businesses b on b.id = o.business_id join payments p on p.operation_id = o.id and p.status in ('held', 'captured', 'partially_refunded')
       where o.business_id = $1 and o.kind not in ('tickets', 'plan', 'enrollment') and o.status in ('confirmed', 'change_proposed') and not coalesce((${SIN_RECIBIR}), false) and ${DEL_ARTICULO('$2::bigint')} and ${DE_ANUNCIO}
         and not exists (select 1 from money_alerts a where a.kind = 'refund_stuck' and a.subject_id = 'seg-anuncio-op:' || o.id) group by o.id, b.name having sum(p.amount_cents - p.refunded_cents) > 0 order by o.id limit 200`, [i.biz, item])).rows, (x) => x.numero,
     (x) => import("./dinero-alertas").then((A) => A.alertar("refund_stuck", `seg-anuncio-op:${x.id}`, { monto: x.monto, negocio: i.biz, ciudad: x.city, detalle: {

@@ -13,6 +13,8 @@ import { herramientaNoche, historialNoche, programaSemana } from "./noche";
 import { postTexto, resumenNoche } from "./noche-comun";
 import { db } from "./db";
 import { AUDITORIA_DELICADA } from "./delicado-equipo";
+import { COLA_RESERVADA } from "./admin-colas";
+import { qAcceso } from "./acceso-db";
 import { aPanel, fuerza, prueba } from "./panel-reglas";
 import { TLOnbNeg } from "./onb/datos";
 import { licenciasTodas } from "./licencias";
@@ -195,8 +197,11 @@ export async function negocio360(s: Staff, id: string) {
       `select a.action, case when not ${AUDITORIA_DELICADA("a")} then a.before end as before, case when not ${AUDITORIA_DELICADA("a")} then a.after end as after, case when not ${AUDITORIA_DELICADA("a")} then a.reason end as reason, a.at, coalesce(nullif(trim(coalesce(u.first_name,'') || ' ' || coalesce(left(u.last_name,1),'')), ''), 'Sistema') as quien, a.actor_kind
          from audit_entries a left join users u on u.id = uuid_o_nulo(a.actor_id)
         where a.target_kind = 'business' and a.target_id = $1 and a.actor_kind = 'staff' order by a.at desc limit 6`, [id]),
-    db().query<{ id: string; queue: string; opened_at: string; status: string }>(
-      `select id::text, queue, opened_at, status from queue_items where business_id = $1 order by status = 'open' desc, opened_at desc limit 10`, [id]),
+    // Seguridad · S-99 · Lo reservado que sigue abierto: solo cuántos hay en cada cola, sin su caso.
+    qAcceso<{ id: string; queue: string; opened_at: string; status: string; n: number | null }>({ equipo: s.id },
+      `with c as materialized (select q.id, q.queue, q.opened_at, q.status, ${COLA_RESERVADA} as del from queue_items q where q.business_id = $1 and (q.status = 'open' or q.id in (select z.id from queue_items z where z.business_id = $1 order by z.opened_at desc limit 10)))
+       (select id::text, queue, opened_at, status, null::int as n from c where not del order by status = 'open' desc, opened_at desc limit 10)
+       union all (select '', queue, null, 'open', count(*)::int from c where del and status = 'open' group by queue order by queue)`, [id]),
     db().query<{ status: string; note: string | null; at: string }>(`select status, note, created_at as at from verification_requests where business_id = $1 order by created_at desc limit 1`, [id]),
     db().query<{ v30: number; c30: number }>(
       `select (select coalesce(sum(n),0)::int from business_views_daily where business_id = $1 and day > (now() at time zone 'America/New_York')::date - 30) as v30,
@@ -234,7 +239,7 @@ export async function negocio360(s: Staff, id: string) {
     fuerza: fz,
     ...b, phone: telefonoBonito(b.phone), owner_phone: telefonoBonito(b.owner_phone), trial: tr && tr.on ? tr : null,
     fotos: fotos.rows, horas: dias, equipo: equipo.rows, notas: notas.rows, historial: historial.rows,
-    casos: casos.rows, sello: sello.rows[0] ?? null, licencias: lic, cifras: cifras.rows[0] ?? { v30: 0, c30: 0 },
+    casos: casos.rows.filter((x) => x.n === null), casosReservados: casos.rows.flatMap((x) => (x.n === null ? [] : [{ queue: x.queue, n: x.n }])), sello: sello.rows[0] ?? null, licencias: lic, cifras: cifras.rows[0] ?? { v30: 0, c30: 0 },
     menu: menu.rows.filter((x) => x.module === 'menu'), servicios: menu.rows.filter((x) => x.module === 'svc' && x.k !== 'renta' && x.k !== 'venta' && x.k !== 'auto'), productos: menu.rows.filter((x) => x.module === 'shop'), modsOff: mods.rows[0]?.off ?? {}, pedidosMes: mods.rows[0]?.mes ?? 0, pedidosFree: mods.rows[0]?.free ?? 0, pedidosCap: mods.rows[0]?.cap ?? 10,
     // CA-3 · El tipo de negocio (las 9 categorías con tipos): el que vale, el de sus subcategorías, el forzado y los tipos encendidos de su categoría.
     tipoNegocio: await (await import("./tipo-negocio")).tipoDelNegocio(id),

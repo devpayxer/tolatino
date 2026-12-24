@@ -1,6 +1,7 @@
 import "server-only";
 import type { Staff } from "./admin";
 import { db, tx } from "./db";
+import { OPERACION_DELICADA } from "./delicado-equipo";
 import { aSuNombre, esSuNegocio, esSuPersona } from "./su-persona";
 
 /* 9k · Las alertas del dinero que Stripe nunca hace (L800, L821, L357, L393; fase9-apertura.md §4 9k):
@@ -222,12 +223,12 @@ export async function barrerAlertasDinero(): Promise<number> {
         and not exists (select 1 from money_alerts a where a.kind = 'transfer_reversal_stuck' and a.subject_id = r.id::text) order by r.created_at, r.id limit 100`)).rows;
   await B.cada(V, (r) => `reversion ${r.id}`, async (r) => { if (await alertar("transfer_reversal_stuck", r.id, { monto: r.amt, negocio: r.biz, ciudad: r.city, detalle: { es: `Revertir ${money(r.amt)} al organizador: Stripe lo rechazó ${r.n} veces (${r.err ?? "sin saldo"})`, en: `Reverse ${money(r.amt)} from the organizer: Stripe rejected it ${r.n} times (${r.err ?? "no balance"})` } })) n++; });
   // Disputas sin responder cerca del plazo del banco (una vez por disputa).
-  const D = (await db().query<{ id: string; amt: number; biz: string | null; city: string | null; due: string; num: string | null }>(
+  const D = (await db().query<{ id: string; amt: number; biz: string | null; city: string | null; due: string; num: string | null; ref: string | null }>(
     `update disputes d set due_alert_at = now() where d.status = 'needs_response' and d.due_alert_at is null and d.evidence_due_by is not null
         and d.evidence_due_by < now() + make_interval(days => cfg_int('disputa_alerta_dias'))
      returning d.id::text, d.amount_cents as amt, d.business_id as biz, d.city_id as city, to_char(d.evidence_due_by at time zone 'America/New_York', 'YYYY-MM-DD HH24:MI') as due,
-               (select o.number from operations o where o.id = d.operation_id) as num`)).rows;
-  await B.cada(D, (d) => `disputa ${d.id}`, async (d) => { if (await alertar("dispute_due", d.id, { monto: d.amt, negocio: d.biz, ciudad: d.city, detalle: { es: `Disputa ${d.num ? `del pedido ${d.num}` : d.id} (${money(d.amt)}) sin responder: el banco cierra el ${d.due}`, en: `Dispute ${d.num ? `for order ${d.num}` : d.id} (${money(d.amt)}) unanswered: the bank closes on ${d.due}` } })) n++; });
+               (select case when not ${OPERACION_DELICADA("o")} then o.number end from operations o where o.id = d.operation_id) as num, d.payment_id::text as ref`)).rows;
+  await B.cada(D, (d) => `disputa ${d.id}`, async (d) => { if (await alertar("dispute_due", d.id, { monto: d.amt, negocio: d.biz, ciudad: d.city, detalle: { es: `Disputa ${d.num ? `del pedido ${d.num}` : d.ref ? `del cobro ${d.ref}` : d.id} (${money(d.amt)}) sin responder: el banco cierra el ${d.due}`, en: `Dispute ${d.num ? `for order ${d.num}` : d.ref ? `for payment ${d.ref}` : d.id} (${money(d.amt)}) unanswered: the bank closes on ${d.due}` } })) n++; });
   // E2 (0380) · La disputa que sigue sin su cobro (una vez por disputa; se cierra sola al unirse) y la que la base unió tarde: el aviso al negocio que no
   // pudo salir al registrarla (no se sabía de quién era), con su llave (unaVez: si ya salió, no sale otra vez). Las dos por su índice parcial.
   const SC = (await db().query<{ id: string; amt: number; city: string | null; pi: string | null; st: string }>(
@@ -317,6 +318,17 @@ const NEGOCIO_DEL_DINERO = `case when a.subject_id ~ '^sponsorship_refunds:[0-9]
    when a.kind = 'transfer_reversal_stuck' then (select z.business_id from event_settlement_reversals z where z.id = a.subject_id::bigint)
    when a.kind = 'extra_refund_stuck' then (select z.business_id from gateway_refunds z where z.id = a.subject_id::bigint)
    else null end`;
+/* Seguridad · S-99 · De una alerta sobre algo reservado: el número que no se dice y la referencia de su cobro, que va en su lugar (también en las que ya estaban escritas). */
+const RESERVADA_DE_LA_ALERTA = `select z.number as num, (select max(p.id)::text from payments p where p.operation_id = z.id) as ref from operations z where ${OPERACION_DELICADA("z")} and z.id = case
+    when a.kind = 'dispute_due' then (select d.operation_id from disputes d where d.id = entero_o_nulo(a.subject_id))
+    when a.subject_id ~ '^seg-plazo:[0-9]{1,18}$' then (select v.operation_id from payment_reviews v where v.id = split_part(a.subject_id, ':', 2)::bigint)
+    when a.subject_id ~ '^seg-anuncio-op:[0-9]{1,18}$' then split_part(a.subject_id, ':', 2)::bigint
+    when a.kind in ('refund_stuck', 'refund_failed') and a.subject_id ~ '^[0-9]{1,18}$' then (select p.operation_id from refunds f join payments p on p.id = f.payment_id where f.id = a.subject_id::bigint) end`;
+const sinElNumero = <T,>(detalle: T, num: string | null, ref: string | null): T => {
+  if (!num || !detalle || typeof detalle !== "object") return detalle;
+  const d = detalle as unknown as { es?: string; en?: string }, q = (t: string | undefined, c: string) => t?.split(num).join(ref ? `${c} ${ref}` : c);
+  return { ...detalle, es: q(d.es, "cobro"), en: q(d.en, "payment") };
+};
 /* 9w-12j2 · `solo: "repartidor"`: solo lo del dinero del repartidor que espera a Stripe (Repartidores › Pagos y costos, con sus mismas acciones): la devolución
    de un tramo, la reversión de un pago fallido, el pago que no sale y la captura de un tramo sin respuesta. Lo decide la misma consulta (SOLO_REPARTIDOR). */
 /* 9w-12m1 (LAUNCH «Restos de "Resolver a mano"…») · La expresión va TAL CUAL en la consulta (no tras un «$6 is false or»): así el plan sale del índice parcial
@@ -327,7 +339,7 @@ export async function alertasDinero(s: Staff, abiertas: boolean, antes: string |
   // fallida o hecha muestra la alerta como informativa (antes ofrecía el botón y contestaba «Ya no está pendiente»). Lo decide el servidor.
   // 9t3 (0199) · La base también lo deja cuando lleva 23 h (HORAS_LLAVE) anotada sin un solo intento (nadie la va a mandar ya): la misma regla aquí.
   // 9t5 · La intención de una alerta «sin respuesta» (su tabla, su id y si sigue en camino) y lo último que dijo la consulta a la pasarela.
-  const r = await txAcceso({ equipo: s.id }, (c) => c.query<Omit<FilaAlerta, "estado" | "aMano" | "preguntar" | "revisar" | "retiene"> & { dias: number | null; monto: string; ult: string | null; mano: boolean; vivo: boolean | null; reciente: boolean; negocio_dinero: string | null }>(
+  const r = await txAcceso({ equipo: s.id }, (c) => c.query<Omit<FilaAlerta, "estado" | "aMano" | "preguntar" | "revisar" | "retiene"> & { dias: number | null; rsNum: string | null; rsRef: string | null; monto: string; ult: string | null; mano: boolean; vivo: boolean | null; reciente: boolean; negocio_dinero: string | null }>(
     `select a.id::text, a.kind, a.subject_id as sujeto, case
               -- 9t8 · La devolución de lo no usado de un patrocinio: en camino (con la regla de la base: sponsorship_refunds_reglas) o rechazada por Stripe; nunca hecha.
               when a.kind = 'refund_stuck' and a.subject_id ~ '^sponsorship_refunds:[0-9]{1,18}$' then exists (select 1 from sponsorship_refunds z where z.id = split_part(a.subject_id, ':', 2)::bigint and z.manual_at is null
@@ -384,7 +396,7 @@ export async function alertasDinero(s: Staff, abiertas: boolean, antes: string |
             case when a.kind = 'refund_stuck' and a.subject_id ~ '^sponsorship_refunds:[0-9]{1,18}$' then (
               select json_build_object('at', to_char(z.failed_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'codigo', case when z.last_error in ('consulta_fallido', 'nunca_llego') then null else z.last_error end)
                 from sponsorship_refunds z where z.id = split_part(a.subject_id, ':', 2)::bigint and z.status = 'failed' and z.manual_at is null and z.failed_at is not null) end as fallo,
-            a.business_id as negocio, ${NEGOCIO_DEL_DINERO} as negocio_dinero, b.name as nombre, a.city_id as ciudad, coalesce(a.amount_cents, 0)::text as monto, a.detail as detalle,
+            a.business_id as negocio, ${NEGOCIO_DEL_DINERO} as negocio_dinero, b.name as nombre, a.city_id as ciudad, coalesce(a.amount_cents, 0)::text as monto, a.detail as detalle, rz.num as "rsNum", rz.ref as "rsRef",
             to_char(a.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, x.action as ult, coalesce(x.action = 'me_hago_cargo' and x.staff_id = $5::uuid, false) as "miCargo",
             case when x.action is null then null else json_build_object('accion', x.action, 'quien', x.quien, 'nota', x.note, 'at', to_char(x.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')) end as nota,
             o.vivo, case when g.result is null then null else json_build_object('resultado', g.result, 'at', to_char(g.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'stripe', g.stripe_id, 'origen', g.origin) end as consulta
@@ -392,6 +404,7 @@ export async function alertasDinero(s: Staff, abiertas: boolean, antes: string |
        left join lateral (select n.action, n.note, n.at, n.staff_id, case when n.staff_id is null then 'To''Latino' else coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Equipo') end as quien
                             from money_alert_notes n left join users u on u.id = n.staff_id where n.alert_id = a.id order by n.at desc, n.id desc limit 1) x on true
        left join lateral (${INTENCION_DE_LA_ALERTA}) o on true
+       left join lateral (${RESERVADA_DE_LA_ALERTA}) rz on true
        left join lateral (select y.result, y.at, y.stripe_id, y.origin from gateway_checks y where y.subject_kind = o.sk and y.subject_id = o.sid order by y.at desc, y.id desc limit 1) g on true
       where ${CIUD} and ($2::boolean is false or coalesce(x.action, 'reabierta') not in ('resuelta', 'resuelta_a_mano', 'resuelta_sola')) and ($3::bigint is null or a.id < $3::bigint)
         ${solo === "repartidor" ? `and ${SOLO_REPARTIDOR}` : ""}
@@ -423,7 +436,7 @@ export async function alertasDinero(s: Staff, abiertas: boolean, antes: string |
   const negs = [...new Set(r.rows.slice(0, n).flatMap((x) => [x.negocio, x.negocio_dinero]).filter((x): x is string => !!x))];
   const negSuyos = new Set(negs.length ? (await db().query<{ c: string[] }>(`select array(select x from unnest($2::text[]) x where es_su_negocio($1::uuid, array[x])) as c`, [s.id, negs])).rows[0]?.c ?? [] : []);
   const deSuNeg = new Set(r.rows.slice(0, n).filter((x) => negSuyos.has(x.negocio ?? "") || negSuyos.has(x.negocio_dinero ?? "")).map((x) => x.id));
-  const filas = r.rows.slice(0, n).map(({ ult, mano, vivo, reciente, negocio_dinero: _nd, dias, ...x }) => ({ ...x, monto: Number(x.monto), estado: (ult === "resuelta" || ult === "resuelta_a_mano" || ult === "resuelta_sola" ? "resuelta" : ult === "me_hago_cargo" ? "con_dueno" : "abierta") as FilaAlerta["estado"],
+  const filas = r.rows.slice(0, n).map(({ ult, mano, vivo, reciente, negocio_dinero: _nd, dias, rsNum, rsRef, ...x }) => ({ ...x, detalle: sinElNumero(x.detalle, rsNum, rsRef), monto: Number(x.monto), estado: (ult === "resuelta" || ult === "resuelta_a_mano" || ult === "resuelta_sola" ? "resuelta" : ult === "me_hago_cargo" ? "con_dueno" : "abierta") as FilaAlerta["estado"],
     aMano: mano && ult !== "resuelta_a_mano" && !reciente && !deSuNeg.has(x.id), otraVez: x.otraVez == null || (ult === "resuelta" && !x.sinResolver) || ult === "resuelta_sola" || deSuNeg.has(x.id) ? null : Number(x.otraVez),
     porFuera: x.porFuera == null || deSuNeg.has(x.id) ? null : Number(x.porFuera), sinResolver: !!x.sinResolver, porFueraEspera: !!x.porFueraEspera && !deSuNeg.has(x.id),
     retiene: dias == null ? null : { dias: Number(dias), vieja: Number(dias) >= diasVieja }, preguntar: vivo === true, revisar: deSuNeg.has(x.id) ? null : rev.get(x.id) ?? null, suya: suyas.has(x.id), suyoNeg: deSuNeg.has(x.id) }));

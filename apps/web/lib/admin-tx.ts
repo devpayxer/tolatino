@@ -151,9 +151,9 @@ function donde(s: Staff, f: FiltrosTx) {
   else if (f.tab === "may") w.push("o.mayoreo"); // P-3 · Pedidos al por mayor
   else if (f.tab !== "all") w.push(`o.kind = '${({ ped: "order", merc: "market_order", cita: "appointment", rsv: "table", plan: "plan", renta: "rental", apt: "hold", fiesta: "party", viaje: "trip", noche: "night", insc: "enrollment", vis: "visit", bol: "tickets", evp: "private_event" } as const)[f.tab]}'`);
   if (f.st.length) { v.push(f.st); w.push(`(${EST_TX}) = any($${v.length}::text[])`); }
-  // Seguridad · S-99 · En una pestaña que ya dice el rubro, lo reservado se encuentra por el negocio, nunca por la persona ni por el número.
+  // Seguridad · S-99 · En una pestaña que ya dice el rubro, lo reservado se encuentra por el negocio, nunca por la persona. Y en ninguna se encuentra por su número sin su caso abierto.
   const PERSONA = DICE_RUBRO(f) ? `not ${OPERACION_DELICADA("o")} and ` : "";
-  if (f.q) { v.push(`%${f.q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`); w.push(`(b.name ilike $${v.length} or o.business_id ilike $${v.length} or ${PERSONA}(o.number ilike $${v.length} or u.phone = $${v.length + 1} or coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '') ilike $${v.length}))`); v.push(telCompleto(f.q)); }
+  if (f.q) { v.push(`%${f.q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`); w.push(`(b.name ilike $${v.length} or o.business_id ilike $${v.length} or (o.number ilike $${v.length} and (not ${OPERACION_DELICADA("o")} or ${ABIERTO("operation", `$${v.length + 2}`, "o.id::text")})) or ${PERSONA}(u.phone = $${v.length + 1} or coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '') ilike $${v.length}))`); v.push(telCompleto(f.q), s.id); }
   return { w: w.join(" and "), v };
 }
 /* 25 nov (regla 13) · «Se quedó con el negocio» solo si perdio Y queda algo cobrado (captured o partially_refunded, menos lo devuelto): un perdio crudo

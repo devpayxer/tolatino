@@ -321,7 +321,7 @@ export async function libroDrive(s: Staff, f: { ciudad: string | null; tab: TabL
               (select x.code from drive_recovery_results x where x.recovery_id = r.id and x.outcome = 'failed' order by x.id desc limit 1) as ultimo
          from drive_recoveries r join operations o on o.id = r.operation_id join businesses b on b.id = r.business_id
         where ($1::text[] = '{}' or r.city_id = any ($1::text[])) and ($2::bigint is null or r.id < $2::bigint) order by r.id desc limit $3::int`, [cs, despues, N])).rows;
-    const filas = R.slice(0, POR_PAGINA_DRIVE).map(({ ultimo, hecho, ...x }): FilaRecobro => ({ ...sinNumero(x), codigo: ultimo,
+    const filas = R.slice(0, POR_PAGINA_DRIVE).map(({ ultimo, hecho, ...x }): FilaRecobro => ({ ...sinNumero(x), codigo: ultimo, ...(x.reservado ? { motivo: "" } : {}),
       // Los asientos «carry» son deuda anotada, no un movimiento con Stripe: se ven «en espera» hasta que se salden.
       estado: x.kind === "carry" || x.kind === "carry_settled" ? "hecho" : hecho ? "hecho" : ultimo ? "fallo" : "espera" }));
     return { ...base, libro: [], recobros: filas, soporteFilas: [], mas: R.length > POR_PAGINA_DRIVE ? filas[filas.length - 1]!.id : null };

@@ -25,7 +25,7 @@ export async function pedidosSinCerrar(s: Staff): Promise<Atascado[]> {
    llamar al negocio (como el equipo de DoorDash cuando nadie confirma). Solo lee, en las ciudades del rol; el del que espera más, primero; por cursor. Sin el cliente
    ni su dirección. Los encargos no: se contestan en horas. Con el local cerrado, el tiempo corre desde que abre (answer_from): los que esperan a que abra no salen, y se dice cuántos son. */
 const DESDE = `coalesce(o.answer_from, o.sent_at)`;
-export type SinContestar = { num: string; merc: boolean; biz: string; bname: string; tel: string | null; telTxt: string | null /* como se lee en el resto del admin */; ciudad: string; at: string; tz: string; espera: number; vence: number };
+export type SinContestar = { num: string | null; /* null: reservado (S-99) */ merc: boolean; biz: string; bname: string; tel: string | null; telTxt: string | null /* como se lee en el resto del admin */; ciudad: string; at: string; tz: string; espera: number; vence: number };
 export const PAGINA_SC = 20;
 export async function sinContestar(s: Staff, despues: string | null = null): Promise<{ filas: SinContestar[]; total: number; ciudades: { n: string; c: number }[]; mas: string | null; desde: boolean; min: number; cerrados: number /* esperan a que abra el local */ }> {
   if (!s.puede("tx", "ver")) return { filas: [], total: 0, ciudades: [], mas: null, desde: false, min: 3, cerrados: 0 };
@@ -36,7 +36,7 @@ export async function sinContestar(s: Staff, despues: string | null = null): Pro
   const DE = `${VIVO} and ${DESDE} <= now() - make_interval(mins => ${cfgSql("pedido_sin_contestar_min")})`;
   const [L, C, A] = await Promise.all([
     db().query<SinContestar & { k: string }>(
-      `select o.number as num, o.kind = 'market_order' as merc, b.id as biz, b.name as bname, b.phone as tel, c.name as ciudad, c.timezone as tz, to_char(${DESDE} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
+      `select case when not ${OPERACION_DELICADA("o")} then o.number end as num, o.kind = 'market_order' as merc, b.id as biz, b.name as bname, b.phone as tel, c.name as ciudad, c.timezone as tz, to_char(${DESDE} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
               floor(extract(epoch from now() - ${DESDE}) / 60)::int as espera, ceil(extract(epoch from o.respond_by - now()) / 60)::int as vence, ((extract(epoch from ${DESDE}) * 1000000)::bigint)::text || '.' || o.id::text as k
          ${DE} and ($2::bigint is null or (${DESDE}, o.id) > (timestamptz 'epoch' + $2::bigint * interval '1 microsecond', $3::bigint)) order by ${DESDE}, o.id limit ${PAGINA_SC + 1}`, [s.cities, cur?.[1] ?? null, cur?.[2] ?? null]),
     db().query<{ n: string; c: number; min: number }>(`select c.name as n, count(*)::int as c, ${cfgSql("pedido_sin_contestar_min")} as min ${DE} group by c.name order by count(*) desc, c.name`, [s.cities]),

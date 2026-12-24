@@ -175,7 +175,7 @@ export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din,
   const P = n.puede, ir = (t: string) => router.push(`/admin/negocios/${n.id}${t === "resumen" ? "" : `?tab=${t}`}`, { scroll: false });
   const malo = ["oculto", "susp", "cerrado"].includes(n.estado);
   const stL = n.estado === "susp" ? E2("SUSPENDIDO", "SUSPENDED") : n.estado === "oculto" ? E2("OCULTO", "HIDDEN") : n.estado === "cerrado" ? E2("CERRADO", "CLOSED") : n.plan === "pro" ? (n.verified ? E2("PRO · VERIFICADO", "PRO · VERIFIED") : E2("PRO · SIN SELLO", "PRO · NO BADGE")) : "FREE";
-  const casosAbiertos = n.casos.filter((c) => c.status === "open");
+  const casosAbiertos = n.casos.filter((c) => c.status === "open"), nAbiertos = casosAbiertos.length + n.casosReservados.reduce((a, c) => a + c.n, 0);
   const cab: (Bloque | null)[] = [
     { type: "hero", t: n.name, s: `${E2(n.cat, n.cat_en || n.cat)}${n.subs ? ` · ${E2(n.subs, n.subs_en || n.subs)}` : ""} · ${n.ciudad}`, ph: n.fotos[0]?.status === "visible" ? `url("${n.fotos[0].url}")` : "", ini: n.fotos[0]?.status === "visible" ? "" : n.name.slice(0, 1),
       st: stL, stFg: malo ? "var(--tl-pro)" : "var(--tl-signal)", stDot: malo ? "var(--tl-pro)" : "var(--tl-signal)", kn: desk ? 4 : 2,
@@ -235,7 +235,7 @@ export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din,
   };
   const licLocal = n.licencias.filter((l) => l.local);
   const licPeor = n.licencias.find((l) => l.status === "review") ?? n.licencias.find((l) => l.status !== "valid") ?? n.licencias[0];
-  const tabs: Bloque = { type: "tabs", items: [["resumen", E2("Resumen", "Overview")], ["ficha", E2("Ficha", "Page")], ...(VENDE.includes(n.cat_id) ? [["vende", E2("Lo que vende", "What it sells")]] : []), ...(oper !== undefined ? [["oper", E2("Operación", "Operations")]] : []), ...(din !== undefined ? [["din", E2("Dinero", "Money")]] : []), ...(alc !== undefined ? [["alc", E2("Alcohol", "Alcohol")]] : []), ["equipo", E2("Equipo", "Team")], ["cont", E2("Contenido", "Content")], ["confianza", E2("Confianza", "Trust")], ...(sop ? [["soporte", E2("Soporte", "Support")]] : []), ...(cpa !== undefined ? [["compa", "El Compa"]] : [])].map(([k, l]) => ({ l: l!, n: k === "confianza" && casosAbiertos.length ? String(casosAbiertos.length) : undefined, on: tab === k, onClick: () => ir(k!) })) };
+  const tabs: Bloque = { type: "tabs", items: [["resumen", E2("Resumen", "Overview")], ["ficha", E2("Ficha", "Page")], ...(VENDE.includes(n.cat_id) ? [["vende", E2("Lo que vende", "What it sells")]] : []), ...(oper !== undefined ? [["oper", E2("Operación", "Operations")]] : []), ...(din !== undefined ? [["din", E2("Dinero", "Money")]] : []), ...(alc !== undefined ? [["alc", E2("Alcohol", "Alcohol")]] : []), ["equipo", E2("Equipo", "Team")], ["cont", E2("Contenido", "Content")], ["confianza", E2("Confianza", "Trust")], ...(sop ? [["soporte", E2("Soporte", "Support")]] : []), ...(cpa !== undefined ? [["compa", "El Compa"]] : [])].map(([k, l]) => ({ l: l!, n: k === "confianza" && nAbiertos ? String(nAbiertos) : undefined, on: tab === k, onClick: () => ir(k!) })) };
 
   const historial = (filtro?: (a: string) => boolean): ReactNode => {
     const h = n.historial.filter((x) => !filtro || filtro(x.action));
@@ -563,8 +563,9 @@ export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din,
     cuerpo = (
       <>
         {casosAbiertos.length ? <A.AdminList label={E2(`REPORTES Y CASOS ABIERTOS · ${casosAbiertos.length}`, `OPEN REPORTS AND CASES · ${casosAbiertos.length}`)} rows={casosAbiertos.map((c) => ({ icon: "bell", title: COL[c.queue] ?? c.queue, sub: `${hace(c.opened_at, ahora, en)}`, tag: E2("ABIERTO", "OPEN"), tone: "action", chevron: true, onClick: () => router.push(`/admin/colas?caso=${c.id}`) }))} />
-          : <PanelBloques bloques={[{ type: "group", k: E2("REPORTES ABIERTOS · 0", "OPEN REPORTS · 0"), first: true }]} />}
-        {!casosAbiertos.length ? <A.AdminNote tone="ok">{E2("Ninguno.", "None.")}</A.AdminNote> : null}
+          : nAbiertos ? null : <PanelBloques bloques={[{ type: "group", k: E2("REPORTES ABIERTOS · 0", "OPEN REPORTS · 0"), first: true }]} />}
+        {n.casosReservados.length ? <A.AdminList label={E2("RESERVADOS ABIERTOS, POR COLA", "OPEN PRIVATE CASES, BY QUEUE")} rows={n.casosReservados.map((c) => ({ icon: "lock", title: COL[c.queue] ?? c.queue, sub: E2(`${c.n} ${c.n === 1 ? "caso" : "casos"}`, `${c.n} ${c.n === 1 ? "case" : "cases"}`), tag: E2("RESERVADO", "PRIVATE"), tone: "neutral" }))} /> : null}
+        {!nAbiertos ? <A.AdminNote tone="ok">{E2("Ninguno.", "None.")}</A.AdminNote> : null}
         <PanelBloques bloques={[{ type: "group", k: E2("SELLO Y LICENCIA", "BADGE AND LICENSE") }, { type: "kv", cols: 2, items: [{ k: E2("SELLO", "BADGE"), v: selloL, fg: n.verified ? "var(--tl-open-text)" : undefined }, { k: E2("LICENCIA", "LICENSE"), v: licPeor ? licEst(licPeor)[0] : E2("No la necesita", "Not required"), fg: licPeor ? (licPeor.status === "valid" ? "var(--tl-open-text)" : "var(--tl-danger)") : undefined }] }, { type: "group", k: E2("ESTADO Y SANCIONES", "STATUS AND SANCTIONS") }]} />
         {dups ? <>
           <PanelBloques bloques={[{ type: "group", k: E2(`POSIBLES DUPLICADOS · ${dups.filter((d) => d.st === "open").length}`, `POSSIBLE DUPLICATES · ${dups.filter((d) => d.st === "open").length}`) }]} />
@@ -626,7 +627,7 @@ export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din,
           { k: E2("ÚLTIMA ACTIVIDAD", "LAST ACTIVITY"), v: fecha(n.updated, en), fg: viejo ? "var(--tl-pro-ink)" : undefined },
         ] }]} />
         <A.HBars label={E2("FUERZA DEL PERFIL", "PROFILE STRENGTH")} help={`${n.fuerza.sc} %`} items={n.fuerza.todas.map((t) => ({ label: t.t[en ? 1 : 0], width: t.ok ? "100%" : "6%", color: t.ok ? "var(--tl-open)" : "var(--tl-pro)", value: t.ok ? E2("Sí", "Yes") : E2("Falta", "Missing") }))} />
-        {casosAbiertos.length ? <A.AdminNote tone="warn" cta={E2("Ver", "See")} onCta={() => ir("confianza")}>{E2(`${casosAbiertos.length} ${casosAbiertos.length === 1 ? "caso abierto" : "casos abiertos"} sobre este negocio.`, `${casosAbiertos.length} open ${casosAbiertos.length === 1 ? "case" : "cases"} about this business.`)}</A.AdminNote> : null}
+        {nAbiertos ? <A.AdminNote tone="warn" cta={E2("Ver", "See")} onCta={() => ir("confianza")}>{E2(`${nAbiertos} ${nAbiertos === 1 ? "caso abierto" : "casos abiertos"} sobre este negocio.`, `${nAbiertos} open ${nAbiertos === 1 ? "case" : "cases"} about this business.`)}</A.AdminNote> : null}
         <PanelBloques bloques={[{ type: "group", k: E2("NOTAS INTERNAS", "INTERNAL NOTES"), link: P.editar ? E2("Agregar nota", "Add note") : undefined, onLink: () => setConf({ titulo: E2(`Nota sobre ${n.name}`, `Note about ${n.name}`), sub: E2("Solo la ve el equipo. El negocio nunca la ve.", "Only the team sees it. The business never does."), cta: E2("Guardar", "Save"), nota: "interna", hacer: (m) => nota(n.id, m) }) }]} />
         {n.notas.length ? <A.AdminList rows={n.notas.map((x) => ({ icon: "edit", title: x.text, sub: `${x.quien ?? E2("Equipo", "Team")} · ${fecha(x.at, en)}` }))} /> : <A.AdminNote tone="info">{E2("Sin notas.", "No notes.")}</A.AdminNote>}
         {acts.length ? <PanelBloques bloques={[{ type: "group", k: E2("ACCIONES", "ACTIONS") }, { type: "acts", items: acts.map((a) => ({ ...a, off: pend })) }]} /> : null}

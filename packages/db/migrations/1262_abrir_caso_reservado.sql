@@ -32,9 +32,14 @@ create or replace function cobro_reservado(p_cobro bigint) returns boolean langu
   select coalesce((select coalesce((select coalesce(o.details->>'neutro', '') = 'true' or (o.business_id is not null and negocio_delicado(o.business_id)) from operations o where o.id = p.operation_id), p.business_id is not null and negocio_delicado(p.business_id))
     from payments p where p.id = p_cobro), true)
 $$;
+-- Si la foto de un mensaje es de una conversación reservada (hilo_reservado, 1261). La que no está en ningún mensaje: no.
+create or replace function foto_de_hilo_reservada(p_foto uuid) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select coalesce((select hilo_reservado(m.thread_id) from chat_messages m where m.media_id = p_foto order by m.id limit 1), false)
+$$;
 revoke execute on function cobro_reservado(bigint) from public;
+revoke execute on function foto_de_hilo_reservada(uuid) from public;
 do $$ begin
-  if exists (select 1 from pg_roles where rolname = 'tolatino_app') then grant execute on function cobro_reservado(bigint) to tolatino_app; end if;
+  if exists (select 1 from pg_roles where rolname = 'tolatino_app') then grant execute on function cobro_reservado(bigint), foto_de_hilo_reservada(uuid) to tolatino_app; end if;
 end $$;
 select tolatino_privilegios();
 commit;
