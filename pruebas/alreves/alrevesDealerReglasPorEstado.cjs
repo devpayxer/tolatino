@@ -21,7 +21,7 @@ const casos = [
   [A, 'planDe(h, p.otd, x.plan, x.year)', 'planDe(h, p.otd, x.plan, null)'],
   [A, 'if (pl && sinPago) return', 'if (false) return'],
   [A, ':${x.reglas ?? "-"}`', '`'],
-  [A, 'espera ? planDe(h, puerta.otd, { off: true }, year) : planDe(', 'planDe('],
+  [A, 'puerta.otd, espera ? { off: true } : plan, year)', 'puerta.otd, plan, year)'],
   [A, "set status = 'hidden', waits_tax = true", 'set waits_tax = false'],
   [A, 'if (visibleCarro(st) && (await herramientaAutos(negocio, c))?.taxBp == null) return', 'if (false) return'],
   ['packages/db/migrations/1052_carro_en_borrador_sin_impuesto.sql', "check (not waits_tax or status = 'hidden')", 'check (true)'],

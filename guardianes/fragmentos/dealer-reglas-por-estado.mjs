@@ -25,11 +25,11 @@ export function dealerReglasPorEstado({ falla, sinComent }) {
   pide(/if \(!r\) return null;/.test(e) && !/\?\? \d{3,}|return \d{3,}/.test(e), E, "sin regla no hay tasa máxima: ni un número por defecto");
   pide(/hoy - anioCarro <= r\.years \? r\.num : r\.alt/.test(e) && /anioCarro == null \? Math\.min\(r\.num, r\.alt\)/.test(e), E, "la tasa máxima cambia con el año del carro; sin año, la más baja");
   pide(/return max == null \|\| apr > max \? \{ est: null, bhph: null, no: \{ apr, max \} \} : p;/.test(a) && (a.match(/cuentaPlan\(/g) ?? []).length === 2, A, "todo plan pasa por la tasa máxima de su estado; sin ella, ningún pago");
-  pide(/planDe\(h, p\.otd, x\.plan, x\.year\)/.test(a) && /planDe\(h, puerta\.otd, plan, year\)/.test(a), A, "el plan se mira con el año de ese carro");
+  pide(/planDe\(h, p\.otd, x\.plan, x\.year\)/.test(a), A, "el plan se mira con el año de ese carro");
   pide(/if \(pl && sinPago\) return/.test(a), A, "un plan propio por encima de la tasa no se guarda y dice por qué");
   pide(/from dealer_rules r join cities ci on ci\.state = r\.scope/.test(a) && /\$\{x\.reglas \?\? "-"\}/.test(a), A, "un cambio o un vencimiento de regla rehace los totales de todos");
   // S12 · Sin el impuesto de su ciudad, borrador: ni sale ni enseña un total.
-  pide(/espera \? planDe\(h, puerta\.otd, \{ off: true \}, year\)/.test(a) && /return espera \? \{ ok: true, id \} : \{ ok: true, id, puerta \};/.test(a) && /set status = 'hidden', waits_tax = true/.test(a), A, "sin el impuesto de su ciudad el carro queda en borrador, sin total ni pago");
+  pide(/planDe\(h, puerta\.otd, espera \? \{ off: true \} : plan, year\)/.test(a) && /return espera \? \{ ok: true, id \} : \{ ok: true, id, puerta \};/.test(a) && /set status = 'hidden', waits_tax = true/.test(a), A, "sin el impuesto de su ciudad el carro queda en borrador, sin total ni pago");
   pide(/if \(visibleCarro\(st\) && \(await herramientaAutos\(negocio, c\)\)\?\.taxBp == null\) return err\(/.test(a) && /check \(not waits_tax or status = 'hidden'\)/.test(readFileSync("packages/db/migrations/1052_carro_en_borrador_sin_impuesto.sql", "utf8")), A, "un borrador que espera el impuesto no se enseña: ni el servidor ni la base lo dejan");
   // (4)
   pide(/if \(!s \|\| s\.role !== "admin"\) return no\(/.test(w) && w.indexOf('s.role !== "admin"') < w.indexOf("insert into dealer_rules") && /if \(fuente\.length < 3\) return no\(/.test(w) && /action: "catalogo\.dealer_regla\.poner"/.test(w), W, "solo un Admin pone una regla, con su fuente y su auditoría");

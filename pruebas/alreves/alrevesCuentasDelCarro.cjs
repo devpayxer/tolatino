@@ -8,7 +8,7 @@ const M2 = 'packages/db/migrations/1050_plan_de_pago_por_carro.sql';
 const casos = [
   [A, 'itinDown: b.idown,', 'itinDown: b.idown ?? 150000,'],
   [A, 'bhphWeek: b.bw,', 'bhphWeek: b.bw ?? 9500,'],
-  [A, '= planDe(h, p.otd, x.plan);', '= planDe(h, p.otd, null), otro = pagoEjemplo(p.otd, h.itinDown, h.aprBp, h.termM);'],
+  [A, '= planDe(h, p.otd, x.plan, x.year);', '= planDe(h, p.otd, null, x.year), otro = pagoEjemplo(p.otd, h.itinDown, h.aprBp, h.termM);'],
   [A, 'if (plan === undefined) return err(PLAN_MAL.es, PLAN_MAL.en);', ''],
   [A, 'n > 0 && V.every((x) => x.bhph)', 'n > 0'],
   [M2, 'alter column bhph_week_cents drop default, ', ''],

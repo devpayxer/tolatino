@@ -113,7 +113,8 @@ const { cargar, cargarApp } = require('../lib/ts-servidor.cjs');
     // Se va la ciudad de prueba; sus negocios, cerrados y de vuelta a una que se queda.
     for (const t of ['vehicle_listings', 'dealer_settings', 'class_groups']) await db.query(`update ${t} set city_id = 'hzl' where city_id = $1`, [CIU]).catch(() => undefined);
     await db.query(`update businesses set status = 'closed', city_id = 'hzl' where city_id = $1`, [CIU]).catch((e) => console.log('  (cerrar:', e.message, ')'));
-    const z = await db.connect(); try { await z.query('begin'); await z.query('set local session_replication_role = replica'); await z.query(`delete from tax_rules where city_id = $1`, [CIU]); await z.query('commit'); } catch (e) { await z.query('rollback'); console.log('  (impuesto:', e.message, ')'); } finally { z.release(); } // solo la fila de la ciudad de prueba: la tabla es solo de inserción
+    // Solo la fila de la ciudad de prueba: la tabla es solo de inserción.
+    await P.D.tx(async (c) => { await c.query('set local session_replication_role = replica'); await c.query(`delete from tax_rules where city_id = $1`, [CIU]); }).catch((e) => console.log('  (impuesto:', e.message, ')'));
     ok(await db.query(`delete from cities where id = $1`, [CIU]).then(() => true, (e) => (console.log('  (ciudad:', e.message, ')'), false)), 'la ciudad de prueba se va');
   }
   await H.fin();

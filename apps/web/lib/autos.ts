@@ -299,7 +299,7 @@ export async function guardarCarro(c: PoolClient, negocio: string, itemId: strin
   const puerta = enLaPuerta(price, h.taxBp ?? 0, placasDe(own, h.tags, body, street), Math.min(h.fee, h.tope));
   const plan = planIn(p.plan, h.kind === "bhph");
   if (plan === undefined) return err(PLAN_MAL.es, PLAN_MAL.en);
-  const { est, bhph: bh, no: sinPago } = espera ? planDe(h, puerta.otd, { off: true }, year) : planDe(h, puerta.otd, plan, year), pl = plan && !("off" in plan) ? plan : null;
+  const { est, bhph: bh, no: sinPago } = planDe(h, puerta.otd, espera ? { off: true } : plan, year), pl = plan && !("off" in plan) ? plan : null;
   if (pl && sinPago) return sinPago.max == null ? err("Todavía no tenemos la tasa máxima de tu estado: guárdalo sin plan y To’Latino la revisa.", "We do not have your state’s maximum rate yet: save it with no plan and To’Latino will check it.")
     : err(`Ese plan sale a ${pctBp(sinPago.apr)} y tu estado permite hasta ${pctBp(sinPago.max)} en un carro de ese año.`, `That plan comes to ${pctBp(sinPago.apr).replace(" %", "%")} and your state allows up to ${pctBp(sinPago.max).replace(" %", "%")} on a car of that year.`);
   if (pl && !espera && !est && !bh && (h.kind === "bhph" || h.fin)) return err("Con ese plan no se cubre el total en la puerta de este carro: revisa el enganche, el pago y los meses.", "That plan does not cover this car’s out-the-door total: check the down payment, the payment and the months.");
