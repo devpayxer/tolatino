@@ -4,6 +4,7 @@
    a tu lugar, ¿dónde es la fiesta?) → 3 Revisa y envía (precio, cómo se paga, tu depósito en cada caso, avisos por SMS).
    En el teléfono un paso a la vez; en escritorio, todo en una página con la columna de pago. La línea fija «La fecha no es
    tuya hasta que te la confirmen.» va en cada paso. Lo decide el servidor (pedirFecha); la pantalla solo muestra. */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -235,7 +236,7 @@ export function BookingFiestaV({ b, es, pago, yo, inicial }: {
       </div>
     </div>
   );
-  const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  const errorBox = error ? <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const enviarL = vis ? E2("Pedir visita", "Request tour") : E2("Enviar solicitud", "Send request");
   const payK = E2("HOY PAGAS", "TODAY YOU PAY"), barSub = vis ? E2("VISITA GRATIS", "FREE TOUR") : s.gratis ? E2("NO SE COBRA NADA", "NOTHING CHARGED") : s.k === "cotiza" ? E2("EL TOTAL VA POR ESCRITO", "TOTAL IN WRITING") : `${E2("RESTO ", "REST ")}${dinero(rest)}${E2(" · EL DÍA DEL EVENTO", " · ON THE DAY")}`;
 

@@ -4,6 +4,7 @@
    renta»). Servicios de Hogar no tiene pantalla en el diseño: es la misma de Auto con las formas de cobrar de Hogar
    (neg-hogar-listing.js: visita · fijo · hora · área · presupuesto · emergencia · plan) — anotado en docs/REVISION.md. */
 import { pasoSrv } from "@tolatino/ui";
+import { avisoCampo } from "@/app/_aviso/avisoPanel";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { plazoChips } from "./plazo-chips";
 import { fotoDe, subirFoto } from "@/lib/subir-foto";
@@ -19,7 +20,7 @@ import { enEspera, esperaCobro } from "./cobro-espera";
 import { siVendePro } from "./pro-cta";
 
 import { centavosDe, leerDinero, leerDolares, malEscrito, noSiMal, tecleo, usd as money, cajaDinero, type CambioPrecio } from "@/lib/dinero-comun";
-import { depositoCita } from "@/lib/monto";
+import { DEP_DESDE_MAX, depositoCita, montoDe } from "@/lib/monto";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { ETIQUETAS_EDITABLES, FILTRO_ETIQUETA } from "@/lib/esp-etiquetas-comun";
 import { enRevision, esMano, etiquetaOculto, notaMano } from "@/lib/escrito-comun";
@@ -261,7 +262,7 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
     d.k === "cotiza" ? (!(cts(d.rng[0]) > 0 && cts(d.rng[1]) >= cts(d.rng[0])) ? E2("el rango", "the range") : null) : d.k === "lav" ? (!d.sz.every((v) => cts(v) > 0) ? E2("el precio de cada tamaño", "the price for each size") : null)
       : d.k === "diag" ? (!gratis && !(cts(d.price) > 0 || cts(d.alt) > 0) ? E2("el precio si no hace el arreglo contigo", "the price if they do not repair with you") : null)
       : (["desde", "hora", "area", "emer", "plan"].includes(d.k) || (!!d.tpl && !s0 && !gratis && ["fijo", "insp", "goma", "grua"].includes(d.k))) && !cts(d.price) ? E2("el precio", "the price") : conG && d.sub && !gratis && d.visible && d.k !== "diag" && !cts(d.price) ? E2("el precio, o marca «Gratis»", "the price, or mark “Free”") : null].filter(Boolean);
-  if (miss.length && (F.dirty || isNew)) out.push({ type: "note", tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${miss.join(" · ")}.` });
+  if (miss.length && (F.dirty || isNew)) out.push({ type: "note", falta: true, tone: "warn", t: `${E2("Para guardar falta: ", "To save, add: ")}${miss.join(" · ")}.` });
   const tail = s0 ? [ui.ofDel === s0.id ? { l: E2(`Sí, quitar «${s0.name.es}»`, `Yes, remove “${s0.name.es}”`), v: "danger", icon: "trash", onClick: () => c.run(() => servicioQuitar(c.d.id, s0.id), E2("Quitado. Las citas ya hechas lo conservan.", "Removed. Bookings already made keep it."), () => { c.setUi({ ofDel: null }); back(); }) }
     : { l: E2("Quitar servicio", "Remove service"), v: "secondary", icon: "trash", onClick: () => c.setUi({ ofDel: s0.id }) }, ...(ui.ofDel === s0.id ? [{ l: "No", v: "secondary", onClick: () => c.setUi({ ofDel: null }) }] : [])] : [];
   const plata = (x: FOf) => [...(x.k === "cotiza" || x.k === "pres" ? x.rng : []), ...(x.k === "lav" ? x.sz : x.k === "cotiza" || gratis ? [] : [x.price]), ...(x.k === "diag" && !gratis && !cts(x.price) ? [x.alt] : []), ...(x.k === "area" ? [x.min] : []), ...(x.k === "emer" ? [x.sur] : []), ...x.x.filter((z) => z.n.trim()).map((z) => z.p)].map((t) => [t, leerDinero] as const);
@@ -346,8 +347,13 @@ export function citasOficioBloques(c: Ctx): Sec {
   if (!d.auto) out.push({ type: "chips", k: E2("TARDAS EN CONTESTAR", "YOU REPLY IN"), help: E2(`EL CLIENTE LO VE EN TU PÁGINA · SI NO CONTESTAS A TIEMPO, LA SOLICITUD VENCE Y SE DEVUELVE EL DEPÓSITO`, `CLIENTS SEE IT ON YOUR PAGE · IF YOU DON’T REPLY IN TIME, THE REQUEST EXPIRES AND THE DEPOSIT IS REFUNDED`),
     items: ([[15, "15 min"], [30, "30 min"], [60, "1 h"], [180, "3 h"]] as [number, string][]).map(([n, l]) => ({ l, v: d.resp === n ? "selected" : "filter", onClick: () => F.set({ resp: n }) })) });
   if (!d.auto) out.push(plazoChips(E2, d.exp, X.plazoMin, (n) => F.set({ exp: n })));
+  // La misma regla que el servidor (lib/monto.ts): encendido sin su monto es 0, y se dice qué falta; apagado es null.
+  const montos = (x: FCo) => ({ dep: cts(x.dep), big: x.big ? cts(x.bigAmt) : null, bigOver: x.big ? cts(x.bigOver) : null, min: cts(x.min) || null }), D = depositoCita(montos(d)), falta = cts(d.dep) > 0 && d.big && !(cts(d.bigAmt) > 0 && cts(d.bigOver) > 0);
+  // 24 dic · El porqué va justo debajo del campo que falla (al final de la pantalla, en el teléfono «Guardar» salía apagado y no se veía por qué) y se trae a la vista.
+  const malo = "mal" in D ? D.campo : falta ? (montoDe(cts(d.bigOver), DEP_DESDE_MAX, 500) ? "big" : "bigOver") : null;
+  const porQue = (k: NonNullable<typeof malo>) => (malo === k ? avisoCampo(k, "mal" in D ? E2(D.mal.es, D.mal.en) : k === "big" ? E2("Falta el depósito del trabajo grande, de 5 en 5 dólares.", "Add the big job deposit, in steps of $5.") : E2("Falta desde qué precio es un trabajo grande, de 5 en 5 dólares.", "Add the price a big job starts at, in steps of $5.")) : null);
   out.push({ type: "group", k: E2("DEPÓSITO AL PEDIR LA CITA", "DEPOSIT WHEN BOOKING") },
-    cajaDinero(E2, { k: E2("DEPÓSITO", "DEPOSIT"), val: d.dep, cero: true, enteros: true, ph: "0", help: E2("De 5 en 5. Se retiene al enviar y se cobra cuando confirmas; se descuenta del total. Si no confirmas, se libera. En 0, sin depósito.", "In steps of 5. Held when sent and charged when you confirm; taken off the total. Released if you don’t confirm. At 0, no deposit."), onChange: (v) => F.set({ dep: v }) }));
+    cajaDinero(E2, { k: E2("DEPÓSITO", "DEPOSIT"), val: d.dep, cero: true, enteros: true, ph: "0", help: E2("De 5 en 5. Se retiene al enviar y se cobra cuando confirmas; se descuenta del total. Si no confirmas, se libera. En 0, sin depósito.", "In steps of 5. Held when sent and charged when you confirm; taken off the total. Released if you don’t confirm. At 0, no deposit."), onChange: (v) => F.set({ dep: v }) }), porQue("dep"));
   if (cts(d.dep)) {
     out.push(...esperaCobro(c, cts(d.dep)));
     // 23 dic (DS) · El depósito no paga la ida: si no se aprueba nada, vuelve completo.
@@ -356,15 +362,12 @@ export function citasOficioBloques(c: Ctx): Sec {
     const KS = formas(c, X.rubro).filter(([k]) => (X.rubro === "auto" ? ["fijo", "diag", "lav", "goma", "insp"] : ["visita", "fijo", "hora", "area", "pres"]).includes(k));
     out.push({ type: "chips", k: E2("SOLO EN · VACÍO = EN TODOS", "ONLY ON · EMPTY = ALL"), items: KS.map(([k, l]) => ({ l, v: d.kinds.includes(k) ? "selected" : "filter", onClick: () => F.set({ kinds: d.kinds.includes(k) ? d.kinds.filter((x) => x !== k) : [...d.kinds, k] }) })) },
       { type: "rows", items: [{ icon: "dollar", t: E2("Más depósito en trabajos grandes", "Bigger deposit on big jobs"), s: d.big ? E2("Desde el precio que pongas, el depósito es otro.", "From the price you set, the deposit is different.") : E2("Apagado.", "Off."), tgOn: d.big, onTg: () => F.set({ big: !d.big }) }] });
-    if (d.big) out.push(cajaDinero(E2, { k: E2("TRABAJO GRANDE · DESDE", "BIG JOB · FROM"), val: d.bigOver, cero: false, enteros: true, ph: "1000", onChange: (v) => F.set({ bigOver: v }) }),
-      cajaDinero(E2, { k: E2("DEPÓSITO DEL TRABAJO GRANDE", "BIG JOB DEPOSIT"), val: d.bigAmt, cero: false, enteros: true, ph: "150", onChange: (v) => F.set({ bigAmt: v }) }));
-    out.push(cajaDinero(E2, { k: E2("SOLO SI EL TRABAJO CUESTA DESDE · OPCIONAL", "ONLY IF THE JOB COSTS FROM · OPTIONAL"), val: d.min, cero: true, enteros: true, ph: "0", onChange: (v) => F.set({ min: v }) }));
+    if (d.big) out.push(cajaDinero(E2, { k: E2("TRABAJO GRANDE · DESDE", "BIG JOB · FROM"), val: d.bigOver, cero: false, enteros: true, ph: "1000", onChange: (v) => F.set({ bigOver: v }) }), porQue("bigOver"),
+      cajaDinero(E2, { k: E2("DEPÓSITO DEL TRABAJO GRANDE", "BIG JOB DEPOSIT"), val: d.bigAmt, cero: false, enteros: true, ph: "150", onChange: (v) => F.set({ bigAmt: v }) }), porQue("big"));
+    out.push(cajaDinero(E2, { k: E2("SOLO SI EL TRABAJO CUESTA DESDE · OPCIONAL", "ONLY IF THE JOB COSTS FROM · OPTIONAL"), val: d.min, cero: true, enteros: true, ph: "0", onChange: (v) => F.set({ min: v }) }), porQue("min"));
   }
   out.push({ type: "chips", k: E2("CANCELAR GRATIS HASTA", "FREE CANCELLATION UP TO"), help: E2("SI CANCELAN MÁS TARDE O NO ESTÁN, EL DEPÓSITO SE QUEDA CONTIGO", "IF THEY CANCEL LATER OR ARE NOT THERE, YOU KEEP THE DEPOSIT"),
     items: ([[2, E2("2 h antes", "2 h before")], [4, E2("4 h antes", "4 h before")], [12, E2("12 h antes", "12 h before")], [24, E2("24 h antes", "24 h before")], [72, E2("3 días antes", "3 days before")]] as [number, string][]).map(([n, l]) => ({ l, v: d.cxh === n ? "selected" : "filter", onClick: () => F.set({ cxh: n }) })) });
   if (X.on && X.off.citas == null) out.push({ type: "acts", items: [{ l: E2("Apagar Citas", "Turn off Bookings"), v: "ghost", icon: "ban", onClick: () => c.run(() => citasModulo(c.d.id, false), E2("Citas apagado: tu página no recibe solicitudes en línea.", "Bookings off: your page takes no online requests.")) }] });
-  // La misma regla que el servidor (lib/monto.ts): encendido sin su monto es 0, y se dice qué falta; apagado es null.
-  const montos = (x: FCo) => ({ dep: cts(x.dep), big: x.big ? cts(x.bigAmt) : null, bigOver: x.big ? cts(x.bigOver) : null, min: cts(x.min) || null }), D = depositoCita(montos(d)), falta = cts(d.dep) > 0 && d.big && !(cts(d.bigAmt) > 0 && cts(d.bigOver) > 0);
-  if ("mal" in D || falta) out.push({ type: "note", tone: "warn", t: "mal" in D ? E2(D.mal.es, D.mal.en) : E2("El trabajo grande necesita desde qué precio y su depósito, de 5 en 5 dólares.", "A big job needs its starting price and its deposit, in steps of $5.") });
   return { blocks: out, ed: { F, l: E2("Guardar", "Save"), valid: !("mal" in D) && !falta, apply: (x: FCo, ok) => noSiMal([x.dep, leerDolares], [x.min, leerDolares], [x.big ? x.bigOver : "", leerDolares], [x.big ? x.bigAmt : "", leerDolares]) ?? citasOficioGuardar(c.d.id, { auto: x.auto, resp: x.resp, cxh: x.cxh, pick: x.pick, exp: x.exp, kinds: x.kinds, ...montos(x) } satisfies CitasOficioIn, ok), toast: E2("Guardado.", "Saved.") } };
 }

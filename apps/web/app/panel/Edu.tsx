@@ -111,7 +111,7 @@ export function grupoEduDetalle(c: Ctx, id: string): Sec {
   if (h.how.linea || h.how.hibrido) out.push({ type: "field", k: E2("ENLACE DE LA CLASE EN LÍNEA · OPCIONAL", "ONLINE CLASS LINK · OPTIONAL"), val: z.url, ph: "https://", max: 300, im: "url",
     help: E2("Solo lo ven los inscritos confirmados; nunca sale en tu página.", "Only confirmed students see it; never on your page."), onChange: (v) => F.set({ url: v.trim() }) });
   const badUrl = !!z.url && !/^https:\/\/\S{4,}$/.test(z.url);
-  if (badUrl) out.push({ type: "note", tone: "warn", t: E2("El enlace empieza con https://", "The link starts with https://") });
+  if (badUrl) out.push({ type: "note", falta: true, tone: "warn", t: E2("El enlace empieza con https://", "The link starts with https://") });
   return { blocks: out, ed: { F, l: E2("Abrir el grupo", "Open the group"), always: true, valid: !badUrl,
     apply: (d) => eduAbrirGrupo(c.d.id, { item: x.id, inicio: d.inicio, dows: d.dows, min: d.min, libres: d.libres, label: d.label || undefined, url: d.url || null, una: d.una }),
     toast: E2("Grupo abierto. Ya sale en tu página.", "Group open. It now shows on your page."), onDone: () => c.closeDet() } };

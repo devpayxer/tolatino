@@ -5,6 +5,7 @@
    con la línea fija, lo que piden y, en Autos, «Trae tu licencia de conducir» con «Sí, tengo licencia vigente»; nota 0/200 con el aviso de
    números; carro a cambio opcional; avisos). Precalificación y oferta: solo día y hora para que llamen, ningún dato de dinero.
    La pantalla solo muestra lo que copió el servidor; lo decide pedirVisita. */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -191,7 +192,7 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
       {toggle(sms, setSms, E2("Avisos", "Alerts"), E2("Te avisamos en Avisos cuando confirmen y 2 horas antes de ir.", "We let you know in Alerts when they confirm and 2 hours before you go."), E2("Avisos", "Alerts"))}
     </div>
   );
-  const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  const errorBox = error ? <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const enviarL = E2("Enviar solicitud", "Send request"), payK = E2("HOY PAGAS", "TODAY YOU PAY"), barSub = llamada ? E2("SIN COMPROMISO", "NO COMMITMENT") : `${totalK} ${totalL}`;
 
   return (

@@ -70,7 +70,8 @@ export type Bloque =
   | { type: "chips"; ancla?: string; k?: string; help?: string; items: { l: string; v: string; onClick?: Fn }[] }
   | { type: "group"; ancla?: string; k: string; first?: boolean; link?: string; onLink?: Fn; link2?: string; onLink2?: Fn }
   | { type: "rows"; k?: string; link?: string; onLink?: Fn; cols?: string; gap?: string; items: Fila[] }
-  | { type: "note"; t: string; tone?: "info" | "ok" | "warn" | "danger" | "ink"; icon?: string; cta?: string; onCta?: Fn; ver?: boolean /* al salir, la pantalla baja hasta ella */ }
+  /* 24 dic · falta: es el porqué de un «Guardar» apagado; el panel en el teléfono la pone en la barra de «Guardar», a la vista. */
+  | { type: "note"; t: string; tone?: "info" | "ok" | "warn" | "danger" | "ink"; icon?: string; cta?: string; onCta?: Fn; falta?: boolean; ver?: boolean /* al salir, la pantalla baja hasta ella */ }
   // 8i · Sin cta: el mismo aviso PRO, solo informativo (dentro de las apps de las tiendas no se ofrece comprar Pro).
   | { type: "lock"; t: string; s: string; cta?: string; onCta?: Fn }
   | { type: "kv"; cols?: number; items: { k: string; v: string; fg?: string }[] }

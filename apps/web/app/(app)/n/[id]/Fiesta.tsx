@@ -4,6 +4,7 @@
    va en la pestaña, la hoja, el Resumen, el riel y Tu fecha. El calendario es el real (fechas ocupadas derivadas en el
    servidor); el teléfono solo muestra. Guardar tu fecha no aparta nada. Compuesto con el sistema de diseño (Button, Chip,
    Icon). Hueco del diseño: «Otra fecha» con el selector de fecha del teléfono (REVISION). */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -217,7 +218,7 @@ export function FiFecha({ v }: { v: Fi }) {
           <button type="button" aria-label={E2("Cerrar", "Close")} onClick={cerrar} className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
         </div>
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
-          {err && <div role="alert" className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
+          {err && <div role="alert" ref={verAviso} className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
           {grupo(E2("¿QUÉ CELEBRAS?", "WHAT ARE YOU CELEBRATING?"), EVT.map(([k, a, b]) => ({ id: k, l: es ? a : b, on: f.e === k, go: () => setF({ ...f, e: f.e === k ? "" : k }) })))}
           <div>
             {grupo(E2("¿QUÉ DÍA?", "WHICH DAY?"), dias.map((d) => ({ id: d, l: diaFiesta(d, es), on: f.day === d, go: () => setF({ ...f, day: f.day === d ? "" : d }) })), E2("Te decimos en cada negocio si esa fecha está libre.", "We tell you at each business if that date is free."))}
@@ -231,7 +232,7 @@ export function FiFecha({ v }: { v: Fi }) {
           {!fp.sesion && <div className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Sin cuenta, tu fecha se queda en este teléfono. Entra para guardarla en tu cuenta.", "Without an account, your date stays on this phone. Sign in to save it to your account.")}</div>}
           <Nota ic="dateFree" t={`${v.linea} ${E2("Guardar tu fecha no aparta nada: solo te muestra quién está libre.", "Saving your date holds nothing: it only shows who is free.")}`} />
         </div>
-        <div className="flex flex-none border-t border-ink/[.08] px-4 pb-[22px] pt-3 lg:pb-4"><Button block disabled={!can || busy} onClick={ver}>{busy ? E2("Guardando…", "Saving…") : E2("Ver quién está libre", "See who is free")}</Button></div>
+        <div className="flex-none border-t border-ink/[.08] px-4 pb-[22px] pt-3 lg:pb-4">{!can && <div data-te-falta="" className="mb-2 text-center text-[12px] font-bold text-pro-ink">{E2("Falta: el día", "Still needed: the day")}</div>}<div className="flex"><Button block disabled={!can || busy} onClick={ver}>{busy ? E2("Guardando…", "Saving…") : E2("Ver quién está libre", "See who is free")}</Button></div></div>
       </div>
     </div>
   );

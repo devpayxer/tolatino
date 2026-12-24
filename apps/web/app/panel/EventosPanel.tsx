@@ -513,7 +513,7 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
       { l: E2("Hasta una hora", "Until a time"), v: x.hasta != null ? "selected" : "filter", onClick: () => x.hasta == null && upE(i, { hasta: (Math.round(Math.min(d.h1, d.h0 + 120) / 30) * 30) % 1440 }) }] },
     ...(x.hasta != null ? [{ type: "step", t: E2("Hasta las", "Until"), v: hora(x.hasta), onM: () => upE(i, { hasta: (x.hasta! + 1410) % 1440 }), onP: () => upE(i, { hasta: (x.hasta! + 30) % 1440 }) } as Bloque] : [])));
   const espBien = especialesValidos(d.esp.filter((x) => x.t.es.trim() || x.t.en.trim())) !== null;
-  if (!espBien) out.push({ type: "note", tone: "warn", t: E2("Cada especial lleva de 2 a 80 letras.", "Each special takes 2 to 80 characters.") });
+  if (!espBien) out.push({ type: "note", falta: true, tone: "warn", t: E2("Cada especial lleva de 2 a 80 letras.", "Each special takes 2 to 80 characters.") });
   out.push(asiLoVe(c, F, d));
   const fee = X.fee ? `${X.fee.bp % 100 ? (X.fee.bp / 100).toFixed(1) : X.fee.bp / 100} % + ${dinero(X.fee.fixed)}` : null;
   out.push({ type: "note", tone: "ink", icon: "shield", t: tix ? E2(`Siempre igual: el precio que ve el cliente es el que paga.${fee ? ` To’Latino cobra ${fee} por boleto, de lo tuyo.` : ""} Si cancelas, devolvemos todo. En la puerta no se venden boletos: el portero solo escanea.`, `Always the same: the price the client sees is what they pay.${fee ? ` To’Latino takes ${fee} per ticket, from your side.` : ""} If you cancel, everyone gets a full refund. No door sales: staff only scan.`)
@@ -522,7 +522,9 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
     d.enviar ? (X.org.verificado ? E2("Sale en Eventos y en tu página al guardar.", "Shows in Events and on your page on save.") : E2(`To’Latino lo revisa en ${X.cfg.revisionH} h. Nada se publica antes.`, `To’Latino reviews it within ${X.cfg.revisionH} h. Nothing goes live before.`)) : E2("Apagado: queda como borrador. Solo tú lo ves.", "Off: saved as a draft. Only you see it."),
     d.enviar, () => set({ enviar: !d.enviar })));
   const enviar = puedeEnviar && d.enviar, falta = faltaEvt(d, F, { enviar: enviar || vivo }), alcohol = d.extras.some(esAlcohol);
-  if (falta.length && (Fm.dirty || !e0)) out.push({ type: "note", tone: "warn", t: E2(`Para guardar falta: ${falta.map((m) => m.es).join(" · ")}.`, `To save, add: ${falta.map((m) => m.en).join(" · ")}.`) });
+  // El extra con alcohol se avisa junto a él, lejos del botón: aquí se repite como lo que impide guardar.
+  if (alcohol) out.push({ type: "note", falta: true, tone: "danger", t: E2("Para guardar quita el extra de alcohol, botellas o hookah.", "To save, remove the alcohol, bottle or hookah extra.") });
+  if (falta.length && (Fm.dirty || !e0)) out.push({ type: "note", falta: true, tone: "warn", t: E2(`Para guardar falta: ${falta.map((m) => m.es).join(" · ")}.`, `To save, add: ${falta.map((m) => m.en).join(" · ")}.`) });
   const numMal = [...d.boletos.flatMap((t) => [t.p, t.cap]), ...d.mesas.flatMap((m) => [m.min, m.dep, m.dep > m.min ? NaN : 0]), ...d.extras.map((a) => a.p)].some((n) => !Number.isFinite(n));
   if (numMal) out.push({ type: "note", tone: "warn", t: E2("Hay un número sin escribir o mal escrito: corrígelo para guardar.", "There is a number missing or written wrong: fix it to save.") });
   let nuevoId: string | null = null;

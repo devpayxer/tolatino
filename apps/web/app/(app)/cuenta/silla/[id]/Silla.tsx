@@ -29,6 +29,6 @@ export function Silla({ s, vuelta, es, yo }: { s: CobroSilla; vuelta: boolean; e
     { type: "note", tone: "info", ic: "lock", s: E2("Tus datos y tu banco los pones en Stripe, el procesador de pagos. To'Latino no los ve. Tus precios, tu agenda y el depósito los ajusta el dueño del local en su panel.", "You enter your details and bank in Stripe, the payment processor. To'Latino never sees them. Your prices, schedule and deposit are set by the shop owner in their panel.") },
   ];
   if (vuelta && !on) B.unshift({ type: "note", tone: "warn", ic: "warning", s: E2("Todavía falta completar el alta en Stripe. Toca «Terminar de conectar».", "The Stripe signup is not finished yet. Tap “Finish connecting”.") });
-  if (error) B.unshift({ type: "note", tone: "danger", ic: "warning", s: error });
+  if (error) B.unshift({ type: "note", tone: "danger", ic: "warning", s: error, fallo: true });
   return <Marco es={es} code="USR-PERFIL" back="/cuenta" t={E2("Tu cuenta de cobro", "Your payout account")} s={on ? E2("CONECTADA", "CONNECTED") : E2("SIN CONECTAR", "NOT CONNECTED")} yo={yo} ui={ui} blocks={B} />;
 }

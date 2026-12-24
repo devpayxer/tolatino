@@ -258,6 +258,9 @@ function PanelBase({ trasp = null, pst, enc, act, cpa, cpaAuto, d, lang, ruta, m
   const mainBlocks: (Bloque | null)[] = !desk && ruta.det && D ? [...D.blocks, ...pide(D.ed), edActs(D.ed), ...(D.tail ?? [])] : [...S.blocks, ...pide(S.ed), edActs(S.ed), ...(S.tail ?? [])];
   const detBlocks: (Bloque | null)[] = D ? [...D.blocks, ...pide(D.ed), edActs(D.ed), ...(D.tail ?? [])] : [];
   const showSave = !desk && !!ed && (ed.F.dirty || !!ed.always) && !soloVer; // 9n-23 · sin barra de «Guardar» en la vista del equipo
+  // 24 dic · La nota de lo que falta (`falta`) iba al final de los bloques: en el teléfono «Guardar» salía apagado y el porqué quedaba fuera de la pantalla. Con
+  // «Guardar» apagado va en su barra, encima del botón, y no se repite arriba. En computadora se queda donde está: el botón va justo debajo.
+  const porQue = showSave && ed && !ed.valid ? mainBlocks.filter((b) => b?.type === "note" && b.falta) : [];
   const modalOpen = ui.sheet === "biz" || (desk && w < 1200 && hasDet && !!D);
 
   const st = d.st, stFg = st.open ? "var(--tl-open-text)" : "var(--tl-danger)", stDot = st.open ? "var(--tl-open)" : "var(--tl-danger)";
@@ -392,7 +395,7 @@ function PanelBase({ trasp = null, pst, enc, act, cpa, cpaAuto, d, lang, ruta, m
           {/* A-2 · El panel se entera: franja, sonido y refresco (solo con el interruptor panel.en_vivo; la vista del equipo solo refresca). Va en la columna
               del contenido: debajo de la cabecera del negocio en teléfono y arriba de la columna central en computadora. */}
           {enVivo ? <EnVivo negocio={d.id} es={es} enHoy={!hoyP || sec === "hoy"} soloVer={!!soloVer} onVer={hoyP || env ? (x) => go(x === "env" && env ? "env" : "hoy") : null} /> : null}
-          <PanelBloques bloques={mainBlocks} h1={h1} />
+          <PanelBloques bloques={porQue.length ? mainBlocks.filter((b) => !porQue.includes(b)) : mainBlocks} h1={h1} />
         </main>
         {detCol ? (
           <aside data-screen-label="Panel v2 · detalle" style={{ minWidth: 0, position: "sticky", top: 28 + avisoH }}>
@@ -404,10 +407,13 @@ function PanelBase({ trasp = null, pst, enc, act, cpa, cpaAuto, d, lang, ruta, m
         ) : null}
       </div>
       {showSave && ed ? (
-        <div style={{ position: "sticky", bottom: 0, zIndex: 40, background: "rgba(247,246,243,.96)", backdropFilter: "blur(14px)", borderTop: "1px solid rgba(11,14,18,.08)", padding: "10px 16px 16px", display: "flex", alignItems: "center", gap: 10 }}>
-          <span role="button" onClick={() => discard(ed)} {...tec(() => discard(ed))} style={{ font: "700 13.5px Manrope,sans-serif", color: "rgba(11,14,18,.65)", cursor: "pointer", padding: "0 6px" }}>{E2("Descartar", "Discard")}</span>
-          <span style={{ flex: 1, minWidth: 0, textAlign: "right", font: `600 9.5px ${MONO}`, letterSpacing: ".08em", color: "var(--tl-pro-ink)" }}>{ed.F.dirty ? E2("CAMBIOS SIN GUARDAR", "UNSAVED CHANGES") : ""}</span>
-          <Button size="lg" icon="check" disabled={!(ed.F.dirty || ed.always) || !ed.valid || pending} onClick={() => commit(ed)}>{ed.l}</Button>
+        <div style={{ position: "sticky", bottom: 0, zIndex: 40, background: "rgba(247,246,243,.96)", backdropFilter: "blur(14px)", borderTop: "1px solid rgba(11,14,18,.08)", padding: "10px 16px 16px", display: "flex", flexDirection: "column", gap: 10 }}>
+          {porQue.length ? <div role="status" data-falta="" style={{ display: "flex", flexDirection: "column", gap: 8 }}><PanelBloques bloques={porQue} /></div> : null}
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span role="button" onClick={() => discard(ed)} {...tec(() => discard(ed))} style={{ font: "700 13.5px Manrope,sans-serif", color: "rgba(11,14,18,.65)", cursor: "pointer", padding: "0 6px" }}>{E2("Descartar", "Discard")}</span>
+            <span style={{ flex: 1, minWidth: 0, textAlign: "right", font: `600 9.5px ${MONO}`, letterSpacing: ".08em", color: "var(--tl-pro-ink)" }}>{ed.F.dirty ? E2("CAMBIOS SIN GUARDAR", "UNSAVED CHANGES") : ""}</span>
+            <Button size="lg" icon="check" disabled={!(ed.F.dirty || ed.always) || !ed.valid || pending} onClick={() => commit(ed)}>{ed.l}</Button>
+          </div>
         </div>
       ) : !desk && mnav.length > 1 ? (
         <div style={{ position: "sticky", bottom: 0, zIndex: 40, background: "rgba(247,246,243,.96)", backdropFilter: "blur(14px)", borderTop: "1px solid rgba(11,14,18,.08)", padding: "8px 8px 14px", display: "grid", gridTemplateColumns: `repeat(${mnav.length},minmax(0,1fr))` }}>
@@ -916,6 +922,7 @@ function about(c: Ctx): { blocks: (Bloque | null)[]; ed: Editor } {
   if (d.precioSug && d.precioSug !== F.d.precio) out.push({ type: "note", tone: "info", icon: "star", t: E2(`Por el precio promedio de lo que vendes, te sugerimos ${"$".repeat(d.precioSug)}.`, `Based on the average price of what you sell, we suggest ${"$".repeat(d.precioSug)}.`), cta: E2("Usar", "Use"), onCta: () => F.set({ precio: d.precioSug }) });
   out.push({ type: "field", k: E2("AÑO EN QUE ABRISTE · OPCIONAL", "YEAR YOU OPENED · OPTIONAL"), val: F.d.fundado, max: 4, ph: "2012", onChange: (v) => F.set({ fundado: v.replace(/\D/g, "").slice(0, 4) }),
     help: E2("Con 10 años o más, sales en el filtro «10 años o más» de tu categoría.", "With 10 years or more, you show in your category’s “10 years or more” filter.") });
+  if (F.d.fundado !== "" && F.d.fundado.length !== 4) out.push({ type: "note", falta: true, tone: "warn", t: E2("El año lleva cuatro números.", "The year has four digits.") });
   // C-019 · Para quién atiendes (solo Belleza): alimenta el filtro «Para quién» de /c/belleza. Sin marcar = «sin indicar»: no sales al filtrar por quién.
   if (d.quien) {
     out.push({ type: "group", k: E2("PARA QUIÉN ATIENDES", "WHO YOU SERVE") });
