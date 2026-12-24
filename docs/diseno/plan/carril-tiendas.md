@@ -24,9 +24,9 @@ Sin correr: la batería entera y los 9 dispositivos.
   No toca `apartados.ts`, `layaway.ts` ni `encargos.ts`. Comparado con Best Buy (guarda 5 días y devuelve solo) y Walmart (unos 7 días, según guías de terceros): de ellos, el plazo a la
   vista; distinto a propósito: aquí nada se cancela solo (regla aprobada). Si el equipo resuelve la alerta «para guardarlo más tiempo», no vuelve a salir sola.
   El guardián `repartoAsignado` queda rojo en esta rama (7 pruebas nuevas sin parte): lo regenera quien une, como está acordado.
-- D1.
+- **D1: hecho** por Productos (A-2); comprobado en todos sus sitios el 24 dic: ningún texto de Tiendas promete ya que en la caja se paga justo ese precio.
 - Los tres `stage <> 'on_the_way'` pasan a `is distinct from`.
-- «Otra talla» tiene que mirar «Agotado» (`lib/apartados.ts`, ~626-650 y ~721).
+- «Otra talla» tiene que mirar «Agotado» (`lib/apartados.ts`, ~626-650 y ~721). Pedido a Productos el 24 dic, que tiene el archivo abierto.
 - Después: cerrar TIE-0 y mirar la ficha con CAT-1, que toca `FichaNueva.tsx`.
 
 ## TIE-1b · Lavandería por libra
@@ -71,5 +71,5 @@ Recomendación:
 - Reseña de tienda: con una cita por reseñar, «vine sin pedir por la app» pregunta por la cita y esas respuestas no se guardan.
 - Belleza (visto en el código, no en pantalla): Buscar y la ficha no miran la pausa de Servicios.
 - Alta: en cambios y devoluciones, «0 días» y «sin contestar» se ven igual.
-- Guardados enseña lo agotado como disponible (`lib/platos-guardados.ts:30`), y la pantalla de apartar no avisa de «Agotado» hasta enviar.
+- **Hecho (24 dic):** lo agotado se dice antes de enviar en Guardados, en la barra de la tienda y en «Tu apartado» (`quedanDe`; prueba `tie0-agotado-ui`).
 - «Alergias y dieta» sale en productos que no son comida; «Cantidad en stock» puede empezar en 0.

@@ -48,20 +48,21 @@ export function Guardados({ d, ev, f, es, yo }: { d: MisGuardados; ev: MisEvento
   }
   // 9t · Platos y productos (favV): foto, nombre, NEGOCIO, precio de su ficha (por libra «/lb», como el mercado) y la acción de su módulo, que abre el
   // negocio en su pestaña con la hoja de ese plato o producto: «Pedir» (menú; mercado que toma pedidos), «Ver» (mercado sin pedidos), «Apartar»
-  // (tienda). Lo que ya no sale en su página: «NO DISPONIBLE», sin precio ni acción (abre el negocio). «Editar» → «Quitar».
+  // (tienda). Lo agotado: «AGOTADO» y «Ver». Lo que ya no sale en su página: «NO DISPONIBLE», sin precio ni acción (abre el negocio). «Editar» → «Quitar».
   if (f === "items") {
     const money = usd;
     type PG = MisGuardados["platos"][number];
     const precio = (x: PG) => `${money(x.cents)}${x.peso ? "/lb" : ""}`;
     const hoja = (x: PG) => (x.mod === "menu" ? `/n/${x.biz}?${x.pro ? "tab=menu&" : ""}plato=${encodeURIComponent(x.id)}` : `/n/${x.biz}?tab=${x.mod === "merc" ? "svc" : "shop"}&producto=${encodeURIComponent(x.id)}`);
     const ir = (x: PG) => (x.disponible ? hoja(x) : `/n/${x.biz}`);
-    const accion = (x: PG) => (x.mod === "tienda" ? E2("Apartar", "Hold") : x.mod === "merc" && !x.ord ? E2("Ver", "View") : E2("Pedir", "Order"));
+    const accion = (x: PG) => (x.agotado ? E2("Ver", "View") : x.mod === "tienda" ? E2("Apartar", "Hold") : x.mod === "merc" && !x.ord ? E2("Ver", "View") : E2("Pedir", "Order"));
     if (!d.platos.length) B.push({ type: "empty", ic: "heart", t: E2("Sin platos guardados", "No saved dishes"), s: E2("Guarda tus platos favoritos desde el menú de cada negocio.", "Save your favorite dishes from each business menu.") });
     else {
       B.push({ type: "sec", t: `${d.platos.length} ${d.platos.length === 1 ? E2("guardado", "saved") : E2("guardados", "saved")}`, fs: "15px", mt: "2px", a: ed ? E2("Listo", "Done") : E2("Editar", "Edit"), onA: () => setEd(!ed) });
       B.push({ type: "rows", rows: d.platos.map((x) => ({
         key: x.id, ph: x.foto, ini: bi(x.name, es).slice(0, 1), t: bi(x.name, es), s: x.bname.toUpperCase(), chev: true, on: () => router.push(ir(x)),
         ...(x.disponible ? { v: precio(x) } : { tag: [E2("NO DISPONIBLE", "NOT AVAILABLE"), "neutral"] as [string, string], x: E2("No disponible por ahora en la página del negocio.", "Not available on the business’s page right now.") }),
+        ...(x.disponible && x.agotado ? { tag: [E2("AGOTADO", "SOLD OUT"), "neutral"] as [string, string] } : {}),
         acts: ed ? [[E2("Quitar", "Remove"), "secondary", () => quitar(() => platoGuardar(x.id), E2(`Quitaste ${bi(x.name, es)} de guardados.`, `Removed ${bi(x.name, es)} from saved.`))]] as [string, string, () => void][]
           : x.disponible ? [[accion(x), "primary", () => router.push(ir(x))]] as [string, string, () => void][] : [],
       })) });

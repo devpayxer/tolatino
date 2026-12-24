@@ -70,7 +70,8 @@ en la caja) o *Envío a tu casa* (llega en los días que dice la tienda, con el 
 | Falta algo | Ves qué falta: **Quitarlo y seguir** (te guardan lo demás) o **Cancelar**. Si no decides en 24 horas, se cierra. |
 | Falta tu talla | La tienda te ofrece otra talla al mismo precio: **Sí, la talla X** (te la guardan si todavía queda), **Quitarlo** (sigues con lo demás) o **Cancelar**. Mientras decides, la otra talla no se aparta. Tienes 24 horas. |
 | La talla se agotó mientras apartabas | No deja enviar: «está agotado en talla X». Elige otra. |
-| Dice **Agotado** | La tienda lo marcó así: sale atenuado y no se aparta ni se encarga, aunque sea por talla. Si ya lo llevabas, al enviar te dice cuál quitar. Vuelve en la fecha que puso la tienda o cuando ella lo cambie. |
+| Quedan menos de los que llevas | **Tu apartado** dice cuántos quedan. Toca **Dejar 2** (los que haya) o **Quitar**. |
+| Dice **Agotado** | La tienda lo marcó así: sale atenuado y no se aparta ni se encarga, aunque sea por talla. Si ya lo llevabas, **Tu apartado** lo dice en rojo, no lo suma y te pide quitarlo antes de seguir. Vuelve en la fecha que puso la tienda o cuando ella lo cambie. |
 | Sale en **Se compra en la tienda** | Es de 21+ (piden identificación) o la tienda no lo aparta en la app. Ves su precio y pasas por el local. |
 | La tienda dice sus **días de cambio** | «Cambios con el recibo: hasta N días» sale en la página y en cada producto. Si dice «Pregunta en la tienda si acepta cambios», o no dice nada, pregúntale antes de apartar. |
 | No lo tienen | Te avisamos. No se cobra nada. Si la tienda lleva la cuenta de ese artículo, queda «Agotado» en la Tienda hasta que la tienda lo corrija; si era una talla, se agota solo esa talla. |
@@ -169,7 +170,8 @@ register) or *Ship to your home* (it arrives in the days the store says, with th
 | Something is missing | You see what is missing: **Remove it and continue** (they keep the rest for you) or **Cancel**. If you do not decide within 24 hours, it closes. |
 | Your size is missing | The store offers you another size at the same price: **Yes, size X** (they keep it for you if any is still left), **Remove it** (you continue with the rest) or **Cancel**. While you decide, the other size is not held. You have 24 hours. |
 | The size sold out while you were holding | It does not let you send: "sold out in size X." Pick another. |
-| It says **Sold out** | The store marked it that way: it shows dimmed and cannot be held or special-ordered, in any size. If it was already in your hold, sending tells you which one to remove. It comes back on the date the store set, or when the store changes it. |
+| Fewer are left than you have | **Your hold** says how many are left. Tap **Keep 2** (as many as there are) or **Remove**. |
+| It says **Sold out** | The store marked it that way: it shows dimmed and cannot be held or special-ordered, in any size. If it was already in your hold, **Your hold** says so in red, leaves it out of the total and asks you to remove it before going on. It comes back on the date the store set, or when the store changes it. |
 | It shows under **Bought in store** | It is 21+ (they ask for ID) or the store does not hold it in the app. You see its price and stop by the store. |
 | The store states its **exchange days** | "Exchanges with receipt: up to N days" shows on the page and on each product. If it says "Ask the store if it takes exchanges", or says nothing, ask before holding. |
 | They do not have it | We tell you. Nothing is charged. If the store keeps a count of that item, it is marked "Sold out" in the Store until the store corrects it; if it was a size, only that size is marked sold out. |

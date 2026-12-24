@@ -126,6 +126,7 @@ quedan cifras; si borras tu cuenta, a los 30 días se vacían tus conversaciones
   hay una para ti) y **Pedir**, que abre el negocio en su menú con el plato ya abierto.
 - **Si el plato ya no está:** si el negocio lo quitó del menú, To'Latino lo ocultó, el menú está en pausa o el negocio ya no sale, el plato sigue
   en tu lista con **No disponible** y sin **Pedir**. Si vuelve, vuelve a salir para pedir.
+- **Si está agotado:** sale con su precio, dice **Agotado** y el botón es **Ver**. Cuando vuelva a haber, sale otra vez para pedir o apartar.
 - **Productos de mercados y tiendas:** en un mercado o una tienda, abre el producto: el mismo corazón está abajo, a la izquierda. En la lista
   sale con su precio (lo que va por libra, «$X/lb», como en el mercado; en una tienda con tallas, el precio del artículo) y **Pedir** (el
   mercado que toma pedidos), **Ver** (el mercado que no toma pedidos en To'Latino) o **Apartar** (la tienda), que abre el negocio con ese
@@ -259,6 +260,7 @@ Support cases are emptied (charges stay in Stripe).
   deal if there is one for you) and **Order**, which opens the business on its menu with the dish already open.
 - **If the dish is gone:** if the business removed it from the menu, To'Latino hid it, the menu is paused or the business no longer shows,
   the dish stays on your list with **Not available** and without **Order**. If it comes back, you can order it again.
+- **If it is sold out:** it shows its price, says **Sold out** and the button is **View**. When there is more, you can order or hold it again.
 - **Market and store products:** in a market or a store, open the product: the same heart is at the bottom, on the left. On the list it
   shows its price (by the pound, «$X/lb», as in the market; in a store with sizes, the item price) and **Order** (a market that takes
   orders), **View** (a market that does not take To'Latino orders) or **Hold** (a store), which opens the business with that product. If it

@@ -34,6 +34,8 @@ export function guardarCarrito(negocio: string, c: Carrito) { try { if (c.length
 type Mia = { abiertos: { numero: string; st: string; n: number; tot: number; encargo?: string | null }[]; goma: { modelo: string; size: string } | null; pagoLinea?: boolean; encargos?: boolean };
 
 /* Una línea del carrito sigue valiendo si el artículo sigue a la venta y, si tiene tallas, la talla existe. */
+/* 24 dic (TIE-0) · Cuántos quedan de una línea del carrito (0 = se agotó después de agregarla). El servidor lo vuelve a mirar al enviar. */
+export const quedanDe = (V: ArticuloVenta[], l: { item: string; v?: string }): number => { const a = V.find((x) => x.id === l.item); return Math.max(0, (l.v ? a?.tallas.find((t) => t.id === l.v)?.quedan : a?.quedan) ?? 0); };
 export const lineaValida = (V: ArticuloVenta[], l: { item: string; v?: string }) => { const a = V.find((x) => x.id === l.item); return !!a && !a.sinTasa && (a.tallas.length ? a.tallas.some((t) => t.id === l.v) : !l.v); };
 /* C-008 · `c`: el menú «C» de la ficha nueva para las Tiendas (canvas «Menú con fotos»): «Lo más pedido» (`pop`, de verdad: lo que el negocio fija y lo
    más apartado en 30 días), cada artículo en su tarjeta con foto y +, y en el teléfono la barra negra «Ver lo que apartas». El + aparta directo lo que
@@ -75,7 +77,8 @@ export function TiendaTab({ L, V, negocio, es, mia, auto, tienda = false, horas,
   const mine = fSize === "mine" && mia.goma;
   const ventas = V.filter((x) => !x.size || ((!mine || x.size === mia.goma!.size) && (fCond === "all" || x.cond === fCond)));
   const sinGoma = gomas && !ventas.some((x) => x.size);
-  const nC = carro.reduce((s, l) => s + l.qty, 0), totC = carro.reduce((s, l) => s + (V.find((x) => x.id === l.item)?.precio ?? 0) * l.qty, 0);
+  // Lo que se agotó después de agregarlo no cuenta en la barra; «Tu apartado» dice cuál es.
+  const carroHay = carro.filter((l) => quedanDe(V, l) > 0), nC = carroHay.reduce((s, l) => s + l.qty, 0), totC = carroHay.reduce((s, l) => s + (V.find((x) => x.id === l.item)?.precio ?? 0) * l.qty, 0);
   // Lo que va en plan se aparta solo (con su acuerdo): al agregarlo se quita lo demás, y al revés.
   const esPlan = (id: string) => V.find((x) => x.id === id)?.k === "plan";
   const agregar = (a: ArticuloVenta, q: number, v?: string, cp?: Record<string, string>) => { const n = { item: a.id, qty: q, ...(v ? { v } : {}), ...(cp && Object.keys(cp).length ? { c: cp } : {}) }; const c = [...carro.filter((l) => llaveLinea(l) !== llaveLinea(n) && esPlan(l.item) === (a.k === "plan") && a.k !== "plan"), n];
