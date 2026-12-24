@@ -61,7 +61,7 @@ const app = (f) => cargarApp(`apps/web/lib/${f}.ts`);
 
   console.log('La disputa le llega a quien tiene el dinero');
   { const K = avisos(KEL, k); ok(dk.r.avisado === true && K.length === 1 && K[0].tpl === 'biz_cita_disputa' && avisos(DUE, k).length === 0, 'a Kelvin una vez, y al dueño no');
-    ok(new RegExp(`charge for booking #${k.num} \\(\\$10\\)`).test(K[0].body) && !/order/i.test(K[0].body), `en su idioma y de una cita: ${K[0].body}`); ok(K[0].href === `/panel/${BIZ}/hoy?det=cita:${k.num}`, 'y abre esa cita');
+    ok(new RegExp(`charge for booking #${k.num} \\(\\$10\\)`).test(K[0].body) && !/order/i.test(K[0].body), `en su idioma y de una cita: ${K[0].body}`); ok(/^\/cuenta\/silla\/[0-9a-f-]{36}$/.test(K[0].href), 'y abre su cuenta de cobro: quien renta no abre Hoy (S-118)');
     await DI.avisarDisputa({ id: dk.base, biz: BIZ, op: k.op }, 1000); ok(avisos(KEL, k).length === 1, 'el reintento no la repite');
     await DI.cerrarDisputa(dk.id, 'won'); const F = avisos(KEL, k); ok(F.length === 2 && F[1].tpl === 'biz_cita_disputa_fin' && /booking #/.test(F[1].body) && avisos(DUE, k).length === 0, 'el resultado, igual'); }
   { await disputa(j); const J = avisos(JOH, j); ok(J.length === 1 && J[0].href === `/cuenta/silla/${mJ}` && /cobro de la cita #/.test(J[0].body) && avisos(DUE, j).length === 0, 'quien no abre Hoy en el panel: su cuenta de cobro'); }
