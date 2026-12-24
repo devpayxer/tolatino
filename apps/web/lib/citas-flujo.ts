@@ -43,7 +43,7 @@ import { venceDeAviso } from "./plazo-negocio";
 export type Op = {
   id: string; number: string; status: string; detail: string | null; biz: string; uid: string; mid: string | null; ymd: string; hm: string; dur: number; buf: number; tz: string;
   dep: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; cxh: number; conf_tarde: boolean; exp: number; tol: number; mins_to: number; pasan: number; fin: number; nl_min: number; nl_h: string; det: Record<string, unknown>;
-  aprobado: boolean; lleg_tope: number; cam_min: number; nadie_min: number; llego_tras: number; ayuda_viva: boolean; // citas-salidas › LLEGADA_SQL
+  aprobado: boolean; lleg_tope: number; cam_min: number; nadie_min: number; llego_tras: number; ayuda_viva: boolean; prometio: number | null; // citas-salidas › LLEGADA_SQL
 };
 const SEL_CITA = `select o.id::text, o.number, o.status, o.status_detail as detail, o.business_id as biz, o.user_id::text as uid, o.member_id::text as mid,
        (o.scheduled_at at time zone c.timezone)::date::text as ymd, to_char(o.scheduled_at at time zone c.timezone, 'HH24:MI') as hm, coalesce(o.duration_min, 30) as dur, o.buffer_min as buf,
@@ -388,7 +388,8 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
         despues = async () => { await avisarCliente(numero, autoDom ? "cita_camino_auto" : "cita_camino", enFranja && !autoDom ? { dev: { es: " Llega dentro de tu franja.", en: " They arrive within your window." } } : {}); }; return { ok: true }; }
       if (paso === "llegue") { if (!dom || !["", "road"].includes(d)) return ya;
         const espera = llegadaPuede(o, "llegue"); if (espera) return { ok: false, msg: espera };
-        await pasa("in", "arrived"); despues = async () => { await avisarCliente(numero, "cita_llego"); }; return { ok: true }; }
+        // En una urgencia avisa em_dice (urgencia-otra › avisarLlego, con «busca a otro»); en las demás, cita_llego. Un toque, un aviso.
+        await pasa("in", "arrived"); despues = async () => { if (o.det?.emer) await (await import("./urgencia-otra")).avisarLlego(numero); else await avisarCliente(numero, "cita_llego"); }; return { ok: true }; }
       if (paso === "recibido") { if (rubro !== "auto" || dom || d) return ya;
         const mi = millas == null || String(millas).trim() === "" ? null : Math.round(Number(millas));
         if (mi != null && !(Number.isFinite(mi) && mi >= 0 && mi <= 2_000_000)) return no("El millaje no es válido.", "The mileage is not valid.");
@@ -529,6 +530,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
   if (!NUM.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
   await vencerCitas({ userId, numero });
   if (que === "recibi") await cobrarAntesDeCerrar({ userId, numero });
+  const em = await (await import("./urgencia-otra")).urgenciaCliente(userId, numero, que, extra, por); if (em) return em; // la cita de una urgencia: su solicitud cambia con ella
   let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined;
   const biz = (await db().query<{ b: string }>(`select business_id as b from operations where number = $1 and user_id = $2 and kind = 'appointment'`, [numero, userId])).rows[0]?.b;
   if (!biz) return no("Esa cita no existe.", "That booking does not exist.");
@@ -567,6 +569,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
         [o.id, razon, JSON.stringify({ perdio: pierde })]);
       const deuda = await deberDevolucion(c, { opId: o.id, razon, perdio: pierde, actorId: userId }); // lo que se debe, en la misma transacción
       await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);
+      await (await import("./urgencia-otra")).cayoEm(c, o.id, "cliente");
       if (nadie) await (await import("./citas-no-atendida")).cerrarNoAtendida(c, o.id, "La cita quedó cancelada porque el negocio no llegó: se devuelve lo pagado.");
       // La visita de un plan que se perdió así se repone (lib/planes.ts): el plan ya la pagó.
       if (nadie && typeof o.det?.plan === "string") await (await import("./planes")).reponerVisita(c, o.det.plan, { id: o.id, numero, ymd: o.ymd });

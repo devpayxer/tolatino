@@ -39,12 +39,12 @@ taller sigue con **Recibí el carro** y **Lo entregué**, sin cambios.
 
 | Cuándo | Botones |
 |---|---|
-| Cita confirmada, el día de la cita | **Voy en camino** (le llega el aviso «Va en camino»), **Llegué**, **No había nadie** |
-| Ya estás donde está el carro | **Empezar**, o **Terminé** |
+| Cita confirmada, el día de la cita | **Voy en camino** (le llega el aviso «Va en camino»), **Llegué** |
+| Ya estás donde está el carro | **Empezar**, o **Terminé**; **No había nadie** si pasó la espera |
 | Con estimado | El estimado y luego **Terminé**; **Encontré algo más** para agregar |
 | Terminaste | **Cerrar la visita**; el cliente recibe «Servicio terminado» y revisa el trabajo |
 
-- **No había nadie** solo se puede marcar **desde que empieza la franja**. La cita se cierra como «No había nadie» y el cliente recibe «No te
+- **No había nadie** solo se puede marcar **después de «Llegué»** y de esperar 10 minutos desde la hora de la cita (en una urgencia, desde la hora que prometiste). La cita se cierra como «No había nadie» y el cliente recibe «No te
   encontraron». Si hubo depósito, se queda contigo; si no, no se cobra nada.
 - El cierre de una cita a domicilio no dice que se entregó o recogió el carro.
 - En el detalle de la cita ves **Vehículo**, **El cliente: Vas donde está el carro**, **Dónde está el carro** y **Franja**. Antes de confirmar, esta fila
@@ -55,10 +55,20 @@ taller sigue con **Recibí el carro** y **Lo entregué**, sin cambios.
 |---|---|
 | Dos negocios aceptan a la vez | Gana uno; el otro ve «Ya la tomó otro negocio» y le llega el aviso. |
 | Pasaron los minutos | «Pasaron los … minutos: la emergencia se cerró.» |
+| Cancelas una que tomaste | Sale en el momento a los demás y a ti no te vuelve a salir. Dejas de ver la dirección, cómo entrar, el destino y el teléfono. |
+| Llega la hora que prometiste y no marcaste **Llegué** | Te avisamos. 15 minutos después el cliente puede buscar a otro; si lo hace, te llega «No vayas». |
+| Marcas **Llegué** | El cliente recibe un aviso en el momento. Márcalo solo al estar en el lugar: si no hay nadie, puede buscar a otro. |
+| Marcas **No había nadie** | Solo después de **Llegué**, y cuando pasa la espera: 10 minutos desde lo último entre tu llegada y la hora que prometiste. El cliente lo ve y, si sí estaba, puede buscar a otro. Desde que lo marcas ya no ves su teléfono. |
+| Dejaste 3 en 24 horas (las cancelaste o no llegaste a tiempo) | No recibes ni tomas otras hasta que la más vieja cumpla 24 horas. |
+| El cliente la cancela | Te llega «No vayas» con el número de la urgencia. |
+| La dirección está mal | Al cancelar toca **La dirección está mal**. El cliente lo ve y puede decir que está bien. Si era así, no cuenta para la pausa. |
+| Quedas en pausa y no estás de acuerdo | En Hoy, **Pedir revisión**. El equipo la mira y puede quitar la pausa; te avisamos. |
+| El cliente dice que no llegó nadie y tú marcaste **Llegué** | En Hoy, sube tu foto del lugar y, si quieres, una línea. La ve el equipo de To'Latino, no el cliente. |
+| Las urgencias de noche | Al encender 24/7 se te dice antes que suenan a cualquier hora, con notificación y mensaje de texto. Lo apagas en un toque. Si ya lo tenías encendido, de noche te llega la notificación; el mensaje, solo cuando toques **Aceptar mensajes de noche**. |
 | Tu plan no es Pro o el 24/7 está apagado | «Para tomar urgencias necesitas el plan Pro con 24/7 encendido.» |
 | El cliente reserva un servicio a domicilio fuera de tu zona | No lo puede enviar: «Queda fuera de la zona de *tu negocio*». |
 
-**Los plazos y topes** (cuántos minutos hay para aceptar, cuántas urgencias pide una persona por día y a cuántos negocios llega cada una) los fija
+**Los plazos y topes** (cuántos minutos hay para aceptar, cuánto se espera después de la hora prometida, cuántas puedes dejar en un día, cuántas urgencias pide una persona por día y a cuántos negocios llega cada una) los fija
 To'Latino en su Configuración; la pantalla siempre dice el que vale en ese momento.
 
 ## Preguntas frecuentes
@@ -104,12 +114,12 @@ The shop appointment keeps **Car received** and **Handed back**, unchanged.
 
 | When | Buttons |
 |---|---|
-| Confirmed appointment, on the day | **On my way** (the customer gets the notice «On the way»), **I arrived**, **Nobody home** |
-| You are where the car is | **Start**, or **Done** |
+| Confirmed appointment, on the day | **On my way** (the customer gets the notice «On the way»), **I arrived** |
+| You are where the car is | **Start**, or **Done**; **Nobody home** once the wait is over |
 | With an estimate | The estimate and then **Done**; **Found something else** to add |
 | You finished | **Close the visit**; the customer gets «Service done» and checks the work |
 
-- **Nobody home** can only be marked **once the window has started**. The appointment closes as «Nobody home» and the customer gets «They could not find
+- **Nobody home** can only be marked **after “I arrived”** and a 10-minute wait from the appointment time (in an emergency, from the time you promised). The appointment closes as «Nobody home» and the customer gets «They could not find
   you». If there was a deposit, you keep it; if not, nothing is charged.
 - The closing of an at-location appointment does not say the car was handed back or picked up.
 - In the appointment detail you see **Vehicle**, **The client: You go to the car**, **Where the car is** and **Window**. Before you confirm, that row
@@ -120,10 +130,20 @@ The shop appointment keeps **Car received** and **Handed back**, unchanged.
 |---|---|
 | Two businesses accept at the same time | One wins; the other sees «Another business took it» and gets the notice. |
 | The minutes passed | «The … minutes passed: the emergency closed.» |
+| You cancel one you took | It goes to the others right away and does not come to you again. You stop seeing the address, how to get in, the destination and the phone. |
+| The time you promised comes and you did not mark **I arrived** | We tell you. 15 minutes later the customer can find someone else; if they do, you get «Do not go». |
+| You mark **I arrived** | The customer gets a notice right away. Mark it only when you are there: if nobody is there, they can find someone else. |
+| You mark **Nobody home** | Only after **I arrived**, and once the wait is over: 10 minutes from the later of your arrival and the time you promised. The customer sees it and, if they were there, can find someone else. Once you mark it you no longer see their phone number. |
+| You dropped 3 in 24 hours (you cancelled them or did not get there on time) | You get and take no more until the oldest is 24 hours old. |
+| The customer cancels it | You get «Do not go» with the emergency number. |
+| The address is wrong | When you cancel, tap **The address is wrong**. The customer sees it and can say it is right. If it was wrong, it does not count toward the pause. |
+| You are paused and you disagree | In Today, **Ask for a review**. The team looks and can lift the pause; we tell you. |
+| The customer says nobody arrived and you marked **I arrived** | In Today, upload your photo of the place and, if you like, one line. The To'Latino team sees it, not the customer. |
+| Emergencies at night | Before you turn on 24/7 you are told they ring at any hour, by notification and text message. You turn it off in one tap. If you already had it on, at night you get the notification; the text only after you tap **Accept night texts**. |
 | Your plan is not Pro or 24/7 is off | «To take emergencies you need the Pro plan with 24/7 on.» |
 | A customer books an at-location service outside your area | They cannot send it: «It is outside *your business's* service area». |
 
-**The time limits and caps** (how many minutes to accept, how many emergencies one person can request per day and how many businesses get each one) are
+**The time limits and caps** (how many minutes to accept, how long we wait after the promised time, how many you can drop in a day, how many emergencies one person can request per day and how many businesses get each one) are
 set by To'Latino in its Settings; the screen always shows the one in force at that moment.
 
 ### FAQ

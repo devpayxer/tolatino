@@ -21043,6 +21043,8 @@ const guardianes = {
       [L + "reparto-codigo-admin.ts", "abrirCodigoEquipo", P, String.raw`c, s\.id, k\.pide, k\.repartidor`, /tramo_codigo_abrir\(/],
       [L + "reparto-codigo-admin.ts", "abrirCodigoEquipo", N, String.raw`c, s\.id, k\.negocio`, /tramo_codigo_abrir\(/],
       // 9al-13 (revisión de seguridad, M1) · La constancia RAMP de un negocio suyo o de su propia persona: ni el archivo ni la decisión (rampEsSuya; enlaceRamp y rampParaEntregar también la llaman).
+      // (24 dic · urgencias) Quitar la pausa de un negocio suyo: lo mira otra persona del equipo, antes de perdonar nada.
+      [L + "urgencia-reclamo.ts", "quitarPausa", N, String.raw`c, s\.id, negocio`, /update request_targets/],
       [L + "alcohol-ramp.ts", "rampEsSuya", N, String.raw`db\(\), staffId, x\.negocio`, /\n  return false;\n\}/], [L + "alcohol-ramp.ts", "rampEsSuya", P, String.raw`db\(\), staffId, x\.usuario`, /\n  return false;\n\}/],
       // (5 dic · 9w-12i4) Cancelar un envío y volver a buscar un tramo desde el Super Admin: su persona (lo pidió o lo lleva) y un negocio suyo, antes de mover nada.
       [L + "reparto-admin-vivo.ts", "cancelarEnvioEquipo", P, String.raw`db\(\), s\.id, e\.pide, \.\.\.e\.tramos\.map\(\(t\) => t\.usuario\)`, /tramo_mover\(/],
@@ -21179,6 +21181,7 @@ const guardianes = {
         ...Object.fromEntries(["decidirSello", "decidirNuevo", "decidirLicencia", "decidirReclamo", "decidirCambio", "decidirDisputa", "decidirNoche", "decidirRenta", "decidirEstafa", "pausaEstafa", "decidirVivienda",
           "decidirMedios", "decidirVideo", "retenerPorMenores", "decidirRetencion", "decidirRec", "decidirRep", "chatOcultarMensaje", "decidirChat", "crearSemilla"].map((x) => [x, ["abrir"]])),
         decidirSop: [], reponerSop: [], verNinoCaso: [] },
+      [A + "acciones-urgencias-adm.ts"]: { urgenciaQuitarPausa: ["quitarPausa"] },
       [ACF]: { decidirRepCom: [], decidirFotoCom: [], decidirApel: [] }, [ACM]: { pubOcultar: ["hacer"], pubFijar: ["hacer"], pubComentarios: ["hacer"], cmComOcultar: [] },
       [ACT]: { loteOcultarUno: [], pubMoverCiudad: [] }, [ACC]: { agregarMiembro: [], cambiarPermiso: [] },
       [A + "acciones-puerta-adm.ts"]: { puertaIncEstado: [], puertaIncNota: [] },
@@ -26879,7 +26882,7 @@ const guardianes = {
     // Cada pantalla que sube con subirFoto está clasificada: lo que solo ve un negocio o el equipo, «privado» (ante la duda, privado).
     const PRIV_FOTO = ["apps/web/app/(app)/cita/[num]/ayuda/AyudaCita.tsx", "apps/web/app/(app)/emergencia/Emergencia.tsx", "apps/web/app/(app)/emergencia/EmergenciaAuto.tsx", "apps/web/app/(app)/n/[id]/cita/Booking.tsx",
       "apps/web/app/(app)/n/[id]/viaje/ViajeBooking.tsx", "apps/web/app/(app)/n/[id]/presupuestos/Presupuestos.tsx", "apps/web/app/(app)/n/[id]/presupuestos/PresupuestosAuto.tsx", "apps/web/app/(app)/n/[id]/pieza/Pieza.tsx", "apps/web/app/(app)/n/[id]/preestimado/PreEstimado.tsx",
-      "apps/web/app/(app)/n/[id]/visita/Visita.tsx", "apps/web/app/(app)/n/[id]/encargo.tsx" /* P-2 · la foto de referencia de un encargo */, "apps/web/app/panel/MercadoPanel.tsx", "apps/web/app/panel/Rentas.tsx", "apps/web/app/panel/Estimado.tsx", "apps/web/app/(app)/mandao/Mandao.tsx"];
+      "apps/web/app/(app)/n/[id]/visita/Visita.tsx", "apps/web/app/(app)/n/[id]/encargo.tsx" /* P-2 · la foto de referencia de un encargo */, "apps/web/app/panel/MercadoPanel.tsx", "apps/web/app/panel/Rentas.tsx", "apps/web/app/panel/Estimado.tsx", "apps/web/app/panel/Urgencias.tsx" /* la foto del lugar en «no había nadie»: la ven el negocio y el equipo */, "apps/web/app/(app)/mandao/Mandao.tsx"];
     const PUB_FOTO = ["apps/web/app/e/[code]/AceptarEquipo.tsx", "apps/web/app/(app)/cuenta/perfil/Perfil.tsx", "apps/web/app/(app)/eventos/publicar/Publicar.tsx",
       "apps/web/app/(app)/comunidad/nuevo/Nuevo.tsx", "apps/web/app/(app)/n/[id]/resena/Escribir.tsx", "apps/web/app/panel/Equipo.tsx", "apps/web/app/panel/EventosPanel.tsx",
       "apps/web/app/panel/Autos.tsx", "apps/web/app/panel/Servicios.tsx", "apps/web/app/panel/Oficios.tsx", "apps/web/app/panel/Menu.tsx", "apps/web/app/panel/NovedadesPanel.tsx",

@@ -67,5 +67,22 @@ const { sql, ok, cita, est, pago, salio, devs, debe, yaToca, pi, pon, hace, aler
     await A.barre(x); await Promise.all([A.barre(x), A2.barre(x)]);
     if (vieja) ok(!/ done$/.test(devs(x)) && salio(x) === '0|0' && debe(x) === 'nada', `${razon}: con su devolución de entonces ya pedida, no se pide otra (${devs(x)})`);
     else ok(devs(x) === `${pag(x, llave(x))} 2000 done` && salio(x) === '1|2000' && debe(x) === `${llave(x)} done`, `${razon}: se anota y vuelve, una vez (${devs(x)})`); }
+
+  console.log('8 · Una urgencia que se cae: si hubo un pago, vuelve por la misma puerta, y la solicitud cambia con la cita');
+  // Al tomarla no se cobra nada; aquí se le pone un pago para comprobar que ningún camino suyo lo pierde ni lo devuelve dos veces. El tipo «x» no tiene a quién salir: queda «nobody».
+  const urg = (paso, prom, dep = 2000) => { const num = `E-${sql(`select nextval('service_request_seq')`)}`, x = cita(H.id, Ana, 'hogar', -40, { dep, paso, det: { emer: { num, ek: 'x', eta: 30 } } });
+    sql(`update operations set promised_at = now() - interval '${prom} minutes' where number = '${x}'`);
+    sql(`with r as (insert into service_requests (number, mode, user_id, city_id, category_id, rubro, form, status, respond_by, accepted_business_id, accepted_at, operation_id) values ('${num}', 'em', '${Ana.id}', 'hzl', 'NEG-AUTO', 'auto', '{"ek":"x","svc":{"es":"Fuga","en":"Leak"}}', 'taken', now() - interval '10 minutes', '${H.id}', now() - interval '40 minutes', ${op(x, 'id')}) returning id) insert into request_targets (request_id, business_id, status) select id, '${H.id}', 'taken' from r`); return [x, num]; };
+  const stE = (e) => sql(`select r.status || '|' || coalesce((select t.fell_why from request_targets t where t.request_id = r.id), '-') from service_requests r where r.number = '${e}'`), extra = (x, que, z) => z.F.citaCliente(Ana.id, x, que, 1, 'user', 999999);
+  const salidas = { 'la persona busca a otro (prometida + 16)': ['road', 16, (x, z) => extra(x, 'nollego', z), 'cx', 'nobody|late', 'no_llego', 'dev_sola'], 'la persona dice que no hay nadie': ['in', 5, (x, z) => extra(x, 'nollego', z), 'cx', 'nobody|not_there', 'no_llego', 'dev_sola'],
+    'la persona ya no la necesita': ['in', 5, (x, z) => extra(x, 'cancelar', z), 'cx', 'cancelled|-', 'a_tiempo', 'dev_sola'], 'el negocio cancela': ['road', -5, (x, z) => cx(H, x, z), 'cbx', 'nobody|cancelled', 'negocio', 'em_cayo'], 'el negocio cancela ya en la casa': ['in', 5, (x, z) => cx(H, x, z), 'cbx', 'nobody|cancelled', 'negocio', 'em_cayo'] };
+  for (const [m, [paso, prom, hazlo, l, queda, razon, tpl]] of Object.entries(salidas)) {
+    const [x, e] = urg(paso, prom), llave = `${l}-${x}`, r = await hazlo(x, A); ok(r?.ok === true && new RegExp(`^cancelled\\|.*\\|${razon}$`).test(est(x)) && stE(e) === queda, `${m}: la cita y la solicitud cambian juntas (${est(x)} · ${stE(e)}${r?.ok ? '' : ` · ${L.texto(r)}`})`);
+    ok(devs(x) === `${llave}-p${pid(x)} 2000 done` && salio(x) === '1|2000' && pago(x) === 'refunded|2000' && /^\S+ done/.test(debe(x)), `${m}: vuelven los $20, una vez (${devs(x)} · ${debe(x)})`);
+    const dicho = sql(`select coalesce(string_agg(body, ' / '), '') from notifications where tpl = '${tpl}' and user_id = '${Ana.id}' and ref_id in ('${x}', '${e}')`); ok(/Te devolvimos \$20/.test(dicho) && avisa(x, 'cita_biz_cx') === 0, `${m}: a la persona se le dice («${dicho}»)`);
+    hace(x, '6 minutes'); await A.barre(x); await Promise.all([A.barre(x), A2.barre(x)]); ok(salio(x) === '1|2000' && debe(x) === `${llave} done` && avisa(x, 'dev_sola') === (tpl === 'dev_sola' ? 1 : 0), `${m}: el barrido no lo repite`);
+    const [y, f] = urg(paso, prom); ok(await seCae(hazlo(y, C)) && stE(f) === queda && devs(y) === 'ninguna', `${m}, con el proceso cortado: la solicitud ya cambió y el dinero se debe`); hace(y, '6 minutes'); await A.barre(y); ok(devs(y) === `${l}-${y}-p${pid(y)} 2000 done` && salio(y) === '1|2000' && avisa(y, 'dev_sola') === 1, '… y vuelve solo, una vez');
+    const [w] = urg(paso, prom, 0); await hazlo(w, A); hace(w, '6 minutes'); await A.barre(w); ok(sql(`select count(*) from payments where operation_id = ${deOp(w)}`) === '0' && avisa(w, 'dev_sola') === 0 && !/devolv/i.test(sql(`select coalesce(string_agg(body, ' '), '') from notifications where ref_id in ('${w}') and user_id = '${Ana.id}'`)), `${m}, sin pago (lo normal): no se habla de devolver`);
+  }
   L.fin('✓ lo que se debe, vuelve');
 })().catch((e) => { console.error(e); process.exit(1); });

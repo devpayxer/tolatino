@@ -16,6 +16,8 @@ import type { PlanPanelFila } from "@/lib/planes";
 import type { RentaFila, RentaVista } from "@/lib/rentas";
 import type { ApartadoFila, ApartadoPanelVista } from "@/lib/apartados";
 import { dirTexto, solicitudFila } from "./Solicitudes";
+import { urgenciaCancelar } from "./Urgencias";
+import type { PausaUrg } from "@/lib/urgencia-reclamo";
 import { abrirEstimado, estimadoArmar, estimadoVista, loFinal } from "./Estimado";
 import { uuid } from "@/lib/uuid";
 import { antesDe, diasTxt, hastaEl, horasTxt } from "@/lib/plazo-txt";
@@ -24,7 +26,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cantidadTexto } from "@/lib/oficios-texto";
 import { COMO_PAGO, comoPagoL, type ComoPago } from "@/lib/pago-local";
 
-export type CitasData = { apartados?: ApartadoFila[]; aptDet?: ApartadoPanelVista | null; rentas?: RentaFila[]; rentaDet?: RentaVista | null; planes?: PlanPanelFila[]; em?: EmFila[]; emDet?: EmFila | null; sol?: SolFila[]; solDet?: SolPanel | null; resp?: { filas: SolRespondida[]; sigue: string | null }; vivas?: FilaCita[]; lista?: Awaited<ReturnType<typeof citasLista>>; f?: FiltroCita; q?: string; det?: CitaPanel | null; salidas?: SalidasNegocio | null; ayuda?: AyudaCitaPanel | null; ayudas?: Awaited<ReturnType<typeof ayudasCitasNegocio>> };
+export type CitasData = { urg?: PausaUrg; apartados?: ApartadoFila[]; aptDet?: ApartadoPanelVista | null; rentas?: RentaFila[]; rentaDet?: RentaVista | null; planes?: PlanPanelFila[]; em?: EmFila[]; emDet?: EmFila | null; sol?: SolFila[]; solDet?: SolPanel | null; resp?: { filas: SolRespondida[]; sigue: string | null }; vivas?: FilaCita[]; lista?: Awaited<ReturnType<typeof citasLista>>; f?: FiltroCita; q?: string; det?: CitaPanel | null; salidas?: SalidasNegocio | null; ayuda?: AyudaCitaPanel | null; ayudas?: Awaited<ReturnType<typeof ayudasCitasNegocio>> };
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 type Paso = "confirmar" | "otra" | "nopuedo" | "llego" | "nollego" | "terminada" | "noseguro" | "recibido" | "camino" | "llegue" | "empezar" | "listo" | "entregado" | "nadie";
 const hora = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
@@ -165,7 +167,8 @@ function salidasCita(c: Ctx, x: CitaPanel): Bloque[] {
       if (m != null) out.push({ type: "acts", items: [{ l: E2(`Proponer las ${hora(m)}`, `Propose ${hora(m)}`), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => citaProponer(d.id, x.numero, H.dia, m), E2(`${n} ya ve la hora que le propones.`, `${n} now sees the time you suggest.`), cerrar) }] });
     }
   }
-  if (ab === "cx") {
+  if (ab === "cx" && x.of?.emer) out.push(...urgenciaCancelar(c, x, S.cancelar, cerrar)); // una urgencia dice que sale a otros
+  else if (ab === "cx") {
     const k = S.cancelar, motivo = (c.ui.salT as string | undefined) ?? "";
     if (!k.puede) out.push({ type: "note", tone: "warn", icon: "lock", t: k.no ? (es ? k.no.es : k.no.en) : "" });
     else {

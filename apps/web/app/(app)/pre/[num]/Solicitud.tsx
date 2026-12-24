@@ -13,6 +13,8 @@ import type { SolicitudVista } from "@/lib/solicitudes";
 import { MOTIVOS_CIERRE } from "@/lib/admin-cotizaciones-comun";
 import { solicitudAccion } from "./acciones";
 import { FilaLlamar, filasLlamar } from "../../emergencia/LlamaDirecto";
+import { cabezaSolicitud, lineaEnCamino, UrgenciaBotones, UrgenciaDireccion } from "../../emergencia/UrgenciaEstado";
+import type { UrgenciaVista } from "@/lib/urgencia-otra";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 
@@ -24,13 +26,13 @@ const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo
 const LIGHTS = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { ce: E2("Check engine", "Check engine"), bat: E2("Batería", "Battery"), temp: E2("Temperatura", "Temperature"), abs: E2("Frenos o ABS", "Brakes or ABS"), oil: E2("Aceite", "Oil"), tpms: E2("Presión de gomas", "Tire pressure") }; };
 const AREAS = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { techo: E2("Techo", "Roof"), cocina: E2("Cocina", "Kitchen"), bano: E2("Baño", "Bathroom"), sotano: E2("Sótano", "Basement"), cuarto: E2("Cuarto", "Bedroom"), sala: E2("Sala", "Living room"), afuera: E2("Afuera", "Outside"), toda: E2("Toda la casa", "Whole house") }; };
 
-export function Solicitud({ s, es }: { s: SolicitudVista; es: boolean }) {
+export function Solicitud({ s, es, urg = null }: { s: SolicitudVista; es: boolean; urg?: UrgenciaVista | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null);
   const d = s.destinos[0]!, auto = s.rubro === "auto", who = d.negocio.quien ? primerNombre(d.negocio.quien) : d.negocio.nombre;
   const st = s.st === "cancelled" ? "cx" : s.st === "used" ? "used" : d.fue ? "fue" : s.st === "expired" ? "exp" : d.st === "sent" ? "sent" : d.st === "used" ? "used" : s.vencida ? "ven" : d.st;
   // Mientras espera, se mira solo (cada 15 s; la emergencia cada 5 s: el primero que acepta, va).
-  useEffect(() => { if (s.st !== "sent" && !(s.mode === "pq" && s.st === "answered")) return; const t = setInterval(() => refrescar(router), s.mode === "em" ? 5000 : 15000); return () => clearInterval(t); }, [s.st, s.mode, router]);
+  useEffect(() => { const tomada = s.mode === "em" && s.st === "taken"; if (s.st !== "sent" && !tomada && !(s.mode === "pq" && s.st === "answered")) return; const t = setInterval(() => refrescar(router), tomada ? 30000 : s.mode === "em" ? 5000 : 15000); return () => clearInterval(t); }, [s.st, s.mode, router]);
   const hacer = async (que: "cancelar" | "reenviar") => {
     if (ocupado) return; setOcupado(true); setError(null);
     const r = await solicitudAccion(s.numero, que).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
@@ -76,9 +78,17 @@ export function Solicitud({ s, es }: { s: SolicitudVista; es: boolean }) {
   // La cerró el equipo de To'Latino (no la persona): lo dice, con el motivo de la lista cerrada.
   const mc = s.cierre?.motivo && Object.hasOwn(MOTIVOS_CIERRE, s.cierre.motivo) ? MOTIVOS_CIERRE[s.cierre.motivo]! : null;
   if (s.cierre) H.cx = ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CERRADA", "CLOSED"), E2("La cerró el equipo de To'Latino", "Closed by the To'Latino team"), mc ? E2(`Motivo: ${mc.es}. No se cobró nada.`, `Reason: ${mc.en}. Nothing was charged.`) : E2("No se cobró nada.", "Nothing was charged.")];
-  const h = (em ? H[stE] : pq ? H[stQ] : H[st]) ?? H.sent!;
-  const steps = em ? [{ label: E2(`Enviada a ${n}`, `Sent to ${n}`), time: s.enviada, state: "done" }, { label: `${E2("Aceptó ", "Accepted by ")}${acc ? acc.negocio.nombre : "…"}`, time: acc?.at ?? "", state: stE === "used" ? "done" : stE === "sent" ? "current" : "next" },
-    { label: E2("En camino", "On the way"), time: "", state: stE === "used" ? "current" : "next" }] : pq ? [{ label: E2(`Enviada a ${n}`, `Sent to ${n}`), time: s.enviada, state: "done" }, { label: `${E2("Respuestas", "Replies")} · ${s.destinos.filter((x) => !["sent", "expired"].includes(x.st)).length}/${n}`, time: got.at(-1)?.at ?? "", state: stQ === "fue" ? "next" : ["all", "used", "ven"].includes(stQ) ? "done" : "current" },
+  // 24 dic · Urgencias: a quién se le puede llamar (sin quien ya la dejó) y lo que dice el servidor si se cayó o no llegó. «Va en camino» solo con la visita en camino.
+  const enPie = em ? s.destinos.filter((x) => !x.fue && x.st !== "closed" && (stE !== "sent" || x.st === "sent")) : [];
+  const hayLista = enPie.length > 0 || s.llamar.length > 0, cu = em ? cabezaSolicitud(urg, es, hayLista) : null;
+  const enCamino = em && stE === "used" && !cu && urg?.cita?.st === "confirmed";
+  if (enCamino && acc) H.used![5] = `${lineaEnCamino(urg!, es)} ${E2("Salida ", "Call-out ")}${dinero(acc.precio ?? 0)}${acc.recargo ? E2(`, con el recargo de ${dinero(acc.recargo)} incluido.`, `, including the ${dinero(acc.recargo)} surcharge.`) : "."}`;
+  const h = cu ? [cu[0], cu[1], cu[2], cu[3], cu[4], cu[5]] as const : (em ? H[stE] : pq ? H[stQ] : H[st]) ?? H.sent!;
+  // La cayó alguien: el camino se cuenta desde esta salida. Con la visita que ya no va en camino, «En camino» no queda como lo que pasa ahora.
+  const otraVez = em && !!urg?.cayo && (stE === "sent" || stE === "exp");
+  const steps = otraVez ? [{ label: E2(`Ya la había tomado ${urg!.cayo!.negocio}`, `${urg!.cayo!.negocio} had taken it`), time: "", state: "done" }, { label: stE === "sent" ? E2(`Buscando a otro · ${urg!.salioA}`, `Finding someone else · ${urg!.salioA}`) : urg!.busco ? E2("Nadie más puede ir", "Nobody else can go") : E2("Todavía no se buscó a otro", "Nobody else asked yet"), time: "", state: "current" }, { label: E2("En camino", "On the way"), time: "", state: "next" }]
+  : em ? [{ label: E2(`Enviada a ${n}`, `Sent to ${n}`), time: s.enviada, state: "done" }, { label: `${E2("Aceptó ", "Accepted by ")}${acc ? acc.negocio.nombre : "…"}`, time: acc?.at ?? "", state: stE === "used" ? "done" : stE === "sent" ? "current" : "next" },
+    { label: cu && stE === "used" ? E2("Tu visita", "Your visit") : E2("En camino", "On the way"), time: "", state: stE === "used" ? "current" : "next" }] : pq ? [{ label: E2(`Enviada a ${n}`, `Sent to ${n}`), time: s.enviada, state: "done" }, { label: `${E2("Respuestas", "Replies")} · ${s.destinos.filter((x) => !["sent", "expired"].includes(x.st)).length}/${n}`, time: got.at(-1)?.at ?? "", state: stQ === "fue" ? "next" : ["all", "used", "ven"].includes(stQ) ? "done" : "current" },
     { label: E2("Reservas una visita", "You book a visit"), time: "", state: stQ === "used" ? "done" : ["all", "part"].includes(stQ) ? "current" : "next" }] : [{ label: E2("Enviado", "Sent"), time: s.enviada, state: "done" }, { label: `${E2("Respuesta de ", "Reply from ")}${who}`, time: d.at ?? "", state: st === "sent" ? "current" : st === "fue" && !d.at ? "next" : "done" },
     { label: E2("Reservas", "You book"), time: "", state: st === "used" ? "done" : ["rng", "see"].includes(st) ? "current" : "next" }];
   const reservar = (svc: string, b = d.negocio.id) => router.push(`/n/${b}?tab=svc&of=${svc}&pre=${s.numero}`);
@@ -125,11 +135,13 @@ export function Solicitud({ s, es }: { s: SolicitudVista; es: boolean }) {
           <p className="m-0 mt-[9px] text-pretty text-[13px] leading-[1.55] text-ink/[.62]">{h[5]}</p>
         </div>
         {em && <div role="note" data-screen-label="Emergencia · 911" className="flex items-start gap-2.5 rounded-[14px] bg-danger/[.09] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="warning" size={16} color="var(--tl-danger)" /></span><span className="text-pretty text-[13px] font-extrabold leading-[1.4] text-danger">{es ? s.linea911.es : s.linea911.en}</span></div>}
-        {em && stE === "used" && s.cita && <div className="grid"><Button block icon="truck" onClick={() => router.push(`/cita/${s.cita}`)}>{E2("Ver en camino", "See it on the way")}</Button></div>}
-        {em && (stE === "sent" || stE === "exp") && (
+        {urg && <UrgenciaDireccion u={urg} es={es} />}
+        {urg && <UrgenciaBotones u={urg} es={es} />}
+        {em && stE === "used" && s.cita && <div className="grid"><Button block variant={enCamino ? "primary" : "secondary"} icon={enCamino ? "truck" : "calendar"} onClick={() => router.push(`/cita/${s.cita}`)}>{enCamino ? E2("Ver en camino", "See it on the way") : E2("Ver tu visita", "See your visit")}</Button></div>}
+        {em && ((stE === "sent" && enPie.length > 0) || (stE === "exp" && hayLista)) && (
           <div data-screen-label="Emergencia · a quién" className="rounded-[18px] border border-ink/[.07] bg-white p-4">
             <div className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{stE === "exp" ? E2("LLAMA DIRECTO", "CALL DIRECTLY") : E2("SE LO MANDAMOS A", "SENT TO")}</div>
-            <div className="mt-2.5 flex flex-col gap-2">{s.destinos.filter((x) => !x.fue).map((x) => <FilaLlamar key={x.negocio.id} n={x.negocio} dato={`${stE === "sent" ? E2("ESPERANDO · ", "WAITING · ") : ""}${E2("SALIDA ", "CALL-OUT ")}${dinero(x.precio ?? 0)}${x.eta ? E2(` · LLEGA EN ~${x.eta} MIN`, ` · ~${x.eta} MIN`) : ""}`} />)}
+            <div className="mt-2.5 flex flex-col gap-2">{enPie.map((x) => <FilaLlamar key={x.negocio.id} n={x.negocio} dato={`${stE === "sent" ? E2("ESPERANDO · ", "WAITING · ") : ""}${E2("SALIDA ", "CALL-OUT ")}${dinero(x.precio ?? 0)}${x.eta ? E2(` · LLEGA EN ~${x.eta} MIN`, ` · ~${x.eta} MIN`) : ""}`} />)}
               {/* H-1b · Nadie aceptó: además, los que atienden 24/7 y llegan ahí sin ser Pro o sin urgencias en la app (a ellos no se les mandó nada). */}
               {stE === "exp" && filasLlamar(s.llamar, es)}</div>
           </div>

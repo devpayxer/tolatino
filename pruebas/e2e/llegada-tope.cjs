@@ -66,7 +66,13 @@ const { sql, ok, cita, est, pago, salio, devs, pon, op, deOp, avisa, aviso, text
 
     console.log('\nUrgencias: cuenta la hora prometida');
     for (const k of ['hogar', 'auto']) { const n = N[k], x = nueva(k, -39, { dep: 0, det: { emer: { eta: 30 } } }); llego(x, 38); no(await paso(n, x, 'nadie'), /Espera hasta las? /, `${k}: prometió 30 minutos; a los 39 todavía no`); pon(x, -40); si(await paso(n, x, 'nadie'), 'a los 40, sí'); ok(est(x) === 'done|noshow|', 'queda como «No había nadie»');
-      const c = nueva(k, -5, { dep: 0, paso: 'in', det: { emer: { eta: 30 } } }); si(await cx(n, c, false), 'y cancelar, siempre: no hay dinero, no pide Cobros'); }
+      const c = nueva(k, -5, { dep: 0, paso: 'in', det: { emer: { eta: 30 } } }); si(await cx(n, c, false), 'y cancelar, siempre: no hay dinero, no pide Cobros');
+      // La hora prometida es la guardada (operations.promised_at), no los minutos de la solicitud.
+      const g = (min, prom, paso) => { const y = nueva(k, min, { dep: 0, paso, det: { emer: { eta: 30 } } }); sql(`update operations set promised_at = scheduled_at + interval '${prom} minutes' where number = '${y}'`); return y; };
+      const g1 = g(-59, 50); llego(g1, 58); no(await paso(n, g1, 'nadie'), /Espera hasta las? /, 'prometió a los 50 (guardado): a los 59 todavía no'); const g2 = g(-60, 50); llego(g2, 59); si(await paso(n, g2, 'nadie'), 'a los 60, sí');
+      const g3 = g(-100, 50); llego(g3, 11); ok((await ver(n, g3))?.nadie?.puede === true, 'llegó 39 minutos tarde: el panel lo ofrece 10 minutos después de llegar'); si(await paso(n, g3, 'nadie'), 'y se marca'); const g4 = g(-100, 50); llego(g4, 9); no(await paso(n, g4, 'nadie'), /Espera/, 'a los 9 de llegar, no');
+      const g5 = g(-30, 20, 'road'); no(await paso(n, g5, 'nadie'), /primero marca «Llegué»/i, 'sin «Llegué», no'); const g6 = g(-109, 50, 'road'), g7 = g(-110, 50, 'road'); si(await paso(n, g6, 'llegue'), '«Llegué» vale hasta 60 minutos después de lo prometido'); ok(avisa(g6, 'cita_llego') === 0, 'y no sale el aviso de una visita normal');
+      no(await paso(n, g7, 'llegue'), /Prometiste llegar a las? .*Cancela la visita/, 'a los 60, ya no'); ok(!(await ver(n, g7))?.llegue, 'ni lo ofrece el panel'); }
 
     console.log('\nEl tope sale de Configuración, y nunca le quita su botón al cliente');
     volver.push(configurar('llegue_tope_min', 30)); const p1 = nueva('hogar', -149), p2 = nueva('hogar', -150); si(await paso(N.hogar, p1, 'llegue'), 'con 30: fin+29, sí'); no(await paso(N.hogar, p2, 'llegue'), /otra hora/, 'fin+30, no'); volver.pop()();

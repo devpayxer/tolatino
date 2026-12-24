@@ -10,7 +10,10 @@ const casos = [
   [N, 'llegadaPuede(o, "nadie")', 'null', 'la misma cuenta que lo acepta'],
   [S, 'if (o.fin < o.lleg_tope) return null;', 'return null;', 'tienen tope después de la franja'],
   [S, 'least(${cfgSql("llegue_tope_min")}, ${cfgSql("cita_nollego_min")})', '${cfgSql("llegue_tope_min")}', 'nunca pasa de la hora'],
-  [F, 'despues = async () => { await avisarCliente(numero, "cita_llego"); };', '', 'le avisa siempre'],
+  [F, 'if (o.det?.emer) await (await import("./urgencia-otra")).avisarLlego(numero); else await avisarCliente(numero, "cita_llego");', '', 'le avisa siempre'],
+  [F, 'if (o.det?.emer) await (await import("./urgencia-otra")).avisarLlego(numero); else await avisarCliente(numero, "cita_llego");', 'await (await import("./urgencia-otra")).avisarLlego(numero); await avisarCliente(numero, "cita_llego");', 'un solo aviso'], // dos avisos por el mismo toque
+  [S, 'ceil(extract(epoch from ${PROMETIDA_SQL} - o.scheduled_at) / 60)::int end as prometio', "(o.details#>>'{emer,eta}')::int end as prometio", 'sale de operations.promised_at'],
+  [S, 'if (o.prometio == null && o.fin >= o.nl_min) return', 'if (o.prometio != null && o.fin >= o.nl_min) return', 'pide haber llegado'],
   [S, '  if (o.detail !== "in") return', '  if (o.detail === "est") return', 'pide haber llegado'],
   [S, '  if (o.ayuda_viva) return', '  if (o.ayuda_viva && !o.det) return', 'pide haber llegado'],
   [S, 'Math.max(o.llego_tras, horaPrometida(o)) + o.nadie_min', 'o.llego_tras + o.nadie_min', 'pide haber llegado'],

@@ -20,6 +20,8 @@ import { queLlevar } from "@/lib/salud-compat";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cantidadTexto, gratisSiL, rangoCot } from "@/lib/oficios-texto";
 import { fotoFondo } from "@tolatino/ui";
+import { cabezaCita, UrgenciaEnCita } from "../../emergencia/UrgenciaEstado";
+import type { UrgenciaVista } from "@/lib/urgencia-otra";
 
 type N = "Icon" | "Button" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -33,7 +35,7 @@ const MO = (es: unknown): string[] => { const E2 = (a: string, b: string) => dos
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 
-export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { franja?: ReactNode; c: CitaVista; yo: string; es: boolean; cambio?: boolean; pago?: PagoEst }) {
+export function Estado({ c, yo, es, cambio, pago = null, franja = null, urg = null }: { urg?: UrgenciaVista | null; franja?: ReactNode; c: CitaVista; yo: string; es: boolean; cambio?: boolean; pago?: PagoEst }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
@@ -162,7 +164,8 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
     `${E2(`${c.negocio.nombre} marcó que no llegaste a tu cita del ${diaL} a las ${horaL(c.m)}. `, `${c.negocio.nombre} marked that you did not come to your booking on ${diaL} at ${horaL(c.m)}. `)}${cobrado && queda > 0
       ? E2(`El depósito de ${dinero(queda)} se lo queda el negocio. Si no fue así, pide ayuda aquí abajo.`, `The business keeps the ${dinero(queda)} deposit. If that is not right, ask for help below.`) : E2("Si no fue así, escríbele al negocio.", "If that is not right, message the business.")}`,
     E2("NO LLEGASTE", "NO-SHOW"), "bg-danger/10", "var(--tl-danger)"];
-  const [ic, icBg, icFg, t, line, pill, pillBg, pillFg] = H[c.st];
+  const cu = cabezaCita(urg, c.numero, es); // una urgencia: lo suyo (quién va, ¿llegó?, se está buscando a otro)
+  const [ic, icBg, icFg, t, line, pill, pillBg, pillFg] = cu ? [cu[0], cu[1], cu[2], cu[4], cu[5], cu[3], cu[1], cu[2]] : H[c.st];
   const pend = c.st === "pend", ok = c.st === "ok", alt = c.st === "alt", done = c.st === "done", dead = c.st === "no" || c.st === "exp" || c.st === "cx";
   const steps = [{ label: E2("Solicitud enviada", "Request sent"), time: horaL(c.enviada), state: "done" },
     { label: pend ? `${E2("Esperando a ", "Waiting for ")}${who1}` : ok || done ? (c.auto ? E2("Confirmada al instante", "Confirmed instantly") : `${E2("Confirmada por ", "Confirmed by ")}${who1}`) : alt ? E2("Propuso otra hora", "Proposed another time") : c.st === "no" ? E2("No pudo tomarla", "Could not take it") : c.sinMarcar ? E2("Quedó sin marcar", "Left unmarked") : c.st === "exp" ? E2("Sin respuesta", "No reply") : E2("Cancelada", "Cancelled"),
@@ -350,9 +353,10 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
           <p className="m-0 mt-[9px] text-pretty text-[13px] leading-[1.55] text-ink/[.62]">{line}</p>
           <div className={`mt-[13px] inline-flex items-center gap-2 rounded-[10px] px-3 py-[7px] font-mono text-[9.5px] font-bold tracking-[0.12em] ${pillBg}`} style={{ color: pillFg }}><span className="h-[7px] w-[7px] rounded-full" style={{ background: pillFg }} />{pill}</div>
         </div>
+        {urg && <UrgenciaEnCita u={urg} numero={c.numero} es={es} />}
         {segOpc}
         {c.repuesta && <button type="button" data-pieza="repuesta" onClick={() => router.push(`/cita/${c.repuesta}`)} className="flex w-full items-start gap-2.5 rounded-2xl bg-action/[.07] px-3.5 py-3 text-left"><span className="grid flex-none pt-px"><Icon name="calendar" size={16} color="var(--tl-action)" /></span><span className="text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/75">{E2(`Esta visita repone la ${c.repuesta}. Toca para verla.`, `This visit makes up ${c.repuesta}. Tap to see it.`)}</span></button>}
-        {nl && (nl.puede ? <div data-pieza="no-llego" className="flex flex-col gap-2.5 rounded-[18px] border-[1.5px] border-ink bg-white p-4">
+        {!urg && nl && (nl.puede ? <div data-pieza="no-llego" className="flex flex-col gap-2.5 rounded-[18px] border-[1.5px] border-ink bg-white p-4">
           <div className="text-pretty text-[13px] font-bold leading-[1.45]">{E2("Ya pasó tu franja. ¿Nadie llegó?", "Your window has passed. Did nobody come?")}</div>
           <div className="grid"><Button variant="secondary" disabled={ocupado} onClick={() => setHoja("nl")}>{E2("No llegó", "Nobody came")}</Button></div>
         </div> : c.i === 0 ? <div data-pieza="no-llego-desde" className="flex items-start gap-2.5 rounded-2xl bg-ink/[.05] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="info" size={16} color="rgba(11,14,18,.6)" /></span><span className="text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/75">{E2(`Si nadie llega, podrás marcarlo desde las ${nl.desde}.`, `If nobody comes, you can mark it from ${nl.desde}.`)}</span></div> : null)}
@@ -392,7 +396,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
           <span className="min-w-0 flex-1"><span className="block font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{`${E2("SOLICITUD ", "REQUEST ")}#${c.ayuda.n}`}</span><span className="mt-1 block text-[13px] font-bold">{{ open: E2("Ayuda con la cita · esperando respuesta", "Appointment help · waiting for a reply"), answered: E2("Ayuda con la cita · ya respondieron", "Appointment help · they replied"), escalated: E2("Ayuda con la cita · To’Latino revisa", "Appointment help · To’Latino is reviewing"), resolved: E2("Ayuda con la cita · terminada", "Appointment help · finished") }[c.ayuda.st]}</span></span>
           <Icon name="chevronRight" size={15} color="rgba(11,14,18,.35)" /></button>}
         {dead && c.dep > 0 && !c.ayuda && (c.pago === "captured" || c.pago === "partially_refunded") && <div className="py-1 text-center"><button type="button" onClick={() => router.push(`/cita/${c.numero}/ayuda`)} className="inline-flex min-h-11 items-center text-[12.5px] font-bold text-action">{E2("Ayuda con el depósito", "Help with the deposit")}</button></div>}
-        {dead && c.cxRazon !== "chg" && <div className="flex"><Button variant="primary" icon="calendar" block onClick={() => router.push(otra)}>{E2("Buscar otra hora", "Find another time")}</Button></div>}
+        {dead && c.cxRazon !== "chg" && !urg && <div className="flex"><Button variant="primary" icon="calendar" block onClick={() => router.push(otra)}>{E2("Buscar otra hora", "Find another time")}</Button></div>}
         {c.eta && <div className="flex items-center gap-2.5 rounded-2xl bg-action/[.07] px-3.5 py-3" data-eta="1"><span className="grid flex-none"><Icon name="clock" size={16} color="var(--tl-action)" /></span><span className="text-pretty text-[13px] font-bold leading-[1.45]">{E2(`Listo aprox. ${c.eta.dia ? `${c.eta.dia.es} ` : ""}${c.eta.hora}`, `Ready about ${c.eta.dia ? `${c.eta.dia.en} ` : ""}${c.eta.hora}`)}</span></div>}
         <div className="grid"><OrderTracker steps={steps} /></div>
         <div className="overflow-hidden rounded-[18px] border border-ink/[.07] bg-white">
@@ -406,7 +410,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
             {c.fotos.length > 0 && <div className="flex gap-2 border-t border-ink/[.06] py-[11px]">{c.fotos.map((u) => <span key={u} className="h-14 w-14 rounded-xl bg-photo-bg" style={fondo(u, 56)} />)}</div>}
           </div>
         </div>
-        {!(c.est && (c.est.estimado || c.est.extras.length) && (ok || done)) && <div className="rounded-[18px] border border-ink/[.07] bg-white p-[15px]">
+        {(plata.length > 0 || c.est?.dinero.recibo) && !(c.est && (c.est.estimado || c.est.extras.length) && (ok || done)) && <div className="rounded-[18px] border border-ink/[.07] bg-white p-[15px]">
           <div className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("DINERO", "MONEY")}</div>
           {c.dep > 0 && !dead && !falto && <div className="mt-3 flex h-1.5 gap-[3px]"><span className="rounded-full bg-ink" style={{ flex: c.dep }} /><span className="rounded-full bg-ink/[.12]" style={{ flex: Math.max(rest, 1) }} /></div>}
           <div className="mt-3 flex flex-col gap-[11px]">

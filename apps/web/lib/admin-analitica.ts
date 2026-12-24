@@ -702,7 +702,7 @@ export type FilaAutoSub = {
 export async function autoPorSub(s: Alcance, dias: number): Promise<{ min: number; filas: FilaAutoSub[] }> {
   const r = await dbAnalisis().query<FilaAutoSub & { n: number }>(
     `with r as (select coalesce(r.subcategory_id, '') as sub, r.mode, (r.mode = 'pq' and r.form ? 'flota') as fl, r.operation_id is not null as con,
-                       case when r.mode = 'em' then extract(epoch from r.accepted_at - r.created_at) / 60
+                       case when r.mode = 'em' then extract(epoch from r.accepted_at - coalesce(r.reopened_at, r.created_at)) / 60
                             else (select extract(epoch from min(t.answered_at) - r.created_at) / 60 from request_targets t where t.request_id = r.id and t.answered_at is not null) end as mr
                   from service_requests r
                  where r.rubro = 'auto' and r.created_at > now() - make_interval(days => $2) and ${scope("r.city_id")}

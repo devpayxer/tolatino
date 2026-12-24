@@ -19,6 +19,7 @@ import type { Ctx, Sec } from "./Panel";
 import { usd as money } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { ETIQUETAS_EDITABLES, FILTRO_ETIQUETA } from "@/lib/esp-etiquetas-comun";
+import { noche24 } from "./Urgencias";
 const dol = (c: number | null | undefined) => (c ? String(c / 100) : "");
 const cts = (v: string) => Math.round((parseFloat(String(v).replace(/[^0-9.]/g, "")) || 0) * 100);
 const num = (v: string) => v.replace(/[^0-9.]/g, "").slice(0, 8);
@@ -267,6 +268,7 @@ export function herramientaBloques(c: Ctx): Sec {
   const lock = (t: string, s: string): Fila => ({ icon: "lock", ibg: "rgba(11,14,18,.06)", ifg: "var(--tl-ink)", t, s, compact: true });
   const cols2 = c.desk ? "repeat(2,minmax(0,1fr))" : undefined;
   const save = (p: Parameters<typeof herramientaGuardar>[1]) => c.run(() => herramientaGuardar(c.d.id, p), E2("Guardado", "Saved"));
+  const N = noche24(c, S.h24, !!S.noche, save);
   const planesL = X.servicios.filter((s) => s.k === "plan" && s.adm == null), delMes = (p: Oficio) => !p.fuera && (p.a.fr ?? "mes") === "mes";
   const out: (Bloque | null)[] = [{ type: "head", eye: E2("LO QUE VENDES · TU HERRAMIENTA", "WHAT YOU SELL · YOUR TOOL"), t: A ? E2("Taller y estimados", "Shop and estimates") : E2("Visitas, planes y renta", "Visits, plans and rentals"),
     s: A ? E2("Tu tarifa, la garantía y a qué hora entregas el mismo día. El estimado le llega al cliente línea por línea y nada se hace sin su OK.", "Your rate, warranty and same-day cutoff. Customers get the estimate line by line and nothing is done without their OK.")
@@ -282,7 +284,7 @@ export function herramientaBloques(c: Ctx): Sec {
       ...espBloques(c, save));
   } else {
     out.push({ type: "chips", k: E2("HASTA DÓNDE VAS", "HOW FAR YOU GO"), items: [10, 15, 20, 30].map((z) => ({ l: `${z} mi`, v: S.zone === z ? "selected" : "filter", onClick: () => save({ zone: z }) })) },
-      { type: "rows", items: [{ icon: "emergency", t: E2("Emergencias 24 h", "24 h emergencies"), s: E2("Con el plan Pro, las emergencias de tu zona te llegan a Hoy y tomas la que quieras. Con el plan Free no te llegan: sales con tu teléfono en «Llama directo» cuando la emergencia no se resuelve por la app.", "With the Pro plan, emergencies in your area reach you in Today and you take the ones you want. With the Free plan they do not reach you: you show with your phone under “Call directly” when the emergency is not solved in the app."), tgOn: S.h24, onTg: () => save({ h24: !S.h24 }) }] },
+      { type: "rows", items: [{ icon: "emergency", t: E2("Emergencias 24 h", "24 h emergencies"), s: E2("Con el plan Pro, las emergencias de tu zona te llegan a Hoy y tomas la que quieras. Con el plan Free no te llegan: sales con tu teléfono en «Llama directo» cuando la emergencia no se resuelve por la app.", "With the Pro plan, emergencies in your area reach you in Today and you take the ones you want. With the Free plan they do not reach you: you show with your phone under “Call directly” when the emergency is not solved in the app."), tgOn: S.h24, onTg: N.toggle }] }, ...N.bloques,
       // dash2-cat.js blocksB: un interruptor por plan y por artículo que renta (apagado = no sale en tu página; lo ya empezado sigue).
       planesL.length ? { type: "rows", k: planesL.every(delMes) ? E2("PLANES · COBRO CADA MES", "PLANS · BILLED MONTHLY") : E2("PLANES", "PLANS"), cols: cols2, items: planesL.map((p): Fila => ({ icon: "calendar", t: c.es ? p.name.es : p.name.en || p.name.es, s: delMes(p) ? E2(`${money(p.cents)} al mes · primer cobro el día de la primera visita`, `${money(p.cents)} a month · first charge on the first visit`)
         : p.fuera ? E2("No es de una vez al mes: todavía no sale en tu página ni se contrata en la app.", "Not once a month: it does not show on your page or get signed up in the app yet.") : E2(`${money(p.cents)} por temporada · en tu página sale con «Llamar»`, `${money(p.cents)} per season · your page shows it with “Call”`), tgOn: !p.oculto && !p.fuera,
@@ -297,7 +299,7 @@ export function herramientaBloques(c: Ctx): Sec {
 /* ── Datos de tu especialidad (Auto): lo que piden las subcategorías del negocio, y nada más. Cada toque se guarda. Zona y 24 h viven en trade_settings /
    businesses.service_radius_mi (se editan aquí con la misma acción de Tu herramienta); la garantía ya está arriba; lo demás va en category_attrs.esp. ── */
 function espBloques(c: Ctx, save: (p: Parameters<typeof herramientaGuardar>[1]) => void): Bloque[] {
-  const { E2 } = c, X = O(c), S = X.tool, es = c.es;
+  const { E2 } = c, X = O(c), S = X.tool, es = c.es, N = noche24(c, S.h24, !!S.noche, save);
   const pide = new Set(Object.values(X.perfiles).flatMap((p) => p.biz));
   if (!pide.size || !["marcas", "tipos_veh", "espera_sala", "transporte_cortesia", "vende_piezas", "instala", "pago_plazos", "zona", "h24", ...ETIQUETAS_EDITABLES].some((k) => pide.has(k))) return [];
   const e = X.esp, L = (k: string) => { const r = X.etq?.[k] ?? ESP[k]!; return es ? r.es : r.en || r.es; }, A = (k: string) => (es ? ESP[k]!.ayuda!.es : ESP[k]!.ayuda!.en);
@@ -309,8 +311,9 @@ function espBloques(c: Ctx, save: (p: Parameters<typeof herramientaGuardar>[1]) 
   if (pide.has("zona")) out.push({ type: "chips", k: E2("ZONA QUE CUBRES · HASTA DÓNDE VAS", "AREA YOU COVER · HOW FAR YOU GO"), items: [10, 15, 20, 30].map((z) => ({ l: `${z} mi`, v: S.zone === z ? "selected" : "filter", onClick: () => save({ zone: z }) })) });
   const sw = ["espera_sala", "transporte_cortesia", "vende_piezas", "instala", "pago_plazos"].filter((k) => pide.has(k)),
     filas = [...sw.map((k): Fila => ({ icon: "check", t: L(k), s: A(k), tgOn: e[k] === true, onTg: () => guardar({ [k]: e[k] !== true }) })),
-      ...(pide.has("h24") ? [{ icon: "emergency", t: L("h24"), s: E2("Sale en tu página como atención las 24 horas. Con el plan Pro recibes urgencias en carretera; con el plan Free sales con tu teléfono en «Llama directo» cuando nadie las toma.", "Shows on your page as 24-hour service. With the Pro plan you receive roadside emergencies; with the Free plan you show with your phone under “Call directly” when nobody takes them."), tgOn: S.h24, onTg: () => save({ h24: !S.h24 }) } as Fila] : [])];
+      ...(pide.has("h24") ? [{ icon: "emergency", t: L("h24"), s: E2("Sale en tu página como atención las 24 horas. Con el plan Pro recibes urgencias en carretera; con el plan Free sales con tu teléfono en «Llama directo» cuando nadie las toma.", "Shows on your page as 24-hour service. With the Pro plan you receive roadside emergencies; with the Free plan you show with your phone under “Call directly” when nobody takes them."), tgOn: S.h24, onTg: N.toggle } as Fila] : [])];
   if (filas.length) out.push({ type: "rows", cols: c.desk ? "repeat(2,minmax(0,1fr))" : undefined, items: filas });
+  if (pide.has("h24")) out.push(...N.bloques); // 24/7: se dice que suena de noche antes de encenderlo
   if (pide.has("tipos_veh")) out.push({ type: "chips", k: L("tipos_veh").toUpperCase(), items: TIPOS_VEH_IDS.map((v) => { const on = lista("tipos_veh").includes(v);
     return { l: es ? TIPOS_VEH[v]!.es : TIPOS_VEH[v]!.en, v: on ? "selected" : "filter", onClick: () => tocar("tipos_veh", v, !on) }; }) });
   if (pide.has("marcas")) out.push({ type: "chips", k: L("marcas").toUpperCase(), help: E2("Sin marcas marcadas, atiendes todas.", "None marked means you work on all."), items: MARCAS_TALLER.map(([v, n]) => { const on = lista("marcas").includes(v);

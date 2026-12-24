@@ -16,6 +16,7 @@ import { antesDe, horaL, horasTxt, laHora, minTxt, type Cierre, type Limite } fr
 import { COLA_AYUDA_SQL } from "./colas";
 import { CABE_MOVER, LIMITE_SQL } from "./plazo-negocio";
 export { LIMITE_SQL }; // vive con el plazo (lib/plazo-negocio.ts)
+import { PROMETIDA_SQL } from "./urgencia-ronda";
 import { PEDIR_AYUDA_SQL } from "./ayuda-etapa";
 export { pedirAyuda, type PedirAyuda } from "./ayuda-etapa"; // la Ayuda con la cita abierta: citaVista la lee junto con lo demás de este archivo
 export { PEDIR_AYUDA_SQL };
@@ -40,7 +41,7 @@ type Bi = { es: string; en: string };
 /* ── Cuándo termina ── (con «o» = operations y «c» = cities). La franja (details.win, en minutos del día) si la hay; a domicilio sin franja guardada, las 2 horas que se le
    dicen al cliente; en lo demás, lo que dura. Una franja que no pasa de su inicio no vale. */
 const INICIO_M = `(extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int`;
-export const FIN_SQL = `(o.scheduled_at + make_interval(mins => case
+export const FIN_SQL = `coalesce(o.promised_at, o.scheduled_at + make_interval(mins => case
     when jsonb_typeof(o.details->'win') = 'number' and (o.details->>'win')::numeric > ${INICIO_M} then (o.details->>'win')::numeric::int - ${INICIO_M}
     when o.details->>'rubro' = 'auto' and o.details->>'dom' = 'true' then 120
     else coalesce(o.duration_min, 30) end))`;
@@ -52,14 +53,14 @@ const CONFIRMO_TARDE = `(o.status = 'confirmed' and coalesce(o.confirmed_at > ${
          (select max(cp.created_at) from change_proposals cp where cp.operation_id = o.id and cp.kind = 'time' and cp.side = 'customer' and cp.status = 'accepted')))`;
 /* Lo que alCancelar necesita del reloj, para el select de una cita: minutos desde que terminó, cuántos se esperan, a qué hora se puede marcar «No llegó» y si la confirmaron tarde (con «bp» =
    booking_policies). */
-export const SALIDA_SQL = `${CONFIRMO_TARDE} as conf_tarde, floor(extract(epoch from now() - ${FIN_SQL}) / 60)::int as fin, ${cfgSql("cita_nollego_min")} as nl_min,
-       to_char((${FIN_SQL} + make_interval(mins => ${cfgSql("cita_nollego_min")})) at time zone c.timezone, 'FMHH12:MI AM') as nl_h`;
+export const SALIDA_SQL = `${CONFIRMO_TARDE} as conf_tarde, floor(extract(epoch from now() - ${FIN_SQL}) / 60)::int as fin, case when o.promised_at is null then ${cfgSql("cita_nollego_min")} else ${cfgSql("em_nollego_min")} end as nl_min,
+       to_char((${FIN_SQL} + make_interval(mins => case when o.promised_at is null then ${cfgSql("cita_nollego_min")} else ${cfgSql("em_nollego_min")} end)) at time zone c.timezone, 'FMHH12:MI AM') as nl_h`;
 /* El cliente ya aprobó algo: trabajan o terminaron (el precio fijo se aceptó al reservar), o dijo que sí a una línea del estimado. Un solo sitio: de esto depende que el negocio pueda cancelar
    en la casa y que valga «No había nadie». */
 export const APROBADO_SQL = `(coalesce(o.status_detail, '') in ('work', 'xtra', 'ready') or exists (select 1 from estimate_lines l where l.operation_id = o.id and l.decision = 'ok'))`;
 /* Lo que llegadaPuede necesita, para el select de una cita. El tope de «Llegué» nunca pasa de la hora en que el cliente puede marcar «No llegó». llego_tras: minutos desde la hora de la cita
-   hasta que se marcó «Llegué» (menos de 0 = antes). */
-export const LLEGADA_SQL = `${APROBADO_SQL} as aprobado, least(${cfgSql("llegue_tope_min")}, ${cfgSql("cita_nollego_min")}) as lleg_tope, ${cfgSql("cita_camino_min")} as cam_min, ${cfgSql("nadie_espera_min")} as nadie_min,
+   hasta que se marcó «Llegué» (menos de 0 = antes). prometio: los mismos minutos hasta la hora que prometió quien tomó una urgencia (operations.promised_at); null en las demás. */
+export const LLEGADA_SQL = `case when o.details ? 'emer' then ceil(extract(epoch from ${PROMETIDA_SQL} - o.scheduled_at) / 60)::int end as prometio, ${APROBADO_SQL} as aprobado, least(${cfgSql("llegue_tope_min")}, ${cfgSql("cita_nollego_min")}) as lleg_tope, ${cfgSql("cita_camino_min")} as cam_min, ${cfgSql("nadie_espera_min")} as nadie_min,
        ceil(extract(epoch from coalesce((select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'arrived'), o.updated_at) - o.scheduled_at) / 60)::int as llego_tras,
        exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved') as ayuda_viva`;
 /* El negocio marca «Llegué» desde estos minutos antes de la hora; y se le avisa que lo esperan a estos minutos de terminar la franja. */
@@ -71,9 +72,9 @@ export const aDom = (det: Record<string, unknown> | null | undefined) => det?.ru
 const DOM_SQL = `(o.details->>'rubro' = 'hogar' or (o.details->>'rubro' = 'auto' and o.details->>'dom' = 'true'))`;
 
 /* ── La llegada ── */
-/* La hora prometida de una urgencia, en minutos desde la hora de la cita (que es cuando se aceptó); 0 en las demás. Un solo sitio: si la hora prometida pasa a guardarse, se cambia aquí. */
-export const horaPrometida = (o: { det: Record<string, unknown> }): number => Math.max(0, Math.round(Number((o.det?.emer as { eta?: unknown } | null | undefined)?.eta) || 0));
-export type ParaLlegar = { detail: string | null; det: Record<string, unknown>; hm: string; mins_to: number; pasan: number; fin: number; nl_min: number; nl_h: string; aprobado: boolean; lleg_tope: number; cam_min: number; nadie_min: number; llego_tras: number; ayuda_viva: boolean };
+/* La hora prometida de una urgencia (operations.promised_at), en minutos desde la hora de la cita (que es cuando se aceptó); 0 en las demás. Un solo sitio. */
+export const horaPrometida = (o: { prometio: number | null }): number => Math.max(0, o.prometio ?? 0);
+export type ParaLlegar = { detail: string | null; det: Record<string, unknown>; hm: string; mins_to: number; pasan: number; fin: number; nl_min: number; nl_h: string; aprobado: boolean; lleg_tope: number; cam_min: number; nadie_min: number; llego_tras: number; ayuda_viva: boolean; prometio: number | null };
 const APROBADA: Bi = { es: "El cliente ya aprobó trabajo en esta visita: termínala o acuérdalo con él en la Ayuda.", en: "The client already approved work on this visit: finish it or settle it with them in Help." };
 /* null: se puede marcar ahora. Si no, por qué. Quien llama ya vio que la cita es a domicilio y está confirmada. */
 export function llegadaPuede(o: ParaLlegar, paso: "camino" | "llegue" | "nadie"): Bi | null {
@@ -85,6 +86,7 @@ export function llegadaPuede(o: ParaLlegar, paso: "camino" | "llegue" | "nadie")
     }
     if (paso === "llegue" && o.mins_to > LLEGUE_ANTES_MIN) return { es: `Todavía es temprano: marca «Llegué» desde 1 hora antes de ${la(ini)}.`, en: `It is still early: mark “I arrived” from 1 hour before ${hora(ini)}.` };
     if (o.fin < o.lleg_tope) return null;
+    if (o.prometio != null) return { es: `Prometiste llegar a ${la(ini + horaPrometida(o))} y ya pasó el tiempo para marcarlo. Cancela la visita o escríbele al cliente.`, en: `You promised to arrive at ${hora(ini + horaPrometida(o))} and the time to mark it has passed. Cancel the visit or message the client.` };
     const fin = ini + o.pasan - o.fin, sola = !!noCambia(o.det, { dos: false, flota: false }); // plan y urgencia no cambian de hora
     return sola ? { es: `La franja terminó a ${la(fin)} y ya pasó el tiempo para marcarlo. Cancela la visita o escríbele al cliente.`, en: `The window ended at ${hora(fin)} and the time to mark it has passed. Cancel the visit or message the client.` }
       : { es: `La franja terminó a ${la(fin)} y ya pasó el tiempo para marcarlo. Propón otra hora o cancela la visita.`, en: `The window ended at ${hora(fin)} and the time to mark it has passed. Propose another time or cancel the visit.` };
@@ -93,8 +95,9 @@ export function llegadaPuede(o: ParaLlegar, paso: "camino" | "llegue" | "nadie")
   if (o.detail === "est") return { es: "Ya le mandaste el precio completo. Si no se va a hacer, cancela la visita.", en: "You already sent the full price. If it is not going ahead, cancel the visit." };
   if (o.detail !== "in") return { es: "Primero marca «Llegué». «No había nadie» es para cuando ya estás ahí.", en: "Mark “I arrived” first. “Nobody home” is for when you are already there." };
   if (o.ayuda_viva) return { es: "Esta visita tiene una Ayuda sin resolver: lo que pasó se decide ahí.", en: "This visit has an open help request: what happened is settled there." };
-  // Desde esa hora el cliente puede decir «No llegó»: quien no lo marcó a tiempo cancela, y vuelve lo pagado.
-  if (o.fin >= o.nl_min) return { es: `Eso se marca antes de ${laHora(o.nl_h)}. Si no se dio la visita, cancélala; si fuiste y no había nadie, escríbele a Soporte.`, en: `That is marked before ${o.nl_h}. If the visit did not happen, cancel it; if you went and nobody was home, contact Support.` };
+  // Desde esa hora el cliente puede decir «No llegó»: quien no lo marcó a tiempo cancela, y vuelve lo pagado. En una urgencia no hay depósito que perder y, después de «Llegué», la persona
+  // puede buscar a otro cuando quiera: ahí solo cuenta la espera.
+  if (o.prometio == null && o.fin >= o.nl_min) return { es: `Eso se marca antes de ${laHora(o.nl_h)}. Si no se dio la visita, cancélala; si fuiste y no había nadie, escríbele a Soporte.`, en: `That is marked before ${o.nl_h}. If the visit did not happen, cancel it; if you went and nobody was home, contact Support.` };
   // Se espera desde lo último entre «Llegué» y la hora de la cita (en una urgencia, la prometida), más lo que el cliente avisó que va tarde.
   const desde = Math.max(o.llego_tras, horaPrometida(o)) + o.nadie_min + Math.max(0, Math.min(60, Number(o.det?.late) || 0));
   return o.mins_to <= 0 && o.pasan >= desde ? null : { es: `Espera hasta ${la(ini + desde)}: es el tiempo que tiene el cliente.`, en: `Wait until ${hora(ini + desde)}: that is the time the client has.` };

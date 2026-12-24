@@ -51,6 +51,7 @@
    "reserva-no-llego",
    "s45-respuestas",
    "tarjeta-fila",
+   "urgencia-carreras",
    "vi-auto-ask"
   ],
   [
@@ -100,6 +101,7 @@
    "prd2-tiendas",
    "qa1-comunidad",
    "sqlsq2-insc",
+   "urgencia-llego",
    "zona-al-elegir"
   ],
   [
@@ -322,6 +324,7 @@
    "punto-publico-casa",
    "qa4-mandao",
    "tarAK",
+   "urgencia-ui",
    "vivo-regla"
   ],
   [
@@ -426,6 +429,7 @@
    "prd2-tiendas-ui",
    "s46-motivo-al-ocultar",
    "seg10",
+   "urgencia-otra",
    "veh-recordatorios",
    "vi-auto-dom-ui"
   ],
@@ -1258,6 +1262,10 @@
   "tope-persona": 60,
   "traslado-ui": 120,
   "traslado": 60,
+  "urgencia-carreras": 60,
+  "urgencia-llego": 60,
+  "urgencia-otra": 60,
+  "urgencia-ui": 60,
   "veh-base": 60,
   "veh-mios-ui": 60,
   "veh-mios": 60,
