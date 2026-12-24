@@ -4,10 +4,11 @@ import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { Caso, CobroTardio, Decision } from "@/lib/cobro-tardio";
 import { usd } from "@/lib/dinero-comun";
 import { numVisible } from "@/lib/reparto-comun";
+import { fechaEn, ZONA_CASA } from "@/lib/zona";
 
 type EF = (es: string, en: string) => string;
 export type FormaCobro = { id: string; d: Decision; motivo: string; monto: number | null };
-export const cuandoCobro = (iso: string | null, es: boolean) => (iso ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "") : "—");
+export const cuandoCobro = (iso: string | null, es: boolean) => (iso ? fechaEn(iso, es, ZONA_CASA, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/\./g, "") : "—");
 export const DECIDIDO = (E2: EF): Record<Decision, string> => ({ cobro: E2("Ya cobró", "Collected"), no_cobro: E2("No cobró", "Did not collect"), sin_efecto: E2("Sin efecto", "Set aside") });
 
 const CASO = (E2: EF, x: CobroTardio): Record<Caso, string> => ({
