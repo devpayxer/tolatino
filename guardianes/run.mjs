@@ -11015,8 +11015,8 @@ const guardianes = {
         "Licencias: la próxima revisión, a 3 meses de HOY (no de un fin anterior ni es dinero)"],
       ["apps/web/app/admin/acciones-colas.ts", /^\s*next_review = case when \$2 = 'valid' then least\(\(now\(\) \+ interval '3 months'\)::date, coalesce\(\$6::date, expires_on\)\) else next_review end$/,
         "Licencias (cola de revisión): la misma próxima revisión a 3 meses de hoy, o el día que vence si es antes"],
-      // 23 dic (Hogar H-7) · Mi casa: ninguna es dinero ni se encadena.
-      ["apps/web/lib/mi-casa.ts", /^\s*'(?:hasta|vigente)', \(\(o\.done_at at time zone ci\.timezone\)::date \+ make_interval\(months => w\.months\)\)::date(?:::text,| >= \(now\(\) at time zone ci\.timezone\)::date\) end as garantia)$/,
+      // 24 dic (HGR-4) · La garantía de un trabajo: fecha de término + meses, una sola suma, no un período de dinero (antes vivía en lib/mi-casa.ts).
+      ["apps/web/lib/garantia-reclamo.ts", /^\s*export const HASTA = \(meses: string\) => `\(\(o\.done_at at time zone ci\.timezone\)::date \+ make_interval\(months => \$\{meses\}\)\)::date`;$/,
         "Mi casa: hasta cuándo vale la garantía de un trabajo, contada UNA vez desde el día en que se terminó (no se renueva)"],
       ["apps/web/lib/recordatorios-casa.ts", /^\s*due_on = case when every_months is null then due_on else \(hoy_de_persona\(\$2\) \+ make_interval\(months => every_months\)\)::date end$/,
         "Mi casa: el próximo recordatorio cuenta desde HOY, el día en que la persona dijo «Ya lo hice» (no desde el anterior)"],

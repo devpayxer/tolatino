@@ -2,6 +2,8 @@
 /* Citas en el panel (Panel v2 · reqRow/detBlocks k='cita'): fila con Confirmar / Otra hora / No puedo; el detalle con lo
    que pidió (servicio, opciones, extras, para quién, nota y fotos), el depósito, el historial y lo que sigue (Llegó · en
    atención / No llegó / Terminada · cobrar; aceptar el cambio que pide el cliente); Clientes › Citas con filtros. */
+import type { NotaGarantia } from "@/lib/garantia-reclamo";
+import { textoGarantia } from "@/lib/garantia-texto";
 import { direccionDe } from "@/app/_buscar/ir";
 import type { AyudaCitaPanel, ayudasCitasNegocio } from "@/lib/ayuda-cita";
 import { motivoAyuda, quiereAyuda } from "@/lib/ayuda-motivos";
@@ -442,7 +444,10 @@ export function ayudaCita(c: Ctx, numero: string, n: string): (Bloque | null)[] 
   const fotos = (L: string[], k: string): Bloque => ({ type: "photos", k, cols: 3, items: L.map((u) => ({ bg: `url(${u})`, key: u, onClick: () => window.open(u, "_blank", "noopener") })) });
   const datos = (x: { reason: string; wants: string; amount: number | null; body: string | null }): Bloque => ({ type: "kv", items: [{ k: E2("QUÉ PASÓ", "WHAT HAPPENED"), v: motivoAyuda(E2, x.reason, rubM) }, ...(x.reason === "noatendio" ? [] : [{ k: E2("QUÉ QUIERE", "WANTS"), v: rebaja && x.wants === "rev" ? E2("Que le rebajen", "A lower price") : quiereAyuda(E2, x.wants) }]), ...(x.amount ? [{ k: E2("CUÁNTO", "HOW MUCH"), v: money(x.amount) }] : []), ...(x.body ? [{ k: E2("LO QUE CUENTA", "WHAT THEY SAY"), v: x.body }] : [])] });
   const out: (Bloque | null)[] = [{ type: "group", k: `${sobre}${a.number}` }];
-  if (a.antes) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`La amplió el ${fecha(a.ampliada)}. Abajo, lo de ahora y lo que mandó antes.`, `Added to on ${fecha(a.ampliada)}. Below: the request now and the earlier one.`) }, { type: "group", k: `${E2("AHORA · ", "NOW · ")}${fecha(a.ampliada)}`.toUpperCase() });
+  const pg = (a as typeof a & { porGarantia?: NotaGarantia | null }).porGarantia;
+  if (a.antes) out.push({ type: "note", tone: "info", icon: "clock", t: pg?.otraVez ? E2(`Reclamó la garantía otra vez el ${fecha(a.ampliada)}. Abajo, lo de ahora y lo de antes.`, `Claimed the warranty again on ${fecha(a.ampliada)}. Below: the request now and the earlier one.`) : E2(`La amplió el ${fecha(a.ampliada)}. Abajo, lo de ahora y lo que mandó antes.`, `Added to on ${fecha(a.ampliada)}. Below: the request now and the earlier one.`) }, { type: "group", k: `${E2("AHORA · ", "NOW · ")}${fecha(a.ampliada)}`.toUpperCase() });
+  // HGR-4 · El caso es por la garantía del trabajo: con lo que cubre.
+  if (pg) out.push({ type: "note", tone: "warn", icon: "shield", t: textoGarantia(E2, es, pg) });
   out.push(datos(a));
   if (a.fotos.length) out.push(fotos(a.fotos, E2("SUS FOTOS", "THEIR PHOTOS")));
   if (a.antes) {

@@ -10,4 +10,6 @@ const noAtendida = (db, cobros) => cargar('apps/web/lib/citas-no-atendida.ts', {
 // en estas pruebas (no hay ninguna fiesta): si algo lo intentara, falla en voz alta. Eso lo prueba pruebas/e2e/fi1a-dia.cjs.
 const fiestaDia = () => cargar('apps/web/lib/fiestas-dia.ts', { './acceso-db': {}, './citas-salidas': {}, './colas': cargar('apps/web/lib/colas.ts', {}), './config': config, './db': {}, './devolucion-cancelar': cancelar(), './fiestas': {},
   './fiestas-politica': cargar('apps/web/lib/fiestas-politica.ts', {}), './fiestas-vigilar': cargar('apps/web/lib/fiestas-vigilar.ts', { './config': config }) });
-module.exports = { etapa, cancelar, acuerdo, noAtendida, fiestaDia };
+// 24 dic (HGR-4) · La regla de la garantía de la Ayuda, con la base de quien la pide.
+const garantia = (db) => cargar('apps/web/lib/garantia-reclamo.ts', { './db': db, './plazo-negocio': { horasAyudaAhora: async () => 24 } });
+module.exports = { garantia, etapa, cancelar, acuerdo, noAtendida, fiestaDia };

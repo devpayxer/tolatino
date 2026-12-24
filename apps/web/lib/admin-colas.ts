@@ -498,7 +498,7 @@ export async function caso(s: Staff, id: string) {
       ? await import("./compa/copiloto").then((m) => m.copilotoDisponible({ ciudad: q.city_id, negocio: q.business_id })).catch(() => false) : false;
     // 30 nov (0258 · segunda revisión de Fable, I1) · «suya»: la ayuda es de su propia persona (su cuenta, una fusionada o la cuenta en que terminó). Sin
     // botones y con el candado; decidirSop, reponerSop, decidirEstafa y pausaEstafa lo vuelven a exigir. Guardián equipoNoActuaSobreSuPersona.
-    return { ...base, negocio, ayuda: h ?? null, puedeDinero: s.puede("tx", "aprobar"), pausa, personasEstafa, copiloto, suya: await esSuPersona(db(), s.id, h?.uid, h?.cliente) };
+    return { ...base, negocio, garantia: h && !h.tapada ? await (await import("./garantia-reclamo")).notaGarantia(h.num, null) : null, ayuda: h ?? null, puedeDinero: s.puede("tx", "aprobar"), pausa, personasEstafa, copiloto, suya: await esSuPersona(db(), s.id, h?.uid, h?.cliente) };
   }
   if (q.queue === "renta") {
     // Daño de una renta (4f-2): la herramienta, la foto, el monto, la nota del negocio, el depósito y el cliente.

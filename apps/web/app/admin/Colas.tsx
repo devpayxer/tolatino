@@ -2,6 +2,7 @@
 /* ADM-COLAS (Super Admin.dc.html secColas / qDetail): todo lo que espera una decisión de una persona. Lista de
    QueueCard (la más vieja contra su plazo primero), detalle al lado (≥ 1200) o a pantalla completa, confirmación con
    motivo (ReasonConfirm). El servidor decide qué ve y qué puede decidir cada quien. */
+import { textoGarantia } from "@/lib/garantia-texto";
 import { elegirCausa } from "@/lib/causa-oculto";
 import { conRedAdm } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
@@ -411,6 +412,8 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       // 9j · «Vidrio roto»: en Salud, qué pasó, lo escrito y las fotos salen de la base solo con el motivo (reabrirAyuda).
       if (h.fotos.length) cuerpoB.push({ type: "photos", k: E2("SUS FOTOS", "THEIR PHOTOS"), cols: 4, items: h.fotos.map((u) => ({ bg: `url(${u})`, key: u, onClick: () => window.open(u, "_blank", "noopener") })) });
       const fecha = (iso: string) => horaAdmin(iso, en);
+      // HGR-4 · El caso es por la garantía del trabajo: con lo que cubre.
+      if ("garantia" in k && k.garantia) cuerpoB.push({ type: "note", tone: "warn", icon: "shield", t: textoGarantia(E2, !en, k.garantia) });
       if (h.ampliada && h.antes) {
         const x = h.antes, dijo = x.resolution ?? x.reply;
         cuerpoB.push({ type: "note", tone: "ink", icon: "clock", t: `${E2(`AMPLIADA EL ${fecha(h.ampliada)}. Arriba, lo de ahora. ANTES`, `ADDED TO ON ${fecha(h.ampliada)}. Above: the request now. BEFORE`)} (${fecha(x.at)}): ${motivoAyuda(E2, x.reason, h.rub)} · ${quiereAyuda(E2, x.wants)}${x.amount ? ` · ${usd(x.amount)}` : ""} · «${x.body}»${dijo ? ` · ${x.resolution ? E2("Se resolvió", "Resolved") : E2("El negocio respondió", "The business replied")}: «${dijo}»` : ""}` });
