@@ -276,7 +276,7 @@
   {"id":"ADM-ACCIONES-COLAS.e2-63a1b3d24429","es":"Respondida. El banco decide; te avisamos el resultado y al negocio también.","en":"Answered. The bank decides; we will tell you the result, and the business too.","max_len":120,"locked":false,"n":1,"donde":["app/admin/acciones-colas.ts"]},
   {"id":"ADM-ACCIONES-COLAS.e2-63b668238118","es":"Esta cuenta ya está borrada.","en":"This account is already deleted.","max_len":50,"locked":false,"n":1,"donde":["app/admin/acciones-colas.ts"]},
   {"id":"ADM-ACCIONES-COLAS.e2-64409371b941","es":"Este cambio todavía no se puede aplicar.","en":"This change can’t be applied yet.","max_len":60,"locked":false,"n":1,"donde":["app/admin/acciones-colas.ts"]},
-  {"id":"ADM-ACCIONES-COLAS.e2-64794f7c8b04","es":"No está en pausa.","en":"It is not paused.","max_len":40,"locked":false,"n":1,"donde":["app/admin/acciones-colas.ts"]},
+  {"id":"ADM-ACCIONES-COLAS.e2-64794f7c8b04","es":"No está en pausa.","en":"It is not paused.","max_len":40,"locked":false,"n":2,"donde":["app/admin/acciones-colas.ts"]},
   {"id":"ADM-ACCIONES-COLAS.e2-68ccdc77bdd2","es":"Ese caso no es un video.","en":"That case is not a video.","max_len":40,"locked":false,"n":1,"donde":["app/admin/acciones-colas.ts"]},
   {"id":"ADM-ACCIONES-COLAS.e2-6e4caed66827","es":"Este cambio ya se decidió.","en":"This change has already been decided.","max_len":60,"locked":false,"n":1,"donde":["app/admin/acciones-colas.ts"]},
   {"id":"ADM-ACCIONES-COLAS.e2-78269a519e4b","es":"Sancionado: el anuncio queda fuera y el negocio tiene una advertencia. La persona ve tu respuesta.","en":"Penalized: the listing is taken down and the business gets a warning. The person sees your reply.","max_len":150,"locked":false,"n":1,"donde":["app/admin/acciones-colas.ts"]},
