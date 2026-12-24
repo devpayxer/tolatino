@@ -29,7 +29,7 @@ const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), JSON.stri
     const e = (await q1(`insert into estimates (operation_id, city_id, version, status, labor_rate_cents, parts_tax_bp, labor_tax_bp, base_cents, credit_cents) values ($1::bigint, 'hzl', $2, 'sent', 9000, 0, 0, $3, $3) returning id::text`, [x.id, v, (await q1(`select subtotal_cents as s from operations where id = $1::bigint`, [x.id])).s])).id;
     x.L = []; for (const [i, [cents, urg]] of L.entries()) x.L.push(await linea(x, e, `Arreglo ${v}.${i + 1}`, cents, urg, false));
     await db.query(`update operations set status_detail = 'est' where id = $1::bigint`, [x.id]);
-    await db.query(`insert into operation_events (operation_id, city_id, kind, actor_kind, note) values ($1::bigint, 'hzl', 'estimate_sent', 'member', '{"es":"Mandaste el estimado","en":"You sent the estimate"}')`, [x.id]);
+    await db.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'estimate_sent', 'business', '{"es":"Mandaste el estimado","en":"You sent the estimate"}')`, [x.id]);
   };
   const linea = async (x, e, t, cents, urg, extra) => (await q1(`insert into estimate_lines (estimate_id, operation_id, sort, urgency, title, why, parts, parts_cents, labor_hours, is_extra) values ($1::bigint, $2::bigint, 1, $3, $4::jsonb, '{"es":"Lo pide la revisión","en":"Found in the check"}', '[]', $5, 0, $6) returning id::text`, [e, x.id, urg, JSON.stringify({ es: t, en: t.replace('Arreglo', 'Repair') }), cents, extra])).id;
   try {
@@ -38,7 +38,7 @@ const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), JSON.stri
     await db.query(`update businesses set modules_on = array['citas', 'svc'] where id = any($1::text[])`, [negocios]);
     for (const id of negocios) { await db.query(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, requirements, bank_last4, simulated) values ($1, 'acct_sim_' || $1, 'enabled', true, true, '[]'::jsonb, '7788', true)`, [id]);
       await db.query(`insert into delivery_settings (business_id, pay_card) values ($1, true) on conflict (business_id) do update set pay_card = true`, [id]); }
-    const PM = {}; for (const u of [cli, beth]) { const t = (await q1(`select phone as t from users where id = $1`, [u])).t.replace('+1', ''); PM[u] = { a: tarjeta(t, '4242'), b: tarjeta(t, '5555') }; }
+    const PM = {}; for (const u of [cli, beth]) { const t = (await q1(`select phone as t from users where id = $1`, [u])).t.replace('+1', ''); const b = tarjeta(t, '5555'); PM[u] = { b, a: tarjeta(t, '4242') }; }
     br = await chromium.launch(); const err = [];
     const nav = async (uid, lang, pc) => { const t = await P.sesion(uid), cx = await br.newContext(pc ? { viewport: { width: 1280, height: 900 } } : { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await cx.addCookies([{ name: 'tl_s', value: t, url: B }, { name: 'tl_lang', value: lang, url: B }]); const p = await cx.newPage(); p.on('pageerror', (e) => err.push(e.message)); return p; };
     const visto = (l) => l.filter({ visible: true }).first(), texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
