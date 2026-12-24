@@ -45,6 +45,7 @@ commit;
 
 Funciones comunes por usar cuando estén en `main`: `topePersona` (0720), `licencia_vale` (1234), `negocio_llega`, `VE_LA_NOTA` y los 30 días de fotos, y `CampoDinero`/`CampoCantidad`.
 Al juntar: `cancelarSalida` lo cambió Cursos (`9b94c6d2d`); quedarse con los dos cambios.
+Al juntar con Confianza (`claude/carril-confianza`): **Seguridad · S-58** en `lib/transporte.ts`. `LIC_TRANS` ya no existe: el permiso sale de `viaje_permiso`. Las pruebas que insertan una licencia «valid» necesitan `expires_on` (1235).
 
 ## No está probado
 - La batería completa, los 9 dispositivos y una base recién sembrada: aquí corrieron las pruebas de lo tocado, todos los guardianes y los «al revés» de Transporte y de permisos.
