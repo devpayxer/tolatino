@@ -6,7 +6,7 @@
 //   3 · vaciar un campo borra otro campo que la persona no tocó
 // No es rojo: el botón apagado, un renglón vacío que se quita, y las opciones que solo filtran la lista.
 // Precondiciones: base sembrada y app servida (pruebas/servir). Cambia y repone datos de los negocios de ejemplo: conviene correrla en una base propia.
-// Uso: node pruebas/e2e/panel-guarda.cjs [negocio …] · RUTAS=<regex> para una sola pantalla · tarda unos 4 minutos por negocio (no está en pruebas/reparto.json).
+// Uso: node pruebas/e2e/panel-guarda.cjs [negocio …] · RUTAS=<regex> para una sola pantalla · tarda unos 10 minutos por negocio (no está en pruebas/reparto.json).
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright');
 const { sql, entrarComo, medios } = require('../lib/negocio-nuevo.cjs');
