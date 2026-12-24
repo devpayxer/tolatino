@@ -7,6 +7,11 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 24 dic · Autos, segunda tanda del informe (sin servir todavía)
+Informe: `docs/diseno/plan/revision-autos.md` (AUT-13, 15 a 17, 22, 26, 28, 29, 39, 66, 67, 72, 75 a 77, 81, 82 y 87). **Comparado:** Thumbtack (si un profesional no puede, su página ofrece a otros que sí) y Yelp (el precio de una cotización vale 7 días, según la ayuda de Thryv, que se integra con ellos; no encontramos la página de Yelp).
+**Qué mirar:** (1) pides precio a varios talleres, reservas con uno y cancelas (o el taller no contesta): la cotización se abre otra vez, con los precios que todavía valen; (2) «Ya no las necesito» pregunta antes de cancelar; (3) si cotizaste el carro que no es tu principal, la reserva sale con ese carro; (4) pides una grúa: llega como remolque, nunca como cambio de goma; (5) un traslado con el mismo punto de recogida y entrega no se deja mandar, y la cita dice a dónde va el carro.
+**Elegido mientras tanto (se puede cambiar):** si cancelas tú, el taller que habías elegido vuelve a ser opción; si él no pudo, no. Dos lugares a menos de 80 metros cuentan como el mismo. Un negocio con varios servicios de grúa sin marcar no recibe la urgencia hasta que diga para qué es cada uno.
+
 ## 24 dic · Hogar H-2: repaso de presupuestos, opciones y «Desde» (sin servir todavía)
 Plan: `docs/diseno/plan/hogar-2.md`. **Comparado:** Thumbtack (si un profesional dice que no, sigues pidiendo a otros) y Fresha (la lista y la página dicen el mismo «desde», con la opción más barata).
 **Qué mirar:** (1) pides y el negocio contesta «no lo hacemos»: la pantalla dice «Nadie lo hace» y puedes pedirlo a otro en el momento; (2) un servicio con opciones: la tarjeta de la categoría (Auto y Belleza), la página del negocio y la lista dicen el mismo «Desde»; (3) panel › Servicios › uno de «Presupuesto»: sus opciones ya no llevan precio, describen el trabajo; (4) panel de una mudanza › Tus licencias: la nota dice que cuenta desde que la declara.
