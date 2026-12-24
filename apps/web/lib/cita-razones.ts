@@ -20,8 +20,8 @@ export const RAZON: Record<Razon, QueRazon> = {
   silencio:    { vuelve: true, llave: "cx-", repone: true, garantia: true, cuenta: "negocio", sinAyuda: true, prevista: true },
 };
 /* Para el sql, escritas a mano (así se comprueban las consultas que las usan); razonesDeCita exige que digan lo mismo que la lista. */
-export const REPONEN_SQL = "('no_llego', 'negocio', 'lic_vencida', 'nadie_vino', 'silencio')"; // repone
-export const SIN_AYUDA_SQL = "('no_atendio', 'lic_vencida', 'nadie_vino', 'silencio')";       // sinAyuda
+export const REPONEN_SQL = "('no_llego', 'negocio', 'nadie_vino', 'silencio', 'lic_vencida')"; // repone
+export const SIN_AYUDA_SQL = "('no_atendio', 'nadie_vino', 'silencio', 'lic_vencida')";       // sinAyuda
 /* ¿Vuelve todo el depósito? `perdio`: lo que se decidió al cancelar. */
 export const vuelveTodo = (razon: Razon, perdio: boolean) => RAZON[razon].vuelve === true || (RAZON[razon].vuelve === "si_no_perdio" && !perdio);
 /* La llave de lo que se debe de esa cita. `ayuda`: su solicitud «No me atendieron». */

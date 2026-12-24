@@ -28,6 +28,7 @@ export function ningunaSalidaSoloAvisa({ falla, sinComent }) {
     if (x < 0 || fin < 0 || fin - x > 700 || !f.slice(x, fin).includes('${SE_DEBE_SQL("$4")}')) mal(F, `${m} no escribe su deuda en la misma sentencia`);
   }
   for (const [ancla, m] of [['status = $2, answered_at = now(), confirmed_at', "el rechazo del negocio"], ["cancel_reason = 'alt_no'", "«no me sirve»"]]) { const x = f.indexOf(ancla), q = f.indexOf("await seDebe(c, {", x), z = f.indexOf("despues = ", x); if (x < 0 || q < 0 || q > z) mal(F, `${m} no escribe su deuda dentro de la transacción`); }
+  {
   // KC (24 dic) · La cita que nadie marcó: vence y escribe que su depósito se debe en la misma transacción (de una sola manera), y después se salda y queda dicho. La que decide el equipo, nunca sola.
   const S = `${L}citas-salidas.ts`, sm = sinComent(S), y = sm.indexOf("async function sinMarcar("), z = sm.slice(y, sm.indexOf("\n}\n", y)), v = z.indexOf("status = 'expired', status_detail = 'sinmarcar'"), q = z.indexOf("await seDebe(c, { opId: x.id, idem: llaveSalida(x.number)", v), w = z.indexOf('return "vencida";', q);
   if (y < 0 || v < 0 || q < 0 || w < 0 || z.indexOf("await saldar(llaveSalida(x.number))", w) < 0 || z.indexOf("await dicho(llaveSalida(x.number))", w) < 0) mal(S, "la cita que nadie marcó no escribe su deuda dentro de la transacción, o no la salda y la da por dicha después");
@@ -40,6 +41,7 @@ export function ningunaSalidaSoloAvisa({ falla, sinComent }) {
   pide(D, d, "idem: `${d.idem}-p${p.id}`", "cada cobro lleva su propia llave");
   pide(D, d, "qAcceso<Pago>({ sistema: \"cobros\" }", "los cobros se leen declarando quién (sin eso salen cero filas y parecería que no se debe nada)");
   pide(D, d, "x.status in ('needs_response', 'under_review') limit 1`, [p.id, d.op])).rowCount) throw new Disputada();", "la disputa se mira otra vez con el candado del cobro");
+  }
   pide(D, d, "if (falta <= 0 || p.disp || p.espera || p.mia || p.duda) continue;", "con una disputa, otra en camino o la suya ya pedida no se pide otra");
   pide(D, d, "p.amt - p.dev - p.fuera - p.perd", "lo que falta descuenta lo ya devuelto, lo que va en camino, lo resuelto por fuera y lo que devolvió el banco");
   pide(D, d, 'const st = !deben.length && !viva ? "done"', "se cierra solo cuando no falta nada ni hay nada en camino");

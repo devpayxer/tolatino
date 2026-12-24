@@ -17,5 +17,5 @@ export function citaSinPerderSeDevuelve({ falla, sinComent }) {
   pide(S, s, "await anotarDeAntes(numero);", "el barrido de citas no recoge las canceladas de antes");
   pide("apps/web/lib/barrido.ts", sinComent("apps/web/lib/barrido.ts"), ".barrerDeudas()", "nadie termina lo que se debe");
   pide(CO, co, "o.cancel_reason in ('a_tiempo', 'solicitud', 'tarde') and o.details->>'perdio' = 'false'", "la alerta no sabe que esa se devuelve sola");
-  pide(CO, co, "(llave cx-${c.num}). No devuelvas nada a mano mientras tanto", "la alerta le pediría al equipo devolver a mano lo que vuelve solo");
+  pide(CO, co, "(llave cx-${c.num}-p${c.id}). No devuelvas nada a mano mientras tanto", "la alerta le pediría al equipo devolver a mano lo que vuelve solo");
 }

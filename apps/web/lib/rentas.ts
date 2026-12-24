@@ -202,9 +202,9 @@ async function depositoDe(x: Fila): Promise<{ st: DepositoSt; cobrado: number }>
    verdad no se cobró nada. Lo dicen su pantalla, la del negocio y los avisos de la cancelación. */
 async function cobroDe(op: string, quien: "cliente" | "negocio"): Promise<Bi | null> {
   const z = (await qAcceso<{ t: number; hecho: number; camino: number }>({ sistema: "rentas" }, `select coalesce(sum(p.amount_cents), 0)::int as t,
-      coalesce(sum(case when p.failure_code = 'dispute_lost' then p.amount_cents else least(p.amount_cents, p.refunded_cents + d.resuelto) end), 0)::int as hecho, coalesce(sum(d.camino), 0)::int as camino
+      coalesce(sum(case when p.failure_code = 'dispute_lost' then p.amount_cents else least(p.amount_cents, cobro_devuelto(p.id) - d.camino + d.resuelto) end), 0)::int as hecho, coalesce(sum(d.camino), 0)::int as camino
     from payments p cross join lateral (select coalesce(sum(b.amount_cents) filter (where b.status = 'pending' and b.manual_at is null), 0)::int as camino,
-      coalesce(sum(b.amount_cents) filter (where b.status <> 'done' and (b.manual_at is not null or b.outside_at is not null or b.chargeback_at is not null)), 0)::int as resuelto from refunds b where b.payment_id = p.id) d
+      coalesce(sum(b.amount_cents) filter (where b.status not in ('done', 'pending') and (b.manual_at is not null or b.outside_at is not null or b.chargeback_at is not null)), 0)::int as resuelto from refunds b where b.payment_id = p.id) d
     where p.operation_id = $1::bigint and p.kind in ('rental', 'security') and p.status in ('captured', 'partially_refunded', 'refunded')`, [op])).rows[0];
   if (!z?.t) return null;
   const c = quien === "cliente", falta = z.t - z.hecho - z.camino, m = money(z.t);

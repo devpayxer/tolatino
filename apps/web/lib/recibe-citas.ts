@@ -6,13 +6,13 @@ import { PERSONA_RECIBE } from "./visible-publico";
    To'Latino y con «recibe citas». En Doctores y Profesionales, además, con licencia verificada si el negocio tiene alguna persona con
    ella (lib/citas-salud.ts). Sin nadie no hay ni un día libre: la ficha no ofrece reservar, ofrece llamar. */
 type Q = Pick<Pool | PoolClient, "query">;
-const CON_LICENCIA = `b.category_id in ('NEG-SALUD', 'NEG-PRO') and exists (select 1 from licenses l where l.business_id = b.id and l.member_id is not null and l.status = 'valid')`;
+const CON_LICENCIA = `b.category_id in ('NEG-SALUD', 'NEG-PRO') and exists (select 1 from licenses l where l.business_id = b.id and l.member_id is not null and licencia_vale(l.id))`;
 
 export async function alguienRecibe(c: Q, negocio: string): Promise<boolean> {
   return (await c.query<{ si: boolean }>(
     `select exists (select 1 from business_members m join businesses b on b.id = m.business_id
        where m.business_id = $1 and ${PERSONA_RECIBE("m")}
-         and (not (${CON_LICENCIA}) or exists (select 1 from licenses l where l.business_id = b.id and l.member_id = m.id and l.status = 'valid'))) as si`, [negocio])).rows[0]?.si === true;
+         and (not (${CON_LICENCIA}) or exists (select 1 from licenses l where l.business_id = b.id and l.member_id = m.id and licencia_vale(l.id)))) as si`, [negocio])).rows[0]?.si === true;
 }
 
 /* Para el panel: qué le falta al negocio para que su página deje reservar. null = nada (o su categoría no lleva citas, o las tiene apagadas).
