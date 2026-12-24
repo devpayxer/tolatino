@@ -126,7 +126,9 @@ begin
     when 'event_settlement' then negocios := negocios || (select s.business_id from event_settlements s where s.id = entero_o_nulo(q.subject_id));
     when 'verification_request' then negocios := negocios || (select v.business_id from verification_requests v where v.id = entero_o_nulo(q.subject_id));
     when 'license' then negocios := negocios || (select l.business_id from licenses l where l.id = entero_o_nulo(q.subject_id));
-    when 'wake_notice' then negocios := negocios || (select w.business_id from wake_notices w where w.id = uuid_o_nulo(q.subject_id)); -- (1031) el aviso de velorio: su negocio
+    when 'wake_notice' then -- (1031) el aviso de velorio: su negocio y quien anotó el permiso de la familia
+      negocios := negocios || (select w.business_id from wake_notices w where w.id = uuid_o_nulo(q.subject_id));
+      cuentas := cuentas || (select k.noted_by from wake_consents k where k.notice_id = uuid_o_nulo(q.subject_id));
     when 'listing' then null; -- la propiedad de un negocio (vivienda justa): su negocio es el del caso (q.business_id, arriba)
     else desconocido := true; -- falla cerrado: lo que no conoce no se da a nadie (guardián: una rama por cada subject_kind que se inserta)
   end case;

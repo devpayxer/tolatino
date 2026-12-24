@@ -20696,7 +20696,7 @@ const guardianes = {
       ["apps/web/lib/compa/acciones.ts", "confirmar", "yo.id !== q.userId", "la sesión del panel es la de quien pidió la acción a El Compa (un vecino o un negocio, no el equipo)"],
       ["apps/web/lib/crecimiento/campanas.ts", "aprobarCampana", "x.by === s.id", "cuatro ojos: quien creó la campaña no la aprueba"], ["apps/web/lib/pedir.ts", "armar", "s.id === i.sec", "s es una sección del menú"],
       ["apps/web/lib/repartidor-admin.ts", "levantarSancion", "x.by === s.id", "cuatro ojos: quien baneó no levanta el baneo"], ["apps/web/lib/servicios.ts", "serviciosPanel", "h.item === s.id", "s es un servicio"],
-      ["apps/web/app/admin/acciones-velorio.ts", "decidirVelorio", "q.de !== s.id", "Ig-7: la asignación del caso (lo tiene otra cuenta del equipo), no una persona; lo suyo lo miran caso_es_de y esSuNegocio"],
+      ["apps/web/app/admin/acciones-velorio.ts", "resolverVel", "q.de !== s.id", "Ig-7: la asignación del caso (lo tiene otra cuenta del equipo), no una persona; lo suyo lo miran caso_es_de y esSuNegocio"],
       ["apps/web/lib/soporte-equipo.ts", "tomar", "k.assigned_staff_id === s.id", "«ya es tuyo»: la asignación del caso"],
       ["apps/web/lib/soporte-equipo.ts", "soltar", "k.assigned_staff_id !== s.id", "«Soltar» (30 nov, «Fusión 0260: lo que queda», (2)): solo lo asignado a ESTA cuenta del equipo (la asignación del caso, no una persona)"], ["apps/web/lib/trans-publico.ts", "transPublico", "x.item === s.id", "s es una salida del transporte"],
       ["apps/web/lib/viajes.ts", "bookingViaje", "r.item === s.id", "s es una salida del viaje"], ["apps/web/lib/viajes.ts", "reservarViaje", "r.item === s.id", "s es una salida del viaje"],
@@ -20970,7 +20970,7 @@ const guardianes = {
       [ACP, "compaAutoNegocio", N, String.raw`db\(\), s\.id, id`, /pausarEn\(|levantarPausa\(/],
       // C-2a · Cerrar una cotización o una pieza desde el equipo: ni la de su propia cuenta ni la que va a un negocio suyo.
       [A + "acciones-cotizaciones.ts", "cotizacionCerrar", P, String.raw`c, s\.id, q\.uid`, /update service_requests set status = 'cancelled'/],
-      [A + "acciones-velorio.ts", "decidirVelorio", N, String.raw`c, s\.id, q\.negocio`, /velorio_decidir\(/],   // Ig-7 · el aviso de velorio de un negocio suyo
+      [A + "acciones-velorio.ts", "resolverVel", N, String.raw`c, s\.id, w\.negocio`, /velorio_decidir\(/], [A + "acciones-velorio.ts", "resolverVel", P, String.raw`c, s\.id, w\.anoto`, /velorio_decidir\(/],   // Ig-7 · el aviso de velorio de un negocio suyo
       [A + "acciones-cotizaciones.ts", "cotizacionCerrar", N, String.raw`c, s\.id, \.\.\.q\.negocios`, /update service_requests set status = 'cancelled'/],
       ...["gamCuponAprobar", "gamCuponRechazar", "gamCuponCosto", "gamCuponPausar", "gamCuponActivar"].map((fn) => [AGM, fn, N, String.raw`c, s\.id, x\.bid`, /update coupons/]),
       [AH, "hoyRetirar", N, String.raw`c, s\.id, p\.biz`, /update business_posts/], [ATX, "devolverTx", N, String.raw`db\(\), s\.id, o\.negocio`, /devolverOperacion\(/],
@@ -21171,7 +21171,7 @@ const guardianes = {
       [AGM]: Object.fromEntries(["gamCuponAprobar", "gamCuponRechazar", "gamCuponCosto", "gamCuponPausar", "gamCuponActivar"].map((x) => [x, []])),
       [A + "acciones-soporte.ts"]: { sopDevolver: ["resolverYDevolver"], sopTomar: ["tomar"], sopTomarSiguiente: ["tomarSiguienteSop"], sopResponder: ["responder"], sopNota: ["notaInterna"],
         sopResolver: ["resolver"], sopEscalar: ["pasarAFinanzas"], sopUnir: ["unir"], sopReabrir: ["reabrir"], sopLigar: ["ligar"], sopOcultar: ["ocultarMensaje"], sopSoltar: ["soltar"] },
-      [A + "acciones-copiloto.ts"]: { copilotoSugerir: [] }, [A + "acciones-velorio.ts"]: { decidirVelorio: [] },
+      [A + "acciones-copiloto.ts"]: { copilotoSugerir: [] }, [A + "acciones-velorio.ts"]: { decidirVelorio: ["resolverVel"], velorioDesdeNegocio: ["resolverVel"] },
       [AEV]: { evtDecidir: ["decidirEvento"], evtOcultar: ["ocultarEvento"], evtOrganizador: ["organizadorPaso"], evtCancelarAdmin: [], evtCongelar: [], evtCasoCancela: [], liqRetener: ["retenerLiquidacion"],
         liqSoltar: ["soltarLiquidacion"], evtCupo: ["ajustarCupo"], evtExtenderVenta: ["extenderVenta"] },
       [A + "acciones-crecimiento.ts"]: { destacadoFijar: ["fijarDestacado"], destacadoRetirar: ["retirarDestacado"], destacadoEvtFijar: ["fijarDestacadoEvento"], patrocinioTerminar: ["terminarPorAdmin"],

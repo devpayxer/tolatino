@@ -6,7 +6,7 @@ import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { masDias } from "@/lib/fe-comun";
 import { fechaCorta } from "@/lib/inscripciones-comun";
 import { subirFoto } from "@/lib/subir-foto";
-import { PARENTESCOS_VEL, PUBLICOS_VEL, TIPOS_VEL, cuandoVel, diaVel, direccionVelOk, horaVel, lugarVel, nombreVelOk, type AvisoVelPanel, type LugarVel, type OpVel, type ParentescoVel, type PublicoVel, type TipoVel, type VelPanel } from "@/lib/velorio-comun";
+import { DIR_MAX, PARENTESCOS_VEL, PUBLICOS_VEL, TIPOS_VEL, cuandoVel, diaVel, direccionVelOk, horaVel, lugarVel, nombreVelOk, type AvisoVelPanel, type LugarVel, type OpVel, type ParentescoVel, type PublicoVel, type TipoVel, type VelPanel } from "@/lib/velorio-comun";
 import { velorioCambiar } from "./acciones-velorio";
 import type { Ctx, Sec } from "./Panel";
 
@@ -135,7 +135,7 @@ function fecha(c: Ctx, v: VelPanel, a: AvisoVelPanel, sid: string): Sec {
     { type: "step", t: E2("Hora", "Time"), v: horaVel(hhmm(z.min)), onM: () => F.set({ min: Math.max(0, z.min - 15) }), onP: () => F.set({ min: Math.min(1425, z.min + 15) }) },
     { type: "chips", k: E2("DÓNDE", "WHERE"), items: L.map(([k, l]) => ({ l, v: z.lugar === k ? "selected" : "filter", onClick: () => F.set({ lugar: k }) })) },
     z.lugar === "publico" ? { type: "chips", k: E2("QUÉ LUGAR ES", "WHAT PLACE IT IS"), items: (Object.keys(PUBLICOS_VEL) as PublicoVel[]).map((k) => ({ l: es ? PUBLICOS_VEL[k].es : PUBLICOS_VEL[k].en, v: z.publico === k ? "selected" : "filter", onClick: () => F.set({ publico: k }) })) } : null,
-    z.lugar === "publico" ? { type: "field", k: E2("DIRECCIÓN DEL LUGAR", "ADDRESS OF THE PLACE"), val: z.dir, max: 120, ph: E2("Número, calle y ciudad", "Number, street and city"), help: E2("Solo un lugar público. Nunca la dirección de una casa.", "Only a public place. Never a home address."), onChange: (x) => F.set({ dir: x.slice(0, 120) }) } : null,
+    z.lugar === "publico" ? { type: "field", k: E2("DIRECCIÓN DEL LUGAR", "ADDRESS OF THE PLACE"), val: z.dir, max: DIR_MAX, ph: E2("Número, calle y ciudad", "Number, street and city"), help: E2("Solo un lugar público. Nunca la dirección de una casa.", "Only a public place. Never a home address."), onChange: (x) => F.set({ dir: x.slice(0, 120) }) } : null,
     z.lugar === "casa" ? { type: "chips", k: E2("ZONA · ES LO ÚNICO QUE SALE", "AREA · THE ONLY THING THAT SHOWS"), items: v.zonas.map((x) => ({ l: es ? x.n.es : x.n.en || x.n.es, v: z.zona === x.id ? "selected" : "filter", onClick: () => F.set({ zona: x.id }) })) } : null,
     z.lugar === "casa" ? { type: "note", tone: "info", icon: "lock", t: E2("El aviso dice la zona y «Pregunta a la familia». Sin dirección y sin mapa.", "The notice shows the area and “Ask the family”. No address and no map.") } : null,
   ], ed: { F, l: s ? E2("Guardar", "Save") : E2("Agregar", "Add"), always: !s, valid: z.lugar === "negocio" || (z.lugar === "casa" ? !!z.zona : direccionVelOk(z.dir)),

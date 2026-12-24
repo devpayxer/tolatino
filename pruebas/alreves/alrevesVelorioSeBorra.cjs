@@ -5,6 +5,9 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'velorioSeBorra';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
+  ["apps/web/lib/velorio.ts", "rev_llave = null, purged_at = now() where", "rev_llave = null where", "su fila queda purgada"],
+  ["apps/web/lib/avisos.ts", "const VISIBLE_AVISO = `n.title <> '' and (", "const VISIBLE_AVISO = `(", "no se ve ni se cuenta en la campana"],
+  ["apps/web/lib/almacen-huerfanas.ts", "if (suyas.some((r) => r.purgada)) return { d: \"sacar\", motivo: \"purgada\" };\n", "", "no saldría"],
   ["packages/db/migrations/1029_iglesias_aviso_de_velorio.sql", "else ult end + 30;", "else ult end + 90;", "la última fecha + 30"],
   ["packages/db/migrations/1029_iglesias_aviso_de_velorio.sql", "if old.status = 'closed' then raise exception", "if false then raise exception", "cerrado es final"],
   ["packages/db/migrations/1030_iglesias_velorio_funciones.sql", "  if w.closes_on > hoy then return false; end if;\n", "", "vuelve a mirar la fecha"],
@@ -15,7 +18,7 @@ const casos = [
   ["packages/db/migrations/1030_iglesias_velorio_funciones.sql", "k.closed_on < (now() - make_interval(months => cfg_int('velorio_permiso_meses')))::date", "false", "vence con su plazo de Configuración"],
   ["packages/db/migrations/1031_iglesias_velorio_cola.sql", "\"es\":\"Valor provisional. ", "\"es\":\"", "se dice provisional"],
   ["packages/db/migrations/1029_iglesias_aviso_de_velorio.sql", "where id = old.photo_id and owner_kind = 'wake'", "where false and owner_kind = 'wake'", "queda para salir del almacén"],
-  ["apps/web/lib/velorio.ts", "      if (llave) await borrarConVariantes(llave, m.w, m.var_widths);", "      if (llave) await borrarConVariantes(llave);", "copia de revisión"],
+  ["apps/web/lib/velorio.ts", "      if (llave) await borrarConVariantes(llave, m.w, m.var_widths);", "      if (llave) await borrarConVariantes(llave);", "sale con sus variantes"],
   ["apps/web/lib/velorio.ts", "  await B.uno(\"olvidar\", () => qAcceso(S, `select velorio_olvidar()`));\n", "", "olvida el permiso"],
   ["apps/web/lib/velorio.ts", "=== false) await devolver(); else n++;", "=== false) n--; else n++;", "se devuelve la marca"],
   ["apps/web/lib/barrido.ts", "        [\"velorios\", async () => (await import(\"./velorio\")).barrerVelorios()],\n", "", "el barrido corre"],

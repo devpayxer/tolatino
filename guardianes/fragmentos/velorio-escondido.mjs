@@ -3,6 +3,7 @@
 //   función, sin pedir cuenta; la repetida no cuenta y pasado el tope entra urgente; (3) todo lo público pasa por velorio_visible; (4) conducta: la ruta de la foto da 404 a quien no puede
 //   y nunca se guarda en caché; quitar se repite si chocan los candados; (5) la página: noindex de fábrica, neutra si no se ve; la ficha recibe solo si hay;
 //   (6) ni el mapa del sitio, ni Buscar, ni El Compa leen estas tablas; (7) avisar mira que se vea y no lleva nada de la persona; (8) la lista de Colas no dice el nombre.
+//   (9) desde Negocios 360° se esconde y se devuelve uno ya aprobado, y se dice si no se ve; todo cambio de nombre o foto vuelve a la cola.
 // Al revés: pruebas/alreves/alrevesVelorioEscondido.cjs. Lo que pasa de verdad: pruebas/e2e/fe-velorio.cjs.
 import { spawnSync } from "node:child_process";
 const G = "velorioEscondido";
@@ -31,11 +32,22 @@ export function velorioEscondido({ readFileSync, readdirSync, existsSync, falla,
   pide(dec, "if es_su_negocio(p_staff, array[w.business_id]) then raise exception", F, "quien es del negocio no decide sus avisos");
   pide(dec, "if w.version is distinct from p_version then return 'cambio'; end if;", F, "decide sobre la versión que vio");
   pide(dec, "ult is distinct from p_peticion then return 'cambio'; end if;", F, "devolver y quitar van sobre la última petición que vio");
+  // Cualquier cambio de nombre o foto vuelve a la cola, también junto con la cancelación o después; y lo que se devuelve con la foto sin aprobar abre su caso.
+  pide(an, "elsif tg_op = 'UPDATE' and old.status in ('published', 'cancelled') then cambia := (new.first_name, new.last_name, new.is_minor, new.photo_id, new.share_photo, new.search_on) is distinct from (old.first_name, old.last_name, old.is_minor, old.photo_id, old.share_photo, old.search_on); if cambia or new.status <> old.status then new.version := old.version + 1; end if;", M, "un cambio de nombre o foto sube la versión en cualquier estado que se ve");
+  pide(an, "if not cambia and old.ok_version >= old.version then new.ok_version := new.version; end if;", M, "cancelar da por revisado solo lo que ya lo estaba y no cambió");
+  pide(plano(ultimaFn("wake_notices_despues")), "if new.status in ('published', 'cancelled') and new.version is distinct from old.version and new.ok_version < new.version then insert into queue_items", M, "lo que cambió y se ve entra en la cola, también cancelado");
+  pide(dec, "n.status in ('published', 'cancelled') and n.ok_version < n.version); if sigue then insert into queue_items", F, "si queda algo por ver, hay un caso abierto");
+  pide(dec, "update wake_notices set ok_version = least(ok_version, version - 1) where id = p_id and photo_id is distinct from photo_ok_id and photo_id is not null;", F, "devolver con la foto sin aprobar la manda a revisar");
+  const kv = sinComent("apps/web/app/admin/ColasVelorio.tsx"), n3 = sinComent("apps/web/app/admin/N360.tsx"), an3 = sinComent("apps/web/lib/admin-negocios.ts"), ac = sinComent("apps/web/app/admin/acciones-velorio.ts");
+  if (!/\.\.\.\(!v\.revisada \? \[/.test(kv)) falla(G, "apps/web/app/admin/ColasVelorio.tsx", 0, "«Aprobar» sale también en uno cancelado sin revisar");
+  if (!n3.includes('velorioDesdeNegocio(x.id, "esconder", x.version, x.peticion, m)') || !n3.includes('velorioDesdeNegocio(x.id, "devolver", x.version, x.peticion, m)') || !/\.\.\.\(!n\.puedeVelorio \? \[\]/.test(n3) || !/puedeVelorio: !suyo && s\.puede\("colas", "aprobar"\) && s\.colas\.includes\("velorio"\),/.test(an3)) falla(G, "apps/web/app/admin/N360.tsx", 0, "un aviso ya aprobado se esconde y se devuelve desde Negocios 360°, con la puerta de la cola y nunca el de un negocio suyo");
+  if (!/que: que === "esconder" \? "esconder" : "devolver"/.test(ac) || !/if \(!s \|\| !s\.puede\("colas", "aprobar"\) \|\| !colasVisibles\(s\)\.includes\("velorio"\)\) return no\(/.test(ac) || !/if \(s\.cities\.length && !s\.cities\.includes\(w\.city\)\) return/.test(ac) || !/action: `velorio\.\$\{que\}`, targetKind: "wake_notice", targetId: sid/.test(ac)) falla(G, "apps/web/app/admin/acciones-velorio.ts", 0, "las dos entradas del equipo pasan por la misma puerta: permiso, cola, ciudad y auditoría");
+  if (!n3.includes('x.visible ? "" : E2(" · no se ve", " · not showing")') || !/velorio_visible\(w\.id\) as visible/.test(sinComent(V))) falla(G, "apps/web/app/admin/N360.tsx", 0, "Negocios 360° dice cuándo un aviso publicado no se ve");
   // (2)
   pide(qui, "begin perform acceso_exigir_sistema('velorio_quitar');", F, "quitar lo llama solo la app, no una sesión suelta");
-  pide(qui, "if ult.id is not null and ult.decision is null then return 'ok'; end if;", F, "la petición repetida del mismo origen no cuenta");
+  pide(qui, "if ult.id is not null and ult.decision is null then return case when w.hidden_at is not null then 'ok' else 'cola' end; end if;", F, "la petición repetida del mismo origen no cuenta, y dice que se escondió solo si de verdad no se ve");
   pide(qui, "update wake_notices set hidden_at = now() where id = p_id;", F, "quitar esconde al momento");
-  pide(qui, "values ('velorio', 'wake_notice', p_id::text, w.business_id, w.city_id, 'alta') on conflict (queue, subject_kind, subject_id) where status = 'open' do update set priority = 'alta'; return case when esconde", F, "toda petición entra en la cola urgente, delante de las demás");
+  pide(qui, "values ('velorio', 'wake_notice', p_id::text, w.business_id, w.city_id, 'alta') on conflict (queue, subject_kind, subject_id) where status = 'open' do update set priority = 'alta'; return case when esconde or w.hidden_at is not null then 'ok' else 'cola' end;", F, "toda petición entra en la cola urgente, delante de las demás");
   for (const k of ["velorio_quitar_ip_h", "velorio_quitar_aviso_h", "velorio_quitar_total_h"]) pide(qui, `cfg_int('${k}')`, F, `falta el tope ${k}`);
   // (3)
   for (const f of ["velorio_publico", "velorio_lista", "velorio_hay", "velorio_foto_publica", "velorio_guardar", "velorio_guardados", "velorio_por_avisar"]) pide(plano(ultimaFn(f)), "velorio_visible(", F, `${f} pasa por velorio_visible`);

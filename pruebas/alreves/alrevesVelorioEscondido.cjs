@@ -5,6 +5,17 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'velorioEscondido';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
+  ["packages/db/migrations/1029_iglesias_aviso_de_velorio.sql", "old.status in ('published', 'cancelled') then\n    -- Cualquier", "old.status = 'published' then\n    -- Cualquier", "sube la versión en cualquier estado que se ve"],
+  ["packages/db/migrations/1029_iglesias_aviso_de_velorio.sql", "if cambia or new.status <> old.status then", "if new.status <> old.status then", "sube la versión en cualquier estado que se ve"],
+  ["packages/db/migrations/1029_iglesias_aviso_de_velorio.sql", "if not cambia and old.ok_version >= old.version then", "if old.ok_version >= old.version then", "cancelar da por revisado solo"],
+  ["packages/db/migrations/1029_iglesias_aviso_de_velorio.sql", "  if new.status in ('published', 'cancelled') and new.version", "  if new.status = 'published' and new.version", "también cancelado"],
+  ["packages/db/migrations/1030_iglesias_velorio_funciones.sql", "  if sigue then\n", "  if false then\n", "hay un caso abierto"],
+  ["packages/db/migrations/1030_iglesias_velorio_funciones.sql", "ok_version = least(ok_version, version - 1)", "ok_version = ok_version", "la foto sin aprobar la manda a revisar"],
+  ["apps/web/app/admin/ColasVelorio.tsx", "...(!v.revisada ? [", "...(!v.revisada && v.estado === \"published\" ? [", "también en uno cancelado"],
+  ["apps/web/app/admin/N360.tsx", "...(!n.puedeVelorio ? []", "...(false ? []", "se esconde y se devuelve desde Negocios 360°"],
+  ["apps/web/lib/admin-negocios.ts", "puedeVelorio: !suyo && ", "puedeVelorio: ", "nunca el de un negocio suyo"],
+  ["apps/web/app/admin/acciones-velorio.ts", "!s.cities.includes(w.city)", "false", "la misma puerta: permiso, cola, ciudad"],
+  ["apps/web/app/admin/N360.tsx", "x.visible ? \"\" : E2(\" · no se ve\", \" · not showing\")", "\"\"", "dice cuándo un aviso publicado no se ve"],
   ["apps/web/app/api/aviso/foto/[id]/route.ts", "  if (!ok) return no();\n", "  if (!f || !url) return no();\n", "da 404 al público"],
   ["apps/web/app/api/aviso/foto/[id]/route.ts", "colasVisibles(s).includes(\"velorio\") && ", "", "solo con la cola y su ciudad"],
   ["apps/web/app/api/aviso/foto/[id]/route.ts", "const cab = { \"cache-control\": \"private, no-store\"", "const cab = { \"cache-control\": \"private, max-age=600\"", "nunca se guarda en una caché"],
@@ -13,7 +24,7 @@ const casos = [
   ["packages/db/migrations/1029_iglesias_aviso_de_velorio.sql", "new.hidden_at := old.hidden_at; ", "", "nunca cambia hidden_at"],
   ["packages/db/migrations/1030_iglesias_velorio_funciones.sql", "  if es_su_negocio(p_staff, array[w.business_id]) then", "  if false then", "quien es del negocio no decide"],
   ["packages/db/migrations/1030_iglesias_velorio_funciones.sql", "ult is distinct from p_peticion then return 'cambio'", "false then return 'cambio'", "la última petición que vio"],
-  ["packages/db/migrations/1030_iglesias_velorio_funciones.sql", "    if ult.id is not null and ult.decision is null then return 'ok'; end if;\n", "", "repetida del mismo origen"],
+  ["packages/db/migrations/1030_iglesias_velorio_funciones.sql", "return case when w.hidden_at is not null then 'ok' else 'cola' end; end if;", "return 'ok'; end if;", "dice que se escondió solo si de verdad no se ve"],
   ["packages/db/migrations/1030_iglesias_velorio_funciones.sql", "    update wake_notices set hidden_at = now() where id = p_id;\n", "    perform 1;\n", "esconde al momento"],
   ["packages/db/migrations/1030_iglesias_velorio_funciones.sql", "where status = 'open' do update set priority = 'alta';\n", "where status = 'open' do nothing;\n", "entra en la cola urgente"],
   ["packages/db/migrations/1030_iglesias_velorio_funciones.sql", "w.hidden_at is null\n", "true\n", "deja fuera lo escondido"],

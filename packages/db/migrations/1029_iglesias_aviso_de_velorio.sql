@@ -13,26 +13,36 @@ set local lock_timeout = '5s';
 set local statement_timeout = '1min';
 
 -- ── Lo que se puede escribir ──
+-- El apóstrofo del teléfono («O’Neill») se guarda como el de siempre.
 create or replace function velorio_limpio(t text) returns text language sql immutable as $$
-  select nullif(btrim(regexp_replace(coalesce(t, ''), '\s+', ' ', 'g')), '')
+  select nullif(btrim(regexp_replace(translate(coalesce(t, ''), '’‘ʼ´`', ''''''''''''), '\s+', ' ', 'g')), '')
 $$;
--- Letras, espacio, punto, apóstrofo y guion; hasta «palabras» palabras; ninguna que diga la causa, una casa o dinero. La misma lista vive en
+-- Lo que no va ni en un nombre ni en una dirección: la causa, dinero, un apartamento o un enlace (también sin http: «gofund.me»). La misma lista vive en
 -- apps/web/lib/velorio-comun.ts (PALABRAS_NO); el guardián velorioSinCausaNiCasa compara las dos.
+create or replace function velorio_vetada(t text) returns boolean language sql immutable as $$
+  select lower(translate(t, 'ÁÉÍÓÚÜÑÀÈÌÒÙÂÊÎÔÛÄËÏÖÃÕÇáéíóúüñàèìòùâêîôûäëïöãõç', 'aeiouunaeiouaeiouaeioaocaeiouunaeiouaeiouaeioaoc')) ~ '[a-z0-9-]{2,}[.](com|org|net|me|co|io|us|info|link|ly|gg|app|shop|site|online)\M'
+    or regexp_split_to_array(lower(translate(t, 'ÁÉÍÓÚÜÑÀÈÌÒÙÂÊÎÔÛÄËÏÖÃÕÇáéíóúüñàèìòùâêîôûäëïöãõç', 'aeiouunaeiouaeiouaeioaocaeiouunaeiouaeiouaeioaoc')), '[^a-z]+') && array[
+       'murio', 'murieron', 'muerte', 'muerto', 'muerta', 'fallecio', 'fallecido', 'fallecida', 'cancer', 'covid', 'tumor', 'leucemia', 'accidente',
+       'suicidio', 'asesinado', 'asesinada', 'asesinato', 'homicidio', 'sobredosis', 'infarto', 'enfermedad', 'baleado', 'baleada', 'balacera', 'tiroteo',
+       'died', 'killed', 'murdered', 'suicide', 'overdose', 'accident', 'disease', 'shooting', 'zelle', 'cashapp', 'venmo', 'paypal', 'gofundme', 'gofund',
+       'donacion', 'donaciones', 'donativo', 'donativos', 'colecta', 'dinero', 'donate', 'donation', 'donations', 'fundraiser', 'money', 'apartamento',
+       'apartment', 'apt', 'domicilio', 'vivienda']
+$$;
+-- Letras, espacio, punto, apóstrofo y guion; hasta «palabras» palabras; nada vetado, ni un hospital (que en una dirección puede ser el nombre de la calle).
 create or replace function velorio_nombre_ok(t text, palabras integer) returns boolean language sql immutable as $$
   select t is not null and char_length(t) between 2 and 60
      and t ~ '^[A-Za-zÁÉÍÓÚÜÑáéíóúüñÀÈÌÒÙàèìòùÂÊÎÔÛâêîôûÄËÏÖäëïöÃÕãõÇç][A-Za-zÁÉÍÓÚÜÑáéíóúüñÀÈÌÒÙàèìòùÂÊÎÔÛâêîôûÄËÏÖäëïöÃÕãõÇç .''-]*$'
-     and cardinality(string_to_array(t, ' ')) <= palabras
-     and not (regexp_split_to_array(translate(lower(t), 'áéíóúüñàèìòù', 'aeiouunaeiou'), '[^a-z]+') && array[
-       'murio', 'muerte', 'muerto', 'muerta', 'fallecio', 'fallecido', 'fallecida', 'cancer', 'covid', 'accidente', 'suicidio', 'asesinado', 'asesinada', 'asesinato',
-       'homicidio', 'sobredosis', 'infarto', 'enfermedad', 'baleado', 'baleada', 'hospital', 'died', 'killed', 'murdered', 'suicide', 'overdose', 'accident', 'disease',
-       'zelle', 'cashapp', 'venmo', 'paypal', 'gofundme', 'donacion', 'donaciones', 'dinero', 'donate', 'donation', 'donations', 'money',
-       'apartamento', 'apartment', 'apt', 'domicilio', 'vivienda'])
+     and cardinality(string_to_array(t, ' ')) <= palabras and not public.velorio_vetada(t) and t !~* '\mhospital\M'
 $$;
--- La dirección de un lugar PÚBLICO: empieza con su número; sin apartamento, piso, teléfono ni enlace.
+-- La dirección de un lugar PÚBLICO: empieza con su número, hasta 80 letras y 14 palabras; sin apartamento, piso, teléfono, enlace, causa, dinero ni quién vive ahí.
+-- Una suite sí: hay funerarias y salones en una. La lista propia es LUGAR_NO de velorio-comun.ts.
 create or replace function velorio_direccion_ok(t text) returns boolean language sql immutable as $$
-  select t is not null and char_length(t) between 6 and 120 and t ~ '^[0-9]{1,6} [A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ .,''-]+$'
-     and t !~ '[0-9]{7,}' and t !~ '[0-9]{3}[ .-][0-9]{3}[ .-][0-9]{4}'
-     and not (regexp_split_to_array(translate(lower(t), 'áéíóúüñ', 'aeiouun'), '[^a-z]+') && array['apt', 'apartamento', 'apartment', 'unit', 'unidad', 'piso', 'floor', 'casa', 'house', 'suite', 'www', 'http', 'https', 'com'])
+  select t is not null and char_length(t) between 6 and 80 and cardinality(string_to_array(t, ' ')) <= 14
+     and t ~ '^[0-9]{1,6}([A-Za-z]|-[0-9]{1,6})? [A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ .,''-]+$'
+     and t !~ '[0-9]{7,}' and t !~ '[0-9]{3}[ .-][0-9]{3}[ .-]?[0-9]{4}' and not public.velorio_vetada(t)
+     and not (regexp_split_to_array(lower(translate(t, 'ÁÉÍÓÚÜÑÀÈÌÒÙÂÊÎÔÛÄËÏÖÃÕÇáéíóúüñàèìòùâêîôûäëïöãõç', 'aeiouunaeiouaeiouaeioaocaeiouunaeiouaeiouaeioaoc')), '[^a-z]+') && array[
+       'unit', 'unidad', 'piso', 'floor', 'casa', 'www', 'http', 'https', 'com', 'vive', 'viven', 'vivia', 'donde', 'familia', 'residencia', 'lives',
+       'lived', 'where', 'my'])
 $$;
 
 -- ── Las tablas ──
@@ -195,7 +205,7 @@ create or replace function velorio_marca() returns boolean language sql stable a
 
 -- ── El aviso, antes de guardarse ──
 create or replace function wake_notices_antes() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
-declare m boolean := velorio_marca(); p record; ult date; hoy date;
+declare m boolean := velorio_marca(); p record; ult date; hoy date; cambia boolean;
 begin
   if tg_op = 'DELETE' then raise exception 'velorio: un aviso no se borra, se cierra' using errcode = '23514', hint = 'vel_cerrado'; end if;
   if tg_op = 'INSERT' then
@@ -241,10 +251,15 @@ begin
     if p.notice_id is null then raise exception 'velorio: sin el permiso de la familia anotado no se publica' using errcode = '23514', hint = 'vel_sin_permiso'; end if;
     if ult is null or ult < hoy then raise exception 'velorio: falta una fecha de hoy en adelante' using errcode = '23514', hint = 'vel_sin_fecha'; end if;
     new.published_at := now(); new.version := 1;
-  elsif tg_op = 'UPDATE' and old.status = 'published' then
-    if new.status = 'cancelled' then new.cancelled_at := now(); new.version := old.version + 1; new.aviso_version := old.aviso_version + 1;
-    elsif (new.first_name, new.last_name, new.is_minor, new.photo_id, new.share_photo, new.search_on)
-       is distinct from (old.first_name, old.last_name, old.is_minor, old.photo_id, old.share_photo, old.search_on) then new.version := old.version + 1; end if;
+  elsif tg_op = 'UPDATE' and old.status in ('published', 'cancelled') then
+    -- Cualquier cambio de lo que se ve sube la versión, también uno que llega junto con la cancelación o ya cancelado (el nombre sigue a la vista).
+    cambia := (new.first_name, new.last_name, new.is_minor, new.photo_id, new.share_photo, new.search_on)
+      is distinct from (old.first_name, old.last_name, old.is_minor, old.photo_id, old.share_photo, old.search_on);
+    if cambia or new.status <> old.status then new.version := old.version + 1; end if;
+    if new.status = 'cancelled' and old.status = 'published' then
+      new.cancelled_at := now(); new.aviso_version := old.aviso_version + 1;
+      if not cambia and old.ok_version >= old.version then new.ok_version := new.version; end if; -- solo se canceló lo que ya estaba revisado: nada nuevo que mirar
+    end if;
   end if;
   new.closes_on := case when new.status = 'draft' or ult is null then fecha_en_ciudad(new.city_id, new.created_at) else ult end + 30;
   return new;
@@ -259,7 +274,7 @@ begin
   if old.photo_id is not null and new.photo_id is distinct from old.photo_id then
     update media set status = 'removed', removed_reason = 'replaced', removed_at = now() where id = old.photo_id and owner_kind = 'wake' and status <> 'removed';
   end if;
-  if new.status = 'published' and new.version is distinct from old.version then
+  if new.status in ('published', 'cancelled') and new.version is distinct from old.version and new.ok_version < new.version then
     insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) values ('velorio', 'wake_notice', new.id::text, new.business_id, new.city_id, 'normal')
       on conflict (queue, subject_kind, subject_id) where status = 'open' do nothing;
   end if;

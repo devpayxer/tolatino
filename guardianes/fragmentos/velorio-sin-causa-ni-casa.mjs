@@ -17,17 +17,24 @@ export function velorioSinCausaNiCasa({ readFileSync, readdirSync, existsSync, f
   // (1) Conducta.
   let X = null;
   try { X = createRequire(import.meta.url)("../../pruebas/lib/ts-servidor.cjs").cargarApp(C); } catch (e) { return falla(G, C, 0, `no carga: ${String(e?.message ?? e).split("\n")[0]}`); }
-  for (const t of ["Rosa Elena", "José", "O'Brien", "María-José", "De la Calle", "J. Ramón"]) if (!X.nombreVelOk(t, 4)) falla(G, C, 0, `«${t}» es un nombre y se rechaza`);
-  for (const t of ["Rosa murió de cáncer", "Rosa CÁNCER", "Rosa zelle 570", "Rosa 5705551234", "Rosa http://x.co", "Rosa suicidio", "Rosa apt", "Donación Rosa", "Rosa GoFundMe", "R", ""]) if (X.nombreVelOk(t, 9)) falla(G, C, 0, `«${t}» no va en un aviso y se acepta`);
+  for (const t of ["Rosa Elena", "José", "O'Brien", "María-José", "De la Calle", "J. Ramón", "O’Neill", "D’Angelo", "Ma. Elena"]) if (!X.nombreVelOk(t, 4)) falla(G, C, 0, `«${t}» es un nombre y se rechaza`);
+  for (const t of ["Rosa murió de cáncer", "Rosa CÁNCER", "Rosa zelle 570", "Rosa 5705551234", "Rosa http://x.co", "Rosa suicidio", "Rosa apt", "Donación Rosa", "Rosa GoFundMe", "Rosa gofund.me", "Rosa ayuda.org", "Rosa CÂNCER", "Rosa hospital", "R", ""]) if (X.nombreVelOk(t, 9)) falla(G, C, 0, `«${t}» no va en un aviso y se acepta`);
   if (X.nombreVelOk("Ana María Pérez", 2)) falla(G, C, 0, "de un menor, una o dos palabras");
-  for (const t of ["119 W Broad St, Hazleton", "45 N Church St"]) if (!X.direccionVelOk(t)) falla(G, C, 0, `«${t}» es un lugar público y se rechaza`);
-  for (const t of ["119 W Broad St Apt 3", "Casa de la familia", "119 Broad St casa azul", "119 Broad St 570-555-1234", "119 www.x.com", "119 Broad St, piso 2"]) if (X.direccionVelOk(t)) falla(G, C, 0, `«${t}» no es la dirección de un lugar público y se acepta`);
+  for (const t of ["119 W Broad St, Hazleton", "45 N Church St", "119-121 W Broad St", "12B Main St", "300 S Poplar St, Suite 200, Hazleton, PA 18201", "88 N Laurel St Ste 4", "1201 N Church St, Apartado 12, Hazleton", "14 O’Neill Ave",
+    "7 D’Angelo Dr, West Hazleton", "700 Hospital Dr", "1400 N Martin Luther King Jr Blvd, Suite 210, Allentown, PA 18102-1234", "25 Meeting House Rd", "500 E 21st St", "2 State Route 309, Drums, PA", "60 St. Joseph St., Reading", "9 Holy Family Ln", "31 Peña Blvd"]) if (!X.direccionVelOk(t)) falla(G, C, 0, `«${t}» es un lugar público y se rechaza`);
+  for (const t of ["119 W Broad St Apt 3", "Casa de la familia", "119 Broad St casa azul", "119 Broad St 570-555-1234", "119 www.x.com", "119 Broad St, piso 2", "1 Murió de cáncer, donaciones por Zelle a la familia", "45 Wyoming St, donde vive la familia Pérez", "45 Wyoming St gofund.me", "45 Wyoming St, colecta en la puerta",
+    "45 Wyoming St, Hazleton, al lado de la tienda grande de la esquina, por la puerta de atrás"]) if (X.direccionVelOk(t)) falla(G, C, 0, `«${t}» no es la dirección de un lugar público y se acepta`);
   const casa = X.lugarVel({ lugar: "casa", publico: null, direccion: "12 Oak St", zona: { es: "Centro", en: "Downtown" } }, "Funeraria", true);
   if (/Oak|12/.test(casa) || !/Centro/.test(casa) || !/Pregunta a la familia/.test(casa)) falla(G, C, 0, "en una casa sale solo la zona y «Pregunta a la familia»");
   if (X.horaVel("02:30") !== "2:30 AM" || X.horaVel("18:00") !== "6:00 PM" || !/8 mar/.test(X.cuandoVel({ dia: "2026-03-08", hora: "02:30" }, true))) falla(G, C, 0, "la hora es la que se escribió, también el día del cambio de hora");
   // (2) Una sola lista.
-  const sql = [...ultimaFn("velorio_nombre_ok").matchAll(/'([a-z]+)'/g)].map((x) => x[1]).filter((x) => x !== "g"), code = X.PALABRAS_NO, falta = code.filter((w) => !sql.includes(w)), sobra = sql.filter((w) => !code.includes(w) && w.length > 1 && w !== "aeiouunaeiou");
-  if (falta.length || sobra.length) falla(G, C, 0, `la lista de palabras del código y la de la base no son la misma: ${[...falta, ...sobra].join(", ")}`);
+  const listaSql = (fn) => [...(/array\[([^\]]*)\]/.exec(ultimaFn(fn))?.[1] ?? "").matchAll(/'([a-z]+)'/g)].map((x) => x[1]).join(" ");
+  for (const [fn, L] of [["velorio_vetada", X.PALABRAS_NO], ["velorio_direccion_ok", X.LUGAR_NO]]) if (listaSql(fn) !== L.join(" ")) falla(G, C, 0, `la lista de ${fn} y la del código no son la misma: ${[...L.filter((w) => !listaSql(fn).split(" ").includes(w)), ...listaSql(fn).split(" ").filter((w) => !L.includes(w))].join(", ") || "otro orden"}`);
+  const nom = plano(ultimaFn("velorio_nombre_ok")), dir = plano(ultimaFn("velorio_direccion_ok"));
+  if (!nom.includes("not public.velorio_vetada(t)") || !dir.includes("not public.velorio_vetada(t)")) falla(G, M, 0, "el nombre y la dirección pasan por la misma lista de causa, dinero y enlaces");
+  if (!dir.includes(`between 6 and ${X.DIR_MAX} and cardinality(string_to_array(t, ' ')) <= 14`)) falla(G, M, 0, "la dirección tiene el mismo tope corto en la base y en el código");
+  const tld = /\[\.\]\(([a-z|]+)\)/.exec(ultimaFn("velorio_vetada"))?.[1]; if (!tld || !readFileSync(C, "utf8").includes(`\\.(${tld})\\b/`)) falla(G, C, 0, "los dominios sin http se vetan igual en la base y en el código");
+  if (!plano(ultimaFn("velorio_limpio")).includes("translate(coalesce(t, ''), '’‘ʼ´`', '''''''''''')") || X.limpioVel("O’Neill") !== "O'Neill") falla(G, M, 0, "el apóstrofo del teléfono se guarda como el de siempre");
   // (3) En una casa, solo la zona.
   const m = plano(readFileSync(M, "utf8")), pub = plano(ultimaFn("velorio_publico"));
   if (!m.includes("else public_kind is null and address is null and zone_id is not null end)")) falla(G, M, 0, "«en una casa» guarda solo la zona de la lista");

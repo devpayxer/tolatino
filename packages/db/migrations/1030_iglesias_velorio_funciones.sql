@@ -80,7 +80,7 @@ begin
   if w.id is null or w.status not in ('published', 'cancelled') then return 'no'; end if;
   if p_huella is not null then
     select r.id, r.decision into ult from wake_removals r where r.notice_id = p_id and r.ip_hash = p_huella order by r.id desc limit 1;
-    if ult.id is not null and ult.decision is null then return 'ok'; end if;
+    if ult.id is not null and ult.decision is null then return case when w.hidden_at is not null then 'ok' else 'cola' end; end if; -- 'ok' solo si de verdad no se ve
     if ult.id is not null then esconde := false; end if; -- el equipo ya decidió la suya: otra persona lo mira, urgente, sin volver a esconder sola
   end if;
   if esconde and (
@@ -98,7 +98,7 @@ begin
   end if;
   insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) values ('velorio', 'wake_notice', p_id::text, w.business_id, w.city_id, 'alta')
     on conflict (queue, subject_kind, subject_id) where status = 'open' do update set priority = 'alta';
-  return case when esconde then 'ok' else 'cola' end;
+  return case when esconde or w.hidden_at is not null then 'ok' else 'cola' end;
 end $$;
 
 -- ── Lo que decide el equipo ──
@@ -107,7 +107,7 @@ create or replace function velorio_candado(p_id uuid) returns void language plpg
 begin perform 1 from wake_notices w where w.id = p_id for update; end $$;
 -- Devuelve 'ok' (no queda nada por ver: el caso se cierra), 'sigue' (queda algo), 'cambio' (ya no es lo que vio) o 'cerrado'.
 create or replace function velorio_decidir(p_staff uuid, p_id uuid, p_que text, p_version integer, p_peticion bigint) returns text language plpgsql security definer set search_path = public, pg_temp as $$
-declare w wake_notices%rowtype; ult bigint; marca text := coalesce(current_setting('tl.velorio', true), '');
+declare w wake_notices%rowtype; ult bigint; sigue boolean; marca text := coalesce(current_setting('tl.velorio', true), '');
 begin
   perform acceso_exigir_equipo(p_staff, 'velorio_decidir');
   if p_que is null or p_que not in ('aprobar', 'rechazar_foto', 'esconder', 'devolver', 'quitar') then raise exception 'velorio: decisión desconocida' using errcode = '23514'; end if;
@@ -130,13 +130,21 @@ begin
   elsif p_que = 'devolver' then
     update wake_removals set decision = 'devolver', decided_at = now() where notice_id = p_id and decision is null;
     update wake_notices set hidden_at = null where id = p_id;
+    -- La foto que nadie aprobó sigue sin verse: el aviso vuelve a la cola para decidirla.
+    update wake_notices set ok_version = least(ok_version, version - 1) where id = p_id and photo_id is distinct from photo_ok_id and photo_id is not null;
   else
     update wake_removals set decision = 'quitar', decided_at = now() where notice_id = p_id and decision is null;
     update wake_notices set hidden_at = coalesce(hidden_at, now()), ok_version = version where id = p_id;
   end if;
   perform set_config('tl.velorio', marca, true);
-  return case when exists (select 1 from wake_removals r where r.notice_id = p_id and r.decision is null)
-      or exists (select 1 from wake_notices n where n.id = p_id and n.status = 'published' and n.ok_version < n.version) then 'sigue' else 'ok' end;
+  sigue := exists (select 1 from wake_removals r where r.notice_id = p_id and r.decision is null)
+    or exists (select 1 from wake_notices n where n.id = p_id and n.status in ('published', 'cancelled') and n.ok_version < n.version);
+  -- Desde Negocios 360° puede no haber caso abierto: si queda algo por ver, se abre.
+  if sigue then
+    insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) values ('velorio', 'wake_notice', p_id::text, w.business_id, w.city_id, 'normal')
+      on conflict (queue, subject_kind, subject_id) where status = 'open' do nothing;
+  end if;
+  return case when sigue then 'sigue' else 'ok' end;
 end $$;
 
 -- ── El cierre: final ──

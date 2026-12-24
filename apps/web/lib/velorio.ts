@@ -65,7 +65,7 @@ export async function velorioPanel(negocio: string): Promise<VelPanel | null> {
 
 type R = { ok: true; id: string } | { ok: false; mensaje: Bi };
 const no = (es: string, en: string): R => ({ ok: false, mensaje: { es, en } });
-const NOMBRE_NO = no("Escribe solo el nombre, sin la causa ni otros datos.", "Write only the name, without the cause or other details.");
+const NOMBRE_NO = no("Revisa el nombre: aquí van solo el nombre y los apellidos, en letras.", "Check the name: only the first and last names go here, in letters.");
 /* Cada cambio del panel en una transacción que declara al negocio. La auditoría lleva el id y el estado: nunca un nombre, un lugar ni una foto. */
 export async function cambiarVelorio(neg: { id: string; city: string }, persona: string, p: OpVel): Promise<R> {
   if (!p || typeof p !== "object" || (p.op !== "crear" && !ID_VEL.test(String(p.id)))) return no("No se pudo. Prueba de nuevo.", "Could not do it. Try again.");
@@ -109,7 +109,7 @@ async function aplicar(c: PoolClient, neg: { id: string; city: string }, persona
   if (p.op === "fecha") {
     if (!Object.hasOwn(TIPOS_VEL, p.tipo) || !YMD.test(p.dia) || !HORA.test(p.hora) || !["negocio", "publico", "casa"].includes(p.lugar)) throw new NoVel(no("Falta la fecha, la hora o el lugar.", "The date, time or place is missing."));
     const pub = p.lugar === "publico", dir = pub ? limpioVel(p.direccion) : null;
-    if (pub && (!p.publico || !Object.hasOwn(PUBLICOS_VEL, p.publico) || !direccionVelOk(dir!))) throw new NoVel(no("Escribe el número, la calle y la ciudad de un lugar público, sin apartamento ni teléfono.", "Write the number, street and city of a public place, with no apartment or phone."));
+    if (pub && (!p.publico || !Object.hasOwn(PUBLICOS_VEL, p.publico) || !direccionVelOk(dir!))) throw new NoVel(no("Escribe solo el número, la calle y la ciudad de un lugar público.", "Write only the number, street and city of a public place."));
     const v = [p.id, neg.id, p.tipo, p.dia, p.hora, p.lugar, pub ? p.publico : null, dir, p.lugar === "casa" ? p.zona : null];
     if (p.lugar === "casa" && !p.zona) throw new NoVel(no("Elige la zona.", "Choose the area."));
     if (p.sid === null) return hecho(p.id, await c.query(`insert into wake_services (notice_id, business_id, city_id, kind, day, at, place, public_kind, address, zone_id) select w.id, w.business_id, w.city_id, $3, $4::date, $5::time, $6, $7, $8, $9 from wake_notices w where w.id = $1::uuid and w.business_id = $2`, v));
@@ -162,9 +162,11 @@ export async function velorioDeCaso(staff: string, id: string): Promise<CasoVel 
       from wake_notices w where w.id = $1::uuid and w.status <> 'closed'`, [id])).rows[0];
   return x ? { ...x, foto: x.foto ? `/api/aviso/foto/${x.id}?f=${x.foto.slice(0, 8)}` : null } : null;
 }
-/* Negocios 360°: cuántos y en qué estado; sin nombres (el nombre se lee solo en su caso). */
-export type Vel360 = { id: string; estado: string; escondido: boolean; fechas: number; cierra: string; peticiones: number };
-export const velorios360 = async (negocio: string): Promise<Vel360[]> => (await qAcceso<Vel360>({ sistema: "admin-360" }, `select w.id::text, w.status as estado, w.hidden_at is not null as escondido, w.closes_on::text as cierra,
+/* Negocios 360°: cuántos y en qué estado; sin nombres (el nombre se lee solo en su caso o en su página). `visible` es lo que ve el público ahora mismo:
+   publicado con la licencia vencida o el interruptor apagado no se ve. version y peticion: lo que esta persona vio al decidir (velorio_decidir lo compara). */
+export type Vel360 = { id: string; estado: string; escondido: boolean; visible: boolean; encendido: boolean; version: number; peticion: string | null; fechas: number; cierra: string; peticiones: number };
+export const velorios360 = async (negocio: string): Promise<Vel360[]> => (await qAcceso<Vel360>({ sistema: "admin-360" }, `select w.id::text, w.status as estado, w.hidden_at is not null as escondido, velorio_visible(w.id) as visible, flag_en_ciudad('iglesias_velorio', w.city_id) as encendido,
+    w.version, (select max(r.id)::text from wake_removals r where r.notice_id = w.id) as peticion, w.closes_on::text as cierra,
     (select count(*)::int from wake_services s where s.notice_id = w.id) as fechas, (select count(*)::int from wake_removals r where r.notice_id = w.id and r.reason <> 'equipo') as peticiones
    from wake_notices w where w.business_id = $1 order by w.created_at desc, w.id limit 50`, [negocio])).rows;
 
@@ -195,18 +197,23 @@ export async function barrerVelorios(): Promise<number> {
 export async function purgarFotosVelorio(): Promise<number> {
   const { mediosListos } = await import("./medios");
   if (!mediosListos()) return 0;
-  const { borrarConVariantes, llaveDeUrl } = await import("./fotos-privadas"), { sacarCopiaRevision } = await import("./fotos-revision-copia"), U = await import("./barrido-uno"), B = new U.Fallos("velorios · fotos"), S = { sistema: "velorio" } as const;
+  const { borrarConVariantes, llaveDeUrl } = await import("./fotos-privadas"), U = await import("./barrido-uno"), B = new U.Fallos("velorios · fotos"), S = { sistema: "velorio" } as const;
   let n = 0;
-  await U.porTandas(B, 50, async (vistos) => (await qAcceso<{ id: string; url: string; w: number | null; var_widths: number[] | null; rev_llave: string | null }>(S,
-    `select m.id::text, m.url, m.w, m.var_widths, m.rev_llave from media m where m.owner_kind = 'wake' and m.purged_at is null and not exists (select 1 from wake_notices w where w.photo_id = m.id) and not (m.id = any($1::uuid[])) order by m.id limit 50`, [vistos])).rows,
+  await U.porTandas(B, 50, async (vistos) => (await qAcceso<{ id: string; url: string; w: number | null; var_widths: number[] | null }>(S,
+    `select m.id::text, m.url, m.w, m.var_widths from media m where m.owner_kind = 'wake' and m.purged_at is null and not exists (select 1 from wake_notices w where w.photo_id = m.id) and not (m.id = any($1::uuid[])) order by m.id limit 50`, [vistos])).rows,
     (m) => m.id, async (m) => {
       const llave = llaveDeUrl(m.url);
       if (llave) await borrarConVariantes(llave, m.w, m.var_widths);
       await db().query(`update media set status = 'removed', removed_reason = coalesce(removed_reason, 'replaced'), removed_at = coalesce(removed_at, now()), url = 'privado/borrada', rev_llave = null, purged_at = now() where id = $1::uuid and owner_kind = 'wake' and purged_at is null`, [m.id]);
-      // Su copia de revisión, si la hubo, sale bajo su candado y con la fila ya purgada; si ahora no puede, la saca el barrido de huérfanas.
-      if (m.rev_llave) await sacarCopiaRevision(m.id).catch(() => undefined);
+      // Su copia de revisión (privado/rev/), si la hubo, la saca el barrido de huérfanas en su pasada, bajo su candado: solo él puede sacar la de una foto
+      // purgada (lib/almacen-huerfanas.ts › decidir: la fila de su nombre ya tiene purged_at; guardián copiaRevisionBajoCandado).
       n++;
     });
   B.fin();
   return n;
 }
+
+/* Lo que mira quien decide (acciones-velorio.ts), con el aviso ya tomado: su negocio, su ciudad y quién anotó el permiso. */
+export const partesVelorio = async (c: PoolClient, id: string): Promise<{ negocio: string; city: string; anoto: string | null } | null> =>
+  (await c.query<{ negocio: string; city: string; anoto: string | null }>(`select w.business_id as negocio, w.city_id as city, (select k.noted_by::text from wake_consents k where k.notice_id = w.id) as anoto
+     from wake_notices w where w.id = $1::uuid and w.status in ('published', 'cancelled')`, [id])).rows[0] ?? null;

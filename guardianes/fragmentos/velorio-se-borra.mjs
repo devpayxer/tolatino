@@ -40,6 +40,10 @@ export function velorioSeBorra({ readFileSync, existsSync, falla, ultimaFn, sinC
   // (6) Conducta.
   conductaAparte(falla);
   const ba = sinComent(V).slice(sinComent(V).indexOf("export async function barrerVelorios")); if (/flag_en_ciudad|FLAG_VEL/.test(ba)) falla(G, V, 0, "cerrar y borrar no dependen del interruptor");
+  // La copia de revisión: la saca el barrido de huérfanas, bajo su candado, porque la fila quedó purgada (conducta de decidir, con el código de verdad).
+  const AH = "apps/web/lib/almacen-huerfanas.ts"; if (!/"privado\/rev\/"\];/.test(sinComent(AH)) || !/sacarCopiaRevision\(f!\.uuid, \{ sinFilaViva: dec\.d === "sacar" \}\)/.test(sinComent(AH)) || !/\["almacenHuerfanas", async/.test(sinComent(B))) falla(G, AH, 0, "la copia de revisión de una foto borrada la saca el barrido de huérfanas");
+  // La campana no enseña ni cuenta un aviso vaciado.
+  const CA = "apps/web/lib/avisos.ts"; if (!/const VISIBLE_AVISO = `n\.title <> '' and \(/.test(sinComent(CA))) falla(G, CA, 0, "un aviso vaciado al cerrar no se ve ni se cuenta en la campana");
   // (7)
   if (!/\["velorios", async \(\) => \(await import\("\.\/velorio"\)\)\.barrerVelorios\(\)\]/.test(sinComent(B))) falla(G, B, 0, "el barrido corre los avisos de velorio");
   const mapa = JSON.parse(readFileSync(J, "utf8")), rls = JSON.parse(readFileSync(RL, "utf8"));
@@ -49,17 +53,21 @@ export function velorioSeBorra({ readFileSync, existsSync, falla, ultimaFn, sinC
 
 async function conducta(falla) {
   try {
-    const L = createRequire(AQUI)("../../pruebas/lib/ts-servidor.cjs"), Qs = [], fuera = [], copias = [];
+    const L = createRequire(AQUI)("../../pruebas/lib/ts-servidor.cjs"), Qs = [], fuera = [];
     const q = async (_a, t, v) => { Qs.push([t, v]); if (/select w\.id::text from wake_notices/.test(t)) return { rows: v[0].length ? [] : [{ id: "a" }] }; if (/velorio_cerrar/.test(t)) return { rows: [{ v: true }] };
       if (/from media m where m\.owner_kind = 'wake'/.test(t)) return { rows: v[0].length ? [] : [{ id: "f", url: "/api/medios/privada/f", w: null, var_widths: [320], rev_llave: "privado/rev/f.jpg" }] };
       if (/velorio_por_avisar/.test(t)) return { rows: [{ n: "a", u: "u", antes: 0, cancelado: false }] }; return { rows: [], rowCount: 1 }; };
     const X = L.cargarApp(V, { "apps/web/lib/acceso-db.ts": { qAcceso: q, txAcceso: q }, "apps/web/lib/db.ts": { db: () => ({ query: async (t, v) => { Qs.push([t, v]); return { rows: [{ v: true }], rowCount: 1 }; } }) }, "apps/web/lib/fotos-privadas.ts": { urlPrivada: String, llaveDeUrl: () => "privado/o/f.jpg", borrarConVariantes: async (l, w, a) => { fuera.push([l, a]); } },
-      "apps/web/lib/medios.ts": { mediosListos: () => true }, "apps/web/lib/fotos-revision-copia.ts": { sacarCopiaRevision: async (x) => { copias.push(x); return "sacada"; } }, "apps/web/lib/avisos.ts": { avisar: async () => false } });
+      "apps/web/lib/medios.ts": { mediosListos: () => true }, "apps/web/lib/avisos.ts": { avisar: async () => false } });
     await X.barrerVelorios();
     const hay = (re) => Qs.some(([t]) => re.test(t));
     if (!hay(/velorio_cerrar\(\$1::uuid\)/)) falla(G, V, 0, "el barrido cierra lo vencido");
-    if (fuera[0]?.[0] !== "privado/o/f.jpg" || fuera[0]?.[1]?.[0] !== 320 || copias[0] !== "f" || !hay(/update media set status = 'removed'[^`]*url = 'privado\/borrada', rev_llave = null, purged_at = now\(\)/)) falla(G, V, 0, "la foto sale con sus variantes y su copia de revisión, y su fila queda borrada");
+    if (fuera[0]?.[0] !== "privado/o/f.jpg" || fuera[0]?.[1]?.[0] !== 320 || !hay(/update media set status = 'removed'[^`]*url = 'privado\/borrada', rev_llave = null, purged_at = now\(\)/)) falla(G, V, 0, "la foto sale con sus variantes, y su fila queda purgada");
     if (!hay(/velorio_olvidar\(\)/)) falla(G, V, 0, "el barrido olvida el permiso y la huella vencidos");
     if (!Qs.some(([t, v]) => /update wake_saves set notified = least/.test(t) && v[2] === 0)) falla(G, V, 0, "si el aviso no salió, se devuelve la marca y se reintenta");
+    const id = "11111111-1111-4111-8111-111111111111", H = L.cargarApp("apps/web/lib/almacen-huerfanas.ts", { "apps/web/lib/config.ts": {}, "apps/web/lib/db.ts": {}, "apps/web/lib/barrido-uno.ts": {}, "apps/web/lib/borde.ts": {}, "apps/web/lib/fotos-revision-copia.ts": { sirveLoPublico: () => false }, "apps/web/lib/medios.ts": {},
+      "apps/web/lib/fotos-privadas.ts": { llaveDeUrl: () => null, llavePrivada: (x) => `privado/o/${x}.jpg`, urlPrivada: (x) => `/api/medios/privada/${x}` } });
+    const d = H.decidir({ clave: `privado/rev/${id}.jpg`, bytes: 9, fecha: new Date(0) }, Date.now(), 1, [{ id, url: "privado/borrada", purgada: true, rev_llave: null, status: "removed" }], []);
+    if (d.d !== "sacar") falla(G, V, 0, `la copia de revisión de una foto purgada no saldría (${d.d})`);
   } catch (e) { falla(G, V, 0, `el barrido no corre: ${String(e?.message ?? e).split("\n")[0]}`); }
 }

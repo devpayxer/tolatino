@@ -21,7 +21,7 @@ lugar. Es gratis y sin tope de avisos. Si tu parte del panel no lo muestra, toda
 - **«Escondido»:** alguien pidió quitarlo o el equipo lo está revisando. Editarlo no lo vuelve a mostrar: lo decide una persona de To'Latino.
 - **Tu licencia venció o perdiste el sello:** tus avisos dejan de verse hasta que se arregle. Cancelar sí puedes.
 - **Marcas después que es de un menor:** se borran el apellido y la foto. Ya publicado, no se puede desmarcar.
-- **La causa, un hospital, un pago o la dirección de una casa** no se aceptan.
+- **La causa, un hospital, un pago, un enlace o la dirección de una casa** no se aceptan. La dirección de un lugar público es corta: número, calle y ciudad (una suite sí).
 - **Se cierra solo** 30 días después de la última fecha y se borran el nombre, la foto y los lugares. Un borrador sin publicar se borra a los 30 días.
 - **El permiso** (familiar, parentesco y fecha) lo guarda To'Latino un tiempo más después del cierre; tú ya no lo ves.
 
@@ -49,7 +49,7 @@ no limit on notices. If your dashboard does not show it, it is not on in your ci
 - **«Hidden»:** someone asked to remove it or the team is reviewing it. Editing does not show it again: a person at To'Latino decides.
 - **Your license expired or you lost the badge:** your notices stop showing until it is fixed. You can still cancel.
 - **You mark it as a minor later:** the last name and photo are deleted. Once posted, it cannot be unmarked.
-- **The cause, a hospital, a payment or a home address** are not accepted.
+- **The cause, a hospital, a payment, a link or a home address** are not accepted. A public place’s address is short: number, street and city (a suite is fine).
 - **It closes by itself** 30 days after the last date, and the name, photo and places are deleted. A draft that is not posted is deleted after 30 days.
 - **The permission** (relative, relationship and date) is kept by To'Latino for some time after closing; you no longer see it.
 
