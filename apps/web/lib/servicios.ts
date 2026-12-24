@@ -1,4 +1,5 @@
 import "server-only";
+import { cadaSilla, type PrecioSilla } from "./modelo-precios";
 import { db } from "./db";
 import { KINDS_INSC_RUB, PLANES } from "./inscripciones-comun";
 import { herramientaSP } from "./salud-pro";
@@ -265,6 +266,7 @@ export type Politica = { auto: boolean; resp: number; dep: number; cxh: number; 
 export type SvcPanel = {
   rubro: RubroSvc | null;
   model: "emp" | "comm" | "chair"; rent: number | null; comm: number | null;
+  preciosSilla?: PrecioSilla[]; // solo para «Cómo trabaja tu negocio»: qué precios cambian al pasar de un modelo a otro (lib/modelo-precios.ts)
   dijoSilla?: boolean; // B-0 · en el alta dijo «Rentan su silla» y quedó como Empleados: el panel se lo dice hasta que elija
   secciones: { id: string; name: Bi; sort: number }[]; servicios: Servicio[]; gente: Persona[]; pol: Politica;
   on: boolean; off: { svc: string | null; citas: string | null };
@@ -314,7 +316,8 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
     inm: x.cat === "NEG-INMUEBLE" ? await (await import("./inmuebles")).herramientaInm(negocio) : null,
     // Venta de Autos (4ic): los vehículos viven en vehicle_listings (no salen en Servicios) y «Inventario del lote».
     autos: x.cat === "NEG-DEALER" ? await (await import("./autos")).herramientaAutos(negocio) : null, model: x.model, rent: x.rent, comm: x.comm, dijoSilla: x.silla, secciones: S.rows,
-    servicios: I.rows.map((s) => ({ ...s, hacen: H.rows.filter((h) => h.item === s.id).map((h) => ({ id: h.member, cents: h.cents })) })),
+    servicios: I.rows.map((s) => ({ ...s, hacen: H.rows.filter((h) => h.item === s.id).map((h) => ({ id: h.member, cents: cadaSilla(x.model) ? h.cents : null })) })),
+    preciosSilla: x.cat === "NEG-BELL" ? H.rows.map((h) => ({ ...h, base: I.rows.find((i) => i.id === h.item)?.cents ?? null })).filter((h): h is PrecioSilla => h.base !== null) : [],
     gente: G.rows, pol: P.rows[0] ?? POL_DEF, on: (x.mods ?? []).includes("citas"),
     // 6b · Noche especial: los eventos del negocio a los que puede llevar (la página pública sale solo si están en vivo).
     eventos: x.cat === "NEG-NOCHE" ? (await db().query<{ id: string; t: Bi; dia: string; vivo: boolean }>(

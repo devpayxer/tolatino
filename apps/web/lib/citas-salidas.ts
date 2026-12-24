@@ -257,18 +257,25 @@ async function preguntarSiTermino(a: Avisos, numero: string | null) {
 }
 
 /* La cita se canceló devolviendo todo («No llegó» del cliente, o la canceló el negocio), se guardó, y el proceso se cortó antes de pedir la devolución: se pide, con la misma llave (nunca
-   dos). Una retención sin soltar la suelta su propio barrido (cobros). */
+   dos). Una retención sin soltar la suelta su propio barrido (cobros).
+   S-82 (24 dic) · También la que canceló el cliente con «no perdió» (perdio en false: a tiempo, sin confirmar, o se le dijo que no costaba): si el depósito quedó cobrado —el proceso se cortó,
+   o la pasarela lo había cobrado y el barrido lo supo después (cobros › cobradaConSuRegla)— vuelve solo, con la misma llave cx-. La alerta cobrada: queda como rastro. Guardián citaSinPerderSeDevuelve. */
+const SIN_PERDER = "(o.cancelled_by = 'user' and o.cancel_reason in ('a_tiempo', 'solicitud', 'tarde') and o.details->>'perdio' = 'false')";
 export const llaveNegocio = (numero: string) => `cbx-${numero}`;
 async function repararCanceladas(a: Avisos, numero: string | null) {
-  const L = (await qAcceso<Deposito & { number: string; uid: string; biz: boolean }>({ sistema: "cobros" },
-    `select o.id::text, o.number, o.user_id::text as uid, o.cancel_reason = 'negocio' as biz, p.status as pay, p.id::text as pid, p.amount_cents as amount, p.refunded_cents as refunded
+  const L = (await qAcceso<Deposito & { number: string; uid: string; biz: boolean; sin: boolean; dicho: boolean }>({ sistema: "cobros" },
+    `select o.id::text, o.number, o.user_id::text as uid, o.cancel_reason = 'negocio' as biz, ${SIN_PERDER} as sin,
+            exists (select 1 from notifications n where n.tpl = 'biz_cita_cx' and n.ref_kind = 'appointment' and n.ref_id = o.number) as dicho, p.status as pay, p.id::text as pid, p.amount_cents as amount, p.refunded_cents as refunded
        from operations o join payments p on p.operation_id = o.id and p.kind = 'deposit'
-      where o.kind = 'appointment' and o.status = 'cancelled' and o.cancel_reason in ('no_llego', 'negocio') and o.scheduled_at > now() - interval '10 days' and o.scheduled_at < now() + interval '60 days'
+      where o.kind = 'appointment' and o.status = 'cancelled' and (o.cancel_reason in ('no_llego', 'negocio') or (${SIN_PERDER} and not exists (select 1 from disputes di where di.operation_id = o.id and di.status <> 'won'))) and o.scheduled_at > now() - interval '10 days' and o.scheduled_at < now() + interval '60 days'
         and o.cancelled_at between now() - interval '10 days' and now() - interval '5 minutes' and ($1::text is null or o.number = $1) and p.status in ('captured', 'partially_refunded') and p.amount_cents > coalesce(p.refunded_cents, 0)
         and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = case when o.cancel_reason = 'negocio' then 'cbx-' else 'cx-' end || o.number))
       order by o.scheduled_at limit 50`, [numero])).rows;
-  for (const x of L) await devolverTodo(x, x.biz ? { actorId: null, motivo: "El negocio canceló la cita", idem: llaveNegocio(x.number), por: "business" } : { actorId: x.uid, motivo: "El negocio no llegó", idem: `cx-${x.number}`, por: "policy" })
+  for (const x of L) await devolverTodo(x, x.biz ? { actorId: null, motivo: "El negocio canceló la cita", idem: llaveNegocio(x.number), por: "business" } : { actorId: x.uid, motivo: x.sin ? "Cancelación de la cita" : "El negocio no llegó", idem: `cx-${x.number}`, por: "policy" })
     // El aviso iba después del dinero: si el proceso se cortó, tampoco salió. Dos pasadas a la vez, uno solo.
-    .then((d) => { const t = dineroAlCancelar(d), unaVez = { unaVez: `cita_reparada:${x.number}` }; return x.biz ? a.cliente(x.number, "cita_biz_cx", { dinero: { es: ` ${t.es}`, en: ` ${t.en}` } }, unaVez) : a.negocio(x.number, "biz_cita_nollego", { dinero: dineroAlNegocio(d) }, unaVez); })
+    .then((d) => { const t = dineroAlCancelar(d), unaVez = { unaVez: `cita_reparada:${x.number}` };
+      // Al negocio ya se le dijo que se canceló (y que el depósito volvía): no se repite.
+      if (x.sin) return x.dicho ? undefined : a.negocio(x.number, "biz_cita_cx", { dinero: dineroAlNegocio(d) }, unaVez);
+      return x.biz ? a.cliente(x.number, "cita_biz_cx", { dinero: { es: ` ${t.es}`, en: ` ${t.en}` } }, unaVez) : a.negocio(x.number, "biz_cita_nollego", { dinero: dineroAlNegocio(d) }, unaVez); })
     .catch((e) => console.error(`[devolver] ${x.number}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
 }

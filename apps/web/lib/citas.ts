@@ -1,4 +1,5 @@
 import "server-only";
+import { cadaSilla } from "./modelo-precios";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { diasEspeciales } from "./dias-especiales";
 import { ESTA_EN_LA_CITA, SERVICIO_BELLEZA } from "./visible-publico";
@@ -140,7 +141,7 @@ async function servicios(c: Q, x: Ctx, G: Persona[], op: string | null = null) {
   const ok = G.filter((p) => p.recibe);
   const L: ServicioPub[] = I.rows.map((s) => {
     // S-1 · En lo del catálogo, una persona con su precio en $0 no lo hace: sin precio no se reserva (la misma regla que el servicio).
-    const rows = H.rows.filter((h) => h.item === s.id), precio = (h: { cents: number }) => !s.cat || h.cents > 0 || (h.cents === 0 && s.gratis);
+    const rows = H.rows.filter((h) => h.item === s.id).map((h) => ({ ...h, cents: cadaSilla(x.model) ? h.cents : null })), precio = (h: { cents: number }) => !s.cat || h.cents > 0 || (h.cents === 0 && s.gratis);
     // Sin nadie marcado: lo hace cualquiera que recibe citas, al precio del local.
     const hacen = rows.length ? rows.filter((h) => ok.some((p) => p.id === h.member)).map((h) => ({ id: h.member, cents: h.cents ?? s.cents })).filter(precio) : ok.map((p) => ({ id: p.id, cents: s.cents }));
     return { ...s, opts: Array.isArray(s.opts) ? s.opts : [], hacen };
@@ -426,6 +427,7 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
     const det = {
       svc: P.s.name, svcId: P.s.id, opts: calc.ol, adds: calc.al.map((a) => ({ id: a.id, name: a.name, cents: a.cents })), para, ...(nino ? { guardian_v: tutorV, guardian_at: new Date().toISOString() } : { nombre: para === "me" ? null : nombre }),
       sms: f.sms !== false, cualquiera: f.con === "any", base: calc.base, sel: opts, ...(edadMin ? { mayor: edadMin } : {}), ...(P.s.desde ? { desde: true } : {}), ...(P.s.gratis && !calc.cents ? { gratis: true } : {}),
+      ...(dep > 0 ? { cuenta: cadaSilla(P.x.model) && quien.kind === "renter" ? "silla" : "negocio" } : {}), // dónde quedó el depósito, aunque después cambie cómo trabaja el negocio
     };
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, customer_note, details,

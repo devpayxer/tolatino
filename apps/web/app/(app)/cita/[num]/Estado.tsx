@@ -42,6 +42,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   const [flash, setFlash] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [cxCambio, setCxCambio] = useState<string | null>(null); // S-62 · cancelar cambió de costo con la hoja abierta: se dice ahí mismo y se decide otra vez
   // CAT-2 (23 dic) · Lo que no se pudo casi siempre es porque la cita ya cambió (la canceló el negocio a la vez): la pantalla se pone al día sola y el aviso se trae a la vista.
   const alerta = useRef<HTMLDivElement>(null);
   const fallo = (m: { es: string; en: string }) => { setError(es ? m.es : m.en); refrescar(router); };
@@ -49,8 +50,10 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
   const aviso = (t: string) => { setFlash(t); setTimeout(() => setFlash(null), 3200); };
   const hacer = async (que: "cancelar" | "nollego" | "aceptar" | "nogracias" | "tarde" | "recibi" | "sinseguro", ok: string, extra?: number, luego?: () => void) => {
     if (ocupado) return; setOcupado(true); setError(null);
-    const r = await citaAccion(c.numero, que, extra).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
-    setOcupado(false); setHoja(null);
+    const r = await citaAccion(c.numero, que, extra, que === "cancelar" ? c.cancelar.queda : undefined).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    setOcupado(false);
+    if (!r.ok && "cargo" in r && r.cargo != null) { setCxCambio(es ? r.msg.es : r.msg.en); setHoja("cx"); refrescar(router); return; }
+    setHoja(null); setCxCambio(null);
     // 9v (sexta tanda) · Cancelar o «No me sirve» con la retención que la pasarela no soltó todavía (retenida): se dice, nunca como si se hubiera soltado.
     // 26 nov (LAUNCH (2)) · Y la que Stripe ya había cobrado: la acción devuelve soltada y la nota es la del aviso (devolucion-cancelar › notaAlSoltar).
     if (r.ok) { if (luego) return luego(); aviso("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); refrescar(router); } else fallo(r.msg);
@@ -153,12 +156,18 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
     const sale = cabezaSalida(c, es);
     if (sale) H[c.st] = sale;
   }
+  // POR-8 (23 dic) · «No llegó» en el local, en la consulta o en la oficina: se dice eso y lo que pasó con el depósito; no hay «terminada», ni saldo por pagar, ni reseña.
+  const falto = c.st === "done" && c.noshow;
+  if (falto && !aDom) H.done = ["warning", "bg-danger/10", "var(--tl-danger)", E2("Marcaron que no llegaste", "You were marked as a no-show"),
+    `${E2(`${c.negocio.nombre} marcó que no llegaste a tu cita del ${diaL} a las ${horaL(c.m)}. `, `${c.negocio.nombre} marked that you did not come to your booking on ${diaL} at ${horaL(c.m)}. `)}${cobrado && queda > 0
+      ? E2(`El depósito de ${dinero(queda)} se lo queda el negocio. Si no fue así, pide ayuda aquí abajo.`, `The business keeps the ${dinero(queda)} deposit. If that is not right, ask for help below.`) : E2("Si no fue así, escríbele al negocio.", "If that is not right, message the business.")}`,
+    E2("NO LLEGASTE", "NO-SHOW"), "bg-danger/10", "var(--tl-danger)"];
   const [ic, icBg, icFg, t, line, pill, pillBg, pillFg] = H[c.st];
   const pend = c.st === "pend", ok = c.st === "ok", alt = c.st === "alt", done = c.st === "done", dead = c.st === "no" || c.st === "exp" || c.st === "cx";
   const steps = [{ label: E2("Solicitud enviada", "Request sent"), time: horaL(c.enviada), state: "done" },
     { label: pend ? `${E2("Esperando a ", "Waiting for ")}${who1}` : ok || done ? (c.auto ? E2("Confirmada al instante", "Confirmed instantly") : `${E2("Confirmada por ", "Confirmed by ")}${who1}`) : alt ? E2("Propuso otra hora", "Proposed another time") : c.st === "no" ? E2("No pudo tomarla", "Could not take it") : c.sinMarcar ? E2("Quedó sin marcar", "Left unmarked") : c.st === "exp" ? E2("Sin respuesta", "No reply") : E2("Cancelada", "Cancelled"),
       time: c.contestada != null ? horaL(c.contestada) : pend ? `~${mins.toUpperCase()}` : "", state: pend || alt ? "current" : "done" },
-    ...(dead ? [] : [{ label: E2("Tu cita", "Your appointment"), time: `${diaS} ${horaL(c.m)}`.toUpperCase(), state: done ? "done" : ok ? "current" : "next" }, { label: `${E2("Calificas a ", "You rate ")}${who1}`, time: "", state: done ? "current" : "next" }])];
+    ...(dead ? [] : [{ label: E2("Tu cita", "Your appointment"), time: `${diaS} ${horaL(c.m)}`.toUpperCase(), state: done ? "done" : ok ? "current" : "next" }, falto ? { label: aDom ? E2("No había nadie", "Nobody home") : E2("Marcaron que no llegaste", "Marked as a no-show"), time: "", state: "done" } : { label: `${E2("Calificas a ", "You rate ")}${who1}`, time: "", state: done ? "current" : "next" }])];
   // Auto y Hogar: el camino de la visita (diseño: en camino → en tu casa / en el taller → trabajando → listo).
   if (c.rubro && (ok || done) && !c.noshow) {
     // 21 dic (Auto D-3) · La hora de cada paso que ya pasó (de los eventos de la lista blanca; hoy solo la hora, otro día con su fecha).
@@ -171,7 +180,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
       { label: `${E2("Calificas a ", "You rate ")}${who1}`, time: "", state: done ? "current" : "next" });
   }
   // Profesionales (4l): consulta → total por escrito → contratado → terminado.
-  if (prof && (ok || done)) {
+  if (prof && (ok || done) && !falto) {
     const ORD = ["consulted", "quote", "hired", "done"], FIN: Record<string, [number, string]> = { nohire: [2, E2("No contrataste", "You did not hire")], sintotal: [1, E2("No te mandaron el total", "No total was sent")], sinterminar: [3, E2("Cerrado sin terminar", "Closed unfinished")], noshow: [0, E2("No llegaste", "No-show")] };
     const corte = done ? FIN[c.paso ?? ""] : undefined, k = done ? (corte ? corte[0] : 4) : Math.max(0, ORD.indexOf(c.paso ?? ""));
     const LB = [E2("Consulta", "Consultation"), E2("Total por escrito", "Total in writing"), E2("Contratado", "Hired"), E2("Terminado", "Finished")];
@@ -208,6 +217,9 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
     else if (pend || alt) {
       if (c.pago === "held") plata.push(["card", E2("Depósito retenido", "Deposit held"), dinero(c.cobro), "var(--tl-pro-ink)", `${tarjeta}${alt ? E2(" · se cobra solo si aceptas la otra hora", " · charged only if you accept the new time") : E2(" · se cobra solo si confirman", " · charged only if they confirm")}`]);
       else if (cobrado) plata.push(["card", E2("Depósito cobrado", "Deposit charged"), dinero(c.cobro), "var(--tl-pro-ink)", tarjeta]);
+    } else if (falto && cobrado) {
+      if (queda > 0) plata.push(["warning", `${E2("Se queda con ", "Kept by ")}${who1}`, dinero(queda), "var(--tl-danger)", aDom ? E2("No había nadie", "Nobody home") : E2("No llegaste", "No-show")]);
+      if (c.devuelto) plata.push(["check", E2("Depósito devuelto", "Deposit refunded"), dinero(c.devuelto), "var(--tl-open-text)", tarjeta]);
     } else if (ok || done) {
       // Confirmada con la captura que no salió (el cobro sigue retenido): retenido, nunca «pagado».
       if (cobrado) plata.push(["check", E2("Depósito pagado", "Deposit paid"), dinero(c.cobro), "var(--tl-open-text)", `${tarjeta}${E2(" · se descuenta del total", " · taken off the total")}`]);
@@ -229,7 +241,8 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
     }
   }
   // D6 · El dinero suma lo mismo que el total aceptado: lo de la oficina y, aparte, lo del gobierno. Antes de contratar, el precio de lo que pidió.
-  if (!dead && prof) {
+  if (falto) { if (!plata.length) plata.push(["check", E2("No se cobró nada", "Nothing was charged"), "$0", "var(--tl-ink)", E2("La cita no se dio", "The booking did not happen")]); }
+  else if (!dead && prof) {
     const tv = prof.total?.status === "accepted" ? prof.total : null, donde = prof.modo === "oficina" ? E2("En la oficina", "At the office") : prof.modo === "video" ? E2("La consulta por video", "The video consultation") : E2("La consulta por teléfono", "The phone consultation");
     if (tv) { plata.push(["store", E2("Para la oficina", "For the office"), dinero(totalConExtras(tv) - tv.gov), "var(--tl-ink)", E2("Honorario − crédito + extras que aceptaste. Nada se cobra en la app.", "Fee − credit + extras you accepted. Nothing is charged in the app.")]);
       if (tv.gov) plata.push(["law", E2("Para el gobierno", "For the government"), dinero(tv.gov), "var(--tl-ink)", E2("Aparte, a la agencia. Lo pagas tú.", "Separately, to the agency. You pay it.")]); }
@@ -336,7 +349,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
             </div>
           </div>
         )}
-        {done && !(prof && (c.noshow || (prof.disputa && !prof.total))) && (
+        {done && !falto && !(prof && prof.disputa && !prof.total) && (
           <div data-screen-label="Cita · calificar" className="rounded-[20px] border border-ink/[.07] bg-white p-4 text-center">
             {c.resena ? (
               <button type="button" onClick={() => router.push(`/n/${c.negocio.id}/resena/tuya`)} className="flex w-full items-center justify-center gap-2 text-[13px] font-bold"><Icon name="check" size={15} color="var(--tl-open)" />{E2("Tu reseña está publicada", "Your review is posted")}<span className="text-action">{E2("Ver", "See")}</span></button>
@@ -371,7 +384,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
         </div>
         {!(prof && !plata.length) && !(c.est && (c.est.estimado || c.est.extras.length) && (ok || done)) && <div className="rounded-[18px] border border-ink/[.07] bg-white p-[15px]">
           <div className="font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60">{E2("DINERO", "MONEY")}</div>
-          {c.dep > 0 && !dead && <div className="mt-3 flex h-1.5 gap-[3px]"><span className="rounded-full bg-ink" style={{ flex: c.dep }} /><span className="rounded-full bg-ink/[.12]" style={{ flex: Math.max(rest, 1) }} /></div>}
+          {c.dep > 0 && !dead && !falto && <div className="mt-3 flex h-1.5 gap-[3px]"><span className="rounded-full bg-ink" style={{ flex: c.dep }} /><span className="rounded-full bg-ink/[.12]" style={{ flex: Math.max(rest, 1) }} /></div>}
           <div className="mt-3 flex flex-col gap-[11px]">
             {plata.map(([icon, k, v, fg, sub]) => (
               <div key={k} className="flex items-center gap-[11px]">
@@ -391,7 +404,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
         {ok && !c.ayuda && c.pedirAyuda.puede && !(prof && c.paso) && <div className="grid"><Button variant="secondary" size="md" icon="help" onClick={() => router.push(`/cita/${c.numero}/ayuda`)}>{ayudaT}</Button></div>}
         {ok && !c.ayuda && !c.pedirAyuda.puede && c.pedirAyuda.desde && <div className="text-pretty px-1 text-center text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2(`Si no te atienden, podrás decirlo desde las ${c.pedirAyuda.desde}.`, `If you are not seen, you can say so from ${c.pedirAyuda.desde}.`)}</div>}
         {(done || dead) && c.purga != null && <BorrarNino numero={c.numero} dias={c.purga} es={es} />}
-        {puedeCx && <div className="py-1 text-center"><button type="button" onClick={() => setHoja("cx")} className="text-[12.5px] font-bold text-danger">{E2("Cancelar cita", "Cancel booking")}</button></div>}
+        {puedeCx && <div className="py-1 text-center"><button type="button" onClick={() => { setCxCambio(null); setHoja("cx"); }} className="text-[12.5px] font-bold text-danger">{E2("Cancelar cita", "Cancel booking")}</button></div>}
       </div>
       {hoja && (
         <div className="fixed inset-0 z-[60]">
@@ -401,6 +414,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
             {hoja === "cx" ? (
               <>
                 <div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{cxT}</div>
+                {cxCambio && <div role="alert" className="mt-3 text-pretty rounded-2xl bg-danger/10 px-3.5 py-3 text-[12.5px] font-bold leading-[1.5] text-danger">{cxCambio}</div>}
                 <p className="m-0 mt-2 text-pretty text-[13px] leading-[1.55] text-ink/65">{cxS}</p>
                 <div className="mt-5 flex flex-col gap-2">
                   <div className="grid"><Button variant="danger" disabled={ocupado} onClick={() => hacer("cancelar", E2("Listo: cancelada", "Done: cancelled"))}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>

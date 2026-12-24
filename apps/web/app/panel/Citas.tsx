@@ -263,7 +263,7 @@ export function citaDetalle(c: Ctx): Sec {
       { k: E2("CUÁNDO", "WHEN"), v: cuando }, ...(x.con ? [{ k: E2("CON", "WITH"), v: x.con }] : []),
       ...(x.salud && !x.total && !x.gratis ? [] : [{ k: E2("TOTAL", "TOTAL"), v: x.gratis && !x.total ? E2("Gratis", "Free") : `${x.desde ? E2("Desde ", "From ") : ""}${money(x.total)}` }]), // DO-1 · en Salud sin número, «En la consulta» lo dice
       ...(x.dep ? [{ k: E2("DEPÓSITO", "DEPOSIT"), v: `${money(x.dep)} · ${x.pago === "captured" ? E2("cobrado", "charged") : x.pago === "held" ? E2("retenido hasta que confirmes", "held until you confirm") : x.pago === "refunded" ? E2("devuelto", "refunded") : x.pago === "partially_refunded" ? `${money(x.devuelto)} ${E2("devueltos", "refunded")}` : x.pago === "released" ? E2("liberado", "released") : "—"}` }] : []),
-      ...(x.tel ? [{ k: E2("TELÉFONO", "PHONE"), v: x.tel }] : []),
+      ...(x.tel ? [{ k: E2("TELÉFONO", "PHONE"), v: x.tel }] : x.telYa ? [{ k: E2("TELÉFONO", "PHONE"), v: E2("Ya no se ve: escríbele por Mensajes", "No longer shown: write through Messages") }] : []),
     ] },
   ];
   const det: Fila[] = [
