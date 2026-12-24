@@ -87,6 +87,9 @@ se cierran y tus pedidos y reservaciones salen de tu cuenta. Tienes 30 días par
 - **Tus alertas** (Avisos): las de «Avísame cuando haya» y «Avísame de nuevas vacantes», cada una con **Quitar**.
 - **Sesiones abiertas** (Ajustes › Privacidad): cada una dice dónde está abierta, y la de una app su nombre y su versión («Este iPhone · To'Latino
   1.0 (12)»). Cierra las que no reconozcas.
+- **Dispositivos donde ya saliste** (Ajustes › Privacidad): los recordamos para que tu código te llegue ahí aunque otra persona gaste intentos con tu
+  número. Si uno ya no es tuyo (lo vendiste, lo perdiste o era prestado), toca **Olvidar**: para volver a entrar ahí se pide el código como en uno nuevo.
+  Si guardaste una llave de acceso ahí, quítala también en «Llaves de acceso»: con ella se puede entrar.
 - **Buscar con la voz** (Ajustes › Privacidad): enciéndelo o apágalo.
 - **Direcciones:** sugerencias mientras escribes, «Usar mi ubicación» y el pin en tu puerta. Ver «Tus direcciones y el pin en la puerta».
 - **Mis boletos:** al abrir Boletos con señal, el teléfono guarda los QR de todos tus próximos boletos para verlos sin señal.
@@ -219,6 +222,9 @@ your orders and bookings leave your account. You have 30 days to change your min
 - **Your alerts** (Notifications): the ones from «Notify me when there is one» and «Notify me of new jobs», each with **Remove**.
 - **Open sessions** (Settings › Privacy): each one says where it is open, and an app's says its name and its version («This iPhone ·
   To'Latino 1.0 (12)»). Close the ones you do not recognize.
+- **Devices you signed out of** (Settings › Privacy): we remember them so your code still reaches you there even if someone else uses up attempts with
+  your number. If one is no longer yours (you sold it, lost it or it was borrowed), tap **Forget**: to sign in there again, the code is requested as on a new one.
+  If you saved a passkey there, remove it too under «Passkeys»: it can still be used to sign in.
 - **Voice search** (Settings › Privacy): turn it on or off.
 - **Addresses:** suggestions while you type, «Use my location» and the pin at your door. See «Your addresses and the pin at the door».
 - **My tickets:** when you open Tickets with a signal, the phone saves the QR codes of all your upcoming tickets so you can see them offline.

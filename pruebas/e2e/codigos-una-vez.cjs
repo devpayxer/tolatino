@@ -121,6 +121,19 @@ const vivos = async (t) => (await q(`select count(*)::int as n from otp_codes wh
     ok(await vivos(h) === 3 && (await q(`select count(*)::int as n from otp_codes where phone = $1 and used_at is null and conocido`, [h]))[0].n === 2, 'tres aparatos conocidos y uno de fuera: tres vivos, y el de fuera no quita ninguno');
     let sal = 3; for (let i = 0; i < 12; i++) { await envejece(h); if (!(await emite(h, 'login', '900010', mios[i % 3]))) sal++; }
     ok(sal === 10, 'entre todos los aparatos de la cuenta salen 10 a la hora');
+    // La vía garantizada: con el cupo común acabado, a cada aparato conocido le queda uno por hora y 3 al día; uno solo no gasta más de la mitad del común.
+    const cuarto = randomUUID(); await q(`insert into sessions (user_id, token_hash, expires_at, device) values ($1, $2, now() + interval '1 day', $3)`, [uh.id, require('crypto').createHash('sha256').update(cuarto).digest('hex'), cuarto]);
+    const pasa = async (d) => { await envejece(h); return await emite(h, 'login', '900011', d); }, hora = (x = 61) => q(`update otp_codes set created_at = created_at - make_interval(mins => $2) where phone = $1`, [h, x]), gar = async () => (await q(`select count(*)::int as n from otp_codes where phone = $1 and garantizado`, [h]))[0].n;
+    ok((await pasa(cuarto)) === null && await gar() === 1 && await usa(h, 'login', '900011', cuarto) === 'ok', 'con los 10 de la hora gastados por otros, el que no ha pedido recibe el suyo, y sirve');
+    ok((await pasa(cuarto))?.codigo === 'demasiados', 'en esa hora, solo uno');
+    await q(`insert into otp_codes (phone, purpose, code_hash, channel, aparato, conocido, created_at, expires_at) select $1, 'login', repeat('0', 64), 'pruebas', 'z' || (g % 3), true, now() - interval '5 hours', now() - interval '4 hours' from generate_series(1, 30) g`, [h]);
+    let porDia = 1; for (let i = 0; i < 5; i++) { await hora(); if (!(await pasa(cuarto))) porDia++; }
+    ok(porDia === 3 && await gar() === 3, 'con los 30 del día gastados, uno por hora y 3 al día por esa vía');
+    await q(`delete from otp_codes where phone = $1`, [h]); let solo = 0; for (let i = 0; i < 20; i++) { if (i % 4 === 0) await hora(); if (!(await pasa(mios[0]))) solo++; }
+    const [g1] = await q(`select count(*) filter (where not garantizado)::int as comun, count(*) filter (where garantizado)::int as gar from otp_codes where phone = $1`, [h]);
+    ok(g1.comun === 15 && g1.gar <= 3 && solo === g1.comun + g1.gar, `un solo aparato gasta 15 de los 30 del día (${g1.comun}), y luego los suyos garantizados (${g1.gar})`);
+    ok((await pasa(mios[1])) === null && (await q(`select garantizado as g from otp_codes where phone = $1 order by id desc limit 1`, [h]))[0].g === false, 'y a otro de la misma cuenta le queda su parte del común');
+    await q(`delete from sessions where device = $1`, [cuarto]);
     await q(`delete from otp_codes where phone = $1`, [h]);
     // Cerrar la sesión: en su aparato sigue siendo suyo; a distancia, deja de serlo en ese momento, y el código que ya había pedido no le guarda nada.
     const conoce = async (d) => { await q(`delete from otp_codes where phone = $1`, [h]); await emite(h, 'login', '900020', d); return (await q(`select conocido from otp_codes where phone = $1`, [h]))[0].conocido; };
@@ -171,6 +184,27 @@ const vivos = async (t) => (await q(`select count(*)::int as n from otp_codes wh
     const una = await salida(), ro = await AU.dispositivoAccion(u.id, una.id, 'cerrar', 'Prueba S-94'); ok(ro.ok && !(await conoce(una.d)), 'el equipo olvida un aparato del que la persona ya había salido');
     ok(!(await AU.dispositivoAccion(u.id, una.id, 'cerrar', 'Prueba S-94')).ok, 'y olvidado, no queda nada que cerrar');
     const T9 = [await salida(), await salida()], rt = await AU.cerrarSesiones(u.id, 'Prueba S-94'); ok(rt.ok && !(await conoce(T9[0].d)) && !(await conoce(T9[1].d)) && !(await conoce(GH)), '«Cerrar todas» alcanza también a esos');
+    // «Olvidar» en Privacidad: sale el aparato del que ya salió, una vez; olvidado, vuelve como nuevo; ni el de otra persona ni el de aquí.
+    const ol = await salida(), masV = await ses(ol.d); await q(`update sessions set signed_out_at = now(), salio_solo = true where id = $1`, [masV.id]); const esta = await ses(randomUUID()), lista = async () => (await perfil.aparatosSalidos(uh.id)).filter((x) => [ol.id, masV.id].includes(x.id)).length;
+    ok(await lista() === 1, 'dos salidas del mismo aparato salen en una sola línea');
+    ok(!(await perfil.olvidarAparato(randomUUID(), ol.id, esta.th)).ok && await conoce(ol.d), 'desde otra cuenta no se olvida');
+    const deAqui = await ses(ol.d); ok(await lista() === 0 && !(await perfil.olvidarAparato(uh.id, ol.id, deAqui.th)).ok && await conoce(ol.d), 'el aparato desde donde se pide no sale en la lista ni se olvida'); await q(`update sessions set signed_out_at = now(), salio_solo = true where id = $1`, [deAqui.id]);
+    ok((await perfil.olvidarAparato(uh.id, ol.id, esta.th)).ok && !(await conoce(ol.d)) && await lista() === 0 && !(await perfil.olvidarAparato(uh.id, ol.id, esta.th)).ok, '«Olvidar»: vuelve como nuevo, ya no sale y no queda nada que olvidar');
+    // En la pantalla: más de 20 salen con «Ver más», y «Olvidar» pide confirmar. Capturas en CAP_DIR.
+    { const br = await require('playwright').chromium.launch(), OUT = (process.env.CAP_DIR || ENT.S + '/cap') + '/'; require('fs').mkdirSync(OUT, { recursive: true });
+      try {
+        const de = []; for (let i = 0; i < 22; i++) de.push(await salida()); await q(`update users set first_name = 'Prueba', last_name = 'Aparatos' where id = $1`, [uh.id]);
+        const crudo = require('crypto').randomBytes(32).toString('base64url'), th = require('crypto').createHash('sha256').update(crudo).digest('hex'); await q(`insert into sessions (user_id, token_hash, expires_at, device) values ($1, $2, now() + interval '1 day', $3)`, [uh.id, th, randomUUID()]);
+        for (const [lang, pc] of [['en', true], ['es', false]]) {
+          const cx = await br.newContext(pc ? { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 } : { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await cx.addCookies([{ name: 'tl_s', value: crudo, url: ENT.B }, { name: 'tl_lang', value: lang, url: ENT.B }]);
+          const m = await cx.newPage(), v = (l) => l.filter({ visible: true }), T = lang === 'es' ? ['Dispositivos donde ya saliste', 'Olvidar', 'Ver más'] : ['Devices you signed out of', 'Forget', 'See more'];
+          await m.goto(ENT.B + '/cuenta/ajustes/privacidad'); const h2 = v(m.getByText(T[0], { exact: true })).first(); await h2.waitFor({ timeout: 20000 }); const bs = v(m.getByRole('button', { name: T[1], exact: true }));
+          ok(await bs.count() === 20, `${lang}: salen 20`); await h2.evaluate((e) => e.scrollIntoView({ block: 'start' })); await m.evaluate(() => scrollBy(0, -140)); await m.screenshot({ path: OUT + `aparatos-${lang}.png` });
+          await v(m.getByText(T[2], { exact: true })).last().click(); const total = (await perfil.aparatosSalidos(uh.id)).length; for (let i = 0; i < 40 && await bs.count() < total; i++) await new Promise((r) => setTimeout(r, 100)); ok(await bs.count() === total && total > 20, `${lang}: «${T[2]}» enseña los ${total}`);
+          if (lang === 'es') { await bs.first().click(); await v(m.getByText(/^¿Olvidar /)).first().waitFor({ timeout: 10000 }); await m.screenshot({ path: OUT + 'aparatos-olvidar.png' }); await bs.last().click();
+            for (let i = 0; i < 60 && (await perfil.aparatosSalidos(uh.id)).length === total; i++) await new Promise((r) => setTimeout(r, 200)); ok((await perfil.aparatosSalidos(uh.id)).length === total - 1, '«Olvidar» quita uno'); }
+        }
+      } finally { await br.close(); } }
     const bl = await salida(); bloqueados.push(bl.d); ok((await AU.dispositivoAccion(u.id, bl.id, 'bloquear', 'Prueba S-94')).ok && (await AU.dispositivoAccion(u.id, bl.id, 'desbloquear', 'Prueba S-94')).ok && !(await conoce(bl.d)), 'bloqueado y desbloqueado, vuelve como nuevo');
     const nv = await salida(), aca = await salida(), h2 = tel(), PT = cargar('apps/web/lib/perfil.ts', { './db': D, './avisos': { avisarTelefono: async () => undefined }, './cuenta': { normalizarTelefono: (t) => t, consumirCodigo: async () => 'ok', dispositivo: async () => aca.d } });
     const rc = await PT.cambiarTelefono({ id: u.id, phone: h, lang: 'es' }, h2, '000000'), con2 = async (d) => { await q(`delete from otp_codes where phone = $1`, [h2]); await emite(h2, 'login', '900050', d); return (await q(`select conocido from otp_codes where phone = $1`, [h2]))[0].conocido; };

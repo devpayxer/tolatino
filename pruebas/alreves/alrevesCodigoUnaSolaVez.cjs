@@ -4,6 +4,13 @@ const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos 
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'codigoUnaSolaVez', L = 'apps/web/lib/codigos.ts', C = 'apps/web/lib/cuenta.ts';
 const casos = [
+  [G, L, "and not garantizado)::int as juntos", ")::int as juntos"],
+  [G, L, " || (x?.mia ?? 0) >= TOPES.conocido.dia / 2;", ";"],
+  [G, L, "(x?.hora ?? 0) > 0 || (x?.gar", "(x?.gar"],
+  [G, L, "MAX_GARANTIZADOS_DIA = 3", "MAX_GARANTIZADOS_DIA = 30"],
+  [G, L, "    q.porGarantia?.(); return null;", "    return null;"],
+  [G, 'apps/web/lib/perfil.ts', "s.device is distinct from a.este and (signed_out_at is null or salio_solo)", "(signed_out_at is null or salio_solo)"],
+  [G, 'apps/web/lib/perfil.ts', "where s.user_id = $2 and s.device = a.otro and", "where s.device = a.otro and"],
   [G, L, "    await candado(c, \"tel\", x.tel);\n", ""],
   [G, L, "    if (tope || !x.aparato) return tope;\n", ""],
   [G, L, "and purpose = $2 and aparato = $3 and used_at is null`, [x.tel", "and purpose = $2 and ($3 = $3) and used_at is null`, [x.tel"],

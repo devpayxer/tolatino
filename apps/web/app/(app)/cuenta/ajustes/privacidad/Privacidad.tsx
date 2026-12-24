@@ -5,11 +5,11 @@
 import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import type { sesionesDe } from "@/lib/perfil";
+import type { aparatosSalidos, sesionesDe } from "@/lib/perfil";
 import type { misLlaves } from "@/lib/llaves/llaves";
 import { agregarLlave, llaveDisponible } from "@/lib/nativo/llave";
 import { metodoLlave } from "@/app/entrar/HojaLlave";
-import { llaveQuitar, sesionCerrar } from "../../acciones-perfil";
+import { aparatoOlvidar, llaveQuitar, sesionCerrar } from "../../acciones-perfil";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../../Marco";
 import { DEF_APPS } from "@/lib/app-nativa-comun";
 import { vozGuardar } from "../../../buscar/acciones";
@@ -17,6 +17,8 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 
 type S = Awaited<ReturnType<typeof sesionesDe>>;
 type K = Awaited<ReturnType<typeof misLlaves>>;
+type A = Awaited<ReturnType<typeof aparatosSalidos>>;
+const DE = 20; // de cuántos en cuántos salen las sesiones y los dispositivos
 /* 9m · El rótulo de una sesión de una app (L1181): «iPhone · To'Latino 1.0 (12)» (la app, su versión y su build); «Este …» si es esta. */
 const APPN: Record<string, string> = Object.fromEntries(DEF_APPS.map((a) => [a.key, a.nombre.es]));
 const rotulo = (x: { ua: string | null; app: string; plat: string; ver: string | null; build: number | null; esta: boolean }, es: boolean) => {
@@ -30,7 +32,8 @@ const disp = (ua: string | null, es: boolean) => {
   const so = /iPhone|iPad/.test(u) ? "iPhone" : /Android/.test(u) ? "Android" : /Mac OS X/.test(u) ? "Mac" : /Windows/.test(u) ? "Windows" : /Linux/.test(u) ? "Linux" : "";
   return { t: so ? `${nav} · ${so}` : nav, tel: /iPhone|Android/.test(u) };
 };
-export function Privacidad({ s, es, yo, llaves = [], agregar = false, voz = null }: { s: S; es: boolean; yo: Yo; llaves?: K; agregar?: boolean; voz?: boolean | null }) {
+export function Privacidad({ s, es, yo, llaves = [], agregar = false, voz = null, salidos = [] }: { s: S; es: boolean; yo: Yo; llaves?: K; agregar?: boolean; voz?: boolean | null; salidos?: A }) {
+  const [verS, setVerS] = useState(DE), [verA, setVerA] = useState(DE);
   const [vozOn, setVozOn] = useState<boolean>(voz === true);
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi();
@@ -51,6 +54,10 @@ export function Privacidad({ s, es, yo, llaves = [], agregar = false, voz = null
     yes: E2("Quitar", "Remove"), onYes: async () => { const r = await llaveQuitar(id).catch(() => null); ui.setHoja(null); ui.toast(r?.ok ? E2("Quitamos esa llave.", "That passkey was removed.") : r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo.", "Could not do it.")); refrescar(router); } });
   const visto = (iso: string) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: yo.tz, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
   const cerrar = async (id: string) => { const r = await sesionCerrar(id).catch(() => null); if (r?.ok) { ui.toast(E2("Cerramos esa sesión.", "That session was signed out.")); refrescar(router); } else ui.toast(r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo.", "Could not do it.")); };
+  const olvidar = (id: string, nombre: string) => ui.setHoja({ title: E2(`¿Olvidar ${nombre}?`, `Forget ${nombre}?`), peligro: true,
+    sub: E2("Deja de contar como tuyo. Para volver a entrar ahí se pide el código como en un dispositivo nuevo. Si guardaste una llave de acceso ahí, quítala también, arriba.", "It no longer counts as yours. To sign in there again, the code is requested as on a new device. If you saved a passkey there, remove it too, above."),
+    yes: E2("Olvidar", "Forget"), onYes: async () => { const r = await aparatoOlvidar(id).catch(() => null); ui.setHoja(null); ui.toast(r?.ok ? E2("Olvidamos ese dispositivo.", "That device was forgotten.") : r && !r.ok ? (es ? r.msg.es : r.msg.en) : E2("No se pudo.", "Could not do it.")); refrescar(router); } });
+  const mas = (key: string, quedan: number, on: () => void) => (quedan > 0 ? [{ key, ic: "plus", t: E2("Ver más", "See more"), s: E2(`QUEDAN ${quedan}`, `${quedan} LEFT`), chev: true, on }] : []);
   const B: (Bloque | null)[] = [
     { type: "sec", t: E2("Quién te ve", "Who sees you"), fs: "14px", mt: "0" },
     { type: "rows", rows: [
@@ -69,8 +76,13 @@ export function Privacidad({ s, es, yo, llaves = [], agregar = false, voz = null
       x: E2("Tu voz la convierte en texto el reconocimiento de tu teléfono o de tu navegador: Apple o Google la procesan en sus servidores, no To'Latino. A To'Latino solo llega el texto que buscas; nunca guardamos tu voz.", "Your phone's or browser's speech recognition turns your voice into text: Apple or Google process it on their servers, not To'Latino. To'Latino only gets the text you search; we never keep your voice."),
       tog: vozOn, onTog: () => { const n = !vozOn; setVozOn(n); void vozGuardar(n).then((r) => { if (!r.ok) setVozOn(!n); else ui.toast(n ? E2("Buscar con la voz, encendido.", "Search by voice on.") : E2("Buscar con la voz, apagado.", "Search by voice off.")); }); } }] },
     { type: "sec", t: E2("Sesiones abiertas", "Open sessions"), s: `${s.length}`, fs: "14px" },
-    { type: "rows", rows: s.map((x) => { const d = disp(x.ua, es); return { key: x.id, ic: d.tel || x.plat !== "web" ? "phone" : "globe", t: rotulo(x, es), tag: x.esta ? [E2("ESTA", "THIS ONE"), "signal"] as [string, string] : null,
-      s: `${E2("ÚLTIMA VEZ ", "LAST SEEN ")}${visto(x.visto).toUpperCase()}`, acts: x.esta ? undefined : [[E2("Cerrar", "Sign out"), "secondary", () => void cerrar(x.id)]] as [string, string, () => void][] }; }) },
+    { type: "rows", rows: [...s.slice(0, verS).map((x) => { const d = disp(x.ua, es); return { key: x.id, ic: d.tel || x.plat !== "web" ? "phone" : "globe", t: rotulo(x, es), tag: x.esta ? [E2("ESTA", "THIS ONE"), "signal"] as [string, string] : null,
+      s: `${E2("ÚLTIMA VEZ ", "LAST SEEN ")}${visto(x.visto).toUpperCase()}`, acts: x.esta ? undefined : [[E2("Cerrar", "Sign out"), "secondary", () => void cerrar(x.id)]] as [string, string, () => void][] }; }), ...mas("ses-mas", s.length - verS, () => setVerS(verS + DE))] },
+    // S-94 · Donde ya saliste: siguen siendo conocidos (ahí el código llega aunque otros gasten los suyos) hasta que los olvidas.
+    salidos.length ? { type: "sec", t: E2("Dispositivos donde ya saliste", "Devices you signed out of"), s: `${salidos.length}`, fs: "14px" } : null,
+    salidos.length ? { type: "rows", rows: [...salidos.slice(0, verA).map((x) => { const t = rotulo({ ...x, esta: false }, es); return { key: `apa-${x.id}`, ic: disp(x.ua, es).tel || x.plat !== "web" ? "phone" : "globe", t, s: `${E2("SALISTE ", "SIGNED OUT ")}${visto(x.visto).toUpperCase()}`,
+      acts: [[E2("Olvidar", "Forget"), "secondary", () => olvidar(x.id, t)]] as [string, string, () => void][] }; }), ...mas("apa-mas", salidos.length - verA, () => setVerA(verA + DE))] } : null,
+    salidos.length ? { type: "note", tone: "info", ic: "shield", s: E2("Recordamos estos dispositivos para que tu código te llegue aunque otra persona gaste intentos con tu número. Si uno ya no es tuyo, olvídalo.", "We remember these devices so your code still reaches you even if someone else uses up attempts with your number. If one is no longer yours, forget it.") } : null,
     { type: "sec", t: E2("Tus datos", "Your data"), fs: "14px" },
     { type: "rows", rows: [
       // 9d · Descargar mis datos (un ZIP con lo tuyo, 24 horas) y Términos que aceptaste (con su versión y su fecha).
