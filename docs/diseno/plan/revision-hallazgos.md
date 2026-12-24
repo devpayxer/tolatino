@@ -1164,12 +1164,12 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 
 Dónde: `/fiesta/F-…` › Cancelar la fecha, teléfono ES y computadora EN. Pasos: 1) la hoja dice «es gratis»; 2) vence el plazo; 3) «Sí, cancelar». Se ve: no cancela, y eso está bien, pero la hoja se cierra, el error sale arriba, fuera de la vista en el teléfono, y al abrirla otra vez sigue diciendo «es gratis». Debería enseñar el costo nuevo y volver a preguntar, como en citas. Código: `apps/web/app/(app)/fiesta/[num]/FiestaEstado.tsx:30`.
 
-**Comprobación:** visto en F-5103 y F-5106, dos veces en cada una; confirmado en el código.
+**Comprobación:** visto en F-5103 y F-5106, dos veces en cada una; confirmado en el código. Arreglado en `claude/carril-fiestas` (84566f1d2, Paquete 6), sin servir.
 
 ### FIE-2 · Un negocio de fiestas sin Cobros dice «No pide» depósito y, al lado, que se retiene · se nota
 
 Dónde: ficha de `dj-el-cibaeno`, teléfono ES y computadora EN. Código: textos fijos en `apps/web/app/(app)/n/[id]/Fiesta.tsx:247`, `:249`, `:250` y `:254`.
 
-**Comprobación:** visto dos veces; confirmado en el código. Misma clase que AUT-43.
+**Comprobación:** visto dos veces; confirmado en el código. Misma clase que AUT-43. Arreglado en `claude/carril-pais` (8bbad7222), sin servir.
 
 De Fiestas FI-1a pasa lo demás que se miró: la política antes de la tarjeta, cancelar a tiempo, arrepentirse, cancelar tarde y conservar la política de lo ya pedido (F-5101 a F-5106). No se probaron el día de la fiesta ni lo que hace el equipo.
