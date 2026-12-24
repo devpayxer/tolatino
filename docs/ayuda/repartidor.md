@@ -50,6 +50,7 @@ después de avisar, entrégalo como siempre.
 |---|---|
 | Falta una de las tres | El botón no se enciende y dice cuál falta. |
 | Tu app no te deja llamar a ese cliente | «Nadie abre» no se puede completar: usa **Reportar un problema**. El negocio puede cerrarlo como «No pudimos llevarlo». |
+| El negocio lo cierra sin entregar y ya lo llevabas | Te avisamos: **devuélvelo al local**. |
 | Se dañó o tuviste un accidente | **Reportar un problema**. No hace falta esperar ni llamar. |
 | Lleva alcohol | No sale «Nadie abre»: sigue la revisión de la identificación. |
 | El pedido pasó de otro repartidor a ti | Cuenta lo que hiciste tú, no lo que hizo el otro. |
@@ -141,6 +142,7 @@ dashboard. If someone answers afterwards, deliver it as usual.
 |---|---|
 | One of the three is missing | The button stays off and says which one. |
 | Your app does not let you call that customer | "No one answers" cannot be completed: use **Report a problem**. The business can close it as "We could not deliver it". |
+| The business closes it undelivered and you already had it | We tell you: **take it back to the store**. |
 | It was damaged or you had an accident | **Report a problem**. No need to wait or call. |
 | It has alcohol | "No one answers" does not show: the ID check applies. |
 | The order moved from another driver to you | What you did counts, not what the other driver did. |
