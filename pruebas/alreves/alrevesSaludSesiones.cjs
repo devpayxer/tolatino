@@ -16,6 +16,7 @@ const casos = [
   [AC, '"cita.sesion", { cita: numero }', '"cita.sesion", { cita: numero, n }', 'no cuántas sesiones van'],
   ['apps/web/lib/citas-panel.ts', 'sal: d.rubro === "salud" && !soloLectura() ?', 'sal: d.rubro === "salud" ?', 'no ve la sesión'],
   ['apps/web/lib/salud-faltas.ts', 'import "server-only";', 'import "server-only";\nexport const otra = "details->>sesEs";', 'solo se toca en lib/salud-sesiones.ts'],
+  [L, 's.n > 1 && sinSeguro ?', 's.n > 1 ?', 'solo a quien paga sin seguro'],
   [CS, 'const sinSeg = sigue ? null : sinSeguroDe(it)', 'const sinSeg = sinSeguroDe(it)', 'no lo suman otra vez'],
 ];
 let bien = 0;

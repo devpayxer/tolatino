@@ -23,10 +23,10 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
   el consultorio; la app no lo guarda.
 
 ## Paquetes de sesiones
-- En un paquete (terapia, ajustes, un programa de varias semanas) tu cita dice **qué sesión es**: «3 de 6 de tu paquete». Al pedir la siguiente te decimos cuál sería, y el precio que ves
+- En un paquete (terapia, ajustes, un programa de varias semanas) tu cita dice **qué sesión es**: «3 de 6 de tu paquete». Al pedir la siguiente te decimos cuál sería, y, si pagas sin seguro, el precio
   es del paquete completo, no de cada sesión.
 - Cuentan las citas de ese paquete que hiciste o tienes pedidas. **Cancelar una o no llegar no la suma** en la app; si el consultorio la descuenta, te lo dice el consultorio.
-- Si hiciste alguna sin la app, el consultorio corrige el número. El paquete se paga en el consultorio, y qué pasa con las que no uses lo decide el consultorio: pregúntalo antes de pagar.
+- Si hiciste alguna sin la app, o tienes dos hijos con el mismo paquete, el consultorio corrige el número. El paquete se paga en el consultorio, y qué pasa con las que no uses lo decide el consultorio: pregúntalo antes de pagar.
 
 ## Tu privacidad
 - **El motivo** lo ve solo el consultorio de esa cita; nunca sale en reseñas.
@@ -101,9 +101,9 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 
 ### Session packages
 - In a package (therapy, adjustments, a program of several weeks) your visit says **which session it is**: "3 of 6 in your package". When you book the next one we tell you which it
-  would be, and the price you see is for the whole package, not for each session.
+  would be, and, if you pay without insurance, the price is for the whole package, not for each session.
 - The visits from that package you had or have booked count. **Canceling one or not showing up does not add it** in the app; if the clinic takes it off your package, the clinic tells you.
-- If you had any without the app, the clinic fixes the number. The package is paid at the clinic, and what happens with the ones you do not use is up to the clinic: ask before you pay.
+- If you had any without the app, or two children have the same package, the clinic fixes the number. The package is paid at the clinic, and what happens with the ones you do not use is up to the clinic: ask before you pay.
 
 ### Your privacy
 - **The reason** is seen only by the clinic of that appointment; it never appears in reviews.

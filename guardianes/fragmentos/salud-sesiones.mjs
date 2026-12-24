@@ -15,7 +15,7 @@ export function saludSesiones({ readFileSync, existsSync, codigo, falla, sinCome
   if (!/sesionDe\(\{ userId, negocio: r\.biz, numero: r\.numero, det: r\.det \}\)/.test(sinComent(CI))) falla(G, CI, 0, "la persona ve la cuenta de sus propias citas");
   // (2)
   if (!/ponerAcceso\(c, \{ negocio \}\)/.test(po) || !/where o\.business_id = \$1 and o\.number = \$2 and \$\{CUENTA\}/.test(po)) falla(G, L, 0, "la corrige solo el consultorio de esa cita, y solo en una que cuenta");
-  if (!/\(o\.status = 'confirmed' or o\.done_at > now\(\) - interval '30 days'\)/.test(po) || !/\$3::int <= \(o\.details->>'ses'\)::int/.test(po) || !/Number\.isInteger\(n\) && n >= 1/.test(po)) falla(G, L, 0, "se corrige en una cita confirmada o hasta 30 días después, entre la 1 y el total");
+  if (!/\(o\.status = 'confirmed' or o\.done_at > now\(\) - interval '30 days'\)/.test(po) || !/\$3::int <= \(o\.details->>'ses'\)::int/.test(po) || !/Number\.isInteger\(n\) && n >= 1 && n <= 60/.test(po)) falla(G, L, 0, "se corrige en una cita confirmada o hasta 30 días después, entre la 1 y el total");
   const fn = /export async function citaSesion\([\s\S]*?\n\}/.exec(ac)?.[0] ?? "";
   if (!/const a = await entrar\(id\);\s*if \(!a \|\| a\.negocio\.category_id !== "NEG-SALUD"\) return SIN_ACCESO;/.test(fn) || !/sesionPoner\(a\.negocio\.id,/.test(fn)) falla(G, AC, 0, "corregir la sesión pide el permiso del panel de ese consultorio");
   // (3)
@@ -24,5 +24,6 @@ export function saludSesiones({ readFileSync, existsSync, codigo, falla, sinCome
   if (!/sal: d\.rubro === "salud" && !soloLectura\(\) \?/.test(sinComent(CP))) falla(G, CP, 0, "el equipo de To'Latino no ve la sesión");
   for (const f of codigo) if (/^apps\/web\/.*\.tsx?$/.test(f) && f !== L && /sesEs\b/.test(readFileSync(f, "utf8"))) falla(G, f, 0, "la sesión corregida solo se toca en lib/salud-sesiones.ts");
   // (5)
-  if (!/sigue = !!ses && ses\.n > 1;/.test(cs) || !/const sinSeg = sigue \? null : sinSeguroDe\(it\), total = acc \? 0 : sinSeg \?\? 0;/.test(cs)) falla(G, CS, 0, "el precio del paquete va en la primera sesión: las que siguen no lo suman otra vez");
+  if (!/precioDeSesion = [^\n]*s\.n > 1 && sinSeguro \?/.test(t)) falla(G, L, 0, "«Del paquete» se dice solo a quien paga sin seguro y no va en la primera");
+  if (!/sigue = !!ses\?\.sigue;/.test(cs) || !/const sinSeg = sigue \? null : sinSeguroDe\(it\), total = acc \? 0 : sinSeg \?\? 0;/.test(cs)) falla(G, CS, 0, "el precio del paquete va en la primera sesión: las que siguen no lo suman otra vez");
 }

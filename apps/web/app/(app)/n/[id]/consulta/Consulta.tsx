@@ -170,7 +170,7 @@ export function Consulta({ van = {}, sa, svcId, con0, seg0, why0 = null, notaDia
   const filas: [string, string][] = [...(conSeg ? [[E2("SEGURO", "INSURANCE"), segRef ? nombreSeguro(segRef, sa.cat, es) : "—"], [E2("PACIENTE", "PATIENT"), PARA.find((z) => z[0] === para)?.[es ? 1 : 2] ?? "—"]] as [string, string][] : [[E2("PARA", "FOR"), E2("Tu mascota", "Your pet")] as [string, string]]), [E2("CUÁNDO", "WHEN"), cuandoL],
     [E2("CON", "WITH"), prof?.nombre ?? E2("El primero libre", "First available")], [E2("IDIOMA", "LANGUAGE"), hablaEs ? E2("Español", "Spanish") : !prof && sa.h.langs.includes("es") ? E2("Hay quien habla español", "Someone speaks Spanish") : `${E2("Inglés", "English")}${interp ? E2(" · pides intérprete", " · you ask for an interpreter") : ""}`],
     [E2("DÓNDE", "WHERE"), tele ? E2("Por video · acuerdas el enlace por Mensajes", "By video · you agree on the link in Messages") : sa.negocio.direccion ?? (sa.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : sa.negocio.nombre)]];
-  const sesion = van[para] ?? null; // DO-7 · sigue un paquete: el precio es de todas sus sesiones, no de esta
+  const sesion = van[para] ?? null, delPaquete = !!sesion && !s.gratis && !(cp?.ok && !cp.sinSeguro); // DO-7 · sigue un paquete y paga sin seguro: el precio es de todas sus sesiones, no de esta
   const resumen = (
     <div className={`overflow-hidden ${caja}`}>
       <div className="border-b border-ink/[.07] px-[15px] py-3.5"><div className={K}>{E2("TU CITA", "YOUR VISIT")}</div><div className="mt-[5px] font-display text-[15px] font-extrabold leading-[1.2] tracking-[-0.02em]">{nm(s.name)} · {sa.negocio.nombre}</div></div>
@@ -180,14 +180,14 @@ export function Consulta({ van = {}, sa, svcId, con0, seg0, why0 = null, notaDia
   const pago = (
     <div className={`flex flex-col gap-3 p-4 ${caja}`}>
       <div className="flex items-baseline justify-between gap-3"><span className={K}>{E2("PRECIO", "PRICE")}</span><span className="font-display text-[18px] font-extrabold">{P.l}</span></div>
-      {sesion && <div data-pieza="sesion" className="rounded-[12px] bg-action/[.07] px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-action-hover">{E2(`Sería tu sesión ${sesion.n} de ${sesion.de}. El precio es del paquete completo, no de cada sesión.`, `This would be session ${sesion.n} of ${sesion.de}. The price is for the whole package, not for each session.`)}</div>}
+      {sesion && <div data-pieza="sesion" className="rounded-[12px] bg-action/[.07] px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-action-hover">{E2(`Sería tu sesión ${sesion.n} de ${sesion.de}.`, `This would be session ${sesion.n} of ${sesion.de}.`)}{delPaquete ? E2(" El precio es del paquete completo, no de cada sesión.", " The price is for the whole package, not for each session.") : ""}</div>}
       {P.s && <div className="text-right font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{P.s}</div>}
       {pideSin && <div className="rounded-[12px] bg-pro/[.14] px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-pro-ink">{cp!.t}{E2(". Elegiste pagar el precio sin seguro.", ". You chose to pay the uninsured price.")}</div>}
       {precioSePregunta(s, P) && <div data-pieza="precio-se-pregunta" className="rounded-[12px] bg-pro/[.14] px-3 py-2.5 text-[12px] font-semibold leading-[1.5] text-pro-ink">{E2(`Este servicio no tiene precio puesto. ${Sitio} te lo dice: pregúntalo antes de ir. En la app no se cobra nada.`, `This service has no price set. ${Sitio} tells you: ask before you go. Nothing is charged in the app.`)}</div>}
       <div className="border-t border-ink/[.07] pt-3"><div className={K}>{E2("CÓMO SE PAGA", "HOW YOU PAY")}</div>
         <div className="mt-2 flex justify-between gap-3 text-[13px] font-bold"><span>{E2("Hoy, al enviar", "Today, when you send")}</span><span>{E2("Nada", "Nothing")}</span></div>
         <div className="text-[11.5px] font-medium text-ink/60">{E2("No se cobra nada al pedir la cita.", "Nothing is charged when you request.")}</div>
-        <div className="mt-2 flex justify-between gap-3 text-[13px] font-bold"><span>{conSeg ? E2("En la consulta", "At the visit") : E2("Ese día", "That day")}</span><span>{sesion ? E2("Del paquete", "Part of the package") : P.l}</span></div>
+        <div className="mt-2 flex justify-between gap-3 text-[13px] font-bold"><span>{conSeg ? E2("En la consulta", "At the visit") : E2("Ese día", "That day")}</span><span>{delPaquete ? E2("Del paquete", "Part of the package") : P.l}</span></div>
         <div className="text-[11.5px] font-medium text-ink/60">{P.declarado || P.copago ? E2(`Lo confirma ${sitio} con tu seguro.`, `${Sitio} confirms it with your insurance.`) : E2("Se paga en el local.", "Paid in person.")}</div></div>
     </div>
   );
@@ -233,7 +233,7 @@ export function Consulta({ van = {}, sa, svcId, con0, seg0, why0 = null, notaDia
             <div className="flex min-w-0 flex-1"><Button block disabled={!okPaso || ocupado} onClick={sigue}>{paso === 2 ? (ocupado ? E2("Enviando…", "Sending…") : enviarL) : E2("Continuar", "Continue")}</Button></div>
           </div>
           {!okPaso && falta && <div className="mt-[9px] text-center font-mono text-[9.5px] font-semibold tracking-[0.1em] text-pro-ink">{falta.toUpperCase()}</div>}
-          {paso === 2 && <div className="mt-[7px] text-center font-mono text-[9px] font-semibold tracking-[0.08em] text-ink/60">{(sesion ? E2(`SESIÓN ${sesion.n} DE ${sesion.de} DE TU PAQUETE`, `SESSION ${sesion.n} OF ${sesion.de} IN YOUR PACKAGE`) : `${E2("EN LA CONSULTA: ", "AT THE VISIT: ")}${P.l}`).toUpperCase()}</div>}
+          {paso === 2 && <div className="mt-[7px] text-center font-mono text-[9px] font-semibold tracking-[0.08em] text-ink/60">{(sesion && delPaquete ? E2(`SESIÓN ${sesion.n} DE ${sesion.de} DE TU PAQUETE`, `SESSION ${sesion.n} OF ${sesion.de} IN YOUR PACKAGE`) : `${E2("EN LA CONSULTA: ", "AT THE VISIT: ")}${P.l}`).toUpperCase()}</div>}
         </div>
       </div>
       <div data-screen-label="APP-NEG-SALUD-BOOKING · desktop" className="mx-auto hidden max-w-[1180px] px-[30px] pb-[60px] pt-[22px] lg:block">

@@ -167,11 +167,12 @@ export async function citaPanel(negocio: string, numero: string): Promise<CitaPa
         totalDias: await valor("sp_total_escrito_dias") }; // 9n-5 · cuánto vale el total que se manda (Configuración)
     })() : null,
     sal: d.rubro === "salud" && !soloLectura() ? await (async () => {
-      const z = r.det as { seguro?: { kind?: string; acepta?: boolean; last4?: string | null; nombre?: Bi }; para?: string; tele?: boolean; precio?: Bi };
+      const z = r.det as { seguro?: { kind?: string; acepta?: boolean; last4?: string | null; nombre?: Bi }; para?: string; tele?: boolean; precio?: Bi; gratis?: boolean };
+      const S = await import("./salud-sesiones"), ses = await S.sesionDe({ userId: r.uid, negocio, numero: r.numero, det: r.det }); // DO-7 · qué sesión del paquete es
       const p = (await qAcceso<{ reason: string | null; note_enc: Buffer | null; interp: boolean }>({ negocio }, `select reason, note_enc, interp from op_private where operation_id = $1::bigint`, [r.id])).rows[0];
       const vo = (await qAcceso<ProximaPanel>({ negocio }, `select p.follow_on::text as fecha, ${PUEDE_MARCAR} and p.follow_sent_at is null as puede from operations o left join op_private p on p.operation_id = o.id where o.id = $1::bigint`, [r.id])).rows[0];
       return { seguro: z.seguro?.nombre ?? { es: "", en: "" }, acepta: !!z.seguro?.acepta, ninguno: z.seguro?.kind === "none", last4: z.seguro?.last4 ?? null, para: z.para ?? "yo",
-        motivo: !soloLectura() ? p?.reason ?? null : null, nota: !soloLectura() ? descifrar(p?.note_enc) : null, interp: !!p?.interp, volver: vo ?? { fecha: null, puede: false }, ses: await (await import("./salud-sesiones")).sesionDe({ userId: r.uid, negocio, numero: r.numero, det: r.det }), tele: !!z.tele, precio: z.precio ?? { es: "", en: "" },
+        motivo: !soloLectura() ? p?.reason ?? null : null, nota: !soloLectura() ? descifrar(p?.note_enc) : null, interp: !!p?.interp, volver: vo ?? { fecha: null, puede: false }, ses, tele: !!z.tele, precio: S.precioDeSesion(z.precio ?? { es: "", en: "" }, ses, !z.seguro?.acepta && !z.gratis),
         segH: await valor("sp_seguro_guardar_h") }; // 9n-5 · cuánto se guarda la hora con «No aceptamos su seguro» (Configuración)
     })() : null,
     of: d.veh || d.casa || d.rubro === "auto" || r.resp?.length || (r.det as { mayor?: unknown }).mayor ? { mayor: Number((r.det as { mayor?: unknown }).mayor) || null, veh: d.veh?.t ?? null, mi: d.veh?.mi ?? null, hogar: !!d.casa, casa: d.casa ? await direccionCita(db(), { negocio, opId: r.id }) : null, inq: d.casa?.tenure === "inq", w: d.w ?? null, win: d.win ?? null, luces: d.luces ?? [], area: d.area ?? null, piezas: !!d.piezas,

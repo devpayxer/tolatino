@@ -135,7 +135,7 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     const pagoSin = !acc && seg.kind !== "none" && !s.gratis; // lo gratis no tiene precio que elegir
     if (pagoSin && f.pagoSin !== true) { await c.query("rollback"); return no(`${x.name} no acepta tu seguro. Elige pagar el precio sin seguro u otro lugar.`, `${x.name} does not take your insurance. Choose to pay the uninsured price or another place.`, { seguro: true }); }
     const P0 = precioSalud(it, cl, seg, true), P1 = precioSalud(it, cl, seg, false);
-    const frase = (es: boolean) => { const N = precioSinSeguro(it, es); return `${sigue ? (es ? "Del paquete · " : "Part of the package · ") : ""}${N.l}${N.s ? ` · ${N.s}` : ""}`; }; // la que queda si sigue sin seguro
+    const frase = (es: boolean) => { const N = precioSinSeguro(it, es); return `${N.l}${N.s ? ` · ${N.s}` : ""}`; }; // la que queda si sigue sin seguro
     const dur = Math.max(15, s.dur);
     const h = huecos(x, P.cand, i, dur, 0, P.occ).filter(filtroHoy(x, i, s.k === "tele")).find((z) => z.m === m);
     if (!h?.free || !h.who) { await c.query("rollback"); return no("Esa hora ya no está libre. Elige otra.", "That time is no longer open. Pick another.", { hora: true }); }
@@ -143,7 +143,7 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }
     // Lo que paga sin seguro (null = el consultorio no lo dijo). Nada se cobra en la app: con seguro, o sin precio dicho, el total queda en 0 y la pantalla enseña el texto.
     // DO-7 · El precio del paquete es de todas sus sesiones: solo la primera lo lleva.
-    const ses = s.k === "pack" && s.ses ? await sesionQueSigue(c, userId, negocio, s.id, s.ses, para) : null, sigue = !!ses && ses.n > 1;
+    const ses = s.k === "pack" && s.ses ? await sesionQueSigue(c, userId, negocio, s.id, s.ses, para, (await c.query<{ t: number }>(`select extract(epoch from ($1::date + make_interval(mins => $2::int)) at time zone $3)::float8 as t`, [fecha(x.hoy, i), m, x.tz])).rows[0]!.t) : null, sigue = !!ses?.sigue;
     const sinSeg = sigue ? null : sinSeguroDe(it), total = acc ? 0 : sinSeg ?? 0;
     // Con un seguro que revisar, la cita espera al consultorio aunque confirme solo: «confirmada» no se dice de algo que nadie miró.
     const auto = x.pol.auto && !acc, ymd = fecha(x.hoy, i);
@@ -151,7 +151,7 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     const det = {
       ...(s.gratis ? { gratis: true } : {}), ...(esDesde(it) ? { esc: true } : {}), rubro: "salud", svc: s.name, svcId: s.id, k: s.k, tele: s.k === "tele", para, ...(tipo !== "consulta" ? { tipo } : {}), sms: f.sms !== false, cualquiera: f.con === "any",
       seguro: { kind: seg.kind, insurer: seg.insurer, plan: seg.plan, last4: seg.last4, acepta: acc, ...(pagoSin ? { pagoSin: true } : {}), nombre: { es: nombreSeguro(seg, cat, true, H.st), en: nombreSeguro(seg, cat, false, H.st) } },
-      ...(s.k === "pack" && s.ses ? { ses: s.ses } : {}), precio: sigue && !acc ? { es: frase(true), en: frase(false) } : { es: `${P0.l}${P0.s ? ` · ${P0.s}` : ""}`, en: `${P1.l}${P1.s ? ` · ${P1.s}` : ""}` }, precioSin: { es: frase(true), en: frase(false) }, sinSeg, sinid: H.sinid,
+      ...(s.k === "pack" && s.ses ? { ses: s.ses } : {}), precio: { es: `${P0.l}${P0.s ? ` · ${P0.s}` : ""}`, en: `${P1.l}${P1.s ? ` · ${P1.s}` : ""}` }, precioSin: { es: frase(true), en: frase(false) }, sinSeg, sinid: H.sinid,
     };
     const op = (await c.query<{ id: string }>(
       `${PLAZO_CITA("$3", EN("$7", "$8", "$9"))}
