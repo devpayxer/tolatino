@@ -6,6 +6,7 @@ import { cobrarOperacion, pagoDe, repararPagos, soltarRetencion, vendidoHoy, typ
 import { alergiaEspera, CONTESTA, errorAlergia, responderPeticion } from "./alergia-pedido";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { qAcceso } from "./acceso-db";
+import { COBRO_ABIERTO } from "./reparto-comun";
 import { textoParteFuera } from "./partes-vivas";
 import { vistaSoltada } from "./devolucion-cancelar";
 import type { Lang } from "./idioma";
@@ -460,6 +461,8 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
     if (msg) return { ok: false as const, msg };
     const al = errorAlergia(e);
     if (al) return { ok: false as const, msg: al };
+    // 0829 · Un repartidor dice que ya cobró este pedido: primero se decide (lo impide la base; aquí se dice).
+    if ((e as { hint?: string })?.hint === "cobro_abierto") return { ok: false as const, msg: COBRO_ABIERTO };
     throw e;
   }).then(async (r) => {
     // P-2 · Aceptar un encargo: cobra, avisa con su fecha y, si la tarjeta dice que no, el encargo no queda aceptado.
