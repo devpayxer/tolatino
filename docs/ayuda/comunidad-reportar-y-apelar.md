@@ -11,7 +11,8 @@ Versión: 23 nov 2026. Audiencia: vecino. Tema: comunidad._
   - Lo que reportas **deja de verse solo para ti**. Los demás lo siguen viendo mientras una persona de To'Latino decide.
   - Si reportas **a una persona** (desde su perfil), dejas de ver lo que publica (queda silenciada para ti; lo puedes deshacer en Mi
     cuenta › Vecinos).
-  - **Nadie sabe que fuiste tú.** Cuando decidimos, te llega «Revisamos tu reporte» con el resultado.
+  - **Nadie sabe que fuiste tú.** Cuando decidimos, te llega «Revisamos tu reporte» con el resultado. De una persona o una conversación te decimos si
+    tomamos medidas, si no encontramos una falta a las reglas o que cerramos el caso; nunca qué medida fue, por privacidad.
 - **Cuando To'Latino oculta algo tuyo** (publicación, comentario, mensaje o foto) o **te sanciona**, te llega un aviso con **el motivo**
   («Ocultamos tu comentario: …») y **Apelar**. Lo oculto lo sigues viendo tú, con el motivo. Nada se borra.
 - **Apelar:** desde el aviso o Mi cuenta › Avisos de moderación. Escribe por qué crees que es un error (**20 a 500 letras**) → «Recibimos
@@ -71,7 +72,8 @@ Versión: 23 nov 2026. Audiencia: vecino. Tema: comunidad._
   to 300 characters; «If someone is in danger right now, call 911.») → **«You won't see it anymore. We review it within 48 h.»**
   - What you report **stops showing, only for you**. Everyone else keeps seeing it while a To'Latino person decides.
   - If you report **a person** (from their profile), you stop seeing what they post (they are muted for you; you can undo it in My account › Neighbors).
-  - **Nobody knows it was you.** When we decide, you get «We reviewed your report» with the result.
+  - **Nobody knows it was you.** When we decide, you get «We reviewed your report» with the result. For a person or a conversation we tell you whether we
+    took action, found nothing that breaks the rules, or closed the case; never what the action was, for privacy.
 - **When To'Latino hides something of yours** (post, comment, message or photo) or **sanctions you**, you get a notice with **the reason** («We hid your
   comment: …») and **Appeal**. You still see what is hidden, with the reason. Nothing is deleted.
 - **Appeal:** from the notice or My account › Moderation notices. Write why you think it is a mistake (**20 to 500 characters**) → «We received your appeal.

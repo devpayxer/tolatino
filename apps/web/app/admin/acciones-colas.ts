@@ -14,6 +14,7 @@ import { avisar, avisarNegocio } from "@/lib/avisos";
 import { diaReal, LIC_CAMBIO, LIC_MOTIVO, LIC_SIN_FECHA, motivoLic, VISTO_LIC_SQL } from "@/lib/licencias-comun";
 import { uuidONulo } from "@/lib/llave-sql";
 import { esSuNegocio, esSuPersona, partesDelCaso } from "@/lib/su-persona";
+import type { Reporto } from "@/lib/reporte-resultado";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { centavosDeTexto, esCeroTexto, MONTO_MAL } from "@/lib/dinero-comun";
@@ -964,6 +965,7 @@ export async function decidirChat(id: string, accion: "mantener" | "resuelto", m
   // 30 nov (0260) · los mensajes de lo suyo, en su idioma
   const m = motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  const { hechosDeConversacion, huboMedidas } = await import("@/lib/reporte-resultado");
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
@@ -971,12 +973,21 @@ export async function decidirChat(id: string, accion: "mantener" | "resuelto", m
     // 30 nov (0260) · Moderar lo suyo: su persona (quien lo escribió o lo subió, o la conversación es suya: caso_partes). Guardián equipoNoActuaSobreSuNegocio.
     const k = await partesDelCaso(c, s.id, q.id);
     if (await esSuPersona(c, s.id, ...k.cuentas)) return MIO(E2);
-    await c.query(`update content_reports set status = $2, decided_by = $3, decided_at = now() where target_kind = $4 and target_id = $1 and status = 'open'`, [q.subject_id, accion === "resuelto" ? "actioned" : "dismissed", s.id, q.subject_kind === "dm_thread" ? "dm" : "chat"]);
+    // 23 dic (COM-10) · Lo que de verdad se hizo se lee ANTES de cerrar (los mensajes entre vecinos solo se leen con el reporte abierto).
+    const vecinos = q.subject_kind === "dm_thread", hechos = await hechosDeConversacion(c, s.id, { id: q.id, vecinos, hilo: q.subject_id }, k);
+    const rep = (await c.query<Reporto>(
+      `with y as (update content_reports set status = $2, decided_by = $3, decided_at = now() where target_kind = $4 and target_id = $1 and status = 'open' returning reporter_user_id, by_business, by_system, created_at)
+       select cuenta_que_queda(y.reporter_user_id)::text as quien, bool_or(y.by_business) as negocio, extract(epoch from min(y.created_at))::float8 as desde from y where not y.by_system group by 1`,
+      [q.subject_id, accion === "resuelto" ? "actioned" : "dismissed", s.id, vecinos ? "dm" : "chat"])).rows;
     await cerrar(c, q, s, accion, m);
     await auditar(c, { actor: s.id, action: accion === "resuelto" ? "chat.resuelto" : "chat.mantener", targetKind: q.subject_kind === "dm_thread" ? "dm_thread" : "chat_thread", targetId: q.subject_id, city: q.city_id, before: { conversacion: "reportada" }, after: { conversacion: accion === "resuelto" ? "resuelta" : "todo bien" }, reason: m });
-    return "ok";
+    return { rep, hechos, vecinos };
   });
-  if (r !== "ok") return no(r);
+  if (typeof r === "string") return no(r);
+  // El resultado a quien reportó, sin enlace: «tomamos medidas» solo si las hubo; si no, lo que se decidió. Nunca qué medida ni el motivo. Guardián reporteConResultado.
+  const { avisarMuchos } = await import("@/lib/avisos"), con = r.rep.filter((y) => huboMedidas(y, r.hechos, r.vecinos)).map((y) => y.quien), sin = r.rep.map((y) => y.quien).filter((y) => !con.includes(y));
+  await avisarMuchos(con, "rep_rev_ok", { es: {}, en: {} }).catch(() => undefined);
+  await avisarMuchos(sin, accion === "resuelto" ? "rep_rev_fin" : "rep_rev_no", { es: {}, en: {} }).catch(() => undefined);
   listo();
   return { ok: true, mensaje: accion === "resuelto" ? E2("Caso cerrado. La conversación ya no se puede leer desde aquí.", "Case closed. The conversation can no longer be read from here.") : E2("Todo bien. Caso cerrado.", "All good. Case closed.") };
 }
@@ -1207,3 +1218,56 @@ export async function decidirVivienda(id: string, accion: "confirmar" | "rechaza
     : accion === "advertir" ? E2("Advertencia al negocio. Recibe el aviso.", "Warning sent to the business. They get the notice.") : E2("Caso cerrado como revisado.", "Case closed as reviewed.") };
 }
 
+
+/* 23 dic (carril Confianza, pieza 1; 1223) · «Negocios reportados»: un negocio o una propiedad que reportaron los vecinos. «Se queda», «Ocultar» (además de
+   colas:aprobar pide neg:retirar; la hacen las acciones de la ficha 360, cambiarEstado y propiedadOcultar) o «Ya no está» (el dueño o el equipo ya lo sacó: el
+   servidor lo comprueba). Primero el candado de la cosa, el mismo que toma reportar, y después el caso: nunca al revés. Cierra todos los reportes abiertos y
+   avisa el resultado una vez a cada persona; al dueño, solo el motivo de quien decide (nunca quién lo reportó ni su nota). Guardián reporteDeNegocio. */
+export async function decidirRepNeg(id: string, accion: "mantener" | "ocultar" | "ya_no", motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await quien();
+  if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  if (!["mantener", "ocultar", "ya_no"].includes(accion)) return no(E2("Elige qué decides.", "Pick what you decide."));
+  if (accion === "ocultar" && !s.puede("neg", "retirar")) return no(E2("Tu rol no puede ocultar negocios: asígnalo a alguien que sí.", "Your role can’t hide businesses: assign it to someone who can."));
+  const m = motivoOk(motivo);
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  if (!/^\d{1,18}$/.test(String(id))) return no(E2("Ese caso no existe.", "That case does not exist."));
+  const { cosaReportada } = await import("@/lib/admin-rep-neg"), { LLAVE_REP } = await import("@/lib/reportar-negocio-comun"), { cambiarEstado, propiedadOcultar } = await import("./acciones-negocios");
+  const r = await tx(async (c) => {
+    const d = (await c.query<{ k: string; i: string }>(`select subject_kind as k, subject_id as i from queue_items where id = $1::bigint and queue = 'repNeg'`, [id])).rows[0];
+    if (!d) return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
+    await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [LLAVE_REP(d.k, d.i)]);
+    const q = await abrir(c, s, id);
+    if (typeof q === "string") return q;
+    if (q.queue !== "repNeg" || !q.business_id || (q.subject_kind !== "business" && q.subject_kind !== "property")) return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
+    const k = await partesDelCaso(c, s.id, q.id);
+    if (await esSuPersona(c, s.id, ...k.cuentas)) return MIO(E2);
+    const x = await cosaReportada(c, q.subject_kind, q.subject_id, q.business_id, accion !== "ocultar");
+    if (x && s.cities.length && !s.cities.includes(x.ciudad)) return E2("Ese negocio ya no es de tus ciudades.", "That business is no longer in your cities.");
+    if (accion === "ya_no" && x?.vivo) return E2("Todavía se ve en To’Latino: decide si se queda o se oculta.", "It still shows on To’Latino: decide whether it stays or gets hidden.");
+    if (accion !== "ya_no" && !x?.vivo) return E2("Ya no se ve en To’Latino: cierra el caso con «Ya no está».", "It no longer shows on To’Latino: close the case with “It’s gone”.");
+    if (accion === "ocultar" && x) {
+      // Único sitio que oculta. La acción de la ficha 360 abre SU transacción y bloquea el negocio: por eso aquí no se bloquea antes (se esperarían una a la
+      // otra). Si después no se pudiera cerrar el caso, queda abierto y dice que ya no se ve: se cierra con «Ya no está».
+      const h = q.subject_kind === "business" ? await cambiarEstado(x.biz, "hidden", m) : await propiedadOcultar(x.biz, q.subject_id, true, m);
+      if (!h.ok) return h.mensaje;
+    }
+    const rep = (await c.query<{ quien: string }>(
+      `with y as (update content_reports set status = $3, decided_by = $4, decided_at = now() where target_kind = $1 and target_id = $2 and status = 'open' returning reporter_user_id)
+       select distinct cuenta_que_queda(y.reporter_user_id)::text as quien from y`, [q.subject_kind, q.subject_id, accion === "ocultar" ? "actioned" : "dismissed", s.id])).rows.map((y) => y.quien);
+    await cerrar(c, q, s, accion, m);
+    await auditar(c, { actor: s.id, action: accion === "ocultar" ? "reporte.negocio.ocultar" : accion === "ya_no" ? "reporte.negocio.ya_no" : "reporte.negocio.mantener", targetKind: "business", targetId: q.business_id, city: q.city_id,
+      before: { reportes: rep.length, ...(q.subject_kind === "property" ? { propiedad: x?.nombre.es ?? q.subject_id } : {}) }, after: { decision: accion === "ocultar" ? "oculto" : accion === "ya_no" ? "ya no estaba" : "se queda" }, reason: m });
+    return { rep, biz: q.business_id, kind: q.subject_kind, tid: q.subject_id, nombre: x?.nombre ?? { es: "Lo que reportaste", en: "What you reported" } };
+  });
+  if (typeof r === "string") return no(r);
+  const { avisarMuchos } = await import("@/lib/avisos"), mm = /[.!?]$/.test(m) ? m : `${m}.`;
+  await avisarMuchos(r.rep, accion === "ocultar" ? "rep_neg_ok" : accion === "ya_no" ? "rep_neg_ya" : "rep_neg_no", { es: { nombre: r.nombre.es }, en: { nombre: r.nombre.en } }, { ref: [r.kind, r.tid] }).catch(() => undefined);
+  if (accion === "ocultar") {
+    await avisarNegocio(r.biz, "biz_rep_oculto", { nombre: r.nombre, motivo: mm }, { href: `/panel/${encodeURIComponent(r.biz)}${r.kind === "property" ? "/vendes" : ""}`, ref: ["queue_item", String(id)] }).catch(() => undefined);
+    revalidatePath(`/admin/negocios/${r.biz}`);
+  }
+  listo();
+  return { ok: true, mensaje: accion === "ocultar" ? E2("Oculto. El dueño recibe tu motivo y quienes reportaron, el resultado.", "Hidden. The owner gets your reason, and those who reported it get the result.")
+    : accion === "ya_no" ? E2("Caso cerrado: ya no estaba. Quienes reportaron reciben el aviso.", "Case closed: it was already gone. Those who reported it are notified.") : E2("Se queda. Quienes reportaron reciben el aviso.", "It stays. Those who reported it are notified.") };
+}

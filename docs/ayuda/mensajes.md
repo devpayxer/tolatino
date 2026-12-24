@@ -39,6 +39,9 @@ Super Admin › Colas › **Mensajes reportados** y **Medios** (fotos en revisi�
   `comunidad-vecinos-seguir-bloquear-y-mensajes.md`.
 - **Colas › Mensajes reportados** también recibe las conversaciones entre vecinos («Mensajes entre vecinos · Comunidad»): se leen
   solo con el caso y un reporte abiertos; «Ocultar» un mensaje avisa a quien lo escribió («Ocultamos tu mensaje», con el motivo).
+- **El resultado:** al cerrar el caso, quien reportó (el vecino o el negocio) recibe «Revisamos tu reporte». Dice «tomamos medidas» solo si, después de su
+  reporte, se ocultó un mensaje de la otra parte o quien cierra el caso la sancionó desde Usuarios; si no, que no hay una falta («Todo bien») o que cerramos
+  el caso («Resuelto»). Nunca dice qué medida fue ni el motivo del equipo.
 - **Reportar otra vez:** si ya habías reportado una conversación y el caso se cerró, el nuevo reporte la vuelve a abrir (antes
   daba error).
 
@@ -126,6 +129,9 @@ promete nada; la IA solo ve la página del negocio y esta conversación.
   `comunidad-vecinos-seguir-bloquear-y-mensajes.md`.
 - **Queues › Reported messages** also receives conversations between neighbors ("Messages between neighbors · Community"): they are read only with
   a case and a report open; "Hide" on a message notifies whoever wrote it ("We hid your message," with the reason).
+- **The result:** when the case is closed, whoever reported (the neighbor or the business) gets "We reviewed your report". It says "took action" only if, after
+  their report, a message from the other side was hidden or whoever closes the case sanctioned them from Users; otherwise, that nothing breaks the rules
+  ("All good") or that we closed the case ("Resolved"). It never says what the action was or the team's reason.
 - **Reporting again:** if you had already reported a conversation and the case was closed, the new report reopens it (before, it gave an error).
 
 ### Live and what gets covered
