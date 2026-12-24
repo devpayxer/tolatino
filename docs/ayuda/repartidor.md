@@ -20,7 +20,7 @@ efectivo, y el detalle del pedido en el panel («¿Quién lo lleva?»). Repartid
   `repartidor-ganancias-y-pagos.md`.
 - **Cuenta**: **Dónde trabajo** (tus negocios y las **invitaciones con términos**: turno, pago por entrega y cada cuánto, que aceptas o rechazas),
   **Documentos** y **Cobros** (estos dos, solo si eres independiente). Mira `repartidor-cuenta.md`.
-- **Cuadre de efectivo**: en Entrega, «Efectivo de hoy» por repartidor.
+- **Cuadre de efectivo**: en Entrega, «Efectivo de hoy» por repartidor: lo que cada quien le entrega al negocio, ya sin su propina. Si a un pedido le faltó dinero, sale «FALTARON $X».
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -29,7 +29,8 @@ efectivo, y el detalle del pedido en el panel («¿Quién lo lleva?»). Repartid
 | Muchos intentos con códigos malos | Se frena una hora. |
 | El código venció | Pídele al negocio uno nuevo (Cancelar y volver a invitar). |
 | Sin señal | El paso se guarda en el teléfono y se envía solo al volver la señal; no se repite. |
-| Cobro en efectivo | Hay que confirmar el monto exacto antes de marcar entregado; queda en el cuadre. |
+| Cobro en efectivo | Antes de marcar entregado, la pantalla separa «Entrega al negocio» y «Tu propina»: la propina te la quedas en el momento. Queda en el cuadre. |
+| Te dieron menos o más que el total | Toca «Me dieron otra cantidad» y escríbela. Si es menos, lo que falta sale primero de tu propina; si no alcanza, el negocio ve cuánto le faltó. Si es más, lo de más es propina. |
 | Pagado con tarjeta | No se cobra nada: dice «Pagado con tarjeta». |
 | El negocio quita al repartidor | Lo que tenía asignado queda sin repartidor para dárselo a otro. |
 | El repartidor sale del equipo | No puede si tiene entregas activas. |
@@ -110,7 +111,7 @@ También llevas los **envíos del mercado** (pedidos M-…) si repartes para un 
   See `repartidor-ganancias-y-pagos.md`.
 - **Account**: **Where I work** (your businesses and the **offers with terms**: shift, pay per delivery and how often, which you accept or reject),
   **Documents** and **Payouts** (these two only if you are independent). See `repartidor-cuenta.md`.
-- **Cash reconciliation**: in Delivery, "Today's cash" per driver.
+- **Cash reconciliation**: in Delivery, "Today's cash" per driver: what each one hands to the business, without their tip. If an order came up short, it shows "$X SHORT".
 
 ### What happens in each case
 | Case | What happens |

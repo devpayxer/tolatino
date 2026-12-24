@@ -34,6 +34,8 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
   entrega vale **lo que estaba acordado en el momento de entregarla**: si tu negocio cambia lo acordado, lo ya entregado no cambia. Un viaje que terminó **Devuelto** también cuenta como entrega. Una entrega que
   hiciste cuando todavía no había nada acordado se cuenta aparte («1 sin acordado») y no suma. Por negocio ves lo acordado por entrega, cada cuánto se
   paga y lo de la semana. Mientras no tengas nada acordado vigente, Ganancias solo cuenta tus **entregas** y **propinas**.
+- **Si repartes para un negocio y cobras en efectivo,** la propina te la quedas en el momento y le entregas el resto al negocio. Ganancias cuenta la
+  propina que de verdad te quedó: si el cliente dio menos, lo que faltó salió primero de ella. La propina con tarjeta la recibe tu negocio y te la paga.
 - **Un reclamo en un viaje.** Si el equipo de To'Latino te reclama una parte de un viaje (por ejemplo, un pedido incompleto), el viaje en Ganancias
   dice **reclamo -$…** y el movimiento **Reclamo** baja tu saldo. Lo que ganaste por el viaje no cambia en su fila: el reclamo es un movimiento aparte,
   con su nota.
