@@ -227,6 +227,7 @@ const CATS = ['NEG-FOOD', 'NEG-MERC', 'NEG-TIENDA'], SUB = { F: 'NEG-FOOD-09', M
       for (const c of antes.on) await A.query(`update categories set catalog_on = $2 where id = $1`, [c.id, c.catalog_on]);
       await A.query('rollback'); await A.query(`set session_replication_role = replica`); // sin nada a medias; la conexión se cierra al final
       await A.query(`update items set template_id = null, subcategory_id = null, tax_class = null, sell = false, removed_at = coalesce(removed_at, now()) where business_id = any($1::text[])`, [hecho.neg]);
+      await A.query(`delete from catalogo_frases where template_id in (select id from service_templates where key like 'zz\\_%' || $1)`, [`\\_${RUN}`]); // 1146
       await A.query(`delete from service_templates where key like 'zz\\_%' || $1`, [`\\_${RUN}`]);
       await A.query(`delete from subcategory_profiles where subcategory_id = any($1) and family = $2`, [hecho.perf, `zz_${RUN}`]);
       await A.query(`delete from catalog_families where key = $1`, [`zz_${RUN}`]);

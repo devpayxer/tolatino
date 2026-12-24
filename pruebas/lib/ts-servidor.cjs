@@ -133,7 +133,7 @@ function cargar(rel, stubs = {}) {
       const b = { './db': de('db'), './medios': de('medios') ?? cargar('apps/web/lib/medios.ts') };
       b['./fotos-variantes'] = de('fotos-variantes') ?? cargar('apps/web/lib/fotos-variantes.ts', b);
       b['./fotos-privadas'] = de('fotos-privadas') ?? cargar('apps/web/lib/fotos-privadas.ts', { ...b });
-      b['./fotos-revision-copia'] = de('fotos-revision-copia') ?? cargar('apps/web/lib/fotos-revision-copia.ts', { ...b });
+      b['./fotos-revision-copia'] = de('fotos-revision-copia') ?? cargar('apps/web/lib/fotos-revision-copia.ts', { './derechos-retencion': de('derechos-retencion') ?? cargar('apps/web/lib/derechos-retencion.ts', { './db': b['./db'] }), ...b });
       if (de('borde')) b['./borde'] = de('borde'); if (de('acceso-db')) b['./acceso-db'] = de('acceso-db');
       return cargar('apps/web/lib/archivo-publico.ts', b); }
     // 24 dic (CTA-2) · La purga cierra los traspasos del negocio con lib/negocio-cambios.ts: el real, con sus importaciones de verdad y la base de la prueba.
