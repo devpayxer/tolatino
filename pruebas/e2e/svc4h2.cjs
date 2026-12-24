@@ -27,6 +27,8 @@ const tg = (p, t) => clic(p.getByRole('switch', { name: t, exact: true }));
   await tg(d, 'Cigna');
   ok(await espera(() => sql(`select 'cigna' = any(insurers) from health_settings where business_id = '${S}'`), 't') === 't', 'Cigna encendido → guardado');
   await d.getByText('y 5 más').first().waitFor(); ok(true, 'la nota ya dice «y 5 más»');
+  // KE · Apagar un seguro lo quita también de «gratis con tu seguro», y al encenderlo no regresa solo: se guarda aquí y se repone abajo, o las demás pruebas de este consultorio lo encuentran sin Medicaid.
+  const SEG = sql(`select id || '#' || (svc_attrs->'seg')::text from items where business_id = '${S}' and svc_kind = 'free' and jsonb_typeof(svc_attrs->'seg') = 'array'`).split('\n').filter(Boolean).map((l) => l.split('#'));
   await tg(d, 'Medicaid');
   ok(await espera(() => sql(`select 'medicaid' = any(filter_values) from businesses where id = '${S}'`), 'f') === 'f', 'Medicaid apagado → sale del filtro «medicaid»');
   ok(sql(`select category_attrs->'tarjeta'->'fee'->>'es' from businesses where id = '${S}'`) === 'Medicare y CHIP · sin seguro $85', 'la tarjeta de Buscar dice «Medicare y CHIP · sin seguro $85»');
@@ -47,6 +49,7 @@ const tg = (p, t) => clic(p.getByRole('switch', { name: t, exact: true }));
   await tg(d, 'Medicaid'); await d.getByText('Deja al menos un seguro o marca «Sin seguro».').first().waitFor();
   ok(sql(`select array_to_string(insurers, ',') from health_settings where business_id = '${S}'`) === 'medicaid', 'sin seguro apagado + quitar el último seguro → «Deja al menos un seguro…» y no se guarda');
   sql(`update health_settings set insurers = '{medicaid,medicare,chip,highmark,geisinger,upmc,aetna}', uninsured = true, cash_cents = 8500, langs = '{es,en}', interp = false where business_id = '${S}'`);
+  for (const [id, seg] of SEG) sql(`update items set svc_attrs = jsonb_set(svc_attrs, '{seg}', '${seg}') where id = ${id}`);
   await entrar(m, '5705550244'); await m.goto(B + `/panel/${S}/vendes/herramienta`); await m.getByText('IDIOMAS EN LA CONSULTA').first().waitFor();
   await m.screenshot({ path: OUT + 'h5-salud-herr-m.png', fullPage: true });
   // ── Profesional legal (Bufete Almonte) ──

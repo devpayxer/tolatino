@@ -17,7 +17,7 @@ import { faltaPermiso } from "./Licencias";
 import { filaHerramientaSP } from "./SaludPro";
 import { filaHerramientaFiesta } from "./Fiestas";
 import { horasL } from "@/lib/fiestas-comun";
-import { admiteEscala } from "@/lib/salud-compat";
+import { admiteEscala, TRAE } from "@/lib/salud-compat";
 import { filaHerramientaTrans } from "./Transporte";
 import { filaHerramientaNoche } from "./Noche";
 import { filaHerramientaEdu } from "./Edu";
@@ -155,7 +155,7 @@ function filaFe(c: Ctx, s: Servicio, j: number, n: number): Fila {
 }
 
 /* ── Servicio: el editor (svcDet) ── */
-type FSvc = { /* Salud · sesiones del paquete; seguros con los que no cuesta */ ses: string; seg: string[]; /* 0536 · el dueño lo marcó «Gratis» */ gratis: boolean; k: string; esc: boolean; gov: string; cred: boolean; rem: boolean; hrs: string; mes: boolean; unit: string; no: string; noEn: string;
+type FSvc = { /* Salud · sesiones del paquete; seguros con los que no cuesta */ ses: string; seg: string[]; trae: string[]; /* 0536 · el dueño lo marcó «Gratis» */ gratis: boolean; k: string; esc: boolean; gov: string; cred: boolean; rem: boolean; hrs: string; mes: boolean; unit: string; no: string; noEn: string;
   // Fiestas (4t): horas del paquete, invitados, montaje, lo que incluye (una por línea), unidad, invitados por unidad, mínimo.
   fh: number; fcap: string; fmont: boolean; finc: string; fu: string; fper: string; fmin: number;
   // Transporte (4w): salidas, de dónde sale, a dónde va, cuánto dura, asientos o personas, precio de niño, espera.
@@ -174,7 +174,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
   const ex = s0 ? s0.extra : id === "new:extra";
   const secEx = X.secciones.find((s) => /^extras$/i.test(s.name.es));
   const sec0 = s0?.sec ?? (ex ? secEx?.id ?? "" : X.secciones.find((s) => !/^extras$/i.test(s.name.es))?.id ?? "");
-  const rub = X.rubro, sp0 = { gratis: !!s0?.gratis, ses: s0?.a?.ses ? String(s0.a.ses) : "", seg: s0?.a?.seg ?? [], k: s0?.k ?? (rub === "salud" ? "cons" : rub === "pro" ? "cons" : rub === "fiesta" ? "pack" : rub === "trans" ? "asiento" : rub === "noche" ? "mesa" : rub === "edu" ? "curso" : rub === "ninos" ? "semana" : rub === "dep" ? "mes" : ""),
+  const rub = X.rubro, sp0 = { gratis: !!s0?.gratis, ses: s0?.a?.ses ? String(s0.a.ses) : "", seg: s0?.a?.seg ?? [], trae: s0?.a?.trae ?? [], k: s0?.k ?? (rub === "salud" ? "cons" : rub === "pro" ? "cons" : rub === "fiesta" ? "pack" : rub === "trans" ? "asiento" : rub === "noche" ? "mesa" : rub === "edu" ? "curso" : rub === "ninos" ? "semana" : rub === "dep" ? "mes" : ""),
     esem: s0?.a?.sem ?? 8, ehrs: s0?.a?.horas ? String(s0.a.horas) : "", edep: s0?.a?.dep ? String(s0.a.dep / 100) : "", eplan: s0?.a?.plan_n ?? 0, ecert: s0?.a?.cert?.es ?? "", ecertBy: s0?.a?.certBy?.es ?? "", eof: !!s0?.a?.oficial,
     eg1: !!s0?.a?.g1, eteam: s0?.a?.team ?? true, fdur: s0?.a?.dur?.es ?? "", eno: (s0?.a?.no ?? []).map((z) => z.es).join("\n"), elvl: !!s0?.a?.lvl,
     nuntil: s0?.a?.until ?? 660, npax: s0?.a?.pax ?? 6, ntables: s0?.a?.tables ?? 1, nhr: !!s0?.a?.hr, ndep: s0?.a?.dep ? String(s0.a.dep / 100) : "", ndows: s0?.a?.dows ?? [], nev: s0?.a?.event_id ?? "",
@@ -398,6 +398,8 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
     const vis = G.filter((g) => g.t.trim());
     if (vis.length) out.push({ type: "note", tone: "info", icon: "info", t: E2("Así lo ve el cliente al reservar: ", "What clients see when booking: ") + vis.map((g) => `«${E2("Elige", "Choose")}: ${g.t}» — ${g.o.filter((o) => o.n.trim()).map((o) => `${o.n}${o.p ? ` ${sg(o.p)}$${Math.abs(o.p)}` : ""}${o.m ? ` ${sg(o.m)}${Math.abs(o.m)} min` : ""}`).join(" · ")}`).join(" / ") + "." });
   }
+  if (rub === "salud" && !ex) out.push({ type: "chips", k: d.k === "tele" ? E2("QUÉ TENER A MANO · OPCIONAL", "WHAT TO HAVE READY · OPTIONAL") : E2("QUÉ TRAER · OPCIONAL", "WHAT TO BRING · OPTIONAL"), help: E2("SE LEE EN LA APP, NUNCA EN UN AVISO", "READ IN THE APP, NEVER IN A NOTIFICATION"),
+    items: TRAE.map(([k, tEs, tEn]) => ({ l: E2(tEs, tEn), v: d.trae.includes(k) ? "selected" : "filter", onClick: () => setF({ trae: d.trae.includes(k) ? d.trae.filter((z) => z !== k) : [...d.trae, k] }) })) });
   if ((rub === "salud" || rub === "pro") && !ex) out.push({ type: "field", k: rub === "salud" ? E2("IMPORTANTE · OPCIONAL", "IMPORTANT · OPTIONAL") : E2("LO QUE NO INCLUYE · OPCIONAL", "WHAT IS NOT INCLUDED · OPTIONAL"), val: d.no, max: 90, area: true, rows: 2, count: `${d.no.length}/90`,
     ph: rub === "salud" ? E2("Ej.: Dolor de pecho, falta de aire o sangrado fuerte: llama al 911.", "E.g. Chest pain, shortness of breath or heavy bleeding: call 911.") : E2("Ej.: No incluye la representación en corte.", "E.g. Does not include court representation."), onChange: (v) => setF({ no: v.slice(0, 90) }) });
   out.push({ type: "group", k: E2("EN TU PÁGINA", "ON YOUR PAGE") }, { type: "rows", items: [{ icon: "search", t: E2("Se ve en tu página", "Shows on your page"), s: d.visible ? E2("Sale en Servicios y se puede reservar.", "Shows in Services and can be booked.") : E2("Apagado: no sale ni se reserva. Queda guardado.", "Off: not shown or booked. It stays saved."), tgOn: d.visible, onTg: () => setF({ visible: !d.visible }) }] });
@@ -427,7 +429,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
         inc: x.finc.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6).map((z) => ({ es: z, en: z })) } }
       : rub === "trans" && !ex ? { k: x.k, a: { sal: x.tsal, pax: x.tpax, dmin: x.tdmin, wait: x.twait, child: Math.round((parseFloat(x.tchild) || 0) * 100) || undefined,
         from: x.tfrom.trim() ? { es: x.tfrom.trim(), en: x.tfrom.trim() } : undefined, to: x.tto.trim() ? { es: x.tto.trim(), en: x.tto.trim() } : undefined,
-        inc: x.finc.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6).map((z) => ({ es: z, en: z })) } } : rub && !ex ? { k: x.k, a: { esc: x.esc, ...(rub === "salud" && x.ses ? { ses: Number(x.ses) } : {}), ...(rub === "salud" && x.k === "free" ? { seg: x.seg } : {}), gov: Math.round((parseFloat(x.gov) || 0) * 100), cred: x.cred, rem: x.rem, hrs: x.hrs, mes: x.mes, unit: x.unit as "caso", ...(rub === "pro" && x.k === "cotiza" && x.fu.trim() ? { u: { es: x.fu.trim(), en: s0?.a?.u?.es === x.fu.trim() ? s0.a.u.en : x.fu.trim() } } : {}), no: x.no.trim() ? [{ es: x.no.trim(), en: x.noEn.trim() || x.no.trim() }] : [] } } : {}),
+        inc: x.finc.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6).map((z) => ({ es: z, en: z })) } } : rub && !ex ? { k: x.k, a: { esc: x.esc, ...(rub === "salud" && x.ses ? { ses: Number(x.ses) } : {}), ...(rub === "salud" && x.k === "free" ? { seg: x.seg } : {}), ...(rub === "salud" ? { trae: x.trae } : {}), gov: Math.round((parseFloat(x.gov) || 0) * 100), cred: x.cred, rem: x.rem, hrs: x.hrs, mes: x.mes, unit: x.unit as "caso", ...(rub === "pro" && x.k === "cotiza" && x.fu.trim() ? { u: { es: x.fu.trim(), en: s0?.a?.u?.es === x.fu.trim() ? s0.a.u.en : x.fu.trim() } } : {}), no: x.no.trim() ? [{ es: x.no.trim(), en: x.noEn.trim() || x.no.trim() }] : [] } } : {}),
   });
   return { blocks: out, tail: tail.length ? [{ type: "acts", items: tail }] : [], ed: { F, l: isNew ? E2("Agregar", "Add") : E2("Guardar", "Save"), valid: !miss.length, always: isNew, apply, onDone: back } };
 }

@@ -5,7 +5,7 @@
 //   ni «$0» en Doctores; «Gratis» sale solo de la marca del consultorio;  (3) el servidor rechaza un seguro que no aceptan si la persona no eligió pagar sin
 //   seguro, y no confirma solo una cita con un seguro por revisar, ni deja
 //   seguir sin seguro donde no atienden sin seguro;  (4) las citas de Doctores no cuentan para el tope de Free;  (5) lo que dijo al publicar
-//   llega a su herramienta;  (6) el recordatorio no dice qué llevar;  (7) (KE) lo que sale sin precio dice «Pregunta el precio» y, antes de pedir la cita, que no se cobra
+//   llega a su herramienta;  (6) el recordatorio no dice qué llevar, y «qué traer» sale de una lista cerrada y solo en pantalla, nunca en un aviso;  (7) (KE) lo que sale sin precio dice «Pregunta el precio» y, antes de pedir la cita, que no se cobra
 //   nada en la app; la cita guarda la forma y un total de $0, nunca un cobro.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesSaludPrecioDeclarado.cjs. Lo que pasa de verdad: pruebas/e2e/doc-precios.cjs.
 import { readdirSync } from "node:fs";
@@ -54,6 +54,8 @@ export function saludPrecioDeclarado({ readFileSync, existsSync, falla, sinComen
   const ap = sinComent("apps/web/app/panel/acciones-salud-pro.ts");
   if (!/if \(p\?\.ins !== undefined\) await c\.query\(`update items i set svc_attrs = jsonb_set\(i\.svc_attrs, '\{seg\}'[\s\S]{0,260}?unnest\(h\.insurers\)/.test(ap)) falla(G, "apps/web/app/panel/acciones-salud-pro.ts", 0, "al dejar de aceptar un seguro, «gratis con tu seguro» lo pierde: sin ninguno y sin precio, deja de salir");
   // (6)
+  for (const f of ["apps/web/lib/citas-flujo.ts", "apps/web/lib/citas-aviso-abrir.ts", CI, "apps/web/lib/avisos.ts"]) if (existsSync(f) && /\btraeTxt\b|\btraeValido\b|->\s*'trae'/.test(sinComent(f))) falla(G, f, 0, "«qué traer» se lee en la app: nunca sale en un aviso ni se guarda en la cita");
+  if (!/traeValido = \(v: unknown\): string\[\] => \(Array\.isArray\(v\) \? TRAE\.map\(\(x\) => x\[0\]\)\.filter\(\(k\) => v\.includes\(k\)\) : \[\]\);/.test(co) || !/const trae = traeValido\(x\.trae\);/.test(sinComent("apps/web/lib/servicios.ts"))) falla(G, CO, 0, "«qué traer» solo guarda lo de la lista cerrada, sin texto libre");
   for (const f of readdirSync(MIG).filter((x) => x.endsWith(".sql") && x >= "1070")) for (const l of readFileSync(`${MIG}/${f}`, "utf8").split("\n"))
     if (/^\s*(update|insert|\()/.test(l) && /sal_cita_rec|"Tu cita es \{cuando\}/.test(l) && /set body = [^;]*(tarjeta|identificaci|15 minutos)/.test(l)) falla(G, `${MIG}/${f}`, 0, "el recordatorio de Doctores no dice qué llevar: está en la app");
 }

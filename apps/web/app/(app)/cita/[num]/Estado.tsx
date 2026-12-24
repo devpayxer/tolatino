@@ -17,6 +17,7 @@ import { ReciboCita } from "./ReciboCita";
 import { reciboLocal } from "@/lib/pago-local";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { queLlevar } from "@/lib/salud-compat";
+import { QueTraer } from "../../n/[id]/QueTraer";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cantidadTexto, rangoCot } from "@/lib/oficios-texto";
 import { fotoFondo } from "@tolatino/ui";
@@ -379,6 +380,7 @@ export function Estado({ c, yo, es, cambio, pago = null, franja = null }: { fran
         {dead && c.dep > 0 && !c.ayuda && (c.pago === "captured" || c.pago === "partially_refunded") && <div className="py-1 text-center"><button type="button" onClick={() => router.push(`/cita/${c.numero}/ayuda`)} className="inline-flex min-h-11 items-center text-[12.5px] font-bold text-action">{E2("Ayuda con el depósito", "Help with the deposit")}</button></div>}
         {dead && c.cxRazon !== "chg" && <div className="flex"><Button variant="primary" icon="calendar" block onClick={() => router.push(otra)}>{E2("Buscar otra hora", "Find another time")}</Button></div>}
         {c.eta && <div className="flex items-center gap-2.5 rounded-2xl bg-action/[.07] px-3.5 py-3" data-eta="1"><span className="grid flex-none"><Icon name="clock" size={16} color="var(--tl-action)" /></span><span className="text-pretty text-[13px] font-bold leading-[1.45]">{E2(`Listo aprox. ${c.eta.dia ? `${c.eta.dia.es} ` : ""}${c.eta.hora}`, `Ready about ${c.eta.dia ? `${c.eta.dia.en} ` : ""}${c.eta.hora}`)}</span></div>}
+        {sal && (ok || pend || alt) && <QueTraer trae={sal.trae} tele={sal.tele} es={es} />}
         <div className="grid"><OrderTracker steps={steps} /></div>
         <div className="overflow-hidden rounded-[18px] border border-ink/[.07] bg-white">
           <div className="flex items-center gap-3 border-b border-ink/[.07] px-[15px] py-3.5">

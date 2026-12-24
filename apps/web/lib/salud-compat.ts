@@ -88,5 +88,12 @@ export function queLlevar(o: { tele: boolean; seguro: boolean; sinid: boolean },
   return E2(`Llega 15 minutos antes${con}.`, `Arrive 15 minutes early${con}.`);
 }
 
+/* DO-3 · Qué traer o cómo venir, por servicio: el consultorio marca de una lista cerrada (svc_attrs.trae, sin texto libre) y se lee solo dentro de la app: en el servicio, antes de
+   enviar y en la cita viva. Nunca en un aviso ni en la cita guardada (se lee del servicio). Sirve igual para una persona y para una mascota. Guardián saludPrecioDeclarado (6). */
+export const TRAE = [["orden", "La orden del doctor", "The doctor’s order"], ["estudios", "Estudios o resultados de antes", "Earlier tests or results"], ["meds", "La lista de medicinas", "The list of medicines"], ["vacunas", "La cartilla de vacunas", "The vaccine record"],
+  ["papeles", "Los papeles que hay que llenar", "The forms that need filling out"], ["lentes", "Los lentes que usas o su receta", "Your current glasses or their prescription"], ["acomp", "Alguien que te acompañe", "Someone to come with you"], ["ayuno", "Venir en ayunas: pregunta desde qué hora", "Come fasting: ask from what time"]] as const;
+export const traeValido = (v: unknown): string[] => (Array.isArray(v) ? TRAE.map((x) => x[0]).filter((k) => v.includes(k)) : []);
+export const traeTxt = (v: unknown, es: boolean): string[] => TRAE.filter((x) => traeValido(v).includes(x[0])).map((x) => dosIdiomas(es, x[1], x[2]));
+
 /* «Según tus ingresos» solo vale en lo que tiene un precio propio: no en lo gratis con seguro, lo que se cotiza (ya es un «desde») ni el paquete. */
 export const admiteEscala = (k: string): boolean => k !== "free" && k !== "cotiza" && k !== "pack";

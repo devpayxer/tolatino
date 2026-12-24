@@ -1,9 +1,9 @@
 import "server-only";
 import { tipoSalud, type TipoSalud } from "./salud-tipo";
 import { db } from "./db";
-import { SERVICIO_VIVO } from "./visible-publico";
+import { CONTROL_OK, SERVICIO_VIVO } from "./visible-publico";
 import { misSeguros, type Seguro } from "./mis-seguros";
-import type { CatSeguro, Clinica } from "./salud-compat";
+import { traeValido, type CatSeguro, type Clinica } from "./salud-compat";
 import { herramientaSP } from "./salud-pro";
 import { historiaSalud } from "./salud-faltas";
 import type { HerrSalud } from "./salud-pro-comun";
@@ -12,7 +12,7 @@ import type { HerrSalud } from "./salud-pro-comun";
    licencia VERIFICADA), los seguros que acepta, el precio sin seguro, la espera sin cita y «Tu seguro» de la persona.
    Lo calcula el servidor; el cliente solo muestra (la compatibilidad se recalcula al pedir la cita). */
 type Bi = { es: string; en: string };
-export type SvcPub = { id: string; sec: string | null; name: Bi; desc: Bi; cents: number; gratis: boolean; dur: number; k: string; esc: boolean; ses: number | null; seg: string[]; rem: boolean; no: Bi[]; foto: string | null; who: string[]; mascota?: boolean };
+export type SvcPub = { id: string; sec: string | null; name: Bi; desc: Bi; cents: number; gratis: boolean; dur: number; k: string; esc: boolean; ses: number | null; seg: string[]; rem: boolean; no: Bi[]; trae: string[]; foto: string | null; who: string[]; mascota?: boolean };
 export type ProfPub = { id: string; nombre: string; rol: Bi | null; foto: string | null; langs: string[]; lic: Bi };
 export type SaludPublico = {
   negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
@@ -35,7 +35,7 @@ export async function saludPublico(negocio: string, userId: string | null): Prom
     db().query<SvcPub>(
       `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.price_cents as cents, i.is_free as gratis, coalesce(i.duration_min, 30) as dur,
               coalesce(i.svc_kind, 'cons') as k, coalesce((i.svc_attrs->>'esc')::boolean, false) as esc, (i.svc_attrs->>'ses')::int as ses, coalesce(array(select jsonb_array_elements_text(i.svc_attrs->'seg')), '{}') as seg, coalesce((i.svc_attrs->>'rem')::boolean, false) as rem,
-              coalesce(i.svc_attrs->'no', '[]'::jsonb) as no, i.photos[1] as foto,
+              coalesce(i.svc_attrs->'no', '[]'::jsonb) as no, coalesce(i.svc_attrs->'trae', '[]'::jsonb) as trae, i.photos[1] as foto,
               coalesce((select array_agg(s.member_id::text) from staff_services s where s.item_id = i.id), '{}') as who
          from items i where i.business_id = $1 and ${SERVICIO_VIVO("i")} order by i.sort, i.id`, [negocio]),
     // ¿Con quién?: solo profesionales del equipo con licencia verificada (recepción sale en Staff, no aquí).
@@ -68,4 +68,10 @@ export async function saludPublico(negocio: string, userId: string | null): Prom
     // 4j: el Booking de Doctores (/n/{id}/consulta) cuando el consultorio toma citas en línea.
     booking: enLinea, auto: b.auto,
   };
+}
+
+/* DO-3 · Qué traer a una cita ya pedida: se lee del servicio, nunca se guarda en la cita. Un servicio pausado después sigue diciéndolo; uno que el equipo retiró, no. */
+export async function traeDe(negocio: string, svc: string): Promise<string[]> {
+  if (!/^\d{1,18}$/.test(svc)) return [];
+  return traeValido((await db().query<{ t: unknown }>(`select i.svc_attrs->'trae' as t from items i where i.id = $1::bigint and i.business_id = $2 and ${CONTROL_OK("i")}`, [svc, negocio])).rows[0]?.t);
 }

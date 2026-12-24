@@ -10,7 +10,7 @@ import { FIESTA } from "./cobro/fiesta";
 import { NOCHE } from "./cobro/noche";
 import { PRO } from "./cobro/pro";
 import { SALUD } from "./cobro/salud";
-import { admiteEscala } from "./salud-compat";
+import { admiteEscala, traeValido } from "./salud-compat";
 import { TRANS } from "./cobro/trans";
 
 /* Servicios y reglas de citas (Fase 3 · 3a). Los servicios son `items` con module 'svc' (como el menú): categoría en
@@ -29,7 +29,7 @@ export type RubroSP = "salud" | "pro";
 export const rubroSP = (cat: string): RubroSP | null => (cat === "NEG-SALUD" ? "salud" : cat === "NEG-PRO" ? "pro" : null);
 /* Las formas de cobro de cada motor viven en lib/cobro/<categoría>.ts (guardián formaConMotor); una nueva trae su regla de precio al validador de abajo. */
 export const KINDS_SP: Record<RubroSP, readonly string[]> = { salud: SALUD.kinds, pro: PRO.kinds };
-export type AttrsSP = { esc?: boolean; ses?: number /* Doctores · sesiones del paquete */; seg?: string[] /* Doctores · con qué seguros dice el consultorio que no cuesta */; gov?: number; cred?: boolean; rem?: boolean; hrs?: string; mes?: boolean; unit?: "cheque" | "fianza" | "carga" | "caso"; no?: Bi[];
+export type AttrsSP = { esc?: boolean; ses?: number /* Doctores · sesiones del paquete */; seg?: string[] /* Doctores · con qué seguros dice el consultorio que no cuesta */; trae?: string[] /* Doctores · qué traer (TRAE, lib/salud-compat.ts) */; gov?: number; cred?: boolean; rem?: boolean; hrs?: string; mes?: boolean; unit?: "cheque" | "fianza" | "carga" | "caso"; no?: Bi[];
   // Fiestas (4t · neg-fiesta-listing.js): horas del paquete, lo que incluye, invitados, montaje incluido, unidad e invitados por
   // unidad, mínimo (horas o unidades).
   h?: number; inc?: Bi[]; cap?: number; mont?: boolean; u?: Bi; per?: number; min?: number;
@@ -231,6 +231,7 @@ export function limpiarSP(rubro: RubroSP, k0: unknown, cents: number, a0: unknow
   if (rubro === "salud") {
     if (x.esc === true && admiteEscala(k)) a.esc = true;
     if (k === "free" && Array.isArray(x.seg)) { const z = [...new Set(x.seg.map(String))].filter((s) => /^[a-z0-9_]{2,40}$/.test(s)).slice(0, 60); if (z.length) a.seg = z; }
+    const trae = traeValido(x.trae); if (trae.length) a.trae = trae;
     if (k === "pack" && x.ses != null) { const n = Number(x.ses); if (!Number.isInteger(n) || n < 2 || n > 60) return { ok: false, es: "Las sesiones van de 2 a 60.", en: "Sessions go from 2 to 60." }; a.ses = n; }
     // «Gratis con tu seguro» lleva, si el consultorio lo dice, lo que cuesta sin seguro; «se cotiza», desde cuánto. Los dos son opcionales.
     if (k === "free" || k === "cotiza") { if (!(cents >= 0)) return { ok: false, es: "Ponle precio, o déjalo en 0.", en: "Set a price, or leave it at 0." }; }

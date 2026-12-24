@@ -9,6 +9,8 @@ Cada servicio dice **cómo lo cobras**, y la ficha lo muestra tal cual:
   (marcas **con cuáles** de los seguros que aceptas no cuesta) · Precio fijo · **Desde** · **Se cotiza** (dices el total en la consulta, antes de
   hacer nada) · **Paquete** de sesiones (la persona aparta la primera y el paquete se paga en tu local). Puedes marcar **«Según tus ingresos»** (sale «Desde $X ·
   según tus ingresos») y una línea **IMPORTANTE** (por ejemplo, «Dolor de pecho… llama al 911»).
+  En **«Qué traer»** marcas de una lista lo que la persona tiene que llevar (la orden del doctor, estudios de antes, la lista de medicinas, la cartilla
+  de vacunas, papeles por llenar, sus lentes, un acompañante, venir en ayunas). Sale en el servicio, antes de pedir la cita y dentro de su cita; nunca en un aviso.
 - **Profesionales:** Consulta (gratis o con precio; **«se descuenta si lo contrata»**) · **Honorario fijo** (+ la **tarifa
   del gobierno** aparte: la página dice el **total**, p. ej. $350 + $465 = $815; o «por mes») · **Por hora** (con las horas
   estimadas, «8–15») · **% solo si ganas** (1 a 50 %; si no gana, $0; de lo que gane, del cheque, de la fianza o por carga) ·
@@ -40,6 +42,8 @@ Each service says **how you charge for it**, and the page shows it as is:
   check **which** of the insurances you take it costs nothing with) · Fixed price · **From** · **Quoted** (you give the total at the visit, before
   doing anything) · **Package** of sessions (the person books the first one and the package is paid in person). You can mark **"Sliding scale"** (it shows "From $X · sliding scale") and an
   **IMPORTANT** line (for example, "Chest pain… call 911").
+  Under **"What to bring"** you pick from a list what the person needs to bring (the doctor's order, earlier tests, the list of medicines, the vaccine
+  record, forms to fill out, their glasses, someone to come along, fasting). It shows on the service, before requesting the visit and inside their visit; never in a notification.
 - **Professionals:** Consultation (free or priced; **"credited if they hire you"**) · **Flat fee** (+ the **government fee** separately: the page
   states the **total**, e.g. $350 + $465 = $815; or "per month") · **Hourly** (with estimated hours, "8–15") · **% only if you win** (1 to 50 %; if
   they do not win, $0; of what they win, of the check, of the bond or per load) · Walk-in · **Quoted** (the total in writing at the consultation).

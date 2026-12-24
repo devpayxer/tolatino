@@ -43,7 +43,7 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 | Quien te atendería ya no recibe citas en línea | La app te lo dice y te deja llamar o escribir al consultorio. |
 | Quieres cambiar el servicio, la persona o el seguro | Eso es otra cita: cancela y pide la nueva. |
 | El consultorio no acepta tu seguro | Tu hora sigue guardada **2 horas**. Eliges: **Seguir sin seguro · $85** (queda confirmada), **Cambiar de seguro** o **Buscar otro lugar** (cancelan gratis). Si no eliges, la hora se libera sola. |
-| Confirmada | La app te dice qué llevar: tu tarjeta del seguro si vas con seguro, y una identificación si el consultorio la pide. El recordatorio no lo dice (se lee en la pantalla bloqueada). Por video: escríbele al consultorio en Mensajes para acordar el enlace; la app todavía no lo manda sola. |
+| Confirmada | La app te dice qué llevar: tu tarjeta del seguro si vas con seguro, y una identificación si el consultorio la pide. Si el consultorio marcó algo más para ese servicio (la orden del doctor, estudios de antes, venir en ayunas…), sale en **Qué traer**, antes de enviar y dentro de tu cita mientras está por venir. Si dice «en ayunas», pregúntale desde qué hora: la app no da indicaciones médicas. El recordatorio no lo dice (se lee en la pantalla bloqueada). Por video: escríbele al consultorio en Mensajes para acordar el enlace; la app todavía no lo manda sola. |
 
 ## Para el consultorio (Panel › Hoy › la cita)
 - Ves el seguro (con los últimos 4), para quién es, lo que paga en la consulta, el motivo, si pidió intérprete y la **nota
@@ -97,7 +97,7 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 | The person who would see you no longer takes online bookings | The app tells you and lets you call or message the clinic. |
 | You want to change the service, the person or the insurance | That is another appointment: cancel and request the new one. |
 | The clinic does not accept your insurance | Your time stays held for **2 hours**. You choose: **Continue without insurance · $85** (it is confirmed), **Change insurance** or **Find another place** (they cancel for free). If you do not choose, the time is released automatically. |
-| Confirmed | The app tells you what to bring: your insurance card if you use insurance, and an ID if the clinic asks for one. The reminder does not say it (it shows on the lock screen). By video: message the office to agree on the link; the app does not send it by itself yet. |
+| Confirmed | The app tells you what to bring: your insurance card if you use insurance, and an ID if the clinic asks for one. If the clinic marked anything else for that service (the doctor's order, earlier tests, fasting…), it shows under **What to bring**, before you send the request and inside your visit while it is upcoming. If it says to come fasting, ask them from what time: the app does not give medical instructions. The reminder does not say it (it shows on the lock screen). By video: message the office to agree on the link; the app does not send it by itself yet. |
 
 ### For the clinic (Dashboard › Today › the appointment)
 - You see the insurance (with the last 4 digits), who it is for, what they pay at the visit, the reason, whether they asked for an interpreter

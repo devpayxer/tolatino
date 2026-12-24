@@ -13,6 +13,8 @@ const casos = [
   [ON, 'step: 5, desde: 20, def: 0 }', 'step: 5, desde: 20, def: 85 }', 'no trae seguros marcados'],
   [CO, 'E2(" · pregunta tu copago", " · ask about your copay")', 'E2(" · no pagas la consulta", " · you pay nothing")', 'no promete lo que cubre un seguro'],
   [CO, 'if (it.gratis) return { l: E2("Gratis", "Free"), s: "" };', 'if (it.gratis || !it.cents) return { l: E2("Gratis", "Free"), s: "" };', '«Gratis» sale solo'],
+  ['apps/web/lib/servicios.ts', 'const trae = traeValido(x.trae);', 'const trae = (x.trae as string[]) ?? [];', 'solo guarda lo de la lista cerrada'],
+  ['apps/web/lib/citas-flujo.ts', 'async function olvidarNoLlego() {', 'export const enAviso = (traeTxt: (v: unknown, es: boolean) => string[]) => traeTxt([], true);\nasync function olvidarNoLlego() {', 'nunca sale en un aviso'],
   [CI, 'if (!acc && !H.sin) {', 'if (!acc && !H.sin && seg.kind === "none") {', 'rechaza un seguro que no aceptan'],
   [CI, 'if (pagoSin && f.pagoSin !== true) {', 'if (false && f.pagoSin !== true) {', 'pide elegir el precio sin seguro'],
   ['apps/web/lib/citas-flujo.ts', 'where business_id = $1 and uninsured`, [o.biz])', 'where business_id = $1`, [o.biz])', 'solo se puede donde atienden sin seguro'],
