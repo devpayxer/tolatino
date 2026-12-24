@@ -16,6 +16,7 @@ const casos = [
   [V, P, 'while (enPie.has(next.slice(0, 7)))', 'while (false)', 'en vez de valer desde el siguiente'],
   [V, P, 'if (!sd) for (', 'if (false) for (', 'con un cobro sin visita'],
   [V, P, 'p.st === "paused" && !p.pausaMes ? null : p.next', 'p.st === "paused" ? null : p.next', 'enseña la visita que se acaba de quitar'],
+  [V, L + 'citas-salidas.ts', 'if (o.plan) rep = await', 'if (false) rep = await', 'no la repone'],
   [V, W + 'cita/[num]/Estado.tsx', 'hoja === "cx" && pagada ?', 'false ?', 'no dice que la visita del plan ya se pagó'],
   [V, L + 'citas-negocio.ts', 'reponerVisita(c, o.id, "negocio")', 'planVista("", "")', 'no la repone'],
   [V, P, '.anotarNuevaEnTx(c, "plan_visit_lost", `visita:${opId}`', '.anotarNuevaEnTx(c, "served_unbilled", `visita:${opId}`', 'no le llega al equipo de dinero'],
