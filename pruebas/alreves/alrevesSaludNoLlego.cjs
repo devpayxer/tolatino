@@ -14,7 +14,7 @@ const casos = [
   [AC, 'paso === "deshacer") return auditar', 'paso === "otra") return auditar', 'escrito en la auditoría'],
   ['apps/web/lib/cita-no-llego.ts', " and o.details->>'rubro' is distinct from 'salud'", '', '«Sí fui» en Doctores'],
   [FA, 'select h.call_after_noshow from', 'select true from', 'encendió «Que llame»'],
-  [FA, "bool_or(o.status = 'done' and coalesce(o.status_detail, '') <> 'noshow')", "bool_or(o.status = 'done')", 'no hace paciente'],
+  [FA, "bool_or(o.status = 'done' and (coalesce(o.status_detail, '') <> 'noshow' or ${ACEPTADO_SQL}))", "bool_or(o.status = 'done')", 'no hace paciente'],
   [CI, 'if (hist.debeLlamar) {', 'if (false) {', 'dentro de su transacción'],
   [CI, 'await historiaSalud(c, userId, negocio)', 'await historiaSalud(db(), userId, negocio)', 'dentro de su transacción'],
   [CI, 'if (!H.nuevos && !hist.paciente) {', 'if (false) {', 'dentro de su transacción'],
@@ -26,7 +26,7 @@ const casos = [
   [M, "('sp_nollego_meses', 1, 6, 6,", "('sp_nollego_meses', 1, 24, 6,", '6 meses como mucho'],
   ['apps/web/app/panel/acciones-citas.ts', '(paso === "nollego" || paso === "terminada")) return', '(paso === "terminada")) return', 'la auditoría, que no se borra'],
   [FL, 'if (rubro === "salud") await ev(c, o.id, "done"', 'if (rubro === "") await ev(c, o.id, "done"', 'la línea de tiempo, que no se borra'],
-  [FL, "status_detail = 'sinmarcar', done_at = null\n", "status_detail = 'sinmarcar', updated_at = now()\n", 'no vuelve a parecer reciente'],
+  [FL, "status_detail = 'sinmarcar', done_at = null, details = details - 'nl'\n", "status_detail = 'sinmarcar', updated_at = now(), details = details - 'nl'\n", 'no vuelve a parecer reciente'],
   [FL, "o.kind = 'appointment' and o.details->>'rubro' = 'salud' and o.status = 'done' and o.status_detail = 'noshow'", "o.kind = 'appointment' and o.status = 'done' and o.status_detail = 'noshow'", 'solo en Doctores'],
 ];
 let bien = 0;
